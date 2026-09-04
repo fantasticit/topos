@@ -30,6 +30,7 @@ import type { DocStore } from '../store/types.js';
 
 import {
   EMPTY_MODEL_DOC,
+  MODEL_PURPOSES,
   type ModelChannel,
   type ModelDefaults,
   type ModelModality,
@@ -236,11 +237,30 @@ function v2ModelsOf(raw: Partial<ModelProfileDoc> & LegacyModelFields): ModelPro
      */
     bindings: foldLegacyBindings(bindingsOf(raw.bindings), raw),
     channels: Array.isArray(raw.channels) ? raw.channels.filter(isRecordWithId<ModelChannel>) : [],
-    profiles: Array.isArray(raw.profiles) ? raw.profiles.filter(isRecordWithId<ModelProfile>) : [],
+    profiles: Array.isArray(raw.profiles)
+      ? raw.profiles.filter(isRecordWithId<ModelProfile>).map(normalizedV2Profile)
+      : [],
     channelSecrets:
       typeof raw.channelSecrets === 'object' && raw.channelSecrets !== null
         ? (raw.channelSecrets as Record<string, string>)
         : {},
+  };
+}
+
+function normalizedV2Profile(profile: ModelProfile): ModelProfile {
+  const purpose = (MODEL_PURPOSES as readonly unknown[]).includes(profile.purpose)
+    ? profile.purpose
+    : 'unclassified';
+  const defaults = profile.defaults as unknown;
+  return {
+    ...profile,
+    purpose,
+    defaults:
+      typeof defaults === 'object' &&
+      defaults !== null &&
+      (defaults as { purpose?: unknown }).purpose === purpose
+        ? (defaults as ModelDefaults)
+        : ({ purpose } as ModelDefaults),
   };
 }
 
@@ -268,6 +288,52 @@ function normalizedBaseUrl(value: unknown): string {
   } catch {
     return raw.replace(/\/+$/, '');
   }
+}
+
+function privateIpv4(hostname: string): boolean {
+  const octets = hostname.split('.').map(Number);
+  if (
+    octets.length !== 4 ||
+    octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)
+  ) {
+    return false;
+  }
+  const [first, second] = octets as [number, number, number, number];
+  return (
+    first === 10 ||
+    first === 127 ||
+    (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168) ||
+    (first === 169 && second === 254)
+  );
+}
+
+function localIpv6(hostname: string): boolean {
+  return (
+    hostname === '::1' ||
+    hostname.startsWith('fc') ||
+    hostname.startsWith('fd') ||
+    /^fe[89ab]/.test(hostname)
+  );
+}
+
+function localEndpointWithoutAuthentication(baseUrl: string): boolean {
+  try {
+    const hostname = new URL(baseUrl).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    return (
+      hostname === 'localhost' ||
+      hostname.endsWith('.localhost') ||
+      hostname === 'host.docker.internal' ||
+      hostname === 'gateway.docker.internal' ||
+      (hostname.includes(':') ? localIpv6(hostname) : privateIpv4(hostname))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function legacyChannelAuth(baseUrl: string, secret: string): 'bearer' | 'none' {
+  return secret !== '' || !localEndpointWithoutAuthentication(baseUrl) ? 'bearer' : 'none';
 }
 
 function channelNameOf(baseUrl: string): string {
@@ -406,8 +472,8 @@ function migrateLegacyModels(raw: Partial<ModelProfileDoc> & LegacyModelFields):
         displayName: uniqueChannelName(baseName, channelNames),
         protocol: 'openai-compatible',
         baseUrl,
-        // v1 没有“无需认证”这个显式选择；缺少密钥只能表示尚未配置，不能替用户关闭认证。
-        auth: 'bearer',
+        // v1 没有认证方式字段：本地兼容端点原本允许空密钥，公网端点则继续要求凭据。
+        auth: legacyChannelAuth(baseUrl, secret),
       });
       if (secret !== '') {
         channelSecrets[channelId] = secret;

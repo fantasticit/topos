@@ -317,12 +317,15 @@ export async function resolveSettings(
     nonBlank(shared?.profile.baseUrl) ?? nonBlank(stored.baseUrl),
   );
   const environmentApiKey = nonBlank(env[ENV_KEYS.apiKey]);
-  const auth = environmentApiKey === undefined ? (shared?.profile.auth ?? 'bearer') : 'bearer';
+  const storedApiKey = nonBlank(stored.apiKey);
+  // 共用渠道有显式认证方式；旧 CLI 配置与环境变量没有，因而以“是否提供密钥”保留旧语义。
+  const auth =
+    environmentApiKey !== undefined
+      ? 'bearer'
+      : (shared?.profile.auth ?? (storedApiKey === undefined ? 'none' : 'bearer'));
   const apiKey = pick(
     environmentApiKey,
-    shared?.profile.auth === 'none'
-      ? undefined
-      : (nonBlank(shared?.apiKey) ?? nonBlank(stored.apiKey)),
+    shared?.profile.auth === 'none' ? undefined : (nonBlank(shared?.apiKey) ?? storedApiKey),
   );
   const explicitModel = nonBlank(env[ENV_KEYS.model]);
   const model = pick(

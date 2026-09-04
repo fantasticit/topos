@@ -202,6 +202,53 @@ describe('系统配置的落点', () => {
       runtime.dispose();
     }
   });
+
+  it('v2 档案缺少 defaults 时按用途补成可运行的空预设', async () => {
+    const { process: runtime } = await openFresh();
+    try {
+      await runtime.docs.write(
+        SYSTEM_CONFIG_KEY,
+        JSON.stringify({
+          version: 2,
+          models: {
+            currentId: 'chat',
+            bindings: {},
+            channels: [
+              {
+                id: 'local',
+                displayName: '本地渠道',
+                protocol: 'openai-compatible',
+                baseUrl: 'http://127.0.0.1:11434/v1',
+                auth: 'none',
+              },
+            ],
+            profiles: ['chat', 'embedding', 'image-generation'].map((purpose) => ({
+              id: purpose,
+              channelId: 'local',
+              displayName: purpose,
+              remoteModelId: purpose,
+              purpose,
+              inputModalities: ['text'],
+              outputModalities: purpose === 'image-generation' ? ['image'] : ['text'],
+              fillUsage: [],
+            })),
+            channelSecrets: {},
+          },
+          workspaces: [],
+        }),
+      );
+
+      const config = await readSystemConfig(runtime.docs);
+
+      expect(config.models.profiles.map((profile) => profile.defaults)).toEqual([
+        { purpose: 'chat' },
+        { purpose: 'embedding' },
+        { purpose: 'image-generation' },
+      ]);
+    } finally {
+      runtime.dispose();
+    }
+  });
 });
 
 describe('工作空间登记', () => {

@@ -50,6 +50,22 @@ describe('模型配置 v1 → v2', () => {
     expect(currentModelProfile(config.models)).toBeNull();
   });
 
+  it.each([
+    ['环回地址', 'http://127.0.0.1:11434/v1'],
+    ['私有网段', `http://${['192', '168', '20', '8'].join('.')}:11434/v1`],
+    ['IPv6 环回地址', 'http://[::1]:11434/v1'],
+    ['容器宿主地址', 'http://host.docker.internal:11434/v1'],
+  ])('旧配置指向%s且没有密钥时迁移为无需认证', async (_kind, baseUrl) => {
+    const config = await readLegacy({
+      currentId: 'local',
+      profiles: [legacyProfile('local', baseUrl)],
+      secrets: {},
+    });
+
+    expect(config.models.channels[0]?.auth).toBe('none');
+    expect(currentModelProfile(config.models)?.apiKey).toBe('');
+  });
+
   it('按规范化端点和完全相同的密钥合并渠道，并保持模型 id 与引用不变', async () => {
     const config = await readLegacy({
       currentId: 'p1',

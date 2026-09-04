@@ -202,6 +202,23 @@ describe('命令行读共用的模型档案', () => {
     expect(settings.missing).not.toContain(ENV_KEYS.apiKey);
   });
 
+  it('仅用环境变量指定本地端点和模型时不强制要求 API Key', async () => {
+    const temp = home();
+
+    const settings = await settingsOf(temp, {
+      [ENV_KEYS.baseUrl]: 'http://127.0.0.1:11434/v1',
+      [ENV_KEYS.model]: 'qwen3',
+    });
+
+    expect(settings.endpoint).toEqual({
+      baseUrl: 'http://127.0.0.1:11434/v1',
+      apiKey: '',
+      model: 'qwen3',
+      auth: 'none',
+    });
+    expect(settings.missing).not.toContain(ENV_KEYS.apiKey);
+  });
+
   it('没选过当前档案就是没配——绝不随手挑一个顶上', async () => {
     const temp = home();
     await plantSharedProfile(temp, { currentId: null });

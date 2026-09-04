@@ -140,6 +140,7 @@ describe('settings：配置文件真的被读进来了', () => {
       baseUrl: 'http://127.0.0.1:11434/v1',
       apiKey: '',
       model: 'qwen3',
+      auth: 'none',
     });
     expect(settings.missing).toEqual([]);
   });

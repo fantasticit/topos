@@ -189,9 +189,15 @@ export function AppSettings(props: {
       classNames={{ container: styles.shell ?? '' }}
       styles={{ container: { padding: 0, overflow: 'hidden' } }}
     >
+      {/*
+       * Windows 的无边框窗口只能依靠界面内的拖拽区移动。设置遮罩会盖住工作栏，
+       * 因此在不包含按钮的标题空白带上保留一处拖拽区，避免窗口出屏后无法移回。
+       */}
       <div data-overlay="settings" className={styles.overlay}>
         <aside className={styles.nav}>
-          <div className={styles.navHead}>设置</div>
+          <div className={styles.navHead} data-tauri-drag-region>
+            设置
+          </div>
           {panes.map((item) => (
             <Button
               key={item}

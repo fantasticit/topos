@@ -252,6 +252,37 @@ describe('模型渠道设置', () => {
     });
   });
 
+  it('手动添加已选中的远端模型不会清空已编辑草稿', async () => {
+    const user = userEvent.setup();
+    const onModelAction = vi.fn(async (method: string) =>
+      method === 'model.catalog.list' ? [{ id: 'model-a', configuredCount: 0 }] : {},
+    );
+    render(
+      <ModelCenter
+        models={[MODEL]}
+        channels={[CHANNEL]}
+        currentModelId="p1"
+        onModelAction={onModelAction}
+      />,
+    );
+
+    await user.click(document.querySelector('[aria-label="刷新模型列表"]')!);
+    const picker = document.querySelector('[data-model-batch-save]')!.closest('.ant-modal')!;
+    await user.click(picker.querySelector('[data-catalog-model="model-a"]')!);
+    await user.click(picker.querySelector('.ant-collapse-header')!);
+    const alias = picker.querySelector('[data-model-display-name]')!;
+    await user.clear(alias);
+    await user.type(alias, '保留的参数变体');
+
+    const manual = picker.querySelector('[data-model-manual-id]')!;
+    await user.type(manual, 'model-a');
+    await user.click(manual.closest('.ant-space-compact')!.querySelector('button')!);
+
+    expect((picker.querySelector('[data-model-display-name]') as HTMLInputElement).value).toBe(
+      '保留的参数变体',
+    );
+  });
+
   it('批量保存失败时保留选择器，并在当前对话框显示错误', async () => {
     const user = userEvent.setup();
     const onModelAction = vi.fn(async (method: string) => {

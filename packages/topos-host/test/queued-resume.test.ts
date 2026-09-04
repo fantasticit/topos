@@ -22,7 +22,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { RunDriver } from '@/host.js';
 import { EMPTY_MODEL_DOC } from '@topos/core';
-import { writeModelDoc } from '@/model-doc.js';
+import { mutateModelDoc } from '@/model-doc.js';
 /*
  * **产线那个 driver 从它自己的模块引**。`@/host.js` 只是 import 了它、没有转出去，
  * 从那里取到的是 `undefined`——用例会抛一句 `not a function` 然后照样绿，因为
@@ -166,7 +166,10 @@ describe('没能起来的那一次不占着并发格', () => {
          * `defaultDriver` 原样跑它自己那条装配路径。**这一层一个字节的预算都不碰。**
          */
         driver: async (host, submit) => {
-          await writeModelDoc(host.process.docs, EMPTY_MODEL_DOC);
+          await mutateModelDoc(host.process.docs, () => ({
+            doc: EMPTY_MODEL_DOC,
+            result: undefined,
+          }));
           await defaultDriver(host, submit);
         },
         maxConcurrentRuns: 1,

@@ -83,7 +83,7 @@ export function ModelCatalogPicker(props: {
   const toggle = (id: string, checked: boolean) => {
     const next = { ...drafts };
     if (checked) {
-      next[id] = emptyProfileDraft(props.channelId, id);
+      next[id] ??= emptyProfileDraft(props.channelId, id);
     } else {
       delete next[id];
       if (defaultId === id) {

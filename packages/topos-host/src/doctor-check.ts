@@ -14,7 +14,8 @@
  * **不是命令行那套 `loadSettings`**——那一套读的是环境变量加 `cli/config.json`，
  * 拿它来解释桌面的配置只会给出一份看着正常、内容却答非所问的报告。
  */
-import { currentModelProfile, listWorkspaceIds } from '@topos/core';
+import { listWorkspaceIds } from '@topos/core';
+import type { ModelProfileDoc } from '@topos/core';
 import type { DoctorFacts, SettingSource, SettingSources } from '@topos/doctor';
 import { probeDoctor } from '@topos/doctor/node';
 import { workspaceSkillSource } from '@topos/plugin-skill';
@@ -57,20 +58,23 @@ export interface DoctorCheckOptions {
 /**
  * 各项设置**最终由谁定的**。只进展示与自检，不参与任何判定。
  *
- * **桌面这边只分得出「配过」与「没配」两档**：模型三项全在 `config.json` 里，
- * 因此配过即 `file`。用户标识多一档 `env`（`TOPOS_USER` 真的会被读，见 `main.ts`），
- * 但命令行参数 `--user` 与引导文件那两条路在这一层看不见——它们会一起报成 `file`。
- * 如实写在这里，而不是让那三个来源共用一个看不出区别的标签。
+ * 模型三项逐字段判断：缺密钥时，已经落盘的端点和模型仍应显示来自配置文件，不能
+ * 因整组尚不可用而一起退回默认。用户标识多一档 `env`（`TOPOS_USER` 真的会被读，
+ * 见 `main.ts`），但命令行参数 `--user` 与引导文件那两条路在这一层看不见——它们会
+ * 一起报成 `file`。如实写在这里，而不是让那三个来源共用一个看不出区别的标签。
  */
-function sourcesOf(host: ToposHost, configured: boolean, workspacePicked: boolean): SettingSources {
-  const fromEndpoint: SettingSource = configured ? 'file' : 'default';
+function sourcesOf(
+  host: ToposHost,
+  current: ReturnType<typeof currentSettingsOf>,
+  workspacePicked: boolean,
+): SettingSources {
   const userFromEnv = typeof host.env.TOPOS_USER === 'string' && host.env.TOPOS_USER.trim() !== '';
   return {
     userId: userFromEnv ? 'env' : userSourceOf(host.userId),
     workspaceId: workspacePicked ? 'file' : 'default',
-    baseUrl: fromEndpoint,
-    apiKey: fromEndpoint,
-    model: fromEndpoint,
+    baseUrl: nonBlank(current?.baseUrl) ? 'file' : 'default',
+    apiKey: current?.auth === 'none' || nonBlank(current?.apiKey) ? 'file' : 'default',
+    model: nonBlank(current?.remoteModelId) ? 'file' : 'default',
   };
 }
 
@@ -85,17 +89,32 @@ function userSourceOf(userId: string): SettingSource {
  * 告诉他去设 `TOPOS_BASE_URL` 是在指一条他走不到的路。`probeEndpoint` 明说这批
  * 名字「由调用方决定怎么叫」，正是为了这件事。
  */
-function missingOf(
-  profile: { baseUrl?: string; remoteModelId?: string } | undefined,
-  hasKey: boolean,
-) {
-  if (profile === undefined) {
-    return ['baseUrl', 'apiKey', 'model'];
+function nonBlank(value: string | undefined): boolean {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+function currentSettingsOf(doc: ModelProfileDoc) {
+  const profile = doc.profiles.find((one) => one.id === doc.currentId);
+  const channel = doc.channels.find((one) => one.id === profile?.channelId);
+  if (profile === undefined && channel === undefined) {
+    return undefined;
+  }
+  return {
+    baseUrl: channel?.baseUrl,
+    remoteModelId: profile?.remoteModelId,
+    auth: channel?.auth,
+    apiKey: channel === undefined ? undefined : doc.channelSecrets[channel.id],
+  };
+}
+
+function missingOf(current: ReturnType<typeof currentSettingsOf>) {
+  if (current === undefined) {
+    return ['baseUrl', 'model'];
   }
   return [
-    ...(profile.baseUrl === undefined || profile.baseUrl === '' ? ['baseUrl'] : []),
-    ...(hasKey ? [] : ['apiKey']),
-    ...(profile.remoteModelId === undefined || profile.remoteModelId === '' ? ['model'] : []),
+    ...(nonBlank(current.baseUrl) ? [] : ['baseUrl']),
+    ...(current.auth === 'bearer' && !nonBlank(current.apiKey) ? ['apiKey'] : []),
+    ...(nonBlank(current.remoteModelId) ? [] : ['model']),
   ];
 }
 
@@ -119,8 +138,8 @@ export async function doctorCheck(
   host: ToposHost,
   options: DoctorCheckOptions = {},
 ): Promise<DoctorCheckResult> {
-  const current = currentModelProfile(await readModelDoc(host.process.docs));
-  const missing = missingOf(current?.profile, typeof current?.apiKey === 'string');
+  const current = currentSettingsOf(await readModelDoc(host.process.docs));
+  const missing = missingOf(current);
   const workspace = await workspaceTargetOf(host);
   /*
    * **用宿主自己那份运行时**（`host.process`），不另开一个。
@@ -143,9 +162,9 @@ export async function doctorCheck(
     skillsOf: workspaceSkillSource,
     requiredEnforcement: HOST_REQUIRED_ENFORCEMENT,
     endpoint: {
-      baseUrl: missing.length === 0 ? current?.profile.baseUrl : undefined,
+      baseUrl: missing.length === 0 ? current?.baseUrl : undefined,
       missing,
-      sources: sourcesOf(host, missing.length === 0, workspace.picked),
+      sources: sourcesOf(host, current, workspace.picked),
     },
     probeEndpoint: options.probeEndpoint,
     timeoutMs: options.timeoutMs,

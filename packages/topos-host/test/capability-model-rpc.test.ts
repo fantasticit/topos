@@ -21,7 +21,7 @@ import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
 import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 
 import { dispatchControl } from '@/control.js';
-import { readModelDoc, writeModelDoc } from '@/model-doc.js';
+import { mutateModelDoc, readModelDoc } from '@/model-doc.js';
 
 import { withHost } from './support.js';
 
@@ -65,7 +65,10 @@ async function plantProfiles(host: Host): Promise<void> {
     'sk',
   );
   const one = upsertModelProfile(channel, PROFILE);
-  await writeModelDoc(host.process.docs, upsertModelProfile(one, DRAW));
+  await mutateModelDoc(host.process.docs, () => ({
+    doc: upsertModelProfile(one, DRAW),
+    result: undefined,
+  }));
 }
 
 async function setModel(
