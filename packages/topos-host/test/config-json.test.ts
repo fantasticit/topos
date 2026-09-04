@@ -57,6 +57,22 @@ describe('模型档案的落点', () => {
     }
   });
 
+  it('旧宿主入口把纯空白密钥保持为无认证配置', async () => {
+    const home = await tempHome();
+    const host = new ToposHost({ home, homedir: home, env: {} });
+    try {
+      await host.upsertModel(PROFILE, '   ');
+      await host.selectModel('p1');
+
+      const raw = await host.process.docs.read(SYSTEM_CONFIG_KEY);
+      const config = JSON.parse(raw ?? 'null') as SystemConfig;
+      expect(config.models.channels[0]?.auth).toBe('none');
+      expect((await host.listModels()).currentId).toBe('p1');
+    } finally {
+      host.dispose();
+    }
+  });
+
   it('**不再往 users/<uid>/models.json 写**——两份文件就是两套配置', async () => {
     const home = await tempHome();
     const host = new ToposHost({ home, homedir: home, env: {} });

@@ -233,6 +233,19 @@ describe('信息架构', () => {
             defaults: { purpose: 'embedding', dimensions: 768 },
             references: [],
           },
+          {
+            id: 'm5',
+            channelId: 'c2',
+            channelDisplayName: '云端渠道',
+            displayName: 'missing-credential',
+            remoteModelId: 'd',
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+            defaults: { purpose: 'chat' },
+            references: [],
+            available: false,
+          },
         ]}
         currentModelId="m1"
       />,
@@ -245,6 +258,7 @@ describe('信息架构', () => {
     expect(menu?.querySelector('[data-model-option="m1"]')).not.toBeNull();
     expect(menu?.querySelector('[data-model-option="m2"]')).not.toBeNull();
     expect(menu?.querySelector('[data-model-option="m3"]')).toBeNull();
+    expect(menu?.querySelector('[data-model-option="m5"]')).toBeNull();
     expect(menu?.querySelectorAll('[data-model-channel-group]')).toHaveLength(2);
     expect(
       menu?.querySelector('[data-model-channel-group="c1"] [data-model-option="m2"]'),

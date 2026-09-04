@@ -295,6 +295,19 @@ describe('要模型的那几块', () => {
       defaults: { purpose: 'embedding', dimensions: 768 },
       references: [],
     },
+    {
+      id: 'p4',
+      channelId: 'c2',
+      channelDisplayName: '云端渠道',
+      displayName: '缺少凭据',
+      remoteModelId: 'vision-without-key',
+      purpose: 'chat' as const,
+      inputModalities: ['text', 'image'] as const,
+      outputModalities: ['text'] as const,
+      defaults: { purpose: 'chat' },
+      references: [],
+      available: false,
+    },
   ];
 
   it('没指派模型时，这一行明说还缺什么', () => {

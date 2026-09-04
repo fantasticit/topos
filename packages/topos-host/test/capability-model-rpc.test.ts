@@ -52,7 +52,7 @@ const DRAW = {
   defaults: { purpose: 'image-generation' as const },
 };
 
-async function plantProfiles(host: Host): Promise<void> {
+async function plantProfiles(host: Host, apiKey: string | null = 'sk'): Promise<void> {
   const channel = upsertModelChannel(
     EMPTY_MODEL_DOC,
     {
@@ -62,7 +62,7 @@ async function plantProfiles(host: Host): Promise<void> {
       baseUrl: 'http://127.0.0.1:11434/v1',
       auth: 'bearer',
     },
-    'sk',
+    apiKey ?? undefined,
   );
   const one = upsertModelProfile(channel, PROFILE);
   await mutateModelDoc(host.process.docs, () => ({
@@ -170,6 +170,50 @@ describe('capability.set-model', () => {
 
       expect(ok).toBe(false);
       expect(await bindingsOf(host)).toEqual({});
+    });
+  });
+
+  it('宿主拒绝把缺少 Bearer 密钥的配置写进能力绑定', async () => {
+    await withHost(async (host) => {
+      await plantProfiles(host, null);
+
+      const { ok } = await setModel(host, {
+        id: 'image-understanding',
+        key: SEEING,
+        profileId: 'v1',
+      });
+
+      expect(ok).toBe(false);
+      expect(await bindingsOf(host)).toEqual({});
+    });
+  });
+
+  it('能力列表不把落盘但已缺少凭据的绑定显示为可用配置', async () => {
+    await withHost(async (host) => {
+      await plantProfiles(host, null);
+      await mutateModelDoc(host.process.docs, (doc) => ({
+        doc: { ...doc, bindings: { [SEEING]: 'v1' } },
+        result: undefined,
+      }));
+
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'capability.list',
+        params: {},
+      });
+      const rows =
+        'result' in reply
+          ? (reply.result as readonly {
+              id: string;
+              needsConfig?: string;
+              models?: readonly { profileId: string | null }[];
+            }[])
+          : [];
+      const state = rows.find((row) => row.id === 'image-understanding');
+
+      expect(state?.needsConfig).toBeDefined();
+      expect(state?.models?.[0]?.profileId).toBeNull();
     });
   });
 

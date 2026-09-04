@@ -21,7 +21,7 @@
  * `capability-state.ts`。本模块只把两者接起来，并把"拨不动"翻成一条**说得出理由**
  * 的错误——静默无视的形态是用户点一下、开关弹回去、没有任何地方说为什么。
  */
-import { selectModelBinding } from '@topos/core';
+import { boundModelProfile, selectModelBinding } from '@topos/core';
 
 import {
   CAPABILITY_BLOCKS,
@@ -38,18 +38,22 @@ import type { ToposHost } from './host.js';
 export type CapabilityRow = CapabilityState;
 
 async function statesOf(host: ToposHost): Promise<readonly CapabilityState[]> {
+  const doc = await readModelDoc(host.process.docs);
+  const availableBindings = Object.fromEntries(
+    Object.entries(doc.bindings).filter(([key]) => boundModelProfile(doc, key) !== undefined),
+  );
   return capabilityStatesOf({
     env: host.env,
     disabled: await readDisabledCapabilities(host.process.docs),
     /*
-     * **模型指派表原样递下去**，判定一个字都不在这里（那是 `host-capabilities.ts`
-     * 的独家职责）。这一层只把两份事实接起来。
+     * **只递下去运行时可解析的模型指派**。这一层把模型文档中的渠道、凭据与绑定解析成
+     * “当前是否可用”这份事实；`host-capabilities.ts` 再据此统一计算各能力是否缺少配置。
      *
      * 一块能力可以被两件事拿走：开关拨到关，或者没指派模型。两件事在界面上必须
-     * 分得开——那正是这张表要送过去的原因，一个「配好了没有」的布尔说不出「选的是
-     * 哪一个档案」，而卡片上那个下拉要显示它。
+     * 分得开——那正是这张表要送过去的原因。缺失渠道或 Bearer 凭据的旧绑定在这里
+     * 视为未指派，不能让卡片显示“已配置”，却到第一次调用时才失败。
      */
-    modelBindings: (await readModelDoc(host.process.docs)).bindings,
+    modelBindings: availableBindings,
   });
 }
 
@@ -83,7 +87,7 @@ async function setModelBinding(
     if (next === null) {
       throw new HostError(
         'MODEL_INCOMPATIBLE',
-        '该模型不存在，或用途与模态不满足此功能。请在当前列表中选择兼容模型。',
+        '该模型不存在、尚未配置所需凭据，或用途与模态不满足此功能。请检查渠道认证设置，或选择其他兼容模型。',
         { rpcCode: -32602 },
       );
     }

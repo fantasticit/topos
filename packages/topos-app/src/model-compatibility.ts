@@ -25,7 +25,11 @@ export function isListedModelCompatible(
   model: ListedModel,
   requirements: ModelBindingRequirements,
 ): boolean {
-  return model.purpose !== 'unclassified' && requirements.anyOf.some((one) => matches(model, one));
+  return (
+    model.available !== false &&
+    model.purpose !== 'unclassified' &&
+    requirements.anyOf.some((one) => matches(model, one))
+  );
 }
 
 export const MAIN_MODEL_REQUIREMENTS: ModelBindingRequirements = {

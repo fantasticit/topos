@@ -409,6 +409,7 @@ export function App(props: AppProps) {
           nameSkipped: live.nameSkipped,
           workspaces,
           models,
+          currentModelId,
         })
       : [];
   return (
@@ -430,6 +431,7 @@ export function App(props: AppProps) {
             nameSkipped={live.nameSkipped}
             workspaces={workspaces}
             models={models}
+            currentModelId={currentModelId}
             modelChannels={modelChannels}
             onSaveName={(displayName) => {
               if (bridge !== undefined) {
@@ -480,10 +482,17 @@ export function App(props: AppProps) {
           modelChannels={modelChannels}
           currentModelId={currentModelId}
           onSelectModel={(profileId) => {
-            dispatchLive({ type: 'hydrate', currentModelId: profileId });
-            if (bridge !== undefined) {
-              void bridge.call('model.select', { profileId }).catch(reportTo(dispatchLive));
+            if (bridge === undefined) {
+              dispatchLive({ type: 'hydrate', currentModelId: profileId });
+              return;
             }
+            /* 宿主是默认值的事实来源；拒绝时保留原选择，不能先画成一个实际未保存的状态。 */
+            void bridge
+              .call('model.select', { profileId })
+              .then(() => {
+                dispatchLive({ type: 'hydrate', currentModelId: profileId });
+              })
+              .catch(reportTo(dispatchLive));
           }}
           library={library}
           skills={live.skills}

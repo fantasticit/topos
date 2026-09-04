@@ -39,22 +39,13 @@ function legacyProfile(id: string, baseUrl: string, model = id) {
 }
 
 describe('模型配置 v1 → v2', () => {
-  it('旧配置缺少密钥时仍保留 Bearer 认证要求，不把未配置误判为无需认证', async () => {
-    const config = await readLegacy({
-      currentId: 'cloud',
-      profiles: [legacyProfile('cloud', 'https://api.openai.com/v1')],
-      secrets: {},
-    });
-
-    expect(config.models.channels[0]?.auth).toBe('bearer');
-    expect(currentModelProfile(config.models)).toBeNull();
-  });
-
   it.each([
+    ['公网端点', 'https://api.openai.com/v1'],
     ['环回地址', 'http://127.0.0.1:11434/v1'],
     ['私有网段', `http://${['192', '168', '20', '8'].join('.')}:11434/v1`],
     ['IPv6 环回地址', 'http://[::1]:11434/v1'],
     ['容器宿主地址', 'http://host.docker.internal:11434/v1'],
+    ['容器服务名', 'http://ollama:11434/v1'],
   ])('旧配置指向%s且没有密钥时迁移为无需认证', async (_kind, baseUrl) => {
     const config = await readLegacy({
       currentId: 'local',
@@ -63,7 +54,30 @@ describe('模型配置 v1 → v2', () => {
     });
 
     expect(config.models.channels[0]?.auth).toBe('none');
+    expect(currentModelProfile(config.models)?.profile.auth).toBe('none');
     expect(currentModelProfile(config.models)?.apiKey).toBe('');
+  });
+
+  it('旧配置保存了密钥时迁移为 Bearer 认证', async () => {
+    const config = await readLegacy({
+      currentId: 'cloud',
+      profiles: [legacyProfile('cloud', 'https://api.openai.com/v1')],
+      secrets: { cloud: 'saved-key' },
+    });
+
+    expect(config.models.channels[0]?.auth).toBe('bearer');
+    expect(currentModelProfile(config.models)?.apiKey).toBe('saved-key');
+  });
+
+  it('旧配置只有空白密钥时仍按原语义迁移为无需认证', async () => {
+    const config = await readLegacy({
+      currentId: 'local',
+      profiles: [legacyProfile('local', 'http://ollama:11434/v1')],
+      secrets: { local: '   ' },
+    });
+
+    expect(config.models.channels[0]?.auth).toBe('none');
+    expect(currentModelProfile(config.models)?.profile.auth).toBe('none');
   });
 
   it('按规范化端点和完全相同的密钥合并渠道，并保持模型 id 与引用不变', async () => {

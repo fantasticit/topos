@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/App.js';
@@ -84,6 +85,58 @@ describe('界面接线宿主', () => {
     fireEvent.submit(form);
     await waitUntil(() => document.querySelector('[data-host-error]') !== null);
     expect(document.querySelector('[data-overlay="settings"]')).toBeNull();
+  });
+
+  it('默认模型选择被宿主拒绝时不提前改写界面状态', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    let selectAttempted = false;
+    const profile = (id: string) => ({
+      id,
+      channelId: 'c1',
+      channelDisplayName: '模型渠道',
+      displayName: id,
+      remoteModelId: id,
+      purpose: 'chat',
+      inputModalities: ['text'],
+      outputModalities: ['text'],
+      defaults: { purpose: 'chat' },
+      references: [],
+      available: true,
+    });
+    host.call = async (method, params) => {
+      if (method === 'workspace.list') {
+        return [{ id: 'w1', name: '工作区' }];
+      }
+      if (method === 'desktop.settings') {
+        return { displayName: '用户', workspaceId: 'w1' };
+      }
+      if (method === 'model.list') {
+        return {
+          currentId: 'm1',
+          channels: [],
+          profiles: [profile('m1'), profile('m2')],
+        };
+      }
+      if (method === 'model.select') {
+        selectAttempted = true;
+        throw new Error('MODEL_INCOMPATIBLE');
+      }
+      return original(method, params);
+    };
+    render(<App bridge={host} />);
+    await waitUntil(
+      () => document.querySelector('[data-composer-model]')?.getAttribute('data-model-id') === 'm1',
+    );
+    const user = userEvent.setup();
+
+    await user.click(document.querySelector('[data-composer-model]') as Element);
+    await user.click(document.querySelector('[data-model-option="m2"]') as Element);
+    await waitUntil(() => selectAttempted);
+
+    expect(document.querySelector('[data-composer-model]')?.getAttribute('data-model-id')).toBe(
+      'm1',
+    );
   });
 
   it('无宿主通道时发送会记下未连接错误', async () => {
@@ -321,6 +374,7 @@ describe('控制面响应解析', () => {
               outputModalities: ['text'],
               defaults: { purpose: 'chat' },
               references: [],
+              available: false,
             },
             'nope',
           ],
@@ -345,7 +399,8 @@ describe('控制面响应解析', () => {
       state.workspaces[0]?.id,
       state.sessions[0]?.sessionId,
       state.modelChannels[0]?.apiKeySet,
-    ]).toEqual(['w1', 'sx', true]);
+      state.models[0]?.available,
+    ]).toEqual(['w1', 'sx', true, false]);
     /*
      * **资料库那一栏单问一次。**
      *

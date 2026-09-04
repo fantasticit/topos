@@ -68,6 +68,12 @@ describe('默认模型选择', () => {
     expect(selectModelProfile(doc, 'embedding')).toBeNull();
   });
 
+  it('Bearer 渠道缺少密钥时不能成为新默认值', () => {
+    const withoutSecret = upsertModelProfile({ ...withChannel, channelSecrets: {} }, profile('p1'));
+
+    expect(selectModelProfile(withoutSecret, 'p1')).toBeNull();
+  });
+
   it('已选模型通过渠道解析端点与密钥', () => {
     let doc = upsertModelProfile(withChannel, profile('p1'));
     doc = selectModelProfile(doc, 'p1') as ModelProfileDoc;

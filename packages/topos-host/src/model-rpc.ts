@@ -4,6 +4,7 @@ import {
   MAIN_MODEL_REQUIREMENTS,
   clearModelChannelSecret,
   createOpenAITransport,
+  currentModelProfile,
   isModelCompatible,
   removeModelChannel,
   removeModelProfileWithImpact,
@@ -274,7 +275,7 @@ async function createMany(host: ToposHost, params: Record<string, unknown>) {
       ) {
         throw invalid('defaultProfileIndex 必须是批次内的非负整数下标。');
       }
-      if (next.currentId === null && rawDefault === undefined) {
+      if (currentModelProfile(next) === null && rawDefault === undefined) {
         throw invalid('尚无默认模型，请明确选择本批次中的一个兼容对话模型。');
       }
       if (rawDefault !== undefined) {
@@ -284,7 +285,7 @@ async function createMany(host: ToposHost, params: Record<string, unknown>) {
         }
         const selected = selectModelProfile(next, selectedId);
         if (selected === null) {
-          throw invalid('指定的默认模型不具备文本对话所需的用途与模态。');
+          throw invalid('指定的默认模型不可用。请检查渠道凭据、模型用途与输入输出模态。');
         }
         next = selected;
       }

@@ -45,6 +45,80 @@ const RICH_MODEL: ListedModel = {
 };
 
 describe('模型渠道设置', () => {
+  it('没有默认模型时可直接把现有兼容配置设为默认', async () => {
+    const user = userEvent.setup();
+    const onModelAction = vi.fn(async () => ({}));
+    render(
+      <ModelCenter
+        models={[{ ...MODEL, references: [], available: true }]}
+        channels={[CHANNEL]}
+        currentModelId={null}
+        onModelAction={onModelAction}
+      />,
+    );
+
+    await user.click(document.querySelector('[data-model-channel="c1"]')!);
+    await user.click(document.querySelector('[data-model-select-default="p1"]')!);
+
+    await waitFor(() =>
+      expect(onModelAction).toHaveBeenCalledWith('model.select', { profileId: 'p1' }),
+    );
+  });
+
+  it('不可用或不兼容的配置不能设为默认对话模型', async () => {
+    const user = userEvent.setup();
+    render(
+      <ModelCenter
+        models={[
+          { ...MODEL, id: 'unavailable', available: false, references: [] },
+          { ...MODEL, id: 'embedding', purpose: 'embedding', references: [] },
+        ]}
+        channels={[CHANNEL]}
+        currentModelId={null}
+        onModelAction={async () => ({})}
+      />,
+    );
+
+    await user.click(document.querySelector('[data-model-channel="c1"]')!);
+    expect(document.querySelector('[data-model-select-default]')).toBeNull();
+  });
+
+  it('默认模型选择进行中时禁用其他渠道的同类操作', async () => {
+    const user = userEvent.setup();
+    let finish = (_value: unknown): void => undefined;
+    const pending = new Promise<unknown>((resolve) => {
+      finish = resolve;
+    });
+    const onModelAction = vi.fn((method: string) =>
+      method === 'model.select' ? pending : Promise.resolve({}),
+    );
+    render(
+      <ModelCenter
+        models={[
+          { ...MODEL, references: [] },
+          { ...MODEL, id: 'p2', channelId: 'c2', references: [] },
+        ]}
+        channels={[CHANNEL, { ...CHANNEL, id: 'c2', displayName: '备用渠道' }]}
+        currentModelId={null}
+        onModelAction={onModelAction}
+      />,
+    );
+
+    await user.click(document.querySelector('[data-model-channel="c1"]')!);
+    await user.click(document.querySelector('[data-model-channel="c2"]')!);
+    await user.click(document.querySelector('[data-model-select-default="p1"]')!);
+
+    expect(
+      (document.querySelector('[data-model-select-default="p2"]') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    finish({});
+    await waitFor(() =>
+      expect(
+        (document.querySelector('[data-model-select-default="p2"]') as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+  });
+
   it('渠道操作与摘要共享同一标题行边界并保持可用', async () => {
     const user = userEvent.setup();
     render(

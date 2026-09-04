@@ -62,7 +62,7 @@ function referencesOf(doc: ModelProfileDoc, profileId: string): readonly string[
 export async function listModelsFor(docs: DocStore) {
   const doc = await readModelDoc(docs);
   return {
-    currentId: doc.currentId,
+    currentId: currentModelProfile(doc)?.profile.id ?? null,
     channels: listModelChannels(doc),
     profiles: listModelProfiles(doc).map((profile) => ({
       ...profile,
@@ -76,7 +76,7 @@ export function selectProfile(doc: ModelProfileDoc, profileId: string): ModelPro
   if (next === null) {
     throw new HostError(
       'MODEL_INCOMPATIBLE',
-      '该模型不存在，或不具备文本对话所需的用途与模态。请在「设置 → 模型」中选择兼容的对话模型。',
+      '该模型不存在、尚未配置所需凭据，或不具备文本对话所需的用途与模态。请在「设置 → 模型」中检查渠道认证设置，或选择其他兼容模型。',
       { rpcCode: -32602 },
     );
   }
@@ -204,5 +204,5 @@ function legacyAuthOf(
   if (apiKey === undefined) {
     return existing ?? 'none';
   }
-  return apiKey === '' ? 'none' : 'bearer';
+  return apiKey.trim() === '' ? 'none' : 'bearer';
 }

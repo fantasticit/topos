@@ -290,50 +290,12 @@ function normalizedBaseUrl(value: unknown): string {
   }
 }
 
-function privateIpv4(hostname: string): boolean {
-  const octets = hostname.split('.').map(Number);
-  if (
-    octets.length !== 4 ||
-    octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)
-  ) {
-    return false;
-  }
-  const [first, second] = octets as [number, number, number, number];
-  return (
-    first === 10 ||
-    first === 127 ||
-    (first === 172 && second >= 16 && second <= 31) ||
-    (first === 192 && second === 168) ||
-    (first === 169 && second === 254)
-  );
-}
-
-function localIpv6(hostname: string): boolean {
-  return (
-    hostname === '::1' ||
-    hostname.startsWith('fc') ||
-    hostname.startsWith('fd') ||
-    /^fe[89ab]/.test(hostname)
-  );
-}
-
-function localEndpointWithoutAuthentication(baseUrl: string): boolean {
-  try {
-    const hostname = new URL(baseUrl).hostname.replace(/^\[|\]$/g, '').toLowerCase();
-    return (
-      hostname === 'localhost' ||
-      hostname.endsWith('.localhost') ||
-      hostname === 'host.docker.internal' ||
-      hostname === 'gateway.docker.internal' ||
-      (hostname.includes(':') ? localIpv6(hostname) : privateIpv4(hostname))
-    );
-  } catch {
-    return false;
-  }
-}
-
-function legacyChannelAuth(baseUrl: string, secret: string): 'bearer' | 'none' {
-  return secret !== '' || !localEndpointWithoutAuthentication(baseUrl) ? 'bearer' : 'none';
+function legacyChannelAuth(secret: string): 'bearer' | 'none' {
+  /*
+   * v1 没有认证方式字段；它的真实发送语义只有一条：密钥为空就不带认证头。
+   * 不能从主机名猜认证方式，否则 Docker 服务名、局域网 DNS 或无认证代理都会在升级后失效。
+   */
+  return secret.trim() === '' ? 'none' : 'bearer';
 }
 
 function channelNameOf(baseUrl: string): string {
@@ -472,8 +434,7 @@ function migrateLegacyModels(raw: Partial<ModelProfileDoc> & LegacyModelFields):
         displayName: uniqueChannelName(baseName, channelNames),
         protocol: 'openai-compatible',
         baseUrl,
-        // v1 没有认证方式字段：本地兼容端点原本允许空密钥，公网端点则继续要求凭据。
-        auth: legacyChannelAuth(baseUrl, secret),
+        auth: legacyChannelAuth(secret),
       });
       if (secret !== '') {
         channelSecrets[channelId] = secret;

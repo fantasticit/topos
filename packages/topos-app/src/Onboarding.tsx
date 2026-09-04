@@ -33,6 +33,7 @@ export function Onboarding(props: {
   nameSkipped?: boolean | undefined;
   workspaces: readonly ListedWorkspace[];
   models: readonly ListedModel[];
+  currentModelId: string | null;
   modelChannels: readonly ListedModelChannel[];
   onSaveName: (displayName: string) => void;
   /** 「先跳过」。**要落盘**——它与"填了个名字"一样是用户的一次表态。 */
@@ -70,6 +71,7 @@ export function Onboarding(props: {
             modelChannels={props.modelChannels}
             onModelAction={props.onModelAction}
             models={props.models}
+            currentModelId={props.currentModelId}
           />
         </div>
         {skippableOf(step) ? (
@@ -115,6 +117,7 @@ function Progress(props: {
     nameSkipped?: boolean | undefined;
     workspaces: readonly ListedWorkspace[];
     models: readonly ListedModel[];
+    currentModelId: string | null;
   };
 }) {
   const planned = ONBOARDING_STEPS.filter(
@@ -154,6 +157,7 @@ function dotStateOf(
 function StepBody(props: {
   step: OnboardingStep;
   models: readonly ListedModel[];
+  currentModelId: string | null;
   modelChannels: readonly ListedModelChannel[];
   onSaveName: (displayName: string) => void;
   onCreateWorkspace: (workspaceId: string, root?: string) => void;
@@ -173,6 +177,7 @@ function StepBody(props: {
     <div className={styles.embed} data-onboarding-model="true">
       <ModelCenter
         models={props.models}
+        currentModelId={props.currentModelId}
         channels={props.modelChannels}
         onModelAction={props.onModelAction}
       />

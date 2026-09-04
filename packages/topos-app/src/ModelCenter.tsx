@@ -21,6 +21,7 @@ import {
   providerGroups,
   providerOf,
 } from './model-providers.js';
+import { useDefaultModelSelection } from './use-default-model-selection.js';
 import styles from './model-center.module.css';
 
 type ModelAction = (method: string, params: Record<string, unknown>) => Promise<unknown>;
@@ -32,10 +33,7 @@ interface CatalogState {
   readonly error?: string | undefined;
 }
 
-interface ProfileEditorState {
-  readonly model: ListedModel;
-  readonly mode: ProfileEditorMode;
-}
+type ProfileEditorState = { readonly model: ListedModel; readonly mode: ProfileEditorMode };
 
 export function ModelCenter(props: {
   models: readonly ListedModel[];
@@ -49,6 +47,7 @@ export function ModelCenter(props: {
   const [profileEditor, setProfileEditor] = useState<ProfileEditorState>();
   const catalogRequest = useRef(0);
   const currentModelId = props.currentModelId ?? null;
+  const defaultSelection = useDefaultModelSelection(props.onModelAction);
   const run = async (method: string, params: Record<string, unknown>) => {
     if (props.onModelAction === undefined) {
       throw new Error('后台服务未连接，无法修改模型配置。');
@@ -155,6 +154,7 @@ export function ModelCenter(props: {
               <ProfileList
                 models={props.models.filter((model) => model.channelId === channel.id)}
                 currentModelId={currentModelId}
+                selection={defaultSelection}
                 onEdit={(model) => setProfileEditor({ model, mode: 'edit' })}
                 onCopy={(model) => setProfileEditor({ model, mode: 'copy' })}
                 onRemove={removeProfile}

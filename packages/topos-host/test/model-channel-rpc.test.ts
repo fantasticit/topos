@@ -221,6 +221,84 @@ describe('模型渠道 RPC', () => {
     });
   });
 
+  it('Bearer 渠道缺少密钥时不能创建默认模型，且整批不写入', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', { ...channel, auth: 'bearer' });
+      const channelId = (saved as { result: { id: string } }).result.id;
+
+      const created = await rpc(host, 'model.profile.create-many', {
+        profiles: [chat(channelId, '不可用模型')],
+        defaultProfileIndex: 0,
+      });
+      const listed = await rpc(host, 'model.list');
+
+      expect(created).toHaveProperty('error');
+      expect(listed).toMatchObject({ result: { currentId: null, profiles: [] } });
+    });
+  });
+
+  it('清除 Bearer 密钥后不再把原选择显示为可用默认模型', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', {
+        ...channel,
+        auth: 'bearer',
+        apiKey: 'temporary-key',
+      });
+      const channelId = (saved as { result: { id: string } }).result.id;
+      const created = await rpc(host, 'model.profile.create-many', {
+        profiles: [chat(channelId, '原默认模型')],
+        defaultProfileIndex: 0,
+      });
+      const profileId = (created as { result: { ids: string[] } }).result.ids[0]!;
+
+      await rpc(host, 'model.channel.upsert', {
+        ...channel,
+        id: channelId,
+        auth: 'bearer',
+        clearApiKey: true,
+      });
+      const listed = await rpc(host, 'model.list');
+      const selected = await rpc(host, 'model.select', { profileId });
+
+      expect(listed).toMatchObject({
+        result: { currentId: null, profiles: [{ id: profileId, available: false }] },
+      });
+      expect(selected).toHaveProperty('error');
+      expect((await readModelDoc(host.process.docs)).currentId).toBe(profileId);
+    });
+  });
+
+  it('失效的落盘默认引用不满足批量创建对有效默认模型的要求', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', {
+        ...channel,
+        auth: 'bearer',
+        apiKey: 'temporary-key',
+      });
+      const channelId = (saved as { result: { id: string } }).result.id;
+      await rpc(host, 'model.profile.create-many', {
+        profiles: [chat(channelId, '原默认模型')],
+        defaultProfileIndex: 0,
+      });
+      await rpc(host, 'model.channel.upsert', {
+        ...channel,
+        id: channelId,
+        auth: 'bearer',
+        clearApiKey: true,
+      });
+
+      const created = await rpc(host, 'model.profile.create-many', {
+        profiles: [embedding(channelId, '新增向量模型')],
+      });
+      const listed = await rpc(host, 'model.list');
+
+      expect(created).toHaveProperty('error');
+      expect(listed).toMatchObject({
+        result: { currentId: null, profiles: [{ purpose: 'chat' }] },
+      });
+    });
+  });
+
   it('删除模型返回并清理真实引用，旧单层写入方法不再存在', async () => {
     await withHost(async (host) => {
       const saved = await rpc(host, 'model.channel.upsert', channel);

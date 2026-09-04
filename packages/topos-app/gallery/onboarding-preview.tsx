@@ -27,9 +27,18 @@ const MODEL = {
 } as const satisfies ListedModel;
 
 const CASES = [
-  { label: '全新机器：三步都缺', facts: { displayName: '', workspaces: [], models: [] } },
-  { label: '只缺工作区', facts: { displayName: '老赵', workspaces: [], models: [MODEL] } },
-  { label: '只缺模型', facts: { displayName: '老赵', workspaces: [WORKSPACE], models: [] } },
+  {
+    label: '全新机器：三步都缺',
+    facts: { displayName: '', workspaces: [], models: [], currentModelId: null },
+  },
+  {
+    label: '只缺工作区',
+    facts: { displayName: '老赵', workspaces: [], models: [MODEL], currentModelId: 'm1' },
+  },
+  {
+    label: '只缺模型',
+    facts: { displayName: '老赵', workspaces: [WORKSPACE], models: [], currentModelId: null },
+  },
 ];
 
 function Scope(props: { scheme: ColorScheme }) {
@@ -51,6 +60,7 @@ function Scope(props: { scheme: ColorScheme }) {
                   displayName={one.facts.displayName}
                   workspaces={one.facts.workspaces}
                   models={one.facts.models}
+                  currentModelId={one.facts.currentModelId}
                   modelChannels={[]}
                   onSaveName={() => undefined}
                   onSkipName={() => undefined}

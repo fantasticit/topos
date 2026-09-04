@@ -15,6 +15,7 @@ const READY = {
   displayName: '老赵',
   workspaces: [{ id: 'ws1', name: 'ws1' }],
   models: [{ id: 'm1' }],
+  currentModelId: 'm1',
 } as never;
 
 function state(patch: Record<string, unknown>): never {
@@ -36,15 +37,26 @@ describe('引导的触发判定', () => {
   });
 
   it('只缺模型就只配模型', () => {
-    expect(missingSteps(state({ models: [] }))).toEqual(['model']);
+    expect(missingSteps(state({ models: [], currentModelId: null }))).toEqual(['model']);
+  });
+
+  it('模型档案仍在但没有可用默认模型时继续引导配置', () => {
+    expect(
+      missingSteps(
+        state({
+          currentModelId: null,
+          models: [{ id: 'm1', available: false }],
+        }),
+      ),
+    ).toEqual(['model']);
   });
 
   it('全新的机器按称呼 → 工作区 → 模型的顺序走', () => {
-    expect(missingSteps(state({ displayName: undefined, workspaces: [], models: [] }))).toEqual([
-      'name',
-      'workspace',
-      'model',
-    ]);
+    expect(
+      missingSteps(
+        state({ displayName: undefined, workspaces: [], models: [], currentModelId: null }),
+      ),
+    ).toEqual(['name', 'workspace', 'model']);
   });
 
   it('每一步都有自己的标题——用户要知道自己在第几步、这一步是什么', () => {

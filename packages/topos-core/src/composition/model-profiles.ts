@@ -113,6 +113,8 @@ export interface ListedModelChannel extends ModelChannel {
 
 export interface ListedModelProfile extends ModelProfile {
   readonly channelDisplayName: string;
+  /** 渠道存在，且 Bearer 渠道已配置非空凭据。 */
+  readonly available: boolean;
 }
 
 export interface ModelRemovalImpact {
@@ -244,6 +246,7 @@ export function listModelProfiles(doc: ModelProfileDoc): readonly ListedModelPro
     ...profile,
     channelDisplayName:
       doc.channels.find((channel) => channel.id === profile.channelId)?.displayName ?? '未知渠道',
+    available: resolvedModelProfile(doc, profile.id) !== undefined,
   }));
 }
 
@@ -379,7 +382,11 @@ export function selectModelProfile(
   profileId: string,
 ): ModelProfileDoc | null {
   const profile = doc.profiles.find((one) => one.id === profileId);
-  if (profile === undefined || !isModelCompatible(profile, MAIN_MODEL_REQUIREMENTS)) {
+  if (
+    profile === undefined ||
+    !isModelCompatible(profile, MAIN_MODEL_REQUIREMENTS) ||
+    resolvedModelProfile(doc, profileId) === undefined
+  ) {
     return null;
   }
   return { ...doc, currentId: profileId };
@@ -425,7 +432,8 @@ export function selectModelBinding(
   if (
     profileId !== null &&
     (profile === undefined ||
-      (requirements !== undefined && !isModelCompatible(profile, requirements)))
+      (requirements !== undefined && !isModelCompatible(profile, requirements)) ||
+      resolvedModelProfile(doc, profileId) === undefined)
   ) {
     return null;
   }

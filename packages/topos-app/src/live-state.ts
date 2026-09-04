@@ -49,6 +49,8 @@ export interface ListedModel {
   readonly outputModalities: readonly ModelModality[];
   readonly defaults: Readonly<Record<string, unknown>> & { readonly purpose: string };
   readonly references: readonly string[];
+  /** 缺失渠道或 Bearer 凭据时为 false；不可用配置只保留在管理页，不进入选择器。 */
+  readonly available?: boolean | undefined;
   /**
    * `fillUsage` 与 `usageScope` 界面**不编辑，只负责原样带回去**。
    *

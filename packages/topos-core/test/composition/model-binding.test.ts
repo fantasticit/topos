@@ -103,10 +103,10 @@ describe('能力块的模型指派', () => {
     expect(removeModelProfile(doc!, 'chat-1').bindings[SEEING]).toBe('vision-1');
   });
 
-  it('没配密钥的档案取不出来——发不出去的请求不如当场说没配', () => {
+  it('没配密钥的档案不能建立新绑定——发不出去的请求不如当场说没配', () => {
     const doc = selectModelBinding(upsertModelProfile(channelDoc(''), VISION), SEEING, 'vision-1');
 
-    expect(boundModelProfile(doc!, SEEING)).toBeUndefined();
+    expect(doc).toBeNull();
   });
 
   /**

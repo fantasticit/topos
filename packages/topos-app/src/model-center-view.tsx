@@ -2,6 +2,8 @@ import { Alert, Button, Space, Tag, Tooltip } from 'antd';
 import { Copy, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 
 import type { ListedModel, ListedModelChannel } from './live-state.js';
+import { isListedModelCompatible, MAIN_MODEL_REQUIREMENTS } from './model-compatibility.js';
+import type { DefaultModelSelection } from './use-default-model-selection.js';
 import styles from './model-center.module.css';
 
 export function ChannelSummary(props: { channel: ListedModelChannel; count: number }) {
@@ -78,6 +80,7 @@ export function ChannelActions(props: {
 export function ProfileList(props: {
   models: readonly ListedModel[];
   currentModelId: string | null;
+  selection: DefaultModelSelection;
   onEdit: (model: ListedModel) => void;
   onCopy: (model: ListedModel) => void;
   onRemove: (model: ListedModel) => void;
@@ -90,11 +93,29 @@ export function ProfileList(props: {
   return (
     <div className={styles.list}>
       {props.models.map((model) => (
-        <article key={model.id} className={styles.item} data-model-profile={model.id}>
+        <article
+          key={model.id}
+          className={styles.item}
+          data-model-profile={model.id}
+          data-model-current={String(props.currentModelId === model.id)}
+        >
           <div className={styles.itemMain}>
             <div className={styles.itemName}>
               {model.displayName}
               {props.currentModelId === model.id ? <Tag color="success">默认对话模型</Tag> : null}
+              {props.currentModelId !== model.id &&
+              isListedModelCompatible(model, MAIN_MODEL_REQUIREMENTS) ? (
+                <Button
+                  type="link"
+                  size="small"
+                  data-model-select-default={model.id}
+                  disabled={props.selection.disabled}
+                  loading={props.selection.pendingId === model.id}
+                  onClick={() => props.selection.select(model.id)}
+                >
+                  设为默认
+                </Button>
+              ) : null}
             </div>
             <div className={styles.itemMeta}>
               <span className={styles.remoteId}>{model.remoteModelId}</span>
