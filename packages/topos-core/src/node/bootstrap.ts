@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { AGENT_HOME_DIRNAME } from '../scope/home.js';
+import { stripBom } from '../store/text.js';
 
 export const BOOTSTRAP_FILENAME = 'home.json';
 
@@ -67,7 +68,9 @@ export function readBootstrap(deps?: BootstrapDeps): BootstrapRecord {
     return {};
   }
   try {
-    const parsed = JSON.parse(raw) as { home?: unknown; user?: unknown };
+    // 这一份是用户会手工改的（"把数据根挪到别的盘"的正路），而 Windows 上改它的
+    // 默认方式会加 BOM。理由与范围写在 `../store/text.ts` 上。
+    const parsed = JSON.parse(stripBom(raw)) as { home?: unknown; user?: unknown };
     return { home: nonBlank(parsed.home), user: nonBlank(parsed.user) };
   } catch {
     return {};

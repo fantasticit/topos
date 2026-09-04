@@ -18,7 +18,20 @@ export interface WorkspaceFileEntry {
 
 /** 工作区文件访问。**路径一律是已过边界判定的绝对路径**——本端口不做任何检查。 */
 export interface WorkspaceFs {
-  /** 按 UTF-8 读取；不存在或是目录时抛错。 */
+  /**
+   * 按 UTF-8 读取；不存在或是目录时抛错。
+   *
+   * **开头的 BOM 不算内容**：它是编码标记，与 `TextDecoder`（`Read` 走的那条路）
+   * 的缺省行为一致，理由见 `store/text.ts`。
+   *
+   * 立论落在**现存的消费者**上：本方法交出去的字符串会直接进模型的上下文
+   * （`@topos/plugin-skill` 读技能正文、`@topos/plugin-wiki` 巡检知识库正文），
+   * 而模型看到的同一份文件不该因为它经哪个工具读进来而多出一个不可见字符。
+   *
+   * **`Edit` 不走这里**，它要的比"正文"多一样——原文件开头有没有那个标记，好在整份
+   * 写回时还原（`tools/fs-edit.ts` 走 `readBytes` + `decodeText`）。别据此以为这条
+   * `stripBom` 没有消费者。
+   */
   readFile(absolutePath: string): Promise<string>;
   /** 按 UTF-8 写入，父目录不存在时自动创建。 */
   writeFile(absolutePath: string, contents: string): Promise<void>;

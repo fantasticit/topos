@@ -98,11 +98,38 @@ export const AUTOMATION_TRIGGER_VARIANTS: readonly Record<string, unknown>[] = [
   },
 ];
 
+/**
+ * 触发那一格。**`type` 与变体表缺一不可，两样各堵一个真出现过的坏结果。**
+ *
+ * ## `type: 'object'`：漏了它，模型会把这一格当成一段文本
+ *
+ * 这一格从前只有一句描述加一张变体表，**没有说过自己是什么类型**——全仓所有别的
+ * 对象参数（`SUMMON` / `EFFECTIVE_RANGE` / `CADENCE` / `TIME_OF_DAY`）都写着
+ * `type: 'object'`，只有它没有。产线上的后果是 `automation_create` 连着三次拒掉同一条
+ * 任务，三次都报「「触发方式」必须是一个对象」，而模型自认为递的就是对象：它换了三种
+ * 触发形态、换了键的顺序，**一次都没有改到点子上**，因为不对的不是形态而是类型。
+ *
+ * 一个没有 `type` 的属性，模型（以及沿途做 schema 转换的网关）拿它当字符串是完全讲得
+ * 通的——JSON Schema 里省略 `type` 的语义是"什么类型都行"。于是"写不出来 > 写出来再
+ * 报错"这条判据在这一格上一个字都没落地：那三个变体只描述了对象长什么样，没有一处说
+ * **必须**是对象。
+ *
+ * ## `anyOf` 而不是 `oneOf`：语义在这里等价，兼容性不等价
+ *
+ * 三个变体的 `kind` 是互斥的 `const`，一个值不可能同时满足两个，因此"恰好命中一个"
+ * 与"至少命中一个"在这一格上判出来的是同一件事。但**下游认不认得它们不一样**：
+ * OpenAI 那条协议的结构化输出只接受 `anyOf`，`oneOf` 是明确不支持的关键字，而本仓的
+ * 传输层把 schema **原样**塞进 `parameters`（`model/openai/request.ts` 的 `toolsOf`），
+ * 沿途没有任何一处会把它翻译过去。同样的取舍下选那个两边都认得的写法。
+ */
 const TRIGGER = {
+  type: 'object',
   description:
-    '触发时间，三选一。没有 cron 表达式那一格：各家 cron 方言互不兼容且分歧不会报错，' +
+    '触发时间，三选一，必须是一个 JSON 对象（不是一段 JSON 文本，也不是数组）。' +
+    '例如 {"kind":"interval","every":5,"unit":"minutes"}。' +
+    '没有 cron 表达式那一格：各家 cron 方言互不兼容且分歧不会报错，' +
     '夏令时与相位锚点在 cron 里也表达不出来。',
-  oneOf: AUTOMATION_TRIGGER_VARIANTS,
+  anyOf: AUTOMATION_TRIGGER_VARIANTS,
 };
 
 const EFFECTIVE_RANGE = {

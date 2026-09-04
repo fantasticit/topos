@@ -165,6 +165,19 @@ async function refuseWith(
   return tool.execute({ ...MINIMAL, workspaceId: undefined }, NO_TOOL_CONTEXT);
 }
 
+/** 下一次触发那一刻；读不回来就是 `NaN`（那样断言必然红，不会蒙对）。 */
+function nextOf(task: AutomationTask | null): number {
+  if (task === null) {
+    return Number.NaN;
+  }
+  const decision = evaluateSchedule(
+    task,
+    { lastEvaluatedEpochMs: T0 },
+    { epochMs: T0, timeZone: task.timeZone },
+  );
+  return decision.next?.startEpochMs ?? Number.NaN;
+}
+
 /** 落盘那一份的相位锚点；不是间隔那一档就是 `NaN`（那样断言必然红，不会蒙对）。 */
 function anchorOf(task: AutomationTask | null): number {
   return task?.trigger.kind === 'interval' ? task.trigger.anchorEpochMs : Number.NaN;
@@ -210,7 +223,10 @@ function triggerVariantKindsOf(schema: { readonly properties: Readonly<Record<st
   if (typeof trigger !== 'object' || trigger === null) {
     return [];
   }
-  const variants = (trigger as { readonly oneOf?: unknown }).oneOf;
+  // 变体表挂在 `anyOf` 上，不是 `oneOf`：三个变体的 `kind` 互斥，两者在这一格上判出
+  // 来的是同一件事，而 OpenAI 那条协议的结构化输出只认得前者（理由写在 `schema.ts`
+  // 的 `TRIGGER` 上）。读死这个键，是为了它哪天被换回去时这一条当场红。
+  const variants = (trigger as { readonly anyOf?: unknown }).anyOf;
   if (!Array.isArray(variants)) {
     return [];
   }
@@ -871,5 +887,143 @@ describe('定时任务的四件工具', () => {
         apart: true,
       });
     });
+  });
+});
+
+/**
+ * **模型把嵌套那一格写成了 JSON 文本。**
+ *
+ * 这不是假想的形态，是产线上撞出来的：`automation_create` 连着三次拒掉同一条任务，
+ * 三次的报错都是「「触发方式」必须是一个对象」——而模型自认为递的就是对象，于是它
+ * 换了三种触发形态、换了键的顺序，一次都没有改到点子上。根因有两半，两半都要堵：
+ *
+ * 1. **schema 那一格从来没说过自己是对象**：它只有一个 `oneOf` 加一句描述。全仓所有
+ *    别的对象参数都写着 `type: 'object'`，只有这一格没有——而一个没有 `type` 的
+ *    属性，模型（以及沿途做 schema 转换的网关）拿它当字符串是完全讲得通的。
+ * 2. **入参那一层不认 JSON 文本**：一段 `"{\"kind\":\"interval\",…}"` 与一个对象在
+ *    这里的差别是**无损可还原**的，而拒掉它换来的是模型在原地打转。
+ *
+ * 数组那一档**还原之后照样拒**：一段 `"[…]"` 的文本会被 `JSON.parse` 还原成数组
+ * （那一步只管把文本变回它本来的形状），而数组本身不是一个合法的触发形态——
+ * "数组里有两个变体时算哪一个"没有无歧义的答案，替它猜就是猜。那一档因此只要求
+ * 错误说得出收到的是什么、该改成什么。
+ */
+describe('嵌套那一格被写成了 JSON 文本', () => {
+  const INTERVAL = { kind: 'interval', every: 5, unit: 'minutes' } as const;
+
+  it('schema 里 trigger 那一格自己说得出它是个对象', () => {
+    const trigger = AUTOMATION_CREATE_SCHEMA.properties.trigger as { readonly type?: unknown };
+
+    expect(trigger.type).toBe('object');
+  });
+
+  it('trigger 递的是一段 JSON 文本：还原后建得成，落盘那份与直接递对象一字不差', async () => {
+    const fx = await fixture();
+
+    const asText = await fx.call('automation_create', {
+      ...MINIMAL,
+      taskId: 'as-text',
+      trigger: JSON.stringify(INTERVAL),
+    });
+    const asObject = await fx.call('automation_create', {
+      ...MINIMAL,
+      taskId: 'as-object',
+      trigger: { ...INTERVAL },
+    });
+
+    expect([asText.ok, asObject.ok]).toEqual([true, true]);
+    expect((await fx.store.readTask('as-text'))?.trigger).toEqual(
+      (await fx.store.readTask('as-object'))?.trigger,
+    );
+  });
+
+  it('其余几格嵌套的东西同样收 JSON 文本，不是只给 trigger 开了后门', async () => {
+    const fx = await fixture();
+
+    const result = await fx.call('automation_create', {
+      ...MINIMAL,
+      taskId: 'nested-as-text',
+      summon: JSON.stringify({ kind: 'expert', id: 'analyst' }),
+      effectiveRange: JSON.stringify({ fromDate: '2026-09-01', untilDate: null }),
+    });
+    const stored = await fx.store.readTask('nested-as-text');
+
+    expect(result.ok).toBe(true);
+    expect({ summon: stored?.summon, range: stored?.effectiveRange }).toEqual({
+      summon: { kind: 'expert', id: 'analyst' },
+      range: { fromDate: '2026-09-01', untilDate: null },
+    });
+  });
+
+  it('递的是一段不成 JSON 的文本：拒，且错误里回显收到的原文', async () => {
+    const fx = await fixture();
+
+    const result = await fx.call('automation_create', {
+      ...MINIMAL,
+      trigger: '每 5 分钟一次',
+    });
+
+    expect(result.ok).toBe(false);
+    // 判据是**说得出收到的是什么**：只说"必须是一个对象"时，模型手里那段文本在它
+    // 自己看来就是一个对象的意思，它会再递一次同样的东西。
+    expect(result.output).toContain('每 5 分钟一次');
+    expect(await fx.store.readTask(MINIMAL.taskId)).toBeNull();
+  });
+
+  it('递的是一个数组：拒，且错误说得出该改成一个对象', async () => {
+    const fx = await fixture();
+
+    const result = await fx.call('automation_create', {
+      ...MINIMAL,
+      trigger: [{ ...INTERVAL }],
+    });
+
+    expect(result.ok).toBe(false);
+    // 断的是**回显那一段**，不是消息里出现过"数组"两个字：变异检验实测，把回显整个
+    // 拿掉之后这一条仍然绿——因为末尾那句"不要写成数组"本来就含着它。判据于是挪到
+    // 唯一有区分力的那一层：这条错说不说得出**收到的**是什么。
+    expect(result.output).toContain('收到的是一个数组');
+    expect(await fx.store.readTask(MINIMAL.taskId)).toBeNull();
+  });
+});
+
+/**
+ * **人拿编辑器写进任务目录的那一份。**
+ *
+ * 产线上的路径是这样走出来的：`automation_create` 一直建不成（上一节那条根因），
+ * 用户于是照着已有的一份 calendar 任务手写了一份 interval 的——而 calendar 那一份
+ * 里**没有 `anchorEpochMs` 可抄**，那一格只有间隔那一档才有。于是这份文档在
+ * `automation_list` 里报「「起算时刻」必须是一个绝对时刻（epoch 毫秒），收到的是
+ * undefined」，而他没有任何办法知道那个数该填什么。
+ *
+ * 判据不是"不报错了"，是**这条任务真的进得了调度**：读得回来、下一次触发算得出来。
+ */
+describe('手工写进任务目录的间隔任务', () => {
+  it('没有相位锚点也读得回来，并且列得出下一次触发', async () => {
+    const fx = await fixture();
+    await fx.seed(
+      'manual-interval.json',
+      JSON.stringify({
+        name: '手工写的那一份',
+        enabled: true,
+        prompt: '把昨天的进展汇总写进知识库。',
+        workspaceId: 'ws-1',
+        approvedMode: 'read-only',
+        timeZone: HOST_TZ,
+        trigger: { kind: 'interval', every: 5, unit: 'minutes' },
+      }),
+    );
+
+    const result = await fx.call('automation_list', {});
+    const stored = await fx.store.readTask('manual-interval');
+
+    expect(result.ok).toBe(true);
+    expect(stored?.trigger).toEqual({
+      kind: 'interval',
+      every: 5,
+      unit: 'minutes',
+      anchorEpochMs: 0,
+    });
+    expect(nextOf(stored)).toBe(T0 + 5 * 60_000);
   });
 });

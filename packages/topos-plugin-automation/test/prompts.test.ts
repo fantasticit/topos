@@ -32,7 +32,8 @@ import { BUILTIN_PROMPTS_DIR, PROMPT_VAR_NAMES, promptFlagsOf } from '@core/comp
 import { createNodePromptFileSystem } from '@core/node/prompt-fs';
 import { PLUGIN_ORDER_RANGE, assemblePrompt, loadPromptSections } from '@core/prompt';
 
-import { AUTOMATION_PLUGIN_ID, AUTOMATION_TRIGGER_KINDS } from '@/index';
+import { AUTOMATION_PLUGIN_ID, AUTOMATION_TRIGGER_KINDS, invalidTask } from '@/index';
+import { taskFromToolInput } from '@/node/tools/input';
 import {
   AUTOMATION_PROMPT_FLAG,
   AUTOMATION_PROMPT_ORDER,
@@ -83,6 +84,13 @@ async function sectionText(): Promise<string> {
   }
   return section.render(VARS);
 }
+
+/**
+ * 建那一下的墙钟。**钉死，不取真实时间**——取真实时间的话，`once` 那个例子里的日期
+ * 总有一天会落到过去，于是这条用例在某个与代码毫无关系的早晨自己红掉。钉住之后它
+ * 守的是「示例本身合法」，而不是「今天是几号」。
+ */
+const NOW = Date.UTC(2026, 0, 1);
 
 /** 那份 md 的原文——**frontmatter 要按文本读**，装配后的结构里已经看不到它了。 */
 async function sectionFile(): Promise<string> {
@@ -198,6 +206,33 @@ describe('那一节的正文：四件，一件不少', () => {
     expect(text).toContain('cron');
     // 只说"不许写"不够：不给理由，模型只会把它当一条武断的规矩然后试着绕。
     expect(text).toMatch(/cron[\s\S]{0,400}(夏令时|方言|互不兼容)/);
+  });
+
+  /**
+   * **每一档都得有一个照抄就能用的例子，而"能用"由解析层说了算。**
+   *
+   * 产线上模型把 `trigger` 递成了一段 JSON 文本，连着三次都没改对——它读到的这一节
+   * 从头到尾只描述了三种形态**是什么**，一处都没有示范它长什么样。补例子容易，补出
+   * 一个解析层不认的例子同样容易，而后者比没有例子更坏：模型会照着它写，然后每次都
+   * 失败。所以判据不是"文本里有没有花括号"，是**把例子从提示词里抠出来真的建一遍**。
+   */
+  it('二之二、三种形态各给一个例子，且每个例子都真的建得成', async () => {
+    const text = await sectionText();
+    const examples = [...text.matchAll(/^\s*(\{.*\})\s*$/gm)].map(
+      (match) => JSON.parse(match[1] ?? '') as { readonly kind?: unknown },
+    );
+
+    expect(examples.map((one) => one.kind)).toEqual([...AUTOMATION_TRIGGER_KINDS]);
+    for (const trigger of examples) {
+      const task = taskFromToolInput({
+        taskId: 'from-prompt',
+        input: { name: '照着提示词抄的', prompt: '做点什么。', trigger },
+        nowEpochMs: NOW,
+        defaultTimeZone: 'UTC',
+        fail: invalidTask('from-prompt'),
+      });
+      expect(task.trigger.kind).toBe(trigger.kind);
+    }
   });
 
   /**

@@ -124,12 +124,34 @@ interface Dialect {
  *  - **不换行**：与命令同行，PowerShell 报错里的行号才还指着模型写的那一行。
  *  - **`UTF8Encoding` 的无参构造**（不是 `[Text.Encoding]::UTF8`）：后者带 BOM 标识。
  *
+ * ## 第四个方向：**写文件**
+ *
+ * 上面三个方向管的都是进程间那条管道，而模型在 Windows 上最常做的事之一是写文件，
+ * 那条路**不跟着 `[Console]::OutputEncoding` 走**：`Out-File` / `Set-Content` /
+ * `Add-Content` / `Export-Csv` 在 Windows PowerShell 5.1 上缺省写 ANSI（中文系统
+ * 就是 GBK）。于是模型写出去的中文成了 GBK 字节，下一次 `Read` 按 UTF-8 解出来是
+ * 替换字符——与 stdout 那条路一模一样的不可逆损失，只是换了个出口。
+ *
+ * `$PSDefaultParameterValues['*:Encoding']` 是唯一一处**一次说完**的地方；逐个
+ * cmdlet 去交代等于指望模型每次都记得加 `-Encoding`。
+ *
+ * **代价要说清：5.1 上这个 `utf8` 带 BOM。** 5.1 的 `-Encoding utf8` 写的是
+ * BOM + UTF-8（PowerShell 7 才把 `utf8` 定义成无 BOM、另给 `utf8BOM`）。也就是说
+ * 这一条把「GBK」换成了「带 BOM 的 UTF-8」——**而后者在本仓已经是无害的**：读文本
+ * 那一层统一剥掉开头的 BOM（`store/text.ts`）。两者是一对，单独上任何一条都只解决
+ * 一半：只剥不钉，写出去的仍是 GBK（读回来是替换字符）；只钉不剥，写出去的 BOM 会
+ * 让下一个 `JSON.parse` 在第一个字符上抛。
+ *
+ * `>` 与 `>>` 这两个重定向操作符**管不了**：5.1 上它们固定写 UTF-16LE，
+ * `$PSDefaultParameterValues` 对它们不起作用。那一条只能靠工具描述里那句话。
+ *
  * **在真 Windows 上没有验证过**（开发机是 macOS，跑不了 PowerShell）：机检只到
  * 「交给运行器的 argv 长这样」为止，「输出真的变成 UTF-8 了」仍是缺口。
  */
 const POWERSHELL_UTF8_PRELUDE =
   'try{[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new()}catch{};' +
-  '$OutputEncoding=[Console]::OutputEncoding;';
+  '$OutputEncoding=[Console]::OutputEncoding;' +
+  "try{$PSDefaultParameterValues['*:Encoding']='utf8'}catch{};";
 
 const BASH: Dialect = {
   name: 'Bash',

@@ -355,3 +355,97 @@ describe('运行记录：审计流被外部改写过时说得出来', () => {
     ).toBe('AUTOMATION_RUN_CORRUPT');
   });
 });
+
+/**
+ * **相位锚点缺席**：`anchorEpochMs` 是一个人用编辑器写不出来的字段（它的语义是绝对
+ * 时间线上的一个点，界面才有本事把它显示成人话）。此前缺这一格 = 整份文档坏掉，
+ * 而那条错（「「起算时刻」必须是一个绝对时刻（epoch 毫秒），收到的是 undefined」）
+ * 对一个正在手工编辑的人**没有任何可操作性**——他没有任何办法知道该填什么数。
+ *
+ * 补齐的值**必须与读取时刻无关**，这不是洁癖：调度循环**每一拍都重新 `scanTasks()`**
+ * （`node/loop.ts` 的 `runRound`）。补一个跟着"此刻"走的锚点，等于每一拍都把起点推到
+ * 下一格网格上，而 `rawWindowAfter` 在 `at < anchorEpochMs` 时返回的正是那个起点——
+ * 于是这条任务的下一次触发**永远在未来**，一次都不会执行，且沿途没有任何一处报错。
+ *
+ * 取 0（epoch 原点）而不是别的常数：窗口集合是 `anchor + k × 周期`，`anchor` 取周期的
+ * 任意整数倍给出的是**同一个集合**，而 0 是其中唯一一个不依赖任何外部事实的取值——
+ * 它与工具那一侧算出来的锚点（`(⌊now / 周期⌋ + 1) × 周期`）落在同一张网格上。
+ */
+describe('间隔触发：手工写的文档没有相位锚点', () => {
+  const noAnchor = { kind: 'interval', every: 5, unit: 'minutes' } as const;
+
+  it('缺席即补在网格原点，整份文档照常读得回来', () => {
+    expect(parse({ ...MINIMAL, trigger: { ...noAnchor } }).trigger).toEqual({
+      kind: 'interval',
+      every: 5,
+      unit: 'minutes',
+      anchorEpochMs: 0,
+    });
+  });
+
+  it('补出来的锚点与读取时刻无关：同一份文档读两次是同一条时间线', () => {
+    // 变异检验的落点：实现里但凡取了一次墙钟，这一条与上一条必有一条红。
+    const first = parse({ ...MINIMAL, trigger: { ...noAnchor } });
+    const second = parse({ ...MINIMAL, trigger: { ...noAnchor } });
+
+    expect(first.trigger).toEqual(second.trigger);
+  });
+
+  it('补齐之后调度层照样算得出下一次触发，且它就是网格上紧邻的那一格', () => {
+    const task = parse({ ...MINIMAL, trigger: { ...noAnchor }, timeZone: TZ });
+    const period = 5 * 60_000;
+    // `T0` 本身就落在这张网格上（它是 300000 的整数倍），因此下一格是 `T0 + 一个周期`。
+    // 断言到具体的那一刻而不是"能被周期整除"：后者对任何锚点都成立，杀不死"锚点跟着
+    // 墙钟走"这个变异。
+    const decision = evaluateSchedule(
+      task,
+      { lastEvaluatedEpochMs: T0 },
+      { epochMs: T0, timeZone: TZ },
+    );
+
+    expect(decision.next?.startEpochMs).toBe(T0 + period);
+  });
+
+  it('补齐的代价是真的：从没跑过的那一拍，紧邻的那个窗口就算到点', () => {
+    /*
+     * 这一条守的是**被认下来的那个代价本身**，不是它的实现细节。
+     *
+     * 上面几条断的是 `anchorEpochMs === 0` 与"下一次是哪一刻"；把这个常数换成一个
+     * 未来的时刻，那几条会红——但它们红的理由是"数不对"，说不出真正变了的是什么。
+     * 真正变了的是：起点落在未来时，`rawWindowAfter` 返回的就是那个起点，于是这条
+     * 任务的第一拍**永远没有到点的窗口**，一次都不会执行且沿途不报错。
+     *
+     * 判据因此落在 `due` 上：从没跑过（游标为空 → 下界是 `now - 宽限窗`）、此刻刚过
+     * 一个网格点，这一拍必须真的判为到点。
+     */
+    const task = parse({ ...MINIMAL, trigger: { ...noAnchor }, timeZone: TZ });
+    const justAfterGrid = T0 + 30_000;
+
+    const decision = evaluateSchedule(
+      task,
+      { lastEvaluatedEpochMs: null },
+      { epochMs: justAfterGrid, timeZone: TZ },
+    );
+
+    // 只留这一句：第二句「间隔小于一个周期」在上一句成立时恒真（30 秒 < 5 分钟），
+    // 那是装饰不是判据，而恒真的断言只会让人以为这里守了两道。
+    expect(decision.due?.startEpochMs).toBe(T0);
+  });
+
+  it('写了但写坏了仍然拒——补齐只对"没写"生效，不对"写错了"生效', () => {
+    expect(
+      codeOf(() => parse({ ...MINIMAL, trigger: { ...noAnchor, anchorEpochMs: '刚刚' } })),
+    ).toBe('AUTOMATION_TASK_INVALID');
+    expect(
+      codeOf(() => parse({ ...MINIMAL, trigger: { ...noAnchor, anchorEpochMs: Number.NaN } })),
+    ).toBe('AUTOMATION_TASK_INVALID');
+  });
+
+  it('单次触发的执行时刻**不**补：那一格缺席时没有任何值能代表用户的意思', () => {
+    // 与上面那一档刻意不同：`atEpochMs` 说的是"哪一刻跑这一次"，补一个默认值等于
+    // 替用户挑了一个他从没说过的时刻，而 `anchorEpochMs` 补的只是相位，跑的时刻不变。
+    expect(codeOf(() => parse({ ...MINIMAL, trigger: { kind: 'once' } }))).toBe(
+      'AUTOMATION_TASK_INVALID',
+    );
+  });
+});

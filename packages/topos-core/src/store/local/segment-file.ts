@@ -6,6 +6,7 @@
  */
 import { createReadStream } from 'node:fs';
 
+import { stripBom } from '../text.js';
 import { StoreError } from '../types.js';
 
 /** 行分隔符的字节值。按字节切分而不是按字符：偏移量要能直接用于截断文件。 */
@@ -72,7 +73,10 @@ export function encodeLine(seq: number, value: unknown): string {
 export function decodeLine(line: string, file: string): { seq: number; value: unknown } {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(line);
+    // 分片由本仓独占写入（从不写 BOM），但**手工看过一眼再保存**足以给首行加上它，
+    // 而那会让整条流从第一条记录起就报损坏。剥在解析这一步，不碰上游的字节位置
+    // ——那些位置是游标的依据（`../text.ts`）。
+    parsed = JSON.parse(stripBom(line));
   } catch (cause) {
     throw new StoreError('CORRUPT_SEGMENT', `分片 ${file} 中出现无法解析的行`, { cause });
   }

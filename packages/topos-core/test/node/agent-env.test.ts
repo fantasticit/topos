@@ -846,3 +846,55 @@ describe('Windows：宿主那份 PATHEXT 确实到达了子进程', () => {
     expect(entries).toContain('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\Modules');
   });
 });
+
+/**
+ * **Python 在 Windows 上的默认编码。**
+ *
+ * 整条链路按 UTF-8 解（`node/process-runner.ts` 的 `StringDecoder('utf8')`），
+ * PowerShell 那一端已经由前奏钉住（`tools/bash.ts`）。剩下的缺口是**模型起的那些
+ * native 进程**，其中最常见、也最会说中文的是 Python：它在 Windows 上
+ *
+ *  - `print()` 到管道时用 `locale.getpreferredencoding()`（中文系统 = CP936），
+ *  - `open()` 不给 `encoding=` 时同样用它。
+ *
+ * 于是模型跑一段脚本、打印一行中文，回到这一侧就是替换字符；它写出去的文件也是
+ * GBK，下一次 `Read` 再解一次同样的损失。两个变量各堵一头，且都是 Python 官方
+ * 提供的开关，不是我们发明的旁门：`PYTHONUTF8=1` 是 PEP 540 的 UTF-8 模式
+ * （管 `open()` 与标准流），`PYTHONIOENCODING` 只管标准流——**两个都给**是因为
+ * 前者在 3.7 以下不存在，而那样的解释器在企业 Windows 上真的还在跑。
+ *
+ * ## 为什么不顺手给 POSIX 也加上
+ *
+ * 那一侧没有这个失败：locale 本来就是 UTF-8，而受限进程的 `LC_ALL=C` 会触发
+ * PEP 538 的 locale 强制（`C` → `C.UTF-8`）。加一条无病呻吟的环境变量，换来的是
+ * 一个"两个平台行为为什么不一样"的问题；真出了事再加，那时有现场。
+ */
+describe('Windows：native 进程的默认编码也钉成 UTF-8', () => {
+  it('Python 的两个编码开关都在，且都是 UTF-8', () => {
+    const env = windowsEnv();
+
+    expect({ utf8: env['PYTHONUTF8'], io: env['PYTHONIOENCODING'] }).toEqual({
+      utf8: '1',
+      io: 'utf-8',
+    });
+  });
+
+  it('宿主自己配过就以宿主的为准——这是缺省，不是强制', () => {
+    // 一个真的要读 GBK 的用户必须有办法说出口。他在宿主环境里设的那份原样带过去。
+    const env = windowsEnv({ env: { PYTHONUTF8: '0', PYTHONIOENCODING: 'gbk' } });
+
+    expect({ utf8: env['PYTHONUTF8'], io: env['PYTHONIOENCODING'] }).toEqual({
+      utf8: '0',
+      io: 'gbk',
+    });
+  });
+
+  it('POSIX 那一侧一个都不加', () => {
+    const env = posixEnv();
+
+    expect({ utf8: env['PYTHONUTF8'], io: env['PYTHONIOENCODING'] }).toEqual({
+      utf8: undefined,
+      io: undefined,
+    });
+  });
+});

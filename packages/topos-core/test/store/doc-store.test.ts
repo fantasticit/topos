@@ -385,3 +385,56 @@ describe('store/DocStore 键的安全性', () => {
     await expect(store.delete(key)).rejects.toBeInstanceOf(StoreError);
   });
 });
+
+/**
+ * **BOM：Windows 上一次「另存为 UTF-8」就够把整份配置打掉。**
+ *
+ * Windows PowerShell 5.1 的 `Out-File -Encoding UTF8`、记事本的「UTF-8」、
+ * `Export-Csv`——写出来的都是 **BOM + UTF-8**。而 Node 的 `readFile(f,'utf8')`
+ * **原样保留**那三个字节，于是 `JSON.parse` 的第一个字符是 U+FEFF，当场抛错。
+ *
+ * 后果不是"读不出这一份"，是**整份配置被判为损坏**：`readSystemConfig` 的
+ * catch 会把 `config.json` 存档成 `config.damaged.json` 并按"还没配过"启动——
+ * 用户的模型配置与工作区清单一起归零，而他看到的只是一个崭新的客户端。
+ *
+ * 剥在这一层而不是每个 `JSON.parse` 之前：走这个面的消费者有系统配置、工作区
+ * 清单、定时任务、每个插件自己的配置口袋，逐个去修必然漏，而漏掉的那个的现象
+ * 与这里一模一样。**BOM 是编码标记不是内容**——把它当内容交出去，本身就是这一层
+ * 没做完的工作。
+ *
+ * 写入侧一个字不改（Node 写 UTF-8 从不加 BOM），因此"读回来逐字一致"对我们
+ * 自己写的文档仍然成立；剥掉的只可能是**别人**写进来的那三个字节。
+ */
+describe('store/DocStore 与 BOM', () => {
+  it('别的工具写进来的 UTF-8 BOM 不进内容——JSON.parse 拿到的是干净的第一个字符', async () => {
+    const store = createLocalDocStore({ root });
+    const body = JSON.stringify({ version: 1, id: 'w1' }, null, 2);
+    await writeFile(path.join(root, 'config.json'), `\uFEFF${body}`, 'utf8');
+
+    const read = await store.read('config.json');
+
+    expect(read).toBe(body);
+    expect(() => JSON.parse(read ?? '')).not.toThrow();
+  });
+
+  it('内容当中的 U+FEFF 一个都不动——剥的是编码标记，不是正文里的字符', async () => {
+    const store = createLocalDocStore({ root });
+    // 零宽不换行空格出现在正文里是合法的（它就是个普通字符）。按"全文替换"去写这条
+    // 剥离，这一条当场红——而那正是变异检验要钉住的差别。
+    const body = `{"note":"a\uFEFFb"}`;
+    await writeFile(path.join(root, 'inner.json'), `\uFEFF${body}`, 'utf8');
+
+    expect(await store.read('inner.json')).toBe(body);
+  });
+
+  it('我们自己写的文档一个字节都没变：写进去什么，读出来还是什么', async () => {
+    const store = createLocalDocStore({ root });
+    const contents = `${JSON.stringify({ version: 1 }, null, 2)}\n`;
+
+    await store.write('mine.json', contents);
+
+    expect(await store.read('mine.json')).toBe(contents);
+    // 盘上那份也不许被动过——剥离是读这一侧的事，不是一次静默的重写。
+    expect(await readFile(path.join(root, 'mine.json'), 'utf8')).toBe(contents);
+  });
+});

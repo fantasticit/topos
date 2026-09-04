@@ -586,11 +586,33 @@ describe('坏记录显式报错，不静默跳过', () => {
       ['zero', { kind: 'interval', every: 0, unit: 'minutes', anchorEpochMs: T0 }],
       ['frac', { kind: 'interval', every: 1.5, unit: 'minutes', anchorEpochMs: T0 }],
       ['anchor', { kind: 'interval', every: 5, unit: 'minutes', anchorEpochMs: 'now' }],
-      ['no-anchor', { kind: 'interval', every: 5, unit: 'minutes' }],
     ] as const) {
       await f.seedTask(`iv-${name}.json`, { trigger });
       expect(await codeOf(() => f.store.readTask(`iv-${name}`))).toBe('AUTOMATION_TASK_CORRUPT');
     }
+  });
+
+  /**
+   * **锚点缺席这一档从"拒"改判成了"补"**，裁决与理由写在 `task-doc.ts` 的
+   * `INTERVAL_ANCHOR_ORIGIN` 上：那一格是一个人拿编辑器写不出来的数（它的语义是绝对
+   * 时间线上的一个点），而它决定的只是相位不是"哪一刻跑"——`anchor` 取周期的任意
+   * 整数倍给出的是同一个窗口集合。拒掉它，用户手里就是一份读不回来、且他没有任何
+   * 办法自行修好的文档。
+   *
+   * **写坏了仍然拒**（上面那张表里的 `anchor` 那一行）：补齐只对"没写"生效。
+   */
+  it('间隔触发：锚点缺席不算坏文档，补在网格原点上', async () => {
+    const f = await fixture();
+    await f.seedTask('iv-no-anchor.json', {
+      trigger: { kind: 'interval', every: 5, unit: 'minutes' },
+    });
+
+    expect((await f.store.readTask('iv-no-anchor'))?.trigger).toEqual({
+      kind: 'interval',
+      every: 5,
+      unit: 'minutes',
+      anchorEpochMs: 0,
+    });
   });
 
   it('单次触发：时刻不是一个有效的数字时刻，拒', async () => {

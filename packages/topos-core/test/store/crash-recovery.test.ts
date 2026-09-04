@@ -202,3 +202,26 @@ describe('其余位置的损坏 · 照旧显式报错', () => {
     expect((error as StoreError).code).toBe('CORRUPT_SEGMENT');
   });
 });
+
+/**
+ * **有人拿编辑器打开过这条流。**
+ *
+ * 分片由本仓独占写入，从不写 BOM——但排障时"打开看一眼再保存"足以给首行加上它
+ * （Windows 上记事本与 PowerShell 的 `Out-File` 都会），而那三个字节会让整条流
+ * **从第一条记录起**报损坏：会话读不出来、定时任务的运行记录读不出来，
+ * 现象是一次彻底的失忆，而文件里的字节其实一条不少。
+ *
+ * 剥在解析这一步（`decodeLine`），不碰上游按字节切行的那一层——那些位置是游标的
+ * 依据。理由与范围写在 `src/store/text.ts` 上。
+ */
+describe('分片首行被加上 BOM', () => {
+  it('照样读得出全部记录，不判为损坏', async () => {
+    await seed(3);
+    const raw = readFileSync(segmentFile(), 'utf8');
+    writeFileSync(segmentFile(), `\uFEFF${raw}`);
+
+    const records = await collect(createLocalEventStore<Note>({ root }));
+
+    expect(records.map((record) => record.seq)).toEqual([1, 2, 3]);
+  });
+});
