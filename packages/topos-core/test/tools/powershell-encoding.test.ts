@@ -123,3 +123,54 @@ describe('Unix 那一支一个字都不许多', () => {
     expect(argv[argv.length - 1]).toBe('echo 中文');
   });
 });
+
+/**
+ * **写文件那一侧**：读得对不够，写出去的也得是 UTF-8。
+ *
+ * 前奏原来只钉了两个**输出**方向（PowerShell 自己的 stdout、管道送进 native 命令的
+ * 那一路），而模型在 Windows 上最常做的事之一是写文件：`Out-File`、`Set-Content`、
+ * `Add-Content`、`Export-Csv`。这几个 cmdlet 的缺省编码**不跟着 `[Console]::OutputEncoding`
+ * 走**：Windows PowerShell 5.1 上它是 ANSI（中文系统 = GBK），于是模型写出去的
+ * 中文成了 GBK 字节，下一次 `Read` 按 UTF-8 解出来是替换字符——**不可逆**，
+ * 与 stdout 那条路一模一样的失败，只是换了个出口。
+ *
+ * `$PSDefaultParameterValues['*:Encoding']='utf8'` 是唯一一处**一次说完**的地方
+ * （逐个 cmdlet 交代等于指望模型每次都记得加 `-Encoding`）。
+ *
+ * ## 代价说清楚：5.1 上这个 `utf8` 带 BOM
+ *
+ * 5.1 的 `-Encoding utf8` 写的是 **BOM + UTF-8**（PowerShell 7 才把 `utf8` 定义成
+ * 无 BOM、另给 `utf8BOM`）。也就是说这一条把「GBK」换成了「带 BOM 的 UTF-8」——
+ * 而后者在本仓已经是无害的：读文本那一层统一剥掉开头的 BOM（`store/text.ts`）。
+ * **两条修复是一对**，单独上任何一条都只解决一半。
+ */
+describe('前奏同时把写文件的缺省编码钉成 UTF-8', () => {
+  it('cmdlet 的 -Encoding 缺省被钉成 utf8——否则 5.1 上写出去的是 GBK', async () => {
+    const prelude = (await payloadOf('x')).slice(0, -1);
+
+    expect(prelude).toContain('$PSDefaultParameterValues');
+    expect(prelude).toMatch(/\*:Encoding.*utf8/);
+  });
+
+  it('这一条同样被兜住，且仍然不引入换行', async () => {
+    const payload = await payloadOf('Get-Content a.txt');
+
+    expect(payload.split('\n')).toHaveLength(1);
+    expect(payload.endsWith('Get-Content a.txt')).toBe(true);
+  });
+
+  it('Unix 那一支一个字都不多——这几句只对 PowerShell 成立', async () => {
+    const runner = scriptedRunner();
+    const tool = createBashTool({
+      requiredEnforcement: 'full',
+      runner: runner.runner,
+      sandbox: recordingSandbox(),
+      shell: ['/bin/bash', '-c'],
+    });
+
+    await tool.execute({ command: 'echo hi' }, fixture.ctx);
+
+    const argv = runner.requests[0]?.argv ?? [];
+    expect(argv[argv.length - 1]).toBe('echo hi');
+  });
+});

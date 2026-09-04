@@ -248,3 +248,47 @@ describe('Edit 的入参校验', () => {
     expect(fixture.disk('a.ts')).toBe(SOURCE);
   });
 });
+
+/**
+ * **`Read` 与 `Edit` 必须读到同一个字符串。**
+ *
+ * 这条分叉在两条实现路径之间：`Read` 走 `readBytes` + `TextDecoder`（规范要求剥掉
+ * 开头的 BOM），`Edit` 走 `WorkspaceFs.readFile`，而 Node 的 `'utf8'` **原样保留**
+ * 那三个字节。同一个文件因此读出两个不同的字符串——而它们是同一批工具的两端：
+ * 模型看到的是剥过的，`Edit` 拿去精确匹配的是没剥的。
+ *
+ * Windows 上这不是罕见形态：PowerShell 5.1 的 `Out-File -Encoding UTF8`、记事本的
+ * 「UTF-8」写出来的都带 BOM，而模型自己写脚本落盘的文件就走这条路。
+ *
+ * 判据落在**盘上的字节**，不在"没报错"：一次首行替换必须真的落到第一行上。
+ */
+describe('Read 与 Edit 对同一个文件读到同一个字符串', () => {
+  it('文件带 UTF-8 BOM 时，照着 Read 的结果改首行改得动', async () => {
+    const body = ['{', '  "name": "旧名字"', '}', ''].join('\n');
+    const path = fixture.file('conf.json', `\uFEFF${body}`);
+
+    const shown = await read.execute({ path }, fixture.ctx);
+    // 模型看到的第一个字符——它照着这个去写 oldText
+    const firstLine = String(shown.output).split('\n')[0] ?? '';
+    const edited = await edit.execute(
+      { path, oldText: `${firstLine}\n  "name": "旧名字"`, newText: '{\n  "name": "新名字"' },
+      fixture.ctx,
+    );
+
+    expect({ read: shown.ok, edit: edited.ok }).toEqual({ read: true, edit: true });
+    expect(fs.readFileSync(path, 'utf8')).toContain('新名字');
+  });
+
+  it('BOM 不会被当成正文的一部分带进替换结果', async () => {
+    const body = 'alpha\n';
+    const path = fixture.file('b.txt', `\uFEFF${body}`);
+
+    await read.execute({ path }, fixture.ctx);
+    const edited = await edit.execute({ path, oldText: 'alpha', newText: 'beta' }, fixture.ctx);
+
+    expect(edited.ok).toBe(true);
+    // 写回去的是剥过 BOM 的内容：读这一层的语义是"BOM 不是内容"，写回自然也不带它。
+    // 判据钉在具体字节上，含糊的"不含乱码"杀不死任何变异。
+    expect(fs.readFileSync(path, 'utf8')).toBe('beta\n');
+  });
+});

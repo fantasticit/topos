@@ -13,6 +13,7 @@
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { stripBom } from '../store/text.js';
 import type { WorkspaceFileEntry, WorkspaceFs } from '../tools/ports.js';
 
 /**
@@ -37,7 +38,16 @@ async function walk(dir: string, into: WorkspaceFileEntry[]): Promise<void> {
 
 export function createNodeWorkspaceFs(): WorkspaceFs {
   return Object.freeze({
-    readFile: (absolutePath: string): Promise<string> => readFile(absolutePath, 'utf8'),
+    /*
+     * **剥掉开头的 BOM**，与 `tools/fs-read.ts` 那条路对齐。
+     *
+     * 那一侧走 `TextDecoder`（`ignoreBOM` 默认为假，规范要求剥），这一侧走 Node 的
+     * `'utf8'`（不剥）。两条路读同一个文件得到**两个不同的字符串**，而它们是同一批
+     * 工具的两端：模型用 `Read` 看到的内容不带那个字符，`Edit` 拿去匹配的却带着。
+     * 理由与范围写在 `../store/text.ts` 上。
+     */
+    readFile: async (absolutePath: string): Promise<string> =>
+      stripBom(await readFile(absolutePath, 'utf8')),
 
     async writeFile(absolutePath: string, contents: string): Promise<void> {
       // 父目录自动创建：模型写一个新文件时不该被迫先跑一条 mkdir，

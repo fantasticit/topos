@@ -10,7 +10,7 @@
  * 留在任一个宿主里，另一个宿主要么抄一份（必然漂移），要么就是现在这样：不知道。
  */
 import fs from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -66,5 +66,29 @@ describe('引导文件', () => {
     const home = await homedir();
 
     expect(bootstrapFile(home)).toBe(path.join(home, '.topos', 'home.json'));
+  });
+});
+
+/**
+ * 引导文件（`<homedir>/.topos/home.json`）**是用户会手工改的那一份**——它就是
+ * "把数据根挪到别的盘"的正路。Windows 上改它的默认方式（记事本、`Out-File`）
+ * 会加 BOM，而读不出来的后果是数据根静默退回缺省：会话、配置、定时任务全在
+ * 另一个目录里，客户端看起来像被重置过。理由与范围写在 `src/store/text.ts` 上。
+ */
+describe('引导文件带 BOM', () => {
+  it('Windows 上另存一次仍读得出数据根，不静默退回缺省', async () => {
+    const home = await mkdtemp(path.join(tmpdir(), 'topos-bootstrap-bom-'));
+    const dir = path.join(home, '.topos');
+    await mkdir(dir, { recursive: true });
+    await writeFile(
+      path.join(dir, 'home.json'),
+      `\uFEFF${JSON.stringify({ home: 'D:\\topos-data', user: 'zhao' })}`,
+      'utf8',
+    );
+
+    expect(readBootstrap({ homedir: home })).toEqual({
+      home: 'D:\\topos-data',
+      user: 'zhao',
+    });
   });
 });

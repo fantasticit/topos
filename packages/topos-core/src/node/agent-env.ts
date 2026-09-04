@@ -549,6 +549,22 @@ function windowsEnv(input: AgentProcessEnvInput): Record<string, string> {
       ...splitPathDirs(host['PSModulePath'], ';'),
       path.win32.join(powerShellDir, 'Modules'),
     ]).join(';'),
+    /*
+     * **Python 的默认编码**。整条链路按 UTF-8 解（`process-runner.ts` 的
+     * `StringDecoder('utf8')`），PowerShell 那一端由前奏钉住（`tools/bash.ts`）；
+     * 缺口是模型起的 native 进程，而其中最常见、也最会说中文的是 Python——它在
+     * Windows 上 `print()` 到管道与 `open()` 不给 `encoding=` 时用的都是
+     * `locale.getpreferredencoding()`，中文系统上就是 CP936。
+     *
+     * 两个都给：`PYTHONUTF8`（PEP 540，管标准流与 `open()`）在 3.7 以下不存在，
+     * 而那样的解释器在企业 Windows 上真的还在跑；`PYTHONIOENCODING` 只管标准流，
+     * 但它一路支持到很老的版本。
+     *
+     * **是缺省不是强制**：宿主自己配过就以宿主的为准——一个真的要读 GBK 的用户
+     * 必须有办法说出口，而 `finish` 里显式键压过继承，不这么写他就没有。
+     */
+    PYTHONUTF8: nonEmpty(host['PYTHONUTF8']) ?? '1',
+    PYTHONIOENCODING: nonEmpty(host['PYTHONIOENCODING']) ?? 'utf-8',
     [AGENT_RUNTIMES_ENV]: runtimeInventory(dirs, input.platform, isExecutable),
   });
 }

@@ -18,7 +18,13 @@ export interface WorkspaceFileEntry {
 
 /** 工作区文件访问。**路径一律是已过边界判定的绝对路径**——本端口不做任何检查。 */
 export interface WorkspaceFs {
-  /** 按 UTF-8 读取；不存在或是目录时抛错。 */
+  /**
+   * 按 UTF-8 读取；不存在或是目录时抛错。
+   *
+   * **开头的 BOM 不算内容**：它是编码标记，与 `TextDecoder` 的缺省行为一致
+   * （`store/text.ts`）。少了这一条，同一个文件经 `Read`（走 `readBytes`）与经
+   * `Edit`（走本方法）会得到两个不同的字符串。
+   */
   readFile(absolutePath: string): Promise<string>;
   /** 按 UTF-8 写入，父目录不存在时自动创建。 */
   writeFile(absolutePath: string, contents: string): Promise<void>;

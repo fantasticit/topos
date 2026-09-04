@@ -14,6 +14,7 @@
 import { readFile, readdir, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
+import { stripBom } from '../text.js';
 import type { DocInfo, DocKey, DocStore } from '../types.js';
 import { StoreError } from '../types.js';
 
@@ -145,7 +146,10 @@ export function createLocalDocStore(options: LocalDocStoreOptions): DocStore {
     async read(key: DocKey): Promise<string | null> {
       const file = fileOf(key);
       try {
-        return await readFile(file, 'utf8');
+        // 剥掉开头的 BOM：别的工具（Windows 上几乎所有写文本的默认路径）会加它，
+        // 而它一旦当成内容交出去，下一层的 `JSON.parse` 就在第一个字符上抛。
+        // 理由与范围写在 `../text.ts` 上。
+        return stripBom(await readFile(file, 'utf8'));
       } catch (cause) {
         if (isMissing(cause)) {
           return null;
