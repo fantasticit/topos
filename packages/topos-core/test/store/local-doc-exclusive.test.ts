@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, symlink, unlink } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm, symlink, unlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -60,7 +60,15 @@ it('真实目录与路径别名对同一文档共用一把锁', async () => {
 });
 
 it('macOS 的比较键忽略大小写，但真实锁目录仍保留磁盘路径大小写', async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-doc-case-'));
+  /*
+   * `mkdtemp` 之后必须再 `realpath`——**macOS 的 tmpdir 自身是软链**
+   * （`/var` → `/private/var`）。`canonicalDocIdentity` 内部解析真实路径，于是它返回
+   * `/private/var/...` 而这里的 `root` 还是 `/var/...`，下面那句 `dirname === root`
+   * 便恒假。同一条纪律与理由已经写在 `test/tools/support.ts` 的 `makeFixture` 上。
+   *
+   * 这一条与本次改动无关：它在 `main` 上就是红的，只是挡住了 pre-push 的门禁。
+   */
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'topos-doc-case-')));
   opened.push(root);
 
   const identities = await Promise.all([
