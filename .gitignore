@@ -23,3 +23,7 @@ packages/topos-desktop/src-tauri/gen/
 */src/**/*.js.map
 */src/**/*.d.ts
 third
+
+# Claude Code 的 worktree 功能把检出直接放在仓库内（每个都带 node_modules，实测 13G）。
+# pre-push 用 `git status --porcelain --untracked-files=all` 判洁净，不忽略就会永久堵死推送。
+.claude/worktrees/
