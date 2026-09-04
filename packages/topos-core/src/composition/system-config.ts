@@ -28,7 +28,16 @@
 import { SYSTEM_CONFIG_DAMAGED_KEY, SYSTEM_CONFIG_KEY } from '../protocol/paths.js';
 import type { DocStore } from '../store/types.js';
 
-import { EMPTY_MODEL_DOC, type ModelProfile, type ModelProfileDoc } from './model-profiles.js';
+import {
+  EMPTY_MODEL_DOC,
+  MODEL_PURPOSES,
+  type ModelChannel,
+  type ModelDefaults,
+  type ModelModality,
+  type ModelProfile,
+  type ModelProfileDoc,
+  type ModelPurpose,
+} from './model-profiles.js';
 
 /**
  * 系统配置的文档键。**定义在协议层**（`protocol/paths.ts`）：界面也要拿它告诉用户
@@ -37,7 +46,7 @@ import { EMPTY_MODEL_DOC, type ModelProfile, type ModelProfileDoc } from './mode
  */
 export { SYSTEM_CONFIG_DAMAGED_KEY, SYSTEM_CONFIG_KEY } from '../protocol/paths.js';
 
-export const SYSTEM_CONFIG_VERSION = 1;
+export const SYSTEM_CONFIG_VERSION = 2;
 
 export interface WorkspaceEntry {
   readonly id: string;
@@ -88,8 +97,8 @@ export async function readSystemConfig(docs: DocStore): Promise<SystemConfig> {
   try {
     const parsed = JSON.parse(raw) as Partial<SystemConfig>;
     return {
-      version: typeof parsed.version === 'number' ? parsed.version : SYSTEM_CONFIG_VERSION,
-      models: modelsOf(parsed.models),
+      version: readableVersionOf(parsed.version),
+      models: modelsOf(parsed.models, parsed.version),
       workspaces: entriesOf(parsed.workspaces),
       ...(parsed.extensions === undefined ? {} : { extensions: extensionsOf(parsed.extensions) }),
     };
@@ -184,12 +193,39 @@ function bindingsOf(raw: unknown): Record<string, string> {
   );
 }
 
-function modelsOf(
-  raw: (Partial<ModelProfileDoc> & LegacyModelFields) | undefined,
-): ModelProfileDoc {
+interface LegacyModelProfile {
+  readonly id: string;
+  readonly displayName?: unknown;
+  readonly baseUrl?: unknown;
+  readonly model?: unknown;
+  readonly fillUsage?: unknown;
+  readonly contextWindow?: unknown;
+  readonly rpmLimit?: unknown;
+  readonly usageScope?: unknown;
+}
+
+function modelsOf(raw: unknown, version: unknown): ModelProfileDoc {
   if (raw === undefined || raw === null) {
     return EMPTY_MODEL_DOC;
   }
+  const record = raw as Partial<ModelProfileDoc> & LegacyModelFields;
+  if (
+    typeof version === 'number' &&
+    version >= SYSTEM_CONFIG_VERSION &&
+    Array.isArray(record.channels)
+  ) {
+    return v2ModelsOf(record);
+  }
+  return migrateLegacyModels(record);
+}
+
+function readableVersionOf(version: unknown): number {
+  return typeof version === 'number' && Number.isInteger(version) && version > SYSTEM_CONFIG_VERSION
+    ? version
+    : SYSTEM_CONFIG_VERSION;
+}
+
+function v2ModelsOf(raw: Partial<ModelProfileDoc> & LegacyModelFields): ModelProfileDoc {
   return {
     currentId: typeof raw.currentId === 'string' ? raw.currentId : null,
     /*
@@ -200,9 +236,230 @@ function modelsOf(
      * `ModelProfileDoc` 的地方：放在这里，每一个消费者都不必知道曾经有过旧字段。
      */
     bindings: foldLegacyBindings(bindingsOf(raw.bindings), raw),
-    profiles: Array.isArray(raw.profiles) ? raw.profiles.filter(isRecordWithId<ModelProfile>) : [],
-    secrets: typeof raw.secrets === 'object' && raw.secrets !== null ? raw.secrets : {},
+    channels: Array.isArray(raw.channels) ? raw.channels.filter(isRecordWithId<ModelChannel>) : [],
+    profiles: Array.isArray(raw.profiles)
+      ? raw.profiles.filter(isRecordWithId<ModelProfile>).map(normalizedV2Profile)
+      : [],
+    channelSecrets:
+      typeof raw.channelSecrets === 'object' && raw.channelSecrets !== null
+        ? (raw.channelSecrets as Record<string, string>)
+        : {},
   };
+}
+
+function normalizedV2Profile(profile: ModelProfile): ModelProfile {
+  const purpose = (MODEL_PURPOSES as readonly unknown[]).includes(profile.purpose)
+    ? profile.purpose
+    : 'unclassified';
+  const defaults = profile.defaults as unknown;
+  return {
+    ...profile,
+    purpose,
+    defaults:
+      typeof defaults === 'object' &&
+      defaults !== null &&
+      (defaults as { purpose?: unknown }).purpose === purpose
+        ? (defaults as ModelDefaults)
+        : ({ purpose } as ModelDefaults),
+  };
+}
+
+function legacyProfilesOf(raw: Partial<ModelProfileDoc>): readonly LegacyModelProfile[] {
+  return Array.isArray(raw.profiles) ? raw.profiles.filter(isRecordWithId<LegacyModelProfile>) : [];
+}
+
+function legacySecretsOf(raw: unknown): Readonly<Record<string, string>> {
+  if (typeof raw !== 'object' || raw === null) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(raw as Record<string, unknown>).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+}
+
+function normalizedBaseUrl(value: unknown): string {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  try {
+    const url = new URL(raw);
+    const pathname = url.pathname.replace(/\/+$/, '');
+    return `${url.protocol}//${url.host}${pathname}${url.search}`;
+  } catch {
+    return raw.replace(/\/+$/, '');
+  }
+}
+
+function legacyChannelAuth(secret: string): 'bearer' | 'none' {
+  /*
+   * v1 没有认证方式字段；它的真实发送语义只有一条：密钥为空就不带认证头。
+   * 不能从主机名猜认证方式，否则 Docker 服务名、局域网 DNS 或无认证代理都会在升级后失效。
+   */
+  return secret.trim() === '' ? 'none' : 'bearer';
+}
+
+function channelNameOf(baseUrl: string): string {
+  try {
+    return new URL(baseUrl).hostname || '自定义渠道';
+  } catch {
+    return '自定义渠道';
+  }
+}
+
+function uniqueChannelName(base: string, counts: Map<string, number>): string {
+  const count = (counts.get(base) ?? 0) + 1;
+  counts.set(base, count);
+  return count === 1 ? base : `${base} (${String(count)})`;
+}
+
+interface LegacyPurpose {
+  readonly purpose: ModelPurpose;
+  readonly inputModalities: readonly ModelModality[];
+  readonly outputModalities: readonly ModelModality[];
+  readonly defaults: ModelDefaults;
+  readonly legacyImageGenerationRoute?: 'chat' | 'images' | undefined;
+}
+
+function legacyPurposeOf(
+  profile: LegacyModelProfile,
+  currentId: string | null,
+  bindings: Readonly<Record<string, string>>,
+): LegacyPurpose {
+  const purposes = new Set<Exclude<ModelPurpose, 'unclassified'>>();
+  let imageInput = false;
+  let imageOutput = false;
+  let legacyImageGenerationRoute: 'chat' | 'images' | undefined;
+  if (profile.id === currentId || bindings['topos.memory:organizer'] === profile.id) {
+    purposes.add('chat');
+  }
+  if (bindings['topos.memory:embedding'] === profile.id) {
+    purposes.add('embedding');
+  }
+  if (bindings['topos.image-understanding'] === profile.id) {
+    purposes.add('chat');
+    imageInput = true;
+  }
+  if (bindings['topos.image-generation'] === profile.id) {
+    if (typeof profile.model === 'string' && /^gemini/i.test(profile.model)) {
+      purposes.add('chat');
+      imageOutput = true;
+      legacyImageGenerationRoute = 'chat';
+    } else {
+      purposes.add('image-generation');
+      legacyImageGenerationRoute = 'images';
+    }
+  }
+  if (purposes.size !== 1) {
+    return {
+      purpose: 'unclassified',
+      inputModalities: ['text'],
+      outputModalities: ['text'],
+      defaults: { purpose: 'unclassified' },
+      ...(legacyImageGenerationRoute === undefined ? {} : { legacyImageGenerationRoute }),
+    };
+  }
+  const purpose = [...purposes][0] as Exclude<ModelPurpose, 'unclassified'>;
+  if (purpose === 'chat') {
+    return {
+      purpose,
+      inputModalities: imageInput ? ['text', 'image'] : ['text'],
+      outputModalities: imageOutput ? ['text', 'image'] : ['text'],
+      defaults: { purpose },
+      ...(legacyImageGenerationRoute === undefined ? {} : { legacyImageGenerationRoute }),
+    };
+  }
+  if (purpose === 'image-generation') {
+    return {
+      purpose,
+      inputModalities: ['text'],
+      outputModalities: ['image'],
+      defaults: { purpose },
+      ...(legacyImageGenerationRoute === undefined ? {} : { legacyImageGenerationRoute }),
+    };
+  }
+  return {
+    purpose,
+    inputModalities: ['text'],
+    outputModalities: ['text'],
+    defaults: { purpose },
+  };
+}
+
+function profileFromLegacy(
+  profile: LegacyModelProfile,
+  channelId: string,
+  purpose: LegacyPurpose,
+  displayName: string,
+): ModelProfile {
+  return {
+    id: profile.id,
+    channelId,
+    displayName,
+    remoteModelId: typeof profile.model === 'string' ? profile.model : profile.id,
+    ...purpose,
+    fillUsage: Array.isArray(profile.fillUsage)
+      ? profile.fillUsage.filter((value): value is string => typeof value === 'string')
+      : [],
+    ...(typeof profile.contextWindow === 'number' ? { contextWindow: profile.contextWindow } : {}),
+    ...(typeof profile.rpmLimit === 'number' ? { rpmLimit: profile.rpmLimit } : {}),
+    ...(profile.usageScope === 'cache-included' || profile.usageScope === 'cache-excluded'
+      ? { usageScope: profile.usageScope }
+      : {}),
+  };
+}
+
+function migrateLegacyModels(raw: Partial<ModelProfileDoc> & LegacyModelFields): ModelProfileDoc {
+  const bindings = foldLegacyBindings(bindingsOf(raw.bindings), raw);
+  const currentId = typeof raw.currentId === 'string' ? raw.currentId : null;
+  const profiles = legacyProfilesOf(raw);
+  const secrets = legacySecretsOf((raw as { secrets?: unknown }).secrets);
+  const channels: ModelChannel[] = [];
+  const channelSecrets: Record<string, string> = {};
+  const channelByConnection = new Map<string, string>();
+  const channelNames = new Map<string, number>();
+  const aliases = new Map<string, Map<string, number>>();
+  const migratedProfiles: ModelProfile[] = [];
+
+  for (const profile of profiles) {
+    const baseUrl = normalizedBaseUrl(profile.baseUrl);
+    const secret = secrets[profile.id] ?? '';
+    const connection = `${baseUrl}\u0000${secret}`;
+    let channelId = channelByConnection.get(connection);
+    if (channelId === undefined) {
+      channelId = `channel-${profile.id}`;
+      channelByConnection.set(connection, channelId);
+      const baseName = channelNameOf(baseUrl);
+      channels.push({
+        id: channelId,
+        displayName: uniqueChannelName(baseName, channelNames),
+        protocol: 'openai-compatible',
+        baseUrl,
+        auth: legacyChannelAuth(secret),
+      });
+      if (secret !== '') {
+        channelSecrets[channelId] = secret;
+      }
+    }
+    const requestedAlias =
+      typeof profile.displayName === 'string' && profile.displayName.trim() !== ''
+        ? profile.displayName
+        : profile.id;
+    const channelAliases = aliases.get(channelId) ?? new Map<string, number>();
+    aliases.set(channelId, channelAliases);
+    const aliasCount = (channelAliases.get(requestedAlias) ?? 0) + 1;
+    channelAliases.set(requestedAlias, aliasCount);
+    const displayName =
+      aliasCount === 1 ? requestedAlias : `${requestedAlias} (${String(aliasCount)})`;
+    migratedProfiles.push(
+      profileFromLegacy(
+        profile,
+        channelId,
+        legacyPurposeOf(profile, currentId, bindings),
+        displayName,
+      ),
+    );
+  }
+  return { currentId, bindings, channels, profiles: migratedProfiles, channelSecrets };
 }
 
 /**
@@ -232,7 +489,57 @@ function isRecordWithId<T>(value: unknown): value is T {
 }
 
 export async function writeSystemConfig(docs: DocStore, config: SystemConfig): Promise<void> {
-  await docs.write(SYSTEM_CONFIG_KEY, JSON.stringify(config, null, 2));
+  await docs.write(
+    SYSTEM_CONFIG_KEY,
+    JSON.stringify({ ...config, version: readableVersionOf(config.version) }, null, 2),
+  );
+}
+
+const mutationTails = new WeakMap<DocStore, Promise<void>>();
+
+async function locallyMutateSystemConfig<Result>(
+  docs: DocStore,
+  task: () => Promise<Result>,
+): Promise<Result> {
+  const previous = mutationTails.get(docs) ?? Promise.resolve();
+  let release = (): void => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = previous.then(() => gate);
+  mutationTails.set(docs, tail);
+  await previous;
+  try {
+    return await task();
+  } finally {
+    release();
+    if (mutationTails.get(docs) === tail) {
+      mutationTails.delete(docs);
+    }
+  }
+}
+
+/**
+ * 系统配置整份文档的统一读改写入口。模型、MCP 与工作区登记都必须走这里，不能各自
+ * 建队列：它们最终覆盖的是同一份 `config.json`。本地存储提供跨进程临界区；其余后端
+ * 缺少该能力时至少在同一 `DocStore` 实例内串行，并由部署方承担单写者约束。
+ */
+export async function mutateSystemConfig<Result>(
+  docs: DocStore,
+  mutate: (
+    current: SystemConfig,
+  ) =>
+    | { readonly config: SystemConfig; readonly result: Result }
+    | Promise<{ readonly config: SystemConfig; readonly result: Result }>,
+): Promise<Result> {
+  const task = async (): Promise<Result> => {
+    const changed = await mutate(await readSystemConfig(docs));
+    await writeSystemConfig(docs, changed.config);
+    return changed.result;
+  };
+  return docs.runExclusive === undefined
+    ? locallyMutateSystemConfig(docs, task)
+    : docs.runExclusive(SYSTEM_CONFIG_KEY, task);
 }
 
 /** 登记（或改写）一个工作空间。**同 id 是替换**：一次改路径不该留下两条矛盾的登记。 */

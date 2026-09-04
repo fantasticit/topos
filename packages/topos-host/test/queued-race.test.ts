@@ -25,7 +25,7 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_MODEL_DOC } from '@topos/core';
 
 import type { RunDriver, ToposHost } from '@/host.js';
-import { writeModelDoc } from '@/model-doc.js';
+import { mutateModelDoc } from '@/model-doc.js';
 import { enqueueIfBusy } from '@/run-queue.js';
 import { createSessionTable } from '@/session-table.js';
 import type { QueuedInput } from '@/types.js';
@@ -219,7 +219,10 @@ describe('放行排队的会话', () => {
         await host.submit('s3', '丙', 'read-only');
 
         // 排着队的时候档案被删了：放行时会在解析档案那一步就抛。
-        await writeModelDoc(host.process.docs, EMPTY_MODEL_DOC);
+        await mutateModelDoc(host.process.docs, () => ({
+          doc: EMPTY_MODEL_DOC,
+          result: undefined,
+        }));
         race.finish('s1');
 
         await waitFor('后面那条也被处置了', () => host.sessions.get('s3')?.phase !== 'queued');

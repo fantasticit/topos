@@ -113,32 +113,6 @@ export function baseUrlProblemOf(value: string): string | undefined {
     : `协议为 ${parsed.protocol}，该接口仅支持 http 或 https`;
 }
 
-export function profileDraftOf(input: {
-  readonly providerId: string;
-  readonly model: string;
-  readonly apiKey: string;
-  readonly baseUrl?: string;
-}): {
-  readonly id: string;
-  readonly displayName: string;
-  readonly baseUrl: string;
-  readonly model: string;
-  readonly fillUsage: readonly string[];
-  readonly apiKey: string;
-} {
-  const provider = providerOf(input.providerId);
-  const model = input.model.trim();
-  const baseUrl = provider.id === 'custom' ? (input.baseUrl ?? '').trim() : provider.baseUrl;
-  return {
-    id: `${provider.id}-${slug(model)}`,
-    displayName: `${shortName(provider)} / ${model}`,
-    baseUrl,
-    model,
-    fillUsage: [],
-    apiKey: input.apiKey,
-  };
-}
-
 function asOption(provider: ModelProvider): { readonly value: string; readonly label: string } {
   return { value: provider.id, label: provider.name };
 }
@@ -152,17 +126,4 @@ function customProvider(): ModelProvider {
       baseUrl: '',
     }
   );
-}
-
-function shortName(provider: ModelProvider): string {
-  const [head] = provider.name.split(' / ');
-  return head ?? provider.name;
-}
-
-function slug(value: string): string {
-  const next = value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return next === '' ? 'model' : next;
 }

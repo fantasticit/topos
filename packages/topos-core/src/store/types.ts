@@ -158,12 +158,12 @@ export type DocKey = string;
  * 半截。配置损坏比日志损坏致命——日志坏一行还能截断续写，`workspace.json`
  * 坏一半就是整个工作区打不开。
  *
- * **并发语义：后写胜（last-write-wins）**，且每次写入整体可见、互不交织。
+ * **单次写入的并发语义：后写胜（last-write-wins）**，且每次写入整体可见、互不交织。
  * 不做乐观并发（CAS）的理由有三：
  *  1. 版本令牌的形态各后端不一（本地盘没有天然 etag，mtime 精度不足且可被回拨），
  *     写进接口会逼每个实现伪造一个，伪造出来的令牌比没有更危险；
- *  2. 与 `EventStore`「一个流同时只有一个写者」同理，跨进程互斥属于**部署约束**，
- *     不由本接口保证——接口谎称能保证，调用方就不会去加真正的锁；
+ *  2. 并非所有后端都能提供跨进程互斥；需要读改写的调用方必须使用可选的
+ *     `runExclusive`，并在能力缺席时明确承担单写者部署约束；
  *  3. 丢更新与写坏文件不是一个量级：前者靠单写者约定即可避免，后者不可恢复。
  */
 export interface DocStore {
@@ -174,6 +174,13 @@ export interface DocStore {
   exists(key: DocKey): Promise<boolean>;
   /** 删除文档；本就不存在时返回 `false` 而不抛错（幂等）。 */
   delete(key: DocKey): Promise<boolean>;
+  /**
+   * **可选能力**：对同一文档执行跨实例、跨进程的排他临界区。
+   *
+   * 本地盘实现使用可恢复的文件租约；对象存储可映射到条件写或分布式锁。不提供时，
+   * 上层只能在本进程内排队，因此不得把同一文档交给多个进程同时读改写。
+   */
+  runExclusive?<T>(key: DocKey, task: () => Promise<T>): Promise<T>;
   /**
    * 枚举 `prefix` **命名空间**下的文档键。缺省（或空串）为根命名空间。
    *
@@ -246,6 +253,8 @@ export type StoreErrorCode =
   | 'CORRUPT_DOC'
   /** 定位符格式合法但对象不存在。 */
   | 'BLOB_NOT_FOUND'
+  /** 文档的排他写临界区在等待期限内未能取得。 */
+  | 'WRITE_CONFLICT'
   /** 调用参数越界（如非正的截断阈值）。 */
   | 'INVALID_ARGUMENT';
 

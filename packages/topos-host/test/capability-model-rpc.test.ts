@@ -16,12 +16,12 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { EMPTY_MODEL_DOC, upsertModelProfile } from '@topos/core';
+import { EMPTY_MODEL_DOC, upsertModelChannel, upsertModelProfile } from '@topos/core';
 import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
 import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 
 import { dispatchControl } from '@/control.js';
-import { readModelDoc, writeModelDoc } from '@/model-doc.js';
+import { mutateModelDoc, readModelDoc } from '@/model-doc.js';
 
 import { withHost } from './support.js';
 
@@ -32,16 +32,43 @@ const DRAWING = IMAGE_GENERATION_MODEL_SLOT.key;
 
 const PROFILE = {
   id: 'v1',
+  channelId: 'c1',
   displayName: '看图的那个',
-  baseUrl: 'http://127.0.0.1:11434/v1',
-  model: 'qwen-vl',
+  remoteModelId: 'qwen-vl',
+  purpose: 'chat' as const,
+  inputModalities: ['text', 'image'] as const,
+  outputModalities: ['text'] as const,
+  defaults: { purpose: 'chat' as const },
   fillUsage: [],
 };
-const DRAW = { ...PROFILE, id: 'd1', displayName: '画图的那个', model: 'gpt-image-1' };
+const DRAW = {
+  ...PROFILE,
+  id: 'd1',
+  displayName: '画图的那个',
+  remoteModelId: 'gpt-image-1',
+  purpose: 'image-generation' as const,
+  inputModalities: ['text'] as const,
+  outputModalities: ['image'] as const,
+  defaults: { purpose: 'image-generation' as const },
+};
 
-async function plantProfiles(host: Host): Promise<void> {
-  const one = upsertModelProfile(EMPTY_MODEL_DOC, PROFILE, 'sk');
-  await writeModelDoc(host.process.docs, upsertModelProfile(one, DRAW, 'sk2'));
+async function plantProfiles(host: Host, apiKey: string | null = 'sk'): Promise<void> {
+  const channel = upsertModelChannel(
+    EMPTY_MODEL_DOC,
+    {
+      id: 'c1',
+      displayName: '测试渠道',
+      protocol: 'openai-compatible',
+      baseUrl: 'http://127.0.0.1:11434/v1',
+      auth: 'bearer',
+    },
+    apiKey ?? undefined,
+  );
+  const one = upsertModelProfile(channel, PROFILE);
+  await mutateModelDoc(host.process.docs, () => ({
+    doc: upsertModelProfile(one, DRAW),
+    result: undefined,
+  }));
 }
 
 async function setModel(
@@ -128,6 +155,65 @@ describe('capability.set-model', () => {
 
       expect(ok).toBe(false);
       expect(await bindingsOf(host)).toEqual({});
+    });
+  });
+
+  it('宿主拒绝把用途或模态不兼容的配置写进能力绑定', async () => {
+    await withHost(async (host) => {
+      await plantProfiles(host);
+
+      const { ok } = await setModel(host, {
+        id: 'image-understanding',
+        key: SEEING,
+        profileId: 'd1',
+      });
+
+      expect(ok).toBe(false);
+      expect(await bindingsOf(host)).toEqual({});
+    });
+  });
+
+  it('宿主拒绝把缺少 Bearer 密钥的配置写进能力绑定', async () => {
+    await withHost(async (host) => {
+      await plantProfiles(host, null);
+
+      const { ok } = await setModel(host, {
+        id: 'image-understanding',
+        key: SEEING,
+        profileId: 'v1',
+      });
+
+      expect(ok).toBe(false);
+      expect(await bindingsOf(host)).toEqual({});
+    });
+  });
+
+  it('能力列表不把落盘但已缺少凭据的绑定显示为可用配置', async () => {
+    await withHost(async (host) => {
+      await plantProfiles(host, null);
+      await mutateModelDoc(host.process.docs, (doc) => ({
+        doc: { ...doc, bindings: { [SEEING]: 'v1' } },
+        result: undefined,
+      }));
+
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'capability.list',
+        params: {},
+      });
+      const rows =
+        'result' in reply
+          ? (reply.result as readonly {
+              id: string;
+              needsConfig?: string;
+              models?: readonly { profileId: string | null }[];
+            }[])
+          : [];
+      const state = rows.find((row) => row.id === 'image-understanding');
+
+      expect(state?.needsConfig).toBeDefined();
+      expect(state?.models?.[0]?.profileId).toBeNull();
     });
   });
 

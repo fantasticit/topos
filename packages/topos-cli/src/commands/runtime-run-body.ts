@@ -131,6 +131,11 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         toolExtensions: [...(capabilities.toolExtensions ?? []), mcpIntegration.toolExtension],
         toolFinalizers: [...(capabilities.toolFinalizers ?? []), mcpIntegration.toolFinalizer],
         modelName: options.modelName,
+        ...(options.temperature === undefined ? {} : { temperature: options.temperature }),
+        ...(options.topP === undefined ? {} : { topP: options.topP }),
+        ...(options.maxOutputTokens === undefined
+          ? {}
+          : { maxOutputTokens: options.maxOutputTokens }),
         events: channel.emit,
         deploymentMode: options.sandboxMode,
         /*

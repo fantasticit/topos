@@ -130,6 +130,8 @@ export interface ModelEndpointConfig {
   readonly baseUrl: string;
   readonly apiKey: string;
   readonly model: string;
+  /** 缺省 Bearer；只有共用渠道明确声明无认证时才出现。 */
+  readonly auth?: 'none' | undefined;
 }
 
 export interface ToposConfig {

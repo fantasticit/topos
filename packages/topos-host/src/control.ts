@@ -35,7 +35,7 @@ import { handleCapability } from './capability-rpc.js';
 import { AUTOMATION_METHODS, handleAutomation } from './automation-rpc.js';
 import { DIAGNOSTICS_METHODS, handleDiagnostics } from './diagnostics-rpc.js';
 import { doctorCheck } from './doctor-check.js';
-import { profileFromParams } from './model-doc.js';
+import { handleModel, MODEL_METHODS } from './model-rpc.js';
 import { runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
 import {
   approveKernelPlugin,
@@ -206,10 +206,7 @@ const METHODS: Record<string, MethodHandler> = {
     cancelQueuedEdit(host, requiredString(params, 'sessionId'), requiredString(params, 'id')),
   'session.queue.promote': (host, params) =>
     promoteQueued(host, requiredString(params, 'sessionId'), requiredString(params, 'id')),
-  'model.list': (host) => host.listModels(),
-  'model.upsert': (host, params) =>
-    host.upsertModel(profileFromParams(params), optionalString(params, 'apiKey')),
-  'model.select': (host, params) => host.selectModel(requiredString(params, 'profileId')),
+  ...bindMethods(MODEL_METHODS, handleModel),
   /*
    * **这里从前有四条 `model.vision` / `model.set-vision` / `model.image-gen` /
    * `model.set-image-gen`。它们没了，换成了 `capability.set-model`。**
@@ -747,7 +744,7 @@ function foldOptionsOf(params: Record<string, unknown>): { timeZoneOffsetMinutes
 
 function failure(id: string | number | null, error: unknown): JsonRpcResponse {
   if (isHostError(error)) {
-    return rpcFailure(id, error.rpcCode, error.message, { code: error.code });
+    return rpcFailure(id, error.rpcCode, error.message, { ...error.details, code: error.code });
   }
   const message = error instanceof Error ? error.message : String(error);
   return rpcFailure(id, -32000, message);

@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 
 import type { Appearance } from './appearance.js';
 import type { AppAction, AppState } from './app-state.js';
-import type { ListedModel } from './live-state.js';
+import type { ListedModel, ListedModelChannel } from './live-state.js';
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
 import type { ReplaySessionRef } from './ReplayCenter.js';
 import { ModelCenter } from './ModelCenter.js';
@@ -135,19 +135,11 @@ export function AppSettings(props: {
   composerSendShortcut?: ComposerSendShortcut;
   onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   models?: readonly ListedModel[];
+  modelChannels?: readonly ListedModelChannel[];
   /** 这一刻在用的那个模型档案。**不给即不标**——猜一个"当前"比不标更糟。 */
   currentModelId?: string | null | undefined;
-  /*
-   * **这里曾经有一个 `lastError`，从声明那天起就没被渲染过一次。**
-   *
-   * 它让人以为"保存失败已经会在设置页显示"，而实际上全局那条错误只出现在输入框上方
-   * ——正被这张弹窗的遮罩盖着。删掉它，别留一个看起来已经处理了的假象。
-   *
-   * 模型那一格的保存失败现在由 `ModelCenter` 自己就地摆出来（`data-model-save-error`）。
-   * **其余几格（工作区、记忆、MCP、插件）还没有各自的出口**——那条路记在
-   * `openspec/changes/topos-expert-asset-audit` 的已知口子里。
-   */
-  onSaveModel?: (draft: Record<string, unknown>) => void;
+  lastError?: string;
+  onModelAction?: (method: string, params: Record<string, unknown>) => Promise<unknown>;
   /**
    * 用户希望被怎么称呼，与保存它的口子。
    *
@@ -198,15 +190,8 @@ export function AppSettings(props: {
       styles={{ container: { padding: 0, overflow: 'hidden' } }}
     >
       {/*
-       * **弹窗开着的时候，窗口还得拖得动。**
-       *
-       * Windows 上这个壳没有系统标题栏，窗控是界面自绘在右上角的；能拖动窗口的地方
-       * 只有工作栏那条 `data-tauri-drag-region`，而这张弹窗的遮罩把它整个盖住。窗口
-       * 一旦被推到屏幕右侧之外，窗控出了屏幕、拖拽区又被盖住，用户就只剩任务管理器
-       * 一条路——实测的死锁就是这么来的。
-       *
-       * 属性只对**命中的那个元素本身**生效，所以标题所在的这两条空白带可拖，里面的
-       * 按钮、输入框照常可点。
+       * Windows 的无边框窗口只能依靠界面内的拖拽区移动。设置遮罩会盖住工作栏，
+       * 因此在不包含按钮的标题空白带上保留一处拖拽区，避免窗口出屏后无法移回。
        */}
       <div data-overlay="settings" className={styles.overlay}>
         <aside className={styles.nav}>
@@ -265,10 +250,13 @@ export function AppSettings(props: {
             {pane === 'model' ? (
               <ModelCenter
                 models={models}
+                channels={props.modelChannels ?? []}
                 {...(props.currentModelId === undefined
                   ? {}
                   : { currentModelId: props.currentModelId })}
-                {...(props.onSaveModel === undefined ? {} : { onSaveModel: props.onSaveModel })}
+                {...(props.onModelAction === undefined
+                  ? {}
+                  : { onModelAction: props.onModelAction })}
               />
             ) : null}
             <ShortcutPane

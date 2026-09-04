@@ -79,7 +79,7 @@ describe('系统配置的落点', () => {
     const { process: runtime } = await openFresh();
     try {
       const config: SystemConfig = {
-        version: 1,
+        version: 2,
         models: {
           currentId: 'p1',
           /*
@@ -88,16 +88,29 @@ describe('系统配置的落点', () => {
            * 用户配好的图像理解 / 图像生成模型重启之后没了。
            */
           bindings: {},
+          channels: [
+            {
+              id: 'c1',
+              displayName: '本地渠道',
+              protocol: 'openai-compatible',
+              baseUrl: 'http://127.0.0.1:9',
+              auth: 'bearer',
+            },
+          ],
           profiles: [
             {
               id: 'p1',
+              channelId: 'c1',
               displayName: '甲',
-              baseUrl: 'http://127.0.0.1:9',
-              model: 'm',
+              remoteModelId: 'm',
+              purpose: 'chat',
+              inputModalities: ['text'],
+              outputModalities: ['text'],
+              defaults: { purpose: 'chat' },
               fillUsage: [],
             },
           ],
-          secrets: { p1: 'sk' },
+          channelSecrets: { c1: 'sk' },
         },
         workspaces: [{ id: 'w1', name: '我的项目', root: '/tmp/我的项目' }],
       };
@@ -115,7 +128,7 @@ describe('系统配置的落点', () => {
       await runtime.docs.write(
         SYSTEM_CONFIG_KEY,
         JSON.stringify({
-          version: 1,
+          version: 2,
           models: { currentId: null, bindings: {}, profiles: [], secrets: {} },
           workspaces: [],
           extensions: {
@@ -137,12 +150,117 @@ describe('系统配置的落点', () => {
       runtime.dispose();
     }
   });
+
+  it('读取并再次写入更高版本时不降级版本，也不把双层模型配置当旧格式折叠', async () => {
+    const { process: runtime } = await openFresh();
+    try {
+      await runtime.docs.write(
+        SYSTEM_CONFIG_KEY,
+        JSON.stringify({
+          version: 3,
+          models: {
+            currentId: 'p1',
+            bindings: {},
+            channels: [
+              {
+                id: 'c1',
+                displayName: '未来渠道',
+                protocol: 'openai-compatible',
+                baseUrl: 'http://127.0.0.1:9/v1',
+                auth: 'none',
+              },
+            ],
+            profiles: [
+              {
+                id: 'p1',
+                channelId: 'c1',
+                displayName: '未来模型',
+                remoteModelId: 'future-model',
+                purpose: 'chat',
+                inputModalities: ['text'],
+                outputModalities: ['text'],
+                defaults: { purpose: 'chat' },
+                fillUsage: [],
+              },
+            ],
+            channelSecrets: {},
+          },
+          workspaces: [],
+        }),
+      );
+
+      const config = await readSystemConfig(runtime.docs);
+      await writeSystemConfig(runtime.docs, config);
+      const stored = JSON.parse((await runtime.docs.read(SYSTEM_CONFIG_KEY)) ?? '{}') as {
+        version?: number;
+      };
+
+      expect(config.version).toBe(3);
+      expect(config.models.profiles[0]?.remoteModelId).toBe('future-model');
+      expect(stored.version).toBe(3);
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('v2 档案缺少 defaults 时按用途补成可运行的空预设', async () => {
+    const { process: runtime } = await openFresh();
+    try {
+      await runtime.docs.write(
+        SYSTEM_CONFIG_KEY,
+        JSON.stringify({
+          version: 2,
+          models: {
+            currentId: 'chat',
+            bindings: {},
+            channels: [
+              {
+                id: 'local',
+                displayName: '本地渠道',
+                protocol: 'openai-compatible',
+                baseUrl: 'http://127.0.0.1:11434/v1',
+                auth: 'none',
+              },
+            ],
+            profiles: ['chat', 'embedding', 'image-generation'].map((purpose) => ({
+              id: purpose,
+              channelId: 'local',
+              displayName: purpose,
+              remoteModelId: purpose,
+              purpose,
+              inputModalities: ['text'],
+              outputModalities: purpose === 'image-generation' ? ['image'] : ['text'],
+              fillUsage: [],
+            })),
+            channelSecrets: {},
+          },
+          workspaces: [],
+        }),
+      );
+
+      const config = await readSystemConfig(runtime.docs);
+
+      expect(config.models.profiles.map((profile) => profile.defaults)).toEqual([
+        { purpose: 'chat' },
+        { purpose: 'embedding' },
+        { purpose: 'image-generation' },
+      ]);
+    } finally {
+      runtime.dispose();
+    }
+  });
 });
 
 describe('工作空间登记', () => {
   const empty: SystemConfig = {
-    version: 1,
-    models: { currentId: null, bindings: {}, profiles: [], secrets: {} },
+    version: 2,
+    models: {
+      currentId: null,
+      bindings: {},
+      channels: [],
+      profiles: [],
+      channelSecrets: {},
+    },
     workspaces: [],
   };
 
@@ -179,7 +297,13 @@ describe('工作空间登记', () => {
   it('**其余字段原样保留**：登记一个工作空间不该把模型配置抹掉', () => {
     const withModel: SystemConfig = {
       ...empty,
-      models: { currentId: 'p1', bindings: {}, profiles: [], secrets: { p1: 'sk' } },
+      models: {
+        currentId: 'p1',
+        bindings: {},
+        channels: [],
+        profiles: [],
+        channelSecrets: { c1: 'sk' },
+      },
     };
 
     const next = registerWorkspaceEntry(withModel, { id: 'w1', name: 'x' });

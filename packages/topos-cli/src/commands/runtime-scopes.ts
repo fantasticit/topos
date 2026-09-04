@@ -91,6 +91,7 @@ export function endpointTransport(
   return createOpenAITransport({
     baseUrl: endpoint.baseUrl,
     apiKey: endpoint.apiKey,
+    ...(endpoint.auth === undefined ? {} : { auth: endpoint.auth }),
     fillUsage,
   });
 }

@@ -61,7 +61,6 @@ export function createFakeHost(): HostBridge & {
         method === 'session.submit' ||
         method === 'session.interrupt' ||
         method === 'session.answer' ||
-        method === 'model.upsert' ||
         method === 'model.select'
       ) {
         return { ok: true, phase: 'running' };

@@ -102,6 +102,7 @@ const PROJECT_SKILL_PREFIXES = [
   '.cursor/skills/',
   '.cursor/rules/',
 ];
+const REPOSITORY_TARGETED_TESTS = new Map([['.husky/pre-push', ['affected-tests.test.ts']]]);
 
 /** 登记表里重复了的键。**导出给用例钉住**，与下面那道加载期自检同一个函数。 */
 export function duplicatedTargetKeys(entries) {
@@ -132,6 +133,10 @@ export const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//, 
 
 export function repositoryTargetedTestsForFile(file) {
   const target = normalized(file);
+  const configured = REPOSITORY_TARGETED_TESTS.get(target);
+  if (configured) {
+    return configured;
+  }
   return PROJECT_SKILL_PREFIXES.some((prefix) => target.startsWith(prefix))
     ? ['project-skills.test.ts']
     : [];

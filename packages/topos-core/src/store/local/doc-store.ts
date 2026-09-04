@@ -18,6 +18,7 @@ import type { DocInfo, DocKey, DocStore } from '../types.js';
 import { StoreError } from '../types.js';
 
 import { writeFileAtomic } from './atomic-write.js';
+import { runFileDocExclusive } from './doc-exclusive.js';
 
 export interface LocalDocStoreOptions {
   /** 文档库根目录（典型取值是 AGENT_HOME）。所有文档都必须落在它之内。 */
@@ -205,6 +206,10 @@ export function createLocalDocStore(options: LocalDocStoreOptions): DocStore {
         }
         throw cause;
       }
+    },
+
+    runExclusive<T>(key: DocKey, task: () => Promise<T>): Promise<T> {
+      return runFileDocExclusive(root, fileOf(key), task);
     },
   };
 }

@@ -268,6 +268,8 @@ export interface LoopRunOptions {
   /** 缓存断点②的内容（技能清单一类**会话内不变**的元数据）。 */
   readonly metadata?: readonly string[] | undefined;
   readonly maxOutputTokens?: number | undefined;
+  readonly temperature?: number | undefined;
+  readonly topP?: number | undefined;
   readonly invariant?: InvariantOptions | undefined;
   readonly kindOf?: ToolKindResolver | undefined;
   readonly now?: (() => number) | undefined;

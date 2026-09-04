@@ -3,7 +3,7 @@ import { Button, Input } from 'antd';
 import { ArrowRight, Bot, Check, Cpu, FolderOpen } from 'lucide-react';
 
 import { ModelCenter } from './ModelCenter.js';
-import type { ListedModel, ListedWorkspace } from './live-state.js';
+import type { ListedModel, ListedModelChannel, ListedWorkspace } from './live-state.js';
 import {
   missingSteps,
   skippableOf,
@@ -33,11 +33,13 @@ export function Onboarding(props: {
   nameSkipped?: boolean | undefined;
   workspaces: readonly ListedWorkspace[];
   models: readonly ListedModel[];
+  currentModelId: string | null;
+  modelChannels: readonly ListedModelChannel[];
   onSaveName: (displayName: string) => void;
   /** 「先跳过」。**要落盘**——它与"填了个名字"一样是用户的一次表态。 */
   onSkipName: () => void;
   onCreateWorkspace: (workspaceId: string, root?: string) => void;
-  onSaveModel: (draft: Record<string, unknown>) => void;
+  onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
 }) {
   const skipped: readonly OnboardingStep[] = props.nameSkipped === true ? ['name'] : [];
   const step = missingSteps(props)[0];
@@ -66,8 +68,10 @@ export function Onboarding(props: {
             step={step}
             onSaveName={props.onSaveName}
             onCreateWorkspace={props.onCreateWorkspace}
-            onSaveModel={props.onSaveModel}
+            modelChannels={props.modelChannels}
+            onModelAction={props.onModelAction}
             models={props.models}
+            currentModelId={props.currentModelId}
           />
         </div>
         {skippableOf(step) ? (
@@ -113,6 +117,7 @@ function Progress(props: {
     nameSkipped?: boolean | undefined;
     workspaces: readonly ListedWorkspace[];
     models: readonly ListedModel[];
+    currentModelId: string | null;
   };
 }) {
   const planned = ONBOARDING_STEPS.filter(
@@ -152,9 +157,11 @@ function dotStateOf(
 function StepBody(props: {
   step: OnboardingStep;
   models: readonly ListedModel[];
+  currentModelId: string | null;
+  modelChannels: readonly ListedModelChannel[];
   onSaveName: (displayName: string) => void;
   onCreateWorkspace: (workspaceId: string, root?: string) => void;
-  onSaveModel: (draft: Record<string, unknown>) => void;
+  onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
 }) {
   if (props.step === 'name') {
     return <NameStep onSave={props.onSaveName} />;
@@ -168,7 +175,12 @@ function StepBody(props: {
    */
   return (
     <div className={styles.embed} data-onboarding-model="true">
-      <ModelCenter models={props.models} onSaveModel={props.onSaveModel} />
+      <ModelCenter
+        models={props.models}
+        currentModelId={props.currentModelId}
+        channels={props.modelChannels}
+        onModelAction={props.onModelAction}
+      />
     </div>
   );
 }

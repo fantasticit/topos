@@ -80,15 +80,31 @@ function baseForNewBranch(repoRoot, remoteName, localSha) {
     ['symbolic-ref', '--quiet', `refs/remotes/${remoteName}/HEAD`],
     true,
   )?.trim();
-  const candidates = [
-    remoteHead,
-    `refs/remotes/${remoteName}/main`,
-    `refs/remotes/${remoteName}/master`,
-  ].filter(Boolean);
+  const candidates = remoteHead
+    ? [remoteHead]
+    : [`refs/remotes/${remoteName}/main`, `refs/remotes/${remoteName}/master`];
   for (const candidate of candidates) {
     const base = git(repoRoot, ['merge-base', localSha, candidate], true)?.trim();
     if (base) {
       return base;
+    }
+  }
+  return null;
+}
+
+/** rebase 后的新提交若完整包含最新主分支，只需检查它相对主分支新增的内容。 */
+function baseForRewrittenBranch(repoRoot, remoteName, localSha) {
+  const remoteHead = git(
+    repoRoot,
+    ['symbolic-ref', '--quiet', `refs/remotes/${remoteName}/HEAD`],
+    true,
+  )?.trim();
+  const candidates = remoteHead
+    ? [remoteHead]
+    : [`refs/remotes/${remoteName}/main`, `refs/remotes/${remoteName}/master`];
+  for (const candidate of candidates) {
+    if (git(repoRoot, ['merge-base', '--is-ancestor', candidate, localSha], true) !== null) {
+      return candidate;
     }
   }
   return null;
@@ -102,7 +118,14 @@ export function baseForUpdate(repoRoot, remoteName, update) {
   if (remoteKnown === null) {
     throw new Error(`远端基线不在本地对象库；请先执行 git fetch ${remoteName} 后重试。`);
   }
-  return update.remoteSha;
+  const fastForward = git(
+    repoRoot,
+    ['merge-base', '--is-ancestor', update.remoteSha, update.localSha],
+    true,
+  );
+  return fastForward !== null
+    ? update.remoteSha
+    : (baseForRewrittenBranch(repoRoot, remoteName, update.localSha) ?? update.remoteSha);
 }
 
 /** 精确读取本次 push 的提交差异；新分支以远端默认分支的 merge-base 为基线。 */

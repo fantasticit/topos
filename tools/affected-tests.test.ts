@@ -20,6 +20,7 @@ import {
   loadWorkspacePackages,
   longCoverageScopeProblem,
   onlyPortableManifestScriptsChanged,
+  nativeWindowsTestPlansForChanges,
   parsePushUpdates,
   pnpmArgsForPlan,
   pushContextProblem,
@@ -155,6 +156,21 @@ describe('推送涉及的测试范围', () => {
       '@topos/plugin-work',
       '@topos/tools',
       'eslint-plugin-topos',
+    ]);
+  });
+
+  test('单独修改 pre-push 入口会运行它自己的工具门禁用例', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['.husky/pre-push'];
+    const affected = affectedWorkspaceNames(files, actual);
+
+    expect(affected).toEqual(['@topos/tools']);
+    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+      {
+        script: 'test:files',
+        packages: ['@topos/tools'],
+        tests: ['affected-tests.test.ts'],
+      },
     ]);
   });
 
@@ -315,6 +331,52 @@ describe('推送涉及的测试范围', () => {
       },
       { script: 'test', packages: ['@topos/tools', 'eslint-plugin-topos'] },
     ]);
+  });
+
+  test('Windows 原生门禁用全包类型检查与本次行为用例替代 POSIX 整包覆盖率', () => {
+    const portableWorkspaces = workspaces.map((workspace) => ({
+      ...workspace,
+      scripts:
+        workspace.name === 'eslint-plugin-topos'
+          ? workspace.scripts
+          : [...workspace.scripts, 'typecheck'],
+    }));
+    const files = [
+      'pnpm-lock.yaml',
+      'packages/topos-core/src/model/types.ts',
+      'packages/topos-core/test/composition/model-channels.test.ts',
+    ];
+    const affected = affectedWorkspaceNames(files, portableWorkspaces);
+
+    expect(nativeWindowsTestPlansForChanges(files, affected, portableWorkspaces, true)).toEqual([
+      {
+        script: 'typecheck',
+        packages: [
+          '@topos/app',
+          '@topos/core',
+          '@topos/host',
+          '@topos/plugin-work',
+          '@topos/tools',
+        ],
+      },
+      { script: 'test', packages: ['eslint-plugin-topos'] },
+      {
+        script: 'test:files',
+        packages: ['@topos/core'],
+        tests: ['test/composition/model-channels.test.ts'],
+      },
+    ]);
+  });
+
+  test('Windows 原生门禁拒绝没有本次行为用例的产线包改动', () => {
+    expect(() =>
+      nativeWindowsTestPlansForChanges(
+        ['packages/topos-core/src/new-runtime-path.ts'],
+        ['@topos/core'],
+        workspaces,
+        true,
+      ),
+    ).toThrow('没有同行为用例');
   });
 
   test('无法归属的工作区路径按包删除或重命名处理并保守全量', () => {
@@ -1025,13 +1087,13 @@ describe('pre-push 输入', () => {
       .map((line) => line.trim())
       .filter((line) => line !== '' && !line.startsWith('#'));
 
-    expect(commands).toEqual(['node tools/affected-tests.mjs "$@"']);
+    expect(commands).toEqual(['node tools/pre-push.mjs "$@"']);
   });
 
   test('脚本入口接入完整选择流程', () => {
     const output = execFileSync(
       process.execPath,
-      [path.join(repoRoot, 'tools/affected-tests.mjs'), 'origin'],
+      [path.join(repoRoot, 'tools/pre-push.mjs'), 'origin'],
       { cwd: repoRoot, input: '', encoding: 'utf8' },
     );
 
@@ -1078,6 +1140,7 @@ describe('pre-push 输入', () => {
       runGit(directory, 'config', 'user.email', 'tester@localhost');
       runGit(directory, 'config', 'core.autocrlf', 'false');
       mkdirSync(path.join(directory, 'packages/topos-core/src'), { recursive: true });
+      mkdirSync(path.join(directory, 'packages/topos-core/test'), { recursive: true });
       writeFileSync(
         path.join(directory, 'package.json'),
         `${JSON.stringify({ name: 'root', private: true })}\n`,
@@ -1087,15 +1150,27 @@ describe('pre-push 输入', () => {
         path.join(directory, 'packages/topos-core/package.json'),
         `${JSON.stringify({
           name: '@topos/core',
-          scripts: { test: 'vitest run', 'test:coverage': 'vitest run --coverage' },
+          scripts: {
+            test: 'vitest run',
+            'test:coverage': 'vitest run --coverage',
+            typecheck: 'tsc --noEmit',
+          },
         })}\n`,
       );
       writeFileSync(path.join(directory, 'packages/topos-core/src/old.ts'), 'export {};\n');
+      writeFileSync(
+        path.join(directory, 'packages/topos-core/test/new.test.ts'),
+        "import { test } from 'vitest';\ntest('旧行为', () => undefined);\n",
+      );
       runGit(directory, 'add', '.');
       runGit(directory, 'commit', '--quiet', '-m', '初始提交');
       const before = runGit(directory, 'rev-parse', 'HEAD');
 
       writeFileSync(path.join(directory, 'packages/topos-core/src/new.ts'), 'export {};\n');
+      writeFileSync(
+        path.join(directory, 'packages/topos-core/test/new.test.ts'),
+        "import { test } from 'vitest';\ntest('新行为', () => undefined);\n",
+      );
       runGit(directory, 'add', '.');
       runGit(directory, 'commit', '--quiet', '-m', '修改核心');
       const after = runGit(directory, 'rev-parse', 'HEAD');
@@ -1113,7 +1188,7 @@ describe('pre-push 输入', () => {
           directory,
           'origin',
         ),
-      ).toEqual(['packages/topos-core/src/new.ts']);
+      ).toEqual(['packages/topos-core/src/new.ts', 'packages/topos-core/test/new.test.ts']);
 
       expect(() =>
         changedFilesForPush(
@@ -1139,7 +1214,7 @@ describe('pre-push 输入', () => {
           private: false,
         },
       ]);
-      const entry = path.join(repoRoot, 'tools/affected-tests.mjs');
+      const entry = path.join(repoRoot, 'tools/pre-push.mjs');
       const invoked = spawnSync(process.execPath, [entry, 'origin'], {
         cwd: directory,
         input,
@@ -1152,7 +1227,10 @@ describe('pre-push 输入', () => {
           .trim()
           .split('\n')
           .map((line) => JSON.parse(line)),
-      ).toEqual([['--recursive', '--filter', '@topos/core', 'run', 'test:coverage']]);
+      ).toEqual([
+        ['--recursive', '--filter', '@topos/core', 'run', 'typecheck'],
+        ['--filter', '@topos/core', 'exec', 'vitest', 'run', 'test/new.test.ts'],
+      ]);
 
       const failed = spawnSync(process.execPath, [entry, 'origin'], {
         cwd: directory,
@@ -1176,6 +1254,23 @@ describe('pre-push 输入', () => {
       expect(messages.join('')).toContain(
         'pnpm --recursive --filter @topos/core run test:coverage',
       );
+
+      const nativePlans = runAffectedTestsForPush(
+        input,
+        directory,
+        'origin',
+        () => undefined,
+        () => undefined,
+        'native-windows',
+      ).plans;
+      expect(nativePlans).toEqual([
+        { script: 'typecheck', packages: ['@topos/core'] },
+        {
+          script: 'test:files',
+          packages: ['@topos/core'],
+          tests: ['test/new.test.ts'],
+        },
+      ]);
 
       try {
         expect(() =>
@@ -1221,7 +1316,7 @@ describe('pre-push 输入', () => {
           directory,
           'origin',
         ),
-      ).toEqual(['packages/topos-core/src/new.ts']);
+      ).toEqual(['packages/topos-core/src/new.ts', 'packages/topos-core/test/new.test.ts']);
 
       writeFileSync(path.join(directory, 'dirty.txt'), '未提交\n');
       expect(() =>
@@ -1236,6 +1331,162 @@ describe('pre-push 输入', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
       rmSync(binDirectory, { recursive: true, force: true });
+    }
+  });
+
+  test('已 rebase 的分支强制推送只检查相对最新主分支的改动', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'topos-rebased-push-'));
+    try {
+      runGit(directory, 'init', '--quiet', '--initial-branch=main');
+      runGit(directory, 'config', 'user.name', 'Topos Test');
+      runGit(directory, 'config', 'user.email', 'tester@localhost');
+      runGit(directory, 'config', 'core.autocrlf', 'false');
+      writeFileSync(path.join(directory, 'base.ts'), 'export const base = true;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '初始提交');
+
+      runGit(directory, 'checkout', '--quiet', '-b', 'feature');
+      writeFileSync(path.join(directory, 'feature.ts'), 'export const feature = true;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '功能提交');
+      const remoteFeature = runGit(directory, 'rev-parse', 'HEAD');
+
+      runGit(directory, 'checkout', '--quiet', 'main');
+      writeFileSync(path.join(directory, 'upstream.ts'), 'export const upstream = true;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '主分支前进');
+      const main = runGit(directory, 'rev-parse', 'HEAD');
+      runGit(directory, 'update-ref', 'refs/remotes/origin/main', main);
+      runGit(directory, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+
+      runGit(directory, 'checkout', '--quiet', '-b', 'rebased');
+      writeFileSync(path.join(directory, 'feature.ts'), 'export const feature = true;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', 'rebase 后的功能提交');
+      const localFeature = runGit(directory, 'rev-parse', 'HEAD');
+
+      expect(
+        changedFilesForPush(
+          [
+            {
+              localRef: 'refs/heads/rebased',
+              localSha: localFeature,
+              remoteRef: 'refs/heads/feature',
+              remoteSha: remoteFeature,
+            },
+          ],
+          directory,
+          'origin',
+        ),
+      ).toEqual(['feature.ts']);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('远端已声明默认分支时不猜测 main，未基于默认分支的重写必须退回旧分支基线', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'topos-rewritten-push-'));
+    try {
+      runGit(directory, 'init', '--quiet', '--initial-branch=main');
+      runGit(directory, 'config', 'user.name', 'Topos Test');
+      runGit(directory, 'config', 'user.email', 'tester@localhost');
+      runGit(directory, 'config', 'core.autocrlf', 'false');
+      writeFileSync(path.join(directory, 'base.ts'), 'export const base = true;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '初始提交');
+      const base = runGit(directory, 'rev-parse', 'HEAD');
+
+      runGit(directory, 'checkout', '--quiet', '-b', 'feature');
+      writeFileSync(path.join(directory, 'old-feature.ts'), 'export const old = true;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '旧功能提交');
+      const remoteFeature = runGit(directory, 'rev-parse', 'HEAD');
+
+      runGit(directory, 'checkout', '--quiet', 'main');
+      writeFileSync(path.join(directory, 'main.ts'), 'export const main = true;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '非默认 main 前进');
+      const main = runGit(directory, 'rev-parse', 'HEAD');
+      runGit(directory, 'update-ref', 'refs/remotes/origin/main', main);
+
+      runGit(directory, 'checkout', '--quiet', '-b', 'develop', base);
+      writeFileSync(path.join(directory, 'develop.ts'), 'export const develop = true;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '默认分支前进');
+      const develop = runGit(directory, 'rev-parse', 'HEAD');
+      runGit(directory, 'update-ref', 'refs/remotes/origin/develop', develop);
+      runGit(directory, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/develop');
+
+      runGit(directory, 'checkout', '--quiet', '-b', 'rewritten', main);
+      writeFileSync(path.join(directory, 'new-feature.ts'), 'export const current = true;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '重写后的功能提交');
+      const localFeature = runGit(directory, 'rev-parse', 'HEAD');
+
+      expect(
+        changedFilesForPush(
+          [
+            {
+              localRef: 'refs/heads/rewritten',
+              localSha: localFeature,
+              remoteRef: 'refs/heads/feature',
+              remoteSha: remoteFeature,
+            },
+          ],
+          directory,
+          'origin',
+        ),
+      ).toEqual(['main.ts', 'new-feature.ts', 'old-feature.ts']);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('新分支与远端默认分支没有共同历史时检查完整文件树，不回退猜测 main', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'topos-unrelated-default-'));
+    try {
+      runGit(directory, 'init', '--quiet', '--initial-branch=main');
+      runGit(directory, 'config', 'user.name', 'Topos Test');
+      runGit(directory, 'config', 'user.email', 'tester@localhost');
+      runGit(directory, 'config', 'core.autocrlf', 'false');
+      writeFileSync(path.join(directory, 'main.ts'), 'export const main = true;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', 'main 提交');
+      const main = runGit(directory, 'rev-parse', 'HEAD');
+      runGit(directory, 'update-ref', 'refs/remotes/origin/main', main);
+
+      runGit(directory, 'checkout', '--quiet', '--orphan', 'develop');
+      runGit(directory, 'rm', '--quiet', '-rf', '.');
+      writeFileSync(path.join(directory, 'develop.ts'), 'export const develop = true;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '无共同历史的默认分支');
+      const develop = runGit(directory, 'rev-parse', 'HEAD');
+      runGit(directory, 'update-ref', 'refs/remotes/origin/develop', develop);
+      runGit(directory, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/develop');
+
+      runGit(directory, 'checkout', '--quiet', 'main');
+      runGit(directory, 'checkout', '--quiet', '-b', 'feature');
+      writeFileSync(path.join(directory, 'feature.ts'), 'export const feature = true;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '新功能分支');
+      const localFeature = runGit(directory, 'rev-parse', 'HEAD');
+
+      expect(
+        changedFilesForPush(
+          [
+            {
+              localRef: 'refs/heads/feature',
+              localSha: localFeature,
+              remoteRef: 'refs/heads/feature',
+              remoteSha: '0'.repeat(40),
+            },
+          ],
+          directory,
+          'origin',
+        ),
+      ).toEqual(['feature.ts', 'main.ts']);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 

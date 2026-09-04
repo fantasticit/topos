@@ -15,7 +15,7 @@ import {
   composerPlacementOf,
   createLiveSession,
   offlineMessageOf,
-  modelSaverOf,
+  runModelAction,
   sendLive,
   submitErrorOf,
   retrieveArtifact,
@@ -239,6 +239,7 @@ export function App(props: AppProps) {
   const workTree = workTreeOf(live.workTrees, state.currentSessionId);
   const workspaces = live.connected ? live.workspaces : (props.workspaces ?? []);
   const models = live.connected ? live.models : (props.models ?? []);
+  const modelChannels = live.connected ? live.modelChannels : [];
   const currentModelId = live.currentModelId ?? props.currentModelId ?? null;
   /*
    * **一打开就带着一个工作区**：上次选的那个，没有就第一个。
@@ -408,6 +409,7 @@ export function App(props: AppProps) {
           nameSkipped: live.nameSkipped,
           workspaces,
           models,
+          currentModelId,
         })
       : [];
   return (
@@ -429,6 +431,8 @@ export function App(props: AppProps) {
             nameSkipped={live.nameSkipped}
             workspaces={workspaces}
             models={models}
+            currentModelId={currentModelId}
+            modelChannels={modelChannels}
             onSaveName={(displayName) => {
               if (bridge !== undefined) {
                 void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
@@ -454,7 +458,12 @@ export function App(props: AppProps) {
                 );
               }
             }}
-            onSaveModel={modelSaverOf(bridge, dispatchLive)}
+            onModelAction={(method, params) => {
+              if (bridge !== undefined) {
+                return runModelAction(bridge, method, params, dispatchLive);
+              }
+              return Promise.reject(new Error('后台服务未连接，无法修改模型配置。'));
+            }}
           />
         )}
         <AppShell
@@ -470,12 +479,20 @@ export function App(props: AppProps) {
           liveConnected={live.connected}
           workspaces={workspaces}
           models={models}
+          modelChannels={modelChannels}
           currentModelId={currentModelId}
           onSelectModel={(profileId) => {
-            dispatchLive({ type: 'hydrate', currentModelId: profileId });
-            if (bridge !== undefined) {
-              void bridge.call('model.select', { profileId }).catch(reportTo(dispatchLive));
+            if (bridge === undefined) {
+              dispatchLive({ type: 'hydrate', currentModelId: profileId });
+              return;
             }
+            /* 宿主是默认值的事实来源；拒绝时保留原选择，不能先画成一个实际未保存的状态。 */
+            void bridge
+              .call('model.select', { profileId })
+              .then(() => {
+                dispatchLive({ type: 'hydrate', currentModelId: profileId });
+              })
+              .catch(reportTo(dispatchLive));
           }}
           library={library}
           skills={live.skills}
@@ -562,7 +579,12 @@ export function App(props: AppProps) {
               })
               .catch(reportTo(dispatchLive));
           }}
-          onSaveModel={modelSaverOf(bridge, dispatchLive)}
+          onModelAction={(method, params) => {
+            if (bridge === undefined) {
+              return Promise.reject(new Error('后台服务未连接，无法修改模型配置。'));
+            }
+            return runModelAction(bridge, method, params, dispatchLive);
+          }}
           onSaveName={(displayName) => {
             if (bridge !== undefined) {
               void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));

@@ -106,7 +106,12 @@ function modelSlotsOf(raw: readonly unknown[]): CapabilityModelBinding[] {
       return [];
     }
     const slot = one as Record<string, unknown>;
-    if (typeof slot.key !== 'string' || typeof slot.label !== 'string') {
+    const requirements = requirementsOf(slot.requirements);
+    if (
+      typeof slot.key !== 'string' ||
+      typeof slot.label !== 'string' ||
+      requirements === undefined
+    ) {
       return [];
     }
     return [
@@ -114,10 +119,53 @@ function modelSlotsOf(raw: readonly unknown[]): CapabilityModelBinding[] {
         key: slot.key,
         label: slot.label,
         ...(typeof slot.hint === 'string' ? { hint: slot.hint } : {}),
+        requirements,
         profileId: typeof slot.profileId === 'string' ? slot.profileId : null,
       },
     ];
   });
+}
+
+function requirementsOf(raw: unknown): CapabilityModelBinding['requirements'] | undefined {
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined;
+  }
+  const anyOf = (raw as { anyOf?: unknown }).anyOf;
+  if (!Array.isArray(anyOf) || anyOf.length === 0) {
+    return undefined;
+  }
+  const requirements = anyOf.flatMap((entry) => {
+    if (typeof entry !== 'object' || entry === null) {
+      return [];
+    }
+    const item = entry as Record<string, unknown>;
+    if (
+      item.purpose !== 'chat' &&
+      item.purpose !== 'embedding' &&
+      item.purpose !== 'rerank' &&
+      item.purpose !== 'image-generation'
+    ) {
+      return [];
+    }
+    const modalities = (value: unknown) =>
+      (Array.isArray(value) ? value : []).filter(
+        (one): one is 'text' | 'image' | 'audio' | 'video' =>
+          one === 'text' || one === 'image' || one === 'audio' || one === 'video',
+      );
+    const purpose = item.purpose as 'chat' | 'embedding' | 'rerank' | 'image-generation';
+    return [
+      {
+        purpose,
+        ...(item.inputModalities === undefined
+          ? {}
+          : { inputModalities: modalities(item.inputModalities) }),
+        ...(item.outputModalities === undefined
+          ? {}
+          : { outputModalities: modalities(item.outputModalities) }),
+      },
+    ];
+  });
+  return requirements.length === anyOf.length ? { anyOf: requirements } : undefined;
 }
 
 /**

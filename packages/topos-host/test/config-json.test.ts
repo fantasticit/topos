@@ -50,8 +50,24 @@ describe('模型档案的落点', () => {
       const config = JSON.parse(raw ?? 'null') as SystemConfig;
 
       expect(config.models.currentId).toBe('p1');
-      expect(config.models.profiles[0]?.model).toBe('甲模型');
-      expect(config.models.secrets.p1).toBe('sk-1');
+      expect(config.models.profiles[0]?.remoteModelId).toBe('甲模型');
+      expect(config.models.channelSecrets['legacy-p1']).toBe('sk-1');
+    } finally {
+      host.dispose();
+    }
+  });
+
+  it('旧宿主入口把纯空白密钥保持为无认证配置', async () => {
+    const home = await tempHome();
+    const host = new ToposHost({ home, homedir: home, env: {} });
+    try {
+      await host.upsertModel(PROFILE, '   ');
+      await host.selectModel('p1');
+
+      const raw = await host.process.docs.read(SYSTEM_CONFIG_KEY);
+      const config = JSON.parse(raw ?? 'null') as SystemConfig;
+      expect(config.models.channels[0]?.auth).toBe('none');
+      expect((await host.listModels()).currentId).toBe('p1');
     } finally {
       host.dispose();
     }
@@ -96,7 +112,7 @@ describe('模型档案的落点', () => {
       expect(listed.currentId).toBe('p9');
       // 列出去的那一份**不带密钥**：它会经 RPC 走到界面。
       expect(JSON.stringify(listed)).not.toContain('sk');
-      expect(listed.profiles[0]?.apiKeySet).toBe(true);
+      expect(listed.channels[0]?.apiKeySet).toBe(true);
     } finally {
       host.dispose();
     }

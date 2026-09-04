@@ -56,6 +56,14 @@ const PROFILE = {
   fillUsage: [] as readonly string[],
 };
 
+async function modelRpc(
+  host: ToposHost,
+  method: string,
+  params: Record<string, unknown>,
+): Promise<unknown> {
+  return dispatchControl(host, { jsonrpc: '2.0', id: 1, method, params });
+}
+
 /** 一个不联网的端点：说一句话就收工。 */
 function quietTransport(): ModelTransport {
   return {
@@ -106,19 +114,22 @@ async function driveOnce(options: {
   readonly contextWindow?: number | undefined;
   readonly env?: Readonly<Record<string, string>> | undefined;
   readonly seed?: ((home: string) => void) | undefined;
+  readonly preconfigured?: boolean | undefined;
   /** 依次发出去的几句话。缺省一句短的。 */
   readonly texts?: readonly string[] | undefined;
 }): Promise<readonly SeenEvent[]> {
   const seen: unknown[] = [];
   await withHost(
     async (host: ToposHost) => {
-      await host.upsertModel(
-        options.contextWindow === undefined
-          ? PROFILE
-          : { ...PROFILE, contextWindow: options.contextWindow },
-        'secret-key',
-      );
-      await host.selectModel('p1');
+      if (options.preconfigured !== true) {
+        await host.upsertModel(
+          options.contextWindow === undefined
+            ? PROFILE
+            : { ...PROFILE, contextWindow: options.contextWindow },
+          'secret-key',
+        );
+        await host.selectModel('p1');
+      }
       await openWorkspace(host);
       await host.createSession('s-ctx', 'w1');
       // 建会话本身就发一条 `idle`：不先等到 `running`，这里会在运行开始之前
@@ -233,7 +244,47 @@ describe('模型档案没配上下文窗口', () => {
     // **装配期 RangeError**：不挡在这里的话，一个手滑的 0 会让此后每一次运行
     // 都以一条与上下文毫不相干的异常终止。挡下来之后走的是"没填"那条路，
     // 因此同样按假定值只提醒。
-    const events = await driveOnce({ contextWindow: 0, texts: NEAR_LIMIT });
+    const events = await driveOnce({
+      preconfigured: true,
+      texts: NEAR_LIMIT,
+      seed: (home) => {
+        fs.writeFileSync(
+          path.join(home, 'config.json'),
+          JSON.stringify({
+            version: 2,
+            workspaces: [],
+            models: {
+              currentId: 'p1',
+              bindings: {},
+              channels: [
+                {
+                  id: 'c1',
+                  displayName: '手工配置',
+                  protocol: 'openai-compatible',
+                  baseUrl: 'http://127.0.0.1:9',
+                  auth: 'bearer',
+                },
+              ],
+              profiles: [
+                {
+                  id: 'p1',
+                  channelId: 'c1',
+                  displayName: '手工配置',
+                  remoteModelId: 'demo',
+                  purpose: 'chat',
+                  inputModalities: ['text'],
+                  outputModalities: ['text'],
+                  defaults: { purpose: 'chat' },
+                  fillUsage: [],
+                  contextWindow: 0,
+                },
+              ],
+              channelSecrets: { c1: 'secret-key' },
+            },
+          }),
+        );
+      },
+    });
 
     expect(events.find((event) => event.type === 'context.pressure')?.limitTokens).toBe(
       ASSUMED_CONTEXT_WINDOW,
@@ -498,30 +549,48 @@ describe('自动压缩这一档的控制面', () => {
  * `1.5` 进去，`config.json` 里就留下一个看着已配好、实则一辈子不生效的数——
  * 用户会以为自己开好了上下文管理，而它从未说过一句话。
  */
-describe('model.upsert 上的上下文窗口', () => {
-  const BASE = {
-    id: 'p9',
+describe('model.profile.create-many 上的上下文窗口', () => {
+  const profile = (channelId: string, contextWindow?: unknown) => ({
+    channelId,
     displayName: '本机',
-    baseUrl: 'http://127.0.0.1:9',
-    model: 'demo',
-  };
+    remoteModelId: 'demo',
+    purpose: 'chat',
+    inputModalities: ['text'],
+    outputModalities: ['text'],
+    defaults: {},
+    fillUsage: [],
+    ...(contextWindow === undefined ? {} : { contextWindow }),
+  });
 
-  async function upsert(host: ToposHost, contextWindow: unknown): Promise<unknown> {
-    return dispatchControl(host, {
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'model.upsert',
-      params: { ...BASE, contextWindow },
+  async function addChannel(host: ToposHost): Promise<string> {
+    const saved = await modelRpc(host, 'model.channel.upsert', {
+      displayName: '本机渠道',
+      protocol: 'openai-compatible',
+      baseUrl: 'http://127.0.0.1:9',
+      auth: 'none',
+    });
+    return (saved as { result: { id: string } }).result.id;
+  }
+
+  async function create(
+    host: ToposHost,
+    channelId: string,
+    contextWindow: unknown,
+  ): Promise<unknown> {
+    return modelRpc(host, 'model.profile.create-many', {
+      profiles: [profile(channelId, contextWindow)],
+      defaultProfileIndex: 0,
     });
   }
 
   it('非正整数当场被拒，不是悄悄落盘', async () => {
     await withHost(async (host) => {
+      const channelId = await addChannel(host);
       const results = [
-        await upsert(host, 0),
-        await upsert(host, -1),
-        await upsert(host, 1.5),
-        await upsert(host, '200000'),
+        await create(host, channelId, 0),
+        await create(host, channelId, -1),
+        await create(host, channelId, 1.5),
+        await create(host, channelId, '200000'),
       ];
 
       expect(results.map((one) => 'error' in (one as object))).toEqual([true, true, true, true]);
@@ -531,20 +600,19 @@ describe('model.upsert 上的上下文窗口', () => {
 
   it('正整数照收，缺省不填也照收——上一条不是把这一格整个关掉了', async () => {
     await withHost(async (host) => {
-      await upsert(host, 200_000);
+      const channelId = await addChannel(host);
+      await create(host, channelId, 200_000);
       const listed = await host.listModels();
 
       expect(listed.profiles[0]?.contextWindow).toBe(200_000);
 
-      await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 2,
-        method: 'model.upsert',
-        params: { ...BASE, id: 'p8' },
+      await modelRpc(host, 'model.profile.create-many', {
+        profiles: [{ ...profile(channelId), displayName: '本机二' }],
       });
 
       expect(
-        (await host.listModels()).profiles.find((one) => one.id === 'p8')?.contextWindow,
+        (await host.listModels()).profiles.find((one) => one.displayName === '本机二')
+          ?.contextWindow,
       ).toBeUndefined();
     });
   });

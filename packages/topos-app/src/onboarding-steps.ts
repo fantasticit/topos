@@ -20,6 +20,7 @@ export interface OnboardingFacts {
   readonly nameSkipped?: boolean | undefined;
   readonly workspaces: readonly ListedWorkspace[];
   readonly models: readonly ListedModel[];
+  readonly currentModelId: string | null;
 }
 
 /**
@@ -42,7 +43,10 @@ export function missingSteps(facts: OnboardingFacts): readonly OnboardingStep[] 
   if (facts.workspaces.length === 0) {
     missing.push('workspace');
   }
-  if (facts.models.length === 0) {
+  const hasUsableDefault = facts.models.some(
+    (model) => model.id === facts.currentModelId && model.available !== false,
+  );
+  if (!hasUsableDefault) {
     missing.push('model');
   }
   return missing;

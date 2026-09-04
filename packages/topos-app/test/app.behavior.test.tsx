@@ -187,17 +187,64 @@ describe('信息架构', () => {
         models={[
           {
             id: 'm1',
+            channelId: 'c1',
+            channelDisplayName: '本地渠道',
             displayName: 'one',
-            baseUrl: 'http://127.0.0.1:11434/v1',
-            model: 'a',
-            apiKeySet: true,
+            remoteModelId: 'a',
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+            defaults: { purpose: 'chat' },
+            references: [],
+          },
+          {
+            id: 'm4',
+            channelId: 'c2',
+            channelDisplayName: '云端渠道',
+            displayName: 'other-channel',
+            remoteModelId: 'c',
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+            defaults: { purpose: 'chat' },
+            references: [],
           },
           {
             id: 'm2',
+            channelId: 'c1',
+            channelDisplayName: '本地渠道',
             displayName: 'two',
-            baseUrl: 'http://127.0.0.1:11434/v1',
-            model: 'b',
-            apiKeySet: false,
+            remoteModelId: 'b',
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+            defaults: { purpose: 'chat' },
+            references: [],
+          },
+          {
+            id: 'm3',
+            channelId: 'c1',
+            channelDisplayName: '本地渠道',
+            displayName: 'embedding',
+            remoteModelId: 'embedding',
+            purpose: 'embedding',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+            defaults: { purpose: 'embedding', dimensions: 768 },
+            references: [],
+          },
+          {
+            id: 'm5',
+            channelId: 'c2',
+            channelDisplayName: '云端渠道',
+            displayName: 'missing-credential',
+            remoteModelId: 'd',
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+            defaults: { purpose: 'chat' },
+            references: [],
+            available: false,
           },
         ]}
         currentModelId="m1"
@@ -210,6 +257,12 @@ describe('信息架构', () => {
     expect(menu).not.toBeNull();
     expect(menu?.querySelector('[data-model-option="m1"]')).not.toBeNull();
     expect(menu?.querySelector('[data-model-option="m2"]')).not.toBeNull();
+    expect(menu?.querySelector('[data-model-option="m3"]')).toBeNull();
+    expect(menu?.querySelector('[data-model-option="m5"]')).toBeNull();
+    expect(menu?.querySelectorAll('[data-model-channel-group]')).toHaveLength(2);
+    expect(
+      menu?.querySelector('[data-model-channel-group="c1"] [data-model-option="m2"]'),
+    ).not.toBeNull();
     expect(
       menu?.querySelector('[data-model-current="true"]')?.getAttribute('data-model-option'),
     ).toBe('m1');
@@ -220,6 +273,36 @@ describe('信息架构', () => {
     await user.click(document.querySelector('[data-composer-model]')!);
     await user.click(document.querySelector('[data-model-configure]')!);
     expect(document.querySelector('[data-overlay="settings"]')).not.toBeNull();
+  });
+
+  it('迁移后的待分类默认模型显示当前别名，但不进入可重新选择的候选列表', async () => {
+    const user = userEvent.setup();
+    render(
+      <App
+        initial={{ ...initialState(), route: 'launchpad' }}
+        models={[
+          {
+            id: 'legacy',
+            channelId: 'legacy-channel',
+            channelDisplayName: '迁移渠道',
+            displayName: '旧默认模型',
+            remoteModelId: 'legacy-model',
+            purpose: 'unclassified',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+            defaults: { purpose: 'unclassified' },
+            references: ['默认对话模型'],
+          },
+        ]}
+        currentModelId="legacy"
+      />,
+    );
+
+    const trigger = document.querySelector('[data-composer-model]');
+    expect(trigger?.getAttribute('data-model-id')).toBe('legacy');
+    expect(trigger?.textContent).toContain('旧默认模型');
+    await user.click(trigger!);
+    expect(document.querySelector('[data-model-option="legacy"]')).toBeNull();
   });
 
   it('启动台在未发第一句时不是空对话线程，入口只来自当前工作区', async () => {
@@ -1016,13 +1099,30 @@ describe('壳布局', () => {
       <AppSettings
         scheme="light"
         dispatch={() => undefined}
+        lastError="未知方法 desktop.settings"
+        onModelAction={async () => ({})}
+        modelChannels={[
+          {
+            id: 'c1',
+            displayName: '本地渠道',
+            protocol: 'openai-compatible',
+            baseUrl: 'http://127.0.0.1:11434/v1',
+            auth: 'none',
+            apiKeySet: false,
+          },
+        ]}
         models={[
           {
             id: 'p1',
+            channelId: 'c1',
+            channelDisplayName: '本地渠道',
             displayName: 'deepseek-v4-flash',
-            baseUrl: 'http://127.0.0.1:11434/v1',
-            model: 'm',
-            apiKeySet: true,
+            remoteModelId: 'm',
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+            defaults: { purpose: 'chat' },
+            references: [],
           },
         ]}
       />,
@@ -1033,16 +1133,16 @@ describe('壳布局', () => {
     // 用户在这儿既看不懂"未知方法 desktop.settings"，也没有任何能对它做的事。
     expect(document.querySelector('[data-overlay="settings"] [data-host-error]')).toBeNull();
 
+    await user.click(document.querySelector('[data-model-channel="c1"]')!);
     const card = document.querySelector('[data-model-profile="p1"]');
-    expect(card?.getAttribute('data-model-key-set')).toBe('true');
     // 档案是「已保存模型」那一节里的一张卡，不是散在页面上的一行字。
     expect(document.querySelector('[data-model-center]')?.contains(card)).toBe(true);
 
     // 保存钮在编辑器里：点了「添加模型」才有。一进模型页就摆一个保存钮，
     // 保存的是"什么都没填"。
-    expect(document.querySelector('[data-model-save]')).toBeNull();
-    await user.click(document.querySelector('[data-model-add]')!);
-    expect(document.querySelector('[data-model-save]')).not.toBeNull();
+    expect(document.querySelector('[data-model-channel-save]')).toBeNull();
+    await user.click(document.querySelector('[data-model-channel-add]')!);
+    expect(document.querySelector('[data-model-channel-save]')).not.toBeNull();
   });
 
   it('工作流不在一级导航，路由落到连接器页也不再打开流程档', () => {
@@ -1149,10 +1249,15 @@ describe('壳布局', () => {
         models={[
           {
             id: 'm1',
+            channelId: 'c1',
+            channelDisplayName: '本地渠道',
             displayName: 'one',
-            baseUrl: 'http://127.0.0.1:11434/v1',
-            model: 'a',
-            apiKeySet: true,
+            remoteModelId: 'a',
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+            defaults: { purpose: 'chat' },
+            references: [],
           },
         ]}
         currentModelId="m1"

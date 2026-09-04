@@ -7,7 +7,7 @@
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { openSessionLog } from '@topos/core';
+import { openSessionLog, SYSTEM_CONFIG_KEY } from '@topos/core';
 import type { SessionEvent } from '@topos/core';
 import type { RunDetail, SessionStats } from '@topos/core/observability';
 import type { DoctorFacts } from '@topos/doctor';
@@ -447,6 +447,56 @@ describe('doctor.check', () => {
         reachable: true,
         source: 'file',
       });
+    });
+  });
+
+  it('Bearer 渠道只缺密钥时不把已配置的端点和模型一并报成缺失', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await host.process.docs.write(
+        SYSTEM_CONFIG_KEY,
+        JSON.stringify({
+          version: 2,
+          workspaces: [],
+          models: {
+            currentId: 'p1',
+            bindings: {},
+            channels: [
+              {
+                id: 'c1',
+                displayName: '需要认证的渠道',
+                protocol: 'openai-compatible',
+                baseUrl: 'https://api.openai.com/v1',
+                auth: 'bearer',
+              },
+            ],
+            profiles: [
+              {
+                id: 'p1',
+                channelId: 'c1',
+                displayName: '默认配置',
+                remoteModelId: 'chat-model',
+                purpose: 'chat',
+                inputModalities: ['text'],
+                outputModalities: ['text'],
+                defaults: { purpose: 'chat' },
+                fillUsage: [],
+              },
+            ],
+            channelSecrets: {},
+          },
+        }),
+      );
+
+      const facts = await doctorCheck(host, {
+        probeEndpoint: async () => ({ ok: true, detail: '不应调用' }),
+      });
+
+      expect(facts.endpoint.configured).toBe(false);
+      expect([...facts.endpoint.missing]).toEqual(['apiKey']);
+      expect(facts.endpoint.sources.baseUrl).toBe('file');
+      expect(facts.endpoint.sources.model).toBe('file');
+      expect(facts.endpoint.sources.apiKey).toBe('default');
     });
   });
 });

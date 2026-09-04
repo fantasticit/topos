@@ -10,7 +10,13 @@
  */
 import type { UiSession } from './app-state.js';
 import { pendingRequestsOf } from './pending-request.js';
-import type { LibraryRow, ListedAsset, ListedModel, ListedWorkspace } from './live-state.js';
+import type {
+  LibraryRow,
+  ListedAsset,
+  ListedModel,
+  ListedModelChannel,
+  ListedWorkspace,
+} from './live-state.js';
 /*
  * **取数据形状，不取组件。** 从 `TeamBoard.js` 取这两样，会把整条
  * `TeamBoard → ProcessCard → MarkdownBody → Shiki + Mermaid` 拖进「连宿主」这条路径。
@@ -87,13 +93,18 @@ export function asSession(value: unknown): UiSession {
   return first;
 }
 
-export function asModelDoc(value: unknown): { currentId: string | null; profiles: ListedModel[] } {
+export function asModelDoc(value: unknown): {
+  currentId: string | null;
+  channels: ListedModelChannel[];
+  profiles: ListedModel[];
+} {
   if (typeof value !== 'object' || value === null) {
-    return { currentId: null, profiles: [] };
+    return { currentId: null, channels: [], profiles: [] };
   }
-  const doc = value as { currentId?: unknown; profiles?: unknown };
+  const doc = value as { currentId?: unknown; channels?: unknown; profiles?: unknown };
   return {
     currentId: typeof doc.currentId === 'string' ? doc.currentId : null,
+    channels: asModelChannels(doc.channels),
     profiles: asRows(doc.profiles).flatMap((row) => {
       if (typeof row !== 'object' || row === null) {
         return [];
@@ -101,24 +112,59 @@ export function asModelDoc(value: unknown): { currentId: string | null; profiles
       const item = row as {
         id?: unknown;
         displayName?: unknown;
-        baseUrl?: unknown;
-        model?: unknown;
-        apiKeySet?: unknown;
+        channelId?: unknown;
+        channelDisplayName?: unknown;
+        remoteModelId?: unknown;
+        purpose?: unknown;
+        inputModalities?: unknown;
+        outputModalities?: unknown;
+        defaults?: unknown;
+        references?: unknown;
+        available?: unknown;
         fillUsage?: unknown;
         contextWindow?: unknown;
         rpmLimit?: unknown;
         usageScope?: unknown;
       };
-      if (typeof item.id !== 'string') {
+      if (
+        typeof item.id !== 'string' ||
+        typeof item.channelId !== 'string' ||
+        typeof item.remoteModelId !== 'string'
+      ) {
         return [];
       }
+      const purpose =
+        item.purpose === 'chat' ||
+        item.purpose === 'embedding' ||
+        item.purpose === 'rerank' ||
+        item.purpose === 'image-generation' ||
+        item.purpose === 'unclassified'
+          ? item.purpose
+          : 'unclassified';
+      const modalities = (raw: unknown) =>
+        (Array.isArray(raw) ? raw : []).filter(
+          (entry): entry is 'text' | 'image' | 'audio' | 'video' =>
+            entry === 'text' || entry === 'image' || entry === 'audio' || entry === 'video',
+        );
       return [
         {
           id: item.id,
+          channelId: item.channelId,
           displayName: typeof item.displayName === 'string' ? item.displayName : item.id,
-          baseUrl: typeof item.baseUrl === 'string' ? item.baseUrl : '',
-          model: typeof item.model === 'string' ? item.model : '',
-          apiKeySet: item.apiKeySet === true,
+          channelDisplayName:
+            typeof item.channelDisplayName === 'string' ? item.channelDisplayName : '',
+          remoteModelId: item.remoteModelId,
+          purpose,
+          inputModalities: modalities(item.inputModalities),
+          outputModalities: modalities(item.outputModalities),
+          defaults:
+            typeof item.defaults === 'object' && item.defaults !== null
+              ? (item.defaults as Record<string, unknown> & { purpose: string })
+              : { purpose },
+          references: Array.isArray(item.references)
+            ? item.references.filter((entry): entry is string => typeof entry === 'string')
+            : [],
+          available: item.available !== false,
           /*
            * `upsertModelProfile` 是整条替换，因此这几项一个都不能在这里丢：丢掉就等于
            * 一次"改个密钥"把用户手配的东西清空，而屏幕上没有任何区别。
@@ -134,6 +180,33 @@ export function asModelDoc(value: unknown): { currentId: string | null; profiles
       ];
     }),
   };
+}
+
+function asModelChannels(value: unknown): ListedModelChannel[] {
+  return asRows(value).flatMap((row) => {
+    if (typeof row !== 'object' || row === null) {
+      return [];
+    }
+    const channel = row as Record<string, unknown>;
+    if (
+      typeof channel.id !== 'string' ||
+      typeof channel.displayName !== 'string' ||
+      typeof channel.baseUrl !== 'string'
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: channel.id,
+        displayName: channel.displayName,
+        ...(typeof channel.providerId === 'string' ? { providerId: channel.providerId } : {}),
+        protocol: 'openai-compatible',
+        baseUrl: channel.baseUrl,
+        auth: channel.auth === 'none' ? 'none' : 'bearer',
+        apiKeySet: channel.apiKeySet === true,
+      },
+    ];
+  });
 }
 
 export function asLibrary(value: unknown): LibraryRow[] {

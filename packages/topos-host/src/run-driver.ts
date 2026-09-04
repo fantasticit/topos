@@ -13,9 +13,9 @@ import {
   type AgentEvent,
   type InputResponder,
   type SandboxMode,
+  type Tool,
   type UsageField,
 } from '@topos/core';
-import type { Tool } from '@topos/core';
 import { createSkillInstallTool } from '@topos/plugin-skill';
 import {
   EMPTY_MCP_CONFIG,
@@ -44,6 +44,7 @@ import { drainAfterRun } from './run-queue.js';
 import { DEFAULT_TURN_BUDGET, runWiringOf } from './run-wiring.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import { capabilityEnabledSet } from './host-capabilities.js';
+import { chatModelDefaultsOf } from './model-defaults.js';
 
 import {
   capabilityEnabled,
@@ -52,7 +53,7 @@ import {
   type RunSubmit,
   type ToposHost,
 } from './host.js';
-import { HOST_REQUIRED_ENFORCEMENT, type ModelProfile } from './types.js';
+import { HOST_REQUIRED_ENFORCEMENT } from './types.js';
 
 /**
  * 这次运行受不受 RPM 闸管。
@@ -65,7 +66,7 @@ import { HOST_REQUIRED_ENFORCEMENT, type ModelProfile } from './types.js';
  * 「端点 + 凭证 + 额度」给，这里只负责挂上去。
  */
 export function rateLimitConfigOf(
-  profile: ModelProfile,
+  profile: Parameters<typeof rateLimiterFor>[0],
   apiKey: string,
 ): { readonly rateLimiter?: NonNullable<AgentConfig['rateLimiter']> } {
   const rateLimiter = rateLimiterFor(profile, apiKey);
@@ -541,6 +542,7 @@ function transportFor(
     createOpenAITransport({
       baseUrl: parts.profile.baseUrl,
       apiKey: parts.apiKey,
+      auth: parts.profile.auth,
       fillUsage: parts.profile.fillUsage as readonly UsageField[],
     })
   );
@@ -753,9 +755,10 @@ const startRun: RunDriver = async (host, submit) => {
        */
       ...rateLimitConfigOf(parts.profile, parts.apiKey),
       maxTurns: DEFAULT_TURN_BUDGET,
-      modelName: parts.profile.model,
+      modelName: parts.profile.remoteModelId,
       // 落进会话日志：重放时"当时用的是哪个档案"要答得出来。
       modelProfileId: parts.profile.id,
+      ...chatModelDefaultsOf(parts.profile),
       transport,
       deploymentMode: submit.sandboxMode as SandboxMode,
       shell: exec.shell,

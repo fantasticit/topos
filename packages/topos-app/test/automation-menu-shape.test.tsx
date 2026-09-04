@@ -34,7 +34,18 @@ afterEach(() => {
 });
 
 const MODELS: readonly ListedModel[] = [
-  { id: 'p1', displayName: '甲端点', baseUrl: 'http://127.0.0.1:1', model: 'a', apiKeySet: true },
+  {
+    id: 'p1',
+    channelId: 'c1',
+    channelDisplayName: '测试渠道',
+    displayName: '甲端点',
+    remoteModelId: 'a',
+    purpose: 'chat',
+    inputModalities: ['text'],
+    outputModalities: ['text'],
+    defaults: { purpose: 'chat' },
+    references: [],
+  },
 ];
 
 const SKILLS: readonly LaunchpadAsset[] = [

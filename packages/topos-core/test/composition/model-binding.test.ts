@@ -24,6 +24,7 @@ import {
   boundModelProfile,
   removeModelProfile,
   selectModelBinding,
+  upsertModelChannel,
   upsertModelProfile,
 } from '@/composition/model-profiles';
 
@@ -32,19 +33,37 @@ const DRAWING = 'topos.image-generation';
 
 const CHAT = {
   id: 'chat-1',
+  channelId: 'channel-1',
   displayName: '主力模型',
-  baseUrl: 'http://127.0.0.1:11434/v1',
-  model: 'qwen',
+  remoteModelId: 'qwen',
+  purpose: 'chat' as const,
+  inputModalities: ['text'] as const,
+  outputModalities: ['text'] as const,
+  defaults: { purpose: 'chat' as const },
   fillUsage: [],
 };
 
-const VISION = { ...CHAT, id: 'vision-1', displayName: '图像理解模型', model: 'qwen-vl' };
-const DRAW = { ...CHAT, id: 'draw-1', displayName: '图像生成模型', model: 'gpt-image-1' };
+const VISION = { ...CHAT, id: 'vision-1', displayName: '图像理解模型', remoteModelId: 'qwen-vl' };
+const DRAW = { ...CHAT, id: 'draw-1', displayName: '图像生成模型', remoteModelId: 'gpt-image-1' };
+
+function channelDoc(apiKey: string | undefined = 'k1') {
+  return upsertModelChannel(
+    EMPTY_MODEL_DOC,
+    {
+      id: 'channel-1',
+      displayName: '本地渠道',
+      protocol: 'openai-compatible',
+      baseUrl: 'http://127.0.0.1:11434/v1',
+      auth: 'bearer',
+    },
+    apiKey,
+  );
+}
 
 function docWithAll() {
-  const one = upsertModelProfile(EMPTY_MODEL_DOC, CHAT, 'k1');
-  const two = upsertModelProfile(one, VISION, 'k2');
-  return upsertModelProfile(two, DRAW, 'k3');
+  const one = upsertModelProfile(channelDoc(), CHAT);
+  const two = upsertModelProfile(one, VISION);
+  return upsertModelProfile(two, DRAW);
 }
 
 describe('能力块的模型指派', () => {
@@ -57,7 +76,7 @@ describe('能力块的模型指派', () => {
     const doc = selectModelBinding(docWithAll(), SEEING, 'vision-1');
 
     const picked = boundModelProfile(doc!, SEEING);
-    expect([picked?.profile.model, picked?.apiKey]).toEqual(['qwen-vl', 'k2']);
+    expect([picked?.profile.remoteModelId, picked?.apiKey]).toEqual(['qwen-vl', 'k1']);
   });
 
   it('指向不存在的档案不许成立', () => {
@@ -84,18 +103,10 @@ describe('能力块的模型指派', () => {
     expect(removeModelProfile(doc!, 'chat-1').bindings[SEEING]).toBe('vision-1');
   });
 
-  /**
-   * **没配密钥的档案照样取得出来。** 与主档案那条同一个理由：本地端点不校验凭据，
-   * 把「密钥非空」当作可用的必要条件，等于把整类本地端点挡在门外。
-   */
-  it('没配密钥的档案取得出来，密钥给空串——本地端点不要凭据', () => {
-    const doc = selectModelBinding(
-      upsertModelProfile(EMPTY_MODEL_DOC, VISION, ''),
-      SEEING,
-      'vision-1',
-    );
+  it('没配密钥的档案不能建立新绑定——发不出去的请求不如当场说没配', () => {
+    const doc = selectModelBinding(upsertModelProfile(channelDoc(''), VISION), SEEING, 'vision-1');
 
-    expect(boundModelProfile(doc!, SEEING)).toEqual({ profile: VISION, apiKey: '' });
+    expect(doc).toBeNull();
   });
 
   /**

@@ -37,11 +37,34 @@ function fakeBridge(answers: Record<string, unknown>, calls: Calls[]): HostBridg
   } as unknown as HostBridge;
 }
 
-/** 与 `fake-host` 的形状一致：列表类方法回数组，模型回 `{ currentId, profiles }`。 */
+/** 与 v2 sidecar 的形状一致：渠道与模型配置分层返回。 */
 const FULL = {
   'workspace.list': [{ id: 'ws1', name: 'ws1' }],
   'model.list': {
-    profiles: [{ id: 'm1', displayName: 'm1', baseUrl: 'x', model: 'y' }],
+    channels: [
+      {
+        id: 'c1',
+        displayName: '本地渠道',
+        baseUrl: 'http://127.0.0.1:11434/v1',
+        protocol: 'openai-compatible',
+        auth: 'none',
+        apiKeySet: false,
+      },
+    ],
+    profiles: [
+      {
+        id: 'm1',
+        channelId: 'c1',
+        channelDisplayName: '本地渠道',
+        displayName: 'm1',
+        remoteModelId: 'y',
+        purpose: 'chat',
+        inputModalities: ['text'],
+        outputModalities: ['text'],
+        defaults: { purpose: 'chat' },
+        references: ['默认对话模型'],
+      },
+    ],
     currentId: 'm1',
   },
   'desktop.settings': { displayName: '老赵', workspaceId: 'ws1' },

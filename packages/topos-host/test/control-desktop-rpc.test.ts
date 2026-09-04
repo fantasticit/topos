@@ -266,20 +266,35 @@ describe('工作区与上传经控制面', () => {
 describe('模型档案经控制面', () => {
   it('存下的档案带着可选字段一起回来——上下文窗口与计费口径都不许在路上掉', async () => {
     await withHost(async (host) => {
-      await call(host, 'model.upsert', {
-        id: 'p9',
+      const saved = await call(host, 'model.channel.upsert', {
         displayName: '本机',
+        protocol: 'openai-compatible',
         baseUrl: 'http://127.0.0.1:9',
-        model: 'demo',
-        fillUsage: ['cacheWriteTokens', 42],
-        contextWindow: 200_000,
-        usageScope: 'cache-included',
+        auth: 'none',
+      });
+      const channelId = (saved as { result: { id: string } }).result.id;
+      await call(host, 'model.profile.create-many', {
+        profiles: [
+          {
+            channelId,
+            displayName: '本机配置',
+            remoteModelId: 'demo',
+            purpose: 'chat',
+            inputModalities: ['text'],
+            outputModalities: ['text'],
+            defaults: {},
+            fillUsage: ['cacheWriteTokens', 42],
+            contextWindow: 200_000,
+            usageScope: 'cache-included',
+          },
+        ],
+        defaultProfileIndex: 0,
       });
 
       const listed = await call(host, 'model.list');
       const profiles =
         'result' in listed ? (listed.result as { profiles: { id: string }[] }).profiles : [];
-      const row = profiles.find((one) => one.id === 'p9') as
+      const row = profiles[0] as
         { contextWindow?: number; usageScope?: string; fillUsage?: unknown[] } | undefined;
 
       expect([row?.contextWindow, row?.usageScope]).toEqual([200_000, 'cache-included']);

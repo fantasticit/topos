@@ -1,0 +1,98 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { runModelAction } from '@/app-flows.js';
+import type { HostBridge } from '@/host-bridge.js';
+import { emptyLive, reduceLive } from '@/live-state.js';
+
+describe('模型管理动作', () => {
+  it('写入后刷新模型与能力状态，但不自行切换全局默认模型', async () => {
+    const calls: string[] = [];
+    const bridge = {
+      call: vi.fn(async (method: string) => {
+        calls.push(method);
+        if (method === 'model.list') {
+          return { currentId: 'p1', channels: [], profiles: [] };
+        }
+        if (method === 'capability.list') {
+          return [];
+        }
+        return {};
+      }),
+      attach: vi.fn(),
+      detach: vi.fn(),
+    } as never as HostBridge;
+
+    await runModelAction(
+      bridge,
+      'model.profile.create-many',
+      { profiles: [{ displayName: '图像生成' }] },
+      () => undefined,
+    );
+
+    expect(calls).toEqual(['model.profile.create-many', 'model.list', 'capability.list']);
+    expect(calls).not.toContain('model.select');
+  });
+
+  it.each([
+    ['model.catalog.list', 'MODEL_CATALOG_UNAUTHORIZED'],
+    ['model.profile.update', 'MODEL_REFERENCES_INCOMPATIBLE'],
+  ])('由模型对话框处理的 %s 失败不写入全局错误', async (method, code) => {
+    const said: string[] = [];
+    const failure = Object.assign(new Error('由当前对话框处理'), { data: { code } });
+    const bridge = {
+      call: vi.fn(async () => Promise.reject(failure)),
+      attach: vi.fn(),
+      detach: vi.fn(),
+    } as never as HostBridge;
+
+    await expect(
+      runModelAction(bridge, method, {}, (action) => said.push(action.type)),
+    ).rejects.toBe(failure);
+
+    expect(said).toEqual([]);
+  });
+
+  it('成功刷新模型状态时清除先前的全局模型错误', async () => {
+    let live = reduceLive(emptyLive(), { type: 'error', message: '上次保存失败' });
+    const bridge = {
+      call: vi.fn(async (method: string) => {
+        if (method === 'model.list') {
+          return { currentId: null, channels: [], profiles: [] };
+        }
+        return method === 'capability.list' ? [] : {};
+      }),
+      attach: vi.fn(),
+      detach: vi.fn(),
+    } as never as HostBridge;
+
+    await runModelAction(bridge, 'model.channel.remove', { channelId: 'c1' }, (action) => {
+      live = reduceLive(live, action);
+    });
+
+    expect(live.lastError).toBe('');
+  });
+
+  it('写入已经成功但刷新失败时不谎报保存失败，并给出全局刷新错误', async () => {
+    const actions: string[] = [];
+    const saved = { id: 'saved-profile' };
+    const bridge = {
+      call: vi.fn(async (method: string) => {
+        if (method === 'model.profile.create-many') {
+          return saved;
+        }
+        throw new Error('刷新暂时失败');
+      }),
+      attach: vi.fn(),
+      detach: vi.fn(),
+    } as never as HostBridge;
+
+    await expect(
+      runModelAction(bridge, 'model.profile.create-many', { profiles: [] }, (action) => {
+        actions.push(action.type);
+      }),
+    ).resolves.toBe(saved);
+
+    expect(bridge.call).toHaveBeenCalledTimes(2);
+    expect(actions).toEqual(['error']);
+  });
+});

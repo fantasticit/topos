@@ -140,6 +140,7 @@ describe('settings：配置文件真的被读进来了', () => {
       baseUrl: 'http://127.0.0.1:11434/v1',
       apiKey: '',
       model: 'qwen3',
+      auth: 'none',
     });
     expect(settings.missing).toEqual([]);
   });
@@ -253,7 +254,8 @@ describe('settings：AGENT_HOME 的引导层', () => {
     expect(readBootstrapHome({ homedir })).toBeUndefined();
   });
 
-  it('引导文件自己也只给属主读写', () => {
+  // Windows 的 stat 权限位是模拟值；同一约束已在 core 的 DocStore 用例中按平台处理。
+  it.skipIf(process.platform === 'win32')('引导文件自己也只给属主读写', () => {
     const homedir = fakeHomedir();
 
     writeBootstrapHome(path.join(homedir, 'data-root'), { homedir });

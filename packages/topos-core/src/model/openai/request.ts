@@ -121,6 +121,8 @@ export function buildChatRequest(
       ? { stream_options: { include_usage: true } }
       : {}),
     ...(request.maxOutputTokens === undefined ? {} : { [maxTokensField]: request.maxOutputTokens }),
+    ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
+    ...(request.topP === undefined ? {} : { top_p: request.topP }),
     ...(tools.length === 0 ? {} : { tools: toolsOf(tools) }),
   };
 }

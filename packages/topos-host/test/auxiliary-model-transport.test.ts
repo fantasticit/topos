@@ -7,15 +7,41 @@ describe('辅助模型传输装配', () => {
     const transport = auxiliaryModelTransport(
       {
         id: 'organizer',
+        channelId: 'channel-1',
         displayName: '整理模型',
         baseUrl: 'http://127.0.0.1:8080/v1',
-        model: 'organizer-model',
+        auth: 'bearer',
+        remoteModelId: 'organizer-model',
+        purpose: 'chat',
+        inputModalities: ['text'],
+        outputModalities: ['text'],
+        defaults: { purpose: 'chat' },
         fillUsage: ['cacheReadTokens'],
       },
       'secret',
     );
 
-    expect(transport.id).toBe('openai');
+    expect(transport.id).toContain('http://127.0.0.1:8080/v1');
     expect(typeof transport.stream).toBe('function');
+  });
+
+  it('端点变化会改变传输身份，避免复用另一端点生成的向量缓存', () => {
+    const profile = {
+      id: 'embedding',
+      channelId: 'channel-1',
+      displayName: '向量模型',
+      baseUrl: 'http://127.0.0.1:8080/v1',
+      auth: 'none' as const,
+      remoteModelId: 'embedding-model',
+      purpose: 'embedding' as const,
+      inputModalities: ['text'] as const,
+      outputModalities: ['text'] as const,
+      defaults: { purpose: 'embedding' as const, dimensions: 768 },
+      fillUsage: [],
+    };
+
+    expect(auxiliaryModelTransport(profile, '').id).not.toBe(
+      auxiliaryModelTransport({ ...profile, baseUrl: 'http://127.0.0.1:9090/v1' }, '').id,
+    );
   });
 });

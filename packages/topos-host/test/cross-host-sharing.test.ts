@@ -99,7 +99,7 @@ describe('命令行与桌面端共用一套数据', () => {
       const config = JSON.parse(raw ?? 'null') as SystemConfig;
 
       expect(config.models.currentId).toBe('p1');
-      expect(config.models.profiles[0]?.model).toBe('共用模型');
+      expect(config.models.profiles[0]?.remoteModelId).toBe('共用模型');
     } finally {
       reader.dispose();
     }

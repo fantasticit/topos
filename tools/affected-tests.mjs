@@ -3,7 +3,6 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { fileURLToPath } from 'node:url';
 import {
   assetAuditTestsOf,
   duplicatedCoverageFiles,
@@ -27,6 +26,9 @@ import {
   validatePushContext,
   withoutGitRepositoryEnvironment,
 } from './affected-push-git.mjs';
+import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
+
+export { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 
 const FULL_SUITE_FILES = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
 const NON_TEST_WORKSPACE_DEV_DEPENDENCIES = new Set(['eslint-plugin-topos']);
@@ -515,6 +517,7 @@ export function runAffectedTestsForPush(
   remoteName,
   executePlan = runPlan,
   write = (message) => process.stdout.write(message),
+  mode = 'full',
 ) {
   const updates = parsePushUpdates(input);
   validatePushContext(updates, repoRoot);
@@ -522,17 +525,26 @@ export function runAffectedTestsForPush(
   const workspaces = loadWorkspacePackages(repoRoot);
   const affected = affectedWorkspaceNames(files, workspaces);
   const portableManifestOnly = portableManifestOnlyForPush(files, updates, repoRoot, remoteName);
-  const plans = testPlansForChanges(files, affected, workspaces, portableManifestOnly);
+  const plans =
+    mode === 'native-windows'
+      ? nativeWindowsTestPlansForChanges(files, affected, workspaces)
+      : testPlansForChanges(files, affected, workspaces, portableManifestOnly);
   if (plans.length === 0) {
     validatePushContext(updates, repoRoot);
     write('本次推送未涉及工作区门禁，跳过测试与构建。\n');
     return { files, affected, plans };
   }
-  const scopeProblem = longCoverageScopeProblem(files, workspaces);
+  const scopeProblem =
+    mode === 'native-windows' ? null : longCoverageScopeProblem(files, workspaces);
   if (scopeProblem) {
     throw new Error(scopeProblem);
   }
   write(`本次推送涉及的门禁包：${affected.join('、')}\n`);
+  if (mode === 'native-windows') {
+    write(
+      '当前为 Windows 原生环境：不运行依赖 POSIX/WSL 的整包套件，改跑全影响面类型检查与本次行为用例。\n',
+    );
+  }
   write('本次推送执行计划：\n');
   for (const plan of plans) {
     write(`- pnpm ${pnpmArgsForPlan(plan).join(' ')}\n`);
@@ -542,20 +554,4 @@ export function runAffectedTestsForPush(
     validatePushContext(updates, repoRoot);
   }
   return { files, affected, plans };
-}
-
-const launched =
-  process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (launched) {
-  try {
-    const repoRoot = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
-    const remoteName = process.argv[2] ?? 'origin';
-    runAffectedTestsForPush(readFileSync(0, 'utf8'), repoRoot, remoteName);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    process.stderr.write(`无法确定受影响的测试范围：${message}\n`);
-    const exitCode =
-      error && typeof error === 'object' && Number.isInteger(error.exitCode) ? error.exitCode : 1;
-    process.exit(exitCode);
-  }
 }

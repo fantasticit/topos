@@ -13,6 +13,7 @@ import type { RetrievedPayload } from './AppLibrary.js';
 import type { AssetKind } from './asset-commands.js';
 import type { HostActions } from './host-actions.js';
 import type { LiveAction } from './live-state.js';
+import { loadCapabilities } from './capability-commands.js';
 import type { SubmitErrorProps } from './SubmitError.js';
 import type { buildPayload } from './slash.js';
 
@@ -233,53 +234,54 @@ export async function sendLive(
  * 是引导——没有默认就一句话都发不出去。判据取自宿主回的 `currentId`，不是本地状态：
  * 本地那份可能还没灌过。
  */
-export async function saveModel(
+export async function runModelAction(
   bridge: HostBridge,
-  draft: Record<string, unknown>,
+  method: string,
+  params: Record<string, unknown>,
   dispatchLive: (action: LiveAction) => void,
-): Promise<void> {
+): Promise<unknown> {
+  let result: unknown;
   try {
-    await bridge.call('model.upsert', draft);
-    const saved = modelListOf(await bridge.call('model.list'));
-    if (saved.currentModelId !== null) {
-      dispatchLive({ type: 'hydrate', models: saved.models, currentModelId: saved.currentModelId });
-      return;
-    }
-    await bridge.call('model.select', { profileId: String(draft.id) });
-    const listed = modelListOf(await bridge.call('model.list'));
-    dispatchLive({ type: 'hydrate', models: listed.models, currentModelId: listed.currentModelId });
+    result = await bridge.call(method, params);
   } catch (error) {
-    /*
-     * **记一条，然后原样抛出去。**
-     *
-     * 只记不抛的时候，调用方拿到的是一个成功的 Promise——设置弹窗据此关掉编辑器、
-     * 用户以为存上了。而那条错误进的是全局 `lastError`，它唯一的呈现位置是输入框
-     * 上方那条提示，正被这张弹窗的遮罩盖着：失败与成功在屏幕上一模一样。
-     */
-    dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error) });
+    if (!modelDialogHandles(method, error)) {
+      dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error) });
+    }
     throw error;
   }
+  if (method === 'model.catalog.list') {
+    return result;
+  }
+  try {
+    const listed = modelListOf(await bridge.call('model.list'));
+    const capabilities = await loadCapabilities(bridge);
+    dispatchLive({
+      type: 'hydrate',
+      models: listed.models,
+      modelChannels: listed.channels,
+      currentModelId: listed.currentModelId,
+      capabilities,
+    });
+    dispatchLive({ type: 'error', message: '' });
+  } catch (error) {
+    /*
+     * 写操作已经成功，刷新失败不能反过来伪装成保存失败，否则用户重试会制造重复配置。
+     * 弹窗按成功关闭，全局错误明确指出只是最新状态尚未取回。
+     */
+    dispatchLive({
+      type: 'error',
+      message: `更改已保存，但未能刷新模型状态：${messageOf(error)}。请重新打开设置后再试。`,
+      code: codeOf(error),
+    });
+  }
+  return result;
 }
 
-/**
- * 把「保存一份模型档案」绑好上下文交给设置页。
- *
- * **没连上后台服务时也要说话。** 组合根那条闭包此前在 `bridge === undefined` 时直接
- * `return`：按钮点得动、弹窗关掉、配置一个字节都没写下去，而屏幕上没有任何区别。
- * 工作区那条路早就不是这么写的（它给的是一句 {@link offlineMessageOf}），这里补齐。
- */
-export function modelSaverOf(
-  bridge: HostBridge | undefined,
-  dispatchLive: (action: LiveAction) => void,
-): (draft: Record<string, unknown>) => Promise<void> {
-  return async (draft) => {
-    if (bridge === undefined) {
-      const message = offlineMessageOf('无法保存模型配置');
-      dispatchLive({ type: 'error', message });
-      throw new Error(message);
-    }
-    await saveModel(bridge, draft, dispatchLive);
-  };
+function modelDialogHandles(method: string, error: unknown): boolean {
+  return (
+    method === 'model.catalog.list' ||
+    (method === 'model.profile.update' && codeOf(error) === 'MODEL_REFERENCES_INCOMPATIBLE')
+  );
 }
 
 /**

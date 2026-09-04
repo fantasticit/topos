@@ -8,7 +8,7 @@ import type { ModelTransport, SandboxSelector } from '@topos/core';
 import { artifactLibraryFor, type ArtifactVia } from '@topos/plugin-artifact';
 
 import { ToposHost, type HostOptions, type RunDriver } from '@/host.js';
-import { readModelDoc, writeModelDoc } from '@/model-doc.js';
+import { mutateModelDoc } from '@/model-doc.js';
 import { drainAfterRun } from '@/run-queue.js';
 import { singleInstancePort } from '@/single-instance.js';
 
@@ -205,11 +205,13 @@ export async function assignModel(
   key: string,
   profileId: string | null,
 ): Promise<void> {
-  const next = selectModelBinding(await readModelDoc(host.process.docs), key, profileId);
-  if (next === null) {
-    throw new Error(`模型档案 ${String(profileId)} 不存在，指派不成立`);
-  }
-  await writeModelDoc(host.process.docs, next);
+  await mutateModelDoc(host.process.docs, (doc) => {
+    const next = selectModelBinding(doc, key, profileId);
+    if (next === null) {
+      throw new Error(`模型档案 ${String(profileId)} 不存在，指派不成立`);
+    }
+    return { doc: next, result: undefined };
+  });
 }
 
 export async function openWorkspace(host: ToposHost, workspaceId = 'w1'): Promise<void> {

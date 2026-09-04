@@ -17,8 +17,8 @@
  * 或 WebP）。照它说的报上去，落盘那一步就会写出一个名字在撒谎的文件。
  */
 import { SUPPORTED_IMAGE_LABEL, imageMediaTypeOf } from './image-media.js';
-import { boundModelProfile, credentialHeaders } from './model-profiles.js';
-import type { ModelProfile, ModelProfileDoc } from './model-profiles.js';
+import { boundModelProfile } from './model-profiles.js';
+import type { ModelProfileDoc, ResolvedModelProfile } from './model-profiles.js';
 
 /**
  * 一次生图请求的入参。与 `@topos/plugin-image-generation` 的 `ImageGenerateInput`
@@ -48,12 +48,15 @@ export interface ImageGenTransport {
  * 缺省选专用端点是因为那是 OpenAI 兼容生态里生图的常态形状；chat 出图今天只有
  * Gemini 的 flash-image 那一支（`gemini-2.5-flash-image*`）。
  */
-const CHAT_IMAGE_FAMILIES: readonly RegExp[] = [/^gemini/i];
-
 type EndpointShape = 'images' | 'chat';
 
-function shapeOf(model: string): EndpointShape {
-  return CHAT_IMAGE_FAMILIES.some((one) => one.test(model)) ? 'chat' : 'images';
+function shapeOf(profile: ResolvedModelProfile): EndpointShape {
+  if (profile.purpose === 'unclassified' && profile.legacyImageGenerationRoute !== undefined) {
+    return profile.legacyImageGenerationRoute;
+  }
+  return profile.purpose === 'chat' && profile.outputModalities.includes('image')
+    ? 'chat'
+    : 'images';
 }
 
 /** 端点回来的那张图在哪：内联的 base64，或者一个要再取一次的地址。 */
@@ -84,14 +87,26 @@ export function imageGeneratorFor(
  * 造一个「画一张图」的函数。**档案与凭据在这一刻就闭进去了**，此后调用方只给描述。
  */
 export function createImageGenerator(
-  profile: ModelProfile,
+  profile: ResolvedModelProfile,
   apiKey: string,
   transport: ImageGenTransport,
 ): (input: ImageGenerateCall) => Promise<GeneratedImageBytes> {
-  const shape = shapeOf(profile.model);
+  const shape = shapeOf(profile);
   const url = `${profile.baseUrl}${shape === 'chat' ? '/chat/completions' : '/images/generations'}`;
   return async (input: ImageGenerateCall): Promise<GeneratedImageBytes> => {
-    const raw = await postJson(url, bodyOf(shape, profile.model, input), apiKey, transport);
+    const configuredSize =
+      profile.defaults.purpose === 'image-generation' ? profile.defaults.defaultSize : undefined;
+    const call =
+      input.size === undefined && configuredSize !== undefined
+        ? { ...input, size: configuredSize }
+        : input;
+    const raw = await postJson(
+      url,
+      bodyOf(shape, profile.remoteModelId, call),
+      apiKey,
+      profile.auth,
+      transport,
+    );
     const source = shape === 'chat' ? chatImageOf(raw) : imagesImageOf(raw);
     if (source === undefined) {
       // 这一句要印出**走的是哪条端点**：模型名与端点形状对不上时，它是唯一的线索。
@@ -114,11 +129,15 @@ async function postJson(
   url: string,
   body: unknown,
   apiKey: string,
+  auth: ResolvedModelProfile['auth'],
   transport: ImageGenTransport,
 ): Promise<string> {
   const response = await transport.fetchImpl(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...credentialHeaders(apiKey) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(auth === 'bearer' ? { Authorization: `Bearer ${apiKey}` } : {}),
+    },
     body: JSON.stringify(body),
     ...(transport.signal === undefined ? {} : { signal: transport.signal }),
   });

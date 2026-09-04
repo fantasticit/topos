@@ -8,7 +8,7 @@
 import type { ModelTransport } from '../model/types.js';
 
 import { boundModelProfile } from './model-profiles.js';
-import type { ModelProfile, ModelProfileDoc } from './model-profiles.js';
+import type { ModelProfile, ModelProfileDoc, ResolvedModelProfile } from './model-profiles.js';
 
 export interface AuxiliaryModelPortOptions {
   readonly signal?: AbortSignal | undefined;
@@ -16,7 +16,7 @@ export interface AuxiliaryModelPortOptions {
 
 /** 组合根按绑定档案具体化现有 `model.transport` 接缝。 */
 export type AuxiliaryModelTransportFactory = (
-  profile: ModelProfile,
+  profile: ResolvedModelProfile,
   apiKey: string,
 ) => ModelTransport;
 
@@ -65,11 +65,17 @@ export function createEmbeddingProvider(
   transport: ModelTransportWithEmbedding,
   options: AuxiliaryModelPortOptions = {},
 ): EmbeddingCallPort {
+  const dimensions =
+    profile.defaults.purpose === 'embedding' ? profile.defaults.dimensions : undefined;
   return {
-    id: `${transport.id}\u0000${profile.id}\u0000${profile.model}`,
+    id: `${transport.id}\u0000${profile.id}\u0000${profile.remoteModelId}\u0000${dimensions ?? 'default'}`,
     async embed(texts, signal): Promise<readonly (readonly number[])[]> {
       const embeddings = await transport.embed(
-        { model: profile.model, input: texts },
+        {
+          model: profile.remoteModelId,
+          input: texts,
+          ...(dimensions === undefined ? {} : { dimensions }),
+        },
         contextOf(requestSignal(options.signal, signal)),
       );
       if (embeddings.length !== texts.length) {
@@ -107,7 +113,7 @@ export function createPromptCompletion(
 ): (prompt: string, signal?: AbortSignal) => Promise<string> {
   return async (prompt, signal): Promise<string> => {
     const content = await transport.completePrompt(
-      { model: profile.model, prompt, temperature: 0 },
+      { model: profile.remoteModelId, prompt, temperature: 0 },
       contextOf(requestSignal(options.signal, signal)),
     );
     if (content.trim() === '') {

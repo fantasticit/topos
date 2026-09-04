@@ -91,6 +91,13 @@
   min-height: 0;
 }
 
+.sectionLabel {
+  padding: 8px 12px 4px;
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+}
+
 .row {
   display: flex;
   align-items: center;

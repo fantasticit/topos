@@ -32,7 +32,33 @@ function stalledBridge(release: Promise<void>): HostBridge {
         return [{ id: 'ws1', name: 'ws1' }];
       }
       if (method === 'model.list') {
-        return { currentId: 'm1', profiles: [{ id: 'm1', displayName: 'm1' }] };
+        return {
+          channels: [
+            {
+              id: 'c1',
+              displayName: '本地渠道',
+              baseUrl: 'http://127.0.0.1:11434/v1',
+              protocol: 'openai-compatible',
+              auth: 'none',
+              apiKeySet: false,
+            },
+          ],
+          currentId: 'm1',
+          profiles: [
+            {
+              id: 'm1',
+              channelId: 'c1',
+              channelDisplayName: '本地渠道',
+              displayName: 'm1',
+              remoteModelId: 'm1',
+              purpose: 'chat',
+              inputModalities: ['text'],
+              outputModalities: ['text'],
+              defaults: { purpose: 'chat' },
+              references: ['默认对话模型'],
+            },
+          ],
+        };
       }
       if (method === 'desktop.settings') {
         return { displayName: '老赵', workspaceId: 'ws1' };

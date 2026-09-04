@@ -62,6 +62,16 @@ function switchTo(pane: string): void {
 }
 
 describe('设置弹窗：头部钉住，内容自己滚', () => {
+  it('遮罩覆盖应用工作栏时仍保留窗口拖拽区', () => {
+    openSettings();
+    const overlay = document.querySelector('[data-overlay="settings"]');
+    const dragRegions = overlay?.querySelectorAll('[data-tauri-drag-region]');
+
+    expect(dragRegions).toHaveLength(1);
+    expect(dragRegions?.[0]?.closest('aside')).not.toBeNull();
+    expect(dragRegions?.[0]?.querySelector('button')).toBeNull();
+  });
+
   it('左侧目录只保留一级标题，并把诊断放在最后', () => {
     render(
       <AppSettings

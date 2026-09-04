@@ -4,6 +4,76 @@
   gap: 24px;
 }
 
+.pageHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.hint {
+  margin: 5px 0 0;
+  color: hsl(var(--foreground) / 0.58);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.channels {
+  background: transparent;
+  container-type: inline-size;
+}
+
+.channels :global(.ant-collapse-title) {
+  min-width: 0;
+}
+
+.channelHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.channelSummary {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.channelSummary > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channelSummary > span:nth-child(2) {
+  overflow: hidden;
+  color: hsl(var(--foreground) / 0.58);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channelActions {
+  justify-self: end;
+}
+
+@container (max-width: 520px) {
+  .channelHeader {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .channelActions {
+    justify-self: end;
+  }
+}
+
 .section {
   display: flex;
   flex-direction: column;
@@ -137,6 +207,55 @@
   gap: 10px;
   font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.56);
+}
+
+.references {
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.58);
+}
+
+.remoteId {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.catalogTools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 16px 0 12px;
+}
+
+.catalogList {
+  display: grid;
+  gap: 8px;
+  max-height: 220px;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+}
+
+.bulkBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0 10px;
+}
+
+.defaultChoice {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--muted));
+}
+
+.defaultChoice p {
+  margin: 4px 0 10px;
+  color: hsl(var(--foreground) / 0.58);
+  font-size: var(--fs-xs);
 }
 
 /* 模型名走等宽：它是拿去和端点对的那个字符串，不是一句话。 */

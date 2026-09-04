@@ -2,7 +2,6 @@ import { CONTEXT_CONFIG_KEY, type ContextConfig } from '@topos/plugin-context';
 
 import { autoCompactEnabled, readDesktopConfig } from './desktop-config.js';
 import type { ToposHost } from './host.js';
-import type { ModelProfile } from './types.js';
 
 /**
  * 窗口不知道时的**保守假定值**（token）。
@@ -79,10 +78,13 @@ export const ASSUMED_CONTEXT_WINDOW = 1_000_000;
  */
 export function contextConfigOf(
   host: ToposHost,
-  profile: ModelProfile,
+  profile: unknown,
 ): Readonly<Record<string, ContextConfig>> {
-  const declared = profile.contextWindow;
-  const known = declared !== undefined && Number.isInteger(declared) && declared > 0;
+  const declared =
+    typeof profile === 'object' && profile !== null
+      ? (profile as { readonly contextWindow?: unknown }).contextWindow
+      : undefined;
+  const known = typeof declared === 'number' && Number.isInteger(declared) && declared > 0;
   return {
     [CONTEXT_CONFIG_KEY]: {
       limitTokens: known ? (declared as number) : ASSUMED_CONTEXT_WINDOW,

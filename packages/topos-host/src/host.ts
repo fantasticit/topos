@@ -51,6 +51,7 @@ import {
 import { createRunBudget, createSubprocessBudget } from './budget.js';
 import { failWorkspace, HostError } from './errors.js';
 import { listModelsFor, selectModelFor, transportPartsFor, upsertModelFor } from './model-doc.js';
+import type { LegacyHostModelProfile } from './model-doc.js';
 import { defaultDriver } from './run-driver.js';
 import {
   cancelQueuedInput,
@@ -857,7 +858,7 @@ export class ToposHost {
     return listModelsFor(this.process.docs);
   }
 
-  async upsertModel(profile: ModelProfile, apiKey: string | undefined) {
+  async upsertModel(profile: ModelProfile | LegacyHostModelProfile, apiKey: string | undefined) {
     return upsertModelFor(this.process.docs, profile, apiKey);
   }
 

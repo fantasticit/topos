@@ -7,7 +7,7 @@
  *
  * 三道口径，从窄到宽：
  *  1. 清单里没有任何渲染库（点名 + 前缀）；
- *  2. `src/` 的**裸名 import** 只允许 `openai` 一个（其余必须是 `node:` 内置或相对路径）——
+ *  2. `src/` 的**裸名 import** 只允许模型 SDK 与落盘锁（其余必须是 `node:` 内置或相对路径）——
  *     这一条比点名更强：将来出现一个谁都没听过的渲染库，它照样进不来；
  *  3. `src/preview/` 连 `node:` 内置都不碰：预览是纯调度，碰不到盘也起不了进程。
  */
@@ -121,8 +121,8 @@ const sources = await Promise.all(
   ),
 );
 
-/** 裸名 import 的唯一白名单。与依赖黑名单那条同一个口径：整体相等，不是"别太多就行"。 */
-const BARE_IMPORT_ALLOWLIST = ['openai'];
+/** 裸名 import 的完整白名单。与依赖黑名单那条同一个口径：整体相等，不是"别太多就行"。 */
+const BARE_IMPORT_ALLOWLIST = ['openai', 'proper-lockfile'];
 
 describe('核心不含具体格式的渲染依赖', () => {
   it('包清单里一个渲染 / 格式解析库都没有（运行时、对等、开发依赖一起看）', () => {
@@ -136,7 +136,7 @@ describe('核心不含具体格式的渲染依赖', () => {
     expect(isRenderLib('openai')).toBe(false);
   });
 
-  it('src/ 的裸名 import 只有官方模型 SDK 一个——没听过的渲染库照样进不来', () => {
+  it('src/ 的裸名 import 只有模型 SDK 与落盘锁——没听过的渲染库照样进不来', () => {
     const bare = new Set<string>();
     for (const [, source] of sources) {
       for (const specifier of specifiersOf(source)) {

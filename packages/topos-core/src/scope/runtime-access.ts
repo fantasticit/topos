@@ -154,7 +154,7 @@ const CRITICAL_FILES: ReadonlyArray<readonly [string, string]> = [
  * 加一条之前先问：这个文件里真的有明文凭证吗？答不上来就不该进这张表。
  */
 const CREDENTIAL_FILES: ReadonlyArray<readonly [readonly string[], string]> = [
-  [['config.json'], '模型档案连同它们的明文密钥（`models.secrets`）就存在这份文档里。'],
+  [['config.json'], '模型渠道、配置与渠道级明文密钥（`models.channelSecrets`）就存在这份文档里。'],
   [['config.damaged.json'], '这是上一份解析不了的系统配置的**原样存档**，里面是同一批明文密钥。'],
   [
     ['cli', 'config.json'],
