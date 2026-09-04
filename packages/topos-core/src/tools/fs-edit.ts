@@ -172,9 +172,22 @@ export function createEditTool(options: FsWriteOptions = {}): Tool {
         );
       }
 
+      /*
+       * **replacement 传函数，不传字符串。**
+       *
+       * `String.prototype.replace` 即便 pattern 是字符串，replacement 里的 `$` 仍按
+       * 替换模式解释：`$&` 是匹配本身、`$'` 是匹配之后的全部内容、`$1` 是捕获组。
+       * 实测 `'abc'.replace('b', "x$'y")` 得到 `'axcyc'`——凭空多出一个 `c`。而
+       * `replaceAll` 那条路走 `split/join`，**没有**这个行为：同一次编辑加不加
+       * `replaceAll` 结果不同，这本身就说明有一条是错的。
+       *
+       * 触发它不需要任何刁钻输入（`$'\n'` 是 bash 的 ANSI-C 引用，`$1` / `$&` 在
+       * sed 与正则代码里到处都是），而后果是**静默写坏文件**：工具报成功，盘上的
+       * 内容与模型给的不是一回事。传函数是唯一一处让 `newText` 恒为字面量的写法。
+       */
       const next = parsed.replaceAll
         ? contents.split(parsed.oldText).join(parsed.newText)
-        : contents.replace(parsed.oldText, parsed.newText);
+        : contents.replace(parsed.oldText, () => parsed.newText);
       try {
         // 原样贴回去：**编辑一行不该改掉这个文件的编码标记**。
         await context.fs.writeFile(guarded.path, bom + next);

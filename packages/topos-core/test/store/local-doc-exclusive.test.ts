@@ -77,6 +77,15 @@ it('macOS 的比较键忽略大小写，但真实锁目录仍保留磁盘路径�
   ]);
 
   expect(path.dirname(identities[0]!)).toBe(root);
+  /*
+   * **标题承诺的"保留磁盘路径大小写"，判据在这一行，不在上一行。**
+   *
+   * 上一行对"实现里把整个身份 `toLowerCase()` 了"这个变异的区分力取决于随机数：
+   * `mkdtemp` 的六位后缀取自 62 个字符（含 26 个大写），全落在小写与数字上的概率
+   * 约 3.6%——也就是说约每 28 次运行里有一次杀不死它。文件名那一格是用例自己写死
+   * 的（`Config.JSON`），与随机后缀无关，因此它才是确定性的那道判据。
+   */
+  expect(path.basename(identities[0]!)).toBe('Config.JSON');
   expect(comparableDocIdentity(identities[0]!, 'darwin')).toBe(
     comparableDocIdentity(identities[1]!, 'darwin'),
   );

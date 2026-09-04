@@ -419,7 +419,6 @@ describe('间隔触发：手工写的文档没有相位锚点', () => {
      * 一个网格点，这一拍必须真的判为到点。
      */
     const task = parse({ ...MINIMAL, trigger: { ...noAnchor }, timeZone: TZ });
-    const period = 5 * 60_000;
     const justAfterGrid = T0 + 30_000;
 
     const decision = evaluateSchedule(
@@ -428,8 +427,9 @@ describe('间隔触发：手工写的文档没有相位锚点', () => {
       { epochMs: justAfterGrid, timeZone: TZ },
     );
 
+    // 只留这一句：第二句「间隔小于一个周期」在上一句成立时恒真（30 秒 < 5 分钟），
+    // 那是装饰不是判据，而恒真的断言只会让人以为这里守了两道。
     expect(decision.due?.startEpochMs).toBe(T0);
-    expect(justAfterGrid - (decision.due?.startEpochMs ?? 0)).toBeLessThan(period);
   });
 
   it('写了但写坏了仍然拒——补齐只对"没写"生效，不对"写错了"生效', () => {

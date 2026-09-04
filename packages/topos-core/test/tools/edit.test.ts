@@ -331,3 +331,48 @@ describe('Read 与 Edit 对同一个文件读到同一个字符串', () => {
     expect(fs.readFileSync(path, 'utf8')).toBe('const a = 2;\n');
   });
 });
+
+/**
+ * **`newText` 里的 `$` 是字面量，不是替换模式。**
+ *
+ * `String.prototype.replace` 即便 pattern 是**字符串**，replacement 里的 `$` 仍按
+ * 替换模式解释：`$&` 是匹配本身、`$'` 是匹配之后的全部内容、`$1` 是捕获组。实测
+ * `'abc'.replace('b', "x$'y")` 得到 `'axcyc'`——凭空多出一个 `c`。
+ *
+ * 而 `replaceAll` 那条路走的是 `split/join`，**没有**这个行为。于是同一次编辑，
+ * 加不加 `replaceAll` 结果不同，这本身就说明有一条是错的。
+ *
+ * 触发它不需要任何刁钻输入：`$'\n'` 是 bash 的 ANSI-C 引用，`$1` / `$&` 在 sed 与
+ * 正则代码里到处都是，`$&` 还是 CSS 预处理器的常客。后果是**静默写坏文件**——工具
+ * 报成功、盘上的内容与模型给的不是一回事，与 BOM 那件事同一类失效形态。
+ *
+ * 判据落在盘上的字节，且两条路（单次 / 全量）必须给出同一个答案。
+ */
+describe('newText 里的 $ 按字面量处理', () => {
+  const DOLLARS = "prefix $' and $& and $1 suffix";
+
+  it("单次替换：$' 不会把匹配之后的内容再插一遍", async () => {
+    const path = fixture.file('a.sh', 'alpha\nomega\n');
+
+    await read.execute({ path }, fixture.ctx);
+    const edited = await edit.execute({ path, oldText: 'alpha', newText: DOLLARS }, fixture.ctx);
+
+    expect(edited.ok).toBe(true);
+    expect(fs.readFileSync(path, 'utf8')).toBe(`${DOLLARS}\nomega\n`);
+  });
+
+  it('全量替换与单次替换对同一段 newText 给出同一个答案', async () => {
+    const once = fixture.file('once.sh', 'alpha\n');
+    const all = fixture.file('all.sh', 'alpha\n');
+
+    await read.execute({ path: once }, fixture.ctx);
+    await read.execute({ path: all }, fixture.ctx);
+    await edit.execute({ path: once, oldText: 'alpha', newText: DOLLARS }, fixture.ctx);
+    await edit.execute(
+      { path: all, oldText: 'alpha', newText: DOLLARS, replaceAll: true },
+      fixture.ctx,
+    );
+
+    expect(fs.readFileSync(once, 'utf8')).toBe(fs.readFileSync(all, 'utf8'));
+  });
+});

@@ -56,7 +56,27 @@ describe('decodeText', () => {
     expect(decoded.bom + decoded.text).toBe(original);
   });
 
-  it('多字节字符不被切坏', () => {
+  it('多字节字符原样解出来，不受剥离那一步影响', () => {
+    // 名字要说它真正测的事：这里编出来的是一段完整合法的 UTF-8，**没有任何被截断的
+    // 字节序列**。它守的是"剥掉开头那一个字符"不会顺手切坏后面的多字节字符。
     expect(decodeText(bytesOf(`${BOM}中文测试`)).text).toBe('中文测试');
+  });
+
+  it('非法字节序列按替换字符解出来——与它替代的那条旧路径逐字符一致', () => {
+    /*
+     * **这条不是能力，是一个如实记下来的口子。**
+     *
+     * 一份**无 BOM 的 GBK 文本**（正是 Windows 上最常见的那类）经这里解码，非法序列
+     * 会变成 U+FFFD；而 `Edit` 是整份读、整份写回，于是一次编辑就把原文件永久损坏，
+     * 全程零报错。`Read` 的 `looksBinary` 只看 NUL 字节，拦不住它。
+     *
+     * **它不是本次改动引入的**：`decodeText` 与它替代的 `readFile(f,'utf8')` 在这类
+     * 输入上输出逐字符一致（`Buffer.from([0xEF,0xBB,0xBF,0xE4,0xB8]).toString('utf8')`
+     * 与这里的结果相同）。钉住这条等价关系，是为了让"哪天有人想在这里加一层编码
+     * 猜测"时，先看见这个口子本来长什么样。
+     */
+    const truncated = new Uint8Array([0xef, 0xbb, 0xbf, 0xe4, 0xb8]);
+
+    expect(decodeText(truncated)).toEqual({ text: '\uFFFD', bom: BOM });
   });
 });
