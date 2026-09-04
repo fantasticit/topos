@@ -48,3 +48,46 @@ const BYTE_ORDER_MARK = '\uFEFF';
 export function stripBom(text: string): string {
   return text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
 }
+
+/** 一次解码的两半：正文，以及**原文件开头有没有那个编码标记**。 */
+export interface DecodedText {
+  /** 已经剥掉开头 BOM 的正文。 */
+  readonly text: string;
+  /**
+   * 原文件开头的 BOM 原样（没有则是空串）。
+   *
+   * 拼在写回去的内容前面就还原了原状——它是个字符串而不是布尔，正是为了让写回那一
+   * 步写成 `bom + next` 而不是一句 `if`：后者会在某个分支上被忘掉。
+   */
+  readonly bom: string;
+}
+
+/**
+ * 字节 → 正文 + 编码标记。**给 read-modify-write 那条路用的。**
+ *
+ * ## 为什么只剥不够
+ *
+ * `stripBom` 服务的是"读出来就用"的消费者（解析、匹配），它们不需要知道那三个字节
+ * 存在过。但 `Edit` 是**整份读、整份写回**：正文从剥过的字符串派生，写回去的自然也
+ * 就不带 BOM 了——一次改一行的编辑**顺手把文件的编码标记删掉**，而这在 Windows 上
+ * 有具体后果：
+ *
+ *  - **`.ps1`**：Windows PowerShell 5.1 在没有 BOM 时按 ANSI（中文系统 = GBK）解析
+ *    源文件，脚本里的中文当场全部乱码。而本仓的前奏
+ *    （`tools/bash.ts` 的 `$PSDefaultParameterValues`）让 5.1 写出来的文件**正好带
+ *    BOM**——删掉它，等于亲手把刚修好的那条路又打断一次，只是从"写"挪到了"执行"。
+ *  - **`.csv`**：Excel 靠 BOM 才认 UTF-8，没有它中文列名全是乱码。
+ *
+ * 所以这一层把两半都交出去：正文给匹配用，标记留给写回时原样贴回去。
+ *
+ * `ignoreBOM: true` 的字面意思是"不要替我处理 BOM"——也就是**保留**它，这样这里才
+ * 判得出它在不在。缺省（`false`）会让解码器自己剥掉，而那正是这个函数要避免的。
+ */
+export function decodeText(bytes: Uint8Array): DecodedText {
+  const raw = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
+  const hasBom = raw.startsWith(BYTE_ORDER_MARK);
+  return {
+    text: hasBom ? raw.slice(BYTE_ORDER_MARK.length) : raw,
+    bom: hasBom ? BYTE_ORDER_MARK : '',
+  };
+}

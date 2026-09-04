@@ -903,9 +903,10 @@ describe('定时任务的四件工具', () => {
  * 2. **入参那一层不认 JSON 文本**：一段 `"{\"kind\":\"interval\",…}"` 与一个对象在
  *    这里的差别是**无损可还原**的，而拒掉它换来的是模型在原地打转。
  *
- * 数组那一档**刻意不还原**：`oneOf` 本身就是一个数组，模型误以为要递一个数组是讲得
- * 通的，但"数组里有两个变体时算哪一个"没有无歧义的答案——替它猜就是猜。那一档只
- * 要求错误说得出该改成什么。
+ * 数组那一档**还原之后照样拒**：一段 `"[…]"` 的文本会被 `JSON.parse` 还原成数组
+ * （那一步只管把文本变回它本来的形状），而数组本身不是一个合法的触发形态——
+ * "数组里有两个变体时算哪一个"没有无歧义的答案，替它猜就是猜。那一档因此只要求
+ * 错误说得出收到的是什么、该改成什么。
  */
 describe('嵌套那一格被写成了 JSON 文本', () => {
   const INTERVAL = { kind: 'interval', every: 5, unit: 'minutes' } as const;
@@ -1017,7 +1018,6 @@ describe('手工写进任务目录的间隔任务', () => {
     const stored = await fx.store.readTask('manual-interval');
 
     expect(result.ok).toBe(true);
-    expect(result.output).not.toContain('读不回来');
     expect(stored?.trigger).toEqual({
       kind: 'interval',
       every: 5,

@@ -279,16 +279,55 @@ describe('Read 与 Edit 对同一个文件读到同一个字符串', () => {
     expect(fs.readFileSync(path, 'utf8')).toContain('新名字');
   });
 
-  it('BOM 不会被当成正文的一部分带进替换结果', async () => {
-    const body = 'alpha\n';
-    const path = fixture.file('b.txt', `\uFEFF${body}`);
+  it('BOM 不会被当成正文的一部分参与匹配', async () => {
+    const path = fixture.file('b.txt', '\uFEFFalpha\n');
 
     await read.execute({ path }, fixture.ctx);
+    // `oldText` 锚在文件的第一个字符上——模型抄的是 `Read` 给它看的内容，那一份没有
+    // BOM。匹配得上，才说明两条路读到的是同一个字符串。
     const edited = await edit.execute({ path, oldText: 'alpha', newText: 'beta' }, fixture.ctx);
 
     expect(edited.ok).toBe(true);
-    // 写回去的是剥过 BOM 的内容：读这一层的语义是"BOM 不是内容"，写回自然也不带它。
-    // 判据钉在具体字节上，含糊的"不含乱码"杀不死任何变异。
-    expect(fs.readFileSync(path, 'utf8')).toBe('beta\n');
+    expect(fs.readFileSync(path, 'utf8')).toContain('beta');
+  });
+
+  /**
+   * **编辑一行不许改掉这个文件的编码标记。**
+   *
+   * 这一条挡的是本次改动自己会引出的回归：`Edit` 是整份读、整份写回，正文一旦从
+   * 剥过 BOM 的字符串派生，写回去的就不再带它——一次改一行的编辑顺手把 BOM 删了。
+   *
+   * 在 Windows 上这不是审美问题：**Windows PowerShell 5.1 在没有 BOM 时按 ANSI
+   * （中文系统 = GBK）解析 `.ps1` 源文件**，脚本里的中文当场全部乱码；而本仓的
+   * PowerShell 前奏（`$PSDefaultParameterValues['*:Encoding']='utf8'`）让 5.1 写出来
+   * 的文件正好带 BOM。两条改动不放在一起看的话，第二条会把第一条修好的东西又打断
+   * 一次，只是从"写"挪到了"执行"。`.csv` 同理——Excel 靠 BOM 才认 UTF-8。
+   *
+   * 判据落在**盘上的第一个字节**，不是"内容对了"：后者在 BOM 被删掉时照样绿。
+   */
+  it('原来带 BOM 的文件，编辑之后 BOM 还在原位', async () => {
+    const path = fixture.file('script.ps1', '\uFEFFWrite-Host "旧"\n');
+
+    await read.execute({ path }, fixture.ctx);
+    const edited = await edit.execute(
+      { path, oldText: 'Write-Host "旧"', newText: 'Write-Host "新"' },
+      fixture.ctx,
+    );
+
+    expect(edited.ok).toBe(true);
+    expect(fs.readFileSync(path, 'utf8')).toBe('\uFEFFWrite-Host "新"\n');
+  });
+
+  it('原来没有 BOM 的文件，编辑之后也不会凭空多出一个', async () => {
+    const path = fixture.file('plain.ts', 'const a = 1;\n');
+
+    await read.execute({ path }, fixture.ctx);
+    const edited = await edit.execute(
+      { path, oldText: 'const a = 1;', newText: 'const a = 2;' },
+      fixture.ctx,
+    );
+
+    expect(edited.ok).toBe(true);
+    expect(fs.readFileSync(path, 'utf8')).toBe('const a = 2;\n');
   });
 });

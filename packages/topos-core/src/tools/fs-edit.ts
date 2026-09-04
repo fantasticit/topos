@@ -12,6 +12,8 @@
  * 匹配是**精确**的：不做正则、不做空白归一。模糊匹配意味着模型以为自己在改 A，
  * 实际改了 B，而这种错误在下游没有任何地方能被发现。
  */
+import { decodeText } from '../store/text.js';
+
 import {
   assertRuntimeWriteAccess,
   guardRuntimeWritePath,
@@ -136,9 +138,20 @@ export function createEditTool(options: FsWriteOptions = {}): Tool {
         );
       }
 
+      /*
+       * **走字节，不走 `readFile`**——这一条不是绕远路，是这条路与别处的差别：
+       * `Edit` 是整份读、整份写回，因此它需要比"正文"多一样东西，即**原文件开头
+       * 有没有那个编码标记**。拿一个已经剥干净的字符串是还不出来的，而还不出来的
+       * 后果是一次改一行的编辑顺手把文件的 BOM 删掉——`.ps1` 在 Windows PowerShell
+       * 5.1 下会因此被按 GBK 解析，`.csv` 在 Excel 里会因此全是乱码。
+       * 完整论证在 `../store/text.ts` 的 `decodeText` 上。
+       */
       let contents: string;
+      let bom: string;
       try {
-        contents = await context.fs.readFile(guarded.path);
+        const decoded = decodeText(await context.fs.readBytes(guarded.path));
+        contents = decoded.text;
+        bom = decoded.bom;
       } catch (error) {
         return toolFailure('read-failed', `读取失败：${messageOf(error)}`);
       }
@@ -163,7 +176,8 @@ export function createEditTool(options: FsWriteOptions = {}): Tool {
         ? contents.split(parsed.oldText).join(parsed.newText)
         : contents.replace(parsed.oldText, parsed.newText);
       try {
-        await context.fs.writeFile(guarded.path, next);
+        // 原样贴回去：**编辑一行不该改掉这个文件的编码标记**。
+        await context.fs.writeFile(guarded.path, bom + next);
       } catch (error) {
         return toolFailure('write-failed', `写入失败：${messageOf(error)}`);
       }

@@ -406,6 +406,32 @@ describe('间隔触发：手工写的文档没有相位锚点', () => {
     expect(decision.next?.startEpochMs).toBe(T0 + period);
   });
 
+  it('补齐的代价是真的：从没跑过的那一拍，紧邻的那个窗口就算到点', () => {
+    /*
+     * 这一条守的是**被认下来的那个代价本身**，不是它的实现细节。
+     *
+     * 上面几条断的是 `anchorEpochMs === 0` 与"下一次是哪一刻"；把这个常数换成一个
+     * 未来的时刻，那几条会红——但它们红的理由是"数不对"，说不出真正变了的是什么。
+     * 真正变了的是：起点落在未来时，`rawWindowAfter` 返回的就是那个起点，于是这条
+     * 任务的第一拍**永远没有到点的窗口**，一次都不会执行且沿途不报错。
+     *
+     * 判据因此落在 `due` 上：从没跑过（游标为空 → 下界是 `now - 宽限窗`）、此刻刚过
+     * 一个网格点，这一拍必须真的判为到点。
+     */
+    const task = parse({ ...MINIMAL, trigger: { ...noAnchor }, timeZone: TZ });
+    const period = 5 * 60_000;
+    const justAfterGrid = T0 + 30_000;
+
+    const decision = evaluateSchedule(
+      task,
+      { lastEvaluatedEpochMs: null },
+      { epochMs: justAfterGrid, timeZone: TZ },
+    );
+
+    expect(decision.due?.startEpochMs).toBe(T0);
+    expect(justAfterGrid - (decision.due?.startEpochMs ?? 0)).toBeLessThan(period);
+  });
+
   it('写了但写坏了仍然拒——补齐只对"没写"生效，不对"写错了"生效', () => {
     expect(
       codeOf(() => parse({ ...MINIMAL, trigger: { ...noAnchor, anchorEpochMs: '刚刚' } })),
