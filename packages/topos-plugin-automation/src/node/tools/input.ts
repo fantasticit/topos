@@ -49,11 +49,57 @@ const BODY_FIELDS = [
 
 type BodyField = (typeof BODY_FIELDS)[number];
 
+/**
+ * 递进来是一段 JSON 文本、而这一格本来要的是一个对象——**还原它，不要拒它**。
+ *
+ * 模型（以及沿途做 schema 转换的网关）把嵌套那一格序列化成文本是常见形态，而
+ * 一段 `"{\"kind\":\"interval\",…}"` 与一个对象之间的差别是**无损可还原**的：
+ * 还原用的是 `JSON.parse`，不是猜。拒掉它换来的是模型在原地打转——它看不见自己
+ * 那一格被序列化过，只会换个形态再递一次同样的东西（产线上连着三次都是这样）。
+ *
+ * 三条闸，任一不成立就原样交回去，由解析层用它自己的措辞去说哪一格不对：
+ *
+ *  - **只对结构化的那几格生效**（{@link STRUCTURED_FIELDS}）。`prompt` 完全可能是
+ *    一段以 `{` 开头的 JSON 正文，对它做还原等于把用户的指令悄悄变成一个对象。
+ *  - **只还原看起来是对象或数组的文本**。`"5"` 解析得出一个数字，但那一格要的从来
+ *    不是数字，把它变成 `5` 只是把错误往后挪一层。
+ *  - **解析不出来就当没这回事**。一段不成 JSON 的文本原样往下走，那条错才说得出
+ *    收到的原文是什么。
+ */
+function revived(value: unknown): unknown {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  const text = value.trim();
+  if (!text.startsWith('{') && !text.startsWith('[')) {
+    return value;
+  }
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === 'object' && parsed !== null ? parsed : value;
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * 值本来就是对象或数组的那几格。**类型钉在 {@link BodyField} 上**：往这里补一个
+ * 拼错的键或一个标量格，编译不过——而不是得到一条"看着守住了、实际一个字都没落地"
+ * 的规矩。`trigger` 不在 {@link BODY_FIELDS} 里（它不走"没给就不动"那条路），因此
+ * 单列。
+ */
+const STRUCTURED_FIELDS: ReadonlySet<BodyField | 'trigger'> = new Set([
+  'trigger',
+  'summon',
+  'effectiveRange',
+]);
+
 function fieldOf(input: unknown, name: string): unknown {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     return undefined;
   }
-  return (input as Record<string, unknown>)[name];
+  const raw = (input as Record<string, unknown>)[name];
+  return STRUCTURED_FIELDS.has(name as BodyField | 'trigger') ? revived(raw) : raw;
 }
 
 /**
@@ -106,6 +152,28 @@ function anchorEpochMsOf(record: Readonly<Record<string, unknown>>, nowEpochMs: 
   return period === undefined ? nowEpochMs : (Math.floor(nowEpochMs / period) + 1) * period;
 }
 
+/** 回显时截多长。够看出自己递了什么，又不至于把一整段文本塞回上下文。 */
+const SHAPE_EXCERPT = 80;
+
+/**
+ * 收到的到底是什么。**这一句是这条错唯一有区分力的部分。**
+ *
+ * 只说"必须是一个对象"时，一个把这一格序列化成文本的模型读不出任何可操作的信息——
+ * 它手里那段文本在它自己看来就是一个对象的意思，于是它换一种触发形态再递一次，
+ * 得到一模一样的错。产线上这条路走了三个来回，三次都没有改到点子上。
+ */
+function shapeOf(value: unknown): string {
+  if (Array.isArray(value)) {
+    return '一个数组';
+  }
+  if (typeof value === 'string') {
+    const excerpt =
+      value.length > SHAPE_EXCERPT ? `${value.slice(0, SHAPE_EXCERPT)}…（已截断）` : value;
+    return `一段文本：${excerpt}`;
+  }
+  return value === null ? 'null' : `一个${typeof value}`;
+}
+
 /**
  * 模型写的那个 `trigger` → 落盘形态。
  *
@@ -121,7 +189,10 @@ function triggerDocOf(
 ): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw fail(
-      '「触发方式」必须是一个对象：calendar（按日历重复）/ interval（按间隔重复）/ once（只跑一次）三选一',
+      `「触发方式」必须是一个 JSON 对象，收到的是${shapeOf(value)}。` +
+        'calendar（按日历重复）/ interval（按间隔重复）/ once（只跑一次）三选一，' +
+        '例如 {"kind":"interval","every":5,"unit":"minutes"}。' +
+        '请把它作为对象直接写进参数，不要写成数组，也不要写成一段 JSON 文本',
     );
   }
   const record = value as Record<string, unknown>;

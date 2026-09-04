@@ -360,6 +360,34 @@ export function readTimeOfDay(value: unknown, fail: Fail): LocalTimeOfDay {
 }
 
 /**
+ * 相位锚点缺席时补的那个数：**epoch 原点**。
+ *
+ * ## 为什么这一格可以补，而 `once` 的 `atEpochMs` 不可以
+ *
+ * 间隔那一档的窗口是 `anchor + k × 周期`。`anchor` 取周期的**任意**整数倍，给出的都是
+ * 同一个窗口集合——它决定的只是相位，不是"哪一刻跑"。而 0 是这些等价取值里唯一一个
+ * 不依赖任何外部事实的：它与工具那一侧算出来的锚点（`node/tools/input.ts` 的
+ * `(⌊now / 周期⌋ + 1) × 周期`）落在同一张网格上。`atEpochMs` 则相反，它**就是**那一刻，
+ * 补一个默认值等于替用户挑了一个他从没说过的时刻，因此那一格缺席仍然是整份文档坏掉。
+ *
+ * ## 为什么不能补一个跟着"此刻"走的锚点
+ *
+ * 调度循环**每一拍都重新 `scanTasks()`**（`node/loop.ts` 的 `runRound`），也就是说这个
+ * 补齐每一拍都会重新发生一次。补"下一格网格"的话，起点每一拍都被推到未来，而
+ * `schedule.ts` 的 `rawWindowAfter` 在 `at < anchorEpochMs` 时返回的正是那个起点——
+ * 于是下一次触发永远在未来，这条任务一次都不会执行，且沿途没有任何一处报错。
+ * 与 `now` 无关这件事不是洁癖，是这条补齐能不能成立的前提。
+ *
+ * ## 代价：补齐之后紧邻的那个窗口可能立刻算作到点
+ *
+ * 首次判定的下界是 `now - 宽限窗`（`schedule.ts`），因此一条刚补齐的间隔任务可能在
+ * 一个周期内就跑一次。这与工具那一侧"保存不是运行"的裁决**不冲突**：那条守的是
+ * "用户刚点了保存"这一刻，而手工写进目录的文件没有这样一刻可用——读盘时它早已不是
+ * 保存时刻。相比之下，反过来（永不触发）是无人值守场景里最坏的那种静默失效。
+ */
+const INTERVAL_ANCHOR_ORIGIN = 0;
+
+/**
  * 三种形态之外的一切一律拒（未知 `kind` 不猜、不退回缺省）：一个把 `kind` 拼错的
  * 用户，宁可当场看到一条错，也不该得到一条"存下了但永远不触发"的任务。
  *
@@ -379,7 +407,10 @@ function readTrigger(value: unknown, fail: Fail): AutomationTrigger {
       // 上界与 `schedule.ts` 的 `assertValidTrigger` 是同一个数（见文件头第三条）。
       every: readIntegerWithin(value.every, '间隔', [1, 100_000], fail),
       unit: readOneOf(value.unit, '间隔单位', AUTOMATION_INTERVAL_UNITS, fail),
-      anchorEpochMs: readEpochMs(value.anchorEpochMs, '起算时刻', fail),
+      anchorEpochMs:
+        value.anchorEpochMs === undefined
+          ? INTERVAL_ANCHOR_ORIGIN
+          : readEpochMs(value.anchorEpochMs, '起算时刻', fail),
     };
   }
   return { kind, atEpochMs: readEpochMs(value.atEpochMs, '执行时刻', fail) };
