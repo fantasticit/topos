@@ -54,9 +54,16 @@ import {
   type ExportedSession,
   type SessionRef,
 } from './sessions.js';
+import { toolFailuresOf, type ExportedToolFailure } from './tool-failures.js';
 
-/** 包格式的版本。读这份包的人据它判断自己认不认得里面的字段。 */
-export const DIAGNOSTICS_BUNDLE_VERSION = 2;
+/**
+ * 包格式的版本。读这份包的人据它判断自己认不认得里面的字段。
+ *
+ * **3**：增加了 `toolFailures`——上面那些会话里失败的工具调用摊平成的一张表。
+ * 加字段而不改既有字段的含义，所以老的读法在新包上照样成立；抬版本是为了让"这份包
+ * 里有没有那张表"答得出来，而不是靠试探某个键在不在。
+ */
+export const DIAGNOSTICS_BUNDLE_VERSION = 3;
 
 /**
  * 包的种类标记。**写在文件里**：一份 JSON 躺在下载目录里时，它是唯一说得出自己是
@@ -155,6 +162,14 @@ export interface DiagnosticsBundle {
   readonly tasks: readonly ExportedTask[];
   readonly runs: readonly ExportedRuns[];
   readonly sessions: readonly ExportedSession[];
+  /**
+   * 上面那些会话里**失败的工具调用**，摊平成一张表、按时间升序。
+   *
+   * 这一节不带来任何新事实——每一条都能在 `sessions[].records` 里找到原件。它省掉的是
+   * 取用的代价：「最近哪些工具在报错」是排障时最常问的一句，而在几千条事件里自己筛
+   * 一遍才答得出的话，这份包就只有写脚本的人用得动。理由与取舍见 `./tool-failures.ts`。
+   */
+  readonly toolFailures: readonly ExportedToolFailure[];
 }
 
 /** 这一份包连同几个从同一次读取里数出来的计数。 */
@@ -322,6 +337,7 @@ export async function bundleOf(
       tasks: pickedTasks.map(exportedTaskOf),
       runs: runs.rows,
       sessions,
+      toolFailures: toolFailuresOf(sessions),
     },
     runCount: runs.total,
     /*
