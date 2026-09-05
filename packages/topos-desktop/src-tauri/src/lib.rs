@@ -1107,6 +1107,7 @@ fn rescue_main_window(app: &AppHandle, min_visible: (i32, i32)) {
   let Some(window) = app.get_webview_window("main") else {
     return;
   };
+  let minimized = window.is_minimized().ok();
   let (Ok(position), Ok(size), Ok(monitors)) =
     (window.outer_position(), window.outer_size(), window.available_monitors())
   else {
@@ -1127,7 +1128,9 @@ fn rescue_main_window(app: &AppHandle, min_visible: (i32, i32)) {
     width: size.width as i32,
     height: size.height as i32,
   };
-  if let Some((x, y)) = window_rescue::rescue_target(current, &screens, min_visible) {
+  if let Some((x, y)) =
+    window_rescue::restored_rescue_target(current, minimized, &screens, min_visible)
+  {
     let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
   }
 }

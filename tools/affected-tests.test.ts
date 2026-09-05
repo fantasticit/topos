@@ -40,6 +40,72 @@ function runGit(directory: string, ...args: string[]): string {
 }
 
 const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+
+describe('浏览器与原生窗口回归接入推送门禁', () => {
+  const browserTest = 'test/capability-scroll.browser.test.ts';
+  const css = 'packages/topos-app/src/capability-pane.module.css';
+
+  test('Windows 样式改动使用浏览器入口，不混入普通 Vitest', () => {
+    const packages = repositoryWorkspaces();
+    const plans = nativeWindowsTestPlansForChanges([css], ['@topos/app'], packages);
+    const browserPlan = { script: 'test:browser', packages: ['@topos/app'], tests: [browserTest] };
+    expect(plans).toContainEqual(browserPlan);
+    expect(plans.filter((plan) => plan.script === 'test:files')).not.toContainEqual(
+      expect.objectContaining({ tests: expect.arrayContaining([browserTest]) }),
+    );
+    expect(pnpmArgsForPlan(plans.find((plan) => plan.script === browserPlan.script)!)).toEqual([
+      '--filter',
+      '@topos/app',
+      'run',
+      'test:browser',
+      browserTest,
+    ]);
+  });
+
+  test('完整门禁的精确回归也调用浏览器入口', () => {
+    const packages = repositoryWorkspaces();
+    expect(testPlansForChanges([css], ['@topos/app'], packages, false)).toContainEqual({
+      script: 'test:browser',
+      packages: ['@topos/app'],
+      tests: [browserTest],
+    });
+  });
+
+  test('依赖锁变化时完整回归包含整套浏览器测试', () => {
+    const packages = repositoryWorkspaces();
+    expect(testPlansForChanges(['pnpm-lock.yaml'], ['@topos/app'], packages, false)).toContainEqual(
+      {
+        script: 'test:browser',
+        packages: ['@topos/app'],
+      },
+    );
+  });
+
+  test('Rust 救援纯函数模块变更时实际运行原生用例', () => {
+    const packages = repositoryWorkspaces();
+    const files = ['packages/topos-desktop/src-tauri/src/window_rescue.rs'];
+    expect(nativeWindowsTestPlansForChanges(files, ['topos-desktop'], packages)).toContainEqual({
+      script: 'test:files',
+      packages: ['topos-desktop'],
+      tests: ['test/window-rescue.test.ts'],
+    });
+    expect(testPlansForChanges(files, ['topos-desktop'], packages, false)).toContainEqual({
+      script: 'test:coverage',
+      packages: ['topos-desktop'],
+    });
+  });
+
+  test('整个壳入口变更不能缩减成只测窗口纯函数', () => {
+    const packages = repositoryWorkspaces();
+    const files = ['packages/topos-desktop/src-tauri/src/lib.rs'];
+    expect(testPlansForChanges(files, ['topos-desktop'], packages, false)).toContainEqual({
+      script: 'test:coverage',
+      packages: ['topos-desktop'],
+    });
+    expect(() => nativeWindowsTestPlansForChanges(files, ['topos-desktop'], packages)).toThrow();
+  });
+});
+
 let cachedWorkspaces: WorkspacePackage[] | undefined;
 
 function repositoryWorkspaces(): WorkspacePackage[] {
@@ -516,6 +582,7 @@ describe('推送涉及的测试范围', () => {
 
     expect(testPlansForChanges(files, affected, actual, true)).toEqual([
       { script: 'test:coverage', packages: ['@topos/app'] },
+      { script: 'test:browser', packages: ['@topos/app'] },
     ]);
     expect(longCoverageScopeProblem(files, actual)).toBeNull();
   });
@@ -527,6 +594,7 @@ describe('推送涉及的测试范围', () => {
 
     expect(testPlansForChanges(files, affected, actual, true)).toEqual([
       { script: 'test:coverage', packages: ['@topos/app'] },
+      { script: 'test:browser', packages: ['@topos/app'] },
     ]);
   });
 

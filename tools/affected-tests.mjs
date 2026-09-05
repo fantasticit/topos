@@ -27,6 +27,7 @@ import {
   withoutGitRepositoryEnvironment,
 } from './affected-push-git.mjs';
 import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
+import { withBrowserTestPlans } from './browser-test-plan.mjs';
 
 export { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 
@@ -346,13 +347,20 @@ export function testPlansForChanges(files, names, workspaces, portableManifestOn
   if (portable) {
     selected.delete('topos-desktop');
   }
-  return [
-    ...productionBuildPlansForChanges(files, workspaces),
-    ...testPlansFor([...selected], workspaces, coverageWorkspaceNames(files, workspaces)),
-    ...(portable ? [{ script: 'test:portable', packages: ['topos-desktop'] }] : []),
-    ...targetedTestPlansForChanges(files, workspaces, fullTestAffected),
-    ...[...auditTests].map(([name, tests]) => ({ script: 'test:audit', packages: [name], tests })),
-  ];
+  return withBrowserTestPlans(
+    [
+      ...productionBuildPlansForChanges(files, workspaces),
+      ...testPlansFor([...selected], workspaces, coverageWorkspaceNames(files, workspaces)),
+      ...(portable ? [{ script: 'test:portable', packages: ['topos-desktop'] }] : []),
+      ...targetedTestPlansForChanges(files, workspaces, fullTestAffected),
+      ...[...auditTests].map(([name, tests]) => ({
+        script: 'test:audit',
+        packages: [name],
+        tests,
+      })),
+    ],
+    workspaces,
+  );
 }
 
 function pnpmResult(repoRoot, args, stdio = 'pipe') {
@@ -489,6 +497,13 @@ function portableManifestOnlyForPush(files, updates, repoRoot, remoteName) {
 }
 
 export function pnpmArgsForPlan(plan) {
+  if (plan.script === 'test:browser') {
+    const [name] = plan.packages;
+    if (!name || plan.packages.length !== 1) {
+      throw new Error('浏览器测试计划必须且只能指定一个包。');
+    }
+    return ['--filter', name, 'run', 'test:browser', ...(plan.tests ?? [])];
+  }
   if (plan.script === 'test:audit' || plan.script === 'test:files') {
     const [name] = plan.packages;
     if (!name || plan.packages.length !== 1 || !plan.tests?.length) {

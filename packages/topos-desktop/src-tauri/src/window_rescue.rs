@@ -56,7 +56,7 @@ fn clamped_into(window: Rect, monitor: Rect) -> (i32, i32) {
 ///
 /// **不知道屏幕在哪时一步都不挪**（`monitors` 为空）：凭空猜一个坐标，比让窗口留在
 /// 原地更容易把它送到另一块看不见的地方。
-pub fn rescue_target(window: Rect, monitors: &[Rect], min: (i32, i32)) -> Option<(i32, i32)> {
+fn rescue_target(window: Rect, monitors: &[Rect], min: (i32, i32)) -> Option<(i32, i32)> {
   let sizes: Vec<(i32, i32)> = monitors.iter().map(|one| visible_size(window, *one)).collect();
   if sizes.iter().any(|(w, h)| *w >= min.0 && *h >= min.1) {
     return None;
@@ -71,12 +71,53 @@ pub fn rescue_target(window: Rect, monitors: &[Rect], min: (i32, i32)) -> Option
   Some(clamped_into(window, target))
 }
 
+/// 只为处于正常显示状态的窗口计算救援位置；状态读取失败时不改动窗口。
+pub fn restored_rescue_target(
+  window: Rect,
+  minimized: Option<bool>,
+  monitors: &[Rect],
+  min: (i32, i32),
+) -> Option<(i32, i32)> {
+  // Windows 最小化坐标不属于桌面布局，移动会重新触发 Moved 并形成循环。
+  if minimized != Some(false) {
+    return None;
+  }
+  rescue_target(window, monitors, min)
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
 
   const SCREEN: Rect = Rect { x: 0, y: 0, width: 1920, height: 1080 };
   const WINDOW: Rect = Rect { x: 0, y: 0, width: 1280, height: 800 };
+
+  #[test]
+  fn 最小化产生的屏外坐标不会触发救援移动() {
+    // 真 Windows 最小化时测得的外框；移动它会再次产生同样的 Moved 事件。
+    let minimized = Rect { x: -32000, y: -32000, width: 314, height: 50 };
+
+    assert_eq!(restored_rescue_target(minimized, Some(true), &[SCREEN], MOVED_MIN_VISIBLE), None);
+  }
+
+  #[test]
+  fn 读不到最小化状态时不猜测窗口需要移动() {
+    assert_eq!(
+      restored_rescue_target(Rect { x: 2400, ..WINDOW }, None, &[SCREEN], MOVED_MIN_VISIBLE),
+      None
+    );
+  }
+
+  #[test]
+  fn 恢复显示后仍会救援落在已拔掉副屏上的窗口() {
+    let away = Rect { x: 2400, ..WINDOW };
+
+    assert_eq!(restored_rescue_target(away, Some(true), &[SCREEN], MOVED_MIN_VISIBLE), None);
+    assert_eq!(
+      restored_rescue_target(away, Some(false), &[SCREEN], MOVED_MIN_VISIBLE),
+      Some((640, 0))
+    );
+  }
 
   #[test]
   fn 窗口完全在屏幕右边外面时被拉回屏内() {

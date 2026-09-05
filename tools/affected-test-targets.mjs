@@ -103,6 +103,15 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  * 会红——这比再加一条容易被忘记同步的守卫用例可靠。
  */
 export const TARGETED_TEST_ENTRIES = [
+  ['tools/browser-test-plan.mjs', ['affected-tests.test.ts']],
+  ['tools/affected-test-targets.mjs', ['affected-tests.test.ts']],
+  ['packages/topos-app/src/capability-pane.module.css', ['test/capability-scroll.browser.test.ts']],
+  ['packages/topos-app/vitest.browser.config.ts', ['test/capability-scroll.browser.test.ts']],
+  [
+    'packages/topos-app/test/capability-scroll.fixture.tsx',
+    ['test/capability-scroll.browser.test.ts'],
+  ],
+  ['packages/topos-app/test/capability-scroll.html', ['test/capability-scroll.browser.test.ts']],
   ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { withBrowserTestPlans } from './browser-test-plan.mjs';
 
 import {
   assetAuditTestsOf,
@@ -13,6 +14,10 @@ import {
 } from './affected-test-scope.mjs';
 
 const sorted = (values) => [...values].sort((left, right) => left.localeCompare(right));
+// 纯模块的 rustc 用例仅供 Windows 定向回归；完整模式仍须 cargo test 编译所有调用者。
+const NATIVE_RUST_TESTS = new Map([
+  ['packages/topos-desktop/src-tauri/src/window_rescue.rs', ['test/window-rescue.test.ts']],
+]);
 
 function addTests(selected, name, tests) {
   if (tests.length === 0) {
@@ -42,7 +47,9 @@ function configuredTests(files, workspaces, selected) {
   for (const file of files.map(normalized)) {
     const owner = ownerOf(file, workspaces);
     const name = owner?.name ?? '@topos/tools';
-    const tests = owner ? targetedTestsForFile(file, owner) : repositoryTargetedTestsForFile(file);
+    const tests =
+      NATIVE_RUST_TESTS.get(file) ??
+      (owner ? targetedTestsForFile(file, owner) : repositoryTargetedTestsForFile(file));
     addTests(selected, name, tests);
   }
 }
@@ -141,10 +148,13 @@ export function nativeWindowsTestPlansForChanges(files, names, workspaces) {
     .filter(({ scripts }) => !scripts.includes('typecheck') && scripts.includes('test'))
     .map(({ name }) => name);
   const fallbackSet = new Set(fallback);
-  return [
-    ...productionBuildPlans(files, workspaces),
-    ...(typecheck.length > 0 ? [{ script: 'typecheck', packages: sorted(typecheck) }] : []),
-    ...(fallback.length > 0 ? [{ script: 'test', packages: sorted(fallback) }] : []),
-    ...exact.filter((plan) => !fallbackSet.has(plan.packages[0])),
-  ];
+  return withBrowserTestPlans(
+    [
+      ...productionBuildPlans(files, workspaces),
+      ...(typecheck.length > 0 ? [{ script: 'typecheck', packages: sorted(typecheck) }] : []),
+      ...(fallback.length > 0 ? [{ script: 'test', packages: sorted(fallback) }] : []),
+      ...exact.filter((plan) => !fallbackSet.has(plan.packages[0])),
+    ],
+    workspaces,
+  );
 }

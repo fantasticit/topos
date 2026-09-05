@@ -14,6 +14,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./test/setup.ts'],
     include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
+    exclude: ['test/**/*.browser.test.ts'],
     /*
      * Windows 会把可用逻辑处理器数直接当 worker 上限；几百份 jsdom 文件并行争抢 CPU
      * 后反而把单条用户事件用例拖过超时线。四个 worker 是本机全量 1942 条用例的稳定
