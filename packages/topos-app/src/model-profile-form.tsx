@@ -1,5 +1,5 @@
 import { Button, Checkbox, Form, Input, InputNumber, Select } from 'antd';
-import { RotateCcw } from 'lucide-react';
+import { ChevronRight, RotateCcw } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 
 import type { ListedModel, ModelModality } from './live-state.js';
@@ -189,7 +189,14 @@ export function ProfileFields(props: {
 
       <FormSection title="输入与输出" description="声明该配置可接收和生成的内容类型。">
         <div className={styles.modalityGrid}>
-          <Form.Item label={<span id={idOf('input-modalities-label')}>可接收</span>} required>
+          {/*
+           * **不标必填星。**
+           *
+           * 这两组各自已经有默认值（选了"文本"），用户什么都不做也能保存。红星在表单里
+           * 的意思是"不填就过不去"，标在一个已经填好的东西上，只会让人回头找哪里还没填。
+           * 真正必填的是上面那三格——星号留给它们，才有区分力。
+           */}
+          <Form.Item label={<span id={idOf('input-modalities-label')}>可接收</span>}>
             <Checkbox.Group
               aria-labelledby={idOf('input-modalities-label')}
               className={styles.modalityChoices ?? ''}
@@ -199,7 +206,7 @@ export function ProfileFields(props: {
               onChange={(value) => set('inputModalities', value as ModelModality[])}
             />
           </Form.Item>
-          <Form.Item label={<span id={idOf('output-modalities-label')}>可生成</span>} required>
+          <Form.Item label={<span id={idOf('output-modalities-label')}>可生成</span>}>
             <Checkbox.Group
               aria-labelledby={idOf('output-modalities-label')}
               className={styles.modalityChoices ?? ''}
@@ -214,8 +221,27 @@ export function ProfileFields(props: {
 
       <details className={styles.advancedSettings} open>
         <summary>
-          <span>高级设置</span>
-          <span>未填写的参数由模型服务决定</span>
+          {/*
+           * 折叠指示器用真实图标，不用 CSS 伪元素拼。
+           *
+           * 伪元素那一版试过三种写法（字符旋转、负外边距、绝对定位），每一种都在
+           * "标题对齐"与"箭头看得见"之间二选一：挂到左缘外面就落在内容区之外渲染不出来，
+           * 留在流里又把标题推离下方字段的那条竖线。真实元素没有这个两难——它正常占位，
+           * 而下方内容用等量的左内边距跟上，折叠区内部因此对齐，图标也始终在。
+           */}
+          <ChevronRight size={14} className={styles.advancedCaret ?? ''} aria-hidden="true" />
+          {/*
+           * 两段文字包成一组，图标与**这一组**对齐，而不是与整行对齐。
+           *
+           * 行盒有 36px 的最小高度，比文字本身高；图标若直接居中于行盒，就会比文字低
+           * 一截（实测 7px）——而两段文字之间又必须按基线排（字号不同，基线对齐才读得
+           * 整齐）。两种对齐方式没法在同一层同时成立，所以分成两层：组内按基线，
+           * 图标与组按中心。
+           */}
+          <span className={styles.advancedLabel ?? ''}>
+            <span>高级设置</span>
+            <span>未填写的参数由模型服务决定</span>
+          </span>
         </summary>
         <div className={styles.advancedContent}>
           <div className={styles.advancedHeading}>

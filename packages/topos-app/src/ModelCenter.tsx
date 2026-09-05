@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react';
 import type { ListedModel, ListedModelChannel } from './live-state.js';
 import { EmptyState } from './EmptyState.js';
 import { catalogEntriesOf, ModelCatalogPicker, type CatalogEntry } from './model-catalog-picker.js';
-import { ModelProfileEditor, type ProfileEditorMode } from './model-profile-editor.js';
+import { ModelProfileEditor, type ProfileEditorTarget } from './model-profile-editor.js';
 import type { ProfileDraft } from './model-profile-form.js';
 import {
   aliasesOf,
@@ -33,7 +33,8 @@ interface CatalogState {
   readonly error?: string | undefined;
 }
 
-type ProfileEditorState = { readonly model: ListedModel; readonly mode: ProfileEditorMode };
+/** 这次编辑对着什么。形状与它的理由都在 `model-profile-editor.ts` 上。 */
+type ProfileEditorState = ProfileEditorTarget;
 
 export function ModelCenter(props: {
   models: readonly ListedModel[];
@@ -155,8 +156,8 @@ export function ModelCenter(props: {
                 models={props.models.filter((model) => model.channelId === channel.id)}
                 currentModelId={currentModelId}
                 selection={defaultSelection}
-                onEdit={(model) => setProfileEditor({ model, mode: 'edit' })}
-                onCopy={(model) => setProfileEditor({ model, mode: 'copy' })}
+                onEdit={(model) => setProfileEditor({ mode: 'edit', model })}
+                onCopy={(model) => setProfileEditor({ mode: 'copy', model })}
                 onRemove={removeProfile}
               />
             ),
@@ -200,8 +201,7 @@ export function ModelCenter(props: {
       {profileEditor === undefined ? null : (
         <ModelProfileEditor
           open
-          model={profileEditor.model}
-          mode={profileEditor.mode}
+          target={profileEditor}
           currentModelId={currentModelId}
           unavailableAliases={aliasesOf(
             props.models,

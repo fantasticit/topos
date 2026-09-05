@@ -27,6 +27,18 @@
   min-width: 0;
 }
 
+/*
+ * **折叠箭头与渠道名要在同一条水平线上。**
+ *
+ * antd 的折叠头把展开图标与标题排在一起，但没有让两者垂直居中——实测箭头中心比渠道名
+ * 中心高 5px（两者都是 22px 高，差的是对齐方式不是尺寸）。差 5px 不足以让人说出哪里
+ * 不对，只会觉得这一行"歪着"。
+ */
+.channels :global(.ant-collapse-item) > :global(.ant-collapse-header) {
+  /* 特异性要压过 antd 自己那条（它写的是三级选择器），否则这一行改不动。 */
+  align-items: center;
+}
+
 .channelHeader {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -36,12 +48,28 @@
   min-width: 0;
 }
 
+/*
+ * 渠道摘要排**两行**，不是一横排。
+ *
+ * 一行里要同时容下渠道名、来源、端点地址、两枚状态标记，右边还紧跟着三颗操作按钮。
+ * 全挤在一条线上时最先被牺牲的是地址——它被压到只剩 `http://…`，既不是地址也不是
+ * 信息，而"连的是哪台机器"恰恰是用户在这一行最想确认的事。
+ *
+ * 拆开之后每一格各自成立：名字独占第一行（它是这张卡的标题，不该和状态抢宽度），
+ * 地址与状态并排在第二行，地址拿到那一行的剩余空间。这也把"这是什么"与"它现在
+ * 怎么样"分成了两层，扫一眼就分得开。
+ */
 .channelSummary {
   display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) max-content;
+  grid-template-columns: minmax(0, 1fr) max-content;
   align-items: center;
-  gap: 12px;
+  gap: 3px 10px;
   min-width: 0;
+}
+
+/** 名字独占第一行。 */
+.channelSummary > strong {
+  grid-column: 1 / -1;
 }
 
 .channelSummary > strong {
@@ -59,8 +87,38 @@
   white-space: nowrap;
 }
 
+/*
+ * 三颗图标钮排成紧凑的一组。
+ *
+ * 这里一度插过一道分隔线，想把「管模型的」与「管渠道的」分开——实测那条线是
+ * `rgb(235,235,235)`，在白底上几乎看不见，却让两组之间撑出 20px（另一处只有 8px）。
+ * 空间的代价付了，分组的效果没拿到。只有三颗钮，本来也不需要靠一条线来读懂。
+ *
+ * 间隔 8px，**与下面每条配置行那组图标钮取同一个值**。这一屏上下两处是同一种控件、
+ * 同样三颗、同样的尺寸，间距却不一样的话，眼睛会以为它们是两类东西。一度收到 4px，
+ * 结果上紧下松，反而比原来更显眼——同形的东西要么一起改，要么都别动。
+ *
+ * 尺寸保持 32px 不再压缩：那已经是舒适点击的下界。
+ */
 .channelActions {
+  align-items: center;
   justify-self: end;
+  gap: 8px;
+}
+
+/*
+ * **危险动作只在被指到时才变红。**
+ *
+ * 常驻的红边会让删除成为这一行里最显眼的东西（它是唯一有颜色的），而它恰恰是最不该
+ * 被先看到的。平时与同伴同权重，指向它时再说清后果——真正的闸在点下去之后那句确认。
+ *
+ * `:focus-visible` 一并给上：只在悬停时提示等于把键盘用户漏在外面，而他们更需要
+ * 「我现在停在删除上」这个信号。
+ */
+.dangerAction:not(:disabled):hover,
+.dangerAction:not(:disabled):focus-visible {
+  border-color: hsl(var(--danger));
+  color: hsl(var(--danger));
 }
 
 @container (max-width: 520px) {
@@ -138,36 +196,53 @@
   color: hsl(var(--foreground) / 0.56);
 }
 
+/*
+ * 渠道底下的那几份配置，是**行不是卡**。
+ *
+ * 它们此前每份都套着自己的边框与圆角，而外面那个渠道本身也是一张带边框的卡——卡里
+ * 套卡。两层边框各自宣告一次"这是一个独立的东西"，于是屏幕上有两套边界在争同一段
+ * 注意力，而真正的层级只有一层：这几份配置**属于**上面那个渠道。
+ *
+ * 行与行之间用一条分隔线就够。边界交给外层那张卡去表达，里面只负责把同一族的东西
+ * 排整齐——这也让"当前在用的是哪一个"有机会成为这一屏唯一的着色点。
+ */
 .list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 
 /*
- * 一张档案卡：**左边说它是什么，右边是能对它做什么**。
+ * 一行档案：**左边说它是什么，右边是能对它做什么**。
  *
- * 此前整张卡是纵向 flex，于是两个操作按钮各自被拉成整行、居中——一张卡看起来像
- * 两个主操作，而卡片真正要回答的是"这个档案是什么、在不在用"。
+ * 此前整行是纵向 flex，于是两个操作按钮各自被拉成整行、居中——一行看起来像两个主
+ * 操作，而它真正要回答的是"这个档案是什么、在不在用"。
  */
 .item {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: var(--card-padding-compact) var(--card-padding);
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-card);
-  background: hsl(var(--card));
-  transition: border-color var(--motion);
+  border-top: 1px solid hsl(var(--border) / 0.6);
+  transition: background var(--motion);
+}
+
+.item:first-child {
+  border-top: 0;
 }
 
 .item:hover {
-  border-color: var(--card-hover-border);
+  background: hsl(var(--foreground) / 0.03);
 }
 
-/* 正在用的那一档留一条色带：这一屏最该一眼答出的就是"现在用的是哪个"。 */
+/*
+ * 正在用的那一档：**一条左边的实线，不是一整圈边框**。
+ *
+ * 这一屏最该一眼答出的就是"现在用的是哪个"。整圈描边会让它退回成一张卡（正是上面
+ * 拆掉的那层），而一条起止清楚的竖线只标记"就是这一行"，不重新引入边界。
+ */
 .item[data-model-current='true'] {
-  border-color: hsl(var(--tone-green) / 0.45);
+  box-shadow: inset 2px 0 0 hsl(var(--tone-green) / 0.7);
+  background: hsl(var(--tone-green) / 0.05);
 }
 
 .itemMain {

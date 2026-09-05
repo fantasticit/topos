@@ -1,5 +1,5 @@
 import { Alert, Button, Space, Tag, Tooltip } from 'antd';
-import { Copy, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 
 import type { ListedModel, ListedModelChannel } from './live-state.js';
 import { isListedModelCompatible, MAIN_MODEL_REQUIREMENTS } from './model-compatibility.js';
@@ -10,8 +10,15 @@ export function ChannelSummary(props: { channel: ListedModelChannel; count: numb
   return (
     <div className={styles.channelSummary}>
       <strong>{props.channel.displayName}</strong>
-      <span>
-        {props.channel.providerId ?? '自定义'} · {props.channel.baseUrl}
+      {/*
+       * 地址那一格显示**主机与端口**，完整地址进 `title`。
+       *
+       * 这一行要在一条横排里同时容下渠道名、来源、地址、两枚标记和四颗按钮，地址是最先
+       * 被挤掉的那一格——挤到最后屏幕上只剩 `http://…`，那既不是地址也不是信息。而用户
+       * 在这一行想确认的本来就是"连的是哪台机器的哪个端口"，协议与路径他不看。
+       */}
+      <span title={`${props.channel.providerId ?? '自定义'} · ${props.channel.baseUrl}`}>
+        {props.channel.providerId ?? '自定义'} · {endpointLabel(props.channel.baseUrl)}
       </span>
       <Space size={4}>
         <Tag>{props.count} 个配置</Tag>
@@ -23,6 +30,21 @@ export function ChannelSummary(props: { channel: ListedModelChannel; count: numb
       </Space>
     </div>
   );
+}
+
+/**
+ * 端点的短写法：主机加端口，去掉协议与路径。
+ *
+ * 认不出来的串**原样返回**，不猜也不截断——一个自建网关的地址可能根本不是标准 URL，
+ * 而把它砍成半截比完整显示更难辨认。
+ */
+function endpointLabel(baseUrl: string): string {
+  try {
+    const url = new URL(baseUrl);
+    return url.port === '' ? url.hostname : `${url.hostname}:${url.port}`;
+  } catch {
+    return baseUrl;
+  }
 }
 
 export function ChannelActions(props: {
@@ -47,12 +69,24 @@ export function ChannelActions(props: {
         }
       }}
     >
-      <Tooltip title="刷新模型列表">
+      {/*
+       * **这颗钮就叫「添加模型」。**
+       *
+       * 它从前叫「刷新模型列表」，而那个名字只描述了它做的第一步：拉一次渠道目录。
+       * 真正打开的是「选择并配置模型」，用户在那里勾目录里的模型、或者直接手动输入一个
+       * 标识加进来（`model-catalog-picker.tsx` 的 `addManual`，不依赖目录里有什么）。
+       * 也就是说**添加模型的完整路径本来就在这颗钮后面**，名字却说的是刷新——于是它
+       * 旁边一度被补过第二颗「添加」，两个入口做同一件事，谁也说不清该点哪个。
+       *
+       * 按用途起名，那颗多余的就不必存在了。
+       */}
+      <Tooltip title="添加模型">
         <Button
-          aria-label="刷新模型列表"
-          icon={<RefreshCw size={14} />}
+          aria-label="添加模型"
+          icon={<Plus size={14} />}
           loading={props.syncing}
           disabled={props.disabled || props.syncing}
+          data-model-profile-add={props.channel.id}
           onClick={action(props.onSync)}
         />
       </Tooltip>
@@ -64,10 +98,18 @@ export function ChannelActions(props: {
           onClick={action(props.onEdit)}
         />
       </Tooltip>
+      {/*
+       * **删除不常驻危险色。**
+       *
+       * 这一行原本是四颗等大的图标钮，而唯一带颜色的是删除——眼睛第一个落到的正是最
+       * 不该点的那个，把注意力从"刷新 / 添加 / 编辑"这些日常动作上抢走。危险性该在
+       * **指向它的那一刻**说，不该常驻；真正的闸也不在这一眼，而在点下去之后那句确认
+       * （`ModelCenter` 的 `removeChannel` 会问一次，并说清有几个配置会跟着没）。
+       */}
       <Tooltip title="删除渠道">
         <Button
           aria-label="删除渠道"
-          danger
+          className={styles.dangerAction ?? ''}
           icon={<Trash2 size={14} />}
           disabled={props.disabled}
           onClick={action(props.onRemove)}
@@ -146,7 +188,7 @@ export function ProfileList(props: {
             <Tooltip title="删除配置">
               <Button
                 aria-label="删除配置"
-                danger
+                className={styles.dangerAction ?? ''}
                 icon={<Trash2 size={14} />}
                 onClick={() => props.onRemove(model)}
               />
