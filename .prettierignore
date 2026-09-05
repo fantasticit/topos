@@ -1,2 +1,6 @@
 # 评测夹具：故意损坏的 JSON，prettier 无法解析
 eval/fixtures/c07-fix-json/broken.json
+
+# 照抄进来的项目级技能正文。手动跑 `prettier .` 时的兜底；提交钩子那条路走的是
+# `tools/lint-scope.mjs` 的 isSkillAsset（显式路径不读本文件）。
+.agents/skills/impeccable/

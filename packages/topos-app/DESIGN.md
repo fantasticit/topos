@@ -1,0 +1,116 @@
+---
+name: 象外 Topos
+description: 通用 agent 运行时的个人桌面工作平台
+colors:
+  background: 'hsl(0 0% 95%)'
+  foreground: 'hsl(0 0% 12%)'
+  card: 'hsl(0 0% 100%)'
+  muted: 'hsl(0 0% 90%)'
+  border: 'hsl(0 0% 92%)'
+  accent: 'hsl(0 0% 12%)'
+  tone-slate: 'hsl(220 9% 42%)'
+  tone-blue: 'hsl(213 85% 40%)'
+  tone-violet: 'hsl(265 60% 50%)'
+  tone-teal: 'hsl(178 70% 30%)'
+  tone-amber: 'hsl(32 90% 36%)'
+  tone-green: 'hsl(152 65% 30%)'
+  tone-rose: 'hsl(348 75% 45%)'
+  tone-cyan: 'hsl(199 85% 33%)'
+  tone-indigo: 'hsl(232 62% 48%)'
+  danger: 'hsl(4 74% 52%)'
+  background-dark: 'hsl(0 0% 8%)'
+  foreground-dark: 'hsl(0 0% 96%)'
+  card-dark: 'hsl(0 0% 11%)'
+  border-dark: 'hsl(0 0% 18%)'
+typography:
+  body:
+    fontFamily: 'ui-sans-serif, system-ui, sans-serif'
+    fontSize: '1.0667rem'
+    lineHeight: 1.6
+  mono:
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace'
+    fontSize: '0.8667rem'
+  heading:
+    fontFamily: 'ui-sans-serif, system-ui, sans-serif'
+    fontSize: '1.6rem'
+    fontWeight: 600
+    lineHeight: 1.4
+  caption:
+    fontFamily: 'ui-sans-serif, system-ui, sans-serif'
+    fontSize: '0.8rem'
+    lineHeight: 1.5
+rounded:
+  chip: '6px'
+  control: '8px'
+  card: '12px'
+  panel: '14px'
+  modal: '16px'
+  pill: '999px'
+spacing:
+  card-content: '8px'
+  card-section: '12px'
+  card: '16px'
+  panel: '24px'
+components:
+  card:
+    backgroundColor: '{colors.card}'
+    borderColor: '{colors.border}'
+    rounded: '{rounded.card}'
+    padding: '16px'
+  modal:
+    backgroundColor: '{colors.card}'
+    rounded: '{rounded.modal}'
+    maxHeight: 'calc(100vh - 96px)'
+  list-row:
+    borderTopColor: '{colors.border}'
+    padding: '12px 16px'
+---
+
+# 视觉世界
+
+象外是研发工作者每天开着的桌面工具，不是一次性访问的页面。设计据此取舍：**信息密度可以高，层级必须清楚**；表达让位于扫读效率，品牌落在细节的精确度上，而不是装饰。
+
+界面是无彩底 + 单点着色：整屏用中性灰阶承载结构，颜色只在**需要一眼答出的那一处**出现（当前在用的模型、运行中的状态、需要判断的节点）。九档 `tone-*` 是语义色板，不是调色盘——同一个语义在任何界面里用同一档。
+
+## 色彩
+
+底色三层：`background`（窗口底）→ `card`（内容面）→ `muted`（内嵌容器）。亮暗两套通过同名 token 覆盖，组件一律写 `hsl(var(--token))`，**不写颜色字面量**——这条由 `topos/no-presentation-assertion` 与代码审查共同守着。
+
+`tone-*` 九档各有固定语义：blue 表示进行中、green 表示成功或当前生效、amber 表示需要注意但不是错误、rose 与 `danger` 表示失败或不可逆操作。**危险色不常驻**：删除类操作平时与同伴同权重，指向时才变红，真正的闸在点击后的确认。
+
+## 排版
+
+单一无衬线家族（系统 UI 栈），等宽只用于标识符、路径、模型 ID 这类需要逐字符辨认的内容——**不作为"技术感"的装饰**。
+
+字号是一条 9 档的比例尺（`--fs-2xs` 到 `--fs-3xl`），相邻两档差距足够看出层级又不跳跃。正文行高 1.6，标题 1.4。
+
+## 间距与圆角
+
+间距按容器层级取值：内容间 8px、区块间 12px、卡片内 16px、面板 24px。圆角同样按层级递增：芯片 6px → 控件 8px → 卡片 12px → 面板 14px → 弹窗 16px，胶囊形只给小控件。
+
+**卡片不嵌套。** 一层边界表达一层归属；同一族的东西用分隔线排成行，边界交给外层那一张卡。嵌套的两圈描边会让两套边界争同一段注意力，而真实层级只有一层。
+
+## 高度与阴影
+
+`shadow-sm/md/lg` 三档都带偏移与柔和模糊，颜色从 `foreground` 派生，因此在暗色下自动成立。**一个元素只声明一次高度**：边框或阴影，不叠加——1px 边框套在宽柔阴影下是"幽灵卡"。
+
+## 弹窗
+
+弹窗**内部滚动，整体不滚**：高度不超过视口（上下各留气口，矮屏收窄），标题与操作条钉住，中间内容区是唯一滚动区。滚到中段时用滚动阴影提示"哪一边还有内容"，而不是常驻分隔线——后者只说"这里有一层"，说不出还有多少。
+
+规则住在 `src/antd-modal.css`，全局生效，不由各个弹窗自行声明。
+
+## 动效
+
+统一 `160ms ease`。动效用来说明状态变化（展开、切换、进入），不用来证明界面在动。尊重 `prefers-reduced-motion`。
+
+## 无障碍
+
+键盘可达、焦点可见、对比度达标、支持文字缩放。**状态不能只靠颜色表达**——运行中、成功、失败在颜色之外必须有文字或形状的区分。图标按钮一律带 `aria-label`。
+
+## 边界
+
+- 不用 emoji 或 Unicode 字形代替图标；图标来自 lucide，统一描边与尺寸。
+- 不用渐变文字、装饰性玻璃拟态、霓虹或游戏化元素。
+- 不在主导航添加头像、用户名或账户菜单——产品没有账户体系。
+- 面向用户的文字不出现内部标识（`team` / `work` / `subagent`），细则见 `rules/user-facing-copy.md`。
