@@ -10,8 +10,9 @@ const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   launchpad: '新建任务',
   workspaces: '工作区',
   library: '资料库',
+  'expert-skills': '专家与技能',
   connectors: '插件',
-  workflows: '工作流',
+  workflows: '专家与技能',
   automation: '定时任务',
 };
 

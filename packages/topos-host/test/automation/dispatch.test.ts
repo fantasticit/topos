@@ -93,6 +93,26 @@ describe('交付', () => {
     );
   });
 
+  it('通知目标失效时仍执行任务，并持久保留待处理通知', async () => {
+    let started = 0;
+    await withHost(
+      async (host) => {
+        await openWorkspace(host, 'w1');
+        await provisionModel(host);
+        await createAutomationDispatch(host)(taskOf({ deliveryTarget: 'missing-binding' }), WINDOW);
+        expect(started).toBe(1);
+        expect(
+          await host.process.docs.list(`users/${host.userId}/connectors/results`),
+        ).toHaveLength(1);
+      },
+      {
+        driver: async () => {
+          started += 1;
+        },
+      },
+    );
+  });
+
   /**
    * 界面上那个「专家」选择器**今天刚被修好**（此前它塌成一条细线根本选不中，
    * 所以没人发现选了也没用）。选得中之后，配了专家的任务若仍以默认 agent 跑，

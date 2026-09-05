@@ -64,6 +64,8 @@ export interface MessageAttachment {
 
 export interface UserMessageEvent extends SessionEventBase {
   readonly type: 'user.message';
+  /** 外部输入的稳定幂等标识；同一来源重放时保持不变。 */
+  readonly inputId?: string;
   readonly text: string;
   readonly attachments?: readonly MessageAttachment[];
   /**

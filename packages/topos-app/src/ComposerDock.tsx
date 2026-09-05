@@ -193,7 +193,10 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         {...(() => {
           // `exactOptionalPropertyTypes` 下可选属性不收显式 `undefined`：
           // 没有待答请求时**不传这个键**，而不是传一个 undefined。
-          const pending = headRequest(props.current?.pendingRequests ?? []);
+          const pending =
+            props.current?.sessionId.startsWith('connector-') === true
+              ? undefined
+              : headRequest(props.current?.pendingRequests ?? []);
           return pending === undefined ? {} : { pending };
         })()}
         onAnswer={props.onAnswer}

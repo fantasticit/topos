@@ -16,7 +16,7 @@ import { groupedModelOptions, isListedModelCompatible } from './model-compatibil
  * "同进程 vs 独立进程"。沙箱那一路整条退役之后（「只有一种插件」），两组同进程、
  * 同信任级——那一条连同"信任级不同"一起失效。**幸存下来的这两条各自单独就够**：
  *
- *  1. **那两下不是同一种动作。** 这里拨一下是一档**可逆**的偏好：下次运行生效
+ *  1. **那两下不是同一种动作。** 这里拨一下是一档**可逆**的偏好：一般在下次运行生效
  *     （本轮的工具表与团章在 `createAgent` 那一刻就定死了，中途热插会让
  *     「模型可见即已记录」当场断掉——与 `teamAdmin.select` 那条既有裁决同源），
  *     拨错了拨回来就是。那边点一下是一次**不可逆**的授信：当场 `import`，
@@ -61,7 +61,7 @@ export function CapabilityPane(props: {
           内置插件
         </span>
         <span className={styles.groupHint}>
-          随 {BRAND_NAME} 一同发布，缺省全部启用；更改在下一次运行时生效
+          随 {BRAND_NAME} 一同发布，缺省全部启用；多数更改在下一次运行时生效
         </span>
       </header>
       <div className={styles.grid}>
@@ -94,6 +94,7 @@ function CapabilityCard(props: {
       data-capability={block.id}
       data-capability-package={block.packageName}
       data-capability-enabled={String(block.enabled)}
+      data-capability-effect={capabilityEffectOf(block.id)}
       {...(block.pinned === undefined ? {} : { 'data-capability-pinned': 'true' })}
       {...(block.lockedBy === undefined ? {} : { 'data-capability-locked-by': block.lockedBy })}
       {...(block.blockedBy === undefined ? {} : { 'data-capability-blocked-by': block.blockedBy })}
@@ -187,7 +188,14 @@ function CapabilityReason(props: { block: CapabilityRow }) {
       </p>
     );
   }
+  if (capabilityEffectOf(block.id) === 'immediate') {
+    return <p className={styles.summary}>更改立即生效；停用时保留已有连接与投递记录。</p>;
+  }
   return <p className={styles.summary}>更改将在下一次运行时生效，本轮的装配不会中途改变。</p>;
+}
+
+function capabilityEffectOf(id: string): 'immediate' | 'next-run' {
+  return id === 'connectors' ? 'immediate' : 'next-run';
 }
 
 /**

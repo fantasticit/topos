@@ -153,6 +153,7 @@ export function TranscriptPane(props: {
   );
   const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
   const outcomes = props.session?.requestOutcomes ?? {};
+  const connectorSession = props.session?.sessionId.startsWith('connector-') === true;
   return (
     <section
       data-view="transcript"
@@ -186,6 +187,7 @@ export function TranscriptPane(props: {
                 phase={index === blocks.length - 1 ? phase : SETTLED}
                 pendingIds={pendingIds}
                 outcomes={outcomes}
+                hidePendingRequests={connectorSession}
                 board={props.board ?? emptyBoard()}
                 {...(historicalDurationMs === undefined ? {} : { historicalDurationMs })}
                 {...(historicalFinishedAt === undefined ? {} : { historicalFinishedAt })}
@@ -341,6 +343,7 @@ function AssistantTurn(props: {
   phase: UiSession['phase'];
   pendingIds: readonly string[];
   outcomes: UiSession['requestOutcomes'];
+  hidePendingRequests: boolean;
   board: TeamBoardData;
   onOpenLibrary?: (() => void) | undefined;
   onOpenArtifact?: ((id: string) => void) | undefined;
@@ -382,6 +385,7 @@ function AssistantTurn(props: {
         {assistantSurface(props.rows, {
           pendingIds: props.pendingIds,
           outcomes: props.outcomes ?? {},
+          hidePendingRequests: props.hidePendingRequests,
           board: props.board,
           ...(props.onOpenLibrary === undefined ? {} : { onOpenLibrary: props.onOpenLibrary }),
           ...(props.onOpenArtifact === undefined ? {} : { onOpenArtifact: props.onOpenArtifact }),
@@ -456,6 +460,7 @@ function assistantSurface(
   view: {
     pendingIds: readonly string[];
     outcomes: NonNullable<UiSession['requestOutcomes']>;
+    hidePendingRequests: boolean;
     board: TeamBoardData;
     onOpenLibrary?: (() => void) | undefined;
     onOpenArtifact?: ((id: string) => void) | undefined;
@@ -470,7 +475,10 @@ function assistantSurface(
    * 挂在它上面的审批会被判成有落点、随后连同宿主一起消失。
    */
   const dispatched = dispatchToolIds(rows);
-  const kept = rows.filter((row) => !dispatched.has(row.id));
+  const hiddenRequests = view.hidePendingRequests ? new Set(view.pendingIds) : new Set<string>();
+  const kept = rows.filter(
+    (row) => !dispatched.has(row.id) && !(row.kind === 'request' && hiddenRequests.has(row.id)),
+  );
   const nested = nestedRequestIds(kept);
   const requests = kept.filter((row) => row.kind === 'request');
   const nodes: ReactNode[] = [];

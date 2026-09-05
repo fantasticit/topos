@@ -87,7 +87,7 @@ function hostWithDesigner(): FakeHost {
 describe('专家与专家团接到了宿主上', () => {
   it('起手就问 summon.list——不问的话目录页永远是空的', async () => {
     const host = hostWithDesigner();
-    render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
+    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
 
     await waitUntil(() => host.calls.some((one) => one.method === 'summon.list'));
 
@@ -97,7 +97,7 @@ describe('专家与专家团接到了宿主上', () => {
   it('宿主报上来的那位真出现在插件页里——取回来了不等于摆上去了', async () => {
     const user = userEvent.setup();
     const host = hostWithDesigner();
-    render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
+    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
 
     await openExpertsTab(user);
     await waitUntil(() => document.querySelector('[data-summon-card="ui-designer"]') !== null);
@@ -118,7 +118,7 @@ describe('专家与专家团接到了宿主上', () => {
     render(
       <App
         bridge={host}
-        initial={{ ...initialState(), route: 'connectors', currentSessionId: 's1' }}
+        initial={{ ...initialState(), route: 'expert-skills', currentSessionId: 's1' }}
       />,
     );
     await openExpertsTab(user);

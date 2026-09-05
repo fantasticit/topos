@@ -53,6 +53,7 @@ const KERNEL = {
         ui: [],
         prompts: [],
         commands: [],
+        connectors: [],
       },
     },
   ],

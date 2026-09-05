@@ -1,3 +1,5 @@
+import { ConnectorDeliveryField } from './ConnectorDeliveryField.js';
+import type { ConnectorPort } from './connector-commands.js';
 import { Button, Input, Radio, Select, Switch } from 'antd';
 import { useState } from 'react';
 import { Bot, Puzzle } from 'lucide-react';
@@ -61,6 +63,7 @@ import styles from './automation-editor.module.css';
  * - **推送到某个第三方应用**：那是别家的品牌，本仓不写。
  */
 export function AutomationEditor(props: {
+  connectors?: ConnectorPort | undefined;
   value: AutomationDraft;
   workspaces: readonly ListedWorkspace[];
   models: readonly ListedModel[];
@@ -171,6 +174,12 @@ export function AutomationEditor(props: {
         </AutomationField>
 
         <AssetRow {...props} patch={patch} />
+        <ConnectorDeliveryField
+          port={props.connectors}
+          workspaceId={value.workspaceId}
+          value={value.deliveryTarget}
+          onChange={(deliveryTarget) => patch({ deliveryTarget })}
+        />
         <ApprovedModeField value={value} issue={issueOf('approvedMode')} patch={patch} />
       </AutomationSection>
       <AutomationSection

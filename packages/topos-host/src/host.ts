@@ -1,3 +1,4 @@
+import { submitUserInput } from './input-idempotency.js';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -878,15 +879,18 @@ export class ToposHost {
     modelProfileId?: string,
     /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不传**。 */
     preapproval?: UnattendedPreapproval,
+    inputId?: string,
   ): Promise<HostSession> {
     /*
      * **身份与时刻在这里生成，而且只在这里**（`resumeQueued` 拿到的是已经有身份的那一份，
      * 不许重造）。这是全仓唯一构造 `QueuedInput` 的地方——automation 与控制面都走 `submit`。
      */
-    return this.dispatchInput(
+    await this.adoptIfOnDisk(sessionId);
+    return submitUserInput(
+      this,
       sessionId,
-      { id: randomUUID(), at: Date.now(), text, sandboxMode, modelProfileId, preapproval },
-      false,
+      { text, sandboxMode, modelProfileId, preapproval, inputId },
+      (input) => this.dispatchInput(sessionId, input, false),
     );
   }
 
@@ -937,6 +941,7 @@ export class ToposHost {
       await this.driver(this, {
         sessionId,
         text: input.text,
+        ...(input.inputId === undefined ? {} : { inputId: input.inputId }),
         at: input.at,
         sandboxMode: input.sandboxMode,
         ...(input.modelProfileId === undefined ? {} : { modelProfileId: input.modelProfileId }),

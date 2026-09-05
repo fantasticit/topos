@@ -458,6 +458,9 @@ export function asAutomationTaskFields(value: unknown): AutomationTaskFields | n
     effectiveRange: asEffectiveRange(raw.effectiveRange),
     trigger,
     ...(modelProfileId === '' ? {} : { modelProfileId }),
+    ...(stringOf(raw.deliveryTarget) === ''
+      ? {}
+      : { deliveryTarget: stringOf(raw.deliveryTarget) }),
     ...(summon === undefined ? {} : { summon }),
   };
 }

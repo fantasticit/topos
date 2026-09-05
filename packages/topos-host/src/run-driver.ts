@@ -1,3 +1,4 @@
+import { connectorTools } from './connectors/tools.js';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
@@ -560,7 +561,16 @@ function startPreparedAgent(
 ): void {
   let failure: string | undefined;
   void agent
-    .start({ input: [{ type: 'user.message', text: submit.text, at: submit.at }] })
+    .start({
+      input: [
+        {
+          type: 'user.message',
+          text: submit.text,
+          at: submit.at,
+          ...(submit.inputId === undefined ? {} : { inputId: submit.inputId }),
+        },
+      ],
+    })
     .catch((error: unknown) => {
       failure = error instanceof Error ? error.message : String(error);
       // 趁 journal 还在发：`finally` 里就把它扔了，那之后编不出帧。
@@ -691,7 +701,10 @@ const startRun: RunDriver = async (host, submit) => {
        */
       ask,
     });
-    const hostTools = extraToolsOf(host, ask, run);
+    const hostTools = [
+      ...extraToolsOf(host, ask, run),
+      ...(await connectorTools(host, workspace.workspaceId, ask, run.signal)),
+    ];
     mcp = await openHostMcpRuntime(
       mcpConfig,
       host.env,

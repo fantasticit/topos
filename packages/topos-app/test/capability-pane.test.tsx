@@ -177,6 +177,26 @@ describe('能力块列表', () => {
     ).toBe('next-run');
   });
 
+  it('连接器标明即时启停，其余能力仍按下一次运行切换', () => {
+    render(
+      <CapabilityPane
+        capabilities={capabilityRowsOf([
+          ...WIRE,
+          {
+            id: 'connectors',
+            packageName: '@topos/plugin-connectors',
+            enabled: true,
+            selfEnabled: true,
+            requires: [],
+          },
+        ])}
+      />,
+    );
+
+    expect(rowOf('connectors')?.getAttribute('data-capability-effect')).toBe('immediate');
+    expect(rowOf('work')?.getAttribute('data-capability-effect')).toBe('next-run');
+  });
+
   it('不给开关的回调时一个开关都不摆——摆了就是邀请一次不会发生的交互', () => {
     render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} />);
 

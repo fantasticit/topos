@@ -38,6 +38,7 @@ function pack(id: string, digest: string): KernelPluginPackage {
         ui: [],
         prompts: [],
         commands: [],
+        connectors: [],
       },
     },
     root,
@@ -79,6 +80,7 @@ function recordFor(id: string, digest: string): PluginTrustRecord {
       ui: [],
       prompts: [],
       commands: [],
+      connectors: [],
     },
   };
 }
@@ -202,6 +204,7 @@ describe('授信门禁：没批过就一个字节都不加载', () => {
         ui: [],
         prompts: [],
         commands: [],
+        connectors: [],
       },
       approvedDigest: 'sha256:OLD',
     });
@@ -224,6 +227,7 @@ describe('授信门禁：没批过就一个字节都不加载', () => {
           ui: [],
           prompts: [],
           commands: [],
+          connectors: [],
         },
       },
     ]);
@@ -395,6 +399,7 @@ describe('对账：它实际注册的与它声明的对不上就出声', () => {
           ui: [],
           prompts: [],
           commands: [],
+          connectors: [],
         },
       },
     };

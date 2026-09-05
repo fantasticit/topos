@@ -230,7 +230,7 @@ export function KernelPluginPane(props: {
   );
 }
 
-/** 七张注册表在卡片上的中文名。**顺序即念给用户听的顺序**，与命令行那张卡一致。 */
+/** 八张注册表在卡片上的中文名。**顺序即念给用户听的顺序**，与命令行那张卡一致。 */
 /*
  * **写成映射类型，漏一档当场编译不过。**
  *
@@ -254,6 +254,7 @@ const REGISTER_LABELS: Readonly<Record<keyof KernelPluginRegisters, string>> = {
   ui: '界面代码',
   prompts: '提示词',
   commands: '命令',
+  connectors: '消息连接器',
 };
 
 /** 卡片上到底念了哪几档。**对账用例数它**，不去正则那段渲染结果。 */

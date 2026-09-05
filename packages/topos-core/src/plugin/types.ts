@@ -122,6 +122,11 @@ export interface KernelPluginRegistrations {
    * 带斜杠会让"卡片上念的"与"实际匹配的"变成两份写法，漂移方向永远是更松。
    */
   readonly commands: readonly string[];
+  /**
+   * 消息连接器提供方标识。实现由宿主的连接器运行时接收；core 只负责把声明纳入
+   * 授信清单，避免插件获得收发外部消息的能力而确认卡片没有说明。
+   */
+  readonly connectors: readonly string[];
 }
 
 /**

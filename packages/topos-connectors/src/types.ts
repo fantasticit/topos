@@ -1,0 +1,152 @@
+import type { InboundMessage } from './inbox.js';
+
+export interface ConnectorDefinition {
+  id: string;
+  name: string;
+  description: string;
+  auth: 'qr' | 'credentials';
+  /** 由提供方随插件交付，桌面端只将受支持的图片 data URI 用作装饰图标。 */
+  icon?: string;
+  /** 认证界面的字段与说明，新增渠道不需要修改桌面端组件。 */
+  setup?: {
+    title: string;
+    instructions: string;
+    credentialFields: readonly {
+      key: string;
+      label: string;
+      secret: boolean;
+      required: boolean;
+      help?: string;
+    }[];
+    verificationCodeLabel?: string;
+    senderMode: 'authenticated-account' | 'allowlist';
+  };
+  capabilities: {
+    receiveTasks: boolean;
+    reply: boolean;
+    sendProactive: 'supported' | 'conditional' | 'unsupported';
+    groups: boolean;
+  };
+}
+export interface Connection {
+  account?: string;
+  id: string;
+  provider: string;
+  name: string;
+  revision: number;
+  workspaceId: string;
+  modelProfileId?: string;
+  receive: boolean;
+  receiveAfter?: number;
+  send: boolean;
+  allowedSenders: string[];
+  allowedGroups: string[];
+  sandboxMode: 'read-only' | 'workspace-write';
+  health: 'ready' | 'offline' | 'auth-required' | 'configuration-required';
+}
+export type Credential = Record<string, string>;
+export interface AuthState {
+  id: string;
+  provider: string;
+  status:
+    | 'waiting'
+    | 'scanned'
+    | 'confirmed'
+    | 'expired'
+    | 'cancelled'
+    | 'failed'
+    | 'verification-required';
+  expiresAt: number;
+  qr?: string;
+  account?: string;
+}
+export interface AuthSession {
+  state: AuthState;
+  poll(
+    signal: AbortSignal,
+    code?: string,
+  ): Promise<{ status: AuthState['status']; credential?: Credential; account?: string }>;
+  close(): void;
+}
+export interface SendTarget {
+  conversation: string;
+  sender: string;
+  group: boolean;
+}
+export interface ConnectorAdapter {
+  definition: ConnectorDefinition;
+  textLimit: number;
+  authorize(id: string, credential: Credential, signal: AbortSignal): Promise<AuthSession>;
+  receive(
+    credential: Credential,
+    cursor: string,
+    signal: AbortSignal,
+  ): Promise<{ messages: InboundMessage[]; cursor: string }>;
+  send(
+    credential: Credential,
+    target: SendTarget,
+    text: string,
+    context: string | undefined,
+    signal: AbortSignal,
+  ): Promise<void>;
+  close?(credential: Credential): void;
+}
+export interface InboxItem {
+  id: string;
+  connectionId: string;
+  message: InboundMessage;
+  bindingId: string;
+  /** 这条消息是新任务，还是对当前连接器提问的答复。缺省为 task，兼容已有存量。 */
+  purpose?: 'task' | 'answer';
+  /** purpose=answer 时固定它所回答的请求，迟到回复不得滑到后续问题。 */
+  answerRequestId?: string;
+  state: 'pending' | 'running' | 'completed' | 'failed';
+}
+export interface Binding extends SendTarget {
+  id: string;
+  connectionId: string;
+  workspaceId: string;
+  sessionId: string;
+}
+export type DeliveryState =
+  | 'pending'
+  | 'sending'
+  | 'accepted'
+  | 'uncertain'
+  | 'failed'
+  | 'waiting-user'
+  | 'cancelled'
+  | 'paused';
+export interface Delivery {
+  id: string;
+  connectionId: string;
+  bindingId: string;
+  text: string;
+  parts: string[];
+  acceptedParts: number;
+  attempts: number;
+  nextAttemptAt: number;
+  state: DeliveryState;
+  createdAt: number;
+}
+export interface ConnectorState {
+  version: 1;
+  connections: Connection[];
+  bindings: Binding[];
+  inbox: InboxItem[];
+  deliveries: Delivery[];
+  cursors: Record<string, string>;
+}
+export interface ConnectorStore {
+  read(): Promise<ConnectorState>;
+  update<T>(change: (state: ConnectorState) => T): Promise<T>;
+  readSecret(key: string): Promise<Credential | undefined>;
+  writeSecret(key: string, value: Credential | undefined): Promise<void>;
+}
+export interface TaskDispatch {
+  (connection: Connection, binding: Binding, item: InboxItem): Promise<string>;
+  /** 同一会话当前正等待连接器一侧回答的请求标识。 */
+  pendingAnswerId?(binding: Binding): string | undefined;
+  /** 消费一条已被持久化为答复的消息；它不得再启动新的模型运行。 */
+  answer?(connection: Connection, binding: Binding, item: InboxItem): Promise<void>;
+}

@@ -48,6 +48,9 @@ const TITLES: Readonly<Record<NotifyKind, string>> = {
 
 /** 会话在这一刻属于哪一档；`undefined` 表示这一档不值得通知。 */
 function kindOf(session: UiSession): NotifyKind | undefined {
+  if (session.sessionId.startsWith('connector-') && session.phase === 'needs-input') {
+    return undefined;
+  }
   if (session.phase === 'needs-input') {
     return 'needs-input';
   }

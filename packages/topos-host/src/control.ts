@@ -1,3 +1,4 @@
+import { handleConnector, CONNECTOR_METHODS } from './connectors/rpc.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
 
@@ -309,6 +310,7 @@ const METHODS: Record<string, MethodHandler> = {
   ...bindMethods(MEMORY_METHODS, handleMemory),
   // MCP 配置与 CLI 共读用户级 config.json；列表和回执始终经过秘密脱敏。
   ...bindMethods(MCP_METHODS, handleMcp),
+  ...bindMethods(CONNECTOR_METHODS, handleConnector),
   /*
    * 可观测性四件套（`topos-observability` §8）。
    *

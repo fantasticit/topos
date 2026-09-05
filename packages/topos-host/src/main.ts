@@ -1,3 +1,4 @@
+import { startConnectorServices } from './connectors/wiring.js';
 import path, { resolve } from 'node:path';
 
 import { readBootstrap, type BootstrapDeps } from '@topos/core';
@@ -470,6 +471,13 @@ function automationEnabledProbe(host: ToposHost, stderr: StderrLike): () => Prom
   };
 }
 
+async function connectorsEnabledAtStart(host: ToposHost, stderr: StderrLike): Promise<boolean> {
+  const disabled = await readDisabledCapabilities(host.process.docs, (line) => {
+    stderr.write(line);
+  });
+  return capabilityEnabledSet({ env: host.env, disabled }).has('connectors');
+}
+
 /** 装配到一半出岔子时要倒着做的那些。 */
 type UnwindStep = () => void | Promise<void>;
 
@@ -655,6 +663,11 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * **起在探针之后**：探针读的是心跳文件，而循环要往那份记录里推进
    * `lastScheduledEpochMs`。顺序反过来不会出错，但读起来像是探针依赖循环，而事实相反。
    */
+  const stopConnectors = await startConnectorServices(
+    host,
+    await connectorsEnabledAtStart(host, stderr),
+  );
+  unwind.push(stopConnectors);
   const automation = automationStoreFor(host);
   /*
    * **运行结局的回写。**
@@ -755,6 +768,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
        */
       loop.stop();
       await loop.quiesce();
+      await stopConnectors();
       /*
        * **封账排在关监听之前。**
        *

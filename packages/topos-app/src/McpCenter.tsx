@@ -53,12 +53,20 @@ export class McpTestCoordinator {
   }
 }
 
-export function McpCenter(props: { readonly port: McpPort }) {
+export function McpCenter(props: {
+  readonly port: McpPort;
+  readonly addRequest?: number | undefined;
+}) {
   const [servers, setServers] = useState<readonly McpServerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [view, setView] = useState<McpView>({ kind: 'list' });
+  useEffect(() => {
+    if ((props.addRequest ?? 0) > 0) {
+      setView({ kind: 'editor', state: emptyMcpEditor() });
+    }
+  }, [props.addRequest]);
   const [tests, setTests] = useState<Readonly<Record<string, McpTestResult>>>({});
   const errorRef = useRef<HTMLDivElement>(null);
   const loadRequestRef = useRef(0);

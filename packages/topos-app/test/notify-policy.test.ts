@@ -65,6 +65,12 @@ describe('该发的', () => {
 });
 
 describe('不该发的', () => {
+  it('连接器会话等待答复时不弹桌面确认通知', () => {
+    expect(
+      fire([session('connector-b1', 'running')], [session('connector-b1', 'needs-input')]),
+    ).toEqual([]);
+  });
+
   it('窗口在前台时一条都不发——用户已经看见了', () => {
     expect(fire([session('s1', 'running')], [session('s1', 'needs-input')], true)).toEqual([]);
   });

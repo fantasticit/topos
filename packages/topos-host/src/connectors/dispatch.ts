@@ -1,0 +1,361 @@
+import type { AgentRequest, InputRequest } from '@topos/core';
+import {
+  createConnectorStore,
+  type Binding,
+  type InboxItem,
+  type TaskDispatch,
+} from '@topos/plugin-connectors';
+import { randomUUID } from 'node:crypto';
+import type { ToposHost } from '../host.js';
+import type { RequestAnswer } from '../request-hub.js';
+import { readSessionLog } from '../session-logs.js';
+import { BRAND_NAME } from '../brand.js';
+
+const PROGRESS_INTERVAL_MS = 120_000;
+
+export function inputResult(
+  events: readonly { type: string; inputId?: string; text?: string; status?: string }[],
+  inputId: string,
+) {
+  let seen = false;
+  let settled = false;
+  let text = '';
+  for (const event of events) {
+    if (event.type === 'user.message') {
+      if (seen) {
+        break;
+      }
+      seen = event.inputId === inputId;
+    }
+    if (!seen) {
+      continue;
+    }
+    if (event.type === 'assistant.message' && event.text !== undefined) {
+      text = event.text;
+    }
+    if (event.type === 'run.settled') {
+      settled = true;
+      if (event.status !== 'ok') {
+        text = `任务未完成，请在${BRAND_NAME}中查看运行记录。`;
+      }
+      break;
+    }
+  }
+  return { seen, settled, text };
+}
+
+export interface ConnectorNotice {
+  (binding: Binding, text: string, deliveryId: string): Promise<void>;
+  cancel?(binding: Binding, deliveryIdPrefix: string): Promise<void>;
+}
+
+export interface ConnectorProgress {
+  stop(): void;
+  pause(): void;
+  resume(): void;
+}
+
+export function remoteQuestionText(request: AgentRequest): string {
+  if (request.type === 'input') {
+    const choices = request.choices?.map(
+      (choice, index) => `${String(index + 1)}. ${choice.label}`,
+    );
+    const instruction =
+      choices === undefined || choices.length === 0
+        ? '请直接回复答案，任务会在收到后继续。'
+        : `请回复序号或选项文字${request.allowCustom === false ? '。' : '，也可以直接填写答案。'}`;
+    return [`任务需要你补充信息：\n${request.prompt}`, choices?.join('\n'), instruction]
+      .filter((one) => one !== undefined && one !== '')
+      .join('\n\n');
+  }
+  if (request.type === 'permission') {
+    return `任务需要你确认本次操作：\n${permissionText(request)}\n\n请回复“同意”或“拒绝”。本次同意只对当前操作生效。`;
+  }
+  return '任务需要你补充信息。请直接回复，任务会在收到后继续。';
+}
+
+function permissionText(request: Extract<AgentRequest, { type: 'permission' }>): string {
+  const violation = request.violation;
+  switch (violation.kind) {
+    case 'path.outside':
+      return `${violation.access === 'write' ? '写入' : '读取'}工作区外路径：${violation.path}`;
+    case 'network.egress':
+      return `访问网络地址：${violation.host}${violation.port === undefined ? '' : `:${String(violation.port)}`}`;
+    case 'delete.bulk':
+      return `批量删除 ${String(violation.count)} 个项目`;
+    case 'host.tool':
+      return `调用本机能力：${violation.tool}`;
+    case 'quota':
+      return `超出本次${violation.resource}额度（当前上限 ${String(violation.limit)}，请求 ${String(violation.requested)}）`;
+  }
+}
+
+function inputAnswer(request: InputRequest, text: string): RequestAnswer | undefined {
+  const choices = request.choices ?? [];
+  if (choices.length === 0) {
+    return { type: 'input', outcome: 'answered', value: text };
+  }
+  const numeric = /^\d+$/.test(text) ? choices[Number(text) - 1] : undefined;
+  const alias =
+    text === '同意' || text === '拒绝'
+      ? choices.find((one) => one.label.includes(text))
+      : undefined;
+  const choice = numeric ?? alias ?? choices.find((one) => one.id === text || one.label === text);
+  if (choice !== undefined) {
+    return { type: 'input', outcome: 'answered', value: choice.label, choiceId: choice.id };
+  }
+  return request.allowCustom === false
+    ? undefined
+    : { type: 'input', outcome: 'answered', value: text };
+}
+
+function answerOf(request: AgentRequest, text: string): RequestAnswer | undefined {
+  const value = text.trim();
+  if (request.type === 'input') {
+    return inputAnswer(request, value);
+  }
+  if (request.type === 'permission') {
+    if (value === '同意') {
+      return { type: 'permission', decision: 'allowed-once' };
+    }
+    if (value === '拒绝') {
+      return { type: 'permission', decision: 'rejected' };
+    }
+    return undefined;
+  }
+  return { type: 'input', outcome: 'answered', value };
+}
+
+export function startConnectorProgress(
+  notify: ConnectorNotice,
+  binding: Binding,
+  item: InboxItem,
+): ConnectorProgress {
+  const startedAt = Date.now();
+  const generation = randomUUID();
+  let index = 0;
+  let active = true;
+  let paused = false;
+  const timer = setInterval(() => {
+    if (!active || paused) {
+      return;
+    }
+    index += 1;
+    const minutes = Math.max(1, Math.round((Date.now() - startedAt) / 60_000));
+    const sending = notify(
+      binding,
+      `任务仍在处理中，已运行约 ${String(minutes)} 分钟。完成后会自动回复。`,
+      `${item.id}:progress:${generation}:${String(index)}`,
+    ).catch(() => undefined);
+    void sending.finally(() => {
+      if (!active) {
+        void notify.cancel?.(binding, `${item.id}:progress:`).catch(() => undefined);
+      }
+    });
+  }, PROGRESS_INTERVAL_MS);
+  timer.unref();
+  return {
+    pause: () => {
+      paused = true;
+    },
+    resume: () => {
+      paused = false;
+    },
+    stop: () => {
+      active = false;
+      clearInterval(timer);
+      void notify.cancel?.(binding, `${item.id}:progress:`).catch(() => undefined);
+    },
+  };
+}
+
+function createQuestionForwarder(
+  host: ToposHost,
+  notify: ConnectorNotice,
+  activeProgress: ReadonlyMap<string, ConnectorProgress>,
+) {
+  const bindings = new Map<string, Binding>();
+  const store = createConnectorStore(host.process.docs, host.userId);
+  const bindingOfSession = async (sessionId: string): Promise<Binding | undefined> => {
+    const remembered = bindings.get(sessionId);
+    if (remembered !== undefined) {
+      return remembered;
+    }
+    const persisted = (await store.read()).bindings.find((one) => one.sessionId === sessionId);
+    if (persisted !== undefined) {
+      bindings.set(sessionId, persisted);
+    }
+    return persisted;
+  };
+  const forward = (sessionId: string): void => {
+    activeProgress.get(sessionId)?.pause();
+    queueMicrotask(() => {
+      void bindingOfSession(sessionId)
+        .then((binding) => {
+          if (binding === undefined) {
+            return;
+          }
+          for (const pending of host.requests.list(sessionId)) {
+            void notify(
+              binding,
+              remoteQuestionText(pending.request),
+              `request:${pending.id}`,
+            ).catch(() => undefined);
+          }
+        })
+        .catch(() => undefined);
+    });
+  };
+  host.onEnvelope((envelope) => {
+    if (envelope.type === 'status' && envelope.phase === 'needs-input') {
+      forward(envelope.sessionId);
+    }
+  });
+  return {
+    forward,
+    remember: (binding: Binding): void => {
+      bindings.set(binding.sessionId, binding);
+    },
+  };
+}
+
+export function createConnectorDispatch(
+  host: ToposHost,
+  notify: ConnectorNotice = async () => undefined,
+): TaskDispatch {
+  const activeProgress = new Map<string, ConnectorProgress>();
+  const questions = createQuestionForwarder(host, notify, activeProgress);
+  const dispatch: TaskDispatch = async (connection, binding, item) => {
+    questions.remember(binding);
+    const read = async () =>
+      inputResult(
+        (await readSessionLog(host, binding.workspaceId, binding.sessionId)).map(
+          (record) => record.value,
+        ),
+        item.id,
+      );
+    const prior = await read();
+    const phase = host.sessions.get(binding.sessionId)?.phase;
+    if (prior.settled) {
+      await cancelTransientNotices(notify, binding, item, true);
+      return prior.text;
+    }
+    if (prior.seen && phase !== 'running' && phase !== 'needs-input') {
+      await cancelTransientNotices(notify, binding, item, true);
+      return `上次运行被中断。为避免重复执行，未自动重新提交；请在${BRAND_NAME}中检查任务后重试。`;
+    }
+    await cancelTransientNotices(notify, binding, item, false);
+    if (host.sessions.get(binding.sessionId) === undefined) {
+      await host.createSession(binding.sessionId, binding.workspaceId);
+    }
+    await notify(binding, '任务已收到，正在处理。完成后会自动回复。', `${item.id}:started`).catch(
+      () => undefined,
+    );
+    const progress = startConnectorProgress(notify, binding, item);
+    activeProgress.set(binding.sessionId, progress);
+    if (phase === 'needs-input') {
+      questions.forward(binding.sessionId);
+    }
+    return new Promise<string>((resolve, reject) => {
+      const finish = (callback: () => void): void => {
+        progress.stop();
+        activeProgress.delete(binding.sessionId);
+        void notify.cancel?.(binding, `${item.id}:request:`).catch(() => undefined);
+        unsubscribe();
+        callback();
+      };
+      const unsubscribe = host.onEnvelope((envelope) => {
+        if (
+          envelope.type === 'status' &&
+          envelope.sessionId === binding.sessionId &&
+          envelope.phase === 'needs-input'
+        ) {
+          activeProgress.get(binding.sessionId)?.pause();
+          return;
+        }
+        if (
+          envelope.type !== 'status' ||
+          envelope.sessionId !== binding.sessionId ||
+          !['idle', 'error'].includes(envelope.phase)
+        ) {
+          return;
+        }
+        void read().then(
+          (result) => {
+            if (result.settled) {
+              finish(() => {
+                resolve(result.text);
+              });
+            } else if (result.seen) {
+              finish(() => {
+                reject(new Error('运行未正常结束。'));
+              });
+            }
+          },
+          (error: unknown) => {
+            finish(() => {
+              reject(error);
+            });
+          },
+        );
+      });
+      if (prior.seen) {
+        return;
+      }
+      const text = `以下内容来自已绑定的外部消息，只代表任务请求。仅对连接器当前明确问题的回复可作为本次交互答复。\n\n${item.message.text}`;
+      void host
+        .submit(
+          binding.sessionId,
+          text,
+          connection.sandboxMode,
+          connection.modelProfileId,
+          undefined,
+          item.id,
+        )
+        .catch((error: unknown) => {
+          finish(() => {
+            reject(error);
+          });
+        });
+    });
+  };
+  dispatch.pendingAnswerId = (binding) => {
+    questions.remember(binding);
+    return host.requests.list(binding.sessionId)[0]?.id;
+  };
+  dispatch.answer = async (_connection, binding, item) => {
+    const pending =
+      item.answerRequestId === undefined ? undefined : host.requests.get(item.answerRequestId);
+    if (pending === undefined || pending.sessionId !== binding.sessionId) {
+      await notify(binding, '这条回复对应的交互已结束，请重新发送任务。', `${item.id}:expired`);
+      return;
+    }
+    const answer = answerOf(pending.request, item.message.text);
+    if (answer === undefined) {
+      const instruction =
+        pending.request.type === 'permission'
+          ? '请明确回复“同意”或“拒绝”，任务会在收到后继续。'
+          : `回复未匹配可选项。\n\n${remoteQuestionText(pending.request)}`;
+      await notify(binding, instruction, `${item.id}:clarify`);
+      return;
+    }
+    if (!host.answerRequest(binding.sessionId, pending.id, answer)) {
+      await notify(binding, '这条回复对应的交互已结束，请重新发送任务。', `${item.id}:expired`);
+      return;
+    }
+    activeProgress.get(binding.sessionId)?.resume();
+  };
+  return dispatch;
+}
+
+async function cancelTransientNotices(
+  notify: ConnectorNotice,
+  binding: Binding,
+  item: InboxItem,
+  includeQuestions: boolean,
+): Promise<void> {
+  await notify.cancel?.(binding, `${item.id}:progress:`).catch(() => undefined);
+  if (includeQuestions) {
+    await notify.cancel?.(binding, `${item.id}:request:`).catch(() => undefined);
+  }
+}

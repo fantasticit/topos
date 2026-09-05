@@ -51,6 +51,7 @@ import { useCompactViewport } from './use-compact-viewport.js';
 function automationEditorContextOf(props: ShellProps): AutomationEditorContext {
   return {
     workspaces: props.workspaces,
+    connectors: props.connectors,
     models: props.models,
     /*
      * **只递技能，专家过滤掉。**
@@ -71,7 +72,7 @@ function automationEditorContextOf(props: ShellProps): AutomationEditorContext {
       props.dispatch({ type: 'open-settings' });
     },
     onManageSkills: () => {
-      props.dispatch({ type: 'route', route: 'connectors' });
+      props.dispatch({ type: 'route', route: 'expert-skills' });
     },
   };
 }
@@ -345,8 +346,12 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                         automation={props.automation}
                         editor={automationEditorContextOf(props)}
                       />
-                      {state.route === 'connectors' || state.route === 'workflows' ? (
+                      {state.route === 'connectors' ||
+                      state.route === 'expert-skills' ||
+                      state.route === 'workflows' ? (
                         <ConnectorsPane
+                          key={state.route === 'connectors' ? 'plugins' : 'experts'}
+                          page={state.route === 'connectors' ? 'plugins' : 'experts'}
                           skills={props.skills}
                           experts={props.experts}
                           capabilities={props.capabilities}
@@ -364,6 +369,13 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                            */
                           commandRejections={props.pluginCommands.rejected}
                           {...(props.mcp === undefined ? {} : { mcp: props.mcp })}
+                          connectors={props.connectors}
+                          onConnectorDraft={(text, workspaceId) => {
+                            props.onSelectWorkspace(workspaceId);
+                            dispatch({ type: 'workspace', workspaceId });
+                            props.dispatch({ type: 'compose-prompt', text });
+                            dispatch({ type: 'route', route: 'launchpad' });
+                          }}
                           teams={props.teams}
                           {...(props.summon === undefined ? {} : { summon: props.summon })}
                           {...(props.dormantSkills === undefined

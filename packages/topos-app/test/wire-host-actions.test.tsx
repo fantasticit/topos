@@ -196,7 +196,7 @@ describe('几组能力接到了宿主上', () => {
       'skill.list': [{ name: 'research' }],
       'skill.read': { name: 'research', body: '# 技能' },
     });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
+    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
     await user.click(screen.getByRole('tab', { name: '技能' }));
     await waitUntil(
       () =>
@@ -217,7 +217,7 @@ describe('几组能力接到了宿主上', () => {
       'skill.list': [{ name: 'mapping', origin: 'user', removable: true }],
       'skill.remove': { name: 'mapping', origin: 'user', removed: true },
     });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
+    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
     await waitUntil(() => document.querySelector('[data-asset-remove="mapping"]') !== null);
 
     await user.click(document.querySelector('[data-asset-remove="mapping"]')!);
@@ -250,7 +250,7 @@ describe('几组能力接到了宿主上', () => {
       },
       'summon.remove': { id: 'designer', kind: 'expert', removed: true },
     });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
+    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
     await waitUntil(() => document.querySelector('[data-tab="summon-experts"]') !== null);
     await user.click(document.querySelector('[data-tab="summon-experts"]')!);
     await waitUntil(() => document.querySelector('[data-summon-remove="designer"]') !== null);
@@ -309,7 +309,7 @@ describe('几组能力接到了宿主上', () => {
       'skill.read': { name: 'research', body: '原正文' },
       'skill.write': { name: 'research' },
     });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
+    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
     await user.click(screen.getByRole('tab', { name: '技能' }));
     await waitUntil(
       () =>

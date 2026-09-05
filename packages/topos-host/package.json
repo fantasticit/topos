@@ -50,7 +50,10 @@
     "@topos/plugin-artifact": "workspace:*",
     "@topos/plugin-skill": "workspace:*",
     "@topos/plugin-app-theme": "workspace:*",
-    "@topos/plugin-wiki": "workspace:*"
+    "@topos/plugin-wiki": "workspace:*",
+    "@topos/plugin-connectors": "workspace:*",
+    "@topos/connector-weixin": "workspace:*",
+    "@topos/connector-wecom": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

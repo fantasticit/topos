@@ -14,13 +14,13 @@
  *
  * 那张表住在 `@topos/host`，而本包**不依赖它**（界面跑在 webview 里，宿主是另一个
  * 进程，两者只经 JSON-RPC 说话）。为了这一条把整个宿主拉进依赖表，代价远大于
- * 这里手抄十四个字符串——而手抄的那份漂移时，正是这条用例会红。
+ * 这里手抄十五个字符串——而手抄的那份漂移时，正是这条用例会红。
  */
 import { describe, expect, it } from 'vitest';
 
 import { capabilityBlockLabelOf } from '@/capability-commands.js';
 
-/** 宿主 `CAPABILITY_BLOCKS` 里那十四块的 id，按那张表的声明序。 */
+/** 宿主 `CAPABILITY_BLOCKS` 里那十五块的 id，按那张表的声明序。 */
 const CAPABILITY_IDS = [
   'work',
   'subagent',
@@ -35,15 +35,16 @@ const CAPABILITY_IDS = [
   'image-generation',
   'wiki',
   'mcp',
+  'connectors',
   'automation',
 ];
 
 describe('能力块在界面上的名字', () => {
-  it('十四块每一块都有名字，没有一块落到「原样显示标识」那条兜底', () => {
+  it('十五块每一块都有名字，没有一块落到「原样显示标识」那条兜底', () => {
     const bare = CAPABILITY_IDS.filter((id) => capabilityBlockLabelOf(id) === id);
 
     // 防空头支票：清单塌成空表时上面那条会恒真。
-    expect(CAPABILITY_IDS).toHaveLength(14);
+    expect(CAPABILITY_IDS).toHaveLength(15);
     expect(bare).toEqual([]);
   });
 
