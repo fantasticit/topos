@@ -96,7 +96,7 @@ interface Bundle {
   readonly toolFailures: readonly {
     readonly sessionId: string;
     readonly workspaceId: string;
-    readonly at: number;
+    readonly seq: number;
     readonly name: string;
     readonly kind: string;
     readonly callId: string;
@@ -794,6 +794,44 @@ describe('导出包里的工具调用错误汇总', () => {
         workspaceId: 'w1',
         name: 'Bash',
       });
+    });
+  });
+
+  it('同一条会话里按流内序号排——这张表能说的先后只有这一种', async () => {
+    await withHost(async (host) => {
+      await writeSession(host, 'w1', 'sess-order', [
+        ...said('连着炸三次'),
+        { type: 'tool.finished', callId: 'c-1', kind: 'command', name: 'Bash', status: 'error' },
+        { type: 'tool.finished', callId: 'c-ok', kind: 'read', name: 'Read', status: 'ok' },
+        { type: 'tool.finished', callId: 'c-2', kind: 'command', name: 'Bash', status: 'error' },
+        { type: 'tool.finished', callId: 'c-3', kind: 'command', name: 'Bash', status: 'error' },
+      ] as unknown as readonly SessionEvent[]);
+
+      const { bundle } = await exportBundle(host);
+
+      expect(bundle.toolFailures.map((one) => one.callId)).toEqual(['c-1', 'c-2', 'c-3']);
+      const seqs = bundle.toolFailures.map((one) => one.seq);
+      expect(seqs).toEqual([...seqs].sort((left, right) => left - right));
+    });
+  });
+
+  /*
+   * **这张表刻意不带时刻**，因为协议里就没有：`ToolFinishedEvent` 与存储信封
+   * `StoredRecord` 都不带时间，会话导出那一层也不带。曾经有过一个 `at` 字段，它的两个
+   * 来源一个都不存在，于是恒为缺席、按时刻排序那一支恒不可达——而类型上写着它存在，
+   * 读代码的人会据此以为答得出"这条是什么时候炸的"。
+   *
+   * 判据钉在**字段不在**上，不在"它等于几"上：后者对一个恒为 undefined 的字段永远成立，
+   * 说不出任何东西。
+   */
+  it('不带时刻字段——协议里没有时间，就不假装有', async () => {
+    await withHost(async (host) => {
+      await writeSession(host, 'w1', 'sess-tools', toolEvents());
+
+      const { bundle } = await exportBundle(host);
+
+      expect(bundle.toolFailures).toHaveLength(1);
+      expect(Object.keys(bundle.toolFailures[0]!)).not.toContain('at');
     });
   });
 

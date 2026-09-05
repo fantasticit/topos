@@ -196,6 +196,19 @@ export function AppSettings(props: {
         props.dispatch({ type: 'close-settings' });
       }}
       /*
+       * **点弹窗外面不关闭。**
+       *
+       * `maskClosable` 缺省是 `true`（`@rc-component/dialog`），而它走的是与 Esc
+       * 同一个 `onCancel`——补上 `onCancel` 等于同时打开了两条通道，其中一条从没被
+       * 裁决过。这一屏本来就显式选了 `closable={false}`，那个选择说的正是"不要被随手
+       * 关掉"。
+       *
+       * 更具体的冲突在下一行：`wrapProps` 把**同一个元素**标成了窗口拖拽区。同一块
+       * 空白同时承担两个语义相反的手势——按住拖窗口、点一下关设置——用户按住稍一
+       * 抖动就把设置关了，而他以为自己在挪窗口。
+       */
+      maskClosable={false}
+      /*
        * **弹窗外的空白处要能拖动窗口。**
        *
        * `wrapProps` 落在铺满整个窗口的那一层（`.ant-modal-wrap`）上。这一屏打开时它

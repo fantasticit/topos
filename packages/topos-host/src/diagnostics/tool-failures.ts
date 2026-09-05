@@ -24,6 +24,23 @@ import type { ExportedSession } from './sessions.js';
  *
  * 子代理与团队成员的会话挂在 `children` 上，它们跑的工具与主会话的一样会失败，
  * 而排障的人不关心那次调用发生在哪一层——漏掉它们，表上就会缺掉最难查的那一批。
+ *
+ * ## 这张表**没有时刻**，而且不该假装有
+ *
+ * 协议里就没有：`ToolFinishedEvent`（`protocol/events.ts`）的字段是
+ * `type / callId / kind / name / status / durationMs? / error?`，存储信封
+ * `StoredRecord`（`store/types.ts`）也只有 `seq` 与 `value` 两个字段。会话导出那一层
+ * （`ExportedSession`）同样一个时间都不带。
+ *
+ * 这里曾经写着 `at`，两个来源（`record.at` 与 `value.at`）**一个都不存在**，于是字段
+ * 恒为缺席、按时刻排序那一支恒不可达——排序实际退化成比 `seq`，而 `seq` 是**流内**
+ * 序号，跨会话比它毫无意义（`sess-a` 的第 3 条会排在 `sess-b` 的第 5 条前面，两者的
+ * 真实先后与此无关）。一个恒为空的字段比没有这个字段更糟：类型上写着它存在，读代码
+ * 的人会据此以为答得出「这条是什么时候炸的」。
+ *
+ * 要真有时刻，得给 `ToolFinishedEvent` 加一个 `at?`（协议次版本变更，老包按未知字段
+ * 忽略）并由发送侧填上——但那样历史日志仍然缺席，而这张表的立意恰恰是"已经在盘上的
+ * 东西换个索引摆一遍"。所以现在的选择是：**按 (会话, 流内序号) 排，并且不声称时间。**
  */
 
 /** 摊平后的一条。字段取自 `tool.finished`，一个都不改写。 */
@@ -32,10 +49,8 @@ export interface ExportedToolFailure {
   readonly workspaceId: string;
   /** 这条会话由哪个定时任务开出来的。手工开的会话没有这一格。 */
   readonly automationTaskId?: string;
-  /** 事件在流里的序号——同一毫秒里的先后只有它说得清。 */
+  /** 事件在这条会话流里的序号。**跨会话不可比**——它是流内序号，不是时刻。 */
   readonly seq: number;
-  /** 事件时刻（epoch 毫秒）。取不到时缺席，不填 0：0 会被读成 1970 年。 */
-  readonly at?: number;
   readonly callId: string;
   readonly kind: string;
   readonly name: string;
@@ -74,7 +89,6 @@ function failureOf(
   if (!isRecord(value) || value.type !== 'tool.finished' || value.status !== 'error') {
     return undefined;
   }
-  const at = numberOf(record.at) ?? numberOf(value.at);
   const durationMs = numberOf(value.durationMs);
   return {
     sessionId: session.sessionId,
@@ -83,7 +97,6 @@ function failureOf(
       ? {}
       : { automationTaskId: session.automationTaskId }),
     seq: numberOf(record.seq) ?? 0,
-    ...(at === undefined ? {} : { at }),
     callId: stringOf(value.callId),
     kind: stringOf(value.kind),
     name: stringOf(value.name),
@@ -115,20 +128,22 @@ function fromSession(session: ExportedSession): ExportedToolFailure[] {
 }
 
 /**
- * 包里全部失败的工具调用，**按时间升序**。
+ * 包里全部失败的工具调用，**按「会话，流内序号」排**。
  *
- * 排序取 `at`，缺时刻的排在最后而不是当成 0：当成 0 会把它们顶到 1970 年那一头，
- * 看表的人第一眼读到的就是一批假的"最早发生"。同一时刻内按序号，那是流里的真实先后。
+ * 不是按时间——包里没有时间（理由见文件头）。这个顺序说得出的只有一件事：**同一条会话
+ * 里，谁先谁后**。跨会话之间它只是把同一条会话的失败聚在一起，不声称先后。
+ *
+ * 会话之间按标识排，是为了让同一份输入每次导出得到同一份顺序：不稳定的顺序会让两次
+ * 导出的 diff 全是噪音，而"这次比上次多了哪几条"正是定期导出要回答的问题。
  */
 export function toolFailuresOf(
   sessions: readonly ExportedSession[],
 ): readonly ExportedToolFailure[] {
   return sessions
     .flatMap((session) => fromSession(session))
-    .sort((left, right) => {
-      if (left.at !== right.at) {
-        return (left.at ?? Number.POSITIVE_INFINITY) - (right.at ?? Number.POSITIVE_INFINITY);
-      }
-      return left.seq - right.seq;
-    });
+    .sort((left, right) =>
+      left.sessionId === right.sessionId
+        ? left.seq - right.seq
+        : left.sessionId.localeCompare(right.sessionId),
+    );
 }

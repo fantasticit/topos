@@ -163,11 +163,14 @@ export interface DiagnosticsBundle {
   readonly runs: readonly ExportedRuns[];
   readonly sessions: readonly ExportedSession[];
   /**
-   * 上面那些会话里**失败的工具调用**，摊平成一张表、按时间升序。
+   * 上面那些会话里**失败的工具调用**，摊平成一张表，按「会话，流内序号」排。
    *
    * 这一节不带来任何新事实——每一条都能在 `sessions[].records` 里找到原件。它省掉的是
-   * 取用的代价：「最近哪些工具在报错」是排障时最常问的一句，而在几千条事件里自己筛
-   * 一遍才答得出的话，这份包就只有写脚本的人用得动。理由与取舍见 `./tool-failures.ts`。
+   * 取用的代价：「哪些工具在报错」是排障时最常问的一句，而在几千条事件里自己筛一遍才
+   * 答得出的话，这份包就只有写脚本的人用得动。
+   *
+   * **表上没有时刻**：协议里就没有（`ToolFinishedEvent` 与 `StoredRecord` 都不带），
+   * 所以这里不声称先后。完整理由与另一条路（给事件加 `at?`）见 `./tool-failures.ts`。
    */
   readonly toolFailures: readonly ExportedToolFailure[];
 }

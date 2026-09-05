@@ -1367,6 +1367,26 @@ describe('主栏滚动与输入卡', () => {
  * 这件事一个字都没说。
  */
 describe('设置这一屏的键盘出路', () => {
+  it('点弹窗外的空白不关闭——那块区域同时是窗口拖拽区', async () => {
+    const user = userEvent.setup();
+    const actions: { readonly type: string }[] = [];
+    render(
+      <AppSettings
+        scheme="light"
+        dispatch={(action) => {
+          actions.push(action);
+        }}
+        onModelAction={async () => ({})}
+        models={[]}
+      />,
+    );
+
+    const wrap = document.querySelector('.ant-modal-wrap')!;
+    await user.click(wrap);
+
+    expect(actions.map((action) => action.type)).not.toContain('close-settings');
+  });
+
   it('按 Esc 派发关闭设置，不依赖够不够得着那枚关闭按钮', async () => {
     const user = userEvent.setup();
     const actions: { readonly type: string }[] = [];
