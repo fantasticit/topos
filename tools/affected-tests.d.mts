@@ -24,6 +24,7 @@ export interface TestPlan {
     | 'test:portable'
     | 'test:audit'
     | 'test:files'
+    | 'test:browser'
     | 'typecheck';
   readonly packages: string[];
   readonly tests?: string[];
