@@ -26,7 +26,17 @@ import type {
   InputRequest,
   PermissionReply,
   PermissionRequest,
+  ApprovalCandidate,
+  ApprovalMatcher,
 } from '../protocol/requests.js';
+import type {
+  ApprovalDecisionSource,
+  ApprovalMode,
+  ApprovalModeSource,
+  ApprovalPolicyDecision,
+  ApprovalRule,
+  ToolEffect,
+} from './approval-policy.js';
 
 /**
  * 裁决的**成因**。
@@ -142,6 +152,42 @@ export interface ApprovalSubject {
   readonly callId: string;
   readonly toolName: string;
   readonly input: unknown;
+  /** 工具声明的副作用；缺失时策略按未知副作用处理。 */
+  readonly effect?: ToolEffect | undefined;
+  /** 宿主按真实路径、连接摘要等冻结出的结构化目标。 */
+  readonly target?: ApprovalMatcher | undefined;
+}
+
+export interface LoadedApprovalPolicy {
+  readonly mode: ApprovalMode;
+  readonly modeSource: ApprovalModeSource;
+  readonly rules: readonly ApprovalRule[];
+  readonly unattended?: boolean | undefined;
+  readonly taskPreapproved?: boolean | undefined;
+  readonly allowHighRiskPersistentGrants?: boolean | undefined;
+}
+
+export interface ApprovalPolicyRuntime {
+  /** 每次调用重新读取，以便并行宿主写入的规则立即生效。 */
+  load(): Promise<LoadedApprovalPolicy>;
+  isTaskPreapproved?(violation: BoundaryViolation | undefined): boolean;
+  readonly audit?: ApprovalAuditRuntime | undefined;
+  persistSelection?(
+    candidate: ApprovalCandidate,
+    context: ApprovalContext,
+  ): Promise<{
+    readonly ruleId?: string | undefined;
+    /** 裁决审计落盘失败时撤回刚创建的长期规则，避免“执行被拒绝但规则已生效”。 */
+    readonly rollback?: (() => Promise<void>) | undefined;
+  }>;
+  /** 更新长期规则命中统计；统计失败不得改变本次安全裁决。 */
+  recordRuleHit?(ruleId: string): Promise<void>;
+}
+
+export interface PreparedApprovalPolicy extends ApprovalPolicyDecision {
+  readonly effect: ToolEffect;
+  readonly target: ApprovalMatcher;
+  readonly candidates: readonly ApprovalCandidate[];
 }
 
 /**
@@ -157,6 +203,25 @@ export interface ApprovalContext {
   readonly toolName: string;
   readonly input: unknown;
   readonly signal: AbortSignal | undefined;
+  readonly auditId?: string | undefined;
+}
+
+export interface ApprovalAuditRuntime {
+  requested(input: {
+    readonly context: ApprovalContext;
+    readonly policy: PreparedApprovalPolicy;
+    readonly violation: BoundaryViolation | undefined;
+  }): Promise<string>;
+  resolved(outcome: ApprovalOutcome): Promise<void>;
+  execution?(
+    approval: ApprovalOutcome,
+    result: {
+      readonly ok: boolean;
+      readonly code?: string | undefined;
+      readonly exitCode?: number | null | undefined;
+    },
+  ): Promise<void>;
+  failed?(phase: 'before' | 'after', error: unknown): void;
 }
 
 /**
@@ -183,6 +248,13 @@ export interface ApprovalOutcome {
   /** 可读原因，作为拒绝时回给模型的工具结果正文。 */
   readonly reason: string;
   readonly violation: BoundaryViolation | undefined;
+  readonly decisionSource?: ApprovalDecisionSource | undefined;
+  readonly matchedRuleId?: string | undefined;
+  readonly mode?: ApprovalMode | undefined;
+  readonly modeSource?: ApprovalModeSource | undefined;
+  readonly auditId?: string | undefined;
+  readonly actualScope?: 'call' | 'session' | 'workspace' | 'user' | undefined;
+  readonly grantedMatcher?: ApprovalMatcher | undefined;
 }
 
 /**
@@ -199,6 +271,15 @@ export interface ApprovalGate {
   authorize(subject: ApprovalSubject): Promise<ApprovalOutcome>;
   /** 已作出的全部裁决，按发生顺序。「审批不跨调用复用」由它可证。 */
   readonly decisions: readonly ApprovalOutcome[];
+  /** 工具收场后补写执行摘要；失败只返回 unknown，不覆盖真实工具结果。 */
+  recordExecution?(
+    approval: ApprovalOutcome,
+    result: {
+      readonly ok: boolean;
+      readonly code?: string | undefined;
+      readonly exitCode?: number | null | undefined;
+    },
+  ): Promise<'recorded' | 'unknown' | 'not-required'>;
   /**
    * 本次运行的任务预先批准，没有就是 `undefined`。
    *

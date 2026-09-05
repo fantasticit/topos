@@ -101,6 +101,42 @@ function PermissionAnswer(props: {
   pending: PendingRequest;
   onAction: (action: AnswerAction) => void;
 }) {
+  const request = props.pending.request.type === 'permission' ? props.pending.request : undefined;
+  const candidates = request?.candidates ?? [];
+  if (candidates.length > 0) {
+    return (
+      <div className={styles.permissionPanel}>
+        {request === undefined ? null : <PermissionSummary request={request} />}
+        <div className={styles.permissionActions}>
+          {candidates.map((candidate) => (
+            <Button
+              key={candidate.id}
+              type={
+                candidate.action === 'allow' && candidate.scope === 'call' ? 'primary' : 'default'
+              }
+              danger={candidate.action === 'deny' && candidate.scope === 'workspace'}
+              htmlType="button"
+              data-answer-candidate={candidate.id}
+              onClick={() => {
+                props.onAction({ kind: 'candidate', candidateId: candidate.id });
+              }}
+            >
+              {candidateLabel(candidate)}
+            </Button>
+          ))}
+          <Button
+            htmlType="button"
+            data-answer-cancel
+            onClick={() => {
+              props.onAction({ kind: 'cancel' });
+            }}
+          >
+            取消
+          </Button>
+        </div>
+      </div>
+    );
+  }
   const allow = answerPayloadOf(props.pending, { kind: 'allow' });
   const allowWorkspace = answerPayloadOf(props.pending, { kind: 'allow-workspace' });
   return (
@@ -148,6 +184,115 @@ function PermissionAnswer(props: {
       </Button>
     </div>
   );
+}
+
+function PermissionSummary(props: {
+  request: Extract<PendingRequest['request'], { readonly type: 'permission' }>;
+}) {
+  const target = props.request.target;
+  const targetText =
+    target === undefined ? targetOfViolation(props.request.violation) : targetOf(target);
+  return (
+    <dl className={styles.permissionSummary} data-permission-summary="true">
+      <div>
+        <dt>操作</dt>
+        <dd>{props.request.toolName ?? props.request.violation.kind}</dd>
+      </div>
+      <div data-approval-target="true">
+        <dt>目标与范围</dt>
+        <dd>{targetText}</dd>
+      </div>
+      <div>
+        <dt>运行方式</dt>
+        <dd>{modeLabel(props.request.approvalMode)}</dd>
+      </div>
+      <div>
+        <dt>风险来源</dt>
+        <dd>{props.request.violation.enforcedBy === 'kernel' ? '内核强制保护' : '审批策略判定'}</dd>
+      </div>
+    </dl>
+  );
+}
+
+function modeLabel(mode: 'standard' | 'strict' | 'autonomous' | undefined): string {
+  if (mode === 'strict') {
+    return '严格审批';
+  }
+  if (mode === 'autonomous') {
+    return '自主审批';
+  }
+  return '标准审批';
+}
+
+function targetOf(
+  target: NonNullable<Extract<PendingRequest['request'], { type: 'permission' }>['target']>,
+): string {
+  switch (target.kind) {
+    case 'path':
+      return `${target.root}（${target.access === 'read' ? '读取' : '写入'}）`;
+    case 'command':
+      return `${target.cwd} · ${target.shell} · ${target.commandHash}`;
+    case 'network':
+      return `${target.protocol}://${target.host}:${String(target.port)}`;
+    case 'external-tool':
+      return [target.provider, target.service, target.tool].filter(Boolean).join(' / ');
+    case 'bulk-delete':
+      return `${target.root}（最多 ${String(target.maxCount)} 项）`;
+    case 'quota':
+      return `${target.resource} ≤ ${String(target.max)}`;
+    case 'exact-call':
+      return `${target.toolId} · ${target.inputHash}`;
+  }
+}
+
+function targetOfViolation(
+  violation: Extract<PendingRequest['request'], { type: 'permission' }>['violation'],
+): string {
+  if (violation.kind === 'path.outside') {
+    return violation.path;
+  }
+  if (violation.kind === 'path.changed') {
+    return violation.currentPath;
+  }
+  if (violation.kind === 'command.exact') {
+    return `${violation.cwd} · ${violation.command}`;
+  }
+  if (violation.kind === 'network.egress') {
+    return violation.host;
+  }
+  if (violation.kind === 'delete.bulk') {
+    return violation.root ?? violation.paths.join('\n');
+  }
+  if (violation.kind === 'host.tool') {
+    return violation.address ?? violation.tool;
+  }
+  if (violation.kind === 'quota') {
+    return `${violation.resource}: ${String(violation.requested)}`;
+  }
+  return violation.tool;
+}
+
+function candidateLabel(
+  candidate: NonNullable<
+    Extract<PendingRequest['request'], { readonly type: 'permission' }>['candidates']
+  >[number],
+): string {
+  const { action, scope } = candidate;
+  if (action === 'deny') {
+    return scope === 'workspace' ? '在当前工作区始终拒绝此类操作' : '拒绝本次';
+  }
+  if (scope === 'session') {
+    return '本次任务期间允许此类操作';
+  }
+  if (
+    scope === 'workspace' &&
+    candidate.matcher?.kind === 'external-tool' &&
+    candidate.matcher.service !== undefined &&
+    candidate.matcher.tool === undefined
+  ) {
+    return '当前工作区始终允许整项服务';
+  }
+  return scope === 'workspace' ? '当前工作区始终允许此类操作' : '允许一次';
 }
 
 function InputAnswer(props: {

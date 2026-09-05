@@ -1,0 +1,17 @@
+import type { PermissionRequest } from '@topos/core';
+
+export function permissionFrameRequest(request: PermissionRequest): PermissionRequest {
+  return {
+    type: 'permission',
+    violation: request.violation,
+    ...(request.callId === undefined ? {} : { callId: request.callId }),
+    ...(request.toolName === undefined ? {} : { toolName: request.toolName }),
+    ...(request.candidates === undefined ? {} : { candidates: request.candidates }),
+    ...(request.approvalMode === undefined ? {} : { approvalMode: request.approvalMode }),
+    ...(request.approvalModeSource === undefined
+      ? {}
+      : { approvalModeSource: request.approvalModeSource }),
+    ...(request.effect === undefined ? {} : { effect: request.effect }),
+    ...(request.target === undefined ? {} : { target: request.target }),
+  };
+}

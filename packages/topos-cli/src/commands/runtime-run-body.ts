@@ -19,6 +19,8 @@ import {
   EMPTY_MCP_CONFIG,
   mcpBoundaryGuard,
   mcpToolIntegration,
+  mcpApprovalMatcher,
+  migratedMcpApprovalRuleId,
   openMcpRuntime,
   readMcpConfig,
   readMcpWorkspaceApprovalIds,
@@ -34,6 +36,7 @@ import {
 } from './runtime-options.js';
 import { openSession, openWorkspace } from './runtime-scopes.js';
 import type { RunBody, RunChannel } from './serve.js';
+import { createCliApprovalPolicy, migrateCliMcpApprovals } from './cli-security.js';
 
 /**
  * 把审批 / 提问接到**协议的应答通道**上。
@@ -55,7 +58,11 @@ export function respondersOf(channel: RunChannel): {
       const payload = await channel.ask(request);
       // 应答类型对不上（串台）时按取消处置：一个串台的"同意"比没有审批更危险。
       return payload.type === 'permission'
-        ? { type: 'permission', decision: payload.decision }
+        ? {
+            type: 'permission',
+            decision: payload.decision,
+            ...(payload.candidateId === undefined ? {} : { candidateId: payload.candidateId }),
+          }
         : { type: 'permission', decision: 'cancelled' };
     },
     ask: async (request) => {
@@ -152,6 +159,7 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
           homedir: options.session.workspace.process.homedir,
         }),
         requiredEnforcement: options.requiredEnforcement,
+        approvalPolicy: createCliApprovalPolicy(options.session, options.unattended ?? false),
         permission: responders.permission,
         ask: responders.ask,
         // 记忆**由本宿主显式拨开**（`@topos/core` 不给默认值是对的：记忆跨会话长期
@@ -198,6 +206,20 @@ async function openCliMcpRuntime(
     workspace.process.docs,
     workspace.scope.dir,
     config,
+  );
+  await migrateCliMcpApprovals(
+    options.session,
+    config.servers
+      .filter((server) => workspaceAllowedServerIds.has(server.id))
+      .map((server) => ({
+        id: migratedMcpApprovalRuleId(server),
+        effect: 'allow' as const,
+        scope: 'workspace' as const,
+        matcher: mcpApprovalMatcher(server),
+        enabled: true,
+        createdAt: new Date().toISOString(),
+        affectsUnattended: true,
+      })),
   );
   const runtime = await openMcpRuntime(config, {
     workspaceRoot: workspace.scope.root,

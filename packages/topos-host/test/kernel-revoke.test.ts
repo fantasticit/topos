@@ -146,6 +146,13 @@ describe('停用：账本与列表', () => {
           readFileSync(path.join(home, 'users', 'plugin-trust.json'), 'utf8'),
         ) as { records: { id: string }[] };
         expect(ledger.records).toEqual([]);
+        const audit = await host.security.audit.query({ pageSize: 10 });
+        expect(
+          audit.items
+            .filter((event) => event.type === 'plugin.trust.changed')
+            .map((event) => event.actionSummary)
+            .sort(),
+        ).toEqual(['停用内核插件', '批准内核插件']);
       },
       {
         seed: (home) => void plantPlugin(home, 'acme', 'acme_search'),

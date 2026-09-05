@@ -139,8 +139,8 @@ describe('裸包名在取不到 node: 内置模块的环境里', () => {
       sandboxDown: 'sandbox-unavailable',
       below: true,
       // 根因清单的条数。加一档根因就要动这一行——它钉的是"这张表真的被读进来了"，
-      // 不是某个具体的数字（`tool-dead-end` 是第 15 档）。
-      causes: 15,
+      // 不是某个具体的数字（`approval-target-changed` 是第 16 档）。
+      causes: 16,
     });
   });
 

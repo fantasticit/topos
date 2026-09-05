@@ -224,6 +224,62 @@
   gap: 8px;
 }
 
+.permissionActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.permissionPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.permissionSummary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--muted) / 0.3);
+}
+
+.permissionSummary div {
+  min-width: 0;
+}
+
+.permissionSummary dt {
+  color: hsl(var(--foreground) / 0.52);
+  font-size: var(--fs-2xs);
+}
+
+.permissionSummary dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.permissionActions > button {
+  height: auto;
+  min-height: var(--control-height);
+  white-space: normal;
+}
+
+@media (max-width: 640px) {
+  .permissionActions {
+    grid-template-columns: 1fr;
+  }
+
+  .permissionSummary {
+    grid-template-columns: 1fr;
+  }
+}
+
 .field {
   width: 100%;
   min-height: 40px;

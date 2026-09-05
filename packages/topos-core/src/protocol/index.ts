@@ -20,3 +20,4 @@ export * from './work-sync.js';
 export * from './subagent.js';
 export * from './member.js';
 export * from './summon.js';
+export * from './security.js';

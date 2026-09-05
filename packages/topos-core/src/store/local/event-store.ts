@@ -15,6 +15,7 @@ import path from 'node:path';
 import type { AppendResult, EventStore, SegmentInfo, StoredRecord, StreamId } from '../types.js';
 import { StoreError } from '../types.js';
 
+import { PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE } from './atomic-write.js';
 import type { SegmentStats } from './segment-file.js';
 import {
   decodeLine,
@@ -243,12 +244,15 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
     }
     // 先把整批序列化：序列化失败要停在写盘之前，不能写进去半批再抛。
     const lines = records.map((value, offset) => encodeLine(from + offset, value));
-    await mkdir(state.dir, { recursive: true });
+    await mkdir(state.dir, { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
 
     // 逐组落盘，写成功一组才更新内存状态：中途失败时 lastSeq 停在真正写进去的位置，
     // 未写入的序号会被下一次 append 重新使用，不会留下空洞。
     for (const group of planGroups(state, from, lines, limits)) {
-      await appendFile(path.join(state.dir, segmentFileName(group.index)), group.payload, 'utf8');
+      await appendFile(path.join(state.dir, segmentFileName(group.index)), group.payload, {
+        encoding: 'utf8',
+        mode: PRIVATE_FILE_MODE,
+      });
       applyGroup(state, group);
     }
     return { from, to: state.lastSeq };

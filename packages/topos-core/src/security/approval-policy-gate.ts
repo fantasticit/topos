@@ -1,0 +1,239 @@
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+
+import {
+  isKernelEnforced,
+  type ApprovalCandidate,
+  type ApprovalMatcher,
+  type BoundaryViolation,
+  type PermissionReply,
+  type PermissionRequest,
+} from '../protocol/requests.js';
+
+import { evaluateApprovalPolicy, type ToolEffect } from './approval-policy.js';
+import type { ApprovalPolicyRuntime, ApprovalSubject, PreparedApprovalPolicy } from './types.js';
+
+export interface ApprovalSelection {
+  readonly candidate: ApprovalCandidate | undefined;
+  readonly invalid: boolean;
+}
+
+function legacyWorkspaceCandidate(
+  request: PermissionRequest,
+  answer: PermissionReply,
+): ApprovalCandidate | undefined {
+  if (answer.approvalScope !== 'workspace') {
+    return undefined;
+  }
+  return request.candidates?.find((item) => item.action === 'allow' && item.scope === 'workspace');
+}
+
+export function approvalSelectionOf(
+  request: PermissionRequest,
+  answer: PermissionReply,
+): ApprovalSelection {
+  const candidate =
+    answer.candidateId === undefined
+      ? legacyWorkspaceCandidate(request, answer)
+      : request.candidates?.find((item) => item.id === answer.candidateId);
+  if (answer.candidateId !== undefined && candidate === undefined) {
+    return { candidate: undefined, invalid: true };
+  }
+  if (
+    candidate !== undefined &&
+    ((candidate.action === 'allow' && answer.decision !== 'allowed-once') ||
+      (candidate.action === 'deny' && answer.decision !== 'rejected'))
+  ) {
+    return { candidate: undefined, invalid: true };
+  }
+  return { candidate, invalid: false };
+}
+
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonical);
+  }
+  if (typeof value !== 'object' || value === null) {
+    return value;
+  }
+  const source = value as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.keys(source)
+      .sort()
+      .filter((key) => source[key] !== undefined)
+      .map((key) => [key, canonical(source[key])]),
+  );
+}
+
+export function approvalInputDigest(input: unknown): string {
+  const serialized = JSON.stringify(canonical(input));
+  return createHash('sha256')
+    .update(serialized === undefined ? 'undefined' : serialized)
+    .digest('hex');
+}
+
+export function approvalCommandDigest(command: string): string {
+  return createHash('sha256').update(command).digest('hex');
+}
+
+function effectOf(violation: BoundaryViolation | undefined): ToolEffect {
+  if (violation === undefined) {
+    return 'unknown';
+  }
+  switch (violation.kind) {
+    case 'path.outside':
+    case 'path.changed':
+      return violation.access === 'read' ? 'read' : 'write';
+    case 'command.exact':
+      return 'process';
+    case 'network.egress':
+    case 'host.tool':
+      return 'external';
+    case 'delete.bulk':
+      return 'destructive';
+    case 'tool.side-effect':
+      return violation.effect;
+    case 'quota':
+      return 'external';
+    case 'tool.unknown-side-effect':
+      return 'unknown';
+  }
+}
+
+function matcherOf(
+  subject: ApprovalSubject,
+  violation: BoundaryViolation | undefined,
+): ApprovalMatcher {
+  if (subject.target !== undefined) {
+    return subject.target;
+  }
+  if (violation === undefined) {
+    return {
+      kind: 'exact-call',
+      toolId: subject.toolName,
+      inputHash: approvalInputDigest(subject.input),
+    };
+  }
+  switch (violation.kind) {
+    case 'path.outside':
+      return { kind: 'path', root: path.dirname(violation.path), access: violation.access };
+    case 'path.changed':
+      return { kind: 'path', root: path.dirname(violation.currentPath), access: violation.access };
+    case 'command.exact':
+      return {
+        kind: 'command',
+        shell: violation.shell,
+        cwd: violation.cwd,
+        sandboxMode: violation.sandboxMode,
+        commandHash: approvalCommandDigest(violation.command),
+      };
+    case 'network.egress':
+      return {
+        kind: 'network',
+        protocol: violation.protocol ?? 'tcp',
+        host: violation.host,
+        port: violation.port ?? 0,
+      };
+    case 'delete.bulk':
+      return {
+        kind: 'bulk-delete',
+        root: violation.root ?? path.dirname(violation.paths[0] ?? '.'),
+        maxCount: violation.count,
+      };
+    case 'host.tool':
+      return {
+        kind: 'external-tool',
+        provider: violation.provider ?? 'host',
+        ...(violation.service === undefined ? {} : { service: violation.service }),
+        tool: violation.tool,
+        configDigest:
+          violation.configDigest ?? approvalInputDigest(violation.address ?? violation.tool),
+      };
+    case 'quota':
+      return { kind: 'quota', resource: violation.resource, max: violation.requested };
+    case 'tool.side-effect':
+      return {
+        kind: 'exact-call',
+        toolId: violation.tool,
+        inputHash: approvalInputDigest(subject.input),
+      };
+    case 'tool.unknown-side-effect':
+      return { kind: 'exact-call', toolId: violation.tool, inputHash: violation.inputHash };
+  }
+}
+
+function candidatesOf(
+  approvalId: string,
+  target: ApprovalMatcher,
+  allowHighRisk: boolean,
+): readonly ApprovalCandidate[] {
+  const persistentAllow =
+    (target.kind !== 'bulk-delete' && target.kind !== 'quota') || allowHighRisk;
+  const serviceTarget =
+    target.kind === 'external-tool' && target.service !== undefined && target.tool !== undefined
+      ? {
+          kind: 'external-tool' as const,
+          provider: target.provider,
+          service: target.service,
+          configDigest: target.configDigest,
+        }
+      : undefined;
+  return [
+    { id: `${approvalId}:allow:call`, action: 'allow', scope: 'call', matcher: target },
+    { id: `${approvalId}:allow:session`, action: 'allow', scope: 'session', matcher: target },
+    ...(persistentAllow
+      ? [
+          {
+            id: `${approvalId}:allow:workspace`,
+            action: 'allow' as const,
+            scope: 'workspace' as const,
+            matcher: target,
+          },
+        ]
+      : []),
+    ...(persistentAllow && serviceTarget !== undefined
+      ? [
+          {
+            id: `${approvalId}:allow:workspace-service`,
+            action: 'allow' as const,
+            scope: 'workspace' as const,
+            matcher: serviceTarget,
+          },
+        ]
+      : []),
+    { id: `${approvalId}:deny:call`, action: 'deny', scope: 'call' },
+    { id: `${approvalId}:deny:workspace`, action: 'deny', scope: 'workspace', matcher: target },
+  ];
+}
+
+export async function prepareApprovalPolicy(
+  runtime: ApprovalPolicyRuntime,
+  subject: ApprovalSubject,
+  violation: BoundaryViolation | undefined,
+  approvalId: string,
+  hasPermissionChannel: boolean,
+): Promise<PreparedApprovalPolicy> {
+  const loaded = await runtime.load();
+  const target = matcherOf(subject, violation);
+  const effect = subject.effect ?? effectOf(violation);
+  const decision = evaluateApprovalPolicy({
+    mode: loaded.mode,
+    modeSource: loaded.modeSource,
+    effect,
+    target,
+    rules: loaded.rules,
+    unattended: loaded.unattended ?? !hasPermissionChannel,
+    hardBlocked: violation === undefined ? false : isKernelEnforced(violation),
+    taskPreapproved: loaded.taskPreapproved ?? runtime.isTaskPreapproved?.(violation) ?? false,
+    boundaryRequired: violation !== undefined,
+  });
+  return {
+    ...decision,
+    effect,
+    target,
+    candidates:
+      decision.action === 'prompt'
+        ? candidatesOf(approvalId, target, loaded.allowHighRiskPersistentGrants ?? false)
+        : [],
+  };
+}

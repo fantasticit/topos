@@ -20,6 +20,8 @@ import type {
   BoundaryViolation,
   InputRequest,
   PermissionRequest,
+  ApprovalCandidate,
+  ApprovalMatcher,
   ReplyPayload,
   RequestFrame,
 } from '@topos/core/protocol';
@@ -28,6 +30,7 @@ import { BOUNDARY_KINDS } from '../render/types.js';
 import type {
   BoundaryKind,
   BoundaryView,
+  ApprovalCandidateView,
   PromptAnswer,
   PromptBody,
   PromptOutcome,
@@ -99,7 +102,71 @@ function approvalBodyOf(request: PermissionRequest): PromptBody {
     boundary: boundaryViewOf(request.violation),
     toolName: request.toolName,
     callId: request.callId,
+    candidates: (request.candidates ?? []).map(approvalCandidateViewOf),
+    ...(request.approvalMode === undefined ? {} : { approvalMode: request.approvalMode }),
+    ...(request.approvalModeSource === undefined
+      ? {}
+      : { approvalModeSource: request.approvalModeSource }),
+    ...(request.target === undefined ? {} : { target: targetSummaryOf(request.target) }),
   };
+}
+
+const CANDIDATE_PRESENTATION = {
+  'allow:call': { key: 'a', label: '允许一次', choice: 'allow' },
+  'allow:session': { key: 't', label: '本次任务期间允许此类操作', choice: 'allow-session' },
+  'allow:workspace': { key: 'w', label: '当前工作区始终允许此类操作', choice: 'allow-workspace' },
+  'deny:call': { key: 'd', label: '拒绝本次', choice: 'reject' },
+  'deny:session': { key: 'r', label: '本次任务期间拒绝此类操作', choice: 'reject' },
+  'deny:workspace': { key: 'x', label: '在当前工作区始终拒绝此类操作', choice: 'deny-workspace' },
+} as const;
+
+function approvalCandidateViewOf(candidate: ApprovalCandidate): ApprovalCandidateView {
+  const serviceWide =
+    candidate.action === 'allow' &&
+    candidate.scope === 'workspace' &&
+    candidate.matcher?.kind === 'external-tool' &&
+    candidate.matcher.service !== undefined &&
+    candidate.matcher.tool === undefined;
+  if (serviceWide) {
+    return {
+      id: candidate.id,
+      key: 's',
+      label: '当前工作区始终允许整项服务',
+      choice: 'allow-workspace',
+      decision: 'allowed-once',
+    };
+  }
+  const key = `${candidate.action}:${candidate.scope}` as keyof typeof CANDIDATE_PRESENTATION;
+  const view = CANDIDATE_PRESENTATION[key];
+  return {
+    id: candidate.id,
+    key: view.key,
+    label: view.label,
+    choice: view.choice,
+    decision: candidate.action === 'allow' ? 'allowed-once' : 'rejected',
+  };
+}
+
+function targetSummaryOf(target: ApprovalMatcher): string {
+  if (target.kind === 'path') {
+    return `${target.access} · ${target.root}`;
+  }
+  if (target.kind === 'command') {
+    return `${target.shell} · ${target.cwd} · SHA-256 ${target.commandHash}`;
+  }
+  if (target.kind === 'network') {
+    return `${target.protocol}://${target.host}:${target.port}`;
+  }
+  if (target.kind === 'external-tool') {
+    return [target.provider, target.service, target.tool ?? '整项服务'].filter(Boolean).join(' · ');
+  }
+  if (target.kind === 'bulk-delete') {
+    return `${target.root} · 最多 ${target.maxCount} 项`;
+  }
+  if (target.kind === 'quota') {
+    return `${target.resource} · 上限 ${target.max}`;
+  }
+  return `${target.toolId} · SHA-256 ${target.inputHash}`;
 }
 
 function inputBodyOf(request: InputRequest): PromptBody {
@@ -157,6 +224,16 @@ const DECISION_MAP: Readonly<Record<string, ApprovalDecision>> = {
 /** 呈现层的答案 → 协议应答载荷。 */
 export function replyPayloadOf(body: PromptBody, answer: PromptAnswer): ReplyPayload {
   if (body.kind === 'approval' && answer.kind === 'approval') {
+    if (answer.candidateId !== undefined) {
+      const candidate = body.candidates?.find((one) => one.id === answer.candidateId);
+      return candidate === undefined || candidate.choice !== answer.choice
+        ? { type: 'permission', decision: 'cancelled' }
+        : {
+            type: 'permission',
+            decision: candidate.decision,
+            candidateId: candidate.id,
+          };
+    }
     return { type: 'permission', decision: DECISION_MAP[answer.choice] ?? 'cancelled' };
   }
   if (body.kind === 'input' && answer.kind === 'input') {

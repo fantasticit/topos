@@ -12,6 +12,7 @@ import {
 } from '@/platform/host/contracts/model-listings.js';
 import type { AppSettings } from './AppSettings.js';
 import type { AppAction, AppState } from './app-state.js';
+import type { SecurityPort } from '@/use-security.js';
 import type { HostActions } from './host-actions.js';
 
 /**
@@ -43,6 +44,7 @@ export function settingsPanelPropsOf(
     readonly actions?: HostActions | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
     readonly memory?: MemoryPort | undefined;
+    readonly security?: SecurityPort | undefined;
   },
 ): ComponentProps<typeof AppSettings> {
   const port = shell.diagnostics;
@@ -103,5 +105,8 @@ export function settingsPanelPropsOf(
           onRevealDiagnosticsExport: port.revealDiagnosticsExport,
         }),
     ...(shell.memory === undefined ? {} : { memory: shell.memory }),
+    ...(shell.security === undefined
+      ? {}
+      : { security: shell.security, sandboxMode: state.sandboxMode }),
   };
 }

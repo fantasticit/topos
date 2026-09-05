@@ -401,5 +401,8 @@ describe('loop/wire 并行 + 审批 + 重试的一次完整运行', () => {
     expect(
       results.map((event) => `${event.callId}:${event.name}:${String(event.isError)}`),
     ).toEqual(['c1:Probe:false', 'c2:Probe:false', 'c3:Vault:true']);
+    expect(results.map((event) => event.approvalId)).toEqual(
+      run.result.toolOutcomes.map((outcome) => outcome.approval?.approvalId),
+    );
   });
 });

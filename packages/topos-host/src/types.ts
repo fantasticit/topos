@@ -14,10 +14,9 @@ export type SessionPhase = (typeof SESSION_PHASES)[number];
  * `resolveSandboxMode`）一直认得它，但桌面端**一次都送不下来**。
  *
  * 收下它不等于纵容它：这是唯一一档不经沙箱接缝的执行（`topos-sandbox` D2），
- * 因此它**不是缺省**（缺省仍是 `workspace-write`，见 `sandboxOf`），界面上要用户
- * 二次确认才选得中（`ComposerPermission`），且每一次运行都在帧流里留一条告警
- * （`RUN_UNCONFINED_CODE`）。专家配置与插件清单那两处仍然声明不出这一档——
- * 它只能是**此刻这个人**为**这一次提交**做的决定。
+ * 它也是当前产品缺省（见 `sandboxOf`），但并不绕过独立审批层：标准模式会对
+ * 未命中规则的 Shell 精确命令首次询问，且每一次运行都在帧流里留一条告警
+ * （`RUN_UNCONFINED_CODE`）。专家配置与插件清单那两处仍然声明不出这一档。
  */
 export const SANDBOX_OPTIONS = ['read-only', 'workspace-write', 'danger-full-access'] as const;
 export type SandboxOption = (typeof SANDBOX_OPTIONS)[number];

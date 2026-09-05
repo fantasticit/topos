@@ -66,6 +66,7 @@ import { contextUsageLoader } from '@/features/conversation/data/index.js';
 import { emptyTranscript, titledSessions } from '@/features/conversation/model/index.js';
 import { diagnosticsWithRuns } from '@/features/diagnostics/application/index.js';
 import { createMcpPort } from '@/features/mcp/data/index.js';
+import { useSecurity } from '@/use-security.js';
 import { createMemoryPort } from '@/features/memory/data/index.js';
 import { useAppearanceSync } from '@/features/preferences/application/index.js';
 import {
@@ -359,6 +360,7 @@ export function AppWorkspace(props: AppProps) {
     live.runs,
   );
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
+  const security = useSecurity(bridge, workspaceId);
   const memory = useMemo(() => createMemoryPort(bridge, workspaceId), [bridge, workspaceId]);
   const mcp = useMemo(() => createMcpPort(bridge, live.capabilities), [bridge, live.capabilities]);
   const enableMcp = useCallback(async () => {

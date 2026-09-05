@@ -1,0 +1,226 @@
+import type { DocStore, EventStore } from '../store/types.js';
+import {
+  type SecurityAuditEvent,
+  type SecurityAuditPage,
+  type SecurityAuditQuery,
+} from '../protocol/security.js';
+
+export { SECURITY_AUDIT_EVENT_TYPES } from '../protocol/security.js';
+export type {
+  SecurityAuditEvent,
+  SecurityAuditEventType,
+  SecurityAuditPage,
+  SecurityAuditQuery,
+} from '../protocol/security.js';
+
+export interface SecurityAuditStore {
+  append(event: SecurityAuditEvent): Promise<void>;
+  partitions(): Promise<readonly string[]>;
+  query(query?: SecurityAuditQuery): Promise<SecurityAuditPage>;
+  cleanupExpired(): Promise<void>;
+  exportJsonl(query?: SecurityAuditQuery): Promise<string>;
+  exportCsv(query?: SecurityAuditQuery): Promise<string>;
+  purgeDays(
+    fromDay: string,
+    toDay: string,
+  ): Promise<{ readonly days: number; readonly records: number }>;
+}
+
+export interface SecurityAuditStoreOptions {
+  readonly events: EventStore<SecurityAuditEvent>;
+  readonly docs: DocStore;
+  readonly retentionDays?: number | undefined;
+  readonly now?: (() => number) | undefined;
+}
+
+const PARTITION_PREFIX = 'partitions';
+const DAY_MS = 86_400_000;
+
+function dayOf(at: number): string {
+  return new Date(at).toISOString().slice(0, 10);
+}
+
+function partitionKey(day: string): string {
+  return `${PARTITION_PREFIX}/${day}.json`;
+}
+
+function dayFromKey(key: string): string | undefined {
+  const matched = /^partitions\/(\d{4}-\d{2}-\d{2})\.json$/u.exec(key);
+  return matched?.[1];
+}
+
+function matchesQuery(event: SecurityAuditEvent, query: SecurityAuditQuery): boolean {
+  if (query.from !== undefined && event.at < query.from) {
+    return false;
+  }
+  if (query.to !== undefined && event.at > query.to) {
+    return false;
+  }
+  for (const field of [
+    'workspaceId',
+    'sessionId',
+    'toolName',
+    'resourceKind',
+    'decision',
+    'decisionSource',
+  ] as const) {
+    if (query[field] !== undefined && event[field] !== query[field]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function csvCell(value: unknown): string {
+  const text = value === undefined || value === null ? '' : String(value);
+  return /[",\r\n]/u.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+function csvOf(events: readonly SecurityAuditEvent[]): string {
+  const columns = [
+    'at',
+    'id',
+    'type',
+    'workspaceId',
+    'sessionId',
+    'runId',
+    'toolName',
+    'resourceKind',
+    'actionSummary',
+    'targetSummary',
+    'decision',
+    'decisionSource',
+    'executionStatus',
+    'code',
+    'exitCode',
+  ] as const;
+  const rows = events.map((event) =>
+    [
+      new Date(event.at).toISOString(),
+      event.id,
+      event.type,
+      event.workspaceId,
+      event.sessionId,
+      event.runId,
+      event.toolName,
+      event.resourceKind,
+      event.actionSummary,
+      event.targetSummary,
+      event.decision,
+      event.decisionSource,
+      event.execution?.status,
+      event.execution?.code,
+      event.execution?.exitCode,
+    ]
+      .map(csvCell)
+      .join(','),
+  );
+  return [columns.join(','), ...rows].join('\n');
+}
+
+async function readPartition(
+  events: EventStore<SecurityAuditEvent>,
+  day: string,
+): Promise<SecurityAuditEvent[]> {
+  const found: SecurityAuditEvent[] = [];
+  for await (const record of events.read(day)) {
+    found.push(record.value);
+  }
+  return found;
+}
+
+export function createSecurityAuditStore(options: SecurityAuditStoreOptions): SecurityAuditStore {
+  const now = options.now ?? Date.now;
+  const retentionDays = options.retentionDays ?? 90;
+
+  const partitions = async (): Promise<readonly string[]> => {
+    const keys = await options.docs.list(PARTITION_PREFIX);
+    return keys.flatMap((key) => dayFromKey(key) ?? []).sort();
+  };
+
+  const cleanupExpired = async (): Promise<void> => {
+    if (options.events.drop === undefined) {
+      return;
+    }
+    const cutoff = dayOf(now() - retentionDays * DAY_MS);
+    for (const day of await partitions()) {
+      if (day >= cutoff) {
+        continue;
+      }
+      await options.events.drop(day);
+      await options.docs.delete(partitionKey(day));
+    }
+  };
+
+  const allOf = async (query: SecurityAuditQuery): Promise<SecurityAuditEvent[]> => {
+    await cleanupExpired();
+    return (
+      await Promise.all((await partitions()).map((day) => readPartition(options.events, day)))
+    )
+      .flat()
+      .filter((event) => matchesQuery(event, query))
+      .sort((left, right) => right.at - left.at);
+  };
+
+  let governanceCounter = 0;
+  const noteGovernance = async (
+    type: 'audit.exported' | 'audit.cleared',
+    actionSummary: string,
+  ): Promise<void> => {
+    governanceCounter += 1;
+    const at = now();
+    const event: SecurityAuditEvent = {
+      id: `audit-governance-${at}-${governanceCounter}`,
+      at,
+      type,
+      actionSummary,
+    };
+    const day = dayOf(at);
+    await options.docs.write(partitionKey(day), JSON.stringify({ day }));
+    await options.events.append(day, [event]);
+  };
+
+  return {
+    async append(event) {
+      const day = dayOf(event.at);
+      await options.docs.write(partitionKey(day), JSON.stringify({ day }));
+      await options.events.append(day, [event]);
+    },
+    partitions,
+    cleanupExpired,
+    async query(query = {}) {
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? 50;
+      if (!Number.isInteger(page) || page <= 0 || !Number.isInteger(pageSize) || pageSize <= 0) {
+        throw new TypeError('审计分页参数必须是大于零的整数。');
+      }
+      const all = await allOf(query);
+      const offset = (page - 1) * pageSize;
+      return { items: all.slice(offset, offset + pageSize), total: all.length, page, pageSize };
+    },
+    async exportJsonl(query = {}) {
+      const content = (await allOf(query)).map((event) => JSON.stringify(event)).join('\n');
+      await noteGovernance('audit.exported', '导出 JSONL 完整安全审计');
+      return content;
+    },
+    async exportCsv(query = {}) {
+      const content = csvOf(await allOf(query));
+      await noteGovernance('audit.exported', '导出 CSV 安全审计摘要');
+      return content;
+    },
+    async purgeDays(fromDay, toDay) {
+      if (options.events.drop === undefined) {
+        throw new TypeError('当前事件存储不支持清理安全审计分片。');
+      }
+      const selected = (await partitions()).filter((day) => day >= fromDay && day <= toDay);
+      let records = 0;
+      for (const day of selected) {
+        records += await options.events.lastSeq(day);
+        await options.events.drop(day);
+        await options.docs.delete(partitionKey(day));
+      }
+      await noteGovernance('audit.cleared', `清理 ${fromDay} 至 ${toDay} 的详细安全审计`);
+      return { days: selected.length, records };
+    },
+  };
+}

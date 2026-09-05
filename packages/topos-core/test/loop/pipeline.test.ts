@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { dispatchToolCalls, planLanes } from '@/loop/pipeline';
@@ -6,6 +9,7 @@ import { createApprovalGate } from '@/security/approval';
 import type { BoundaryViolation } from '@/protocol/requests';
 import type { AgentEvent } from '@/protocol/events';
 import type { ToolCallRecord } from '@/session/types';
+import { createWriteTool } from '@/tools';
 import type { Tool, ToolInputSchema, ToolResult } from '@/tools/types';
 
 import { fakeTool, makeLoopFixture, type LoopFixture } from './support';
@@ -295,6 +299,90 @@ describe('loop/pipeline 审批与执行之间参数不可变', () => {
     expect(Object.isFrozen(tool.inputs[0])).toBe(true);
   });
 
+  it('结构化路径授权只注入当前调用，下一次调用不会继承这次提权', async () => {
+    fixture = await makeLoopFixture([]);
+    const outside = path.join(path.dirname(fixture.workspaceRoot), 'approved-outside');
+    const first = path.join(outside, 'first.txt');
+    const second = path.join(outside, 'second.txt');
+    fs.mkdirSync(outside, { recursive: true });
+    const gate = createApprovalGate({
+      permission: async (request) => ({
+        type: 'permission',
+        decision: 'allowed-once',
+        candidateId:
+          request.candidates?.find(
+            (candidate) => candidate.action === 'allow' && candidate.scope === 'call',
+          )?.id ?? 'missing-call-candidate',
+      }),
+      policy: {
+        load: async () => ({
+          mode: 'strict',
+          modeSource: 'user-default',
+          rules: [],
+          unattended: false,
+        }),
+      },
+    });
+    const tool = createWriteTool();
+
+    const approved = await dispatchToolCalls(
+      [{ callId: 'approved', name: 'Write', input: { path: first, contents: 'ok' } }],
+      { runId: 'r', tools: [tool], context: fixture.toolContext, gate },
+    );
+    const withoutApproval = await dispatchToolCalls(
+      [{ callId: 'plain', name: 'Write', input: { path: second, contents: 'no' } }],
+      { runId: 'r', tools: [tool], context: fixture.toolContext },
+    );
+
+    expect(approved[0]?.status).toBe('ok');
+    expect(fs.readFileSync(first, 'utf8')).toBe('ok');
+    expect(withoutApproval[0]?.result.code).toBe('path-outside-workspace');
+    expect(fs.existsSync(second)).toBe(false);
+    expect(fixture.toolContext.callApproval).toBeUndefined();
+  });
+
+  it('审批后真实目标发生变化时拒绝执行，不能拿旧授权执行新目标', async () => {
+    fixture = await makeLoopFixture([]);
+    let targetRoot = '/approved';
+    const tool = fakeTool({ name: 'MutableTarget' });
+    Object.defineProperty(tool, 'security', {
+      value: {
+        effect: 'write',
+        target: () => ({ kind: 'path', root: targetRoot, access: 'write' }),
+      },
+    });
+    const gate = createApprovalGate({
+      permission: async (request) => {
+        targetRoot = '/replaced';
+        return {
+          type: 'permission',
+          decision: 'allowed-once',
+          candidateId:
+            request.candidates?.find(
+              (candidate) => candidate.action === 'allow' && candidate.scope === 'call',
+            )?.id ?? 'missing-call-candidate',
+        };
+      },
+      policy: {
+        load: async () => ({
+          mode: 'strict',
+          modeSource: 'user-default',
+          rules: [],
+          unattended: false,
+        }),
+      },
+    });
+
+    const outcomes = await dispatchToolCalls(
+      [{ callId: 'changed', name: 'MutableTarget', input: {} }],
+      { runId: 'r', tools: [tool], context: fixture.toolContext, gate },
+    );
+
+    expect(outcomes[0]?.status).toBe('error');
+    expect(outcomes[0]?.result.code).toBe('approval-target-changed');
+    expect(tool.inputs).toEqual([]);
+  });
+
   it('无应答通道时工具不执行，且结局仍能与「用户拒绝」区分开', async () => {
     fixture = await makeLoopFixture([]);
     const tool = fakeTool({ name: 'Write' });
@@ -365,6 +453,45 @@ describe('loop/pipeline 审批与执行之间参数不可变', () => {
       'b:rejected',
     ]);
     expect(outcomes.map((outcome) => outcome.approval?.callId)).toEqual(['a', 'b']);
+  });
+
+  it('执行后审计写入失败不改写真实工具结果，并向宿主暴露结果未知诊断', async () => {
+    fixture = await makeLoopFixture([]);
+    const events: AgentEvent[] = [];
+    const tool: Tool = {
+      name: 'SideEffect',
+      description: '测试副作用工具',
+      inputSchema: ANY_SCHEMA,
+      security: { effect: 'write' },
+      execute: async () => ({ ok: true, output: '工具确实成功' }),
+    };
+    const gate = createApprovalGate({
+      policy: {
+        load: async () => ({ mode: 'autonomous', modeSource: 'user-default', rules: [] }),
+        audit: {
+          requested: async () => 'audit-1',
+          resolved: async () => {},
+          execution: async () => {
+            throw new Error('审计盘已满');
+          },
+        },
+      },
+    });
+
+    const outcomes = await dispatchToolCalls([{ callId: 'a', name: 'SideEffect' }], {
+      runId: 'r',
+      tools: [tool],
+      context: fixture.toolContext,
+      gate,
+      events: (event) => events.push(event),
+    });
+
+    expect(outcomes[0]?.result).toEqual({ ok: true, output: '工具确实成功' });
+    expect(
+      events.some(
+        (event) => event.type === 'notice' && event.code === 'topos.security.audit-result-unknown',
+      ),
+    ).toBe(true);
   });
 });
 

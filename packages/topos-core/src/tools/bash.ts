@@ -47,6 +47,7 @@ import {
   type ToolInputSchema,
   type ToolResult,
 } from './types.js';
+import { commandSecurity } from './security.js';
 
 /**
  * 非登录、非交互：这条 argv 的形态本身就是「不读 profile」的一半。
@@ -569,6 +570,7 @@ function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
     description: dialect.description,
     inputSchema: schemaOf(dialect, background !== undefined),
     name: dialect.name,
+    security: commandSecurity(dialect.name === 'Bash' ? 'bash' : 'powershell'),
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const command = stringField(input, 'command');
       if (command === undefined || command === '') {

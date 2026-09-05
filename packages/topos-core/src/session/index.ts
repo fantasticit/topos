@@ -12,6 +12,8 @@
  * 拿到就能伪造"来自日志"的消息。它是防伪机制的私有部分，不是公开 API。
  */
 export type {
+  ApprovalRequestedEvent,
+  ApprovalResolvedEvent,
   AssistantMessageEvent,
   BlobBlock,
   BookkeepingEvent,
@@ -73,6 +75,7 @@ export {
 } from './model-visible.js';
 
 export { replayEvents } from './replay.js';
+export { foldSessionApprovalRules } from './approval.js';
 export type { DeriveOptions, ModelHistory } from './derive.js';
 export { deriveMessages, maskBoundaryOf } from './derive.js';
 

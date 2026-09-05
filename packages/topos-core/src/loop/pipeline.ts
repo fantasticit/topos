@@ -20,6 +20,7 @@
 import type { ToolKind } from '../protocol/events.js';
 import type { EventBus } from '../registry/events.js';
 import { applyPreapproval } from '../security/approval.js';
+import { matchesApprovalTarget } from '../security/approval-policy.js';
 import type { ApprovalGate, ApprovalOutcome } from '../security/types.js';
 import type { ToolCallRecord } from '../session/types.js';
 import { toolFailure, type Tool, type ToolContext, type ToolResult } from '../tools/types.js';
@@ -226,16 +227,23 @@ async function decidePre(
  */
 async function authorize(
   options: ToolDispatchOptions,
+  tool: Tool,
   call: ToolCallRecord,
 ): Promise<ApprovalOutcome | undefined> {
   const gate = options.gate;
   if (gate === undefined) {
     return undefined;
   }
+  const target =
+    options.context === undefined
+      ? undefined
+      : tool.security?.target?.(call.input, options.context);
   const outcome = await gate.authorize({
     callId: call.callId,
     toolName: call.name,
     input: call.input,
+    ...(tool.security === undefined ? {} : { effect: tool.security.effect }),
+    ...(target === undefined ? {} : { target }),
   });
   return applyPreapproval(outcome, gate.preapproval);
 }
@@ -246,7 +254,7 @@ async function attempt(
   tool: Tool,
   call: ToolCallRecord,
 ): Promise<Attempt> {
-  const approval = await authorize(options, call);
+  const approval = await authorize(options, tool, call);
   if (approval !== undefined && approval.decision !== 'allowed-once') {
     return {
       result: { ok: false, code: 'invalid-input', output: approval.reason },
@@ -282,20 +290,63 @@ async function attempt(
   }
 
   try {
-    const result = await tool.execute(input, context);
+    const callContext =
+      approval?.grantedMatcher === undefined
+        ? context
+        : { ...context, callApproval: approval.grantedMatcher };
+    const currentTarget = tool.security?.target?.(input, callContext);
+    if (
+      approval?.grantedMatcher !== undefined &&
+      tool.security?.target !== undefined &&
+      (currentTarget === undefined ||
+        !matchesApprovalTarget(approval.grantedMatcher, currentTarget))
+    ) {
+      const result = toolFailure(
+        'approval-target-changed',
+        `工具 ${call.name} 未执行：审批后重新解析出的实际目标已发生变化，请针对当前目标重新审批。`,
+      );
+      await recordExecution(options, approval, result);
+      return { result, status: 'error', approval };
+    }
+    const result = await tool.execute(input, callContext);
+    await recordExecution(options, approval, result);
     return { result, status: statusOf(result), approval };
   } catch (error: unknown) {
     // 工具不该抛，抛了就是它自己的 bug。包成结果而不是让它炸穿循环：
     // 一个写坏的工具不该有能力终止整次运行，而模型看到这条消息还有机会换路。
+    const result = toolFailure(
+      'command-failed',
+      `工具 ${call.name} 执行时抛出异常：${error instanceof Error ? error.message : String(error)}`,
+    );
+    await recordExecution(options, approval, result);
     return {
-      result: toolFailure(
-        'command-failed',
-        `工具 ${call.name} 执行时抛出异常：${error instanceof Error ? error.message : String(error)}`,
-      ),
+      result,
       status: 'error',
       approval,
     };
   }
+}
+
+async function recordExecution(
+  options: ToolDispatchOptions,
+  approval: ApprovalOutcome | undefined,
+  result: ToolResult,
+): Promise<void> {
+  if (approval === undefined) {
+    return;
+  }
+  const recorded = await options.gate?.recordExecution?.(approval, result);
+  if (recorded !== 'unknown') {
+    return;
+  }
+  options.events?.({
+    type: 'notice',
+    level: 'warn',
+    code: 'topos.security.audit-result-unknown',
+    message:
+      `操作 ${approval.approvalId} 已执行，但执行结果未能写入安全审计。` +
+      '请检查安全中心的存储诊断；审批请求记录仍保留为结果未知。',
+  });
 }
 
 /**

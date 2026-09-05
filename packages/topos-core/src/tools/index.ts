@@ -22,6 +22,7 @@ export type {
   ToolInputSchema,
   ToolAttachmentRef,
   ToolResult,
+  ToolSecurityDeclaration,
 } from './types.js';
 export { TOOL_ERROR_CODES, ToolConfigError } from './types.js';
 

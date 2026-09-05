@@ -16,6 +16,10 @@ import { describe, expect, it } from 'vitest';
 import { ENV_KEYS, FILL_USAGE_SHORTHAND, readConfig } from '@/commands/config.js';
 
 describe('缺省不补零', () => {
+  it('沙箱缺省保持完全访问，审批层负责标准模式下的精确命令询问', () => {
+    expect(readConfig({}).sandboxMode).toBe('danger-full-access');
+  });
+
   it('没设这个变量时补零清单是空的——不声明就不补，缺项照常报错', () => {
     expect(readConfig({}).fillUsage).toEqual([]);
   });

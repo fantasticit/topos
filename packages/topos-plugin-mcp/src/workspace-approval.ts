@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import type { DocStore } from '@topos/core';
+import type { ApprovalMatcher, DocStore } from '@topos/core';
 
 import { isMcpServerId } from './server-id.js';
 import { stableJson } from './result.js';
@@ -71,6 +71,25 @@ export function mcpServerConnectionDigest(server: McpServerConfig): string {
     ),
   );
   return createHash('sha256').update(stableJson(connection)).digest('hex');
+}
+
+/** MCP 授权的结构化目标；连接配置变化会得到不同摘要，旧规则自然失效。 */
+export function mcpApprovalMatcher(
+  server: McpServerConfig,
+  tool?: string,
+): Extract<ApprovalMatcher, { readonly kind: 'external-tool' }> {
+  return {
+    kind: 'external-tool',
+    provider: 'mcp',
+    service: server.id,
+    ...(tool === undefined ? {} : { tool }),
+    configDigest: mcpServerConnectionDigest(server),
+  };
+}
+
+/** 只由旧工作区授权迁移使用的稳定规则标识。 */
+export function migratedMcpApprovalRuleId(server: McpServerConfig): string {
+  return `legacy-mcp-${createHash('sha256').update(server.id).digest('hex').slice(0, 24)}`;
 }
 
 export function mcpServerAccessAddress(server: McpServerConfig): string {

@@ -64,6 +64,8 @@ export interface ConnectSpec {
   readonly prompt: string;
   readonly maxTurns: number | undefined;
   readonly env: EnvTable;
+  /** 没有交互应答通道时为真。 */
+  readonly unattended?: boolean | undefined;
   /**
    * 用户主目录（引导文件的落点）。**由命令层给，接入点不自己去猜**。
    *
@@ -373,16 +375,17 @@ export async function runCommand(args: RunArgs, deps: RunCommandDeps): Promise<n
   const now = deps.now ?? Date.now;
   const runId = `run-${now()}`;
   const sessionId = args.sessionId ?? `session-${now()}`;
+  const interactive = interactiveOf(args, deps);
   const connection = await deps.connect({
     runId,
     sessionId,
     prompt,
     maxTurns: args.maxTurns,
     env: deps.env,
+    unattended: !interactive,
     ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
   });
 
-  const interactive = interactiveOf(args, deps);
   const ascii = asciiMode(deps.env as NodeJS.ProcessEnv);
   const bridge = createEventBridge();
   const prompts = createPromptBridge();

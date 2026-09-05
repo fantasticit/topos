@@ -1,0 +1,138 @@
+import { randomUUID } from 'node:crypto';
+
+import {
+  createApprovalAuditRuntime,
+  foldSessionApprovalRules,
+  isPreapprovalAllowed,
+  type ApprovalCandidate,
+  type ApprovalContext,
+  type ApprovalPolicyRuntime,
+  type ApprovalRule,
+  type EffectiveApprovalSettings,
+  type SecurityAuditStore,
+  type SessionLog,
+  type UnattendedPreapproval,
+} from '@topos/core';
+
+export interface HostPolicyInput {
+  readonly workspaceId: string;
+  readonly session: SessionLog;
+  readonly unattended: boolean;
+  readonly preapproval?: UnattendedPreapproval | undefined;
+}
+
+export interface HostPolicyDependencies {
+  readonly audit: SecurityAuditStore;
+  readonly settings: (workspaceId: string) => Promise<EffectiveApprovalSettings>;
+  readonly rules: (workspaceId: string) => Promise<readonly ApprovalRule[]>;
+  readonly saveRule: (rule: ApprovalRule, workspaceId: string) => Promise<void>;
+  readonly recordRuleHit: (ruleId: string, workspaceId: string) => Promise<void>;
+  readonly deleteWorkspaceRule: (ruleId: string, workspaceId: string) => Promise<void>;
+}
+
+function sessionRule(
+  input: HostPolicyInput,
+  candidate: ApprovalCandidate,
+  context: ApprovalContext,
+  rule: ApprovalRule,
+) {
+  const matcher = rule.matcher;
+  const auditId = context.auditId ?? randomUUID();
+  return input.session
+    .append([
+      {
+        type: 'approval.resolved',
+        approvalId: context.approvalId,
+        auditId,
+        decision: candidate.action === 'allow' ? 'allowed-once' : 'rejected',
+        source: 'user',
+        candidateId: candidate.id,
+        matchedRuleId: rule.id,
+        actualScope: matcher,
+        ruleScope: 'session',
+        ruleActive: true,
+        at: Date.now(),
+      },
+    ])
+    .then(() => ({
+      ruleId: rule.id,
+      rollback: async () => {
+        await input.session.append([
+          {
+            type: 'approval.resolved',
+            approvalId: context.approvalId,
+            auditId,
+            decision: 'rejected',
+            source: 'audit-failure',
+            matchedRuleId: rule.id,
+            actualScope: matcher,
+            ruleScope: 'session',
+            ruleActive: false,
+            at: Date.now(),
+          },
+        ]);
+      },
+    }));
+}
+
+async function persistSelection(
+  dependencies: HostPolicyDependencies,
+  input: HostPolicyInput,
+  candidate: ApprovalCandidate,
+  context: ApprovalContext,
+) {
+  if (candidate.scope === 'call' || candidate.matcher === undefined) {
+    return {};
+  }
+  const rule: ApprovalRule = {
+    id: randomUUID(),
+    effect: candidate.action,
+    scope: candidate.scope,
+    matcher: candidate.matcher,
+    enabled: true,
+    createdAt: new Date().toISOString(),
+  };
+  if (candidate.scope === 'session') {
+    return sessionRule(input, candidate, context, rule);
+  }
+  await dependencies.saveRule(rule, input.workspaceId);
+  return {
+    ruleId: rule.id,
+    rollback: () => dependencies.deleteWorkspaceRule(rule.id, input.workspaceId),
+  };
+}
+
+export function createHostApprovalPolicy(
+  dependencies: HostPolicyDependencies,
+  input: HostPolicyInput,
+): ApprovalPolicyRuntime {
+  return {
+    isTaskPreapproved(violation) {
+      return (
+        input.preapproval !== undefined &&
+        violation !== undefined &&
+        isPreapprovalAllowed(violation.kind, input.preapproval)
+      );
+    },
+    audit: createApprovalAuditRuntime({
+      audit: dependencies.audit,
+      session: input.session,
+      workspaceId: input.workspaceId,
+      ids: randomUUID,
+    }),
+    async load() {
+      const records = await input.session.records();
+      return {
+        ...(await dependencies.settings(input.workspaceId)),
+        rules: [
+          ...(await dependencies.rules(input.workspaceId)),
+          ...foldSessionApprovalRules(records.map((record) => record.value)),
+        ],
+        unattended: input.unattended,
+      };
+    },
+    recordRuleHit: (ruleId) => dependencies.recordRuleHit(ruleId, input.workspaceId),
+    persistSelection: (candidate, context) =>
+      persistSelection(dependencies, input, candidate, context),
+  };
+}

@@ -8,8 +8,8 @@
  *
  * 两处缺省值是**安全决定**，不是便利：
  *
- *  - `TOPOS_SANDBOX_MODE` 缺省 `workspace-write`：写限制在工作区内，
- *    而不是 `danger-full-access`。不受限执行必须是用户打出来的字，不是我们送的。
+ *  - `TOPOS_SANDBOX_MODE` 缺省 `danger-full-access`：保持产品既有的完全访问体验；
+ *    审批层独立负责标准模式下的 Shell 精确命令首次询问与敏感操作拦截。
  *  - `TOPOS_SANDBOX_ENFORCEMENT` 缺省 `partial`：缺省成 `full` 会让 Windows 上
  *    任何命令都跑不了。这是一个**明写出来的降级**——`topos doctor` 会把本机实际
  *    拿到的完整性报出来，用户据此决定要不要调紧。
@@ -246,7 +246,7 @@ export function readConfig(env: EnvTable): ToposConfig {
         ? { baseUrl, apiKey: apiKey ?? '', model }
         : undefined,
     missing,
-    sandboxMode: oneOf(trimmed(env, ENV_KEYS.sandboxMode), SANDBOX_MODES, 'workspace-write'),
+    sandboxMode: oneOf(trimmed(env, ENV_KEYS.sandboxMode), SANDBOX_MODES, 'danger-full-access'),
     requiredEnforcement: oneOf(trimmed(env, ENV_KEYS.enforcement), SANDBOX_ENFORCEMENTS, 'partial'),
     fillUsage: fill.fields,
     unknownFillUsage: fill.unknown,

@@ -133,6 +133,70 @@ describe('protocol/requests 审批四态', () => {
 });
 
 describe('protocol/requests 结构化边界信息', () => {
+  it('协议 25 传递宿主候选编号，并保留旧工作区授权字段', () => {
+    const request: ServerFrame = {
+      v: PROTOCOL_VERSION,
+      vMinor: 25,
+      runId: 'run-1',
+      seq: 1,
+      ts: 1,
+      kind: 'request',
+      id: 'req-approval',
+      request: {
+        type: 'permission',
+        callId: 'call-shell',
+        toolName: 'PowerShell',
+        violation: {
+          kind: 'command.exact',
+          shell: 'powershell',
+          command: 'Get-ChildItem',
+          cwd: 'C:\\workspace',
+          sandboxMode: 'danger-full-access',
+        },
+        candidates: [
+          { id: 'once', action: 'allow', scope: 'call' },
+          {
+            id: 'workspace-command',
+            action: 'allow',
+            scope: 'workspace',
+            matcher: {
+              kind: 'command',
+              shell: 'powershell',
+              cwd: 'C:\\workspace',
+              sandboxMode: 'danger-full-access',
+              commandHash: 'a'.repeat(64),
+            },
+          },
+        ],
+      },
+    };
+    const reply: ClientFrame = {
+      v: PROTOCOL_VERSION,
+      vMinor: 25,
+      runId: 'run-1',
+      seq: 2,
+      ts: 2,
+      kind: 'reply',
+      id: 'req-approval',
+      payload: {
+        type: 'permission',
+        decision: 'allowed-once',
+        candidateId: 'workspace-command',
+        approvalScope: 'workspace',
+      },
+    };
+
+    expect(PROTOCOL_MINOR_VERSION).toBe(25);
+    expect(decodeServerFrame(encodeFrame(request))).toMatchObject({
+      ok: true,
+      frame: { request: { candidates: [{ id: 'once' }, { id: 'workspace-command' }] } },
+    });
+    expect(decodeClientFrame(encodeFrame(reply))).toMatchObject({
+      ok: true,
+      frame: { payload: { candidateId: 'workspace-command', approvalScope: 'workspace' } },
+    });
+  });
+
   it('MCP 审批保留脱敏访问地址，工作区授权回复保留授权范围', () => {
     const request: ServerFrame = {
       v: PROTOCOL_VERSION,
@@ -180,9 +244,13 @@ describe('protocol/requests 结构化边界信息', () => {
   it('边界类型是枚举，不是自由文本', () => {
     expect([...BOUNDARY_VIOLATION_KINDS]).toEqual([
       'path.outside',
+      'path.changed',
+      'command.exact',
       'network.egress',
       'delete.bulk',
       'host.tool',
+      'tool.side-effect',
+      'tool.unknown-side-effect',
       'quota',
     ]);
   });

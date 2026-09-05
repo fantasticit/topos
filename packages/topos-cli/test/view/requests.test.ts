@@ -13,7 +13,12 @@
  * 因此这里检查的是"主对象与次要事实各归各位"，而不是拼出来的句子长什么样。
  */
 import { describe, expect, it } from 'vitest';
-import type { BoundaryViolation, ReplyPayload, RequestFrame } from '@topos/core/protocol';
+import type {
+  BoundaryViolation,
+  PermissionRequest,
+  ReplyPayload,
+  RequestFrame,
+} from '@topos/core/protocol';
 
 import {
   admitRequest,
@@ -262,6 +267,110 @@ describe('答案 → 应答载荷', () => {
       { type: 'permission', decision: 'allowed-once' },
       { type: 'permission', decision: 'rejected' },
       { type: 'permission', decision: 'cancelled' },
+    ]);
+  });
+
+  it('结构化授权只回传宿主提供的候选编号', () => {
+    const request: PermissionRequest = {
+      type: 'permission',
+      violation: {
+        kind: 'command.exact',
+        shell: 'bash',
+        cwd: '/ws',
+        command: 'echo ok',
+        sandboxMode: 'danger-full-access',
+      },
+      toolName: 'Bash',
+      approvalMode: 'standard',
+      approvalModeSource: 'workspace-override',
+      effect: 'process',
+      target: {
+        kind: 'command',
+        shell: 'bash',
+        cwd: '/ws',
+        sandboxMode: 'danger-full-access',
+        commandHash: 'a'.repeat(64),
+      },
+      candidates: [
+        { id: 'allow-call', action: 'allow', scope: 'call' },
+        {
+          id: 'allow-workspace',
+          action: 'allow',
+          scope: 'workspace',
+          matcher: {
+            kind: 'command',
+            shell: 'bash',
+            cwd: '/ws',
+            sandboxMode: 'danger-full-access',
+            commandHash: 'a'.repeat(64),
+          },
+        },
+      ],
+    };
+    const admitted = admitRequest(frame(request));
+    if (admitted.verdict !== 'prompt' || admitted.prompt.body.kind !== 'approval') {
+      throw new Error('审批请求未进入审批面板');
+    }
+
+    expect((admitted.prompt.body.candidates ?? []).map((candidate) => candidate.id)).toEqual([
+      'allow-call',
+      'allow-workspace',
+    ]);
+    expect(
+      replyPayloadOf(admitted.prompt.body, {
+        kind: 'approval',
+        choice: 'allow-workspace',
+        candidateId: 'allow-workspace',
+      }),
+    ).toEqual({
+      type: 'permission',
+      decision: 'allowed-once',
+      candidateId: 'allow-workspace',
+    });
+  });
+
+  it('外部服务范围候选使用独立键位，避免与单工具工作区授权冲突', () => {
+    const request: PermissionRequest = {
+      type: 'permission',
+      violation: { kind: 'tool.side-effect', tool: 'mcp__remote__search', effect: 'external' },
+      candidates: [
+        {
+          id: 'allow-tool',
+          action: 'allow',
+          scope: 'workspace',
+          matcher: {
+            kind: 'external-tool',
+            provider: 'mcp',
+            service: 'remote',
+            tool: 'mcp__remote__search',
+            configDigest: 'digest-1',
+          },
+        },
+        {
+          id: 'allow-service',
+          action: 'allow',
+          scope: 'workspace',
+          matcher: {
+            kind: 'external-tool',
+            provider: 'mcp',
+            service: 'remote',
+            configDigest: 'digest-1',
+          },
+        },
+      ],
+    };
+    const admitted = admitRequest(frame(request));
+    if (admitted.verdict !== 'prompt' || admitted.prompt.body.kind !== 'approval') {
+      throw new Error('审批请求未进入审批面板');
+    }
+
+    expect(admitted.prompt.body.candidates).toEqual([
+      expect.objectContaining({ id: 'allow-tool', key: 'w' }),
+      expect.objectContaining({
+        id: 'allow-service',
+        key: 's',
+        label: expect.stringContaining('整项服务'),
+      }),
     ]);
   });
 

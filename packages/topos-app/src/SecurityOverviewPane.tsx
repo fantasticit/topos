@@ -1,0 +1,124 @@
+import { Alert, Button, Select, Tag } from 'antd';
+import { Boxes, ExternalLink, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+
+import type { ApprovalMode } from '@topos/core/protocol';
+
+import type { SecurityOverview } from './security-commands.js';
+import { sandboxModeLabelOf } from './sandbox-labels.js';
+import { APPROVAL_MODE_LABELS, MODE_SOURCE_LABELS } from './security-center-view.js';
+import type { SandboxChoice } from './slash.js';
+import type { SecurityPort } from './use-security.js';
+import styles from './security-center.module.css';
+
+export function SecurityOverviewPane(props: {
+  readonly overview: SecurityOverview;
+  readonly port: SecurityPort;
+  readonly sandboxMode: SandboxChoice;
+  readonly onRefresh: () => Promise<void>;
+  readonly onOpenPlugins?: (() => void) | undefined;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [modeScope, setModeScope] = useState<'user' | 'workspace'>('workspace');
+  const settings = props.overview.settings;
+  const fullAccess = props.sandboxMode === 'danger-full-access';
+  const setMode = async (mode: ApprovalMode) => {
+    setSaving(true);
+    try {
+      await props.port.setMode(modeScope, mode);
+      await props.onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className={styles.stack} data-security-overview>
+      {fullAccess ? (
+        <Alert
+          type="warning"
+          showIcon
+          data-full-access-warning
+          title="当前沙箱为完全访问"
+          description="工作区边界不限制文件与进程访问。审批规则和内核强制保护仍然生效，未获批准的敏感操作不会执行。"
+        />
+      ) : null}
+      <section className={styles.hero}>
+        <div className={styles.heroIcon}>{fullAccess ? <ShieldAlert /> : <ShieldCheck />}</div>
+        <div
+          className={styles.heroCopy}
+          data-approval-mode
+          data-mode={settings.mode}
+          data-source={settings.modeSource}
+        >
+          <span>当前审批模式</span>
+          <strong>{APPROVAL_MODE_LABELS[settings.mode]}</strong>
+          <small>来源：{MODE_SOURCE_LABELS[settings.modeSource]}</small>
+          <small data-current-sandbox>当前沙箱：{sandboxModeLabelOf(props.sandboxMode)}</small>
+        </div>
+        <Select
+          aria-label="审批模式设置范围"
+          value={modeScope}
+          onChange={setModeScope}
+          options={[
+            { value: 'workspace', label: '当前工作区覆盖' },
+            { value: 'user', label: '用户默认设置' },
+          ]}
+        />
+        <Select
+          aria-label="当前工作区审批模式"
+          value={settings.mode}
+          loading={saving}
+          onChange={(mode) => void setMode(mode)}
+          options={Object.entries(APPROVAL_MODE_LABELS).map(([value, label]) => ({ value, label }))}
+        />
+      </section>
+      <div className={styles.metrics}>
+        <article data-rule-count="allow">
+          <span>生效允许规则</span>
+          <strong>{props.overview.counts.allow}</strong>
+        </article>
+        <article data-rule-count="deny">
+          <span>生效拒绝规则</span>
+          <strong>{props.overview.counts.deny}</strong>
+        </article>
+        <article data-rule-count="external">
+          <span>外部服务授权</span>
+          <strong>{props.overview.counts.external}</strong>
+        </article>
+      </div>
+      <section className={styles.card}>
+        <header className={styles.cardHeader}>
+          <div>
+            <Boxes size={18} />
+            <strong>内核插件信任</strong>
+          </div>
+          <Tag>独立治理</Tag>
+        </header>
+        <p>
+          插件代码信任与工具调用授权保持独立；安全中心统一展示审计，不会把代码信任转换成长期调用规则。
+        </p>
+        <Button icon={<ExternalLink size={14} />} onClick={props.onOpenPlugins}>
+          打开插件配置
+        </Button>
+      </section>
+      <section className={styles.card}>
+        <header className={styles.cardHeader}>
+          <strong>最近阻止事件</strong>
+          <Tag>{props.overview.recentBlocked.length}</Tag>
+        </header>
+        {props.overview.recentBlocked.length === 0 ? (
+          <p>最近没有被审批策略阻止的操作。</p>
+        ) : (
+          <div className={styles.compactList}>
+            {props.overview.recentBlocked.map((event) => (
+              <div key={event.id}>
+                <strong>{event.actionSummary}</strong>
+                <span>{event.targetSummary ?? '目标未提供'}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

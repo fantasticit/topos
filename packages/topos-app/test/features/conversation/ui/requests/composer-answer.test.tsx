@@ -46,6 +46,47 @@ const mcpPending: PendingRequest = {
   },
 };
 
+const governedPending: PendingRequest = {
+  id: 'ap-governed',
+  request: {
+    type: 'permission',
+    violation: { kind: 'tool.side-effect', tool: 'Write', effect: 'write' },
+    candidates: [
+      { id: 'allow-call', action: 'allow', scope: 'call' },
+      {
+        id: 'allow-session-path',
+        action: 'allow',
+        scope: 'session',
+        matcher: { kind: 'path', root: 'C:\\work', access: 'write' },
+      },
+      {
+        id: 'allow-workspace-path',
+        action: 'allow',
+        scope: 'workspace',
+        matcher: { kind: 'path', root: 'C:\\work', access: 'write' },
+      },
+      {
+        id: 'allow-workspace-service',
+        action: 'allow',
+        scope: 'workspace',
+        matcher: {
+          kind: 'external-tool',
+          provider: 'mcp',
+          service: 'remote',
+          configDigest: 'digest-1',
+        },
+      },
+      { id: 'deny-call', action: 'deny', scope: 'call' },
+      {
+        id: 'deny-workspace-path',
+        action: 'deny',
+        scope: 'workspace',
+        matcher: { kind: 'path', root: 'C:\\work', access: 'write' },
+      },
+    ],
+  },
+};
+
 const choicePending: PendingRequest = {
   id: 'q1',
   request: {
@@ -127,6 +168,26 @@ describe('composer 应答面', () => {
 
     rerender(<ComposerAnswer pending={head} onAnswer={() => undefined} />);
     expect(document.querySelector('[data-answer-allow-workspace]')).toBeNull();
+  });
+
+  it('结构化审批候选完整显示任务、工作区允许与工作区拒绝', async () => {
+    const user = userEvent.setup();
+    const calls: unknown[] = [];
+    render(
+      <ComposerAnswer pending={governedPending} onAnswer={(payload) => calls.push(payload)} />,
+    );
+
+    expect(document.querySelector('[data-answer-candidate="allow-session-path"]')).not.toBeNull();
+    expect(document.querySelector('[data-answer-candidate="deny-workspace-path"]')).not.toBeNull();
+    expect(
+      document.querySelector('[data-answer-candidate="allow-workspace-service"]')?.textContent,
+    ).toContain('整项服务');
+    expect(document.querySelector('[data-permission-summary]')).not.toBeNull();
+    expect(document.querySelector('[data-approval-target]')).not.toBeNull();
+    await user.click(document.querySelector('[data-answer-candidate="allow-workspace-path"]')!);
+    expect(calls).toEqual([
+      { type: 'permission', decision: 'allowed-once', candidateId: 'allow-workspace-path' },
+    ]);
   });
 
   it('未知请求没有审批键，无法应答提交 unavailable', async () => {

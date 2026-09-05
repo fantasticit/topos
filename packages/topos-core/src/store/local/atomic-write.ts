@@ -23,6 +23,7 @@ import path from 'node:path';
  * 同机任何用户都读得到这些，而这些东西没有一样是打算给别人看的。
  */
 export const PRIVATE_FILE_MODE = 0o600;
+export const PRIVATE_DIRECTORY_MODE = 0o700;
 
 /**
  * 原子替换。三个细节都不是可选的：
@@ -34,16 +35,16 @@ export const PRIVATE_FILE_MODE = 0o600;
  *
  * 权限位跟着临时文件走：rename 保留源 inode 的权限，因此**建临时文件时就得对**，
  * 否则改的是一个马上要被替换掉的 inode。收紧必须发生在**创建的那一刻**：事后
- * `chmod` 有一个真实的窗口——rename 之后、chmod 之前文件已经可读。目录权限不在
- * 这里管（`mkdir` 走缺省）：目录名本身不是秘密，而收紧目录会连带影响同一棵树下
- * 别的用途。
+ * `chmod` 有一个真实的窗口——rename 之后、chmod 之前文件已经可读。新建目录同样
+ * 从创建时使用 0700：安全审计原始入参、会话日志与模型凭据都落在这套存储下，
+ * 目录可枚举本身也会泄露任务和分片结构。
  */
 export async function writeFileAtomic(
   file: string,
   contents: string,
   mode = PRIVATE_FILE_MODE,
 ): Promise<void> {
-  await mkdir(path.dirname(file), { recursive: true });
+  await mkdir(path.dirname(file), { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
     const handle = await open(temporary, 'w', mode);

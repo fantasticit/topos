@@ -164,6 +164,34 @@ describe('工作区可写档：写按可写根判，读照样不设防', () => {
     expect(fs.readFileSync(target, 'utf8')).toBe('{}');
   });
 
+  it('审批只为当前调用列名的路径在受限档下可写', async () => {
+    const target = path.join(userDir, 'approved.txt');
+
+    const result = await createWriteTool().execute(
+      { path: target, contents: '经本次审批写入' },
+      withMode('workspace-write', {
+        callApproval: { kind: 'path', root: userDir, access: 'write' },
+      }),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(fs.readFileSync(target, 'utf8')).toBe('经本次审批写入');
+  });
+
+  it('只读档也只对冻结的已批准写入调用临时开放目标目录', async () => {
+    const target = path.join(userDir, 'approved-read-only.txt');
+
+    const result = await createWriteTool().execute(
+      { path: target, contents: '单次授权' },
+      withMode('read-only', {
+        callApproval: { kind: 'path', root: userDir, access: 'write' },
+      }),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(fs.readFileSync(target, 'utf8')).toBe('单次授权');
+  });
+
   it('Read 读得到工作区之外——三个后端一个都不限制读，拦下 Read 只拦得住 Read 自己', async () => {
     const outside = path.join(userDir, 'log.txt');
     fs.writeFileSync(outside, '外面的日志\n');
@@ -260,6 +288,21 @@ describe('运行时必需的落点：三档都拒', () => {
 
     expect(result.ok).toBe(false);
     expect(fs.existsSync(underHome('config.json'))).toBe(false);
+  });
+
+  it('单次路径授权也不能覆盖运行时强制保护', async () => {
+    const target = underHome('users', 'u1', 'events.jsonl');
+
+    const result = await createWriteTool().execute(
+      { path: target, contents: '伪造' },
+      {
+        ...fullAccess(),
+        callApproval: { kind: 'path', root: path.dirname(target), access: 'write' },
+      },
+    );
+
+    expect(result.ok).toBe(false);
+    expect(fs.existsSync(target)).toBe(false);
   });
 
   /*

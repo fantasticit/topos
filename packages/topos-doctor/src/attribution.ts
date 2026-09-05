@@ -80,6 +80,8 @@ export const FAILURE_CAUSES = [
   'sandbox-runner-failure',
   /** 进程根本没启动。**今天真实撞到的那次**：沙箱根不在盘上 → cwd 不存在 → ENOENT。 */
   'tool-launch-failed',
+  /** 审批后重新解析的真实目标改变，旧授权不能用于新目标。 */
+  'approval-target-changed',
   /** 有工具根本没能执行，但具体是哪一种说不出来（工具码缺席或本端不认识）。 */
   'tool-execution-impossible',
   /** 反复执行失败，失败预算耗尽。 */
@@ -199,6 +201,7 @@ const NEVER_RAN_CAUSES: Readonly<Record<NeverRanToolErrorCode, FailureCause>> = 
   'enforcement-insufficient': 'sandbox-enforcement-insufficient',
   'sandbox-runner-failure': 'sandbox-runner-failure',
   'launch-failed': 'tool-launch-failed',
+  'approval-target-changed': 'approval-target-changed',
 };
 
 type CauseVerdict = Pick<
