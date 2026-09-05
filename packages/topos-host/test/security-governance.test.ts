@@ -16,6 +16,84 @@ const USER_DENY: ApprovalRule = {
   createdAt: '2026-09-04T00:00:00.000Z',
 };
 
+describe('治理审计失败关闭', () => {
+  it('审计尚未完成时启用状态不可见，成功后才提交', async () => {
+    await withHost(async (host) => {
+      const rule = { ...USER_DENY, effect: 'allow' as const, enabled: false };
+      await host.security.saveRule(rule);
+      let entered = () => {};
+      let release = () => {};
+      const pending = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const resume = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const append = host.security.audit.append.bind(host.security.audit);
+      const audit = vi
+        .spyOn(host.security.audit, 'append')
+        .mockImplementationOnce(async (event) => {
+          entered();
+          await resume;
+          return append(event);
+        });
+      const enabling = host.security.setRuleEnabled(rule.id, 'user', true);
+      await pending;
+      const beforeCommit = await host.security.rules();
+      release();
+      await enabling;
+      audit.mockRestore();
+      expect(beforeCommit).toEqual([rule]);
+      expect(await host.security.rules()).toEqual([{ ...rule, enabled: true }]);
+    });
+  });
+
+  it.each(['disable', 'delete'] as const)('%s 拒绝规则审计失败时保护仍然生效', async (action) => {
+    await withHost(async (host) => {
+      await host.security.saveRule(USER_DENY);
+      const failure = vi
+        .spyOn(host.security.audit, 'append')
+        .mockRejectedValueOnce(new Error('审计失败'));
+      const mutation =
+        action === 'disable'
+          ? host.security.setRuleEnabled(USER_DENY.id, 'user', false)
+          : host.security.deleteRule(USER_DENY.id, 'user');
+      await expect(mutation).rejects.toThrow();
+      failure.mockRestore();
+      expect(await host.security.rules()).toEqual([USER_DENY]);
+    });
+  });
+
+  it.each(['user', 'workspace'] as const)('切换 %s 自主模式审计失败时保留原模式', async (scope) => {
+    await withHost(async (host) => {
+      const workspaceId = scope === 'workspace' ? 'workspace-a' : undefined;
+      await host.security.writeSettings(workspaceId, scope, { mode: 'strict' });
+      const previous = await host.security.settings(workspaceId);
+      const failure = vi
+        .spyOn(host.security.audit, 'append')
+        .mockRejectedValueOnce(new Error('审计失败'));
+      await expect(
+        host.security.writeSettings(workspaceId, scope, { mode: 'autonomous' }),
+      ).rejects.toThrow();
+      failure.mockRestore();
+      expect(await host.security.settings(workspaceId)).toEqual(previous);
+    });
+  });
+
+  it('启用允许规则审计失败时，授权必须保持停用', async () => {
+    await withHost(async (host) => {
+      const rule = { ...USER_DENY, effect: 'allow' as const, enabled: false };
+      await host.security.saveRule(rule);
+      const failure = vi
+        .spyOn(host.security.audit, 'append')
+        .mockRejectedValueOnce(new Error('审计失败'));
+      await expect(host.security.setRuleEnabled(rule.id, 'user', true)).rejects.toThrow();
+      failure.mockRestore();
+      expect(await host.security.rules()).toEqual([rule]);
+    });
+  });
+});
+
 describe('中央安全治理存储', () => {
   it('规则变更的审计失败时新授权不能留在存储中', async () => {
     await withHost(async (host) => {

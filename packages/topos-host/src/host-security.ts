@@ -52,15 +52,36 @@ export interface HostSecurity {
   }): ApprovalPolicyRuntime;
 }
 
-function storesFor(process: ProcessContext, userId: string, workspaceId?: string) {
+function storesFor(context: GovernanceContext, workspaceId?: string) {
+  const { process, userId } = context;
+  const beforeCommit = async (
+    before: ApprovalRule | undefined,
+    after: ApprovalRule | undefined,
+  ) => {
+    const rule = after ?? before;
+    if (rule === undefined) {
+      return;
+    }
+    await noteGovernance(context, {
+      type: 'rule.mutated',
+      ...(workspaceId === undefined ? {} : { workspaceId }),
+      resourceKind: rule.matcher.kind,
+      actionSummary: after === undefined ? '撤销审批规则' : '保存审批规则',
+      targetSummary: JSON.stringify({ before: before ?? null, after: after ?? null }),
+      targetMatcher: rule.matcher,
+      matchedRuleId: rule.id,
+    });
+  };
   const user = createApprovalRuleStore(
     process.storage.createDocStore(process.layout.user(userId).security),
+    beforeCommit,
   );
   const workspace =
     workspaceId === undefined
       ? undefined
       : createApprovalRuleStore(
           process.storage.createDocStore(process.layout.workspace(userId, workspaceId).security),
+          beforeCommit,
         );
   return { user, workspace };
 }
@@ -109,18 +130,18 @@ async function rulesFor(
   context: GovernanceContext,
   workspaceId?: string,
 ): Promise<readonly ApprovalRule[]> {
-  const stores = storesFor(context.process, context.userId, workspaceId);
+  const stores = storesFor(context, workspaceId);
   return [
     ...(await stores.user.list()),
     ...(stores.workspace === undefined ? [] : await stores.workspace.list()),
   ];
 }
 
-async function saveRuleFor(
+async function normalizedRuleFor(
   context: GovernanceContext,
   rule: ApprovalRule,
   workspaceId?: string,
-): Promise<void> {
+): Promise<ApprovalRule & { readonly scope: 'user' | 'workspace' }> {
   if (rule.scope === 'session') {
     throw new TypeError('会话规则只能由正在运行的会话日志创建。');
   }
@@ -134,18 +155,16 @@ async function saveRuleFor(
     allowHighRiskPersistentGrants: current.allowHighRiskPersistentGrants,
     runtimeCriticalRoots: [context.process.home],
   });
-  const targetStore = storeOf(storesFor(context.process, context.userId, workspaceId), scope);
-  const previous = (await targetStore.list()).find((item) => item.id === normalizedRule.id);
-  await noteGovernance(context, {
-    type: 'rule.mutated',
-    ...(workspaceId === undefined ? {} : { workspaceId }),
-    resourceKind: normalizedRule.matcher.kind,
-    actionSummary: previous === undefined ? '创建审批规则' : '修改审批规则',
-    targetSummary: JSON.stringify({ before: previous, after: normalizedRule }),
-    targetMatcher: normalizedRule.matcher,
-    matchedRuleId: normalizedRule.id,
-  });
-  await targetStore.save(normalizedRule);
+  return { ...normalizedRule, scope };
+}
+
+async function saveRuleFor(
+  context: GovernanceContext,
+  rule: ApprovalRule,
+  workspaceId?: string,
+): Promise<void> {
+  const normalized = await normalizedRuleFor(context, rule, workspaceId);
+  await storeOf(storesFor(context, workspaceId), normalized.scope).save(normalized);
 }
 
 async function writeSettingsFor(
@@ -154,7 +173,6 @@ async function writeSettingsFor(
   scope: 'user' | 'workspace',
   value: ApprovalSettingsDocument,
 ): Promise<void> {
-  const previous = await settingsFor(context, workspaceId);
   if (scope === 'workspace' && workspaceId === undefined) {
     throw new TypeError('工作区审批设置必须绑定一个工作区。');
   }
@@ -164,18 +182,19 @@ async function writeSettingsFor(
       context.process.layout.workspace(context.userId, workspaceId).security,
     );
   }
-  await writeApprovalSettings(docs, value);
-  await noteGovernance(context, {
-    type: 'mode.changed',
-    ...(workspaceId === undefined ? {} : { workspaceId }),
-    resourceKind: 'approval-settings',
-    actionSummary: '修改审批设置',
-    targetSummary: JSON.stringify({
-      scope,
-      before: previous,
-      after: await settingsFor(context, workspaceId),
+  await writeApprovalSettings(docs, value, async (before, after) =>
+    noteGovernance(context, {
+      type: 'mode.changed',
+      ...(workspaceId === undefined ? {} : { workspaceId }),
+      resourceKind: 'approval-settings',
+      actionSummary: '修改审批设置',
+      targetSummary: JSON.stringify({
+        scope,
+        before,
+        after,
+      }),
     }),
-  });
+  );
 }
 
 async function deleteRuleFor(
@@ -184,21 +203,7 @@ async function deleteRuleFor(
   scope: 'user' | 'workspace',
   workspaceId?: string,
 ): Promise<boolean> {
-  const targetStore = storeOf(storesFor(context.process, context.userId, workspaceId), scope);
-  const previous = (await targetStore.list()).find((rule) => rule.id === ruleId);
-  const deleted = await targetStore.delete(ruleId);
-  if (deleted) {
-    await noteGovernance(context, {
-      type: 'rule.mutated',
-      ...(workspaceId === undefined ? {} : { workspaceId }),
-      resourceKind: previous?.matcher.kind ?? 'approval-rule',
-      actionSummary: '撤销审批规则',
-      targetSummary: JSON.stringify({ before: previous, after: null }),
-      ...(previous === undefined ? {} : { targetMatcher: previous.matcher }),
-      matchedRuleId: ruleId,
-    });
-  }
-  return deleted;
+  return storeOf(storesFor(context, workspaceId), scope).delete(ruleId);
 }
 
 async function setRuleEnabledFor(
@@ -208,19 +213,7 @@ async function setRuleEnabledFor(
   enabled: boolean,
   workspaceId?: string,
 ): Promise<ApprovalRule> {
-  const targetStore = storeOf(storesFor(context.process, context.userId, workspaceId), scope);
-  const previous = (await targetStore.list()).find((rule) => rule.id === ruleId);
-  const updated = await targetStore.setEnabled(ruleId, enabled);
-  await noteGovernance(context, {
-    type: 'rule.mutated',
-    ...(workspaceId === undefined ? {} : { workspaceId }),
-    resourceKind: updated.matcher.kind,
-    actionSummary: enabled ? '启用审批规则' : '停用审批规则',
-    targetSummary: JSON.stringify({ before: previous, after: updated }),
-    targetMatcher: updated.matcher,
-    matchedRuleId: ruleId,
-  });
-  return updated;
+  return storeOf(storesFor(context, workspaceId), scope).setEnabled(ruleId, enabled);
 }
 
 async function migrateLegacyMcpApprovalsFor(
@@ -228,9 +221,10 @@ async function migrateLegacyMcpApprovalsFor(
   workspaceId: string,
   candidates: readonly ApprovalRule[],
 ): Promise<void> {
-  const store = storeOf(storesFor(context.process, context.userId, workspaceId), 'workspace');
+  const store = storeOf(storesFor(context, workspaceId), 'workspace');
   for (const candidate of candidates) {
-    if (!(await store.migrate(candidate, () => saveRuleFor(context, candidate, workspaceId)))) {
+    const normalized = await normalizedRuleFor(context, candidate, workspaceId);
+    if (!(await store.migrate(normalized))) {
       continue;
     }
     await noteGovernance(context, {
@@ -293,10 +287,15 @@ export function createHostSecurity(process: ProcessContext, userId: string): Hos
             if (rule === undefined || rule.scope === 'session') {
               return;
             }
-            await storeOf(storesFor(process, userId, workspaceId), rule.scope).recordHit(ruleId);
+            await storeOf(storesFor(context, workspaceId), rule.scope).recordHit(ruleId);
           },
           async deleteWorkspaceRule(ruleId, workspaceId) {
-            await storeOf(storesFor(process, userId, workspaceId), 'workspace').delete(ruleId);
+            // 收回尚未完成审批的新增授权，即使审计已经不可用也必须执行。
+            await createApprovalRuleStore(
+              process.storage.createDocStore(
+                process.layout.workspace(userId, workspaceId).security,
+              ),
+            ).delete(ruleId);
           },
         },
         input,

@@ -106,6 +106,7 @@ export function outcomeOf(
           ...(policy.matchedRuleId === undefined ? {} : { matchedRuleId: policy.matchedRuleId }),
           mode: policy.mode,
           modeSource: policy.modeSource,
+          evaluatedTarget: policy.target,
         }),
   };
 }

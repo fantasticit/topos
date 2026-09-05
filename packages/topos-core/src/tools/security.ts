@@ -1,5 +1,3 @@
-import path from 'node:path';
-
 import { resolveFromWorkspace } from '../scope/paths.js';
 import { approvalCommandDigest } from '../security/approval-policy-gate.js';
 
@@ -32,6 +30,7 @@ export function fileSecurity(
 ): ToolSecurityDeclaration {
   return {
     effect,
+    pathTarget: 'file',
     target(input, context) {
       const requested = stringField(input, 'path');
       const scope = runtimeScopeField(input);
@@ -40,16 +39,14 @@ export function fileSecurity(
       }
       if (scope === 'runtime') {
         const guarded = runtimeTarget?.(requested, context);
-        return guarded?.kind === 'ok'
-          ? { kind: 'path', root: path.dirname(guarded.path), access }
-          : undefined;
+        return guarded?.kind === 'ok' ? { kind: 'path', root: guarded.path, access } : undefined;
       }
       const resolved = resolveFromWorkspace(
         context.policy.workspaceRoot,
         requested,
         context.resolver,
       );
-      return { kind: 'path', root: path.dirname(resolved), access };
+      return { kind: 'path', root: resolved, access };
     },
   };
 }

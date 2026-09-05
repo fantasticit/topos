@@ -246,6 +246,7 @@ async function authorize(
     input: call.input,
     ...(tool.security === undefined ? {} : { effect: tool.security.effect }),
     ...(target === undefined ? {} : { target }),
+    pathTarget: tool.security?.pathTarget,
     requiresApproval:
       requiresSandboxWriteApproval(target, options.context) ||
       (options.context?.policy.mode === 'read-only' &&
@@ -308,8 +309,9 @@ async function attempt(
     if (
       approval?.grantedMatcher !== undefined &&
       tool.security?.target !== undefined &&
-      (currentTarget === undefined ||
-        !matchesApprovalTarget(approval.grantedMatcher, currentTarget))
+      (!matchesApprovalTarget(approval.grantedMatcher, currentTarget) ||
+        (approval.evaluatedTarget !== undefined &&
+          approvalInputDigest(approval.evaluatedTarget) !== approvalInputDigest(currentTarget)))
     ) {
       const result = toolFailure(
         'approval-target-changed',

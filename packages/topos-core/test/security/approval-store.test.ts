@@ -14,6 +14,14 @@ import { createLocalDocStore } from '@/store/local/doc-store';
 
 const roots: string[] = [];
 
+function barrier() {
+  let release = () => {};
+  const reached = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { reached, release };
+}
+
 afterEach(() => {
   for (const root of roots.splice(0)) {
     fs.rmSync(root, { recursive: true, force: true });
@@ -21,6 +29,60 @@ afterEach(() => {
 });
 
 describe('security/approval-store', () => {
+  it.each(['delete', 'save'] as const)('命中统计与 %s 交错时不能写回旧授权', async (action) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-approval-revoke-'));
+    roots.push(root);
+    const firstDocs = createLocalDocStore({ root });
+    const secondDocs = createLocalDocStore({ root });
+    const writing = barrier();
+    const resume = barrier();
+    const competing = barrier();
+    const first = createApprovalRuleStore({
+      ...firstDocs,
+      async write(key, raw) {
+        if (JSON.parse(raw).matchCount === 1) {
+          writing.release();
+          await resume.reached;
+        }
+        await firstDocs.write(key, raw);
+      },
+    });
+    const second = createApprovalRuleStore({
+      ...secondDocs,
+      async write(key, raw) {
+        await secondDocs.write(key, raw);
+        competing.release();
+      },
+      async delete(key) {
+        const deleted = await secondDocs.delete(key);
+        competing.release();
+        return deleted;
+      },
+      runExclusive(key, operation) {
+        competing.release();
+        return secondDocs.runExclusive!(key, operation);
+      },
+    });
+    const rule = {
+      id: 'revoked',
+      effect: 'allow',
+      scope: 'workspace',
+      enabled: true,
+      createdAt: '2026-09-05T00:00:00.000Z',
+      matcher: { kind: 'path', root: path.join(root, 'target'), access: 'write' },
+    } as const;
+    await first.save(rule);
+    const hit = first.recordHit('revoked');
+    await writing.reached;
+    const removal =
+      action === 'delete' ? second.delete('revoked') : second.save({ ...rule, enabled: false });
+    await competing.reached;
+    resume.release();
+    await hit;
+    await removal;
+    expect(await second.list()).toEqual(action === 'delete' ? [] : [{ ...rule, enabled: false }]);
+  });
+
   it('高风险开关只开放有上限的授权，根目录与运行时关键数据始终禁止', () => {
     const base = {
       id: 'rule-1',

@@ -156,6 +156,7 @@ export interface ApprovalSubject {
   readonly effect?: ToolEffect | undefined;
   /** 宿主按真实路径、连接摘要等冻结出的结构化目标。 */
   readonly target?: ApprovalMatcher | undefined;
+  readonly pathTarget?: 'file' | 'directory' | undefined;
   /** 当前沙箱的结构化边界要求显式批准，本字段不改变沙箱本身。 */
   readonly requiresApproval?: boolean | undefined;
 }
@@ -257,6 +258,8 @@ export interface ApprovalOutcome {
   readonly auditId?: string | undefined;
   readonly actualScope?: 'call' | 'session' | 'workspace' | 'user' | undefined;
   readonly grantedMatcher?: ApprovalMatcher | undefined;
+  /** 策略判定时的实际目标，独立于用户选取的更宽授权候选。 */
+  readonly evaluatedTarget?: ApprovalMatcher | undefined;
 }
 
 /**

@@ -235,10 +235,16 @@ async function readSettings(docs: DocStore): Promise<ApprovalSettingsDocument> {
 export async function writeApprovalSettings(
   docs: DocStore,
   settings: ApprovalSettingsDocument,
+  beforeCommit?: (
+    before: ApprovalSettingsDocument,
+    after: ApprovalSettingsDocument,
+  ) => Promise<void>,
 ): Promise<void> {
   const update = async (): Promise<void> => {
     const current = await readSettings(docs);
-    await docs.write(SETTINGS_KEY, JSON.stringify({ ...current, ...settings }));
+    const updated = { ...current, ...settings };
+    await beforeCommit?.(current, updated);
+    await docs.write(SETTINGS_KEY, JSON.stringify(updated));
   };
   await (docs.runExclusive === undefined ? update() : docs.runExclusive(SETTINGS_KEY, update));
 }
@@ -290,12 +296,18 @@ export interface ApprovalRuleStore {
   setEnabled(ruleId: string, enabled: boolean): Promise<ApprovalRule>;
   recordHit(ruleId: string, at?: string): Promise<ApprovalRule>;
   /** 先记迁移事实再导入；撤销规则不删除该事实，失败时也不自动扩大授权。 */
-  migrate(rule: ApprovalRule, persist?: () => Promise<void>): Promise<boolean>;
+  migrate(rule: ApprovalRule): Promise<boolean>;
 }
 
-export function createApprovalRuleStore(docs: DocStore): ApprovalRuleStore {
+export function createApprovalRuleStore(
+  docs: DocStore,
+  beforeCommit?: (
+    before: ApprovalRule | undefined,
+    after: ApprovalRule | undefined,
+  ) => Promise<void>,
+): ApprovalRuleStore {
   return {
-    async migrate(rule, persist) {
+    async migrate(rule) {
       const ruleKey = keyOf(rule.id);
       const marker = `migrations/${rule.id}.json`;
       const migrate = async (): Promise<boolean> => {
@@ -303,11 +315,17 @@ export function createApprovalRuleStore(docs: DocStore): ApprovalRuleStore {
           return false;
         }
         await docs.write(marker, JSON.stringify({ ruleId: rule.id }));
-        if ((await docs.read(ruleKey)) !== null) {
-          return false;
-        }
-        await (persist === undefined ? docs.write(ruleKey, JSON.stringify(rule)) : persist());
-        return true;
+        const importRule = async (): Promise<boolean> => {
+          if ((await docs.read(ruleKey)) !== null) {
+            return false;
+          }
+          await beforeCommit?.(undefined, rule);
+          await docs.write(ruleKey, JSON.stringify(rule));
+          return true;
+        };
+        return docs.runExclusive === undefined
+          ? importRule()
+          : docs.runExclusive(ruleKey, importRule);
       };
       return docs.runExclusive === undefined ? migrate() : docs.runExclusive(marker, migrate);
     },
@@ -325,10 +343,25 @@ export function createApprovalRuleStore(docs: DocStore): ApprovalRuleStore {
       return rules;
     },
     async save(rule) {
-      await docs.write(keyOf(rule.id), JSON.stringify(rule));
+      const key = keyOf(rule.id);
+      const save = async () => {
+        const raw = await docs.read(key);
+        await beforeCommit?.(raw === null ? undefined : parseRule(raw, key), rule);
+        await docs.write(key, JSON.stringify(rule));
+      };
+      await (docs.runExclusive === undefined ? save() : docs.runExclusive(key, save));
     },
     delete(ruleId) {
-      return docs.delete(keyOf(ruleId));
+      const key = keyOf(ruleId);
+      const remove = async () => {
+        const raw = await docs.read(key);
+        if (raw === null) {
+          return false;
+        }
+        await beforeCommit?.(parseRule(raw, key), undefined);
+        return docs.delete(key);
+      };
+      return docs.runExclusive === undefined ? remove() : docs.runExclusive(key, remove);
     },
     async setEnabled(ruleId, enabled) {
       const key = keyOf(ruleId);
@@ -337,7 +370,9 @@ export function createApprovalRuleStore(docs: DocStore): ApprovalRuleStore {
         if (raw === null) {
           throw new TypeError(`审批规则 ${ruleId} 不存在，无法变更启用状态。`);
         }
-        const rule = { ...parseRule(raw, key), enabled };
+        const current = parseRule(raw, key);
+        const rule = { ...current, enabled };
+        await beforeCommit?.(current, rule);
         await docs.write(key, JSON.stringify(rule));
         return rule;
       };

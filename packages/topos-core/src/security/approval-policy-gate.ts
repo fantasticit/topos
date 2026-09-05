@@ -116,9 +116,9 @@ function matcherOf(
   }
   switch (violation.kind) {
     case 'path.outside':
-      return { kind: 'path', root: path.dirname(violation.path), access: violation.access };
+      return { kind: 'path', root: violation.path, access: violation.access };
     case 'path.changed':
-      return { kind: 'path', root: path.dirname(violation.currentPath), access: violation.access };
+      return { kind: 'path', root: violation.currentPath, access: violation.access };
     case 'command.exact':
       return {
         kind: 'command',
@@ -166,7 +166,12 @@ function candidatesOf(
   approvalId: string,
   target: ApprovalMatcher,
   allowHighRisk: boolean,
+  pathTarget: ApprovalSubject['pathTarget'],
 ): readonly ApprovalCandidate[] {
+  const suggested =
+    target.kind === 'path' && pathTarget === 'file'
+      ? { ...target, root: path.dirname(target.root) }
+      : target;
   const persistentAllow =
     (target.kind !== 'bulk-delete' && target.kind !== 'quota') || allowHighRisk;
   const serviceTarget =
@@ -180,14 +185,14 @@ function candidatesOf(
       : undefined;
   return [
     { id: `${approvalId}:allow:call`, action: 'allow', scope: 'call', matcher: target },
-    { id: `${approvalId}:allow:session`, action: 'allow', scope: 'session', matcher: target },
+    { id: `${approvalId}:allow:session`, action: 'allow', scope: 'session', matcher: suggested },
     ...(persistentAllow
       ? [
           {
             id: `${approvalId}:allow:workspace`,
             action: 'allow' as const,
             scope: 'workspace' as const,
-            matcher: target,
+            matcher: suggested,
           },
         ]
       : []),
@@ -202,7 +207,7 @@ function candidatesOf(
         ]
       : []),
     { id: `${approvalId}:deny:call`, action: 'deny', scope: 'call' },
-    { id: `${approvalId}:deny:workspace`, action: 'deny', scope: 'workspace', matcher: target },
+    { id: `${approvalId}:deny:workspace`, action: 'deny', scope: 'workspace', matcher: suggested },
   ];
 }
 
@@ -233,7 +238,15 @@ export async function prepareApprovalPolicy(
     target,
     candidates:
       decision.action === 'prompt'
-        ? candidatesOf(approvalId, target, loaded.allowHighRiskPersistentGrants ?? false)
+        ? candidatesOf(
+            approvalId,
+            target,
+            loaded.allowHighRiskPersistentGrants ?? false,
+            subject.pathTarget ??
+              (violation?.kind === 'path.outside' || violation?.kind === 'path.changed'
+                ? 'file'
+                : undefined),
+          )
         : [],
   };
 }

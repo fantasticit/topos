@@ -105,7 +105,11 @@ describe('loop/pipeline 并行执行', () => {
       { runId: 'r', tools: [tool], context: fixture.toolContext, gate },
     );
     expect(outcomes[0]?.result.ok).toBe(true);
-    expect(outcomes[0]?.approval?.grantedMatcher).toEqual({ kind: 'path', root, access: 'write' });
+    expect(outcomes[0]?.approval?.grantedMatcher).toEqual({
+      kind: 'path',
+      root: path.join(root, 'test.json'),
+      access: 'write',
+    });
     expect(fs.readFileSync(path.join(root, 'test.json'), 'utf8')).toBe('{}');
   });
 
