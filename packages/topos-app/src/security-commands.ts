@@ -142,13 +142,21 @@ export async function exportSecurityAudit(
 ): Promise<string> {
   const result = recordOf(
     await bridge.call('security.audit.export', {
+      destination: 'file',
       confirmed,
       format,
       ...(workspaceId === '' ? {} : { workspaceId }),
     }),
     '安全审计导出',
   );
-  return typeof result['content'] === 'string' ? result['content'] : '';
+  if (typeof result['path'] !== 'string' || result['path'] === '') {
+    throw new TypeError('后台未返回审计文件的保存路径，无法确认导出成功。请更新后台服务后重试。');
+  }
+  return result['path'];
+}
+
+export async function revealSecurityExports(bridge: HostBridge): Promise<void> {
+  await bridge.call('security.audit.reveal-export', {});
 }
 
 export async function previewAuditPurge(

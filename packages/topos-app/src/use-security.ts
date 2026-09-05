@@ -5,6 +5,7 @@ import type { ApprovalMode, ApprovalRule, SecurityAuditQuery } from '@topos/core
 import type { HostBridge } from './host-bridge.js';
 import {
   exportSecurityAudit,
+  revealSecurityExports,
   loadApprovalRules,
   loadSecurityAudit,
   loadSecurityOverview,
@@ -28,6 +29,7 @@ export interface SecurityPort {
   readonly removeRule: ReturnType<typeof portOf>['removeRule'];
   readonly saveRule: ReturnType<typeof portOf>['saveRule'];
   readonly exportAudit: ReturnType<typeof portOf>['exportAudit'];
+  readonly revealExports: ReturnType<typeof portOf>['revealExports'];
   readonly previewPurge: ReturnType<typeof portOf>['previewPurge'];
   readonly purge: ReturnType<typeof portOf>['purge'];
 }
@@ -50,6 +52,7 @@ function portOf(bridge: HostBridge, workspaceId: string) {
       saveApprovalRule(bridge, workspaceId, rule, confirmed),
     exportAudit: (format: 'jsonl' | 'csv', confirmed = false) =>
       exportSecurityAudit(bridge, workspaceId, format, confirmed),
+    revealExports: () => revealSecurityExports(bridge),
     previewPurge: (fromDay: string, toDay: string) => previewAuditPurge(bridge, fromDay, toDay),
     purge: (fromDay: string, toDay: string, expectedRecords: number, confirmed = false) =>
       purgeAudit(bridge, fromDay, toDay, expectedRecords, confirmed),

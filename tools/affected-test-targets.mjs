@@ -135,6 +135,7 @@ export const TARGETED_TEST_ENTRIES = [
       'test/loop/pipeline.test.ts',
       'test/loop/pipeline-file-policy.test.ts',
       'test/loop/pipeline-command-pattern.test.ts',
+      'test/loop/pipeline-approval-errors.test.ts',
     ],
   ],
   [
@@ -161,7 +162,11 @@ export const TARGETED_TEST_ENTRIES = [
   ['packages/topos-core/src/security/approval-store.ts', ['test/security/approval-store.test.ts']],
   [
     'packages/topos-core/src/security/approval-audit.ts',
-    ['test/security/security-audit.test.ts', 'test/security/approval-policy-gate.test.ts'],
+    [
+      'test/security/security-audit.test.ts',
+      'test/security/approval-policy-gate.test.ts',
+      'test/security/approval-audit.test.ts',
+    ],
   ],
   [
     'packages/topos-core/src/security/approval-authorization.ts',
@@ -171,7 +176,17 @@ export const TARGETED_TEST_ENTRIES = [
     'packages/topos-core/src/security/approval-verdict.ts',
     ['test/security/approval.test.ts', 'test/security/approval-policy-gate.test.ts'],
   ],
-  ['packages/topos-cli/src/view/requests.ts', ['test/view/requests.test.ts']],
+  [
+    'packages/topos-cli/src/view/requests.ts',
+    ['test/view/requests.test.ts', 'test/view/request-candidate-compat.test.ts'],
+  ],
+  ['packages/topos-host/src/permission-frame.ts', ['test/permission-frame.test.ts']],
+  ['packages/topos-host/src/security-export.ts', ['test/security-export.test.ts']],
+  [
+    'packages/topos-host/src/security-rpc.ts',
+    ['test/security-rpc.test.ts', 'test/security-export.test.ts'],
+  ],
+  ['packages/topos-app/src/use-security-operation.ts', ['test/security-center.test.tsx']],
   ['packages/topos-app/src/security-center-view.ts', ['test/security-center.test.tsx']],
   // 审批修正：覆盖真实应答组件、治理交互及控制面参数传递。
   [
@@ -259,6 +274,7 @@ export const TARGETED_TEST_ENTRIES = [
       'test/integration/app.live.test.tsx',
       'test/integration/run-ledger-wire.test.ts',
       'test/platform/host/session-queue-scope.test.tsx',
+      'test/approval-history.test.ts',
     ],
   ],
   /*

@@ -10,6 +10,7 @@ import {
 import { HostError, failWorkspace } from './errors.js';
 import type { ToposHost } from './host.js';
 import { asRecord, optionalString, requiredBoolean, requiredString } from './json-rpc.js';
+import { revealSecurityExports, saveSecurityExport } from './security-export.js';
 
 export const SECURITY_METHODS = [
   'security.overview',
@@ -20,6 +21,7 @@ export const SECURITY_METHODS = [
   'security.rule.delete',
   'security.audit.query',
   'security.audit.export',
+  'security.audit.reveal-export',
   'security.audit.purge-preview',
   'security.audit.purge',
 ] as const;
@@ -205,10 +207,10 @@ export async function handleSecurity(
     if (params['format'] === 'jsonl' && params['confirmed'] !== true) {
       throw new HostError('CONFIRMATION_REQUIRED', '完整原文可能包含敏感入参，请确认后导出。');
     }
-    const query = auditQueryOf(params);
-    return requiredString(params, 'format') === 'jsonl'
-      ? { format: 'jsonl', content: await host.security.audit.exportJsonl(query) }
-      : { format: 'csv', content: await host.security.audit.exportCsv(query) };
+    return exportAudit(host, params);
+  }
+  if (method === 'security.audit.reveal-export') {
+    return revealSecurityExports(host);
   }
   const range = dayRange(params);
   if (method === 'security.audit.purge-preview') {
@@ -222,6 +224,21 @@ export async function handleSecurity(
     throw new HostError('CONFIRMATION_REQUIRED', '请先预览清理范围，再确认记录数量。');
   }
   return host.security.audit.purgeDays(range.from, range.to, records);
+}
+
+async function exportAudit(host: ToposHost, params: Record<string, unknown>) {
+  const format = requiredString(params, 'format');
+  if (format !== 'jsonl' && format !== 'csv') {
+    throw new HostError('INVALID_PARAMS', '审计导出格式只能是 JSONL 或 CSV。');
+  }
+  const query = auditQueryOf(params);
+  const content =
+    format === 'jsonl'
+      ? await host.security.audit.exportJsonl(query)
+      : await host.security.audit.exportCsv(query);
+  return params['destination'] === 'file'
+    ? saveSecurityExport(host, format, content)
+    : { format, content };
 }
 
 async function mutateRule(

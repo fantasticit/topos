@@ -124,6 +124,7 @@ function requestRowOf(frame: RequestFrame): GuiRow {
     return {
       ...base,
       requestType: 'permission',
+      approvalCandidates: request.candidates?.map(({ id, scope }) => ({ id, scope })),
       ...(request.callId === undefined ? {} : { callId: request.callId }),
       ...(request.toolName === undefined ? {} : { toolName: request.toolName }),
       violationKind: request.violation.kind,
@@ -599,12 +600,15 @@ export function projectRequestRow(
   // 答案值随状态一起投进行里：卡片要显示"用户选了什么"，而它只拿得到这一行。
   const outcome = requestOutcomeOf(ctx.outcomes[row.id]);
   const answer = outcome?.value;
+  const approvalScope =
+    row.approvalCandidates?.find((candidate) => candidate.id === outcome?.candidateId)?.scope ??
+    outcome?.approvalScope;
   return {
     ...row,
     frozen: true,
     ...(status === undefined ? {} : { status }),
     ...(answer === undefined ? {} : { answerValue: answer }),
-    ...(outcome?.approvalScope === undefined ? {} : { approvalScope: outcome.approvalScope }),
+    ...(approvalScope === undefined ? {} : { approvalScope }),
   };
 }
 

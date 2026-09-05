@@ -23,6 +23,7 @@ const screens = [
   'ux-07-review-corrections',
   'ux-08-compact-approval',
   'ux-09-command-patterns',
+  'ux-10-review-feedback',
 ];
 try {
   const page = await browser.newPage({

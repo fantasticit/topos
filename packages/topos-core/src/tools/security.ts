@@ -14,12 +14,15 @@ import {
 export function requiresSandboxWriteApproval(
   target: ApprovalMatcher | undefined,
   context: ToolContext | undefined,
+  declaration?: ToolSecurityDeclaration,
+  input?: unknown,
 ): boolean {
   return (
     context !== undefined &&
     target?.kind === 'path' &&
     target.access === 'write' &&
-    guardWritePath(context, target.root).kind === 'rejected'
+    (declaration?.requiresWriteApproval?.(input, context) ??
+      guardWritePath(context, target.root).kind === 'rejected')
   );
 }
 
@@ -31,6 +34,17 @@ export function fileSecurity(
   return {
     effect,
     pathTarget: 'file',
+    requiresWriteApproval(input, context) {
+      const requested = stringField(input, 'path');
+      if (
+        runtimeScopeField(input) === 'runtime' &&
+        requested !== undefined &&
+        runtimeTarget?.(requested, context).kind === 'ok'
+      ) {
+        return false;
+      }
+      return undefined;
+    },
     target(input, context) {
       const requested = stringField(input, 'path');
       const scope = runtimeScopeField(input);

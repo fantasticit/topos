@@ -18,8 +18,64 @@ afterEach(async () => {
 });
 
 describe('loop/pipeline 文件审批目标', () => {
+  it.each(['Write', 'Edit'] as const)(
+    '标准无人值守下 %s 可写显式开放的工作区外运行时目录，但仍受拒绝和只读约束',
+    async (name) => {
+      fixture = await makeLoopFixture([]);
+      const agentHome = path.join(path.dirname(fixture.workspaceRoot), 'runtime');
+      const root = path.join(agentHome, 'desktop', 'themes');
+      fs.mkdirSync(root, { recursive: true });
+      const target = path.join(root, 'theme.css');
+      fs.writeFileSync(target, 'old');
+      fixture.toolContext.ledger.markRead(target);
+      const runtimeWrite = { agentHome, roots: [root] };
+      const tool =
+        name === 'Write' ? createWriteTool({ runtimeWrite }) : createEditTool({ runtimeWrite });
+      const input =
+        name === 'Write'
+          ? { scope: 'runtime', path: target, contents: 'new' }
+          : { scope: 'runtime', path: target, oldText: 'old', newText: 'new' };
+      const gateFor = (deny = false) =>
+        createApprovalGate({
+          policy: {
+            load: async () => ({
+              mode: 'standard',
+              modeSource: 'user-default',
+              unattended: true,
+              rules: deny
+                ? [
+                    {
+                      id: 'denied',
+                      enabled: true,
+                      scope: 'user',
+                      effect: 'deny',
+                      createdAt: '2026-09-05T00:00:00Z',
+                      matcher: { kind: 'path', root: target, access: 'write' },
+                    },
+                  ]
+                : [],
+            }),
+          },
+        });
+      const run = (gate = gateFor(), mode: 'workspace-write' | 'read-only' = 'workspace-write') =>
+        dispatchToolCalls([{ callId: name, name, input }], {
+          runId: 'r',
+          tools: [tool],
+          gate,
+          context: {
+            ...fixture!.toolContext,
+            policy: { ...fixture!.toolContext.policy, mode, extraWritableRoots: [] },
+          },
+        });
+      expect((await run(gateFor(true)))[0]?.status).toBe('rejected');
+      expect((await run(gateFor(), 'read-only'))[0]?.status).toBe('rejected');
+      expect(fs.readFileSync(target, 'utf8')).toBe('old');
+      expect((await run())[0]?.status).toBe('ok');
+      expect(fs.readFileSync(target, 'utf8')).toBe('new');
+    },
+  );
   it.each(['rule', 'autonomous'] as const)(
-    '%s 单次批准可以写入只读沙箱，但不改变会话或下一次调用',
+    '%s 自动裁决仅为当前调用覆写只读文件权限，不改变会话或下一次调用',
     async (source) => {
       fixture = await makeLoopFixture([]);
       const root = fixture.toolContext.policy.workspaceRoot;

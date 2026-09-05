@@ -240,6 +240,8 @@ export interface ToolSecurityDeclaration {
   readonly effect: ToolEffect;
   /** 文件调用的长期候选可建议父目录；匹配和单次执行仍使用完整目标。 */
   readonly pathTarget?: 'file' | 'directory' | undefined;
+  /** 受信工具可用其独立路径守卫细化写入边界；未提供时沿用工作区守卫。只读模式另行约束。 */
+  requiresWriteApproval?(input: unknown, context: ToolContext): boolean | undefined;
   /** 返回经过真实路径或连接摘要规范化的授权目标；无法安全生成时省略并退回精确调用。 */
   target?(input: unknown, context: ToolContext): ApprovalMatcher | undefined;
 }

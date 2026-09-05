@@ -114,14 +114,17 @@ export function boundaryViewOf(violation: BoundaryViolation): BoundaryView {
   };
 }
 
-function approvalBodyOf(request: PermissionRequest): PromptBody {
+function approvalBodyOf(request: PermissionRequest): Extract<PromptBody, { kind: 'approval' }> {
   return {
     command: request.command,
     kind: 'approval',
     boundary: boundaryViewOf(request.violation),
     toolName: request.toolName,
     callId: request.callId,
-    candidates: (request.candidates ?? []).map(approvalCandidateViewOf),
+    candidates: (request.candidates ?? []).flatMap((candidate) => {
+      const view = approvalCandidateViewOf(candidate);
+      return view === undefined ? [] : [view];
+    }),
     ...(request.approvalMode === undefined ? {} : { approvalMode: request.approvalMode }),
     ...(request.approvalModeSource === undefined
       ? {}
@@ -139,7 +142,25 @@ const CANDIDATE_PRESENTATION = {
   'deny:workspace': { key: 'x', label: '在当前工作区始终拒绝此类操作', choice: 'deny-workspace' },
 } as const;
 
-function approvalCandidateViewOf(candidate: ApprovalCandidate): ApprovalCandidateView {
+function approvalCandidateViewOf(candidate: ApprovalCandidate): ApprovalCandidateView | undefined {
+  const key = `${candidate.action}:${candidate.scope}` as keyof typeof CANDIDATE_PRESENTATION;
+  const view = CANDIDATE_PRESENTATION[key];
+  const knownKinds = [
+    'path',
+    'command',
+    'command-pattern',
+    'network',
+    'external-tool',
+    'bulk-delete',
+    'quota',
+    'exact-call',
+  ];
+  if (
+    view === undefined ||
+    (candidate.matcher !== undefined && !knownKinds.includes(candidate.matcher.kind))
+  ) {
+    return undefined;
+  }
   const range = {
     scope: candidate.scope,
     ...(candidate.matcher === undefined
@@ -166,8 +187,6 @@ function approvalCandidateViewOf(candidate: ApprovalCandidate): ApprovalCandidat
       decision: 'allowed-once',
     };
   }
-  const key = `${candidate.action}:${candidate.scope}` as keyof typeof CANDIDATE_PRESENTATION;
-  const view = CANDIDATE_PRESENTATION[key];
   const pattern = candidate.matcher?.kind === 'command-pattern';
   let patternKey = candidate.scope === 'session' ? 'g' : 'p';
   if (candidate.action === 'deny') {
@@ -240,7 +259,16 @@ export type RequestAdmission =
 export function admitRequest(frame: RequestFrame): RequestAdmission {
   const request: AgentRequest = frame.request;
   if (request.type === 'permission') {
-    return { verdict: 'prompt', prompt: { id: frame.id, body: approvalBodyOf(request) } };
+    const body = approvalBodyOf(request);
+    if (request.candidates !== undefined && body.candidates?.length === 0) {
+      return {
+        verdict: 'unsupported',
+        id: frame.id,
+        unknownType: 'permission.candidates',
+        reply: { type: 'permission', decision: 'unavailable' },
+      };
+    }
+    return { verdict: 'prompt', prompt: { id: frame.id, body } };
   }
   if (request.type === 'input') {
     return { verdict: 'prompt', prompt: { id: frame.id, body: inputBodyOf(request) } };

@@ -107,7 +107,7 @@ export function SecurityCenter(props: {
         <SecurityRulesPane rules={rules} port={props.port} onRefresh={refresh} />
       ) : null}
       {tab === 'audit' ? (
-        <SecurityAuditPane page={audit} port={props.port} onLoad={loadAudit} />
+        <SecurityAuditPane page={audit} port={props.port} onLoad={loadAudit} onRefresh={refresh} />
       ) : null}
       {tab === 'advanced' ? (
         <SecurityAdvancedPane settings={overview.settings} port={props.port} onRefresh={refresh} />

@@ -43,6 +43,13 @@ function evaluate(
 
 describe('通配规则的实际审批裁决', () => {
   it.each([
+    'jobs -x rm secret',
+    "test -v 'BASH_VERSINFO[$(rm secret)]'",
+    'coproc rm secret',
+    "declare -a 'a[$(rm secret)]=1'",
+    "let 'a[$(rm secret)]=1'",
+    "printf -v 'a[$(rm secret)]' value",
+    "mapfile -C 'rm secret'",
     'time rm secret',
     "builtin eval 'rm secret'",
     "bash.exe -c 'rm secret'",
@@ -115,5 +122,13 @@ describe('通配规则的实际审批裁决', () => {
     ]) {
       expect(evaluate('Get-Content a', [{ ...base, matcher }]).action).toBe('prompt');
     }
+  });
+  it('PowerShell 只忽略命令词大小写，外部程序参数不能被折叠扩大允许范围', () => {
+    const rules = [rule('delete-merged', ['git branch -d *'])];
+    expect(evaluate('GIT branch -d merged', rules).source).toBe('allow-rule');
+    expect(evaluate('git branch -D unmerged', rules).action).toBe('prompt');
+    expect(
+      evaluate('git branch -D unmerged', [rule('deny-force', ['git branch -D *'], 'deny')]).source,
+    ).toBe('deny-rule');
   });
 });

@@ -1,4 +1,4 @@
-import { Button, Modal, Popconfirm, Select, Switch, Tag } from 'antd';
+import { Alert, Button, Modal, Popconfirm, Select, Switch, Tag } from 'antd';
 import { Copy, Globe2, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
@@ -6,6 +6,7 @@ import type { ApprovalRule } from '@topos/core/protocol';
 
 import { approvalResourceLabel, approvalTargetLabel, copiedRule } from './security-center-view.js';
 import type { SecurityPort } from './use-security.js';
+import { useSecurityOperation } from './use-security-operation.js';
 import styles from './security-center.module.css';
 
 type Filter = 'all' | string;
@@ -33,6 +34,7 @@ export function SecurityRulesPane(props: {
   const [scope, setScope] = useState<Filter>('all');
   const [resource, setResource] = useState<Filter>('all');
   const [enabled, setEnabled] = useState<Filter>('all');
+  const { error, busy, perform } = useSecurityOperation();
   const rules = useMemo(
     () =>
       props.rules.filter(
@@ -45,10 +47,11 @@ export function SecurityRulesPane(props: {
     [enabled, effect, props.rules, resource, scope],
   );
   const toggle = (rule: ApprovalRule, next: boolean) => {
-    const run = async (confirmed = false) => {
-      await props.port.setRuleEnabled(rule, next, confirmed);
-      await props.onRefresh();
-    };
+    const run = (confirmed = false) =>
+      perform(async () => {
+        await props.port.setRuleEnabled(rule, next, confirmed);
+        await props.onRefresh();
+      });
     if (rule.effect === 'deny' && !next) {
       Modal.confirm({
         title: '停用拒绝规则？',
@@ -64,10 +67,11 @@ export function SecurityRulesPane(props: {
     if (target === 'workspace' && !props.port.workspaceId) {
       return;
     }
-    const run = async (confirmed = false) => {
-      await props.port.saveRule(copiedRule(rule, target), confirmed);
-      await props.onRefresh();
-    };
+    const run = (confirmed = false) =>
+      perform(async () => {
+        await props.port.saveRule(copiedRule(rule, target), confirmed);
+        await props.onRefresh();
+      });
     if (target === 'user' && rule.effect === 'allow') {
       Modal.confirm({
         title: '提升为用户级允许规则？',
@@ -81,6 +85,7 @@ export function SecurityRulesPane(props: {
   };
   return (
     <div className={styles.stack} data-security-rules>
+      {error ? <Alert type="error" showIcon title={error} /> : null}
       {!props.port.workspaceId ? <p role="status">请先选择工作区，再复制工作区规则。</p> : null}
       <div className={styles.filters}>
         <Select
@@ -150,6 +155,7 @@ export function SecurityRulesPane(props: {
               <Switch
                 aria-label="启用规则"
                 checked={rule.enabled}
+                disabled={busy}
                 data-rule-enabled={rule.id}
                 onChange={(next) => toggle(rule, next)}
               />
@@ -170,7 +176,7 @@ export function SecurityRulesPane(props: {
               </div>
               <div>
                 <dt>后台任务</dt>
-                <dd>{rule.affectsUnattended === false ? '不生效' : '生效'}</dd>
+                <dd>{rule.enabled ? '生效' : '启用后生效'}</dd>
               </div>
             </dl>
             <footer className={styles.actions}>
@@ -178,7 +184,7 @@ export function SecurityRulesPane(props: {
                 <Button
                   size="small"
                   icon={<Copy size={14} />}
-                  disabled={!props.port.workspaceId}
+                  disabled={busy || !props.port.workspaceId}
                   data-copy-workspace-rule={rule.id}
                   onClick={() => duplicate(rule, 'workspace')}
                 >
@@ -189,6 +195,8 @@ export function SecurityRulesPane(props: {
                 <Button
                   size="small"
                   icon={<Globe2 size={14} />}
+                  data-promote-rule={rule.id}
+                  disabled={busy}
                   onClick={() => duplicate(rule, 'user')}
                 >
                   提升为用户级规则
@@ -198,16 +206,19 @@ export function SecurityRulesPane(props: {
                 <Popconfirm
                   title="撤销这条审批规则？"
                   description="撤销后无法恢复，但不会影响既有审计记录。"
-                  onConfirm={async () => {
-                    await props.port.removeRule(rule, true);
-                    await props.onRefresh();
-                  }}
+                  onConfirm={() =>
+                    perform(async () => {
+                      await props.port.removeRule(rule, true);
+                      await props.onRefresh();
+                    })
+                  }
                 >
                   <Button
                     danger
                     size="small"
                     icon={<Trash2 size={14} />}
                     data-rule-remove={rule.id}
+                    disabled={busy}
                   >
                     撤销
                   </Button>

@@ -1,4 +1,4 @@
-import { Button, Drawer, Input, Modal, Select, Tag } from 'antd';
+import { Alert, Button, Drawer, Input, Modal, Select, Tag } from 'antd';
 import { ChevronLeft, ChevronRight, FileJson2, ListPlus } from 'lucide-react';
 import { useState } from 'react';
 
@@ -12,13 +12,16 @@ import type {
 
 import { approvalDecisionLabel, approvalResourceLabel } from './security-center-view.js';
 import type { SecurityPort } from './use-security.js';
+import { useSecurityOperation } from './use-security-operation.js';
 import styles from './security-center.module.css';
 
 export function SecurityAuditPane(props: {
   readonly page: SecurityAuditPage;
   readonly port: SecurityPort;
   readonly onLoad: (query: SecurityAuditQuery) => Promise<void>;
+  readonly onRefresh?: () => Promise<void>;
 }) {
+  const { busy, error, perform } = useSecurityOperation();
   const [selected, setSelected] = useState<SecurityAuditEvent | null>(null);
   const [rawVisible, setRawVisible] = useState(false);
   const [decision, setDecision] = useState<string>('all');
@@ -68,7 +71,11 @@ export function SecurityAuditPane(props: {
   };
   const createRule = (event: SecurityAuditEvent) => {
     const matcher = event.targetMatcher;
-    if (matcher === undefined || !props.port.workspaceId) {
+    if (
+      matcher === undefined ||
+      !props.port.workspaceId ||
+      event.workspaceId !== props.port.workspaceId
+    ) {
       return;
     }
     Modal.confirm({
@@ -76,19 +83,23 @@ export function SecurityAuditPane(props: {
       content: '新规则仅适用于当前工作区，并使用宿主记录的原始结构化范围。',
       okText: '创建规则',
       onOk: () =>
-        props.port.saveRule({
-          id: `audit-rule-${Date.now()}`,
-          effect: 'allow',
-          scope: 'workspace',
-          matcher,
-          enabled: true,
-          createdAt: new Date().toISOString(),
-          affectsUnattended: true,
+        perform(async () => {
+          await props.port.saveRule({
+            id: `audit-rule-${Date.now()}`,
+            effect: 'allow',
+            scope: 'workspace',
+            matcher,
+            enabled: true,
+            createdAt: new Date().toISOString(),
+            affectsUnattended: true,
+          });
+          await props.onRefresh?.();
         }),
     });
   };
   return (
     <div className={styles.stack} data-security-audit>
+      {error !== '' ? <Alert type="error" role="alert" title={error} showIcon /> : null}
       <div className={styles.filters}>
         <Input
           aria-label="工作区"
@@ -218,6 +229,7 @@ export function SecurityAuditPane(props: {
       >
         {selected === null ? null : (
           <div className={styles.detail}>
+            {error !== '' ? <Alert type="error" role="alert" title={error} showIcon /> : null}
             <dl>
               <div>
                 <dt>审计编号</dt>
@@ -246,14 +258,21 @@ export function SecurityAuditPane(props: {
             </section>
             <Button
               icon={<ListPlus size={14} />}
-              disabled={selected.targetMatcher === undefined || !props.port.workspaceId}
+              disabled={
+                busy ||
+                selected.targetMatcher === undefined ||
+                !props.port.workspaceId ||
+                selected.workspaceId !== props.port.workspaceId
+              }
               data-audit-create-rule
               onClick={() => createRule(selected)}
             >
               从此记录创建工作区规则
             </Button>
-            {!props.port.workspaceId ? (
-              <p role="status">请先选择工作区，再从审计记录创建工作区规则。</p>
+            {!props.port.workspaceId || selected.workspaceId !== props.port.workspaceId ? (
+              <p role="status">
+                请切换到此记录所属的工作区，再创建工作区规则；来源未知的记录不能创建规则。
+              </p>
             ) : null}
             <Button
               icon={<FileJson2 size={14} />}

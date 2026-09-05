@@ -25,6 +25,7 @@ export interface ApprovalRule {
   readonly createdAt: string;
   readonly lastMatchedAt?: string | undefined;
   readonly matchCount?: number | undefined;
+  /** 兼容旧数据的展示元信息，不是后台执行开关；长期规则始终适用于无人值守运行。 */
   readonly affectsUnattended?: boolean | undefined;
 }
 

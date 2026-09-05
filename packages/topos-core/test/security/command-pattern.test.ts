@@ -43,6 +43,13 @@ describe('命令通配与保守语法', () => {
     ).toEqual(['git.exe status *', 'pnpm.cmd run build *']);
   });
   it.each([
+    'jobs -x printf review-probe',
+    "test -v 'BASH_VERSINFO[$(printf review-probe)]'",
+    'coproc echo review-probe',
+    "declare -a 'a[$(printf review-probe)]=1'",
+    "let 'a[$(printf review-probe)]=1'",
+    "printf -v 'a[$(printf review-probe)]' value",
+    "mapfile -C 'printf review-probe'",
     'echo $(rm file)',
     'echo `whoami`',
     'echo $HOME',

@@ -20,7 +20,7 @@ const rule: ApprovalRule = {
 
 describe('安全中心显式确认传递', () => {
   it('默认调用不伪造用户确认，仅明确确认的调用传 true', async () => {
-    const call = vi.fn<HostBridge['call']>(async () => ({}));
+    const call = vi.fn<HostBridge['call']>(async () => ({ path: 'C:\\private\\audit.jsonl' }));
     const bridge = { call } as unknown as HostBridge;
     await setHighRiskApproval(bridge, '', true);
     await setApprovalRuleEnabled(bridge, '', rule, false);

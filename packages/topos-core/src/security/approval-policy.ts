@@ -159,7 +159,9 @@ function matchingCommandRules(input: ApprovalPolicyInput): {
   });
   const matches = (rule: ApprovalRule, command: string): boolean => {
     const matcher = rule.matcher;
-    const fold = (text: string) => (target.shell === 'powershell' ? text.toLowerCase() : text);
+    // 只折叠命令词。外部程序参数可能区分大小写，例如 git 的 -d 与 -D。
+    const fold = (text: string) =>
+      target.shell === 'powershell' ? text.replace(/^[^ ]+/u, (word) => word.toLowerCase()) : text;
     return (
       matcher.kind === 'command-pattern' &&
       matcher.patterns.some((pattern) => commandGlobMatches(fold(pattern), fold(command)))

@@ -1,6 +1,26 @@
 import type { SecurityAuditStore } from './security-audit.js';
 import type { ApprovalAuditRuntime, ApprovalOutcome } from './types.js';
 import type { SessionLog } from '../session/log.js';
+import type { ToolEffect, ApprovalDecisionSource } from '../protocol/security.js';
+
+const EFFECT_LABELS: Record<ToolEffect, string> = {
+  read: '读取',
+  write: '写入',
+  process: '进程执行',
+  external: '外部服务调用',
+  destructive: '破坏性',
+  unknown: '未知副作用',
+};
+const SOURCE_LABELS: Record<ApprovalDecisionSource, string> = {
+  'hard-protection': '强制保护',
+  'deny-rule': '拒绝规则',
+  'allow-rule': '允许规则',
+  'task-preapproval': '任务预批准',
+  'mode-policy': '模式策略',
+  user: '人工裁决',
+  'no-channel': '无应答通道',
+  'audit-failure': '审计故障',
+};
 
 export interface ApprovalAuditOptions {
   readonly audit: SecurityAuditStore;
@@ -30,7 +50,7 @@ async function requested(
   const { context, policy } = input;
   const auditId = options.ids();
   const at = options.now?.() ?? Date.now();
-  const actionSummary = `${context.toolName} 发起${policy.effect}操作`;
+  const actionSummary = `${context.toolName} 发起${EFFECT_LABELS[policy.effect]}操作`;
   await options.audit.append({
     id: auditId,
     at,
@@ -44,7 +64,6 @@ async function requested(
     targetSummary: JSON.stringify(policy.target),
     targetMatcher: policy.target,
     rawInput: context.input,
-    chain: ['强制保护', '拒绝规则', '允许规则', '任务预批准', '模式策略'],
   });
   await options.session.append([
     {
@@ -68,6 +87,7 @@ async function resolved(options: ApprovalAuditOptions, outcome: ApprovalOutcome)
     throw new TypeError('审批裁决缺少中央审计编号。');
   }
   const at = options.now?.() ?? Date.now();
+  const target = outcome.grantedMatcher ?? outcome.evaluatedTarget;
   await options.audit.append({
     id: `${auditId}:resolved`,
     at,
@@ -76,18 +96,22 @@ async function resolved(options: ApprovalAuditOptions, outcome: ApprovalOutcome)
     sessionId: options.session.sessionId,
     callId: outcome.callId,
     toolName: outcome.toolName,
-    resourceKind: outcome.grantedMatcher?.kind,
+    resourceKind: target?.kind,
     actionSummary: `${outcome.toolName} 审批完成`,
-    targetSummary:
-      outcome.grantedMatcher === undefined ? undefined : JSON.stringify(outcome.grantedMatcher),
-    targetMatcher: outcome.grantedMatcher,
+    targetSummary: target === undefined ? undefined : JSON.stringify(target),
+    targetMatcher: target,
     decision: auditDecision(outcome),
     decisionSource: outcome.decisionSource,
     matchedRuleId: outcome.matchedRuleId,
     matchedRuleIds: outcome.matchedRuleIds,
     chain: [
-      ...(outcome.decisionSource === undefined ? [] : [`裁决来源：${outcome.decisionSource}`]),
-      ...(outcome.matchedRuleIds ?? []).map((id) => `命中规则：${id}`),
+      ...(outcome.decisionSource === undefined
+        ? []
+        : [`裁决来源：${SOURCE_LABELS[outcome.decisionSource]}`]),
+      ...(
+        outcome.matchedRuleIds ??
+        (outcome.matchedRuleId === undefined ? [] : [outcome.matchedRuleId])
+      ).map((id) => `命中规则：${id}`),
     ],
   });
   if (outcome.actualScope === 'session' && outcome.decisionSource === 'user') {

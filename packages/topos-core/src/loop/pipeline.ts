@@ -249,7 +249,7 @@ async function authorize(
     ...(target === undefined ? {} : { target }),
     pathTarget: tool.security?.pathTarget,
     requiresApproval:
-      requiresSandboxWriteApproval(target, options.context) ||
+      requiresSandboxWriteApproval(target, options.context, tool.security, call.input) ||
       (options.context?.policy.mode === 'read-only' &&
         (tool.security?.effect === 'write' || tool.security?.effect === 'destructive')),
   });
@@ -262,13 +262,43 @@ function executionMatcherOf(approval: ApprovalOutcome | undefined): ApprovalMatc
   return matcher?.kind === 'command-pattern' ? approval?.evaluatedTarget : matcher;
 }
 
+function approvalTargetChanged(
+  approval: ApprovalOutcome | undefined,
+  executionMatcher: ApprovalMatcher | undefined,
+  currentTarget: ApprovalMatcher,
+): boolean {
+  if (approval?.grantedMatcher === undefined) {
+    return false;
+  }
+  return (
+    executionMatcher === undefined ||
+    (approval.grantedMatcher.kind === 'command-pattern' && executionMatcher.kind !== 'command') ||
+    !matchesApprovalTarget(executionMatcher, currentTarget) ||
+    (approval.evaluatedTarget !== undefined &&
+      approvalInputDigest(approval.evaluatedTarget) !== approvalInputDigest(currentTarget))
+  );
+}
+
 /** 审批 + 执行。**参数只在这里取一次**，取的就是审批冻结后的那一份。 */
 async function attempt(
   options: ToolDispatchOptions,
   tool: Tool,
   call: ToolCallRecord,
 ): Promise<Attempt> {
-  const approval = await authorize(options, tool, call);
+  let approval: ApprovalOutcome | undefined;
+  try {
+    approval = await authorize(options, tool, call);
+  } catch {
+    // 损坏配置的异常可能含原文片段，不把它送进模型或会话事实链。
+    return {
+      result: toolFailure(
+        'invalid-input',
+        `工具 ${call.name} 未执行：审批策略读取或目标校验失败。请检查安全中心的规则、设置与路径后重试。`,
+      ),
+      status: 'rejected',
+      approval: undefined,
+    };
+  }
   if (approval !== undefined && approval.decision !== 'allowed-once') {
     return {
       result: { ok: false, code: 'invalid-input', output: approval.reason },
@@ -304,7 +334,6 @@ async function attempt(
   }
 
   try {
-    const grantedMatcher = approval?.grantedMatcher;
     const executionMatcher = executionMatcherOf(approval);
     const callContext =
       executionMatcher === undefined ? context : { ...context, callApproval: executionMatcher };
@@ -314,13 +343,8 @@ async function attempt(
       inputHash: approvalInputDigest(input),
     };
     if (
-      approval?.grantedMatcher !== undefined &&
       tool.security?.target !== undefined &&
-      (executionMatcher === undefined ||
-        (grantedMatcher?.kind === 'command-pattern' && executionMatcher.kind !== 'command') ||
-        !matchesApprovalTarget(executionMatcher, currentTarget) ||
-        (approval.evaluatedTarget !== undefined &&
-          approvalInputDigest(approval.evaluatedTarget) !== approvalInputDigest(currentTarget)))
+      approvalTargetChanged(approval, executionMatcher, currentTarget)
     ) {
       const result = toolFailure(
         'approval-target-changed',

@@ -1,23 +1,11 @@
 import { Alert, Button, Input, Modal, Switch } from 'antd';
-import { Download, Trash2 } from 'lucide-react';
+import { Download, FolderOpen, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import type { EffectiveApprovalSettings } from '@topos/core/protocol';
 
 import type { SecurityPort } from './use-security.js';
 import styles from './security-center.module.css';
-
-function download(content: string, filename: string, mediaType: string): void {
-  if (typeof URL.createObjectURL !== 'function') {
-    return;
-  }
-  const url = URL.createObjectURL(new Blob([content], { type: mediaType }));
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
 
 export function SecurityAdvancedPane(props: {
   readonly settings: EffectiveApprovalSettings;
@@ -26,6 +14,7 @@ export function SecurityAdvancedPane(props: {
 }) {
   const [confirmHighRisk, setConfirmHighRisk] = useState(false);
   const [confirmExport, setConfirmExport] = useState(false);
+  const [exportPath, setExportPath] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
@@ -66,12 +55,7 @@ export function SecurityAdvancedPane(props: {
   } | null>(null);
   const exportAudit = async (format: 'jsonl' | 'csv', confirmed = false) => {
     await perform(async () => {
-      const content = await props.port.exportAudit(format, confirmed);
-      download(
-        content,
-        `topos-security-audit.${format}`,
-        format === 'jsonl' ? 'application/x-ndjson' : 'text/csv',
-      );
+      setExportPath(await props.port.exportAudit(format, confirmed));
       setConfirmExport(false);
     });
   };
@@ -86,7 +70,7 @@ export function SecurityAdvancedPane(props: {
           <div>
             <strong>允许高风险长期授权</strong>
             <p>
-              仅控制批量删除和有上限的配额越界；内核强制保护、关键运行时数据、根目录与通配规则仍不可长期放行。
+              仅控制批量删除和有上限的配额越界；内核强制保护、关键运行时数据、根目录与不限定命令的规则仍不可长期放行。
             </p>
           </div>
           <Switch
@@ -127,12 +111,27 @@ export function SecurityAdvancedPane(props: {
           </Button>
           <Button
             disabled={busy}
+            data-export-csv
             icon={<Download size={14} />}
             onClick={() => void exportAudit('csv')}
           >
             导出 CSV 摘要
           </Button>
         </div>
+        {exportPath === '' ? null : (
+          <div className={styles.detail} role="status">
+            <p>审计文件已保存。导出副本不参与 90 天自动清理，请按需妥善保管或删除。</p>
+            <code data-security-export-path>{exportPath}</code>
+            <Button
+              icon={<FolderOpen size={14} />}
+              disabled={busy}
+              data-reveal-security-exports
+              onClick={() => void perform(() => props.port.revealExports())}
+            >
+              打开导出目录
+            </Button>
+          </div>
+        )}
       </section>
       <section className={styles.card}>
         <header className={styles.cardHeader}>
@@ -204,6 +203,7 @@ export function SecurityAdvancedPane(props: {
         onCancel={() => setConfirmExport(false)}
         onOk={() => exportAudit('jsonl', true)}
       >
+        {error === '' ? null : <Alert type="error" role="alert" title={error} showIcon />}
         <p>导出包含完整原始入参，可能含有敏感信息。请确认保存位置和使用范围后继续。</p>
       </Modal>
       <Modal

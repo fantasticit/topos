@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Modal } from 'antd';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppSettings } from '@/AppSettings.js';
@@ -8,7 +9,10 @@ import { SecurityAuditPane } from '@/SecurityAuditPane.js';
 import { initialState } from '@/app-state.js';
 import type { SecurityPort } from '@/use-security.js';
 
-afterEach(cleanup);
+afterEach(() => {
+  Modal.destroyAll();
+  cleanup();
+});
 
 function securityPort(): SecurityPort {
   const overview: Awaited<ReturnType<SecurityPort['loadOverview']>> = {
@@ -82,6 +86,7 @@ function securityPort(): SecurityPort {
     removeRule: vi.fn(async () => undefined),
     saveRule: vi.fn(async () => undefined),
     exportAudit: vi.fn(async () => '{}\n'),
+    revealExports: vi.fn(async () => undefined),
     previewPurge: vi.fn(async () => ({
       from: '2026-09-01',
       to: '2026-09-02',
@@ -92,6 +97,20 @@ function securityPort(): SecurityPort {
 }
 
 describe('安全中心', () => {
+  it('无工作区时修改用户默认，失败可见且原模式保持不变', async () => {
+    const user = userEvent.setup();
+    const port = securityPort();
+    vi.mocked(port.setMode).mockRejectedValue(new Error('store unavailable'));
+    const screen = render(<SecurityCenter port={port} sandboxMode="workspace-write" />);
+    await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
+    await user.click(document.querySelector('[aria-label="当前工作区审批模式"]') as Element);
+    await user.click(document.querySelector('.ant-select-item-option[title="严格"]') as Element);
+    await waitFor(() => expect(port.setMode).toHaveBeenCalledWith('user', 'strict'));
+    await waitFor(() => expect(screen.getByRole('alert')).not.toBeNull());
+    expect(document.querySelector('[data-approval-mode]')?.getAttribute('data-mode')).toBe(
+      'standard',
+    );
+  });
   it('同一审批的多条审计事实筛选后不会残留到其他审批页', async () => {
     const port = securityPort();
     const page = await port.loadAudit();
@@ -284,5 +303,93 @@ describe('安全中心', () => {
     expect(port.setHighRisk).not.toHaveBeenCalled();
     await user.click(document.querySelector('[data-confirm-high-risk]') as Element);
     await waitFor(() => expect(port.setHighRisk).toHaveBeenCalledWith(true, true));
+  });
+});
+
+describe('安全治理结果与归属', () => {
+  it.each(['removeRule', 'saveRule'] as const)(
+    '%s 失败后保留规则并显示错误，不产生未处理拒绝',
+    async (operation) => {
+      const user = userEvent.setup();
+      const port = securityPort();
+      vi.mocked(port[operation]).mockRejectedValue(new Error('governance failed'));
+      render(<SecurityCenter port={port} sandboxMode="danger-full-access" />);
+      await waitFor(() =>
+        expect(document.querySelector('[data-security-overview]')).not.toBeNull(),
+      );
+      await user.click(document.querySelector('[data-security-tab="rules"]') as Element);
+      await waitFor(() =>
+        expect(document.querySelector('[data-approval-rule="rule-1"]')).not.toBeNull(),
+      );
+      expect(document.querySelector('[role="alert"]')).toBeNull();
+      const selector = operation === 'removeRule' ? '[data-rule-remove]' : '[data-promote-rule]';
+      await user.click(document.querySelector(selector) as Element);
+      const confirm =
+        operation === 'removeRule'
+          ? '.ant-popconfirm .ant-btn-primary'
+          : '.ant-modal-confirm-btns .ant-btn-primary';
+      await user.click(document.querySelector(confirm) as Element);
+      await waitFor(() => expect(port[operation]).toHaveBeenCalledOnce());
+      await waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+      expect(document.querySelector('[data-approval-rule="rule-1"]')).not.toBeNull();
+    },
+  );
+  it('导出展示宿主落盘路径并支持打开目录，不依赖浏览器下载能力', async () => {
+    const user = userEvent.setup();
+    const port = { ...securityPort(), revealExports: vi.fn(async () => undefined) };
+    const exportedPath = 'C:\\private\\security\\exports\\audit.csv';
+    vi.mocked(port.exportAudit).mockResolvedValue(exportedPath);
+    render(<SecurityCenter port={port} sandboxMode="danger-full-access" />);
+    await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
+    await user.click(document.querySelector('[data-security-tab="advanced"]') as Element);
+    await user.click(document.querySelector('[data-export-csv]') as Element);
+    await waitFor(() =>
+      expect(document.querySelector('[data-security-export-path]')?.textContent).toBe(exportedPath),
+    );
+    await user.click(document.querySelector('[data-reveal-security-exports]') as Element);
+    expect(port.revealExports).toHaveBeenCalledOnce();
+  });
+  it.each(['main', 'other'] as const)('审计规则只创建到记录所属工作区：%s', async (workspaceId) => {
+    const user = userEvent.setup();
+    const port = { ...securityPort(), workspaceId };
+    const newRule = { ...(await port.loadRules())[0]!, id: 'created-from-audit' };
+    vi.mocked(port.saveRule).mockImplementation(async () => {
+      vi.mocked(port.loadRules).mockResolvedValue([newRule]);
+    });
+    render(<SecurityCenter port={port} sandboxMode="workspace-write" />);
+    await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
+    await user.click(document.querySelector('[data-security-tab="audit"]') as Element);
+    await waitFor(() =>
+      expect(document.querySelector('[data-audit-event="audit-1"]')).not.toBeNull(),
+    );
+    await user.click(document.querySelector('[data-audit-event="audit-1"]') as Element);
+    const create = document.querySelector('[data-audit-create-rule]') as HTMLButtonElement;
+    if (workspaceId === 'other') {
+      expect(create.disabled).toBe(true);
+      expect(port.saveRule).not.toHaveBeenCalled();
+      return;
+    }
+    await user.click(create);
+    await user.click(document.querySelector('.ant-modal-confirm-btns .ant-btn-primary') as Element);
+    await waitFor(() => expect(port.saveRule).toHaveBeenCalledTimes(1));
+    await user.click(document.querySelector('.ant-drawer-close') as Element);
+    await user.click(document.querySelector('[data-security-tab="rules"]') as Element);
+    await waitFor(() =>
+      expect(document.querySelector('[data-approval-rule="created-from-audit"]')).not.toBeNull(),
+    );
+  });
+  it('启停失败显示错误，不改原规则，随后可以重试', async () => {
+    const user = userEvent.setup();
+    const port = securityPort();
+    vi.mocked(port.setRuleEnabled).mockRejectedValueOnce(new Error('audit unavailable'));
+    const screen = render(<SecurityCenter port={port} sandboxMode="workspace-write" />);
+    await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
+    await user.click(document.querySelector('[data-security-tab="rules"]') as Element);
+    const toggle = document.querySelector('[data-rule-enabled="rule-1"]') as Element;
+    await user.click(toggle);
+    await waitFor(() => expect(screen.getByRole('alert')).not.toBeNull());
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    await user.click(toggle);
+    await waitFor(() => expect(port.setRuleEnabled).toHaveBeenCalledTimes(2));
   });
 });

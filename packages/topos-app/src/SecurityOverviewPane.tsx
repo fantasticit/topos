@@ -9,6 +9,7 @@ import { sandboxModeLabelOf } from './sandbox-labels.js';
 import { APPROVAL_MODE_LABELS, MODE_SOURCE_LABELS } from './security-center-view.js';
 import type { SandboxChoice } from './slash.js';
 import type { SecurityPort } from './use-security.js';
+import { useSecurityOperation } from './use-security-operation.js';
 import styles from './security-center.module.css';
 
 export function SecurityOverviewPane(props: {
@@ -18,21 +19,21 @@ export function SecurityOverviewPane(props: {
   readonly onRefresh: () => Promise<void>;
   readonly onOpenPlugins?: (() => void) | undefined;
 }) {
-  const [saving, setSaving] = useState(false);
-  const [modeScope, setModeScope] = useState<'user' | 'workspace'>('workspace');
+  const { busy: saving, error, perform } = useSecurityOperation();
+  const [modeScope, setModeScope] = useState<'user' | 'workspace'>(
+    props.port.workspaceId ? 'workspace' : 'user',
+  );
   const settings = props.overview.settings;
   const fullAccess = props.sandboxMode === 'danger-full-access';
   const setMode = async (mode: ApprovalMode) => {
-    setSaving(true);
-    try {
-      await props.port.setMode(modeScope, mode);
+    await perform(async () => {
+      await props.port.setMode(props.port.workspaceId ? modeScope : 'user', mode);
       await props.onRefresh();
-    } finally {
-      setSaving(false);
-    }
+    });
   };
   return (
     <div className={styles.stack} data-security-overview>
+      {error ? <Alert type="error" showIcon title={error} /> : null}
       {fullAccess ? (
         <Alert
           type="warning"
@@ -57,10 +58,11 @@ export function SecurityOverviewPane(props: {
         </div>
         <Select
           aria-label="审批模式设置范围"
-          value={modeScope}
+          value={props.port.workspaceId ? modeScope : 'user'}
+          disabled={saving}
           onChange={setModeScope}
           options={[
-            { value: 'workspace', label: '当前工作区覆盖' },
+            { value: 'workspace', label: '当前工作区覆盖', disabled: !props.port.workspaceId },
             { value: 'user', label: '用户默认设置' },
           ]}
         />
@@ -68,6 +70,7 @@ export function SecurityOverviewPane(props: {
           aria-label="当前工作区审批模式"
           value={settings.mode}
           loading={saving}
+          disabled={saving}
           onChange={(mode) => void setMode(mode)}
           options={Object.entries(APPROVAL_MODE_LABELS).map(([value, label]) => ({ value, label }))}
         />
