@@ -9,6 +9,7 @@ import 'antd/dist/reset.css';
 import '@/tokens.css';
 import '@/markdown.css';
 import '@/antd-button.css';
+import '@/antd-modal.css';
 import './gallery.css';
 
 /** 引导页的三步各摆一屏，亮暗各一份——它是新用户看到的第一屏，不该只在开发机上验过。 */

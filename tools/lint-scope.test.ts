@@ -30,3 +30,21 @@ describe('内置技能资产不进 lint', () => {
     expect(isSkillAsset('docs/assets/skills/note.md')).toBe(false);
   });
 });
+
+describe('照抄进来的项目级技能树同样不进 lint', () => {
+  test('vendored 技能的脚本与正文都被排除', () => {
+    expect(isSkillAsset('.agents/skills/impeccable/scripts/live-browser.js')).toBe(true);
+    expect(isSkillAsset('.agents/skills/impeccable/reference/polish.md')).toBe(true);
+    expect(isSkillAsset('/Users/x/topos/.agents/skills/impeccable/SKILL.md')).toBe(true);
+  });
+
+  test('本仓自己写的项目级技能照常进 lint', () => {
+    expect(isSkillAsset('.agents/skills/desktop-packaging/SKILL.md')).toBe(false);
+    expect(isSkillAsset('.agents/skills/systematic-debugging/SKILL.md')).toBe(false);
+    expect(isSkillAsset('.agents/skills/BOOTSTRAP.md')).toBe(false);
+  });
+
+  test('生成出来的发现入口是本仓产物，照常进 lint', () => {
+    expect(isSkillAsset('.claude/skills/impeccable/SKILL.md')).toBe(false);
+  });
+});

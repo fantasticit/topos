@@ -1134,6 +1134,22 @@ fn rescue_main_window(app: &AppHandle, min_visible: (i32, i32)) {
 
 pub fn run() {
   tauri::Builder::default()
+    /*
+     * **单实例必须第一个注册**（插件自己的要求）：它要在其余初始化之前判断这台机器上
+     * 是不是已经有一个自己在跑。
+     *
+     * 回调发生在**已经存在的那个实例**里，参数是新进程带来的命令行。这里不解析参数，
+     * 只做一件事：把窗口拉回用户面前。三步缺一不可——`unminimize` 管"缩在任务栏里"，
+     * `show` 管"被隐藏了"，`set_focus` 管"在别的窗口后面"。只调 `set_focus` 的话，
+     * 一个最小化的窗口在 Windows 上不会自己弹出来。
+     */
+    .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+      if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+      }
+    }))
     .plugin(tauri_plugin_dialog::init())
     // 窗口在后台时把「等你批准」「任务完成」这类事告诉用户；策略在界面那一侧。
     .plugin(tauri_plugin_notification::init())

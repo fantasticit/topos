@@ -12,31 +12,39 @@ import styles from './model-profile-form.module.css';
 
 export type ProfileEditorMode = 'edit' | 'copy';
 
+/**
+ * 这次编辑对着什么。
+ *
+ * **从零新建不走这里**：那条路在「选择并配置模型」那个弹窗里（目录勾选或手动输入
+ * 标识，`model-catalog-picker.tsx`），它本来就在渠道行那颗「添加模型」后面。
+ */
+export type ProfileEditorTarget = { readonly mode: ProfileEditorMode; readonly model: ListedModel };
+
 export function ModelProfileEditor(props: {
   open: boolean;
-  model: ListedModel;
-  mode: ProfileEditorMode;
+  target: ProfileEditorTarget;
   currentModelId: string | null;
   unavailableAliases: readonly string[];
   onClose: () => void;
   onSave: (draft: ProfileDraft, setAsDefault: boolean) => Promise<void>;
 }) {
-  const [draft, setDraft] = useState(() => initialDraft(props.model, props.mode));
+  const { target } = props;
+  const [draft, setDraft] = useState(() => initialDraft(target));
   const [setAsDefault, setSetAsDefault] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState('');
   useEffect(() => {
     if (props.open) {
-      setDraft(initialDraft(props.model, props.mode));
+      setDraft(initialDraft(target));
       setSetAsDefault(false);
       setSaveError('');
     }
-  }, [props.mode, props.model, props.open]);
+  }, [target, props.open]);
   const defaultCompatible =
     draft.purpose === 'chat' &&
     draft.inputModalities.includes('text') &&
     draft.outputModalities.includes('text');
-  const missingDefault = props.mode === 'copy' && props.currentModelId === null;
+  const missingDefault = target.mode === 'copy' && props.currentModelId === null;
   const requiresDefault = missingDefault && defaultCompatible;
   const blockedByDefault = missingDefault && !defaultCompatible;
   const aliasAvailable = !props.unavailableAliases.includes(draft.displayName.trim());
@@ -48,7 +56,7 @@ export function ModelProfileEditor(props: {
   return (
     <Modal
       open={props.open}
-      title={props.mode === 'copy' ? '复制模型配置' : '修改模型配置'}
+      title={EDITOR_TITLES[target.mode]}
       width={880}
       centered
       classNames={{ body: styles.profileEditorBody ?? '' }}
@@ -77,7 +85,7 @@ export function ModelProfileEditor(props: {
       ]}
     >
       <div data-model-editor="true">
-        {props.mode === 'copy' ? (
+        {target.mode === 'copy' ? (
           <Alert
             type="info"
             showIcon
@@ -122,7 +130,13 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function initialDraft(model: ListedModel, mode: ProfileEditorMode): ProfileDraft {
-  const draft = profileDraftOf(model);
-  return mode === 'copy' ? { ...draft, displayName: `${draft.displayName} 副本` } : draft;
+/** 两种处境各是一句话，措辞要让用户知道保存之后会发生什么。 */
+const EDITOR_TITLES: Readonly<Record<ProfileEditorMode, string>> = {
+  copy: '复制模型配置',
+  edit: '修改模型配置',
+};
+
+function initialDraft(target: ProfileEditorTarget): ProfileDraft {
+  const draft = profileDraftOf(target.model);
+  return target.mode === 'copy' ? { ...draft, displayName: `${draft.displayName} 副本` } : draft;
 }

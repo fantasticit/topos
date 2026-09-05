@@ -13,6 +13,7 @@ import 'antd/dist/reset.css';
 import '@/tokens.css';
 import '@/markdown.css';
 import '@/antd-button.css';
+import '@/antd-modal.css';
 import './gallery.css';
 
 const SECTIONS: readonly Section[] = [...rowSections(), ...cardSections(), ...panelSections()];

@@ -40,6 +40,41 @@ TOPOS_TARGET_TRIPLE=aarch64-apple-darwin \
 **换 triple 前先 `rm -rf src-tauri/binaries`。** 本机实测过：那个目录里同时躺着
 `topos-host-aarch64-apple-darwin`（105 MB）与 `topos-host-x86_64-pc-windows-msvc.exe`（81 MB）。
 
+### 签名：ad-hoc + 三条豁免，两样缺一不可
+
+配置在 `tauri.conf.json` 的 `bundle.macOS`（`signingIdentity: "-"` 与
+`entitlements: "entitlements.plist"`），**不是可选项**。两样各挡一种失败，而且第二样是
+第一样引出来的：
+
+- **不签名 → 装上去报「已损坏」。** 不配 `signingIdentity` 时 Tauri 在 macOS 上一个字
+  都不说、直接跳过签名，`.app` 里没有 `_CodeSignature/CodeResources`；而主二进制带着
+  链接器给的 ad-hoc 签名（`flags=0x20002(adhoc,linker-signed)`），那份签名**声明了有
+  封存资源**。声明与事实对不上，签名就是结构性无效——macOS 对无效签名报的正是
+  「已损坏，应移到废纸篓」，而不是「无法验证开发者」。**两者的差别是有没有出路**：后者
+  可以在「隐私与安全性」里放行，前者没有任何界面路径。
+- **签了但不给豁免 → 装得上、起不来。** 签名是整体替换不是叠加：包里那份 Node
+  （`topos-host`，来自 nodejs.org，Team ID `HX7739G8FX`）自带的 JIT 与库校验豁免会被
+  一起换掉，而 Tauri 重签时会打开强化运行时。实测后果是 `topos-host` 启动即被内核杀掉，
+  **退出码 133（SIGTRAP），stdout 与 stderr 全空**——从进程这一侧看不出任何原因。
+
+`entitlements.plist` 里那三条（`allow-jit`、`allow-unsigned-executable-memory`、
+`disable-library-validation`）的逐条理由写在文件自己的注释里。
+
+### macOS 产物的校验（`file -b` 之外还要多做四步）
+
+签名这一层的坏法**不体现在二进制格式上**，`file -b` 全绿也照样起不来：
+
+```bash
+A=".../bundle/macos/象外.app"
+codesign --verify --deep --strict "$A"                 # 要退 0；报 "no resources" 就是没签
+codesign -dv --verbose=2 "$A" 2>&1 | grep Sealed       # 要有 Sealed Resources
+"$A/Contents/MacOS/topos-host" -e 'console.log(process.version)'   # 要打印版本，不是退 133
+"$A/Contents/MacOS/topos-host" "$A/Contents/Resources/sidecar/bin/topos-host.mjs" --help
+```
+
+最后一条跑起来后若报「已有一个后台服务正在运行」，那是**通过**：它说明 sidecar 已经进到
+业务逻辑了。dmg 打好后在挂载点上再验一次签名——那才是用户真正拿到的那份。
+
 ## 二、Windows（在 macOS 上交叉编译）
 
 `.github/workflows/desktop-release.yml` 开头写着「不交叉编译」。**过时的只是它给的理由**

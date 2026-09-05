@@ -93,6 +93,16 @@ interface Bundle {
     readonly note?: string;
   }[];
   readonly sessions: readonly ExportedSession[];
+  readonly toolFailures: readonly {
+    readonly sessionId: string;
+    readonly workspaceId: string;
+    readonly seq: number;
+    readonly name: string;
+    readonly kind: string;
+    readonly callId: string;
+    readonly status: string;
+    readonly error?: unknown;
+  }[];
 }
 
 interface Receipt {
@@ -663,6 +673,175 @@ describe('没读到的三档各说各的话', () => {
       expect(note).not.toContain('已被删除');
       // 那个工作区本身也要在包里点名，两处对得上。
       expect(bundle.unreadableWorkspaces).toContain('broken');
+    });
+  });
+});
+
+/**
+ * **失败的工具调用，摊成一张表。**
+ *
+ * 这些事实本来就在包里——每条会话的 `records` 是原样的事件流，`tool.finished` 上带着
+ * 工具名、结局与那条错。问题是要用它得先在几千条事件里自己筛，而"定期看看最近哪些
+ * 工具在报错"恰恰是最常做的一件事。包里多一张摊平的表，读包的人不必写脚本。
+ *
+ * **只收 `error` 那一档。** `rejected` 是审批没通过、`cancelled` 是运行被中断——两者
+ * 都是有人做了决定，不是坏了。混进来的话，这张表会被自己拒绝掉的调用淹掉，而那些
+ * 一个都不用修。
+ */
+describe('导出包里的工具调用错误汇总', () => {
+  const toolEvents = (): readonly SessionEvent[] =>
+    [
+      { type: 'run.model', runId: 'r1', model: 'demo', profileId: 'p1' },
+      { type: 'user.message', text: '跑一下' },
+      {
+        type: 'tool.finished',
+        callId: 'c-ok',
+        kind: 'read',
+        name: 'Read',
+        status: 'ok',
+        durationMs: 12,
+      },
+      {
+        type: 'tool.finished',
+        callId: 'c-bad',
+        kind: 'command',
+        name: 'Bash',
+        status: 'error',
+        durationMs: 34,
+        error: { code: 'command-failed', message: '退出码 127' },
+      },
+      {
+        type: 'tool.finished',
+        callId: 'c-rejected',
+        kind: 'command',
+        name: 'Bash',
+        status: 'rejected',
+      },
+      {
+        type: 'tool.finished',
+        callId: 'c-cancelled',
+        kind: 'command',
+        name: 'Bash',
+        status: 'cancelled',
+      },
+    ] as unknown as readonly SessionEvent[];
+
+  it('把失败那次摊出来，带着工具名、所属会话与原样的那条错', async () => {
+    await withHost(async (host) => {
+      await writeSession(host, 'w1', 'sess-tools', toolEvents());
+
+      const { bundle } = await exportBundle(host);
+
+      expect(bundle.toolFailures).toHaveLength(1);
+      expect(bundle.toolFailures[0]).toMatchObject({
+        sessionId: 'sess-tools',
+        workspaceId: 'w1',
+        name: 'Bash',
+        kind: 'command',
+        callId: 'c-bad',
+        status: 'error',
+        error: { code: 'command-failed', message: '退出码 127' },
+      });
+    });
+  });
+
+  it('成功的那次不进表——这张表回答的是"哪些要修"', async () => {
+    await withHost(async (host) => {
+      await writeSession(host, 'w1', 'sess-tools', toolEvents());
+
+      const { bundle } = await exportBundle(host);
+
+      expect(bundle.toolFailures.map((one) => one.callId)).not.toContain('c-ok');
+    });
+  });
+
+  it('审批未通过与被中断的都不算错误——它们是有人做了决定，不是坏了', async () => {
+    await withHost(async (host) => {
+      await writeSession(host, 'w1', 'sess-tools', toolEvents());
+
+      const { bundle } = await exportBundle(host);
+      const ids = bundle.toolFailures.map((one) => one.callId);
+
+      expect([ids.includes('c-rejected'), ids.includes('c-cancelled')]).toEqual([false, false]);
+    });
+  });
+
+  it('**子会话里的错误一样进表**——最难查的那一批恰恰在派出去的那一层', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host, 'w1');
+      await writeSession(host, 'w1', 'parent', said('派个专家出去'));
+      await writeSession(host, 'w1', 'parent--sub-a1', [
+        ...said('我是子代理'),
+        {
+          type: 'tool.finished',
+          callId: 'c-child',
+          kind: 'command',
+          name: 'Bash',
+          status: 'error',
+          error: { code: 'command-failed', message: '子代理这边炸了' },
+        },
+      ] as unknown as readonly SessionEvent[]);
+
+      const { bundle } = await exportBundle(host, { sessionIds: ['parent'] });
+
+      /*
+       * 子会话不单独占一行（上面那条用例守着），它挂在父的 `children` 上——因此这张表
+       * 若只扫顶层 `records`，这条错就整个消失了，而它恰恰是最难查的那一类。
+       */
+      expect(bundle.toolFailures.map((one) => one.callId)).toEqual(['c-child']);
+      expect(bundle.toolFailures[0]).toMatchObject({
+        sessionId: 'parent--sub-a1',
+        workspaceId: 'w1',
+        name: 'Bash',
+      });
+    });
+  });
+
+  it('同一条会话里按流内序号排——这张表能说的先后只有这一种', async () => {
+    await withHost(async (host) => {
+      await writeSession(host, 'w1', 'sess-order', [
+        ...said('连着炸三次'),
+        { type: 'tool.finished', callId: 'c-1', kind: 'command', name: 'Bash', status: 'error' },
+        { type: 'tool.finished', callId: 'c-ok', kind: 'read', name: 'Read', status: 'ok' },
+        { type: 'tool.finished', callId: 'c-2', kind: 'command', name: 'Bash', status: 'error' },
+        { type: 'tool.finished', callId: 'c-3', kind: 'command', name: 'Bash', status: 'error' },
+      ] as unknown as readonly SessionEvent[]);
+
+      const { bundle } = await exportBundle(host);
+
+      expect(bundle.toolFailures.map((one) => one.callId)).toEqual(['c-1', 'c-2', 'c-3']);
+      const seqs = bundle.toolFailures.map((one) => one.seq);
+      expect(seqs).toEqual([...seqs].sort((left, right) => left - right));
+    });
+  });
+
+  /*
+   * **这张表刻意不带时刻**，因为协议里就没有：`ToolFinishedEvent` 与存储信封
+   * `StoredRecord` 都不带时间，会话导出那一层也不带。曾经有过一个 `at` 字段，它的两个
+   * 来源一个都不存在，于是恒为缺席、按时刻排序那一支恒不可达——而类型上写着它存在，
+   * 读代码的人会据此以为答得出"这条是什么时候炸的"。
+   *
+   * 判据钉在**字段不在**上，不在"它等于几"上：后者对一个恒为 undefined 的字段永远成立，
+   * 说不出任何东西。
+   */
+  it('不带时刻字段——协议里没有时间，就不假装有', async () => {
+    await withHost(async (host) => {
+      await writeSession(host, 'w1', 'sess-tools', toolEvents());
+
+      const { bundle } = await exportBundle(host);
+
+      expect(bundle.toolFailures).toHaveLength(1);
+      expect(Object.keys(bundle.toolFailures[0]!)).not.toContain('at');
+    });
+  });
+
+  it('一条工具错误都没有时是空表，不是缺席——读包的人要分得开"没有"与"没这一项"', async () => {
+    await withHost(async (host) => {
+      await writeSession(host, 'w1', 'sess-clean', said('随便说点什么'));
+
+      const { bundle } = await exportBundle(host);
+
+      expect(bundle.toolFailures).toEqual([]);
     });
   });
 });

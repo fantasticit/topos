@@ -727,8 +727,8 @@ function AutomationTaskActions(props: { readonly taskId: string; readonly port: 
   const [confirming, setConfirming] = useState(false);
   if (confirming) {
     return (
-      <div data-automation-delete-confirm-box={taskId}>
-        <p className={styles.factValue}>
+      <div className={styles.deleteConfirm} data-automation-delete-confirm-box={taskId}>
+        <p className={styles.deleteConfirmText}>
           删除后无法恢复：这条定时任务的配置将被移除，它已有的运行记录会保留。
         </p>
         <Space size="small">

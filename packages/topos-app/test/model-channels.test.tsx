@@ -174,7 +174,7 @@ describe('模型渠道设置', () => {
       />,
     );
 
-    const sync = document.querySelector('[aria-label="刷新模型列表"]')!;
+    const sync = document.querySelector('[data-model-profile-add]')!;
     await user.click(sync);
     expect(sync.hasAttribute('disabled')).toBe(true);
     await user.click(document.querySelector('.ant-modal-footer .ant-btn-default')!);
@@ -311,7 +311,7 @@ describe('模型渠道设置', () => {
       />,
     );
 
-    await user.click(document.querySelector('[aria-label="刷新模型列表"]')!);
+    await user.click(document.querySelector('[data-model-profile-add]')!);
     const manual = document.querySelector('[data-model-manual-id]')!;
     await user.type(manual, 'manual-model');
     await user.click(manual.closest('.ant-space-compact')!.querySelector('button')!);
@@ -340,7 +340,7 @@ describe('模型渠道设置', () => {
       />,
     );
 
-    await user.click(document.querySelector('[aria-label="刷新模型列表"]')!);
+    await user.click(document.querySelector('[data-model-profile-add]')!);
     const picker = document.querySelector('[data-model-batch-save]')!.closest('.ant-modal')!;
     await user.click(picker.querySelector('[data-catalog-model="model-a"]')!);
     await user.click(picker.querySelector('.ant-collapse-header')!);
@@ -377,7 +377,7 @@ describe('模型渠道设置', () => {
       />,
     );
 
-    await user.click(document.querySelector('[aria-label="刷新模型列表"]')!);
+    await user.click(document.querySelector('[data-model-profile-add]')!);
     await user.click(document.querySelector('[data-catalog-model="model-b"]')!);
     await user.click(document.querySelector('[data-model-batch-save]')!);
 
@@ -727,5 +727,35 @@ describe('模型渠道设置', () => {
     await user.click(document.querySelector('[aria-label="删除配置"]')!);
 
     expect(document.querySelector('[data-model-reference-impact="1"]')).not.toBeNull();
+  });
+});
+
+/**
+ * **渠道行那颗钮就是「添加模型」。**
+ *
+ * 它从前叫「刷新模型列表」——那个名字只说了它做的第一步（拉一次渠道目录），而它真正
+ * 打开的是「选择并配置模型」：在那里既能勾目录里的模型，也能直接手动输入一个标识加进来
+ * （目录拉不回来的自建网关就靠后者）。名字与用途对不上时，旁边就会被补出第二个"添加"
+ * 入口，两颗钮做同一件事，谁也说不清该点哪个。
+ *
+ * 判据落在**点下去之后到底开了什么**，不在按钮叫什么。
+ */
+describe('渠道行的添加模型入口', () => {
+  it('点它打开选择并配置模型，那里能手动输入标识', async () => {
+    const user = userEvent.setup();
+    render(
+      <ModelCenter
+        models={[]}
+        channels={[CHANNEL]}
+        currentModelId="other"
+        onModelAction={async () => ({ models: [] })}
+      />,
+    );
+
+    await user.click(document.querySelector('[data-model-profile-add="c1"]')!);
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-model-manual-id]')).not.toBeNull();
+    });
   });
 });

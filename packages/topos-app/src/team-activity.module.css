@@ -42,11 +42,25 @@
   min-height: 22px;
 }
 
+/*
+ * 抬头那一行。
+ *
+ * **内边距那 3px 不是留白，是给状态点的光晕留的地方。**
+ *
+ * `overflow: hidden` 在这里是给文字省略号用的（`text-overflow` 只在裁剪盒上生效），
+ * 而它裁的是 padding box——活动中的状态点靠 `box-shadow` 向外扩 3px 画那圈光晕
+ * （`.live[data-live='on']`），紧贴左边缘时那一圈正好落在裁剪线外，被切掉半个。
+ * 屏幕上的样子是圆点旁边挂着一道半弧，像是画坏了。
+ *
+ * 撑开 3px 再用等量负外边距抵消：裁剪盒向外让了一圈，而这一行在视觉上一动没动。
+ */
 .title {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   min-width: 0;
+  margin: -3px;
+  padding: 3px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

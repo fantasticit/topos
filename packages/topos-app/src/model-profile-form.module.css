@@ -1,8 +1,15 @@
+/*
+ * 表单的滚动区**只剩内边距**。
+ *
+ * 这里曾经写着 `max-height: min(78vh, 760px)`——那是一次局部修补：它让这一个弹窗不至于
+ * 整体滚，却把"弹窗该怎么滚"这条系统规则钉死在一个组件的私有样式里，其余二十多处弹窗
+ * 仍旧各行其是。规则搬去了 `antd-modal.css`（弹窗不超过视口、标题与操作条钉住、内容区
+ * 是唯一滚动区），这里不再重复声明高度。
+ *
+ * 底部内边距给到 28px：滚到底时最后一行按钮离操作条还有一行的余量，不会看起来像贴着。
+ */
 .profileEditorBody {
-  max-height: min(68vh, 720px);
-  padding: 4px 24px 20px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  padding: 4px 24px 28px;
 }
 
 .profileForm {
@@ -33,11 +40,18 @@
   width: 100%;
 }
 
+/*
+ * 节奏：**段内收紧，段间拉开**。
+ *
+ * 这份表单原先从段内间距到网格行距到分组间隔全是 18px——一个值重复到所有东西权重
+ * 相同，眯起眼看不出哪几格是一组、哪里换了话题。对比才是分组的手段：段内 14px 让
+ * 同一段的字段读成一块，段间 28px 让下一段明确是另一件事。
+ */
 .profileSection {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 24px 0;
+  gap: 14px;
+  padding: 28px 0;
 }
 
 .profileSection + .profileSection {
@@ -60,12 +74,13 @@
   line-height: 1.5;
 }
 
+/** 与 `.parameterGrid` 同一套列宽——那条对齐轴的另一半。 */
 .profileGrid,
 .modalityGrid,
 .limitGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px 20px;
+  gap: 14px 20px;
 }
 
 .modalityChoices {
@@ -75,19 +90,35 @@
   width: 100%;
 }
 
+/*
+ * 能力声明**降一级重量**。
+ *
+ * 这八格此前各自带一圈边框加底色，是这一屏视觉最重的东西——而它们表达的只是八个
+ * 布尔值，且多数情况下默认值就是对的。真正要用户想一想的是上面那三格（这是哪个模型、
+ * 叫什么、做什么用），它们却只是几个朴素输入框。重量和重要性正好倒过来了。
+ *
+ * 去掉常驻边框，只在**选中**时给一层浅色底：未选的退成背景，选中的自己站出来，
+ * 一眼就能读出"这个配置能收什么、能出什么"，而不必逐格辨认。
+ */
 .modalityChoices :global(.ant-checkbox-wrapper) {
   min-width: 0;
   min-height: var(--control-height);
   margin-inline-start: 0;
   padding: 8px 10px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
-  background: hsl(var(--background));
   line-height: 1.4;
+  transition:
+    background var(--motion),
+    border-color var(--motion);
+}
+
+.modalityChoices :global(.ant-checkbox-wrapper):hover {
+  background: hsl(var(--foreground) / 0.04);
 }
 
 .modalityChoices :global(.ant-checkbox-wrapper-checked) {
-  border-color: hsl(var(--foreground) / 0.48);
+  border-color: hsl(var(--border));
   background: hsl(var(--muted));
 }
 
@@ -96,9 +127,20 @@
   border-top: 1px solid hsl(var(--border));
 }
 
+/*
+ * 折叠区**内部**对齐：标题与它下面的字段落在同一条竖线上。
+ *
+ * 试过两种"把箭头挂到左缘外面"的写法（负外边距、绝对定位），都能让标题对齐外层正文，
+ * 但箭头双双看不见了——它落在弹窗内容区左边缘之外那一小条里，实测怎么调都渲染不出来。
+ * 为一个装饰性的三角把交互线索弄丢，是把代价付在了错误的地方。
+ *
+ * 改成箭头正常占位，**内容跟着标题缩进同样的一段**：折叠区因此内部完全自洽，而整段
+ * 相对外层缩进 17px——那本来就是"这一段可以收起来"的常规表达，不是错位。
+ */
 .advancedSettings > summary {
   display: flex;
-  align-items: baseline;
+  /* 图标与标签组按中心对齐；组内那两段文字的基线对齐归 `.advancedLabel` 管。 */
+  align-items: center;
   gap: 10px;
   min-height: 36px;
   cursor: pointer;
@@ -109,31 +151,51 @@
   display: none;
 }
 
-.advancedSettings > summary::before {
-  content: '›';
+/*
+ * 折叠指示器。图标本身由 `ChevronRight` 画（真实图标库，与界面其余处同一族），
+ * 这里只管它的朝向与过渡：收起指右，展开转成指下。
+ */
+.advancedCaret {
   flex: none;
-  color: hsl(var(--foreground) / 0.58);
-  font-size: var(--fs-lg);
-  line-height: 1;
-  transform: rotate(0deg);
+  align-self: center;
+  color: hsl(var(--foreground) / 0.6);
   transition: transform var(--motion);
 }
 
-.advancedSettings[open] > summary::before {
+.advancedSettings[open] > summary .advancedCaret {
   transform: rotate(90deg);
 }
 
-.advancedSettings > summary > span:first-child {
+/** 标题与旁注是一组：字号不同，按基线排才读得整齐。 */
+.advancedLabel {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.advancedLabel > span:first-child {
   font-size: var(--fs-md);
   font-weight: 600;
 }
 
-.advancedSettings > summary > span:last-child {
+.advancedLabel > span:last-child {
   color: hsl(var(--foreground) / 0.5);
   font-size: var(--fs-xs);
 }
 
+/*
+ * 高级设置里的内容与上面「基本信息」那一段**同一条左缘**。
+ *
+ * 这里原本有 24px 的左内边距，而 summary 的标题又被箭头推开一段——于是同一个表单里
+ * 出现了三级台阶：基本信息的字段在最左，高级设置的标题缩进一点，它底下的字段再缩进
+ * 一点。三条竖线互相错开十几个像素，不足以读成"层级"，只会读成"没对齐"。
+ *
+ * 折叠区是**同级的一段**，不是子级；它已经由分隔线与折叠这个动作本身标明了边界，
+ * 不需要再用缩进说一遍。
+ */
 .advancedContent {
+  /* 左内边距 = 图标 14px + 它与标题的 10px 间隔，正好对齐上方那行标题。 */
   padding: 18px 0 0 24px;
 }
 
@@ -144,10 +206,21 @@
   gap: 16px;
 }
 
+/*
+ * **整份表单只有一条对齐轴。**
+ *
+ * 这里从前是三列，而紧挨着的「服务限制」是两列、上面的「可接收 / 可生成」是四列——
+ * 同一个弹窗里三套列宽，任何一条竖直的边都对不上下一段的边。眼睛在表单里找的正是
+ * 那条轴：找不到时，每一段都像是从别处粘过来的，而每个字段本身其实都没问题。
+ *
+ * 统一成两列（与「服务限制」同一套），奇数个字段自然落到下一行的第一列——留白是
+ * 对齐的代价，而对齐比填满更重要。四列那一组是紧凑的选项芯片、有自己的外框，不参与
+ * 这条轴（见 `.modalityChoices`）。
+ */
 .parameterGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 20px;
   margin-top: 18px;
 }
 
@@ -169,10 +242,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .advancedContent {
-    padding-left: 0;
-  }
-
   .advancedHeading {
     flex-direction: column;
   }
@@ -183,7 +252,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .advancedSettings > summary > span:last-child {
+  .advancedLabel > span:last-child {
     display: none;
   }
 }
