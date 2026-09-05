@@ -11,6 +11,7 @@ import {
 } from '../protocol/requests.js';
 
 import { evaluateApprovalPolicy, type ToolEffect } from './approval-policy.js';
+import { suggestCommandPatterns } from './command-pattern.js';
 import type { ApprovalPolicyRuntime, ApprovalSubject, PreparedApprovalPolicy } from './types.js';
 
 export interface ApprovalSelection {
@@ -25,7 +26,12 @@ function legacyWorkspaceCandidate(
   if (answer.approvalScope !== 'workspace') {
     return undefined;
   }
-  return request.candidates?.find((item) => item.action === 'allow' && item.scope === 'workspace');
+  return request.candidates?.find(
+    (item) =>
+      item.action === 'allow' &&
+      item.scope === 'workspace' &&
+      item.matcher?.kind !== 'command-pattern',
+  );
 }
 
 export function approvalSelectionOf(
@@ -241,6 +247,36 @@ function candidatesOf(
   ];
 }
 
+function patternCandidates(
+  approvalId: string,
+  target: ApprovalMatcher,
+  command?: string,
+): readonly ApprovalCandidate[] {
+  if (
+    target.kind !== 'command' ||
+    command === undefined ||
+    approvalCommandDigest(command) !== target.commandHash
+  ) {
+    return [];
+  }
+  const patterns = suggestCommandPatterns(command, target.shell);
+  if (patterns === undefined) {
+    return [];
+  }
+  const matcher: ApprovalMatcher = {
+    kind: 'command-pattern',
+    shell: target.shell,
+    cwd: target.cwd,
+    sandboxMode: target.sandboxMode,
+    patterns,
+  };
+  return [
+    { id: `${approvalId}:allow:session-pattern`, action: 'allow', scope: 'session', matcher },
+    { id: `${approvalId}:allow:workspace-pattern`, action: 'allow', scope: 'workspace', matcher },
+    { id: `${approvalId}:deny:workspace-pattern`, action: 'deny', scope: 'workspace', matcher },
+  ];
+}
+
 async function validCandidates(
   runtime: ApprovalPolicyRuntime,
   candidates: readonly ApprovalCandidate[],
@@ -274,6 +310,13 @@ export async function prepareApprovalPolicy(
 ): Promise<PreparedApprovalPolicy> {
   const loaded = await runtime.load();
   const target = matcherOf(subject, violation);
+  const rawCommand = (subject.input as { command?: unknown } | null)?.command;
+  const command =
+    typeof rawCommand === 'string' &&
+    target.kind === 'command' &&
+    approvalCommandDigest(rawCommand) === target.commandHash
+      ? rawCommand
+      : undefined;
   const effect = subject.effect ?? effectOf(violation);
   const effectiveViolation = effectiveViolationOf(subject, violation, { target, effect });
   // 命令指纹只能绑定执行字节，不能证明独立的路径、数量或配额边界。
@@ -284,6 +327,7 @@ export async function prepareApprovalPolicy(
     modeSource: loaded.modeSource,
     effect,
     target,
+    command,
     rules: independentBoundary
       ? loaded.rules.filter((rule) => rule.effect === 'deny')
       : loaded.rules,
@@ -301,15 +345,18 @@ export async function prepareApprovalPolicy(
       decision.action === 'prompt'
         ? await validCandidates(
             runtime,
-            candidatesOf(
-              approvalId,
-              target,
-              loaded.allowHighRiskPersistentGrants ?? false,
-              subject.pathTarget ??
-                (violation?.kind === 'path.outside' || violation?.kind === 'path.changed'
-                  ? 'file'
-                  : undefined),
-            ),
+            [
+              ...candidatesOf(
+                approvalId,
+                target,
+                loaded.allowHighRiskPersistentGrants ?? false,
+                subject.pathTarget ??
+                  (violation?.kind === 'path.outside' || violation?.kind === 'path.changed'
+                    ? 'file'
+                    : undefined),
+              ),
+              ...patternCandidates(approvalId, target, command),
+            ],
             independentBoundary,
           )
         : [],

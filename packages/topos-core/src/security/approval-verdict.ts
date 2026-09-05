@@ -102,6 +102,7 @@ export function outcomeOf(
       : {
           decisionSource: policy.source,
           ...(policy.matchedRuleId === undefined ? {} : { matchedRuleId: policy.matchedRuleId }),
+          ...(policy.matchedRuleIds === undefined ? {} : { matchedRuleIds: policy.matchedRuleIds }),
           mode: policy.mode,
           modeSource: policy.modeSource,
           evaluatedTarget: policy.target,

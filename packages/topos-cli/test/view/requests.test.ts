@@ -348,6 +348,41 @@ describe('答案 → 应答载荷', () => {
     });
   });
 
+  it('通配授权使用独立键位并回传对应编号，不会误选精确授权', () => {
+    const matcher = {
+      kind: 'command-pattern',
+      shell: 'powershell',
+      cwd: 'C:/project',
+      sandboxMode: 'danger-full-access',
+      patterns: ['Get-Content *'],
+    } as const;
+    const request: PermissionRequest = {
+      type: 'permission',
+      violation: { kind: 'tool.side-effect', tool: 'PowerShell', effect: 'process' },
+      candidates: [
+        { id: 'exact', action: 'allow', scope: 'workspace' },
+        { id: 'pattern-task', action: 'allow', scope: 'session', matcher },
+        { id: 'pattern-workspace', action: 'allow', scope: 'workspace', matcher },
+        { id: 'pattern-deny', action: 'deny', scope: 'workspace', matcher },
+      ],
+    };
+    const admitted = admitRequest(frame(request));
+    if (admitted.verdict !== 'prompt' || admitted.prompt.body.kind !== 'approval') {
+      throw new Error('需要审批夹具');
+    }
+    const candidates = admitted.prompt.body.candidates!;
+    expect(new Set(candidates.map((candidate) => candidate.key)).size).toBe(candidates.length);
+    for (const candidate of candidates) {
+      expect(
+        replyPayloadOf(admitted.prompt.body, {
+          kind: 'approval',
+          choice: candidate.choice,
+          candidateId: candidate.id,
+        }),
+      ).toMatchObject({ candidateId: candidate.id, decision: candidate.decision });
+    }
+  });
+
   it('外部服务范围候选使用独立键位，避免与单工具工作区授权冲突', () => {
     const request: PermissionRequest = {
       type: 'permission',

@@ -121,6 +121,7 @@ export function SecurityAuditPane(props: {
               [
                 'path',
                 'command',
+                'command-pattern',
                 'network',
                 'external-tool',
                 'bulk-delete',

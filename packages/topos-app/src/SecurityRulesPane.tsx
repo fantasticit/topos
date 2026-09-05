@@ -113,6 +113,7 @@ export function SecurityRulesPane(props: {
             ...[
               'path',
               'command',
+              'command-pattern',
               'network',
               'external-tool',
               'bulk-delete',

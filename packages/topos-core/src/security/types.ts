@@ -257,6 +257,7 @@ export interface ApprovalOutcome {
   readonly violation: BoundaryViolation | undefined;
   readonly decisionSource?: ApprovalDecisionSource | undefined;
   readonly matchedRuleId?: string | undefined;
+  readonly matchedRuleIds?: readonly string[] | undefined;
   readonly mode?: ApprovalMode | undefined;
   readonly modeSource?: ApprovalModeSource | undefined;
   readonly auditId?: string | undefined;

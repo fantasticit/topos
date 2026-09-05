@@ -1,5 +1,10 @@
 import type { ApprovalMatcher } from '../protocol/requests.js';
 import {
+  commandGlobMatches,
+  parseApprovalCommands,
+  validCommandPatterns,
+} from './command-pattern.js';
+import {
   APPROVAL_DECISION_SOURCES,
   APPROVAL_MODES,
   APPROVAL_MODE_SOURCES,
@@ -26,6 +31,8 @@ export interface ApprovalPolicyInput {
   readonly modeSource: ApprovalModeSource;
   readonly effect: ToolEffect;
   readonly target: ApprovalMatcher;
+  /** 仅用于当前裁决的冻结命令，不写入会话匹配目标。 */
+  readonly command?: string | undefined;
   readonly rules: readonly ApprovalRule[];
   readonly unattended: boolean;
   readonly hardBlocked: boolean;
@@ -38,6 +45,7 @@ export interface ApprovalPolicyDecision {
   readonly action: 'allow' | 'deny' | 'prompt';
   readonly source: ApprovalDecisionSource;
   readonly matchedRuleId?: string | undefined;
+  readonly matchedRuleIds?: readonly string[] | undefined;
   readonly matchedRuleScope?: ApprovalRule['scope'] | undefined;
   readonly mode: ApprovalMode;
   readonly modeSource: ApprovalModeSource;
@@ -66,6 +74,8 @@ function pathMatcherMatches(
 type MatcherCheck = (matcher: ApprovalMatcher, target: ApprovalMatcher) => boolean;
 
 const MATCHER_CHECKS: Readonly<Record<ApprovalMatcher['kind'], MatcherCheck>> = {
+  // 模式只能结合当前冻结原文评估，不能把另一个模式当成执行目标。
+  'command-pattern': () => false,
   path(matcher, target) {
     return pathMatcherMatches(
       matcher as Extract<ApprovalMatcher, { readonly kind: 'path' }>,
@@ -126,6 +136,53 @@ export function matchesApprovalTarget(matcher: ApprovalMatcher, target: Approval
   return MATCHER_CHECKS[matcher.kind](matcher, target);
 }
 
+function matchingCommandRules(input: ApprovalPolicyInput): {
+  denied?: ApprovalRule;
+  allowed: ApprovalRule[];
+} {
+  const target = input.target;
+  if (target.kind !== 'command') {
+    return { allowed: [] };
+  }
+  const commands =
+    input.command === undefined ? undefined : parseApprovalCommands(input.command, target.shell);
+  const rules = input.rules.filter((rule) => {
+    const matcher = rule.matcher;
+    return (
+      rule.enabled &&
+      matcher.kind === 'command-pattern' &&
+      validCommandPatterns(matcher.patterns) &&
+      matcher.shell === target.shell &&
+      normalizedPath(matcher.cwd) === normalizedPath(target.cwd) &&
+      matcher.sandboxMode === target.sandboxMode
+    );
+  });
+  const matches = (rule: ApprovalRule, command: string): boolean => {
+    const matcher = rule.matcher;
+    const fold = (text: string) => (target.shell === 'powershell' ? text.toLowerCase() : text);
+    return (
+      matcher.kind === 'command-pattern' &&
+      matcher.patterns.some((pattern) => commandGlobMatches(fold(pattern), fold(command)))
+    );
+  };
+  const denied = rules.find(
+    (rule) =>
+      rule.effect === 'deny' &&
+      (commands === undefined || commands.some((command) => matches(rule, command))),
+  );
+  if (denied !== undefined) {
+    return { denied, allowed: [] };
+  }
+  const covered = commands?.map((command) =>
+    rules.find((rule) => rule.effect === 'allow' && matches(rule, command)),
+  );
+  const allowed =
+    covered !== undefined && covered.every((rule) => rule !== undefined)
+      ? [...new Set(covered as ApprovalRule[])]
+      : [];
+  return { allowed };
+}
+
 export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPolicyDecision {
   if (input.hardBlocked) {
     return {
@@ -138,7 +195,8 @@ export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPoli
   const matchingRules = input.rules.filter(
     (rule) => rule.enabled && matchesApprovalTarget(rule.matcher, input.target),
   );
-  const denied = matchingRules.find((rule) => rule.effect === 'deny');
+  const commandRules = matchingCommandRules(input);
+  const denied = matchingRules.find((rule) => rule.effect === 'deny') ?? commandRules.denied;
   if (denied !== undefined) {
     return {
       action: 'deny',
@@ -149,12 +207,16 @@ export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPoli
       modeSource: input.modeSource,
     };
   }
-  const allowed = matchingRules.find((rule) => rule.effect === 'allow');
+  const exactAllowed = matchingRules.find((rule) => rule.effect === 'allow');
+  const allowed = exactAllowed ?? commandRules.allowed[0];
   if (allowed !== undefined) {
     return {
       action: 'allow',
       source: 'allow-rule',
       matchedRuleId: allowed.id,
+      ...(exactAllowed === undefined
+        ? { matchedRuleIds: commandRules.allowed.map((rule) => rule.id) }
+        : {}),
       matchedRuleScope: allowed.scope,
       mode: input.mode,
       modeSource: input.modeSource,

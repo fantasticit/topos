@@ -128,11 +128,83 @@ export const TARGETED_TEST_ENTRIES = [
     'packages/topos-app/test/capability-scroll.html',
     ['test/integration/capability-scroll.browser.test.ts'],
   ],
+  ['packages/topos-app/test/capability-scroll.html', ['test/capability-scroll.browser.test.ts']],
+  [
+    'packages/topos-core/src/loop/pipeline.ts',
+    [
+      'test/loop/pipeline.test.ts',
+      'test/loop/pipeline-file-policy.test.ts',
+      'test/loop/pipeline-command-pattern.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-core/src/tools/security.ts',
+    ['test/loop/pipeline-file-policy.test.ts', 'test/loop/pipeline-command-pattern.test.ts'],
+  ],
+  // 命令通配：纯匹配、真实策略入口与协议兼容均有独立行为回归。
+  [
+    'packages/topos-core/src/security/command-pattern.ts',
+    [
+      'test/security/command-pattern.test.ts',
+      'test/security/command-pattern-policy.test.ts',
+      'test/security/approval-policy-gate.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-core/src/security/approval-policy.ts',
+    ['test/security/approval-policy.test.ts', 'test/security/command-pattern-policy.test.ts'],
+  ],
+  [
+    'packages/topos-core/src/security/approval-policy-gate.ts',
+    ['test/security/approval-policy-gate.test.ts', 'test/security/command-pattern-policy.test.ts'],
+  ],
+  ['packages/topos-core/src/security/approval-store.ts', ['test/security/approval-store.test.ts']],
+  [
+    'packages/topos-core/src/security/approval-audit.ts',
+    ['test/security/security-audit.test.ts', 'test/security/approval-policy-gate.test.ts'],
+  ],
+  [
+    'packages/topos-core/src/security/approval-authorization.ts',
+    ['test/security/approval.test.ts', 'test/security/approval-policy-gate.test.ts'],
+  ],
+  [
+    'packages/topos-core/src/security/approval-verdict.ts',
+    ['test/security/approval.test.ts', 'test/security/approval-policy-gate.test.ts'],
+  ],
+  ['packages/topos-cli/src/view/requests.ts', ['test/view/requests.test.ts']],
+  ['packages/topos-app/src/security-center-view.ts', ['test/security-center.test.tsx']],
   // 审批修正：覆盖真实应答组件、治理交互及控制面参数传递。
-  ['packages/topos-app/src/ComposerAnswer.tsx', ['test/composer-answer.test.tsx']],
+  [
+    'packages/topos-app/src/ComposerAnswer.tsx',
+    ['test/composer-answer.test.tsx', 'test/composer-permission.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/ComposerPermissionAnswer.tsx',
+    ['test/composer-answer.test.tsx', 'test/composer-permission.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/approval-presentation.ts',
+    ['test/composer-answer.test.tsx', 'test/composer-permission.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/composer-permission.module.css',
+    ['test/composer-permission.test.tsx', 'test/tone-tokens-defined.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/transcript-tool-outcome.ts',
+    ['test/transcript-approval.test.tsx', 'test/process-card.test.tsx'],
+  ],
+  [
+    'packages/topos-core/src/session/replay.ts',
+    ['test/session/replay.test.ts', 'test/session/approval-replay.test.ts'],
+  ],
   [
     'packages/topos-app/src/composer-answer.module.css',
-    ['test/composer-answer.test.tsx', 'test/tone-tokens-defined.test.ts'],
+    [
+      'test/composer-answer.test.tsx',
+      'test/composer-permission.test.tsx',
+      'test/tone-tokens-defined.test.ts',
+    ],
   ],
   ['packages/topos-app/src/SecurityRulesPane.tsx', ['test/security-center.test.tsx']],
   ['packages/topos-app/src/SecurityAuditPane.tsx', ['test/security-center.test.tsx']],

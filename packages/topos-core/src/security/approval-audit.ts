@@ -84,9 +84,13 @@ async function resolved(options: ApprovalAuditOptions, outcome: ApprovalOutcome)
     decision: auditDecision(outcome),
     decisionSource: outcome.decisionSource,
     matchedRuleId: outcome.matchedRuleId,
-    chain: outcome.decisionSource === undefined ? [] : [`裁决来源：${outcome.decisionSource}`],
+    matchedRuleIds: outcome.matchedRuleIds,
+    chain: [
+      ...(outcome.decisionSource === undefined ? [] : [`裁决来源：${outcome.decisionSource}`]),
+      ...(outcome.matchedRuleIds ?? []).map((id) => `命中规则：${id}`),
+    ],
   });
-  if (outcome.actualScope === 'session') {
+  if (outcome.actualScope === 'session' && outcome.decisionSource === 'user') {
     return;
   }
   await options.session.append([
@@ -97,6 +101,7 @@ async function resolved(options: ApprovalAuditOptions, outcome: ApprovalOutcome)
       decision: outcome.decision,
       source: outcome.decisionSource ?? 'mode-policy',
       ...(outcome.matchedRuleId === undefined ? {} : { matchedRuleId: outcome.matchedRuleId }),
+      ...(outcome.matchedRuleIds === undefined ? {} : { matchedRuleIds: outcome.matchedRuleIds }),
       ...(outcome.grantedMatcher === undefined ? {} : { actualScope: outcome.grantedMatcher }),
       at,
     },

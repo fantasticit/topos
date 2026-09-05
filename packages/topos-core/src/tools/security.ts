@@ -1,4 +1,4 @@
-import { resolveFromWorkspace } from '../scope/paths.js';
+import { resolveFromWorkspace, resolveRealPath } from '../scope/paths.js';
 import { approvalCommandDigest } from '../security/approval-policy-gate.js';
 
 import { runtimeScopeField } from './fs-scope.js';
@@ -77,7 +77,7 @@ export function commandSecurity(shell: ShellDialect): ToolSecurityDeclaration {
       return {
         kind: 'command',
         shell,
-        cwd: context.policy.workspaceRoot,
+        cwd: resolveRealPath(context.policy.workspaceRoot, context.resolver),
         sandboxMode: context.policy.mode,
         commandHash: approvalCommandDigest(command),
       };

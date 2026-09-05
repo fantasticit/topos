@@ -168,10 +168,15 @@ function approvalCandidateViewOf(candidate: ApprovalCandidate): ApprovalCandidat
   }
   const key = `${candidate.action}:${candidate.scope}` as keyof typeof CANDIDATE_PRESENTATION;
   const view = CANDIDATE_PRESENTATION[key];
+  const pattern = candidate.matcher?.kind === 'command-pattern';
+  let patternKey = candidate.scope === 'session' ? 'g' : 'p';
+  if (candidate.action === 'deny') {
+    patternKey = 'z';
+  }
   return {
     id: candidate.id,
-    key: view.key,
-    label: view.label,
+    key: pattern ? patternKey : view.key,
+    label: pattern ? view.label.replace('此类操作', '匹配命令') : view.label,
     ...range,
     choice: view.choice,
     decision: candidate.action === 'allow' ? 'allowed-once' : 'rejected',
@@ -179,6 +184,9 @@ function approvalCandidateViewOf(candidate: ApprovalCandidate): ApprovalCandidat
 }
 
 function targetSummaryOf(target: ApprovalMatcher): string {
+  if (target.kind === 'command-pattern') {
+    return `${target.patterns.join(' / ')} · ${target.shell} · ${target.cwd} · ${target.sandboxMode}；每个子命令分别匹配，不限制参数中的文件路径`;
+  }
   if (target.kind === 'path') {
     return `${target.access === 'read' ? '读取' : '写入'} · ${target.root}`;
   }

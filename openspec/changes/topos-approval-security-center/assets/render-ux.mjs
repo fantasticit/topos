@@ -21,6 +21,8 @@ const screens = [
   'ux-04-audit',
   'ux-05-advanced',
   'ux-07-review-corrections',
+  'ux-08-compact-approval',
+  'ux-09-command-patterns',
 ];
 try {
   const page = await browser.newPage({
@@ -30,7 +32,7 @@ try {
   page.on('pageerror', (error) => {
     throw error;
   });
-  for (const screen of screens) {
+  for (const screen of screens.filter((name) => !process.argv[4] || name === process.argv[4])) {
     await page.goto(new URL(`${screen}.html`, import.meta.url).href);
     await page.evaluate(() => document.fonts.ready);
     const clipped = await page.evaluate(() => {
@@ -50,23 +52,25 @@ try {
       `${screen}: ${JSON.stringify(await page.locator('.board').boundingBox())}\n`,
     );
   }
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(new URL('ux-01-approval.html', import.meta.url).href);
-  await page.evaluate(() => {
-    document.documentElement.dataset.scheme = 'dark';
-  });
-  await page.evaluate(() => document.fonts.ready);
-  const sizes = await page.evaluate(() => ({
-    viewport: innerWidth,
-    content: document.documentElement.scrollWidth,
-  }));
-  if (sizes.content > sizes.viewport) {
-    throw new Error(`窄窗口发生横向溢出：${JSON.stringify(sizes)}`);
+  if (!process.argv[4]) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(new URL('ux-01-approval.html', import.meta.url).href);
+    await page.evaluate(() => {
+      document.documentElement.dataset.scheme = 'dark';
+    });
+    await page.evaluate(() => document.fonts.ready);
+    const sizes = await page.evaluate(() => ({
+      viewport: innerWidth,
+      content: document.documentElement.scrollWidth,
+    }));
+    if (sizes.content > sizes.viewport) {
+      throw new Error(`窄窗口发生横向溢出：${JSON.stringify(sizes)}`);
+    }
+    await page
+      .locator('.board')
+      .screenshot({ path: fileURLToPath(new URL('ux-06-narrow-dark.png', import.meta.url)) });
+    process.stdout.write(`ux-06-narrow-dark: ${JSON.stringify(sizes)}\n`);
   }
-  await page
-    .locator('.board')
-    .screenshot({ path: fileURLToPath(new URL('ux-06-narrow-dark.png', import.meta.url)) });
-  process.stdout.write(`ux-06-narrow-dark: ${JSON.stringify(sizes)}\n`);
 } finally {
   await browser.close();
 }

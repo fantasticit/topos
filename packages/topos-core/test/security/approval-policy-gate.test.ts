@@ -22,6 +22,75 @@ const subject: ApprovalSubject = {
 };
 
 describe('策略派生原因与任务预批准', () => {
+  it('命令原文与声明指纹不一致时，不命中通配允许也不生成通配候选', async () => {
+    const candidates: unknown[] = [];
+    const gate = createApprovalGate({
+      policy: {
+        load: async () => ({
+          mode: 'standard',
+          modeSource: 'user-default',
+          rules: [
+            {
+              id: 'pattern',
+              scope: 'workspace',
+              effect: 'allow',
+              enabled: true,
+              createdAt: '2026-09-05T00:00:00Z',
+              matcher: {
+                kind: 'command-pattern',
+                shell: 'bash',
+                cwd: '/ws',
+                sandboxMode: 'danger-full-access',
+                patterns: ['printf *'],
+              },
+            },
+          ],
+        }),
+        persistSelection: async () => ({ ruleId: 'pattern' }),
+      },
+      permission: async (request) => {
+        candidates.push(
+          ...(request.candidates ?? []).filter(
+            (candidate) => candidate.matcher?.kind === 'command-pattern',
+          ),
+        );
+        return { type: 'permission', decision: 'cancelled' };
+      },
+    });
+    const outcome = await gate.authorize({ ...subject, input: { command: 'printf changed' } });
+    expect(outcome.decision).toBe('cancelled');
+    expect(candidates).toEqual([]);
+  });
+  it('旧工作区应答不选择更宽的通配候选', () => {
+    const request = {
+      type: 'permission',
+      violation: { kind: 'tool.side-effect', tool: 'Bash', effect: 'process' },
+      candidates: [
+        {
+          id: 'pattern',
+          action: 'allow',
+          scope: 'workspace',
+          matcher: {
+            kind: 'command-pattern',
+            shell: 'bash',
+            cwd: '/ws',
+            sandboxMode: 'danger-full-access',
+            patterns: ['printf *'],
+          },
+        },
+        { id: 'exact', action: 'allow', scope: 'workspace', matcher: subject.target! },
+      ],
+    } as const;
+    const answer = {
+      type: 'permission',
+      decision: 'allowed-once',
+      approvalScope: 'workspace',
+    } as const;
+    expect(approvalSelectionOf(request, answer).candidate?.id).toBe('exact');
+    expect(
+      approvalSelectionOf({ ...request, candidates: [request.candidates[0]] }, answer).invalid,
+    ).toBe(true);
+  });
   it('旧客户端请求工作区授权但没有该候选时，不静默退成单次允许', () => {
     expect(
       approvalSelectionOf(

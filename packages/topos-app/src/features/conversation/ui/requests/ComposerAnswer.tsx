@@ -3,9 +3,10 @@ import {
   type ConfigurationRenderer,
 } from './RequestConfigurationProvider.js';
 import { Button, Input } from 'antd';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
 import { answerEnterIntent } from '@/features/conversation/model/requests/composer-answer-key.js';
+import { ComposerPermissionAnswer } from '@/ComposerPermissionAnswer.js';
 import {
   answerPayloadOf,
   type AnswerAction,
@@ -30,6 +31,19 @@ export function ComposerAnswer(props: {
 }) {
   const renderConfiguration = useContext(RequestConfigurationContext);
   const sendShortcut = props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (props.pending.request.type !== 'permission') {
+      return;
+    }
+    const previous = document.activeElement;
+    root.current?.focus({ preventScroll: true });
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) {
+        previous.focus({ preventScroll: true });
+      }
+    };
+  }, [props.pending.id, props.pending.request.type]);
   const reply = (action: AnswerAction) => {
     const payload = answerPayloadOf(props.pending, action);
     if (payload !== undefined) {
@@ -38,11 +52,28 @@ export function ComposerAnswer(props: {
   };
   return (
     <div
+      ref={root}
+      tabIndex={props.pending.request.type === 'permission' ? -1 : undefined}
+      aria-label={props.pending.request.type === 'permission' ? '权限审批' : undefined}
       className={styles.root}
       data-composer-answer={props.pending.id}
       onKeyDown={(event) => {
-        if (event.key === 'Enter' && props.pending.request.type === 'permission') {
+        if (event.key === 'Escape' && props.pending.request.type === 'permission') {
           event.preventDefault();
+          event.stopPropagation();
+          reply({ kind: 'cancel' });
+        }
+        if (event.key === 'Enter' && props.pending.request.type === 'permission') {
+          event.stopPropagation();
+          const interactive = (event.target as HTMLElement).closest('button, select, summary');
+          if (
+            interactive === null ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.nativeEvent.isComposing
+          ) {
+            event.preventDefault();
+          }
         }
       }}
     >
@@ -101,52 +132,16 @@ function PermissionAnswer(props: {
   pending: PendingRequest;
   onAction: (action: AnswerAction) => void;
 }) {
-  const request = props.pending.request.type === 'permission' ? props.pending.request : undefined;
-  const candidates = request?.candidates ?? [];
-  if (candidates.length > 0) {
+  if (
+    props.pending.request.type === 'permission' &&
+    (props.pending.request.candidates?.length ?? 0) > 0
+  ) {
     return (
-      <div className={styles.permissionPanel}>
-        {request === undefined ? null : <PermissionSummary request={request} />}
-        <div className={styles.permissionActions}>
-          {candidates.map((candidate) => (
-            <Button
-              key={candidate.id}
-              type={
-                candidate.action === 'allow' && candidate.scope === 'call' ? 'primary' : 'default'
-              }
-              danger={candidate.action === 'deny' && candidate.scope === 'workspace'}
-              htmlType="button"
-              data-answer-candidate={candidate.id}
-              onClick={() => {
-                props.onAction({ kind: 'candidate', candidateId: candidate.id });
-              }}
-            >
-              <span>
-                {candidateLabel(candidate)}
-                {candidate.matcher === undefined ? null : (
-                  <small className={styles.candidateRange} data-candidate-range={candidate.id}>
-                    {targetOf(candidate.matcher)}
-                    {candidate.matcher.kind === 'path' && candidate.scope !== 'call'
-                      ? '，包含子目录'
-                      : ''}
-                    {candidate.scope === 'workspace' ? '；对当前工作区的后台任务生效' : ''}
-                    {candidate.scope === 'session' ? '；仅本次任务' : ''}
-                  </small>
-                )}
-              </span>
-            </Button>
-          ))}
-          <Button
-            htmlType="button"
-            data-answer-cancel
-            onClick={() => {
-              props.onAction({ kind: 'cancel' });
-            }}
-          >
-            取消
-          </Button>
-        </div>
-      </div>
+      <ComposerPermissionAnswer
+        key={props.pending.id}
+        request={props.pending.request}
+        onAction={props.onAction}
+      />
     );
   }
   const allow = answerPayloadOf(props.pending, { kind: 'allow' });
@@ -196,126 +191,6 @@ function PermissionAnswer(props: {
       </Button>
     </div>
   );
-}
-
-function PermissionSummary(props: {
-  request: Extract<PendingRequest['request'], { readonly type: 'permission' }>;
-}) {
-  const target = props.request.target;
-  const command =
-    props.request.command ??
-    (props.request.violation.kind === 'command.exact'
-      ? props.request.violation.command
-      : undefined);
-  const targetText =
-    target === undefined ? targetOfViolation(props.request.violation) : targetOf(target);
-  return (
-    <dl className={styles.permissionSummary} data-permission-summary="true">
-      {command !== undefined ? (
-        <div>
-          <dt>完整命令</dt>
-          <dd data-approval-command>{command}</dd>
-        </div>
-      ) : null}
-      <div>
-        <dt>操作</dt>
-        <dd>{props.request.toolName ?? props.request.violation.kind}</dd>
-      </div>
-      <div data-approval-target="true">
-        <dt>目标与范围</dt>
-        <dd>{targetText}</dd>
-      </div>
-      <div>
-        <dt>运行方式</dt>
-        <dd>{modeLabel(props.request.approvalMode)}</dd>
-      </div>
-      <div>
-        <dt>风险来源</dt>
-        <dd>{props.request.violation.enforcedBy === 'kernel' ? '内核强制保护' : '审批策略判定'}</dd>
-      </div>
-    </dl>
-  );
-}
-
-function modeLabel(mode: 'standard' | 'strict' | 'autonomous' | undefined): string {
-  if (mode === 'strict') {
-    return '严格审批';
-  }
-  if (mode === 'autonomous') {
-    return '自主审批';
-  }
-  return '标准审批';
-}
-
-function targetOf(
-  target: NonNullable<Extract<PendingRequest['request'], { type: 'permission' }>['target']>,
-): string {
-  switch (target.kind) {
-    case 'path':
-      return `${target.root}（${target.access === 'read' ? '读取' : '写入'}）`;
-    case 'command':
-      return `${target.cwd} · ${target.shell} · ${target.sandboxMode} · ${target.commandHash}`;
-    case 'network':
-      return `${target.protocol}://${target.host}:${String(target.port)}`;
-    case 'external-tool':
-      return [target.provider, target.service, target.tool].filter(Boolean).join(' / ');
-    case 'bulk-delete':
-      return `${target.root}（最多 ${String(target.maxCount)} 项）`;
-    case 'quota':
-      return `${target.resource} ≤ ${String(target.max)}`;
-    case 'exact-call':
-      return `${target.toolId} · ${target.inputHash}`;
-  }
-}
-
-function targetOfViolation(
-  violation: Extract<PendingRequest['request'], { type: 'permission' }>['violation'],
-): string {
-  if (violation.kind === 'path.outside') {
-    return violation.path;
-  }
-  if (violation.kind === 'path.changed') {
-    return violation.currentPath;
-  }
-  if (violation.kind === 'command.exact') {
-    return `${violation.cwd} · ${violation.command}`;
-  }
-  if (violation.kind === 'network.egress') {
-    return violation.host;
-  }
-  if (violation.kind === 'delete.bulk') {
-    return violation.root ?? violation.paths.join('\n');
-  }
-  if (violation.kind === 'host.tool') {
-    return violation.address ?? violation.tool;
-  }
-  if (violation.kind === 'quota') {
-    return `${violation.resource}: ${String(violation.requested)}`;
-  }
-  return violation.tool;
-}
-
-function candidateLabel(
-  candidate: NonNullable<
-    Extract<PendingRequest['request'], { readonly type: 'permission' }>['candidates']
-  >[number],
-): string {
-  const { action, scope } = candidate;
-  if (action === 'deny') {
-    return scope === 'workspace' ? '在当前工作区始终拒绝此类操作' : '拒绝本次';
-  }
-  if (scope === 'session') {
-    return '本次任务期间允许此类操作';
-  }
-  if (
-    scope === 'workspace' &&
-    candidate.matcher?.kind === 'external-tool' &&
-    candidate.matcher.service !== undefined &&
-    candidate.matcher.tool === undefined
-  ) {
-    return '当前工作区始终允许整项服务';
-  }
-  return scope === 'workspace' ? '当前工作区始终允许此类操作' : '允许一次';
 }
 
 function InputAnswer(props: {

@@ -164,6 +164,14 @@ export type ApprovalMatcher =
       readonly commandHash: string;
     }
   | {
+      readonly kind: 'command-pattern';
+      readonly shell: 'bash' | 'powershell';
+      readonly cwd: string;
+      readonly sandboxMode: 'read-only' | 'workspace-write' | 'danger-full-access';
+      /** 模式只匹配单个简单命令，复合调用的每项都须获准。 */
+      readonly patterns: readonly string[];
+    }
+  | {
       readonly kind: 'network';
       readonly protocol: string;
       readonly host: string;

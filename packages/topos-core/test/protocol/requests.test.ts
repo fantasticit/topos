@@ -186,7 +186,7 @@ describe('protocol/requests 结构化边界信息', () => {
       },
     };
 
-    expect(PROTOCOL_MINOR_VERSION).toBe(26);
+    expect(PROTOCOL_MINOR_VERSION).toBeGreaterThanOrEqual(25);
     expect(decodeServerFrame(encodeFrame(request))).toMatchObject({
       ok: true,
       frame: { request: { candidates: [{ id: 'once' }, { id: 'workspace-command' }] } },

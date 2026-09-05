@@ -1,4 +1,5 @@
 import type { DocStore } from '../store/types.js';
+import { validCommandPatterns } from './command-pattern.js';
 import { resolveRealPath, type PathResolver } from '../scope/paths.js';
 import { ACCESS_MODES, QUOTA_RESOURCES, type ApprovalMatcher } from '../protocol/requests.js';
 import {
@@ -28,7 +29,7 @@ export function normalizeApprovalMatcher(
   if (matcher.kind === 'path' || matcher.kind === 'bulk-delete') {
     return { ...matcher, root: resolveRealPath(matcher.root, resolver) };
   }
-  if (matcher.kind === 'command') {
+  if (matcher.kind === 'command' || matcher.kind === 'command-pattern') {
     return { ...matcher, cwd: resolveRealPath(matcher.cwd, resolver) };
   }
   if (matcher.kind === 'network') {
@@ -96,7 +97,7 @@ function assertBoundedMatcher(rule: ApprovalRule): void {
     throw new TypeError('网络长期授权必须绑定一个明确的主机。');
   }
   if (matcher.kind === 'command' && !SHA_256.test(matcher.commandHash)) {
-    throw new TypeError('Shell 长期授权只能使用精确命令的 SHA-256 指纹。');
+    throw new TypeError('Shell 精确规则必须使用完整命令的 SHA-256 指纹。');
   }
 }
 
@@ -130,7 +131,7 @@ function assertApprovalMatcher(value: unknown): asserts value is ApprovalMatcher
     }
     return;
   }
-  if (kind === 'command') {
+  if (kind === 'command' || kind === 'command-pattern') {
     if (matcher['shell'] !== 'bash' && matcher['shell'] !== 'powershell') {
       throw new TypeError('Shell 规则必须绑定 Bash 或 PowerShell。');
     }
@@ -142,7 +143,13 @@ function assertApprovalMatcher(value: unknown): asserts value is ApprovalMatcher
     ) {
       throw new TypeError('Shell 规则必须绑定有效沙箱模式。');
     }
-    sha256(matcher['commandHash'], 'Shell 精确命令');
+    if (kind === 'command') {
+      sha256(matcher['commandHash'], 'Shell 精确命令');
+    } else if (!validCommandPatterns(matcher['patterns'])) {
+      throw new TypeError(
+        '命令模式须绑定明确命令词，使用 * 或 ? 通配；不允许全局通配、复合命令或正则。',
+      );
+    }
     return;
   }
   if (kind === 'network') {

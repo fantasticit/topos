@@ -390,6 +390,7 @@ export interface ApprovalResolvedEvent extends SessionEventBase {
   readonly source: ApprovalDecisionSource;
   readonly candidateId?: string;
   readonly matchedRuleId?: string;
+  readonly matchedRuleIds?: readonly string[];
   readonly actualScope?: ApprovalMatcher;
   readonly ruleScope?: 'user' | 'workspace' | 'session';
   /** 会话规则的补偿状态；缺省为启用，false 表示撤销同一 matchedRuleId。 */

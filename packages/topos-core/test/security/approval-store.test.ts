@@ -29,6 +29,36 @@ afterEach(() => {
 });
 
 describe('security/approval-store', () => {
+  it('通配规则仍经过结构化校验，不能以正则、无限模式或假指纹扩权', () => {
+    const rule = {
+      id: 'patterns',
+      enabled: true,
+      effect: 'allow',
+      scope: 'workspace',
+      createdAt: new Date().toISOString(),
+      matcher: {
+        kind: 'command-pattern',
+        shell: 'bash',
+        cwd: '/workspace',
+        sandboxMode: 'danger-full-access',
+        patterns: ['git status *'],
+      },
+    } as const;
+    const options = { allowHighRiskPersistentGrants: false, runtimeCriticalRoots: [] };
+    expect(() => assertPersistableApprovalRule(rule, options)).not.toThrow();
+    for (const patterns of [
+      [],
+      ['*'],
+      ['git*'],
+      ['^git .*'],
+      ['git status *; rm *'],
+      Array.from({ length: 33 }, () => 'git status *'),
+    ]) {
+      expect(() =>
+        assertPersistableApprovalRule({ ...rule, matcher: { ...rule.matcher, patterns } }, options),
+      ).toThrow(TypeError);
+    }
+  });
   it.each(['delete', 'save'] as const)('命中统计与 %s 交错时不能写回旧授权', async (action) => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-approval-revoke-'));
     roots.push(root);

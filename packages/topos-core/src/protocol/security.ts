@@ -83,6 +83,7 @@ export interface SecurityAuditEvent {
   readonly decision?: 'approved' | 'denied' | 'cancelled' | 'unavailable' | undefined;
   readonly decisionSource?: ApprovalDecisionSource | undefined;
   readonly matchedRuleId?: string | undefined;
+  readonly matchedRuleIds?: readonly string[] | undefined;
   readonly rawInput?: unknown;
   readonly execution?: {
     readonly status: 'succeeded' | 'failed' | 'unknown';

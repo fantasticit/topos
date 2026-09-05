@@ -118,7 +118,9 @@ async function recordRuleHit(
     return;
   }
   try {
-    await record(policy.matchedRuleId);
+    for (const id of policy.matchedRuleIds ?? [policy.matchedRuleId]) {
+      await record(id);
+    }
   } catch (error) {
     runtime.options.policy?.audit?.failed?.('after', error);
   }

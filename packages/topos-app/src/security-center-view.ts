@@ -23,6 +23,9 @@ export function approvalTargetLabel(matcher: ApprovalMatcher): string {
   if (matcher.kind === 'command') {
     return `${matcher.shell} · ${matcher.cwd} · SHA-256 ${matcher.commandHash}`;
   }
+  if (matcher.kind === 'command-pattern') {
+    return `${matcher.patterns.join(' / ')} · ${matcher.shell} · ${matcher.cwd} · ${matcher.sandboxMode}`;
+  }
   if (matcher.kind === 'network') {
     return `${matcher.protocol.replace(/:$/u, '')}://${matcher.host}:${matcher.port}`;
   }
@@ -44,6 +47,7 @@ export function approvalResourceLabel(kind: ApprovalMatcher['kind']): string {
   return {
     path: '文件',
     command: 'Shell',
+    'command-pattern': 'Shell 通配',
     network: '网络',
     'external-tool': '外部工具',
     'bulk-delete': '批量删除',

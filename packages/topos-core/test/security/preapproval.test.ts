@@ -421,7 +421,7 @@ describe('四态不退化成三态', () => {
     expect(machine.settled.reason).not.toBe(human.settled.reason);
   });
 
-  it('成因闭集新增 preapproved，既有七项一个不少且顺序不变', () => {
+  it('成因闭集增补预批准与持久化失败，既有项保持原序', () => {
     expect([...APPROVAL_CAUSES]).toEqual([
       'not-required',
       'answered',
@@ -431,6 +431,7 @@ describe('四态不退化成三态', () => {
       'aborted',
       'mismatched',
       'preapproved',
+      'persistence-failed',
     ]);
   });
 

@@ -207,7 +207,7 @@ describe('composer 应答面', () => {
     expect(document.querySelector('[data-answer-allow-workspace]')).toBeNull();
   });
 
-  it('结构化审批候选完整显示任务、工作区允许与工作区拒绝', async () => {
+  it('结构化审批候选可选任务、工作区允许与工作区拒绝', async () => {
     const user = userEvent.setup();
     const calls: unknown[] = [];
     render(
@@ -216,12 +216,14 @@ describe('composer 应答面', () => {
 
     expect(document.querySelector('[data-answer-candidate="allow-session-path"]')).not.toBeNull();
     expect(document.querySelector('[data-answer-candidate="deny-workspace-path"]')).not.toBeNull();
+    await user.selectOptions(document.querySelector('select')!, 'allow-workspace-service');
     expect(
-      document.querySelector('[data-answer-candidate="allow-workspace-service"]')?.textContent,
-    ).toContain('整项服务');
+      document.querySelector('[data-candidate-range="allow-workspace-service"]')?.textContent,
+    ).toContain('remote');
     expect(document.querySelector('[data-permission-summary]')).not.toBeNull();
     expect(document.querySelector('[data-approval-target]')).not.toBeNull();
-    await user.click(document.querySelector('[data-answer-candidate="allow-workspace-path"]')!);
+    await user.selectOptions(document.querySelector('select')!, 'allow-workspace-path');
+    await user.click(document.querySelector('[data-answer-confirm]')!);
     expect(calls).toEqual([
       { type: 'permission', decision: 'allowed-once', candidateId: 'allow-workspace-path' },
     ]);

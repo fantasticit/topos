@@ -1,0 +1,185 @@
+import { useId, useState } from 'react';
+import { Button } from 'antd';
+import { ShieldAlert } from 'lucide-react';
+import type { PermissionRequest } from '@topos/core/protocol';
+import type { AnswerAction } from './pending-request.js';
+import {
+  approvalCandidateLabel,
+  approvalCandidateRange,
+  approvalModeLabel,
+  approvalTargetLabel,
+  approvalViolationTarget,
+} from './approval-presentation.js';
+import styles from './composer-permission.module.css';
+
+export function ComposerPermissionAnswer(props: {
+  request: PermissionRequest;
+  onAction: (action: AnswerAction) => void;
+}) {
+  const { request } = props;
+  const candidates = (request.candidates ?? []).filter(
+    (candidate) => request.violation.enforcedBy !== 'kernel' || candidate.action === 'deny',
+  );
+  const fallback =
+    candidates.find((candidate) => candidate.action === 'allow' && candidate.scope === 'call') ??
+    candidates[0];
+  const [selectedId, setSelectedId] = useState(fallback?.id);
+  const selected = candidates.find((candidate) => candidate.id === selectedId) ?? fallback;
+  const patterns =
+    selected?.matcher?.kind === 'command-pattern' ? selected.matcher.patterns : undefined;
+  const hasPatternCandidate = candidates.some(
+    (candidate) => candidate.matcher?.kind === 'command-pattern',
+  );
+  const exactHint = hasPatternCandidate
+    ? '精确授权仅匹配相同命令；选择匹配命令授权可允许参数变化。'
+    : '本次没有可用的通配授权候选；精确授权仅匹配相同命令。';
+  const choiceId = useId();
+  const rangeId = useId();
+  const denyOnce = candidates.find(
+    (candidate) => candidate.action === 'deny' && candidate.scope === 'call',
+  );
+  const command =
+    request.command ??
+    (request.violation.kind === 'command.exact' ? request.violation.command : undefined);
+  return (
+    <section className={styles.panel} data-permission-panel>
+      <header className={styles.head}>
+        <strong>
+          <ShieldAlert size={16} aria-hidden /> 审批请求
+          {request.toolName ? ` · ${request.toolName}` : ''}
+        </strong>
+        <span>{approvalModeLabel(request.approvalMode)}</span>
+      </header>
+      <div className={styles.body} data-permission-scroll>
+        <label className={styles.choice} htmlFor={choiceId}>
+          授权选择
+          <select
+            id={choiceId}
+            value={selected?.id ?? ''}
+            onChange={(event) => setSelectedId(event.target.value)}
+            aria-describedby={rangeId}
+          >
+            {candidates.map((candidate) => (
+              <option key={candidate.id} value={candidate.id} data-answer-candidate={candidate.id}>
+                {approvalCandidateLabel(candidate)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {patterns === undefined ? null : (
+          <pre
+            className={styles.command}
+            data-command-patterns
+            data-selectable
+            tabIndex={0}
+            aria-label="命令匹配模式"
+          >
+            {patterns.join('\n')}
+          </pre>
+        )}
+        <p
+          className={styles.hint}
+          id={rangeId}
+          aria-live="polite"
+          data-candidate-range={selected?.id}
+        >
+          {selected === undefined
+            ? '没有可用的授权候选，请取消本次审批。'
+            : approvalCandidateRange(selected, request.target)}
+        </p>
+        <div data-permission-summary>
+          {command === undefined ? (
+            <p className={styles.target} data-approval-target>
+              {request.target === undefined
+                ? approvalViolationTarget(request.violation)
+                : approvalTargetLabel(request.target)}
+            </p>
+          ) : (
+            <details
+              className={styles.details}
+              data-command-original
+              open={patterns === undefined}
+              key={patterns === undefined ? 'exact' : 'pattern'}
+            >
+              <summary>本次完整命令</summary>
+              <pre
+                className={styles.command}
+                data-approval-command
+                data-selectable
+                tabIndex={0}
+                aria-label="完整命令"
+              >
+                {command}
+              </pre>
+            </details>
+          )}
+          {command === undefined ? null : (
+            <p
+              className={styles.hint}
+              data-command-match-policy={patterns === undefined ? 'exact' : 'pattern'}
+            >
+              {patterns === undefined
+                ? exactHint
+                : '复合命令全部获准才会执行；目录、解释器或沙箱变化需重新审批。'}
+            </p>
+          )}
+        </div>
+        <p
+          className={styles.hint}
+          data-denial-behavior={
+            selected?.action === 'deny' && selected.scope === 'workspace' ? 'rule' : 'once'
+          }
+        >
+          {selected?.action === 'deny' && selected.scope === 'workspace'
+            ? '以后命中此拒绝规则时不再询问，但会在任务中显示已拒绝及原因，并记录审计。'
+            : '拒绝本次不会创建规则，后续调用仍可能询问；未执行的结果会明确告知并记录审计。'}
+        </p>
+        <details className={styles.details} data-approval-details>
+          <summary>技术详情与风险来源</summary>
+          <p>
+            {request.violation.enforcedBy === 'kernel' ? '内核强制保护，不能放行' : '审批策略判定'}
+          </p>
+          <pre data-selectable>
+            {JSON.stringify(
+              { violation: request.violation.kind, target: selected?.matcher ?? request.target },
+              null,
+              2,
+            )}
+          </pre>
+        </details>
+      </div>
+      <footer className={styles.foot}>
+        <Button
+          htmlType="button"
+          data-answer-cancel
+          onClick={() => props.onAction({ kind: 'cancel' })}
+        >
+          取消
+        </Button>
+        {denyOnce === undefined || selected?.action === 'deny' ? null : (
+          <Button
+            htmlType="button"
+            data-answer-reject
+            onClick={() => props.onAction({ kind: 'candidate', candidateId: denyOnce.id })}
+          >
+            拒绝本次
+          </Button>
+        )}
+        <Button
+          type="primary"
+          danger={selected?.action === 'deny'}
+          htmlType="button"
+          data-answer-confirm
+          disabled={selected === undefined}
+          onClick={() => {
+            if (selected !== undefined) {
+              props.onAction({ kind: 'candidate', candidateId: selected.id });
+            }
+          }}
+        >
+          {selected?.action === 'deny' ? '确认拒绝' : '确认允许'}
+        </Button>
+      </footer>
+    </section>
+  );
+}

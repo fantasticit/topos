@@ -18,6 +18,7 @@
  * 界面按 `callId` 分组，而不是按到达顺序拼接——并发下到达顺序毫无意义。
  */
 import type { ToolKind } from '../protocol/events.js';
+import type { ApprovalMatcher } from '../protocol/requests.js';
 import type { EventBus } from '../registry/events.js';
 import { applyPreapproval } from '../security/approval.js';
 import { matchesApprovalTarget } from '../security/approval-policy.js';
@@ -255,6 +256,12 @@ async function authorize(
   return applyPreapproval(outcome, gate.preapproval);
 }
 
+/** 持久模式描述未来调用的范围；本次执行只注入审批时冻结的精确目标。 */
+function executionMatcherOf(approval: ApprovalOutcome | undefined): ApprovalMatcher | undefined {
+  const matcher = approval?.grantedMatcher;
+  return matcher?.kind === 'command-pattern' ? approval?.evaluatedTarget : matcher;
+}
+
 /** 审批 + 执行。**参数只在这里取一次**，取的就是审批冻结后的那一份。 */
 async function attempt(
   options: ToolDispatchOptions,
@@ -297,10 +304,10 @@ async function attempt(
   }
 
   try {
+    const grantedMatcher = approval?.grantedMatcher;
+    const executionMatcher = executionMatcherOf(approval);
     const callContext =
-      approval?.grantedMatcher === undefined
-        ? context
-        : { ...context, callApproval: approval.grantedMatcher };
+      executionMatcher === undefined ? context : { ...context, callApproval: executionMatcher };
     const currentTarget = tool.security?.target?.(input, callContext) ?? {
       kind: 'exact-call' as const,
       toolId: call.name,
@@ -309,7 +316,9 @@ async function attempt(
     if (
       approval?.grantedMatcher !== undefined &&
       tool.security?.target !== undefined &&
-      (!matchesApprovalTarget(approval.grantedMatcher, currentTarget) ||
+      (executionMatcher === undefined ||
+        (grantedMatcher?.kind === 'command-pattern' && executionMatcher.kind !== 'command') ||
+        !matchesApprovalTarget(executionMatcher, currentTarget) ||
         (approval.evaluatedTarget !== undefined &&
           approvalInputDigest(approval.evaluatedTarget) !== approvalInputDigest(currentTarget)))
     ) {
