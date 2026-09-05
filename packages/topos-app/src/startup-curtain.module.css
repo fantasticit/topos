@@ -1,0 +1,50 @@
+/*
+ * 启动过渡页：**等后台服务起来的那几百毫秒到几秒**。
+ *
+ * 与引导页（`onboarding.module.css`）同形不共用：那一屏要用户做事（填名字、挑模型），
+ * 这一屏什么都不要他做，只解释"现在在等什么"。共用一份的话，将来给引导页加的每一样
+ * 交互都会顺手长到这里来，而这一屏一枚可点的东西都不该有。
+ *
+ * 颜色一律走集中 token，一个字面量都不写。
+ */
+
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 32px 24px;
+  background: hsl(var(--background));
+}
+
+.spinner {
+  color: hsl(var(--foreground) / 0.45);
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 34em;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.9);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.detail {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.55);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}

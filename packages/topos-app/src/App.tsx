@@ -22,12 +22,15 @@ import {
   summonTaskHandlerOf,
 } from './app-flows.js';
 import { Onboarding } from './Onboarding.js';
+import { StartupCurtain } from './StartupCurtain.js';
+import { useStartupCurtain } from './use-delayed-flag.js';
 import { useSessionNotifications } from './use-notify.js';
 import { missingSteps } from './onboarding-steps.js';
 import { useAutomation } from './use-automation.js';
 import { applyAppearance } from './appearance.js';
 import { antdTheme } from './antd-theme.js';
 import './antd-button.css';
+import './antd-modal.css';
 import { NATIVE_SKIN, skinColorsForScheme, surfaceFromSkin } from './skin.js';
 import { surfaceOf } from './theme.js';
 import { useAppearanceSync } from './use-appearance-sync.js';
@@ -82,6 +85,15 @@ function composerShortcutSaverOf(
     void rememberComposerSendShortcut(bridge, shortcut).catch(reportTo(dispatch));
   };
 }
+
+/**
+ * 等多久才画那张启动过渡页。
+ *
+ * **200 毫秒**是"人开始觉得没反应"的量级：短于它的等待，画出来只是一次没来由的跳动；
+ * 长于它的，界面在那儿而数据是空的，看起来就是卡住了。这个数写在这里而不是散在调用点，
+ * 是因为它是一条产品判断，不是某一次渲染的参数。
+ */
+const STARTUP_CURTAIN_DELAY_MS = 200;
 
 export interface AppProps {
   readonly assets?: readonly LaunchpadAsset[];
@@ -157,6 +169,19 @@ export function App(props: AppProps) {
     }
   }, []);
   const bridge = useHostRuntime(props.bridge, liveDispatch);
+  /*
+   * **启动过渡页：只认"还没连上过第一次"。**
+   *
+   * 判据取 `connectedOnce` 而不是 `bridge === undefined`，两者的差别在**断线之后**：
+   * 那时界面里已经有东西了（上一次拿到的工作区、会话、转录都还在屏幕上），用一张
+   * 过渡页把它们整个盖掉，等于因为一次可能几百毫秒就恢复的抖动，把用户正在读的内容
+   * 抢走。断线该走的是通报那条路——壳会重启后台服务并派一条过来，那条消息说得出
+   * "是还没连上、崩了、还是正在重启"，而这张幕布一个字都说不出。
+   *
+   * 阈值 200 毫秒：短于它的等待当作没发生过，否则快的机器上它只闪一下，比不画更糟
+   * （完整论证在 `use-delayed-flag.ts`）。
+   */
+  const starting = useStartupCurtain(bridge !== undefined, STARTUP_CURTAIN_DELAY_MS);
   /*
    * **订这一条，就订这一条。** 开场把工作区里每条会话都订上，等于让宿主把整个工作区的
    * 历史投影过来（理由与实测数字写在 `use-session-attach.ts`）。
@@ -425,6 +450,7 @@ export function App(props: AppProps) {
        */}
       <AgentAvatarProvider bridge={bridge} avatars={agentAvatars}>
         <NativeWindowControls />
+        {starting ? <StartupCurtain /> : null}
         {onboarding.length === 0 ? null : (
           <Onboarding
             displayName={live.userName}

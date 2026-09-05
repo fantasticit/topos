@@ -186,12 +186,33 @@ export function AppSettings(props: {
       closable={false}
       width={880}
       centered
+      /*
+       * **Esc 关得掉。** 此前没有 `onCancel`，于是 antd 的键盘通道整条是死的：
+       * 关闭这一屏的唯一出口是右上角那枚按钮，而它随弹窗一起居中——窗口被拖出屏幕
+       * 之后那枚按钮就在可视区之外，用户既拖不动窗口、也够不着关闭。键盘不受窗口
+       * 位置影响，它是这种处境下唯一一条一定还在的出路。
+       */
+      onCancel={() => {
+        props.dispatch({ type: 'close-settings' });
+      }}
+      /*
+       * **弹窗外的空白处要能拖动窗口。**
+       *
+       * `wrapProps` 落在铺满整个窗口的那一层（`.ant-modal-wrap`）上。这一屏打开时它
+       * 盖住工作栏，而工作栏正是平时唯一的拖拽区——于是窗口一旦被拖出屏幕，用户
+       * 既移不回来也看不全。下面 `.navHead` 上那一处拖拽区解决不了这件事：它在弹窗
+       * 内部，弹窗跟着窗口一起出屏，够不着的东西不构成出路。
+       *
+       * `data-tauri-drag-region` **只对命中的那个元素本身生效**（论证见
+       * `Onboarding.tsx`），所以弹窗里的按钮与输入框照常可点。
+       */
+      wrapProps={{ 'data-tauri-drag-region': true }}
       classNames={{ container: styles.shell ?? '' }}
       styles={{ container: { padding: 0, overflow: 'hidden' } }}
     >
       {/*
-       * Windows 的无边框窗口只能依靠界面内的拖拽区移动。设置遮罩会盖住工作栏，
-       * 因此在不包含按钮的标题空白带上保留一处拖拽区，避免窗口出屏后无法移回。
+       * 弹窗内也保留一处拖拽区：窗口只剩弹窗那一块可见时，外面那层够不着。
+       * 两处各管一种处境，不是重复。
        */}
       <div data-overlay="settings" className={styles.overlay}>
         <aside className={styles.nav}>

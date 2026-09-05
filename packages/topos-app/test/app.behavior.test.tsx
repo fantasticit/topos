@@ -1354,3 +1354,35 @@ describe('主栏滚动与输入卡', () => {
     expect(document.querySelector('[name="text"]')).not.toBeNull();
   });
 });
+
+/**
+ * **窗口被拖出屏幕之后，这一屏还关得掉吗。**
+ *
+ * 设置弹窗打开时盖住工作栏，而工作栏是平时唯一的拖拽区；弹窗自己居中，窗口一旦
+ * 被拖出屏幕，右上角那枚关闭按钮就落在可视区之外——用户既移不回窗口，也够不着
+ * 那唯一的出口。键盘是这种处境下唯一一条不受窗口位置影响的出路。
+ *
+ * 此前 `Modal` 没有 `onCancel`，antd 的键盘通道整条是死的：按 Esc 什么都不会发生。
+ * 判据落在**派发出去的动作**上，不在按键有没有被接住——后者对"窗口关掉了没有"
+ * 这件事一个字都没说。
+ */
+describe('设置这一屏的键盘出路', () => {
+  it('按 Esc 派发关闭设置，不依赖够不够得着那枚关闭按钮', async () => {
+    const user = userEvent.setup();
+    const actions: { readonly type: string }[] = [];
+    render(
+      <AppSettings
+        scheme="light"
+        dispatch={(action) => {
+          actions.push(action);
+        }}
+        onModelAction={async () => ({})}
+        models={[]}
+      />,
+    );
+
+    await user.keyboard('{Escape}');
+
+    expect(actions.map((action) => action.type)).toContain('close-settings');
+  });
+});

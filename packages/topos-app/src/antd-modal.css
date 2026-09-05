@@ -1,0 +1,150 @@
+/*
+ * 弹窗的滚动归属：**内部滚，整体不滚**。
+ *
+ * ## 选择器为什么都写成叠一次的形态（`.ant-modal.ant-modal`）
+ *
+ * antd 6 的样式是**运行时注入**的，且它把自己的规则包在 `:where()` 里——那层伪类的
+ * 特异性是 0，于是它的 `.ant-modal` 与朴素写法**同级**。同级之下谁后进样式表谁赢，
+ * 而运行时注入总在静态 CSS 之后。也就是说朴素写法能不能生效，取决于加载顺序这种
+ * 说不清也测不稳的东西：开发服务器上赢了，换成构建产物或换个入口就可能输，而输的
+ * 时候没有任何报错——弹窗只是又变回了整体滚动。
+ *
+ * 叠一次类名把特异性抬到 0,0,2,0，这条链就不再依赖顺序。
+ *
+ * ## 要防的是什么
+ *
+ * 内容一长，默认行为是整个弹窗在遮罩层里上下滚——标题和底部那排按钮跟着滚出视野。
+ * 用户于是滚到一半找不到"保存"，也看不出自己在哪一段；而弹窗的全部意义就是把一件事
+ * 圈在一个有边界的面里，边界自己跑掉就没有边界了。
+ *
+ * 正确的形状只有一个：**弹窗高度不超过视口，标题与操作条钉住，中间那块是唯一的滚动区。**
+ * 这样无论内容多长、窗口多小，用户始终看得见自己在做什么、以及怎么结束。
+ *
+ * ## 为什么写成全局，而不是每个弹窗各自处理
+ *
+ * 这个界面里有二十多处弹窗。此前只有「模型配置」那一个显式设过高度上限——那是一次
+ * 局部修补：它让那一个弹窗对了，其余的仍旧依赖默认行为，而默认行为随内容长度与视口
+ * 高度变化。同一个产品里两种滚动语义，用户每打开一个弹窗都要重新建立预期。
+ *
+ * 尺寸不写死在这里：高度由内容与视口共同决定，本文件只规定**谁滚**。
+ */
+
+:root {
+  /* 弹窗与视口上下边缘之间留的气口。小屏上按比例收窄，不让弹窗顶到边。 */
+  --modal-viewport-gutter: 48px;
+}
+
+@media (max-height: 640px) {
+  :root {
+    --modal-viewport-gutter: 24px;
+  }
+}
+
+.ant-modal.ant-modal {
+  display: flex;
+  max-height: calc(100vh - 2 * var(--modal-viewport-gutter));
+  flex-direction: column;
+}
+
+/*
+ * 内层容器在 antd 6 里叫 `.ant-modal-container`（不是 v5 那个 `.ant-modal-content`）。
+ * 两个都写：**类名错了的那条不会报错，只会安静地不生效**，而这一段的正确性全靠它。
+ * 实测过一次——先写的 `.ant-modal-content` 一次都没匹配上，弹窗看起来仍然正常，因为
+ * antd 6 自己就把这一层做成了 flex 列；差别要到某个版本改掉那份默认时才会现形。
+ *
+ * 用直接子代选择器而不是后代：antd 那条规则本身带着更高的特异性，后代写法压不过它，
+ * `min-height: 0` 会安静地停在 `auto` 上（同样实测过）。
+ *
+ * `min-height: 0` 是这段里最容易被漏掉、也最关键的一行：flex 子项的默认最小高度是
+ * 内容高度，不写它的话下面那条 `overflow-y: auto` 永远不会触发——盒子会被内容撑开，
+ * 而不是出现滚动条。
+ */
+.ant-modal.ant-modal > .ant-modal-container,
+.ant-modal.ant-modal > .ant-modal-content {
+  display: flex;
+  /*
+   * 用 `flex` 收束高度，**不要写 `max-height: 100%`**。
+   *
+   * 百分比的 max-height 要父元素有确定高度才成立，而 `.ant-modal` 的高度是由内容
+   * 决定、只被 `max-height` 封顶的——那不算确定，于是这一条静默失效：容器跟着内容
+   * 长到全高，被上一层的 `overflow: hidden` 一刀裁掉，底部那排按钮正好落在裁掉的
+   * 那一半里。屏幕上看到的就是"弹窗超出屏幕、内部也不滚"，而每一层单看都没错。
+   *
+   * 作为 flex 子项被压缩则不依赖父高度是否确定。
+   */
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/** 标题与操作条钉住：它们回答"这是什么"与"怎么结束"，任何时候都不该滚走。 */
+.ant-modal.ant-modal > * > .ant-modal-header,
+.ant-modal.ant-modal > * > .ant-modal-footer {
+  flex: none;
+}
+
+.ant-modal.ant-modal > * > .ant-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* 滚到尽头时不要把滚动继续传给背后的页面。 */
+  overscroll-behavior: contain;
+}
+
+/*
+ * **滚到一半时，内容不该像是从标题底下钻出来的。**
+ *
+ * 标题与操作条钉住之后立刻暴露出第二个问题：三者之间一条边界都没有，滚动中的内容
+ * 直接贴着标题被切断，看起来像渲染坏了而不是"上面还有"。
+ *
+ * 用滚动阴影而不是常驻分隔线：一条常驻的线只说"这里有一层"，而阴影同时说出**哪一边
+ * 还有内容**——滚到顶时上缘的阴影消失，滚到底时下缘的消失。用户因此不必试着滚一下
+ * 才知道到没到头。
+ *
+ * 做法是四层背景的经典叠法，纯 CSS、不依赖脚本也不依赖滚动时间线：`local` 的两层
+ * 跟着内容滚动，恰好在到顶/到底时盖住 `scroll` 的那两层阴影。它要求背景不透明，
+ * 因此这里显式取弹窗自己的底色 token，暗色下自动跟着变。
+ */
+.ant-modal.ant-modal > * > .ant-modal-body {
+  background:
+    linear-gradient(hsl(var(--card)) 30%, hsl(var(--card) / 0)) local top / 100% 12px no-repeat,
+    linear-gradient(hsl(var(--foreground) / 0.09), hsl(var(--foreground) / 0)) scroll top / 100% 6px
+      no-repeat,
+    linear-gradient(hsl(var(--card) / 0), hsl(var(--card)) 70%) local bottom / 100% 12px no-repeat,
+    linear-gradient(hsl(var(--foreground) / 0), hsl(var(--foreground) / 0.09)) scroll bottom / 100%
+      6px no-repeat,
+    hsl(var(--card));
+}
+
+/*
+ * 滚动条也归设计系统管。
+ *
+ * 浏览器默认的那根滚动条不属于任何一套设计语言，而弹窗里它恰恰紧挨着内容、每次滚动
+ * 都在视野里。用前景色的极弱一档画，与边框同一族，暗色下自动跟着变——它不该比内容
+ * 更显眼，但也不该在需要时找不到。
+ */
+.ant-modal.ant-modal > * > .ant-modal-body {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--foreground) / 0.2) transparent;
+}
+
+.ant-modal.ant-modal > * > .ant-modal-body::-webkit-scrollbar {
+  width: 10px;
+}
+
+.ant-modal.ant-modal > * > .ant-modal-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ant-modal.ant-modal > * > .ant-modal-body::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.2);
+  background-clip: content-box;
+}
+
+.ant-modal.ant-modal > * > .ant-modal-body:hover::-webkit-scrollbar-thumb {
+  background: hsl(var(--foreground) / 0.32);
+  background-clip: content-box;
+}

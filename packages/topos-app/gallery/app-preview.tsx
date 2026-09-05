@@ -11,6 +11,7 @@ import '@/tokens.css';
 import '@/native-chrome.css';
 import '@/markdown.css';
 import '@/antd-button.css';
+import '@/antd-modal.css';
 
 /**
  * **整壳预览**：用假数据把真实的 `App` 跑起来（侧栏、顶栏、转录、输入区、设置、
@@ -113,6 +114,53 @@ const MODELS: readonly ListedModel[] = [
     references: [],
   },
 ];
+/**
+ * 一个「已经连上了」的替身。
+ *
+ * 预览页要的是**应用连上之后**的样子：侧栏有工作区、转录有内容、设置点得开。不给桥的话
+ * `App` 会判定"还没连上过"，200 毫秒后拉下启动过渡页把整页盖掉（`use-delayed-flag.ts`
+ * 的 `useStartupCurtain`）——那一屏本身没错，只是它说的"正在连接"对这一页不成立：这一页
+ * 压根不打算连谁，它手里的数据是喂进来的。
+ *
+ * 它对每个方法都答一个空结果而不是抛错：首轮拉取（`bootstrapHost`）会问 `workspace.list`
+ * 与 `model.list`，抛出去会在预览页上弹一条与预览无关的错误横幅。答空即可——真正要显示的
+ * 那几样全部由上面的 props 喂。
+ */
+function previewBridge() {
+  /*
+   * 首轮拉取（`bootstrapHost`）问的就是这两条，而它们的答案决定了引导页判不判成
+   * "还没配过"。答空的话预览页会被引导页盖住——那一屏本身没错，只是这一页要看的是
+   * **配好之后**的样子。答案与下面喂给 `App` 的 props 取同一份常量，两处分开写迟早
+   * 对不上，而对不上的形态正是"预览里在引导你配置一份已经配好的东西"。
+   */
+  const answers: Readonly<Record<string, unknown>> = {
+    'workspace.list': WORKSPACES.map((one) => ({ id: one.id, name: one.name })),
+    'model.list': {
+      currentId: 'sonnet',
+      // 渠道要给：模型那一页是按渠道分组的，空表下看到的只是一张空态卡片。
+      channels: [
+        {
+          id: 'anthropic',
+          displayName: 'Anthropic 兼容渠道',
+          protocol: 'openai-compatible',
+          baseUrl: 'http://127.0.0.1:8080/v1',
+          auth: 'bearer',
+          apiKeySet: true,
+        },
+      ],
+      profiles: MODELS,
+    },
+    // 引导页的第三步判的是「怎么称呼你」，答不上来它就还会拦在预览前面。
+    'desktop.settings': { displayName: '赵旭', rememberedWorkspaceId: WORKSPACE },
+  };
+  return {
+    call: async (method: string) => answers[method],
+    attach: () => undefined,
+    subscribe: () => () => undefined,
+    close: () => undefined,
+    closed: new Promise<void>(() => undefined),
+  };
+}
 
 const LIBRARY: readonly LibraryRow[] = [
   {
@@ -180,6 +228,7 @@ const root = document.getElementById('root');
 if (root !== null) {
   createRoot(root).render(
     <App
+      bridge={previewBridge()}
       initial={stateOf()}
       assets={ASSETS}
       workspaces={WORKSPACES}
