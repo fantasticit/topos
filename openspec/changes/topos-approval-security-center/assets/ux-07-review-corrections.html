@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-07 审批检视修正稿</title>
+  </head>
+  <body>
+    <main class="board">
+      <div class="kicker">TOPOS / UX-07 / v0.2 修订 1 · 实现前修正初稿 · 2026-09-05</div>
+      <h1>审批信息完整，危险变更明确确认</h1>
+      <p class="subtitle">待评审设计 · 虚构数据 · 局部修正，不替代 v0.1 全页设计</p>
+      <div class="two">
+        <section class="dialog">
+          <h2>精确命令审批 · 桌面与命令行共用信息</h2>
+          <div class="code">pnpm --filter @topos/app test</div>
+          <p class="path">PowerShell · D:\Projects\topos · 完全访问</p>
+          <p class="meta">显示完整命令原文；指纹仅作为补充。修改命令或工作目录需重新匹配。</p>
+          <h3>文件操作：每项选择显示真实范围</h3>
+          <div class="options">
+            <div class="option">
+              <div><strong>允许一次</strong><small>写入 D:\Shared\reports\summary.md</small></div>
+            </div>
+            <div class="option">
+              <div>
+                <strong>本次任务期间允许</strong
+                ><small>写入 D:\Shared\reports 及其子目录 · 仅当前任务</small>
+              </div>
+            </div>
+            <div class="option">
+              <div>
+                <strong>当前工作区始终允许</strong
+                ><small>写入 D:\Shared\reports 及其子目录 · 包含后台任务</small>
+              </div>
+            </div>
+            <div class="option">
+              <div>
+                <strong>当前工作区始终拒绝</strong
+                ><small>阻止写入 D:\Shared\reports 及其子目录 · 优先于允许规则</small>
+              </div>
+            </div>
+          </div>
+          <div class="notice">
+            <strong>仅显示可保存的授权候选</strong>
+            <p>
+              不提供根目录或运行时关键数据的长期授权。保存失败时不执行，可重试或重新选择允许一次。
+            </p>
+          </div>
+          <p class="code">CLI：[a] 一次　[t] 任务　[w] 工作区　[d] 拒绝　[q / Esc] 取消</p>
+          <p class="meta">新增审批原因均有可识别的目标；取消不提交候选、不执行操作。</p>
+        </section>
+        <aside class="annotation">
+          <div class="note">
+            <h2>未选择工作区</h2>
+            <span class="button">创建工作区规则（禁用）</span>
+            <p>请先选择工作区，再从审计创建或复制工作区规则。</p>
+          </div>
+          <div class="note">
+            <h2>停用拒绝规则？</h2>
+            <p>变更前：阻止写入 D:\Shared\reports 及其子目录。</p>
+            <p>变更后：不再由此规则阻止；其他规则仍生效。</p>
+            <div class="buttons">
+              <span class="button focused">取消</span><span class="button">确认停用</span>
+            </div>
+            <p class="meta">仅确认回调携带确认标记；关闭、取消或默认命令调用均不自动确认。</p>
+          </div>
+          <div class="note">
+            <h2>导出 JSONL 完整原文？</h2>
+            <p>包含原始入参，可能含敏感数据。请确认保存位置与使用范围。</p>
+            <div class="buttons">
+              <span class="button">取消</span><span class="button">确认导出</span>
+            </div>
+          </div>
+          <div class="note">
+            <h2>清理详细审计 · UTC 自然日</h2>
+            <p>同一审批的请求、裁决和执行分别列出；筛选后只显示匹配的记录，不残留其他记录。</p>
+            <p>2026-08-01 至 2026-08-02 · 42 条记录</p>
+            <p>
+              详细记录永久删除，会话摘要保留。仅可选已结束的完整日期；数量变化后重新预览并确认。
+            </p>
+          </div>
+        </aside>
+      </div>
+      <p class="footer">
+        键盘可达、取消返回焦点；长目标换行；原始命令保留换行。亮暗主题沿用产品语义变量。
+      </p>
+    </main>
+  </body>
+</html>

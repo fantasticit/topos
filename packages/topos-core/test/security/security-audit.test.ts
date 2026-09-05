@@ -17,6 +17,43 @@ afterEach(() => {
 });
 
 describe('security/security-audit', () => {
+  it('预览和清理数实际记录，不把末尾序号当记录数；预览过期时不删除', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-audit-count-'));
+    roots.push(root);
+    const events = createLocalEventStore<SecurityAuditEvent>({ root: path.join(root, 'events') });
+    const store = createSecurityAuditStore({
+      events: { ...events, lastSeq: async () => 99 },
+      docs: createLocalDocStore({ root: path.join(root, 'index') }),
+      now: () => Date.parse('2026-09-05T12:00:00Z'),
+    });
+    const event = {
+      id: 'first',
+      at: Date.parse('2026-09-04T12:00:00Z'),
+      type: 'approval.requested',
+      actionSummary: '计数',
+    } as const;
+    await store.append(event);
+    expect(await store.previewPurge('2026-09-04', '2026-09-04')).toMatchObject({ records: 1 });
+    await store.append({ ...event, id: 'second' });
+    await expect(store.purgeDays('2026-09-04', '2026-09-04', 1)).rejects.toThrow();
+    expect((await store.query()).total).toBe(2);
+    expect(await store.purgeDays('2026-09-04', '2026-09-04', 2)).toEqual({ days: 1, records: 2 });
+    expect((await store.query()).items.every((item) => item.type === 'audit.cleared')).toBe(true);
+  });
+
+  it.each(['2026-09-05', '2026-09-06', '2026-02-30'])(
+    '拒绝清理未结束或不存在的日期 %s',
+    async (day) => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-audit-date-'));
+      roots.push(root);
+      const store = createSecurityAuditStore({
+        events: createLocalEventStore({ root: path.join(root, 'events') }),
+        docs: createLocalDocStore({ root: path.join(root, 'index') }),
+        now: () => Date.parse('2026-09-05T12:00:00Z'),
+      });
+      await expect(store.purgeDays(day, day)).rejects.toThrow();
+    },
+  );
   it('多个审计实例交错读写同一天时不丢记录且序号连续', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-security-shared-'));
     roots.push(root);

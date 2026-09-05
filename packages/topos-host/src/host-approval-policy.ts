@@ -26,6 +26,7 @@ export interface HostPolicyDependencies {
   readonly settings: (workspaceId: string) => Promise<EffectiveApprovalSettings>;
   readonly rules: (workspaceId: string) => Promise<readonly ApprovalRule[]>;
   readonly saveRule: (rule: ApprovalRule, workspaceId: string) => Promise<void>;
+  readonly validateRule: (rule: ApprovalRule, workspaceId: string) => Promise<ApprovalRule>;
   readonly recordRuleHit: (ruleId: string, workspaceId: string) => Promise<void>;
   readonly deleteWorkspaceRule: (ruleId: string, workspaceId: string) => Promise<void>;
 }
@@ -84,14 +85,17 @@ async function persistSelection(
   if (candidate.scope === 'call' || candidate.matcher === undefined) {
     return {};
   }
-  const rule: ApprovalRule = {
-    id: randomUUID(),
-    effect: candidate.action,
-    scope: candidate.scope,
-    matcher: candidate.matcher,
-    enabled: true,
-    createdAt: new Date().toISOString(),
-  };
+  const rule = await dependencies.validateRule(
+    {
+      id: randomUUID(),
+      effect: candidate.action,
+      scope: candidate.scope,
+      matcher: candidate.matcher,
+      enabled: true,
+      createdAt: new Date().toISOString(),
+    },
+    input.workspaceId,
+  );
   if (candidate.scope === 'session') {
     return sessionRule(input, candidate, context, rule);
   }
@@ -112,6 +116,22 @@ export function createHostApprovalPolicy(
         input.preapproval !== undefined &&
         violation !== undefined &&
         isPreapprovalAllowed(violation.kind, input.preapproval)
+      );
+    },
+    async validateSelection(candidate) {
+      if (candidate.matcher === undefined || candidate.scope === 'call') {
+        return;
+      }
+      await dependencies.validateRule(
+        {
+          id: 'candidate-validation',
+          effect: candidate.action,
+          scope: candidate.scope,
+          matcher: candidate.matcher,
+          enabled: true,
+          createdAt: new Date().toISOString(),
+        },
+        input.workspaceId,
       );
     },
     audit: createApprovalAuditRuntime({

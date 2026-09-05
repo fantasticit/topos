@@ -93,6 +93,9 @@ function ApprovalBody({
         <BoundaryLine boundary={body.boundary} />
       </Text>
       {body.toolName === undefined ? null : <Text dimColor> 来自工具 {body.toolName}</Text>}
+      {body.command === undefined || body.command === body.boundary.subject ? null : (
+        <Text>{body.command}</Text>
+      )}
       {body.target === undefined ? null : <Text dimColor> 目标：{body.target}</Text>}
       {body.approvalMode === undefined ? null : (
         <Text dimColor>
@@ -110,6 +113,9 @@ function ApprovalBody({
             <Text key={candidate.id} dimColor>
               {' '}
               [{candidate.key}] {candidate.label}
+              {candidate.target === undefined ? '' : ` · ${candidate.target}`}
+              {candidate.scope === 'workspace' ? ' · 包含后台任务' : ''}
+              {candidate.scope === 'session' ? ' · 仅本次任务' : ''}
             </Text>
           ))}
           <Text dimColor> [{APPROVAL_KEYS.cancel}] 取消</Text>
@@ -210,6 +216,9 @@ function approvalAnswer(input: string): PromptAnswer | undefined {
 }
 
 function governedApprovalAnswer(body: ApprovalPromptView, input: string): PromptAnswer | undefined {
+  if (input === APPROVAL_KEYS.cancel) {
+    return { kind: 'approval', choice: 'cancel' };
+  }
   const candidate = body.candidates?.find((one) => one.key === input);
   return candidate === undefined
     ? undefined

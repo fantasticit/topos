@@ -7,7 +7,7 @@ import {
   type SecurityAuditQuery,
 } from '@topos/core';
 
-import { HostError } from './errors.js';
+import { HostError, failWorkspace } from './errors.js';
 import type { ToposHost } from './host.js';
 import { asRecord, optionalString, requiredBoolean, requiredString } from './json-rpc.js';
 
@@ -182,6 +182,10 @@ export async function handleSecurity(
   params: Record<string, unknown>,
 ): Promise<unknown> {
   const workspaceId = optionalString(params, 'workspaceId');
+  const requestedScope = method === 'security.rule.save' ? ruleOf(params).scope : params['scope'];
+  if (requestedScope === 'workspace' && !workspaceId) {
+    failWorkspace();
+  }
   if (method === 'security.overview') {
     return overview(host, workspaceId);
   }
@@ -191,6 +195,41 @@ export async function handleSecurity(
   if (method === 'security.settings.update') {
     return updateSettings(host, params);
   }
+  if (method.startsWith('security.rule.')) {
+    return mutateRule(host, method, params, workspaceId);
+  }
+  if (method === 'security.audit.query') {
+    return host.security.audit.query(auditQueryOf(params));
+  }
+  if (method === 'security.audit.export') {
+    if (params['format'] === 'jsonl' && params['confirmed'] !== true) {
+      throw new HostError('CONFIRMATION_REQUIRED', '完整原文可能包含敏感入参，请确认后导出。');
+    }
+    const query = auditQueryOf(params);
+    return requiredString(params, 'format') === 'jsonl'
+      ? { format: 'jsonl', content: await host.security.audit.exportJsonl(query) }
+      : { format: 'csv', content: await host.security.audit.exportCsv(query) };
+  }
+  const range = dayRange(params);
+  if (method === 'security.audit.purge-preview') {
+    return host.security.audit.previewPurge(range.from, range.to);
+  }
+  if (params['confirmed'] !== true) {
+    throw new HostError('CONFIRMATION_REQUIRED', '清理安全审计记录需要二次确认。');
+  }
+  const records = optionalNumber(params, 'expectedRecords');
+  if (records === undefined || !Number.isInteger(records) || records < 0) {
+    throw new HostError('CONFIRMATION_REQUIRED', '请先预览清理范围，再确认记录数量。');
+  }
+  return host.security.audit.purgeDays(range.from, range.to, records);
+}
+
+async function mutateRule(
+  host: ToposHost,
+  method: string,
+  params: Record<string, unknown>,
+  workspaceId: string | undefined,
+): Promise<unknown> {
   if (method === 'security.rule.save') {
     const rule = ruleOf(params);
     if (rule.scope === 'user' && rule.effect === 'allow' && params['confirmed'] !== true) {
@@ -215,6 +254,12 @@ export async function handleSecurity(
     return host.security.setRuleEnabled(ruleId, scope, enabled, workspaceId);
   }
   if (method === 'security.rule.delete') {
+    const rule = (await host.security.rules(workspaceId)).find(
+      (item) => item.id === params['ruleId'] && item.scope === params['scope'],
+    );
+    if (rule?.effect === 'deny' && params['confirmed'] !== true) {
+      throw new HostError('CONFIRMATION_REQUIRED', '撤销拒绝规则需要确认变更前后的保护范围。');
+    }
     return {
       ok: await host.security.deleteRule(
         requiredString(params, 'ruleId'),
@@ -223,24 +268,5 @@ export async function handleSecurity(
       ),
     };
   }
-  if (method === 'security.audit.query') {
-    return host.security.audit.query(auditQueryOf(params));
-  }
-  if (method === 'security.audit.export') {
-    const query = auditQueryOf(params);
-    return requiredString(params, 'format') === 'jsonl'
-      ? { format: 'jsonl', content: await host.security.audit.exportJsonl(query) }
-      : { format: 'csv', content: await host.security.audit.exportCsv(query) };
-  }
-  const range = dayRange(params);
-  if (method === 'security.audit.purge-preview') {
-    const from = Date.parse(`${range.from}T00:00:00.000Z`);
-    const to = Date.parse(`${range.to}T23:59:59.999Z`);
-    const found = await host.security.audit.query({ from, to, pageSize: 1 });
-    return { ...range, records: found.total };
-  }
-  if (params['confirmed'] !== true) {
-    throw new HostError('CONFIRMATION_REQUIRED', '清理安全审计记录需要二次确认。');
-  }
-  return host.security.audit.purgeDays(range.from, range.to);
+  throw new HostError('INVALID_PARAMS', '无法识别的规则操作。');
 }

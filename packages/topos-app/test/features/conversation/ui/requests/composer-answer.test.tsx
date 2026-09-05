@@ -11,6 +11,43 @@ import { type PendingRequest } from '@/platform/host/contracts/pending-request.j
 
 afterEach(cleanup);
 
+it('结构化命令目标存在时仍展示完整命令原文与候选范围', () => {
+  const command = 'printf "one"\nprintf "two"';
+  const pending: PendingRequest = {
+    id: 'command-1',
+    request: {
+      type: 'permission',
+      violation: {
+        kind: 'command.exact',
+        shell: 'bash',
+        cwd: '/ws',
+        command,
+        sandboxMode: 'read-only',
+      },
+      target: {
+        kind: 'command',
+        shell: 'bash',
+        cwd: '/ws',
+        commandHash: 'a'.repeat(64),
+        sandboxMode: 'read-only',
+      },
+      candidates: [
+        {
+          id: 'directory',
+          scope: 'workspace',
+          action: 'deny',
+          matcher: { kind: 'path', root: '/reports', access: 'write' },
+        },
+      ],
+    },
+  };
+  render(<ComposerAnswer pending={pending} onAnswer={() => undefined} />);
+  expect(document.querySelector('[data-approval-command]')?.textContent).toBe(command);
+  expect(document.querySelector('[data-candidate-range="directory"]')?.textContent).toContain(
+    '/reports',
+  );
+});
+
 const head: PendingRequest = {
   id: 'ap1',
   request: {

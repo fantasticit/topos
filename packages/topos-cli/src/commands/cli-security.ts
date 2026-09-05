@@ -51,6 +51,14 @@ interface CliPolicyContext {
   >;
 }
 
+async function validateCliRule(runtime: CliPolicyContext, rule: ApprovalRule): Promise<void> {
+  const settings = await readEffectiveApprovalSettings(runtime.userDocs, runtime.workspaceDocs);
+  assertPersistableApprovalRule(rule, {
+    allowHighRiskPersistentGrants: settings.allowHighRiskPersistentGrants,
+    runtimeCriticalRoots: [runtime.session.workspace.process.home],
+  });
+}
+
 async function persistCliSelection(
   runtime: CliPolicyContext,
   candidate: ApprovalCandidate,
@@ -72,6 +80,7 @@ async function persistCliSelection(
     createdAt: new Date().toISOString(),
     affectsUnattended: true,
   };
+  await validateCliRule(runtime, rule);
   if (candidate.scope === 'session') {
     const auditId = context.auditId ?? randomUUID();
     await runtime.session.log.append([
@@ -109,11 +118,6 @@ async function persistCliSelection(
       },
     };
   }
-  const settings = await readEffectiveApprovalSettings(runtime.userDocs, runtime.workspaceDocs);
-  assertPersistableApprovalRule(rule, {
-    allowHighRiskPersistentGrants: settings.allowHighRiskPersistentGrants,
-    runtimeCriticalRoots: [runtime.session.workspace.process.home],
-  });
   await runtime.stores.workspace.save(rule);
   return {
     ruleId: rule.id,
@@ -158,6 +162,19 @@ export function createCliApprovalPolicy(
         ],
         unattended,
       };
+    },
+    async validateSelection(candidate) {
+      if (candidate.scope === 'call' || candidate.matcher === undefined) {
+        return;
+      }
+      await validateCliRule(runtime, {
+        id: 'candidate-validation',
+        effect: candidate.action,
+        scope: candidate.scope,
+        matcher: normalizeApprovalMatcher(candidate.matcher, process.pathResolver),
+        enabled: true,
+        createdAt: new Date().toISOString(),
+      });
     },
     async recordRuleHit(ruleId) {
       const rule = (await rulesOf(stores)).find((one) => one.id === ruleId);

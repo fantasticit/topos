@@ -258,6 +258,7 @@
 }
 
 .permissionSummary dd {
+  white-space: pre-wrap;
   margin: 3px 0 0;
   overflow-wrap: anywhere;
   font-size: var(--fs-xs);
@@ -265,9 +266,17 @@
 }
 
 .permissionActions > button {
+  overflow-wrap: anywhere;
   height: auto;
   min-height: var(--control-height);
   white-space: normal;
+}
+
+.candidateRange {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-2xs);
+  font-weight: normal;
 }
 
 @media (max-width: 640px) {

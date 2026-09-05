@@ -20,6 +20,7 @@ const screens = [
   'ux-03-rules',
   'ux-04-audit',
   'ux-05-advanced',
+  'ux-07-review-corrections',
 ];
 try {
   const page = await browser.newPage({

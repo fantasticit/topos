@@ -21,6 +21,7 @@ import {
 } from '@topos/core';
 
 import { createHostApprovalPolicy } from './host-approval-policy.js';
+import { failWorkspace } from './errors.js';
 
 export interface HostSecurity {
   readonly audit: SecurityAuditStore;
@@ -94,7 +95,7 @@ function storeOf(
     return stores.user;
   }
   if (stores.workspace === undefined) {
-    throw new TypeError('工作区审批规则必须绑定一个工作区。');
+    failWorkspace();
   }
   return stores.workspace;
 }
@@ -141,10 +142,7 @@ async function normalizedRuleFor(
   context: GovernanceContext,
   rule: ApprovalRule,
   workspaceId?: string,
-): Promise<ApprovalRule & { readonly scope: 'user' | 'workspace' }> {
-  if (rule.scope === 'session') {
-    throw new TypeError('会话规则只能由正在运行的会话日志创建。');
-  }
+): Promise<ApprovalRule> {
   const scope = rule.scope;
   const normalizedRule = {
     ...rule,
@@ -164,6 +162,9 @@ async function saveRuleFor(
   workspaceId?: string,
 ): Promise<void> {
   const normalized = await normalizedRuleFor(context, rule, workspaceId);
+  if (normalized.scope === 'session') {
+    throw new TypeError('会话规则只能由正在运行的会话日志创建。');
+  }
   await storeOf(storesFor(context, workspaceId), normalized.scope).save(normalized);
 }
 
@@ -174,7 +175,7 @@ async function writeSettingsFor(
   value: ApprovalSettingsDocument,
 ): Promise<void> {
   if (scope === 'workspace' && workspaceId === undefined) {
-    throw new TypeError('工作区审批设置必须绑定一个工作区。');
+    failWorkspace();
   }
   let docs = context.userDocs;
   if (scope === 'workspace' && workspaceId !== undefined) {
@@ -281,6 +282,7 @@ export function createHostSecurity(process: ProcessContext, userId: string): Hos
           settings: (workspaceId) => settingsFor(context, workspaceId),
           rules: (workspaceId) => rulesFor(context, workspaceId),
           saveRule: (rule, workspaceId) => saveRuleFor(context, rule, workspaceId),
+          validateRule: (rule, workspaceId) => normalizedRuleFor(context, rule, workspaceId),
           async recordRuleHit(ruleId, workspaceId) {
             const available = await rulesFor(context, workspaceId);
             const rule = available.find((item) => item.id === ruleId);

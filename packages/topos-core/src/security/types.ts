@@ -68,6 +68,8 @@ export const APPROVAL_CAUSES = [
    * 插在中间会让一次纯增补看起来像一次改动。
    */
   'preapproved',
+  /** 用户选择的长期或任务授权未能保存，操作未执行。 */
+  'persistence-failed',
 ] as const;
 export type ApprovalCause = (typeof APPROVAL_CAUSES)[number];
 
@@ -171,6 +173,8 @@ export interface LoadedApprovalPolicy {
 }
 
 export interface ApprovalPolicyRuntime {
+  /** 宿主校验候选可保存性；生成时过滤，提交时再次检查，失败不降级授权。 */
+  validateSelection?(candidate: ApprovalCandidate): Promise<void>;
   /** 每次调用重新读取，以便并行宿主写入的规则立即生效。 */
   load(): Promise<LoadedApprovalPolicy>;
   isTaskPreapproved?(violation: BoundaryViolation | undefined): boolean;

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppSettings } from '@/AppSettings.js';
 import { SecurityCenter } from '@/SecurityCenter.js';
+import { SecurityAuditPane } from '@/SecurityAuditPane.js';
 import { initialState } from '@/app-state.js';
 import type { SecurityPort } from '@/use-security.js';
 
@@ -91,6 +92,64 @@ function securityPort(): SecurityPort {
 }
 
 describe('安全中心', () => {
+  it('同一审批的多条审计事实筛选后不会残留到其他审批页', async () => {
+    const port = securityPort();
+    const page = await port.loadAudit();
+    const event = page.items[0]!;
+    const matching = { ...event, id: 'other-approval' };
+    const { rerender } = render(
+      <SecurityAuditPane
+        port={port}
+        onLoad={async () => {}}
+        page={{
+          ...page,
+          total: 4,
+          items: [
+            { ...event, type: 'execution.resolved' },
+            { ...event, type: 'approval.resolved' },
+            event,
+            matching,
+          ],
+        }}
+      />,
+    );
+    rerender(
+      <SecurityAuditPane
+        port={port}
+        onLoad={async () => {}}
+        page={{ ...page, total: 1, items: [matching] }}
+      />,
+    );
+    expect(
+      Array.from(document.querySelectorAll('[data-audit-event]'), (node) =>
+        node.getAttribute('data-audit-event'),
+      ),
+    ).toEqual([matching.id]);
+  });
+  it('原文导出取消不提交，最终确认期间不重复请求', async () => {
+    const user = userEvent.setup();
+    const port = securityPort();
+    let complete = (_value: string) => {};
+    const pending = new Promise<string>((resolve) => {
+      complete = resolve;
+    });
+    vi.mocked(port.exportAudit).mockReturnValue(pending);
+    render(<SecurityCenter port={port} sandboxMode="workspace-write" />);
+    await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
+    await user.click(document.querySelector('[data-security-tab="advanced"]') as Element);
+    await user.click(document.querySelector('[data-export-jsonl]') as Element);
+    await user.click(document.querySelector('.ant-modal-footer .ant-btn-default') as Element);
+    expect(port.exportAudit).not.toHaveBeenCalled();
+    await user.click(document.querySelector('[data-export-jsonl]') as Element);
+    const confirm = document.querySelector('.ant-modal-footer .ant-btn-primary') as Element;
+    await user.click(confirm);
+    await user.click(confirm);
+    const calls = vi.mocked(port.exportAudit).mock.calls.length;
+    complete('{}');
+    await waitFor(() => expect(document.querySelector('[data-export-jsonl]')).not.toBeNull());
+    expect(calls).toBe(1);
+    expect(port.exportAudit).toHaveBeenCalledWith('jsonl', true);
+  });
   it('只在宿主提供治理端口时出现在设置的数据与安全区域', () => {
     const state = initialState();
     const { rerender } = render(
@@ -166,6 +225,7 @@ describe('安全中心', () => {
     await user.click(document.querySelector('[data-audit-event="audit-1"]') as Element);
     expect(document.querySelector('[data-audit-chain]')?.textContent).toContain('用户批准');
     expect(document.querySelector('[data-audit-raw]')).toBeNull();
+    expect(document.querySelector('[data-audit-create-rule]')?.hasAttribute('disabled')).toBe(true);
     await user.click(document.querySelector('[data-reveal-audit-raw]') as Element);
     expect(document.querySelector('[data-audit-raw]')?.textContent).toContain('report.txt');
   });
@@ -223,6 +283,6 @@ describe('安全中心', () => {
 
     expect(port.setHighRisk).not.toHaveBeenCalled();
     await user.click(document.querySelector('[data-confirm-high-risk]') as Element);
-    await waitFor(() => expect(port.setHighRisk).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(port.setHighRisk).toHaveBeenCalledWith(true, true));
   });
 });

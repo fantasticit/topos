@@ -1,6 +1,6 @@
 import { Alert, Button, Input, Modal, Switch } from 'antd';
 import { Download, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { EffectiveApprovalSettings } from '@topos/core/protocol';
 
@@ -25,23 +25,62 @@ export function SecurityAdvancedPane(props: {
   readonly onRefresh: () => Promise<void>;
 }) {
   const [confirmHighRisk, setConfirmHighRisk] = useState(false);
+  const [confirmExport, setConfirmExport] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const perform = async (action: () => Promise<unknown>): Promise<boolean> => {
+    if (submitting.current) {
+      return false;
+    }
+    submitting.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await action();
+      return true;
+    } catch (cause) {
+      setError(
+        `安全操作未完成：${cause instanceof Error ? cause.message : String(cause)} 请重新预览或重试。`,
+      );
+      return false;
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  };
+  const modalPending = {
+    confirmLoading: busy,
+    closable: !busy,
+    mask: { closable: !busy },
+    keyboard: !busy,
+    cancelButtonProps: { disabled: busy },
+  };
   const [fromDay, setFromDay] = useState('');
   const [toDay, setToDay] = useState('');
+  const lastCompleteDay = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   const [purgePreview, setPurgePreview] = useState<{
     from: string;
     to: string;
     records: number;
   } | null>(null);
-  const exportAudit = async (format: 'jsonl' | 'csv') => {
-    const content = await props.port.exportAudit(format);
-    download(
-      content,
-      `topos-security-audit.${format}`,
-      format === 'jsonl' ? 'application/x-ndjson' : 'text/csv',
-    );
+  const exportAudit = async (format: 'jsonl' | 'csv', confirmed = false) => {
+    await perform(async () => {
+      const content = await props.port.exportAudit(format, confirmed);
+      download(
+        content,
+        `topos-security-audit.${format}`,
+        format === 'jsonl' ? 'application/x-ndjson' : 'text/csv',
+      );
+      setConfirmExport(false);
+    });
   };
+
   return (
     <div className={styles.stack} data-security-advanced>
+      {error === '' ? null : (
+        <Alert type="error" showIcon title={error} data-security-operation-error />
+      )}
       <section className={styles.card}>
         <header className={styles.cardHeader}>
           <div>
@@ -52,12 +91,16 @@ export function SecurityAdvancedPane(props: {
           </div>
           <Switch
             checked={props.settings.allowHighRiskPersistentGrants}
+            disabled={busy}
             data-high-risk-toggle
             onChange={(enabled) => {
               if (enabled) {
                 setConfirmHighRisk(true);
               } else {
-                void props.port.setHighRisk(false).then(props.onRefresh);
+                void perform(async () => {
+                  await props.port.setHighRisk(false);
+                  await props.onRefresh();
+                });
               }
             }}
           />
@@ -74,10 +117,19 @@ export function SecurityAdvancedPane(props: {
           <strong>导出审计记录</strong>
         </header>
         <div className={styles.actions}>
-          <Button icon={<Download size={14} />} onClick={() => void exportAudit('jsonl')}>
+          <Button
+            icon={<Download size={14} />}
+            disabled={busy}
+            data-export-jsonl
+            onClick={() => setConfirmExport(true)}
+          >
             导出 JSONL 完整原文
           </Button>
-          <Button icon={<Download size={14} />} onClick={() => void exportAudit('csv')}>
+          <Button
+            disabled={busy}
+            icon={<Download size={14} />}
+            onClick={() => void exportAudit('csv')}
+          >
             导出 CSV 摘要
           </Button>
         </div>
@@ -95,6 +147,7 @@ export function SecurityAdvancedPane(props: {
             <Input
               type="date"
               value={fromDay}
+              max={lastCompleteDay}
               onChange={(event) => setFromDay(event.currentTarget.value)}
             />
           </label>
@@ -103,29 +156,40 @@ export function SecurityAdvancedPane(props: {
             <Input
               type="date"
               value={toDay}
+              max={lastCompleteDay}
               onChange={(event) => setToDay(event.currentTarget.value)}
             />
           </label>
           <Button
             danger
             icon={<Trash2 size={14} />}
-            disabled={fromDay === '' || toDay === '' || fromDay > toDay}
-            onClick={() => void props.port.previewPurge(fromDay, toDay).then(setPurgePreview)}
+            disabled={
+              busy || fromDay === '' || toDay === '' || fromDay > toDay || toDay > lastCompleteDay
+            }
+            loading={busy}
+            onClick={() =>
+              void perform(async () => {
+                setPurgePreview(await props.port.previewPurge(fromDay, toDay));
+              })
+            }
           >
             预览清理范围
           </Button>
         </div>
       </section>
       <Modal
+        {...modalPending}
         open={confirmHighRisk}
         title="开启高风险长期授权？"
         okText="确认开启"
         cancelText="取消"
         onCancel={() => setConfirmHighRisk(false)}
         onOk={async () => {
-          await props.port.setHighRisk(true);
-          setConfirmHighRisk(false);
-          await props.onRefresh();
+          await perform(async () => {
+            await props.port.setHighRisk(true, true);
+            setConfirmHighRisk(false);
+            await props.onRefresh();
+          });
         }}
         okButtonProps={{ 'data-confirm-high-risk': true } as never}
       >
@@ -134,6 +198,16 @@ export function SecurityAdvancedPane(props: {
         </p>
       </Modal>
       <Modal
+        {...modalPending}
+        open={confirmExport}
+        title="导出 JSONL 完整原文？"
+        onCancel={() => setConfirmExport(false)}
+        onOk={() => exportAudit('jsonl', true)}
+      >
+        <p>导出包含完整原始入参，可能含有敏感信息。请确认保存位置和使用范围后继续。</p>
+      </Modal>
+      <Modal
+        {...modalPending}
         open={purgePreview !== null}
         title="清理中央原始审计？"
         okText="确认清理"
@@ -143,7 +217,9 @@ export function SecurityAdvancedPane(props: {
           if (purgePreview === null) {
             return;
           }
-          await props.port.purge(purgePreview.from, purgePreview.to);
+          await perform(() =>
+            props.port.purge(purgePreview.from, purgePreview.to, purgePreview.records, true),
+          );
           setPurgePreview(null);
         }}
       >

@@ -45,8 +45,8 @@ export function SecurityRulesPane(props: {
     [enabled, effect, props.rules, resource, scope],
   );
   const toggle = (rule: ApprovalRule, next: boolean) => {
-    const run = async () => {
-      await props.port.setRuleEnabled(rule, next);
+    const run = async (confirmed = false) => {
+      await props.port.setRuleEnabled(rule, next, confirmed);
       await props.onRefresh();
     };
     if (rule.effect === 'deny' && !next) {
@@ -54,15 +54,18 @@ export function SecurityRulesPane(props: {
         title: '停用拒绝规则？',
         content: `变更前：阻止 ${approvalTargetLabel(rule.matcher)}。变更后：不再由此规则阻止。`,
         okText: '确认停用',
-        onOk: run,
+        onOk: () => run(true),
       });
       return;
     }
     void run();
   };
   const duplicate = (rule: ApprovalRule, target: 'user' | 'workspace') => {
-    const run = async () => {
-      await props.port.saveRule(copiedRule(rule, target));
+    if (target === 'workspace' && !props.port.workspaceId) {
+      return;
+    }
+    const run = async (confirmed = false) => {
+      await props.port.saveRule(copiedRule(rule, target), confirmed);
       await props.onRefresh();
     };
     if (target === 'user' && rule.effect === 'allow') {
@@ -70,7 +73,7 @@ export function SecurityRulesPane(props: {
         title: '提升为用户级允许规则？',
         content: `变更前：仅当前工作区。变更后：所有工作区均可批准 ${approvalTargetLabel(rule.matcher)}。`,
         okText: '确认提升',
-        onOk: run,
+        onOk: () => run(true),
       });
       return;
     }
@@ -78,6 +81,7 @@ export function SecurityRulesPane(props: {
   };
   return (
     <div className={styles.stack} data-security-rules>
+      {!props.port.workspaceId ? <p role="status">请先选择工作区，再复制工作区规则。</p> : null}
       <div className={styles.filters}>
         <Select
           aria-label="允许或拒绝"
@@ -173,6 +177,8 @@ export function SecurityRulesPane(props: {
                 <Button
                   size="small"
                   icon={<Copy size={14} />}
+                  disabled={!props.port.workspaceId}
+                  data-copy-workspace-rule={rule.id}
                   onClick={() => duplicate(rule, 'workspace')}
                 >
                   复制为工作区规则
@@ -192,7 +198,7 @@ export function SecurityRulesPane(props: {
                   title="撤销这条审批规则？"
                   description="撤销后无法恢复，但不会影响既有审计记录。"
                   onConfirm={async () => {
-                    await props.port.removeRule(rule);
+                    await props.port.removeRule(rule, true);
                     await props.onRefresh();
                   }}
                 >

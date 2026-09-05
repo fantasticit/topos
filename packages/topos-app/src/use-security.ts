@@ -40,14 +40,19 @@ function portOf(bridge: HostBridge, workspaceId: string) {
     loadAudit: (query?: SecurityAuditQuery) => loadSecurityAudit(bridge, workspaceId, query),
     setMode: (scope: 'user' | 'workspace', mode: ApprovalMode) =>
       updateApprovalMode(bridge, workspaceId, scope, mode),
-    setHighRisk: (enabled: boolean) => setHighRiskApproval(bridge, workspaceId, enabled),
-    setRuleEnabled: (rule: ApprovalRule, enabled: boolean) =>
-      setApprovalRuleEnabled(bridge, workspaceId, rule, enabled),
-    removeRule: (rule: ApprovalRule) => removeApprovalRule(bridge, workspaceId, rule),
-    saveRule: (rule: ApprovalRule) => saveApprovalRule(bridge, workspaceId, rule),
-    exportAudit: (format: 'jsonl' | 'csv') => exportSecurityAudit(bridge, workspaceId, format),
+    setHighRisk: (enabled: boolean, confirmed = false) =>
+      setHighRiskApproval(bridge, workspaceId, enabled, confirmed),
+    setRuleEnabled: (rule: ApprovalRule, enabled: boolean, confirmed = false) =>
+      setApprovalRuleEnabled(bridge, workspaceId, rule, enabled, confirmed),
+    removeRule: (rule: ApprovalRule, confirmed = false) =>
+      removeApprovalRule(bridge, workspaceId, rule, confirmed),
+    saveRule: (rule: ApprovalRule, confirmed = false) =>
+      saveApprovalRule(bridge, workspaceId, rule, confirmed),
+    exportAudit: (format: 'jsonl' | 'csv', confirmed = false) =>
+      exportSecurityAudit(bridge, workspaceId, format, confirmed),
     previewPurge: (fromDay: string, toDay: string) => previewAuditPurge(bridge, fromDay, toDay),
-    purge: (fromDay: string, toDay: string) => purgeAudit(bridge, fromDay, toDay),
+    purge: (fromDay: string, toDay: string, expectedRecords: number, confirmed = false) =>
+      purgeAudit(bridge, fromDay, toDay, expectedRecords, confirmed),
   };
 }
 

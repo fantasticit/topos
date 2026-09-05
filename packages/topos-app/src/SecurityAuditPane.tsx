@@ -68,7 +68,7 @@ export function SecurityAuditPane(props: {
   };
   const createRule = (event: SecurityAuditEvent) => {
     const matcher = event.targetMatcher;
-    if (matcher === undefined) {
+    if (matcher === undefined || !props.port.workspaceId) {
       return;
     }
     Modal.confirm({
@@ -179,7 +179,7 @@ export function SecurityAuditPane(props: {
         {props.page.items.map((event) => (
           <Button
             type="text"
-            key={event.id}
+            key={`${event.id}:${event.type}:${event.at}`}
             className={styles.auditRow ?? ''}
             data-audit-event={event.id}
             onClick={() => open(event)}
@@ -245,11 +245,15 @@ export function SecurityAuditPane(props: {
             </section>
             <Button
               icon={<ListPlus size={14} />}
-              disabled={selected.targetMatcher === undefined}
+              disabled={selected.targetMatcher === undefined || !props.port.workspaceId}
+              data-audit-create-rule
               onClick={() => createRule(selected)}
             >
               从此记录创建工作区规则
             </Button>
+            {!props.port.workspaceId ? (
+              <p role="status">请先选择工作区，再从审计记录创建工作区规则。</p>
+            ) : null}
             <Button
               icon={<FileJson2 size={14} />}
               data-reveal-audit-raw

@@ -5,15 +5,17 @@ import type {
 } from '../protocol/requests.js';
 
 import type { ApprovalGateOptions } from './approval.js';
-import { approvalSelectionOf, prepareApprovalPolicy } from './approval-policy-gate.js';
+import {
+  approvalSelectionOf,
+  effectiveViolationOf,
+  prepareApprovalPolicy,
+} from './approval-policy-gate.js';
 import {
   MISMATCHED,
   NO_CHANNEL,
-  SEND_FAILED,
   allowedReason,
   answeredVerdict,
   deniedReason,
-  effectiveViolationOf,
   outcomeOf,
   snapshotApprovalSubject,
   type Verdict,
@@ -134,7 +136,7 @@ async function policyOutcome(
       outcomeOf(
         context,
         {
-          decision: 'rejected',
+          decision: policy.source === 'no-channel' ? 'unavailable' : 'rejected',
           cause: policy.source === 'no-channel' ? 'no-channel' : 'not-required',
           reason: deniedReason(policy),
         },
@@ -167,8 +169,10 @@ function requestOf(
   violation: BoundaryViolation,
   policy: PreparedApprovalPolicy | undefined,
 ): PermissionRequest {
+  const command = (subject.input as { command?: unknown } | null)?.command;
   return {
     type: 'permission',
+    ...(policy?.target.kind === 'command' && typeof command === 'string' ? { command } : {}),
     violation,
     callId: subject.callId,
     toolName: subject.toolName,
@@ -212,6 +216,7 @@ async function selectedAnswer(
     return { verdict, candidate };
   }
   try {
+    await runtime.options.policy?.validateSelection?.(candidate);
     const persisted = await persist(candidate, context);
     return {
       verdict,
@@ -220,7 +225,13 @@ async function selectedAnswer(
       rollback: persisted.rollback,
     };
   } catch {
-    return { verdict: SEND_FAILED, candidate };
+    return {
+      verdict: {
+        decision: 'rejected',
+        cause: 'persistence-failed',
+        reason: '审批规则保存失败，本次操作未执行。请检查安全存储后重试，或重新选择允许一次。',
+      },
+    };
   }
 }
 

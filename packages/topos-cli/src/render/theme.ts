@@ -120,6 +120,10 @@ export const PROMPT_BADGE: Badge = {
  * 怎么念给人听是呈现的事。两者分开，换一种语言不必碰协议消费路径。
  */
 export const BOUNDARY_LABELS: Readonly<Record<BoundaryKind, string>> = {
+  'command-exact': '执行精确命令',
+  'path-changed': '目标真实路径已改变',
+  'tool-side-effect': '执行有副作用的工具',
+  'tool-unknown-side-effect': '工具未声明安全范围',
   'path-outside': '写入工作区之外',
   'network-egress': '出网',
   'delete-bulk': '批量删除',

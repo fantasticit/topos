@@ -18,6 +18,58 @@ afterEach(async () => {
 });
 
 describe('loop/pipeline 文件审批目标', () => {
+  it.each(['rule', 'autonomous'] as const)(
+    '%s 单次批准可以写入只读沙箱，但不改变会话或下一次调用',
+    async (source) => {
+      fixture = await makeLoopFixture([]);
+      const root = fixture.toolContext.policy.workspaceRoot;
+      const target = path.join(root, 'one-call.txt');
+      const context = {
+        ...fixture.toolContext,
+        policy: { ...fixture.toolContext.policy, mode: 'read-only' as const },
+      };
+      const rule: ApprovalRule = {
+        id: 'one-path',
+        effect: 'allow',
+        scope: 'workspace',
+        enabled: true,
+        matcher: { kind: 'path', root: target, access: 'write' },
+        createdAt: '2026-09-05T00:00:00Z',
+      };
+      const gate = createApprovalGate({
+        policy: {
+          load: async () => ({
+            mode: source === 'rule' ? 'standard' : 'autonomous',
+            modeSource: 'user-default',
+            rules: source === 'rule' ? [rule] : [],
+          }),
+        },
+      });
+      const [allowed] = await dispatchToolCalls(
+        [{ callId: 'allowed', name: 'Write', input: { path: target, contents: '仅本次' } }],
+        { runId: 'r', tools: [createWriteTool()], context, gate },
+      );
+      expect(allowed?.status).toBe('ok');
+      expect(context.policy.mode).toBe('read-only');
+      const nextTarget = path.join(root, 'not-approved.txt');
+      const nextGate = createApprovalGate({
+        policy: {
+          load: async () => ({
+            mode: 'standard',
+            modeSource: 'user-default',
+            rules: [],
+          }),
+        },
+      });
+      const [denied] = await dispatchToolCalls(
+        [{ callId: 'denied', name: 'Write', input: { path: nextTarget, contents: '不得写入' } }],
+        { runId: 'r', tools: [createWriteTool()], context, gate: nextGate },
+      );
+      expect(denied?.status).not.toBe('ok');
+      expect(fs.existsSync(nextTarget)).toBe(false);
+      expect(fs.readFileSync(target, 'utf8')).toBe('仅本次');
+    },
+  );
   it('批准目录后文件改指向同目录被拒绝目标，也不得执行', async () => {
     fixture = await makeLoopFixture([]);
     const root = fixture.toolContext.policy.workspaceRoot;

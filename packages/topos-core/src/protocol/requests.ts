@@ -210,6 +210,8 @@ export function hasApprovalChannel(decision: ApprovalDecision): boolean {
 }
 
 export interface PermissionRequest {
+  /** 宿主从冻结入参提取的完整命令，敏感原因可以同时仍是路径或批量删除。 */
+  readonly command?: string;
   readonly type: 'permission';
   readonly violation: BoundaryViolation;
   /** 触发审批的工具调用，便于界面把审批挂在对应的调用卡片上。 */

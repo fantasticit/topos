@@ -94,6 +94,7 @@ describe('loop / security 公开面', () => {
       'mismatched',
       // 「按任务预批准策略放行」——与「人按下同意」分开的那一格（topos-automation §3.3）。
       'preapproved',
+      'persistence-failed',
     ]);
     expect([...security.ASK_OUTCOMES]).toEqual([
       'answered',

@@ -85,6 +85,10 @@ export type PromptOutcome = (typeof PROMPT_OUTCOMES)[number];
  * `other` 兜住本端不认识的类别（次版本增补），降级呈现而不是丢掉整次审批。
  */
 export const BOUNDARY_KINDS = [
+  'command-exact',
+  'path-changed',
+  'tool-side-effect',
+  'tool-unknown-side-effect',
   'path-outside',
   'network-egress',
   'delete-bulk',
@@ -112,6 +116,7 @@ export interface BoundaryView {
 }
 
 export interface ApprovalPromptView {
+  readonly command?: string | undefined;
   readonly kind: 'approval';
   readonly boundary: BoundaryView;
   readonly toolName: string | undefined;
@@ -123,6 +128,8 @@ export interface ApprovalPromptView {
 }
 
 export interface ApprovalCandidateView {
+  readonly target?: string | undefined;
+  readonly scope?: 'call' | 'session' | 'workspace' | undefined;
   readonly id: string;
   readonly key: string;
   readonly label: string;

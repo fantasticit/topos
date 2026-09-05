@@ -128,6 +128,20 @@ export const TARGETED_TEST_ENTRIES = [
     'packages/topos-app/test/capability-scroll.html',
     ['test/integration/capability-scroll.browser.test.ts'],
   ],
+  // 审批修正：覆盖真实应答组件、治理交互及控制面参数传递。
+  ['packages/topos-app/src/ComposerAnswer.tsx', ['test/composer-answer.test.tsx']],
+  [
+    'packages/topos-app/src/composer-answer.module.css',
+    ['test/composer-answer.test.tsx', 'test/tone-tokens-defined.test.ts'],
+  ],
+  ['packages/topos-app/src/SecurityRulesPane.tsx', ['test/security-center.test.tsx']],
+  ['packages/topos-app/src/SecurityAuditPane.tsx', ['test/security-center.test.tsx']],
+  ['packages/topos-app/src/SecurityAdvancedPane.tsx', ['test/security-center.test.tsx']],
+  [
+    'packages/topos-app/src/security-commands.ts',
+    ['test/security-commands.test.ts', 'test/use-security.test.tsx'],
+  ],
+  ['packages/topos-app/src/use-security.ts', ['test/use-security.test.tsx']],
   ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],

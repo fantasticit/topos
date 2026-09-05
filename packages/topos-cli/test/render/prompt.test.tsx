@@ -126,6 +126,17 @@ function freeTextPrompt(defaultValue?: string): PromptView {
 }
 
 describe('审批：三个键，没有默认键', () => {
+  it('结构化审批的 q 与 Esc 都取消且不提交候选编号', () => {
+    for (const [input, key] of [
+      ['q', NO_KEY],
+      ['', { ...NO_KEY, escape: true }],
+    ] as const) {
+      expect(applyPromptKey(GOVERNED_APPROVAL, '', input, key).answer).toEqual({
+        kind: 'approval',
+        choice: 'cancel',
+      });
+    }
+  });
   it('结构化审批候选各自使用独立键位并保留候选编号', () => {
     expect(applyPromptKey(GOVERNED_APPROVAL, '', 'w', NO_KEY).answer).toEqual({
       kind: 'approval',

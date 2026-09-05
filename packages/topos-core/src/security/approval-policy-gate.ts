@@ -36,7 +36,11 @@ export function approvalSelectionOf(
     answer.candidateId === undefined
       ? legacyWorkspaceCandidate(request, answer)
       : request.candidates?.find((item) => item.id === answer.candidateId);
-  if (answer.candidateId !== undefined && candidate === undefined) {
+  if (
+    candidate === undefined &&
+    (answer.candidateId !== undefined ||
+      (answer.approvalScope === 'workspace' && request.candidates !== undefined))
+  ) {
     return { candidate: undefined, invalid: true };
   }
   if (
@@ -74,6 +78,32 @@ export function approvalInputDigest(input: unknown): string {
 
 export function approvalCommandDigest(command: string): string {
   return createHash('sha256').update(command).digest('hex');
+}
+
+export function effectiveViolationOf(
+  subject: ApprovalSubject,
+  violation: BoundaryViolation | undefined,
+  policy: Pick<PreparedApprovalPolicy, 'effect' | 'target'> | undefined,
+): BoundaryViolation | undefined {
+  if (violation !== undefined || policy === undefined || policy.effect === 'read') {
+    return violation;
+  }
+  const input = subject.input as { command?: unknown } | null;
+  if (policy.target.kind === 'command' && typeof input?.command === 'string') {
+    const { shell, cwd, sandboxMode } = policy.target;
+    return { kind: 'command.exact', command: input.command, shell, cwd, sandboxMode };
+  }
+  if (policy.effect === 'unknown') {
+    return {
+      kind: 'tool.unknown-side-effect',
+      tool: subject.toolName,
+      inputHash:
+        policy.target.kind === 'exact-call'
+          ? policy.target.inputHash
+          : approvalInputDigest(subject.input),
+    };
+  }
+  return { kind: 'tool.side-effect', tool: subject.toolName, effect: policy.effect };
 }
 
 function effectOf(violation: BoundaryViolation | undefined): ToolEffect {
@@ -211,6 +241,30 @@ function candidatesOf(
   ];
 }
 
+async function validCandidates(
+  runtime: ApprovalPolicyRuntime,
+  candidates: readonly ApprovalCandidate[],
+  singleUseOnly: boolean,
+): Promise<readonly ApprovalCandidate[]> {
+  const checked = await Promise.all(
+    candidates.map(async (candidate) => {
+      if (candidate.scope === 'call') {
+        return [candidate];
+      }
+      if (singleUseOnly && candidate.action === 'allow') {
+        return [];
+      }
+      try {
+        await runtime.validateSelection?.(candidate);
+        return [candidate];
+      } catch {
+        return [];
+      }
+    }),
+  );
+  return checked.flat();
+}
+
 export async function prepareApprovalPolicy(
   runtime: ApprovalPolicyRuntime,
   subject: ApprovalSubject,
@@ -221,15 +275,22 @@ export async function prepareApprovalPolicy(
   const loaded = await runtime.load();
   const target = matcherOf(subject, violation);
   const effect = subject.effect ?? effectOf(violation);
+  const effectiveViolation = effectiveViolationOf(subject, violation, { target, effect });
+  // 命令指纹只能绑定执行字节，不能证明独立的路径、数量或配额边界。
+  const independentBoundary =
+    target.kind === 'command' && violation !== undefined && violation.kind !== 'command.exact';
   const decision = evaluateApprovalPolicy({
     mode: loaded.mode,
     modeSource: loaded.modeSource,
     effect,
     target,
-    rules: loaded.rules,
+    rules: independentBoundary
+      ? loaded.rules.filter((rule) => rule.effect === 'deny')
+      : loaded.rules,
     unattended: loaded.unattended ?? !hasPermissionChannel,
     hardBlocked: violation === undefined ? false : isKernelEnforced(violation),
-    taskPreapproved: loaded.taskPreapproved ?? runtime.isTaskPreapproved?.(violation) ?? false,
+    taskPreapproved:
+      loaded.taskPreapproved ?? runtime.isTaskPreapproved?.(effectiveViolation) ?? false,
     boundaryRequired: violation !== undefined || subject.requiresApproval === true,
   });
   return {
@@ -238,14 +299,18 @@ export async function prepareApprovalPolicy(
     target,
     candidates:
       decision.action === 'prompt'
-        ? candidatesOf(
-            approvalId,
-            target,
-            loaded.allowHighRiskPersistentGrants ?? false,
-            subject.pathTarget ??
-              (violation?.kind === 'path.outside' || violation?.kind === 'path.changed'
-                ? 'file'
-                : undefined),
+        ? await validCandidates(
+            runtime,
+            candidatesOf(
+              approvalId,
+              target,
+              loaded.allowHighRiskPersistentGrants ?? false,
+              subject.pathTarget ??
+                (violation?.kind === 'path.outside' || violation?.kind === 'path.changed'
+                  ? 'file'
+                  : undefined),
+            ),
+            independentBoundary,
           )
         : [],
   };

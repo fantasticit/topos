@@ -376,7 +376,8 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *   结构化授权候选；审批回复只回传候选编号。`approvalScope: 'workspace'` 继续作为旧客户端
  *   兼容入口。工具结果可选携带审批编号，以连接执行结果、会话摘要与中央安全审计。
  */
-export const PROTOCOL_MINOR_VERSION = 27;
+/** 28：命令审批可选携带冻结的完整原文，保留原始风险原因；旧端忽略新增字段。 */
+export const PROTOCOL_MINOR_VERSION = 28;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

@@ -264,7 +264,8 @@ export function applyPreapproval(
   outcome: ApprovalOutcome,
   preapproval: UnattendedPreapproval | undefined,
 ): ApprovalOutcome {
-  if (preapproval === undefined) {
+  // 新策略链已在拒绝规则之后、审计结论之前处理预批准；不得在链外改写裁决。
+  if (preapproval === undefined || outcome.decisionSource !== undefined) {
     return outcome;
   }
   if (outcome.decision !== 'unavailable' || outcome.cause !== 'no-channel') {

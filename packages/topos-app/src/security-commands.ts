@@ -62,12 +62,13 @@ export async function setHighRiskApproval(
   bridge: HostBridge,
   workspaceId: string,
   enabled: boolean,
+  confirmed = false,
 ): Promise<EffectiveApprovalSettings> {
   return recordOf(
     await bridge.call('security.settings.update', {
       scope: 'user',
       allowHighRiskPersistentGrants: enabled,
-      confirmed: enabled,
+      confirmed,
       ...(workspaceId === '' ? {} : { workspaceId }),
     }),
     '高级审批设置',
@@ -79,12 +80,13 @@ export async function setApprovalRuleEnabled(
   workspaceId: string,
   rule: ApprovalRule,
   enabled: boolean,
+  confirmed = false,
 ): Promise<void> {
   await bridge.call('security.rule.enable', {
     ruleId: rule.id,
     scope: rule.scope,
     enabled,
-    ...(rule.effect === 'deny' && !enabled ? { confirmed: true } : {}),
+    confirmed,
     ...(workspaceId === '' ? {} : { workspaceId }),
   });
 }
@@ -93,8 +95,10 @@ export async function removeApprovalRule(
   bridge: HostBridge,
   workspaceId: string,
   rule: ApprovalRule,
+  confirmed = false,
 ): Promise<void> {
   await bridge.call('security.rule.delete', {
+    confirmed,
     ruleId: rule.id,
     scope: rule.scope,
     ...(workspaceId === '' ? {} : { workspaceId }),
@@ -105,10 +109,11 @@ export async function saveApprovalRule(
   bridge: HostBridge,
   workspaceId: string,
   rule: ApprovalRule,
+  confirmed = false,
 ): Promise<void> {
   await bridge.call('security.rule.save', {
     rule,
-    ...(rule.scope === 'user' && rule.effect === 'allow' ? { confirmed: true } : {}),
+    confirmed,
     ...(workspaceId === '' ? {} : { workspaceId }),
   });
 }
@@ -133,9 +138,11 @@ export async function exportSecurityAudit(
   bridge: HostBridge,
   workspaceId: string,
   format: 'jsonl' | 'csv',
+  confirmed = false,
 ): Promise<string> {
   const result = recordOf(
     await bridge.call('security.audit.export', {
+      confirmed,
       format,
       ...(workspaceId === '' ? {} : { workspaceId }),
     }),
@@ -159,6 +166,8 @@ export async function purgeAudit(
   bridge: HostBridge,
   fromDay: string,
   toDay: string,
+  expectedRecords?: number,
+  confirmed = false,
 ): Promise<void> {
-  await bridge.call('security.audit.purge', { fromDay, toDay, confirmed: true });
+  await bridge.call('security.audit.purge', { fromDay, toDay, expectedRecords, confirmed });
 }

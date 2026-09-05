@@ -39,6 +39,10 @@ import type {
 
 /** 协议边界类别 → 呈现类别。认不出的落到 `other`，降级呈现而不是丢掉整次审批。 */
 const BOUNDARY_KIND_MAP: Readonly<Record<string, BoundaryKind>> = {
+  'command.exact': 'command-exact',
+  'path.changed': 'path-changed',
+  'tool.side-effect': 'tool-side-effect',
+  'tool.unknown-side-effect': 'tool-unknown-side-effect',
   'path.outside': 'path-outside',
   'network.egress': 'network-egress',
   'delete.bulk': 'delete-bulk',
@@ -61,6 +65,17 @@ function boundaryKindOf(kind: string): BoundaryKind {
  */
 function subjectOf(violation: BoundaryViolation): { subject: string; detail: string | undefined } {
   switch (violation.kind) {
+    case 'command.exact':
+      return {
+        subject: violation.command,
+        detail: `${violation.shell} · ${violation.cwd} · ${violation.sandboxMode}`,
+      };
+    case 'path.changed':
+      return { subject: violation.currentPath, detail: violation.approvedPath };
+    case 'tool.side-effect':
+      return { subject: violation.tool, detail: violation.effect };
+    case 'tool.unknown-side-effect':
+      return { subject: violation.tool, detail: violation.inputHash };
     case 'path.outside':
       return { subject: violation.path, detail: violation.workspaceRoot };
     case 'network.egress':
@@ -91,13 +106,17 @@ export function boundaryViewOf(violation: BoundaryViolation): BoundaryView {
     kind: boundaryKindOf(violation.kind),
     subject,
     detail,
-    access: violation.kind === 'path.outside' ? violation.access : undefined,
+    access:
+      violation.kind === 'path.outside' || violation.kind === 'path.changed'
+        ? violation.access
+        : undefined,
     enforcedBy: violation.enforcedBy,
   };
 }
 
 function approvalBodyOf(request: PermissionRequest): PromptBody {
   return {
+    command: request.command,
     kind: 'approval',
     boundary: boundaryViewOf(request.violation),
     toolName: request.toolName,
@@ -121,6 +140,16 @@ const CANDIDATE_PRESENTATION = {
 } as const;
 
 function approvalCandidateViewOf(candidate: ApprovalCandidate): ApprovalCandidateView {
+  const range = {
+    scope: candidate.scope,
+    ...(candidate.matcher === undefined
+      ? {}
+      : {
+          target:
+            targetSummaryOf(candidate.matcher) +
+            (candidate.matcher.kind === 'path' && candidate.scope !== 'call' ? '，包含子目录' : ''),
+        }),
+  };
   const serviceWide =
     candidate.action === 'allow' &&
     candidate.scope === 'workspace' &&
@@ -132,6 +161,7 @@ function approvalCandidateViewOf(candidate: ApprovalCandidate): ApprovalCandidat
       id: candidate.id,
       key: 's',
       label: '当前工作区始终允许整项服务',
+      ...range,
       choice: 'allow-workspace',
       decision: 'allowed-once',
     };
@@ -142,6 +172,7 @@ function approvalCandidateViewOf(candidate: ApprovalCandidate): ApprovalCandidat
     id: candidate.id,
     key: view.key,
     label: view.label,
+    ...range,
     choice: view.choice,
     decision: candidate.action === 'allow' ? 'allowed-once' : 'rejected',
   };
@@ -149,10 +180,10 @@ function approvalCandidateViewOf(candidate: ApprovalCandidate): ApprovalCandidat
 
 function targetSummaryOf(target: ApprovalMatcher): string {
   if (target.kind === 'path') {
-    return `${target.access} · ${target.root}`;
+    return `${target.access === 'read' ? '读取' : '写入'} · ${target.root}`;
   }
   if (target.kind === 'command') {
-    return `${target.shell} · ${target.cwd} · SHA-256 ${target.commandHash}`;
+    return `${target.shell} · ${target.cwd} · ${target.sandboxMode} · SHA-256 ${target.commandHash}`;
   }
   if (target.kind === 'network') {
     return `${target.protocol}://${target.host}:${target.port}`;

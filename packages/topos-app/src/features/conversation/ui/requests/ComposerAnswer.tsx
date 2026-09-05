@@ -121,7 +121,19 @@ function PermissionAnswer(props: {
                 props.onAction({ kind: 'candidate', candidateId: candidate.id });
               }}
             >
-              {candidateLabel(candidate)}
+              <span>
+                {candidateLabel(candidate)}
+                {candidate.matcher === undefined ? null : (
+                  <small className={styles.candidateRange} data-candidate-range={candidate.id}>
+                    {targetOf(candidate.matcher)}
+                    {candidate.matcher.kind === 'path' && candidate.scope !== 'call'
+                      ? '，包含子目录'
+                      : ''}
+                    {candidate.scope === 'workspace' ? '；对当前工作区的后台任务生效' : ''}
+                    {candidate.scope === 'session' ? '；仅本次任务' : ''}
+                  </small>
+                )}
+              </span>
             </Button>
           ))}
           <Button
@@ -190,10 +202,21 @@ function PermissionSummary(props: {
   request: Extract<PendingRequest['request'], { readonly type: 'permission' }>;
 }) {
   const target = props.request.target;
+  const command =
+    props.request.command ??
+    (props.request.violation.kind === 'command.exact'
+      ? props.request.violation.command
+      : undefined);
   const targetText =
     target === undefined ? targetOfViolation(props.request.violation) : targetOf(target);
   return (
     <dl className={styles.permissionSummary} data-permission-summary="true">
+      {command !== undefined ? (
+        <div>
+          <dt>完整命令</dt>
+          <dd data-approval-command>{command}</dd>
+        </div>
+      ) : null}
       <div>
         <dt>操作</dt>
         <dd>{props.request.toolName ?? props.request.violation.kind}</dd>
@@ -231,7 +254,7 @@ function targetOf(
     case 'path':
       return `${target.root}（${target.access === 'read' ? '读取' : '写入'}）`;
     case 'command':
-      return `${target.cwd} · ${target.shell} · ${target.commandHash}`;
+      return `${target.cwd} · ${target.shell} · ${target.sandboxMode} · ${target.commandHash}`;
     case 'network':
       return `${target.protocol}://${target.host}:${String(target.port)}`;
     case 'external-tool':

@@ -62,6 +62,25 @@ const INPUT: PromptBody = {
 };
 
 describe('边界事实的结构化投影', () => {
+  it('新增四类原因投影原始目标与次要事实，不退化为空白边界', () => {
+    const command = 'printf "one"\nprintf "two"';
+    const boundaries: readonly BoundaryViolation[] = [
+      { kind: 'command.exact', command, shell: 'bash', cwd: '/ws', sandboxMode: 'read-only' },
+      { kind: 'path.changed', approvedPath: '/old', currentPath: '/new', access: 'write' },
+      { kind: 'tool.side-effect', tool: 'Writer', effect: 'write' },
+      { kind: 'tool.unknown-side-effect', tool: 'Opaque', inputHash: 'a'.repeat(64) },
+    ];
+    const views = boundaries.map(boundaryViewOf);
+    expect(views.map((view) => view.subject)).toEqual([command, '/new', 'Writer', 'Opaque']);
+    expect(views.map((view) => view.kind)).toEqual([
+      'command-exact',
+      'path-changed',
+      'tool-side-effect',
+      'tool-unknown-side-effect',
+    ]);
+    expect(views[1]?.access).toBe('write');
+    expect(views[1]?.detail).toBe('/old');
+  });
   it('五种边界各自的主对象与次要事实各归各位', () => {
     const violations: readonly BoundaryViolation[] = [
       { kind: 'path.outside', path: '/etc/hosts', workspaceRoot: '/ws', access: 'write' },

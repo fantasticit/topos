@@ -1,6 +1,4 @@
-import type { ApprovalDecision, BoundaryViolation } from '../protocol/requests.js';
-
-import { approvalInputDigest } from './approval-policy-gate.js';
+import type { ApprovalDecision } from '../protocol/requests.js';
 import type {
   ApprovalCause,
   ApprovalContext,
@@ -109,27 +107,6 @@ export function outcomeOf(
           evaluatedTarget: policy.target,
         }),
   };
-}
-
-export function effectiveViolationOf(
-  subject: ApprovalSubject,
-  violation: BoundaryViolation | undefined,
-  policy: PreparedApprovalPolicy | undefined,
-): BoundaryViolation | undefined {
-  if (violation !== undefined || policy === undefined || policy.effect === 'read') {
-    return violation;
-  }
-  if (policy.effect === 'unknown') {
-    return {
-      kind: 'tool.unknown-side-effect',
-      tool: subject.toolName,
-      inputHash:
-        policy.target.kind === 'exact-call'
-          ? policy.target.inputHash
-          : approvalInputDigest(subject.input),
-    };
-  }
-  return { kind: 'tool.side-effect', tool: subject.toolName, effect: policy.effect };
 }
 
 export function deniedReason(policy: PreparedApprovalPolicy): string {
