@@ -15,6 +15,7 @@ import {
   type ApprovalRule,
   type ApprovalRuleStore,
   type SessionContext,
+  type SecurityAuditEvent,
 } from '@topos/core';
 
 function storesOf(session: SessionContext) {
@@ -136,9 +137,15 @@ export function createCliApprovalPolicy(
   );
   const stores = storesOf(session);
   const runtime = { session, stores, userDocs, workspaceDocs };
+  const openEvents = () =>
+    process.storage.createEventStore<SecurityAuditEvent>(
+      path.join(userSecurity, 'audit', 'events'),
+    );
   const audit = createSecurityAuditStore({
-    events: process.storage.createEventStore(path.join(userSecurity, 'audit', 'events')),
+    events: openEvents(),
+    openEvents,
     docs: process.storage.createDocStore(path.join(userSecurity, 'audit', 'index')),
+    retentionDays: async () => (await readEffectiveApprovalSettings(userDocs)).auditRetentionDays,
   });
 
   return {
@@ -176,10 +183,7 @@ export async function migrateCliMcpApprovals(
   candidates: readonly ApprovalRule[],
 ): Promise<void> {
   const stores = storesOf(session);
-  const existing = new Set((await stores.workspace.list()).map((rule) => rule.id));
   for (const candidate of candidates) {
-    if (!existing.has(candidate.id)) {
-      await stores.workspace.save(candidate);
-    }
+    await stores.workspace.migrate(candidate);
   }
 }

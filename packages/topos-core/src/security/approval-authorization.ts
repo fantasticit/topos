@@ -236,6 +236,9 @@ function answeredOutcome(
   return {
     ...outcomeOf(context, selected.verdict, violation, policy),
     ...(fromUser ? { decisionSource: 'user' as const } : {}),
+    ...(fromUser && selected.verdict.decision === 'allowed-once' && policy !== undefined
+      ? { grantedMatcher: policy.target }
+      : {}),
     ...(selected.candidate === undefined
       ? {}
       : {

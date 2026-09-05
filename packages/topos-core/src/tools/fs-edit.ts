@@ -110,7 +110,9 @@ export function createEditTool(options: FsWriteOptions = {}): Tool {
       '缺省改工作区；scope=runtime 则改运行时开放出来的那几个目录（如主题）。',
     inputSchema: SCHEMA,
     name: 'Edit',
-    security: fileSecurity('write', 'write'),
+    security: fileSecurity('write', 'write', (requested, context) =>
+      guardRuntimeWritePath(runtime, requested, context.resolver),
+    ),
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       // **模式闸排在所有路径判定之前**，与 `Write` 同一条判定（见 `guardWriteMode`）。
       const forbidden = guardWriteMode(context.policy, 'Edit', context.callApproval);

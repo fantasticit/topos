@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createSecurityAuditStore } from '@/security/security-audit';
+import { createSecurityAuditStore, type SecurityAuditEvent } from '@/security/security-audit';
 import { createLocalDocStore } from '@/store/local/doc-store';
 import { createLocalEventStore } from '@/store/local/event-store';
 
@@ -17,6 +17,33 @@ afterEach(() => {
 });
 
 describe('security/security-audit', () => {
+  it('多个审计实例交错读写同一天时不丢记录且序号连续', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-security-shared-'));
+    roots.push(root);
+    const openEvents = () =>
+      createLocalEventStore<SecurityAuditEvent>({ root: path.join(root, 'events') });
+    const create = () =>
+      createSecurityAuditStore({
+        events: openEvents(),
+        openEvents,
+        docs: createLocalDocStore({ root: path.join(root, 'index') }),
+      });
+    const first = create();
+    const second = create();
+    const at = Date.now();
+    const base = { at, type: 'approval.requested', actionSummary: '并发审计' } as const;
+    await first.append({ ...base, id: 'first' });
+    expect((await second.query()).total).toBe(1);
+    await second.append({ ...base, id: 'second' });
+    await first.append({ ...base, id: 'third' });
+    expect((await second.query()).total).toBe(3);
+    const seq: number[] = [];
+    for await (const record of openEvents().read(new Date(at).toISOString().slice(0, 10))) {
+      seq.push(record.seq);
+    }
+    expect(seq).toEqual([1, 2, 3]);
+  });
+
   it('查询前清理过期分片，JSONL保留原文而CSV仅导出摘要', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-security-retention-'));
     roots.push(root);

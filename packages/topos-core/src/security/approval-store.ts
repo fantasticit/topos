@@ -289,10 +289,28 @@ export interface ApprovalRuleStore {
   delete(ruleId: string): Promise<boolean>;
   setEnabled(ruleId: string, enabled: boolean): Promise<ApprovalRule>;
   recordHit(ruleId: string, at?: string): Promise<ApprovalRule>;
+  /** 先记迁移事实再导入；撤销规则不删除该事实，失败时也不自动扩大授权。 */
+  migrate(rule: ApprovalRule, persist?: () => Promise<void>): Promise<boolean>;
 }
 
 export function createApprovalRuleStore(docs: DocStore): ApprovalRuleStore {
   return {
+    async migrate(rule, persist) {
+      const ruleKey = keyOf(rule.id);
+      const marker = `migrations/${rule.id}.json`;
+      const migrate = async (): Promise<boolean> => {
+        if ((await docs.read(marker)) !== null) {
+          return false;
+        }
+        await docs.write(marker, JSON.stringify({ ruleId: rule.id }));
+        if ((await docs.read(ruleKey)) !== null) {
+          return false;
+        }
+        await (persist === undefined ? docs.write(ruleKey, JSON.stringify(rule)) : persist());
+        return true;
+      };
+      return docs.runExclusive === undefined ? migrate() : docs.runExclusive(marker, migrate);
+    },
     async list() {
       const keys = await docs.list(RULES_PREFIX);
       const rules = await Promise.all(

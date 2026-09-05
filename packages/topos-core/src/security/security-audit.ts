@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { DocStore, EventStore } from '../store/types.js';
 import {
   type SecurityAuditEvent,
@@ -28,8 +29,10 @@ export interface SecurityAuditStore {
 
 export interface SecurityAuditStoreOptions {
   readonly events: EventStore<SecurityAuditEvent>;
+  /** 多宿主共享流必须在持有文档锁后重新打开，避免实例内序号缓存过期。 */
+  readonly openEvents?: (() => EventStore<SecurityAuditEvent>) | undefined;
   readonly docs: DocStore;
-  readonly retentionDays?: number | undefined;
+  readonly retentionDays?: number | (() => Promise<number>) | undefined;
   readonly now?: (() => number) | undefined;
 }
 
@@ -130,6 +133,32 @@ async function readPartition(
 }
 
 export function createSecurityAuditStore(options: SecurityAuditStoreOptions): SecurityAuditStore {
+  const exclusive = options.docs.runExclusive?.bind(options.docs);
+  if (options.openEvents !== undefined && exclusive === undefined) {
+    throw new TypeError('共享安全审计需要支持跨进程互斥的文档存储。');
+  }
+  const run = <T>(action: (store: SecurityAuditStore) => Promise<T>): Promise<T> => {
+    const execute = () =>
+      action(
+        createAuditOperations({
+          ...options,
+          events: options.openEvents?.() ?? options.events,
+        }),
+      );
+    return exclusive === undefined ? execute() : exclusive('audit.lock', execute);
+  };
+  return {
+    append: (event) => run((store) => store.append(event)),
+    partitions: () => run((store) => store.partitions()),
+    query: (query) => run((store) => store.query(query)),
+    cleanupExpired: () => run((store) => store.cleanupExpired()),
+    exportJsonl: (query) => run((store) => store.exportJsonl(query)),
+    exportCsv: (query) => run((store) => store.exportCsv(query)),
+    purgeDays: (from, to) => run((store) => store.purgeDays(from, to)),
+  };
+}
+
+function createAuditOperations(options: SecurityAuditStoreOptions): SecurityAuditStore {
   const now = options.now ?? Date.now;
   const retentionDays = options.retentionDays ?? 90;
 
@@ -142,7 +171,11 @@ export function createSecurityAuditStore(options: SecurityAuditStoreOptions): Se
     if (options.events.drop === undefined) {
       return;
     }
-    const cutoff = dayOf(now() - retentionDays * DAY_MS);
+    const retained = typeof retentionDays === 'function' ? await retentionDays() : retentionDays;
+    if (!Number.isInteger(retained) || retained <= 0) {
+      throw new TypeError('审计保留天数必须是正整数。');
+    }
+    const cutoff = dayOf(now() - retained * DAY_MS);
     for (const day of await partitions()) {
       if (day >= cutoff) {
         continue;
@@ -162,15 +195,13 @@ export function createSecurityAuditStore(options: SecurityAuditStoreOptions): Se
       .sort((left, right) => right.at - left.at);
   };
 
-  let governanceCounter = 0;
   const noteGovernance = async (
     type: 'audit.exported' | 'audit.cleared',
     actionSummary: string,
   ): Promise<void> => {
-    governanceCounter += 1;
     const at = now();
     const event: SecurityAuditEvent = {
-      id: `audit-governance-${at}-${governanceCounter}`,
+      id: randomUUID(),
       at,
       type,
       actionSummary,

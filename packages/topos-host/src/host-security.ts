@@ -136,7 +136,6 @@ async function saveRuleFor(
   });
   const targetStore = storeOf(storesFor(context.process, context.userId, workspaceId), scope);
   const previous = (await targetStore.list()).find((item) => item.id === normalizedRule.id);
-  await targetStore.save(normalizedRule);
   await noteGovernance(context, {
     type: 'rule.mutated',
     ...(workspaceId === undefined ? {} : { workspaceId }),
@@ -146,6 +145,7 @@ async function saveRuleFor(
     targetMatcher: normalizedRule.matcher,
     matchedRuleId: normalizedRule.id,
   });
+  await targetStore.save(normalizedRule);
 }
 
 async function writeSettingsFor(
@@ -228,12 +228,11 @@ async function migrateLegacyMcpApprovalsFor(
   workspaceId: string,
   candidates: readonly ApprovalRule[],
 ): Promise<void> {
-  const existing = new Set((await rulesFor(context, workspaceId)).map((rule) => rule.id));
+  const store = storeOf(storesFor(context.process, context.userId, workspaceId), 'workspace');
   for (const candidate of candidates) {
-    if (existing.has(candidate.id)) {
+    if (!(await store.migrate(candidate, () => saveRuleFor(context, candidate, workspaceId)))) {
       continue;
     }
-    await saveRuleFor(context, candidate, workspaceId);
     await noteGovernance(context, {
       type: 'mcp.authorization.changed',
       workspaceId,
@@ -249,9 +248,15 @@ async function migrateLegacyMcpApprovalsFor(
 export function createHostSecurity(process: ProcessContext, userId: string): HostSecurity {
   const userSecurity = process.layout.user(userId).security;
   const userDocs = process.storage.createDocStore(userSecurity);
+  const openEvents = () =>
+    process.storage.createEventStore<SecurityAuditEvent>(
+      path.join(userSecurity, 'audit', 'events'),
+    );
   const audit = createSecurityAuditStore({
-    events: process.storage.createEventStore(path.join(userSecurity, 'audit', 'events')),
+    events: openEvents(),
+    openEvents,
     docs: process.storage.createDocStore(path.join(userSecurity, 'audit', 'index')),
+    retentionDays: async () => (await readEffectiveApprovalSettings(userDocs)).auditRetentionDays,
   });
   // 宿主启动即触发一次过期 UTC 分片清理；查询与导出前仍会再次执行。
   void audit.cleanupExpired().catch(() => undefined);

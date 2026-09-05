@@ -209,10 +209,16 @@ describe('工作区可写档：写按可写根判，读照样不设防', () => {
   it('工作区内指向外部的软链写不出去——解析顺序没有跟着边界一起松掉', async () => {
     const outside = path.join(userDir, 'linked.txt');
     fs.writeFileSync(outside, '原样\n');
-    fs.symlinkSync(outside, path.join(fixture.root, 'alias.txt'));
+    const windows = process.platform === 'win32';
+    const alias = windows ? path.join('alias', 'linked.txt') : 'alias.txt';
+    fs.symlinkSync(
+      windows ? userDir : outside,
+      path.join(fixture.root, windows ? 'alias' : 'alias.txt'),
+      windows ? 'junction' : 'file',
+    );
 
     const result = await createWriteTool().execute(
-      { path: 'alias.txt', contents: '穿出去了' },
+      { path: alias, contents: '穿出去了' },
       withMode('workspace-write'),
     );
 

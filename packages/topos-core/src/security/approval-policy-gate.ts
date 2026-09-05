@@ -225,7 +225,7 @@ export async function prepareApprovalPolicy(
     unattended: loaded.unattended ?? !hasPermissionChannel,
     hardBlocked: violation === undefined ? false : isKernelEnforced(violation),
     taskPreapproved: loaded.taskPreapproved ?? runtime.isTaskPreapproved?.(violation) ?? false,
-    boundaryRequired: violation !== undefined,
+    boundaryRequired: violation !== undefined || subject.requiresApproval === true,
   });
   return {
     ...decision,

@@ -4,18 +4,45 @@ import { resolveFromWorkspace } from '../scope/paths.js';
 import { approvalCommandDigest } from '../security/approval-policy-gate.js';
 
 import { runtimeScopeField } from './fs-scope.js';
-import { stringField, type ShellDialect, type ToolSecurityDeclaration } from './types.js';
+import { guardWritePath, type PathGuardOutcome } from './guard.js';
+import type { ApprovalMatcher } from '../protocol/requests.js';
+import {
+  stringField,
+  type ShellDialect,
+  type ToolContext,
+  type ToolSecurityDeclaration,
+} from './types.js';
+
+export function requiresSandboxWriteApproval(
+  target: ApprovalMatcher | undefined,
+  context: ToolContext | undefined,
+): boolean {
+  return (
+    context !== undefined &&
+    target?.kind === 'path' &&
+    target.access === 'write' &&
+    guardWritePath(context, target.root).kind === 'rejected'
+  );
+}
 
 export function fileSecurity(
   effect: 'read' | 'write',
   access: 'read' | 'write',
+  runtimeTarget?: (requested: string, context: ToolContext) => PathGuardOutcome,
 ): ToolSecurityDeclaration {
   return {
     effect,
     target(input, context) {
       const requested = stringField(input, 'path');
-      if (requested === undefined || runtimeScopeField(input) !== 'workspace') {
+      const scope = runtimeScopeField(input);
+      if (requested === undefined || scope === null) {
         return undefined;
+      }
+      if (scope === 'runtime') {
+        const guarded = runtimeTarget?.(requested, context);
+        return guarded?.kind === 'ok'
+          ? { kind: 'path', root: path.dirname(guarded.path), access }
+          : undefined;
       }
       const resolved = resolveFromWorkspace(
         context.policy.workspaceRoot,

@@ -52,6 +52,63 @@ const PATH_VIOLATION: BoundaryViolation = {
 };
 
 describe('loop/pipeline 并行执行', () => {
+  it.each(['read-only', 'workspace-write'] as const)(
+    '标准审批下 %s 越界写入必须先询问，拒绝后不能创建文件',
+    async (mode) => {
+      fixture = await makeLoopFixture([]);
+      let asked = 0;
+      const gate = createApprovalGate({
+        policy: {
+          load: async () => ({ mode: 'standard', modeSource: 'user-default', rules: [] }),
+        },
+        permission: async () => {
+          asked += 1;
+          return { type: 'permission', decision: 'rejected' };
+        },
+      });
+      const target = path.join(path.dirname(fixture.toolContext.policy.workspaceRoot), 'new.txt');
+      const outcomes = await dispatchToolCalls(
+        [{ callId: 'readonly', name: 'Write', input: { path: target, contents: 'x' } }],
+        {
+          runId: 'r',
+          tools: [createWriteTool()],
+          gate,
+          context: {
+            ...fixture.toolContext,
+            policy: { ...fixture.toolContext.policy, mode },
+          },
+        },
+      );
+      expect(asked).toBe(1);
+      expect(outcomes[0]?.status).toBe('rejected');
+      expect(fs.existsSync(target)).toBe(false);
+    },
+  );
+
+  it('运行时显式可写目录使用真实目标审批，合法写入不会误报目标变化', async () => {
+    fixture = await makeLoopFixture([]);
+    const agentHome = path.join(fixture.toolContext.policy.workspaceRoot, '.runtime');
+    const root = path.join(agentHome, 'desktop', 'themes');
+    fs.mkdirSync(root, { recursive: true });
+    const tool = createWriteTool({ runtimeWrite: { agentHome, roots: [root] } });
+    const gate = createApprovalGate({
+      policy: { load: async () => ({ mode: 'autonomous', modeSource: 'user-default', rules: [] }) },
+    });
+    const outcomes = await dispatchToolCalls(
+      [
+        {
+          callId: 'runtime',
+          name: 'Write',
+          input: { scope: 'runtime', path: 'test.json', contents: '{}' },
+        },
+      ],
+      { runId: 'r', tools: [tool], context: fixture.toolContext, gate },
+    );
+    expect(outcomes[0]?.result.ok).toBe(true);
+    expect(outcomes[0]?.approval?.grantedMatcher).toEqual({ kind: 'path', root, access: 'write' });
+    expect(fs.readFileSync(path.join(root, 'test.json'), 'utf8')).toBe('{}');
+  });
+
   it('一次响应里的多个调用并发执行', async () => {
     fixture = await makeLoopFixture([]);
     const trace: string[] = [];

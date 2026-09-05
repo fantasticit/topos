@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { ApprovalRule } from '@topos/core';
 import { dispatchControl } from '@/control.js';
@@ -17,6 +17,53 @@ const USER_DENY: ApprovalRule = {
 };
 
 describe('中央安全治理存储', () => {
+  it('规则变更的审计失败时新授权不能留在存储中', async () => {
+    await withHost(async (host) => {
+      const failure = vi
+        .spyOn(host.security.audit, 'append')
+        .mockRejectedValueOnce(new Error('审计失败'));
+      await expect(host.security.saveRule({ ...USER_DENY, effect: 'allow' })).rejects.toThrow();
+      failure.mockRestore();
+      expect(await host.security.rules()).toEqual([]);
+    });
+  });
+
+  it('撤销迁移的 MCP 授权后重复迁移不能使其复活', async () => {
+    await withHost(async (host) => {
+      const rule: ApprovalRule = {
+        ...USER_DENY,
+        id: 'legacy-mcp-revoked',
+        scope: 'workspace',
+        effect: 'allow',
+        matcher: {
+          kind: 'external-tool',
+          provider: 'mcp',
+          service: 'local',
+          configDigest: 'a'.repeat(64),
+        },
+      };
+      await host.security.migrateLegacyMcpApprovals('workspace-a', [rule]);
+      await host.security.deleteRule(rule.id, 'workspace', 'workspace-a');
+      await host.security.migrateLegacyMcpApprovals('workspace-a', [rule]);
+      expect(await host.security.rules('workspace-a')).toEqual([]);
+    });
+  });
+
+  it('中央审计的实际清理周期读取用户设置', async () => {
+    await withHost(async (host) => {
+      await host.security.writeSettings(undefined, 'user', { auditRetentionDays: 120 });
+      await host.security.audit.append({
+        id: 'retained-100-days',
+        at: Date.now() - 100 * 86_400_000,
+        type: 'approval.requested',
+        actionSummary: '保留周期测试',
+      });
+      expect(
+        (await host.security.audit.query()).items.some((event) => event.id === 'retained-100-days'),
+      ).toBe(true);
+    });
+  });
+
   it('缺省标准模式来自用户级，工作区只覆盖模式且规则逐条保存', async () => {
     await withHost(async (host) => {
       await host.security.saveRule(USER_DENY);

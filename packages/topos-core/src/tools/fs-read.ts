@@ -149,7 +149,9 @@ export function createReadTool(options: ReadToolOptions = {}): Tool {
       'scope=runtime 则只读地读运行时自己记下的东西（会话日志等），那片目录写不得。',
     inputSchema: SCHEMA,
     name: 'Read',
-    security: fileSecurity('read', 'read'),
+    security: fileSecurity('read', 'read', (requested, context) =>
+      guardReadablePath(readableRoots, requested, context.resolver),
+    ),
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const scope = runtimeScopeField(input);
       if (scope === null) {

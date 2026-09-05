@@ -54,7 +54,9 @@ export function createWriteTool(options: FsWriteOptions = {}): Tool {
       'scope=runtime 则写运行时开放出来的那几个目录（如主题），运行时必需的文件改不得。',
     inputSchema: SCHEMA,
     name: 'Write',
-    security: fileSecurity('write', 'write'),
+    security: fileSecurity('write', 'write', (requested, context) =>
+      guardRuntimeWritePath(runtime, requested, context.resolver),
+    ),
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       // **模式闸排在所有路径判定之前**：只读是这次运行的属性，与路径无关，
       // 先答它，模型才不会以为换个路径或换个 scope 就成（见 `guardWriteMode`）。

@@ -21,9 +21,11 @@ import type { ToolKind } from '../protocol/events.js';
 import type { EventBus } from '../registry/events.js';
 import { applyPreapproval } from '../security/approval.js';
 import { matchesApprovalTarget } from '../security/approval-policy.js';
+import { approvalInputDigest } from '../security/approval-policy-gate.js';
 import type { ApprovalGate, ApprovalOutcome } from '../security/types.js';
 import type { ToolCallRecord } from '../session/types.js';
 import { toolFailure, type Tool, type ToolContext, type ToolResult } from '../tools/types.js';
+import { requiresSandboxWriteApproval } from '../tools/security.js';
 
 import { TOOLS_POST_EXECUTE, TOOLS_PRE_EXECUTE, type ToolPreDecision } from './events.js';
 import { classifyToolFailure } from './failure.js';
@@ -244,6 +246,10 @@ async function authorize(
     input: call.input,
     ...(tool.security === undefined ? {} : { effect: tool.security.effect }),
     ...(target === undefined ? {} : { target }),
+    requiresApproval:
+      requiresSandboxWriteApproval(target, options.context) ||
+      (options.context?.policy.mode === 'read-only' &&
+        (tool.security?.effect === 'write' || tool.security?.effect === 'destructive')),
   });
   return applyPreapproval(outcome, gate.preapproval);
 }
@@ -294,7 +300,11 @@ async function attempt(
       approval?.grantedMatcher === undefined
         ? context
         : { ...context, callApproval: approval.grantedMatcher };
-    const currentTarget = tool.security?.target?.(input, callContext);
+    const currentTarget = tool.security?.target?.(input, callContext) ?? {
+      kind: 'exact-call' as const,
+      toolId: call.name,
+      inputHash: approvalInputDigest(input),
+    };
     if (
       approval?.grantedMatcher !== undefined &&
       tool.security?.target !== undefined &&
