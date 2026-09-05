@@ -104,6 +104,10 @@ git push -u origin "$(git branch --show-current)"
 
 然后创建 PR，base 为中心仓的 main 分支。
 
+涉及界面的 PR 必须按 `ux-design-workflow.md` 在描述中内嵌 UX 初稿并链接对应 spec；
+使用 `.github/pull_request_template.md` 记录设计版本、实现前归档和实现对照情况。
+独立 reviewer 同时核查这项前置要求，存量补录必须明确标注，不能倒填为事前设计。
+
 ### 4. 推送前强制 review（AI 硬门禁）
 
 **推送前必须先用独立 review 子代理审查本次改动**，这是机器门禁而非自觉约定：

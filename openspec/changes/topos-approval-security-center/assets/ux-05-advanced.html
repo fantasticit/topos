@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-05 高级设置初稿</title>
+  </head>
+  <body>
+    <main class="board">
+      <div class="kicker">TOPOS / UX-05 / v0.1 · 补录初稿 · 2026-09-05</div>
+      <h1>高风险授权与审计数据管理</h1>
+      <p class="subtitle">静态设计稿 · 待评审 · 高风险开关默认关闭，清理与原文导出须单独确认</p>
+      <div class="split">
+        <section class="dialog">
+          <div class="row between">
+            <h2>安全中心</h2>
+            <span>×</span>
+          </div>
+          <div class="tabs">
+            <span class="tab">概览</span><span class="tab">审批规则</span
+            ><span class="tab">审计日志</span><span class="tab active">高级设置</span>
+          </div>
+          <div class="card">
+            <div class="row between">
+              <h3>允许高风险长期授权</h3>
+              <span class="switch">关闭 · 用户级</span>
+            </div>
+            <p>
+              开启并确认后，可创建固定根目录与最大数量的批量删除规则，以及有上限的配额越界规则。
+            </p>
+            <div class="notice danger">
+              <strong>开关不会解除强制保护</strong>
+              <p class="meta">
+                关键数据、根目录、Shell 通配、任意网络主机、无限配额仍不能长期放行。
+              </p>
+            </div>
+          </div>
+          <div class="card">
+            <h3>审计保留周期 · 90 天</h3>
+            <p>
+              在宿主启动、查询与导出前清理过期的 UTC
+              日期分片。完整原始入参仅保存在当前用户的中央审计区。
+            </p>
+            <p class="meta">不上传云端，不同步到其他设备。</p>
+          </div>
+          <div class="card">
+            <h3>导出审计记录</h3>
+            <div class="row">
+              <span class="button">导出 CSV 摘要</span><span class="button">导出 JSONL 原文</span>
+            </div>
+            <p class="meta">
+              CSV 仅含结构化摘要。JSONL 包含完整原始入参，导出前提示敏感内容风险并确认。
+            </p>
+          </div>
+          <div class="card">
+            <h3>清理中央详细记录</h3>
+            <p>按完整 UTC 自然日选择；提交前预览日期范围和记录数。</p>
+            <div class="filters">
+              <div class="filter">
+                <div class="label">起始日期（UTC）</div>
+                <span class="button">2026-08-01　⌄</span>
+              </div>
+              <div class="filter">
+                <div class="label">结束日期（UTC，含当天）</div>
+                <span class="button">2026-08-31　⌄</span>
+              </div>
+            </div>
+            <div class="row between">
+              <span class="meta">31 个完整自然日 · 248 条（示意）</span
+              ><span class="button danger">预览清理范围</span>
+            </div>
+            <p class="meta">当日尚未结束的分片不可清理；查询失败时不允许提交。</p>
+          </div>
+        </section>
+        <aside>
+          <div class="dialog">
+            <span class="step">UX-05A / 清理确认</span>
+            <h2 style="margin: 12px 0">永久删除详细审计？</h2>
+            <div class="notice danger"><strong>此操作无法撤销</strong></div>
+            <p>UTC：2026-08-01 至 2026-08-31<br />31 个完整自然日 · 248 条记录</p>
+            <div class="line"></div>
+            <p><strong>删除后不再保留</strong><br />中央详细记录与完整原始入参</p>
+            <p><strong>继续保留</strong><br />会话中的非敏感审批摘要及事实链</p>
+            <p class="meta">数量变化时刷新预览并重新确认。清理操作本身进入审计。</p>
+            <div class="buttons">
+              <span class="button focused">取消</span
+              ><span class="button danger">永久删除 248 条</span>
+            </div>
+          </div>
+          <div class="card" style="margin-top: 20px">
+            <span class="step">UX-05B / 其他风险确认</span>
+            <h3 style="margin-top: 12px">每次只确认一个明确动作</h3>
+            <p>开启高风险授权：展示可增加的规则类型及仍不可授权的边界。</p>
+            <p>导出 JSONL：提示包含敏感原文，确认后开始导出；CSV 摘要不包含原文。</p>
+            <p class="meta">
+              提交中防止重复操作；失败时显示原因和可执行的恢复动作，不提前切换为成功状态。
+            </p>
+          </div>
+        </aside>
+      </div>
+      <p class="footer">
+        UX-05 · 危险动作初始焦点在取消；关闭、Esc
+        与取消均不提交。日期与条数是虚构的预览示例，不读取或删除实际数据。
+      </p>
+    </main>
+  </body>
+</html>

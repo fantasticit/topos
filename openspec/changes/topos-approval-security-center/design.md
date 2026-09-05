@@ -72,6 +72,41 @@
 
 ## 六、安全中心
 
+### UX v0.1：补录初稿（2026-09-05，待评审）
+
+本稿根据本 change 的审批方案补录，代码基线为 `11355a2570e28f8ffaade6921cf5659ac2912734`。
+功能实现早于本稿；**这不是实现前已确认的设计，也不是当前应用截图或验收通过证据**。
+本次仅交付静态设计图片、交互规格和项目规则，不调整已有界面代码。
+图中路径、时间、计数、审计与任务标识均为虚构示例，不读取用户实际安全数据。
+
+![UX-02 安全中心概览：显示审批模式与来源、完全访问提示及规则与插件摘要](assets/ux-02-overview.png)
+
+| 屏幕              | 内容                                                | 图片与可编辑源                                                         |
+| ----------------- | --------------------------------------------------- | ---------------------------------------------------------------------- |
+| UX-01             | 审批目标、五项决策与取消；文件／Shell／外部服务范围 | [图片](assets/ux-01-approval.png) · [HTML](assets/ux-01-approval.html) |
+| UX-02             | 安全中心概览与设置导航                              | [图片](assets/ux-02-overview.png) · [HTML](assets/ux-02-overview.html) |
+| UX-03 / 03A / 03B | 规则筛选、范围与命中信息、提升确认、编辑约定        | [图片](assets/ux-03-rules.png) · [HTML](assets/ux-03-rules.html)       |
+| UX-04 / 04A       | 审计筛选分页、结果区分与详情抽屉                    | [图片](assets/ux-04-audit.png) · [HTML](assets/ux-04-audit.html)       |
+| UX-05 / 05A / 05B | 高风险开关、保留、导出、整日清理及确认              | [图片](assets/ux-05-advanced.png) · [HTML](assets/ux-05-advanced.html) |
+| UX-06             | 审批弹窗的暗色／390px 窄窗口变体                    | [图片](assets/ux-06-narrow-dark.png) · 复用 UX-01 源                   |
+
+界面入口、动作和状态的行为约定见 [UX 实现与验收场景](specs/approval-security/spec.md#ux-v01-补录初稿与行为约定)。
+HTML 是静态画板，按钮不执行动作；[共用样式](assets/ux-draft.css) 引用应用现有 `tokens.css`，
+不建立新的产品色板。审批图标沿用 Lucide Shield 的线性语义；正式实现继续使用项目 Lucide 组件。
+
+复现导出：在仓库内运行
+`node openspec/changes/topos-approval-security-center/assets/render-ux.mjs <已安装的-playwright-模块路径> [浏览器可执行文件路径]`。
+脚本只启动独立无头浏览器读取静态文件，导出五张亮色画板和一张暗色窄窗口图，退出时关闭浏览器；
+不启动应用宿主、不自动安装依赖、不连接模型。更新产品 token 或画板源后须重新导出并检查图片。
+
+**当前对照边界**：稿中的五项单选决策加独立确认、可见的新建结构化规则入口、模式选择卡片、
+审计列表列布局及清理预览布局是拟议交互，不能据本图断言现有组件已逐项实现。
+后续实施须逐项核对 `ComposerAnswer`、`SecurityOverviewPane`、`SecurityRulesPane`、
+`SecurityAuditPane`、`SecurityAdvancedPane` 与本 spec 的差异，再先更新设计、后修改代码。
+设置侧栏只保留现有 Topos 页面，不照搬参考图中本产品没有的设置项。
+
+### 安全中心约束
+
 设置窗口采用固定宽布局，安全中心含四页：
 
 - 概览：模式及来源、沙箱状态、完全访问风险、规则计数、服务授权、插件信任与最近阻止；
