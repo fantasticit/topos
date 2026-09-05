@@ -144,6 +144,7 @@ export const TARGETED_TEST_ENTRIES = [
   ['packages/topos-app/src/use-security.ts', ['test/use-security.test.tsx']],
   ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
+  ['tools/affected-test-targets.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],
   ['tools/affected-tests.mjs', ['affected-tests.test.ts']],
   ['tools/native-windows-test-plan.mjs', ['affected-tests.test.ts']],
