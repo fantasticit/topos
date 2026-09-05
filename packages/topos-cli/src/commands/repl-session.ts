@@ -37,7 +37,12 @@ import type { SlashCompositionRequest } from '../repl/commands.js';
 import type { ReplLedger, ReplSession, ReplSessionOptions, TurnSpec } from '../repl/types.js';
 
 import type { EnvTable } from './config.js';
-import { loadSettings, resolveHome, type ResolvedSettings } from './settings.js';
+import {
+  assertModelSettings,
+  loadSettings,
+  resolveHome,
+  type ResolvedSettings,
+} from './settings.js';
 import type { RunConnection } from './run.js';
 import {
   bootCliKernelPlugins,
@@ -289,6 +294,7 @@ export async function openReplSession(
 ): Promise<ReplSessionWithPluginCommands> {
   const env: EnvTable = deps.env;
   const config = await loadSettings(env, { homedir: deps.homedir });
+  assertModelSettings(config);
   const now = deps.now ?? Date.now;
   const transport =
     deps.modelTransport ??

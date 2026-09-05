@@ -21,6 +21,7 @@ export default defineConfig({
       '@topos/connector-weixin': path.resolve(__dirname, '../topos-connector-weixin/src/index.ts'),
       '@topos/connector-wecom': path.resolve(__dirname, '../topos-connector-wecom/src/index.ts'),
 
+      '@topos/core/thinking': path.resolve(__dirname, '../topos-core/src/model/thinking.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       /*
        * 守卫**刻意不从根入口 `.` 转出**，理由与折叠器那条一字不差：`src/index.ts`

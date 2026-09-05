@@ -19,6 +19,41 @@ function resultOf(response: JsonRpcResponse) {
 }
 
 describe('session.context-usage', () => {
+  it('依据最近运行的实际参数计入或排除历史思考内容', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      const log = openSessionLog({ store: workspace.events, sessionId: 's1' });
+      await log.append([
+        { type: 'user.message', text: '分析' },
+        { type: 'assistant.message', text: '答复', reasoning: 'x'.repeat(120_000) },
+      ]);
+      const usages: number[] = [];
+      for (const enabled of [true, false]) {
+        await log.append([
+          {
+            type: 'run.model',
+            runId: String(enabled),
+            model: 'demo',
+            thinking: { toggle: { parameter: 'thinking.type', enabled } },
+          },
+        ]);
+        usages.push(
+          resultOf(
+            await dispatchControl(host, {
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'session.context-usage',
+              params: { workspaceId: 'w1', sessionId: 's1' },
+            }),
+          ).estimatedTokens,
+        );
+      }
+      expect(usages[0]).toBeGreaterThan(30_000);
+      expect(usages[1]).toBeLessThan(30);
+    });
+  });
+
   it('从模型实际可见历史与工具定义折出当前上下文明细', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);

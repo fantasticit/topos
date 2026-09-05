@@ -73,6 +73,8 @@ function baseConfig(transport: ModelTransport) {
     modelName: 'test-model',
     deploymentMode: 'workspace-write' as const,
     requiredEnforcement: 'full' as const,
+    // 此夹具使用假进程执行器，固定命令方言，避免依赖运行测试的操作系统。
+    shellDialect: 'bash' as const,
     transport,
     systemPrompt: false as const,
   };
@@ -99,6 +101,32 @@ describe('子代理驱动：上下文防火墙', () => {
 });
 
 describe('子代理驱动：专家决定边界', () => {
+  it.each(['test-model', 'other-model'])('思考参数只传给同一模型：%s', async (modelName) => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const requests: TransportRequest[] = [];
+    const transport: ModelTransport = {
+      id: 'thinking-inheritance',
+      async *stream(request): AsyncIterable<ModelStreamChunk> {
+        requests.push(request);
+        yield { type: 'text_delta', text: '完成' };
+        yield { type: 'stop', reason: 'end_turn' };
+        yield { type: 'usage', usage: USAGE };
+      },
+    };
+    const thinking = { effort: 'ultra' };
+    const start = createChildSessionStarter(
+      fixture.run,
+      { ...baseConfig(transport), thinking },
+      {
+        modelOf: () => modelName,
+      },
+    );
+    await start(SPEC, READ_ONLY_EXPERT).done;
+    expect(requests.map((request) => [request.model, request.thinking])).toEqual([
+      [modelName, modelName === 'test-model' ? thinking : undefined],
+    ]);
+  });
+
   it('只读专家在**可写的父运行**里仍然只读——模式不跟着父代理走', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     // 父配置是 workspace-write，这正是这条断言的意义所在：跟着父代理走的话，

@@ -169,6 +169,7 @@ export interface ComposerPayload {
    * 改全局会让用户开着的另一个会话在下一轮悄悄换掉模型。
    */
   readonly modelProfileId?: string | undefined;
+  readonly thinkingValue?: string | undefined;
 }
 
 /**

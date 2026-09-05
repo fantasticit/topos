@@ -78,6 +78,8 @@ export const AUTO_COMPACT_FAILED_CODE = 'topos.context.auto-compact-failed';
 export const AUTO_COMPACT_NOTHING_CODE = 'topos.context.auto-compact-nothing-to-mask';
 
 export interface AutoCompactionOptions {
+  readonly includeReasoning?: boolean | undefined;
+  readonly thinking?: import('@topos/core/thinking').ThinkingRequest | undefined;
   readonly bus: EventBus;
   readonly log: SessionLog;
   readonly llm: ModelClient;
@@ -260,7 +262,7 @@ export function attachAutoCompaction(options: AutoCompactionOptions): Disposer {
   const { threshold, keepRecent, keepTokens } = validate(options);
   const trigger = Math.ceil(threshold * options.limitTokens);
   const estimate = (messages: readonly Parameters<typeof estimateContextTokens>[0][number][]) =>
-    estimateContextTokens(messages).estimatedTokens;
+    estimateContextTokens(messages, options.includeReasoning).estimatedTokens;
 
   return options.bus.use(AGENT_PRE_STEP, async (payload, next) => {
     try {
@@ -316,6 +318,7 @@ export function attachAutoCompaction(options: AutoCompactionOptions): Disposer {
         log: options.log,
         llm: options.llm,
         model: options.model,
+        thinking: options.thinking,
         lifecycleId: options.lifecycleId,
         candidateSeq,
         ...(options.audience === undefined ? {} : { audience: options.audience }),

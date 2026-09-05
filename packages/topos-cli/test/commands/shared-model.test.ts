@@ -19,7 +19,7 @@ import { runCli } from '@/cli.js';
 import { ENV_KEYS } from '@/commands/config.js';
 import { createInProcessConnector } from '@/commands/connect.js';
 import { openProcess } from '@/commands/runtime.js';
-import { resolveSettings, CLI_CONFIG_DOC_KEY } from '@/commands/settings.js';
+import { resolveSettings, CLI_CONFIG_DOC_KEY, assertModelSettings } from '@/commands/settings.js';
 
 import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
@@ -39,7 +39,11 @@ function home(): TempHome {
 /** 往共用档案里写一个档案并选中它——这正是桌面端配完之后盘上的样子。 */
 async function plantSharedProfile(
   temp: TempHome,
-  overrides: { readonly currentId?: string | null; readonly auth?: 'bearer' | 'none' } = {},
+  overrides: {
+    readonly currentId?: string | null;
+    readonly auth?: 'bearer' | 'none';
+    readonly thinking?: unknown;
+  } = {},
 ): Promise<void> {
   const env = { [ENV_KEYS.home]: temp.home };
   const runtime = openProcess({ home: temp.home, env });
@@ -71,6 +75,7 @@ async function plantSharedProfile(
             maxOutputTokens: 4096,
           },
           fillUsage: [],
+          ...(overrides.thinking === undefined ? {} : { thinking: overrides.thinking }),
         },
       ],
       channelSecrets: overrides.auth === 'none' ? {} : { c1: 'sk-共用' },
@@ -106,6 +111,29 @@ async function settingsOf(
 }
 
 describe('命令行读共用的模型档案', () => {
+  it('模型默认思考只作用于原端点，临时覆盖端点不继承', async () => {
+    const temp = home();
+    await plantSharedProfile(temp, {
+      thinking: { kind: 'toggle', mapping: 'enable_thinking', defaultValue: 'enabled' },
+    });
+    expect((await settingsOf(temp)).chatModelDefaults.thinking).toEqual({
+      toggle: { parameter: 'enable_thinking', enabled: true },
+    });
+    const changed = await settingsOf(temp, { [ENV_KEYS.baseUrl]: 'http://127.0.0.1:9090' });
+    expect(changed.chatModelDefaults.thinking).toBeUndefined();
+    expect(changed.chatModelDefaults.temperature).toBe(0.2);
+  });
+
+  it('损坏配置可被诊断读取，但实际运行必须拒绝', async () => {
+    const temp = home();
+    await plantSharedProfile(temp, {
+      thinking: { kind: 'toggle', mapping: 'enable_thinking', defaultValue: '' },
+    });
+    const settings = await settingsOf(temp);
+    expect(settings.modelConfigurationError).toBeTypeOf('string');
+    expect(() => assertModelSettings(settings)).toThrow();
+    expect(settings.warnings).toContain(settings.modelConfigurationError);
+  });
   it('桌面端配好的模型，命令行直接就能用', async () => {
     const temp = home();
     await plantSharedProfile(temp);

@@ -48,6 +48,7 @@ export function settingsPanelPropsOf(
   const port = shell.diagnostics;
   return {
     scheme: state.scheme,
+    initialPane: state.settingsPane ?? 'appearance',
     font: state.font,
     typeSize: state.typeSize,
     skin: state.skin,

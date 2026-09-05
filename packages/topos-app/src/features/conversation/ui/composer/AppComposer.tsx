@@ -196,6 +196,8 @@ function workspaceFilesProps(hint: WorkspaceFilesHint | undefined): {
 }
 
 export function AppComposer(props: {
+  thinkingControl?: import('react').ReactNode;
+  thinkingValue?: string | undefined;
   workspaceId: string;
   sandboxMode: ComposerState['sandboxMode'];
   placement: 'launchpad' | 'transcript' | 'hidden';
@@ -634,6 +636,7 @@ export function AppComposer(props: {
               sandboxMode: props.sandboxMode,
               text: submission.text,
               ...modelChoice(props.currentModelId),
+              ...(props.thinkingValue === undefined ? {} : { thinkingValue: props.thinkingValue }),
             }),
           );
           editorRef.current?.clear();
@@ -741,6 +744,7 @@ export function AppComposer(props: {
                     props.dispatch({ type: 'open-settings' });
                   }}
                 />
+                {props.thinkingControl}
                 <SendButton
                   /*
                    * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
@@ -778,6 +782,7 @@ export function AppComposer(props: {
 }
 
 function AnsweringComposer(props: {
+  thinkingControl?: import('react').ReactNode;
   workspaceId: string;
   sandboxMode: ComposerState['sandboxMode'];
   placement: 'launchpad' | 'transcript';
@@ -844,6 +849,7 @@ function AnsweringComposer(props: {
                  * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——
                  * 那次运行真的还挂着，只有中断收得了场。
                  */}
+                {props.thinkingControl}
                 {props.busy ? (
                   <SendButton busy onStop={props.onStop} onSend={() => undefined} />
                 ) : null}
@@ -883,6 +889,7 @@ function answering(
     composerSendShortcut: ComposerSendShortcut;
     models?: readonly ListedModel[];
     currentModelId?: string | null;
+    thinkingControl?: import('react').ReactNode;
     busy?: boolean;
     onStop?: () => void;
     onAnswer?: (payload: RequestAnswer) => void;
@@ -903,6 +910,7 @@ function answering(
       dispatch={props.dispatch}
       models={props.models ?? []}
       currentModelId={props.currentModelId ?? null}
+      thinkingControl={props.thinkingControl}
       composerSendShortcut={props.composerSendShortcut}
       pending={pending}
       busy={props.busy === true}

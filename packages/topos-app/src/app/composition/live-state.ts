@@ -174,6 +174,7 @@ export interface LiveState {
   readonly lastUserText: string;
   /** 上一次提交点名的模型档案。接管之后的重发要用同一个，见 `app-flows` 的注释。 */
   readonly lastUserModelProfileId: string;
+  readonly lastUserThinkingValue?: string | undefined;
   readonly lastError: string;
 }
 
@@ -245,6 +246,7 @@ export type LiveAction =
        */
       /** 本次点名的模型档案。接管之后的重发要用同一个。 */
       readonly modelProfileId?: string | undefined;
+      readonly thinkingValue?: string | undefined;
     };
 
 export function emptyLive(): LiveState {
@@ -340,6 +342,7 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
       ...rememberUserPreview(state, action.sessionId, action.text),
       lastUserText: action.text,
       lastUserModelProfileId: action.modelProfileId ?? '',
+      lastUserThinkingValue: action.thinkingValue,
     };
   }
   if (action.type === 'answered') {

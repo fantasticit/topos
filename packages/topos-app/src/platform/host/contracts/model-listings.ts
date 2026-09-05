@@ -1,4 +1,6 @@
 export interface ListedModel {
+  readonly thinking?: import('@topos/core/thinking').ThinkingConfig | undefined;
+  readonly thinkingInvalid?: boolean | undefined;
   readonly id: string;
   readonly channelId: string;
   readonly displayName: string;

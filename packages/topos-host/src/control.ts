@@ -467,6 +467,9 @@ function submitFrom(host: ToposHost, params: Record<string, unknown>): Promise<u
     sandboxOf(params),
     // 会话级的模型选择：界面上那个下拉挑的是这一段对话用它，不改全局默认。
     optionalString(params, 'modelProfileId'),
+    undefined,
+    undefined,
+    optionalString(params, 'thinkingValue'),
   );
 }
 

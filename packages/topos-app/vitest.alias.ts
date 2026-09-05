@@ -20,6 +20,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
  */
 export const TEST_ALIAS: Readonly<Record<string, string>> = {
   '@topos/plugin-wiki/browser': path.resolve(here, '../topos-plugin-wiki/src/browser.ts'),
+  '@topos/core/thinking': path.resolve(here, '../topos-core/src/model/thinking.ts'),
   '@topos/core/protocol': path.resolve(here, '../topos-core/src/protocol/index.ts'),
   /*
    * 折叠器**刻意不从根入口 `.` 转出**（core 的 `src/index.ts` 已经顶到 `max-lines`

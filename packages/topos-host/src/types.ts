@@ -87,6 +87,7 @@ export interface QueuedInput {
   /** 宿主内部续接标记；控制面不接受此字段。 */
   readonly mcpSetupComplete?: boolean;
   readonly inputId?: string | undefined;
+  readonly thinkingSnapshot?: import('./thinking-snapshot.js').ThinkingSnapshot;
   /**
    * 这一项自己的身份。**改序、撤单项、插队全都按它定位，不按下标**——出队随时可能
    * 发生（`claimQueued` 与 `requeueFront` 各有一次），下标会指错人。
@@ -267,6 +268,7 @@ export type { ModelProfileDoc as ModelDoc } from '@topos/core';
 export interface RunSubmit {
   readonly mcpSetupComplete?: boolean;
   readonly inputId?: string | undefined;
+  readonly thinkingSnapshot?: import('./thinking-snapshot.js').ThinkingSnapshot;
   readonly sessionId: string;
   readonly text: string;
   /** 用户提交这一轮的时刻；排队等待不会改写它。 */

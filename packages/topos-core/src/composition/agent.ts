@@ -141,6 +141,7 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly maxOutputTokens?: number | undefined;
   readonly temperature?: number | undefined;
   readonly topP?: number | undefined;
+  readonly thinking?: import('../protocol/thinking.js').ThinkingRequest | undefined;
   readonly invariant?: InvariantOptions | undefined;
   readonly kindOf?: ToolKindResolver | undefined;
   readonly now?: (() => number) | undefined;
@@ -308,6 +309,7 @@ async function recordRunModel(run: RunContext, config: AgentConfig): Promise<voi
       runId: run.runId,
       model: config.modelName,
       ...(config.modelProfileId === undefined ? {} : { profileId: config.modelProfileId }),
+      ...(config.thinking === undefined ? {} : { thinking: config.thinking }),
     },
   ]);
 }
@@ -497,6 +499,7 @@ function runLoop(
     ...(config.maxOutputTokens === undefined ? {} : { maxOutputTokens: config.maxOutputTokens }),
     ...(config.temperature === undefined ? {} : { temperature: config.temperature }),
     ...(config.topP === undefined ? {} : { topP: config.topP }),
+    ...(config.thinking === undefined ? {} : { thinking: config.thinking }),
     ...(config.invariant === undefined ? {} : { invariant: config.invariant }),
     ...(config.kindOf === undefined ? {} : { kindOf: config.kindOf }),
     ...(config.now === undefined ? {} : { now: config.now }),

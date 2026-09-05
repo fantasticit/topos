@@ -371,7 +371,8 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    只抬次版本。
  */
 // v1.26：输入请求可携带不含凭据的外部服务配置需求。
-export const PROTOCOL_MINOR_VERSION = 26;
+// v1.27：run.model 记录思考参数，assistant.message 可选保留用于续轮的思考内容。
+export const PROTOCOL_MINOR_VERSION = 27;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

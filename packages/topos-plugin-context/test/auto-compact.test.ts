@@ -86,6 +86,40 @@ async function runRequest(registry: ReturnType<typeof createRegistry>): Promise<
 }
 
 describe('自动压缩：越阈就在发请求之前压一段', () => {
+  it.each([false, true])('只在实际回传思考时计入压缩阈值：%s', async (includeReasoning) => {
+    session = await openTempSession();
+    await session.log.append([
+      { type: 'user.message', text: '问题' },
+      { type: 'assistant.message', text: '答复', reasoning: 'x'.repeat(120_000), toolCalls: [] },
+      { type: 'user.message', text: '继续' },
+    ]);
+    const registry = createRegistry();
+    const llm = createFakeModelClient();
+    const thinking = { toggle: { parameter: 'thinking.type' as const, enabled: false } };
+    attachAutoCompaction({
+      bus: registry.events,
+      log: session.log,
+      llm,
+      model: 'summarizer',
+      lifecycleId: 'life-1',
+      limitTokens: 1000,
+      keepRecentEvents: 1,
+      includeReasoning,
+      thinking,
+    });
+    expect(await runPreStep(registry)).toBe('proceed');
+    expect(llm.calls).toHaveLength(includeReasoning ? 1 : 0);
+    if (includeReasoning) {
+      expect(llm.calls[0]?.request.thinking).toEqual(thinking);
+    } else {
+      expect((await session.log.records()).map((record) => record.value.type)).toEqual([
+        'user.message',
+        'assistant.message',
+        'user.message',
+      ]);
+    }
+  });
+
   it('触发估算包含当前运行可见的记忆槽', async () => {
     session = await openTempSession();
     await session.log.append([

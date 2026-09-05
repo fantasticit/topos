@@ -111,7 +111,10 @@ interface Accumulator {
   unsizedBlobs: number;
 }
 
-function addBlock(block: ModelContentBlock, acc: Accumulator): void {
+function addBlock(
+  block: Exclude<ModelContentBlock, { kind: 'reasoning' }>,
+  acc: Accumulator,
+): void {
   switch (block.kind) {
     case 'text':
       acc.tokens += textTokens(block.text);
@@ -137,12 +140,21 @@ function addBlock(block: ModelContentBlock, acc: Accumulator): void {
  *
  * 永不抛：它挂在每一步请求之前，任何异常都会把一次本可正常跑完的运行赔进去。
  */
-export function estimateContextTokens(messages: readonly EstimatableMessage[]): TokenEstimate {
+export function estimateContextTokens(
+  messages: readonly EstimatableMessage[],
+  includeReasoning = false,
+): TokenEstimate {
   const acc: Accumulator = { tokens: 0, unsizedBlobs: 0 };
   for (const message of messages) {
     acc.tokens += MESSAGE_OVERHEAD_TOKENS + textTokens(message.role);
     for (const block of message.content) {
-      addBlock(block, acc);
+      if (block.kind === 'reasoning') {
+        if (includeReasoning) {
+          acc.tokens += textTokens(block.text);
+        }
+      } else {
+        addBlock(block, acc);
+      }
     }
   }
   return {

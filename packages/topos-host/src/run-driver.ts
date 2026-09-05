@@ -1,5 +1,6 @@
 import { deferMcpSetup } from './mcp-setup-driver.js';
 import { randomUUID } from 'node:crypto';
+import { thinkingForRun } from './thinking-snapshot.js';
 
 import {
   beginRun,
@@ -626,6 +627,7 @@ function emitRunNotices(
  */
 const startRun: RunDriver = async (host, submit) => {
   const parts = await host.requireModel(submit.modelProfileId);
+  const thinking = thinkingForRun(parts.profile, submit.thinkingSnapshot);
   const session = host.sessions.require(submit.sessionId);
   const workspace = await host.workspaceOf(session.workspaceId);
   const enabledCapabilities = await enabledCapabilitiesOf(host);
@@ -746,6 +748,7 @@ const startRun: RunDriver = async (host, submit) => {
       // 落进会话日志：重放时"当时用的是哪个档案"要答得出来。
       modelProfileId: parts.profile.id,
       ...chatModelDefaultsOf(parts.profile),
+      ...thinking,
       transport,
       deploymentMode: submit.sandboxMode as SandboxMode,
       shell: exec.shell,

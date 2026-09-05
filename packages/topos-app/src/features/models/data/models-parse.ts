@@ -1,8 +1,15 @@
+import { validateThinking } from '@topos/core/thinking';
 import {
   type ListedModel,
   type ListedModelChannel,
 } from '@/platform/host/contracts/model-listings.js';
 import { asRows } from '@/shared/lib/parse-rows.js';
+
+function thinkingConfigOf(raw: unknown) {
+  if (raw === undefined) { return {}; }
+  try { return { thinking: validateThinking(raw) }; }
+  catch { return { thinkingInvalid: true }; }
+}
 
 export function asModelDoc(value: unknown): {
   currentId: string | null;
@@ -30,6 +37,7 @@ export function asModelDoc(value: unknown): {
         inputModalities?: unknown;
         outputModalities?: unknown;
         defaults?: unknown;
+        thinking?: unknown;
         references?: unknown;
         available?: unknown;
         fillUsage?: unknown;
@@ -65,6 +73,7 @@ export function asModelDoc(value: unknown): {
           channelDisplayName:
             typeof item.channelDisplayName === 'string' ? item.channelDisplayName : '',
           remoteModelId: item.remoteModelId,
+          ...thinkingConfigOf(item.thinking),
           purpose,
           inputModalities: modalities(item.inputModalities),
           outputModalities: modalities(item.outputModalities),

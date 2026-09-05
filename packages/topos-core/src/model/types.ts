@@ -351,6 +351,7 @@ export interface ToolSchema {
 }
 
 export interface ModelCallRequest {
+  readonly thinking?: import('../protocol/thinking.js').ThinkingRequest;
   readonly model: string;
   /**
    * 模型历史，**只能来自会话日志的投影**（P1 的 `deriveMessages`）：

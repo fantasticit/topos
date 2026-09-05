@@ -18,7 +18,7 @@ import {
   openProcess,
 } from './runtime.js';
 import { serveRun } from './serve.js';
-import { loadSettings, resolveHome, type BootstrapDeps } from './settings.js';
+import { assertModelSettings, loadSettings, resolveHome, type BootstrapDeps } from './settings.js';
 
 export interface InProcessConnectorDeps {
   /** 覆盖端点传输层。**测试注入的就是它**。 */
@@ -59,6 +59,7 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
     // 先开一次只用来读、随即关掉。传输层必须在 `openProcess` 那一刻就位
     // （模型端点是进程级接缝），所以两步没法合成一步。开销是一次对象装配。
     const config = await loadSettings(spec.env, bootstrap);
+    assertModelSettings(config);
     const transport =
       deps.modelTransport ??
       (config.endpoint === undefined

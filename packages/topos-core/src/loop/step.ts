@@ -276,6 +276,7 @@ export async function runStep(state: RunState): Promise<StepResult> {
           ? {}
           : { temperature: state.options.temperature }),
         ...(state.options.topP === undefined ? {} : { topP: state.options.topP }),
+        ...(state.options.thinking === undefined ? {} : { thinking: state.options.thinking }),
       },
       {
         signal: state.options.signal,
@@ -305,6 +306,7 @@ export async function runStep(state: RunState): Promise<StepResult> {
   await state.options.log.append([
     {
       type: 'assistant.message',
+      ...(outcome.result.reasoning === '' ? {} : { reasoning: outcome.result.reasoning }),
       ...(outcome.result.text === '' ? {} : { text: outcome.result.text }),
       ...(toolCalls.length === 0 ? {} : { toolCalls }),
     },

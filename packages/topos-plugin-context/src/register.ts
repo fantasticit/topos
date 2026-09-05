@@ -32,6 +32,7 @@ import {
   type RunInterceptorContext,
 } from '@topos/core/extension';
 import type { Disposer, Tool, ToolExtension } from '@topos/core';
+import { replaysReasoning } from '@topos/core/thinking';
 
 import { attachAutoCompaction } from './auto-compact.js';
 import { createBlobReadTool, createSessionRecordedLocators } from './blob-read.js';
@@ -82,6 +83,11 @@ function attachContextCompaction({
     return undefined;
   }
   return attachAutoCompaction({
+    includeReasoning: replaysReasoning(config.thinking),
+    thinking:
+      context.summaryModel === undefined || context.summaryModel === config.modelName
+        ? config.thinking
+        : undefined,
     bus: run.session.workspace.process.registry.events,
     log: run.session.log,
     // **摘要那次调用不带提示词缓存**，理由写在 `@topos/core/extension` 的
@@ -135,6 +141,7 @@ function attachContextPressureHook({ run, config }: RunInterceptorContext): Disp
     return undefined;
   }
   return attachContextPressure({
+    includeReasoning: replaysReasoning(config.thinking),
     bus: run.session.workspace.process.registry.events,
     emit: config.events ?? ((): void => undefined),
     limitTokens: context.limitTokens,

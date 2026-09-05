@@ -201,6 +201,7 @@ describe('依赖与层边界', () => {
       '@topos/core/observability',
       '@topos/core/plugin-commands',
       '@topos/plugin-connectors',
+      '@topos/core/thinking',
       '@topos/doctor',
       '@topos/plugin-automation',
       /*

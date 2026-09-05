@@ -98,6 +98,7 @@ export type CompactionResult =
     };
 
 export interface CompactSessionOptions {
+  readonly thinking?: import('@topos/core/thinking').ThinkingRequest | undefined;
   readonly log: SessionLog;
   /** 模型接缝。压缩只认这个接口——它没有第二条通往端点的路。 */
   readonly llm: ModelClient;
@@ -332,6 +333,7 @@ export async function compactSession(options: CompactSessionOptions): Promise<Co
     const outcome = await options.llm.call(
       {
         model: options.model,
+        ...(options.thinking === undefined ? {} : { thinking: options.thinking }),
         messages,
         ...(options.maxOutputTokens === undefined
           ? {}

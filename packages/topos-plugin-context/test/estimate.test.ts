@@ -30,6 +30,18 @@ function textMessage(role: ModelRole, text: string): EstimatableMessage {
 }
 
 describe('估算的自我声明', () => {
+  it('思考内容按文本计入上下文，不误判成附件', () => {
+    const messages = [
+      message('assistant', { kind: 'reasoning' as const, text: '需要先读取文件。' }),
+    ];
+    const reasoning = estimateContextTokens(messages, true);
+    const plain = estimateContextTokens([textMessage('assistant', '需要先读取文件。')]);
+    expect(reasoning).toEqual(plain);
+    expect(reasoning.unsizedBlobs).toBe(0);
+    expect(estimateContextTokens(messages)).toEqual(
+      estimateContextTokens([textMessage('assistant', '')]),
+    );
+  });
   it('函数与返回字段都自称估计，返回值里没有任何自称精确的东西', () => {
     const estimate = estimateContextTokens([textMessage('user', 'hello')]);
 

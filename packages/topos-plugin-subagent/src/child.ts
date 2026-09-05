@@ -147,6 +147,7 @@ export function childAgentConfig(
    * `AgentConfig.expert.definition` 三样全是零产线调用者。
    */
   const definition = options.definitions?.get(expert.name);
+  const modelName = options.modelOf?.(expert) ?? base.modelName;
   return {
     ...base,
     /*
@@ -191,7 +192,8 @@ export function childAgentConfig(
      */
     approvedMode: undefined,
     sessionMode: undefined,
-    modelName: options.modelOf?.(expert) ?? base.modelName,
+    modelName,
+    thinking: modelName === base.modelName ? base.thinking : undefined,
     /*
      * **白名单只交名字，工具表不预置。**
      *

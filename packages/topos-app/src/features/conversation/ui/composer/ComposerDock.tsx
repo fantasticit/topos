@@ -37,6 +37,8 @@ import { cx } from '@/shared/lib/cx.js';
 import type { SlashCommand } from '@/shared/lib/slash.js';
 import { buildPayload } from '@/shared/lib/slash.js';
 import styles from '@/shared/ui/layout.module.css';
+import { ComposerThinking } from './ComposerThinking.js';
+import { useSessionThinking } from '@/features/conversation/application/composer/use-session-thinking.js';
 
 export interface ComposerDockProps {
   readonly state: ComposerState;
@@ -109,6 +111,12 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
    * 它们不盖任何东西。
    */
   const dockRef = useDockHeight(placement === 'transcript');
+  const thinking = useSessionThinking(
+    state.workspaceId,
+    state.currentSessionId,
+    props.currentModelId ?? '',
+  );
+  const model = props.models.find((item) => item.id === props.currentModelId);
   if (placement === 'hidden') {
     return null;
   }
@@ -184,6 +192,19 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         onCreateWorkspace={props.onCreateWorkspace}
         models={props.models}
         currentModelId={props.currentModelId}
+        thinkingValue={
+          model?.thinking === undefined || model.thinking.kind === 'fixed'
+            ? undefined
+            : thinking.value
+        }
+        thinkingControl={
+          <ComposerThinking
+            config={model?.thinking}
+            invalid={model?.thinkingInvalid}
+            {...thinking}
+            onConfigure={() => props.dispatch({ type: 'open-settings', pane: 'model' })}
+          />
+        }
         onSelectModel={props.onSelectModel}
         {
           /*

@@ -110,8 +110,13 @@ describe('多会话并行与信封', () => {
               at: expect.any(Number) as unknown as number,
               text: 'two',
               sandboxMode: 'read-only',
-              modelProfileId: undefined,
+              modelProfileId: 'p1',
               preapproval: undefined,
+              thinkingSnapshot: {
+                remoteModelId: 'demo',
+                baseUrl: 'http://127.0.0.1:9',
+                request: null,
+              },
             },
           ],
         ]);

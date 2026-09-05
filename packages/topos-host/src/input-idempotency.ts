@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { snapshotInput } from './thinking-snapshot.js';
 import type { ToposHost } from './host.js';
 import type { QueuedInput, HostSession } from './types.js';
 import { readSessionLog } from './session-logs.js';
@@ -60,8 +60,12 @@ export async function submitUserInput(
   sessionId: string,
   input: Omit<QueuedInput, 'id' | 'at'>,
   dispatch: (input: QueuedInput) => Promise<HostSession>,
+  thinkingValue?: string,
 ): Promise<HostSession> {
-  const submit = () => dispatch({ ...input, id: input.inputId ?? randomUUID(), at: Date.now() });
+  const submit = async () => {
+    const { profile } = await host.requireModel(input.modelProfileId);
+    return dispatch(snapshotInput(profile, input, thinkingValue));
+  };
   if (input.inputId === undefined) {
     return submit();
   }
