@@ -701,10 +701,8 @@ const startRun: RunDriver = async (host, submit) => {
        */
       ask,
     });
-    const hostTools = [
-      ...extraToolsOf(host, ask, run),
-      ...(await connectorTools(host, workspace.workspaceId, ask, run.signal)),
-    ];
+    // prettier-ignore
+    const hostTools = [...extraToolsOf(host, ask, run), ...(await connectorTools(host, workspace.workspaceId, ask, run.signal, submit.sessionId))];
     mcp = await openHostMcpRuntime(
       mcpConfig,
       host.env,
