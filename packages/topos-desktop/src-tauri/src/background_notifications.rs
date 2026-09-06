@@ -20,7 +20,7 @@ struct SessionStatus {
   title: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DesktopStatus {
   sessions: Vec<SessionStatus>,
@@ -314,17 +314,59 @@ mod tests {
   }
 
   #[test]
-  fn 状态补取挂起时在期限内返回() {
+  fn 状态补取挂起超时后仍能处理下一次补取() {
+    use std::io::{Read, Write};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = std::thread::spawn(move || {
+      let (first, _) = listener.accept().unwrap();
+      std::thread::sleep(Duration::from_millis(1_500));
+      drop(first);
+      let (mut second, _) = listener.accept().unwrap();
+      let mut request = Vec::new();
+      let mut chunk = [0_u8; 512];
+      while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+        let read = second.read(&mut chunk).unwrap();
+        if read == 0 {
+          break;
+        }
+        request.extend_from_slice(&chunk[..read]);
+      }
+      let body = r#"{"sessions":[],"clientNotifications":true}"#;
+      write!(
+        second,
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        body.len(),
+        body
+      )
+      .unwrap();
+    });
+
     tauri::async_runtime::block_on(async {
-      let guarded = tokio::time::timeout(
-        Duration::from_millis(50),
-        with_deadline(
-          Duration::ZERO,
-          std::future::pending::<Result<(), String>>(),
-        ),
+      let client = reqwest::Client::new();
+      let session = Session {
+        port,
+        token: "test-token".into(),
+      };
+      let first = tokio::time::timeout(
+        Duration::from_millis(1_250),
+        fetch(&client, &session, "first"),
       )
       .await;
-      assert!(matches!(guarded, Ok(Err(_))));
+      let next_client = reqwest::Client::new();
+      let second = tokio::time::timeout(
+        Duration::from_secs(1),
+        fetch(&next_client, &session, "second"),
+      )
+      .await;
+      server.join().unwrap();
+
+      assert!(matches!(first, Ok(Err(_))));
+      assert!(
+        matches!(second, Ok(Ok(DesktopStatus { client_notifications: true, .. }))),
+        "second={second:?}"
+      );
     });
   }
 
