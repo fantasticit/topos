@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Checkbox, Collapse, Input, Modal, Radio, Select, Space, Tag } from 'antd';
+import { Alert, Button, Checkbox, Collapse, Input, Radio, Select, Space, Tag } from 'antd';
 import { Plus, RefreshCw, Search } from 'lucide-react';
+import { AppModal } from './AppOverlay.js';
 
 import {
   emptyProfileDraft,
@@ -119,7 +120,7 @@ export function ModelCatalogPicker(props: {
       .finally(() => setBusy(false));
   };
   return (
-    <Modal
+    <AppModal
       open={props.open}
       title="选择并配置模型"
       width={880}
@@ -258,7 +259,7 @@ export function ModelCatalogPicker(props: {
           ) : null}
         </>
       )}
-    </Modal>
+    </AppModal>
   );
 }
 

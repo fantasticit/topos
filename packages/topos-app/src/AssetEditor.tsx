@@ -1,5 +1,6 @@
-import { Button, Input, Modal, Segmented } from 'antd';
+import { Button, Input, Segmented } from 'antd';
 import { useState, type ReactNode } from 'react';
+import { AppModal } from './AppOverlay.js';
 
 import type { AssetKind } from './asset-commands.js';
 import { ExpertCardPreview, SkillMarkdownPreview } from './AssetPreview.js';
@@ -32,7 +33,7 @@ export function AssetEditor(props: {
   const previewable = !json || expertPreviewOf(draft) !== undefined;
   const viewing = mode === 'preview' && previewable && !creating;
   return (
-    <Modal
+    <AppModal
       open
       centered
       width={920}
@@ -89,7 +90,7 @@ export function AssetEditor(props: {
           <AssetSourceEditor text={draft} onChange={setDraft} />
         )}
       </div>
-    </Modal>
+    </AppModal>
   );
 }
 

@@ -1,6 +1,7 @@
-import { Card, Modal } from 'antd';
+import { Card } from 'antd';
 import { UsersRound } from 'lucide-react';
 import { useState } from 'react';
+import { AppModal } from './AppOverlay.js';
 
 import { toneOfName } from './agent-identity.js';
 import { SkillMarkdownPreview } from './AssetPreview.js';
@@ -76,7 +77,7 @@ export function TeamCatalog(props: {
         </Card>
       ))}
       {charter === null ? null : (
-        <Modal
+        <AppModal
           open
           centered
           width={920}
@@ -89,7 +90,7 @@ export function TeamCatalog(props: {
           <div data-team-charter={charter.name} data-asset-write-scope="none">
             <SkillMarkdownPreview text={charter.body} />
           </div>
-        </Modal>
+        </AppModal>
       )}
     </div>
   );

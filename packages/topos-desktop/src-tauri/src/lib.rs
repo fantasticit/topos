@@ -25,6 +25,7 @@
 
 mod daemon;
 mod window_rescue;
+mod shortcuts;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -48,7 +49,19 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "check_update",
   "mint_ticket",
   "open_external",
+  "set_window_shortcut",
+  "toggle_fullscreen",
 ];
+
+#[tauri::command]
+fn set_window_shortcut(app: AppHandle, binding: String) -> Result<(), String> {
+  shortcuts::set_binding(&app, &binding)
+}
+
+#[tauri::command]
+fn toggle_fullscreen(app: AppHandle) -> Result<(), String> {
+  shortcuts::toggle_fullscreen(&app)
+}
 
 /// 允许交给系统去打开的协议。**白名单，不是黑名单。**
 ///
@@ -1178,16 +1191,20 @@ pub fn run() {
       });
     })
     .plugin(tauri_plugin_opener::init())
+    .plugin(shortcuts::plugin())
     .invoke_handler(tauri::generate_handler![
       pick_path,
       pick_file,
       pick_upload_files,
       check_update,
       mint_ticket,
-      open_external
+      open_external,
+      set_window_shortcut,
+      toggle_fullscreen
     ])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
+      shortcuts::initialize(app.handle());
       let handle = app.handle().clone();
       /*
        * **连一次，不是守着它。**

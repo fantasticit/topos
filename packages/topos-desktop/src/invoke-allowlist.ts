@@ -26,6 +26,8 @@ export const INVOKE_ALLOWLIST = [
   'check_update',
   'mint_ticket',
   'open_external',
+  'set_window_shortcut',
+  'toggle_fullscreen',
 ] as const;
 
 export const PACKAGES = ['macos-arm64', 'macos-x64', 'windows-x64', 'linux-x64'] as const;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Button, Input, Modal } from 'antd';
+import { Button, Input } from 'antd';
 import { FolderOpen, X } from 'lucide-react';
+import { AppModal } from './AppOverlay.js';
 
 import { pickFolderPath } from './pick-folder.js';
 import { workspaceIdFromName, workspaceIdFromPath } from './workspace-id.js';
@@ -37,7 +38,7 @@ export function CreateWorkspaceModal(props: {
     }
   };
   return (
-    <Modal open={props.open} footer={null} closable={false} width={480} centered destroyOnHidden>
+    <AppModal open={props.open} footer={null} closable={false} width={480} centered destroyOnHidden>
       <div data-workspace-create-modal="true" className={styles.box}>
         <header className={styles.head}>
           <strong>新建工作区</strong>
@@ -93,6 +94,6 @@ export function CreateWorkspaceModal(props: {
           </Button>
         </div>
       </div>
-    </Modal>
+    </AppModal>
   );
 }

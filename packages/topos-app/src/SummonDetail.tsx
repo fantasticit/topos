@@ -1,6 +1,7 @@
-import { Button, Modal } from 'antd';
+import { Button } from 'antd';
 import { Sparkles } from 'lucide-react';
 import type { SummonRef } from '@topos/core/protocol';
+import { AppModal } from './AppOverlay.js';
 
 import { AgentAvatar } from './AgentAvatar.js';
 import { toneOfName } from './agent-identity.js';
@@ -62,7 +63,7 @@ export function SummonDetail(props: {
     props.onClose();
   };
   return (
-    <Modal open centered width={640} footer={null} title={null} onCancel={props.onClose}>
+    <AppModal open centered width={640} footer={null} title={null} onCancel={props.onClose}>
       <div className={styles.detail} data-summon-detail={card.id} data-summon-kind={card.kind}>
         <div className={styles.detailHead}>
           <span className={styles.detailAvatar} data-tone={tone} aria-hidden>
@@ -155,7 +156,7 @@ export function SummonDetail(props: {
           </div>
         )}
       </div>
-    </Modal>
+    </AppModal>
   );
 }
 

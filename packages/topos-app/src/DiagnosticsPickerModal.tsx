@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Checkbox, Input, Modal } from 'antd';
+import { Button, Checkbox, Input } from 'antd';
 import { Search, X } from 'lucide-react';
+import { AppModal } from './AppOverlay.js';
 
 import type {
   DiagnosticsSelectionView,
@@ -95,7 +96,7 @@ export function DiagnosticsPickerModal(props: {
   const picked = taskIds.length + sessionIds.length;
 
   return (
-    <Modal open={props.open} footer={null} closable={false} width={620} centered destroyOnHidden>
+    <AppModal open={props.open} footer={null} closable={false} width={620} centered destroyOnHidden>
       <div className={styles.box} data-diagnostics-picker="">
         <header className={styles.head}>
           <h3 className={styles.title}>选择要导出的内容</h3>
@@ -217,7 +218,7 @@ export function DiagnosticsPickerModal(props: {
           </div>
         </footer>
       </div>
-    </Modal>
+    </AppModal>
   );
 }
 

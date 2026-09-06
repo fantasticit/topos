@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Checkbox, Modal } from 'antd';
+import { Alert, Button, Checkbox } from 'antd';
+import { AppModal } from './AppOverlay.js';
 
 import type { ListedModel } from './live-state.js';
 import {
@@ -54,7 +55,7 @@ export function ModelProfileEditor(props: {
     !blockedByDefault &&
     (!requiresDefault || (setAsDefault && defaultCompatible));
   return (
-    <Modal
+    <AppModal
       open={props.open}
       title={EDITOR_TITLES[target.mode]}
       width={880}
@@ -122,7 +123,7 @@ export function ModelProfileEditor(props: {
           </Checkbox>
         ) : null}
       </div>
-    </Modal>
+    </AppModal>
   );
 }
 

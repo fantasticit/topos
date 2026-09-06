@@ -126,6 +126,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         // 召唤一位专家时带进来的那句开场白（目录页那条通栏 / 「试试这样问我」）。
         pendingPrompt={state.pendingPrompt}
         composerSendShortcut={state.composerSendShortcut}
+        stopShortcut={state.appShortcuts.stopGeneration}
         onComposerSendShortcutChange={(shortcut) => {
           props.dispatch({ type: 'composer-send-shortcut', shortcut });
           props.onSaveComposerSendShortcut?.(shortcut);
