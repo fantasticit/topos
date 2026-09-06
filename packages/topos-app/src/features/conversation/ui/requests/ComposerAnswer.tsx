@@ -1,4 +1,7 @@
-import { RequestConfigurationContext, type ConfigurationRenderer } from './RequestConfigurationProvider.js';
+import {
+  RequestConfigurationContext,
+  type ConfigurationRenderer,
+} from './RequestConfigurationProvider.js';
 import { Button, Input } from 'antd';
 import { useContext, useEffect, useState } from 'react';
 
@@ -55,7 +58,11 @@ function answerBodyOf(
   renderConfiguration: ConfigurationRenderer,
 ) {
   if (pending.request.type === 'input') {
-    const configured = renderConfiguration({ request: pending.request, pendingId: pending.id, onAction });
+    const configured = renderConfiguration({
+      request: pending.request,
+      pendingId: pending.id,
+      onAction,
+    });
     if (configured !== undefined && configured !== null) {
       return configured;
     }

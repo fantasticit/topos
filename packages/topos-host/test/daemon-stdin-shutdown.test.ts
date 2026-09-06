@@ -123,6 +123,25 @@ function exitCodeOf(child: ChildProcess): Promise<number | null> {
 }
 
 describe('stdin 的另一头握在起它的那个进程手里（壳拉起来的那一路）', () => {
+  it.skipIf(process.platform === 'win32')(
+    '启动期间收到 SIGTERM 也完整收场',
+    async () => {
+      const home = await tempHome();
+      const child = spawn(process.execPath, [TSX, FIXTURE, home, 'stop-during-startup'], {
+        cwd: PACKAGE_ROOT,
+        stdio: ['pipe', 'ignore', 'pipe'],
+      });
+      started.push(child);
+      const chunks: string[] = [];
+      child.stderr?.on('data', (chunk: Buffer) => chunks.push(chunk.toString()));
+      const code = await exitCodeOf(child);
+
+      expect(code, chunks.join('')).toBe(0);
+      expect(existsSync(path.join(home, 'daemon.json'))).toBe(false);
+    },
+    90_000,
+  );
+
   it('一行 `shutdown` 之后走完整收场：记录已删、退出码是 0', async () => {
     const one = await startDaemonProcess('pipe');
 

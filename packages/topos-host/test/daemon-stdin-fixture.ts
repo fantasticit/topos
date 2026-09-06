@@ -16,4 +16,8 @@ if (home === undefined) {
   throw new Error('夹具要一个数据根');
 }
 
-await startFromArgv(['--home', home]);
+const startup = startFromArgv(['--home', home]);
+if (process.argv[3] === 'stop-during-startup') {
+  process.kill(process.pid, 'SIGTERM');
+}
+await startup;

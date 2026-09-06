@@ -51,6 +51,47 @@ async function configure(container: HTMLElement) {
   fireEvent.click(container.querySelector('[data-mcp-editor-save]')!);
 }
 describe('任务内 MCP 配置卡', () => {
+  it('未注入配置界面时保留通用选择应答', () => {
+    const answer = vi.fn();
+    const { container } = render(<ComposerAnswer pending={pending} onAnswer={answer} />);
+    expect(container.querySelector('[data-mcp-setup-answer]')).toBeNull();
+    fireEvent.click(within(container).getByText('跳过'));
+    expect(answer.mock.calls[0]?.[0]).toMatchObject({ choiceId: 'skip' });
+  });
+  it('应用装配只接管 MCP 配置，普通文本请求仍可提交', () => {
+    const answer = vi.fn();
+    const { container } = render(
+      <McpSetupRequests port={portOf()}>
+        <ComposerAnswer
+          pending={{ id: 'text', request: { type: 'input', prompt: '输入' } }}
+          onAnswer={answer}
+        />
+      </McpSetupRequests>,
+    );
+    fireEvent.change(container.querySelector('[data-answer-text]')!, { target: { value: '资料' } });
+    fireEvent.click(container.querySelector('[data-answer-submit]')!);
+    expect(answer.mock.calls[0]?.[0]).toMatchObject({ type: 'input', value: '资料' });
+  });
+  it('MCP 不可用时通过应用注入的操作启用，不提前继续任务', async () => {
+    const enable = vi.fn().mockResolvedValue(undefined);
+    const answer = vi.fn();
+    const { container, rerender } = render(
+      <McpSetupRequests enable={enable}>
+        <ComposerAnswer pending={pending} onAnswer={answer} />
+      </McpSetupRequests>,
+    );
+    fireEvent.click(within(container).getByRole('button', { name: '启用 MCP 服务' }));
+    await waitFor(() => expect(enable).toHaveBeenCalledTimes(1));
+    expect(answer).not.toHaveBeenCalled();
+    rerender(
+      <McpSetupRequests port={portOf()} enable={enable}>
+        <ComposerAnswer pending={pending} onAnswer={answer} />
+      </McpSetupRequests>,
+    );
+    await configure(container);
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+  });
+
   it('保存和激活通过后自动应答，凭据与地址不进入应答', async () => {
     const port = portOf();
     const { container, answer } = setup(port);

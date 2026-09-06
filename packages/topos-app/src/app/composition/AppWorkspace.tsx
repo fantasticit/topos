@@ -445,201 +445,201 @@ export function AppWorkspace(props: AppProps) {
   const avatarSource = useMemo(() => createAvatarSource(bridge), [bridge]);
   return (
     <McpSetupRequests port={mcp} enable={enableMcp}>
-    <AppProviders
-      scheme={state.scheme}
-      typeSize={state.typeSize}
-      wallpaper={wallpaper}
-      surface={surface}
-      avatarSource={avatarSource}
-      avatars={agentAvatars}
-    >
-      <NativeWindowControls />
-      {starting ? <StartupCurtain /> : null}
-      <AppOnboarding
-        bridge={bridge}
-        connected={live.connected}
-        bootstrapped={live.bootstrapped}
-        userName={live.userName}
-        nameSkipped={live.nameSkipped}
-        workspaces={workspaces}
-        models={models}
-        currentModelId={currentModelId}
-        modelChannels={modelChannels}
-        dispatchLive={dispatchLive}
-      />
-      <AppShell
+      <AppProviders
         scheme={state.scheme}
-        connected={live.connected}
-        sidebarCollapsed={navigation.sidebarCollapsed}
-        compactViewport={navigation.compactViewport}
-        compactSidebarOpen={navigation.compactSidebarOpen}
-        onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
-        sidebar={
-          <AppSidebar
-            state={navigation.sidebarState}
-            dispatch={dispatch}
-            workspaces={workspaces}
-            onNew={handleNew}
-            onSelectWorkspace={handleSelectWorkspace}
-            onCreateWorkspace={handleCreateWorkspace}
-            onToggleCollapsed={() => {
-              if (navigation.compactViewport) {
-                navigation.setCompactSidebarOpen((open) => !open);
-                return;
-              }
-              dispatch({ type: 'sidebar', collapsed: !state.sidebarCollapsed });
-            }}
-            {...sidebarHandlers(actions, (sessions) => {
-              dispatch({ type: 'sessions', sessions });
-            })}
-          />
-        }
-        overlays={
-          <>
-            {navigation.searchOpen ? (
-              <ConversationSearch
-                rows={transcript.rows}
-                onClose={() => navigation.setSearchOpen(false)}
-              />
-            ) : null}
-            {state.overlay === 'settings' ? (
-              <AppSettings
-                {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
-                  diagnostics: diagnostics,
-                  models: models,
-                  modelChannels: modelChannels,
-                  currentModelId: currentModelId,
-                  lastError: live.lastError,
-                  onModelAction: handleModelAction,
-                  userName: live.userName,
-                  onSaveName: handleSaveName,
-                  keepAwake: live.keepAwake,
-                  clientNotifications: live.clientNotifications,
-                  onSaveKeepAwake: desktopPreferences.onSaveKeepAwake,
-                  onSaveClientNotifications: desktopPreferences.onSaveClientNotifications,
-                  onSaveComposerSendShortcut: composerShortcutSaver,
-                  actions: actions,
-                  memory: memory,
-                })}
-              />
-            ) : null}
-            {navigation.activeExplanation === null ? null : (
-              <ExplainOverlay
-                explained={navigation.activeExplanation}
-                onClose={() => navigation.setTranscriptExplanation(null)}
-              />
-            )}
-            <span data-main-routes={MAIN_ROUTES.join(',')} hidden />
-          </>
-        }
+        typeSize={state.typeSize}
+        wallpaper={wallpaper}
+        surface={surface}
+        avatarSource={avatarSource}
+        avatars={agentAvatars}
       >
-        <ConversationWorkspace
-          composerPlacement={composerPlacement}
+        <NativeWindowControls />
+        {starting ? <StartupCurtain /> : null}
+        <AppOnboarding
+          bridge={bridge}
+          connected={live.connected}
+          bootstrapped={live.bootstrapped}
           userName={live.userName}
-          current={current}
-          transcript={transcript ?? emptyTranscript()}
-          historicalDurations={historicalRuns.map((run) => run.durationMs)}
-          historicalFinishedAts={historicalRuns.map((run) => run.finishedAt)}
-          historicalRunIds={historicalRuns.map((run) => run.runId)}
-          library={library}
-          board={live.board}
-          subagentLog={
-            subagentLogPortOf(bridge, state.workspaceId, state.currentSessionId).subagentLog
-          }
-          workTree={workTree}
-          summon={summon}
-          actions={actions}
-          route={state.route}
-          sessionId={state.currentSessionId}
-          view={navigation}
-          onOpenLibrary={() => dispatch({ type: 'route', route: 'library' })}
-          header={
-            <AppWorkbar
-              route={state.route}
-              connected={live.connected}
-              {...workbarThreadOf(state.route, current)}
-            />
-          }
-          composer={
-            <ComposerDock
-              state={{
-                workspaceId: state.workspaceId,
-                currentSessionId: state.currentSessionId,
-                sandboxMode: state.sandboxMode,
-                pendingSkill: state.pendingSkill,
-                pendingPrompt: state.pendingPrompt,
-                composerSendShortcut: state.composerSendShortcut,
-                appShortcuts: { stopGeneration: state.appShortcuts.stopGeneration },
-              }}
-              dispatch={dispatch}
-              placement={composerPlacement}
-              workspaces={workspaces}
-              library={library}
-              models={models}
-              currentModelId={currentModelId}
-              current={current}
-              lastError={live.lastError}
-              onSend={handleSend}
-              onStop={handleStop}
-              onAnswer={handleAnswer}
-              onSelectWorkspace={handleSelectWorkspace}
-              onCreateWorkspace={handleCreateWorkspace}
-              onSelectModel={handleSelectModel}
-              onSaveComposerSendShortcut={composerShortcutSaver}
-              onLoadContextUsage={contextUsage.onLoadContextUsage}
-              {...workspaceRevealProps(actions)}
-              assets={assets}
-              actions={actions}
-              submitError={submitErrorOf({
-                live,
-                bridge,
-                sessionId: state.currentSessionId,
-                sandboxMode: state.sandboxMode,
-                dispatchLive,
-              })}
-              teamPicker={teamPicker}
-              summon={summon}
-              queue={queue}
-              workspaceFiles={workspaceFiles}
-              /*
-               * **插件命令进输入框那一路。** 拦下命令的落点只有一个（提交那一下），
-               * 而这里是它唯一的入口——不接的话 `AppComposer` 的 `commands` 永远是缺省的
-               * 空数组，每一条插件命令都会被判成"未注册"然后原样发给模型，且不报错。
-               */
-              commands={live.pluginCommands.commands}
-            />
-          }
-          error={composerPlacement === 'hidden' ? <SubmitError message={live.lastError} /> : null}
-          management={
-            <WorkspaceRoutes
-              library={library}
-              onRetrieve={handleRetrieve}
-              actions={actions}
-              workspaces={workspaces}
-              onSelectWorkspace={handleSelectWorkspace}
-              onCreateWorkspace={handleCreateWorkspace}
-              onNew={handleNew}
-              skills={live.skills}
-              experts={live.experts}
-              capabilities={live.capabilities}
-              models={models}
-              kernelPlugins={live.kernelPlugins}
-              pluginCommands={live.pluginCommands}
-              mcp={mcp}
-              connectors={connectors}
-              dispatch={dispatch}
-              teams={live.teams}
-              summon={summon}
-              dormantSkills={dormantSkills}
-              onSummonTask={summonTask}
-              assets={assets}
-              state={{ ...state, sessions }}
-              automation={automation}
-            />
-          }
+          nameSkipped={live.nameSkipped}
+          workspaces={workspaces}
+          models={models}
+          currentModelId={currentModelId}
+          modelChannels={modelChannels}
+          dispatchLive={dispatchLive}
         />
-      </AppShell>
-    </AppProviders>
+        <AppShell
+          scheme={state.scheme}
+          connected={live.connected}
+          sidebarCollapsed={navigation.sidebarCollapsed}
+          compactViewport={navigation.compactViewport}
+          compactSidebarOpen={navigation.compactSidebarOpen}
+          onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
+          sidebar={
+            <AppSidebar
+              state={navigation.sidebarState}
+              dispatch={dispatch}
+              workspaces={workspaces}
+              onNew={handleNew}
+              onSelectWorkspace={handleSelectWorkspace}
+              onCreateWorkspace={handleCreateWorkspace}
+              onToggleCollapsed={() => {
+                if (navigation.compactViewport) {
+                  navigation.setCompactSidebarOpen((open) => !open);
+                  return;
+                }
+                dispatch({ type: 'sidebar', collapsed: !state.sidebarCollapsed });
+              }}
+              {...sidebarHandlers(actions, (sessions) => {
+                dispatch({ type: 'sessions', sessions });
+              })}
+            />
+          }
+          overlays={
+            <>
+              {navigation.searchOpen ? (
+                <ConversationSearch
+                  rows={transcript.rows}
+                  onClose={() => navigation.setSearchOpen(false)}
+                />
+              ) : null}
+              {state.overlay === 'settings' ? (
+                <AppSettings
+                  {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
+                    diagnostics: diagnostics,
+                    models: models,
+                    modelChannels: modelChannels,
+                    currentModelId: currentModelId,
+                    lastError: live.lastError,
+                    onModelAction: handleModelAction,
+                    userName: live.userName,
+                    onSaveName: handleSaveName,
+                    keepAwake: live.keepAwake,
+                    clientNotifications: live.clientNotifications,
+                    onSaveKeepAwake: desktopPreferences.onSaveKeepAwake,
+                    onSaveClientNotifications: desktopPreferences.onSaveClientNotifications,
+                    onSaveComposerSendShortcut: composerShortcutSaver,
+                    actions: actions,
+                    memory: memory,
+                  })}
+                />
+              ) : null}
+              {navigation.activeExplanation === null ? null : (
+                <ExplainOverlay
+                  explained={navigation.activeExplanation}
+                  onClose={() => navigation.setTranscriptExplanation(null)}
+                />
+              )}
+              <span data-main-routes={MAIN_ROUTES.join(',')} hidden />
+            </>
+          }
+        >
+          <ConversationWorkspace
+            composerPlacement={composerPlacement}
+            userName={live.userName}
+            current={current}
+            transcript={transcript ?? emptyTranscript()}
+            historicalDurations={historicalRuns.map((run) => run.durationMs)}
+            historicalFinishedAts={historicalRuns.map((run) => run.finishedAt)}
+            historicalRunIds={historicalRuns.map((run) => run.runId)}
+            library={library}
+            board={live.board}
+            subagentLog={
+              subagentLogPortOf(bridge, state.workspaceId, state.currentSessionId).subagentLog
+            }
+            workTree={workTree}
+            summon={summon}
+            actions={actions}
+            route={state.route}
+            sessionId={state.currentSessionId}
+            view={navigation}
+            onOpenLibrary={() => dispatch({ type: 'route', route: 'library' })}
+            header={
+              <AppWorkbar
+                route={state.route}
+                connected={live.connected}
+                {...workbarThreadOf(state.route, current)}
+              />
+            }
+            composer={
+              <ComposerDock
+                state={{
+                  workspaceId: state.workspaceId,
+                  currentSessionId: state.currentSessionId,
+                  sandboxMode: state.sandboxMode,
+                  pendingSkill: state.pendingSkill,
+                  pendingPrompt: state.pendingPrompt,
+                  composerSendShortcut: state.composerSendShortcut,
+                  appShortcuts: { stopGeneration: state.appShortcuts.stopGeneration },
+                }}
+                dispatch={dispatch}
+                placement={composerPlacement}
+                workspaces={workspaces}
+                library={library}
+                models={models}
+                currentModelId={currentModelId}
+                current={current}
+                lastError={live.lastError}
+                onSend={handleSend}
+                onStop={handleStop}
+                onAnswer={handleAnswer}
+                onSelectWorkspace={handleSelectWorkspace}
+                onCreateWorkspace={handleCreateWorkspace}
+                onSelectModel={handleSelectModel}
+                onSaveComposerSendShortcut={composerShortcutSaver}
+                onLoadContextUsage={contextUsage.onLoadContextUsage}
+                {...workspaceRevealProps(actions)}
+                assets={assets}
+                actions={actions}
+                submitError={submitErrorOf({
+                  live,
+                  bridge,
+                  sessionId: state.currentSessionId,
+                  sandboxMode: state.sandboxMode,
+                  dispatchLive,
+                })}
+                teamPicker={teamPicker}
+                summon={summon}
+                queue={queue}
+                workspaceFiles={workspaceFiles}
+                /*
+                 * **插件命令进输入框那一路。** 拦下命令的落点只有一个（提交那一下），
+                 * 而这里是它唯一的入口——不接的话 `AppComposer` 的 `commands` 永远是缺省的
+                 * 空数组，每一条插件命令都会被判成"未注册"然后原样发给模型，且不报错。
+                 */
+                commands={live.pluginCommands.commands}
+              />
+            }
+            error={composerPlacement === 'hidden' ? <SubmitError message={live.lastError} /> : null}
+            management={
+              <WorkspaceRoutes
+                library={library}
+                onRetrieve={handleRetrieve}
+                actions={actions}
+                workspaces={workspaces}
+                onSelectWorkspace={handleSelectWorkspace}
+                onCreateWorkspace={handleCreateWorkspace}
+                onNew={handleNew}
+                skills={live.skills}
+                experts={live.experts}
+                capabilities={live.capabilities}
+                models={models}
+                kernelPlugins={live.kernelPlugins}
+                pluginCommands={live.pluginCommands}
+                mcp={mcp}
+                connectors={connectors}
+                dispatch={dispatch}
+                teams={live.teams}
+                summon={summon}
+                dormantSkills={dormantSkills}
+                onSummonTask={summonTask}
+                assets={assets}
+                state={{ ...state, sessions }}
+                automation={automation}
+              />
+            }
+          />
+        </AppShell>
+      </AppProviders>
     </McpSetupRequests>
   );
 }
