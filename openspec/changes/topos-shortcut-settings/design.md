@@ -64,7 +64,7 @@
 
 ### 已知口子
 
-`Modal` 没有 `motionDeadline`（`Drawer` 有 500 毫秒兜底），而 `.ant-modal-wrap` 的 `display: none` 要等出场动画报结束才写上。真实浏览器里若 `transitionend` / `animationend` 不来（出场途中祖先被置 `display: none` 一类），收起标记永不写上，那一屏的应用快捷键会被判成「浮层还开着」而全部失效。彻底的解法是应用自己记一本打开中的浮层的账，不去猜第三方的 DOM——那要动十五处 `Modal`、一处 `Drawer` 与五处命令式 `Modal.confirm`，不在这次评审修正的范围里。jsdom 关掉了 motion，因此现有用例结构上覆盖不到这条。
+**已关闭（见「浮层账本」一节）。** 原文记的是：`Modal` 没有 `motionDeadline`（`Drawer` 有 500 毫秒兜底），而 `.ant-modal-wrap` 的 `display: none` 要等出场动画报结束才写上；真实浏览器里若 `transitionend` / `animationend` 不来，收起标记永不写上，那一屏的应用快捷键会被判成「浮层还开着」而全部失效。
 
 ## 评审修正（第五轮）
 
@@ -79,3 +79,13 @@
 **这套契约拦得住「只改一侧的值」，拦不住新增，也拦不住把改动方的用例一并改掉的改名。**真实的保证是「改动的那一方会红一次，而红的那条上方有注释指向对面」——不是「改名会被拦下」：开发者改了 Rust 常量的值、顺手把同一份用例里的字面量也改掉（同一次重构的自然动作），两侧就都绿了，而 TS 那边还留着旧键。 Rust 那份用例比对的是手写的五元组，没有反射能枚举 `pub const`；TS 那份列的也是手写的五个。有人给 `set_binding` 加第六条失败路径、TS 这边不加映射，两侧都绿，而用户拿到的是兜底那句「原生窗口服务没有响应」——原因和下一步全错，正是这套契约要防的事。结构上不便宜关：要么把标识做成 Rust 枚举再穷尽 `match`，要么让 TS 用例去读 Rust 源码，后者与包边界相冲。
 
 **另外三个标识只被钉成常量，没有被钉成代码路径的输出。** `UNPARSABLE` 与 `UNSUPPORTED_MODIFIER` 有 `parse_binding` 的用例走过；`REGISTER_FAILED` / `RELEASE_FAILED` / `STATE_UNREADABLE` 只出现在字面量比对里。把 `set_binding` 里那句 `map_err(|_| REGISTER_FAILED.to_string())` 写回 `map_err(|e| e.to_string())`，两侧全绿而用户又掉回兜底句。要关它得引入 `tauri/test` 的 mock app（现在 `Cargo.toml` 既没开 `test` feature 也没有 `[dev-dependencies]`），成本不在这次评审修正的范围里。
+
+## 浮层账本
+
+**「此刻有没有浮层开着」改由应用自己记账**（`overlay-registry.ts`），不再去猜 antd 的 DOM。这关掉了上面那条「`Modal` 没有 `motionDeadline`」的口子：开合是应用发起的，不经过任何动画，也就不存在「标记永远写不上」这回事。
+
+记账挂在三个包装上（`AppOverlay.tsx`）：`AppModal`、`AppDrawer` 与命令式的 `confirmOverlay`。仓库里十六个文件、二十一处调用点全部迁了过去；`test/overlay-wrappers.test.ts` 扫源码树守住这条契约——绕过包装直接用 antd 的真身，那个浮层就不在账上，开着它的时候快捷键会从背后穿过去，所以这条不能靠自觉。
+
+焦点归属那一条留作兜底：账本只认走了包装的浮层，而焦点判据对任何来源的浮层都成立，且不会假阳性——收起来的浮层里一个焦点也没有。
+
+回归用例把那一刻直接造了出来（`overlay-shortcut-guard.test.tsx` 最后一条）：浮层已经关了，再把 DOM 上的收起标记抹掉，断言快捷键照常恢复。判据落在 DOM 上时这条必红。

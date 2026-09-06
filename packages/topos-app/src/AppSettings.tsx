@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Button, Modal } from 'antd';
+import { Button } from 'antd';
 import { X } from 'lucide-react';
+import { AppModal } from './AppOverlay.js';
 
 import type { Appearance } from './appearance.js';
 import type { AppAction, AppState } from './app-state.js';
@@ -189,7 +190,7 @@ export function AppSettings(props: {
    */
   const panes = availablePanes(props);
   return (
-    <Modal
+    <AppModal
       open
       footer={null}
       closable={false}
@@ -335,6 +336,6 @@ export function AppSettings(props: {
           </div>
         </section>
       </div>
-    </Modal>
+    </AppModal>
   );
 }

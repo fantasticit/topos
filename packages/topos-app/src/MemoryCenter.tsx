@@ -1,7 +1,8 @@
 /* eslint-disable max-lines -- 记忆编辑、提案与历史记录共享同一快照事务。 */
-import { Alert, Button, Input, Modal, Popconfirm, Spin, Switch, Tag } from 'antd';
+import { Alert, Button, Input, Popconfirm, Spin, Switch, Tag } from 'antd';
 import { ChevronDown, ChevronUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppModal } from './AppOverlay.js';
 
 import { memoryProposalSummaryOf } from './memory-commands.js';
 import type {
@@ -377,7 +378,7 @@ function MemoryEditor(props: {
     }
   };
   return (
-    <Modal
+    <AppModal
       open
       centered
       width={620}
@@ -425,7 +426,7 @@ function MemoryEditor(props: {
           <Alert type="error" showIcon data-memory-save-error message={error} />
         )}
       </div>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -493,7 +494,7 @@ function HistoryModal(props: {
   readonly onClose: () => void;
 }) {
   return (
-    <Modal open title="修订历史" footer={null} onCancel={props.onClose}>
+    <AppModal open title="修订历史" footer={null} onCancel={props.onClose}>
       {props.history.result.problems.length === 0 ? null : (
         <Alert
           type="warning"
@@ -517,7 +518,7 @@ function HistoryModal(props: {
           </article>
         ))}
       </div>
-    </Modal>
+    </AppModal>
   );
 }
 

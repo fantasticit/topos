@@ -5,6 +5,7 @@ import { shortcutMatches, type AppShortcuts } from './app-shortcuts.js';
 import { DEFAULT_APPEARANCE, TYPE_SIZE_STEPS } from './appearance.js';
 import type { AppAction, AppState } from './app-state.js';
 import { registerWindowShortcut, toggleFullscreen } from './native-shortcuts.js';
+import { openOverlayCount } from './overlay-registry.js';
 
 export function adjacentSessionId(state: AppState, delta: number): string | undefined {
   const sessions = byRecency(state.sessions);
@@ -13,35 +14,23 @@ export function adjacentSessionId(state: AppState, delta: number): string | unde
 }
 
 const OVERLAY = '[role="dialog"],[role="alertdialog"]';
-/*
- * antd 收起浮层的两种做法都留着节点：对话框给外层包装挂内联 `display: none`，抽屉换成
- * `-content-wrapper-hidden` 这个类名。两种都得认，`test/overlay-shortcut-guard.test.tsx`
- * 用真实的 Modal 与 Drawer 钉住这两条假设——antd 换了做法那份用例会红。
- *
- * 不认 `aria-hidden`：这套组件里没有谁会给浮层的祖先加它，而一旦别处为了别的目的加上，
- * 落在它里面的**开着**的浮层会被读成已收起——那正是这条判据要堵的洞，方向还反了。
- */
-const HIDDEN = '[style*="display: none"],[class*="-content-wrapper-hidden"]';
 
 /**
  * **浮层开着的时候，应用快捷键让位给浮层。**
  *
- * 只问「文档里有没有 `role="dialog"`」是不行的：浮层关掉之后节点仍然留着（对话框的
- * `removeOnLeave` 取的是缺省为假的 `destroyOnHidden`，外层 Portal 又是 `autoDestroy: false`，
- * 抽屉更是把 `removeOnLeave` 写死成假），那样问会把「开过一次」读成「正开着」，用户
- * 开关一次执行记录或任务详情，整套快捷键就在这一屏里永久失效。
+ * 主判据是应用自己的那本账（`overlay-registry.ts`）——浮层的开合是应用发起的，不经过
+ * 动画，也不用去猜 antd 把节点收起来时挂了什么标记。从前问 DOM 的两种问法都不成立：
+ * 「文档里有没有 `role="dialog"`」会把「开过一次」读成「正开着」（关掉的节点仍留着），
+ * 而「外层包装有没有收起标记」要等出场动画报结束，`Modal` 偏偏没有 `motionDeadline`。
  *
- * 只问「焦点在不在浮层里」也不行：焦点是在进场动画结束之后才移进面板的，动画那一段
- * 里焦点还留在触发按钮上；浮层里点掉一个随即禁用的按钮，焦点也会退回 `document.body`。
- * 这两种时候浮层明明开着，快捷键却会从它背后穿过去。
- *
- * 所以两条都要：焦点在浮层里算，文档里存在一个没有被收起的浮层也算。
+ * 焦点那一条留作兜底：账本只认走 `AppModal` / `AppDrawer` / `confirmOverlay` 的浮层，
+ * 而焦点归属对任何来源的浮层都成立，且不会假阳性——收起来的浮层里一个焦点也没有。
  */
 function overlayIsActive(target: EventTarget | null): boolean {
-  if (target instanceof Element && target.closest(OVERLAY) !== null) {
+  if (openOverlayCount() > 0) {
     return true;
   }
-  return [...document.querySelectorAll(OVERLAY)].some((node) => node.closest(HIDDEN) === null);
+  return target instanceof Element && target.closest(OVERLAY) !== null;
 }
 
 /**

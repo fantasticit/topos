@@ -1,6 +1,7 @@
-import { Alert, Button, Modal, Popover, Tag } from 'antd';
+import { Alert, Button, Popover, Tag } from 'antd';
 import { Eye, MoreHorizontal, Pencil, Power, PowerOff, Trash2, Wrench } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { confirmOverlay } from './AppOverlay.js';
 
 import type { McpServerRow, McpTestResult } from './mcp-commands.js';
 import { messageOf, secretSummary } from './mcp-view-helpers.js';
@@ -57,7 +58,7 @@ export function McpServerCard(props: {
       void run('服务未启用', activate);
       return;
     }
-    Modal.confirm({
+    confirmOverlay({
       title: `启用受信任服务「${props.server.name}」？`,
       content: '连接测试通过后，此服务提供的工具可直接执行，不再逐次请求确认。',
       okText: '测试并启用',
@@ -66,7 +67,7 @@ export function McpServerCard(props: {
     });
   };
   const remove = () => {
-    Modal.confirm({
+    confirmOverlay({
       title: `删除「${props.server.name}」？`,
       content: '服务配置将从本机移除，既有会话记录不受影响。',
       okText: '删除服务',

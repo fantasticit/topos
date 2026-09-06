@@ -1,5 +1,5 @@
 /* eslint-disable max-lines -- 列表、抽屉与运行记录共享同一自动化视图状态。 */
-import { Button, Card, Drawer, Input, Select, Space, Switch, Tabs, Tooltip } from 'antd';
+import { Button, Card, Input, Select, Space, Switch, Tabs, Tooltip } from 'antd';
 import {
   ArrowLeft,
   CalendarClock,
@@ -10,6 +10,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { AppDrawer } from './AppOverlay.js';
 
 import { AutomationEditor } from './AutomationEditor.js';
 import { AutomationFact, AutomationMissedNote } from './AutomationFacts.js';
@@ -584,7 +585,7 @@ function AutomationTaskDrawer(props: {
     };
   }, [props.task]);
   return (
-    <Drawer
+    <AppDrawer
       width={500}
       open={props.task !== undefined}
       title="定时任务详情"
@@ -647,7 +648,7 @@ function AutomationTaskDrawer(props: {
           </section>
         </div>
       )}
-    </Drawer>
+    </AppDrawer>
   );
 }
 

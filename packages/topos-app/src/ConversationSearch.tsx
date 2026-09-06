@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Input, Modal } from 'antd';
+import { Input } from 'antd';
 import { Search } from 'lucide-react';
 import type { GuiRow } from './transcript-model.js';
 import styles from './conversation-search.module.css';
+import { AppModal } from './AppOverlay.js';
 
 export function ConversationSearch(props: { rows: readonly GuiRow[]; onClose: () => void }) {
   const [query, setQuery] = useState('');
@@ -12,7 +13,7 @@ export function ConversationSearch(props: { rows: readonly GuiRow[]; onClose: ()
       ? []
       : props.rows.filter((row) => searchableText(row).toLocaleLowerCase().includes(needle));
   return (
-    <Modal open title="对话内搜索" footer={null} onCancel={props.onClose} width={680}>
+    <AppModal open title="对话内搜索" footer={null} onCancel={props.onClose} width={680}>
       <Input
         autoFocus
         aria-label="搜索当前对话"
@@ -33,7 +34,7 @@ export function ConversationSearch(props: { rows: readonly GuiRow[]; onClose: ()
           </details>
         ))}
       </div>
-    </Modal>
+    </AppModal>
   );
 }
 

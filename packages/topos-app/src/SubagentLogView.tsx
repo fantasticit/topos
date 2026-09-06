@@ -35,8 +35,9 @@
  * 话说给这台机器听。要读那一段就去「设置 → 诊断」。
  */
 import { useState } from 'react';
-import { Button, Modal } from 'antd';
+import { Button } from 'antd';
 import { ScrollText } from 'lucide-react';
+import { AppModal } from './AppOverlay.js';
 
 import type { SessionReplay } from '@topos/core/observability';
 
@@ -95,7 +96,7 @@ export function SubagentLogEntry(props: { row: GuiRow; port: SubagentLogPort }) 
       >
         <span className={styles.title}>查看执行记录</span>
       </Button>
-      <Modal
+      <AppModal
         open={open}
         centered
         footer={null}
@@ -106,7 +107,7 @@ export function SubagentLogEntry(props: { row: GuiRow; port: SubagentLogPort }) 
         }}
       >
         <SubagentLogBody sessionId={sessionId} settled={settledOf(props.row)} state={state} />
-      </Modal>
+      </AppModal>
     </>
   );
 }
