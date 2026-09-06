@@ -10,6 +10,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use super::{session_of, Daemon, Session};
 
 const RETRY_INTERVAL: Duration = Duration::from_secs(2);
+const STATUS_FETCH_TIMEOUT: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -156,18 +157,33 @@ async fn fetch(
   session: &Session,
   session_id: &str,
 ) -> Result<DesktopStatus, String> {
-  client
-    .get(format!("http://127.0.0.1:{}/desktop-status", session.port))
-    .query(&[("sessionId", session_id)])
-    .header("x-topos-token", &session.token)
-    .send()
+  with_deadline(
+    STATUS_FETCH_TIMEOUT,
+    async {
+      client
+        .get(format!("http://127.0.0.1:{}/desktop-status", session.port))
+        .query(&[("sessionId", session_id)])
+        .header("x-topos-token", &session.token)
+        .send()
+        .await
+        .map_err(|error| error.to_string())?
+        .error_for_status()
+        .map_err(|error| error.to_string())?
+        .json()
+        .await
+        .map_err(|error| error.to_string())
+    },
+  )
+  .await
+}
+
+async fn with_deadline<T>(
+  timeout: Duration,
+  future: impl std::future::Future<Output = Result<T, String>>,
+) -> Result<T, String> {
+  tokio::time::timeout(timeout, future)
     .await
-    .map_err(|error| error.to_string())?
-    .error_for_status()
-    .map_err(|error| error.to_string())?
-    .json()
-    .await
-    .map_err(|error| error.to_string())
+    .map_err(|_| "读取后台任务状态超时，本次沿用最近状态。".to_string())?
 }
 
 fn window_in_foreground(app: &AppHandle) -> bool {
@@ -295,6 +311,21 @@ mod tests {
         .body,
       "月度报告"
     );
+  }
+
+  #[test]
+  fn 状态补取挂起时在期限内返回() {
+    tauri::async_runtime::block_on(async {
+      let guarded = tokio::time::timeout(
+        Duration::from_millis(50),
+        with_deadline(
+          Duration::ZERO,
+          std::future::pending::<Result<(), String>>(),
+        ),
+      )
+      .await;
+      assert!(matches!(guarded, Ok(Err(_))));
+    });
   }
 
 }
