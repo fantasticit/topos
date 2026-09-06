@@ -188,6 +188,45 @@ describe('自带技能的子树', () => {
       expect(existsSync(path.join(root, '.codebuddy-plugin'))).toBe(false);
       expect(existsSync(path.join(root, 'expert.json'))).toBe(true);
     }
-    expect(packages).toHaveLength(23);
+    expect(packages).toHaveLength(31);
+  });
+});
+
+describe('新增专家的参考文档链接', () => {
+  it('相对链接指向实际随包分发的文件', () => {
+    const imported = [
+      'ai-content-creator-team',
+      'engineering-assurance-team',
+      'engineering-workflow-skills',
+      'job-hunt',
+      'marketing-campaign-team',
+      'mermaid-diagram-expert',
+      'opc-team',
+      'stock-partner-team',
+    ];
+    const missing: string[] = [];
+    let checked = 0;
+    function walk(dir: string): void {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const file = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(file);
+        } else if (entry.name.endsWith('.md')) {
+          for (const match of readFileSync(file, 'utf8').matchAll(
+            /\]\((\.{1,2}\/[^)#]+)(?:#[^)]*)?\)/g,
+          )) {
+            checked += 1;
+            if (!existsSync(path.resolve(dir, match[1] as string))) {
+              missing.push(`${file}: ${match[1]}`);
+            }
+          }
+        }
+      }
+    }
+    for (const id of imported) {
+      walk(path.join(BUILTIN_EXPERT_PACKAGES_DIR, id));
+    }
+    expect(checked).toBeGreaterThan(10);
+    expect(missing).toEqual([]);
   });
 });

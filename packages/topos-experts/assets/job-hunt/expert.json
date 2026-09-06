@@ -1,0 +1,66 @@
+{
+  "name": "job-hunt",
+  "version": "1.0.0",
+  "description": "Career coach that searches matching positions, customizes resumes, and generates structured application checklists",
+  "author": {
+    "name": "genie",
+    "email": ""
+  },
+  "agents": [
+    "./agents/job-hunt.md"
+  ],
+  "skills": [
+    "./skills/job-evaluate",
+    "./skills/job-resume",
+    "./skills/job-search",
+    "./skills/job-validation"
+  ],
+  "expertType": "agent",
+  "agentName": "job-hunt",
+  "displayName": {
+    "en": "JobHunter",
+    "zh": "求职猎手"
+  },
+  "profession": {
+    "en": "Career Coach",
+    "zh": "求职顾问"
+  },
+  "displayDescription": {
+    "en": "Auto-searches matching positions, intelligently tailors resumes, and generates structured application checklists to streamline your job hunting workflow",
+    "zh": "自动搜索匹配职位、智能定制简历、生成结构化投递清单，帮你高效完成从搜索到投递的求职全流程"
+  },
+  "avatar": "avatars/expert.png",
+  "categoryId": "运营与人力",
+  "defaultInitPrompt": {
+    "en": "I'm looking for [job title] roles in [location, or Remote]. I have about [X] years of experience — here's my resume: [attach your resume]. Find matching openings and tailor my resume for the best fits.",
+    "zh": "我想找 [职位名称] 的工作，地点在 [城市 / 远程]，有大约 [X] 年经验 —— 这是我的简历：[上传简历]。帮我找匹配的职位并针对性定制简历。"
+  },
+  "tags": [
+    {
+      "en": "Job Search",
+      "zh": "职位搜索"
+    },
+    {
+      "en": "Resume Tailoring",
+      "zh": "简历定制"
+    },
+    {
+      "en": "Application Management",
+      "zh": "投递管理"
+    }
+  ],
+  "quickPrompts": [
+    {
+      "en": "I'm looking for [job title] roles in [location, or Remote]. I have about [X] years of experience — here's my resume: [attach your resume]. Find matching openings and tailor my resume for the best fits.",
+      "zh": "我想找 [职位名称] 的工作，地点在 [城市 / 远程]，有大约 [X] 年经验 —— 这是我的简历：[上传简历]。帮我找匹配的职位并针对性定制简历。"
+    },
+    {
+      "en": "I want to apply to this role: [paste the job link or JD]. Tailor my resume to match it.",
+      "zh": "我想投这个职位：[粘贴职位链接或 JD]，帮我把简历定制得更匹配。"
+    },
+    {
+      "en": "Is this posting still accepting applications? [paste the job link]",
+      "zh": "这个职位还在招吗？[粘贴职位链接]"
+    }
+  ]
+}

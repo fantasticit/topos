@@ -109,11 +109,11 @@ const FOREIGN_MARKS: readonly { readonly why: string; readonly pattern: RegExp }
 ];
 
 describe('随仓预制的专家包', () => {
-  it('二十三个包全部读得出来，一个都没被拒', async () => {
+  it('三十一个包全部读得出来，一个都没被拒', async () => {
     const found = await builtinExpertPackages(DEFAULTS);
 
     expect(found.rejected).toEqual([]);
-    expect(found.packages).toHaveLength(23);
+    expect(found.packages).toHaveLength(31);
   });
 
   it('目录名就是包 id：自带技能的命名空间与撞名时的归属都认它', async () => {
@@ -136,21 +136,26 @@ describe('随仓预制的专家包', () => {
       }
     }
 
-    expect(names.size).toBe(52);
+    expect(names.size).toBe(84);
     for (const name of names) {
       expect(definitions.get(name)?.body.length ?? 0).toBeGreaterThan(0);
     }
   });
 
-  it('五个专家团的主理人不派出去，但它的正文仍在包里读得到', async () => {
+  it('十个专家团的主理人不派出去，但它的正文仍在包里读得到', async () => {
     const found = await builtinExpertPackages(DEFAULTS);
     const teams = found.packages.filter((one) => one.manifest.kind === 'team');
 
     expect(teams.map((one) => one.manifest.id).sort()).toEqual([
       'a-share-analysis',
+      'ai-content-creator-team',
+      'engineering-assurance-team',
       'gpt-researcher-team',
+      'marketing-campaign-team',
+      'opc-team',
       'product-strategy-team',
       'software-company',
+      'stock-partner-team',
       'trading-agent',
     ]);
     for (const team of teams) {
@@ -238,5 +243,27 @@ describe('随仓预制的专家包', () => {
     walk(BUILTIN_EXPERT_PACKAGES_DIR);
 
     expect(offenders.sort()).toEqual([]);
+  });
+});
+
+describe('新增团队成员的可选工具', () => {
+  it('金融查询进入成员工具表，未配置服务与交易工具不进入', async () => {
+    const found = await builtinExpertPackages(DEFAULTS);
+    const source = found.expertSources.find((one) => one.pluginId === 'stock-partner-team');
+    const names = (await source?.source.list()) ?? [];
+    expect(names).toHaveLength(6);
+    for (const name of names) {
+      const config = parseExpertConfig((await source?.source.load(name)) as string, name);
+      const base = ['Read', 'Glob', 'Grep', 'Bash', 'Skill'];
+      const optional = ['mcp__westock-mcp__data_quote', 'mcp__westock-mcp__tool_filter'];
+      const installed = resolveExpertConfig(config, [
+        ...base,
+        ...optional,
+        'mcp__westock-mcp__portfolio_add',
+      ]);
+      expect(installed.toolNames).toEqual(expect.arrayContaining(optional));
+      expect(installed.toolNames).not.toContain('mcp__westock-mcp__portfolio_add');
+      expect(resolveExpertConfig(config, base).toolNames).toEqual(base);
+    }
   });
 });
