@@ -130,6 +130,7 @@ function processIcon(row: GuiRow): ReactNode {
    */
   return (
     <AgentAvatar
+      fill
       {...(row.expert === undefined ? {} : { agent: row.expert })}
       icon={processIdentityOf(row).icon}
     />

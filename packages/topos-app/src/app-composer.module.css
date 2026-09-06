@@ -11,15 +11,8 @@
 }
 
 .transcript {
-  width: min(
-    calc(880px - var(--conversation-content-inset, 38px)),
-    calc(100% - var(--conversation-content-inset, 38px))
-  );
-  margin-right: auto;
-  margin-left: max(
-    var(--conversation-content-inset, 38px),
-    calc((100% - 880px) / 2 + var(--conversation-content-inset, 38px))
-  );
+  width: min(var(--conversation-max-width), 100%);
+  margin-inline: auto;
 }
 
 .form {
@@ -30,10 +23,9 @@
   flex-direction: column;
   width: 100%;
   overflow: visible;
-  background: hsl(var(--foreground) / 0.04);
+  background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
-  border-radius: 18px;
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-panel);
   padding: 0;
   transition:
     border-color var(--motion),
@@ -64,9 +56,7 @@
 }
 
 :global(html[data-native-style='bubble']) .form:focus-within {
-  box-shadow:
-    var(--shadow-md),
-    0 0 0 3px hsl(var(--tone-blue) / 0.1);
+  box-shadow: none;
 }
 
 :global(html[data-native-style='bubble']) .menu {
@@ -76,9 +66,7 @@
 /* 光标在里面时把边框点亮：这一框是整个界面唯一的输入口，它得看得出"轮到你了"。 */
 .form:focus-within {
   border-color: hsl(var(--tone-blue) / 0.45);
-  box-shadow:
-    var(--shadow-md),
-    0 0 0 3px hsl(var(--tone-blue) / 0.1);
+  box-shadow: none;
 }
 
 .menu {
@@ -172,13 +160,7 @@
 }
 
 .body {
-  padding: 14px 14px 8px;
-  background: hsl(var(--card));
-  border-radius: 17px 17px 12px 12px;
-}
-
-:global(html[data-native-style='liquid-glass']) .body {
-  background: transparent;
+  padding: 14px var(--conversation-body-inset) 8px;
 }
 
 .field {

@@ -34,8 +34,10 @@
   padding: 2px 0;
   background: transparent;
   font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
   text-align: left;
-  color: hsl(var(--subtle));
+  color: var(--conversation-secondary);
 }
 
 .head[data-process-toggle] {
@@ -53,60 +55,31 @@
   align-items: center;
   justify-content: center;
   width: var(--icon-inline-box);
-  height: var(--icon-inline-box);
+  height: 1.5em;
   line-height: 0;
   color: inherit;
+  /* 偏移放在容器上，避免旋转动画覆盖垂直对齐。 */
+  transform: translateY(-1px);
 }
 
 .icon :global(svg) {
   display: block;
   width: var(--icon-glyph-sm);
   height: var(--icon-glyph-sm);
+  stroke-width: 1.75;
 }
 
-/*
- * **图标是这一屏的索引**：读文件蓝、执行命令紫、派出去的专家各有各的色（档位由
- * `agent-identity.ts` 给，色值在 tokens.css 按亮暗两套定义）。此前四类事共用两个
- * 灰图标，一屏十几条过程只能逐条读字才分得清。
- *
- * 只给图标上色，不给整卡上底色——那条裁决在本文件开头，一屏十几个彩色方块会盖过内容。
- */
+/* 保留语义色相，降低彩度；所有过程共用线性图标，不再叠加色块和扫光。 */
 .card[data-tone] .icon {
-  color: hsl(var(--tone));
-}
-
-/*
- * 子代理与流程是**例外**：它们不是"我顺手调了个工具"，是派出去的一个人 / 一条在跑的
- * 流水线。给一块弱底把它从工具流里拎出来，代价是每屏最多几个，不会变成噪音。
- */
-.card[data-row='subagent'] .icon,
-.card[data-row='workflow'] .icon {
-  border-radius: 7px;
-  background: hsl(var(--tone) / 0.14);
-}
-
-/*
- * **跑着的那张卡自己会动。** 一条高光沿着图标底扫过去，外加一圈同色描边。
- *
- * 只动色调通道，不动布局：一屏可能有三四条在跑，任何会改变尺寸的动画都会让整段
- * 转录抖起来。收尾之后动画消失——静止本身就是"这件事结束了"的信号。
- */
-.card[data-status='running'] .icon,
-.card[data-status='in_progress'] .icon {
-  background: linear-gradient(
-    100deg,
-    hsl(var(--tone) / 0.22),
-    hsl(var(--tone) / 0.06) 45%,
-    hsl(var(--tone) / 0.22)
+  color: color-mix(
+    in srgb,
+    hsl(var(--tone)) var(--conversation-icon-chroma),
+    var(--conversation-secondary)
   );
-  background-size: 200% 100%;
-  box-shadow: 0 0 0 1px hsl(var(--tone) / 0.34);
-  animation: tone-sweep 2.4s linear infinite;
 }
 
-/* 受阻不是在跑：它停着等人，因此有描边、没有扫光。 */
-.card[data-status='blocked'] .icon {
-  box-shadow: 0 0 0 1px hsl(var(--tone-amber) / 0.4);
+.head[data-process-toggle]:hover {
+  color: hsl(var(--foreground));
 }
 
 /* 状态文字跟着状态走：跑着的、受阻的、失败的各有各的色，收尾的淡下去。 */
@@ -123,14 +96,10 @@
   color: hsl(var(--tone-rose));
 }
 
-/*
- * 收尾的两档也要分得开：**成功是绿的、失败是红的**，此前它们同为一种灰。
- * 成功那一档压到 0.78——它已经过去了，不该和正在跑的抢注意力，但"跑完了"与
- * "炸了"必须一眼分得出。
- */
+/* 完成状态退回次要文字；失败和受阻仍由上方的状态色明确区分。 */
 .card[data-status='completed'] .state,
 .card[data-status='done'] .state {
-  color: hsl(var(--tone-green) / 0.78);
+  color: var(--conversation-secondary);
 }
 
 .card[data-status='interrupted'] .state {
@@ -177,7 +146,7 @@
   min-width: 0;
   margin-left: calc(var(--icon-inline-box) / 2 - 1px);
   padding: 2px 0 2px 14px;
-  border-left: 2px solid hsl(var(--tone, var(--foreground)) / 0.32);
+  border-left: 1px solid hsl(var(--border));
 }
 
 .detailBody {
@@ -242,14 +211,33 @@
   overflow-x: auto;
 }
 
-.open {
-  align-self: flex-start;
-  background: transparent;
-  color: hsl(var(--foreground) / 0.55);
-  cursor: pointer;
-  padding: 0;
-  text-align: left;
+.open:global(.ant-btn) {
+  height: auto;
+  margin-left: -1px;
+  padding: 1px 0;
+  border: 1px solid transparent;
+  gap: 8px;
   font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--conversation-secondary);
+}
+
+.open :global(.ant-btn-icon) {
+  display: flex;
+}
+
+.open:hover {
+  color: hsl(var(--foreground));
+}
+
+.open:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.icon :global(img) {
+  width: var(--icon-glyph-sm);
+  height: var(--icon-glyph-sm);
 }
 
 /*
@@ -290,7 +278,7 @@
   white-space: nowrap;
   font-size: var(--fs-xs);
   line-height: 1.5;
-  color: hsl(var(--subtle));
+  color: var(--conversation-secondary);
 }
 
 .taskTag {
@@ -386,35 +374,7 @@
   }
 }
 
-/*
- * 扫光与呼吸的 keyframes **各文件各定义一份**。
- *
- * 不能放全局 CSS 里共用：CSS Modules 会把 `animation` 里的名字一并局部化，而全局那份
- * 名字不变——两边对不上，动画静静地不跑（实测：`getAnimations()` 返回空数组，页面上
- * 一切正常，只是没动）。三行的重复，换的是"写下去就一定生效"。
- */
-@keyframes tone-sweep {
-  to {
-    background-position: -200% 0;
-  }
-}
-
-/*
- * **不喜欢动效的人，两条无限循环都停下。**
- *
- * 停的是"一直在动"这件事，不是那条信息：色带与转圈各自的静止形态仍然与收尾的
- * 那一档长得不一样（颜色、位置都在），所以"这一条还在跑"照旧看得出来。
- *
- * 与 `team-board.module.css` 里那条流光同一套规矩：动效可以减，信息不能减。
- */
 @media (prefers-reduced-motion: reduce) {
-  /*
-   * 选择器要与上面那两条**逐字对齐**（含属性那一段）：写一个特异度更低的
-   * `.icon` 压不住 `.card[data-status='running'] .icon`，而那种失败是静默的
-   * ——媒体查询照样匹配，动画照样在转。
-   */
-  .card[data-status='running'] .icon,
-  .card[data-status='in_progress'] .icon,
   .spin {
     animation: none;
   }

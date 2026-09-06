@@ -83,14 +83,17 @@ export function SubagentLogEntry(props: { row: GuiRow; port: SubagentLogPort }) 
   return (
     <>
       <Button
-        type="link"
-        size="small"
-        className={styles.open ?? ''}
-        icon={<ScrollText size={13} />}
+        type="text"
+        className={`${styles.head} ${styles.open}`}
+        icon={
+          <span className={styles.icon} aria-hidden="true">
+            <ScrollText />
+          </span>
+        }
         data-subagent-log={sessionId}
         onClick={load}
       >
-        查看执行记录
+        <span className={styles.title}>查看执行记录</span>
       </Button>
       <Modal
         open={open}

@@ -44,6 +44,7 @@ export function MarkdownBody(props: {
   const dark = useColorScheme() === 'dark';
   return (
     <Streamdown
+      className="markdown-flow"
       mode={props.live ? 'streaming' : 'static'}
       parseIncompleteMarkdown={props.live}
       isAnimating={props.animating === true}

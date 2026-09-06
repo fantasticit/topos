@@ -14,7 +14,6 @@
  * 那些恰恰是"这次结果为什么和预期不一样"的唯一线索。
  */
 import { cleanup, render } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { TranscriptPane } from '@/AppTranscript.js';
@@ -115,8 +114,7 @@ describe('错误进得了转录', () => {
  * 不上帧流）。于是卡片有头无身——用户点开一次，什么都没有，再点一次，还是没有。
  */
 describe('空卡片不摆展开箭头', () => {
-  it('工具没有任何输出时，不给展开入口', async () => {
-    const user = userEvent.setup();
+  it('工具没有任何输出时，不给展开入口', () => {
     const transcript = feed([
       event(1, { type: 'tool.started', callId: 'c1', name: 'work_create' }),
       event(2, { type: 'tool.finished', callId: 'c1', name: 'work_create', status: 'ok' }),
@@ -124,7 +122,6 @@ describe('空卡片不摆展开箭头', () => {
 
     const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);
 
-    await user.click(container.querySelector('[data-activity-toggle]') as HTMLElement);
     const card = container.querySelector('[data-row="tool"]');
     expect(card).not.toBeNull();
     expect(card?.querySelector('[data-process-toggle]')).toBeNull();

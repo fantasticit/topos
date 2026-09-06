@@ -4,7 +4,6 @@ import { Copy, FileText, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import type { UiSession } from './app-state.js';
-import { ActivityGroup } from './ActivityGroup.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import { noticeToneOf } from './agent-identity.js';
 // 时刻与耗时的说法**全应用只有一份**——理由见 `moment-text.ts`。
@@ -20,7 +19,6 @@ import {
 } from './AppLibrary.js';
 import { PresentationCard } from './PresentationCard.js';
 import { ProcessCard } from './ProcessCard.js';
-import { isDoneStatus } from './process-names.js';
 import { RequestCard } from './RequestCard.js';
 import type { SubagentLogPort } from './subagent-log.js';
 import { TaskListCard } from './TaskListCard.js';
@@ -475,33 +473,8 @@ function assistantSurface(
   const requests = kept.filter((row) => row.kind === 'request');
   const nodes: ReactNode[] = [];
   const shown = kept.filter((row) => !nested.has(row.id) && !isDurationOnly(row));
-  let activities: GuiRow[] = [];
-  const flushActivities = (): void => {
-    if (activities.length === 0) {
-      return;
-    }
-    if (activities.length === 1) {
-      const [activity] = activities;
-      if (activity) {
-        nodes.push(
-          <ProcessCard key={activity.id} row={activity} onOpenLibrary={view.onOpenLibrary} />,
-        );
-      }
-      activities = [];
-      return;
-    }
-    nodes.push(
-      <ActivityGroup
-        key={`activity-group-${activities[0]?.id ?? 'unknown'}`}
-        rows={activities}
-        onOpenLibrary={view.onOpenLibrary}
-      />,
-    );
-    activities = [];
-  };
   for (const entry of groupMembers(mergeNotices(groupTasks(shown)))) {
     if (Array.isArray(entry)) {
-      flushActivities();
       nodes.push(groupNode(entry as readonly GuiRow[], view.board));
       continue;
     }
@@ -512,11 +485,6 @@ function assistantSurface(
     if (row.kind === 'artifact') {
       continue;
     }
-    if (groupableActivity(row, pinned.length)) {
-      activities.push(row);
-      continue;
-    }
-    flushActivities();
     if (row.kind === 'request') {
       nodes.push(<RequestCard key={row.id} row={projectRequestRow(row, ctx)} />);
       continue;
@@ -534,20 +502,7 @@ function assistantSurface(
       </AssistantBodyRow>,
     );
   }
-  flushActivities();
   return nodes;
-}
-
-const ACTIVITY_BREAK_STATUSES = new Set(['blocked', 'failed', 'interrupted', 'cancelled']);
-
-/** 只有普通、连续、已经结束且无需用户操作的过程能进入活动片段。 */
-function groupableActivity(row: GuiRow, pinnedRequestCount: number): boolean {
-  return (
-    (row.kind === 'think' || row.kind === 'tool') &&
-    pinnedRequestCount === 0 &&
-    (row.frozen || isDoneStatus(row.status)) &&
-    !ACTIVITY_BREAK_STATUSES.has(row.status ?? '')
-  );
 }
 
 /** 成段的行画成哪一张卡：一份任务清单，还是一次派活的黑板。 */

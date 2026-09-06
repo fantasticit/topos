@@ -25,7 +25,8 @@
 .list {
   position: relative;
   width: 100%;
-  max-width: 880px;
+  max-width: var(--conversation-max-width);
+  padding-inline: var(--conversation-text-inset);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -105,7 +106,7 @@
 }
 
 .assistant {
-  --assistant-content-inset: var(--conversation-content-inset, 38px);
+  --assistant-content-inset: 0px;
 
   display: flex;
   flex-direction: column;
@@ -440,15 +441,15 @@
   display: flex;
   /*
    * **顶对齐，不是居中。** 认不出的事件会把自己的本体摆进正文（`transcript-foreign.ts`），
-   * 那是多行的；居中对齐会让图标飘到一段文字的中间去。单行那些靠 `.noticeIcon` 的
-   * 上边距补回视觉居中。
+   * 那是多行的；居中对齐会让图标飘到一段文字的中间去。图标框与文字首行共用行高，
+   * 多行提示仍与第一行对齐。
    */
   align-items: flex-start;
   gap: 8px;
   padding: 2px 0;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   line-height: 1.5;
-  color: hsl(var(--foreground) / 0.55);
+  color: var(--conversation-secondary);
 }
 
 .noticeIcon {
@@ -457,7 +458,7 @@
   align-items: center;
   justify-content: center;
   width: var(--icon-inline-box);
-  height: var(--icon-inline-box);
+  height: 1.5em;
   line-height: 0;
 }
 
@@ -465,6 +466,7 @@
   display: block;
   width: var(--icon-glyph-sm);
   height: var(--icon-glyph-sm);
+  transform: translateY(-1px);
 }
 
 /*
@@ -472,7 +474,11 @@
  * 黄块通胀的开始——那正是 `notice-fields.ts` 里静掉 `MODEL_USAGE_FILLED` 的起因。
  */
 .noticeLine[data-tone] :global(svg) {
-  color: hsl(var(--tone));
+  color: color-mix(
+    in srgb,
+    hsl(var(--tone)) var(--conversation-icon-chroma),
+    var(--conversation-secondary)
+  );
 }
 
 .noticeLine[data-tone='amber'] .noticeText {
@@ -496,4 +502,11 @@
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   color: hsl(var(--foreground) / 0.38);
+}
+
+/* 工具与单行提示属于同一活动流，连续出现时共用间距；正文和错误卡仍保留分隔。 */
+.body
+  > :is(:global([data-process-open]), .noticeLine)
+  + :is(:global([data-process-open]), .noticeLine) {
+  margin-top: -8px;
 }
