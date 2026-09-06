@@ -1,3 +1,5 @@
+import { BookOpen } from 'lucide-react';
+import { activePluginSurfaces } from '@/app/routing/wiki-surface.js';
 import { composeWikiTask } from './wiki-actions.js';
 import { createWikiService } from '@/features/wiki/data/index.js';
 import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
@@ -479,7 +481,11 @@ export function AppWorkspace(props: AppProps) {
           onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
           sidebar={
             <AppSidebar
-              capabilities={live.capabilities}
+              additionalNav={activePluginSurfaces(live.capabilities).map(({ id, title }) => ({
+                id,
+                title,
+                icon: <BookOpen size={16} />,
+              }))}
               state={navigation.sidebarState}
               dispatch={dispatch}
               workspaces={workspaces}
@@ -641,7 +647,14 @@ export function AppWorkspace(props: AppProps) {
                 automation={automation}
                 wiki={wikiService}
                 onWikiCompose={(text) => {
-                  void composeWikiTask(text, bridge, workspaceId, workspaces, dispatch, liveDispatch);
+                  void composeWikiTask(
+                    text,
+                    bridge,
+                    workspaceId,
+                    workspaces,
+                    dispatch,
+                    liveDispatch,
+                  );
                 }}
               />
             }

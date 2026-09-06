@@ -6,7 +6,7 @@ import { WikiPane } from '@/features/wiki/index';
 import { antdTheme } from '@/shared/theme/antd-theme';
 import 'antd/dist/reset.css';
 import '@/shared/theme/tokens.css';
-import '@/shared/theme/markdown.css';
+import '@/shared/ui/markdown.css';
 import '@/shared/theme/antd-button.css';
 
 document.documentElement.dataset.scheme =

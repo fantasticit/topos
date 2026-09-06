@@ -2,7 +2,7 @@
 export const WIKI_TEST_TARGETS = [
   ...['index.ts', 'model/index.ts', 'model/ports.ts', 'data/index.ts', 'data/wiki-service.ts'].map(
     (file) => [
-      'packages/topos-app/src/features/wiki/' + file,
+      `packages/topos-app/src/features/wiki/${file}`,
       ['test/integration/wiki-wire.test.tsx'],
     ],
   ),

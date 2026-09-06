@@ -132,13 +132,35 @@ function mentionsSource(text: string, target: string): boolean {
   return new RegExp(`${escaped}(?![\\p{L}\\p{N}_./-])`, 'u').test(text);
 }
 
+/** Markdown 目标允许尖括号包装和嵌套括号；不能在第一个右括号处截断。 */
+function inlineTarget(text: string): string | undefined {
+  if (text.startsWith('<')) {
+    return /^<([^<>\n]*)>\s*(?:["'][^\n]*["']\s*)?\)/.exec(text)?.[1];
+  }
+  let depth = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === '\\') {
+      index += 1;
+    } else if (char === '(') {
+      depth += 1;
+    } else if (char === ')' && depth > 0) {
+      depth -= 1;
+    } else if (char === ')' || /\s/.test(char ?? '')) {
+      return text.slice(0, index).replace(/\\([()])/g, '$1');
+    }
+  }
+  return undefined;
+}
+
 function linksOf(file: WikiFile, paths: readonly string[]): WikiLink[] {
   const links: WikiLink[] = [];
   mapProse(file.text ?? '', (part) => {
-    const pattern = /\[\[([^\]\n]+)\]\]|(?<!!)\[[^\]\n]*\]\(([^\s)]+)(?:\s+[^)]*)?\)/g;
+    const pattern = /\[\[([^\]\n]+)\]\]|(?<!!)\[[^\]\n]*\]\(/g;
     for (const match of part.matchAll(pattern)) {
-      const target = match[1]?.split('|')[0] ?? match[2] ?? '';
-      if (/^[a-z][a-z\d+.-]*:/i.test(target)) {
+      const target =
+        match[1]?.split('|')[0] ?? inlineTarget(part.slice(match.index + match[0].length));
+      if (target === undefined || /^[a-z][a-z\d+.-]*:/i.test(target)) {
         continue;
       }
       links.push({ from: file.path, target, to: resolveWikiLink(target, file.path, paths) });

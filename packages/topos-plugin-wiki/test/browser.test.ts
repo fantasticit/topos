@@ -69,3 +69,12 @@ it('来源路径引用不误配同前缀文件', () => {
   ]);
   expect(result.links.map((link) => link.to)).toEqual(['raw/source.md.bak']);
 });
+
+it('合法尖括号和平衡括号目标与正文跳转保持一致', () => {
+  const result = buildWikiSnapshot([
+    { path: 'gen/a.md', text: '[B](b(v2).md) [资料](<../raw/source.md>)' },
+    { path: 'gen/b(v2).md', text: '' },
+    { path: 'raw/source.md', text: '' },
+  ]);
+  expect(result.links.map((link) => link.to)).toEqual(['gen/b(v2).md', 'raw/source.md']);
+});
