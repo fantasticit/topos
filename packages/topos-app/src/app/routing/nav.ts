@@ -6,6 +6,7 @@ export const MAIN_ROUTES = [
   'transcript',
   'workspaces',
   'library',
+  'wiki',
   'expert-skills',
   'connectors',
   'workflows',

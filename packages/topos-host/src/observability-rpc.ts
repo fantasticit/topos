@@ -200,3 +200,12 @@ export async function runInspect(host: ToposHost, input: RunInspectInput): Promi
   }
   return detail;
 }
+
+/**
+ * 日界的时区偏移。**由客户端给，不在这一层读机器状态**——折叠是纯函数，
+ * 宿主读一次本机时区就等于同一份日志在两台机器上给出不同的连续天数。
+ */
+export function foldOptionsOf(params: Record<string, unknown>): { timeZoneOffsetMinutes?: number } {
+  const offset = params.timeZoneOffsetMinutes;
+  return typeof offset === 'number' ? { timeZoneOffsetMinutes: offset } : {};
+}

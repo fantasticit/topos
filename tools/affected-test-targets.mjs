@@ -1,3 +1,4 @@
+import { WIKI_TEST_TARGETS } from './affected-test-targets-wiki.mjs';
 import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
 import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
 /**
@@ -107,6 +108,7 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  */
 export const TARGETED_TEST_ENTRIES = [
   ...APP_MODULE_TARGETS,
+  ...WIKI_TEST_TARGETS,
   ['tools/app-module-test-targets.mjs', ['affected-tests.test.ts']],
   ['tools/browser-test-plan.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-targets.mjs', ['affected-tests.test.ts']],

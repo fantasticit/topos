@@ -117,6 +117,7 @@ export default defineConfig({
         '../topos-plugin-image-generation/src/index.ts',
       ),
       '@topos/plugin-app-theme': path.resolve(__dirname, '../topos-plugin-app-theme/src/index.ts'),
+      '@topos/plugin-wiki/browser': path.resolve(__dirname, '../topos-plugin-wiki/src/browser.ts'),
       '@topos/plugin-wiki': path.resolve(__dirname, '../topos-plugin-wiki/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },

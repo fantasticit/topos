@@ -1,3 +1,5 @@
+import { WikiRoute } from '@/features/wiki/index.js';
+import type { WikiService } from '@/features/wiki/model/index.js';
 import { ConnectorsPane } from '@/app/composition/AppPanes.js';
 import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
@@ -23,6 +25,8 @@ import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
 interface WorkspaceRoutesProps {
+  wiki?: WikiService | undefined;
+  onWikiCompose: (text: string) => void;
   library: readonly LibraryRow[];
   onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
   actions?: HostActions | undefined;
@@ -79,6 +83,19 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const { state, dispatch } = props;
   return (
     <>
+      {state.route === 'wiki' &&
+      props.capabilities.some((item) => item.id === 'wiki' && item.enabled) ? (
+        <WikiRoute
+          service={props.wiki}
+          workspaceId={state.workspaceId}
+          workspaces={props.workspaces}
+          onWorkspace={(workspaceId) => {
+            props.onSelectWorkspace(workspaceId);
+            dispatch({ type: 'route', route: 'wiki' });
+          }}
+          onCompose={props.onWikiCompose}
+        />
+      ) : null}
       {state.route === 'library' ? (
         <LibraryPane
           items={props.library}

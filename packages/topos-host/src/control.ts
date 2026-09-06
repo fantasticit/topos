@@ -1,3 +1,4 @@
+import { handleWiki, WIKI_METHODS } from './wiki-rpc.js';
 import { handleConnector, CONNECTOR_METHODS } from './connectors/rpc.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
@@ -37,7 +38,7 @@ import { AUTOMATION_METHODS, handleAutomation } from './automation-rpc.js';
 import { DIAGNOSTICS_METHODS, handleDiagnostics } from './diagnostics-rpc.js';
 import { doctorCheck } from './doctor-check.js';
 import { handleModel, MODEL_METHODS } from './model-rpc.js';
-import { runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
+import { foldOptionsOf, runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
 import {
   approveKernelPlugin,
   listKernelPlugins,
@@ -313,6 +314,7 @@ const METHODS: Record<string, MethodHandler> = {
   ...bindMethods(DIAGNOSTICS_METHODS, handleDiagnostics),
   // 设置里的长期记忆管理：用户级与工作区级共用这一组读写入口。
   ...bindMethods(MEMORY_METHODS, handleMemory),
+  ...bindMethods(WIKI_METHODS, handleWiki),
   // MCP 配置与 CLI 共读用户级 config.json；列表和回执始终经过秘密脱敏。
   ...bindMethods(MCP_METHODS, handleMcp),
   ...bindMethods(CONNECTOR_METHODS, handleConnector),
@@ -738,15 +740,6 @@ function storedSkinOf(params: Record<string, unknown>): StoredSkin {
      */
     ...pickThemeExtras(params),
   };
-}
-
-/**
- * 日界的时区偏移。**由客户端给，不在这一层读机器状态**——折叠是纯函数，
- * 宿主读一次本机时区就等于同一份日志在两台机器上给出不同的连续天数。
- */
-function foldOptionsOf(params: Record<string, unknown>): { timeZoneOffsetMinutes?: number } {
-  const offset = params.timeZoneOffsetMinutes;
-  return typeof offset === 'number' ? { timeZoneOffsetMinutes: offset } : {};
 }
 
 function failure(id: string | number | null, error: unknown): JsonRpcResponse {

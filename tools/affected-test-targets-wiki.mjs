@@ -1,0 +1,39 @@
+/** 知识库阅读面与真实行为用例的推送映射。 */
+export const WIKI_TEST_TARGETS = [
+  ...['index.ts', 'model/index.ts', 'model/ports.ts', 'data/index.ts', 'data/wiki-service.ts'].map(
+    (file) => [
+      'packages/topos-app/src/features/wiki/' + file,
+      ['test/integration/wiki-wire.test.tsx'],
+    ],
+  ),
+  [
+    'packages/topos-app/src/features/wiki/ui/WikiPane.tsx',
+    ['test/features/wiki/ui/wiki-pane.test.tsx', 'test/integration/wiki-wire.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/features/wiki/ui/WikiArticle.tsx',
+    ['test/features/wiki/ui/wiki-pane.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/features/wiki/ui/WikiGraph.tsx',
+    ['test/features/wiki/ui/wiki-pane.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/app/routing/wiki-surface.ts',
+    ['test/features/wiki/ui/wiki-pane.test.tsx', 'test/integration/wiki-wire.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/app/composition/wiki-actions.ts',
+    ['test/app/composition/wiki-actions.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/features/wiki/application/use-wiki.ts',
+    ['test/features/wiki/application/use-wiki.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/features/wiki/ui/wiki-pane.module.css',
+    ['test/features/wiki/ui/wiki-pane.test.tsx'],
+  ],
+  ['packages/topos-app/gallery/wiki-preview.tsx', ['test/features/wiki/ui/wiki-pane.test.tsx']],
+  ['packages/topos-app/wiki-preview.html', ['test/features/wiki/ui/wiki-pane.test.tsx']],
+];

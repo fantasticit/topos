@@ -1,3 +1,5 @@
+import { composeWikiTask } from './wiki-actions.js';
+import { createWikiService } from '@/features/wiki/data/index.js';
 import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
 import { setCapabilityEnabled } from '@/features/capabilities/data/index.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
@@ -129,6 +131,7 @@ export function AppWorkspace(props: AppProps) {
     }
   }, []);
   const bridge = useHostRuntime(props.bridge, liveDispatch);
+  const wikiService = useMemo(() => createWikiService(bridge), [bridge]);
   const workspaceService = useMemo(() => createWorkspaceService(bridge), [bridge]);
   const preferenceService = useMemo(() => createPreferenceService(bridge), [bridge]);
   const catalogService = useMemo(() => createSkillCatalogService(bridge), [bridge]);
@@ -476,6 +479,7 @@ export function AppWorkspace(props: AppProps) {
           onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
           sidebar={
             <AppSidebar
+              capabilities={live.capabilities}
               state={navigation.sidebarState}
               dispatch={dispatch}
               workspaces={workspaces}
@@ -635,6 +639,10 @@ export function AppWorkspace(props: AppProps) {
                 assets={assets}
                 state={{ ...state, sessions }}
                 automation={automation}
+                wiki={wikiService}
+                onWikiCompose={(text) => {
+                  void composeWikiTask(text, bridge, workspaceId, workspaces, dispatch, liveDispatch);
+                }}
               />
             }
           />

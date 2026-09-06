@@ -1,4 +1,7 @@
 import { Button, Input, Popover } from 'antd';
+import { BookOpen } from 'lucide-react';
+import { activePluginSurfaces } from '@/app/routing/wiki-surface.js';
+import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import {
   AlertCircle,
   Bot,
@@ -54,6 +57,7 @@ const NAV_LABELS: Record<PrimaryNavId, string> = {
 };
 
 export function AppSidebar(props: {
+  readonly capabilities?: readonly CapabilityRow[];
   readonly state: AppState;
   readonly dispatch: (action: AppAction) => void;
   readonly workspaces: readonly ListedWorkspace[];
@@ -215,6 +219,21 @@ export function AppSidebar(props: {
              * 它与「新建任务」是两回事：那颗是"现在开始做一件事"，这一枚是"按时间
              * 自动发起的那些"。两格并列时名字必须分得开，否则用户不知道该点哪个。
              */}
+            {activePluginSurfaces(props.capabilities ?? []).map((surface) => (
+              <Button
+                key={surface.id}
+                type="text"
+                className={nav.item ?? ''}
+                data-nav-route={surface.id}
+                data-active={String(state.route === surface.id)}
+                aria-label={surface.title}
+                title={surface.title}
+                icon={<BookOpen size={16} />}
+                onClick={() => dispatch({ type: 'route', route: surface.id })}
+              >
+                {collapsed ? undefined : surface.title}
+              </Button>
+            ))}
             <AutomationNavButton
               collapsed={collapsed}
               active={state.route === 'automation'}

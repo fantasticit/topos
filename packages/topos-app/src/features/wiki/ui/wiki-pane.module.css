@@ -1,0 +1,243 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 620px;
+  height: 100%;
+  color: hsl(var(--foreground));
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 16px;
+  flex-wrap: wrap;
+}
+.workspace {
+  min-width: 160px;
+  margin-right: auto;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 210px;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid hsl(var(--border));
+}
+.navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 16px 16px 0;
+  min-width: 0;
+  border-right: 1px solid hsl(var(--border));
+}
+.pageList {
+  overflow-y: auto;
+  max-height: 65vh;
+}
+.pageList button {
+  align-items: flex-start;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 10px;
+  text-align: left;
+  font: inherit;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.pageList button:hover {
+  background: var(--hover-bg);
+}
+.pageList button[aria-current='page'] {
+  background: var(--active-bg);
+  font-weight: 600;
+}
+.pageList button:focus-visible,
+.graph g[role='button']:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.pageList small,
+.muted,
+.path {
+  color: hsl(var(--tone-slate));
+  font-size: var(--fs-xs);
+}
+.pageList small,
+.pageList span {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reader {
+  min-width: 0;
+}
+.readerTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 20px;
+  flex-wrap: wrap;
+}
+.path {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.article {
+  padding: 12px 32px 48px;
+  max-width: 75ch;
+  margin: auto;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-md);
+  line-height: 1.75;
+}
+.article h1 {
+  font-size: var(--fs-2xl);
+  line-height: 1.35;
+  margin: 8px 0 24px;
+}
+.article h2 {
+  margin-top: 32px;
+}
+.article img {
+  max-width: 100%;
+}
+.article pre {
+  overflow-x: auto;
+}
+.relations {
+  border-left: 1px solid hsl(var(--border));
+  padding: 16px;
+  min-width: 0;
+}
+.relations h3 {
+  font-size: var(--fs-sm);
+  margin: 8px 0 12px;
+}
+.relations h3:not(:first-child) {
+  margin-top: 28px;
+}
+.relations p {
+  color: hsl(var(--tone-slate));
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.relations :global(.ant-btn) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+}
+.empty {
+  margin: auto;
+  max-width: 460px;
+  padding: 56px 24px;
+  text-align: center;
+}
+.empty h2 {
+  font-size: var(--fs-xl);
+}
+.empty p {
+  color: hsl(var(--tone-slate));
+  line-height: 1.7;
+}
+.graph {
+  padding: 16px 20px;
+}
+.graphTools {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: var(--fs-sm);
+}
+.graph svg {
+  width: 100%;
+  min-height: 300px;
+}
+.edge {
+  stroke: hsl(var(--tone-slate));
+  stroke-width: 1.5;
+}
+.node {
+  fill: hsl(var(--tone-blue));
+}
+.graph text {
+  fill: hsl(var(--foreground));
+  font-size: var(--fs-xs);
+}
+.graph g[role='button'] {
+  cursor: pointer;
+}
+.graphLinks {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+@media (max-width: 1180px) {
+  .layout {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+  .relations {
+    grid-column: 2;
+    border-left: 0;
+    border-top: 1px solid hsl(var(--border));
+  }
+  .article {
+    padding: 12px 24px 32px;
+  }
+}
+@media (max-width: 700px) {
+  .layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .navigation {
+    border-right: 0;
+    padding-right: 0;
+  }
+  .pageList {
+    max-height: 180px;
+  }
+  .readerTools {
+    padding-inline: 0;
+  }
+  .article {
+    padding-inline: 8px;
+  }
+  .relations {
+    padding-inline: 8px;
+  }
+  .toolbar {
+    gap: 8px;
+  }
+}
+
+.article a,
+.article a:visited {
+  color: hsl(var(--tone-blue));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.article a:hover {
+  text-decoration-thickness: 2px;
+}
+.article a:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.hitTarget {
+  fill: transparent;
+}
+.edge {
+  pointer-events: none;
+}
