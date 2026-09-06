@@ -1,3 +1,4 @@
+import { stopAfterStartup } from './process-shutdown.js';
 import { startConnectorServices } from './connectors/wiring.js';
 import path, { resolve } from 'node:path';
 
@@ -819,40 +820,16 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
  * 它装信号处理器、劫持 stdin、并且以调 `process.exit` 收尾。
  */
 export async function startFromArgv(argv: readonly string[]): Promise<void> {
-  const daemon = await startDaemon({ argv, env: process.env });
-  /*
-   * 收场只有一条实现：**幂等 + 一定接住异常**。
-   *
-   * 三条路会触发它（关停行、`SIGTERM`、`SIGINT`），而它们此前各自
-   * `void shutdownHost(...).then(exit)`——第二次调用时 `server.close()` 带
-   * `ERR_SERVER_NOT_RUNNING` 回来，变成一个无人处理的 rejection，进程以非零码死掉，
-   * 日志看起来像一次崩溃。
-   *
-   * **`SIGHUP` 不在这张表上**：它现在归 `outliveParent()` 管，而那一位的处置是
-   * "什么都不做"——起它的那个会话没了不是关停请求。
-   */
-  let stopping = false;
-  const stop = (why: string): void => {
-    /*
-     * **同一次退出会有两条路先后到达**：壳先发关停行，随即把写端丢掉（它已经不需要
-     * 那根管子了），于是 EOF 紧跟着来；被 `SIGTERM` 时同理。`daemon.stop()` 自己是
-     * 幂等的，但那一行留痕与 `process.exit` 不是——两行"本进程收场"在日志里读起来
-     * 像收了两次场，而排障时唯一的线索就是这几行。
-     */
-    if (stopping) {
-      return;
-    }
-    stopping = true;
-    process.stderr.write(`[topos-host] ${why}，本进程收场。\n`);
-    void daemon
-      .stop()
-      .catch((error: unknown) => {
-        process.stderr.write(`[topos-host] 收场时出错：${String(error)}\n`);
-      })
-      .then(() => {
-        process.exit(0);
-      });
-  };
+  // 在启动 Promise 完成之前安装所有退出入口，避免发现记录先于信号处理器就绪。
+  const starting = startDaemon({ argv, env: process.env });
+  const stop = stopAfterStartup(starting, {
+    report: (message) => {
+      process.stderr.write(message);
+    },
+    exit: () => {
+      process.exit(0);
+    },
+  });
   /*
    * **一行 `shutdown` 那条通道，对端终于接回来了。**
    *
@@ -885,6 +862,7 @@ export async function startFromArgv(argv: readonly string[]): Promise<void> {
       stop(`收到 ${signal}`);
     });
   }
+  await starting;
 }
 
 /**
