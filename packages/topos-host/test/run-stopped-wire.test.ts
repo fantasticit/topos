@@ -11,6 +11,10 @@
  * 区别的载体只有信封上那一格 `stopped`。它有三段接线（`runWasStopped` 判定、
  * run driver 传下去、`statusEnvelope` 写上去），**任何一段断了，用户看到的都是同一句
  * 假话**，而三段各自的单元用例一条都不会红。所以判据落在**广播出去的那个信封**上。
+ *
+ * 这里覆盖的是**跑起来之后被停**那条路。「还在排队就被撤下」是另一条：它不经过
+ * run driver，相位直接从 `queued` 落回 `idle`，标记由 `run-queue.ts` 那三处自己写，
+ * 由 `queue-control.test.ts` 一侧钉住。
  */
 import { describe, expect, it } from 'vitest';
 

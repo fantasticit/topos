@@ -648,6 +648,36 @@ pub fn bootstrap_request(
 mod tests {
   use super::*;
 
+  /// 搭档用例的完整名字；父用例靠它把自己再跑一遍。
+  const PROXY_PROBE: &str = "daemon::tests::子进程里带着代理环境发一次本机请求";
+  /// 父进程守着的那个端口，经环境交给子进程。
+  const PROXY_PROBE_PORT: &str = "TOPOS_TEST_LOOPBACK_PORT";
+
+  /**
+   * 上面那条用例的另一半，**只在子进程里跑**（`#[ignore]` 挡住正常那一轮）。
+   *
+   * 它自己就是判据：进程的环境里三个代理变量都指向一个没人监听的端口，
+   * `loopback_client()` 仍然必须直连到父进程守着的那个端口并拿到 200。
+   */
+  #[test]
+  #[ignore]
+  fn 子进程里带着代理环境发一次本机请求() {
+    let port: u16 = std::env::var(PROXY_PROBE_PORT)
+      .expect("父用例应当把端口经环境交下来")
+      .parse()
+      .unwrap();
+    let client = loopback_client();
+    let status = tauri::async_runtime::block_on(async move {
+      client
+        .get(format!("http://127.0.0.1:{port}{BOOTSTRAP_PATH}"))
+        .send()
+        .await
+        .map(|response| response.status().as_u16())
+        .map_err(|error| error.to_string())
+    });
+    assert_eq!(status, Ok(200));
+  }
+
   /**
    * **本机通道不许经过环境里的代理。**
    *
@@ -659,13 +689,22 @@ mod tests {
    * ——后者只能证明我们写过那一行。把代理指向一个确定没人监听的端口：走代理的
    * 客户端连不上，直连的照样到得了。
    *
+   * ## 为什么发请求那一半在子进程里
+   *
+   * 因为判据必须由环境变量给出，而 **`std::env::set_var` 与另一线程的 `getenv`
+   * 并发就是数据竞争**（glibc 的 `setenv` 会重排、重分配 `environ`）。本 crate 的
+   * 测试全都编进同一个二进制、由 cargo 多线程并行跑，而其中好几条正在读环境
+   * （`lib.rs` 的数据根、`system_preferences` 的自启项，还有 `dirs` 一路读
+   * `XDG_CONFIG_HOME`）。在本进程里改它，换来的是偶发的段错误——比没有这条用例更坏。
+   *
+   * 子进程就没有这个问题：环境只对它生效，它自己是单线程的。父进程守着监听端口，
+   * 子进程跑下面那条 `#[ignore]` 的搭档用例发出请求。
+   *
    * 服务端那一侧是**有界**的：失败时它必须红，不能挂——一条挂死的用例比一条红的
    * 难查得多，本仓正是被这个形态坑过一次。
    */
   #[test]
   fn 本机客户端不经过环境里的代理() {
-    use std::io::{Read, Write};
-
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     // 借一个端口号再立刻还回去：它此刻确定没有人监听，正好当"连不上的代理"。
@@ -675,30 +714,28 @@ mod tests {
       .unwrap()
       .port();
     listener.set_nonblocking(true).unwrap();
-    let server = std::thread::spawn(move || accept_once(&listener, std::time::Duration::from_secs(5)));
+    let server = std::thread::spawn(move || accept_once(&listener, std::time::Duration::from_secs(10)));
 
-    let previous = std::env::var("http_proxy").ok();
-    std::env::set_var("http_proxy", format!("http://127.0.0.1:{dead}"));
-    let client = loopback_client();
-    match previous {
-      Some(one) => std::env::set_var("http_proxy", one),
-      None => std::env::remove_var("http_proxy"),
-    }
-
-    let status = tauri::async_runtime::block_on(async move {
-      client
-        .get(format!("http://127.0.0.1:{port}{BOOTSTRAP_PATH}"))
-        .send()
-        .await
-        .map(|response| response.status().as_u16())
-        .map_err(|error| error.to_string())
-    });
+    let child = std::process::Command::new(std::env::current_exe().unwrap())
+      .args([PROXY_PROBE, "--exact", "--ignored", "--test-threads=1"])
+      .env("http_proxy", format!("http://127.0.0.1:{dead}"))
+      .env("https_proxy", format!("http://127.0.0.1:{dead}"))
+      .env("all_proxy", format!("socks5://127.0.0.1:{dead}"))
+      .env(PROXY_PROBE_PORT, port.to_string())
+      .output()
+      .unwrap();
 
     assert!(server.join().unwrap(), "请求没有到达本机监听端口");
-    assert_eq!(status, Ok(200));
+    assert!(
+      child.status.success(),
+      "子进程未取得 200：{}",
+      String::from_utf8_lossy(&child.stdout)
+    );
 
     /// 收一条连接并原样回一个 200；超过 `budget` 就认输返回 `false`。
     fn accept_once(listener: &std::net::TcpListener, budget: std::time::Duration) -> bool {
+      use std::io::{Read, Write};
+
       let deadline = std::time::Instant::now() + budget;
       loop {
         match listener.accept() {

@@ -34,10 +34,13 @@ const PERMISSION_LABEL: Readonly<Record<DesktopNotificationPermission, string>> 
 };
 
 /**
- * **根本不在桌面应用里**（浏览器预览）。
+ * **这个环境根本没有通知这回事**：不在桌面壳里，浏览器又没有 `Notification`
+ * （`desktopSystemState` 的 `UNAVAILABLE` 那一档）。
  *
- * 与上面那一档不是同一件事：那是"这个平台不需要授权"，这是"这一行的开关无从谈起"。
- * 两者共用一个 `unavailable` 键，区别只在 `DesktopSystemState.available` 上。
+ * 与上面那个 `unavailable` 不是同一件事：那是"这个平台不需要授权，通知照发"，
+ * 这是"这一行的开关无从谈起"。两者共用一个键，区别只在 `available` 上——**而
+ * `available` 只许用来分辨这两句话**，不许拿去关掉浏览器那条真能用的授权路径
+ * （`requestDesktopNotificationPermission` 的 `Notification.requestPermission` 分支）。
  */
 const NO_DESKTOP_LABEL = '当前环境不可用';
 
@@ -165,7 +168,7 @@ export function GeneralCenter(props: GeneralCenterProps) {
             title="桌面通知"
             description="任务需要处理、执行完成或失败时，通过系统通知提醒您。"
             control={
-              system.available && system.notificationPermission === 'default' ? (
+              system.notificationPermission === 'default' ? (
                 <Button
                   data-notification-permission=""
                   icon={<ArrowUpRight size={15} />}
@@ -176,11 +179,7 @@ export function GeneralCenter(props: GeneralCenterProps) {
                   去授权
                 </Button>
               ) : (
-                <Tag data-notification-permission="">
-                  {system.available
-                    ? PERMISSION_LABEL[system.notificationPermission]
-                    : NO_DESKTOP_LABEL}
-                </Tag>
+                <Tag data-notification-permission="">{permissionLabel(system)}</Tag>
               )
             }
           />
@@ -204,6 +203,19 @@ export function GeneralCenter(props: GeneralCenterProps) {
       {error === '' ? null : <Alert type="error" showIcon title={error} />}
     </div>
   );
+}
+
+/**
+ * 那个标签该说什么。
+ *
+ * 只有 `unavailable` 需要分两句：桌面壳里的 Windows / Linux 是"不需要授权"，
+ * 而根本没有 `Notification` 的环境是"无从谈起"。其余各档（含浏览器里真实的
+ * `granted` / `denied` / `default`）一律照实说。
+ */
+function permissionLabel(system: DesktopSystemState): string {
+  return system.notificationPermission === 'unavailable' && !system.available
+    ? NO_DESKTOP_LABEL
+    : PERMISSION_LABEL[system.notificationPermission];
 }
 
 function SettingRow(props: {

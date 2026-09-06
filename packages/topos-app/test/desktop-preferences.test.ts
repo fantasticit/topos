@@ -59,14 +59,13 @@ describe('桌面后台偏好恢复', () => {
       }),
     } as unknown as HostBridge;
     const dispatch = vi.fn();
-    const previous = window.__TAURI_INTERNALS__;
     window.__TAURI_INTERNALS__ = { invoke };
 
     try {
       const ports = desktopPreferencePortsOf(bridge, dispatch);
       await expect(ports.onSaveKeepAwake?.(false)).rejects.toThrow('REMEMBER_FAILED');
     } finally {
-      window.__TAURI_INTERNALS__ = previous;
+      delete window.__TAURI_INTERNALS__;
     }
 
     expect(invoke.mock.calls).toEqual([

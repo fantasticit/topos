@@ -38,6 +38,16 @@ export type AgentEnvelope =
       readonly phase: SessionPhase;
       readonly reason?: string;
       /**
+       * 这一轮是**用户自己叫停的**（按停止、撤下排队的话、归档会话），不是它自己失败的。
+       *
+       * **界面今天一个地方都不读它**——桌面壳走的是另一条通道（`/desktop-events` 的
+       * 原样转发），它据此决定弹不弹系统通知。这一笔仍然要挂在这里：本文件的规矩是
+       * 白名单重建、每加一个字段都得补一笔，漏了的形态是两头都对、中间这一关把它整个
+       * 丢掉，而全仓一条用例都不会红。下一个想在界面上区分「已停止 / 失败」的人，
+       * 需要的正是它已经到得了这里。
+       */
+      readonly stopped?: boolean;
+      /**
        * 后台服务说：此刻**真正还停着**的就这些。`attach` 收尾那一条带它。
        *
        * 界面此前是猜的——"我收到过这条 `request` 帧"就当它还等着人答。而后台服务
@@ -184,6 +194,7 @@ function statusEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undefi
     sessionId: body.sessionId,
     phase: body.phase as SessionPhase,
     ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
+    ...(body.stopped === true ? { stopped: true } : {}),
     ...(body.pending === undefined ? {} : { pending: pendingRequestsOf(body.pending) }),
   };
 }

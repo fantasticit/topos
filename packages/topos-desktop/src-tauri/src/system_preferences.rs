@@ -36,8 +36,11 @@ impl NotificationPermission {
  * 那次授权请求。用户唯一的线索是一句 `eprintln!`。桌面壳同时把 WebView 那条能用的
  * 路径关掉了（`App.tsx` 的 `canControlDesktopSystem`），合起来就是这项能力整个失灵。
  *
- * 明确拒绝仍然要认：那是用户说过的话。其余各档一律尝试投递，发不发得出去由系统裁决
- * ——它本来就是这条通道的主人。
+ * ## 那为什么 `Denied` 又认了
+ *
+ * **不是因为这个读数权威**——按上面那段，它对投递本来就不权威。是因为**保守的代价
+ * 不对称**：`Denied` 是用户明确说过的话，宁可少发一条，也不要在一个说过"不要"的人
+ * 面前弹窗；而其余各档谁都没说过什么，那时该让系统自己裁决——它才是这条通道的主人。
  */
 pub(super) fn notification_delivery_allowed(permission: NotificationPermission) -> bool {
   permission != NotificationPermission::Denied

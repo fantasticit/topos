@@ -140,6 +140,12 @@ struct Daemon {
   keep_awake: Mutex<Option<keepawake::KeepAwake>>,
   /** Rust 后台通知观察者只启动一份，不随 WebView 的生命周期重建。 */
   notification_monitor_started: AtomicBool,
+  /**
+   * 系统托盘装上了没有。**关窗策略要看它**（见 `close_behavior`）。
+   *
+   * 缺省 `false` 是安全的那一侧：真装上了 `setup` 会把它置为 `true`。
+   */
+  tray_installed: AtomicBool,
 }
 
 #[derive(serde::Serialize)]
@@ -1238,8 +1244,18 @@ enum CloseBehavior {
   Exit,
 }
 
-fn close_behavior(background_enabled: bool) -> CloseBehavior {
-  if background_enabled {
+/**
+ * 关窗时隐藏还是退出。
+ *
+ * **没有托盘就不许隐藏**，哪怕用户开着后台运行。托盘菜单里那条「退出象外」是
+ * 应用内**唯一**的退出入口：关窗即隐藏、又没有托盘图标，用户就再也没有办法把这个
+ * 进程停下来——单实例回调只解决"回得来吗"，不解决"出得去吗"。
+ *
+ * 这一档确实牺牲了"关掉窗口后任务继续跑"，但那是一个**装不上托盘的机器上本来就
+ * 残缺的承诺**；相比之下"退不掉的应用"更坏。托盘装不上时壳会往 stderr 记一行。
+ */
+fn close_behavior(background_enabled: bool, tray_installed: bool) -> CloseBehavior {
+  if background_enabled && tray_installed {
     CloseBehavior::Hide
   } else {
     CloseBehavior::Exit
@@ -1372,8 +1388,11 @@ pub fn run() {
        * 没有托盘时后台运行仍然成立：关窗仍按用户的偏好隐藏，用户再点一次图标由
        * 单实例插件把窗口拉回来（本文件顶上那段回调）——那条路不经过托盘。
        */
-      if let Err(error) = install_tray(app) {
-        eprintln!("[topos-desktop] 系统托盘不可用，应用继续运行：{error}");
+      match install_tray(app) {
+        Ok(()) => app.state::<Daemon>().tray_installed.store(true, Ordering::SeqCst),
+        Err(error) => {
+          eprintln!("[topos-desktop] 系统托盘不可用，应用继续运行：{error}");
+        }
       }
       /*
        * **上次关掉时窗口在屏幕外，这次就得先把它拉回来。**
@@ -1407,11 +1426,14 @@ pub fn run() {
          * 隐藏时壳与宿主都继续活着；退出时给宿主发一行关停指令，让对面完整收场。
          * 两条路的判据由 `background_enabled` 明确记录。
          */
-        let background_enabled = window
-          .app_handle()
-          .try_state::<Daemon>()
-          .is_some_and(|state| state.background_enabled.load(Ordering::SeqCst));
-        match close_behavior(background_enabled) {
+        let state = window.app_handle().try_state::<Daemon>();
+        let background_enabled = state
+          .as_ref()
+          .is_some_and(|one| one.background_enabled.load(Ordering::SeqCst));
+        let tray_installed = state
+          .as_ref()
+          .is_some_and(|one| one.tray_installed.load(Ordering::SeqCst));
+        match close_behavior(background_enabled, tray_installed) {
           CloseBehavior::Hide => {
             api.prevent_close();
             let _ = window.hide();
@@ -1457,8 +1479,21 @@ mod tests {
 
   #[test]
   fn 启用后台运行后关窗隐藏_关闭时关窗退出() {
-    assert_eq!(close_behavior(true), CloseBehavior::Hide);
-    assert_eq!(close_behavior(false), CloseBehavior::Exit);
+    assert_eq!(close_behavior(true, true), CloseBehavior::Hide);
+    assert_eq!(close_behavior(false, true), CloseBehavior::Exit);
+  }
+
+  /**
+   * **没有托盘时不许隐藏。**
+   *
+   * 托盘菜单是应用内唯一的退出入口。隐藏 + 没有托盘 = 用户再也停不掉这个进程，
+   * 只能去 `kill`——而托盘在缺 libayatana / libappindicator 的 Linux 上装不上，
+   * 那是一个已发布目标。
+   */
+  #[test]
+  fn 装不上托盘时关窗一律退出() {
+    assert_eq!(close_behavior(true, false), CloseBehavior::Exit);
+    assert_eq!(close_behavior(false, false), CloseBehavior::Exit);
   }
 
   #[test]
