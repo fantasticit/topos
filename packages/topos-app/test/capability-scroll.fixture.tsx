@@ -1,11 +1,11 @@
 import { createRoot } from 'react-dom/client';
 
-import { ConnectorsPane } from '@/AppPanes.js';
-import type { CapabilityRow } from '@/live-state.js';
-import shell from '@/app-shell.module.css';
+import { ConnectorsPane } from '@/app/composition/AppPanes.js';
+import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
+import '@/shared/theme/antd-button.css';
+import '@/shared/theme/tokens.css';
+import shell from '@/shared/ui/layout.module.css';
 import 'antd/dist/reset.css';
-import '@/tokens.css';
-import '@/antd-button.css';
 
 const capabilities: CapabilityRow[] = Array.from({ length: 18 }, (_, index) => ({
   id: index === 0 ? 'memory' : `plugin-${String(index)}`,

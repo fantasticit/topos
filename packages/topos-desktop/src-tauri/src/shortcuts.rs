@@ -153,7 +153,7 @@ mod tests {
          * 读的是界面那一侧的源码。方向上桌面壳本来就装着界面（`tauri.conf.json` 的
          * `frontendDist` 指向它的产物），不是反过来。
          */
-        const MAPPING: &str = include_str!("../../../topos-app/src/native-shortcuts.ts");
+        const MAPPING: &str = include_str!("../../../topos-app/src/platform/desktop/native-shortcuts.ts");
         let codes = codes_declared_here();
         /*
          * 探的不是被测逻辑，是**夹具还活着**：跨语言那道门禁现在整个压在这次扫描上，

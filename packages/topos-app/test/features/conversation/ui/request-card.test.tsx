@@ -1,0 +1,275 @@
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  applyFrame,
+  emptyTranscript,
+} from '@/features/conversation/model/transcript/transcript-model.js';
+import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
+import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
+
+afterEach(cleanup);
+
+function permissionFrame(id: string): RequestFrame {
+  return {
+    v: 1,
+    runId: 'r',
+    seq: 1,
+    ts: 1,
+    kind: 'request',
+    id,
+    request: {
+      type: 'permission',
+      violation: { kind: 'path.outside', path: '/x', workspaceRoot: '/w', access: 'write' },
+    },
+  } as RequestFrame;
+}
+
+function inputFrame(id: string): RequestFrame {
+  return {
+    v: 1,
+    runId: 'r',
+    seq: 1,
+    ts: 1,
+    kind: 'request',
+    id,
+    request: {
+      type: 'input',
+      prompt: '往哪走？',
+      choices: [
+        { id: 'e', label: '东' },
+        { id: 'w', label: '西' },
+      ],
+    },
+  } as RequestFrame;
+}
+
+function renderInput(session: {
+  pendingRequests: readonly { id: string; request: RequestFrame['request'] }[];
+  requestOutcomes?: Record<string, unknown>;
+}) {
+  render(
+    <TranscriptPane
+      transcript={applyFrame(emptyTranscript(), inputFrame('q1'))}
+      session={
+        {
+          sessionId: 's',
+          workspaceId: 'w',
+          phase: 'idle',
+          ...session,
+        } as never
+      }
+    />,
+  );
+  return document.querySelector('[data-request="q1"]');
+}
+
+describe('提问卡片答完之后', () => {
+  it('未决时只摆问题，不摆任何交互占位', () => {
+    const card = renderInput({
+      pendingRequests: [{ id: 'q1', request: inputFrame('q1').request }],
+    });
+    expect(card?.getAttribute('data-request-status')).toBe('pending');
+    expect(card?.querySelector('[data-request-prompt]')).not.toBeNull();
+    expect(card?.querySelectorAll('[data-request-choice]')).toHaveLength(0);
+    expect(card?.querySelector('[data-request-answer]')).toBeNull();
+  });
+
+  it('连接器会话的未决提问在转录里照常摆出来——桌面端是它的兜底作答通道', () => {
+    render(
+      <TranscriptPane
+        transcript={applyFrame(emptyTranscript(), inputFrame('q1'))}
+        session={{
+          sessionId: 'connector-binding-1',
+          workspaceId: 'w',
+          phase: 'needs-input',
+          pendingRequests: [{ id: 'q1', request: inputFrame('q1').request }],
+        }}
+      />,
+    );
+
+    expect(document.querySelector('[data-request="q1"]')).not.toBeNull();
+  });
+
+  it('答完之后显示用户选了什么，且不再有可点的选项', () => {
+    const card = renderInput({
+      pendingRequests: [],
+      requestOutcomes: { q1: { status: 'answered', value: '东', choiceId: 'e' } },
+    });
+    expect(card?.getAttribute('data-request-status')).toBe('answered');
+    expect(card?.querySelector('[data-request-answer]')?.getAttribute('data-request-answer')).toBe(
+      '东',
+    );
+    expect(card?.querySelectorAll('[data-request-choice]')).toHaveLength(0);
+    expect(card?.querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('老的裸状态串照读，只是没有答案值', () => {
+    const card = renderInput({ pendingRequests: [], requestOutcomes: { q1: 'answered' } });
+    expect(card?.getAttribute('data-request-status')).toBe('answered');
+    expect(card?.querySelector('[data-request-answer]')).toBeNull();
+    expect(card?.querySelector('[data-request-prompt]')).not.toBeNull();
+  });
+});
+
+describe('转录请求卡片', () => {
+  it('MCP 审批展示外部工具身份和访问地址，不呈现内部边界标识', () => {
+    const frame: RequestFrame = {
+      ...permissionFrame('ap-mcp'),
+      request: {
+        type: 'permission',
+        toolName: 'mcp__remote__search',
+        violation: {
+          kind: 'host.tool',
+          tool: 'mcp__remote__search',
+          scope: 'mcp',
+          address: 'https://127.0.0.1:9443/mcp',
+        },
+      },
+    };
+    render(
+      <TranscriptPane
+        transcript={applyFrame(emptyTranscript(), frame)}
+        session={{
+          sessionId: 's',
+          workspaceId: 'w',
+          phase: 'needs-input',
+          pendingRequests: [{ id: 'ap-mcp', request: frame.request }],
+        }}
+      />,
+    );
+
+    const card = document.querySelector('[data-request="ap-mcp"]');
+    expect(card?.querySelector('[data-request-tool="mcp"]')).not.toBeNull();
+    expect(
+      card?.querySelector('[data-request-address="https://127.0.0.1:9443/mcp"]'),
+    ).not.toBeNull();
+    expect(card?.querySelector('[data-request-violation]')).toBeNull();
+  });
+
+  it('未决 permission 在转录里只读，没有允许键', () => {
+    render(
+      <TranscriptPane
+        transcript={applyFrame(emptyTranscript(), permissionFrame('ap1'))}
+        session={{
+          sessionId: 's',
+          workspaceId: 'w',
+          phase: 'needs-input',
+          pendingRequests: [{ id: 'ap1', request: permissionFrame('ap1').request }],
+        }}
+      />,
+    );
+    expect(document.querySelector('[data-request="ap1"]')?.getAttribute('data-request-type')).toBe(
+      'permission',
+    );
+    expect(
+      document.querySelector('[data-request="ap1"]')?.getAttribute('data-request-status'),
+    ).toBe('pending');
+    expect(document.querySelector('[data-approval-allow]')).toBeNull();
+    expect(document.querySelector('[data-request="ap1"] button')).toBeNull();
+  });
+
+  it('有 callId 的 permission 跟在对应工具行后面', () => {
+    const tool = (seq: number, callId: string): ServerFrame =>
+      ({
+        v: 1,
+        runId: 'r',
+        seq,
+        ts: seq,
+        kind: 'event',
+        event: { type: 'tool.started', callId, name: callId, text: callId },
+      }) as never;
+    const permission: RequestFrame = {
+      ...permissionFrame('ap1'),
+      seq: 3,
+      ts: 3,
+      request: {
+        type: 'permission',
+        callId: 'c1',
+        violation: { kind: 'path.outside', path: '/x', workspaceRoot: '/w', access: 'write' },
+      },
+    };
+    render(
+      <TranscriptPane
+        transcript={applyFrame(
+          applyFrame(applyFrame(emptyTranscript(), tool(1, 'c1')), tool(2, 'c2')),
+          permission,
+        )}
+        session={{
+          sessionId: 's',
+          workspaceId: 'w',
+          phase: 'needs-input',
+          pendingRequests: [],
+        }}
+      />,
+    );
+    const first = document.querySelector('[data-call-id="c1"]');
+    const second = document.querySelector('[data-call-id="c2"]');
+    const card = document.querySelector('[data-request="ap1"]');
+    expect(first).not.toBeNull();
+    expect(card).not.toBeNull();
+    expect(
+      Boolean(
+        first && card && first.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
+    expect(
+      Boolean(
+        second && card && card.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
+  });
+
+  it('有 callId 的 permission 挂在工具行下', () => {
+    const toolThenPermission = applyFrame(
+      applyFrame(emptyTranscript(), {
+        v: 1,
+        runId: 'r',
+        seq: 1,
+        ts: 1,
+        kind: 'event',
+        event: { type: 'tool.started', callId: 'c1', name: 'Write', text: 'Write' },
+      } as never),
+      {
+        ...permissionFrame('ap1'),
+        seq: 2,
+        ts: 2,
+        request: {
+          type: 'permission',
+          callId: 'c1',
+          violation: { kind: 'path.outside', path: '/x', workspaceRoot: '/w', access: 'write' },
+        },
+      },
+    );
+    const session = {
+      sessionId: 's',
+      workspaceId: 'w',
+      phase: 'needs-input' as const,
+      pendingRequests: [{ id: 'ap1', request: permissionFrame('ap1').request }],
+    };
+    render(<TranscriptPane transcript={toolThenPermission} session={session} />);
+    const tool = document.querySelector('[data-call-id="c1"]');
+    expect(tool?.querySelector('[data-request="ap1"]')).not.toBeNull();
+    expect(tool?.querySelector('[data-request="ap1"]')?.getAttribute('data-request-for')).toBe(
+      'c1',
+    );
+  });
+
+  it('出队后卡片带 outcome 状态，不再 pending', () => {
+    render(
+      <TranscriptPane
+        transcript={applyFrame(emptyTranscript(), permissionFrame('ap1'))}
+        session={{
+          sessionId: 's',
+          workspaceId: 'w',
+          phase: 'idle',
+          pendingRequests: [],
+          requestOutcomes: { ap1: 'rejected' },
+        }}
+      />,
+    );
+    expect(
+      document.querySelector('[data-request="ap1"]')?.getAttribute('data-request-status'),
+    ).toBe('rejected');
+  });
+});

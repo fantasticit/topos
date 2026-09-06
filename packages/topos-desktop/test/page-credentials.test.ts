@@ -23,7 +23,7 @@ const lib = readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8').split(
   '#[cfg(test)]',
 )[0] as string;
 const vitePlugin = readFileSync(path.join(appRoot, 'vite-plugin-host.ts'), 'utf8');
-const hostEndpoint = readFileSync(path.join(appRoot, 'src/host-endpoint.ts'), 'utf8');
+const hostEndpoint = readFileSync(path.join(appRoot, 'src/platform/host/host-endpoint.ts'), 'utf8');
 
 const csp = (
   JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')) as {

@@ -275,7 +275,7 @@ struct MintedTicket {
 /// 这是页面唯一的取证途径。它换来的那条连接与壳手里那把会话凭证换来的是同一条
 /// 控制面，**权限一字不差**——这条 invoke 买到的是"页面上不驻留长期凭证"，
 /// 不是"页面里的代码够不到控制面"。后者要一层真的隔离，本轮没做，裁决写在
-/// `topos-app/src/plugin-surface.ts`。
+/// `topos-app/src/features/capabilities/data/plugin-surface.ts`。
 #[tauri::command]
 async fn mint_ticket(app: AppHandle) -> Result<String, String> {
   let Some(session) = session_of(&app) else {

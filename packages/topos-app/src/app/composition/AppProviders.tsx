@@ -1,0 +1,38 @@
+import { desktopOpenerOf, openExternalLink } from '@/platform/desktop/open-link.js';
+import type { AvatarRef, AvatarSource } from '@/shared/lib/avatar-source.js';
+import { antdTheme } from '@/shared/theme/antd-theme.js';
+import { AgentAvatarProvider } from '@/shared/ui/AgentAvatar.js';
+import { ExternalLinkProvider } from '@/shared/ui/ExternalLinkProvider.js';
+import { ConfigProvider } from 'antd';
+import { useMemo, type ReactNode } from 'react';
+export function AppProviders(props: {
+  readonly scheme: 'light' | 'dark';
+  readonly typeSize: number;
+  readonly wallpaper: boolean;
+  readonly surface: Parameters<typeof antdTheme>[3];
+  readonly avatarSource: AvatarSource | undefined;
+  readonly avatars: ReadonlyMap<string, AvatarRef>;
+  readonly children: ReactNode;
+}) {
+  const openLink = useMemo(
+    () =>
+      desktopOpenerOf(window) === undefined
+        ? undefined
+        : (href: string) => {
+            void openExternalLink(window, href);
+          },
+    [],
+  );
+  return (
+    <ExternalLinkProvider open={openLink}>
+      <ConfigProvider
+        theme={antdTheme(props.scheme, props.typeSize, props.wallpaper, props.surface)}
+        button={{ autoInsertSpace: false }}
+      >
+        <AgentAvatarProvider source={props.avatarSource} avatars={props.avatars}>
+          {props.children}
+        </AgentAvatarProvider>
+      </ConfigProvider>
+    </ExternalLinkProvider>
+  );
+}

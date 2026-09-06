@@ -1,0 +1,141 @@
+import { Launchpad } from '@/app/composition/AppPanes.js';
+import type { AppState } from '@/app/composition/app-state.js';
+import type { HostActions } from '@/app/composition/host-actions.js';
+import type { MainRoute } from '@/app/routing/nav.js';
+import { ActiveDock, ScrollToLatest, TranscriptPane } from '@/features/conversation/index.js';
+import type { SubagentLogPort, TeamBoardData } from '@/features/conversation/model/index.js';
+import { type TranscriptState } from '@/features/conversation/model/index.js';
+import { PreviewOverlay } from '@/features/library/index.js';
+import type { SummonPort } from '@/features/skill-catalog/application/index.js';
+import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { cx } from '@/shared/lib/cx.js';
+import styles from '@/shared/ui/layout.module.css';
+import type { WorkItemView } from '@topos/core/protocol';
+import type { ReactNode } from 'react';
+import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
+interface ConversationWorkspaceProps {
+  composerPlacement: 'launchpad' | 'transcript' | 'hidden';
+  userName: string;
+  current: AppState['sessions'][number] | undefined;
+  transcript: TranscriptState;
+  historicalDurations?: readonly (number | undefined)[] | undefined;
+  historicalFinishedAts?: readonly (number | undefined)[] | undefined;
+  historicalRunIds?: readonly (string | undefined)[] | undefined;
+  library: readonly LibraryRow[];
+  board: TeamBoardData;
+  subagentLog?: SubagentLogPort | undefined;
+  workTree?: readonly WorkItemView[] | undefined;
+  summon?: SummonPort | undefined;
+  actions?: HostActions | undefined;
+  readonly route: MainRoute;
+  readonly sessionId: string | null;
+  readonly management: ReactNode;
+  readonly header: ReactNode;
+  readonly composer: ReactNode;
+  readonly error: ReactNode;
+  readonly onOpenLibrary: () => void;
+  readonly view: Pick<
+    ReturnType<typeof useWorkspaceNavigation>,
+    'visiblePreview' | 'pane' | 'setPane' | 'openTranscriptArtifact' | 'setTranscriptPreview'
+  >;
+}
+export function ConversationWorkspace(props: ConversationWorkspaceProps) {
+  const { view } = props;
+  const { visiblePreview } = view;
+  return (
+    <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
+      {props.header}
+      {props.composerPlacement === 'launchpad' ? (
+        <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
+          {props.error}
+          <Launchpad userName={props.userName} />
+          {props.composer}
+        </div>
+      ) : (
+        <div
+          className={styles.workArea}
+          data-transcript-preview-open={String(visiblePreview !== null)}
+        >
+          <div className={styles.conversationColumn}>
+            <div className={styles.stage} data-scroll-stage="true">
+              <div
+                className={cx(
+                  styles.body,
+                  props.route === 'transcript' ? styles.bodyTranscript : undefined,
+                )}
+                {...(props.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
+                ref={props.route === 'transcript' ? undefined : view.setPane}
+              >
+                {props.error}
+                {props.route === 'transcript' ? (
+                  <TranscriptPane
+                    key={props.current?.sessionId ?? 'empty-transcript'}
+                    transcript={props.transcript}
+                    {...(props.historicalDurations === undefined
+                      ? {}
+                      : { historicalDurations: props.historicalDurations })}
+                    {...(props.historicalFinishedAts === undefined
+                      ? {}
+                      : { historicalFinishedAts: props.historicalFinishedAts })}
+                    {...(props.historicalRunIds === undefined
+                      ? {}
+                      : { historicalRunIds: props.historicalRunIds })}
+                    session={props.current}
+                    library={props.library}
+                    board={props.board}
+                    scrollPaneRef={view.setPane}
+                    onOpenLibrary={() => {
+                      props.onOpenLibrary();
+                    }}
+                    onOpenFile={view.openTranscriptArtifact}
+                    {...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog })}
+                  />
+                ) : null}
+
+                {/*
+                 * 编辑页那一半要的东西（工作区、模型、技能、专家，以及"去配模型"
+                 * 与"去管理技能"两个出口）**在这里装**：它们全是骨架早就拿在手里
+                 * 的 props，而 `useAutomation` 那一侧只认识宿主。
+                 */}
+                {props.management}
+              </div>
+              {props.route === 'transcript' ? (
+                <>
+                  <ScrollToLatest pane={view.pane} stickKey={props.transcript.lastSeq} />
+                  <ActiveDock
+                    rows={props.transcript.rows}
+                    {...(props.workTree === undefined ? {} : { tree: props.workTree })}
+                    /*
+                     * **判形态要的两样，递下去让面板自己判**
+                     * （`topos-team-orchestration` D7）：这一段带着谁
+                     * （`summon.summoned` + 目录里那张团队卡），以及黑板
+                     * （未读那一格由它与游标算出来）。
+                     *
+                     * 判据不放在这里：调用点只知道"现在该不该摆活动面板"，
+                     * 它没有理由知道"活动面板有两种"。挪上来的话，将来多一种
+                     * 形态要同时改两个文件，而漏改的那一处不报错——它只是
+                     * 永远走通用那条路。
+                     */
+                    {...(props.summon === undefined ? {} : { summon: props.summon })}
+                    board={props.board}
+                  />
+                </>
+              ) : null}
+            </div>
+            {props.composer}
+          </div>
+          {visiblePreview === null ? null : (
+            <div className={styles.previewColumn}>
+              <PreviewOverlay
+                item={visiblePreview}
+                metadata={props.library.find((item) => item.id === visiblePreview.id)}
+                {...(props.actions === undefined ? {} : { onReveal: props.actions.revealArtifact })}
+                onClose={() => view.setTranscriptPreview(null)}
+              />
+            </div>
+          )}
+        </div>
+      )}
+    </main>
+  );
+}

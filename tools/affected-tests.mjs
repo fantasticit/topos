@@ -288,6 +288,10 @@ function targetedTestPlansForChanges(files, workspaces, fullTestAffected) {
     }
     testsByWorkspace.set(workspaceName, selected);
   }
+  const appTests = testsByWorkspace.get('@topos/app');
+  if (appTests && files.some((file) => normalized(file).startsWith('packages/topos-app/src/'))) {
+    appTests.add('test/package/module-boundaries.test.ts');
+  }
   return sorted(testsByWorkspace.keys()).map((name) => ({
     script: 'test:files',
     packages: [name],

@@ -19,7 +19,7 @@
  * **没买到的**：**这不是权限隔离**。一张票据换来的那条连接与从前那个令牌换来的
  * 是同一条控制面，权限一字不差。页面里跑着的任何代码都能再要一张票。
  * 想把插件脚本挡在控制面之外，需要的是一层真的隔离（进程 / realm / 权限代理），
- * 本轮**没有做**，见 `packages/topos-app/src/plugin-surface.ts` 那份裁决。
+ * 本轮**没有做**，见 `packages/topos-app/src/features/capabilities/data/plugin-surface.ts` 那份裁决。
  * 把这一条写在这里，是为了挡住将来那句「票据管着呢」——它不管那个。
  */
 import { randomBytes } from 'node:crypto';

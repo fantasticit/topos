@@ -1,5 +1,5 @@
-import type { HostBridge } from '@/host-bridge.js';
-import type { AgentEnvelope } from '@/live-state.js';
+import { type AgentEnvelope } from '@/platform/host/contracts/client-envelope.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 export function createFakeHost(): HostBridge & {
   readonly calls: Array<{ method: string; params?: Record<string, unknown> | undefined }>;

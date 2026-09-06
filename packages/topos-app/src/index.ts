@@ -1,6 +1,13 @@
-export { App } from './App.js';
-export { PRIMARY_NAV, MAIN_ROUTES, FORBIDDEN_NAV, routeForNav } from './nav.js';
-export { reduceApp, initialState, launchpadEntries } from './app-state.js';
-export { applyFrame, emptyTranscript, groupTurns, visibleRows } from './transcript-model.js';
-export { resolveSlash, buildPayload, SANDBOX_CHOICES } from './slash.js';
-export { contrastPair, nextScheme, THEME_ROLES } from './theme.js';
+export {
+  applyFrame,
+  emptyTranscript,
+  groupTurns,
+  visibleRows,
+} from '@/features/conversation/model/index.js';
+export { App } from './app/App.js';
+export { initialState, reduceApp } from './app/composition/app-state.js';
+export { FORBIDDEN_NAV, MAIN_ROUTES, PRIMARY_NAV, routeForNav } from './app/routing/nav.js';
+export { SANDBOX_CHOICES, buildPayload, resolveSlash } from './shared/lib/slash.js';
+export { THEME_ROLES, contrastPair, nextScheme } from './shared/theme/theme.js';
+
+export { launchpadEntries } from '@/features/skill-catalog/model/index.js';

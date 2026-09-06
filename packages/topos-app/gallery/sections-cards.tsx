@@ -1,4 +1,4 @@
-import type { GuiRow } from '@/transcript-model.js';
+import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
 import { LIBRARY, row } from './fixtures.js';
 import { Pane, type Section } from './pane.js';

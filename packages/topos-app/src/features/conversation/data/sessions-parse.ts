@@ -1,0 +1,50 @@
+import { type UiSession } from '@/features/conversation/model/session.js';
+import { pendingRequestsOf } from '@/platform/host/contracts/pending-request.js';
+import { asRows } from '@/shared/lib/parse-rows.js';
+
+export function asSessions(value: unknown): UiSession[] {
+  return asRows(value).flatMap((row) => {
+    if (typeof row !== 'object' || row === null) {
+      return [];
+    }
+    const item = row as {
+      sessionId?: unknown;
+      workspaceId?: unknown;
+      phase?: unknown;
+      pendingRequests?: unknown;
+      createdAt?: unknown;
+      title?: unknown;
+    };
+    if (typeof item.sessionId !== 'string' || typeof item.workspaceId !== 'string') {
+      return [];
+    }
+    return [
+      {
+        sessionId: item.sessionId,
+        workspaceId: item.workspaceId,
+        phase: typeof item.phase === 'string' ? (item.phase as UiSession['phase']) : 'idle',
+        pendingRequests: pendingRequestsOf(item.pendingRequests),
+        /*
+         * **不是数字就当没有**，不拿 0 顶上：0 会把这条任务钉死在时间轴的开头，
+         * 于是一条刚建的任务排到列表最下面——而那正是这一位要治的病。
+         */
+        ...(typeof item.createdAt === 'number' ? { createdAt: item.createdAt } : {}),
+        /*
+         * **空串当没有**：缺席的意思是"这条还没有标题"，界面据此摆占位文案；一个空串
+         * 走下去会让侧栏那一行变成一片空白，而屏幕上没有任何东西说得出为什么。
+         */
+        ...(typeof item.title === 'string' && item.title !== '' ? { title: item.title } : {}),
+      },
+    ];
+  });
+}
+
+export function asSession(value: unknown): UiSession {
+  const [first] = asSessions([value]);
+  if (first === undefined) {
+    throw new Error(
+      '后台服务返回的会话数据格式无法识别。这通常是应用与后台服务版本不一致所致，请重启应用。',
+    );
+  }
+  return first;
+}

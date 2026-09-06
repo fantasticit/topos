@@ -98,7 +98,7 @@ module.exports = {
              * 它们没在这一轮收编，是因为那个文件此刻正被另一份改动占着——**这是一条
              * 说得出口的欠账，不是一个例外**。收编之后必须把这一行删掉。
              */
-            allow: ['src/markdown.css'],
+            allow: ['src/shared/ui/markdown.css'],
           },
         ],
         'max-lines': 'off',
