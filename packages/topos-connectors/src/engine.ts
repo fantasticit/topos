@@ -405,7 +405,8 @@ export class ConnectorEngine {
          */
         await this.health(connection.id, 'auth-required');
         await this.changeDelivery(id, (one) => {
-          one.state = 'waiting-user';
+          // 已经发出去一部分的，重试会重复投递：停在要求先核对收件端的那一档。
+          one.state = error.partial ? 'uncertain' : 'waiting-user';
         });
         return;
       }

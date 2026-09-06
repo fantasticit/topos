@@ -191,3 +191,28 @@ it('某条结果的收件目标不再允许时，不影响同一轮其余结果�
     });
   });
 });
+
+/**
+ * **"提供方暂时不在"不是终态。**
+ *
+ * 逐条隔离之后，任何来自 `queueDelivery` 的异常都会把这条结果落成 `unavailable`，
+ * 而那是要用户手工"重新选择连接器会话"才能收场的一档。插件重载窗口里提供方短暂缺席
+ * 也会撞进这条路——一次重载就把在途的结果全变成待人工处理，代价与原因完全不相称。
+ *
+ * 收件目标被删/不获准才是终态；提供方不在，下一轮再试。
+ */
+it('提供方暂时不在时保留待投递记录，等它回来再投', async () => {
+  await withHost(async (host) => {
+    const manager = await prepareSettledResult(host);
+    await manager.engine.store.update((state) => {
+      // 注册表里没有这个提供方：插件被停用或正在重载时就是这个形态。
+      state.connections[0]!.provider = 'retired';
+    });
+    await registerAutomationDelivery(host, result);
+
+    await flushAutomationDeliveries(host);
+
+    const key = `users/${host.userId}/connectors/results/${createHash('sha256').update(result.inputId).digest('hex')}.json`;
+    expect(JSON.parse((await host.process.docs.read(key))!)).toEqual(result);
+  });
+});

@@ -1,5 +1,11 @@
 export class ConnectorAuthenticationError extends Error {
-  constructor() {
+  /**
+   * @param partial 这次失败之前，本条投递**已经有内容送到对方了**吗。
+   *
+   * 分开这一格是必要的：重新授权之后重试，`waiting-user` 那一档不要求先核对收件端，
+   * 而已经发出去的那几条收不回来——不分的话，令牌失效就成了绕过防重复那道闸的门。
+   */
+  constructor(readonly partial = false) {
     super('连接授权已失效，请重新授权。');
   }
 }

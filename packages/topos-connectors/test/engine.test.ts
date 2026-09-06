@@ -687,11 +687,16 @@ it('任务结果附件超过上限时只发前十个，并在正文里说明其�
     textLimit: 2048,
     send: vi.fn().mockResolvedValue(undefined),
   } as unknown as ConnectorAdapter;
-  const attachments = Array.from({ length: 15 }, (_, index) => ({
-    locator: `sha256:${String(index)}`,
-    mediaType: 'image/png',
-    bytes: 3,
-  }));
+  const attachments = [
+    ...Array.from({ length: 15 }, (_, index) => ({
+      locator: `sha256:${String(index)}`,
+      mediaType: 'image/png',
+      bytes: 3,
+    })),
+    // 这两个本来就发不出去；"没发出去几个"这句话必须把它们也算进来。
+    { locator: '', mediaType: 'image/png', bytes: 3 },
+    { locator: 'sha256:x', mediaType: '', bytes: 3 },
+  ];
   const engine = new ConnectorEngine(store, [adapter], async () => ({
     text: '结果',
     attachments,
@@ -706,5 +711,36 @@ it('任务结果附件超过上限时只发前十个，并在正文里说明其�
 
   const delivery = (await store.read()).deliveries[0];
   expect(delivery?.attachments).toHaveLength(10);
-  expect(delivery?.parts.join('')).toContain('5');
+  // 判据是"没发出去的那个数出现在正文里"（15 + 2 - 10），不是那句话怎么写。
+  expect(delivery?.parts.join('')).toContain('7');
+});
+
+/** 令牌失效但本条已经发出去一部分时，停在需要人工核对的那一档，而不是可以直接重试的那一档。 */
+it('部分发出之后才令牌失效的投递停在结果不确定', async () => {
+  const store = seededStore();
+  await seedConnection(store);
+  await store.update((s) => {
+    s.bindings.push({
+      id: 'b1',
+      connectionId: 'c1',
+      workspaceId: 'w1',
+      sessionId: 'connector-b1',
+      sender: 'u1',
+      conversation: 'u1',
+      group: false,
+    });
+  });
+  const adapter = {
+    definition: { id: 'test' },
+    textLimit: 2048,
+    send: vi.fn().mockRejectedValue(new ConnectorAuthenticationError(true)),
+  } as unknown as ConnectorAdapter;
+  const engine = new ConnectorEngine(store, [adapter], vi.fn());
+
+  await engine.queueDelivery('b1', '结果');
+  await engine.flush();
+
+  const state = await store.read();
+  expect(state.deliveries[0]?.state).toBe('uncertain');
+  expect(state.connections[0]?.health).toBe('auth-required');
 });

@@ -106,10 +106,10 @@ function deliverableAttachments(attachments: readonly ConnectorAttachment[] | un
       attachment.mediaType !== '' &&
       (attachment.name === undefined || attachment.name.length <= 255),
   );
-  return {
-    attachments: usable.slice(0, MAX_DELIVERY_ATTACHMENTS),
-    dropped: Math.max(0, usable.length - MAX_DELIVERY_ATTACHMENTS),
-  };
+  const kept = usable.slice(0, MAX_DELIVERY_ATTACHMENTS);
+  // 没发出去的**全部**算进来，包括压根不合法的那些——用户看到的是"少了几个"，
+  // 而不是"因为哪一条规矩少的"。
+  return { attachments: kept, dropped: (attachments?.length ?? 0) - kept.length };
 }
 
 /** 调用方给的这一条能不能排进发件箱：非空、不超字节上限、附件那一批合法且不超个数。 */

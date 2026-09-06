@@ -130,8 +130,12 @@ function sender(fetcher: typeof fetch, context: ConnectorAdapterContext | undefi
         throw new DeliveryError('uncertain');
       }
       if (result.errcode === -14 || result.ret === -14) {
-        // 令牌失效走重新授权，与 `receive` 同一条判定；当成普通失败只会白耗重试次数。
-        throw new ConnectorAuthenticationError();
+        /*
+         * 令牌失效走重新授权，与 `receive` 同一条判定；当成普通失败只会白耗重试次数。
+         * `index > 0` 时同时报出"已经发出去一部分"——否则重新授权之后的那一次重试
+         * 会把前面发成功的原样再发一遍。
+         */
+        throw new ConnectorAuthenticationError(index > 0);
       }
       if (
         (result.ret !== undefined && result.ret !== 0) ||

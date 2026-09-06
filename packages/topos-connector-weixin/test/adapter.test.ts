@@ -272,3 +272,44 @@ it('多条目发送中途失败时报结果不确定，避免重试重复投递'
   ).rejects.toMatchObject({ kind: 'uncertain' });
   expect(sends).toBe(2);
 });
+
+/**
+ * **令牌失效这条门不许绕过防重复那道闸。**
+ *
+ * 文字发出去之后令牌才到期，图那一次拿到 `-14`：连接确实要重新授权，但**本条投递
+ * 已经有内容送到对方了**。若只报"需要重新授权"，用户重新授权后一点重试，`waiting-user`
+ * 那一档不要求先核对收件端，文字会在对方会话里第二次出现。
+ */
+it('已经发出去一条之后才令牌失效时，同时报出这次投递是部分完成的', async () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  let sends = 0;
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.includes('getuploadurl')) {
+      return new Response(
+        JSON.stringify({
+          ret: 0,
+          upload_full_url: 'https://novac2c.cdn.weixin.qq.com/c2c/upload?id=1',
+        }),
+      );
+    }
+    if (url.includes('/c2c/upload')) {
+      return new Response('', { headers: { 'x-encrypted-param': 'download-param' } });
+    }
+    sends += 1;
+    return new Response(JSON.stringify(sends === 1 ? { ret: 0 } : { errcode: -14 }));
+  });
+  const adapter = createWeixinAdapter(fetcher as typeof fetch, {
+    media: { put: vi.fn(), get: vi.fn(async () => png) },
+  });
+
+  await expect(
+    adapter.send(
+      { token: 'token', baseUrl: 'https://ilinkai.weixin.qq.com' },
+      { sender: 'u1', conversation: 'u1', group: false },
+      '图片结果',
+      'context',
+      new AbortController().signal,
+      [{ locator: 'sha256:image', mediaType: 'image/png', bytes: png.byteLength, name: '一.png' }],
+    ),
+  ).rejects.toMatchObject({ partial: true });
+});

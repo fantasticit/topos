@@ -67,6 +67,17 @@ async function deliverPending(
   if (!outcome.settled) {
     return;
   }
+  const listing = await manager.list();
+  const connection = listing.connections.find(
+    (one) => one.id === listing.bindings.find((item) => item.id === result.bindingId)?.connectionId,
+  );
+  if (connection !== undefined && !listing.catalog.some((one) => one.id === connection.provider)) {
+    /*
+     * **提供方暂时不在不是终态**：插件被停用或正在重载时就是这个形态，下一轮再试。
+     * 落成 `unavailable` 的话，一次插件重载会把在途的结果全变成要用户手工重选的一档。
+     */
+    return;
+  }
   try {
     /*
      * 收件目标是否还在、是否仍获准，判定只有 `queueDelivery` 里那一处——这里再抄一份
