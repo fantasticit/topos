@@ -26,6 +26,7 @@
  * 而它的判据正是上面这段话的直接推论：只在 `unavailable` **且** `no-channel` 上成立。
  */
 import { CONFINED_SANDBOX_MODES, type ConfinedSandboxMode } from '../exec/sandbox.js';
+import { randomUUID } from 'node:crypto';
 import {
   BOUNDARY_VIOLATION_KINDS,
   type BoundaryViolationKind,
@@ -308,8 +309,7 @@ export function createApprovalGate(options: ApprovalGateOptions = {}): ApprovalG
   const decisions: ApprovalOutcome[] = [];
   const timer = options.timer ?? defaultTimeoutSeam;
   const timeoutMs = options.timeoutMs ?? DEFAULT_APPROVAL_TIMEOUT_MS;
-  let counter = 0;
-  const nextId = options.ids ?? ((): string => `approval-${(counter += 1)}`);
+  const nextId = options.ids ?? ((): string => `approval-${randomUUID()}`);
 
   const ask: AskPermission = async (
     responder: PermissionResponder,

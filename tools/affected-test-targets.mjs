@@ -110,6 +110,42 @@ export const TARGETED_TEST_ENTRIES = [
   ...APP_MODULE_TARGETS,
   ...WIKI_TEST_TARGETS,
   ['tools/app-module-test-targets.mjs', ['affected-tests.test.ts']],
+  [
+    'packages/topos-core/src/store/local/event-stream-index.ts',
+    [
+      'test/store/event-store-incremental.test.ts',
+      'test/store/event-store.test.ts',
+      'test/store/crash-recovery.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-core/src/store/local/event-store.ts',
+    [
+      'test/store/event-store-incremental.test.ts',
+      'test/store/event-store.test.ts',
+      'test/store/crash-recovery.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-core/src/store/local/segment-file.ts',
+    ['test/store/event-store-incremental.test.ts', 'test/store/crash-recovery.test.ts'],
+  ],
+  [
+    'packages/topos-core/src/session/approval.ts',
+    ['test/session/approval-incremental.test.ts', 'test/session/approval-events.test.ts'],
+  ],
+  [
+    'packages/topos-core/src/security/approval.ts',
+    ['test/security/approval.test.ts', 'test/security/approval-policy-gate.test.ts'],
+  ],
+  [
+    'packages/topos-host/src/host-approval-policy.ts',
+    ['test/approval-incremental.test.ts', 'test/host-approval-policy.test.ts'],
+  ],
+  [
+    'packages/topos-cli/src/commands/cli-security.ts',
+    ['test/commands/approval-incremental.test.ts', 'test/commands/cli-security.test.ts'],
+  ],
   ['tools/browser-test-plan.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-targets.mjs', ['affected-tests.test.ts']],
   [
@@ -128,7 +164,6 @@ export const TARGETED_TEST_ENTRIES = [
     'packages/topos-app/test/capability-scroll.html',
     ['test/integration/capability-scroll.browser.test.ts'],
   ],
-  ['packages/topos-app/test/capability-scroll.html', ['test/capability-scroll.browser.test.ts']],
   [
     'packages/topos-core/src/loop/pipeline.ts',
     [

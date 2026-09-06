@@ -1,0 +1,512 @@
+{
+  "startedAt": "2026-09-06T02:21:21.237Z",
+  "root": "C:\\Users\\16545\\AppData\\Local\\Temp\\topos-real-acceptance-EqhLA1",
+  "version": {
+    "baseCommit": "372d92b0816f91c02d3b83c597fa160af9596199",
+    "note": "工作树增量；源码及实际加载的构建产物以 SHA-256 绑定，不宣称基线提交已包含增量。",
+    "hashes": {
+      "topos-core/src/store/local/event-stream-index.ts": "8d3cba3be1c8515b140d2a0abb89582cf0cef54760fd3fd9cdbcef017a4ca655",
+      "topos-core/dist/store/local/event-stream-index.js": "1d05cc72b66cd14af5bb6fdc6a84b24c9290b1923c5c31b47b9b1f0c5679976d",
+      "topos-core/src/session/approval.ts": "df4fbdac066c01415a616cdab3a68f5297b25d6549fcc4ccba45d4129d14da12",
+      "topos-core/dist/session/approval.js": "ffd04af55f4605ff2931f4e43afd734f62851612a381172de75f4d5a53214167",
+      "topos-core/src/security/approval.ts": "fb3132e79dfe75f91d2dc4e3e2eed499451485573656adc9ca91f12c3890b6a9",
+      "topos-core/dist/security/approval.js": "0b7ff03a5508c17aedbed252bcc83ee1e9bf7cdc2d6f6b79f320098e834b7040",
+      "topos-host/dist/host-approval-policy.js": "33776e8791220e7a613e64d74018ddc34edddae9465debd617890d3c090b4185",
+      "topos-cli/dist/commands/cli-security.js": "5d93aaf06d072c44f087dc01bce38f18d950aa89f11c462daee1cdd15e7b2cd7"
+    }
+  },
+  "cases": [
+    {
+      "id": "accept-file-deny",
+      "tool": "Write",
+      "requestKind": "path.outside",
+      "candidateKinds": [
+        {
+          "action": "allow",
+          "scope": "call",
+          "kind": "path"
+        },
+        {
+          "action": "allow",
+          "scope": "session",
+          "kind": "path"
+        },
+        {
+          "action": "allow",
+          "scope": "workspace",
+          "kind": "path"
+        },
+        {
+          "action": "deny",
+          "scope": "call"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "path"
+        }
+      ],
+      "approvalId": "approval-5037ae09-77e1-4f23-9490-e69e29a6687c",
+      "auditIds": [
+        "033cadcc-2be1-422a-98b5-e2279264b9f1:resolved",
+        "033cadcc-2be1-422a-98b5-e2279264b9f1"
+      ],
+      "decision": "denied",
+      "source": "user",
+      "execution": "未执行",
+      "completed": true
+    },
+    {
+      "id": "accept-file-allow",
+      "tool": "Write",
+      "requestKind": "path.outside",
+      "candidateKinds": [
+        {
+          "action": "allow",
+          "scope": "call",
+          "kind": "path"
+        },
+        {
+          "action": "allow",
+          "scope": "session",
+          "kind": "path"
+        },
+        {
+          "action": "allow",
+          "scope": "workspace",
+          "kind": "path"
+        },
+        {
+          "action": "deny",
+          "scope": "call"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "path"
+        }
+      ],
+      "approvalId": "approval-fc976acb-e48b-4932-b4f5-ae8616b3140a",
+      "auditIds": [
+        "d36b4031-fb4f-4288-b2df-305193157375:execution",
+        "d36b4031-fb4f-4288-b2df-305193157375:resolved",
+        "d36b4031-fb4f-4288-b2df-305193157375"
+      ],
+      "decision": "approved",
+      "source": "user",
+      "execution": "succeeded",
+      "completed": true
+    },
+    {
+      "id": "accept-shell-exact",
+      "tool": "PowerShell",
+      "requestKind": "command.exact",
+      "candidateKinds": [
+        {
+          "action": "allow",
+          "scope": "call",
+          "kind": "command"
+        },
+        {
+          "action": "allow",
+          "scope": "session",
+          "kind": "command"
+        },
+        {
+          "action": "allow",
+          "scope": "workspace",
+          "kind": "command"
+        },
+        {
+          "action": "deny",
+          "scope": "call"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "command"
+        },
+        {
+          "action": "allow",
+          "scope": "session",
+          "kind": "command-pattern"
+        },
+        {
+          "action": "allow",
+          "scope": "workspace",
+          "kind": "command-pattern"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "command-pattern"
+        }
+      ],
+      "approvalId": "approval-01a76e46-3700-427a-8ce7-8d3712b480d1",
+      "auditIds": [
+        "3120a1d5-4349-4a2c-8b5f-f8f0fd446886:execution",
+        "3120a1d5-4349-4a2c-8b5f-f8f0fd446886:resolved",
+        "3120a1d5-4349-4a2c-8b5f-f8f0fd446886"
+      ],
+      "decision": "approved",
+      "source": "user",
+      "execution": "succeeded",
+      "completed": true
+    },
+    {
+      "id": "accept-shell-repeat",
+      "tool": "PowerShell",
+      "approvalId": "approval-8a469735-f490-4a3e-ba97-c8151014baf0",
+      "auditIds": [
+        "5ee55bb3-8011-47fe-b189-ae49e6d31db0:execution",
+        "5ee55bb3-8011-47fe-b189-ae49e6d31db0:resolved",
+        "5ee55bb3-8011-47fe-b189-ae49e6d31db0"
+      ],
+      "decision": "approved",
+      "source": "allow-rule",
+      "execution": "succeeded",
+      "completed": true
+    },
+    {
+      "id": "accept-shell-pattern",
+      "tool": "PowerShell",
+      "requestKind": "command.exact",
+      "candidateKinds": [
+        {
+          "action": "allow",
+          "scope": "call",
+          "kind": "command"
+        },
+        {
+          "action": "allow",
+          "scope": "session",
+          "kind": "command"
+        },
+        {
+          "action": "allow",
+          "scope": "workspace",
+          "kind": "command"
+        },
+        {
+          "action": "deny",
+          "scope": "call"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "command"
+        },
+        {
+          "action": "allow",
+          "scope": "session",
+          "kind": "command-pattern"
+        },
+        {
+          "action": "allow",
+          "scope": "workspace",
+          "kind": "command-pattern"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "command-pattern"
+        }
+      ],
+      "approvalId": "approval-5bbcec77-2535-4cfb-85eb-d277bd5d30b6",
+      "auditIds": [
+        "17120310-1506-46a4-a62d-37c015b384b6:execution",
+        "17120310-1506-46a4-a62d-37c015b384b6:resolved",
+        "17120310-1506-46a4-a62d-37c015b384b6"
+      ],
+      "decision": "approved",
+      "source": "user",
+      "execution": "succeeded",
+      "completed": true
+    },
+    {
+      "id": "accept-shell-pattern-repeat",
+      "tool": "PowerShell",
+      "approvalId": "approval-bcac4dfd-674a-4555-a8c8-480cf0062f41",
+      "auditIds": [
+        "35ead81c-081c-424e-8464-08872e05ee88:execution",
+        "35ead81c-081c-424e-8464-08872e05ee88:resolved",
+        "35ead81c-081c-424e-8464-08872e05ee88"
+      ],
+      "decision": "approved",
+      "source": "allow-rule",
+      "execution": "succeeded",
+      "completed": true
+    },
+    {
+      "id": "accept-mcp-allow",
+      "tool": "mcp__acceptance__write_marker",
+      "requestKind": "host.tool",
+      "candidateKinds": [
+        {
+          "action": "allow",
+          "scope": "call",
+          "kind": "external-tool"
+        },
+        {
+          "action": "allow",
+          "scope": "session",
+          "kind": "external-tool"
+        },
+        {
+          "action": "allow",
+          "scope": "workspace",
+          "kind": "external-tool"
+        },
+        {
+          "action": "allow",
+          "scope": "workspace",
+          "kind": "external-tool"
+        },
+        {
+          "action": "deny",
+          "scope": "call"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "external-tool"
+        }
+      ],
+      "approvalId": "approval-a975bab2-8c74-4ae1-bd7b-bbd20d573161",
+      "auditIds": [
+        "7c096215-4c3e-409b-b1d1-5e180c183c6b:execution",
+        "7c096215-4c3e-409b-b1d1-5e180c183c6b:resolved",
+        "7c096215-4c3e-409b-b1d1-5e180c183c6b"
+      ],
+      "decision": "approved",
+      "source": "user",
+      "execution": "succeeded",
+      "completed": true
+    },
+    {
+      "id": "accept-mcp-repeat",
+      "tool": "mcp__acceptance__write_marker",
+      "approvalId": "approval-cedfe1b3-b1c3-4779-9616-a56ddf950e7f",
+      "auditIds": [
+        "d26b618e-9153-474f-9de6-981c71d24372:execution",
+        "d26b618e-9153-474f-9de6-981c71d24372:resolved",
+        "d26b618e-9153-474f-9de6-981c71d24372"
+      ],
+      "decision": "approved",
+      "source": "allow-rule",
+      "execution": "succeeded",
+      "completed": true
+    },
+    {
+      "id": "accept-network-deny",
+      "tool": "acceptance_fetch",
+      "requestKind": "tool.side-effect",
+      "candidateKinds": [
+        {
+          "action": "allow",
+          "scope": "call",
+          "kind": "network"
+        },
+        {
+          "action": "allow",
+          "scope": "session",
+          "kind": "network"
+        },
+        {
+          "action": "allow",
+          "scope": "workspace",
+          "kind": "network"
+        },
+        {
+          "action": "deny",
+          "scope": "call"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "network"
+        }
+      ],
+      "approvalId": "approval-49e47c99-fe7e-400a-bd1d-e8961c9f98e1",
+      "auditIds": [
+        "81058391-a07e-4006-88de-d4f2600c408c:resolved",
+        "81058391-a07e-4006-88de-d4f2600c408c"
+      ],
+      "decision": "denied",
+      "source": "user",
+      "execution": "未执行",
+      "completed": true
+    },
+    {
+      "id": "accept-network-allow",
+      "tool": "acceptance_fetch",
+      "requestKind": "tool.side-effect",
+      "candidateKinds": [
+        {
+          "action": "allow",
+          "scope": "call",
+          "kind": "network"
+        },
+        {
+          "action": "allow",
+          "scope": "session",
+          "kind": "network"
+        },
+        {
+          "action": "allow",
+          "scope": "workspace",
+          "kind": "network"
+        },
+        {
+          "action": "deny",
+          "scope": "call"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "network"
+        }
+      ],
+      "approvalId": "approval-c9f89dd0-7dd7-4dbc-8749-3d557d564c30",
+      "auditIds": [
+        "6f510795-04d9-4013-9115-8d593497c077:execution",
+        "6f510795-04d9-4013-9115-8d593497c077:resolved",
+        "6f510795-04d9-4013-9115-8d593497c077"
+      ],
+      "decision": "approved",
+      "source": "user",
+      "execution": "succeeded",
+      "completed": true
+    },
+    {
+      "id": "accept-network-repeat",
+      "tool": "acceptance_fetch",
+      "approvalId": "approval-ceb1feb9-8477-4638-8cb0-1ef7723b4d64",
+      "auditIds": [
+        "c7d33aa8-8810-4046-a5dc-49effedffa09:execution",
+        "c7d33aa8-8810-4046-a5dc-49effedffa09:resolved",
+        "c7d33aa8-8810-4046-a5dc-49effedffa09"
+      ],
+      "decision": "approved",
+      "source": "allow-rule",
+      "execution": "succeeded",
+      "completed": true
+    },
+    {
+      "id": "accept-bulk-deny",
+      "tool": "PowerShell",
+      "requestKind": "delete.bulk",
+      "candidateKinds": [
+        {
+          "action": "allow",
+          "scope": "call",
+          "kind": "command"
+        },
+        {
+          "action": "deny",
+          "scope": "call"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "command"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "command-pattern"
+        }
+      ],
+      "approvalId": "approval-e5fa61ed-80fc-4b5c-840a-42a501ad8e55",
+      "auditIds": [
+        "b5fb90ea-5a45-4d4d-bfab-cd89b64f17f5:resolved",
+        "b5fb90ea-5a45-4d4d-bfab-cd89b64f17f5"
+      ],
+      "decision": "denied",
+      "source": "user",
+      "execution": "未执行",
+      "completed": true
+    },
+    {
+      "id": "accept-bulk-allow",
+      "tool": "PowerShell",
+      "requestKind": "delete.bulk",
+      "candidateKinds": [
+        {
+          "action": "allow",
+          "scope": "call",
+          "kind": "command"
+        },
+        {
+          "action": "deny",
+          "scope": "call"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "command"
+        },
+        {
+          "action": "deny",
+          "scope": "workspace",
+          "kind": "command-pattern"
+        }
+      ],
+      "approvalId": "approval-671638c9-21e4-44b8-b030-1db4c8784e56",
+      "auditIds": [
+        "30ad1868-b870-4e59-bda4-77d3be7cd186:execution",
+        "30ad1868-b870-4e59-bda4-77d3be7cd186:resolved",
+        "30ad1868-b870-4e59-bda4-77d3be7cd186"
+      ],
+      "decision": "approved",
+      "source": "user",
+      "execution": "succeeded",
+      "completed": true
+    },
+    {
+      "id": "accept-unattended-standard",
+      "tool": "PowerShell",
+      "source": "no-channel",
+      "decision": "unavailable",
+      "exitCode": 0,
+      "approvalId": "approval-6189964c-f1a2-4491-9b71-fbbbd5a705b7",
+      "auditIds": [
+        "e9811bb9-2712-4d15-be80-b63fc8615d5b:resolved",
+        "e9811bb9-2712-4d15-be80-b63fc8615d5b"
+      ],
+      "execution": "未执行",
+      "completed": true
+    },
+    {
+      "id": "accept-unattended-auto",
+      "tool": "PowerShell",
+      "source": "mode-policy",
+      "decision": "approved",
+      "exitCode": 0,
+      "approvalId": "approval-f870569b-27ec-49b1-a69d-22358ebb9004",
+      "auditIds": [
+        "15ea19ed-da50-493d-84d0-6a8014487dfb:execution",
+        "15ea19ed-da50-493d-84d0-6a8014487dfb:resolved",
+        "15ea19ed-da50-493d-84d0-6a8014487dfb"
+      ],
+      "execution": "succeeded",
+      "completed": true
+    },
+    {
+      "id": "accept-unattended-deny",
+      "tool": "PowerShell",
+      "source": "deny-rule",
+      "decision": "denied",
+      "exitCode": 0,
+      "approvalId": "approval-7c3cd34e-b853-4b0c-a30f-bd9386b7c407",
+      "auditIds": [
+        "53b56b1d-80b3-4807-8ffb-d40fdc7f9028:resolved",
+        "53b56b1d-80b3-4807-8ffb-d40fdc7f9028"
+      ],
+      "execution": "未执行",
+      "completed": true
+    }
+  ],
+  "finishedAt": "2026-09-06T02:21:47.928Z",
+  "browserErrors": []
+}

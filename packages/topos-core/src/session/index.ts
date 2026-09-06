@@ -75,7 +75,7 @@ export {
 } from './model-visible.js';
 
 export { replayEvents } from './replay.js';
-export { foldSessionApprovalRules } from './approval.js';
+export { createSessionApprovalRuleReader, foldSessionApprovalRules } from './approval.js';
 export type { DeriveOptions, ModelHistory } from './derive.js';
 export { deriveMessages, maskBoundaryOf } from './derive.js';
 

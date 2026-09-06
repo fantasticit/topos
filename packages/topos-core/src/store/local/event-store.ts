@@ -9,23 +9,16 @@
  * 本目录是全包唯一允许直接使用文件系统的地方（design.md D4），
  * 由 ESLint 与 test/store/persistence-boundary.test.ts 双重把守。
  */
-import { appendFile, mkdir, readdir, rm, truncate } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { AppendResult, EventStore, SegmentInfo, StoredRecord, StreamId } from '../types.js';
 import { StoreError } from '../types.js';
 
-import { PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE } from './atomic-write.js';
+import { PRIVATE_DIRECTORY_MODE } from './atomic-write.js';
+import { createEventStreamIndex, readIndexedStream } from './event-stream-index.js';
 import type { SegmentStats } from './segment-file.js';
-import {
-  decodeLine,
-  encodeLine,
-  parseSegmentIndex,
-  readLineEntries,
-  scanSegment,
-  segmentFileName,
-  segmentId,
-} from './segment-file.js';
+import { encodeLine, segmentId } from './segment-file.js';
 
 export interface LocalEventStoreOptions {
   /** 各流目录的父目录，例如 `<workspace>/sessions`。 */
@@ -44,7 +37,7 @@ const STREAM_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 interface SegmentState {
   readonly index: number;
-  /** 已滚动的旧片按需扫描后缓存（滚动后内容不再变化）；当前片始终有值。 */
+  /** 从已验证索引复制的统计，只在当前追加批次内更新。 */
   stats: SegmentStats | undefined;
 }
 
@@ -67,7 +60,7 @@ interface WriteGroup {
 }
 
 interface StreamEntry {
-  readonly state: Promise<StreamState>;
+  readonly index: ReturnType<typeof createEventStreamIndex>;
   /** 串行化写入：并发 append 若各自读到同一个 lastSeq，就会写出重号记录。 */
   queue: Promise<unknown>;
 }
@@ -89,53 +82,6 @@ function positiveOrInfinity(value: number | undefined, label: string): number {
     throw new StoreError('INVALID_ARGUMENT', `${label} 必须为正数，收到 ${String(value)}`);
   }
   return value;
-}
-
-async function loadStream(dir: string): Promise<StreamState> {
-  const names = await readdir(dir).catch(() => [] as string[]);
-  const indexes = names
-    .map((name) => parseSegmentIndex(name))
-    .filter((index): index is number => index !== undefined)
-    .sort((left, right) => left - right);
-  const segments: SegmentState[] = indexes.map((index) => ({ index, stats: undefined }));
-
-  // 从最后一片往前扫，直到找到有记录的一片：末片可能是"刚建好还没写"的空文件，
-  // 拿它的 toSeq（0）当 lastSeq 会让下一次追加从头发号，直接覆盖历史。
-  let lastSeq = 0;
-  for (let cursor = segments.length - 1; cursor >= 0; cursor -= 1) {
-    const segment = segments[cursor];
-    if (segment === undefined) {
-      continue;
-    }
-    // 只有**最后一片**容忍末行撕裂（design §8）。往前的每一片都早已写完，
-    // 它们里面的任何损坏都不可能是"最后一次写入被打断"，必须原样报错。
-    segment.stats = await repairSegment(dir, segment.index, cursor === segments.length - 1);
-    if (segment.stats.count > 0) {
-      lastSeq = segment.stats.toSeq;
-      break;
-    }
-  }
-  return { dir, segments, lastSeq };
-}
-
-/**
- * 扫描一片，末行撕裂时把那半截字节**从盘上截掉**。
- *
- * 只在内存里记住截断点是不够的：追加走的是 `O_APPEND`，不截断就会把下一条记录
- * 接在半截行后面，于是一次"末尾撕裂"当场变成一处"中间损坏"——而那一处按规矩要报错，
- * 整条流从此永久读不出来。截断是"从该点续写"唯一诚实的实现方式。
- */
-async function repairSegment(
-  dir: string,
-  index: number,
-  tolerateTornTail: boolean,
-): Promise<SegmentStats> {
-  const file = path.join(dir, segmentFileName(index));
-  const scan = await scanSegment(file, { tolerateTornTail });
-  if (scan.truncateTo !== undefined) {
-    await truncate(file, scan.truncateTo);
-  }
-  return scan.stats;
 }
 
 /**
@@ -207,14 +153,6 @@ function applyGroup(state: StreamState, group: WriteGroup): void {
   state.lastSeq = group.toSeq;
 }
 
-async function statsOf(state: StreamState, segment: SegmentState): Promise<SegmentStats> {
-  if (segment.stats === undefined) {
-    // 走到这里的一定是旧片（末片的 stats 在 loadStream 里就有了），不容忍任何残缺。
-    segment.stats = (await scanSegment(path.join(state.dir, segmentFileName(segment.index)))).stats;
-  }
-  return segment.stats;
-}
-
 export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptions): EventStore<T> {
   const limits = {
     bytes: positiveOrInfinity(options.maxSegmentBytes, 'maxSegmentBytes'),
@@ -229,7 +167,7 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
       return existing;
     }
     const created: StreamEntry = {
-      state: loadStream(path.join(options.root, stream)),
+      index: createEventStreamIndex(path.join(options.root, stream)),
       queue: Promise.resolve(),
     };
     entries.set(stream, created);
@@ -237,7 +175,14 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
   };
 
   const appendLocked = async (entry: StreamEntry, records: readonly T[]): Promise<AppendResult> => {
-    const state = await entry.state;
+    const snapshot = await entry.index.snapshot(true);
+    const state: StreamState = {
+      ...snapshot,
+      segments: snapshot.segments.map((segment) => ({
+        index: segment.index,
+        stats: segment.stats,
+      })),
+    };
     const from = state.lastSeq + 1;
     if (records.length === 0) {
       return { from, to: from - 1 };
@@ -249,32 +194,16 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
     // 逐组落盘，写成功一组才更新内存状态：中途失败时 lastSeq 停在真正写进去的位置，
     // 未写入的序号会被下一次 append 重新使用，不会留下空洞。
     for (const group of planGroups(state, from, lines, limits)) {
-      await appendFile(path.join(state.dir, segmentFileName(group.index)), group.payload, {
-        encoding: 'utf8',
-        mode: PRIVATE_FILE_MODE,
-      });
+      await entry.index.append(group.index, group.payload);
       applyGroup(state, group);
     }
     return { from, to: state.lastSeq };
   };
 
   async function* readRecords(stream: StreamId, fromSeq: number): AsyncGenerator<StoredRecord<T>> {
-    const state = await entryFor(stream).state;
-    for (const segment of [...state.segments]) {
-      // 已知整片都在读取点之前就跳过；stats 未加载的旧片照常逐行过滤。
-      if (segment.stats !== undefined && segment.stats.toSeq <= fromSeq) {
-        continue;
-      }
-      const file = path.join(state.dir, segmentFileName(segment.index));
-      // 这里**不再容忍任何残缺**：末片的撕裂在 loadStream 里已经被截掉了，
-      // 读到这一步还解不出来的行，只可能是别处的损坏。
-      for await (const entry of readLineEntries(file)) {
-        const record = decodeLine(entry.text, file);
-        if (record.seq > fromSeq) {
-          yield { seq: record.seq, value: record.value as T };
-        }
-      }
-    }
+    const entry = entryFor(stream);
+    await entry.queue;
+    yield* readIndexedStream<T>(await entry.index.snapshot(), fromSeq);
   }
 
   return {
@@ -295,17 +224,21 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
     },
 
     async segments(stream: StreamId): Promise<readonly SegmentInfo[]> {
-      const state = await entryFor(stream).state;
-      const infos: SegmentInfo[] = [];
-      for (const segment of state.segments) {
-        const stats = await statsOf(state, segment);
-        infos.push({ index: segment.index, id: segmentId(segment.index), ...stats });
-      }
-      return infos;
+      const entry = entryFor(stream);
+      await entry.queue;
+      const state = await entry.index.snapshot();
+      return state.segments.map((segment) => ({
+        index: segment.index,
+        id: segmentId(segment.index),
+        ...segment.stats,
+        bytes: segment.stamp.size,
+      }));
     },
 
     async lastSeq(stream: StreamId): Promise<number> {
-      return (await entryFor(stream).state).lastSeq;
+      const entry = entryFor(stream);
+      await entry.queue;
+      return (await entry.index.snapshot()).lastSeq;
     },
 
     async drop(stream: StreamId): Promise<void> {

@@ -45,6 +45,20 @@ const POLICY: ApprovalPolicyRuntime = {
 };
 
 describe('security/approval 四态结局', () => {
+  it('重新创建审批闸门后编号仍唯一，迟到回答不能用于下一轮', async () => {
+    const first = await createApprovalGate({ guard: () => VIOLATION }).authorize(SUBJECT);
+    const second = await createApprovalGate({
+      guard: () => VIOLATION,
+      permission: async () => ({
+        type: 'permission',
+        decision: 'allowed-once',
+        approvalId: first.approvalId,
+      }),
+    }).authorize(SUBJECT);
+    expect(second.approvalId).not.toBe(first.approvalId);
+    expect(second.decision).toBe('rejected');
+    expect(second.cause).toBe('mismatched');
+  });
   it('没穿越边界时无需审批，直接放行且记为「本就无需过问」', async () => {
     const gate = createApprovalGate({ timer: NEVER });
 

@@ -298,6 +298,7 @@ export {
   createModelRequestAssembler,
   deriveMessages,
   foldSessionApprovalRules,
+  createSessionApprovalRuleReader,
   forkSession,
   isModelVisible,
   openSessionLog,

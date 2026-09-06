@@ -99,6 +99,7 @@ export function decodeLine(line: string, file: string): { seq: number; value: un
  * 那不是撕裂而是损坏。两者在字节层面本来就可分，不该靠猜。
  */
 export interface LineEntry {
+  readonly raw: Uint8Array;
   readonly text: string;
   /** 行首在文件中的字节偏移。撕裂时它就是**截断点**。 */
   readonly start: number;
@@ -115,23 +116,32 @@ export interface LineEntry {
  * 可直接用于 `truncate` 的偏移量；`readline` 还会把"末行有没有换行符"这条唯一的
  * 判据抹平——它对两种情形都只吐一个字符串。
  */
-export async function* readLineEntries(file: string): AsyncGenerator<LineEntry> {
-  const input = createReadStream(file);
+export async function* readLineEntries(
+  file: string,
+  range: { readonly start?: number; readonly end?: number } = {},
+): AsyncGenerator<LineEntry> {
+  const input = createReadStream(file, range);
   let pending = Buffer.alloc(0);
-  let start = 0;
+  let start = range.start ?? 0;
   try {
     for await (const chunk of input) {
       pending = Buffer.concat([pending, chunk as Uint8Array]);
       for (let at = pending.indexOf(NEWLINE); at !== -1; at = pending.indexOf(NEWLINE)) {
         const end = start + at + 1;
-        yield { text: pending.subarray(0, at).toString('utf8'), start, end, terminated: true };
+        yield {
+          raw: pending.subarray(0, at + 1),
+          text: pending.subarray(0, at).toString('utf8'),
+          start,
+          end,
+          terminated: true,
+        };
         start = end;
         pending = pending.subarray(at + 1);
       }
     }
     if (pending.length > 0) {
       const end = start + pending.length;
-      yield { text: pending.toString('utf8'), start, end, terminated: false };
+      yield { raw: pending, text: pending.toString('utf8'), start, end, terminated: false };
     }
   } finally {
     input.destroy();

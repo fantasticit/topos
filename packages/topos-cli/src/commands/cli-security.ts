@@ -6,7 +6,7 @@ import {
   createApprovalAuditRuntime,
   createApprovalRuleStore,
   createSecurityAuditStore,
-  foldSessionApprovalRules,
+  createSessionApprovalRuleReader,
   normalizeApprovalMatcher,
   readEffectiveApprovalSettings,
   type ApprovalCandidate,
@@ -141,6 +141,7 @@ export function createCliApprovalPolicy(
   );
   const stores = storesOf(session);
   const runtime = { session, stores, userDocs, workspaceDocs };
+  const sessionRules = createSessionApprovalRuleReader(session.log);
   const openEvents = () =>
     process.storage.createEventStore<SecurityAuditEvent>(
       path.join(userSecurity, 'audit', 'events'),
@@ -156,10 +157,7 @@ export function createCliApprovalPolicy(
     async load() {
       return {
         ...(await readEffectiveApprovalSettings(userDocs, workspaceDocs)),
-        rules: [
-          ...(await rulesOf(stores)),
-          ...foldSessionApprovalRules((await session.log.records()).map((record) => record.value)),
-        ],
+        rules: [...(await rulesOf(stores)), ...(await sessionRules())],
         unattended,
       };
     },

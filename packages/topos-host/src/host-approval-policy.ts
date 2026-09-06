@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   createApprovalAuditRuntime,
-  foldSessionApprovalRules,
+  createSessionApprovalRuleReader,
   isPreapprovalAllowed,
   type ApprovalCandidate,
   type ApprovalContext,
@@ -110,6 +110,7 @@ export function createHostApprovalPolicy(
   dependencies: HostPolicyDependencies,
   input: HostPolicyInput,
 ): ApprovalPolicyRuntime {
+  const sessionRules = createSessionApprovalRuleReader(input.session);
   return {
     isTaskPreapproved(violation) {
       return (
@@ -141,13 +142,10 @@ export function createHostApprovalPolicy(
       ids: randomUUID,
     }),
     async load() {
-      const records = await input.session.records();
+      const currentSessionRules = await sessionRules();
       return {
         ...(await dependencies.settings(input.workspaceId)),
-        rules: [
-          ...(await dependencies.rules(input.workspaceId)),
-          ...foldSessionApprovalRules(records.map((record) => record.value)),
-        ],
+        rules: [...(await dependencies.rules(input.workspaceId)), ...currentSessionRules],
         unattended: input.unattended,
       };
     },
