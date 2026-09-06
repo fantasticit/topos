@@ -267,3 +267,12 @@ export function longCoverageScopeProblem(files, workspaces, fullTestWorkspaceNam
     '请在 TARGETED_TESTS_BY_FILE 中登记相关用例；确实需要完整回归时，才加入 INTENTIONAL_FULL_COVERAGE_FILES。',
   ].join('\n');
 }
+
+/** 根依赖配置或无法归属的清单变化无法局部推断，保留完整回归。 */
+export function requiresEveryWorkspace(paths, workspaces) {
+  const globalFiles = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
+  return paths.some(
+    (file) =>
+      globalFiles.has(file) || (file.endsWith('/package.json') && !ownerOf(file, workspaces)),
+  );
+}
