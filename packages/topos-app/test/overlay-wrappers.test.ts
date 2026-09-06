@@ -46,10 +46,27 @@ function importsOverlayFromAntd(text: string): boolean {
   );
 }
 
+/**
+ * 具名导入之外还有四条路能拿到 antd 的浮层：整包命名空间、动态 `import('antd')`（本仓的
+ * 用例里就在用这个写法，是最现实的一条）、深路径 `antd/es/modal`、以及 CommonJS 的
+ * `require`。四条一并禁掉，判据才配得上「拿不到那两个名字」这句话。
+ */
+function reachesAntdSideways(text: string): boolean {
+  return (
+    /import\s+\*\s+as\s+\w+\s+from\s*['"]antd['"]/.test(text) ||
+    /import\s*\(\s*['"]antd['"]\s*\)/.test(text) ||
+    /from\s*['"]antd\//.test(text) ||
+    /require\s*\(\s*['"]antd['"]\s*\)/.test(text)
+  );
+}
+
 it('浮层组件只有包装那一处从 antd 取，别处一律走包装', () => {
   const offenders = filesUnder(srcRoot)
     .filter((file) => !ALLOWED.has(file))
-    .filter((file) => importsOverlayFromAntd(readFileSync(file, 'utf8')))
+    .filter((file) => {
+      const text = readFileSync(file, 'utf8');
+      return importsOverlayFromAntd(text) || reachesAntdSideways(text);
+    })
     .map((file) => path.relative(srcRoot, file));
   expect(offenders).toEqual([]);
 });

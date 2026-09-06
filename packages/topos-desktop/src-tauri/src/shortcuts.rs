@@ -155,6 +155,12 @@ mod tests {
          */
         const MAPPING: &str = include_str!("../../../topos-app/src/native-shortcuts.ts");
         let codes = codes_declared_here();
+        /*
+         * 探的不是被测逻辑，是**夹具还活着**：跨语言那道门禁现在整个压在这次扫描上，
+         * 扫描器一瞎（常量改成拼接、前缀改写），下面的循环就退化成空转，两侧全绿而契约
+         * 无人守。门槛取 5 而不是 1——`PREFIX` 那个字面量本身也会被扫进来，恒非空。
+         */
+        assert!(codes.len() > 5, "扫出来的标识太少，扫描本身可能坏了：{codes:?}");
         for code in codes {
             assert!(
                 MAPPING.contains(&code),

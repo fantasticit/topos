@@ -88,10 +88,22 @@
 
 **「此刻有没有浮层开着」改由应用自己记账**（`overlay-registry.ts`），不再去猜 antd 的 DOM。这关掉了上面那条「`Modal` 没有 `motionDeadline`」的口子：开合是应用发起的，不经过任何动画，也就不存在「标记永远写不上」这回事。
 
-记账挂在三个包装上（`AppOverlay.tsx`）：`AppModal`、`AppDrawer` 与命令式的 `confirmOverlay`。**销账的时机是关键**：确认框第一版挂在 `afterClose` 上，而那条回调由 rc-dialog 的 `CSSMotion` 驱动，正是本节要绕开的那条没有 `motionDeadline` 的链路——离场动画事件不来时它永远不到，账本再也回不到零，全应用的快捷键永久失效，比原来的病更难自愈（原判据逐节点读 DOM，账本是一个没有超时也没有对账的全局整数）。现在销账落在用户点下按钮那一刻；处理器返回 promise 时等它 resolve（被拒时浮层留在原地，那一下不能销账），`afterClose` 与 `destroy` 降为幂等兜底。仓库里十六个文件、二十一处调用点全部迁了过去；`test/overlay-wrappers.test.ts` 扫源码树守住这条契约——绕过包装直接用 antd 的真身，那个浮层就不在账上，开着它的时候快捷键会从背后穿过去，所以这条不能靠自觉。
+记账挂在三个包装上（`AppOverlay.tsx`）：`AppModal`、`AppDrawer` 与命令式的 `confirmOverlay`。**销账的时机是关键，而且踩了两次才踩对。**
+
+第一版挂在 `afterClose` 上——那条回调由 rc-dialog 的 `CSSMotion` 驱动，正是本节要绕开的那条没有 `motionDeadline` 的链路。离场动画事件不来时它永远不到，账本再也回不到零，全应用快捷键永久失效，比原来的病更难自愈（原判据逐节点读 DOM，账本是一个没有超时也没有对账的全局整数）。
+
+第二版改挂 `onOk` / `onCancel`，**对按钮那一路成立，对 `Esc` 不成立**：`ConfirmDialog` 渲染 `Modal` 时 `onCancel` 写在 `...modalProps` 之后，把我们传进去的那份硬覆盖了；我们那份要等 `afterClose` 之后才由 `destroy` 回调，等于整条还在动画链上。实测三条路径的回调顺序：`Esc` 是 `closable.onClose → afterClose → onCancel`，取消按钮是 `onCancel → afterClose`。
+
+第三版按路径各给一个同步钩子：按钮走 `onOk` / `onCancel`；`Esc` 自己听一次 keydown（`keyboard` 没被关掉时那一下必定关掉最上面的浮层）。改传 `closable` 去拿同步的 `onClose` 试过——那会让确认框长出一枚关闭图标，外观变了，不能用。处理器返回 thenable 时等它 resolve（被拒时浮层留在原地，那一下不销账），判据取鸭子类型与 antd 的 `isThenable` 一致，只认原生 `Promise` 会把跨 realm 的 promise 当成同步返回而提前销账。`afterClose` 与 `destroy` 留作幂等兜底。
+
+包装还照抄原处理器的**参数个数**：antd 看 `onOk.length` 分语义，声明了参数就是「手动关闭」（antd 传一个 `close` 进来且不自动收起浮层），一律写成剩余参数会把它压成 0。仓库里十六个文件、二十一处调用点全部迁了过去；`test/overlay-wrappers.test.ts` 扫源码树守住这条契约——绕过包装直接用 antd 的真身，那个浮层就不在账上，开着它的时候快捷键会从背后穿过去，所以这条不能靠自觉。
 
 焦点归属那一条留作兜底：账本只认走了包装的浮层，而焦点判据对任何来源的浮层都成立，且不会假阳性——收起来的浮层里一个焦点也没有。
 
 **它比旧的 DOM 判据弱在哪，说清楚**：旧判据还有「文档里存在一个没有被收起的 `role="dialog"`」这一路，对不走包装的浮层（`@rc-component/image` 的预览层会产出 `role="dialog"`，未来的 antd 新组件、第三方库同理）成立，而焦点那一条对它们有两种假阴性——进场动画期间焦点还在触发按钮上，浮层里点掉一个随即禁用的按钮焦点会退回 `document.body`。这一路没有恢复，因为它正是「已关闭的浮层被读成还开着」那条病的来源。代价用守门顶上：`overlay-wrappers.test.ts` 不许任何文件从 `antd` 取 `Modal` / `Drawer`，也不许用 `App.useApp()` / `Modal.useModal()` 那两个 hook 形态。目前唯一在册的例外是 `AppLibrary.tsx` 的 `<Image preview={false} />`——预览关着，没有活的实例；哪天要开预览，得先让它进账。
+
+### 已知口子（确认框的遮罩点击）
+
+`ConfirmDialog` 默认 `maskClosable: false`，仓库里没有调用方打开它。真打开了，点遮罩关闭那一路仍只有 `afterClose` 兜底，也就是仍在动画链上——`Esc` 那条自听的 keydown 覆盖不到它。要关得再听一次遮罩点击，或者等 antd 给确认框一个覆盖全路径的同步关闭回调（`onConfirm` 有这个语义，但它在私有的 `ConfirmDialogProps` 上）。
 
 回归用例把那一刻直接造了出来（`overlay-shortcut-guard.test.tsx` 最后一条）：浮层已经关了，再把 DOM 上的收起标记抹掉，断言快捷键照常恢复。判据落在 DOM 上时这条必红。
