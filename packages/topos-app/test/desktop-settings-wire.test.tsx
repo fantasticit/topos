@@ -1,13 +1,16 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/App.js';
 import { initialState } from '@/app-state.js';
 import type { HostBridge } from '@/host-bridge.js';
 import { createFakeHost } from './fake-host.js';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  delete window.__TAURI_INTERNALS__;
+});
 
 interface Call {
   readonly method: string;
@@ -69,6 +72,67 @@ describe('桌面偏好接线', () => {
     await waitFor(() => {
       expect(calls).toContainEqual({
         method: 'desktop.remember-client-notifications',
+        params: { enabled: false },
+      });
+    });
+  });
+
+  it('系统无法启用后台运行时不写入偏好', async () => {
+    const calls: Call[] = [];
+    const invoke = vi.fn(async (command: string, args?: unknown) => {
+      if (command === 'desktop_system_state') {
+        return { autostart: false, notificationPermission: 'unavailable' };
+      }
+      if (
+        command === 'set_keep_awake' &&
+        (args as { enabled?: boolean } | undefined)?.enabled === true
+      ) {
+        throw new Error('KEEP_AWAKE_FAILED');
+      }
+      return undefined;
+    });
+    window.__TAURI_INTERNALS__ = { invoke };
+    renderApp(calls);
+
+    await userEvent.click(
+      await waitFor(() => document.querySelector('[data-settings-pane="user"]') as HTMLElement),
+    );
+    await userEvent.click(
+      await waitFor(() => document.querySelector('[data-keep-awake]') as HTMLElement),
+    );
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('set_keep_awake', { enabled: true }));
+    expect(calls).not.toContainEqual({
+      method: 'desktop.remember-background',
+      params: { enabled: true },
+    });
+  });
+
+  it('关窗策略无法提交时回滚已经写入的偏好', async () => {
+    const calls: Call[] = [];
+    const invoke = vi.fn(async (command: string, args?: unknown) => {
+      if (command === 'desktop_system_state') {
+        return { autostart: false, notificationPermission: 'unavailable' };
+      }
+      if (
+        command === 'set_background_enabled' &&
+        (args as { enabled?: boolean } | undefined)?.enabled === true
+      ) {
+        throw new Error('BACKGROUND_COMMIT_FAILED');
+      }
+      return undefined;
+    });
+    window.__TAURI_INTERNALS__ = { invoke };
+    renderApp(calls);
+
+    await userEvent.click(
+      await waitFor(() => document.querySelector('[data-settings-pane="user"]') as HTMLElement),
+    );
+    await userEvent.click(
+      await waitFor(() => document.querySelector('[data-keep-awake]') as HTMLElement),
+    );
+    await waitFor(() => {
+      expect(calls).toContainEqual({
+        method: 'desktop.remember-background',
         params: { enabled: false },
       });
     });

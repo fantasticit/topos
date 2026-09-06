@@ -19,7 +19,8 @@ tauri-build = { version = "2", features = [] }
 # 同一个 `reqwest` 上：壳自己这条只打 `127.0.0.1` 的请求，照样背着 schannel /
 # Security.framework / OpenSSL。写清楚，否则下一个人照着它做判断会做错。
 http = "1"
-reqwest = { version = "0.13", default-features = false, features = ["json"] }
+futures-util = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["json", "query"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = ["tray-icon"] }
@@ -51,3 +52,17 @@ tauri-plugin-opener = "2"
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "zip"] }
 tauri-plugin-autostart = "2"
 keepawake = "0.6"
+tokio = { version = "1", features = ["sync", "time"] }
+tokio-tungstenite = { version = "0.28", default-features = false, features = ["connect", "handshake"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.2"
+objc2-foundation = { version = "0.3.2", features = ["NSError"] }
+objc2-user-notifications = { version = "0.3.2", features = ["block2", "UNNotificationSettings", "UNUserNotificationCenter"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dirs = "6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = "0.55"

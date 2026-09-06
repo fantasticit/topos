@@ -64,6 +64,28 @@ describe('通用设置', () => {
     });
   });
 
+  it('开机自启修改后重新读取系统事实', async () => {
+    let reads = 0;
+    const invoke = vi.fn(async (command: string) => {
+      if (command === 'desktop_system_state') {
+        reads += 1;
+        return { autostart: reads > 1, notificationPermission: 'unavailable' };
+      }
+      return undefined;
+    });
+    window.__TAURI_INTERNALS__ = { invoke };
+    const view = render(
+      <GeneralCenter keepAwake={false} clientNotifications onSaveName={() => undefined} />,
+    );
+    const autostart = await waitFor(
+      () => view.container.querySelector('[data-autostart]') as HTMLElement,
+    );
+    await waitFor(() => expect(autostart.getAttribute('aria-checked')).toBe('false'));
+    await userEvent.click(autostart);
+    await waitFor(() => expect(autostart.getAttribute('aria-checked')).toBe('true'));
+    expect(invoke).toHaveBeenCalledTimes(3);
+  });
+
   it('持久化失败时在当前页面显示错误状态', async () => {
     const view = render(
       <GeneralCenter

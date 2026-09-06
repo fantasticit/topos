@@ -67,7 +67,7 @@ export function GeneralCenter(props: GeneralCenterProps) {
     setError('');
     try {
       await setAutostart(window, enabled);
-      setSystem((before) => ({ ...before, autostart: enabled }));
+      setSystem(await desktopSystemState(window));
     } catch (reason) {
       setError(messageOf(reason));
     } finally {

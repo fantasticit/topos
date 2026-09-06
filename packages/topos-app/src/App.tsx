@@ -43,7 +43,6 @@ import {
   loadWorkspaceScope,
   interruptTurn,
   rememberComposerSendShortcut,
-  rememberDesktopPreference,
   rememberName,
 } from './host-commands.js';
 import { AgentAvatarProvider } from './AgentAvatar.js';
@@ -74,7 +73,11 @@ import { useTeamBoardRefresh } from './use-team-board.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import { usePointerModality } from './use-pointer-modality.js';
 import { useHistoryRuns } from './use-history-durations.js';
-import { canControlDesktopSystem, setKeepAwake } from './desktop-system.js';
+import { canControlDesktopSystem } from './desktop-system.js';
+import {
+  desktopPreferencePortsOf,
+  useDesktopBackgroundSynchronization,
+} from './desktop-preferences.js';
 
 function composerShortcutSaverOf(
   bridge: HostBridge | undefined,
@@ -85,30 +88,6 @@ function composerShortcutSaverOf(
   }
   return (shortcut) => {
     void rememberComposerSendShortcut(bridge, shortcut).catch(reportTo(dispatch));
-  };
-}
-
-function desktopPreferencePortsOf(
-  bridge: HostBridge | undefined,
-  dispatch: (action: LiveAction) => void,
-): {
-  readonly onSaveKeepAwake?: (enabled: boolean) => Promise<void>;
-  readonly onSaveClientNotifications?: (enabled: boolean) => Promise<void>;
-} {
-  if (bridge === undefined) {
-    return {};
-  }
-  const save = (kind: 'background' | 'client-notifications') => async (enabled: boolean) => {
-    await rememberDesktopPreference(bridge, kind, enabled);
-    dispatch(
-      kind === 'background'
-        ? { type: 'hydrate', keepAwake: enabled }
-        : { type: 'hydrate', clientNotifications: enabled },
-    );
-  };
-  return {
-    onSaveKeepAwake: save('background'),
-    onSaveClientNotifications: save('client-notifications'),
   };
 }
 
@@ -270,13 +249,13 @@ export function App(props: AppProps) {
    * 切走了——他不知道，运行就停在那儿。什么时候该弹在 `notify-policy.ts`，
    * 怎么发在 `notify.ts`；这里只负责让它看得见会话状态。
    */
-  useSessionNotifications(sessions, live.clientNotifications);
-  useEffect(() => {
-    if (!live.bootstrapped || !canControlDesktopSystem(window)) {
-      return;
-    }
-    void setKeepAwake(window, live.keepAwake).catch(reportTo(dispatchLive));
-  }, [live.bootstrapped, live.keepAwake]);
+  useSessionNotifications(sessions, live.clientNotifications && !canControlDesktopSystem(window));
+  useDesktopBackgroundSynchronization({
+    bridge,
+    bootstrapped: live.bootstrapped,
+    enabled: live.keepAwake,
+    dispatch: dispatchLive,
+  });
   const current = sessions.find((session) => session.sessionId === state.currentSessionId);
   /*
    * **这一份要记住，不能每次渲染现造。**

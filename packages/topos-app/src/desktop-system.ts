@@ -79,6 +79,13 @@ export async function setKeepAwake(globals: DesktopSystemGlobals, enabled: boole
   await invokeRequired(globals, 'set_keep_awake', { enabled });
 }
 
+export async function setBackgroundEnabled(
+  globals: DesktopSystemGlobals,
+  enabled: boolean,
+): Promise<void> {
+  await invokeRequired(globals, 'set_background_enabled', { enabled });
+}
+
 export async function setAutostart(globals: DesktopSystemGlobals, enabled: boolean): Promise<void> {
   await invokeRequired(globals, 'set_autostart', { enabled });
 }

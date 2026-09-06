@@ -24,7 +24,9 @@
 //!    {@link log_line} 上——那不是"重复两份日志"的洁癖问题，是撒不了手就等于给壳
 //!    留了一条新的、悄悄杀掉后台服务的路。
 
+mod background_notifications;
 mod daemon;
+mod system_preferences;
 mod window_rescue;
 
 use std::io::Write;
@@ -39,8 +41,7 @@ use tauri::{
   AppHandle, Manager, RunEvent, WindowEvent,
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
-use tauri_plugin_notification::{NotificationExt, PermissionState};
+use tauri_plugin_autostart::MacosLauncher;
 
 use daemon::{
   bootstrap_request, classify_endpoint, daemon_command, detach, endpoint_launcher,
@@ -58,6 +59,7 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "desktop_system_state",
   "set_autostart",
   "set_keep_awake",
+  "set_background_enabled",
   "request_notification_permission",
 ];
 
@@ -123,6 +125,8 @@ struct Daemon {
   background_enabled: AtomicBool,
   /** 进程级唤醒锁。落在壳里，壳退出时由 RAII 自动释放。 */
   keep_awake: Mutex<Option<keepawake::KeepAwake>>,
+  /** Rust 后台通知观察者只启动一份，不随 WebView 的生命周期重建。 */
+  notification_monitor_started: AtomicBool,
 }
 
 #[derive(serde::Serialize)]
@@ -132,45 +136,24 @@ struct DesktopSystemState {
   notification_permission: &'static str,
 }
 
-fn permission_key(state: PermissionState) -> &'static str {
-  match state {
-    PermissionState::Granted => "granted",
-    PermissionState::Denied => "denied",
-    PermissionState::Prompt | PermissionState::PromptWithRationale => "default",
-  }
-}
-
 #[tauri::command]
-fn desktop_system_state(app: AppHandle) -> Result<DesktopSystemState, String> {
-  let autostart = app.autolaunch().is_enabled().map_err(|error| error.to_string())?;
-  let permission = app
-    .notification()
-    .permission_state()
-    .map_err(|error| error.to_string())?;
+async fn desktop_system_state(app: AppHandle) -> Result<DesktopSystemState, String> {
   Ok(DesktopSystemState {
-    autostart,
-    notification_permission: permission_key(permission),
+    autostart: system_preferences::autostart_enabled(&app)?,
+    notification_permission: system_preferences::notification_permission().await?.key(),
   })
 }
 
 #[tauri::command]
 fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
-  let manager = app.autolaunch();
-  if enabled {
-    manager.enable()
-  } else {
-    manager.disable()
-  }
-  .map_err(|error| error.to_string())
+  system_preferences::set_autostart(&app, enabled)
 }
 
 #[tauri::command]
-fn request_notification_permission(app: AppHandle) -> Result<&'static str, String> {
-  app
-    .notification()
-    .request_permission()
-    .map(permission_key)
-    .map_err(|error| error.to_string())
+async fn request_notification_permission(_app: AppHandle) -> Result<&'static str, String> {
+  system_preferences::request_notification_permission()
+    .await
+    .map(|permission| permission.key())
 }
 
 #[tauri::command]
@@ -190,8 +173,25 @@ fn set_keep_awake(state: tauri::State<'_, Daemon>, enabled: bool) -> Result<(), 
   } else if !enabled {
     *slot = None;
   }
+  Ok(())
+}
+
+#[tauri::command]
+fn set_background_enabled(state: tauri::State<'_, Daemon>, enabled: bool) -> Result<(), String> {
+  if enabled {
+    let held = state.keep_awake.lock().map_err(|error| error.to_string())?;
+    background_activation_allowed(held.is_some())?;
+  }
   state.background_enabled.store(enabled, Ordering::SeqCst);
   Ok(())
+}
+
+fn background_activation_allowed(keep_awake_held: bool) -> Result<(), String> {
+  if keep_awake_held {
+    Ok(())
+  } else {
+    Err("设备唤醒锁尚未生效，不能进入后台运行。".into())
+  }
 }
 
 /// 一次连不上，以及给用户看的那一句。
@@ -855,6 +855,7 @@ fn store_session(app: &AppHandle, port: u16, token: String) {
       *slot = Some(Session { port, token });
     }
   }
+  background_notifications::start(app);
 }
 
 /**
@@ -1318,6 +1319,7 @@ pub fn run() {
       desktop_system_state,
       set_autostart,
       set_keep_awake,
+      set_background_enabled,
       request_notification_permission
     ])
     .setup(|app| {
@@ -1427,6 +1429,12 @@ mod tests {
   fn 启用后台运行后关窗隐藏_关闭时关窗退出() {
     assert_eq!(close_behavior(true), CloseBehavior::Hide);
     assert_eq!(close_behavior(false), CloseBehavior::Exit);
+  }
+
+  #[test]
+  fn 未取得设备唤醒锁时不能进入后台运行() {
+    assert!(background_activation_allowed(false).is_err());
+    assert!(background_activation_allowed(true).is_ok());
   }
 
   /**

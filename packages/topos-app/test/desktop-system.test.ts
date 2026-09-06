@@ -4,6 +4,7 @@ import {
   desktopSystemState,
   requestDesktopNotificationPermission,
   setAutostart,
+  setBackgroundEnabled,
   setKeepAwake,
 } from '@/desktop-system.js';
 
@@ -34,11 +35,13 @@ describe('桌面系统能力', () => {
     const globals = { __TAURI_INTERNALS__: { invoke } };
 
     await setKeepAwake(globals, true);
+    await setBackgroundEnabled(globals, true);
     await setAutostart(globals, false);
     await requestDesktopNotificationPermission(globals);
 
     expect(invoke.mock.calls).toEqual([
       ['set_keep_awake', { enabled: true }],
+      ['set_background_enabled', { enabled: true }],
       ['set_autostart', { enabled: false }],
       ['request_notification_permission'],
     ]);

@@ -15,7 +15,7 @@ import {
 import { dispatchControl } from './control.js';
 import { parseEnvelope } from './envelope.js';
 import type { ToposHost } from './host.js';
-import { serveHttp } from './http-face.js';
+import { desktopSnapshotOf, serveHttp } from './http-face.js';
 import { createTicketBook, type TicketBook } from './ticket.js';
 import { TOKEN_HEADER, TOKEN_QUERY } from './types.js';
 import { tokensEqual } from './token.js';
@@ -197,7 +197,7 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
     // 监听器，白往 MaxListeners 上顶。
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     const path = url.pathname;
-    const known = path === '/control' || path === '/agent';
+    const known = path === '/control' || path === '/agent' || path === '/desktop-events';
     const presented = tokenOf(request, url);
     /*
      * **长期令牌先判，且判到了就不再往票据那边走。**
@@ -252,6 +252,10 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
     }
     if (path === '/control') {
       attachControl(options.host, socket);
+      return;
+    }
+    if (path === '/desktop-events') {
+      attachDesktopEvents(options.host, socket);
       return;
     }
     attachAgent(options.host, socket);
@@ -467,6 +471,27 @@ function attachControl(host: ToposHost, socket: Duplex): void {
       process.stderr.write(`[topos-host] 控制面处理失败：${String(error)}\n`);
     },
   );
+}
+
+function attachDesktopEvents(host: ToposHost, socket: Duplex): void {
+  /*
+   * 快照、登记监听器、发快照之间没有 await，Node 的同一事件循环保证这三步不可穿插。
+   * 因而客户端收到的第一条是严格基线，后面每一条都是发生在基线之后的增量。
+   */
+  const snapshot = desktopSnapshotOf(host);
+  const box: { socket?: WsSocket } = {};
+  const stop = host.onEnvelope((envelope) => {
+    box.socket?.send(JSON.stringify(envelope));
+  });
+  box.socket = attachWs(
+    socket,
+    () => undefined,
+    (error) => {
+      process.stderr.write(`[topos-host] 桌面通知通道处理失败：${String(error)}\n`);
+    },
+  );
+  box.socket.send(JSON.stringify(snapshot));
+  socket.on('close', stop);
 }
 
 function attachAgent(host: ToposHost, socket: Duplex): void {
