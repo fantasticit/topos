@@ -41,6 +41,12 @@ it.each([
   expect(toggleSidebar).not.toHaveBeenCalled();
 
   view.rerender(overlay(false));
+  /*
+   * 收起标记在 `rerender` 返回时就写上了，因此这里不需要等：jsdom 没有 `AnimationEvent`
+   * 与 `TransitionEvent`，`CSSMotion` 的 `supportTransition` 为假，离场动画一次都不跑。
+   * 换到带动画的测试环境（browser mode、happy-dom）这条会稳定变红而不是时红时绿——那时
+   * 该补的是等收起标记出现的条件等待，不是把断言放宽。
+   */
   fireEvent.keyDown(window, { code: 'KeyB', ctrlKey: true });
   expect(toggleSidebar).toHaveBeenCalledOnce();
 });
