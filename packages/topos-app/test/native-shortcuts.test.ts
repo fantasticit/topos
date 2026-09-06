@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { registerWindowShortcut, toggleFullscreen } from '@/native-shortcuts.js';
+import {
+  registerWindowShortcut,
+  toggleFullscreen,
+  WINDOW_SHORTCUT_FALLBACK,
+} from '@/native-shortcuts.js';
 afterEach(() => vi.unstubAllGlobals());
 
 function failureReason(binding: string): Promise<string> {
@@ -21,9 +25,10 @@ it('桌面全屏走原生窗口，不调用网页全屏', async () => {
   expect(invoke).toHaveBeenCalledWith('toggle_fullscreen');
 });
 
-/**
- * 守的是结构：每个原生标识都换成一句能读的话，且三段俱全（这里以「请…」这个下一步为
- * 锚点）；标识本身、以及任何没被认出来的串，都不允许出现在给用户的那句话里。
+/*
+ * 守的是**跨语言契约**：这五个字面量在 `shortcuts.rs` 里由一条用例钉住，在这里由这份
+ * 列表钉住，任何一侧单独改名，这里都会掉到兜底句上而变红。不断言具体措辞——那会把一次
+ * 正常的文案打磨变成红灯（`rules/user-facing-copy.md`）。
  */
 it.each([
   'window-shortcut/unparsable',
@@ -34,19 +39,17 @@ it.each([
 ])('原生标识 %s 换成一句给人读的话', async (code) => {
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke: vi.fn().mockRejectedValue(code) });
   const reason = await failureReason('alt|shift|KeyW');
-  // 键名（Ctrl / Alt / Shift）本来就是英文，因此守的是「标识没漏出去、话说得完整」。
-  // 不断言具体措辞——那会把一次正常的文案打磨变成红灯（rules/user-facing-copy.md）。
+  // 认出来了才算数：掉到兜底句上说明这个标识没进映射表，原因和下一步都会给错。
+  expect(reason).not.toBe(WINDOW_SHORTCUT_FALLBACK);
   expect(reason).not.toContain('window-shortcut');
-  expect(reason.length).toBeGreaterThan(20);
 });
 
 it('认不出来的原因走兜底，技术串不会漏到界面上', async () => {
   const invoke = vi.fn().mockRejectedValue(new Error('Command set_window_shortcut not found'));
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
   const reason = await failureReason('alt|shift|KeyW');
+  expect(reason).toBe(WINDOW_SHORTCUT_FALLBACK);
   expect(reason).not.toContain('set_window_shortcut');
-  expect(reason).not.toContain('Command');
-  expect(reason.length).toBeGreaterThan(20);
 });
 
 it('五个标识给出的话互不相同', async () => {

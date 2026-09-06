@@ -126,7 +126,6 @@ mod tests {
                 "window-shortcut/state-unreadable",
             ]
         );
-        assert_eq!(codes.iter().collect::<std::collections::HashSet<_>>().len(), codes.len());
     }
     #[test]
     fn bindings_parse_and_clear_without_accepting_unknown_modifiers() {

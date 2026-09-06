@@ -27,7 +27,7 @@ const REASONS: Readonly<Record<string, string>> = {
  * 面板里那一行，还有应用挂载时的重注册（`use-app-shortcuts.ts`）——那一下弹出来时设置
  * 面板关着，只说「一列」用户无从找起。
  */
-const FALLBACK =
+export const WINDOW_SHORTCUT_FALLBACK =
   '窗口快捷键未能保存，原生窗口服务没有响应。请重新启动应用后再试；若仍未恢复，请在「设置 → 诊断」导出诊断信息。';
 
 export function nativeShortcutInvoke(): NativeInvoke | undefined {
@@ -43,7 +43,7 @@ export async function registerWindowShortcut(binding: string): Promise<void> {
   try {
     await invoke('set_window_shortcut', { binding });
   } catch (cause) {
-    throw new Error(REASONS[codeOf(cause)] ?? FALLBACK);
+    throw new Error(REASONS[codeOf(cause)] ?? WINDOW_SHORTCUT_FALLBACK);
   }
 }
 

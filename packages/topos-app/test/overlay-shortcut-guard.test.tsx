@@ -41,8 +41,6 @@ it.each([
   expect(toggleSidebar).not.toHaveBeenCalled();
 
   view.rerender(overlay(false));
-  await waitFor(() => {
-    fireEvent.keyDown(window, { code: 'KeyB', ctrlKey: true });
-    expect(toggleSidebar).toHaveBeenCalled();
-  });
+  fireEvent.keyDown(window, { code: 'KeyB', ctrlKey: true });
+  expect(toggleSidebar).toHaveBeenCalledOnce();
 });
