@@ -22,7 +22,7 @@ describe('Rust 无领域 invoke', () => {
     expect(tauriConf.app.withGlobalTauri).toBe(true);
   });
 
-  it('invoke 白名单只有窗口/对话框/更新器', () => {
+  it('invoke 白名单只有窗口、对话框、更新器与系统设置', () => {
     const commands = [
       ...lib.matchAll(/#\[tauri::command\]\s*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)/g),
     ].map((match) => match[1]);

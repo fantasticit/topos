@@ -40,6 +40,10 @@ export interface ShellProps {
   assets: readonly LaunchpadAsset[];
   /** 用户希望被怎么称呼。起始页拿它打招呼；空串即还没填过。 */
   userName: string;
+  /** 锁屏后是否保持设备唤醒。 */
+  keepAwake: boolean;
+  /** 是否发送任务状态通知。 */
+  clientNotifications: boolean;
   transcript: TranscriptState;
   /** 有可见输出的历史运行墙钟，按完整转录的助手轮次对齐；缺席时不编造数值。 */
   historicalDurations?: readonly (number | undefined)[] | undefined;
@@ -150,6 +154,8 @@ export interface ShellProps {
   readonly onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
   /** 改称呼。引导页问过一次，但那是**唯一**一次——没有这个口子就再也改不了。 */
   onSaveName: (displayName: string) => void;
+  onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
+  onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
   /** 保存输入框的发送快捷键。不给即设置里不摆一个无法持久化的选项。 */
   onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   /** 点击输入框的用量入口时，按当前会话即时读取模型上下文明细。 */

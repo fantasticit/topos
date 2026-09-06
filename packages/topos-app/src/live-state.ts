@@ -198,6 +198,10 @@ export interface CapabilityModelBinding {
 }
 
 export interface LiveState {
+  /** 锁屏后是否阻止设备因空闲睡眠。 */
+  readonly keepAwake: boolean;
+  /** 是否发送任务状态的桌面通知。 */
+  readonly clientNotifications: boolean;
   /**
    * 用户希望被怎么称呼（`desktop/config.json` 的 `displayName`）。**空串即还没问过**——
    * 引导页的第一步就看它。与 `ListedModel.displayName` 不是一回事，因此另起一个名字。
@@ -346,6 +350,8 @@ export type LiveAction =
       readonly type: 'hydrate';
       readonly userName?: string | undefined;
       readonly nameSkipped?: boolean | undefined;
+      readonly keepAwake?: boolean | undefined;
+      readonly clientNotifications?: boolean | undefined;
       /** 首轮拉取走完时置一次。**只置不清**——断线重连不该让引导页重新闪一遍。 */
       readonly bootstrapped?: true | undefined;
       readonly openedWorkspaceId?: string | undefined;
@@ -397,6 +403,8 @@ export type LiveAction =
 
 export function emptyLive(): LiveState {
   return {
+    keepAwake: false,
+    clientNotifications: true,
     sessions: [],
     queues: {},
     transcripts: {},

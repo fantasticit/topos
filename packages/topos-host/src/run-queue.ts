@@ -52,7 +52,7 @@ export interface RunQueueHost {
    * 队列；插队是「先干这个」，清了队列就把用户其余排着的话一起删了。
    */
   abortCurrentRun(sessionId: string, reason: string): void;
-  emitStatus(sessionId: string, phase: SessionPhase, reason?: string): void;
+  emitStatus(sessionId: string, phase: SessionPhase, reason?: string, stopped?: boolean): void;
   /**
    * 队列变了，把全量快照发给订着这条会话的客户端。
    *
@@ -203,8 +203,10 @@ export function pumpQueuedSessions(host: RunQueueHost): void {
       /*
        * 相位是 `queued`、队列却空了。这不是故障：`cancelQueuedInput` 清过它，
        * 而那一处也会把相位落回去——这里只是把没落成的那一次补上。
+       *
+       * **带中止标记**，理由与那一处一字不差：这是用户撤下来的，不是跑完的。
        */
-      host.emitStatus(session.sessionId, 'idle');
+      host.emitStatus(session.sessionId, 'idle', undefined, true);
       continue;
     }
     // 认领即出队：界面上那一项该消失了（它随后会以用户气泡的形式出现在对话流里）。
@@ -259,7 +261,15 @@ export function cancelQueuedInput(host: RunQueueHost, sessionId: string): boolea
   }
   host.emitQueue(sessionId);
   if (host.sessions.get(sessionId)?.phase === 'queued') {
-    host.emitStatus(sessionId, 'idle');
+    /*
+     * **这一跳必须带中止标记。**
+     *
+     * 它是 `queued → idle`，而桌面壳的通知分类器把 `queued` 算作"活动中"
+     * （`background_notifications.rs` 的 `active`）：没有标记时，一条**还在排队、
+     * 一句话都没跑过**的会话被用户按停止，弹出来的是「任务已完成」。这与把中止
+     * 报成「任务失败」是同一类假话，只是换了个方向。
+     */
+    host.emitStatus(sessionId, 'idle', undefined, true);
   }
   return true;
 }
@@ -365,7 +375,8 @@ export function removeQueued(host: RunQueueHost, sessionId: string, id: string):
   host.sessions.removeQueued(sessionId, id);
   host.emitQueue(sessionId);
   if (!host.sessions.hasBacklog(sessionId) && host.sessions.get(sessionId)?.phase === 'queued') {
-    host.emitStatus(sessionId, 'idle');
+    // 用户把最后一项排队的话删掉了：同样是撤下来的，不是跑完的。
+    host.emitStatus(sessionId, 'idle', undefined, true);
   }
   return { ok: true };
 }

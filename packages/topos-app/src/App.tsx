@@ -74,6 +74,11 @@ import { useTeamBoardRefresh } from './use-team-board.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import { usePointerModality } from './use-pointer-modality.js';
 import { useHistoryRuns } from './use-history-durations.js';
+import { canControlDesktopSystem } from './desktop-system.js';
+import {
+  desktopPreferencePortsOf,
+  useDesktopBackgroundSynchronization,
+} from './desktop-preferences.js';
 
 function composerShortcutSaverOf(
   bridge: HostBridge | undefined,
@@ -194,6 +199,7 @@ export function App(props: AppProps) {
    */
   useSessionLibrary(bridge, state.currentSessionId, dispatchLive);
   const composerShortcutSaver = composerShortcutSaverOf(bridge, dispatchLive);
+  const desktopPreferences = desktopPreferencePortsOf(bridge, dispatchLive);
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
   /*
    * 外观存不下去时**说出来**。走已有的 `SubmitError` 出口，不新造一处提示。
@@ -244,7 +250,13 @@ export function App(props: AppProps) {
    * 切走了——他不知道，运行就停在那儿。什么时候该弹在 `notify-policy.ts`，
    * 怎么发在 `notify.ts`；这里只负责让它看得见会话状态。
    */
-  useSessionNotifications(sessions);
+  useSessionNotifications(sessions, live.clientNotifications && !canControlDesktopSystem(window));
+  useDesktopBackgroundSynchronization({
+    bridge,
+    bootstrapped: live.bootstrapped,
+    enabled: live.keepAwake,
+    dispatch: dispatchLive,
+  });
   const current = sessions.find((session) => session.sessionId === state.currentSessionId);
   /*
    * **这一份要记住，不能每次渲染现造。**
@@ -502,6 +514,8 @@ export function App(props: AppProps) {
           dispatch={dispatch}
           assets={assets}
           userName={live.userName}
+          keepAwake={live.keepAwake}
+          clientNotifications={live.clientNotifications}
           transcript={transcript ?? emptyTranscript()}
           historicalDurations={historicalRuns.map((run) => run.durationMs)}
           historicalFinishedAts={historicalRuns.map((run) => run.finishedAt)}
@@ -621,6 +635,7 @@ export function App(props: AppProps) {
               void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
             }
           }}
+          {...desktopPreferences}
           onSaveComposerSendShortcut={composerShortcutSaver}
           {...contextUsage}
           {...subagentLogPortOf(bridge, state.workspaceId, state.currentSessionId)}

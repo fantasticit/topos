@@ -1,4 +1,4 @@
-import { Alert, Button, Form, Input, Modal, QRCode, Result, Select, Spin, Switch } from 'antd';
+import { Alert, Button, Form, Input, QRCode, Result, Select, Spin, Switch } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type {
@@ -8,6 +8,7 @@ import type {
   ConnectorDraft,
   ConnectorPort,
 } from './connector-commands.js';
+import { AppModal } from './AppOverlay.js';
 import styles from './connector-center.module.css';
 
 const AUTH_LABELS: Record<AuthState['status'], string> = {
@@ -204,7 +205,7 @@ export function ConnectorSetup(props: {
     );
   }
   return (
-    <Modal
+    <AppModal
       open
       title={`连接${props.definition.name}`}
       onCancel={props.onClose}
@@ -217,7 +218,7 @@ export function ConnectorSetup(props: {
         {error === '' ? null : <Alert type="error" showIcon title={error} />}
         {content}
       </div>
-    </Modal>
+    </AppModal>
   );
 }
 

@@ -1,0 +1,320 @@
+use tauri::AppHandle;
+use tauri_plugin_autostart::ManagerExt as AutostartExt;
+
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum NotificationPermission {
+  Granted,
+  Denied,
+  Default,
+  Unavailable,
+}
+
+impl NotificationPermission {
+  pub(super) fn key(self) -> &'static str {
+    match self {
+      Self::Granted => "granted",
+      Self::Denied => "denied",
+      Self::Default => "default",
+      Self::Unavailable => "unavailable",
+    }
+  }
+}
+
+/**
+ * **只有明确拒绝才拦。**
+ *
+ * ## 为什么不是"必须已授权"
+ *
+ * 因为**读的这条通道和发的那条通道不是同一条**。这里读的是
+ * `UNUserNotificationCenter` 的授权状态；而通知实际是经
+ * `tauri-plugin-notification` → `notify-rust` → `mac-notification-sys` 发出去的，
+ * 那条链根本不经过 `UNUserNotificationCenter`。
+ *
+ * 从前这里要求 `Granted`，于是全新安装的 macOS 上——UN 状态是 `notDetermined`，
+ * 映射为 `Default`——后台监听器**一条通知都不发**，而流程里没有任何地方会去发起
+ * 那次授权请求。用户唯一的线索是一句 `eprintln!`。桌面壳同时把 WebView 那条能用的
+ * 路径关掉了（`App.tsx` 的 `canControlDesktopSystem`），合起来就是这项能力整个失灵。
+ *
+ * ## 那为什么 `Denied` 又认了
+ *
+ * **不是因为这个读数权威**——按上面那段，它对投递本来就不权威。是因为**保守的代价
+ * 不对称**：`Denied` 是用户明确说过的话，宁可少发一条，也不要在一个说过"不要"的人
+ * 面前弹窗；而其余各档谁都没说过什么，那时该让系统自己裁决——它才是这条通道的主人。
+ */
+pub(super) fn notification_delivery_allowed(permission: NotificationPermission) -> bool {
+  permission != NotificationPermission::Denied
+}
+
+pub(super) fn autostart_enabled(app: &AppHandle) -> Result<bool, String> {
+  let enabled = app.autolaunch().is_enabled().map_err(|error| error.to_string())?;
+  if !enabled {
+    return Ok(false);
+  }
+  platform_entry_matches(app)
+}
+
+pub(super) fn set_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
+  let manager = app.autolaunch();
+  if !enabled {
+    return manager.disable().map_err(|error| error.to_string());
+  }
+  enable_autostart_transaction(
+    || manager.enable().map_err(|error| error.to_string()),
+    || repair_platform_entry(app),
+    || manager.disable().map_err(|error| error.to_string()),
+  )
+}
+
+fn enable_autostart_transaction(
+  enable: impl FnOnce() -> Result<(), String>,
+  repair: impl FnOnce() -> Result<(), String>,
+  rollback: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+  enable()?;
+  if let Err(error) = repair() {
+    return match rollback() {
+      Ok(()) => Err(error),
+      Err(rollback_error) => Err(format!("{error}；撤销开机自启也失败：{rollback_error}")),
+    };
+  }
+  Ok(())
+}
+
+#[cfg(target_os = "macos")]
+pub(super) async fn notification_permission() -> Result<NotificationPermission, String> {
+  use block2::RcBlock;
+  use objc2_user_notifications::{UNAuthorizationStatus, UNUserNotificationCenter};
+
+  let (sender, receiver) = tokio::sync::oneshot::channel();
+  {
+    let sender = std::sync::Mutex::new(Some(sender));
+    let handler = RcBlock::new(move |settings: std::ptr::NonNull<
+      objc2_user_notifications::UNNotificationSettings,
+    >| {
+      // SAFETY: UserNotifications guarantees a non-null settings object for this callback.
+      let status = unsafe { settings.as_ref() }.authorizationStatus();
+      let permission = match status {
+        UNAuthorizationStatus::Denied => NotificationPermission::Denied,
+        UNAuthorizationStatus::Authorized
+        | UNAuthorizationStatus::Provisional
+        | UNAuthorizationStatus::Ephemeral => NotificationPermission::Granted,
+        _ => NotificationPermission::Default,
+      };
+      if let Ok(mut slot) = sender.lock() {
+        if let Some(sender) = slot.take() {
+          let _ = sender.send(permission);
+        }
+      }
+    });
+    UNUserNotificationCenter::currentNotificationCenter()
+      .getNotificationSettingsWithCompletionHandler(&handler);
+  }
+  tokio::time::timeout(std::time::Duration::from_secs(5), receiver)
+    .await
+    .map_err(|_| "读取系统通知权限超时。请稍后重试。".to_string())?
+    .map_err(|error| format!("无法读取系统通知权限：{error}"))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(super) async fn notification_permission() -> Result<NotificationPermission, String> {
+  Ok(NotificationPermission::Unavailable)
+}
+
+#[cfg(target_os = "macos")]
+pub(super) async fn request_notification_permission() -> Result<NotificationPermission, String> {
+  use block2::RcBlock;
+  use objc2_user_notifications::{UNAuthorizationOptions, UNUserNotificationCenter};
+
+  let (sender, receiver) = tokio::sync::oneshot::channel();
+  {
+    let sender = std::sync::Mutex::new(Some(sender));
+    let handler = RcBlock::new(
+      move |_granted: objc2::runtime::Bool, error: *mut objc2_foundation::NSError| {
+        if let Ok(mut slot) = sender.lock() {
+          if let Some(sender) = slot.take() {
+            let _ = sender.send(error.is_null());
+          }
+        }
+      },
+    );
+    UNUserNotificationCenter::currentNotificationCenter()
+      .requestAuthorizationWithOptions_completionHandler(
+        UNAuthorizationOptions::Alert | UNAuthorizationOptions::Sound,
+        &handler,
+      );
+  }
+  if !tokio::time::timeout(std::time::Duration::from_secs(30), receiver)
+    .await
+    .map_err(|_| "系统没有及时返回通知授权结果。请稍后重试。".to_string())?
+    .map_err(|error| format!("系统没有返回通知授权结果：{error}"))?
+  {
+    return Err("系统无法处理通知授权请求。请在系统设置中检查象外的通知权限。".into());
+  }
+  notification_permission().await
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(super) async fn request_notification_permission() -> Result<NotificationPermission, String> {
+  Ok(NotificationPermission::Unavailable)
+}
+
+#[cfg(target_os = "macos")]
+fn platform_entry_matches(_app: &AppHandle) -> Result<bool, String> {
+  Ok(true)
+}
+
+#[cfg(target_os = "macos")]
+fn repair_platform_entry(_app: &AppHandle) -> Result<(), String> {
+  Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn platform_entry_matches(app: &AppHandle) -> Result<bool, String> {
+  use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
+  use winreg::RegKey;
+  let key = RegKey::predef(HKEY_CURRENT_USER)
+    .open_subkey_with_flags("Software\\Microsoft\\Windows\\CurrentVersion\\Run", KEY_READ)
+    .map_err(|error| error.to_string())?;
+  let actual: String = key
+    .get_value(&app.package_info().name)
+    .map_err(|error| error.to_string())?;
+  Ok(actual == windows_command(&std::env::current_exe().map_err(|error| error.to_string())?))
+}
+
+#[cfg(target_os = "windows")]
+fn repair_platform_entry(app: &AppHandle) -> Result<(), String> {
+  use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
+  use winreg::RegKey;
+  let key = RegKey::predef(HKEY_CURRENT_USER)
+    .open_subkey_with_flags("Software\\Microsoft\\Windows\\CurrentVersion\\Run", KEY_SET_VALUE)
+    .map_err(|error| error.to_string())?;
+  key
+    .set_value(
+      &app.package_info().name,
+      &windows_command(&std::env::current_exe().map_err(|error| error.to_string())?),
+    )
+    .map_err(|error| error.to_string())
+}
+
+#[cfg(target_os = "linux")]
+fn platform_entry_matches(app: &AppHandle) -> Result<bool, String> {
+  let actual = std::fs::read_to_string(linux_entry_path(app)).map_err(|error| error.to_string())?;
+  Ok(actual == linux_entry(app)?)
+}
+
+#[cfg(target_os = "linux")]
+fn repair_platform_entry(app: &AppHandle) -> Result<(), String> {
+  let path = linux_entry_path(app);
+  // 目录可能一个都还没有：这台机器上从来没有别的程序登记过自启项。
+  if let Some(parent) = path.parent() {
+    std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+  }
+  std::fs::write(path, linux_entry(app)?).map_err(|error| error.to_string())
+}
+
+/**
+ * **必须与 `tauri-plugin-autostart` 写的是同一个文件。**
+ *
+ * 那个插件（auto-launch）走的是 `dirs::config_dir()`，而它尊重 `$XDG_CONFIG_HOME`。
+ * 这里从前写死 `home_dir()/.config/autostart`：只要用户把 `XDG_CONFIG_HOME` 指到别处，
+ * `manager.enable()` 写一个文件、这里读写另一个，`platform_entry_matches` 的
+ * `read_to_string` 便失败 → `autostart_enabled` 返回 `Err` → `desktop_system_state`
+ * 整个拒绝 → **「通用」页落入错误态，两个开关都不再反映真实状态**。
+ */
+#[cfg(target_os = "linux")]
+fn linux_entry_path(app: &AppHandle) -> std::path::PathBuf {
+  dirs::config_dir()
+    .unwrap_or_else(|| std::path::PathBuf::from("."))
+    .join("autostart")
+    .join(format!("{}.desktop", app.package_info().name))
+}
+
+#[cfg(target_os = "linux")]
+fn linux_entry(app: &AppHandle) -> Result<String, String> {
+  let executable = std::env::var_os("APPIMAGE")
+    .map(std::path::PathBuf::from)
+    .unwrap_or(std::env::current_exe().map_err(|error| error.to_string())?);
+  Ok(format!(
+    "[Desktop Entry]\nType=Application\nVersion=1.0\nName={}\nComment={} startup script\nExec={} --background\nStartupNotify=false\nTerminal=false",
+    app.package_info().name,
+    app.package_info().name,
+    desktop_entry_quote(&executable.to_string_lossy()),
+  ))
+}
+
+#[cfg(any(target_os = "windows", test))]
+fn windows_command(executable: &std::path::Path) -> String {
+  format!("\"{}\" --background", executable.display())
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn desktop_entry_quote(value: &str) -> String {
+  let escaped = value
+    .replace('\\', "\\\\")
+    .replace('"', "\\\"")
+    .replace('`', "\\`")
+    .replace('$', "\\$");
+  format!("\"{escaped}\"")
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn windows_启动命令为可执行路径加引号() {
+    assert_eq!(
+      windows_command(std::path::Path::new(r"C:\Program Files\象外\topos.exe")),
+      r#""C:\Program Files\象外\topos.exe" --background"#,
+    );
+  }
+
+  #[test]
+  fn desktop_entry_路径按规范转义并加引号() {
+    assert_eq!(
+      desktop_entry_quote(r#"/opt/My App/$latest/"topos""#),
+      r#""/opt/My App/\$latest/\"topos\"""#,
+    );
+  }
+
+  #[test]
+  fn 权限状态对外使用稳定词汇() {
+    assert_eq!(NotificationPermission::Granted.key(), "granted");
+    assert_eq!(NotificationPermission::Denied.key(), "denied");
+    assert_eq!(NotificationPermission::Default.key(), "default");
+    assert_eq!(NotificationPermission::Unavailable.key(), "unavailable");
+  }
+
+  /**
+   * **只有明确拒绝才拦。**
+   *
+   * 从前这里要求 `Granted`，而读的那条通道（`UNUserNotificationCenter`）不是发的那条
+   * （`mac-notification-sys`）。代价是全新安装的 macOS 上一条通知都发不出去。
+   */
+  #[test]
+  fn 只有用户明确拒绝才拦下通知() {
+    assert!(notification_delivery_allowed(NotificationPermission::Granted));
+    assert!(notification_delivery_allowed(NotificationPermission::Default));
+    assert!(notification_delivery_allowed(NotificationPermission::Unavailable));
+    assert!(!notification_delivery_allowed(NotificationPermission::Denied));
+  }
+
+  #[test]
+  fn 自启平台修复失败时撤销已经启用的登录项() {
+    let enabled = std::cell::Cell::new(false);
+    let result = enable_autostart_transaction(
+      || {
+        enabled.set(true);
+        Ok(())
+      },
+      || Err("REPAIR_FAILED".into()),
+      || {
+        enabled.set(false);
+        Ok(())
+      },
+    );
+    assert!(result.is_err());
+    assert!(!enabled.get());
+  }
+}

@@ -26,11 +26,14 @@ import type { UiSession } from './app-state.js';
  * 投递路径）由 `deliverNotification` 如实返回，这里不假装成功也不重试——重试一条
  * 用户已经拒绝过的通知只会更烦人。
  */
-export function useSessionNotifications(sessions: readonly UiSession[]): void {
+export function useSessionNotifications(sessions: readonly UiSession[], enabled = true): void {
   const previous = useRef<readonly UiSession[]>([]);
   useEffect(() => {
     const before = previous.current;
     previous.current = sessions;
+    if (!enabled) {
+      return;
+    }
     /*
      * `hasFocus` 在没有 `document` 的环境（服务端渲染、某些测试宿主）里不存在。
      * 取不到时按**在前台**处理：宁可漏一条，也不要在用户正看着屏幕时弹一堆。
@@ -42,5 +45,5 @@ export function useSessionNotifications(sessions: readonly UiSession[]): void {
         body: notification.body,
       });
     }
-  }, [sessions]);
+  }, [sessions, enabled]);
 }

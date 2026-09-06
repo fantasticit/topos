@@ -8,6 +8,8 @@
  *    它们拿票据转交给页面，于是页面上不再驻留长期凭证。
  *  - `GET /plugin-asset/<id>/<path>` —— 已授信插件目录下的静态资源。壳的自定义
  *    协议把页面的请求转到这里，判定全在 Node 这一侧（理由见 `plugin-assets.ts`）。
+ *  - `GET /desktop-status` —— 桌面壳后台观察任务状态。它让通知不依赖可能被系统
+ *    挂起的 WebView；长期令牌仍只留在壳进程里。
  *
  * **为什么是改传输面，而不是让壳自己读盘**：壳读盘就得在 Rust 里再实现一遍
  * 目录树摘要与软链解析，那是同一条安全边界的第二份实现。改这里的代价是这个
@@ -18,6 +20,8 @@ import type { URL } from 'node:url';
 
 import type { ToposHost } from './host.js';
 import { parsePluginAssetPath, readPluginAsset } from './plugin-assets.js';
+import { isDerivedSessionId, titledSessions } from './session-logs.js';
+import { clientNotificationsEnabled, readDesktopConfig } from './desktop-config.js';
 import type { TicketBook } from './ticket.js';
 
 export interface HttpFaceRequest {
@@ -26,6 +30,21 @@ export interface HttpFaceRequest {
   readonly request: IncomingMessage;
   readonly response: ServerResponse;
   readonly url: URL;
+}
+
+export interface DesktopSnapshot {
+  readonly type: 'snapshot';
+  readonly sessions: ReturnType<ToposHost['sessions']['list']>;
+  readonly clientNotifications: boolean;
+}
+
+/** 同步取快照，供桌面事件通道在注册监听器前建立严格的先后边界。 */
+export function desktopSnapshotOf(host: ToposHost): DesktopSnapshot {
+  return {
+    type: 'snapshot',
+    sessions: host.sessions.list().filter((one) => !isDerivedSessionId(one.sessionId)),
+    clientNotifications: clientNotificationsEnabled(readDesktopConfig(host.process.home)),
+  };
 }
 
 /** 这条路上一律不许被缓存：票据是一次性的，资源的授信状态随时会变。 */
@@ -41,6 +60,31 @@ export async function serveHttp(input: HttpFaceRequest): Promise<void> {
   if (url.pathname === '/ticket') {
     response.writeHead(200, { ...NO_STORE, 'Content-Type': 'application/json; charset=utf-8' });
     response.end(JSON.stringify({ ticket: input.tickets.mint() }));
+    return;
+  }
+  if (url.pathname === '/desktop-status') {
+    const settings = await input.host.desktopSettings();
+    const requested = url.searchParams.get('sessionId');
+    const live = input.host.sessions
+      .list()
+      .filter((one) => !isDerivedSessionId(one.sessionId))
+      .filter((one) => requested === null || one.sessionId === requested);
+    const workspaceIds = [...new Set(live.map((one) => one.workspaceId))];
+    const sessions = (
+      await Promise.all(
+        workspaceIds.map(async (workspaceId) =>
+          titledSessions(
+            input.host,
+            workspaceId,
+            live.filter((one) => one.workspaceId === workspaceId),
+          ),
+        ),
+      )
+    ).flat();
+    response.writeHead(200, { ...NO_STORE, 'Content-Type': 'application/json; charset=utf-8' });
+    response.end(
+      JSON.stringify({ sessions, clientNotifications: settings.clientNotifications !== false }),
+    );
     return;
   }
   const asset = parsePluginAssetPath(url.pathname);

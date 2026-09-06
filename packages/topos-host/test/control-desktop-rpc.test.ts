@@ -47,6 +47,22 @@ const SKIN = {
 };
 
 describe('桌面状态经控制面写下去', () => {
+  it('后台运行与客户端通知经控制面保存，且不覆盖现有设置', async () => {
+    await withHost(async (host, home) => {
+      await call(host, 'desktop.remember-workspace', { workspaceId: 'w1' });
+      await call(host, 'desktop.remember-background', { enabled: true });
+      await call(host, 'desktop.remember-client-notifications', { enabled: false });
+
+      expect(readDesktopConfig(home)).toEqual(
+        expect.objectContaining({
+          workspaceId: 'w1',
+          keepAwake: true,
+          clientNotifications: false,
+        }),
+      );
+    });
+  });
+
   it('发送快捷键经控制面保存后能从桌面设置读回', async () => {
     await withHost(async (host, home) => {
       await call(host, 'desktop.remember-composer-shortcut', { shortcut: 'enter' });

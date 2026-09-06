@@ -37,7 +37,6 @@ export interface NotifyGlobals {
 interface NotificationCtor {
   new (title: string, options?: { body?: string }): unknown;
   readonly permission?: string;
-  requestPermission?: () => Promise<string>;
 }
 
 /** 发一条。**返回它到底发出去没有**——静默失败是这条能力最要命的坏法。 */
@@ -61,6 +60,10 @@ async function viaTauri(globals: NotifyGlobals, payload: NotifyPayload): Promise
     return false;
   }
   try {
+    const granted = await invoke('plugin:notification|is_permission_granted');
+    if (granted !== true) {
+      return false;
+    }
     /*
      * 插件命令的入参形状由 Tauri 的通知插件定：`{ options: { title, body } }`。
      * 权限没授予时它会抛——照 `pick-folder.ts` 的口径咽掉并退到下一层，
@@ -82,14 +85,8 @@ async function viaWebNotification(
     return false;
   }
   try {
-    if (ctor.permission === 'denied') {
-      return false;
-    }
     if (ctor.permission !== 'granted') {
-      const asked = await ctor.requestPermission?.();
-      if (asked !== 'granted') {
-        return false;
-      }
+      return false;
     }
     new ctor(payload.title, { body: payload.body });
     return true;

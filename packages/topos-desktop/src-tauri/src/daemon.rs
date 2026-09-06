@@ -599,6 +599,33 @@ pub fn detach(command: &mut Command) {
   }
 }
 
+/**
+ * 发往**本机后台服务**的 HTTP 客户端。
+ *
+ * ## 为什么不能用 `reqwest::Client::new()`
+ *
+ * 它默认读 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` 这些环境变量，于是**发往
+ * `127.0.0.1` 的请求会被整个甩给本机代理**。壳与后台服务之间的每一条 HTTP
+ * ——兑换引导凭据、取桌面状态——都是这个形状。
+ *
+ * 两个后果，都不轻：
+ *
+ *  1. **通道直接不通。** 代理未必把环回地址放行（常见的规则集会 502 掉它），
+ *     而失败的形态是"连接超时"，看不出跟代理有任何关系。本仓实测撞到过：
+ *     `/desktop-status` 的用例在配了 `http_proxy` 的机器上永远挂在第一次 `accept`。
+ *  2. **凭证交给了第三方进程。** 引导凭据与会话凭证都走请求头，而请求头是原样
+ *     发给代理的。这两把钥匙只该在这台机器的两个进程之间流动。
+ *
+ * 构造失败时退回默认客户端：那时至少还有"代理恰好放行"的可能，而 `expect`
+ * 会把一次可降级的意外变成整个壳起不来。
+ */
+pub fn loopback_client() -> reqwest::Client {
+  reqwest::Client::builder()
+    .no_proxy()
+    .build()
+    .unwrap_or_else(|_| reqwest::Client::new())
+}
+
 /// 兑换请求。**凭据放请求头，绝不放 query。**
 ///
 /// 传 `None` 是**故意的一条路**：读到 `consumed` 那一档时壳仍然发一次不带凭据的
@@ -620,6 +647,123 @@ pub fn bootstrap_request(
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  /// 搭档用例的完整名字；父用例靠它把自己再跑一遍。
+  const PROXY_PROBE: &str = "daemon::tests::子进程里带着代理环境发一次本机请求";
+  /// 父进程守着的那个端口，经环境交给子进程。
+  const PROXY_PROBE_PORT: &str = "TOPOS_TEST_LOOPBACK_PORT";
+
+  /**
+   * 上面那条用例的另一半，**只在子进程里跑**（`#[ignore]` 挡住正常那一轮）。
+   *
+   * 它自己就是判据：进程的环境里三个代理变量都指向一个没人监听的端口，
+   * `loopback_client()` 仍然必须直连到父进程守着的那个端口并拿到 200。
+   */
+  #[test]
+  #[ignore]
+  fn 子进程里带着代理环境发一次本机请求() {
+    let port: u16 = std::env::var(PROXY_PROBE_PORT)
+      .expect("父用例应当把端口经环境交下来")
+      .parse()
+      .unwrap();
+    let client = loopback_client();
+    let status = tauri::async_runtime::block_on(async move {
+      client
+        .get(format!("http://127.0.0.1:{port}{BOOTSTRAP_PATH}"))
+        .send()
+        .await
+        .map(|response| response.status().as_u16())
+        .map_err(|error| error.to_string())
+    });
+    assert_eq!(status, Ok(200));
+  }
+
+  /**
+   * **本机通道不许经过环境里的代理。**
+   *
+   * `reqwest::Client::new()` 默认读 `HTTP_PROXY`，于是发往 `127.0.0.1` 的请求会被
+   * 整个甩给代理：通道通不通取决于代理的规则集，而引导凭据与会话凭证会原样交给
+   * 那个进程。
+   *
+   * 判据落在**请求有没有真的到达那个监听端口**上，不落在"builder 上调过 no_proxy"
+   * ——后者只能证明我们写过那一行。把代理指向一个确定没人监听的端口：走代理的
+   * 客户端连不上，直连的照样到得了。
+   *
+   * ## 为什么发请求那一半在子进程里
+   *
+   * 因为判据必须由环境变量给出，而 **`std::env::set_var` 与另一线程的 `getenv`
+   * 并发就是数据竞争**（glibc 的 `setenv` 会重排、重分配 `environ`）。本 crate 的
+   * 测试全都编进同一个二进制、由 cargo 多线程并行跑，而其中好几条正在读环境
+   * （`lib.rs` 的数据根、`system_preferences` 的自启项，还有 `dirs` 一路读
+   * `XDG_CONFIG_HOME`）。在本进程里改它，换来的是偶发的段错误——比没有这条用例更坏。
+   *
+   * 子进程就没有这个问题：环境只对它生效，它自己是单线程的。父进程守着监听端口，
+   * 子进程跑下面那条 `#[ignore]` 的搭档用例发出请求。
+   *
+   * 服务端那一侧是**有界**的：失败时它必须红，不能挂——一条挂死的用例比一条红的
+   * 难查得多，本仓正是被这个形态坑过一次。
+   */
+  #[test]
+  fn 本机客户端不经过环境里的代理() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    // 借一个端口号再立刻还回去：它此刻确定没有人监听，正好当"连不上的代理"。
+    let dead = std::net::TcpListener::bind("127.0.0.1:0")
+      .unwrap()
+      .local_addr()
+      .unwrap()
+      .port();
+    listener.set_nonblocking(true).unwrap();
+    let server = std::thread::spawn(move || accept_once(&listener, std::time::Duration::from_secs(10)));
+
+    let child = std::process::Command::new(std::env::current_exe().unwrap())
+      .args([PROXY_PROBE, "--exact", "--ignored", "--test-threads=1"])
+      .env("http_proxy", format!("http://127.0.0.1:{dead}"))
+      .env("https_proxy", format!("http://127.0.0.1:{dead}"))
+      .env("all_proxy", format!("socks5://127.0.0.1:{dead}"))
+      .env(PROXY_PROBE_PORT, port.to_string())
+      .output()
+      .unwrap();
+
+    assert!(server.join().unwrap(), "请求没有到达本机监听端口");
+    assert!(
+      child.status.success(),
+      "子进程未取得 200：{}",
+      String::from_utf8_lossy(&child.stdout)
+    );
+
+    /// 收一条连接并原样回一个 200；超过 `budget` 就认输返回 `false`。
+    fn accept_once(listener: &std::net::TcpListener, budget: std::time::Duration) -> bool {
+      use std::io::{Read, Write};
+
+      let deadline = std::time::Instant::now() + budget;
+      loop {
+        match listener.accept() {
+          Ok((mut socket, _)) => {
+            socket.set_nonblocking(false).unwrap();
+            let mut chunk = [0_u8; 512];
+            let _ = socket.read(&mut chunk);
+            let body = "{}";
+            let _ = write!(
+              socket,
+              "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+              body.len(),
+              body
+            );
+            return true;
+          }
+          // 轮询 tick，不是"睡一会儿再断言"：上面那个 deadline 才是判据。
+          Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+            if std::time::Instant::now() >= deadline {
+              return false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+          }
+          Err(_) => return false,
+        }
+      }
+    }
+  }
 
   fn record(pid: u32, bootstrap: Option<&str>) -> String {
     let credential = match bootstrap {

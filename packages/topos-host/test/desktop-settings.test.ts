@@ -38,6 +38,14 @@ describe('桌面端设置', () => {
     });
   });
 
+  it('后台运行缺省关闭，客户端通知缺省开启', async () => {
+    await withHost(async (host) => {
+      const settings = await host.desktopSettings();
+
+      expect([settings.keepAwake, settings.clientNotifications]).toEqual([undefined, undefined]);
+    });
+  });
+
   it('记下皮肤后换一个 Host 实例还能读回来，且不抹掉工作区', async () => {
     await withHost(async (host, home) => {
       await host.rememberWorkspace('ws-b');

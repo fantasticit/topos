@@ -55,8 +55,8 @@ function session(sessionId: string, phase: UiSession['phase']): UiSession {
   } as UiSession;
 }
 
-function Harness(props: { readonly sessions: readonly UiSession[] }) {
-  useSessionNotifications(props.sessions);
+function Harness(props: { readonly sessions: readonly UiSession[]; readonly enabled?: boolean }) {
+  useSessionNotifications(props.sessions, props.enabled ?? true);
   return null;
 }
 
@@ -110,6 +110,15 @@ describe('钩子真的会响', () => {
 
     await settle();
     expect(sent).toHaveLength(1);
+  });
+
+  it('关闭期间仍推进快照，重新开启后不补发旧状态', async () => {
+    const view = render(<Harness sessions={[session('s1', 'running')]} enabled />);
+    view.rerender(<Harness sessions={[session('s1', 'idle')]} enabled={false} />);
+    view.rerender(<Harness sessions={[session('s1', 'idle')]} enabled />);
+
+    await settle();
+    expect(sent).toEqual([]);
   });
 });
 

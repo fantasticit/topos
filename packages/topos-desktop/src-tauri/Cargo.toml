@@ -19,10 +19,11 @@ tauri-build = { version = "2", features = [] }
 # 同一个 `reqwest` 上：壳自己这条只打 `127.0.0.1` 的请求，照样背着 schannel /
 # Security.framework / OpenSSL。写清楚，否则下一个人照着它做判断会做错。
 http = "1"
-reqwest = { version = "0.13", default-features = false, features = ["json"] }
+futures-util = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["json", "query"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-dialog = "2"
 # 单实例：**再点一次图标要唤起已有窗口，而不是起第二个进程**。
 # 少了它，Windows 上把窗口最小化之后再点图标会拉起一个新实例，而这个客户端在同一台
@@ -50,3 +51,19 @@ tauri-plugin-opener = "2"
 # 下），与 `topos-desktop-client/design.md` 那条「更新器用 Tauri updater 差量」冲突。
 # **搭车的功能收窄要撤掉，不是记成口子。**
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "zip"] }
+tauri-plugin-autostart = "2"
+keepawake = "0.6"
+tokio = { version = "1", features = ["sync", "time"] }
+tokio-tungstenite = { version = "0.28", default-features = false, features = ["connect", "handshake"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.2"
+objc2-foundation = { version = "0.3.2", features = ["NSError"] }
+objc2-user-notifications = { version = "0.3.2", features = ["block2", "UNNotificationSettings", "UNUserNotificationCenter"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dirs = "6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = "0.55"

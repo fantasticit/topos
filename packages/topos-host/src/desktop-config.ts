@@ -80,6 +80,27 @@ export interface DesktopConfig {
   readonly autoCompact?: boolean | undefined;
   /** 后台只生成待审核候选；缺省关闭，只有显式 true 才启用。 */
   readonly memoryProposals?: boolean | undefined;
+  /** 锁屏后阻止设备因空闲进入睡眠。缺省关闭，只有显式 true 才启用。 */
+  readonly keepAwake?: boolean | undefined;
+  /** 是否发送任务状态的桌面通知。缺省开启，只有显式 false 才关闭。 */
+  readonly clientNotifications?: boolean | undefined;
+}
+
+export function keepAwakeEnabled(config: DesktopConfig): boolean {
+  return config.keepAwake === true;
+}
+
+export function clientNotificationsEnabled(config: DesktopConfig): boolean {
+  return config.clientNotifications !== false;
+}
+
+export function writeDesktopBoolean(
+  home: string,
+  key: 'keepAwake' | 'clientNotifications',
+  enabled: boolean,
+): Readonly<Record<string, boolean>> {
+  writeDesktopConfig(home, { [key]: enabled });
+  return { [key]: enabled };
 }
 
 /**
@@ -123,6 +144,8 @@ export function readDesktopConfig(home: string): DesktopConfig {
       autoCompact?: unknown;
       composerSendShortcut?: unknown;
       memoryProposals?: unknown;
+      keepAwake?: unknown;
+      clientNotifications?: unknown;
     };
     const appearance = appearanceOf(parsed.appearance);
     return {
@@ -144,6 +167,10 @@ export function readDesktopConfig(home: string): DesktopConfig {
         : {}),
       ...(typeof parsed.memoryProposals === 'boolean'
         ? { memoryProposals: parsed.memoryProposals }
+        : {}),
+      ...(typeof parsed.keepAwake === 'boolean' ? { keepAwake: parsed.keepAwake } : {}),
+      ...(typeof parsed.clientNotifications === 'boolean'
+        ? { clientNotifications: parsed.clientNotifications }
         : {}),
     };
   } catch {

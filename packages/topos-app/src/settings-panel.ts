@@ -29,8 +29,12 @@ export function settingsPanelPropsOf(
     readonly currentModelId: string | null;
     readonly lastError: string;
     readonly userName: string;
+    readonly keepAwake: boolean;
+    readonly clientNotifications: boolean;
     readonly onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
     readonly onSaveName: (displayName: string) => void;
+    readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
+    readonly onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
     readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
     readonly actions?: HostActions | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
@@ -60,6 +64,12 @@ export function settingsPanelPropsOf(
     onModelAction: shell.onModelAction,
     displayName: shell.userName,
     onSaveName: shell.onSaveName,
+    keepAwake: shell.keepAwake,
+    clientNotifications: shell.clientNotifications,
+    ...(shell.onSaveKeepAwake === undefined ? {} : { onSaveKeepAwake: shell.onSaveKeepAwake }),
+    ...(shell.onSaveClientNotifications === undefined
+      ? {}
+      : { onSaveClientNotifications: shell.onSaveClientNotifications }),
     ...(shell.onSaveComposerSendShortcut === undefined
       ? {}
       : {

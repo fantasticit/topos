@@ -1,5 +1,5 @@
 /**
- * Rust invoke 白名单在测试里对照这份清单。窗口 / 对话框 / 更新器 / 换票。
+ * Rust invoke 白名单在测试里对照这份清单。窗口、对话框、更新器、换票与桌面系统设置。
  *
  * `mint_ticket` **不是领域 API**，这条纪律没有松：它换的是一张只够建一条
  * WebSocket 的一次性票据，属于壳的生命周期通道那一类。它存在的理由正是为了让
@@ -18,6 +18,10 @@
  * 无处可去（转录里的链接点了没反应）。这条命令自带一道白名单闸
  * （`lib.rs` 的 `OPENABLE_SCHEMES`，只放行 http / https / mailto），
  * 而闸在 Rust 侧——那些地址是模型写的，页面上又跑着与本应用同权限的插件 UI。
+ *
+ * `desktop_system_state` / `set_autostart` / `set_keep_awake` / `set_background_enabled` /
+ * `request_notification_permission` 同样属于壳的职责：它们只接操作系统登录项、休眠与
+ * 通知权限，不认识工作区、会话或连接器。
  */
 export const INVOKE_ALLOWLIST = [
   'pick_path',
@@ -26,6 +30,11 @@ export const INVOKE_ALLOWLIST = [
   'check_update',
   'mint_ticket',
   'open_external',
+  'desktop_system_state',
+  'set_autostart',
+  'set_background_enabled',
+  'set_keep_awake',
+  'request_notification_permission',
   'set_window_shortcut',
   'toggle_fullscreen',
 ] as const;

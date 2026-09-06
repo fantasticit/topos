@@ -150,6 +150,55 @@ describe('撤掉一项', () => {
       { driver: held.driver, maxConcurrentRuns: 1 },
     );
   });
+
+  /**
+   * **排队中被按停止 ≠ 任务已完成。**
+   *
+   * 这一跳是 `queued → idle`，而桌面壳的通知分类器把 `queued` 算作"活动中"，落回
+   * `idle` 且没有失败原因就判为「任务已完成」。于是一条**一句话都还没跑过**的会话被
+   * 用户亲手撤下来，屏幕上弹出「任务已完成」——与把中止报成「任务失败」是同一类假话。
+   *
+   * 判据落在**广播出去的那个信封带没带中止标记**上，不落在相位是不是 `idle`
+   * ——后者在写错的实现里同样成立。
+   */
+  it('排队中被按停止时相位信封带上中止标记', async () => {
+    const held = drainingDriver();
+    await withHost(
+      async (host) => {
+        await provisionModel(host);
+        await openWorkspace(host);
+        await host.createSession('s1', 'w1');
+        await host.createSession('s2', 'w1');
+
+        const statuses: { readonly phase: string | undefined; readonly stopped: unknown }[] = [];
+        host.onEnvelope((envelope) => {
+          const one = envelope as {
+            type?: string;
+            sessionId?: string;
+            phase?: string;
+            stopped?: unknown;
+          };
+          if (one.type === 'status' && one.sessionId === 's2') {
+            statuses.push({ phase: one.phase, stopped: one.stopped });
+          }
+        });
+
+        // 用满预算把 s2 整条会话压成 `queued`（它自己一轮都没跑）。
+        void host.submit('s1', '占着格子', 'read-only');
+        await waitFor('s1 跑起来', () => held.started.length === 1);
+        await host.submit('s2', 's2 的第一句', 'read-only');
+        await waitFor('s2 排上队', () => host.sessions.get('s2')?.phase === 'queued');
+
+        host.interruptSession('s2');
+
+        const terminal = [...statuses].reverse().find((one) => one.phase === 'idle');
+        expect(terminal?.stopped).toBe(true);
+
+        held.finish('s1');
+      },
+      { driver: held.driver, maxConcurrentRuns: 1 },
+    );
+  });
 });
 
 describe('改文本', () => {
