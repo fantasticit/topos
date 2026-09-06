@@ -41,10 +41,8 @@ it.each([
 
   view.rerender(overlay(false));
   /*
-   * 收起标记在 `rerender` 返回时就写上了，因此这里不需要等：jsdom 没有 `AnimationEvent`
-   * 与 `TransitionEvent`，`CSSMotion` 的 `supportTransition` 为假，离场动画一次都不跑。
-   * 换到带动画的测试环境（browser mode、happy-dom）这条会稳定变红而不是时红时绿——那时
-   * 该补的是等收起标记出现的条件等待，不是把断言放宽。
+   * 不需要等：销账在 effect 清理里同步发生，与 antd 的关闭动画无关。带动画的测试环境
+   * （browser mode 一类）下这条同样成立——那正是把判据从 DOM 挪到账本上换来的东西。
    */
   fireEvent.keyDown(window, { code: 'KeyB', ctrlKey: true });
   expect(toggleSidebar).toHaveBeenCalledOnce();
