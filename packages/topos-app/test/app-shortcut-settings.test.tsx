@@ -93,7 +93,7 @@ it('为停止生成录入带修饰键的 Escape 时按原样保存', () => {
  * 恢复一起拖掉——两者之间没有任何依赖。
  */
 it('恢复默认时应用绑定保存失败仍恢复发送方式', async () => {
-  const onChange = vi.fn().mockRejectedValue(new Error('window-shortcut-unavailable'));
+  const onChange = vi.fn().mockRejectedValue(new Error('窗口快捷键未能注册，请换一个组合键。'));
   const send = vi.fn();
   const { getByRole } = render(
     <AppShortcutSettings
@@ -111,7 +111,7 @@ it('恢复默认时应用绑定保存失败仍恢复发送方式', async () => {
 it('恢复默认时发送方式保存失败也不挡住应用绑定', async () => {
   const onChange = vi.fn();
   const send = vi.fn(() => {
-    throw new Error('send-shortcut-unavailable');
+    throw new Error('发送方式未能保存，请稍后重试。');
   });
   const { getByRole } = render(
     <AppShortcutSettings

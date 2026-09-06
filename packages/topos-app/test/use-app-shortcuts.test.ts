@@ -140,13 +140,15 @@ it('字号快捷键沿外观面板的档位走，不落到档位之间', () => {
   expect(dispatch).toHaveBeenCalledWith({ type: 'appearance', appearance: { typeSize: 15 } });
 });
 
-it('字号到达档位两端后不再移动', () => {
+it('字号到达档位两端后不再移动，也不留下一次无谓的重渲染', () => {
   const dispatch = vi.fn();
   renderHook(() =>
     useAppShortcuts(shortcutProps({ state: { ...initialState(), typeSize: 22 }, dispatch })),
   );
   fireEvent.keyDown(window, { code: 'Equal', ctrlKey: true });
-  expect(dispatch).toHaveBeenCalledWith({ type: 'appearance', appearance: { typeSize: 22 } });
+  expect(dispatch).not.toHaveBeenCalled();
+  fireEvent.keyDown(window, { code: 'Minus', ctrlKey: true });
+  expect(dispatch).toHaveBeenCalledWith({ type: 'appearance', appearance: { typeSize: 20 } });
 });
 
 it('改成带修饰键的停止绑定后，输入框里也停得下来', () => {
@@ -171,7 +173,7 @@ it('改成带修饰键的停止绑定后，输入框里也停得下来', () => {
   expect(onStop).toHaveBeenCalledOnce();
 });
 
-it('落在档位之间的旧字号放大后变大、缩小后变小', () => {
+it('落在档位之外的旧字号：缩小归位到档位，放大到顶后不再改动', () => {
   const dispatch = vi.fn();
   renderHook(() =>
     useAppShortcuts(shortcutProps({ state: { ...initialState(), typeSize: 23 }, dispatch })),
@@ -180,5 +182,14 @@ it('落在档位之间的旧字号放大后变大、缩小后变小', () => {
   expect(dispatch).toHaveBeenCalledWith({ type: 'appearance', appearance: { typeSize: 22 } });
   dispatch.mockClear();
   fireEvent.keyDown(window, { code: 'Equal', ctrlKey: true });
-  expect(dispatch).toHaveBeenCalledWith({ type: 'appearance', appearance: { typeSize: 23 } });
+  expect(dispatch).not.toHaveBeenCalled();
+});
+
+it('档位之间的旧字号放大时走到下一个更大的档位', () => {
+  const dispatch = vi.fn();
+  renderHook(() =>
+    useAppShortcuts(shortcutProps({ state: { ...initialState(), typeSize: 13 }, dispatch })),
+  );
+  fireEvent.keyDown(window, { code: 'Equal', ctrlKey: true });
+  expect(dispatch).toHaveBeenCalledWith({ type: 'appearance', appearance: { typeSize: 14 } });
 });

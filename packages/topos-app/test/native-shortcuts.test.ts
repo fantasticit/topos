@@ -34,9 +34,10 @@ it.each([
 ])('原生标识 %s 换成一句给人读的话', async (code) => {
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke: vi.fn().mockRejectedValue(code) });
   const reason = await failureReason('alt|shift|KeyW');
-  // 键名（Ctrl / Alt / Shift）本来就是英文，因此守的是「标识没漏出去、三段俱全」。
+  // 键名（Ctrl / Alt / Shift）本来就是英文，因此守的是「标识没漏出去、话说得完整」。
+  // 不断言具体措辞——那会把一次正常的文案打磨变成红灯（rules/user-facing-copy.md）。
   expect(reason).not.toContain('window-shortcut');
-  expect(reason).toContain('请');
+  expect(reason.length).toBeGreaterThan(20);
 });
 
 it('认不出来的原因走兜底，技术串不会漏到界面上', async () => {
@@ -45,7 +46,7 @@ it('认不出来的原因走兜底，技术串不会漏到界面上', async () =
   const reason = await failureReason('alt|shift|KeyW');
   expect(reason).not.toContain('set_window_shortcut');
   expect(reason).not.toContain('Command');
-  expect(reason).toContain('请');
+  expect(reason.length).toBeGreaterThan(20);
 });
 
 it('五个标识给出的话互不相同', async () => {

@@ -15,10 +15,13 @@ export function adjacentSessionId(state: AppState, delta: number): string | unde
 const OVERLAY = '[role="dialog"],[role="alertdialog"]';
 /*
  * antd 收起浮层的两种做法都留着节点：对话框给外层包装挂内联 `display: none`，抽屉换成
- * 一个带 `-hidden` 的类名。两种都得认，`test/overlay-shortcut-guard.test.tsx` 用真实的
- * Modal 与 Drawer 钉住这两条假设——antd 换了做法那份用例会红。
+ * `-content-wrapper-hidden` 这个类名。两种都得认，`test/overlay-shortcut-guard.test.tsx`
+ * 用真实的 Modal 与 Drawer 钉住这两条假设——antd 换了做法那份用例会红。
+ *
+ * 不认 `aria-hidden`：这套组件里没有谁会给浮层的祖先加它，而一旦别处为了别的目的加上，
+ * 落在它里面的**开着**的浮层会被读成已收起——那正是这条判据要堵的洞，方向还反了。
  */
-const HIDDEN = '[style*="display: none"],[aria-hidden="true"],[class*="-hidden"]';
+const HIDDEN = '[style*="display: none"],[class*="-content-wrapper-hidden"]';
 
 /**
  * **浮层开着的时候，应用快捷键让位给浮层。**
@@ -176,7 +179,11 @@ function resizeType(
   if (size === undefined) {
     return false;
   }
+  // 按键归字号命令管（不再往下派给别的绑定），但值没变时不必惊动一次重渲染。
   event.preventDefault();
-  dispatch({ type: 'appearance', appearance: { typeSize: size() } });
+  const next = size();
+  if (next !== state.typeSize) {
+    dispatch({ type: 'appearance', appearance: { typeSize: next } });
+  }
   return true;
 }

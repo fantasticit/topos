@@ -48,7 +48,7 @@ pub fn set_binding(app: &AppHandle, binding: &str) -> Result<(), String> {
     let mut current = state.0.lock().map_err(|_| STATE_UNREADABLE.to_string())?;
     if *current == next { return Ok(()); }
     // 先注册新键，失败时旧键保持有效，避免一次冲突把窗口唤起能力清空。
-    // 错误直接呈现给用户，因此这里就得是产品语言——底层给的是英文技术串。
+    // 回标识不回句子：面向用户的那句话在 `native-shortcuts.ts` 里按三段式成形。
     if let Some(key) = next { app.global_shortcut().register(key).map_err(|_| REGISTER_FAILED.to_string())?; }
     if let Some(old) = *current {
         if app.global_shortcut().unregister(old).is_err() {
@@ -63,7 +63,6 @@ pub fn set_binding(app: &AppHandle, binding: &str) -> Result<(), String> {
 fn parse_binding(binding: &str) -> Result<Option<Shortcut>, String> {
     if binding == "none" { return Ok(None); }
     let pieces: Vec<&str> = binding.split('|').collect();
-    if pieces.is_empty() { return Err(UNPARSABLE.into()); }
     let mut normalized = Vec::new();
     for part in &pieces[..pieces.len() - 1] {
         normalized.push(match *part {
@@ -98,10 +97,36 @@ mod tests {
         let unknown_key = parse_binding("modifier|NotAKey").unwrap_err();
         let unknown_modifier = parse_binding("invalid|KeyW").unwrap_err();
         assert_ne!(unknown_key, unknown_modifier);
-        for code in [&unknown_key, &unknown_modifier] {
-            assert!(code.starts_with("window-shortcut/"), "{code}");
-            assert!(!code.contains(' '), "{code}");
-        }
+        assert_eq!(unknown_key, UNPARSABLE);
+        assert_eq!(unknown_modifier, UNSUPPORTED_MODIFIER);
+        assert!(parse_binding("").is_err());
+    }
+
+    /*
+     * 标识是跨语言契约：`native-shortcuts.ts` 的映射表按这几个字面量取中文句子，改了这边
+     * 不改那边，用户拿到的是兜底那句「原生窗口服务没有响应」，而真实原因另有其事。字面量
+     * 在这里钉一次，那边的用例列一次，任何一侧单独改动都会红。
+     */
+    #[test]
+    fn error_codes_are_a_stable_contract() {
+        let codes = [
+            UNPARSABLE,
+            UNSUPPORTED_MODIFIER,
+            REGISTER_FAILED,
+            RELEASE_FAILED,
+            STATE_UNREADABLE,
+        ];
+        assert_eq!(
+            codes,
+            [
+                "window-shortcut/unparsable",
+                "window-shortcut/unsupported-modifier",
+                "window-shortcut/register-failed",
+                "window-shortcut/release-failed",
+                "window-shortcut/state-unreadable",
+            ]
+        );
+        assert_eq!(codes.iter().collect::<std::collections::HashSet<_>>().len(), codes.len());
     }
     #[test]
     fn bindings_parse_and_clear_without_accepting_unknown_modifiers() {
