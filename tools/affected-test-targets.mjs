@@ -457,6 +457,125 @@ export const TARGETED_TEST_ENTRIES = [
    *    （`app-shortcuts-wire`）、原生窗口键（`onboarding-window-controls`）。
    *  - `session-artifacts.ts`：`AppShell` 里只在按下产物快捷键那一下才执行。
    */
+  /*
+   * ── 浮层那一族（`topos-shortcut-settings` 的浮层账本）─────────────────────────
+   *
+   * 十六个文件从 antd 的 `Modal` / `Drawer` 迁到应用自己的包装（`AppOverlay.tsx`），
+   * 好让「此刻有没有浮层开着」有一本账。逐个按**谁真的执行它**填——`TeamCatalog.tsx`
+   * 那一格是探针跑出来的结果：候选的四份用例没有一份渲染到它，因此只登记扫源码树的
+   * 那条契约，而不是随手钉一个名字像的。
+   *
+   * `overlay-wrappers` 出现在每一格，是因为它扫的就是这些文件：谁绕过包装直接从 antd
+   * 取浮层，它就红。改这一族里的任何一个文件，这条都该跟着跑。
+   */
+  [
+    'packages/topos-app/src/AppOverlay.tsx',
+    [
+      'test/overlay-registry.test.ts',
+      'test/overlay-shortcut-guard.test.tsx',
+      'test/overlay-wrappers.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/overlay-registry.ts',
+    [
+      'test/overlay-registry.test.ts',
+      'test/overlay-shortcut-guard.test.tsx',
+      'test/overlay-wrappers.test.ts',
+      'test/use-app-shortcuts.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/AppLibrary.tsx',
+    [
+      'test/library-delivered.test.tsx',
+      'test/library-explain.test.tsx',
+      'test/library-on-demand.test.tsx',
+      'test/library-preview-disclosure.test.tsx',
+      'test/library-reveal.test.tsx',
+      'test/library-scale.test.tsx',
+      'test/library-scope.test.tsx',
+      'test/library-tree-pane.test.tsx',
+      'test/overlay-wrappers.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/AssetEditor.tsx',
+    [
+      'test/asset-descriptions.test.tsx',
+      'test/asset-edit.test.tsx',
+      'test/overlay-wrappers.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/ConversationSearch.tsx',
+    ['test/native-chrome-selectable-wire.test.ts', 'test/overlay-wrappers.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/CreateWorkspaceModal.tsx',
+    ['test/workspace-create-picker.test.tsx', 'test/overlay-wrappers.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/DiagnosticsPickerModal.tsx',
+    [
+      'test/diagnostics-export.test.tsx',
+      'test/native-chrome-selectable-wire.test.ts',
+      'test/overlay-wrappers.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/MemoryCenter.tsx',
+    ['test/memory-settings.test.tsx', 'test/overlay-wrappers.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/model-catalog-picker.tsx',
+    ['test/model-channels.test.tsx', 'test/overlay-wrappers.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/model-profile-editor.tsx',
+    [
+      'test/app.behavior.test.tsx',
+      'test/model-channels.test.tsx',
+      'test/model-profile-form-accessibility.test.tsx',
+      'test/overlay-wrappers.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/ModelCenter.tsx',
+    [
+      'test/model-channels.test.tsx',
+      'test/model-save-feedback.test.tsx',
+      'test/overlay-wrappers.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/SkillInstaller.tsx',
+    [
+      'test/native-chrome-selectable-antd.test.tsx',
+      'test/skill-install-pane.test.tsx',
+      'test/skill-install-path-wraps.test.ts',
+      'test/overlay-wrappers.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/SubagentLogView.tsx',
+    [
+      'test/subagent-history-projection.test.tsx',
+      'test/subagent-log-view.test.tsx',
+      'test/overlay-wrappers.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/SummonDetail.tsx',
+    [
+      'test/summon-composer.test.tsx',
+      'test/summon-single-truth.test.tsx',
+      'test/wire-summon-task.test.tsx',
+      'test/overlay-wrappers.test.ts',
+    ],
+  ],
+  /* 探针结果：没有一份用例渲染到它，能守的只有扫源码树那条。 */
+  ['packages/topos-app/src/TeamCatalog.tsx', ['test/overlay-wrappers.test.ts']],
   [
     'packages/topos-app/src/AppShortcutSettings.tsx',
     [
