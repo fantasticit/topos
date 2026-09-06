@@ -1,5 +1,7 @@
+import { ConnectorCenter } from './ConnectorCenter.js';
+import type { ConnectorPort } from './connector-commands.js';
 import { Button, Tabs } from 'antd';
-import { Blocks, Bot, Puzzle, ServerCog, UsersRound } from 'lucide-react';
+import { Blocks, Bot, Link2, Puzzle, UsersRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 
@@ -15,6 +17,7 @@ import type { KernelPluginRemoval, KernelPluginRevocation } from './kernel-plugi
 import type { KernelPluginListing } from './kernel-plugin-commands.js';
 import type { RejectedSlashCommand } from './plugin-slash-commands.js';
 import { McpCenter } from './McpCenter.js';
+import { McpServiceIcon } from './McpServiceIcon.js';
 import type { McpPort } from './use-mcp.js';
 import { PLUGIN_DEV_SKILL } from './plugin-dev.js';
 import { SkillInstaller } from './SkillInstaller.js';
@@ -116,6 +119,8 @@ export function ConnectorsPane(props: {
   onDevelopPlugin?: ((skill: string) => void) | undefined;
   /** 用户级 MCP 服务。外部能力与技能、插件在同一管理入口并列呈现。 */
   mcp?: McpPort | undefined;
+  connectors?: ConnectorPort | undefined;
+  onConnectorDraft?: ((text: string, workspaceId: string) => void) | undefined;
   /**
    * **召唤目录**：这台机器上召唤得动的专家与专家团（D5 那两个页签）。
    *
@@ -160,8 +165,14 @@ export function ConnectorsPane(props: {
   onRemoveSummon?: ((ref: SummonRef) => Promise<boolean | void>) | undefined;
   /** 从工作流路由进来时停在技能档——流程与专家两个页签都已撤（专家不再由用户手工挑）。 */
   defaultTab?: 'skills' | 'plugins' | 'mcp';
+  /** 主页面拆分后的展示范围；省略时保留完整目录，供嵌入场景兼容。 */
+  page?: 'all' | 'plugins' | 'experts';
 }) {
-  const [tab, setTab] = useState<string>(props.defaultTab ?? 'skills');
+  const page = props.page ?? 'all';
+  const [tab, setTab] = useState<string>(
+    props.defaultTab ?? (page === 'plugins' ? 'plugins' : 'skills'),
+  );
+  const [mcpAddRequest, setMcpAddRequest] = useState(0);
   const [query, setQuery] = useState('');
   const [origin, setOrigin] = useState<'all' | 'builtin' | 'user' | 'workspace'>('all');
   const [installing, setInstalling] = useState(false);
@@ -211,20 +222,10 @@ export function ConnectorsPane(props: {
           return removed;
         };
   return (
-    <section data-view="plugins" className={styles.pluginPage}>
-      <header className={styles.pluginIntro}>
-        <div>
-          <strong>已安装的工作能力</strong>
-          <p>统一管理技能、专家、专家团与系统插件。状态和配置只影响后续任务。</p>
-        </div>
-        <span className={styles.pluginCount}>
-          {(props.skills?.length ?? 0) +
-            (props.summon?.experts.length ?? 0) +
-            (props.summon?.teams.length ?? 0) +
-            (props.capabilities?.length ?? 0)}{' '}
-          项
-        </span>
-      </header>
+    <section
+      data-view={page === 'experts' ? 'expert-skills' : 'plugins'}
+      className={styles.pluginPage}
+    >
       <Tabs
         className={styles.pluginTabs ?? ''}
         activeKey={tab}
@@ -254,91 +255,134 @@ export function ConnectorsPane(props: {
           />
         }
         items={[
-          {
-            key: 'skills',
-            label: (
-              <span className={styles.tabLabel} data-tab="skills">
-                <Puzzle size={14} />
-                技能
-              </span>
-            ),
-            children: (
-              <>
-                <DormantSkillsNote
-                  dormant={props.dormantSkills}
-                  {...(expertTab === undefined
-                    ? {}
-                    : {
-                        onOpenExperts: () => {
-                          setTab(expertTab);
-                        },
-                      })}
-                />
-                <SkillCatalog
-                  items={listed.skills}
-                  {...onOpen}
-                  {...(props.onRemoveAsset === undefined ? {} : { onRemove: props.onRemoveAsset })}
-                />
-              </>
-            ),
-          },
-          {
-            key: 'plugins',
-            label: (
-              <span className={styles.tabLabel} data-tab="plugins" data-audit-before-enable="true">
-                <Blocks size={14} />
-                插件
-              </span>
-            ),
-            /*
-             * **两组，不是一张表。** 上面是待批的内核级插件（运行时从
-             * `<home>/plugins/` 发现，批一次即 `import`，**收不回来**），下面是随
-             * Topos 一起编译进来的能力块（停用 = 下次运行不装，随时拨得回来）。
-             * 两者同进程、同信任级，分开画的理由写在 `CapabilityPane` 的头上。
-             */
-            children: (
-              <>
-                {/*
-                 * **内核级插件排在最前**：它是这一页上唯一一组"点一下就获得
-                 * core 全部权限"的东西，而待批的那些正是用户来这一页要处理的事。
-                 */}
-                <KernelPluginPane
-                  plugins={props.kernelPlugins?.plugins ?? []}
-                  rejected={props.kernelPlugins?.rejected ?? []}
-                  commandRejections={props.commandRejections ?? []}
-                  {...(props.onApproveKernelPlugin === undefined
-                    ? {}
-                    : { onApprove: props.onApproveKernelPlugin })}
-                  {...(props.onRevokeKernelPlugin === undefined
-                    ? {}
-                    : { onRevoke: props.onRevokeKernelPlugin })}
-                  {...(removeKernelPlugin === undefined ? {} : { onRemove: removeKernelPlugin })}
-                />
-                <CapabilityPane
-                  capabilities={props.capabilities ?? []}
-                  models={props.models ?? []}
-                  {...(props.onSetCapabilityEnabled === undefined
-                    ? {}
-                    : { onSetEnabled: props.onSetCapabilityEnabled })}
-                  {...(props.onSetCapabilityModel === undefined
-                    ? {}
-                    : { onSetModel: props.onSetCapabilityModel })}
-                />
-              </>
-            ),
-          },
-          ...(props.mcp === undefined
+          ...(page === 'plugins'
+            ? []
+            : [
+                {
+                  key: 'skills',
+                  label: (
+                    <span className={styles.tabLabel} data-tab="skills">
+                      <Puzzle size={14} />
+                      技能
+                    </span>
+                  ),
+                  children: (
+                    <>
+                      <DormantSkillsNote
+                        dormant={props.dormantSkills}
+                        {...(expertTab === undefined
+                          ? {}
+                          : {
+                              onOpenExperts: () => {
+                                setTab(expertTab);
+                              },
+                            })}
+                      />
+                      <SkillCatalog
+                        items={listed.skills}
+                        {...onOpen}
+                        {...(props.onRemoveAsset === undefined
+                          ? {}
+                          : { onRemove: props.onRemoveAsset })}
+                      />
+                    </>
+                  ),
+                },
+              ]),
+          ...(page === 'experts'
+            ? []
+            : [
+                {
+                  key: 'plugins',
+                  label: (
+                    <span
+                      className={styles.tabLabel}
+                      data-tab="plugins"
+                      data-audit-before-enable="true"
+                    >
+                      <Blocks size={14} />
+                      插件
+                    </span>
+                  ),
+                  /*
+                   * **两组，不是一张表。** 上面是待批的内核级插件（运行时从
+                   * `<home>/plugins/` 发现，批一次即 `import`，**收不回来**），下面是随
+                   * Topos 一起编译进来的能力块（停用 = 下次运行不装，随时拨得回来）。
+                   * 两者同进程、同信任级，分开画的理由写在 `CapabilityPane` 的头上。
+                   */
+                  children: (
+                    <>
+                      {/*
+                       * **内核级插件排在最前**：它是这一页上唯一一组"点一下就获得
+                       * core 全部权限"的东西，而待批的那些正是用户来这一页要处理的事。
+                       */}
+                      <KernelPluginPane
+                        plugins={props.kernelPlugins?.plugins ?? []}
+                        rejected={props.kernelPlugins?.rejected ?? []}
+                        commandRejections={props.commandRejections ?? []}
+                        {...(props.onApproveKernelPlugin === undefined
+                          ? {}
+                          : { onApprove: props.onApproveKernelPlugin })}
+                        {...(props.onRevokeKernelPlugin === undefined
+                          ? {}
+                          : { onRevoke: props.onRevokeKernelPlugin })}
+                        {...(removeKernelPlugin === undefined
+                          ? {}
+                          : { onRemove: removeKernelPlugin })}
+                      />
+                      <CapabilityPane
+                        capabilities={props.capabilities ?? []}
+                        models={props.models ?? []}
+                        {...(props.onSetCapabilityEnabled === undefined
+                          ? {}
+                          : { onSetEnabled: props.onSetCapabilityEnabled })}
+                        {...(props.onSetCapabilityModel === undefined
+                          ? {}
+                          : { onSetModel: props.onSetCapabilityModel })}
+                      />
+                    </>
+                  ),
+                },
+              ]),
+          ...(page === 'experts' || props.connectors === undefined
+            ? []
+            : [
+                {
+                  key: 'connectors',
+                  label: (
+                    <span className={styles.tabLabel} data-tab="connectors" data-icon="lucide">
+                      <Link2 size={14} />
+                      连接器
+                    </span>
+                  ),
+                  children: (
+                    <ConnectorCenter
+                      port={props.connectors}
+                      {...(props.mcp === undefined
+                        ? {}
+                        : {
+                            onCustom: () => {
+                              setMcpAddRequest((value) => value + 1);
+                              setTab('mcp');
+                            },
+                          })}
+                      onDraft={props.onConnectorDraft}
+                    />
+                  ),
+                },
+              ]),
+          ...(page === 'experts' || props.mcp === undefined
             ? []
             : [
                 {
                   key: 'mcp',
                   label: (
                     <span className={styles.tabLabel} data-tab="mcp">
-                      <ServerCog size={14} />
+                      <McpServiceIcon size={14} />
                       MCP 服务
                     </span>
                   ),
-                  children: <McpCenter port={props.mcp} />,
+                  children: <McpCenter port={props.mcp} addRequest={mcpAddRequest} />,
                 },
               ]),
           /*
@@ -352,8 +396,10 @@ export function ConnectorsPane(props: {
            * 抽成一个函数是因为两档只差三个字，写两遍必然有一处漏改（`+` 号那一档
            * 上一轮就是这么散掉的）。
            */
-          ...summonTabs(props.summon, query, props.onSummonTask, removeSummon),
-          ...(teams.length > 0
+          ...(page === 'plugins'
+            ? []
+            : summonTabs(props.summon, query, props.onSummonTask, removeSummon)),
+          ...(page !== 'plugins' && teams.length > 0
             ? [
                 {
                   key: 'teams',

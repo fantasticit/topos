@@ -1,0 +1,3 @@
+const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect x="18" y="18" width="156" height="156" rx="34" fill="#fff"/><path d="M52 123c-11-10-17-23-17-37 0-29 26-52 59-52s59 23 59 52-26 52-59 52c-8 0-16-1-23-4l-25 12 6-23Z" fill="none" stroke="#087cf0" stroke-width="13" stroke-linejoin="round"/><circle cx="145" cy="76" r="13" fill="#18b900"/><circle cx="155" cy="101" r="13" fill="#ffc900"/><circle cx="140" cy="122" r="13" fill="#ff6500"/><circle cx="166" cy="119" r="13" fill="#087cf0"/></svg>`;
+
+export const WECOM_ICON = `data:image/svg+xml;base64,${Buffer.from(SVG).toString('base64')}`;

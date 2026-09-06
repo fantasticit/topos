@@ -82,7 +82,7 @@ function isOff(raw: string): boolean {
   return normalized === '0' || normalized === 'false' || normalized === 'off' || normalized === '';
 }
 
-// ── 十四个能力块 ──────────────────────────────────────────────────────────
+// ── 十五个能力块 ──────────────────────────────────────────────────────────
 
 /**
  * 一个能力块。**与运行时装进来的内核级插件是两种东西**，别混着看：
@@ -183,6 +183,11 @@ export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
   Object.freeze({
     id: 'mcp',
     packageName: '@topos/plugin-mcp',
+    requires: Object.freeze([]),
+  }),
+  Object.freeze({
+    id: 'connectors',
+    packageName: '@topos/plugin-connectors',
     requires: Object.freeze([]),
   }),
   /*

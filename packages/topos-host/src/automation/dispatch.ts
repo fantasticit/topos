@@ -1,3 +1,4 @@
+import { cancelAutomationDelivery, registerAutomationDelivery } from '../connectors/automation.js';
 /**
  * 把一次到点的触发**真的交出去执行**：开一条会话，把任务的提示词提交进去。
  *
@@ -228,6 +229,15 @@ export function createAutomationDispatch(
      * 或者一次当场失败的运行）。排在后面就是一个真实的竞态：那条 `idle` 已经发过了，
      * 再盯就永远等不到——记录停在"已提交"，而它其实早就结束了。
      */
+    const inputId = `automation:${sessionId}`;
+    if (task.deliveryTarget !== undefined) {
+      await registerAutomationDelivery(host, {
+        sessionId,
+        workspaceId,
+        inputId,
+        bindingId: task.deliveryTarget,
+      });
+    }
     outcomes?.expect(sessionId, task, window.idempotencyKey);
     try {
       await host.submit(
@@ -242,10 +252,14 @@ export function createAutomationDispatch(
          * （`run-driver.ts` 的 `extraWritableRoots`）。见 `preapprovalOf`。
          */
         preapprovalOf(task),
+        ...(task.deliveryTarget === undefined ? [] : [inputId]),
       );
     } catch (error: unknown) {
       // 提交本身没成：结局由调用方另记一条失败，这里别留一个永远等不到的盯梢。
       outcomes?.forget(sessionId);
+      if (task.deliveryTarget !== undefined) {
+        await cancelAutomationDelivery(host, inputId);
+      }
       throw error;
     }
   };

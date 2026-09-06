@@ -1,3 +1,4 @@
+import type { ConnectorPort } from './connector-commands.js';
 /* eslint-disable max-lines -- 列表、抽屉与运行记录共享同一自动化视图状态。 */
 import { Button, Card, Drawer, Input, Select, Space, Switch, Tabs, Tooltip } from 'antd';
 import {
@@ -74,6 +75,7 @@ import styles from './automation-pane.module.css';
  * 不如老老实实只摆列表。
  */
 export interface AutomationEditorContext {
+  readonly connectors?: ConnectorPort | undefined;
   readonly workspaces: readonly ListedWorkspace[];
   readonly models: readonly ListedModel[];
   readonly skills: readonly LaunchpadAsset[];
@@ -223,6 +225,7 @@ function AutomationEditorScreen(props: {
       <AutomationEditor
         value={editing.draft}
         workspaces={context.workspaces}
+        connectors={context.connectors}
         models={context.models}
         skills={context.skills}
         summons={context.summons}

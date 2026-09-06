@@ -451,6 +451,9 @@ export function taskFrom(
     ...(workspaceId === undefined ? {} : { workspaceId }),
     prompt: readText(fields.prompt, '提示词', fail),
     ...(modelProfileId === undefined ? {} : { modelProfileId }),
+    ...(fields.deliveryTarget === undefined
+      ? {}
+      : { deliveryTarget: readText(fields.deliveryTarget, '结果投递目标', fail) }),
     ...(summon === undefined ? {} : { summon }),
     approvedMode: readApprovedMode(fields.approvedMode, fail),
     timeZone: readTimeZone(fields.timeZone, ctx.defaultTimeZone, fail),
@@ -487,6 +490,7 @@ export function documentOf(task: AutomationTask): string {
     ...(task.workspaceId === undefined ? {} : { workspaceId: task.workspaceId }),
     prompt: task.prompt,
     ...(task.modelProfileId === undefined ? {} : { modelProfileId: task.modelProfileId }),
+    ...(task.deliveryTarget === undefined ? {} : { deliveryTarget: task.deliveryTarget }),
     ...(task.summon === undefined ? {} : { summon: task.summon }),
     approvedMode: task.approvedMode,
     timeZone: task.timeZone,

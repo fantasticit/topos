@@ -98,7 +98,7 @@ function mount(host: FakeHost) {
   return render(
     <App
       bridge={host}
-      initial={{ ...initialState(), route: 'connectors', currentSessionId: OLD_SESSION }}
+      initial={{ ...initialState(), route: 'expert-skills', currentSessionId: OLD_SESSION }}
     />,
   );
 }

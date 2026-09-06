@@ -25,8 +25,16 @@ function packageRootOf(name, from) {
   let entry;
   try {
     entry = require_.resolve(name);
-  } catch (cause) {
-    throw new Error(`${path.dirname(from)} 声明了 ${name}，但打包时无法解析它。`, { cause });
+  } catch {
+    try {
+      // 少数合法包只导出子路径而没有 `.`（例如 dunder-proto）。它们无法按包名
+      // resolve，但 package.json 仍可定位包根；打包依赖闭包不能因此漏掉整包。
+      entry = require_.resolve(`${name}/package.json`);
+    } catch (manifestCause) {
+      throw new Error(`${path.dirname(from)} 声明了 ${name}，但打包时无法解析它。`, {
+        cause: manifestCause,
+      });
+    }
   }
   const marker = `${path.sep}${name.split('/').join(path.sep)}${path.sep}`;
   const at = entry.lastIndexOf(marker);

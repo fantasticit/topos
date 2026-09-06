@@ -98,7 +98,14 @@ const DESKTOP_BLACKLIST = [
  *   插件**——它一行运行时代码都不注册，`build-sidecar.mjs` 照着这份清单铺产物，
  *   漏铺的现象是「专家清单里少了 27 个人」而没有任何一处报错。
  */
+/**
+ * - `@topos/plugin-connectors` 与两个 `@topos/connector-*`：桌面组合根持有连接器引擎，
+ *   并明确装配微信和企业微信两个提供方。它们必须随 sidecar 一起铺进桌面产物。
+ */
 const RUNTIME_ALLOWLIST = [
+  '@topos/connector-wecom',
+  '@topos/connector-weixin',
+  '@topos/plugin-connectors',
   '@topos/core',
   '@topos/doctor',
   '@topos/experts',

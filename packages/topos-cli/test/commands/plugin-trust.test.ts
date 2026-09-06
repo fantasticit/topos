@@ -30,6 +30,7 @@ const REQUEST = {
     ui: ['ui/index.js'],
     prompts: [{ id: 'acme_thing.guide', order: 58, when: 'plugin.acme_thing' }],
     commands: ['acme'],
+    connectors: ['acme-chat'],
   },
 };
 
@@ -54,6 +55,7 @@ describe('确认卡片：只有机器事实，且一样都不许少', () => {
       // 专家与前端入口也要念出来：卡片上没有的东西，用户就没有批过。
       'pixel',
       'ui/index.js',
+      'acme-chat',
     ]) {
       expect(card).toContain(fact);
     }

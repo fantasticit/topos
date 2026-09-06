@@ -82,7 +82,7 @@ export interface HostActions {
   revokeKernelPlugin(id: string): Promise<KernelPluginRevocation | undefined>;
   /** 删除插件包本身，并刷新所有由插件贡献的目录。 */
   removeKernelPlugin(id: string): Promise<KernelPluginRemoval | undefined>;
-  /** 拨一个能力块。**下次运行生效**，本轮的装配不会中途变。 */
+  /** 拨一个能力块。连接器即时启停，其余能力在下一次运行装配时生效。 */
   setCapabilityEnabled(id: string, enabled: boolean): Promise<void>;
   /**
    * 给一块能力指派（或取消指派）它要用的那个模型档案。

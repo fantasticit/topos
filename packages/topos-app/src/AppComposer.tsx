@@ -667,7 +667,7 @@ export function AppComposer(props: {
                   }}
                   onManageSkills={() => {
                     setPlusOpen(false);
-                    props.dispatch({ type: 'route', route: 'connectors' });
+                    props.dispatch({ type: 'route', route: 'expert-skills' });
                   }}
                   onOpenChange={setPlusOpen}
                 />

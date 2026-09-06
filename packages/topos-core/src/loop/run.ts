@@ -19,6 +19,7 @@ import type { SessionEvent } from '../session/types.js';
 import { createRunState, isAborted, toposErrorOf, type RunState } from './state.js';
 import { createTerminalGate } from './terminal.js';
 import { runTurn } from './turn.js';
+import { recoverUnsettledToolCalls } from './recovery.js';
 import {
   RUN_SETTLED_FAILED_NOTICE_CODE,
   type LoopRunOptions,
@@ -224,7 +225,9 @@ export async function runAgentLoop(options: LoopRunOptions): Promise<LoopRunResu
   const aborted = abortRace(options.signal);
   try {
     const finished = await Promise.race([
-      runTurns(state).then(() => 'done' as const),
+      recoverUnsettledToolCalls(options.log)
+        .then(() => runTurns(state))
+        .then(() => 'done' as const),
       aborted.promise,
     ]);
     if (finished === 'aborted') {

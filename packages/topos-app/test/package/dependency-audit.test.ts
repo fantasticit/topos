@@ -72,6 +72,9 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * 读取本身走的是已有的 `session.replay`，没有新造任何控制面方法。替代方案只有一个，
  * 就是在界面里抄一份 `--sub-` 字面量，而那正是 `session-logs.ts` 与 `child.ts` 各写了
  * 一整段说不能干的事：改格式那天两端悄悄不认，而屏幕上没有任何破绽。
+ *
+ * `@topos/plugin-connectors`：界面只消费连接器控制面的共享数据形状。入口导出的实现虽包含
+ * Node 侧引擎，但 App 中全部是 `import type`，构建产物不会把实现带进 webview。
  */
 const ALLOW = [
   '@streamdown/code',
@@ -82,6 +85,7 @@ const ALLOW = [
   '@tiptap/react',
   '@tiptap/starter-kit',
   '@topos/core',
+  '@topos/plugin-connectors',
   '@topos/doctor',
   '@topos/plugin-automation',
   '@topos/plugin-subagent',
@@ -194,6 +198,7 @@ describe('依赖与层边界', () => {
       '@topos/core/protocol',
       '@topos/core/observability',
       '@topos/core/plugin-commands',
+      '@topos/plugin-connectors',
       '@topos/doctor',
       '@topos/plugin-automation',
       /*

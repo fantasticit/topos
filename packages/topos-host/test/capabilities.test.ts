@@ -12,6 +12,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
+import { createConnectorStore } from '@topos/plugin-connectors';
+
+import { handleCapability } from '@/capability-rpc.js';
 import { ToposHost } from '@/host.js';
 import { writeSessionSummon } from '@/session-team.js';
 
@@ -76,6 +79,35 @@ async function toolsSeenByModel(
   const transport = recordingTransport();
   await driveOnce(transport, env, before);
   return (transport.requests[0]?.tools ?? []).map((tool) => tool.name);
+}
+
+/** 造一条当前工作区的收件绑定：没有绑定时 `connectorTools` 本来就不贡献工具。 */
+async function seedConnectorBinding(host: ToposHost): Promise<void> {
+  const store = createConnectorStore(host.process.docs, host.userId);
+  await store.update((state) => {
+    state.connections.push({
+      id: 'c1',
+      provider: 'weixin',
+      name: '微信',
+      revision: 1,
+      workspaceId: 'w1',
+      receive: true,
+      send: true,
+      allowedSenders: ['u1'],
+      allowedGroups: [],
+      sandboxMode: 'workspace-write',
+      health: 'ready',
+    });
+    state.bindings.push({
+      id: 'b1',
+      connectionId: 'c1',
+      workspaceId: 'w1',
+      sessionId: 'connector-b1',
+      sender: 'u1',
+      conversation: 'u1',
+      group: false,
+    });
+  });
 }
 
 /** 起一次真运行并等它落回 idle。`before` 在建完会话、提交之前跑。 */
@@ -193,6 +225,25 @@ describe('桌面宿主的缺省装配', () => {
   it('技能安装在模型的工具表里，且关得掉', async () => {
     expect(await toolsSeenByModel()).toContain('skill_install');
     expect(await toolsSeenByModel({ TOPOS_SKILL_INSTALL: '0' })).not.toContain('skill_install');
+  });
+
+  /**
+   * **连接器同样要受能力开关约束。**
+   *
+   * 这一块与技能安装、MCP 是同一条规矩，但它比那两块更硬：`connector_send` 会把
+   * 工作区文件发到本机之外。用户在插件页关掉「连接器」之后，只要历史绑定还在，
+   * 工具就仍然装在模型手里——关掉的开关拦不住一次外发。
+   *
+   * 判据同样落在**传输层收到的请求**上。
+   */
+  it('连接器在模型的工具表里，且在插件页关掉后消失', async () => {
+    expect(await toolsSeenByModel({}, seedConnectorBinding)).toContain('connector_send');
+    expect(
+      await toolsSeenByModel({}, async (host) => {
+        await seedConnectorBinding(host);
+        await handleCapability(host, 'capability.set', { id: 'connectors', enabled: false });
+      }),
+    ).not.toContain('connector_send');
   });
 });
 

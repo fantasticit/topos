@@ -1,4 +1,4 @@
-export const PRIMARY_NAV = ['workspaces', 'library', 'catalog'] as const;
+export const PRIMARY_NAV = ['workspaces', 'library', 'expert-skills', 'catalog'] as const;
 export type PrimaryNavId = (typeof PRIMARY_NAV)[number];
 
 export const MAIN_ROUTES = [
@@ -6,6 +6,7 @@ export const MAIN_ROUTES = [
   'transcript',
   'workspaces',
   'library',
+  'expert-skills',
   'connectors',
   'workflows',
   /**
@@ -37,6 +38,9 @@ export function routeForNav(id: PrimaryNavId): MainRoute {
   }
   if (id === 'catalog') {
     return 'connectors';
+  }
+  if (id === 'expert-skills') {
+    return 'expert-skills';
   }
   return 'library';
 }

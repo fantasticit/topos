@@ -99,8 +99,8 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-overlay="settings"]')).toBeNull();
   });
 
-  it('一级导航是个人工作平台的四个稳定去处', () => {
-    expect(PRIMARY_NAV).toEqual(['workspaces', 'library', 'catalog']);
+  it('一级导航包含独立的专家与技能入口', () => {
+    expect(PRIMARY_NAV).toEqual(['workspaces', 'library', 'expert-skills', 'catalog']);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistant')).toBe(false);
@@ -112,6 +112,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
     expect(document.querySelector('[data-new-task]')).not.toBeNull();
     expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
+    expect(document.querySelector('[data-nav="expert-skills"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
@@ -149,7 +150,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-slash-command]')).toBeNull();
   });
 
-  it('加号打开技能目录，可搜索，管理技能进连接器', async () => {
+  it('加号打开技能目录，可搜索，管理技能进专家与技能页', async () => {
     const user = userEvent.setup();
     render(
       <App
@@ -176,7 +177,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-skill-menu] [data-asset-id="alpha"]')).toBeNull();
     expect(document.querySelector('[data-skill-menu] [data-asset-id="beta"]')).not.toBeNull();
     await user.click(document.querySelector('[data-skill-manage]')!);
-    expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
+    expect(document.querySelector('[data-view="expert-skills"]')).not.toBeNull();
   });
 
   it('输入卡内可选模型，配置自定义模型打开设置', async () => {
@@ -1070,6 +1071,39 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
   });
 
+  it('专家与技能是一级导航，点开进入独立目录页', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(document.querySelector('[data-nav="expert-skills"]')!);
+    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('expert-skills');
+    expect(document.querySelector('[data-view="expert-skills"]')).not.toBeNull();
+    expect(document.querySelector('[data-tab="plugins"]')).toBeNull();
+  });
+
+  it('在插件与专家技能间直接切换时活动页签属于当前页面', async () => {
+    const user = userEvent.setup();
+    render(<App initial={{ ...initialState(), route: 'connectors' }} />);
+    expect(document.querySelector('[data-tab="plugins"]')).not.toBeNull();
+
+    await user.click(document.querySelector('[data-nav="expert-skills"]')!);
+    expect(
+      document
+        .querySelector('[data-tab="skills"]')
+        ?.closest('[role="tab"]')
+        ?.getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(document.querySelector('[data-tab="plugins"]')).toBeNull();
+
+    await user.click(document.querySelector('[data-nav="catalog"]')!);
+    expect(
+      document
+        .querySelector('[data-tab="plugins"]')
+        ?.closest('[role="tab"]')
+        ?.getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(document.querySelector('[data-tab="skills"]')).toBeNull();
+  });
+
   it('设置浮层左栏可切到模型页，关后会话仍在', async () => {
     const user = userEvent.setup();
     render(
@@ -1144,13 +1178,13 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-model-channel-save]')).not.toBeNull();
   });
 
-  it('工作流不在一级导航，路由落到连接器页也不再打开流程档', () => {
+  it('工作流旧路由落到专家与技能页且不再打开流程档', () => {
     render(<App initial={{ ...initialState(), route: 'workflows' }} />);
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
-    expect(document.querySelector('[data-nav="catalog"]')?.getAttribute('data-active')).toBe(
+    expect(document.querySelector('[data-nav="expert-skills"]')?.getAttribute('data-active')).toBe(
       'true',
     );
-    expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
+    expect(document.querySelector('[data-view="expert-skills"]')).not.toBeNull();
     expect(document.querySelector('[data-tab="workflows"]')).toBeNull();
     expect(document.querySelector('[data-asset-empty="workflow"]')).toBeNull();
   });

@@ -34,6 +34,7 @@ import {
   sidecarBinaryName,
   stageNodeBinary,
   stageSidecar,
+  stageWindowsLauncher,
   SIDECAR_PACKAGES,
 } from '../scripts/build-sidecar.mjs';
 import { prepareBundle } from '../scripts/prepare-bundle.mjs';
@@ -521,25 +522,23 @@ describe('铺出来的包树', () => {
    * 那些 `@koromix/koffi-*` 声明了 `os` / `cpu`，pnpm 默认只装本机那一份；缺了它，
    * 铺出来的包看着完整，装到目标机器上每条命令都跑不了，而**此前一个字都不会说**。
    *
-   * 这条用例原本拿 Windows 当"外平台"，理由是本仓没配 `supportedArchitectures`。
-   * **那个前提已经不成立**：为了在 macOS 上交叉打 Windows 包，根 `package.json` 现在
-   * 配了它（`os: [current, win32]` × `cpu: [current, x64]`），于是 `win32-x64` 与
-   * `win32-arm64` 在本机都有——拿它们造不出"不在"了。
-   *
-   * 外平台必须按当前平台选：macOS / Windows 上用 Linux，Linux 上反过来用 macOS。
-   * 写死 Linux 会让这条用例在 Linux 验证容器中拿本机包冒充缺失包，断言因此失真。
+   * 构建机可能已经安装全部平台的可选包，不能再用某个“外平台”猜缺失状态。
+   * 这里在原生包解析这一环确定性地返回缺失，同时保留 ACL 与 koffi 两个前置环，
+   * 因而无论在哪个平台、安装了哪些可选依赖，都能检验同一条失败路径。
    *
    * 与 `TOPOS_NODE_BINARY` 那条同一个规矩：交叉打包必须是一件说得清对错的事。
    */
   it('目标平台的原生包不在时当场报错，不铺一棵跑不起来的树', async () => {
-    const foreign = await mkdtemp(path.join(tmpdir(), 'topos-sidecar-foreign-'));
-    try {
-      const other =
-        process.platform === 'linux' ? 'x86_64-apple-darwin' : 'x86_64-unknown-linux-gnu';
-      await expect(stageSidecar(foreign, other)).rejects.toThrow(koffiNativePackage(other));
-    } finally {
-      await rm(foreign, { recursive: true, force: true });
-    }
+    const target = 'x86_64-unknown-linux-gnu';
+    const nativeName = koffiNativePackage(target);
+    const resolve = (name: string) =>
+      name === nativeName
+        ? undefined
+        : { dir: '/runtime-package', entry: '/runtime-package/index.js' };
+
+    await expect(stageWindowsLauncher(async () => undefined, target, resolve)).rejects.toThrow(
+      nativeName,
+    );
   }, 120_000);
 });
 
