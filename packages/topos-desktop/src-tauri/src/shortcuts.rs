@@ -46,13 +46,33 @@ pub fn set_binding(app: &AppHandle, binding: &str) -> Result<(), String> {
     let next = parse_binding(binding)?;
     let state = app.state::<WindowShortcut>();
     let mut current = state.0.lock().map_err(|_| STATE_UNREADABLE.to_string())?;
+    apply_binding(
+        &mut current,
+        next,
+        |key| app.global_shortcut().register(key).map_err(|_| ()),
+        |key| app.global_shortcut().unregister(key).map_err(|_| ()),
+    )
+}
+
+/*
+ * 换绑的那几步与「谁来注册」分开，是为了让**失败路径本身**测得到：
+ * `REGISTER_FAILED` 与 `RELEASE_FAILED` 从前只出现在常量比对里，谁都没走过产出它们的
+ * 那条路——把 `map_err` 写回 `e.to_string()`，两侧的用例照样全绿，而用户拿到的是兜底
+ * 那句。真身要 `AppHandle` 与一个真的会往系统里塞热键的插件，测不动；换成两个闭包就能。
+ */
+fn apply_binding(
+    current: &mut Option<Shortcut>,
+    next: Option<Shortcut>,
+    register: impl Fn(Shortcut) -> Result<(), ()>,
+    unregister: impl Fn(Shortcut) -> Result<(), ()>,
+) -> Result<(), String> {
     if *current == next { return Ok(()); }
     // 先注册新键，失败时旧键保持有效，避免一次冲突把窗口唤起能力清空。
     // 回标识不回句子：面向用户的那句话在 `native-shortcuts.ts` 里按三段式成形。
-    if let Some(key) = next { app.global_shortcut().register(key).map_err(|_| REGISTER_FAILED.to_string())?; }
+    if let Some(key) = next { register(key).map_err(|_| REGISTER_FAILED.to_string())?; }
     if let Some(old) = *current {
-        if app.global_shortcut().unregister(old).is_err() {
-            if let Some(key) = next { let _ = app.global_shortcut().unregister(key); }
+        if unregister(old).is_err() {
+            if let Some(key) = next { let _ = unregister(key); }
             return Err(RELEASE_FAILED.to_string());
         }
     }
@@ -103,13 +123,45 @@ mod tests {
     }
 
     /*
-     * 标识是跨语言契约：`native-shortcuts.ts` 的映射表按这几个字面量取中文句子，改了这边
-     * 不改那边，用户拿到的是兜底那句「原生窗口服务没有响应」，而真实原因另有其事。
+     * 标识是跨语言契约：`native-shortcuts.ts` 的映射表按这些字面量取中文句子，这边有、
+     * 那边没有，用户拿到的是兜底那句「原生窗口服务没有响应」，而真实原因另有其事。
      *
-     * 字面量在这里钉一次，那边的用例列一次——两个钉子各自独立，**改名会红在改动的那一侧**。
-     * 拦得住改名与删除，拦不住新增：加一个常量、那边不加映射，两侧都绿。这条口子记在
-     * `openspec/changes/topos-shortcut-settings/design.md` 里。
+     * **标识清单不手写**——从本文件源码里扫出来。手写的清单拦得住改名，拦不住新增：
+     * 加一个常量、忘了往清单里补，两侧都绿，而那正是最常发生的漂移方向。扫源码没有
+     * 「忘了补」这一说，任何一个新字面量都会立刻要求那边给出对应的句子。
      */
+    fn codes_declared_here() -> Vec<String> {
+        const SELF: &str = include_str!("shortcuts.rs");
+        const PREFIX: &str = "window-shortcut/";
+        let mut found: Vec<String> = Vec::new();
+        for (at, _) in SELF.match_indices(PREFIX) {
+            let rest = &SELF[at..];
+            let end = rest.find('"').unwrap_or(rest.len());
+            let code = rest[..end].to_string();
+            if !found.contains(&code) {
+                found.push(code);
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn every_code_declared_here_has_a_sentence_on_the_other_side() {
+        /*
+         * 读的是界面那一侧的源码。方向上桌面壳本来就装着界面（`tauri.conf.json` 的
+         * `frontendDist` 指向它的产物），不是反过来。
+         */
+        const MAPPING: &str = include_str!("../../../topos-app/src/native-shortcuts.ts");
+        let codes = codes_declared_here();
+        assert!(codes.len() >= 5, "扫出来的标识太少，扫描本身可能坏了：{codes:?}");
+        for code in codes {
+            assert!(
+                MAPPING.contains(&code),
+                "{code} 在界面那侧没有对应的句子，用户会掉到兜底句上"
+            );
+        }
+    }
+
     #[test]
     fn error_codes_are_a_stable_contract() {
         let codes = [
@@ -130,6 +182,82 @@ mod tests {
             ]
         );
     }
+    fn key(binding: &str) -> Shortcut {
+        parse_binding(binding).unwrap().unwrap()
+    }
+
+    #[test]
+    fn failing_registration_keeps_the_old_binding_and_reports_its_own_code() {
+        let mut current = Some(key("alt|shift|KeyW"));
+        let error = apply_binding(&mut current, Some(key("modifier|KeyN")), |_| Err(()), |_| Ok(()))
+            .unwrap_err();
+        assert_eq!(error, REGISTER_FAILED);
+        assert_eq!(current, Some(key("alt|shift|KeyW")));
+    }
+
+    #[test]
+    fn failing_release_rolls_back_the_new_binding_and_reports_its_own_code() {
+        let mut current = Some(key("alt|shift|KeyW"));
+        let released = std::cell::RefCell::new(Vec::new());
+        let error = apply_binding(
+            &mut current,
+            Some(key("modifier|KeyN")),
+            |_| Ok(()),
+            |shortcut| {
+                released.borrow_mut().push(shortcut);
+                Err(())
+            },
+        )
+        .unwrap_err();
+        assert_eq!(error, RELEASE_FAILED);
+        // 旧键没释放掉，新键必须撤回，否则两个键会同时活着。
+        assert_eq!(
+            released.into_inner(),
+            vec![key("alt|shift|KeyW"), key("modifier|KeyN")]
+        );
+        assert_eq!(current, Some(key("alt|shift|KeyW")));
+    }
+
+    #[test]
+    fn successful_swap_registers_before_releasing_and_stores_the_new_binding() {
+        let mut current = Some(key("alt|shift|KeyW"));
+        let steps = std::cell::RefCell::new(Vec::new());
+        apply_binding(
+            &mut current,
+            Some(key("modifier|KeyN")),
+            |shortcut| {
+                steps.borrow_mut().push(("register", shortcut));
+                Ok(())
+            },
+            |shortcut| {
+                steps.borrow_mut().push(("release", shortcut));
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(current, Some(key("modifier|KeyN")));
+        assert_eq!(
+            steps.into_inner(),
+            vec![
+                ("register", key("modifier|KeyN")),
+                ("release", key("alt|shift|KeyW")),
+            ]
+        );
+    }
+
+    #[test]
+    fn rebinding_to_the_same_shortcut_touches_nothing() {
+        let mut current = Some(key("alt|shift|KeyW"));
+        apply_binding(
+            &mut current,
+            Some(key("alt|shift|KeyW")),
+            |_| panic!("不该重新注册"),
+            |_| panic!("不该释放"),
+        )
+        .unwrap();
+        assert_eq!(current, Some(key("alt|shift|KeyW")));
+    }
+
     #[test]
     fn bindings_parse_and_clear_without_accepting_unknown_modifiers() {
         assert_eq!(parse_binding("none").unwrap(), None);
