@@ -1,4 +1,4 @@
-import { Alert, Button, Empty, Input, Modal, Segmented, Select, Spin, Switch, Tag } from 'antd';
+import { Alert, Button, Empty, Input, Segmented, Select, Spin, Switch, Tag } from 'antd';
 import { ArrowUpRight, Link2, Plus, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
@@ -7,6 +7,7 @@ import type {
   ConnectorListing,
   ConnectorPort,
 } from './connector-commands.js';
+import { AppModal } from './AppOverlay.js';
 import { ConnectorSetup } from './ConnectorSetup.js';
 import { ConnectorProviderIcon } from './ConnectorProviderIcon.js';
 import { connectorCardAction, connectorNeedsAttention } from './connector-center-state.js';
@@ -209,7 +210,7 @@ export function ConnectorCenter(props: {
       <p className={styles.note}>
         连接器让外部消息成为任务入口。自定义工具服务在「MCP 服务」中管理。
       </p>
-      <Modal
+      <AppModal
         open={selected !== undefined}
         title={selected?.name}
         onCancel={() => setSelected(undefined)}
@@ -283,7 +284,7 @@ export function ConnectorCenter(props: {
             </div>
           </div>
         )}
-      </Modal>
+      </AppModal>
       {setup === undefined ? null : (
         <ConnectorSetup
           definition={setup.definition}
@@ -355,7 +356,7 @@ function ConnectorManagement(props: {
   const one = props.connection;
   const bindings = props.data.bindings.filter((binding) => binding.connectionId === one.id);
   return (
-    <Modal open title={one.name} onCancel={props.onClose} footer={null} width={760}>
+    <AppModal open title={one.name} onCancel={props.onClose} footer={null} width={760}>
       <div className={styles.setup}>
         {props.error === '' ? null : <Alert type="error" title={props.error} showIcon />}
         <p>
@@ -458,7 +459,7 @@ function ConnectorManagement(props: {
           <Empty description="暂无投递记录" />
         )}
       </div>
-      <Modal
+      <AppModal
         open={deleting}
         title="删除此连接？"
         onCancel={() => setDeleting(false)}
@@ -468,8 +469,8 @@ function ConnectorManagement(props: {
         confirmLoading={props.busy}
       >
         <p>将停止接收、删除凭据并取消尚未发送的消息。已经发出或正在发送的消息无法撤回。</p>
-      </Modal>
-      <Modal
+      </AppModal>
+      <AppModal
         open={resendingId !== undefined}
         title="确认重新发送？"
         onCancel={() => setResendingId(undefined)}
@@ -483,7 +484,7 @@ function ConnectorManagement(props: {
         confirmLoading={props.busy}
       >
         <p>平台没有返回确定结果。请先核对收件端；继续操作可能发送一条重复消息。</p>
-      </Modal>
-    </Modal>
+      </AppModal>
+    </AppModal>
   );
 }
