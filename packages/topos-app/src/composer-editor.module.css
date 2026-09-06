@@ -4,13 +4,13 @@
 }
 
 .editor {
-  min-height: 96px;
+  min-height: 72px;
   max-height: 200px;
   overflow: auto;
   outline: none;
   /* 与气泡同源：同一句话在输入框与转录里必须一样高。 */
   line-height: var(--leading-message);
-  padding: 8px 4px;
+  padding: 8px var(--conversation-editor-inset);
 }
 
 .editor p {
@@ -18,7 +18,7 @@
 }
 
 .editor :global(p.is-editor-empty:first-child)::before {
-  color: hsl(var(--foreground) / 0.4);
+  color: var(--conversation-secondary);
   content: attr(data-placeholder);
   float: left;
   height: 0;

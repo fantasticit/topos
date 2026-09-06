@@ -106,6 +106,15 @@
   --icon-glyph-sm: 14px;
   --icon-glyph-md: 16px;
   --icon-glyph-lg: 20px;
+  /* 对话正文与输入文字共享宽度和基线，图标以少量语义色混入中性灰。 */
+  --conversation-max-width: 880px;
+  --conversation-body-inset: 14px;
+  --conversation-editor-inset: 4px;
+  --conversation-text-inset: calc(
+    1px + var(--conversation-body-inset) + var(--conversation-editor-inset)
+  );
+  --conversation-icon-chroma: 45%;
+  --conversation-secondary: color-mix(in srgb, hsl(var(--foreground)) 64%, hsl(var(--card)));
   --icon-inline-box: 22px;
   --icon-card-box: 32px;
 

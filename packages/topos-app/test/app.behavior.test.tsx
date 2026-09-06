@@ -734,7 +734,6 @@ describe('转录呈现', () => {
         }}
       />,
     );
-    fireEvent.click(document.querySelector('[data-activity-toggle]') as HTMLElement);
     expect(document.querySelector('[data-assistant-body] [data-row="think"]')).not.toBeNull();
     expect(document.querySelector('[data-assistant-body] [data-row="tool"]')).not.toBeNull();
     expect(document.querySelector('[data-assistant-body] [data-row="task"]')).not.toBeNull();

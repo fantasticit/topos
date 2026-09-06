@@ -5,6 +5,7 @@ import { initialState, type AppState, type LaunchpadAsset } from '@/app-state.js
 import { applyFrame, emptyTranscript, type TranscriptState } from '@/transcript-model.js';
 import type { LibraryRow, ListedModel, ListedWorkspace } from '@/live-state.js';
 import type { ServerFrame } from '@topos/core/protocol';
+import { conversationPreview } from './conversation-preview.js';
 import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
 import 'antd/dist/reset.css';
 import '@/tokens.css';
@@ -229,13 +230,20 @@ if (root !== null) {
   createRoot(root).render(
     <App
       bridge={previewBridge()}
-      initial={stateOf()}
+      initial={{
+        ...stateOf(),
+        scheme: new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light',
+      }}
       assets={ASSETS}
       workspaces={WORKSPACES}
       models={MODELS}
       currentModelId="sonnet"
       library={LIBRARY}
-      transcript={transcript()}
+      transcript={
+        new URLSearchParams(location.search).has('conversation')
+          ? conversationPreview()
+          : transcript()
+      }
     />,
   );
 }

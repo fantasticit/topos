@@ -139,13 +139,6 @@
 }
 
 .conversationColumn {
-  --conversation-content-inset: 38px;
-  /* 输入框正文相对外框还有 `.body` 14px + 编辑器 4px，两条基线必须分开。 */
-  --conversation-field-text-inset: 18px;
-  --conversation-text-inset: calc(
-    var(--conversation-content-inset) + var(--conversation-field-text-inset)
-  );
-
   display: flex;
   min-width: 0;
   min-height: 0;
