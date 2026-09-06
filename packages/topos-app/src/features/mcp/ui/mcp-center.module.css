@@ -341,3 +341,23 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 任务应答区已有容器边界，内联表单不再套设置页卡片。 */
+.inline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.inline .formSection,
+.inline .advanced {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.inline .formActions {
+  padding-bottom: 0;
+}

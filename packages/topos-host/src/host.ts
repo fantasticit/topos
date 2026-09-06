@@ -1,3 +1,4 @@
+import { stopMcpSetups } from './mcp-setup-driver.js';
 import { submitUserInput } from './input-idempotency.js';
 import { randomUUID } from 'node:crypto';
 
@@ -230,6 +231,7 @@ export class ToposHost {
   dispose(): void {
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
+    stopMcpSetups(this);
     // **先收长驻进程**：它们是这个进程唯一会留下的、没有任何人认得的孤儿。
     this.pools.close();
     this.skinWatch.close();
@@ -932,17 +934,11 @@ export class ToposHost {
      * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
      * 同一句话并排出现两次。
      */
-    this.emitFrame(sessionId, userTurnFrame(input.text, input.at));
+    if (input.mcpSetupComplete !== true) {
+      this.emitFrame(sessionId, userTurnFrame(input.text, input.at));
+    }
     try {
-      await this.driver(this, {
-        sessionId,
-        text: input.text,
-        ...(input.inputId === undefined ? {} : { inputId: input.inputId }),
-        at: input.at,
-        sandboxMode: input.sandboxMode,
-        ...(input.modelProfileId === undefined ? {} : { modelProfileId: input.modelProfileId }),
-        ...(input.preapproval === undefined ? {} : { preapproval: input.preapproval }),
-      });
+      await this.driver(this, { ...input, sessionId });
     } catch (error: unknown) {
       /*
        * **这一轮没起来，队里压着的那句不许跟着沉掉。**

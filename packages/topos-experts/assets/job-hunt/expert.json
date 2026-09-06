@@ -62,5 +62,14 @@
       "en": "Is this posting still accepting applications? [paste the job link]",
       "zh": "这个职位还在招吗？[粘贴职位链接]"
     }
+  ],
+  "mcpServices": [
+    {
+      "serverId": "search",
+      "name": "网页检索服务",
+      "toolPatterns": [
+        "mcp__search__*"
+      ]
+    }
   ]
 }

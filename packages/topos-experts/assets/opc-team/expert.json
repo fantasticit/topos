@@ -212,5 +212,14 @@
       "avatar": "avatars/opc-dashboard-reviewer.png",
       "role": "member"
     }
+  ],
+  "mcpServices": [
+    {
+      "serverId": "search",
+      "name": "网页检索服务",
+      "toolPatterns": [
+        "mcp__search__*"
+      ]
+    }
   ]
 }

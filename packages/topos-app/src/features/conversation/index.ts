@@ -5,3 +5,4 @@ export { ComposerDock } from '@/features/conversation/ui/composer/ComposerDock.j
 export { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 export { ConversationSearch } from '@/features/conversation/ui/transcript/ConversationSearch.js';
 export { ScrollToLatest } from '@/features/conversation/ui/transcript/ScrollToLatest.js';
+export { RequestConfigurationProvider, type ConfigurationRenderer } from '@/features/conversation/ui/requests/RequestConfigurationProvider.js';

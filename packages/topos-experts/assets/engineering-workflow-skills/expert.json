@@ -73,5 +73,14 @@
       "en": "Help me set up CI/CD pipeline and release checklist",
       "zh": "帮我搭建 CI/CD 流水线和发布检查清单"
     }
+  ],
+  "mcpServices": [
+    {
+      "serverId": "search",
+      "name": "网页检索服务",
+      "toolPatterns": [
+        "mcp__search__*"
+      ]
+    }
   ]
 }

@@ -1,3 +1,5 @@
+import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
+import { setCapabilityEnabled } from '@/features/capabilities/data/index.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
 import { transcriptOf, workTreeOf } from '@/app/composition/conversation-selection.js';
 
@@ -354,6 +356,17 @@ export function AppWorkspace(props: AppProps) {
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
   const memory = useMemo(() => createMemoryPort(bridge, workspaceId), [bridge, workspaceId]);
   const mcp = useMemo(() => createMcpPort(bridge, live.capabilities), [bridge, live.capabilities]);
+  const enableMcp = useCallback(async () => {
+    if (bridge === undefined) {
+      throw new Error('尚未连接后台服务，请连接后重试。');
+    }
+    const capabilities = await setCapabilityEnabled(bridge, 'mcp', true);
+    if (!capabilities?.some((row) => row.id === 'mcp' && row.enabled)) {
+      throw new Error('MCP 服务未能启用，请检查部署策略或连接状态。');
+    }
+    dispatchLive({ type: 'hydrate', capabilities });
+  }, [bridge]);
+
   const connectors = useMemo(
     () => (bridge === undefined ? undefined : connectorPort(bridge)),
     [bridge],
@@ -431,6 +444,7 @@ export function AppWorkspace(props: AppProps) {
 
   const avatarSource = useMemo(() => createAvatarSource(bridge), [bridge]);
   return (
+    <McpSetupRequests port={mcp} enable={enableMcp}>
     <AppProviders
       scheme={state.scheme}
       typeSize={state.typeSize}
@@ -626,5 +640,6 @@ export function AppWorkspace(props: AppProps) {
         />
       </AppShell>
     </AppProviders>
+    </McpSetupRequests>
   );
 }

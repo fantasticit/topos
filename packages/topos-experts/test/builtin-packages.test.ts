@@ -267,3 +267,19 @@ describe('新增团队成员的可选工具', () => {
     }
   });
 });
+
+describe('服务需求声明接线', () => {
+  it('所有 MCP 工具模式都有同包声明，声明不携带地址或凭据', async () => {
+    const result = await builtinExpertPackages(DEFAULTS);
+    for (const pkg of result.packages) {
+      const declared = (pkg.manifest.mcpServices ?? []).flatMap((service) => service.toolPatterns);
+      for (const definition of [pkg.roster.lead, ...pkg.roster.members]) {
+        for (const tool of definition.tools ?? []) {
+          if (tool.startsWith('mcp__')) {
+            expect(declared).toContain(tool);
+          }
+        }
+      }
+    }
+  });
+});

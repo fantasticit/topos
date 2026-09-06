@@ -171,5 +171,22 @@
       "avatar": "avatars/shortterm-surfer.png",
       "role": "member"
     }
+  ],
+  "mcpServices": [
+    {
+      "serverId": "search",
+      "name": "网页检索服务",
+      "toolPatterns": [
+        "mcp__search__*"
+      ]
+    },
+    {
+      "serverId": "westock-mcp",
+      "name": "金融数据服务",
+      "toolPatterns": [
+        "mcp__westock-mcp__data_*",
+        "mcp__westock-mcp__tool_*"
+      ]
+    }
   ]
 }

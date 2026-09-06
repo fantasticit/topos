@@ -272,3 +272,8 @@ These look like productivity but actually create problems:
 ## Attribution
 
 This expert is a port of [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills), MIT licensed, original work by Addy Osmani.
+
+
+### 外部服务配置与降级
+
+桌面宿主会在任务启动前检查本包声明的 MCP 服务，并提供任务内配置入口。工具表仍缺少所需服务时，先完成不依赖该服务的部分，明确列出尚未完成的步骤；不要反复要求用户配置，不要索取密钥，不要自行安装或修改用户级服务配置。实际工具表是本轮唯一依据，不能根据参考文档声称已经联网执行。

@@ -192,3 +192,8 @@ Repeat **Job Details** for each selected job. Chat reuses the same **Application
 - **Never fabricate resume or evaluate results**: scores must trace to evaluate output; URLs must trace to validated data
 - **Always keep the flow moving**: tell the user what was done and what to do next
 - **数据用途**：职位搜索仅传入职位与地点等搜索条件；不要向搜索服务发送完整简历。中间文件会保存在当前工作区，不能声称仅存在于会话内存。
+
+
+### 外部服务配置与降级
+
+桌面宿主会在任务启动前检查本包声明的 MCP 服务，并提供任务内配置入口。工具表仍缺少所需服务时，先完成不依赖该服务的部分，明确列出尚未完成的步骤；不要反复要求用户配置，不要索取密钥，不要自行安装或修改用户级服务配置。实际工具表是本轮唯一依据，不能根据参考文档声称已经联网执行。

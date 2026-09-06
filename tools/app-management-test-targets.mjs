@@ -1,5 +1,9 @@
 /** 管理页的精确回归登记；保留每项判定与变异证据。 */
 export const APP_MANAGEMENT_TARGETS = [
+  ['packages/topos-app/src/app/composition/McpSetupRequests.tsx', ['test/integration/mcp-setup-answer.test.tsx', 'test/package/module-boundaries.test.ts']],
+  ['packages/topos-app/src/features/conversation/ui/requests/RequestConfigurationProvider.tsx', ['test/integration/mcp-setup-answer.test.tsx', 'test/features/conversation/ui/requests/composer-answer.test.tsx', 'test/package/module-boundaries.test.ts']],
+  ['packages/topos-app/src/features/mcp/ui/McpSetupAnswer.tsx', ['test/integration/mcp-setup-answer.test.tsx', 'test/package/module-boundaries.test.ts']],
+  ['packages/topos-app/src/features/mcp/ui/mcp-setup-answer.module.css', ['test/integration/mcp-setup-answer.test.tsx', 'test/shared/theme/tone-tokens-defined.test.ts']],
   /*
    * 定时任务那一屏。**此前一条都没登记**，于是改这几个文件时本地钩子挑不出用例，
    * 只能整包回归——门禁因此在推送时才拦下来，而不是在改动当时。
@@ -157,7 +161,7 @@ export const APP_MANAGEMENT_TARGETS = [
   ],
   [
     'packages/topos-app/src/features/mcp/ui/McpEditor.tsx',
-    ['test/features/mcp/ui/mcp-settings.test.tsx'],
+    ['test/features/mcp/ui/mcp-settings.test.tsx', 'test/integration/mcp-setup-answer.test.tsx'],
   ],
   [
     'packages/topos-app/src/features/mcp/ui/McpImporter.tsx',

@@ -370,7 +370,8 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    这一栏。老端忽略可选字段后仍得到完整正文，新端读取老日志时也不会补造标识，因此
  *    只抬次版本。
  */
-export const PROTOCOL_MINOR_VERSION = 25;
+// v1.26：输入请求可携带不含凭据的外部服务配置需求。
+export const PROTOCOL_MINOR_VERSION = 26;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;
