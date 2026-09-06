@@ -29,6 +29,7 @@ export function parseEnvelope(raw: unknown): AgentEnvelope {
       sessionId: body.sessionId,
       phase: body.phase as SessionPhase,
       ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
+      ...(body.stopped === true ? { stopped: true } : {}),
     };
   }
   throw new Error('无法识别的 agent 信封。');
@@ -67,10 +68,15 @@ export function statusEnvelope(
   sessionId: string,
   phase: SessionPhase,
   reason?: string,
+  stopped?: boolean,
 ): AgentEnvelope {
-  return reason === undefined
-    ? { type: 'status', sessionId, phase }
-    : { type: 'status', sessionId, phase, reason };
+  return {
+    type: 'status',
+    sessionId,
+    phase,
+    ...(reason === undefined ? {} : { reason }),
+    ...(stopped === true ? { stopped: true } : {}),
+  };
 }
 
 export function frameEnvelope(sessionId: string, frame: unknown): AgentEnvelope {

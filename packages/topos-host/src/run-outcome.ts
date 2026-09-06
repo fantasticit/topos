@@ -24,6 +24,21 @@ export function runFailureReason(result: RunOutcome): string | undefined {
   }
 }
 
+/**
+ * 这一轮是**被叫停的**，不是它自己失败的。
+ *
+ * `interrupted` 只有一个来源：宿主主动掐断当前这一轮——用户按下停止
+ * （`interruptSession` → `abortCurrentRun`）或归档一条还活着的会话。两者都是用户
+ * 此刻亲手做的事，而**把它报成失败，是在向一个正看着屏幕的人报告一件他自己做的事**。
+ *
+ * 与 `runFailureReason` 分成两个函数、而不是让原因返回 `undefined`：那句
+ * 「运行已中止。」本身没有错，它只是不该被读成失败。桌面壳据此决定弹不弹通知，
+ * 少了这一格它只能在「任务失败」与「任务已完成」之间二选一——两句都是假话。
+ */
+export function runWasStopped(result: RunOutcome): boolean {
+  return result.status === 'interrupted';
+}
+
 function nonEmpty(value: string | undefined): string | undefined {
   const normalized = value?.trim();
   return normalized === '' ? undefined : normalized;

@@ -1344,7 +1344,20 @@ pub fn run() {
        * 异步运行时的线程。
        */
       reconnect(&handle);
-      install_tray(app)?;
+      /*
+       * **托盘装不上不该让应用起不来。**
+       *
+       * 这里从前是 `install_tray(app)?`。而 `TrayIconBuilder::build` 在运行时缺少
+       * libayatana / libappindicator 的 Linux 桌面上会失败——`linux-x64` 是已发布目标
+       * （`invoke-allowlist.ts` 的 `PACKAGES`）。那一个 `?` 把「这台机器上没有系统托盘」
+       * 变成了「这个应用压根启动不了」，而托盘从来不是启动的必要条件。
+       *
+       * 没有托盘时后台运行仍然成立：关窗仍按用户的偏好隐藏，用户再点一次图标由
+       * 单实例插件把窗口拉回来（本文件顶上那段回调）——那条路不经过托盘。
+       */
+      if let Err(error) = install_tray(app) {
+        eprintln!("[topos-desktop] 系统托盘不可用，应用继续运行：{error}");
+      }
       /*
        * **上次关掉时窗口在屏幕外，这次就得先把它拉回来。**
        *

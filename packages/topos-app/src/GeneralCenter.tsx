@@ -23,8 +23,23 @@ const PERMISSION_LABEL: Readonly<Record<DesktopNotificationPermission, string>> 
   granted: '已授权',
   denied: '已拒绝',
   default: '未授权',
-  unavailable: '当前环境不可用',
+  /**
+   * **在桌面应用里、但这个平台没有"授权"这一步**（Windows 与 Linux）。
+   *
+   * 这一档从前写的是「当前环境不可用」，而通知在这两个平台上照发不误
+   * （`notification_delivery_allowed` 在非 macOS 上一律放行）。于是每一个 Windows 与
+   * Linux 用户打开这一页，都被告知一个**工作正常的功能不可用**，并且看不到任何下一步。
+   */
+  unavailable: '无需授权',
 };
+
+/**
+ * **根本不在桌面应用里**（浏览器预览）。
+ *
+ * 与上面那一档不是同一件事：那是"这个平台不需要授权"，这是"这一行的开关无从谈起"。
+ * 两者共用一个 `unavailable` 键，区别只在 `DesktopSystemState.available` 上。
+ */
+const NO_DESKTOP_LABEL = '当前环境不可用';
 
 interface GeneralCenterProps {
   readonly displayName?: string | undefined;
@@ -150,7 +165,7 @@ export function GeneralCenter(props: GeneralCenterProps) {
             title="桌面通知"
             description="任务需要处理、执行完成或失败时，通过系统通知提醒您。"
             control={
-              system.notificationPermission === 'default' ? (
+              system.available && system.notificationPermission === 'default' ? (
                 <Button
                   data-notification-permission=""
                   icon={<ArrowUpRight size={15} />}
@@ -162,7 +177,9 @@ export function GeneralCenter(props: GeneralCenterProps) {
                 </Button>
               ) : (
                 <Tag data-notification-permission="">
-                  {PERMISSION_LABEL[system.notificationPermission]}
+                  {system.available
+                    ? PERMISSION_LABEL[system.notificationPermission]
+                    : NO_DESKTOP_LABEL}
                 </Tag>
               )
             }

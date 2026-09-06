@@ -250,11 +250,11 @@ export class ToposHost {
    * 「还有没有活儿在跑」交给界面自己看：`subagent.started` 之后没有报告就是在跑，
    * 那张卡片本来就在转。用相位去表达它，等于让一个显示需求去动门闩。
    */
-  emitStatus(sessionId: string, phase: SessionPhase, reason?: string): void {
+  emitStatus(sessionId: string, phase: SessionPhase, reason?: string, stopped?: boolean): void {
     this.sessions.setPhase(sessionId, phase);
     // 那个三元本来就有一份在 `envelope.ts`（`statusEnvelope`）——这里再写一遍，
     // 就是同一个信封形状的第二个真相源。
-    this.broadcast(statusEnvelope(sessionId, phase, reason));
+    this.broadcast(statusEnvelope(sessionId, phase, reason, stopped));
   }
 
   /**

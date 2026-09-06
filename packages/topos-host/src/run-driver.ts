@@ -39,7 +39,7 @@ import { commandCapabilityOf } from './command-capability.js';
 import { themesRoot } from '@topos/plugin-app-theme';
 import { rateLimiterFor } from './rate-limit-registry.js';
 import { createRunRemedy } from './run-remedy.js';
-import { runFailureReason } from './run-outcome.js';
+import { runFailureReason, runWasStopped } from './run-outcome.js';
 import { drainAfterRun } from './run-queue.js';
 
 import { DEFAULT_TURN_BUDGET, runWiringOf } from './run-wiring.js';
@@ -560,10 +560,14 @@ function startPreparedAgent(
   sessionCtx: ReturnType<typeof openSessionContext>,
 ): void {
   let failure: string | undefined;
+  // 「被用户叫停」与「自己失败了」在这里就分开：状态信封只带得动一句原因，
+  // 而桌面壳要用这个区别决定弹不弹通知（`run-outcome.ts` 的 `runWasStopped`）。
+  let stopped = false;
   void agent
     .start({ input: [{ type: 'user.message', text: submit.text, at: submit.at }] })
     .then((result) => {
       failure = runFailureReason(result);
+      stopped = runWasStopped(result);
     })
     .catch((error: unknown) => {
       failure = error instanceof Error ? error.message : String(error);
@@ -596,7 +600,7 @@ function startPreparedAgent(
         host.dropJournal(submit.sessionId);
         run.dispose();
         sessionCtx.dispose();
-        host.emitStatus(submit.sessionId, 'idle', failure);
+        host.emitStatus(submit.sessionId, 'idle', failure, stopped);
         /*
          * **队里还压着话就交给泵**，不在这里自己 `dequeue` 了喂回 `submit`。
          *

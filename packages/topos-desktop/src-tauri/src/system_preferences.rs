@@ -21,15 +21,26 @@ impl NotificationPermission {
   }
 }
 
+/**
+ * **只有明确拒绝才拦。**
+ *
+ * ## 为什么不是"必须已授权"
+ *
+ * 因为**读的这条通道和发的那条通道不是同一条**。这里读的是
+ * `UNUserNotificationCenter` 的授权状态；而通知实际是经
+ * `tauri-plugin-notification` → `notify-rust` → `mac-notification-sys` 发出去的，
+ * 那条链根本不经过 `UNUserNotificationCenter`。
+ *
+ * 从前这里要求 `Granted`，于是全新安装的 macOS 上——UN 状态是 `notDetermined`，
+ * 映射为 `Default`——后台监听器**一条通知都不发**，而流程里没有任何地方会去发起
+ * 那次授权请求。用户唯一的线索是一句 `eprintln!`。桌面壳同时把 WebView 那条能用的
+ * 路径关掉了（`App.tsx` 的 `canControlDesktopSystem`），合起来就是这项能力整个失灵。
+ *
+ * 明确拒绝仍然要认：那是用户说过的话。其余各档一律尝试投递，发不发得出去由系统裁决
+ * ——它本来就是这条通道的主人。
+ */
 pub(super) fn notification_delivery_allowed(permission: NotificationPermission) -> bool {
-  delivery_allowed_for(permission, cfg!(target_os = "macos"))
-}
-
-fn delivery_allowed_for(
-  permission: NotificationPermission,
-  requires_explicit_authorization: bool,
-) -> bool {
-  !requires_explicit_authorization || permission == NotificationPermission::Granted
+  permission != NotificationPermission::Denied
 }
 
 pub(super) fn autostart_enabled(app: &AppHandle) -> Result<bool, String> {
@@ -191,14 +202,27 @@ fn platform_entry_matches(app: &AppHandle) -> Result<bool, String> {
 
 #[cfg(target_os = "linux")]
 fn repair_platform_entry(app: &AppHandle) -> Result<(), String> {
-  std::fs::write(linux_entry_path(app), linux_entry(app)?).map_err(|error| error.to_string())
+  let path = linux_entry_path(app);
+  // 目录可能一个都还没有：这台机器上从来没有别的程序登记过自启项。
+  if let Some(parent) = path.parent() {
+    std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+  }
+  std::fs::write(path, linux_entry(app)?).map_err(|error| error.to_string())
 }
 
+/**
+ * **必须与 `tauri-plugin-autostart` 写的是同一个文件。**
+ *
+ * 那个插件（auto-launch）走的是 `dirs::config_dir()`，而它尊重 `$XDG_CONFIG_HOME`。
+ * 这里从前写死 `home_dir()/.config/autostart`：只要用户把 `XDG_CONFIG_HOME` 指到别处，
+ * `manager.enable()` 写一个文件、这里读写另一个，`platform_entry_matches` 的
+ * `read_to_string` 便失败 → `autostart_enabled` 返回 `Err` → `desktop_system_state`
+ * 整个拒绝 → **「通用」页落入错误态，两个开关都不再反映真实状态**。
+ */
 #[cfg(target_os = "linux")]
 fn linux_entry_path(app: &AppHandle) -> std::path::PathBuf {
-  dirs::home_dir()
+  dirs::config_dir()
     .unwrap_or_else(|| std::path::PathBuf::from("."))
-    .join(".config")
     .join("autostart")
     .join(format!("{}.desktop", app.package_info().name))
 }
@@ -259,12 +283,18 @@ mod tests {
     assert_eq!(NotificationPermission::Unavailable.key(), "unavailable");
   }
 
+  /**
+   * **只有明确拒绝才拦。**
+   *
+   * 从前这里要求 `Granted`，而读的那条通道（`UNUserNotificationCenter`）不是发的那条
+   * （`mac-notification-sys`）。代价是全新安装的 macOS 上一条通知都发不出去。
+   */
   #[test]
-  fn 通知投递按平台权限模型裁决() {
-    assert!(delivery_allowed_for(NotificationPermission::Granted, true));
-    assert!(!delivery_allowed_for(NotificationPermission::Default, true));
-    assert!(!delivery_allowed_for(NotificationPermission::Denied, true));
-    assert!(delivery_allowed_for(NotificationPermission::Unavailable, false));
+  fn 只有用户明确拒绝才拦下通知() {
+    assert!(notification_delivery_allowed(NotificationPermission::Granted));
+    assert!(notification_delivery_allowed(NotificationPermission::Default));
+    assert!(notification_delivery_allowed(NotificationPermission::Unavailable));
+    assert!(!notification_delivery_allowed(NotificationPermission::Denied));
   }
 
   #[test]

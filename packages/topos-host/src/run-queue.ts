@@ -52,7 +52,7 @@ export interface RunQueueHost {
    * 队列；插队是「先干这个」，清了队列就把用户其余排着的话一起删了。
    */
   abortCurrentRun(sessionId: string, reason: string): void;
-  emitStatus(sessionId: string, phase: SessionPhase, reason?: string): void;
+  emitStatus(sessionId: string, phase: SessionPhase, reason?: string, stopped?: boolean): void;
   /**
    * 队列变了，把全量快照发给订着这条会话的客户端。
    *

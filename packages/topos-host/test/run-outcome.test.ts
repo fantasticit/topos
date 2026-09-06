@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { runFailureReason } from '@/run-outcome.js';
+import { runFailureReason, runWasStopped } from '@/run-outcome.js';
 
 describe('运行结果到状态原因', () => {
   it('只有正常完成不携带失败原因', () => {
@@ -17,6 +17,21 @@ describe('运行结果到状态原因', () => {
       expect(runFailureReason({ status, error: undefined, rawStopReason: undefined })).toEqual(
         expect.any(String),
       );
+    }
+  });
+
+  /**
+   * **用户自己按的停止不是失败。**
+   *
+   * 状态信封只带得动一句原因，而中止与失败都有话说；桌面壳只看"有没有原因"就会把
+   * 用户刚按下的停止弹成「任务失败」。这一格是那个区别唯一的载体。
+   */
+  it('只有被叫停的那一档标记为中止', () => {
+    expect(
+      runWasStopped({ status: 'interrupted', error: undefined, rawStopReason: undefined }),
+    ).toBe(true);
+    for (const status of ['ok', 'error', 'max_turns', 'truncated', 'unknown_stop'] as const) {
+      expect(runWasStopped({ status, error: undefined, rawStopReason: undefined })).toBe(false);
     }
   });
 
