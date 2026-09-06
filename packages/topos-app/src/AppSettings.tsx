@@ -8,7 +8,7 @@ import type { ListedModel, ListedModelChannel } from './live-state.js';
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
 import type { ReplaySessionRef } from './ReplayCenter.js';
 import { ModelCenter } from './ModelCenter.js';
-import { UserCenter } from './UserCenter.js';
+import { GeneralCenter } from './GeneralCenter.js';
 import { ThemeCenter } from './ThemeCenter.js';
 import { ProfileCenter } from './ProfileCenter.js';
 import { DiagnosticsCenter } from './DiagnosticsCenter.js';
@@ -74,7 +74,7 @@ const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   appearance: '外观',
   shortcuts: '快捷键',
   model: '模型',
-  user: '资料',
+  user: '通用',
   profile: '使用概览',
   diagnostics: '诊断',
   memory: '记忆',
@@ -84,7 +84,7 @@ const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
   appearance: '主题、字体与界面密度',
   shortcuts: '全局操作与输入方式',
   model: '模型档案与默认模型',
-  user: '本地个性化称呼',
+  user: '后台运行、通知与称呼',
   profile: '本机任务与用量统计',
   diagnostics: '环境、运行与故障检查',
   memory: '长期记忆与工作偏好',
@@ -147,8 +147,12 @@ export function AppSettings(props: {
    */
   displayName?: string | undefined;
   onSaveName?: ((displayName: string) => void) | undefined;
+  keepAwake?: boolean;
+  clientNotifications?: boolean;
+  onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
+  onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
   /**
-   * 去问一次使用统计。**不给就不摆「资料」那一格**——同上一条：摆一个永远转圈的
+   * 去问一次使用统计。**不给就不摆「使用概览」那一格**——同上一条：摆一个永远转圈的
    * 页面，比没有那一格糟得多。没连上宿主时它本来就答不出任何数字。
    */
   onLoadStats?: (() => Promise<StatsOverview>) | undefined;
@@ -299,9 +303,17 @@ export function AppSettings(props: {
               onSaveAppShortcuts={props.onSaveAppShortcuts ?? (() => undefined)}
             />
             {pane === 'user' && props.onSaveName !== undefined ? (
-              <UserCenter
+              <GeneralCenter
                 {...(props.displayName === undefined ? {} : { displayName: props.displayName })}
+                keepAwake={props.keepAwake ?? false}
+                clientNotifications={props.clientNotifications ?? true}
                 onSaveName={props.onSaveName}
+                {...(props.onSaveKeepAwake === undefined
+                  ? {}
+                  : { onSaveKeepAwake: props.onSaveKeepAwake })}
+                {...(props.onSaveClientNotifications === undefined
+                  ? {}
+                  : { onSaveClientNotifications: props.onSaveClientNotifications })}
               />
             ) : null}
             {pane === 'profile' && props.onLoadStats !== undefined ? (

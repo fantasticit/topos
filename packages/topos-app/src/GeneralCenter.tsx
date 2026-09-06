@@ -1,0 +1,211 @@
+import { Alert, Button, Switch, Tag } from 'antd';
+import { ArrowUpRight } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+
+import {
+  desktopSystemState,
+  requestDesktopNotificationPermission,
+  setAutostart,
+  type DesktopNotificationPermission,
+  type DesktopSystemState,
+} from './desktop-system.js';
+import { UserCenter } from './UserCenter.js';
+import { BRAND_NAME } from './brand.js';
+import styles from './general-center.module.css';
+
+const INITIAL_SYSTEM: DesktopSystemState = {
+  available: false,
+  autostart: false,
+  notificationPermission: 'unavailable',
+};
+
+const PERMISSION_LABEL: Readonly<Record<DesktopNotificationPermission, string>> = {
+  granted: '已授权',
+  denied: '已拒绝',
+  default: '未授权',
+  unavailable: '当前环境不可用',
+};
+
+interface GeneralCenterProps {
+  readonly displayName?: string | undefined;
+  readonly keepAwake: boolean;
+  readonly clientNotifications: boolean;
+  readonly onSaveName: (displayName: string) => void;
+  readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
+  readonly onSaveClientNotifications?: ((enabled: boolean) => Promise<void>) | undefined;
+}
+
+export function GeneralCenter(props: GeneralCenterProps) {
+  const [system, setSystem] = useState<DesktopSystemState>(INITIAL_SYSTEM);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let current = true;
+    void desktopSystemState(window)
+      .then((next) => {
+        if (current) {
+          setSystem(next);
+        }
+      })
+      .catch((reason: unknown) => {
+        if (current) {
+          setError(messageOf(reason));
+        }
+      })
+      .finally(() => {
+        if (current) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  const changeAutostart = async (enabled: boolean) => {
+    setLoading(true);
+    setError('');
+    try {
+      await setAutostart(window, enabled);
+      setSystem((before) => ({ ...before, autostart: enabled }));
+    } catch (reason) {
+      setError(messageOf(reason));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const requestPermission = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const notificationPermission = await requestDesktopNotificationPermission(window);
+      setSystem((before) => ({ ...before, notificationPermission }));
+    } catch (reason) {
+      setError(messageOf(reason));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const savePreference = async (
+    writer: ((enabled: boolean) => Promise<void>) | undefined,
+    enabled: boolean,
+  ) => {
+    if (writer === undefined) {
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      await writer(enabled);
+    } catch (reason) {
+      setError(messageOf(reason));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className={styles.center}>
+      <UserCenter
+        {...(props.displayName === undefined ? {} : { displayName: props.displayName })}
+        onSaveName={props.onSaveName}
+      />
+      <section className={styles.section} data-general-section="background">
+        <h3 className={styles.heading}>后台运行</h3>
+        <div className={styles.group}>
+          <SettingRow
+            title="允许锁屏运行"
+            description="锁屏后保持设备唤醒，确保远程任务与连接器继续运行。显示器仍可关闭。"
+            control={
+              <Switch
+                checked={props.keepAwake}
+                loading={loading}
+                disabled={props.onSaveKeepAwake === undefined}
+                data-keep-awake=""
+                onChange={(enabled) => void savePreference(props.onSaveKeepAwake, enabled)}
+              />
+            }
+          />
+          <SettingRow
+            title="开机自启"
+            description={`登录电脑后自动在后台启动${BRAND_NAME}，连接器可以继续接收任务。`}
+            control={
+              <Switch
+                checked={system.autostart}
+                loading={loading}
+                disabled={!system.available}
+                data-autostart=""
+                onChange={(enabled) => void changeAutostart(enabled)}
+              />
+            }
+          />
+        </div>
+      </section>
+      <section className={styles.section} data-general-section="notifications">
+        <h3 className={styles.heading}>通知</h3>
+        <div className={styles.group}>
+          <SettingRow
+            title="桌面通知"
+            description="任务需要处理、执行完成或失败时，通过系统通知提醒您。"
+            control={
+              system.notificationPermission === 'default' ? (
+                <Button
+                  data-notification-permission=""
+                  icon={<ArrowUpRight size={15} />}
+                  iconPlacement="end"
+                  loading={loading}
+                  onClick={() => void requestPermission()}
+                >
+                  去授权
+                </Button>
+              ) : (
+                <Tag data-notification-permission="">
+                  {PERMISSION_LABEL[system.notificationPermission]}
+                </Tag>
+              )
+            }
+          />
+          <SettingRow
+            title="客户端通知"
+            description="窗口在后台时，发送任务状态通知；关闭后仍可在任务列表查看进度。"
+            control={
+              <Switch
+                checked={props.clientNotifications}
+                loading={loading}
+                disabled={props.onSaveClientNotifications === undefined}
+                data-client-notifications=""
+                onChange={(enabled) =>
+                  void savePreference(props.onSaveClientNotifications, enabled)
+                }
+              />
+            }
+          />
+        </div>
+      </section>
+      {error === '' ? null : <Alert type="error" showIcon title={error} />}
+    </div>
+  );
+}
+
+function SettingRow(props: {
+  readonly title: string;
+  readonly description: string;
+  readonly control: ReactNode;
+}) {
+  return (
+    <div className={styles.row}>
+      <div className={styles.copy}>
+        <strong>{props.title}</strong>
+        <span>{props.description}</span>
+      </div>
+      <div className={styles.control}>{props.control}</div>
+    </div>
+  );
+}
+
+function messageOf(reason: unknown): string {
+  const detail = reason instanceof Error ? reason.message : String(reason);
+  return `系统设置更新失败：${detail}。请稍后重试。`;
+}

@@ -1,0 +1,71 @@
+.center {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.heading {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.group {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.row {
+  display: flex;
+  min-height: 84px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 18px;
+}
+
+.row + .row {
+  border-top: 1px solid hsl(var(--border));
+}
+
+.copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.copy strong {
+  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.copy span {
+  max-width: 560px;
+  color: hsl(var(--foreground) / 0.52);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+
+.control {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  .row {
+    min-height: 72px;
+    gap: 14px;
+    padding: 14px;
+  }
+}

@@ -26,15 +26,17 @@ describe('投递的阶梯', () => {
         core: {
           invoke: async (command: string, args?: unknown) => {
             calls.push({ command, args });
-            return undefined;
+            return command === 'plugin:notification|is_permission_granted' ? true : undefined;
           },
         },
       },
     } as NotifyGlobals;
 
     expect(await deliverNotification(globals, PAYLOAD)).toBe(true);
-    expect(calls[0]?.command).toBe('plugin:notification|notify');
-    expect(calls[0]?.args).toEqual({ options: PAYLOAD });
+    expect(calls).toEqual([
+      { command: 'plugin:notification|is_permission_granted', args: undefined },
+      { command: 'plugin:notification|notify', args: { options: PAYLOAD } },
+    ]);
   });
 
   it('Tauri 那条抛了（多半是没授权）就退到浏览器那条，不把整轮推送带崩', async () => {
@@ -54,15 +56,16 @@ describe('投递的阶梯', () => {
     expect(made).toEqual(['等待你的确认']);
   });
 
-  it('浏览器那条：没问过就先问一次', async () => {
+  it('浏览器还没授权时不在后台状态变化中临时索要权限', async () => {
     const made: string[] = [];
     const ask = vi.fn(async () => 'granted');
     const globals = {
       Notification: Object.assign(makeCtor('default', made), { requestPermission: ask }),
     } as unknown as NotifyGlobals;
 
-    expect(await deliverNotification(globals, PAYLOAD)).toBe(true);
-    expect(ask).toHaveBeenCalledOnce();
+    expect(await deliverNotification(globals, PAYLOAD)).toBe(false);
+    expect(ask).not.toHaveBeenCalled();
+    expect(made).toEqual([]);
   });
 
   it('用户明确拒过就不再骚扰他', async () => {
@@ -83,7 +86,7 @@ describe('发不出去要说实话', () => {
     expect(await deliverNotification({}, PAYLOAD)).toBe(false);
   });
 
-  it('问过之后仍被拒也返回 false', async () => {
+  it('权限状态仍是默认值时返回 false', async () => {
     const globals = {
       Notification: Object.assign(makeCtor('default', []), {
         requestPermission: async () => 'denied',

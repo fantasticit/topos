@@ -141,6 +141,8 @@ async function loadInitial(
     type: 'hydrate',
     userName: displayNameOf(settings),
     nameSkipped: nameSkippedOf(settings),
+    keepAwake: booleanSettingOf(settings, 'keepAwake', false),
+    clientNotifications: booleanSettingOf(settings, 'clientNotifications', true),
   });
   const remembered = rememberedWorkspaceOf(settings);
   const opening = workspaces.find((workspace) => workspace.id === remembered) ?? workspaces[0];
@@ -342,6 +344,14 @@ function rememberedWorkspaceOf(value: unknown): string | undefined {
   return typeof id === 'string' && id !== '' ? id : undefined;
 }
 
+function booleanSettingOf(value: unknown, key: string, fallback: boolean): boolean {
+  if (typeof value !== 'object' || value === null) {
+    return fallback;
+  }
+  const setting = (value as Record<string, unknown>)[key];
+  return typeof setting === 'boolean' ? setting : fallback;
+}
+
 /**
  * 记住用户希望被怎么称呼。**宿主那边同时会把它写成一节提示词**——只回写本地状态的话，
  * 引导页问的那一句就只用来打招呼了。
@@ -370,6 +380,14 @@ export async function rememberComposerSendShortcut(
   shortcut: ComposerSendShortcut,
 ): Promise<void> {
   await bridge.call('desktop.remember-composer-shortcut', { shortcut });
+}
+
+export async function rememberDesktopPreference(
+  bridge: HostBridge,
+  kind: 'background' | 'client-notifications',
+  enabled: boolean,
+): Promise<void> {
+  await bridge.call(`desktop.remember-${kind}`, { enabled });
 }
 
 /**

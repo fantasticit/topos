@@ -48,7 +48,8 @@ import { copyUploadFor, saveUploadFor } from './uploads.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
 import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
 import { dormantExpertSkills } from './expert-package-skills.js';
-import { writeDesktopConfig, type DesktopAppearance } from './desktop-config.js';
+import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-config.js';
+import type { DesktopAppearance } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { contextUsage } from './context-usage-rpc.js';
 import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
@@ -162,6 +163,10 @@ const METHODS: Record<string, MethodHandler> = {
   'desktop.remember-auto-compact': (host, params) => rememberAutoCompact(host, params),
   'desktop.remember-composer-shortcut': (host, params) => rememberComposerShortcut(host, params),
   'desktop.remember-memory-proposals': (host, params) => rememberMemoryProposals(host, params),
+  'desktop.remember-background': (host, params) =>
+    writeBool(host.process.home, 'keepAwake', requiredBoolean(params, 'enabled')),
+  'desktop.remember-client-notifications': (host, params) =>
+    writeBool(host.process.home, 'clientNotifications', requiredBoolean(params, 'enabled')),
   'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(params)),
   'desktop.skin.list': (host) => host.listSkins(),
   'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),

@@ -10,8 +10,9 @@
 //! 那一整套里只有一样被判定为必须留下：**壳退出时要把自己拉起来的那个后台服务停掉**
 //! ——但停法换了。曾经有一轮它连这一样也没有（配的是"关掉应用之后定时任务继续跑"），
 //! 后果是没有任何普通用户够得着的动作能停掉后台服务，新版本发布后旧桌面端卸不掉；
-//! 产品决定已改成"应用不在跑就不执行定时任务"，理由与新的停法写在 {@link shutdown}
-//! 与 {@link request_shutdown} 上。于是那三样东西各有去处：
+//! 现在后台运行由用户明确控制：普通关窗仍收场；开启「允许锁屏运行」后关窗只隐藏，
+//! 托盘里的「退出象外」才执行完整收场。理由与停法写在 {@link shutdown} 与
+//! {@link request_shutdown} 上。于是那三样东西各有去处：
 //!
 //!  - `spawn_host` → 按需拉起宿主的入口脚本（见 {@link launch_daemon}），
 //!    端口与凭据改从盘上那份记录读（`daemon.rs`）；
@@ -32,8 +33,14 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::path::BaseDirectory;
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+use tauri::{
+  menu::{Menu, MenuItem},
+  tray::TrayIconBuilder,
+  AppHandle, Manager, RunEvent, WindowEvent,
+};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
+use tauri_plugin_notification::{NotificationExt, PermissionState};
 
 use daemon::{
   bootstrap_request, classify_endpoint, daemon_command, detach, endpoint_launcher,
@@ -48,6 +55,10 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "check_update",
   "mint_ticket",
   "open_external",
+  "desktop_system_state",
+  "set_autostart",
+  "set_keep_awake",
+  "request_notification_permission",
 ];
 
 /// 允许交给系统去打开的协议。**白名单，不是黑名单。**
@@ -83,9 +94,8 @@ struct Daemon {
   /// 掉后台服务**：壳退出不带走它、关停行的对端被 `Stdio::null()` 掐掉、
   /// `host.shutdown` 要的会话凭证早被旧壳兑走。新版本发布后旧桌面端因此卸不掉。
   ///
-  /// 产品决定已改成"应用不在跑就不执行定时任务"，于是句柄装回来。**"只停自己拉起来
-  /// 的那个"这条判据由这一格天生满足**：没拉起过就没有句柄，也就没有可以拿来停它的
-  /// 材料（见 {@link shutdown}）。
+  /// 句柄必须留着，给普通关窗与托盘「退出象外」提供完整收场。后台模式的关窗不会调用
+  /// `shutdown`，因此宿主与壳一起继续运行；用户明确退出时才取走这一格。
   child: Mutex<Option<std::process::Child>>,
   /// 已经有一轮连接在进行中。**只为挡住重入**：页面的重连循环会反复要票，
   /// 而每一轮连接都可能去拉起一个后台服务。
@@ -109,6 +119,79 @@ struct Daemon {
   /// 只判一次不损失什么：壳自己那份入口在本进程的寿命里换不掉——换了也要重启壳
   /// 才生效，而重启壳就是新的一次第一次。
   version_checked: AtomicBool,
+  /** 关主窗口时是否转入后台。与唤醒锁共用同一项用户偏好。 */
+  background_enabled: AtomicBool,
+  /** 进程级唤醒锁。落在壳里，壳退出时由 RAII 自动释放。 */
+  keep_awake: Mutex<Option<keepawake::KeepAwake>>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopSystemState {
+  autostart: bool,
+  notification_permission: &'static str,
+}
+
+fn permission_key(state: PermissionState) -> &'static str {
+  match state {
+    PermissionState::Granted => "granted",
+    PermissionState::Denied => "denied",
+    PermissionState::Prompt | PermissionState::PromptWithRationale => "default",
+  }
+}
+
+#[tauri::command]
+fn desktop_system_state(app: AppHandle) -> Result<DesktopSystemState, String> {
+  let autostart = app.autolaunch().is_enabled().map_err(|error| error.to_string())?;
+  let permission = app
+    .notification()
+    .permission_state()
+    .map_err(|error| error.to_string())?;
+  Ok(DesktopSystemState {
+    autostart,
+    notification_permission: permission_key(permission),
+  })
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+  let manager = app.autolaunch();
+  if enabled {
+    manager.enable()
+  } else {
+    manager.disable()
+  }
+  .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn request_notification_permission(app: AppHandle) -> Result<&'static str, String> {
+  app
+    .notification()
+    .request_permission()
+    .map(permission_key)
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn set_keep_awake(state: tauri::State<'_, Daemon>, enabled: bool) -> Result<(), String> {
+  let mut slot = state.keep_awake.lock().map_err(|error| error.to_string())?;
+  if enabled && slot.is_none() {
+    let guard = keepawake::Builder::default()
+      .display(false)
+      .idle(true)
+      .sleep(false)
+      .reason("象外正在执行后台任务")
+      .app_name("象外")
+      .app_reverse_domain("dev.topos.desktop")
+      .create()
+      .map_err(|error| error.to_string())?;
+    *slot = Some(guard);
+  } else if !enabled {
+    *slot = None;
+  }
+  state.background_enabled.store(enabled, Ordering::SeqCst);
+  Ok(())
 }
 
 /// 一次连不上，以及给用户看的那一句。
@@ -829,8 +912,8 @@ fn connect_once(app: &AppHandle) -> Result<u16, Denial> {
  *
  * ## 为什么必须有这一步
  *
- * 壳退出时后台服务是**故意活下来的**（关掉应用之后定时任务要接着跑，见
- * {@link shutdown}）。而 `connect_once` 此前只问一句"够不够得着"，够得着就复用——
+ * 曾有一版让壳退出后后台服务继续存活，而 `connect_once` 只问一句"够不够得着"，
+ * 够得着就复用——
  * **不管那是哪一版**。用户换了新包之后，新界面连的仍是旧后台服务，两边的协议、
  * 帧形态、内存里那些会话全是上一版的，而界面上一个字都不说。用户原话：
  * 「退出应用后台进程还在，导致我想启动新的绿色免安装包都无法启动对应最新的
@@ -1057,12 +1140,12 @@ fn inject_port(app: &AppHandle, port: u16) {
 /**
  * 壳收场：**丢掉会话凭证，并把自己拉起来的那个后台服务停掉。**
  *
- * ## 为什么关窗就要停它
+ * ## 为什么明确退出就要停它
  *
  * 上一轮这里对后台服务什么都不做，配的是"关掉应用之后定时任务继续跑"那条产品决定。
  * 那条决定连同另外两处设计（宿主自认是根、关停行没有对端）合起来的后果是：**没有
  * 任何普通用户够得着的动作能停掉后台服务**——新版本发布后旧桌面端卸不掉、清不干净，
- * 旧进程占着可执行文件与单实例端口。产品决定已改成"应用不在跑就不执行定时任务"。
+ * 旧进程占着可执行文件与单实例端口。现在后台运行保留壳本身，明确退出仍能走到这里。
  *
  * ## 只停自己拉起来的那一个
  *
@@ -1135,6 +1218,49 @@ fn rescue_main_window(app: &AppHandle, min_visible: (i32, i32)) {
   }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum CloseBehavior {
+  Hide,
+  Exit,
+}
+
+fn close_behavior(background_enabled: bool) -> CloseBehavior {
+  if background_enabled {
+    CloseBehavior::Hide
+  } else {
+    CloseBehavior::Exit
+  }
+}
+
+fn show_main_window(app: &AppHandle) {
+  if let Some(window) = app.get_webview_window("main") {
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+  }
+}
+
+fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
+  let open = MenuItem::with_id(app, "open", "打开象外", true, None::<&str>)?;
+  let quit = MenuItem::with_id(app, "quit", "退出象外", true, None::<&str>)?;
+  let menu = Menu::with_items(app, &[&open, &quit])?;
+  let mut tray = TrayIconBuilder::with_id("main").menu(&menu).tooltip("象外");
+  if let Some(icon) = app.default_window_icon() {
+    tray = tray.icon(icon.clone());
+  }
+  tray
+    .on_menu_event(|app, event| match event.id().as_ref() {
+      "open" => show_main_window(app),
+      "quit" => {
+        shutdown_from(app);
+        app.exit(0);
+      }
+      _ => {}
+    })
+    .build(app)?;
+  Ok(())
+}
+
 pub fn run() {
   tauri::Builder::default()
     /*
@@ -1154,6 +1280,10 @@ pub fn run() {
       }
     }))
     .plugin(tauri_plugin_dialog::init())
+    .plugin(tauri_plugin_autostart::init(
+      MacosLauncher::LaunchAgent,
+      Some(vec!["--background"]),
+    ))
     // 窗口在后台时把「等你批准」「任务完成」这类事告诉用户；策略在界面那一侧。
     .plugin(tauri_plugin_notification::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
@@ -1184,7 +1314,11 @@ pub fn run() {
       pick_upload_files,
       check_update,
       mint_ticket,
-      open_external
+      open_external,
+      desktop_system_state,
+      set_autostart,
+      set_keep_awake,
+      request_notification_permission
     ])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
@@ -1208,6 +1342,7 @@ pub fn run() {
        * 异步运行时的线程。
        */
       reconnect(&handle);
+      install_tray(app)?;
       /*
        * **上次关掉时窗口在屏幕外，这次就得先把它拉回来。**
        *
@@ -1215,6 +1350,11 @@ pub fn run() {
        * 屏幕之外再关掉——下次起来时那三颗自绘窗控就在可视区之外，够不着。
        */
       rescue_main_window(&handle, window_rescue::STARTUP_MIN_VISIBLE);
+      if std::env::args().any(|arg| arg == "--background") {
+        if let Some(window) = app.get_webview_window("main") {
+          let _ = window.hide();
+        }
+      }
       Ok(())
     })
     .on_window_event(|window, event| {
@@ -1222,30 +1362,43 @@ pub fn run() {
         /*
          * **只在完全看不见时才管**（阈值就是这么定的）：用户自己把窗口拖到只剩一条边
          * 是他的自由，拖动途中把他弹回来只会让人以为窗口坏了。这一档接的是显示器
-         * 拓扑变化——那时系统把窗口留在一片不存在的区域里。
          */
         rescue_main_window(window.app_handle(), window_rescue::MOVED_MIN_VISIBLE);
       }
-      if matches!(event, WindowEvent::CloseRequested { .. }) {
+      if let WindowEvent::CloseRequested { api, .. } = event {
         /*
-         * **关窗口就是退出**（这是个单窗口客户端）。
+         * 未开启后台运行时，关窗口就是退出；开启后只隐藏。
          *
          * macOS 默认不是这样：窗口销毁而进程留着，用户从 Dock 再点一次会**激活这个
          * 已经空掉的进程**而不是起一个新的，界面上就是一句「未连接」，且怎么点都不会好。
          *
-         * **这一行会把壳自己拉起来的那个后台服务一起停掉**，但停法不是从前的
-         * `kill_sidecar`（硬杀）：它发一行关停行，让对面走完整的收场。
-         * 理由与"只停自己拉起来的那一个"这条判据写在 {@link shutdown} 上。
+         * 隐藏时壳与宿主都继续活着；退出时给宿主发一行关停指令，让对面完整收场。
+         * 两条路的判据由 `background_enabled` 明确记录。
          */
-        shutdown_from(window.app_handle());
-        window.app_handle().exit(0);
+        let background_enabled = window
+          .app_handle()
+          .try_state::<Daemon>()
+          .is_some_and(|state| state.background_enabled.load(Ordering::SeqCst));
+        match close_behavior(background_enabled) {
+          CloseBehavior::Hide => {
+            api.prevent_close();
+            let _ = window.hide();
+          }
+          CloseBehavior::Exit => {
+            shutdown_from(window.app_handle());
+            window.app_handle().exit(0);
+          }
+        }
       }
     })
     .build(tauri::generate_context!())
     .expect("error while building topos-desktop")
     .run(|app, event| {
-      if matches!(event, RunEvent::Exit) {
-        shutdown_from(app);
+      match event {
+        RunEvent::Exit => shutdown_from(app),
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => show_main_window(app),
+        _ => {}
       }
     });
 }
@@ -1268,6 +1421,12 @@ mod tests {
     assert!(!should_rotate(0));
     assert!(!should_rotate(LOG_MAX_BYTES - 1));
     assert!(should_rotate(LOG_MAX_BYTES));
+  }
+
+  #[test]
+  fn 启用后台运行后关窗隐藏_关闭时关窗退出() {
+    assert_eq!(close_behavior(true), CloseBehavior::Hide);
+    assert_eq!(close_behavior(false), CloseBehavior::Exit);
   }
 
   /**

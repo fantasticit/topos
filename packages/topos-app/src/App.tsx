@@ -43,6 +43,7 @@ import {
   loadWorkspaceScope,
   interruptTurn,
   rememberComposerSendShortcut,
+  rememberDesktopPreference,
   rememberName,
 } from './host-commands.js';
 import { AgentAvatarProvider } from './AgentAvatar.js';
@@ -73,6 +74,7 @@ import { useTeamBoardRefresh } from './use-team-board.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import { usePointerModality } from './use-pointer-modality.js';
 import { useHistoryRuns } from './use-history-durations.js';
+import { canControlDesktopSystem, setKeepAwake } from './desktop-system.js';
 
 function composerShortcutSaverOf(
   bridge: HostBridge | undefined,
@@ -83,6 +85,30 @@ function composerShortcutSaverOf(
   }
   return (shortcut) => {
     void rememberComposerSendShortcut(bridge, shortcut).catch(reportTo(dispatch));
+  };
+}
+
+function desktopPreferencePortsOf(
+  bridge: HostBridge | undefined,
+  dispatch: (action: LiveAction) => void,
+): {
+  readonly onSaveKeepAwake?: (enabled: boolean) => Promise<void>;
+  readonly onSaveClientNotifications?: (enabled: boolean) => Promise<void>;
+} {
+  if (bridge === undefined) {
+    return {};
+  }
+  const save = (kind: 'background' | 'client-notifications') => async (enabled: boolean) => {
+    await rememberDesktopPreference(bridge, kind, enabled);
+    dispatch(
+      kind === 'background'
+        ? { type: 'hydrate', keepAwake: enabled }
+        : { type: 'hydrate', clientNotifications: enabled },
+    );
+  };
+  return {
+    onSaveKeepAwake: save('background'),
+    onSaveClientNotifications: save('client-notifications'),
   };
 }
 
@@ -193,6 +219,7 @@ export function App(props: AppProps) {
    */
   useSessionLibrary(bridge, state.currentSessionId, dispatchLive);
   const composerShortcutSaver = composerShortcutSaverOf(bridge, dispatchLive);
+  const desktopPreferences = desktopPreferencePortsOf(bridge, dispatchLive);
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
   /*
    * 外观存不下去时**说出来**。走已有的 `SubmitError` 出口，不新造一处提示。
@@ -243,7 +270,13 @@ export function App(props: AppProps) {
    * 切走了——他不知道，运行就停在那儿。什么时候该弹在 `notify-policy.ts`，
    * 怎么发在 `notify.ts`；这里只负责让它看得见会话状态。
    */
-  useSessionNotifications(sessions);
+  useSessionNotifications(sessions, live.clientNotifications);
+  useEffect(() => {
+    if (!live.bootstrapped || !canControlDesktopSystem(window)) {
+      return;
+    }
+    void setKeepAwake(window, live.keepAwake).catch(reportTo(dispatchLive));
+  }, [live.bootstrapped, live.keepAwake]);
   const current = sessions.find((session) => session.sessionId === state.currentSessionId);
   /*
    * **这一份要记住，不能每次渲染现造。**
@@ -497,6 +530,8 @@ export function App(props: AppProps) {
           dispatch={dispatch}
           assets={assets}
           userName={live.userName}
+          keepAwake={live.keepAwake}
+          clientNotifications={live.clientNotifications}
           transcript={transcript ?? emptyTranscript()}
           historicalDurations={historicalRuns.map((run) => run.durationMs)}
           historicalFinishedAts={historicalRuns.map((run) => run.finishedAt)}
@@ -616,6 +651,7 @@ export function App(props: AppProps) {
               void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
             }
           }}
+          {...desktopPreferences}
           onSaveComposerSendShortcut={composerShortcutSaver}
           {...contextUsage}
           {...subagentLogPortOf(bridge, state.workspaceId, state.currentSessionId)}
