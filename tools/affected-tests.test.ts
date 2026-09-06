@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import {
+  lockfileWorkspaceFiles,
   affectedWorkspaceNames,
   changedFilesForPush,
   duplicatedCoverageFiles,
@@ -1700,4 +1701,176 @@ describe('登记表不许有重复键', () => {
 
     expect(scope.duplicatedTargetKeys).toBeTypeOf('function');
   });
+});
+
+describe('锁文件新增依赖的回归范围', () => {
+  test('只给界面新增依赖时不把无关包带入全量回归', () => {
+    const before = JSON.stringify({
+      lockfileVersion: '9.0',
+      settings: { autoInstallPeers: true },
+      importers: { '.': {}, 'packages/topos-app': {}, 'packages/topos-core': {} },
+      packages: {},
+      snapshots: {},
+    });
+    const after = JSON.stringify({
+      ...JSON.parse(before),
+      importers: {
+        ...JSON.parse(before).importers,
+        'packages/topos-app': {
+          devDependencies: { playwright: { specifier: '1.62.1', version: '1.62.1' } },
+        },
+      },
+      packages: { 'playwright@1.62.1': { resolution: { integrity: 'sha512-local' } } },
+      snapshots: { 'playwright@1.62.1': {} },
+    });
+    const files = lockfileWorkspaceFiles(before, after, repositoryWorkspaces());
+    expect(files).toEqual(['packages/topos-app/package.json']);
+    expect(affectedWorkspaceNames(files!, repositoryWorkspaces())).toEqual(['@topos/app']);
+  });
+});
+
+function dependencyLock() {
+  return {
+    lockfileVersion: '9.0',
+    settings: { autoInstallPeers: true },
+    importers: { '.': {}, 'packages/topos-app': {}, 'packages/topos-core': {} },
+    packages: { 'shared@1.0.0': { resolution: { integrity: 'sha512-before' } } },
+    snapshots: { 'shared@1.0.0': {} },
+  };
+}
+
+describe('锁文件范围的保守回退', () => {
+  test.each([
+    { packages: { 'shared@1.0.0': { resolution: { integrity: 'sha512-after' } } } },
+    { snapshots: { 'shared@1.0.0': { dependencies: { nested: '2.0.0' } } } },
+    { packages: {} },
+    { snapshots: {} },
+    { settings: { autoInstallPeers: false } },
+    { lockfileVersion: '10.0' },
+    { importers: { '.': { dependencies: { shared: '1.0.0' } } } },
+    { importers: { ...dependencyLock().importers, 'unknown/package': {} } },
+    { importers: { '.': {}, 'packages/topos-core': {} } },
+    {
+      importers: dependencyLock().importers,
+      snapshots: { ...dependencyLock().snapshots, 'orphan@1.0.0': {} },
+    },
+  ])('共享记录或无法归属的变更保留全仓回归：%j', (change) => {
+    const before = dependencyLock();
+    const changedImporter = {
+      ...before.importers,
+      'packages/topos-app': { dependencies: { shared: '1.0.0' } },
+    };
+    expect(
+      lockfileWorkspaceFiles(
+        JSON.stringify(before),
+        JSON.stringify({ ...before, importers: changedImporter, ...change }),
+        repositoryWorkspaces(),
+      ),
+    ).toBeNull();
+  });
+
+  test.each([null, '', 'invalid: [', 'lockfileVersion: 9.0', '[]'])(
+    '缺失或无效锁文件不缩小范围：%s',
+    (invalid) => {
+      const valid = JSON.stringify(dependencyLock());
+      expect(lockfileWorkspaceFiles(invalid, valid, repositoryWorkspaces())).toBeNull();
+      expect(lockfileWorkspaceFiles(valid, invalid, repositoryWorkspaces())).toBeNull();
+    },
+  );
+
+  test('只改排版无需把任何包算作依赖变化', () => {
+    const before = dependencyLock();
+    expect(
+      lockfileWorkspaceFiles(
+        JSON.stringify(before),
+        JSON.stringify(before, null, 2),
+        repositoryWorkspaces(),
+      ),
+    ).toEqual([]);
+  });
+
+  test('核心依赖新增仍带入运行时下游', () => {
+    const before = dependencyLock();
+    const after = {
+      ...before,
+      importers: {
+        ...before.importers,
+        'packages/topos-core': {
+          dependencies: { shared: { specifier: '1.0.0', version: '1.0.0' } },
+        },
+      },
+    };
+    const files = lockfileWorkspaceFiles(
+      JSON.stringify(before),
+      JSON.stringify(after),
+      repositoryWorkspaces(),
+    );
+    expect(files).toEqual(['packages/topos-core/package.json']);
+    expect(affectedWorkspaceNames(files!, repositoryWorkspaces())).toEqual(
+      expect.arrayContaining(['@topos/core', '@topos/host', '@topos/cli', 'topos-desktop']),
+    );
+  });
+
+  test.each(['app', 'desktop'])(
+    '真实推送流程读取两个提交的锁文件并执行所属包计划：%s',
+    (target) => {
+      const directory = mkdtempSync(path.join(tmpdir(), 'topos-lock-push-'));
+      try {
+        runGit(directory, 'init', '--quiet', '--initial-branch=main');
+        runGit(directory, 'config', 'user.name', 'Topos Test');
+        runGit(directory, 'config', 'user.email', 'tester@localhost');
+        writeFileSync(
+          path.join(directory, 'package.json'),
+          JSON.stringify({ name: 'root', private: true }),
+        );
+        writeFileSync(path.join(directory, 'pnpm-workspace.yaml'), "packages: ['packages/*']\n");
+        for (const name of ['app', 'core', 'desktop']) {
+          mkdirSync(path.join(directory, `packages/topos-${name}`), { recursive: true });
+          writeFileSync(
+            path.join(directory, `packages/topos-${name}/package.json`),
+            JSON.stringify({
+              name: name === 'desktop' ? 'topos-desktop' : `@topos/${name}`,
+              scripts: {
+                test: 'vitest run',
+                'test:coverage': 'vitest run --coverage',
+                'test:portable': 'vitest run test/package-portable.test.ts',
+              },
+            }),
+          );
+        }
+        const before = dependencyLock();
+        writeFileSync(path.join(directory, 'pnpm-lock.yaml'), JSON.stringify(before));
+        runGit(directory, 'add', '.');
+        runGit(directory, 'commit', '--quiet', '-m', '初始依赖');
+        const base = runGit(directory, 'rev-parse', 'HEAD');
+        const after = {
+          ...before,
+          importers: {
+            ...before.importers,
+            [`packages/topos-${target}`]: {
+              devDependencies: { shared: { specifier: '1.0.0', version: '1.0.0' } },
+            },
+          },
+        };
+        writeFileSync(path.join(directory, 'pnpm-lock.yaml'), JSON.stringify(after));
+        runGit(directory, 'add', '.');
+        runGit(directory, 'commit', '--quiet', '-m', '界面新增依赖');
+        const head = runGit(directory, 'rev-parse', 'HEAD');
+        const executed: unknown[] = [];
+        const result = runAffectedTestsForPush(
+          `refs/heads/main ${head} refs/heads/main ${base}\n`,
+          directory,
+          'origin',
+          (plan) => executed.push(plan),
+          () => undefined,
+        );
+        expect(result.files).toEqual(['pnpm-lock.yaml']);
+        const expectedPackage = target === 'desktop' ? 'topos-desktop' : '@topos/app';
+        expect(result.affected).toEqual([expectedPackage]);
+        expect(executed).toEqual([{ script: 'test:coverage', packages: [expectedPackage] }]);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+  );
 });
