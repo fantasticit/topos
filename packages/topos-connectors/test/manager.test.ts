@@ -220,3 +220,57 @@ it('提供方插件已停用时仍能暂停接收', async () => {
 
   expect((await store.read()).connections[0]?.receive).toBe(false);
 });
+
+/**
+ * **授权已失效的连接不许重试投递。**
+ *
+ * 序列：投递因令牌失效停在 `uncertain`，连接标成 `auth-required`。用户不先重新授权
+ * 就点"核对后重新发送"——`retry` 从前只看 `send`，于是放行：引擎从未前进的
+ * `acceptedParts` 重发该分片，适配器内部把文字重发一遍（**对方会话里第二条重复消息**），
+ * 紧接着又拿到令牌失效，回到 `uncertain`。用户既制造了重复、又没发成功。
+ */
+it('连接需要重新授权时拒绝重试投递，并说清下一步', async () => {
+  const files = new Map<string, string>();
+  const store = createConnectorStore(
+    {
+      read: async (key) => files.get(key) ?? null,
+      write: async (key, text) => {
+        files.set(key, text);
+      },
+    },
+    'u1',
+  );
+  await store.update((state) => {
+    state.connections.push({
+      id: 'c1',
+      provider: 'test',
+      name: '测试',
+      revision: 1,
+      workspaceId: 'w1',
+      receive: true,
+      send: true,
+      allowedSenders: ['u1'],
+      allowedGroups: [],
+      sandboxMode: 'read-only',
+      health: 'auth-required',
+    });
+    state.deliveries.push({
+      id: 'd1',
+      connectionId: 'c1',
+      bindingId: 'b1',
+      text: '结果',
+      createdAt: 1,
+      parts: ['结果'],
+      acceptedParts: 0,
+      attempts: 1,
+      nextAttemptAt: 0,
+      state: 'uncertain',
+    });
+  });
+  const adapter = { definition: { id: 'test' }, textLimit: 2048 } as unknown as ConnectorAdapter;
+  const manager = new ConnectorManager(new ConnectorEngine(store, [adapter], vi.fn()));
+
+  await expect(manager.retry('d1', true)).rejects.toThrow();
+
+  expect((await store.read()).deliveries[0]?.state).toBe('uncertain');
+});

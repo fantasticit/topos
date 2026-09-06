@@ -281,7 +281,19 @@ export class ConnectorManager {
       }
       const connection = state.connections.find((item) => item.id === one.connectionId);
       if (connection?.send !== true) {
-        throw new Error('请先恢复此连接的发送能力。');
+        // 指路指到界面上真有的那个控件名（连接详情面板里的「发送消息」开关）。
+        throw new Error(
+          '此连接已停止发送，消息未重新发送。请先在连接详情中打开「发送消息」，然后重试。',
+        );
+      }
+      if (connection.health === 'auth-required') {
+        /*
+         * 授权失效期间重试必然再次失败，而**已经发出去的那一部分收不回来**：
+         * 引擎会从未前进的 `acceptedParts` 重发整片，对方会看到第二条重复消息。
+         */
+        throw new Error(
+          '连接授权已失效，消息未重新发送。此时重试只会把已经发出的内容再发一遍。请先在连接详情中选择「重新授权与配置」完成授权，然后重试。',
+        );
       }
       one.state = 'pending';
       one.attempts = 0;
