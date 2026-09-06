@@ -7,33 +7,7 @@
   min-height: 100%;
   flex-direction: column;
   gap: 14px;
-}
-
-.pluginIntro {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-}
-
-.pluginIntro strong {
-  font-size: var(--fs-sm);
-  font-weight: 650;
-}
-
-.pluginIntro p {
-  margin: 4px 0 0;
-  color: hsl(var(--foreground) / 0.56);
-  font-size: var(--fs-xs);
-}
-
-.pluginCount {
-  flex: none;
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  background: hsl(var(--muted));
-  color: hsl(var(--foreground) / 0.58);
-  font-size: var(--fs-xs);
+  margin-top: -12px;
 }
 
 .pluginTabs {
@@ -294,15 +268,6 @@
 }
 
 @media (max-width: 860px) {
-  .pluginIntro {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .pluginCount {
-    align-self: flex-start;
-  }
-
   .tools {
     align-items: stretch;
     flex-wrap: wrap;

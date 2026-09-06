@@ -210,6 +210,7 @@ const MAX_INTERVAL_EVERY = 100_000;
  * 全是标量。三种触发形态共用 `hour` / `minute`：切页签时用户已经填的时刻不该丢。
  */
 export interface AutomationDraft {
+  readonly deliveryTarget?: string | undefined;
   readonly name: string;
   /** 工作区可选。**空串即不绑定**，与"点名了一个不存在的工作区"是两回事。 */
   readonly workspaceId: string;
@@ -251,6 +252,7 @@ export function emptyAutomationDraft(timeZone: string): AutomationDraft {
     workspaceId: '',
     prompt: '',
     modelProfileId: '',
+    deliveryTarget: '',
     summon: null,
     // 缺省取最窄的一档，与 `readApprovedMode` 的 `undefined → 'read-only'` 同一个决定。
     approvedMode: 'read-only',
@@ -523,6 +525,7 @@ export function automationTaskOf(
     },
     trigger: triggerOf(draft, nowEpochMs),
     ...(modelProfileId === '' ? {} : { modelProfileId }),
+    ...((draft.deliveryTarget ?? '') === '' ? {} : { deliveryTarget: draft.deliveryTarget }),
     ...(draft.summon === null ? {} : { summon: draft.summon }),
   };
 }
@@ -541,6 +544,7 @@ export function automationDraftOf(task: AutomationTaskFields): AutomationDraft {
     workspaceId: task.workspaceId ?? '',
     prompt: task.prompt,
     modelProfileId: task.modelProfileId ?? '',
+    deliveryTarget: task.deliveryTarget ?? '',
     summon: task.summon ?? null,
     approvedMode: task.approvedMode,
     graceSeconds: String(task.graceSeconds),

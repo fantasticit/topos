@@ -35,6 +35,8 @@ export const INVOKE_ALLOWLIST = [
   'set_background_enabled',
   'set_keep_awake',
   'request_notification_permission',
+  'set_window_shortcut',
+  'toggle_fullscreen',
 ] as const;
 
 export const PACKAGES = ['macos-arm64', 'macos-x64', 'windows-x64', 'linux-x64'] as const;

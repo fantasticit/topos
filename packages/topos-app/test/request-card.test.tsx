@@ -72,6 +72,22 @@ describe('提问卡片答完之后', () => {
     expect(card?.querySelector('[data-request-answer]')).toBeNull();
   });
 
+  it('连接器会话的未决提问在转录里照常摆出来——桌面端是它的兜底作答通道', () => {
+    render(
+      <TranscriptPane
+        transcript={applyFrame(emptyTranscript(), inputFrame('q1'))}
+        session={{
+          sessionId: 'connector-binding-1',
+          workspaceId: 'w',
+          phase: 'needs-input',
+          pendingRequests: [{ id: 'q1', request: inputFrame('q1').request }],
+        }}
+      />,
+    );
+
+    expect(document.querySelector('[data-request="q1"]')).not.toBeNull();
+  });
+
   it('答完之后显示用户选了什么，且不再有可点的选项', () => {
     const card = renderInput({
       pendingRequests: [],

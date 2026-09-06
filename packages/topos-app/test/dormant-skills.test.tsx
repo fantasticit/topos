@@ -75,16 +75,19 @@ function machine(
   return host;
 }
 
-function openConnectors(host: ReturnType<typeof machine>) {
+function openExpertSkills(host: ReturnType<typeof machine>) {
   return render(
-    <App bridge={host} initial={{ ...initialState(), route: 'connectors', workspaceId: 'w1' }} />,
+    <App
+      bridge={host}
+      initial={{ ...initialState(), route: 'expert-skills', workspaceId: 'w1' }}
+    />,
   );
 }
 
 describe('技能页上那句「另有 N 个」', () => {
   it('打开技能页时真的问了宿主一次，并把它报的那个数摆出来', async () => {
     const host = machine(['ui-designer/figma', 'ui-designer/handoff']);
-    openConnectors(host);
+    openExpertSkills(host);
 
     await waitFor(() => {
       expect(document.querySelector('[data-dormant-skills]')).not.toBeNull();
@@ -101,7 +104,7 @@ describe('技能页上那句「另有 N 个」', () => {
    */
   it('一个自带技能都没有时那一句不出现', async () => {
     const host = machine([]);
-    openConnectors(host);
+    openExpertSkills(host);
 
     await waitFor(() => {
       expect(host.calls.some((call) => call.method === 'skill.dormant')).toBe(true);
@@ -116,7 +119,7 @@ describe('技能页上那句「另有 N 个」', () => {
   it('点那一句上的跳转，落到「专家」那一档', async () => {
     const user = userEvent.setup();
     const host = machine(['ui-designer/figma']);
-    openConnectors(host);
+    openExpertSkills(host);
 
     await waitFor(() => {
       expect(document.querySelector('[data-dormant-skills-open]')).not.toBeNull();
@@ -136,7 +139,7 @@ describe('技能页上那句「另有 N 个」', () => {
     const user = userEvent.setup();
     const team = { ...DESIGNER, kind: 'team', id: 'software-company', members: [] };
     const host = machine(['software-company/xlsx'], { experts: [], teams: [team] });
-    openConnectors(host);
+    openExpertSkills(host);
 
     await waitFor(() => {
       expect(document.querySelector('[data-dormant-skills-open]')).not.toBeNull();

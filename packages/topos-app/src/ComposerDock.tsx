@@ -126,6 +126,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         // 召唤一位专家时带进来的那句开场白（目录页那条通栏 / 「试试这样问我」）。
         pendingPrompt={state.pendingPrompt}
         composerSendShortcut={state.composerSendShortcut}
+        stopShortcut={state.appShortcuts.stopGeneration}
         onComposerSendShortcutChange={(shortcut) => {
           props.dispatch({ type: 'composer-send-shortcut', shortcut });
           props.onSaveComposerSendShortcut?.(shortcut);
@@ -191,8 +192,15 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
               })
         }
         {...(() => {
-          // `exactOptionalPropertyTypes` 下可选属性不收显式 `undefined`：
-          // 没有待答请求时**不传这个键**，而不是传一个 undefined。
+          /*
+           * `exactOptionalPropertyTypes` 下可选属性不收显式 `undefined`：
+           * 没有待答请求时**不传这个键**，而不是传一个 undefined。
+           *
+           * **连接器会话不再例外**。提问的主通道确实是原来的外部消息会话，但外部那条
+           * 会断（收件端缺回复上下文时适配器直接抛 `waiting-user`，问题根本没送出去），
+           * 而 `awaitConnectorRun` 没有超时——两条通道都关上，这一轮就永久挂着。
+           * 两条都开不会让人答两遍：`answerRequest` 只认第一次。
+           */
           const pending = headRequest(props.current?.pendingRequests ?? []);
           return pending === undefined ? {} : { pending };
         })()}

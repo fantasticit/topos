@@ -14,6 +14,7 @@ import {
   normalized,
   ownerOf,
   repositoryTargetedTestsForFile,
+  requiresEveryWorkspace,
   SOURCE_AUDIT_TESTS,
   targetedTestsForFile,
 } from './affected-test-scope.mjs';
@@ -28,10 +29,12 @@ import {
 } from './affected-push-git.mjs';
 import { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 import { withBrowserTestPlans } from './browser-test-plan.mjs';
+import { scopeFilesForPush } from './affected-lockfile.mjs';
+
+export { lockfileWorkspaceFiles } from './affected-lockfile.mjs';
 
 export { nativeWindowsTestPlansForChanges } from './native-windows-test-plan.mjs';
 
-const FULL_SUITE_FILES = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
 const NON_TEST_WORKSPACE_DEV_DEPENDENCIES = new Set(['eslint-plugin-topos']);
 const DESKTOP_MANIFEST = 'packages/topos-desktop/package.json';
 const PORTABLE_DESKTOP_FILES = new Set([
@@ -57,18 +60,6 @@ export {
   pushContextProblem,
   withoutGitRepositoryEnvironment,
 };
-
-function requiresFullSuite(file) {
-  return FULL_SUITE_FILES.has(file);
-}
-
-/** 依赖图本身变了：无从推断影响面，所有工作区一律完整回归。 */
-function requiresEveryWorkspace(paths, workspaces) {
-  return paths.some(
-    (file) =>
-      requiresFullSuite(file) || (file.endsWith('/package.json') && !ownerOf(file, workspaces)),
-  );
-}
 
 function reverseDependentsOf(seedNames, workspaces) {
   const affected = new Set(seedNames);
@@ -538,19 +529,22 @@ export function runAffectedTestsForPush(
   validatePushContext(updates, repoRoot);
   const files = changedFilesForPush(updates, repoRoot, remoteName);
   const workspaces = loadWorkspacePackages(repoRoot);
-  const affected = affectedWorkspaceNames(files, workspaces);
-  const portableManifestOnly = portableManifestOnlyForPush(files, updates, repoRoot, remoteName);
+  const scopeFiles = scopeFilesForPush(files, updates, repoRoot, remoteName, workspaces);
+  const affected = affectedWorkspaceNames(scopeFiles, workspaces);
+  const portableManifestOnly =
+    !files.includes('pnpm-lock.yaml') &&
+    portableManifestOnlyForPush(files, updates, repoRoot, remoteName);
   const plans =
     mode === 'native-windows'
-      ? nativeWindowsTestPlansForChanges(files, affected, workspaces)
-      : testPlansForChanges(files, affected, workspaces, portableManifestOnly);
+      ? nativeWindowsTestPlansForChanges(scopeFiles, affected, workspaces)
+      : testPlansForChanges(scopeFiles, affected, workspaces, portableManifestOnly);
   if (plans.length === 0) {
     validatePushContext(updates, repoRoot);
     write('本次推送未涉及工作区门禁，跳过测试与构建。\n');
     return { files, affected, plans };
   }
   const scopeProblem =
-    mode === 'native-windows' ? null : longCoverageScopeProblem(files, workspaces);
+    mode === 'native-windows' ? null : longCoverageScopeProblem(scopeFiles, workspaces);
   if (scopeProblem) {
     throw new Error(scopeProblem);
   }

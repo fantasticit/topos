@@ -60,7 +60,7 @@ describe('团队档列的是这个工作区登记的团队', () => {
 
     render(
       <App
-        initial={{ ...initialState(), route: 'connectors' }}
+        initial={{ ...initialState(), route: 'expert-skills' }}
         transcript={{ ...emptyTranscript(), rows: [MEMBER_ROW], lastSeq: 1 }}
       />,
     );
@@ -132,7 +132,10 @@ describe('接线：宿主给得出团章，界面才让卡片可点', () => {
     };
 
     render(
-      <App bridge={host} initial={{ ...initialState(), route: 'connectors', workspaceId: 'w1' }} />,
+      <App
+        bridge={host}
+        initial={{ ...initialState(), route: 'expert-skills', workspaceId: 'w1' }}
+      />,
     );
 
     await waitFor(() => {

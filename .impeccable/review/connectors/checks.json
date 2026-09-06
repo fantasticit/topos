@@ -1,0 +1,39 @@
+{
+  "checks": [
+    "目录渲染 6 张含示例卡片",
+    "桌面无水平溢出",
+    "隐藏布局示例后只保留 2 个服务",
+    "搜索空态可见",
+    "Escape 关闭并恢复焦点",
+    "过期状态有刷新动作",
+    "缺失工作区不能保存",
+    "首次管理无演示投递记录",
+    "模拟闭环产生一条记录",
+    "受限状态显示恢复说明",
+    "进入配置后凭据不留在 DOM",
+    "企业微信缺少允许成员不能保存",
+    "不确定投递需确认重试",
+    "删除后实例计数减一",
+    "暗色 token 生效",
+    "窄屏无水平溢出",
+    "窄屏弹窗位于视口内",
+    "自定义指向目的页而非另存配置",
+    "200%等效视口内操作栏可见",
+    "无浏览器脚本错误",
+    "无外部服务请求"
+  ],
+  "errors": [],
+  "external": [],
+  "screenshots": [
+    "desktop-authorization.png",
+    "desktop-catalog.png",
+    "desktop-dark-recovery.png",
+    "desktop-dark.png",
+    "desktop-detail.png",
+    "desktop-recovery.png",
+    "desktop-wecom.png",
+    "narrow-authorization.png",
+    "narrow-dark.png",
+    "zoom-equivalent-detail.png"
+  ]
+}

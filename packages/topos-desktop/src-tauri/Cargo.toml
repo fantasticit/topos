@@ -31,6 +31,7 @@ tauri-plugin-dialog = "2"
 # 用户看到的是"点了没反应"，原来那个窗口仍旧缩在任务栏里。
 tauri-plugin-single-instance = "2"
 tauri-plugin-notification = "2"
+tauri-plugin-global-shortcut = "2"
 # 把链接交给系统默认处理器。**页面拿不到它的权限**（capabilities 里没有 `opener:`）
 # ——只有壳自己的 `open_external` 命令用得上，而那条命令先过协议白名单。
 tauri-plugin-opener = "2"

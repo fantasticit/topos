@@ -17,6 +17,10 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
      */
     alias: {
+      '@topos/plugin-connectors': path.resolve(__dirname, '../topos-connectors/src/index.ts'),
+      '@topos/connector-weixin': path.resolve(__dirname, '../topos-connector-weixin/src/index.ts'),
+      '@topos/connector-wecom': path.resolve(__dirname, '../topos-connector-wecom/src/index.ts'),
+
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       /*
        * 守卫**刻意不从根入口 `.` 转出**，理由与折叠器那条一字不差：`src/index.ts`

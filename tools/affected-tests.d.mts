@@ -92,3 +92,9 @@ export function duplicatedCoverageFiles(entries: readonly string[]): string[];
 export function duplicatedTargetKeys(
   entries: readonly (readonly [string, readonly string[]])[],
 ): string[];
+
+export function lockfileWorkspaceFiles(
+  before: string | null,
+  after: string | null,
+  workspaces: readonly WorkspacePackage[],
+): string[] | null;

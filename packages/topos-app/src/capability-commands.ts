@@ -34,6 +34,7 @@ const LABELS: Readonly<Record<string, string>> = {
   'image-generation': '图像生成',
   wiki: '知识库',
   mcp: 'MCP',
+  connectors: '连接器',
   automation: '定时任务',
 };
 

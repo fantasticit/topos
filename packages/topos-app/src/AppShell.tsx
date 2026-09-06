@@ -1,4 +1,4 @@
-import { Button, Layout } from 'antd';
+import { Button, Layout, message } from 'antd';
 import { useEffect, useState } from 'react';
 
 import { ActiveDock } from './ActiveDock.js';
@@ -31,11 +31,14 @@ import type { AppState } from './app-state.js';
 import type { ShellProps } from './app-shell-props.js';
 import { listedSkills } from './app-state.js';
 import { MAIN_ROUTES } from './nav.js';
+import { latestArtifactOf } from './session-artifacts.js';
 import { settingsPanelPropsOf } from './settings-panel.js';
 import type { AutomationPort } from './use-automation.js';
 import { cx } from './cx.js';
 import styles from './app-shell.module.css';
-import { shortcutMatches } from './app-shortcuts.js';
+import { runInFlight } from './run-phase.js';
+import { useAppShortcuts } from './use-app-shortcuts.js';
+import { ConversationSearch } from './ConversationSearch.js';
 import type { ArtifactExplanation } from './library-explain.js';
 import type { LibraryRow } from './live-state.js';
 import { useCompactViewport } from './use-compact-viewport.js';
@@ -51,6 +54,7 @@ import { useCompactViewport } from './use-compact-viewport.js';
 function automationEditorContextOf(props: ShellProps): AutomationEditorContext {
   return {
     workspaces: props.workspaces,
+    connectors: props.connectors,
     models: props.models,
     /*
      * **只递技能，专家过滤掉。**
@@ -71,7 +75,7 @@ function automationEditorContextOf(props: ShellProps): AutomationEditorContext {
       props.dispatch({ type: 'open-settings' });
     },
     onManageSkills: () => {
-      props.dispatch({ type: 'route', route: 'connectors' });
+      props.dispatch({ type: 'route', route: 'expert-skills' });
     },
   };
 }
@@ -126,32 +130,42 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
       (value) => setTranscriptExplanation(value === null ? null : { sessionId, value }),
     );
   };
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || event.isComposing) {
-        return;
-      }
-      if (shortcutMatches(state.appShortcuts.toggleSidebar, event)) {
-        event.preventDefault();
-        if (compactViewport) {
-          setCompactSidebarOpen((open) => !open);
-          return;
-        }
+  const [searchOpen, setSearchOpen] = useState(false);
+  useAppShortcuts({
+    state,
+    dispatch,
+    onNew: () => {
+      setCompactSidebarOpen(false);
+      onNew();
+    },
+    toggleSidebar: () => {
+      if (compactViewport) {
+        setCompactSidebarOpen((open) => !open);
+      } else {
         dispatch({ type: 'sidebar', collapsed: !state.sidebarCollapsed });
+      }
+    },
+    onFind: () => {
+      if (state.route === 'transcript') {
+        setSearchOpen(true);
+      }
+    },
+    onArtifacts: () => {
+      if (visiblePreview !== null) {
+        setTranscriptPreview(null);
         return;
       }
-      if (shortcutMatches(state.appShortcuts.newTask, event)) {
-        event.preventDefault();
-        setCompactSidebarOpen(false);
-        onNew();
-        dispatch({ type: 'route', route: 'launchpad' });
+      const artifact = latestArtifactOf(props.library, state.currentSessionId);
+      if (artifact === undefined) {
+        // 按键已经被 preventDefault 吃掉，这里不出声就等于快捷键坏了。
+        void message.info('还没有可查看的产物文件。任务生成文件后，用这个快捷键即可在此打开。');
+        return;
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [compactViewport, dispatch, onNew, state.appShortcuts, state.sidebarCollapsed]);
+      openTranscriptArtifact(artifact.id);
+    },
+    onStop: props.onStop,
+    busy: runInFlight(props.current?.phase),
+  });
   useEffect(() => {
     if (!compactViewport) {
       setCompactSidebarOpen(false);
@@ -345,8 +359,12 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                         automation={props.automation}
                         editor={automationEditorContextOf(props)}
                       />
-                      {state.route === 'connectors' || state.route === 'workflows' ? (
+                      {state.route === 'connectors' ||
+                      state.route === 'expert-skills' ||
+                      state.route === 'workflows' ? (
                         <ConnectorsPane
+                          key={state.route === 'connectors' ? 'plugins' : 'experts'}
+                          page={state.route === 'connectors' ? 'plugins' : 'experts'}
                           skills={props.skills}
                           experts={props.experts}
                           capabilities={props.capabilities}
@@ -364,6 +382,13 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                            */
                           commandRejections={props.pluginCommands.rejected}
                           {...(props.mcp === undefined ? {} : { mcp: props.mcp })}
+                          connectors={props.connectors}
+                          onConnectorDraft={(text, workspaceId) => {
+                            props.onSelectWorkspace(workspaceId);
+                            dispatch({ type: 'workspace', workspaceId });
+                            props.dispatch({ type: 'compose-prompt', text });
+                            dispatch({ type: 'route', route: 'launchpad' });
+                          }}
                           teams={props.teams}
                           {...(props.summon === undefined ? {} : { summon: props.summon })}
                           {...(props.dormantSkills === undefined
@@ -426,6 +451,9 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
           </main>
         </Layout>
       </Layout>
+      {searchOpen ? (
+        <ConversationSearch rows={props.transcript.rows} onClose={() => setSearchOpen(false)} />
+      ) : null}
       {state.overlay === 'settings' ? (
         <AppSettings {...settingsPanelPropsOf(state, dispatch, props)} />
       ) : null}

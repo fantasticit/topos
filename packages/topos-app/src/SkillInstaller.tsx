@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { Alert, Button, Checkbox, Modal } from 'antd';
+import { Alert, Button, Checkbox } from 'antd';
 import { ARCHIVE_SUFFIXES } from '@topos/core/protocol';
 import { FolderOpen, Upload } from 'lucide-react';
+import { AppModal } from './AppOverlay.js';
 
 import { readFileBase64 } from './attachments.js';
 import { pickArchivePath } from './pick-archive.js';
@@ -153,7 +154,7 @@ export function SkillInstaller(props: {
   };
 
   return (
-    <Modal
+    <AppModal
       open={props.open}
       footer={null}
       closable={false}
@@ -233,7 +234,7 @@ export function SkillInstaller(props: {
           </Button>
         </div>
       </div>
-    </Modal>
+    </AppModal>
   );
 }
 

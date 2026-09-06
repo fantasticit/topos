@@ -256,6 +256,8 @@ export type AutomationApprovedMode = (typeof AUTOMATION_APPROVED_MODES)[number];
  * 而这正是我们要的——比一个悄悄少填一格的转换函数好。
  */
 export interface AutomationTask extends ScheduledTask {
+  /** 宿主解释的不透明结果投递目标；调度器不读取凭据。 */
+  readonly deliveryTarget?: string | undefined;
   readonly name: string;
   readonly enabled: boolean;
   /** 可选的工作区指向。**不给即不绑定工作区**，由调用方决定这时候怎么办。 */

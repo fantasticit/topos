@@ -364,8 +364,13 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    经 `$unknown` 逃生舱原样接住。解码器**没有因此多出任何一条校验**——专家名是不透明
  *    字符串（次版本 9 立的，取值集合归专家模块所有），加校验等于让"次版本不同则接受"
  *    作废。新端收到不带这个字段的老帧时也不替它补齐。没有任何一端需要改变既有判定。
+ *
+ *  - **25**：`UserMessageEvent` 增补可选 `inputId`，让宿主能从会话日志判断一条外部输入
+ *    是否已经记录。连接器在进程崩溃后据此避免重复提交同一条微信消息；普通用户输入不带
+ *    这一栏。老端忽略可选字段后仍得到完整正文，新端读取老日志时也不会补造标识，因此
+ *    只抬次版本。
  */
-export const PROTOCOL_MINOR_VERSION = 24;
+export const PROTOCOL_MINOR_VERSION = 25;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  Bot,
   CalendarClock,
   Check,
   ChevronDown,
@@ -40,12 +41,14 @@ import { shortcutAriaKeys, shortcutLabel } from './app-shortcuts.js';
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
   workspaces: Folder,
   library: Library,
+  'expert-skills': Bot,
   catalog: LayoutGrid,
 };
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
   workspaces: '工作区',
   library: '资料库',
+  'expert-skills': '专家与技能',
   catalog: '插件',
 };
 
@@ -206,7 +209,7 @@ export function AppSidebar(props: {
               />
             ))}
             {/*
-             * **「定时任务」排在两个常驻去处之后。**
+             * **「定时任务」排在常驻去处之后。**
              *
              * 它与「新建任务」是两回事：那颗是"现在开始做一件事"，这一枚是"按时间
              * 自动发起的那些"。两格并列时名字必须分得开，否则用户不知道该点哪个。
@@ -225,8 +228,8 @@ export function AppSidebar(props: {
              * 在折栏状态下一个入口都没有——用户只能先把侧栏展开。折栏是为了省横向
              * 空间，不该顺带少一个功能。
              *
-             * **排在导航那两项之后**（资料库 / 插件 / 任务列表）：前两项是常驻的去处，
-             * 这一枚是折栏才出现的补位——插在最前会把两个常驻项每次都往下推一格。
+             * **排在常驻导航之后**：这一枚是折栏才出现的补位——插在最前会把常驻项
+             * 每次都往下推一格，而它们的位置应当稳定。
              *
              * 浮层里复用 `SessionRow`（不是另画一份列表）：选中态、归档钮、正在跑的
              * 那圈转都在里面，另写一份必然漂移成两个样子。
@@ -407,7 +410,10 @@ export function AppSidebar(props: {
 
 function navActive(id: PrimaryNavId, route: MainRoute): boolean {
   if (id === 'catalog') {
-    return route === 'connectors' || route === 'workflows';
+    return route === 'connectors';
+  }
+  if (id === 'expert-skills') {
+    return route === 'expert-skills' || route === 'workflows';
   }
   return routeForNav(id) === route;
 }
@@ -417,10 +423,9 @@ function navActive(id: PrimaryNavId, route: MainRoute): boolean {
  *
  * ## 为什么它不在 `PRIMARY_NAV` 里
  *
- * 那张表是**一级导航的闭集**，`app.behavior` 里有一条用例逐字钉着它是
- * `['library', 'catalog']`，立那条的裁决是"不把任务/空间/助理做成一级"。「定时任务」
- * 是它旁边的一个去处，不是它的第三项——撑开那个闭集要另走一次裁决，不该由这一轮
- * 顺手做掉。同理它的记号是 `data-nav-route` 而不是 `data-nav`：后者是那个闭集的判据，
+ * 那张表是**一级导航的闭集**，`app.behavior` 里有用例钉住它的成员；「定时任务」
+ * 是它旁边的一个运行入口，不属于资产与工作区目录。同理它的记号是 `data-nav-route`
+ * 而不是 `data-nav`：后者是那个闭集的判据，
  * 混进去会让守着闭集的用例读到一个不属于它的成员。
  *
  * 长相与 `NavButton` 一致（同一份 `nav.item`）：用户看到的是并排的三个去处，

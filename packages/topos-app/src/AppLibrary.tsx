@@ -4,13 +4,13 @@ import {
   Empty,
   Image,
   Input,
-  Modal,
   Select,
   Table,
   Typography,
   type TableColumnsType,
 } from 'antd';
 import { ExternalLink, FileSearch, Filter, Folder, Search, X } from 'lucide-react';
+import { AppModal } from './AppOverlay.js';
 
 import { humanBytes } from './human-bytes.js';
 import { foldLibraryTree, isDirectoryNode, type LibraryTreeNode } from './library-tree.js';
@@ -421,7 +421,7 @@ export async function openLibraryRow(
  */
 export function ExplainOverlay(props: { explained: ArtifactExplanation; onClose: () => void }) {
   return (
-    <Modal
+    <AppModal
       open
       centered
       footer={null}
@@ -441,7 +441,7 @@ export function ExplainOverlay(props: { explained: ArtifactExplanation; onClose:
       >
         <Typography.Paragraph>{props.explained.text}</Typography.Paragraph>
       </div>
-    </Modal>
+    </AppModal>
   );
 }
 

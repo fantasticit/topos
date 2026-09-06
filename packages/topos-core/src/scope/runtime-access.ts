@@ -122,6 +122,7 @@ const CRITICAL_DIRS: ReadonlyArray<readonly [readonly string[], string]> = [
  * 挑深了，两份保护里只剩下一份表达得出来。
  */
 const CRITICAL_FILES: ReadonlyArray<readonly [string, string]> = [
+  ['secrets.json', '这是宿主保存的服务凭据，修改会替换已授权身份。'],
   ['home.json', '这是引导文件，写着数据根在哪。写歪一个字，下次启动打开的就是另一棵树。'],
   ['config.json', '这是系统配置，里面是明文密钥。'],
   /*
@@ -154,6 +155,7 @@ const CRITICAL_FILES: ReadonlyArray<readonly [string, string]> = [
  * 加一条之前先问：这个文件里真的有明文凭证吗？答不上来就不该进这张表。
  */
 const CREDENTIAL_FILES: ReadonlyArray<readonly [readonly string[], string]> = [
+  [['secrets.json'], '宿主服务的访问令牌与授权上下文保存在这里。'],
   [['config.json'], '模型渠道、配置与渠道级明文密钥（`models.channelSecrets`）就存在这份文档里。'],
   [['config.damaged.json'], '这是上一份解析不了的系统配置的**原样存档**，里面是同一批明文密钥。'],
   [

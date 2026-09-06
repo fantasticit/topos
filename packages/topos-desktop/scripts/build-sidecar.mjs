@@ -168,15 +168,15 @@ export function requireWindowsAclPackage(triple, acl) {
  * 装不上就**当场抛**，不静默跳过：pnpm 只装本机那一份（那些包声明了 `os` / `cpu`），
  * 因此在 macOS 上打 Windows 包时它必然缺——那正是最该响的一刻。
  */
-async function stageWindowsLauncher(copy, triple) {
-  const acl = requireWindowsAclPackage(triple, optionalPackageDir(WINDOWS_ACL_PACKAGE));
+export async function stageWindowsLauncher(copy, triple, resolve = optionalPackageDir) {
+  const acl = requireWindowsAclPackage(triple, resolve(WINDOWS_ACL_PACKAGE));
   if (acl === undefined) {
     // 非 Windows 部署不需要 Windows ACL 启动器。
     return;
   }
   await copy(acl.dir, path.join('node_modules', ...WINDOWS_ACL_PACKAGE.split('/')));
 
-  const koffi = optionalPackageDir('koffi', acl.entry);
+  const koffi = resolve('koffi', acl.entry);
   if (koffi === undefined) {
     throw new Error(
       `${WINDOWS_ACL_PACKAGE} 装上了，但从它解析不到 koffi——受限令牌启动器就是靠它发 Win32 调用的。先跑 pnpm install。`,
@@ -185,7 +185,7 @@ async function stageWindowsLauncher(copy, triple) {
   await copy(koffi.dir, path.join('node_modules', 'koffi'));
 
   const nativeName = koffiNativePackage(triple);
-  const native = optionalPackageDir(nativeName, koffi.entry);
+  const native = resolve(nativeName, koffi.entry);
   if (native === undefined) {
     throw new Error(
       `目标 ${triple} 要的 ${nativeName} 不在本机：koffi 的 .node 就在这个包里，` +
@@ -240,6 +240,9 @@ export const SIDECAR_PACKAGES = Object.freeze([
   Object.freeze({ name: '@topos/core', dir: 'topos-core' }),
   Object.freeze({ name: '@topos/host', dir: 'topos-host' }),
   Object.freeze({ name: '@topos/doctor', dir: 'topos-doctor' }),
+  Object.freeze({ name: '@topos/plugin-connectors', dir: 'topos-connectors' }),
+  Object.freeze({ name: '@topos/connector-weixin', dir: 'topos-connector-weixin' }),
+  Object.freeze({ name: '@topos/connector-wecom', dir: 'topos-connector-wecom' }),
   // 随仓预制的专家与专家团：`dist` 只有一个读取函数，真东西全在 `assets/`
   // （`PACKAGE_PARTS` 已经含它）。漏铺的现象是专家清单里少了 27 个人，零报错。
   Object.freeze({ name: '@topos/experts', dir: 'topos-experts' }),

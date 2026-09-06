@@ -92,6 +92,7 @@ export function plantLedger(
       ui: [],
       prompts: [],
       commands: [],
+      connectors: [],
     },
   }));
   writeFileSync(path.join(usersDir, 'plugin-trust.json'), serializeTrustLedger(records));

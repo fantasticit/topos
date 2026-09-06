@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>连接器 · 象外设计预览</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/tokens.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="modal.css" />
+    <link rel="stylesheet" href="responsive.css" />
+  </head>
+  <body>
+    <aside class="preview-bar" aria-label="设计预览控制">
+      <span
+        ><strong>设计预览</strong><span class="preview-note">交互为演示，不连接外部服务</span></span
+      >
+      <div class="preview-actions">
+        <label for="scenario">查看状态</label>
+        <select id="scenario">
+          <option value="catalog">连接器目录</option>
+          <option value="detail">微信详情</option>
+          <option value="qr">微信扫码</option>
+          <option value="expired">二维码过期</option>
+          <option value="wecom">企业微信接入</option>
+          <option value="auth-error">凭据错误</option>
+          <option value="ready">已连接管理</option>
+          <option value="limited">回复需要恢复</option>
+          <option value="uncertain">发送结果未确认</option>
+          <option value="custom">自定义连接器</option>
+        </select>
+        <button id="theme" class="quiet">切换暗色</button>
+      </div>
+    </aside>
+    <div class="app-shell">
+      <header class="app-header">
+        <div class="brand">
+          <img
+            src="../../../../packages/topos-app/src/assets/xiangwai-white-background-mark.png"
+            alt="象外"
+          /><span>象外</span><span class="brand-divider"></span><span class="location">插件</span>
+        </div>
+        <span class="local-note">个人工作平台</span>
+      </header>
+      <main>
+        <div class="toolbar">
+          <nav aria-label="插件目录" class="tabs">
+            <button disabled title="上下文示意，当前仅预览连接器">技能</button
+            ><button disabled title="上下文示意，当前仅预览连接器">插件</button
+            ><button disabled title="上下文示意，当前仅预览连接器">MCP 服务</button
+            ><button disabled title="上下文示意，当前仅预览连接器">专家</button
+            ><button class="selected" aria-current="page">连接器</button>
+          </nav>
+          <div class="tools">
+            <label class="search"
+              ><span id="search-icon"></span
+              ><input
+                id="search"
+                type="search"
+                aria-label="搜索连接器"
+                placeholder="搜索连接器" /></label
+            ><button id="custom" class="outline">自定义连接器</button>
+          </div>
+        </div>
+        <section class="page-heading">
+          <div>
+            <h1>连接您的工作服务</h1>
+            <p>从熟悉的应用提交任务，让处理结果回到原处。</p>
+          </div>
+          <label class="demo-switch"
+            ><input id="examples" type="checkbox" checked />显示布局示例</label
+          >
+        </section>
+        <div class="filter-line">
+          <div class="filters" aria-label="连接状态筛选">
+            <button data-filter="all" aria-pressed="true">全部</button
+            ><button data-filter="connected" aria-pressed="false">
+              已连接 <span id="connected-count">0</span></button
+            ><button data-filter="attention" aria-pressed="false">需要处理</button>
+          </div>
+          <span id="result-count" class="secondary"></span>
+        </div>
+        <section id="grid" class="grid" aria-label="连接器目录"></section>
+        <div id="empty" class="empty" hidden>
+          <h2>没有符合条件的连接器</h2>
+          <p>请调整搜索词或筛选条件。</p>
+          <button id="clear" class="outline">清除筛选</button>
+        </div>
+        <footer class="page-footer">
+          <span id="info-icon"></span>连接保存在本机。接收任务需要象外后台服务保持运行。
+        </footer>
+      </main>
+    </div>
+    <dialog id="modal" aria-labelledby="modal-title">
+      <header class="modal-header">
+        <span id="modal-caption"></span
+        ><button id="close" class="icon-button" aria-label="关闭弹窗"></button>
+      </header>
+      <div id="modal-body" class="modal-body"></div>
+      <footer id="modal-footer" class="modal-footer"></footer>
+    </dialog>
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

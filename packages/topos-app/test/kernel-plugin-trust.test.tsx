@@ -66,6 +66,7 @@ const PENDING: KernelPluginRow = {
     ui: ['ui/index.js'],
     prompts: [{ id: 'acme.guide', order: 52 }],
     commands: ['acme'],
+    connectors: ['acme-chat'],
   },
   state: 'unknown',
   loaded: false,
@@ -99,7 +100,8 @@ describe('待批卡片：只摆机器事实', () => {
     expect(card?.getAttribute('data-kernel-digest')).toBe(DIGEST);
     expect(card?.getAttribute('data-kernel-registers')).toBe(
       'tools:acme_search;events:acme.found;interceptors:acme.rewrite@58;' +
-        'experts:acme-analyst;ui:ui/index.js;prompts:acme.guide@52;commands:acme',
+        'experts:acme-analyst;ui:ui/index.js;prompts:acme.guide@52;commands:acme;' +
+        'connectors:acme-chat',
     );
   });
 

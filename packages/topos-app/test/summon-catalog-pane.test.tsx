@@ -89,6 +89,12 @@ describe('页签', () => {
     expect(tabsOf(view.container)).toEqual(['skills', 'plugins', 'summon-experts', 'summon-teams']);
   });
 
+  it('专家与技能独立页只呈现技能、专家与专家团', () => {
+    const view = render(<ConnectorsPane page="experts" skills={[]} teams={[]} summon={portOf()} />);
+
+    expect(tabsOf(view.container)).toEqual(['skills', 'summon-experts', 'summon-teams']);
+  });
+
   it('一位专家都装不到时那一档不出现——摆一个点进去是空的页签比不摆更糟', () => {
     const view = render(<ConnectorsPane skills={[]} teams={[]} summon={portOf({ experts: [] })} />);
 

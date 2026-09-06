@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Collapse, Form, Input, Modal, Select } from 'antd';
+import { Alert, Button, Collapse, Form, Input, Select } from 'antd';
 import { Plus } from 'lucide-react';
+import { AppModal, confirmOverlay } from './AppOverlay.js';
 
 import type { ListedModel, ListedModelChannel } from './live-state.js';
 import { EmptyState } from './EmptyState.js';
@@ -78,7 +79,7 @@ export function ModelCenter(props: {
     addButton.current?.focus();
   };
   const removeProfile = (profile: ListedModel) => {
-    Modal.confirm({
+    confirmOverlay({
       title: `删除模型配置“${profile.displayName}”？`,
       content: <ReferenceImpact references={profile.references} />,
       okText: '删除配置',
@@ -90,7 +91,7 @@ export function ModelCenter(props: {
   const removeChannel = (channel: ListedModelChannel) => {
     const affected = props.models.filter((model) => model.channelId === channel.id);
     const references = [...new Set(affected.flatMap((model) => model.references))];
-    Modal.confirm({
+    confirmOverlay({
       title: `删除渠道“${channel.displayName}”？`,
       content: (
         <>
@@ -287,7 +288,7 @@ function ChannelEditor(props: {
     !duplicate &&
     !credentialConfirmationRequired;
   return (
-    <Modal
+    <AppModal
       open={props.open}
       title={props.editing === undefined ? '添加模型渠道' : '修改模型渠道'}
       onCancel={props.onClose}
@@ -430,7 +431,7 @@ function ChannelEditor(props: {
           </Form.Item>
         ) : null}
       </Form>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -479,7 +480,7 @@ async function confirmReferenceCleanup(
 ): Promise<boolean> {
   return new Promise<boolean>((resolve, reject) => {
     let references = initialReferences;
-    const confirmation = Modal.confirm({
+    const confirmation = confirmOverlay({
       title: '确认修改模型分类？',
       content: <ReferenceImpact references={references} />,
       okText: '保存并解除不兼容引用',

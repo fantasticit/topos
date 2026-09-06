@@ -45,6 +45,7 @@ import {
   pluginPromptFlag,
   promptDirectoriesMissedByOpenWorkspace,
   type KernelPluginExpertContribution,
+  type KernelPluginRegistry,
   type KernelPluginRegistrar,
   type KernelPluginToolContribution,
   type KernelPluginOutcome,
@@ -59,6 +60,17 @@ import { BRAND_NAME } from './brand.js';
 import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
 import { hostPromptDirs } from './user-prompt.js';
 import type { ToposHost } from './host.js';
+import {
+  acceptConnectorProviders,
+  connectorProviderSnapshot,
+  connectorRegistryFor,
+  createConnectorPluginState,
+  removeConnectorProviders,
+  watchConnectorProviders,
+  type ConnectorPluginState,
+  type ConnectorProviderContribution,
+  type ConnectorProviderListener,
+} from './connectors/plugin-providers.js';
 
 /**
  * 一次斜杠命令贡献，记在贡献者名下。
@@ -227,6 +239,8 @@ interface BootState {
    * 算出来，不是靠谁记得。
    */
   readonly promptDirs: PromptContribution[];
+  /** 插件贡献的消息渠道，与工具一样跨轮累积，并随撤销即时摘除。 */
+  readonly connectors: ConnectorPluginState;
   /**
    * 已经说出去的那些"没赶上"。**按 `<插件 id> <目录>` 去重**：装配一个进程里会跑
    * 不止一轮（`reloadKernelPlugins`），而每一轮都会把此前累积的那些重新算一遍
@@ -265,6 +279,7 @@ function stateOf(host: ToposHost): BootState {
     expertPackages: [],
     commands: [],
     promptDirs: [],
+    connectors: createConnectorPluginState(),
     deferrals: [],
     openedPromptDirs: new Map(),
     tail: Promise.resolve(),
@@ -388,6 +403,8 @@ async function bootOnce(
    * **报警出口接上，否则这条降级永远无声**（见 `fabricatedProjectionSink`）。
    */
   const registry = createKernelPluginRegistry({ onFabricated: fabricatedProjectionSink(say) });
+  const connectorRound: ConnectorProviderContribution[] = [];
+  const unboundRegistry = connectorRegistryFor(registry, '(未绑定)', connectorRound);
   /*
    * **这一轮的注册面攒起来**：停用一个包时要靠它把进程级表里的那两样摘掉。
    * 记在装配之前，装到一半抛出去时已经注册进去的东西一样撤得掉。
@@ -395,9 +412,14 @@ async function bootOnce(
   state.registrars.push(registry);
   const result = await bootKernelPlugins({
     layout: host.process.layout,
-    registry,
+    registry: unboundRegistry,
     // **按包绑一份注册面**：收下来的专家要记在贡献者名下，撞车时才说得出该删哪个。
-    registryFor: (pluginId) => registry.forPlugin(pluginId),
+    registryFor: (pluginId, packageRoot) =>
+      connectorRegistryFor(
+        registry.forPlugin(pluginId, packageRoot) as KernelPluginRegistry,
+        pluginId,
+        connectorRound,
+      ),
     ...(host.pluginTrust === undefined ? {} : { confirm: host.pluginTrust }),
     // **本进程装过的不再走一遍**：ESM 模块表按 URL 缓存，重装的现象是集体失败。
     alreadyLoaded: new Set(state.loaded),
@@ -412,6 +434,7 @@ async function bootOnce(
   state.experts.push(...registry.expertSources);
   state.commands.push(...registry.commands);
   state.promptDirs.push(...registry.promptDirectories);
+  await acceptConnectorProviders(state.connectors, connectorRound, result.packages, say);
   /*
    * **算完当场说**：这一句是关于"这一轮装配相对于已经打开的那些工作区错过了什么"，
    * 而那个"已经打开的"集合此后只会变大——晚一步问，答案就变了。
@@ -570,6 +593,25 @@ export function kernelPluginCommandsOf(host: ToposHost): Promise<readonly Comman
   return state.full.then(() => Object.freeze([...state.commands]));
 }
 
+/** 装入当前进程的插件所贡献的连接器提供方。第一次调用会触发完整授信与装配。 */
+export function kernelPluginConnectorProvidersOf(
+  host: ToposHost,
+): Promise<readonly ConnectorProviderContribution[]> {
+  const state = stateOf(host);
+  state.full ??= enqueue(state, async () => {
+    await fullBoot(host, state);
+  });
+  return state.full.then(() => connectorProviderSnapshot(state.connectors));
+}
+
+/** 监听批准、停用带来的提供方变化，供长活连接器引擎即时切换。 */
+export function watchKernelPluginConnectorProviders(
+  host: ToposHost,
+  listener: ConnectorProviderListener,
+): () => void {
+  return watchConnectorProviders(stateOf(host).connectors, listener);
+}
+
 /**
  * 这一刻**已经装起来的**那些插件贡献的提示词目录。
  *
@@ -705,7 +747,11 @@ export function revokeKernelPluginContributions(
   return enqueue(state, async () => {
     // **撤账本也在队列里**：见上，只摘贡献挡不住那一轮装配把记录写回去。
     await revokeLedger();
-    return dropContributions(state, pluginId);
+    const dropped = dropContributions(state, pluginId);
+    const say =
+      host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
+    await removeConnectorProviders(state.connectors, pluginId, say);
+    return dropped;
   });
 }
 

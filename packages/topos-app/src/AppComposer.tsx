@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- 输入、待答与装配状态需保持同一组件文件，后续单独拆分。 */
+import { DEFAULT_APP_SHORTCUTS, shortcutMatches } from './app-shortcuts.js';
 import { useEffect, useRef, useState } from 'react';
 import { Alert } from 'antd';
 
@@ -131,12 +132,34 @@ function stopsRatherThanSends(busy: boolean | undefined, draft: string): boolean
  *
  * 摆在组件外是因为它是一句纯判断，进去只会占掉那份已经顶格的圈复杂度。
  */
-function stopOnEscape(
-  event: { key: string; defaultPrevented: boolean; preventDefault: () => void },
+function stopOnShortcut(
+  event: Pick<
+    KeyboardEvent,
+    | 'key'
+    | 'code'
+    | 'ctrlKey'
+    | 'metaKey'
+    | 'altKey'
+    | 'shiftKey'
+    | 'defaultPrevented'
+    | 'preventDefault'
+  >,
   busy: boolean,
+  binding: string,
   onStop: (() => void) | undefined,
 ): void {
-  if (event.key !== 'Escape' || event.defaultPrevented || !busy) {
+  if (
+    event.defaultPrevented ||
+    !busy ||
+    !shortcutMatches(binding, {
+      ...event,
+      code: event.code || event.key,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      altKey: event.altKey,
+      shiftKey: event.shiftKey,
+    })
+  ) {
     return;
   }
   event.preventDefault();
@@ -146,7 +169,7 @@ function stopOnEscape(
 /**
  * 选择器打开的那一下去问一次工作区文件。
  *
- * 与 `stopOnEscape` 同一个理由摆在组件外：它是一句纯判断，进去只会占掉那份已经顶格的
+ * 与 `stopOnShortcut` 同一个理由摆在组件外：它是一句纯判断，进去只会占掉那份已经顶格的
  * 圈复杂度。
  */
 function askForWorkspaceFiles(atListing: boolean, onOpen: (() => void) | undefined): void {
@@ -167,6 +190,7 @@ export function AppComposer(props: {
   sandboxMode: AppState['sandboxMode'];
   placement: 'launchpad' | 'transcript' | 'hidden';
   composerSendShortcut?: ComposerSendShortcut;
+  stopShortcut?: string;
   onComposerSendShortcutChange?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
   /** 「该重算上下文用量了」的信号，今天是会话相位（理由见 `ContextUsagePopover`）。 */
@@ -546,9 +570,14 @@ export function AppComposer(props: {
       <form
         ref={formRef}
         className={styles.form}
-        // 有草稿时圆钮是发送钮，`Esc` 是这时唯一的停止入口（见 `stopOnEscape`）。
+        // 有草稿时圆钮是发送钮，停止快捷键是这时的停止入口（见 `stopOnShortcut`）。
         onKeyDown={(event) => {
-          stopOnEscape(event, props.busy === true, props.onStop);
+          stopOnShortcut(
+            event,
+            props.busy === true,
+            props.stopShortcut ?? DEFAULT_APP_SHORTCUTS.stopGeneration,
+            props.onStop,
+          );
         }}
         data-composer="true"
         data-glass-overflow="visible"
@@ -667,7 +696,7 @@ export function AppComposer(props: {
                   }}
                   onManageSkills={() => {
                     setPlusOpen(false);
-                    props.dispatch({ type: 'route', route: 'connectors' });
+                    props.dispatch({ type: 'route', route: 'expert-skills' });
                   }}
                   onOpenChange={setPlusOpen}
                 />

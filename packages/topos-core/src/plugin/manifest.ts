@@ -142,13 +142,14 @@ export const KERNEL_REGISTER_KEYS = [
   'ui',
   'prompts',
   'commands',
+  'connectors',
 ] as const;
 type KernelRegisterKey = (typeof KERNEL_REGISTER_KEYS)[number];
 
 /**
- * 七档分两种形状。
+ * 八档分两种形状。
  *
- * **五档纯名字**（`tools` / `events` / `experts` / `ui` / `commands`）是"非空字符串
+ * **六档纯名字**（`tools` / `events` / `experts` / `ui` / `commands` / `connectors`）是"非空字符串
  * 数组"，共用 `registerNames` + `NAME_RULES`。
  *
  * **两档结构化**（`prompts` / `interceptors`）每一项带 id 与 order（`prompts` 还多一个
@@ -232,6 +233,14 @@ const NAME_RULES: Partial<Record<FlatRegisterKey, (name: string, id: PluginId) =
       );
     }
   },
+  connectors(name, id) {
+    if (!isSafePathSegment(name)) {
+      throw invalid(
+        `插件 ${id} 的连接器提供方标识 ${name} 不合法：` +
+          "不得为空、'.'、'..'，不得含路径分隔符或首尾空白。",
+      );
+    }
+  },
 };
 
 /**
@@ -308,7 +317,7 @@ function parseRegistrations(raw: Record<string, unknown>, id: PluginId): KernelP
     );
   }
   /*
-   * **这张骨架把"加了一档却漏改判定"变成编译错误**：对五档"纯名字数组"共用的
+   * **这张骨架把"加了一档却漏改判定"变成编译错误**：对六档"纯名字数组"共用的
    * 骨架，`Record<FlatRegisterKey, …>` 要求每一档都在，往 `KERNEL_REGISTER_KEYS`
    * 里加一个纯名字档而不在这里补一格，当场编译不过——而漏掉的后果本来是
    * **不响**（那一档永远解析成空表）。`prompts` 与 `interceptors` 形状不同，
@@ -321,6 +330,7 @@ function parseRegistrations(raw: Record<string, unknown>, id: PluginId): KernelP
     experts: [],
     ui: [],
     commands: [],
+    connectors: [],
   };
   for (const key of FLAT_REGISTER_KEYS) {
     const names = registerNames(declared, key, id);

@@ -84,6 +84,7 @@ export interface HostSession {
  * 沿途一个字都不会说。
  */
 export interface QueuedInput {
+  readonly inputId?: string | undefined;
   /**
    * 这一项自己的身份。**改序、撤单项、插队全都按它定位，不按下标**——出队随时可能
    * 发生（`claimQueued` 与 `requeueFront` 各有一次），下标会指错人。
@@ -262,6 +263,7 @@ export type { ModelProfileDoc as ModelDoc } from '@topos/core';
  * 原样转出，所有既有的 `from './host.js'` 一个字都不用改。
  */
 export interface RunSubmit {
+  readonly inputId?: string | undefined;
   readonly sessionId: string;
   readonly text: string;
   /** 用户提交这一轮的时刻；排队等待不会改写它。 */

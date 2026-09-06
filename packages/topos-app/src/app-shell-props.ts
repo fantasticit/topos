@@ -1,3 +1,4 @@
+import type { ConnectorPort } from './connector-commands.js';
 /**
  * `Shell`（`App.tsx`）的入参类型。**单独成文件**：`App.tsx` 已经贴着 `max-lines`
  * 的 500 行上限，这一整块类型声明本身不含任何逻辑，抽出去零风险，且让 `App.tsx`
@@ -131,6 +132,7 @@ export interface ShellProps {
   memory?: MemoryPort | undefined;
   /** 用户级 MCP 服务器管理。 */
   mcp?: McpPort | undefined;
+  connectors?: ConnectorPort | undefined;
   lastError: string;
   /** 输入框旁边那条失败提示的全部入参（含码与「强制接管」）。见 `submitErrorOf`。 */
   submitError?: SubmitErrorProps | undefined;
