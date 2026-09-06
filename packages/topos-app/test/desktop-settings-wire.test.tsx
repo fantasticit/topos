@@ -31,13 +31,16 @@ const READY = {
   },
 };
 
-function renderApp(calls: Call[]) {
+function renderApp(calls: Call[], desktopSettings = READY['desktop.settings']) {
   const host = createFakeHost();
   const inner = host.call.bind(host);
   const bridge = {
     ...host,
     async call(method: string, params?: Record<string, unknown>) {
       calls.push({ method, params });
+      if (method === 'desktop.settings') {
+        return desktopSettings;
+      }
       return method in READY ? READY[method as keyof typeof READY] : inner(method, params);
     },
   } as unknown as HostBridge;
@@ -135,6 +138,32 @@ describe('桌面偏好接线', () => {
         method: 'desktop.remember-background',
         params: { enabled: false },
       });
+    });
+  });
+
+  it('启动恢复关窗策略失败时释放已经取得的唤醒锁', async () => {
+    const calls: Call[] = [];
+    const invoke = vi.fn(async (command: string, args?: unknown) => {
+      if (command === 'desktop_system_state') {
+        return { autostart: false, notificationPermission: 'unavailable' };
+      }
+      if (
+        command === 'set_background_enabled' &&
+        (args as { enabled?: boolean } | undefined)?.enabled === true
+      ) {
+        throw new Error('BACKGROUND_COMMIT_FAILED');
+      }
+      return undefined;
+    });
+    window.__TAURI_INTERNALS__ = { invoke };
+    renderApp(calls, { ...READY['desktop.settings'], keepAwake: true });
+
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith('set_keep_awake', { enabled: false });
+    });
+    expect(calls).toContainEqual({
+      method: 'desktop.remember-background',
+      params: { enabled: false },
     });
   });
 });

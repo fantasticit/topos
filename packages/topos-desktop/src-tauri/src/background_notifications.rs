@@ -39,6 +39,7 @@ enum Envelope {
     #[serde(rename = "sessionId")]
     session_id: String,
     phase: String,
+    reason: Option<String>,
   },
   #[serde(other)]
   Other,
@@ -110,7 +111,11 @@ async fn watch(app: &AppHandle, client: &reqwest::Client, session: &Session) -> 
       Envelope::Session { session } => {
         previous.insert(session.session_id.clone(), session);
       }
-      Envelope::Status { session_id, phase } => {
+      Envelope::Status {
+        session_id,
+        phase,
+        reason,
+      } => {
         let before = previous.get(&session_id).cloned();
         let after = before.clone().map(|mut status| {
           status.phase = phase;
@@ -126,9 +131,13 @@ async fn watch(app: &AppHandle, client: &reqwest::Client, session: &Session) -> 
             }
           }
           previous.insert(session_id, after.clone());
-          if enabled && !foreground {
-            if let Some(before) = before.as_ref() {
-              deliver(app, notice_for(before, &after));
+          let notice = before
+            .as_ref()
+            .and_then(|before| notice_for(before, &after, reason.as_deref()));
+          if enabled && !foreground && notice.is_some() {
+            let permission = super::system_preferences::notification_permission().await;
+            if delivery_authorized(permission) {
+              deliver(app, notice);
             }
           }
         }
@@ -186,11 +195,16 @@ fn deliver(app: &AppHandle, notice: Option<Notice>) {
   }
 }
 
-fn notice_for(before: &SessionStatus, after: &SessionStatus) -> Option<Notice> {
-  let title = match after.phase.as_str() {
-    "needs-input" if before.phase != "needs-input" => "等待您的确认",
-    "error" if before.phase != "error" => "任务失败",
-    "idle" if active(&before.phase) => "任务已完成",
+fn notice_for(
+  before: &SessionStatus,
+  after: &SessionStatus,
+  failure_reason: Option<&str>,
+) -> Option<Notice> {
+  let title = match (after.phase.as_str(), failure_reason.is_some()) {
+    ("idle", true) if active(&before.phase) => "任务失败",
+    ("needs-input", _) if before.phase != "needs-input" => "等待您的确认",
+    ("error", _) if before.phase != "error" => "任务失败",
+    ("idle", false) if active(&before.phase) => "任务已完成",
     _ => return None,
   };
   let body = after
@@ -207,9 +221,19 @@ fn active(phase: &str) -> bool {
   matches!(phase, "running" | "queued" | "needs-input")
 }
 
+fn delivery_authorized(
+  permission: Result<super::system_preferences::NotificationPermission, String>,
+) -> bool {
+  matches!(
+    permission,
+    Ok(super::system_preferences::NotificationPermission::Granted)
+  )
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::system_preferences::NotificationPermission;
 
   fn session(phase: &str) -> SessionStatus {
     SessionStatus {
@@ -221,20 +245,71 @@ mod tests {
 
   #[test]
   fn 只为真实状态跃迁生成通知() {
-    assert_eq!(notice_for(&session("running"), &session("idle")).unwrap().title, "任务已完成");
-    assert_eq!(notice_for(&session("idle"), &session("needs-input")).unwrap().title, "等待您的确认");
-    assert_eq!(notice_for(&session("running"), &session("error")).unwrap().title, "任务失败");
-    assert_eq!(notice_for(&session("idle"), &session("idle")), None);
+    assert_eq!(
+      notice_for(&session("running"), &session("idle"), None)
+        .unwrap()
+        .title,
+      "任务已完成"
+    );
+    assert_eq!(
+      notice_for(&session("idle"), &session("needs-input"), None)
+        .unwrap()
+        .title,
+      "等待您的确认"
+    );
+    assert_eq!(
+      notice_for(&session("running"), &session("error"), None)
+        .unwrap()
+        .title,
+      "任务失败"
+    );
+    assert_eq!(notice_for(&session("idle"), &session("idle"), None), None);
   }
 
   #[test]
   fn 完成通知要求上一状态处于活动中() {
-    assert_eq!(notice_for(&session("error"), &session("idle")), None);
-    assert_eq!(notice_for(&session("idle"), &session("idle")), None);
+    assert_eq!(notice_for(&session("error"), &session("idle"), None), None);
+    assert_eq!(notice_for(&session("idle"), &session("idle"), None), None);
+  }
+
+  #[test]
+  fn 宿主以_idle_加原因收尾时生成失败通知() {
+    assert_eq!(
+      notice_for(&session("running"), &session("idle"), Some("模型请求失败"))
+        .unwrap()
+        .title,
+      "任务失败"
+    );
+  }
+
+  #[test]
+  fn 状态信封保留宿主失败原因() {
+    let envelope: Envelope = serde_json::from_str(
+      r#"{"type":"status","sessionId":"s1","phase":"idle","reason":"模型请求失败"}"#,
+    )
+    .unwrap();
+    let Envelope::Status { reason, .. } = envelope else {
+      panic!("应解析为状态信封");
+    };
+    assert_eq!(reason.as_deref(), Some("模型请求失败"));
   }
 
   #[test]
   fn 通知正文优先使用任务标题() {
-    assert_eq!(notice_for(&session("running"), &session("idle")).unwrap().body, "月度报告");
+    assert_eq!(
+      notice_for(&session("running"), &session("idle"), None)
+        .unwrap()
+        .body,
+      "月度报告"
+    );
+  }
+
+  #[test]
+  fn 只有系统已授权时允许原生投递() {
+    assert!(delivery_authorized(Ok(NotificationPermission::Granted)));
+    assert!(!delivery_authorized(Ok(NotificationPermission::Default)));
+    assert!(!delivery_authorized(Ok(NotificationPermission::Denied)));
+    assert!(!delivery_authorized(Ok(NotificationPermission::Unavailable)));
+    assert!(!delivery_authorized(Err("PERMISSION_QUERY_FAILED".into())));
   }
 }

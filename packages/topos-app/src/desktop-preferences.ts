@@ -1,7 +1,12 @@
 import { useEffect } from 'react';
 
 import { reportTo } from './app-flows.js';
-import { canControlDesktopSystem, setBackgroundEnabled, setKeepAwake } from './desktop-system.js';
+import {
+  canControlDesktopSystem,
+  setBackgroundEnabled,
+  setKeepAwake,
+  type DesktopSystemGlobals,
+} from './desktop-system.js';
 import { rememberDesktopPreference } from './host-commands.js';
 import type { HostBridge } from './host-bridge.js';
 import type { LiveAction } from './live-state.js';
@@ -62,14 +67,33 @@ export function useDesktopBackgroundSynchronization(input: {
     if (!bootstrapped || !canControlDesktopSystem(window)) {
       return;
     }
-    void setKeepAwake(window, enabled)
-      .then(async () => setBackgroundEnabled(window, enabled))
-      .catch(async (error: unknown) => {
-        if (enabled && bridge !== undefined) {
-          await rememberDesktopPreference(bridge, 'background', false).catch(() => undefined);
-          dispatch({ type: 'hydrate', keepAwake: false });
-        }
-        reportTo(dispatch)(error);
-      });
+    void synchronizeDesktopBackground({
+      globals: window,
+      bridge,
+      enabled,
+      dispatch,
+    }).catch(reportTo(dispatch));
   }, [bridge, bootstrapped, enabled, dispatch]);
+}
+
+export async function synchronizeDesktopBackground(input: {
+  readonly globals: DesktopSystemGlobals;
+  readonly bridge: HostBridge | undefined;
+  readonly enabled: boolean;
+  readonly dispatch: Dispatch;
+}): Promise<void> {
+  try {
+    await setKeepAwake(input.globals, input.enabled);
+    await setBackgroundEnabled(input.globals, input.enabled);
+  } catch (error) {
+    if (input.enabled) {
+      if (input.bridge !== undefined) {
+        await rememberDesktopPreference(input.bridge, 'background', false).catch(() => undefined);
+      }
+      await setBackgroundEnabled(input.globals, false).catch(() => undefined);
+      await setKeepAwake(input.globals, false).catch(() => undefined);
+      input.dispatch({ type: 'hydrate', keepAwake: false });
+    }
+    throw error;
+  }
 }

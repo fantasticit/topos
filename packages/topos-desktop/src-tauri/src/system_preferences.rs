@@ -34,8 +34,26 @@ pub(super) fn set_autostart(app: &AppHandle, enabled: bool) -> Result<(), String
   if !enabled {
     return manager.disable().map_err(|error| error.to_string());
   }
-  manager.enable().map_err(|error| error.to_string())?;
-  repair_platform_entry(app)
+  enable_autostart_transaction(
+    || manager.enable().map_err(|error| error.to_string()),
+    || repair_platform_entry(app),
+    || manager.disable().map_err(|error| error.to_string()),
+  )
+}
+
+fn enable_autostart_transaction(
+  enable: impl FnOnce() -> Result<(), String>,
+  repair: impl FnOnce() -> Result<(), String>,
+  rollback: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+  enable()?;
+  if let Err(error) = repair() {
+    return match rollback() {
+      Ok(()) => Err(error),
+      Err(rollback_error) => Err(format!("{error}；撤销开机自启也失败：{rollback_error}")),
+    };
+  }
+  Ok(())
 }
 
 #[cfg(target_os = "macos")]
@@ -228,5 +246,23 @@ mod tests {
     assert_eq!(NotificationPermission::Denied.key(), "denied");
     assert_eq!(NotificationPermission::Default.key(), "default");
     assert_eq!(NotificationPermission::Unavailable.key(), "unavailable");
+  }
+
+  #[test]
+  fn 自启平台修复失败时撤销已经启用的登录项() {
+    let enabled = std::cell::Cell::new(false);
+    let result = enable_autostart_transaction(
+      || {
+        enabled.set(true);
+        Ok(())
+      },
+      || Err("REPAIR_FAILED".into()),
+      || {
+        enabled.set(false);
+        Ok(())
+      },
+    );
+    assert!(result.is_err());
+    assert!(!enabled.get());
   }
 }
