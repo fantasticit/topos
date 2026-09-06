@@ -3,11 +3,29 @@ export type AppShortcutBinding = string;
 export interface AppShortcuts {
   readonly toggleSidebar: AppShortcutBinding;
   readonly newTask: AppShortcutBinding;
+  readonly openSettings: AppShortcutBinding;
+  readonly findConversation: AppShortcutBinding;
+  readonly previousTask: AppShortcutBinding;
+  readonly nextTask: AppShortcutBinding;
+  readonly toggleArtifacts: AppShortcutBinding;
+  readonly toggleFullscreen: AppShortcutBinding;
+  readonly toggleWindow: AppShortcutBinding;
+  readonly focusComposer: AppShortcutBinding;
+  readonly stopGeneration: AppShortcutBinding;
 }
 
 export const DEFAULT_APP_SHORTCUTS: AppShortcuts = {
   toggleSidebar: 'modifier|KeyB',
   newTask: 'modifier|KeyN',
+  openSettings: 'modifier|Comma',
+  findConversation: 'modifier|KeyF',
+  previousTask: 'modifier|BracketLeft',
+  nextTask: 'modifier|BracketRight',
+  toggleArtifacts: 'modifier|shift|KeyB',
+  toggleFullscreen: 'F11',
+  toggleWindow: 'alt|shift|KeyW',
+  focusComposer: 'modifier|KeyL',
+  stopGeneration: 'Escape',
 };
 
 const STORAGE_KEY = 'topos.app-shortcuts.v1';
@@ -25,10 +43,13 @@ export function loadAppShortcuts(): AppShortcuts {
   }
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '') as Partial<AppShortcuts>;
-    return {
-      toggleSidebar: bindingOf(stored.toggleSidebar, DEFAULT_APP_SHORTCUTS.toggleSidebar),
-      newTask: bindingOf(stored.newTask, DEFAULT_APP_SHORTCUTS.newTask),
-    };
+    const occupied = new Set(Object.values(stored).map((value) => bindingOf(value, 'none')));
+    return Object.fromEntries(
+      Object.entries(DEFAULT_APP_SHORTCUTS).map(([key, fallback]) => [
+        key,
+        bindingOf(stored[key as keyof AppShortcuts], occupied.has(fallback) ? 'none' : fallback),
+      ]),
+    ) as unknown as AppShortcuts;
   } catch {
     return DEFAULT_APP_SHORTCUTS;
   }
@@ -117,6 +138,9 @@ function bindingOf(value: string | undefined, fallback: string): string {
   if (value === undefined) {
     return fallback;
   }
+  if (typeof value !== 'string') {
+    return fallback;
+  }
   const migrated = LEGACY_BINDINGS[value] ?? value;
   return migrated === 'none' || validBinding(migrated) ? migrated : fallback;
 }
@@ -146,7 +170,9 @@ function keyLabel(code: string): string {
     Space: '空格',
     Backquote: '`',
     Minus: '-',
-    Equal: '=',
+    Equal: '+',
+    Comma: ',',
+    Escape: 'Esc',
     BracketLeft: '[',
     BracketRight: ']',
   };

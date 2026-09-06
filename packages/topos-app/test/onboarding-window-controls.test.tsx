@@ -51,7 +51,8 @@ describe('Windows 原生窗口动作', () => {
     for (const control of controls) {
       await user.click(control);
     }
-    expect(calls).toEqual([
+    expect(calls).toContainEqual(['set_window_shortcut', { binding: 'alt|shift|KeyW' }]);
+    expect(calls.filter(([command]) => command.startsWith('plugin:window|'))).toEqual([
       ['plugin:window|minimize', { label: 'main' }],
       ['plugin:window|toggle_maximize', { label: 'main' }],
       ['plugin:window|close', { label: 'main' }],

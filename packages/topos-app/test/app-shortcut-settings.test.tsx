@@ -33,3 +33,45 @@ describe('应用快捷键设置面板', () => {
     });
   });
 });
+
+it('搜索只显示匹配命令，清空后恢复完整列表', () => {
+  render(<AppShortcutSettings shortcuts={DEFAULT_APP_SHORTCUTS} onChange={vi.fn()} />);
+  fireEvent.change(document.querySelector('[aria-label="搜索快捷键"]') as Element, {
+    target: { value: '全屏' },
+  });
+  expect(
+    [...document.querySelectorAll('[data-shortcut-row]')].map((node) =>
+      node.getAttribute('data-shortcut-row'),
+    ),
+  ).toEqual(['toggleFullscreen']);
+  fireEvent.change(document.querySelector('[aria-label="搜索快捷键"]') as Element, {
+    target: { value: '' },
+  });
+  expect(document.querySelectorAll('[data-shortcut-row]').length).toBeGreaterThan(10);
+});
+
+it('录入已经占用的组合键不会覆盖其他操作', () => {
+  const onChange = vi.fn();
+  render(<AppShortcutSettings shortcuts={DEFAULT_APP_SHORTCUTS} onChange={onChange} />);
+  const recorder = document.querySelector('[data-shortcut-field="newTask"]') as Element;
+  fireEvent.click(recorder);
+  fireEvent.keyDown(recorder, { code: 'KeyF', key: 'f', ctrlKey: true });
+  expect(onChange).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="alert"]')).not.toBeNull();
+});
+
+it('全部恢复默认同时恢复应用绑定与发送方式', async () => {
+  const onChange = vi.fn();
+  const send = vi.fn();
+  const { getByRole } = render(
+    <AppShortcutSettings
+      shortcuts={{ ...DEFAULT_APP_SHORTCUTS, newTask: 'none' }}
+      onChange={onChange}
+      composerSendShortcut="enter"
+      onSaveComposerSendShortcut={send}
+    />,
+  );
+  fireEvent.click(getByRole('button', { name: '全部恢复默认' }));
+  await vi.waitFor(() => expect(send).toHaveBeenCalledWith('modifier-enter'));
+  expect(onChange).toHaveBeenCalledWith(DEFAULT_APP_SHORTCUTS);
+});

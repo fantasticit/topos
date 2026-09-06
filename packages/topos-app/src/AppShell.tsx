@@ -35,7 +35,9 @@ import { settingsPanelPropsOf } from './settings-panel.js';
 import type { AutomationPort } from './use-automation.js';
 import { cx } from './cx.js';
 import styles from './app-shell.module.css';
-import { shortcutMatches } from './app-shortcuts.js';
+import { runInFlight } from './run-phase.js';
+import { useAppShortcuts } from './use-app-shortcuts.js';
+import { ConversationSearch } from './ConversationSearch.js';
 import type { ArtifactExplanation } from './library-explain.js';
 import type { LibraryRow } from './live-state.js';
 import { useCompactViewport } from './use-compact-viewport.js';
@@ -126,32 +128,39 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
       (value) => setTranscriptExplanation(value === null ? null : { sessionId, value }),
     );
   };
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || event.isComposing) {
-        return;
-      }
-      if (shortcutMatches(state.appShortcuts.toggleSidebar, event)) {
-        event.preventDefault();
-        if (compactViewport) {
-          setCompactSidebarOpen((open) => !open);
-          return;
-        }
+  const [searchOpen, setSearchOpen] = useState(false);
+  useAppShortcuts({
+    state,
+    dispatch,
+    onNew: () => {
+      setCompactSidebarOpen(false);
+      onNew();
+    },
+    toggleSidebar: () => {
+      if (compactViewport) {
+        setCompactSidebarOpen((open) => !open);
+      } else {
         dispatch({ type: 'sidebar', collapsed: !state.sidebarCollapsed });
+      }
+    },
+    onFind: () => {
+      if (state.route === 'transcript') {
+        setSearchOpen(true);
+      }
+    },
+    onArtifacts: () => {
+      if (visiblePreview !== null) {
+        setTranscriptPreview(null);
         return;
       }
-      if (shortcutMatches(state.appShortcuts.newTask, event)) {
-        event.preventDefault();
-        setCompactSidebarOpen(false);
-        onNew();
-        dispatch({ type: 'route', route: 'launchpad' });
+      const artifact = props.library.find((item) => item.sessionId === state.currentSessionId);
+      if (artifact !== undefined) {
+        openTranscriptArtifact(artifact.id);
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [compactViewport, dispatch, onNew, state.appShortcuts, state.sidebarCollapsed]);
+    },
+    onStop: props.onStop,
+    busy: runInFlight(props.current?.phase),
+  });
   useEffect(() => {
     if (!compactViewport) {
       setCompactSidebarOpen(false);
@@ -426,6 +435,9 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
           </main>
         </Layout>
       </Layout>
+      {searchOpen ? (
+        <ConversationSearch rows={props.transcript.rows} onClose={() => setSearchOpen(false)} />
+      ) : null}
       {state.overlay === 'settings' ? (
         <AppSettings {...settingsPanelPropsOf(state, dispatch, props)} />
       ) : null}

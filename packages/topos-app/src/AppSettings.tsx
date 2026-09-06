@@ -93,12 +93,21 @@ const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
 function ShortcutPane(props: {
   pane: SettingsPane;
   appShortcuts: AppShortcuts;
-  onSaveAppShortcuts: (shortcuts: AppShortcuts) => void;
+  onSaveAppShortcuts: (shortcuts: AppShortcuts) => void | Promise<void>;
+  composerSendShortcut?: ComposerSendShortcut | undefined;
+  onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
 }) {
   if (props.pane !== 'shortcuts') {
     return null;
   }
-  return <AppShortcutSettings shortcuts={props.appShortcuts} onChange={props.onSaveAppShortcuts} />;
+  return (
+    <AppShortcutSettings
+      shortcuts={props.appShortcuts}
+      onChange={props.onSaveAppShortcuts}
+      composerSendShortcut={props.composerSendShortcut}
+      onSaveComposerSendShortcut={props.onSaveComposerSendShortcut}
+    />
+  );
 }
 
 function availablePanes(props: {
@@ -295,6 +304,8 @@ export function AppSettings(props: {
             ) : null}
             <ShortcutPane
               pane={pane}
+              composerSendShortcut={props.composerSendShortcut}
+              onSaveComposerSendShortcut={props.onSaveComposerSendShortcut}
               appShortcuts={props.appShortcuts ?? DEFAULT_APP_SHORTCUTS}
               onSaveAppShortcuts={props.onSaveAppShortcuts ?? (() => undefined)}
             />

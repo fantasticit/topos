@@ -1,144 +1,132 @@
-import { useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Button } from 'antd';
-import { X } from 'lucide-react';
+import { useState } from 'react';
+import { Button, Input, Select } from 'antd';
+import { Search } from 'lucide-react';
 
-import {
-  shortcutFromEvent,
-  shortcutLabel,
-  type AppShortcutBinding,
-  type AppShortcuts,
-} from './app-shortcuts.js';
+import { DEFAULT_APP_SHORTCUTS, shortcutLabel, type AppShortcuts } from './app-shortcuts.js';
+import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
+import { FIXED_SHORTCUTS, SHORTCUT_COMMANDS } from './shortcut-commands.js';
+import { ShortcutRecorder } from './ShortcutRecorder.js';
 import styles from './app-shortcut-settings.module.css';
-
-type ShortcutField = keyof AppShortcuts;
-
-function recorderLabel(recording: boolean, value: AppShortcutBinding): string {
-  if (recording) {
-    return '请按下快捷键…';
-  }
-  return value === 'none' ? '点击设置快捷键' : shortcutLabel(value);
-}
 
 export function AppShortcutSettings(props: {
   readonly shortcuts: AppShortcuts;
-  readonly onChange: (shortcuts: AppShortcuts) => void;
+  readonly onChange: (shortcuts: AppShortcuts) => void | Promise<void>;
+  readonly composerSendShortcut?: ComposerSendShortcut | undefined;
+  readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
 }) {
+  const [search, setSearch] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const match = (label: string, binding = '') =>
+    `${label} ${binding}`.toLowerCase().includes(search.trim().toLowerCase());
+  const commands = SHORTCUT_COMMANDS.filter((command) =>
+    match(command.label, shortcutLabel(props.shortcuts[command.id])),
+  );
+  const fixed = FIXED_SHORTCUTS.filter((command) =>
+    match(command.label, shortcutLabel(command.binding)),
+  );
+  const send = props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
+  const update = async (shortcuts: AppShortcuts) => {
+    setSaving(true);
+    try {
+      await props.onChange(shortcuts);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const reset = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      await props.onChange(DEFAULT_APP_SHORTCUTS);
+      props.onSaveComposerSendShortcut?.(DEFAULT_COMPOSER_SEND_SHORTCUT);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '快捷键未保存，请重试。');
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <section className={styles.section} data-app-shortcut-settings="true">
-      <div className={styles.heading}>
-        <strong>通用</strong>
-        <span>选中一项后直接按下新的快捷键。Esc 取消，Backspace 或 Delete 清除。</span>
+      <div className={styles.toolbar}>
+        <Input
+          aria-label="搜索快捷键"
+          placeholder="搜索快捷键"
+          prefix={<Search size={16} />}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          allowClear
+        />
+        <Button loading={saving} onClick={() => void reset()}>
+          全部恢复默认
+        </Button>
       </div>
+      <p className={styles.hint}>
+        点击按键绑定后按下新组合键。点击别处取消录入，删除按钮清除绑定。
+      </p>
+      {error ? (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      ) : null}
       <div className={styles.card}>
-        <ShortcutRecorder
-          label="收起或展开侧边栏"
-          field="toggleSidebar"
-          value={props.shortcuts.toggleSidebar}
-          blocked={props.shortcuts.newTask}
-          onChange={props.onChange}
-          shortcuts={props.shortcuts}
-        />
-        <ShortcutRecorder
-          label="开始新对话"
-          field="newTask"
-          value={props.shortcuts.newTask}
-          blocked={props.shortcuts.toggleSidebar}
-          onChange={props.onChange}
-          shortcuts={props.shortcuts}
-        />
+        <div className={styles.tableHead}>
+          <span>命令</span>
+          <span>按键绑定</span>
+          <span>操作</span>
+        </div>
+        {commands.map((command) => (
+          <ShortcutRecorder
+            key={command.id}
+            command={command}
+            shortcuts={props.shortcuts}
+            onChange={update}
+            disabled={saving}
+          />
+        ))}
+        {match('发送消息') ? (
+          <div className={styles.row} data-shortcut-row="sendMessage">
+            <span className={styles.label}>发送消息</span>
+            <Select
+              aria-label="发送消息快捷键"
+              value={send}
+              disabled={props.onSaveComposerSendShortcut === undefined}
+              onChange={(shortcut) => props.onSaveComposerSendShortcut?.(shortcut)}
+              options={[
+                { value: 'enter', label: 'Enter' },
+                { value: 'modifier-enter', label: shortcutLabel('modifier|Enter') },
+              ]}
+            />
+            <span className={styles.fixed}>—</span>
+          </div>
+        ) : null}
+        {match('输入时换行') ? (
+          <div className={styles.row} data-shortcut-row="newline">
+            <span className={styles.label}>输入时换行</span>
+            <span>
+              <kbd>{send === 'enter' ? shortcutLabel('shift|Enter') : 'Enter'}</kbd>
+            </span>
+            <span className={styles.fixed}>—</span>
+          </div>
+        ) : null}
+        {fixed.map((command) => (
+          <div className={styles.row} key={command.id} data-shortcut-row={command.id}>
+            <span className={styles.label}>{command.label}</span>
+            <span>
+              <kbd>{'literal' in command ? command.binding : shortcutLabel(command.binding)}</kbd>
+            </span>
+            <span className={styles.fixed} title="固定按键">
+              —
+            </span>
+          </div>
+        ))}
+        {commands.length === 0 &&
+        fixed.length === 0 &&
+        !match('发送消息') &&
+        !match('输入时换行') ? (
+          <p className={styles.empty}>没有匹配的快捷键</p>
+        ) : null}
       </div>
     </section>
   );
-}
-
-function ShortcutRecorder(props: {
-  readonly label: string;
-  readonly field: ShortcutField;
-  readonly value: AppShortcutBinding;
-  readonly blocked: AppShortcutBinding;
-  readonly shortcuts: AppShortcuts;
-  readonly onChange: (shortcuts: AppShortcuts) => void;
-}) {
-  const [recording, setRecording] = useState(false);
-  const [error, setError] = useState('');
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (!recording) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.key === 'Escape') {
-      setRecording(false);
-      setError('');
-      return;
-    }
-    if (event.key === 'Backspace' || event.key === 'Delete') {
-      updateBinding(props, 'none');
-      setRecording(false);
-      setError('');
-      return;
-    }
-    const binding = shortcutFromEvent(event.nativeEvent);
-    if (binding === undefined) {
-      setError('请同时按下 Ctrl / ⌘、Alt 之一，或使用 F1–F12。');
-      return;
-    }
-    if (binding === props.blocked) {
-      setError('该快捷键已用于另一项操作。');
-      return;
-    }
-    updateBinding(props, binding);
-    setRecording(false);
-    setError('');
-  };
-  return (
-    <div className={styles.row} data-shortcut-row={props.field}>
-      <span className={styles.label}>{props.label}</span>
-      <div className={styles.control}>
-        <Button
-          className={styles.recorder ?? ''}
-          data-recording={String(recording)}
-          data-shortcut-field={props.field}
-          aria-label={`${props.label}：${recording ? '正在录入快捷键' : shortcutLabel(props.value)}`}
-          onClick={() => {
-            setRecording(true);
-            setError('');
-          }}
-          onBlur={() => setRecording(false)}
-          onKeyDown={onKeyDown}
-        >
-          <span>{recorderLabel(recording, props.value)}</span>
-        </Button>
-        {props.value === 'none' ? null : (
-          <Button
-            type="text"
-            className={styles.clear ?? ''}
-            aria-label={`清除${props.label}快捷键`}
-            icon={<X size={16} />}
-            onClick={() => {
-              updateBinding(props, 'none');
-              setRecording(false);
-              setError('');
-            }}
-          />
-        )}
-        {error === '' ? null : (
-          <span className={styles.error} role="alert">
-            {error}
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function updateBinding(
-  props: {
-    readonly field: ShortcutField;
-    readonly shortcuts: AppShortcuts;
-    readonly onChange: (shortcuts: AppShortcuts) => void;
-  },
-  binding: AppShortcutBinding,
-) {
-  props.onChange({ ...props.shortcuts, [props.field]: binding });
 }

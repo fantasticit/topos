@@ -1,3 +1,4 @@
+import { registerWindowShortcut } from './native-shortcuts.js';
 import type { ComponentProps } from 'react';
 
 import type { AppSettings } from './AppSettings.js';
@@ -45,7 +46,10 @@ export function settingsPanelPropsOf(
     skins: state.skins,
     dispatch,
     appShortcuts: state.appShortcuts,
-    onSaveAppShortcuts: (shortcuts: AppShortcuts) => {
+    onSaveAppShortcuts: async (shortcuts: AppShortcuts) => {
+      if (shortcuts.toggleWindow !== state.appShortcuts.toggleWindow) {
+        await registerWindowShortcut(shortcuts.toggleWindow);
+      }
       dispatch({ type: 'app-shortcuts', shortcuts });
       saveAppShortcuts(shortcuts);
     },

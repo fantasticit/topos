@@ -1,119 +1,101 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
-
-.heading {
+.toolbar {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  gap: 12px;
+  align-items: center;
 }
-
-.heading strong {
-  color: hsl(var(--foreground) / 0.62);
-  font-size: var(--fs-sm);
-  font-weight: 550;
+.toolbar > :first-child {
+  flex: 1;
+  min-width: 0;
 }
-
-.heading span {
-  color: hsl(var(--foreground) / 0.52);
+.hint {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.65);
   font-size: var(--fs-xs);
   line-height: 1.6;
 }
-
 .card {
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: 16px;
-  background: hsl(var(--card) / 0.58);
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
 }
-
-.row {
-  min-height: 64px;
+.row,
+.tableHead {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(240px, 0.9fr);
+  grid-template-columns: minmax(140px, 1.2fr) minmax(140px, 1fr) 44px;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
   padding: 10px 16px;
+  min-height: 52px;
 }
-
-.row + .row {
+.tableHead {
+  color: hsl(var(--foreground) / 0.6);
+  font-size: var(--fs-xs);
+  background: hsl(var(--muted) / 0.4);
+}
+.row {
   border-top: 1px solid hsl(var(--border));
 }
-
 .label {
-  color: hsl(var(--foreground));
   font-size: var(--fs-sm);
-  font-weight: 600;
 }
-
+.label small {
+  display: block;
+  margin-top: 2px;
+  color: hsl(var(--foreground) / 0.6);
+  font-size: var(--fs-2xs);
+}
 .control {
-  position: relative;
   min-width: 0;
 }
-
 .recorder:global(.ant-btn) {
-  width: 100%;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding-inline: 14px 40px;
-  color: hsl(var(--foreground));
-  text-align: left;
-  border-radius: 12px;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
 }
-
-.recorder span {
-  font-size: var(--fs-sm);
-  font-weight: 500;
-}
-
-/* `--primary` / `--destructive` 是从别处模板抄来的名字，本仓调色板里没有它们
-   （审计见 `test/tone-tokens-defined.test.ts`）。按语义对齐：主色是 `--brand`，
-   错误是 `--danger`。 */
 .recorder[data-recording='true'] {
   border-color: hsl(var(--brand));
-  background: hsl(var(--brand) / 0.05);
 }
-
-.recorder[data-recording='false'] span:only-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.row kbd {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--muted) / 0.65);
+  font: inherit;
+  font-size: var(--fs-sm);
   white-space: nowrap;
 }
-
-.clear:global(.ant-btn) {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 28px;
-  height: 28px;
-  color: hsl(var(--foreground) / 0.62);
+.fixed {
+  color: hsl(var(--foreground) / 0.45);
+  text-align: center;
 }
-
 .error {
   display: block;
-  margin-top: 6px;
   color: hsl(var(--danger));
-  font-size: var(--fs-2xs);
-  line-height: 1.4;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  margin-top: 4px;
 }
-
+.empty {
+  padding: 24px;
+  text-align: center;
+  color: hsl(var(--foreground) / 0.65);
+}
 @media (max-width: 640px) {
-  .row {
-    min-height: 0;
-    grid-template-columns: 1fr;
-    gap: 10px;
-    padding: 12px;
+  .row,
+  .tableHead {
+    grid-template-columns: minmax(100px, 1fr) minmax(100px, 1fr) 32px;
+    gap: 8px;
+    padding: 8px 12px;
   }
-
-  .recorder:global(.ant-btn) {
-    height: 40px;
-  }
-
-  .clear:global(.ant-btn) {
-    top: 6px;
+  .toolbar {
+    flex-wrap: wrap;
   }
 }
