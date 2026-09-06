@@ -148,20 +148,42 @@ it('加密上传图片后与说明文字一起发送', async () => {
     ],
   );
 
-  expect(fetcher).toHaveBeenCalledTimes(7);
+  expect(fetcher).toHaveBeenCalledTimes(10);
+  expect(bodies).toHaveLength(4);
   expect(bodies[0]).toMatchObject({
     msg: {
-      item_list: [
-        { type: 1, text_item: { text: '图片结果' } },
-        {
-          type: 2,
-          image_item: {
-            media: { encrypt_query_param: 'download-param', encrypt_type: 1 },
-          },
-        },
-        { type: 4, file_item: { file_name: '报告.pdf', len: '4' } },
-        { type: 5, video_item: { video_size: 16 } },
-      ],
+      item_list: [{ type: 1, text_item: { text: '图片结果' } }],
     },
   });
+  expect(bodies[1]).toMatchObject({
+    msg: {
+      item_list: [{ type: 2, image_item: { media: { encrypt_query_param: 'download-param' } } }],
+    },
+  });
+  expect(bodies[2]).toMatchObject({
+    msg: {
+      item_list: [{ type: 4, file_item: { file_name: '报告.pdf', len: '4' } }],
+    },
+  });
+  expect(bodies[3]).toMatchObject({
+    msg: {
+      item_list: [{ type: 5, video_item: { video_size: 16 } }],
+    },
+  });
+});
+
+it('平台明确拒绝发送时返回失败而不是等待用户操作', async () => {
+  const adapter = createWeixinAdapter(
+    vi.fn().mockResolvedValue(new Response(JSON.stringify({ ret: 400, errmsg: 'invalid item' }))),
+  );
+
+  await expect(
+    adapter.send(
+      { token: 'token', baseUrl: 'https://ilinkai.weixin.qq.com' },
+      { sender: 'u1', conversation: 'u1', group: false },
+      '结果',
+      'context',
+      new AbortController().signal,
+    ),
+  ).rejects.toMatchObject({ kind: 'failed' });
 });

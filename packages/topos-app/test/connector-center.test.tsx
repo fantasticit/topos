@@ -28,7 +28,7 @@ it('从目录进入授权，凭据验证成功后仍需用户保存配置', asyn
               { key: 'botId', label: '机器人 ID', secret: false, required: true },
               { key: 'secret', label: '机器人 Secret', secret: true, required: true },
             ],
-            senderMode: 'allowlist',
+            senderMode: 'authenticated-account',
           },
           capabilities: {
             receiveTasks: true,
@@ -63,6 +63,9 @@ it('从目录进入授权，凭据验证成功后仍需用户保存配置', asyn
   );
   await screen.findByLabelText('任务工作区');
   expect(configure).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: '保存连接' }));
+  await waitFor(() => expect(configure).toHaveBeenCalledTimes(1));
+  expect(configure.mock.calls[0]?.[1]).toMatchObject({ sandboxMode: 'workspace-write' });
 });
 
 it('插件独立页保留连接器入口并显示图标', async () => {

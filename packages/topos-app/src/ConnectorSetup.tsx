@@ -352,7 +352,7 @@ function ConnectorRouting(props: {
         ? [props.account]
         : [],
     allowedGroups: [],
-    sandboxMode: 'read-only',
+    sandboxMode: 'workspace-write',
     receive: true,
     send: true,
   };

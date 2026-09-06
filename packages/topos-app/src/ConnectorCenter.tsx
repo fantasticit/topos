@@ -9,6 +9,7 @@ import type {
 } from './connector-commands.js';
 import { ConnectorSetup } from './ConnectorSetup.js';
 import { ConnectorProviderIcon } from './ConnectorProviderIcon.js';
+import { connectorCardAction, connectorNeedsAttention } from './connector-center-state.js';
 import styles from './connector-center.module.css';
 
 const HEALTH: Record<Connection['health'], string> = {
@@ -138,7 +139,7 @@ export function ConnectorCenter(props: {
           const connections =
             data?.connections.filter((one) => one.provider === definition.id) ?? [];
           const attention = connectorNeedsAttention(connections, data?.deliveries ?? []);
-          const action = cardAction(connections.length, attention);
+          const action = connectorCardAction(connections.length, attention);
           return (
             <Button
               type="text"
@@ -336,12 +337,6 @@ export function ConnectorCenter(props: {
   );
 }
 
-function cardAction(connectionCount: number, attention: boolean): string {
-  if (connectionCount === 0) {
-    return '连接';
-  }
-  return attention ? '处理' : '管理';
-}
 function ConnectorManagement(props: {
   connection: Connection;
   data: ConnectorListing;
@@ -490,20 +485,5 @@ function ConnectorManagement(props: {
         <p>平台没有返回确定结果。请先核对收件端；继续操作可能发送一条重复消息。</p>
       </Modal>
     </Modal>
-  );
-}
-
-function connectorNeedsAttention(
-  connections: readonly Connection[],
-  deliveries: readonly ConnectorListing['deliveries'][number][],
-): boolean {
-  const ids = new Set(connections.map((one) => one.id));
-  return (
-    connections.some((one) => one.health !== 'ready' || !one.receive || !one.send) ||
-    deliveries.some(
-      (one) =>
-        ids.has(one.connectionId) &&
-        ['failed', 'uncertain', 'waiting-user', 'paused'].includes(one.state),
-    )
   );
 }

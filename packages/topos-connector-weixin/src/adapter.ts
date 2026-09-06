@@ -93,31 +93,34 @@ function sender(fetcher: typeof fetch, context: ConnectorAdapterContext | undefi
     } catch {
       throw new DeliveryError('retryable');
     }
-    let result;
-    try {
-      result = await request(
-        fetcher,
-        credential.baseUrl ?? BASE_URL,
-        'ilink/bot/sendmessage',
-        signal,
-        {
-          msg: {
-            from_user_id: '',
-            to_user_id: target.sender,
-            client_id: randomUUID(),
-            message_type: 2,
-            message_state: 2,
-            context_token: replyContext,
-            item_list: [...(text === '' ? [] : [{ type: 1, text_item: { text } }]), ...mediaItems],
+    const items = [...(text === '' ? [] : [{ type: 1, text_item: { text } }]), ...mediaItems];
+    for (const item of items) {
+      let result;
+      try {
+        result = await request(
+          fetcher,
+          credential.baseUrl ?? BASE_URL,
+          'ilink/bot/sendmessage',
+          signal,
+          {
+            msg: {
+              from_user_id: '',
+              to_user_id: target.sender,
+              client_id: randomUUID(),
+              message_type: 2,
+              message_state: 2,
+              context_token: replyContext,
+              item_list: [item],
+            },
           },
-        },
-        credential.token,
-      );
-    } catch {
-      throw new DeliveryError('uncertain');
-    }
-    if (result.ret !== undefined && result.ret !== 0) {
-      throw new DeliveryError('waiting-user');
+          credential.token,
+        );
+      } catch {
+        throw new DeliveryError('uncertain');
+      }
+      if (result.ret !== undefined && result.ret !== 0) {
+        throw new DeliveryError('failed');
+      }
     }
   };
   return send;

@@ -53,10 +53,7 @@ export async function handleConnector(
     await host.workspaceOf(workspaceId);
     const modelProfileId = optionalString(draft, 'modelProfileId');
     await host.requireModel(modelProfileId);
-    const sandboxMode = draft.sandboxMode;
-    if (sandboxMode !== 'read-only' && sandboxMode !== 'workspace-write') {
-      throw new Error('请选择只读或工作区写入权限。');
-    }
+    const sandboxMode = sandboxModeOf(draft);
     await manager.configure(
       id,
       {
@@ -106,6 +103,13 @@ function strings(raw: unknown): string[] {
     throw new Error('成员或群标识格式无效，请检查后重试。');
   }
   return [...new Set(raw as string[])];
+}
+function sandboxModeOf(draft: Record<string, unknown>): 'read-only' | 'workspace-write' {
+  const sandboxMode = draft.sandboxMode ?? 'workspace-write';
+  if (sandboxMode !== 'read-only' && sandboxMode !== 'workspace-write') {
+    throw new Error('请选择只读或工作区写入权限。');
+  }
+  return sandboxMode;
 }
 function revisionOf(params: Record<string, unknown>): number {
   if (!Number.isSafeInteger(params.revision) || Number(params.revision) < 1) {

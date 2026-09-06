@@ -3,6 +3,7 @@ import AiBot from '@wecom/aibot-node-sdk';
 import {
   DeliveryError,
   type ConnectorAdapter,
+  type ConnectorDefinition,
   type Credential,
   type InboundMessage,
 } from '@topos/plugin-connectors';
@@ -30,6 +31,23 @@ const logger = {
   info: () => undefined,
   warn: () => undefined,
   error: () => undefined,
+};
+const DEFINITION: ConnectorDefinition = {
+  id: 'wecom',
+  name: '企业微信',
+  description: '连接智能机器人，接收私聊与群内提及，将结果回复给允许的成员或群。',
+  auth: 'credentials',
+  icon: WECOM_ICON,
+  setup: {
+    title: '接入企业微信智能机器人',
+    instructions: '在企业微信智能机器人的 API 模式配置中获取凭据。凭据仅由本机宿主保存。',
+    credentialFields: [
+      { key: 'botId', label: '机器人 ID', secret: false, required: true },
+      { key: 'secret', label: '机器人 Secret', secret: true, required: true },
+    ],
+    senderMode: 'allowlist',
+  },
+  capabilities: { receiveTasks: true, reply: true, sendProactive: 'supported', groups: true },
 };
 function objectOf(raw: unknown): Record<string, unknown> {
   return typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
@@ -71,23 +89,7 @@ function adapterOf(
   channelOf: (credential: Credential) => Channel,
 ): ConnectorAdapter {
   return {
-    definition: {
-      id: 'wecom',
-      name: '企业微信',
-      description: '连接智能机器人，接收私聊与群内提及，将结果回复给允许的成员或群。',
-      auth: 'credentials',
-      icon: WECOM_ICON,
-      setup: {
-        title: '接入企业微信智能机器人',
-        instructions: '在企业微信智能机器人的 API 模式配置中获取凭据。凭据仅由本机宿主保存。',
-        credentialFields: [
-          { key: 'botId', label: '机器人 ID', secret: false, required: true },
-          { key: 'secret', label: '机器人 Secret', secret: true, required: true },
-        ],
-        senderMode: 'allowlist',
-      },
-      capabilities: { receiveTasks: true, reply: true, sendProactive: 'supported', groups: true },
-    },
+    definition: DEFINITION,
     textLimit: 4000,
     authorize: async (id, credential, signal) => {
       const channel = channelOf(credential);
