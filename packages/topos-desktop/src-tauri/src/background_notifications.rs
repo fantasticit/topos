@@ -73,7 +73,9 @@ pub(super) fn start(app: &AppHandle) {
 }
 
 async fn monitor(app: AppHandle) {
-  let client = reqwest::Client::new();
+  // **不许走代理**：目标永远是 `127.0.0.1`，而请求头里带着会话凭证。理由写在
+  // `daemon::loopback_client` 上。
+  let client = super::daemon::loopback_client();
   loop {
     if let Some(session) = session_of(&app) {
       if let Err(error) = watch(&app, &client, &session).await {
@@ -303,6 +305,30 @@ fn active(phase: &str) -> bool {
 mod tests {
   use super::*;
 
+  /** 一次 `accept` 最多等这么久。够慢机器上的一次本机连接，又远小于挂死。 */
+  const ACCEPT_BUDGET: Duration = Duration::from_secs(5);
+
+  /// 收一条连接；`budget` 内没等到就认输返回 `None`，绝不无限期阻塞。
+  fn accept_within(listener: &std::net::TcpListener, budget: Duration) -> Option<std::net::TcpStream> {
+    let deadline = std::time::Instant::now() + budget;
+    loop {
+      match listener.accept() {
+        Ok((socket, _)) => {
+          socket.set_nonblocking(false).ok()?;
+          return Some(socket);
+        }
+        // 轮询 tick，不是"睡一会儿再断言"：判据是上面那个 deadline。
+        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+          if std::time::Instant::now() >= deadline {
+            return None;
+          }
+          std::thread::sleep(Duration::from_millis(10));
+        }
+        Err(_) => return None,
+      }
+    }
+  }
+
   fn session(phase: &str) -> SessionStatus {
     SessionStatus {
       session_id: "s1".into(),
@@ -414,11 +440,24 @@ mod tests {
 
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
+    /*
+     * **两次 accept 都有上限。**
+     *
+     * 从前它们是裸的阻塞 `accept()`：连接一旦没到（本仓实测过一次——环境里的
+     * `http_proxy` 把发往 `127.0.0.1` 的请求整个劫走了），服务端线程永远等下去，
+     * 收尾的 `server.join()` 跟着挂死，这条用例便**再也不会红，只会转**。
+     * 一条挂死的用例比一条红的难查得多，判据也从此说不出话。
+     */
+    listener.set_nonblocking(true).unwrap();
     let server = std::thread::spawn(move || {
-      let (first, _) = listener.accept().unwrap();
+      let Some(first) = accept_within(&listener, ACCEPT_BUDGET) else {
+        return false;
+      };
       std::thread::sleep(Duration::from_millis(1_500));
       drop(first);
-      let (mut second, _) = listener.accept().unwrap();
+      let Some(mut second) = accept_within(&listener, ACCEPT_BUDGET) else {
+        return false;
+      };
       let mut request = Vec::new();
       let mut chunk = [0_u8; 512];
       while !request.windows(4).any(|window| window == b"\r\n\r\n") {
@@ -436,10 +475,11 @@ mod tests {
         body
       )
       .unwrap();
+      true
     });
 
     tauri::async_runtime::block_on(async {
-      let client = reqwest::Client::new();
+      let client = crate::daemon::loopback_client();
       let session = Session {
         port,
         token: "test-token".into(),
@@ -449,13 +489,13 @@ mod tests {
         fetch(&client, &session, "first"),
       )
       .await;
-      let next_client = reqwest::Client::new();
+      let next_client = crate::daemon::loopback_client();
       let second = tokio::time::timeout(
         Duration::from_secs(1),
         fetch(&next_client, &session, "second"),
       )
       .await;
-      server.join().unwrap();
+      assert!(server.join().unwrap(), "补取请求没有到达本机监听端口");
 
       assert!(matches!(first, Ok(Err(_))));
       assert!(

@@ -212,7 +212,7 @@ fn session_of(app: &AppHandle) -> Option<Session> {
 /// 向后台服务发一条带会话凭证的 GET。**凭证走请求头，不走 URL**：
 /// URL 会进日志、进 referrer、进崩溃转储，而请求头不会。
 async fn get_from_daemon(session: &Session, path: &str) -> Result<reqwest::Response, String> {
-  reqwest::Client::new()
+  daemon::loopback_client()
     .get(format!("http://127.0.0.1:{}{}", session.port, path))
     .header("x-topos-token", &session.token)
     .send()
@@ -805,7 +805,7 @@ struct BootstrapDenied {
  * 拿的就是它的权威结论。
  */
 async fn redeem(app: &AppHandle, port: u16, credential: Option<String>) -> Result<u16, Denial> {
-  let client = reqwest::Client::new();
+  let client = daemon::loopback_client();
   let request = bootstrap_request(&client, port, credential.as_deref())
     .map_err(|error| transport_denial(&error.to_string()))?;
   let response = client
