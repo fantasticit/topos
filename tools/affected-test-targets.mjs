@@ -431,7 +431,69 @@ export const TARGETED_TEST_ENTRIES = [
   ],
   [
     'packages/topos-app/src/AppShell.tsx',
-    ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],
+    [
+      'test/mcp-plugin-placement.test.tsx',
+      'test/app.behavior.test.tsx',
+      /*
+       * 产物快捷键的取件规则接在这里（`onArtifacts` 里那句 `latestArtifactOf`）。只测那个
+       * 纯函数守不住这一格——调用点改回 `find` 时，纯函数那份用例照样全绿。
+       */
+      'test/app-shortcuts-wire.test.tsx',
+    ],
+  ],
+  /*
+   * **应用快捷键那一族**。判据一律是「谁执行到它」，不是「谁 import 它」：
+   *
+   *  - `AppShortcutSettings.tsx` / `ShortcutRecorder.tsx`：`AppSettings.tsx:100` 那句
+   *    `if (props.pane !== 'shortcuts') return null` 之后才渲染，是**条件执行**，因此登记
+   *    得起来。除了它自己那份用例，还有两份真的点开这一页：`composer-shortcut-settings`
+   *    （`fireEvent.click([data-settings-pane="shortcuts"])`）与 `settings-frame`（`PANES`
+   *    数组里含 `'shortcuts'`，逐页遍历）。录入器被面板无条件渲染，两者执行面重合。
+   *  - `native-shortcuts.ts`：三个调用点——`use-app-shortcuts` 的挂载副作用、
+   *    `settings-panel` 的保存、`ShortcutRecorder` 里的 `nativeShortcutInvoke`。
+   *    `onboarding-window-controls` 是唯一一份真的断言 `set_window_shortcut` 被调用的。
+   *  - `use-app-shortcuts.ts`：`AppShell` 无条件调用它，但它的**行为**只有这四份在验：
+   *    绑定与档位（`use-app-shortcuts`）、浮层让位（`overlay-shortcut-guard`）、真实接线
+   *    （`app-shortcuts-wire`）、原生窗口键（`onboarding-window-controls`）。
+   *  - `session-artifacts.ts`：`AppShell` 里只在按下产物快捷键那一下才执行。
+   */
+  [
+    'packages/topos-app/src/AppShortcutSettings.tsx',
+    [
+      'test/app-shortcut-settings.test.tsx',
+      'test/composer-shortcut-settings.test.tsx',
+      'test/settings-frame.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/ShortcutRecorder.tsx',
+    [
+      'test/app-shortcut-settings.test.tsx',
+      'test/composer-shortcut-settings.test.tsx',
+      'test/settings-frame.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/native-shortcuts.ts',
+    [
+      'test/native-shortcuts.test.ts',
+      'test/use-app-shortcuts.test.ts',
+      'test/app-shortcut-settings.test.tsx',
+      'test/onboarding-window-controls.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/use-app-shortcuts.ts',
+    [
+      'test/use-app-shortcuts.test.ts',
+      'test/overlay-shortcut-guard.test.tsx',
+      'test/app-shortcuts-wire.test.tsx',
+      'test/onboarding-window-controls.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/session-artifacts.ts',
+    ['test/session-artifacts.test.ts', 'test/app-shortcuts-wire.test.tsx'],
   ],
   /*
    * 输入区那一带与它上面的上下文用量按钮。**此前一条都没登记**，于是改这几个文件时
