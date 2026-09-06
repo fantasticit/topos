@@ -1,4 +1,4 @@
-import { Button, Layout } from 'antd';
+import { Button, Layout, message } from 'antd';
 import { useEffect, useState } from 'react';
 
 import { ActiveDock } from './ActiveDock.js';
@@ -31,6 +31,7 @@ import type { AppState } from './app-state.js';
 import type { ShellProps } from './app-shell-props.js';
 import { listedSkills } from './app-state.js';
 import { MAIN_ROUTES } from './nav.js';
+import { latestArtifactOf } from './session-artifacts.js';
 import { settingsPanelPropsOf } from './settings-panel.js';
 import type { AutomationPort } from './use-automation.js';
 import { cx } from './cx.js';
@@ -153,10 +154,13 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
         setTranscriptPreview(null);
         return;
       }
-      const artifact = props.library.find((item) => item.sessionId === state.currentSessionId);
-      if (artifact !== undefined) {
-        openTranscriptArtifact(artifact.id);
+      const artifact = latestArtifactOf(props.library, state.currentSessionId);
+      if (artifact === undefined) {
+        // 按键已经被 preventDefault 吃掉，这里不出声就等于快捷键坏了。
+        void message.info('当前对话还没有产物文件，任务生成文件后可用此快捷键打开。');
+        return;
       }
+      openTranscriptArtifact(artifact.id);
     },
     onStop: props.onStop,
     busy: runInFlight(props.current?.phase),

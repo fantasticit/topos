@@ -75,3 +75,35 @@ it('全部恢复默认同时恢复应用绑定与发送方式', async () => {
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('modifier-enter'));
   expect(onChange).toHaveBeenCalledWith(DEFAULT_APP_SHORTCUTS);
 });
+
+it('为停止生成录入带修饰键的 Escape 时按原样保存', () => {
+  const onChange = vi.fn();
+  render(<AppShortcutSettings shortcuts={DEFAULT_APP_SHORTCUTS} onChange={onChange} />);
+  const recorder = document.querySelector('[data-shortcut-field="stopGeneration"]') as Element;
+  fireEvent.click(recorder);
+  fireEvent.keyDown(recorder, { code: 'Escape', key: 'Escape', ctrlKey: true });
+  expect(onChange).toHaveBeenCalledWith({
+    ...DEFAULT_APP_SHORTCUTS,
+    stopGeneration: 'modifier|Escape',
+  });
+});
+
+/**
+ * 应用绑定那一半失败（原生窗口组合键注册不下来时它必然 reject）不该把发送方式的
+ * 恢复一起拖掉——两者之间没有任何依赖。
+ */
+it('恢复默认时应用绑定保存失败仍恢复发送方式', async () => {
+  const onChange = vi.fn().mockRejectedValue(new Error('window-shortcut-unavailable'));
+  const send = vi.fn();
+  const { getByRole } = render(
+    <AppShortcutSettings
+      shortcuts={{ ...DEFAULT_APP_SHORTCUTS, toggleWindow: 'alt|shift|KeyQ' }}
+      onChange={onChange}
+      composerSendShortcut="enter"
+      onSaveComposerSendShortcut={send}
+    />,
+  );
+  fireEvent.click(getByRole('button', { name: '全部恢复默认' }));
+  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+  expect(send).toHaveBeenCalledWith('modifier-enter');
+});

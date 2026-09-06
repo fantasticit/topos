@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { message } from 'antd';
 import { App } from '@/App.js';
 import { initialState } from '@/app-state.js';
 
@@ -49,4 +50,12 @@ it.each(['queued', 'needs-input'] as const)('任务处于 %s 时输入框外也�
   await waitFor(() => expect(document.querySelector('[data-composer-send="stop"]')).not.toBeNull());
   fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
   expect(call).toHaveBeenCalledWith('session.interrupt', { sessionId: 's1' });
+});
+
+it('当前对话没有产物时，产物快捷键给出反馈而不是静默吃掉按键', () => {
+  const info = vi.spyOn(message, 'info').mockReturnValue(undefined as never);
+  render(<App initial={initialState()} />);
+  fireEvent.keyDown(window, { code: 'KeyB', ctrlKey: true, shiftKey: true });
+  expect(info).toHaveBeenCalled();
+  info.mockRestore();
 });

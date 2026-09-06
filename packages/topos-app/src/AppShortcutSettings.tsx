@@ -38,8 +38,9 @@ export function AppShortcutSettings(props: {
     setSaving(true);
     setError('');
     try {
-      await props.onChange(DEFAULT_APP_SHORTCUTS);
+      // 发送方式先落地：它与原生窗口组合键之间没有依赖，不该被后者的注册失败连坐。
       props.onSaveComposerSendShortcut?.(DEFAULT_COMPOSER_SEND_SHORTCUT);
+      await props.onChange(DEFAULT_APP_SHORTCUTS);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '快捷键未保存，请重试。');
     } finally {

@@ -52,7 +52,14 @@ export function ShortcutRecorder(props: {
       void save('none');
       return;
     }
-    const binding = event.key === 'Escape' ? 'Escape' : shortcutFromEvent(event.nativeEvent);
+    /*
+     * 裸 `Esc` 才是那个「按下什么就存什么」的例外（`shortcutFromEvent` 不收无修饰键的
+     * 组合）。带上修饰键之后它就是个普通组合键，折成裸 `Esc` 会把用户刚刚特意选的组合
+     * 换成一个全局停止键，与他的选择正好相反。
+     */
+    const bare = !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey);
+    const binding =
+      event.key === 'Escape' && bare ? 'Escape' : shortcutFromEvent(event.nativeEvent);
     if (binding === undefined) {
       setError('请按下包含 Ctrl / ⌘、Alt 的组合键，或使用 F1–F12。');
       return;
