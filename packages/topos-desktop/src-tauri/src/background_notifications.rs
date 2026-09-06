@@ -136,7 +136,10 @@ async fn watch(app: &AppHandle, client: &reqwest::Client, session: &Session) -> 
             .and_then(|before| notice_for(before, &after, reason.as_deref()));
           if enabled && !foreground && notice.is_some() {
             let permission = super::system_preferences::notification_permission().await;
-            if delivery_authorized(permission) {
+            if permission
+              .ok()
+              .is_some_and(super::system_preferences::notification_delivery_allowed)
+            {
               deliver(app, notice);
             }
           }
@@ -221,19 +224,9 @@ fn active(phase: &str) -> bool {
   matches!(phase, "running" | "queued" | "needs-input")
 }
 
-fn delivery_authorized(
-  permission: Result<super::system_preferences::NotificationPermission, String>,
-) -> bool {
-  matches!(
-    permission,
-    Ok(super::system_preferences::NotificationPermission::Granted)
-  )
-}
-
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::system_preferences::NotificationPermission;
 
   fn session(phase: &str) -> SessionStatus {
     SessionStatus {
@@ -304,12 +297,4 @@ mod tests {
     );
   }
 
-  #[test]
-  fn 只有系统已授权时允许原生投递() {
-    assert!(delivery_authorized(Ok(NotificationPermission::Granted)));
-    assert!(!delivery_authorized(Ok(NotificationPermission::Default)));
-    assert!(!delivery_authorized(Ok(NotificationPermission::Denied)));
-    assert!(!delivery_authorized(Ok(NotificationPermission::Unavailable)));
-    assert!(!delivery_authorized(Err("PERMISSION_QUERY_FAILED".into())));
-  }
 }

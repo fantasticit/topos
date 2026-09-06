@@ -127,6 +127,14 @@ describe('运行中途抛错', () => {
 
         const text = seen.map((envelope) => JSON.stringify(envelope)).join('');
         expect(text).toContain('端点连不上');
+        const terminal = [...seen]
+          .reverse()
+          .find(
+            (envelope) =>
+              (envelope as { type?: string; phase?: string }).type === 'status' &&
+              (envelope as { type?: string; phase?: string }).phase === 'idle',
+          ) as { reason?: unknown } | undefined;
+        expect(terminal?.reason).toEqual(expect.any(String));
       },
       { transport: explodingTransport() },
     );

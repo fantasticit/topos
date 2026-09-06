@@ -21,6 +21,17 @@ impl NotificationPermission {
   }
 }
 
+pub(super) fn notification_delivery_allowed(permission: NotificationPermission) -> bool {
+  delivery_allowed_for(permission, cfg!(target_os = "macos"))
+}
+
+fn delivery_allowed_for(
+  permission: NotificationPermission,
+  requires_explicit_authorization: bool,
+) -> bool {
+  !requires_explicit_authorization || permission == NotificationPermission::Granted
+}
+
 pub(super) fn autostart_enabled(app: &AppHandle) -> Result<bool, String> {
   let enabled = app.autolaunch().is_enabled().map_err(|error| error.to_string())?;
   if !enabled {
@@ -246,6 +257,14 @@ mod tests {
     assert_eq!(NotificationPermission::Denied.key(), "denied");
     assert_eq!(NotificationPermission::Default.key(), "default");
     assert_eq!(NotificationPermission::Unavailable.key(), "unavailable");
+  }
+
+  #[test]
+  fn 通知投递按平台权限模型裁决() {
+    assert!(delivery_allowed_for(NotificationPermission::Granted, true));
+    assert!(!delivery_allowed_for(NotificationPermission::Default, true));
+    assert!(!delivery_allowed_for(NotificationPermission::Denied, true));
+    assert!(delivery_allowed_for(NotificationPermission::Unavailable, false));
   }
 
   #[test]
