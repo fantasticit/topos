@@ -1,4 +1,4 @@
-import type { TranscriptState } from '@/transcript-model.js';
+import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { row } from './fixtures.js';
 
 /** 真实对话组件的混合活动预览，供亮暗主题与窄列检查。 */

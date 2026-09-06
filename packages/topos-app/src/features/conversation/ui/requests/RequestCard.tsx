@@ -1,0 +1,246 @@
+import { Card, Space, Tag, Typography } from 'antd';
+import { CircleCheck, CircleSlash, MessageCircleQuestion, ShieldAlert } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
+import styles from '@/features/conversation/ui/requests/request-card.module.css';
+import { requestToneOf } from '@/shared/lib/agent-identity.js';
+import { toolLabelOf } from '@/shared/lib/process-names.js';
+import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
+
+/**
+ * 转录里的一张请求卡片。**只读**——真正的交互控件在输入区，不在这里。
+ *
+ * 它据 `row.status` 换脸：未决时摆问题等作答，答完之后摆问题 + 用户答了什么。
+ * 此前它拿到了状态却不看，答完照旧渲染一排**空的**选项占位，屏幕上是几个灰方块。
+ *
+ * 位置由**它到达的先后**决定（`AppTranscript` 的 `assistantSurface`）：这张卡是
+ * 对话历史里的一件事，不是一个钉在末尾的面板。
+ */
+export function RequestCard(props: { row: GuiRow }) {
+  const type = props.row.requestType ?? 'unknown';
+  const status = props.row.status;
+  /*
+   * **"还等不等人答"只算一次，由这一位说了算。**
+   *
+   * 来源是 `projectRequestRow`：它拿宿主给的未决名单判过一遍，未决的那些留
+   * `frozen: false`，其余一律定稿。此前卡片自己按 `status` 判，而重开客户端之后
+   * 落点是空的（`requestOutcomes` 只活在界面进程里）——于是一屏答过的审批集体
+   * 退回「等你作答」，还各带一句"在下方输入区作答"，而输入区那边根本没有它们。
+   */
+  const pending = props.row.frozen !== true;
+  const choices = props.row.choiceIds ?? [];
+  return (
+    <Card
+      size="small"
+      className={styles.card ?? ''}
+      data-request={props.row.id}
+      data-request-type={type}
+      data-tone={requestToneOf(status, pending)}
+      {...(props.row.callId === undefined ? {} : { 'data-request-for': props.row.callId })}
+      {...(status === undefined ? {} : { 'data-request-status': status })}
+      {...(choices.length === 0 ? {} : { 'data-request-choices': choices.join(',') })}
+    >
+      <RequestHead
+        type={type}
+        status={status}
+        pending={pending}
+        approvalScope={props.row.approvalScope}
+      />
+      <RequestBody row={props.row} />
+    </Card>
+  );
+}
+
+/**
+ * 卡片顶上那一行：**这是什么事、轮到谁了**。
+ *
+ * 此前没有这一行——一张审批卡是三枚裸标签（工具名、违规类型、内核拦截），用户得
+ * 自己拼出"这是在问我要不要放行"。而未决与已答两种状态在屏幕上唯一的差别是底下
+ * 有没有一行小字，扫一眼分不出哪张还等着他。
+ */
+function RequestHead(props: {
+  type: string;
+  status: string | undefined;
+  pending: boolean;
+  approvalScope: 'workspace' | undefined;
+}) {
+  const pending = props.pending;
+  return (
+    <div className={styles.head} data-request-head={pending ? 'pending' : 'settled'}>
+      <span className={styles.headIcon} aria-hidden="true">
+        <RequestIcon type={props.type} status={props.status} />
+      </span>
+      <span className={styles.headTitle}>
+        {headTitle(props.type, pending, props.status, props.approvalScope)}
+      </span>
+      {pending ? <span className={styles.headHint}>在下方输入区作答</span> : null}
+    </div>
+  );
+}
+
+function RequestIcon(props: { type: string; status: string | undefined }): ReactNode {
+  if (props.status === 'answered') {
+    return <CircleCheck size={14} />;
+  }
+  if (props.status === 'rejected' || props.status === 'cancelled') {
+    return <CircleSlash size={14} />;
+  }
+  return props.type === 'permission' ? (
+    <ShieldAlert size={14} />
+  ) : (
+    <MessageCircleQuestion size={14} />
+  );
+}
+
+function headTitle(
+  type: string,
+  pending: boolean,
+  status: string | undefined,
+  approvalScope: 'workspace' | undefined,
+): string {
+  if (type === 'permission') {
+    if (pending) {
+      return '待批准';
+    }
+    if (status === 'answered') {
+      return approvalScope === 'workspace' ? '已在此工作区允许' : '已允许';
+    }
+    if (status === 'rejected') {
+      return '已拒绝';
+    }
+    if (status === 'cancelled') {
+      return '已取消';
+    }
+    if (status === 'unavailable') {
+      return '无法应答';
+    }
+    return '权限请求';
+  }
+  if (type === 'input') {
+    return pending ? '待回答' : '提问';
+  }
+  return pending ? '待处理' : '请求';
+}
+
+function RequestBody(props: { row: GuiRow }) {
+  const row = props.row;
+  if (row.requestType === 'input') {
+    return (
+      <div className={styles.body}>
+        {row.preview === undefined ? null : (
+          /*
+           * 提问正文**是模型写的 markdown**：它会列选项、加粗、贴代码。此前这里是
+           * 一个 `Typography.Paragraph` 直接吐原文，用户读到的是满屏 `**` 和反引号，
+           * 而这恰恰是最需要读清楚的一屏——他要照着它做决定。
+           */
+          // 桌面壳整页禁选，这里是他要照着做决定的提问正文，得让他抄得走。
+          <div
+            className={styles.prompt ?? ''}
+            data-request-prompt=""
+            data-md="true"
+            data-selectable
+          >
+            <MarkdownBody text={row.preview} live={!row.frozen} />
+          </div>
+        )}
+        <RequestAnswerLine row={row} />
+      </div>
+    );
+  }
+  if (row.violationKind === 'host.tool' && row.violationScope === 'mcp') {
+    return <McpPermissionBody row={row} />;
+  }
+  return (
+    <div className={styles.body}>
+      <Space size={8} wrap>
+        {row.toolName === undefined ? null : <Tag variant="filled">{row.toolName}</Tag>}
+        {row.violationKind === undefined ? null : (
+          <Tag variant="filled" data-request-violation={row.violationKind}>
+            {row.violationKind}
+          </Tag>
+        )}
+        {row.enforcedBy === undefined ? null : (
+          <Tag variant="filled" data-request-enforced={row.enforcedBy}>
+            {row.enforcedBy === 'kernel' ? '内核拦截' : '策略拦截'}
+          </Tag>
+        )}
+      </Space>
+      <RequestAnswerLine row={row} />
+    </div>
+  );
+}
+
+function McpPermissionBody(props: { row: GuiRow }) {
+  const row = props.row;
+  return (
+    <div className={styles.body} data-request-tool="mcp">
+      {row.toolName === undefined ? null : (
+        <span className={styles.toolName}>{toolLabelOf(row.toolName)}</span>
+      )}
+      {row.accessAddress === undefined ? null : (
+        <div className={styles.addressRow}>
+          <span className={styles.addressLabel}>访问地址</span>
+          <span
+            className={styles.addressValue}
+            data-request-address={row.accessAddress}
+            data-selectable
+          >
+            {row.accessAddress}
+          </span>
+        </div>
+      )}
+      <RequestAnswerLine row={row} />
+    </div>
+  );
+}
+
+/**
+ * 结论那一行。未决时什么都不画——那一刻还没有结论，画个占位只是骗人。
+ */
+function RequestAnswerLine(props: { row: GuiRow }) {
+  const row = props.row;
+  if (row.status === undefined || row.status === 'pending') {
+    return null;
+  }
+  if (row.requestType === 'permission') {
+    return null;
+  }
+  if (row.answerValue !== undefined) {
+    // 提问那一半加了，回答这一半不能漏——那是用户自己填的话，同样得抄得走。
+    return (
+      <Typography.Paragraph
+        className={styles.answer ?? ''}
+        data-request-answer={row.answerValue}
+        data-selectable
+      >
+        {row.answerValue}
+      </Typography.Paragraph>
+    );
+  }
+  return (
+    <Typography.Text
+      type="secondary"
+      className={styles.outcome ?? ''}
+      data-request-outcome={row.status}
+    >
+      {outcomeLabel(row.status)}
+    </Typography.Text>
+  );
+}
+
+function outcomeLabel(status: string): string {
+  if (status === 'answered') {
+    return '已作答';
+  }
+  if (status === 'rejected') {
+    return '已拒绝';
+  }
+  if (status === 'cancelled') {
+    return '已取消';
+  }
+  if (status === 'unavailable') {
+    return '无法应答';
+  }
+  return status;
+}

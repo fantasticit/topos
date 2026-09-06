@@ -1,6 +1,10 @@
-import type { UiSession } from '@/app-state.js';
-import type { LibraryRow, ListedAsset } from '@/live-state.js';
-import type { GuiRow, GuiRowKind } from '@/transcript-model.js';
+import { type UiSession } from '@/features/conversation/model/session.js';
+import {
+  type GuiRow,
+  type GuiRowKind,
+} from '@/features/conversation/model/transcript/transcript-types.js';
+import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 
 /** 造一行。默认已定稿——转录里绝大多数行都是历史。 */
 export function row(kind: GuiRowKind, over: Partial<GuiRow> & { id: string }): GuiRow {

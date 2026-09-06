@@ -1,3 +1,5 @@
+import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
+import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
 /**
  * **门禁登记表的数据面**：改了哪个文件该跑哪些用例，以及哪些文件明知要付整包的钱。
  *
@@ -11,14 +13,15 @@
  */
 
 export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
+  ...APP_MODULE_FULL_COVERAGE,
   'packages/topos-app/vitest.config.ts',
   /*
    * **根组件与它下面那两块高耦合界面**：改它们跑完整回归是诚实的，不是偷懒。
    */
-  'packages/topos-app/src/AppSidebar.tsx',
-  'packages/topos-app/src/app-sidebar.module.css',
-  'packages/topos-app/src/AppTranscript.tsx',
-  'packages/topos-app/src/app-transcript.module.css',
+  'packages/topos-app/src/app/shell/AppSidebar.tsx',
+  'packages/topos-app/src/shared/ui/sidebar.module.css',
+  'packages/topos-app/src/features/conversation/ui/transcript/AppTranscript.tsx',
+  'packages/topos-app/src/features/conversation/ui/transcript/app-transcript.module.css',
   /*
    * `App.tsx` 是界面的组合根，**51 份用例引用它**（`grep -rl "@/App\.js" test/`——其中 46 份是
    * 静态 `from '@/App.js'`，另外 5 份共 6 处 `await import('@/App.js')`（`team-catalog` 里有
@@ -35,7 +38,7 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
    * 去重所以没出乱子，但两段注释各说一半、谁也不知道另一半在——与 `new Map` 那侧
    * 「后来者静默胜出」是同一个病。下面那道守卫就是为此加的。
    */
-  'packages/topos-app/src/App.tsx',
+  'packages/topos-app/src/app/App.tsx',
   /*
    * 下面两个原本被登记进 `TARGETED_TESTS_BY_FILE`，判据是「没有任何测试直接 import 它们」
    * ——**那个判据是错的**，它问的是「谁 import」而不是「谁执行」：
@@ -51,8 +54,8 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
    * 三个都属于「改到骨架」，与 `App.tsx` 同一档。**同一个文件不该同时出现在两张表上**，
    * 所以精确表里对应的那三行一并删掉了。
    */
-  'packages/topos-app/src/use-workspace-files.ts',
-  'packages/topos-app/src/app-shell-props.ts',
+  'packages/topos-app/src/features/workspaces/application/use-workspace-files.ts',
+
   /*
    * 下面三个是**同一条判据的后三格**——上面那次改判只走了两格就停了，而这三个的
    * 调用点同样是无条件的，「精确清单」在它们身上都是假的：
@@ -85,9 +88,9 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
    *
    * 门槛照样远高于原先登记的那 2 份——**「谁真的执行它」这个判据一旦当真，三格都是整包。**
    */
-  'packages/topos-app/src/ComposerDock.tsx',
-  'packages/topos-app/src/file-picker.ts',
-  'packages/topos-app/src/workspace-files.ts',
+  'packages/topos-app/src/features/conversation/ui/composer/ComposerDock.tsx',
+  'packages/topos-app/src/shared/lib/file-picker.ts',
+  'packages/topos-app/src/features/workspaces/model/workspace-files.ts',
 ];
 
 /**
@@ -103,15 +106,26 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  * 会红——这比再加一条容易被忘记同步的守卫用例可靠。
  */
 export const TARGETED_TEST_ENTRIES = [
+  ...APP_MODULE_TARGETS,
+  ['tools/app-module-test-targets.mjs', ['affected-tests.test.ts']],
   ['tools/browser-test-plan.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-targets.mjs', ['affected-tests.test.ts']],
-  ['packages/topos-app/src/capability-pane.module.css', ['test/capability-scroll.browser.test.ts']],
-  ['packages/topos-app/vitest.browser.config.ts', ['test/capability-scroll.browser.test.ts']],
+  [
+    'packages/topos-app/src/features/capabilities/ui/capability-pane.module.css',
+    ['test/integration/capability-scroll.browser.test.ts'],
+  ],
+  [
+    'packages/topos-app/vitest.browser.config.ts',
+    ['test/integration/capability-scroll.browser.test.ts'],
+  ],
   [
     'packages/topos-app/test/capability-scroll.fixture.tsx',
-    ['test/capability-scroll.browser.test.ts'],
+    ['test/integration/capability-scroll.browser.test.ts'],
   ],
-  ['packages/topos-app/test/capability-scroll.html', ['test/capability-scroll.browser.test.ts']],
+  [
+    'packages/topos-app/test/capability-scroll.html',
+    ['test/integration/capability-scroll.browser.test.ts'],
+  ],
   ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],
@@ -123,8 +137,11 @@ export const TARGETED_TEST_ENTRIES = [
   ['tools/project-skills.mjs', ['project-skills.test.ts']],
   ['tools/project-skills.test.ts', ['project-skills.test.ts']],
   [
-    'packages/topos-app/src/moment-text.ts',
-    ['test/session-replay-view.test.ts', 'test/transcript-time.test.tsx'],
+    'packages/topos-app/src/shared/lib/moment-text.ts',
+    [
+      'test/features/diagnostics/model/session-replay-view.test.ts',
+      'test/features/conversation/ui/transcript-time.test.tsx',
+    ],
   ],
   /*
    * 线上信封的形状与那一关逐字段重建（`client-envelope.ts`），以及吃这些信封的 reducer
@@ -135,24 +152,24 @@ export const TARGETED_TEST_ENTRIES = [
    * `live-state.js` 的多半只是借它的类型，进这张表只会让每次改动都拖一串无关用例。
    */
   [
-    'packages/topos-app/src/client-envelope.ts',
+    'packages/topos-app/src/platform/host/contracts/client-envelope.ts',
     [
-      'test/live-state.test.ts',
-      'test/history-batch.test.ts',
-      'test/session-queue-scope.test.tsx',
-      'test/live-session-announce.test.ts',
-      'test/reconnect-pending-authority.test.tsx',
+      'test/integration/live-state.test.ts',
+      'test/integration/history-batch.test.ts',
+      'test/platform/host/session-queue-scope.test.tsx',
+      'test/integration/live-session-announce.test.ts',
+      'test/integration/reconnect-pending-authority.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/live-state.ts',
+    'packages/topos-app/src/app/composition/live-state.ts',
     [
-      'test/live-state.test.ts',
-      'test/history-batch.test.ts',
-      'test/history-replay-noise.test.ts',
-      'test/app.live.test.tsx',
-      'test/run-ledger-wire.test.ts',
-      'test/session-queue-scope.test.tsx',
+      'test/integration/live-state.test.ts',
+      'test/integration/history-batch.test.ts',
+      'test/features/conversation/model/transcript/history-replay-noise.test.ts',
+      'test/integration/app.live.test.tsx',
+      'test/integration/run-ledger-wire.test.ts',
+      'test/platform/host/session-queue-scope.test.tsx',
     ],
   ],
   /*
@@ -160,60 +177,63 @@ export const TARGETED_TEST_ENTRIES = [
    * 都只读 `titledSessions` 写回的 `preview`，不另走一条路。
    */
   [
-    'packages/topos-app/src/session-title.ts',
-    ['test/session-title.test.ts', 'test/log-only-user-turn.test.ts'],
+    'packages/topos-app/src/features/conversation/model/session-title.ts',
+    [
+      'test/integration/session-title.test.ts',
+      'test/features/conversation/model/log-only-user-turn.test.ts',
+    ],
   ],
   /*
    * **附件上传那一条链**（`fix/large-file-upload`）。登记依据是"谁 import 了它"，
    * 不是"看着相关"：漏登记的后果不是报错，是这个文件从此没有用例守着。
    */
   [
-    'packages/topos-app/src/attachments.ts',
+    'packages/topos-app/src/features/conversation/model/composer/attachments.ts',
     [
-      'test/attachment-upload.test.ts',
-      'test/composer-attach.test.tsx',
-      'test/composer-attach-wire.test.tsx',
-      'test/composer-paste.test.tsx',
+      'test/features/conversation/application/composer/attachment-upload.test.ts',
+      'test/integration/composer-attach.test.tsx',
+      'test/integration/composer-attach-wire.test.tsx',
+      'test/features/conversation/ui/composer-paste.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/ComposerAttach.tsx',
-    ['test/composer-attach.test.tsx', 'test/composer-attach-wire.test.tsx'],
+    'packages/topos-app/src/features/conversation/ui/composer/ComposerAttach.tsx',
+    ['test/integration/composer-attach.test.tsx', 'test/integration/composer-attach-wire.test.tsx'],
   ],
   /** 三级降级那一份，压缩包与附件两条路共用，所以两边的用例都要跑。 */
   [
-    'packages/topos-app/src/pick-native.ts',
+    'packages/topos-app/src/platform/desktop/pick-native.ts',
     [
-      'test/pick-archive.test.ts',
-      'test/pick-upload.test.ts',
-      'test/composer-attach.test.tsx',
-      'test/composer-attach-wire.test.tsx',
-      'test/skill-install-pane.test.tsx',
+      'test/platform/desktop/pick-archive.test.ts',
+      'test/platform/desktop/pick-upload.test.ts',
+      'test/integration/composer-attach.test.tsx',
+      'test/integration/composer-attach-wire.test.tsx',
+      'test/integration/skill-install-pane.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/pick-upload.ts',
+    'packages/topos-app/src/platform/desktop/pick-upload.ts',
     [
-      'test/pick-upload.test.ts',
-      'test/composer-attach.test.tsx',
-      'test/composer-attach-wire.test.tsx',
+      'test/platform/desktop/pick-upload.test.ts',
+      'test/integration/composer-attach.test.tsx',
+      'test/integration/composer-attach-wire.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/pick-archive.ts',
-    ['test/pick-archive.test.ts', 'test/skill-install-pane.test.tsx'],
+    'packages/topos-app/src/platform/desktop/pick-archive.ts',
+    ['test/platform/desktop/pick-archive.test.ts', 'test/integration/skill-install-pane.test.tsx'],
   ],
   [
-    'packages/topos-app/src/upload-commands.ts',
-    ['test/composer-attach-wire.test.tsx', 'test/host-actions.test.ts'],
+    'packages/topos-app/src/features/conversation/data/composer/upload-commands.ts',
+    ['test/integration/composer-attach-wire.test.tsx', 'test/integration/host-actions.test.ts'],
   ],
   [
-    'packages/topos-app/src/host-actions.ts',
+    'packages/topos-app/src/app/composition/host-actions.ts',
     [
-      'test/host-actions.test.ts',
-      'test/skill-install-wire.test.ts',
-      'test/kernel-plugin-trust.test.tsx',
-      'test/composer-attach-wire.test.tsx',
+      'test/integration/host-actions.test.ts',
+      'test/integration/skill-install-wire.test.ts',
+      'test/integration/kernel-plugin-trust.test.tsx',
+      'test/integration/composer-attach-wire.test.tsx',
     ],
   ],
   /*
@@ -233,30 +253,30 @@ export const TARGETED_TEST_ENTRIES = [
    * 光比条数是发现不了这种错的，**必须逐条 comm 对账**。
    */
   [
-    'packages/topos-app/src/host-commands.ts',
+    'packages/topos-app/src/app/composition/host-commands.ts',
     [
-      'test/capability-bootstrap.test.ts',
-      'test/composer-shortcut-sync.test.ts',
-      'test/library-all.test.ts',
-      'test/session-model-submit.test.ts',
-      'test/skill-install-wire.test.ts',
-      'test/slash-expert-skill-scope.test.ts',
-      'test/workspace-switch.test.ts',
-      'test/workspace-memory.test.ts',
-      'test/app.live.test.tsx',
-      'test/asset-descriptions.test.tsx',
-      'test/kernel-plugin-trust.test.tsx',
-      'test/session-archive.test.tsx',
-      'test/session-queue-wire.test.tsx',
-      'test/team-board.test.tsx',
-      'test/team-picker-workspace.test.tsx',
-      'test/workflows-pane.test.tsx',
-      'test/composer-attach-wire.test.tsx',
+      'test/integration/capability-bootstrap.test.ts',
+      'test/integration/composer-shortcut-sync.test.ts',
+      'test/integration/library-all.test.ts',
+      'test/integration/session-model-submit.test.ts',
+      'test/integration/skill-install-wire.test.ts',
+      'test/integration/slash-expert-skill-scope.test.ts',
+      'test/integration/workspace-switch.test.ts',
+      'test/integration/workspace-memory.test.ts',
+      'test/integration/app.live.test.tsx',
+      'test/integration/asset-descriptions.test.tsx',
+      'test/integration/kernel-plugin-trust.test.tsx',
+      'test/integration/session-archive.test.tsx',
+      'test/integration/session-queue-wire.test.tsx',
+      'test/integration/team-board.test.tsx',
+      'test/integration/team-picker-workspace.test.tsx',
+      'test/integration/workflows-pane.test.tsx',
+      'test/integration/composer-attach-wire.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/AppPanes.tsx',
-    ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],
+    'packages/topos-app/src/app/composition/AppPanes.tsx',
+    ['test/integration/mcp-plugin-placement.test.tsx', 'test/integration/app.behavior.test.tsx'],
   ],
   /*
    * ── 「工作区文件」这一类 `@` 候选（`topos-workspace-file-mentions`）────────────
@@ -283,11 +303,11 @@ export const TARGETED_TEST_ENTRIES = [
    * 不存在的文件，只会让人先怀疑整条判据。
    */
   [
-    'packages/topos-app/src/FilePicker.tsx',
+    'packages/topos-app/src/features/workspaces/ui/FilePicker.tsx',
     [
-      'test/app.behavior.test.tsx',
-      'test/composer-mention.test.tsx',
-      'test/composer-workspace-files.test.tsx',
+      'test/integration/app.behavior.test.tsx',
+      'test/integration/composer-mention.test.tsx',
+      'test/integration/composer-workspace-files.test.tsx',
     ],
   ],
   /*
@@ -312,19 +332,19 @@ export const TARGETED_TEST_ENTRIES = [
    * `loadPluginCommands`，测的是取数与模板展开那一段，与这份样式无关。
    */
   [
-    'packages/topos-app/src/slash-picker.module.css',
+    'packages/topos-app/src/shared/ui/picker.module.css',
     [
-      'test/app.behavior.test.tsx',
-      'test/composer-mention.test.tsx',
-      'test/composer-slash-commands.test.tsx',
-      'test/composer-slash-mid-text.test.tsx',
-      'test/composer-slash.test.tsx',
-      'test/composer-team.test.tsx',
-      'test/composer-workspace-files.test.tsx',
-      'test/slash-picker-icons.test.tsx',
-      'test/summon-composer.test.tsx',
-      'test/summon-single-truth.test.tsx',
-      'test/team-picker-workspace.test.tsx',
+      'test/integration/app.behavior.test.tsx',
+      'test/integration/composer-mention.test.tsx',
+      'test/features/conversation/ui/composer-slash-commands.test.tsx',
+      'test/shared/ui/composer-slash-mid-text.test.tsx',
+      'test/integration/composer-slash.test.tsx',
+      'test/integration/composer-team.test.tsx',
+      'test/integration/composer-workspace-files.test.tsx',
+      'test/features/conversation/ui/slash-picker-icons.test.tsx',
+      'test/features/conversation/ui/summon-composer.test.tsx',
+      'test/integration/summon-single-truth.test.tsx',
+      'test/integration/team-picker-workspace.test.tsx',
     ],
   ],
   /*
@@ -390,55 +410,55 @@ export const TARGETED_TEST_ENTRIES = [
    * 所以这一段每次跟着分支走都得重验，**别把另一棵树上的结论抄过来**。
    */
   [
-    'packages/topos-app/src/AppComposer.tsx',
+    'packages/topos-app/src/features/conversation/ui/composer/AppComposer.tsx',
     [
-      'test/app.behavior.test.tsx',
-      'test/app.live.test.tsx',
-      'test/composer-answer.test.tsx',
-      'test/composer-attach.test.tsx',
-      'test/composer-busy.test.tsx',
-      'test/composer-attach-wire.test.tsx',
-      'test/context-usage-wire.test.tsx',
-      'test/composer-keys.test.tsx',
-      'test/composer-mention.test.tsx',
-      'test/composer-paste.test.tsx',
-      'test/composer-send-while-busy.test.tsx',
-      'test/composer-shortcut-settings.test.tsx',
-      'test/composer-slash-commands.test.tsx',
-      'test/composer-slash-mid-text.test.tsx',
-      'test/composer-slash.test.tsx',
-      'test/composer-team-removed.test.tsx',
-      'test/composer-team.test.tsx',
-      'test/composer-workspace-files.test.tsx',
-      'test/plugin-develop-entry.test.tsx',
-      'test/session-locked-takeover.test.tsx',
-      'test/session-queue-wire.test.tsx',
-      'test/submit-failure-visible.test.tsx',
-      'test/scroll-to-latest.test.tsx',
-      'test/summon-composer.test.tsx',
-      'test/summon-single-truth.test.tsx',
-      'test/team-picker-workspace.test.tsx',
-      'test/wire-summon-task.test.tsx',
+      'test/integration/app.behavior.test.tsx',
+      'test/integration/app.live.test.tsx',
+      'test/features/conversation/ui/requests/composer-answer.test.tsx',
+      'test/integration/composer-attach.test.tsx',
+      'test/integration/composer-busy.test.tsx',
+      'test/integration/composer-attach-wire.test.tsx',
+      'test/integration/context-usage-wire.test.tsx',
+      'test/integration/composer-keys.test.tsx',
+      'test/integration/composer-mention.test.tsx',
+      'test/features/conversation/ui/composer-paste.test.tsx',
+      'test/features/conversation/ui/composer/composer-send-while-busy.test.tsx',
+      'test/integration/composer-shortcut-settings.test.tsx',
+      'test/features/conversation/ui/composer-slash-commands.test.tsx',
+      'test/shared/ui/composer-slash-mid-text.test.tsx',
+      'test/integration/composer-slash.test.tsx',
+      'test/integration/composer-team-removed.test.tsx',
+      'test/integration/composer-team.test.tsx',
+      'test/integration/composer-workspace-files.test.tsx',
+      'test/integration/plugin-develop-entry.test.tsx',
+      'test/integration/session-locked-takeover.test.tsx',
+      'test/integration/session-queue-wire.test.tsx',
+      'test/integration/submit-failure-visible.test.tsx',
+      'test/integration/scroll-to-latest.test.tsx',
+      'test/features/conversation/ui/summon-composer.test.tsx',
+      'test/integration/summon-single-truth.test.tsx',
+      'test/integration/team-picker-workspace.test.tsx',
+      'test/integration/wire-summon-task.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/AppSettings.tsx',
+    'packages/topos-app/src/app/composition/AppSettings.tsx',
     [
-      'test/mcp-plugin-placement.test.tsx',
-      'test/settings-frame.test.tsx',
-      'test/app.behavior.test.tsx',
+      'test/integration/mcp-plugin-placement.test.tsx',
+      'test/integration/settings-frame.test.tsx',
+      'test/integration/app.behavior.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/AppShell.tsx',
+    'packages/topos-app/src/app/shell/AppShell.tsx',
     [
-      'test/mcp-plugin-placement.test.tsx',
-      'test/app.behavior.test.tsx',
+      'test/integration/mcp-plugin-placement.test.tsx',
+      'test/integration/app.behavior.test.tsx',
       /*
        * 产物快捷键的取件规则接在这里（`onArtifacts` 里那句 `latestArtifactOf`）。只测那个
        * 纯函数守不住这一格——调用点改回 `find` 时，纯函数那份用例照样全绿。
        */
-      'test/app-shortcuts-wire.test.tsx',
+      'test/integration/app-shortcuts-wire.test.tsx',
     ],
   ],
   /*
@@ -469,150 +489,159 @@ export const TARGETED_TEST_ENTRIES = [
    * 取浮层，它就红。改这一族里的任何一个文件，这条都该跟着跑。
    */
   [
-    'packages/topos-app/src/AppOverlay.tsx',
+    'packages/topos-app/src/shared/ui/AppOverlay.tsx',
     [
-      'test/overlay-registry.test.ts',
-      'test/overlay-shortcut-guard.test.tsx',
-      'test/overlay-wrappers.test.ts',
+      'test/app/routing/overlay-registry.test.ts',
+      'test/integration/overlay-shortcut-guard.test.tsx',
+      'test/integration/overlay-wrappers.test.ts',
     ],
   ],
   [
-    'packages/topos-app/src/overlay-registry.ts',
+    'packages/topos-app/src/shared/ui/overlay-registry.ts',
     [
-      'test/overlay-registry.test.ts',
-      'test/overlay-shortcut-guard.test.tsx',
-      'test/overlay-wrappers.test.ts',
-      'test/use-app-shortcuts.test.ts',
+      'test/app/routing/overlay-registry.test.ts',
+      'test/integration/overlay-shortcut-guard.test.tsx',
+      'test/integration/overlay-wrappers.test.ts',
+      'test/integration/use-app-shortcuts.test.ts',
     ],
   ],
   [
-    'packages/topos-app/src/AppLibrary.tsx',
+    'packages/topos-app/src/features/library/ui/AppLibrary.tsx',
     [
-      'test/library-delivered.test.tsx',
-      'test/library-explain.test.tsx',
-      'test/library-on-demand.test.tsx',
-      'test/library-preview-disclosure.test.tsx',
-      'test/library-reveal.test.tsx',
-      'test/library-scale.test.tsx',
-      'test/library-scope.test.tsx',
-      'test/library-tree-pane.test.tsx',
-      'test/overlay-wrappers.test.ts',
+      'test/integration/library-delivered.test.tsx',
+      'test/integration/library-explain.test.tsx',
+      'test/integration/library-on-demand.test.tsx',
+      'test/integration/library-preview-disclosure.test.tsx',
+      'test/integration/library-reveal.test.tsx',
+      'test/integration/library-scale.test.tsx',
+      'test/integration/library-scope.test.tsx',
+      'test/integration/library-tree-pane.test.tsx',
+      'test/integration/overlay-wrappers.test.ts',
     ],
   ],
   [
-    'packages/topos-app/src/AssetEditor.tsx',
+    'packages/topos-app/src/features/skill-catalog/ui/AssetEditor.tsx',
     [
-      'test/asset-descriptions.test.tsx',
-      'test/asset-edit.test.tsx',
-      'test/overlay-wrappers.test.ts',
+      'test/integration/asset-descriptions.test.tsx',
+      'test/integration/asset-edit.test.tsx',
+      'test/integration/overlay-wrappers.test.ts',
     ],
   ],
   [
-    'packages/topos-app/src/ConversationSearch.tsx',
-    ['test/native-chrome-selectable-wire.test.ts', 'test/overlay-wrappers.test.ts'],
-  ],
-  [
-    'packages/topos-app/src/CreateWorkspaceModal.tsx',
-    ['test/workspace-create-picker.test.tsx', 'test/overlay-wrappers.test.ts'],
-  ],
-  [
-    'packages/topos-app/src/DiagnosticsPickerModal.tsx',
+    'packages/topos-app/src/features/conversation/ui/transcript/ConversationSearch.tsx',
     [
-      'test/diagnostics-export.test.tsx',
-      'test/native-chrome-selectable-wire.test.ts',
-      'test/overlay-wrappers.test.ts',
+      'test/integration/native-chrome-selectable-wire.test.ts',
+      'test/integration/overlay-wrappers.test.ts',
     ],
   ],
   [
-    'packages/topos-app/src/MemoryCenter.tsx',
-    ['test/memory-settings.test.tsx', 'test/overlay-wrappers.test.ts'],
-  ],
-  [
-    'packages/topos-app/src/model-catalog-picker.tsx',
-    ['test/model-channels.test.tsx', 'test/overlay-wrappers.test.ts'],
-  ],
-  [
-    'packages/topos-app/src/model-profile-editor.tsx',
+    'packages/topos-app/src/features/workspaces/ui/CreateWorkspaceModal.tsx',
     [
-      'test/app.behavior.test.tsx',
-      'test/model-channels.test.tsx',
-      'test/model-profile-form-accessibility.test.tsx',
-      'test/overlay-wrappers.test.ts',
+      'test/features/workspaces/ui/workspace-create-picker.test.tsx',
+      'test/integration/overlay-wrappers.test.ts',
     ],
   ],
   [
-    'packages/topos-app/src/ModelCenter.tsx',
+    'packages/topos-app/src/features/diagnostics/ui/DiagnosticsPickerModal.tsx',
     [
-      'test/model-channels.test.tsx',
-      'test/model-save-feedback.test.tsx',
-      'test/overlay-wrappers.test.ts',
+      'test/integration/diagnostics-export.test.tsx',
+      'test/integration/native-chrome-selectable-wire.test.ts',
+      'test/integration/overlay-wrappers.test.ts',
     ],
   ],
   [
-    'packages/topos-app/src/SkillInstaller.tsx',
+    'packages/topos-app/src/features/memory/ui/MemoryCenter.tsx',
+    ['test/integration/memory-settings.test.tsx', 'test/integration/overlay-wrappers.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/features/models/ui/model-catalog-picker.tsx',
+    ['test/integration/model-channels.test.tsx', 'test/integration/overlay-wrappers.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/features/models/ui/model-profile-editor.tsx',
     [
-      'test/native-chrome-selectable-antd.test.tsx',
-      'test/skill-install-pane.test.tsx',
-      'test/skill-install-path-wraps.test.ts',
-      'test/overlay-wrappers.test.ts',
+      'test/integration/app.behavior.test.tsx',
+      'test/integration/model-channels.test.tsx',
+      'test/features/models/ui/model-profile-form-accessibility.test.tsx',
+      'test/integration/overlay-wrappers.test.ts',
     ],
   ],
   [
-    'packages/topos-app/src/SubagentLogView.tsx',
+    'packages/topos-app/src/features/models/ui/ModelCenter.tsx',
     [
-      'test/subagent-history-projection.test.tsx',
-      'test/subagent-log-view.test.tsx',
-      'test/overlay-wrappers.test.ts',
+      'test/integration/model-channels.test.tsx',
+      'test/integration/model-save-feedback.test.tsx',
+      'test/integration/overlay-wrappers.test.ts',
     ],
   ],
   [
-    'packages/topos-app/src/SummonDetail.tsx',
+    'packages/topos-app/src/features/skill-catalog/ui/SkillInstaller.tsx',
     [
-      'test/summon-composer.test.tsx',
-      'test/summon-single-truth.test.tsx',
-      'test/wire-summon-task.test.tsx',
-      'test/overlay-wrappers.test.ts',
+      'test/integration/native-chrome-selectable-antd.test.tsx',
+      'test/integration/skill-install-pane.test.tsx',
+      'test/integration/skill-install-path-wraps.test.ts',
+      'test/integration/overlay-wrappers.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/features/conversation/ui/transcript/SubagentLogView.tsx',
+    [
+      'test/integration/subagent-history-projection.test.tsx',
+      'test/features/conversation/ui/subagent-log-view.test.tsx',
+      'test/integration/overlay-wrappers.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/features/skill-catalog/ui/SummonDetail.tsx',
+    [
+      'test/features/conversation/ui/summon-composer.test.tsx',
+      'test/integration/summon-single-truth.test.tsx',
+      'test/integration/wire-summon-task.test.tsx',
+      'test/integration/overlay-wrappers.test.ts',
     ],
   ],
   /* 探针结果：没有一份用例渲染到它，能守的只有扫源码树那条。 */
-  ['packages/topos-app/src/TeamCatalog.tsx', ['test/overlay-wrappers.test.ts']],
   [
-    'packages/topos-app/src/AppShortcutSettings.tsx',
+    'packages/topos-app/src/features/skill-catalog/ui/TeamCatalog.tsx',
+    ['test/integration/overlay-wrappers.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/features/preferences/ui/AppShortcutSettings.tsx',
     [
-      'test/app-shortcut-settings.test.tsx',
-      'test/composer-shortcut-settings.test.tsx',
-      'test/settings-frame.test.tsx',
+      'test/features/preferences/ui/app-shortcut-settings.test.tsx',
+      'test/integration/composer-shortcut-settings.test.tsx',
+      'test/integration/settings-frame.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/ShortcutRecorder.tsx',
+    'packages/topos-app/src/features/preferences/ui/ShortcutRecorder.tsx',
     [
-      'test/app-shortcut-settings.test.tsx',
-      'test/composer-shortcut-settings.test.tsx',
-      'test/settings-frame.test.tsx',
+      'test/features/preferences/ui/app-shortcut-settings.test.tsx',
+      'test/integration/composer-shortcut-settings.test.tsx',
+      'test/integration/settings-frame.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/native-shortcuts.ts',
+    'packages/topos-app/src/platform/desktop/native-shortcuts.ts',
     [
-      'test/native-shortcuts.test.ts',
-      'test/use-app-shortcuts.test.ts',
-      'test/app-shortcut-settings.test.tsx',
-      'test/onboarding-window-controls.test.tsx',
+      'test/platform/desktop/native-shortcuts.test.ts',
+      'test/integration/use-app-shortcuts.test.ts',
+      'test/features/preferences/ui/app-shortcut-settings.test.tsx',
+      'test/integration/onboarding-window-controls.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/use-app-shortcuts.ts',
+    'packages/topos-app/src/app/routing/use-app-shortcuts.ts',
     [
-      'test/use-app-shortcuts.test.ts',
-      'test/overlay-shortcut-guard.test.tsx',
-      'test/app-shortcuts-wire.test.tsx',
-      'test/onboarding-window-controls.test.tsx',
+      'test/integration/use-app-shortcuts.test.ts',
+      'test/integration/overlay-shortcut-guard.test.tsx',
+      'test/integration/app-shortcuts-wire.test.tsx',
+      'test/integration/onboarding-window-controls.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/session-artifacts.ts',
-    ['test/session-artifacts.test.ts', 'test/app-shortcuts-wire.test.tsx'],
+    'packages/topos-app/src/features/conversation/model/session-artifacts.ts',
+    ['test/integration/session-artifacts.test.ts', 'test/integration/app-shortcuts-wire.test.tsx'],
   ],
   /*
    * 输入区那一带与它上面的上下文用量按钮。**此前一条都没登记**，于是改这几个文件时
@@ -632,20 +661,26 @@ export const TARGETED_TEST_ENTRIES = [
    * 那条用例的样例换成了 `AgentIcon.tsx`。
    */
   [
-    'packages/topos-app/src/ContextUsagePopover.tsx',
-    ['test/context-usage-popover.test.tsx', 'test/context-usage-wire.test.tsx'],
+    'packages/topos-app/src/features/conversation/ui/composer/ContextUsagePopover.tsx',
+    [
+      'test/features/conversation/ui/composer/context-usage-popover.test.tsx',
+      'test/integration/context-usage-wire.test.tsx',
+    ],
   ],
   /*
    * 样式文件也要挂一笔：那条 `--tone-purple` 拼错正是从这里出去的，而拼错一个 CSS
    * 变量名 `tsc` 与 eslint 都看不见——`tone-tokens-defined` 是唯一挡得住它的那一份。
    */
   [
-    'packages/topos-app/src/context-usage-popover.module.css',
-    ['test/tone-tokens-defined.test.ts', 'test/context-usage-popover.test.tsx'],
+    'packages/topos-app/src/features/conversation/ui/composer/context-usage-popover.module.css',
+    [
+      'test/shared/theme/tone-tokens-defined.test.ts',
+      'test/features/conversation/ui/composer/context-usage-popover.test.tsx',
+    ],
   ],
   [
-    'packages/topos-app/src/tokens.css',
-    ['test/tone-tokens-defined.test.ts', 'test/theme-tokens.test.ts'],
+    'packages/topos-app/src/shared/theme/tokens.css',
+    ['test/shared/theme/tone-tokens-defined.test.ts', 'test/shared/theme/theme-tokens.test.ts'],
   ],
   /*
    * 另外两份样式表——`--destructive` / `--primary` / `--ring` 这三个死变量是从它们里面
@@ -653,173 +688,18 @@ export const TARGETED_TEST_ENTRIES = [
    * 这类拼错的那一份，所以每一份改到的样式表都得挂上它。
    */
   [
-    'packages/topos-app/src/app-shortcut-settings.module.css',
-    ['test/tone-tokens-defined.test.ts', 'test/app-shortcut-settings.test.tsx'],
-  ],
-  [
-    'packages/topos-app/src/composer-queue.module.css',
-    ['test/tone-tokens-defined.test.ts', 'test/composer-queue.test.tsx'],
-  ],
-  /*
-   * 定时任务那一屏。**此前一条都没登记**，于是改这几个文件时本地钩子挑不出用例，
-   * 只能整包回归——门禁因此在推送时才拦下来，而不是在改动当时。
-   */
-  [
-    'packages/topos-app/src/automation-view.ts',
+    'packages/topos-app/src/features/preferences/ui/app-shortcut-settings.module.css',
     [
-      'test/automation-view.test.ts',
-      'test/automation-pane.test.tsx',
-      'test/automation-missed-runs.test.tsx',
-      'test/automation-card-identity.test.tsx',
-      'test/automation-stale-load.test.ts',
+      'test/shared/theme/tone-tokens-defined.test.ts',
+      'test/features/preferences/ui/app-shortcut-settings.test.tsx',
     ],
   ],
   [
-    'packages/topos-app/src/automation-commands.ts',
+    'packages/topos-app/src/features/conversation/ui/queue/composer-queue.module.css',
     [
-      'test/automation-edit.test.ts',
-      'test/automation-edit-wire.test.tsx',
-      'test/automation-missed-runs.test.tsx',
-      'test/automation-card-identity.test.tsx',
+      'test/shared/theme/tone-tokens-defined.test.ts',
+      'test/features/conversation/ui/queue/composer-queue.test.tsx',
     ],
   ],
-  [
-    'packages/topos-app/src/AutomationPane.tsx',
-    [
-      'test/automation-pane.test.tsx',
-      'test/automation-missed-runs.test.tsx',
-      'test/automation-card-identity.test.tsx',
-    ],
-  ],
-  /*
-   * 从 `AutomationPane` 拆出来的那一块。**真正挑得出它的只有 `card-identity` 那一份**
-   * ——变异检验实测：把这个组件整个改成 `return null`，`automation-pane` 与
-   * `automation-missed-runs` 两份**照样全绿**，只有 `card-identity` 红了两条。
-   * 登记一组挑不出问题的用例，等于让这道门禁在这个文件上形同虚设。
-   */
-  [
-    'packages/topos-app/src/AutomationFacts.tsx',
-    ['test/automation-card-identity.test.tsx', 'test/automation-pane.test.tsx'],
-  ],
-  [
-    'packages/topos-app/src/AutomationEditor.tsx',
-    [
-      'test/automation-editor.test.tsx',
-      'test/automation-editor-assets.test.tsx',
-      'test/automation-menu-shape.test.tsx',
-      'test/automation-missed-runs.test.tsx',
-    ],
-  ],
-  /* 从 `AutomationEditor` 拆出来的那一块（`max-lines` 顶到了），同理。 */
-  [
-    'packages/topos-app/src/AutomationLifecycleNotice.tsx',
-    ['test/automation-missed-runs.test.tsx', 'test/automation-editor.test.tsx'],
-  ],
-  /*
-   * 编辑页的纯逻辑那一半（草稿形状、逐条校验、草稿 ↔ 载荷）。
-   *
-   * 变异检验实测（把 `intOf` 改成 `+ 1`，全包 305 份跑完）：`automation-draft` 红 8 条、
-   * `automation-editor` 红 4 条、`automation-edit-wire` 红 3 条，**其余 302 份全绿**。
-   * `automation-time-merge` 那一份对这个变异不红（它咬的是"落点来自插件包那个函数"，
-   * 与时分怎么解析无关），但它守的正是这个文件的 import 那一行——那一行改回自己算，
-   * 只有它会红，所以一并登记。
-   */
-  [
-    'packages/topos-app/src/automation-draft.ts',
-    [
-      'test/automation-draft.test.ts',
-      'test/automation-time-merge.test.ts',
-      'test/automation-editor.test.tsx',
-      'test/automation-edit-wire.test.tsx',
-    ],
-  ],
-  /*
-   * 编辑页的时间原语（日期控件那两个方向、绝对时刻 → 本地字段、间隔周期与相位锚点）。
-   *
-   * 变异检验实测，两轮：把 `localFieldsOf` 的取值 `+ 1` → 只有 `automation-draft` 红 2 条；
-   * 再把日期控件那一头、相位锚点、时区清单三处一起改坏 → `automation-date-input` 红 5、
-   * `automation-draft` 红 2、`automation-editor` 红 2、`automation-edit-wire` 红 1。
-   * 登记的是这四份的并集：**单挑任何一份都盖不住这个文件**。
-   */
-  [
-    'packages/topos-app/src/automation-time.ts',
-    [
-      'test/automation-draft.test.ts',
-      'test/automation-date-input.test.tsx',
-      'test/automation-editor.test.tsx',
-      'test/automation-edit-wire.test.tsx',
-    ],
-  ],
-  /*
-   * 这一屏与宿主之间那条线，外加能力块开关的判定。
-   *
-   * 变异检验实测，两轮：把能力开关判定改成恒"开着" → `automation-capability` 红 2 条
-   * （其中一条是从 `App` 打起的那一条，它守的是骨架把那张表递进来了）；把"只在这条
-   * 路由上取数"改成恒真、再把"已保存"那一格改成恒假 → `automation-edit-wire` 红 3、
-   * `automation-stale-load` 红 1、`automation-wire` 红 1。
-   */
-  [
-    'packages/topos-app/src/use-automation.ts',
-    [
-      'test/automation-capability.test.tsx',
-      'test/automation-wire.test.tsx',
-      'test/automation-stale-load.test.ts',
-      'test/automation-edit-wire.test.tsx',
-    ],
-  ],
-  /*
-   * 用例读别人 `src` 的那张别名表。**它不是配置的小事**：指错了 vite 会静默回落到
-   * `node_modules` 里的 `dist`，于是整个测试面建立在一份过期构建上（`topos-host`
-   * 那一侧记着现场：在 core 的 `src` 里改坏一处判定，消费方三百多条用例全绿）。
-   *
-   * 变异检验实测：把 `@topos/plugin-automation` 那一格指到一个不存在的文件，
-   * 16 份用例当场收集失败，而**唯一给出一条有意义断言的是
-   * `automation-plugin-entry`**（它判别名指向的文件真的在）。core 那几格由
-   * `core-from-src` 同形态守着，一并登记。
-   */
-  [
-    'packages/topos-app/vitest.alias.ts',
-    ['test/automation-plugin-entry.test.ts', 'test/package/core-from-src.test.ts'],
-  ],
-  ['packages/topos-app/src/automation-pane.module.css', ['test/automation-pane.test.tsx']],
-  ['packages/topos-app/src/automation-editor.module.css', ['test/automation-editor.test.tsx']],
-  ['packages/topos-app/src/mcp-center.module.css', ['test/mcp-settings.test.tsx']],
-  ['packages/topos-app/src/mcp-commands.ts', ['test/mcp-commands.test.ts']],
-  ['packages/topos-app/src/mcp-editor-validation.ts', ['test/mcp-editor-validation.test.ts']],
-  ['packages/topos-app/src/mcp-secret-editor.tsx', ['test/mcp-secret-editor.test.ts']],
-  [
-    'packages/topos-app/src/McpCenter.tsx',
-    ['test/mcp-center.test.ts', 'test/mcp-settings.test.tsx'],
-  ],
-  ['packages/topos-app/src/McpEditor.tsx', ['test/mcp-settings.test.tsx']],
-  ['packages/topos-app/src/McpImporter.tsx', ['test/mcp-settings.test.tsx']],
-  ['packages/topos-app/src/McpServerCard.tsx', ['test/mcp-settings.test.tsx']],
-  ['packages/topos-app/src/McpServerDetail.tsx', ['test/mcp-settings.test.tsx']],
-  [
-    'packages/topos-app/src/settings-panel.ts',
-    [
-      'test/mcp-plugin-placement.test.tsx',
-      'test/settings-frame.test.tsx',
-      'test/app.behavior.test.tsx',
-    ],
-  ],
-  ['packages/topos-app/src/use-mcp.ts', ['test/use-mcp.test.tsx']],
-  ['packages/topos-app/src/KernelPluginRemove.tsx', ['test/kernel-plugin-revoke.test.tsx']],
-  [
-    'packages/topos-app/src/RemoveControl.tsx',
-    [
-      'test/asset-remove.test.tsx',
-      'test/kernel-plugin-revoke.test.tsx',
-      'test/summon-catalog-pane.test.tsx',
-    ],
-  ],
-  ['packages/topos-app/src/kernel-plugin-pane.module.css', ['test/kernel-plugin-revoke.test.tsx']],
-  [
-    'packages/topos-app/src/remove-control.module.css',
-    [
-      'test/asset-remove.test.tsx',
-      'test/kernel-plugin-revoke.test.tsx',
-      'test/summon-catalog-pane.test.tsx',
-    ],
-  ],
+  ...APP_MANAGEMENT_TARGETS,
 ];

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
-import { TranscriptPane } from '@/AppTranscript.js';
-import type { UiSession } from '@/app-state.js';
-import type { LibraryRow } from '@/live-state.js';
-import type { GuiRow } from '@/transcript-model.js';
+import { type UiSession } from '@/features/conversation/model/session.js';
+import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
+import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
+import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 
 import { pendingOf, sessionOf } from './fixtures.js';
 

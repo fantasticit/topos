@@ -1,20 +1,20 @@
 import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 
-import { antdTheme } from '@/antd-theme.js';
-import { BRAND_NAME } from '@/brand.js';
-import type { ColorScheme } from '@/theme.js';
+import { BRAND_NAME } from '@/shared/lib/brand.js';
+import { antdTheme } from '@/shared/theme/antd-theme.js';
+import type { ColorScheme } from '@/shared/theme/theme.js';
 
+import '@/shared/theme/antd-button.css';
+import '@/shared/theme/antd-modal.css';
+import '@/shared/theme/tokens.css';
+import '@/shared/ui/markdown.css';
+import 'antd/dist/reset.css';
+import './gallery.css';
+import type { Section } from './pane.js';
 import { cardSections } from './sections-cards.js';
 import { panelSections } from './sections-panels.js';
 import { rowSections } from './sections-transcript.js';
-import type { Section } from './pane.js';
-import 'antd/dist/reset.css';
-import '@/tokens.css';
-import '@/markdown.css';
-import '@/antd-button.css';
-import '@/antd-modal.css';
-import './gallery.css';
 
 const SECTIONS: readonly Section[] = [...rowSections(), ...cardSections(), ...panelSections()];
 

@@ -27,11 +27,11 @@ export const SOURCE_AUDIT_TESTS = new Map([
   [
     '@topos/app',
     [
-      'test/tool-labels.test.ts',
-      'test/plugin-display-vocabulary.test.ts',
-      'test/kernel-plugin-registers-parity.test.ts',
-      'test/user-stop-reason-single-source.test.ts',
-      'test/vite-plugin-host.test.ts',
+      'test/shared/lib/tool-labels.test.ts',
+      'test/shared/lib/plugin-display-vocabulary.test.ts',
+      'test/features/capabilities/ui/kernel-plugin-registers-parity.test.ts',
+      'test/integration/user-stop-reason-single-source.test.ts',
+      'test/integration/vite-plugin-host.test.ts',
     ],
   ],
   [
@@ -56,7 +56,7 @@ const ASSET_AUDIT_TESTS = new Map([
     // 界面那张镜像表逐字比对 `profession` 与整份名单，命令行的 `expert` 系列点名 researcher。
     'packages/topos-core/assets/experts/',
     [
-      ['@topos/app', ['test/agent-identity.test.ts']],
+      ['@topos/app', ['test/shared/lib/agent-identity.test.ts']],
       ['@topos/cli', ['test/commands/asset.test.ts']],
     ],
   ],

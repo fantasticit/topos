@@ -1,0 +1,73 @@
+import { asLibrary } from '@/features/library/data/library-parse.js';
+import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+
+/**
+ * 这个用户**所有**工作空间里的产物。
+ *
+ * 与命令行的 `topos library --all` 是同一个能力（宿主上同一个 `library.search-all`）：
+ * 用户问的是"我做过的那份东西在哪"，而他多半忘了那是在哪个空间里做的。
+ *
+ * 宿主不认这个方法时给空表：老版本的 sidecar 不该让整页崩掉，代价至多是总览为空。
+ */
+export async function loadAllArtifacts(
+  bridge: HostBridge,
+  query?: { readonly kind?: string; readonly sessionId?: string },
+): Promise<LibraryRow[]> {
+  const params = searchAllParamsOf(query);
+  const raw = await (
+    params === undefined
+      ? bridge.call('library.search-all')
+      : bridge.call('library.search-all', params)
+  ).catch(() => []);
+  return asLibrary(raw);
+}
+
+/**
+ * 查询条件 → 线上参数。**一格都没有就一个参数都不带**（那是"全部"）。
+ *
+ * `sessionId` 这一格是"只要这条会话产出的那几件"：开场那次全量拉取实测答出 32532 行、
+ * 13.4 MB，而转录与输入区要的只是其中几条（理由与时序写在 `use-session-library.ts`）。
+ * 空串当没给——宿主的 `optionalString` 会把空串当成非法参数拒掉。
+ */
+function searchAllParamsOf(
+  query: { readonly kind?: string; readonly sessionId?: string } | undefined,
+): Record<string, unknown> | undefined {
+  const kind = query?.kind === undefined || query.kind === '' ? undefined : query.kind;
+  const sessionId =
+    query?.sessionId === undefined || query.sessionId === '' ? undefined : query.sessionId;
+  if (kind === undefined && sessionId === undefined) {
+    return undefined;
+  }
+  return {
+    ...(kind === undefined ? {} : { kind }),
+    ...(sessionId === undefined ? {} : { sessionId }),
+  };
+}
+
+export function retrievePayloadOf(
+  value: unknown,
+): { mediaType: string; bytes: string } | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const item = value as { mediaType?: unknown; bytes?: unknown };
+  if (typeof item.mediaType !== 'string' || typeof item.bytes !== 'string') {
+    return undefined;
+  }
+  return { mediaType: item.mediaType, bytes: item.bytes };
+}
+
+/**
+ * 在系统文件管理器里打开这件产物所在的位置。
+ *
+ * **只传标识**：路径由宿主自己算（产物是内容快照，界面无从知道它来自哪个文件），
+ * 而"揭示任意路径"这个能力也不该交给渲染层。
+ */
+export async function revealArtifact(
+  bridge: HostBridge,
+  id: string,
+  workspaceId: string,
+): Promise<void> {
+  await bridge.call('library.reveal', { id, workspaceId });
+}

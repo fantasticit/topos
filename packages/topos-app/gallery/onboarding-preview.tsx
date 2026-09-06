@@ -1,15 +1,16 @@
 import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 
-import { Onboarding } from '@/Onboarding.js';
-import { antdTheme } from '@/antd-theme.js';
-import type { ColorScheme } from '@/theme.js';
-import type { ListedModel, ListedWorkspace } from '@/live-state.js';
+import { Onboarding } from '@/app/onboarding/Onboarding.js';
+import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
+import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
+import '@/shared/theme/antd-button.css';
+import '@/shared/theme/antd-modal.css';
+import { antdTheme } from '@/shared/theme/antd-theme.js';
+import type { ColorScheme } from '@/shared/theme/theme.js';
+import '@/shared/theme/tokens.css';
+import '@/shared/ui/markdown.css';
 import 'antd/dist/reset.css';
-import '@/tokens.css';
-import '@/markdown.css';
-import '@/antd-button.css';
-import '@/antd-modal.css';
 import './gallery.css';
 
 /** 引导页的三步各摆一屏，亮暗各一份——它是新用户看到的第一屏，不该只在开发机上验过。 */

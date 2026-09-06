@@ -1,0 +1,129 @@
+{
+  "counts": {
+    "shellProps": 54,
+    "rootFiles": 336,
+    "tsFiles": 273
+  },
+  "largest": [
+    [
+      "team-activity-data.ts",
+      {
+        "lines": 1026,
+        "imports": 6,
+        "hooks": 0
+      }
+    ],
+    [
+      "AppComposer.tsx",
+      {
+        "lines": 916,
+        "imports": 31,
+        "hooks": 17
+      }
+    ],
+    [
+      "transcript-model.ts",
+      {
+        "lines": 903,
+        "imports": 12,
+        "hooks": 0
+      }
+    ],
+    [
+      "AutomationPane.tsx",
+      {
+        "lines": 850,
+        "imports": 15,
+        "hooks": 7
+      }
+    ],
+    [
+      "host-commands.ts",
+      {
+        "lines": 848,
+        "imports": 11,
+        "hooks": 0
+      }
+    ],
+    [
+      "AppTranscript.tsx",
+      {
+        "lines": 799,
+        "imports": 24,
+        "hooks": 3
+      }
+    ],
+    [
+      "live-state.ts",
+      {
+        "lines": 794,
+        "imports": 15,
+        "hooks": 0
+      }
+    ],
+    [
+      "AutomationEditor.tsx",
+      {
+        "lines": 693,
+        "imports": 25,
+        "hooks": 7
+      }
+    ],
+    [
+      "KernelPluginPane.tsx",
+      {
+        "lines": 687,
+        "imports": 9,
+        "hooks": 6
+      }
+    ],
+    [
+      "App.tsx",
+      {
+        "lines": 653,
+        "imports": 52,
+        "hooks": 32
+      }
+    ]
+  ],
+  "app": {
+    "lines": 653,
+    "imports": 52,
+    "hooks": 32
+  },
+  "topInbound": [
+    ["live-state.ts", 44],
+    ["host-bridge.ts", 40],
+    ["app-state.ts", 34],
+    ["cx.ts", 28],
+    ["agent-identity.ts", 27],
+    ["transcript-model.ts", 23],
+    ["AppOverlay.tsx", 18],
+    ["composer-shortcut.ts", 16],
+    ["summon-catalog.ts", 15],
+    ["process-names.ts", 13],
+    ["slash.ts", 12],
+    ["AgentAvatar.tsx", 11]
+  ],
+  "cycles": [
+    ["appearance.ts", "theme-tokens.ts"],
+    [
+      "notice-fields.ts",
+      "transcript-foreign.ts",
+      "transcript-member.ts",
+      "transcript-model.ts",
+      "transcript-rows.ts",
+      "transcript-subagent.ts",
+      "transcript-work.ts"
+    ],
+    [
+      "host-bridge.ts",
+      "kernel-plugin-commands.ts",
+      "library-live.ts",
+      "live-state.ts",
+      "plugin-slash-commands.ts"
+    ],
+    ["AppSidebar.tsx", "SidebarSessionRow.tsx"]
+  ],
+  "runtimeCycles": [["AppSidebar.tsx", "SidebarSessionRow.tsx"]]
+}

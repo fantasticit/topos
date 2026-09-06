@@ -30,9 +30,9 @@ const conf = JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'
   app: { windows: { title: string }[] };
 };
 
-/** 界面那一侧对用户自称的名字（`@topos/app` 的 `src/brand.ts`）。 */
+/** 界面那一侧对用户自称的名字（`@topos/app` 的 `src/shared/lib/brand.ts`）。 */
 function appBrandName(): string {
-  const source = readFileSync(path.join(root, '../topos-app/src/brand.ts'), 'utf8');
+  const source = readFileSync(path.join(root, '../topos-app/src/shared/lib/brand.ts'), 'utf8');
   return /BRAND_NAME = '([^']+)'/.exec(source)?.[1] ?? '';
 }
 

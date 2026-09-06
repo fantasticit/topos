@@ -1,7 +1,11 @@
-import { ExpertGrid, SkillCatalog, WorkflowGrid } from '@/AssetCatalog.js';
-import { TeamBoard } from '@/TeamBoard.js';
+import { TeamBoard } from '@/features/conversation/ui/activity/TeamBoard.js';
+import {
+  ExpertGrid,
+  SkillCatalog,
+  WorkflowGrid,
+} from '@/features/skill-catalog/ui/AssetCatalog.js';
 
-import { BOARD, MEMBER_ROWS, EXPERTS, SKILLS, WORKFLOWS } from './fixtures.js';
+import { BOARD, EXPERTS, MEMBER_ROWS, SKILLS, WORKFLOWS } from './fixtures.js';
 import type { Section } from './pane.js';
 
 /** 连接器面板那几个页签里的卡片。它们不在转录里，但同属一套卡片语言。 */

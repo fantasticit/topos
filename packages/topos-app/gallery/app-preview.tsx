@@ -1,18 +1,25 @@
 import { createRoot } from 'react-dom/client';
 
-import { App } from '@/App.js';
-import { initialState, type AppState, type LaunchpadAsset } from '@/app-state.js';
-import { applyFrame, emptyTranscript, type TranscriptState } from '@/transcript-model.js';
-import type { LibraryRow, ListedModel, ListedWorkspace } from '@/live-state.js';
+import { App } from '@/app/App.js';
+import { initialState, type AppState } from '@/app/composition/app-state.js';
+import {
+  applyFrame,
+  emptyTranscript,
+} from '@/features/conversation/model/transcript/transcript-model.js';
+import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
+import { type LaunchpadAsset } from '@/features/skill-catalog/model/launchpad-asset.js';
+import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
+import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
+import '@/shared/theme/antd-button.css';
+import '@/shared/theme/antd-modal.css';
+import '@/shared/theme/native-chrome.css';
+import '@/shared/theme/tokens.css';
+import '@/shared/ui/markdown.css';
 import type { ServerFrame } from '@topos/core/protocol';
+import 'antd/dist/reset.css';
 import { conversationPreview } from './conversation-preview.js';
 import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
-import 'antd/dist/reset.css';
-import '@/tokens.css';
-import '@/native-chrome.css';
-import '@/markdown.css';
-import '@/antd-button.css';
-import '@/antd-modal.css';
 
 /**
  * **整壳预览**：用假数据把真实的 `App` 跑起来（侧栏、顶栏、转录、输入区、设置、

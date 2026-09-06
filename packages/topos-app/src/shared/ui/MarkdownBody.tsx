@@ -1,0 +1,130 @@
+import { createCodePlugin } from '@streamdown/code';
+import { createMermaidPlugin } from '@streamdown/mermaid';
+import type { ReactNode } from 'react';
+import { Streamdown } from 'streamdown';
+import 'streamdown/styles.css';
+
+import { useColorScheme } from '@/shared/theme/use-scheme.js';
+import {
+  MarkdownLink,
+  MentionInlineCode,
+  MentionListItem,
+  MentionParagraph,
+} from './MentionText.js';
+
+/**
+ * 转录里的 markdown。
+ *
+ * 三样东西是**接线**，不是装饰：
+ *
+ *  1. **代码高亮**（`@streamdown/code`，内核是 Shiki）。此前这里用一个自制的 `pre`
+ *     顶掉了 Streamdown 的代码块，于是满屏代码全是同一种灰——那次改动要解决的是
+ *     "短代码下面空出 200px"，代价却是把高亮一起丢了。空白那件事现在由
+ *     `app-transcript.module.css` 里那条 `contain-intrinsic-size` 覆盖治住。
+ *  2. **Mermaid 图**（`@streamdown/mermaid`）。模型画流程图、时序图用的就是它，
+ *     不接的话用户看到的是一段 `graph TD` 源码。
+ *  3. **两套主题跟着界面走**。Shiki 一次出两套色（亮/暗都写进 token 的行内样式），
+ *     Mermaid 只认一个 `theme`——所以它必须知道现在是哪一套，而这个事实在根节点的
+ *     `data-scheme` 上（`useColorScheme`）。
+ *
+ * 插件实例**建在模块级**：它们内部各自缓存高亮器与 mermaid 实例，每次渲染重建一个
+ * 等于把缓存扔掉，一屏十几个代码块就会重复初始化十几次。
+ */
+const CODE_PLUGIN = createCodePlugin({ themes: ['github-light', 'github-dark'] });
+const MERMAID_PLUGIN = createMermaidPlugin();
+
+/** 与 `tokens.css` 同一个字体栈：图里的字和正文不该是两种字。 */
+const DIAGRAM_FONT = 'var(--font), ui-sans-serif, system-ui, sans-serif';
+
+export function MarkdownBody(props: {
+  text: string;
+  live: boolean;
+  animating?: boolean;
+}): ReactNode {
+  const dark = useColorScheme() === 'dark';
+  return (
+    <Streamdown
+      className="markdown-flow"
+      mode={props.live ? 'streaming' : 'static'}
+      parseIncompleteMarkdown={props.live}
+      isAnimating={props.animating === true}
+      /*
+       * **只开代码块的复制，别的控件一律不开。**
+       *
+       * 转录那一层的「复制」拷的是整轮回复，而用户要的常常是其中一段代码——代码块自带
+       * 横向滚动，长行手动拖选拖不全。
+       *
+       * 下载 / 全屏 / 表格那几档仍然关着：它们按 Tailwind 排版（本仓没有 Tailwind），
+       * 开出来是一排没有边框没有间距的裸按钮——那正是这里当初把 `controls` 整个关掉的
+       * 原因。复制这一颗的样式由 `markdown.css` 自己补。
+       *
+       * **不走"接管 `pre` / `code` 自己画一个"那条路**：实测两条都不成立——接管 `code`
+       * 会拆掉 `pre > code` 那层标准嵌套，接管 `pre` 会**顶掉 Shiki 的高亮壳**
+       * （`transcript-code.test.ts` 那条「代码块交给 Streamdown 的高亮壳」当场变红），
+       * 而代码高亮比一颗按钮重要得多。
+       */
+      controls={{ code: { copy: true, download: false }, table: false, mermaid: false }}
+      /*
+       * 按钮的 `title` 是它读屏与悬停时唯一的说明，缺省是英文的 "Copy Code"。
+       * 只覆盖用得上的那一条：整张表抄下来的话，下次它加一个键我们这份就悄悄过期了。
+       */
+      translations={{ copyCode: '复制代码' } as never}
+      lineNumbers={false}
+      components={{
+        p: MentionParagraph,
+        li: MentionListItem,
+        inlineCode: MentionInlineCode,
+        /*
+         * **链接必须自己接管。** Streamdown 默认把它渲染成一个带 Tailwind 类的
+         * `<button>`——本仓没有 Tailwind，那串类不生效；而按钮的点击会
+         * `window.open(url, '_blank')`，在桌面壳里就是弹出一个新窗口。
+         * 语义也一并丢了（右键没有「复制链接地址」）。理由全文在 `MarkdownLink` 上。
+         */
+        a: MarkdownLink,
+      }}
+      /*
+       * **流式期间不挂高亮，定稿之后才挂。**
+       *
+       * `@streamdown/code` 的缓存键里带着 `code.length` 与末尾 100 字符
+       * （它 `dist` 里那个 `x()`）——流式时每多一个字符键就变、缓存永不命中，
+       * `highlight()` 当帧返回 `null`（这一帧没有高亮），异步算完再回调塞进去。
+       * 于是**每个字符都走一遍「无色 → 有色」**，屏幕上就是代码块一直在闪。
+       *
+       * 实测：74 字符的代码逐字符喂进去，74 帧里当帧拿到结果的次数是 **0**；
+       * 内容不变时重复 5 次全部命中。所以不是"高亮慢"，是"流式的每一帧对它
+       * 都是全新内容"——这条在插件那一侧改不了，只能不在那个阶段用它。
+       *
+       * 代价是流式时代码没有颜色。换来的是它**稳定**：定稿那一刻一次上色，
+       * 只跳一次，且跳在用户本来就在等的那个节点上。
+       *
+       * **Mermaid 一起关，而且它更该关**：那个插件（`@streamdown/mermaid`）连缓存
+       * 都没有，每一帧都真跑一次 `mermaid.render()`——而流式中途的图定义大多是
+       * 半截的，`suppressErrorRendering` 把失败吞掉，屏幕上就是一张图反复出现又
+       * 消失。一次完整渲染的代价也远大于一次高亮。定稿之前先让用户看着源码长出来。
+       */
+      plugins={props.live ? {} : { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN }}
+      shikiTheme={['github-light', 'github-dark']}
+      mermaid={{
+        config: {
+          theme: dark ? 'dark' : 'default',
+          fontFamily: DIAGRAM_FONT,
+          /*
+           * 图里的字要和正文一个量级。Mermaid 的缺省是 16px，摆在 14px 的正文旁边，
+           * 一张时序图会比它要解释的那段话还抢眼。
+           */
+          themeVariables: { fontSize: '13px' },
+          // 图跟着容器宽度走：写死宽度的图在侧栏收起时会横向溢出。
+          flowchart: { useMaxWidth: true },
+          sequence: {
+            useMaxWidth: true,
+            actorFontSize: 13,
+            messageFontSize: 12,
+            noteFontSize: 12,
+          },
+        },
+      }}
+    >
+      {props.text}
+    </Streamdown>
+  );
+}

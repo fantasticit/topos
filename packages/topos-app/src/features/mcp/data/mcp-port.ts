@@ -1,0 +1,31 @@
+import { type McpPort } from '@/features/mcp/model/mcp-port.js';
+
+import {
+  activateMcp,
+  importMcp,
+  loadMcp,
+  removeMcp,
+  setMcpEnabled,
+  testMcp,
+  upsertMcp,
+} from '@/features/mcp/data/mcp-commands.js';
+import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+
+export function createMcpPort(
+  bridge: HostBridge | undefined,
+  capabilities: readonly CapabilityRow[],
+): McpPort | undefined {
+  const enabled = capabilities.some((capability) => capability.id === 'mcp' && capability.enabled);
+  return bridge === undefined || !enabled
+    ? undefined
+    : {
+        load: () => loadMcp(bridge),
+        upsert: (server) => upsertMcp(bridge, server),
+        remove: (id) => removeMcp(bridge, id),
+        setEnabled: (id, enabled) => setMcpEnabled(bridge, id, enabled),
+        test: (id) => testMcp(bridge, id),
+        activate: (id) => activateMcp(bridge, id),
+        import: (document, replace) => importMcp(bridge, document, replace),
+      };
+}

@@ -1,0 +1,13 @@
+import { loadWorkspaceFiles } from '@/features/workspaces/data/workspace-file-commands.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { WorkspaceService } from '../model/workspaces-service.js';
+export function createWorkspaceService(
+  bridge: HostBridge | undefined,
+): WorkspaceService | undefined {
+  if (bridge === undefined) {
+    return undefined;
+  }
+  return {
+    loadWorkspaceFiles: (workspaceId) => loadWorkspaceFiles(bridge, workspaceId),
+  };
+}
