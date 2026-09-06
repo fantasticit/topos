@@ -46,7 +46,7 @@ export function connectorManagerFor(host: ToposHost): ConnectorManager {
     for (const provider of builtinProviders) {
       adapters.set(`builtin:${provider.definition.id}`, {
         provider,
-        adapter: createProviderAdapter(provider),
+        adapter: createProviderAdapter(provider, { media: host.process.blobs }),
       });
     }
     state = {
@@ -193,7 +193,7 @@ async function syncPluginProviders(
     const adapter =
       current !== undefined && current.provider === provider
         ? current.adapter
-        : createProviderAdapter(provider);
+        : createProviderAdapter(provider, { media: host.process.blobs });
     state.adapters.set(key, { provider, adapter });
     retained.add(key);
     next.push(adapter);

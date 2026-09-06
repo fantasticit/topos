@@ -3,13 +3,19 @@ import {
   ConnectorAuthenticationError,
   DeliveryError,
   type ConnectorAdapter,
+  type ConnectorAdapterContext,
+  type ConnectorAttachment,
   type InboundMessage,
 } from '@topos/plugin-connectors';
 import { authorize } from './auth.js';
 import { BASE_URL, objectOf, request } from './http.js';
 import { WEIXIN_ICON } from './icon.js';
+import { outboundItems, receiveAttachments } from './media.js';
 
-export function createWeixinAdapter(fetcher: typeof fetch = fetch): ConnectorAdapter {
+export function createWeixinAdapter(
+  fetcher: typeof fetch = fetch,
+  context?: ConnectorAdapterContext,
+): ConnectorAdapter {
   return {
     definition: {
       id: 'weixin',
@@ -29,6 +35,10 @@ export function createWeixinAdapter(fetcher: typeof fetch = fetch): ConnectorAda
         reply: true,
         sendProactive: 'conditional',
         groups: false,
+        media: {
+          inbound: ['image', 'audio', 'video', 'file'],
+          outbound: ['image', 'video', 'file'],
+        },
       },
     },
     textLimit: 2000,
@@ -51,45 +61,73 @@ export function createWeixinAdapter(fetcher: typeof fetch = fetch): ConnectorAda
       ) {
         throw new Error('微信接收失败，请检查账号授权。');
       }
+      const messages = Array.isArray(result.msgs)
+        ? (
+            await Promise.all(result.msgs.map((raw) => messageOf(raw, context, fetcher, signal)))
+          ).flat()
+        : [];
       return {
         cursor: typeof result.get_updates_buf === 'string' ? result.get_updates_buf : cursor,
-        messages: Array.isArray(result.msgs) ? result.msgs.flatMap(messageOf) : [],
+        messages,
       };
     },
-    send: async (credential, target, text, context, signal) => {
-      if (context === undefined || context === '') {
-        throw new DeliveryError('waiting-user');
-      }
-      let result;
-      try {
-        result = await request(
-          fetcher,
-          credential.baseUrl ?? BASE_URL,
-          'ilink/bot/sendmessage',
-          signal,
-          {
-            msg: {
-              from_user_id: '',
-              to_user_id: target.sender,
-              client_id: randomUUID(),
-              message_type: 2,
-              message_state: 2,
-              context_token: context,
-              item_list: [{ type: 1, text_item: { text } }],
-            },
-          },
-          credential.token,
-        );
-      } catch {
-        throw new DeliveryError('uncertain');
-      }
-      if (result.ret !== undefined && result.ret !== 0) {
-        throw new DeliveryError('waiting-user');
-      }
-    },
+    send: sender(fetcher, context),
   };
 }
-function messageOf(raw: unknown): InboundMessage[] {
+
+function sender(fetcher: typeof fetch, context: ConnectorAdapterContext | undefined) {
+  const send: ConnectorAdapter['send'] = async (
+    credential,
+    target,
+    text,
+    replyContext,
+    signal,
+    attachments = [],
+  ) => {
+    if (replyContext === undefined || replyContext === '') {
+      throw new DeliveryError('waiting-user');
+    }
+    let mediaItems: Record<string, unknown>[];
+    try {
+      mediaItems = await outboundItems(credential, target, attachments, context, fetcher, signal);
+    } catch {
+      throw new DeliveryError('retryable');
+    }
+    let result;
+    try {
+      result = await request(
+        fetcher,
+        credential.baseUrl ?? BASE_URL,
+        'ilink/bot/sendmessage',
+        signal,
+        {
+          msg: {
+            from_user_id: '',
+            to_user_id: target.sender,
+            client_id: randomUUID(),
+            message_type: 2,
+            message_state: 2,
+            context_token: replyContext,
+            item_list: [...(text === '' ? [] : [{ type: 1, text_item: { text } }]), ...mediaItems],
+          },
+        },
+        credential.token,
+      );
+    } catch {
+      throw new DeliveryError('uncertain');
+    }
+    if (result.ret !== undefined && result.ret !== 0) {
+      throw new DeliveryError('waiting-user');
+    }
+  };
+  return send;
+}
+async function messageOf(
+  raw: unknown,
+  context: ConnectorAdapterContext | undefined,
+  fetcher: typeof fetch,
+  signal: AbortSignal,
+): Promise<InboundMessage[]> {
   const value = objectOf(raw);
   if (
     value.message_type !== 1 ||
@@ -98,16 +136,32 @@ function messageOf(raw: unknown): InboundMessage[] {
   ) {
     return [];
   }
-  const text = Array.isArray(value.item_list)
-    ? value.item_list
-        .flatMap((rawItem) => {
-          const item = objectOf(rawItem);
-          const content = objectOf(item.text_item).text;
-          return item.type === 1 && typeof content === 'string' ? [content] : [];
-        })
-        .join('\n')
-    : '';
-  if (text === '') {
+  const items = Array.isArray(value.item_list) ? value.item_list : [];
+  const text = items
+    .flatMap((rawItem) => {
+      const item = objectOf(rawItem);
+      const content = objectOf(item.text_item).text;
+      const voiceText = objectOf(item.voice_item).text;
+      if (item.type === 1 && typeof content === 'string') {
+        return [content];
+      }
+      return item.type === 3 && typeof voiceText === 'string' ? [voiceText] : [];
+    })
+    .join('\n');
+  const attachments: ConnectorAttachment[] = await receiveAttachments(
+    items,
+    context,
+    fetcher,
+    signal,
+  );
+  const mediaReceived = items.some((rawItem) =>
+    [2, 3, 4, 5].includes(Number(objectOf(rawItem).type)),
+  );
+  const content =
+    text === '' && mediaReceived && attachments.length === 0
+      ? '收到的附件未能下载，请重新发送或改用桌面端上传。'
+      : text;
+  if (content === '' && attachments.length === 0) {
     return [];
   }
   return [
@@ -115,7 +169,8 @@ function messageOf(raw: unknown): InboundMessage[] {
       id: String(value.message_id),
       sender: value.from_user_id,
       conversation: value.from_user_id,
-      text,
+      text: content,
+      ...(attachments.length === 0 ? {} : { attachments }),
       group: false,
       ...(typeof value.context_token === 'string' ? { context: value.context_token } : {}),
       ...(typeof value.create_time_ms === 'number' ? { receivedAt: value.create_time_ms } : {}),

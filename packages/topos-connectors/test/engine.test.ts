@@ -487,3 +487,57 @@ it('取消与发送认领交错时，已取消的心跳不会被改回发送中'
   expect(send).not.toHaveBeenCalled();
   expect((await store.read()).deliveries[0]?.state).toBe('cancelled');
 });
+
+it('发件箱把附件持久化，并只随最后一个文本分片发送', async () => {
+  const files = new Map<string, string>();
+  const store = createConnectorStore(
+    {
+      read: async (key) => files.get(key) ?? null,
+      write: async (key, text) => {
+        files.set(key, text);
+      },
+    },
+    'u1',
+  );
+  await store.update((state) => {
+    state.connections.push({
+      id: 'c1',
+      provider: 'test',
+      name: '测试',
+      revision: 1,
+      workspaceId: 'w1',
+      receive: true,
+      send: true,
+      allowedSenders: ['u1'],
+      allowedGroups: [],
+      sandboxMode: 'read-only',
+      health: 'ready',
+    });
+    state.bindings.push({
+      id: 'b1',
+      connectionId: 'c1',
+      workspaceId: 'w1',
+      sessionId: 's1',
+      sender: 'u1',
+      conversation: 'u1',
+      group: false,
+    });
+  });
+  await store.writeSecret('c1', { token: 'token' });
+  const send = vi.fn().mockResolvedValue(undefined);
+  const adapter = {
+    definition: { id: 'test' },
+    textLimit: 4,
+    send,
+  } as unknown as ConnectorAdapter;
+  const engine = new ConnectorEngine(store, [adapter], vi.fn());
+  const attachments = [{ locator: 'blob:1', mediaType: 'image/png', bytes: 3 }];
+
+  await engine.queueDelivery('b1', 'abcde', 'd1', attachments);
+  await engine.flush();
+
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send.mock.calls[0]?.[5]).toBeUndefined();
+  expect(send.mock.calls[1]?.[5]).toEqual(attachments);
+  expect((await store.read()).deliveries[0]?.attachments).toEqual(attachments);
+});

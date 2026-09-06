@@ -1,11 +1,11 @@
-import type { ConnectorAdapter, ConnectorDefinition } from './types.js';
+import type { ConnectorAdapter, ConnectorAdapterContext, ConnectorDefinition } from './types.js';
 
 /** 一个可由内核插件贡献的消息渠道。实例配置仍由连接器运行时持有。 */
 export interface ConnectorProvider {
   readonly version: string;
   readonly definition: ConnectorDefinition;
   /** 每个宿主进程只调用一次；适配器的连接与发送状态由该宿主独占。 */
-  createAdapter(): ConnectorAdapter;
+  createAdapter(context: ConnectorAdapterContext): ConnectorAdapter;
 }
 
 /** 插件 `activate` 所需的最小注册面。 */
@@ -42,7 +42,23 @@ function validDefinition(value: unknown): value is ConnectorDefinition {
     typeof capabilities?.receiveTasks === 'boolean' &&
     typeof capabilities.reply === 'boolean' &&
     ['supported', 'conditional', 'unsupported'].includes(capabilities.sendProactive ?? '') &&
-    typeof capabilities.groups === 'boolean'
+    typeof capabilities.groups === 'boolean' &&
+    validMediaCapabilities(capabilities.media)
+  );
+}
+
+function validMediaCapabilities(value: unknown): boolean {
+  if (value === undefined) {
+    return true;
+  }
+  const media = value as { inbound?: unknown; outbound?: unknown };
+  const kinds = ['image', 'audio', 'video', 'file'];
+  return [media.inbound, media.outbound].every(
+    (side) =>
+      Array.isArray(side) &&
+      side.length <= kinds.length &&
+      new Set(side).size === side.length &&
+      side.every((kind) => kinds.includes(String(kind))),
   );
 }
 
@@ -101,9 +117,12 @@ function validIcon(value: unknown): boolean {
 }
 
 /** 把提供方具体化为适配器，并核对插件声明与实际运行身份没有漂移。 */
-export function createProviderAdapter(provider: ConnectorProvider): ConnectorAdapter {
+export function createProviderAdapter(
+  provider: ConnectorProvider,
+  context: ConnectorAdapterContext,
+): ConnectorAdapter {
   assertConnectorProvider(provider);
-  const adapter = provider.createAdapter();
+  const adapter = provider.createAdapter(context);
   if (adapter.definition.id !== provider.definition.id) {
     throw new Error(
       `连接器提供方 ${provider.definition.id} 创建了标识为 ${adapter.definition.id} 的适配器。`,

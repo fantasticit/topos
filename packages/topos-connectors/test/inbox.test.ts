@@ -18,3 +18,20 @@ it('群消息同时校验成员、群及提及标记', () => {
     false,
   );
 });
+
+it('接受只有附件的消息', () => {
+  expect(
+    acceptMessage(
+      { receive: true, allowedSenders: ['u1'], allowedGroups: [] },
+      {
+        id: 'm1',
+        sender: 'u1',
+        conversation: 'u1',
+        text: '',
+        group: false,
+        attachments: [{ locator: 'blob:1', mediaType: 'image/png', bytes: 3 }],
+      },
+      [],
+    ),
+  ).toBe(true);
+});

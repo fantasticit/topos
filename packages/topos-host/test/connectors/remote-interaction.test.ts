@@ -10,7 +10,7 @@ import {
   remoteQuestionText,
   startConnectorProgress,
 } from '@/connectors/dispatch.js';
-import { withHost } from '../support.js';
+import { openWorkspace, withHost } from '../support.js';
 
 const binding: Binding = {
   id: 'b1',
@@ -57,6 +57,29 @@ it('把 ask_user 的下一条连接器消息答回同一个挂起请求', async 
     expect(dispatch.pendingAnswerId?.(binding)).toBe('q1');
     await dispatch.answer?.(connection, binding, item('2026 年'));
     await expect(pending).resolves.toEqual({ outcome: 'answered', value: '2026 年' });
+  });
+});
+
+it('允许用户用微信附件回答自由提问', async () => {
+  await withHost(async (host) => {
+    await openWorkspace(host);
+    const dispatch = createConnectorDispatch(host);
+    const blob = await host.process.blobs.put(Uint8Array.from([1, 2, 3]));
+    const pending = host.requests.parkInput(binding.sessionId, 'media-answer', {
+      type: 'input',
+      prompt: '请发送参考文件。',
+    });
+    const answer = item('', 'media-answer');
+    answer.message.attachments = [
+      { locator: blob.locator, bytes: blob.bytes, mediaType: 'application/pdf', name: '参考.pdf' },
+    ];
+
+    await dispatch.answer?.(connection, binding, answer);
+
+    await expect(pending).resolves.toEqual({
+      outcome: 'answered',
+      value: '@file{uploads/参考.pdf|参考.pdf}',
+    });
   });
 });
 

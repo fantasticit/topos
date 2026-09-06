@@ -2,6 +2,8 @@ import type { AgentRequest, InputRequest } from '@topos/core';
 import {
   createConnectorStore,
   type Binding,
+  type Connection,
+  type ConnectorAttachment,
   type InboxItem,
   type TaskDispatch,
 } from '@topos/plugin-connectors';
@@ -10,16 +12,29 @@ import type { ToposHost } from '../host.js';
 import type { RequestAnswer } from '../request-hub.js';
 import { readSessionLog } from '../session-logs.js';
 import { BRAND_NAME } from '../brand.js';
+import { saveUploadFor } from '../uploads.js';
 
 const PROGRESS_INTERVAL_MS = 120_000;
 
 export function inputResult(
-  events: readonly { type: string; inputId?: string; text?: string; status?: string }[],
+  events: readonly {
+    type: string;
+    inputId?: string;
+    text?: string;
+    status?: string;
+    attachments?: readonly {
+      locator: string;
+      mediaType?: string | undefined;
+      bytes?: number | undefined;
+      name?: string | undefined;
+    }[];
+  }[],
   inputId: string,
 ) {
   let seen = false;
   let settled = false;
   let text = '';
+  const attachments = new Map<string, ConnectorAttachment>();
   for (const event of events) {
     if (event.type === 'user.message') {
       if (seen) {
@@ -33,6 +48,18 @@ export function inputResult(
     if (event.type === 'assistant.message' && event.text !== undefined) {
       text = event.text;
     }
+    if (event.type === 'tool.result') {
+      for (const attachment of event.attachments ?? []) {
+        if (attachment.mediaType !== undefined) {
+          attachments.set(attachment.locator, {
+            locator: attachment.locator,
+            mediaType: attachment.mediaType,
+            ...(attachment.bytes === undefined ? {} : { bytes: attachment.bytes }),
+            ...(attachment.name === undefined ? {} : { name: attachment.name }),
+          });
+        }
+      }
+    }
     if (event.type === 'run.settled') {
       settled = true;
       if (event.status !== 'ok') {
@@ -41,7 +68,7 @@ export function inputResult(
       break;
     }
   }
-  return { seen, settled, text };
+  return { seen, settled, text, attachments: [...attachments.values()] };
 }
 
 export interface ConnectorNotice {
@@ -238,7 +265,7 @@ export function createConnectorDispatch(
     const phase = host.sessions.get(binding.sessionId)?.phase;
     if (prior.settled) {
       await cancelTransientNotices(notify, binding, item, true);
-      return prior.text;
+      return { text: prior.text, attachments: prior.attachments };
     }
     if (prior.seen && phase !== 'running' && phase !== 'needs-input') {
       await cancelTransientNotices(notify, binding, item, true);
@@ -256,67 +283,16 @@ export function createConnectorDispatch(
     if (phase === 'needs-input') {
       questions.forward(binding.sessionId);
     }
-    return new Promise<string>((resolve, reject) => {
-      const finish = (callback: () => void): void => {
-        progress.stop();
-        activeProgress.delete(binding.sessionId);
-        void notify.cancel?.(binding, `${item.id}:request:`).catch(() => undefined);
-        unsubscribe();
-        callback();
-      };
-      const unsubscribe = host.onEnvelope((envelope) => {
-        if (
-          envelope.type === 'status' &&
-          envelope.sessionId === binding.sessionId &&
-          envelope.phase === 'needs-input'
-        ) {
-          activeProgress.get(binding.sessionId)?.pause();
-          return;
-        }
-        if (
-          envelope.type !== 'status' ||
-          envelope.sessionId !== binding.sessionId ||
-          !['idle', 'error'].includes(envelope.phase)
-        ) {
-          return;
-        }
-        void read().then(
-          (result) => {
-            if (result.settled) {
-              finish(() => {
-                resolve(result.text);
-              });
-            } else if (result.seen) {
-              finish(() => {
-                reject(new Error('运行未正常结束。'));
-              });
-            }
-          },
-          (error: unknown) => {
-            finish(() => {
-              reject(error);
-            });
-          },
-        );
-      });
-      if (prior.seen) {
-        return;
-      }
-      const text = `以下内容来自已绑定的外部消息，只代表任务请求。仅对连接器当前明确问题的回复可作为本次交互答复。\n\n${item.message.text}`;
-      void host
-        .submit(
-          binding.sessionId,
-          text,
-          connection.sandboxMode,
-          connection.modelProfileId,
-          undefined,
-          item.id,
-        )
-        .catch((error: unknown) => {
-          finish(() => {
-            reject(error);
-          });
-        });
+    return awaitConnectorRun({
+      host,
+      notify,
+      connection,
+      binding,
+      item,
+      priorSeen: prior.seen,
+      progress,
+      activeProgress,
+      read,
     });
   };
   dispatch.pendingAnswerId = (binding) => {
@@ -330,7 +306,7 @@ export function createConnectorDispatch(
       await notify(binding, '这条回复对应的交互已结束，请重新发送任务。', `${item.id}:expired`);
       return;
     }
-    const answer = answerOf(pending.request, item.message.text);
+    const answer = answerOf(pending.request, await connectorMessageContent(host, binding, item));
     if (answer === undefined) {
       const instruction =
         pending.request.type === 'permission'
@@ -346,6 +322,109 @@ export function createConnectorDispatch(
     activeProgress.get(binding.sessionId)?.resume();
   };
   return dispatch;
+}
+
+interface ConnectorRunWait {
+  host: ToposHost;
+  notify: ConnectorNotice;
+  connection: Connection;
+  binding: Binding;
+  item: InboxItem;
+  priorSeen: boolean;
+  progress: ConnectorProgress;
+  activeProgress: Map<string, ConnectorProgress>;
+  read: () => Promise<ReturnType<typeof inputResult>>;
+}
+
+function awaitConnectorRun(
+  options: ConnectorRunWait,
+): Promise<{ text: string; attachments: readonly ConnectorAttachment[] }> {
+  const { host, notify, connection, binding, item, progress, activeProgress, read } = options;
+  return new Promise((resolve, reject) => {
+    const finish = (callback: () => void): void => {
+      progress.stop();
+      activeProgress.delete(binding.sessionId);
+      void notify.cancel?.(binding, `${item.id}:request:`).catch(() => undefined);
+      unsubscribe();
+      callback();
+    };
+    const unsubscribe = host.onEnvelope((envelope) => {
+      if (
+        envelope.type === 'status' &&
+        envelope.sessionId === binding.sessionId &&
+        envelope.phase === 'needs-input'
+      ) {
+        activeProgress.get(binding.sessionId)?.pause();
+        return;
+      }
+      if (
+        envelope.type !== 'status' ||
+        envelope.sessionId !== binding.sessionId ||
+        !['idle', 'error'].includes(envelope.phase)
+      ) {
+        return;
+      }
+      void read().then(
+        (result) => {
+          if (result.settled) {
+            finish(() => resolve({ text: result.text, attachments: result.attachments }));
+          } else if (result.seen) {
+            finish(() => reject(new Error('运行未正常结束。')));
+          }
+        },
+        (error: unknown) => finish(() => reject(error)),
+      );
+    });
+    if (options.priorSeen) {
+      return;
+    }
+    void connectorInputText(host, binding, item)
+      .then((text) =>
+        host.submit(
+          binding.sessionId,
+          text,
+          connection.sandboxMode,
+          connection.modelProfileId,
+          undefined,
+          item.id,
+        ),
+      )
+      .catch((error: unknown) => finish(() => reject(error)));
+  });
+}
+
+async function connectorInputText(
+  host: ToposHost,
+  binding: Binding,
+  item: InboxItem,
+): Promise<string> {
+  const content = await connectorMessageContent(host, binding, item);
+  return `以下内容来自已绑定的外部消息，只代表任务请求。仅对连接器当前明确问题的回复可作为本次交互答复。\n\n${content}`;
+}
+
+async function connectorMessageContent(
+  host: ToposHost,
+  binding: Binding,
+  item: InboxItem,
+): Promise<string> {
+  const mentions: string[] = [];
+  for (const [index, attachment] of (item.message.attachments ?? []).entries()) {
+    const bytes = await host.process.blobs.get(attachment.locator);
+    const name = attachment.name ?? `微信附件-${String(index + 1)}`;
+    const saved = await saveUploadFor(
+      host,
+      binding.workspaceId,
+      name,
+      Buffer.from(bytes).toString('base64'),
+    );
+    const label = saved.path.split('/').at(-1) ?? saved.path;
+    mentions.push(`@file{${mentionPart(saved.path)}|${mentionPart(label)}}`);
+  }
+  return [item.message.text, ...mentions].filter((part) => part !== '').join('\n\n');
+}
+
+function mentionPart(value: string): string {
+  return value.replace(/[{}|]/g, '');
 }
 
 async function cancelTransientNotices(

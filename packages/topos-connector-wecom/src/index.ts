@@ -8,7 +8,7 @@ const definition = createWecomAdapter().definition;
 export const wecomProvider: ConnectorProvider = Object.freeze({
   version: '1.0.0',
   definition,
-  createAdapter: createWecomAdapter,
+  createAdapter: () => createWecomAdapter(),
 });
 
 export function activate(registry: ConnectorProviderRegistry): void {

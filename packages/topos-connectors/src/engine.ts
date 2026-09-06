@@ -1,19 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { acceptMessage, type InboundMessage } from './inbox.js';
-import {
-  ConnectorAuthenticationError,
-  DeliveryError,
-  deliveryAfterError,
-  splitText,
-} from './outbox.js';
+import { ConnectorAuthenticationError, DeliveryError, deliveryAfterError } from './outbox.js';
 import { checkedAdapters, retireAdapters } from './adapter-lifecycle.js';
+import { allowedTarget, bindingOf, deliveryOf, validAttachments } from './engine-records.js';
 import { identityOf } from './identity.js';
 import type {
   Binding,
   Connection,
   ConnectorAdapter,
-  ConnectorState,
+  ConnectorAttachment,
   ConnectorStore,
   Delivery,
   InboxItem,
@@ -118,8 +114,17 @@ export class ConnectorEngine {
     await this.routeAnswers(connectionId);
   }
 
-  async queueDelivery(bindingId: string, text: string, id: string = randomUUID()): Promise<string> {
-    if (text.trim() === '' || new TextEncoder().encode(text).length > 1_048_576) {
+  async queueDelivery(
+    bindingId: string,
+    text: string,
+    id: string = randomUUID(),
+    attachments?: readonly ConnectorAttachment[],
+  ): Promise<string> {
+    if (
+      (text.trim() === '' && (attachments?.length ?? 0) === 0) ||
+      new TextEncoder().encode(text).length > 1_048_576 ||
+      !validAttachments(attachments)
+    ) {
       throw new Error('消息为空或超过发送上限。');
     }
     await this.store.update((state) => {
@@ -136,7 +141,14 @@ export class ConnectorEngine {
         throw new Error('收件目标未获允许或连接已删除。');
       }
       state.deliveries.push(
-        deliveryOf(connection, bindingId, text, id, this.adapter(connection.provider).textLimit),
+        deliveryOf(
+          connection,
+          bindingId,
+          text,
+          id,
+          this.adapter(connection.provider).textLimit,
+          attachments,
+        ),
       );
     });
     return id;
@@ -249,12 +261,13 @@ export class ConnectorEngine {
   }
 
   private async execute(connection: Connection, binding: Binding, item: InboxItem): Promise<void> {
-    let text: string;
+    let output: { text: string; attachments?: readonly ConnectorAttachment[] };
     let failed = false;
     try {
-      text = await this.dispatch(connection, binding, item);
+      const result = await this.dispatch(connection, binding, item);
+      output = typeof result === 'string' ? { text: result } : result;
     } catch {
-      text = '任务未完成，请在桌面端查看任务记录后重试。';
+      output = { text: '任务未完成，请在桌面端查看任务记录后重试。' };
       failed = true;
     }
     if (this.controller.signal.aborted) {
@@ -275,9 +288,10 @@ export class ConnectorEngine {
           deliveryOf(
             live,
             binding.id,
-            text || '任务已结束，请在桌面端查看结果。',
+            output.text || '任务已结束，请在桌面端查看结果。',
             item.id,
             this.adapter(connection.provider).textLimit,
+            output.attachments,
           ),
         );
       }
@@ -354,6 +368,7 @@ export class ConnectorEngine {
           delivery.parts[index]!,
           context,
           this.controller.signal,
+          index === delivery.parts.length - 1 ? delivery.attachments : undefined,
         );
         if (this.adapterList.find((one) => one.definition.id === connection.provider) !== adapter) {
           throw new DeliveryError('uncertain');
@@ -496,57 +511,4 @@ export class ConnectorEngine {
     await this.loop;
     this.loop = undefined;
   }
-}
-
-function allowedTarget(connection: Connection, binding: Binding): boolean {
-  return (
-    connection.allowedSenders.includes(binding.sender) &&
-    (!binding.group || connection.allowedGroups.includes(binding.conversation))
-  );
-}
-function bindingOf(
-  state: ConnectorState,
-  connection: Connection,
-  message: InboundMessage,
-): Binding {
-  const id = identityOf(
-    connection.id,
-    connection.workspaceId,
-    message.conversation,
-    message.sender,
-  );
-  let binding = state.bindings.find((one) => one.id === id);
-  if (binding === undefined) {
-    binding = {
-      id,
-      connectionId: connection.id,
-      workspaceId: connection.workspaceId,
-      sessionId: `connector-${id}`,
-      conversation: message.conversation,
-      sender: message.sender,
-      group: message.group,
-    };
-    state.bindings.push(binding);
-  }
-  return binding;
-}
-function deliveryOf(
-  connection: Connection,
-  bindingId: string,
-  text: string,
-  id: string,
-  limit: number,
-): Delivery {
-  return {
-    id,
-    connectionId: connection.id,
-    bindingId,
-    text,
-    parts: splitText(text, limit),
-    acceptedParts: 0,
-    attempts: 0,
-    nextAttemptAt: 0,
-    state: connection.send ? 'pending' : 'paused',
-    createdAt: Date.now(),
-  };
 }

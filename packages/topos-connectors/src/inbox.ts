@@ -1,8 +1,11 @@
+import type { ConnectorAttachment } from './types.js';
+
 export interface InboundMessage {
   id: string;
   sender: string;
   conversation: string;
   text: string;
+  attachments?: readonly ConnectorAttachment[];
   group: boolean;
   mentioned?: boolean;
   context?: string;
@@ -24,7 +27,7 @@ export function acceptMessage(
     (!message.group ||
       (message.mentioned === true && connection.allowedGroups.includes(message.conversation))) &&
     !seen.includes(message.id) &&
-    message.text.trim().length > 0 &&
+    (message.text.trim().length > 0 || (message.attachments?.length ?? 0) > 0) &&
     new TextEncoder().encode(message.text).length <= 32_768
   );
 }

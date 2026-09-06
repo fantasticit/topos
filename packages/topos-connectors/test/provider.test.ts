@@ -21,6 +21,7 @@ function provider(): ConnectorProvider {
       reply: true,
       sendProactive: 'supported' as const,
       groups: false,
+      media: { inbound: ['image'] as const, outbound: ['image', 'file'] as const },
     },
   };
   return {
@@ -55,6 +56,15 @@ describe('连接器提供方边界', () => {
   it('拒绝远程图标地址，插件图标必须随包内联交付', () => {
     const invalid = provider();
     (invalid.definition as { icon?: string }).icon = 'https://127.0.0.1/icon.svg';
+
+    expect(() => assertConnectorProvider(invalid)).toThrow();
+  });
+
+  it('拒绝提供方清单之外的媒体类别', () => {
+    const invalid = provider();
+    (invalid.definition.capabilities.media as unknown as { inbound: string[] }).inbound = [
+      'sticker',
+    ];
 
     expect(() => assertConnectorProvider(invalid)).toThrow();
   });

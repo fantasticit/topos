@@ -26,7 +26,26 @@ export interface ConnectorDefinition {
     reply: boolean;
     sendProactive: 'supported' | 'conditional' | 'unsupported';
     groups: boolean;
+    /** 提供方能从渠道收取、向渠道发送的附件类别。缺省表示仅文本。 */
+    media?: {
+      inbound: readonly ConnectorMediaKind[];
+      outbound: readonly ConnectorMediaKind[];
+    };
   };
+}
+export type ConnectorMediaKind = 'image' | 'audio' | 'video' | 'file';
+export interface ConnectorAttachment {
+  locator: string;
+  mediaType: string;
+  bytes?: number;
+  name?: string;
+}
+export interface ConnectorMediaStore {
+  put(content: Uint8Array): Promise<{ locator: string; bytes: number }>;
+  get(locator: string): Promise<Uint8Array>;
+}
+export interface ConnectorAdapterContext {
+  media: ConnectorMediaStore;
 }
 export interface Connection {
   account?: string;
@@ -88,6 +107,7 @@ export interface ConnectorAdapter {
     text: string,
     context: string | undefined,
     signal: AbortSignal,
+    attachments?: readonly ConnectorAttachment[],
   ): Promise<void>;
   close?(credential: Credential): void;
 }
@@ -122,6 +142,7 @@ export interface Delivery {
   connectionId: string;
   bindingId: string;
   text: string;
+  attachments?: readonly ConnectorAttachment[];
   parts: string[];
   acceptedParts: number;
   attempts: number;
@@ -144,7 +165,11 @@ export interface ConnectorStore {
   writeSecret(key: string, value: Credential | undefined): Promise<void>;
 }
 export interface TaskDispatch {
-  (connection: Connection, binding: Binding, item: InboxItem): Promise<string>;
+  (
+    connection: Connection,
+    binding: Binding,
+    item: InboxItem,
+  ): Promise<string | { text: string; attachments?: readonly ConnectorAttachment[] }>;
   /** 同一会话当前正等待连接器一侧回答的请求标识。 */
   pendingAnswerId?(binding: Binding): string | undefined;
   /** 消费一条已被持久化为答复的消息；它不得再启动新的模型运行。 */

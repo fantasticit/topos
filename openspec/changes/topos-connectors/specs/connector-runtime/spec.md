@@ -162,6 +162,30 @@
 - WHEN 从会话日志重建模型输入
 - THEN 外部来源及正文与原请求一致，不在投影时额外拼接来源文本。
 
+### Requirement: 富媒体往返
+
+连接器提供方 SHALL 声明实际支持的入站与出站媒体类别。媒体正文 SHALL 通过宿主注入的内容存储传递，收件箱和发件箱只保存定位符与元数据。
+
+#### Scenario: 微信图片进入任务
+
+- WHEN 已允许的微信身份发送一张图片，且 CDN 下载与解密成功
+- THEN 图片写入 BlobStore，再落到绑定工作区的 `uploads/`；最终文件引用随外部正文写入 `user.message`，模型可读取同一份文件。
+
+#### Scenario: 本轮产生媒体结果
+
+- WHEN 本轮工具结果包含图片、视频或文件附件
+- THEN outbox 持久化附件定位符；微信提供方读取字节、加密上传 CDN，并与最后一个文本分片一起提交。
+
+#### Scenario: 媒体下载失败
+
+- WHEN 平台媒体地址、密钥、响应或大小不符合约束
+- THEN 不保存不完整附件；消息仍以可见失败说明进入任务，不能静默丢弃后推进游标。
+
+#### Scenario: 消息提交结果不确定
+
+- WHEN CDN 上传成功但 `sendmessage` 是否被平台接收无法判断
+- THEN 投递状态为 uncertain，不自动重发附件消息。
+
 ### Requirement: 可靠且诚实的投递状态
 
 系统 SHALL 在发送前记录 outbox 意图，区分 accepted、uncertain、failed 与 waiting-user。
@@ -215,7 +239,7 @@
 
 #### Scenario: 不支持消息类型
 
-- WHEN 收到图片、语音、文件等首期未支持类型
+- WHEN 收到 provider 未声明支持的消息类型
 - THEN 不把空正文交给模型；记录类型并在可回复时要求文字输入。
 
 #### Scenario: 主动通知

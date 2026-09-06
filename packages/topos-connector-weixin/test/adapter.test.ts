@@ -43,3 +43,125 @@ it('使用账户令牌接收文字并把上下文留在宿主，拒绝向非官�
   ).rejects.toThrow();
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+
+it('下载微信图片写入宿主媒体库，并把附件随消息交给运行时', async () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const put = vi.fn().mockResolvedValue({ locator: 'sha256:image', bytes: png.byteLength });
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.includes('getupdates')) {
+      return new Response(
+        JSON.stringify({
+          ret: 0,
+          msgs: [
+            {
+              message_id: 5,
+              from_user_id: 'u1',
+              message_type: 1,
+              context_token: 'context',
+              item_list: [
+                {
+                  type: 2,
+                  image_item: {
+                    media: { full_url: 'https://novac2c.cdn.weixin.qq.com/c2c/download?id=1' },
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      );
+    }
+    return new Response(png);
+  });
+  const adapter = createWeixinAdapter(fetcher as typeof fetch, {
+    media: { put, get: vi.fn() },
+  });
+
+  const batch = await adapter.receive(
+    { token: 'token', baseUrl: 'https://ilinkai.weixin.qq.com' },
+    '',
+    new AbortController().signal,
+  );
+
+  expect(put).toHaveBeenCalledWith(png);
+  expect(batch.messages[0]).toMatchObject({
+    id: '5',
+    text: '',
+    attachments: [{ locator: 'sha256:image', mediaType: 'image/png', bytes: 7 }],
+  });
+});
+
+it('加密上传图片后与说明文字一起发送', async () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const pdf = Uint8Array.from([0x25, 0x50, 0x44, 0x46]);
+  const video = Uint8Array.from([0, 0, 0, 1]);
+  const bodies: unknown[] = [];
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes('getuploadurl')) {
+      return new Response(
+        JSON.stringify({
+          ret: 0,
+          upload_full_url: 'https://novac2c.cdn.weixin.qq.com/c2c/upload?id=1',
+        }),
+      );
+    }
+    if (url.includes('/c2c/upload')) {
+      return new Response('', { headers: { 'x-encrypted-param': 'download-param' } });
+    }
+    bodies.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify({ ret: 0 }));
+  });
+  const adapter = createWeixinAdapter(fetcher as typeof fetch, {
+    media: {
+      put: vi.fn(),
+      get: vi.fn(
+        async (locator: string) =>
+          new Map([
+            ['sha256:image', png],
+            ['sha256:file', pdf],
+            ['sha256:video', video],
+          ]).get(locator) ?? Uint8Array.from([]),
+      ),
+    },
+  });
+
+  await adapter.send(
+    { token: 'token', baseUrl: 'https://ilinkai.weixin.qq.com' },
+    { sender: 'u1', conversation: 'u1', group: false },
+    '图片结果',
+    'context',
+    new AbortController().signal,
+    [
+      { locator: 'sha256:image', mediaType: 'image/png', bytes: png.byteLength, name: '结果.png' },
+      {
+        locator: 'sha256:file',
+        mediaType: 'application/pdf',
+        bytes: pdf.byteLength,
+        name: '报告.pdf',
+      },
+      {
+        locator: 'sha256:video',
+        mediaType: 'video/mp4',
+        bytes: video.byteLength,
+        name: '演示.mp4',
+      },
+    ],
+  );
+
+  expect(fetcher).toHaveBeenCalledTimes(7);
+  expect(bodies[0]).toMatchObject({
+    msg: {
+      item_list: [
+        { type: 1, text_item: { text: '图片结果' } },
+        {
+          type: 2,
+          image_item: {
+            media: { encrypt_query_param: 'download-param', encrypt_type: 1 },
+          },
+        },
+        { type: 4, file_item: { file_name: '报告.pdf', len: '4' } },
+        { type: 5, video_item: { video_size: 16 } },
+      ],
+    },
+  });
+});
