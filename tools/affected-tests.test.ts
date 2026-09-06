@@ -532,6 +532,8 @@ describe('推送涉及的测试范围', () => {
       script: 'test:files',
       packages: ['@topos/app'],
       tests: [
+        // `AppShell` 那一格新登记的：产物快捷键的取件规则接在它的 `onArtifacts` 里。
+        'test/app-shortcuts-wire.test.tsx',
         'test/app.behavior.test.tsx',
         'test/mcp-center.test.ts',
         'test/mcp-commands.test.ts',
