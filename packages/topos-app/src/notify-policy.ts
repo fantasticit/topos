@@ -21,6 +21,7 @@
  * 想过，否了：窗口不在前台时，"正在看哪一条"这件事没有意义——用户什么都没在看。
  * 再按当前会话过滤一次，只会让"我明明开着那条任务却没收到通知"变成一种可能。
  */
+import { isConnectorSession } from './connector-commands.js';
 import type { UiSession } from './app-state.js';
 
 /** 一条通知的由来。**它同时是去重的键**：同一会话同一由来，一次跃迁只发一条。 */
@@ -48,7 +49,7 @@ const TITLES: Readonly<Record<NotifyKind, string>> = {
 
 /** 会话在这一刻属于哪一档；`undefined` 表示这一档不值得通知。 */
 function kindOf(session: UiSession): NotifyKind | undefined {
-  if (session.sessionId.startsWith('connector-') && session.phase === 'needs-input') {
+  if (isConnectorSession(session.sessionId) && session.phase === 'needs-input') {
     return undefined;
   }
   if (session.phase === 'needs-input') {

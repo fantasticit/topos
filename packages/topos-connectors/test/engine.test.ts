@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { createConnectorStore } from '@/store.js';
 import { ConnectorEngine } from '@/engine.js';
 import { ConnectorManager } from '@/manager.js';
+import { ConnectorAuthenticationError } from '@/outbox.js';
 import type { ConnectorAdapter } from '@/types.js';
 
 it('先持久化入站和游标，再执行；重复消息不执行两次', async () => {
@@ -540,4 +541,170 @@ it('发件箱把附件持久化，并只随最后一个文本分片发送', asyn
   expect(send.mock.calls[0]?.[5]).toBeUndefined();
   expect(send.mock.calls[1]?.[5]).toEqual(attachments);
   expect((await store.read()).deliveries[0]?.attachments).toEqual(attachments);
+});
+
+/**
+ * **发送侧的令牌失效也要走重新授权。**
+ *
+ * 接收那条路认得 `ConnectorAuthenticationError`（置 `auth-required` 并停轮询），
+ * 发送这条路一度不认：它会被当成一次来路不明的失败，按指数退避一次次重投——
+ * 而令牌不会因为重投自己回来，连接在界面上也始终显示正常。
+ */
+it('发送时令牌失效置为需重新授权，并停在等待用户处理', async () => {
+  const files = new Map<string, string>();
+  const store = createConnectorStore(
+    {
+      read: async (key) => files.get(key) ?? null,
+      write: async (key, text) => {
+        files.set(key, text);
+      },
+    },
+    'u1',
+  );
+  await store.update((s) => {
+    s.connections.push({
+      id: 'c1',
+      provider: 'test',
+      name: '测试',
+      revision: 1,
+      workspaceId: 'w1',
+      receive: true,
+      send: true,
+      allowedSenders: ['u1'],
+      allowedGroups: [],
+      sandboxMode: 'read-only',
+      health: 'ready',
+    });
+    s.bindings.push({
+      id: 'b1',
+      connectionId: 'c1',
+      workspaceId: 'w1',
+      sessionId: 'connector-b1',
+      sender: 'u1',
+      conversation: 'u1',
+      group: false,
+    });
+  });
+  await store.writeSecret('c1', { token: 'token' });
+  const adapter = {
+    definition: { id: 'test' },
+    textLimit: 2048,
+    send: vi.fn().mockRejectedValue(new ConnectorAuthenticationError()),
+  } as unknown as ConnectorAdapter;
+  const engine = new ConnectorEngine(store, [adapter], vi.fn());
+
+  await engine.queueDelivery('b1', '结果');
+  await engine.flush();
+
+  const state = await store.read();
+  expect(state.deliveries[0]?.state).toBe('waiting-user');
+  expect(state.connections[0]?.health).toBe('auth-required');
+});
+
+/** 建一个只有一条连接的库，省得每个用例抄一遍。 */
+function seededStore(): ReturnType<typeof createConnectorStore> {
+  const files = new Map<string, string>();
+  return createConnectorStore(
+    {
+      read: async (key) => files.get(key) ?? null,
+      write: async (key, text) => {
+        files.set(key, text);
+      },
+    },
+    'u1',
+  );
+}
+
+async function seedConnection(store: ReturnType<typeof createConnectorStore>): Promise<void> {
+  await store.update((s) => {
+    s.connections.push({
+      id: 'c1',
+      provider: 'test',
+      name: '测试',
+      revision: 1,
+      workspaceId: 'w1',
+      receive: true,
+      send: true,
+      allowedSenders: ['u1'],
+      allowedGroups: [],
+      sandboxMode: 'read-only',
+      health: 'ready',
+    });
+  });
+  await store.writeSecret('c1', { token: 'token' });
+}
+
+/**
+ * **提供方在这一轮跑到一半被摘掉，收件项也必须落地。**
+ *
+ * `execute` 一度在 `store.update` 的回调里查适配器（要它的 `textLimit`）。提供方随
+ * 插件停用被摘掉之后这一句会抛，而它在事务回调里——整笔更新连同 `state = 'completed'`
+ * 一起回滚。`runBinding` 不接这个异常，`drain` 用 `void … .catch()` 吞掉，`busy` 又已在
+ * `finally` 清空：下一拍 `maintain` 重新挑到同一条 `running`，无限空转。
+ */
+it('执行期间提供方被摘掉时收件项照常落地，不会卡在执行中', async () => {
+  const store = seededStore();
+  await seedConnection(store);
+  const adapter = {
+    definition: { id: 'test' },
+    textLimit: 2048,
+    send: vi.fn().mockResolvedValue(undefined),
+  } as unknown as ConnectorAdapter;
+  const engines: ConnectorEngine[] = [];
+  const dispatch = vi.fn(async () => {
+    // 插件在这一轮跑到一半被停用。
+    await engines[0]!.replaceAdapters([]);
+    return '结果';
+  });
+  const engine = new ConnectorEngine(store, [adapter], dispatch);
+  engines.push(engine);
+
+  await engine.ingest(
+    'c1',
+    [{ id: 'm1', sender: 'u1', conversation: 'u1', text: '任务', group: false }],
+    'cursor',
+  );
+  await engine.drain();
+
+  const state = await store.read();
+  expect(state.inbox[0]?.state).toBe('completed');
+  // 提供方不在了，这一条不排投递——但状态必须已经落地。
+  expect(state.deliveries).toHaveLength(0);
+});
+
+/**
+ * **任务结果的附件也要卡在同一个上限上。**
+ *
+ * `queueDelivery` 用 `validAttachments` 卡 ≤10 项，而 `execute` 直接构造投递、
+ * 绕过了这一层；`inputResult` 又把整轮运行里所有 `tool.result` 的附件全收下。
+ * 一次产出几十个媒体文件的任务，会在收件端变成几十条独立消息。
+ */
+it('任务结果附件超过上限时只发前十个，并在正文里说明其余去哪儿看', async () => {
+  const store = seededStore();
+  await seedConnection(store);
+  const adapter = {
+    definition: { id: 'test' },
+    textLimit: 2048,
+    send: vi.fn().mockResolvedValue(undefined),
+  } as unknown as ConnectorAdapter;
+  const attachments = Array.from({ length: 15 }, (_, index) => ({
+    locator: `sha256:${String(index)}`,
+    mediaType: 'image/png',
+    bytes: 3,
+  }));
+  const engine = new ConnectorEngine(store, [adapter], async () => ({
+    text: '结果',
+    attachments,
+  }));
+
+  await engine.ingest(
+    'c1',
+    [{ id: 'm1', sender: 'u1', conversation: 'u1', text: '任务', group: false }],
+    'cursor',
+  );
+  await engine.drain();
+
+  const delivery = (await store.read()).deliveries[0];
+  expect(delivery?.attachments).toHaveLength(10);
+  expect(delivery?.parts.join('')).toContain('5');
 });

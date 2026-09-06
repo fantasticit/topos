@@ -1,6 +1,4 @@
-import { connectorTools } from './connectors/tools.js';
 import { randomUUID } from 'node:crypto';
-import path from 'node:path';
 
 import {
   beginRun,
@@ -8,7 +6,6 @@ import {
   createOpenAITransport,
   openSessionContext,
   UNRESTRICTED_SANDBOX_MODE,
-  USER_SKILLS_DIRNAME,
   isSandboxError,
   type AgentConfig,
   type AgentEvent,
@@ -17,13 +14,10 @@ import {
   type Tool,
   type UsageField,
 } from '@topos/core';
-import { createSkillInstallTool } from '@topos/plugin-skill';
 import {
-  EMPTY_MCP_CONFIG,
   mcpBoundaryGuard,
   mcpToolIntegration,
   openMcpRuntime,
-  readMcpConfig,
   type McpConfigDoc,
   type McpRuntime,
   type McpRuntimeDiagnostic,
@@ -43,17 +37,10 @@ import { createRunRemedy } from './run-remedy.js';
 import { drainAfterRun } from './run-queue.js';
 
 import { DEFAULT_TURN_BUDGET, runWiringOf } from './run-wiring.js';
-import { readDisabledCapabilities } from './capability-state.js';
-import { capabilityEnabledSet } from './host-capabilities.js';
+import { enabledCapabilitiesOf, hostToolsOf, readHostMcpConfig } from './run-host-tools.js';
 import { chatModelDefaultsOf } from './model-defaults.js';
 
-import {
-  capabilityEnabled,
-  HOST_ENV_KEYS,
-  type RunDriver,
-  type RunSubmit,
-  type ToposHost,
-} from './host.js';
+import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
 import { HOST_REQUIRED_ENFORCEMENT } from './types.js';
 
 /**
@@ -172,48 +159,6 @@ function execConfigOf(
  * 挂在 `run.finished` 上而不是逐个工具失败上：`sandbox-unavailable` 的分类是
  * `never-ran`，第一次撞上就终止整轮，所以这条帧必然紧随其后，而且只有一条。
  */
-/**
- * 这次运行额外装哪些工具：**今天只剩技能安装一样**。
- *
- * 它此前还装着桌面外观那几件，而那正是 `extraTools` 这条口子的老毛病：它是**一个
- * 字段**，两处各写一个分支，后写的把前一个整个盖掉，而覆盖没有任何一处会报错——
- * 只是某一类工具在模型的表里悄悄消失。本文件真的为它栽过一次。
- *
- * **外观已经成了 `@topos/plugin-app-theme`**，走 `toolExtensions`（数组，不抢位），
- * 装配点在 `run-wiring.ts`。挡着它插件化的那两条理由（沙箱写不进 `<home>/desktop/`、
- * 子进程发不了进程内广播）写于插件还是子进程的年代，今天一条都不成立。
- *
- * **这里曾经还有第三样：沙箱插件贡献的工具**（`enabledPluginTools`，一次调用起一个
- * 进程、清单声明权限、`plugins/enabled.json` 白名单）。整条机制已经退役。运行时装进来
- * 的插件现在走内核那条路（`kernel-plugins.ts` → `AgentConfig.toolExtensions`），
- * 图像那两块则成了 `@topos/plugin-image-understanding` 与 `@topos/plugin-image-generation`
- * ——凭据不再穿任何进程边界。
- */
-function extraToolsOf(
-  host: ToposHost,
-  ask: InputResponder,
-  run: { readonly signal: AbortSignal },
-): readonly Tool[] {
-  return capabilityEnabled(host.env, HOST_ENV_KEYS.skillInstall)
-    ? [
-        createSkillInstallTool({
-          ask,
-          // 落点是用户级：技能跟着人走，装在工作区里的话换个工作区就得再装一遍。
-          skillsDir: path.join(host.process.home, USER_SKILLS_DIRNAME),
-          signal: run.signal,
-        }),
-      ]
-    : [];
-}
-
-async function readHostMcpConfig(host: ToposHost): Promise<McpConfigDoc> {
-  const enabledCapabilities = capabilityEnabledSet({
-    env: host.env,
-    disabled: await readDisabledCapabilities(host.process.docs),
-  });
-  return enabledCapabilities.has('mcp') ? readMcpConfig(host.process.docs) : EMPTY_MCP_CONFIG;
-}
-
 async function openHostMcpRuntime(
   config: McpConfigDoc,
   environment: Readonly<Record<string, string | undefined>>,
@@ -646,6 +591,26 @@ function mcpBoundaryOf(
 }
 
 /**
+ * 这一轮开场要摆出来的那几条告示：沙箱降级、无约束运行、无人值守。
+ *
+ * 三条摆在一处，是因为它们判的都是"这一轮和缺省有什么不一样"，而不是运行本身的编排。
+ */
+function emitRunNotices(
+  host: ToposHost,
+  submit: RunSubmit,
+  journal: ReturnType<ToposHost['journalOf']>,
+  notice: Parameters<typeof emitRemedy>[3],
+): void {
+  emitRemedy(host, submit.sessionId, journal, notice);
+  if (submit.sandboxMode === UNRESTRICTED_SANDBOX_MODE) {
+    emitRunUnconfined(host, submit.sessionId, journal);
+  }
+  if (submit.preapproval !== undefined) {
+    emitRunUnattended(host, submit.sessionId, journal);
+  }
+}
+
+/**
  * 装起这一轮并把它交给 agent。**预算那一格由调用方（{@link defaultDriver}）管**：
  * 这里从头到尾可能在任何一个 `await` 上抛（工作区没了、装配失败、沙箱起不来），
  * 而"抛了要把格子还回去"是一条只该写一遍的规矩。
@@ -654,7 +619,8 @@ const startRun: RunDriver = async (host, submit) => {
   const parts = await host.requireModel(submit.modelProfileId);
   const session = host.sessions.require(submit.sessionId);
   const workspace = await host.workspaceOf(session.workspaceId);
-  const mcpConfig = await readHostMcpConfig(host);
+  const enabledCapabilities = await enabledCapabilitiesOf(host);
+  const mcpConfig = await readHostMcpConfig(host, enabledCapabilities);
   const runId = randomUUID();
   host.journalOf(submit.sessionId, runId);
   host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
@@ -679,13 +645,7 @@ const startRun: RunDriver = async (host, submit) => {
      */
     const ask = askResponderOf(host, submit, journal);
     const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
-    emitRemedy(host, submit.sessionId, journal, exec.notice);
-    if (submit.sandboxMode === UNRESTRICTED_SANDBOX_MODE) {
-      emitRunUnconfined(host, submit.sessionId, journal);
-    }
-    if (submit.preapproval !== undefined) {
-      emitRunUnattended(host, submit.sessionId, journal);
-    }
+    emitRunNotices(host, submit, journal, exec.notice);
     const { workRuntime, wiring } = await runWiringOf({
       host,
       run,
@@ -701,8 +661,14 @@ const startRun: RunDriver = async (host, submit) => {
        */
       ask,
     });
-    // prettier-ignore
-    const hostTools = [...extraToolsOf(host, ask, run), ...(await connectorTools(host, workspace.workspaceId, ask, run.signal, submit.sessionId))];
+    const hostTools = await hostToolsOf({
+      host,
+      ask,
+      signal: run.signal,
+      workspaceId: workspace.workspaceId,
+      sessionId: submit.sessionId,
+      enabledCapabilities,
+    });
     mcp = await openHostMcpRuntime(
       mcpConfig,
       host.env,

@@ -3,7 +3,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { acceptMessage, type InboundMessage } from './inbox.js';
 import { ConnectorAuthenticationError, DeliveryError, deliveryAfterError } from './outbox.js';
 import { checkedAdapters, retireAdapters } from './adapter-lifecycle.js';
-import { allowedTarget, bindingOf, deliveryOf, validAttachments } from './engine-records.js';
+import {
+  allowedTarget,
+  bindingOf,
+  deliveryOf,
+  deliveryPayloadOf,
+  sendableMessage,
+} from './engine-records.js';
 import { identityOf } from './identity.js';
 import type {
   Binding,
@@ -36,11 +42,22 @@ export class ConnectorEngine {
   }
 
   adapter(provider: string): ConnectorAdapter {
-    const adapter = this.adapterList.find((one) => one.definition.id === provider);
+    const adapter = this.tryAdapter(provider);
     if (adapter === undefined) {
       throw new Error('此连接器当前不可用。');
     }
     return adapter;
+  }
+
+  /**
+   * 找不到就是找不到，不抛。
+   *
+   * **收尾用的是这一个**：关通道、清凭据这类动作在提供方已经被摘掉时照样得做完，
+   * 而"提供方不在注册表"恰恰是它们最常见的触发场景（插件被停用）。用 {@link adapter}
+   * 会让收尾从中途抛出去，把状态停在改了一半的地方。
+   */
+  tryAdapter(provider: string): ConnectorAdapter | undefined {
+    return this.adapterList.find((one) => one.definition.id === provider);
   }
 
   /**
@@ -120,11 +137,7 @@ export class ConnectorEngine {
     id: string = randomUUID(),
     attachments?: readonly ConnectorAttachment[],
   ): Promise<string> {
-    if (
-      (text.trim() === '' && (attachments?.length ?? 0) === 0) ||
-      new TextEncoder().encode(text).length > 1_048_576 ||
-      !validAttachments(attachments)
-    ) {
+    if (!sendableMessage(text, attachments)) {
       throw new Error('消息为空或超过发送上限。');
     }
     await this.store.update((state) => {
@@ -273,6 +286,16 @@ export class ConnectorEngine {
     if (this.controller.signal.aborted) {
       return;
     }
+    /*
+     * **适配器与附件都在事务外备好**。
+     *
+     * 这两句从前在 `store.update` 的回调里：提供方随插件停用被摘掉之后 `adapter()` 会抛，
+     * 而它抛在事务回调里——整笔更新连同 `current.state = 'completed'` 一起回滚，收件项
+     * 永远停在 `running`，`maintain` 每一拍都重新挑到它，无限空转且没有任何现象。
+     * 事务回调里只许放纯粹的状态改写。
+     */
+    const textLimit = this.tryAdapter(connection.provider)?.textLimit;
+    const payload = deliveryPayloadOf(output.text, output.attachments);
     await this.store.update((state) => {
       const current = state.inbox.find((one) => one.id === item.id);
       if (current === undefined) {
@@ -280,19 +303,12 @@ export class ConnectorEngine {
       }
       current.state = failed ? 'failed' : 'completed';
       const live = state.connections.find((one) => one.id === connection.id);
-      if (live === undefined || !allowedTarget(live, binding)) {
+      if (live === undefined || textLimit === undefined || !allowedTarget(live, binding)) {
         return;
       }
       if (!state.deliveries.some((one) => one.id === item.id)) {
         state.deliveries.push(
-          deliveryOf(
-            live,
-            binding.id,
-            output.text || '任务已结束，请在桌面端查看结果。',
-            item.id,
-            this.adapter(connection.provider).textLimit,
-            output.attachments,
-          ),
+          deliveryOf(live, binding.id, payload.text, item.id, textLimit, payload.attachments),
         );
       }
     });
@@ -381,6 +397,18 @@ export class ConnectorEngine {
         one.state = 'accepted';
       });
     } catch (error) {
+      if (error instanceof ConnectorAuthenticationError) {
+        /*
+         * 令牌失效不是一次可以退避重投的失败：重投多少次它都不会自己回来。
+         * 与接收那条路同一处置——把连接置为需重新授权，投递停在等待用户处理，
+         * 用户重新授权之后可以原样重试。
+         */
+        await this.health(connection.id, 'auth-required');
+        await this.changeDelivery(id, (one) => {
+          one.state = 'waiting-user';
+        });
+        return;
+      }
       await this.changeDelivery(id, (one) => {
         one.state = deliveryAfterError(
           error instanceof DeliveryError ? error : { kind: 'uncertain' },

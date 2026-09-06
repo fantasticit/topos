@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import type { ModelStreamChunk, ModelTransport } from '@topos/core';
 import {
   createConnectorStore,
   type Binding,
@@ -10,7 +11,7 @@ import {
   remoteQuestionText,
   startConnectorProgress,
 } from '@/connectors/dispatch.js';
-import { openWorkspace, withHost } from '../support.js';
+import { openWorkspace, provisionModel, withHost } from '../support.js';
 
 const binding: Binding = {
   id: 'b1',
@@ -219,4 +220,78 @@ it('长任务按固定间隔发送进度，任务结束后停止', async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+/** 一个不联网的端点：说一句话就收工，让这一轮真的走到 idle。 */
+function replyingTransport(): ModelTransport {
+  return {
+    id: 'replying',
+    // eslint-disable-next-line @typescript-eslint/require-await
+    async *stream(): AsyncIterable<ModelStreamChunk> {
+      yield { type: 'message_start', messageId: 'm1' };
+      yield { type: 'text_delta', text: '已完成。' };
+      yield { type: 'stop', reason: 'end_turn' };
+      yield {
+        type: 'usage',
+        usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      };
+    },
+  };
+}
+
+/**
+ * **取消提问通知用的前缀必须和入队标识落在同一个键空间里。**
+ *
+ * 提问按 `request:<请求号>` 入队，取消一度按 `<收件项号>:request:` 去前缀匹配——
+ * 收件项号是 sha256 十六进制，两者不可能相交，于是这条取消永远是空操作。后果不是
+ * 少一次清理：运行已经结束（或问题已在别处答掉）之后，那条"任务需要你补充信息"
+ * 仍会照常投递到用户的外部会话里。
+ *
+ * 判据落在**两个真实标识的前缀关系**上，不是"cancel 被调用过"——后者在缺陷版本里
+ * 同样成立。
+ */
+it('运行结束时取消的正是那条提问通知', async () => {
+  await withHost(
+    async (host) => {
+      await provisionModel(host);
+      await openWorkspace(host);
+      const cancel = vi.fn(async (_binding: Binding, _prefix: string) => undefined);
+      const notices = Object.assign(
+        vi.fn(async () => undefined),
+        { cancel },
+      );
+      const store = createConnectorStore(host.process.docs, host.userId);
+      await store.update((state) => {
+        state.connections.push(connection);
+        state.bindings.push(binding);
+      });
+      const dispatch = createConnectorDispatch(host, notices);
+      await host.createSession(binding.sessionId, binding.workspaceId);
+      const question = host.requests.parkInput(binding.sessionId, 'q-remote', {
+        type: 'input',
+        prompt: '需要哪一年的财报？',
+      });
+      host.emitStatus(binding.sessionId, 'needs-input');
+      await vi.waitFor(() => {
+        expect(notices).toHaveBeenCalledWith(binding, expect.any(String), 'request:q-remote');
+      });
+      // 问题在别处答掉了：会话回到 idle，而那条已投出的提问通知还挂在外部会话里。
+      host.answerRequest(binding.sessionId, 'q-remote', { type: 'input', outcome: 'cancelled' });
+      await question;
+      host.emitStatus(binding.sessionId, 'idle');
+
+      await dispatch(connection, binding, {
+        id: 'inbox-1',
+        connectionId: 'c1',
+        bindingId: 'b1',
+        purpose: 'task',
+        message: { id: 'm1', sender: 'u1', conversation: 'u1', text: '任务', group: false },
+        state: 'pending',
+      });
+
+      const prefixes = cancel.mock.calls.map((call) => call[1]);
+      expect(prefixes.some((prefix) => 'request:q-remote'.startsWith(prefix))).toBe(true);
+    },
+    { transport: replyingTransport() },
+  );
 });

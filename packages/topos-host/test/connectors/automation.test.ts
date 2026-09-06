@@ -116,3 +116,78 @@ it('轮询器立即检查一次，停止时等待本轮结束', async () => {
     expect(flush).toHaveBeenCalledOnce();
   });
 });
+
+/**
+ * **一条投不出去的结果不许卡住后面所有的。**
+ *
+ * `queueDelivery` 在收件目标不在白名单时是抛异常的，而这里既没有逐条的 try/catch，
+ * 外层 `startAutomationDeliveries` 又用 `.catch(() => undefined)` 把它吞掉——于是排在
+ * 它后面的待投递结果一条都不处理，每两秒重来一次、永远卡在同一条上，且没有任何日志。
+ *
+ * 判据是两条：坏的那条要**落地成可解释的状态**（不能每轮重来），好的那条要**照常投出去**。
+ * 两条一起断言，是因为 `docs.list` 的顺序由散列决定——只断言其中一条，会得到一个
+ * 看运气的用例。
+ */
+it('某条结果的收件目标不再允许时，不影响同一轮其余结果的投递', async () => {
+  await withHost(async (host) => {
+    const manager = await prepareSettledResult(host);
+    const session = openSessionContext(await host.workspaceOf('w1'), { sessionId: 's1' });
+    await session.log.append([
+      { type: 'user.message', text: '第二件任务', inputId: 'input-2' },
+      { type: 'assistant.message', text: '第二件结果' },
+      {
+        type: 'run.settled',
+        runId: 'run-2',
+        status: 'ok',
+        usage: {
+          inputTokens: 1,
+          outputTokens: 1,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          turns: 1,
+          wallMs: 1,
+        },
+        steps: 1,
+      },
+    ]);
+    session.dispose();
+    await manager.engine.store.update((state) => {
+      // b1 的收件人不再在白名单里：连接与绑定都还在，`queueDelivery` 会抛。
+      state.connections[0]!.allowedSenders = [];
+      state.connections.push({
+        id: 'c2',
+        provider: 'weixin',
+        name: '微信二号',
+        revision: 1,
+        workspaceId: 'w1',
+        receive: true,
+        send: true,
+        allowedSenders: ['u2'],
+        allowedGroups: [],
+        sandboxMode: 'workspace-write',
+        health: 'ready',
+      });
+      state.bindings.push({
+        id: 'b2',
+        connectionId: 'c2',
+        workspaceId: 'w1',
+        sessionId: 's1',
+        sender: 'u2',
+        conversation: 'u2',
+        group: false,
+      });
+    });
+    const queue = vi.spyOn(manager.engine, 'queueDelivery');
+
+    await registerAutomationDelivery(host, result);
+    await registerAutomationDelivery(host, { ...result, bindingId: 'b2', inputId: 'input-2' });
+    await flushAutomationDeliveries(host);
+
+    expect(queue).toHaveBeenCalledWith('b2', '第二件结果', 'input-2');
+    const blocked = `users/${host.userId}/connectors/results/${createHash('sha256').update('input-1').digest('hex')}.json`;
+    expect(JSON.parse((await host.process.docs.read(blocked))!)).toMatchObject({
+      status: 'unavailable',
+      output: '任务结果',
+    });
+  });
+});

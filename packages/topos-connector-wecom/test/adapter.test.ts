@@ -137,3 +137,41 @@ it('把 SDK 明确拒绝的发送回执标记为可人工重试失败', async ()
   ).rejects.toMatchObject({ kind: 'failed' });
   adapter.close?.(credential);
 });
+
+it('认证事件晚于本轮宏任务到达时仍然完成认证', async () => {
+  const client = Object.assign(new EventEmitter(), {
+    // 真实 WSClient 的 authenticated 要走一次网络往返；这里刻意排到下一个宏任务。
+    connect: () => {
+      setTimeout(() => client.emit('authenticated'), 0);
+    },
+    disconnect: vi.fn(),
+    sendMessage: vi.fn().mockResolvedValue({ errcode: 0 }),
+  });
+  const adapter = createWecomAdapter(() => client);
+  const credential = { botId: 'b1', secret: 'secret' };
+  const signal = new AbortController().signal;
+  const auth = await adapter.authorize('a1', credential, signal);
+  expect((await auth.poll(signal)).status).toBe('confirmed');
+  expect(client.disconnect).not.toHaveBeenCalled();
+  adapter.close?.(credential);
+});
+
+it('认证事件迟迟不到时按超时中止并断开连接', async () => {
+  vi.useFakeTimers();
+  try {
+    const client = Object.assign(new EventEmitter(), {
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      sendMessage: vi.fn(),
+    });
+    const adapter = createWecomAdapter(() => client);
+    const signal = new AbortController().signal;
+    const authorizing = adapter.authorize('a1', { botId: 'b1', secret: 'secret' }, signal);
+    const settled = expect(authorizing).rejects.toThrowError();
+    await vi.advanceTimersByTimeAsync(15_000);
+    await settled;
+    expect(client.disconnect).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

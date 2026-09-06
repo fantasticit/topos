@@ -49,6 +49,8 @@ const DEFINITION: ConnectorDefinition = {
   },
   capabilities: { receiveTasks: true, reply: true, sendProactive: 'supported', groups: true },
 };
+// 认证要走一次真实网络往返，超时必须显式给出；缺省参数会退化成 0 毫秒并让每次连接立刻失败。
+const AUTHENTICATION_TIMEOUT_MS = 15_000;
 function objectOf(raw: unknown): Record<string, unknown> {
   return typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
 }
@@ -213,7 +215,7 @@ function createChannel(client: Client, onFailure: () => void): Channel {
   channel.ready = new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
       reject(new Error('企业微信认证超时，请检查机器人配置。'));
-    });
+    }, AUTHENTICATION_TIMEOUT_MS);
     client.on('authenticated', () => {
       clearTimeout(timer);
       resolve();

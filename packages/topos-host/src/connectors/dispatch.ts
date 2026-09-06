@@ -15,6 +15,18 @@ import { BRAND_NAME } from '../brand.js';
 import { saveUploadFor } from '../uploads.js';
 
 const PROGRESS_INTERVAL_MS = 120_000;
+/*
+ * **提问通知的键空间**。入队与取消必须共用它。
+ *
+ * 这里一度是两套：入队按 `request:<请求号>`，取消按 `<收件项号>:request:`——收件项号
+ * 是 sha256 十六进制，两个前缀永远匹配不上，于是那条取消是空操作，运行结束之后仍会
+ * 有一条"任务需要你补充信息"投到用户的外部会话里。
+ *
+ * 取消按 binding 生效（见 `ConnectorEngine.cancelDeliveries`），而一个 binding 对应
+ * 一个会话，同一时刻至多一件收件项在跑——所以这个前缀里**不该**再带收件项号：带上
+ * 之后，daemon 重启前遗留的提问通知反而清不掉。
+ */
+const QUESTION_NOTICE_PREFIX = 'request:';
 
 export function inputResult(
   events: readonly {
@@ -226,7 +238,7 @@ function createQuestionForwarder(
             void notify(
               binding,
               remoteQuestionText(pending.request),
-              `request:${pending.id}`,
+              `${QUESTION_NOTICE_PREFIX}${pending.id}`,
             ).catch(() => undefined);
           }
         })
@@ -344,7 +356,7 @@ function awaitConnectorRun(
     const finish = (callback: () => void): void => {
       progress.stop();
       activeProgress.delete(binding.sessionId);
-      void notify.cancel?.(binding, `${item.id}:request:`).catch(() => undefined);
+      void notify.cancel?.(binding, QUESTION_NOTICE_PREFIX).catch(() => undefined);
       unsubscribe();
       callback();
     };
@@ -410,7 +422,8 @@ async function connectorMessageContent(
   const mentions: string[] = [];
   for (const [index, attachment] of (item.message.attachments ?? []).entries()) {
     const bytes = await host.process.blobs.get(attachment.locator);
-    const name = attachment.name ?? `微信附件-${String(index + 1)}`;
+    // 这条路对所有连接器通用：回退名不许带某一家的名字（企业微信及后来的提供方都会走到）。
+    const name = attachment.name ?? `附件-${String(index + 1)}`;
     const saved = await saveUploadFor(
       host,
       binding.workspaceId,
@@ -435,6 +448,6 @@ async function cancelTransientNotices(
 ): Promise<void> {
   await notify.cancel?.(binding, `${item.id}:progress:`).catch(() => undefined);
   if (includeQuestions) {
-    await notify.cancel?.(binding, `${item.id}:request:`).catch(() => undefined);
+    await notify.cancel?.(binding, QUESTION_NOTICE_PREFIX).catch(() => undefined);
   }
 }

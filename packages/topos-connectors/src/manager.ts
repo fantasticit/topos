@@ -230,7 +230,7 @@ export class ConnectorManager {
     });
     this.engine.interrupt(id);
     if (before !== undefined && credential !== undefined) {
-      this.engine.adapter(before.provider).close?.(credential);
+      this.engine.tryAdapter(before.provider)?.close?.(credential);
     }
   }
   private async removeNow(id: string, revision: number): Promise<void> {
@@ -260,7 +260,8 @@ export class ConnectorManager {
     });
     this.engine.interrupt(id);
     if (credential !== undefined) {
-      this.engine.adapter(provider).close?.(credential);
+      // 提供方可能已经随插件停用被摘掉；删除仍要走完，凭据不许留在磁盘上。
+      this.engine.tryAdapter(provider)?.close?.(credential);
     }
     await this.engine.store.writeSecret(id, undefined);
     const state = await this.engine.store.read();
@@ -295,11 +296,8 @@ export class ConnectorManager {
     await this.engine.stop();
     for (const connection of (await this.engine.store.read()).connections) {
       const credential = await this.engine.store.readSecret(connection.id);
-      const adapter = this.engine.adapters.find(
-        (candidate) => candidate.definition.id === connection.provider,
-      );
-      if (credential !== undefined && adapter !== undefined) {
-        adapter.close?.(credential);
+      if (credential !== undefined) {
+        this.engine.tryAdapter(connection.provider)?.close?.(credential);
       }
     }
   }

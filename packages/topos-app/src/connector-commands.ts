@@ -74,3 +74,14 @@ export function connectorPort(bridge: Pick<HostBridge, 'call'>) {
     retry: (id: string, confirmed = false) => bridge.call('connector.retry', { id, confirmed }),
   };
 }
+
+/**
+ * 这条会话是外部消息带进来的吗。
+ *
+ * 前缀由 `@topos/plugin-connectors` 的 `connectorSessionId` 构造。界面不依赖那个包，
+ * 于是这里是它在本侧唯一的落点——判断散在各处的话，改前缀会漏掉其中几处，
+ * 而漏掉的那几处不会报错，只会安静地按普通会话对待。
+ */
+export function isConnectorSession(sessionId: string): boolean {
+  return sessionId.startsWith('connector-');
+}

@@ -94,7 +94,18 @@ function sender(fetcher: typeof fetch, context: ConnectorAdapterContext | undefi
       throw new DeliveryError('retryable');
     }
     const items = [...(text === '' ? [] : [{ type: 1, text_item: { text } }]), ...mediaItems];
-    for (const item of items) {
+    /*
+     * **一次 `send` 里发出去的条目收不回来。**
+     *
+     * 文字与每个附件各是一次请求，而投递进度只记在引擎的分片粒度上，表达不了
+     * 「前两条成功、第三条失败」。所以只要已经发出去过一条，后面任何失败都只能
+     * 报**结果不确定**——报 `failed` 的话，用户一点重试，前面那几条会在对方
+     * 会话里再出现一次。
+     */
+    const uncertainAfter = (sent: number, kind: 'failed' | 'uncertain'): never => {
+      throw new DeliveryError(sent > 0 ? 'uncertain' : kind);
+    };
+    for (const [index, item] of items.entries()) {
       let result;
       try {
         result = await request(
@@ -118,8 +129,15 @@ function sender(fetcher: typeof fetch, context: ConnectorAdapterContext | undefi
       } catch {
         throw new DeliveryError('uncertain');
       }
-      if (result.ret !== undefined && result.ret !== 0) {
-        throw new DeliveryError('failed');
+      if (result.errcode === -14 || result.ret === -14) {
+        // 令牌失效走重新授权，与 `receive` 同一条判定；当成普通失败只会白耗重试次数。
+        throw new ConnectorAuthenticationError();
+      }
+      if (
+        (result.ret !== undefined && result.ret !== 0) ||
+        (result.errcode !== undefined && result.errcode !== 0)
+      ) {
+        uncertainAfter(index, 'failed');
       }
     }
   };

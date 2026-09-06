@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { ConnectorAuthenticationError } from '@topos/plugin-connectors';
 import { createWeixinAdapter } from '@/adapter.js';
 
 it('使用账户令牌接收文字并把上下文留在宿主，拒绝向非官方主机发送令牌', async () => {
@@ -186,4 +187,88 @@ it('平台明确拒绝发送时返回失败而不是等待用户操作', async (
       new AbortController().signal,
     ),
   ).rejects.toMatchObject({ kind: 'failed' });
+});
+
+/**
+ * **发送回执要和接收一样两个字段都看。**
+ *
+ * `receive` 对 `ret` 与 `errcode` 都判，`send` 一度只判 `ret`。一次只返回
+ * `errcode !== 0` 的发送会被判成成功，投递记录写「平台已接受」——用户以为消息发出去了，
+ * 实际对方什么也没收到。
+ */
+it('平台只用 errcode 报错时同样按失败处理', async () => {
+  const adapter = createWeixinAdapter(
+    vi.fn().mockResolvedValue(new Response(JSON.stringify({ errcode: 40003, errmsg: 'invalid' }))),
+  );
+
+  await expect(
+    adapter.send(
+      { token: 'token', baseUrl: 'https://ilinkai.weixin.qq.com' },
+      { sender: 'u1', conversation: 'u1', group: false },
+      '结果',
+      'context',
+      new AbortController().signal,
+    ),
+  ).rejects.toMatchObject({ kind: 'failed' });
+});
+
+/** 令牌失效在发送侧也必须走重新授权，而不是当成一次普通失败去耗重试次数。 */
+it('发送时令牌失效按需要重新授权上报', async () => {
+  const adapter = createWeixinAdapter(
+    vi.fn().mockResolvedValue(new Response(JSON.stringify({ errcode: -14 }))),
+  );
+
+  await expect(
+    adapter.send(
+      { token: 'token', baseUrl: 'https://ilinkai.weixin.qq.com' },
+      { sender: 'u1', conversation: 'u1', group: false },
+      '结果',
+      'context',
+      new AbortController().signal,
+    ),
+  ).rejects.toBeInstanceOf(ConnectorAuthenticationError);
+});
+
+/**
+ * **一次发送里已经发出去的那几条收不回来。**
+ *
+ * 文字与每个附件各是一次 `sendmessage`，而进度只记在引擎的分片粒度上，表达不了
+ * 「前两条成功、第三条失败」。此时若报 `failed`，用户在投递记录里点重试，
+ * 文字和第一张图会在对方会话里再出现一次。
+ *
+ * 正确的说法是**结果不确定**——那一档在界面上要求先核对收件端再确认重试。
+ */
+it('多条目发送中途失败时报结果不确定，避免重试重复投递', async () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  let sends = 0;
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.includes('getuploadurl')) {
+      return new Response(
+        JSON.stringify({
+          ret: 0,
+          upload_full_url: 'https://novac2c.cdn.weixin.qq.com/c2c/upload?id=1',
+        }),
+      );
+    }
+    if (url.includes('/c2c/upload')) {
+      return new Response('', { headers: { 'x-encrypted-param': 'download-param' } });
+    }
+    sends += 1;
+    return new Response(JSON.stringify(sends === 1 ? { ret: 0 } : { ret: 400 }));
+  });
+  const adapter = createWeixinAdapter(fetcher as typeof fetch, {
+    media: { put: vi.fn(), get: vi.fn(async () => png) },
+  });
+
+  await expect(
+    adapter.send(
+      { token: 'token', baseUrl: 'https://ilinkai.weixin.qq.com' },
+      { sender: 'u1', conversation: 'u1', group: false },
+      '图片结果',
+      'context',
+      new AbortController().signal,
+      [{ locator: 'sha256:image', mediaType: 'image/png', bytes: png.byteLength, name: '一.png' }],
+    ),
+  ).rejects.toMatchObject({ kind: 'uncertain' });
+  expect(sends).toBe(2);
 });
