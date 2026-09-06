@@ -3,6 +3,17 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
+/*
+ * 失败原因回的是稳定标识而不是句子：面向用户的那句话要按三段式写（发生了什么、为什么、
+ * 下一步去界面上的哪里），那是 `native-shortcuts.ts` 的职责；底层库给的 `to_string()`
+ * 是英文技术串，直接端给用户既不合规也帮不上忙。
+ */
+pub const UNPARSABLE: &str = "window-shortcut/unparsable";
+pub const UNSUPPORTED_MODIFIER: &str = "window-shortcut/unsupported-modifier";
+pub const REGISTER_FAILED: &str = "window-shortcut/register-failed";
+pub const RELEASE_FAILED: &str = "window-shortcut/release-failed";
+pub const STATE_UNREADABLE: &str = "window-shortcut/state-unreadable";
+
 #[derive(Default)]
 pub struct WindowShortcut(Mutex<Option<Shortcut>>);
 
@@ -34,16 +45,15 @@ pub fn initialize(app: &AppHandle) {
 pub fn set_binding(app: &AppHandle, binding: &str) -> Result<(), String> {
     let next = parse_binding(binding)?;
     let state = app.state::<WindowShortcut>();
-    let mut current = state.0.lock().map_err(|_| "无法读取窗口快捷键状态".to_string())?;
+    let mut current = state.0.lock().map_err(|_| STATE_UNREADABLE.to_string())?;
     if *current == next { return Ok(()); }
     // 先注册新键，失败时旧键保持有效，避免一次冲突把窗口唤起能力清空。
     // 错误直接呈现给用户，因此这里就得是产品语言——底层给的是英文技术串。
-    let taken = "该组合键无法注册，可能已被其他应用占用。请选择其他组合键后重试。";
-    if let Some(key) = next { app.global_shortcut().register(key).map_err(|_| taken.to_string())?; }
+    if let Some(key) = next { app.global_shortcut().register(key).map_err(|_| REGISTER_FAILED.to_string())?; }
     if let Some(old) = *current {
         if app.global_shortcut().unregister(old).is_err() {
             if let Some(key) = next { let _ = app.global_shortcut().unregister(key); }
-            return Err("原有的窗口快捷键未能释放，请重启应用后重试。".to_string());
+            return Err(RELEASE_FAILED.to_string());
         }
     }
     *current = next;
@@ -53,19 +63,18 @@ pub fn set_binding(app: &AppHandle, binding: &str) -> Result<(), String> {
 fn parse_binding(binding: &str) -> Result<Option<Shortcut>, String> {
     if binding == "none" { return Ok(None); }
     let pieces: Vec<&str> = binding.split('|').collect();
-    if pieces.is_empty() { return Err("快捷键不能为空".into()); }
+    if pieces.is_empty() { return Err(UNPARSABLE.into()); }
     let mut normalized = Vec::new();
     for part in &pieces[..pieces.len() - 1] {
         normalized.push(match *part {
             "modifier" => if cfg!(target_os = "macos") { "Super" } else { "Control" },
             "alt" => "Alt",
             "shift" => "Shift",
-            _ => return Err("不支持的修饰键".into()),
+            _ => return Err(UNSUPPORTED_MODIFIER.into()),
         });
     }
     normalized.push(pieces[pieces.len() - 1]);
-    let unknown = "无法识别的按键组合，请重新录入。";
-    normalized.join("+").parse::<Shortcut>().map(Some).map_err(|_| unknown.to_string())
+    normalized.join("+").parse::<Shortcut>().map(Some).map_err(|_| UNPARSABLE.to_string())
 }
 
 pub fn toggle_fullscreen(app: &AppHandle) -> Result<(), String> {
@@ -84,12 +93,15 @@ mod tests {
         assert!(should_hide(true, true));
     }
     #[test]
-    fn parse_failures_are_reported_in_product_language() {
-        // 端到界面上的原因是这一串，英文技术错误不允许漏出去。
+    fn parse_failures_report_distinct_machine_codes() {
+        // 守的是结构：两种失败给出互不相同的稳定标识，且都不是底层库那串英文。
         let unknown_key = parse_binding("modifier|NotAKey").unwrap_err();
-        assert!(unknown_key.contains("无法识别的按键组合"), "{unknown_key}");
         let unknown_modifier = parse_binding("invalid|KeyW").unwrap_err();
-        assert!(unknown_modifier.contains("不支持的修饰键"), "{unknown_modifier}");
+        assert_ne!(unknown_key, unknown_modifier);
+        for code in [&unknown_key, &unknown_modifier] {
+            assert!(code.starts_with("window-shortcut/"), "{code}");
+            assert!(!code.contains(' '), "{code}");
+        }
     }
     #[test]
     fn bindings_parse_and_clear_without_accepting_unknown_modifiers() {

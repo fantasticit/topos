@@ -107,3 +107,21 @@ it('恢复默认时应用绑定保存失败仍恢复发送方式', async () => {
   await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
   expect(send).toHaveBeenCalledWith('modifier-enter');
 });
+
+it('恢复默认时发送方式保存失败也不挡住应用绑定', async () => {
+  const onChange = vi.fn();
+  const send = vi.fn(() => {
+    throw new Error('send-shortcut-unavailable');
+  });
+  const { getByRole } = render(
+    <AppShortcutSettings
+      shortcuts={{ ...DEFAULT_APP_SHORTCUTS, newTask: 'none' }}
+      onChange={onChange}
+      composerSendShortcut="enter"
+      onSaveComposerSendShortcut={send}
+    />,
+  );
+  fireEvent.click(getByRole('button', { name: '全部恢复默认' }));
+  await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith(DEFAULT_APP_SHORTCUTS));
+  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+});

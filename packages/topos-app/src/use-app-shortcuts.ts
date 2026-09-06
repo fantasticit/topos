@@ -2,7 +2,7 @@ import { byRecency } from './session-order.js';
 import { useEffect } from 'react';
 import { message } from 'antd';
 import { shortcutMatches, type AppShortcuts } from './app-shortcuts.js';
-import { DEFAULT_APPEARANCE, snapTypeSize, TYPE_SIZE_STEPS } from './appearance.js';
+import { DEFAULT_APPEARANCE, TYPE_SIZE_STEPS } from './appearance.js';
 import type { AppAction, AppState } from './app-state.js';
 import { registerWindowShortcut, toggleFullscreen } from './native-shortcuts.js';
 
@@ -12,32 +12,49 @@ export function adjacentSessionId(state: AppState, delta: number): string | unde
   return sessions[at < 0 ? 0 : at + delta]?.sessionId;
 }
 
-/**
- * **浮层的判据是焦点在不在里面，不是文档里有没有这个节点。**
- *
- * antd 的对话框关掉之后 `role="dialog"` 仍然留在 `document.body` 上——rc-dialog 把面板
- * 包在 `CSSMotion` 里、`removeOnLeave` 取的是缺省为假的 `destroyOnHidden`，外层 Portal
- * 又是 `autoDestroy: false`；rc-drawer 更是把 `removeOnLeave` 写死成假。于是查一次
- * `querySelector` 会把「开过一次」读成「正开着」，用户开关一次执行记录或任务详情之后，
- * 整套应用快捷键就在这一屏里永久失效。焦点归属没有这个问题：对话框自带焦点陷阱，
- * 开着时按键必然落在它里面，关掉之后残留的空节点里一个焦点也没有。
+const OVERLAY = '[role="dialog"],[role="alertdialog"]';
+/*
+ * antd 收起浮层的两种做法都留着节点：对话框给外层包装挂内联 `display: none`，抽屉换成
+ * 一个带 `-hidden` 的类名。两种都得认，`test/overlay-shortcut-guard.test.tsx` 用真实的
+ * Modal 与 Drawer 钉住这两条假设——antd 换了做法那份用例会红。
  */
-function insideDialog(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element && target.closest('[role="dialog"],[role="alertdialog"]') !== null
-  );
+const HIDDEN = '[style*="display: none"],[aria-hidden="true"],[class*="-hidden"]';
+
+/**
+ * **浮层开着的时候，应用快捷键让位给浮层。**
+ *
+ * 只问「文档里有没有 `role="dialog"`」是不行的：浮层关掉之后节点仍然留着（对话框的
+ * `removeOnLeave` 取的是缺省为假的 `destroyOnHidden`，外层 Portal 又是 `autoDestroy: false`，
+ * 抽屉更是把 `removeOnLeave` 写死成假），那样问会把「开过一次」读成「正开着」，用户
+ * 开关一次执行记录或任务详情，整套快捷键就在这一屏里永久失效。
+ *
+ * 只问「焦点在不在浮层里」也不行：焦点是在进场动画结束之后才移进面板的，动画那一段
+ * 里焦点还留在触发按钮上；浮层里点掉一个随即禁用的按钮，焦点也会退回 `document.body`。
+ * 这两种时候浮层明明开着，快捷键却会从它背后穿过去。
+ *
+ * 所以两条都要：焦点在浮层里算，文档里存在一个没有被收起的浮层也算。
+ */
+function overlayIsActive(target: EventTarget | null): boolean {
+  if (target instanceof Element && target.closest(OVERLAY) !== null) {
+    return true;
+  }
+  return [...document.querySelectorAll(OVERLAY)].some((node) => node.closest(HIDDEN) === null);
 }
 
 /**
- * 停止生成缺省绑在裸 `Esc` 上，而 `Esc` 在输入控件里另有含义——侧栏搜索按 `Esc` 是
- * 关掉搜索，不是掐掉正在跑的任务。输入控件里的那一下交还给控件自己；消息输入区是
- * 例外，`AppComposer` 会先处理它并 `preventDefault`，所以那里照旧停得下来。
+ * 裸 `Esc` 在输入控件里另有含义——侧栏的「搜索任务」按 `Esc` 是关掉搜索，不是掐掉正在
+ * 跑的任务，而那个处理没有 `preventDefault`，拦不住 window 上的这一层。带修饰键的绑定
+ * 不在此列：用户特意把停止改成 Ctrl+Shift+X，就是要它在哪儿都能用。
+ *
+ * 消息输入区是例外中的例外——`AppComposer` 先处理并 `preventDefault`，那里照旧停得下来。
  */
-function insideTextField(target: EventTarget | null): boolean {
+function yieldsToTextField(binding: string, target: EventTarget | null): boolean {
+  if (binding !== 'Escape') {
+    return false;
+  }
   return (
     target instanceof Element &&
-    target.closest('input,textarea,select,[contenteditable="true"],[data-recording="true"]') !==
-      null
+    target.closest('input,textarea,select,[contenteditable="true"]') !== null
   );
 }
 
@@ -94,7 +111,7 @@ export function useAppShortcuts(props: {
         event.repeat ||
         event.isComposing ||
         state.overlay !== 'none' ||
-        insideDialog(event.target)
+        overlayIsActive(event.target)
       ) {
         return;
       }
@@ -107,7 +124,10 @@ export function useAppShortcuts(props: {
       if (field === undefined) {
         return;
       }
-      if (field === 'stopGeneration' && (!props.busy || insideTextField(event.target))) {
+      if (
+        field === 'stopGeneration' &&
+        (!props.busy || yieldsToTextField(state.appShortcuts.stopGeneration, event.target))
+      ) {
         return;
       }
       event.preventDefault();
@@ -123,11 +143,17 @@ export function useAppShortcuts(props: {
  *
  * 按像素 ±1 会走到档位之间：从缺省的 14 减一得 13，而面板上的滑块渲染的是
  * `snapTypeSize(13)`＝12——显示的和实际渲染的对不上，下一次拖动还会直接跳两档。
+ *
+ * 取的是「下一个更大 / 更小的档位」而不是「当前档位的邻居」：老配置里存着落在档位之间
+ * 的字号（从前按像素加减留下的），按当前档位取邻居会让放大反而把字变小。
  */
 function steppedTypeSize(current: number, delta: number): number {
   const steps: readonly number[] = TYPE_SIZE_STEPS;
-  const at = steps.indexOf(snapTypeSize(current));
-  return steps[Math.min(steps.length - 1, Math.max(0, at + delta))] ?? DEFAULT_APPEARANCE.typeSize;
+  const next =
+    delta > 0
+      ? steps.find((step) => step > current)
+      : [...steps].reverse().find((step) => step < current);
+  return next ?? current;
 }
 
 function resizeType(

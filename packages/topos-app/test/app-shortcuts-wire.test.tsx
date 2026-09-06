@@ -59,3 +59,35 @@ it('当前对话没有产物时，产物快捷键给出反馈而不是静默吃�
   expect(info).toHaveBeenCalled();
   info.mockRestore();
 });
+
+/**
+ * 接线本身要守住「取最近那件」——只测 `latestArtifactOf` 的话，调用点改回 `find` 也不会红。
+ */
+it('产物快捷键打开的是当前对话最近的一件产物', async () => {
+  const onRetrieve = vi.fn(async () => ({ mediaType: 'text/plain', bytes: 'AA==' }));
+  const row = (id: string, createdAt: number) => ({
+    id,
+    name: id,
+    kind: 'file',
+    status: 'ready',
+    bytes: 1,
+    mediaType: 'text/plain',
+    sessionId: 's1',
+    createdAt,
+  });
+  render(
+    <App
+      library={[row('older', 1), row('newest', 9)]}
+      onRetrieve={onRetrieve}
+      initial={{
+        ...initialState(),
+        workspaceId: 'w',
+        currentSessionId: 's1',
+        route: 'transcript',
+        sessions: [{ sessionId: 's1', workspaceId: 'w', phase: 'idle', pendingRequests: [] }],
+      }}
+    />,
+  );
+  fireEvent.keyDown(window, { code: 'KeyB', ctrlKey: true, shiftKey: true });
+  await waitFor(() => expect(onRetrieve).toHaveBeenCalledWith('newest'));
+});

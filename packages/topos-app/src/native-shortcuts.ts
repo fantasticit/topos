@@ -4,6 +4,27 @@ type Globals = {
   __TAURI_INTERNALS__?: { invoke?: NativeInvoke };
 };
 
+/**
+ * 原生侧回的是稳定标识（`shortcuts.rs` 里那几个常量），面向用户的句子在这里成形：
+ * 发生了什么、为什么、去界面上的哪里做下一步。标识之外的一切（IPC 自己抛的英文串、
+ * 未来新增而这里还没认的原因）都走兜底那一条，不允许把技术串端到界面上。
+ */
+const REASONS: Readonly<Record<string, string>> = {
+  'window-shortcut/unparsable':
+    '这个按键组合无法识别。窗口快捷键需要一个修饰键加一个普通按键。请在「按键绑定」一列重新录入。',
+  'window-shortcut/unsupported-modifier':
+    '这个组合含有不支持的修饰键。窗口快捷键只接受 Ctrl / ⌘、Alt 与 Shift。请在「按键绑定」一列重新录入。',
+  'window-shortcut/register-failed':
+    '这个组合键未能注册到系统，可能已被其他应用占用。请在「按键绑定」一列换一个组合键。',
+  'window-shortcut/release-failed':
+    '原有的窗口快捷键未能释放，新的组合键尚未生效。系统仍持有上一次的注册，请重新启动应用后再试。',
+  'window-shortcut/state-unreadable':
+    '窗口快捷键的当前状态读取失败，本次修改没有保存。这通常是上一次操作中断留下的，请重新启动应用后再试。',
+};
+
+const FALLBACK =
+  '窗口快捷键未能保存，原生窗口服务没有响应。请重新启动应用后再试；若仍未恢复，请在「诊断」页导出日志。';
+
 export function nativeShortcutInvoke(): NativeInvoke | undefined {
   const globals = window as unknown as Globals;
   return globals.__TAURI__?.core?.invoke ?? globals.__TAURI_INTERNALS__?.invoke;
@@ -17,23 +38,14 @@ export async function registerWindowShortcut(binding: string): Promise<void> {
   try {
     await invoke('set_window_shortcut', { binding });
   } catch (cause) {
-    throw new Error(reasonOf(cause));
+    throw new Error(REASONS[codeOf(cause)] ?? FALLBACK);
   }
 }
 
-/**
- * 原生侧回的是可读中文（「不支持的修饰键」「无法读取窗口快捷键状态」等），照原样端给
- * 用户；只有真拿不到原因时才回落到「被占用」。三种原因都说成占用，会让一个组合键根本
- * 解析不了的用户去查是哪个别的应用抢走了它。
- */
-function reasonOf(cause: unknown): string {
-  const text = typeof cause === 'string' ? cause : messageOf(cause);
-  return text.trim() === ''
-    ? '窗口快捷键未注册，可能已被其他应用占用。请选择其他组合键后重试。'
-    : text;
-}
-
-function messageOf(cause: unknown): string {
+function codeOf(cause: unknown): string {
+  if (typeof cause === 'string') {
+    return cause;
+  }
   return cause instanceof Error ? cause.message : '';
 }
 

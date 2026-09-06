@@ -157,7 +157,7 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
       const artifact = latestArtifactOf(props.library, state.currentSessionId);
       if (artifact === undefined) {
         // 按键已经被 preventDefault 吃掉，这里不出声就等于快捷键坏了。
-        void message.info('当前对话还没有产物文件，任务生成文件后可用此快捷键打开。');
+        void message.info('还没有可查看的产物文件。任务生成文件后，用这个快捷键即可在此打开。');
         return;
       }
       openTranscriptArtifact(artifact.id);

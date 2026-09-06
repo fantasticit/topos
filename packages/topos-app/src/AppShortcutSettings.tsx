@@ -34,18 +34,26 @@ export function AppShortcutSettings(props: {
       setSaving(false);
     }
   };
+  /*
+   * 两个重置各走各的：应用绑定那一半会因为原生窗口组合键注册不下来而失败，而发送方式
+   * 与它没有任何依赖，谁失败都不该把另一个拖掉。靠调用顺序「让开」只是把连坐换了个方向。
+   */
   const reset = async () => {
     setSaving(true);
     setError('');
+    const failures: string[] = [];
     try {
-      // 发送方式先落地：它与原生窗口组合键之间没有依赖，不该被后者的注册失败连坐。
       props.onSaveComposerSendShortcut?.(DEFAULT_COMPOSER_SEND_SHORTCUT);
+    } catch (cause) {
+      failures.push(reasonOf(cause));
+    }
+    try {
       await props.onChange(DEFAULT_APP_SHORTCUTS);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '快捷键未保存，请重试。');
-    } finally {
-      setSaving(false);
+      failures.push(reasonOf(cause));
     }
+    setError(failures.join(' '));
+    setSaving(false);
   };
   return (
     <section className={styles.section} data-app-shortcut-settings="true">
@@ -130,4 +138,8 @@ export function AppShortcutSettings(props: {
       </div>
     </section>
   );
+}
+
+function reasonOf(cause: unknown): string {
+  return cause instanceof Error ? cause.message : '快捷键未保存，请重试。';
 }

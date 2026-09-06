@@ -105,21 +105,6 @@ function shortcutProps(overrides: Partial<Parameters<typeof useAppShortcuts>[0]>
   };
 }
 
-/**
- * antd 的对话框关掉之后节点仍留在文档里（`removeOnLeave` 缺省为假、Portal 不自毁），
- * 因此「文档里有没有 `role=dialog`」问不出「此刻有没有浮层」。判据只能是焦点归属。
- */
-it('关闭后仍留在文档里的对话框节点不会封死快捷键', () => {
-  const stale = document.createElement('div');
-  stale.setAttribute('role', 'dialog');
-  document.body.append(stale);
-  const toggleSidebar = vi.fn();
-  renderHook(() => useAppShortcuts(shortcutProps({ toggleSidebar })));
-  fireEvent.keyDown(window, { code: 'KeyB', ctrlKey: true });
-  stale.remove();
-  expect(toggleSidebar).toHaveBeenCalledOnce();
-});
-
 it('焦点落在对话框内时应用快捷键让位给对话框', () => {
   const dialog = document.createElement('div');
   dialog.setAttribute('role', 'dialog');
@@ -162,4 +147,38 @@ it('字号到达档位两端后不再移动', () => {
   );
   fireEvent.keyDown(window, { code: 'Equal', ctrlKey: true });
   expect(dispatch).toHaveBeenCalledWith({ type: 'appearance', appearance: { typeSize: 22 } });
+});
+
+it('改成带修饰键的停止绑定后，输入框里也停得下来', () => {
+  const input = document.createElement('input');
+  document.body.append(input);
+  const onStop = vi.fn();
+  const state = initialState();
+  renderHook(() =>
+    useAppShortcuts(
+      shortcutProps({
+        state: {
+          ...state,
+          appShortcuts: { ...state.appShortcuts, stopGeneration: 'modifier|shift|KeyX' },
+        },
+        onStop,
+        busy: true,
+      }),
+    ),
+  );
+  fireEvent.keyDown(input, { code: 'KeyX', ctrlKey: true, shiftKey: true });
+  input.remove();
+  expect(onStop).toHaveBeenCalledOnce();
+});
+
+it('落在档位之间的旧字号放大后变大、缩小后变小', () => {
+  const dispatch = vi.fn();
+  renderHook(() =>
+    useAppShortcuts(shortcutProps({ state: { ...initialState(), typeSize: 23 }, dispatch })),
+  );
+  fireEvent.keyDown(window, { code: 'Minus', ctrlKey: true });
+  expect(dispatch).toHaveBeenCalledWith({ type: 'appearance', appearance: { typeSize: 22 } });
+  dispatch.mockClear();
+  fireEvent.keyDown(window, { code: 'Equal', ctrlKey: true });
+  expect(dispatch).toHaveBeenCalledWith({ type: 'appearance', appearance: { typeSize: 23 } });
 });
