@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildWikiSnapshot } from '@topos/plugin-wiki/browser';
 import { WikiPane } from '@/surface/ui/WikiPane.js';
@@ -113,4 +113,38 @@ it('纯文本来源保留原始换行、缩进和代码字符，不套用 Markdo
   );
   expect(container.querySelector('article pre')?.textContent).toBe(text);
   expect(container.querySelector('article ul')).toBeNull();
+});
+
+it('阅读历史返回原页，整理与提问沿用当前页面', () => {
+  const { container, onCompose } = setup();
+  fireEvent.click(container.querySelector('article a')!);
+  fireEvent.click(screen.getByRole('button', { name: '围绕此页提问' }));
+  expect(onCompose.mock.calls[0]?.[0]).toContain('wiki/gen/alpha.md');
+  fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
+  expect(container.querySelector('[aria-current="page"]')?.getAttribute('data-wiki-page')).toBe(
+    'gen/index.md',
+  );
+  fireEvent.click(screen.getByRole('button', { name: '交给 AI 整理' }));
+  expect(onCompose.mock.calls[1]?.[0]).toContain('wiki/gen/index.md');
+});
+
+it('删除当前文件后清理导航历史', async () => {
+  const remove = vi.fn().mockResolvedValue(undefined);
+  const { container } = render(
+    <WikiPane
+      workspaceId="one"
+      workspaces={[]}
+      onWorkspace={vi.fn()}
+      onCompose={vi.fn()}
+      port={{ snapshot, loading: false, error: undefined, refresh: vi.fn(), remove }}
+    />,
+  );
+  fireEvent.click(container.querySelector('article a')!);
+  fireEvent.click(screen.getByRole('button', { name: '文件操作：gen/alpha.md' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '删除文件' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^删\s*除$/ }));
+  await waitFor(() => expect(remove).toHaveBeenCalledWith('gen/alpha.md'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
+  expect(screen.getByRole('button', { name: '返回上一页' }).hasAttribute('disabled')).toBe(true);
 });

@@ -5,7 +5,10 @@ import { createWikiService } from './data/wiki-service.js';
 import { WikiRoute } from './ui/WikiPane.js';
 function WikiSurface({ active, context }: SurfaceProps) {
   const service = useMemo(() => createWikiService(context.bridge), [context.bridge]);
-  if (!active) {
+  if (
+    !active ||
+    !context.capabilities.some((item) => item.id === WIKI_SURFACE.capabilityId && item.enabled)
+  ) {
     return null;
   }
   return (

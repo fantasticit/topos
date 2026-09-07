@@ -47,6 +47,7 @@ export default defineConfig({
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',
+      include: ['src/**/*.ts', 'src/**/*.tsx'],
       reporter: ['text', 'html', 'lcov'],
       exclude: [
         // core 的源码经别名进来了，但它不是本包该测的代码——算进来只会让尺子说假话。
