@@ -1,4 +1,5 @@
 import 'antd/dist/reset.css';
+import { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer';
 import { initialState } from '@/app/composition/app-state';
 import { createRoot } from 'react-dom/client';
@@ -54,6 +55,41 @@ createRoot(document.getElementById('root')!).render(
         color: 'hsl(var(--foreground))',
       }}
     >
+      {query.get('surface') === 'approval' ? (
+        <ComposerAnswer
+          pending={{
+            id: 'approval-fixture',
+            request: {
+              type: 'permission',
+              toolName: 'Bash',
+              command: Array.from({ length: 100 }, () => 'printf approval').join(' && '),
+              target: {
+                kind: 'command',
+                shell: 'bash',
+                cwd: '/workspace/project',
+                sandboxMode: 'danger-full-access',
+                commandHash: 'a'.repeat(64),
+              },
+              violation: {
+                kind: 'command.exact',
+                shell: 'bash',
+                cwd: '/workspace/project',
+                sandboxMode: 'danger-full-access',
+                command: 'printf approval',
+              },
+              candidates: [
+                { id: 'allow', action: 'allow', scope: 'call' },
+                { id: 'deny', action: 'deny', scope: 'call' },
+              ],
+            },
+          }}
+          onAnswer={(answer) => {
+            if (answer.type === 'permission') {
+              document.body.dataset.approval = answer.decision;
+            }
+          }}
+        />
+      ) : null}
       {query.get('surface') === 'composer' ? (
         <AppComposer
           placement="transcript"
@@ -93,13 +129,15 @@ createRoot(document.getElementById('root')!).render(
               : {
                   mediaType: 'text/html',
                   bytes: btoa(
-                    '<!doctype html><html><head><style>body{padding:20px}h1{font-size:32px}</style></head><body><h1>HTML preview</h1><p>Rendered document</p><script>parent.document.body.dataset.escaped="yes"</script></body></html>',
+                    '<!doctype html><html><head><style>body{margin:0;padding:0}h1{font-size:32px}article{width:1280px;height:720px;background:lightgray}</style></head><body><article><h1>HTML preview</h1><p>Rendered document</p></article><script>parent.document.body.dataset.escaped="yes"</script></body></html>',
                   ),
                 }
           }
         />
       ) : null}
-      {query.get('surface') !== 'composer' && query.get('surface') !== 'library' ? (
+      {query.get('surface') !== 'composer' &&
+      query.get('surface') !== 'library' &&
+      query.get('surface') !== 'approval' ? (
         <WikiPane
           workspaceId="one"
           workspaces={[{ id: 'one', name: '示例工作区' }]}

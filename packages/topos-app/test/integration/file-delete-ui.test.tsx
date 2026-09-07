@@ -73,3 +73,25 @@ it('知识库文件操作提交相对路径，取消不改变当前选择', asyn
   await user.click(screen.getByRole('button', { name: /^删\s*除$/ }));
   await waitFor(() => expect(remove).toHaveBeenCalledWith('raw/source.txt'));
 });
+
+it('删除目录内文件后移除完整路径对应行', async () => {
+  const user = userEvent.setup();
+  const remove = vi.fn().mockResolvedValue(undefined);
+  const item = {
+    id: 'nested',
+    name: 'folder/report.md',
+    kind: 'document',
+    status: 'available',
+    bytes: 10,
+    createdAt: 1,
+    mediaType: 'text/markdown',
+    sessionId: 's',
+    workspaceId: 'one',
+  } as const;
+  const view = render(<LibraryPane items={[item]} onDelete={remove} />);
+  await user.click(view.container.querySelector('.ant-table-row-expand-icon')!);
+  await openDelete(user, 'report.md');
+  await user.click(screen.getByRole('button', { name: /^删\s*除$/ }));
+  await waitFor(() => expect(remove).toHaveBeenCalledWith('nested', 'one'));
+  await waitFor(() => expect(document.querySelector('[data-library-id="nested"]')).toBeNull());
+});

@@ -1,3 +1,4 @@
+import { HtmlPreview } from './HtmlPreview.js';
 import { Empty, Typography } from 'antd';
 import { ZoomableImage } from '@/shared/ui/ZoomableImage.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
@@ -15,14 +16,7 @@ export function LibraryPreviewBody(props: { item: RetrievedPayload; mode: Previe
     );
   }
   if (props.mode === 'html') {
-    return (
-      <iframe
-        className={styles.htmlPreview}
-        title="HTML 预览"
-        sandbox=""
-        srcDoc={decodePreviewText(bytesFromBase64(props.item.bytes))}
-      />
-    );
+    return <HtmlPreview content={decodePreviewText(bytesFromBase64(props.item.bytes))} />;
   }
   if (props.mode === 'pdf') {
     return (

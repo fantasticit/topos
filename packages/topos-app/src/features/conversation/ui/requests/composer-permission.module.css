@@ -3,7 +3,11 @@
   flex-direction: column;
   width: 100%;
   min-width: 0;
-  max-height: min(420px, 50dvh);
+  max-height: min(480px, 55dvh);
+  padding: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--card));
   color: hsl(var(--foreground));
   font-size: var(--fs-xs);
 }
@@ -13,7 +17,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 8px;
+  padding-bottom: 12px;
 }
 .head strong {
   display: flex;
@@ -33,7 +37,7 @@
   scrollbar-gutter: stable;
 }
 .command {
-  max-height: 96px;
+  max-height: 120px;
   overflow: auto;
   margin: 0 0 8px;
   padding: 8px 10px;
@@ -61,7 +65,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 0;
+  margin-top: 12px;
 }
 .choice :global(.ant-select) {
   width: 100%;
@@ -73,6 +77,8 @@
 }
 .details summary {
   cursor: pointer;
+  padding: 6px 0;
+  font-weight: 500;
 }
 .details pre {
   overflow: auto;
@@ -93,4 +99,16 @@
 .details summary:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
+}
+
+.technical {
+  max-height: 120px;
+  max-width: 100%;
+  margin: 8px 0 0;
+  padding: 10px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--muted) / 0.3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: var(--fs-2xs)/1.5 var(--font-mono);
 }

@@ -16,6 +16,7 @@ import type { AppendResult, EventStore, SegmentInfo, StoredRecord, StreamId } fr
 import { StoreError } from '../types.js';
 
 import { PRIVATE_DIRECTORY_MODE } from './atomic-write.js';
+import { runEventStreamExclusive } from './event-stream-exclusive.js';
 import { createEventStreamIndex, readIndexedStream } from './event-stream-index.js';
 import type { SegmentStats } from './segment-file.js';
 import { encodeLine, segmentId } from './segment-file.js';
@@ -153,6 +154,36 @@ function applyGroup(state: StreamState, group: WriteGroup): void {
   state.lastSeq = group.toSeq;
 }
 
+async function appendLocked<T>(
+  entry: StreamEntry,
+  records: readonly T[],
+  limits: { readonly bytes: number; readonly records: number },
+): Promise<AppendResult> {
+  const snapshot = await entry.index.snapshot(true);
+  const state: StreamState = {
+    ...snapshot,
+    segments: snapshot.segments.map((segment) => ({
+      index: segment.index,
+      stats: segment.stats,
+    })),
+  };
+  const from = state.lastSeq + 1;
+  if (records.length === 0) {
+    return { from, to: from - 1 };
+  }
+  // 先把整批序列化：序列化失败要停在写盘之前，不能写进去半批再抛。
+  const lines = records.map((value, offset) => encodeLine(from + offset, value));
+  await mkdir(state.dir, { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
+
+  // 逐组落盘，写成功一组才更新内存状态：中途失败时 lastSeq 停在真正写进去的位置，
+  // 未写入的序号会被下一次 append 重新使用，不会留下空洞。
+  for (const group of planGroups(state, from, lines, limits)) {
+    await entry.index.append(group.index, group.payload);
+    applyGroup(state, group);
+  }
+  return { from, to: state.lastSeq };
+}
+
 export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptions): EventStore<T> {
   const limits = {
     bytes: positiveOrInfinity(options.maxSegmentBytes, 'maxSegmentBytes'),
@@ -174,42 +205,21 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
     return created;
   };
 
-  const appendLocked = async (entry: StreamEntry, records: readonly T[]): Promise<AppendResult> => {
-    const snapshot = await entry.index.snapshot(true);
-    const state: StreamState = {
-      ...snapshot,
-      segments: snapshot.segments.map((segment) => ({
-        index: segment.index,
-        stats: segment.stats,
-      })),
-    };
-    const from = state.lastSeq + 1;
-    if (records.length === 0) {
-      return { from, to: from - 1 };
-    }
-    // 先把整批序列化：序列化失败要停在写盘之前，不能写进去半批再抛。
-    const lines = records.map((value, offset) => encodeLine(from + offset, value));
-    await mkdir(state.dir, { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
-
-    // 逐组落盘，写成功一组才更新内存状态：中途失败时 lastSeq 停在真正写进去的位置，
-    // 未写入的序号会被下一次 append 重新使用，不会留下空洞。
-    for (const group of planGroups(state, from, lines, limits)) {
-      await entry.index.append(group.index, group.payload);
-      applyGroup(state, group);
-    }
-    return { from, to: state.lastSeq };
-  };
-
   async function* readRecords(stream: StreamId, fromSeq: number): AsyncGenerator<StoredRecord<T>> {
     const entry = entryFor(stream);
     await entry.queue;
-    yield* readIndexedStream<T>(await entry.index.snapshot(), fromSeq);
+    yield* readIndexedStream<T>(
+      await runEventStreamExclusive(options.root, stream, () => entry.index.snapshot()),
+      fromSeq,
+    );
   }
 
   return {
     async append(stream: StreamId, records: readonly T[]): Promise<AppendResult> {
       const entry = entryFor(stream);
-      const task = entry.queue.then(() => appendLocked(entry, records));
+      const task = entry.queue.then(() =>
+        runEventStreamExclusive(options.root, stream, () => appendLocked(entry, records, limits)),
+      );
       // 队列只用来排队，不传播失败：一次写失败不该让后续 append 全部连坐。
       entry.queue = task.then(
         () => undefined,
@@ -226,7 +236,9 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
     async segments(stream: StreamId): Promise<readonly SegmentInfo[]> {
       const entry = entryFor(stream);
       await entry.queue;
-      const state = await entry.index.snapshot();
+      const state = await runEventStreamExclusive(options.root, stream, () =>
+        entry.index.snapshot(),
+      );
       return state.segments.map((segment) => ({
         index: segment.index,
         id: segmentId(segment.index),
@@ -238,7 +250,8 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
     async lastSeq(stream: StreamId): Promise<number> {
       const entry = entryFor(stream);
       await entry.queue;
-      return (await entry.index.snapshot()).lastSeq;
+      return (await runEventStreamExclusive(options.root, stream, () => entry.index.snapshot()))
+        .lastSeq;
     },
 
     async drop(stream: StreamId): Promise<void> {
@@ -250,10 +263,11 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
         await rm(dir, { recursive: true, force: true });
       };
       if (entry === undefined) {
-        await erase();
+        await runEventStreamExclusive(options.root, stream, erase);
         return;
       }
-      const task = entry.queue.then(erase, erase);
+      const lockedErase = () => runEventStreamExclusive(options.root, stream, erase);
+      const task = entry.queue.then(lockedErase, lockedErase);
       entry.queue = task.then(
         () => undefined,
         () => undefined,

@@ -1,0 +1,25 @@
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+.viewport {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.canvas {
+  position: relative;
+}
+.canvas iframe {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  border: 0;
+  transform-origin: top left;
+  color-scheme: light;
+  background: Canvas;
+}

@@ -226,11 +226,11 @@
   }
 
   .content[data-preview-open='true'] .table {
-    max-height: 48vh;
+    display: none;
   }
 
   .previewPane {
-    height: 340px;
+    height: 100%;
   }
 }
 
@@ -305,11 +305,23 @@
   display: inline-flex;
   align-items: center;
 }
-.htmlPreview {
-  width: 100%;
-  height: 100%;
-  min-height: 360px;
-  border: 0;
-  color-scheme: light;
-  background: Canvas;
+
+.batchActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+}
+.batchActions > span {
+  color: hsl(var(--subtle));
+}
+.batchFiles {
+  max-height: 240px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.previewPane[data-preview-mode='html'] .previewBody {
+  overflow: hidden;
 }

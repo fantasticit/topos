@@ -1,3 +1,4 @@
+import { useLibrarySelection } from './use-library-selection.js';
 import { LibraryPreviewBody } from './LibraryPreviewBody.js';
 import { DeleteFileButton } from '@/shared/ui/DeleteFileButton.js';
 import { Button, Typography, Input, Select, Table, type TableColumnsType } from 'antd';
@@ -197,6 +198,29 @@ export function LibraryPane(props: {
   const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
   const previewResize = useLibraryPreviewResize();
   const visible = useMemo(() => filterLibrary(items, kind, query), [items, kind, query]);
+  const removeFile = async (selected: LibraryRow) => {
+    // 树节点只保留文件名；删除后的列表与预览必须按原始完整路径同步。
+    const item =
+      props.items?.find(
+        (row) => row.id === selected.id && row.workspaceId === selected.workspaceId,
+      ) ?? selected;
+    if (item.workspaceId === undefined) {
+      return;
+    }
+    await props.onDelete?.(item.id, item.workspaceId);
+    setDeletedFiles((previous) => new Set([...previous, `${item.workspaceId}\0${item.name}`]));
+    setPreview((current) =>
+      current !== null &&
+      current.row.workspaceId === item.workspaceId &&
+      (current.row.id === item.id || current.row.name === item.name)
+        ? null
+        : current,
+    );
+  };
+  const selection = useLibrarySelection(
+    visible,
+    props.onDelete === undefined ? undefined : removeFile,
+  );
   const onKindChange = props.onKindChange;
   /*
    * 进页就要问一遍宿主。切类型才请求的话，进资料库看到的是上一次的快照：这趟对话刚
@@ -252,6 +276,7 @@ export function LibraryPane(props: {
         </div>
         <span className={styles.resultCount}>{visible.length} 项</span>
       </header>
+      {selection.controls}
       <div
         ref={previewResize.contentRef}
         className={styles.content}
@@ -303,6 +328,9 @@ export function LibraryPane(props: {
             }}
             pagination={{ pageSize: LIBRARY_PAGE_SIZE, showSizeChanger: false }}
             rowKey="id"
+            {...(selection.rowSelection === undefined
+              ? {}
+              : { rowSelection: selection.rowSelection })}
             rowClassName={(item) =>
               !isDirectoryNode(item) && item.id === preview?.id ? (styles.selectedRow ?? '') : ''
             }
@@ -310,24 +338,7 @@ export function LibraryPane(props: {
             columns={
               columnsWith(
                 props.onReveal,
-                props.onDelete === undefined
-                  ? undefined
-                  : async (item) => {
-                      if (item.workspaceId === undefined) {
-                        return;
-                      }
-                      await props.onDelete?.(item.id, item.workspaceId);
-                      setDeletedFiles(
-                        (previous) => new Set([...previous, `${item.workspaceId}\0${item.name}`]),
-                      );
-                      setPreview((current) =>
-                        current !== null &&
-                        current.row.workspaceId === item.workspaceId &&
-                        current.row.name === item.name
-                          ? null
-                          : current,
-                      );
-                    },
+                props.onDelete === undefined ? undefined : removeFile,
               ) as TableColumnsType<LibraryTreeNode>
             }
             dataSource={[...foldLibraryTree(visible)]}

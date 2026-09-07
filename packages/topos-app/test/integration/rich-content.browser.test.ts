@@ -144,3 +144,81 @@ it('输入框配置位于主操作下方，附件菜单与发送在窄屏仍可�
     }
   }
 });
+
+it('HTML 固定宽页面适应侧栏宽度，并能切回原始尺寸', async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${baseUrl}test/rich-content.html?surface=library`, { timeout: 15000 });
+    await page.locator('[data-library-id="1"]').click();
+    const frame = page.locator('iframe[title="HTML 预览"]');
+    await frame.waitFor();
+    await page.waitForFunction(() => {
+      const frame = document.querySelector('iframe');
+      const article = frame?.contentDocument?.querySelector('article');
+      if (!frame || !article) {
+        return false;
+      }
+      return (
+        (article.scrollWidth * frame.getBoundingClientRect().width) / frame.clientWidth <=
+        frame.parentElement!.parentElement!.clientWidth + 1
+      );
+    });
+    await page.getByText('原始尺寸', { exact: true }).click();
+    expect(await frame.evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThanOrEqual(
+      1280,
+    );
+    expect(await page.locator('body').getAttribute('data-escaped')).toBeNull();
+  } finally {
+    await page.close();
+  }
+});
+
+it('图片入场结束后有真实显示尺寸，窄窗口工具栏仍在视口内', async () => {
+  const page = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${baseUrl}test/rich-content.html?surface=library`, { timeout: 15000 });
+    await page.locator('[data-library-id="0"]').click();
+    await page.locator('[data-preview-overlay] img').dblclick();
+    await page.waitForFunction(
+      () =>
+        (document.querySelector('.ant-image-preview-img')?.getBoundingClientRect().width ?? 0) >=
+        300,
+    );
+    const image = await page.locator('.ant-image-preview-img').boundingBox();
+    const actions = await page.locator('.ant-image-preview-actions').boundingBox();
+    expect(image!.height).toBeGreaterThan(50);
+    expect(image!.x).toBeGreaterThanOrEqual(0);
+    expect(image!.x + image!.width).toBeLessThanOrEqual(361);
+    expect(actions!.x).toBeGreaterThanOrEqual(0);
+    expect(actions!.x + actions!.width).toBeLessThanOrEqual(361);
+    await page.locator('.ant-image-preview-close').click();
+    await page.locator('.ant-image-preview').waitFor({ state: 'hidden' });
+  } finally {
+    await page.close();
+  }
+});
+
+it('审批长内容独立滚动，展开详情后确认与拒绝仍可操作', async () => {
+  for (const width of [1200, 400]) {
+    const page = await browser.newPage({ viewport: { width, height: 700 } });
+    page.setDefaultTimeout(5000);
+    try {
+      await page.goto(`${baseUrl}test/rich-content.html?surface=approval`, { timeout: 15000 });
+      await page.locator('[data-approval-details] summary').click();
+      const command = page.locator('[data-approval-command]');
+      await command.evaluate((e) => {
+        e.scrollTop = 1000;
+      });
+      expect(await command.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+      const confirm = await page.locator('[data-answer-confirm]').boundingBox();
+      expect(confirm!.y).toBeGreaterThanOrEqual(0);
+      expect(confirm!.y + confirm!.height).toBeLessThan(700);
+      await page.locator('[data-answer-reject]').click();
+      expect(await page.locator('body').getAttribute('data-approval')).toBe('rejected');
+    } finally {
+      await page.close();
+    }
+  }
+});

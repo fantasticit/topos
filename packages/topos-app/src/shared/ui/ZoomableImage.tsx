@@ -16,6 +16,23 @@ export function ZoomableImage(props: Pick<ImageProps, 'src' | 'alt' | 'onError'>
       styles={{
         root: { maxWidth: '100%' },
         image: { maxWidth: '100%', height: 'auto', cursor: 'zoom-in' },
+        popup: {
+          mask: { background: 'hsl(var(--image-viewer-background) / 0.98)' },
+          footer: { maxWidth: 'calc(100vw - 24px)', bottom: 12 },
+          actions: {
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: 4,
+            padding: '4px 12px',
+            borderRadius: 16,
+            background: 'hsl(var(--image-viewer-foreground) / 0.12)',
+            color: 'hsl(var(--image-viewer-foreground))',
+          },
+          close: {
+            background: 'hsl(var(--image-viewer-foreground) / 0.12)',
+            color: 'hsl(var(--image-viewer-foreground))',
+          },
+        },
       }}
       onDoubleClick={() => setOpen(true)}
       onKeyDown={(event) => {

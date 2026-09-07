@@ -1,4 +1,7 @@
 :root {
+  /* 图片预览采用固定中性深底，避免背景页面与图片内容混在一起。 */
+  --image-viewer-background: 0 0% 8%;
+  --image-viewer-foreground: 0 0% 96%;
   --background: 0 0% 95%;
   --foreground: 0 0% 12%;
   --muted: 0 0% 90%;

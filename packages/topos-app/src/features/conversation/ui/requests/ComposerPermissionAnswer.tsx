@@ -32,7 +32,7 @@ export function ComposerPermissionAnswer(props: {
   );
   const exactHint = hasPatternCandidate
     ? '精确授权仅匹配相同命令；选择匹配命令授权可允许参数变化。'
-    : '本次没有可用的通配授权候选；精确授权仅匹配相同命令。';
+    : '仅允许执行相同命令；不同参数需重新审批。';
   const choiceId = useId();
   const rangeId = useId();
   const denyOnce = candidates.find(
@@ -45,14 +45,51 @@ export function ComposerPermissionAnswer(props: {
     <section className={styles.panel} data-permission-panel>
       <header className={styles.head}>
         <strong>
-          <ShieldAlert size={16} aria-hidden /> 审批请求
+          <ShieldAlert size={16} aria-hidden /> 权限审批
           {request.toolName ? ` · ${request.toolName}` : ''}
         </strong>
         <span>{approvalModeLabel(request.approvalMode)}</span>
       </header>
       <div className={styles.body} data-permission-scroll>
+        <div data-permission-summary>
+          {command === undefined ? (
+            <p className={styles.target} data-approval-target>
+              {request.target === undefined
+                ? approvalViolationTarget(request.violation)
+                : approvalTargetLabel(request.target)}
+            </p>
+          ) : (
+            <details
+              className={styles.details}
+              data-command-original
+              open={patterns === undefined}
+              key={patterns === undefined ? 'exact' : 'pattern'}
+            >
+              <summary>执行命令</summary>
+              <pre
+                className={styles.command}
+                data-approval-command
+                data-selectable
+                tabIndex={0}
+                aria-label="完整命令"
+              >
+                {command}
+              </pre>
+            </details>
+          )}
+          {command === undefined ? null : (
+            <p
+              className={styles.hint}
+              data-command-match-policy={patterns === undefined ? 'exact' : 'pattern'}
+            >
+              {patterns === undefined
+                ? exactHint
+                : '复合命令全部获准才会执行；目录、解释器或沙箱变化需重新审批。'}
+            </p>
+          )}
+        </div>
         <label className={styles.choice} htmlFor={choiceId}>
-          授权选择
+          授权范围
           <Select
             id={choiceId}
             value={selected?.id}
@@ -90,43 +127,7 @@ export function ComposerPermissionAnswer(props: {
             ? '没有可用的授权候选，请取消本次审批。'
             : approvalCandidateRange(selected, request.target)}
         </p>
-        <div data-permission-summary>
-          {command === undefined ? (
-            <p className={styles.target} data-approval-target>
-              {request.target === undefined
-                ? approvalViolationTarget(request.violation)
-                : approvalTargetLabel(request.target)}
-            </p>
-          ) : (
-            <details
-              className={styles.details}
-              data-command-original
-              open={patterns === undefined}
-              key={patterns === undefined ? 'exact' : 'pattern'}
-            >
-              <summary>本次完整命令</summary>
-              <pre
-                className={styles.command}
-                data-approval-command
-                data-selectable
-                tabIndex={0}
-                aria-label="完整命令"
-              >
-                {command}
-              </pre>
-            </details>
-          )}
-          {command === undefined ? null : (
-            <p
-              className={styles.hint}
-              data-command-match-policy={patterns === undefined ? 'exact' : 'pattern'}
-            >
-              {patterns === undefined
-                ? exactHint
-                : '复合命令全部获准才会执行；目录、解释器或沙箱变化需重新审批。'}
-            </p>
-          )}
-        </div>
+
         <p
           className={styles.hint}
           data-denial-behavior={
@@ -135,14 +136,14 @@ export function ComposerPermissionAnswer(props: {
         >
           {selected?.action === 'deny' && selected.scope === 'workspace'
             ? '以后命中此拒绝规则时不再询问，但会在任务中显示已拒绝及原因，并记录审计。'
-            : '拒绝本次不会创建规则，后续调用仍可能询问；未执行的结果会明确告知并记录审计。'}
+            : '拒绝仅对本次调用生效，后续仍可能请求授权；处理结果会记录在审计日志。'}
         </p>
         <details className={styles.details} data-approval-details>
           <summary>技术详情与风险来源</summary>
           <p>
             {request.violation.enforcedBy === 'kernel' ? '内核强制保护，不能放行' : '审批策略判定'}
           </p>
-          <pre data-selectable>
+          <pre className={styles.technical} data-selectable>
             {JSON.stringify(
               { violation: request.violation.kind, target: selected?.matcher ?? request.target },
               null,

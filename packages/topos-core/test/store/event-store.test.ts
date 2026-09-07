@@ -289,7 +289,7 @@ describe('store/local/event-store 删除整条流', () => {
     await store.append('s1', [note('a')]);
     await store.drop?.('s1');
 
-    expect(await readdir(root)).toEqual([]);
+    expect((await readdir(root)).filter((name) => name !== '.topos-doc-locks')).toEqual([]);
     expect(await collect(store.read('s1'))).toEqual([]);
     expect(await store.lastSeq('s1')).toBe(0);
   });
@@ -299,6 +299,6 @@ describe('store/local/event-store 删除整条流', () => {
     // **不用可选链**：`drop?.()` 让这条对"drop 根本没实现"完全免疫。
     expect(store.drop).toBeTypeOf('function');
     await store.drop?.('never-existed');
-    expect(await readdir(root)).toEqual([]);
+    expect((await readdir(root)).filter((name) => name !== '.topos-doc-locks')).toEqual([]);
   });
 });

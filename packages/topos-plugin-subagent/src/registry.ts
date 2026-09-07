@@ -255,7 +255,7 @@ interface Entry {
    * （「有权方」是本仓编排权的内部概念，不是用户读得懂的词）。
    */
   interruptBy?: InterruptAuthority | undefined;
-  settled: boolean;
+  settlement: Promise<void> | undefined;
   finished: Promise<void>;
 }
 
@@ -358,32 +358,35 @@ function settleReason(
   return outcome.ok ? undefined : outcome.reason;
 }
 
-async function settleEntry(
+function settleEntry(
   ctx: Ctx,
   entry: Entry,
   outcome: SubagentLaunchOutcome,
   forced = false,
 ): Promise<void> {
-  if (entry.settled) {
-    return;
-  }
-  /*
-   * **重入由这个标记挡，不由"从在飞名单里划掉"挡。** 两者曾经是同一件事，
-   * 而那让"谁还在飞"提前几个 await 变成假的——见下方 `running.delete` 的说明。
-   */
-  entry.settled = true;
+  // 重入者等待同一份持久化与报告，不把“已开始收尾”误当成“已经完成”。
+  entry.settlement ??= commitSettlement(ctx, entry, outcome, forced);
+  return entry.settlement;
+}
+
+async function commitSettlement(
+  ctx: Ctx,
+  entry: Entry,
+  outcome: SubagentLaunchOutcome,
+  forced: boolean,
+): Promise<void> {
   const status = terminalOf(entry, outcome);
   const reason = settleReason(entry, outcome, forced, ctx.graceMs);
-  await commit(ctx, [
-    {
-      kind: 'update',
-      id: entry.running.id,
-      status: STATUS_TO_WORK[status],
-      // 收尾原因进**自己的字段**，不与任务正文挤在 `detail` 里（`WorkItem.terminalReason`）。
-      ...(reason === undefined ? {} : { terminalReason: reason }),
-    },
-  ]);
   try {
+    await commit(ctx, [
+      {
+        kind: 'update',
+        id: entry.running.id,
+        status: STATUS_TO_WORK[status],
+        // 收尾原因进**自己的字段**，不与任务正文挤在 `detail` 里（`WorkItem.terminalReason`）。
+        ...(reason === undefined ? {} : { terminalReason: reason }),
+      },
+    ]);
     await ctx.onSettled?.({
       id: entry.running.id,
       // 专家名跟着结局一起交出去：它与 `subagent.started` 报的是**同一个值**
@@ -406,7 +409,7 @@ async function settleEntry(
      * 只把唤醒挪后**挡不住并发那一半**：`running.delete` 当时还留在一进门的位置，
      * 于是两个人同一拍回来时，各自先把自己从名单上划掉，等待方一看"没人在飞了"
      * 压根不进等待循环——第二份结局还没写下就返回了（实测：`settled` 只有一条）。
-     * 「谁还在飞」必须在这个人**彻底收完**之前一直为真，而重入由 `entry.settled` 挡。
+     * 「谁还在飞」必须在这个人**彻底收完**之前一直为真，而重入共享 `entry.settlement`。
      *
      * 放进 `finally`：`onSettled` 抛了也必须划掉并唤醒，否则等待方永远挂着。
      */
@@ -469,22 +472,21 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
     launch: handle,
     task: spec.task,
     interrupted: false,
-    settled: false,
+    settlement: undefined,
     finished: Promise.resolve(),
   };
   ctx.running.set(spec.id, entry);
   // **不 await**：起子代理这件事本身要立刻返回。
-  entry.finished = (async () => {
-    try {
-      await settleEntry(ctx, entry, await handle.done);
-    } catch (error) {
-      await settleEntry(ctx, entry, {
+  entry.finished = handle.done.then(
+    (outcome) => settleEntry(ctx, entry, outcome),
+    (error: unknown) =>
+      settleEntry(ctx, entry, {
         ok: false,
-        // 措辞与 `child.ts` 那一处同源，理由写在那边（这句话会印在卡片正文上）。
         reason: `专家执行时出错：${messageOf(error)}。本次执行没有产出结果，可重新发起该任务。`,
-      });
-    }
-  })();
+      }),
+  );
+  // 后台启动不等待结算；观察拒绝以免退出进程，原 Promise 仍向中断调用者传播错误。
+  void entry.finished.catch(() => undefined);
   return info;
 }
 
