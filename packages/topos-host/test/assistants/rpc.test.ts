@@ -119,3 +119,16 @@ it('等待交互期间拒绝修改助理工作区', async () => {
     );
   });
 });
+
+it('本地助理入口并发打开复用默认助理和持久会话', async () => {
+  await withHost(async (host) => {
+    await openWorkspace(host);
+    const [first, second] = await Promise.all([
+      handleAssistant(host, 'assistant.local', { workspaceId: 'w1' }),
+      handleAssistant(host, 'assistant.local', { workspaceId: 'w1' }),
+    ]);
+    expect(second).toEqual(first);
+    expect(await assistantStore(host.process.docs, host.userId).list()).toHaveLength(1);
+    expect(await host.listSessions('w1')).toHaveLength(1);
+  });
+});

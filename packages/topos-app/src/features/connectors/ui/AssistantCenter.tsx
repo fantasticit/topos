@@ -19,6 +19,7 @@ export function AssistantCenter({
 }) {
   const [data, setData] = useState<AssistantListing>();
   const [editing, setEditing] = useState<AssistantProfile | 'new'>();
+  const [connectAfterSave, setConnectAfterSave] = useState(false);
   const [channels, setChannels] = useState<AssistantProfile>();
   const [deleting, setDeleting] = useState<AssistantProfile>();
   const [error, setError] = useState('');
@@ -49,7 +50,8 @@ export function AssistantCenter({
       setBusy(false);
     }
   };
-  const edit = (value: AssistantProfile | 'new') => {
+  const edit = (value: AssistantProfile | 'new', connect = false) => {
+    setConnectAfterSave(connect);
     form.resetFields();
     form.setFieldsValue(
       value === 'new'
@@ -79,7 +81,19 @@ export function AssistantCenter({
       </div>
       {error && <Alert type="error" showIcon title={error} />}
       {data?.assistants.length === 0 && (
-        <Empty description="创建助理后即可开始对话；请先添加工作区。" />
+        <Empty
+          description={
+            data.workspaces.length > 0
+              ? '创建助理并选择工作区后，即可绑定微信或飞书，在聊天中交办任务。'
+              : '请先在工作区页面添加本地目录，再创建助理并绑定微信或飞书。'
+          }
+        >
+          {data.workspaces.length > 0 && (
+            <Button type="primary" onClick={() => edit('new', true)}>
+              设置微信 / 飞书助理
+            </Button>
+          )}
+        </Empty>
       )}
       <div className={styles.grid}>
         {data?.assistants.map((one) => (
@@ -134,8 +148,14 @@ export function AssistantCenter({
         onOk={() =>
           void operate(async () => {
             const fields = await form.validateFields();
-            await port.assistants?.save({ ...(editing === 'new' ? {} : editing), ...fields });
+            const saved = await port.assistants?.save({
+              ...(editing === 'new' ? {} : editing),
+              ...fields,
+            });
             setEditing(undefined);
+            if (connectAfterSave && saved !== undefined) {
+              setChannels(saved);
+            }
           })
         }
       >

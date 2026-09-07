@@ -1,3 +1,4 @@
+import { localAssistantFor } from './local.js';
 import { randomUUID } from 'node:crypto';
 import type { ToposHost } from '../host.js';
 import { requiredBoolean, requiredString, optionalString } from '../json-rpc.js';
@@ -7,6 +8,7 @@ import { assistantStore, legacyAssistantId, type AssistantProfile } from './stor
 
 export const ASSISTANT_METHODS = [
   'assistant.list',
+  'assistant.local',
   'assistant.save',
   'assistant.remove',
   'assistant.open',
@@ -17,6 +19,9 @@ export async function handleAssistant(
   method: string,
   params: Record<string, unknown>,
 ) {
+  if (method === 'assistant.local') {
+    return localAssistantFor(host, optionalString(params, 'workspaceId'));
+  }
   const store = assistantStore(host.process.docs, host.userId);
   const channels = await connectorManagerFor(host).list();
   const profiles = await store.migrate(channels.connections);

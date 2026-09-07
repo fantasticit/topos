@@ -14,6 +14,7 @@ export interface AssistantListing {
 }
 export interface AssistantPort {
   load(): Promise<AssistantListing>;
+  local?(workspaceId?: string): Promise<AssistantProfile>;
   save(draft: Record<string, unknown>): Promise<AssistantProfile>;
   remove(id: string, revision: number): Promise<unknown>;
   open(id: string): Promise<AssistantProfile>;

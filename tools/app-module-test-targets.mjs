@@ -389,6 +389,14 @@ export const APP_MODULE_FULL_COVERAGE = [
 ];
 export const APP_MODULE_TARGETS = [
   [
+    'packages/topos-app/src/features/connectors/ui/LocalAssistant.tsx',
+    ['test/integration/assistant-center.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/app/composition/AssistantWorkbar.tsx',
+    ['test/integration/assistant-center.test.tsx'],
+  ],
+  [
     'packages/topos-app/src/features/connectors/ui/AssistantChannels.tsx',
     ['test/integration/assistant-center.test.tsx'],
   ],

@@ -1,3 +1,4 @@
+import { WorkspaceHeader } from './AssistantWorkbar.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { BookOpen } from 'lucide-react';
 import { activePluginSurfaces } from '@/app/routing/wiki-surface.js';
@@ -18,7 +19,6 @@ import {
   submitErrorOf,
   summonTaskHandlerOf,
   sidebarHandlers,
-  workbarThreadOf,
   workspaceRevealProps,
 } from '@/app/composition/app-flows.js';
 import { settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
@@ -27,7 +27,6 @@ import { createWorkspaceCommands } from '@/app/composition/workspace-commands.js
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { MAIN_ROUTES } from '@/app/routing/nav.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
-import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 import { createAutomationService } from '@/features/automation/data/index.js';
 import { connectorPort } from '@/features/connectors/data/index.js';
 import { createConversationService } from '@/features/conversation/data/index.js';
@@ -564,10 +563,12 @@ export function AppWorkspace(props: AppProps) {
             view={navigation}
             onOpenLibrary={() => dispatch({ type: 'route', route: 'library' })}
             header={
-              <AppWorkbar
-                route={state.route}
+              <WorkspaceHeader
                 connected={live.connected}
-                {...workbarThreadOf(state.route, current)}
+                current={current}
+                port={connectors}
+                navigation={{ state, dispatch, models }}
+                onWorkspace={handleSelectWorkspace}
               />
             }
             composer={

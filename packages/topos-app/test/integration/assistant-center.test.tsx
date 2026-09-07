@@ -1,3 +1,4 @@
+import { LocalAssistant } from '@/features/connectors/ui/LocalAssistant.js';
 import { AssistantChannels } from '@/features/connectors/ui/AssistantChannels.js';
 import { ConnectorSetup } from '@/features/connectors/ui/ConnectorSetup.js';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -270,4 +271,107 @@ it('助理通道仍可进入投递管理，恢复暂停的历史结果', async (
   fireEvent.click(await screen.findByRole('button', { name: /飞书通道/ }));
   fireEvent.click(await screen.findByRole('button', { name: /^重\s*试$/ }));
   await waitFor(() => expect(port.retry).toHaveBeenCalledWith('d', undefined));
+});
+
+it('已有工作区可从空页面创建助理并直接进入通道配置', async () => {
+  const port = portOf();
+  vi.mocked(port.assistants!.load).mockResolvedValue({
+    assistants: [],
+    workspaces: [{ id: 'w', name: '工作区' }],
+  });
+  render(<AssistantCenter port={port} onOpen={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: '设置微信 / 飞书助理' }));
+  fireEvent.change(await screen.findByLabelText('名称'), { target: { value: '远程助理' } });
+  fireEvent.click(screen.getByRole('button', { name: /^保\s*存$/ }));
+  await waitFor(() =>
+    expect(port.assistants?.save).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: 'w', name: '远程助理', sandboxMode: 'read-only' }),
+    ),
+  );
+  await waitFor(() => expect(port.load).toHaveBeenCalled());
+  expect(port.begin).not.toHaveBeenCalled();
+});
+
+it('侧栏助理入口直接准备本地对话，返回对话后仍能进入通道设置', async () => {
+  const port = portOf();
+  port.assistants!.local = vi.fn().mockResolvedValue(profile);
+  const onOpen = vi.fn();
+  const view = render(
+    <LocalAssistant
+      port={port}
+      entering
+      sessionId=""
+      workspaceId="w"
+      onOpen={onOpen}
+      onWorkspaces={vi.fn()}
+    />,
+  );
+  await waitFor(() => expect(onOpen).toHaveBeenCalledWith(profile));
+  expect(port.assistants!.local).toHaveBeenCalledWith('w');
+  view.rerender(
+    <LocalAssistant
+      port={port}
+      entering={false}
+      sessionId={profile.sessionId}
+      workspaceId="w"
+      onOpen={onOpen}
+      onWorkspaces={vi.fn()}
+    />,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: '助理设置' }));
+  await waitFor(() => expect(port.load).toHaveBeenCalled());
+  expect(port.begin).not.toHaveBeenCalled();
+});
+it('没有工作区时进入助理引导工作区设置，不创建无归属助理', async () => {
+  const port = portOf();
+  vi.mocked(port.assistants!.load).mockResolvedValue({ assistants: [], workspaces: [] });
+  port.assistants!.local = vi.fn();
+  const onWorkspaces = vi.fn();
+  render(
+    <LocalAssistant
+      port={port}
+      entering
+      sessionId=""
+      workspaceId=""
+      onOpen={vi.fn()}
+      onWorkspaces={onWorkspaces}
+    />,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: '选择助理工作区' }));
+  expect(onWorkspaces).toHaveBeenCalledOnce();
+  expect(port.assistants!.local).not.toHaveBeenCalled();
+});
+
+it('停用默认助理打开失败仍能进入管理并重新启用', async () => {
+  const port = portOf();
+  const disabled = { ...profile, id: 'local-assistant', enabled: false };
+  vi.mocked(port.assistants!.load).mockResolvedValue({
+    assistants: [disabled],
+    workspaces: [{ id: 'w', name: '工作区' }],
+  });
+  port.assistants!.local = vi.fn().mockRejectedValue(new Error('disabled'));
+  render(
+    <LocalAssistant
+      port={port}
+      entering
+      sessionId=""
+      workspaceId="w"
+      models={[{ id: 'model', displayName: '可用模型' }]}
+      onOpen={vi.fn()}
+      onWorkspaces={vi.fn()}
+    />,
+  );
+  await waitFor(() => expect(port.assistants!.local).toHaveBeenCalled());
+  fireEvent.click(await screen.findByRole('button', { name: '助理设置' }));
+  fireEvent.click(await screen.findByRole('button', { name: '权限与其他助理设置' }));
+  fireEvent.click(await screen.findByRole('button', { name: '设置', exact: true }));
+  fireEvent.click(await screen.findByRole('switch', { name: '启用助理' }));
+  fireEvent.mouseDown(screen.getByLabelText('模型').parentElement!);
+  fireEvent.click(await screen.findByText('可用模型'));
+  fireEvent.click(screen.getByRole('button', { name: /^保\s*存$/ }));
+  await waitFor(() =>
+    expect(port.assistants!.save).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true, modelProfileId: 'model' }),
+    ),
+  );
 });
