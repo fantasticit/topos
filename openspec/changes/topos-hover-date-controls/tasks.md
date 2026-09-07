@@ -72,3 +72,14 @@ S8/S9 变异记录：绕过图片路径段校验导致宿主边界用例失败 1
 S8/S9 实现验收截图见 `assets/rich-verification-*`、`assets/composer-verification-*` 与 `assets/html-verification-dark-640.png`；均使用合成夹具，不包含私人资料。原文外部图片已通过浏览器实际加载核验。
 
 S8/S9 最终全仓 lint、typecheck、test 通过（11,630 条），浏览器 8 条通过。全仓审计检出的类型循环、未定义主题变量与边框写法已修正，对应 21 条检查先红后绿；最终独立增量复审无阻断项。
+
+## S8/S9 最终打包验收
+
+- 构建源码：`cbe2fe9e744487a12dfea9baa0419965607e151c`，macOS ARM64 DMG 与 Windows x64 免安装 ZIP。后续本提交仅补充验收记录。
+- 推送门禁全部通过：生产构建、前端 2,764 条 / 宿主 1,385 条 / 桌面壳 106 条覆盖率回归、浏览器完整套件 11 条、工具与包边界审计。前端行覆盖率 91.9%，宿主 93.24%，桌面壳 100%。
+- DMG 实际挂载后通过 deep/strict 签名检查；主程序、Node 与原生模块均为 ARM64。包内 Node v22.17.0，宿主启动、引导凭据兑换和正常关停通过。ad-hoc 签名，未公证。
+- Windows ZIP 共 11,334 个文件；文件集合、CRC、逐文件 SHA-256、目录布局以及解压后的主程序 / Node / koffi 的 PE x64 格式均通过。macOS 交叉编译，未做 Windows 真机启动验证。
+- Windows 归档首次因上次暂存目录已有硬链接失败；仅清理本次打包专用暂存目录后重新归档，未修改已编译源码或产物。
+- DMG SHA-256：`b5c9dd323b9a4fca898c45e687a07222a5ed4a1e8b8c9be5673e6191d1b63758`。
+- ZIP SHA-256：`065ae3aae39cbc1a2ac6a9b85f0b741690e4fea4339bf15411d180b97dfb3d1c`。
+- Windows 连接器常驻阴影仍未解决；此项未计入验收通过范围。
