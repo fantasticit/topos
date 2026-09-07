@@ -1,0 +1,8 @@
+{
+  "name": "topos-mermaid-render",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "beautiful-mermaid": "1.1.3"
+  }
+}

@@ -84,6 +84,8 @@ export interface HostSession {
  * 沿途一个字都不会说。
  */
 export interface QueuedInput {
+  /** 宿主内部续接标记；控制面不接受此字段。 */
+  readonly mcpSetupComplete?: boolean;
   readonly inputId?: string | undefined;
   /**
    * 这一项自己的身份。**改序、撤单项、插队全都按它定位，不按下标**——出队随时可能
@@ -263,6 +265,7 @@ export type { ModelProfileDoc as ModelDoc } from '@topos/core';
  * 原样转出，所有既有的 `from './host.js'` 一个字都不用改。
  */
 export interface RunSubmit {
+  readonly mcpSetupComplete?: boolean;
   readonly inputId?: string | undefined;
   readonly sessionId: string;
   readonly text: string;

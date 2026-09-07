@@ -24,7 +24,7 @@
  * 看得见的执行者，**而他没有声明过**。与 `plugin/types.ts` 那条既有裁决同构——
  * 「看不到它要注册什么，那次确认就是走过场」，而确认卡片上念的正是声明。
  *
- * ## 闭集二十三个键，产出名册、定位与展示面三样
+ * ## 闭集二十四个键，产出名册、定位、展示与服务需求
  *
  * 与 `agent-file.ts` 逐字同构的一条纪律：「认得」与「产出字段」是两件事。
  * 闭集取的是实测分布（`third/` 下 17 份清单的键并集）。
@@ -41,6 +41,9 @@
  * 是所有静默里最贵的一种。理由与 agent 定义拒收 `tools:` / `mode:` 一字不差。
  */
 import { isSafePathSegment } from '../scope/paths.js';
+
+import type { McpServiceRequirement } from '../protocol/requests.js';
+import { mcpServicesOf } from './package-services.js';
 
 import { localizedTextOf } from './localized.js';
 import { expertPackageDisplayOf, type ExpertPackageDisplay } from './package-display.js';
@@ -74,6 +77,7 @@ export const EXPERT_PACKAGE_KEYS = [
   'agents',
   'skills',
   'teamInfo',
+  'mcpServices',
   // ── 认得，但产出面归展示层（D1 / D5，真相源是 ExpertConfig 那七栏）──
   'members',
   'displayName',
@@ -96,7 +100,7 @@ export const EXPERT_PACKAGE_KEYS = [
 const TEAM_INFO_KEYS = ['leadAgent', 'memberAgents'] as const;
 
 /**
- * 一份专家包清单：**名册、定位与展示面**，不含任何缺省人格、不含任何工具面。
+ * 一份专家包清单：**名册、定位、展示与服务需求**，不含缺省人格、不授予工具权限。
  */
 export interface ExpertPackageManifest extends ExpertPackageDisplay {
   /** 清单的路径。进错误信息与归因，排障靠它定位是哪一个包。 */
@@ -124,6 +128,7 @@ export interface ExpertPackageManifest extends ExpertPackageDisplay {
   readonly agentsDir: string;
   /** 声明过的自带技能目录，**相对包根**、已规范化。没声明就是空表。 */
   readonly skillDirs: readonly string[];
+  readonly mcpServices?: readonly McpServiceRequirement[];
 }
 
 function invalid(message: string): ExpertError {
@@ -341,6 +346,7 @@ export function parseExpertPackage(source: string, text: string): ExpertPackageM
     members,
     agentsDir: agentsDirOf(raw, source),
     skillDirs: skillDirsOf(raw, source),
+    mcpServices: mcpServicesOf(raw.mcpServices, source),
   });
 }
 

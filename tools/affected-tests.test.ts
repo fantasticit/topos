@@ -543,6 +543,7 @@ describe('推送涉及的测试范围', () => {
         'test/integration/mcp-plugin-placement.test.tsx',
         'test/features/mcp/model/mcp-secret-editor.test.ts',
         'test/features/mcp/ui/mcp-settings.test.tsx',
+        'test/integration/mcp-setup-answer.test.tsx',
         'test/integration/settings-frame.test.tsx',
         'test/integration/use-mcp.test.tsx',
         'test/package/module-boundaries.test.ts',

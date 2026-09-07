@@ -1,5 +1,9 @@
+import {
+  RequestConfigurationContext,
+  type ConfigurationRenderer,
+} from './RequestConfigurationProvider.js';
 import { Button, Input } from 'antd';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 
 import { answerEnterIntent } from '@/features/conversation/model/requests/composer-answer-key.js';
 import {
@@ -24,6 +28,7 @@ export function ComposerAnswer(props: {
   sendShortcut?: ComposerSendShortcut;
   onAnswer: (payload: RequestAnswer) => void;
 }) {
+  const renderConfiguration = useContext(RequestConfigurationContext);
   const sendShortcut = props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
   const reply = (action: AnswerAction) => {
     const payload = answerPayloadOf(props.pending, action);
@@ -41,7 +46,7 @@ export function ComposerAnswer(props: {
         }
       }}
     >
-      {answerBodyOf(props.pending, sendShortcut, reply)}
+      {answerBodyOf(props.pending, sendShortcut, reply, renderConfiguration)}
     </div>
   );
 }
@@ -50,8 +55,17 @@ function answerBodyOf(
   pending: PendingRequest,
   sendShortcut: ComposerSendShortcut,
   onAction: (action: AnswerAction) => void,
+  renderConfiguration: ConfigurationRenderer,
 ) {
   if (pending.request.type === 'input') {
+    const configured = renderConfiguration({
+      request: pending.request,
+      pendingId: pending.id,
+      onAction,
+    });
+    if (configured !== undefined && configured !== null) {
+      return configured;
+    }
     return (
       <InputAnswer
         request={pending.request}

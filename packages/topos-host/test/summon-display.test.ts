@@ -268,11 +268,12 @@ describe('随仓预制那批的分类名不许各写各的', () => {
     const listed = await catalogOf();
     const engineering = listed.experts.filter((one) => one.category === '工程');
 
-    // 源里 `02-Engineering` 有六个包，一个都不许在补中文名时掉队。
+    // 工程分类包含七个单专家包，新增工程教练也必须归入同一分类。
     expect(engineering.map((one) => one.id).sort()).toEqual(
       [
         'backend-architect',
         'dev-ops-automation-engineer',
+        'engineering-workflow-skills',
         'frontend-developer',
         'modern-webapp',
         'senior-developer',

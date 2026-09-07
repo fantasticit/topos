@@ -144,7 +144,16 @@ export interface InputChoice {
   readonly label: string;
 }
 
+/** 用户可配置的外部服务需求；不含连接地址或凭据。 */
+export interface McpServiceRequirement {
+  readonly serverId: string;
+  readonly name: string;
+  readonly toolPatterns: readonly string[];
+}
+
 export interface InputRequest {
+  /** v1.26：在任务内配置服务，旧客户端仍可按 choices 应答。 */
+  readonly configuration?: { readonly kind: 'mcp'; readonly service: McpServiceRequirement };
   readonly type: 'input';
   readonly prompt: string;
   /** 给定选项时界面可渲染成选择题；为空则是自由文本。 */

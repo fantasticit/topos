@@ -1,0 +1,24 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-section-gap);
+  max-height: 50vh;
+  min-height: 0;
+  color: hsl(var(--foreground));
+}
+.body {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.body h3 {
+  margin: 0;
+  font-size: var(--fs-base);
+}
+.body p {
+  margin: 8px 0 16px;
+  color: var(--conversation-secondary);
+}
+.actions {
+  flex-shrink: 0;
+}

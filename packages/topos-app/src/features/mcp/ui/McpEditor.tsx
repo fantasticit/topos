@@ -18,6 +18,7 @@ import { linesOf, messageOf, secretPatchOf } from '../model/mcp-view-helpers.js'
 import styles from './mcp-center.module.css';
 
 export interface McpEditorState {
+  readonly idLocked?: boolean;
   readonly existing?: McpServerRow | undefined;
   readonly id: string;
   readonly name: string;
@@ -37,6 +38,7 @@ export interface McpEditorState {
 
 export function McpEditor(props: {
   readonly state: McpEditorState;
+  readonly connectOnSave?: boolean;
   readonly onClose: () => void;
   readonly onSave: (draft: Record<string, unknown>) => Promise<void>;
 }) {
@@ -70,21 +72,30 @@ export function McpEditor(props: {
     }
   };
   return (
-    <section className={styles.page} data-mcp-editor="true">
+    <section
+      className={props.connectOnSave === true ? styles.inline : styles.page}
+      data-mcp-editor="true"
+    >
       <header className={styles.pageHeader}>
         <div>
           <Button
             type="text"
             icon={<ArrowLeft size={16} />}
-            aria-label="返回 MCP 服务列表"
+            aria-label={props.connectOnSave === true ? '返回连接说明' : '返回 MCP 服务列表'}
             disabled={saving}
             data-mcp-editor-back="true"
             onClick={props.onClose}
           >
             返回
           </Button>
-          <h2>{state.existing === undefined ? '添加 MCP 服务' : `编辑 ${state.name}`}</h2>
-          <p>保存后服务保持停用；连接测试通过后再启用。</p>
+          {props.connectOnSave === true ? null : (
+            <h2>{state.existing === undefined ? '添加 MCP 服务' : `编辑 ${state.name}`}</h2>
+          )}
+          <p>
+            {props.connectOnSave === true
+              ? '连接测试通过后启用服务，并继续当前任务。'
+              : '保存后服务保持停用；连接测试通过后再启用。'}
+          </p>
         </div>
       </header>
       <div className={styles.form}>
@@ -137,7 +148,7 @@ export function McpEditor(props: {
               data-mcp-editor-save="true"
               onClick={() => void save()}
             >
-              保存配置
+              {props.connectOnSave === true ? '连接并继续' : '保存配置'}
             </Button>
           </Space>
         </footer>
@@ -153,7 +164,7 @@ function BasicFields(props: EditorFieldsProps) {
         <Input
           data-mcp-field="id"
           value={props.state.id}
-          disabled={props.state.existing !== undefined}
+          disabled={props.state.existing !== undefined || props.state.idLocked === true}
           aria-invalid={props.errors.id === undefined ? undefined : true}
           aria-describedby={props.errors.id === undefined ? undefined : 'mcp-error-id'}
           onChange={(event) => props.update({ id: event.target.value })}

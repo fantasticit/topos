@@ -1,3 +1,4 @@
+import { deferMcpSetup } from './mcp-setup-driver.js';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -799,6 +800,10 @@ const startRun: RunDriver = async (host, submit) => {
 export const defaultDriver: RunDriver = async (host, submit) => {
   host.runBudget.acquire();
   try {
+    if (await deferMcpSetup(host, submit)) {
+      host.runBudget.release();
+      return;
+    }
     await startRun(host, submit);
   } catch (error: unknown) {
     // **先还格子**：还回去会顺带放行一条排队的会话（`run-queue.ts`），而那正是
