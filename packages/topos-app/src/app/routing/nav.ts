@@ -1,6 +1,6 @@
 export const PRIMARY_NAV = [
-  'assistants',
   'workspaces',
+  'assistants',
   'library',
   'expert-skills',
   'catalog',
