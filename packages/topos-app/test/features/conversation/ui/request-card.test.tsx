@@ -113,6 +113,35 @@ describe('提问卡片答完之后', () => {
 });
 
 describe('转录请求卡片', () => {
+  it.each(['call', 'session', 'workspace', 'unknown'] as const)(
+    '审批历史标记已提交选择并保留 %s 范围，不冒充持久化成功',
+    (scope) => {
+      const base = permissionFrame('ap1');
+      const frame: RequestFrame = {
+        ...base,
+        request: {
+          type: 'permission',
+          violation: { kind: 'host.tool', tool: 'T' },
+          candidates: scope === 'unknown' ? [] : [{ id: 'chosen', action: 'allow', scope }],
+        },
+      };
+      render(
+        <TranscriptPane
+          transcript={applyFrame(emptyTranscript(), frame)}
+          session={{
+            sessionId: 's',
+            workspaceId: 'w',
+            phase: 'idle',
+            pendingRequests: [],
+            requestOutcomes: { ap1: { status: 'answered', candidateId: 'chosen' } },
+          }}
+        />,
+      );
+      const card = document.querySelector('[data-request="ap1"]');
+      expect(card?.getAttribute('data-approval-stage')).toBe('submitted');
+      expect(card?.getAttribute('data-approval-scope')).toBe(scope);
+    },
+  );
   it('MCP 审批展示外部工具身份和访问地址，不呈现内部边界标识', () => {
     const frame: RequestFrame = {
       ...permissionFrame('ap-mcp'),

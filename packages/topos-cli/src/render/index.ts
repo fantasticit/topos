@@ -9,6 +9,7 @@ export type {
   ActiveSegment,
   ActiveTool,
   ApprovalChoice,
+  ApprovalCandidateView,
   ArtifactPublishedView,
   ArtifactSupersededView,
   ApprovalPromptView,

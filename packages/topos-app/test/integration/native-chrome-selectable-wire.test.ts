@@ -80,6 +80,8 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'features/skill-catalog/ui/AssetPreview.tsx': 2,
   /** 提问正文——用户要照着它做决定，是他最可能整段抄走的一屏。 */
   'features/conversation/ui/requests/ComposerChoiceCard.tsx': 1,
+  /** 审批完整命令与技术详情均可选择复制。 */
+  'features/conversation/ui/requests/ComposerPermissionAnswer.tsx': 3,
   /**
    * 提问正文 + 用户自己填的回答回显（两半对称，漏一半就是半吊子），外加**访问地址**
    * ——那一格是 `https://127.0.0.1:9443/mcp` 这种东西，用户要整段抄走去配别处，
@@ -153,6 +155,7 @@ describe('桌面壳的文本可选契约：每个内容容器都接上了 [data-
    */
   it('src 下真正带 [data-selectable] 的文件，与登记在册的这份名单一一对应', () => {
     const owned = readdirSync(srcDir, { recursive: true, encoding: 'utf8' })
+      .map((name) => name.replaceAll('\\', '/'))
       .filter((name) => name.endsWith('.tsx'))
       .filter((name) => occurrences(read(name), 'data-selectable') > 0);
 

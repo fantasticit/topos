@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-01 审批弹窗初稿</title>
+  </head>
+  <body>
+    <main class="board">
+      <div class="kicker">TOPOS / UX-01 / v0.1 · 补录初稿 · 2026-09-05</div>
+      <h1>批准一项操作，先看清授权边界</h1>
+      <p class="subtitle">
+        静态设计稿 · 待评审，不代表已实现界面或已通过验收 · 以下路径与数据均为示意
+      </p>
+      <div class="two">
+        <section class="dialog">
+          <div class="row between">
+            <h2 class="icon-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" /></svg
+              >需要审批
+            </h2>
+            <span aria-label="关闭">×</span>
+          </div>
+          <p>写入工作区以外的文件</p>
+          <div class="row">
+            <span class="tag">标准 · 用户默认</span><span class="tag">交互运行</span
+            ><span class="tag">沙箱：完全访问</span>
+          </div>
+          <div class="facts">
+            <div class="fact">
+              <span class="label">本次实际目标</span
+              ><strong class="path">D:\Shared\reports\summary.md</strong>
+            </div>
+            <div class="fact">
+              <span class="label">操作与影响</span><span>写入文件，可能覆盖现有内容</span>
+            </div>
+            <div class="fact">
+              <span class="label">当前工作区</span><span class="path">D:\Projects\topos</span>
+            </div>
+            <div class="fact">
+              <span class="label">风险来源</span><span>目标位于工作区之外；未命中允许规则</span>
+            </div>
+          </div>
+          <div class="notice">
+            <strong>完全访问不等于自动授权</strong>
+            <p class="meta">拒绝规则与强制保护仍然生效。本次选择不会改变会话沙箱。</p>
+          </div>
+          <h3>选择授权范围</h3>
+          <div class="options">
+            <div class="option selected">
+              <span class="radio"></span>
+              <div><strong>允许一次</strong><small>仅写入上方这一文件，不保存长期规则</small></div>
+            </div>
+            <div class="option">
+              <span class="radio"></span>
+              <div>
+                <strong>本次任务期间允许此类操作</strong
+                ><small>写入 D:\Shared\reports 及其子目录；本次任务内有效</small>
+              </div>
+            </div>
+            <div class="option">
+              <span class="radio"></span>
+              <div>
+                <strong>当前工作区始终允许此类操作</strong
+                ><small>写入 D:\Shared\reports 及其子目录；后台任务同样生效</small>
+              </div>
+            </div>
+            <div class="option">
+              <span class="radio"></span>
+              <div><strong>拒绝本次</strong><small>不执行本次调用，不影响后续请求</small></div>
+            </div>
+            <div class="option">
+              <span class="radio"></span>
+              <div>
+                <strong>在当前工作区始终拒绝此类操作</strong
+                ><small>阻止写入 D:\Shared\reports 及其子目录；优先于允许规则</small>
+              </div>
+            </div>
+          </div>
+          <p class="meta">以上范围由宿主提供。用户级全局规则仅能在安全中心创建或提升。</p>
+          <div class="buttons">
+            <span class="button primary">确认：允许一次</span
+            ><span class="button focused">取消</span>
+          </div>
+        </section>
+        <aside class="annotation">
+          <div class="note">
+            <div class="step">01 / 实际目标 ≠ 授权候选</div>
+            <h3>文件名不能被目录建议替代</h3>
+            <p>
+              完整真实路径始终展示。任务与长期候选建议所在目录；选择后按实际候选显示读写类型和范围。
+            </p>
+          </div>
+          <div class="note">
+            <div class="step">02 / Shell 只认精确命令</div>
+            <h3>不提供通配符或命令前缀</h3>
+            <div class="code">pnpm --filter @topos/app test</div>
+            <p class="meta">PowerShell · D:\Projects\topos<br />完全访问 · SHA-256 精确字节指纹</p>
+            <p>命令、工作目录、Shell 或沙箱变化后，重新匹配并按策略审批。</p>
+          </div>
+          <div class="note">
+            <div class="step">03 / 外部服务范围</div>
+            <h3>默认单个工具，主动扩大才选服务</h3>
+            <p>默认：文档服务 / read_document<br />可选：文档服务 / 整项服务</p>
+            <p class="meta">
+              绑定连接配置摘要；变更后原授权失效。网络授权只接受具体协议、主机与端口。
+            </p>
+          </div>
+          <div class="note">
+            <div class="step">04 / 不可长期放行</div>
+            <p>强制保护、关键数据、根目录、Shell 通配、任意主机和无限配额不生成长期允许候选。</p>
+            <p class="meta">高风险开关关闭时，批量删除与配额越界长期允许不可用，并显示原因。</p>
+          </div>
+          <div class="note">
+            <div class="step">05 / 键盘与安全退出</div>
+            <p>
+              初始焦点落在取消；方向键选择范围，确认按钮显式提交。Esc
+              等同取消；焦点锁定并在关闭后归还。
+            </p>
+            <p class="meta">
+              无应答通道：标准／严格没有授权依据则拒绝；自主模式自动批准可放行操作并审计。
+            </p>
+          </div>
+        </aside>
+      </div>
+      <p class="footer">
+        UX-01 · 六个结果：允许一次 / 任务授权 / 工作区长期允许 / 拒绝本次 / 工作区长期拒绝 /
+        取消。此图不提交真实授权。
+      </p>
+    </main>
+  </body>
+</html>

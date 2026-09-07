@@ -104,6 +104,7 @@ export const TOOL_ERROR_LABELS: Readonly<Record<ToolErrorCode, string>> = {
   'unknown-skill': '技能不存在',
   'artifact-not-found': '资料库中不存在该产物',
   'artifact-cleaned': '产物存在，内容已清理',
+  'approval-target-changed': '审批后实际目标发生变化，工具未执行',
   'read-only-mode': '本次运行为只读模式，禁止写入',
   'read-failed': '读取失败',
   'write-failed': '写入失败',

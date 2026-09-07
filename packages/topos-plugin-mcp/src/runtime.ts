@@ -11,7 +11,7 @@ import {
 } from './sdk-client.js';
 import { exposedToolName } from './tool-name.js';
 import type { McpConfigDoc, McpServerConfig, McpToolApproval } from './types.js';
-import { mcpServerAccessAddress } from './workspace-approval.js';
+import { mcpApprovalMatcher, mcpServerAccessAddress } from './workspace-approval.js';
 
 /** MCP 边界专用：完整保留对象根 JSON Schema 2020-12，不放宽内置工具的封闭类型。 */
 interface ExternalToolInputSchema extends ToolInputSchema {
@@ -295,6 +295,10 @@ function toolOf(
     name,
     description: descriptionOf(connected.server.name, remote, connected.redactor),
     inputSchema: schemaOf(connected.redactor.value(remote.inputSchema)),
+    security: {
+      effect: 'external',
+      target: () => mcpApprovalMatcher(connected.server, name),
+    },
     async execute(input, context): Promise<ToolResult> {
       try {
         const result = await connected.session.callTool(remote.name, input, signal);

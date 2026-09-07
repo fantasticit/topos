@@ -1,0 +1,369 @@
+import type {
+  ApprovalCandidate,
+  BoundaryViolation,
+  PermissionRequest,
+} from '../protocol/requests.js';
+
+import type { ApprovalGateOptions } from './approval.js';
+import {
+  approvalSelectionOf,
+  effectiveViolationOf,
+  prepareApprovalPolicy,
+} from './approval-policy-gate.js';
+import {
+  MISMATCHED,
+  NO_CHANNEL,
+  allowedReason,
+  answeredVerdict,
+  deniedReason,
+  outcomeOf,
+  snapshotApprovalSubject,
+  type Verdict,
+} from './approval-verdict.js';
+import type {
+  ApprovalContext,
+  ApprovalOutcome,
+  ApprovalSubject,
+  PermissionAnswer,
+  PermissionResponder,
+  PreparedApprovalPolicy,
+} from './types.js';
+
+export type AskPermission = (
+  responder: PermissionResponder,
+  request: PermissionRequest,
+  context: ApprovalContext,
+) => Promise<Verdict | PermissionAnswer>;
+
+interface AuthorizationRuntime {
+  readonly options: ApprovalGateOptions;
+  readonly decisions: ApprovalOutcome[];
+  readonly nextId: () => string;
+  readonly ask: AskPermission;
+}
+
+type AuditedContext =
+  | { readonly ok: true; readonly context: ApprovalContext }
+  | { readonly ok: false; readonly outcome: ApprovalOutcome };
+
+async function auditBefore(
+  runtime: AuthorizationRuntime,
+  context: ApprovalContext,
+  policy: PreparedApprovalPolicy | undefined,
+  violation: BoundaryViolation | undefined,
+): Promise<AuditedContext> {
+  const audit = runtime.options.policy?.audit;
+  if (
+    policy === undefined ||
+    (policy.effect === 'read' && policy.action === 'allow') ||
+    audit === undefined
+  ) {
+    return { ok: true, context };
+  }
+  try {
+    const auditId = await audit.requested({ context, policy, violation });
+    return { ok: true, context: { ...context, auditId } };
+  } catch (error) {
+    audit.failed?.('before', error);
+    const outcome: ApprovalOutcome = {
+      ...outcomeOf(
+        context,
+        {
+          decision: 'rejected',
+          cause: 'send-failed',
+          reason: '执行前安全审计写入失败，该操作已拒绝执行。请检查安全中心的存储诊断。',
+        },
+        violation,
+        policy,
+      ),
+      decisionSource: 'audit-failure',
+    };
+    runtime.decisions.push(outcome);
+    return { ok: false, outcome };
+  }
+}
+
+async function finishOutcome(
+  runtime: AuthorizationRuntime,
+  outcome: ApprovalOutcome,
+  selection?: SelectedAnswer,
+): Promise<ApprovalOutcome> {
+  let recorded = outcome;
+  const audit = runtime.options.policy?.audit;
+  if (outcome.auditId !== undefined && audit !== undefined) {
+    try {
+      await audit.resolved(outcome);
+    } catch (error) {
+      audit.failed?.('after', error);
+      recorded = {
+        ...outcome,
+        decision: 'rejected',
+        cause: 'send-failed',
+        decisionSource: 'audit-failure',
+        reason: '执行前安全审计的裁决记录写入失败，该操作已拒绝执行；请求记录保留为结果未知。',
+      };
+    }
+  }
+  if (recorded === outcome && selection?.publish !== undefined) {
+    recorded = await publishSelection(runtime, outcome, selection);
+  }
+  runtime.decisions.push(recorded);
+  return recorded;
+}
+
+async function publishSelection(
+  runtime: AuthorizationRuntime,
+  outcome: ApprovalOutcome,
+  selection: SelectedAnswer,
+): Promise<ApprovalOutcome> {
+  try {
+    await selection.publish!();
+    return outcome;
+  } catch (error) {
+    const audit = runtime.options.policy?.audit;
+    audit?.failed?.('after', error);
+    try {
+      await selection.rollback?.();
+    } catch (rollbackError) {
+      audit?.failed?.('after', rollbackError);
+    }
+    const rejected: ApprovalOutcome = {
+      ...outcome,
+      decision: 'rejected',
+      cause: 'persistence-failed',
+      actualScope: 'call',
+      grantedMatcher: undefined,
+      matchedRuleId: undefined,
+      reason: '审批规则发布失败，本次操作未执行。请检查安全存储后重试，或重新选择允许一次。',
+    };
+    // 追加更正事实，不覆盖先前的人工裁决；执行从未获得放行。
+    if (rejected.auditId !== undefined && audit !== undefined) {
+      try {
+        await audit.resolved(rejected);
+      } catch (auditError) {
+        audit.failed?.('after', auditError);
+      }
+    }
+    return rejected;
+  }
+}
+
+async function recordRuleHit(
+  runtime: AuthorizationRuntime,
+  policy: PreparedApprovalPolicy | undefined,
+): Promise<void> {
+  const record = runtime.options.policy?.recordRuleHit;
+  if (policy?.matchedRuleId === undefined || record === undefined) {
+    return;
+  }
+  try {
+    for (const id of policy.matchedRuleIds ?? [policy.matchedRuleId]) {
+      await record(id);
+    }
+  } catch (error) {
+    runtime.options.policy?.audit?.failed?.('after', error);
+  }
+}
+
+async function policyOutcome(
+  runtime: AuthorizationRuntime,
+  context: ApprovalContext,
+  policy: PreparedApprovalPolicy | undefined,
+  violation: BoundaryViolation | undefined,
+): Promise<ApprovalOutcome | undefined> {
+  if (policy?.action === 'deny') {
+    return finishOutcome(
+      runtime,
+      outcomeOf(
+        context,
+        {
+          decision: policy.source === 'no-channel' ? 'unavailable' : 'rejected',
+          cause: policy.source === 'no-channel' ? 'no-channel' : 'not-required',
+          reason: deniedReason(policy),
+        },
+        violation,
+        policy,
+      ),
+    );
+  }
+  if (policy?.action !== 'allow') {
+    return undefined;
+  }
+  return finishOutcome(runtime, {
+    ...outcomeOf(
+      context,
+      {
+        decision: 'allowed-once',
+        cause: policy.source === 'task-preapproval' ? 'preapproved' : 'not-required',
+        reason: allowedReason(policy),
+      },
+      violation,
+      policy,
+    ),
+    actualScope: policy.matchedRuleScope ?? 'call',
+    grantedMatcher: policy.target,
+  });
+}
+
+function requestOf(
+  subject: ApprovalSubject,
+  violation: BoundaryViolation,
+  policy: PreparedApprovalPolicy | undefined,
+): PermissionRequest {
+  const command = (subject.input as { command?: unknown } | null)?.command;
+  return {
+    type: 'permission',
+    ...(policy?.target.kind === 'command' && typeof command === 'string' ? { command } : {}),
+    violation,
+    callId: subject.callId,
+    toolName: subject.toolName,
+    ...(policy === undefined
+      ? {}
+      : {
+          candidates: policy.candidates,
+          approvalMode: policy.mode,
+          approvalModeSource: policy.modeSource,
+          effect: policy.effect,
+          target: policy.target,
+        }),
+  };
+}
+
+interface SelectedAnswer {
+  readonly verdict: Verdict;
+  readonly candidate?: ApprovalCandidate | undefined;
+  readonly persistedRuleId?: string | undefined;
+  readonly publish?: (() => Promise<void>) | undefined;
+  readonly rollback?: (() => Promise<void>) | undefined;
+}
+
+async function selectedAnswer(
+  runtime: AuthorizationRuntime,
+  request: PermissionRequest,
+  context: ApprovalContext,
+  policy: PreparedApprovalPolicy | undefined,
+  received: Verdict | PermissionAnswer,
+): Promise<SelectedAnswer> {
+  const verdict = 'type' in received ? answeredVerdict(received) : received;
+  if (policy === undefined || !('type' in received)) {
+    return { verdict };
+  }
+  const selection = approvalSelectionOf(request, received);
+  if (selection.invalid) {
+    return { verdict: MISMATCHED };
+  }
+  const candidate = selection.candidate;
+  const prepare = runtime.options.policy?.prepareSelection;
+  if (candidate === undefined || candidate.scope === 'call' || prepare === undefined) {
+    return { verdict, candidate };
+  }
+  try {
+    await runtime.options.policy?.validateSelection?.(candidate);
+    const persisted = await prepare(candidate, context);
+    return {
+      verdict,
+      candidate,
+      persistedRuleId: persisted.ruleId,
+      publish: persisted.publish,
+      rollback: persisted.rollback,
+    };
+  } catch {
+    return {
+      verdict: {
+        decision: 'rejected',
+        cause: 'persistence-failed',
+        reason: '审批规则保存失败，本次操作未执行。请检查安全存储后重试，或重新选择允许一次。',
+      },
+    };
+  }
+}
+
+function answeredOutcome(
+  context: ApprovalContext,
+  violation: BoundaryViolation,
+  policy: PreparedApprovalPolicy | undefined,
+  received: Verdict | PermissionAnswer,
+  selected: SelectedAnswer,
+): ApprovalOutcome {
+  const fromUser =
+    policy !== undefined && 'type' in received && received.decision !== 'unavailable';
+  return {
+    ...outcomeOf(context, selected.verdict, violation, policy),
+    ...(fromUser ? { decisionSource: 'user' as const } : {}),
+    ...(fromUser && selected.verdict.decision === 'allowed-once' && policy !== undefined
+      ? { grantedMatcher: policy.target }
+      : {}),
+    ...(selected.candidate === undefined
+      ? {}
+      : {
+          actualScope: selected.candidate.scope,
+          ...(selected.candidate.matcher === undefined
+            ? {}
+            : { grantedMatcher: selected.candidate.matcher }),
+          ...(selected.persistedRuleId === undefined
+            ? {}
+            : { matchedRuleId: selected.persistedRuleId }),
+        }),
+  };
+}
+
+export async function authorizeApproval(
+  runtime: AuthorizationRuntime,
+  subject: ApprovalSubject,
+): Promise<ApprovalOutcome> {
+  const frozenSubject = snapshotApprovalSubject(subject);
+  let context: ApprovalContext = {
+    approvalId: runtime.nextId(),
+    callId: subject.callId,
+    toolName: subject.toolName,
+    input: frozenSubject.input,
+    signal: runtime.options.signal,
+  };
+  const violation = runtime.options.guard?.(frozenSubject);
+  const policy =
+    runtime.options.policy === undefined
+      ? undefined
+      : await prepareApprovalPolicy(
+          runtime.options.policy,
+          frozenSubject,
+          violation,
+          context.approvalId,
+          runtime.options.permission !== undefined,
+        );
+  const effectiveViolation = effectiveViolationOf(frozenSubject, violation, policy);
+  const audited = await auditBefore(runtime, context, policy, effectiveViolation);
+  if (!audited.ok) {
+    return audited.outcome;
+  }
+  context = audited.context;
+  await recordRuleHit(runtime, policy);
+  const automatic = await policyOutcome(runtime, context, policy, effectiveViolation);
+  if (automatic !== undefined) {
+    return automatic;
+  }
+  if (effectiveViolation === undefined) {
+    const outcome = outcomeOf(
+      context,
+      {
+        decision: 'allowed-once',
+        cause: 'not-required',
+        reason: '本次调用未穿越需要审批的边界。',
+      },
+      undefined,
+    );
+    runtime.decisions.push(outcome);
+    return outcome;
+  }
+  const request = requestOf(frozenSubject, effectiveViolation, policy);
+  const responder = runtime.options.permission;
+  const received =
+    responder === undefined ? NO_CHANNEL : await runtime.ask(responder, request, context);
+  const selected = await selectedAnswer(runtime, request, context, policy, received);
+  return finishOutcome(
+    runtime,
+    answeredOutcome(context, effectiveViolation, policy, received, selected),
+    selected,
+  );
+}
+
+export type { AuthorizationRuntime };

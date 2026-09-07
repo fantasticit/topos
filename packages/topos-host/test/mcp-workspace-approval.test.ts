@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Tool } from '@topos/core';
+import { matchesApprovalTarget, type Tool } from '@topos/core';
 import {
+  mcpApprovalMatcher,
+  migratedMcpApprovalRuleId,
   readMcpWorkspaceApprovalIds,
   type McpConfigDoc,
   type McpRuntime,
@@ -76,6 +78,40 @@ describe('MCP 工作区授权装配', () => {
           config,
         ),
       ).resolves.toEqual(new Set(['remote']));
+      await expect(
+        host.security.audit.query({ workspaceId: 'a', pageSize: 10 }),
+      ).resolves.toMatchObject({
+        items: [expect.objectContaining({ type: 'mcp.authorization.changed' })],
+      });
+
+      const approvedServer = server();
+      await host.security.migrateLegacyMcpApprovals('a', [
+        {
+          id: migratedMcpApprovalRuleId(approvedServer),
+          effect: 'allow',
+          scope: 'workspace',
+          matcher: mcpApprovalMatcher(approvedServer),
+          enabled: true,
+          createdAt: '2026-09-04T00:00:00.000Z',
+        },
+      ]);
+      const migrated = (await host.security.rules('a')).find(
+        (rule) => rule.id === migratedMcpApprovalRuleId(approvedServer),
+      );
+      expect(migrated?.matcher).toEqual(mcpApprovalMatcher(approvedServer));
+      expect(
+        matchesApprovalTarget(
+          migrated?.matcher ?? mcpApprovalMatcher(approvedServer),
+          mcpApprovalMatcher({ ...approvedServer, url: 'https://127.0.0.1:9555/mcp' }),
+        ),
+      ).toBe(false);
+      await expect(
+        readMcpWorkspaceApprovalIds(
+          host.process.docs,
+          (await host.workspaceOf('a')).scope.dir,
+          config,
+        ),
+      ).resolves.toEqual(new Set(['remote']));
     });
   });
 
@@ -112,7 +148,7 @@ function mcpConfig(): McpConfigDoc {
   return { version: 1, servers: [server()] };
 }
 
-function server(): McpServerConfig {
+function server(): Extract<McpServerConfig, { readonly transport: 'streamable-http' }> {
   return {
     id: 'remote',
     name: 'Remote',

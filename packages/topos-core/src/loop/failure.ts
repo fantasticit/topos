@@ -56,6 +56,7 @@ export const TOOL_FAILURE_CLASSIFICATION = {
   'enforcement-insufficient': 'never-ran',
   'sandbox-runner-failure': 'never-ran',
   'launch-failed': 'never-ran',
+  'approval-target-changed': 'never-ran',
 
   // ── 命令执行了但失败：这才是"把结果丢回去让它换路"的正主 ────────────────
   /*

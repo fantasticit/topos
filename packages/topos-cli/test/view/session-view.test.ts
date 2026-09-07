@@ -193,6 +193,7 @@ describe('请求帧进的是待应答面板，不是一行输出', () => {
             },
             toolName: undefined,
             callId: undefined,
+            candidates: [],
           },
         },
       },

@@ -100,6 +100,14 @@ const REMEDIES: Readonly<Record<FailureCause, RemedyEntry>> = {
       '目录已不存在时请重建它，或将工作区指回正确路径，然后重新运行。',
     ],
   },
+  'approval-target-changed': {
+    what: '审批完成后，系统重新解析出的实际目标已发生变化。旧授权没有被用于新目标，工具一次都未执行。',
+    quote: 'tool-error',
+    next: [
+      '检查目标路径是否被软链接、挂载点或并发配置变更替换；',
+      '确认当前目标符合预期后重新发起调用，并针对重新解析出的范围完成审批。',
+    ],
+  },
   'tool-execution-impossible': {
     what: '有工具根本未能执行，继续询问模型没有意义，本轮因此终止；但本客户端无法判断具体属于哪一种。',
     quote: 'tool-error',

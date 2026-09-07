@@ -5,6 +5,11 @@
   width: 100%;
 }
 
+.root:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
 /*
  * **这张卡必须有高度上限，否则问得长一点就按不到提交。**
  *

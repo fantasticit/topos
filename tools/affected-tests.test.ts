@@ -481,6 +481,17 @@ describe('推送涉及的测试范围', () => {
     ]);
   });
 
+  test('审批测试登记表单独修改时仍运行登记表的行为回归', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['tools/affected-test-targets.mjs'];
+    const affected = affectedWorkspaceNames(files, actual);
+    expect(nativeWindowsTestPlansForChanges(files, affected, actual)).toContainEqual({
+      script: 'test:files',
+      packages: ['@topos/tools'],
+      tests: ['affected-tests.test.ts'],
+    });
+  });
+
   test('删除控件变化只运行三份删除行为用例，不跑界面整包覆盖率', () => {
     const actual = repositoryWorkspaces();
     const files = [

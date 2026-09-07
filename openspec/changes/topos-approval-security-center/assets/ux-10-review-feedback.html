@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-10 安全治理错误与结果反馈</title>
+  </head>
+  <body>
+    <main class="board">
+      <div class="kicker">TOPOS / UX-10 / v0.5 · 实现前局部初稿 · 2026-09-05</div>
+      <h1>每次治理操作，都有明确结果</h1>
+      <p class="subtitle">第二轮 PR 检视修正 · 初稿待评审 · 示例数据 · 沿用现有四页布局</p>
+      <div class="two">
+        <section class="dialog">
+          <h2>概览 · 无工作区</h2>
+          <div class="option">
+            <strong>设置范围：用户默认</strong><small>工作区覆盖不可选，请先选择工作区。</small>
+          </div>
+          <div class="notice">
+            <strong>审批模式未更新</strong>
+            <p>后台安全存储不可用。原模式保持不变，请检查后台服务后重试。</p>
+          </div>
+          <h2>审批规则 · 变更失败</h2>
+          <div class="code">git status * · PowerShell · D:\Projects\topos</div>
+          <div class="notice">
+            <strong>规则操作未完成</strong>
+            <p>当前设置不允许保存此范围。原规则保留，请调整授权范围或高级设置后重试。</p>
+          </div>
+          <div class="buttons">
+            <span class="button">启用</span><span class="button">提升为用户级规则</span>
+          </div>
+          <p class="meta">提交时禁用重复操作；确认失败返回原页展示错误，不显示成功。</p>
+          <h2>任务历史 · 已提交的选择</h2>
+          <p>提交选择不等于规则已保存。实际裁决与执行结果见工具记录；范围缺失时明确标为未知。</p>
+          <div class="option">
+            <strong>已选择：工作区始终允许</strong
+            ><small>git status * · 申请范围包含后台任务</small>
+          </div>
+          <div class="option">
+            <strong>已选择：本次任务允许</strong><small>Get-Content * · 申请范围仅本次任务</small>
+          </div>
+          <p class="meta">未知候选不当作单次批准；CLI 跳过不认识的选项，取消仍可用。</p>
+        </section>
+        <aside class="annotation">
+          <div class="note">
+            <h2>审计记录 → 创建规则</h2>
+            <p>当前工作区：A　记录所属工作区：B</p>
+            <span class="button">创建工作区规则（禁用）</span>
+            <p>请切换到记录所属工作区后创建规则。来源不明时不猜测归属。</p>
+            <p>同一工作区创建成功后刷新概览和规则列表；失败明确提示，记录继续保留。</p>
+          </div>
+          <div class="note">
+            <h2>导出完整原文？</h2>
+            <p>
+              包含完整入参，可能含敏感信息。确认后由本机后台保存到用户私有安全导出目录，不使用网页临时下载。
+            </p>
+            <div class="buttons">
+              <span class="button">取消</span><span class="button">确认导出</span>
+            </div>
+            <h3>导出完成</h3>
+            <p class="path">已保存：…\security\exports\audit-时间-标识.jsonl</p>
+            <span class="button">打开所在文件夹</span>
+            <p>只有文件写入成功才显示落点；失败保留错误与重试入口。</p>
+          </div>
+          <div class="note">
+            <h2>审计摘要与匹配过程</h2>
+            <p>PowerShell 发起进程执行操作</p>
+            <p>请求：已记录，等待裁决。</p>
+            <p>裁决：拒绝规则命中 → 未执行。</p>
+            <p class="meta">使用中文语义，不把固定策略顺序冒充实际匹配过程。</p>
+          </div>
+        </aside>
+      </div>
+      <p class="footer">
+        失败用文字与图标表达；role=alert 可读；窄窗自然换行；取消返回焦点；保持已有主题。
+      </p>
+    </main>
+  </body>
+</html>

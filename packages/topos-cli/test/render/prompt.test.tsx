@@ -27,7 +27,7 @@ import {
   applyPromptKey,
 } from '@/render/prompt.js';
 import { APPROVAL_CHOICES, PROMPT_OUTCOMES } from '@/render/types.js';
-import type { PromptAnswer, PromptView } from '@/render/types.js';
+import type { ApprovalPromptView, PromptAnswer, PromptView } from '@/render/types.js';
 
 interface KeyFacts {
   readonly escape: boolean;
@@ -38,19 +38,57 @@ interface KeyFacts {
 
 const NO_KEY: KeyFacts = { escape: false, return: false, backspace: false, delete: false };
 
+const APPROVAL_BODY: ApprovalPromptView = {
+  kind: 'approval',
+  boundary: {
+    kind: 'path-outside',
+    subject: '/etc/hosts',
+    detail: '/ws',
+    access: 'write',
+    enforcedBy: 'policy',
+  },
+  toolName: 'Bash',
+  callId: 'c1',
+};
+
 const APPROVAL: PromptView = {
   id: 'p1',
+  body: APPROVAL_BODY,
+};
+
+const GOVERNED_APPROVAL: PromptView = {
+  ...APPROVAL,
   body: {
+    ...APPROVAL_BODY,
     kind: 'approval',
-    boundary: {
-      kind: 'path-outside',
-      subject: '/etc/hosts',
-      detail: '/ws',
-      access: 'write',
-      enforcedBy: 'policy',
-    },
-    toolName: 'Bash',
-    callId: 'c1',
+    approvalMode: 'standard',
+    approvalModeSource: 'workspace-override',
+    target: 'bash · /ws · SHA-256 abc',
+    candidates: [
+      { id: 'allow-call', key: 'a', label: '允许一次', decision: 'allowed-once', choice: 'allow' },
+      {
+        id: 'allow-session',
+        key: 't',
+        label: '本次任务期间允许此类操作',
+        decision: 'allowed-once',
+        choice: 'allow-session',
+      },
+      {
+        id: 'allow-workspace',
+        key: 'w',
+        label: '当前工作区始终允许此类操作',
+        decision: 'allowed-once',
+        choice: 'allow-workspace',
+      },
+      { id: 'reject-call', key: 'd', label: '拒绝本次', decision: 'rejected', choice: 'reject' },
+      {
+        id: 'deny-workspace',
+        key: 'x',
+        label: '在当前工作区始终拒绝此类操作',
+        decision: 'rejected',
+        choice: 'deny-workspace',
+      },
+    ],
   },
 };
 
@@ -88,6 +126,29 @@ function freeTextPrompt(defaultValue?: string): PromptView {
 }
 
 describe('审批：三个键，没有默认键', () => {
+  it('结构化审批的 q 与 Esc 都取消且不提交候选编号', () => {
+    for (const [input, key] of [
+      ['q', NO_KEY],
+      ['', { ...NO_KEY, escape: true }],
+    ] as const) {
+      expect(applyPromptKey(GOVERNED_APPROVAL, '', input, key).answer).toEqual({
+        kind: 'approval',
+        choice: 'cancel',
+      });
+    }
+  });
+  it('结构化审批候选各自使用独立键位并保留候选编号', () => {
+    expect(applyPromptKey(GOVERNED_APPROVAL, '', 'w', NO_KEY).answer).toEqual({
+      kind: 'approval',
+      choice: 'allow-workspace',
+      candidateId: 'allow-workspace',
+    });
+    expect(applyPromptKey(GOVERNED_APPROVAL, '', 'x', NO_KEY).answer).toEqual({
+      kind: 'approval',
+      choice: 'deny-workspace',
+      candidateId: 'deny-workspace',
+    });
+  });
   it('三个键各自映射到一个结局，且三者互不相同', () => {
     const answers = [APPROVAL_KEYS.allow, APPROVAL_KEYS.reject, APPROVAL_KEYS.cancel].map(
       (key) => applyPromptKey(APPROVAL, '', key, NO_KEY).answer,

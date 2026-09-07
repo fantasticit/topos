@@ -1,0 +1,117 @@
+import { Alert, Button, Spin } from 'antd';
+import { FileClock, ListChecks, Settings2, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+
+import type { ApprovalRule, SecurityAuditPage, SecurityAuditQuery } from '@topos/core/protocol';
+
+import type { SecurityOverview } from '@/features/security/model/security-port.js';
+import type { SandboxChoice } from '@/shared/lib/slash.js';
+import { SecurityAdvancedPane } from '@/features/security/ui/SecurityAdvancedPane.js';
+import { SecurityAuditPane } from '@/features/security/ui/SecurityAuditPane.js';
+import { SecurityOverviewPane } from '@/features/security/ui/SecurityOverviewPane.js';
+import { SecurityRulesPane } from '@/features/security/ui/SecurityRulesPane.js';
+import type { SecurityPort } from '@/features/security/model/security-port.js';
+import styles from '@/features/security/ui/security-center.module.css';
+
+type SecurityTab = 'overview' | 'rules' | 'audit' | 'advanced';
+const EMPTY_AUDIT: SecurityAuditPage = { items: [], total: 0, page: 1, pageSize: 50 };
+const TABS = [
+  { id: 'overview', label: '概览', icon: ShieldCheck },
+  { id: 'rules', label: '审批规则', icon: ListChecks },
+  { id: 'audit', label: '审计日志', icon: FileClock },
+  { id: 'advanced', label: '高级设置', icon: Settings2 },
+] as const;
+
+export function SecurityCenter(props: {
+  readonly port: SecurityPort;
+  readonly sandboxMode: SandboxChoice;
+  readonly onOpenPlugins?: (() => void) | undefined;
+}) {
+  const [tab, setTab] = useState<SecurityTab>('overview');
+  const [overview, setOverview] = useState<SecurityOverview | null>(null);
+  const [rules, setRules] = useState<readonly ApprovalRule[]>([]);
+  const [audit, setAudit] = useState<SecurityAuditPage>(EMPTY_AUDIT);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const refresh = useCallback(async () => {
+    setError('');
+    try {
+      const [nextOverview, nextRules] = await Promise.all([
+        props.port.loadOverview(),
+        props.port.loadRules(),
+      ]);
+      setOverview(nextOverview);
+      setRules(nextRules);
+    } catch (cause) {
+      setError(
+        `安全治理数据读取失败：${cause instanceof Error ? cause.message : String(cause)} 请确认后台服务可用后重试。`,
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [props.port]);
+  const loadAudit = useCallback(
+    async (query: SecurityAuditQuery = {}) => {
+      try {
+        setAudit(await props.port.loadAudit({ pageSize: 50, ...query }));
+      } catch (cause) {
+        setError(
+          `审计日志读取失败：${cause instanceof Error ? cause.message : String(cause)} 请稍后重试。`,
+        );
+      }
+    },
+    [props.port],
+  );
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  useEffect(() => {
+    if (tab === 'audit') {
+      void loadAudit();
+    }
+  }, [loadAudit, tab]);
+  if (loading) {
+    return <Spin data-security-loading />;
+  }
+  if (overview === null) {
+    return <Alert type="error" showIcon title={error || '安全治理数据不可用。'} />;
+  }
+  return (
+    <div className={styles.center} data-security-center>
+      {error === '' ? null : (
+        <Alert closable type="error" showIcon title={error} onClose={() => setError('')} />
+      )}
+      <nav className={styles.tabs} aria-label="安全中心页面">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <Button
+            key={id}
+            type={tab === id ? 'primary' : 'text'}
+            data-security-tab={id}
+            icon={<Icon size={15} />}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </Button>
+        ))}
+      </nav>
+      {tab === 'overview' ? (
+        <SecurityOverviewPane
+          overview={overview}
+          port={props.port}
+          sandboxMode={props.sandboxMode}
+          onRefresh={refresh}
+          onOpenPlugins={props.onOpenPlugins}
+        />
+      ) : null}
+      {tab === 'rules' ? (
+        <SecurityRulesPane rules={rules} port={props.port} onRefresh={refresh} />
+      ) : null}
+      {tab === 'audit' ? (
+        <SecurityAuditPane page={audit} port={props.port} onLoad={loadAudit} onRefresh={refresh} />
+      ) : null}
+      {tab === 'advanced' ? (
+        <SecurityAdvancedPane settings={overview.settings} port={props.port} onRefresh={refresh} />
+      ) : null}
+    </div>
+  );
+}

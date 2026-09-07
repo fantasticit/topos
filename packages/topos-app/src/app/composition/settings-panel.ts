@@ -10,9 +10,10 @@ import {
   type ListedModel,
   type ListedModelChannel,
 } from '@/platform/host/contracts/model-listings.js';
-import type { AppSettings } from './AppSettings.js';
-import type { AppAction, AppState } from './app-state.js';
-import type { HostActions } from './host-actions.js';
+import type { AppSettings } from '@/app/composition/AppSettings.js';
+import type { AppAction, AppState } from '@/app/composition/app-state.js';
+import type { SecurityPort } from '@/features/security/model/index.js';
+import type { HostActions } from '@/app/composition/host-actions.js';
 
 /**
  * 设置弹窗要的那一整包入参。
@@ -43,6 +44,7 @@ export function settingsPanelPropsOf(
     readonly actions?: HostActions | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
     readonly memory?: MemoryPort | undefined;
+    readonly security?: SecurityPort | undefined;
   },
 ): ComponentProps<typeof AppSettings> {
   const port = shell.diagnostics;
@@ -104,5 +106,8 @@ export function settingsPanelPropsOf(
           onRevealDiagnosticsExport: port.revealDiagnosticsExport,
         }),
     ...(shell.memory === undefined ? {} : { memory: shell.memory }),
+    ...(shell.security === undefined
+      ? {}
+      : { security: shell.security, sandboxMode: state.sandboxMode }),
   };
 }

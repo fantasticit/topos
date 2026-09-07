@@ -33,6 +33,7 @@ import {
   workTitleOf,
 } from '@/features/conversation/model/transcript/transcript-work.js';
 import { toolDetailKindOf } from '@/shared/lib/process-names.js';
+import { toolOutcomeFields } from '@/features/conversation/model/transcript/transcript-tool-outcome.js';
 
 /**
  * 一帧的去重键。**格式只此一处**：两边各拼一次，改一个字符就会让去重悄悄失效，
@@ -123,6 +124,7 @@ function requestRowOf(frame: RequestFrame): GuiRow {
     return {
       ...base,
       requestType: 'permission',
+      approvalCandidates: request.candidates?.map(({ id, scope }) => ({ id, scope })),
       ...(request.callId === undefined ? {} : { callId: request.callId }),
       ...(request.toolName === undefined ? {} : { toolName: request.toolName }),
       violationKind: request.violation.kind,
@@ -483,7 +485,7 @@ function upsertTool(
      * 它同时是「派出专家那张卡该不该让位」的判据（`transcript-groups.ts` 的
      * `dispatchToolIds`）：没派成的那一次没有子代理行接手，工具行是它唯一的痕迹。
      */
-    ...(event.status === 'error' ? { status: 'failed' } : {}),
+    ...toolOutcomeFields(event),
     ...(pending && bytes > 0 ? { argBytes: bytes } : {}),
     detailKind: toolDetailKindOf(event.name),
     ...(typeof event.name === 'string' ? { name: event.name } : {}),
@@ -598,12 +600,15 @@ export function projectRequestRow(
   // 答案值随状态一起投进行里：卡片要显示"用户选了什么"，而它只拿得到这一行。
   const outcome = requestOutcomeOf(ctx.outcomes[row.id]);
   const answer = outcome?.value;
+  const approvalScope =
+    row.approvalCandidates?.find((candidate) => candidate.id === outcome?.candidateId)?.scope ??
+    outcome?.approvalScope;
   return {
     ...row,
     frozen: true,
     ...(status === undefined ? {} : { status }),
     ...(answer === undefined ? {} : { answerValue: answer }),
-    ...(outcome?.approvalScope === undefined ? {} : { approvalScope: outcome.approvalScope }),
+    ...(approvalScope === undefined ? {} : { approvalScope }),
   };
 }
 

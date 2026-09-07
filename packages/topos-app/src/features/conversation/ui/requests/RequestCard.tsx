@@ -37,6 +37,14 @@ export function RequestCard(props: { row: GuiRow }) {
       data-request={props.row.id}
       data-request-type={type}
       data-tone={requestToneOf(status, pending)}
+      data-approval-scope={
+        type === 'permission' ? (props.row.approvalScope ?? 'unknown') : undefined
+      }
+      data-approval-stage={
+        type === 'permission' && (status === 'answered' || status === 'rejected')
+          ? 'submitted'
+          : undefined
+      }
       {...(props.row.callId === undefined ? {} : { 'data-request-for': props.row.callId })}
       {...(status === undefined ? {} : { 'data-request-status': status })}
       {...(choices.length === 0 ? {} : { 'data-request-choices': choices.join(',') })}
@@ -63,7 +71,7 @@ function RequestHead(props: {
   type: string;
   status: string | undefined;
   pending: boolean;
-  approvalScope: 'workspace' | undefined;
+  approvalScope: GuiRow['approvalScope'];
 }) {
   const pending = props.pending;
   return (
@@ -75,6 +83,11 @@ function RequestHead(props: {
         {headTitle(props.type, pending, props.status, props.approvalScope)}
       </span>
       {pending ? <span className={styles.headHint}>在下方输入区作答</span> : null}
+      {!pending &&
+      props.type === 'permission' &&
+      (props.status === 'answered' || props.status === 'rejected') ? (
+        <span className={styles.headHint}>已提交选择；实际裁决与执行结果见工具记录。</span>
+      ) : null}
     </div>
   );
 }
@@ -97,17 +110,17 @@ function headTitle(
   type: string,
   pending: boolean,
   status: string | undefined,
-  approvalScope: 'workspace' | undefined,
+  approvalScope: GuiRow['approvalScope'],
 ): string {
   if (type === 'permission') {
     if (pending) {
       return '待批准';
     }
     if (status === 'answered') {
-      return approvalScope === 'workspace' ? '已在此工作区允许' : '已允许';
+      return permissionConclusion('允许', approvalScope);
     }
     if (status === 'rejected') {
-      return '已拒绝';
+      return permissionConclusion('拒绝', approvalScope);
     }
     if (status === 'cancelled') {
       return '已取消';
@@ -121,6 +134,16 @@ function headTitle(
     return pending ? '待回答' : '提问';
   }
   return pending ? '待处理' : '请求';
+}
+
+function permissionConclusion(action: string, scope: GuiRow['approvalScope']): string {
+  if (scope === 'workspace') {
+    return `已选择：工作区始终${action}`;
+  }
+  if (scope === 'session') {
+    return `已选择：本次任务${action}`;
+  }
+  return scope === 'call' ? `已选择：${action}本次` : `已选择${action}（范围未记录）`;
 }
 
 function RequestBody(props: { row: GuiRow }) {

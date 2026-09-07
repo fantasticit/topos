@@ -178,9 +178,9 @@ export interface ComposerPayload {
  * `danger-full-access` 此前不在这里，于是运行时早就认得的那一档在桌面端**一次都
  * 选不到**——菜单里没有、类型里没有、连 `buildPayload` 都会把它打回只读。
  *
- * 它进了词汇表不代表它变普通了：它**不是缺省**（`initialState` 仍是
- * `workspace-write`），菜单里选中要再点一次确认（见 `ComposerPermission`），
- * 而且每一次运行宿主都会在帧流里留一条告警（`RUN_UNCONFINED`）。
+ * 它进了词汇表不代表它绕过审批：当前产品缺省是 `danger-full-access`，
+ * 标准审批模式仍会在首次执行未命中规则的精确 Shell 命令前询问，
+ * 且每一次运行宿主都会在帧流里留一条告警（`RUN_UNCONFINED`）。
  */
 export const SANDBOX_CHOICES = ['read-only', 'workspace-write', 'danger-full-access'] as const;
 export type SandboxChoice = (typeof SANDBOX_CHOICES)[number];

@@ -183,6 +183,20 @@ export interface KernelPluginRemoval extends KernelPluginRevocation {
   readonly removed: true;
 }
 
+async function notePluginTrust(
+  host: ToposHost,
+  actionSummary: string,
+  id: string,
+  detail: Readonly<Record<string, unknown>>,
+): Promise<void> {
+  await host.security.noteGovernance({
+    type: 'plugin.trust.changed',
+    resourceKind: 'kernel-plugin',
+    actionSummary,
+    targetSummary: JSON.stringify({ id, ...detail }),
+  });
+}
+
 /** 撤掉运行时贡献与授信，并从受管插件目录物理移除整个包。 */
 export async function removeKernelPlugin(
   host: ToposHost,
@@ -216,6 +230,10 @@ export async function removeKernelPlugin(
   if (operationError !== undefined) {
     throw operationError;
   }
+  await notePluginTrust(host, '移除内核插件', id, {
+    removed: true,
+    wasLoaded: dropped.wasLoaded,
+  });
   return {
     id,
     removed: true,
@@ -275,6 +293,7 @@ export async function revokeKernelPlugin(
   const dropped = await revokeKernelPluginContributions(host, id, () =>
     revokeKernelPluginTrust({ layout: host.process.layout, pluginId: id }),
   );
+  await notePluginTrust(host, '停用内核插件', id, { wasLoaded: dropped.wasLoaded });
   return {
     id,
     wasLoaded: dropped.wasLoaded,
@@ -331,8 +350,14 @@ export async function approveKernelPlugin(
     const outcomes = await reloadKernelPlugins(host);
     const mine = outcomes.find((one) => one.id === id);
     if (mine === undefined || !mine.loaded) {
+      await notePluginTrust(host, '批准内核插件', id, {
+        digest,
+        loaded: false,
+        reason: mine?.reason ?? '本轮装配未加载该插件。',
+      });
       return { id, loaded: false, reason: mine?.reason ?? '本轮装配未加载该插件。' };
     }
+    await notePluginTrust(host, '批准内核插件', id, { digest, loaded: true });
     return { id, loaded: true };
   } finally {
     /*

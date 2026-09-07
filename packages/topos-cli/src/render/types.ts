@@ -62,7 +62,8 @@ export type NoteLevel = (typeof NOTE_LEVELS)[number];
  * 有人按了某个键——而那正是四态设计要防的事。
  */
 export const APPROVAL_CHOICES = ['allow', 'reject', 'cancel'] as const;
-export type ApprovalChoice = (typeof APPROVAL_CHOICES)[number];
+export type ApprovalChoice =
+  (typeof APPROVAL_CHOICES)[number] | 'allow-session' | 'allow-workspace' | 'deny-workspace';
 
 /**
  * 一次应答的最终结局。**`unavailable` 与 `rejected` 必须各占一格。**
@@ -84,6 +85,10 @@ export type PromptOutcome = (typeof PROMPT_OUTCOMES)[number];
  * `other` 兜住本端不认识的类别（次版本增补），降级呈现而不是丢掉整次审批。
  */
 export const BOUNDARY_KINDS = [
+  'command-exact',
+  'path-changed',
+  'tool-side-effect',
+  'tool-unknown-side-effect',
   'path-outside',
   'network-egress',
   'delete-bulk',
@@ -111,10 +116,25 @@ export interface BoundaryView {
 }
 
 export interface ApprovalPromptView {
+  readonly command?: string | undefined;
   readonly kind: 'approval';
   readonly boundary: BoundaryView;
   readonly toolName: string | undefined;
   readonly callId: string | undefined;
+  readonly approvalMode?: 'standard' | 'strict' | 'autonomous' | undefined;
+  readonly approvalModeSource?: 'user-default' | 'workspace-override' | undefined;
+  readonly target?: string | undefined;
+  readonly candidates?: readonly ApprovalCandidateView[] | undefined;
+}
+
+export interface ApprovalCandidateView {
+  readonly target?: string | undefined;
+  readonly scope?: 'call' | 'session' | 'workspace' | undefined;
+  readonly id: string;
+  readonly key: string;
+  readonly label: string;
+  readonly decision: 'allowed-once' | 'rejected';
+  readonly choice: ApprovalChoice;
 }
 
 export interface InputChoiceView {
@@ -147,7 +167,11 @@ export interface PromptView {
 
 /** 用户按出来的答案。呈现层的产物，协议映射在 `src/view/requests.ts`。 */
 export type PromptAnswer =
-  | { readonly kind: 'approval'; readonly choice: ApprovalChoice }
+  | {
+      readonly kind: 'approval';
+      readonly choice: ApprovalChoice;
+      readonly candidateId?: string | undefined;
+    }
   | {
       readonly kind: 'input';
       readonly outcome: 'answered' | 'cancelled';

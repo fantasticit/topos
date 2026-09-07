@@ -233,6 +233,7 @@ export type LiveAction =
       readonly choiceIds?: readonly string[];
       /** MCP 服务的持续授权范围。 */
       readonly approvalScope?: 'workspace';
+      readonly candidateId?: string;
     }
   | {
       readonly type: 'local-user';
@@ -375,7 +376,8 @@ function outcomeEntryOf(action: Extract<LiveAction, { type: 'answered' }>): Requ
     action.value === undefined &&
     action.choiceId === undefined &&
     action.choiceIds === undefined &&
-    action.approvalScope === undefined
+    action.approvalScope === undefined &&
+    action.candidateId === undefined
   ) {
     return status;
   }
@@ -385,6 +387,7 @@ function outcomeEntryOf(action: Extract<LiveAction, { type: 'answered' }>): Requ
     ...(action.choiceId === undefined ? {} : { choiceId: action.choiceId }),
     ...(action.choiceIds === undefined ? {} : { choiceIds: action.choiceIds }),
     ...(action.approvalScope === undefined ? {} : { approvalScope: action.approvalScope }),
+    ...(action.candidateId === undefined ? {} : { candidateId: action.candidateId }),
   };
 }
 

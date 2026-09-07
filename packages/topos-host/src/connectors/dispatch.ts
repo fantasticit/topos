@@ -118,6 +118,14 @@ function permissionText(request: Extract<AgentRequest, { type: 'permission' }>):
   switch (violation.kind) {
     case 'path.outside':
       return `${violation.access === 'write' ? '写入' : '读取'}工作区外路径：${violation.path}`;
+    case 'path.changed':
+      return `访问目标已变更：${violation.approvedPath} → ${violation.currentPath}`;
+    case 'command.exact':
+      return `执行命令（${violation.shell}，目录 ${violation.cwd}）：\n${violation.command}`;
+    case 'tool.side-effect':
+      return `调用具有副作用的工具：${violation.tool}`;
+    case 'tool.unknown-side-effect':
+      return `调用未声明安全范围的工具：${violation.tool}`;
     case 'network.egress':
       return `访问网络地址：${violation.host}${violation.port === undefined ? '' : `:${String(violation.port)}`}`;
     case 'delete.bulk':

@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -117,6 +117,17 @@ describe('store/local/event-store 序号与读取', () => {
 
     expect(appended).toEqual({ from: 3, to: 3 });
     expect((await collect(reopened.read('s1'))).map((r) => r.value.text)).toEqual(['a', 'b', 'c']);
+  });
+
+  it.skipIf(process.platform === 'win32')('事件分片以私有目录和 0600 文件创建', async () => {
+    const store = createLocalEventStore<Note>({ root });
+
+    await store.append('s1', [note('含原始审批入参')]);
+
+    expect(((await stat(path.join(root, 's1'))).mode & 0o777).toString(8)).toBe('700');
+    expect(
+      ((await stat(path.join(root, 's1', 'events-00000.jsonl'))).mode & 0o777).toString(8),
+    ).toBe('600');
   });
 
   it('并发 append 不会抢到同一段序号', async () => {

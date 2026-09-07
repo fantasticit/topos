@@ -8,6 +8,10 @@ inclusion: always
 
 ## 执行顺序
 
+0. 涉及界面的修改先执行 `ux-design-workflow.md`：产出 UX 初稿图片，在对应 change 的
+   design/spec 中记录交互与行为验收，并在 tasks 中记录就绪状态，再开始下面的界面 TDD。
+   关键交互未决时先确认；不以实现截图冒充初稿。
+
 1. Red：先写失败的测试
    - 功能开发：根据需求写测试用例，描述期望行为
    - Bugfix：先写能复现 bug 的测试用例

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-03 审批规则初稿</title>
+  </head>
+  <body>
+    <main class="board">
+      <div class="kicker">TOPOS / UX-03 / v0.1 · 补录初稿 · 2026-09-05</div>
+      <h1>长期规则：可检查，也可收回</h1>
+      <p class="subtitle">静态设计稿 · 待评审 · 主视图与独立确认状态并列展示，不表示同时执行</p>
+      <div class="split">
+        <section class="dialog">
+          <div class="row between">
+            <h2>安全中心</h2>
+            <span>×</span>
+          </div>
+          <div class="tabs">
+            <span class="tab">概览</span><span class="tab active">审批规则</span
+            ><span class="tab">审计日志</span><span class="tab">高级设置</span>
+          </div>
+          <div class="row between">
+            <span class="meta">当前：Topos · 标准 · 用户默认</span
+            ><span class="button">新建规则</span>
+          </div>
+          <div class="filters">
+            <div class="filter">
+              <div class="label">结论</div>
+              <span class="button">全部⌄</span>
+            </div>
+            <div class="filter">
+              <div class="label">作用域</div>
+              <span class="button">全部⌄</span>
+            </div>
+            <div class="filter">
+              <div class="label">资源</div>
+              <span class="button">全部⌄</span>
+            </div>
+            <div class="filter">
+              <div class="label">状态</div>
+              <span class="button">已启用⌄</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row between">
+              <div class="row">
+                <span class="tag deny">拒绝</span><span class="tag">用户级</span
+                ><span class="tag">文件写入</span>
+              </div>
+              <span class="switch on">已启用</span>
+            </div>
+            <h3 style="margin-top: 16px" class="path">D:\Shared\reports\private.md</h3>
+            <p>仅此文件 · 用户级拒绝优先于任何工作区允许</p>
+            <p class="meta">
+              来源：安全中心手动创建<br />创建：09-01 10:00 · 最后命中：09-05 14:32<br />命中 6 次 ·
+              后台任务：生效
+            </p>
+            <div class="buttons">
+              <span class="button">复制为工作区规则</span><span class="button danger">撤销</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row between">
+              <div class="row">
+                <span class="tag allow">允许</span><span class="tag">当前工作区</span
+                ><span class="tag">文件写入</span>
+              </div>
+              <span class="switch on">已启用</span>
+            </div>
+            <h3 style="margin-top: 16px" class="path">D:\Shared\reports</h3>
+            <p>此目录及其子目录 · 不覆盖上方单文件拒绝</p>
+            <p class="meta">
+              来源：审批弹窗 · 当前工作区始终允许<br />创建：09-01 10:12 · 最后命中：09-05 14:20<br />命中
+              24 次 · 后台任务：生效
+            </p>
+            <div class="buttons">
+              <span class="button">提升为用户级规则</span><span class="button danger">撤销</span>
+            </div>
+          </div>
+          <div class="notice">
+            <strong>允许不覆盖拒绝</strong>
+            <p class="meta">
+              停用或撤销拒绝规则可能扩大权限，需要确认前后影响。服务配置摘要变化后，旧授权标记为不匹配。
+            </p>
+          </div>
+        </section>
+        <aside>
+          <div class="dialog">
+            <span class="step">UX-03A / 提升确认</span>
+            <h2 style="margin: 12px 0">扩大到所有工作区？</h2>
+            <p>正在提升一条文件写入允许规则。</p>
+            <div class="facts">
+              <div>
+                <span class="label">变更前</span>
+                <p>仅 Topos 工作区可写入</p>
+              </div>
+              <div>
+                <span class="label">变更后</span>
+                <p>当前用户的所有工作区均可写入，包括后台任务。</p>
+              </div>
+            </div>
+            <div class="code">D:\Shared\reports<br />此目录及其子目录 · 写入</div>
+            <p class="meta">拒绝规则和强制保护不受影响。</p>
+            <div class="buttons">
+              <span class="button focused">取消</span><span class="button danger">确认提升</span>
+            </div>
+          </div>
+          <div class="card" style="margin-top: 20px">
+            <span class="step">UX-03B / 规则编辑</span>
+            <h3 style="margin-top: 12px">结构化范围，不输入命令正则</h3>
+            <p>
+              文件：真实路径与读写类型<br />Shell：精确命令及工作目录<br />网络：协议、主机、端口<br />外部服务：单工具／整项服务
+            </p>
+            <p class="meta">
+              新建全局允许、扩大范围、停用拒绝均复用前后范围确认。保存中不提前显示已生效；失败保留编辑内容。
+            </p>
+          </div>
+        </aside>
+      </div>
+      <p class="footer">
+        UX-03 ·
+        没有符合条件的规则时显示空态与清除筛选入口；过滤条件、滚动位置在详情返回后保留。所有示例为虚构数据。
+      </p>
+    </main>
+  </body>
+</html>

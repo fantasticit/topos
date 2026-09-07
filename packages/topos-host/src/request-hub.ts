@@ -18,6 +18,7 @@ export type RequestAnswer =
   | {
       readonly type: 'permission';
       readonly decision: ApprovalDecision;
+      readonly candidateId?: string;
       readonly approvalScope?: 'workspace';
     }
   | {
@@ -135,6 +136,7 @@ function resolvedOf(id: string, payload: RequestAnswer): unknown {
       type: 'permission',
       decision: payload.decision,
       approvalId: id,
+      ...(payload.candidateId === undefined ? {} : { candidateId: payload.candidateId }),
       ...(payload.approvalScope === undefined ? {} : { approvalScope: payload.approvalScope }),
     };
   }

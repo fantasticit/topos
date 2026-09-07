@@ -39,6 +39,7 @@ import {
   type ToolInputSchema,
   type ToolResult,
 } from './types.js';
+import { searchSecurity } from './security.js';
 
 /** POSIX 的约定：0 有命中，1 没命中，≥2 才是出错。**1 不是错误。** */
 const NO_MATCH_EXIT_CODE = 1;
@@ -298,6 +299,7 @@ function createSearchTool(
     description,
     inputSchema: schema,
     name,
+    security: searchSecurity(),
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const given = stringField(input, 'pattern');
       if (given === undefined || given === '') {

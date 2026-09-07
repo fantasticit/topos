@@ -54,7 +54,7 @@ import { createRunBudget, createSubprocessBudget } from './budget.js';
 import { failWorkspace, HostError } from './errors.js';
 import { listModelsFor, selectModelFor, transportPartsFor, upsertModelFor } from './model-doc.js';
 import type { LegacyHostModelProfile } from './model-doc.js';
-import { defaultDriver } from './run-driver.js';
+import { defaultDriver, withSandboxAudit } from './run-driver.js';
 import {
   cancelQueuedInput,
   drainAfterRun,
@@ -89,6 +89,7 @@ import {
   createMcpWorkspaceApprovalPool,
   type McpWorkspaceApprovalPool,
 } from './mcp-workspace-approval.js';
+import { createHostSecurity, type HostSecurity } from './host-security.js';
 
 /*
  * `HostOptions` 搬到了 `host-options.ts`（本文件已到有效行上限）。**从这里转出一次**：
@@ -142,6 +143,8 @@ export class ToposHost {
   /** 跨运行共享，使新一轮能取消上一轮仍在执行的记忆候选整理。 */
   readonly memoryProposalExecutions = this.pools.memoryProposals;
   readonly mcpWorkspaceApprovals: McpWorkspaceApprovalPool;
+  /** 用户与工作区共用的审批策略、长期规则和中央安全审计。 */
+  readonly security: HostSecurity;
 
   /**
    * 用户往 `<home>/desktop/themes` 里手动放了新主题就当场播出去。
@@ -191,13 +194,14 @@ export class ToposHost {
   constructor(options: HostOptions) {
     this.userId = options.userId ?? DEFAULT_USER_ID;
     this.process = createHostProcessContext(options);
+    this.security = createHostSecurity(this.process, this.userId);
     this.mcpWorkspaceApprovals = createMcpWorkspaceApprovalPool(this.process.docs);
     this.runBudget = createRunBudget(options.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS);
     this.subprocessBudget = createSubprocessBudget(
       options.maxSubprocesses ?? DEFAULT_MAX_SUBPROCESSES,
     );
     this.pid = options.pid ?? process.pid;
-    this.driver = options.driver ?? defaultDriver;
+    this.driver = withSandboxAudit(options.driver ?? defaultDriver);
     this.transport = options.transport;
     this.env = options.env ?? process.env;
     this.pluginTrust = options.pluginTrust;

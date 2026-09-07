@@ -201,7 +201,7 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 先落地的 `assigneeRef` 保留 23，`expert` 顺延到 24——版本号是单调计数器。
     // 全包只此一处写死这个数字——两处写死就会有人只改一处，然后把另一处调松。
     // 「外部输入持久回执」——`UserMessageEvent.inputId`，推到 25。
-    expect(PROTOCOL_MINOR_VERSION).toBe(26);
+    expect(PROTOCOL_MINOR_VERSION).toBe(29);
     // v1.26：输入请求携带外部服务配置入口。
     // 主版本一个字不许动：加字段、加事件类型都属"多了些什么"，动主版本等于让所有老端当场被拒。
     expect(PROTOCOL_MAJOR_VERSION).toBe(1);

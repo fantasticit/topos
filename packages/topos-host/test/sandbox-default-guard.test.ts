@@ -1,18 +1,8 @@
 /**
- * **客户端没说沙箱档时，宿主兜的是 `workspace-write`——不是最宽的那一档。**
+ * **客户端没说沙箱档时，宿主保持产品缺省的 `danger-full-access`。**
  *
- * 这条规矩写在 `control.ts` 的 `sandboxOf` 上：「不受限执行必须是调用方打出来的字，
- * 不是我们送的」。但它**此前一条用例都没有**——把那句 `?? 'workspace-write'` 改成
- * `?? 'danger-full-access'`，host 全量 577 条一条不红。
- *
- * 补这条的直接原因：桌面端的缺省已经改成完全访问（`app-state.ts`）。放宽那一处是
- * 一次显式的产品决定，而这一处**不是同一件事**：
- *
- *  - 界面那个缺省是**用户的选择**，它会作为参数显式发出来；
- *  - 这里兜的是**根本没发这个参数**的调用方——脚本、旧版页面、别的集成。
- *
- * 两者混为一谈的后果是：任何一个不吭声的客户端自动拿到全盘写权限，而没有任何一处
- * 会说这件事发生过。缺省放宽之后，这道兜底就是最后一个还在坚持这条界线的地方。
+ * 审批策略已经从沙箱中独立出来：标准模式会在完全访问下对 Shell 精确命令首次询问，
+ * 因而旧客户端未携带该字段时也必须与桌面和 CLI 使用同一缺省，不能静默落到另一档。
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -71,8 +61,8 @@ async function sandboxSeenBy(params: Record<string, unknown>): Promise<string | 
 }
 
 describe('没给沙箱档时的兜底', () => {
-  it('不给 sandboxMode 时兜 workspace-write，不是完全访问', async () => {
-    expect(await sandboxSeenBy({})).toBe('workspace-write');
+  it('不给 sandboxMode 时保持完全访问缺省', async () => {
+    expect(await sandboxSeenBy({})).toBe('danger-full-access');
   });
 
   /** 给了就用给的那一档——兜底不许盖掉调用方打出来的字。 */

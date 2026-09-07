@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-02 安全中心概览初稿</title>
+  </head>
+  <body>
+    <main class="board">
+      <div class="kicker">TOPOS / UX-02 / v0.1 · 补录初稿 · 2026-09-05</div>
+      <h1>安全中心：模式、边界与最近决策</h1>
+      <p class="subtitle">静态设计稿 · 待评审 · 设置窗口保持稳定宽度，四个页签共用同一内容区域</p>
+      <div class="window">
+        <aside class="sidebar">
+          <strong>设置</strong>
+          <div class="nav">外观</div>
+          <div class="nav">快捷键</div>
+          <div class="nav">资料</div>
+          <div class="nav">使用概览</div>
+          <div class="nav">模型</div>
+          <div class="nav">记忆</div>
+          <div class="nav">诊断</div>
+          <div class="group">数据与安全</div>
+          <div class="nav selected">安全中心</div>
+        </aside>
+        <section class="content">
+          <div class="row between">
+            <h2>安全中心</h2>
+            <span>×</span>
+          </div>
+          <p class="meta">当前工作区：Topos　·　本机安全治理</p>
+          <div class="tabs">
+            <span class="tab active">概览</span><span class="tab">审批规则</span
+            ><span class="tab">审计日志</span><span class="tab">高级设置</span>
+          </div>
+          <div class="card">
+            <div class="row between">
+              <h3>当前审批模式</h3>
+              <span class="tag">生效来源：用户默认</span>
+            </div>
+            <div class="grid">
+              <div class="card">
+                <strong>标准 · 当前</strong>
+                <p class="meta">敏感、越界操作需审批；未命中规则的精确 Shell 首次询问。</p>
+              </div>
+              <div class="card">
+                <strong>严格</strong>
+                <p class="meta">有副作用调用需审批；允许规则或任务预批准可免询问。</p>
+              </div>
+              <div class="card">
+                <strong>自主</strong>
+                <p class="meta">自动批准可放行操作并审计；拒绝规则与强制保护仍生效。</p>
+              </div>
+            </div>
+            <div class="row between" style="margin-top: 20px">
+              <span>工作区覆盖：未设置，跟随用户默认</span
+              ><span class="button">设置工作区模式⌄</span>
+            </div>
+            <div class="row between" style="margin-top: 12px">
+              <span class="meta">用户默认：标准 · 影响未覆盖的工作区</span
+              ><span class="button">编辑用户默认⌄</span>
+            </div>
+          </div>
+          <div class="notice">
+            <strong>风险提示 · 当前沙箱为完全访问</strong>
+            <p>操作系统沙箱不限制文件访问。审批策略仍独立生效，不代表所有操作均已获准。</p>
+          </div>
+          <div class="grid">
+            <div class="card">
+              <span class="label">有效允许规则</span>
+              <div class="number">12</div>
+              <small>用户 3 · 工作区 9</small>
+            </div>
+            <div class="card">
+              <span class="label">有效拒绝规则</span>
+              <div class="number">3</div>
+              <small>任意范围拒绝优先</small>
+            </div>
+            <div class="card">
+              <span class="label">后台任务</span
+              ><strong style="display: block; margin: 12px 0">继承长期规则</strong
+              ><small>无通道且无授权依据时拒绝</small>
+            </div>
+          </div>
+          <div class="card" style="margin-top: 16px">
+            <div class="row between">
+              <div>
+                <h3>外部服务与内核插件</h3>
+                <p class="meta">2 项服务授权 · 1 项内核插件信任 · 示意计数</p>
+              </div>
+              <span class="button">打开插件配置 →</span>
+            </div>
+            <p class="meta">工具调用授权与代码信任是独立机制；此处不重复配置表单。</p>
+          </div>
+          <div class="card">
+            <div class="row between">
+              <h3>最近阻止事件</h3>
+              <span class="button">查看审计日志 →</span>
+            </div>
+            <div class="row between">
+              <span>写入受保护文件</span><span class="tag deny">已阻止 · 强制保护</span>
+            </div>
+            <p class="meta">14:32　·　任务：整理资料　·　未执行</p>
+          </div>
+        </section>
+      </div>
+      <p class="footer">
+        UX-02 ·
+        模式与来源始终一起显示；切换到自主等扩大权限的操作须展示前后影响。数字为设计示意，并非真实统计。
+      </p>
+    </main>
+  </body>
+</html>

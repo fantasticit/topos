@@ -60,6 +60,7 @@ import { handleTeam } from './team-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import { handleMemory, MEMORY_METHODS } from './memory-rpc.js';
 import { handleMcp, MCP_METHODS } from './mcp-rpc.js';
+import { handleSecurity, recordLegacyMcpAuthorization, SECURITY_METHODS } from './security-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
 
@@ -319,6 +320,7 @@ const METHODS: Record<string, MethodHandler> = {
   // MCP 配置与 CLI 共读用户级 config.json；列表和回执始终经过秘密脱敏。
   ...bindMethods(MCP_METHODS, handleMcp),
   ...bindMethods(CONNECTOR_METHODS, handleConnector),
+  ...bindMethods(SECURITY_METHODS, handleSecurity),
   /*
    * 可观测性四件套（`topos-observability` §8）。
    *
@@ -507,6 +509,7 @@ async function answerFrom(
   }
   if (pending.request.type === 'permission') {
     const decision = decisionOf(params);
+    const candidateId = optionalString(params, 'candidateId');
     const approvalScope = approvalScopeOf(params);
     if (approvalScope === 'workspace') {
       if (decision !== 'allowed-once' || !isMcpPermission(pending.request)) {
@@ -521,11 +524,13 @@ async function answerFrom(
           '无法保存此工作区的 MCP 授权；请重新发起工具调用后再试。',
         );
       }
+      await recordLegacyMcpAuthorization(host, sessionId, pending.request.violation);
     }
     return {
       ok: host.answerRequest(sessionId, id, {
         type: 'permission',
         decision,
+        ...(candidateId === undefined ? {} : { candidateId }),
         ...(approvalScope === undefined ? {} : { approvalScope }),
       }),
     };
@@ -568,6 +573,7 @@ function validateAnswerFields(params: Record<string, unknown>): void {
     return;
   }
   decisionOf(params);
+  optionalString(params, 'candidateId');
   approvalScopeOf(params);
 }
 
@@ -604,12 +610,12 @@ function assertSeqUntouched(host: ToposHost, before: Map<string, number>): void 
 /**
  * 这一次用哪一档沙箱。
  *
- * **缺省是 `workspace-write`，不是词汇表的第一项、更不是最宽的那一项**：不受限
- * 执行必须是调用方打出来的字，不是我们送的（与命令行 `TOPOS_SANDBOX_MODE` 的
- * 缺省同一条理由）。词汇表本身在 `types.ts`，这里只做校验。
+ * **缺省保持 `danger-full-access`**，与桌面端和 CLI 的产品默认一致。审批策略独立于
+ * 沙箱：标准模式下，未命中规则的 Shell 精确命令仍会在首次执行前询问。
+ * 词汇表本身在 `types.ts`，这里只做校验。
  */
 function sandboxOf(params: Record<string, unknown>): SandboxOption {
-  const value = optionalString(params, 'sandboxMode') ?? 'workspace-write';
+  const value = optionalString(params, 'sandboxMode') ?? 'danger-full-access';
   if (!(SANDBOX_OPTIONS as readonly string[]).includes(value)) {
     throw new HostError(
       'INVALID_PARAMS',

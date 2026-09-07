@@ -57,6 +57,7 @@ const STOPPED: StepResult = { owesTools: false, halted: true };
  */
 function resultEventOf(outcome: ToolCallOutcome): SessionEvent {
   const { code, locator, bytes, attachments } = outcome.result;
+  const approvalId = outcome.approval?.approvalId;
   return {
     type: 'tool.result',
     callId: outcome.callId,
@@ -67,6 +68,7 @@ function resultEventOf(outcome: ToolCallOutcome): SessionEvent {
     ...(locator === undefined ? {} : { locator }),
     ...(bytes === undefined ? {} : { bytes }),
     ...(attachments === undefined ? {} : { attachments }),
+    ...(approvalId === undefined ? {} : { approvalId }),
   };
 }
 

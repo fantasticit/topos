@@ -12,9 +12,13 @@
  */
 export const BOUNDARY_VIOLATION_KINDS = [
   'path.outside',
+  'path.changed',
+  'command.exact',
   'network.egress',
   'delete.bulk',
   'host.tool',
+  'tool.side-effect',
+  'tool.unknown-side-effect',
   'quota',
 ] as const;
 export type BoundaryViolationKind = (typeof BOUNDARY_VIOLATION_KINDS)[number];
@@ -61,6 +65,23 @@ export interface PathOutsideViolation extends ViolationSourceFields {
   readonly access: AccessMode;
 }
 
+/** 审批后、执行前同一路径解析到了不同的真实位置。 */
+export interface PathChangedViolation extends ViolationSourceFields {
+  readonly kind: 'path.changed';
+  readonly approvedPath: string;
+  readonly currentPath: string;
+  readonly access: AccessMode;
+}
+
+/** 完全访问下首次执行的一条精确命令。 */
+export interface ExactCommandViolation extends ViolationSourceFields {
+  readonly kind: 'command.exact';
+  readonly shell: 'bash' | 'powershell';
+  readonly command: string;
+  readonly cwd: string;
+  readonly sandboxMode: 'read-only' | 'workspace-write' | 'danger-full-access';
+}
+
 /** 出网。`host` 不做解析，原样呈现给用户判断。 */
 export interface NetworkEgressViolation extends ViolationSourceFields {
   readonly kind: 'network.egress';
@@ -80,10 +101,27 @@ export interface DeleteBulkViolation extends ViolationSourceFields {
 /** 调用宿主提供的工具（可产生工作区之外的副作用）。 */
 export interface HostToolViolation extends ViolationSourceFields {
   readonly kind: 'host.tool';
+  readonly provider?: string;
+  readonly service?: string;
   readonly tool: string;
+  readonly configDigest?: string;
   readonly scope?: string;
   /** 可向用户展示的脱敏访问地址；不得包含凭据、查询参数或片段。 */
   readonly address?: string;
+}
+
+/** 工具没有安全声明；严格模式不能把未知副作用当成纯读取。 */
+export interface UnknownToolSideEffectViolation extends ViolationSourceFields {
+  readonly kind: 'tool.unknown-side-effect';
+  readonly tool: string;
+  readonly inputHash: string;
+}
+
+/** 已声明的工具副作用；严格模式下即使未越过沙箱边界也需要审批。 */
+export interface ToolSideEffectViolation extends ViolationSourceFields {
+  readonly kind: 'tool.side-effect';
+  readonly tool: string;
+  readonly effect: 'write' | 'process' | 'external' | 'destructive';
 }
 
 /** 触及预算上限，需要用户决定是否放行。 */
@@ -106,10 +144,58 @@ export function isKernelEnforced(violation: ViolationSourceFields): boolean {
 
 export type BoundaryViolation =
   | PathOutsideViolation
+  | PathChangedViolation
+  | ExactCommandViolation
   | NetworkEgressViolation
   | DeleteBulkViolation
   | HostToolViolation
+  | ToolSideEffectViolation
+  | UnknownToolSideEffectViolation
   | QuotaViolation;
+
+/** 宿主规范化并冻结后生成的规则匹配目标。 */
+export type ApprovalMatcher =
+  | { readonly kind: 'path'; readonly root: string; readonly access: AccessMode }
+  | {
+      readonly kind: 'command';
+      readonly shell: 'bash' | 'powershell';
+      readonly cwd: string;
+      readonly sandboxMode: 'read-only' | 'workspace-write' | 'danger-full-access';
+      readonly commandHash: string;
+    }
+  | {
+      readonly kind: 'command-pattern';
+      readonly shell: 'bash' | 'powershell';
+      readonly cwd: string;
+      readonly sandboxMode: 'read-only' | 'workspace-write' | 'danger-full-access';
+      /** 模式只匹配单个简单命令，复合调用的每项都须获准。 */
+      readonly patterns: readonly string[];
+    }
+  | {
+      readonly kind: 'network';
+      readonly protocol: string;
+      readonly host: string;
+      readonly port: number;
+    }
+  | {
+      readonly kind: 'external-tool';
+      readonly provider: string;
+      readonly service?: string;
+      readonly tool?: string;
+      readonly configDigest: string;
+    }
+  | { readonly kind: 'bulk-delete'; readonly root: string; readonly maxCount: number }
+  | { readonly kind: 'quota'; readonly resource: QuotaResource; readonly max: number }
+  | { readonly kind: 'exact-call'; readonly toolId: string; readonly inputHash: string };
+
+export interface ApprovalCandidate {
+  /** 不透明编号；应答端只能回传这一格，不能自造更宽的匹配器。 */
+  readonly id: string;
+  readonly action: 'allow' | 'deny';
+  readonly scope: 'call' | 'session' | 'workspace';
+  /** 宿主冻结的实际授权范围；客户端只能选择，不能自行扩大。 */
+  readonly matcher?: ApprovalMatcher;
+}
 
 /**
  * 审批四态。
@@ -132,11 +218,19 @@ export function hasApprovalChannel(decision: ApprovalDecision): boolean {
 }
 
 export interface PermissionRequest {
+  /** 宿主从冻结入参提取的完整命令，敏感原因可以同时仍是路径或批量删除。 */
+  readonly command?: string;
   readonly type: 'permission';
   readonly violation: BoundaryViolation;
   /** 触发审批的工具调用，便于界面把审批挂在对应的调用卡片上。 */
   readonly callId?: string;
   readonly toolName?: string;
+  /** 宿主生成的最小权限候选；客户端只能选择，不能扩写。 */
+  readonly candidates?: readonly ApprovalCandidate[];
+  readonly approvalMode?: 'standard' | 'strict' | 'autonomous';
+  readonly approvalModeSource?: 'user-default' | 'workspace-override';
+  readonly effect?: 'read' | 'write' | 'process' | 'external' | 'destructive' | 'unknown';
+  readonly target?: ApprovalMatcher;
 }
 
 export interface InputChoice {
@@ -226,6 +320,8 @@ export interface PermissionReply {
   readonly type: 'permission';
   readonly decision: ApprovalDecision;
   readonly reason?: string;
+  /** 对应 `PermissionRequest.candidates` 中的一项。 */
+  readonly candidateId?: string;
   /** 缺省只放行当前调用；工作区授权由宿主持久化并负责失效。 */
   readonly approvalScope?: 'workspace';
 }

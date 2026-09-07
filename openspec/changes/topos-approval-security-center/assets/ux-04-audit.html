@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-04 审计日志初稿</title>
+  </head>
+  <body>
+    <main class="board">
+      <div class="kicker">TOPOS / UX-04 / v0.1 · 补录初稿 · 2026-09-05</div>
+      <h1>从一条决策，追溯到一次执行</h1>
+      <p class="subtitle">
+        静态设计稿 · 待评审 · 明确区分审批结论与执行结果；完整原始入参默认不展示
+      </p>
+      <div class="split">
+        <section class="dialog">
+          <div class="row between">
+            <h2>安全中心</h2>
+            <span>×</span>
+          </div>
+          <div class="tabs">
+            <span class="tab">概览</span><span class="tab">审批规则</span
+            ><span class="tab active">审计日志</span><span class="tab">高级设置</span>
+          </div>
+          <div class="filters">
+            <div class="filter">
+              <div class="label">时间范围</div>
+              <span class="button">2026-09-05　⌄</span>
+            </div>
+            <div class="filter">
+              <div class="label">工作区</div>
+              <span class="button">Topos　⌄</span>
+            </div>
+            <div class="filter">
+              <div class="label">任务</div>
+              <span class="button">全部任务　⌄</span>
+            </div>
+            <div class="filter">
+              <div class="label">工具</div>
+              <span class="button">全部工具　⌄</span>
+            </div>
+            <div class="filter">
+              <div class="label">资源类别</div>
+              <span class="button">全部　⌄</span>
+            </div>
+            <div class="filter">
+              <div class="label">审批结论</div>
+              <span class="button">全部　⌄</span>
+            </div>
+            <div class="filter">
+              <div class="label">裁决来源</div>
+              <span class="button">全部　⌄</span>
+            </div>
+          </div>
+          <div class="row between">
+            <span class="meta">共 126 条 · 每页 50 条 · 示意数据</span
+            ><span class="button">应用筛选</span>
+          </div>
+          <table class="audit">
+            <thead>
+              <tr>
+                <th>时间 / 动作与目标</th>
+                <th>审批结论</th>
+                <th>执行结果</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="chosen">
+                <td>
+                  14:32:18<br /><strong>写入文件</strong>
+                  <div class="path">D:\Shared\reports\private.md</div>
+                </td>
+                <td><span class="tag deny">已拒绝</span><br /><small>拒绝规则</small></td>
+                <td>未执行</td>
+              </tr>
+              <tr>
+                <td>
+                  14:30:02<br /><strong>执行精确命令</strong>
+                  <div class="path">pnpm --filter @topos/app test</div>
+                </td>
+                <td><span class="tag allow">已批准</span><br /><small>人工裁决</small></td>
+                <td>成功<br /><small>退出码 0</small></td>
+              </tr>
+              <tr>
+                <td>
+                  14:24:40<br /><strong>调用外部工具</strong>
+                  <div class="path">文档服务 / read_document</div>
+                </td>
+                <td><span class="tag allow">已批准</span><br /><small>允许规则</small></td>
+                <td>失败<br /><small>连接超时</small></td>
+              </tr>
+              <tr>
+                <td>
+                  14:21:09<br /><strong>写入文件</strong>
+                  <div class="path">D:\Shared\reports\summary.md</div>
+                </td>
+                <td><span class="tag allow">已批准</span><br /><small>自主模式</small></td>
+                <td>结果未知<br /><small>审计收尾失败</small></td>
+              </tr>
+              <tr>
+                <td>
+                  14:12:30<br /><strong>访问网络来源</strong>
+                  <div class="path">http://127.0.0.1:8080</div>
+                </td>
+                <td><span class="tag deny">无应答通道</span></td>
+                <td>未执行</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="row between" style="margin-top: 24px">
+            <span class="button disabled">上一页</span><span>第 1 页 / 共 3 页</span
+            ><span class="button">下一页</span>
+          </div>
+          <div class="notice">
+            <strong>已批准不等于执行成功</strong>
+            <p class="meta">
+              执行结果尚不可得或审计收尾失败时，不显示成功。导出与清理入口位于高级设置。
+            </p>
+          </div>
+        </section>
+        <aside class="dialog">
+          <div class="row between">
+            <h2>审计详情</h2>
+            <span>×</span>
+          </div>
+          <p class="meta">UX-04A · 右侧抽屉示意</p>
+          <div class="row"><span class="tag deny">已拒绝</span><span class="tag">未执行</span></div>
+          <div class="facts">
+            <div>
+              <span class="label">审计编号</span>
+              <div class="path">audit-20260905-014</div>
+            </div>
+            <div>
+              <span class="label">任务 → 调用 → 工具</span>
+              <p>整理资料 → call-014 → 文件写入</p>
+            </div>
+            <div>
+              <span class="label">完整实际目标</span>
+              <div class="path">D:\Shared\reports\private.md</div>
+            </div>
+          </div>
+          <h3>规则匹配过程</h3>
+          <ol class="chain">
+            <li><b>1 · 冻结调用</b>使用审批时的入参快照</li>
+            <li><b>2 · 强制保护</b>未命中</li>
+            <li><b>3 · 拒绝规则</b>命中用户级单文件拒绝</li>
+            <li><b>4 · 后续策略</b>不再以允许规则或模式放行</li>
+            <li><b>5 · 执行收尾</b>未执行 · 已记录拒绝</li>
+          </ol>
+          <span class="button">从此记录创建工作区规则</span>
+          <div class="line"></div>
+          <span class="button">展开完整原始入参⌄</span>
+          <p class="meta">可能包含敏感内容，显式展开后才展示。切换记录时重新折叠。</p>
+          <p class="meta">展开区内 JSON 单独横向滚动；路径与标识可换行，抽屉本身不横向溢出。</p>
+        </aside>
+      </div>
+      <p class="footer">
+        UX-04 · Esc
+        关闭详情并归还焦点至原记录，保留筛选和页码；查询失败展示原因与重试入口，不显示为“零条”。
+      </p>
+    </main>
+  </body>
+</html>

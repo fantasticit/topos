@@ -1,3 +1,4 @@
+import { APPROVAL_TEST_TARGETS } from './approval-test-targets.mjs';
 import { WIKI_TEST_TARGETS } from './affected-test-targets-wiki.mjs';
 import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
 import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
@@ -14,6 +15,13 @@ import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-
  */
 
 export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
+  // 安全中心的公开接口与设置组合端口到达工作台，保持与主干相同的完整回归口径。
+  'packages/topos-app/src/app/composition/use-settings-ports.ts',
+  'packages/topos-app/src/features/security/index.ts',
+  'packages/topos-app/src/features/security/data/index.ts',
+  'packages/topos-app/src/features/security/data/security-port.ts',
+  'packages/topos-app/src/features/security/model/index.ts',
+  'packages/topos-app/src/features/security/model/security-port.ts',
   ...APP_MODULE_FULL_COVERAGE,
   'packages/topos-app/vitest.config.ts',
   /*
@@ -107,11 +115,12 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  * 会红——这比再加一条容易被忘记同步的守卫用例可靠。
  */
 export const TARGETED_TEST_ENTRIES = [
+  ...APPROVAL_TEST_TARGETS,
   ...APP_MODULE_TARGETS,
   ...WIKI_TEST_TARGETS,
   ['tools/app-module-test-targets.mjs', ['affected-tests.test.ts']],
+
   ['tools/browser-test-plan.mjs', ['affected-tests.test.ts']],
-  ['tools/affected-test-targets.mjs', ['affected-tests.test.ts']],
   [
     'packages/topos-app/src/features/capabilities/ui/capability-pane.module.css',
     ['test/integration/capability-scroll.browser.test.ts'],
@@ -128,8 +137,14 @@ export const TARGETED_TEST_ENTRIES = [
     'packages/topos-app/test/capability-scroll.html',
     ['test/integration/capability-scroll.browser.test.ts'],
   ],
+
+  // 命令通配：纯匹配、真实策略入口与协议兼容均有独立行为回归。
+
+  // 审批修正：覆盖真实应答组件、治理交互及控制面参数传递。
+
   ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
+  ['tools/affected-test-targets.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],
   ['tools/affected-tests.mjs', ['affected-tests.test.ts']],
   ['tools/native-windows-test-plan.mjs', ['affected-tests.test.ts']],
@@ -172,6 +187,7 @@ export const TARGETED_TEST_ENTRIES = [
       'test/integration/app.live.test.tsx',
       'test/integration/run-ledger-wire.test.ts',
       'test/platform/host/session-queue-scope.test.tsx',
+      'test/integration/approval-history.test.ts',
     ],
   ],
   /*

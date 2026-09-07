@@ -118,6 +118,7 @@ interface Options {
   readonly choice?: 'allow' | 'reject' | 'cancel';
   /** 不注入边界表时留空——那正是缺省形态（core 的 design D7）。 */
   readonly guarded?: boolean;
+  readonly interactive?: boolean;
 }
 
 /** 跑一次真运行：模型第一轮调 `Read` 去够工作区之外，第二轮说句话收工。 */
@@ -130,14 +131,15 @@ async function runOnce(env: Env, options: Options = {}): Promise<Outcome> {
     now: () => FIXED_TS,
     ...(options.guarded === false ? {} : { boundary: outsideWorkspaceGuard(filesRoot(env)) }),
   });
+  const interactive = options.interactive ?? true;
   const code = await runCli(
     ['run', `读一下 ${OUTSIDE}`, '--session', SESSION_ID, '--max-turns', '4'],
     { out: () => undefined, err: () => undefined },
     {
       env,
       now: () => FIXED_TS,
-      isTty: true,
-      mount: autoAnswer(options.choice ?? 'reject', prompts),
+      isTty: interactive,
+      ...(interactive ? { mount: autoAnswer(options.choice ?? 'reject', prompts) } : {}),
       connect: capturing(connector, frames),
     },
   );
@@ -175,6 +177,14 @@ describe('注入边界表之后，审批真的发生在真运行里', () => {
 
     expect(outcome.prompts).toEqual([]);
     expect(outcome.frames.some((frame) => frame.kind === 'request')).toBe(false);
+  });
+
+  it('非交互运行没有规则时按无应答通道直接拒绝，不生成无人能回答的请求', async () => {
+    const temp = home();
+    const outcome = await runOnce(temp.env(), { interactive: false });
+
+    expect(outcome.frames.some((frame) => frame.kind === 'request')).toBe(false);
+    expect(finishedEvent(outcome.frames)).toMatchObject({ status: 'rejected', name: 'Read' });
   });
 });
 

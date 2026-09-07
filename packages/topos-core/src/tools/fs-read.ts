@@ -38,6 +38,7 @@ import {
   type ToolInputSchema,
   type ToolResult,
 } from './types.js';
+import { fileSecurity } from './security.js';
 
 /** 读不出来时最多列几个同根文件。列全等于把一个上百会话的目录整个倒进上下文。 */
 const LISTING_LIMIT = 40;
@@ -148,6 +149,9 @@ export function createReadTool(options: ReadToolOptions = {}): Tool {
       'scope=runtime 则只读地读运行时自己记下的东西（会话日志等），那片目录写不得。',
     inputSchema: SCHEMA,
     name: 'Read',
+    security: fileSecurity('read', 'read', (requested, context) =>
+      guardReadablePath(readableRoots, requested, context.resolver),
+    ),
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const scope = runtimeScopeField(input);
       if (scope === null) {

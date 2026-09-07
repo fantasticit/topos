@@ -88,6 +88,7 @@
 - 测行为不测表现层：禁止断言文案 / CSS 颜色（`topos/no-presentation-assertion` 机检）
 - 测试 import 用 `@/` 别名，禁止相对路径
 - TDD：Red → Green → Refactor → **Wire**，**Wire 未完成不算完成**（真出现过：`orphanJobsOf` 有实现、有用例、有导出，全仓零调用者）
+- **涉及界面的修改必须先出 UX 初稿图片，写入对应 change 的 design/spec，再进入界面实现**；PR 内嵌关键图并链接 spec，存量补录不得冒充事前设计（细则见 `rules/ux-design-workflow.md`）。
 - **变异检验是标准动作**：改坏一处实现 → 跑用例 → 记录红了几条 → 逐字节还原。杀不死要如实说，且正确反应是**把断言挪到有区分力的那一层**，不是放宽它
 - **固定墙钟 sleep 不算等待**：测试里 `setTimeout` 只许当轮询 tick 或刻意制造交错，不许「睡 N 毫秒然后直接断言」
 - 每项新增功能或 bug 修复必须新建独占 worktree；默认基于最新中心仓 `main`，明确依赖未合并分支时可基于该依赖分支；任务、worktree、分支、PR 一一对应，同一任务续作复用自己的 worktree
@@ -114,6 +115,7 @@
 | `rules/llm-as-dev.md`         | LLM 编码护栏（先想后写、简单优先、外科手术式、长任务拆代理） |
 | `rules/llm-as-judge.md`       | 方案 / 设计 / PR 评审方法论                                  |
 | `rules/frontend-theming.md`   | 前端主题适配（亮/暗）、颜色 token 集中                       |
+| `rules/ux-design-workflow.md` | 界面实现前的 UX 初稿、spec 归档、PR 展示与对照验收           |
 | `rules/user-facing-copy.md`   | 面向用户的措辞：术语表、禁用词、错误消息三段式               |
 
 **`rules/` 是唯一真相来源，不要创建或依赖其他地方的副本。**
