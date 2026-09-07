@@ -85,7 +85,7 @@ interface Harness {
   readonly work: WorkStore;
   /** 这一次装配里用户被问到的那些。**空表就是一次都没打扰过他**。 */
   readonly asked: readonly InputRequest[];
-  readonly settleAll: () => void;
+  readonly settleAll: () => Promise<void>;
 }
 
 /**
@@ -136,10 +136,11 @@ async function makeStart(options: {
     start: start as Tool,
     work,
     asked,
-    settleAll: () => {
+    settleAll: async () => {
       for (const stop of stoppers.splice(0)) {
         stop();
       }
+      await registry.waitFor();
     },
   };
 }
@@ -160,7 +161,7 @@ describe('派子代理之前的那一次确认', () => {
     const harness = await makeStart({ ask: AGREE });
 
     const result = await run(harness.start, { expert: 'scout', task: '把 A 模块读一遍' });
-    harness.settleAll();
+    await harness.settleAll();
 
     expect(result.ok).toBe(true);
     const items = await harness.work.load();
@@ -179,7 +180,7 @@ describe('派子代理之前的那一次确认', () => {
     const task = '把 A 模块从入口到落盘读一遍，只回一句结论';
 
     await run(harness.start, { expert: 'scout', task });
-    harness.settleAll();
+    await harness.settleAll();
 
     const [request] = harness.asked;
     expect(request?.prompt).toContain('scout');
@@ -274,7 +275,7 @@ describe('派子代理之前的那一次确认', () => {
     const harness = await makeStart({ ask: async () => ({ outcome: 'unavailable' }) });
 
     const result = await run(harness.start, { expert: 'scout', task: '把 A 模块读一遍' });
-    harness.settleAll();
+    await harness.settleAll();
 
     expect(result.ok).toBe(true);
     expect(
@@ -287,7 +288,7 @@ describe('派子代理之前的那一次确认', () => {
     const harness = await makeStart({});
 
     const result = await run(harness.start, { expert: 'scout', task: '把 A 模块读一遍' });
-    harness.settleAll();
+    await harness.settleAll();
 
     expect(result.ok).toBe(true);
     expect(harness.asked).toEqual([]);
@@ -360,7 +361,7 @@ describe('派子代理之前的那一次确认', () => {
     const harness = await makeStart({ ask: AGREE });
 
     await run(harness.start, { expert: 'scout', task: '把 A 模块读一遍' });
-    harness.settleAll();
+    await harness.settleAll();
 
     expect(harness.asked[0]?.choices?.[0]?.id).toBe(SUBAGENT_DISPATCH_CHOICES.no);
   });
@@ -383,7 +384,7 @@ describe('派子代理之前的那一次确认', () => {
     const harness = await makeStart({ ask: AGREE });
 
     await run(harness.start, { expert: 'scout', task: '把 A 模块读一遍' });
-    harness.settleAll();
+    await harness.settleAll();
 
     expect(harness.asked[0]?.allowCustom).toBe(undefined);
     // 前提：这道题真的有选项。没有选项时上面那条在"自由文本题"上也恒真。
@@ -405,7 +406,7 @@ describe('派子代理之前的那一次确认', () => {
     const harness = await makeStart({ ask: AGREE, resolveExpert: REAL_RESOLVER });
 
     await run(harness.start, { expert: 'scout', task: '把 A 模块读一遍' });
-    harness.settleAll();
+    await harness.settleAll();
 
     const prompt = harness.asked[0]?.prompt ?? '';
     expect(prompt).toContain(SCOUT_DESCRIPTION);
@@ -421,7 +422,7 @@ describe('派子代理之前的那一次确认', () => {
     const harness = await makeStart({ ask: AGREE });
 
     await run(harness.start, { expert: 'scout', task: '把 A 模块读一遍' });
-    harness.settleAll();
+    await harness.settleAll();
 
     expect(harness.asked[0]?.prompt ?? '').not.toContain('undefined');
   });

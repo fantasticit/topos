@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { mkdir, mkdtemp, rename, rm, symlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rename, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { openSessionContext } from '@topos/core';
@@ -17,7 +17,9 @@ function barrier() {
 it.each(['workspace', 'session'] as const)(
   '%s 发布时路径变化不能扩大已审计的授权',
   async (scope) => {
-    const testRoot = await mkdtemp(path.join(tmpdir(), 'topos-approval-publication-'));
+    const testRoot = await realpath(
+      await mkdtemp(path.join(tmpdir(), 'topos-approval-publication-')),
+    );
     try {
       await withHost(async (host) => {
         await openWorkspace(host, 'workspace-a');

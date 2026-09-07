@@ -138,7 +138,7 @@ describe('退位窗口', () => {
     expect(new Set(seqs).size).toBe(seqs.length);
   });
 
-  it('超时之后不许 `force` 接管——`force` 就是重号', async () => {
+  it('显式接管后顺序追加会刷新已观察到的末序号', async () => {
     const home = await tempHome();
     dirs.push(home);
     const streams = path.join(home, 'streams');
@@ -151,43 +151,18 @@ describe('退位窗口', () => {
     await daemon(older, olderStore, [{ by: 'older', n: 1 }]);
     expect(await newerStore.lastSeq(SESSION)).toBe(1);
 
-    /*
-     * `session.takeover` 那条路走的就是 `force`，而它**是用户显式点出来的一次决定**
-     * （"我知道另一边是我自己"）。退位超时是机器自己的处境，把它接到同一条路上，
-     * 得到的就是下面这三行：两边各自往下算，盘上出现重号。
-     *
-     * 所以 §2 定的是**超时之后拒绝接管并把情况告诉用户**。这条用例把 `force` 的后果
-     * 摆出来，是为了让那条裁决有据可依——它不是保守，它是唯一不产生重号的选择。
-     */
+    // 显式接管不是跨进程写锁；这里只验证顺序追加会刷新各实例的末序号。
     await newer.takeoverSession(SESSION);
     await olderStore.append(SESSION, [{ by: 'older', n: 2 }]);
     await newerStore.append(SESSION, [{ by: 'newer', n: 2 }]);
 
     const seqs = await seqsOnDisk(streams);
-    expect(seqs.length).toBeGreaterThan(new Set(seqs).size);
+    expect(seqs).toEqual([1, 2, 3]);
   });
 });
 
-/**
- * **这条用例记的是一个还没堵上的口子，不是一条已经成立的保证。**
- *
- * 上面那条用例证明的是：**只要新服务在取到锁之前一个字节都不碰那条流**，退位就不产生
- * 重号。而 design §2.2 ④ 的原话是"新 daemon 在拿到锁之前一个字节都不**写**"——
- * 只管住了写。
- *
- * 下面这条把差额摆出来：`createLocalEventStore` 的流状态是**首次触碰时加载一次、
- * 之后一直缓存**（`entries` 那张 Map，`state: loadStream(...)`）。于是新服务在取锁之前
- * **读**一次（会话列表、历史回放这两条路今天都不取锁），它手里那个 `lastSeq` 就在旧服务
- * 把在途的写完之后过期了——取锁之后它第一次 append 照样写在别人已经用掉的号上。
- *
- * **锁挡得住并发的写者，挡不住一份提前加载好的状态。**
- *
- * 堵它要动的地方都不在 §2 的范围里（core 的事件存储，或宿主给会话开事件存储的那一处），
- * 因此这里先把它钉成一条会说话的用例：**它有一天会红，而那一天正是有人把它修好了。**
- * 修好之后把断言改成"无重号"，并把这段注释删掉。
- */
-describe('已知口子：取锁之前读过一次，取锁之后仍然重号', () => {
-  it('新服务提前读一次 `lastSeq`，接管后第一次 append 就撞号', async () => {
+describe('取锁前的读取不会留下过期末序号', () => {
+  it('新服务提前读过 `lastSeq`，接管后仍接续旧服务的最终序号', async () => {
     const home = await tempHome();
     dirs.push(home);
     const streams = path.join(home, 'streams');
@@ -206,6 +181,6 @@ describe('已知口子：取锁之前读过一次，取锁之后仍然重号', (
     expect(await daemon(newer, newerStore, [{ by: 'newer', n: 3 }])).toBe('appended');
 
     const seqs = await seqsOnDisk(streams);
-    expect(seqs).toEqual([1, 2, 2]);
+    expect(seqs).toEqual([1, 2, 3]);
   });
 });

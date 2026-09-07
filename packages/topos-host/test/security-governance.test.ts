@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { realpath } from 'node:fs/promises';
 
 import { describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +12,7 @@ const USER_DENY: ApprovalRule = {
   id: 'deny-secrets',
   effect: 'deny',
   scope: 'user',
-  matcher: { kind: 'path', root: 'C:\\vault', access: 'read' },
+  matcher: { kind: 'path', root: path.resolve('/vault'), access: 'read' },
   enabled: true,
   createdAt: '2026-09-04T00:00:00.000Z',
 };
@@ -181,7 +182,12 @@ describe('中央安全治理存储', () => {
 
   it('持久规则在保存前重新解析并规范化路径范围', async () => {
     await withHost(async (host, home) => {
-      const target = path.join(path.dirname(home), 'approval-target', '..', 'approval-target');
+      const target = path.join(
+        await realpath(path.dirname(home)),
+        'approval-target',
+        '..',
+        'approval-target',
+      );
       await host.security.saveRule({
         ...USER_DENY,
         id: 'normalized-path',

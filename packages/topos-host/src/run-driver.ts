@@ -646,9 +646,7 @@ const startRun: RunDriver = async (host, submit) => {
      * **把原因原样传下去**。`run.abort()` 不带原因的话，用户按停、会话归档、宿主收场
      * 在中止信号上完全同形，而界面对中止是静默的——后两种在屏幕上就成了"莫名结束"。
      */
-    host.sessions.bindAbort(submit.sessionId, (reason) => {
-      run.abort(reason);
-    });
+    host.sessions.bindAbort(submit.sessionId, (reason) => run.abort(reason));
     const transport = transportFor(host, parts);
     const journal = host.journalOf(submit.sessionId, runId);
     /*
