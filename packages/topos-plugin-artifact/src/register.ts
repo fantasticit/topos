@@ -55,11 +55,33 @@ function messageOf(error: unknown): string {
  * **也不写"重试"**：界面上没有"重试收录"这个动作，收录发生在每一轮末尾。指向一个
  * 不存在的入口比不给下一步更糟。
  */
-function skippedMessageOf(dirname: string, skipped: { files: number; limit: number }): string {
+export function skippedMessageOf(
+  dirname: string,
+  skipped: { files: number; limit: number },
+): string {
   return (
     `工作区的 ${dirname} 目录中有 ${String(skipped.files)} 份文件，` +
     `超过单轮收录上限 ${String(skipped.limit)} 份，本轮未收录任何产物。` +
     `请将不作为产物的内容（例如解压出的整包、依赖目录）移出该目录，下一轮将照常收录。`
+  );
+}
+
+/**
+ * 扫不动那一档对用户说的话。
+ *
+ * 与跳过那条同一套措辞纪律（`rules/user-facing-copy.md`）：界面正式名称是「产物」，
+ * 且必须说得出下一步。**原始错误排在人话后面**——它长这样：
+ * `EACCES: permission denied, scandir '…'`。把它摆在"为什么"那一格上就是规则明令
+ * 禁止的"拿异常串当解释"；但它是用户去查磁盘与权限时唯一的线索，不能丢。
+ *
+ * 两条消息都**导出**，是为了让用例守得住这个结构（三段在不在、原始错误排第几），
+ * 而不是去钉某一个词——钉词的用例只会让下一次改文案连带改用例。
+ */
+export function collectFailedMessageOf(dirname: string, error: unknown): string {
+  return (
+    `扫描工作区的 ${dirname} 目录时出错，本轮没有收录任何产物。` +
+    `请确认该目录存在且可读（例如磁盘空间与访问权限），下一轮会再扫一次。` +
+    `原始错误：${messageOf(error)}`
   );
 }
 
@@ -189,16 +211,7 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
         type: 'notice',
         level: 'warn',
         code: ARTIFACT_COLLECT_FAILED_CODE,
-        /*
-         * 与上面那条同一套措辞纪律（`rules/user-facing-copy.md`）：界面正式名称是
-         * 「产物」，且必须说得出下一步。**原始错误排在人话后面**：那一段是
-         * `EACCES: permission denied, scandir '…'`，把它摆在"为什么"的位置上就是规则
-         * 明令禁止的"拿异常串当解释"；但它是用户去查磁盘与权限时唯一的线索，不能丢。
-         */
-        message:
-          `扫描工作区的 ${dirname} 目录时出错，本轮没有收录任何产物。` +
-          `请确认该目录存在且可读（例如磁盘空间与访问权限），下一轮会再扫一次。` +
-          `原始错误：${messageOf(error)}`,
+        message: collectFailedMessageOf(dirname, error),
       });
     }
   });

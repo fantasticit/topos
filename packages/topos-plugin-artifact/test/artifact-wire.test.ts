@@ -11,6 +11,7 @@ import type { AgentEvent } from '@core/protocol/events';
 import { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME, OUTPUT_COLLECT_LIMIT } from '@/artifact';
 import { ARTIFACT_TOOL_NAMES } from '@/tools';
 import { ARTIFACT_COLLECT_SKIPPED_CODE, artifactLibraryFor } from '@/runtime';
+import { collectFailedMessageOf, skippedMessageOf } from '@/register';
 
 import { wiring } from './support/wiring';
 
@@ -52,6 +53,9 @@ function floodOutputDir(current: AgentFixture, count: number): string {
  * `topos-host/src/run-driver.ts` 每收到一次提交就 `openSessionContext(...)`、跑完
  * `dispose()`。用例里若复用同一个会话对象，按对象身份记的抑制会显得有效，而在真实
  * 宿主里一条都拦不住。
+ *
+ * **这里不 `dispose()`**：要复现的是"每轮换一个对象"，而释放语义会连带收走这条会话
+ * 上挂着的东西，把用例变成在测另一件事。夹具收尾时整个临时区一起删。
  */
 function nextRun(current: AgentFixture, sessionId: string, runId: string): RunContext {
   return beginRun(openSessionContext(current.workspace, { sessionId }), { runId });
@@ -291,6 +295,33 @@ describe('约定输出目录的收录接在轮次终止上', () => {
     expect(
       (await artifactLibraryFor(fixture.workspace).search()).map((e) => e.artifact.name),
     ).toEqual(['a.txt']);
+  });
+});
+
+/**
+ * **两条通知的结构，不是它们的措辞。**
+ *
+ * `rules/user-facing-copy.md` 要求错误消息三段齐，且"为什么"那一格不许是异常串。钉
+ * 文案字面的用例守不住这件事（改一个词就红，而结构错了照样绿），所以判据落在位置上：
+ * 原始错误必须排在"下一步"之后，且两条都用界面正式名称。
+ */
+describe('挡下与扫不动这两条通知的结构', () => {
+  it('原始错误排在下一步之后，不占"为什么"那一格', () => {
+    const message = collectFailedMessageOf('out', new Error('EACCES: permission denied'));
+
+    expect(message.indexOf('下一轮会再扫一次')).toBeLessThan(message.indexOf('EACCES'));
+  });
+
+  it('两条通知都说得出下一步，且都不把内部说法抛给用户', () => {
+    const skipped = skippedMessageOf('out', { files: 12843, limit: OUTPUT_COLLECT_LIMIT });
+    const failed = collectFailedMessageOf('out', new Error('boom'));
+
+    for (const message of [skipped, failed]) {
+      // 第三段：一个此刻真能做的动作。
+      expect(/移出该目录|请确认该目录/u.test(message)).toBe(true);
+      // 术语表：这件东西在界面上叫「产物」。
+      expect(message).not.toContain('交付物');
+    }
   });
 });
 
