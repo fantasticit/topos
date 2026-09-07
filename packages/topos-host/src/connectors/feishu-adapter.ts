@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { ConnectorAdapter, ConnectorDefinition, Credential } from '@topos/plugin-connectors';
+import { authorizeFeishu } from './feishu-auth.js';
 import { feishuMessageOf } from './feishu-message.js';
 import { feishuQueue, type ChannelDocuments } from './feishu-queue.js';
 import { createFeishuTransport, type FeishuTransport } from './feishu-transport.js';
@@ -9,16 +10,13 @@ export const FEISHU_CHANNEL_DEFINITION: ConnectorDefinition = {
   id: 'feishu',
   name: '飞书集成',
   description: '通过飞书机器人向助理发送任务，在私聊或提及机器人的群会话中接收回复。',
-  auth: 'credentials',
+  auth: 'qr',
   setup: {
     title: '接入飞书机器人',
     instructions:
-      '创建企业自建应用并启用机器人，订阅接收消息事件，选择长连接接收方式并发布应用。允许成员请填写 Open ID；群会话还需填写群 ID。',
-    credentialFields: [
-      { key: 'appId', label: 'App ID', secret: false, required: true },
-      { key: 'appSecret', label: 'App Secret', secret: true, required: true },
-    ],
-    senderMode: 'allowlist',
+      '使用飞书扫描二维码，在手机端创建并确认机器人。绑定后，扫码账号可向此助理发送任务并接收回复。',
+    credentialFields: [],
+    senderMode: 'authenticated-account',
   },
   capabilities: { receiveTasks: true, reply: true, sendProactive: 'supported', groups: true },
 };
@@ -27,6 +25,7 @@ export function createFeishuAdapter(
   docs: ChannelDocuments,
   userId: string,
   factory: (credential: Credential) => FeishuTransport = createFeishuTransport,
+  fetcher: typeof fetch = fetch,
 ): ConnectorAdapter {
   const channels = new Map<
     string,
@@ -55,25 +54,7 @@ export function createFeishuAdapter(
   return {
     definition: FEISHU_CHANNEL_DEFINITION,
     textLimit: 4000,
-    authorize: async (id, credential, signal) => {
-      const transport = factory(credential);
-      try {
-        const account = await transport.identity(signal);
-        return {
-          state: {
-            id,
-            provider: 'feishu',
-            status: 'confirmed',
-            account,
-            expiresAt: Date.now() + 300_000,
-          },
-          poll: async () => ({ status: 'confirmed', credential, account }),
-          close: () => transport.close(),
-        };
-      } finally {
-        transport.close();
-      }
-    },
+    authorize: (id, _credential, signal) => authorizeFeishu(fetcher, id, signal),
     receive: async (credential, cursor, signal) => {
       signal.throwIfAborted();
       const channel = channelOf(credential);

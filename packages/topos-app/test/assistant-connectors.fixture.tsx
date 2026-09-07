@@ -28,23 +28,42 @@ const profile = {
 };
 const port: ConnectorPort = {
   load: async () => ({
-    catalog: [
-      {
-        id: 'feishu',
-        name: '飞书集成',
-        description: '通过飞书机器人向助理发送任务，并接收执行结果。',
-        auth: 'credentials',
-        capabilities: { receiveTasks: true, reply: true, sendProactive: 'supported', groups: true },
+    catalog: ['weixin', 'feishu'].map((id) => ({
+      id,
+      name: id === 'weixin' ? '微信助理' : '飞书集成',
+      description:
+        id === 'weixin'
+          ? '通过微信直接向助理发送任务，执行结果回复到微信聊天窗口。'
+          : '接入飞书机器人，在私聊中向助理发送任务并接收执行结果。',
+      auth: 'qr' as const,
+      capabilities: {
+        receiveTasks: true,
+        reply: true,
+        sendProactive: 'supported' as const,
+        groups: true,
       },
-    ],
+    })),
     connections: [],
     bindings: [],
     deliveries: [],
     workspaces: [{ id: 'w', name: '默认工作区' }],
   }),
-  begin: unused,
-  poll: unused,
-  cancel: unused,
+  begin: async (provider) => ({
+    id: 'fixture',
+    provider,
+    status: 'waiting',
+    qr: 'https://open.feishu.cn/',
+    expiresAt: Date.now() + 600000,
+  }),
+
+  poll: async () => ({
+    id: 'fixture',
+    provider: 'feishu',
+    status: 'waiting',
+    qr: 'https://open.feishu.cn/',
+    expiresAt: Date.now() + 600000,
+  }),
+  cancel: async () => undefined,
   configure: unused,
   update: unused,
   remove: unused,

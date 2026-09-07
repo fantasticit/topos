@@ -92,3 +92,13 @@ CLI 接入由宿主提供受控执行入口：固定提供方与经核实的命�
 尚未实现：持久空闲截断与手动重置对话、企业微信业务连接器、其他品牌的专用预设。自定义 MCP 能连接已有兼容服务，不等同于这些品牌已经完成专用认证和业务验收。受管符号命令目前由桌面宿主解析，CLI 不支持直接执行这些桌面预设。
 
 官方依据：[Canva MCP](https://www.canva.dev/docs/mcp/)、[Canva 认证说明](https://www.canva.dev/docs/mcp/troubleshooting/)、[飞书 MCP](https://github.com/larksuite/lark-openapi-mcp)、[飞书 SDK](https://github.com/larksuite/node-sdk)、[OAuth 代理](https://github.com/punkpeye/mcp-remote)。
+
+## 10. 验收修正：助理远程通道扫码绑定
+
+- 助理的远程通道改为设置弹窗里的渠道卡片。微信、飞书点击连接直接申请并展示二维码，取消、失效刷新、扫码确认、保存连接沿用统一授权状态机；不再先进入通用连接器详情页。
+- 微信保留原 iLink 扫码协议。飞书使用官方 `@larksuite/openclaw-lark-tools@1.0.47` 实际实现的机器人注册设备流程：`https://accounts.feishu.cn/oauth/v1/app/registration` 的 init/begin/poll，`archetype=PersonalAgent`、`auth_method=client_secret`、`request_user_info=open_id`。这是机器人创建/绑定，不能替换为普通网页登录或业务连接器授权。
+- 官方返回的 client_id/client_secret 仅保存到原通道秘密存储；扫码者 open_id 是允许成员，不能用机器人自己的 Open ID 替代。缺少身份、拒绝授权、过期、取消、未知错误和不支持的 Lark 租户均不启用通道。已绑定的旧飞书凭据继续供收发使用，重新绑定统一走二维码。
+- 轮询遵守服务端 interval，slow_down 后增加等待时间；兼容服务端 expires_in 与官方工具类型中的 expire_in，关闭与过期后的迟到结果不能交付凭据。二维码仅接受已核实的飞书 HTTPS 主机，秘密、device_code 不进入界面状态或日志。
+- 助理设置中可停止接收、停止回复、重新绑定或确认取消连接。保存时仍由宿主覆核助理归属、工作区及权限；业务连接器目录和业务凭据不受通道绑定影响。
+- 二维码是机器读取内容，在亮暗主题中均保持黑码白底以保证扫描对比度；其余界面继续使用主题 token。
+- 官方依据：[飞书官方扫码创建说明](https://www.feishu.cn/content/article/7613711414611463386)、官方 npm 包 `@larksuite/openclaw-lark-tools` 的 dist/utils/feishu-auth.js 与 install-prompts.js。本次没有安装或执行 OpenClaw 工具，仅核对官方协议并复用 Topos 现有长连接和持久化链路。

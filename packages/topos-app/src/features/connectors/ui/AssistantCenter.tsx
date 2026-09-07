@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Empty, Form, Input, Select, Space, Switch, Tag } from 'antd';
-import { Bot, Plus, Settings2, ArrowLeft } from 'lucide-react';
+import { Bot, Plus, Settings2 } from 'lucide-react';
 import type { AssistantListing, AssistantProfile } from '../model/assistant-types.js';
 import type { ConnectorPort } from '../model/connector-port.js';
 import { assistantChannelPort } from '../model/assistant-channel-port.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
-import { ConnectorCenter } from './ConnectorCenter.js';
+import { AssistantChannels } from './AssistantChannels.js';
 import styles from './connector-center.module.css';
 
 export function AssistantCenter({
@@ -62,20 +62,6 @@ export function AssistantCenter({
     );
     setEditing(value);
   };
-  if (channels !== undefined && scoped !== undefined) {
-    return (
-      <section className={styles.center}>
-        <Button type="text" icon={<ArrowLeft size={16} />} onClick={() => setChannels(undefined)}>
-          返回助理
-        </Button>
-        <div>
-          <h2>{channels.name} · 远程通道</h2>
-          <p>从第三方消息应用向此助理发送任务，并接收执行结果。工作区与权限由助理设置决定。</p>
-        </div>
-        <ConnectorCenter port={scoped} />
-      </section>
-    );
-  }
   return (
     <section className={styles.center}>
       <div className={styles.toolbar}>
@@ -130,6 +116,15 @@ export function AssistantCenter({
           </article>
         ))}
       </div>
+      <AppModal
+        open={channels !== undefined}
+        title={`${channels?.name ?? '助理'} · 助理设置`}
+        width={900}
+        footer={null}
+        onCancel={() => setChannels(undefined)}
+      >
+        {scoped && <AssistantChannels port={scoped} />}
+      </AppModal>
       <AppModal
         open={editing !== undefined}
         title="助理设置"

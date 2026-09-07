@@ -1,10 +1,14 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { AssistantChannels } from '@/features/connectors/ui/AssistantChannels.js';
+import { ConnectorSetup } from '@/features/connectors/ui/ConnectorSetup.js';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import { AssistantCenter } from '@/features/connectors/ui/AssistantCenter.js';
 import { ExternalConnectorCenter } from '@/features/connectors/ui/ExternalConnectorCenter.js';
 import { assistantChannelPort } from '@/features/connectors/model/assistant-channel-port.js';
 import type { ConnectorPort } from '@/features/connectors/model/connector-port.js';
 import type { AssistantProfile } from '@/features/connectors/model/assistant-types.js';
+
+afterEach(cleanup);
 
 const profile: AssistantProfile = {
   id: 'a',
@@ -114,4 +118,156 @@ it('Canva 配置走外部 MCP 管理，不请求消息通道授权', async () =>
   fireEvent.click(screen.getAllByRole('button', { name: '配置连接' })[0]!);
   fireEvent.click(await screen.findByRole('button', { name: '保存并继续检测' }));
   await waitFor(() => expect(configureManaged).toHaveBeenCalledWith('canva', {}));
+});
+
+it.each(['weixin', 'feishu'])(
+  '助理远程通道 %s 直接扫码，保存继承助理归属与权限',
+  async (provider) => {
+    const port = portOf();
+    vi.mocked(port.load).mockResolvedValue({
+      catalog: [
+        {
+          id: provider,
+          name: provider,
+          description: '远程任务',
+          auth: 'qr',
+          capabilities: {
+            receiveTasks: true,
+            reply: true,
+            sendProactive: 'supported',
+            groups: false,
+          },
+        },
+      ],
+      connections: [],
+      bindings: [],
+      deliveries: [],
+      workspaces: [{ id: 'w', name: '工作区' }],
+    });
+    vi.mocked(port.begin).mockResolvedValue({
+      id: 'qr-auth',
+      provider,
+      status: 'confirmed',
+      account: 'owner',
+      expiresAt: Date.now() + 600000,
+    });
+    vi.mocked(port.configure).mockResolvedValue({});
+    const view = render(<AssistantCenter port={port} onOpen={vi.fn()} />);
+    fireEvent.click(await screen.findByRole('button', { name: '远程通道' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^连\s*接$/ }));
+    await waitFor(() => expect(port.begin).toHaveBeenCalledWith(provider, {}, undefined));
+    expect(port.configure).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: '保存连接' }));
+    await waitFor(() =>
+      expect(port.configure).toHaveBeenCalledWith(
+        'qr-auth',
+        expect.objectContaining({
+          assistantId: 'a',
+          workspaceId: 'w',
+          sandboxMode: 'read-only',
+          allowedSenders: ['owner'],
+        }),
+        undefined,
+      ),
+    );
+    view.unmount();
+  },
+);
+
+it('扫码重绑保留群白名单，成员仍固定为确认扫码者', async () => {
+  const port = portOf();
+  const connection = {
+    id: 'c',
+    provider: 'feishu',
+    name: '飞书通道',
+    revision: 2,
+    workspaceId: 'w',
+    sandboxMode: 'read-only' as const,
+    receive: true,
+    send: true,
+    allowedSenders: ['owner'],
+    allowedGroups: ['group'],
+    health: 'ready' as const,
+  };
+  const definition = {
+    id: 'feishu',
+    name: '飞书',
+    description: '扫码',
+    auth: 'qr' as const,
+    capabilities: {
+      receiveTasks: true,
+      reply: true,
+      groups: true,
+      sendProactive: 'supported' as const,
+    },
+  };
+  vi.mocked(port.begin).mockResolvedValue({
+    id: 'auth',
+    provider: 'feishu',
+    status: 'confirmed',
+    account: 'owner',
+    expiresAt: Date.now() + 600000,
+  });
+  vi.mocked(port.configure).mockResolvedValue({});
+  render(
+    <ConnectorSetup
+      definition={definition}
+      connection={connection}
+      port={port}
+      workspaces={[{ id: 'w', name: '工作区' }]}
+      onClose={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  );
+  await screen.findByLabelText('允许的群 ID');
+  fireEvent.click(screen.getByRole('button', { name: '保存连接' }));
+  await waitFor(() =>
+    expect(port.configure).toHaveBeenCalledWith(
+      'auth',
+      expect.objectContaining({ allowedGroups: ['group'], allowedSenders: ['owner'] }),
+      2,
+    ),
+  );
+});
+it('助理通道仍可进入投递管理，恢复暂停的历史结果', async () => {
+  const port = portOf();
+  vi.mocked(port.retry).mockResolvedValue({});
+  vi.mocked(port.load).mockResolvedValue({
+    catalog: [],
+    workspaces: [{ id: 'w', name: '工作区' }],
+    bindings: [],
+    connections: [
+      {
+        id: 'c',
+        provider: 'feishu',
+        name: '飞书通道',
+        revision: 1,
+        workspaceId: 'w',
+        receive: true,
+        send: true,
+        sandboxMode: 'read-only',
+        allowedSenders: ['owner'],
+        allowedGroups: [],
+        health: 'ready',
+      },
+    ],
+    deliveries: [
+      {
+        id: 'd',
+        connectionId: 'c',
+        bindingId: 'b',
+        state: 'paused',
+        text: '结果',
+        acceptedParts: 0,
+        attempts: 0,
+        nextAttemptAt: 0,
+        createdAt: Date.now(),
+      },
+    ],
+  });
+  render(<AssistantChannels port={port} />);
+  fireEvent.click(await screen.findByRole('button', { name: '投递记录与高级设置' }));
+  fireEvent.click(await screen.findByRole('button', { name: /飞书通道/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^重\s*试$/ }));
+  await waitFor(() => expect(port.retry).toHaveBeenCalledWith('d', undefined));
 });
