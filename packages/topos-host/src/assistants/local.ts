@@ -11,7 +11,10 @@ export function localAssistantFor(
   const result = (pending.get(host) ?? Promise.resolve()).then(async () => {
     const store = assistantStore(host.process.docs, host.userId);
     const profiles = await store.list();
-    let profile = profiles.find((one) => one.id === 'local-assistant');
+    const activeId = await store.active();
+    let profile =
+      profiles.find((one) => one.id === activeId) ??
+      profiles.find((one) => one.id === 'local-assistant');
     if (profile === undefined) {
       const workspace = workspaceId ?? (await host.listWorkspaces())[0]?.id;
       if (!workspace) {

@@ -14,6 +14,8 @@ export interface SessionRecord {
    */
   readonly createdAt?: number;
   phase: SessionPhase;
+  /** 当前实际运行的输入标识，不包含仍在排队的输入。 */
+  activeInputId?: string;
   run?: HostSession['run'];
   readonly inputQueue: QueuedInput[];
   /**
@@ -72,6 +74,17 @@ const REMOVE_REASON = '该会话已被移除（归档，或后台服务停止）
 export class SessionTable {
   private readonly sessions = new Map<string, SessionRecord>();
 
+  setActiveInput(sessionId: string, inputId: string | undefined): void {
+    const session = this.sessions.get(sessionId);
+    if (session === undefined) {
+      return;
+    }
+    delete session.activeInputId;
+    if (inputId !== undefined) {
+      session.activeInputId = inputId;
+    }
+  }
+
   get(sessionId: string): SessionRecord | undefined {
     return this.sessions.get(sessionId);
   }
@@ -105,6 +118,9 @@ export class SessionTable {
   setPhase(sessionId: string, phase: SessionPhase, run?: HostSession['run']): void {
     const record = this.require(sessionId);
     record.phase = phase;
+    if (phase === 'idle' || phase === 'error') {
+      delete record.activeInputId;
+    }
     if (run !== undefined) {
       (record as { run?: HostSession['run'] }).run = run;
     } else if (phase === 'idle' || phase === 'error') {

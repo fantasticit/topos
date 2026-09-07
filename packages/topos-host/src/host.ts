@@ -1,3 +1,4 @@
+import { assistantSessionNames } from './assistants/session-names.js';
 import { stopMcpSetups } from './mcp-setup-driver.js';
 import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
 import { randomUUID } from 'node:crypto';
@@ -682,7 +683,12 @@ export class ToposHost {
      * 在界面上新建，定时任务到点时是后台服务自己开一条——少了这句话，那条任务
      * 在列表里根本不出现，要重启客户端才看得见（见 `AgentEnvelope` 的 `session` 档）。
      */
-    this.broadcast({ type: 'session', session });
+    const assistantName = (await assistantSessionNames(this)).get(id);
+    this.broadcast({
+      type: 'session',
+      session:
+        assistantName === undefined ? session : { ...session, assistantName, title: assistantName },
+    });
     this.emitStatus(id, 'idle');
     return session;
   }
@@ -924,6 +930,7 @@ export class ToposHost {
     if (input.mcpSetupComplete !== true) {
       this.emitFrame(sessionId, userTurnFrame(input.text, input.at));
     }
+    this.sessions.setActiveInput(sessionId, input.inputId);
     try {
       await this.driver(this, { ...input, sessionId });
     } catch (error: unknown) {
@@ -934,6 +941,7 @@ export class ToposHost {
        * 只写一遍。写进 `defaultDriver` 的话，换一个实现就要重做一次，而漏掉的现象
        * 是"发出去的第二句石沉大海"——没有任何一处会报错。
        */
+      this.sessions.setActiveInput(sessionId, undefined);
       drainAfterRun(this, sessionId);
       throw error;
     }

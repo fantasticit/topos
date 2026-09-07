@@ -1,3 +1,4 @@
+import { AssistantWorkbar } from './AssistantWorkbar.js';
 import { WikiRoute } from '@/features/wiki/index.js';
 import type { WikiService } from '@/features/wiki/model/index.js';
 import { ConnectorsPane } from '@/app/composition/AppPanes.js';
@@ -83,6 +84,15 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const { state, dispatch } = props;
   return (
     <>
+      {state.route === 'assistants' && (
+        <AssistantWorkbar
+          port={props.connectors}
+          state={state}
+          dispatch={dispatch}
+          models={props.models}
+          onWorkspace={props.onSelectWorkspace}
+        />
+      )}
       {state.route === 'wiki' &&
       props.capabilities.some((item) => item.id === 'wiki' && item.enabled) ? (
         <WikiRoute

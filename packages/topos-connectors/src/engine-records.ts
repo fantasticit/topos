@@ -26,6 +26,7 @@ export function bindingOf(
     connection.workspaceId,
     message.conversation,
     message.sender,
+    ...(connection.targetSessionId === undefined ? [] : [connection.targetSessionId]),
   );
   let binding = state.bindings.find((one) => one.id === id);
   if (binding === undefined) {
@@ -33,7 +34,7 @@ export function bindingOf(
       id,
       connectionId: connection.id,
       workspaceId: connection.workspaceId,
-      sessionId: connectorSessionId(id),
+      sessionId: connection.targetSessionId ?? connectorSessionId(id),
       conversation: message.conversation,
       sender: message.sender,
       group: message.group,
@@ -145,4 +146,26 @@ function validAttachments(attachments: readonly ConnectorAttachment[] | undefine
  */
 export function connectorSessionId(bindingId: string): string {
   return `connector-${bindingId}`;
+}
+
+/** 同一任务会话按入站顺序执行，停用的来源不阻塞其他可用来源。 */
+export function pendingForSession(state: ConnectorState, sessionId: string) {
+  return state.inbox.find((one) => {
+    if (one.purpose === 'answer' || !['pending', 'running'].includes(one.state)) {
+      return false;
+    }
+    const binding = state.bindings.find(
+      (candidate) => candidate.id === one.bindingId && candidate.sessionId === sessionId,
+    );
+    const connection = state.connections.find(
+      (candidate) => candidate.id === binding?.connectionId,
+    );
+    return (
+      binding !== undefined &&
+      connection !== undefined &&
+      connection.suspended !== true &&
+      connection.receive &&
+      allowedTarget(connection, binding)
+    );
+  });
 }

@@ -107,8 +107,16 @@ describe('服务配置接入真实运行队列', () => {
     await withHost(
       async (host) => {
         await prepare(host);
-        await host.submit('setup', '先做可完成的部分', 'workspace-write');
+        await host.submit(
+          'setup',
+          '先做可完成的部分',
+          'workspace-write',
+          undefined,
+          undefined,
+          'remote-setup',
+        );
         await expect.poll(() => host.requests.list('setup').length).toBe(1);
+        expect(host.sessions.require('setup').activeInputId).toBe('remote-setup');
         host.answerRequest('setup', host.requests.list('setup')[0]!.id, {
           type: 'input',
           outcome: 'answered',
@@ -116,6 +124,7 @@ describe('服务配置接入真实运行队列', () => {
         });
         await expect.poll(() => requests.length, { timeout: 15000 }).toBe(1);
         await expect.poll(() => host.sessions.require('setup').phase).toBe('idle');
+        expect(host.sessions.require('setup').activeInputId).toBeUndefined();
         await host.submit('setup', '停止这一项', 'workspace-write');
         await expect.poll(() => host.requests.list('setup').length).toBe(1);
         const id = host.requests.list('setup')[0]!.id;

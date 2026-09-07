@@ -1,7 +1,7 @@
 import type { ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { workbarThreadOf } from './app-flows.js';
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
-import { LocalAssistant } from '@/features/connectors/index.js';
+import { ChannelAssistants } from '@/features/connectors/index.js';
 import type { ConnectorPort } from '@/features/connectors/model/connector-port.js';
 import type { AppAction, AppState } from './app-state.js';
 
@@ -22,12 +22,11 @@ export function AssistantWorkbar({
     return null;
   }
   return (
-    <LocalAssistant
+    <ChannelAssistants
       port={port}
       models={models}
       entering={state.route === 'assistants'}
       sessionId={state.currentSessionId ?? ''}
-      workspaceId={state.workspaceId}
       onWorkspaces={() => dispatch({ type: 'route', route: 'workspaces' })}
       onOpen={(assistant) => {
         onWorkspace(assistant.workspaceId);
@@ -53,20 +52,27 @@ export function WorkspaceHeader(props: {
   const { state, dispatch } = props.navigation;
   return (
     <>
-      <AppWorkbar
-        route={state.route}
-        connected={props.connected}
-        {...workbarThreadOf(state.route, props.current)}
-      />
-      <AssistantWorkbar
-        port={props.port}
-        models={props.navigation.models.filter(
-          (one) => one.available !== false && one.purpose === 'chat',
-        )}
-        state={state}
-        dispatch={dispatch}
-        onWorkspace={props.onWorkspace}
-      />
+      {!(
+        state.route === 'transcript' &&
+        state.sessions.find((one) => one.sessionId === state.currentSessionId)?.assistantName
+      ) && (
+        <AppWorkbar
+          route={state.route}
+          connected={props.connected}
+          {...workbarThreadOf(state.route, props.current)}
+        />
+      )}
+      {state.route === 'transcript' && (
+        <AssistantWorkbar
+          port={props.port}
+          models={props.navigation.models.filter(
+            (one) => one.available !== false && one.purpose === 'chat',
+          )}
+          state={state}
+          dispatch={dispatch}
+          onWorkspace={props.onWorkspace}
+        />
+      )}
     </>
   );
 }

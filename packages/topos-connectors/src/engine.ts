@@ -11,6 +11,7 @@ import { checkedAdapters, retireAdapters, requireAdapter } from './adapter-lifec
 import {
   allowedTarget,
   bindingOf,
+  pendingForSession,
   deliveryOf,
   deliveryPayloadOf,
   sendableMessage,
@@ -196,20 +197,18 @@ export class ConnectorEngine {
   }
 
   private async runBinding(bindingId: string): Promise<void> {
-    if (this.busy.has(bindingId)) {
+    const sessionId = (await this.store.read()).bindings.find(
+      (one) => one.id === bindingId,
+    )?.sessionId;
+    if (sessionId === undefined || this.busy.has(sessionId)) {
       return;
     }
-    this.busy.add(bindingId);
+    this.busy.add(sessionId);
     try {
       while (!this.controller.signal.aborted) {
         const state = await this.store.read();
-        const item = state.inbox.find(
-          (one) =>
-            one.bindingId === bindingId &&
-            one.purpose !== 'answer' &&
-            ['pending', 'running'].includes(one.state),
-        );
-        const binding = state.bindings.find((one) => one.id === bindingId);
+        const item = pendingForSession(state, sessionId);
+        const binding = state.bindings.find((one) => one.id === item?.bindingId);
         const connection = state.connections.find((one) => one.id === binding?.connectionId);
         if (item === undefined || binding === undefined || connection === undefined) {
           return;
@@ -230,7 +229,7 @@ export class ConnectorEngine {
         await this.execute(connection, binding, item);
       }
     } finally {
-      this.busy.delete(bindingId);
+      this.busy.delete(sessionId);
     }
   }
 

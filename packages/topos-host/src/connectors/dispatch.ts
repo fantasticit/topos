@@ -223,8 +223,16 @@ function createQuestionForwarder(
   activeProgress: ReadonlyMap<string, ConnectorProgress>,
 ) {
   const bindings = new Map<string, Binding>();
+  const inputs = new Map<string, string>();
   const store = createConnectorStore(host.process.docs, host.userId);
   const bindingOfSession = async (sessionId: string): Promise<Binding | undefined> => {
+    if (
+      sessionId.startsWith('assistant-') &&
+      (!activeProgress.has(sessionId) ||
+        host.sessions.get(sessionId)?.activeInputId !== inputs.get(sessionId))
+    ) {
+      return undefined;
+    }
     const remembered = bindings.get(sessionId);
     if (remembered !== undefined) {
       return remembered;
@@ -261,8 +269,16 @@ function createQuestionForwarder(
   });
   return {
     forward,
-    remember: (binding: Binding): void => {
+    owns: (binding: Binding) =>
+      activeProgress.has(binding.sessionId) &&
+      bindings.get(binding.sessionId)?.id === binding.id &&
+      inputs.get(binding.sessionId) !== undefined &&
+      host.sessions.get(binding.sessionId)?.activeInputId === inputs.get(binding.sessionId),
+    remember: (binding: Binding, inputId?: string): void => {
       bindings.set(binding.sessionId, binding);
+      if (inputId !== undefined) {
+        inputs.set(binding.sessionId, inputId);
+      }
     },
   };
 }
@@ -274,7 +290,7 @@ export function createConnectorDispatch(
   const activeProgress = new Map<string, ConnectorProgress>();
   const questions = createQuestionForwarder(host, notify, activeProgress);
   const dispatch: TaskDispatch = async (connection, binding, item) => {
-    questions.remember(binding);
+    questions.remember(binding, item.id);
     const read = async () =>
       inputResult(
         (await readSessionLog(host, binding.workspaceId, binding.sessionId)).map(
@@ -327,13 +343,20 @@ export function createConnectorDispatch(
     });
   };
   dispatch.pendingAnswerId = (binding) => {
-    questions.remember(binding);
-    return host.requests.list(binding.sessionId)[0]?.id;
+    if (!binding.sessionId.startsWith('assistant-')) {
+      questions.remember(binding);
+      return host.requests.list(binding.sessionId)[0]?.id;
+    }
+    return questions.owns(binding) ? host.requests.list(binding.sessionId)[0]?.id : undefined;
   };
   dispatch.answer = async (_connection, binding, item) => {
     const pending =
       item.answerRequestId === undefined ? undefined : host.requests.get(item.answerRequestId);
-    if (pending === undefined || pending.sessionId !== binding.sessionId) {
+    if (
+      pending === undefined ||
+      pending.sessionId !== binding.sessionId ||
+      (binding.sessionId.startsWith('assistant-') && !questions.owns(binding))
+    ) {
       await notify(binding, '这条回复对应的交互已结束，请重新发送任务。', `${item.id}:expired`);
       return;
     }

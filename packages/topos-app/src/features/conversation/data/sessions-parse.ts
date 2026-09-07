@@ -14,12 +14,16 @@ export function asSessions(value: unknown): UiSession[] {
       pendingRequests?: unknown;
       createdAt?: unknown;
       title?: unknown;
+      assistantName?: unknown;
     };
     if (typeof item.sessionId !== 'string' || typeof item.workspaceId !== 'string') {
       return [];
     }
     return [
       {
+        ...(typeof item.assistantName === 'string' && item.assistantName
+          ? { assistantName: item.assistantName }
+          : {}),
         sessionId: item.sessionId,
         workspaceId: item.workspaceId,
         phase: typeof item.phase === 'string' ? (item.phase as UiSession['phase']) : 'idle',

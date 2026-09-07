@@ -1,3 +1,4 @@
+import { assistantStore } from '@/assistants/store.js';
 import { expect, it, vi } from 'vitest';
 import type { AgentRequest, ModelStreamChunk, ModelTransport } from '@topos/core';
 import {
@@ -331,5 +332,88 @@ it('运行结束时取消的正是那条提问通知', async () => {
       expect(prefixes.some((prefix) => 'request:q-remote'.startsWith(prefix))).toBe(true);
     },
     { transport: replyingTransport() },
+  );
+});
+
+it('共享助理里排队的远程输入不能接管本地提问，实际执行后才能答复自己的问题', async () => {
+  let releaseLocal!: () => void;
+  let releaseRemote!: () => void;
+  const localGate = new Promise<void>((resolve) => {
+    releaseLocal = resolve;
+  });
+  const remoteGate = new Promise<void>((resolve) => {
+    releaseRemote = resolve;
+  });
+  let calls = 0;
+  const transport: ModelTransport = {
+    id: 'ownership',
+    async *stream() {
+      calls += 1;
+      await (calls === 1 ? localGate : remoteGate);
+      yield { type: 'message_start', messageId: `m${calls}` };
+      yield { type: 'text_delta', text: '完成' };
+      yield { type: 'stop', reason: 'end_turn' };
+    },
+  };
+  await withHost(
+    async (host) => {
+      await provisionModel(host);
+      await openWorkspace(host);
+      const profile = await assistantStore(host.process.docs, host.userId).save({
+        id: 'shared',
+        name: '助理',
+        workspaceId: 'w1',
+        sandboxMode: 'read-only',
+        enabled: true,
+      });
+      const shared = { ...binding, sessionId: profile.sessionId };
+      await host.createSession(shared.sessionId, shared.workspaceId);
+      await host.submit(
+        shared.sessionId,
+        '本地任务',
+        'read-only',
+        undefined,
+        undefined,
+        'local-input',
+      );
+      await vi.waitFor(() => expect(calls).toBe(1));
+      const localQuestion = host.requests.parkInput(shared.sessionId, 'local-q', {
+        type: 'input',
+        prompt: '本地问题',
+      });
+      host.emitStatus(shared.sessionId, 'needs-input');
+      const notices = vi.fn(async () => undefined);
+      const dispatch = createConnectorDispatch(host, notices);
+      const task: InboxItem = { ...item('远程任务'), id: 'remote-input', purpose: 'task' };
+      const result = dispatch(connection, shared, task);
+      try {
+        await vi.waitFor(() =>
+          expect(host.sessions.get(shared.sessionId)?.inputQueue.length).toBe(1),
+        );
+        expect(dispatch.pendingAnswerId?.(shared)).toBeUndefined();
+        expect(
+          notices.mock.calls.some((call) => (call as unknown[])[2] === 'request:local-q'),
+        ).toBe(false);
+        await dispatch.answer?.(connection, shared, item('同意', 'local-q'));
+        expect(host.requests.get('local-q')).toBeDefined();
+        host.answerRequest(shared.sessionId, 'local-q', { type: 'input', outcome: 'cancelled' });
+        await localQuestion;
+        releaseLocal();
+        await vi.waitFor(() => expect(calls).toBe(2));
+        const remoteQuestion = host.requests.parkInput(shared.sessionId, 'remote-q', {
+          type: 'input',
+          prompt: '远程问题',
+        });
+        host.emitStatus(shared.sessionId, 'needs-input');
+        expect(dispatch.pendingAnswerId?.(shared)).toBe('remote-q');
+        await dispatch.answer?.(connection, shared, item('回答', 'remote-q'));
+        await expect(remoteQuestion).resolves.toMatchObject({ outcome: 'answered' });
+      } finally {
+        releaseLocal();
+        releaseRemote();
+      }
+      await result;
+    },
+    { transport },
   );
 });

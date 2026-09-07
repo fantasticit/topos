@@ -1,3 +1,4 @@
+import { assistantSessionNames } from './assistants/session-names.js';
 /**
  * **把盘上的会话日志读回来**，供控制面的可观测性方法折叠。
  *
@@ -201,7 +202,13 @@ export async function titledSessions(
   sessions: readonly HostSession[],
 ): Promise<readonly HostSession[]> {
   const out: HostSession[] = [];
+  const names = await assistantSessionNames(host);
   for (const session of sessions) {
+    const assistantName = names.get(session.sessionId);
+    if (assistantName !== undefined) {
+      out.push({ ...session, title: assistantName, assistantName });
+      continue;
+    }
     const title = await firstUserTextOf(
       host,
       session.workspaceId || workspaceId,

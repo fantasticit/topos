@@ -37,6 +37,8 @@ export const TOKEN_HEADER = 'x-topos-token';
 export const TOKEN_QUERY = 'token';
 
 export interface HostSession {
+  /** 当前通道助理的固定名称，同时标记任务置顶。 */
+  readonly assistantName?: string;
   readonly sessionId: string;
   readonly workspaceId: string;
   readonly run?: { readonly runId: string; readonly lastSeq: number } | undefined;

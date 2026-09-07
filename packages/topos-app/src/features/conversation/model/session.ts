@@ -3,6 +3,7 @@ import type { SessionPhase } from '@/platform/host/contracts/client-envelope.js'
 import { type PendingRequest } from '@/platform/host/contracts/pending-request.js';
 
 export interface UiSession {
+  readonly assistantName?: string;
   readonly sessionId: string;
   readonly workspaceId: string;
   readonly phase: SessionPhase;

@@ -132,3 +132,20 @@ it('本地助理入口并发打开复用默认助理和持久会话', async () =
     expect(await host.listSessions('w1')).toHaveLength(1);
   });
 });
+
+it('切换助理后再次进入侧栏复用已选择助理', async () => {
+  await withHost(async (host) => {
+    await provisionModel(host);
+    await openWorkspace(host);
+    await handleAssistant(host, 'assistant.local', { workspaceId: 'w1' });
+    await handleAssistant(host, 'assistant.save', {
+      id: 'other',
+      name: '另一个助理',
+      workspaceId: 'w1',
+      enabled: true,
+      sandboxMode: 'read-only',
+    });
+    const selected = await handleAssistant(host, 'assistant.open', { id: 'other' });
+    expect(await handleAssistant(host, 'assistant.local', { workspaceId: 'w1' })).toEqual(selected);
+  });
+});

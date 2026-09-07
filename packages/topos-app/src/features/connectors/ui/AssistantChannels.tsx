@@ -123,7 +123,9 @@ export function AssistantChannels({ port }: { port: ConnectorPort }) {
           );
         })}
       </div>
-      <Button onClick={() => setAdvanced(true)}>投递记录与高级设置</Button>
+      <Button type="text" size="small" onClick={() => setAdvanced(true)}>
+        投递记录与高级设置
+      </Button>
       <AppModal
         open={advanced}
         title="远程通道管理"

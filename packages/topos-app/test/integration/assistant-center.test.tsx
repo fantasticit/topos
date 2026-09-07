@@ -1,4 +1,4 @@
-import { LocalAssistant } from '@/features/connectors/ui/LocalAssistant.js';
+import { ChannelAssistants } from '@/features/connectors/ui/ChannelAssistants.js';
 import { AssistantChannels } from '@/features/connectors/ui/AssistantChannels.js';
 import { ConnectorSetup } from '@/features/connectors/ui/ConnectorSetup.js';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -53,7 +53,7 @@ it('助理入口打开持久会话，设置保存沿用版本和权限', async (
   render(<AssistantCenter port={port} onOpen={open} />);
   fireEvent.click(await screen.findByRole('button', { name: '打开对话' }));
   await waitFor(() => expect(open).toHaveBeenCalledWith(profile));
-  fireEvent.click(screen.getByRole('button', { name: '设置' }));
+  fireEvent.click(screen.getByRole('button', { name: /^设\s*置$/ }));
   fireEvent.change(await screen.findByLabelText('名称'), { target: { value: '新名称' } });
   fireEvent.click(screen.getByRole('button', { name: /^保\s*存$/ }));
   await waitFor(() =>
@@ -292,86 +292,127 @@ it('已有工作区可从空页面创建助理并直接进入通道配置', asyn
   expect(port.begin).not.toHaveBeenCalled();
 });
 
-it('侧栏助理入口直接准备本地对话，返回对话后仍能进入通道设置', async () => {
+function channelPort(connected = false) {
   const port = portOf();
-  port.assistants!.local = vi.fn().mockResolvedValue(profile);
+  port.assistants!.local = vi.fn();
+  vi.mocked(port.cancel).mockResolvedValue({});
+  const definition = {
+    id: 'weixin',
+    name: '微信',
+    description: '接收任务',
+    auth: 'qr' as const,
+    capabilities: {
+      receiveTasks: true,
+      reply: true,
+      groups: false,
+      sendProactive: 'supported' as const,
+    },
+  };
+  const connection = {
+    id: 'one',
+    assistantId: profile.id,
+    provider: 'weixin',
+    name: '微信助理',
+    revision: 1,
+    workspaceId: 'w',
+    sandboxMode: 'read-only' as const,
+    receive: true,
+    send: true,
+    allowedSenders: ['owner'],
+    allowedGroups: [],
+    health: 'ready' as const,
+  };
+  vi.mocked(port.load).mockResolvedValue({
+    catalog: [definition],
+    connections: connected ? [connection] : [],
+    workspaces: [{ id: 'w', name: '工作区' }],
+    bindings: [],
+    deliveries: [],
+  });
+  vi.mocked(port.begin).mockResolvedValue({
+    id: 'auth',
+    provider: 'weixin',
+    status: 'waiting',
+    expiresAt: Date.now() + 600000,
+  });
+  return port;
+}
+it('未绑定直接展示通道，点击连接启动授权且不创建独立助理', async () => {
+  const port = channelPort();
+  render(
+    <ChannelAssistants port={port} entering sessionId="" onOpen={vi.fn()} onWorkspaces={vi.fn()} />,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: /^连\s*接$/ }));
+  await waitFor(() => expect(port.begin).toHaveBeenCalledWith('weixin', {}, undefined));
+  expect(port.assistants!.local).not.toHaveBeenCalled();
+  expect(port.assistants!.save).not.toHaveBeenCalled();
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+});
+it('已绑定通道打开固定对话，设置直接管理通道；重新绑定替换弹窗', async () => {
+  const port = channelPort(true);
   const onOpen = vi.fn();
   const view = render(
-    <LocalAssistant
-      port={port}
-      entering
-      sessionId=""
-      workspaceId="w"
-      onOpen={onOpen}
-      onWorkspaces={vi.fn()}
-    />,
+    <ChannelAssistants port={port} entering sessionId="" onOpen={onOpen} onWorkspaces={vi.fn()} />,
   );
+  fireEvent.click(await screen.findByRole('button', { name: '打开对话' }));
   await waitFor(() => expect(onOpen).toHaveBeenCalledWith(profile));
-  expect(port.assistants!.local).toHaveBeenCalledWith('w');
   view.rerender(
-    <LocalAssistant
+    <ChannelAssistants
       port={port}
       entering={false}
       sessionId={profile.sessionId}
-      workspaceId="w"
       onOpen={onOpen}
       onWorkspaces={vi.fn()}
     />,
   );
   fireEvent.click(await screen.findByRole('button', { name: '助理设置' }));
-  await waitFor(() => expect(port.load).toHaveBeenCalled());
-  expect(port.begin).not.toHaveBeenCalled();
-});
-it('没有工作区时进入助理引导工作区设置，不创建无归属助理', async () => {
-  const port = portOf();
-  vi.mocked(port.assistants!.load).mockResolvedValue({ assistants: [], workspaces: [] });
-  port.assistants!.local = vi.fn();
-  const onWorkspaces = vi.fn();
-  render(
-    <LocalAssistant
-      port={port}
-      entering
-      sessionId=""
-      workspaceId=""
-      onOpen={vi.fn()}
-      onWorkspaces={onWorkspaces}
-    />,
+  fireEvent.click(await screen.findByRole('switch', { name: '接收任务' }));
+  await waitFor(() =>
+    expect(port.update).toHaveBeenCalledWith(expect.objectContaining({ id: 'one' }), false, true),
   );
-  fireEvent.click(await screen.findByRole('button', { name: '选择助理工作区' }));
-  expect(onWorkspaces).toHaveBeenCalledOnce();
-  expect(port.assistants!.local).not.toHaveBeenCalled();
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: '重新授权与配置' }));
+  await waitFor(() => expect(port.begin).toHaveBeenCalledWith('weixin', {}, 'one'));
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
 });
 
-it('停用默认助理打开失败仍能进入管理并重新启用', async () => {
-  const port = portOf();
-  const disabled = { ...profile, id: 'local-assistant', enabled: false };
+it('通道重绑保留归属，设置可恢复旧停用状态并保存实际权限', async () => {
+  const port = channelPort(true);
   vi.mocked(port.assistants!.load).mockResolvedValue({
-    assistants: [disabled],
+    assistants: [{ ...profile, enabled: false }],
     workspaces: [{ id: 'w', name: '工作区' }],
   });
-  port.assistants!.local = vi.fn().mockRejectedValue(new Error('disabled'));
+  vi.mocked(port.begin).mockResolvedValue({
+    id: 'auth',
+    provider: 'weixin',
+    status: 'confirmed',
+    account: 'owner',
+    expiresAt: Date.now() + 600000,
+  });
   render(
-    <LocalAssistant
-      port={port}
-      entering
-      sessionId=""
-      workspaceId="w"
-      models={[{ id: 'model', displayName: '可用模型' }]}
-      onOpen={vi.fn()}
-      onWorkspaces={vi.fn()}
-    />,
+    <ChannelAssistants port={port} entering sessionId="" onOpen={vi.fn()} onWorkspaces={vi.fn()} />,
   );
-  await waitFor(() => expect(port.assistants!.local).toHaveBeenCalled());
-  fireEvent.click(await screen.findByRole('button', { name: '助理设置' }));
-  fireEvent.click(await screen.findByRole('button', { name: '权限与其他助理设置' }));
-  fireEvent.click(await screen.findByRole('button', { name: '设置', exact: true }));
-  fireEvent.click(await screen.findByRole('switch', { name: '启用助理' }));
-  fireEvent.mouseDown(screen.getByLabelText('模型').parentElement!);
-  fireEvent.click(await screen.findByText('可用模型'));
-  fireEvent.click(screen.getByRole('button', { name: /^保\s*存$/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^设\s*置$/ }));
+  fireEvent.click(screen.getByText('任务工作区与权限'));
+  fireEvent.click(await screen.findByRole('switch', { name: '启用通道任务' }));
+  fireEvent.click(screen.getByRole('button', { name: '保存任务设置' }));
   await waitFor(() =>
     expect(port.assistants!.save).toHaveBeenCalledWith(
-      expect.objectContaining({ enabled: true, modelProfileId: 'model' }),
+      expect.objectContaining({ id: profile.id, revision: profile.revision, enabled: true }),
     ),
   );
+  fireEvent.click(screen.getByRole('button', { name: '重新授权与配置' }));
+  fireEvent.click(await screen.findByRole('button', { name: '保存连接' }));
+  await waitFor(() =>
+    expect(port.configure).toHaveBeenCalledWith(
+      'auth',
+      expect.objectContaining({
+        assistantId: profile.id,
+        workspaceId: profile.workspaceId,
+        sandboxMode: profile.sandboxMode,
+      }),
+      1,
+    ),
+  );
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
 });

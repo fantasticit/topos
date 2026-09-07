@@ -78,6 +78,7 @@ describe('助理持久配置与迁移', () => {
     const route = assistantRoutingStore(channels, store);
     const first = await route.read();
     const profile = (await store.list())[0]!;
+    expect(first.connections[0]?.targetSessionId).toBe(profile.sessionId);
     await store.save({ ...profile, workspaceId: 'next', enabled: false }, profile.revision);
     const next = await route.read();
     expect(next.connections[0]).toMatchObject({
@@ -112,4 +113,28 @@ it('最终写入时拒绝已删除助理的迟到通道引用，后续列表仍�
     }),
   ).rejects.toThrow();
   expect((await route.read()).connections).toEqual([]);
+});
+
+it('旧版共享配置的通道分开续接，重建后仍复用各自会话并保持原权限', async () => {
+  const { store, channels, docs } = setup();
+  const original = await store.save({
+    id: 'shared',
+    name: '旧配置',
+    workspaceId: 'workspace',
+    sandboxMode: 'read-only',
+    enabled: true,
+  });
+  await channels.update((state) => {
+    state.connections.push(
+      { ...connection, assistantId: original.id },
+      { ...connection, id: 'second', assistantId: original.id },
+    );
+  });
+  const first = await assistantRoutingStore(channels, store).read();
+  expect(first.connections[0]?.targetSessionId).toBe(original.sessionId);
+  expect(first.connections[1]?.targetSessionId).not.toBe(original.sessionId);
+  expect(first.connections[1]?.assistantId).not.toBe(original.id);
+  expect(first.connections.map((one) => one.sandboxMode)).toEqual(['read-only', 'read-only']);
+  const again = await assistantRoutingStore(channels, assistantStore(docs, 'local')).read();
+  expect(again.connections).toEqual(first.connections);
 });

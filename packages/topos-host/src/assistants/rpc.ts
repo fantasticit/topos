@@ -39,6 +39,7 @@ export async function handleAssistant(
     if (!sessions.some((one) => one.sessionId === profile.sessionId)) {
       await host.createSession(profile.sessionId, profile.workspaceId);
     }
+    await store.select(profile.id);
     return profile;
   }
   if (method === 'assistant.remove') {

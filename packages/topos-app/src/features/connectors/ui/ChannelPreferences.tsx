@@ -1,0 +1,54 @@
+import { Button, Form, Select, Switch } from 'antd';
+import type { AssistantProfile } from '../model/assistant-types.js';
+
+/** 执行配置与通道开关放在同一设置窗口，不再打开助理管理。 */
+export function ChannelPreferences({
+  profile,
+  workspaces,
+  models,
+  busy,
+  onSave,
+}: {
+  profile: AssistantProfile;
+  workspaces: { id: string; name: string }[];
+  models: readonly { id: string; displayName: string }[];
+  busy: boolean;
+  onSave: (draft: AssistantProfile) => void;
+}) {
+  return (
+    <details>
+      <summary>任务工作区与权限</summary>
+      <Form
+        key={`${profile.id}-${profile.revision}`}
+        layout="vertical"
+        initialValues={profile}
+        onFinish={(values) => onSave({ ...profile, ...values })}
+      >
+        <Form.Item label="任务工作区" name="workspaceId" rules={[{ required: true }]}>
+          <Select options={workspaces.map((one) => ({ value: one.id, label: one.name }))} />
+        </Form.Item>
+        <Form.Item label="任务权限" name="sandboxMode">
+          <Select
+            options={[
+              { value: 'read-only', label: '只读' },
+              { value: 'workspace-write', label: '允许写入工作区' },
+            ]}
+          />
+        </Form.Item>
+        <Form.Item label="模型" name="modelProfileId">
+          <Select
+            allowClear
+            placeholder="使用默认模型"
+            options={models.map((one) => ({ value: one.id, label: one.displayName }))}
+          />
+        </Form.Item>
+        <Form.Item label="启用通道任务" name="enabled" valuePropName="checked">
+          <Switch />
+        </Form.Item>
+        <Button htmlType="submit" loading={busy}>
+          保存任务设置
+        </Button>
+      </Form>
+    </details>
+  );
+}

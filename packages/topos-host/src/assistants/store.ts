@@ -14,6 +14,7 @@ export interface AssistantProfile {
 }
 interface AssistantDocument {
   version: 1;
+  activeId?: string;
   assistants: AssistantProfile[];
 }
 const queues = new WeakMap<ChannelDocuments, Promise<unknown>>();
@@ -52,37 +53,37 @@ export function assistantStore(docs: ChannelDocuments, userId: string) {
   };
   return {
     list: async () => (await read()).assistants,
+    active: async () => (await read()).activeId,
+    select: (id: string) =>
+      update((doc) => {
+        doc.activeId = id;
+      }),
     migrate: async (connections: readonly Connection[]) => {
       const current = await read();
-      if (
-        connections.every((connection) =>
-          current.assistants.some(
-            (one) => one.id === (connection.assistantId ?? legacyAssistantId(connection.id)),
-          ),
-        )
-      ) {
+      const separated = separateChannels(connections, current.assistants);
+      if (separated.every(({ id }) => current.assistants.some((one) => one.id === id))) {
         return current.assistants;
       }
       return update((doc) => {
-        for (const connection of connections) {
-          const id = connection.assistantId ?? legacyAssistantId(connection.id);
+        for (const { connection, id } of separated) {
           if (doc.assistants.some((one) => one.id === id)) {
             continue;
           }
-          if (connection.assistantId !== undefined) {
+          const original = doc.assistants.find((one) => one.id === connection.assistantId);
+          if (connection.assistantId !== undefined && original === undefined) {
             throw new Error('远程通道引用的助理不存在，请重新选择助理。');
           }
           doc.assistants.push({
             id,
             name: connection.name,
             revision: 1,
-            workspaceId: connection.workspaceId,
-            sandboxMode: connection.sandboxMode,
-            enabled: true,
+            workspaceId: original?.workspaceId ?? connection.workspaceId,
+            sandboxMode: original?.sandboxMode ?? connection.sandboxMode,
+            enabled: original?.enabled ?? true,
             sessionId: `assistant-${randomUUID()}`,
-            ...(connection.modelProfileId === undefined
+            ...((original?.modelProfileId ?? connection.modelProfileId) === undefined
               ? {}
-              : { modelProfileId: connection.modelProfileId }),
+              : { modelProfileId: original?.modelProfileId ?? connection.modelProfileId }),
           });
         }
         return doc.assistants;
@@ -126,7 +127,10 @@ export function assistantRoutingStore(
   ): ConnectorState => ({
     ...state,
     connections: state.connections.map((connection) => {
-      const assistantId = connection.assistantId ?? legacyAssistantId(connection.id);
+      const own = legacyAssistantId(connection.id);
+      const assistantId = assistants.some((one) => one.id === own)
+        ? own
+        : (connection.assistantId ?? own);
       const profile = assistants.find((one) => one.id === assistantId);
       if (profile === undefined) {
         return connection;
@@ -137,6 +141,7 @@ export function assistantRoutingStore(
         ...rest,
         assistantId,
         suspended: !profile.enabled,
+        targetSessionId: profile.sessionId,
         workspaceId: profile.workspaceId,
         sandboxMode: profile.sandboxMode,
         ...(profile.modelProfileId === undefined ? {} : { modelProfileId: profile.modelProfileId }),
@@ -179,4 +184,19 @@ function validProfile(value: unknown): value is AssistantProfile {
     profile.sessionId.startsWith('assistant-') &&
     (profile.modelProfileId === undefined || typeof profile.modelProfileId === 'string')
   );
+}
+
+/** 旧版允许多个通道指向一份配置；后续通道各自保留固定对话。 */
+function separateChannels(
+  connections: readonly Connection[],
+  profiles: readonly AssistantProfile[],
+) {
+  const seen = new Set<string>();
+  return connections.map((connection) => {
+    const original = connection.assistantId ?? legacyAssistantId(connection.id);
+    const own = legacyAssistantId(connection.id);
+    const id = seen.has(original) || profiles.some((one) => one.id === own) ? own : original;
+    seen.add(original);
+    return { connection, id };
+  });
 }
