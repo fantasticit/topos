@@ -68,6 +68,7 @@ export function fileSecurity(
 export function searchSecurity(): ToolSecurityDeclaration {
   return {
     effect: 'read',
+    searchesDescendants: true,
     target(input, context) {
       const requested = stringField(input, 'path') ?? context.policy.workspaceRoot;
       const resolved = resolveFromWorkspace(

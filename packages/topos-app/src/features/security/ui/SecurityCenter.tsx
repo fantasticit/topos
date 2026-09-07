@@ -4,14 +4,14 @@ import { useCallback, useEffect, useState } from 'react';
 
 import type { ApprovalRule, SecurityAuditPage, SecurityAuditQuery } from '@topos/core/protocol';
 
-import type { SecurityOverview } from './security-commands.js';
-import type { SandboxChoice } from './slash.js';
-import { SecurityAdvancedPane } from './SecurityAdvancedPane.js';
-import { SecurityAuditPane } from './SecurityAuditPane.js';
-import { SecurityOverviewPane } from './SecurityOverviewPane.js';
-import { SecurityRulesPane } from './SecurityRulesPane.js';
-import type { SecurityPort } from './use-security.js';
-import styles from './security-center.module.css';
+import type { SecurityOverview } from '@/features/security/model/security-port.js';
+import type { SandboxChoice } from '@/shared/lib/slash.js';
+import { SecurityAdvancedPane } from '@/features/security/ui/SecurityAdvancedPane.js';
+import { SecurityAuditPane } from '@/features/security/ui/SecurityAuditPane.js';
+import { SecurityOverviewPane } from '@/features/security/ui/SecurityOverviewPane.js';
+import { SecurityRulesPane } from '@/features/security/ui/SecurityRulesPane.js';
+import type { SecurityPort } from '@/features/security/model/security-port.js';
+import styles from '@/features/security/ui/security-center.module.css';
 
 type SecurityTab = 'overview' | 'rules' | 'audit' | 'advanced';
 const EMPTY_AUDIT: SecurityAuditPage = { items: [], total: 0, page: 1, pageSize: 50 };

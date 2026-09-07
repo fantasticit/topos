@@ -1,7 +1,10 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { TranscriptPane } from '@/AppTranscript.js';
-import { applyFrame, emptyTranscript } from '@/transcript-model.js';
+import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
+import {
+  applyFrame,
+  emptyTranscript,
+} from '@/features/conversation/model/transcript/transcript-model.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
 afterEach(cleanup);

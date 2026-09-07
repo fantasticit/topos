@@ -1,8 +1,8 @@
 import { Button } from 'antd';
 import { X } from 'lucide-react';
 import { Fragment, useState } from 'react';
-import type { SecurityPort } from '@/use-security.js';
-import { SecurityCenter } from '@/SecurityCenter.js';
+import type { SecurityPort } from '@/features/security/model/index.js';
+import { SecurityCenter } from '@/features/security/index.js';
 import { AppModal } from '../../shared/ui/AppOverlay.js';
 
 import type { ReplaySessionRef } from '@/features/diagnostics/index.js';
@@ -28,8 +28,8 @@ import { type Appearance } from '@/shared/theme/appearance-types.js';
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
 import { NATIVE_SKIN, type SkinManifest } from '../../shared/theme/skin.js';
 import nav from '../shell/nav-item.module.css';
-import styles from './app-settings.module.css';
-import type { AppAction, AppState } from './app-state.js';
+import styles from '@/app/composition/app-settings.module.css';
+import type { AppAction, AppState } from '@/app/composition/app-state.js';
 
 type SettingsPane =
   'appearance' | 'shortcuts' | 'model' | 'user' | 'profile' | 'diagnostics' | 'memory' | 'security';
@@ -358,22 +358,35 @@ export function AppSettings(props: {
                 {...optionalDiagnostics(props)}
               />
             ) : null}
-            {pane === 'memory' && props.memory !== undefined ? (
-              <MemoryCenter port={props.memory} />
-            ) : null}
-            {pane === 'security' && props.security !== undefined ? (
-              <SecurityCenter
-                port={props.security}
-                sandboxMode={props.sandboxMode ?? 'workspace-write'}
-                onOpenPlugins={() => {
-                  props.dispatch({ type: 'close-settings' });
-                  props.dispatch({ type: 'route', route: 'connectors' });
-                }}
-              />
-            ) : null}
+            {governancePane(pane, props)}
           </div>
         </section>
       </div>
     </AppModal>
+  );
+}
+
+function governancePane(
+  pane: SettingsPane,
+  props: Pick<
+    Parameters<typeof AppSettings>[0],
+    'memory' | 'security' | 'sandboxMode' | 'dispatch'
+  >,
+) {
+  if (pane === 'memory' && props.memory !== undefined) {
+    return <MemoryCenter port={props.memory} />;
+  }
+  if (pane !== 'security') {
+    return null;
+  }
+  return props.security === undefined ? null : (
+    <SecurityCenter
+      port={props.security}
+      sandboxMode={props.sandboxMode ?? 'workspace-write'}
+      onOpenPlugins={() => {
+        props.dispatch({ type: 'close-settings' });
+        props.dispatch({ type: 'route', route: 'connectors' });
+      }}
+    />
   );
 }

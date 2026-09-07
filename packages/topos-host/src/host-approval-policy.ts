@@ -32,6 +32,7 @@ export interface HostPolicyDependencies {
 }
 
 function sessionRule(
+  dependencies: HostPolicyDependencies,
   input: HostPolicyInput,
   candidate: ApprovalCandidate,
   context: ApprovalContext,
@@ -39,51 +40,53 @@ function sessionRule(
 ) {
   const matcher = rule.matcher;
   const auditId = context.auditId ?? randomUUID();
-  return input.session
-    .append([
-      {
-        type: 'approval.resolved',
-        approvalId: context.approvalId,
-        auditId,
-        decision: candidate.action === 'allow' ? 'allowed-once' : 'rejected',
-        source: 'user',
-        candidateId: candidate.id,
-        matchedRuleId: rule.id,
-        actualScope: matcher,
-        ruleScope: 'session',
-        ruleActive: true,
-        at: Date.now(),
-      },
-    ])
-    .then(() => ({
-      ruleId: rule.id,
-      rollback: async () => {
-        await input.session.append([
-          {
-            type: 'approval.resolved',
-            approvalId: context.approvalId,
-            auditId,
-            decision: 'rejected',
-            source: 'audit-failure',
-            matchedRuleId: rule.id,
-            actualScope: matcher,
-            ruleScope: 'session',
-            ruleActive: false,
-            at: Date.now(),
-          },
-        ]);
-      },
-    }));
+  return {
+    ruleId: rule.id,
+    publish: async () => {
+      await dependencies.validateRule(rule, input.workspaceId);
+      await input.session.append([
+        {
+          type: 'approval.resolved',
+          approvalId: context.approvalId,
+          auditId,
+          decision: candidate.action === 'allow' ? 'allowed-once' : 'rejected',
+          source: 'user',
+          candidateId: candidate.id,
+          matchedRuleId: rule.id,
+          actualScope: matcher,
+          ruleScope: 'session',
+          ruleActive: true,
+          at: Date.now(),
+        },
+      ]);
+    },
+    rollback: async () => {
+      await input.session.append([
+        {
+          type: 'approval.resolved',
+          approvalId: context.approvalId,
+          auditId,
+          decision: 'rejected',
+          source: 'audit-failure',
+          matchedRuleId: rule.id,
+          actualScope: matcher,
+          ruleScope: 'session',
+          ruleActive: false,
+          at: Date.now(),
+        },
+      ]);
+    },
+  };
 }
 
-async function persistSelection(
+async function prepareSelection(
   dependencies: HostPolicyDependencies,
   input: HostPolicyInput,
   candidate: ApprovalCandidate,
   context: ApprovalContext,
 ) {
   if (candidate.scope === 'call' || candidate.matcher === undefined) {
-    return {};
+    throw new TypeError('长期授权缺少有效范围。');
   }
   const rule = await dependencies.validateRule(
     {
@@ -97,11 +100,11 @@ async function persistSelection(
     input.workspaceId,
   );
   if (candidate.scope === 'session') {
-    return sessionRule(input, candidate, context, rule);
+    return sessionRule(dependencies, input, candidate, context, rule);
   }
-  await dependencies.saveRule(rule, input.workspaceId);
   return {
     ruleId: rule.id,
+    publish: () => dependencies.saveRule(rule, input.workspaceId),
     rollback: () => dependencies.deleteWorkspaceRule(rule.id, input.workspaceId),
   };
 }
@@ -150,7 +153,7 @@ export function createHostApprovalPolicy(
       };
     },
     recordRuleHit: (ruleId) => dependencies.recordRuleHit(ruleId, input.workspaceId),
-    persistSelection: (candidate, context) =>
-      persistSelection(dependencies, input, candidate, context),
+    prepareSelection: (candidate, context) =>
+      prepareSelection(dependencies, input, candidate, context),
   };
 }

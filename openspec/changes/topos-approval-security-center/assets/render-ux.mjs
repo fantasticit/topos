@@ -24,6 +24,7 @@ const screens = [
   'ux-08-compact-approval',
   'ux-09-command-patterns',
   'ux-10-review-feedback',
+  'ux-11-mode-scope',
 ];
 try {
   const page = await browser.newPage({

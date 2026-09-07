@@ -26,7 +26,7 @@ it.each(['session', 'workspace'] as const)(
       const gate = createApprovalGate({
         policy: {
           load: async () => ({ mode: 'standard', modeSource: 'user-default', rules: [] }),
-          persistSelection: async () => ({ ruleId: 'pattern' }),
+          prepareSelection: async () => ({ ruleId: 'pattern', publish: async () => {} }),
         },
         permission: async (request) => {
           mutable.command = 'Remove-Item b';
@@ -104,7 +104,7 @@ it.each(['directory', 'realpath'] as const)(
       const gate = createApprovalGate({
         policy: {
           load: async () => ({ mode: 'strict', modeSource: 'user-default', rules: [] }),
-          persistSelection: async () => ({ ruleId: 'pattern' }),
+          prepareSelection: async () => ({ ruleId: 'pattern', publish: async () => {} }),
         },
         permission: async (request) => {
           changed = true;

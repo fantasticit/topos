@@ -33,6 +33,7 @@ export interface ApprovalPolicyInput {
   readonly target: ApprovalMatcher;
   /** 仅用于当前裁决的冻结命令，不写入会话匹配目标。 */
   readonly command?: string | undefined;
+  readonly searchesDescendants?: boolean | undefined;
   readonly rules: readonly ApprovalRule[];
   readonly unattended: boolean;
   readonly hardBlocked: boolean;
@@ -68,7 +69,7 @@ function pathMatcherMatches(
   }
   const root = normalizedPath(matcher.root);
   const path = normalizedPath(target.root);
-  return path === root || path.startsWith(`${root}/`);
+  return path === root || path.startsWith(root.endsWith('/') ? root : `${root}/`);
 }
 
 type MatcherCheck = (matcher: ApprovalMatcher, target: ApprovalMatcher) => boolean;
@@ -185,6 +186,20 @@ function matchingCommandRules(input: ApprovalPolicyInput): {
   return { allowed };
 }
 
+function matchesRule(rule: ApprovalRule, input: ApprovalPolicyInput): boolean {
+  if (matchesApprovalTarget(rule.matcher, input.target)) {
+    return true;
+  }
+  // 不扩大允许规则：递归读取与拒绝子路径相交时整体拒绝，用户可以缩小搜索起点。
+  return (
+    rule.effect === 'deny' &&
+    input.searchesDescendants === true &&
+    rule.matcher.kind === 'path' &&
+    input.target.kind === 'path' &&
+    pathMatcherMatches(input.target, rule.matcher)
+  );
+}
+
 export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPolicyDecision {
   if (input.hardBlocked) {
     return {
@@ -194,9 +209,7 @@ export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPoli
       modeSource: input.modeSource,
     };
   }
-  const matchingRules = input.rules.filter(
-    (rule) => rule.enabled && matchesApprovalTarget(rule.matcher, input.target),
-  );
+  const matchingRules = input.rules.filter((rule) => rule.enabled && matchesRule(rule, input));
   const commandRules = matchingCommandRules(input);
   const denied = matchingRules.find((rule) => rule.effect === 'deny') ?? commandRules.denied;
   if (denied !== undefined) {

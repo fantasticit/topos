@@ -1,0 +1,37 @@
+{
+  "root": "C:\\Users\\16545\\AppData\\Local\\Temp\\topos-review-mutations-8tj9Eu",
+  "rows": [
+    {
+      "id": "search-deny",
+      "code": 1,
+      "failed": 3,
+      "passed": 0,
+      "restoredPassed": 3,
+      "restoredHash": "605c8ec328483e35c48257fb5797c1ebdfc2e8e7dfc49bce57bc6b8afc8183ce"
+    },
+    {
+      "id": "path-boundary",
+      "code": 1,
+      "failed": 2,
+      "passed": 4,
+      "restoredPassed": 6,
+      "restoredHash": "605c8ec328483e35c48257fb5797c1ebdfc2e8e7dfc49bce57bc6b8afc8183ce"
+    },
+    {
+      "id": "audit-before-publication",
+      "code": 1,
+      "failed": 2,
+      "passed": 0,
+      "restoredPassed": 2,
+      "restoredHash": "e0a706efb820cff567a1303087275fdc8be14b523e491eb9929524af1d7c443f"
+    },
+    {
+      "id": "frozen-path",
+      "code": 1,
+      "failed": 2,
+      "passed": 2,
+      "restoredPassed": 4,
+      "restoredHash": "5a2129a87a074e4653d839ba711a93f57e043648e25f2b379b3ff556be7a30ab"
+    }
+  ]
+}

@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import type { SecurityPort } from '@/features/security/model/security-port.js';
 
 import type { ApprovalMode, ApprovalRule, SecurityAuditQuery } from '@topos/core/protocol';
 
-import type { HostBridge } from './host-bridge.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
 import {
   exportSecurityAudit,
   revealSecurityExports,
@@ -16,25 +16,9 @@ import {
   setApprovalRuleEnabled,
   setHighRiskApproval,
   updateApprovalMode,
-} from './security-commands.js';
+} from '@/features/security/data/security-commands.js';
 
-export interface SecurityPort {
-  readonly workspaceId?: string | undefined;
-  readonly loadOverview: ReturnType<typeof portOf>['loadOverview'];
-  readonly loadRules: ReturnType<typeof portOf>['loadRules'];
-  readonly loadAudit: ReturnType<typeof portOf>['loadAudit'];
-  readonly setMode: ReturnType<typeof portOf>['setMode'];
-  readonly setHighRisk: ReturnType<typeof portOf>['setHighRisk'];
-  readonly setRuleEnabled: ReturnType<typeof portOf>['setRuleEnabled'];
-  readonly removeRule: ReturnType<typeof portOf>['removeRule'];
-  readonly saveRule: ReturnType<typeof portOf>['saveRule'];
-  readonly exportAudit: ReturnType<typeof portOf>['exportAudit'];
-  readonly revealExports: ReturnType<typeof portOf>['revealExports'];
-  readonly previewPurge: ReturnType<typeof portOf>['previewPurge'];
-  readonly purge: ReturnType<typeof portOf>['purge'];
-}
-
-function portOf(bridge: HostBridge, workspaceId: string) {
+export function createSecurityPort(bridge: HostBridge, workspaceId: string): SecurityPort {
   return {
     workspaceId,
     loadOverview: () => loadSecurityOverview(bridge, workspaceId),
@@ -57,14 +41,4 @@ function portOf(bridge: HostBridge, workspaceId: string) {
     purge: (fromDay: string, toDay: string, expectedRecords: number, confirmed = false) =>
       purgeAudit(bridge, fromDay, toDay, expectedRecords, confirmed),
   };
-}
-
-export function useSecurity(
-  bridge: HostBridge | undefined,
-  workspaceId: string,
-): SecurityPort | undefined {
-  return useMemo(
-    () => (bridge === undefined ? undefined : portOf(bridge, workspaceId)),
-    [bridge, workspaceId],
-  );
 }

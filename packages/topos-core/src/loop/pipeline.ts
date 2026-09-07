@@ -248,6 +248,7 @@ async function authorize(
     ...(tool.security === undefined ? {} : { effect: tool.security.effect }),
     ...(target === undefined ? {} : { target }),
     pathTarget: tool.security?.pathTarget,
+    searchesDescendants: tool.security?.searchesDescendants,
     requiresApproval:
       requiresSandboxWriteApproval(target, options.context, tool.security, call.input) ||
       (options.context?.policy.mode === 'read-only' &&

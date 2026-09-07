@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ApprovalRule } from '@topos/core/protocol';
-import type { HostBridge } from '@/host-bridge.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
 import {
   setHighRiskApproval,
   setApprovalRuleEnabled,
   saveApprovalRule,
   exportSecurityAudit,
   purgeAudit,
-} from '@/security-commands.js';
+} from '@/features/security/data/security-commands.js';
 
 const rule: ApprovalRule = {
   id: 'denied',

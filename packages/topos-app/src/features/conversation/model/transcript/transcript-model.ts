@@ -33,7 +33,7 @@ import {
   workTitleOf,
 } from '@/features/conversation/model/transcript/transcript-work.js';
 import { toolDetailKindOf } from '@/shared/lib/process-names.js';
-import { toolOutcomeFields } from '@/transcript-tool-outcome.js';
+import { toolOutcomeFields } from '@/features/conversation/model/transcript/transcript-tool-outcome.js';
 
 /**
  * 一帧的去重键。**格式只此一处**：两边各拼一次，改一个字符就会让去重悄悄失效，

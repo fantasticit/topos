@@ -3,11 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { Modal } from 'antd';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AppSettings } from '@/AppSettings.js';
-import { SecurityCenter } from '@/SecurityCenter.js';
-import { SecurityAuditPane } from '@/SecurityAuditPane.js';
-import { initialState } from '@/app-state.js';
-import type { SecurityPort } from '@/use-security.js';
+import { AppSettings } from '@/app/composition/AppSettings.js';
+import { SecurityCenter } from '@/features/security/ui/SecurityCenter.js';
+import { SecurityAuditPane } from '@/features/security/ui/SecurityAuditPane.js';
+import { initialState } from '@/app/composition/app-state.js';
+import type { SecurityPort } from '@/features/security/model/security-port.js';
 
 afterEach(() => {
   Modal.destroyAll();
@@ -23,6 +23,12 @@ function securityPort(): SecurityPort {
       auditRetentionDays: 90,
     },
     counts: { allow: 1, deny: 1, external: 1 },
+    userSettings: {
+      mode: 'standard',
+      modeSource: 'user-default',
+      allowHighRiskPersistentGrants: false,
+      auditRetentionDays: 90,
+    },
     recentBlocked: [],
   };
   const rules: Awaited<ReturnType<SecurityPort['loadRules']>> = [
@@ -97,6 +103,39 @@ function securityPort(): SecurityPort {
 }
 
 describe('安全中心', () => {
+  it('切换编辑范围不保存，用户默认不同于工作区时可设置为当前工作区有效模式', async () => {
+    const user = userEvent.setup();
+    const base = securityPort();
+    const overview = await base.loadOverview();
+    const port = {
+      ...base,
+      workspaceId: 'workspace-a',
+      loadOverview: vi.fn(async () => ({
+        ...overview,
+        userSettings: {
+          ...overview.settings,
+          mode: 'autonomous' as const,
+          modeSource: 'user-default' as const,
+        },
+      })),
+    };
+    render(<SecurityCenter port={port} sandboxMode="workspace-write" />);
+    await waitFor(() => expect(document.querySelector('[data-security-overview]')).not.toBeNull());
+    await user.click(document.querySelector('[aria-label="审批模式设置范围"]') as Element);
+    await user.click(
+      document.querySelector('.ant-select-item-option[title="用户默认设置"]') as Element,
+    );
+    expect(port.setMode).not.toHaveBeenCalled();
+    await user.click(document.querySelector('[aria-label="当前工作区审批模式"]') as Element);
+    await user.click(document.querySelector('.ant-select-item-option[title="标准"]') as Element);
+    await waitFor(() => expect(port.setMode).toHaveBeenCalledWith('user', 'standard'));
+    expect(document.querySelector('[data-approval-mode]')?.getAttribute('data-mode')).toBe(
+      'standard',
+    );
+    expect(document.querySelector('[data-approval-mode]')?.getAttribute('data-source')).toBe(
+      'workspace-override',
+    );
+  });
   it('无工作区时修改用户默认，失败可见且原模式保持不变', async () => {
     const user = userEvent.setup();
     const port = securityPort();

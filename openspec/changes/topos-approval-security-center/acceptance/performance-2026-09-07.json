@@ -1,0 +1,12 @@
+{
+  "historyEvents": 5000,
+  "historyBytes": 15633893,
+  "appendedEvents": 100,
+  "appendBytes": 312700,
+  "actualReadBytes": 625400,
+  "foldedEvents": 100,
+  "caughtUpReadBytes": 0,
+  "appendAndApprovalP50Ms": 12.34680000000003,
+  "appendAndApprovalP95Ms": 16.868400000000065,
+  "boundary": "本实例独占追加的热路径；外部增长复核旧前缀，冷启动全扫描，元数据随分片数增长。"
+}

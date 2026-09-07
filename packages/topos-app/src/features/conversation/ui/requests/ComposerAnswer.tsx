@@ -1,12 +1,12 @@
 import {
   RequestConfigurationContext,
   type ConfigurationRenderer,
-} from './RequestConfigurationProvider.js';
+} from '@/features/conversation/ui/requests/RequestConfigurationProvider.js';
 import { Button, Input } from 'antd';
 import { useContext, useEffect, useRef, useState } from 'react';
 
 import { answerEnterIntent } from '@/features/conversation/model/requests/composer-answer-key.js';
-import { ComposerPermissionAnswer } from '@/ComposerPermissionAnswer.js';
+import { ComposerPermissionAnswer } from '@/features/conversation/ui/requests/ComposerPermissionAnswer.js';
 import {
   answerPayloadOf,
   type AnswerAction,

@@ -53,7 +53,11 @@ async function auditBefore(
   violation: BoundaryViolation | undefined,
 ): Promise<AuditedContext> {
   const audit = runtime.options.policy?.audit;
-  if (policy === undefined || policy.effect === 'read' || audit === undefined) {
+  if (
+    policy === undefined ||
+    (policy.effect === 'read' && policy.action === 'allow') ||
+    audit === undefined
+  ) {
     return { ok: true, context };
   }
   try {
@@ -82,7 +86,7 @@ async function auditBefore(
 async function finishOutcome(
   runtime: AuthorizationRuntime,
   outcome: ApprovalOutcome,
-  rollback?: (() => Promise<void>) | undefined,
+  selection?: SelectedAnswer,
 ): Promise<ApprovalOutcome> {
   let recorded = outcome;
   const audit = runtime.options.policy?.audit;
@@ -91,11 +95,6 @@ async function finishOutcome(
       await audit.resolved(outcome);
     } catch (error) {
       audit.failed?.('after', error);
-      try {
-        await rollback?.();
-      } catch (rollbackError) {
-        audit.failed?.('after', rollbackError);
-      }
       recorded = {
         ...outcome,
         decision: 'rejected',
@@ -105,8 +104,48 @@ async function finishOutcome(
       };
     }
   }
+  if (recorded === outcome && selection?.publish !== undefined) {
+    recorded = await publishSelection(runtime, outcome, selection);
+  }
   runtime.decisions.push(recorded);
   return recorded;
+}
+
+async function publishSelection(
+  runtime: AuthorizationRuntime,
+  outcome: ApprovalOutcome,
+  selection: SelectedAnswer,
+): Promise<ApprovalOutcome> {
+  try {
+    await selection.publish!();
+    return outcome;
+  } catch (error) {
+    const audit = runtime.options.policy?.audit;
+    audit?.failed?.('after', error);
+    try {
+      await selection.rollback?.();
+    } catch (rollbackError) {
+      audit?.failed?.('after', rollbackError);
+    }
+    const rejected: ApprovalOutcome = {
+      ...outcome,
+      decision: 'rejected',
+      cause: 'persistence-failed',
+      actualScope: 'call',
+      grantedMatcher: undefined,
+      matchedRuleId: undefined,
+      reason: '审批规则发布失败，本次操作未执行。请检查安全存储后重试，或重新选择允许一次。',
+    };
+    // 追加更正事实，不覆盖先前的人工裁决；执行从未获得放行。
+    if (rejected.auditId !== undefined && audit !== undefined) {
+      try {
+        await audit.resolved(rejected);
+      } catch (auditError) {
+        audit.failed?.('after', auditError);
+      }
+    }
+    return rejected;
+  }
 }
 
 async function recordRuleHit(
@@ -194,6 +233,7 @@ interface SelectedAnswer {
   readonly verdict: Verdict;
   readonly candidate?: ApprovalCandidate | undefined;
   readonly persistedRuleId?: string | undefined;
+  readonly publish?: (() => Promise<void>) | undefined;
   readonly rollback?: (() => Promise<void>) | undefined;
 }
 
@@ -213,17 +253,18 @@ async function selectedAnswer(
     return { verdict: MISMATCHED };
   }
   const candidate = selection.candidate;
-  const persist = runtime.options.policy?.persistSelection;
-  if (candidate === undefined || candidate.scope === 'call' || persist === undefined) {
+  const prepare = runtime.options.policy?.prepareSelection;
+  if (candidate === undefined || candidate.scope === 'call' || prepare === undefined) {
     return { verdict, candidate };
   }
   try {
     await runtime.options.policy?.validateSelection?.(candidate);
-    const persisted = await persist(candidate, context);
+    const persisted = await prepare(candidate, context);
     return {
       verdict,
       candidate,
       persistedRuleId: persisted.ruleId,
+      publish: persisted.publish,
       rollback: persisted.rollback,
     };
   } catch {
@@ -321,7 +362,7 @@ export async function authorizeApproval(
   return finishOutcome(
     runtime,
     answeredOutcome(context, effectiveViolation, policy, received, selected),
-    selected.rollback,
+    selected,
   );
 }
 

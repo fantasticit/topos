@@ -2,15 +2,15 @@ import { useId, useState } from 'react';
 import { Button } from 'antd';
 import { ShieldAlert } from 'lucide-react';
 import type { PermissionRequest } from '@topos/core/protocol';
-import type { AnswerAction } from './pending-request.js';
+import type { AnswerAction } from '@/features/conversation/model/requests/pending-request.js';
 import {
   approvalCandidateLabel,
   approvalCandidateRange,
   approvalModeLabel,
   approvalTargetLabel,
   approvalViolationTarget,
-} from './approval-presentation.js';
-import styles from './composer-permission.module.css';
+} from '@/features/conversation/model/requests/approval-presentation.js';
+import styles from '@/features/conversation/ui/requests/composer-permission.module.css';
 
 export function ComposerPermissionAnswer(props: {
   request: PermissionRequest;

@@ -12,8 +12,22 @@ export async function version() {
     'topos-core/dist/session/approval.js',
     'topos-core/src/security/approval.ts',
     'topos-core/dist/security/approval.js',
+    'topos-core/src/security/approval-authorization.ts',
+    'topos-core/dist/security/approval-authorization.js',
+    'topos-core/src/security/approval-policy.ts',
+    'topos-core/dist/security/approval-policy.js',
+    'topos-core/src/protocol/version.ts',
+    'topos-host/src/host-security.ts',
+    'topos-host/dist/host-security.js',
     'topos-host/dist/host-approval-policy.js',
+    'topos-host/src/host-approval-policy.ts',
+    'topos-cli/src/commands/cli-security.ts',
     'topos-cli/dist/commands/cli-security.js',
+    'topos-app/src/app/composition/AppWorkspace.tsx',
+    'topos-app/src/features/conversation/ui/requests/ComposerPermissionAnswer.tsx',
+    'topos-app/src/features/security/ui/SecurityCenter.tsx',
+    'topos-app/src/features/security/ui/SecurityOverviewPane.tsx',
+    'topos-app/src/features/security/data/security-commands.ts',
   ];
   const hashes = {};
   for (const file of files) {

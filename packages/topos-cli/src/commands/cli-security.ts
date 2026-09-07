@@ -52,6 +52,13 @@ interface CliPolicyContext {
 }
 
 async function validateCliRule(runtime: CliPolicyContext, rule: ApprovalRule): Promise<void> {
+  const current = normalizeApprovalMatcher(
+    rule.matcher,
+    runtime.session.workspace.process.pathResolver,
+  );
+  if (JSON.stringify(current) !== JSON.stringify(rule.matcher)) {
+    throw new TypeError('审批目标已变更，不能发布授权。请重新审批当前目标。');
+  }
   const settings = await readEffectiveApprovalSettings(runtime.userDocs, runtime.workspaceDocs);
   assertPersistableApprovalRule(rule, {
     allowHighRiskPersistentGrants: settings.allowHighRiskPersistentGrants,
@@ -59,18 +66,15 @@ async function validateCliRule(runtime: CliPolicyContext, rule: ApprovalRule): P
   });
 }
 
-async function persistCliSelection(
+async function prepareCliSelection(
   runtime: CliPolicyContext,
   candidate: ApprovalCandidate,
   context: ApprovalContext,
 ) {
   if (candidate.scope === 'call' || candidate.matcher === undefined) {
-    return {};
+    throw new TypeError('长期授权缺少有效范围。');
   }
-  const matcher = normalizeApprovalMatcher(
-    candidate.matcher,
-    runtime.session.workspace.process.pathResolver,
-  );
+  const matcher = candidate.matcher;
   const rule: ApprovalRule = {
     id: randomUUID(),
     effect: candidate.action,
@@ -83,22 +87,26 @@ async function persistCliSelection(
   await validateCliRule(runtime, rule);
   if (candidate.scope === 'session') {
     const auditId = context.auditId ?? randomUUID();
-    await runtime.session.log.append([
-      {
-        type: 'approval.resolved',
-        approvalId: context.approvalId,
-        auditId,
-        decision: candidate.action === 'allow' ? 'allowed-once' : 'rejected',
-        source: 'user',
-        candidateId: candidate.id,
-        matchedRuleId: rule.id,
-        actualScope: matcher,
-        ruleScope: 'session',
-        ruleActive: true,
-        at: Date.now(),
-      },
-    ]);
+    const publish = async () => {
+      await validateCliRule(runtime, rule);
+      await runtime.session.log.append([
+        {
+          type: 'approval.resolved',
+          approvalId: context.approvalId,
+          auditId,
+          decision: candidate.action === 'allow' ? 'allowed-once' : 'rejected',
+          source: 'user',
+          candidateId: candidate.id,
+          matchedRuleId: rule.id,
+          actualScope: matcher,
+          ruleScope: 'session',
+          ruleActive: true,
+          at: Date.now(),
+        },
+      ]);
+    };
     return {
+      publish,
       ruleId: rule.id,
       rollback: async () => {
         await runtime.session.log.append([
@@ -118,9 +126,12 @@ async function persistCliSelection(
       },
     };
   }
-  await runtime.stores.workspace.save(rule);
   return {
     ruleId: rule.id,
+    publish: async () => {
+      await validateCliRule(runtime, rule);
+      await runtime.stores.workspace.save(rule);
+    },
     rollback: async () => {
       await runtime.stores.workspace.delete(rule.id);
     },
@@ -169,7 +180,7 @@ export function createCliApprovalPolicy(
         id: 'candidate-validation',
         effect: candidate.action,
         scope: candidate.scope,
-        matcher: normalizeApprovalMatcher(candidate.matcher, process.pathResolver),
+        matcher: candidate.matcher,
         enabled: true,
         createdAt: new Date().toISOString(),
       });
@@ -188,7 +199,7 @@ export function createCliApprovalPolicy(
       workspaceId: workspace.workspaceId,
       ids: randomUUID,
     }),
-    persistSelection: (candidate, context) => persistCliSelection(runtime, candidate, context),
+    prepareSelection: (candidate, context) => prepareCliSelection(runtime, candidate, context),
   };
 }
 

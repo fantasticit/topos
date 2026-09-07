@@ -4,13 +4,16 @@ import { useState } from 'react';
 
 import type { ApprovalMode } from '@topos/core/protocol';
 
-import type { SecurityOverview } from './security-commands.js';
-import { sandboxModeLabelOf } from './sandbox-labels.js';
-import { APPROVAL_MODE_LABELS, MODE_SOURCE_LABELS } from './security-center-view.js';
-import type { SandboxChoice } from './slash.js';
-import type { SecurityPort } from './use-security.js';
-import { useSecurityOperation } from './use-security-operation.js';
-import styles from './security-center.module.css';
+import type { SecurityOverview } from '@/features/security/model/security-port.js';
+import { sandboxModeLabelOf } from '@/shared/lib/sandbox-labels.js';
+import {
+  APPROVAL_MODE_LABELS,
+  MODE_SOURCE_LABELS,
+} from '@/features/security/model/security-center-view.js';
+import type { SandboxChoice } from '@/shared/lib/slash.js';
+import type { SecurityPort } from '@/features/security/model/security-port.js';
+import { useSecurityOperation } from '@/features/security/application/use-security-operation.js';
+import styles from '@/features/security/ui/security-center.module.css';
 
 export function SecurityOverviewPane(props: {
   readonly overview: SecurityOverview;
@@ -68,7 +71,7 @@ export function SecurityOverviewPane(props: {
         />
         <Select
           aria-label="当前工作区审批模式"
-          value={settings.mode}
+          value={modeScope === 'user' ? props.overview.userSettings.mode : settings.mode}
           loading={saving}
           disabled={saving}
           onChange={(mode) => void setMode(mode)}

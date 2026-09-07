@@ -157,9 +157,13 @@ describe('security/approval 安全默认：所有拿不准都落在不放行那�
         modeSource: 'user-default',
         rules: [],
       }),
-      persistSelection: async (candidate) => {
-        saved.push(candidate.id);
-        return { ruleId: 'workspace-rule-1' };
+      prepareSelection: async (candidate) => {
+        return {
+          ruleId: 'workspace-rule-1',
+          publish: async () => {
+            saved.push(candidate.id);
+          },
+        };
       },
     };
     const gate = createApprovalGate({
@@ -219,9 +223,13 @@ describe('security/approval 安全默认：所有拿不准都落在不放行那�
     const gate = createApprovalGate({
       policy: {
         load: async () => ({ mode: 'strict', modeSource: 'user-default', rules: [] }),
-        persistSelection: async (candidate) => {
-          persisted.push(candidate.id);
-          return { ruleId: 'service-rule' };
+        prepareSelection: async (candidate) => {
+          return {
+            ruleId: 'service-rule',
+            publish: async () => {
+              persisted.push(candidate.id);
+            },
+          };
         },
       },
       permission: async (request) => {
@@ -310,15 +318,15 @@ describe('security/approval 安全默认：所有拿不准都落在不放行那�
     expect(resolved).toEqual(['audit-7:allowed-once']);
   });
 
-  it('长期规则写入后若裁决审计失败，会撤回规则并拒绝本次执行', async () => {
-    let rolledBack = false;
+  it('裁决审计失败时不发布长期规则，并拒绝本次执行', async () => {
+    let published = false;
     const gate = createApprovalGate({
       policy: {
         load: async () => ({ mode: 'strict', modeSource: 'user-default', rules: [] }),
-        persistSelection: async () => ({
+        prepareSelection: async () => ({
           ruleId: 'workspace-rule-1',
-          rollback: async () => {
-            rolledBack = true;
+          publish: async () => {
+            published = true;
           },
         }),
         audit: {
@@ -347,7 +355,7 @@ describe('security/approval 安全默认：所有拿不准都落在不放行那�
       target: { kind: 'path', root: '/outside', access: 'write' },
     });
 
-    expect(rolledBack).toBe(true);
+    expect(published).toBe(false);
     expect(outcome.decision).toBe('rejected');
     expect(outcome.decisionSource).toBe('audit-failure');
   });

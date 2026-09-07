@@ -1,6 +1,6 @@
 import { BookOpen } from 'lucide-react';
 import { activePluginSurfaces } from '@/app/routing/wiki-surface.js';
-import { composeWikiTask } from './wiki-actions.js';
+import { composeWikiTask } from '@/app/composition/wiki-actions.js';
 import { createWikiService } from '@/features/wiki/data/index.js';
 import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
 import { setCapabilityEnabled } from '@/features/capabilities/data/index.js';
@@ -66,8 +66,7 @@ import { contextUsageLoader } from '@/features/conversation/data/index.js';
 import { emptyTranscript, titledSessions } from '@/features/conversation/model/index.js';
 import { diagnosticsWithRuns } from '@/features/diagnostics/application/index.js';
 import { createMcpPort } from '@/features/mcp/data/index.js';
-import { useSecurity } from '@/use-security.js';
-import { createMemoryPort } from '@/features/memory/data/index.js';
+import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
 import { useAppearanceSync } from '@/features/preferences/application/index.js';
 import {
   useDormantSkills,
@@ -360,8 +359,7 @@ export function AppWorkspace(props: AppProps) {
     live.runs,
   );
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
-  const security = useSecurity(bridge, workspaceId);
-  const memory = useMemo(() => createMemoryPort(bridge, workspaceId), [bridge, workspaceId]);
+  const { security, memory } = useSettingsPorts(bridge, workspaceId);
   const mcp = useMemo(() => createMcpPort(bridge, live.capabilities), [bridge, live.capabilities]);
   const enableMcp = useCallback(async () => {
     if (bridge === undefined) {
@@ -532,6 +530,7 @@ export function AppWorkspace(props: AppProps) {
                     onSaveComposerSendShortcut: composerShortcutSaver,
                     actions: actions,
                     memory: memory,
+                    security: security,
                   })}
                 />
               ) : null}

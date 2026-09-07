@@ -1,13 +1,17 @@
-import { Alert, Button, Modal, Popconfirm, Select, Switch, Tag } from 'antd';
+import { Alert, Button, Popconfirm, Select, Switch, Tag } from 'antd';
 import { Copy, Globe2, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import type { ApprovalRule } from '@topos/core/protocol';
 
-import { approvalResourceLabel, approvalTargetLabel, copiedRule } from './security-center-view.js';
-import type { SecurityPort } from './use-security.js';
-import { useSecurityOperation } from './use-security-operation.js';
-import styles from './security-center.module.css';
+import {
+  approvalResourceLabel,
+  approvalTargetLabel,
+  copiedRule,
+} from '@/features/security/model/security-center-view.js';
+import type { SecurityPort } from '@/features/security/model/security-port.js';
+import { useSecurityOperation } from '@/features/security/application/use-security-operation.js';
+import styles from '@/features/security/ui/security-center.module.css';
 
 type Filter = 'all' | string;
 
@@ -53,7 +57,7 @@ export function SecurityRulesPane(props: {
         await props.onRefresh();
       });
     if (rule.effect === 'deny' && !next) {
-      Modal.confirm({
+      confirmOverlay({
         title: '停用拒绝规则？',
         content: `变更前：阻止 ${approvalTargetLabel(rule.matcher)}。变更后：不再由此规则阻止。`,
         okText: '确认停用',
@@ -73,7 +77,7 @@ export function SecurityRulesPane(props: {
         await props.onRefresh();
       });
     if (target === 'user' && rule.effect === 'allow') {
-      Modal.confirm({
+      confirmOverlay({
         title: '提升为用户级允许规则？',
         content: `变更前：仅当前工作区。变更后：所有工作区均可批准 ${approvalTargetLabel(rule.matcher)}。`,
         okText: '确认提升',
@@ -231,3 +235,5 @@ export function SecurityRulesPane(props: {
     </div>
   );
 }
+
+import { confirmOverlay } from '@/shared/ui/AppOverlay.js';

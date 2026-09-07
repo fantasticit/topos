@@ -1,8 +1,9 @@
 import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it } from 'vitest';
-import { ComposerAnswer } from '@/ComposerAnswer.js';
-import type { PendingRequest, RequestAnswer } from '@/pending-request.js';
+import { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer.js';
+import type { PendingRequest } from '@/platform/host/contracts/pending-request.js';
+import type { RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
 
 afterEach(cleanup);
 

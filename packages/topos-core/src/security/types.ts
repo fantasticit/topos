@@ -159,6 +159,7 @@ export interface ApprovalSubject {
   /** 宿主按真实路径、连接摘要等冻结出的结构化目标。 */
   readonly target?: ApprovalMatcher | undefined;
   readonly pathTarget?: 'file' | 'directory' | undefined;
+  readonly searchesDescendants?: boolean | undefined;
   /** 当前沙箱的结构化边界要求显式批准，本字段不改变沙箱本身。 */
   readonly requiresApproval?: boolean | undefined;
 }
@@ -179,12 +180,14 @@ export interface ApprovalPolicyRuntime {
   load(): Promise<LoadedApprovalPolicy>;
   isTaskPreapproved?(violation: BoundaryViolation | undefined): boolean;
   readonly audit?: ApprovalAuditRuntime | undefined;
-  persistSelection?(
+  /** 仅准备候选，不得使规则可见；闸门在裁决审计成功后调用 publish。 */
+  prepareSelection?(
     candidate: ApprovalCandidate,
     context: ApprovalContext,
   ): Promise<{
     readonly ruleId?: string | undefined;
-    /** 裁决审计落盘失败时撤回刚创建的长期规则，避免“执行被拒绝但规则已生效”。 */
+    readonly publish: () => Promise<void>;
+    /** 发布自身失败时撤回可能已落盘的部分结果。 */
     readonly rollback?: (() => Promise<void>) | undefined;
   }>;
   /** 更新长期规则命中统计；统计失败不得改变本次安全裁决。 */

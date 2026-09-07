@@ -1,11 +1,11 @@
-import { Alert, Button, Input, Modal, Switch } from 'antd';
+import { Alert, Button, Input, Switch } from 'antd';
 import { Download, FolderOpen, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import type { EffectiveApprovalSettings } from '@topos/core/protocol';
 
-import type { SecurityPort } from './use-security.js';
-import styles from './security-center.module.css';
+import type { SecurityPort } from '@/features/security/model/security-port.js';
+import styles from '@/features/security/ui/security-center.module.css';
 
 export function SecurityAdvancedPane(props: {
   readonly settings: EffectiveApprovalSettings;
@@ -176,7 +176,7 @@ export function SecurityAdvancedPane(props: {
           </Button>
         </div>
       </section>
-      <Modal
+      <AppModal
         {...modalPending}
         open={confirmHighRisk}
         title="开启高风险长期授权？"
@@ -195,8 +195,8 @@ export function SecurityAdvancedPane(props: {
         <p>
           开启后，您可以为批量删除与配额越界创建有明确上限的长期允许规则。已有强制保护不会因此失效。
         </p>
-      </Modal>
-      <Modal
+      </AppModal>
+      <AppModal
         {...modalPending}
         open={confirmExport}
         title="导出 JSONL 完整原文？"
@@ -205,8 +205,8 @@ export function SecurityAdvancedPane(props: {
       >
         {error === '' ? null : <Alert type="error" role="alert" title={error} showIcon />}
         <p>导出包含完整原始入参，可能含有敏感信息。请确认保存位置和使用范围后继续。</p>
-      </Modal>
-      <Modal
+      </AppModal>
+      <AppModal
         {...modalPending}
         open={purgePreview !== null}
         title="清理中央原始审计？"
@@ -228,7 +228,9 @@ export function SecurityAdvancedPane(props: {
             ? ''
             : `${purgePreview.from} 至 ${purgePreview.to}，共 ${purgePreview.records} 条记录。此操作无法撤销。`}
         </p>
-      </Modal>
+      </AppModal>
     </div>
   );
 }
+
+import { AppModal } from '@/shared/ui/AppOverlay.js';

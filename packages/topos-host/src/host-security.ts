@@ -142,12 +142,16 @@ async function normalizedRuleFor(
   context: GovernanceContext,
   rule: ApprovalRule,
   workspaceId?: string,
+  frozen = false,
 ): Promise<ApprovalRule> {
   const scope = rule.scope;
   const normalizedRule = {
     ...rule,
     matcher: normalizeApprovalMatcher(rule.matcher, context.process.pathResolver),
   };
+  if (frozen && JSON.stringify(normalizedRule.matcher) !== JSON.stringify(rule.matcher)) {
+    throw new TypeError('审批目标已变更，不能发布授权。请重新审批当前目标。');
+  }
   const current = await settingsFor(context, workspaceId);
   assertPersistableApprovalRule(normalizedRule, {
     allowHighRiskPersistentGrants: current.allowHighRiskPersistentGrants,
@@ -160,8 +164,9 @@ async function saveRuleFor(
   context: GovernanceContext,
   rule: ApprovalRule,
   workspaceId?: string,
+  frozen = false,
 ): Promise<void> {
-  const normalized = await normalizedRuleFor(context, rule, workspaceId);
+  const normalized = await normalizedRuleFor(context, rule, workspaceId, frozen);
   if (normalized.scope === 'session') {
     throw new TypeError('会话规则只能由正在运行的会话日志创建。');
   }
@@ -281,8 +286,8 @@ export function createHostSecurity(process: ProcessContext, userId: string): Hos
           audit,
           settings: (workspaceId) => settingsFor(context, workspaceId),
           rules: (workspaceId) => rulesFor(context, workspaceId),
-          saveRule: (rule, workspaceId) => saveRuleFor(context, rule, workspaceId),
-          validateRule: (rule, workspaceId) => normalizedRuleFor(context, rule, workspaceId),
+          saveRule: (rule, workspaceId) => saveRuleFor(context, rule, workspaceId, true),
+          validateRule: (rule, workspaceId) => normalizedRuleFor(context, rule, workspaceId, true),
           async recordRuleHit(ruleId, workspaceId) {
             const available = await rulesFor(context, workspaceId);
             const rule = available.find((item) => item.id === ruleId);

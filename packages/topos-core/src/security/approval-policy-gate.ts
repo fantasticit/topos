@@ -328,6 +328,7 @@ export async function prepareApprovalPolicy(
     effect,
     target,
     command,
+    searchesDescendants: subject.searchesDescendants,
     rules: independentBoundary
       ? loaded.rules.filter((rule) => rule.effect === 'deny')
       : loaded.rules,

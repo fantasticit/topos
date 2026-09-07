@@ -1,4 +1,4 @@
-import { Alert, Button, Drawer, Input, Modal, Select, Tag } from 'antd';
+import { Alert, Button, Input, Select, Tag } from 'antd';
 import { ChevronLeft, ChevronRight, FileJson2, ListPlus } from 'lucide-react';
 import { useState } from 'react';
 
@@ -10,10 +10,13 @@ import type {
   SecurityAuditQuery,
 } from '@topos/core/protocol';
 
-import { approvalDecisionLabel, approvalResourceLabel } from './security-center-view.js';
-import type { SecurityPort } from './use-security.js';
-import { useSecurityOperation } from './use-security-operation.js';
-import styles from './security-center.module.css';
+import {
+  approvalDecisionLabel,
+  approvalResourceLabel,
+} from '@/features/security/model/security-center-view.js';
+import type { SecurityPort } from '@/features/security/model/security-port.js';
+import { useSecurityOperation } from '@/features/security/application/use-security-operation.js';
+import styles from '@/features/security/ui/security-center.module.css';
 
 export function SecurityAuditPane(props: {
   readonly page: SecurityAuditPage;
@@ -78,7 +81,7 @@ export function SecurityAuditPane(props: {
     ) {
       return;
     }
-    Modal.confirm({
+    confirmOverlay({
       title: '从审计记录创建允许规则？',
       content: '新规则仅适用于当前工作区，并使用宿主记录的原始结构化范围。',
       okText: '创建规则',
@@ -221,7 +224,7 @@ export function SecurityAuditPane(props: {
           下一页
         </Button>
       </div>
-      <Drawer
+      <AppDrawer
         open={selected !== null}
         size={620}
         title="审计详情"
@@ -288,7 +291,9 @@ export function SecurityAuditPane(props: {
             ) : null}
           </div>
         )}
-      </Drawer>
+      </AppDrawer>
     </div>
   );
 }
+
+import { confirmOverlay, AppDrawer } from '@/shared/ui/AppOverlay.js';

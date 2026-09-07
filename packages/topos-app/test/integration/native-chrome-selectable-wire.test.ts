@@ -155,6 +155,7 @@ describe('桌面壳的文本可选契约：每个内容容器都接上了 [data-
    */
   it('src 下真正带 [data-selectable] 的文件，与登记在册的这份名单一一对应', () => {
     const owned = readdirSync(srcDir, { recursive: true, encoding: 'utf8' })
+      .map((name) => name.replaceAll('\\', '/'))
       .filter((name) => name.endsWith('.tsx'))
       .filter((name) => occurrences(read(name), 'data-selectable') > 0);
 

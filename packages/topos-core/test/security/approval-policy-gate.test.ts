@@ -46,7 +46,7 @@ describe('策略派生原因与任务预批准', () => {
             },
           ],
         }),
-        persistSelection: async () => ({ ruleId: 'pattern' }),
+        prepareSelection: async () => ({ ruleId: 'pattern', publish: async () => {} }),
       },
       permission: async (request) => {
         candidates.push(
@@ -222,7 +222,7 @@ describe('策略派生原因与任务预批准', () => {
     const gate = createApprovalGate({
       policy: {
         load: async () => ({ mode: 'strict', modeSource: 'user-default', rules: [] }),
-        persistSelection: async () => {
+        prepareSelection: async () => {
           throw new Error('磁盘已满');
         },
       },

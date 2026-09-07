@@ -78,7 +78,7 @@ export async function web(listening, artifactRoot) {
   });
   await server.listen();
   const runtime = process.env.ACCEPTANCE_PLAYWRIGHT ?? require.resolve('playwright');
-  const { chromium } = await import(pathToFileURL(runtime).href);
+  const { chromium } = require(runtime);
   const browser = await chromium.launch({ headless: true, channel: 'msedge' });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [];

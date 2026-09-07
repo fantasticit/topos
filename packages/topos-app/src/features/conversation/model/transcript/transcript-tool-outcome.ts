@@ -1,4 +1,4 @@
-import type { GuiRow } from './transcript-model.js';
+import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
 /** 拒绝和取消是未执行的终态，不能以普通成功活动呈现。 */
 export function toolOutcomeFields(event: Record<string, unknown>): Partial<GuiRow> {

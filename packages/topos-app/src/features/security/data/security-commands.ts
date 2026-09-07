@@ -6,13 +6,9 @@ import type {
   SecurityAuditQuery,
 } from '@topos/core/protocol';
 
-import type { HostBridge } from './host-bridge.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
 
-export interface SecurityOverview {
-  readonly settings: EffectiveApprovalSettings;
-  readonly counts: { readonly allow: number; readonly deny: number; readonly external: number };
-  readonly recentBlocked: SecurityAuditPage['items'];
-}
+import type { SecurityOverview } from '@/features/security/model/security-port.js';
 
 function recordOf(value: unknown, label: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -25,10 +21,15 @@ export async function loadSecurityOverview(
   bridge: HostBridge,
   workspaceId: string,
 ): Promise<SecurityOverview> {
-  return recordOf(
-    await bridge.call('security.overview', workspaceId === '' ? {} : { workspaceId }),
-    '安全中心',
-  ) as unknown as SecurityOverview;
+  const effective = bridge.call('security.overview', workspaceId === '' ? {} : { workspaceId });
+  const [overview, userOverview] = await Promise.all([
+    effective,
+    workspaceId === '' ? effective : bridge.call('security.overview', {}),
+  ]);
+  return {
+    ...recordOf(overview, '安全中心'),
+    userSettings: recordOf(userOverview, '用户安全设置')['settings'],
+  } as unknown as SecurityOverview;
 }
 
 export async function loadApprovalRules(

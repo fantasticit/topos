@@ -1,8 +1,13 @@
 import { expect, it } from 'vitest';
 import type { RequestFrame } from '@topos/core/protocol';
-import { applyEnvelope, emptyLive, reduceLive, upsertSession } from '@/live-state.js';
-import { answeredPartsOf } from '@/pending-request.js';
-import { projectRequestRow } from '@/transcript-model.js';
+import {
+  applyEnvelope,
+  emptyLive,
+  reduceLive,
+  upsertSession,
+} from '@/app/composition/live-state.js';
+import { answeredPartsOf } from '@/features/conversation/model/requests/pending-request.js';
+import { projectRequestRow } from '@/features/conversation/model/transcript/transcript-model.js';
 
 it.each(['session', 'workspace'] as const)(
   '候选编号经过真实应答折叠后保留 %s 授权范围',

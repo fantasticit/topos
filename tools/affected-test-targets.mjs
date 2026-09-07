@@ -1,3 +1,4 @@
+import { APPROVAL_TEST_TARGETS } from './approval-test-targets.mjs';
 import { WIKI_TEST_TARGETS } from './affected-test-targets-wiki.mjs';
 import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
 import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
@@ -14,6 +15,13 @@ import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-
  */
 
 export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
+  // 安全中心的公开接口与设置组合端口到达工作台，保持与主干相同的完整回归口径。
+  'packages/topos-app/src/app/composition/use-settings-ports.ts',
+  'packages/topos-app/src/features/security/index.ts',
+  'packages/topos-app/src/features/security/data/index.ts',
+  'packages/topos-app/src/features/security/data/security-port.ts',
+  'packages/topos-app/src/features/security/model/index.ts',
+  'packages/topos-app/src/features/security/model/security-port.ts',
   ...APP_MODULE_FULL_COVERAGE,
   'packages/topos-app/vitest.config.ts',
   /*
@@ -107,47 +115,12 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  * 会红——这比再加一条容易被忘记同步的守卫用例可靠。
  */
 export const TARGETED_TEST_ENTRIES = [
+  ...APPROVAL_TEST_TARGETS,
   ...APP_MODULE_TARGETS,
   ...WIKI_TEST_TARGETS,
   ['tools/app-module-test-targets.mjs', ['affected-tests.test.ts']],
-  [
-    'packages/topos-core/src/store/local/event-stream-index.ts',
-    [
-      'test/store/event-store-incremental.test.ts',
-      'test/store/event-store.test.ts',
-      'test/store/crash-recovery.test.ts',
-    ],
-  ],
-  [
-    'packages/topos-core/src/store/local/event-store.ts',
-    [
-      'test/store/event-store-incremental.test.ts',
-      'test/store/event-store.test.ts',
-      'test/store/crash-recovery.test.ts',
-    ],
-  ],
-  [
-    'packages/topos-core/src/store/local/segment-file.ts',
-    ['test/store/event-store-incremental.test.ts', 'test/store/crash-recovery.test.ts'],
-  ],
-  [
-    'packages/topos-core/src/session/approval.ts',
-    ['test/session/approval-incremental.test.ts', 'test/session/approval-events.test.ts'],
-  ],
-  [
-    'packages/topos-core/src/security/approval.ts',
-    ['test/security/approval.test.ts', 'test/security/approval-policy-gate.test.ts'],
-  ],
-  [
-    'packages/topos-host/src/host-approval-policy.ts',
-    ['test/approval-incremental.test.ts', 'test/host-approval-policy.test.ts'],
-  ],
-  [
-    'packages/topos-cli/src/commands/cli-security.ts',
-    ['test/commands/approval-incremental.test.ts', 'test/commands/cli-security.test.ts'],
-  ],
+
   ['tools/browser-test-plan.mjs', ['affected-tests.test.ts']],
-  ['tools/affected-test-targets.mjs', ['affected-tests.test.ts']],
   [
     'packages/topos-app/src/features/capabilities/ui/capability-pane.module.css',
     ['test/integration/capability-scroll.browser.test.ts'],
@@ -164,106 +137,11 @@ export const TARGETED_TEST_ENTRIES = [
     'packages/topos-app/test/capability-scroll.html',
     ['test/integration/capability-scroll.browser.test.ts'],
   ],
-  [
-    'packages/topos-core/src/loop/pipeline.ts',
-    [
-      'test/loop/pipeline.test.ts',
-      'test/loop/pipeline-file-policy.test.ts',
-      'test/loop/pipeline-command-pattern.test.ts',
-      'test/loop/pipeline-approval-errors.test.ts',
-    ],
-  ],
-  [
-    'packages/topos-core/src/tools/security.ts',
-    ['test/loop/pipeline-file-policy.test.ts', 'test/loop/pipeline-command-pattern.test.ts'],
-  ],
+
   // 命令通配：纯匹配、真实策略入口与协议兼容均有独立行为回归。
-  [
-    'packages/topos-core/src/security/command-pattern.ts',
-    [
-      'test/security/command-pattern.test.ts',
-      'test/security/command-pattern-policy.test.ts',
-      'test/security/approval-policy-gate.test.ts',
-    ],
-  ],
-  [
-    'packages/topos-core/src/security/approval-policy.ts',
-    ['test/security/approval-policy.test.ts', 'test/security/command-pattern-policy.test.ts'],
-  ],
-  [
-    'packages/topos-core/src/security/approval-policy-gate.ts',
-    ['test/security/approval-policy-gate.test.ts', 'test/security/command-pattern-policy.test.ts'],
-  ],
-  ['packages/topos-core/src/security/approval-store.ts', ['test/security/approval-store.test.ts']],
-  [
-    'packages/topos-core/src/security/approval-audit.ts',
-    [
-      'test/security/security-audit.test.ts',
-      'test/security/approval-policy-gate.test.ts',
-      'test/security/approval-audit.test.ts',
-    ],
-  ],
-  [
-    'packages/topos-core/src/security/approval-authorization.ts',
-    ['test/security/approval.test.ts', 'test/security/approval-policy-gate.test.ts'],
-  ],
-  [
-    'packages/topos-core/src/security/approval-verdict.ts',
-    ['test/security/approval.test.ts', 'test/security/approval-policy-gate.test.ts'],
-  ],
-  [
-    'packages/topos-cli/src/view/requests.ts',
-    ['test/view/requests.test.ts', 'test/view/request-candidate-compat.test.ts'],
-  ],
-  ['packages/topos-host/src/permission-frame.ts', ['test/permission-frame.test.ts']],
-  ['packages/topos-host/src/security-export.ts', ['test/security-export.test.ts']],
-  [
-    'packages/topos-host/src/security-rpc.ts',
-    ['test/security-rpc.test.ts', 'test/security-export.test.ts'],
-  ],
-  ['packages/topos-app/src/use-security-operation.ts', ['test/security-center.test.tsx']],
-  ['packages/topos-app/src/security-center-view.ts', ['test/security-center.test.tsx']],
+
   // 审批修正：覆盖真实应答组件、治理交互及控制面参数传递。
-  [
-    'packages/topos-app/src/ComposerAnswer.tsx',
-    ['test/composer-answer.test.tsx', 'test/composer-permission.test.tsx'],
-  ],
-  [
-    'packages/topos-app/src/ComposerPermissionAnswer.tsx',
-    ['test/composer-answer.test.tsx', 'test/composer-permission.test.tsx'],
-  ],
-  [
-    'packages/topos-app/src/approval-presentation.ts',
-    ['test/composer-answer.test.tsx', 'test/composer-permission.test.tsx'],
-  ],
-  [
-    'packages/topos-app/src/composer-permission.module.css',
-    ['test/composer-permission.test.tsx', 'test/tone-tokens-defined.test.ts'],
-  ],
-  [
-    'packages/topos-app/src/transcript-tool-outcome.ts',
-    ['test/transcript-approval.test.tsx', 'test/process-card.test.tsx'],
-  ],
-  [
-    'packages/topos-core/src/session/replay.ts',
-    ['test/session/replay.test.ts', 'test/session/approval-replay.test.ts'],
-  ],
-  [
-    'packages/topos-app/src/composer-answer.module.css',
-    [
-      'test/composer-answer.test.tsx',
-      'test/composer-permission.test.tsx',
-      'test/tone-tokens-defined.test.ts',
-    ],
-  ],
-  ['packages/topos-app/src/SecurityRulesPane.tsx', ['test/security-center.test.tsx']],
-  ['packages/topos-app/src/SecurityAuditPane.tsx', ['test/security-center.test.tsx']],
-  ['packages/topos-app/src/SecurityAdvancedPane.tsx', ['test/security-center.test.tsx']],
-  [
-    'packages/topos-app/src/security-commands.ts',
-    ['test/security-commands.test.ts', 'test/use-security.test.tsx'],
-  ],
-  ['packages/topos-app/src/use-security.ts', ['test/use-security.test.tsx']],
+
   ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-targets.mjs', ['affected-tests.test.ts']],
@@ -309,7 +187,7 @@ export const TARGETED_TEST_ENTRIES = [
       'test/integration/app.live.test.tsx',
       'test/integration/run-ledger-wire.test.ts',
       'test/platform/host/session-queue-scope.test.tsx',
-      'test/approval-history.test.ts',
+      'test/integration/approval-history.test.ts',
     ],
   ],
   /*

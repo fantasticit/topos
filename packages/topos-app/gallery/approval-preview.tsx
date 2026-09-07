@@ -1,13 +1,13 @@
 /** 真实界面离线夹具：明确阻断宿主发现与换票，不执行命令或操作用户授权。 */
 import { createRoot } from 'react-dom/client';
-import { App } from '@/App.js';
-import { initialState } from '@/app-state.js';
-import type { PendingRequest } from '@/pending-request.js';
+import { App } from '@/app/App.js';
+import { initialState } from '@/app/composition/app-state.js';
+import type { PendingRequest } from '@/platform/host/contracts/pending-request.js';
 import 'antd/dist/reset.css';
-import '@/tokens.css';
-import '@/native-chrome.css';
-import '@/markdown.css';
-import '@/antd-button.css';
+import '@/shared/theme/tokens.css';
+import '@/shared/theme/native-chrome.css';
+import '@/shared/ui/markdown.css';
+import '@/shared/theme/antd-button.css';
 
 // App 缺省会自动发现宿主；不传 bridge 并不代表离线。
 delete window.__TOPOS_PORT;
