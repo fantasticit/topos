@@ -80,3 +80,37 @@ it('两个普通对话通过同一用户配置建立各自可关闭的工具会�
     }
   });
 });
+it('缺失配置、无效身份与无业务权限均拒绝建立工具会话', async () => {
+  if (server.transport !== 'stdio') {
+    throw new Error('需要 stdio 配置');
+  }
+  await expect(
+    openLarkClient('/tmp/topos-lark', { ...server, env: {} }, { workspaceRoot: '/tmp' }),
+  ).rejects.toThrow();
+  vi.mocked(runLark).mockResolvedValueOnce('{}');
+  await expect(
+    openLarkClient('/tmp/topos-lark', server, { workspaceRoot: '/tmp' }),
+  ).rejects.toThrow();
+  vi.mocked(runLark).mockResolvedValueOnce(status('other'));
+  await expect(
+    openLarkClient('/tmp/topos-lark', server, { workspaceRoot: '/tmp' }),
+  ).rejects.toThrow();
+  vi.mocked(runLark).mockImplementation(async (args) => (args[0] === 'auth' ? status() : '[]'));
+  await expect(
+    openLarkClient('/tmp/topos-lark', server, { workspaceRoot: '/tmp' }),
+  ).rejects.toThrow();
+});
+it('拒绝未发现的方法与非对象参数，不执行业务命令', async () => {
+  vi.mocked(runLark).mockImplementation(async (args) =>
+    args[0] === 'auth' ? status() : JSON.stringify([method]),
+  );
+  const client = await openLarkClient('/tmp/topos-lark', server, { workspaceRoot: '/tmp' });
+  try {
+    vi.mocked(runLark).mockClear();
+    await expect(client.callTool('execute', { method: 'unknown' }, undefined)).rejects.toThrow();
+    await expect(client.callTool('search', [], undefined)).rejects.toThrow();
+    expect(runLark).not.toHaveBeenCalled();
+  } finally {
+    await client.close();
+  }
+});
