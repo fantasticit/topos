@@ -517,3 +517,11 @@
 :global(html[data-native-style='liquid-glass']) .taskFilters :global(.ant-btn):hover {
   color: hsl(var(--foreground) / 0.76);
 }
+
+.pluginNav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+  width: 100%;
+}

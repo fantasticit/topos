@@ -73,6 +73,10 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
    * 它在这里不是"允许界面引"，恰恰相反：它在这里，是为了让那种误引**指到真正的
    * 那一半**，从而在用例里当场炸出来，而不是安静地拿到一个残缺的模块。
    */
+  '@topos/plugin-automation/browser': path.resolve(
+    here,
+    '../topos-plugin-automation/src/browser.ts',
+  ),
   '@topos/plugin-automation/node': path.resolve(
     here,
     '../topos-plugin-automation/src/node/index.ts',

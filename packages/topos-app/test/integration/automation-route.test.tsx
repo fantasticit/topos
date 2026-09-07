@@ -50,11 +50,22 @@ function sidebarState(route: AppState['route']): AppState {
 }
 
 describe('侧栏：有一个够得着的去处', () => {
+  it('未注册插件入口时不出现写死的定时任务', () => {
+    const view = render(
+      <AppSidebar state={sidebarState('launchpad')} dispatch={vi.fn()} workspaces={[]} />,
+    );
+    expect(view.container.querySelector('[data-nav-route="automation"]')).toBeNull();
+  });
   it('点它就切到「定时任务」', async () => {
     const user = userEvent.setup();
     const dispatch = vi.fn();
     const view = render(
-      <AppSidebar state={sidebarState('launchpad')} dispatch={dispatch} workspaces={[]} />,
+      <AppSidebar
+        additionalNav={[{ id: 'automation', title: '定时任务', icon: null }]}
+        state={sidebarState('launchpad')}
+        dispatch={dispatch}
+        workspaces={[]}
+      />,
     );
 
     await user.click(view.container.querySelector('[data-nav-route="automation"]') as Element);
@@ -64,7 +75,12 @@ describe('侧栏：有一个够得着的去处', () => {
 
   it('人在这一页时那一项是选中的', () => {
     const view = render(
-      <AppSidebar state={sidebarState('automation')} dispatch={vi.fn()} workspaces={[]} />,
+      <AppSidebar
+        additionalNav={[{ id: 'automation', title: '定时任务', icon: null }]}
+        state={sidebarState('automation')}
+        dispatch={vi.fn()}
+        workspaces={[]}
+      />,
     );
 
     expect(
@@ -79,7 +95,12 @@ describe('侧栏：有一个够得着的去处', () => {
    */
   it('它是一个去处，不是一级导航的第三项', () => {
     const view = render(
-      <AppSidebar state={sidebarState('automation')} dispatch={vi.fn()} workspaces={[]} />,
+      <AppSidebar
+        additionalNav={[{ id: 'automation', title: '定时任务', icon: null }]}
+        state={sidebarState('automation')}
+        dispatch={vi.fn()}
+        workspaces={[]}
+      />,
     );
 
     expect(view.container.querySelector('[data-nav="automation"]')).toBeNull();

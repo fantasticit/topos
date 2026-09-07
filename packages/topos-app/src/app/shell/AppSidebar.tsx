@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import {
   AlertCircle,
   Bot,
-  CalendarClock,
   Check,
   ChevronDown,
   CircleCheck,
@@ -214,34 +213,30 @@ export function AppSidebar(props: {
                 }}
               />
             ))}
-            {/*
-             * **「定时任务」排在常驻去处之后。**
-             *
-             * 它与「新建任务」是两回事：那颗是"现在开始做一件事"，这一枚是"按时间
-             * 自动发起的那些"。两格并列时名字必须分得开，否则用户不知道该点哪个。
-             */}
-            {(props.additionalNav ?? []).map((surface) => (
-              <Button
-                key={surface.id}
-                type="text"
-                className={nav.item ?? ''}
-                data-nav-route={surface.id}
-                data-active={String(state.route === surface.id)}
-                aria-label={surface.title}
-                title={surface.title}
-                icon={surface.icon}
-                onClick={() => dispatch({ type: 'route', route: surface.id })}
+            {Boolean(props.additionalNav?.length) && (
+              <div
+                className={styles.pluginNav}
+                role="group"
+                aria-label="插件扩展"
+                data-nav-group="plugins"
               >
-                {collapsed ? undefined : surface.title}
-              </Button>
-            ))}
-            <AutomationNavButton
-              collapsed={collapsed}
-              active={state.route === 'automation'}
-              onClick={() => {
-                dispatch({ type: 'route', route: 'automation' });
-              }}
-            />
+                {(props.additionalNav ?? []).map((surface) => (
+                  <Button
+                    key={surface.id}
+                    type="text"
+                    className={nav.item ?? ''}
+                    data-nav-route={surface.id}
+                    data-active={String(state.route === surface.id)}
+                    aria-label={surface.title}
+                    title={surface.title}
+                    icon={surface.icon}
+                    onClick={() => dispatch({ type: 'route', route: surface.id })}
+                  >
+                    {collapsed ? undefined : surface.title}
+                  </Button>
+                ))}
+              </div>
+            )}
             {/*
              * **折起来时，任务列表得有个够得着的入口。**
              *
@@ -437,39 +432,6 @@ function navActive(id: PrimaryNavId, route: MainRoute): boolean {
     return route === 'expert-skills' || route === 'workflows';
   }
   return routeForNav(id) === route;
-}
-
-/**
- * 「定时任务」那个去处。
- *
- * ## 为什么它不在 `PRIMARY_NAV` 里
- *
- * 那张表是**一级导航的闭集**，`app.behavior` 里有用例钉住它的成员；「定时任务」
- * 是它旁边的一个运行入口，不属于资产与工作区目录。同理它的记号是 `data-nav-route`
- * 而不是 `data-nav`：后者是那个闭集的判据，
- * 混进去会让守着闭集的用例读到一个不属于它的成员。
- *
- * 长相与 `NavButton` 一致（同一份 `nav.item`）：用户看到的是并排的三个去处，
- * 它们在屏幕上本来就该是同一种东西。
- */
-function AutomationNavButton(props: { active: boolean; collapsed: boolean; onClick: () => void }) {
-  return (
-    <Button
-      type="text"
-      htmlType="button"
-      block={!props.collapsed}
-      className={nav.item ?? ''}
-      data-nav-route="automation"
-      data-icon="lucide"
-      data-active={String(props.active)}
-      aria-label="定时任务"
-      title="定时任务"
-      icon={<CalendarClock size={16} />}
-      onClick={props.onClick}
-    >
-      {props.collapsed ? undefined : '定时任务'}
-    </Button>
-  );
 }
 
 function NavButton(props: {

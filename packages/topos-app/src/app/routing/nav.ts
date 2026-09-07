@@ -22,7 +22,7 @@ export const MAIN_ROUTES = [
    *
    * **叫「定时任务」不叫「任务」**——工作栏 `launchpad` 已经是「新建任务」，两格并列时
    * 用户分不清该点哪个。它不进 `PRIMARY_NAV`：那张表是一级导航的闭集，侧栏那个去处
-   * 单独一枚（见 `AppSidebar` 里那段注释）。
+   * 由插件的入口声明注册，启用后显示在插件扩展区。
    */
   'automation',
 ] as const;

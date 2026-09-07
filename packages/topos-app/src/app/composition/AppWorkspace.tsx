@@ -1,6 +1,6 @@
 import { WorkspaceHeader } from './AssistantWorkbar.js';
 import { AppComposerDock } from './AppComposerDock.js';
-import { BookOpen } from 'lucide-react';
+import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
 import { activePluginSurfaces } from '@/app/routing/wiki-surface.js';
 import { composeWikiTask } from '@/app/composition/wiki-actions.js';
 import { createWikiService } from '@/features/wiki/data/index.js';
@@ -479,10 +479,10 @@ export function AppWorkspace(props: AppProps) {
           onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
           sidebar={
             <AppSidebar
-              additionalNav={activePluginSurfaces(live.capabilities).map(({ id, title }) => ({
+              additionalNav={activePluginSurfaces(live.capabilities).map(({ id, title, icon }) => ({
                 id,
                 title,
-                icon: <BookOpen size={16} />,
+                icon: <PluginSurfaceIcon name={icon} />,
               }))}
               state={navigation.sidebarState}
               dispatch={dispatch}

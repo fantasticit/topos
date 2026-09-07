@@ -37,6 +37,16 @@ describe('知识库阅读与接线', () => {
     expect(activePluginSurfaces([capability]).map((surface) => surface.id)).toEqual(['wiki']);
     expect(activePluginSurfaces([{ ...capability, enabled: false }])).toEqual([]);
   });
+  it('定时任务入口同样由插件启停决定', () => {
+    const capability = {
+      id: 'automation',
+      packageName: '@topos/plugin-automation',
+      enabled: true,
+      selfEnabled: true,
+    };
+    expect(activePluginSurfaces([capability]).map((surface) => surface.id)).toEqual(['automation']);
+    expect(activePluginSurfaces([{ ...capability, enabled: false }])).toEqual([]);
+  });
   it('全文查找、切换页面和来源回跳使用实际文件路径', () => {
     const { container } = setup();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '内容关键词' } });
