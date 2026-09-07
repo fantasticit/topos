@@ -1,0 +1,174 @@
+/**
+ * **一轮的交付物再多，模型说的话也得在屏幕上。**
+ *
+ * 实测原话：「在工作区随便放个文件，对话内容就展示错乱了」。那位用户把一个解压出来
+ * 的整包放进了交付目录，轮次末的收录器把里面每一个文件都收成了一件产物——转录里那一
+ * 轮下面挂了上千行文件名，而 `AppTranscript` 的窗口只有 400 行，模型自己说的每个字都
+ * 被挤了出去。
+ *
+ * 收录侧的闸门锁在 `@topos/plugin-artifact`（`OUTPUT_COLLECT_LIMIT`）。这里锁的是另一半，
+ * 而它**独立成立**：存量工作区里已经躺着几万条记录，只修收录救不了那些会话；何况闸门
+ * 放行的 200 份画出来照样是一屏文件名。
+ *
+ * **判据落在「画了几行」与「正文还在不在」上**，不落在文案上。
+ */
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  applyFrame,
+  emptyTranscript,
+} from '@/features/conversation/model/transcript/transcript-model.js';
+import { TURN_ARTIFACT_LIMIT } from '@/features/conversation/model/transcript/transcript-artifacts.js';
+import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
+import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
+import type { ServerFrame } from '@topos/core/protocol';
+
+afterEach(cleanup);
+
+function frame(seq: number, event: Record<string, unknown>, runId = 'r1'): ServerFrame {
+  return { v: 1, runId, seq, ts: seq, kind: 'event', event } as never;
+}
+
+function artifactFrame(seq: number, index: number): ServerFrame {
+  return frame(seq, {
+    type: 'artifact.published',
+    artifact: {
+      id: `a${String(index)}`,
+      name: `pkg/node_modules/dep-${String(index)}/index.js`,
+      kind: 'other',
+      mediaType: 'application/octet-stream',
+      bytes: 12,
+      digest: `sha256-${String(index)}`,
+      createdAt: index,
+      labels: [],
+      origin: { runId: 'r1' },
+      locator: `blob://a${String(index)}`,
+    },
+  });
+}
+
+/** 一轮里灌进 `count` 件产物，正文在最前面。 */
+function floodedTurn(count: number): TranscriptState {
+  const frames: ServerFrame[] = [
+    frame(1, { type: 'message.delta', channel: 'answer', text: '写好了' }),
+  ];
+  for (let index = 0; index < count; index += 1) {
+    frames.push(artifactFrame(index + 2, index));
+  }
+  return frames.reduce(applyFrame, emptyTranscript());
+}
+
+function cards(): number {
+  return document.querySelectorAll('[data-artifact-card]').length;
+}
+
+function overflowCount(): string | undefined {
+  return (
+    document.querySelector('[data-artifact-overflow]')?.getAttribute('data-artifact-overflow') ??
+    undefined
+  );
+}
+
+describe('一轮的交付物列表有上限', () => {
+  it('上千件产物时只画上限那么多行', () => {
+    render(<TranscriptPane transcript={floodedTurn(1200)} session={undefined} />);
+
+    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
+  });
+
+  it('没画出来的那些有一行交代，且数得出还剩多少', () => {
+    render(<TranscriptPane transcript={floodedTurn(1200)} session={undefined} />);
+
+    expect(overflowCount()).toBe(String(1200 - TURN_ARTIFACT_LIMIT));
+  });
+
+  /*
+   * **这一条才是「展示错乱」本身。**
+   *
+   * 折叠若发生在窗口截断之后（例如只在产物棚里裁），行早就把 400 行窗口占满了，
+   * 正文在进棚之前就已经被 `windowRows` 丢掉。判据因此是正文在不在屏幕上，
+   * 而不是棚里剩几行。
+   */
+  it('正文没有被产物挤出窗口', () => {
+    render(<TranscriptPane transcript={floodedTurn(1200)} session={undefined} />);
+
+    const text = document.querySelector('[data-view="transcript"]')?.textContent ?? '';
+    expect(text.includes('写好了')).toBe(true);
+  });
+
+  it('产物没到上限时一行不折，也没有那条交代行', () => {
+    render(<TranscriptPane transcript={floodedTurn(3)} session={undefined} />);
+
+    expect(cards()).toBe(3);
+    expect(overflowCount()).toBeUndefined();
+  });
+
+  it('刚好等于上限时全部画出来', () => {
+    render(<TranscriptPane transcript={floodedTurn(TURN_ARTIFACT_LIMIT)} session={undefined} />);
+
+    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
+    expect(overflowCount()).toBeUndefined();
+  });
+
+  /*
+   * **Wire**：那一行说得出还剩多少，还得**去得了**。没有这一步，被折起来的产物在界面上
+   * 就成了一个死胡同——用户看得见数字，点不开东西。
+   */
+  it('点折叠行打开资料库', () => {
+    const opened: number[] = [];
+    render(
+      <TranscriptPane
+        transcript={floodedTurn(1200)}
+        session={undefined}
+        onOpenLibrary={() => opened.push(1)}
+      />,
+    );
+
+    const row = document.querySelector('[data-artifact-overflow]');
+    fireEvent.click(row as Element);
+
+    expect(opened).toHaveLength(1);
+  });
+
+  /*
+   * **历史回放走的是另一条路**：`artifact.published` 是 agent 事件、不进会话日志，
+   * 于是重开一条旧会话时那一轮的产物是从资料库按 `runId` 查出来挂上去的
+   * （`artifactRowsByBlockOf`）。两条路各折各的，漏一条的形态是"实时不刷屏、
+   * 打开历史照样刷屏"。
+   */
+  it('历史回放挂上来的产物同样折叠', () => {
+    const state = [
+      frame(1, { type: 'message.delta', channel: 'answer', text: '第一轮完成' }),
+    ].reduce(applyFrame, emptyTranscript());
+    const library = Array.from({ length: 300 }, (_, index) => ({
+      id: `h${String(index)}`,
+      name: `out/dep-${String(index)}.js`,
+      kind: 'other',
+      status: 'available',
+      bytes: 10,
+      createdAt: index,
+      mediaType: 'application/octet-stream',
+      sessionId: 's1',
+      runId: 'original-r1',
+    }));
+
+    render(
+      <TranscriptPane
+        transcript={state}
+        session={{
+          sessionId: 's1',
+          workspaceId: 'w1',
+          phase: 'idle',
+          pendingRequests: [],
+          requestOutcomes: {},
+        }}
+        library={library}
+        historicalRunIds={['original-r1']}
+      />,
+    );
+
+    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
+    expect(overflowCount()).toBe(String(300 - TURN_ARTIFACT_LIMIT));
+  });
+});

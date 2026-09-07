@@ -68,8 +68,16 @@ export type { ArtifactBlobReader, ArtifactBlobWriter, ArtifactFs } from './artif
 export type { PublishArtifactInput, SnapshotDeps } from './artifact/publish.js';
 export { snapshotArtifact } from './artifact/publish.js';
 
-export type { CollectOutputInput, CollectedArtifact } from './artifact/collect.js';
-export { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from './artifact/collect.js';
+export type {
+  CollectOutputInput,
+  CollectOutputResult,
+  CollectedArtifact,
+} from './artifact/collect.js';
+export {
+  DEFAULT_OUTPUT_DIRNAME,
+  OUTPUT_COLLECT_LIMIT,
+  collectOutputDir,
+} from './artifact/collect.js';
 export { DEFAULT_DRAFTS_DIRNAME } from './artifact/index.js';
 
 export type { AutoSupersedesInput } from './artifact/version.js';

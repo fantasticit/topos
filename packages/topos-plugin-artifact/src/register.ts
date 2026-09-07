@@ -23,6 +23,7 @@ import {
 import { collectOutputDir } from './artifact/collect.js';
 import {
   ARTIFACT_COLLECT_FAILED_CODE,
+  ARTIFACT_COLLECT_SKIPPED_CODE,
   DEFAULT_OUTPUT_DIRNAME,
   announcedArtifacts,
   artifactConfigOf,
@@ -30,6 +31,23 @@ import {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 交付目录被体量闸门挡下时对用户说的那句话。**句子在这一层组织，不在运行时里**：
+ * 只有这里知道这个部署把交付目录叫什么名字。
+ *
+ * 三段齐（`rules/user-facing-copy.md`）：本轮没收录任何东西、为什么、他此刻能做什么。
+ * **不写"删掉"**：产物是快照，但资料库那一页会把交付目录里已经不存在的行藏起来
+ * （`topos-host/src/library-rpc.ts` 的 `listable`）——叫用户删，等于叫他把先前的交付
+ * 从那一页上抹掉。移出去则两头都在。
+ */
+function skippedMessageOf(dirname: string, skipped: { files: number; limit: number }): string {
+  return (
+    `工作区的 ${dirname} 目录中有 ${String(skipped.files)} 份文件，` +
+    `超过单轮收录上限 ${String(skipped.limit)} 份，本轮未收录任何交付物。` +
+    `请将非交付内容（例如解压出的整包、依赖目录）移出该目录后重试。`
+  );
 }
 
 /**
@@ -53,7 +71,8 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
     return undefined;
   }
   const workspace = run.session.workspace;
-  const dir = path.join(workspace.scope.root, artifacts.outputDir ?? DEFAULT_OUTPUT_DIRNAME);
+  const dirname = artifacts.outputDir ?? DEFAULT_OUTPUT_DIRNAME;
+  const dir = path.join(workspace.scope.root, dirname);
   const bus = workspace.process.registry.events;
   return bus.use(AGENT_TURN_STOPPING, async (payload, next) => {
     /*
@@ -77,13 +96,21 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
     }
     await next();
     try {
-      await collectOutputDir({
+      const result = await collectOutputDir({
         // 收录到的每一件都要上线：宣告接在资料库的发布口上，两条产生路径共用。
         library: announcedArtifacts(run, config),
         fs: workspace.process.workspaceFs,
         dir,
         origin: { sessionId: payload.sessionId, runId: payload.runId },
       });
+      if (result.skipped !== undefined) {
+        config.events?.({
+          type: 'notice',
+          level: 'warn',
+          code: ARTIFACT_COLLECT_SKIPPED_CODE,
+          message: skippedMessageOf(dirname, result.skipped),
+        });
+      }
     } catch (error) {
       config.events?.({
         type: 'notice',

@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from '@/artifact';
+import { DEFAULT_OUTPUT_DIRNAME, OUTPUT_COLLECT_LIMIT, collectOutputDir } from '@/artifact';
 
 import { bytesOf, makeLibraryFixture, originOf, textOf, type LibraryFixture } from './support';
 
@@ -34,7 +34,7 @@ async function collect(
     dir: outDir(current),
     origin: { sessionId: origin.sessionId, runId: origin.runId },
   });
-  return collected.map((item) => item.artifact.name);
+  return collected.collected.map((item) => item.artifact.name);
 }
 
 describe('约定输出目录的收录', () => {
@@ -120,7 +120,7 @@ describe('写到一半的文件不被收录', () => {
     // 轮次还在进行，文件继续被写。
     fixture.file('out/report.csv', '前半段。后半段。收尾。');
 
-    const collected = await collectOutputDir({
+    const { collected } = await collectOutputDir({
       library: fixture.library,
       fs: fixture.fs,
       dir: outDir(fixture),
@@ -209,5 +209,79 @@ describe('重复扫描不制造版本噪声', () => {
     // 第二个会话一件都不该收：文件一个字没改，只是换了个人来扫。
     expect(second).toEqual([]);
     expect(await fixture.records()).toHaveLength(2);
+  });
+});
+
+/*
+ * **交付目录里可能躺着的不只是交付物。**
+ *
+ * 实测形态：用户把一个解压出来的整包（含 `node_modules/`）放进了交付目录，一轮结束
+ * 收录器把里面**每一个文件**收成一件产物——资料库一次涨到三万条，转录里那一轮下面
+ * 挂了几千行文件名，模型自己说的话被整个挤出屏幕（`AppTranscript` 的窗口只有 400 行）。
+ *
+ * 闸门问的是**目录的体量**，而且问在读任何一个字节之前：一万份文件光是读进来算摘要
+ * 就已经是这次事故的一半代价。
+ */
+describe('交付目录的体量闸门', () => {
+  function fillOutDir(current: LibraryFixture, count: number): void {
+    for (let index = 0; index < count; index += 1) {
+      current.file(`out/pkg/node_modules/dep-${String(index)}/index.js`, `第 ${String(index)} 份`);
+    }
+  }
+
+  it('文件数超过上限时一件都不收，并把超了多少说出来', async () => {
+    fixture = makeLibraryFixture('flood');
+    fillOutDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
+
+    const result = await collectOutputDir({
+      library: fixture.library,
+      fs: fixture.fs,
+      dir: outDir(fixture),
+      origin: { sessionId: 'sess-1', runId: 'run-1' },
+    });
+
+    expect(result.collected).toEqual([]);
+    expect(result.skipped).toEqual({
+      files: OUTPUT_COLLECT_LIMIT + 1,
+      limit: OUTPUT_COLLECT_LIMIT,
+    });
+    // 一件都没进库：整批不收，而不是收一半——收一半会让「交付齐不齐」变成掷骰子。
+    expect(await fixture.library.search()).toEqual([]);
+  });
+
+  it('刚好等于上限时照收：闸门挡的是一棵目录树，不是一次多产几份', async () => {
+    fixture = makeLibraryFixture('at-limit');
+    fillOutDir(fixture, OUTPUT_COLLECT_LIMIT);
+
+    const result = await collectOutputDir({
+      library: fixture.library,
+      fs: fixture.fs,
+      dir: outDir(fixture),
+      origin: { sessionId: 'sess-1', runId: 'run-1' },
+    });
+
+    expect(result.collected).toHaveLength(OUTPUT_COLLECT_LIMIT);
+    expect(result.skipped).toBeUndefined();
+  });
+
+  it('闸门在读字节之前就拦下：被挡的那一轮一个文件都没被读过', async () => {
+    fixture = makeLibraryFixture('no-read');
+    fillOutDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
+    const reads: string[] = [];
+
+    await collectOutputDir({
+      library: fixture.library,
+      fs: {
+        ...fixture.fs,
+        readBytes: async (file: string) => {
+          reads.push(file);
+          return fixture?.fs.readBytes(file) ?? new Uint8Array();
+        },
+      },
+      dir: outDir(fixture),
+      origin: { sessionId: 'sess-1', runId: 'run-1' },
+    });
+
+    expect(reads).toEqual([]);
   });
 });

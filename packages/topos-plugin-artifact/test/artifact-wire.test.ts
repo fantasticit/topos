@@ -4,10 +4,11 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_TOOL_KINDS } from '@topos/core';
+import type { AgentEvent } from '@core/protocol/events';
 
-import { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME } from '@/artifact';
+import { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME, OUTPUT_COLLECT_LIMIT } from '@/artifact';
 import { ARTIFACT_TOOL_NAMES } from '@/tools';
-import { artifactLibraryFor } from '@/runtime';
+import { ARTIFACT_COLLECT_SKIPPED_CODE, artifactLibraryFor } from '@/runtime';
 
 import { wiring } from './support/wiring';
 
@@ -103,6 +104,39 @@ describe('约定输出目录的收录接在轮次终止上', () => {
         mode: 'waterfall',
       }),
     ).toBe(0);
+  });
+
+  /*
+   * **交付目录被灌满时，那一轮的通知是用户唯一能看见的东西。**
+   *
+   * 实测原话「在工作区随便放个文件，对话内容就展示错乱了」：放进交付目录的是一个解压
+   * 出来的整包，一轮结束后每个文件都成了一件产物，转录里那一轮下面挂了几千行文件名。
+   * 闸门本身在 `artifact/collect.ts` 上锁着；这里锁的是**接线**——挡下来之后必须有一句
+   * 话送到用户面前，否则现象从"刷屏"变成"什么都没发生"，而后者一样查不出原因。
+   */
+  it('交付目录里的文件数超过上限时整批不收，并把原因送到用户面前', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('看一眼就好。')] });
+    const outDir = path.join(fixture.workspaceRoot, DEFAULT_OUTPUT_DIRNAME);
+    fs.mkdirSync(path.join(outDir, 'pkg', 'node_modules'), { recursive: true });
+    for (let index = 0; index <= OUTPUT_COLLECT_LIMIT; index += 1) {
+      fs.writeFileSync(
+        path.join(outDir, 'pkg', 'node_modules', `dep-${String(index)}.js`),
+        `第 ${String(index)} 份`,
+      );
+    }
+
+    await fixture.agent(wiring()).start({ input: userInput('随便聊聊') });
+
+    expect(await artifactLibraryFor(fixture.workspace).search()).toEqual([]);
+    const notice = fixture.events.find(
+      (event): event is Extract<AgentEvent, { type: 'notice' }> =>
+        event.type === 'notice' && event.code === ARTIFACT_COLLECT_SKIPPED_CODE,
+    );
+    expect(notice).toMatchObject({ level: 'warn' });
+    // 三段式（`rules/user-facing-copy.md`）：本轮的结果、为什么、下一步做什么。
+    expect(notice?.message).toContain(String(OUTPUT_COLLECT_LIMIT + 1));
+    expect(notice?.message).toContain('未收录任何交付物');
+    expect(notice?.message).toContain('移出该目录');
   });
 
   it('关掉自动收录后，写进 out/ 的文件不再成为产物', async () => {

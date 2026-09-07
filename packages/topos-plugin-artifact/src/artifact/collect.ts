@@ -13,6 +13,10 @@
  *
  * 收录不是「把工作区所有文件都收进来」：只有**这个目录**里的东西才是交付物，
  * 临时脚本、依赖目录与日志留在工作区别处，一个都不进资料库。
+ *
+ *  3. **体量有闸门**（{@link OUTPUT_COLLECT_LIMIT}）。上面那条边界只说得清"哪个目录"，
+ *     说不清"目录里躺着的是不是交付物"——用户完全可能把一个解压出来的整包放进去。
+ *     实测形态见闸门自己的注释。
  */
 import path from 'node:path';
 
@@ -63,6 +67,47 @@ export interface CollectedArtifact {
   readonly supersededPrevious: boolean;
 }
 
+/**
+ * 一次扫描最多认多少份交付物。**超过它整批不收。**
+ *
+ * ## 为什么需要这道闸门
+ *
+ * 「只收这个目录」挡得住工作区别处的噪声，挡不住目录**自己**被灌满：交付目录是给
+ * 模型和用户共用的一个普通目录，谁都可以往里放一棵目录树。实测原话是「在工作区随便
+ * 放个文件，对话内容就展示错乱了」——放进去的是一个解压出来的整包（带 `node_modules/`），
+ * 那一轮结束后：每个文件被读进内存、算摘要、复制进对象库、发一条 `artifact.published`，
+ * 于是资料库一次涨到三万条（`topos-host/src/library-rpc.ts` 记着那次实测：单次应答
+ * 32532 行、13.4 MB），而转录只有 400 行窗口——模型自己说的每个字都被文件名挤出了屏幕。
+ *
+ * ## 为什么整批不收，而不是收前 200 份
+ *
+ * 收一半会让「这次交付齐不齐」变成掷骰子，且**没有任何人看得出少了哪几份**：产物按
+ * 目录遍历序被截断，与"哪些是成品"毫无关系。整批不收 + 把原因说给用户（`register.ts`
+ * 那条通知），是一个可分辨、可自救的降级：把非交付内容移出去，下一轮照收。
+ *
+ * ## 为什么按「目录里的文件总数」而不是「这次新增几份」
+ *
+ * 「新增几份」要先把每个文件读出来算摘要才知道——而那正是这次事故里最贵的一步。
+ * 闸门必须问在读任何一个字节之前，于是它只能问 `listFiles` 已经给出的那个数。
+ *
+ * **代价说清楚**：交付目录里长期躺着 200 份以上的成品时，自动收录从此停摆（显式发布
+ * 那条路不受影响）。取 200 是因为交付清单是给人看的东西——超过 200 份就不再是一份
+ * 清单，而是一棵目录树；而真实交付里过不了这个数。
+ */
+export const OUTPUT_COLLECT_LIMIT = 200;
+
+export interface CollectOutputResult {
+  /** 这一轮收进来的产物。被闸门挡下时是空的。 */
+  readonly collected: readonly CollectedArtifact[];
+  /**
+   * 被体量闸门挡下时的两个数：目录里有多少份、上限是多少。**没被挡就整个缺席**。
+   *
+   * 只回数字，不回文案：给用户的原话由宿主那一侧组织（那里才知道目录叫什么名字、
+   * 这条通知长什么样），运行时不替它写句子。
+   */
+  readonly skipped?: { readonly files: number; readonly limit: number } | undefined;
+}
+
 /** 名称即相对输出目录的路径，统一用 `/`：层级是有意义的，`report/2024/q1.csv` 不该被压平。 */
 function nameOf(dir: string, file: string): string {
   return path.relative(dir, file).replaceAll('\\', '/');
@@ -77,12 +122,14 @@ function nameOf(dir: string, file: string): string {
  * 名字不同但摘要相同也不收录：显式发布用人读的名字、目录收录再用文件名，会把
  * 同一份东西并排成两条。
  */
-export async function collectOutputDir(
-  input: CollectOutputInput,
-): Promise<readonly CollectedArtifact[]> {
+export async function collectOutputDir(input: CollectOutputInput): Promise<CollectOutputResult> {
   const files = await input.fs.listFiles(input.dir);
   if (files.length === 0) {
-    return [];
+    return { collected: [] };
+  }
+  // 闸门问在读字节之前：一万份文件光是读进来算摘要就已经是那次事故的一半代价。
+  if (files.length > OUTPUT_COLLECT_LIMIT) {
+    return { collected: [], skipped: { files: files.length, limit: OUTPUT_COLLECT_LIMIT } };
   }
   const existing = await input.library.search({ includeHistory: true, includeCleaned: true });
   const known: Artifact[] = existing.map((entry) => entry.artifact);
@@ -138,5 +185,5 @@ export async function collectOutputDir(
     known.push(artifact);
     collected.push({ artifact, supersededPrevious: previousId !== undefined });
   }
-  return collected;
+  return { collected };
 }
