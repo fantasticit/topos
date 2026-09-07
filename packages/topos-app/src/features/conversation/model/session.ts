@@ -4,6 +4,7 @@ import { type PendingRequest } from '@/platform/host/contracts/pending-request.j
 
 export interface UiSession {
   readonly assistantName?: string;
+  readonly assistantIcon?: string;
   readonly sessionId: string;
   readonly workspaceId: string;
   readonly phase: SessionPhase;

@@ -206,7 +206,7 @@ export async function titledSessions(
   for (const session of sessions) {
     const assistantName = names.get(session.sessionId);
     if (assistantName !== undefined) {
-      out.push({ ...session, title: assistantName, assistantName });
+      out.push({ ...session, title: assistantName.assistantName, ...assistantName });
       continue;
     }
     const title = await firstUserTextOf(

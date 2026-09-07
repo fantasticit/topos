@@ -168,6 +168,11 @@ export function ChannelAssistants({
         </>
       ) : (
         <>
+          {data?.catalog
+            .filter((definition) => definition.id === current?.provider)
+            .map((definition) => (
+              <ConnectorProviderIcon key={definition.id} definition={definition} size={22} />
+            ))}
           <span>{current?.name}</span>
           <Button
             type="text"

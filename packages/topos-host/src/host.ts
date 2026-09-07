@@ -687,7 +687,9 @@ export class ToposHost {
     this.broadcast({
       type: 'session',
       session:
-        assistantName === undefined ? session : { ...session, assistantName, title: assistantName },
+        assistantName === undefined
+          ? session
+          : { ...session, ...assistantName, title: assistantName.assistantName },
     });
     this.emitStatus(id, 'idle');
     return session;

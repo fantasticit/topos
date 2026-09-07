@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { ConnectorAdapter, ConnectorDefinition, Credential } from '@topos/plugin-connectors';
+import { FEISHU_ICON } from './feishu-icon.js';
 import { authorizeFeishu } from './feishu-auth.js';
 import { feishuMessageOf } from './feishu-message.js';
 import { feishuQueue, type ChannelDocuments } from './feishu-queue.js';
@@ -8,6 +9,7 @@ import { createFeishuTransport, type FeishuTransport } from './feishu-transport.
 
 export const FEISHU_CHANNEL_DEFINITION: ConnectorDefinition = {
   id: 'feishu',
+  icon: FEISHU_ICON,
   name: '飞书集成',
   description: '通过飞书机器人向助理发送任务，在私聊或提及机器人的群会话中接收回复。',
   auth: 'qr',

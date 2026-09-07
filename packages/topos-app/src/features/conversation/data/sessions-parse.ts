@@ -15,6 +15,7 @@ export function asSessions(value: unknown): UiSession[] {
       createdAt?: unknown;
       title?: unknown;
       assistantName?: unknown;
+      assistantIcon?: unknown;
     };
     if (typeof item.sessionId !== 'string' || typeof item.workspaceId !== 'string') {
       return [];
@@ -24,6 +25,7 @@ export function asSessions(value: unknown): UiSession[] {
         ...(typeof item.assistantName === 'string' && item.assistantName
           ? { assistantName: item.assistantName }
           : {}),
+        ...(typeof item.assistantIcon === 'string' ? { assistantIcon: item.assistantIcon } : {}),
         sessionId: item.sessionId,
         workspaceId: item.workspaceId,
         phase: typeof item.phase === 'string' ? (item.phase as UiSession['phase']) : 'idle',

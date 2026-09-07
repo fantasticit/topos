@@ -4,6 +4,7 @@ import { Archive } from 'lucide-react';
 import { type UiSession } from '@/features/conversation/model/session.js';
 import { MentionText } from '../../../shared/ui/MentionText.js';
 import styles from '../../../shared/ui/sidebar.module.css';
+import { ProviderIcon } from '@/shared/ui/ProviderIcon.js';
 import { SessionStatus } from './SessionStatus.js';
 
 export function SidebarSessionRow(props: {
@@ -50,6 +51,7 @@ function SessionButton(props: { session: UiSession; current: boolean; onClick: (
       onClick={props.onClick}
     >
       <SessionStatus session={props.session} />
+      {props.session.assistantName && <ProviderIcon icon={props.session.assistantIcon} size={18} />}
       <span className={styles.rowLabel}>
         <MentionText text={props.session.preview ?? props.session.sessionId} />
       </span>
