@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { useSessionThinking } from '@/features/conversation/application/composer/use-session-thinking.js';
+import { useSessionThinking } from '@/app/composition/use-session-thinking.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readThinkingChoice, saveThinkingChoice } from '@/platform/browser/session-thinking.js';
 

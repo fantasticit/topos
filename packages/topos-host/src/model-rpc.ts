@@ -1,3 +1,4 @@
+import { validateThinking } from '@topos/core/thinking';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -114,8 +115,6 @@ function defaultsOf(raw: unknown, purpose: ModelPurpose): ModelDefaults {
   }
   return { purpose };
 }
-
-import { validateThinking } from '@topos/core/thinking';
 
 function profileFrom(raw: unknown, id: string): ModelProfile {
   const value = asRecord(raw, 'profile');

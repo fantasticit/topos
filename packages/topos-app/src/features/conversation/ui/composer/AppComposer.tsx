@@ -195,9 +195,18 @@ function workspaceFilesProps(hint: WorkspaceFilesHint | undefined): {
   return hint === undefined ? {} : { workspaceFiles: hint };
 }
 
+function SendRefusal({ message }: { message: string | undefined }) {
+  return message === undefined ? null : <Alert type="warning" showIcon title={message} />;
+}
+
+function sendDisabled(stops: boolean, reason: string | undefined): boolean {
+  return !stops && reason !== undefined;
+}
+
 export function AppComposer(props: {
   thinkingControl?: import('react').ReactNode;
   thinkingValue?: string | undefined;
+  sendBlockedReason?: string | undefined;
   workspaceId: string;
   sandboxMode: ComposerState['sandboxMode'];
   placement: 'launchpad' | 'transcript' | 'hidden';
@@ -630,6 +639,9 @@ export function AppComposer(props: {
             editorRef.current?.setText(submission.text);
             return;
           }
+          if (props.sendBlockedReason !== undefined) {
+            return;
+          }
           props.onSend?.(
             buildPayload({
               workspaceId: props.workspaceId,
@@ -663,6 +675,7 @@ export function AppComposer(props: {
                 onPick={pickSlash}
               />
             ) : null}
+            <SendRefusal message={props.sendBlockedReason} />
             <AttachRefusal
               message={attachRefusal}
               onDismiss={() => {
@@ -751,6 +764,7 @@ export function AppComposer(props: {
                    * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
                    */
                   busy={stopsInsteadOfSends}
+                  disabled={sendDisabled(stopsInsteadOfSends, props.sendBlockedReason)}
                   sendShortcut={composerSendShortcut}
                   onStop={() => {
                     props.onStop?.();

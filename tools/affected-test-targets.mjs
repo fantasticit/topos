@@ -414,6 +414,7 @@ export const TARGETED_TEST_ENTRIES = [
   [
     'packages/topos-app/src/features/conversation/ui/composer/AppComposer.tsx',
     [
+      'test/app/thinking-wire.test.tsx',
       'test/integration/app.behavior.test.tsx',
       'test/integration/app.live.test.tsx',
       'test/features/conversation/ui/requests/composer-answer.test.tsx',

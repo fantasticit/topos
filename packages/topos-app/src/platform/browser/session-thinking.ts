@@ -1,5 +1,8 @@
-
-export function thinkingChoiceKey(workspaceId: string, sessionId: string | null, modelId: string): string {
+export function thinkingChoiceKey(
+  workspaceId: string,
+  sessionId: string | null,
+  modelId: string,
+): string {
   return `topos.thinking.${JSON.stringify([workspaceId, sessionId, modelId])}`;
 }
 
@@ -32,4 +35,3 @@ export function saveThinkingChoice(
     /* 浏览器禁止存储时仍允许发送当前选择。 */
   }
 }
-

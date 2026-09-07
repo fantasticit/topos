@@ -243,7 +243,12 @@ function eventMap(extra: FieldMap): FieldMap {
 export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> = Object.freeze({
   'session.started': eventMap({ sessionId: 'scalar' }),
   // 模型名与档案 id 都是标识，不含正文：直出即可。
-  'run.model': eventMap({ runId: 'scalar', model: 'scalar', profileId: 'scalar' }),
+  'run.model': eventMap({
+    runId: 'scalar',
+    model: 'scalar',
+    profileId: 'scalar',
+    thinking: 'payload',
+  }),
   'run.tools': eventMap({
     runId: 'scalar',
     tools: { list: { name: 'scalar', description: 'text', inputSchema: 'payload' } },
@@ -261,6 +266,7 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
   }),
   'assistant.message': eventMap({
     text: 'text',
+    reasoning: 'text',
     toolCalls: { list: { callId: 'scalar', name: 'scalar', input: 'payload' } },
   }),
   /*

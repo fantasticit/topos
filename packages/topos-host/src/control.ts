@@ -1,3 +1,4 @@
+import { submitFrom } from './session-submit-rpc.js';
 import { handleWiki, WIKI_METHODS } from './wiki-rpc.js';
 import { handleConnector, CONNECTOR_METHODS } from './connectors/rpc.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
@@ -179,7 +180,7 @@ const METHODS: Record<string, MethodHandler> = {
   'session.archive': archiveSessionFrom,
   // 强制接管：抢一把被别端握着的会话锁。**用户显式点头才走这条**，见 `takeoverSession`。
   'session.takeover': (host, params) => host.takeoverSession(requiredString(params, 'sessionId')),
-  'session.submit': submitFrom,
+  'session.submit': (host, params) => submitFrom(host, params, sandboxOf(params)),
   'session.interrupt': interruptFrom,
   'session.answer': answerFrom,
   /*
@@ -458,19 +459,6 @@ async function archiveSessionFrom(
 ): Promise<{ archived: true }> {
   await host.archiveSession(requiredString(params, 'sessionId'));
   return { archived: true };
-}
-
-function submitFrom(host: ToposHost, params: Record<string, unknown>): Promise<unknown> {
-  return host.submit(
-    requiredString(params, 'sessionId'),
-    requiredString(params, 'text'),
-    sandboxOf(params),
-    // 会话级的模型选择：界面上那个下拉挑的是这一段对话用它，不改全局默认。
-    optionalString(params, 'modelProfileId'),
-    undefined,
-    undefined,
-    optionalString(params, 'thinkingValue'),
-  );
 }
 
 /**

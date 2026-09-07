@@ -141,3 +141,35 @@ describe('模型思考配置', () => {
     );
   });
 });
+
+it('开启思考后，旧的正文和工具调用消息不附加空思考字段', () => {
+  const body = buildChatRequest({
+    model: 'model-a',
+    stream: true,
+    thinking: { toggle: { parameter: 'thinking.type', enabled: true } },
+    messages: deriveMessages('s1', [
+      { seq: 1, value: { type: 'assistant.message', text: '旧回复', toolCalls: [] } },
+      {
+        seq: 2,
+        value: {
+          type: 'assistant.message',
+          toolCalls: [{ callId: 'c1', name: 'Read', input: {} }],
+        },
+      },
+      {
+        seq: 3,
+        value: { type: 'assistant.message', text: '无思考内容', reasoning: '', toolCalls: [] },
+      },
+      { seq: 4, value: { type: 'assistant.message', reasoning: '分析', toolCalls: [] } },
+    ]).messages,
+  });
+  expect(body.messages).toEqual([
+    { role: 'assistant', content: '旧回复' },
+    {
+      role: 'assistant',
+      tool_calls: [{ id: 'c1', type: 'function', function: { name: 'Read', arguments: '{}' } }],
+    },
+    { role: 'assistant', content: '无思考内容' },
+    { role: 'assistant', content: '', reasoning_content: '分析' },
+  ]);
+});

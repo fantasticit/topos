@@ -188,7 +188,7 @@ export function AppSettings(props: {
   memory?: MemoryPort | undefined;
 }) {
   const models = props.models ?? [];
-  const [pane, setPane] = useState<SettingsPane>(props.initialPane ?? 'appearance');
+  const [pane, setPane] = useState<SettingsPane>(() => props.initialPane ?? 'appearance');
   /*
    * **摆得出来的那几格**。少了这张表，导航按钮与右侧内容各判各的可用性，
    * 而判歪的那一次形态是：按钮在、点进去一片空白。

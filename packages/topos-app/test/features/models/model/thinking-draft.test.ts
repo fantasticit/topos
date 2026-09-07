@@ -7,7 +7,11 @@ import {
   setThinkingOption,
   type LevelThinking,
 } from '@/features/models/model/thinking-draft.js';
-import { emptyProfileDraft, validProfileDraft, withPurpose } from '@/features/models/ui/model-profile-form.js';
+import {
+  emptyProfileDraft,
+  validProfileDraft,
+  withPurpose,
+} from '@/features/models/ui/model-profile-form.js';
 import { asModelDoc } from '@/features/models/data/models-parse.js';
 import { profileDraftOf } from '@/features/models/ui/model-profile-form.js';
 

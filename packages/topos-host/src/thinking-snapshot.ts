@@ -43,6 +43,7 @@ export function thinkingForRun(
 } {
   if (
     snapshot !== undefined &&
+    snapshot.request !== null &&
     (snapshot.remoteModelId !== profile.remoteModelId || snapshot.baseUrl !== profile.baseUrl)
   ) {
     throw new Error('模型端点已变更，无法使用提交时的思考配置。请重新选择模型并发送。');

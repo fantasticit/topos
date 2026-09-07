@@ -13,6 +13,7 @@
  */
 import type { ModelContentBlock, ModelMessage } from '../../session/types.js';
 import type { ToolSchema, TransportRequest } from '../types.js';
+import { replaysReasoning, thinkingParameters } from '../thinking.js';
 
 export interface RequestBuildOptions {
   /**
@@ -97,7 +98,7 @@ function messagesOf(message: ModelMessage, replayReasoning: boolean): readonly W
   const role = message.role === 'system' || message.role === 'assistant' ? message.role : 'user';
   wire.push({
     role,
-    ...(replayReasoning && role === 'assistant'
+    ...(reasoning !== ''
       ? {
           content: text,
           reasoning_content: reasoning,
@@ -119,8 +120,6 @@ function toolsOf(tools: readonly ToolSchema[]): readonly unknown[] {
     },
   }));
 }
-
-import { replaysReasoning, thinkingParameters } from '../thinking.js';
 
 export function buildChatRequest(
   request: TransportRequest,

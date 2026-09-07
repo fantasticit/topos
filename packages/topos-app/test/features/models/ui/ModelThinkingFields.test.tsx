@@ -3,7 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ThinkingConfig } from '@topos/core/thinking';
-import { ProfileFields, emptyProfileDraft, validProfileDraft } from '@/features/models/ui/model-profile-form.js';
+import {
+  ProfileFields,
+  emptyProfileDraft,
+  validProfileDraft,
+} from '@/features/models/ui/model-profile-form.js';
 afterEach(cleanup);
 
 function Harness({ onSave }: { onSave: (thinking: ThinkingConfig | undefined) => void }) {

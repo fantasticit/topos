@@ -34,6 +34,7 @@ function aliasOf(): Record<string, string> {
 const SRC_OF: Readonly<Record<string, string>> = {
   '@topos/core': coreSrc,
   '@topos/core/protocol': coreSrc,
+  '@topos/core/thinking': coreSrc,
   // `@topos/core/skills` 那一条没了：技能整块搬去了 `@topos/plugin-skill`。
   '@topos/plugin-skill': skillSrc,
   '@topos/core/deploy': coreSrc,
@@ -46,6 +47,7 @@ const SRC_OF: Readonly<Record<string, string>> = {
 const SUBPATHS_OF: Readonly<Record<string, readonly string[]>> = {
   '@topos/core': [
     '@topos/core/protocol',
+    '@topos/core/thinking',
     '@topos/core/deploy',
     /*
      * **折叠器走窄入口，不从根入口 `.` 转出**：`src/index.ts` 已经顶到 `max-lines`

@@ -6,9 +6,14 @@ import {
 import { asRows } from '@/shared/lib/parse-rows.js';
 
 function thinkingConfigOf(raw: unknown) {
-  if (raw === undefined) { return {}; }
-  try { return { thinking: validateThinking(raw) }; }
-  catch { return { thinkingInvalid: true }; }
+  if (raw === undefined) {
+    return {};
+  }
+  try {
+    return { thinking: validateThinking(raw) };
+  } catch {
+    return { thinkingInvalid: true };
+  }
 }
 
 export function asModelDoc(value: unknown): {

@@ -1,3 +1,4 @@
+import { thinkingSelectionError } from '@/features/conversation/model/composer/thinking-selection.js';
 /**
  * 输入框那一坞：定位（居中 / 贴底 / 不在场）、它旁边那条失败提示、以及输入框本身。
  *
@@ -38,9 +39,9 @@ import type { SlashCommand } from '@/shared/lib/slash.js';
 import { buildPayload } from '@/shared/lib/slash.js';
 import styles from '@/shared/ui/layout.module.css';
 import { ComposerThinking } from './ComposerThinking.js';
-import { useSessionThinking } from '@/features/conversation/application/composer/use-session-thinking.js';
 
 export interface ComposerDockProps {
+  readonly thinking: { value: string | undefined; onChange: (value: string | undefined) => void };
   readonly state: ComposerState;
   readonly dispatch: (action: ComposerAction) => void;
   readonly placement: 'launchpad' | 'transcript' | 'hidden';
@@ -111,11 +112,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
    * 它们不盖任何东西。
    */
   const dockRef = useDockHeight(placement === 'transcript');
-  const thinking = useSessionThinking(
-    state.workspaceId,
-    state.currentSessionId,
-    props.currentModelId ?? '',
-  );
+  const { thinking } = props;
   const model = props.models.find((item) => item.id === props.currentModelId);
   if (placement === 'hidden') {
     return null;
@@ -192,6 +189,11 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         onCreateWorkspace={props.onCreateWorkspace}
         models={props.models}
         currentModelId={props.currentModelId}
+        sendBlockedReason={thinkingSelectionError(
+          model?.thinking,
+          thinking.value,
+          model?.thinkingInvalid,
+        )}
         thinkingValue={
           model?.thinking === undefined || model.thinking.kind === 'fixed'
             ? undefined

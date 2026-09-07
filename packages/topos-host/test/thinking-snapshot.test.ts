@@ -116,7 +116,7 @@ describe('思考设置的宿主接线', () => {
     expect(listed.profiles).toMatchObject([{ id: profileId, thinking: THINKING }]);
     expect((await readModelDoc(host.process.docs)).profiles[0]?.thinking).toEqual(THINKING);
     await expect(
-      host.submit('s1', '继续', 'read-only', profileId, undefined, 'unknown'),
+      host.submit('s1', '继续', 'read-only', profileId, undefined, undefined, 'unknown'),
     ).rejects.toThrow();
     expect(host.sessions.require('s1').phase).toBe('idle');
   });
@@ -181,4 +181,54 @@ describe('思考设置的宿主接线', () => {
     ).toThrow();
     expect(thinkingForRun(profile, { ...snapshot, request: null })).toEqual({});
   });
+});
+
+it('未配置思考的排队输入在模型变更后仍执行，且不套用新默认值', async () => {
+  const recorder = gatedTransport();
+  const { host, profileId } = await provision(recorder.transport);
+  const profile = { ...(await readModelDoc(host.process.docs)).profiles[0]! };
+  delete profile.thinking;
+  await rpc(host, 'model.profile.update', profile);
+  try {
+    await host.submit('s1', '第一条', 'read-only');
+    await vi.waitFor(() => expect(recorder.requests).toHaveLength(1));
+    await host.submit('s1', '第二条', 'read-only');
+    await rpc(host, 'model.profile.update', {
+      ...profile,
+      remoteModelId: 'model-b',
+      thinking: THINKING,
+    });
+    recorder.release();
+    await vi.waitFor(() => {
+      expect(recorder.requests).toHaveLength(3);
+      expect(host.sessions.require('s1').phase).toBe('idle');
+    });
+    expect(recorder.requests[2]).toMatchObject({ model: 'model-b' });
+    expect(recorder.requests[2]?.thinking).toBeUndefined();
+    expect(recorder.requests[2]?.messages.flatMap((message) => message.content)).toContainEqual({
+      kind: 'text',
+      text: '第二条',
+    });
+    expect(host.sessions.queueOf('s1')).toHaveLength(0);
+    expect((await host.requireModel(profileId)).profile.thinking).toEqual(THINKING);
+  } finally {
+    recorder.release();
+  }
+});
+
+it('外部输入标识仍负责去重，思考覆盖不会占用标识参数', async () => {
+  const recorder = gatedTransport();
+  const { host, profileId } = await provision(recorder.transport);
+  try {
+    await host.submit('s1', '外部输入', 'read-only', profileId, undefined, 'external-1', 'ultra');
+    await host.submit('s1', '重复输入', 'read-only', profileId, undefined, 'external-1', 'none');
+    expect(host.sessions.queueOf('s1')).toHaveLength(0);
+    await vi.waitFor(() => expect(recorder.requests).toHaveLength(1));
+    expect(recorder.requests[0]?.thinking).toEqual({ effort: 'ultra' });
+    recorder.release();
+    await vi.waitFor(() => expect(host.sessions.require('s1').phase).toBe('idle'));
+    expect(recorder.requests).toHaveLength(2);
+  } finally {
+    recorder.release();
+  }
 });
