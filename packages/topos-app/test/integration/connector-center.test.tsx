@@ -87,5 +87,5 @@ it('外部连接器入口使用 MCP 能力，不读取远程消息通道', async
   const tabs = [...view.container.querySelectorAll('[data-tab]')].map((node) =>
     node.getAttribute('data-tab'),
   );
-  expect(tabs).toEqual(['plugins', 'connectors']);
+  expect(tabs).toEqual(['plugins', 'connectors', 'mcp']);
 });

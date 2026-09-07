@@ -28,7 +28,10 @@ import { describe, expect, it } from 'vitest';
 
 import { idempotencyKeyOf, windowStartOfKey } from '@topos/plugin-automation';
 
-import { automationRefOfSessionId, automationSessionIdOf } from '@/automation/dispatch.js';
+import {
+  automationRefOfSessionId,
+  automationSessionIdOf,
+} from '@topos/plugin-automation/node/dispatch';
 
 /** 2026-09-01 09:00 Asia/Shanghai。**取一个真窗口起点**，不是 0 或 1。 */
 const WINDOW_START = 1_788_224_400_000;

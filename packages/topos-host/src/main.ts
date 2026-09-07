@@ -11,13 +11,13 @@ import {
   type ScheduleTimerSeam,
 } from '@topos/plugin-automation/node';
 
-import { createAutomationDispatch } from './automation/dispatch.js';
-import { startRunOutcomeWatcher } from './automation/outcome.js';
+import { createAutomationDispatch } from '@topos/plugin-automation/node/dispatch';
+import { startRunOutcomeWatcher } from '@topos/plugin-automation/node/outcome';
 import {
   automationStoreFor,
   provideAutomationDowntime,
   provideAutomationScheduler,
-} from './automation/wiring.js';
+} from '@topos/plugin-automation/node/host-state';
 import { createCapabilityStateTrace, readDisabledCapabilities } from './capability-state.js';
 import { capabilityEnabledSet } from './host-capabilities.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';

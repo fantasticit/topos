@@ -1,33 +1,33 @@
 # 知识库与定时任务插件归属审计
 
-## 结论
+## 2026-09-07 归属调整
 
-当前两者均未完整插件化。导航声明属于插件，不代表页面、状态与控制面也属于插件。本次只纠正导航额外留白，并记录审计结果；下述跨包迁移尚未实施。
+此前审计发现导航已由插件声明，但专用页面、状态、控制面仍分散在 app、host 和 CLI。根据用户要求，本次将这些实现收回各自插件；本文件记录最终边界，替代此前“尚未实施”的清单。
 
-## 知识库
+### plugin-wiki
 
-- `packages/topos-plugin-wiki/src/` 提供工具、提示词、布局、调查与文档解析。`browser.ts` 提供导航元数据、快照类型、链接解析和快照构建，不提供页面。
-- `packages/topos-app/src/features/wiki/` 仍拥有 WikiPane、WikiArticle、WikiImage、WikiGraph、样式、useWiki、服务契约和 RPC 适配。`data/wiki-service.ts` 直接调用 wiki.snapshot、wiki.image、wiki.delete。
-- `packages/topos-app/src/app/composition/wiki-actions.ts` 提供专用任务创建适配；AppWorkspace 创建 wiki 服务，路由层显式装配知识库页面。
-- `packages/topos-host/src/wiki-rpc.ts` 不只是注册入口，还实现知识库目录扫描、文件数与字节预算、删除及快照处理；`wiki-image.ts` 实现知识库图片格式、路径和读取限制。`control.ts` 直接注册 WIKI_METHODS/handleWiki。
+- `src/surface/` 拥有页面、文章、图谱、图片展示、样式、加载状态、服务与 RPC 调用。
+- `src/control.ts` 和 `src/image.ts` 拥有扫描预算、快照、删除规则及图片路径与格式验证。
+- 宿主注入工作区访问、能力状态和通用文件删除。插件不构造存储、执行等接缝实现。
 
-因此不能声称知识库全部由 plugin-wiki 提供。此前知识库设计主动将 UI 分层放入 app、文件读取放入 host；用户本次要求改变的是该归属裁决，不是仅调整导航顺序。
+### plugin-automation
 
-## 定时任务
+- `src/surface/` 拥有列表、编辑、时间选择、草稿校验、状态、服务和 RPC 调用。
+- `src/node/control.ts` 拥有控制面；`host-state.ts`、`dispatch.ts`、`outcome.ts`、`delivery.ts` 拥有存储生命周期、任务会话标识、执行预授权、结果追踪及投递。
+- `src/node/cli-*` 拥有命令操作、提示和格式化。CLI 只注入进程、配置、时钟、服务状态和 IO。
+- `src/node/diagnostics/` 拥有任务诊断清单、运行记录、会话关联、选择解析及导出内容；`src/surface/diagnostics/` 拥有选择与导出界面。保留现有诊断包结构。
 
-- `packages/topos-plugin-automation/src/` 已提供任务类型、调度计算、时区规则及生命周期提示；node 入口提供存储、循环执行、工具等。browser.ts 目前只提供导航声明。
-- `packages/topos-app/src/features/automation/` 仍拥有全部编辑与列表 UI、样式、useAutomation、草稿与校验、时间处理、视图投影、服务与 RPC 命令适配。
-- app/composition/live-state.ts 直接保存 AutomationSnapshot；AppWorkspace 创建服务并维护专用快照，页面路由显式提供编辑上下文。
-- `packages/topos-host/src/automation-rpc.ts` 定义 list/read/save/delete/runs 控制面及任务行转换。`automation/dispatch.ts` 实现定时任务会话标识、预授权与会话派发；`automation/outcome.ts` 追踪运行结果；`automation/wiring.ts` 保存调度器与存储接线；`connectors/automation.ts` 参与通道投递。control.ts 直接注册 AUTOMATION_METHODS/handleAutomation。
+### 通用平台与组合根
 
-因此定时任务也不符合“插件提供全部功能，app 不写专用适配”的要求。
+- 新建 `@topos/ui`：共享组件、模型/专家/技能选择器、最小 RPC 端口与页面上下文。两个插件只依赖它及 core，不反向依赖 app、host、CLI。
+- app 的 `plugin-surfaces.ts` 登记编译期页面贡献；页面状态由插件持有，app 只传平台上下文。导航继续由能力开关控制。诊断页以渲染槽挂载插件提供的导出段落。
+- host 的 `plugin-controls.ts`、`plugin-diagnostics.ts` 登记插件入口；`plugin-platform.ts` 提供通用会话、文件、环境检查和通知服务。诊断文件落盘与揭示仍属于宿主。
+- 两个组合根仍负责提示词、工具、调度循环及生命周期的装配。这是组合根职责，不是插件业务实现。
+- 这是仓内编译期插件贡献机制，不声称支持任意第三方浏览器脚本热加载。
 
-## 后续迁移边界
+### 验证门禁
 
-1. 建立通用插件页面贡献、状态与 RPC 注册协议；插件分别通过浏览器 UI 入口与 node 入口提供实现。不能让插件反向引用 app 或 host。
-2. 将两套 features 的专用页面、状态、业务服务及控制面迁入对应插件；app 只保留通用页面容器和平台能力接口。
-3. 将知识库扫描策略、图片规则、定时任务结果投影等专用业务移入插件。宿主仍负责注入工作区访问、文件能力、会话执行、权限、事件与时钟；不能为搬文件破坏组合根或安全边界。
-4. 将专用路由判断、专用全局状态字段与 control.ts 专用处理器改为贡献注册。导航图标解析可由通用图标渲染器负责。
-5. 迁移现有行为测试并补齐边界门禁：app 不再包含两套业务实现与专用 RPC 字符串，插件无反向依赖，浏览器构建不引入 node 实现，插件启停仍控制入口和执行能力。
-
-尚未实施以上迁移，不能将此次导航整理作为其完成证据。
+- 插件测试检查不存在反向包依赖，以及浏览器页面不直接导入 node 实现。
+- app 测试检查不再存在两套专用特性目录与全局状态/RPC 分支。
+- 原有行为测试迁至对应插件，app/host 保留真实装配的集成测试。
+- 实际验证结果记录在本 change 的 `verification.md`，不以文件移动数量代替行为验证。

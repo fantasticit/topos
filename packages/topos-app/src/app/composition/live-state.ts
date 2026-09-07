@@ -28,7 +28,6 @@ import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/core/protocol';
 
 // 取数据形状，不取组件——理由见 `team-board-data.ts`：这条边把整条组件链拖进了状态层。
-import { emptyAutomation, type AutomationSnapshot } from '@/features/automation/model/index.js';
 import {
   NO_PLUGIN_COMMANDS,
   type KernelPluginListing,
@@ -142,17 +141,7 @@ export interface LiveState {
    * 说得出为什么。
    */
   readonly pluginCommands: PluginCommandListing;
-  /**
-   * 「定时任务」那一屏读到的一整份：任务、运行记录、以及**后台服务在不在**。
-   *
-   * **住在这里而不是组件里**：挂在组件上的话，用户切走再切回来就得重新问一次宿主，
-   * 而 `automation.list` 在任务文档被手工改坏时会抛错——那次重问会把一条与他此刻做的
-   * 事毫无关系的失败摆回他面前。
-   *
-   * `service` 缺省是「说不上来」而不是「在跑」（`emptyAutomation`）：把不知道缺省成
-   * 在跑，界面就会在还没问过宿主时画出一屏"任务会按时执行"。
-   */
-  readonly automation: AutomationSnapshot;
+
   /**
    * host 当前**真正打开**的那个工作区。
    *
@@ -216,7 +205,6 @@ export type LiveAction =
       readonly capabilities?: readonly CapabilityRow[];
       readonly kernelPlugins?: KernelPluginListing;
       readonly pluginCommands?: PluginCommandListing;
-      readonly automation?: AutomationSnapshot;
     }
   | { readonly type: 'envelope'; readonly envelope: AgentEnvelope }
   | { readonly type: 'put-session'; readonly session: UiSession }
@@ -271,7 +259,6 @@ export function emptyLive(): LiveState {
     workflows: [],
     kernelPlugins: { plugins: [], rejected: [] },
     pluginCommands: NO_PLUGIN_COMMANDS,
-    automation: emptyAutomation(),
     capabilities: [],
     openedWorkspaceId: null,
     userName: '',

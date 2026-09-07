@@ -10,10 +10,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { startRunOutcomeWatcher } from '@/automation/outcome.js';
+import { startRunOutcomeWatcher } from '@topos/plugin-automation/node/outcome';
 import type { AutomationStore } from '@topos/plugin-automation/node';
 import type { AutomationTask } from '@topos/plugin-automation';
-import { automationStoreFor } from '@/automation/wiring.js';
+import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
 import type { AgentEnvelope } from '@/types.js';
 
 import { withHost } from '../support.js';

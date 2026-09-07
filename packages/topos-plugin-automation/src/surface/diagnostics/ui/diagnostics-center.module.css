@@ -1,0 +1,443 @@
+/*
+ * 诊断页。三段：**这台机器现在行不行**（三项探测）、**刚才那几次为什么停**
+ * （失败归因），以及**点进去看一次运行到底干了什么**（inspect）。
+ *
+ * 颜色一律走 token（`rules/frontend-theming.md`）；三档状态用 `--tone-*`，
+ * 不做大面积彩色底——一屏十几条，每条一块彩色底会盖过内容本身。
+ */
+
+.center {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/*
+ * 段标题那一行。**底下那条线不是装饰**：没有它，标题只是一行浮在卡片上方的灰字，
+ * 与"这一段的名字"读不出区别——用户看到的是一堆卡片，外加一句不知道管到哪儿的话。
+ */
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  /* --border 在亮色下是 92%，压在 100% 的卡片底上等于没有；分隔线要从前景色派生。 */
+  border-bottom: 1px solid hsl(var(--foreground) / 0.1);
+}
+
+/*
+ * 两级标题。此前段标题（「没能好好收场的运行」）与卡内小标题（「工具调用序列」）
+ * 共用同一个 12px / 56% 的样式，于是整页只有一个层级——什么都不比什么更重要。
+ */
+.heading {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: hsl(var(--foreground) / 0.88);
+}
+
+/** 卡片内部的小标题，比段标题低一级。 */
+.subheading {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+/** 段标题右端那个数：「共 5 次 · 2 类」正是这一段存在的理由。 */
+.tallyNote {
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: var(--card-padding-compact) var(--card-padding);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  transition: border-color var(--motion);
+}
+
+.row:hover {
+  border-color: var(--card-hover-border);
+}
+
+/*
+ * 状态点。**形状不带信息，颜色才带**——所以图标同时也换（组件里用 lucide 的三种
+ * 图形），色觉障碍的用户靠形状也读得出来。
+ */
+.dot {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: hsl(var(--subtle));
+}
+
+.row[data-ok='true'] .dot {
+  color: hsl(var(--tone-green));
+}
+
+.row[data-ok='false'] .dot {
+  color: hsl(var(--danger));
+}
+
+.rowBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rowTitle {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.rowDetail {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.72);
+  overflow-wrap: anywhere;
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/*
+ * 一组失败。**左边那道竖条按根因换色**：中止不是失败（`attribution.ts` 的原话），
+ * 一屏红卡里混着一条用户自己掐掉的运行，读到的是一个假的故障。
+ * 只用一道 3px 的边而不是整块彩色底——一屏几张卡，每张一块底会盖过内容本身。
+ */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid hsl(var(--danger) / 0.28);
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.group[data-cause='interrupted'] {
+  border-color: hsl(var(--tone-amber) / 0.3);
+}
+
+.groupHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+/* 形状也换，不只换颜色：色觉障碍的用户靠图形读得出这两档（与三项探测同一条）。 */
+.groupIcon {
+  display: flex;
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: hsl(var(--danger));
+}
+
+.group[data-cause='interrupted'] .groupIcon {
+  color: hsl(var(--tone-amber));
+}
+
+.groupTitleBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.groupTitleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/*
+ * **失败类型是这张卡的主语**，所以它比页面上任何一个按钮都重。此前它是一枚与
+ * 运行标识、终态并排的同款灰芯片，而旁边「看看它干了什么」那枚实边框按钮反倒最显眼
+ * ——用户第一眼读到的是一个次要动作。
+ */
+.groupTitle {
+  font-family: var(--font-mono);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.groupStatus {
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.56);
+}
+
+/*
+ * 「× 3」。**这次改版的主角**：同一件事发生了几次，此前只能靠数屏幕上有几张
+ * 一模一样的卡片才看得出来。
+ */
+.tally {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--danger) / 0.12);
+  color: hsl(var(--danger));
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.group[data-cause='interrupted'] .tally {
+  background: hsl(var(--tone-amber) / 0.14);
+  color: hsl(var(--tone-amber));
+}
+
+.groupMeta {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+/*
+ * 展开各次记录。它是全卡最轻的一个控件：多数时候用户只需要读上面那段话。
+ *
+ * **边框宽度不碰**（`antd-button.css` 那条裁决）：只改 background / color，
+ * 写 `border: 0` 的话 antd 6 会在 hover 时用 shorthand 把 1px 加回来，盒模型抖一下。
+ */
+.disclosure {
+  align-self: flex-start;
+  margin: 0;
+  padding: 2px 8px;
+  height: auto;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-xs);
+}
+
+.disclosure:hover {
+  background: var(--hover-bg);
+  color: hsl(var(--foreground) / 0.8);
+}
+
+.disclosure:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* 只转箭头，不缩放整个控件：hover 时改尺寸会让下面整列跟着跳。 */
+.chevron {
+  flex: 0 0 auto;
+  transition: transform var(--motion);
+}
+
+.disclosure[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+.occurrences {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid hsl(var(--foreground) / 0.1);
+}
+
+.occurrence {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 2px;
+  border-bottom: 1px solid hsl(var(--foreground) / 0.07);
+}
+
+.occurrence:last-child {
+  border-bottom: 0;
+}
+
+.occurrenceTime {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+/*
+ * 运行标识：**全长等宽摆出来占掉半行**，而用户对它唯一的操作是"复制去报障"。
+ * 屏幕上只留前 8 位，完整值在 `title` 与剪贴板里（`RunIdChip.tsx`）。
+ */
+.idChip {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 2px 8px;
+  height: auto;
+  border-radius: var(--radius-chip);
+  background: var(--hover-bg);
+  color: hsl(var(--foreground) / 0.72);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+}
+
+.idChip:hover {
+  background: var(--active-bg);
+  color: hsl(var(--foreground));
+}
+
+.idChip:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.idText {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 码是排障的起点，摆成芯片让它一眼可见、可复制。 */
+.code {
+  padding: 1px 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-chip);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.what {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.metricValue {
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.metricLabel {
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.56);
+}
+
+/* 工具排行：一行芯片，摆在序列前面回答"哪个用得最多"。颜色沿用码芯片那一套。 */
+.rank {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.calls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.call {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--radius-chip);
+  font-size: var(--fs-xs);
+}
+
+.call:hover {
+  background: var(--hover-bg);
+}
+
+.callSeq {
+  min-width: 34px;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.44);
+}
+
+.call[data-outcome='error'] .callName {
+  color: hsl(var(--danger));
+}
+
+.callName {
+  font-weight: 500;
+}
+
+.warning {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--tone-amber));
+}
+
+.empty {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.44);
+}
+
+.error {
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--danger) / 0.4);
+  border-radius: var(--radius-card);
+  background: hsl(var(--danger) / 0.08);
+  color: hsl(var(--danger));
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}

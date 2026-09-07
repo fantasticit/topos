@@ -1,7 +1,7 @@
 import { handleLibrary } from './library-control.js';
 import { handleAssistant, ASSISTANT_METHODS } from './assistants/rpc.js';
 import { submitFrom } from './session-submit-rpc.js';
-import { handleWiki, WIKI_METHODS } from './wiki-rpc.js';
+import { builtinControls } from './plugin-controls.js';
 import { handleConnector, CONNECTOR_METHODS } from './connectors/rpc.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
 
@@ -29,7 +29,6 @@ import {
   updateQueued,
 } from './run-queue.js';
 import { handleCapability } from './capability-rpc.js';
-import { AUTOMATION_METHODS, handleAutomation } from './automation-rpc.js';
 import { DIAGNOSTICS_METHODS, handleDiagnostics } from './diagnostics-rpc.js';
 import { doctorCheck } from './doctor-check.js';
 import { handleModel, MODEL_METHODS } from './model-rpc.js';
@@ -305,13 +304,15 @@ const METHODS: Record<string, MethodHandler> = {
    * 说出来，理由与形状写在 `automation-rpc.ts` 与 `@topos/plugin-automation` 的
    * `node/wiring.ts` 文件头。
    */
-  ...bindMethods(AUTOMATION_METHODS, handleAutomation),
+  ...Object.assign(
+    {},
+    ...builtinControls.map((control) => bindMethods(control.methods, control.handle)),
+  ),
   // 诊断信息导出三条：挑、导、揭示。此前叫 `automation.export`，改名的理由与形状
   // 都写在 `diagnostics-rpc.ts` 的文件头（包里如今装着手工开的对话正文）。
   ...bindMethods(DIAGNOSTICS_METHODS, handleDiagnostics),
   // 设置里的长期记忆管理：用户级与工作区级共用这一组读写入口。
   ...bindMethods(MEMORY_METHODS, handleMemory),
-  ...bindMethods(WIKI_METHODS, handleWiki),
   // MCP 配置与 CLI 共读用户级 config.json；列表和回执始终经过秘密脱敏。
   ...bindMethods(MCP_METHODS, handleMcp),
   ...bindMethods(CONNECTOR_METHODS, handleConnector),

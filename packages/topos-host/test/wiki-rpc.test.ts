@@ -1,7 +1,7 @@
 import { mkdir, writeFile, symlink, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readWikiSnapshot } from '@/wiki-rpc';
+import { readWikiSnapshot } from '@topos/plugin-wiki/control';
 import { dispatchControl } from '@/control';
 import { writeDisabledCapabilities } from '@/capability-state';
 import { openWorkspace, withHost } from './support';

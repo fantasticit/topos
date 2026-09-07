@@ -1,8 +1,3 @@
-import type {
-  DiagnosticsExportView,
-  DiagnosticsSelectionView,
-  DiagnosticsTargetsView,
-} from '@/features/diagnostics/model/diagnostics-view.js';
 import {
   type DoctorReport,
   type StatsOverview,
@@ -38,18 +33,4 @@ export interface DiagnosticsPort {
   readonly replaySession: (query: { readonly sessionId: string }) => Promise<SessionReplay>;
   /** 这个客户端见过的、没能好好收场的运行，最近的在前。 */
   readonly failedRuns: readonly RunRecord[];
-  /**
-   * 列出可以导出的定时任务与对话。
-   *
-   * **不带工作区**，与上面几条不同：定时任务是**用户级**的（`users/<uid>/automation/`），
-   * 而对话散在各个工作区里。按当前打开的那个去筛，用户就挑不到别处那些——
-   * 而"到点没跑"的那条恰恰可能就在别处。
-   */
-  readonly loadDiagnosticsTargets: () => Promise<DiagnosticsTargetsView>;
-  /** 把挑中的那些此刻在盘上的样子导成一份文件。 */
-  readonly exportDiagnostics: (
-    selection: DiagnosticsSelectionView,
-  ) => Promise<DiagnosticsExportView>;
-  /** 打开那份文件所在的位置。落点由宿主说，界面一个路径都不传。 */
-  readonly revealDiagnosticsExport: () => Promise<void>;
 }

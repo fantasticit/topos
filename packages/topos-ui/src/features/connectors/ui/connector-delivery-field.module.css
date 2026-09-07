@@ -1,0 +1,19 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.optional {
+  margin-left: 6px;
+  font-weight: 400;
+  color: hsl(var(--foreground) / 0.48);
+}
+.hint {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.56);
+}

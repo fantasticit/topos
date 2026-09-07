@@ -1,4 +1,4 @@
-import { createAutomationService } from '@/features/automation/data/automation-service.js';
+import { createAutomationService } from '@topos/plugin-automation/surface/data/automation-service.js';
 /**
  * 「定时任务」这一块**被停用之后，这一屏说什么**。
  *
@@ -26,9 +26,9 @@ import { initialState } from '@/app/composition/app-state.js';
 import {
   useAutomation,
   type AutomationPort,
-} from '@/features/automation/application/use-automation.js';
-import { emptyAutomation } from '@/features/automation/model/automation-view.js';
-import { AutomationPane } from '@/features/automation/ui/AutomationPane.js';
+} from '@topos/plugin-automation/surface/application/use-automation.js';
+import { emptyAutomation } from '@topos/plugin-automation/surface/model/automation-view.js';
+import { AutomationPane } from '@topos/plugin-automation/surface/ui/AutomationPane.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 

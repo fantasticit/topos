@@ -13,20 +13,11 @@ export const MAIN_ROUTES = [
   'transcript',
   'workspaces',
   'library',
-  'wiki',
   'expert-skills',
   'connectors',
   'workflows',
-  /**
-   * 「定时任务」：按时间自动发起的那些运行。
-   *
-   * **叫「定时任务」不叫「任务」**——工作栏 `launchpad` 已经是「新建任务」，两格并列时
-   * 用户分不清该点哪个。它不进 `PRIMARY_NAV`：那张表是一级导航的闭集，侧栏那个去处
-   * 由插件的入口声明注册，启用后显示在插件扩展区。
-   */
-  'automation',
 ] as const;
-export type MainRoute = (typeof MAIN_ROUTES)[number];
+export type MainRoute = (typeof MAIN_ROUTES)[number] | (string & {});
 
 export const FORBIDDEN_NAV = ['craft', 'plan', 'ask'] as const;
 

@@ -1,9 +1,9 @@
+import { AutomationDiagnostics } from '@topos/plugin-automation/surface/diagnostics/entry.js';
 import { WorkspaceHeader } from './AssistantWorkbar.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
-import { activePluginSurfaces } from '@/app/routing/wiki-surface.js';
-import { composeWikiTask } from '@/app/composition/wiki-actions.js';
-import { createWikiService } from '@/features/wiki/data/index.js';
+import { activePluginSurfaces } from '@/app/routing/plugin-surfaces.js';
+import { composeTask } from '@/app/composition/compose-task.js';
 import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
 import { setCapabilityEnabled } from '@/features/capabilities/data/index.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
@@ -27,7 +27,6 @@ import { createWorkspaceCommands } from '@/app/composition/workspace-commands.js
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { MAIN_ROUTES } from '@/app/routing/nav.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
-import { createAutomationService } from '@/features/automation/data/index.js';
 import { connectorPort } from '@/features/connectors/data/index.js';
 import { createConversationService } from '@/features/conversation/data/index.js';
 import { ConversationSearch, SubmitError } from '@/features/conversation/index.js';
@@ -54,7 +53,6 @@ import { useSessionNotifications } from '@/app/composition/use-notify.js';
 import { useSessionLibrary } from '@/app/composition/use-session-library.js';
 import { AppShell } from '@/app/shell/AppShell.js';
 import { NativeWindowControls } from '@/app/shell/WindowControls.js';
-import { useAutomation } from '@/features/automation/application/index.js';
 import {
   useSessionAttach,
   useSessionQueue,
@@ -131,7 +129,6 @@ export function AppWorkspace(props: AppProps) {
     }
   }, []);
   const bridge = useHostRuntime(props.bridge, liveDispatch);
-  const wikiService = useMemo(() => createWikiService(bridge), [bridge]);
   const workspaceService = useMemo(() => createWorkspaceService(bridge), [bridge]);
   const preferenceService = useMemo(() => createPreferenceService(bridge), [bridge]);
   const catalogService = useMemo(() => createSkillCatalogService(bridge), [bridge]);
@@ -374,19 +371,7 @@ export function AppWorkspace(props: AppProps) {
     () => (bridge === undefined ? undefined : connectorPort(bridge)),
     [bridge],
   );
-  /*
-   * 「定时任务」那一屏。**只在用户真的打开它时才去问宿主**：`automation.list` 在任务
-   * 文档被手工改坏时会抛错，而那时用户可能正在对话页——一个与他此刻做的事毫无关系的
-   * 失败跳到脸上，是最糟的那种打扰。开场那一轮拉取因此也不含它。
-   */
-  const automationService = useMemo(() => createAutomationService(bridge), [bridge]);
-  const automation = useAutomation(
-    automationService,
-    state.route === 'automation',
-    live.automation,
-    (snapshot) => dispatchLive({ type: 'hydrate', automation: snapshot }),
-    live.capabilities,
-  );
+
   const assets = live.connected
     ? assetsOf(live.skills, live.experts, workspaceId)
     : (props.assets ?? []);
@@ -514,6 +499,7 @@ export function AppWorkspace(props: AppProps) {
                 <AppSettings
                   {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
                     diagnostics: diagnostics,
+                    diagnosticsExtensions: <AutomationDiagnostics bridge={bridge} />,
                     models: models,
                     modelChannels: modelChannels,
                     currentModelId: currentModelId,
@@ -645,17 +631,9 @@ export function AppWorkspace(props: AppProps) {
                 onSummonTask={summonTask}
                 assets={assets}
                 state={{ ...state, sessions }}
-                automation={automation}
-                wiki={wikiService}
-                onWikiCompose={(text) => {
-                  void composeWikiTask(
-                    text,
-                    bridge,
-                    workspaceId,
-                    workspaces,
-                    dispatch,
-                    liveDispatch,
-                  );
+                bridge={bridge}
+                onCompose={(text) => {
+                  void composeTask(text, bridge, workspaceId, workspaces, dispatch, liveDispatch);
                 }}
               />
             }

@@ -1,3 +1,4 @@
+import type { ToposHost } from '@/host.js';
 import { createHash } from 'node:crypto';
 
 import { expect, it, vi } from 'vitest';
@@ -8,7 +9,7 @@ import {
   flushAutomationDeliveries,
   registerAutomationDelivery,
   startAutomationDeliveries,
-} from '@/connectors/automation.js';
+} from '@topos/plugin-automation/node/delivery';
 import { connectorManagerFor } from '@/connectors/wiring.js';
 
 import { openWorkspace, withHost } from '../support.js';
@@ -20,7 +21,7 @@ const result = {
   inputId: 'input-1',
 };
 
-async function prepareSettledResult(host: Parameters<typeof registerAutomationDelivery>[0]) {
+async function prepareSettledResult(host: ToposHost) {
   await openWorkspace(host);
   const session = openSessionContext(await host.workspaceOf('w1'), { sessionId: 's1' });
   await session.log.append([

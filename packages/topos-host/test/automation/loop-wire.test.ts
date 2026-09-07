@@ -20,7 +20,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { automationStoreFor } from '@/automation/wiring.js';
+import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import { daemonHeartbeatPath, startDaemon, type DaemonHandle } from '@/main.js';
 import { readHealth } from '@/health/index.js';

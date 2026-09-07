@@ -1,0 +1,17 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: 999px;
+  background: var(--mention-bg);
+  color: hsl(var(--foreground));
+  padding: 1px 8px;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.chip[data-mention-open='true'] {
+  cursor: pointer;
+}

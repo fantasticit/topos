@@ -16,13 +16,13 @@ import { openSessionLog } from '@topos/core';
 import type { SessionEvent } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
-import { automationSessionIdOf } from '@/automation/dispatch.js';
+import { automationSessionIdOf } from '@topos/plugin-automation/node/dispatch';
 import {
   automationRunsDirSegments,
   automationTaskDirSegments,
   type AutomationTask,
 } from '@topos/plugin-automation';
-import { automationStoreFor } from '@/automation/wiring.js';
+import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
 import { collectDiagnosticsTargets } from '@/diagnostics/targets.js';
 import type { ToposHost } from '@/host.js';
 

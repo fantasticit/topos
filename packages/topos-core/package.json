@@ -1,7 +1,7 @@
 {
   "name": "@topos/core",
   "version": "0.0.1",
-  "description": "Topos：通用 agent 运行时的协议与地基（领域无关，可独立发布）",
+  "description": "Topos\uff1a\u901a\u7528 agent \u8fd0\u884c\u65f6\u7684\u534f\u8bae\u4e0e\u5730\u57fa\uff08\u9886\u57df\u65e0\u5173\uff0c\u53ef\u72ec\u7acb\u53d1\u5e03\uff09",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -46,7 +46,11 @@
       "types": "./dist/model/rate-limit.d.ts",
       "import": "./dist/model/rate-limit.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./plugin-control": {
+      "types": "./dist/plugin/control.d.ts",
+      "import": "./dist/plugin/control.js"
+    }
   },
   "files": [
     "dist",

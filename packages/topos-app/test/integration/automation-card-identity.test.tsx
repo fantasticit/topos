@@ -21,11 +21,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   emptyAutomation,
   type AutomationPort,
-} from '@/features/automation/model/automation-view.js';
+} from '@topos/plugin-automation/surface/model/automation-view.js';
 import {
   AutomationPane,
   type AutomationEditorContext,
-} from '@/features/automation/ui/AutomationPane.js';
+} from '@topos/plugin-automation/surface/ui/AutomationPane.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 
 afterEach(cleanup);

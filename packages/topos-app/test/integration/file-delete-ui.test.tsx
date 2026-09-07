@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { LibraryPane } from '@/features/library/ui/AppLibrary';
-import { WikiPane } from '@/features/wiki/ui/WikiPane';
+import { WikiPane } from '@topos/plugin-wiki/surface/ui/WikiPane.js';
 import { buildWikiSnapshot } from '@topos/plugin-wiki/browser';
 
 afterEach(cleanup);

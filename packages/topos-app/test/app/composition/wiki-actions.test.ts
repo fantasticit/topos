@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { composeWikiTask } from '@/app/composition/wiki-actions';
+import { composeTask } from '@/app/composition/compose-task';
 import { initialState, reduceApp, type AppAction } from '@/app/composition/app-state';
 import { createFakeHost } from '../../fake-host.js';
 
@@ -8,7 +8,7 @@ describe('知识库任务创建', () => {
     const bridge = createFakeHost();
     let state = { ...initialState(), workspaceId: 'one' };
     const actions: AppAction[] = [];
-    await composeWikiTask(
+    await composeTask(
       '整理知识',
       bridge,
       'one',
@@ -27,7 +27,7 @@ describe('知识库任务创建', () => {
     const bridge = createFakeHost();
     bridge.call = vi.fn().mockRejectedValue(new Error('创建失败'));
     const dispatch = vi.fn();
-    await composeWikiTask(
+    await composeTask(
       '整理知识',
       bridge,
       'one',

@@ -17,6 +17,20 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
      */
     alias: {
+      '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
+      '@topos/plugin-automation/node/cli-command': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/node/cli-command.ts',
+      ),
+      '@topos/plugin-automation/node/cli-format': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/node/cli-format.ts',
+      ),
+      '@topos/plugin-automation/node/cli-hints': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/node/cli-hints.ts',
+      ),
+
       '@topos/core/thinking': path.resolve(__dirname, '../topos-core/src/model/thinking.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       /*

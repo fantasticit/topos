@@ -79,8 +79,8 @@ describe('折起来的侧栏', () => {
       .filter((one) => one !== 'new');
 
     expect(order).toEqual([
-      'assistants',
       'workspaces',
+      'assistants',
       'library',
       'expert-skills',
       'catalog',

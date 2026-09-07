@@ -37,10 +37,10 @@ import type {
 import { parseUnattendedPreapproval } from '@topos/core';
 import { defaultWritableRootsFor } from '@topos/core/deploy';
 
-import { createAutomationDispatch } from '@/automation/dispatch.js';
+import { createAutomationDispatch } from '@topos/plugin-automation/node/dispatch';
 import { startScheduleLoop } from '@topos/plugin-automation/node';
 import type { AutomationTask } from '@topos/plugin-automation';
-import { automationStoreFor } from '@/automation/wiring.js';
+import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
 import type { ToposHost } from '@/host.js';
 import { runtimeAccessOf } from '@/run-driver.js';
 

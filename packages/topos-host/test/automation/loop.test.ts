@@ -20,7 +20,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { automationTaskKey, type AutomationTask } from '@topos/plugin-automation';
 import { startScheduleLoop, type ScheduleLoopController } from '@topos/plugin-automation/node';
 
-import { automationStoreFor } from '@/automation/wiring.js';
+import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
 
 import { withHost } from '../support.js';
 

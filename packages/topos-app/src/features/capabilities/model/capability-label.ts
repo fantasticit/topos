@@ -1,5 +1,13 @@
+const contributedLabels = new Map<string, string>();
+export function registerCapabilityLabels(
+  rows: readonly { capabilityId: string; title: string }[],
+): void {
+  for (const row of rows) {
+    contributedLabels.set(row.capabilityId, row.title);
+  }
+}
 export function capabilityBlockLabelOf(id: string): string {
-  return LABELS[id] ?? id;
+  return contributedLabels.get(id) ?? LABELS[id] ?? id;
 }
 
 /**
@@ -18,8 +26,6 @@ const LABELS: Readonly<Record<string, string>> = {
   'app-theme': '外观',
   'image-understanding': '图像理解',
   'image-generation': '图像生成',
-  wiki: '知识库',
   mcp: 'MCP',
   connectors: '连接器',
-  automation: '定时任务',
 };

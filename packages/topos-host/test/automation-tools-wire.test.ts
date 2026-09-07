@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
-import { provideAutomationScheduler } from '@/automation/wiring.js';
+import { provideAutomationScheduler } from '@topos/plugin-automation/node/host-state';
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import { ToposHost } from '@/host.js';
 

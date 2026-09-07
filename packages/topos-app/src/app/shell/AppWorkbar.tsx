@@ -1,3 +1,4 @@
+import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { ReactNode } from 'react';
 import { WifiOff } from 'lucide-react';
 
@@ -19,8 +20,6 @@ const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   'expert-skills': '专家与技能',
   connectors: '插件',
   workflows: '专家与技能',
-  automation: '定时任务',
-  wiki: '知识库',
 };
 
 /**
@@ -34,7 +33,9 @@ export function AppWorkbar(props: {
   readonly threadTitle?: string;
   readonly leading?: ReactNode;
 }) {
-  const title = ROUTE_TITLES[props.route];
+  const title =
+    ROUTE_TITLES[props.route] ??
+    PLUGIN_SURFACES.find((surface) => surface.id === props.route)?.title;
   const hasRouteTitle = title !== undefined || props.leading !== undefined;
   const chrome = resolveWindowChrome({
     userAgent: window.navigator.userAgent,

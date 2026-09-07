@@ -1,3 +1,4 @@
+import '@/app/routing/plugin-surfaces.js';
 /**
  * **每一块能力在界面上都有一个中文名。**
  *

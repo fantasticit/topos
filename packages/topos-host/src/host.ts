@@ -1,3 +1,4 @@
+import { createPluginPlatform } from './plugin-platform.js';
 import { stopLarkSetup } from './connectors/lark-cli/rpc.js';
 import { assistantSessionNames } from './assistants/session-names.js';
 import { stopMcpSetups } from './mcp-setup-driver.js';
@@ -661,6 +662,8 @@ export class ToposHost {
   currentSeq(sessionId: string): number {
     return this.sessions.get(sessionId)?.lastSeq ?? 0;
   }
+
+  readonly platform = createPluginPlatform(this);
 
   async createSession(
     sessionId: string | undefined,

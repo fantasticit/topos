@@ -25,7 +25,7 @@ import { writeFile } from 'node:fs/promises';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { automationDowntimeFor } from '@/automation/wiring.js';
+import { automationDowntimeFor } from '@topos/plugin-automation/node/host-state';
 import { daemonHeartbeatPath, startDaemon, type DaemonHandle } from '@/main.js';
 
 import { tempHome } from '../support.js';

@@ -1,0 +1,448 @@
+/*
+ * 召唤那一族的样式：`+` 里的选择器、输入框下方那枚芯片、目录页的卡片与详情弹窗。
+ *
+ * **颜色一律走语义 token**（`rules/frontend-theming.md` 方式 B）：`--tone` 是
+ * `agent-identity.ts` 那九档色调，由 `data-tone` 在 `tokens.css` 里落成亮暗两套。
+ */
+
+/* ── 选择器（`+` 号那一档、芯片弹层）─────────────────────────────── */
+
+.pickerPanel {
+  display: flex;
+  flex-direction: column;
+  width: min(320px, 70vw);
+  max-height: min(420px, 60vh);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-lg);
+  padding: 10px;
+}
+
+.pickerNested {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: auto;
+  bottom: 0;
+}
+
+.search {
+  border-radius: var(--radius-pill);
+}
+
+.list {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  min-height: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: transparent;
+  text-align: left;
+  padding: 8px;
+  min-height: 44px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  color: inherit;
+}
+
+.row:hover,
+.row:focus-visible {
+  background: var(--hover-bg);
+}
+
+.row:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.row:global(.ant-btn),
+.row:global(.ant-btn):hover,
+.row:global(.ant-btn):active {
+  justify-content: flex-start;
+  height: auto;
+  min-width: 0;
+  box-shadow: none;
+  border-width: var(--ant-btn-border-width);
+  border-style: var(--ant-btn-border-style);
+}
+
+/* 当前带着的那一位：底色标出来，否则一列里读不出「我现在带着谁」。 */
+.rowCurrent {
+  background: hsl(var(--tone-blue) / 0.12);
+}
+
+/*
+ * 头像位。**今天没有头像文件**（D3 那条文件服务推后了），落回「按名字哈希取色 +
+ * 图标」——一个专家因为没有头像就整张卡不渲染，是把装饰当成了必需。
+ */
+.avatar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
+.copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary {
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.55);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.footer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.empty {
+  padding: 16px 8px;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+/* ── 输入框下方那枚芯片 ─────────────────────────────────────────── */
+
+/*
+ * 芯片自成一行，**横向内边距与页脚那一排对齐**（`app-composer.module.css` 的
+ * `.footer` 是 `8px 20px`）：对不齐的话它看起来像掉在输入框外面的一块。
+ *
+ * 为什么不塞进 `[data-composer-footer]` 里：那一排是「这次运行怎么装配的」——在哪个
+ * 工作区、什么权限，两格都是**常驻**的。召唤是三态里只有一态才出现的东西，混进去
+ * 会让那一排的格数随会话变，而 `composer-team-removed.test.tsx` 恰恰把「恰好两格」
+ * 钉成了规格。
+ */
+/*
+ * 芯片现在住在工具条左侧那一格里（「+」的右边），不再自成一行——
+ * 那圈 `4px 20px 0` 是当年"独立一行、与页脚左对齐"留下的，进了工具条就成了
+ * 一段把它顶歪的空白。
+ */
+.chipBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* 名字长的团队不许把工具条撑开；撑不下就省略号，而不是换行。 */
+  min-width: 0;
+}
+
+.chipWrap {
+  position: relative;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  max-width: 260px;
+  padding: 2px 10px;
+  border-color: transparent;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition:
+    border-color var(--motion),
+    background-color var(--motion),
+    color var(--motion);
+}
+
+.chip:global(.ant-btn),
+.chip:global(.ant-btn):hover,
+.chip:global(.ant-btn):active {
+  height: auto;
+  min-width: 0;
+  border-width: var(--ant-btn-border-width);
+  border-style: var(--ant-btn-border-style);
+  color: hsl(var(--tone));
+  background: hsl(var(--tone) / 0.14);
+}
+
+.chip:global(.ant-btn)[data-summon-chip='true']:hover,
+.chip:global(.ant-btn)[data-summon-chip='true']:active {
+  border-color: hsl(var(--tone) / 0.58);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
+.chipLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chipPanel {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: var(--z-overlay);
+}
+
+/* ── 目录页 ─────────────────────────────────────────────────────── */
+
+.catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.categoryBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.categoryChip {
+  padding: 3px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: hsl(var(--foreground) / 0.7);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.categoryChipOn {
+  border-color: transparent;
+  background: hsl(var(--tone-blue) / 0.16);
+  color: hsl(var(--tone-blue));
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  position: relative;
+  border-radius: var(--radius-panel);
+  cursor: pointer;
+  transition:
+    border-color var(--motion),
+    box-shadow var(--motion);
+}
+
+.card :global(.ant-card-body) {
+  padding: var(--card-padding);
+}
+
+.card:hover,
+.card:focus-visible {
+  border-color: var(--card-hover-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.cardAvatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-panel);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
+.cardProfession {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+/* 人名跟在职业下面。**没有人名就整行不摆**，不是摆一行重复的职业。 */
+.cardName {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.5);
+}
+
+.cardBlurb {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.6);
+}
+
+.tagRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: var(--card-tag-height);
+  padding: 0 var(--card-tag-padding);
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.12);
+  color: hsl(var(--tone));
+  font-size: var(--fs-2xs);
+}
+
+/* ── 详情弹窗 ───────────────────────────────────────────────────── */
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.detailHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.detailAvatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: var(--radius-panel);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionTitle {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.sectionBody {
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: hsl(var(--foreground) / 0.8);
+}
+
+.prompt {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: hsl(var(--foreground) / 0.85);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  white-space: normal;
+}
+
+.prompt:global(.ant-btn),
+.prompt:global(.ant-btn):hover,
+.prompt:global(.ant-btn):active {
+  height: auto;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.prompt:hover {
+  background: var(--hover-bg);
+}
+
+.roster {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.memberCopy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.memberName {
+  font-size: var(--fs-sm);
+  color: hsl(var(--foreground));
+}
+
+.memberRole {
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.55);
+}
+
+/* 主理人标记：一份名单分不出谁在负责的话，它只是一串名字。 */
+.leadBadge {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone-amber) / 0.16);
+  color: hsl(var(--tone-amber));
+  font-size: var(--fs-2xs);
+}
+
+.detailFoot {
+  display: flex;
+  gap: 8px;
+}
+
+.summonBtn {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pickerPanel {
+    box-shadow: none;
+  }
+}

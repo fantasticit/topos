@@ -1,0 +1,37 @@
+import type { ComponentType } from 'react';
+import type { HostBridge } from './rpc.js';
+import type { ListedWorkspace } from './platform/host/contracts/workspace-listings.js';
+import type { ListedModel } from './platform/host/contracts/model-listings.js';
+import type { LaunchpadAsset } from './features/skill-catalog/model/launchpad-asset.js';
+import type { SummonCard } from './features/skill-catalog/model/summon-catalog.js';
+import type { ConnectorPort } from './features/connectors/model/index.js';
+export interface CapabilityRow {
+  readonly id: string;
+  readonly enabled: boolean;
+}
+/** 页面只接收平台能力，不认识宿主状态或路由实现。 */
+export interface SurfaceContext {
+  readonly bridge: HostBridge | undefined;
+  readonly workspaceId: string;
+  readonly workspaces: readonly ListedWorkspace[];
+  readonly models: readonly ListedModel[];
+  readonly assets: readonly LaunchpadAsset[];
+  readonly summons: readonly SummonCard[];
+  readonly connectors: ConnectorPort | undefined;
+  readonly capabilities: readonly CapabilityRow[];
+  readonly onWorkspace: (id: string) => void;
+  readonly onCompose: (text: string) => void;
+  readonly onConfigureModel: () => void;
+  readonly onManageSkills: () => void;
+}
+export interface SurfaceProps {
+  readonly active: boolean;
+  readonly context: SurfaceContext;
+}
+export interface SurfaceDefinition {
+  readonly id: string;
+  readonly capabilityId: string;
+  readonly title: string;
+  readonly icon: string;
+  readonly Component: ComponentType<SurfaceProps>;
+}

@@ -17,6 +17,33 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
      */
     alias: {
+      '@topos/plugin-automation/node/diagnostics': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/node/diagnostics',
+      ),
+      '@topos/core/plugin-control': path.resolve(__dirname, '../topos-core/src/plugin/control.ts'),
+      '@topos/plugin-wiki/control': path.resolve(__dirname, '../topos-plugin-wiki/src/control.ts'),
+      '@topos/plugin-wiki/image': path.resolve(__dirname, '../topos-plugin-wiki/src/image.ts'),
+      '@topos/plugin-automation/node/control': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/node/control.ts',
+      ),
+      '@topos/plugin-automation/node/dispatch': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/node/dispatch.ts',
+      ),
+      '@topos/plugin-automation/node/delivery': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/node/delivery.ts',
+      ),
+      '@topos/plugin-automation/node/outcome': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/node/outcome.ts',
+      ),
+      '@topos/plugin-automation/node/host-state': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/node/host-state.ts',
+      ),
       '@topos/plugin-connectors': path.resolve(__dirname, '../topos-connectors/src/index.ts'),
       '@topos/connector-weixin': path.resolve(__dirname, '../topos-connector-weixin/src/index.ts'),
       '@topos/connector-wecom': path.resolve(__dirname, '../topos-connector-wecom/src/index.ts'),

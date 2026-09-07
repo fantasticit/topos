@@ -1,18 +1,13 @@
 import { Button } from 'antd';
 import { X } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { SecurityPort } from '@/features/security/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
 import { AppModal } from '../../shared/ui/AppOverlay.js';
 
 import type { ReplaySessionRef } from '@/features/diagnostics/index.js';
 import { DiagnosticsCenter, ProfileCenter } from '@/features/diagnostics/index.js';
-import type {
-  DiagnosticsExportView,
-  DiagnosticsSelectionView,
-  DiagnosticsTargetsView,
-  RunRecord,
-} from '@/features/diagnostics/model/index.js';
+import type { RunRecord } from '@/features/diagnostics/model/index.js';
 import { type DoctorReport, type StatsOverview } from '@/features/diagnostics/model/index.js';
 import { MemoryCenter } from '@/features/memory/index.js';
 import { type MemoryPort } from '@/features/memory/model/index.js';
@@ -40,38 +35,6 @@ type SettingsPane =
  * 抽出来是行数与复杂度逼出来的（`AppSettings` 顶着圈复杂度上限），但它本来也该有
  * 个名字：这三条共用同一条规矩——**不给就不摆那一段**，而不是摆一个点了没反应的东西。
  */
-function optionalDiagnostics(props: {
-  readonly onReplaySession?: ((query: { sessionId: string }) => Promise<SessionReplay>) | undefined;
-  readonly onLoadDiagnosticsTargets?: (() => Promise<DiagnosticsTargetsView>) | undefined;
-  readonly onExportDiagnostics?:
-    ((selection: DiagnosticsSelectionView) => Promise<DiagnosticsExportView>) | undefined;
-  readonly onRevealDiagnosticsExport?: (() => Promise<void>) | undefined;
-}): {
-  onReplay?: (query: { sessionId: string }) => Promise<SessionReplay>;
-  onLoadDiagnosticsTargets?: () => Promise<DiagnosticsTargetsView>;
-  onExportDiagnostics?: (selection: DiagnosticsSelectionView) => Promise<DiagnosticsExportView>;
-  onRevealDiagnosticsExport?: () => Promise<void>;
-} {
-  /*
-   * **导出那一段要两个口子齐了才摆**：只有导出而列不出清单的话，用户点开的是一个
-   * 永远转圈的弹窗——比没有那颗钮糟得多。
-   */
-  const exportable =
-    props.onLoadDiagnosticsTargets !== undefined && props.onExportDiagnostics !== undefined;
-  return {
-    ...(props.onReplaySession === undefined ? {} : { onReplay: props.onReplaySession }),
-    ...(exportable
-      ? {
-          onLoadDiagnosticsTargets: props.onLoadDiagnosticsTargets,
-          onExportDiagnostics: props.onExportDiagnostics,
-        }
-      : {}),
-    ...(props.onRevealDiagnosticsExport === undefined
-      ? {}
-      : { onRevealDiagnosticsExport: props.onRevealDiagnosticsExport }),
-  };
-}
-
 /** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
 const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   appearance: '外观',
@@ -183,13 +146,7 @@ export function AppSettings(props: {
   onReplaySession?: ((query: { sessionId: string }) => Promise<SessionReplay>) | undefined;
   /** 回放那一段挑得出来的会话，按宿主给的顺序。 */
   replaySessions?: readonly ReplaySessionRef[] | undefined;
-  /** 列出可导出的定时任务与对话。**与下一条要齐了才摆第五段**。 */
-  onLoadDiagnosticsTargets?: (() => Promise<DiagnosticsTargetsView>) | undefined;
-  /** 导出挑中的那些。**不给就不摆诊断页那第五段**，与回放那一条同规矩。 */
-  onExportDiagnostics?:
-    ((selection: DiagnosticsSelectionView) => Promise<DiagnosticsExportView>) | undefined;
-  /** 打开那份文件所在的位置。不给即只摆路径，不摆那颗钮。 */
-  onRevealDiagnosticsExport?: (() => Promise<void>) | undefined;
+  diagnosticsExtensions?: ReactNode;
   /** 长期记忆的读取与编辑口子。不给即不摆一个无法读取内容的空页。 */
   memory?: MemoryPort | undefined;
   /** 审批治理端口。不给即不摆安全中心。 */
@@ -356,7 +313,8 @@ export function AppSettings(props: {
                 onInspect={props.onInspectRun}
                 failedRuns={props.failedRuns ?? []}
                 sessions={props.replaySessions ?? []}
-                {...optionalDiagnostics(props)}
+                onReplay={props.onReplaySession}
+                extensions={props.diagnosticsExtensions}
               />
             ) : null}
             {governancePane(pane, props)}

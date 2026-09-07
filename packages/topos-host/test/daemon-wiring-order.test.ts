@@ -29,7 +29,7 @@ const spied = vi.hoisted(() => ({
  */
 vi.mock('@/listen.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/listen.js')>();
-  const { automationSchedulerProbeFor } = await import('@/automation/wiring.js');
+  const { automationSchedulerProbeFor } = await import('@topos/plugin-automation/node/host-state');
   return {
     ...actual,
     startListening: async (options: Parameters<typeof actual.startListening>[0]) => {

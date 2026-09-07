@@ -1,4 +1,4 @@
-import { startAutomationDeliveries } from './automation.js';
+import { startAutomationDeliveries } from '@topos/plugin-automation/node/delivery';
 import { createFeishuAdapter, FEISHU_CHANNEL_DEFINITION } from './feishu-adapter.js';
 import { assistantRoutingStore, assistantStore } from '../assistants/store.js';
 import {

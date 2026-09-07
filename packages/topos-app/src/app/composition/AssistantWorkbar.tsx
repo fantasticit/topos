@@ -2,7 +2,7 @@ import type { ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { workbarThreadOf } from './app-flows.js';
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 import { ChannelAssistants } from '@/features/connectors/index.js';
-import type { ConnectorPort } from '@/features/connectors/model/connector-port.js';
+import type { ConnectorPort } from '@/features/connectors/model/index.js';
 import type { AppAction, AppState } from './app-state.js';
 
 export function AssistantWorkbar({

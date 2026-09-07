@@ -108,8 +108,8 @@ describe('信息架构', () => {
 
   it('一级导航包含独立的专家与技能入口', () => {
     expect(PRIMARY_NAV).toEqual([
-      'assistants',
       'workspaces',
+      'assistants',
       'library',
       'expert-skills',
       'catalog',
@@ -135,9 +135,7 @@ describe('信息架构', () => {
   it('侧栏使用明确产品名称且不显示本地用户占位', () => {
     render(<App />);
     expect(document.querySelector('[data-nav="catalog"]')?.textContent).toContain('插件');
-    expect(document.querySelector('[data-nav-route="automation"]')?.textContent).toContain(
-      '定时任务',
-    );
+    expect(document.querySelector('[data-nav-route="automation"]')).toBeNull();
     expect(document.querySelector('[data-local-user]')).toBeNull();
   });
 

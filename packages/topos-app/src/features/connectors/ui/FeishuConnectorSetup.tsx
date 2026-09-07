@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, QRCode, Spin, Steps } from 'antd';
-import type { McpPort, FeishuSetupState } from '@/features/mcp/model/mcp-port.js';
+import type { McpPort, FeishuSetupState } from '@/features/mcp/model/index.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 
 const PHASES = {

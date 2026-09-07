@@ -1,3 +1,4 @@
+import { MAIN_ROUTES } from '@/app/routing/nav.js';
 /**
  * 「定时任务」这条主路由**接全了没有**。
  *
@@ -9,13 +10,14 @@
  * **它叫「定时任务」不叫「任务」**：工作栏 `launchpad` 已经是「新建任务」，两格并列时
  * 用户分不清该点哪个。这条只在措辞里，不在断言里（断结构不断文案）。
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState, type AppState } from '@/app/composition/app-state.js';
-import { MAIN_ROUTES } from '@/app/routing/nav.js';
+import { PLUGIN_SURFACES } from '@/app/routing/plugin-surfaces.js';
+import { createFakeHost } from '../fake-host.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 
@@ -23,7 +25,7 @@ afterEach(cleanup);
 
 describe('路由表认得这条路由', () => {
   it('「定时任务」在主路由表里', () => {
-    expect((MAIN_ROUTES as readonly string[]).includes('automation')).toBe(true);
+    expect(PLUGIN_SURFACES.some((surface) => surface.id === 'automation')).toBe(true);
   });
 });
 
@@ -108,10 +110,23 @@ describe('侧栏：有一个够得着的去处', () => {
 });
 
 describe('主区：这条路由真有正文', () => {
-  it('停在这条路由上时画出「定时任务」那一屏', () => {
-    render(<App initial={{ ...initialState(), route: 'automation' }} />);
-
-    expect(document.querySelector('[data-view="automation"]')).not.toBeNull();
+  it('停在已注册插件的路由时挂载插件页面', async () => {
+    const bridge = createFakeHost();
+    const call = bridge.call.bind(bridge);
+    bridge.call = async (method, params) =>
+      method === 'capability.list'
+        ? [
+            {
+              id: 'automation',
+              enabled: true,
+              selfEnabled: true,
+              requires: [],
+              packageName: '@topos/plugin-automation',
+            },
+          ]
+        : call(method, params);
+    render(<App bridge={bridge} initial={{ ...initialState(), route: 'automation' }} />);
+    await waitFor(() => expect(document.querySelector('[data-view="automation"]')).not.toBeNull());
   });
 
   /** 这一页没有输入框——它不是一段对话（`composerPlacementOf` 的兜底就是这条）。 */
