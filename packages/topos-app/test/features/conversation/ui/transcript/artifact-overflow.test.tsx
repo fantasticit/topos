@@ -298,6 +298,63 @@ describe('一轮的产物列表有上限', () => {
   });
 
   /*
+   * **窗口切在这一轮的产物行中间那一档。**
+   *
+   * 折叠之后这一轮是「10 个真行 + 1 条折叠行」；窗口一切，前面几个真行没了，而折叠行
+   * 说的仍是「另有 N - 10 份」——被切掉的那几件**既没画、也不在那个数里**。判据若是
+   * 「这一轮还有没有产物行」这个开关，折叠行还在就把整轮滤掉，屏幕上于是静默少几件
+   * （实测 20 件只认得出 12 件）。正确判据是并集：画出来的那几行 + 折叠行代表的那一批。
+   */
+  it('窗口切在产物行中间时，被切掉的那些由资料库补回来', () => {
+    const count = 20;
+    const frames: ServerFrame[] = [
+      frame(1, { type: 'message.delta', channel: 'answer', text: '写好了' }),
+    ];
+    for (let index = 0; index < count; index += 1) {
+      frames.push(artifactFrame(index + 2, index));
+    }
+    for (let index = 0; index < 395; index += 1) {
+      frames.push(
+        frame(index + count + 2, {
+          type: 'notice',
+          level: 'info',
+          code: 'topos.test.noise',
+          message: `第 ${String(index)} 条`,
+        }),
+      );
+    }
+    const library = Array.from({ length: count }, (_, index) => ({
+      id: `a${String(index)}`,
+      name: `pkg/node_modules/dep-${String(index)}.js`,
+      kind: 'other',
+      status: 'available',
+      bytes: index + 1,
+      createdAt: index,
+      mediaType: 'application/octet-stream',
+      sessionId: 's1',
+      runId: 'r1',
+    }));
+
+    render(
+      <TranscriptPane
+        transcript={frames.reduce(applyFrame, emptyTranscript())}
+        session={{
+          sessionId: 's1',
+          workspaceId: 'w1',
+          phase: 'idle',
+          pendingRequests: [],
+          requestOutcomes: {},
+        }}
+        library={library}
+      />,
+    );
+
+    // 屏幕上认得出的仍是全部 20 件：画 10 行，剩下的 10 件在折叠行里。
+    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
+    expect(overflowCount()).toBe(String(count - TURN_ARTIFACT_LIMIT));
+  });
+
+  /*
    * **历史回放走的是另一条路**：`artifact.published` 是 agent 事件、不进会话日志，
    * 于是重开一条旧会话时那一轮的产物是从资料库按 `runId` 查出来挂上去的
    * （`artifactRowsByBlockOf`）。两条路各折各的，漏一条的形态是"实时不刷屏、

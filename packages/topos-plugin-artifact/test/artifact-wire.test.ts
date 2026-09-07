@@ -47,6 +47,17 @@ function floodOutputDir(current: AgentFixture, count: number): string {
 }
 
 /**
+ * 照宿主的形状开下一次运行：**每轮一个新的会话上下文**，`sessionId` 沿用同一个。
+ *
+ * `topos-host/src/run-driver.ts` 每收到一次提交就 `openSessionContext(...)`、跑完
+ * `dispose()`。用例里若复用同一个会话对象，按对象身份记的抑制会显得有效，而在真实
+ * 宿主里一条都拦不住。
+ */
+function nextRun(current: AgentFixture, sessionId: string, runId: string): RunContext {
+  return beginRun(openSessionContext(current.workspace, { sessionId }), { runId });
+}
+
+/**
  * 在**另一次运行**上装同一套接线。夹具只 `beginRun` 一次，而"用户又说了一句"在生产里
  * 是一次新运行——抑制作用域那几条用例必须自己造出第二次运行，否则它们测不到自己声称
  * 的那件事。配置与 `AgentFixture.agent` 一字不差，只换了运行。
@@ -185,20 +196,20 @@ describe('约定输出目录的收录接在轮次终止上', () => {
     const outDir = floodOutputDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
 
     /*
-     * **必须是两次不同的运行**：用户每说一句就是一次新运行，而夹具全程只 `beginRun`
-     * 一次。复用同一个 `RunContext` 的话，把抑制的键从会话换成运行也照样绿——那正是
-     * 这条用例要挡住的那种假绿。
+     * **必须照宿主的真实形状造第二轮**：桌面端每收到一次提交就 `openSessionContext` 开
+     * 一个新的会话上下文、跑完 `dispose`（`topos-host/src/run-driver.ts`），所以「同一条
+     * 会话」在对象身份上**不是同一个对象**。
+     *
+     * 这条用例此前两次都跑在夹具那一个 `RunContext` 上，于是把抑制的键换成运行照样绿；
+     * 后来改成同一个 `SessionContext` 上开两个运行，又漏掉了"会话对象每轮都换"这件事，
+     * 结果按对象身份记的抑制在桌面端一条都拦不住——两次假绿都出在构造上。
      */
     await fixture.agent(wiring()).start({ input: userInput('第一句') });
-    await agentOn(fixture, beginRun(fixture.session, { runId: 'r2' })).start({
-      input: userInput('第二句'),
-    });
+    await agentOn(fixture, nextRun(fixture, 's1', 'r2')).start({ input: userInput('第二句') });
     expect(skipNoticesOf(fixture)).toHaveLength(1);
 
     fs.writeFileSync(path.join(outDir, 'pkg', 'node_modules', 'extra.js'), '又多了一份');
-    await agentOn(fixture, beginRun(fixture.session, { runId: 'r3' })).start({
-      input: userInput('第三句'),
-    });
+    await agentOn(fixture, nextRun(fixture, 's1', 'r3')).start({ input: userInput('第三句') });
 
     expect(skipNoticesOf(fixture)).toHaveLength(2);
   });
@@ -216,8 +227,7 @@ describe('约定输出目录的收录接在轮次终止上', () => {
     floodOutputDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
 
     await fixture.agent(wiring()).start({ input: userInput('第一条会话') });
-    const second = openSessionContext(fixture.workspace, { sessionId: 's2' });
-    await agentOn(fixture, beginRun(second, { runId: 'r9' })).start({
+    await agentOn(fixture, nextRun(fixture, 's2', 'r9')).start({
       input: userInput('第二条会话'),
     });
 
@@ -245,15 +255,11 @@ describe('约定输出目录的收录接在轮次终止上', () => {
 
     // 用户按提示把多出来的那份移走：这一轮正常收录。
     fs.rmSync(extra);
-    await agentOn(fixture, beginRun(fixture.session, { runId: 'r2' })).start({
-      input: userInput('整理好了'),
-    });
+    await agentOn(fixture, nextRun(fixture, 's1', 'r2')).start({ input: userInput('整理好了') });
 
     // 又灌回去：这是一件新的事，必须重新说。
     fs.writeFileSync(extra, '又放回来了');
-    await agentOn(fixture, beginRun(fixture.session, { runId: 'r3' })).start({
-      input: userInput('第三句'),
-    });
+    await agentOn(fixture, nextRun(fixture, 's1', 'r3')).start({ input: userInput('第三句') });
 
     expect(skipNoticesOf(fixture)).toHaveLength(2);
   });

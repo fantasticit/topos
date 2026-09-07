@@ -151,7 +151,8 @@ export function TranscriptPane(props: {
    * 对话内容就展示错乱了」说的正是这一段。
    */
   const surfaceAll = surfaceRows(props.transcript.rows);
-  const surface = collapseTurnArtifacts(surfaceAll);
+  const collapsed = collapseTurnArtifacts(surfaceAll);
+  const surface = collapsed.rows;
   const surfaceBlocks = groupTurns(surface);
   const durationByRowId = durationRowsOf(surfaceBlocks, props.historicalDurations ?? []);
   const finishedAtByRowId = assistantValuesByRowIdOf(
@@ -160,11 +161,10 @@ export function TranscriptPane(props: {
   );
   const rows = windowRows(surface, TRANSCRIPT_WINDOW);
   /*
-   * 资料库那一路的去重集合：折叠**之前**的标识（否则份数翻倍），但只对**窗口里还有
-   * 产物行**的那些轮次生效（否则被窗口裁掉产物行的那一轮整块消失）。两个时刻的理由
-   * 都写在 `dedupeIdsByRunOf` 上。
+   * 资料库那一路的去重集合：**这一轮已经在屏幕上有交代的那些产物**——画出来的那几行，
+   * 加上被那条折叠行代表的那一批。三个时刻各对应一个踩过的坑，全文在 `dedupeIdsByRunOf`。
    */
-  const dedupeIdsByRun = dedupeIdsByRunOf(surfaceAll, rows);
+  const dedupeIdsByRun = dedupeIdsByRunOf(rows, collapsed.folded);
   const blocks = groupTurns(rows);
   const phase = props.session?.phase ?? SETTLED;
   const artifacts = sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null);
@@ -299,8 +299,8 @@ function artifactRowOfLibraryItem(item: LibraryRow): GuiRow {
 /**
  * 资料库里属于每一轮的产物，**去掉那一轮转录里已经有的**。
  *
- * `live` 由 `dedupeIdsByRunOf` 给出：折叠**之前**的行标识，且只含屏幕上这一轮还有产物
- * 行的那些轮次。两个条件的理由都写在那个函数上。
+ * `live` 由 `dedupeIdsByRunOf` 给出：这一轮已经在屏幕上有交代的那些产物（画出来的行 +
+ * 被折叠行代表的那一批）。三个时刻的理由都写在那个函数上。
  *
  * 历史回放那一档天然不受影响，但**理由不是 `runId` 对不上**：`artifact.published` 是
  * agent 事件、不进会话日志（见 `plugin-artifact/src/register.ts` 的文件头），回放里

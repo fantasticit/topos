@@ -49,51 +49,45 @@ function overflowRowOf(key: string, hidden: number, seq: number, runId?: string)
 }
 
 /**
- * 每一轮**折叠之前**都有哪些产物行（行标识，不是产物标识）。
+ * 资料库那一路该按哪些标识去重：**这一轮已经在屏幕上有交代的那些**。
  *
- * **这份集合是给去重用的，因此必须在折叠之前取。** 同一件产物在实时会话里会从两条路
- * 到达同一个块：转录事件插一行，`live-state.ts` 同时把它塞进资料库、`AppTranscript`
- * 再按 `runId` 从资料库取一遍。去重靠的是行标识——而折叠把被省略的那些行从数组里删掉
- * 了，只拿折叠后的行去重，被折起来的那些会从资料库那一路原样回来：既进棚、又已经被
- * 折叠行计过一次，用户看到的份数**是真实值的两倍**（实测 1200 件报成 2380）。
+ * 一件产物在屏幕上"有交代"只有两种形态——它自己那一行画出来了，或者它被折进了那条
+ * 「另有 N 份」里。除此以外的都得让资料库把它补回来，否则就是默默少几行。
+ *
+ * 三个时刻缺一不可，各自对应踩过的一个坑：
+ *
+ * - **折叠之前**的标识（`folded`）：折叠把被省略的行删掉了，只拿折叠后的去重，被折起来
+ *   的那些会从资料库原样回来——既进棚、又已经被折叠行计过一次，份数报成两倍
+ *   （实测 1200 报 2380）。
+ * - **裁窗之后**真正画出来的行（`shown`）：一轮的产物行排在前面、后面跟着几百行内容时，
+ *   它们早被 `windowRows` 切掉了。这时若还按折叠前的全集去滤，这一轮的产物**整块消失**。
+ * - **窗口切在中间**那一档：还剩几行真产物 + 那条折叠行。被切掉的真行既没画、也不在
+ *   折叠计数里（`hidden` 恒为 `N - 上限`）——20 件里屏幕上只认得出 12 件，静默少 8 件。
+ *   所以这里取的是**并集**而不是"这一轮有没有行"这个开关：折叠行在场只能证明被折的那些
+ *   有交代，证明不了被窗口切掉的那些。
  */
-function artifactIdsByRunOf(rows: readonly GuiRow[]): ReadonlyMap<string, ReadonlySet<string>> {
+export function dedupeIdsByRunOf(
+  shown: readonly GuiRow[],
+  folded: ReadonlyMap<string, ReadonlySet<string>>,
+): ReadonlyMap<string, ReadonlySet<string>> {
   const byRun = new Map<string, Set<string>>();
-  for (const row of rows) {
+  for (const row of shown) {
     if (row.kind !== 'artifact') {
       continue;
     }
     const key = row.runId ?? '';
     const known = byRun.get(key) ?? new Set<string>();
-    known.add(row.id);
+    if (isArtifactOverflowRow(row)) {
+      // 折叠行代表着被它折起来的那一批，逐个记上。
+      for (const id of folded.get(key) ?? []) {
+        known.add(id);
+      }
+    } else {
+      known.add(row.id);
+    }
     byRun.set(key, known);
   }
   return byRun;
-}
-
-/** 这一轮在**屏幕上**还有没有产物行（折叠行也算——它代表着被省略的那些）。 */
-function runsWithArtifactsOf(rows: readonly GuiRow[]): ReadonlySet<string> {
-  return new Set(rows.filter((row) => row.kind === 'artifact').map((row) => row.runId ?? ''));
-}
-
-/**
- * 资料库那一路该按哪些标识去重。**两个入参分属两个时刻，缺一不可**：
- *
- * - `before` 是**折叠之前**的行。折叠会把被省略的标识删掉，只拿折叠后的去重，被折起来
- *   的那些会从资料库原样回来，份数报成两倍（1200 报 2380）。
- * - `shown` 是**裁窗之后**真正会画出来的行。一轮的产物行排在前面、后面跟着几百行内容
- *   时，它们早被 `windowRows` 切掉了；这时若还按 `before` 去滤，资料库那一路会被滤成
- *   空——这一轮的产物**整块消失**，且没有任何一处说得出少了什么。
- *
- * 所以只有「屏幕上这一轮还有产物行」的那些轮次才参与去重：那时折叠行代表着全部，
- * 资料库那一路是多余的。其余轮次一个都不滤，让资料库把它们补回来。
- */
-export function dedupeIdsByRunOf(
-  before: readonly GuiRow[],
-  shown: readonly GuiRow[],
-): ReadonlyMap<string, ReadonlySet<string>> {
-  const visible = runsWithArtifactsOf(shown);
-  return new Map([...artifactIdsByRunOf(before)].filter(([runId]) => visible.has(runId)));
 }
 
 /** 这一轮的产物有几件。**按 `runId` 分组**：一份转录里有很多轮，各折各的。 */
@@ -109,6 +103,17 @@ function artifactCountsOf(rows: readonly GuiRow[]): ReadonlyMap<string, number> 
   return counts;
 }
 
+export interface CollapsedRows {
+  readonly rows: readonly GuiRow[];
+  /**
+   * 每一轮**被折起来**的那些行标识。
+   *
+   * 交出来是因为下游要区分「被折叠行代表了」与「被窗口切掉了」——两者在折叠后的数组里
+   * 长得一模一样（都是"不在这儿"），而前者有交代、后者必须由资料库补回来。
+   */
+  readonly folded: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
 /**
  * 把每一轮的产物行折到上限以内，**保持它们原来的位置**。
  *
@@ -118,12 +123,13 @@ function artifactCountsOf(rows: readonly GuiRow[]): ReadonlyMap<string, number> 
 export function collapseTurnArtifacts(
   rows: readonly GuiRow[],
   limit: number = TURN_ARTIFACT_LIMIT,
-): readonly GuiRow[] {
+): CollapsedRows {
   const counts = artifactCountsOf(rows);
   if ([...counts.values()].every((count) => count <= limit)) {
-    return rows;
+    return { rows, folded: new Map() };
   }
   const seen = new Map<string, number>();
+  const folded = new Map<string, Set<string>>();
   const kept: GuiRow[] = [];
   for (const row of rows) {
     if (row.kind !== 'artifact') {
@@ -137,11 +143,12 @@ export function collapseTurnArtifacts(
       kept.push(row);
       continue;
     }
+    folded.set(key, (folded.get(key) ?? new Set<string>()).add(row.id));
     if (index === limit) {
       kept.push(overflowRowOf(key, (counts.get(key) ?? 0) - limit, row.seq, row.runId));
     }
   }
-  return kept;
+  return { rows: kept, folded };
 }
 
 /**
