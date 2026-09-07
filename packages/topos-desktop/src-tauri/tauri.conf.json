@@ -27,7 +27,15 @@
         "default-src": ["'self'"],
         "script-src": ["'self'", "topos-plugin:", "http://topos-plugin.localhost"],
         "style-src": ["'self'", "'unsafe-inline'"],
-        "img-src": ["'self'", "data:", "blob:", "topos-plugin:", "http://topos-plugin.localhost"],
+        "img-src": [
+          "'self'",
+          "data:",
+          "blob:",
+          "topos-plugin:",
+          "http://topos-plugin.localhost",
+          "https:",
+          "http:"
+        ],
         "font-src": ["'self'", "data:", "topos-plugin:", "http://topos-plugin.localhost"],
         "connect-src": [
           "'self'",

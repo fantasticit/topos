@@ -206,6 +206,8 @@ export function WikiPane(props: {
             ) : null}
             {mode === 'read' && page !== undefined ? (
               <WikiArticle
+                key={`${props.workspaceId}:${page.path}`}
+                image={props.port.image}
                 page={page}
                 fragment={fragment}
                 navigationRevision={history.length}

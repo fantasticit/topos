@@ -1,6 +1,7 @@
 import type { WikiSnapshot } from '@topos/plugin-wiki/browser';
 
 export interface WikiService {
+  image?(workspaceId: string, path: string): Promise<string>;
   remove?(workspaceId: string, path: string): Promise<void>;
   snapshot(workspaceId: string): Promise<WikiSnapshot>;
 }

@@ -1,29 +1,15 @@
+import { LibraryPreviewBody } from './LibraryPreviewBody.js';
 import { DeleteFileButton } from '@/shared/ui/DeleteFileButton.js';
-import {
-  Button,
-  Empty,
-  Image,
-  Input,
-  Select,
-  Table,
-  Typography,
-  type TableColumnsType,
-} from 'antd';
+import { Button, Typography, Input, Select, Table, type TableColumnsType } from 'antd';
 import { ExternalLink, FileSearch, Filter, Folder, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { humanBytes } from '../../../shared/lib/human-bytes.js';
-import { MarkdownBody } from '../../../shared/ui/MarkdownBody.js';
 import { foldLibraryDuplicates } from '../model/library-dedupe.js';
 import type { ArtifactExplanation } from '../model/library-explain.js';
-import {
-  bytesFromBase64,
-  decodePreviewText,
-  previewModeOf,
-  type PreviewMode,
-} from '../model/library-preview.js';
+import { previewModeOf, type RetrievedPayload } from '../model/library-preview.js';
 import { foldLibraryTree, isDirectoryNode, type LibraryTreeNode } from '../model/library-tree.js';
 import styles from './app-library.module.css';
 import { useLibraryPreviewResize } from './library-preview-resize.js';
@@ -143,7 +129,7 @@ function columnsWith(
       key: 'reveal',
       width: 130,
       render: (_value: unknown, item: LibraryRow) => (
-        <span>
+        <span className={styles.rowActions}>
           {onReveal === undefined ? null : (
             <Button
               type="link"
@@ -173,10 +159,7 @@ function columnsWith(
   ];
 }
 
-export interface RetrievedPayload {
-  readonly mediaType: string;
-  readonly bytes: string;
-}
+export type { RetrievedPayload } from '../model/library-preview.js';
 
 export function LibraryPane(props: {
   onDelete?: ((id: string, workspaceId: string) => Promise<void>) | undefined;
@@ -537,51 +520,9 @@ export function PreviewOverlay(props: {
         </div>
       </header>
       <div className={styles.previewBody}>
-        <PreviewBody item={props.item} mode={mode} />
+        <LibraryPreviewBody item={props.item} mode={mode} />
       </div>
     </aside>
-  );
-}
-
-function PreviewBody(props: { item: RetrievedPayload; mode: PreviewMode }) {
-  if (props.mode === 'image') {
-    return (
-      <Image
-        data-preview-image="true"
-        alt=""
-        preview={false}
-        src={`data:${props.item.mediaType};base64,${props.item.bytes}`}
-      />
-    );
-  }
-  if (props.mode === 'pdf') {
-    return (
-      <iframe
-        data-preview-pdf="true"
-        title="pdf"
-        src={`data:application/pdf;base64,${props.item.bytes}`}
-      />
-    );
-  }
-  if (props.mode === 'markdown') {
-    return (
-      <div className={styles.previewMarkdown} data-preview-markdown="true" data-selectable>
-        <MarkdownBody text={decodePreviewText(bytesFromBase64(props.item.bytes))} live={false} />
-      </div>
-    );
-  }
-  if (props.mode === 'text') {
-    // 这张面板存在的唯一理由就是把内容读出来、抄出去；桌面壳整页禁选，得放开。
-    return (
-      <Typography.Paragraph data-selectable>
-        <pre data-preview-text="true">{decodePreviewText(bytesFromBase64(props.item.bytes))}</pre>
-      </Typography.Paragraph>
-    );
-  }
-  return (
-    <div data-preview-degraded="true">
-      <Empty />
-    </div>
   );
 }
 

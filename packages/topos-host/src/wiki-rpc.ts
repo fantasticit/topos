@@ -1,3 +1,4 @@
+import { readWikiImage } from './wiki-image.js';
 import { deleteWorkspaceFile } from './file-deletion.js';
 /** 知识库控制面。目录和文件均拒绝符号链接，明确报告读取上限。 */
 import { lstat, readdir, readFile } from 'node:fs/promises';
@@ -9,7 +10,7 @@ import { requiredString } from './json-rpc.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import type { ToposHost } from './host.js';
 
-export const WIKI_METHODS = ['wiki.snapshot', 'wiki.delete'] as const;
+export const WIKI_METHODS = ['wiki.snapshot', 'wiki.delete', 'wiki.image'] as const;
 const MAX_FILES = 1000;
 const MAX_BYTES = 8 * 1024 * 1024;
 
@@ -80,11 +81,14 @@ export async function handleWiki(
   host: ToposHost,
   method: string,
   params: Record<string, unknown>,
-): Promise<WikiSnapshot | { deleted: true }> {
+): Promise<WikiSnapshot | { deleted: true } | string> {
   if ((await readDisabledCapabilities(host.process.docs)).has('wiki')) {
     throw new HostError('WIKI_DISABLED', '知识库插件已停用。请在插件页启用后重试。');
   }
   const workspace = await host.workspaceOf(requiredString(params, 'workspaceId'));
+  if (method === 'wiki.image') {
+    return readWikiImage(workspace.scope.root, requiredString(params, 'path'));
+  }
   if (method === 'wiki.delete') {
     await deleteWorkspaceFile(
       workspace.scope.root,

@@ -3,6 +3,7 @@ import type { WikiSnapshot } from '@topos/plugin-wiki/browser';
 import type { WikiService } from '../model/ports.js';
 
 export interface WikiPort {
+  readonly image?: ((path: string) => Promise<string>) | undefined;
   readonly snapshot: WikiSnapshot | undefined;
   readonly loading: boolean;
   readonly error: string | undefined;
@@ -55,7 +56,17 @@ export function useWiki(service: WikiService | undefined, workspaceId: string): 
       window.removeEventListener('focus', onFocus);
     };
   }, [refresh]);
+  const image = useCallback(
+    async (path: string) => {
+      if (service?.image === undefined) {
+        throw new Error('尚未连接图片预览服务，请恢复连接后重试。');
+      }
+      return service.image(workspaceId, path);
+    },
+    [service, workspaceId],
+  );
   return {
+    image,
     ...(service?.remove === undefined
       ? {}
       : {

@@ -1,0 +1,119 @@
+import 'antd/dist/reset.css';
+import { AppComposer } from '@/features/conversation/ui/composer/AppComposer';
+import { initialState } from '@/app/composition/app-state';
+import { createRoot } from 'react-dom/client';
+import { ConfigProvider } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
+import { buildWikiSnapshot } from '@topos/plugin-wiki/browser';
+import { WikiPane } from '@/features/wiki/ui/WikiPane';
+import { LibraryPane } from '@/features/library/ui/AppLibrary';
+import type { LibraryRow } from '@/platform/host/contracts/artifact-listings';
+import { antdTheme } from '@/shared/theme/antd-theme';
+import '@/shared/theme/tokens.css';
+import '@/shared/theme/antd-button.css';
+import '@/shared/ui/markdown.css';
+
+const query = new URLSearchParams(location.search);
+const scheme = query.get('scheme') === 'dark' ? 'dark' : 'light';
+document.documentElement.dataset.scheme = scheme;
+const diagram = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="260"><rect width="720" height="260" fill="white"/><rect x="50" y="65" width="240" height="130" rx="8" fill="#e7eef7"/><rect x="430" y="65" width="240" height="130" rx="8" fill="#e7eef7"/><path d="M290 130H430" stroke="#536a85" stroke-width="3"/><text x="100" y="140" font-size="24">Input</text><text x="480" y="140" font-size="24">Output</text></svg>`;
+const image = `data:image/svg+xml;base64,${btoa(diagram)}`;
+const markdown =
+  `# 富内容阅读\n\n\`\`\`ts\nimport { Service, type Context } from "framework";\n` +
+  `const value = "${'long-code-'.repeat(
+    35,
+  )}";\nconsole.log(value);\n\`\`\`\n\n| 包 | 说明 | 依赖 | 状态 |\n| --- | --- | --- | --- |\n| \`@scope/very-long-package-name\` | ${'较长说明'.repeat(
+    20,
+  )} | \`@scope/dependency-with-long-name\` | available |\n\n![流程图](${
+    location.origin
+  }/test/wiki-image.svg)\n\n![本地图片](../raw/local.svg)`;
+const snapshot = buildWikiSnapshot([
+  { path: 'gen/index.md', text: markdown },
+  { path: 'raw/local.svg', text: null },
+]);
+const files: LibraryRow[] = ['picture.svg', 'page.html'].map((name, index) => ({
+  id: String(index),
+  name,
+  workspaceId: 'one',
+  sessionId: 's1',
+  kind: index === 0 ? 'image' : 'document',
+  status: 'available',
+  bytes: 1600,
+  createdAt: 1700000000000,
+  mediaType: index === 0 ? 'image/svg+xml' : 'text/html',
+  digest: String(index),
+}));
+createRoot(document.getElementById('root')!).render(
+  <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
+    <main
+      style={{
+        height: '100vh',
+        padding: 24,
+        boxSizing: 'border-box',
+        background: 'hsl(var(--background))',
+        color: 'hsl(var(--foreground))',
+      }}
+    >
+      {query.get('surface') === 'composer' ? (
+        <AppComposer
+          placement="transcript"
+          workspaceId="one"
+          workspaces={[{ id: 'one', name: '示例工作区' }]}
+          sandboxMode={initialState().sandboxMode}
+          dispatch={() => undefined}
+          onUpload={async () => ({ path: 'uploads/sample.txt' })}
+          onSend={() => {
+            document.body.dataset.sent = 'true';
+          }}
+          currentModelId="main"
+          models={[
+            {
+              id: 'main',
+              channelId: 'channel',
+              displayName: 'deepseek-v4-flash',
+              channelDisplayName: '示例渠道',
+              remoteModelId: 'model',
+              purpose: 'chat',
+              inputModalities: ['text'],
+              outputModalities: ['text'],
+              defaults: { purpose: 'chat' },
+              references: [],
+            },
+          ]}
+        />
+      ) : null}
+      {query.get('surface') === 'library' ? (
+        <LibraryPane
+          items={files}
+          onReveal={async () => undefined}
+          onDelete={async () => undefined}
+          onRetrieve={async (id) =>
+            id === '0'
+              ? { mediaType: 'image/svg+xml', bytes: btoa(diagram) }
+              : {
+                  mediaType: 'text/html',
+                  bytes: btoa(
+                    '<!doctype html><html><head><style>body{padding:20px}h1{font-size:32px}</style></head><body><h1>HTML preview</h1><p>Rendered document</p><script>parent.document.body.dataset.escaped="yes"</script></body></html>',
+                  ),
+                }
+          }
+        />
+      ) : null}
+      {query.get('surface') !== 'composer' && query.get('surface') !== 'library' ? (
+        <WikiPane
+          workspaceId="one"
+          workspaces={[{ id: 'one', name: '示例工作区' }]}
+          onWorkspace={() => undefined}
+          onCompose={() => undefined}
+          port={{
+            snapshot,
+            loading: false,
+            error: undefined,
+            refresh: () => undefined,
+            image: async () => image,
+          }}
+        />
+      ) : null}
+    </main>
+  </ConfigProvider>,
+);

@@ -293,3 +293,23 @@
   flex-shrink: 0;
   color: hsl(var(--subtle));
 }
+
+.rowActions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+}
+.rowActions > span {
+  display: inline-flex;
+  align-items: center;
+}
+.htmlPreview {
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  border: 0;
+  color-scheme: light;
+  background: Canvas;
+}

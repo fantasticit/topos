@@ -1,0 +1,146 @@
+import react from '@vitejs/plugin-react';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, type Browser } from 'playwright';
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+let server: ViteDevServer;
+let browser: Browser;
+let baseUrl: string;
+
+beforeAll(async () => {
+  server = await createServer({
+    root,
+    configFile: false,
+    plugins: [react()],
+    resolve: { alias: { '@': path.join(root, 'src') } },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  await server.listen();
+  baseUrl = server.resolvedUrls?.local[0] ?? '';
+  browser = await chromium.launch({
+    ...(process.env['TOPOS_BROWSER_CHANNEL'] === undefined
+      ? {}
+      : { channel: process.env['TOPOS_BROWSER_CHANNEL'] }),
+  });
+});
+
+afterAll(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+it('富内容在宽窄屏中单独滚动，图片实际加载并支持双击预览', async () => {
+  for (const width of [1440, 640]) {
+    const page = await browser.newPage({ viewport: { width, height: 950 } });
+    page.setDefaultTimeout(5000);
+    try {
+      await page.route('**/wiki-image.svg', (route) =>
+        route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="720" height="260"><rect width="720" height="260" fill="white"/></svg>',
+        }),
+      );
+      await page.goto(`${baseUrl}test/rich-content.html`, { timeout: 15000 });
+      const code = page.locator('[data-streamdown="code-block-body"]');
+      await code.waitFor();
+      await code.evaluate((node) => {
+        node.scrollLeft = 200;
+      });
+      expect(await code.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+      const table = page.locator('[data-streamdown="table-wrapper"]');
+      expect((await page.locator('article td').nth(1).boundingBox())!.width).toBeGreaterThanOrEqual(
+        150,
+      );
+      await table.evaluate((node) => {
+        node.scrollLeft = 150;
+      });
+      expect(await table.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+      expect(
+        await page.locator('article').evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      const images = page.locator('article img');
+      await images.first().scrollIntoViewIfNeeded();
+      await page.waitForFunction(
+        () =>
+          [...document.querySelectorAll('article img')].length === 2 &&
+          [...document.querySelectorAll<HTMLImageElement>('article img')].every(
+            (img) => img.complete && img.naturalWidth > 0,
+          ),
+      );
+      await images.first().dblclick();
+      await page.locator('.ant-image-preview').waitFor();
+      await page.locator('.ant-image-preview').focus();
+      await page.keyboard.press('Escape');
+      await page.locator('.ant-image-preview').waitFor({ state: 'hidden' });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      ).toBeLessThanOrEqual(1);
+    } finally {
+      await page.close();
+    }
+  }
+});
+
+it('资料库操作垂直居中，双击图片打开预览，HTML 在 iframe 渲染', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${baseUrl}test/rich-content.html?surface=library`, { timeout: 15000 });
+    const reveal = page.locator('[data-library-reveal="0"]');
+    await reveal.waitFor();
+    const first = await reveal.boundingBox();
+    const more = await page.getByRole('button', { name: '文件操作：picture.svg' }).boundingBox();
+    expect(Math.abs(first!.y + first!.height / 2 - more!.y - more!.height / 2)).toBeLessThan(1);
+    await page.locator('[data-library-id="0"]').click();
+    await page.locator('[data-preview-overlay] img').dblclick();
+    await page.locator('.ant-image-preview').waitFor();
+    await page.locator('.ant-image-preview').focus();
+    await page.keyboard.press('Escape');
+    await page.locator('.ant-image-preview').waitFor({ state: 'hidden' });
+    await page.locator('[data-library-id="1"]').click();
+    const frame = page.frameLocator('iframe[title="HTML 预览"]');
+    await frame.locator('h1').waitFor();
+    expect(
+      await frame.locator('h1').evaluate((node) => node.getBoundingClientRect().height),
+    ).toBeGreaterThan(30);
+    expect(await page.locator('body').getAttribute('data-escaped')).toBeNull();
+  } finally {
+    await page.close();
+  }
+});
+
+it('输入框配置位于主操作下方，附件菜单与发送在窄屏仍可用', async () => {
+  for (const width of [1000, 400]) {
+    const page = await browser.newPage({ viewport: { width, height: 750 } });
+    try {
+      await page.goto(`${baseUrl}test/rich-content.html?surface=composer`, { timeout: 15000 });
+      const send = page.locator('[data-composer-send="send"]');
+      await send.waitFor();
+      const footer = await page.locator('[data-composer-footer]').boundingBox();
+      const button = await send.boundingBox();
+      expect(footer!.y).toBeGreaterThanOrEqual(button!.y + button!.height);
+      expect(await page.getByRole('button', { name: '上传附件', exact: true }).isVisible()).toBe(
+        false,
+      );
+      await page.getByRole('button', { name: '添加', exact: true }).click();
+      await page.getByRole('button', { name: '上传附件', exact: true }).waitFor();
+      await page.locator('[data-composer-attach-input]').setInputFiles({
+        name: 'sample.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('content'),
+      });
+      await page.locator('[data-mention-id="uploads/sample.txt"]').waitFor();
+      await page.locator('[contenteditable="true"]').fill('Test task');
+      await send.click();
+      expect(await page.locator('body').getAttribute('data-sent')).toBe('true');
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+      ).toBeLessThanOrEqual(1);
+    } finally {
+      await page.close();
+    }
+  }
+});

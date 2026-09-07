@@ -1,0 +1,66 @@
+.article[data-md] {
+  min-width: 0;
+}
+.article[data-md] :global(.markdown-flow) {
+  min-width: 0;
+  max-width: 100%;
+}
+.article[data-md] [data-streamdown='code-block'] {
+  min-width: 0;
+  max-width: 100%;
+}
+.article[data-md] [data-streamdown='code-block-body'] {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.article[data-md] [data-streamdown='code-block'] pre {
+  width: max-content;
+  min-width: 100%;
+  overflow: visible;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.article[data-md] [data-streamdown='table-wrapper'] {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.article[data-md] table {
+  width: max-content;
+  min-width: 100%;
+}
+.article[data-md] th,
+.article[data-md] td {
+  min-width: 18ch;
+  width: 24ch;
+  max-width: 42ch;
+  overflow-wrap: normal;
+  word-break: normal;
+  border-right: 1px solid hsl(var(--border));
+}
+.article[data-md] th:last-child,
+.article[data-md] td:last-child {
+  border-right: 0;
+}
+.article[data-md] td code {
+  white-space: nowrap;
+}
+.image {
+  display: block;
+  max-width: 100%;
+  margin: 16px 0;
+  text-align: center;
+}
+.imageError {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-height: 72px;
+  padding: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  color: hsl(var(--subtle));
+}

@@ -326,3 +326,36 @@ describe('芯片上的名字跟着落盘名走', () => {
     expect(outcome.kind === 'attached' ? outcome.mention.label : undefined).toBe('封面.png');
   });
 });
+
+it('附件入口收拢到添加菜单，打开菜单后仍可选择文件', () => {
+  render(composer({ onUpload: async () => ({ path: 'uploads/a.txt' }) }));
+  const button = document.querySelector('[data-composer-attach]') as HTMLElement;
+  expect(button.closest('[hidden]')).not.toBeNull();
+  fireEvent.click(document.querySelector('[data-skill-toggle]')!);
+  expect(document.querySelector('[data-plus-menu] [data-composer-attach]')).not.toBeNull();
+});
+
+it('连续上传未结束时关闭再打开菜单，仍保持上传中状态', async () => {
+  let finish: (value: { path: string }) => void = () => undefined;
+  const pending = new Promise<{ path: string }>((resolve) => {
+    finish = resolve;
+  });
+  const upload = vi
+    .fn()
+    .mockResolvedValueOnce({ path: 'uploads/first.txt' })
+    .mockReturnValueOnce(pending);
+  render(composer({ onUpload: upload }));
+  fireEvent.click(document.querySelector('[data-skill-toggle]')!);
+  fireEvent.change(document.querySelector('[data-composer-attach-input]')!, {
+    target: { files: [pick('first.txt', 'one'), pick('second.txt', 'two')] },
+  });
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+  fireEvent.click(document.querySelector('[data-skill-toggle]')!);
+  expect((document.querySelector('[data-composer-attach]') as HTMLButtonElement).disabled).toBe(
+    true,
+  );
+  finish({ path: 'uploads/second.txt' });
+  await waitFor(() =>
+    expect(document.querySelector('[data-mention-id="uploads/second.txt"]')).not.toBeNull(),
+  );
+});

@@ -40,6 +40,7 @@ import type { Mention } from '@/shared/lib/mention.js';
  * 更像话；某一份失败也不该把其余四份一起拖掉。
  */
 export function ComposerAttach(props: {
+  menu?: boolean;
   upload: UploadFile;
   /**
    * 走路径那条。**必传，但可以是 `undefined`**——「宿主给不出这条能力」是一种要
@@ -120,16 +121,18 @@ export function ComposerAttach(props: {
       <Button
         type="text"
         htmlType="button"
-        shape="circle"
+        shape={props.menu ? 'default' : 'circle'}
         disabled={busy}
-        className={styles.trigger ?? ''}
+        className={(props.menu ? styles.attachmentEntry : styles.trigger) ?? ''}
         data-composer-attach=""
         aria-label="上传附件"
         icon={<Paperclip size={16} />}
         onClick={() => {
           void open();
         }}
-      />
+      >
+        {props.menu ? '上传附件' : null}
+      </Button>
     </>
   );
 }
