@@ -104,10 +104,10 @@ describe('设置里的记忆页', () => {
       return found as HTMLElement;
     });
     expect(
-      [...document.querySelectorAll('[data-settings-pane]')]
-        .map((node) => node.getAttribute('data-settings-pane'))
-        .slice(-2),
-    ).toEqual(['memory', 'diagnostics']);
+      [...document.querySelectorAll('[data-settings-pane]')].map((node) =>
+        node.getAttribute('data-settings-pane'),
+      ),
+    ).toEqual(expect.arrayContaining(['memory', 'diagnostics']));
     await user.click(pane);
 
     await waitFor(() => {

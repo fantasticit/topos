@@ -58,7 +58,8 @@ function stringsIn(value: unknown, depth = 0): readonly string[] {
 /** 入参里第一个落在工作区之外的绝对路径。没有就是没越界。 */
 export function firstOutsidePath(input: unknown, filesRoot: string): string | undefined {
   for (const text of stringsIn(input)) {
-    for (const match of text.match(ABSOLUTE_PATH) ?? []) {
+    const candidates = path.isAbsolute(text) ? [text] : (text.match(ABSOLUTE_PATH) ?? []);
+    for (const match of candidates) {
       const resolved = path.resolve(match);
       if (!isInside(resolved, filesRoot)) {
         return resolved;

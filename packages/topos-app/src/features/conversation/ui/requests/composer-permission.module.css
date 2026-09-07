@@ -1,0 +1,104 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-height: min(420px, 50dvh);
+  color: hsl(var(--foreground));
+  font-size: var(--fs-xs);
+}
+.head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.head strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.head span {
+  flex-shrink: 0;
+  color: hsl(var(--subtle));
+}
+.body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.command {
+  max-height: 96px;
+  overflow: auto;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--muted) / 0.4);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: var(--fs-xs)/1.5 var(--font-mono);
+  user-select: text;
+}
+.target {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.hint {
+  margin: 6px 0;
+  color: hsl(var(--foreground) / 0.72);
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 0;
+}
+.choice select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 6px 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+  font: inherit;
+  cursor: pointer;
+}
+.details {
+  margin-top: 8px;
+  font-size: var(--fs-2xs);
+}
+.details summary {
+  cursor: pointer;
+}
+.details pre {
+  overflow: auto;
+  user-select: text;
+}
+.foot {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  margin-top: 8px;
+  border-top: 1px solid hsl(var(--border));
+}
+.command:focus-visible,
+.choice select:focus-visible,
+.details summary:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

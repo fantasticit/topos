@@ -20,6 +20,8 @@ import type {
   BoundaryViolation,
   InputRequest,
   PermissionRequest,
+  ApprovalCandidate,
+  ApprovalMatcher,
   ReplyPayload,
   RequestFrame,
 } from '@topos/core/protocol';
@@ -28,6 +30,7 @@ import { BOUNDARY_KINDS } from '../render/types.js';
 import type {
   BoundaryKind,
   BoundaryView,
+  ApprovalCandidateView,
   PromptAnswer,
   PromptBody,
   PromptOutcome,
@@ -36,6 +39,10 @@ import type {
 
 /** 协议边界类别 → 呈现类别。认不出的落到 `other`，降级呈现而不是丢掉整次审批。 */
 const BOUNDARY_KIND_MAP: Readonly<Record<string, BoundaryKind>> = {
+  'command.exact': 'command-exact',
+  'path.changed': 'path-changed',
+  'tool.side-effect': 'tool-side-effect',
+  'tool.unknown-side-effect': 'tool-unknown-side-effect',
   'path.outside': 'path-outside',
   'network.egress': 'network-egress',
   'delete.bulk': 'delete-bulk',
@@ -58,6 +65,17 @@ function boundaryKindOf(kind: string): BoundaryKind {
  */
 function subjectOf(violation: BoundaryViolation): { subject: string; detail: string | undefined } {
   switch (violation.kind) {
+    case 'command.exact':
+      return {
+        subject: violation.command,
+        detail: `${violation.shell} · ${violation.cwd} · ${violation.sandboxMode}`,
+      };
+    case 'path.changed':
+      return { subject: violation.currentPath, detail: violation.approvedPath };
+    case 'tool.side-effect':
+      return { subject: violation.tool, detail: violation.effect };
+    case 'tool.unknown-side-effect':
+      return { subject: violation.tool, detail: violation.inputHash };
     case 'path.outside':
       return { subject: violation.path, detail: violation.workspaceRoot };
     case 'network.egress':
@@ -88,18 +106,125 @@ export function boundaryViewOf(violation: BoundaryViolation): BoundaryView {
     kind: boundaryKindOf(violation.kind),
     subject,
     detail,
-    access: violation.kind === 'path.outside' ? violation.access : undefined,
+    access:
+      violation.kind === 'path.outside' || violation.kind === 'path.changed'
+        ? violation.access
+        : undefined,
     enforcedBy: violation.enforcedBy,
   };
 }
 
-function approvalBodyOf(request: PermissionRequest): PromptBody {
+function approvalBodyOf(request: PermissionRequest): Extract<PromptBody, { kind: 'approval' }> {
   return {
+    command: request.command,
     kind: 'approval',
     boundary: boundaryViewOf(request.violation),
     toolName: request.toolName,
     callId: request.callId,
+    candidates: (request.candidates ?? []).flatMap((candidate) => {
+      const view = approvalCandidateViewOf(candidate);
+      return view === undefined ? [] : [view];
+    }),
+    ...(request.approvalMode === undefined ? {} : { approvalMode: request.approvalMode }),
+    ...(request.approvalModeSource === undefined
+      ? {}
+      : { approvalModeSource: request.approvalModeSource }),
+    ...(request.target === undefined ? {} : { target: targetSummaryOf(request.target) }),
   };
+}
+
+const CANDIDATE_PRESENTATION = {
+  'allow:call': { key: 'a', label: '允许一次', choice: 'allow' },
+  'allow:session': { key: 't', label: '本次任务期间允许此类操作', choice: 'allow-session' },
+  'allow:workspace': { key: 'w', label: '当前工作区始终允许此类操作', choice: 'allow-workspace' },
+  'deny:call': { key: 'd', label: '拒绝本次', choice: 'reject' },
+  'deny:session': { key: 'r', label: '本次任务期间拒绝此类操作', choice: 'reject' },
+  'deny:workspace': { key: 'x', label: '在当前工作区始终拒绝此类操作', choice: 'deny-workspace' },
+} as const;
+
+function approvalCandidateViewOf(candidate: ApprovalCandidate): ApprovalCandidateView | undefined {
+  const key = `${candidate.action}:${candidate.scope}` as keyof typeof CANDIDATE_PRESENTATION;
+  const view = CANDIDATE_PRESENTATION[key];
+  const knownKinds = [
+    'path',
+    'command',
+    'command-pattern',
+    'network',
+    'external-tool',
+    'bulk-delete',
+    'quota',
+    'exact-call',
+  ];
+  if (
+    view === undefined ||
+    (candidate.matcher !== undefined && !knownKinds.includes(candidate.matcher.kind))
+  ) {
+    return undefined;
+  }
+  const range = {
+    scope: candidate.scope,
+    ...(candidate.matcher === undefined
+      ? {}
+      : {
+          target:
+            targetSummaryOf(candidate.matcher) +
+            (candidate.matcher.kind === 'path' && candidate.scope !== 'call' ? '，包含子目录' : ''),
+        }),
+  };
+  const serviceWide =
+    candidate.action === 'allow' &&
+    candidate.scope === 'workspace' &&
+    candidate.matcher?.kind === 'external-tool' &&
+    candidate.matcher.service !== undefined &&
+    candidate.matcher.tool === undefined;
+  if (serviceWide) {
+    return {
+      id: candidate.id,
+      key: 's',
+      label: '当前工作区始终允许整项服务',
+      ...range,
+      choice: 'allow-workspace',
+      decision: 'allowed-once',
+    };
+  }
+  const pattern = candidate.matcher?.kind === 'command-pattern';
+  let patternKey = candidate.scope === 'session' ? 'g' : 'p';
+  if (candidate.action === 'deny') {
+    patternKey = 'z';
+  }
+  return {
+    id: candidate.id,
+    key: pattern ? patternKey : view.key,
+    label: pattern ? view.label.replace('此类操作', '匹配命令') : view.label,
+    ...range,
+    choice: view.choice,
+    decision: candidate.action === 'allow' ? 'allowed-once' : 'rejected',
+  };
+}
+
+function targetSummaryOf(target: ApprovalMatcher): string {
+  if (target.kind === 'command-pattern') {
+    return `${target.patterns.join(' / ')} · ${target.shell} · ${target.cwd} · ${target.sandboxMode}；每个子命令分别匹配，不限制参数中的文件路径`;
+  }
+  if (target.kind === 'path') {
+    return `${target.access === 'read' ? '读取' : '写入'} · ${target.root}`;
+  }
+  if (target.kind === 'command') {
+    return `${target.shell} · ${target.cwd} · ${target.sandboxMode} · SHA-256 ${target.commandHash}`;
+  }
+  if (target.kind === 'network') {
+    return `${target.protocol}://${target.host}:${target.port}`;
+  }
+  if (target.kind === 'external-tool') {
+    return [target.provider, target.service, target.tool ?? '整项服务'].filter(Boolean).join(' · ');
+  }
+  if (target.kind === 'bulk-delete') {
+    return `${target.root} · 最多 ${target.maxCount} 项`;
+  }
+  if (target.kind === 'quota') {
+    return `${target.resource} · 上限 ${target.max}`;
+  }
+  return `${target.toolId} · SHA-256 ${target.inputHash}`;
 }
 
 function inputBodyOf(request: InputRequest): PromptBody {
@@ -134,7 +259,16 @@ export type RequestAdmission =
 export function admitRequest(frame: RequestFrame): RequestAdmission {
   const request: AgentRequest = frame.request;
   if (request.type === 'permission') {
-    return { verdict: 'prompt', prompt: { id: frame.id, body: approvalBodyOf(request) } };
+    const body = approvalBodyOf(request);
+    if (request.candidates !== undefined && body.candidates?.length === 0) {
+      return {
+        verdict: 'unsupported',
+        id: frame.id,
+        unknownType: 'permission.candidates',
+        reply: { type: 'permission', decision: 'unavailable' },
+      };
+    }
+    return { verdict: 'prompt', prompt: { id: frame.id, body } };
   }
   if (request.type === 'input') {
     return { verdict: 'prompt', prompt: { id: frame.id, body: inputBodyOf(request) } };
@@ -157,6 +291,16 @@ const DECISION_MAP: Readonly<Record<string, ApprovalDecision>> = {
 /** 呈现层的答案 → 协议应答载荷。 */
 export function replyPayloadOf(body: PromptBody, answer: PromptAnswer): ReplyPayload {
   if (body.kind === 'approval' && answer.kind === 'approval') {
+    if (answer.candidateId !== undefined) {
+      const candidate = body.candidates?.find((one) => one.id === answer.candidateId);
+      return candidate === undefined || candidate.choice !== answer.choice
+        ? { type: 'permission', decision: 'cancelled' }
+        : {
+            type: 'permission',
+            decision: candidate.decision,
+            candidateId: candidate.id,
+          };
+    }
     return { type: 'permission', decision: DECISION_MAP[answer.choice] ?? 'cancelled' };
   }
   if (body.kind === 'input' && answer.kind === 'input') {

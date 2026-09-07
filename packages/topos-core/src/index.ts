@@ -297,6 +297,8 @@ export {
   assertModelVisibleLogged,
   createModelRequestAssembler,
   deriveMessages,
+  foldSessionApprovalRules,
+  createSessionApprovalRuleReader,
   forkSession,
   isModelVisible,
   openSessionLog,
@@ -449,6 +451,7 @@ export type {
   ToolErrorCode,
   ToolInputSchema,
   ToolResult,
+  ToolSecurityDeclaration,
   WorkspaceFs,
 } from './tools/index.js';
 export { DEFAULT_TOOL_NAMES, TOOL_ERROR_CODES, ToolConfigError } from './tools/index.js';
@@ -593,9 +596,20 @@ export {
  */
 export type {
   ApprovalCause,
+  ApprovalAuditRuntime,
+  ApprovalAuditOptions,
   ApprovalContext,
+  ApprovalDecisionSource,
   ApprovalGate,
+  ApprovalMode,
+  ApprovalModeSource,
   ApprovalOutcome,
+  ApprovalPolicyDecision,
+  ApprovalPolicyInput,
+  ApprovalPolicyRuntime,
+  ApprovalRule,
+  ApprovalRuleStore,
+  ApprovalSettingsDocument,
   ApprovalSubject,
   AskCause,
   AskOutcome,
@@ -603,16 +617,41 @@ export type {
   UnattendedPreapproval,
   BoundaryGuard,
   InputResponder,
+  LoadedApprovalPolicy,
   PermissionAnswer,
   PermissionResponder,
+  EffectiveApprovalSettings,
+  PersistableApprovalOptions,
+  SecurityAuditEvent,
+  SecurityAuditEventType,
+  SecurityAuditPage,
+  SecurityAuditQuery,
+  SecurityAuditStore,
+  SecurityAuditStoreOptions,
+  ToolEffect,
+  PreparedApprovalPolicy,
 } from './security/index.js';
 export {
+  APPROVAL_DECISION_SOURCES,
+  APPROVAL_MODES,
+  APPROVAL_MODE_SOURCES,
   APPROVAL_CAUSES,
   ASK_CAUSES,
   ASK_OUTCOMES,
   ASK_TOOL_NAME,
   DEFAULT_APPROVAL_TIMEOUT_MS,
   DEFAULT_ASK_TIMEOUT_MS,
+  SECURITY_AUDIT_EVENT_TYPES,
+  TOOL_EFFECTS,
+  assertPersistableApprovalRule,
+  approvalCommandDigest,
+  approvalInputDigest,
+  createApprovalAuditRuntime,
+  createApprovalRuleStore,
+  createSecurityAuditStore,
+  evaluateApprovalPolicy,
+  matchesApprovalTarget,
+  normalizeApprovalMatcher,
   /*
    * **预先批准的解析层必须转出，否则 `ToolSuiteConfig.preapproval` 是一格填不进去的配置。**
    *
@@ -622,6 +661,9 @@ export {
    * 而 core 这边"接通了"的用例自己构造入参，一条都不会红。
    */
   parseUnattendedPreapproval,
+  isPreapprovalAllowed,
+  readEffectiveApprovalSettings,
+  writeApprovalSettings,
 } from './security/index.js';
 
 /*

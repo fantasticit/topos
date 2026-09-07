@@ -371,7 +371,14 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    只抬次版本。
  */
 // v1.26：输入请求可携带不含凭据的外部服务配置需求。
-export const PROTOCOL_MINOR_VERSION = 26;
+/**
+ * - **27**：审批请求新增精确命令、路径变化和未知工具副作用三类原因，并携带宿主生成的
+ *   结构化授权候选；审批回复只回传候选编号。`approvalScope: 'workspace'` 继续作为旧客户端
+ *   兼容入口。工具结果可选携带审批编号，以连接执行结果、会话摘要与中央安全审计。
+ */
+/** 28：命令审批可选携带冻结的完整原文，保留原始风险原因；旧端忽略新增字段。 */
+/** 29：新增有界命令通配匹配器和可选多规则命中编号；旧精确候选与应答字段保持兼容。 */
+export const PROTOCOL_MINOR_VERSION = 29;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

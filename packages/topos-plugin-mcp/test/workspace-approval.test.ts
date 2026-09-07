@@ -6,10 +6,25 @@ import {
   allowMcpServerInWorkspace,
   mcpServerAccessAddress,
   readMcpWorkspaceApprovalIds,
+  mcpApprovalMatcher,
 } from '@/workspace-approval';
 import type { McpConfigDoc, McpHttpServerConfig } from '@/types';
 
 describe('MCP 工作区授权', () => {
+  it('结构化服务授权绑定提供方、服务与连接摘要', () => {
+    const server = httpServer('https://127.0.0.1:9443/mcp', 'first');
+    const service = mcpApprovalMatcher(server);
+    const tool = mcpApprovalMatcher(server, 'mcp__remote__search');
+
+    expect(service).toMatchObject({
+      kind: 'external-tool',
+      provider: 'mcp',
+      service: server.id,
+    });
+    expect(service.configDigest).toBe(tool.configDigest);
+    expect(service.tool).toBeUndefined();
+    expect(tool.tool).toBe('mcp__remote__search');
+  });
   it('只在写入的工作区生效，并且文档不保存连接凭据', async () => {
     const { docs, values } = memoryDocs();
     const server = httpServer('https://127.0.0.1:9443/mcp', 'credential-value');

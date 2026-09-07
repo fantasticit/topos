@@ -5,6 +5,7 @@ export type RequestAnswer =
   | {
       readonly type: 'permission';
       readonly decision: 'allowed-once' | 'rejected' | 'cancelled';
+      readonly candidateId?: string;
       readonly approvalScope?: 'workspace';
     }
   | {
@@ -33,6 +34,7 @@ export interface RequestOutcome {
   readonly choiceId?: string | undefined;
   readonly choiceIds?: readonly string[] | undefined;
   readonly approvalScope?: 'workspace' | undefined;
+  readonly candidateId?: string | undefined;
 }
 
 /**
@@ -64,11 +66,13 @@ export function answeredPartsOf(answer: RequestAnswer): {
   readonly choiceId?: string;
   readonly choiceIds?: readonly string[];
   readonly approvalScope?: 'workspace';
+  readonly candidateId?: string;
 } {
   const status = requestOutcomeStatusOf(answer);
   if (answer.type === 'permission') {
     return {
       status,
+      ...(answer.candidateId === undefined ? {} : { candidateId: answer.candidateId }),
       ...(answer.approvalScope === undefined ? {} : { approvalScope: answer.approvalScope }),
     };
   }
@@ -81,6 +85,7 @@ export function answeredPartsOf(answer: RequestAnswer): {
 }
 
 export type AnswerAction =
+  | { readonly kind: 'candidate'; readonly candidateId: string }
   | { readonly kind: 'allow' }
   | { readonly kind: 'allow-workspace' }
   | { readonly kind: 'reject' }
@@ -118,6 +123,20 @@ export function answerPayloadOf(
   action: AnswerAction,
 ): RequestAnswer | undefined {
   const requestType = requestTypeOf(pending.request);
+  if (action.kind === 'candidate') {
+    if (pending.request.type !== 'permission') {
+      return undefined;
+    }
+    const candidate = pending.request.candidates?.find((item) => item.id === action.candidateId);
+    if (candidate === undefined || pending.request.violation.enforcedBy === 'kernel') {
+      return undefined;
+    }
+    return {
+      type: 'permission',
+      decision: candidate.action === 'allow' ? 'allowed-once' : 'rejected',
+      candidateId: candidate.id,
+    };
+  }
   if (action.kind === 'allow') {
     if (requestType === 'unknown') {
       return undefined;

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-08 紧凑审批与明确拒绝</title>
+    <style>
+      .demo {
+        padding: 20px;
+        background: hsl(var(--background));
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+      }
+      .conversation {
+        min-height: 150px;
+        padding: 12px;
+        color: hsl(var(--subtle));
+      }
+      .approval {
+        padding: 14px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+      }
+      .approval header {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .approval pre {
+        margin: 10px 0;
+        padding: 10px;
+        background: hsl(var(--muted));
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 13px;
+      }
+      .approval select {
+        width: 100%;
+        padding: 8px;
+        color: hsl(var(--foreground));
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        font: inherit;
+      }
+      .approval footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        border-top: 1px solid hsl(var(--border));
+        padding-top: 10px;
+        margin-top: 10px;
+      }
+      .approval small {
+        display: block;
+        margin: 6px 0;
+      }
+      .narrow {
+        max-width: 390px;
+        margin-top: 20px;
+      }
+      .blocked {
+        padding: 12px;
+        border-left: 3px solid hsl(var(--danger));
+        margin: 12px 0;
+        background: hsl(var(--muted));
+      }
+    </style>
+  </head>
+  <body>
+    <main class="board">
+      <div class="kicker">TOPOS / UX-08 / v0.3 · 实现前初稿 · 2026-09-05</div>
+      <h1>保留对话空间，授权边界清楚可见</h1>
+      <p class="subtitle">
+        设计初稿，未获用户确认 · 脱敏示例 · 替代 UX-01 / UX-07 的审批布局，不扩大权限
+      </p>
+      <div class="two">
+        <section class="demo">
+          <h3>桌面 / 选中工作区授权</h3>
+          <div class="conversation">
+            任务上下文和执行过程仍可阅读。<br />审批嵌在输入区，不增加遮罩。<br />面板上限
+            min(420px, 50dvh)，长内容内部滚动。
+          </div>
+          <div class="approval">
+            <header><strong>审批请求 · PowerShell</strong><small>标准审批</small></header>
+            <pre>Get-Content 'D:\Projects\topos\README.md' -Encoding UTF8</pre>
+            <small>工作目录 D:\Projects\topos · 完全访问</small>
+            <small>仅匹配相同命令；命令、参数、工作目录、解释器或沙箱变化需重新审批。</small>
+            <label
+              >授权选择
+              <select>
+                <option>当前工作区始终允许相同命令</option>
+              </select>
+            </label>
+            <small
+              >在上述工作目录执行此精确命令；对当前工作区的后台任务生效。可在安全中心撤销。</small
+            >
+            <details>
+              <summary>技术详情与风险来源</summary>
+              <p>指纹、规范化目标、内核或策略来源。</p>
+            </details>
+            <footer>
+              <span class="button">取消</span><span class="button">拒绝本次</span
+              ><span class="button primary">确认允许</span>
+            </footer>
+          </div>
+          <div class="blocked">
+            <strong>已拒绝 · 未执行</strong>
+            <p>
+              此操作命中拒绝规则。之后命中同一规则的调用不再弹出审批，但会在工具行说明拒绝原因，并记录审计。可在设置
+              → 安全中心 → 审批规则中管理。
+            </p>
+          </div>
+        </section>
+        <aside>
+          <div class="note">
+            <h3>选择与状态</h3>
+            <p>
+              首次默认允许一次，不自动提交。下拉提供任务允许、工作区允许、拒绝本次和工作区始终拒绝；每个候选来自宿主。
+            </p>
+            <p>
+              文件候选显示真实目录及读写范围，服务候选明确单个工具 /
+              整项服务。改变选择不提交，确认才回传候选编号。
+            </p>
+            <p>
+              新审批不继承上次的长期授权选择；不可允许的请求隐藏允许操作。提交或存储失败沿用明确错误，不当作成功。
+            </p>
+          </div>
+          <div class="demo narrow" data-scheme="dark">
+            <h3>窄窗 / 长期拒绝</h3>
+            <div class="approval">
+              <header><strong>审批请求</strong><small>严格审批</small></header>
+              <pre>Get-Content 'D:\Projects\topos\README.md'</pre>
+              <select>
+                <option>当前工作区始终拒绝相同命令</option>
+              </select>
+              <small>仅阻止相同命令及运行条件；后台任务同样生效。</small>
+              <small>以后不再询问，但显式记录“已拒绝 / 未执行”，不静默失败。</small>
+              <footer><span class="button">取消</span><span class="button">确认拒绝</span></footer>
+            </div>
+          </div>
+          <div class="note">
+            <h3>键盘与取消</h3>
+            <p>
+              Tab 到达选择器、详情、动作；聚焦动作后 Enter / Space 激活，空白回车不授权。Esc
+              取消，关闭后归还焦点。嵌入式面板不锁住整个页面。
+            </p>
+            <p>
+              拒绝本次：不执行，不建立规则，后续同类操作仍可询问。取消：取消本次审批而非停止整个任务。
+            </p>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>

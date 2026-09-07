@@ -93,10 +93,34 @@ function ApprovalBody({
         <BoundaryLine boundary={body.boundary} />
       </Text>
       {body.toolName === undefined ? null : <Text dimColor> 来自工具 {body.toolName}</Text>}
-      <Text dimColor>
-        {'  '}[{APPROVAL_KEYS.allow}] 本次允许 [{APPROVAL_KEYS.reject}] 拒绝 [{APPROVAL_KEYS.cancel}
-        ] 中止
-      </Text>
+      {body.command === undefined || body.command === body.boundary.subject ? null : (
+        <Text>{body.command}</Text>
+      )}
+      {body.target === undefined ? null : <Text dimColor> 目标：{body.target}</Text>}
+      {body.approvalMode === undefined ? null : (
+        <Text dimColor>
+          {'  '}审批模式：{body.approvalMode}（{body.approvalModeSource ?? '来源未提供'}）
+        </Text>
+      )}
+      {(body.candidates ?? []).length === 0 ? (
+        <Text dimColor>
+          {'  '}[{APPROVAL_KEYS.allow}] 本次允许 [{APPROVAL_KEYS.reject}] 拒绝 [
+          {APPROVAL_KEYS.cancel}] 中止
+        </Text>
+      ) : (
+        <>
+          {(body.candidates ?? []).map((candidate) => (
+            <Text key={candidate.id} dimColor>
+              {' '}
+              [{candidate.key}] {candidate.label}
+              {candidate.target === undefined ? '' : ` · ${candidate.target}`}
+              {candidate.scope === 'workspace' ? ' · 包含后台任务' : ''}
+              {candidate.scope === 'session' ? ' · 仅本次任务' : ''}
+            </Text>
+          ))}
+          <Text dimColor> [{APPROVAL_KEYS.cancel}] 取消</Text>
+        </>
+      )}
     </Box>
   );
 }
@@ -191,6 +215,16 @@ function approvalAnswer(input: string): PromptAnswer | undefined {
   return undefined;
 }
 
+function governedApprovalAnswer(body: ApprovalPromptView, input: string): PromptAnswer | undefined {
+  if (input === APPROVAL_KEYS.cancel) {
+    return { kind: 'approval', choice: 'cancel' };
+  }
+  const candidate = body.candidates?.find((one) => one.key === input);
+  return candidate === undefined
+    ? undefined
+    : { kind: 'approval', choice: candidate.choice, candidateId: candidate.id };
+}
+
 const CANCELLED: PromptAnswer = {
   kind: 'input',
   outcome: 'cancelled',
@@ -239,7 +273,10 @@ export function applyPromptKey(
     };
   }
   if (prompt.body.kind === 'approval') {
-    const answer = approvalAnswer(input);
+    const answer =
+      (prompt.body.candidates ?? []).length === 0
+        ? approvalAnswer(input)
+        : governedApprovalAnswer(prompt.body, input);
     return answer === undefined ? {} : { answer };
   }
   if (prompt.body.choices.length > 0) {

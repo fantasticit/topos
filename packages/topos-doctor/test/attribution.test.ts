@@ -76,6 +76,7 @@ describe('按根因分类', () => {
     ['enforcement-insufficient', 'sandbox-enforcement-insufficient'],
     ['sandbox-runner-failure', 'sandbox-runner-failure'],
     ['launch-failed', 'tool-launch-failed'],
+    ['approval-target-changed', 'approval-target-changed'],
   ] as const;
 
   it.each(sandboxCases)('工具码 %s 归到根因 %s', (toolCode, cause) => {

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-09 命令通配授权</title>
+    <style>
+      .preview {
+        padding: 20px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+      }
+      .preview pre {
+        padding: 10px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        background: hsl(var(--muted));
+      }
+      .preview select {
+        width: 100%;
+        padding: 8px;
+        color: inherit;
+        background: hsl(var(--card));
+        font: inherit;
+      }
+      .preview footer {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        padding-top: 12px;
+      }
+      .preview small {
+        display: block;
+        margin: 8px 0;
+      }
+      .narrow {
+        max-width: 390px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="board">
+      <div class="kicker">TOPOS / UX-09 / v0.4 · 实现前初稿 · 2026-09-05</div>
+      <h1>一次确认，持续允许同类命令</h1>
+      <p class="subtitle">
+        用户已确认通配符／前缀方向；本图仍为初稿。替代 UX-08 的精确命令限定，保留紧凑布局。
+      </p>
+      <div class="two">
+        <section class="preview">
+          <h3>审批请求 · PowerShell</h3>
+          <label
+            >授权选择<select>
+              <option>当前工作区始终允许匹配命令</option>
+            </select></label
+          >
+          <pre>
+Get-Content *
+Get-ChildItem *
+Select-Object *</pre>
+          <small>D:\Projects\topos · PowerShell · 完全访问。参数可变，不限制文件路径。</small>
+          <small>含后台任务；可在安全中心撤销。复合命令逐项匹配，选择后仍须确认。</small>
+          <details>
+            <summary>本次完整命令与技术详情</summary>
+            <pre>Get-Content 'README.md'; Get-ChildItem 'src' | Select-Object Name</pre>
+          </details>
+          <footer>
+            <span class="button">取消</span><span class="button">拒绝本次</span
+            ><span class="button primary">确认允许</span>
+          </footer>
+        </section>
+        <section class="preview narrow">
+          <h3>窄窗口 / 拒绝规则</h3>
+          <label
+            >授权选择<select>
+              <option>当前工作区始终拒绝匹配命令</option>
+            </select></label
+          >
+          <pre>Remove-Item *</pre>
+          <small
+            >以后任一子命令命中即拒绝整次调用，不再弹窗；任务显示“已拒绝 ·
+            未执行”及原因，安全中心可查询审计和撤销规则。</small
+          >
+          <details><summary>完整命令与技术详情</summary></details>
+          <footer>
+            <span class="button">取消</span><span class="button primary">确认拒绝</span>
+          </footer>
+        </section>
+      </div>
+      <h3>其他状态与操作约定</h3>
+      <p>
+        默认允许一次；下拉列表保留任务／工作区精确授权，并新增匹配命令授权。仅提交宿主候选编号。
+      </p>
+      <p>
+        无可验证的前缀或包含动态执行语法时不提供通配候选；未获覆盖的子命令继续询问。旧精确规则不自动扩大。
+      </p>
+      <p>
+        键盘：Tab 选择，Enter 确认，Escape
+        取消；关闭后焦点归还。范围优先展示，长命令折叠；长范围内部滚动，按钮保持可达。
+      </p>
+      <p>
+        验收：亮／暗主题、390px 窄窗、长模式、规则拒绝反馈、请求切换重置、选择不提交和显式确认。
+      </p>
+    </main>
+  </body>
+</html>

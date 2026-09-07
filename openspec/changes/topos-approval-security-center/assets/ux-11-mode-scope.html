@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-11 审批模式编辑范围</title>
+  </head>
+  <body>
+    <main class="board">
+      <div class="kicker">TOPOS / UX-11 / v0.6 · 实现前局部初稿 · 2026-09-07</div>
+      <h1>当前生效模式与编辑范围分别显示</h1>
+      <p class="subtitle">初稿，未获用户确认 · 复用 UX-02 / UX-10 布局与错误反馈</p>
+      <div class="two">
+        <section class="dialog">
+          <h2>当前审批模式：标准</h2>
+          <p>来源：工作区覆盖 · 沙箱：完全访问</p>
+          <div class="option">
+            <strong>设置范围：用户默认设置 ▾</strong><small>审批模式：自主 ▾</small>
+          </div>
+          <p>用户默认是自主，工作区覆盖是标准。切换设置范围不会保存，也不会修改当前生效模式。</p>
+          <div class="option">
+            <strong>将用户默认改为标准</strong><small>写入用户级设置，保留工作区覆盖。</small>
+          </div>
+          <div class="notice">
+            <strong>更新失败时</strong>
+            <p>显示存储错误；保留旧值，可重试，不显示成功。</p>
+          </div>
+        </section>
+        <aside class="annotation">
+          <div class="note">
+            <h2>交互与状态</h2>
+            <p>
+              打开概览时并行读取工作区有效设置及用户默认。读取失败展示已有错误态，不以工作区值冒充用户默认。
+            </p>
+            <p>
+              选择范围仅切换编辑值；选择不同模式即保存，提交期间禁用重复操作；成功后重新加载两种范围。
+            </p>
+            <p>无工作区只编辑用户默认。关闭设置不触发隐式保存，复用设置浮层焦点归还与 Escape。</p>
+          </div>
+          <div class="note">
+            <h2>验收映射</h2>
+            <p>
+              用户自主／工作区标准 → 切用户范围 → 选标准必须提交 user +
+              standard；顶部工作区标准及来源不变。
+            </p>
+            <p>保持现有主题变量、键盘 Select、窄窗口换行与错误提示；不改变审批范围和页面尺寸。</p>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>

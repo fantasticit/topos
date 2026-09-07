@@ -47,6 +47,14 @@
   font-weight: 600;
 }
 
+.navGroup {
+  margin-top: 12px;
+  padding: 8px 10px 4px;
+  color: hsl(var(--foreground) / 0.48);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+}
+
 .navItem {
   display: flex;
   min-width: 0;
@@ -148,6 +156,10 @@
   }
 
   .navHead {
+    display: none;
+  }
+
+  .navGroup {
     display: none;
   }
 

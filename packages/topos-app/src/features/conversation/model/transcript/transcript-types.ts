@@ -1,4 +1,5 @@
 import type { Presentation } from '@/shared/lib/presentation.js';
+import type { ApprovalCandidate } from '@topos/core/protocol';
 
 export type GuiRowKind =
   | 'text'
@@ -91,7 +92,8 @@ export interface GuiRow {
   readonly choiceIds?: readonly string[] | undefined;
   /** 用户答出来的那句话。**只有答完的请求行才有**，未决的行没有结论可写。 */
   readonly answerValue?: string | undefined;
-  readonly approvalScope?: 'workspace' | undefined;
+  readonly approvalScope?: 'call' | 'session' | 'workspace' | undefined;
+  readonly approvalCandidates?: readonly Pick<ApprovalCandidate, 'id' | 'scope'>[] | undefined;
   /**
    * 详情该不该当 markdown 解析。
    *

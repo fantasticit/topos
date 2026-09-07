@@ -10,9 +10,11 @@ export { defaultTimeoutSeam, settleWithin } from './deadline.js';
 
 export type {
   ApprovalCause,
+  ApprovalAuditRuntime,
   ApprovalContext,
   ApprovalGate,
   ApprovalOutcome,
+  ApprovalPolicyRuntime,
   ApprovalSubject,
   AskCause,
   AskOutcome,
@@ -21,14 +23,61 @@ export type {
   InputResponder,
   PermissionAnswer,
   PermissionResponder,
+  LoadedApprovalPolicy,
+  PreparedApprovalPolicy,
 } from './types.js';
 export { APPROVAL_CAUSES, ASK_CAUSES, ASK_OUTCOMES } from './types.js';
 
 export type { ApprovalGateOptions } from './approval.js';
 export { DEFAULT_APPROVAL_TIMEOUT_MS, createApprovalGate } from './approval.js';
+export { approvalCommandDigest, approvalInputDigest } from './approval-policy-gate.js';
+export type { ApprovalAuditOptions } from './approval-audit.js';
+export { createApprovalAuditRuntime } from './approval-audit.js';
 
 export type { AskToolOptions } from './ask.js';
 export { ASK_TOOL_NAME, DEFAULT_ASK_TIMEOUT_MS, createAskTools, createAskUserTool } from './ask.js';
+
+export type {
+  ApprovalDecisionSource,
+  ApprovalMode,
+  ApprovalModeSource,
+  ApprovalPolicyDecision,
+  ApprovalPolicyInput,
+  ApprovalRule,
+  ToolEffect,
+} from './approval-policy.js';
+export {
+  APPROVAL_DECISION_SOURCES,
+  APPROVAL_MODES,
+  APPROVAL_MODE_SOURCES,
+  TOOL_EFFECTS,
+  evaluateApprovalPolicy,
+  matchesApprovalTarget,
+} from './approval-policy.js';
+
+export type {
+  ApprovalRuleStore,
+  ApprovalSettingsDocument,
+  EffectiveApprovalSettings,
+  PersistableApprovalOptions,
+} from './approval-store.js';
+export {
+  assertPersistableApprovalRule,
+  createApprovalRuleStore,
+  normalizeApprovalMatcher,
+  readEffectiveApprovalSettings,
+  writeApprovalSettings,
+} from './approval-store.js';
+
+export type {
+  SecurityAuditEvent,
+  SecurityAuditEventType,
+  SecurityAuditPage,
+  SecurityAuditQuery,
+  SecurityAuditStore,
+  SecurityAuditStoreOptions,
+} from './security-audit.js';
+export { SECURITY_AUDIT_EVENT_TYPES, createSecurityAuditStore } from './security-audit.js';
 
 /*
  * **无人值守时的预先批准。**
@@ -47,5 +96,6 @@ export {
   applyPreapproval,
   isPreapprovalError,
   parseUnattendedPreapproval,
+  isPreapprovalAllowed,
 } from './approval.js';
 export type { UnattendedPreapproval } from './types.js';

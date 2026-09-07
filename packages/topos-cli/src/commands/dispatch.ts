@@ -132,7 +132,7 @@ ${AUTOMATION_CREATE_HINT_BLOCK}
 环境变量（**压过配置文件**——一次性的显式指定赢过上一次的持久设置）：
   TOPOS_HOME  TOPOS_USER  TOPOS_WORKSPACE
   TOPOS_MODEL_BASE_URL  TOPOS_MODEL_API_KEY  TOPOS_MODEL
-  TOPOS_SANDBOX_MODE（缺省 workspace-write）  TOPOS_SANDBOX_ENFORCEMENT（缺省 partial）
+  TOPOS_SANDBOX_MODE（缺省 danger-full-access）  TOPOS_SANDBOX_ENFORCEMENT（缺省 partial）
   TOPOS_MODEL_CONTEXT_WINDOW    模型上下文窗口大小（token）。**不配就不显示百分比**：
                                 猜一个窗口算出来的比例比没有比例更容易误导决策。
   TOPOS_MODEL_USAGE_SCOPE       输入用量的口径：cache-included（已含缓存命中）/

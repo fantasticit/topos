@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { ModelStreamChunk, ModelTransport } from '@topos/core';
+import type { AgentRequest, ModelStreamChunk, ModelTransport } from '@topos/core';
 import {
   createConnectorStore,
   type Binding,
@@ -170,6 +170,44 @@ it('远程问题包含可直接回复的选项和操作说明', () => {
       violation: { kind: 'network.egress', host: '127.0.0.1' },
     }),
   ).toContain('请回复“同意”或“拒绝”');
+});
+
+it.each([
+  {
+    violation: {
+      kind: 'path.changed',
+      access: 'write',
+      approvedPath: 'C:/approved',
+      currentPath: 'C:/changed',
+    },
+    targets: ['C:/approved', 'C:/changed'],
+  },
+  {
+    violation: {
+      kind: 'command.exact',
+      shell: 'powershell',
+      command: 'Write-Output 123',
+      cwd: 'C:/workspace',
+      sandboxMode: 'danger-full-access',
+    },
+    targets: ['Write-Output 123', 'C:/workspace', 'powershell'],
+  },
+  {
+    violation: { kind: 'tool.side-effect', tool: 'external_probe', effect: 'external' },
+    targets: ['external_probe'],
+  },
+  {
+    violation: { kind: 'tool.unknown-side-effect', tool: 'unknown_probe', inputHash: 'opaque' },
+    targets: ['unknown_probe'],
+  },
+] satisfies readonly {
+  violation: Extract<AgentRequest, { type: 'permission' }>['violation'];
+  targets: readonly string[];
+}[])('连接器保留新增审批原因的实际目标：$violation.kind', ({ violation, targets }) => {
+  const text = remoteQuestionText({ type: 'permission', violation });
+  for (const target of targets) {
+    expect(text).toContain(target);
+  }
 });
 
 it('迟到回复不会答到同一会话后续出现的新问题', async () => {

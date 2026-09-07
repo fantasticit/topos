@@ -1,6 +1,8 @@
 import { Button } from 'antd';
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import type { SecurityPort } from '@/features/security/model/index.js';
+import { SecurityCenter } from '@/features/security/index.js';
 import { AppModal } from '../../shared/ui/AppOverlay.js';
 
 import type { ReplaySessionRef } from '@/features/diagnostics/index.js';
@@ -26,11 +28,11 @@ import { type Appearance } from '@/shared/theme/appearance-types.js';
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
 import { NATIVE_SKIN, type SkinManifest } from '../../shared/theme/skin.js';
 import nav from '../shell/nav-item.module.css';
-import styles from './app-settings.module.css';
-import type { AppAction, AppState } from './app-state.js';
+import styles from '@/app/composition/app-settings.module.css';
+import type { AppAction, AppState } from '@/app/composition/app-state.js';
 
 type SettingsPane =
-  'appearance' | 'shortcuts' | 'model' | 'user' | 'profile' | 'diagnostics' | 'memory';
+  'appearance' | 'shortcuts' | 'model' | 'user' | 'profile' | 'diagnostics' | 'memory' | 'security';
 
 /**
  * 诊断页那几格**可给可不给**的口子。
@@ -79,6 +81,7 @@ const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   profile: '使用概览',
   diagnostics: '诊断',
   memory: '记忆',
+  security: '安全中心',
 };
 
 const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
@@ -89,6 +92,7 @@ const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
   profile: '本机任务与用量统计',
   diagnostics: '环境、运行与故障检查',
   memory: '长期记忆与工作偏好',
+  security: '审批规则、运行防护与审计日志',
 };
 
 function ShortcutPane(props: {
@@ -119,6 +123,7 @@ function availablePanes(props: {
   readonly onInspectRun?:
     ((query: { sessionId: string; runId: string }) => Promise<RunDetail>) | undefined;
   readonly memory?: MemoryPort | undefined;
+  readonly security?: SecurityPort | undefined;
 }): readonly SettingsPane[] {
   return [
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
@@ -127,6 +132,7 @@ function availablePanes(props: {
     'model',
     ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
     ...(props.memory === undefined ? [] : (['memory'] as const)),
+    ...(props.security === undefined ? [] : (['security'] as const)),
     ...(props.onCheckDoctor === undefined || props.onInspectRun === undefined
       ? []
       : (['diagnostics'] as const)),
@@ -185,6 +191,10 @@ export function AppSettings(props: {
   onRevealDiagnosticsExport?: (() => Promise<void>) | undefined;
   /** 长期记忆的读取与编辑口子。不给即不摆一个无法读取内容的空页。 */
   memory?: MemoryPort | undefined;
+  /** 审批治理端口。不给即不摆安全中心。 */
+  security?: SecurityPort | undefined;
+  /** 当前运行沙箱，用于在安全概览中明确展示实际边界。 */
+  sandboxMode?: AppState['sandboxMode'] | undefined;
 }) {
   const models = props.models ?? [];
   const [pane, setPane] = useState<SettingsPane>('appearance');
@@ -198,7 +208,7 @@ export function AppSettings(props: {
       open
       footer={null}
       closable={false}
-      width={880}
+      width={1120}
       centered
       /*
        * **Esc 关得掉。** 此前没有 `onCancel`，于是 antd 的键盘通道整条是死的：
@@ -247,21 +257,27 @@ export function AppSettings(props: {
             设置
           </div>
           {panes.map((item) => (
-            <Button
-              key={item}
-              type="text"
-              block
-              className={nav.item ?? ''}
-              data-settings-pane={item}
-              data-active={String(pane === item)}
-              onClick={() => {
-                setPane(item);
-              }}
-            >
-              <span className={styles.navItem}>
-                <strong>{PANE_TITLES[item]}</strong>
-              </span>
-            </Button>
+            <Fragment key={item}>
+              {item === 'security' ? (
+                <div className={styles.navGroup} data-settings-group="data-security">
+                  数据与安全
+                </div>
+              ) : null}
+              <Button
+                type="text"
+                block
+                className={nav.item ?? ''}
+                data-settings-pane={item}
+                data-active={String(pane === item)}
+                onClick={() => {
+                  setPane(item);
+                }}
+              >
+                <span className={styles.navItem}>
+                  <strong>{PANE_TITLES[item]}</strong>
+                </span>
+              </Button>
+            </Fragment>
           ))}
         </aside>
         <section className={styles.body}>
@@ -342,12 +358,35 @@ export function AppSettings(props: {
                 {...optionalDiagnostics(props)}
               />
             ) : null}
-            {pane === 'memory' && props.memory !== undefined ? (
-              <MemoryCenter port={props.memory} />
-            ) : null}
+            {governancePane(pane, props)}
           </div>
         </section>
       </div>
     </AppModal>
+  );
+}
+
+function governancePane(
+  pane: SettingsPane,
+  props: Pick<
+    Parameters<typeof AppSettings>[0],
+    'memory' | 'security' | 'sandboxMode' | 'dispatch'
+  >,
+) {
+  if (pane === 'memory' && props.memory !== undefined) {
+    return <MemoryCenter port={props.memory} />;
+  }
+  if (pane !== 'security') {
+    return null;
+  }
+  return props.security === undefined ? null : (
+    <SecurityCenter
+      port={props.security}
+      sandboxMode={props.sandboxMode ?? 'workspace-write'}
+      onOpenPlugins={() => {
+        props.dispatch({ type: 'close-settings' });
+        props.dispatch({ type: 'route', route: 'connectors' });
+      }}
+    />
   );
 }

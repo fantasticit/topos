@@ -421,7 +421,7 @@ describe('四态不退化成三态', () => {
     expect(machine.settled.reason).not.toBe(human.settled.reason);
   });
 
-  it('成因闭集新增 preapproved，既有七项一个不少且顺序不变', () => {
+  it('成因闭集增补预批准与持久化失败，既有项保持原序', () => {
     expect([...APPROVAL_CAUSES]).toEqual([
       'not-required',
       'answered',
@@ -431,6 +431,7 @@ describe('四态不退化成三态', () => {
       'aborted',
       'mismatched',
       'preapproved',
+      'persistence-failed',
     ]);
   });
 
@@ -461,9 +462,28 @@ describe('措辞的两条结构性约束', () => {
   /** 每一种边界类别的一个样本。**`BOUNDARY_VIOLATION_KINDS` 有几个这里就得有几个。** */
   const SAMPLES: Readonly<Record<BoundaryViolationKind, BoundaryViolation>> = {
     'path.outside': PATH_OUTSIDE,
+    'path.changed': {
+      kind: 'path.changed',
+      approvedPath: 'C:\\workspace\\report.txt',
+      currentPath: 'C:\\outside\\report.txt',
+      access: 'write',
+    },
+    'command.exact': {
+      kind: 'command.exact',
+      shell: 'powershell',
+      command: 'Get-ChildItem',
+      cwd: 'C:\\workspace',
+      sandboxMode: 'danger-full-access',
+    },
     'network.egress': { kind: 'network.egress', host: '127.0.0.1', port: 8080 },
     'delete.bulk': BULK_DELETE,
     'host.tool': { kind: 'host.tool', tool: 'Deploy' },
+    'tool.side-effect': { kind: 'tool.side-effect', tool: 'Write', effect: 'write' },
+    'tool.unknown-side-effect': {
+      kind: 'tool.unknown-side-effect',
+      tool: 'plugin.write',
+      inputHash: 'hash-1',
+    },
     quota: { kind: 'quota', resource: 'tokens', limit: 10, requested: 20 },
   };
 

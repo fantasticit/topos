@@ -60,5 +60,7 @@ export {
   allowMcpServerInWorkspace,
   mcpServerAccessAddress,
   mcpServerConnectionDigest,
+  mcpApprovalMatcher,
+  migratedMcpApprovalRuleId,
   readMcpWorkspaceApprovalIds,
 } from './workspace-approval.js';

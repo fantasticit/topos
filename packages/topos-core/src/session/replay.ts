@@ -29,12 +29,16 @@
  */
 import { REPLAY_NOTICE_CODES } from '../protocol/events.js';
 import type { AgentEvent } from '../protocol/events.js';
+import type { ApprovalDecision } from '../protocol/requests.js';
 import type { StoredRecord } from '../store/types.js';
 
 import type { SessionEvent } from './types.js';
 
 /** 一条会话事实投影成的协议事件。空数组表示"这条不呈现"。 */
-function projectRecord(record: StoredRecord<SessionEvent>): readonly AgentEvent[] {
+function projectRecord(
+  record: StoredRecord<SessionEvent>,
+  approvals: ReadonlyMap<string, ApprovalDecision>,
+): readonly AgentEvent[] {
   const event = record.value;
   const messageId = `log-${record.seq}`;
   switch (event.type) {
@@ -65,7 +69,16 @@ function projectRecord(record: StoredRecord<SessionEvent>): readonly AgentEvent[
           // 之后，这个空洞在**类型层面**就补上了——产生方补齐必填字段是它该付的
           // 代价，前向兼容管的是消费者忽略未知字段，不豁免这一条。
           name: event.name,
-          status: event.isError === true ? 'error' : 'ok',
+          status: replayToolStatus(event, approvals),
+          ...(event.isError === true
+            ? {
+                error: {
+                  code: event.code ?? 'TOOL_FAILED',
+                  message: event.output,
+                  retryable: false,
+                },
+              }
+            : {}),
         },
       ];
     case 'session.notice':
@@ -130,6 +143,21 @@ function projectRecord(record: StoredRecord<SessionEvent>): readonly AgentEvent[
   }
 }
 
+/** 拒绝记录留在会话事实链中，中央详细审计被清理也不影响重放。 */
+function replayToolStatus(
+  event: Extract<SessionEvent, { type: 'tool.result' }>,
+  approvals: ReadonlyMap<string, ApprovalDecision>,
+): 'ok' | 'error' | 'rejected' | 'cancelled' {
+  if (event.isError !== true) {
+    return 'ok';
+  }
+  const decision = event.approvalId === undefined ? undefined : approvals.get(event.approvalId);
+  if (decision === 'cancelled') {
+    return 'cancelled';
+  }
+  return decision === 'rejected' || decision === 'unavailable' ? 'rejected' : 'error';
+}
+
 function assistantEvents(
   text: string | undefined,
   toolCalls: readonly { callId: string; name: string; input?: unknown }[] | undefined,
@@ -158,8 +186,15 @@ function assistantEvents(
 export function replayEvents(
   records: readonly StoredRecord<SessionEvent>[],
 ): readonly AgentEvent[] {
+  const approvals = new Map<string, ApprovalDecision>();
+  const projected = records.flatMap((record) => {
+    if (record.value.type === 'approval.resolved') {
+      approvals.set(record.value.approvalId, record.value.decision);
+    }
+    return projectRecord(record, approvals);
+  });
   return [
-    ...records.flatMap(projectRecord),
+    ...projected,
     {
       type: 'notice',
       level: 'warn',

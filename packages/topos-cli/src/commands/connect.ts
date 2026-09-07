@@ -100,6 +100,7 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
         prompt: spec.prompt,
         sandboxMode: config.sandboxMode,
         requiredEnforcement: config.requiredEnforcement,
+        unattended: spec.unattended ?? false,
         maxTurns: spec.maxTurns,
         // 可选能力的开关从环境表读，因此它必须一路穿到组合根。
         env: spec.env,

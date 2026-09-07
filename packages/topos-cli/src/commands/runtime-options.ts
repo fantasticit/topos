@@ -34,6 +34,8 @@ export interface TurnRunOptions extends Omit<ChatModelDefaults, 'purpose'> {
   readonly prompt: string;
   readonly sandboxMode: SandboxMode;
   readonly requiredEnforcement: SandboxEnforcement;
+  /** 非交互运行不得产生一个没有人能回答的审批请求。 */
+  readonly unattended?: boolean | undefined;
   readonly maxTurns?: number | undefined;
   /**
    * 边界判定器。**不给即这次运行不产生任何权限审批**（core 的 design D7）。

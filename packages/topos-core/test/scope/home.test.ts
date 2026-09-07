@@ -56,6 +56,16 @@ describe('scope/home AGENT_HOME 解析', () => {
 });
 
 describe('scope/home 目录布局', () => {
+  it('用户与工作区各有独立的安全治理目录', () => {
+    const root = path.join(path.sep, 'agent-home');
+    const layout = createAgentHomeLayout(root);
+
+    expect(layout.user('u1').security).toBe(path.join(root, 'users', 'u1', 'security'));
+    expect(layout.workspace('u1', 'w1').security).toBe(
+      path.join(root, 'users', 'u1', 'workspaces', 'w1', 'security'),
+    );
+  });
+
   const root = path.join(path.sep, 'srv', 'topos');
   const layout = createAgentHomeLayout(root);
 

@@ -18,11 +18,15 @@
  * 界面按 `callId` 分组，而不是按到达顺序拼接——并发下到达顺序毫无意义。
  */
 import type { ToolKind } from '../protocol/events.js';
+import type { ApprovalMatcher } from '../protocol/requests.js';
 import type { EventBus } from '../registry/events.js';
 import { applyPreapproval } from '../security/approval.js';
+import { matchesApprovalTarget } from '../security/approval-policy.js';
+import { approvalInputDigest } from '../security/approval-policy-gate.js';
 import type { ApprovalGate, ApprovalOutcome } from '../security/types.js';
 import type { ToolCallRecord } from '../session/types.js';
 import { toolFailure, type Tool, type ToolContext, type ToolResult } from '../tools/types.js';
+import { requiresSandboxWriteApproval } from '../tools/security.js';
 
 import { TOOLS_POST_EXECUTE, TOOLS_PRE_EXECUTE, type ToolPreDecision } from './events.js';
 import { classifyToolFailure } from './failure.js';
@@ -226,18 +230,54 @@ async function decidePre(
  */
 async function authorize(
   options: ToolDispatchOptions,
+  tool: Tool,
   call: ToolCallRecord,
 ): Promise<ApprovalOutcome | undefined> {
   const gate = options.gate;
   if (gate === undefined) {
     return undefined;
   }
+  const target =
+    options.context === undefined
+      ? undefined
+      : tool.security?.target?.(call.input, options.context);
   const outcome = await gate.authorize({
     callId: call.callId,
     toolName: call.name,
     input: call.input,
+    ...(tool.security === undefined ? {} : { effect: tool.security.effect }),
+    ...(target === undefined ? {} : { target }),
+    pathTarget: tool.security?.pathTarget,
+    searchesDescendants: tool.security?.searchesDescendants,
+    requiresApproval:
+      requiresSandboxWriteApproval(target, options.context, tool.security, call.input) ||
+      (options.context?.policy.mode === 'read-only' &&
+        (tool.security?.effect === 'write' || tool.security?.effect === 'destructive')),
   });
   return applyPreapproval(outcome, gate.preapproval);
+}
+
+/** 持久模式描述未来调用的范围；本次执行只注入审批时冻结的精确目标。 */
+function executionMatcherOf(approval: ApprovalOutcome | undefined): ApprovalMatcher | undefined {
+  const matcher = approval?.grantedMatcher;
+  return matcher?.kind === 'command-pattern' ? approval?.evaluatedTarget : matcher;
+}
+
+function approvalTargetChanged(
+  approval: ApprovalOutcome | undefined,
+  executionMatcher: ApprovalMatcher | undefined,
+  currentTarget: ApprovalMatcher,
+): boolean {
+  if (approval?.grantedMatcher === undefined) {
+    return false;
+  }
+  return (
+    executionMatcher === undefined ||
+    (approval.grantedMatcher.kind === 'command-pattern' && executionMatcher.kind !== 'command') ||
+    !matchesApprovalTarget(executionMatcher, currentTarget) ||
+    (approval.evaluatedTarget !== undefined &&
+      approvalInputDigest(approval.evaluatedTarget) !== approvalInputDigest(currentTarget))
+  );
 }
 
 /** 审批 + 执行。**参数只在这里取一次**，取的就是审批冻结后的那一份。 */
@@ -246,7 +286,20 @@ async function attempt(
   tool: Tool,
   call: ToolCallRecord,
 ): Promise<Attempt> {
-  const approval = await authorize(options, call);
+  let approval: ApprovalOutcome | undefined;
+  try {
+    approval = await authorize(options, tool, call);
+  } catch {
+    // 损坏配置的异常可能含原文片段，不把它送进模型或会话事实链。
+    return {
+      result: toolFailure(
+        'invalid-input',
+        `工具 ${call.name} 未执行：审批策略读取或目标校验失败。请检查安全中心的规则、设置与路径后重试。`,
+      ),
+      status: 'rejected',
+      approval: undefined,
+    };
+  }
   if (approval !== undefined && approval.decision !== 'allowed-once') {
     return {
       result: { ok: false, code: 'invalid-input', output: approval.reason },
@@ -282,20 +335,64 @@ async function attempt(
   }
 
   try {
-    const result = await tool.execute(input, context);
+    const executionMatcher = executionMatcherOf(approval);
+    const callContext =
+      executionMatcher === undefined ? context : { ...context, callApproval: executionMatcher };
+    const currentTarget = tool.security?.target?.(input, callContext) ?? {
+      kind: 'exact-call' as const,
+      toolId: call.name,
+      inputHash: approvalInputDigest(input),
+    };
+    if (
+      tool.security?.target !== undefined &&
+      approvalTargetChanged(approval, executionMatcher, currentTarget)
+    ) {
+      const result = toolFailure(
+        'approval-target-changed',
+        `工具 ${call.name} 未执行：审批后重新解析出的实际目标已发生变化，请针对当前目标重新审批。`,
+      );
+      await recordExecution(options, approval, result);
+      return { result, status: 'error', approval };
+    }
+    const result = await tool.execute(input, callContext);
+    await recordExecution(options, approval, result);
     return { result, status: statusOf(result), approval };
   } catch (error: unknown) {
     // 工具不该抛，抛了就是它自己的 bug。包成结果而不是让它炸穿循环：
     // 一个写坏的工具不该有能力终止整次运行，而模型看到这条消息还有机会换路。
+    const result = toolFailure(
+      'command-failed',
+      `工具 ${call.name} 执行时抛出异常：${error instanceof Error ? error.message : String(error)}`,
+    );
+    await recordExecution(options, approval, result);
     return {
-      result: toolFailure(
-        'command-failed',
-        `工具 ${call.name} 执行时抛出异常：${error instanceof Error ? error.message : String(error)}`,
-      ),
+      result,
       status: 'error',
       approval,
     };
   }
+}
+
+async function recordExecution(
+  options: ToolDispatchOptions,
+  approval: ApprovalOutcome | undefined,
+  result: ToolResult,
+): Promise<void> {
+  if (approval === undefined) {
+    return;
+  }
+  const recorded = await options.gate?.recordExecution?.(approval, result);
+  if (recorded !== 'unknown') {
+    return;
+  }
+  options.events?.({
+    type: 'notice',
+    level: 'warn',
+    code: 'topos.security.audit-result-unknown',
+    message:
+      `操作 ${approval.approvalId} 已执行，但执行结果未能写入安全审计。` +
+      '请检查安全中心的存储诊断；审批请求记录仍保留为结果未知。',
+  });
 }
 
 /**

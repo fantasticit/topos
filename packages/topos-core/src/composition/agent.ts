@@ -31,7 +31,12 @@ import { recordSystemPrompt } from '../prompt/index.js';
 import { oneShotClaim, runAgentLoop } from '../loop/index.js';
 import type { ClaimSource, LoopRunResult, ToolKindResolver } from '../loop/index.js';
 import { createApprovalGate } from '../security/index.js';
-import type { ApprovalGate, BoundaryGuard, PermissionResponder } from '../security/index.js';
+import type {
+  ApprovalGate,
+  ApprovalPolicyRuntime,
+  BoundaryGuard,
+  PermissionResponder,
+} from '../security/index.js';
 import type { InvariantOptions } from '../session/index.js';
 import type { ModelVisibleEvent } from '../session/index.js';
 
@@ -89,6 +94,8 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly toolFinalizers?: readonly ToolFinalizer[] | undefined;
   /** 权限应答通道。**不给即结局为「不可用」**，而不是「拒绝」。 */
   readonly permission?: PermissionResponder | undefined;
+  /** 用户/工作区共用的审批策略层；与沙箱模式相互独立。 */
+  readonly approvalPolicy?: ApprovalPolicyRuntime | undefined;
   readonly approvalTimeoutMs?: number | undefined;
   /** 装配系统提示词时的插值与标志。 */
   readonly promptContext?: PromptContext | undefined;
@@ -194,6 +201,7 @@ function approvalGateOf(
     signal: run.signal,
     ...(boundary === undefined ? {} : { guard: boundary }),
     ...(config.permission === undefined ? {} : { permission: config.permission }),
+    ...(config.approvalPolicy === undefined ? {} : { policy: config.approvalPolicy }),
     ...(config.approvalTimeoutMs === undefined ? {} : { timeoutMs: config.approvalTimeoutMs }),
     /*
      * **无人值守时的预先批准。** 闸门只**携带**它、不使用它——`authorize()` 仍然原样

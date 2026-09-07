@@ -14,6 +14,12 @@
  * 而改类型会立刻在投影表上留下缺口。
  */
 import type { RunStatus, Usage } from '../protocol/events.js';
+import type { ApprovalDecision, ApprovalMatcher } from '../protocol/requests.js';
+import type {
+  ApprovalDecisionSource,
+  ApprovalMode,
+  ApprovalModeSource,
+} from '../security/approval-policy.js';
 import type { BlobLocator } from '../store/types.js';
 /*
  * **只取类型**。`tools/` 与本模块此前互相值引过（`memory-tools.ts` 值引 `MEMORY_SCOPES`，
@@ -142,6 +148,8 @@ export interface ToolResultEvent extends SessionEventBase {
   readonly bytes?: number;
   /** 工具结果产生的全部媒体或二进制定位符。 */
   readonly attachments?: readonly ToolAttachmentRef[];
+  /** 将执行结果连接到审批摘要与中央安全审计。 */
+  readonly approvalId?: string;
 }
 
 /**
@@ -361,6 +369,34 @@ export interface SessionNoticeEvent extends SessionEventBase {
   readonly code?: string;
 }
 
+/** 一次审批请求的非敏感会话摘要；完整原始入参只进入中央安全审计。 */
+export interface ApprovalRequestedEvent extends SessionEventBase {
+  readonly type: 'approval.requested';
+  readonly approvalId: string;
+  readonly auditId: string;
+  readonly callId: string;
+  readonly toolName: string;
+  readonly actionSummary: string;
+  readonly mode: ApprovalMode;
+  readonly modeSource: ApprovalModeSource;
+}
+
+/** 一次审批的最终裁决，以及可选的实际授权范围。 */
+export interface ApprovalResolvedEvent extends SessionEventBase {
+  readonly type: 'approval.resolved';
+  readonly approvalId: string;
+  readonly auditId: string;
+  readonly decision: ApprovalDecision;
+  readonly source: ApprovalDecisionSource;
+  readonly candidateId?: string;
+  readonly matchedRuleId?: string;
+  readonly matchedRuleIds?: readonly string[];
+  readonly actualScope?: ApprovalMatcher;
+  readonly ruleScope?: 'user' | 'workspace' | 'session';
+  /** 会话规则的补偿状态；缺省为启用，false 表示撤销同一 matchedRuleId。 */
+  readonly ruleActive?: boolean;
+}
+
 /**
  * 压缩的**开始标记**（锁的前半）。
  *
@@ -456,6 +492,8 @@ export type BookkeepingEvent =
   | RunSettledEvent
   | SessionForkedEvent
   | SessionNoticeEvent
+  | ApprovalRequestedEvent
+  | ApprovalResolvedEvent
   | MemoryInjectedEvent
   | CompactionStartedEvent
   | CompactionFinishedEvent;

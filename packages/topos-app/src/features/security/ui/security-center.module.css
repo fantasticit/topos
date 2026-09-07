@@ -1,0 +1,297 @@
+.center,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.heroIcon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.heroCopy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.heroCopy > span,
+.heroCopy > small {
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-xs);
+}
+
+.heroCopy > strong,
+.metrics strong {
+  font-size: var(--fs-xl);
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.metrics article,
+.card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.metrics article {
+  gap: 5px;
+  padding: 14px;
+}
+
+.metrics span {
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-xs);
+}
+
+.card {
+  gap: 12px;
+  padding: 16px;
+}
+
+.card p {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.6);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cardHeader > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cardHeader > div:has(p) {
+  display: block;
+}
+
+.compactList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.compactList > div {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.45fr) 1fr;
+  gap: 12px;
+}
+
+.compactList span,
+.target,
+.auditRow span,
+.auditRow strong {
+  overflow-wrap: anywhere;
+}
+
+.filters,
+.tags,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.filters > :global(.ant-select) {
+  min-width: 132px;
+}
+
+.filters > :global(.ant-input) {
+  width: 160px;
+}
+
+.tags > :global(.ant-tag) {
+  margin: 0;
+}
+
+.ruleMeta,
+.detail dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.ruleMeta div,
+.detail dl div {
+  min-width: 0;
+}
+
+.ruleMeta dt,
+.detail dt {
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-2xs);
+}
+
+.ruleMeta dd,
+.detail dd {
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-xs);
+}
+
+.empty {
+  padding: 28px;
+  border: 1px dashed hsl(var(--border));
+  border-radius: var(--radius-card);
+  color: hsl(var(--foreground) / 0.55);
+  text-align: center;
+}
+
+.auditList {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+}
+
+.auditRow {
+  display: grid;
+  grid-template-columns: 150px minmax(130px, 0.8fr) minmax(180px, 1.2fr) 84px 110px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 0;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  text-align: left;
+  cursor: pointer;
+}
+
+.auditRow:last-child {
+  border-bottom: 0;
+}
+
+.auditRow:hover,
+.auditRow:focus-visible {
+  background: hsl(var(--muted) / 0.55);
+}
+
+.auditRow time,
+.auditRow small {
+  color: hsl(var(--foreground) / 0.52);
+  font-size: var(--fs-2xs);
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.total {
+  margin-left: auto;
+  color: hsl(var(--foreground) / 0.55);
+  font-size: var(--fs-xs);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.detail dl {
+  grid-template-columns: 1fr 1fr;
+}
+
+.detail h3 {
+  font-size: var(--fs-sm);
+}
+
+.raw {
+  max-width: 100%;
+  padding: 14px;
+  overflow-x: auto;
+  border-radius: var(--radius-card);
+  background: hsl(var(--muted));
+  font-size: var(--fs-xs);
+  white-space: pre;
+}
+
+.dateRange {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.dateRange label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: hsl(var(--foreground) / 0.65);
+  font-size: var(--fs-xs);
+}
+
+.dateRange label > :global(.ant-input) {
+  width: 170px;
+}
+
+@media (max-width: 760px) {
+  .metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .hero {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .ruleMeta,
+  .detail dl {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .auditList {
+    overflow-x: auto;
+  }
+
+  .auditRow {
+    min-width: 820px;
+  }
+}

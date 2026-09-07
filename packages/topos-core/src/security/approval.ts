@@ -26,16 +26,17 @@
  * 而它的判据正是上面这段话的直接推论：只在 `unavailable` **且** `no-channel` 上成立。
  */
 import { CONFINED_SANDBOX_MODES, type ConfinedSandboxMode } from '../exec/sandbox.js';
+import { randomUUID } from 'node:crypto';
 import {
   BOUNDARY_VIOLATION_KINDS,
-  type ApprovalDecision,
   type BoundaryViolationKind,
   type PermissionRequest,
 } from '../protocol/requests.js';
 
 import { defaultTimeoutSeam, settleWithin, type TimeoutSeam } from './deadline.js';
+import { authorizeApproval, type AskPermission } from './approval-authorization.js';
+import { ABORTED, MISMATCHED, SEND_FAILED, TIMED_OUT, type Verdict } from './approval-verdict.js';
 import type {
-  ApprovalCause,
   ApprovalContext,
   ApprovalGate,
   ApprovalOutcome,
@@ -219,14 +220,21 @@ export function parseUnattendedPreapproval(raw: unknown): UnattendedPreapproval 
  */
 const VIOLATION_LABELS: Readonly<Record<BoundaryViolationKind, string>> = {
   'path.outside': '访问工作区以外的路径',
+  'path.changed': '审批后的路径指向发生变化',
+  'command.exact': '执行一条尚未批准的精确命令',
   'network.egress': '访问外部网络',
   'delete.bulk': '批量删除文件',
   'host.tool': '调用宿主提供的工具',
+  'tool.side-effect': '执行工具声明的有副作用操作',
+  'tool.unknown-side-effect': '调用缺少安全声明的工具',
   quota: '超出配额限制',
 };
 
 /** 这条边界能不能由预批准放行。两条都要成立，且第二条不受配置摆布。 */
-function isPreapprovable(kind: BoundaryViolationKind, preapproval: UnattendedPreapproval): boolean {
+export function isPreapprovalAllowed(
+  kind: BoundaryViolationKind,
+  preapproval: UnattendedPreapproval,
+): boolean {
   return (
     preapproval.allowedViolations.includes(kind) &&
     !NEVER_PREAPPROVABLE_VIOLATION_KINDS.includes(kind)
@@ -257,14 +265,15 @@ export function applyPreapproval(
   outcome: ApprovalOutcome,
   preapproval: UnattendedPreapproval | undefined,
 ): ApprovalOutcome {
-  if (preapproval === undefined) {
+  // 新策略链已在拒绝规则之后、审计结论之前处理预批准；不得在链外改写裁决。
+  if (preapproval === undefined || outcome.decisionSource !== undefined) {
     return outcome;
   }
   if (outcome.decision !== 'unavailable' || outcome.cause !== 'no-channel') {
     return outcome;
   }
   const violation = outcome.violation;
-  if (violation === undefined || !isPreapprovable(violation.kind, preapproval)) {
+  if (violation === undefined || !isPreapprovalAllowed(violation.kind, preapproval)) {
     return outcome;
   }
   return {
@@ -292,117 +301,21 @@ export interface ApprovalGateOptions {
   readonly signal?: AbortSignal | undefined;
   /** 审批标识的来源，注入以便测试确定复现。 */
   readonly ids?: (() => string) | undefined;
-}
-
-/** 冻结到底。冻结的是**克隆**，因此调用方之后怎么改原对象都影响不到它。 */
-function deepFreeze<T>(value: T): T {
-  if (value === null || typeof value !== 'object') {
-    return value;
-  }
-  for (const nested of Object.values(value as Record<string, unknown>)) {
-    deepFreeze(nested);
-  }
-  return Object.freeze(value);
-}
-
-/**
- * 参数快照。
- *
- * 克隆失败（入参里有函数、句柄之类不可结构化克隆的东西）时退回**原地冻结**：
- * 拿不到独立副本也好过让审批面前的参数保持可写。这一步不抛错——一次因为
- * 参数形状古怪而失败的审批，会把"审批"变成"某些调用不受审批约束"。
- */
-function snapshotInput(input: unknown): unknown {
-  if (input === null || typeof input !== 'object') {
-    return input;
-  }
-  try {
-    return deepFreeze(structuredClone(input));
-  } catch {
-    return deepFreeze(input);
-  }
-}
-
-interface Verdict {
-  readonly decision: ApprovalDecision;
-  readonly cause: ApprovalCause;
-  readonly reason: string;
-}
-
-const TIMED_OUT: Verdict = {
-  decision: 'rejected',
-  cause: 'timeout',
-  reason: '权限审批在时限内没有得到应答，按拒绝处理：无人应答不等于默许。',
-};
-
-const SEND_FAILED: Verdict = {
-  decision: 'rejected',
-  cause: 'send-failed',
-  reason: '权限审批请求未能送达（应答通道故障），按拒绝处理：发不出去的审批不得放行。',
-};
-
-const ABORTED: Verdict = {
-  decision: 'cancelled',
-  cause: 'aborted',
-  reason: '运行已被中止，本次权限审批随之取消，被审批的操作未执行。',
-};
-
-const NO_CHANNEL: Verdict = {
-  decision: 'unavailable',
-  cause: 'no-channel',
-  reason:
-    '当前环境没有可用的权限应答通道，本次调用未获授权因而未执行。' +
-    '这不是「用户拒绝」：调用方可以对二者采取不同策略。',
-};
-
-const MISMATCHED: Verdict = {
-  decision: 'rejected',
-  cause: 'mismatched',
-  reason: '收到的应答绑定的是另一次审批，按拒绝处理：对不上号的同意不予采信。',
-};
-
-/** 用户确实答了话时的裁决。取消与拒绝分开——取消常常只是关掉了弹窗。 */
-function answeredVerdict(answer: PermissionAnswer): Verdict {
-  const reason =
-    answer.reason ??
-    {
-      'allowed-once': '用户本次允许该操作。',
-      rejected: '用户拒绝了该操作。请换一种不触碰该边界的做法，或向用户说明为什么必须如此。',
-      cancelled: '用户取消了本次审批，该操作未执行。',
-      unavailable: '应答方声明没有可用的应答通道。',
-    }[answer.decision];
-  return { decision: answer.decision, cause: 'answered', reason };
-}
-
-function outcomeOf(
-  context: ApprovalContext,
-  verdict: Verdict,
-  violation: ApprovalOutcome['violation'],
-): ApprovalOutcome {
-  return {
-    approvalId: context.approvalId,
-    callId: context.callId,
-    toolName: context.toolName,
-    decision: verdict.decision,
-    cause: verdict.cause,
-    input: context.input,
-    reason: verdict.reason,
-    violation,
-  };
+  /** 独立于沙箱的审批策略；不给时保留旧版按边界询问的行为。 */
+  readonly policy?: import('./types.js').ApprovalPolicyRuntime | undefined;
 }
 
 export function createApprovalGate(options: ApprovalGateOptions = {}): ApprovalGate {
   const decisions: ApprovalOutcome[] = [];
   const timer = options.timer ?? defaultTimeoutSeam;
   const timeoutMs = options.timeoutMs ?? DEFAULT_APPROVAL_TIMEOUT_MS;
-  let counter = 0;
-  const nextId = options.ids ?? ((): string => `approval-${(counter += 1)}`);
+  const nextId = options.ids ?? ((): string => `approval-${randomUUID()}`);
 
-  const ask = async (
+  const ask: AskPermission = async (
     responder: PermissionResponder,
     request: PermissionRequest,
     context: ApprovalContext,
-  ): Promise<Verdict> => {
+  ): Promise<Verdict | PermissionAnswer> => {
     const settled = await settleWithin(async () => responder(request, context), {
       timeoutMs,
       timer,
@@ -421,51 +334,28 @@ export function createApprovalGate(options: ApprovalGateOptions = {}): ApprovalG
     if (answer.approvalId !== undefined && answer.approvalId !== context.approvalId) {
       return MISMATCHED;
     }
-    return answeredVerdict(answer);
+    return answer;
   };
 
   return {
     decisions,
     preapproval: options.preapproval,
-
-    async authorize(subject: ApprovalSubject): Promise<ApprovalOutcome> {
-      // 每次调用都**新起一个审批标识**：审批绑定的是这一次调用，不是"这个工具"。
-      // 同一工具再次触及同一边界要重新问，除非宿主自己在 responder 里记住了策略。
-      const context: ApprovalContext = {
-        approvalId: nextId(),
-        callId: subject.callId,
-        toolName: subject.toolName,
-        input: snapshotInput(subject.input),
-        signal: options.signal,
-      };
-      const violation = options.guard?.(subject);
-
-      if (violation === undefined) {
-        const outcome = outcomeOf(
-          context,
-          {
-            decision: 'allowed-once',
-            cause: 'not-required',
-            reason: '本次调用未穿越需要审批的边界。',
-          },
-          undefined,
-        );
-        decisions.push(outcome);
-        return outcome;
+    async recordExecution(approval, result) {
+      const audit = options.policy?.audit;
+      if (approval.auditId === undefined || audit?.execution === undefined) {
+        return 'not-required';
       }
+      try {
+        await audit.execution(approval, result);
+        return 'recorded';
+      } catch (error) {
+        audit.failed?.('after', error);
+        return 'unknown';
+      }
+    },
 
-      const responder = options.permission;
-      const verdict =
-        responder === undefined
-          ? NO_CHANNEL
-          : await ask(
-              responder,
-              { type: 'permission', violation, callId: subject.callId, toolName: subject.toolName },
-              context,
-            );
-      const outcome = outcomeOf(context, verdict, violation);
-      decisions.push(outcome);
-      return outcome;
+    authorize(subject: ApprovalSubject): Promise<ApprovalOutcome> {
+      return authorizeApproval({ options, decisions, nextId, ask }, subject);
     },
   };
 }

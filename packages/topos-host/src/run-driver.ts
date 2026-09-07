@@ -37,6 +37,9 @@ import { rateLimiterFor } from './rate-limit-registry.js';
 import { createRunRemedy } from './run-remedy.js';
 import { runFailureReason, runWasStopped } from './run-outcome.js';
 import { drainAfterRun } from './run-queue.js';
+import { permissionFrameRequest } from './permission-frame.js';
+import { runApprovalPolicy } from './run-approval-policy.js';
+import { legacyMcpApprovalRules } from './security-migration.js';
 
 import { DEFAULT_TURN_BUDGET, runWiringOf } from './run-wiring.js';
 import { enabledCapabilitiesOf, hostToolsOf, readHostMcpConfig } from './run-host-tools.js';
@@ -256,12 +259,7 @@ function permissionResponder(
   journal: ReturnType<ToposHost['journalOf']>,
 ): NonNullable<AgentConfig['permission']> {
   return async (request, context) => {
-    const frame = journal.request(context.approvalId, {
-      type: 'permission',
-      violation: request.violation,
-      ...(request.callId === undefined ? {} : { callId: request.callId }),
-      ...(request.toolName === undefined ? {} : { toolName: request.toolName }),
-    });
+    const frame = journal.request(context.approvalId, permissionFrameRequest(request));
     host.emitFrame(sessionId, frame);
     host.emitStatus(sessionId, 'needs-input');
     return host.requests.parkPermission(sessionId, context.approvalId, request);
@@ -584,6 +582,10 @@ async function prepareRunMcp(input: {
     input.config,
     input.runtime,
   );
+  await input.host.security.migrateLegacyMcpApprovals(
+    input.workspace.workspaceId,
+    legacyMcpApprovalRules(input.config.servers, workspaceAllowedServerIds),
+  );
   const integration = mcpToolIntegration(input.runtime, (diagnostic) =>
     emitMcpDiagnostic(input.host, input.submit.sessionId, input.journal, diagnostic),
   );
@@ -762,6 +764,7 @@ const startRun: RunDriver = async (host, submit) => {
       requiredEnforcement: HOST_REQUIRED_ENFORCEMENT,
       // 批准的模式与预先批准都从这里来，**且只从这里来**（见 `runtimeAccessOf`）。
       ...runtimeAccess,
+      approvalPolicy: runApprovalPolicy(host, workspace, sessionCtx, submit),
       boundaryForTools: mcpBoundaryOf(runMcp, runtimeAccess.boundary, preparedMcp),
       // **无人值守时这一格是空的**，且必须真的空着：见 `permissionSlotOf`。
       ...permissionSlotOf(host, submit, journal),
@@ -797,6 +800,8 @@ const startRun: RunDriver = async (host, submit) => {
  * 那一格就被永久吃掉：攒够并发上限之后每一条提交都排队，而再也没有运行会结束来释放。
  * 那是一次只能靠重启客户端解开的死锁，且屏幕上没有任何一处说得出为什么。
  */
+export { withSandboxAudit } from './sandbox-audit-driver.js';
+
 export const defaultDriver: RunDriver = async (host, submit) => {
   host.runBudget.acquire();
   try {

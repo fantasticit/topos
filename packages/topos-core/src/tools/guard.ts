@@ -153,8 +153,12 @@ export function readOnlyDenialMessage(mode: SandboxMode, backend: string): strin
 export function guardWriteMode(
   policy: SandboxExecutionPolicy,
   toolName: string,
+  callApproval?: ToolContext['callApproval'],
 ): ToolResult | undefined {
-  if (allowsWrite(policy.mode)) {
+  if (
+    allowsWrite(policy.mode) ||
+    (callApproval?.kind === 'path' && callApproval.access === 'write')
+  ) {
     return undefined;
   }
   return toolFailure(
@@ -449,6 +453,14 @@ export function guardWritePath(context: ToolContext, requested: unknown): PathGu
   }
   const roots = writableRootsFor(context.policy, { tempDirs: context.tempDirs ?? [] });
   if (roots.some((root) => containsPath(root, resolved.path))) {
+    return resolved;
+  }
+  const approved = context.callApproval;
+  if (
+    approved?.kind === 'path' &&
+    approved.access === 'write' &&
+    containsPath(approved.root, resolved.path)
+  ) {
     return resolved;
   }
   /*

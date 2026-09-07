@@ -44,6 +44,7 @@ export interface UserPaths {
   readonly dir: string;
   readonly profile: string;
   readonly memoryDir: string;
+  readonly security: string;
   readonly workspacesDir: string;
 }
 
@@ -68,6 +69,8 @@ export interface WorkspacePaths {
    * 而「发布即快照、此后不可变」正是靠这条边界成立的。
    */
   readonly library: string;
+  /** 工作区审批模式与一条规则一个文档的治理目录。 */
+  readonly security: string;
 }
 
 export interface SessionPaths {
@@ -162,6 +165,7 @@ function buildUserPaths(usersDir: string, userId: string): UserPaths {
     dir,
     profile: path.join(dir, 'profile.json'),
     memoryDir: path.join(dir, 'memory'),
+    security: path.join(dir, 'security'),
     workspacesDir: path.join(dir, 'workspaces'),
   });
 }
@@ -180,6 +184,7 @@ function buildWorkspacePaths(user: UserPaths, workspaceId: string): WorkspacePat
     work: path.join(dir, 'work'),
     sessions: path.join(dir, 'sessions'),
     library: path.join(dir, 'library'),
+    security: path.join(dir, 'security'),
   });
 }
 

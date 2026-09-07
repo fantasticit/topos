@@ -243,6 +243,7 @@ const DONE_STATUSES: ReadonlySet<string> = new Set([
   'done',
   'completed',
   'failed',
+  'rejected',
   'cancelled',
   'interrupted',
 ]);
@@ -278,6 +279,9 @@ export function processState(status: string): string {
   }
   if (status === 'failed') {
     return '失败';
+  }
+  if (status === 'rejected') {
+    return '已拒绝 · 未执行';
   }
   if (status === 'interrupted') {
     return '已中断';

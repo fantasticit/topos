@@ -14,7 +14,9 @@
  *     本模块没有、将来也不该有任何对命令文本做风险分类的代码。
  */
 import type { SandboxExecutionPolicy } from '../exec/sandbox.js';
+import type { ApprovalMatcher } from '../protocol/requests.js';
 import type { PathResolver } from '../scope/paths.js';
+import type { ToolEffect } from '../security/approval-policy.js';
 import type { BlobLocator, BlobStore } from '../store/types.js';
 
 import type { ReadLedger } from './ledger.js';
@@ -73,6 +75,8 @@ export const TOOL_ERROR_CODES = [
    * 模型就只能对着一句「找不到」反复猜自己是不是记错了标识。
    */
   'artifact-cleaned',
+  /** 审批后重新解析出的真实目标不再落在本次实际授权范围内，工具从未执行。 */
+  'approval-target-changed',
   'read-failed',
   'write-failed',
   /**
@@ -212,6 +216,11 @@ export interface ToolContext {
    */
   readonly agentHome?: string | undefined;
   /**
+   * 只对当前工具调用生效的结构化授权。循环层从审批结局派生一个新上下文后注入；
+   * 基础上下文从不修改，因此下一次调用不会继承本次提权。
+   */
+  readonly callApproval?: ApprovalMatcher | undefined;
+  /**
    * 本次调用的进度上报通道。**由循环层按调用注入**，宿主不必自己接。
    * 缺省即宿主不要进度——工具照跑，只是没人看中间过程。
    */
@@ -222,7 +231,21 @@ export interface Tool {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: ToolInputSchema;
+  /** 缺失即未知副作用；严格审批模式不得把未知工具静默当成只读。 */
+  readonly security?: ToolSecurityDeclaration | undefined;
   execute(input: unknown, context: ToolContext): Promise<ToolResult>;
+}
+
+export interface ToolSecurityDeclaration {
+  readonly effect: ToolEffect;
+  /** 文件调用的长期候选可建议父目录；匹配和单次执行仍使用完整目标。 */
+  readonly pathTarget?: 'file' | 'directory' | undefined;
+  /** 搜索可能读取目标目录下任意后代；拒绝规则必须检查覆盖范围。 */
+  readonly searchesDescendants?: boolean | undefined;
+  /** 受信工具可用其独立路径守卫细化写入边界；未提供时沿用工作区守卫。只读模式另行约束。 */
+  requiresWriteApproval?(input: unknown, context: ToolContext): boolean | undefined;
+  /** 返回经过真实路径或连接摘要规范化的授权目标；无法安全生成时省略并退回精确调用。 */
+  target?(input: unknown, context: ToolContext): ApprovalMatcher | undefined;
 }
 
 /** 工具配置本身写错了——这属于调用方的编程错误，必须当场抛，不能包成结果。 */

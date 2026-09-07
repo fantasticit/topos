@@ -11,6 +11,43 @@ import { type PendingRequest } from '@/platform/host/contracts/pending-request.j
 
 afterEach(cleanup);
 
+it('结构化命令目标存在时仍展示完整命令原文与候选范围', () => {
+  const command = 'printf "one"\nprintf "two"';
+  const pending: PendingRequest = {
+    id: 'command-1',
+    request: {
+      type: 'permission',
+      violation: {
+        kind: 'command.exact',
+        shell: 'bash',
+        cwd: '/ws',
+        command,
+        sandboxMode: 'read-only',
+      },
+      target: {
+        kind: 'command',
+        shell: 'bash',
+        cwd: '/ws',
+        commandHash: 'a'.repeat(64),
+        sandboxMode: 'read-only',
+      },
+      candidates: [
+        {
+          id: 'directory',
+          scope: 'workspace',
+          action: 'deny',
+          matcher: { kind: 'path', root: '/reports', access: 'write' },
+        },
+      ],
+    },
+  };
+  render(<ComposerAnswer pending={pending} onAnswer={() => undefined} />);
+  expect(document.querySelector('[data-approval-command]')?.textContent).toBe(command);
+  expect(document.querySelector('[data-candidate-range="directory"]')?.textContent).toContain(
+    '/reports',
+  );
+});
+
 const head: PendingRequest = {
   id: 'ap1',
   request: {
@@ -43,6 +80,47 @@ const mcpPending: PendingRequest = {
       scope: 'mcp',
       address: 'https://127.0.0.1:9443/mcp',
     },
+  },
+};
+
+const governedPending: PendingRequest = {
+  id: 'ap-governed',
+  request: {
+    type: 'permission',
+    violation: { kind: 'tool.side-effect', tool: 'Write', effect: 'write' },
+    candidates: [
+      { id: 'allow-call', action: 'allow', scope: 'call' },
+      {
+        id: 'allow-session-path',
+        action: 'allow',
+        scope: 'session',
+        matcher: { kind: 'path', root: 'C:\\work', access: 'write' },
+      },
+      {
+        id: 'allow-workspace-path',
+        action: 'allow',
+        scope: 'workspace',
+        matcher: { kind: 'path', root: 'C:\\work', access: 'write' },
+      },
+      {
+        id: 'allow-workspace-service',
+        action: 'allow',
+        scope: 'workspace',
+        matcher: {
+          kind: 'external-tool',
+          provider: 'mcp',
+          service: 'remote',
+          configDigest: 'digest-1',
+        },
+      },
+      { id: 'deny-call', action: 'deny', scope: 'call' },
+      {
+        id: 'deny-workspace-path',
+        action: 'deny',
+        scope: 'workspace',
+        matcher: { kind: 'path', root: 'C:\\work', access: 'write' },
+      },
+    ],
   },
 };
 
@@ -127,6 +205,28 @@ describe('composer 应答面', () => {
 
     rerender(<ComposerAnswer pending={head} onAnswer={() => undefined} />);
     expect(document.querySelector('[data-answer-allow-workspace]')).toBeNull();
+  });
+
+  it('结构化审批候选可选任务、工作区允许与工作区拒绝', async () => {
+    const user = userEvent.setup();
+    const calls: unknown[] = [];
+    render(
+      <ComposerAnswer pending={governedPending} onAnswer={(payload) => calls.push(payload)} />,
+    );
+
+    expect(document.querySelector('[data-answer-candidate="allow-session-path"]')).not.toBeNull();
+    expect(document.querySelector('[data-answer-candidate="deny-workspace-path"]')).not.toBeNull();
+    await user.selectOptions(document.querySelector('select')!, 'allow-workspace-service');
+    expect(
+      document.querySelector('[data-candidate-range="allow-workspace-service"]')?.textContent,
+    ).toContain('remote');
+    expect(document.querySelector('[data-permission-summary]')).not.toBeNull();
+    expect(document.querySelector('[data-approval-target]')).not.toBeNull();
+    await user.selectOptions(document.querySelector('select')!, 'allow-workspace-path');
+    await user.click(document.querySelector('[data-answer-confirm]')!);
+    expect(calls).toEqual([
+      { type: 'permission', decision: 'allowed-once', candidateId: 'allow-workspace-path' },
+    ]);
   });
 
   it('未知请求没有审批键，无法应答提交 unavailable', async () => {

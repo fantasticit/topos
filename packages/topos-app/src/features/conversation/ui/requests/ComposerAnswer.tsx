@@ -1,11 +1,12 @@
 import {
   RequestConfigurationContext,
   type ConfigurationRenderer,
-} from './RequestConfigurationProvider.js';
+} from '@/features/conversation/ui/requests/RequestConfigurationProvider.js';
 import { Button, Input } from 'antd';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 
 import { answerEnterIntent } from '@/features/conversation/model/requests/composer-answer-key.js';
+import { ComposerPermissionAnswer } from '@/features/conversation/ui/requests/ComposerPermissionAnswer.js';
 import {
   answerPayloadOf,
   type AnswerAction,
@@ -30,6 +31,19 @@ export function ComposerAnswer(props: {
 }) {
   const renderConfiguration = useContext(RequestConfigurationContext);
   const sendShortcut = props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (props.pending.request.type !== 'permission') {
+      return;
+    }
+    const previous = document.activeElement;
+    root.current?.focus({ preventScroll: true });
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) {
+        previous.focus({ preventScroll: true });
+      }
+    };
+  }, [props.pending.id, props.pending.request.type]);
   const reply = (action: AnswerAction) => {
     const payload = answerPayloadOf(props.pending, action);
     if (payload !== undefined) {
@@ -38,11 +52,28 @@ export function ComposerAnswer(props: {
   };
   return (
     <div
+      ref={root}
+      tabIndex={props.pending.request.type === 'permission' ? -1 : undefined}
+      aria-label={props.pending.request.type === 'permission' ? '权限审批' : undefined}
       className={styles.root}
       data-composer-answer={props.pending.id}
       onKeyDown={(event) => {
-        if (event.key === 'Enter' && props.pending.request.type === 'permission') {
+        if (event.key === 'Escape' && props.pending.request.type === 'permission') {
           event.preventDefault();
+          event.stopPropagation();
+          reply({ kind: 'cancel' });
+        }
+        if (event.key === 'Enter' && props.pending.request.type === 'permission') {
+          event.stopPropagation();
+          const interactive = (event.target as HTMLElement).closest('button, select, summary');
+          if (
+            interactive === null ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.nativeEvent.isComposing
+          ) {
+            event.preventDefault();
+          }
         }
       }}
     >
@@ -101,6 +132,18 @@ function PermissionAnswer(props: {
   pending: PendingRequest;
   onAction: (action: AnswerAction) => void;
 }) {
+  if (
+    props.pending.request.type === 'permission' &&
+    (props.pending.request.candidates?.length ?? 0) > 0
+  ) {
+    return (
+      <ComposerPermissionAnswer
+        key={props.pending.id}
+        request={props.pending.request}
+        onAction={props.onAction}
+      />
+    );
+  }
   const allow = answerPayloadOf(props.pending, { kind: 'allow' });
   const allowWorkspace = answerPayloadOf(props.pending, { kind: 'allow-workspace' });
   return (
