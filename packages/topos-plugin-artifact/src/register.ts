@@ -13,12 +13,7 @@
  */
 import path from 'node:path';
 
-import {
-  AGENT_TURN_STOPPING,
-  type Disposer,
-  type SessionContext,
-  type WorkspaceContext,
-} from '@topos/core';
+import { AGENT_TURN_STOPPING, type Disposer } from '@topos/core';
 import {
   RUN_INTERCEPTOR_ORDERS,
   registerRunInterceptor,
@@ -28,7 +23,6 @@ import {
 import { collectOutputDir } from './artifact/collect.js';
 import {
   ARTIFACT_COLLECT_FAILED_CODE,
-  ARTIFACT_COLLECT_SKIPPED_CODE,
   DEFAULT_OUTPUT_DIRNAME,
   announcedArtifacts,
   artifactConfigOf,
@@ -39,47 +33,15 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * 交付目录被体量闸门挡下时对用户说的那句话。**句子在这一层组织，不在运行时里**：
- * 只有这里知道这个部署把交付目录叫什么名字。
- *
- * 三段齐（`rules/user-facing-copy.md`）：本轮没收录任何东西、为什么、他此刻能做什么。
- *
- * **这件东西在界面上叫「产物」，不叫「交付物」**：`capability-label.ts` 的正式名称表、
- * 输入框的「本会话产物」、转录里那一栏用的都是前者。同一条链路上两个词，用户会以为
- * 是两样东西。
- *
- * **不写"删掉"**：躺在那儿的是**用户自己的东西**（实测那次是一个解压出来的整包），
- * 删是不可逆的；移出去他还留着。
- *
- * **别把理由写成"移出去资料库还看得见"——那是假的**：`topos-host/src/library-rpc.ts`
- * 的 `deliveredStateOf` 问的是 `existsSync(out/<名字>)`，移走与删掉对那一页完全等价，
- * 两种都会让先前收录过的产物从资料库列表里消失（`delivered === false` 不列）。这里
- * 让用户移走的是**不作为产物的那些内容**，先前真正的产物留在原地，因此不受影响。
- *
- * **也不写"重试"**：界面上没有"重试收录"这个动作，收录发生在每一轮末尾。指向一个
- * 不存在的入口比不给下一步更糟。
- */
-export function skippedMessageOf(
-  dirname: string,
-  skipped: { files: number; limit: number },
-): string {
-  return (
-    `工作区的 ${dirname} 目录中有 ${String(skipped.files)} 份文件，` +
-    `超过单轮收录上限 ${String(skipped.limit)} 份，本轮未收录任何产物。` +
-    `请将不作为产物的内容（例如解压出的整包、依赖目录）移出该目录，下一轮将照常收录。`
-  );
-}
-
-/**
  * 扫不动那一档对用户说的话。
  *
- * 与跳过那条同一套措辞纪律（`rules/user-facing-copy.md`）：界面正式名称是「产物」，
+ * 措辞纪律（`rules/user-facing-copy.md`）：界面正式名称是「产物」，
  * 且必须说得出下一步。**原始错误排在人话后面**——它长这样：
  * `EACCES: permission denied, scandir '…'`。把它摆在"为什么"那一格上就是规则明令
  * 禁止的"拿异常串当解释"；但它是用户去查磁盘与权限时唯一的线索，不能丢。
  *
- * 两条消息都**导出**，是为了让用例守得住这个结构（三段在不在、原始错误排第几），
- * 而不是去钉某一个词——钉词的用例只会让下一次改文案连带改用例。
+ * **导出**是为了让用例守得住这个结构（三段在不在、原始错误排第几），而不是去钉某一个
+ * 词——钉词的用例只会让下一次改文案连带改用例。
  */
 export function collectFailedMessageOf(dirname: string, error: unknown): string {
   return (
@@ -87,64 +49,6 @@ export function collectFailedMessageOf(dirname: string, error: unknown): string 
     `请确认该目录存在且可读（例如磁盘空间与访问权限），下一轮会再扫一次。` +
     `原始错误：${messageOf(error)}`
   );
-}
-
-/**
- * **这条提醒在一条会话里只说一遍，直到情况变了为止。**
- *
- * 收录挂在**每一轮**末尾：目录一天不整理，用户每问一句就多一条黄条，而那本身就是这次
- * 要消灭的那种刷屏。
- *
- * ## 作用域是**会话**，而键必须是它的标识、不是它的对象
- *
- * 这条通知走 `config.events`，那是一个**会话级**出口（宿主把它发给某一条会话的客户端）。
- * 抑制的作用域必须与消息可见的作用域对齐，否则两头都是错的：
- *
- * - 按**工作区**记：同一个工作区里第二条会话**永远看不到这句话**——用户新开一个任务，
- *   交付目录整批不收，屏幕上一个字都没有。子代理更狠：它的事件出口是 `undefined`
- *   （`plugin-subagent/src/child.ts`），子会话却开在**同一个工作区对象**上，于是它先跑完、
- *   先占掉名额、把通知发进空出口，父运行随后被判成"已经说过"。
- * - 按**运行**记等于没有抑制：用户每说一句就是一次新运行。
- *
- * **键不能是 `SessionContext` 对象**（这里的上一版就是，第三轮 review 挖出来的）：桌面
- * 宿主每收到一次提交就 `openSessionContext(...)` 开一个新的会话上下文、跑完 `dispose()`
- * （`topos-host/src/run-driver.ts`）。`WeakMap` 认对象身份，于是同一条会话的第二轮拿到
- * 的是一个全新的键——抑制当场退化成"按运行记"，也就是上一段刚否掉的那一档。命令行那
- * 一侧反而是跨轮持有同一个对象的（`topos-cli/src/commands/runtime-scopes.ts`），所以这
- * 个错误只在桌面端显形，而桌面端正是这个缺陷的实测来源。
- *
- * 所以是**两层**：外层按工作区对象（`WeakMap`——桌面端的工作区上下文是带缓存的
- * `host.workspaceOf`，命令行同样跨轮持有；工作区一释放，挂在它下面的记录跟着走），
- * 内层按**会话标识字符串**（那才是跨轮稳定的东西）。内层留下的是每条超限过的会话一个
- * 短字符串加一个数字，收录恢复正常时当场删掉（{@link forgetSkip}）。进程重启后重新说
- * 一遍——那是新的屏幕，本来就该说。
- *
- * ## 情况变了要重新说
- *
- * 两种「变了」：份数变了（目录真的动过，上一句不再准），以及**收录成功过一次**——那说
- * 明用户已经照着提示整理过了，此后再超限是一件新的事。少了后一条，用户整理干净又灌满
- * 时会得到一片沉默。
- */
-const announcedSkips = new WeakMap<WorkspaceContext, Map<string, number>>();
-
-function skipsOf(workspace: WorkspaceContext): Map<string, number> {
-  const found = announcedSkips.get(workspace) ?? new Map<string, number>();
-  announcedSkips.set(workspace, found);
-  return found;
-}
-
-function shouldAnnounceSkip(session: SessionContext, files: number): boolean {
-  const skips = skipsOf(session.workspace);
-  if (skips.get(session.sessionId) === files) {
-    return false;
-  }
-  skips.set(session.sessionId, files);
-  return true;
-}
-
-/** 这一轮正常收录了：把「已经提醒过」忘掉，下次超限重新说。 */
-function forgetSkip(session: SessionContext): void {
-  skipsOf(session.workspace).delete(session.sessionId);
 }
 
 /**
@@ -193,23 +97,13 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
     }
     await next();
     try {
-      const result = await collectOutputDir({
+      await collectOutputDir({
         // 收录到的每一件都要上线：宣告接在资料库的发布口上，两条产生路径共用。
         library: announcedArtifacts(run, config),
         fs: workspace.process.workspaceFs,
         dir,
         origin: { sessionId: payload.sessionId, runId: payload.runId },
       });
-      if (result.skipped === undefined) {
-        forgetSkip(run.session);
-      } else if (shouldAnnounceSkip(run.session, result.skipped.files)) {
-        config.events?.({
-          type: 'notice',
-          level: 'warn',
-          code: ARTIFACT_COLLECT_SKIPPED_CODE,
-          message: skippedMessageOf(dirname, result.skipped),
-        });
-      }
     } catch (error) {
       config.events?.({
         type: 'notice',
@@ -238,8 +132,4 @@ export function uninstallArtifact(): void {
   for (const off of disposers.splice(0)) {
     off();
   }
-  /*
-   * 「已经提醒过」不必在这里清：它挂在**工作区对象**上（`WeakMap`），而摘掉注册之后
-   * 那个工作区迟早连同它的记录一起被回收。用例每次开新工作区，也天然互不影响。
-   */
 }

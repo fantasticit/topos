@@ -68,13 +68,7 @@ export type { ArtifactBlobReader, ArtifactBlobWriter, ArtifactFs } from './artif
 export type { PublishArtifactInput, SnapshotDeps } from './artifact/publish.js';
 export { snapshotArtifact } from './artifact/publish.js';
 
-export type {
-  CollectOutputInput,
-  CollectOutputResult,
-  CollectedArtifact,
-} from './artifact/collect.js';
-// `OUTPUT_COLLECT_LIMIT` **不从包入口转出**：今天没有任何宿主读它（通知消息自带那个
-// 数），转出去就是一个没有消费者的公开面。要用它的那天再开，`./artifact` 那一侧一直有。
+export type { CollectOutputInput, CollectedArtifact } from './artifact/collect.js';
 export { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from './artifact/collect.js';
 export { DEFAULT_DRAFTS_DIRNAME } from './artifact/index.js';
 

@@ -4,14 +4,11 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_TOOL_KINDS } from '@topos/core';
-import { beginRun, createAgent, openSessionContext } from '@core/composition/index';
-import type { RunContext } from '@core/composition/index';
-import type { AgentEvent } from '@core/protocol/events';
 
-import { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME, OUTPUT_COLLECT_LIMIT } from '@/artifact';
+import { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME } from '@/artifact';
 import { ARTIFACT_TOOL_NAMES } from '@/tools';
-import { ARTIFACT_COLLECT_SKIPPED_CODE, artifactLibraryFor } from '@/runtime';
-import { collectFailedMessageOf, skippedMessageOf } from '@/register';
+import { artifactLibraryFor } from '@/runtime';
+import { collectFailedMessageOf } from '@/register';
 
 import { wiring } from './support/wiring';
 
@@ -33,56 +30,6 @@ afterEach(async () => {
   await fixture?.cleanup();
   fixture = undefined;
 });
-
-/** 往交付目录里灌 `count` 份文件（一棵依赖树的形状），返回该目录。 */
-function floodOutputDir(current: AgentFixture, count: number): string {
-  const outDir = path.join(current.workspaceRoot, DEFAULT_OUTPUT_DIRNAME);
-  fs.mkdirSync(path.join(outDir, 'pkg', 'node_modules'), { recursive: true });
-  for (let index = 0; index < count; index += 1) {
-    fs.writeFileSync(
-      path.join(outDir, 'pkg', 'node_modules', `dep-${String(index)}.js`),
-      `第 ${String(index)} 份`,
-    );
-  }
-  return outDir;
-}
-
-/**
- * 照宿主的形状开下一次运行：**每轮一个新的会话上下文**，`sessionId` 沿用同一个。
- *
- * `topos-host/src/run-driver.ts` 每收到一次提交就 `openSessionContext(...)`、跑完
- * `dispose()`。用例里若复用同一个会话对象，按对象身份记的抑制会显得有效，而在真实
- * 宿主里一条都拦不住。
- *
- * **这里不 `dispose()`**：要复现的是"每轮换一个对象"，而释放语义会连带收走这条会话
- * 上挂着的东西，把用例变成在测另一件事。夹具收尾时整个临时区一起删。
- */
-function nextRun(current: AgentFixture, sessionId: string, runId: string): RunContext {
-  return beginRun(openSessionContext(current.workspace, { sessionId }), { runId });
-}
-
-/**
- * 在**另一次运行**上装同一套接线。夹具只 `beginRun` 一次，而"用户又说了一句"在生产里
- * 是一次新运行——抑制作用域那几条用例必须自己造出第二次运行，否则它们测不到自己声称
- * 的那件事。配置与 `AgentFixture.agent` 一字不差，只换了运行。
- */
-function agentOn(current: AgentFixture, run: RunContext) {
-  return createAgent(run, {
-    modelName: 'topos-test-model',
-    deploymentMode: 'workspace-write',
-    requiredEnforcement: 'full',
-    events: (event: AgentEvent) => current.events.push(event),
-    retry: { baseDelayMs: 0, sleep: async () => {} },
-    ...wiring(),
-  });
-}
-
-/** 这次跑下来发了几条「目录太大，没收」。 */
-function skipNoticesOf(current: AgentFixture): readonly AgentEvent[] {
-  return current.events.filter(
-    (event) => event.type === 'notice' && event.code === ARTIFACT_COLLECT_SKIPPED_CODE,
-  );
-}
 
 /** 让模型「写一个文件到约定输出目录」的脚本：一次 Write 调用，随后收尾。 */
 function writesOutput(relative: string, contents: string): readonly ScriptedAttempt[] {
@@ -159,115 +106,6 @@ describe('约定输出目录的收录接在轮次终止上', () => {
     ).toBe(0);
   });
 
-  /*
-   * **交付目录被灌满时，那一轮的通知是用户唯一能看见的东西。**
-   *
-   * 实测原话「在工作区随便放个文件，对话内容就展示错乱了」：放进交付目录的是一个解压
-   * 出来的整包，一轮结束后每个文件都成了一件产物，转录里那一轮下面挂了几千行文件名。
-   * 闸门本身在 `artifact/collect.ts` 上锁着；这里锁的是**接线**——挡下来之后必须有一句
-   * 话送到用户面前，否则现象从"刷屏"变成"什么都没发生"，而后者一样查不出原因。
-   */
-  it('交付目录里的文件数超过上限时整批不收，并把原因送到用户面前', async () => {
-    fixture = await makeAgentFixture({ attempts: [textStep('看一眼就好。')] });
-    floodOutputDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
-
-    await fixture.agent(wiring()).start({ input: userInput('随便聊聊') });
-
-    expect(await artifactLibraryFor(fixture.workspace).search()).toEqual([]);
-    const notice = fixture.events.find(
-      (event): event is Extract<AgentEvent, { type: 'notice' }> =>
-        event.type === 'notice' && event.code === ARTIFACT_COLLECT_SKIPPED_CODE,
-    );
-    /*
-     * **断言结构，不钉文案字面**（`rules/user-facing-copy.md` 末节）：级别、留痕码，
-     * 以及用户判断这件事所需的两个数——目录里有多少份、上限是多少。措辞改一个词就红
-     * 的用例守不住任何东西，只会让下一次改文案连带改用例。
-     */
-    expect(notice).toMatchObject({ level: 'warn', code: ARTIFACT_COLLECT_SKIPPED_CODE });
-    expect(notice?.message).toContain(String(OUTPUT_COLLECT_LIMIT + 1));
-    expect(notice?.message).toContain(String(OUTPUT_COLLECT_LIMIT));
-  });
-
-  /*
-   * **这条提醒不能每问一句就来一条。**
-   *
-   * 收录挂在每一轮末尾，而交付目录是工作区级的：目录一天不整理，用户此后的每一句话
-   * 底下都会挂一条同样的黄条——那本身就是这次要消灭的那种刷屏。份数变了再说一次，
-   * 因为那说明目录真的动过、上一句已经不准了。
-   */
-  it('同一条会话里说完一次就不再重复，份数变了才再说一次', async () => {
-    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const outDir = floodOutputDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
-
-    /*
-     * **必须照宿主的真实形状造第二轮**：桌面端每收到一次提交就 `openSessionContext` 开
-     * 一个新的会话上下文、跑完 `dispose`（`topos-host/src/run-driver.ts`），所以「同一条
-     * 会话」在对象身份上**不是同一个对象**。
-     *
-     * 这条用例此前两次都跑在夹具那一个 `RunContext` 上，于是把抑制的键换成运行照样绿；
-     * 后来改成同一个 `SessionContext` 上开两个运行，又漏掉了"会话对象每轮都换"这件事，
-     * 结果按对象身份记的抑制在桌面端一条都拦不住——两次假绿都出在构造上。
-     */
-    await fixture.agent(wiring()).start({ input: userInput('第一句') });
-    await agentOn(fixture, nextRun(fixture, 's1', 'r2')).start({ input: userInput('第二句') });
-    expect(skipNoticesOf(fixture)).toHaveLength(1);
-
-    fs.writeFileSync(path.join(outDir, 'pkg', 'node_modules', 'extra.js'), '又多了一份');
-    await agentOn(fixture, nextRun(fixture, 's1', 'r3')).start({ input: userInput('第三句') });
-
-    expect(skipNoticesOf(fixture)).toHaveLength(2);
-  });
-
-  /*
-   * **抑制的作用域必须和消息能被看见的作用域一样大。**
-   *
-   * 这条通知走 `config.events`，那是**会话级**出口。按工作区抑制的话，同一个工作区里
-   * 第二条会话永远收不到这句话——用户新开一个任务，交付目录整批不收，屏幕上一个字都
-   * 没有；子代理更狠：它的事件出口是 `undefined`，而子会话开在同一个工作区对象上，
-   * 于是它先占掉名额、把通知发进空出口，父运行随后被判成"已经说过"。
-   */
-  it('换一条会话要重新说一次——那是另一个人在另一处看屏幕', async () => {
-    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    floodOutputDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
-
-    await fixture.agent(wiring()).start({ input: userInput('第一条会话') });
-    await agentOn(fixture, nextRun(fixture, 's2', 'r9')).start({
-      input: userInput('第二条会话'),
-    });
-
-    expect(skipNoticesOf(fixture)).toHaveLength(2);
-  });
-
-  /*
-   * **用户照着提示整理干净之后，这件事就翻篇了。**
-   *
-   * 少了这一条复位，份数一旦被记住就是终身的：整理干净、再次灌满时得到的是一片沉默，
-   * 而那正是本包在上一条用例里立下的规矩（挡下来必须有一句话）反过来。
-   */
-  it('中间正常收录过一次之后，再超限要重新说', async () => {
-    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const outDir = floodOutputDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
-    const extra = path.join(
-      outDir,
-      'pkg',
-      'node_modules',
-      `dep-${String(OUTPUT_COLLECT_LIMIT)}.js`,
-    );
-
-    await fixture.agent(wiring()).start({ input: userInput('第一句') });
-    expect(skipNoticesOf(fixture)).toHaveLength(1);
-
-    // 用户按提示把多出来的那份移走：这一轮正常收录。
-    fs.rmSync(extra);
-    await agentOn(fixture, nextRun(fixture, 's1', 'r2')).start({ input: userInput('整理好了') });
-
-    // 又灌回去：这是一件新的事，必须重新说。
-    fs.writeFileSync(extra, '又放回来了');
-    await agentOn(fixture, nextRun(fixture, 's1', 'r3')).start({ input: userInput('第三句') });
-
-    expect(skipNoticesOf(fixture)).toHaveLength(2);
-  });
-
   it('关掉自动收录后，写进 out/ 的文件不再成为产物', async () => {
     fixture = await makeAgentFixture({ attempts: writesOutput('a.txt', 'x') });
 
@@ -299,13 +137,13 @@ describe('约定输出目录的收录接在轮次终止上', () => {
 });
 
 /**
- * **两条通知的结构，不是它们的措辞。**
+ * **这条通知的结构，不是它的措辞。**
  *
- * `rules/user-facing-copy.md` 要求错误消息三段齐，且"为什么"那一格不许是异常串。钉
- * 文案字面的用例守不住这件事（改一个词就红，而结构错了照样绿），所以判据落在位置上：
- * 原始错误必须排在"下一步"之后，且两条都用界面正式名称。
+ * `rules/user-facing-copy.md` 要求错误消息三段齐，且"为什么"那一格不许是异常串。钉文案
+ * 字面的用例守不住这件事（改一个词就红，而结构错了照样绿），所以判据落在位置上：原始
+ * 错误必须排在"下一步"之后。
  */
-describe('挡下与扫不动这两条通知的结构', () => {
+describe('扫不动那一档通知的结构', () => {
   it('原始错误排在下一步之后，不占"为什么"那一格', () => {
     const detail = 'EACCES: permission denied';
     const message = collectFailedMessageOf('out', new Error(detail));
@@ -313,30 +151,20 @@ describe('挡下与扫不动这两条通知的结构', () => {
     /*
      * **钉的是段落标记与它的位置，不是措辞。**
      *
-     * 两个失败模式都要避开：只写 `indexOf(a) < indexOf(b)`，锚点被改掉时 `indexOf`
-     * 返回 -1，断言退化成恒真；而把那句「下一轮会再扫一次」写进断言，又等于拿文案去
-     * 守文案（`rules/user-facing-copy.md` 末节明令禁止），改个说法就红。
-     *
-     * `原始错误：` 是这条消息的**结构**——它必须在最后，前面留给人话。这么写，措辞
-     * 怎么改都不红，而把异常串挪回"为什么"那一格当场红。
+     * 只写 `indexOf(a) < indexOf(b)`，锚点被改掉时 `indexOf` 返回 -1，断言退化成恒真；
+     * 而把那句「下一轮会再扫一次」写进断言，又等于拿文案去守文案。`原始错误：` 是这条
+     * 消息的**结构**——它必须在最后，前面留给人话。
      */
     expect(message.endsWith(`原始错误：${detail}`)).toBe(true);
   });
 
-  it('两条通知都说得出下一步，且都不把内部说法抛给用户', () => {
-    const skipped = skippedMessageOf('out', { files: 12843, limit: OUTPUT_COLLECT_LIMIT });
-    const failed = collectFailedMessageOf('out', new Error('boom'));
+  it('说得出下一步，且用界面正式名称', () => {
+    const message = collectFailedMessageOf('out', new Error('boom'));
 
-    for (const message of [skipped, failed]) {
-      // 第三段：一个此刻真能做的动作。
-      expect(/移出该目录|请确认该目录/u.test(message)).toBe(true);
-      /*
-       * 术语表：这件东西在界面上叫「产物」。**正面断言**——只禁「交付物」一个词的话，
-       * 换成「工件」照样绿（实测过），而术语表要求的是用那一个正式名称。
-       */
-      expect(message).toContain('产物');
-      expect(message).not.toContain('交付物');
-    }
+    expect(/请确认该目录/u.test(message)).toBe(true);
+    // 术语表：这件东西在界面上叫「产物」。正面断言——只禁一个错词的话，换个错词照样绿。
+    expect(message).toContain('产物');
+    expect(message).not.toContain('交付物');
   });
 });
 

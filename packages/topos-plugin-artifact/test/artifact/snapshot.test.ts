@@ -31,15 +31,13 @@ afterEach(() => {
 
 /** 扫一遍交付目录，返回收录到的第一件。 */
 async function collectOne(one: LibraryFixture) {
-  const {
-    collected: [first],
-  } = await collectOutputDir({
+  const [collected] = await collectOutputDir({
     library: one.library,
     fs: one.fs,
     dir: path.join(one.root, DEFAULT_OUTPUT_DIRNAME),
     origin: originOf(),
   });
-  return first?.artifact;
+  return collected?.artifact;
 }
 
 describe('产物快照：发布之后原文件怎么变都与它无关', () => {

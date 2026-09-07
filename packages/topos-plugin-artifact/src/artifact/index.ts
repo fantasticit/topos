@@ -47,8 +47,8 @@ export type { ArtifactBlobReader, ArtifactBlobWriter, ArtifactFs } from './ports
 export type { PublishArtifactInput, SnapshotDeps } from './publish.js';
 export { snapshotArtifact } from './publish.js';
 
-export type { CollectOutputInput, CollectOutputResult, CollectedArtifact } from './collect.js';
-export { DEFAULT_OUTPUT_DIRNAME, OUTPUT_COLLECT_LIMIT, collectOutputDir } from './collect.js';
+export type { CollectOutputInput, CollectedArtifact } from './collect.js';
+export { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from './collect.js';
 
 /**
  * 草稿目录名。**家在 `@topos/core/protocol`**（三个目录名同住一处），这里只是转出来
