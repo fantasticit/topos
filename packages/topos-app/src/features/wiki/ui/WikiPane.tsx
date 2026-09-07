@@ -139,7 +139,6 @@ export function WikiPane(props: {
                     onClick={() => choose(item.path)}
                   >
                     <span title={item.title}>{item.title}</span>
-                    <small title={item.path}>{item.path}</small>
                   </Button>
                   {props.port.remove === undefined ? null : (
                     <DeleteFileButton

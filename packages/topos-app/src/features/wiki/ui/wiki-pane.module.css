@@ -38,11 +38,9 @@
   min-height: 0;
 }
 .pageList [data-wiki-page] {
-  align-items: flex-start;
-  height: auto;
+  align-items: center;
+  height: 36px;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
   width: 100%;
   background: transparent;
   color: inherit;
