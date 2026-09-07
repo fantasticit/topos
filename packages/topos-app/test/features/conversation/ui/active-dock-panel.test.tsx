@@ -305,3 +305,20 @@ describe('活跃条目浮坞：措辞与图标', () => {
     expect(row?.querySelector('[data-dock-row-badge]')).toBeNull();
   });
 });
+
+it('工作区基线不进入无关对话，切换后迟到的树更新也不重新显示', () => {
+  const item = {
+    id: '1',
+    title: '本会话任务',
+    scope: 'workspace',
+    assignee: 'self',
+    status: 'blocked',
+  } as const;
+  const unrelated = { ...item, id: 'other', title: '其他会话任务' };
+  const view = render(<ActiveDock rows={[runningTask]} tree={[item, unrelated]} />);
+  expect(view.container.querySelectorAll('[data-dock-row]')).toHaveLength(1);
+  view.rerender(<ActiveDock rows={[]} tree={[item, unrelated]} />);
+  expect(view.container.querySelector('[data-active-dock]')).toBeNull();
+  view.rerender(<ActiveDock rows={[]} tree={[{ ...item, status: 'in_progress' }, unrelated]} />);
+  expect(view.container.querySelector('[data-active-dock]')).toBeNull();
+});

@@ -8,7 +8,11 @@ export const WIKI_TEST_TARGETS = [
   ),
   [
     'packages/topos-app/src/features/wiki/ui/WikiPane.tsx',
-    ['test/features/wiki/ui/wiki-pane.test.tsx', 'test/integration/wiki-wire.test.tsx'],
+    [
+      'test/features/wiki/ui/wiki-pane.test.tsx',
+      'test/integration/wiki-wire.test.tsx',
+      'test/integration/file-delete-ui.test.tsx',
+    ],
   ],
   [
     'packages/topos-app/src/features/wiki/ui/WikiArticle.tsx',
@@ -20,7 +24,11 @@ export const WIKI_TEST_TARGETS = [
   ],
   [
     'packages/topos-app/src/app/routing/wiki-surface.ts',
-    ['test/features/wiki/ui/wiki-pane.test.tsx', 'test/integration/wiki-wire.test.tsx'],
+    [
+      'test/features/wiki/ui/wiki-pane.test.tsx',
+      'test/integration/wiki-wire.test.tsx',
+      'test/integration/file-delete-ui.test.tsx',
+    ],
   ],
   [
     'packages/topos-app/src/app/composition/wiki-actions.ts',
@@ -32,7 +40,7 @@ export const WIKI_TEST_TARGETS = [
   ],
   [
     'packages/topos-app/src/features/wiki/ui/wiki-pane.module.css',
-    ['test/features/wiki/ui/wiki-pane.test.tsx'],
+    ['test/features/wiki/ui/wiki-pane.test.tsx', 'test/integration/security-dates.browser.test.ts'],
   ],
   ['packages/topos-app/gallery/wiki-preview.tsx', ['test/features/wiki/ui/wiki-pane.test.tsx']],
   ['packages/topos-app/wiki-preview.html', ['test/features/wiki/ui/wiki-pane.test.tsx']],

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Button } from 'antd';
+import { Button, Select } from 'antd';
 import { ShieldAlert } from 'lucide-react';
 import type { PermissionRequest } from '@topos/core/protocol';
 import type { AnswerAction } from '@/features/conversation/model/requests/pending-request.js';
@@ -53,18 +53,21 @@ export function ComposerPermissionAnswer(props: {
       <div className={styles.body} data-permission-scroll>
         <label className={styles.choice} htmlFor={choiceId}>
           授权选择
-          <select
+          <Select
             id={choiceId}
-            value={selected?.id ?? ''}
-            onChange={(event) => setSelectedId(event.target.value)}
+            value={selected?.id}
+            onChange={setSelectedId}
             aria-describedby={rangeId}
-          >
-            {candidates.map((candidate) => (
-              <option key={candidate.id} value={candidate.id} data-answer-candidate={candidate.id}>
-                {approvalCandidateLabel(candidate)}
-              </option>
-            ))}
-          </select>
+            virtual={false}
+            options={candidates.map((candidate) => ({
+              value: candidate.id,
+              label: (
+                <span data-answer-candidate={candidate.id}>
+                  {approvalCandidateLabel(candidate)}
+                </span>
+              ),
+            }))}
+          />
         </label>
         {patterns === undefined ? null : (
           <pre

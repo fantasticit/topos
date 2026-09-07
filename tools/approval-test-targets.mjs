@@ -1,6 +1,37 @@
 /** 审批策略、审计与安全中心的行为回归登记；主干通用映射保持独立。 */
 export const APPROVAL_TEST_TARGETS = [
   [
+    'packages/topos-app/src/features/conversation/model/activity/conversation-work-tree.ts',
+    [
+      'test/features/conversation/model/activity/conversation-work-tree.test.ts',
+      'test/integration/active-dock-wire.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/shared/ui/DeleteFileButton.tsx',
+    ['test/integration/file-delete-ui.test.tsx'],
+  ],
+  [
+    'packages/topos-host/src/file-deletion.ts',
+    ['test/file-deletion.test.ts', 'test/wiki-rpc.test.ts', 'test/library-delivered.test.ts'],
+  ],
+  [
+    'packages/topos-host/src/library-control.ts',
+    [
+      'test/library-delivered.test.ts',
+      'test/library-across-workspaces.test.ts',
+      'test/reveal-run.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/test/connector-modal.fixture.tsx',
+    ['test/integration/security-dates.browser.test.ts'],
+  ],
+  [
+    'packages/topos-app/test/connector-modal.html',
+    ['test/integration/security-dates.browser.test.ts'],
+  ],
+  [
     'packages/topos-core/src/store/local/event-stream-index.ts',
     [
       'test/store/event-store-incremental.test.ts',
@@ -178,12 +209,29 @@ export const APPROVAL_TEST_TARGETS = [
     ['test/features/security/ui/security-center.test.tsx'],
   ],
   [
+    'packages/topos-app/src/features/security/ui/SecurityAuditList.tsx',
+    [
+      'test/features/security/ui/security-audit-list.test.tsx',
+      'test/features/security/ui/security-center.test.tsx',
+    ],
+  ],
+  ...['test/ui-controls.fixture.tsx', 'test/ui-controls.html'].map((file) => [
+    `packages/topos-app/${file}`,
+    ['test/integration/security-dates.browser.test.ts'],
+  ]),
+  [
     'packages/topos-app/src/features/security/ui/SecurityAuditPane.tsx',
-    ['test/features/security/ui/security-center.test.tsx'],
+    [
+      'test/features/security/ui/security-center.test.tsx',
+      'test/integration/security-dates.browser.test.ts',
+    ],
   ],
   [
     'packages/topos-app/src/features/security/ui/SecurityAdvancedPane.tsx',
-    ['test/features/security/ui/security-center.test.tsx'],
+    [
+      'test/features/security/ui/security-center.test.tsx',
+      'test/integration/security-dates.browser.test.ts',
+    ],
   ],
   [
     'packages/topos-app/src/features/security/data/security-commands.ts',

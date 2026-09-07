@@ -527,6 +527,7 @@ export const TARGETED_TEST_ENTRIES = [
   [
     'packages/topos-app/src/features/library/ui/AppLibrary.tsx',
     [
+      'test/integration/file-delete-ui.test.tsx',
       'test/integration/library-delivered.test.tsx',
       'test/integration/library-explain.test.tsx',
       'test/integration/library-on-demand.test.tsx',

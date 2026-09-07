@@ -1,3 +1,4 @@
+import { DeleteFileButton } from '@/shared/ui/DeleteFileButton.js';
 import {
   Button,
   Empty,
@@ -130,8 +131,9 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
  */
 function columnsWith(
   onReveal: ((id: string) => Promise<void>) | undefined,
+  onDelete: ((item: LibraryRow) => Promise<void>) | undefined,
 ): TableColumnsType<LibraryRow> {
-  if (onReveal === undefined) {
+  if (onReveal === undefined && onDelete === undefined) {
     return LIBRARY_COLUMNS;
   }
   return [
@@ -139,19 +141,33 @@ function columnsWith(
     {
       title: '',
       key: 'reveal',
-      width: 76,
+      width: 130,
       render: (_value: unknown, item: LibraryRow) => (
-        <Button
-          type="link"
-          size="small"
-          data-library-reveal={item.id}
-          onClick={(event) => {
-            event.stopPropagation();
-            void onReveal(item.id);
-          }}
-        >
-          打开位置
-        </Button>
+        <span>
+          {onReveal === undefined ? null : (
+            <Button
+              type="link"
+              size="small"
+              data-library-reveal={item.id}
+              onClick={(event) => {
+                event.stopPropagation();
+                void onReveal(item.id);
+              }}
+            >
+              打开位置
+            </Button>
+          )}
+          {onDelete === undefined ||
+          item.id.startsWith('dir:') ||
+          item.workspaceId === undefined ? null : (
+            <DeleteFileButton
+              name={item.name}
+              workspace={item.workspaceId}
+              keepsSnapshot
+              onDelete={() => onDelete(item)}
+            />
+          )}
+        </span>
       ),
     },
   ];
@@ -163,6 +179,7 @@ export interface RetrievedPayload {
 }
 
 export function LibraryPane(props: {
+  onDelete?: ((id: string, workspaceId: string) => Promise<void>) | undefined;
   items?: readonly LibraryRow[];
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
   /**
@@ -184,7 +201,11 @@ export function LibraryPane(props: {
    */
   onReveal?: ((id: string) => Promise<void>) | undefined;
 }) {
-  const items = props.items ?? EMPTY_LIBRARY;
+  const [deletedFiles, setDeletedFiles] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setDeletedFiles(new Set()), [props.items]);
+  const items = (props.items ?? EMPTY_LIBRARY).filter(
+    (item) => !deletedFiles.has(`${item.workspaceId}\0${item.name}`),
+  );
   const [kind, setKind] = useState('');
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<
@@ -303,7 +324,29 @@ export function LibraryPane(props: {
               !isDirectoryNode(item) && item.id === preview?.id ? (styles.selectedRow ?? '') : ''
             }
             scroll={{ x: 626 }}
-            columns={columnsWith(props.onReveal) as TableColumnsType<LibraryTreeNode>}
+            columns={
+              columnsWith(
+                props.onReveal,
+                props.onDelete === undefined
+                  ? undefined
+                  : async (item) => {
+                      if (item.workspaceId === undefined) {
+                        return;
+                      }
+                      await props.onDelete?.(item.id, item.workspaceId);
+                      setDeletedFiles(
+                        (previous) => new Set([...previous, `${item.workspaceId}\0${item.name}`]),
+                      );
+                      setPreview((current) =>
+                        current !== null &&
+                        current.row.workspaceId === item.workspaceId &&
+                        current.row.name === item.name
+                          ? null
+                          : current,
+                      );
+                    },
+              ) as TableColumnsType<LibraryTreeNode>
+            }
             dataSource={[...foldLibraryTree(visible)]}
             onRow={(item) =>
               // 目录行没有内容可预览：点它只该展开，不该弹一个空预览。

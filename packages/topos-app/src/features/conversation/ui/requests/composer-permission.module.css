@@ -63,17 +63,9 @@
   gap: 4px;
   margin-top: 0;
 }
-.choice select {
+.choice :global(.ant-select) {
   width: 100%;
   min-width: 0;
-  min-height: var(--control-height);
-  padding: 6px 8px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-control);
-  color: hsl(var(--foreground));
-  background: hsl(var(--card));
-  font: inherit;
-  cursor: pointer;
 }
 .details {
   margin-top: 8px;

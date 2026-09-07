@@ -1,3 +1,4 @@
+import { dispatchControl } from '@/control.js';
 /**
  * **交付目录里已经没有的那些产物，不再列出来。**
  *
@@ -237,4 +238,32 @@ describe('跨空间那一档同样滤掉盘上没了的', () => {
       host.dispose();
     }
   });
+});
+
+it('删除 RPC 只移除目标工作区落地文件，历史快照仍可读取', async () => {
+  const host = await openHost();
+  try {
+    const file = await deliver(host, 'one', 'same.md');
+    const other = await deliver(host, 'two', 'same.md');
+    const workspace = await host.workspaceOf('one');
+    const library = artifactLibraryFor(workspace);
+    const [entry] = await library.search();
+    const id = entry!.artifact.id;
+    const call = (confirmed: boolean) =>
+      dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 8,
+        method: 'library.delete',
+        params: { id, workspaceId: 'one', confirmed },
+      });
+    expect(await call(false)).toHaveProperty('error');
+    expect(fs.existsSync(file)).toBe(true);
+    expect(JSON.parse(JSON.stringify(await call(true)))).toHaveProperty('result.deleted', true);
+    expect(fs.existsSync(file)).toBe(false);
+    expect(fs.existsSync(other)).toBe(true);
+    expect(await searchLibrary(library, workspace.scope.root)).toEqual([]);
+    expect((await library.get(id)).kind).toBe('available');
+  } finally {
+    host.dispose();
+  }
 });

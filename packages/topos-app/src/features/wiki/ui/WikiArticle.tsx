@@ -50,6 +50,7 @@ export function WikiArticle(props: {
       props.onSelect(target + (href.includes('#') ? href.slice(href.indexOf('#')) : ''));
     }
   };
+  const isMarkdown = /\.(?:md|markdown)$/i.test(props.page.path);
   return (
     <article ref={article} className={styles.article} key={props.page.path}>
       {props.page.text === null ? (
@@ -57,7 +58,14 @@ export function WikiArticle(props: {
           <h1>{props.page.title}</h1>
           <p>这份原始资料暂不支持文本预览。可在工作区目录中打开，或请 AI 阅读并解释。</p>
         </>
-      ) : (
+      ) : null}
+      {props.page.text !== null && !isMarkdown ? (
+        <>
+          <h1>{props.page.title}</h1>
+          <pre className={styles.sourceText}>{props.page.text}</pre>
+        </>
+      ) : null}
+      {props.page.text !== null && isMarkdown ? (
         <Streamdown
           mode="static"
           className="markdown-flow"
@@ -96,7 +104,7 @@ export function WikiArticle(props: {
         >
           {wikiMarkdown(props.page.text)}
         </Streamdown>
-      )}
+      ) : null}
     </article>
   );
 }

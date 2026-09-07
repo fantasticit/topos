@@ -1,4 +1,4 @@
-import { mkdir, writeFile, symlink } from 'node:fs/promises';
+import { mkdir, writeFile, symlink, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readWikiSnapshot } from '@/wiki-rpc';
@@ -68,5 +68,33 @@ describe('知识库读取控制面', () => {
         'WIKI_READ_LIMIT',
       );
     });
+  });
+});
+
+it('删除 RPC 绑定明确工作区，未确认不改文件，删除后快照更新', async () => {
+  await withHost(async (host) => {
+    await openWorkspace(host, 'one');
+    await openWorkspace(host, 'two');
+    for (const id of ['one', 'two']) {
+      const workspace = await host.workspaceOf(id);
+      await mkdir(path.join(workspace.scope.root, 'wiki'), { recursive: true });
+      await writeFile(path.join(workspace.scope.root, 'wiki/source.txt'), id);
+    }
+    const call = (confirmed: boolean) =>
+      dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 7,
+        method: 'wiki.delete',
+        params: { workspaceId: 'one', path: 'source.txt', confirmed },
+      });
+    expect(await call(false)).toHaveProperty('error');
+    expect(JSON.parse(JSON.stringify(await call(true)))).toHaveProperty('result.deleted', true);
+    expect((await readWikiSnapshot((await host.workspaceOf('one')).scope.root)).pages).toEqual([]);
+    expect(
+      await readFile(
+        path.join((await host.workspaceOf('two')).scope.root, 'wiki/source.txt'),
+        'utf8',
+      ),
+    ).toBe('two');
   });
 });

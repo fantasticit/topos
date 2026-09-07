@@ -52,12 +52,12 @@ function progressNode(): Element | null {
 }
 
 describe('活动面板：全局进度', () => {
-  it('进度报的是整棵树的 done / 全部，含这条会话一行都没建过的项', () => {
+  it('进度包含当前任务的关联子项，即使子项尚未建立转录行', () => {
     const tree = [
       itemOf({ id: 't1', status: 'in_progress' }),
-      itemOf({ id: 'w-1', scope: 'workspace', status: 'done' }),
-      itemOf({ id: 'w-2', scope: 'workspace', status: 'done' }),
-      itemOf({ id: 'w-3', scope: 'workspace', status: 'pending' }),
+      itemOf({ id: 'w-1', parentId: 't1', scope: 'workspace', status: 'done' }),
+      itemOf({ id: 'w-2', parentId: 't1', scope: 'workspace', status: 'done' }),
+      itemOf({ id: 'w-3', parentId: 't1', scope: 'workspace', status: 'pending' }),
     ];
     render(<ActiveDock rows={[runningTask]} tree={tree} />);
     expect([
@@ -98,8 +98,11 @@ describe('活动面板：这条会话没见过的项', () => {
    * **换数据源的全部理由。** 这一项在 `TranscriptState.rows` 里一行都没有
    * （`resetRows` 明写没见过的项不建行），此前它在面板上根本不存在。
    */
-  it('跨会话 / 长运行的项在面板上有自己的一行', () => {
-    const tree = [itemOf({ id: 'w-9', scope: 'workspace', status: 'in_progress' })];
+  it('与会话任务关联的跨会话项在面板上有自己的一行', () => {
+    const tree = [
+      itemOf({ id: 'root', status: 'done' }),
+      itemOf({ id: 'w-9', parentId: 'root', scope: 'workspace', status: 'in_progress' }),
+    ];
     render(<ActiveDock rows={[]} tree={tree} />);
     expect(document.querySelectorAll('[data-active-dock-list] [data-dock-row]')).toHaveLength(1);
     expect(document.querySelector('[data-dock-row="task-w-9"]')).not.toBeNull();
@@ -110,7 +113,10 @@ describe('活动面板：这条会话没见过的项', () => {
    * 滚到一个不存在的位置才是错的（`data-dock-target` 那条锚点裁决继续有效）。
    */
   it('点它给出看得见的反馈，而不是静默无反应', () => {
-    const tree = [itemOf({ id: 'w-9', scope: 'workspace', status: 'in_progress' })];
+    const tree = [
+      itemOf({ id: 'root', status: 'done' }),
+      itemOf({ id: 'w-9', parentId: 'root', scope: 'workspace', status: 'in_progress' }),
+    ];
     render(<ActiveDock rows={[]} tree={tree} />);
     fireEvent.click(document.querySelector('[data-dock-row="task-w-9"]') as HTMLElement);
     expect(document.querySelector('[data-dock-row-missing]')).not.toBeNull();

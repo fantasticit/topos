@@ -57,12 +57,15 @@ export function approvalResourceLabel(kind: ApprovalMatcher['kind']): string {
 }
 
 export function approvalDecisionLabel(event: SecurityAuditEvent): string {
+  if (event.decision === undefined) {
+    return '未记录审批结论';
+  }
   return {
     approved: '已批准',
     denied: '已拒绝',
     cancelled: '已取消',
     unavailable: '无应答通道',
-  }[event.decision ?? 'unavailable'];
+  }[event.decision];
 }
 
 export function copiedRule(rule: ApprovalRule, scope: 'user' | 'workspace'): ApprovalRule {

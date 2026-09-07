@@ -1,7 +1,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  min-height: 620px;
+  min-height: 0;
   height: 100%;
   color: hsl(var(--foreground));
 }
@@ -24,6 +24,7 @@
   border-top: 1px solid hsl(var(--border));
 }
 .navigation {
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -33,16 +34,16 @@
 }
 .pageList {
   overflow-y: auto;
-  max-height: 65vh;
+  flex: 1;
+  min-height: 0;
 }
-.pageList button {
+.pageList [data-wiki-page] {
   align-items: flex-start;
   height: auto;
   display: flex;
   flex-direction: column;
   gap: 4px;
   width: 100%;
-  border: 0;
   background: transparent;
   color: inherit;
   padding: 10px;
@@ -51,14 +52,14 @@
   border-radius: var(--radius-control);
   cursor: pointer;
 }
-.pageList button:hover {
+.pageList [data-wiki-page]:hover {
   background: var(--hover-bg);
 }
-.pageList button[aria-current='page'] {
+.pageList [data-wiki-page][aria-current='page'] {
   background: var(--active-bg);
   font-weight: 600;
 }
-.pageList button:focus-visible,
+.pageList [data-wiki-page]:focus-visible,
 .graph g[role='button']:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -70,16 +71,21 @@
   font-size: var(--fs-xs);
 }
 .pageList small,
-.pageList span {
+.pageList [data-wiki-page] span {
   width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .reader {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   min-width: 0;
+  overflow: hidden;
 }
 .readerTools {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -91,9 +97,16 @@
   overflow-wrap: anywhere;
 }
 .article {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding: 12px 32px 48px;
   max-width: 75ch;
-  margin: auto;
+  margin: 0 auto;
   overflow-wrap: anywhere;
   font-size: var(--fs-md);
   line-height: 1.75;
@@ -113,6 +126,8 @@
   overflow-x: auto;
 }
 .relations {
+  min-height: 0;
+  overflow-y: auto;
   border-left: 1px solid hsl(var(--border));
   padding: 16px;
   min-width: 0;
@@ -184,11 +199,16 @@
   flex-wrap: wrap;
 }
 @media (max-width: 1180px) {
+  .navigation {
+    grid-row: 1 / 3;
+  }
   .layout {
     grid-template-columns: 190px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
   .relations {
     grid-column: 2;
+    max-height: 140px;
     border-left: 0;
     border-top: 1px solid hsl(var(--border));
   }
@@ -202,11 +222,17 @@
     flex-direction: column;
   }
   .navigation {
+    flex: 0 0 auto;
+    max-height: 190px;
     border-right: 0;
     padding-right: 0;
   }
   .pageList {
-    max-height: 180px;
+    max-height: 80px;
+    flex: auto;
+  }
+  .reader {
+    flex: 1;
   }
   .readerTools {
     padding-inline: 0;
@@ -215,6 +241,8 @@
     padding-inline: 8px;
   }
   .relations {
+    flex-shrink: 0;
+    max-height: 100px;
     padding-inline: 8px;
   }
   .toolbar {
@@ -240,4 +268,22 @@
 }
 .edge {
   pointer-events: none;
+}
+
+.sourceText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  tab-size: 4;
+  margin: 0;
+}
+
+.pageEntry {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.pageEntry > [data-wiki-page] {
+  flex: 1;
+  min-width: 0;
 }
