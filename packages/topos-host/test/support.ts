@@ -1,3 +1,4 @@
+import { waitForAuditCleanup } from '@/../test/setup-audit-cleanup.js';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
@@ -144,6 +145,15 @@ export async function withHost<T>(
   });
   try {
     return await run(host, home);
+  } finally {
+    await disposeTestHost(host, home);
+  }
+}
+
+/** 等宿主启动审计写入结束后再释放临时目录，失败也必须收场。 */
+export async function disposeTestHost(host: ToposHost, home: string): Promise<void> {
+  try {
+    await waitForAuditCleanup();
   } finally {
     host.dispose();
     await removeWhenQuiet(home);

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { createDesktopHost, startDaemon } from '@/main.js';
 
-import { tempHome } from './support.js';
+import { waitForAuditCleanup } from '@/../test/setup-audit-cleanup.js';
+import { disposeTestHost, tempHome } from '@/../test/support.js';
 
 describe('桌面宿主的 Office 预览装配', () => {
   it('只有显式注入受限转换器时才把 Office 预览接进生产组合根', async () => {
@@ -35,7 +36,11 @@ describe('桌面宿主的 Office 预览装配', () => {
       expect(outcome.preview?.resource?.mediaType).toBe('application/pdf');
     } finally {
       await daemon.stop();
-      await rm(home, { recursive: true, force: true });
+      try {
+        await waitForAuditCleanup();
+      } finally {
+        await rm(home, { recursive: true, force: true });
+      }
     }
   });
 
@@ -55,8 +60,7 @@ describe('桌面宿主的 Office 预览装配', () => {
       expect(outcome.degraded).toBe('no-provider');
       expect(host.process.preview.providers).toEqual(['pdf-direct@1']);
     } finally {
-      host.dispose();
-      await rm(home, { recursive: true, force: true });
+      await disposeTestHost(host, home);
     }
   });
 });
