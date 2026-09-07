@@ -103,10 +103,14 @@ it('通道列表按助理隔离，配置不能扩大助理权限', async () => {
     undefined,
   );
 });
-it('Canva 配置走外部 MCP 管理，不请求消息通道授权', async () => {
-  const configureManaged = vi.fn().mockResolvedValue({});
+
+it('飞书连接器入口直接启动用户授权，不写入应用凭据', async () => {
+  const connectFeishu = vi.fn().mockResolvedValue({ id: 'attempt', phase: 'installing' as const });
   const port = {
-    configureManaged,
+    connectFeishu,
+    feishuStatus: vi.fn().mockResolvedValue({ id: 'attempt', phase: 'installing' as const }),
+    cancelFeishu: vi.fn().mockResolvedValue(null),
+    configureManaged: vi.fn(),
     load: vi.fn().mockResolvedValue({ version: 1, servers: [] }),
     upsert: vi.fn(),
     remove: vi.fn(),
@@ -116,9 +120,9 @@ it('Canva 配置走外部 MCP 管理，不请求消息通道授权', async () =>
     import: vi.fn(),
   };
   render(<ExternalConnectorCenter port={port} />);
-  fireEvent.click(screen.getAllByRole('button', { name: '配置连接' })[0]!);
-  fireEvent.click(await screen.findByRole('button', { name: '保存并继续检测' }));
-  await waitFor(() => expect(configureManaged).toHaveBeenCalledWith('canva', {}));
+  fireEvent.click(screen.getByRole('button', { name: /^连\s*接$/u }));
+  await waitFor(() => expect(connectFeishu).toHaveBeenCalledOnce());
+  expect(port.configureManaged).not.toHaveBeenCalled();
 });
 
 it.each(['weixin', 'feishu'])(

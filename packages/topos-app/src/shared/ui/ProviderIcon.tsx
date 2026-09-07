@@ -1,3 +1,4 @@
+import { FeishuIcon } from './FeishuIcon.js';
 import { MessageCircle } from 'lucide-react';
 
 /** 只渲染内嵌图标，避免向外部图像服务器泄露访问信息。 */
@@ -6,6 +7,9 @@ export function ProviderIcon(props: {
   size: number;
   provider?: string | undefined;
 }) {
+  if (props.provider === 'feishu') {
+    return <FeishuIcon size={props.size} />;
+  }
   const safe = props.icon && /^data:image\/(?:png|webp|svg\+xml);base64,/u.test(props.icon);
   return safe ? (
     <img

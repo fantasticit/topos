@@ -1,7 +1,8 @@
 import { FeishuConnectorSetup } from './FeishuConnectorSetup.js';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, Tag } from 'antd';
-import { Palette, Files, ArrowLeft, Settings2 } from 'lucide-react';
+import { ArrowLeft, Settings2 } from 'lucide-react';
+import { FeishuIcon } from '@/shared/ui/FeishuIcon.js';
 import type { McpPort } from '@/features/mcp/model/index.js';
 import { McpCenter } from '@/features/mcp/index.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
@@ -12,7 +13,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
   const [feishuSetup, setFeishuSetup] = useState(false);
   const [revision, setRevision] = useState(0);
   const [managing, setManaging] = useState(false);
-  const [provider, setProvider] = useState<'canva' | 'feishu'>();
+  const [provider, setProvider] = useState<'feishu'>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [form] = Form.useForm();
@@ -41,7 +42,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
     setBusy(true);
     setError('');
     try {
-      const fields = provider === 'canva' ? {} : await form.validateFields();
+      const fields = await form.validateFields();
       await port.configureManaged(provider, fields);
       if (provider === 'feishu') {
         form.resetFields();
@@ -78,16 +79,9 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
       <div className={styles.grid}>
         {[
           {
-            id: 'canva' as const,
-            name: 'Canva',
-            icon: <Palette size={26} />,
-            description: '创建、编辑、搜索和导出 Canva 设计。通过官方服务登录并授权当前账号。',
-            identity: '用户授权',
-          },
-          {
             id: 'feishu' as const,
             name: '飞书连接器',
-            icon: <Files size={26} />,
+            icon: <FeishuIcon size={32} />,
             description: '调用飞书文档、多维表格及其他已授权业务工具。此接入不会接收机器人消息。',
             identity: '用户授权',
           },
@@ -129,7 +123,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
       )}
       <AppModal
         open={provider !== undefined}
-        title={provider === 'canva' ? '连接 Canva' : '连接飞书业务工具'}
+        title="连接飞书业务工具"
         onCancel={() => {
           if (!busy) {
             setProvider(undefined);
@@ -144,24 +138,17 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
         destroyOnHidden
       >
         {error && <Alert type="error" showIcon title={error} />}
-        {provider === 'canva' ? (
+        <Form form={form} layout="vertical">
           <p>
-            保存后，在连接管理中选择“测试并启用”完成官方登录与工具检测。若 Canva
-            拒绝回调地址，需要先完成客户端准入；配置保存不代表授权成功。
+            使用飞书企业自建应用凭据。请发布所需文档、表格等权限，并将目标资料授权给应用。机器人集成在助理设置中单独管理。
           </p>
-        ) : (
-          <Form form={form} layout="vertical">
-            <p>
-              使用飞书企业自建应用凭据。请发布所需文档、表格等权限，并将目标资料授权给应用。机器人集成在助理设置中单独管理。
-            </p>
-            <Form.Item name="appId" label="App ID" rules={[{ required: true }]}>
-              <Input autoComplete="off" />
-            </Form.Item>
-            <Form.Item name="appSecret" label="App Secret" rules={[{ required: true }]}>
-              <Input.Password autoComplete="new-password" />
-            </Form.Item>
-          </Form>
-        )}
+          <Form.Item name="appId" label="App ID" rules={[{ required: true }]}>
+            <Input autoComplete="off" />
+          </Form.Item>
+          <Form.Item name="appSecret" label="App Secret" rules={[{ required: true }]}>
+            <Input.Password autoComplete="new-password" />
+          </Form.Item>
+        </Form>
       </AppModal>
     </section>
   );

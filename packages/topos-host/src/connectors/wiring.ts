@@ -11,7 +11,6 @@ import {
   type ConnectorProvider,
 } from '@topos/plugin-connectors';
 import { weixinProvider } from '@topos/connector-weixin';
-import { wecomProvider } from '@topos/connector-wecom';
 import type { ToposHost } from '../host.js';
 import {
   kernelPluginConnectorProvidersOf,
@@ -49,7 +48,7 @@ function builtinProvidersFor(host: ToposHost): readonly ConnectorProvider[] {
     };
     feishuProviders.set(host, provider);
   }
-  return [weixinProvider, wecomProvider, provider];
+  return [weixinProvider, provider];
 }
 
 /** 仅桌面组合根具体化提供方；监听生命周期由 daemon 单例锁管理。 */
