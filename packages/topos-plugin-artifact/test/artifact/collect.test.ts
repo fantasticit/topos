@@ -249,6 +249,28 @@ describe('交付目录的体量闸门', () => {
     expect(await fixture.library.search()).toEqual([]);
   });
 
+  /*
+   * **这个数本身要有人钉住。**
+   *
+   * 其余几条都拿 `OUTPUT_COLLECT_LIMIT` 去造文件数——常量一改，构造跟着改，于是把
+   * 上限调成两万也一条不红（实测过）。规范里写的是 200（`specs/topos-artifacts/spec.md`），
+   * 那就得有一条用**字面量**说话：201 份必须被挡下。
+   */
+  it('201 份就该挡下来——上限是 200，写死在这里', async () => {
+    fixture = makeLibraryFixture('literal-limit');
+    fillOutDir(fixture, 201);
+
+    const result = await collectOutputDir({
+      library: fixture.library,
+      fs: fixture.fs,
+      dir: outDir(fixture),
+      origin: { sessionId: 'sess-1', runId: 'run-1' },
+    });
+
+    expect(result.collected).toEqual([]);
+    expect(result.skipped).toEqual({ files: 201, limit: 200 });
+  });
+
   it('刚好等于上限时照收：闸门挡的是一棵目录树，不是一次多产几份', async () => {
     fixture = makeLibraryFixture('at-limit');
     fillOutDir(fixture, OUTPUT_COLLECT_LIMIT);

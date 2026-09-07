@@ -2,6 +2,18 @@
 
 转录里一轮的交付物列表有行数上限：产物再多，模型说的话也不会被挤出屏幕。
 
+## 设计依据（屏 1 · v2 初稿 · 2026-09-07 · 状态：初稿 · 设计源：`../../assets/ux-01-turn-artifacts.html`）
+
+暗色：
+
+![屏 1 暗色](../../assets/ux-01-turn-artifacts-dark.png)
+
+亮色：
+
+![屏 1 亮色](../../assets/ux-01-turn-artifacts-light.png)
+
+完整交互约定、验收映射与实现对照见 `../../design.md`。
+
 ## ADDED Requirements
 
 ### Requirement: 一轮的产物列表有行数上限

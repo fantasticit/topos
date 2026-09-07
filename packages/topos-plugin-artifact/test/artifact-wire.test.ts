@@ -309,6 +309,13 @@ describe('挡下与扫不动这两条通知的结构', () => {
   it('原始错误排在下一步之后，不占"为什么"那一格', () => {
     const message = collectFailedMessageOf('out', new Error('EACCES: permission denied'));
 
+    /*
+     * **先确认锚点在，再比位置。** 只写 `indexOf(a) < indexOf(b)` 的话，锚点被改掉时
+     * `indexOf` 返回 -1，断言退化成恒真——实测：把原始错误挪回中间、同时把那句下一步
+     * 换个说法，这条用例照绿。
+     */
+    expect(message).toContain('下一轮会再扫一次');
+    expect(message).toContain('EACCES');
     expect(message.indexOf('下一轮会再扫一次')).toBeLessThan(message.indexOf('EACCES'));
   });
 
@@ -319,7 +326,11 @@ describe('挡下与扫不动这两条通知的结构', () => {
     for (const message of [skipped, failed]) {
       // 第三段：一个此刻真能做的动作。
       expect(/移出该目录|请确认该目录/u.test(message)).toBe(true);
-      // 术语表：这件东西在界面上叫「产物」。
+      /*
+       * 术语表：这件东西在界面上叫「产物」。**正面断言**——只禁「交付物」一个词的话，
+       * 换成「工件」照样绿（实测过），而术语表要求的是用那一个正式名称。
+       */
+      expect(message).toContain('产物');
       expect(message).not.toContain('交付物');
     }
   });
