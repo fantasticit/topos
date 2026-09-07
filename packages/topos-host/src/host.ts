@@ -4,16 +4,23 @@ import { createPluginPlatform } from './plugin-platform.js';
 import { assistantSessionNames } from './assistants/session-names.js';
 import { stopMcpSetups } from './mcp-setup-driver.js';
 import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
+import { createHostWorkspace } from './workspace-creation.js';
+import { listHostSessions } from './session-list.js';
+import { closeExternalRuntime } from './external-agent-runtime.js';
+import {
+  configureExternalSession,
+  routeExternalInput,
+  withSessionEngine,
+} from './external-agent-session.js';
+import type { ExternalSessionSelection, ProcessSupervisor } from '@topos/plugin-external-agent';
+import { externalQueueOf, refreshExternalQueue } from './external-agent-queue.js';
 import { randomUUID } from 'node:crypto';
 
 import {
-  defaultWorkspaceRoot,
-  listSessionEntries,
   listSessionIds,
   openWorkspaceContext,
   type ModelTransport,
   type ProcessContext,
-  type SessionEntry,
   type WorkspaceContext,
 } from '@topos/core';
 import { createServerJournal, type ServerFrame, type ServerJournal } from '@topos/core/protocol';
@@ -69,7 +76,6 @@ import {
 } from './archived-sessions.js';
 import { createSessionTable, USER_STOP_REASON } from './session-table.js';
 import { attachFrames, userTurnFrame } from './session-frames.js';
-import { byRecency, restoredSessionsOf, withCreatedAt } from './session-order.js';
 import {
   DEFAULT_MAX_CONCURRENT_RUNS,
   DEFAULT_MAX_SUBPROCESSES,
@@ -81,8 +87,7 @@ import {
   type QueuedInput,
   type SessionPhase,
 } from './types.js';
-import { isDerivedSessionId, titledSessions } from './session-logs.js';
-import { ensureSandboxRoot, restoreSandboxRoot } from './sandbox-root.js';
+import { restoreSandboxRoot } from './sandbox-root.js';
 import { createWriteLockMap } from './write-lock.js';
 import { createHostProcessContext } from './host-process.js';
 import {
@@ -121,6 +126,7 @@ export type FrameListener = (envelope: AgentEnvelope) => void;
 export type { RunDriver, RunSubmit } from './types.js';
 
 export class ToposHost {
+  readonly externalSupervisor: ProcessSupervisor | undefined;
   readonly userId: string;
   readonly process: ProcessContext;
   readonly sessions = createSessionTable();
@@ -199,6 +205,7 @@ export class ToposHost {
   private readonly stopPumping: () => void;
 
   constructor(options: HostOptions) {
+    this.externalSupervisor = options.externalSupervisor;
     this.userId = options.userId ?? DEFAULT_USER_ID;
     this.process = createHostProcessContext(options);
     this.security = createHostSecurity(this.process, this.userId);
@@ -240,6 +247,7 @@ export class ToposHost {
   }
 
   dispose(): void {
+    void closeExternalRuntime(this);
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
     stopMcpSetups(this);
@@ -251,6 +259,10 @@ export class ToposHost {
       workspace.dispose();
     }
     this.process.dispose();
+  }
+
+  async closeExternalAgents(): Promise<void> {
+    await closeExternalRuntime(this);
   }
 
   /**
@@ -321,7 +333,9 @@ export class ToposHost {
    * 那一档的说明）。
    */
   emitQueue(sessionId: string): void {
-    const items = this.sessions.queueOf(sessionId).map(({ id, text, at }) => ({ id, text, at }));
+    const items = (externalQueueOf(this, sessionId) ?? this.sessions.queueOf(sessionId)).map(
+      ({ id, text, at }) => ({ id, text, at }),
+    );
     this.deliverScoped(sessionId, { type: 'queue', sessionId, items });
   }
 
@@ -399,6 +413,9 @@ export class ToposHost {
        * 不会错，换来的是这一份的构造只有一个落点。
        */
       this.emitQueue(sessionId);
+      void refreshExternalQueue(this, sessionId).catch((error: unknown) =>
+        this.emitStatus(sessionId, 'idle', String(error)),
+      );
     }
   }
 
@@ -542,51 +559,7 @@ export class ToposHost {
    * 成员走 `member.*`，那才是它们该出现的地方；结论还带着 `locator` 进资料库。
    */
   async listSessions(workspaceId?: string): Promise<readonly HostSession[]> {
-    const all = this.sessions.list().filter((one) => !isDerivedSessionId(one.sessionId));
-    const target = workspaceId ?? this.selectedWorkspaceId;
-    if (target === null || target === undefined) {
-      return byRecency(all);
-    }
-    /*
-     * **内存里那一批也要按工作区收口。**
-     *
-     * 此前只有盘上恢复的那半边按 `target` 取，`live` 原样并进结果——于是同一条正开着的
-     * 会话出现在**每一个**工作区的任务列表里。实测形态：切到一个空工作区，侧栏「任务 (1)」
-     * 摆着一条，点进去是上一个工作区的对话正文。
-     *
-     * 界面那一侧本来是对的（换工作区会清 `currentSessionId`、那次 `session.list` 也带了
-     * scope），所以这个 bug 只可能从这里出来。
-     *
-     * **不点名工作区时仍报全部**（上面那个早返回）：那不是遗漏，是 `host-commands.ts`
-     * 开场那次刻意不带 scope——工作区列表读失败、或这台机器还没建过工作区却已经有会话
-     * 在跑时，让它们因为一个空列表从界面上消失，用户看到的是「任务不见了」。
-     */
-    const live = all.filter((one) => one.workspaceId === target);
-    const known = new Set(live.map((session) => session.sessionId));
-    let workspace;
-    let historical: readonly SessionEntry[] = [];
-    try {
-      workspace = await this.workspaceOf(target);
-      historical = await listSessionEntries(workspace);
-    } catch {
-      // 工作区打不开（被删了、还没建）时只报内存那一份：一次列表失败
-      // 不该让整个客户端起不来。
-      return byRecency(live);
-    }
-    const restored = await restoredSessionsOf({
-      historical,
-      workspaceId: target,
-      known,
-      isArchived: async (sessionId) => isSessionArchived(workspace, sessionId),
-    });
-    /*
-     * **内存里那一批的时刻也以盘上为准。** 被接管回来的历史会话（`adoptIfOnDisk`）
-     * 在内存表里记的是接管那一刻——照它排的话，用户点开一条去年的对话，它会当场
-     * 跳到今天新建的任务前面。
-     */
-    const diskAt = new Map(historical.map((entry) => [entry.sessionId, entry.createdAt]));
-    const dated = live.map((one) => withCreatedAt(one, diskAt.get(one.sessionId)));
-    return await titledSessions(this, target, byRecency([...dated, ...restored]));
+    return listHostSessions(this, workspaceId);
   }
 
   readonly listAllSessions = async () => listVisibleSessions(this);
@@ -645,16 +618,7 @@ export class ToposHost {
     name?: string,
     root?: string,
   ): Promise<{ id: string; name: string }> {
-    const target = root ?? defaultWorkspaceRoot(this.process.homedir, workspaceId);
-    const workspace = await openWorkspaceContext(this.process, {
-      userId: this.userId,
-      workspaceId,
-      ...(name === undefined ? {} : { name }),
-      createIfMissing: true,
-      root: target,
-      promptDirs: workspacePromptDirs(this, workspaceId),
-    });
-    await ensureSandboxRoot(workspace);
+    const workspace = await createHostWorkspace(this, workspaceId, name, root);
     this.workspaces.set(workspaceId, workspace);
     return rememberVisibleWorkspace(this, workspace, name ?? workspace.manifest.name);
   }
@@ -671,6 +635,7 @@ export class ToposHost {
   async createSession(
     sessionId: string | undefined,
     workspaceId: string | undefined,
+    engine?: ExternalSessionSelection,
   ): Promise<HostSession> {
     const workspace = workspaceId ?? this.selectedWorkspaceId;
     if (workspace === null || workspace === undefined) {
@@ -682,7 +647,15 @@ export class ToposHost {
      * **记下这一刻**：一条刚建、还没说过话的会话在盘上一个字节都没有，
      * 它的时刻只可能来自这里。没有它，新建的任务在列表里排到哪儿全看运气。
      */
-    const session = this.sessions.create(id, workspace, Date.now());
+    const created = this.sessions.create(id, workspace, Date.now());
+    try {
+      await configureExternalSession(this, created, engine);
+    } catch (error) {
+      this.sessions.remove(id);
+      await this.heldLocks.release(id);
+      throw error;
+    }
+    const session = await withSessionEngine(this, created);
     /*
      * **先说"多了一条"，再说它的相位。**
      *
@@ -942,8 +915,11 @@ export class ToposHost {
     fromQueue: boolean,
   ): Promise<HostSession> {
     // 先解析一次：档案不存在时**在派活之前**就报错，而不是让 run 起来再炸。
-    await this.requireModel(input.modelProfileId);
     await this.adoptIfOnDisk(sessionId);
+    if (await routeExternalInput(this, sessionId, input)) {
+      return this.sessions.require(sessionId);
+    }
+    await this.requireModel(input.modelProfileId);
     const session = this.sessions.require(sessionId);
     const reservation = await reserveAuditedRun(this, sessionId, input, session.phase, fromQueue);
     if (reservation === undefined) {

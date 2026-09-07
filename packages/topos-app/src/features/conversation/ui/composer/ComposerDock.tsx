@@ -41,6 +41,7 @@ import styles from '@/shared/ui/layout.module.css';
 import { ComposerThinking } from './ComposerThinking.js';
 
 export interface ComposerDockProps {
+  readonly beforeComposer?: import('react').ReactNode;
   readonly thinking: { value: string | undefined; onChange: (value: string | undefined) => void };
   readonly state: ComposerState;
   readonly dispatch: (action: ComposerAction) => void;
@@ -124,6 +125,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
       data-composer-dock={placement === 'launchpad' ? 'center' : 'bottom'}
     >
       <SubmitError {...(props.submitError ?? { message: props.lastError })} />
+      {props.beforeComposer}
       {/*
        * **排在输入框正上方**：它答的是"我刚说的那几句在哪儿"，与输入框是同一件事
        * 的两半。空队列时 `ComposerQueue` 自己返回 null，这里不必再判一次。

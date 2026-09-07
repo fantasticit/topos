@@ -35,6 +35,7 @@ import { subagentPromptDir } from '@topos/plugin-subagent';
 import { teamPromptDir } from '@topos/plugin-team';
 import { wikiPromptDir } from '@topos/plugin-wiki';
 import { workPromptDir } from '@topos/plugin-work';
+import { externalPromptDir } from '@topos/plugin-external-agent';
 import { workflowPromptDir } from '@topos/plugin-workflow/node';
 
 import type { ModelEndpointConfig } from './config.js';
@@ -134,6 +135,7 @@ export interface WorkspaceOptions {
  */
 export const CLI_PLUGIN_PROMPT_DIRS: readonly PromptDirectory[] = [
   workPromptDir(),
+  externalPromptDir(),
   workflowPromptDir(),
   subagentPromptDir(),
   teamPromptDir(),

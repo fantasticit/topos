@@ -6,6 +6,12 @@
  * 原名去搜，编出来的名字连查都没法查。
  */
 const TOOL_LABELS: Readonly<Record<string, string>> = {
+  external_agent_list: '查看外部 Agent',
+  external_agent_dispatch: '委派外部任务',
+  external_agent_send: '追加外部指令',
+  external_agent_inspect: '查看外部进展',
+  external_agent_wait: '等待外部结果',
+  external_agent_cancel: '停止外部任务',
   connector_send: '发送消息',
   ask_user: '向用户提问',
   Read: '读取文件',
@@ -172,6 +178,7 @@ export const PROCESS_KIND_LABELS: Readonly<Record<string, string>> = {
  */
 export const ASSIGNEE_LABELS: Readonly<Record<string, string>> = {
   job: '后台作业',
+  'topos.external-agent': '外部 Agent',
   'topos.subagent': '子代理',
   'topos.team.member': '团队成员',
   // 改造之前落盘的那些项报的是裸值，见上。

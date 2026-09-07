@@ -1,5 +1,5 @@
 /**
- * **十五个能力块的开关：唯一一份真相。**
+ * **十六个能力块的开关：唯一一份真相。**
  *
  * 它们与运行时装进来的内核级插件是两种东西——编译期链接、由组合根装配、缺省全开，
  * 而且拨掉了随时拨得回来。因此
@@ -35,7 +35,7 @@ function resolve(
 }
 
 describe('能力块清单', () => {
-  it('十五块一个不少，且每块都指得出自己是哪个包——界面上要能把它与内核插件分开', () => {
+  it('十六块一个不少，且每块都指得出自己是哪个包——界面上要能把它与内核插件分开', () => {
     expect(CAPABILITY_BLOCKS.map((one) => one.id).sort()).toEqual([
       'app-theme',
       'artifact',
@@ -49,6 +49,7 @@ describe('能力块清单', () => {
       'automation',
       'connectors',
       'context',
+      'external-agent',
       'image-generation',
       'image-understanding',
       'mcp',
@@ -110,7 +111,7 @@ describe('能力块清单', () => {
 });
 
 describe('能力块的开关解析', () => {
-  it('什么都没拨时十五块全开——升级不该让任何一块凭空消失', () => {
+  it('什么都没拨时十六块全开——升级不该让任何一块凭空消失', () => {
     expect([...capabilityEnabledSet({ env: {}, disabled: new Set() })].sort()).toEqual(
       CAPABILITY_BLOCKS.map((one) => one.id).sort(),
     );
@@ -125,7 +126,7 @@ describe('能力块的开关解析', () => {
     const states = resolve(['work']);
 
     expect(stateOf(states, 'work').enabled).toBe(false);
-    for (const id of ['subagent', 'team', 'workflow']) {
+    for (const id of ['subagent', 'team', 'workflow', 'external-agent']) {
       expect(stateOf(states, id).enabled).toBe(false);
       expect(stateOf(states, id).blockedBy).toBe('work');
     }

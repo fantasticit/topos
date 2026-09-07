@@ -240,6 +240,7 @@ describe('Windows 上不弹控制台窗口', () => {
       'topos-connector-feishu/src/process.ts': ['windowsHide'],
       'topos-connector-tencent-meeting/src/process.ts': ['windowsHide'],
       'topos-host/src/reveal.ts': ['documented'],
+      'topos-plugin-external-agent/src/node/supervisor.ts': ['windowsHide'],
       'topos-plugin-skill/src/install.ts': ['windowsHide'],
     });
   });

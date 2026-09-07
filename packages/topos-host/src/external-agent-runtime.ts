@@ -1,0 +1,191 @@
+import { isProcessAlive } from './process-alive.js';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { openSessionContext, type AgentEvent, type SessionContext } from '@topos/core';
+import { createServerJournal, type ServerJournal } from '@topos/core/protocol';
+import {
+  createExternalService,
+  sessionCacheKey,
+  createCodexAdapter,
+  createClaudeAdapter,
+  createDirectSubmitter,
+  checkExternalProfile,
+  readExternalConfig,
+  type ExternalTask,
+  type ProviderEvent,
+} from '@topos/plugin-external-agent';
+import {
+  createNodeProcessSupervisor,
+  createNodeWorkspaceManager,
+} from '@topos/plugin-external-agent/node';
+import type { ToposHost } from './host.js';
+import { setExternalQueue } from './external-agent-queue.js';
+
+const runtimes = new WeakMap<ToposHost, ReturnType<typeof createRuntime>>();
+export function externalRuntimeFor(host: ToposHost) {
+  let runtime = runtimes.get(host);
+  if (runtime === undefined) {
+    runtime = createRuntime(host);
+    runtimes.set(host, runtime);
+  }
+  return runtime;
+}
+export async function closeExternalRuntime(host: ToposHost): Promise<void> {
+  await runtimes.get(host)?.close();
+}
+
+function createRuntime(host: ToposHost) {
+  const supervisor = host.externalSupervisor ?? createNodeProcessSupervisor();
+  const env = Object.fromEntries(
+    Object.entries(host.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  );
+  const sessions = new Map<string, Promise<SessionContext>>();
+  const workJournals = new Map<string, ServerJournal>();
+  const taskJournals = new Map<string, ServerJournal>();
+  const openSession = sessionOpener(host, sessions);
+  const service = createExternalService({
+    context: host.process,
+    userId: host.userId,
+    lifecycleId: host.lifecycleId,
+    pid: host.pid,
+    ownerAlive: isProcessAlive,
+    workspace: createNodeWorkspaceManager({
+      root: path.join(host.process.home, 'external-agent', 'worktrees'),
+      docs: host.process.docs,
+      supervisor,
+      env,
+    }),
+    adapters: {
+      codex: createCodexAdapter(supervisor, env),
+      claude: createClaudeAdapter(supervisor, env),
+    },
+    openSession,
+    emitWork(task) {
+      let journal = workJournals.get(task.ownerSessionId);
+      if (journal === undefined) {
+        journal = createServerJournal({ runId: randomUUID() });
+        workJournals.set(task.ownerSessionId, journal);
+      }
+      const target = journal;
+      return (event) => host.emitFrame(task.ownerSessionId, target.event(event));
+    },
+    notify: (task, event) => emitTask(host, taskJournals, task, event),
+    async audit(task, action, outcome) {
+      await host.security.noteGovernance({
+        type: action.endsWith('authorization.requested')
+          ? 'approval.requested'
+          : auditType(outcome),
+        sessionId: task.ownerSessionId,
+        workspaceId: task.workspaceId,
+        toolName: 'external_agent_dispatch',
+        resourceKind: 'external-agent',
+        actionSummary: action,
+        targetSummary: task.directory.cwd,
+        rawInput: { taskId: task.id, agent: task.profile.name, permission: task.permission },
+        ...(outcome === 'approved' || outcome === 'denied'
+          ? { decision: outcome }
+          : { execution: { status: outcome } }),
+      });
+    },
+  });
+  const profiles = async () => (await readExternalConfig(host.process.docs)).profiles;
+  const ready = service.manager.recover();
+  let closing: Promise<void> | undefined;
+  return {
+    ...service,
+    openSession,
+    ready,
+    submit: createDirectSubmitter(service.manager, profiles),
+    async list() {
+      const config = await readExternalConfig(host.process.docs);
+      return Promise.all(
+        config.profiles.map(async (profile) => ({
+          ...profile,
+          availability: await checkExternalProfile(profile, supervisor, env, host.process.home),
+        })),
+      );
+    },
+    async check(profileId: string) {
+      const profile = (await readExternalConfig(host.process.docs)).profiles.find(
+        (item) => item.id === profileId,
+      );
+      if (profile === undefined) {
+        throw new Error('找不到指定的外部 Agent 档案。');
+      }
+      return checkExternalProfile(profile, supervisor, env, host.process.home);
+    },
+    close(): Promise<void> {
+      closing ??= (async () => {
+        await ready;
+        try {
+          await service.manager.dispose();
+        } finally {
+          await supervisor.dispose();
+        }
+        for (const session of sessions.values()) {
+          (await session).dispose();
+        }
+      })();
+      return closing;
+    },
+  };
+}
+
+function auditType(outcome: string): 'approval.resolved' | 'execution.resolved' {
+  return outcome === 'approved' || outcome === 'denied'
+    ? 'approval.resolved'
+    : 'execution.resolved';
+}
+
+function emitTask(
+  host: ToposHost,
+  journals: Map<string, ServerJournal>,
+  task: ExternalTask,
+  event?: ProviderEvent,
+): void {
+  if (host.sessions.get(task.sessionId)?.workspaceId !== task.workspaceId) {
+    return;
+  }
+  const instructionId = task.current?.id ?? task.id;
+  let journal = journals.get(instructionId);
+  if (journal === undefined) {
+    journal = createServerJournal({ runId: instructionId });
+    journals.set(instructionId, journal);
+  }
+  const emit = (value: AgentEvent) => host.emitFrame(task.sessionId, journal!.event(value));
+  if (event?.kind === 'text') {
+    emit({ type: 'message.delta', channel: 'answer', text: event.text, messageId: instructionId });
+  }
+  if (event?.kind === 'terminal') {
+    emit({ type: 'message.end', channel: 'answer', messageId: instructionId });
+  }
+  if (event !== undefined) {
+    return;
+  }
+  setExternalQueue(
+    host,
+    task.sessionId,
+    task.status === 'awaiting-authorization' ? [] : task.queue,
+  );
+  if (task.status === 'running') {
+    host.emitStatus(task.sessionId, 'running');
+  } else if (task.status === 'queued') {
+    host.emitStatus(task.sessionId, 'queued');
+  } else if (task.status !== 'awaiting-authorization') {
+    host.emitStatus(task.sessionId, 'idle', task.error, task.status === 'cancelled');
+  }
+}
+
+function sessionOpener(host: ToposHost, sessions: Map<string, Promise<SessionContext>>) {
+  const openSession = (workspaceId: string, sessionId: string) => {
+    let session = sessions.get(sessionCacheKey(workspaceId, sessionId));
+    if (session === undefined) {
+      session = host
+        .workspaceOf(workspaceId)
+        .then((workspace) => openSessionContext(workspace, { sessionId }));
+      sessions.set(sessionCacheKey(workspaceId, sessionId), session);
+    }
+    return session;
+  };
+  return openSession;
+}

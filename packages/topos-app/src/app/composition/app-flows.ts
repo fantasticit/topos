@@ -39,6 +39,7 @@ export async function createLiveSession(
   workspaces: readonly { id: string; name: string }[],
   dispatch: (action: AppAction) => void,
   dispatchLive: (action: LiveAction) => void,
+  engine?: { agent: string; project: string },
 ): Promise<string | null> {
   dispatch({ type: 'route', route: 'launchpad' });
   if (bridge === undefined) {
@@ -46,7 +47,7 @@ export async function createLiveSession(
   }
   try {
     const workspace = await ensureWorkspace(bridge, workspaceId, workspaces);
-    const session = await startSession(bridge, workspace.id);
+    const session = await startSession(bridge, workspace.id, engine);
     dispatchLive({ type: 'put-session', session });
     dispatchLive({
       type: 'hydrate',

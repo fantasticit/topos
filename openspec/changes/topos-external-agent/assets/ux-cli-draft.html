@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><title>CLI 队列 UX 初稿</title>
+  <style>
+    body {
+      margin: 40px;
+      background: #141414;
+      color: #eee;
+      font:
+        18px/1.8 Consolas,
+        monospace;
+    }
+    main {
+      max-width: 900px;
+    }
+    h1 {
+      font-size: 22px;
+    }
+    .note {
+      color: #aaa;
+    }
+    .ok {
+      color: #7cbe96;
+    }
+    pre {
+      white-space: pre-wrap;
+      border: 1px solid #555;
+      padding: 28px;
+      border-radius: 12px;
+    }
+  </style>
+  <main>
+    <h1>外部会话 · 执行中追加与停止</h1>
+    <p class="note">UX 初稿，先于 CLI 忙时提交接线。沿用现有终端输入框与回执区域。</p>
+    <pre>会话 external-session · Codex
+&gt; 完成参数校验
+Codex 正在执行…
+
+&gt; 补充对应的测试
+<span class="ok">追加指令已保存，当前轮次结束后执行。</span>
+
+Ctrl+C
+当前执行已停止，未执行的追加指令已取消。
+&gt; 继续原任务并检查已有修改
+复用原会话与工作树，开始后续轮次…</pre>
+    <p class="note">
+      授权期间的追加等待原任务授权；拒绝授权或停止后不执行。忙时使用 /new
+      等会话命令会提示先停止当前轮次。键盘回车提交，Ctrl+C 停止。
+    </p>
+  </main>
+</html>

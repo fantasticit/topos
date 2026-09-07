@@ -29,6 +29,7 @@ export function asSessions(value: unknown): UiSession[] {
       assistantName?: unknown;
       assistantIcon?: unknown;
       summon?: unknown;
+      engine?: { agent?: unknown; project?: unknown };
     };
     if (typeof item.sessionId !== 'string' || typeof item.workspaceId !== 'string') {
       return [];
@@ -42,6 +43,9 @@ export function asSessions(value: unknown): UiSession[] {
         ...(typeof item.assistantIcon === 'string' ? { assistantIcon: item.assistantIcon } : {}),
         sessionId: item.sessionId,
         workspaceId: item.workspaceId,
+        ...(typeof item.engine?.agent === 'string' && typeof item.engine.project === 'string'
+          ? { engine: { agent: item.engine.agent, project: item.engine.project } }
+          : {}),
         phase: typeof item.phase === 'string' ? (item.phase as UiSession['phase']) : 'idle',
         pendingRequests: pendingRequestsOf(item.pendingRequests),
         /*

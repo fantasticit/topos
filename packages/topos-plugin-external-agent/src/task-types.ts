@@ -1,0 +1,93 @@
+import type { BlobRef, DocStore } from '@topos/core';
+import type { WorkStore } from '@topos/plugin-work';
+import type { AgentProfile, ProviderAdapter, ProviderEvent } from './ports.js';
+import type { ExecutionDirectory, WorkspaceManager } from './workspace.js';
+
+export type ExternalTaskStatus =
+  | 'awaiting-authorization'
+  | 'queued'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | 'interrupted';
+export interface TaskInstruction {
+  readonly inputId?: string;
+  readonly id: string;
+  readonly text: string;
+  readonly workId: string;
+  readonly at: number;
+}
+export interface ExternalTask {
+  readonly userId: string;
+  readonly id: string;
+  readonly ownerSessionId: string;
+  readonly sessionId: string;
+  readonly workspaceId: string;
+  readonly profile: AgentProfile;
+  readonly task: string;
+  readonly directory: ExecutionDirectory;
+  readonly permission: 'unrestricted-task';
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  readonly revision: number;
+  readonly cancellationVersion?: number;
+  readonly status: ExternalTaskStatus;
+  readonly queue: readonly TaskInstruction[];
+  readonly current?: TaskInstruction;
+  readonly providerSessionId?: string;
+  readonly error?: string;
+  readonly ownerPid?: number;
+  readonly lifecycleId?: string;
+  readonly result?: BlobRef;
+}
+export interface TaskEvent {
+  readonly kind:
+    'input' | 'submitted' | 'provider' | 'state' | 'authorization' | 'result' | 'merge';
+  readonly storageFormat?: 'json-event';
+  readonly inputId?: string;
+  readonly at: number;
+  readonly instructionId?: string;
+  readonly text?: string;
+  readonly data?: unknown;
+  readonly blob?: BlobRef;
+}
+export interface TaskJournal {
+  snapshot(taskId: string): Promise<ExternalTask | undefined>;
+  append(task: ExternalTask, event: TaskEvent): Promise<void>;
+  read(task: ExternalTask, after?: number): Promise<readonly { seq: number; event: TaskEvent }[]>;
+  result(text: string): Promise<BlobRef>;
+  text(ref: BlobRef): Promise<string>;
+}
+export interface TaskAuthorization {
+  readonly task: ExternalTask;
+  readonly fingerprint: string;
+  readonly instruction?: string;
+}
+export type AuthorizeTask = (request: TaskAuthorization) => Promise<boolean>;
+export interface ExternalManagerOptions {
+  readonly userId: string;
+  readonly docs: DocStore;
+  readonly journal: TaskJournal;
+  readonly workspace: WorkspaceManager;
+  readonly adapters: Readonly<Record<AgentProfile['provider'], ProviderAdapter>>;
+  readonly lifecycleId: string;
+  readonly pid: number;
+  readonly ownerAlive: (pid: number) => boolean;
+  readonly work: (task: ExternalTask) => Promise<WorkStore>;
+  readonly notify: (task: ExternalTask, event?: ProviderEvent) => void;
+  readonly audit: (
+    task: ExternalTask,
+    action: string,
+    outcome: 'approved' | 'denied' | 'succeeded' | 'failed',
+  ) => Promise<void>;
+}
+export interface DispatchExternalTask {
+  readonly inputId?: string;
+  readonly ownerSessionId: string;
+  readonly sessionId: string;
+  readonly workspaceId: string;
+  readonly profile: AgentProfile;
+  readonly project: string;
+  readonly text: string;
+}

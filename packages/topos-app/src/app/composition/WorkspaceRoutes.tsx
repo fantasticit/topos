@@ -1,6 +1,7 @@
 import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { AssistantWorkbar } from './AssistantWorkbar.js';
+import type { ExternalAgentPort } from '@/features/external-agent/index.js';
 import { ConnectorsPane } from '@/app/composition/AppPanes.js';
 import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
@@ -30,6 +31,7 @@ interface WorkspaceRoutesProps {
   onCompose: (text: string) => void;
   onAddFilesToTask?:
     ((rows: readonly LibraryRow[], signal: AbortSignal) => Promise<void>) | undefined;
+  externalAgents?: ExternalAgentPort | undefined;
   library: readonly LibraryRow[];
   onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
   actions?: HostActions | undefined;
@@ -81,6 +83,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
       state.route === 'expert-skills' ||
       state.route === 'workflows' ? (
         <ConnectorsPane
+          externalAgents={props.externalAgents}
           key={state.route === 'connectors' ? 'plugins' : 'experts'}
           page={state.route === 'connectors' ? 'plugins' : 'experts'}
           skills={props.skills}

@@ -1,0 +1,193 @@
+import { workspacePrefix, scopeKey } from './scope.js';
+import type { ProviderEvent, ProviderResult } from './ports.js';
+import type { ExternalManagerOptions, ExternalTask, TaskInstruction } from './task-types.js';
+import type { TaskRepository } from './task-repository.js';
+import { settleInstruction } from './task-work.js';
+import { errorText } from './providers/shared.js';
+
+export interface TaskExecutionContext {
+  readonly options: ExternalManagerOptions;
+  readonly repository: TaskRepository;
+  authorized(task: ExternalTask): boolean;
+  next(task: ExternalTask): Promise<void>;
+}
+
+export async function executeInstruction(
+  context: TaskExecutionContext,
+  taskId: string,
+  instructionId: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const { options, repository } = context;
+  const task = await repository.get(taskId);
+  const instruction = task.queue.find((entry) => entry.id === instructionId);
+  if (instruction === undefined) {
+    return;
+  }
+  const work = await options.work(task);
+  if (!context.authorized(task) || signal.aborted) {
+    await settleInstruction(work, instruction, 'cancelled');
+    await repository.patch(taskId, { status: 'interrupted', queue: [] });
+    return;
+  }
+  const claimed = await claimInstruction(context, task, instruction, signal);
+  if (claimed === undefined) {
+    await settleInstruction(work, instruction, 'cancelled');
+    return;
+  }
+  let current = claimed;
+  const output: string[] = [];
+  let outputLength = 0;
+  const emit = async (event: ProviderEvent) => {
+    await options.journal.append(current, {
+      kind: 'provider',
+      at: Date.now(),
+      instructionId,
+      data: event,
+    });
+    if (event.kind === 'session') {
+      current = await repository.patch(taskId, { providerSessionId: event.sessionId });
+    }
+    if (event.kind === 'text' && outputLength < 1024 * 1024) {
+      output.push(event.text);
+      outputLength += event.text.length;
+    }
+    options.notify(current, event);
+  };
+  let result: ProviderResult;
+  try {
+    result = await options.workspace.exclusive(current.directory, signal, async () => {
+      if (signal.aborted) {
+        return { status: 'cancelled' };
+      }
+      await options.workspace.materialize(current.directory);
+      // 在任何 CLI 输入写入之前记下完整文本。
+      await options.journal.append(current, {
+        kind: 'input',
+        at: Date.now(),
+        instructionId,
+        text: instruction.text,
+      });
+      await options.audit(current, 'external-agent.start', 'succeeded');
+      return options.adapters[current.profile.provider].run({
+        profile: current.profile,
+        cwd: current.directory.cwd,
+        prompt: instruction.text,
+        ...(current.providerSessionId === undefined
+          ? {}
+          : { sessionId: current.providerSessionId }),
+        signal,
+        emit,
+      });
+    });
+  } catch (error) {
+    result = { status: signal.aborted ? 'cancelled' : 'failed', error: errorText(error) };
+  }
+  if (signal.aborted) {
+    result = { ...result, status: 'cancelled' };
+  }
+  const text =
+    output.join('') + (outputLength >= 1024 * 1024 ? '\n输出过长，完整内容见任务日志。' : '');
+  await finish(context, current, instruction, result, text);
+}
+
+async function finish(
+  context: TaskExecutionContext,
+  task: ExternalTask,
+  instruction: TaskInstruction,
+  result: ProviderResult,
+  text: string,
+): Promise<void> {
+  const { options, repository } = context;
+  const blob = await options.journal.result(text);
+  await options.journal.append(task, {
+    kind: 'result',
+    at: Date.now(),
+    instructionId: instruction.id,
+    data: result,
+    blob,
+  });
+  const inbox = {
+    taskId: task.id,
+    userId: task.userId,
+    workspaceId: task.workspaceId,
+    instructionId: instruction.id,
+    sessionId: task.sessionId,
+    status: result.status,
+    result: blob,
+    text: `外部任务 ${task.profile.name}（${task.id}）执行结果：\n状态：${result.status}\n${result.error === undefined ? '' : `错误：${result.error}\n`}${text}`,
+  };
+  await options.docs.write(
+    `${workspacePrefix(task)}/inbox/${scopeKey(task.ownerSessionId)}/${instruction.id}.json`,
+    JSON.stringify(inbox),
+  );
+  await settleInstruction(await options.work(task), instruction, result.status, blob.locator);
+  const current = await repository.mutate(task.id, async (latest) => {
+    const rest = { ...latest };
+    delete rest.current;
+    delete rest.error;
+    return repository.save(
+      {
+        ...rest,
+        result: blob,
+        status: settledTaskStatus(latest, result),
+        ...(result.error === undefined ? {} : { error: result.error }),
+        ...(result.sessionId === undefined ? {} : { providerSessionId: result.sessionId }),
+        updatedAt: Date.now(),
+        revision: latest.revision + 1,
+      },
+      { kind: 'state', at: Date.now(), data: { status: result.status } },
+    );
+  });
+  await options.audit(
+    current,
+    'external-agent.settle',
+    result.status === 'completed' ? 'succeeded' : 'failed',
+  );
+  await context.next(current);
+}
+
+function settledTaskStatus(task: ExternalTask, result: ProviderResult): ExternalTask['status'] {
+  if (task.status === 'interrupted') {
+    return 'interrupted';
+  }
+  if (task.queue.length > 0 && result.status !== 'cancelled') {
+    return 'queued';
+  }
+  return result.status;
+}
+
+async function claimInstruction(
+  context: TaskExecutionContext,
+  task: ExternalTask,
+  instruction: TaskInstruction,
+  signal: AbortSignal,
+) {
+  const { options, repository } = context;
+  let claimed = false;
+  const current = await repository.mutate(task.id, async (latest) => {
+    if (
+      !context.authorized(latest) ||
+      signal.aborted ||
+      latest.status === 'cancelled' ||
+      !latest.queue.some((item) => item.id === instruction.id)
+    ) {
+      return latest;
+    }
+    claimed = true;
+    return repository.save(
+      {
+        ...latest,
+        status: 'running',
+        current: instruction,
+        queue: latest.queue.filter((entry) => entry.id !== instruction.id),
+        ownerPid: options.pid,
+        lifecycleId: options.lifecycleId,
+        revision: latest.revision + 1,
+        updatedAt: Date.now(),
+      },
+      { kind: 'state', at: Date.now(), data: { status: 'running', instructionId: instruction.id } },
+    );
+  });
+  return claimed ? current : undefined;
+}

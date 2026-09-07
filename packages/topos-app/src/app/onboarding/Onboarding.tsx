@@ -33,6 +33,7 @@ import styles from './onboarding.module.css';
  * 下次开机又是一整屏引导挡在前面，唯一出口还是「跳过」——永远如此。
  */
 export function Onboarding(props: {
+  onExternalAgent?: (() => void) | undefined;
   displayName?: string | undefined;
   nameSkipped?: boolean | undefined;
   workspaces: readonly ListedWorkspace[];
@@ -78,6 +79,9 @@ export function Onboarding(props: {
             currentModelId={props.currentModelId}
           />
         </div>
+        {step === 'model' && props.onExternalAgent ? (
+          <Button onClick={props.onExternalAgent}>使用外部 Agent</Button>
+        ) : null}
         {skippableOf(step) ? (
           <Button
             type="text"

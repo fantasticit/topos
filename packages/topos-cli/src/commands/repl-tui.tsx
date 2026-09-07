@@ -51,6 +51,7 @@ export interface ReplShellFacts {
 }
 
 export interface ReplUiOptions {
+  readonly onBusySubmit?: (prompt: string) => Promise<void>;
   readonly productName: string;
   readonly version: string;
   readonly ascii: boolean;
@@ -126,6 +127,13 @@ export function mountReplUi(options: ReplUiOptions): ReplUi {
     armed = relaxInterrupt(armed);
     const resolve = pending;
     pending = undefined;
+    if (resolve === undefined && running && options.onBusySubmit !== undefined) {
+      void options.onBusySubmit(text).then(
+        () => push({ kind: 'receipt', level: 'info', text: `追加指令已保存：${text}` }),
+        (error: unknown) => push({ kind: 'receipt', level: 'error', text: String(error) }),
+      );
+      return;
+    }
     notice =
       resolve === undefined
         ? // 没有人在等（上一轮还在跑）就说清楚，而不是排队：排队意味着这句话

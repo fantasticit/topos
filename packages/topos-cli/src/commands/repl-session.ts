@@ -55,6 +55,7 @@ import {
 } from './runtime.js';
 import { serveRun } from './serve.js';
 import { SELECTION_DOC_KEY } from './ws.js';
+import { closeCliExternalRuntime } from './external-runtime.js';
 
 export interface ReplSessionDeps extends ReplSessionOptions {
   /** 覆盖端点传输层。**测试注入的就是它**。 */
@@ -391,7 +392,7 @@ export async function openReplSession(
     dispose(): void {
       session.dispose();
       workspace.dispose();
-      runtime.dispose();
+      void closeCliExternalRuntime(runtime).finally(() => runtime.dispose());
     },
   };
 }

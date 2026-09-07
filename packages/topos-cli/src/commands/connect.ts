@@ -18,6 +18,7 @@ import {
   openProcess,
 } from './runtime.js';
 import { serveRun } from './serve.js';
+import { closeCliExternalRuntime } from './external-runtime.js';
 import { assertModelSettings, loadSettings, resolveHome, type BootstrapDeps } from './settings.js';
 
 export interface InProcessConnectorDeps {
@@ -119,7 +120,8 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
         ...(deps.now === undefined ? {} : { now: deps.now }),
         ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),
       }),
-    }).finally(() => {
+    }).finally(async () => {
+      await closeCliExternalRuntime(runtime);
       runtime.dispose();
     });
 

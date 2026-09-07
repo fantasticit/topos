@@ -14,6 +14,7 @@ import {
   type RejectedSlashCommand,
 } from '@/features/capabilities/model/index.js';
 import { McpCenter } from '@/features/mcp/index.js';
+import { ExternalAgentCenter, type ExternalAgentPort } from '@/features/external-agent/index.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
 import type { DormantSkillsPort, SummonPort } from '@/features/skill-catalog/application/index.js';
 import {
@@ -126,6 +127,7 @@ export function ConnectorsPane(props: {
   onUseSkill?: ((skill: string) => void) | undefined;
   /** 用户级 MCP 服务。外部能力与技能、插件在同一管理入口并列呈现。 */
   mcp?: McpPort | undefined;
+  externalAgents?: ExternalAgentPort | undefined;
   connectors?: ConnectorPort | undefined;
   onConnectorDraft?: ((text: string, workspaceId: string) => void) | undefined;
   /**
@@ -347,6 +349,9 @@ export function ConnectorsPane(props: {
                           ? {}
                           : { onSetModel: props.onSetCapabilityModel })}
                       />
+                      {props.externalAgents ? (
+                        <ExternalAgentCenter port={props.externalAgents} />
+                      ) : null}
                     </>
                   ),
                 },

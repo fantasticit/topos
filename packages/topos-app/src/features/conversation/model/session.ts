@@ -6,6 +6,7 @@ import type { SummonRef } from '@topos/core/protocol';
 export interface UiSession {
   readonly assistantName?: string;
   readonly assistantIcon?: string;
+  readonly engine?: { readonly agent: string; readonly project: string };
   readonly sessionId: string;
   readonly workspaceId: string;
   readonly phase: SessionPhase;

@@ -140,6 +140,7 @@ const FEATURE_DEPENDENCIES: Readonly<Record<string, readonly string[]>> = {
   connectors: ['mcp'],
   automation: ['connectors', 'skill-catalog', 'models'],
   capabilities: ['models'],
+  'external-agent': ['conversation', 'preferences'],
   conversation: ['preferences', 'workspaces', 'skill-catalog', 'models', 'library', 'diagnostics'],
   // 命令面板把已有的东西汇到一个输入框里：任务来自 conversation，键位来自 preferences。
   'command-palette': ['conversation', 'preferences'],

@@ -196,6 +196,35 @@ describe('铺出来的包树', () => {
     await rm(staged, { recursive: true, force: true });
   }, 120_000);
 
+  it('铺包后的外部 Agent 监督器能加载原生依赖并运行受管进程', async () => {
+    const entry = pathToFileURL(
+      path.join(staged, 'node_modules/@topos/plugin-external-agent/dist/node/index.js'),
+    ).href;
+    const script = `
+      const { createNodeProcessSupervisor } = await import(${JSON.stringify(entry)});
+      const supervisor = createNodeProcessSupervisor();
+      try {
+        const child = await supervisor.launch({ command: process.execPath,
+          args: ['-e', 'process.stdout.write("PACKAGED_EXTERNAL_AGENT")'],
+          cwd: process.cwd(), env: process.env, stdout: bytes => process.stdout.write(bytes),
+          stderr: bytes => process.stderr.write(bytes) });
+        child.end();
+        const exit = await child.exited;
+        if (exit.code !== 0) throw new Error(JSON.stringify(exit));
+      } finally { await supervisor.dispose(); }
+    `;
+    const result = await promisify(execFile)(
+      process.execPath,
+      ['--input-type=module', '-e', script],
+      {
+        cwd: staged,
+        windowsHide: true,
+        timeout: 15000,
+      },
+    );
+    expect(result.stdout).toBe('PACKAGED_EXTERNAL_AGENT');
+  });
+
   /**
    * **宿主自己的人格节也要进包。**
    *

@@ -1,10 +1,13 @@
 import type { SandboxOption } from './types.js';
 import type { UnattendedPreapproval } from '@topos/core';
 import { assistantSubmitOptions } from './assistants/run-policy.js';
+import { externalScopeFor } from './external-agent-scope.js';
 import { snapshotInput } from './thinking-snapshot.js';
 import type { ToposHost } from './host.js';
 import type { QueuedInput, HostSession } from './types.js';
 import { readSessionLog } from './session-logs.js';
+import { randomUUID } from 'node:crypto';
+import { readExternalBinding } from '@topos/plugin-external-agent';
 const submissions = new WeakMap<object, Map<string, Promise<unknown>>>();
 /**
  * 同进程合并表保留多少条。
@@ -66,6 +69,11 @@ export async function submitUserInput(
   thinkingValue?: string,
 ): Promise<HostSession> {
   const submit = async () => {
+    if (
+      await readExternalBinding(host.process.docs, sessionId, externalScopeFor(host, sessionId))
+    ) {
+      return dispatch({ ...input, id: input.inputId ?? randomUUID(), at: Date.now() });
+    }
     const { profile } = await host.requireModel(input.modelProfileId);
     return dispatch(snapshotInput(profile, input, thinkingValue));
   };

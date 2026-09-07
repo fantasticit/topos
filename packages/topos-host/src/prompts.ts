@@ -8,6 +8,7 @@ import { contextPromptDir } from '@topos/plugin-context';
 import { memoryPromptDir } from '@topos/plugin-memory';
 import { skillPromptDir } from '@topos/plugin-skill';
 import { subagentPromptDir } from '@topos/plugin-subagent';
+import { externalPromptDir } from '@topos/plugin-external-agent';
 import { teamPromptDir } from '@topos/plugin-team';
 import { wikiPromptDir } from '@topos/plugin-wiki';
 import { workPromptDir } from '@topos/plugin-work';
@@ -64,6 +65,7 @@ export const HOST_PROMPT_DIRS = [
   workPromptDir(),
   workflowPromptDir(),
   subagentPromptDir(),
+  externalPromptDir(),
   teamPromptDir(),
   memoryPromptDir(),
   contextPromptDir(),

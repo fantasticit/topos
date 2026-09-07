@@ -1,0 +1,76 @@
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type {
+  ExternalAgentPort,
+  ExternalProfile,
+  Availability,
+  ExternalBinding,
+  ExternalTaskView,
+  ExternalLog,
+  ExternalDiff,
+} from '../model/types.js';
+
+export function createExternalAgentPort(
+  bridge: HostBridge | undefined,
+  workspaceId?: string,
+): ExternalAgentPort | undefined {
+  if (bridge === undefined) {
+    return undefined;
+  }
+  const call = bridge.call.bind(bridge);
+  const scope = workspaceId === undefined || workspaceId === '' ? {} : { workspaceId };
+  return {
+    async list() {
+      const result = (await call('external-agent.list')) as { profiles?: unknown };
+      if (!Array.isArray(result?.profiles)) {
+        throw new Error('外部 Agent 配置响应无效，请检查后台服务版本后重试。');
+      }
+      return result.profiles as ExternalProfile[];
+    },
+    async upsert(profile) {
+      await call('external-agent.upsert', { profile });
+    },
+    async remove(id) {
+      await call('external-agent.remove', { id });
+    },
+    async check(id) {
+      return (await call('external-agent.check', { id })) as Availability;
+    },
+    async binding(sessionId) {
+      return (await call('external-agent.binding', {
+        ...scope,
+        sessionId,
+      })) as ExternalBinding | null;
+    },
+    async tasks(sessionId) {
+      return (await call('external-agent.tasks', { ...scope, sessionId })) as ExternalTaskView[];
+    },
+    async logs(sessionId, taskId, after = 0) {
+      return (await call('external-agent.logs', {
+        ...scope,
+        sessionId,
+        taskId,
+        after,
+      })) as ExternalLog[];
+    },
+    async diff(sessionId, taskId, targetBranch) {
+      return (await call('external-agent.diff', {
+        ...scope,
+        sessionId,
+        taskId,
+        ...(targetBranch === undefined ? {} : { targetBranch }),
+      })) as ExternalDiff;
+    },
+    async merge(sessionId, taskId, fingerprint, targetBranch) {
+      return (await call('external-agent.merge', {
+        ...scope,
+        sessionId,
+        taskId,
+        fingerprint,
+        ...(targetBranch === undefined ? {} : { targetBranch }),
+      })) as { conflict: boolean };
+    },
+    async cancel(sessionId, taskId) {
+      await call('external-agent.cancel', { ...scope, sessionId, taskId });
+    },
+  };
+}

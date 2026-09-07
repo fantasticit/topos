@@ -5,6 +5,9 @@ import { AppComposerDock } from './AppComposerDock.js';
 import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
 import { activePluginSurfaces } from '@/app/routing/plugin-surfaces.js';
 import { composeSkillTask, composeTask } from '@/app/composition/compose-task.js';
+import { useWorkspaceSelection } from './use-workspace-selection.js';
+import { useWorkspaceAppearance } from './use-workspace-appearance.js';
+import { useExternalWorkflow } from './use-external-workflow.js';
 import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
 import { transcriptOf, workTreeOf } from '@/app/composition/conversation-selection.js';
@@ -77,9 +80,6 @@ import { useWorkspaceFiles } from '@/features/workspaces/application/index.js';
 import { canControlDesktopSystem } from '@/platform/desktop/desktop-system.js';
 import { reportTo } from '@/shared/lib/report-error.js';
 import { useStartupCurtain } from '@/shared/lib/use-delayed-flag.js';
-import { applyAppearance } from '@/shared/theme/appearance.js';
-import { NATIVE_SKIN, skinColorsForScheme, surfaceFromSkin } from '@/shared/theme/skin.js';
-import { surfaceOf } from '@/shared/theme/theme.js';
 
 /**
  * 等多久才画那张启动过渡页。
@@ -193,20 +193,7 @@ export function AppWorkspace(props: AppProps) {
     dispatch,
     appearanceFailed,
   );
-  useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.scheme = state.scheme;
-    applyAppearance(
-      root,
-      { font: state.font, typeSize: state.typeSize, skin: state.skin },
-      state.scheme,
-    );
-  }, [state.scheme, state.font, state.typeSize, state.skin]);
-  const wallpaper = state.skin.origin === 'user' && Boolean(state.skin.hero);
-  const surface =
-    state.skin.origin === 'native' && state.skin.id === NATIVE_SKIN.id
-      ? surfaceOf(state.scheme)
-      : surfaceFromSkin(skinColorsForScheme(state.skin, state.scheme), state.scheme);
+  const { wallpaper, surface } = useWorkspaceAppearance(state);
   const sessions = titledSessions(
     live.connected ? live.sessions : state.sessions,
     live.transcripts,
@@ -259,12 +246,7 @@ export function AppWorkspace(props: AppProps) {
    *
    * **只在 reducer 还没有值时补**：用户点过之后以他点的为准，开场默认不许盖回去。
    */
-  useEffect(() => {
-    if (state.workspaceId !== '' || live.openedWorkspaceId === null) {
-      return;
-    }
-    dispatch({ type: 'workspace', workspaceId: live.openedWorkspaceId });
-  }, [state.workspaceId, live.openedWorkspaceId]);
+  useWorkspaceSelection(state.workspaceId, live.openedWorkspaceId, dispatch);
   /*
    * 专家与专家团。**一份，五处用**（目录页 / `/` / `+` / 芯片 / 看板）——各处自己
    * 再取一次的后果是「芯片说带着甲、`/` 里标着当前是乙」，而两处都不会报错。
@@ -407,7 +389,7 @@ export function AppWorkspace(props: AppProps) {
     handleSelectModel,
     handleCreateWorkspace,
     handleSelectWorkspace,
-    handleNew,
+    handleNew: handleNativeNew,
     workspaceManagement,
     handleSend,
     handleStop,
@@ -424,6 +406,17 @@ export function AppWorkspace(props: AppProps) {
     dispatchLive,
     onSend: props.onSend,
     onRetrieve: props.onRetrieve,
+  });
+  const { start: handleNew, ...external } = useExternalWorkflow({
+    bridge,
+    state,
+    workspaces,
+    dispatch,
+    dispatchLive,
+    capabilities: live.capabilities,
+    current,
+    sessions,
+    onNativeNew: handleNativeNew,
   });
   const navigation = useWorkspaceNavigation({
     library: library,
@@ -452,6 +445,8 @@ export function AppWorkspace(props: AppProps) {
         <NativeWindowControls />
         {starting ? <StartupCurtain /> : null}
         <AppOnboarding
+          externalEntry={external.externalEntry}
+          onExternalAgent={external.chooseExternal}
           bridge={bridge}
           connected={live.connected}
           bootstrapped={live.bootstrapped}
@@ -498,6 +493,7 @@ export function AppWorkspace(props: AppProps) {
           }
           overlays={
             <>
+              {external.dialog}
               {state.overlay === 'settings' ? (
                 <AppSettings
                   {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
@@ -572,6 +568,8 @@ export function AppWorkspace(props: AppProps) {
             }
             composer={
               <AppComposerDock
+                externalBinding={external.binding}
+                externalTasks={external.taskCards}
                 state={{
                   workspaceId: state.workspaceId,
                   currentSessionId: state.currentSessionId,
@@ -622,7 +620,8 @@ export function AppWorkspace(props: AppProps) {
             error={composerPlacement === 'hidden' ? <SubmitError message={live.lastError} /> : null}
             management={
               <WorkspaceRoutes
-                onAddFilesToTask={libraryTaskHandler(bridge, workspaceId, dispatch, liveDispatch)}
+                  onAddFilesToTask={libraryTaskHandler(bridge, workspaceId, dispatch, liveDispatch)}
+                  externalAgents={external.port}
                 library={library}
                 onRetrieve={handleRetrieve}
                 actions={actions}
