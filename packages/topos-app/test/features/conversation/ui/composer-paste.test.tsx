@@ -7,7 +7,7 @@
  * 用真 `paste` 事件驱动：ProseMirror 的 `handlePaste` 只认真实事件，
  * 直接调组件内部函数测不出"事件到底有没有接上"。
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { maxInlineUploadBytes } from '@topos/core/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -163,3 +163,10 @@ async function settle(): Promise<void> {
     setTimeout(resolve, 30);
   });
 }
+
+it('工具栏上传入口直接打开文件选择器', () => {
+  const { view } = renderComposer({ withUpload: true });
+  const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+  fireEvent.click(view.getByRole('button', { name: '上传附件' }));
+  expect(click).toHaveBeenCalledTimes(1);
+});

@@ -730,6 +730,14 @@ export function AppComposer(props: {
                   }}
                   onOpenChange={setPlusOpen}
                 />
+                {props.onUpload === undefined ? null : (
+                  <ComposerAttach
+                    upload={props.onUpload}
+                    uploadPath={props.onUploadPath}
+                    onRefused={setAttachRefusal}
+                    onAttached={placeMention}
+                  />
+                )}
                 {/*
                  * **紧挨着「+」**：那个按钮是"去召唤"，这枚芯片是"现在带着谁"，
                  * 一件事的两半。此前它自成一行夹在工具条与页脚之间，用户要在两处
