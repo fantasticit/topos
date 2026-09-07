@@ -220,7 +220,11 @@ describe('MCP 连接测试与启用', () => {
       });
       expect(runtimeProbe.open).toHaveBeenCalledWith(
         { version: 1, servers: [expect.objectContaining({ id: 'local', enabled: true })] },
-        { workspaceRoot: workspace.scope.root, environment: {} },
+        {
+          workspaceRoot: workspace.scope.root,
+          environment: {},
+          clientFactory: expect.any(Function),
+        },
       );
       expect(close).toHaveBeenCalledOnce();
       expect((await readMcpConfig(host.process.docs)).servers[0]?.enabled).toBe(false);

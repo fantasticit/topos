@@ -1,5 +1,6 @@
 import { WikiRoute } from '@/features/wiki/index.js';
 import type { WikiService } from '@/features/wiki/model/index.js';
+import { AssistantCenter } from '@/features/connectors/index.js';
 import { ConnectorsPane } from '@/app/composition/AppPanes.js';
 import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
@@ -124,6 +125,18 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           onStart={() => {
             props.onNew();
             dispatch({ type: 'route', route: 'launchpad' });
+          }}
+        />
+      ) : null}
+      {state.route === 'assistants' && props.connectors !== undefined ? (
+        <AssistantCenter
+          port={props.connectors}
+          models={props.models.filter((one) => one.available !== false && one.purpose === 'chat')}
+          onOpen={(assistant) => {
+            props.onSelectWorkspace(assistant.workspaceId);
+            dispatch({ type: 'workspace', workspaceId: assistant.workspaceId });
+            dispatch({ type: 'sandbox', sandboxMode: assistant.sandboxMode });
+            dispatch({ type: 'select-session', sessionId: assistant.sessionId });
           }}
         />
       ) : null}

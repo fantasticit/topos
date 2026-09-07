@@ -43,6 +43,7 @@ import nav from './nav-item.module.css';
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
   workspaces: Folder,
   library: Library,
+  assistants: Bot,
   'expert-skills': Bot,
   catalog: LayoutGrid,
 };
@@ -50,6 +51,7 @@ const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
 const NAV_LABELS: Record<PrimaryNavId, string> = {
   workspaces: '工作区',
   library: '资料库',
+  assistants: '助理',
   'expert-skills': '专家与技能',
   catalog: '插件',
 };

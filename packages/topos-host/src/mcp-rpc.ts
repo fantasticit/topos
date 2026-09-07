@@ -1,3 +1,12 @@
+import { managedControl, canvaCredentialPath } from './connectors/managed-control.js';
+import { join } from 'node:path';
+import { managedConnectorDraft, managedMcpClientFactory } from './connectors/managed-tools.js';
+import { rm } from 'node:fs/promises';
+import {
+  closeManagedSessions,
+  managedGeneration,
+  assertManagedGeneration,
+} from './connectors/managed-session.js';
 import {
   importMcpServers,
   mcpServerDraftOf,
@@ -26,9 +35,27 @@ export const MCP_METHODS = Object.freeze([
   'mcp.test',
   'mcp.activate',
   'mcp.import',
+  'mcp.configure-managed',
 ]);
 
-export async function handleMcp(
+const MUTATIONS = new Set([
+  'mcp.configure-managed',
+  'mcp.upsert',
+  'mcp.remove',
+  'mcp.set-enabled',
+  'mcp.import',
+]);
+
+export function handleMcp(
+  host: ToposHost,
+  method: string,
+  params: Record<string, unknown>,
+): Promise<unknown> {
+  const action = () => dispatchMcp(host, method, params);
+  return MUTATIONS.has(method) ? managedControl(host.process.docs, action) : action();
+}
+
+async function dispatchMcp(
   host: ToposHost,
   method: string,
   params: Record<string, unknown>,
@@ -36,21 +63,48 @@ export async function handleMcp(
   if (method === 'mcp.list') {
     return redactMcpConfig(await readMcpConfig(host.process.docs));
   }
-  if (method === 'mcp.upsert') {
+  if (method === 'mcp.configure-managed') {
+    await assertMcpEnabled(host);
+    const fields =
+      typeof params.fields === 'object' && params.fields !== null
+        ? (params.fields as Record<string, unknown>)
+        : {};
+    const draft = managedConnectorDraft(String(params.provider), fields);
     return redactMcpConfig(
-      await updateMcpConfig(host.process.docs, (current) =>
-        upsertMcpServer(current, mcpServerDraftOf(params.server)),
-      ),
+      await updateMcpConfig(host.process.docs, (current) => {
+        if (current.servers.some((server) => server.id === draft.id)) {
+          throw new Error('此连接器已配置，请在管理页面编辑或重新连接。');
+        }
+        return upsertMcpServer(current, draft);
+      }),
     );
+  }
+  if (method === 'mcp.upsert') {
+    const draft = mcpServerDraftOf(params.server);
+    const result = redactMcpConfig(
+      await updateMcpConfig(host.process.docs, (current) => upsertMcpServer(current, draft)),
+    );
+    await closeManagedSessions(
+      join(host.process.home, 'users', host.userId, 'integrations'),
+      draft.id,
+    );
+    return result;
   }
   if (method === 'mcp.remove') {
     const id = idOf(params);
-    return mutate(host, (current) => {
+    const before = (await readMcpConfig(host.process.docs)).servers.find((one) => one.id === id);
+    const result = await mutate(host, (current) => {
       if (!current.servers.some((server) => server.id === id)) {
         throw notFound(id);
       }
       return removeMcpServer(current, id);
     });
+    const root = join(host.process.home, 'users', host.userId, 'integrations');
+    await closeManagedSessions(root, id);
+    if (before?.transport === 'stdio' && before.command === 'topos-managed:canva') {
+      await rm(canvaCredentialPath(root, id), { recursive: true, force: true });
+    }
+    return result;
   }
   if (method === 'mcp.set-enabled') {
     const id = idOf(params);
@@ -62,7 +116,9 @@ export async function handleMcp(
         { rpcCode: -32602 },
       );
     }
-    return mutate(host, (current) => setMcpServerEnabled(current, id, false));
+    const result = await mutate(host, (current) => setMcpServerEnabled(current, id, false));
+    await closeManagedSessions(join(host.process.home, 'users', host.userId, 'integrations'), id);
+    return result;
   }
   if (method === 'mcp.import') {
     return importServers(host, params);
@@ -100,28 +156,43 @@ async function mutate(
 
 async function importServers(host: ToposHost, params: Record<string, unknown>): Promise<unknown> {
   let errors: ReturnType<typeof importMcpServers>['errors'] = [];
+  let changed: string[] = [];
   const config = await updateMcpConfig(host.process.docs, (current) => {
     const imported = importMcpServers(current, params.document, {
       replace: params.replace === true,
     });
     errors = imported.errors;
+    changed = current.servers
+      .filter(
+        (server) =>
+          stableJson(server) !==
+          stableJson(imported.config.servers.find((next) => next.id === server.id)),
+      )
+      .map((server) => server.id);
     return imported.config;
   });
+  const root = join(host.process.home, 'users', host.userId, 'integrations');
+  await Promise.all(changed.map((id) => closeManagedSessions(root, id)));
   return { config: redactMcpConfig(config), errors };
 }
 
 async function testServer(host: ToposHost, id: string): Promise<unknown> {
-  return testConfiguredServer(host, await configuredServer(host, id));
+  const generation = managedGeneration(integrationRoot(host), id);
+  return testConfiguredServer(host, await configuredServer(host, id), generation);
 }
 
 async function activateServer(host: ToposHost, id: string): Promise<unknown> {
+  const generation = managedGeneration(integrationRoot(host), id);
   const testedServer = await configuredServer(host, id);
-  const test = await testConfiguredServer(host, testedServer);
+  const test = await testConfiguredServer(host, testedServer, generation);
   if (!test.ok) {
     return { test, config: redactMcpConfig(await readMcpConfig(host.process.docs)) };
   }
-  const config = await updateMcpConfig(host.process.docs, (current) =>
-    enableTestedMcpServer(current, testedServer),
+  const config = await managedControl(host.process.docs, () =>
+    updateMcpConfig(host.process.docs, (current) => {
+      assertManagedGeneration(integrationRoot(host), id, generation);
+      return enableTestedMcpServer(current, testedServer);
+    }),
   );
   return { test, config: redactMcpConfig(config) };
 }
@@ -135,11 +206,24 @@ async function configuredServer(host: ToposHost, id: string): Promise<McpServerC
   return server;
 }
 
-async function testConfiguredServer(host: ToposHost, server: McpServerConfig) {
+function integrationRoot(host: ToposHost): string {
+  return join(host.process.home, 'users', host.userId, 'integrations');
+}
+
+async function testConfiguredServer(host: ToposHost, server: McpServerConfig, generation: number) {
   const workspace = await selectedWorkspace(host);
   const runtime = await openMcpRuntime(
     { version: 1, servers: [{ ...server, enabled: true } as McpServerConfig] },
-    { workspaceRoot: workspace.scope.root, environment: host.env },
+    {
+      workspaceRoot: workspace.scope.root,
+      environment: host.env,
+      clientFactory: managedMcpClientFactory(
+        join(host.process.home, 'users', host.userId, 'integrations'),
+        host.process.docs,
+        true,
+        generation,
+      ),
+    },
   );
   try {
     return {

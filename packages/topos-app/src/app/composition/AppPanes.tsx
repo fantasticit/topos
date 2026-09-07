@@ -1,4 +1,4 @@
-import { ConnectorCenter } from '@/features/connectors/index.js';
+import { ExternalConnectorCenter } from '@/features/connectors/index.js';
 import { type ConnectorPort } from '@/features/connectors/model/index.js';
 import type { SummonRef } from '@topos/core/protocol';
 import { Button, Tabs } from 'antd';
@@ -13,7 +13,6 @@ import {
   type KernelPluginRevocation,
   type RejectedSlashCommand,
 } from '@/features/capabilities/model/index.js';
-import { McpCenter, McpServiceIcon } from '@/features/mcp/index.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
 import type { DormantSkillsPort, SummonPort } from '@/features/skill-catalog/application/index.js';
 import {
@@ -168,15 +167,16 @@ export function ConnectorsPane(props: {
   /** 删除第三方专家/专家团，或当前工作区创建的专家团。 */
   onRemoveSummon?: ((ref: SummonRef) => Promise<boolean | void>) | undefined;
   /** 从工作流路由进来时停在技能档——流程与专家两个页签都已撤（专家不再由用户手工挑）。 */
-  defaultTab?: 'skills' | 'plugins' | 'mcp';
+  defaultTab?: 'skills' | 'plugins' | 'mcp' | 'connectors';
   /** 主页面拆分后的展示范围；省略时保留完整目录，供嵌入场景兼容。 */
   page?: 'all' | 'plugins' | 'experts';
 }) {
   const page = props.page ?? 'all';
   const [tab, setTab] = useState<string>(
-    props.defaultTab ?? (page === 'plugins' ? 'plugins' : 'skills'),
+    props.defaultTab === 'mcp'
+      ? 'connectors'
+      : (props.defaultTab ?? (page === 'plugins' ? 'plugins' : 'skills')),
   );
-  const [mcpAddRequest, setMcpAddRequest] = useState(0);
   const [query, setQuery] = useState('');
   const [origin, setOrigin] = useState<'all' | 'builtin' | 'user' | 'workspace'>('all');
   const [installing, setInstalling] = useState(false);
@@ -348,45 +348,18 @@ export function ConnectorsPane(props: {
                   ),
                 },
               ]),
-          ...(page === 'experts' || props.connectors === undefined
+          ...(page === 'experts' || props.mcp === undefined
             ? []
             : [
                 {
                   key: 'connectors',
                   label: (
-                    <span className={styles.tabLabel} data-tab="connectors" data-icon="lucide">
+                    <span className={styles.tabLabel} data-tab="connectors">
                       <Link2 size={14} />
                       连接器
                     </span>
                   ),
-                  children: (
-                    <ConnectorCenter
-                      port={props.connectors}
-                      {...(props.mcp === undefined
-                        ? {}
-                        : {
-                            onCustom: () => {
-                              setMcpAddRequest((value) => value + 1);
-                              setTab('mcp');
-                            },
-                          })}
-                      onDraft={props.onConnectorDraft}
-                    />
-                  ),
-                },
-              ]),
-          ...(page === 'experts' || props.mcp === undefined
-            ? []
-            : [
-                {
-                  key: 'mcp',
-                  label: (
-                    <span className={styles.tabLabel} data-tab="mcp">
-                      <McpServiceIcon size={14} />
-                      MCP 服务
-                    </span>
-                  ),
-                  children: <McpCenter port={props.mcp} addRequest={mcpAddRequest} />,
+                  children: <ExternalConnectorCenter port={props.mcp} />,
                 },
               ]),
           /*

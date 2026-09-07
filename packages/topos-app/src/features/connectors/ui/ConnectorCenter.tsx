@@ -57,7 +57,7 @@ export function ConnectorCenter(props: {
       }
     } catch (cause) {
       if (revision.current === current) {
-        setError(cause instanceof Error ? cause.message : '连接器读取失败，请重试。');
+        setError(cause instanceof Error ? cause.message : '远程通道读取失败，请重试。');
       }
     }
   }, [props.port]);
@@ -94,8 +94,8 @@ export function ConnectorCenter(props: {
       <div className={styles.toolbar}>
         <Input
           prefix={<Link2 size={16} />}
-          aria-label="搜索连接器"
-          placeholder="搜索连接器"
+          aria-label="搜索远程通道"
+          placeholder="搜索远程通道"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           allowClear

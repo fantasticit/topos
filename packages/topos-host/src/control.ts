@@ -1,4 +1,5 @@
 import { handleLibrary } from './library-control.js';
+import { handleAssistant, ASSISTANT_METHODS } from './assistants/rpc.js';
 import { submitFrom } from './session-submit-rpc.js';
 import { handleWiki, WIKI_METHODS } from './wiki-rpc.js';
 import { handleConnector, CONNECTOR_METHODS } from './connectors/rpc.js';
@@ -314,6 +315,7 @@ const METHODS: Record<string, MethodHandler> = {
   // MCP 配置与 CLI 共读用户级 config.json；列表和回执始终经过秘密脱敏。
   ...bindMethods(MCP_METHODS, handleMcp),
   ...bindMethods(CONNECTOR_METHODS, handleConnector),
+  ...bindMethods(ASSISTANT_METHODS, handleAssistant),
   ...bindMethods(SECURITY_METHODS, handleSecurity),
   /*
    * 可观测性四件套（`topos-observability` §8）。

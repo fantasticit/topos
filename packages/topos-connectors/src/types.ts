@@ -48,6 +48,10 @@ export interface ConnectorAdapterContext {
   media: ConnectorMediaStore;
 }
 export interface Connection {
+  /** 桌面助理归属；缺省为旧连接，宿主迁移时补齐。 */
+  assistantId?: string;
+  /** 宿主暂停此连接，不覆盖用户的接收与发送偏好。 */
+  suspended?: boolean;
   account?: string;
   id: string;
   provider: string;

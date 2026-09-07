@@ -5,6 +5,10 @@ import {
 } from '@/features/mcp/model/mcp-types.js';
 
 export interface McpPort {
+  readonly configureManaged?: (
+    provider: 'canva' | 'feishu',
+    fields: Record<string, unknown>,
+  ) => Promise<unknown>;
   readonly load: () => Promise<McpListing>;
   readonly upsert: (server: Record<string, unknown>) => Promise<McpListing>;
   readonly remove: (id: string) => Promise<McpListing>;

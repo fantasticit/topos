@@ -20,6 +20,8 @@ export function createMcpPort(
   return bridge === undefined || !enabled
     ? undefined
     : {
+        configureManaged: (provider, fields) =>
+          bridge.call('mcp.configure-managed', { provider, fields }),
         load: () => loadMcp(bridge),
         upsert: (server) => upsertMcp(bridge, server),
         remove: (id) => removeMcp(bridge, id),

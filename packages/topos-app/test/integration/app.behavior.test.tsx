@@ -107,7 +107,13 @@ describe('信息架构', () => {
   });
 
   it('一级导航包含独立的专家与技能入口', () => {
-    expect(PRIMARY_NAV).toEqual(['workspaces', 'library', 'expert-skills', 'catalog']);
+    expect(PRIMARY_NAV).toEqual([
+      'assistants',
+      'workspaces',
+      'library',
+      'expert-skills',
+      'catalog',
+    ]);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistant')).toBe(false);

@@ -172,6 +172,7 @@ export function ConnectorSetup(props: {
   } else if (auth?.status === 'confirmed') {
     content = (
       <ConnectorRouting
+        routing={props.port.routing}
         definition={props.definition}
         connection={props.connection}
         account={auth.account}
@@ -338,6 +339,7 @@ function ConnectorQr(props: {
   );
 }
 function ConnectorRouting(props: {
+  routing?: ConnectorPort['routing'] | undefined;
   definition: ConnectorDefinition;
   connection?: Connection | undefined;
   account?: string | undefined;
@@ -345,17 +347,20 @@ function ConnectorRouting(props: {
   busy: boolean;
   onSave: (draft: ConnectorDraft) => Promise<void>;
 }) {
-  const initial = props.connection ?? {
-    name: props.definition.name,
-    workspaceId: props.workspaces[0]?.id,
-    allowedSenders:
-      senderModeOf(props.definition) === 'authenticated-account' && props.account !== undefined
-        ? [props.account]
-        : [],
-    allowedGroups: [],
-    sandboxMode: 'workspace-write',
-    receive: true,
-    send: true,
+  const initial = {
+    ...(props.connection ?? {
+      name: props.definition.name,
+      workspaceId: props.workspaces[0]?.id,
+      allowedSenders:
+        senderModeOf(props.definition) === 'authenticated-account' && props.account !== undefined
+          ? [props.account]
+          : [],
+      allowedGroups: [],
+      sandboxMode: 'workspace-write',
+      receive: true,
+      send: true,
+    }),
+    ...props.routing,
   };
   return (
     <Form
@@ -380,7 +385,12 @@ function ConnectorRouting(props: {
       <Form.Item label="连接名称" name="name" rules={[{ required: true }]}>
         <Input maxLength={80} />
       </Form.Item>
-      <Form.Item label="任务工作区" name="workspaceId" rules={[{ required: true }]}>
+      <Form.Item
+        hidden={props.routing !== undefined}
+        label="任务工作区"
+        name="workspaceId"
+        rules={[{ required: true }]}
+      >
         <Select options={props.workspaces.map((one) => ({ value: one.id, label: one.name }))} />
       </Form.Item>
       {senderModeOf(props.definition) === 'authenticated-account' ? (
@@ -404,7 +414,7 @@ function ConnectorRouting(props: {
           </Form.Item>
         </>
       )}
-      <Form.Item label="任务权限" name="sandboxMode">
+      <Form.Item hidden={props.routing !== undefined} label="任务权限" name="sandboxMode">
         <Select
           options={[
             { value: 'read-only', label: '只读' },

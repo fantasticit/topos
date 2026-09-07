@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { managedMcpClientFactory } from './connectors/managed-tools.js';
 import type { InputResponder } from '@topos/core';
 import type { McpServiceRequirement } from '@topos/core/protocol';
 import { openMcpRuntime } from '@topos/plugin-mcp';
@@ -70,6 +72,10 @@ export async function deferMcpSetup(host: ToposHost, submit: RunSubmit): Promise
       { ...config, servers },
       {
         workspaceRoot: workspace.scope.root,
+        clientFactory: managedMcpClientFactory(
+          join(host.process.home, 'users', host.userId, 'integrations'),
+          host.process.docs,
+        ),
         environment: host.env,
         signal: controller.signal,
       },

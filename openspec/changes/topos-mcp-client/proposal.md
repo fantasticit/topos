@@ -1,5 +1,7 @@
 # MCP 客户端接入
 
+> 后续产品入口修正：[topos-assistant-connectors](../topos-assistant-connectors/proposal.md) 将 MCP 管理纳入统一外部连接器入口，替代本文的独立「MCP 服务」主页签位置。配置所有权、运行时、审批、秘密保护与测试后启用约束保持有效。
+
 ## 动机
 
 Topos 目前只能使用随运行时装配的一方工具，用户无法把本机或远端 MCP 服务器接入同一套

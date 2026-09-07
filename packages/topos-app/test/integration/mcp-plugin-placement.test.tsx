@@ -1,4 +1,4 @@
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -26,12 +26,13 @@ const port: McpPort = {
 };
 
 describe('MCP 管理入口', () => {
-  it('作为插件页的独立页签挂载', async () => {
+  it('通过连接器目录进入完整的 MCP 管理', async () => {
     render(<ConnectorsPane defaultTab="mcp" mcp={port} />);
 
-    const mcpTab = document.querySelector('[data-tab="mcp"]');
+    const mcpTab = document.querySelector('[data-tab="connectors"]');
     expect(mcpTab).not.toBeNull();
     expect(mcpTab?.querySelector('svg')).not.toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: '管理连接与自定义接入' }));
     await waitFor(() => expect(document.querySelector('[data-mcp-center="true"]')).not.toBeNull());
   });
 
@@ -80,7 +81,7 @@ describe('MCP 管理入口', () => {
     );
 
     const tab = await waitFor(() => {
-      const found = document.querySelector('[data-tab="mcp"]');
+      const found = document.querySelector('[data-tab="connectors"]');
       if (found === null) {
         throw new Error('MCP 页签尚未挂载');
       }
@@ -88,6 +89,7 @@ describe('MCP 管理入口', () => {
     });
     await user.click(tab);
 
+    await userEvent.setup().click(screen.getByRole('button', { name: '管理连接与自定义接入' }));
     await waitFor(() => expect(document.querySelector('[data-mcp-center="true"]')).not.toBeNull());
     expect(host.calls.some((call) => call.method === 'mcp.list')).toBe(true);
   });

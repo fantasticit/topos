@@ -389,6 +389,22 @@ export const APP_MODULE_FULL_COVERAGE = [
 ];
 export const APP_MODULE_TARGETS = [
   [
+    'packages/topos-app/src/features/connectors/model/assistant-types.ts',
+    ['test/integration/assistant-center.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/features/connectors/model/assistant-channel-port.ts',
+    ['test/integration/assistant-center.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/features/connectors/ui/AssistantCenter.tsx',
+    ['test/integration/assistant-center.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/features/connectors/ui/ExternalConnectorCenter.tsx',
+    ['test/integration/assistant-center.test.tsx'],
+  ],
+  [
     'packages/topos-app/src/app/composition/AppComposerDock.tsx',
     ['test/app/thinking-wire.test.tsx'],
   ],

@@ -103,6 +103,9 @@ const DESKTOP_BLACKLIST = [
  *   并明确装配微信和企业微信两个提供方。它们必须随 sidecar 一起铺进桌面产物。
  */
 const RUNTIME_ALLOWLIST = [
+  '@larksuiteoapi/node-sdk',
+  '@larksuiteoapi/lark-mcp',
+  'mcp-remote',
   '@topos/connector-wecom',
   '@topos/connector-weixin',
   '@topos/plugin-connectors',
@@ -165,8 +168,10 @@ describe('依赖审计', () => {
     const sources = sourceFilesOf(path.join(packageRoot, 'src'));
     const orphans = runtimeDeps.filter(
       (name) =>
-        !sources.some((file) =>
-          new RegExp(`from '${name}(/[a-z-]+)?'`).test(readFileSync(file, 'utf8')),
+        !sources.some(
+          (file) =>
+            new RegExp(`from '${name}(/[a-z-]+)?'`).test(readFileSync(file, 'utf8')) ||
+            readFileSync(file, 'utf8').includes(`require.resolve('${name}/package.json')`),
         ),
     );
     expect(orphans).toEqual([]);

@@ -41,7 +41,7 @@ export function createConnectorStore(docs: Documents, userId: string): Connector
     update: (change) =>
       exclusive(async () => {
         const state = await read();
-        const result = change(state);
+        const result = await change(state);
         await docs.write(key, JSON.stringify(state));
         return result;
       }),

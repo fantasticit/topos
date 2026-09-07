@@ -1,3 +1,4 @@
+import { assistantStore, legacyAssistantId } from '../assistants/store.js';
 import type { AgentRequest, InputRequest } from '@topos/core';
 import {
   createConnectorStore,
@@ -294,6 +295,16 @@ export function createConnectorDispatch(
     await cancelTransientNotices(notify, binding, item, false);
     if (host.sessions.get(binding.sessionId) === undefined) {
       await host.createSession(binding.sessionId, binding.workspaceId);
+    }
+    const assistants = await assistantStore(host.process.docs, host.userId).list();
+    const profile = assistants.find(
+      (one) => one.id === (connection.assistantId ?? legacyAssistantId(connection.id)),
+    );
+    if (
+      profile !== undefined &&
+      (!profile.enabled || profile.workspaceId !== binding.workspaceId)
+    ) {
+      throw new Error('助理设置已改变，请从助理入口检查后重试。');
     }
     await notify(binding, '任务已收到，正在处理。完成后会自动回复。', `${item.id}:started`).catch(
       () => undefined,

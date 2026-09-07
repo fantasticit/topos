@@ -1,5 +1,7 @@
 # MCP 客户端设计
 
+> 产品入口更新：本文的独立「MCP 服务」主页签与旧页面草图是历史设计，位置由 [topos-assistant-connectors](../topos-assistant-connectors/design.md) 的统一外部连接器入口替代。配置所有权、测试后启用、工具详情、运行级快照与审批要求保持有效，迁移不能省略原管理能力。
+
 ## 所有权与配置
 
 core 只增加 `SystemConfig.extensions` 配置口袋并完整保留未知值。`@topos/plugin-mcp` 独占

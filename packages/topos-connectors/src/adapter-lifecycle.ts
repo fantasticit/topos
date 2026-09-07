@@ -64,3 +64,14 @@ export async function retireAdapters(
     }
   });
 }
+
+export function requireAdapter(
+  adapters: readonly ConnectorAdapter[],
+  provider: string,
+): ConnectorAdapter {
+  const adapter = adapters.find((one) => one.definition.id === provider);
+  if (adapter === undefined) {
+    throw new Error('此连接器当前不可用。');
+  }
+  return adapter;
+}

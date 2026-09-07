@@ -1,5 +1,5 @@
 import { stopMcpSetups } from './mcp-setup-driver.js';
-import { submitUserInput } from './input-idempotency.js';
+import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -8,7 +8,6 @@ import {
   listSessionIds,
   listWorkspaceIds,
   openWorkspaceContext,
-  type UnattendedPreapproval,
   type ModelTransport,
   type ProcessContext,
   type SessionEntry,
@@ -78,7 +77,6 @@ import {
   type ModelProfile,
   type RunDriver,
   type QueuedInput,
-  type SandboxOption,
   type SessionPhase,
 } from './types.js';
 import { isDerivedSessionId, titledSessions } from './session-logs.js';
@@ -874,27 +872,10 @@ export class ToposHost {
     return transportPartsFor(this.process.docs, profileId);
   }
 
-  async submit(
-    sessionId: string,
-    text: string,
-    sandboxMode: SandboxOption,
-    modelProfileId?: string,
-    /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不传**。 */
-    preapproval?: UnattendedPreapproval,
-    inputId?: string,
-    thinkingValue?: string,
-  ): Promise<HostSession> {
-    /*
-     * **身份与时刻在这里生成，而且只在这里**（`resumeQueued` 拿到的是已经有身份的那一份，
-     * 不许重造）。这是全仓唯一构造 `QueuedInput` 的地方——automation 与控制面都走 `submit`。
-     */
-    await this.adoptIfOnDisk(sessionId);
-    return submitUserInput(
-      this,
-      sessionId,
-      { text, sandboxMode, modelProfileId, preapproval, inputId },
-      (input) => this.dispatchInput(sessionId, input, false),
-      thinkingValue,
+  async submit(...args: SubmitInputArgs): Promise<HostSession> {
+    await this.adoptIfOnDisk(args[0]);
+    return submitHostInput(this, args, (sessionId, input) =>
+      this.dispatchInput(sessionId, input, false),
     );
   }
 
