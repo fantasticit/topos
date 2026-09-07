@@ -1,126 +1,294 @@
 <!doctype html>
 <html>
-<head>
-<meta charset="utf-8" />
-<style>
-  :root {
-    --page: #141414; --panel: #1c1c1c; --line: #2c2c2c; --text: #e8e8e8;
-    --muted: #9a9a9a; --card: #232323; --card-line: #333; --accent: #7aa2f7;
-    --warn-bg: #2b2312; --warn-line: #5a4a1c; --warn-text: #e8d9a8;
-  }
-  html[data-theme="light"] {
-    --page: #f5f5f5; --panel: #ffffff; --line: #e6e6e6; --text: #1f1f1f;
-    --muted: #6b6b6b; --card: #fafafa; --card-line: #e3e3e3; --accent: #2f5fd0;
-    --warn-bg: #fffbe6; --warn-line: #ffe58f; --warn-text: #614700;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--page); color: var(--text);
-    font: 14px/1.6 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
-    padding: 24px;
-  }
-  h1 { font-size: 17px; margin: 0 0 4px; font-weight: 600; }
-  .meta { color: var(--muted); font-size: 12px; margin-bottom: 18px; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .col > h2 { font-size: 13px; margin: 0 0 8px; font-weight: 600; color: var(--muted); letter-spacing: .04em; }
-  .col > h2 b { color: var(--text); }
-  .pane {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
-    padding: 18px; height: 640px; overflow: hidden; position: relative;
-  }
-  .turnhead { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
-  .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--card); border: 1px solid var(--card-line); }
-  .who { font-weight: 600; font-size: 13px; }
-  .state { color: var(--muted); font-size: 12px; }
-  .body p { margin: 0 0 10px; }
-  .file {
-    display: flex; align-items: center; gap: 8px; padding: 7px 10px; margin-bottom: 6px;
-    background: var(--card); border: 1px solid var(--card-line); border-radius: 8px;
-    font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .file svg { flex: 0 0 auto; opacity: .75; }
-  .file span { overflow: hidden; text-overflow: ellipsis; }
-  .more {
-    display: flex; align-items: center; gap: 8px; padding: 7px 10px;
-    border: 1px dashed var(--card-line); border-radius: 8px; font-size: 12.5px; color: var(--muted);
-    cursor: pointer;
-  }
-  .more b { color: var(--accent); font-weight: 500; }
-  .notice {
-    background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text);
-    border-radius: 8px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 12px; line-height: 1.7;
-  }
-  .badge {
-    position: absolute; right: 14px; top: 12px; font-size: 11px; padding: 2px 8px; border-radius: 20px;
-    border: 1px solid var(--card-line); color: var(--muted);
-  }
-  .shelfhead { font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
-  .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 60px;
-    background: linear-gradient(transparent, var(--panel)); }
-</style>
-</head>
-<body>
-<h1>屏 1 · 助手轮次内的产物列表：修改前 / 修改后（两种收场）</h1>
-<div class="meta">topos-artifact-collect-guard · v2 初稿 · 2026-09-07 · 状态：初稿（v2 变更：通知文案改用产品词「产物」，并去掉界面上不存在的「重试」动作） · 设计源：本仓 assets/ux-01-turn-artifacts.html（Chrome 截图）</div>
-<div class="cols">
-  <div class="col">
-    <h2>修改前 · <b>缺陷现状</b>（交付目录里躺着一棵目录树）</h2>
-    <div class="pane">
-      <span class="badge">现状</span>
-      <div class="turnhead"><div class="avatar"></div><div><div class="who">象外</div><div class="state">已完成</div></div></div>
-      <div class="body" id="before"></div>
-      <div class="fade"></div>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --page: #141414;
+        --panel: #1c1c1c;
+        --line: #2c2c2c;
+        --text: #e8e8e8;
+        --muted: #9a9a9a;
+        --card: #232323;
+        --card-line: #333;
+        --accent: #7aa2f7;
+        --warn-bg: #2b2312;
+        --warn-line: #5a4a1c;
+        --warn-text: #e8d9a8;
+      }
+      html[data-theme='light'] {
+        --page: #f5f5f5;
+        --panel: #ffffff;
+        --line: #e6e6e6;
+        --text: #1f1f1f;
+        --muted: #6b6b6b;
+        --card: #fafafa;
+        --card-line: #e3e3e3;
+        --accent: #2f5fd0;
+        --warn-bg: #fffbe6;
+        --warn-line: #ffe58f;
+        --warn-text: #614700;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--text);
+        font:
+          14px/1.6 'PingFang SC',
+          'Hiragino Sans GB',
+          'Microsoft YaHei',
+          system-ui,
+          sans-serif;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 17px;
+        margin: 0 0 4px;
+        font-weight: 600;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 18px;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      .col > h2 {
+        font-size: 13px;
+        margin: 0 0 8px;
+        font-weight: 600;
+        color: var(--muted);
+        letter-spacing: 0.04em;
+      }
+      .col > h2 b {
+        color: var(--text);
+      }
+      .pane {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 18px;
+        height: 640px;
+        overflow: hidden;
+        position: relative;
+      }
+      .turnhead {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      .avatar {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--card);
+        border: 1px solid var(--card-line);
+      }
+      .who {
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .state {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .body p {
+        margin: 0 0 10px;
+      }
+      .file {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        margin-bottom: 6px;
+        background: var(--card);
+        border: 1px solid var(--card-line);
+        border-radius: 8px;
+        font-size: 12.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .file svg {
+        flex: 0 0 auto;
+        opacity: 0.75;
+      }
+      .file span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .more {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border: 1px dashed var(--card-line);
+        border-radius: 8px;
+        font-size: 12.5px;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .more b {
+        color: var(--accent);
+        font-weight: 500;
+      }
+      .notice {
+        background: var(--warn-bg);
+        border: 1px solid var(--warn-line);
+        color: var(--warn-text);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 12.5px;
+        margin-bottom: 12px;
+        line-height: 1.7;
+      }
+      .badge {
+        position: absolute;
+        right: 14px;
+        top: 12px;
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 20px;
+        border: 1px solid var(--card-line);
+        color: var(--muted);
+      }
+      .shelfhead {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 10px 0 6px;
+      }
+      .fade {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 60px;
+        background: linear-gradient(transparent, var(--panel));
+      }
+    </style>
+  </head>
+  <body>
+    <h1>屏 1 · 助手轮次内的产物列表：修改前 / 修改后（两种收场）</h1>
+    <div class="meta">
+      topos-artifact-collect-guard · v2 初稿 · 2026-09-07 · 状态：初稿（v2
+      变更：通知文案改用产品词「产物」，并去掉界面上不存在的「重试」动作） · 设计源：本仓
+      assets/ux-01-turn-artifacts.html（Chrome 截图）
     </div>
-  </div>
-  <div class="col">
-    <h2>修改后 · <b>场景 A</b>：收录成功，产物超过 10 份时折叠</h2>
-    <div class="pane">
-      <span class="badge">设计</span>
-      <div class="turnhead"><div class="avatar"></div><div><div class="who">象外</div><div class="state">已完成</div></div></div>
-      <div class="body">
-        <p>已按您的要求完成整理：结论写在 report.md，附带三张图表与一份原始数据。</p>
-        <div class="shelfhead">本轮产物</div>
-        <div id="after"></div>
+    <div class="cols">
+      <div class="col">
+        <h2>修改前 · <b>缺陷现状</b>（交付目录里躺着一棵目录树）</h2>
+        <div class="pane">
+          <span class="badge">现状</span>
+          <div class="turnhead">
+            <div class="avatar"></div>
+            <div>
+              <div class="who">象外</div>
+              <div class="state">已完成</div>
+            </div>
+          </div>
+          <div class="body" id="before"></div>
+          <div class="fade"></div>
+        </div>
+      </div>
+      <div class="col">
+        <h2>修改后 · <b>场景 A</b>：收录成功，产物超过 10 份时折叠</h2>
+        <div class="pane">
+          <span class="badge">设计</span>
+          <div class="turnhead">
+            <div class="avatar"></div>
+            <div>
+              <div class="who">象外</div>
+              <div class="state">已完成</div>
+            </div>
+          </div>
+          <div class="body">
+            <p>已按您的要求完成整理：结论写在 report.md，附带三张图表与一份原始数据。</p>
+            <div class="shelfhead">本轮产物</div>
+            <div id="after"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <h2>修改后 · <b>场景 B</b>：交付目录体量超过上限，本轮整批未收录</h2>
+        <div class="pane" style="height: 300px">
+          <span class="badge">设计</span>
+          <div class="turnhead">
+            <div class="avatar"></div>
+            <div>
+              <div class="who">象外</div>
+              <div class="state">已完成</div>
+            </div>
+          </div>
+          <div class="body">
+            <p>已按您的要求完成整理：结论写在 report.md。</p>
+            <div class="notice">
+              工作区的 out 目录中有 12843 份文件，超过单轮收录上限 200
+              份，本轮未收录任何产物。请将不作为产物的内容（例如解压出的整包、依赖目录）移出该目录，下一轮将照常收录。
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <h2>交互约定</h2>
+        <div class="pane" style="height: 300px">
+          <div class="body" style="font-size: 12.5px; line-height: 2">
+            <div>
+              · 产物列表最多列 10 行，其余收进末尾一行；空态（0 份）整块不出现，与今日一致。
+            </div>
+            <div>
+              · 折叠行可点、可键盘聚焦（Enter / 空格），目标是「资料库」页；焦点样式沿用现有产物行。
+            </div>
+            <div>
+              · 折叠只影响这一轮的呈现，不影响资料库：被折起来的产物在「资料库」页一条不少。
+            </div>
+            <div>· 场景 B 的通知走既有的警示行样式（NoticeRow），无新组件、无新颜色。</div>
+            <div>· 窄窗口下文件名单行截断、末尾省略；折叠行文案不换行截断。</div>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
-  <div class="col">
-    <h2>修改后 · <b>场景 B</b>：交付目录体量超过上限，本轮整批未收录</h2>
-    <div class="pane" style="height:300px">
-      <span class="badge">设计</span>
-      <div class="turnhead"><div class="avatar"></div><div><div class="who">象外</div><div class="state">已完成</div></div></div>
-      <div class="body">
-        <p>已按您的要求完成整理：结论写在 report.md。</p>
-        <div class="notice">工作区的 out 目录中有 12843 份文件，超过单轮收录上限 200 份，本轮未收录任何产物。请将不作为产物的内容（例如解压出的整包、依赖目录）移出该目录，下一轮将照常收录。</div>
-      </div>
-    </div>
-  </div>
-  <div class="col">
-    <h2>交互约定</h2>
-    <div class="pane" style="height:300px">
-      <div class="body" style="font-size:12.5px;line-height:2">
-        <div>· 产物列表最多列 10 行，其余收进末尾一行；空态（0 份）整块不出现，与今日一致。</div>
-        <div>· 折叠行可点、可键盘聚焦（Enter / 空格），目标是「资料库」页；焦点样式沿用现有产物行。</div>
-        <div>· 折叠只影响这一轮的呈现，不影响资料库：被折起来的产物在「资料库」页一条不少。</div>
-        <div>· 场景 B 的通知走既有的警示行样式（NoticeRow），无新组件、无新颜色。</div>
-        <div>· 窄窗口下文件名单行截断、末尾省略；折叠行文案不换行截断。</div>
-      </div>
-    </div>
-  </div>
-</div>
-<script>
-  const icon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
-  const long = 'package-portable-20260907-b837153f/extracted/示例-0.0.1-windows-x64-portable/sidecar/node_modules/@topos/plugin-subagent/dist/index.js';
-  const before = document.getElementById('before');
-  for (let i = 0; i < 14; i += 1) {
-    before.insertAdjacentHTML('beforeend', `<div class="file">${icon}<span>${long}</span></div>`);
-  }
-  const names = ['report.md','data/raw.csv','charts/trend.png','charts/share.png','charts/funnel.png','appendix/notes.md','appendix/sources.md','summary.pdf','data/clean.csv','changelog.md'];
-  const after = document.getElementById('after');
-  for (const name of names) {
-    after.insertAdjacentHTML('beforeend', `<div class="file">${icon}<span>${name}</span></div>`);
-  }
-  after.insertAdjacentHTML('beforeend', `<div class="more">${icon}<span>另有 <b>187</b> 份产物未在此展示 · 在「资料库」中查看</span></div>`);
-</script>
-</body>
+    <script>
+      const icon =
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
+      const long =
+        'package-portable-20260907-b837153f/extracted/示例-0.0.1-windows-x64-portable/sidecar/node_modules/@topos/plugin-subagent/dist/index.js';
+      const before = document.getElementById('before');
+      for (let i = 0; i < 14; i += 1) {
+        before.insertAdjacentHTML(
+          'beforeend',
+          `<div class="file">${icon}<span>${long}</span></div>`,
+        );
+      }
+      const names = [
+        'report.md',
+        'data/raw.csv',
+        'charts/trend.png',
+        'charts/share.png',
+        'charts/funnel.png',
+        'appendix/notes.md',
+        'appendix/sources.md',
+        'summary.pdf',
+        'data/clean.csv',
+        'changelog.md',
+      ];
+      const after = document.getElementById('after');
+      for (const name of names) {
+        after.insertAdjacentHTML(
+          'beforeend',
+          `<div class="file">${icon}<span>${name}</span></div>`,
+        );
+      }
+      after.insertAdjacentHTML(
+        'beforeend',
+        `<div class="more">${icon}<span>另有 <b>187</b> 份产物未在此展示 · 在「资料库」中查看</span></div>`,
+      );
+    </script>
+  </body>
 </html>

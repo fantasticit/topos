@@ -307,16 +307,20 @@ describe('约定输出目录的收录接在轮次终止上', () => {
  */
 describe('挡下与扫不动这两条通知的结构', () => {
   it('原始错误排在下一步之后，不占"为什么"那一格', () => {
-    const message = collectFailedMessageOf('out', new Error('EACCES: permission denied'));
+    const detail = 'EACCES: permission denied';
+    const message = collectFailedMessageOf('out', new Error(detail));
 
     /*
-     * **先确认锚点在，再比位置。** 只写 `indexOf(a) < indexOf(b)` 的话，锚点被改掉时
-     * `indexOf` 返回 -1，断言退化成恒真——实测：把原始错误挪回中间、同时把那句下一步
-     * 换个说法，这条用例照绿。
+     * **钉的是段落标记与它的位置，不是措辞。**
+     *
+     * 两个失败模式都要避开：只写 `indexOf(a) < indexOf(b)`，锚点被改掉时 `indexOf`
+     * 返回 -1，断言退化成恒真；而把那句「下一轮会再扫一次」写进断言，又等于拿文案去
+     * 守文案（`rules/user-facing-copy.md` 末节明令禁止），改个说法就红。
+     *
+     * `原始错误：` 是这条消息的**结构**——它必须在最后，前面留给人话。这么写，措辞
+     * 怎么改都不红，而把异常串挪回"为什么"那一格当场红。
      */
-    expect(message).toContain('下一轮会再扫一次');
-    expect(message).toContain('EACCES');
-    expect(message.indexOf('下一轮会再扫一次')).toBeLessThan(message.indexOf('EACCES'));
+    expect(message.endsWith(`原始错误：${detail}`)).toBe(true);
   });
 
   it('两条通知都说得出下一步，且都不把内部说法抛给用户', () => {
