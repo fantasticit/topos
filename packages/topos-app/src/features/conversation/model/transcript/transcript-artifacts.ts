@@ -48,6 +48,31 @@ function overflowRowOf(key: string, hidden: number, seq: number, runId?: string)
   };
 }
 
+/**
+ * 每一轮**折叠之前**都有哪些产物行（行标识，不是产物标识）。
+ *
+ * **这份集合是给去重用的，因此必须在折叠之前取。** 同一件产物在实时会话里会从两条路
+ * 到达同一个块：转录事件插一行，`live-state.ts` 同时把它塞进资料库、`AppTranscript`
+ * 再按 `runId` 从资料库取一遍。去重靠的是行标识——而折叠把被省略的那些行从数组里删掉
+ * 了，只拿折叠后的行去重，被折起来的那些会从资料库那一路原样回来：既进棚、又已经被
+ * 折叠行计过一次，用户看到的份数**是真实值的两倍**（实测 1200 件报成 2380）。
+ */
+export function artifactIdsByRunOf(
+  rows: readonly GuiRow[],
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const byRun = new Map<string, Set<string>>();
+  for (const row of rows) {
+    if (row.kind !== 'artifact') {
+      continue;
+    }
+    const key = row.runId ?? '';
+    const known = byRun.get(key) ?? new Set<string>();
+    known.add(row.id);
+    byRun.set(key, known);
+  }
+  return byRun;
+}
+
 /** 这一轮的产物有几件。**按 `runId` 分组**：一份转录里有很多轮，各折各的。 */
 function artifactCountsOf(rows: readonly GuiRow[]): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();

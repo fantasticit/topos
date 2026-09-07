@@ -70,7 +70,7 @@ function overflowCount(): string | undefined {
   );
 }
 
-describe('一轮的交付物列表有上限', () => {
+describe('一轮的产物列表有上限', () => {
   it('上千件产物时只画上限那么多行', () => {
     render(<TranscriptPane transcript={floodedTurn(1200)} session={undefined} />);
 
@@ -95,6 +95,19 @@ describe('一轮的交付物列表有上限', () => {
 
     const text = document.querySelector('[data-view="transcript"]')?.textContent ?? '';
     expect(text.includes('写好了')).toBe(true);
+  });
+
+  /*
+   * **那个属性的名字说的是「这一轮有几件产物」，折叠行不是产物。**
+   *
+   * 它是这一区唯一机器可读的件数出口；把折叠行算进去，10 件会写成 11——一个名字与值
+   * 对不上的属性，迟早会被某处照着用。
+   */
+  it('产物区标注的件数不含折叠行', () => {
+    render(<TranscriptPane transcript={floodedTurn(1200)} session={undefined} />);
+
+    const shelf = document.querySelector('[data-turn-artifacts]');
+    expect(shelf?.getAttribute('data-turn-artifact-count')).toBe(String(TURN_ARTIFACT_LIMIT));
   });
 
   it('产物没到上限时一行不折，也没有那条交代行', () => {
@@ -129,6 +142,52 @@ describe('一轮的交付物列表有上限', () => {
     fireEvent.click(row as Element);
 
     expect(opened).toHaveLength(1);
+  });
+
+  /*
+   * **两路在实时会话里就已经同时活着，不是只有历史回放才有第二路。**
+   *
+   * 每收到一条 `artifact.published`，`live-state.ts` 除了往转录里插一行，还会把同一件
+   * 产物塞进 `state.library`（`library-live.ts` 给它带上 `runId`）；而 `AppTranscript`
+   * 在没有 `historicalRunIds` 时会**回落到块自己的 runId** 去资料库取产物。也就是说
+   * 同一批产物同时从两条路到达同一个块，去重是靠 id 的。
+   *
+   * **折叠一旦丢掉那些 id，去重就漏了**：被折起来的 1190 件从资料库那一路原样回来，
+   * 既被当成"还在棚里的行"，又已经被折叠行计过一次——用户看到的份数是真实值的两倍。
+   * 这条用例把两路同时点亮，是上面那几条（只点亮一路）盖不住的那一格。
+   */
+  it('同一批产物同时从实时与资料库到达时，份数不翻倍', () => {
+    const count = 1200;
+    const library = Array.from({ length: count }, (_, index) => ({
+      id: `a${String(index)}`,
+      name: `pkg/node_modules/dep-${String(index)}.js`,
+      kind: 'other',
+      status: 'available',
+      // 每行不同的字节数与名字：资料库那一侧本来就有一道按「字节 + 去后缀名」的
+      // 折叠（`session-files.ts`），全用同一份大小会让这条用例测的是那道折叠。
+      bytes: index + 1,
+      createdAt: index,
+      mediaType: 'application/octet-stream',
+      sessionId: 's1',
+      runId: 'r1',
+    }));
+
+    render(
+      <TranscriptPane
+        transcript={floodedTurn(count)}
+        session={{
+          sessionId: 's1',
+          workspaceId: 'w1',
+          phase: 'idle',
+          pendingRequests: [],
+          requestOutcomes: {},
+        }}
+        library={library}
+      />,
+    );
+
+    expect(cards()).toBe(TURN_ARTIFACT_LIMIT);
+    expect(overflowCount()).toBe(String(count - TURN_ARTIFACT_LIMIT));
   });
 
   /*

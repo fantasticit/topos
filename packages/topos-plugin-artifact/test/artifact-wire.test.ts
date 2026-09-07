@@ -31,6 +31,26 @@ afterEach(async () => {
   fixture = undefined;
 });
 
+/** 往交付目录里灌 `count` 份文件（一棵依赖树的形状），返回该目录。 */
+function floodOutputDir(current: AgentFixture, count: number): string {
+  const outDir = path.join(current.workspaceRoot, DEFAULT_OUTPUT_DIRNAME);
+  fs.mkdirSync(path.join(outDir, 'pkg', 'node_modules'), { recursive: true });
+  for (let index = 0; index < count; index += 1) {
+    fs.writeFileSync(
+      path.join(outDir, 'pkg', 'node_modules', `dep-${String(index)}.js`),
+      `第 ${String(index)} 份`,
+    );
+  }
+  return outDir;
+}
+
+/** 这次跑下来发了几条「目录太大，没收」。 */
+function skipNoticesOf(current: AgentFixture): readonly AgentEvent[] {
+  return current.events.filter(
+    (event) => event.type === 'notice' && event.code === ARTIFACT_COLLECT_SKIPPED_CODE,
+  );
+}
+
 /** 让模型「写一个文件到约定输出目录」的脚本：一次 Write 调用，随后收尾。 */
 function writesOutput(relative: string, contents: string): readonly ScriptedAttempt[] {
   return [
@@ -116,14 +136,7 @@ describe('约定输出目录的收录接在轮次终止上', () => {
    */
   it('交付目录里的文件数超过上限时整批不收，并把原因送到用户面前', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('看一眼就好。')] });
-    const outDir = path.join(fixture.workspaceRoot, DEFAULT_OUTPUT_DIRNAME);
-    fs.mkdirSync(path.join(outDir, 'pkg', 'node_modules'), { recursive: true });
-    for (let index = 0; index <= OUTPUT_COLLECT_LIMIT; index += 1) {
-      fs.writeFileSync(
-        path.join(outDir, 'pkg', 'node_modules', `dep-${String(index)}.js`),
-        `第 ${String(index)} 份`,
-      );
-    }
+    floodOutputDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
 
     await fixture.agent(wiring()).start({ input: userInput('随便聊聊') });
 
@@ -135,8 +148,29 @@ describe('约定输出目录的收录接在轮次终止上', () => {
     expect(notice).toMatchObject({ level: 'warn' });
     // 三段式（`rules/user-facing-copy.md`）：本轮的结果、为什么、下一步做什么。
     expect(notice?.message).toContain(String(OUTPUT_COLLECT_LIMIT + 1));
-    expect(notice?.message).toContain('未收录任何交付物');
+    expect(notice?.message).toContain('未收录任何产物');
     expect(notice?.message).toContain('移出该目录');
+  });
+
+  /*
+   * **这条提醒不能每问一句就来一条。**
+   *
+   * 收录挂在每一轮末尾，而交付目录是工作区级的：目录一天不整理，用户此后的每一句话
+   * 底下都会挂一条同样的黄条——那本身就是这次要消灭的那种刷屏。份数变了再说一次，
+   * 因为那说明目录真的动过、上一句已经不准了。
+   */
+  it('目录没动过时这条提醒不重复，份数变了才再说一次', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+    const outDir = floodOutputDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
+
+    await fixture.agent(wiring()).start({ input: userInput('第一句') });
+    await fixture.agent(wiring()).start({ input: userInput('第二句') });
+    expect(skipNoticesOf(fixture)).toHaveLength(1);
+
+    fs.writeFileSync(path.join(outDir, 'pkg', 'node_modules', 'extra.js'), '又多了一份');
+    await fixture.agent(wiring()).start({ input: userInput('第三句') });
+
+    expect(skipNoticesOf(fixture)).toHaveLength(2);
   });
 
   it('关掉自动收录后，写进 out/ 的文件不再成为产物', async () => {

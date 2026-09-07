@@ -60,8 +60,8 @@
 </style>
 </head>
 <body>
-<h1>屏 1 · 助手轮次内的交付物列表：修改前 / 修改后（两种收场）</h1>
-<div class="meta">topos-artifact-collect-guard · v1 初稿 · 2026-09-07 · 状态：初稿 · 设计源：本仓 assets/mock.html（Chrome 截图）</div>
+<h1>屏 1 · 助手轮次内的产物列表：修改前 / 修改后（两种收场）</h1>
+<div class="meta">topos-artifact-collect-guard · v2 初稿 · 2026-09-07 · 状态：初稿（v2 变更：通知文案改用产品词「产物」，并去掉界面上不存在的「重试」动作） · 设计源：本仓 assets/ux-01-turn-artifacts.html（Chrome 截图）</div>
 <div class="cols">
   <div class="col">
     <h2>修改前 · <b>缺陷现状</b>（交付目录里躺着一棵目录树）</h2>
@@ -73,7 +73,7 @@
     </div>
   </div>
   <div class="col">
-    <h2>修改后 · <b>场景 A</b>：收录成功，交付物超过 10 份时折叠</h2>
+    <h2>修改后 · <b>场景 A</b>：收录成功，产物超过 10 份时折叠</h2>
     <div class="pane">
       <span class="badge">设计</span>
       <div class="turnhead"><div class="avatar"></div><div><div class="who">象外</div><div class="state">已完成</div></div></div>
@@ -91,7 +91,7 @@
       <div class="turnhead"><div class="avatar"></div><div><div class="who">象外</div><div class="state">已完成</div></div></div>
       <div class="body">
         <p>已按您的要求完成整理：结论写在 report.md。</p>
-        <div class="notice">工作区的 out 目录中有 12843 份文件，超过单轮收录上限 200 份，本轮未收录任何交付物。请将非交付内容（例如解压出的整包、依赖目录）移出该目录后重试。</div>
+        <div class="notice">工作区的 out 目录中有 12843 份文件，超过单轮收录上限 200 份，本轮未收录任何产物。请将不作为产物的内容（例如解压出的整包、依赖目录）移出该目录，下一轮将照常收录。</div>
       </div>
     </div>
   </div>
@@ -99,7 +99,7 @@
     <h2>交互约定</h2>
     <div class="pane" style="height:300px">
       <div class="body" style="font-size:12.5px;line-height:2">
-        <div>· 交付物列表最多列 10 行，其余收进末尾一行；空态（0 份）整块不出现，与今日一致。</div>
+        <div>· 产物列表最多列 10 行，其余收进末尾一行；空态（0 份）整块不出现，与今日一致。</div>
         <div>· 折叠行可点、可键盘聚焦（Enter / 空格），目标是「资料库」页；焦点样式沿用现有产物行。</div>
         <div>· 折叠只影响这一轮的呈现，不影响资料库：被折起来的产物在「资料库」页一条不少。</div>
         <div>· 场景 B 的通知走既有的警示行样式（NoticeRow），无新组件、无新颜色。</div>

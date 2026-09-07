@@ -14,6 +14,7 @@ import {
 } from '@/features/conversation/model/activity/team-board-data.js';
 import { sessionArtifactsOf } from '@/features/conversation/model/session-files.js';
 import {
+  artifactIdsByRunOf,
   collapseTurnArtifacts,
   shelfArtifacts,
 } from '@/features/conversation/model/transcript/transcript-artifacts.js';
@@ -149,7 +150,13 @@ export function TranscriptPane(props: {
    * 正文在进棚之前就已经被 `windowRows` 丢掉了。实测原话「在工作区随便放个文件，
    * 对话内容就展示错乱了」说的正是这一段。
    */
-  const surface = collapseTurnArtifacts(surfaceRows(props.transcript.rows));
+  const surfaceAll = surfaceRows(props.transcript.rows);
+  /*
+   * **折叠之前**先把这一轮已经在转录里的产物行记下来，供下面去重用。折叠会把被省略的
+   * 那些行删掉，而资料库那一路照样认得它们——顺序反过来就是「份数翻倍」那个缺陷。
+   */
+  const liveArtifactIdsByRun = artifactIdsByRunOf(surfaceAll);
+  const surface = collapseTurnArtifacts(surfaceAll);
   const surfaceBlocks = groupTurns(surface);
   const durationByRowId = durationRowsOf(surfaceBlocks, props.historicalDurations ?? []);
   const finishedAtByRowId = assistantValuesByRowIdOf(
@@ -164,6 +171,7 @@ export function TranscriptPane(props: {
     surfaceBlocks,
     props.historicalRunIds ?? [],
     artifacts,
+    liveArtifactIdsByRun,
   );
   const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
   const outcomes = props.session?.requestOutcomes ?? {};
@@ -287,10 +295,20 @@ function artifactRowOfLibraryItem(item: LibraryRow): GuiRow {
   };
 }
 
+/**
+ * 资料库里属于每一轮的产物，**去掉那一轮转录里已经有的**。
+ *
+ * `live` 是折叠**之前**的行标识集合（`artifactIdsByRunOf`）。拿折叠之后的去重会漏掉
+ * 被省略的那些，而它们会从这里原样回来——那正是「另有 N 份」报成两倍的成因。
+ *
+ * 历史回放那一档天然不受影响：那时 `runId` 取的是原运行标识，与回放帧的 `runId` 不同，
+ * 集合为空，资料库那一路照常整批挂上。
+ */
 function artifactRowsByBlockOf(
   blocks: ReturnType<typeof groupTurns>,
   historicalRunIds: readonly (string | undefined)[],
   artifacts: readonly LibraryRow[],
+  live: ReadonlyMap<string, ReadonlySet<string>>,
 ): ReadonlyMap<string, readonly GuiRow[]> {
   const byBlock = new Map<string, readonly GuiRow[]>();
   let assistantIndex = 0;
@@ -304,9 +322,11 @@ function artifactRowsByBlockOf(
     if (blockId === undefined || runId === undefined) {
       continue;
     }
+    const known = live.get(runId) ?? new Set<string>();
     const rows = artifacts
       .filter((artifact) => artifact.runId === runId)
-      .map(artifactRowOfLibraryItem);
+      .map(artifactRowOfLibraryItem)
+      .filter((row) => !known.has(row.id));
     for (const row of block.rows) {
       byBlock.set(row.id, rows);
     }
@@ -417,7 +437,9 @@ function AssistantTurn(props: {
           <section
             className={styles.turnArtifacts}
             data-turn-artifacts="true"
-            data-turn-artifact-count={String(artifacts.length)}
+            data-turn-artifact-count={String(
+              artifacts.filter((row) => row.overflow === undefined).length,
+            )}
             aria-label="本轮产物"
           >
             <ArtifactShelf

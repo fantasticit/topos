@@ -38,16 +38,43 @@ function messageOf(error: unknown): string {
  * 只有这里知道这个部署把交付目录叫什么名字。
  *
  * 三段齐（`rules/user-facing-copy.md`）：本轮没收录任何东西、为什么、他此刻能做什么。
+ *
+ * **这件东西在界面上叫「产物」，不叫「交付物」**：`capability-label.ts` 的正式名称表、
+ * 输入框的「本会话产物」、转录里那一栏用的都是前者。同一条链路上两个词，用户会以为
+ * 是两样东西。
+ *
  * **不写"删掉"**：产物是快照，但资料库那一页会把交付目录里已经不存在的行藏起来
- * （`topos-host/src/library-rpc.ts` 的 `listable`）——叫用户删，等于叫他把先前的交付
+ * （`topos-host/src/library-rpc.ts` 的 `listable`）——叫用户删，等于叫他把先前的产出
  * 从那一页上抹掉。移出去则两头都在。
+ *
+ * **也不写"重试"**：界面上没有"重试收录"这个动作，收录发生在每一轮末尾。指向一个
+ * 不存在的入口比不给下一步更糟。
  */
 function skippedMessageOf(dirname: string, skipped: { files: number; limit: number }): string {
   return (
     `工作区的 ${dirname} 目录中有 ${String(skipped.files)} 份文件，` +
-    `超过单轮收录上限 ${String(skipped.limit)} 份，本轮未收录任何交付物。` +
-    `请将非交付内容（例如解压出的整包、依赖目录）移出该目录后重试。`
+    `超过单轮收录上限 ${String(skipped.limit)} 份，本轮未收录任何产物。` +
+    `请将不作为产物的内容（例如解压出的整包、依赖目录）移出该目录，下一轮将照常收录。`
   );
+}
+
+/**
+ * **这条提醒每个工作区只说一遍，直到情况变了为止。**
+ *
+ * 收录挂在**每一轮**末尾：目录一天不整理，用户每问一句就多一条黄条，而那本身就是
+ * 这次要消灭的那种刷屏。份数变了再说一次——那说明目录真的动过，上一句已经不准了。
+ *
+ * 按工作区记（`WeakMap`，键是工作区上下文本身），不按运行记：`out/` 是工作区级的目录，
+ * 同一个工作区里每条会话扫的都是同一份东西。
+ */
+const announcedSkips = new WeakMap<object, number>();
+
+function shouldAnnounceSkip(workspace: object, files: number): boolean {
+  if (announcedSkips.get(workspace) === files) {
+    return false;
+  }
+  announcedSkips.set(workspace, files);
+  return true;
 }
 
 /**
@@ -103,7 +130,7 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
         dir,
         origin: { sessionId: payload.sessionId, runId: payload.runId },
       });
-      if (result.skipped !== undefined) {
+      if (result.skipped !== undefined && shouldAnnounceSkip(workspace, result.skipped.files)) {
         config.events?.({
           type: 'notice',
           level: 'warn',
