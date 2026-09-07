@@ -14,13 +14,34 @@ import path from 'node:path';
 
 import { SYSTEM_CONFIG_KEY, type SystemConfig } from '@topos/core';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ToposHost } from '@/host.js';
+
+const { auditCleanup } = vi.hoisted(() => ({ auditCleanup: [] as Promise<void>[] }));
+
+vi.mock('@topos/core', async (importOriginal) => {
+  const core = await importOriginal<typeof import('@topos/core')>();
+  return {
+    ...core,
+    createSecurityAuditStore: (...args: Parameters<typeof core.createSecurityAuditStore>) => {
+      const store = core.createSecurityAuditStore(...args);
+      const cleanupExpired = store.cleanupExpired;
+      store.cleanupExpired = () => {
+        const pending = cleanupExpired();
+        auditCleanup.push(pending);
+        return pending;
+      };
+      return store;
+    },
+  };
+});
 
 const dirs: string[] = [];
 
 afterEach(async () => {
+  // 构造宿主会异步清理审计分片；等真实写入结束后才能删除夹具目录。
+  await Promise.all(auditCleanup.splice(0));
   await Promise.all(dirs.splice(0).map((one) => rm(one, { recursive: true, force: true })));
 });
 
