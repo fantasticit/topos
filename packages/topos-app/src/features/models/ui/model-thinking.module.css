@@ -1,0 +1,85 @@
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.choices > :global(.ant-checkbox-wrapper),
+.customOption {
+  min-height: 36px;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--foreground) / 0.025);
+}
+
+.choices > :global(.ant-checkbox-wrapper-checked) {
+  border-color: hsl(var(--foreground) / 0.48);
+}
+
+.customOption {
+  display: flex;
+  align-items: center;
+  padding: 4px 6px;
+}
+
+.customOption :global(.ant-checkbox-wrapper) {
+  min-width: 0;
+  flex: 1;
+}
+
+.customOption :global(.ant-checkbox-label) {
+  overflow-wrap: anywhere;
+}
+
+.editor {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+}
+
+.editorActions {
+  display: flex;
+  align-items: flex-start;
+  padding-top: 29px;
+}
+
+.mapping summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  cursor: pointer;
+  color: hsl(var(--subtle));
+  list-style: none;
+}
+
+.mapping[open] summary svg {
+  transform: rotate(90deg);
+}
+
+.mapping :global(.ant-form-item) {
+  margin-top: 8px;
+}
+
+@container (max-width: 600px) {
+  .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .editor {
+    grid-template-columns: 1fr 1fr;
+  }
+  .editorActions {
+    padding-top: 0;
+    grid-column: 1 / -1;
+  }
+}
+
+@media (pointer: coarse) {
+  .choices > :global(.ant-checkbox-wrapper),
+  .customOption {
+    min-height: 44px;
+  }
+}

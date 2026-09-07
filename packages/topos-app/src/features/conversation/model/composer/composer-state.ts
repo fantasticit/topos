@@ -24,7 +24,7 @@ export type ComposerAction =
       readonly keepRoute?: true | undefined;
     }
   | { readonly type: 'composer-send-shortcut'; readonly shortcut: ComposerSendShortcut }
-  | { readonly type: 'open-settings' }
+  | { readonly type: 'open-settings'; readonly pane?: 'appearance' | 'model' }
   | { readonly type: 'route'; readonly route: 'expert-skills' };
 export interface ComposerUploads {
   readonly uploadFile: UploadFile;

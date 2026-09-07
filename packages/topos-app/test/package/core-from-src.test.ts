@@ -39,6 +39,7 @@ const teamSrc = path.resolve(packageRoot, '../topos-plugin-team/src');
  */
 const SRC_OF: Readonly<Record<string, string>> = {
   '@topos/core/protocol': coreSrc,
+  '@topos/core/thinking': coreSrc,
   '@topos/core/observability': coreSrc,
   '@topos/core/plugin-commands': coreSrc,
   '@topos/core': coreSrc,
@@ -67,6 +68,7 @@ const SRC_OF: Readonly<Record<string, string>> = {
 const SUBPATHS_OF: Readonly<Record<string, readonly string[]>> = {
   '@topos/core': [
     '@topos/core/protocol',
+    '@topos/core/thinking',
     '@topos/core/observability',
     '@topos/core/plugin-commands',
   ],

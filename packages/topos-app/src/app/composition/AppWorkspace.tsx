@@ -1,3 +1,4 @@
+import { AppComposerDock } from './AppComposerDock.js';
 import { BookOpen } from 'lucide-react';
 import { activePluginSurfaces } from '@/app/routing/wiki-surface.js';
 import { composeWikiTask } from '@/app/composition/wiki-actions.js';
@@ -27,7 +28,7 @@ import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 import { createAutomationService } from '@/features/automation/data/index.js';
 import { connectorPort } from '@/features/connectors/data/index.js';
 import { createConversationService } from '@/features/conversation/data/index.js';
-import { ComposerDock, ConversationSearch, SubmitError } from '@/features/conversation/index.js';
+import { ConversationSearch, SubmitError } from '@/features/conversation/index.js';
 import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
 import { ExplainOverlay } from '@/features/library/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
@@ -572,7 +573,7 @@ export function AppWorkspace(props: AppProps) {
               />
             }
             composer={
-              <ComposerDock
+              <AppComposerDock
                 state={{
                   workspaceId: state.workspaceId,
                   currentSessionId: state.currentSessionId,

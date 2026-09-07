@@ -270,6 +270,7 @@ export interface LoopRunOptions {
   readonly maxOutputTokens?: number | undefined;
   readonly temperature?: number | undefined;
   readonly topP?: number | undefined;
+  readonly thinking?: import('../protocol/thinking.js').ThinkingRequest;
   readonly invariant?: InvariantOptions | undefined;
   readonly kindOf?: ToolKindResolver | undefined;
   readonly now?: (() => number) | undefined;

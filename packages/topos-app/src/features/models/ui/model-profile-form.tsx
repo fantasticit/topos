@@ -1,6 +1,8 @@
-import { Button, Checkbox, Form, Input, InputNumber, Select } from 'antd';
+import { Alert, Button, Checkbox, Form, Input, InputNumber, Select } from 'antd';
 import { ChevronRight, RotateCcw } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
+import { validateThinking, type ThinkingConfig } from '@topos/core/thinking';
+import { ModelThinkingFields } from './ModelThinkingFields.js';
 
 import { type ListedModel, type ModelModality } from '@/platform/host/contracts/model-listings.js';
 import styles from './model-profile-form.module.css';
@@ -8,6 +10,8 @@ import styles from './model-profile-form.module.css';
 export type EditablePurpose = Exclude<ListedModel['purpose'], 'unclassified'>;
 
 export interface ProfileDraft {
+  readonly thinkingInvalid?: boolean;
+  readonly thinking?: ThinkingConfig | undefined;
   readonly channelId: string;
   readonly displayName: string;
   readonly remoteModelId: string;
@@ -67,6 +71,8 @@ export function profileDraftOf(model: ListedModel): ProfileDraft {
     inputModalities: model.inputModalities,
     outputModalities: model.outputModalities,
     defaults: { ...model.defaults, purpose },
+    ...(model.thinking === undefined ? {} : { thinking: model.thinking }),
+    ...(model.thinkingInvalid === undefined ? {} : { thinkingInvalid: model.thinkingInvalid }),
     fillUsage: model.fillUsage ?? [],
     ...(model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow }),
     ...(model.rpmLimit === undefined ? {} : { rpmLimit: model.rpmLimit }),
@@ -82,6 +88,8 @@ export function withPurpose(draft: ProfileDraft, purpose: EditablePurpose): Prof
     inputModalities: modalities.input,
     outputModalities: modalities.output,
     defaults: { purpose },
+    thinking: purpose === 'chat' ? draft.thinking : undefined,
+    thinkingInvalid: purpose === 'chat' && draft.thinkingInvalid === true,
   };
 }
 
@@ -93,12 +101,25 @@ export function validProfileDraft(draft: ProfileDraft): boolean {
     draft.outputModalities.length > 0 &&
     positiveIntegerOrEmpty(draft.contextWindow) &&
     positiveIntegerOrEmpty(draft.rpmLimit) &&
-    validDefaults(draft)
+    validDefaults(draft) &&
+    validThinkingDraft(draft.thinking, draft.thinkingInvalid)
   );
 }
 
 function positiveIntegerOrEmpty(value: number | undefined): boolean {
   return value === undefined || (Number.isInteger(value) && value > 0);
+}
+
+function validThinkingDraft(config: ThinkingConfig | undefined, invalid?: boolean): boolean {
+  if (config === undefined) {
+    return invalid !== true;
+  }
+  try {
+    validateThinking(config);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function numberInRangeOrEmpty(value: unknown, minimum: number, maximum: number): boolean {
@@ -218,6 +239,20 @@ export function ProfileFields(props: {
           </Form.Item>
         </div>
       </FormSection>
+
+      {props.value.purpose === 'chat' && (
+        <FormSection title="思考设置" description="按当前模型支持的方式配置。">
+          {props.value.thinkingInvalid === true && (
+            <Alert type="error" showIcon title="思考配置无法读取，请重新选择配置方式并保存。" />
+          )}
+          <ModelThinkingFields
+            value={props.value.thinking}
+            onChange={(value) =>
+              props.onChange({ ...props.value, thinking: value, thinkingInvalid: false })
+            }
+          />
+        </FormSection>
+      )}
 
       <details className={styles.advancedSettings} open>
         <summary>

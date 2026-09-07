@@ -15,6 +15,7 @@ import type { MainRoute } from '../routing/nav.js';
 export interface AppState {
   readonly currentSessionId: string | null;
   readonly overlay: 'none' | 'settings';
+  readonly settingsPane?: 'appearance' | 'model' | undefined;
   readonly route: MainRoute;
   readonly scheme: 'light' | 'dark';
   readonly font: Appearance['font'];
@@ -94,7 +95,7 @@ export function initialState(): AppState {
 
 export type AppAction =
   | PreferenceAction
-  | { readonly type: 'open-settings' }
+  | { readonly type: 'open-settings'; readonly pane?: 'appearance' | 'model' }
   | { readonly type: 'close-settings' }
   | { readonly type: 'select-session'; readonly sessionId: string }
   | { readonly type: 'route'; readonly route: AppState['route'] }
@@ -145,7 +146,7 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
     return composerShortcut;
   }
   if (action.type === 'open-settings') {
-    return { ...state, overlay: 'settings' };
+    return { ...state, overlay: 'settings', settingsPane: action.pane };
   }
   if (action.type === 'close-settings') {
     return { ...state, overlay: 'none' };

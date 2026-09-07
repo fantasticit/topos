@@ -195,7 +195,18 @@ function workspaceFilesProps(hint: WorkspaceFilesHint | undefined): {
   return hint === undefined ? {} : { workspaceFiles: hint };
 }
 
+function SendRefusal({ message }: { message: string | undefined }) {
+  return message === undefined ? null : <Alert type="warning" showIcon title={message} />;
+}
+
+function sendDisabled(stops: boolean, reason: string | undefined): boolean {
+  return !stops && reason !== undefined;
+}
+
 export function AppComposer(props: {
+  thinkingControl?: import('react').ReactNode;
+  thinkingValue?: string | undefined;
+  sendBlockedReason?: string | undefined;
   workspaceId: string;
   sandboxMode: ComposerState['sandboxMode'];
   placement: 'launchpad' | 'transcript' | 'hidden';
@@ -628,12 +639,16 @@ export function AppComposer(props: {
             editorRef.current?.setText(submission.text);
             return;
           }
+          if (props.sendBlockedReason !== undefined) {
+            return;
+          }
           props.onSend?.(
             buildPayload({
               workspaceId: props.workspaceId,
               sandboxMode: props.sandboxMode,
               text: submission.text,
               ...modelChoice(props.currentModelId),
+              ...(props.thinkingValue === undefined ? {} : { thinkingValue: props.thinkingValue }),
             }),
           );
           editorRef.current?.clear();
@@ -660,6 +675,7 @@ export function AppComposer(props: {
                 onPick={pickSlash}
               />
             ) : null}
+            <SendRefusal message={props.sendBlockedReason} />
             <AttachRefusal
               message={attachRefusal}
               onDismiss={() => {
@@ -741,12 +757,14 @@ export function AppComposer(props: {
                     props.dispatch({ type: 'open-settings' });
                   }}
                 />
+                {props.thinkingControl}
                 <SendButton
                   /*
                    * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
                    * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
                    */
                   busy={stopsInsteadOfSends}
+                  disabled={sendDisabled(stopsInsteadOfSends, props.sendBlockedReason)}
                   sendShortcut={composerSendShortcut}
                   onStop={() => {
                     props.onStop?.();
@@ -778,6 +796,7 @@ export function AppComposer(props: {
 }
 
 function AnsweringComposer(props: {
+  thinkingControl?: import('react').ReactNode;
   workspaceId: string;
   sandboxMode: ComposerState['sandboxMode'];
   placement: 'launchpad' | 'transcript';
@@ -844,6 +863,7 @@ function AnsweringComposer(props: {
                  * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——
                  * 那次运行真的还挂着，只有中断收得了场。
                  */}
+                {props.thinkingControl}
                 {props.busy ? (
                   <SendButton busy onStop={props.onStop} onSend={() => undefined} />
                 ) : null}
@@ -883,6 +903,7 @@ function answering(
     composerSendShortcut: ComposerSendShortcut;
     models?: readonly ListedModel[];
     currentModelId?: string | null;
+    thinkingControl?: import('react').ReactNode;
     busy?: boolean;
     onStop?: () => void;
     onAnswer?: (payload: RequestAnswer) => void;
@@ -903,6 +924,7 @@ function answering(
       dispatch={props.dispatch}
       models={props.models ?? []}
       currentModelId={props.currentModelId ?? null}
+      thinkingControl={props.thinkingControl}
       composerSendShortcut={props.composerSendShortcut}
       pending={pending}
       busy={props.busy === true}

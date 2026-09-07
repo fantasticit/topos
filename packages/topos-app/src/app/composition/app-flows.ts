@@ -1,5 +1,6 @@
 import { codeOf, messageOf } from '@/shared/lib/report-error.js';
 import type { SummonRef } from '@topos/core/protocol';
+import { saveThinkingChoice } from '@/platform/browser/session-thinking.js';
 
 import { type AppAction, type AppState } from '@/app/composition/app-state.js';
 import { loadCapabilities } from '@/features/capabilities/data/index.js';
@@ -175,6 +176,12 @@ export async function sendLive(
     dispatch({ type: 'workspace', workspaceId: workspace.id });
     if (sessionId === null) {
       const session = await startSession(bridge, workspace.id);
+      saveThinkingChoice(
+        workspace.id,
+        session.sessionId,
+        payload.modelProfileId ?? '',
+        payload.thinkingValue,
+      );
       dispatchLive({ type: 'put-session', session });
       dispatch({ type: 'begin', sessionId: session.sessionId, workspaceId: workspace.id });
       sessionId = session.sessionId;
@@ -193,9 +200,17 @@ export async function sendLive(
        * 的说明。
        */
       ...(payload.modelProfileId === undefined ? {} : { modelProfileId: payload.modelProfileId }),
+      ...(payload.thinkingValue === undefined ? {} : { thinkingValue: payload.thinkingValue }),
     });
     dispatch({ type: 'route', route: 'transcript' });
-    await submitTurn(bridge, sessionId, payload.text, payload.sandboxMode, payload.modelProfileId);
+    await submitTurn(
+      bridge,
+      sessionId,
+      payload.text,
+      payload.sandboxMode,
+      payload.modelProfileId,
+      payload.thinkingValue,
+    );
   } catch (error) {
     dispatchLive({
       type: 'error',
@@ -296,6 +311,7 @@ export function submitErrorOf(parts: {
     lastErrorSessionId: string;
     lastUserText: string;
     lastUserModelProfileId: string;
+    lastUserThinkingValue?: string | undefined;
   };
   readonly bridge: HostBridge | undefined;
   readonly sessionId: string | null;
@@ -328,6 +344,7 @@ export function submitErrorOf(parts: {
         parts.sandboxMode,
         parts.dispatchLive,
         parts.live.lastUserModelProfileId === '' ? undefined : parts.live.lastUserModelProfileId,
+        parts.live.lastUserThinkingValue,
       );
     },
   };
@@ -348,6 +365,7 @@ export async function takeoverAndResend(
   dispatchLive: (action: LiveAction) => void,
   /** 原来那次点名的模型档案。**不带上它，重发会悄悄换成全局默认那一个。** */
   modelProfileId?: string | undefined,
+  thinkingValue?: string | undefined,
 ): Promise<void> {
   if (bridge === undefined || sessionId === null) {
     return;
@@ -356,7 +374,7 @@ export async function takeoverAndResend(
     await bridge.call('session.takeover', { sessionId });
     // 先把那条提示收掉：接管成功之后它已经不成立了，留着是在说一句假话。
     dispatchLive({ type: 'error', message: '' });
-    await submitTurn(bridge, sessionId, text, sandboxMode, modelProfileId);
+    await submitTurn(bridge, sessionId, text, sandboxMode, modelProfileId, thinkingValue);
   } catch (error) {
     dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error), sessionId });
   }

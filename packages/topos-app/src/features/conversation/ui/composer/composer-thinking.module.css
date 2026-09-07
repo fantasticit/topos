@@ -1,0 +1,27 @@
+.menu {
+  width: min(240px, calc(100vw - 24px));
+}
+.menu :global(.ant-dropdown-menu) {
+  max-height: min(360px, 60vh);
+  overflow: auto;
+}
+.menu :global(.ant-dropdown-menu-item) {
+  min-height: 32px;
+}
+.checkSpace {
+  display: inline-block;
+  width: 14px;
+}
+.defaultRow {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+.defaultRow > span {
+  color: hsl(var(--subtle));
+}
+@media (pointer: coarse) {
+  .menu :global(.ant-dropdown-menu-item) {
+    min-height: 44px;
+  }
+}

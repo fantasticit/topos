@@ -388,6 +388,47 @@ export const APP_MODULE_FULL_COVERAGE = [
   'packages/topos-app/src/shared/ui/session-replay.module.css',
 ];
 export const APP_MODULE_TARGETS = [
+  [
+    'packages/topos-app/src/app/composition/AppComposerDock.tsx',
+    ['test/app/thinking-wire.test.tsx'],
+  ],
+  // 思考配置的状态、提交接线与模型表单行为。
+  [
+    'packages/topos-app/src/app/composition/use-session-thinking.ts',
+    ['test/app/composition/session-thinking.test.ts', 'test/app/thinking-wire.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/platform/browser/session-thinking.ts',
+    ['test/app/composition/session-thinking.test.ts', 'test/app/thinking-wire.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/features/conversation/model/composer/thinking-selection.ts',
+    ['test/app/thinking-wire.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/features/conversation/ui/composer/ComposerThinking.tsx',
+    [
+      'test/features/conversation/ui/composer/ComposerThinking.test.tsx',
+      'test/app/thinking-wire.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/features/conversation/ui/composer/composer-thinking.module.css',
+    ['test/features/conversation/ui/composer/ComposerThinking.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/features/models/model/thinking-draft.ts',
+    ['test/features/models/model/thinking-draft.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/features/models/ui/ModelThinkingFields.tsx',
+    ['test/features/models/ui/ModelThinkingFields.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/features/models/ui/model-thinking.module.css',
+    ['test/features/models/ui/ModelThinkingFields.test.tsx'],
+  ],
+
   ['packages/topos-app/src/shared/ui/markdown.css', ['test/shared/ui/markdown-link.test.tsx']],
   [
     'packages/topos-app/src/shared/theme/native-chrome.css',

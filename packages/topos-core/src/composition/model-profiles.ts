@@ -1,4 +1,5 @@
 /** 用户级模型渠道、模型配置与能力绑定。密钥只存在渠道级，任何列表接口都不得返回原文。 */
+import { validateThinking } from '../model/thinking.js';
 
 export const MODEL_PURPOSES = [
   'chat',
@@ -55,6 +56,7 @@ export type ModelDefaults =
   | UnclassifiedModelDefaults;
 
 export interface ModelProfile {
+  readonly thinking?: import('../protocol/thinking.js').ThinkingConfig;
   readonly id: string;
   readonly channelId: string;
   /** 渠道内唯一、给用户看的配置别名。 */
@@ -232,6 +234,12 @@ export function validateModelProfile(profile: ModelProfile, allowUnclassified = 
   requirePositiveInteger(profile.contextWindow, 'contextWindow');
   requirePositiveInteger(profile.rpmLimit, 'rpmLimit');
   validateDefaults(profile);
+  if (profile.thinking !== undefined) {
+    if (profile.purpose !== 'chat') {
+      throw new TypeError('思考设置仅适用于对话模型。请先将模型类型设为对话。');
+    }
+    validateThinking(profile.thinking);
+  }
 }
 
 export function listModelChannels(doc: ModelProfileDoc): readonly ListedModelChannel[] {

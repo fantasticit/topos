@@ -379,3 +379,37 @@ describe('主机名提取', () => {
     expect(hostOnly(FAKE_CREDENTIAL)).toBe(REPORT_PLACEHOLDER);
   });
 });
+
+it('诊断导出保留思考参数和思考历史，并对两者脱敏', () => {
+  const model = redactSessionEvent(
+    1,
+    {
+      type: 'run.model',
+      runId: 'r1',
+      model: 'm1',
+      thinking: { effort: FAKE_CREDENTIAL },
+    },
+    redactor,
+  );
+  expect(JSON.parse(String(model.value?.event['thinking']))).toEqual({
+    effort: REPORT_PLACEHOLDER,
+  });
+  expect(model.omitted).toBe(0);
+  const assistant = redactSessionEvent(
+    2,
+    {
+      type: 'assistant.message',
+      reasoning: `分析 ${FAKE_CREDENTIAL}`,
+      toolCalls: [],
+    },
+    redactor,
+  );
+  expect(assistant.value?.event['reasoning']).toBe(`分析 ${REPORT_PLACEHOLDER}`);
+  expect(assistant.omitted).toBe(0);
+  const legacy = redactSessionEvent(
+    3,
+    { type: 'assistant.message', text: '历史正文', toolCalls: [] },
+    plain,
+  );
+  expect(legacy.value?.event).not.toHaveProperty('reasoning');
+});

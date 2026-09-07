@@ -300,6 +300,9 @@ registerModelVisibleEvent<UserMessageEvent>('user.message', (event) =>
 
 registerModelVisibleEvent<AssistantMessageEvent>('assistant.message', (event) => {
   const content: ModelContentBlock[] = [];
+  if (event.reasoning !== undefined && event.reasoning !== '') {
+    content.push({ kind: 'reasoning', text: event.reasoning });
+  }
   if (event.text !== undefined && event.text !== '') {
     content.push(text(event.text));
   }

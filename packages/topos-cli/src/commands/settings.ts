@@ -37,6 +37,7 @@ import {
   type ResolvedModelProfile,
 } from '@topos/core';
 import type { SettingSource, SettingSources } from '@topos/doctor';
+import { resolveThinking, type ThinkingRequest } from '@topos/core/thinking';
 
 import {
   DEFAULT_USER_ID,
@@ -79,8 +80,9 @@ export interface CliConfigDoc {
 }
 
 export interface ResolvedSettings extends ToposConfig {
+  readonly modelConfigurationError?: string;
   readonly sources: SettingSources;
-  readonly chatModelDefaults: Omit<ChatModelDefaults, 'purpose'>;
+  readonly chatModelDefaults: Omit<ChatModelDefaults, 'purpose'> & { thinking?: ThinkingRequest };
   /**
    * 读配置过程中的异常。**绝不静默**：一个坏掉的配置文档若被当成"没配过"，
    * 用户看到的是「我明明配过密钥」与「缺少模型端点配置」同时成立。
@@ -90,25 +92,57 @@ export interface ResolvedSettings extends ToposConfig {
 
 function chatDefaultsOf(
   profile: ResolvedModelProfile | undefined,
-): Omit<ChatModelDefaults, 'purpose'> {
+  includeThinking: boolean,
+): ResolvedSettings['chatModelDefaults'] {
   if (profile?.defaults.purpose !== 'chat') {
     return {};
   }
   const { temperature, topP, maxOutputTokens } = profile.defaults;
+  const thinking = includeThinking ? resolveThinking(profile.thinking) : undefined;
   return {
     ...(temperature === undefined ? {} : { temperature }),
     ...(topP === undefined ? {} : { topP }),
     ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
+    ...(thinking === undefined ? {} : { thinking }),
   };
 }
 
 function selectedChatDefaults(
   profile: ResolvedModelProfile | undefined,
   explicitModel: string | undefined,
-): Omit<ChatModelDefaults, 'purpose'> {
+  baseUrl: string | undefined,
+): ResolvedSettings['chatModelDefaults'] {
   return explicitModel !== undefined && explicitModel !== profile?.remoteModelId
     ? {}
-    : chatDefaultsOf(profile);
+    : chatDefaultsOf(profile, baseUrl === profile?.baseUrl);
+}
+
+function modelConfigurationWarnings(error: string | undefined): readonly string[] {
+  return error === undefined ? [] : [error];
+}
+
+function modelDefaultsResult(
+  profile: ResolvedModelProfile | undefined,
+  explicitModel: string | undefined,
+  baseUrl: string | undefined,
+): Pick<ResolvedSettings, 'chatModelDefaults' | 'modelConfigurationError'> {
+  try {
+    return { chatModelDefaults: selectedChatDefaults(profile, explicitModel, baseUrl) };
+  } catch (error) {
+    return {
+      chatModelDefaults: {},
+      modelConfigurationError: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+/** 诊断与设置读取可继续，真正启动模型请求前必须阻止无效配置。 */
+export function assertModelSettings(
+  config: Pick<ResolvedSettings, 'modelConfigurationError'>,
+): void {
+  if (config.modelConfigurationError !== undefined) {
+    throw new Error(config.modelConfigurationError);
+  }
 }
 
 /**
@@ -334,7 +368,7 @@ export async function resolveSettings(
   );
   const { endpoint, missing } = endpointOf(baseUrl, apiKey, model, auth);
   // 模型预设属于那份稳定档案，`TOPOS_MODEL` 指向其他模型时没有这份预设。
-  const chatModelDefaults = selectedChatDefaults(shared?.profile, explicitModel);
+  const modelDefaults = modelDefaultsResult(shared?.profile, explicitModel, endpoint?.baseUrl);
 
   const workspace = pick(nonBlank(env[ENV_KEYS.workspace]), await readSelection(runtime));
 
@@ -360,7 +394,7 @@ export async function resolveSettings(
     workspaceId: workspace.value ?? DEFAULT_WORKSPACE_ID,
     endpoint,
     missing,
-    chatModelDefaults,
+    ...modelDefaults,
     fillUsage: fromEnv.fillUsage.length > 0 ? fromEnv.fillUsage : fallback.fillUsage,
     contextWindow: fromEnv.contextWindow ?? fallback.contextWindow,
     usageScope: fromEnv.usageScope ?? fallback.usageScope,
@@ -371,6 +405,10 @@ export async function resolveSettings(
       apiKey: apiKey.source,
       model: model.source,
     },
-    warnings: [...warnings, ...fromEnv.unknownFillUsage.map((one) => `认不出的补零字段：${one}`)],
+    warnings: [
+      ...warnings,
+      ...modelConfigurationWarnings(modelDefaults.modelConfigurationError),
+      ...fromEnv.unknownFillUsage.map((one) => `认不出的补零字段：${one}`),
+    ],
   };
 }

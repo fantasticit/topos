@@ -6,6 +6,7 @@ import {
   type StoredRecord,
 } from '@topos/core';
 import { estimateContextTokens } from '@topos/plugin-context';
+import { replaysReasoning } from '@topos/core/thinking';
 
 import { ASSUMED_CONTEXT_WINDOW } from './context-config.js';
 import type { ToposHost } from './host.js';
@@ -37,7 +38,7 @@ function partOf(message: ModelMessage): ContextUsagePart {
   }
 }
 
-function estimateMessages(messages: readonly ModelMessage[]) {
+function estimateMessages(messages: readonly ModelMessage[], includeReasoning: boolean) {
   const totals: Record<ContextUsagePart, number> = {
     system: 0,
     conversation: 0,
@@ -46,7 +47,7 @@ function estimateMessages(messages: readonly ModelMessage[]) {
   };
   let unsizedBlobs = 0;
   for (const message of messages) {
-    const estimate = estimateContextTokens([message]);
+    const estimate = estimateContextTokens([message], includeReasoning);
     totals[partOf(message)] += estimate.estimatedTokens;
     unsizedBlobs += estimate.unsizedBlobs;
   }
@@ -94,7 +95,12 @@ export async function contextUsage(
   const history = deriveMessages(input.sessionId, records, {
     ...(runId === undefined ? {} : { audience: { runId } }),
   });
-  const estimated = estimateMessages(history.messages);
+  const estimated = estimateMessages(
+    history.messages,
+    replaysReasoning(
+      latestModel?.value.type === 'run.model' ? latestModel.value.thinking : undefined,
+    ),
+  );
   const latestTools = latestRecord(
     records,
     (event) => event.type === 'run.tools' && event.runId === runId,

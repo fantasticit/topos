@@ -98,6 +98,7 @@ export type PressureHistorySource = (
 ) => readonly EstimatableMessage[] | Promise<readonly EstimatableMessage[]>;
 
 export interface ContextPressureOptions {
+  readonly includeReasoning?: boolean | undefined;
   readonly bus: EventBus;
   /** 宿主可见事件的出口。 */
   readonly emit: (event: AgentEvent) => void;
@@ -219,7 +220,7 @@ export function attachContextPressure(options: ContextPressureOptions): Disposer
       return;
     }
     const messages = await (options.history ?? ((at: RequestPayload) => at.messages))(payload);
-    const estimate = estimateContextTokens(messages);
+    const estimate = estimateContextTokens(messages, options.includeReasoning);
     const crossed = crossedBy(estimate.estimatedTokens, thresholds);
     const previous = watermarks.get(payload.sessionId) ?? 0;
     watermarks.set(payload.sessionId, crossed?.ratio ?? 0);

@@ -7,6 +7,7 @@ import { cyclesOf, graphOf, modelGlobalsOf, violationsOf } from './module-graph.
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
 const sources = new Map(
   readdirSync(sourceRoot, { recursive: true, encoding: 'utf8' })
+    .map((file) => file.split(path.sep).join('/'))
     .filter((file) => /\.(tsx?|css|png)$/.test(file))
     .map((file) => [file.replaceAll('\\', '/'), readFileSync(path.join(sourceRoot, file), 'utf8')]),
 );

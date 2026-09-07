@@ -1,3 +1,4 @@
+import { validateThinking } from '@topos/core/thinking';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -131,6 +132,7 @@ function profileFrom(raw: unknown, id: string): ModelProfile {
     inputModalities: modalitiesOf(value.inputModalities, 'inputModalities'),
     outputModalities: modalitiesOf(value.outputModalities, 'outputModalities'),
     defaults: defaultsOf(value.defaults, purpose),
+    ...(value.thinking === undefined ? {} : { thinking: validateThinking(value.thinking) }),
     fillUsage,
     ...(contextWindow === undefined ? {} : { contextWindow }),
     ...(rpmLimit === undefined ? {} : { rpmLimit }),

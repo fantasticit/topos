@@ -108,6 +108,7 @@ export interface ToolCallRecord {
 }
 
 export interface AssistantMessageEvent extends SessionEventBase {
+  readonly reasoning?: string;
   readonly type: 'assistant.message';
   /** 只调工具不说话是常态，故文本可缺省。 */
   readonly text?: string;
@@ -283,6 +284,7 @@ export interface SessionStartedEvent extends SessionEventBase {
  * **记账事件，不进模型历史**：模型不需要知道自己叫什么。
  */
 export interface RunModelEvent extends SessionEventBase {
+  readonly thinking?: import('../protocol/thinking.js').ThinkingRequest;
   readonly type: 'run.model';
   readonly runId: string;
   /** 端点上的模型名，**与请求里那个一字不差**。记一个不同的比不记更糟。 */
@@ -558,7 +560,12 @@ export interface ToolResultBlock {
   readonly isError?: boolean;
 }
 
-export type ModelContentBlock = TextBlock | BlobBlock | ToolUseBlock | ToolResultBlock;
+export type ModelContentBlock =
+  | TextBlock
+  | BlobBlock
+  | ToolUseBlock
+  | ToolResultBlock
+  | { readonly kind: 'reasoning'; readonly text: string };
 
 /** 消息的出身：它由哪个会话的哪条日志记录、哪种事件派生而来。 */
 export interface MessageOrigin {

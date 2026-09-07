@@ -882,6 +882,7 @@ export class ToposHost {
     /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不传**。 */
     preapproval?: UnattendedPreapproval,
     inputId?: string,
+    thinkingValue?: string,
   ): Promise<HostSession> {
     /*
      * **身份与时刻在这里生成，而且只在这里**（`resumeQueued` 拿到的是已经有身份的那一份，
@@ -893,6 +894,7 @@ export class ToposHost {
       sessionId,
       { text, sandboxMode, modelProfileId, preapproval, inputId },
       (input) => this.dispatchInput(sessionId, input, false),
+      thinkingValue,
     );
   }
 

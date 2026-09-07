@@ -35,7 +35,7 @@ const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'),
  * 当成"应当浏览器安全"而误红，而误红的门禁最后一定被人放宽。要新增一个界面入口，
  * 就在这里点名——那一下正是应当被人看见的动作。
  */
-const BROWSER_SAFE = ['./protocol', './observability', './plugin-commands'];
+const BROWSER_SAFE = ['./protocol', './observability', './plugin-commands', './thinking'];
 
 /** dist 产物路径回推到源码路径：./dist/plugin/commands.js → src/plugin/commands.ts */
 function sourceOf(distPath: string): string {
@@ -166,6 +166,9 @@ describe('浏览器安全入口的模块图里没有 Node', () => {
       .map((reached) => reached.file)
       .sort();
 
-    expect(files).toEqual(['src/plugin/commands.ts', 'src/plugin/types.ts']);
+    expect(files).toEqual([
+      path.join('src', 'plugin', 'commands.ts'),
+      path.join('src', 'plugin', 'types.ts'),
+    ]);
   });
 });

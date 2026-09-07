@@ -13,6 +13,7 @@
  */
 import type { ModelContentBlock, ModelMessage } from '../../session/types.js';
 import type { ToolSchema, TransportRequest } from '../types.js';
+import { replaysReasoning, thinkingParameters } from '../thinking.js';
 
 export interface RequestBuildOptions {
   /**
@@ -30,6 +31,7 @@ export interface RequestBuildOptions {
 }
 
 interface WireMessage {
+  readonly reasoning_content?: string;
   readonly role: 'system' | 'user' | 'assistant' | 'tool';
   readonly content?: string;
   readonly tool_calls?: readonly WireToolCall[];
@@ -66,7 +68,7 @@ function textOf(blocks: readonly ModelContentBlock[]): string {
  * 一条消息可能携带多个工具结果，而端点要求**每个结果各占一条 `tool` 消息**；
  * 合并成一条会让第二个结果失去它的 `tool_call_id`，端点直接拒绝整个请求。
  */
-function messagesOf(message: ModelMessage): readonly WireMessage[] {
+function messagesOf(message: ModelMessage, replayReasoning: boolean): readonly WireMessage[] {
   const results = message.content.filter((block) => block.kind === 'tool_result');
   const wire: WireMessage[] = results.map((block) => {
     const result = block as Extract<ModelContentBlock, { kind: 'tool_result' }>;
@@ -78,10 +80,17 @@ function messagesOf(message: ModelMessage): readonly WireMessage[] {
   });
 
   const text = textOf(message.content);
+  const reasoning =
+    replayReasoning && message.role === 'assistant'
+      ? message.content
+          .filter((block) => block.kind === 'reasoning')
+          .map((block) => block.text)
+          .join('')
+      : '';
   const calls = message.content
     .filter((block) => block.kind === 'tool_use')
     .map((block) => toolCallOf(block as Extract<ModelContentBlock, { kind: 'tool_use' }>));
-  if (text === '' && calls.length === 0) {
+  if (text === '' && calls.length === 0 && reasoning === '') {
     // 附件块要先取回内容才能发出去，那是宿主的事；本传输层不碰对象库。
     // 剩下空壳的消息一律丢弃：端点不接受既没内容也没调用的消息。
     return wire;
@@ -89,6 +98,12 @@ function messagesOf(message: ModelMessage): readonly WireMessage[] {
   const role = message.role === 'system' || message.role === 'assistant' ? message.role : 'user';
   wire.push({
     role,
+    ...(reasoning !== ''
+      ? {
+          content: text,
+          reasoning_content: reasoning,
+        }
+      : {}),
     ...(text === '' ? {} : { content: text }),
     ...(calls.length === 0 ? {} : { tool_calls: calls }),
   });
@@ -110,7 +125,9 @@ export function buildChatRequest(
   request: TransportRequest,
   options: RequestBuildOptions = {},
 ): Record<string, unknown> {
-  const messages = request.messages.flatMap((message) => messagesOf(message));
+  // thinking.type 形状的思考续轮需要保留推理历史，其他映射不追加该扩展字段。
+  const replayReasoning = replaysReasoning(request.thinking);
+  const messages = request.messages.flatMap((message) => messagesOf(message, replayReasoning));
   const tools = request.tools ?? [];
   const maxTokensField = options.maxTokensField ?? 'max_tokens';
   return {
@@ -123,6 +140,7 @@ export function buildChatRequest(
     ...(request.maxOutputTokens === undefined ? {} : { [maxTokensField]: request.maxOutputTokens }),
     ...(request.temperature === undefined ? {} : { temperature: request.temperature }),
     ...(request.topP === undefined ? {} : { top_p: request.topP }),
+    ...thinkingParameters(request.thinking),
     ...(tools.length === 0 ? {} : { tools: toolsOf(tools) }),
   };
 }
