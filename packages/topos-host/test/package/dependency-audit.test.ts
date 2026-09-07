@@ -106,6 +106,9 @@ const RUNTIME_ALLOWLIST = [
   '@larksuiteoapi/node-sdk',
   '@larksuiteoapi/lark-mcp',
   'mcp-remote',
+  // 飞书 CLI 安装器分别解压 Windows ZIP 与 macOS/Linux tar.gz 发行包。
+  'fflate',
+  'tar',
   '@topos/connector-wecom',
   '@topos/connector-weixin',
   '@topos/plugin-connectors',
