@@ -10,7 +10,7 @@
 .root header p,
 .card > p,
 .note {
-  color: hsl(var(--muted-foreground));
+  color: hsl(var(--subtle));
   line-height: 1.7;
   margin: 0;
 }
