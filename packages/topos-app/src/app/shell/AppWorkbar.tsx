@@ -18,6 +18,7 @@ const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   connectors: '插件',
   workflows: '专家与技能',
   automation: '定时任务',
+  wiki: '知识库',
 };
 
 /**

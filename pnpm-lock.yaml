@@ -79,6 +79,9 @@ importers:
       '@topos/plugin-team':
         specifier: workspace:*
         version: link:../topos-plugin-team
+      '@topos/plugin-wiki':
+        specifier: workspace:*
+        version: link:../topos-plugin-wiki
       antd:
         specifier: ^6.6.0
         version: 6.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

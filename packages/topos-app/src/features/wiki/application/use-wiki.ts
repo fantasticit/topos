@@ -1,0 +1,61 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { WikiSnapshot } from '@topos/plugin-wiki/browser';
+import type { WikiService } from '../model/ports.js';
+
+export interface WikiPort {
+  readonly snapshot: WikiSnapshot | undefined;
+  readonly loading: boolean;
+  readonly error: string | undefined;
+  readonly refresh: () => void;
+}
+
+export function useWiki(service: WikiService | undefined, workspaceId: string): WikiPort {
+  const [state, setState] = useState<{
+    workspaceId: string;
+    snapshot?: WikiSnapshot;
+    loading: boolean;
+    error?: string;
+  }>({ workspaceId, loading: true });
+  const request = useRef(0);
+  const refresh = useCallback(() => {
+    const revision = ++request.current;
+    setState({ workspaceId, loading: true });
+    if (service === undefined) {
+      setState({ workspaceId, loading: false, error: '尚未连接后台服务。请等待连接恢复后重试。' });
+      return;
+    }
+    void service
+      .snapshot(workspaceId)
+      .then((value) => {
+        if (request.current !== revision) {
+          return;
+        }
+        setState({ workspaceId, loading: false, snapshot: value });
+      })
+      .catch((error: unknown) => {
+        if (request.current !== revision) {
+          return;
+        }
+        setState({
+          workspaceId,
+          loading: false,
+          error: error instanceof Error ? error.message : '知识库读取失败，请重试。',
+        });
+      });
+  }, [service, workspaceId]);
+  useEffect(() => {
+    refresh();
+    const onFocus = () => refresh();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      request.current += 1;
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [refresh]);
+  return {
+    snapshot: state.workspaceId === workspaceId ? state.snapshot : undefined,
+    loading: state.workspaceId !== workspaceId || state.loading,
+    error: state.workspaceId === workspaceId ? state.error : undefined,
+    refresh,
+  };
+}

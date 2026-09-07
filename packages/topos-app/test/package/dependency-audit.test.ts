@@ -76,7 +76,9 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * `@topos/plugin-connectors`：界面只消费连接器控制面的共享数据形状。入口导出的实现虽包含
  * Node 侧引擎，但 App 中全部是 `import type`，构建产物不会把实现带进 webview。
  */
+// 知识库只消费 /browser：界面声明、文件形状及链接索引均为无运行时 import 的纯函数。
 const ALLOW = [
+  '@topos/plugin-wiki',
   '@streamdown/code',
   '@streamdown/mermaid',
   '@tiptap/core',
@@ -209,6 +211,7 @@ describe('依赖与层边界', () => {
        */
       '@topos/plugin-subagent/session-id',
       '@topos/plugin-team/cursor',
+      '@topos/plugin-wiki/browser',
       /*
        * 第二个窄子入口。**同样只有子路径在表上**：成员 `ref` 的格式（造 + 解）住在那一个
        * 模块里，全部 import 都是纯类型。界面引它，是为了让那个格式**只有一份**——上一轮
