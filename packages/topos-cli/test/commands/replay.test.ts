@@ -194,7 +194,14 @@ describe('投影表：每一种会话事实都留下痕迹', () => {
     // 工具名从日志的 `tool.result.name` 直取：协议把 `name` 定成必填之后，
     // 重放不再退化成"一串调用标识"。
     expect([failed[0], fine[0]]).toEqual([
-      { type: 'tool.finished', callId: 'c1', kind: 'other', name: 'Read', status: 'error' },
+      {
+        type: 'tool.finished',
+        callId: 'c1',
+        kind: 'other',
+        name: 'Read',
+        status: 'error',
+        error: { code: 'TOOL_FAILED', message: '', retryable: false },
+      },
       { type: 'tool.finished', callId: 'c1', kind: 'other', name: 'Read', status: 'ok' },
     ]);
   });

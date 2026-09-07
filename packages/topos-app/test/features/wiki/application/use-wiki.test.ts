@@ -29,3 +29,29 @@ it('工作区切换丢弃旧请求，读取失败明确呈现并支持重试', a
   await waitFor(() => expect(result.current.snapshot?.initialized).toBe(true));
   expect(call).toHaveBeenLastCalledWith('two');
 });
+
+it('删除按发起工作区执行，迟到结果不刷新另一个工作区', async () => {
+  let finish = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const service = {
+    snapshot: vi.fn().mockResolvedValue({ initialized: true, pages: [], links: [] }),
+    remove: vi.fn().mockReturnValue(pending),
+  };
+  const view = renderHook(({ id }) => useWiki(service, id), { initialProps: { id: 'one' } });
+  await waitFor(() => expect(view.result.current.loading).toBe(false));
+  let deletion: Promise<void> | undefined;
+  act(() => {
+    deletion = view.result.current.remove?.('raw/source.txt');
+  });
+  view.rerender({ id: 'two' });
+  await waitFor(() => expect(view.result.current.loading).toBe(false));
+  const reads = service.snapshot.mock.calls.length;
+  await act(async () => {
+    finish();
+    await deletion;
+  });
+  expect(service.remove).toHaveBeenCalledWith('one', 'raw/source.txt');
+  expect(service.snapshot).toHaveBeenCalledTimes(reads);
+});

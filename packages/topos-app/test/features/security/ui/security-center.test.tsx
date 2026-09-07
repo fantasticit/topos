@@ -184,6 +184,16 @@ describe('安全中心', () => {
       ),
     ).toEqual([matching.id]);
   });
+  it('长操作说明与完整目标可从审计详情读取', async () => {
+    const port = securityPort();
+    const page = await port.loadAudit();
+    const event = { ...page.items[0]!, actionSummary: '操作说明'.repeat(80) };
+    render(
+      <SecurityAuditPane port={port} onLoad={async () => {}} page={{ ...page, items: [event] }} />,
+    );
+    fireEvent.click(document.querySelector('[data-audit-event]')!);
+    expect(document.querySelector('[data-audit-action]')?.textContent).toBe(event.actionSummary);
+  });
   it('原文导出取消不提交，最终确认期间不重复请求', async () => {
     const user = userEvent.setup();
     const port = securityPort();
@@ -305,12 +315,14 @@ describe('安全中心', () => {
     fireEvent.change(document.querySelector('[aria-label="工具"]') as Element, {
       target: { value: 'Bash' },
     });
-    fireEvent.change(document.querySelector('[aria-label="开始时间"]') as Element, {
-      target: { value: '2026-09-01T00:00' },
-    });
-    fireEvent.change(document.querySelector('[aria-label="结束时间"]') as Element, {
-      target: { value: '2026-09-02T23:59' },
-    });
+    await user.type(
+      document.querySelector('[aria-label="开始时间"]') as HTMLInputElement,
+      '2026-09-01 00:00{enter}',
+    );
+    await user.type(
+      document.querySelector('[aria-label="结束时间"]') as HTMLInputElement,
+      '2026-09-02 23:59{enter}',
+    );
     await user.click(
       Array.from(document.querySelectorAll('button')).find(
         (button) => button.textContent === '应用筛选',

@@ -31,3 +31,11 @@ describe('产物预览形态', () => {
     expect(decodePreviewText(new Uint8Array([104, 105]))).toBe('hi');
   });
 });
+
+it('HTML 按媒体类型与后备文件名进入页面预览', () => {
+  expect(previewModeOf('text/html; charset=utf-8')).toBe('html');
+  expect(previewModeOf('application/xhtml+xml')).toBe('html');
+  expect(previewModeOf('application/octet-stream', 'page.HTM')).toBe('html');
+  expect(previewModeOf('text/plain', 'page.html')).toBe('html');
+  expect(previewModeOf('application/zip', 'page.html')).toBe('degraded');
+});

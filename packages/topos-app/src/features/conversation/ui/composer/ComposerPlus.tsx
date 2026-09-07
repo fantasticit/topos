@@ -1,7 +1,7 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Button } from 'antd';
 import { Bot, ChevronRight, Plus, Sparkles, UsersRound } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import styles from '@/features/conversation/ui/composer/composer-plus.module.css';
 import type { SummonPort } from '@/features/skill-catalog/application/index.js';
@@ -49,6 +49,7 @@ const SUMMON_PANES = [
  * 一直躺着。**签名里只留读得到的那几个**，多一个就是一句没人验证的承诺。
  */
 export function ComposerPlus(props: {
+  renderAttachment?: ((close: () => void) => ReactNode) | undefined;
   assets: readonly LaunchpadAsset[];
   onPickSkill: (id: string) => void;
   onManageSkills: () => void;
@@ -96,71 +97,77 @@ export function ComposerPlus(props: {
           setQuery('');
         }}
       />
-      {pane === null ? null : (
-        <div className={styles.flyout}>
-          <div className={cx(menu.panel, styles.categories)} data-plus-menu="true">
-            <PlusEntry
-              pane="skill"
-              label="技能"
-              icon={Sparkles}
-              active={pane === 'skill'}
-              onOpen={(next) => {
-                setPane(next);
-                props.onOpenChange?.(true);
-              }}
-            />
-            {SUMMON_PANES.filter((entry) => cardsOf(entry.pane).length > 0).map((entry) => (
+      <div className={styles.flyout} hidden={pane === null}>
+        <div
+          className={cx(menu.panel, styles.categories)}
+          data-plus-menu={pane === null ? undefined : 'true'}
+        >
+          {props.renderAttachment?.(() => setOpen(null))}
+          {pane === null ? null : (
+            <>
               <PlusEntry
-                key={entry.pane}
-                pane={entry.pane}
-                label={entry.label}
-                icon={entry.icon}
-                active={pane === entry.pane}
+                pane="skill"
+                label="技能"
+                icon={Sparkles}
+                active={pane === 'skill'}
                 onOpen={(next) => {
                   setPane(next);
                   props.onOpenChange?.(true);
                 }}
               />
-            ))}
-          </div>
-          {pane === 'skill' ? (
-            <SkillPicker
-              skills={skills}
-              query={query}
-              nested
-              onQuery={setQuery}
-              onPick={(id) => {
-                props.onPickSkill(id);
-                setOpen(null);
-                setQuery('');
-              }}
-              onManage={() => {
-                setOpen(null);
-                props.onManageSkills();
-              }}
-            />
-          ) : null}
-          {pane === 'summon-expert' || pane === 'summon-team' ? (
-            <SummonPicker
-              cards={cardsOf(pane)}
-              summoned={props.summon?.summoned ?? null}
-              query={query}
-              nested
-              onQuery={setQuery}
-              onPick={takeSummon}
-              {...(props.summon?.onClear === undefined
-                ? {}
-                : {
-                    onClear: () => {
-                      props.summon?.onClear?.();
-                      setOpen(null);
-                      setQuery('');
-                    },
-                  })}
-            />
-          ) : null}
+              {SUMMON_PANES.filter((entry) => cardsOf(entry.pane).length > 0).map((entry) => (
+                <PlusEntry
+                  key={entry.pane}
+                  pane={entry.pane}
+                  label={entry.label}
+                  icon={entry.icon}
+                  active={pane === entry.pane}
+                  onOpen={(next) => {
+                    setPane(next);
+                    props.onOpenChange?.(true);
+                  }}
+                />
+              ))}
+            </>
+          )}
         </div>
-      )}
+        {pane === 'skill' ? (
+          <SkillPicker
+            skills={skills}
+            query={query}
+            nested
+            onQuery={setQuery}
+            onPick={(id) => {
+              props.onPickSkill(id);
+              setOpen(null);
+              setQuery('');
+            }}
+            onManage={() => {
+              setOpen(null);
+              props.onManageSkills();
+            }}
+          />
+        ) : null}
+        {pane === 'summon-expert' || pane === 'summon-team' ? (
+          <SummonPicker
+            cards={cardsOf(pane)}
+            summoned={props.summon?.summoned ?? null}
+            query={query}
+            nested
+            onQuery={setQuery}
+            onPick={takeSummon}
+            {...(props.summon?.onClear === undefined
+              ? {}
+              : {
+                  onClear: () => {
+                    props.summon?.onClear?.();
+                    setOpen(null);
+                    setQuery('');
+                  },
+                })}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

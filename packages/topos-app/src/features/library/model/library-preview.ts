@@ -1,4 +1,9 @@
-export type PreviewMode = 'image' | 'markdown' | 'text' | 'pdf' | 'degraded';
+export interface RetrievedPayload {
+  readonly mediaType: string;
+  readonly bytes: string;
+}
+
+export type PreviewMode = 'html' | 'image' | 'markdown' | 'text' | 'pdf' | 'degraded';
 
 const TEXTUAL = new Set([
   'application/json',
@@ -108,6 +113,9 @@ function extensionOf(name: string): string {
 function filenameModeOf(name: string): PreviewMode | undefined {
   const leaf = name.replaceAll('\\', '/').split('/').pop()?.toLowerCase() ?? '';
   const extension = extensionOf(leaf);
+  if (extension === 'html' || extension === 'htm') {
+    return 'html';
+  }
   if (MARKDOWN_EXTENSIONS.has(extension)) {
     return 'markdown';
   }
@@ -124,6 +132,13 @@ export function previewModeOf(mediaType: string, name: string = ''): PreviewMode
   }
   if (normalized === 'text/markdown' || normalized === 'text/x-markdown') {
     return 'markdown';
+  }
+  if (
+    normalized === 'text/html' ||
+    normalized === 'application/xhtml+xml' ||
+    (normalized === 'text/plain' && filenameModeOf(name) === 'html')
+  ) {
+    return 'html';
   }
   if (normalized.startsWith('text/') || TEXTUAL.has(normalized)) {
     return 'text';

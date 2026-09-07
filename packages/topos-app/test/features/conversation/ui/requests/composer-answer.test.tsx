@@ -214,15 +214,25 @@ describe('composer 应答面', () => {
       <ComposerAnswer pending={governedPending} onAnswer={(payload) => calls.push(payload)} />,
     );
 
+    await user.click(document.querySelector('[role="combobox"]')!);
     expect(document.querySelector('[data-answer-candidate="allow-session-path"]')).not.toBeNull();
     expect(document.querySelector('[data-answer-candidate="deny-workspace-path"]')).not.toBeNull();
-    await user.selectOptions(document.querySelector('select')!, 'allow-workspace-service');
+    await user.click(
+      document.querySelector(
+        '.ant-select-dropdown [data-answer-candidate="allow-workspace-service"]',
+      )!,
+    );
     expect(
       document.querySelector('[data-candidate-range="allow-workspace-service"]')?.textContent,
     ).toContain('remote');
     expect(document.querySelector('[data-permission-summary]')).not.toBeNull();
     expect(document.querySelector('[data-approval-target]')).not.toBeNull();
-    await user.selectOptions(document.querySelector('select')!, 'allow-workspace-path');
+    await user.click(document.querySelector('[role="combobox"]')!);
+    await user.click(
+      document.querySelector(
+        '.ant-select-dropdown [data-answer-candidate="allow-workspace-path"]',
+      )!,
+    );
     await user.click(document.querySelector('[data-answer-confirm]')!);
     expect(calls).toEqual([
       { type: 'permission', decision: 'allowed-once', candidateId: 'allow-workspace-path' },

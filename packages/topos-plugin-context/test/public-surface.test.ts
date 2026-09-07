@@ -28,7 +28,7 @@ describe('产线代码的 import 面', () => {
     expect(files.filter((text) => text.includes("from '@core"))).toEqual([]);
   });
 
-  it('非相对 import 只有 core 的两个入口——不悄悄长出第三方依赖', async () => {
+  it('非相对 import 仅使用登记的 core 公开入口与 Node 内置模块', async () => {
     const specifiers = (await sources()).flatMap((text) =>
       [...text.matchAll(/from\s+'([^']+)'/g)].map((match) => match[1] ?? ''),
     );
@@ -37,6 +37,7 @@ describe('产线代码的 import 面', () => {
     expect(external.sort()).toEqual([
       '@topos/core',
       '@topos/core/extension',
+      '@topos/core/thinking',
       '@topos/core/tool-guard',
       'node:path',
       'node:url',

@@ -229,7 +229,7 @@ function kindOfAssignee(assignee: string): ActiveDockKind {
  *
  * `workflow` 不是工作项，回 `undefined`。
  */
-function workIdOfRow(row: GuiRow): string | undefined {
+export function workIdOfRow(row: GuiRow): string | undefined {
   if (row.kind === 'task') {
     return row.id.startsWith('task-') ? row.id.slice('task-'.length) : undefined;
   }

@@ -14,6 +14,9 @@ import { AppSettings } from '@/app/composition/AppSettings.js';
 import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.js';
 import { WorkspaceRoutes } from '@/app/composition/WorkspaceRoutes.js';
 import {
+  composerPlacementOf,
+  submitErrorOf,
+  summonTaskHandlerOf,
   sidebarHandlers,
   workbarThreadOf,
   workspaceRevealProps,
@@ -39,11 +42,6 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 
 import { StartupCurtain } from '@/app/bootstrap/StartupCurtain.js';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
-import {
-  composerPlacementOf,
-  submitErrorOf,
-  summonTaskHandlerOf,
-} from '@/app/composition/app-flows.js';
 import { initialState, reduceApp } from '@/app/composition/app-state.js';
 import {
   desktopPreferencePortsOf,

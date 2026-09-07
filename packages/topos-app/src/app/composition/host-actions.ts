@@ -22,6 +22,7 @@ import {
   explainArtifact,
   loadAllArtifacts,
   revealArtifact,
+  deleteArtifactFile,
 } from '@/features/library/data/index.js';
 import { type ArtifactExplanation } from '@/features/library/model/index.js';
 import {
@@ -54,6 +55,7 @@ import type { LiveAction } from './live-state.js';
 export interface HostActions {
   explainArtifact(id: string): Promise<ArtifactExplanation | undefined>;
   /** 在系统文件管理器里打开这件产物所在的位置。 */
+  deleteArtifactFile(id: string, workspaceId: string): Promise<void>;
   revealArtifact(id: string): Promise<void>;
   /**
    * 在系统文件管理器里打开一个工作区的文件夹。
@@ -122,6 +124,8 @@ export function createHostActions(
 ): HostActions {
   return {
     explainArtifact: (id) => explainArtifact(bridge, id, workspaceId),
+    deleteArtifactFile: (id, targetWorkspaceId) =>
+      deleteArtifactFile(bridge, id, targetWorkspaceId),
     revealArtifact: (id) => revealArtifact(bridge, id, workspaceId),
     revealWorkspace: (id) => openWorkspaceFolder(bridge, id, dispatch),
     uploadFile: (name, bytes) => uploadFile(bridge, name, bytes, workspaceId),

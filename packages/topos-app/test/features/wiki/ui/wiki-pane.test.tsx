@@ -108,3 +108,20 @@ it('同一片段链接重复点击都重新定位标题', () => {
     Element.prototype.scrollIntoView = original;
   }
 });
+
+it('纯文本来源保留原始换行、缩进和代码字符，不套用 Markdown 语法', () => {
+  const text =
+    '3.3 工具流水线\nexport function apply(ctx) {\n  ctx.register(tool)\n}\n\n- 原始条目\n<config>raw</config>';
+  const content = buildWikiSnapshot([{ path: 'raw/source.txt', text }]);
+  const { container } = render(
+    <WikiPane
+      workspaceId="one"
+      workspaces={[]}
+      onWorkspace={vi.fn()}
+      onCompose={vi.fn()}
+      port={{ snapshot: content, loading: false, error: undefined, refresh: vi.fn() }}
+    />,
+  );
+  expect(container.querySelector('article pre')?.textContent).toBe(text);
+  expect(container.querySelector('article ul')).toBeNull();
+});

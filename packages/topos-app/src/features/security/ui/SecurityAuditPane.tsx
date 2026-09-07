@@ -1,6 +1,7 @@
-import { Alert, Button, Input, Select, Tag } from 'antd';
+import { Alert, Button, DatePicker, Input, Select } from 'antd';
 import { ChevronLeft, ChevronRight, FileJson2, ListPlus } from 'lucide-react';
 import { useState } from 'react';
+import type { Dayjs } from 'dayjs';
 
 import type {
   ApprovalDecisionSource,
@@ -10,13 +11,11 @@ import type {
   SecurityAuditQuery,
 } from '@topos/core/protocol';
 
-import {
-  approvalDecisionLabel,
-  approvalResourceLabel,
-} from '@/features/security/model/security-center-view.js';
+import { approvalResourceLabel } from '@/features/security/model/security-center-view.js';
 import type { SecurityPort } from '@/features/security/model/security-port.js';
 import { useSecurityOperation } from '@/features/security/application/use-security-operation.js';
 import styles from '@/features/security/ui/security-center.module.css';
+import { SecurityAuditList } from '@/features/security/ui/SecurityAuditList.js';
 
 export function SecurityAuditPane(props: {
   readonly page: SecurityAuditPage;
@@ -33,8 +32,8 @@ export function SecurityAuditPane(props: {
   const [workspaceId, setWorkspaceId] = useState(props.port.workspaceId ?? '');
   const [sessionId, setSessionId] = useState('');
   const [toolName, setToolName] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [from, setFrom] = useState<Dayjs | null>(null);
+  const [to, setTo] = useState<Dayjs | null>(null);
 
   const queryOf = (
     page: number,
@@ -47,8 +46,8 @@ export function SecurityAuditPane(props: {
     ...(resource === 'all' ? {} : { resourceKind: resource }),
     ...(decision === 'all' ? {} : { decision: decision as SecurityAuditEvent['decision'] }),
     ...(source === 'all' ? {} : { decisionSource: source as ApprovalDecisionSource }),
-    ...(from === '' ? {} : { from: new Date(from).getTime() }),
-    ...(to === '' ? {} : { to: new Date(to).getTime() }),
+    ...(from === null ? {} : { from: from.valueOf() }),
+    ...(to === null ? {} : { to: to.valueOf() }),
     ...changes,
   });
   const reload = (changes: Partial<SecurityAuditQuery> = {}) => {
@@ -104,109 +103,129 @@ export function SecurityAuditPane(props: {
     <div className={styles.stack} data-security-audit>
       {error !== '' ? <Alert type="error" role="alert" title={error} showIcon /> : null}
       <div className={styles.filters}>
-        <Input
-          aria-label="工作区"
-          placeholder="全部工作区"
-          value={workspaceId}
-          onChange={(event) => setWorkspaceId(event.target.value)}
-          onPressEnter={() => reload({ workspaceId })}
-        />
-        <Input
-          aria-label="任务"
-          placeholder="任务标识"
-          value={sessionId}
-          onChange={(event) => setSessionId(event.target.value)}
-          onPressEnter={() => reload({ sessionId: sessionId || undefined })}
-        />
-        <Input
-          aria-label="工具"
-          placeholder="工具名称"
-          value={toolName}
-          onChange={(event) => setToolName(event.target.value)}
-          onPressEnter={() => reload({ toolName: toolName || undefined })}
-        />
-        <Select
-          aria-label="资源类别"
-          value={resource}
-          onChange={selectResource}
-          options={[
-            { value: 'all', label: '全部资源' },
-            ...(
-              [
-                'path',
-                'command',
-                'command-pattern',
-                'network',
-                'external-tool',
-                'bulk-delete',
-                'quota',
-                'exact-call',
-              ] as ApprovalMatcher['kind'][]
-            ).map((value) => ({ value, label: approvalResourceLabel(value) })),
-          ]}
-        />
-        <Select
-          aria-label="审批结论"
-          value={decision}
-          onChange={selectDecision}
-          options={[
-            { value: 'all', label: '全部结论' },
-            { value: 'approved', label: '已批准' },
-            { value: 'denied', label: '已拒绝' },
-            { value: 'cancelled', label: '已取消' },
-            { value: 'unavailable', label: '无应答通道' },
-          ]}
-        />
-        <Select
-          aria-label="裁决来源"
-          value={source}
-          onChange={selectSource}
-          options={[
-            { value: 'all', label: '全部来源' },
-            { value: 'hard-protection', label: '强制保护' },
-            { value: 'deny-rule', label: '拒绝规则' },
-            { value: 'allow-rule', label: '允许规则' },
-            { value: 'task-preapproval', label: '任务预批准' },
-            { value: 'mode-policy', label: '模式策略' },
-            { value: 'user', label: '人工裁决' },
-            { value: 'no-channel', label: '无应答通道' },
-            { value: 'audit-failure', label: '审计故障' },
-          ]}
-        />
-        <Input
-          aria-label="开始时间"
-          type="datetime-local"
-          value={from}
-          onChange={(event) => setFrom(event.target.value)}
-        />
-        <Input
-          aria-label="结束时间"
-          type="datetime-local"
-          value={to}
-          onChange={(event) => setTo(event.target.value)}
-        />
+        <label className={styles.filterField}>
+          <span>工作区</span>
+          <Input
+            aria-label="工作区"
+            placeholder="全部工作区"
+            value={workspaceId}
+            onChange={(event) => setWorkspaceId(event.target.value)}
+            onPressEnter={() => reload({ workspaceId })}
+          />
+        </label>
+        <label className={styles.filterField}>
+          <span>任务</span>
+          <Input
+            aria-label="任务"
+            placeholder="任务标识"
+            value={sessionId}
+            onChange={(event) => setSessionId(event.target.value)}
+            onPressEnter={() => reload({ sessionId: sessionId || undefined })}
+          />
+        </label>
+        <label className={styles.filterField}>
+          <span>工具</span>
+          <Input
+            aria-label="工具"
+            placeholder="工具名称"
+            value={toolName}
+            onChange={(event) => setToolName(event.target.value)}
+            onPressEnter={() => reload({ toolName: toolName || undefined })}
+          />
+        </label>
+        <label className={styles.filterField}>
+          <span>资源类别</span>
+          <Select
+            aria-label="资源类别"
+            value={resource}
+            onChange={selectResource}
+            options={[
+              { value: 'all', label: '全部资源' },
+              ...(
+                [
+                  'path',
+                  'command',
+                  'command-pattern',
+                  'network',
+                  'external-tool',
+                  'bulk-delete',
+                  'quota',
+                  'exact-call',
+                ] as ApprovalMatcher['kind'][]
+              ).map((value) => ({ value, label: approvalResourceLabel(value) })),
+            ]}
+          />
+        </label>
+        <label className={styles.filterField}>
+          <span>审批结论</span>
+          <Select
+            aria-label="审批结论"
+            value={decision}
+            onChange={selectDecision}
+            options={[
+              { value: 'all', label: '全部结论' },
+              { value: 'approved', label: '已批准' },
+              { value: 'denied', label: '已拒绝' },
+              { value: 'cancelled', label: '已取消' },
+              { value: 'unavailable', label: '无应答通道' },
+            ]}
+          />
+        </label>
+        <label className={styles.filterField}>
+          <span>裁决来源</span>
+          <Select
+            aria-label="裁决来源"
+            value={source}
+            onChange={selectSource}
+            options={[
+              { value: 'all', label: '全部来源' },
+              { value: 'hard-protection', label: '强制保护' },
+              { value: 'deny-rule', label: '拒绝规则' },
+              { value: 'allow-rule', label: '允许规则' },
+              { value: 'task-preapproval', label: '任务预批准' },
+              { value: 'mode-policy', label: '模式策略' },
+              { value: 'user', label: '人工裁决' },
+              { value: 'no-channel', label: '无应答通道' },
+              { value: 'audit-failure', label: '审计故障' },
+            ]}
+          />
+        </label>
+        <label className={styles.filterField}>
+          <span>开始时间</span>
+          <DatePicker
+            aria-label="开始时间"
+            placeholder="开始时间"
+            showTime
+            needConfirm={false}
+            allowClear
+            format="YYYY-MM-DD HH:mm"
+            value={from}
+            onCalendarChange={(date) => setFrom(Array.isArray(date) ? (date[0] ?? null) : date)}
+            onChange={setFrom}
+          />
+        </label>
+        <label className={styles.filterField}>
+          <span>结束时间</span>
+          <DatePicker
+            aria-label="结束时间"
+            placeholder="结束时间"
+            showTime
+            needConfirm={false}
+            allowClear
+            format="YYYY-MM-DD HH:mm"
+            value={to}
+            onCalendarChange={(date) => setTo(Array.isArray(date) ? (date[0] ?? null) : date)}
+            onChange={setTo}
+          />
+        </label>
+      </div>
+      <div className={styles.filterActions}>
         <Button onClick={() => reload()}>应用筛选</Button>
         <span className={styles.total}>
           共 {props.page.total} 条，每页 {props.page.pageSize} 条
         </span>
       </div>
-      <div className={styles.auditList}>
-        {props.page.items.map((event) => (
-          <Button
-            type="text"
-            key={`${event.id}:${event.type}:${event.at}`}
-            className={styles.auditRow ?? ''}
-            data-audit-event={event.id}
-            onClick={() => open(event)}
-          >
-            <time>{new Date(event.at).toLocaleString()}</time>
-            <strong>{event.actionSummary}</strong>
-            <span>{event.targetSummary ?? '目标未提供'}</span>
-            <Tag>{approvalDecisionLabel(event)}</Tag>
-            <small>{event.execution?.status ?? '尚无执行结果'}</small>
-          </Button>
-        ))}
-      </div>
+      <SecurityAuditList items={props.page.items} onOpen={open} />
       <div className={styles.pagination}>
         <Button
           icon={<ChevronLeft size={14} />}
@@ -234,6 +253,10 @@ export function SecurityAuditPane(props: {
           <div className={styles.detail}>
             {error !== '' ? <Alert type="error" role="alert" title={error} showIcon /> : null}
             <dl>
+              <div>
+                <dt>操作说明</dt>
+                <dd data-audit-action>{selected.actionSummary}</dd>
+              </div>
               <div>
                 <dt>审计编号</dt>
                 <dd>{selected.id}</dd>

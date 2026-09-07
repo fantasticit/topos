@@ -27,3 +27,14 @@
   top: auto;
   bottom: 0;
 }
+
+.attachmentEntry {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.flyout[hidden] {
+  display: none;
+}

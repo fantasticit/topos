@@ -119,7 +119,7 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
 }
 
 describe('活动面板接的是工作项树', () => {
-  it('宿主发来的基线帧里那一项，在转录里没有行，却在面板上有一行', async () => {
+  it('工作区基线不作为当前活动，当前会话实际推进后才显示', async () => {
     // jsdom 缺省视口（1024）窄于面板的折叠断点，那时面板收成一枚徽章、一行都不渲染。
     Object.defineProperty(window, 'innerWidth', {
       writable: true,
@@ -149,9 +149,34 @@ describe('活动面板接的是工作项树', () => {
         ]),
       });
     });
-    // `resetRows` 明写没见过的项不建行，所以转录里一定没有这一行——面板上有，
-    // 就只可能是从工作项树来的。
+    // 仅同步工作区基线，不代表这条对话参与了该任务。
     expect(document.querySelector('[data-dock-target="task-w-9"]')).toBeNull();
+    expect(document.querySelector('[data-dock-row="task-w-9"]')).toBeNull();
+    await act(async () => {
+      host.emit({
+        type: 'frame',
+        sessionId: 'a',
+        frame: {
+          v: 1,
+          runId: 'r1',
+          seq: 2,
+          ts: 2,
+          kind: 'event',
+          event: {
+            type: 'work.delta',
+            changed: [
+              {
+                id: 'w-9',
+                title: '整理上一轮的结论',
+                status: 'blocked',
+                scope: 'workspace',
+                assignee: 'self',
+              },
+            ],
+          },
+        } as unknown as ServerFrame,
+      });
+    });
     expect(document.querySelector('[data-dock-row="task-w-9"]')).not.toBeNull();
   });
 });

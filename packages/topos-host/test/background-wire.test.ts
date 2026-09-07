@@ -65,6 +65,7 @@ async function runOneTurn(host: Parameters<Parameters<typeof withHost>[0]>[0]): 
   };
   host.onEnvelope(listener);
   host.attach(listener, 'bg', 0);
+  await host.security.writeSettings('w1', 'workspace', { mode: 'autonomous' });
   await host.submit('bg', '起个服务', 'danger-full-access');
   await settled;
 }

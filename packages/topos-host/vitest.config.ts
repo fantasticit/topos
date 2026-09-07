@@ -125,6 +125,8 @@ export default defineConfig({
   },
   test: {
     globals: false,
+    setupFiles: ['test/setup-audit-cleanup.ts'],
+    sequence: { hooks: 'list' },
     environment: 'node',
     include: ['test/**/*.test.ts'],
     testTimeout: 30_000,

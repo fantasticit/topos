@@ -41,7 +41,12 @@ export interface StorageProvider {
    * 泛型而不是两个方法：两条流要的是**同一种存储能力**（只追加、分片、按序号读），
    * 各开一个方法只会逼每个提供方把同一份实现抄两遍。
    */
-  createEventStore<T = SessionEvent>(root: string): EventStore<T>;
+  createEventStore<T = SessionEvent>(
+    root: string,
+    options?: {
+      readonly recoverDuplicateSequences?: readonly string[];
+    },
+  ): EventStore<T>;
 }
 
 /** 配置形态：内置名，或直接给一个实现。 */
@@ -51,7 +56,10 @@ const LOCAL_STORAGE: StorageProvider = Object.freeze({
   id: 'local',
   createDocStore: (root: string) => createLocalDocStore({ root }),
   createBlobStore: (root: string) => createLocalBlobStore({ root }),
-  createEventStore: <T>(root: string) => createLocalEventStore<T>({ root }),
+  createEventStore: <T>(
+    root: string,
+    options?: { readonly recoverDuplicateSequences?: readonly string[] },
+  ) => createLocalEventStore<T>({ root, ...options }),
 });
 
 function isProvider(value: unknown): value is StorageProvider {

@@ -1,3 +1,6 @@
+import { deleteWorkspaceFile } from './file-deletion.js';
+import path from 'node:path';
+import { DEFAULT_OUTPUT_DIRNAME } from '@topos/core';
 import type { BlobStore, PreviewSeam, WorkspaceContext } from '@topos/core';
 import {
   explainLookup,
@@ -270,4 +273,26 @@ export async function revealArtifact(
   }
   await revealPath(command);
   return { path: finalTarget, selected: isFile };
+}
+
+export async function deleteArtifactFile(
+  workspace: WorkspaceContext,
+  id: string,
+  confirmed: unknown,
+): Promise<void> {
+  const lookup = await artifactLibraryFor(workspace).get(id);
+  if (lookup.kind === 'missing') {
+    throw new HostError('LIBRARY_MISSING', '资料记录不存在，无法删除。请刷新资料库后重试。');
+  }
+  const target = deliveredPathOf(workspace.scope.root, lookup.entry.artifact);
+  if (target === undefined) {
+    throw new HostError('DELETE_NO_FILE', '这份资料没有可定位的工作区文件。请在文件管理器中检查。');
+  }
+  const directory = path.join(workspace.scope.root, DEFAULT_OUTPUT_DIRNAME);
+  await deleteWorkspaceFile(
+    workspace.scope.root,
+    DEFAULT_OUTPUT_DIRNAME,
+    path.relative(directory, target).split(path.sep).join('/'),
+    confirmed,
+  );
 }

@@ -106,3 +106,8 @@ describe('内容安全策略', () => {
     expect(csp?.['base-uri']).toEqual(["'self'"]);
   });
 });
+
+it('资料图片可从网页来源加载，脚本权限仍限于应用与插件', () => {
+  expect(csp?.['img-src']).toEqual(expect.arrayContaining(['https:', 'http:']));
+  expect(csp?.['script-src']).not.toEqual(expect.arrayContaining(['https:', 'http:', '*']));
+});

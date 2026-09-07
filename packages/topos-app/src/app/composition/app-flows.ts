@@ -431,6 +431,7 @@ export function libraryHandlers(actions: HostActions | undefined) {
   return {
     onExplain: actions.explainArtifact,
     onReveal: actions.revealArtifact,
+    onDelete: actions.deleteArtifactFile,
     onKindChange: (kind: string) => {
       void actions.searchArtifacts(kind);
     },

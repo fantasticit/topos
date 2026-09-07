@@ -376,33 +376,33 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
    * 服务，还留着的中间文件按定义都没有主人；抢锁之前扫就是在删别人正在写的那个。
    * 整段理由（连同那两个文件里躺着完整引导凭据这件事）写在 `stale-temp.ts` 的文件头。
    */
-  const swept = await sweepStaleTemporaries(target.home);
-  if (swept.length > 0) {
-    try {
-      stderr.write(
-        `[topos-host] 清理了 ${String(swept.length)} 个上次未写完的中间文件——` +
-          '说明上一次后台服务不是正常退出的。\n',
-      );
-    } catch {
-      // 同下面那条：一行排障日志写不下来，不该把启动打断（`health/log.ts` 那条原则）。
-    }
-  }
-  // **锁也得还**：不还的话这个数据根下一次启动会撞上一把没有主人的锁，
-  // 而它的持有者已经不在了——那正是端口这条路唯一不该出现的形态。
   unwind.push(() => lock.release());
-  /*
-   * **壳退出时本进程必须活下来**（§2.2）。理由与它挡住的那两条死法写在
-   * `parent-watchdog.ts` 的文件头上。这一步不依赖任何别的东西，越早越好。
-   */
-  const restoreRoot = outliveParent(argv);
-  unwind.push(restoreRoot);
-  const host = createDesktopHost(target, {
-    ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
-  });
-  unwind.push(() => {
-    host.dispose();
-  });
   try {
+    const swept = await sweepStaleTemporaries(target.home);
+    if (swept.length > 0) {
+      try {
+        stderr.write(
+          `[topos-host] 清理了 ${String(swept.length)} 个上次未写完的中间文件——` +
+            '说明上一次后台服务不是正常退出的。\n',
+        );
+      } catch {
+        // 同下面那条：一行排障日志写不下来，不该把启动打断（`health/log.ts` 那条原则）。
+      }
+    }
+    // **锁也得还**：不还的话这个数据根下一次启动会撞上一把没有主人的锁，
+    // 而它的持有者已经不在了——那正是端口这条路唯一不该出现的形态。
+    /*
+     * **壳退出时本进程必须活下来**（§2.2）。理由与它挡住的那两条死法写在
+     * `parent-watchdog.ts` 的文件头上。这一步不依赖任何别的东西，越早越好。
+     */
+    const restoreRoot = outliveParent(argv);
+    unwind.push(restoreRoot);
+    const host = createDesktopHost(target, {
+      ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
+    });
+    unwind.push(() => {
+      host.dispose();
+    });
     return await wireDaemon({
       options,
       target,

@@ -76,6 +76,7 @@ describe('用户那一轮', () => {
         await waitFor('第一句发出去', () => seen.length === 1);
         expect(seen[0]?.text).toBe('第一句');
         expect(seen[0]?.at).toEqual(expect.any(Number));
+        await waitFor('第一轮驱动就绪', () => host.sessions.get('s1')?.phase === 'running');
 
         // 这一句进队列：它还没轮到，屏幕上该出现的是队列条，不是对话流。
         await host.submit('s1', '第二句', 'read-only');
@@ -86,6 +87,7 @@ describe('用户那一轮', () => {
         await waitFor('第二句轮到了', () => seen.length === 2);
         expect(seen.map((item) => item.text)).toEqual(['第一句', '第二句']);
         expect(seen[1]?.at).toEqual(expect.any(Number));
+        await waitFor('第二轮驱动就绪', () => host.sessions.get('s1')?.phase === 'running');
 
         held.finish('s1');
       },
@@ -107,6 +109,7 @@ describe('用户那一轮', () => {
         void host.submit('s1', '这句话不该被别人看见', 'read-only');
         await waitFor('s1 那侧收到', () => watchingS1.length === 1);
         expect(watchingS2).toEqual([]);
+        await waitFor('驱动就绪', () => host.sessions.get('s1')?.phase === 'running');
 
         held.finish('s1');
       },

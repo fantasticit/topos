@@ -101,7 +101,6 @@
   z-index: var(--z-overlay);
   margin: 0;
   padding: 0;
-  border: 0;
   background: hsl(var(--background) / 0.56);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);

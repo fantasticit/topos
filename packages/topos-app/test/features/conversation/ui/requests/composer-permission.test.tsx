@@ -40,7 +40,10 @@ it('通配范围可查看但选择不授权，显式确认只提交宿主编号'
       onAnswer={(value) => replies.push(value)}
     />,
   );
-  await user.selectOptions(view.getByRole('combobox'), 'pattern');
+  await user.click(view.getByRole('combobox'));
+  await user.click(
+    document.querySelector('.ant-select-dropdown [data-answer-candidate="pattern"]')!,
+  );
   expect(replies).toEqual([]);
   expect(document.querySelector('[data-command-patterns]')?.textContent).toBe('Get-Content *');
   expect(document.querySelector('[data-command-original]')?.hasAttribute('open')).toBe(false);
@@ -58,7 +61,8 @@ it('工作区拒绝明确选择后回传拒绝编号，拒绝本次不沿用长�
   const view = render(
     <ComposerAnswer pending={pending} onAnswer={(value) => replies.push(value)} />,
   );
-  await user.selectOptions(view.getByRole('combobox'), 'never');
+  await user.click(view.getByRole('combobox'));
+  await user.click(document.querySelector('.ant-select-dropdown [data-answer-candidate="never"]')!);
   expect(
     document.querySelector('[data-denial-behavior]')?.getAttribute('data-denial-behavior'),
   ).toBe('rule');
@@ -87,14 +91,19 @@ it('新审批恢复一次授权，Esc 取消并在卸载后归还焦点', async 
     <ComposerAnswer pending={pending} onAnswer={(value) => replies.push(value)} />,
   );
   expect(document.activeElement?.getAttribute('data-composer-answer')).toBe(pending.id);
-  await user.selectOptions(view.getByRole('combobox'), 'workspace');
+  await user.click(view.getByRole('combobox'));
+  await user.click(
+    document.querySelector('.ant-select-dropdown [data-answer-candidate="workspace"]')!,
+  );
   view.rerender(
     <ComposerAnswer
       pending={{ ...pending, id: 'compact-2' }}
       onAnswer={(value) => replies.push(value)}
     />,
   );
-  expect((view.getByRole('combobox') as HTMLSelectElement).value).toBe('once');
+  expect(
+    document.querySelector('[data-candidate-range]')?.getAttribute('data-candidate-range'),
+  ).toBe('once');
   await user.keyboard('{Escape}');
   expect(replies).toEqual([{ type: 'permission', decision: 'cancelled' }]);
   view.unmount();
@@ -110,7 +119,8 @@ it('审批空白回车不授权，明确聚焦确认键后回车提交所选候�
   );
   await user.keyboard('{Enter}');
   expect(replies).toEqual([]);
-  await user.selectOptions(view.getByRole('combobox'), 'task');
+  await user.click(view.getByRole('combobox'));
+  await user.click(document.querySelector('.ant-select-dropdown [data-answer-candidate="task"]')!);
   (document.querySelector('[data-answer-confirm]') as HTMLButtonElement).focus();
   await user.keyboard('{Enter}');
   expect(replies).toEqual([{ type: 'permission', decision: 'allowed-once', candidateId: 'task' }]);
@@ -146,7 +156,10 @@ it('先选择真实候选再确认，完整命令与范围可读，动作不进�
   const view = render(
     <ComposerAnswer pending={pending} onAnswer={(value) => replies.push(value)} />,
   );
-  await user.selectOptions(view.getByRole('combobox'), 'workspace');
+  await user.click(view.getByRole('combobox'));
+  await user.click(
+    document.querySelector('.ant-select-dropdown [data-answer-candidate="workspace"]')!,
+  );
   expect(replies).toEqual([]);
   expect(document.querySelector('[data-candidate-range="workspace"]')?.textContent).toContain(
     target.cwd,

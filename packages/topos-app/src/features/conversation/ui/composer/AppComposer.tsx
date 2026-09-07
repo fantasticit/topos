@@ -704,17 +704,21 @@ export function AppComposer(props: {
             </div>
             <div className={styles.toolbar}>
               <div className={styles.toolbarLeft} data-composer-tools="left">
-                {props.onUpload === undefined ? null : (
-                  <ComposerAttach
-                    upload={props.onUpload}
-                    uploadPath={props.onUploadPath}
-                    onRefused={setAttachRefusal}
-                    onAttached={(mention) => {
-                      placeMention(mention);
-                    }}
-                  />
-                )}
                 <ComposerPlus
+                  renderAttachment={(close) =>
+                    props.onUpload === undefined ? null : (
+                      <ComposerAttach
+                        menu
+                        upload={props.onUpload}
+                        uploadPath={props.onUploadPath}
+                        onRefused={setAttachRefusal}
+                        onAttached={(mention) => {
+                          placeMention(mention);
+                          close();
+                        }}
+                      />
+                    )
+                  }
                   assets={props.assets ?? []}
                   {...(props.summon === undefined ? {} : { summon: props.summon })}
                   onPickSkill={(id) => {

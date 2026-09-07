@@ -96,7 +96,8 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'features/conversation/ui/activity/TeamBoard.tsx': 3,
   /** 制品库的文本预览面板——这张面板存在的唯一理由就是把内容读出来、抄出去。 */
   /** 纯文本预览与 Markdown 预览各自都是需要复制的内容容器。 */
-  'features/library/ui/AppLibrary.tsx': 2,
+  'features/library/ui/LibraryPreviewBody.tsx': 2,
+  'features/wiki/ui/WikiArticle.tsx': 1,
   /** 会话被锁时那句宿主原话——注释自己写着"排障时唯一的线索"。 */
   'features/conversation/ui/SubmitError.tsx': 1,
   /**

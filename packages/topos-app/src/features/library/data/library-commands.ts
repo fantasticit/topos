@@ -71,3 +71,11 @@ export async function revealArtifact(
 ): Promise<void> {
   await bridge.call('library.reveal', { id, workspaceId });
 }
+
+export async function deleteArtifactFile(
+  bridge: HostBridge,
+  id: string,
+  workspaceId: string,
+): Promise<void> {
+  await bridge.call('library.delete', { id, workspaceId, confirmed: true });
+}

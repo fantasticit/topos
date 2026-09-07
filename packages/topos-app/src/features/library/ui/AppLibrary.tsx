@@ -1,28 +1,16 @@
-import {
-  Button,
-  Empty,
-  Image,
-  Input,
-  Select,
-  Table,
-  Typography,
-  type TableColumnsType,
-} from 'antd';
+import { useLibrarySelection } from './use-library-selection.js';
+import { LibraryPreviewBody } from './LibraryPreviewBody.js';
+import { DeleteFileButton } from '@/shared/ui/DeleteFileButton.js';
+import { Button, Typography, Input, Select, Table, type TableColumnsType } from 'antd';
 import { ExternalLink, FileSearch, Filter, Folder, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { humanBytes } from '../../../shared/lib/human-bytes.js';
-import { MarkdownBody } from '../../../shared/ui/MarkdownBody.js';
 import { foldLibraryDuplicates } from '../model/library-dedupe.js';
 import type { ArtifactExplanation } from '../model/library-explain.js';
-import {
-  bytesFromBase64,
-  decodePreviewText,
-  previewModeOf,
-  type PreviewMode,
-} from '../model/library-preview.js';
+import { previewModeOf, type RetrievedPayload } from '../model/library-preview.js';
 import { foldLibraryTree, isDirectoryNode, type LibraryTreeNode } from '../model/library-tree.js';
 import styles from './app-library.module.css';
 import { useLibraryPreviewResize } from './library-preview-resize.js';
@@ -130,8 +118,9 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
  */
 function columnsWith(
   onReveal: ((id: string) => Promise<void>) | undefined,
+  onDelete: ((item: LibraryRow) => Promise<void>) | undefined,
 ): TableColumnsType<LibraryRow> {
-  if (onReveal === undefined) {
+  if (onReveal === undefined && onDelete === undefined) {
     return LIBRARY_COLUMNS;
   }
   return [
@@ -139,30 +128,42 @@ function columnsWith(
     {
       title: '',
       key: 'reveal',
-      width: 76,
+      width: 130,
       render: (_value: unknown, item: LibraryRow) => (
-        <Button
-          type="link"
-          size="small"
-          data-library-reveal={item.id}
-          onClick={(event) => {
-            event.stopPropagation();
-            void onReveal(item.id);
-          }}
-        >
-          打开位置
-        </Button>
+        <span className={styles.rowActions}>
+          {onReveal === undefined ? null : (
+            <Button
+              type="link"
+              size="small"
+              data-library-reveal={item.id}
+              onClick={(event) => {
+                event.stopPropagation();
+                void onReveal(item.id);
+              }}
+            >
+              打开位置
+            </Button>
+          )}
+          {onDelete === undefined ||
+          item.id.startsWith('dir:') ||
+          item.workspaceId === undefined ? null : (
+            <DeleteFileButton
+              name={item.name}
+              workspace={item.workspaceId}
+              keepsSnapshot
+              onDelete={() => onDelete(item)}
+            />
+          )}
+        </span>
       ),
     },
   ];
 }
 
-export interface RetrievedPayload {
-  readonly mediaType: string;
-  readonly bytes: string;
-}
+export type { RetrievedPayload } from '../model/library-preview.js';
 
 export function LibraryPane(props: {
+  onDelete?: ((id: string, workspaceId: string) => Promise<void>) | undefined;
   items?: readonly LibraryRow[];
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
   /**
@@ -184,7 +185,11 @@ export function LibraryPane(props: {
    */
   onReveal?: ((id: string) => Promise<void>) | undefined;
 }) {
-  const items = props.items ?? EMPTY_LIBRARY;
+  const [deletedFiles, setDeletedFiles] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setDeletedFiles(new Set()), [props.items]);
+  const items = (props.items ?? EMPTY_LIBRARY).filter(
+    (item) => !deletedFiles.has(`${item.workspaceId}\0${item.name}`),
+  );
   const [kind, setKind] = useState('');
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<
@@ -193,6 +198,29 @@ export function LibraryPane(props: {
   const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
   const previewResize = useLibraryPreviewResize();
   const visible = useMemo(() => filterLibrary(items, kind, query), [items, kind, query]);
+  const removeFile = async (selected: LibraryRow) => {
+    // 树节点只保留文件名；删除后的列表与预览必须按原始完整路径同步。
+    const item =
+      props.items?.find(
+        (row) => row.id === selected.id && row.workspaceId === selected.workspaceId,
+      ) ?? selected;
+    if (item.workspaceId === undefined) {
+      return;
+    }
+    await props.onDelete?.(item.id, item.workspaceId);
+    setDeletedFiles((previous) => new Set([...previous, `${item.workspaceId}\0${item.name}`]));
+    setPreview((current) =>
+      current !== null &&
+      current.row.workspaceId === item.workspaceId &&
+      (current.row.id === item.id || current.row.name === item.name)
+        ? null
+        : current,
+    );
+  };
+  const selection = useLibrarySelection(
+    visible,
+    props.onDelete === undefined ? undefined : removeFile,
+  );
   const onKindChange = props.onKindChange;
   /*
    * 进页就要问一遍宿主。切类型才请求的话，进资料库看到的是上一次的快照：这趟对话刚
@@ -248,6 +276,7 @@ export function LibraryPane(props: {
         </div>
         <span className={styles.resultCount}>{visible.length} 项</span>
       </header>
+      {selection.controls}
       <div
         ref={previewResize.contentRef}
         className={styles.content}
@@ -299,11 +328,19 @@ export function LibraryPane(props: {
             }}
             pagination={{ pageSize: LIBRARY_PAGE_SIZE, showSizeChanger: false }}
             rowKey="id"
+            {...(selection.rowSelection === undefined
+              ? {}
+              : { rowSelection: selection.rowSelection })}
             rowClassName={(item) =>
               !isDirectoryNode(item) && item.id === preview?.id ? (styles.selectedRow ?? '') : ''
             }
             scroll={{ x: 626 }}
-            columns={columnsWith(props.onReveal) as TableColumnsType<LibraryTreeNode>}
+            columns={
+              columnsWith(
+                props.onReveal,
+                props.onDelete === undefined ? undefined : removeFile,
+              ) as TableColumnsType<LibraryTreeNode>
+            }
             dataSource={[...foldLibraryTree(visible)]}
             onRow={(item) =>
               // 目录行没有内容可预览：点它只该展开，不该弹一个空预览。
@@ -494,51 +531,9 @@ export function PreviewOverlay(props: {
         </div>
       </header>
       <div className={styles.previewBody}>
-        <PreviewBody item={props.item} mode={mode} />
+        <LibraryPreviewBody item={props.item} mode={mode} />
       </div>
     </aside>
-  );
-}
-
-function PreviewBody(props: { item: RetrievedPayload; mode: PreviewMode }) {
-  if (props.mode === 'image') {
-    return (
-      <Image
-        data-preview-image="true"
-        alt=""
-        preview={false}
-        src={`data:${props.item.mediaType};base64,${props.item.bytes}`}
-      />
-    );
-  }
-  if (props.mode === 'pdf') {
-    return (
-      <iframe
-        data-preview-pdf="true"
-        title="pdf"
-        src={`data:application/pdf;base64,${props.item.bytes}`}
-      />
-    );
-  }
-  if (props.mode === 'markdown') {
-    return (
-      <div className={styles.previewMarkdown} data-preview-markdown="true" data-selectable>
-        <MarkdownBody text={decodePreviewText(bytesFromBase64(props.item.bytes))} live={false} />
-      </div>
-    );
-  }
-  if (props.mode === 'text') {
-    // 这张面板存在的唯一理由就是把内容读出来、抄出去；桌面壳整页禁选，得放开。
-    return (
-      <Typography.Paragraph data-selectable>
-        <pre data-preview-text="true">{decodePreviewText(bytesFromBase64(props.item.bytes))}</pre>
-      </Typography.Paragraph>
-    );
-  }
-  return (
-    <div data-preview-degraded="true">
-      <Empty />
-    </div>
   );
 }
 

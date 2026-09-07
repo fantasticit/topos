@@ -309,6 +309,11 @@ function eventTypesOf(records: readonly SessionEvent[]): readonly string[] {
   return [...new Set(records.map((record) => record.type))].sort();
 }
 
+function hasCapabilityFingerprint(line: string): boolean {
+  // 审计协议的两个字段不是压缩能力；只移除完整标识符，仍扫描同行其余内容。
+  return CAPABILITY_FINGERPRINT.test(line.replace(/\b(?:actionSummary|targetSummary)\b/g, ''));
+}
+
 let fixture: LoopFixture | undefined;
 
 afterEach(async () => {
@@ -317,6 +322,13 @@ afterEach(async () => {
 });
 
 describe('本 change 的实现边界（tasks 7.4）', () => {
+  it('审计摘要字段不算压缩能力，但同一行的能力调用仍须拦截', () => {
+    expect(hasCapabilityFingerprint('event.actionSummary + event.targetSummary')).toBe(false);
+    expect(hasCapabilityFingerprint('actionSummary: summarize(messages)')).toBe(true);
+    expect(hasCapabilityFingerprint('targetSummary: plugin.compact(messages)')).toBe(true);
+    expect(hasCapabilityFingerprint('const actionSummaryMemory = memory.read()')).toBe(true);
+  });
+
   /**
    * **这条门禁被外置改了一次锚点，没被放松。**
    *
@@ -361,7 +373,7 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
       code
         .split('\n')
         .map((line, index) => [index + 1, line] as const)
-        .filter(([, line]) => CAPABILITY_FINGERPRINT.test(line) && !kindEntry.test(line))
+        .filter(([, line]) => hasCapabilityFingerprint(line) && !kindEntry.test(line))
         .map(([lineNo, line]) => `${file}:${lineNo}: ${line.trim()}`),
     );
 

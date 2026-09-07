@@ -124,7 +124,6 @@
   overflow-wrap: anywhere;
 }
 
-.filters,
 .tags,
 .actions {
   display: flex;
@@ -133,12 +132,35 @@
   gap: 8px;
 }
 
-.filters > :global(.ant-select) {
-  min-width: 132px;
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
 }
 
-.filters > :global(.ant-input) {
-  width: 160px;
+.filterField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.filterField > span {
+  color: hsl(var(--foreground) / 0.65);
+  font-size: var(--fs-xs);
+}
+
+.filterField > :global(.ant-select),
+.filterField > :global(.ant-picker) {
+  width: 100%;
+  min-width: 0;
+}
+
+.filterActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .tags > :global(.ant-tag) {
@@ -189,20 +211,23 @@
 
 .auditRow {
   display: grid;
-  grid-template-columns: 150px minmax(130px, 0.8fr) minmax(180px, 1.2fr) 84px 110px;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border: 0;
-  border-bottom: 1px solid hsl(var(--border));
+  grid-template-columns: 150px minmax(0, 1fr) 120px;
+  align-items: start;
+  gap: 16px;
+  height: auto;
+  min-width: 0;
+  padding: 16px;
+  border-bottom-color: hsl(var(--border));
+  border-radius: 0;
   background: hsl(var(--card));
   color: hsl(var(--foreground));
   text-align: left;
-  cursor: pointer;
+  white-space: normal;
+  line-height: 1.6;
 }
 
 .auditRow:last-child {
-  border-bottom: 0;
+  border-bottom-color: transparent;
 }
 
 .auditRow:hover,
@@ -210,10 +235,37 @@
   background: hsl(var(--muted) / 0.55);
 }
 
+.auditSummary,
+.auditStatus {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.auditSummary > strong,
+.auditSummary > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 .auditRow time,
-.auditRow small {
-  color: hsl(var(--foreground) / 0.52);
-  font-size: var(--fs-2xs);
+.auditSummary > span {
+  color: hsl(var(--foreground) / 0.65);
+  font-size: var(--fs-xs);
+}
+
+.auditStatus {
+  font-size: var(--fs-xs);
+}
+
+.auditStatus > :global(.ant-tag) {
+  margin: 0;
+  white-space: normal;
 }
 
 .pagination {
@@ -268,7 +320,7 @@
   font-size: var(--fs-xs);
 }
 
-.dateRange label > :global(.ant-input) {
+.dateRange label > :global(.ant-picker) {
   width: 170px;
 }
 
@@ -287,11 +339,13 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  .auditList {
-    overflow-x: auto;
+  .auditRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
 
-  .auditRow {
-    min-width: 820px;
+  .auditStatus {
+    flex-direction: row;
+    flex-wrap: wrap;
   }
 }

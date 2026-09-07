@@ -275,7 +275,9 @@ async function readBlackboard(
 }> {
   const team = requiredString(params, 'team');
   // 与工具面同一处：换一条盘路径，界面读到的就不是成员写下的那块黑板。
-  const store = workspace.process.storage.createEventStore(workspace.scope.paths.work);
+  const store = workspace.process.storage.createEventStore(workspace.scope.paths.work, {
+    recoverDuplicateSequences: ['blackboard'],
+  });
   const blackboard = openBlackboard({ team, store });
   const cursors = openBlackboardCursors({
     docs: workspace.process.docs,

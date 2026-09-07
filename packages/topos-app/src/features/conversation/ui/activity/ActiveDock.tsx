@@ -1,3 +1,4 @@
+import { conversationWorkTreeOf } from '@/features/conversation/model/activity/conversation-work-tree.js';
 import { Button } from 'antd';
 import { ChevronRight, ListChecks } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -475,17 +476,16 @@ export function ActiveDock(props: {
   /** 黑板：未读数由它与游标算出来（`unreadCountOf`），面板不重算一遍。 */
   board?: TeamBoardData | undefined;
 }) {
+  const tree = conversationWorkTreeOf(props.rows, props.tree ?? []);
   const team = summonedTeamOf(props.summon);
   if (team !== undefined) {
     return (
       <TeamActivityPanel
         card={team}
-        tree={props.tree ?? []}
+        tree={tree}
         {...(props.board === undefined ? {} : { board: props.board })}
       />
     );
   }
-  return (
-    <GenericDock rows={props.rows} {...(props.tree === undefined ? {} : { tree: props.tree })} />
-  );
+  return <GenericDock rows={props.rows} tree={tree} />;
 }

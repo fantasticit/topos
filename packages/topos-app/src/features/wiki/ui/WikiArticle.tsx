@@ -1,5 +1,7 @@
+import { createCodePlugin } from '@streamdown/code';
 import { useEffect, useRef } from 'react';
-import { Button } from 'antd';
+import { WikiImage } from './WikiImage.js';
+import media from './wiki-media.module.css';
 import { Streamdown, defaultRehypePlugins } from 'streamdown';
 import {
   resolveWikiLink,
@@ -10,12 +12,15 @@ import {
 import { MarkdownLink } from '@/shared/ui/MentionText.js';
 import styles from './wiki-pane.module.css';
 
+const CODE_PLUGIN = createCodePlugin({ themes: ['github-light', 'github-dark'] });
+
 // 保留 HTML 清洗；相对路径由知识库自己解析，不交给缺少工作区源地址的 harden。
 const REHYPE_PLUGINS = Object.entries(defaultRehypePlugins)
   .filter(([name]) => name !== 'harden')
   .map(([, plugin]) => plugin);
 
 export function WikiArticle(props: {
+  image?: ((path: string) => Promise<string>) | undefined;
   page: WikiPage;
   fragment: string;
   navigationRevision: number;
@@ -50,28 +55,59 @@ export function WikiArticle(props: {
       props.onSelect(target + (href.includes('#') ? href.slice(href.indexOf('#')) : ''));
     }
   };
+  const isImage = /\.(?:png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(props.page.path);
+  const isMarkdown = /\.(?:md|markdown)$/i.test(props.page.path);
   return (
-    <article ref={article} className={styles.article} key={props.page.path}>
-      {props.page.text === null ? (
+    <article
+      ref={article}
+      className={`${styles.article} ${media.article}`}
+      key={props.page.path}
+      data-selectable
+      data-md={isMarkdown ? 'true' : undefined}
+    >
+      {props.page.text === null && !isImage ? (
         <>
           <h1>{props.page.title}</h1>
           <p>这份原始资料暂不支持文本预览。可在工作区目录中打开，或请 AI 阅读并解释。</p>
         </>
-      ) : (
+      ) : null}
+      {props.page.text === null && isImage ? (
+        <WikiImage
+          src={props.page.path}
+          alt={props.page.title}
+          from={props.page.path}
+          paths={paths}
+          image={props.image}
+          onLocal={openLocal}
+        />
+      ) : null}
+      {props.page.text !== null && !isMarkdown ? (
+        <>
+          <h1>{props.page.title}</h1>
+          <pre className={styles.sourceText}>{props.page.text}</pre>
+        </>
+      ) : null}
+      {props.page.text !== null && isMarkdown ? (
         <Streamdown
           mode="static"
           className="markdown-flow"
-          controls={false}
+          controls={{ code: { copy: true, download: false }, table: false, mermaid: false }}
+          translations={{ copyCode: '复制代码' } as never}
+          lineNumbers={false}
+          plugins={{ code: CODE_PLUGIN }}
           rehypePlugins={REHYPE_PLUGINS}
           components={{
-            img: ({ src, alt }) =>
-              typeof src === 'string' && /^https?:/i.test(src) ? (
-                <MarkdownLink href={src}>{alt || '查看图片来源'}</MarkdownLink>
-              ) : (
-                <Button type="link" onClick={() => openLocal(typeof src === 'string' ? src : '')}>
-                  查看图片资料：{alt || '未命名图片'}
-                </Button>
-              ),
+            img: ({ src, alt }) => (
+              <WikiImage
+                key={typeof src === 'string' ? src : ''}
+                src={typeof src === 'string' ? src : ''}
+                alt={alt ?? ''}
+                from={props.page.path}
+                paths={paths}
+                image={props.image}
+                onLocal={openLocal}
+              />
+            ),
             a: ({ href, children, ...rest }) => {
               if (href !== undefined && /^[a-z][a-z\d+.-]*:/i.test(href)) {
                 return (
@@ -96,7 +132,7 @@ export function WikiArticle(props: {
         >
           {wikiMarkdown(props.page.text)}
         </Streamdown>
-      )}
+      ) : null}
     </article>
   );
 }

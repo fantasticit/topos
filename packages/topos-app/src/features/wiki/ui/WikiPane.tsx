@@ -1,3 +1,4 @@
+import { DeleteFileButton } from '@/shared/ui/DeleteFileButton.js';
 import { useMemo, useState } from 'react';
 import { Alert, Button, Input, Segmented, Select, Spin } from 'antd';
 import { ArrowLeft, BookOpen, Network, RefreshCw, Search, Sparkles } from 'lucide-react';
@@ -125,17 +126,41 @@ export function WikiPane(props: {
             <span className={styles.muted}>{pages.length} 个结果</span>
             <div className={styles.pageList}>
               {pages.slice(0, 150).map((item) => (
-                <Button
-                  type="text"
-                  htmlType="button"
+                <div
                   key={item.path}
-                  data-wiki-page={item.path}
-                  aria-current={item.path === page?.path ? 'page' : undefined}
-                  onClick={() => choose(item.path)}
+                  className={styles.pageEntry}
+                  data-active={item.path === page?.path || undefined}
                 >
-                  <span>{item.title}</span>
-                  <small>{item.path}</small>
-                </Button>
+                  <Button
+                    type="text"
+                    htmlType="button"
+                    data-wiki-page={item.path}
+                    aria-current={item.path === page?.path ? 'page' : undefined}
+                    onClick={() => choose(item.path)}
+                  >
+                    <span title={item.title}>{item.title}</span>
+                  </Button>
+                  {props.port.remove === undefined ? null : (
+                    <DeleteFileButton
+                      name={item.path}
+                      workspace={
+                        props.workspaces.find((one) => one.id === props.workspaceId)?.name ??
+                        props.workspaceId
+                      }
+                      onDelete={async () => {
+                        await props.port.remove?.(item.path);
+                        setHistory((entries) =>
+                          entries.filter((entry) => entry.split('#')[0] !== item.path),
+                        );
+                        if (page?.path === item.path) {
+                          setSelected('');
+                          setFragment('');
+                          setMissing('');
+                        }
+                      }}
+                    />
+                  )}
+                </div>
               ))}
             </div>
             {pages.length > 150 ? <p>已显示前 150 项，请搜索以缩小范围。</p> : null}
@@ -184,6 +209,8 @@ export function WikiPane(props: {
             ) : null}
             {mode === 'read' && page !== undefined ? (
               <WikiArticle
+                key={`${props.workspaceId}:${page.path}`}
+                image={props.port.image}
                 page={page}
                 fragment={fragment}
                 navigationRevision={history.length}

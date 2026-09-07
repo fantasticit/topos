@@ -23,9 +23,9 @@
   flex-direction: column;
   width: 100%;
   overflow: visible;
-  background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-panel);
+  background: hsl(var(--muted) / 0.32);
+  border: 1px solid transparent;
+  border-radius: 24px;
   padding: 0;
   transition:
     border-color var(--motion),
@@ -44,29 +44,12 @@
   -webkit-backdrop-filter: var(--glass-blur-strong);
 }
 
-:global(html[data-native-style='liquid-glass']) .form:focus-within {
-  border-color: var(--glass-edge-strong);
-  box-shadow:
-    var(--glass-shadow),
-    0 0 0 3px hsl(var(--glass-aurora) / 0.14);
-}
-
 :global(html[data-native-style='bubble']) .form {
   border-radius: 22px;
 }
 
-:global(html[data-native-style='bubble']) .form:focus-within {
-  box-shadow: none;
-}
-
 :global(html[data-native-style='bubble']) .menu {
   border-color: transparent;
-}
-
-/* 光标在里面时把边框点亮：这一框是整个界面唯一的输入口，它得看得出"轮到你了"。 */
-.form:focus-within {
-  border-color: hsl(var(--tone-blue) / 0.45);
-  box-shadow: none;
 }
 
 .menu {
@@ -160,7 +143,11 @@
 }
 
 .body {
-  padding: 14px var(--conversation-body-inset) 8px;
+  padding: 14px var(--conversation-body-inset) 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 24px;
+  background: hsl(var(--card));
+  box-shadow: 0 6px 18px hsl(var(--foreground) / 0.04);
 }
 
 .field {
@@ -209,7 +196,7 @@
  * 右侧预览打开后，对话列会缩成半宽。此时工具条按输入框自身宽度换行，
  * 而不是继续服从整扇窗口的断点：模型选择与发送仍是一组，但不再挤出容器。
  */
-@container (max-width: 720px) {
+@container (max-width: 480px) {
   .toolbar {
     align-items: flex-end;
     flex-wrap: wrap;
@@ -240,8 +227,9 @@
   gap: 8px;
   width: 100%;
   margin: 0;
-  padding: 8px 20px;
+  padding: 3px 16px 4px;
   background: transparent;
+  flex-wrap: wrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -262,4 +250,24 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+.form [data-composer-model='true'],
+.footer [data-workspace-pick='true'],
+.footer [data-permission-pick='true'] {
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+.form [data-composer-model='true']:hover,
+.footer [data-workspace-pick='true']:hover,
+.footer [data-permission-pick='true']:hover {
+  background: var(--hover-bg);
+}
+.form [data-composer-model='true'] {
+  max-width: 210px;
+}
+:global(html[data-glass='on']) .body {
+  background: var(--glass-surface-strong);
+  border-color: var(--glass-edge-strong);
 }

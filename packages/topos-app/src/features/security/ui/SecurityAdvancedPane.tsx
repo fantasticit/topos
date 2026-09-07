@@ -1,6 +1,7 @@
-import { Alert, Button, Input, Switch } from 'antd';
+import { Alert, Button, DatePicker, Switch } from 'antd';
 import { Download, FolderOpen, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import dayjs from 'dayjs';
 
 import type { EffectiveApprovalSettings } from '@topos/core/protocol';
 
@@ -143,20 +144,28 @@ export function SecurityAdvancedPane(props: {
         <div className={styles.dateRange}>
           <label>
             开始日期
-            <Input
-              type="date"
-              value={fromDay}
-              max={lastCompleteDay}
-              onChange={(event) => setFromDay(event.currentTarget.value)}
+            <DatePicker
+              aria-label="开始日期"
+              placeholder="选择日期"
+              allowClear
+              disabled={busy}
+              format="YYYY-MM-DD"
+              value={fromDay === '' ? null : dayjs(fromDay)}
+              maxDate={dayjs(lastCompleteDay)}
+              onChange={(value) => setFromDay(value?.format('YYYY-MM-DD') ?? '')}
             />
           </label>
           <label>
             结束日期
-            <Input
-              type="date"
-              value={toDay}
-              max={lastCompleteDay}
-              onChange={(event) => setToDay(event.currentTarget.value)}
+            <DatePicker
+              aria-label="结束日期"
+              placeholder="选择日期"
+              allowClear
+              disabled={busy}
+              format="YYYY-MM-DD"
+              value={toDay === '' ? null : dayjs(toDay)}
+              maxDate={dayjs(lastCompleteDay)}
+              onChange={(value) => setToDay(value?.format('YYYY-MM-DD') ?? '')}
             />
           </label>
           <Button
