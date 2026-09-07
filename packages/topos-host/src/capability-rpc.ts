@@ -1,3 +1,5 @@
+import { managedControl } from './connectors/managed-control.js';
+import { cancelLarkSetup } from './connectors/lark-cli/rpc.js';
 /**
  * 能力块的控制面：**列出来、拨一下**。
  *
@@ -142,7 +144,17 @@ export async function handleCapability(
   } else {
     disabled.add(id);
   }
-  await writeDisabledCapabilities(host.process.docs, disabled);
+  const persist = async () => {
+    if (id === 'mcp' && params.enabled !== true) {
+      await cancelLarkSetup(host);
+    }
+    await writeDisabledCapabilities(host.process.docs, disabled);
+  };
+  if (id === 'mcp') {
+    await managedControl(host, persist);
+  } else {
+    await persist();
+  }
   const states = await statesOf(host);
   if (id === 'connectors') {
     await setConnectorServicesEnabled(

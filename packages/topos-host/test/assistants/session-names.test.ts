@@ -1,6 +1,7 @@
 import { weixinProvider } from '@topos/connector-weixin';
 import { expect, it } from 'vitest';
 import { createConnectorStore } from '@topos/plugin-connectors';
+import { userTurnFrame } from '@/session-frames.js';
 import { assistantStore } from '@/assistants/store.js';
 import { openWorkspace, withHost } from '@/../test/support.js';
 
@@ -30,7 +31,7 @@ it('通道任务的列表和首次通知固定使用通道名称，历史消息�
     const events: unknown[] = [];
     host.onEnvelope((event) => events.push(event));
     await host.createSession(profile.sessionId, 'w1');
-    host.emitFrame(profile.sessionId, { type: 'user.message', text: '你好' });
+    host.emitFrame(profile.sessionId, userTurnFrame('你好', Date.now()));
     const listed = await host.listSessions('w1');
     expect(listed.find((one) => one.sessionId === profile.sessionId)).toMatchObject({
       title: connection.name,

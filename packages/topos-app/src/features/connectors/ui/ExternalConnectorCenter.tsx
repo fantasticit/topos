@@ -1,3 +1,4 @@
+import { FeishuConnectorSetup } from './FeishuConnectorSetup.js';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, Tag } from 'antd';
 import { Palette, Files, ArrowLeft, Settings2 } from 'lucide-react';
@@ -8,6 +9,8 @@ import styles from './connector-center.module.css';
 
 export function ExternalConnectorCenter({ port }: { port: McpPort }) {
   const [configured, setConfigured] = useState<readonly string[]>([]);
+  const [feishuSetup, setFeishuSetup] = useState(false);
+  const [revision, setRevision] = useState(0);
   const [managing, setManaging] = useState(false);
   const [provider, setProvider] = useState<'canva' | 'feishu'>();
   const [busy, setBusy] = useState(false);
@@ -30,7 +33,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
     return () => {
       live = false;
     };
-  }, [port, managing]);
+  }, [port, managing, revision]);
   const configure = async (): Promise<void> => {
     if (provider === undefined || port.configureManaged === undefined) {
       return;
@@ -86,7 +89,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
             name: '飞书连接器',
             icon: <Files size={26} />,
             description: '调用飞书文档、多维表格及其他已授权业务工具。此接入不会接收机器人消息。',
-            identity: '应用身份',
+            identity: '用户授权',
           },
         ].map((item) => (
           <div className={styles.card} key={item.id}>
@@ -100,18 +103,30 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
               disabled={port.configureManaged === undefined}
               onClick={() => {
                 setError('');
-                if (configured.includes(`managed-${item.id}`)) {
+                if (item.id === 'feishu' && port.connectFeishu) {
+                  setFeishuSetup(true);
+                } else if (configured.includes(`managed-${item.id}`)) {
                   setManaging(true);
                 } else {
                   setProvider(item.id);
                 }
               }}
             >
-              {configured.includes(`managed-${item.id}`) ? '管理连接' : '配置连接'}
+              {connectionLabel(item.id, configured)}
             </Button>
           </div>
         ))}
       </div>
+      {feishuSetup && (
+        <FeishuConnectorSetup
+          port={port}
+          onClose={() => setFeishuSetup(false)}
+          onConnected={() => {
+            setFeishuSetup(false);
+            setRevision((value) => value + 1);
+          }}
+        />
+      )}
       <AppModal
         open={provider !== undefined}
         title={provider === 'canva' ? '连接 Canva' : '连接飞书业务工具'}
@@ -150,4 +165,11 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
       </AppModal>
     </section>
   );
+}
+
+function connectionLabel(id: string, configured: readonly string[]): string {
+  if (id === 'feishu') {
+    return configured.includes('managed-feishu-cli') ? '重新授权' : '连接';
+  }
+  return configured.includes(`managed-${id}`) ? '管理连接' : '配置连接';
 }

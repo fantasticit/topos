@@ -4,7 +4,19 @@ import {
   type McpTestResult,
 } from '@/features/mcp/model/mcp-types.js';
 
+export interface FeishuSetupState {
+  id: string;
+  phase:
+    'installing' | 'creating-app' | 'authorizing' | 'checking' | 'ready' | 'failed' | 'cancelled';
+  url?: string;
+  error?: string;
+  account?: string;
+}
 export interface McpPort {
+  readonly connectFeishu?: () => Promise<FeishuSetupState>;
+  readonly feishuStatus?: () => Promise<FeishuSetupState | null>;
+  readonly cancelFeishu?: (id: string) => Promise<unknown>;
+
   readonly configureManaged?: (
     provider: 'canva' | 'feishu',
     fields: Record<string, unknown>,

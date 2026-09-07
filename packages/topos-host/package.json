@@ -56,7 +56,9 @@
     "@topos/connector-wecom": "workspace:*",
     "@larksuiteoapi/node-sdk": "1.67.0",
     "@larksuiteoapi/lark-mcp": "0.5.1",
-    "mcp-remote": "0.8.3"
+    "mcp-remote": "0.8.3",
+    "fflate": "0.8.3",
+    "tar": "7.5.22"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

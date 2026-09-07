@@ -1,3 +1,6 @@
+import { clearLarkProfile } from './connectors/lark-cli/cleanup.js';
+import { larkProfile } from './connectors/lark-cli/client.js';
+import { handleLarkSetup } from './connectors/lark-cli/rpc.js';
 import { managedControl, canvaCredentialPath } from './connectors/managed-control.js';
 import { join } from 'node:path';
 import { managedConnectorDraft, managedMcpClientFactory } from './connectors/managed-tools.js';
@@ -28,6 +31,9 @@ import type { ToposHost } from './host.js';
 import { readDisabledCapabilities } from './capability-state.js';
 
 export const MCP_METHODS = Object.freeze([
+  'mcp.feishu-connect',
+  'mcp.feishu-status',
+  'mcp.feishu-cancel',
   'mcp.list',
   'mcp.upsert',
   'mcp.remove',
@@ -60,6 +66,12 @@ async function dispatchMcp(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if (method.startsWith('mcp.feishu-')) {
+    if (method === 'mcp.feishu-connect') {
+      await assertMcpEnabled(host);
+    }
+    return handleLarkSetup(host, method, params);
+  }
   if (method === 'mcp.list') {
     return redactMcpConfig(await readMcpConfig(host.process.docs));
   }
@@ -93,6 +105,11 @@ async function dispatchMcp(
   if (method === 'mcp.remove') {
     const id = idOf(params);
     const before = (await readMcpConfig(host.process.docs)).servers.find((one) => one.id === id);
+    if (before?.transport === 'stdio' && before.command === 'topos-managed:feishu-cli') {
+      await closeManagedSessions(integrationRoot(host), id);
+      await mutate(host, (current) => setMcpServerEnabled(current, id, false));
+      await clearLarkProfile(integrationRoot(host), larkProfile(before));
+    }
     const result = await mutate(host, (current) => {
       if (!current.servers.some((server) => server.id === id)) {
         throw notFound(id);

@@ -1,3 +1,4 @@
+import { openLarkClient } from './lark-cli/client.js';
 import { canvaCredentialPath } from './managed-control.js';
 import { openManagedSession, assertManagedGeneration } from './managed-session.js';
 import { BRAND_NAME } from '../brand.js';
@@ -121,6 +122,9 @@ export function managedMcpClientFactory(
         }
         current.signal?.throwIfAborted();
         await mkdir(credentialRoot, { recursive: true, mode: 0o700 });
+        if (config.transport === 'stdio' && config.command === `${PREFIX}feishu-cli`) {
+          return openLarkClient(credentialRoot, config, current);
+        }
         await verifyFeishuApplication(config, current);
         return createSdkMcpClient(resolveManagedConnector(config, credentialRoot), current);
       });

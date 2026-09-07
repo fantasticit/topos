@@ -20,6 +20,13 @@ export function createMcpPort(
   return bridge === undefined || !enabled
     ? undefined
     : {
+        connectFeishu: () =>
+          bridge.call('mcp.feishu-connect', {}) as ReturnType<
+            NonNullable<McpPort['connectFeishu']>
+          >,
+        feishuStatus: () =>
+          bridge.call('mcp.feishu-status', {}) as ReturnType<NonNullable<McpPort['feishuStatus']>>,
+        cancelFeishu: (id) => bridge.call('mcp.feishu-cancel', { id }),
         configureManaged: (provider, fields) =>
           bridge.call('mcp.configure-managed', { provider, fields }),
         load: () => loadMcp(bridge),
