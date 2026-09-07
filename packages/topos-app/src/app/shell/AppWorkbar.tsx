@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { WifiOff } from 'lucide-react';
 
 import {
@@ -31,9 +32,10 @@ export function AppWorkbar(props: {
   readonly connected: boolean;
   readonly threadId?: string;
   readonly threadTitle?: string;
+  readonly leading?: ReactNode;
 }) {
   const title = ROUTE_TITLES[props.route];
-  const hasRouteTitle = title !== undefined;
+  const hasRouteTitle = title !== undefined || props.leading !== undefined;
   const chrome = resolveWindowChrome({
     userAgent: window.navigator.userAgent,
     inTauri: isTauriRuntime(window as unknown as TauriGlobals),
@@ -67,6 +69,7 @@ export function AppWorkbar(props: {
         data-tauri-drag-region
       >
         <div className={styles.lead} data-tauri-drag-region>
+          {props.leading}
           {title === undefined ? null : (
             <span
               data-testid="workbar-title"
@@ -90,7 +93,7 @@ export function AppWorkbar(props: {
             </span>
           )}
         </div>
-        {props.threadId === undefined ? null : (
+        {props.threadId === undefined || props.leading !== undefined ? null : (
           <span
             data-workbar-thread="true"
             data-session-id={props.threadId}

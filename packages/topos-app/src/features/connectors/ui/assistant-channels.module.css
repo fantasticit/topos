@@ -107,7 +107,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: 12px;
-  padding: 8px 24px;
+  padding: 0;
 }
 @media (max-width: 720px) {
   .settings {
@@ -118,10 +118,7 @@
 .channelPage {
   display: grid;
   align-content: start;
-  gap: 24px;
-  padding: 24px;
-  max-width: 1040px;
-  margin: 0 auto;
+  gap: 16px;
   width: 100%;
   color: hsl(var(--foreground));
 }

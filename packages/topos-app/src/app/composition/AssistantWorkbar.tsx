@@ -40,7 +40,8 @@ export function AssistantWorkbar({
 
 export function WorkspaceHeader(props: {
   connected: boolean;
-  current: Parameters<typeof workbarThreadOf>[1];
+  current:
+    (NonNullable<Parameters<typeof workbarThreadOf>[1]> & { assistantName?: string }) | undefined;
   port: ConnectorPort | undefined;
   navigation: {
     state: AppState;
@@ -50,29 +51,27 @@ export function WorkspaceHeader(props: {
   onWorkspace: (id: string) => void;
 }) {
   const { state, dispatch } = props.navigation;
+  const assistant = state.route === 'transcript' && props.current?.assistantName;
+  const controls = (
+    <AssistantWorkbar
+      port={props.port}
+      models={props.navigation.models.filter(
+        (one) => one.available !== false && one.purpose === 'chat',
+      )}
+      state={state}
+      dispatch={dispatch}
+      onWorkspace={props.onWorkspace}
+    />
+  );
   return (
     <>
-      {!(
-        state.route === 'transcript' &&
-        state.sessions.find((one) => one.sessionId === state.currentSessionId)?.assistantName
-      ) && (
-        <AppWorkbar
-          route={state.route}
-          connected={props.connected}
-          {...workbarThreadOf(state.route, props.current)}
-        />
-      )}
-      {state.route === 'transcript' && (
-        <AssistantWorkbar
-          port={props.port}
-          models={props.navigation.models.filter(
-            (one) => one.available !== false && one.purpose === 'chat',
-          )}
-          state={state}
-          dispatch={dispatch}
-          onWorkspace={props.onWorkspace}
-        />
-      )}
+      <AppWorkbar
+        route={state.route}
+        connected={props.connected}
+        {...workbarThreadOf(state.route, props.current)}
+        {...(assistant ? { leading: controls } : {})}
+      />
+      {state.route === 'transcript' && !assistant && controls}
     </>
   );
 }
