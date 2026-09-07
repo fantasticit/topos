@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { readFile, writeFile } from 'node:fs/promises';
 
 import type { WorkspaceContext } from '@topos/core';
 import {
@@ -14,6 +15,45 @@ import { dispatchControl } from '@/control.js';
 import { openWorkspace, provisionModel, withHost } from './support.js';
 
 describe('控制面团队与黑板', () => {
+  it('控制面自动恢复旧版共享日志重号并保留所有结论', async () => {
+    await withHost(async (host) => {
+      await provisionModel(host);
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      await writeBoard(workspace, 'review', [
+        { by: 'lead', topic: 'first', content: 'alpha' },
+        { by: 'lead', topic: 'second', content: 'beta' },
+        { by: 'lead', topic: 'third', content: 'gamma' },
+      ]);
+      const cursors = openBlackboardCursors({
+        docs: workspace.process.docs,
+        root: workspace.scope.paths.work,
+        team: 'review',
+      });
+      await cursors.advance(
+        blackboardReaderOf({ team: 'review', role: 'leader' }),
+        [
+          { topic: 'first', seq: 1 },
+          { topic: 'second', seq: 2 },
+        ],
+        {},
+      );
+      const file = path.join(workspace.scope.paths.work, 'blackboard', 'events-00000.jsonl');
+      await writeFile(file, (await readFile(file, 'utf8')).replace('"seq":3', '"seq":2'));
+      const response = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'team.blackboard.read',
+        params: { workspaceId: workspace.workspaceId, team: 'review' },
+      });
+      expect(entriesOf(response).map(({ topic, seq }) => ({ topic, seq }))).toEqual([
+        { topic: 'first', seq: 1 },
+        { topic: 'second', seq: 2 },
+        { topic: 'third', seq: 3 },
+      ]);
+      expect(unreadOf(response)).toBe(1);
+    });
+  });
   it('team.list 列出坏模板；blackboard.read 只读且按主题过滤', async () => {
     await withHost(async (host) => {
       await provisionModel(host);

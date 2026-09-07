@@ -303,7 +303,9 @@ export function blackboardFor(run: RunContext, team: TeamRuntimeConfig): Blackbo
     team.blackboard ??
     openBlackboard({
       team: team.actor.team,
-      store: workspace.process.storage.createEventStore(workspace.scope.paths.work),
+      store: workspace.process.storage.createEventStore(workspace.scope.paths.work, {
+        recoverDuplicateSequences: ['blackboard'],
+      }),
     })
   );
 }

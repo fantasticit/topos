@@ -13,6 +13,8 @@ import {
   type SegmentStats,
 } from './segment-file.js';
 
+import { recoverDuplicateSequences } from './event-sequence-recovery.js';
+
 const STRIDE = 64;
 interface Position {
   readonly seq: number;
@@ -175,7 +177,7 @@ async function indexesOf(dir: string) {
 }
 
 /** 每次操作重新观察分片及元信息；只扫描追加字节，跨实例追加不能被内存末序号遮蔽。 */
-export function createEventStreamIndex(dir: string) {
+export function createEventStreamIndex(dir: string, recoverSequences = false) {
   let cached: readonly IndexedSegment[] = [];
   let initialized = false;
   let queue: Promise<unknown> = Promise.resolve();
@@ -238,7 +240,22 @@ export function createEventStreamIndex(dir: string) {
       trusted.set(index, after);
     },
     snapshot(repair = false) {
-      const task = queue.then(() => refresh(repair));
+      const task = queue.then(async () => {
+        try {
+          return await refresh(repair);
+        } catch (error) {
+          if (
+            !initialized &&
+            recoverSequences &&
+            error instanceof StoreError &&
+            error.code === 'CORRUPT_SEGMENT' &&
+            (await recoverDuplicateSequences(dir))
+          ) {
+            return refresh(repair);
+          }
+          throw error;
+        }
+      });
       queue = task.catch(() => undefined);
       return task;
     },

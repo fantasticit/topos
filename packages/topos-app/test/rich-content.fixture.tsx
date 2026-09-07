@@ -31,6 +31,13 @@ const markdown =
 const snapshot = buildWikiSnapshot([
   { path: 'gen/index.md', text: markdown },
   { path: 'raw/local.svg', text: null },
+  ...(query.get('surface') === 'navigation'
+    ? [
+        { path: 'gen/lifecycle.md', text: '# 插件生命周期与安全卸载机制\n\n正文' },
+        { path: 'SCHEMA.md', text: '# 知识库约定\n\n正文' },
+        { path: 'gen/log.md', text: '# 维护记录\n\n正文' },
+      ]
+    : []),
 ]);
 const files: LibraryRow[] = ['picture.svg', 'page.html'].map((name, index) => ({
   id: String(index),
@@ -149,6 +156,7 @@ createRoot(document.getElementById('root')!).render(
             error: undefined,
             refresh: () => undefined,
             image: async () => image,
+            remove: async () => undefined,
           }}
         />
       ) : null}

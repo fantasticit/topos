@@ -126,7 +126,11 @@ export function WikiPane(props: {
             <span className={styles.muted}>{pages.length} 个结果</span>
             <div className={styles.pageList}>
               {pages.slice(0, 150).map((item) => (
-                <div key={item.path} className={styles.pageEntry}>
+                <div
+                  key={item.path}
+                  className={styles.pageEntry}
+                  data-active={item.path === page?.path || undefined}
+                >
                   <Button
                     type="text"
                     htmlType="button"
@@ -134,8 +138,8 @@ export function WikiPane(props: {
                     aria-current={item.path === page?.path ? 'page' : undefined}
                     onClick={() => choose(item.path)}
                   >
-                    <span>{item.title}</span>
-                    <small>{item.path}</small>
+                    <span title={item.title}>{item.title}</span>
+                    <small title={item.path}>{item.path}</small>
                   </Button>
                   {props.port.remove === undefined ? null : (
                     <DeleteFileButton

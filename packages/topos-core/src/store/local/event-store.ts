@@ -24,6 +24,8 @@ import { encodeLine, segmentId } from './segment-file.js';
 export interface LocalEventStoreOptions {
   /** 各流目录的父目录，例如 `<workspace>/sessions`。 */
   readonly root: string;
+  /** 仅允许接受保守重放的指定流冷恢复重号；序号只增不减，旧游标可能重新看到记录。 */
+  readonly recoverDuplicateSequences?: readonly StreamId[];
   /** 单片字节上限，超出则滚动新片。缺省无限（本地真 append）。 */
   readonly maxSegmentBytes?: number;
   /** 单片记录数上限，缺省无限。 */
@@ -198,7 +200,10 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
       return existing;
     }
     const created: StreamEntry = {
-      index: createEventStreamIndex(path.join(options.root, stream)),
+      index: createEventStreamIndex(
+        path.join(options.root, stream),
+        options.recoverDuplicateSequences?.includes(stream) ?? false,
+      ),
       queue: Promise.resolve(),
     };
     entries.set(stream, created);
