@@ -1,3 +1,4 @@
+import { createCodePlugin } from '@streamdown/code';
 import { useEffect, useRef } from 'react';
 import { Button } from 'antd';
 import { Streamdown, defaultRehypePlugins } from 'streamdown';
@@ -9,6 +10,8 @@ import {
 } from '@topos/plugin-wiki/browser';
 import { MarkdownLink } from '@/shared/ui/MentionText.js';
 import styles from './wiki-pane.module.css';
+
+const CODE_PLUGIN = createCodePlugin({ themes: ['github-light', 'github-dark'] });
 
 // 保留 HTML 清洗；相对路径由知识库自己解析，不交给缺少工作区源地址的 harden。
 const REHYPE_PLUGINS = Object.entries(defaultRehypePlugins)
@@ -52,7 +55,12 @@ export function WikiArticle(props: {
   };
   const isMarkdown = /\.(?:md|markdown)$/i.test(props.page.path);
   return (
-    <article ref={article} className={styles.article} key={props.page.path}>
+    <article
+      ref={article}
+      className={styles.article}
+      key={props.page.path}
+      data-md={isMarkdown ? 'true' : undefined}
+    >
       {props.page.text === null ? (
         <>
           <h1>{props.page.title}</h1>
@@ -70,6 +78,8 @@ export function WikiArticle(props: {
           mode="static"
           className="markdown-flow"
           controls={false}
+          lineNumbers={false}
+          plugins={{ code: CODE_PLUGIN }}
           rehypePlugins={REHYPE_PLUGINS}
           components={{
             img: ({ src, alt }) =>

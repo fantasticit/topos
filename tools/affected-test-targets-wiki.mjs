@@ -16,7 +16,7 @@ export const WIKI_TEST_TARGETS = [
   ],
   [
     'packages/topos-app/src/features/wiki/ui/WikiArticle.tsx',
-    ['test/features/wiki/ui/wiki-pane.test.tsx'],
+    ['test/features/wiki/ui/wiki-pane.test.tsx', 'test/integration/security-dates.browser.test.ts'],
   ],
   [
     'packages/topos-app/src/features/wiki/ui/WikiGraph.tsx',

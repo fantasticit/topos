@@ -9,6 +9,7 @@ import { antdTheme } from '@/shared/theme/antd-theme';
 import '@/shared/theme/antd-button.css';
 import '@/shared/theme/antd-modal.css';
 import '@/shared/theme/tokens.css';
+import '@/shared/ui/markdown.css';
 import 'antd/dist/reset.css';
 
 const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
@@ -91,7 +92,24 @@ const snapshot = buildWikiSnapshot([
   { path: 'gen/log.md', text: '# 工作记录\n内容' },
   { path: 'raw/source.md', text: '# 一份包含较长标题的来源文档与工作说明\n内容' },
 ]);
-const wikiOnly = new URLSearchParams(location.search).get('surface') === 'wiki';
+const markdownOnly = new URLSearchParams(location.search).get('surface') === 'wiki-markdown';
+const wikiOnly = markdownOnly || new URLSearchParams(location.search).get('surface') === 'wiki';
+const readerSnapshot = markdownOnly
+  ? buildWikiSnapshot([
+      {
+        path: 'raw/sample.md',
+        text: '# 示例\n\n```ts\nconst first = 1;\nconst second = 2;\nconsole.log(first + second);\n```\n\n| A | B |\n| --- | --- |\n| 1 | 2 |',
+      },
+    ])
+  : buildWikiSnapshot([
+      { path: 'gen/index.md', text: '# 目录\n[[../raw/source.txt|资料]]' },
+      {
+        path: 'raw/source.txt',
+        text: '3.3 工具流水线\nexport function apply(ctx) {\n  ctx.register(tool)\n}\n\n'.repeat(
+          70,
+        ),
+      },
+    ]);
 createRoot(document.getElementById('root')!).render(
   <ConfigProvider locale={zhCN} theme={antdTheme(scheme)}>
     <main
@@ -112,17 +130,7 @@ createRoot(document.getElementById('root')!).render(
           onWorkspace={() => undefined}
           onCompose={() => undefined}
           port={{
-            snapshot: wikiOnly
-              ? buildWikiSnapshot([
-                  { path: 'gen/index.md', text: '# 目录\n[[../raw/source.txt|资料]]' },
-                  {
-                    path: 'raw/source.txt',
-                    text: '3.3 工具流水线\nexport function apply(ctx) {\n  ctx.register(tool)\n}\n\n'.repeat(
-                      70,
-                    ),
-                  },
-                ])
-              : snapshot,
+            snapshot: wikiOnly ? readerSnapshot : snapshot,
             loading: false,
             error: undefined,
             refresh: () => undefined,

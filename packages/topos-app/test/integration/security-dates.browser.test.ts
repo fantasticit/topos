@@ -143,3 +143,21 @@ describe('安全设置日期选择', () => {
     }
   });
 });
+
+it('知识库 Markdown 代码保持逐行显示，表格使用结构化预览', async () => {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await page.goto(`${baseUrl}test/ui-controls.html?surface=wiki-markdown`);
+    await page.locator('[data-wiki-page="raw/sample.md"]').click();
+    const code = page.locator('article pre code');
+    await code.waitFor();
+    const lines = code.locator(':scope > span');
+    expect(await lines.count()).toBe(3);
+    const first = await lines.nth(0).boundingBox();
+    const last = await lines.nth(2).boundingBox();
+    expect(last!.y).toBeGreaterThan(first!.y);
+    expect(await page.locator('article table tbody tr').count()).toBe(1);
+  } finally {
+    await page.close();
+  }
+});
