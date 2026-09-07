@@ -104,7 +104,7 @@ createRoot(document.getElementById('root')!).render(
           workspaces={[{ id: 'one', name: '示例工作区' }]}
           sandboxMode={initialState().sandboxMode}
           dispatch={() => undefined}
-          onUpload={async () => ({ path: 'uploads/sample.txt' })}
+          onUpload={async (name) => ({ path: `uploads/${name}` })}
           onSend={() => {
             document.body.dataset.sent = 'true';
           }}
