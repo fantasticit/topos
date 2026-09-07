@@ -29,6 +29,7 @@ import { shortcutAriaKeys, shortcutLabel } from '@/features/preferences/index.js
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { byRecency } from '@/shared/lib/recency.js';
 import { APP_VERSION } from '../../shared/lib/version.js';
+import { ExpertIcon } from '../../shared/ui/ExpertIcon.js';
 import { BrandLockup } from '../../shared/ui/BrandLockup.js';
 import styles from '../../shared/ui/sidebar.module.css';
 import {
@@ -44,7 +45,7 @@ const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
   workspaces: Folder,
   library: Library,
   assistants: Bot,
-  'expert-skills': Bot,
+  'expert-skills': ExpertIcon,
   catalog: LayoutGrid,
 };
 
