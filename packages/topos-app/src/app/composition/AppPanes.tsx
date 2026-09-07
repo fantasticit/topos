@@ -2,7 +2,7 @@ import { ExternalConnectorCenter } from '@/features/connectors/index.js';
 import { type ConnectorPort } from '@/features/connectors/model/index.js';
 import type { SummonRef } from '@topos/core/protocol';
 import { Button, Tabs } from 'antd';
-import { Blocks, Bot, Link2, Puzzle, UsersRound } from 'lucide-react';
+import { Blocks, Bot, Link2, Plug, Puzzle, UsersRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { PLUGIN_DEV_SKILL } from '@/features/capabilities/data/index.js';
@@ -13,6 +13,7 @@ import {
   type KernelPluginRevocation,
   type RejectedSlashCommand,
 } from '@/features/capabilities/model/index.js';
+import { McpCenter } from '@/features/mcp/index.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
 import type { DormantSkillsPort, SummonPort } from '@/features/skill-catalog/application/index.js';
 import {
@@ -173,9 +174,7 @@ export function ConnectorsPane(props: {
 }) {
   const page = props.page ?? 'all';
   const [tab, setTab] = useState<string>(
-    props.defaultTab === 'mcp'
-      ? 'connectors'
-      : (props.defaultTab ?? (page === 'plugins' ? 'plugins' : 'skills')),
+    props.defaultTab ?? (page === 'plugins' ? 'plugins' : 'skills'),
   );
   const [query, setQuery] = useState('');
   const [origin, setOrigin] = useState<'all' | 'builtin' | 'user' | 'workspace'>('all');
@@ -360,6 +359,16 @@ export function ConnectorsPane(props: {
                     </span>
                   ),
                   children: <ExternalConnectorCenter port={props.mcp} />,
+                },
+                {
+                  key: 'mcp',
+                  label: (
+                    <span className={styles.tabLabel} data-tab="mcp">
+                      <Plug size={14} />
+                      MCP
+                    </span>
+                  ),
+                  children: <McpCenter port={props.mcp} />,
                 },
               ]),
           /*
