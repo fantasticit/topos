@@ -13,7 +13,7 @@
  */
 import path from 'node:path';
 
-import { AGENT_TURN_STOPPING, type Disposer } from '@topos/core';
+import { AGENT_TURN_STOPPING, type Disposer, type SessionContext } from '@topos/core';
 import {
   RUN_INTERCEPTOR_ORDERS,
   registerRunInterceptor,
@@ -59,22 +59,41 @@ function skippedMessageOf(dirname: string, skipped: { files: number; limit: numb
 }
 
 /**
- * **这条提醒每个工作区只说一遍，直到情况变了为止。**
+ * **这条提醒在一条会话里只说一遍，直到情况变了为止。**
  *
- * 收录挂在**每一轮**末尾：目录一天不整理，用户每问一句就多一条黄条，而那本身就是
- * 这次要消灭的那种刷屏。份数变了再说一次——那说明目录真的动过，上一句已经不准了。
+ * 收录挂在**每一轮**末尾：目录一天不整理，用户每问一句就多一条黄条，而那本身就是这次
+ * 要消灭的那种刷屏。
  *
- * 按工作区记（`WeakMap`，键是工作区上下文本身），不按运行记：`out/` 是工作区级的目录，
- * 同一个工作区里每条会话扫的都是同一份东西。
+ * ## 键为什么是**会话**，不是工作区、也不是运行
+ *
+ * 这条通知走的是 `config.events`，而那是一个**会话级**出口（宿主把它发给某一条会话的
+ * 客户端）。抑制的作用域必须与消息可见的作用域对齐，否则两头都是错的：
+ *
+ * - 按**工作区**记（这里的第一版就是），同一个工作区里第二条会话**永远看不到这句话**
+ *   ——用户新开一个任务，交付目录整批不收，屏幕上一个字都没有。更糟的是子代理：它的
+ *   事件出口是 `undefined`（`plugin-subagent/src/child.ts`），而子会话开在**同一个工作区
+ *   对象**上，于是它先跑完、先占掉名额、把通知发进空出口，父运行随后被判成"已经说过"。
+ * - 按**运行**记等于没有抑制：用户每说一句就是一次新运行。
+ *
+ * ## 情况变了要重新说
+ *
+ * 两种「变了」：份数变了（目录真的动过，上一句不再准），以及**收录成功过一次**——那说
+ * 明用户已经照着提示整理过了，此后再超限是一件新的事。少了后一条，用户整理干净又灌满
+ * 时会得到一片沉默。
  */
-const announcedSkips = new WeakMap<object, number>();
+let announcedSkips = new WeakMap<SessionContext, number>();
 
-function shouldAnnounceSkip(workspace: object, files: number): boolean {
-  if (announcedSkips.get(workspace) === files) {
+function shouldAnnounceSkip(session: SessionContext, files: number): boolean {
+  if (announcedSkips.get(session) === files) {
     return false;
   }
-  announcedSkips.set(workspace, files);
+  announcedSkips.set(session, files);
   return true;
+}
+
+/** 这一轮正常收录了：把「已经提醒过」忘掉，下次超限重新说。 */
+function forgetSkip(session: SessionContext): void {
+  announcedSkips.delete(session);
 }
 
 /**
@@ -130,7 +149,9 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
         dir,
         origin: { sessionId: payload.sessionId, runId: payload.runId },
       });
-      if (result.skipped !== undefined && shouldAnnounceSkip(workspace, result.skipped.files)) {
+      if (result.skipped === undefined) {
+        forgetSkip(run.session);
+      } else if (shouldAnnounceSkip(run.session, result.skipped.files)) {
         config.events?.({
           type: 'notice',
           level: 'warn',
@@ -143,7 +164,14 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
         type: 'notice',
         level: 'warn',
         code: ARTIFACT_COLLECT_FAILED_CODE,
-        message: `扫描约定输出目录失败，本轮的交付物没有被收录：${messageOf(error)}`,
+        /*
+         * 与上面那条同一套措辞纪律（`rules/user-facing-copy.md`）：界面正式名称是
+         * 「产物」，且必须说得出下一步。底层原因照实带上——它是用户去查磁盘与权限时
+         * 唯一的线索——但不能只有它。
+         */
+        message:
+          `扫描工作区的 ${dirname} 目录时出错，本轮没有收录任何产物：${messageOf(error)}。` +
+          `请确认该目录可读（例如磁盘空间与访问权限）；下一轮会再扫一次。`,
       });
     }
   });
@@ -166,4 +194,7 @@ export function uninstallArtifact(): void {
   for (const off of disposers.splice(0)) {
     off();
   }
+  // 「已经提醒过」也是本包挂在运行时上的状态之一：留着它，下一次装起来的第一条
+  // 提醒可能被上一次的记忆吃掉。
+  announcedSkips = new WeakMap<SessionContext, number>();
 }

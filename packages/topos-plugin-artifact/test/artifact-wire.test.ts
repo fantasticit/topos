@@ -4,6 +4,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_TOOL_KINDS } from '@topos/core';
+import { beginRun, createAgent, openSessionContext } from '@core/composition/index';
+import type { RunContext } from '@core/composition/index';
 import type { AgentEvent } from '@core/protocol/events';
 
 import { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME, OUTPUT_COLLECT_LIMIT } from '@/artifact';
@@ -42,6 +44,22 @@ function floodOutputDir(current: AgentFixture, count: number): string {
     );
   }
   return outDir;
+}
+
+/**
+ * 在**另一次运行**上装同一套接线。夹具只 `beginRun` 一次，而"用户又说了一句"在生产里
+ * 是一次新运行——抑制作用域那几条用例必须自己造出第二次运行，否则它们测不到自己声称
+ * 的那件事。配置与 `AgentFixture.agent` 一字不差，只换了运行。
+ */
+function agentOn(current: AgentFixture, run: RunContext) {
+  return createAgent(run, {
+    modelName: 'topos-test-model',
+    deploymentMode: 'workspace-write',
+    requiredEnforcement: 'full',
+    events: (event: AgentEvent) => current.events.push(event),
+    retry: { baseDelayMs: 0, sleep: async () => {} },
+    ...wiring(),
+  });
 }
 
 /** 这次跑下来发了几条「目录太大，没收」。 */
@@ -145,11 +163,14 @@ describe('约定输出目录的收录接在轮次终止上', () => {
       (event): event is Extract<AgentEvent, { type: 'notice' }> =>
         event.type === 'notice' && event.code === ARTIFACT_COLLECT_SKIPPED_CODE,
     );
-    expect(notice).toMatchObject({ level: 'warn' });
-    // 三段式（`rules/user-facing-copy.md`）：本轮的结果、为什么、下一步做什么。
+    /*
+     * **断言结构，不钉文案字面**（`rules/user-facing-copy.md` 末节）：级别、留痕码，
+     * 以及用户判断这件事所需的两个数——目录里有多少份、上限是多少。措辞改一个词就红
+     * 的用例守不住任何东西，只会让下一次改文案连带改用例。
+     */
+    expect(notice).toMatchObject({ level: 'warn', code: ARTIFACT_COLLECT_SKIPPED_CODE });
     expect(notice?.message).toContain(String(OUTPUT_COLLECT_LIMIT + 1));
-    expect(notice?.message).toContain('未收录任何产物');
-    expect(notice?.message).toContain('移出该目录');
+    expect(notice?.message).toContain(String(OUTPUT_COLLECT_LIMIT));
   });
 
   /*
@@ -159,16 +180,80 @@ describe('约定输出目录的收录接在轮次终止上', () => {
    * 底下都会挂一条同样的黄条——那本身就是这次要消灭的那种刷屏。份数变了再说一次，
    * 因为那说明目录真的动过、上一句已经不准了。
    */
-  it('目录没动过时这条提醒不重复，份数变了才再说一次', async () => {
+  it('同一条会话里说完一次就不再重复，份数变了才再说一次', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const outDir = floodOutputDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
 
+    /*
+     * **必须是两次不同的运行**：用户每说一句就是一次新运行，而夹具全程只 `beginRun`
+     * 一次。复用同一个 `RunContext` 的话，把抑制的键从会话换成运行也照样绿——那正是
+     * 这条用例要挡住的那种假绿。
+     */
     await fixture.agent(wiring()).start({ input: userInput('第一句') });
-    await fixture.agent(wiring()).start({ input: userInput('第二句') });
+    await agentOn(fixture, beginRun(fixture.session, { runId: 'r2' })).start({
+      input: userInput('第二句'),
+    });
     expect(skipNoticesOf(fixture)).toHaveLength(1);
 
     fs.writeFileSync(path.join(outDir, 'pkg', 'node_modules', 'extra.js'), '又多了一份');
-    await fixture.agent(wiring()).start({ input: userInput('第三句') });
+    await agentOn(fixture, beginRun(fixture.session, { runId: 'r3' })).start({
+      input: userInput('第三句'),
+    });
+
+    expect(skipNoticesOf(fixture)).toHaveLength(2);
+  });
+
+  /*
+   * **抑制的作用域必须和消息能被看见的作用域一样大。**
+   *
+   * 这条通知走 `config.events`，那是**会话级**出口。按工作区抑制的话，同一个工作区里
+   * 第二条会话永远收不到这句话——用户新开一个任务，交付目录整批不收，屏幕上一个字都
+   * 没有；子代理更狠：它的事件出口是 `undefined`，而子会话开在同一个工作区对象上，
+   * 于是它先占掉名额、把通知发进空出口，父运行随后被判成"已经说过"。
+   */
+  it('换一条会话要重新说一次——那是另一个人在另一处看屏幕', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+    floodOutputDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
+
+    await fixture.agent(wiring()).start({ input: userInput('第一条会话') });
+    const second = openSessionContext(fixture.workspace, { sessionId: 's2' });
+    await agentOn(fixture, beginRun(second, { runId: 'r9' })).start({
+      input: userInput('第二条会话'),
+    });
+
+    expect(skipNoticesOf(fixture)).toHaveLength(2);
+  });
+
+  /*
+   * **用户照着提示整理干净之后，这件事就翻篇了。**
+   *
+   * 少了这一条复位，份数一旦被记住就是终身的：整理干净、再次灌满时得到的是一片沉默，
+   * 而那正是本包在上一条用例里立下的规矩（挡下来必须有一句话）反过来。
+   */
+  it('中间正常收录过一次之后，再超限要重新说', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+    const outDir = floodOutputDir(fixture, OUTPUT_COLLECT_LIMIT + 1);
+    const extra = path.join(
+      outDir,
+      'pkg',
+      'node_modules',
+      `dep-${String(OUTPUT_COLLECT_LIMIT)}.js`,
+    );
+
+    await fixture.agent(wiring()).start({ input: userInput('第一句') });
+    expect(skipNoticesOf(fixture)).toHaveLength(1);
+
+    // 用户按提示把多出来的那份移走：这一轮正常收录。
+    fs.rmSync(extra);
+    await agentOn(fixture, beginRun(fixture.session, { runId: 'r2' })).start({
+      input: userInput('整理好了'),
+    });
+
+    // 又灌回去：这是一件新的事，必须重新说。
+    fs.writeFileSync(extra, '又放回来了');
+    await agentOn(fixture, beginRun(fixture.session, { runId: 'r3' })).start({
+      input: userInput('第三句'),
+    });
 
     expect(skipNoticesOf(fixture)).toHaveLength(2);
   });

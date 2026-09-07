@@ -57,9 +57,7 @@ function overflowRowOf(key: string, hidden: number, seq: number, runId?: string)
  * 了，只拿折叠后的行去重，被折起来的那些会从资料库那一路原样回来：既进棚、又已经被
  * 折叠行计过一次，用户看到的份数**是真实值的两倍**（实测 1200 件报成 2380）。
  */
-export function artifactIdsByRunOf(
-  rows: readonly GuiRow[],
-): ReadonlyMap<string, ReadonlySet<string>> {
+function artifactIdsByRunOf(rows: readonly GuiRow[]): ReadonlyMap<string, ReadonlySet<string>> {
   const byRun = new Map<string, Set<string>>();
   for (const row of rows) {
     if (row.kind !== 'artifact') {
@@ -71,6 +69,31 @@ export function artifactIdsByRunOf(
     byRun.set(key, known);
   }
   return byRun;
+}
+
+/** 这一轮在**屏幕上**还有没有产物行（折叠行也算——它代表着被省略的那些）。 */
+function runsWithArtifactsOf(rows: readonly GuiRow[]): ReadonlySet<string> {
+  return new Set(rows.filter((row) => row.kind === 'artifact').map((row) => row.runId ?? ''));
+}
+
+/**
+ * 资料库那一路该按哪些标识去重。**两个入参分属两个时刻，缺一不可**：
+ *
+ * - `before` 是**折叠之前**的行。折叠会把被省略的标识删掉，只拿折叠后的去重，被折起来
+ *   的那些会从资料库原样回来，份数报成两倍（1200 报 2380）。
+ * - `shown` 是**裁窗之后**真正会画出来的行。一轮的产物行排在前面、后面跟着几百行内容
+ *   时，它们早被 `windowRows` 切掉了；这时若还按 `before` 去滤，资料库那一路会被滤成
+ *   空——这一轮的产物**整块消失**，且没有任何一处说得出少了什么。
+ *
+ * 所以只有「屏幕上这一轮还有产物行」的那些轮次才参与去重：那时折叠行代表着全部，
+ * 资料库那一路是多余的。其余轮次一个都不滤，让资料库把它们补回来。
+ */
+export function dedupeIdsByRunOf(
+  before: readonly GuiRow[],
+  shown: readonly GuiRow[],
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const visible = runsWithArtifactsOf(shown);
+  return new Map([...artifactIdsByRunOf(before)].filter(([runId]) => visible.has(runId)));
 }
 
 /** 这一轮的产物有几件。**按 `runId` 分组**：一份转录里有很多轮，各折各的。 */

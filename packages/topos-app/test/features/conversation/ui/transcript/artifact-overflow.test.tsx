@@ -191,6 +191,113 @@ describe('一轮的产物列表有上限', () => {
   });
 
   /*
+   * **去重不能变成「只画转录里那几件」。**
+   *
+   * 上一条只挡得住"多算"：资料库那一路整个失效时，它的断言值与正确实现一模一样。
+   * 这一条从反方向钉：资料库里有一件转录里没有的产物（丢帧、或那一件是别的路径发布
+   * 的），它必须照样画出来。
+   */
+  it('资料库里多出来的那一件照样画得出来', () => {
+    const state = [
+      frame(1, { type: 'message.delta', channel: 'answer', text: '写好了' }),
+      artifactFrame(2, 0),
+    ].reduce(applyFrame, emptyTranscript());
+
+    render(
+      <TranscriptPane
+        transcript={state}
+        session={{
+          sessionId: 's1',
+          workspaceId: 'w1',
+          phase: 'idle',
+          pendingRequests: [],
+          requestOutcomes: {},
+        }}
+        library={[
+          {
+            id: 'a0',
+            name: 'out/dep-0.js',
+            kind: 'other',
+            status: 'available',
+            bytes: 1,
+            createdAt: 1,
+            mediaType: 'application/octet-stream',
+            sessionId: 's1',
+            runId: 'r1',
+          },
+          {
+            id: 'only-in-library',
+            name: 'out/report.md',
+            kind: 'document',
+            status: 'available',
+            bytes: 2,
+            createdAt: 2,
+            mediaType: 'text/markdown',
+            sessionId: 's1',
+            runId: 'r1',
+          },
+        ]}
+      />,
+    );
+
+    // 转录里那一件 + 只在资料库里的那一件，各画一次，不多不少。
+    expect(cards()).toBe(2);
+  });
+
+  /*
+   * **产物行被窗口裁掉时，资料库那一路必须补上，不能连带被去重滤掉。**
+   *
+   * 去重集合取自**未裁窗**的行（那是 D5 的要求：折叠会丢标识）。但屏幕上真正画的是
+   * 裁窗之后那 400 行——一轮里产物行在前、后面跟着几百行内容时，产物行早被窗口切掉
+   * 了，而资料库那一路仍被那份集合滤成空：这一轮的产物**整块消失**，且没有任何一处
+   * 说得出少了什么。判据因此是「这一轮在窗口里还有没有产物行」。
+   */
+  it('产物行被窗口裁掉时，资料库那一路补得回来', () => {
+    const frames: ServerFrame[] = [
+      frame(1, { type: 'message.delta', channel: 'answer', text: '写好了' }),
+      artifactFrame(2, 0),
+    ];
+    for (let index = 0; index < 600; index += 1) {
+      frames.push(
+        frame(index + 3, {
+          type: 'notice',
+          level: 'info',
+          code: 'topos.test.noise',
+          message: `第 ${String(index)} 条`,
+        }),
+      );
+    }
+
+    render(
+      <TranscriptPane
+        transcript={frames.reduce(applyFrame, emptyTranscript())}
+        session={{
+          sessionId: 's1',
+          workspaceId: 'w1',
+          phase: 'idle',
+          pendingRequests: [],
+          requestOutcomes: {},
+        }}
+        library={[
+          {
+            id: 'a0',
+            name: 'out/report.md',
+            kind: 'document',
+            status: 'available',
+            bytes: 12,
+            createdAt: 1,
+            mediaType: 'text/markdown',
+            sessionId: 's1',
+            runId: 'r1',
+          },
+        ]}
+      />,
+    );
+
+    expect(cards()).toBe(1);
+  });
+
+  /*
    * **历史回放走的是另一条路**：`artifact.published` 是 agent 事件、不进会话日志，
    * 于是重开一条旧会话时那一轮的产物是从资料库按 `runId` 查出来挂上去的
    * （`artifactRowsByBlockOf`）。两条路各折各的，漏一条的形态是"实时不刷屏、

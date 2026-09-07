@@ -14,8 +14,8 @@ import {
 } from '@/features/conversation/model/activity/team-board-data.js';
 import { sessionArtifactsOf } from '@/features/conversation/model/session-files.js';
 import {
-  artifactIdsByRunOf,
   collapseTurnArtifacts,
+  dedupeIdsByRunOf,
   shelfArtifacts,
 } from '@/features/conversation/model/transcript/transcript-artifacts.js';
 import type { SubagentLogPort } from '@/features/conversation/model/transcript/subagent-log.js';
@@ -151,11 +151,6 @@ export function TranscriptPane(props: {
    * 对话内容就展示错乱了」说的正是这一段。
    */
   const surfaceAll = surfaceRows(props.transcript.rows);
-  /*
-   * **折叠之前**先把这一轮已经在转录里的产物行记下来，供下面去重用。折叠会把被省略的
-   * 那些行删掉，而资料库那一路照样认得它们——顺序反过来就是「份数翻倍」那个缺陷。
-   */
-  const liveArtifactIdsByRun = artifactIdsByRunOf(surfaceAll);
   const surface = collapseTurnArtifacts(surfaceAll);
   const surfaceBlocks = groupTurns(surface);
   const durationByRowId = durationRowsOf(surfaceBlocks, props.historicalDurations ?? []);
@@ -164,6 +159,12 @@ export function TranscriptPane(props: {
     props.historicalFinishedAts ?? [],
   );
   const rows = windowRows(surface, TRANSCRIPT_WINDOW);
+  /*
+   * 资料库那一路的去重集合：折叠**之前**的标识（否则份数翻倍），但只对**窗口里还有
+   * 产物行**的那些轮次生效（否则被窗口裁掉产物行的那一轮整块消失）。两个时刻的理由
+   * 都写在 `dedupeIdsByRunOf` 上。
+   */
+  const dedupeIdsByRun = dedupeIdsByRunOf(surfaceAll, rows);
   const blocks = groupTurns(rows);
   const phase = props.session?.phase ?? SETTLED;
   const artifacts = sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null);
@@ -171,7 +172,7 @@ export function TranscriptPane(props: {
     surfaceBlocks,
     props.historicalRunIds ?? [],
     artifacts,
-    liveArtifactIdsByRun,
+    dedupeIdsByRun,
   );
   const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
   const outcomes = props.session?.requestOutcomes ?? {};
@@ -298,11 +299,12 @@ function artifactRowOfLibraryItem(item: LibraryRow): GuiRow {
 /**
  * 资料库里属于每一轮的产物，**去掉那一轮转录里已经有的**。
  *
- * `live` 是折叠**之前**的行标识集合（`artifactIdsByRunOf`）。拿折叠之后的去重会漏掉
- * 被省略的那些，而它们会从这里原样回来——那正是「另有 N 份」报成两倍的成因。
+ * `live` 由 `dedupeIdsByRunOf` 给出：折叠**之前**的行标识，且只含屏幕上这一轮还有产物
+ * 行的那些轮次。两个条件的理由都写在那个函数上。
  *
- * 历史回放那一档天然不受影响：那时 `runId` 取的是原运行标识，与回放帧的 `runId` 不同，
- * 集合为空，资料库那一路照常整批挂上。
+ * 历史回放那一档天然不受影响，但**理由不是 `runId` 对不上**：`artifact.published` 是
+ * agent 事件、不进会话日志（见 `plugin-artifact/src/register.ts` 的文件头），回放里
+ * 压根没有产物行，集合因此为空，资料库那一路照常整批挂上。
  */
 function artifactRowsByBlockOf(
   blocks: ReturnType<typeof groupTurns>,
