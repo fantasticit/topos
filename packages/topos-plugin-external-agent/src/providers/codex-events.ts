@@ -1,3 +1,5 @@
+import { codexUsage, subtractUsage } from './usage.js';
+import type { ProviderUsage } from '../ports.js';
 import type { ProviderResult } from '../ports.js';
 import { EventDelivery, record } from './shared.js';
 import { providerErrorText } from './provider-error.js';
@@ -7,6 +9,8 @@ export class CodexEvents {
   public threadId: string | undefined;
   public turnId: string | undefined;
   public error: string | undefined;
+  public usage: ProviderUsage | undefined;
+  private usageBaseline: ProviderUsage | undefined;
   private settled = false;
   private accepting = false;
   private resolve!: (status: ProviderResult['status']) => void;
@@ -34,6 +38,15 @@ export class CodexEvents {
   public receive(method: string, params: Record<string, unknown>): void {
     if (!this.accepts(method, params)) {
       return;
+    }
+    if (method === 'thread/tokenUsage/updated' && this.accepting) {
+      const value = record(params.tokenUsage);
+      const total = codexUsage(value.total);
+      const last = codexUsage(value.last);
+      if (total && last) {
+        this.usageBaseline ??= subtractUsage(total, last);
+        this.usage = subtractUsage(total, this.usageBaseline);
+      }
     }
     if (method === 'item/agentMessage/delta' && typeof params.delta === 'string') {
       const id = String(params.itemId);

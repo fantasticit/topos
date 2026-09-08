@@ -10,6 +10,7 @@ import { ToposHost } from '@/host.js';
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
 import { publishExternalFile } from '@/external-output-files.js';
+import { handleExternalAgent } from '@/external-agent-rpc.js';
 import { searchLibrary, deleteArtifactFile } from '@/library-rpc.js';
 import { mixedSupervisor } from '@test/external-conversation-fixture.js';
 
@@ -103,6 +104,50 @@ it('只预览已核验目录内的文件，拒绝父目录和目录链接越界�
       publishExternalFile(owner, task, 'turn', path.join(outside, 'secret.txt')),
     ).rejects.toThrow();
     await expect(publishExternalFile(owner, task, 'turn', 'linked/secret.txt')).rejects.toThrow();
+  } finally {
+    await host.closeExternalAgents();
+    host.dispose();
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+it('只有正文文件链接也发布原生产物并记录真实交付，宿主结束后恢复为空闲', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-link-'));
+  const fixture = mixedSupervisor(createNodeProcessSupervisor(), false, undefined, undefined, {
+    name: 'page.html',
+    content: 'SHELL_FILE',
+    linkOnly: true,
+  });
+  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  try {
+    await host.createWorkspace('workspace');
+    await host.createSession('parent', 'workspace');
+    await host.submit('parent', '@agent{codex} CREATE_LINK', 'read-only');
+    await expect.poll(() => host.sessions.require('parent').phase).toBe('idle');
+    const workspace = await host.workspaceOf('workspace');
+    const entries = await artifactLibraryFor(workspace).search({ sessionId: 'parent' });
+    expect(entries).toHaveLength(1);
+    expect(Buffer.from(await host.process.blobs.get(entries[0]!.artifact.locator)).toString()).toBe(
+      'SHELL_FILE',
+    );
+    const [task] = await externalRuntimeFor(host).manager.repository.list('parent', 'workspace');
+    expect(task?.turns?.[0]?.status).toBe('completed');
+    expect(
+      await handleExternalAgent(host, 'external-agent.input', {
+        workspaceId: 'workspace',
+        sessionId: 'parent',
+        taskId: task!.id,
+        instructionId: task!.turns![0]!.id,
+      }),
+    ).toBe(fixture.prompts[0]);
+    await expect(
+      handleExternalAgent(host, 'external-agent.input', {
+        workspaceId: 'workspace',
+        sessionId: 'other',
+        taskId: task!.id,
+        instructionId: task!.turns![0]!.id,
+      }),
+    ).rejects.toThrow();
   } finally {
     await host.closeExternalAgents();
     host.dispose();

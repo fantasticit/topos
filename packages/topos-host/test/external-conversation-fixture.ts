@@ -6,7 +6,7 @@ export function mixedSupervisor(
   holdFirst = false,
   exitGate?: Promise<void>,
   failure?: string,
-  fileOutput?: { name: string; content: string; wait?: Promise<void> },
+  fileOutput?: { name: string; content: string; wait?: Promise<void>; linkOnly?: boolean },
 ) {
   const starts: string[] = [];
   const prompts: string[] = [];
@@ -39,6 +39,9 @@ export function mixedSupervisor(
             method: string;
             params?: { input?: { text: string }[] };
           };
+          if (request.method === 'model/list') {
+            output({ id: request.id, result: { data: [] } });
+          }
           if (request.method === 'initialize') {
             output({ id: request.id, result: {} });
           }
@@ -52,23 +55,39 @@ export function mixedSupervisor(
             prompts.push(request.params!.input![0]!.text);
             output({ id: request.id, result: { turn: { id: 'turn' } } });
             if (fileOutput) {
-              output({
-                method: 'item/started',
-                params: { item: { id: 'file', type: 'fileChange', changes: [] } },
-              });
+              if (!fileOutput.linkOnly) {
+                output({
+                  method: 'item/started',
+                  params: { item: { id: 'file', type: 'fileChange', changes: [] } },
+                });
+              }
               const file = path.join(options.cwd, fileOutput.name);
               await writeFile(file, fileOutput.content);
-              output({
-                method: 'item/completed',
-                params: {
-                  item: {
-                    id: 'file',
-                    type: 'fileChange',
-                    status: 'completed',
-                    changes: [{ path: file, kind: { type: 'add' }, diff: fileOutput.content }],
+              if (!fileOutput.linkOnly) {
+                output({
+                  method: 'item/completed',
+                  params: {
+                    item: {
+                      id: 'file',
+                      type: 'fileChange',
+                      status: 'completed',
+                      changes: [{ path: file, kind: { type: 'add' }, diff: fileOutput.content }],
+                    },
                   },
-                },
-              });
+                });
+              }
+              if (fileOutput.linkOnly) {
+                output({
+                  method: 'item/completed',
+                  params: {
+                    item: {
+                      id: 'answer',
+                      type: 'agentMessage',
+                      text: `[FILE](${file.replaceAll('\\', '/')})`,
+                    },
+                  },
+                });
+              }
               await fileOutput.wait;
             }
             if (failure !== undefined) {

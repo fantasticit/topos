@@ -60,3 +60,78 @@ describe('Claude Code 轮次', () => {
     ]);
   });
 });
+
+it('思考流穿插 token 估算通知时合并元数据，不丢正文与计数', async () => {
+  const supervisor = fakeProcess((launch) => {
+    for (let index = 0; index < 10000; index += 1) {
+      output(launch, {
+        type: 'system',
+        subtype: 'thinking_tokens',
+        estimated_tokens: index + 1,
+        estimated_tokens_delta: 1,
+        uuid: String(index),
+      });
+      output(launch, {
+        type: 'stream_event',
+        event: {
+          type: 'content_block_delta',
+          index: 0,
+          delta: { type: 'thinking_delta', thinking: '.' },
+        },
+      });
+    }
+    output(launch, { type: 'result', subtype: 'success', is_error: false });
+  });
+  const events: ProviderEvent[] = [];
+  const result = await createClaudeAdapter(supervisor, {}).run({
+    profile: { id: 'claude', provider: 'claude', name: 'Claude', command: 'claude', enabled: true },
+    cwd: process.cwd(),
+    prompt: 'CHECK',
+    signal: new AbortController().signal,
+    emit: async (event) => {
+      events.push(event);
+    },
+  });
+  expect(result.status).toBe('completed');
+  expect(events.length).toBeLessThan(10);
+  const observations = events
+    .filter((event) => event.kind === 'observation')
+    .map((event) => event.data);
+  expect(observations).toContainEqual(
+    expect.objectContaining({
+      subtype: 'thinking_tokens',
+      estimated_tokens: 10000,
+      estimated_tokens_delta: 10000,
+      mergedEvents: 10000,
+    }),
+  );
+  expect(observations).toContainEqual(
+    expect.objectContaining({ delta: { type: 'thinking_delta', thinking: '.'.repeat(10000) } }),
+  );
+});
+
+it('遥测事件也核验精确恢复的会话，不能混入其他会话', async () => {
+  const supervisor = fakeProcess((launch) => {
+    output(launch, {
+      type: 'system',
+      subtype: 'thinking_tokens',
+      session_id: 'other',
+      estimated_tokens: 1,
+      estimated_tokens_delta: 1,
+    });
+    output(launch, { type: 'result', session_id: 'saved', subtype: 'success', is_error: false });
+  });
+  const events: ProviderEvent[] = [];
+  const result = await createClaudeAdapter(supervisor, {}).run({
+    profile: { id: 'claude', provider: 'claude', name: 'Claude', command: 'claude', enabled: true },
+    cwd: process.cwd(),
+    prompt: 'CHECK',
+    sessionId: 'saved',
+    signal: new AbortController().signal,
+    emit: async (event) => {
+      events.push(event);
+    },
+  });
+  expect(result.status).toBe('failed');
+  expect(events.filter((event) => event.kind === 'observation')).toEqual([]);
+});

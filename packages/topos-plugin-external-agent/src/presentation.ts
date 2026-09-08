@@ -20,46 +20,19 @@ export function createProviderPresentation(
   turn: string,
 ): ProviderPresentation {
   const { tools, start, progress, end } = createToolState(turn);
-  const pending = new Map<number, { id: string; name: string; bytes: number }>();
-  function codex(value: Record<string, unknown>) {
-    const events: AgentEvent[] = [];
-    const files: string[] = [];
-    const params = record(value.params);
-    if (value.method === 'item/commandExecution/outputDelta' && typeof params.delta === 'string') {
-      return { events: progress(String(params.itemId), params.delta), files };
-    }
-    const item = value.method === 'item/started' ? record(params.item) : value;
-    if (typeof item.id !== 'string') {
-      return { events, files };
-    }
-    const descriptor = codexActivity(item);
-    if (!descriptor) {
-      return { events, files };
-    }
-    events.push(
-      ...start(item.id, descriptor.name, descriptor.kind, descriptor.input, descriptor.files),
-    );
-    if (value.method === 'item/started') {
-      return { events, files };
-    }
-    const previous = tools.get(item.id)!;
-    const output = descriptor.output;
-    const tail = output.startsWith(previous.output) ? output.slice(previous.output.length) : output;
-    events.push(...progress(item.id, tail));
-    const status = item.status === 'completed' ? 'ok' : 'error';
-    events.push(...end(item.id, status));
-    if (status === 'ok') {
-      files.push(...descriptor.files);
-    }
-    return { events, files };
-  }
+  const pending = new Map<number, { id: string; name: string; bytes: number; chunks: string[] }>();
   function claude(value: Record<string, unknown>) {
     const events: AgentEvent[] = [];
     const files: string[] = [];
     if (value.type === 'content_block_start') {
       const block = record(value.content_block);
       if (block.type === 'tool_use' && typeof block.id === 'string') {
-        pending.set(Number(value.index), { id: block.id, name: String(block.name), bytes: 0 });
+        pending.set(Number(value.index), {
+          id: block.id,
+          name: String(block.name),
+          bytes: 0,
+          chunks: [],
+        });
         events.push({
           type: 'tool.pending',
           callId: `${turn}:${block.id}`,
@@ -72,12 +45,18 @@ export function createProviderPresentation(
       const partial = record(value.delta).partial_json;
       if (tool && typeof partial === 'string') {
         tool.bytes += new TextEncoder().encode(partial).length;
+        tool.chunks.push(partial);
         events.push({
           type: 'tool.pending',
           callId: `${turn}:${tool.id}`,
           name: tool.name,
           bytes: tool.bytes,
         });
+      }
+    } else if (value.type === 'content_block_stop') {
+      const complete = completedToolInput(pending.get(Number(value.index)));
+      if (complete) {
+        return claude(complete);
       }
     } else if (value.type === 'tool_use' && typeof value.id === 'string') {
       const input = record(value.input);
@@ -105,7 +84,10 @@ export function createProviderPresentation(
     return { events, files };
   }
   return {
-    observe: (data) => (provider === 'codex' ? codex(record(data)) : claude(record(data))),
+    observe: (data) =>
+      provider === 'codex'
+        ? codexObservation(record(data), { tools, start, progress, end })
+        : claude(record(data)),
     finish: (status) => finishActivities(turn, tools, pending, end, status),
   };
 }
@@ -208,7 +190,7 @@ function createToolState(turn: string) {
 function finishActivities(
   turn: string,
   tools: Map<string, Activity>,
-  pending: Map<number, { id: string; name: string; bytes: number }>,
+  pending: Map<number, { id: string; name: string; bytes: number; chunks: string[] }>,
   end: ReturnType<typeof createToolState>['end'],
   status: 'completed' | 'failed' | 'cancelled',
 ): AgentEvent[] {
@@ -228,4 +210,59 @@ function finishActivities(
   }
   pending.clear();
   return events;
+}
+
+function codexObservation(
+  value: Record<string, unknown>,
+  state: ReturnType<typeof createToolState>,
+) {
+  const { tools, start, progress, end } = state;
+  const events: AgentEvent[] = [];
+  const files: string[] = [];
+  const params = record(value.params);
+  if (value.method === 'item/commandExecution/outputDelta' && typeof params.delta === 'string') {
+    return { events: progress(String(params.itemId), params.delta), files };
+  }
+  const item = value.method === 'item/started' ? record(params.item) : value;
+  if (typeof item.id !== 'string') {
+    return { events, files };
+  }
+  const descriptor = codexActivity(item);
+  if (!descriptor) {
+    return { events, files };
+  }
+  events.push(
+    ...start(item.id, descriptor.name, descriptor.kind, descriptor.input, descriptor.files),
+  );
+  if (value.method === 'item/started') {
+    return { events, files };
+  }
+  const previous = tools.get(item.id)!;
+  const output = descriptor.output;
+  const tail = output.startsWith(previous.output) ? output.slice(previous.output.length) : output;
+  events.push(...progress(item.id, tail));
+  const status = item.status === 'completed' ? 'ok' : 'error';
+  events.push(...end(item.id, status));
+  if (status === 'ok') {
+    files.push(...descriptor.files);
+  }
+  return { events, files };
+}
+
+function completedToolInput(
+  tool: { id: string; name: string; chunks: string[] } | undefined,
+): Record<string, unknown> | undefined {
+  if (!tool || !tool.chunks.length) {
+    return undefined;
+  }
+  try {
+    return {
+      type: 'tool_use',
+      id: tool.id,
+      name: tool.name,
+      input: JSON.parse(tool.chunks.join('')),
+    };
+  } catch {
+    return undefined;
+  }
 }

@@ -3,6 +3,7 @@ import {
   createExternalAgentPort,
   useExternalTasks,
   ExternalTasks,
+  ExternalTurnActions,
   useExternalRecipients,
 } from '@/features/external-agent/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
@@ -59,11 +60,24 @@ export function useExternalWorkflow(input: {
       (input.current?.engine
         ? { ...input.current.engine, sessionId: input.current.sessionId }
         : null),
+    turnActions: (instructionId: string) => {
+      const task = details.tasks.find((item) =>
+        item.turns?.some((turn) => turn.id === instructionId),
+      );
+      return task && port && input.state.currentSessionId ? (
+        <ExternalTurnActions
+          port={port}
+          task={task}
+          sessionId={input.state.currentSessionId}
+          instructionId={instructionId}
+        />
+      ) : null;
+    },
     taskCards:
       port && input.state.currentSessionId ? (
         <ExternalTasks
           port={port}
-          tasks={details.tasks}
+          tasks={details.tasks.filter((task) => task.delivery !== 'conversation')}
           sessionId={input.state.currentSessionId}
           onOpen={(sessionId) => input.dispatch({ type: 'select-session', sessionId })}
           onConfigure={() => input.dispatch({ type: 'route', route: 'external-agents' })}

@@ -128,6 +128,7 @@ async function runCodex(
   await delivery.flush();
   return {
     status,
+    ...(events.usage ? { usage: events.usage } : {}),
     ...(events.threadId === undefined ? {} : { sessionId: events.threadId }),
     ...(events.error === undefined ? {} : { error: events.error }),
   };

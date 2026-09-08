@@ -90,3 +90,32 @@ it('Claude 工具输入和结果关联，失败不宣告文件写入且取消会
     }),
   ]);
 });
+
+it('Claude 完整参数由流式块组装，工具结果能够结束同一调用', () => {
+  const mapper = createProviderPresentation('claude', 'turn');
+  mapper.observe({
+    type: 'content_block_start',
+    index: 1,
+    content_block: { type: 'tool_use', id: 'read', name: 'Read' },
+  });
+  for (const partial_json of ['{"file_', 'path":"index.html"}']) {
+    mapper.observe({
+      type: 'content_block_delta',
+      index: 1,
+      delta: { type: 'input_json_delta', partial_json },
+    });
+  }
+  expect(mapper.observe({ type: 'content_block_stop', index: 1 }).events).toContainEqual(
+    expect.objectContaining({
+      type: 'tool.started',
+      input: { file_path: 'index.html' },
+      callId: 'turn:read',
+    }),
+  );
+  expect(
+    mapper.observe({
+      type: 'user',
+      message: { content: [{ type: 'tool_result', tool_use_id: 'read', content: 'BODY' }] },
+    }).events,
+  ).toContainEqual(expect.objectContaining({ type: 'tool.finished', status: 'ok' }));
+});

@@ -14,6 +14,7 @@ const emit = value => process.stdout.write(JSON.stringify(value) + '\\n');
 if (process.env.TOPOS_API_KEY) throw new Error('凭证泄漏');
 readline.createInterface({input:process.stdin}).on('line', line => {
   const r=JSON.parse(line);
+  if(r.method==='model/list') emit({id:r.id,result:{data:[]}});
   if(r.method==='initialize') emit({id:r.id,result:{}});
   if(r.method==='thread/start' || r.method==='thread/resume') emit({id:r.id,result:{thread:{id:'external-thread'}}});
   if(r.method==='turn/start') {

@@ -169,3 +169,11 @@ dl.details {
   gap: 8px;
   color: hsl(var(--foreground) / 0.65);
 }
+
+.turnActions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}

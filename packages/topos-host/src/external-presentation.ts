@@ -4,6 +4,7 @@ import type { SessionContext } from '@topos/core';
 import {
   createProviderPresentation,
   externalFileMessage,
+  externalFilePaths,
   externalMessageEvent,
   presentationRunId,
   type ExternalTask,
@@ -68,7 +69,9 @@ export function createExternalPresentation(options: Options) {
           await text(task, view, { kind: 'text', text: '' });
         }
         await record(task, projected.events);
-        await files(task, view.instruction, projected.files);
+        if (projected.files.length) {
+          await files(task, view.instruction, projected.files);
+        }
       }
       if (provider.kind === 'error') {
         await text(task, view, {
@@ -85,6 +88,7 @@ export function createExternalPresentation(options: Options) {
       const view = viewOf(task);
       const events = view.tools.finish(view.status);
       for (const [id, body] of view.messages) {
+        await files(task, view.instruction, externalFilePaths(body));
         events.push(
           externalMessageEvent(
             id,
@@ -157,6 +161,7 @@ function presentationIo(options: Options) {
     const previous = view.messages.get(id) ?? '';
     view.messages.set(id, previous + event.text);
     if (event.done) {
+      await files(task, view.instruction, externalFilePaths(previous + event.text));
       await record(task, [
         externalMessageEvent(
           id,

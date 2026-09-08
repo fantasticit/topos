@@ -265,7 +265,7 @@
   padding: 2px 4px 0 calc(var(--assistant-content-inset) + 2px);
 }
 
-.actions :global(.ant-btn) {
+.actions > :global(.ant-btn) {
   display: inline-flex;
   align-items: center;
   justify-content: center;

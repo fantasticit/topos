@@ -1,3 +1,5 @@
+import { claudeUsage } from './usage.js';
+import type { ProviderUsage } from '../ports.js';
 import { JsonLines } from '../json-lines.js';
 import type {
   DuplexProcess,
@@ -13,6 +15,10 @@ class ClaudeEvents {
   public sessionId: string | undefined;
   public terminal: ProviderResult['status'] | undefined;
   public error: string | undefined;
+  public usage: ProviderUsage | undefined;
+  private estimate: Record<string, unknown> | undefined;
+  private estimateCount = 0;
+  private estimateDelta = 0;
   private partial = '';
   private messageId: string | undefined;
   private readonly messages = new Set<string>();
@@ -32,6 +38,9 @@ class ClaudeEvents {
       this.sessionId = value.session_id;
       this.delivery.emit({ kind: 'session', sessionId: value.session_id });
     }
+    if (this.captureEstimate(value)) {
+      return;
+    }
     if (value.type === 'error') {
       this.error = JSON.stringify(value.error ?? value);
       this.delivery.emit({ kind: 'error', message: this.error });
@@ -40,6 +49,7 @@ class ClaudeEvents {
     } else if (value.type === 'assistant') {
       this.assistant(record(value.message));
     } else if (value.type === 'result' && this.terminal === undefined) {
+      this.usage = claudeUsage(value.usage);
       this.terminal =
         value.is_error === false && value.subtype === 'success' ? 'completed' : 'failed';
       if (this.terminal === 'failed') {
@@ -48,6 +58,40 @@ class ClaudeEvents {
     } else {
       this.delivery.emit({ kind: 'observation', data: raw });
     }
+  }
+
+  private captureEstimate(value: Record<string, unknown>): boolean {
+    if (value.type === 'system' && value.subtype === 'thinking_tokens') {
+      this.estimate = value;
+      this.estimateCount += 1;
+      this.estimateDelta += Number(value.estimated_tokens_delta) || 0;
+      return true;
+    }
+    const event = record(value.event);
+    if (!(
+      value.type === 'stream_event' &&
+      event.type === 'content_block_delta' &&
+      record(event.delta).type === 'thinking_delta'
+    )) {
+      this.flushEstimate();
+    }
+    return false;
+  }
+  public flushEstimate(): void {
+    if (!this.estimate) {
+      return;
+    }
+    this.delivery.emit({
+      kind: 'observation',
+      data: {
+        ...this.estimate,
+        estimated_tokens_delta: this.estimateDelta,
+        mergedEvents: this.estimateCount,
+      },
+    });
+    this.estimate = undefined;
+    this.estimateCount = 0;
+    this.estimateDelta = 0;
   }
 
   private stream(event: Record<string, unknown>): void {
@@ -72,19 +116,13 @@ class ClaudeEvents {
   }
 
   private assistant(message: Record<string, unknown>): void {
-    if (typeof message.id === 'string') {
-      if (this.messages.has(message.id)) {
-        return;
-      }
-      this.messages.add(message.id);
-    }
     const blocks = Array.isArray(message.content) ? message.content.map(record) : [];
     const text = blocks
       .filter((block) => block.type === 'text')
       .map((block) => String(block.text ?? ''))
       .join('');
     const remaining = text.startsWith(this.partial) ? text.slice(this.partial.length) : text;
-    if (remaining !== '' || text !== '') {
+    if (!this.messages.has(`${String(message.id)}:${text}`) && (remaining !== '' || text !== '')) {
       this.delivery.emit({
         kind: 'text',
         text: remaining,
@@ -92,8 +130,16 @@ class ClaudeEvents {
         done: true,
       });
     }
+    this.messages.add(`${String(message.id)}:${text}`);
     this.partial = '';
     for (const block of blocks.filter((part) => part.type !== 'text')) {
+      const key = typeof block.id === 'string' ? `tool:${block.id}` : undefined;
+      if (key && this.messages.has(key)) {
+        continue;
+      }
+      if (key) {
+        this.messages.add(key);
+      }
       this.delivery.emit({ kind: 'observation', data: block });
     }
   }
@@ -187,6 +233,7 @@ async function runClaude(
   if (tail !== '') {
     delivery.emit({ kind: 'observation', data: { stderr: tail } });
   }
+  events.flushEstimate();
   const error = parseError ?? events.error ?? exit.error;
   const status = turn.signal.aborted
     ? 'cancelled'
@@ -198,6 +245,7 @@ async function runClaude(
   await delivery.flush();
   return {
     status,
+    ...(events.usage ? { usage: events.usage } : {}),
     ...(events.sessionId === undefined ? {} : { sessionId: events.sessionId }),
     ...(error === undefined ? {} : { error }),
   };

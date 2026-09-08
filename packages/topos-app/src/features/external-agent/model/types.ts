@@ -20,7 +20,21 @@ export interface Availability {
   readonly detail?: string;
   readonly guide?: string;
 }
+export interface ExternalTurnView {
+  readonly id: string;
+  readonly text: string;
+  readonly at: number;
+  readonly status: string;
+  readonly finishedAt?: number;
+  readonly usage?: {
+    readonly inputTokens: number;
+    readonly outputTokens: number;
+    readonly cachedInputTokens: number;
+    readonly cacheWriteInputTokens: number;
+  };
+}
 export interface ExternalTaskView {
+  readonly turns?: readonly ExternalTurnView[];
   readonly delivery?: 'conversation';
   readonly lastSubmittedAt?: number;
   readonly createdAt?: number;
@@ -72,6 +86,7 @@ export interface ExternalDiff {
   }[];
 }
 export interface ExternalAgentPort {
+  input?(sessionId: string, taskId: string, instructionId: string): Promise<string>;
   list(): Promise<readonly ExternalProfile[]>;
   upsert(profile: ExternalProfile): Promise<void>;
   remove(id: string): Promise<void>;

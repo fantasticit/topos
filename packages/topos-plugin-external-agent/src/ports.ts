@@ -59,7 +59,15 @@ export interface ProviderTurn {
   readonly emit: (event: ProviderEvent) => Promise<void>;
 }
 
+export interface ProviderUsage {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cachedInputTokens: number;
+  readonly cacheWriteInputTokens: number;
+}
+
 export interface ProviderResult {
+  readonly usage?: ProviderUsage;
   readonly status: 'completed' | 'failed' | 'cancelled';
   readonly sessionId?: string;
   readonly error?: string;

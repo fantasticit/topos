@@ -46,6 +46,19 @@ export function createTaskJournal(
       await events.append(task.id, [stored]);
       await mirror?.(task, stored, event);
     },
+    async readAll(task) {
+      const result: { seq: number; event: TaskEvent }[] = [];
+      for await (const row of events.read(task.id)) {
+        const event =
+          row.value.storageFormat === 'json-event' && row.value.blob !== undefined
+            ? (JSON.parse(
+                new TextDecoder().decode(await blobs.get(row.value.blob.locator)),
+              ) as TaskEvent)
+            : row.value;
+        result.push({ seq: row.seq, event });
+      }
+      return result;
+    },
     async read(task, after = 0) {
       const result: { seq: number; event: TaskEvent }[] = [];
       for await (const row of events.read(task.id, after)) {

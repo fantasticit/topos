@@ -1,6 +1,7 @@
+import { ExternalTurnInfo } from './ExternalTurnInfo.js';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Checkbox } from 'antd';
-import { AppModal as Modal } from '@/shared/ui/AppOverlay.js';
+import { Alert, Button, Checkbox, Tabs } from 'antd';
+import { AppDrawer as Drawer } from '@/shared/ui/AppOverlay.js';
 import {
   TASK_STATUS_LABELS,
   type ExternalAgentPort,
@@ -26,11 +27,13 @@ const LOG_KINDS: Readonly<Record<string, string>> = {
 };
 
 export function ExternalTaskDetails(props: {
+  instructionId?: string | undefined;
   port: ExternalAgentPort;
   task: ExternalTaskView;
   sessionId: string;
   onClose: () => void;
 }) {
+  const [tab, setTab] = useState('input');
   const [logs, setLogs] = useState<readonly ExternalLog[]>([]);
   const [preview, setPreview] = useState<ExternalDiff>();
   const [reviewed, setReviewed] = useState(false);
@@ -41,6 +44,9 @@ export function ExternalTaskDetails(props: {
   const active = ['running', 'queued', 'awaiting-authorization'].includes(task.status);
   useEffect(() => {
     let disposed = false;
+    if (tab !== 'logs') {
+      return;
+    }
     void port
       .logs(sessionId, task.id)
       .then((items) => {
@@ -56,7 +62,7 @@ export function ExternalTaskDetails(props: {
     return () => {
       disposed = true;
     };
-  }, [port, sessionId, task.id, task.status]);
+  }, [port, sessionId, task.id, tab]);
   const perform = async (action: () => Promise<void>) => {
     setBusy(true);
     setError('');
@@ -76,15 +82,33 @@ export function ExternalTaskDetails(props: {
       setPreview(await port.diff(sessionId, task.id));
     });
   return (
-    <Modal
+    <Drawer
       open
       title={`${task.profile.name} · ${TASK_STATUS_LABELS[task.status] ?? task.status}`}
-      width="min(980px, 94vw)"
-      footer={null}
-      onCancel={props.onClose}
+      size="large"
+      styles={{ wrapper: { maxWidth: '100vw' } }}
+
+      onClose={props.onClose}
     >
       <div className={styles.center}>
-        <p>{task.task}</p>
+        <Tabs
+          activeKey={tab}
+          onChange={setTab}
+          items={[
+            { key: 'input', label: '交付内容' },
+            { key: 'usage', label: '用量' },
+            { key: 'logs', label: '执行日志' },
+            ...(task.directory.git ? [{ key: 'files', label: '文件差异' }] : []),
+          ]}
+        />
+        <ExternalTurnInfo
+          port={port}
+          sessionId={sessionId}
+          task={task}
+          instructionId={props.instructionId}
+          section={tab}
+        />
+
         <dl className={styles.details}>
           <dt>执行目录</dt>
           <dd>{task.directory.cwd}</dd>
@@ -100,7 +124,7 @@ export function ExternalTaskDetails(props: {
           ) : null}
         </dl>
         {task.error ? <Alert type="error" title={task.error} /> : null}
-        <details className={styles.details} open>
+        <details className={styles.details} open hidden={tab !== 'logs'}>
           <summary>执行日志与工具观察</summary>
           <pre className={styles.code}>{logs.map(logText).join('\n')}</pre>
           <Button
@@ -131,15 +155,13 @@ export function ExternalTaskDetails(props: {
               停止执行并取消排队指令
             </Button>
           ) : null}
-          {task.directory.git ? (
+          {task.directory.git && tab === 'files' ? (
             <Button disabled={active} loading={busy} onClick={() => void refresh()}>
               查看或刷新差异
             </Button>
-          ) : (
-            <p>此任务直接在非 Git 目录执行，没有 Git 合入步骤。</p>
-          )}
+          ) : null}
         </div>
-        {preview ? (
+        {preview && tab === 'files' ? (
           <section className={styles.center}>
             <h3>差异与手动合入</h3>
             <p>
@@ -229,7 +251,7 @@ export function ExternalTaskDetails(props: {
         {error ? <Alert type="error" title={error} /> : null}
         {message ? <Alert type="info" title={message} /> : null}
       </div>
-    </Modal>
+    </Drawer>
   );
 }
 function logText(log: ExternalLog): string {

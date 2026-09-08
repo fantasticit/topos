@@ -6,3 +6,5 @@ export { NewEngineSession } from './ui/NewEngineSession.js';
 export { ExternalTasks } from './ui/ExternalTasks.js';
 export { ExternalComposer } from './ui/ExternalComposer.js';
 export type { ExternalAgentPort, ExternalSelection, ExternalBinding } from './model/types.js';
+
+export { ExternalTurnActions } from './ui/ExternalTurnActions.js';

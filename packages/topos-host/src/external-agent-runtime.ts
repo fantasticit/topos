@@ -5,6 +5,7 @@ import { openSessionContext, type AgentEvent, type SessionContext } from '@topos
 import { createServerJournal, type ServerJournal } from '@topos/core/protocol';
 import {
   createExternalService,
+  restoreTurnSummaries,
   sessionCacheKey,
   createCodexAdapter,
   createClaudeAdapter,
@@ -251,10 +252,12 @@ async function recoverExternalPresentation(
       !['running', 'queued', 'awaiting-authorization'].includes(task.status)
     ) {
       try {
-        await presentation.restoreFiles(
-          task,
-          await readExternalHistory(manager.options.journal, task),
-        );
+        const records = await readExternalHistory(manager.options.journal, task);
+        const turns = await restoreTurnSummaries(task, records, manager.options.journal);
+        if (JSON.stringify(turns) !== JSON.stringify(task.turns ?? [])) {
+          await manager.repository.patch(task.id, { turns });
+        }
+        await presentation.restoreFiles(task, records);
       } catch (error) {
         process.stderr.write(`外部任务 ${task.id} 的文件与过程恢复未完成：${String(error)}\n`);
       }

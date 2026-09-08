@@ -544,14 +544,13 @@ export function AppWorkspace(props: AppProps) {
             current={current}
             transcript={transcript ?? emptyTranscript()}
             externalTasks={external.binding ? undefined : external.taskCards}
+            externalTurnActions={external.turnActions}
             historicalDurations={historicalRuns.map((run) => run.durationMs)}
             historicalFinishedAts={historicalRuns.map((run) => run.finishedAt)}
             historicalRunIds={historicalRuns.map((run) => run.runId)}
             library={library}
             board={live.board}
-            subagentLog={
-              subagentLogPortOf(bridge, state.workspaceId, state.currentSessionId).subagentLog
-            }
+            {...subagentLogPortOf(bridge, state.workspaceId, state.currentSessionId)}
             workTree={workTree}
             summon={summon}
             actions={actions}
@@ -623,8 +622,8 @@ export function AppWorkspace(props: AppProps) {
             error={composerPlacement === 'hidden' ? <SubmitError message={live.lastError} /> : null}
             management={
               <WorkspaceRoutes
-                  onAddFilesToTask={libraryTaskHandler(bridge, workspaceId, dispatch, liveDispatch)}
-                  externalAgents={external.port}
+                onAddFilesToTask={libraryTaskHandler(bridge, workspaceId, dispatch, liveDispatch)}
+                externalAgents={external.port}
                 library={library}
                 onRetrieve={handleRetrieve}
                 actions={actions}

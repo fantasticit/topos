@@ -18,6 +18,7 @@ export const EXTERNAL_AGENT_METHODS = [
   'external-agent.tasks',
   'external-agent.inspect',
   'external-agent.logs',
+  'external-agent.input',
   'external-agent.diff',
   'external-agent.merge',
   'external-agent.cancel',
@@ -79,6 +80,13 @@ export async function handleExternalAgent(
   const task = await runtime.manager.repository.get(id, owner, scope.workspaceId);
   if (method === 'external-agent.inspect') {
     return task;
+  }
+  if (method === 'external-agent.input') {
+    const turn = task.turns?.find((item) => item.id === requiredString(params, 'instructionId'));
+    if (!turn) {
+      throw new Error('该轮次尚未记录交付内容。');
+    }
+    return runtime.manager.options.journal.text(turn.input);
   }
   if (method === 'external-agent.logs') {
     const after = typeof params.after === 'number' ? params.after : 0;

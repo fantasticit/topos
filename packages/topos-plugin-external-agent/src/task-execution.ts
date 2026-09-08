@@ -74,13 +74,7 @@ export async function executeInstruction(
         current.delivery === 'conversation' && options.conversationPrompt !== undefined
           ? await options.conversationPrompt(current, instruction.text)
           : instruction.text;
-      // 在任何 CLI 输入写入之前记下完整文本。
-      await options.journal.append(current, {
-        kind: 'input',
-        at: Date.now(),
-        instructionId,
-        text: prompt,
-      });
+      current = await recordInput(context, current, instruction, prompt);
       await options.audit(current, 'external-agent.start', 'succeeded');
       return options.adapters[current.profile.provider].run({
         profile: current.profile,
@@ -188,6 +182,16 @@ async function finish(
       {
         ...rest,
         result: blob,
+        turns: (latest.turns ?? []).map((turn) =>
+          turn.id === instruction.id
+            ? {
+                ...turn,
+                status: result.status,
+                finishedAt: Date.now(),
+                ...(result.usage ? { usage: result.usage } : {}),
+              }
+            : turn,
+        ),
         status: settledTaskStatus(latest, result),
         ...(result.error === undefined ? {} : { error: result.error }),
         ...(result.sessionId === undefined ? {} : { providerSessionId: result.sessionId }),
@@ -248,4 +252,27 @@ async function claimInstruction(
     );
   });
   return claimed ? current : undefined;
+}
+
+async function recordInput(
+  context: TaskExecutionContext,
+  task: ExternalTask,
+  instruction: TaskInstruction,
+  prompt: string,
+): Promise<ExternalTask> {
+  const { options, repository } = context;
+  // 在任何 CLI 输入写入之前记下完整文本。
+  await options.journal.append(task, {
+    kind: 'input',
+    at: Date.now(),
+    instructionId: instruction.id,
+    text: prompt,
+  });
+  const input = await options.journal.result(prompt);
+  return repository.patch(task.id, {
+    turns: [
+      ...(task.turns ?? []),
+      { id: instruction.id, text: instruction.text, at: Date.now(), input, status: 'running' },
+    ],
+  });
 }

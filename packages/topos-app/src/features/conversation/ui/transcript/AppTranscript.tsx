@@ -94,6 +94,7 @@ const SETTLED: UiSession['phase'] = 'idle';
 
 export function TranscriptPane(props: {
   footer?: import('react').ReactNode;
+  externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   transcript: TranscriptState;
   session: UiSession | undefined;
   library?: readonly LibraryRow[];
@@ -207,6 +208,7 @@ export function TranscriptPane(props: {
               <AssistantTurn
                 key={block.rows[0]?.id ?? 'assistant'}
                 rows={block.rows}
+                externalTurnActions={props.externalTurnActions}
                 today={today}
                 phase={index === blocks.length - 1 ? phase : SETTLED}
                 pendingIds={pendingIds}
@@ -375,6 +377,7 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
 }
 
 function AssistantTurn(props: {
+  externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   rows: readonly GuiRow[];
   today: number;
   phase: UiSession['phase'];
@@ -473,6 +476,9 @@ function AssistantTurn(props: {
               }}
             />
           )}
+          {props.rows.some((row) => row.speaker)
+            ? props.externalTurnActions?.(props.rows.find((row) => row.speaker)?.runId ?? '')
+            : null}
           {durationMs === undefined ? null : (
             <span className={styles.duration} data-assistant-duration={String(durationMs)}>
               {durationTextOf(durationMs)}

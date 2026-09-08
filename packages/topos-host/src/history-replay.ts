@@ -63,8 +63,33 @@ export async function replayHistoryInto(options: HistoryReplayOptions): Promise<
     return;
   }
   const journal = createServerJournal({ runId: replayRunIdOf(sessionId) });
-  const frames = replayEvents(records, { projectExtension: projectConversationReplay }).map(
-    (event) => journal.event(event),
-  );
+  const frames = replayEvents(compactExternalPending(records), {
+    projectExtension: projectConversationReplay,
+  }).map((event) => journal.event(event));
   emit({ type: 'frames', sessionId, frames, replay: true });
+}
+
+/** 历史只需保留每次工具调用最后的参数接收进度，原日志保持完整。 */
+export function compactExternalPending<T extends { value: import('@topos/core').SessionEvent }>(
+  records: readonly T[],
+): T[] {
+  const latest = new Map<string, T>();
+  for (const row of records) {
+    const event = row.value;
+    if (event.type !== 'extension' || event.extType !== 'topos.external-agent.frame') {
+      continue;
+    }
+    const frame = event.payload.event as import('@topos/core/protocol').AgentEvent;
+    if (frame?.type === 'tool.pending') {
+      latest.set(frame.callId, row);
+    }
+  }
+  return records.filter((row) => {
+    const event = row.value;
+    if (event.type !== 'extension' || event.extType !== 'topos.external-agent.frame') {
+      return true;
+    }
+    const frame = event.payload.event as import('@topos/core/protocol').AgentEvent;
+    return frame?.type !== 'tool.pending' || latest.get(frame.callId) === row;
+  });
 }

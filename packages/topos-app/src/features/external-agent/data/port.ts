@@ -44,6 +44,14 @@ export function createExternalAgentPort(
     async tasks(sessionId) {
       return (await call('external-agent.tasks', { ...scope, sessionId })) as ExternalTaskView[];
     },
+    async input(sessionId, taskId, instructionId) {
+      return (await call('external-agent.input', {
+        ...scope,
+        sessionId,
+        taskId,
+        instructionId,
+      })) as string;
+    },
     async logs(sessionId, taskId, after = 0) {
       return (await call('external-agent.logs', {
         ...scope,

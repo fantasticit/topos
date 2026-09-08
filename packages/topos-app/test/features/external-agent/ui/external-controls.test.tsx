@@ -101,6 +101,7 @@ it('选择合入目标会刷新指纹，审阅过期后清除确认，再次审�
   });
   const port = createExternalAgentPort({ call } as unknown as HostBridge)!;
   render(<ExternalTaskDetails port={port} task={task} sessionId="owner" onClose={vi.fn()} />);
+  await userEvent.click(screen.getByRole('tab', { name: '文件差异' }));
   await userEvent.click(screen.getByRole('button', { name: '查看或刷新差异' }));
   const selection = await screen.findByLabelText('合入目标分支');
   fireEvent.change(selection, { target: { value: 'main' } });

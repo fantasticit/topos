@@ -18,7 +18,17 @@ export interface TaskInstruction {
   readonly workId: string;
   readonly at: number;
 }
+export interface ExternalTurnSummary {
+  readonly id: string;
+  readonly text: string;
+  readonly at: number;
+  readonly input: BlobRef;
+  readonly status: ExternalTaskStatus;
+  readonly usage?: import('./ports.js').ProviderUsage;
+  readonly finishedAt?: number;
+}
 export interface ExternalTask {
+  readonly turns?: readonly ExternalTurnSummary[];
   readonly lastSubmittedAt?: number;
   readonly delivery?: 'conversation';
   readonly userId: string;
@@ -55,6 +65,7 @@ export interface TaskEvent {
   readonly blob?: BlobRef;
 }
 export interface TaskJournal {
+  readAll?(task: ExternalTask): Promise<readonly { seq: number; event: TaskEvent }[]>;
   snapshot(taskId: string): Promise<ExternalTask | undefined>;
   append(task: ExternalTask, event: TaskEvent): Promise<void>;
   read(task: ExternalTask, after?: number): Promise<readonly { seq: number; event: TaskEvent }[]>;

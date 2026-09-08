@@ -31,6 +31,9 @@ describe('桌面外部引擎接线', () => {
             const request = JSON.parse(input) as { id: number; method: string };
             const output = (value: unknown) =>
               options.stdout(Buffer.from(`${JSON.stringify(value)}\n`));
+            if (request.method === 'model/list') {
+              output({ id: request.id, result: { data: [] } });
+            }
             if (request.method === 'initialize') {
               output({ id: request.id, result: {} });
             }

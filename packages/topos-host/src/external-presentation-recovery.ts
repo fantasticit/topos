@@ -3,6 +3,7 @@ import type { AgentEvent, ToolKind } from '@topos/core/protocol';
 import {
   createProviderPresentation,
   externalFileMessage,
+  externalFilePaths,
   externalMessageEvent,
   type ExternalTask,
   type TaskEvent,
@@ -10,7 +11,13 @@ import {
   type ProviderEvent,
 } from '@topos/plugin-external-agent';
 
-export async function readExternalHistory(journal: Pick<TaskJournal, 'read'>, task: ExternalTask) {
+export async function readExternalHistory(
+  journal: Pick<TaskJournal, 'read' | 'readAll'>,
+  task: ExternalTask,
+) {
+  if (journal.readAll) {
+    return journal.readAll(task);
+  }
   const records: { seq: number; event: TaskEvent }[] = [];
   let after = 0;
   for (;;) {
@@ -50,31 +57,63 @@ export async function restoreExternalPresentation(
     logged.some(
       (value) =>
         value.type === 'extension' &&
-        ((value.extType === 'topos.external-agent.files-restored' &&
-          value.payload.taskId === task.id) ||
-          (value.extType === 'topos.external-agent.result' &&
-            value.payload.taskId === task.id &&
-            value.payload.presentationRecorded === true)),
+        value.extType === 'topos.external-agent.files-restored-v9' &&
+        value.payload.taskId === task.id,
     )
   ) {
     return;
   }
-  const mapper = createProviderPresentation(task.profile.provider, task.id);
+  const textByTurn = new Map<string, string>();
+  const mappers = new Map<string, ReturnType<typeof createProviderPresentation>>();
+  const started = new Set(
+    logged.flatMap((event) => {
+      if (event.type !== 'extension' || event.extType !== 'topos.external-agent.frame') {
+        return [];
+      }
+      const frame = event.payload.event as AgentEvent;
+      return frame?.type === 'tool.started' ? [frame.callId] : [];
+    }),
+  );
+  const repaired: AgentEvent[] = [];
   let succeeded = true;
   for (const { event } of records) {
     const provider = event.data as ProviderEvent | undefined;
+    if (event.kind === 'provider' && provider?.kind === 'text') {
+      const id = event.instructionId ?? task.id;
+      textByTurn.set(id, (textByTurn.get(id) ?? '') + provider.text);
+    }
     if (event.kind === 'provider' && provider?.kind === 'observation') {
-      const files = mapper.observe(provider.data).files;
+      const instruction = event.instructionId ?? task.id;
+      let mapper = mappers.get(instruction);
+      if (!mapper) {
+        mapper = createProviderPresentation(task.profile.provider, instruction);
+        mappers.set(instruction, mapper);
+      }
+      const projected = mapper.observe(provider.data);
+      repaired.push(
+        ...projected.events.filter(
+          (frame) =>
+            'callId' in frame && !started.has(frame.callId) && frame.type !== 'tool.pending',
+        ),
+      );
+      const files = projected.files;
       if (files.length) {
         succeeded = (await port.files(task, event.instructionId ?? task.id, files)) && succeeded;
       }
+    }
+  }
+  await port.record(task, repaired);
+  for (const [instruction, text] of textByTurn) {
+    const paths = externalFilePaths(text);
+    if (paths.length) {
+      succeeded = (await port.files(task, instruction, paths)) && succeeded;
     }
   }
   if (succeeded) {
     await owner.log.append([
       {
         type: 'extension',
-        extType: 'topos.external-agent.files-restored',
+        extType: 'topos.external-agent.files-restored-v9',
         at: Date.now(),
         payload: { taskId: task.id },
       },

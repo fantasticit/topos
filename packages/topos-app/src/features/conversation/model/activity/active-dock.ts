@@ -406,6 +406,10 @@ function carriesIdentity(item: DockItem): boolean {
 }
 
 export function activeDockViewOf(rows: readonly GuiRow[], tree: readonly WorkItemView[]): DockView {
+  tree = tree.filter(
+    (item) => !(item.id.startsWith('external-agents-') && item.assignee === 'self'),
+  );
+  rows = rows.filter((row) => !row.id.startsWith('task-external-agents-'));
   const byId = new Map(tree.map((item) => [item.id, item]));
   const covered = new Set<string>();
   const items: DockItem[] = [];

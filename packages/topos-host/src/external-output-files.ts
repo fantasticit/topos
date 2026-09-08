@@ -38,7 +38,11 @@ export async function publishExternalFile(
   const previous = (await library.search({ sessionId: task.ownerSessionId })).find(
     (entry) => entry.artifact.origin.sourcePath === target && entry.status !== 'cleaned',
   );
-  if (previous && previous.artifact.bytes === content.length) {
+  if (
+    previous &&
+    previous.artifact.origin.runId === instructionId &&
+    previous.artifact.bytes === content.length
+  ) {
     const stored = await owner.workspace.process.blobs.get(previous.artifact.locator);
     if (Buffer.from(stored).equals(content)) {
       return {

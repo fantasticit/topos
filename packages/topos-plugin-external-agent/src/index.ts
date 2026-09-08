@@ -27,5 +27,7 @@ export {
   type ExternalScope,
 } from './scope.js';
 export { createProviderPresentation, type ProviderPresentation } from './presentation.js';
-export { externalFileMessage } from './file-message.js';
+export { externalFileMessage, externalFilePaths } from './file-message.js';
 export { presentationRunId } from './presentation-frame.js';
+
+export { restoreTurnSummaries } from './turn-history.js';
