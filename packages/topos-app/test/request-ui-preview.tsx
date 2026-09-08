@@ -1,11 +1,10 @@
+import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
+import '@/shared/theme/antd-button.css';
 import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
 import { useState } from 'react';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
-import {
-  RequestInteractionProvider,
-  RequestWaiting,
-} from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
+import { RequestInteractionProvider } from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
 import {
   applyFrame,
   emptyTranscript,
@@ -21,6 +20,12 @@ import type { RequestFrame } from '@topos/core/protocol';
 const params = new URLSearchParams(location.search);
 const scheme = params.get('theme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset.scheme = scheme;
+const command = params.has('long')
+  ? Array.from(
+      { length: 20 },
+      () => `python scripts/build_report.py --source ${'material'.repeat(50)}`,
+    ).join('\n')
+  : 'python scripts/build_report.py --source 通稿.md';
 let pending: PendingRequest =
   params.get('view') === 'approval'
     ? {
@@ -28,10 +33,10 @@ let pending: PendingRequest =
         request: {
           type: 'permission',
           toolName: 'exec',
-          command: 'python scripts/build_report.py --source 通稿.md',
+          command,
           violation: {
             kind: 'command.exact',
-            command: 'python scripts/build_report.py --source 通稿.md',
+            command,
             cwd: '/workspace/reports',
             shell: 'bash',
             sandboxMode: 'workspace-write',
@@ -58,7 +63,7 @@ let pending: PendingRequest =
         id: 'request',
         request: {
           type: 'input',
-          prompt: `是否发送这条消息？\n\n收件人：o9cq801FqfcKEFjX8gRAzlEe8xzo@im.wechat\n\n${Array.from(
+          prompt: `是否发送这条消息？\n\n收件人：示例成员\n\n${Array.from(
             { length: 6 },
             () =>
               '以下是待发送的材料原文。请核对收件人与内容，确认后继续处理。此处使用示例材料检验长内容的展开与收起，不会发送真实消息。',
@@ -132,7 +137,19 @@ function Preview() {
               requestOutcomes: outcomes,
             }}
           />
-          <RequestWaiting />
+          <div style={{ marginTop: 48 }} data-preview-composer>
+            <AppComposer
+              workspaceId="preview"
+              sandboxMode="workspace-write"
+              placement="transcript"
+              dispatch={() => undefined}
+              busy={!answered}
+              {...(answered ? {} : { pending })}
+            />
+          </div>
+          <button data-remote-answer onClick={() => setAnswered(true)}>
+            模拟通道已回答
+          </button>
         </RequestInteractionProvider>
       </div>
     </ConfigProvider>

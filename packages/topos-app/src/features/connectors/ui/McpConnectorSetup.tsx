@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, QRCode, Spin, Steps } from 'antd';
+import { Alert, Button, QRCode, Spin, Steps, Grid } from 'antd';
 import type {
   McpPort,
   McpConnectorSetupState,
   McpConnectorDefinition,
 } from '@/features/mcp/model/index.js';
+import { desktopOpenerOf, OPEN_EXTERNAL_COMMAND } from '@/platform/desktop/open-link.js';
+import styles from './mcp-connector-setup.module.css';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 
 export function McpConnectorSetup({
@@ -18,6 +20,7 @@ export function McpConnectorSetup({
   onClose: () => void;
   onConnected: () => void;
 }) {
+  const screens = Grid.useBreakpoint();
   const steps = definition.setup.steps ?? [];
   const [state, setState] = useState<McpConnectorSetupState>();
   const [error, setError] = useState('');
@@ -131,52 +134,81 @@ export function McpConnectorSetup({
       onCancel={() => void close()}
       width={640}
     >
-      <p>{definition.setup.introduction}</p>
-      <Steps
-        size="small"
-        current={
-          ready
-            ? steps.length
-            : Math.max(
-                0,
-                steps.findIndex((step) => step.id === state?.phase),
-              )
-        }
-        items={steps.map((step) => ({ title: step.title }))}
-      />
-      {(error || state?.error) && <Alert type="error" showIcon title={error || state?.error} />}
-      {!state || failed ? (
-        <p>
-          <Button type="primary" loading={busy} onClick={() => void start()}>
-            {failed ? '重新连接' : '开始连接'}
-          </Button>
-        </p>
-      ) : null}
-      {ready && (
-        <Alert
-          type="success"
-          showIcon
-          title={`${definition.name}连接成功`}
-          description={`${state.account ?? '当前账号'}已连接，可在任务中使用。`}
+      <div className={styles.flow}>
+        <p className={styles.introduction}>{definition.setup.introduction}</p>
+        <Steps
+          orientation={screens.sm ? 'horizontal' : 'vertical'}
+          size="small"
+          current={
+            ready
+              ? steps.length
+              : Math.max(
+                  0,
+                  steps.findIndex((step) => step.id === state?.phase),
+                )
+          }
+          items={steps.map((step) => ({ title: step.title }))}
         />
-      )}
-      {state && !ready && !failed && (
-        <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBlock: 16 }}>
-            <Spin size="small" /> {steps.find((step) => step.id === state.phase)?.message}
-          </div>
-          {state.url && (
-            <div style={{ display: 'grid', justifyItems: 'center', gap: 16, padding: 16 }}>
-              {steps.find((step) => step.id === state.phase)?.qr && (
-                <QRCode type="svg" value={state.url} bgColor="#ffffff" color="#000000" size={180} />
-              )}
-              <Button type="primary" href={state.url} target="_blank" rel="noopener noreferrer">
-                {steps.find((step) => step.id === state.phase)?.actionLabel ?? '打开授权页面'}
-              </Button>
+        {(error || state?.error) && <Alert type="error" showIcon title={error || state?.error} />}
+        {!state || failed ? (
+          <p>
+            <Button type="primary" loading={busy} onClick={() => void start()}>
+              {failed ? '重新连接' : '开始连接'}
+            </Button>
+          </p>
+        ) : null}
+        {ready && (
+          <Alert
+            type="success"
+            showIcon
+            title={`${definition.name}连接成功`}
+            description={`${state.account ?? '当前账号'}已连接，可在任务中使用。`}
+          />
+        )}
+        {state && !ready && !failed && (
+          <>
+            <div className={styles.phase}>
+              <Spin size="small" />{' '}
+              <span>{steps.find((step) => step.id === state.phase)?.message}</span>
             </div>
-          )}
-        </>
-      )}
+            {state.url && (
+              <div className={styles.authorization}>
+                {steps.find((step) => step.id === state.phase)?.qr && (
+                  <QRCode
+                    type="svg"
+                    value={state.url}
+                    bgColor="#ffffff"
+                    color="#000000"
+                    size={180}
+                  />
+                )}
+                <Button
+                  type="primary"
+                  href={state.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.openLink ?? ''}
+                  onClick={(event) => {
+                    const invoke = desktopOpenerOf(window);
+                    if (invoke === undefined) {
+                      return;
+                    }
+                    event.preventDefault();
+                    setError('');
+                    void invoke(OPEN_EXTERNAL_COMMAND, { url: state.url }).catch(() => {
+                      if (live.current) {
+                        setError('无法打开授权页面，请检查系统默认浏览器后重试。');
+                      }
+                    });
+                  }}
+                >
+                  {steps.find((step) => step.id === state.phase)?.actionLabel ?? '打开授权页面'}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </AppModal>
   );
 }

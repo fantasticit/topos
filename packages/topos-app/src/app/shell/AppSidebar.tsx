@@ -50,7 +50,7 @@ const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
   workspaces: '工作区',
-  library: '资料库',
+  library: '我的文件',
   assistants: '助理',
   'expert-skills': '专家与技能',
   catalog: '插件',
@@ -296,7 +296,7 @@ export function AppSidebar(props: {
            * **只有这一段滚。**
            *
            * 此前 `.sider` 自己 `overflow: auto`，任务一多整栏跟着滚——折栏、搜索、
-           * 「新建任务」、资料库、插件、以及底部的「设置」全都滚出视野。那几样是导航，
+           * 「新建任务」、我的文件、插件、以及底部的「设置」全都滚出视野。那几样是导航，
            * 滚走等于用户要先滚回去才能换个地方。
            *
            * 折起来时里面什么都不渲染，但这一层**照样在**：它是 `flex: 1` 的那一格，

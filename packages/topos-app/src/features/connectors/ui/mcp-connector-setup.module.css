@@ -1,0 +1,35 @@
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.introduction {
+  margin: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.phase {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.phase span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.authorization {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 8px 0;
+  min-width: 0;
+}
+.openLink:global(.ant-btn) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}

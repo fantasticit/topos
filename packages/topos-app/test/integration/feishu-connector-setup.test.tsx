@@ -83,3 +83,49 @@ it('宿主能力刷新产生新的端口对象时保留正在等待的扫码流�
   expect(port.cancelConnector).not.toHaveBeenCalled();
   expect(port.connectConnector).toHaveBeenCalledOnce();
 });
+
+it('桌面授权链接调用系统外链命令', async () => {
+  const invoke = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+  try {
+    render(
+      <McpConnectorSetup
+        definition={connectorDefinitions[0]!}
+        port={portOf()}
+        onClose={vi.fn()}
+        onConnected={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('link'));
+    await waitFor(() =>
+      expect(invoke).toHaveBeenCalledWith('open_external', {
+        url: 'https://open.feishu.cn/page/cli?user_code=code',
+      }),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('系统浏览器打开失败会提示错误且保留重试入口', async () => {
+  vi.stubGlobal('__TAURI_INTERNALS__', {
+    invoke: vi.fn().mockRejectedValue(new Error('open failed')),
+  });
+  try {
+    render(
+      <McpConnectorSetup
+        definition={connectorDefinitions[0]!}
+        port={portOf()}
+        onClose={vi.fn()}
+        onConnected={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('link'));
+    await screen.findByRole('alert');
+    expect(screen.getByRole('link').getAttribute('href')).toBe(
+      'https://open.feishu.cn/page/cli?user_code=code',
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -1,3 +1,4 @@
+import { answerRequestWithStatus } from './request-status.js';
 import { stopConnectorSetups } from './mcp-connectors/state.js';
 import { createPluginPlatform } from './plugin-platform.js';
 import { assistantSessionNames } from './assistants/session-names.js';
@@ -956,6 +957,6 @@ export class ToposHost {
   }
 
   answerRequest(sessionId: string, id: string, payload: RequestAnswer): boolean {
-    return this.requests.answer(sessionId, id, payload);
+    return answerRequestWithStatus(this, sessionId, id, payload, this.broadcast.bind(this));
   }
 }

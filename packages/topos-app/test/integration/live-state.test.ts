@@ -267,3 +267,38 @@ describe('直播状态', () => {
     expect(state.sessions[0]?.preview).toBe('帮我写报告');
   });
 });
+
+it('外部回答的未决快照立即移除旧问题，保留其他问题和会话', () => {
+  const pending = (id: string) => ({ id, request: { type: 'input' as const, prompt: '?' } });
+  let state = upsertSession(emptyLive(), {
+    sessionId: 's1',
+    workspaceId: 'w',
+    phase: 'needs-input',
+    pendingRequests: [pending('q1'), pending('q2')],
+  });
+  state = upsertSession(state, {
+    sessionId: 's2',
+    workspaceId: 'w',
+    phase: 'needs-input',
+    pendingRequests: [pending('other')],
+  });
+  state = applyEnvelope(state, {
+    type: 'status',
+    sessionId: 's1',
+    phase: 'needs-input',
+    pending: [pending('q2')],
+  });
+  expect(
+    state.sessions.find((s) => s.sessionId === 's1')?.pendingRequests.map((q) => q.id),
+  ).toEqual(['q2']);
+  expect(
+    state.sessions.find((s) => s.sessionId === 's2')?.pendingRequests.map((q) => q.id),
+  ).toEqual(['other']);
+  state = applyEnvelope(state, {
+    type: 'status',
+    sessionId: 's1',
+    phase: 'needs-input',
+    pending: [],
+  });
+  expect(state.sessions.find((s) => s.sessionId === 's1')?.pendingRequests).toEqual([]);
+});

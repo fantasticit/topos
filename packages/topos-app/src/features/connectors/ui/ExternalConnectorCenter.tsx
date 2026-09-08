@@ -69,7 +69,6 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
     <section className={styles.center}>
       <div className={styles.toolbar}>
         <div>
-          <h2>连接器</h2>
           <p>连接外部应用，在不同对话中读取资料、创建内容和执行操作。</p>
         </div>
         <Button icon={<Settings2 size={16} />} onClick={() => setManaging(true)}>

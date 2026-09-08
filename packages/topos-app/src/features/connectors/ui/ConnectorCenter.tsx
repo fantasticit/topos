@@ -5,7 +5,7 @@ import {
   type ConnectorDefinition,
   type ConnectorListing,
 } from '@/features/connectors/model/connector-types.js';
-import { Alert, Button, Empty, Input, Select, Spin, Switch, Tag } from 'antd';
+import { Alert, Button, Empty, Input, Popconfirm, Select, Spin, Switch, Tag } from 'antd';
 import { ArrowUpRight, Link2, Plus, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
@@ -376,9 +376,29 @@ export function ConnectorManagement(props: {
         </div>
         <div className={styles.toolbar}>
           <Button onClick={props.onReauthorize}>重新授权与配置</Button>
-          <Button danger onClick={() => setDeleting(true)}>
-            删除连接
-          </Button>
+          <Popconfirm
+            classNames={{ root: styles.deleteConfirm ?? '' }}
+            title="删除此连接？"
+            description="删除连接后将停止接收任务并清除凭据，历史对话保留。"
+            open={deleting}
+            onOpenChange={(open) => {
+              if (!props.busy) {
+                setDeleting(open);
+              }
+            }}
+            placement="bottomRight"
+            autoAdjustOverflow
+            okText="确认删除"
+            cancelText="取消"
+            okButtonProps={{ danger: true, loading: props.busy }}
+            cancelButtonProps={{ disabled: props.busy }}
+            onConfirm={props.onRemove}
+            onCancel={() => setDeleting(false)}
+          >
+            <Button danger disabled={props.busy}>
+              删除连接
+            </Button>
+          </Popconfirm>
         </div>
         {props.preferences}
         <h3>发送测试</h3>
@@ -447,20 +467,6 @@ export function ConnectorManagement(props: {
           <Empty description="暂无投递记录" />
         )}
       </div>
-      {deleting && (
-        <Alert
-          type="warning"
-          title="取消连接后将停止接收任务并清除凭据，历史对话保留。"
-          action={
-            <>
-              <Button onClick={() => setDeleting(false)}>返回</Button>
-              <Button danger loading={props.busy} onClick={props.onRemove}>
-                确认取消连接
-              </Button>
-            </>
-          }
-        />
-      )}
       {resendingId !== undefined && (
         <Alert
           type="warning"

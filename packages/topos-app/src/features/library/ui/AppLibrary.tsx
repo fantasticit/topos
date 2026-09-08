@@ -169,7 +169,7 @@ export function LibraryPane(props: {
   /**
    * 问一句"这份产物怎么了"。
    *
-   * **点一个已清理的产物此前什么都不发生**：资料库列着墓碑（元数据还在、内容没了），
+   * **点一个已清理的产物此前什么都不发生**：我的文件列着墓碑（元数据还在、内容没了），
    * 而界面对此一个字都说不出来。这一路正是为回答它写的。
    */
   onExplain?: ((id: string) => Promise<ArtifactExplanation | undefined>) | undefined;
@@ -223,7 +223,7 @@ export function LibraryPane(props: {
   );
   const onKindChange = props.onKindChange;
   /*
-   * 进页就要问一遍宿主。切类型才请求的话，进资料库看到的是上一次的快照：这趟对话刚
+   * 进页就要问一遍宿主。切类型才请求的话，进我的文件看到的是上一次的快照：这趟对话刚
    * 产出的东西要用户随便点一下筛选才会出现——等于这页默认是空的。
    *
    * **依赖是"有没有这条能力"，不是那个函数的身份。**
@@ -268,7 +268,7 @@ export function LibraryPane(props: {
             data-library-search="true"
             value={query}
             placeholder="搜索文件名称"
-            aria-label="搜索资料库"
+            aria-label="搜索我的文件"
             onChange={(event) => {
               setQuery(event.currentTarget.value);
             }}
@@ -316,7 +316,7 @@ export function LibraryPane(props: {
                 <div className={styles.tableEmpty}>
                   <FileSearch size={24} aria-hidden />
                   <strong>
-                    {items.length === 0 ? '资料库中还没有文件' : '没有符合条件的文件'}
+                    {items.length === 0 ? '我的文件中还没有文件' : '没有符合条件的文件'}
                   </strong>
                   <span>
                     {items.length === 0
@@ -396,7 +396,7 @@ type LibraryRowDom = HTMLAttributes<HTMLElement> & {
  * 一行的结构标志。
  *
  * **`data-library-delivered` 与 `data-library-status` 是两件事，刻意分成两个标志**：
- * 后者说的是资料库里那份内容还在不在（墓碑 = 已清理，取不回来了），前者说的是用户
+ * 后者说的是我的文件里那份内容还在不在（墓碑 = 已清理，取不回来了），前者说的是用户
  * 手上那个交付文件还在不在。删掉 `out/` 只动前者——而这一页此前对此一个字都不说，
  * 那正是实测报的「out 删光了，还有内容」。
  *

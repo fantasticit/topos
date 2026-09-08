@@ -1,3 +1,4 @@
+import { DESKTOP_UX_TEST_TARGETS } from './desktop-ux-test-targets.mjs';
 import { REQUEST_UI_TEST_TARGETS } from './request-ui-test-targets.mjs';
 import { APPROVAL_TEST_TARGETS } from './approval-test-targets.mjs';
 import { WIKI_TEST_TARGETS } from './affected-test-targets-wiki.mjs';
@@ -119,6 +120,7 @@ export const TARGETED_TEST_ENTRIES = [
   ...REQUEST_UI_TEST_TARGETS,
   ...APPROVAL_TEST_TARGETS,
   ...APP_MODULE_TARGETS,
+  ...DESKTOP_UX_TEST_TARGETS,
   ...WIKI_TEST_TARGETS,
   ['tools/app-module-test-targets.mjs', ['affected-tests.test.ts']],
 
