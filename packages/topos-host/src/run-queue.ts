@@ -32,6 +32,7 @@ export interface RunQueueHost {
     | 'list'
     | 'enqueue'
     | 'claimQueued'
+    | 'beginDispatch'
     | 'releaseDispatch'
     | 'requeueFront'
     | 'hasBacklog'
@@ -135,8 +136,8 @@ export function enqueueIfBusy(
 /**
  * 从队里放行的那一句，**走到这一步时预算还容得下它吗**。
  *
- * 泵派发之前刚查过一次，但 `dispatchInput` 前面还隔着两次 `await`（解析模型档案、
- * 接管盘上的会话）——那段时间里别的会话可能已经把格子占满了。容不下就**原样放回
+ * 泵派发之前刚查过一次，但 `dispatchInput` 前面还隔着模型解析与会话接管两次
+ * `await`——那段时间里别的会话可能已经把格子占满了。容不下就**原样放回
  * 队首**：它本来就排在最前面，塞回队尾会让用户的两句话调个个儿。
  *
  * 相位不动：它此刻已经是 `queued`（泵只从 `queued` 的会话里认领），再播一遍
@@ -157,18 +158,16 @@ export function requeueIfFull(host: RunQueueHost, sessionId: string, input: Queu
  *
  * ## 一次只放一条
  *
- * 一格对一条。放第二条的话，它要等到自己 `acquire()` 才真的占住格子，而那一步在
- * driver 内部、隔着几个 `await`——同一拍里连放两条，两条都会看到"还没满"。
- * 释放一格、放行一条，两者因此是一对一的。
+ * 一格对一条。每次预算释放只多出一个可用位置，本函数因此只认领一条；真正进入异步
+ * 准备前，宿主会立即为它取得预算预留。
  *
  * **但「一对一」只是本函数自己的纪律，不是并发上限的最终保证**：调用点共三处
  * （预算的 `onRelease`、{@link dispatchClaimed} 落地后的补泵、{@link drainAfterRun}），
  * 而**新的是最后那一个从此也挂在正常收场上**——于是它与同一次收尾里的 `release()`
  * 落在同一拍，一次收场可能引出两轮泵。
- * 真正兜住上限的是 {@link requeueIfFull}——放行与真正 `acquire()`
- * 之间隔着 `requireModel` / `adoptIfOnDisk` 两个 `await`，而从它查预算到
- * `defaultDriver` 第一句 `acquire()` 之间**没有让步点**，于是后到的那一条必然看到
- * "满了"并被原样放回队首。这条不变量此前没有写在任何地方，只靠这段同步性默契撑着。
+ * 真正兜住上限的是 `dispatchInput` 的原子预算预留：预留发生在治理审计之前，后到的
+ * 派发会看到包含预留的占用数并被原样放回队首。driver 的 `acquire()` 只把预留转成
+ * 运行占位，不再依赖两段代码之间没有异步让步点。
  *
  * ## 只认 `queued`，不碰 `running`
  *
@@ -239,7 +238,7 @@ function dispatchClaimed(host: RunQueueHost, sessionId: string, input: QueuedInp
       host.emitStatus(sessionId, 'error', error instanceof Error ? error.message : String(error));
     })
     .finally(() => {
-      host.sessions.releaseDispatch(sessionId);
+      host.sessions.releaseDispatch(sessionId, input.id);
       pumpQueuedSessions(host);
     });
 }

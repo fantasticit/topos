@@ -327,14 +327,14 @@ export function holdDriver(): {
     },
     driver: async (host, submit) => {
       started.push(submit.sessionId);
-      host.runBudget.acquire();
+      host.runBudget.acquire(submit.budgetLease);
       const runId = `run-${submit.sessionId}-${started.length}`;
       host.journalOf(submit.sessionId, runId);
       host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
       host.emitStatus(submit.sessionId, 'running');
       await new Promise<void>((resolve) => {
         const done = (): void => {
-          host.runBudget.release();
+          host.runBudget.release(submit.budgetLease);
           host.emitStatus(submit.sessionId, 'idle');
           resolve();
         };
@@ -387,7 +387,7 @@ export function drainingDriver(): DrainingDriver {
       started.push(submit.text);
       live += 1;
       peak = Math.max(peak, live);
-      host.runBudget.acquire();
+      host.runBudget.acquire(submit.budgetLease);
       // 产线上这里隔着 `requireModel()` / `workspaceOf()` 两次真实 I/O 才落相位。
       await Promise.resolve();
       const runId = `run-${String(started.length)}`;
@@ -413,7 +413,7 @@ export function drainingDriver(): DrainingDriver {
           }
           settled = true;
           live -= 1;
-          host.runBudget.release();
+          host.runBudget.release(submit.budgetLease);
           host.emitStatus(submit.sessionId, 'idle');
           drainAfterRun(host, submit.sessionId);
           resolve();

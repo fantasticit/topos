@@ -53,7 +53,7 @@ const ANSWER = '现在是下午五点。';
  * 产线上不存在的路。
  */
 const loggingDriver: RunDriver = async (host, submit) => {
-  host.runBudget.acquire();
+  host.runBudget.acquire(submit.budgetLease);
   const runId = `run-${submit.sessionId}`;
   const journal = host.journalOf(submit.sessionId, runId);
   host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
@@ -69,7 +69,7 @@ const loggingDriver: RunDriver = async (host, submit) => {
     journal.event({ type: 'message.delta', channel: 'answer', text: ANSWER }),
   );
   host.emitFrame(submit.sessionId, journal.event({ type: 'message.end', channel: 'answer' }));
-  host.runBudget.release();
+  host.runBudget.release(submit.budgetLease);
   host.dropJournal(submit.sessionId);
   host.emitStatus(submit.sessionId, 'idle');
 };
