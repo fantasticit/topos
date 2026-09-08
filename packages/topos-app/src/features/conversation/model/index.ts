@@ -35,3 +35,7 @@ export {
   visibleRows,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 export { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
+export {
+  lastUserRowId,
+  lastUserSignal,
+} from '@/features/conversation/model/transcript/last-user-row.js';
