@@ -11,7 +11,14 @@ export interface ExternalAgentConfig {
 const DEFAULTS: ExternalAgentConfig = {
   version: 1,
   profiles: [
-    { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true },
+    {
+      id: 'codex',
+      name: 'Codex',
+      provider: 'codex',
+      command: 'codex',
+      model: 'gpt-6-astra',
+      enabled: true,
+    },
     { id: 'claude', name: 'Claude Code', provider: 'claude', command: 'claude', enabled: true },
   ],
 };

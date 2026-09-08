@@ -5,7 +5,7 @@ import path from 'node:path';
 function variable(env: Readonly<Record<string, string>>, key: string): string | undefined {
   return Object.entries(env).find(([name]) => name.toLowerCase() === key.toLowerCase())?.[1];
 }
-/** 裸命令只从部署方 PATH 解析，任务目录里的同名文件不能替换系统程序。 */
+/** 裸命令从部署方 PATH 与已知 CLI 用户安装目录解析，不搜索任务目录。 */
 export async function resolveProgram(
   command: string,
   env: Readonly<Record<string, string>>,
@@ -18,10 +18,13 @@ export async function resolveProgram(
   }
   const searchPath = variable(env, 'PATH') ?? process.env.PATH ?? '';
   const extensions =
-    process.platform === 'win32'
-      ? ['', ...(variable(env, 'PATHEXT') ?? '.COM;.EXE;.BAT;.CMD').split(';')]
+    process.platform === 'win32' && path.extname(command) === ''
+      ? (variable(env, 'PATHEXT') ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)
       : [''];
-  for (const directory of searchPath.split(path.delimiter)) {
+  for (const directory of [
+    ...searchPath.split(path.delimiter),
+    ...userInstallDirectories(command, env),
+  ]) {
     if (!path.isAbsolute(directory)) {
       continue;
     }
@@ -40,6 +43,23 @@ export async function resolveProgram(
   throw Object.assign(new Error(`未找到程序：${command}。请安装程序或指定其绝对路径。`), {
     code: 'ENOENT',
   });
+}
+
+function userInstallDirectories(command: string, env: Readonly<Record<string, string>>): string[] {
+  const name = path.parse(command).name.toLowerCase();
+  if (name !== 'claude' && name !== 'codex') {
+    return [];
+  }
+  const directories: string[] = [];
+  const home = variable(env, process.platform === 'win32' ? 'USERPROFILE' : 'HOME');
+  if (name === 'claude' && home && path.isAbsolute(home)) {
+    directories.push(path.join(home, '.local', 'bin'));
+  }
+  const appData = variable(env, 'APPDATA');
+  if (process.platform === 'win32' && appData && path.isAbsolute(appData)) {
+    directories.push(path.join(appData, 'npm'));
+  }
+  return directories;
 }
 export function programEnvironment(
   input: Readonly<Record<string, string>>,
