@@ -249,6 +249,7 @@ export const SIDECAR_PACKAGES = Object.freeze([
   // 随仓预制的专家与专家团：`dist` 只有一个读取函数，真东西全在 `assets/`
   // （`PACKAGE_PARTS` 已经含它）。漏铺的现象是专家清单里少了 27 个人，零报错。
   Object.freeze({ name: '@topos/experts', dir: 'topos-experts' }),
+  Object.freeze({ name: '@topos/skills', dir: 'topos-skills' }),
   Object.freeze({ name: '@topos/plugin-app-theme', dir: 'topos-plugin-app-theme' }),
   Object.freeze({ name: '@topos/plugin-artifact', dir: 'topos-plugin-artifact' }),
   Object.freeze({ name: '@topos/plugin-automation', dir: 'topos-plugin-automation' }),

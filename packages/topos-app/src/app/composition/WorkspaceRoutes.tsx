@@ -32,6 +32,7 @@ interface WorkspaceRoutesProps {
   onSelectWorkspace: (workspaceId: string) => void;
   onCreateWorkspace: (workspaceId: string, root?: string) => void;
   onNew: () => void;
+  onUseSkill?: ((skill: string) => void) | undefined;
   skills: readonly ListedAsset[];
   experts: readonly ListedAsset[];
   capabilities: readonly CapabilityRow[];
@@ -134,6 +135,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           onDevelopPlugin={(skill) => {
             props.dispatch({ type: 'compose-skill', skill });
           }}
+          onUseSkill={props.onUseSkill}
           {...connectorHandlers(props.actions)}
         />
       ) : null}

@@ -1,16 +1,17 @@
 import { Button, Card, Input, Select } from 'antd';
-import { Puzzle, Search, Wrench } from 'lucide-react';
+import { Search, Wrench } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 
 import { type AssetKind } from '@/features/skill-catalog/model/asset-types.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import styles from '@/shared/ui/panes.module.css';
-import { expertIdentityOf, toneOfName } from '../../../shared/lib/agent-identity.js';
+import { expertIdentityOf } from '../../../shared/lib/agent-identity.js';
 import { cx } from '../../../shared/lib/cx.js';
 import { AgentIcon } from '../../../shared/ui/AgentIcon.js';
 import { EmptyState } from '../../../shared/ui/EmptyState.js';
 import { RemoveControl } from '../../../shared/ui/RemoveControl.js';
 import { filterListedAssets } from '../model/asset-catalog.js';
+import { SkillCards, type SkillCardsProps } from './SkillCards.js';
 
 export function CatalogTools(props: {
   tab: string;
@@ -113,28 +114,8 @@ export function ExpertGrid(props: {
   );
 }
 
-export function SkillCatalog(props: {
-  items: readonly ListedAsset[];
-  onOpen?: ((kind: AssetKind, name: string) => void) | undefined;
-  onRemove?: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined;
-}) {
-  /*
-   * **这里此前有一条「精选」**：把带描述的前四条又摆一遍，配一个「换一批」。撤掉的
-   * 理由是它与下面那张网格摆的是同一批东西——用户看到的是前四个技能各印两张卡。
-   *
-   * 一屏里每个技能只出现一次这件事有用例按**出现次数**钉着（不是按标记名，那样换个
-   * 名字就恒真了）。要再做「精选」的话，它得先回答"凭什么这几条值得占两倍面积"，
-   * 而按"有没有写描述"排显然不是那个答案。
-   */
-  return (
-    <AssetGrid
-      kind="skill"
-      items={props.items}
-      variant="skill"
-      {...openProp(props.onOpen)}
-      {...removeProp(props.onRemove)}
-    />
-  );
+export function SkillCatalog(props: SkillCardsProps) {
+  return <SkillCards {...props} />;
 }
 
 export function WorkflowGrid(props: {
@@ -167,7 +148,7 @@ export function catalogItemsOf(
 function AssetGrid(props: {
   kind: AssetKind;
   items: readonly ListedAsset[];
-  variant: 'expert' | 'skill' | 'plain';
+  variant: 'expert' | 'plain';
   onOpen?: ((kind: AssetKind, name: string) => void) | undefined;
   onRemove?: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined;
 }) {
@@ -202,7 +183,7 @@ function AssetGrid(props: {
 function AssetCard(props: {
   kind: AssetKind;
   item: ListedAsset;
-  variant: 'expert' | 'skill' | 'plain';
+  variant: 'expert' | 'plain';
   onOpen?: ((kind: AssetKind, name: string) => void) | undefined;
   onRemove?: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined;
 }) {
@@ -241,11 +222,6 @@ function AssetCard(props: {
           data-tone={expertIdentityOf(item.name).tone}
         >
           <AgentIcon icon={expertIdentityOf(item.name).icon} size={18} />
-        </span>
-      ) : null}
-      {props.variant === 'skill' ? (
-        <span className={styles.skillIcon} data-tone={toneOfName(item.name)} aria-hidden>
-          <Puzzle size={16} />
         </span>
       ) : null}
       <span className={styles.assetName}>

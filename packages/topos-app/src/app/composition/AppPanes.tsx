@@ -121,6 +121,8 @@ export function ConnectorsPane(props: {
    * 这一层不知道输入框在哪，也不该知道。**不给即不摆按钮。**
    */
   onDevelopPlugin?: ((skill: string) => void) | undefined;
+  /** 将技能加入新任务的输入框，不自动发送。 */
+  onUseSkill?: ((skill: string) => void) | undefined;
   /** 用户级 MCP 服务。外部能力与技能、插件在同一管理入口并列呈现。 */
   mcp?: McpPort | undefined;
   connectors?: ConnectorPort | undefined;
@@ -282,6 +284,7 @@ export function ConnectorsPane(props: {
                             })}
                       />
                       <SkillCatalog
+                        onUse={props.onUseSkill}
                         items={listed.skills}
                         {...onOpen}
                         {...(props.onRemoveAsset === undefined

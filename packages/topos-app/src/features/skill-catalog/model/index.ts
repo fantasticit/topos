@@ -24,3 +24,5 @@ export {
   type SummonCard,
   type SummonPerson,
 } from '@/features/skill-catalog/model/summon-catalog.js';
+
+export type { SkillAvatarSource } from './skill-avatar.js';

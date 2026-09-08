@@ -1,0 +1,5 @@
+{
+  "displayName": "Web Access（浏览器自动化）",
+  "description": "CDP 直连本地 Chrome，智能调度联网工具，支持登录态、并行批量操作",
+  "avatar": "_icon.svg"
+}

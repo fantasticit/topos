@@ -68,8 +68,8 @@ describe('skill.list', () => {
     try {
       const listed = await rpc(host, 'skill.list');
 
-      expect(namesOf(listed)).toContain('research');
-      expect(namesOf(listed)).toContain('reviewing');
+      expect(namesOf(listed)).toContain('gmail');
+      expect(namesOf(listed)).toContain('humanizer');
     } finally {
       host.dispose();
     }
@@ -93,9 +93,9 @@ describe('skill.list', () => {
   it('读得出内置技能的正文——点开一个却读不出来，用户会以为它坏了', async () => {
     const { host } = await openHost();
     try {
-      const read = (await rpc(host, 'skill.read', { name: 'research' })) as { body?: string };
+      const read = (await rpc(host, 'skill.read', { name: 'gmail' })) as { body?: string };
 
-      expect(read.body ?? '').toContain('调研');
+      expect(read.body ?? '').toContain('name: gmail');
     } finally {
       host.dispose();
     }
@@ -162,7 +162,7 @@ describe('清单带描述', () => {
     try {
       const listed = await rpc(host, 'skill.list');
 
-      expect(entryOf(listed, 'research')?.description ?? '').toContain('把一个模糊问题查清楚');
+      expect(entryOf(listed, 'gmail')?.description?.length ?? 0).toBeGreaterThan(0);
     } finally {
       host.dispose();
     }
@@ -235,11 +235,11 @@ describe('工作区自己的那一层仍然最大', () => {
     const { host } = await openHost();
     try {
       const workspace = await host.workspaceOf('w1');
-      const dir = path.join(workspace.scope.paths.skills, 'research');
+      const dir = path.join(workspace.scope.paths.skills, 'gmail');
       await mkdir(dir, { recursive: true });
       await writeFile(path.join(dir, 'SKILL.md'), '这个项目特制的', 'utf8');
 
-      const read = (await rpc(host, 'skill.read', { name: 'research' })) as { body?: string };
+      const read = (await rpc(host, 'skill.read', { name: 'gmail' })) as { body?: string };
 
       expect(read.body).toBe('这个项目特制的');
     } finally {

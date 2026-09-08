@@ -5,12 +5,15 @@ import { AgentAvatarProvider } from '@/shared/ui/AgentAvatar.js';
 import { ExternalLinkProvider } from '@/shared/ui/ExternalLinkProvider.js';
 import { ConfigProvider } from 'antd';
 import { useMemo, type ReactNode } from 'react';
+import { SkillAvatarProvider } from '@/features/skill-catalog/index.js';
+import type { SkillAvatarSource } from '@/features/skill-catalog/model/index.js';
 export function AppProviders(props: {
   readonly scheme: 'light' | 'dark';
   readonly typeSize: number;
   readonly wallpaper: boolean;
   readonly surface: Parameters<typeof antdTheme>[3];
   readonly avatarSource: AvatarSource | undefined;
+  readonly skillAvatarSource?: SkillAvatarSource | undefined;
   readonly avatars: ReadonlyMap<string, AvatarRef>;
   readonly children: ReactNode;
 }) {
@@ -30,7 +33,9 @@ export function AppProviders(props: {
         button={{ autoInsertSpace: false }}
       >
         <AgentAvatarProvider source={props.avatarSource} avatars={props.avatars}>
-          {props.children}
+          <SkillAvatarProvider source={props.skillAvatarSource}>
+            {props.children}
+          </SkillAvatarProvider>
         </AgentAvatarProvider>
       </ConfigProvider>
     </ExternalLinkProvider>

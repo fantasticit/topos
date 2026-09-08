@@ -3,7 +3,7 @@ import { WorkspaceHeader } from './AssistantWorkbar.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
 import { activePluginSurfaces } from '@/app/routing/plugin-surfaces.js';
-import { composeTask } from '@/app/composition/compose-task.js';
+import { composeSkillTask, composeTask } from '@/app/composition/compose-task.js';
 import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
 import { setCapabilityEnabled } from '@/features/capabilities/data/index.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
@@ -34,6 +34,7 @@ import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
 import { ExplainOverlay } from '@/features/library/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
 import { createSkillCatalogService } from '@/features/skill-catalog/data/index.js';
+import { createSkillAvatarSource } from '@/features/skill-catalog/data/index.js';
 import { createWorkspaceService } from '@/features/workspaces/data/index.js';
 import { createAvatarSource } from '@/platform/host/avatar-source.js';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
@@ -431,6 +432,7 @@ export function AppWorkspace(props: AppProps) {
   });
 
   const avatarSource = useMemo(() => createAvatarSource(bridge), [bridge]);
+  const skillAvatarSource = useMemo(() => createSkillAvatarSource(bridge), [bridge]);
   return (
     <McpSetupRequests port={mcp} enable={enableMcp}>
       <AppProviders
@@ -439,6 +441,7 @@ export function AppWorkspace(props: AppProps) {
         wallpaper={wallpaper}
         surface={surface}
         avatarSource={avatarSource}
+        skillAvatarSource={skillAvatarSource}
         avatars={agentAvatars}
       >
         <NativeWindowControls />
@@ -634,6 +637,16 @@ export function AppWorkspace(props: AppProps) {
                 bridge={bridge}
                 onCompose={(text) => {
                   void composeTask(text, bridge, workspaceId, workspaces, dispatch, liveDispatch);
+                }}
+                onUseSkill={(skill) => {
+                  void composeSkillTask(
+                    skill,
+                    bridge,
+                    workspaceId,
+                    workspaces,
+                    dispatch,
+                    liveDispatch,
+                  );
                 }}
               />
             }

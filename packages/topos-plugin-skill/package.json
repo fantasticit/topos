@@ -30,7 +30,8 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "@topos/skills": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

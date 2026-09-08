@@ -80,16 +80,16 @@ describe('技能提示只常驻名称，不常驻描述与正文', () => {
     fixture = await runWithSkills([textStep('好')]);
     const text = systemTextOf(fixture);
 
-    // 包自带 `research/SKILL.md` 的 frontmatter 描述里的词。它在清单里，不在提示词里。
-    expect(text).not.toContain('模糊问题');
+    // 预制 `humanizer/SKILL.md` 的 frontmatter 描述。它在清单里，不在提示词里。
+    expect(text).not.toContain('Remove signs of AI-generated writing');
     // 名称本身常驻，模型无需先猜到要查目录。
-    expect(text).toContain('reviewing');
+    expect(text).toContain('gmail');
   });
 
   it('技能正文也不进提示词——那会让按名加载这套机制失去意义', async () => {
     fixture = await runWithSkills([textStep('好')]);
 
-    expect(systemTextOf(fixture)).not.toContain('二手来源之间互相印证');
+    expect(systemTextOf(fixture)).not.toContain('You are a writing editor that identifies');
   });
 
   /**
@@ -102,7 +102,7 @@ describe('技能提示只常驻名称，不常驻描述与正文', () => {
     const text = systemTextOf(fixture);
 
     expect(text).toContain(SKILL_TOOL_NAME);
-    expect(text).toContain('reviewing');
+    expect(text).toContain('gmail');
   });
 });
 
@@ -137,10 +137,10 @@ describe('模型手上有一条把清单拿到的路', () => {
     const second = historyOf(fixture, 1);
 
     // 第一轮：名称在，但适用时机不在。
-    expect(first).toContain('research');
-    expect(first).not.toContain('模糊问题');
+    expect(first).toContain('humanizer');
+    expect(first).not.toContain('Remove signs of AI-generated writing');
     // 第二轮：模型自己问出来了，名字与适用时机都在它手上。
-    expect(second).toContain('research');
-    expect(second).toContain('模糊问题');
+    expect(second).toContain('humanizer');
+    expect(second).toContain('Remove signs of AI-generated writing');
   });
 });

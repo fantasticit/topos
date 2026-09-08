@@ -30,6 +30,10 @@ const DOMAIN_WORDS = [
 ];
 
 describe('包自带的技能', () => {
+  it('运行时仅保留插件开发技能', async () => {
+    expect(await createBuiltinSkills().list()).toEqual(['create-topos-plugin']);
+  });
+
   it('有内容——一个空清单等于没预制', async () => {
     expect((await createBuiltinSkills().list()).length).toBeGreaterThan(0);
   });

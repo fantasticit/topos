@@ -18,6 +18,7 @@ export function filterListedAssets(
 function matchesAsset(item: ListedAsset, needle: string): boolean {
   return (
     item.name.toLowerCase().includes(needle) ||
+    (item.displayName ?? '').toLowerCase().includes(needle) ||
     (item.description ?? '').toLowerCase().includes(needle)
   );
 }

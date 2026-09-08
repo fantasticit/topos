@@ -12,3 +12,5 @@ export { SummonPicker } from '@/features/skill-catalog/ui/SummonPicker.js';
 export { TeamCatalog } from '@/features/skill-catalog/ui/TeamCatalog.js';
 
 export { handleSlashKey, revealInView } from './ui/slash-keyboard.js';
+
+export { SkillAvatarProvider } from './ui/SkillAvatar.js';

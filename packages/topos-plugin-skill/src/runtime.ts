@@ -28,7 +28,7 @@ import {
   type WorkspaceContext,
 } from '@topos/core';
 
-import { createBuiltinSkills, createUserSkills } from './assets.js';
+import { createPresetSkills, createUserSkills } from './assets.js';
 import type { SkillSource } from './ports.js';
 import { createNodeSkillSource } from './source.js';
 import { createSkillTool } from './tool.js';
@@ -94,7 +94,7 @@ export function workspaceSkillSource(workspace: WorkspaceContext): SkillSource {
   }
   const made = overlaySource(
     createNodeSkillSource({ dir: workspace.scope.paths.skills }),
-    overlaySource(createUserSkills(workspace.process.home), createBuiltinSkills()),
+    overlaySource(createUserSkills(workspace.process.home), createPresetSkills()),
   );
   sources.set(workspace, made);
   return made;

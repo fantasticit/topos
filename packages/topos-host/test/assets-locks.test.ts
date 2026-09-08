@@ -32,7 +32,7 @@ describe('工作区资产隔离', () => {
        * 那个巧合没了，但要守的东西一个字没变。
        */
       expect(namesOf(listed)).not.toContain('alpha');
-      expect(namesOf(listed)).toContain('research');
+      expect(namesOf(listed)).toContain('gmail');
       expect(namesOf(again)).toContain('alpha');
     });
   });
