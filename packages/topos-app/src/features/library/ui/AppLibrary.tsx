@@ -163,6 +163,7 @@ function columnsWith(
 export type { RetrievedPayload } from '../model/library-preview.js';
 
 export function LibraryPane(props: {
+  onAddToTask?: ((rows: readonly LibraryRow[], signal: AbortSignal) => Promise<void>) | undefined;
   onDelete?: ((id: string, workspaceId: string) => Promise<void>) | undefined;
   items?: readonly LibraryRow[];
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
@@ -220,6 +221,7 @@ export function LibraryPane(props: {
   const selection = useLibrarySelection(
     visible,
     props.onDelete === undefined ? undefined : removeFile,
+    props.onAddToTask,
   );
   const onKindChange = props.onKindChange;
   /*

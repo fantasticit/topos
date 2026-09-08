@@ -9,6 +9,7 @@ export interface ListedAsset {
   readonly avatar?: SkillAvatarRef;
   readonly origin?: 'user' | 'workspace';
   readonly removable?: true;
+  readonly preset?: true;
 }
 
 /** 列出名字与描述；单份正文损坏时仍保留名字，避免整份清单悄悄变短。 */

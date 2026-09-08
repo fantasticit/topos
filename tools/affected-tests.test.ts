@@ -44,12 +44,17 @@ const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 describe('浏览器与原生窗口回归接入推送门禁', () => {
   const browserTest = 'test/integration/capability-scroll.browser.test.ts';
+  const dialogTest = 'test/integration/capability-model-dialog.browser.test.ts';
   const css = 'packages/topos-app/src/features/capabilities/ui/capability-pane.module.css';
 
   test('Windows 样式改动使用浏览器入口，不混入普通 Vitest', () => {
     const packages = repositoryWorkspaces();
     const plans = nativeWindowsTestPlansForChanges([css], ['@topos/app'], packages);
-    const browserPlan = { script: 'test:browser', packages: ['@topos/app'], tests: [browserTest] };
+    const browserPlan = {
+      script: 'test:browser',
+      packages: ['@topos/app'],
+      tests: [dialogTest, browserTest],
+    };
     expect(plans).toContainEqual(browserPlan);
     expect(plans.filter((plan) => plan.script === 'test:files')).not.toContainEqual(
       expect.objectContaining({ tests: expect.arrayContaining([browserTest]) }),
@@ -59,6 +64,7 @@ describe('浏览器与原生窗口回归接入推送门禁', () => {
       '@topos/app',
       'run',
       'test:browser',
+      dialogTest,
       browserTest,
     ]);
   });
@@ -68,7 +74,7 @@ describe('浏览器与原生窗口回归接入推送门禁', () => {
     expect(testPlansForChanges([css], ['@topos/app'], packages, false)).toContainEqual({
       script: 'test:browser',
       packages: ['@topos/app'],
-      tests: [browserTest],
+      tests: [dialogTest, browserTest],
     });
   });
 

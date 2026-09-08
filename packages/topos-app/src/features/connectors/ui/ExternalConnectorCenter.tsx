@@ -63,7 +63,13 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
   if (managing) {
     return (
       <section className={styles.center}>
-        <Button type="text" icon={<ArrowLeft size={16} />} onClick={() => setManaging(false)}>
+        <Button
+          className={styles.backButton ?? ''}
+          size="small"
+          type="text"
+          icon={<ArrowLeft size={16} />}
+          onClick={() => setManaging(false)}
+        >
           返回连接器
         </Button>
         <McpCenter port={port} />

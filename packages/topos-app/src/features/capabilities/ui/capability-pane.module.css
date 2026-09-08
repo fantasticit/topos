@@ -248,6 +248,11 @@
   gap: 2px;
 }
 
+/* 标题容器已设 600；strong 的 bolder 会把中文推到 900。 */
+.dialogTitle strong {
+  font-weight: inherit;
+}
+
 .dialogTitle small {
   overflow: hidden;
   color: hsl(var(--foreground) / 0.48);

@@ -117,6 +117,17 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  * 会红——这比再加一条容易被忘记同步的守卫用例可靠。
  */
 export const TARGETED_TEST_ENTRIES = [
+  [
+    'packages/topos-app/src/app/composition/compose-library-task.ts',
+    [
+      'test/app/composition/compose-library-task.test.ts',
+      'test/app/composition/library-task-wire.test.tsx',
+    ],
+  ],
+  ...[
+    'packages/topos-app/test/library-selection.html',
+    'packages/topos-app/test/library-selection.tsx',
+  ].map((file) => [file, ['test/features/library/ui/library-selection.browser.test.ts']]),
   ...REQUEST_UI_TEST_TARGETS,
   ...APPROVAL_TEST_TARGETS,
   ...APP_MODULE_TARGETS,
@@ -127,7 +138,10 @@ export const TARGETED_TEST_ENTRIES = [
   ['tools/browser-test-plan.mjs', ['affected-tests.test.ts']],
   [
     'packages/topos-app/src/features/capabilities/ui/capability-pane.module.css',
-    ['test/integration/capability-scroll.browser.test.ts'],
+    [
+      'test/integration/capability-scroll.browser.test.ts',
+      'test/integration/capability-model-dialog.browser.test.ts',
+    ],
   ],
   [
     'packages/topos-app/vitest.browser.config.ts',
@@ -550,6 +564,9 @@ export const TARGETED_TEST_ENTRIES = [
   [
     'packages/topos-app/src/features/library/ui/AppLibrary.tsx',
     [
+      'test/features/library/ui/library-task.test.tsx',
+      'test/app/composition/library-task-wire.test.tsx',
+      'test/features/library/ui/library-selection.browser.test.ts',
       'test/integration/file-delete-ui.test.tsx',
       'test/integration/library-delivered.test.tsx',
       'test/integration/library-explain.test.tsx',

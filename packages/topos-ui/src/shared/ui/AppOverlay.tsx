@@ -12,7 +12,7 @@ import { registerOpenOverlay, useOpenOverlay } from './overlay-registry.js';
  */
 export function AppModal(props: ComponentProps<typeof Modal>) {
   useOpenOverlay(props.open === true);
-  return <Modal {...props} />;
+  return <Modal centered okText="确定" cancelText="取消" {...props} />;
 }
 
 export function AppDrawer(props: ComponentProps<typeof Drawer>) {
@@ -58,6 +58,9 @@ export function confirmOverlay(config: Parameters<typeof Modal.confirm>[0]) {
     document.addEventListener('keydown', onEscape);
   }
   const handle = Modal.confirm({
+    centered: true,
+    okText: '确定',
+    cancelText: '取消',
     ...config,
     onOk: keepArity(config.onOk, settle),
     onCancel: keepArity(config.onCancel, settle),

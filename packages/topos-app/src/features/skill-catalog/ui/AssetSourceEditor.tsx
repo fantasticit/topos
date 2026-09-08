@@ -10,11 +10,16 @@ import styles from './asset-source-editor.module.css';
  * 必须按行保真：YAML 头、缩进、空行都是正文的一部分。因此关掉 StarterKit 里会把
  * `#` / `-` 吃成标题和列表的那些节点，只留下段落。
  */
-export function AssetSourceEditor(props: { text: string; onChange: (text: string) => void }) {
+export function AssetSourceEditor(props: {
+  text: string;
+  onChange: (text: string) => void;
+  readOnly?: boolean | undefined;
+}) {
   const onChange = useRef(props.onChange);
   onChange.current = props.onChange;
   const editor = useEditor({
     immediatelyRender: false,
+    editable: !props.readOnly,
     extensions: [
       StarterKit.configure({
         heading: false,
@@ -45,7 +50,9 @@ export function AssetSourceEditor(props: { text: string; onChange: (text: string
       onChange.current(current.getText({ blockSeparator: '\n' }));
     },
     onCreate: ({ editor: current }) => {
-      current.commands.focus('end');
+      if (!props.readOnly) {
+        current.commands.focus('end');
+      }
     },
   });
   useEffect(() => {

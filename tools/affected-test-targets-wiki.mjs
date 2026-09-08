@@ -59,6 +59,7 @@ export const WIKI_TEST_TARGETS = [
       'test/integration/wiki-wire.test.tsx',
       'test/integration/library-preview-disclosure.test.tsx',
       'test/integration/library-batch.test.tsx',
+      'test/features/library/ui/library-task.test.tsx',
     ],
   ]),
 ];

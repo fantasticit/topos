@@ -56,3 +56,28 @@ describe('插件模型弹窗焦点', () => {
     }
   });
 });
+
+it('插件弹窗在宽窄窗口居中显示', async () => {
+  for (const width of [430, 1200]) {
+    const page = await openPage();
+    try {
+      await page.setViewportSize({ width, height: 800 });
+      await page.locator('[data-capability-model-config="image-understanding"]').click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.evaluate(async (element) => {
+        await Promise.all(
+          element
+            .getAnimations({ subtree: true })
+            .map((animation) => animation.finished.catch(() => undefined)),
+        );
+      });
+      const box = await dialog.boundingBox();
+      expect(box).not.toBeNull();
+      expect(Math.abs(box!.x + box!.width / 2 - width / 2)).toBeLessThan(2);
+      expect(Math.abs(box!.y + box!.height / 2 - 400)).toBeLessThan(2);
+    } finally {
+      await page.close();
+    }
+  }
+});

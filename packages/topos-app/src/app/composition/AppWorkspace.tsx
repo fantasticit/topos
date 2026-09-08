@@ -1,3 +1,4 @@
+import { libraryTaskHandler } from '@/app/composition/compose-library-task.js';
 import { AutomationDiagnostics } from '@topos/plugin-automation/surface/diagnostics/entry.js';
 import { WorkspaceHeader } from './AssistantWorkbar.js';
 import { AppComposerDock } from './AppComposerDock.js';
@@ -614,6 +615,7 @@ export function AppWorkspace(props: AppProps) {
             error={composerPlacement === 'hidden' ? <SubmitError message={live.lastError} /> : null}
             management={
               <WorkspaceRoutes
+                onAddFilesToTask={libraryTaskHandler(bridge, workspaceId, dispatch, liveDispatch)}
                 library={library}
                 onRetrieve={handleRetrieve}
                 actions={actions}
@@ -637,9 +639,9 @@ export function AppWorkspace(props: AppProps) {
                 assets={assets}
                 state={{ ...state, sessions }}
                 bridge={bridge}
-                onCompose={(text) => {
-                  void composeTask(text, bridge, workspaceId, workspaces, dispatch, liveDispatch);
-                }}
+                onCompose={(text) =>
+                  void composeTask(text, bridge, workspaceId, workspaces, dispatch, liveDispatch)
+                }
                 onUseSkill={(skill) => {
                   void composeSkillTask(
                     skill,

@@ -300,7 +300,7 @@ describe('几组能力接到了宿主上', () => {
   it('编辑器里保存会问一句 skill.write，带着改后的正文', async () => {
     const user = userEvent.setup();
     const host = stub(createFakeHost(), {
-      'skill.list': [{ name: 'research' }],
+      'skill.list': [{ name: 'research', origin: 'workspace', removable: true }],
       'skill.read': { name: 'research', body: '原正文' },
       'skill.write': { name: 'research' },
     });

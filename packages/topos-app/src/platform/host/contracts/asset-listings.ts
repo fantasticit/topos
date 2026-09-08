@@ -16,6 +16,7 @@ export interface ListedAsset {
   readonly description?: string | undefined;
   readonly origin?: 'user' | 'workspace' | undefined;
   readonly removable?: true | undefined;
+  readonly preset?: true | undefined;
   readonly avatar?: SkillAvatarRef | undefined;
   /**
    * 给人看的称呼（内置专家那批是**人名**，如「寇豆码」）与职业。

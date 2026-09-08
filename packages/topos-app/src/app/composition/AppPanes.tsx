@@ -415,6 +415,19 @@ export function ConnectorsPane(props: {
           kind={editing.kind}
           name={editing.name}
           body={editing.body}
+          readOnly={
+            editing.kind === 'skill' &&
+            editing.name !== '' &&
+            !(props.skills ?? []).some(
+              (skill) =>
+                skill.name === editing.name &&
+                skill.origin === 'workspace' &&
+                skill.preset !== true,
+            )
+          }
+          displayName={
+            (props.skills ?? []).find((skill) => skill.name === editing.name)?.displayName
+          }
           onSave={(body, name) => {
             setEditing(null);
             props.onWriteAsset?.(editing.kind, name, body);
