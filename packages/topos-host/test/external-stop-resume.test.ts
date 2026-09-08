@@ -44,10 +44,16 @@ it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续�
     await writeFile(path.join(fixture.project, 'release'), '');
     const runtime = externalRuntimeFor(host);
     await expect
-      .poll(async () => (await runtime.manager.repository.list('external'))[0]?.status, {
-        timeout: 10000,
-      })
-      .toBe('completed');
+      .poll(
+        async () => {
+          const task = (await runtime.manager.repository.list('external'))[0];
+          return { status: task?.status, error: task?.error };
+        },
+        {
+          timeout: 10000,
+        },
+      )
+      .toEqual({ status: 'completed', error: undefined });
     const task = (await runtime.manager.repository.list('external'))[0]!;
     const logs = await runtime.manager.options.journal.read(task);
     expect(logs.filter((row) => row.event.kind === 'input').map((row) => row.event.text)).toEqual([

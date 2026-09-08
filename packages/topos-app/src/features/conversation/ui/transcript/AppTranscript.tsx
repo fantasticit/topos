@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert, Button } from 'antd';
-import { Copy, TriangleAlert } from 'lucide-react';
+import { Copy, TriangleAlert, Terminal } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
@@ -406,11 +406,15 @@ function AssistantTurn(props: {
     <article className={styles.assistant} data-role="assistant">
       <header className={styles.head} data-assistant-head="true">
         <span className={styles.avatar} data-assistant-avatar="true">
-          <img src={brandMark} alt="" draggable={false} />
+          {props.rows.some((row) => row.speaker !== undefined) ? (
+            <Terminal size={18} aria-hidden="true" />
+          ) : (
+            <img src={brandMark} alt="" draggable={false} />
+          )}
         </span>
         <div className={styles.meta}>
           <span className={styles.name} data-assistant-name="true">
-            {BRAND_NAME}
+            {props.rows.find((row) => row.speaker !== undefined)?.speaker ?? BRAND_NAME}
           </span>
           <div className={styles.statusLine} data-assistant-status-line="true">
             <span className={styles.status} data-assistant-status={props.phase}>

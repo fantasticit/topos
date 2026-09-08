@@ -683,7 +683,7 @@ export function groupTurns(rows: readonly GuiRow[]): readonly TranscriptBlock[] 
       continue;
     }
     const last = blocks[blocks.length - 1];
-    if (last?.kind === 'assistant') {
+    if (last?.kind === 'assistant' && last.rows[0]?.speaker === row.speaker) {
       blocks[blocks.length - 1] = { kind: 'assistant', rows: [...last.rows, row] };
     } else {
       blocks.push({ kind: 'assistant', rows: [row] });

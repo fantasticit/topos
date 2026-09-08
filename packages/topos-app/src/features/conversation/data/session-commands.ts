@@ -29,6 +29,7 @@ export async function submitTurn(
   sandboxMode: string,
   modelProfileId?: string,
   thinkingValue?: string,
+  externalProject?: string,
 ): Promise<void> {
   /*
    * **模型跟着这一次提交走，不改全局默认。**
@@ -44,6 +45,7 @@ export async function submitTurn(
     sessionId,
     text,
     sandboxMode,
+    ...(externalProject === undefined || externalProject.trim() === '' ? {} : { externalProject }),
     ...(thinkingValue === undefined ? {} : { thinkingValue }),
     ...(modelProfileId === undefined || modelProfileId === '' ? {} : { modelProfileId }),
   });

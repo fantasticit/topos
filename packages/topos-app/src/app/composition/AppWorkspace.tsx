@@ -7,7 +7,7 @@ import { activePluginSurfaces } from '@/app/routing/plugin-surfaces.js';
 import { composeSkillTask, composeTask } from '@/app/composition/compose-task.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
 import { useWorkspaceAppearance } from './use-workspace-appearance.js';
-import { useExternalWorkflow } from './use-external-workflow.js';
+import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
 import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
 import { transcriptOf, workTreeOf } from '@/app/composition/conversation-selection.js';
@@ -408,6 +408,7 @@ export function AppWorkspace(props: AppProps) {
     onRetrieve: props.onRetrieve,
   });
   const { start: handleNew, ...external } = useExternalWorkflow({
+    lastInput: lastExternalInputOf(live),
     bridge,
     state,
     workspaces,
@@ -569,6 +570,7 @@ export function AppWorkspace(props: AppProps) {
             composer={
               <AppComposerDock
                 externalBinding={external.binding}
+                recipients={external.recipients}
                 externalTasks={external.taskCards}
                 state={{
                   workspaceId: state.workspaceId,

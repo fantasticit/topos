@@ -41,6 +41,7 @@ import styles from '@/shared/ui/layout.module.css';
 import { ComposerThinking } from './ComposerThinking.js';
 
 export interface ComposerDockProps {
+  readonly recipients?: import('@/shared/lib/recipient.js').ComposerRecipients | undefined;
   readonly beforeComposer?: import('react').ReactNode;
   readonly thinking: { value: string | undefined; onChange: (value: string | undefined) => void };
   readonly state: ComposerState;
@@ -132,6 +133,8 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
        */}
       {props.queue === undefined ? null : <ComposerQueue {...props.queue} />}
       <AppComposer
+        key={`${state.workspaceId}:${state.currentSessionId ?? ''}`}
+        recipients={queuedRecipientsOf(props)}
         workspaceId={state.workspaceId}
         sandboxMode={state.sandboxMode}
         placement={placement}
@@ -180,6 +183,9 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         dispatch={props.dispatch}
         onSend={(payload) => {
           if (props.queue?.onCommitEdit(payload.text) === true) {
+            if (props.queue.editing !== undefined) {
+              props.recipients?.onProjectChange(props.queue.editing.externalProject ?? '');
+            }
             return;
           }
           props.onSend(payload);
@@ -243,4 +249,12 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
       />
     </div>
   );
+}
+
+function queuedRecipientsOf(props: ComposerDockProps) {
+  const original = props.queue?.editing;
+  if (original === undefined || props.recipients === undefined) {
+    return props.recipients;
+  }
+  return { ...props.recipients, project: original.externalProject ?? '', projectLocked: true };
 }

@@ -29,6 +29,7 @@ export type GuiRowKind =
 export type GuiRowRole = 'user' | 'assistant';
 
 export interface GuiRow {
+  readonly speaker?: string;
   readonly id: string;
   readonly kind: GuiRowKind;
   readonly callId?: string | undefined;

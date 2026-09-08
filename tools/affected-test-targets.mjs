@@ -1,7 +1,10 @@
 import { DESKTOP_UX_TEST_TARGETS } from './desktop-ux-test-targets.mjs';
 import { REQUEST_UI_TEST_TARGETS } from './request-ui-test-targets.mjs';
 import { APPROVAL_TEST_TARGETS } from './approval-test-targets.mjs';
-import { EXTERNAL_AGENT_TEST_TARGETS } from './external-agent-test-targets.mjs';
+import {
+  EXTERNAL_AGENT_TEST_TARGETS,
+  withExternalAgentCoverage,
+} from './external-agent-test-targets.mjs';
 import { WIKI_TEST_TARGETS } from './affected-test-targets-wiki.mjs';
 import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
 import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
@@ -120,7 +123,7 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  * 所以判据必须落在**构造之前**。重复键在这里直接抛，模块一加载就炸，任何一条用例都
  * 会红——这比再加一条容易被忘记同步的守卫用例可靠。
  */
-export const TARGETED_TEST_ENTRIES = [
+export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   [
     'packages/topos-app/src/app/composition/compose-library-task.ts',
     [
@@ -767,4 +770,4 @@ export const TARGETED_TEST_ENTRIES = [
     ],
   ],
   ...APP_MANAGEMENT_TARGETS,
-];
+]);

@@ -1,0 +1,41 @@
+.mentions-preview {
+  width: min(880px, 100%);
+  margin: 0 auto;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+}
+.mentions-preview > header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 18px 24px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.mentions-history {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+.mentions-composer {
+  padding: 16px 24px;
+}
+.mentions-preview > footer {
+  padding: 8px 24px;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.55);
+}
+body {
+  margin: 0;
+  background: hsl(var(--background));
+}
+@media (max-width: 600px) {
+  .mentions-composer {
+    padding: 12px;
+  }
+  .mentions-preview > header {
+    padding: 14px;
+  }
+}

@@ -16,5 +16,6 @@ export function submitFrom(
     undefined,
     undefined,
     optionalString(params, 'thinkingValue'),
+    optionalString(params, 'externalProject'),
   );
 }

@@ -91,6 +91,14 @@ export interface HostSession {
  * 沿途一个字都不会说。
  */
 export interface QueuedInput {
+  /** 仅宿主保存；正文未编辑时复用提交时的文件副本，不向控制面公开。 */
+  readonly externalInputSnapshot?: {
+    readonly sessionId: string;
+    readonly workspaceId: string;
+    readonly sourceText: string;
+    readonly deliveredText: string;
+  };
+  readonly externalProject?: string | undefined;
   /** 宿主内部续接标记；控制面不接受此字段。 */
   readonly mcpSetupComplete?: boolean;
   readonly inputId?: string | undefined;
@@ -117,10 +125,11 @@ export interface QueuedInput {
 /**
  * 队列快照里对外的那一项。
  *
- * **只有这三格**：档位、模型档案与预批准是执行参数，界面既不摆也不该拿到——尤其
+ * 公开身份、正文、时间与外部执行目录。档位、模型档案与预批准不公开——尤其
  * `preapproval`，它是一次无人值守运行的授权，没有任何理由出现在窗口里。
  */
 export interface QueuedItem {
+  readonly externalProject?: string;
   readonly id: string;
   readonly text: string;
   readonly at: number;

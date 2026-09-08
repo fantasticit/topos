@@ -19,7 +19,19 @@
  */
 import type { RunBudget } from './budget.js';
 import type { SessionTable } from './session-table.js';
-import type { QueuedInput, SessionPhase } from './types.js';
+import type { QueuedInput, QueuedItem, SessionPhase } from './types.js';
+
+/** 控制面队列快照显式列白名单，内部文件副本和授权参数不出宿主。 */
+export function publicQueueItems(
+  inputs: readonly Pick<QueuedInput, 'id' | 'text' | 'at' | 'externalProject'>[],
+): QueuedItem[] {
+  return inputs.map(({ id, text, at, externalProject }) => ({
+    id,
+    text,
+    at,
+    ...(externalProject === undefined ? {} : { externalProject }),
+  }));
+}
 
 /**
  * 本模块要用到的宿主那几件事。**收窄到四样**，与 `ScheduleLoopStore` 同一条规矩：

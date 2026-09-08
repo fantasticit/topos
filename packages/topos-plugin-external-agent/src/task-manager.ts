@@ -73,6 +73,7 @@ export class ExternalManager {
     const directory = await this.options.workspace.prepare(id, request.project);
     const at = Date.now();
     const task: ExternalTask = {
+      ...(request.delivery === undefined ? {} : { delivery: request.delivery }),
       userId: this.options.userId,
       id,
       ownerSessionId: request.ownerSessionId,
@@ -83,6 +84,7 @@ export class ExternalManager {
       directory,
       permission: 'unrestricted-task',
       createdAt: at,
+      lastSubmittedAt: at,
       updatedAt: at,
       revision: 1,
       ownerPid: this.options.pid,
@@ -266,6 +268,7 @@ export class ExternalManager {
         {
           ...latest,
           queue: [...latest.queue, instruction],
+          lastSubmittedAt: instruction.at,
           status: this.active.has(id) ? latest.status : 'queued',
           ownerPid: this.options.pid,
           lifecycleId: this.options.lifecycleId,

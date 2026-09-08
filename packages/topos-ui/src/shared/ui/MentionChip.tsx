@@ -27,6 +27,7 @@ export function MentionChip(props: {
             },
           })}
     >
+      {props.mention.kind === 'agent' ? '@' : null}
       {props.mention.label}
     </span>
   );

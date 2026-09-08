@@ -108,6 +108,14 @@ async function finish(
     blob,
   });
   const inbox = {
+    ...(task.delivery === 'conversation'
+      ? {
+          delivery: task.delivery,
+          agentName: task.profile.name,
+          bodyText: `${text}${result.error === undefined ? '' : `\n\n执行未完成：${result.error}`}`,
+          displayText: `**${task.profile.name.replace(/[\\`*_[\]]/gu, '\\$&')}**\n\n${text}${result.error === undefined ? '' : `\n\n执行未完成：${result.error}`}`,
+        }
+      : {}),
     taskId: task.id,
     userId: task.userId,
     workspaceId: task.workspaceId,
@@ -121,6 +129,7 @@ async function finish(
     `${workspacePrefix(task)}/inbox/${scopeKey(task.ownerSessionId)}/${instruction.id}.json`,
     JSON.stringify(inbox),
   );
+  await options.resultReady?.(task);
   await settleInstruction(await options.work(task), instruction, result.status, blob.locator);
   const current = await repository.mutate(task.id, async (latest) => {
     const rest = { ...latest };

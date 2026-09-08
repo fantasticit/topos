@@ -20,6 +20,7 @@ import { type QueuedItem } from '@/platform/host/contracts/queued-item.js';
 
 /** 排队条要的全部东西。形状与 `ComposerQueue` 的入参一致，好让它一行接上去。 */
 export type SessionQueuePort = ComposerQueueProps & {
+  readonly editing?: QueuedItem | undefined;
   /** 返回 true 表示这次提交是在保存队列编辑，不应再创建新消息。 */
   readonly onCommitEdit: (text: string) => boolean;
 };
@@ -27,6 +28,16 @@ export type SessionQueuePort = ComposerQueueProps & {
 interface QueueEdit {
   readonly sessionId: string;
   readonly item: QueuedItem;
+}
+
+function visibleEditing(
+  editing: QueueEdit | null,
+  sessionId: string,
+  items: readonly QueuedItem[],
+) {
+  return editing?.sessionId === sessionId && items.some((item) => item.id === editing.item.id)
+    ? editing.item
+    : undefined;
 }
 
 function useLatest<T>(value: T): { current: T } {
@@ -95,6 +106,17 @@ const REFUSALS: Readonly<Record<string, string>> = {
 const PROMOTED_WITHOUT_ABORT =
   '当前这一轮尚未开始，已把这一项排到队首，它会在这一轮结束后立即执行。';
 
+function acceptQueueReceipt(receipt: QueueReceipt, onNotice: (message: string) => void): boolean {
+  if (!receipt.ok) {
+    onNotice(REFUSALS[receipt.reason ?? ''] ?? '这一项没能改动，请稍后重试。');
+    return false;
+  }
+  if (receipt.aborted === false) {
+    onNotice(PROMOTED_WITHOUT_ABORT);
+  }
+  return true;
+}
+
 export function useSessionQueue(
   service: ConversationService | undefined,
   sessionId: string | null,
@@ -122,16 +144,7 @@ export function useSessionQueue(
      * 什么"为准——宿主是唯一真相源，本地先改一遍只会在它拒绝时留下一个与事实不符
      * 的列表。但**回执必须收**：拒绝要说出口，异常要报出来。
      */
-    const accept = (receipt: QueueReceipt): boolean => {
-      if (!receipt.ok) {
-        noticeRef.current(REFUSALS[receipt.reason ?? ''] ?? '这一项没能改动，请稍后重试。');
-        return false;
-      }
-      if (receipt.aborted === false) {
-        noticeRef.current(PROMOTED_WITHOUT_ABORT);
-      }
-      return true;
-    };
+    const accept = (receipt: QueueReceipt) => acceptQueueReceipt(receipt, noticeRef.current);
     const failed = (error: unknown): void => {
       noticeRef.current(error instanceof Error ? error.message : String(error));
     };
@@ -140,6 +153,7 @@ export function useSessionQueue(
     };
     return {
       items,
+      editing: visibleEditing(editing, sessionId, items),
       onPromote: (id) => {
         settle(service.promoteQueued(sessionId, id));
       },
@@ -178,7 +192,11 @@ export function useSessionQueue(
       },
       onCommitEdit: (text) => {
         const active = editingRef.current;
-        if (active === null || active.sessionId !== sessionId) {
+        if (
+          active === null ||
+          active.sessionId !== sessionId ||
+          !items.some((item) => item.id === active.item.id)
+        ) {
           return false;
         }
         void service
@@ -200,5 +218,5 @@ export function useSessionQueue(
         settle(service.reorderQueue(sessionId, ids));
       },
     };
-  }, [service, noticeRef, queues, recallRef, sessionId, editingRef, scopeRef]);
+  }, [service, noticeRef, queues, recallRef, sessionId, editingRef, scopeRef, editing]);
 }

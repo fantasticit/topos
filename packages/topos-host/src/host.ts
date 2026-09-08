@@ -7,12 +7,9 @@ import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
 import { createHostWorkspace } from './workspace-creation.js';
 import { listHostSessions } from './session-list.js';
 import { closeExternalRuntime } from './external-agent-runtime.js';
-import {
-  configureExternalSession,
-  routeExternalInput,
-  withSessionEngine,
-} from './external-agent-session.js';
+import { configureExternalSession, withSessionEngine } from './external-agent-session.js';
 import type { ExternalSessionSelection, ProcessSupervisor } from '@topos/plugin-external-agent';
+import { routeExternalUserInput } from './external-conversation.js';
 import { externalQueueOf, refreshExternalQueue } from './external-agent-queue.js';
 import { randomUUID } from 'node:crypto';
 
@@ -65,7 +62,12 @@ import { listModelsFor, selectModelFor, transportPartsFor, upsertModelFor } from
 import type { LegacyHostModelProfile } from './model-doc.js';
 import { defaultDriver } from './run-driver.js';
 import { reserveAuditedRun } from './run-dispatch.js';
-import { cancelQueuedInput, drainAfterRun, pumpQueuedSessions } from './run-queue.js';
+import {
+  cancelQueuedInput,
+  drainAfterRun,
+  pumpQueuedSessions,
+  publicQueueItems,
+} from './run-queue.js';
 import { wireHostServices } from './host-wiring.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
@@ -333,8 +335,8 @@ export class ToposHost {
    * 那一档的说明）。
    */
   emitQueue(sessionId: string): void {
-    const items = (externalQueueOf(this, sessionId) ?? this.sessions.queueOf(sessionId)).map(
-      ({ id, text, at }) => ({ id, text, at }),
+    const items = publicQueueItems(
+      externalQueueOf(this, sessionId) ?? this.sessions.queueOf(sessionId),
     );
     this.deliverScoped(sessionId, { type: 'queue', sessionId, items });
   }
@@ -916,7 +918,7 @@ export class ToposHost {
   ): Promise<HostSession> {
     // 先解析一次：档案不存在时**在派活之前**就报错，而不是让 run 起来再炸。
     await this.adoptIfOnDisk(sessionId);
-    if (await routeExternalInput(this, sessionId, input)) {
+    if (await routeExternalUserInput(this, sessionId, input, fromQueue)) {
       return this.sessions.require(sessionId);
     }
     await this.requireModel(input.modelProfileId);

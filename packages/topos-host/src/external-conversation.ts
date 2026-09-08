@@ -1,0 +1,276 @@
+import { randomUUID } from 'node:crypto';
+import { createServerJournal, type ServerJournal } from '@topos/core/protocol';
+import {
+  inputTaskAuthorizer,
+  externalMessageEvent,
+  parseAgentAddress,
+  type ExternalTask,
+  type ProviderEvent,
+} from '@topos/plugin-external-agent';
+import type { ToposHost } from './host.js';
+import type { QueuedInput } from './types.js';
+import { enabledCapabilitiesOf } from './run-host-tools.js';
+import { externalRuntimeFor } from './external-agent-runtime.js';
+import { userTurnFrame } from './session-frames.js';
+import { drainAfterRun } from './run-queue.js';
+import { prepareConversationInput, type ConversationInput } from './external-conversation-input.js';
+import { routeExternalInput } from './external-agent-session.js';
+
+/** 固定引擎历史会话与当前对话的 @ 指令都在主模型校验之前路由。 */
+export async function routeExternalUserInput(
+  host: ToposHost,
+  sessionId: string,
+  input: QueuedInput,
+  fromQueue: boolean,
+): Promise<boolean> {
+  return (
+    (await routeExternalInput(host, sessionId, input)) ||
+    routeConversationInput(host, sessionId, input, fromQueue)
+  );
+}
+
+interface ConversationRun {
+  readonly abort: AbortController;
+  readonly tasks: Map<string, ExternalTask>;
+  readonly journals: Map<string, ServerJournal>;
+  readonly jobs: Set<Promise<void>>;
+  readonly workspaceId: string;
+  stopping?: Promise<void>;
+  stopFinished?: boolean;
+  failure?: string;
+}
+const runs = new WeakMap<ToposHost, Map<string, ConversationRun>>();
+
+function states(host: ToposHost): Map<string, ConversationRun> {
+  let value = runs.get(host);
+  if (value === undefined) {
+    value = new Map();
+    runs.set(host, value);
+  }
+  return value;
+}
+
+export async function routeConversationInput(
+  host: ToposHost,
+  sessionId: string,
+  input: QueuedInput,
+  fromQueue: boolean,
+): Promise<boolean> {
+  const address = parseAgentAddress(input.text);
+  if (address === undefined) {
+    return false;
+  }
+  if (!(await enabledCapabilitiesOf(host)).has('external-agent')) {
+    throw new Error('外部 Agent 插件已停用，请在插件中启用后重试。');
+  }
+  const prepared = await prepareConversationInput(host, sessionId, input, address);
+  const submitted = {
+    ...input,
+    externalProject: prepared.project,
+    externalInputSnapshot: prepared.snapshot,
+  };
+  const session = host.sessions.require(sessionId);
+  const existing = states(host).get(sessionId);
+  if (
+    !fromQueue &&
+    existing === undefined &&
+    (session.phase === 'running' ||
+      session.phase === 'needs-input' ||
+      host.sessions.hasBacklog(sessionId))
+  ) {
+    host.sessions.enqueue(sessionId, submitted);
+    host.emitQueue(sessionId);
+    return true;
+  }
+  const current: ConversationRun =
+    existing && !existing.abort.signal.aborted
+      ? existing
+      : {
+          abort: new AbortController(),
+          tasks: new Map(),
+          journals: new Map(),
+          jobs: new Set(),
+          workspaceId: session.workspaceId,
+        };
+  states(host).set(sessionId, current);
+  host.sessions.bindAbort(sessionId, () => {
+    stopConversation(host, sessionId, current);
+  });
+  const job = executeConversation(host, sessionId, current, submitted, prepared, existing?.stopping)
+    .catch((error: unknown) => {
+      if (!current.abort.signal.aborted && states(host).get(sessionId) === current) {
+        current.failure = String(error);
+        const journal = createServerJournal({ runId: randomUUID() });
+        host.emitFrame(
+          sessionId,
+          journal.event({
+            type: 'notice',
+            level: 'warn',
+            code: 'external-agent.submit-failed',
+            message: current.failure,
+          }),
+        );
+      }
+    })
+    .finally(() => {
+      current.jobs.delete(job);
+      settleConversation(host, sessionId, current);
+    });
+  current.jobs.add(job);
+  host.emitStatus(sessionId, 'running');
+  return true;
+}
+
+async function executeConversation(
+  host: ToposHost,
+  sessionId: string,
+  current: ConversationRun,
+  input: QueuedInput,
+  prepared: ConversationInput,
+  stopped?: Promise<void>,
+): Promise<void> {
+  await stopped;
+  if (current.abort.signal.aborted) {
+    return;
+  }
+  const runtime = externalRuntimeFor(host);
+  await runtime.ready;
+  const { owner, project, address } = prepared;
+  await owner.log.append([
+    {
+      type: 'user.message',
+      text: input.text,
+      at: input.at,
+      ...(input.inputId === undefined ? {} : { inputId: input.inputId }),
+    },
+  ]);
+  host.emitFrame(sessionId, userTurnFrame(input.text, input.at));
+  const journal = createServerJournal({ runId: randomUUID() });
+  const authorize = inputTaskAuthorizer(async (request) => {
+    if (input.preapproval !== undefined) {
+      return { outcome: 'unavailable' };
+    }
+    const id = randomUUID();
+    const response = host.requests.parkInput(sessionId, id, request);
+    host.emitFrame(sessionId, journal.request(id, request));
+    host.emitStatus(sessionId, 'needs-input');
+    return response;
+  }, current.abort.signal);
+  const task = await runtime.submitConversation(
+    {
+      ownerSessionId: sessionId,
+      workspaceId: current.workspaceId,
+      agent: address.agent,
+      project,
+      text: address.text,
+      ...(input.inputId === undefined ? {} : { inputId: input.inputId }),
+    },
+    authorize,
+    current.abort.signal,
+  );
+  rememberTask(current, task);
+  if (current.abort.signal.aborted) {
+    await runtime.manager.cancel(task.id, sessionId, current.workspaceId);
+  }
+}
+
+function stopConversation(host: ToposHost, sessionId: string, current: ConversationRun): void {
+  current.abort.abort();
+  host.requests.dropSession(sessionId);
+  current.stopping ??= (async () => {
+    const manager = externalRuntimeFor(host).manager;
+    await Promise.all(
+      [...current.tasks.values()].filter(activeTask).map(async (task) => {
+        await manager.cancel(task.id, sessionId, current.workspaceId);
+        await manager.wait(task.id, sessionId, undefined, current.workspaceId);
+      }),
+    );
+    await Promise.all([...current.jobs]);
+  })();
+  void current.stopping
+    .finally(() => {
+      current.stopFinished = true;
+      settleConversation(host, sessionId, current);
+    })
+    .catch((error: unknown) => {
+      if (states(host).get(sessionId) === current) {
+        host.emitStatus(sessionId, 'idle', String(error));
+      }
+    });
+}
+
+function activeTask(task: ExternalTask): boolean {
+  return ['running', 'queued', 'awaiting-authorization'].includes(task.status);
+}
+
+function rememberTask(state: ConversationRun, task: ExternalTask): void {
+  if ((state.tasks.get(task.id)?.revision ?? 0) <= task.revision) {
+    state.tasks.set(task.id, task);
+  }
+}
+
+function settleConversation(host: ToposHost, sessionId: string, current: ConversationRun): void {
+  if (states(host).get(sessionId) !== current) {
+    return;
+  }
+  if (current.stopping !== undefined && !current.stopFinished) {
+    return;
+  }
+  if (current.jobs.size > 0 || [...current.tasks.values()].some(activeTask)) {
+    return;
+  }
+  states(host).delete(sessionId);
+  host.emitStatus(sessionId, 'idle', current.failure, current.abort.signal.aborted);
+  drainAfterRun(host, sessionId);
+}
+
+export function emitConversationTask(
+  host: ToposHost,
+  task: ExternalTask,
+  event?: ProviderEvent,
+): void {
+  if (task.delivery !== 'conversation') {
+    return;
+  }
+  const state = states(host).get(task.ownerSessionId);
+  if (state === undefined || state.workspaceId !== task.workspaceId) {
+    return;
+  }
+  rememberTask(state, task);
+  const id = task.current?.id ?? task.id;
+  let journal = state.journals.get(id);
+  if (journal === undefined) {
+    journal = createServerJournal({ runId: id });
+    state.journals.set(id, journal);
+  }
+  if (event?.kind === 'text') {
+    host.emitFrame(
+      task.ownerSessionId,
+      journal.event(externalMessageEvent(id, task.profile.name, event.text, false)),
+    );
+  }
+  if (event?.kind === 'terminal') {
+    host.emitFrame(
+      task.ownerSessionId,
+      journal.event(externalMessageEvent(id, task.profile.name, '', true)),
+    );
+  }
+  if (event === undefined) {
+    if (task.status === 'failed' && task.error !== undefined) {
+      state.failure = task.error;
+    }
+    if (host.requests.list(task.ownerSessionId).length === 0 && activeTask(task)) {
+      host.emitStatus(task.ownerSessionId, 'running');
+    }
+    settleConversation(host, task.ownerSessionId, state);
+  }
+}
+
+export async function abortConversationSubmissions(host: ToposHost): Promise<void> {
+  const active = [...states(host).entries()];
+  for (const [sessionId, state] of active) {
+    state.abort.abort();
+    host.requests.dropSession(sessionId);
+  }
+  await Promise.all(active.flatMap(([, state]) => [...state.jobs]));
+}

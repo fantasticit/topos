@@ -1,0 +1,14 @@
+{
+  "errors": [],
+  "evidence": [
+    {
+      "scheme": "light",
+      "receiver": "claude"
+    },
+    {
+      "scheme": "dark",
+      "receiver": "claude"
+    }
+  ],
+  "narrowOverflow": false
+}

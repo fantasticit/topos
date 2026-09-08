@@ -17,6 +17,7 @@
  *     整个客户端起不来，代价至多是这一个会话显示为空。
  */
 import { openSessionLog, replayEvents } from '@topos/core';
+import { projectConversationReplay } from '@topos/plugin-external-agent';
 import type { WorkspaceContext } from '@topos/core';
 import { createServerJournal } from '@topos/core/protocol';
 
@@ -62,6 +63,8 @@ export async function replayHistoryInto(options: HistoryReplayOptions): Promise<
     return;
   }
   const journal = createServerJournal({ runId: replayRunIdOf(sessionId) });
-  const frames = replayEvents(records).map((event) => journal.event(event));
+  const frames = replayEvents(records, { projectExtension: projectConversationReplay }).map(
+    (event) => journal.event(event),
+  );
   emit({ type: 'frames', sessionId, frames, replay: true });
 }

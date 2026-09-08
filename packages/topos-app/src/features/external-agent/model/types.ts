@@ -21,6 +21,9 @@ export interface Availability {
   readonly guide?: string;
 }
 export interface ExternalTaskView {
+  readonly delivery?: 'conversation';
+  readonly lastSubmittedAt?: number;
+  readonly createdAt?: number;
   readonly id: string;
   readonly sessionId: string;
   readonly ownerSessionId: string;

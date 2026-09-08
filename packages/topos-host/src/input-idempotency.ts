@@ -5,6 +5,7 @@ import { externalScopeFor } from './external-agent-scope.js';
 import { snapshotInput } from './thinking-snapshot.js';
 import type { ToposHost } from './host.js';
 import type { QueuedInput, HostSession } from './types.js';
+import { parseAgentAddress } from '@topos/plugin-external-agent';
 import { readSessionLog } from './session-logs.js';
 import { randomUUID } from 'node:crypto';
 import { readExternalBinding } from '@topos/plugin-external-agent';
@@ -67,10 +68,12 @@ export async function submitUserInput(
   input: Omit<QueuedInput, 'id' | 'at'>,
   dispatch: (input: QueuedInput) => Promise<HostSession>,
   thinkingValue?: string,
+  externalProject?: string,
 ): Promise<HostSession> {
   const submit = async () => {
     if (
-      await readExternalBinding(host.process.docs, sessionId, externalScopeFor(host, sessionId))
+      parseAgentAddress(input.text) !== undefined ||
+      (await readExternalBinding(host.process.docs, sessionId, externalScopeFor(host, sessionId)))
     ) {
       return dispatch({ ...input, id: input.inputId ?? randomUUID(), at: Date.now() });
     }
@@ -111,6 +114,7 @@ export async function submitHostInput(
     preapproval,
     inputId,
     thinkingValue,
+    externalProject,
   ]: SubmitInputArgs,
   dispatch: (sessionId: string, input: QueuedInput) => Promise<HostSession>,
 ): Promise<HostSession> {
@@ -121,6 +125,7 @@ export async function submitHostInput(
       text,
       preapproval,
       inputId,
+      externalProject,
       ...(await assistantSubmitOptions(host, sessionId, sandboxMode, modelProfileId)),
     },
     (input) => dispatch(sessionId, input),

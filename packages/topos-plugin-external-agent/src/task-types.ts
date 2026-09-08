@@ -19,6 +19,8 @@ export interface TaskInstruction {
   readonly at: number;
 }
 export interface ExternalTask {
+  readonly lastSubmittedAt?: number;
+  readonly delivery?: 'conversation';
   readonly userId: string;
   readonly id: string;
   readonly ownerSessionId: string;
@@ -76,6 +78,7 @@ export interface ExternalManagerOptions {
   readonly ownerAlive: (pid: number) => boolean;
   readonly work: (task: ExternalTask) => Promise<WorkStore>;
   readonly notify: (task: ExternalTask, event?: ProviderEvent) => void;
+  readonly resultReady?: (task: ExternalTask) => Promise<void>;
   readonly audit: (
     task: ExternalTask,
     action: string,
@@ -83,6 +86,7 @@ export interface ExternalManagerOptions {
   ) => Promise<void>;
 }
 export interface DispatchExternalTask {
+  readonly delivery?: 'conversation';
   readonly inputId?: string;
   readonly ownerSessionId: string;
   readonly sessionId: string;

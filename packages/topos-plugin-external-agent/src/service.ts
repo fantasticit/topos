@@ -15,6 +15,7 @@ import { createExternalManager } from './task-manager.js';
 import { createTaskJournal } from './task-journal.js';
 import { bindExternalSession } from './session-binding.js';
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
+import { deliverExternalInbox } from './delivery.js';
 
 export interface ExternalServiceOptions extends Omit<
   ExternalManagerOptions,
@@ -35,6 +36,7 @@ export function createExternalService(options: ExternalServiceOptions) {
   const manager = createExternalManager({
     ...options,
     docs: options.context.docs,
+    resultReady: (task) => deliverConversationResult(options, manager, task),
     journal: createTaskJournal(events, options.context.blobs, async (task, event, original) => {
       const session = await options.openSession(task.workspaceId, task.sessionId);
       await bindExternalSession(options.context.docs, {
@@ -120,4 +122,16 @@ export function createExternalService(options: ExternalServiceOptions) {
       stores.set(sessionCacheKey(workspaceId, sessionId), store);
     },
   };
+}
+
+async function deliverConversationResult(
+  options: ExternalServiceOptions,
+  manager: ReturnType<typeof createExternalManager>,
+  task: ExternalTask,
+): Promise<void> {
+  if (task.delivery === 'conversation') {
+    const owner = await options.openSession(task.workspaceId, task.ownerSessionId);
+    await deliverExternalInbox(manager, owner.log, task.workspaceId);
+  }
+  await options.resultReady?.(task);
 }

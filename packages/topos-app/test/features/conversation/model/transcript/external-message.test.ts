@@ -1,0 +1,53 @@
+import { expect, it } from 'vitest';
+import { createServerJournal, unknownAgentEvent } from '@topos/core/protocol';
+import {
+  applyFrame,
+  emptyTranscript,
+  groupTurns,
+} from '@/features/conversation/model/transcript/transcript-model.js';
+
+it('外部回复按实际执行者流式合并和分组，不从正文猜测说话者', () => {
+  let state = emptyTranscript();
+  for (const [agent, id] of [
+    ['Codex', 'one'],
+    ['Claude Code', 'two'],
+  ]) {
+    const journal = createServerJournal({ runId: id! });
+    for (const [text, done] of [
+      ['A', false],
+      ['B', false],
+      ['', true],
+    ] as const) {
+      state = applyFrame(
+        state,
+        journal.event(
+          unknownAgentEvent('topos.external-agent.message', {
+            type: 'topos.external-agent.message',
+            agent,
+            messageId: id,
+            text,
+            done,
+          }),
+        ),
+      );
+    }
+  }
+  expect(state.rows).toHaveLength(2);
+  expect(state.rows.every((row) => row.kind === 'text')).toBe(true);
+  expect(state.rows.map((row) => [row.speaker, row.text, row.frozen])).toEqual([
+    ['Codex', 'AB', true],
+    ['Claude Code', 'AB', true],
+  ]);
+  expect(groupTurns(state.rows)).toHaveLength(2);
+  const native = createServerJournal({ runId: 'native' });
+  state = applyFrame(
+    state,
+    native.event({
+      type: 'message.delta',
+      channel: 'answer',
+      text: '**Codex**',
+      messageId: 'native',
+    }),
+  );
+  expect(state.rows.at(-1)?.speaker).toBeUndefined();
+});

@@ -1,75 +1,576 @@
 <!doctype html>
 <html lang="zh-CN">
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>外部 Agent：对话框 @ 交互设计 v4</title>
-<style>
-  :root { color-scheme: light; --bg:#f2f2f2; --panel:#fff; --text:#1f1f1f; --muted:#707070; --line:#e7e7e7; --soft:#f5f5f5; --accent:#1f1f1f; --on:#fff; --info:#2464a1; --success:#21784c; }
-  [data-theme=dark] { color-scheme:dark; --bg:#141414; --panel:#1d1d1d; --text:#ededed; --muted:#aaa; --line:#363636; --soft:#292929; --accent:#ededed; --on:#181818; --info:#8fbaee; --success:#83caa7; }
-  * { box-sizing:border-box; } body { margin:0; color:var(--text); background:var(--bg); font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif; }
-  button,input { font:inherit; color:inherit; } button { cursor:pointer; border:1px solid var(--line); background:var(--panel); padding:7px 13px; border-radius:8px; }
-  button:focus-visible { outline:2px solid var(--info); outline-offset:3px; } .primary { background:var(--accent); color:var(--on); border-color:var(--accent); } .shell { display:grid; grid-template-columns:206px 1fr; min-height:830px; }
-  .sidebar { background:var(--panel); padding:24px 16px; border-right:1px solid var(--line); } .brand { font-size:21px; font-weight:650; padding:0 12px 30px; } .nav { padding:8px 12px; border-radius:8px; margin-bottom:5px; } .nav.active { background:var(--soft); } .side-label { color:var(--muted); font-size:12px; margin:32px 12px 10px; }
-  .workspace { min-width:0; display:flex; flex-direction:column; } header { display:flex; justify-content:space-between; align-items:center; padding:17px 30px; border-bottom:1px solid var(--line); background:var(--panel); } .muted { color:var(--muted); } .caption { font-size:12px; } .thread { flex:1; width:min(760px,calc(100% - 64px)); margin:0 auto; padding:30px 0 26px; }
-  .message { margin-bottom:24px; } .who { display:flex; align-items:center; gap:9px; font-size:13px; font-weight:600; margin-bottom:8px; } .avatar { width:27px; height:27px; border-radius:7px; background:var(--soft); display:grid; place-items:center; border:1px solid var(--line); } .avatar svg { width:16px; height:16px; }
-  .bubble { padding:14px 18px; border-radius:12px; background:var(--panel); border:1px solid var(--line); } .human { margin-left:110px; } p { margin:0 0 12px; } p:last-child { margin-bottom:0; } .tag { display:inline-flex; gap:6px; align-items:center; color:var(--info); background:var(--soft); border:1px solid var(--line); border-radius:6px; padding:1px 7px; font-weight:500; }
-  .composer-wrap { position:relative; width:min(760px,calc(100% - 64px)); margin:0 auto 22px; } .composer { border:1px solid var(--line); background:var(--panel); border-radius:14px; padding:16px 18px 12px; } .input { min-height:86px; font-size:16px; line-height:1.8; } .caret { display:inline-block; height:19px; border-left:2px solid var(--text); vertical-align:middle; margin-left:2px; } .toolbar,.row { display:flex; align-items:center; justify-content:space-between; gap:12px; } .tools { display:flex; align-items:center; gap:12px; color:var(--muted); font-size:13px; } .send { min-width:38px; height:36px; display:grid; place-items:center; padding:7px; } svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; width:18px; height:18px; }
-  .directory { font-size:12px; color:var(--muted); padding:10px 3px 0; overflow-wrap:anywhere; } .directory button { padding:0 3px; border:0; background:transparent; font-size:12px; } .status { color:var(--info); font-size:12px; } .success { color:var(--success); } .menu { position:absolute; bottom:100%; left:0; width:310px; margin-bottom:10px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:8px; }
-  .menu-label { color:var(--muted); font-size:12px; padding:6px 10px; } .option { display:flex; align-items:center; gap:10px; padding:9px 10px; border:0; width:100%; text-align:left; border-radius:8px; } .option.selected { background:var(--soft); } .option .meta { flex:1; } .option small { display:block; font-size:12px; color:var(--muted); font-weight:400; } .keys { font-size:11px; color:var(--muted); border-top:1px solid var(--line); padding:8px 10px 1px; margin-top:6px; }
-  .approval { padding:18px; border:1px solid var(--line); border-radius:12px; background:var(--panel); } dl { display:grid; grid-template-columns:100px 1fr; gap:6px 14px; margin:14px 0; font-size:13px; } dt { color:var(--muted); } dd { margin:0; overflow-wrap:anywhere; } .permission { border-top:1px solid var(--line); padding-top:12px; color:var(--muted); font-size:12px; } .approval .row { justify-content:flex-end; margin-top:16px; } .approval .reject { outline:2px solid var(--info); outline-offset:2px; }
-  .result-actions { display:flex; gap:8px; margin-top:13px; flex-wrap:wrap; } .result-actions button { font-size:12px; padding:5px 10px; } .queued { padding:10px 14px; background:var(--panel); border:1px solid var(--line); border-radius:10px; font-size:13px; margin-bottom:9px; } .note { border-top:1px solid var(--line); font-size:12px; padding:10px 22px; color:var(--muted); background:var(--panel); }
-  .scene { display:none; } [data-scene=menu] .menu-scene,[data-scene=selected] .selected-scene,[data-scene=authorization] .authorization-scene,[data-scene=reply] .reply-scene,[data-scene=switch] .switch-scene { display:block; }
-  @media(max-width:700px) { .shell { grid-template-columns:1fr; min-height:850px; } .sidebar { display:none; } header { padding:15px 18px; } .thread,.composer-wrap { width:calc(100% - 32px); } .thread { padding-top:22px; } .human { margin-left:25px; } .menu { width:min(310px,100%); } .tools { gap:8px; } .caption.hide-narrow { display:none; } .approval { padding:14px; } dl { grid-template-columns:76px 1fr; gap:8px; } }
-</style>
-<body>
-<svg style="display:none"><symbol id="terminal" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6M13 18h6"/></symbol><symbol id="send" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol><symbol id="paperclip" viewBox="0 0 24 24"><path d="m9 17 8-8a3 3 0 0 0-4-4L5 13a5 5 0 0 0 7 7l8-8M8 15l8-8"/></symbol></svg>
-<div class="shell">
-  <aside class="sidebar"><div class="brand">象外</div><div class="nav active">工作区</div><div class="nav">资料库</div><div class="nav">插件</div><div class="nav">定时任务</div><div class="side-label">项目研发</div><div class="nav active">检查参数校验</div><div class="nav muted">完善测试覆盖</div></aside>
-  <main class="workspace">
-    <header><div>检查参数校验 <span class="muted caption">／ 项目研发</span></div><span class="muted caption">当前对话</span></header>
-    <div class="thread">
-      <div class="message human"><div class="bubble">检查当前项目的参数校验，补充遗漏的测试。</div></div>
-      <div class="message"><div class="who"><span class="avatar"><svg><use href="#terminal"/></svg></span>Topos</div><p>可以从输入入口和边界条件开始检查。你也可以在下方输入框中指定外部 Agent 执行。</p></div>
-      <div class="scene selected-scene"><p class="muted caption">在输入框内选中执行者，继续输入任务并发送。</p></div>
-      <div class="scene authorization-scene">
-        <div class="message human"><div class="bubble"><span class="tag">@Codex</span> 检查参数校验并补充测试。</div></div>
-        <div class="who"><span class="avatar"><svg><use href="#terminal"/></svg></span>Codex <span class="status">等待你的授权</span></div>
-        <div class="approval"><strong>允许 Codex 执行本次任务？</strong><dl><dt>任务</dt><dd>检查参数校验并补充测试。</dd><dt>项目目录</dt><dd>D:/Projects/sample</dd><dt>执行目录</dt><dd>D:/AgentWorktrees/sample/task-42</dd><dt>Git 基线</dt><dd>main · b837153f</dd></dl><p class="caption muted">从当前 HEAD 创建独立工作树，不复制原目录未提交的修改。</p><p class="permission">本任务完全访问。外部 CLI 使用内置工具执行操作，Topos 不逐项审批内部调用；工作目录与工作树不构成强制沙箱。授权仅在本次宿主运行期间对该任务有效。</p><div class="row"><button class="reject">暂不执行</button><button class="primary">授权并执行</button></div></div>
-      </div>
-      <div class="scene reply-scene">
-        <div class="message human"><div class="bubble"><span class="tag">@Codex</span> 检查参数校验并补充测试。</div></div>
-        <div class="message"><div class="who"><span class="avatar"><svg><use href="#terminal"/></svg></span>Codex <span class="success caption">本轮已完成</span></div><p>已补充空参数和边界值检查，对应测试通过。</p><p>修改保存在任务工作树中，你可以继续追加指令，或审阅后合入。</p><div class="result-actions"><button>查看差异</button><button>执行详情</button></div></div>
-      </div>
-      <div class="scene switch-scene">
-        <div class="message"><div class="who"><span class="avatar"><svg><use href="#terminal"/></svg></span>Codex <span class="success caption">本轮已完成</span></div><p>参数校验和测试已更新，修改保存在独立工作树。</p><div class="result-actions"><button>查看差异</button><button>执行详情</button></div></div>
-      </div>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>外部 Agent：对话框 @ 交互设计 v4</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f2f2f2;
+      --panel: #fff;
+      --text: #1f1f1f;
+      --muted: #707070;
+      --line: #e7e7e7;
+      --soft: #f5f5f5;
+      --accent: #1f1f1f;
+      --on: #fff;
+      --info: #2464a1;
+      --success: #21784c;
+    }
+    [data-theme='dark'] {
+      color-scheme: dark;
+      --bg: #141414;
+      --panel: #1d1d1d;
+      --text: #ededed;
+      --muted: #aaa;
+      --line: #363636;
+      --soft: #292929;
+      --accent: #ededed;
+      --on: #181818;
+      --info: #8fbaee;
+      --success: #83caa7;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: var(--text);
+      background: var(--bg);
+      font:
+        15px/1.65 'Segoe UI',
+        'Microsoft YaHei',
+        sans-serif;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      padding: 7px 13px;
+      border-radius: 8px;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--info);
+      outline-offset: 3px;
+    }
+    .primary {
+      background: var(--accent);
+      color: var(--on);
+      border-color: var(--accent);
+    }
+    .shell {
+      display: grid;
+      grid-template-columns: 206px 1fr;
+      min-height: 830px;
+    }
+    .sidebar {
+      background: var(--panel);
+      padding: 24px 16px;
+      border-right: 1px solid var(--line);
+    }
+    .brand {
+      font-size: 21px;
+      font-weight: 650;
+      padding: 0 12px 30px;
+    }
+    .nav {
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-bottom: 5px;
+    }
+    .nav.active {
+      background: var(--soft);
+    }
+    .side-label {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 32px 12px 10px;
+    }
+    .workspace {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 17px 30px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel);
+    }
+    .muted {
+      color: var(--muted);
+    }
+    .caption {
+      font-size: 12px;
+    }
+    .thread {
+      flex: 1;
+      width: min(760px, calc(100% - 64px));
+      margin: 0 auto;
+      padding: 30px 0 26px;
+    }
+    .message {
+      margin-bottom: 24px;
+    }
+    .who {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .avatar {
+      width: 27px;
+      height: 27px;
+      border-radius: 7px;
+      background: var(--soft);
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+    }
+    .avatar svg {
+      width: 16px;
+      height: 16px;
+    }
+    .bubble {
+      padding: 14px 18px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+    }
+    .human {
+      margin-left: 110px;
+    }
+    p {
+      margin: 0 0 12px;
+    }
+    p:last-child {
+      margin-bottom: 0;
+    }
+    .tag {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+      color: var(--info);
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 1px 7px;
+      font-weight: 500;
+    }
+    .composer-wrap {
+      position: relative;
+      width: min(760px, calc(100% - 64px));
+      margin: 0 auto 22px;
+    }
+    .composer {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 14px;
+      padding: 16px 18px 12px;
+    }
+    .input {
+      min-height: 86px;
+      font-size: 16px;
+      line-height: 1.8;
+    }
+    .caret {
+      display: inline-block;
+      height: 19px;
+      border-left: 2px solid var(--text);
+      vertical-align: middle;
+      margin-left: 2px;
+    }
+    .toolbar,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .send {
+      min-width: 38px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      padding: 7px;
+    }
+    svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      width: 18px;
+      height: 18px;
+    }
+    .directory {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 10px 3px 0;
+      overflow-wrap: anywhere;
+    }
+    .directory button {
+      padding: 0 3px;
+      border: 0;
+      background: transparent;
+      font-size: 12px;
+    }
+    .status {
+      color: var(--info);
+      font-size: 12px;
+    }
+    .success {
+      color: var(--success);
+    }
+    .menu {
+      position: absolute;
+      bottom: 100%;
+      left: 0;
+      width: 310px;
+      margin-bottom: 10px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 8px;
+    }
+    .menu-label {
+      color: var(--muted);
+      font-size: 12px;
+      padding: 6px 10px;
+    }
+    .option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border: 0;
+      width: 100%;
+      text-align: left;
+      border-radius: 8px;
+    }
+    .option.selected {
+      background: var(--soft);
+    }
+    .option .meta {
+      flex: 1;
+    }
+    .option small {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .keys {
+      font-size: 11px;
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+      padding: 8px 10px 1px;
+      margin-top: 6px;
+    }
+    .approval {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+    }
+    dl {
+      display: grid;
+      grid-template-columns: 100px 1fr;
+      gap: 6px 14px;
+      margin: 14px 0;
+      font-size: 13px;
+    }
+    dt {
+      color: var(--muted);
+    }
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .permission {
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .approval .row {
+      justify-content: flex-end;
+      margin-top: 16px;
+    }
+    .approval .reject {
+      outline: 2px solid var(--info);
+      outline-offset: 2px;
+    }
+    .result-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 13px;
+      flex-wrap: wrap;
+    }
+    .result-actions button {
+      font-size: 12px;
+      padding: 5px 10px;
+    }
+    .queued {
+      padding: 10px 14px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 9px;
+    }
+    .note {
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      padding: 10px 22px;
+      color: var(--muted);
+      background: var(--panel);
+    }
+    .scene {
+      display: none;
+    }
+    [data-scene='menu'] .menu-scene,
+    [data-scene='selected'] .selected-scene,
+    [data-scene='authorization'] .authorization-scene,
+    [data-scene='reply'] .reply-scene,
+    [data-scene='switch'] .switch-scene {
+      display: block;
+    }
+    @media (max-width: 700px) {
+      .shell {
+        grid-template-columns: 1fr;
+        min-height: 850px;
+      }
+      .sidebar {
+        display: none;
+      }
+      header {
+        padding: 15px 18px;
+      }
+      .thread,
+      .composer-wrap {
+        width: calc(100% - 32px);
+      }
+      .thread {
+        padding-top: 22px;
+      }
+      .human {
+        margin-left: 25px;
+      }
+      .menu {
+        width: min(310px, 100%);
+      }
+      .tools {
+        gap: 8px;
+      }
+      .caption.hide-narrow {
+        display: none;
+      }
+      .approval {
+        padding: 14px;
+      }
+      dl {
+        grid-template-columns: 76px 1fr;
+        gap: 8px;
+      }
+    }
+  </style>
+  <body>
+    <svg style="display: none">
+      <symbol id="terminal" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6M13 18h6" /></symbol>
+      <symbol id="send" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6" /></symbol>
+      <symbol id="paperclip" viewBox="0 0 24 24">
+        <path d="m9 17 8-8a3 3 0 0 0-4-4L5 13a5 5 0 0 0 7 7l8-8M8 15l8-8" />
+      </symbol>
+    </svg>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand">象外</div>
+        <div class="nav active">工作区</div>
+        <div class="nav">资料库</div>
+        <div class="nav">插件</div>
+        <div class="nav">定时任务</div>
+        <div class="side-label">项目研发</div>
+        <div class="nav active">检查参数校验</div>
+        <div class="nav muted">完善测试覆盖</div>
+      </aside>
+      <main class="workspace">
+        <header>
+          <div>检查参数校验 <span class="muted caption">／ 项目研发</span></div>
+          <span class="muted caption">当前对话</span>
+        </header>
+        <div class="thread">
+          <div class="message human">
+            <div class="bubble">检查当前项目的参数校验，补充遗漏的测试。</div>
+          </div>
+          <div class="message">
+            <div class="who">
+              <span class="avatar"
+                ><svg><use href="#terminal" /></svg></span
+              >Topos
+            </div>
+            <p>可以从输入入口和边界条件开始检查。你也可以在下方输入框中指定外部 Agent 执行。</p>
+          </div>
+          <div class="scene selected-scene">
+            <p class="muted caption">在输入框内选中执行者，继续输入任务并发送。</p>
+          </div>
+          <div class="scene authorization-scene">
+            <div class="message human">
+              <div class="bubble"><span class="tag">@Codex</span> 检查参数校验并补充测试。</div>
+            </div>
+            <div class="who">
+              <span class="avatar"
+                ><svg><use href="#terminal" /></svg></span
+              >Codex <span class="status">等待你的授权</span>
+            </div>
+            <div class="approval">
+              <strong>允许 Codex 执行本次任务？</strong>
+              <dl>
+                <dt>任务</dt>
+                <dd>检查参数校验并补充测试。</dd>
+                <dt>项目目录</dt>
+                <dd>D:/Projects/sample</dd>
+                <dt>执行目录</dt>
+                <dd>D:/AgentWorktrees/sample/task-42</dd>
+                <dt>Git 基线</dt>
+                <dd>main · b837153f</dd>
+              </dl>
+              <p class="caption muted">从当前 HEAD 创建独立工作树，不复制原目录未提交的修改。</p>
+              <p class="permission">
+                本任务完全访问。外部 CLI 使用内置工具执行操作，Topos
+                不逐项审批内部调用；工作目录与工作树不构成强制沙箱。授权仅在本次宿主运行期间对该任务有效。
+              </p>
+              <div class="row">
+                <button class="reject">暂不执行</button><button class="primary">授权并执行</button>
+              </div>
+            </div>
+          </div>
+          <div class="scene reply-scene">
+            <div class="message human">
+              <div class="bubble"><span class="tag">@Codex</span> 检查参数校验并补充测试。</div>
+            </div>
+            <div class="message">
+              <div class="who">
+                <span class="avatar"
+                  ><svg><use href="#terminal" /></svg></span
+                >Codex <span class="success caption">本轮已完成</span>
+              </div>
+              <p>已补充空参数和边界值检查，对应测试通过。</p>
+              <p>修改保存在任务工作树中，你可以继续追加指令，或审阅后合入。</p>
+              <div class="result-actions"><button>查看差异</button><button>执行详情</button></div>
+            </div>
+          </div>
+          <div class="scene switch-scene">
+            <div class="message">
+              <div class="who">
+                <span class="avatar"
+                  ><svg><use href="#terminal" /></svg></span
+                >Codex <span class="success caption">本轮已完成</span>
+              </div>
+              <p>参数校验和测试已更新，修改保存在独立工作树。</p>
+              <div class="result-actions"><button>查看差异</button><button>执行详情</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="composer-wrap">
+          <div class="scene menu-scene">
+            <div class="menu">
+              <div class="menu-label">执行者</div>
+              <button class="option selected">
+                <span class="avatar"
+                  ><svg><use href="#terminal" /></svg></span
+                ><span class="meta">Codex<small>本机 CLI · 独立工作树</small></span
+                ><span class="status">外部</span></button
+              ><button class="option">
+                <span class="avatar"
+                  ><svg><use href="#terminal" /></svg></span
+                ><span class="meta">Claude Code<small>本机 CLI · 独立工作树</small></span
+                ><span class="status">外部</span></button
+              ><button class="option">
+                <span class="avatar"
+                  ><svg><use href="#terminal" /></svg></span
+                ><span class="meta">Topos<small>使用当前会话主模型</small></span>
+              </button>
+              <div class="menu-label">工作区文件</div>
+              <button class="option">
+                <span class="meta">README.md<small>uploads/README.md</small></span>
+              </button>
+              <div class="keys">↑ ↓ 选择　Enter / Tab 确认　Esc 关闭</div>
+            </div>
+          </div>
+          <div class="composer">
+            <div class="input" id="draft"></div>
+            <div class="toolbar">
+              <div class="tools">
+                <svg><use href="#paperclip" /></svg><span id="recipient">发送给 Topos</span
+                ><span class="caption hide-narrow">@ 切换执行者</span>
+              </div>
+              <button class="primary send" aria-label="发送">
+                <svg><use href="#send" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="directory" id="directory">
+            执行目录：当前工作区　<button>更改目录</button>
+          </div>
+        </div>
+      </main>
     </div>
-    <div class="composer-wrap">
-      <div class="scene menu-scene"><div class="menu"><div class="menu-label">执行者</div><button class="option selected"><span class="avatar"><svg><use href="#terminal"/></svg></span><span class="meta">Codex<small>本机 CLI · 独立工作树</small></span><span class="status">外部</span></button><button class="option"><span class="avatar"><svg><use href="#terminal"/></svg></span><span class="meta">Claude Code<small>本机 CLI · 独立工作树</small></span><span class="status">外部</span></button><button class="option"><span class="avatar"><svg><use href="#terminal"/></svg></span><span class="meta">Topos<small>使用当前会话主模型</small></span></button><div class="menu-label">工作区文件</div><button class="option"><span class="meta">README.md<small>uploads/README.md</small></span></button><div class="keys">↑ ↓ 选择　Enter / Tab 确认　Esc 关闭</div></div></div>
-      <div class="composer">
-        <div class="input" id="draft"></div>
-        <div class="toolbar"><div class="tools"><svg><use href="#paperclip"/></svg><span id="recipient">发送给 Topos</span><span class="caption hide-narrow">@ 切换执行者</span></div><button class="primary send" aria-label="发送"><svg><use href="#send"/></svg></button></div>
-      </div>
-      <div class="directory" id="directory">执行目录：当前工作区　<button>更改目录</button></div>
-    </div>
-  </main>
-</div>
-<footer class="note">UX 设计 v4 · 2026-09-08 · 同一对话，每条消息一个执行者；示例任务与路径用于设计说明。</footer>
-<script>
-  const params = new URLSearchParams(location.search);
-  const scene = params.get('scene') || 'menu';
-  document.body.dataset.scene = scene;
-  document.documentElement.dataset.theme = params.get('theme') || 'light';
-  const content = {
-    menu: '@<span class="caret"></span>',
-    selected: '<span class="tag">@Codex</span> 检查参数校验并补充测试。<span class="caret"></span>',
-    authorization: '<span class="muted">等待本次任务授权…</span>',
-    reply: '<span class="tag">@Codex</span> 再检查异常输入的处理。<span class="caret"></span>',
-    switch: '<span class="tag">@Claude Code</span> 独立检查当前项目的错误处理。<span class="caret"></span>',
-  };
-  document.querySelector('#draft').innerHTML = content[scene];
-  document.querySelector('#recipient').textContent = scene === 'menu' ? '发送给 Topos' : scene === 'switch' ? '发送给 Claude Code' : '发送给 Codex';
-  if (scene !== 'menu') document.querySelector('#directory').innerHTML = '执行目录：D:/Projects/sample　<button>更改目录</button>';
-</script>
-</body>
+    <footer class="note">
+      UX 设计 v4 · 2026-09-08 · 同一对话，每条消息一个执行者；示例任务与路径用于设计说明。
+    </footer>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const scene = params.get('scene') || 'menu';
+      document.body.dataset.scene = scene;
+      document.documentElement.dataset.theme = params.get('theme') || 'light';
+      const content = {
+        menu: '@<span class="caret"></span>',
+        selected:
+          '<span class="tag">@Codex</span> 检查参数校验并补充测试。<span class="caret"></span>',
+        authorization: '<span class="muted">等待本次任务授权…</span>',
+        reply: '<span class="tag">@Codex</span> 再检查异常输入的处理。<span class="caret"></span>',
+        switch:
+          '<span class="tag">@Claude Code</span> 独立检查当前项目的错误处理。<span class="caret"></span>',
+        queue:
+          '<span class="tag">@Codex</span> 更新这条排队指令的任务正文。<span class="caret"></span>',
+      };
+      document.querySelector('#draft').innerHTML = content[scene];
+      document.querySelector('#recipient').textContent =
+        scene === 'menu'
+          ? '发送给 Topos'
+          : scene === 'switch'
+            ? '发送给 Claude Code'
+            : '发送给 Codex';
+      if (scene !== 'menu')
+        document.querySelector('#directory').innerHTML =
+          '执行目录：D:/Projects/sample　<button>更改目录</button>';
+      if (scene === 'queue')
+        document.querySelector('#directory').textContent =
+          '正在修改排队指令 · 执行目录：D:/Projects/sample（保持排队时的目录）';
+      const menuStatus = params.get('status');
+      if (menuStatus === 'loading')
+        document.querySelector('.menu').innerHTML =
+          '<div class="menu-label" role="status">正在读取执行者列表…</div><div class="option">Topos</div>';
+      if (menuStatus === 'error')
+        document.querySelector('.menu').innerHTML =
+          '<div class="menu-label" role="alert">无法读取外部 Agent 配置。请重试或打开插件配置。</div><div class="row"><button>重试</button><button>打开插件配置</button></div>';
+    </script>
+  </body>
 </html>

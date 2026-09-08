@@ -100,6 +100,9 @@ function noticesOf(hint: WorkspaceFilesHint | undefined): readonly Notice[] {
 
 export function FilePicker(props: {
   agents?: readonly TeamAgentChoice[];
+  compact?: boolean;
+  leading?: import('react').ReactNode;
+  hideEmpty?: boolean;
   files: readonly ComposerFile[];
   active: number;
   canUpload: boolean;
@@ -116,7 +119,7 @@ export function FilePicker(props: {
   const { ref: panelRef, maxHeight } = useCeilingAwareHeight<HTMLDivElement>();
   useEffect(() => {
     const panel = panelRef.current;
-    const row = panel?.querySelector('[data-picker-active="true"]');
+    const row = panel?.querySelector('[data-picker-active="true"], [aria-selected="true"]');
     if (panel !== null && row instanceof HTMLElement) {
       revealInView(panel, row);
     }
@@ -128,16 +131,18 @@ export function FilePicker(props: {
    */
   const unsettled = notices.includes('loading') || notices.includes('failed');
   const agentCount = props.agents?.length ?? 0;
-  const blank = props.files.length === 0 && agentCount === 0 && !unsettled;
+  const blank = props.files.length === 0 && agentCount === 0 && !unsettled && props.hideEmpty !== true;
 
   return (
     <div
       ref={panelRef}
       className={styles.panel}
       data-at-menu="true"
+      data-compact={props.compact === true ? 'true' : undefined}
       role="listbox"
       {...(maxHeight === undefined ? {} : { style: { maxHeight } })}
     >
+      {props.leading}
       {notices.map((notice) => (
         <div key={notice} className={styles.notice} data-file-notice={notice}>
           {NOTICE_TEXT[notice]}

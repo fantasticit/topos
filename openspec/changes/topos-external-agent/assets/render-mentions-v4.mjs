@@ -14,9 +14,13 @@ const browser = await chromium.launch({ channel: 'msedge', headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 875 } });
   const url = pathToFileURL(path.join(assets, 'ux-mentions-v4.html')).href;
-  for (const scene of ['menu', 'selected', 'authorization', 'reply', 'switch']) {
+  for (const scene of ['menu', 'selected', 'authorization', 'reply', 'switch', 'queue']) {
     await page.goto(`${url}?scene=${scene}`);
     await page.screenshot({ path: path.join(assets, `m-${scene}-v4.png`), fullPage: true });
+  }
+  for (const status of ['loading', 'error']) {
+    await page.goto(`${url}?scene=menu&status=${status}`);
+    await page.screenshot({ path: path.join(assets, `m-menu-${status}-v4.png`), fullPage: true });
   }
   await page.goto(`${url}?scene=menu&theme=dark`);
   await page.screenshot({ path: path.join(assets, 'm-menu-dark-v4.png'), fullPage: true });

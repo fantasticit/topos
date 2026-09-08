@@ -9,10 +9,12 @@ import {
   createCodexAdapter,
   createClaudeAdapter,
   createDirectSubmitter,
+  createConversationSubmitter,
   checkExternalProfile,
   readExternalConfig,
   type ExternalTask,
   type ProviderEvent,
+  type ConversationCommand,
 } from '@topos/plugin-external-agent';
 import {
   createNodeProcessSupervisor,
@@ -20,6 +22,7 @@ import {
 } from '@topos/plugin-external-agent/node';
 import type { ToposHost } from './host.js';
 import { setExternalQueue } from './external-agent-queue.js';
+import { emitConversationTask, abortConversationSubmissions } from './external-conversation.js';
 
 const runtimes = new WeakMap<ToposHost, ReturnType<typeof createRuntime>>();
 export function externalRuntimeFor(host: ToposHost) {
@@ -69,7 +72,7 @@ function createRuntime(host: ToposHost) {
       const target = journal;
       return (event) => host.emitFrame(task.ownerSessionId, target.event(event));
     },
-    notify: (task, event) => emitTask(host, taskJournals, task, event),
+    notify: (task, event) => emitExternalTask(host, taskJournals, task, event),
     async audit(task, action, outcome) {
       await host.security.noteGovernance({
         type: action.endsWith('authorization.requested')
@@ -96,6 +99,9 @@ function createRuntime(host: ToposHost) {
     openSession,
     ready,
     submit: createDirectSubmitter(service.manager, profiles),
+    submitConversation: createConversationSubmitter(service.manager, profiles, (request) =>
+      createConversationChild(host, request),
+    ),
     async list() {
       const config = await readExternalConfig(host.process.docs);
       return Promise.all(
@@ -117,6 +123,7 @@ function createRuntime(host: ToposHost) {
     close(): Promise<void> {
       closing ??= (async () => {
         await ready;
+        await abortConversationSubmissions(host);
         try {
           await service.manager.dispose();
         } finally {
@@ -129,6 +136,27 @@ function createRuntime(host: ToposHost) {
       return closing;
     },
   };
+}
+
+async function createConversationChild(
+  host: ToposHost,
+  request: ConversationCommand,
+): Promise<string> {
+  const child = await host.createSession(undefined, request.workspaceId, {
+    agent: request.agent,
+    project: request.project,
+  });
+  return child.sessionId;
+}
+
+function emitExternalTask(
+  host: ToposHost,
+  journals: Map<string, ServerJournal>,
+  task: ExternalTask,
+  event?: ProviderEvent,
+): void {
+  emitTask(host, journals, task, event);
+  emitConversationTask(host, task, event);
 }
 
 function auditType(outcome: string): 'approval.resolved' | 'execution.resolved' {

@@ -1,5 +1,9 @@
 /** 外部会话的公开接线与操作闭环共用这组回归；视觉夹具不启动真实宿主。 */
 const EXTERNAL_UI_TESTS = [
+  'test/features/conversation/ui/composer/composer-recipient.test.tsx',
+  'test/features/conversation/ui/composer/queued-recipient.test.tsx',
+  'test/features/conversation/model/transcript/external-message.test.ts',
+  'test/features/external-agent/application/use-external-recipients.test.ts',
   'test/features/external-agent/application/use-external-tasks.test.ts',
   'test/features/external-agent/ui/external-agent.test.tsx',
   'test/features/external-agent/ui/external-controls.test.tsx',
@@ -9,6 +13,16 @@ const EXTERNAL_UI_TESTS = [
   'test/shared/theme/tone-tokens-defined.test.ts',
 ];
 const EXTERNAL_UI_FILES = [
+  'gallery/external-mentions-preview.html',
+  'gallery/external-mentions-preview.tsx',
+  'gallery/external-mentions-preview.css',
+  'src/features/conversation/ui/composer/RecipientDirectory.tsx',
+  'src/features/conversation/ui/composer/RecipientOptions.tsx',
+  'src/features/conversation/ui/composer/editor-recipient.ts',
+  'src/features/conversation/ui/composer/recipient-directory.module.css',
+  'src/features/conversation/model/transcript/transcript-external-message.ts',
+  'src/features/external-agent/application/use-external-recipients.ts',
+  'src/shared/lib/recipient.ts',
   'gallery/external-agent-preview.html',
   'gallery/external-agent-preview.tsx',
   'vite.external-preview.config.ts',
@@ -24,6 +38,38 @@ const EXTERNAL_UI_FILES = [
   'src/features/external-agent/ui/NewEngineSession.tsx',
   'src/features/external-agent/ui/external-agent.module.css',
 ];
+
+const RECIPIENT_WIRING_FILES = new Set(
+  [
+    'src/app/composition/AppWorkspace.tsx',
+    'src/app/composition/app-flows.ts',
+    'src/app/composition/live-state.ts',
+    'src/features/conversation/application/queue/use-session-queue.ts',
+    'src/features/conversation/data/session-commands.ts',
+    'src/features/conversation/ui/composer/AppComposer.tsx',
+    'src/features/conversation/ui/composer/ComposerDock.tsx',
+    'src/features/conversation/ui/composer/ComposerEditor.tsx',
+    'src/features/conversation/ui/composer/ComposerFooter.tsx',
+    'src/features/conversation/ui/transcript/AppTranscript.tsx',
+    'src/features/conversation/model/transcript/transcript-foreign.ts',
+    'src/features/conversation/model/transcript/transcript-model.ts',
+    'src/features/conversation/model/transcript/transcript-types.ts',
+    'src/features/workspaces/ui/FilePicker.tsx',
+    'src/shared/lib/mention.ts',
+    'src/shared/lib/slash.ts',
+    'src/shared/ui/MentionChip.tsx',
+    'src/shared/ui/picker.module.css',
+    'src/platform/host/contracts/queued-item.ts',
+  ].map((file) => `packages/topos-app/${file}`),
+);
+
+/** 给原有输入/转录接线补充同一组回归，保留其既有测试映射。 */
+export function withExternalAgentCoverage(entries) {
+  return entries.map(([file, tests]) => [
+    file,
+    RECIPIENT_WIRING_FILES.has(file) ? [...new Set([...tests, ...EXTERNAL_UI_TESTS])] : tests,
+  ]);
+}
 export const EXTERNAL_AGENT_TEST_TARGETS = [
   ...EXTERNAL_UI_FILES.map((file) => [`packages/topos-app/${file}`, EXTERNAL_UI_TESTS]),
   ['tools/external-agent-test-targets.mjs', ['affected-tests.test.ts']],
