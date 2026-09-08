@@ -1,6 +1,5 @@
-import { cancelMeetingSetup } from './connectors/tencent-meeting/rpc.js';
+import { cancelConnectorSetups } from './mcp-connectors/state.js';
 import { managedControl } from './connectors/managed-control.js';
-import { cancelLarkSetup } from './connectors/lark-cli/rpc.js';
 /**
  * 能力块的控制面：**列出来、拨一下**。
  *
@@ -147,8 +146,7 @@ export async function handleCapability(
   }
   const persist = async () => {
     if (id === 'mcp' && params.enabled !== true) {
-      await cancelLarkSetup(host);
-      await cancelMeetingSetup(host);
+      await cancelConnectorSetups(host);
     }
     await writeDisabledCapabilities(host.process.docs, disabled);
   };

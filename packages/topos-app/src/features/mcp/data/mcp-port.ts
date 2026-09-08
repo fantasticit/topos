@@ -20,22 +20,17 @@ export function createMcpPort(
   return bridge === undefined || !enabled
     ? undefined
     : {
-        connectTencentMeeting: () =>
-          bridge.call('mcp.tencent-meeting-connect', {}) as ReturnType<
-            NonNullable<McpPort['connectTencentMeeting']>
+        listConnectors: () =>
+          bridge.call('mcp.connectors', {}) as ReturnType<NonNullable<McpPort['listConnectors']>>,
+        connectConnector: (provider) =>
+          bridge.call('mcp.connector-connect', { provider }) as ReturnType<
+            NonNullable<McpPort['connectConnector']>
           >,
-        tencentMeetingStatus: () =>
-          bridge.call('mcp.tencent-meeting-status', {}) as ReturnType<
-            NonNullable<McpPort['tencentMeetingStatus']>
+        connectorStatus: (provider) =>
+          bridge.call('mcp.connector-status', { provider }) as ReturnType<
+            NonNullable<McpPort['connectorStatus']>
           >,
-        cancelTencentMeeting: (id) => bridge.call('mcp.tencent-meeting-cancel', { id }),
-        connectFeishu: () =>
-          bridge.call('mcp.feishu-connect', {}) as ReturnType<
-            NonNullable<McpPort['connectFeishu']>
-          >,
-        feishuStatus: () =>
-          bridge.call('mcp.feishu-status', {}) as ReturnType<NonNullable<McpPort['feishuStatus']>>,
-        cancelFeishu: (id) => bridge.call('mcp.feishu-cancel', { id }),
+        cancelConnector: (provider, id) => bridge.call('mcp.connector-cancel', { provider, id }),
         configureManaged: (provider, fields) =>
           bridge.call('mcp.configure-managed', { provider, fields }),
         load: () => loadMcp(bridge),

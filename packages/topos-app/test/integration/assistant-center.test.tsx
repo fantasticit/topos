@@ -1,3 +1,4 @@
+import { connectorDefinitions } from '@/../test/connector-fixtures.js';
 import { ChannelAssistants } from '@/features/connectors/ui/ChannelAssistants.js';
 import { AssistantChannels } from '@/features/connectors/ui/AssistantChannels.js';
 import { ConnectorSetup } from '@/features/connectors/ui/ConnectorSetup.js';
@@ -105,12 +106,15 @@ it('通道列表按助理隔离，配置不能扩大助理权限', async () => {
 });
 
 it('飞书连接器入口直接启动用户授权，不写入应用凭据', async () => {
-  const connectFeishu = vi.fn().mockResolvedValue({ id: 'attempt', phase: 'installing' as const });
+  const connectConnector = vi
+    .fn()
+    .mockResolvedValue({ id: 'attempt', phase: 'installing' as const });
   const port = {
-    connectFeishu,
-    feishuStatus: vi.fn().mockResolvedValue({ id: 'attempt', phase: 'installing' as const }),
-    cancelFeishu: vi.fn().mockResolvedValue(null),
+    connectConnector,
+    connectorStatus: vi.fn().mockResolvedValue({ id: 'attempt', phase: 'installing' as const }),
+    cancelConnector: vi.fn().mockResolvedValue(null),
     configureManaged: vi.fn(),
+    listConnectors: vi.fn().mockResolvedValue(connectorDefinitions),
     load: vi.fn().mockResolvedValue({ version: 1, servers: [] }),
     upsert: vi.fn(),
     remove: vi.fn(),
@@ -120,8 +124,8 @@ it('飞书连接器入口直接启动用户授权，不写入应用凭据', asyn
     import: vi.fn(),
   };
   render(<ExternalConnectorCenter port={port} />);
-  fireEvent.click(screen.getByRole('button', { name: '连接 飞书连接器' }));
-  await waitFor(() => expect(connectFeishu).toHaveBeenCalledOnce());
+  fireEvent.click(await screen.findByRole('button', { name: '连接 飞书连接器' }));
+  await waitFor(() => expect(connectConnector).toHaveBeenCalledOnce());
   expect(port.configureManaged).not.toHaveBeenCalled();
 });
 

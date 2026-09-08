@@ -433,8 +433,11 @@ export const APP_MODULE_TARGETS = [
     ['test/integration/assistant-center.test.tsx'],
   ],
   [
-    'packages/topos-app/src/features/connectors/ui/TencentMeetingConnectorSetup.tsx',
-    ['test/integration/notion-tencent-connectors.test.tsx'],
+    'packages/topos-app/src/features/connectors/ui/McpConnectorSetup.tsx',
+    [
+      'test/integration/notion-tencent-connectors.test.tsx',
+      'test/integration/feishu-connector-setup.test.tsx',
+    ],
   ],
   [
     'packages/topos-app/src/features/connectors/ui/ExternalConnectorCenter.tsx',

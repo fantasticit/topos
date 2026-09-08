@@ -20,7 +20,7 @@ if (
 }
 // 只使用固定提交的导出，不把开发者工作树的其他改动带入发布物。
 const temporary = await mkdtemp(join(tmpdir(), 'topos-tmeet-build-'));
-const assets = join(root, 'packages/topos-host/assets/tencent-meeting');
+const assets = join(root, 'packages/topos-connector-tencent-meeting/assets');
 try {
   const archive = execFileSync('git', ['archive', revision], {
     cwd: source,

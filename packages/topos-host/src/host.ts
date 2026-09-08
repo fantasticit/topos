@@ -1,4 +1,4 @@
-import { stopConnectorSetups } from './connectors/setup-lifecycle.js';
+import { stopConnectorSetups } from './mcp-connectors/state.js';
 import { createPluginPlatform } from './plugin-platform.js';
 import { assistantSessionNames } from './assistants/session-names.js';
 import { stopMcpSetups } from './mcp-setup-driver.js';
@@ -64,7 +64,7 @@ import {
   pumpQueuedSessions,
   requeueIfFull,
 } from './run-queue.js';
-import { wireToolGates } from './tool-gate.js';
+import { wireHostServices } from './host-wiring.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { isSessionArchived, markSessionArchived } from './archived-sessions.js';
@@ -219,7 +219,7 @@ export class ToposHost {
     this.stopPumping = this.runBudget.onRelease(() => {
       pumpQueuedSessions(this);
     });
-    wireToolGates(this);
+    wireHostServices(this, options);
   }
 
   onEnvelope(listener: FrameListener): () => void {

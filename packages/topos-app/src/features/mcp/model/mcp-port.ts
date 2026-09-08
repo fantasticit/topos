@@ -1,31 +1,18 @@
+import type { McpConnectorDefinition, McpConnectorSetupState } from '@topos/plugin-mcp/connectors';
 import {
   type McpActivationResult,
   type McpListing,
   type McpTestResult,
 } from '@/features/mcp/model/mcp-types.js';
 
-export interface FeishuSetupState {
-  id: string;
-  phase:
-    'installing' | 'creating-app' | 'authorizing' | 'checking' | 'ready' | 'failed' | 'cancelled';
-  url?: string;
-  error?: string;
-  account?: string;
-}
-export type TencentMeetingSetupState = Omit<FeishuSetupState, 'phase'> & {
-  phase: Exclude<FeishuSetupState['phase'], 'creating-app'>;
-};
+export type { McpConnectorDefinition, McpConnectorSetupState } from '@topos/plugin-mcp/connectors';
 export interface McpPort {
-  readonly connectTencentMeeting?: () => Promise<TencentMeetingSetupState>;
-  readonly tencentMeetingStatus?: () => Promise<TencentMeetingSetupState | null>;
-  readonly cancelTencentMeeting?: (id: string) => Promise<unknown>;
-
-  readonly connectFeishu?: () => Promise<FeishuSetupState>;
-  readonly feishuStatus?: () => Promise<FeishuSetupState | null>;
-  readonly cancelFeishu?: (id: string) => Promise<unknown>;
-
+  readonly listConnectors?: () => Promise<readonly McpConnectorDefinition[]>;
+  readonly connectConnector?: (provider: string) => Promise<McpConnectorSetupState>;
+  readonly connectorStatus?: (provider: string) => Promise<McpConnectorSetupState | null>;
+  readonly cancelConnector?: (provider: string, id: string) => Promise<unknown>;
   readonly configureManaged?: (
-    provider: 'canva' | 'feishu' | 'notion',
+    provider: string,
     fields: Record<string, unknown>,
   ) => Promise<unknown>;
   readonly load: () => Promise<McpListing>;

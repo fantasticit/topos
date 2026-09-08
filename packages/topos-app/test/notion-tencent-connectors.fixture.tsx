@@ -27,17 +27,17 @@ async function boot() {
   }
   if (new URLSearchParams(location.search).get('preview') === 'meeting') {
     Object.assign(port, {
-      connectTencentMeeting: async () => ({
+      connectConnector: async () => ({
         id: 'preview',
         phase: 'authorizing',
         url: 'https://meeting.tencent.com/marketplace/tencentmeeting-cli-auth.html?code=preview',
       }),
-      tencentMeetingStatus: async () => ({
+      connectorStatus: async () => ({
         id: 'preview',
         phase: 'authorizing',
         url: 'https://meeting.tencent.com/marketplace/tencentmeeting-cli-auth.html?code=preview',
       }),
-      cancelTencentMeeting: async () => ({ id: 'preview', phase: 'cancelled' }),
+      cancelConnector: async () => ({ id: 'preview', phase: 'cancelled' }),
     });
   }
   window.addEventListener('pagehide', () => bridge.close(), { once: true });

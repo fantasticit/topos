@@ -52,6 +52,7 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
         prompts: [],
         commands: [],
         connectors: [],
+        mcpConnectors: [],
       },
     });
   });
@@ -70,6 +71,7 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       prompts: [],
       commands: [],
       connectors: [],
+      mcpConnectors: [],
     });
     expect(() => parseKernelPluginManifest(pkg({ entry: 'index.mjs', registers: {} }))).toThrow(
       PluginError,
@@ -120,6 +122,7 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       prompts: [],
       commands: [],
       connectors: [],
+      mcpConnectors: [],
     });
   });
 
@@ -145,6 +148,7 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       prompts: [{ id: 'acme.guide', order: 60, when: 'plugin.acme_thing' }],
       commands: [],
       connectors: [],
+      mcpConnectors: [],
     });
   });
 
@@ -162,6 +166,7 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       prompts: [],
       commands: ['acme_status'],
       connectors: [],
+      mcpConnectors: [],
     });
   });
 
@@ -179,6 +184,7 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       prompts: [],
       commands: [],
       connectors: ['acme-chat'],
+      mcpConnectors: [],
     });
   });
 
@@ -405,5 +411,20 @@ describe('清单解析层上不存在任何加载插件代码的手段', () => {
     const code = await readFile(source, 'utf8');
 
     expect(code).not.toContain('node:fs');
+  });
+});
+
+describe('外部工具连接器的独立贡献声明', () => {
+  it('允许只贡献外部工具连接器，不混入消息通道连接器', () => {
+    const manifest = parseKernelPluginManifest(
+      pkg({ entry: 'index.mjs', registers: { mcpConnectors: ['notes-source'] } }),
+    );
+    expect(manifest.registers.mcpConnectors).toEqual(['notes-source']);
+    expect(manifest.registers.connectors).toEqual([]);
+  });
+  it.each(['../notes', '', 'notes source'])('拒绝无效外部连接器标识 %s', (id) => {
+    expect(() =>
+      parseKernelPluginManifest(pkg({ entry: 'index.mjs', registers: { mcpConnectors: [id] } })),
+    ).toThrow(PluginError);
   });
 });

@@ -237,8 +237,8 @@ describe('Windows 上不弹控制台窗口', () => {
       'topos-cli/src/transport/stdio.ts': ['windowsHide'],
       'topos-core/src/node/process-runner.ts': ['windowsHide'],
       'topos-core/src/node/sandbox-probe.ts': ['windowsHide'],
-      'topos-host/src/connectors/lark-cli/process.ts': ['windowsHide'],
-      'topos-host/src/connectors/tencent-meeting/process.ts': ['windowsHide'],
+      'topos-connector-feishu/src/process.ts': ['windowsHide'],
+      'topos-connector-tencent-meeting/src/process.ts': ['windowsHide'],
       'topos-host/src/reveal.ts': ['documented'],
       'topos-plugin-skill/src/install.ts': ['windowsHide'],
     });

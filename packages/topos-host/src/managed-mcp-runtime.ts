@@ -1,3 +1,5 @@
+import { connectorState } from './mcp-connectors/state.js';
+import { kernelPluginConnectorProvidersOf } from './kernel-plugins.js';
 import { join } from 'node:path';
 import type { InputResponder } from '@topos/core';
 import { openMcpRuntime, type McpConfigDoc, type McpRuntime } from '@topos/plugin-mcp';
@@ -13,8 +15,10 @@ export async function openHostMcpRuntime(
   signal: AbortSignal,
   reservedToolNames: readonly string[],
 ): Promise<McpRuntime> {
+  await kernelPluginConnectorProvidersOf(host);
   return openMcpRuntime(config, {
     clientFactory: managedMcpClientFactory(
+      connectorState(host).registry,
       join(host.process.home, 'users', host.userId, 'integrations'),
       host.process.docs,
     ),

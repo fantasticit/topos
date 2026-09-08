@@ -1,12 +1,9 @@
-import { handleMeetingSetup } from './connectors/tencent-meeting/rpc.js';
-import { clearMeetingProfile, meetingProfile } from './connectors/tencent-meeting/client.js';
-import { clearLarkProfile } from './connectors/lark-cli/cleanup.js';
-import { larkProfile } from './connectors/lark-cli/client.js';
-import { handleLarkSetup } from './connectors/lark-cli/rpc.js';
-import { managedControl, oauthCredentialPath } from './connectors/managed-control.js';
+import { handleConnectorSetup } from './mcp-connectors/setup-rpc.js';
+import { connectorState } from './mcp-connectors/state.js';
+import { kernelPluginConnectorProvidersOf } from './kernel-plugins.js';
+import { managedControl } from './connectors/managed-control.js';
 import { join } from 'node:path';
 import { managedConnectorDraft, managedMcpClientFactory } from './connectors/managed-tools.js';
-import { rm } from 'node:fs/promises';
 import {
   closeManagedSessions,
   managedGeneration,
@@ -33,12 +30,10 @@ import type { ToposHost } from './host.js';
 import { readDisabledCapabilities } from './capability-state.js';
 
 export const MCP_METHODS = Object.freeze([
-  'mcp.tencent-meeting-connect',
-  'mcp.tencent-meeting-status',
-  'mcp.tencent-meeting-cancel',
-  'mcp.feishu-connect',
-  'mcp.feishu-status',
-  'mcp.feishu-cancel',
+  'mcp.connectors',
+  'mcp.connector-connect',
+  'mcp.connector-status',
+  'mcp.connector-cancel',
   'mcp.list',
   'mcp.upsert',
   'mcp.remove',
@@ -71,17 +66,15 @@ async function dispatchMcp(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
-  if (method.startsWith('mcp.tencent-meeting-')) {
-    if (method === 'mcp.tencent-meeting-connect') {
-      await assertMcpEnabled(host);
-    }
-    return handleMeetingSetup(host, method, params);
+  await kernelPluginConnectorProvidersOf(host);
+  if (method === 'mcp.connectors') {
+    return connectorState(host)
+      .registry.list()
+      .filter((one) => one.definition.listed !== false)
+      .map((one) => one.definition);
   }
-  if (method.startsWith('mcp.feishu-')) {
-    if (method === 'mcp.feishu-connect') {
-      await assertMcpEnabled(host);
-    }
-    return handleLarkSetup(host, method, params);
+  if (method.startsWith('mcp.connector-')) {
+    return handleConnectorSetup(host, method, params);
   }
   if (method === 'mcp.list') {
     return redactMcpConfig(await readMcpConfig(host.process.docs));
@@ -92,7 +85,11 @@ async function dispatchMcp(
       typeof params.fields === 'object' && params.fields !== null
         ? (params.fields as Record<string, unknown>)
         : {};
-    const draft = managedConnectorDraft(String(params.provider), fields);
+    const draft = managedConnectorDraft(
+      connectorState(host).registry,
+      String(params.provider),
+      fields,
+    );
     return redactMcpConfig(
       await updateMcpConfig(host.process.docs, (current) => {
         if (current.servers.some((server) => server.id === draft.id)) {
@@ -228,6 +225,7 @@ async function testConfiguredServer(host: ToposHost, server: McpServerConfig, ge
       workspaceRoot: workspace.scope.root,
       environment: host.env,
       clientFactory: managedMcpClientFactory(
+        connectorState(host).registry,
         join(host.process.home, 'users', host.userId, 'integrations'),
         host.process.docs,
         true,
@@ -303,28 +301,20 @@ function notFound(id: string): HostError {
 async function removeServer(host: ToposHost, params: Record<string, unknown>): Promise<unknown> {
   const id = idOf(params);
   const before = (await readMcpConfig(host.process.docs)).servers.find((one) => one.id === id);
-  if (before?.transport === 'stdio' && before.command === 'topos-managed:feishu-cli') {
-    await closeManagedSessions(integrationRoot(host), id);
+  const root = integrationRoot(host);
+  await closeManagedSessions(root, id);
+  if (before) {
     await mutate(host, (current) => setMcpServerEnabled(current, id, false));
-    await clearLarkProfile(integrationRoot(host), larkProfile(before));
+    const provider =
+      before.transport === 'stdio'
+        ? connectorState(host).registry.byCommand(before.command)
+        : undefined;
+    await provider?.cleanup?.(root, before);
   }
-  const result = await mutate(host, (current) => {
+  return mutate(host, (current) => {
     if (!current.servers.some((server) => server.id === id)) {
       throw notFound(id);
     }
     return removeMcpServer(current, id);
   });
-  const root = join(host.process.home, 'users', host.userId, 'integrations');
-  await closeManagedSessions(root, id);
-  if (before?.transport === 'stdio' && before.command === 'topos-managed:tencent-meeting') {
-    await clearMeetingProfile(root, meetingProfile(before));
-  }
-  if (
-    before?.transport === 'stdio' &&
-    ['topos-managed:canva', 'topos-managed:notion'].includes(before.command)
-  ) {
-    const provider = before.command === 'topos-managed:notion' ? 'notion' : 'canva';
-    await rm(oauthCredentialPath(root, provider, id), { recursive: true, force: true });
-  }
-  return result;
 }

@@ -35,3 +35,34 @@ S1 在宽屏双列/多列、窄窗口单列，卡片不截断操作；S2/S3 复�
 本节替代前文运行时下载 npm 归档的安装裁决。应用随包附带各支持平台的压缩二进制、MIT 许可、构建清单和源码复现脚本 `tools/build-tencent-meeting.mjs`；客户端只校验和解包，不需要网络、npm 或 Go。发行构建由开发者运行 Go 编译，源码必须是固定提交；脚本导出该提交再施加补丁，不混入工作树其他改动。安装前核验归档及目标二进制哈希，缓存再次使用也先验二进制，再执行版本探测。
 
 S1–S3 的 v1 图片与交互仍适用，仅 S3 安装阶段文字改为“首次使用需要准备连接器组件，正在校验并安装…”。腾讯会议修改会议工具不接收邀请人字段，成员变更由独立添加/移除工具负责，避免官方 CLI 要求额外 invitees-type 的无效参数组合。
+
+## v3：连接器插件化（2026-09-08，界面实现前）
+
+用户要求将连接器插件化，并迁移既有飞书。此前的受管 MCP 接入没有提供连接器扩展边界，本节替代 host/app 内按提供方分支的实现裁决。
+
+契约归 @topos/plugin-mcp/connectors：可序列化的目录、授权步骤与状态，加客户端、配置、清理和授权执行体。提供方独立为 @topos/connector-feishu、@topos/connector-notion、@topos/connector-tencent-meeting；既有 Canva 兼容逻辑也迁移到独立提供方。宿主组合根登记随包提供方；授信插件通过 addMcpConnector 注册，清单必须声明 registers.mcpConnectors。未声明、失败加载、重复标识/命令不得覆盖已注册能力；撤销插件收回授权和在途客户端。消息通道的 registers.connectors 不混入此契约。
+
+host 保留用户配置的原子提交、版本/代际、能力启停与客户端生命周期；不保存平台协议或授权文案。app 仅消费通用目录与 connect/status/cancel 接口，按提供方声明的步骤渲染现有授权界面，不维护平台枚举。Notion 继续保存停用配置再检测，飞书保留创建应用与二维码授权，腾讯会议保留浏览器授权。已有配置标识、凭据路径不变；旧专用控制面迁移到通用接口。资产随提供方包发布，桌面按依赖包通用规则复制。
+
+v3 初稿沿用 v1 的卡片与弹窗布局，源文件 ux-plugin.html；本次不是视觉重设计。移除特定提供方分支后，目录空态由已注册提供方决定，流程步骤数量和文字完全来自其声明。亮暗、窄窗口仍按现有 token。飞书四步与腾讯三步的差异由元数据表达。
+
+![插件化界面初稿](assets/ux-plugin.png)
+
+验收：测试提供方仅通过注册，即可出现在目录并完成授权、调用与清理；移除后目录与工具同步消失。三个实际提供方原行为回归；宿主/app通用目录与RPC不得出现它们的特判；提供方不得反向依赖host/app。新平台只新增提供方包、组合根登记与依赖，不修改通用RPC/界面/打包脚本。
+
+随包提供方由组合根调用与外部插件相同的 activate 注册口，发行选择可经 HostOptions.mcpConnectors 注入；外部插件走现有授信、加载与撤销。此轮不新增随包组件的在线安装/卸载商店；连接启停继续使用现有 MCP 管理。
+
+### v3 与主干打包修复的接合
+
+已同步主干 `77986b93` 的依赖图去重装配。本次 `SIDECAR_PACKAGES` 由宿主 workspace
+依赖自动生成，因此将包自带的 `topos.runtimeDependencies` 同时用于 workspace 依赖选择；
+未声明时沿用完整 dependencies，声明时只取其中列出的依赖。知识库与定时任务包补列
+后台入口使用的 `@topos/core`，避免自动遍历把浏览器专用 `@topos/ui` 带进 sidecar。
+外部依赖复制算法完全复用主干，不另建一套。
+
+### v3 实际界面对照
+
+[亮色](assets/implementation-plugin-light.png)、[暗色](assets/implementation-plugin-dark.png)、
+[窄窗口](assets/implementation-plugin-narrow.png) 来自真实宿主目录与通用页面。
+[授权流程预览](assets/implementation-plugin-flow-preview.png) 使用真实通用弹窗及插件元数据，
+仅授权状态由验收 fixture 模拟；没有进行真实账号授权。飞书品牌图标随提供方输出。

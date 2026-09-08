@@ -141,6 +141,53 @@ export default defineConfig({
        * 实测形态：改了 `plugin-mcp/src` 里一处判定、本包用例照绿，而变异检验因此
        * 得出一个假的结论（"这条用例杀不死它"）。
        */
+      '@topos/plugin-mcp/connectors': path.resolve(
+        __dirname,
+        '../topos-plugin-mcp/src/connectors/index.ts',
+      ),
+      '@topos/connector-feishu/install': path.resolve(
+        __dirname,
+        '../topos-connector-feishu/src/install.ts',
+      ),
+      '@topos/connector-feishu/process': path.resolve(
+        __dirname,
+        '../topos-connector-feishu/src/process.ts',
+      ),
+      '@topos/connector-feishu/client': path.resolve(
+        __dirname,
+        '../topos-connector-feishu/src/client.ts',
+      ),
+      '@topos/connector-feishu': path.resolve(__dirname, '../topos-connector-feishu/src/index.ts'),
+      '@topos/connector-notion/install': path.resolve(
+        __dirname,
+        '../topos-connector-notion/src/install.ts',
+      ),
+      '@topos/connector-notion/process': path.resolve(
+        __dirname,
+        '../topos-connector-notion/src/process.ts',
+      ),
+      '@topos/connector-notion': path.resolve(__dirname, '../topos-connector-notion/src/index.ts'),
+      '@topos/connector-canva/install': path.resolve(
+        __dirname,
+        '../topos-connector-canva/src/install.ts',
+      ),
+      '@topos/connector-canva/process': path.resolve(
+        __dirname,
+        '../topos-connector-canva/src/process.ts',
+      ),
+      '@topos/connector-canva': path.resolve(__dirname, '../topos-connector-canva/src/index.ts'),
+      '@topos/connector-tencent-meeting/install': path.resolve(
+        __dirname,
+        '../topos-connector-tencent-meeting/src/install.ts',
+      ),
+      '@topos/connector-tencent-meeting/process': path.resolve(
+        __dirname,
+        '../topos-connector-tencent-meeting/src/process.ts',
+      ),
+      '@topos/connector-tencent-meeting': path.resolve(
+        __dirname,
+        '../topos-connector-tencent-meeting/src/index.ts',
+      ),
       '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
       '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
       '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),

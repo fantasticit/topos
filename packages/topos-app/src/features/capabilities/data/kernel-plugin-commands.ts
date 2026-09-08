@@ -168,6 +168,7 @@ function registersOf(value: unknown): KernelPluginRegisters {
     prompts: items(one.prompts),
     commands: names(one.commands),
     connectors: names(one.connectors),
+    mcpConnectors: names(one.mcpConnectors),
   };
 }
 

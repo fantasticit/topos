@@ -75,6 +75,8 @@
     "eslint-plugin-react-hooks": "^4.6.2"
   },
   "topos": {
-    "runtimeDependencies": []
+    "runtimeDependencies": [
+      "@topos/core"
+    ]
   }
 }

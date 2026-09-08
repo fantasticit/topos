@@ -229,7 +229,7 @@ describe('铺出来的包树', () => {
           '--input-type=module',
           '-e',
           `import {existsSync} from 'node:fs';
-         const m = await import(${JSON.stringify(pathToFileURL(path.join(staged, 'dist/connectors/tencent-meeting/release.js')).href)});
+         const m = await import(${JSON.stringify(pathToFileURL(path.join(staged, 'node_modules/@topos/connector-tencent-meeting/dist/release.js')).href)});
          console.log(JSON.stringify({binary:m.meetingRelease().binary, archive:existsSync(m.meetingArchive())}));`,
         ],
         (error, stdout) => (error ? reject(error) : resolve(stdout)),
@@ -678,6 +678,19 @@ describe('交叉打包时的 Node', () => {
  * 一处定义之后，新增一个要铺的包时，忘了构建它这件事在结构上就不可能发生。
  */
 describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
+  it('自动发行清单包含连接器插件，并遵守包声明的后台运行依赖边界', () => {
+    const names = SIDECAR_PACKAGES.map((one) => one.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        '@topos/connector-feishu',
+        '@topos/connector-notion',
+        '@topos/connector-tencent-meeting',
+      ]),
+    );
+    expect(names).not.toContain('@topos/ui');
+    expect(names).not.toContain('@topos/app');
+  });
+
   it('清单里有 doctor——它是新加的包，最容易被漏掉的那个', () => {
     expect(SIDECAR_PACKAGES.map((one) => one.name)).toContain('@topos/doctor');
   });
