@@ -1,5 +1,6 @@
 /** 外部会话的公开接线与操作闭环共用这组回归；视觉夹具不启动真实宿主。 */
 const EXTERNAL_UI_TESTS = [
+  'test/features/conversation/ui/composer/composer-scope.test.tsx',
   'test/features/conversation/ui/composer/composer-recipient.test.tsx',
   'test/features/conversation/ui/composer/queued-recipient.test.tsx',
   'test/features/conversation/model/transcript/external-message.test.ts',

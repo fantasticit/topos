@@ -8,7 +8,7 @@ import { thinkingSelectionError } from '@/features/conversation/model/composer/t
  * **位置在这里决定，不在调用方**：`hidden` 时整坞不渲染，那正是失败提示要换个地方
  * 摆的判据（滚动区顶部），两处若各判一次，迟早出现"提示摆了两份"或"一份都没有"。
  */
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 
 import { useDockHeight } from '@/features/conversation/application/activity/use-dock-height.js';
 import type { SessionQueuePort } from '@/features/conversation/application/queue/use-session-queue.js';
@@ -108,6 +108,7 @@ function contextUsageRevisionOf(phase: string | undefined): string | undefined {
 
 export function ComposerDock(props: ComposerDockProps): ReactElement | null {
   const { state, placement } = props;
+  const composerKey = useComposerScopeKey(state.workspaceId, state.currentSessionId);
   /*
    * **贴底那一档要把自己的高度报出去**，滚动区按它让位（理由全文在 `use-dock-height.ts`）。
    * 钩子必须无条件调用，因此排在下面那个提前返回之前——居中与不在场两档传 `false`，
@@ -133,7 +134,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
        */}
       {props.queue === undefined ? null : <ComposerQueue {...props.queue} />}
       <AppComposer
-        key={`${state.workspaceId}:${state.currentSessionId ?? ''}`}
+        key={composerKey}
         recipients={queuedRecipientsOf(props)}
         workspaceId={state.workspaceId}
         sandboxMode={state.sandboxMode}
@@ -257,4 +258,15 @@ function queuedRecipientsOf(props: ComposerDockProps) {
     return props.recipients;
   }
   return { ...props.recipients, project: original.externalProject ?? '', projectLocked: true };
+}
+
+/** 首次加载补齐默认工作区不换编辑器；真正离开已有作用域才清除草稿。 */
+function useComposerScopeKey(workspaceId: string, sessionId: string | null): number {
+  const scope = useRef({ workspaceId, sessionId, key: 0 });
+  const previous = scope.current;
+  const changed =
+    previous.sessionId !== sessionId ||
+    (previous.workspaceId !== '' && previous.workspaceId !== workspaceId);
+  scope.current = { workspaceId, sessionId, key: previous.key + (changed ? 1 : 0) };
+  return scope.current.key;
 }
