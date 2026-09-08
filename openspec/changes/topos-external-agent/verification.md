@@ -8,6 +8,8 @@
 
 已通过用户级配置接口将预览的 Claude 指向真实原生安装、Codex 指向升级后的 npm 入口，并设置 gpt-6-astra。两者 check 均为 ready。App Server model/list 确认 Astra 存在；在独立临时目录对两个真实 CLI 执行无工具、无文件操作的最小连接验证，Claude 与 Codex/Astra 均 completed 并回复 READY。此记录替代此前「Claude 未安装」的当前状态说明；不把本次最小连接验证冒称完整 Claude 文件开发闭环验收。
 
+推送门禁额外发现工具名称扫描把多行档案里的 Codex 名称误判为工具。扫描现按 AST 对象结构排除执行者档案，保留工具方言与嵌套对象；6 条扫描回归通过，独立审查对比完整清单为 58 → 57，仅移除 Codex，Bash/PowerShell 均保留。外部插件整包 29 文件、62 条通过。
+
 ## 2026-09-08：v7 实时过程、文件与侧栏
 
 最终正常推送门禁全部通过，69a351ac 已推送，PR #87 已更新 v7 图文：App 439、浏览器 1、CLI 48、core 32、doctor 2、host 49、artifact 4、外部插件 59、tools 111、UI 3、desktop 54 条全部通过；生产构建、受影响包类型检查与规则检查完成。没有绕过 hooks。当前本地网页继续运行，真实文件的预览与下载入口保留。
