@@ -12,7 +12,8 @@
  * 而不是靠退回引用模式——退回去省下的存储，是拿「下载时东西已经不在了」换的。
  */
 import { digestOf } from './digest.js';
-import { kindOf, mediaTypeOf } from './media.js';
+import { kindOf } from './media.js';
+import { inferMediaType } from './naming.js';
 import type { ArtifactBlobWriter } from './ports.js';
 import {
   ArtifactError,
@@ -99,7 +100,16 @@ export async function snapshotArtifact(
   const origin = assertOrigin(input.origin);
   const digest = await digestOf(input.content);
   const stored = await deps.blobs.put(input.content);
-  const mediaType = input.mediaType ?? mediaTypeOf(name);
+  /*
+   * **名字答不出格式时，由字节答**（`inferMediaType`）。
+   *
+   * 这条兜底对**每一条入库路径**生效——显式发布、约定目录的轮次末收录都走这里。
+   * 少了它，一份没有后缀的 PNG 在界面上只是一个图标：字节明明说得清它是一张图，
+   * 而"能不能预览"完全押在调用方有没有把后缀写全上。那正是那次交付事故的形态。
+   *
+   * `input.mediaType` 显式给了就用它，一个字不改：那是调用方的声明。
+   */
+  const mediaType = input.mediaType ?? inferMediaType(name, input.content);
   const kind = isArtifactKind(input.kind) ? input.kind : kindOf(mediaType);
 
   return Object.freeze({

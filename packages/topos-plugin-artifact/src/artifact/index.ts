@@ -5,6 +5,8 @@
  *  - `types.ts`    词汇表：产物、溯源、索引记录、错误码；
  *  - `digest.ts`   内容摘要（Web Crypto，不绑 Node）；
  *  - `media.ts`    媒体类型与粗分类的推断——**只回答「是什么」，不回答「算不算产物」**；
+ *  - `sniff.ts`    按内容的魔数认格式（**字节的事实，不是对意图的猜测**）；
+ *  - `naming.ts`   名字与格式对不上时怎么兜：类型由内容兜底、缺席的扩展名按已知事实补；
  *  - `publish.ts`  发布即快照；
  *  - `collect.ts`  约定输出目录的轮次末扫描；
  *  - `version.ts`  版本链（**声明的，不是推断的**）；
@@ -40,7 +42,13 @@ export {
 
 export { ARTIFACT_DIGEST_ALGORITHM, digestOf } from './digest.js';
 
-export { DEFAULT_MEDIA_TYPE, kindOf, mediaTypeOf } from './media.js';
+export { DEFAULT_MEDIA_TYPE, extensionOf, kindOf, mediaTypeOf } from './media.js';
+
+export type { SniffedFormat } from './sniff.js';
+export { sniffFormat } from './sniff.js';
+
+export type { CompletedArtifactName } from './naming.js';
+export { completeArtifactName, inferMediaType } from './naming.js';
 
 export type { ArtifactBlobReader, ArtifactBlobWriter, ArtifactFs } from './ports.js';
 

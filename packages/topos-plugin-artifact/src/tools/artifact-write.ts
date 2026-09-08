@@ -17,11 +17,18 @@
  *
  * ## 名字仍然要过两道
  *
- * ## 扩展名不补，但那句话要说出口
+ * ## 扩展名：声明了就一个字不动，没声明才按已知事实补
  *
- * 实测里模型写入 `book_summary`、随后按 `book_summary.md` 去读，找不到。**原样落盘是对的**
- * ——猜调用方意图是这一层最不该做的事。缺的只是那句话：原说明举的例子带扩展名，
- * 而一个举例只示范了正确形态，排除不掉错误形态。
+ * 原来的裁决是「一律原样落盘」，理由是实测里模型写入 `book_summary`、随后按
+ * `book_summary.md` 去读找不到——**猜调用方意图是这一层最不该做的事**。那半条今天
+ * 一个字没改：`name` 里写着 `.txt`，内容看着像 PNG，也照 `.txt` 落。
+ *
+ * 变的是另外半条。一次真实的交付事故（整段复盘在 `artifact/naming.ts` 的文件头）：
+ * 一张 PNG 以「南京城市文化插画」为名交付，字节合法，界面上只有一个图标——名字没有后缀，
+ * 媒体类型退成 `application/octet-stream`，预览无从下手；而工具当时**已经认出它是
+ * image/png**，仍然静默放行。**根本没有声明**的那一格不是"意图"，那里没有任何东西可猜：
+ * 来源文件的后缀是别处写下的显式声明，内容的魔数是字节自己说的事实。用得上就用，
+ * 用不上就照旧原样落盘、并在回执里把「它没有扩展名」说出口（{@link ArtifactNaming}）。
  *
  * `assertArtifactName` 管**词法**（不能是绝对路径、不能含 `..` 与空段），
  * `guardWritePath` 管**文件系统语义**（realpath 之后仍落在本次运行的可写根内，因此指向
@@ -29,6 +36,8 @@
  * 后者反过来。少任何一道，「名字」就成了一条可以逃出去的路径。
  */
 import { ArtifactError, assertArtifactName } from '../artifact/types.js';
+import { extensionOf } from '../artifact/media.js';
+import { completeArtifactName } from '../artifact/naming.js';
 
 import { guardConfinedReadPath, guardWritePath, messageOf } from '@topos/core/tool-guard';
 import type { ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
@@ -54,7 +63,10 @@ export function landingSchemaProperties(what: string): ToolInputSchema['properti
     name: {
       description:
         `${what}的名称，可含 / 表示层级（如 report/2024/q1.csv）。不是路径，别带 ..。` +
-        '扩展名要自己写全，系统按给的名字原样落盘、不会替你补。',
+        '**扩展名要自己写全**：写了就按你写的原样落盘，一个字不改。' +
+        '没写的话，只有在格式本身已经确定时（内容取自一个带后缀的文件，' +
+        '或者内容是 PNG、PDF 这类认得出的格式）系统才替你补上；' +
+        '文本类一律补不出来，落盘就没有扩展名，界面上也预览不了。',
       type: 'string',
     },
   };
@@ -77,7 +89,21 @@ export interface ArtifactTarget {
   readonly name: string;
 }
 
+/**
+ * 落盘时对名字做过什么。**回执要据它说话**——这一格是那次交付事故的第二道防线。
+ *
+ * `added` 有值即「名字原本没有扩展名，工具按已知事实补了一段」；`missing` 为真即
+ * 「补不出来，这份东西落在了一个没有扩展名的名字上」。后者不是错误，但**必须说出口**：
+ * 静默成功是事故的放大器，调用方在当场拿不到任何信号，错误只能等用户点开时才暴露。
+ */
+export interface ArtifactNaming {
+  readonly added?: string;
+  readonly missing: boolean;
+}
+
 export interface LandedFile extends ArtifactTarget {
+  /** 名字这一格发生了什么，见 {@link ArtifactNaming}。 */
+  readonly naming: ArtifactNaming;
   /**
    * **落盘之后这个文件的完整内容**，不是这一次写进去的那一段。
    *
@@ -125,12 +151,60 @@ export function resolveArtifactTarget(
       ),
     };
   }
+  return targetAt(context, dir, name);
+}
+
+/**
+ * 名字（**已经过词法校验**）→ 落点。单独一层，是因为补全扩展名之后要再解析一次：
+ * 名字变了，路径就变了，而**那道文件系统闸不许因此少过一遍**。
+ */
+function targetAt(context: ToolContext, dir: string, name: string): TargetOutcome {
   const at = `${dir}/${name}`;
   const guarded = guardWritePath(context, at);
   if (guarded.kind === 'rejected') {
     return { kind: 'rejected', result: guarded.result };
   }
   return { kind: 'target', target: { path: guarded.path, at, name } };
+}
+
+function namingOf(name: string, added?: string): ArtifactNaming {
+  return {
+    ...(added === undefined ? {} : { added }),
+    missing: extensionOf(name) === '',
+  };
+}
+
+type CompletedOutcome =
+  | { readonly kind: 'target'; readonly target: ArtifactTarget; readonly naming: ArtifactNaming }
+  | { readonly kind: 'rejected'; readonly result: ToolResult };
+
+/**
+ * **名字没带扩展名、而格式是已知事实时，把它补上**，随后重新解析落点。
+ *
+ * 整段理由在 `artifact/naming.ts` 的文件头（那次交付事故的复盘）。这里只说落点这一半：
+ * 补名之后**盘上那份也必须叫新名字**——落盘一份、资料库记另一份的话，模型拿回执里的
+ * 路径去读会读到不存在的文件，而那正是这条链上最难查的一类错。
+ */
+function completeTarget(
+  context: ToolContext,
+  dir: string,
+  target: ArtifactTarget,
+  content: Uint8Array,
+  sourceName?: string,
+): CompletedOutcome {
+  const completed = completeArtifactName(target.name, content, sourceName);
+  if (completed.added === undefined) {
+    return { kind: 'target', target, naming: namingOf(target.name) };
+  }
+  const guarded = targetAt(context, dir, completed.name);
+  if (guarded.kind === 'rejected') {
+    return guarded;
+  }
+  return {
+    kind: 'target',
+    target: guarded.target,
+    naming: namingOf(completed.name, completed.added),
+  };
 }
 
 /**
@@ -302,8 +376,22 @@ export async function landArtifactFile(
       ),
     };
   }
+  /*
+   * **分段写的中间态不补扩展名。**
+   *
+   * 补名要看内容，而这一段的内容不是这份东西的内容——按半截字节认出来的格式可能是错的，
+   * 更要命的是 `AppendLedger` 的键是名字：名字在分段过程中漂移一次，后面几段就接到
+   * 另一个文件上去了。整份写完的那一刻（覆盖写、`path`、收尾）才有资格谈格式。
+   */
+  const completed = appended
+    ? ({ kind: 'target', target, naming: namingOf(target.name) } as const)
+    : completeTarget(context, dir, target, content);
+  if (completed.kind === 'rejected') {
+    return { kind: 'rejected', result: completed.result };
+  }
+  const landing = completed.target;
   try {
-    await context.fs.writeBytes(target.path, content);
+    await context.fs.writeBytes(landing.path, content);
   } catch (error) {
     return {
       kind: 'rejected',
@@ -311,14 +399,20 @@ export async function landArtifactFile(
     };
   }
   // 刚写出去的文件当然是"已经知道内容"的：登记它，后续 `Edit` / `Write` 覆盖不必再读一遍。
-  context.ledger.markRead(target.path);
+  context.ledger.markRead(landing.path);
   // **写成功之后才记**：写失败的那一次没有开成头，下一次仍该从头来。
   if (appended) {
     ledger.open(target.name);
   }
   return {
     kind: 'landed',
-    file: { ...target, content, written: chunk.byteLength, appended },
+    file: {
+      ...landing,
+      content,
+      written: chunk.byteLength,
+      appended,
+      naming: completed.naming,
+    },
   };
 }
 
@@ -386,6 +480,7 @@ async function contentFromPath(
  */
 async function landSourceFile(
   context: ToolContext,
+  dir: string,
   target: ArtifactTarget,
   source: string,
 ): Promise<LandingOutcome> {
@@ -393,18 +488,34 @@ async function landSourceFile(
   if ('result' in taken) {
     return { kind: 'rejected', result: taken.result };
   }
+  /*
+   * **这条路上格式最常是已知的**：来源文件多半带着后缀（`Bash` 刚生成的 `chart.png`），
+   * 而 `name` 那一格模型填的往往是一句人话。事故就发生在这里——两者之间没有任何一处
+   * 把已知的那一半接过去。补名要在写盘之前，落盘与资料库才会是同一个名字。
+   */
+  const completed = completeTarget(context, dir, target, taken.content, source);
+  if (completed.kind === 'rejected') {
+    return { kind: 'rejected', result: completed.result };
+  }
+  const landing = completed.target;
   try {
-    await context.fs.writeBytes(target.path, taken.content);
+    await context.fs.writeBytes(landing.path, taken.content);
   } catch (error) {
     return {
       kind: 'rejected',
       result: toolFailure('write-failed', `写入失败：${messageOf(error)}`),
     };
   }
-  context.ledger.markRead(target.path);
+  context.ledger.markRead(landing.path);
   return {
     kind: 'landed',
-    file: { ...target, content: taken.content, written: taken.content.byteLength, appended: false },
+    file: {
+      ...landing,
+      content: taken.content,
+      written: taken.content.byteLength,
+      appended: false,
+      naming: completed.naming,
+    },
   };
 }
 
@@ -581,7 +692,7 @@ export async function landOrReadArtifactFile(
         ),
       };
     }
-    return landSourceFile(context, target.target, source);
+    return landSourceFile(context, dir, target.target, source);
   }
   if (raw !== undefined) {
     return landArtifactFile(context, dir, input, ledger);
@@ -625,5 +736,13 @@ export async function landOrReadArtifactFile(
   // 与落盘那条路同一条纪律（`landArtifactFile` 末尾）：刚读过的内容当然算"已经知道"，
   // 后续 `Edit` / `Write` 不必再读一遍。
   context.ledger.markRead(target.path);
-  return { kind: 'landed', file: { ...target, content, written: 0, appended: false } };
+  /*
+   * **收尾这条路不补扩展名**：盘上那份在若干次调用之前就以这个名字写下了，这里改名会
+   * 让「资料库里的名字」与「盘上的文件名」分家，而两者分家之后没有任何一处说得清
+   * 哪一个才作数。名字缺扩展名这件事仍然会经 `naming.missing` 出现在回执里。
+   */
+  return {
+    kind: 'landed',
+    file: { ...target, content, written: 0, appended: false, naming: namingOf(target.name) },
+  };
 }
