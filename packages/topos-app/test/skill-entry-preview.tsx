@@ -8,6 +8,7 @@ import { slashPicks } from '@/features/skill-catalog/model/slash-picker.js';
 import { SlashPicker } from '@/features/conversation/ui/composer/SlashPicker.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import '@/shared/theme/tokens.css';
+import '@/shared/theme/antd-button.css';
 const scheme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset.scheme = scheme;
 for (const element of [document.documentElement, document.body, document.getElementById('root')!]) {
