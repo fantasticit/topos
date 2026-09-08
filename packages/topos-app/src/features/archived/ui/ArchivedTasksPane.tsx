@@ -75,7 +75,9 @@ export function ArchivedTasksPane(props: {
    * 当前值，最新的那张票就永远属于最新的那个范围。
    */
   const current = useRef(scope);
-  current.current = scope;
+  useEffect(() => {
+    current.current = scope;
+  }, [scope]);
   const refresh = useCallback(
     async (target: string, silent = false) => {
       const mine = (ticket.current += 1);
@@ -158,11 +160,16 @@ export function ArchivedTasksPane(props: {
       page.unreadable.length === 0
         ? ''
         : `暂时无法读取的 ${page.unreadable.length} 个工作区不在本次范围内。`;
+    /*
+     * **搜索不缩小删除范围，就得说出来。** 屏幕上只剩一行、确认框里却是十二个，
+     * 用户有权知道这两个数字为什么不一样。
+     */
+    const searched = query.trim() === '' ? '' : '当前的搜索不会缩小删除范围。';
     confirmOverlay({
       title: '删除全部已归档任务？',
       content:
         `将永久删除${where}中的 ${page.tasks.length} 个已归档任务及其对话记录与运行日志。` +
-        `任务列表中的任务与「我的文件」不受影响。${scoped}此操作无法撤销。`,
+        `任务列表中的任务与「我的文件」不受影响。${searched}${scoped}此操作无法撤销。`,
       okText: '全部删除',
       okButtonProps: { danger: true },
       focusable: { autoFocusButton: 'cancel' as const },
@@ -172,7 +179,13 @@ export function ArchivedTasksPane(props: {
         void port
           .purge(target)
           .then(async (outcome) => {
-            await refresh(scope);
+            /*
+             * **与 `perform` 同一条：取当前范围，不是按下按钮那一刻的。** 清空期间范围
+             * 选择器并没有禁用，用户切得走；用闭包里的 `scope` 重取的话，这次重取的票
+             * 是最新的，于是屏幕停在旧范围的页上，而选择器写着新范围——下一次「全部
+             * 删除」的确认框就会拿旧范围的条数去描述新范围的删除。
+             */
+            await refresh(current.current);
             if (outcome.failed > 0) {
               setError(
                 `已删除 ${outcome.deleted} 个，${outcome.failed} 个未能删除，它们仍在下面的列表中。请稍后重试。`,
@@ -239,16 +252,19 @@ export function ArchivedTasksPane(props: {
          * 的数字，落在这一页唯一不可撤销的动作上。
          */}
         {/*
-         * **口径是「已列出」，不是「共」。**
+         * **口径是「已列出」，数的是屏幕上真正列着的那些。**
          *
          * 有工作区读不出来时，这个数字只覆盖读得出来的那些——说「共 N 个」是在替一件
          * 这一层根本不知道的事下结论。但也不该把数字整个收起：那样屏幕上一个存量指示
-         * 都没有，而「全部删除」的确认框里照旧会蹦出一个数字。换个口径两种处境都成立，
-         * 也不必为此分两条渲染路径。
+         * 都没有，而「全部删除」的确认框里照旧会蹦出一个数字。
+         *
+         * **数的是 `shown` 不是 `page.tasks`**：搜索之后两者会分叉，而「已列出」这句话
+         * 说的就是屏幕上这几行——数一个屏幕上看不到的总数，这句话当场变成假话。
+         * 删除范围与搜索无关，那件事由确认文案自己讲明白。
          */}
         {loading ? null : (
           <span className={styles.count} data-testid="archived-count">
-            已列出 {page.tasks.length} 个已归档任务
+            已列出 {shown.length} 个已归档任务
           </span>
         )}
         {/* 一条可删的都没有时不摆这颗危险按钮：点了什么也不会发生的按钮比没有更糟。 */}

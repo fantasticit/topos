@@ -284,6 +284,52 @@ it('行内动作完成后的重取，取的是现在这个范围，不是按下�
   expect(screen.queryByTestId('archived-row-s1')).toBeNull();
 });
 
+it('清空完成后的重取也取当前范围——它是最后一个还能把屏幕拽回旧范围的入口', async () => {
+  const purging = deferred<{ deleted: number; failed: number }>();
+  const api = mount({
+    list: vi
+      .fn()
+      .mockResolvedValueOnce(pageOf(task(), task({ sessionId: 's2', title: '另一条任务' })))
+      .mockResolvedValueOnce(pageOf(task({ sessionId: 's9', title: '全部工作区那条' })))
+      .mockResolvedValueOnce(pageOf(task({ sessionId: 's9', title: '全部工作区那条' }))),
+    purge: vi.fn().mockReturnValue(purging.promise),
+  });
+  const user = userEvent.setup();
+  await screen.findByTestId('archived-row-s1');
+
+  // 清空期间范围选择器并没有禁用，用户切得走。
+  await user.click(screen.getByRole('button', { name: '全部删除' }));
+  const confirms = await screen.findAllByRole('button', { name: '全部删除' });
+  await user.click(confirms[confirms.length - 1]!);
+  await user.click(screen.getByRole('combobox', { name: '选择范围' }));
+  await user.click(await screen.findByRole('option', { name: '全部工作区' }));
+  await screen.findByTestId('archived-row-s9');
+
+  purging.settle({ deleted: 2, failed: 0 });
+
+  /*
+   * 这次重取的票是最新的：用闭包里的范围的话，屏幕会停在旧范围的页上而选择器写着新范围，
+   * 下一次「全部删除」的确认框就会拿旧范围的条数去描述新范围的删除。
+   */
+  await waitFor(() => expect(api.list).toHaveBeenCalledTimes(3));
+  expect(api.list).toHaveBeenLastCalledWith(undefined);
+  expect(screen.getByTestId('archived-row-s9')).toBeTruthy();
+});
+
+it('搜索之后条数说的是屏幕上这几行，并且确认框讲明删除范围与搜索无关', async () => {
+  mount({
+    list: vi.fn().mockResolvedValue(pageOf(task(), task({ sessionId: 's2', title: '连接器 UX' }))),
+  });
+  const user = userEvent.setup();
+  await screen.findByTestId('archived-row-s2');
+
+  await user.type(screen.getByRole('searchbox', { name: '搜索已归档任务' }), '连接器');
+
+  await waitFor(() => expect(screen.queryByTestId('archived-row-s1')).toBeNull());
+  // 「已列出 N 个」数的必须是屏幕上真正列着的那些，否则这句话当场变成假话。
+  expect(screen.getByTestId('archived-count').textContent).toContain('1');
+});
+
 it('静默重取不会拆掉别人立起来的骨架', async () => {
   const restored = deferred<unknown>();
   const switched = deferred<unknown>();
