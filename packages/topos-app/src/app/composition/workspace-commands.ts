@@ -49,17 +49,18 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
       })
       .catch(reportTo(dispatchLive));
   };
-  const handleCreateWorkspace: (workspaceId: string, root?: string) => void = (
+  const handleCreateWorkspace: (workspaceId: string, root?: string) => Promise<void> = async (
     workspaceId,
     root,
   ) => {
     if (bridge === undefined) {
       // 「工作区」是这件东西唯一的名字（`rules/user-facing-copy.md` 裁决二）。
-      dispatchLive({ type: 'error', message: offlineMessageOf('无法新建工作区') });
-      return;
+      const message = offlineMessageOf('无法新建工作区');
+      dispatchLive({ type: 'error', message });
+      throw new Error(message);
     }
+    await createWorkspace(bridge, workspaceId, dispatchLive, root);
     dispatch({ type: 'workspace', workspaceId });
-    void createWorkspace(bridge, workspaceId, dispatchLive, root).catch(reportTo(dispatchLive));
   };
   const handleSelectWorkspace: (workspaceId: string) => void = (workspaceId) => {
     dispatch({ type: 'workspace', workspaceId });
@@ -125,22 +126,29 @@ function createWorkspaceManagement(input: WorkspaceCommandInput) {
       dispatch({ type: 'workspace', workspaceId });
       void createLiveSession(bridge, workspaceId, workspaces, dispatch, dispatchLive);
     },
-    onRenameWorkspace: (workspaceId: string, name: string) => {
-      void renameWorkspace(bridge, workspaceId, name, dispatchLive).catch(reportTo(dispatchLive));
+    onRenameWorkspace: async (workspaceId: string, name: string) => {
+      try {
+        await renameWorkspace(bridge, workspaceId, name, dispatchLive);
+      } catch (error) {
+        reportTo(dispatchLive)(error);
+        throw error;
+      }
     },
-    onRemoveWorkspace: (workspaceId: string) => {
-      void removeWorkspace(bridge, workspaceId, dispatchLive)
-        .then(async (remaining) => {
-          if (workspaceId !== state.workspaceId) {
-            return;
-          }
-          const next = remaining[0];
-          dispatch({ type: 'workspace', workspaceId: next?.id ?? '' });
-          if (next !== undefined) {
-            await loadWorkspaceScope(bridge, next.id, dispatchLive);
-          }
-        })
-        .catch(reportTo(dispatchLive));
+    onRemoveWorkspace: async (workspaceId: string) => {
+      try {
+        const remaining = await removeWorkspace(bridge, workspaceId, dispatchLive);
+        if (workspaceId !== state.workspaceId) {
+          return;
+        }
+        const next = remaining[0];
+        dispatch({ type: 'workspace', workspaceId: next?.id ?? '' });
+        if (next !== undefined) {
+          await loadWorkspaceScope(bridge, next.id, dispatchLive);
+        }
+      } catch (error) {
+        reportTo(dispatchLive)(error);
+        throw error;
+      }
     },
   };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildLibraryHierarchy, fileVisualKindOf } from '@/features/library/model/index.js';
+import { filterLibrary } from '@/features/library/ui/AppLibrary.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 
 function file(
@@ -56,6 +57,30 @@ describe('我的文件层级', () => {
     expect(tree[0]?.nodeType).toBe('workspace');
     expect(tree[0]?.children?.[0]?.nodeType).toBe('task');
     expect(tree[0]?.children?.[0]?.children?.[0]?.id).toContain('x');
+  });
+
+  it('按工作区或任务名称搜索时保留完整祖先，并区分不同来源的同名文件', () => {
+    const rows = [file('a', 'w-a', 's-a', '报告.md'), file('b', 'w-b', 's-b', '报告.md')];
+    const workspaces = [
+      { id: 'w-a', name: '产品研发' },
+      { id: 'w-b', name: '客户成功' },
+    ];
+    const sessions = [
+      { sessionId: 's-a', workspaceId: 'w-a', preview: '季度规划' },
+      { sessionId: 's-b', workspaceId: 'w-b', preview: '客户回访' },
+    ];
+
+    const byWorkspace = filterLibrary(rows, '', '产品研发', workspaces, sessions);
+    const byTask = filterLibrary(rows, '', '客户回访', workspaces, sessions);
+    const workspaceTree = buildLibraryHierarchy(byWorkspace, workspaces, sessions);
+    const taskTree = buildLibraryHierarchy(byTask, workspaces, sessions);
+
+    expect(workspaceTree.map((node) => node.groupId)).toEqual(['w-a']);
+    expect(workspaceTree[0]?.children?.[0]?.groupId).toBe('s-a');
+    expect(workspaceTree[0]?.children?.[0]?.children?.[0]?.id).toBe('a');
+    expect(taskTree.map((node) => node.groupId)).toEqual(['w-b']);
+    expect(taskTree[0]?.children?.[0]?.groupId).toBe('s-b');
+    expect(taskTree[0]?.children?.[0]?.children?.[0]?.id).toBe('b');
   });
 });
 

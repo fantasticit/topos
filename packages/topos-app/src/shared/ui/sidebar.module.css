@@ -312,6 +312,11 @@
   line-height: 1.6;
 }
 
+.workspaceDialog .workspaceDialogError {
+  color: hsl(var(--danger));
+  font-size: var(--fs-xs);
+}
+
 .workspaceDialogActions {
   display: flex;
   justify-content: flex-end;

@@ -62,10 +62,10 @@ export function AppSidebar(props: {
   readonly onNew?: () => void;
   readonly onSelectWorkspace?: (workspaceId: string) => void;
   /** 新建一个空间。**不给即不显示入口**——没有能力就别画按钮。 */
-  readonly onCreateWorkspace?: (workspaceId: string, root?: string) => void;
+  readonly onCreateWorkspace?: (workspaceId: string, root?: string) => Promise<void> | void;
   readonly onNewInWorkspace?: (workspaceId: string) => void;
-  readonly onRenameWorkspace?: (workspaceId: string, name: string) => void;
-  readonly onRemoveWorkspace?: (workspaceId: string) => void;
+  readonly onRenameWorkspace?: (workspaceId: string, name: string) => Promise<void> | void;
+  readonly onRemoveWorkspace?: (workspaceId: string) => Promise<void> | void;
   /**
    * 归档一条任务。同样是**不给即不显示入口**。
    *
@@ -459,7 +459,7 @@ function WorkspaceCreateButton(props: { readonly enabled: boolean; readonly onCl
 function WorkspaceCreateDialog(props: {
   readonly open: boolean;
   readonly onClose: () => void;
-  readonly onConfirm?: ((workspaceId: string, root?: string) => void) | undefined;
+  readonly onConfirm?: ((workspaceId: string, root?: string) => Promise<void> | void) | undefined;
 }) {
   if (props.onConfirm === undefined) {
     return null;

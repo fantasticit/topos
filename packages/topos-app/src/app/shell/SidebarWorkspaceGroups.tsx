@@ -6,6 +6,7 @@ import { SidebarSessionRow } from '@/features/conversation/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
+import { messageOf } from '@/shared/lib/report-error.js';
 import styles from '@/shared/ui/sidebar.module.css';
 
 interface WorkspaceGroupsProps {
@@ -19,8 +20,9 @@ interface WorkspaceGroupsProps {
   readonly onNewTask?: ((workspaceId: string) => void) | undefined;
   readonly onArchiveSession?: ((sessionId: string) => void) | undefined;
   readonly onRevealWorkspace?: ((workspaceId: string) => void) | undefined;
-  readonly onRenameWorkspace?: ((workspaceId: string, name: string) => void) | undefined;
-  readonly onRemoveWorkspace?: ((workspaceId: string) => void) | undefined;
+  readonly onRenameWorkspace?:
+    ((workspaceId: string, name: string) => Promise<void> | void) | undefined;
+  readonly onRemoveWorkspace?: ((workspaceId: string) => Promise<void> | void) | undefined;
 }
 
 interface WorkspaceGroup {
@@ -33,6 +35,8 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
   const [renaming, setRenaming] = useState<ListedWorkspace | null>(null);
   const [removing, setRemoving] = useState<ListedWorkspace | null>(null);
   const [draftName, setDraftName] = useState('');
+  const [pending, setPending] = useState<'rename' | 'remove' | null>(null);
+  const [dialogError, setDialogError] = useState('');
   const groups = workspaceGroupsOf(props.workspaces, props.sessions).filter(
     (group) => !props.hideEmpty || group.sessions.length > 0,
   );
@@ -91,9 +95,11 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
                         }
                         if (key === 'rename') {
                           setDraftName(workspace.name);
+                          setDialogError('');
                           setRenaming(workspace);
                         }
                         if (key === 'remove') {
+                          setDialogError('');
                           setRemoving(workspace);
                         }
                       },
@@ -135,19 +141,43 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
             data-workspace-rename-input="true"
             value={draftName}
             maxLength={64}
-            onChange={(event) => setDraftName(event.currentTarget.value)}
+            disabled={pending === 'rename'}
+            status={dialogError === '' ? '' : 'error'}
+            aria-invalid={dialogError === '' ? undefined : true}
+            aria-describedby={dialogError === '' ? undefined : 'workspace-rename-error'}
+            onChange={(event) => {
+              setDraftName(event.currentTarget.value);
+              setDialogError('');
+            }}
           />
+          {dialogError === '' ? null : (
+            <p id="workspace-rename-error" className={styles.workspaceDialogError} role="alert">
+              {dialogError}
+            </p>
+          )}
           <div className={styles.workspaceDialogActions}>
-            <Button onClick={() => setRenaming(null)}>取消</Button>
+            <Button disabled={pending === 'rename'} onClick={() => setRenaming(null)}>
+              取消
+            </Button>
             <Button
               type="primary"
               data-workspace-rename-confirm="true"
-              disabled={draftName.trim() === ''}
-              onClick={() => {
-                if (renaming !== null) {
-                  props.onRenameWorkspace?.(renaming.id, draftName.trim());
+              disabled={draftName.trim() === '' || pending === 'rename'}
+              loading={pending === 'rename'}
+              onClick={async () => {
+                if (renaming === null) {
+                  return;
                 }
-                setRenaming(null);
+                setPending('rename');
+                setDialogError('');
+                try {
+                  await props.onRenameWorkspace?.(renaming.id, draftName.trim());
+                  setRenaming(null);
+                } catch (reason) {
+                  setDialogError(`无法重命名工作区：${messageOf(reason)}。请修改名称后重试。`);
+                } finally {
+                  setPending(null);
+                }
               }}
             >
               保存
@@ -159,17 +189,34 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
         <div className={styles.workspaceDialog} data-workspace-remove-modal="true">
           <strong>从列表中移除工作区？</strong>
           <p>本地目录、任务记录和文件都不会被删除。之后可重新添加这个目录。</p>
+          {dialogError === '' ? null : (
+            <p className={styles.workspaceDialogError} role="alert">
+              {`无法移除工作区：${dialogError}`}
+            </p>
+          )}
           <div className={styles.workspaceDialogActions}>
-            <Button onClick={() => setRemoving(null)}>取消</Button>
+            <Button disabled={pending === 'remove'} onClick={() => setRemoving(null)}>
+              取消
+            </Button>
             <Button
               danger
               type="primary"
               data-workspace-remove-confirm="true"
-              onClick={() => {
-                if (removing !== null) {
-                  props.onRemoveWorkspace?.(removing.id);
+              loading={pending === 'remove'}
+              onClick={async () => {
+                if (removing === null) {
+                  return;
                 }
-                setRemoving(null);
+                setPending('remove');
+                setDialogError('');
+                try {
+                  await props.onRemoveWorkspace?.(removing.id);
+                  setRemoving(null);
+                } catch (reason) {
+                  setDialogError(`${messageOf(reason)}。请稍后重试。`);
+                } finally {
+                  setPending(null);
+                }
               }}
             >
               从列表移除
