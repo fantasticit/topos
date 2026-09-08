@@ -14,6 +14,7 @@
     "**/*.css"
   ],
   "scripts": {
+    "test": "vitest run",
     "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ext .ts,.tsx --max-warnings=0"
@@ -30,6 +31,7 @@
     "@topos/core": "workspace:*"
   },
   "devDependencies": {
+    "vitest": "^2.1.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/node": "^22.7.4",
