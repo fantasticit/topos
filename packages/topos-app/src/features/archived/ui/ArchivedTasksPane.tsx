@@ -67,10 +67,12 @@ export function ArchivedTasksPane(props: {
    */
   const ticket = useRef(0);
   /*
-   * **票之外还要比一次目标范围。** 票只排发起顺序，不排"这次取的是不是用户现在看的那个
-   * 范围"：行内动作（恢复、删除）的那次静默重取带的是**按下按钮那一刻**的范围，而用户
-   * 完全可以在它回来之前把范围切走——那时它的票是最新的，于是它赢，屏幕上又变成
-   * "范围是新的、条数是旧的"。
+   * **"现在是哪个范围"要随手拿得到。**
+   *
+   * 行内动作（恢复、删除）完成之后要重取一次，而那次重取如果用闭包里捕获的 `scope`，
+   * 取的就是**按下按钮那一刻**的范围——用户完全可以在动作回来之前把范围切走，那时这次
+   * 重取的票是最新的，于是它赢，屏幕上又变成"范围是新的、条数是旧的"。让它从这里取
+   * 当前值，最新的那张票就永远属于最新的那个范围。
    */
   const current = useRef(scope);
   current.current = scope;
@@ -82,7 +84,7 @@ export function ArchivedTasksPane(props: {
       }
       try {
         const next = await port.list(target === ALL ? undefined : target);
-        if (mine !== ticket.current || target !== current.current) {
+        if (mine !== ticket.current) {
           return;
         }
         setPage(next);
@@ -90,7 +92,7 @@ export function ArchivedTasksPane(props: {
         setError('');
       } catch (cause: unknown) {
         // 过期那次的失败也不该出声：它报的是一个用户已经离开的范围。
-        if (mine === ticket.current && target === current.current) {
+        if (mine === ticket.current) {
           throw cause;
         }
       } finally {
@@ -111,7 +113,7 @@ export function ArchivedTasksPane(props: {
     setError('');
     setBusyId(row.sessionId);
     void action()
-      .then(() => refresh(scope, true))
+      .then(() => refresh(current.current, true))
       .catch((cause: unknown) => {
         setError(messageOf(cause));
       })
@@ -237,13 +239,16 @@ export function ArchivedTasksPane(props: {
          * 的数字，落在这一页唯一不可撤销的动作上。
          */}
         {/*
-         * 有工作区读不出来时连条数一起收起：那个数字只覆盖读得出来的那些，而
-         * 「共 0 个已归档任务」与旁边那句「暂时无法读取」放在同一屏上，说的是两件
-         * 互相打架的事——读不出来的里面有没有东西，这一层根本无从知道。
+         * **口径是「已列出」，不是「共」。**
+         *
+         * 有工作区读不出来时，这个数字只覆盖读得出来的那些——说「共 N 个」是在替一件
+         * 这一层根本不知道的事下结论。但也不该把数字整个收起：那样屏幕上一个存量指示
+         * 都没有，而「全部删除」的确认框里照旧会蹦出一个数字。换个口径两种处境都成立，
+         * 也不必为此分两条渲染路径。
          */}
-        {loading || page.unreadable.length > 0 ? null : (
+        {loading ? null : (
           <span className={styles.count} data-testid="archived-count">
-            共 {page.tasks.length} 个已归档任务
+            已列出 {page.tasks.length} 个已归档任务
           </span>
         )}
         {/* 一条可删的都没有时不摆这颗危险按钮：点了什么也不会发生的按钮比没有更糟。 */}
