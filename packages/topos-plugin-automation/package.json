@@ -117,5 +117,10 @@
   },
   "sideEffects": [
     "**/*.css"
-  ]
+  ],
+  "topos": {
+    "runtimeDependencies": [
+      "proper-lockfile"
+    ]
+  }
 }

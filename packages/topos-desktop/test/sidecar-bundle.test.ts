@@ -17,8 +17,9 @@
  *     `@topos/core` 那两个常量回推的就是这一层，铺错一级，提示词整份装配不出来。
  */
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -205,6 +206,21 @@ describe('铺出来的包树', () => {
    * 图像能力是两个 workspace 包，由下面那条「宿主的每一个 workspace 依赖都得铺」
    * 的用例守着——**判据从一个写死的路径换成了一条从依赖表推出来的规则，更硬不是更松**。
    */
+  it('后台服务不携带浏览器依赖，文件数和体积保持在分发预算内', () => {
+    for (const name of ['antd', 'streamdown', 'lucide-react']) {
+      expect(existsSync(path.join(staged, 'node_modules', name))).toBe(false);
+    }
+    const files = readdirSync(staged, { recursive: true, withFileTypes: true }).filter((entry) =>
+      entry.isFile(),
+    );
+    const bytes = files.reduce(
+      (total, entry) => total + statSync(path.join(entry.parentPath, entry.name)).size,
+      0,
+    );
+    expect(files.length).toBeLessThan(30_000);
+    expect(bytes).toBeLessThan(300 * 1024 * 1024);
+  });
+
   it('宿主自带的人格节铺进去了', () => {
     expect(existsSync(path.join(staged, 'prompts', '05-persona.md'))).toBe(true);
   });
@@ -271,26 +287,20 @@ describe('铺出来的包树', () => {
       existsSync(path.join(core, 'prompts')),
       existsSync(path.join(skill, 'assets', 'skills')),
       existsSync(path.join(skill, 'prompts', '56-skills.md')),
-      existsSync(path.join(staged, 'node_modules', '@topos', 'core', 'node_modules', 'openai')),
+      existsSync(createRequire(path.join(core, 'package.json')).resolve('openai')),
     ]).toEqual([true, true, true, true, true, true, true]);
   });
 
   it('工作区包的外部运行时依赖按真实依赖树铺入 sidecar', () => {
-    const lock = path.join(
-      staged,
-      'node_modules',
-      '@topos',
-      'plugin-memory',
-      'node_modules',
-      'proper-lockfile',
+    const consumer = createRequire(
+      path.join(staged, 'node_modules/@topos/plugin-memory/package.json'),
     );
-
-    expect([
-      existsSync(path.join(lock, 'package.json')),
-      existsSync(path.join(lock, 'node_modules', 'graceful-fs', 'package.json')),
-      existsSync(path.join(lock, 'node_modules', 'retry', 'package.json')),
-      existsSync(path.join(lock, 'node_modules', 'signal-exit', 'package.json')),
-    ]).toEqual([true, true, true, true]);
+    const lock = consumer.resolve('proper-lockfile');
+    const dependencies = createRequire(lock);
+    expect(typeof dependencies('graceful-fs').readFile).toBe('function');
+    expect(typeof dependencies('retry').operation).toBe('function');
+    expect(dependencies('signal-exit')).toBeDefined();
+    expect(typeof consumer('proper-lockfile').lock).toBe('function');
   });
 
   /**
@@ -512,7 +522,7 @@ describe('铺出来的包树', () => {
     expect([
       lstatSync(path.join(staged, 'node_modules', '@topos', 'core')).isSymbolicLink(),
       lstatSync(
-        path.join(staged, 'node_modules', '@topos', 'core', 'node_modules', 'openai'),
+        createRequire(path.join(staged, 'node_modules/@topos/core/package.json')).resolve('openai'),
       ).isSymbolicLink(),
     ]).toEqual([false, false]);
   });

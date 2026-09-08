@@ -1,4 +1,5 @@
-import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile, cp, rename } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
@@ -34,6 +35,175 @@ it.each([
       },
     });
     expect(staged).toEqual([path.join('node_modules', name)]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('共享依赖只复制一次，两个消费者都能在隔离产物中运行', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-shared-dependency-'));
+  try {
+    const host = path.join(root, 'packages', 'topos-host');
+    await mkdir(host, { recursive: true });
+    await writeFile(
+      path.join(host, 'package.json'),
+      JSON.stringify({ dependencies: { first: '1', second: '1' } }),
+    );
+    for (const name of ['first', 'second', 'shared']) {
+      const dir = path.join(root, 'node_modules', name);
+      await mkdir(dir, { recursive: true });
+      await writeFile(
+        path.join(dir, 'package.json'),
+        JSON.stringify({
+          name,
+          version: '1',
+          main: 'index.js',
+          dependencies: name === 'shared' ? {} : { shared: '1' },
+        }),
+      );
+      await writeFile(
+        path.join(dir, 'index.js'),
+        name === 'shared' ? 'module.exports = 42;' : 'module.exports = require("shared");',
+      );
+    }
+    const output = path.join(root, 'output');
+    const copied: string[] = [];
+    await stageExternalRuntimeDependencies({
+      repoRoot: root,
+      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      copy: async (source: string, target: string) => {
+        copied.push(path.basename(source));
+        await cp(source, path.join(output, target), {
+          recursive: true,
+          filter: (entry) => entry === source || path.basename(entry) !== 'node_modules',
+        });
+      },
+    });
+    await rename(path.join(root, 'node_modules'), path.join(root, 'source-offline'));
+    const require_ = createRequire(path.join(output, 'entry.cjs'));
+    expect([require_('first'), require_('second')]).toEqual([42, 42]);
+    expect(copied.filter((name) => name === 'shared')).toHaveLength(1);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('插件声明后台依赖后，不要求安装仅由浏览器使用的依赖', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-node-dependency-'));
+  try {
+    const host = path.join(root, 'packages', 'topos-host');
+    const server = path.join(host, 'node_modules', 'server');
+    await mkdir(server, { recursive: true });
+    await writeFile(
+      path.join(host, 'package.json'),
+      JSON.stringify({
+        dependencies: { server: '1', browser: '1' },
+        topos: { runtimeDependencies: ['server'] },
+      }),
+    );
+    await writeFile(
+      path.join(server, 'package.json'),
+      JSON.stringify({ name: 'server', main: 'index.js' }),
+    );
+    await writeFile(path.join(server, 'index.js'), 'module.exports = 1;');
+    const copied: string[] = [];
+    await stageExternalRuntimeDependencies({
+      repoRoot: root,
+      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      copy: async (source: string) => {
+        copied.push(path.basename(source));
+      },
+    });
+    expect(copied).toEqual(['server']);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('宿主与插件依赖同名不同版本时，隔离产物仍各自解析正确版本', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-versioned-dependency-'));
+  try {
+    const packages = [
+      { dir: 'topos-host', name: '@topos/host' },
+      { dir: 'plugin', name: '@topos/plugin' },
+    ];
+    for (const [index, one] of packages.entries()) {
+      const consumer = path.join(root, 'packages', one.dir);
+      const dependency = path.join(consumer, 'node_modules', 'shared');
+      await mkdir(dependency, { recursive: true });
+      await writeFile(
+        path.join(consumer, 'package.json'),
+        JSON.stringify({ dependencies: { shared: String(index + 1) } }),
+      );
+      await writeFile(
+        path.join(dependency, 'package.json'),
+        JSON.stringify({ name: 'shared', version: String(index + 1), main: 'index.js' }),
+      );
+      await writeFile(path.join(dependency, 'index.js'), `module.exports = ${index + 1};`);
+    }
+    const output = path.join(root, 'output');
+    await stageExternalRuntimeDependencies({
+      repoRoot: root,
+      packages,
+      copy: async (source: string, target: string) => {
+        await cp(source, path.join(output, target), {
+          recursive: true,
+          filter: (entry) => entry === source || path.basename(entry) !== 'node_modules',
+        });
+      },
+    });
+    expect(createRequire(path.join(output, 'entry.cjs'))('shared')).toBe(1);
+    expect(createRequire(path.join(output, 'node_modules/@topos/plugin/entry.cjs'))('shared')).toBe(
+      2,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('循环依赖与局部版本共存时，复制完成后仍能按 Node 规则加载', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-cycle-dependency-'));
+  try {
+    const host = path.join(root, 'packages', 'topos-host');
+    await mkdir(host, { recursive: true });
+    await writeFile(
+      path.join(host, 'package.json'),
+      JSON.stringify({ dependencies: { first: '1', shared: '1' } }),
+    );
+    for (const [name, version, dependencies, source] of [
+      [
+        'first',
+        '1',
+        { second: '1', shared: '2' },
+        'exports.value = 1; exports.other = require("second").value; exports.version = require("shared");',
+      ],
+      ['second', '1', { first: '1' }, 'exports.value = require("first").value + 1;'],
+      ['shared', '1', {}, 'module.exports = 1;'],
+      ['first/node_modules/shared', '2', {}, 'module.exports = 2;'],
+    ] as const) {
+      const dir = path.join(root, 'node_modules', name);
+      await mkdir(dir, { recursive: true });
+      await writeFile(
+        path.join(dir, 'package.json'),
+        JSON.stringify({ name: path.basename(name), version, dependencies, main: 'index.js' }),
+      );
+      await writeFile(path.join(dir, 'index.js'), source);
+    }
+    const output = path.join(root, 'output');
+    await stageExternalRuntimeDependencies({
+      repoRoot: root,
+      packages: [{ dir: 'topos-host', name: '@topos/host' }],
+      copy: async (source: string, target: string) => {
+        await cp(source, path.join(output, target), {
+          recursive: true,
+          filter: (entry) => entry === source || path.basename(entry) !== 'node_modules',
+        });
+      },
+    });
+    await rename(path.join(root, 'node_modules'), path.join(root, 'source-offline'));
+    const require_ = createRequire(path.join(output, 'entry.cjs'));
+    expect(require_('shared')).toBe(1);
+    expect(require_('first')).toEqual({ value: 1, other: 2, version: 2 });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
