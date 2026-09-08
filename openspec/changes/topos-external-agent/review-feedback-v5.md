@@ -2,6 +2,8 @@
 
 日期：2026-09-08。审查基线：`1cf68950`，范围为本轮未提交增量及它实际调用的既有路径。审查者未参与实现；未把作者的测试声明当作验证证据。以下为发现时的状态，主线程正在处理两项阻断问题，处理后的代码须另行复核。
 
+**最新状态：第三轮已对代码提交 `f5d4f2ac` 复核，R1、R2、R3 均已关闭，未发现新增阻断问题。** 以下保留每轮发现和失败证据；最终结论及本次实际运行的验证见文末。变异和最终推送门禁不在独立审查者已完成的声明内。
+
 ## 阻断问题
 
 ### R1 / Major（P1）：启动失败后实时对话仍停在“执行中”
@@ -112,3 +114,27 @@ await Promise.allSettled([
 `git merge-base --is-ancestor ab3be6d7 HEAD` 返回 0。`build-sidecar.mjs`、`stage-runtime-dependencies.mjs`、`host-wiring.ts` 与整个 `host/src/mcp-connectors` 相对该主干没有差异（`git diff --quiet` 返回 0）。另打开实际代码核对：sidecar 仍从 `@topos/host` 的运行依赖动态遍历工作区包；连接器仍保留 `options.mcpConnectors` 注入和内置四提供方装配，`HostOptions` 保留提供方字段并另加外部监督器字段。这里证明了 rebase 未覆盖这部分主干实现，不冒称独立重跑了完整桌面铺包或连接器套件。
 
 结论：R1/R2 已关闭；R3 必须处理并取得新鲜定向证据。本轮未执行变异，最终门禁由主线程继续完成。提交元数据也已提醒作者按仓库要求补正 `fix(scope)` 与根因、修复方式、范围正文。
+
+## 第三轮复核：`f5d4f2ac`，R3 关闭
+
+审查对象为 `f5d4f2ac1872a11745a3b5b394e843bd3690c3f6`。相对第二轮代码，仅变更工作项锁、子项结算包装、新增两种并发包装回归，并为首次真实宿主失败反馈用例补充十秒条件轮询预算；没有削弱任何行为断言。
+
+`withWorkLock` 现在使用稳定字符串键，跨正常发布存储与恢复存储包装共享串行队列。`child:<workId>` 完整覆盖子项读取、终态判断和更新；父项创建/重开与关闭统一使用 `parent:<containerId>`。当前调用链没有父项锁内再等待子项锁的反向路径。异常处理保留拒绝结果，并允许后续操作继续，最终释放对应占位。
+
+新增回归与原始失败条件吻合：同一和不同 WorkStore 包装同时 failed/cancelled 结算，断言两项操作均成功且已落盘终态不被后到操作改写。独立复跑初审的纯内存交错实验，并额外交换失败/取消的先后顺序，四种形态均取得两项 fulfilled：
+
+| 包装 | 先到结论  | 操作结果              | 父子终态              |
+| ---- | --------- | --------------------- | --------------------- |
+| 相同 | failed    | fulfilled / fulfilled | failed / failed       |
+| 不同 | failed    | fulfilled / fulfilled | failed / failed       |
+| 相同 | cancelled | fulfilled / fulfilled | cancelled / cancelled |
+| 不同 | cancelled | fulfilled / fulfilled | cancelled / cancelled |
+
+本轮独立验证：
+
+- `pnpm --filter @topos/plugin-external-agent exec vitest run test/task-work.test.ts test/task-manager.test.ts test/task-repository.test.ts`：3 文件、11 用例通过，退出码 0。
+- `pnpm --filter @topos/host exec vitest run test/external-conversation.test.ts test/external-recovery.test.ts`：原先失败的完整组现为 2 文件、11 用例通过，退出码 0；包含 R1 启动异常、旧任务恢复、失败终态、停止和立即续作。
+- 上表独立交错脚本：退出码 0，未启动任何 Provider。
+- `git diff --check 0f10dc2c HEAD`：无输出，退出码 0。
+
+此前应用六条通过的代码在这一轮未变，不重复运行；主干 sidecar/连接器装配也未产生新增差异。R1/R2 的修正仍在当前代码中。R3 复核关闭，当前审查范围内没有未处理的代码阻断项。历史组测失败继续保留为真实证据，不被本轮成功覆盖。未执行变异或完整桌面/连接器套件，最终门禁仍由主线程完成。
