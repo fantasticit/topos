@@ -1,16 +1,20 @@
-import type { Editor } from '@tiptap/core';
+import type { Editor, JSONContent } from '@tiptap/core';
 import type { Mention } from '@/shared/lib/mention.js';
 import { segmentsOf } from '@/shared/lib/mention.js';
 
-export function composerDocument(text: string) {
-  const content = segmentsOf(text).map((part) =>
-    part.type === 'mention'
-      ? { type: 'mention', attrs: { ...part.mention } }
-      : { type: 'text', text: part.text },
-  );
+export function composerDocument(text: string, references = true) {
   return {
     type: 'doc',
-    content: [{ type: 'paragraph', ...(content.length === 0 ? {} : { content }) }],
+    content: text.split('\n').map((line) => {
+      const parts = references ? segmentsOf(line) : [{ type: 'text' as const, text: line }];
+      const content = parts.flatMap<JSONContent>((part) => {
+        if (part.type === 'mention') {
+          return [{ type: 'mention', attrs: { ...part.mention } }];
+        }
+        return part.text === '' ? [] : [{ type: 'text', text: part.text }];
+      });
+      return { type: 'paragraph', ...(content.length === 0 ? {} : { content }) };
+    }),
   };
 }
 

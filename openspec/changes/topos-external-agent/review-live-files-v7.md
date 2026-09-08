@@ -118,3 +118,37 @@
 结果：**2 条通过、3 条跳过，退出码 0**；测试结束时刻在作者开始后续源码变异之前，已通知作者不再并行运行测试。未运行整包或全仓测试，未修改产线源码。
 
 最终独立审查判断：**R1–R6 均关闭，限定增量范围内没有剩余必须修复项。** 可以继续作者负责的变异、门禁和交付记录；本结论不替代尚待执行的提交/推送门禁，也不宣称本机未验收的 Claude Code 真实兼容性已经验证。
+
+## Rebase 与冲突解决后的限定复查（2026-09-08）
+
+复查对象：基于中心仓 `main 6cea824c` 的 `HEAD a9154b56`。开始时工作树干净。本次仅检查冲突解决和最后补充接线，不重跑此前整包或全仓验证。
+
+- `AppWorkspace` 保留主干 `workspaceManagement` 获取与展开传递，以及 `libraryTaskHandler` → `WorkspaceRoutes.onAddFilesToTask` → 资料库 `onAddToTask`；本功能的外部 onboarding、配置端口、当前对话记录入口与固定引擎入口同时保留。
+- `ComposerEditorHandle.setText` 保留主干的第二个参数签名；实际文档构建统一经已有 `composerDocument` 和 `segmentsOf`，文件引用与外部执行者引用均可生成对应节点，没有回退为只处理外部执行者的专用解析器。
+- 主干已将资料库列抽取到 `library-columns.tsx`，`AppLibrary` 正在消费该列工厂；`canDeleteFile === false` 的限制位于真实被调用的列组件。`library-parse` 已明确保留布尔字段，解析后经表格/树形行进入列组件。下载按钮仍位于实际 `PreviewOverlay`。
+- `sessions-parse` 只接受明确布尔 `hasExternalTasks: true`，不把父会话伪装为固定外部 engine，也不接受字符串 `true`。
+- `tools/guard-push-review.d.mts` 对照中心仓没有差异，所需导出由主干提供，无重复声明或缺失。
+- 对冲突文件检索未发现残留冲突标记；`git diff --check` 退出码 0。
+- 已读取三项变异脚本与结果：分别破坏真实宿主观察接线、规范路径核验、pending 取消终态，结果各记 1 条失败、退出码 1、逐字节还原为 true；脚本在 finally 中恢复源文件，并核对 SHA-256。没有把未匹配目标或零失败当作检出。
+- 宽窄 UI 检查 JSON 记录 1280 亮色与 430 暗色均无横向溢出、各一个文件卡片和预览、异常数组为空；验收文档明确说明含本地用户内容的截图只保留临时目录，不冒称已提交实现图。v7 清单已完成项与实现、回归、变异记录相符，最终推送/PR 更新仍保持未勾选。
+
+本轮实际运行：
+
+`pnpm --filter @topos/app exec vitest run test/integration/file-delete-ui.test.tsx test/features/conversation/data/sessions-parse.test.ts -t '外部'`
+
+结果：**2 个文件通过，2 条通过、3 条跳过，退出码 0**。它们分别验证删除限制穿过资料库解析到达真实界面，以及外部任务元数据的解析边界。
+
+结论：**本轮冲突解决和新增接线未发现必须修复项，R1–R6 继续保持关闭。** 可执行正常推送门禁；本审查未代替或绕过门禁，也未宣称尚未执行的推送已经成功。
+
+## 编辑器主干兼容补丁的最终静态复查（2026-09-08）
+
+本轮仅复查 `ComposerEditor.tsx` 与 `editor-recipient.ts` 的合并兼容补丁，并核对既有 `recipientOf` 的首地址判据；依作者要求不再运行测试。
+
+- `setText(text, references = false)` 现在实际使用第二个参数，不再只是保留签名。没有执行者首地址时遵循主干的显式引用开关；只有开头除空白外没有其他内容、且第一个引用确为 agent 时，才自动启用引用解析。正文中偶然出现的 agent 引用不会触发该分支。
+- `composerDocument` 对每一行独立构建 paragraph，保留连续换行及末尾空段；空行不创建非法空 text 节点。关闭 references 时文本保持字面值，开启时继续使用已有 `segmentsOf`，不另造文件或执行者解析语法。
+- `flatMap<JSONContent>` 固定节点类型，mention 的 attrs 与文本节点保持 Tiptap 文档约束。初始化仍使用该函数的缺省引用解析，外部地址恢复接线保留。
+- 本补丁补齐了此前「保留主干第二参数」表述中仅签名层面的不足；现在参数语义与分段结构也得到保留。
+
+作者提供的验证结果为 library-task-wire 1 条、composer-recipient 2 条通过；本 reviewer 未重复运行，也不将仍在执行的 App typecheck 记成已通过。
+
+静态复查结论：**两文件补丁未发现必须修复项；此前 R1–R6 关闭状态保持，可在剩余类型检查及正常推送门禁确认后交付。**
