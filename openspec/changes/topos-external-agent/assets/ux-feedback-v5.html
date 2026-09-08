@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>外部 Agent UX v5 · 设计初稿</title>
+    <style>
+      :root {
+        --bg: #fff;
+        --surface: #fafafa;
+        --fg: #242424;
+        --muted: #777;
+        --border: #e5e5e5;
+        --accent: #24734b;
+        --error: #b63838;
+        --chip: #f1f1ef;
+      }
+      html[data-theme='dark'] {
+        --bg: #171717;
+        --surface: #202020;
+        --fg: #eee;
+        --muted: #aaa;
+        --border: #383838;
+        --accent: #89c6a2;
+        --error: #f18f8f;
+        --chip: #2c2c29;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          15px/1.6 system-ui,
+          'Microsoft YaHei',
+          sans-serif;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        background: transparent;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 6px 14px;
+        cursor: pointer;
+      }
+      button.primary {
+        background: var(--fg);
+        color: var(--bg);
+      }
+      header.top {
+        height: 70px;
+        border-bottom: 1px solid var(--border);
+        padding: 18px 5%;
+        display: flex;
+        gap: 30px;
+        align-items: center;
+      }
+      .brand {
+        font-weight: 650;
+      }
+      .page {
+        max-width: 850px;
+        margin: 0 auto;
+        padding: 30px 24px;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .chat {
+        min-height: 630px;
+        display: flex;
+        flex-direction: column;
+      }
+      .user {
+        align-self: flex-end;
+        padding: 10px 16px;
+        border-radius: 15px;
+        background: var(--chip);
+      }
+      .speaker {
+        margin-top: 48px;
+        font-weight: 650;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .icon {
+        width: 30px;
+        height: 30px;
+        border: 1px solid var(--border);
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+      }
+      .reply {
+        padding: 14px 0 0 42px;
+        max-width: 700px;
+      }
+      .reply p {
+        margin: 6px 0;
+      }
+      .error {
+        color: var(--error);
+      }
+      .compose-area {
+        margin-top: auto;
+        padding-top: 50px;
+      }
+      .status {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 2px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 12px;
+        min-width: 0;
+      }
+      .status .title {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .status button {
+        border: 0;
+        color: var(--muted);
+        padding: 4px 9px;
+      }
+      .composer {
+        padding: 18px 20px;
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        min-height: 145px;
+        background: var(--surface);
+      }
+      .chip {
+        display: inline-block;
+        padding: 2px 8px;
+        background: var(--chip);
+        border-radius: 5px;
+        font-weight: 550;
+      }
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 45px;
+      }
+      .footer {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 10px 3px;
+        display: flex;
+        justify-content: space-between;
+        gap: 15px;
+      }
+      .tabs {
+        display: flex;
+        gap: 26px;
+        border-bottom: 1px solid var(--border);
+        padding: 12px 0;
+        margin-bottom: 30px;
+      }
+      .tabs span {
+        color: var(--muted);
+      }
+      .tabs .active {
+        color: var(--fg);
+        border-bottom: 2px solid var(--fg);
+        padding-bottom: 10px;
+        margin-bottom: -13px;
+      }
+      h1 {
+        font-size: 23px;
+        margin: 0 0 5px;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 0;
+      }
+      .profile {
+        padding: 25px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .profile-head {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 18px;
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr;
+        gap: 22px;
+      }
+      .fields label {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        font-size: 13px;
+      }
+      .fields input {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        padding: 8px 12px;
+        border-radius: 7px;
+        width: 100%;
+      }
+      .actions {
+        display: flex;
+        gap: 12px;
+        justify-content: flex-end;
+        margin-top: 18px;
+      }
+      .notice {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 12px;
+      }
+      aside {
+        border-top: 1px solid var(--border);
+        padding-top: 20px;
+        margin-top: 30px;
+      }
+      .hidden {
+        display: none;
+      }
+      .draft {
+        padding: 12px 24px;
+        color: var(--muted);
+        text-align: center;
+        font-size: 11px;
+      }
+      @media (max-width: 650px) {
+        .page {
+          padding: 22px 18px;
+        }
+        .fields {
+          grid-template-columns: 1fr;
+        }
+        .status {
+          flex-wrap: wrap;
+        }
+        .status .title {
+          min-width: 55%;
+        }
+        .footer {
+          flex-wrap: wrap;
+        }
+        .chat {
+          min-height: 590px;
+        }
+        header.top {
+          padding-inline: 18px;
+        }
+        .tabs {
+          gap: 18px;
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top"><span class="brand">象外</span><span id="title">当前对话</span></header>
+    <main class="page">
+      <section id="chat" class="chat">
+        <div class="user"><span class="chip">@Codex</span> 你好</div>
+        <div class="speaker">
+          <span class="icon">&gt;_</span>Codex <span class="meta error" id="phase">执行失败</span>
+        </div>
+        <div class="reply">
+          <p id="reply">当前模型需要更新版本的 Codex，执行未完成。</p>
+          <p class="meta" id="advice">请在外部 Agent 配置中选择兼容模型，或更新 Codex 后重试。</p>
+        </div>
+        <div class="compose-area">
+          <div class="status">
+            <strong>Codex</strong><span class="meta error" id="status">执行失败</span
+            ><span class="title meta">你好</span><button>配置</button><button>执行详情</button>
+          </div>
+          <div class="composer">
+            <span class="chip">@Codex</span> <span class="meta">继续输入指令…</span>
+            <div class="toolbar">
+              <span class="meta">项目目录 · sample</span><button class="primary">发送 ↑</button>
+            </div>
+          </div>
+          <div class="footer">
+            <span>发送即授权所选 Agent 执行本次任务</span><span>更改目录 · 配置 Agent</span>
+          </div>
+        </div>
+      </section>
+      <section id="config" class="hidden">
+        <div class="tabs">
+          <span>插件</span><span class="active">外部 Agent</span><span>连接器</span><span>MCP</span>
+        </div>
+        <h1>外部 Agent</h1>
+        <div class="meta">在对话中 @ 选择执行者。发送后直接执行，使用程序自身的登录态。</div>
+        <article class="profile">
+          <div class="profile-head">
+            <h2>Codex</h2>
+            <span class="meta">已启用 · CLI 0.139.0</span>
+          </div>
+          <div class="fields">
+            <label>程序路径<input value="codex" /></label
+            ><label>模型（可选）<input value="gpt-5.4-mini" /></label>
+          </div>
+          <div class="notice">留空使用 CLI 配置的模型。模型不兼容时，请调整模型或更新程序。</div>
+          <div class="actions">
+            <button>安装与登录指引</button><button>检查状态</button
+            ><button class="primary">保存配置</button>
+          </div>
+        </article>
+        <article class="profile">
+          <div class="profile-head">
+            <h2>Claude Code</h2>
+            <span class="meta">未检测到程序</span>
+          </div>
+          <div class="fields">
+            <label>程序路径<input value="claude" /></label
+            ><label>模型（可选）<input placeholder="使用 CLI 默认模型" /></label>
+          </div>
+          <div class="actions">
+            <button>安装与登录指引</button><button>检查状态</button
+            ><button class="primary">保存配置</button>
+          </div>
+        </article>
+        <aside class="meta">
+          直接 @ 并发送视为本次任务授权。外部程序通过自身工具执行操作；项目目录与 Git
+          工作树不构成强制沙箱。
+        </aside>
+      </section>
+    </main>
+    <div class="draft">UX v5 · 2026-09-08 · 实现前设计初稿 · 示例数据</div>
+    <script>
+      const q = new URLSearchParams(location.search);
+      document.documentElement.dataset.theme = q.get('theme') || 'light';
+      if (q.get('screen') === 'config') {
+        document.getElementById('chat').className = 'hidden';
+        document.getElementById('config').className = '';
+        document.getElementById('title').textContent = '插件';
+      }
+      if (q.get('screen') === 'running') {
+        for (const id of ['phase', 'status']) {
+          document.getElementById(id).textContent = '执行中';
+          document.getElementById(id).className = 'meta';
+        }
+        document.getElementById('reply').textContent = 'Codex 正在处理你的指令。';
+        document.getElementById('advice').textContent = '可以继续追加指令，或停止当前执行。';
+      }
+    </script>
+  </body>
+</html>
