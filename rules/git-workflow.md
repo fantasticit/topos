@@ -125,7 +125,7 @@ git push -u origin "$(git branch --show-current)"
 2. **对账**：`tasks.md` 里每一个 `[x]`，逐条去实现或用例里找证据；找不到的就是「勾了没做」。实测这一条在一次改动里抓到过三回，全是文本替换静默失败造成的。
 3. 其余维度同上。
 
-两条都是 `llm-as-judge.md` §4 的维度（那里列了完整的判据与实测教训），这里只钉**顺序**。
+两条的完整判据与实测教训都在 `llm-as-judge.md` §4。
 
 ## Commit Message 规范
 

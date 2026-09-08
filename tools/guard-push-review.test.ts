@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
+import { withoutGitRepositoryEnvironment } from './affected-tests.mjs';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,6 +8,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import {
   codeChangedFromDiff,
   diffArgsFor,
+  logArgsFor,
   codeChangedIn,
   commandHasRealPush,
   isNonCodePath,
@@ -178,6 +180,21 @@ describe('推送前独立审查门禁', () => {
    */
   test('关掉重命名检测：改名要露出源路径', () => {
     expect(diffArgsFor('abc')).toContain('--no-renames');
+    expect(logArgsFor('abc')).toContain('--no-renames');
+  });
+
+  /*
+   * 只往前走的那一档要看**这段历史里每个提交碰过什么**：`git diff` 比两棵树，
+   * 「加了又删」在它眼里等于什么都没做，而那两个提交照样会被推上远端。
+   */
+  test('看历史那一档问的是 log，且把提交头压成空行', () => {
+    expect(logArgsFor('abc')).toEqual([
+      'log',
+      '--name-only',
+      '--no-renames',
+      '--pretty=format:',
+      'abc..HEAD',
+    ]);
   });
 
   test('标记与 HEAD 一致时无需再问代码变没变', () => {
@@ -226,8 +243,23 @@ afterEach(() => {
   }
 });
 
+/*
+ * **必须剥掉 `GIT_DIR` / `GIT_WORK_TREE` / `GIT_INDEX_FILE`**（`affected-tests.test.ts`
+ * 那条同名守卫用例的全部要点）：钩子跑起来的时候这些变量可能指着**真实仓库**，而这份
+ * 用例会 `git init` / `commit` / 写标记文件。不剥掉就会把身份、提交与 review 标记写进
+ * 那个仓库，而测试报告照样一片绿。
+ *
+ * 顺带按住两个全局配置：签名（没有可用密钥时每次 commit 都失败）与 `core.hooksPath`
+ * （指向本仓钩子时，临时仓库的每次提交都会去跑它们）。
+ */
+const GIT_ISOLATION = ['-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null'];
+
 function git(cwd: string, ...args: readonly string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  return execFileSync('git', [...GIT_ISOLATION, ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: withoutGitRepositoryEnvironment(process.env),
+  }).trim();
 }
 
 /** 一个有初始提交的临时仓库，标记已记在那次提交上。 */
@@ -258,7 +290,7 @@ function runGuard(root: string): { status: number | null; stderr: string } {
     cwd: root,
     input: PUSH_PAYLOAD,
     encoding: 'utf8',
-    env: { ...process.env, ALLOW_UNREVIEWED_PUSH: '' },
+    env: { ...withoutGitRepositoryEnvironment(process.env), ALLOW_UNREVIEWED_PUSH: '' },
   });
   return { status: result.status, stderr: result.stderr };
 }
@@ -295,6 +327,20 @@ describe('推送门禁跑起来之后', () => {
     mkdirSync(path.join(root, 'rules'), { recursive: true });
     git(root, 'mv', 'seed.ts', path.join('rules', 'seed.md'));
     git(root, 'commit', '--quiet', '-m', '把代码搬进文档目录');
+
+    expect(runGuard(root).status).toBe(2);
+  });
+
+  /*
+   * **加了又删挡得住。** 两个提交连同那份文件的内容会被推上远端，而 `git diff` 比的是
+   * 两棵树——在它眼里这次推送「没有任何文件变化」。这不需要刻意为之：`git revert` 一个
+   * 试错提交、加了又删一份调试文件，都是这个形状。
+   */
+  test('先提交代码再删掉：仍然阻断', () => {
+    const { root } = repositoryWithReview();
+    commitFile(root, 'packages/a/src/secret.ts', 'export const token = 1;\n');
+    git(root, 'rm', '--quiet', path.join('packages', 'a', 'src', 'secret.ts'));
+    git(root, 'commit', '--quiet', '-m', '又删掉');
 
     expect(runGuard(root).status).toBe(2);
   });

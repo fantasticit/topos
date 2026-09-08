@@ -30,6 +30,8 @@
 
 没有改成三点：三点比的是分叉点，rebase 之后会把上游改动一起算进来，反而更松。
 
+**这一档还得看历史，不能只看两棵树。** marker 仍是 HEAD 祖先时（`git push` 的常态）改用 `git log --name-only --no-renames`：范围内每个提交碰过什么都算数。否则「先提交一份调试文件、下一个提交又删掉」在两棵树的差里等于什么都没做——两个未审提交连同内容照样上远端，而门禁打出一行「没有任何文件变化」。**这不需要刻意为之**：`git revert` 一个试错提交就是这个形状。marker 不是祖先（`amend` / `rebase`）时那段历史已不存在，只能退回树对比。
+
 **`--no-renames` 是必须的，不是风格选择。** `git diff --name-only` 默认做重命名检测，一次改名**只打印目标路径**：`git mv packages/…/src/index.ts rules/moved.md` 在判定里就只剩一份文档改动——门禁放行、打出「只改了设计文档与规则」，而那个源文件已被删掉推上远端。独立 review 实测复现，已关掉；文档目录内部的改名两边都是文档，仍然放行，不误伤。
 
 按 `guard-git-branch.mjs` 的既有立场：这道门禁挡的是手滑与顺手，不是一个决心绕过的调用方。
@@ -42,8 +44,8 @@
 
 ## 已知口子
 
-- **D3 那个「加了又删」的口子**：需要刻意为之，未做防护。（同一族的「改名搬进文档目录」已由 `--no-renames` 堵上。）
-- **一条命令里推两次时，放行说明只留最后一条**（`git push a && git push b`）。概率极低，未处理。
+- **一条命令里推两次时，放行说明只留最后一条产生说明的那次**（`git push a && git push b`）。概率极低，未处理。
+- **门禁只问 `HEAD`，不看 refspec**：`git push origin 另一条分支` / `git push --all` 会绕过它（`cd 别的仓库 && git push` 同理）。**这是既有行为，老判据一样漏**，不是本次引入；要不要堵是扩范围的决定，已交用户裁定，未在本 change 处理。
 - **`.md` 的豁免只覆盖 `openspec/` `rules/` 与仓库根**：另有 632 份包内文档（各包 README、`PRODUCT.md` 等）仍算代码，改一行就触发重审。收益没吃满，但方向保守，先这样。
-- ~~脚本 IO 层没有用例~~ **已补**：`tools/guard-push-review.test.ts` 末尾那组在临时仓库里真跑一遍脚本，钉住退出码与它留下的那行话（样板取自 `affected-tests.test.ts` 的「不继承 hook 的仓库指针」）。
+- ~~脚本 IO 层没有用例~~ **已补**：`tools/guard-push-review.test.ts` 末尾那组在临时仓库里真跑一遍脚本，钉住退出码与它留下的那行话。样板取自 `affected-tests.test.ts` 的「不继承 hook 的仓库指针」——**包括它的要点**：`git` 与被测脚本都用 `withoutGitRepositoryEnvironment` 剥掉 `GIT_DIR` / `GIT_WORK_TREE` / `GIT_INDEX_FILE`。第一版只抄了形状没抄这一点，独立 review 实测出它能把身份、提交与 review 标记写进环境变量指着的那个真实仓库，而报告一片绿。
 - **规则本身没有机检**：范围、对账、§3.5 全靠 reviewer 与作者自觉；本仓没有 CI，这一条无法改善。

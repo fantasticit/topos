@@ -7,9 +7,10 @@
  * 真实 `git push`（排除 --dry-run / -n），而当前 HEAD 尚无「已 review 记录」，则 `exit 2`
  * 阻断并把原因回灌给模型。
  *
- * 「已 review 记录」= `<git-dir>/topos-review-ok` 文件内容 == 当前 HEAD 的完整 SHA。
+ * 「已 review 记录」存在 `<git-dir>/topos-review-ok`（内容是通过审查那次的 `HEAD` SHA）。
  * 该文件在 `.git/` 内，不入库、每 clone 独立、随分支切换保留。审查通过后由
- * `node tools/guard-push-review.mjs --record` 写入当前 HEAD。
+ * `node tools/guard-push-review.mjs --record` 写入当前 HEAD。**判据不是这串 SHA 与 HEAD
+ * 相等**，见下一段。
  *
  * **HEAD 变了不必然要重审——代码变了才要。** 判据是「从已 review 的那次到现在，
  * 有没有动过代码路径」（{@link isNonCodePath} 划的那条线）：reviewer 提一句「这段注释
@@ -121,6 +122,20 @@ export function diffArgsFor(markerSha) {
 }
 
 /**
+ * 问「这段历史里**每个提交各自碰过**哪些文件」的那条 argv。
+ *
+ * 与 {@link diffArgsFor} 的区别就是这次要堵的那个口子：`git diff` 比的是两棵**树**，
+ * 于是「先提交一份调试文件、下一个提交又删掉」在它眼里等于什么都没做——两个未审提交
+ * 连同内容照样推上远端，而门禁还打出一行「没有任何文件变化」。这不需要刻意为之：
+ * `git revert` 一个试错提交、加了又删一份 `.env`，都是这个形状。
+ *
+ * `--pretty=format:` 把提交头压成空行，与文件名混在一起交给调用方按空串过滤。
+ */
+export function logArgsFor(markerSha) {
+  return ['log', '--name-only', '--no-renames', '--pretty=format:', `${markerSha}..HEAD`];
+}
+
+/**
  * `git diff --name-only` 的输出 → 有没有碰过代码。
  *
  * **`null` 原样传出去，不许塌成 `false`。** 这个函数是「判定不了就当没审过」那条不变量
@@ -201,6 +216,11 @@ function readCommandFromPayload() {
   }
 }
 
+/** 这条 git 命令跑通了吗（只看退出码，不要输出）。 */
+function gitSucceeds(args, globalArgs = []) {
+  return spawnSync('git', [...globalArgs, ...args], { encoding: 'utf8' }).status === 0;
+}
+
 function gitOutput(args, globalArgs = []) {
   const out = spawnSync('git', [...globalArgs, ...args], { encoding: 'utf8' });
   return out.status === 0 ? out.stdout.trim() : null;
@@ -225,7 +245,15 @@ function changedFilesSince(markerSha, globalArgs = []) {
   if (!isRecordedSha(markerSha)) {
     return null;
   }
-  const out = gitOutput(diffArgsFor(markerSha), globalArgs);
+  /*
+   * **只往前走的那一档看历史，改写过的那一档看树。**
+   *
+   * marker 还是 HEAD 的祖先时（`git push` 的常态），走 `git log`：范围内每个提交碰过
+   * 什么都算数，「加了又删」因此挡得住。marker 不是祖先（`commit --amend`、`rebase`）时
+   * 那段历史已经不存在，只能退回两棵树的差——那一档天然只比得出净变化。
+   */
+  const linear = gitSucceeds(['merge-base', '--is-ancestor', markerSha, 'HEAD'], globalArgs);
+  const out = gitOutput(linear ? logArgsFor(markerSha) : diffArgsFor(markerSha), globalArgs);
   return out === null ? null : out.split('\n').filter((line) => line.length > 0);
 }
 

@@ -43,7 +43,7 @@ inclusion: always
 
 一次「修复对话展示错乱」的改动里，作者自选加了一道收录侧闸门。它带来通知，通知带来文案规则，文案带来降噪，降噪带来作用域，作用域带来跨包的宿主生命周期问题——一个自选动作长成五个，最后被用户一句话全部删掉。
 
-**记录在案的那六轮审查（`openspec/changes/topos-artifact-collect-guard/tasks.md` 的四个 review 小节），没有一轮质疑过它该不该存在**——因为当时没有任何人被要求问这个问题。
+**记录在案的那六轮审查（`openspec/changes/topos-artifact-collect-guard/tasks.md` 里六个 review 小节），没有一轮质疑过它该不该存在**——因为当时没有任何人被要求问这个问题。
 
 ### 5. 输出格式（每条发现）
 

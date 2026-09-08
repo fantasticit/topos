@@ -32,9 +32,20 @@
 - [x] Minor：`llm-as-judge.md` 里核不到的数字（「十一轮」「七轮」）改成仓库里可核实的表述——那是一份 `inclusion: always` 的规则，承重论断必须查得到
 - [x] Minor：「一条命令推两次时说明只留最后一条」登记进 `design.md` 的已知口子
 
+## 第三轮独立 review 的处理
+
+- [x] **Major**：端到端用例没剥离 `GIT_DIR` / `GIT_WORK_TREE` / `GIT_INDEX_FILE`——而那正是它自称抄来的那条样板的全部要点。reviewer 实测：环境变量指着别的仓库时，这份用例会把身份、提交与 review 标记写进去，而报告 30/31 绿。已加 `withoutGitRepositoryEnvironment`，`design.md` 那句「样板取自…」也改成了实话
+- [x] **Major**：「加了又删」不需要刻意为之（`git revert` 一个试错提交就是这个形状），而门禁在这一档还打出「没有任何文件变化」。marker 仍是 HEAD 祖先时改用 `git log --name-only --no-renames` 看历史，不是祖先（amend/rebase）时才退回树对比；三处变异各红 1～3 条
+- [x] Minor：全局 `commit.gpgsign` / `core.hooksPath` 会让端到端用例整组红——已在临时仓库的每条 git 命令上按住这两个配置
+- [x] Minor：脚本文件头第一句仍是旧判据定义（读到那里就停的人会拿错定义），已改
+- [x] Minor：`tools/guard-push-review.{mjs,test.ts}` 此前不在 `TARGETED_TEST_ENTRIES` 里——改推送门禁本身，pre-push 一条用例都不跑。已登记
+- [x] Minor：`llm-as-judge.md` 里那个「四个 review 小节」实际是六个（第二轮刚要求「承重论断必须查得到」，这一句自己没过关），已改对
+- [x] Minor：「一条命令推两次」的措辞、必查清单里重复的「只钉顺序」
+- [ ] **交用户裁定，未在本 change 处理**：门禁只问 `HEAD` 不看 refspec，`git push origin 另一条分支` / `git push --all` 会绕过它。**既有行为，老判据一样漏**，堵它属于扩范围
+
 ## 验证
 
-- [x] `tools/` 五份用例全绿（`guard-push-review` 由 7 条增至 **31** 条，其中末尾 6 条在临时仓库里真跑脚本）
+- [x] `tools/` 五份用例全绿（`guard-push-review` 由 7 条增至 **33** 条，其中末尾 8 条在临时仓库里真跑脚本）
 - [x] `npx eslint tools/ --max-warnings=0`、`npx prettier --check` 改动文件：干净
-- [x] **变异检验十一处，全部被杀死**：判定不了改成放行 → 红 2；退回整目录豁免 → 红 2；去掉 SHA 校验 → 红 1；放行话术不分两种 → 红 1；根豁免扩到 `json`/`yaml` → 红 1；两点改三点 → 红 1；diff 方向反转 → 红 1；去掉 `--no-renames` → 红 3；删掉 stderr 留声 → 红 2；`notice` 条件简化 → 红 1；`reviewStillValid` 的 `=== false` 放宽 → 红 1
+- [x] **变异检验十四处，全部被杀死**（第三轮新增三处：退回纯 diff → 红 1；`log` 也开重命名检测 → 红 3；祖先判定反转 → 红 1）：判定不了改成放行 → 红 2；退回整目录豁免 → 红 2；去掉 SHA 校验 → 红 1；放行话术不分两种 → 红 1；根豁免扩到 `json`/`yaml` → 红 1；两点改三点 → 红 1；diff 方向反转 → 红 1；去掉 `--no-renames` → 红 3；删掉 stderr 留声 → 红 2；`notice` 条件简化 → 红 1；`reviewStillValid` 的 `=== false` 放宽 → 红 1
 - [x] **端到端实测**（`echo '{"tool_input":{"command":"git push"}}' | node tools/guard-push-review.mjs`）：标记精确匹配 → 0 无输出；纯文档提交 → 0 且留声；改一行代码 → 2 阻断；标记非法 → 2 阻断
