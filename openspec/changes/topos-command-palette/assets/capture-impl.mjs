@@ -71,6 +71,18 @@ try {
     width: 1440,
     height: 900,
   });
+  /*
+   * 「对话内搜索」那一层：**它与命令面板必须落在同一处**。两层浮层各摆各的位置，
+   * 用户每次都要重新找一遍焦点在哪儿。这张图是用来比对的，所以用 ⌘F 开、不开面板。
+   */
+  await capture(
+    wide,
+    'impl-09-find-in-conversation.png'.replace('.png', ''),
+    `${BASE}?scheme=light`,
+    [],
+    { width: 1440, height: 900 },
+    { opener: `{ code: 'KeyF', key: 'f', ctrlKey: true }`, expect: '[role="dialog"]' },
+  );
 } finally {
   await wide.close();
 }
@@ -125,7 +137,7 @@ try {
   await narrow.close();
 }
 
-async function capture(chrome, name, url, steps, viewport) {
+async function capture(chrome, name, url, steps, viewport, how = {}) {
   /*
    * **1 倍渲染。** 2 倍时 headless 的合成器按 `width × deviceScaleFactor` 去布局，
    * 而 DOM 那一侧仍报 430——于是窄窗口那张截出来的是宽屏布局，DOM 探针却说一切正常
@@ -134,7 +146,8 @@ async function capture(chrome, name, url, steps, viewport) {
   const page = await openPage(chrome.cdp, { ...viewport, scale: 1 });
   await page.goto(url, 2500);
   await page.evaluate(HELPERS, false);
-  await page.evaluate(`window.__palette.key({ code: 'KeyK', key: 'k', ctrlKey: true }); true;`);
+  const opener = how.opener ?? `{ code: 'KeyK', key: 'k', ctrlKey: true }`;
+  await page.evaluate(`window.__palette.key(${opener}); true;`);
   await settle(page);
   for (const step of steps) {
     if (step.value !== undefined) {
@@ -148,9 +161,10 @@ async function capture(chrome, name, url, steps, viewport) {
     }
     await settle(page);
   }
-  const open = await page.evaluate(`document.querySelector('[data-palette]') !== null`);
+  const wanted = how.expect ?? '[data-palette]';
+  const open = await page.evaluate(`document.querySelector(${JSON.stringify(wanted)}) !== null`);
   if (!open) {
-    throw new Error(`${name}: 面板没有打开，截图无意义。`);
+    throw new Error(`${name}: ${wanted} 没有出现，截图无意义。`);
   }
   const out = fileURLToPath(new URL(`${name}.png`, import.meta.url));
   // 截的是视口里那一屏：这几张要看的正是"在这个尺寸下它长什么样"。

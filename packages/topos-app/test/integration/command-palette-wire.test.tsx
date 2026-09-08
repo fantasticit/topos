@@ -77,6 +77,17 @@ it('面板里选中一条任务并回车，应用真的切到那条任务上', a
   );
 });
 
+it('侧边栏那枚放大镜就是面板的入口，侧栏里不再单独摆一个搜索框', () => {
+  const bridge = fakeBridge();
+  render(
+    <App bridge={bridge} initial={{ ...initialState(), workspaceId: 'w', sessions: SESSIONS }} />,
+  );
+
+  expect(document.querySelector('[data-session-search]')).toBeNull();
+  fireEvent.click(document.querySelector('[data-session-search-toggle]') as Element);
+  expect(document.querySelector('[data-palette]')).not.toBeNull();
+});
+
 it('面板打开时应用级快捷键让位，Esc 不会掐掉正在执行的任务', () => {
   const bridge = fakeBridge();
   render(

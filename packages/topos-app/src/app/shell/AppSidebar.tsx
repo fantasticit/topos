@@ -1,4 +1,4 @@
-import { Button, Input, Popover } from 'antd';
+import { Button, Popover } from 'antd';
 import type { ReactNode } from 'react';
 import {
   AlertCircle,
@@ -85,23 +85,21 @@ export function AppSidebar(props: {
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [tasksCollapsed, setTasksCollapsed] = useState(false);
   const [collapsedTasksOpen, setCollapsedTasksOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState('');
   const [phaseFilter, setPhaseFilter] = useState<'all' | UiSession['phase']>('all');
   const collapsed = state.sidebarCollapsed;
   const sidebarShortcut = shortcutLabel(state.appShortcuts.toggleSidebar);
   const newTaskShortcut = shortcutLabel(state.appShortcuts.newTask);
-  const needle = query.trim().toLowerCase();
-  const matched = state.sessions.filter((session) => {
-    if (phaseFilter !== 'all' && session.phase !== phaseFilter) {
-      return false;
-    }
-    if (needle === '') {
-      return true;
-    }
-    const title = (session.preview ?? session.sessionId).toLowerCase();
-    return title.includes(needle);
-  });
+  const paletteShortcut = shortcutLabel(state.appShortcuts.openCommandPalette);
+  /*
+   * **侧栏只按状态筛，按名字找去命令面板。**
+   *
+   * 从前这里还有一个自己的搜索框，只搜"已经列出来的那几条任务的标题"——而命令面板
+   * 搜的是任务、命令、资料库与工作区，且不受列表截断影响。两个入口并存时，用户在窄的
+   * 那个里搜不到东西，不会想到还有宽的那个。
+   */
+  const matched = state.sessions.filter(
+    (session) => phaseFilter === 'all' || session.phase === phaseFilter,
+  );
   /*
    * **新的排最上面，而且截断要留新的那一头。**
    *
@@ -146,37 +144,15 @@ export function AppSidebar(props: {
                 <Button
                   type="text"
                   data-session-search-toggle="true"
-                  aria-label="搜索会话"
-                  aria-expanded={searchOpen}
+                  aria-label="搜索任务、文件与命令"
+                  aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.openCommandPalette)}
+                  title={`搜索任务、文件与命令${paletteShortcut === '' ? '' : `（${paletteShortcut}）`}`}
                   icon={<Search size={16} />}
-                  onClick={() => {
-                    setSearchOpen((open) => !open);
-                  }}
+                  onClick={() => dispatch({ type: 'open-palette' })}
                 />
               )}
             </div>
           </div>
-          {collapsed || !searchOpen ? null : (
-            <Input
-              autoFocus
-              allowClear
-              prefix={<Search size={14} />}
-              placeholder="搜索任务"
-              aria-label="搜索任务"
-              data-session-search="true"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.currentTarget.value);
-                setShowAllSessions(false);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  setSearchOpen(false);
-                  setQuery('');
-                }
-              }}
-            />
-          )}
           <div className={styles.compose}>
             <Button
               type="primary"
@@ -370,8 +346,8 @@ export function AppSidebar(props: {
                   </div>
                   {tasksCollapsed ? null : (
                     <div className={styles.taskSectionBody}>
-                      {needle !== '' && sessions.length === 0 ? (
-                        <div className={styles.searchEmpty}>没有找到匹配的任务</div>
+                      {phaseFilter !== 'all' && sessions.length === 0 ? (
+                        <div className={styles.searchEmpty}>当前筛选条件下没有任务</div>
                       ) : null}
                       {sessions.map((session) => (
                         <SidebarSessionRow

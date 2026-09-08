@@ -9,8 +9,12 @@
   background: hsl(var(--bg-mask));
   display: flex;
   justify-content: center;
-  align-items: flex-start;
-  padding: 12vh 16px 16px;
+  /*
+   * **上下也居中。** 浮层一律落在同一处，用户的眼睛不必在两种浮层之间重新找位置
+   * ——「对话内搜索」那一层同时改成了 `centered`。
+   */
+  align-items: center;
+  padding: 16px;
 }
 
 .panel {
@@ -372,7 +376,7 @@
 
 @media (max-width: 520px) {
   .mask {
-    padding: 7vh 10px 10px;
+    padding: 10px;
   }
 
   .sub,

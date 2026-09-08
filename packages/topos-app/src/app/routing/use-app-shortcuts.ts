@@ -37,9 +37,12 @@ function overlayIsActive(target: EventTarget | null): boolean {
 }
 
 /**
- * 裸 `Esc` 在输入控件里另有含义——侧栏的「搜索任务」按 `Esc` 是关掉搜索，不是掐掉正在
+ * 裸 `Esc` 在输入控件里另有含义——「对话内搜索」那个框按 `Esc` 是收起它，不是掐掉正在
  * 跑的任务，而那个处理没有 `preventDefault`，拦不住 window 上的这一层。带修饰键的绑定
  * 不在此列：用户特意把停止改成 Ctrl+Shift+X，就是要它在哪儿都能用。
+ *
+ * （侧栏从前还有一个自己的「搜索任务」框，它是这段话最早的由来；那个框已经并进命令
+ * 面板，理由写在 `AppSidebar.tsx` 里。）
  *
  * 消息输入区是例外中的例外——`AppComposer` 先处理并 `preventDefault`，那里照旧停得下来。
  */
