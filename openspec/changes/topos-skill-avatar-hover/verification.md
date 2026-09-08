@@ -13,3 +13,7 @@
 ![实际窄窗口](assets/implemented-light-430.png)
 
 日志位于本机 `/tmp/topos-skill-hover-{red,mutation,green-final,browser-final,type-final,lint-final,ui-lint}.log`。独立审查与完整推送门禁结果随后补充。
+
+## 最终交付
+
+完整推送门禁通过：app 2662 条、浏览器 17 条、CLI 1157 条、host 1460 条、桌面 117 条、Rust 85 条（2 条既有跳过），相关插件、工具与审计通过。日志 `/tmp/topos-skill-hover-push-final.log`，退出码 0。首次全量检出跨模块私有导入 1 条失败，经公开接口导出修复后全量通过。PR #95 已创建，未合并、未打新安装包。
