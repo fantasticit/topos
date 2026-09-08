@@ -28,6 +28,7 @@ function launchpadAssetOf(
     kind,
     id: item.name,
     workspaceId,
+    ...(kind !== 'skill' || item.avatar === undefined ? {} : { skillAvatar: item.avatar }),
     ...(item.description === undefined ? {} : { summary: item.description }),
     ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
     ...(item.profession === undefined ? {} : { profession: item.profession }),

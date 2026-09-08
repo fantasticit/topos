@@ -1,13 +1,11 @@
+import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import { emptyTranscript } from '@/features/conversation/model/transcript/transcript-model.js';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { RequestCard } from '@/features/conversation/ui/requests/RequestCard.js';
-import {
-  RequestInteractionProvider,
-  RequestWaiting,
-} from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
+import { RequestInteractionProvider } from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
 import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
 const pending = {
@@ -23,7 +21,7 @@ const row = {
   status: 'pending',
 } as GuiRow;
 afterEach(cleanup);
-it('表单在转录内唯一呈现，提交中不重复，失败后保留选择可重试', async () => {
+it('表单只在输入区呈现，提交中不重复，失败后保留选择可重试', async () => {
   let settle: (ok: boolean) => void = () => undefined;
   const onAnswer = vi.fn(
     () =>
@@ -35,11 +33,20 @@ it('表单在转录内唯一呈现，提交中不重复，失败后保留选择�
   const view = render(
     <RequestInteractionProvider pending={pending} onAnswer={onAnswer}>
       <RequestCard row={row} />
-      <RequestWaiting />
+      <AppComposer
+        workspaceId="w"
+        sandboxMode="workspace-write"
+        placement="transcript"
+        dispatch={() => undefined}
+        busy
+        pending={pending}
+      />
     </RequestInteractionProvider>,
   );
-  expect(document.querySelector('[data-request="q"] [data-composer-answer="q"]')).not.toBeNull();
-  expect(document.querySelectorAll('[data-composer-answer="q"]')).toHaveLength(1);
+  expect(document.querySelector('[data-request="q"] [data-composer-answer="q"]')).toBeNull();
+  expect(
+    document.querySelectorAll('[data-composer="true"] [data-composer-answer="q"]'),
+  ).toHaveLength(1);
   await user.click(view.getByRole('radio'));
   await user.click(document.querySelector('[data-answer-submit]')!);
   await user.click(document.querySelector('[data-answer-submit]')!);
@@ -83,8 +90,43 @@ it('超过显示窗口后队头仍有唯一的作答表单', () => {
           pendingRequests: [pending],
         }}
       />
-      <RequestWaiting />
+      <AppComposer
+        workspaceId="w"
+        sandboxMode="workspace-write"
+        placement="transcript"
+        dispatch={() => undefined}
+        busy
+        pending={pending}
+      />
     </RequestInteractionProvider>,
   );
-  expect(document.querySelectorAll('[data-composer-answer="q"]')).toHaveLength(1);
+  expect(
+    document.querySelectorAll('[data-composer="true"] [data-composer-answer="q"]'),
+  ).toHaveLength(1);
+});
+
+it('外部回答移出待决名单后输入区和记录均不再提供作答控件', () => {
+  const content = (answered: boolean) => (
+    <RequestInteractionProvider
+      pending={answered ? undefined : pending}
+      onAnswer={async () => true}
+    >
+      <RequestCard row={{ ...row, frozen: answered }} />
+      <AppComposer
+        workspaceId="w"
+        sandboxMode="workspace-write"
+        placement="transcript"
+        dispatch={() => undefined}
+        busy
+        {...(answered ? {} : { pending })}
+      />
+    </RequestInteractionProvider>
+  );
+  const view = render(content(false));
+  expect(document.querySelectorAll('[data-composer-answer]')).toHaveLength(1);
+  fireEvent.click(document.querySelector('[data-request] summary')!);
+  expect(document.querySelector('[data-request] details')?.hasAttribute('open')).toBe(true);
+  view.rerender(content(true));
+  expect(document.querySelector('[data-composer-answer]')).toBeNull();
+  expect(document.querySelector('[data-request] details')?.hasAttribute('open')).toBe(false);
 });

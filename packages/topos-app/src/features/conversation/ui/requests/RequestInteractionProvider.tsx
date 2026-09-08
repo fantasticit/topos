@@ -1,4 +1,4 @@
-import { Button, ConfigProvider } from 'antd';
+import { ConfigProvider } from 'antd';
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import type { RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
@@ -77,29 +77,11 @@ export function InlineRequestAnswer(props: { interaction: Interaction }) {
     </div>
   );
 }
-export function RequestWaiting() {
+/** 当前请求只在输入区作答；更换请求时清空上一份提交状态。 */
+export function ComposerRequest() {
   const interaction = useRequestInteraction();
-  const pending = interaction?.pending;
-  if (pending === undefined) {
+  if (interaction?.pending === undefined) {
     return null;
   }
-  const permission = pending.request.type === 'permission';
-  return (
-    <div className={styles.waiting} data-request-waiting={pending.id}>
-      <span>{permission ? '任务正在等待你的批准' : '任务正在等待你的回答'}</span>
-      <Button
-        type="text"
-        htmlType="button"
-        onClick={() => {
-          const target = [...document.querySelectorAll<HTMLElement>('[data-request]')].find(
-            (node) => node.dataset.request === pending.id,
-          );
-          target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          target?.focus({ preventScroll: true });
-        }}
-      >
-        {permission ? '回到审批' : '回到提问'}
-      </Button>
-    </div>
-  );
+  return <InlineRequestAnswer key={interaction.pending.id} interaction={interaction} />;
 }

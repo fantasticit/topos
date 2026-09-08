@@ -3,6 +3,8 @@
   flex-direction: column;
   gap: 8px;
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .root:focus-visible {
@@ -14,6 +16,8 @@
   flex-direction: column;
   gap: var(--card-section-gap);
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   max-height: 50vh;
   padding: var(--card-padding);
   border: 1px solid hsl(var(--border));
@@ -113,6 +117,8 @@
   display: flex;
   align-items: flex-start;
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   margin: 0;
   padding: 10px 12px;
   border: 1px solid hsl(var(--border));
@@ -179,6 +185,8 @@
 
 .field {
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   min-height: 40px;
   padding: 8px 10px;
   border: 1px solid hsl(var(--border));

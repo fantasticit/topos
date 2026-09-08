@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><style>
+    body {
+      margin: 40px;
+      background: #fafafa;
+      color: #222;
+      font: 16px system-ui;
+    }
+    h1 {
+      font-size: 24px;
+    }
+    section {
+      display: flex;
+      gap: 24px;
+      align-items: start;
+    }
+    .card,
+    .list {
+      background: white;
+      border: 1px solid #ddd;
+      border-radius: 16px;
+      padding: 24px;
+      width: 280px;
+    }
+    .card {
+      border-color: #bdbdbd;
+      box-shadow: 0 2px 5px #0001;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .avatar {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #e4edf8;
+      color: #2464a2;
+      font-weight: 600;
+    }
+    .small {
+      width: 28px;
+      height: 28px;
+      font-size: 14px;
+    }
+    p {
+      color: #666;
+      line-height: 1.7;
+    }
+    button {
+      margin-left: auto;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px;
+      background: #f1f1f1;
+    }
+    h2 {
+      font-size: 16px;
+      margin: 0 0 24px;
+    }
+  </style>
+  <h1>技能入口一致性 · S1 局部设计</h1>
+  <p>沿用专家卡片悬停边框与浅阴影；尺寸、文字位置和底色保持不变。</p>
+  <section>
+    <div class="card">
+      <h2>技能卡片 · 悬停</h2>
+      <div class="row"><span class="avatar">多</span><b>多引擎搜索</b><button>＋</button></div>
+      <p>集成多个搜索引擎，无需 API</p>
+    </div>
+    <div class="list">
+      <h2>添加技能</h2>
+      <div class="row"><span class="avatar small">多</span><b>多引擎搜索</b></div>
+      <p>自带图片优先；缺图复用卡片首字与色调。</p>
+    </div>
+    <div class="list">
+      <h2>输入框候选列表</h2>
+      <div class="row"><span class="avatar small">多</span><b>多引擎搜索</b></div>
+      <p>同一技能、同一头像来源；仅按入口缩放。</p>
+    </div>
+  </section><p>S2 图标补充：PNG 图标按头像圆角裁切，去掉 Apple 备忘录源图的不透明方形边角；保持完整长宽比。</p>
+</html>
+
+<p>图标修正：<img alt="原图" src="../../../../packages/topos-skills/assets/skills/apple-notes/_icon.png" style="width:64px;height:64px;vertical-align:middle"> → <img alt="圆角展示" src="../../../../packages/topos-skills/assets/skills/apple-notes/_icon.png" style="width:64px;height:64px;border-radius:20%;vertical-align:middle"></p>

@@ -48,11 +48,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const { view } = props;
   const { visiblePreview } = view;
   const head = headRequest(props.current?.pendingRequests ?? []);
-  const pending =
-    props.route === 'transcript' &&
-    props.transcript.rows.some((row) => row.kind === 'request' && row.id === head?.id)
-      ? head
-      : undefined;
+  const pending = props.route === 'transcript' ? head : undefined;
   return (
     <RequestInteractionProvider
       key={props.sessionId}

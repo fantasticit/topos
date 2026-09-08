@@ -239,7 +239,6 @@ function McpServerList(props: {
     <section data-mcp-list="true">
       <header className={styles.toolbar}>
         <div>
-          <h2>MCP 服务</h2>
           <p>连接组织批准的本地或远程工具服务，并为每个服务独立管理授权。</p>
         </div>
         <Space wrap>

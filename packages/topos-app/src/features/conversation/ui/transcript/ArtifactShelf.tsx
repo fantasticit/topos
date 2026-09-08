@@ -8,7 +8,7 @@ import styles from '@/features/conversation/ui/transcript/app-transcript.module.
 /**
  * 一件产物。**它是转录里的一行**，位置就是它的归属：产出它的那一轮。
  *
- * 此前产物不进转录——从资料库按会话查一遍再整批挂到最后一个助手块上，于是上一轮的
+ * 此前产物不进转录——从我的文件按会话查一遍再整批挂到最后一个助手块上，于是上一轮的
  * 文件永远显示在最新一轮。协议里 `artifact.published` 一直都在（命令行早就消费了），
  * 只有这一端没接。
  */
@@ -85,7 +85,7 @@ export function ArtifactRow(props: {
  * **没画出来的那些有一行交代。**
  *
  * 一轮的交付物列表有上限（`transcript-artifacts.ts` 的 `TURN_ARTIFACT_LIMIT`）。省略
- * 掉的那些**只是没画**——资料库里一条不少，所以这一行必须说得出还有多少份，并且点得
+ * 掉的那些**只是没画**——我的文件里一条不少，所以这一行必须说得出还有多少份，并且点得
  * 进去。默默少几行是本仓明令禁止的形态（`rules/user-facing-copy.md`）。
  *
  * 沿用产物行自己那套样式与键盘行为：它在用户眼里就是这一列的最后一行，不是另一种东西。
@@ -112,7 +112,7 @@ function ArtifactOverflowRow(props: { hidden: number; onOpenLibrary?: (() => voi
         <FileText />
       </span>
       <span className={styles.artifactName}>
-        另有 {props.hidden} 份产物未在此展示 · 在「资料库」中查看
+        另有 {props.hidden} 份产物未在此展示 · 在「我的文件」中查看
       </span>
     </div>
   );

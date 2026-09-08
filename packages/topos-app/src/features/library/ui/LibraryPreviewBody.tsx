@@ -10,7 +10,7 @@ export function LibraryPreviewBody(props: { item: RetrievedPayload; mode: Previe
   if (props.mode === 'image') {
     return (
       <ZoomableImage
-        alt="资料库图片"
+        alt="我的文件图片"
         src={`data:${props.item.mediaType};base64,${props.item.bytes}`}
       />
     );

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button, Input } from 'antd';
 import { Search, Settings2 } from 'lucide-react';
 
@@ -16,6 +17,7 @@ export function SkillPicker(props: {
   query: string;
   lifted?: boolean;
   nested?: boolean;
+  renderAvatar?: ((skill: LaunchpadAsset) => ReactNode) | undefined;
   onQuery: (query: string) => void;
   onPick: (id: string) => void;
   onManage: () => void;
@@ -57,9 +59,11 @@ export function SkillPicker(props: {
               props.onPick(skill.id);
             }}
           >
-            <span className={styles.avatar} data-tone={identityOf(skill).tone} aria-hidden>
-              <AgentIcon icon={identityOf(skill).icon} size={15} />
-            </span>
+            {props.renderAvatar?.(skill) ?? (
+              <span className={styles.avatar} data-tone={identityOf(skill).tone} aria-hidden>
+                <AgentIcon icon={identityOf(skill).icon} size={15} />
+              </span>
+            )}
             <span className={styles.copy}>
               <span className={styles.name} data-skill-name={skill.id}>
                 {identityOf(skill).label}
@@ -91,13 +95,10 @@ export function SkillPicker(props: {
   );
 }
 
-/**
- * 一行的身份。**专家显示中文名**（内置那几位），技能与认不出的专家原样显示标识——
- * 与转录、面板、斜杠菜单是同一份判定（`agent-identity.ts`）。
- */
+/** 技能优先展示声明的名称；专家沿用已有身份。 */
 function identityOf(asset: LaunchpadAsset): AgentIdentity {
   if (asset.kind === 'expert') {
     return expertIdentityOf(asset.id);
   }
-  return { label: asset.id, tone: toneOfName(asset.id), icon: 'puzzle' };
+  return { label: asset.displayName ?? asset.id, tone: toneOfName(asset.id), icon: 'puzzle' };
 }

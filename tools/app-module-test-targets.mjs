@@ -388,10 +388,16 @@ export const APP_MODULE_FULL_COVERAGE = [
   'packages/topos-app/src/shared/ui/session-replay.module.css',
 ];
 const SKILL_CATALOG_TESTS = [
+  'test/features/skill-catalog/ui/skill-entry-avatar.test.tsx',
+  'test/integration/skill-entry.browser.test.ts',
   'test/features/skill-catalog/ui/skill-catalog.test.tsx',
   'test/integration/wire-host-actions.test.tsx',
 ];
 export const APP_MODULE_TARGETS = [
+  ...['tsx', 'html'].map((extension) => [
+    `packages/topos-app/test/skill-entry-preview.${extension}`,
+    ['test/integration/skill-entry.browser.test.ts'],
+  ]),
   [
     'packages/topos-app/src/app/composition/compose-task.ts',
     ['test/integration/wire-host-actions.test.tsx', 'test/app/composition/wiki-actions.test.ts'],

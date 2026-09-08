@@ -277,3 +277,7 @@
     transition: none;
   }
 }
+
+.deleteConfirm {
+  width: min(320px, calc(100vw - 32px));
+}

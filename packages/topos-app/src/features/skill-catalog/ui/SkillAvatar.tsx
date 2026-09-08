@@ -19,6 +19,7 @@ export function SkillAvatarProvider(props: {
 }
 
 export function SkillAvatar(props: {
+  size?: number;
   name: string;
   identity: string;
   avatar?: SkillAvatarRef | undefined;
@@ -51,6 +52,16 @@ export function SkillAvatar(props: {
   return (
     <span
       className={styles.avatar}
+      style={
+        props.size === undefined
+          ? undefined
+          : {
+              width: props.size,
+              height: props.size,
+              flexBasis: props.size,
+              fontSize: props.size / 2,
+            }
+      }
       data-tone={toneOfName(props.identity)}
       aria-hidden="true"
       data-skill-avatar={url ? 'image' : 'fallback'}

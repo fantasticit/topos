@@ -30,10 +30,12 @@ it('窄窗口中展开原文、单选后提交，历史不重复作答', async (
     await page.goto(`${baseUrl}test/request-ui-preview.html?view=question`);
     await page.locator('[data-request]').waitFor();
     expect(await page.locator('a[href^="mailto:"]').count()).toBe(0);
-    await page.locator('[data-prompt-expand]').click();
-    expect(await page.locator('[data-prompt-expanded]').getAttribute('data-prompt-expanded')).toBe(
-      'true',
-    );
+    await page.locator('[data-composer-answer] [data-prompt-expand]').click();
+    expect(
+      await page
+        .locator('[data-composer-answer] [data-prompt-expanded]')
+        .getAttribute('data-prompt-expanded'),
+    ).toBe('true');
     await page.getByRole('radio').first().check();
     expect(await page.locator('[data-composer-answer]').count()).toBe(1);
     await page.locator('[data-answer-submit]').click();
@@ -59,6 +61,27 @@ it('审批空白 Enter 不授权，按钮明确提交后收起', async () => {
     expect(await page.locator('[data-request]').getAttribute('data-approval-stage')).toBe(
       'submitted',
     );
+  } finally {
+    await page.close();
+  }
+});
+
+it('提问和审批位于输入区，通道回答后恢复输入并收起历史', async () => {
+  const page = await browser.newPage({ viewport: { width: 430, height: 850 } });
+  try {
+    for (const view of ['question', 'approval', 'multiple']) {
+      await page.goto(`${baseUrl}test/request-ui-preview.html?view=${view}&theme=dark&long=1`);
+      await page.locator('[data-composer-answer]').waitFor();
+      expect(await page.locator('[data-composer="true"] [data-composer-answer]').count()).toBe(1);
+      expect(await page.locator('[data-request] [data-composer-answer]').count()).toBe(0);
+      const bounds = await page.locator('[data-composer-answer]').boundingBox();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(430);
+      await page.locator('[data-request] summary').first().click();
+      await page.locator('[data-remote-answer]').click();
+      await page.locator('[data-composer-answer]').waitFor({ state: 'detached' });
+      expect(await page.locator('[data-request] details').getAttribute('open')).toBeNull();
+    }
   } finally {
     await page.close();
   }
