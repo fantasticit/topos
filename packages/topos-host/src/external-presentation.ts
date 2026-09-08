@@ -3,6 +3,7 @@ import type { AgentEvent } from '@topos/core/protocol';
 import type { SessionContext } from '@topos/core';
 import {
   createProviderPresentation,
+  providerThought,
   externalFileMessage,
   externalFilePaths,
   externalMessageEvent,
@@ -19,6 +20,7 @@ interface TurnView {
   readonly instruction: string;
   readonly tools: ProviderPresentation;
   readonly messages: Map<string, string>;
+  readonly thoughts: Set<string>;
   status: 'completed' | 'failed' | 'cancelled';
 }
 interface Options {
@@ -35,6 +37,7 @@ export function createExternalPresentation(options: Options) {
         instruction,
         tools: createProviderPresentation(task.profile.provider, instruction),
         messages: new Map(),
+        thoughts: new Set(),
         status: 'completed',
       };
       turns.set(instruction, view);
@@ -47,16 +50,17 @@ export function createExternalPresentation(options: Options) {
       if (task.delivery !== 'conversation') {
         return;
       }
-      if (event.kind !== 'provider' && event.kind !== 'result') {
+      if (event.kind !== 'provider' && event.kind !== 'result' && event.kind !== 'input') {
         return;
       }
       const view = viewOf(task, event.instructionId);
+      if (event.kind === 'input') {
+        await text(task, view, { kind: 'text', text: '', messageId: '__topos_state' });
+        return;
+      }
       if (event.kind === 'result') {
         const result = event.data as { status?: TurnView['status'] };
         view.status = result.status ?? 'failed';
-        return;
-      }
-      if (event.kind !== 'provider') {
         return;
       }
       const provider = event.data as ProviderEvent;
@@ -64,6 +68,15 @@ export function createExternalPresentation(options: Options) {
         await text(task, view, provider);
       }
       if (provider.kind === 'observation') {
+        const thought = providerThought(provider.data);
+        if (thought !== undefined) {
+          await text(
+            task,
+            view,
+            { kind: 'text', text: thought, messageId: '__topos_thinking' },
+            'thinking',
+          );
+        }
         const projected = view.tools.observe(provider.data);
         if (projected.events.length && view.messages.size === 0) {
           await text(task, view, { kind: 'text', text: '' });
@@ -88,7 +101,9 @@ export function createExternalPresentation(options: Options) {
       const view = viewOf(task);
       const events = view.tools.finish(view.status);
       for (const [id, body] of view.messages) {
-        await files(task, view.instruction, externalFilePaths(body));
+        if (!view.thoughts.has(id)) {
+          await files(task, view.instruction, externalFilePaths(body));
+        }
         events.push(
           externalMessageEvent(
             id,
@@ -97,6 +112,7 @@ export function createExternalPresentation(options: Options) {
             true,
             true,
             view.status,
+            view.thoughts.has(id) ? 'thinking' : undefined,
           ),
         );
       }
@@ -155,13 +171,19 @@ function presentationIo(options: Options) {
     task: ExternalTask,
     view: TurnView,
     event: Extract<ProviderEvent, { kind: 'text' }>,
+    channel?: 'thinking',
   ) {
     const id = `${view.instruction}:${event.messageId ?? 'answer'}`;
+    if (channel) {
+      view.thoughts.add(id);
+    }
     const first = !view.messages.has(id);
     const previous = view.messages.get(id) ?? '';
     view.messages.set(id, previous + event.text);
     if (event.done) {
-      await files(task, view.instruction, externalFilePaths(previous + event.text));
+      if (!channel) {
+        await files(task, view.instruction, externalFilePaths(previous + event.text));
+      }
       await record(task, [
         externalMessageEvent(
           id,
@@ -169,12 +191,19 @@ function presentationIo(options: Options) {
           externalFileMessage(previous + event.text),
           true,
           true,
+          undefined,
+          channel,
         ),
       ]);
     } else if (first) {
-      await record(task, [externalMessageEvent(id, task.profile.name, event.text, false)]);
+      await record(task, [
+        externalMessageEvent(id, task.profile.name, event.text, false, false, undefined, channel),
+      ]);
     } else {
-      options.emit(task, externalMessageEvent(id, task.profile.name, event.text, false));
+      options.emit(
+        task,
+        externalMessageEvent(id, task.profile.name, event.text, false, false, undefined, channel),
+      );
     }
   }
 
@@ -210,6 +239,7 @@ function emitFailedPresentation(
           true,
           true,
           event.status,
+          view.thoughts.has(id) ? 'thinking' : undefined,
         ),
       );
     }

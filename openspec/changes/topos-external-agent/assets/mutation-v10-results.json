@@ -1,0 +1,12 @@
+[
+  {
+    "case": "host-thought",
+    "exitCode": 1,
+    "failedTests": 1
+  },
+  {
+    "case": "app-channel",
+    "exitCode": 1,
+    "failedTests": 1
+  }
+]

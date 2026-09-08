@@ -1,3 +1,4 @@
+import { externalThinkingFrames } from './external-thinking-recovery.js';
 import type { SessionContext, SessionEvent } from '@topos/core';
 import type { AgentEvent, ToolKind } from '@topos/core/protocol';
 import {
@@ -49,6 +50,7 @@ export async function restoreExternalPresentation(
 ) {
   const owner = await port.openSession(task.workspaceId, task.ownerSessionId);
   const logged = (await owner.log.records()).map((row) => row.value);
+  await port.record(task, externalThinkingFrames(task, records, logged));
   if (task.status === 'interrupted') {
     await port.record(task, interruptedFrames(task, logged, records));
   }
@@ -155,6 +157,7 @@ function interruptedFrames(
     ...tool,
     status: 'cancelled',
   }));
+  events.push(...interruptedStateFrames(task, logged, finishedMessages));
   const texts = new Map<string, string>();
   const settled = new Set([
     ...records
@@ -204,4 +207,32 @@ function finishedMessageId(frame: AgentEvent): string | undefined {
   return payload.done === true && typeof payload.messageId === 'string'
     ? payload.messageId
     : undefined;
+}
+
+function interruptedStateFrames(
+  task: ExternalTask,
+  logged: readonly SessionEvent[],
+  finished: ReadonlySet<string>,
+): AgentEvent[] {
+  const ids = new Set<string>();
+  for (const value of logged) {
+    if (
+      value.type !== 'extension' ||
+      value.extType !== 'topos.external-agent.frame' ||
+      value.payload.taskId !== task.id
+    ) {
+      continue;
+    }
+    const frame = value.payload.event as AgentEvent;
+    if (frame.type !== '$unknown' || typeof frame.payload !== 'object' || frame.payload === null) {
+      continue;
+    }
+    const id = (frame.payload as Record<string, unknown>).messageId;
+    if (typeof id === 'string' && id.endsWith(':__topos_state') && !finished.has(id)) {
+      ids.add(id);
+    }
+  }
+  return [...ids].map((id) =>
+    externalMessageEvent(id, task.profile.name, '', true, true, 'cancelled'),
+  );
 }

@@ -98,3 +98,26 @@ it('外部回复按实际执行者流式合并和分组，不从正文猜测说�
   );
   expect(state.rows.at(-1)?.speaker).toBeUndefined();
 });
+
+it('外部思考进入原生折叠思考行，不混入最终正文', () => {
+  const journal = createServerJournal({ runId: 'turn' });
+  const state = applyFrame(
+    emptyTranscript(),
+    journal.event(
+      unknownAgentEvent('topos.external-agent.message', {
+        agent: 'Claude Code',
+        messageId: 'thinking',
+        text: 'EXTERNAL_THOUGHT',
+        channel: 'thinking',
+        done: false,
+      }),
+    ),
+  );
+  expect(state.rows[0]).toMatchObject({
+    kind: 'think',
+    speaker: 'Claude Code',
+    text: 'EXTERNAL_THOUGHT',
+    frozen: false,
+  });
+  expect(state.rows.filter((row) => row.kind === 'text')).toHaveLength(0);
+});

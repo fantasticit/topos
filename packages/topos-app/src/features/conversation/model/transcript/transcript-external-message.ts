@@ -23,7 +23,7 @@ export function applyExternalMessage(
   }
   const row: GuiRow = {
     id,
-    kind: 'text',
+    kind: payload.channel === 'thinking' ? 'think' : 'text',
     role: 'assistant',
     seq,
     speaker: payload.agent,

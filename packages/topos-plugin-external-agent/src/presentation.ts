@@ -266,3 +266,19 @@ function completedToolInput(
     return undefined;
   }
 }
+
+/** 只呈现 CLI 主动公开的思考流/摘要，不显示签名或未公开推理。 */
+export function providerThought(data: unknown): string | undefined {
+  const value = record(data);
+  if (value.type === 'content_block_delta') {
+    const delta = record(value.delta);
+    return delta.type === 'thinking_delta' && typeof delta.thinking === 'string'
+      ? delta.thinking
+      : undefined;
+  }
+  if (value.method === 'item/reasoning/summaryTextDelta') {
+    const params = record(value.params);
+    return typeof params.delta === 'string' ? params.delta : undefined;
+  }
+  return undefined;
+}

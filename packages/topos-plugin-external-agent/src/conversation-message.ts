@@ -8,6 +8,7 @@ export function externalMessageEvent(
   done: boolean,
   replace = false,
   status?: string,
+  channel?: 'thinking',
 ) {
   return unknownAgentEvent(EXTERNAL_MESSAGE_EVENT, {
     type: EXTERNAL_MESSAGE_EVENT,
@@ -16,6 +17,7 @@ export function externalMessageEvent(
     text,
     done,
     replace,
+    ...(channel === undefined ? {} : { channel }),
     ...(status === undefined ? {} : { status }),
   });
 }

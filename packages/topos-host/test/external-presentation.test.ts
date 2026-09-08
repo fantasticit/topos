@@ -174,3 +174,106 @@ it('中断恢复不会把旧版已投递轮次再次生成为取消消息', asyn
   expect(JSON.stringify(f.frames())).not.toContain('ALREADY_DELIVERED_BODY');
   expect(JSON.stringify(f.frames())).toContain('VISIBLE_PARTIAL');
 });
+
+it('外部轮次启动即有身份，只有思考分片也实时呈现并在取消时收束', async () => {
+  const f = fixture();
+  const presentation = createExternalPresentation(f.options);
+  await presentation.observe(f.task, { kind: 'input', at: 1, instructionId: 'turn', text: 'TASK' });
+  expect(JSON.stringify(f.emitted)).toContain('Claude Code');
+  await presentation.observe(f.task, {
+    kind: 'provider',
+    at: 2,
+    instructionId: 'turn',
+    data: {
+      kind: 'observation',
+      data: {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'thinking_delta', thinking: 'EXTERNAL_THOUGHT' },
+      },
+    },
+  });
+  expect(f.emitted).toContainEqual(
+    expect.objectContaining({
+      payload: expect.objectContaining({
+        channel: 'thinking',
+        text: 'EXTERNAL_THOUGHT',
+        done: false,
+      }),
+    }),
+  );
+  await presentation.observe(f.task, {
+    kind: 'result',
+    at: 3,
+    instructionId: 'turn',
+    data: { status: 'cancelled' },
+  });
+  await presentation.complete(f.task);
+  expect(f.frames()).toContainEqual(
+    expect.objectContaining({
+      payload: expect.objectContaining({
+        channel: 'thinking',
+        text: 'EXTERNAL_THOUGHT',
+        done: true,
+        status: 'cancelled',
+      }),
+    }),
+  );
+});
+
+it('旧轮次思考从原始观察恢复，重复打开不重复补录', async () => {
+  const f = fixture();
+  const history = [
+    {
+      event: {
+        kind: 'provider',
+        at: 2,
+        instructionId: 'turn',
+        data: {
+          kind: 'observation',
+          data: {
+            type: 'content_block_delta',
+            delta: { type: 'thinking_delta', thinking: 'RECOVERED_THOUGHT' },
+          },
+        },
+      } as TaskEvent,
+    },
+  ];
+  const presentation = createExternalPresentation(f.options);
+  const task = { ...f.task, status: 'completed' as const };
+  await presentation.restoreFiles(task, history);
+  const count = f
+    .frames()
+    .filter(
+      (event) =>
+        event.type === '$unknown' && (event.payload as { channel?: string }).channel === 'thinking',
+    ).length;
+  expect(count).toBe(1);
+  await presentation.restoreFiles(task, history);
+  expect(
+    f
+      .frames()
+      .filter(
+        (event) =>
+          event.type === '$unknown' &&
+          (event.payload as { channel?: string }).channel === 'thinking',
+      ),
+  ).toHaveLength(1);
+});
+
+it('仅启动身份后宿主中断，恢复也冻结初始空消息', async () => {
+  const f = fixture();
+  const presentation = createExternalPresentation(f.options);
+  await presentation.observe(f.task, { kind: 'input', at: 1, instructionId: 'turn', text: 'TASK' });
+  await presentation.restoreFiles({ ...f.task, status: 'interrupted' }, []);
+  expect(f.frames()).toContainEqual(
+    expect.objectContaining({
+      payload: expect.objectContaining({
+        messageId: 'turn:__topos_state',
+        done: true,
+        replace: true,
+        status: 'cancelled',
+      }),
+    }),
+  );
+});
