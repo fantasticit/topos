@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>UX-04 命令面板 · 加载 / 无结果 / 失败</title>
+    <link rel="stylesheet" href="ux.css" />
+    <script src="icons.js"></script>
+  </head>
+  <body>
+    <div class="board" data-stack style="height: 1080px">
+      <div class="stack">
+        <div class="palette">
+          <div class="query">
+            <svg class="ic" data-lg><use href="#i-globe" /></svg>
+            <span class="text">季度<span class="caret"></span></span>
+            <span class="meta">正在搜索全部工作区…</span>
+            <span class="close"
+              ><svg class="ic"><use href="#i-x" /></svg
+            ></span>
+          </div>
+          <div class="results">
+            <div class="group">当前工作区「绩效中台」<span class="hint">已就绪</span></div>
+            <div class="row">
+              <span class="badge" data-tone="slate"
+                ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+              ></span>
+              <span class="title"><mark>季度</mark>绩效评语汇总</span>
+              <span class="meta">昨天 20:58</span>
+            </div>
+            <div class="group">其他工作区 <span class="hint">这一次搜索由用户触发</span></div>
+            <div class="skeleton" style="width: 46%"></div>
+            <div class="skeleton" style="width: 62%"></div>
+            <div class="skeleton" style="width: 38%"></div>
+          </div>
+          <div class="footer">
+            <span class="item"
+              ><svg class="ic" data-sm><use href="#i-loader" /></svg>已用 0.6 秒</span
+            >
+            <span class="item"><kbd>esc</kbd>取消并回到当前工作区的结果</span>
+            <span class="item right">当前工作区 3 项保留在上方</span>
+          </div>
+        </div>
+
+        <div class="palette">
+          <div class="query">
+            <svg class="ic" data-lg><use href="#i-search" /></svg>
+            <span class="text">离职交接清单模板<span class="caret"></span></span>
+            <span class="meta">0 项结果</span>
+            <span class="close"
+              ><svg class="ic"><use href="#i-x" /></svg
+            ></span>
+          </div>
+          <div class="notice">
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-search" /></svg
+            ></span>
+            <div>
+              <h4>未找到与「离职交接清单模板」匹配的内容</h4>
+              <p>
+                当前只在工作区「绩效中台」内按任务标题、命令名与文件名匹配。可以扩大到全部工作区再搜一次，或直接用这句话开始一个新任务。
+              </p>
+            </div>
+          </div>
+          <div class="pinned">
+            <div class="row" data-active>
+              <span class="badge" data-tone="blue"
+                ><svg class="ic" data-sm><use href="#i-plus" /></svg
+              ></span>
+              <span class="title">以「离职交接清单模板」开始新任务</span>
+              <span class="enter"
+                ><svg class="ic" data-sm><use href="#i-corner-down-left" /></svg>执行</span
+              >
+            </div>
+            <div class="row">
+              <span class="badge" data-tone="violet"
+                ><svg class="ic" data-sm><use href="#i-globe" /></svg
+              ></span>
+              <span class="title">在全部工作区中搜索</span>
+              <span class="keys"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>A</kbd></span>
+            </div>
+          </div>
+          <div class="footer">
+            <span class="item"><kbd>↑</kbd><kbd>↓</kbd>选择</span>
+            <span class="item"><kbd>↵</kbd>执行选中项</span>
+            <span class="item right">无结果时仍有两条出路，不留死路</span>
+          </div>
+        </div>
+
+        <div class="palette">
+          <div class="query">
+            <svg class="ic" data-lg><use href="#i-globe" /></svg>
+            <span class="text">季度<span class="caret"></span></span>
+            <span class="meta">搜索未完成</span>
+            <span class="close"
+              ><svg class="ic"><use href="#i-x" /></svg
+            ></span>
+          </div>
+          <div class="notice" data-kind="error">
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-circle-alert" /></svg
+            ></span>
+            <div>
+              <h4>全部工作区的搜索未完成</h4>
+              <p>
+                后台服务在 10 秒内没有响应，本次搜索已停止。工作区「绩效中台」内匹配的 3
+                项结果仍然可用；您可以重试一次，或在「设置 → 诊断」中查看后台服务状态。
+              </p>
+            </div>
+          </div>
+          <div class="pinned">
+            <div class="row" data-active>
+              <span class="badge"
+                ><svg class="ic" data-sm><use href="#i-refresh-cw" /></svg
+              ></span>
+              <span class="title">重新搜索全部工作区</span>
+              <span class="enter"
+                ><svg class="ic" data-sm><use href="#i-corner-down-left" /></svg>执行</span
+              >
+            </div>
+            <div class="row">
+              <span class="badge"
+                ><svg class="ic" data-sm><use href="#i-list-filter" /></svg
+              ></span>
+              <span class="title">只看「绩效中台」内的 3 项结果</span>
+            </div>
+          </div>
+          <div class="footer">
+            <span class="item">错误消息三段式：出了什么事 · 为什么 · 下一步去哪儿</span>
+            <span class="item right">不吞错误，也不弹全局提示</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout" style="left: 24px; top: 60px">
+        <b>这一屏只有一处慢查询</b>
+        首版里唯一需要等的是「扩大到全部工作区」——它要跨工作区拉一次任务列表。加载态只盖住"其他工作区"这一组，当前工作区已经拿到的结果留在原处。
+      </div>
+      <div class="callout" style="left: 24px; top: 420px">
+        <b>无结果不是死路</b>
+        空态第一行默认选中「以这句话开始新任务」：用户敲进去的那串字本来就是他想做的事。其次才是扩大范围。
+      </div>
+      <div class="callout" style="left: 24px; top: 720px">
+        <b>失败要说得出下一步</b>
+        「后台服务未响应」是原因，「重试 / 去诊断页」是动作。只写"搜索失败"等于没说。
+      </div>
+      <div class="callout" style="left: 1148px; top: 60px">
+        <b>可取消</b>
+        <kbd>esc</kbd>
+        先取消这次搜索、回到当前工作区的结果，再按一次才关闭面板。慢操作必须能中途反悔。
+      </div>
+      <div class="callout" style="left: 1148px; top: 420px">
+        <b>说清楚刚才搜的是哪里、按什么匹配</b>
+        「当前工作区 ·
+        按标题、命令名与文件名」。不写清楚的话，用户无法判断"是真的没有，还是搜错地方了"——尤其是首版不搜任务正文。
+      </div>
+      <div class="callout" style="left: 1148px; top: 720px">
+        <b>降级而不是清空</b>
+        跨工作区搜索失败时，当前工作区的结果仍然留着并可直接打开——一处失败不牵连另一处已经成立的结果。
+      </div>
+      <div class="stamp">
+        UX-04 · 加载 / 无结果 / 搜索失败（亮色，1440×1080）· v1 初稿 · 2026-09-08
+      </div>
+    </div>
+  </body>
+</html>

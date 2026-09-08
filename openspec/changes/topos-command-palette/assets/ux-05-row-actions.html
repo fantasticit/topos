@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>UX-05 命令面板 · 行内动作与确认</title>
+    <link rel="stylesheet" href="ux.css" />
+    <script src="icons.js"></script>
+  </head>
+  <body>
+    <div class="board" data-stack data-short>
+      <div class="stack">
+        <div class="palette">
+          <div class="query">
+            <svg class="ic" data-lg><use href="#i-search" /></svg>
+            <span class="text">绩效<span class="caret"></span></span>
+            <span class="meta">7 项结果</span>
+            <span class="close"
+              ><svg class="ic"><use href="#i-x" /></svg
+            ></span>
+          </div>
+          <div class="results">
+            <div class="group">任务</div>
+            <div class="row" data-active>
+              <span class="badge" data-tone="amber"
+                ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+              ></span>
+              <span class="title">季度<mark>绩效</mark>评语汇总</span>
+              <span class="state" data-phase="needs-input"
+                ><svg class="ic" data-sm><use href="#i-message-circle-question" /></svg>待确认</span
+              >
+              <span class="meta">昨天 20:58</span>
+              <span class="enter"
+                ><svg class="ic" data-sm><use href="#i-chevron-right" /></svg>更多动作</span
+              >
+            </div>
+            <div class="row">
+              <span class="badge" data-tone="slate"
+                ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+              ></span>
+              <span class="title">上半年<mark>绩效</mark>自评材料整理</span>
+              <span class="meta">9月3日 19:18</span>
+            </div>
+            <div class="row">
+              <span class="badge" data-tone="slate"
+                ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+              ></span>
+              <span class="title"><mark>绩效</mark>考核初评意见汇编</span>
+              <span class="meta">7月1日 02:41</span>
+            </div>
+          </div>
+          <div class="footer">
+            <span class="item"><kbd>↵</kbd>打开任务</span>
+            <span class="item"><kbd>→</kbd>展开这一行的动作</span>
+            <span class="item"><kbd>←</kbd>收起</span>
+            <span class="item right">动作随行的类型变化：任务、文件、工作区各有各的一组</span>
+          </div>
+        </div>
+
+        <div class="palette">
+          <div class="query">
+            <svg class="ic" data-lg><use href="#i-archive" /></svg>
+            <span class="text">归档任务</span>
+            <span class="meta">等待确认</span>
+            <span class="close"
+              ><svg class="ic"><use href="#i-x" /></svg
+            ></span>
+          </div>
+          <div class="notice">
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-archive" /></svg
+            ></span>
+            <div>
+              <h4>归档任务「季度绩效评语汇总」？</h4>
+              <p>
+                归档后它不再出现在任务列表与本面板的结果中，历史记录仍保留在工作区「绩效中台」内，可在「工作区」页面重新打开。
+              </p>
+            </div>
+          </div>
+          <div class="pinned">
+            <div class="row" data-danger data-active>
+              <span class="badge"
+                ><svg class="ic" data-sm><use href="#i-archive" /></svg
+              ></span>
+              <span class="title">归档</span>
+              <span class="enter"
+                ><svg class="ic" data-sm><use href="#i-corner-down-left" /></svg>确认</span
+              >
+            </div>
+            <div class="row">
+              <span class="badge"
+                ><svg class="ic" data-sm><use href="#i-x" /></svg
+              ></span>
+              <span class="title">取消</span>
+              <span class="keys"><kbd>esc</kbd></span>
+            </div>
+          </div>
+          <div class="footer">
+            <span class="item">确认发生在面板内部，不再叠一层对话框</span>
+            <span class="item right">默认焦点在「归档」，但它需要一次明确的回车</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions" style="left: 1000px; top: 166px">
+        <div class="row">
+          <span class="badge" data-tone="blue"
+            ><svg class="ic" data-sm><use href="#i-corner-down-left" /></svg
+          ></span>
+          <span class="title">打开任务</span>
+          <span class="keys"><kbd>↵</kbd></span>
+        </div>
+        <div class="row">
+          <span class="badge"
+            ><svg class="ic" data-sm><use href="#i-panel-left" /></svg
+          ></span>
+          <span class="title">在侧边栏中定位</span>
+        </div>
+        <div class="row">
+          <span class="badge" data-tone="cyan"
+            ><svg class="ic" data-sm><use href="#i-folder" /></svg
+          ></span>
+          <span class="title">切换到它所在的工作区</span>
+        </div>
+        <div class="sep"></div>
+        <div class="row" data-danger>
+          <span class="badge"
+            ><svg class="ic" data-sm><use href="#i-archive" /></svg
+          ></span>
+          <span class="title">归档任务</span>
+        </div>
+      </div>
+
+      <div class="callout" style="left: 24px; top: 60px">
+        <b>一行一个主动作，其余收进右箭头</b>
+        回车永远是"打开"。归档、定位、切换工作区这些不常用又不该误触的动作，按 <kbd>→</kbd> 才出现。
+      </div>
+      <div class="callout" style="left: 24px; top: 232px">
+        <b>动作表按行的类型给</b>
+        任务行给这四条；文件行给"打开预览 / 在文件管理器中显示"；工作区行给"切换 /
+        在文件管理器中打开"。同一个键，不同的表。
+      </div>
+      <div class="callout" style="left: 24px; top: 470px">
+        <b>破坏性动作的确认写在面板里</b>
+        面板已经是一层浮层，再叠一个对话框会让
+        <kbd>esc</kbd> 的含义变成两层；确认直接替换面板内容，取消即回到刚才那份结果。
+      </div>
+      <div class="callout" style="left: 1148px; top: 470px">
+        <b>说清楚归档之后东西去哪儿了</b>
+        「不再出现在列表中，历史仍在工作区内」——用户要能判断这一步可不可逆，而不是只看到一个红色按钮。
+      </div>
+      <div class="stamp">UX-05 · 行内动作与破坏性确认（亮色，1440×880）· v1 初稿 · 2026-09-08</div>
+    </div>
+  </body>
+</html>

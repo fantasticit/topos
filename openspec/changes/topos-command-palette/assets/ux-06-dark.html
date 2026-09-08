@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <title>UX-06 命令面板 · 深色外观</title>
+    <link rel="stylesheet" href="ux.css" />
+    <script src="icons.js"></script>
+  </head>
+  <body>
+    <div class="board">
+      <div class="shell">
+        <div class="rail">
+          <div class="ghost" data-w="m"></div>
+          <div class="ghost" data-tall data-w="l"></div>
+          <div class="ghost" data-w="s"></div>
+          <div class="ghost" data-w="l"></div>
+          <div class="ghost" data-w="m"></div>
+          <div class="ghost" data-w="l"></div>
+          <div class="ghost" data-w="m"></div>
+        </div>
+        <div class="stage">
+          <div class="ghost" data-w="s"></div>
+          <div class="ghost" data-tall data-w="l"></div>
+          <div class="ghost" data-w="l"></div>
+          <div class="ghost" data-w="m"></div>
+        </div>
+      </div>
+      <div class="mask"></div>
+
+      <div class="palette">
+        <div class="query">
+          <svg class="ic" data-lg><use href="#i-search" /></svg>
+          <span class="text" data-placeholder
+            >搜索任务、文件，或输入命令<span class="caret"></span
+          ></span>
+          <span class="keys"><kbd>esc</kbd></span>
+          <span class="close"
+            ><svg class="ic"><use href="#i-x" /></svg
+          ></span>
+        </div>
+
+        <div class="scopes">
+          <span class="chip" data-on>全部</span>
+          <span class="chip">任务</span>
+          <span class="chip">命令</span>
+          <span class="chip">资料库</span>
+          <span class="chip">工作区</span>
+          <span class="scope-note">
+            <svg class="ic" data-sm><use href="#i-folder" /></svg>
+            范围：工作区「绩效中台」
+          </span>
+        </div>
+
+        <div class="results">
+          <div class="group">快捷操作</div>
+          <div class="row" data-active>
+            <span class="badge" data-tone="blue"
+              ><svg class="ic" data-sm><use href="#i-plus" /></svg
+            ></span>
+            <span class="title">开始新任务</span>
+            <span class="keys"><kbd>⌘</kbd><kbd>N</kbd></span>
+            <span class="enter"
+              ><svg class="ic" data-sm><use href="#i-corner-down-left" /></svg>执行</span
+            >
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="cyan"
+              ><svg class="ic" data-sm><use href="#i-folder" /></svg
+            ></span>
+            <span class="title">切换工作区…</span>
+            <span class="meta">当前：绩效中台</span>
+          </div>
+          <div class="row">
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-settings" /></svg
+            ></span>
+            <span class="title">打开设置</span>
+            <span class="keys"><kbd>⌘</kbd><kbd>,</kbd></span>
+          </div>
+
+          <div class="group">
+            最近任务 <span class="hint">按最近活动排序 · 只列当前工作区</span>
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="amber"
+              ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+            ></span>
+            <span class="title">季度绩效评语汇总</span>
+            <span class="state" data-phase="needs-input"
+              ><svg class="ic" data-sm><use href="#i-message-circle-question" /></svg>待确认</span
+            >
+            <span class="meta">昨天 20:58</span>
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="blue"
+              ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+            ></span>
+            <span class="title">成本归因分析：三季度自营渠道</span>
+            <span class="state" data-phase="running"
+              ><svg class="ic" data-sm><use href="#i-loader" /></svg>进行中</span
+            >
+            <span class="meta">今天 09:41</span>
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="rose"
+              ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+            ></span>
+            <span class="title">供应商合同条款比对</span>
+            <span class="state" data-phase="error"
+              ><svg class="ic" data-sm><use href="#i-circle-alert" /></svg>执行出错</span
+            >
+            <span class="meta">9月5日 17:20</span>
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="slate"
+              ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+            ></span>
+            <span class="title">客户满意度调研问卷设计</span>
+            <span class="meta">9月4日 11:06</span>
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="slate"
+              ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+            ></span>
+            <span class="title">年度预算编制说明初稿</span>
+            <span class="meta">9月2日 15:33</span>
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="slate"
+              ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+            ></span>
+            <span class="title">新员工入职培训材料整理</span>
+            <span class="meta">8月29日 10:12</span>
+          </div>
+        </div>
+
+        <div class="footer">
+          <span class="item"><kbd>↑</kbd><kbd>↓</kbd>选择</span>
+          <span class="item"><kbd>↵</kbd>打开</span>
+          <span class="item"><kbd>⌘</kbd><kbd>↵</kbd>次要动作</span>
+          <span class="item"><kbd>→</kbd>更多动作</span>
+          <span class="item"><kbd>tab</kbd>切换范围</span>
+          <span class="item right"><kbd>⌘</kbd><kbd>K</kbd>唤起面板</span>
+        </div>
+      </div>
+
+      <div class="callout" style="left: 24px; top: 108px">
+        <b>两档配色同一套 token</b>
+        面板不自带配色：底、边框、投影、选中态全部走 `tokens.css`
+        的通道，换皮肤时跟着走。稿子里没有一个颜色字面量。
+      </div>
+      <div class="callout" style="left: 24px; top: 268px">
+        <b>暗色下投影更狠</b>
+        黑底上的黑影等于没有，面板会"贴"在背景上。这里用的是 `--shadow-lg` 的暗色档，与遮罩 52%
+        一起把层次做出来。
+      </div>
+      <div class="callout" style="left: 1148px; top: 168px">
+        <b>选中态在静止时也认得出</b>
+        暗色档的选中底是 14% 的白，比 hover 的 6%
+        高一档：没有鼠标悬停时，键盘用户仍要一眼看出光标在哪一行。
+      </div>
+      <div class="callout" style="left: 1148px; top: 330px">
+        <b>状态色两档各调一遍</b>
+        待确认的琥珀、进行中的蓝、出错的红在暗色下提亮降饱和（`--tone-*`
+        的暗色档），否则深色图标糊在 11% 亮度的面板底上。
+      </div>
+      <div class="stamp">UX-06 · 深色外观（空查询，1440×820）· v1 初稿 · 2026-09-08</div>
+    </div>
+  </body>
+</html>

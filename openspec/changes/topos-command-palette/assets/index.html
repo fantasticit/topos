@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>命令面板 UX 初稿 v1 · 2026-09-08</title>
+    <link rel="stylesheet" href="ux.css" />
+    <style>
+      body {
+        padding: 40px clamp(24px, 4vw, 56px) 72px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 6px;
+      }
+      .lede {
+        color: hsl(var(--subtle));
+        font-size: 13px;
+        line-height: 1.6;
+        max-width: 76ch;
+        margin: 0 0 28px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+        gap: 20px;
+      }
+      .card {
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-sm);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .card .thumb {
+        display: block;
+        border-bottom: 1px solid hsl(var(--border));
+        background: hsl(var(--muted) / 0.5);
+      }
+      .card img {
+        display: block;
+        width: 100%;
+      }
+      .card .body {
+        padding: 12px 14px 14px;
+      }
+      .card h2 {
+        font-size: 14px;
+        margin: 0 0 4px;
+      }
+      .card p {
+        margin: 0 0 10px;
+        font-size: 12.5px;
+        line-height: 1.55;
+        color: hsl(var(--subtle));
+      }
+      .card .links {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .card a.pill {
+        font-size: 12px;
+        text-decoration: none;
+        color: hsl(var(--foreground) / 0.8);
+        background: hsl(var(--foreground) / 0.05);
+        border-radius: var(--radius-pill);
+        padding: 3px 10px;
+      }
+      .card a.pill:hover {
+        background: var(--active-bg);
+      }
+      .note {
+        margin-top: 30px;
+        font-size: 12.5px;
+        color: hsl(var(--subtle));
+        line-height: 1.7;
+      }
+      code {
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>命令面板（⌘K）· UX 初稿 v1</h1>
+    <p class="lede">
+      2026-09-08，<strong>初稿，未获确认</strong>。这不是实现截图。点缩略图看等比原图（HTML
+      活稿，可缩放、可用浏览器开发者工具量尺寸）；「PNG」是随仓归档的那一份。裁决与未决问题见
+      <code>design.md</code>，行为场景见 <code>specs/command-palette/spec.md</code>。
+    </p>
+    <div class="grid" id="grid"></div>
+    <p class="note">
+      示例数据全部虚构。配色抄自
+      <code>packages/topos-app/src/shared/theme/tokens.css</code> 的亮／暗两档；图标由
+      <code>gen-icons.mjs</code> 从应用同款 lucide 生成。<br />
+      重出全部图：<code>node render-ux.mjs</code>；重出一屏：<code
+        >node render-ux.mjs ux-03-commands</code
+      >。
+    </p>
+    <script>
+      /* global document */
+      const SCREENS = [
+        [
+          'ux-01-default',
+          '默认态（空查询）',
+          '唤起后不摆静态帮助：三条最高频操作 + 最近任务，第一行默认选中，直接回车即开始新任务。',
+        ],
+        [
+          'ux-02-search',
+          '混合搜索结果',
+          '任务 → 命令 → 资料库 → 工作区，顺序固定；命中高亮；「扩大搜索」固定在列表下方。',
+        ],
+        [
+          'ux-03-commands',
+          '命令范围',
+          '点「命令」或首位输入 >；命令来自现有快捷键表与导航，不可用的留着并写明原因。',
+        ],
+        [
+          'ux-04-states',
+          '加载 / 无结果 / 检索失败',
+          '慢查询只盖自己那一组；空态给三条出路；失败按「发生了什么·为什么·下一步」三段写。',
+        ],
+        [
+          'ux-05-row-actions',
+          '行内动作与破坏性确认',
+          '回车永远是打开，其余收在 → 之后；归档的确认替换面板内容，不叠第二层对话框。',
+        ],
+        ['ux-06-dark', '深色外观', '两档共用同一套 token；暗色投影更狠，选中底比 hover 高一档。'],
+        ['ux-07-narrow', '窄窗口 430', '贴边不缩比例；先砍元信息不砍结果条数；横向不允许溢出。'],
+        ['ux-08-keyboard', '键位与可访问性', '完整键位表与无障碍语义；焦点只有一处：输入框。'],
+      ];
+      document.getElementById('grid').innerHTML = SCREENS.map(
+        ([id, title, desc]) => `
+        <div class="card">
+          <a class="thumb" href="${id}.html"><img src="${id}.png" alt="${title}" /></a>
+          <div class="body">
+            <h2>${title}</h2>
+            <p>${desc}</p>
+            <div class="links">
+              <a class="pill" href="${id}.html">HTML 活稿</a>
+              <a class="pill" href="${id}.png">PNG</a>
+            </div>
+          </div>
+        </div>`,
+      ).join('');
+    </script>
+  </body>
+</html>
