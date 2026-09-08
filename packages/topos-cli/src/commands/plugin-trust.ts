@@ -92,7 +92,7 @@ function describeRegister(
 
 function registersBlock(request: PluginTrustRequest): string {
   return REGISTER_LABELS.map(([key, label]) => {
-    const names = describeRegister(key, request.registers[key]);
+    const names = describeRegister(key, request.registers[key] ?? []);
     return `    ${label}：${names.length === 0 ? '（无）' : names.join('、')}`;
   }).join('\n');
 }
