@@ -269,6 +269,11 @@ function sendDisabled(stops: boolean, reason: string | undefined): boolean {
   return !stops && reason !== undefined;
 }
 
+/** Esc 关闭的候选只在光标前内容改变后重新打开。 */
+function activeFileNeedle(cursorText: string, dismissedAt: string | undefined) {
+  return cursorText === dismissedAt ? undefined : fileNeedle(cursorText);
+}
+
 export function AppComposer(props: {
   recipients?: ComposerRecipients | undefined;
   thinkingControl?: import('react').ReactNode;
@@ -398,8 +403,8 @@ export function AppComposer(props: {
   const [fileActive, setFileActive] = useState(0);
   const needle = slashNeedle(cursorText);
   const listing = needle !== undefined;
-  const atNeedle = fileNeedle(cursorText);
-  const atListing = atNeedle !== undefined && dismissedAt !== cursorText;
+  const atNeedle = activeFileNeedle(cursorText, dismissedAt);
+  const atListing = atNeedle !== undefined;
   const openRecipients = props.recipients?.onOpen;
   useEffect(() => {
     if (atListing) {

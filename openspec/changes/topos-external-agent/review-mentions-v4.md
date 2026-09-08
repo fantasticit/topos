@@ -6,7 +6,26 @@
 
 ## 总体判断
 
-首次审查不建议直接推送。R1–R4、R7 为必须处理的实现问题；R5 为有明确代码时序的取消风险，需要受控回归裁定并处理；R6 为候选状态反馈缺口。以下原始发现保留用于解释根因，当前状态见第二轮复核。
+最终增量静态复核未发现新的阻断项，R1–R8 与 C1 均已静态关闭。以下各轮原始发现保留用于解释根因，不再代表最终工作树中的未修复问题。测试、真实 Provider 验收与提交门禁仍由主线程依据最终工作树的新鲜输出确认。
+
+## 最终增量复核（rebase 后，2026-09-08）
+
+现场主干基线为 `cebb65ce`，HEAD 为 `f9ae056f623f3a9bcd19447c716a96c18fd5d368`。本次审查还包含未提交的 `input-idempotency.ts` 参数元组修正；结论针对读取到的工作树，不是只针对 HEAD 中较早的文件。rebase 后事前 UX 提交为 `7535460f`，实现提交在其后；开头记录的旧 SHA 保留为先前审查的历史标识。
+
+R8 静态关闭：插件新增 `projectConversationTextReplay`，从持久化 `displayText` 生成 CLI 已认识的 `message.delta/message.end`；`commands/replay.ts` 已实际注入此投影。`test/commands/replay.test.ts` 通过真实 `replayCommand` 的输出端断言外部回复完整展示，并确认没有误用模型包裹文本。桌面继续使用具名 speaker 投影，两个消费者各自有实际消费路径。
+
+C1 静态关闭：宿主内部 `QueuedInput.externalInputSnapshot` 携带 sessionId、workspaceId、sourceText 和 deliveredText。`routeConversationInput` 保存 preflight 的快照；放行时 `prepareConversationInput` 只有在会话、工作区和正文完全匹配时复用，修改正文后重新解析。`publicQueueItems` 显式白名单不暴露内部快照，RPC 也不接受该字段。宿主回归经过 `host.submit → 原生队列 → 删除源文件 → resumeQueued → fake Provider`，检查执行读取到提交时的副本，而不只是测试孤立 helper；公开信封精确断言也排除了内部字段外泄。design 已明确采用提交时快照、编辑后重建及首期保留副本的语义。
+
+rebase 接线核对：
+
+- `host.submit(...args) → submitHostInput` 保留主干的 `assistantSubmitOptions`，因此助理停用、归档、工作区变更与模型/权限配置检查仍先于分流；第八个 `externalProject` 参数已落在 `SubmitInputArgs`、解构和 QueuedInput 中，与 `submitFrom` 一致。未提交修正也移除了误加在 `submitUserInput` 上的无效位置参数。
+- `dispatchInput` 仅在外部路由成功时提前返回；原生分支的 `setActiveInput`、失败清理、预算/排队和 driver 接线仍保留。连接器输入仍先包裹为普通任务文本，不会把远程正文里的 @ 字符串误当首部外部地址。
+- `listHostSessions → titledSessions` 继续保留主干助理名称/icon；新会话广播也保留 `assistantSessionNames`。客户端 session 信封在新增 engine 字段时保留了 assistantName/assistantIcon。
+- `runWiringOf` 在主干 `pluginWiringOf` 与 `withMemoryProposalRecovery` 的结果上追加外部能力，没有替换原有内核插件、记忆及工作项装配；工作项执行器在 ready 阶段取得当前运行真正使用的 store。
+- `control.ts` 保留助理 RPC、插件配置和安全 RPC；提问的 choiceId/choiceIds，以及 MCP 的工作区持续授权/candidateId/approvalScope 分支仍完整。外部授权沿现有 request hub，不把普通沙箱档位当作 CLI 强制边界。
+- 主干动态插件 surface、composeTask/composeSkillTask 入口保留。mention/slash/MentionChip 和工具身份/名称已归入 `topos-ui`，App 对应文件只转出共享实现；Tiptap 节点与序列化读取同一份 agent mention 文法，没有留下双份实现。
+
+本审查没有重跑业务测试或真实 Provider。已只读比对 `mutation-mentions-v4-results.json`：四条记录的还原 SHA256 与当前三份实现文件逐项一致；记录中四项各杀死一条测试属于作者运行结果，未冒称本审查亲自执行过变异或测试。
 
 ## 第二轮复核（2026-09-08）
 
@@ -22,9 +41,11 @@
 | R6   | 静态关闭                  | 候选 hook 明确区分 loading/failed/ready；request 身份与 fetchToken 同时拦截过期响应。菜单提供加载、错误重试与未配置三种反馈。新增 hook 回归覆盖 pending → reject → retry → ready。                                                             |
 | R7   | 静态关闭原始 cwd 错读问题 | `externalFileReferences` 从原工作区/资料库读取，形成独立绝对路径副本，再把转换后的全文交给任务日志与 adapter。新增回归用 A/B 两份同名不同内容文件证明副本来自 A，并验证原文件变化不修改已经生成的副本及路径越界拒绝。排队后的快照时点另见 C1。 |
 
-新增 speaker/重放增量尚有 R8 未关闭，当前仍不建议据此直接推送。
+第二轮结束时 R8 尚未关闭；最终修正与关闭证据见上面的 rebase 后复核。
 
 ## R8：CLI 未消费新增 speaker 事件，重放丢失回复正文（Major / P1，第二轮新增）
+
+最终状态：静态关闭，原始证据保留如下。
 
 代码证据：`packages/topos-cli/src/commands/replay.ts` 注入 `projectConversationReplay`；插件投影返回 `unknownAgentEvent('topos.external-agent.message', payload)`。但是 `packages/topos-cli/src/view/translate.ts:translateEvent` 的 `$unknown` 分支只产生“收到本端不认识的事件”提示，不读取 payload 中的正文和 Agent。
 
@@ -32,7 +53,9 @@
 
 可证伪：对 `replayCommand` 提供包含 `topos.external-agent.result` 的真实日志夹具，检查最终输出包含已记录回复全文及身份，而不是只断言投影事件或 JSON 中存在正文。可给 CLI 选择适合现有视图的投影，或显式接上未知事件翻译；无需运行真实 Provider。
 
-## C1：队列再次读取文件，提交时生成的副本未被使用（新增边界，待设计裁定）
+## C1：队列再次读取文件，提交时生成的副本未被使用（新增边界）
+
+最终状态：已选择提交时快照并静态关闭，原始证据保留如下。
 
 `routeConversationInput` 在入队前已经通过 preflight 生成 `prepared.address.text` 与独立文件副本，但保存到队列的只有原始 `input.text` 与项目目录。队列放行再次调用 preflight，重新读原文件、创建另一个副本。原文件在排队期间修改或删除时，实际读取内容会改变或在已经接受提交后失败，首份副本则无人使用。
 
@@ -43,7 +66,7 @@
 - core 只增加可选的 `projectExtension` 回调，没有写入外部 Agent 专有类型或目录；默认 `replayEvents(records)` 行为与最终重放终态保留，核心仍领域无关。
 - 持久真相仍是 `topos.external-agent.result` 扩展事件。`task-execution:finish` 同时写入 `agentName/bodyText/displayText/text`，展示重放读取已记录字段，不从正文猜测说话者；`delivery.ts:projectExternalResult` 仍只投影原始完整 `payload.text` 给模型。界面投影没有修改会话日志或模型投影注册规则。
 - 实时 speaker 取任务冻结档案名称，正文只作为 text 数据处理。`applyExternalMessage` 按 runId/messageId 合并、done 冻结，普通原生回复中出现“Codex”不会变成外部身份；新增 reducer 用例覆盖两位执行者的流式合并与原生正文反例。
-- 桌面历史入口已注入插件投影；CLI 消费缺口如 R8，不能因两端调用同一个投影函数就认为两端呈现均已完成。
+- 桌面历史入口已注入插件投影；第二轮发现的 CLI 消费缺口为 R8，最终已通过单独文本投影接通。不能仅凭两端调用投影函数就判定消费完成，必须核对各自视图入口。
 
 ## R1：默认项目目录额外拼接了一层 files（Major / P1）
 

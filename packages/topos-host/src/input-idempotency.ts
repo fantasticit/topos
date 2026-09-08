@@ -68,7 +68,6 @@ export async function submitUserInput(
   input: Omit<QueuedInput, 'id' | 'at'>,
   dispatch: (input: QueuedInput) => Promise<HostSession>,
   thinkingValue?: string,
-  externalProject?: string,
 ): Promise<HostSession> {
   const submit = async () => {
     if (
@@ -101,6 +100,7 @@ export type SubmitInputArgs = [
   preapproval?: UnattendedPreapproval,
   inputId?: string,
   thinkingValue?: string,
+  externalProject?: string,
 ];
 
 /** 身份与时刻只在首次提交生成，队列恢复复用已记录的输入。 */

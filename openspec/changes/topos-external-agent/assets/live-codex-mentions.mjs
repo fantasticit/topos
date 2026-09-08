@@ -33,7 +33,7 @@ const supervisor = {
       },
     }),
 };
-const host = new ToposHost({ home, externalSupervisor: supervisor });
+const host = new ToposHost({ home, homedir: home, externalSupervisor: supervisor });
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/iu.test(key)));
 let project;
 const git = (...args) =>
@@ -55,6 +55,9 @@ try {
   host.selectWorkspace('workspace');
   await host.createSession('parent', 'workspace');
   project = (await host.workspaceOf('workspace')).scope.root;
+  if (!path.resolve(project).startsWith(`${path.resolve(home)}${path.sep}`)) {
+    throw new Error('验收工作目录必须位于本次临时目录内。');
+  }
   await mkdir(project, { recursive: true });
   git('init', '-b', 'main');
   git('config', 'user.name', 'Topos Test');

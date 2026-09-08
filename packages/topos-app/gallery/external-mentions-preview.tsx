@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ConfigProvider } from 'antd';
 import { createServerJournal, REPLAY_NOTICE_CODES, unknownAgentEvent } from '@topos/core/protocol';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
+import { RequestInteractionProvider } from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
 import {
   emptyTranscript,
@@ -64,76 +65,88 @@ function Preview() {
       }
     : undefined;
   return (
-    <main className="mentions-preview">
-      <header>
-        <strong>{BRAND_NAME}</strong>
-        <span>检查参数校验</span>
-      </header>
-      <section className="mentions-history">
-        <TranscriptPane
-          transcript={transcript}
-          session={{
-            sessionId: 'parent',
-            workspaceId: 'workspace',
-            phase: awaiting ? 'needs-input' : 'idle',
-            pendingRequests: [],
-          }}
-        />
-      </section>
-      <section className="mentions-composer">
-        <AppComposer
-          workspaceId="workspace"
-          sandboxMode="read-only"
-          placement="transcript"
-          dispatch={() => undefined}
-          workspaces={[{ id: 'workspace', name: '项目研发' }]}
-          recipients={{
-            options: [
-              { id: 'codex', label: 'Codex' },
-              { id: 'claude', label: 'Claude Code' },
-              { id: '', label: BRAND_NAME, aliases: ['topos'] },
-            ],
-            project,
-            onProjectChange: setProject,
-            onOpen: () => undefined,
-            onConfigure: () => undefined,
-            ...(awaiting ? { initial: { id: 'codex', label: 'Codex' } } : {}),
-          }}
-          files={[{ id: 'uploads/README.md', name: 'README.md', origin: 'workspace' }]}
-          {...(pending === undefined ? {} : { pending })}
-          busy={awaiting}
-          onAnswer={() => setAwaiting(false)}
-          onStop={() => setAwaiting(false)}
-          onSend={(payload) => {
-            const recipient = recipientOf(payload.text);
-            setTranscript((previous) => {
-              const sent = applyFrame(
-                previous,
-                journal.event({
-                  type: 'notice',
-                  level: 'info',
-                  code: REPLAY_NOTICE_CODES.user,
-                  message: payload.text,
-                }),
-              );
-              return applyFrame(
-                sent,
-                journal.event(
-                  unknownAgentEvent('topos.external-agent.message', {
-                    type: 'topos.external-agent.message',
-                    agent: recipient?.label ?? BRAND_NAME,
-                    messageId: String(sent.rows.length),
-                    text: '已记录本次交互。此页面仅验证输入与展示，不执行外部任务。',
-                    done: true,
+    <RequestInteractionProvider
+      pending={pending}
+      onAnswer={async () => {
+        setAwaiting(false);
+        return true;
+      }}
+    >
+      <main className="mentions-preview">
+        <header>
+          <strong>{BRAND_NAME}</strong>
+          <span>检查参数校验</span>
+        </header>
+        <section className="mentions-history">
+          <TranscriptPane
+            transcript={
+              pending === undefined
+                ? transcript
+                : applyFrame(transcript, journal.request(pending.id, pending.request))
+            }
+            session={{
+              sessionId: 'parent',
+              workspaceId: 'workspace',
+              phase: awaiting ? 'needs-input' : 'idle',
+              pendingRequests: pending === undefined ? [] : [pending],
+            }}
+          />
+        </section>
+        <section className="mentions-composer">
+          <AppComposer
+            workspaceId="workspace"
+            sandboxMode="read-only"
+            placement="transcript"
+            dispatch={() => undefined}
+            workspaces={[{ id: 'workspace', name: '项目研发' }]}
+            recipients={{
+              options: [
+                { id: 'codex', label: 'Codex' },
+                { id: 'claude', label: 'Claude Code' },
+                { id: '', label: BRAND_NAME, aliases: ['topos'] },
+              ],
+              project,
+              onProjectChange: setProject,
+              onOpen: () => undefined,
+              onConfigure: () => undefined,
+              ...(awaiting ? { initial: { id: 'codex', label: 'Codex' } } : {}),
+            }}
+            files={[{ id: 'uploads/README.md', name: 'README.md', origin: 'workspace' }]}
+            {...(pending === undefined ? {} : { pending })}
+            busy={awaiting}
+            onAnswer={() => setAwaiting(false)}
+            onStop={() => setAwaiting(false)}
+            onSend={(payload) => {
+              const recipient = recipientOf(payload.text);
+              setTranscript((previous) => {
+                const sent = applyFrame(
+                  previous,
+                  journal.event({
+                    type: 'notice',
+                    level: 'info',
+                    code: REPLAY_NOTICE_CODES.user,
+                    message: payload.text,
                   }),
-                ),
-              );
-            });
-          }}
-        />
-      </section>
-      <footer>实现验收夹具 · 本页使用模拟对话数据</footer>
-    </main>
+                );
+                return applyFrame(
+                  sent,
+                  journal.event(
+                    unknownAgentEvent('topos.external-agent.message', {
+                      type: 'topos.external-agent.message',
+                      agent: recipient?.label ?? BRAND_NAME,
+                      messageId: String(sent.rows.length),
+                      text: '已记录本次交互。此页面仅验证输入与展示，不执行外部任务。',
+                      done: true,
+                    }),
+                  ),
+                );
+              });
+            }}
+          />
+        </section>
+        <footer>实现验收夹具 · 本页使用模拟对话数据</footer>
+      </main>
+    </RequestInteractionProvider>
   );
 }
 createRoot(document.getElementById('root')!).render(
