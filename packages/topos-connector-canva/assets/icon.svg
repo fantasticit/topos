@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="canva" x1="18" y1="18" x2="142" y2="142" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#00c4cc"/>
+      <stop offset="1" stop-color="#7d2ae8"/>
+    </linearGradient>
+  </defs>
+  <rect width="160" height="160" rx="38" fill="url(#canva)"/>
+  <path fill="none" stroke="#fff" stroke-linecap="round" stroke-width="15" d="M111 48c-9-11-29-13-43-5-20 11-29 39-19 57 10 19 37 24 56 11 6-4 11-10 14-16"/>
+</svg>

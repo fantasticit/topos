@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { McpConnectorProvider, McpConnectorRegistry } from '@topos/plugin-mcp/connectors';
+import { CANVA_ICON } from './icon.js';
 const require = createRequire(import.meta.url);
 const credentialPath = (root: string, id: string) =>
   join(root, 'canva', createHash('sha256').update(id).digest('hex'));
@@ -10,14 +11,14 @@ export const connector: McpConnectorProvider = {
   definition: {
     id: 'canva',
     name: 'Canva',
-    icon: 'book-open',
-    description: '创建和管理设计内容。',
+    icon: CANVA_ICON,
+    description: '创建和编辑设计，搜索素材与品牌内容，并导出已授权作品。',
     serverIds: ['managed-canva'],
-    listed: false,
+    listed: true,
     setup: {
       kind: 'oauth',
       introduction:
-        '保存后，在管理页面选择“测试并启用”，并在浏览器中完成 Canva 官方授权。授权完成并检测成功后才能使用。',
+        '保存后，在管理页面选择“测试并启用”，并通过浏览器登录个人 Canva 账号完成授权。授权和工具检测成功后才能使用；可用操作由账号方案和内容权限决定。',
     },
   },
   commands: ['topos-managed:canva'],

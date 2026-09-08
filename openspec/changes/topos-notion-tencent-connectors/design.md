@@ -58,6 +58,16 @@ S9 从五个随包连接器补为六个，Canva 与同类受管连接器保持�
 
 初稿源文件为 [ux-v5.html](assets/ux-v5.html)，状态为初稿，未声称用户确认。验收覆盖 Canva 目录可见、品牌标识内嵌与失败降级、键盘进入配置、取消不保存、保存空字段配置、既有配置进入管理，以及亮色、暗色和 430px 窗口。
 
+### v5 实际界面对照
+
+[亮色](assets/implementation-v5-light.png)、[暗色](assets/implementation-v5-dark.png)与
+[窄窗口](assets/implementation-v5-narrow.png)来自真实宿主目录和 Canva 提供方声明；
+[Canva OAuth 配置](assets/implementation-v5-canva-oauth.png)来自真实通用弹窗。
+自动化未提交真实 Canva 账号授权，因此不代表服务端已允许当前客户端完成 OAuth。
+
+协议与授权边界以 [Canva MCP 官方文档](https://www.canva.dev/docs/mcp/) 为准：远程地址为
+`https://mcp.canva.com/mcp`，每位用户单独授权，DCR 仅作为向后兼容方式保留。
+
 ## v2：独立评审后的写入重试裁决（2026-09-07）
 
 官方 v1.0.16 的 RequestProxy 对写请求亦会重试。真实 HTTP 超时负向用例确认 POST/PUT/DELETE 各发送 4 次。为使会议创建不因响应丢失而重复，本版本采用固定官方源码的最小补丁构建：仅将非 GET 的 MaxAttempts 设为 0；不改认证、API、账号与权限协议。组件版本为 `1.0.16-topos.1`，明确是象外补丁构建，不称官方原版制品。

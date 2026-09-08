@@ -27,6 +27,15 @@ it('Notion 入口保存受管配置再进入检测管理，不提交应用凭据
   await waitFor(() => expect(port.configureManaged).toHaveBeenCalledWith('notion', {}));
   expect(port.activate).not.toHaveBeenCalled();
 });
+it('Canva 入口通过通用 OAuth 配置流程保存停用连接', async () => {
+  const port = portOf();
+  render(<ExternalConnectorCenter port={port} />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: '配置连接 Canva' }));
+  await user.click(await screen.findByRole('button', { name: '保存并继续检测' }));
+  await waitFor(() => expect(port.configureManaged).toHaveBeenCalledWith('canva', {}));
+  expect(port.activate).not.toHaveBeenCalled();
+});
 it('腾讯会议入口开始账号授权，取消只终止对应尝试', async () => {
   const port = portOf();
   Object.assign(port, {
