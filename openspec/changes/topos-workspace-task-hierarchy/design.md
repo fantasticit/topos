@@ -74,6 +74,8 @@ S1 v1 · 2026-09-08 · 已由用户确认。设计源为 [独立 HTML 原型](as
 
 ![侧栏实现态](assets/implementation-01-sidebar.png)
 
+工作区展开控件按确认后的视觉反馈收敛为单一状态图标：展开时显示打开文件夹，收起时显示关闭文件夹，不再并列显示箭头与文件夹。图标不使用浅色背景底座，图形缩小到 13px 并保留固定宽度，切换时名称和任务数的位置不发生跳动。
+
 ![工作区菜单实现态](assets/implementation-05-menu.png)
 
 ![新建工作区实现态](assets/implementation-06-create.png)

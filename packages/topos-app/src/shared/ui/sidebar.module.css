@@ -232,7 +232,7 @@
   flex: 1;
   align-items: center;
   justify-content: flex-start;
-  gap: 7px;
+  gap: 8px;
   height: 34px;
   padding-inline: 9px 4px;
   color: hsl(var(--foreground));
@@ -242,6 +242,22 @@
 
 .workspaceButton svg {
   flex: none;
+}
+
+.workspaceFolderIndicator {
+  display: inline-flex;
+  width: 16px;
+  height: 24px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: hsl(var(--foreground) / 0.72);
+  transition: color var(--motion);
+}
+
+.workspaceRow:hover .workspaceFolderIndicator,
+.workspaceGroup[data-current='true'] > .workspaceRow .workspaceFolderIndicator {
+  color: hsl(var(--foreground) / 0.9);
 }
 
 .workspaceName {

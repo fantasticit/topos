@@ -1,13 +1,5 @@
 import { Button, Dropdown, Input } from 'antd';
-import {
-  ChevronDown,
-  Folder,
-  FolderOpen,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { Folder, FolderOpen, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { SidebarSessionRow } from '@/features/conversation/index.js';
@@ -67,11 +59,13 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
                     props.onSelectWorkspace?.(workspace.id);
                   }}
                 >
-                  <ChevronDown
-                    size={14}
-                    className={isCollapsed ? styles.sectionChevronCollapsed : undefined}
-                  />
-                  <Folder size={16} />
+                  <span
+                    className={styles.workspaceFolderIndicator}
+                    data-workspace-folder-state={isCollapsed ? 'closed' : 'open'}
+                    aria-hidden="true"
+                  >
+                    {isCollapsed ? <Folder size={13} /> : <FolderOpen size={13} />}
+                  </span>
                   <span className={styles.workspaceName}>{workspace.name}</span>
                   <span className={styles.workspaceCount}>{sessions.length}</span>
                 </Button>
