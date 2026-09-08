@@ -6,17 +6,17 @@
 - [x] Green：`changedFilesSince` 收成「非祖先即 `null`」+ 一次 `git diff`
 - [x] 删除 `logArgsFor`、`mergedFileList`、并集与祖先分档；`--cc` 随 `logArgsFor` 一起消失
 - [x] 保留：豁免集、`--no-renames`、`isRecordedSha`、放行留声、「判定不了一律当没审过」
-- [x] 文件头「判定不了」的枚举改成**两档**：标记非祖先、标记内容不是合法 SHA。（中途一度写成三档、把「提交已被 gc 回收」算作一档，**实测不可达**——那种 SHA 在 `merge-base` 就先失败，走不到 `git diff`；已降为括注。）
+- [x] 文件头「判定不了」的枚举改成**实践中两档**：标记非祖先、标记内容不是合法 SHA；另有一条很少走到但并非不可达（`git diff` 自己答不上来，对象库缺 tree 时会这样），处置相同。（另：「提交已被 gc 回收」一度被单列成一档，其实并入「非祖先」那一档——那种 SHA 在 `merge-base` 就先失败，根本走不到 `git diff`。两件事别混。）
 
 ## 用例
 
-- [x] 删掉随判据消失的：`logArgsFor` / `mergedFileList` / `codeChangedFromDiff` 的纯函数用例、`merge -s ours`
+- [x] 删掉随判据消失的：`logArgsFor` / `mergedFileList` / `codeChangedFromDiff` 三个已删导出的纯函数用例。**端到端一条都没删**——`merge -s ours` 一度被误删，见下面第五轮 review
 - [x] 新增：`amend` 之后阻断
 - [x] **变松的两档各一条如实断言，再加一条钉边界**：「先提交代码再删掉：放行」与「合并里夹带、下一个合并又删掉：放行」（两档的代价），对着「合并提交里夹带的代码留在树里：仍然阻断」（区别只在有没有被后来的提交删掉）。第二条一度漏掉，见下面第三轮 review
 
 ## 验证
 
-- [x] `tools/guard-push-review.test.ts` 全绿。用例的**增删形态**（不写条数，理由同变异表）：纯删 `logArgsFor` / `mergedFileList` / `codeChangedFromDiff` 三个已删导出的纯函数用例，端到端只删了 `merge -s ours` 一条（它守的是并集那条腿，`--cc` 恰恰看不见它——简化后树对比照样阻断，见 D3 表）；纯增「改写到标记本身之后：阻断」；**原地翻转期望**「加了又删」与「合并里夹带、下一个合并又删掉」（阻断 → 放行，钉住代价）。
+- [x] `tools/guard-push-review.test.ts` 全绿。用例的**增删形态**（不写条数，理由同变异表）：纯删 `logArgsFor` / `mergedFileList` / `codeChangedFromDiff` 三个已删导出的纯函数用例，端到端一条都没删（`merge -s ours` 一度被误删又搬回：它守的形状是「已审代码被改回旧版」，简化后靠树对比照样阻断，实测把 `git diff` 限成 `--diff-filter=A` 时只有它与「改名」两条会红）；纯增「改写到标记本身之后：阻断」；**原地翻转期望**「加了又删」与「合并里夹带、下一个合并又删掉」（阻断 → 放行，钉住代价）。
 - [x] 脚本删掉 `logArgsFor`、`mergedFileList`、`codeChangedFromDiff` 三个导出与并集逻辑；判据核心 9 行（行数总数不记：它随每次注释改动漂移，同一份文件里已经抄错过一次）
 - [x] `pnpm --filter ./tools run test` 全绿（它按名字跑七份；`verify-files.test.ts` 不在这个脚本里，单跑也绿）。注：裸 `npx vitest run` 会多收一个 `eslint-plugin-topos/index.test.cjs` 并报 "No test suite found"——那份设计上是 `node index.test.cjs` 直跑，**既有失败、`origin/main` 上同样存在**，与本改动无关。`npx eslint tools/ --max-warnings=0`、`npx prettier --check` 改动文件：干净
 - [x] **变异检验十处，全部被杀死。记形态，不记条数**——
@@ -42,7 +42,7 @@
 
 ## 连带
 
-- [x] `rules/git-workflow.md` 两处描述对齐到新判据（「判定不了」写成两档：非祖先、非法 SHA）
+- [x] `rules/git-workflow.md` 两处描述对齐到新判据（「判定不了」写成实践中两档 + 一条并非不可达的 `git diff` 层，与 mjs 同口径）
 - [x] `topos-review-gate-scope/design.md` 顶部标注取代：**被取代的只是「怎么算出改了哪些文件」那一段**，豁免集 / `--no-renames` / 判定不了当没审过 / 放行留声 / 「提醒不是控制」全部原样生效；原文一字未删
 
 ## 第一轮独立 review 的处理

@@ -124,7 +124,8 @@ describe('推送前独立审查门禁', () => {
   /*
    * **「判定不了就当没审过」这条不变量在两侧各有守卫。**
    *
-   * 产生侧是 `changedFilesSince`（两档 `null`：标记非祖先、标记非法），消费侧是
+   * 产生侧是 `changedFilesSince`（实践中两档 `null`：标记非祖先、标记非法；`git diff`
+   * 自己答不上来那一条很少走到但并非不可达，处置相同），消费侧是
    * `reviewStillValid` 的 `=== false`。把任一侧放宽都会红：产生侧由「改写到标记本身之后
    * ……阻断」那条端到端用例钉着，消费侧由 `reviewStillValid` 自己那几条。
    */
@@ -378,6 +379,40 @@ describe('推送门禁跑起来之后', () => {
     writeFileSync(path.join(root, 'packages', 'a', 'src', 'evil.ts'), 'export const x = 1;\n');
     git(root, 'add', '-A');
     git(root, 'commit', '--quiet', '--no-verify', '-m', '合并 side');
+
+    expect(runGuard(root).status).toBe(2);
+  });
+
+  /*
+   * **`merge -s ours` 把一个已审的修复整个换回旧版本：仍然阻断。**
+   *
+   * 简化前它守的是「树对比那条腿不是冗余」——`--cc` 只打印「与**所有**父都不同」的文件，
+   * 而这次合并的结果恰好等于某个父，于是 `git log` 一个字都不说，只有树对比看得见。
+   *
+   * **简化后判据只剩树对比，这条依然是活的、且不与「碰了代码」重复**：它守的形状是
+   * **已审代码被改回旧版**（修改，不是新增）。实测——把 `git diff` 限成 `--diff-filter=A`
+   * （只看新增文件），红的**端到端**只有两条：这一条与「改名搬进文档目录」，而「碰了代码：
+   * 阻断」不红。（不记总条数：变异注入在 `diffArgsFor` 还是调用点，会决定那条钉 argv 的
+   * 纯函数用例跟不跟着红——理由同 `tasks.md` 的变异表。）
+   *
+   * 第一版把它当成「随判据消失的用例」删掉了——判据并没有消失，删它是净覆盖损失，
+   * 独立 review 逮到（第五轮）。
+   */
+  test('merge -s ours 撤销已审的修复：仍然阻断', () => {
+    const { root } = repositoryWithReview();
+    commitFile(root, 'packages/a/src/auth.ts', 'export const auth = "OLD";\n');
+    git(root, 'checkout', '--quiet', '-b', 'side');
+    // 主线把它修好，并把这一版记成「已审」。
+    git(root, 'checkout', '--quiet', '-');
+    commitFile(root, 'packages/a/src/auth.ts', 'export const auth = "FIXED";\n');
+    const marker = path.join(git(root, 'rev-parse', '--absolute-git-dir'), 'topos-review-ok');
+    writeFileSync(marker, `${git(root, 'rev-parse', 'HEAD')}\n`);
+    // 旁支只改了文档，然后用 -s ours 把主线的修复整个吞掉。
+    git(root, 'checkout', '--quiet', 'side');
+    commitFile(root, 'rules/side.md', '旁支的文档\n');
+    git(root, 'merge', '--quiet', '-s', 'ours', '--no-verify', '-m', '吞掉主线', 'main');
+    git(root, 'checkout', '--quiet', 'main');
+    git(root, 'merge', '--quiet', '--ff-only', 'side');
 
     expect(runGuard(root).status).toBe(2);
   });
