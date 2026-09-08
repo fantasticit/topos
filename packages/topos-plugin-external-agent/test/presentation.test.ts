@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createProviderPresentation } from '@/presentation.js';
+import { createProviderPresentation, providerThought } from '@/presentation.js';
 
 it.each(['Bash', 'PowerShell'])('命令工具 %s 使用执行类别', (name) => {
   const mapper = createProviderPresentation('claude', 'turn');
@@ -118,4 +118,26 @@ it('Claude 完整参数由流式块组装，工具结果能够结束同一调用
       message: { content: [{ type: 'tool_result', tool_use_id: 'read', content: 'BODY' }] },
     }).events,
   ).toContainEqual(expect.objectContaining({ type: 'tool.finished', status: 'ok' }));
+});
+
+it('只提取公开思考分片与摘要，不展示签名和未公开推理项', () => {
+  expect(
+    providerThought({
+      type: 'content_block_delta',
+      delta: { type: 'thinking_delta', thinking: 'PUBLIC_THOUGHT' },
+    }),
+  ).toBe('PUBLIC_THOUGHT');
+  expect(
+    providerThought({
+      method: 'item/reasoning/summaryTextDelta',
+      params: { delta: 'PUBLIC_SUMMARY' },
+    }),
+  ).toBe('PUBLIC_SUMMARY');
+  expect(
+    providerThought({
+      type: 'content_block_delta',
+      delta: { type: 'signature_delta', signature: 'OPAQUE_SIGNATURE' },
+    }),
+  ).toBeUndefined();
+  expect(providerThought({ type: 'reasoning', text: 'PRIVATE' })).toBeUndefined();
 });
