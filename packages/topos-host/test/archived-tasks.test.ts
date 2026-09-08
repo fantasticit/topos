@@ -257,7 +257,7 @@ describe('归档之后又被用起来', () => {
        */
       await acquireLock(host.process.docs, 's1', process.ppid, { holder: 'other-host' });
 
-      await expect(host.submit('s1', '再说一句')).rejects.toMatchObject({
+      await expect(host.submit('s1', '再说一句', 'workspace-write')).rejects.toMatchObject({
         code: 'SESSION_LOCKED',
       });
 

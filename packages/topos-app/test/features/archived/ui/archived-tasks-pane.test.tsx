@@ -42,6 +42,20 @@ function port(over: Record<string, unknown> = {}) {
   };
 }
 
+/** 一个可以按住、想什么时候放就什么时候放的取数。并发那几条路全靠它。 */
+function deferred<T>() {
+  let settle!: (value: T) => void;
+  const promise = new Promise<T>((resolve) => {
+    settle = resolve;
+  });
+  return { promise, settle };
+}
+
+const pageOf = (...rows: readonly ReturnType<typeof task>[]) => ({
+  tasks: rows,
+  unreadable: [],
+});
+
 function mount(overrides: Record<string, unknown> = {}) {
   const api = port(overrides);
   render(<ArchivedTasksPane port={api} workspaceId="w1" workspaces={[{ id: 'w1', name: 'w1' }]} />);
@@ -172,14 +186,72 @@ it('切换范围期间不摆旧条数与「全部删除」——那个数字会�
 });
 
 it('恢复一行不会把整张表换成骨架', async () => {
-  mount();
+  const second = deferred<unknown>();
+  mount({
+    list: vi
+      .fn()
+      .mockResolvedValueOnce(pageOf(task(), task({ sessionId: 's2', title: '另一条任务' })))
+      .mockReturnValueOnce(second.promise),
+  });
   const user = userEvent.setup();
   await screen.findByTestId('archived-row-s1');
 
   await user.click(screen.getByRole('button', { name: '恢复任务：重做插件卡片' }));
 
-  // 操作的是一行，其余各行凭什么消失——那一行自己的忙碌状态也会跟着列表一起没掉。
+  /*
+   * **按住那次重取再断言。** 让它立即 resolve 的话，`await user.click` 已经把整条
+   * promise 链冲干净，骨架在断言之前就收了——那样两种实现看起来一模一样，用例守不住
+   * 任何东西。操作的是一行，其余各行凭什么消失。
+   */
   expect(screen.queryByTestId('archived-loading')).toBeNull();
+  expect(screen.getByTestId('archived-row-s2')).toBeTruthy();
+  second.settle(pageOf(task({ sessionId: 's2', title: '另一条任务' })));
+});
+
+it('过期那次取数回来时什么都不改——否则确认框会报上一个范围的数字', async () => {
+  const first = deferred<unknown>();
+  const second = deferred<unknown>();
+  const api = mount({
+    list: vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise),
+  });
+  const user = userEvent.setup();
+  await screen.findByTestId('archived-loading');
+
+  await user.click(screen.getByRole('combobox', { name: '选择范围' }));
+  await user.click(await screen.findByRole('option', { name: '全部工作区' }));
+
+  // 「全部工作区」要扫每个工作区的日志，比列单个工作区慢——延迟倒置是常态不是巧合。
+  second.settle(pageOf(task()));
+  await screen.findByTestId('archived-count');
+  first.settle(pageOf(task(), task({ sessionId: 's2' }), task({ sessionId: 's3' })));
+
+  await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
+  expect(screen.getAllByRole('button', { name: /^恢复任务：/ })).toHaveLength(1);
+});
+
+it('静默重取不会拆掉别人立起来的骨架', async () => {
+  const restored = deferred<unknown>();
+  const switched = deferred<unknown>();
+  mount({
+    list: vi
+      .fn()
+      .mockResolvedValueOnce(pageOf(task()))
+      .mockReturnValueOnce(restored.promise)
+      .mockReturnValueOnce(switched.promise),
+  });
+  const user = userEvent.setup();
+  await screen.findByTestId('archived-row-s1');
+
+  // 恢复一行（静默重取在飞）之后立刻切范围（骨架立起），静默那条先回来。
+  await user.click(screen.getByRole('button', { name: '恢复任务：重做插件卡片' }));
+  await user.click(screen.getByRole('combobox', { name: '选择范围' }));
+  await user.click(await screen.findByRole('option', { name: '全部工作区' }));
+  await screen.findByTestId('archived-loading');
+  restored.settle(pageOf());
+
+  await waitFor(() => expect(screen.queryByTestId('archived-count')).toBeNull());
+  expect(screen.getByTestId('archived-loading')).toBeTruthy();
+  switched.settle(pageOf(task()));
 });
 
 it('取数失败时只说失败，不补一句「还没有已归档的任务」', async () => {
@@ -199,6 +271,11 @@ it('破坏性确认框的默认焦点落在取消上', async () => {
   // 随手一个回车不该是"永久删除"。
   const cancel = await screen.findByRole('button', { name: /取\s*消/ });
   await waitFor(() => expect(document.activeElement).toBe(cancel));
+
+  // 自己把确认框收掉：afterEach 那把扫帚是兜底，不该是唯一防线——留一个开着的浮层，
+  // 下一条用例敲进去的字会被它的遮罩接走，而失败信息指向的是那条用例自己。
+  await user.click(cancel);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 
 it('切到全部工作区时不点名工作区，并按工作区分组', async () => {

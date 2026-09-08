@@ -1,6 +1,6 @@
 import { Alert, Button, Input, Select, Skeleton } from 'antd';
 import { Archive, SearchX, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   matchArchived,
@@ -50,21 +50,45 @@ export function ArchivedTasksPane(props: {
   const [purging, setPurging] = useState(false);
   const { port } = props;
   /**
-   * 取一页回来。**`silent` 那一档不掀骨架**：恢复或删除掉一行之后也要重取，但那次
-   * 重取不该把整张表换成骨架——用户操作的是一行，其余各行凭什么消失，而那一行自己的
-   * 转圈也会跟着列表一起没掉。
+   * 取一页回来。
+   *
+   * **`silent` 那一档不掀骨架**：恢复或删除掉一行之后也要重取，但那次重取不该把整张表
+   * 换成骨架——用户操作的是一行，其余各行凭什么消失，而那一行自己的转圈也会跟着列表
+   * 一起没掉。
+   *
+   * **每次取数带一张票，过期的响应什么都不改。** 少了这张票，两条现实路径都会让这一页
+   * 说出上一个范围的数字，而那个数字会被原样写进「将永久删除…N 个」这句不可撤销的确认：
+   *
+   *  - **乱序返回**：列「全部工作区」要扫每个工作区的每条日志读首句，比列单个工作区慢
+   *    得多，一来一回的延迟倒置是常态。先回来的那个把 `loading` 清成 false，后回来的那个
+   *    静默盖掉 `page`——此后范围是新的、条数是旧的，而两道 `loading` 门都已经开了。
+   *  - **`silent` 撞上非 `silent`**：恢复一行（silent 在飞）之后立刻切范围（骨架立起），
+   *    silent 那条先回来，它的 `finally` 会把**别人的**骨架拆掉。
    */
+  const ticket = useRef(0);
   const refresh = useCallback(
     async (target: string, silent = false) => {
+      const mine = (ticket.current += 1);
       if (!silent) {
         setLoading(true);
       }
       try {
-        setPage(await port.list(target === ALL ? undefined : target));
+        const next = await port.list(target === ALL ? undefined : target);
+        if (mine !== ticket.current) {
+          return;
+        }
+        setPage(next);
         // 取到了就把上一条错误撤掉：一条修好了的故障不该一直挂在页顶。
         setError('');
+      } catch (cause: unknown) {
+        // 过期那次的失败也不该出声：它报的是一个用户已经离开的范围。
+        if (mine === ticket.current) {
+          throw cause;
+        }
       } finally {
-        setLoading(false);
+        if (mine === ticket.current) {
+          setLoading(false);
+        }
       }
     },
     [port],
@@ -243,7 +267,7 @@ export function ArchivedTasksPane(props: {
       <ArchivedList
         rows={shown}
         loading={loading}
-        failed={error !== ''}
+        failed={error !== '' || page.unreadable.length > 0}
         empty={page.tasks.length === 0}
         grouped={scope === ALL}
         busyId={busyId}
@@ -283,8 +307,9 @@ function ArchivedList(props: {
     );
   }
   /*
-   * **取数失败时不画空态。** 上面那条错误已经把话说完了；再补一句「还没有已归档的
-   * 任务」等于在同一屏上同时说"读不出来"和"里面是空的"，而后者是编出来的。
+   * **取数失败、或有工作区读不出来时，都不画空态。** 上面那条提示已经把话说完了；
+   * 再补一句「还没有已归档的任务」等于在同一屏上同时说"读不出来"和"里面是空的"，
+   * 而后者是编出来的——读不出来的那些里有没有东西，这一层根本无从知道。
    */
   if (props.failed && props.empty) {
     return null;
