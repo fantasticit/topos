@@ -10,14 +10,20 @@ marker 必须是 HEAD 的祖先，且 git diff --no-renames marker..HEAD 全是�
 
 ```js
 function changedFilesSince(markerSha, globalArgs = []) {
-  if (!isRecordedSha(markerSha)) return null;
-  if (!gitSucceeds(['merge-base', '--is-ancestor', markerSha, 'HEAD'], globalArgs)) return null;
+  if (!isRecordedSha(markerSha)) {
+    return null;
+  }
+  if (!gitSucceeds(['merge-base', '--is-ancestor', markerSha, 'HEAD'], globalArgs)) {
+    return null;
+  }
   const out = gitOutput(diffArgsFor(markerSha), globalArgs);
   return out === null ? null : out.split('\n').filter((line) => line.length > 0);
 }
 ```
 
-`amend` / `rebase` / 非祖先历史落进第二个 `return null`，与「标记非法」「提交被回收」走同一条路：**判定不了一律当没审过**。
+标记**不再是 `HEAD` 祖先**时落进第二个 `return null`，与「标记非法」「提交被回收」走同一条路：**判定不了一律当没审过**。
+
+**注意这一档的精确边界**：`amend` / `rebase` 改写的是**标记所在的那段历史**时才会非祖先；改写更早的提交、而标记仍是祖先时走的是正常判定并可能放行。文档里别写成「`amend` 一律重审」——那比实际严，独立 review 实测出这个反例。
 
 ## D2. 为什么不再从改写过的历史里推断
 

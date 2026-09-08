@@ -6,7 +6,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
-  codeChangedFromDiff,
   diffArgsFor,
   codeChangedIn,
   commandHasRealPush,
@@ -123,23 +122,12 @@ describe('推送前独立审查门禁', () => {
   });
 
   /*
-   * **「判定不了就当没审过」这条不变量的产生侧也要有人守。**
+   * **「判定不了就当没审过」这条不变量在两侧各有守卫。**
    *
-   * 它此前只锁在消费侧（`reviewStillValid`）：把这个函数写成「问不出来就回 false」——
-   * 也就是判定不了直接放行——消费侧那几条用例一条都不会红。实测过。
+   * 产生侧是 `changedFilesSince`（三档 `null`：非祖先、标记非法、`git diff` 问不出来），
+   * 消费侧是 `reviewStillValid` 的 `=== false`。把任一侧放宽都会红——产生侧那一档由
+   * 「amend 之后：拒绝判定」等端到端用例钉着，消费侧由下面那条。
    */
-  test('问不出来时原样交出 null，不塌成「没变」', () => {
-    expect(codeChangedFromDiff(null)).toBe(null);
-  });
-
-  test('空 diff 是「没碰代码」，一行文档也是', () => {
-    expect(codeChangedFromDiff('')).toBe(false);
-    expect(codeChangedFromDiff('openspec/changes/x/design.md\nrules/a.md')).toBe(false);
-  });
-
-  test('diff 里有一个代码文件就算碰了代码', () => {
-    expect(codeChangedFromDiff('openspec/changes/x/acceptance/run.mjs')).toBe(true);
-  });
 
   /*
    * 标记文件被截断或写坏时，不该把那串东西原样拼进 `git diff` 的 argv 由 git 去解释。
@@ -282,7 +270,7 @@ function runGuard(root: string): { status: number | null; stderr: string } {
 describe('推送门禁跑起来之后', () => {
   test('只改了文档：放行，并且**留下一行说明**', () => {
     const { root } = repositoryWithReview();
-    // 同一份文档跨两个提交各改一次：`git log` 会为它打印两次，不去重就会说成「2 个文件」。
+    // 同一份文档跨两个提交各改一次：树对比只会列它一次。
     commitFile(root, 'rules/a.md', '改了规矩\n');
     commitFile(root, 'rules/a.md', '又改了一版\n');
 
@@ -292,10 +280,7 @@ describe('推送门禁跑起来之后', () => {
     // 留声本身就是不变量：删掉那行 stderr，纯函数用例一条都不会红。
     expect(stderr.trim().length).toBeGreaterThan(0);
     expect(stderr).toContain('沿用该次审查结论放行');
-    /*
-     * 「N 个文件」是这行审计记录的一部分，而 `git log` 会为每个提交各打印一次同名
-     * 文件——不去重就会把一份文件说成两份。这条断言是它在脚本层唯一的守卫。
-     */
+    // 「N 个文件」是这行审计记录的一部分，这条断言是它在脚本层唯一的守卫。
     expect(stderr).toContain('1 个文件');
   });
 

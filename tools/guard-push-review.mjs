@@ -20,9 +20,10 @@
  * 放行时**一定在 stderr 打一行说明**：一道悄悄放行的门禁等于没有门禁，出事时也查不出
  * 是谁放的。判定不了一律当没审过——这条门禁存在的全部理由就是不让未审代码溜过去。
  *
- * 「判定不了」有三档，**`commit --amend` 与 `rebase` 是其中一档**：标记不再是 `HEAD` 的
- * 祖先时那段历史已经不存在，本门禁不从改写过的历史里推断「改了什么」，直接要求重审。
- * 另外两档是标记那个提交已被 gc 回收、以及标记文件的内容不是一个合法 SHA。
+ * 「判定不了」有三档：**标记不再是 `HEAD` 的祖先**（`amend` / `rebase` 改写过标记所在的
+ * 那段历史时会这样——注意改写更早的提交、而标记仍是祖先时走的是正常判定，别把这一档
+ * 说成「amend 一律重审」）、标记那个提交已被 gc 回收、标记文件的内容不是一个合法 SHA。
+ * 本门禁不从改写过的历史里推断「改了什么」，判定不了就要求重审。
  *
  * 当前由 Claude Code 与 Codex 复用；其它端的纪律仍由 husky/CI/人审兜底
  *（见 coding-standards.md §1.7）。
@@ -123,23 +124,6 @@ export function diffArgsFor(markerSha) {
 }
 
 /**
- * `git diff --name-only` 的输出 → 有没有碰过代码。
- *
- * **`null` 原样传出去，不许塌成 `false`。** 这个函数是「判定不了就当没审过」那条不变量
- * 的**产生侧**——把它写成 `return false`（问不出来就放行）时，消费侧那几条用例一条都不
- * 会红。实测过。
- *
- * @param {string | null} diffOutput
- * @returns {boolean | null}
- */
-export function codeChangedFromDiff(diffOutput) {
-  if (diffOutput === null) {
-    return null;
-  }
-  return codeChangedIn(diffOutput.split('\n').filter((line) => line.length > 0));
-}
-
-/**
  * 标记文件里那串东西是不是一个能拿去问 git 的 SHA。
  *
  * 不合法就当「判定不了」，而不是把它原样拼进 argv：marker 被截断或写坏时，
@@ -219,14 +203,14 @@ function markerPath(globalArgs = []) {
 }
 
 /**
- * 从 `markerSha` 到 HEAD 改了哪些文件。`null` = 问不出来（SHA 不合法、那个提交已被回收）。
+ * 从 `markerSha` 到 HEAD 改了哪些文件。
  *
- * **「加了又删」在 marker 仍是 HEAD 祖先的那一档挡得住**——下面那条 `git log` 腿逐个提交
- * 看碰过什么。它挡不住的只剩 `amend` / `rebase` 之后那一档：那时那段历史已经不存在，
- * 只剩两棵树的差，而树差天然只看得见净变化。这条边界记在 change 的已知口子里。
+ * **`null` 有三个来源，全部当「没审过」**：标记不是合法 SHA、标记不再是 `HEAD` 的祖先
+ * （`amend` / `rebase` 改写过历史）、以及 `git diff` 问不出结果（那个提交已被 gc 回收）。
  *
- * （这段话曾经写着「新判据挡不住加了又删」——那是加上 log 腿**之前**的实情，第三轮之后
- * 就不成立了，第七轮 review 把它揪了出来。）
+ * **挡不住的是线性档的「加了又删」**：内容只在中间提交里、`HEAD` 的树里没有，而这里只
+ * 比两棵树。那是把判据收成一条换来的代价，`openspec/changes/topos-review-gate-simplify`
+ * 的 D3 有完整对照表，用例里也各钉了一条。
  *
  * @returns {readonly string[] | null}
  */
@@ -295,7 +279,8 @@ if (process.argv[1] && process.argv[1].endsWith('guard-push-review.mjs')) {
     let files = null;
     const valid = reviewStillValid(head, marker, (sha) => {
       files = changedFilesSince(sha, globalArgs);
-      return codeChangedFromDiff(files === null ? null : files.join('\n'));
+      // **`null` 不许塌成 `false`**：问不出来就是没审过，不是「没碰代码」。
+      return files === null ? null : codeChangedIn(files);
     });
     // 精确匹配那一档不说话（`reviewStillValid` 短路，回调没跑，`files` 仍是 null）。
     if (valid && marker && files !== null) {
