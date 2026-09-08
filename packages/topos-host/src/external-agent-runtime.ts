@@ -22,7 +22,13 @@ import {
 } from '@topos/plugin-external-agent/node';
 import type { ToposHost } from './host.js';
 import { setExternalQueue } from './external-agent-queue.js';
-import { emitConversationTask, abortConversationSubmissions } from './external-conversation.js';
+import {
+  emitConversationTask,
+  emitConversationFrame,
+  abortConversationSubmissions,
+} from './external-conversation.js';
+import { createExternalPresentation } from './external-presentation.js';
+import { readExternalHistory } from './external-presentation-recovery.js';
 
 const runtimes = new WeakMap<ToposHost, ReturnType<typeof createRuntime>>();
 export function externalRuntimeFor(host: ToposHost) {
@@ -46,6 +52,10 @@ function createRuntime(host: ToposHost) {
   const workJournals = new Map<string, ServerJournal>();
   const taskJournals = new Map<string, ServerJournal>();
   const openSession = sessionOpener(host, sessions);
+  const presentation = createExternalPresentation({
+    openSession,
+    emit: (task, event) => emitConversationFrame(host, task, event),
+  });
   const service = createExternalService({
     context: host.process,
     userId: host.userId,
@@ -63,6 +73,8 @@ function createRuntime(host: ToposHost) {
       claude: createClaudeAdapter(supervisor, env),
     },
     openSession,
+    observeExecution: presentation.observe,
+    resultReady: presentation.complete,
     emitWork(task) {
       let journal = workJournals.get(task.ownerSessionId);
       if (journal === undefined) {
@@ -72,27 +84,19 @@ function createRuntime(host: ToposHost) {
       const target = journal;
       return (event) => host.emitFrame(task.ownerSessionId, target.event(event));
     },
-    notify: (task, event) => emitExternalTask(host, taskJournals, task, event),
-    async audit(task, action, outcome) {
-      await host.security.noteGovernance({
-        type: action.endsWith('authorization.requested')
-          ? 'approval.requested'
-          : auditType(outcome),
-        sessionId: task.ownerSessionId,
-        workspaceId: task.workspaceId,
-        toolName: 'external_agent_dispatch',
-        resourceKind: 'external-agent',
-        actionSummary: action,
-        targetSummary: task.directory.cwd,
-        rawInput: { taskId: task.id, agent: task.profile.name, permission: task.permission },
-        ...(outcome === 'approved' || outcome === 'denied'
-          ? { decision: outcome }
-          : { execution: { status: outcome } }),
-      });
+    notify: (task, event) => {
+      if (
+        task.delivery === 'conversation' &&
+        (event?.kind === 'error' || event?.kind === 'terminal')
+      ) {
+        presentation.failed(task, event);
+      }
+      emitExternalTask(host, taskJournals, task, event);
     },
+    audit: (task, action, outcome) => auditExternalTask(host, task, action, outcome),
   });
   const profiles = async () => (await readExternalConfig(host.process.docs)).profiles;
-  const ready = service.manager.recover();
+  const ready = recoverExternalPresentation(service.manager, presentation);
   let closing: Promise<void> | undefined;
   return {
     ...service,
@@ -139,14 +143,11 @@ function createRuntime(host: ToposHost) {
 }
 
 async function createConversationChild(
-  host: ToposHost,
+  _host: ToposHost,
   request: ConversationCommand,
 ): Promise<string> {
-  const child = await host.createSession(undefined, request.workspaceId, {
-    agent: request.agent,
-    project: request.project,
-  });
-  return child.sessionId;
+  // 内部日志由插件按需打开，不创建或广播另一条用户任务。
+  return `${request.ownerSessionId}--external-${randomUUID()}`;
 }
 
 function emitExternalTask(
@@ -216,4 +217,47 @@ function sessionOpener(host: ToposHost, sessions: Map<string, Promise<SessionCon
     return session;
   };
   return openSession;
+}
+
+async function auditExternalTask(
+  host: ToposHost,
+  task: ExternalTask,
+  action: string,
+  outcome: 'approved' | 'denied' | 'succeeded' | 'failed',
+) {
+  await host.security.noteGovernance({
+    type: action.endsWith('authorization.requested') ? 'approval.requested' : auditType(outcome),
+    sessionId: task.ownerSessionId,
+    workspaceId: task.workspaceId,
+    toolName: 'external_agent_dispatch',
+    resourceKind: 'external-agent',
+    actionSummary: action,
+    targetSummary: task.directory.cwd,
+    rawInput: { taskId: task.id, agent: task.profile.name, permission: task.permission },
+    ...(outcome === 'approved' || outcome === 'denied'
+      ? { decision: outcome }
+      : { execution: { status: outcome } }),
+  });
+}
+
+async function recoverExternalPresentation(
+  manager: ReturnType<typeof createExternalService>['manager'],
+  presentation: ReturnType<typeof createExternalPresentation>,
+) {
+  await manager.recover();
+  for (const task of await manager.repository.list()) {
+    if (
+      task.delivery === 'conversation' &&
+      !['running', 'queued', 'awaiting-authorization'].includes(task.status)
+    ) {
+      try {
+        await presentation.restoreFiles(
+          task,
+          await readExternalHistory(manager.options.journal, task),
+        );
+      } catch (error) {
+        process.stderr.write(`外部任务 ${task.id} 的文件与过程恢复未完成：${String(error)}\n`);
+      }
+    }
+  }
 }

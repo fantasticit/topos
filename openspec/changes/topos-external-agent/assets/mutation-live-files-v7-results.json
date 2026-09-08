@@ -1,0 +1,23 @@
+[
+  {
+    "name": "live-host-wiring",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "86c2172df5247ff3c8c112686b7573dd65b9fc8cbbb05ac82e3bbbc4de09d1a5"
+  },
+  {
+    "name": "canonical-file-boundary",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "2ce529dceb79d6d2f64e14b0694ff831b55e1deff5f4672953b5dc2104f614c8"
+  },
+  {
+    "name": "cancel-pending-tool",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "2607df6f755872b075d79f034bb861b782bba1292a10428e5cac41498d210560"
+  }
+]

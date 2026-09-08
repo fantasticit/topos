@@ -38,7 +38,7 @@ export class CodexEvents {
     if (method === 'item/agentMessage/delta' && typeof params.delta === 'string') {
       const id = String(params.itemId);
       this.partials.set(id, (this.partials.get(id) ?? '') + params.delta);
-      this.delivery.emit({ kind: 'text', text: params.delta });
+      this.delivery.emit({ kind: 'text', text: params.delta, messageId: id });
     } else if (method === 'item/completed') {
       this.item(record(params.item));
     } else if (method === 'turn/completed') {
@@ -92,9 +92,7 @@ export class CodexEvents {
       const partial = this.partials.get(String(item.id)) ?? '';
       const remaining = item.text.startsWith(partial) ? item.text.slice(partial.length) : item.text;
       this.partials.set(String(item.id), item.text);
-      if (remaining !== '') {
-        this.delivery.emit({ kind: 'text', text: remaining });
-      }
+      this.delivery.emit({ kind: 'text', text: remaining, messageId: String(item.id), done: true });
     } else {
       this.delivery.emit({ kind: 'observation', data: item });
     }

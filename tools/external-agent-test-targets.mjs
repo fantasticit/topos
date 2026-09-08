@@ -1,5 +1,6 @@
 /** 外部会话的公开接线与操作闭环共用这组回归；视觉夹具不启动真实宿主。 */
 const EXTERNAL_UI_TESTS = [
+  'test/features/conversation/data/sessions-parse.test.ts',
   'test/features/external-agent/ui/external-feedback.test.tsx',
   'test/features/conversation/ui/composer/composer-scope.test.tsx',
   'test/features/conversation/ui/composer/composer-recipient.test.tsx',
@@ -15,6 +16,10 @@ const EXTERNAL_UI_TESTS = [
   'test/shared/theme/tone-tokens-defined.test.ts',
 ];
 const EXTERNAL_UI_FILES = [
+  'src/features/conversation/data/sessions-parse.ts',
+  'src/features/conversation/model/session.ts',
+  'src/platform/host/contracts/artifact-listings.ts',
+  'src/features/library/data/library-parse.ts',
   'gallery/external-mentions-preview.html',
   'gallery/external-mentions-preview.tsx',
   'gallery/external-mentions-preview.css',

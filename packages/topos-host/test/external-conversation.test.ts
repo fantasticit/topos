@@ -1,8 +1,9 @@
+import { mixedSupervisor } from '@test/external-conversation-fixture.js';
 import { mkdtemp, rm, mkdir, realpath, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
-import { readExternalBinding, type ProcessSupervisor } from '@topos/plugin-external-agent';
+import { readExternalBinding } from '@topos/plugin-external-agent';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { ToposHost } from '@/host.js';
 import { dispatchControl } from '@/control.js';
@@ -281,90 +282,6 @@ it('原生运行中收到 @ 指令只入原队列，不覆盖原生停止处理�
   }
 });
 
-function mixedSupervisor(
-  native: ProcessSupervisor,
-  holdFirst = false,
-  exitGate?: Promise<void>,
-  failure?: string,
-) {
-  const starts: string[] = [];
-  const prompts: string[] = [];
-  const supervisor: ProcessSupervisor = {
-    dispose: () => native.dispose(),
-    async launch(options) {
-      if (!['codex', 'claude'].includes(options.command)) {
-        return native.launch(options);
-      }
-      starts.push(options.command);
-      let finish!: (exit: { code: number }) => void;
-      const output = (value: unknown) => options.stdout(Buffer.from(`${JSON.stringify(value)}\n`));
-      return {
-        exited: new Promise((resolve) => {
-          finish = resolve;
-        }),
-        async write(text) {
-          if (options.command === 'claude') {
-            prompts.push(text);
-            output({ type: 'system', subtype: 'init', session_id: 'claude-original' });
-            output({
-              type: 'assistant',
-              message: { content: [{ type: 'text', text: 'CLAUDE_REPLY' }] },
-            });
-            output({ type: 'result', subtype: 'success', is_error: false });
-            return;
-          }
-          const request = JSON.parse(text) as {
-            id: number;
-            method: string;
-            params?: { input?: { text: string }[] };
-          };
-          if (request.method === 'initialize') {
-            output({ id: request.id, result: {} });
-          }
-          if (request.method === 'turn/interrupt') {
-            output({ id: request.id, result: {} });
-          }
-          if (request.method.startsWith('thread/')) {
-            output({ id: request.id, result: { thread: { id: 'codex-original' } } });
-          }
-          if (request.method === 'turn/start') {
-            prompts.push(request.params!.input![0]!.text);
-            output({ id: request.id, result: { turn: { id: 'turn' } } });
-            if (failure !== undefined) {
-              output({
-                method: 'error',
-                params: { error: { message: failure }, willRetry: false },
-              });
-              return;
-            }
-            if (holdFirst && starts.length === 1) {
-              return;
-            }
-            output({
-              method: 'item/agentMessage/delta',
-              params: { itemId: 'answer', delta: 'CODEX_REPLY' },
-            });
-            output({
-              method: 'turn/completed',
-              params: { turn: { id: 'turn', status: 'completed' } },
-            });
-          }
-        },
-        end() {
-          finish({ code: 0 });
-        },
-        async stop() {
-          if (starts.length === 1) {
-            await exitGate;
-          }
-          finish({ code: 0 });
-        },
-      };
-    },
-  };
-  return { supervisor, starts, prompts };
-}
-
 it('无主模型的同一对话可直接 @、授权、切换执行者并重放各自回复', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-conversation-'));
   const project = path.join(home, 'project');
@@ -419,6 +336,9 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
     }
     const tasks = await runtime.manager.repository.list('parent');
     expect(tasks).toHaveLength(2);
+    expect((await host.listSessions('workspace')).map((session) => session.sessionId)).not.toEqual(
+      expect.arrayContaining(tasks.map((task) => task.sessionId)),
+    );
     expect(
       tasks.every((task) => task.sessionId !== 'parent' && task.delivery === 'conversation'),
     ).toBe(true);

@@ -156,6 +156,7 @@ async function finish(
     ...(task.delivery === 'conversation'
       ? {
           delivery: task.delivery,
+          ...(options.presentationRecorded ? { presentationRecorded: true } : {}),
           inputText: instruction.text,
           agentName: task.profile.name,
           bodyText: `${text}${result.error === undefined ? '' : `\n\n执行未完成：${result.error}`}`,

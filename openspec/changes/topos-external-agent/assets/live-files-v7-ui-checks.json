@@ -1,0 +1,18 @@
+[
+  {
+    "width": 1280,
+    "scheme": "light",
+    "overflow": false,
+    "preview": 1,
+    "fileCards": 1,
+    "errors": []
+  },
+  {
+    "width": 430,
+    "scheme": "dark",
+    "overflow": false,
+    "preview": 1,
+    "fileCards": 1,
+    "errors": []
+  }
+]

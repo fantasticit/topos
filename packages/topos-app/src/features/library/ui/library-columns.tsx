@@ -117,7 +117,7 @@ export function columnsWith(
                 打开位置
               </Button>
             )}
-            {onDelete === undefined || item.workspaceId === undefined ? null : (
+            {onDelete === undefined || item.canDeleteFile === false || item.workspaceId === undefined ? null : (
               <DeleteFileButton
                 name={item.name}
                 workspace={item.workspaceId}

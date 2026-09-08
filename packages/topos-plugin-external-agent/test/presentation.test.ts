@@ -1,0 +1,85 @@
+import { expect, it } from 'vitest';
+import { createProviderPresentation } from '@/presentation.js';
+
+it('Codex 命令和文件变更以同一工具标识逐步输出，不显示未知和内部推理事件', () => {
+  const mapper = createProviderPresentation('codex', 'turn');
+  const started = mapper.observe({
+    method: 'item/started',
+    params: {
+      item: { id: 'command', type: 'commandExecution', command: 'list', status: 'inProgress' },
+    },
+  });
+  expect(started.events).toContainEqual(
+    expect.objectContaining({ type: 'tool.started', callId: 'turn:command' }),
+  );
+  expect(
+    mapper.observe({
+      method: 'item/commandExecution/outputDelta',
+      params: { itemId: 'command', delta: 'OUTPUT' },
+    }).events,
+  ).toEqual([{ type: 'tool.progress', callId: 'turn:command', text: 'OUTPUT' }]);
+  expect(
+    mapper.observe({
+      id: 'command',
+      type: 'commandExecution',
+      command: 'list',
+      status: 'completed',
+      aggregatedOutput: 'OUTPUT',
+    }).events,
+  ).toEqual([
+    expect.objectContaining({ type: 'tool.finished', callId: 'turn:command', status: 'ok' }),
+  ]);
+  const files = mapper.observe({
+    id: 'write',
+    type: 'fileChange',
+    status: 'completed',
+    changes: [{ path: 'index.html', kind: { type: 'add' }, diff: 'NEW_CONTENT' }],
+  });
+  expect(files.files).toEqual(['index.html']);
+  expect(files.events).toContainEqual(
+    expect.objectContaining({
+      type: 'tool.progress',
+      text: expect.stringContaining('NEW_CONTENT'),
+    }),
+  );
+  expect(mapper.observe({ type: 'reasoning', text: 'PRIVATE' })).toEqual({ events: [], files: [] });
+});
+
+it('Claude 工具输入和结果关联，失败不宣告文件写入且取消会结束未完成工具', () => {
+  const mapper = createProviderPresentation('claude', 'turn');
+  expect(
+    mapper.observe({
+      type: 'tool_use',
+      id: 'write',
+      name: 'Write',
+      input: { file_path: 'index.html', content: 'BODY' },
+    }).events,
+  ).toContainEqual(expect.objectContaining({ type: 'tool.started', name: 'Write' }));
+  const failed = mapper.observe({
+    type: 'user',
+    message: {
+      content: [{ type: 'tool_result', tool_use_id: 'write', is_error: true, content: 'FAILED' }],
+    },
+  });
+  expect(failed.files).toEqual([]);
+  expect(failed.events).toContainEqual(
+    expect.objectContaining({ type: 'tool.finished', status: 'error' }),
+  );
+  mapper.observe({ type: 'tool_use', id: 'read', name: 'Read', input: {} });
+  expect(mapper.finish('cancelled')).toEqual([
+    expect.objectContaining({ type: 'tool.finished', status: 'cancelled' }),
+  ]);
+  const pending = createProviderPresentation('claude', 'pending-turn');
+  pending.observe({
+    type: 'content_block_start',
+    index: 0,
+    content_block: { type: 'tool_use', id: 'write', name: 'Write' },
+  });
+  expect(pending.finish('cancelled')).toEqual([
+    expect.objectContaining({
+      callId: 'pending-turn:write',
+      type: 'tool.finished',
+      status: 'cancelled',
+    }),
+  ]);
+});

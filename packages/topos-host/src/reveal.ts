@@ -24,7 +24,7 @@ export interface RevealCommand {
 /** 解析揭示目标只需要产物的这两样东西。窄到这个程度是为了它能被直接喂假数据。 */
 export interface RevealSource {
   readonly name: string;
-  readonly origin: { readonly via: string };
+  readonly origin: { readonly via: string; readonly sourcePath?: string };
 }
 
 /** 交付目录那条路走得通的两种来路。**`recovered` 不在其中**，见下。 */
@@ -54,6 +54,9 @@ const DELIVERED_VIA = new Set(['output-dir', 'publish']);
  * 而工作区之外的路径既不该摆到文件管理器里，也不该拿去回答"交付了没有"。
  */
 export function deliveredPathOf(workspaceRoot: string, source: RevealSource): string | undefined {
+  if (source.origin.sourcePath !== undefined) {
+    return path.isAbsolute(source.origin.sourcePath) ? source.origin.sourcePath : undefined;
+  }
   if (!DELIVERED_VIA.has(source.origin.via) || source.name === '') {
     return undefined;
   }

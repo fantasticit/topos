@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { createServerJournal, type ServerJournal } from '@topos/core/protocol';
+import { createServerJournal, type ServerJournal, type AgentEvent } from '@topos/core/protocol';
 import {
   directMessageAuthorizer,
-  externalMessageEvent,
   parseAgentAddress,
   type ExternalTask,
   type ProviderEvent,
@@ -241,48 +240,35 @@ export function emitConversationTask(
     return;
   }
   rememberTask(state, task);
+  if (event !== undefined) {
+    return;
+  }
+  if (task.status === 'failed' && task.error !== undefined) {
+    state.failure = task.error;
+  }
+  if (host.requests.list(task.ownerSessionId).length === 0 && activeTask(task)) {
+    host.emitStatus(task.ownerSessionId, 'running');
+  }
+  settleConversation(host, task.ownerSessionId, state);
+}
+
+/** 展示帧由外部呈现器生成，原始工具过程不会被当作主模型工具调用重新执行。 */
+export function emitConversationFrame(
+  host: ToposHost,
+  task: ExternalTask,
+  event: AgentEvent,
+): void {
+  const state = states(host).get(task.ownerSessionId);
+  if (!state || state.workspaceId !== task.workspaceId) {
+    return;
+  }
   const id = task.current?.id ?? task.id;
   let journal = state.journals.get(id);
-  if (journal === undefined) {
+  if (!journal) {
     journal = createServerJournal({ runId: id });
     state.journals.set(id, journal);
-    if (task.current !== undefined) {
-      host.emitFrame(
-        task.ownerSessionId,
-        journal.event(externalMessageEvent(id, task.profile.name, '', false)),
-      );
-    }
   }
-  if (event?.kind === 'text') {
-    host.emitFrame(
-      task.ownerSessionId,
-      journal.event(externalMessageEvent(id, task.profile.name, event.text, false)),
-    );
-  }
-  if (event?.kind === 'terminal') {
-    host.emitFrame(
-      task.ownerSessionId,
-      journal.event(externalMessageEvent(id, task.profile.name, '', true, false, event.status)),
-    );
-  }
-  if (event?.kind === 'error') {
-    state.failure = event.message;
-    host.emitFrame(
-      task.ownerSessionId,
-      journal.event(
-        externalMessageEvent(id, task.profile.name, `\n\n执行未完成：${event.message}`, false),
-      ),
-    );
-  }
-  if (event === undefined) {
-    if (task.status === 'failed' && task.error !== undefined) {
-      state.failure = task.error;
-    }
-    if (host.requests.list(task.ownerSessionId).length === 0 && activeTask(task)) {
-      host.emitStatus(task.ownerSessionId, 'running');
-    }
-    settleConversation(host, task.ownerSessionId, state);
-  }
+  host.emitFrame(task.ownerSessionId, journal.event(event));
 }
 
 export async function abortConversationSubmissions(host: ToposHost): Promise<void> {

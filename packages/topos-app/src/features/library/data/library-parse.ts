@@ -19,6 +19,7 @@ export function asLibrary(value: unknown): LibraryRow[] {
       workspaceId?: unknown;
       digest?: unknown;
       delivered?: unknown;
+      canDeleteFile?: unknown;
     };
     if (typeof item.id !== 'string') {
       return [];
@@ -41,6 +42,7 @@ export function asLibrary(value: unknown): LibraryRow[] {
         // 「交付目录里那个文件还在不在」。**不给缺省值**：老宿主不回它，而
         // 补一个 false 会把每一行都说成"盘上没了"——那是凭空造一个事实。
         ...(typeof item.delivered === 'boolean' ? { delivered: item.delivered } : {}),
+        ...(typeof item.canDeleteFile === 'boolean' ? { canDeleteFile: item.canDeleteFile } : {}),
       },
     ];
   });

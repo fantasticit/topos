@@ -162,3 +162,10 @@ dl.details {
     max-height: 40vh;
   }
 }
+.inlineTask {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: hsl(var(--foreground) / 0.65);
+}

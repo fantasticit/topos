@@ -40,7 +40,12 @@ export interface AgentProfile {
 
 export type ProviderEvent =
   | { readonly kind: 'session'; readonly sessionId: string }
-  | { readonly kind: 'text'; readonly text: string }
+  | {
+      readonly kind: 'text';
+      readonly text: string;
+      readonly messageId?: string;
+      readonly done?: boolean;
+    }
   | { readonly kind: 'observation'; readonly data: unknown }
   | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'terminal'; readonly status: 'completed' | 'failed' | 'cancelled' };

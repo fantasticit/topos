@@ -1,0 +1,231 @@
+import type { AgentEvent, ToolKind, ToolStatus } from '@topos/core/protocol';
+import type { ExternalProvider } from './ports.js';
+import { record } from './providers/shared.js';
+
+interface Activity {
+  readonly name: string;
+  readonly kind: ToolKind;
+  readonly files: readonly string[];
+  output: string;
+  done: boolean;
+}
+export interface ProviderPresentation {
+  observe(data: unknown): { events: AgentEvent[]; files: string[] };
+  finish(status: 'completed' | 'failed' | 'cancelled'): AgentEvent[];
+}
+
+/** Provider 协议只在插件解释；宿主复用现有工具事件和文件预览。 */
+export function createProviderPresentation(
+  provider: ExternalProvider,
+  turn: string,
+): ProviderPresentation {
+  const { tools, start, progress, end } = createToolState(turn);
+  const pending = new Map<number, { id: string; name: string; bytes: number }>();
+  function codex(value: Record<string, unknown>) {
+    const events: AgentEvent[] = [];
+    const files: string[] = [];
+    const params = record(value.params);
+    if (value.method === 'item/commandExecution/outputDelta' && typeof params.delta === 'string') {
+      return { events: progress(String(params.itemId), params.delta), files };
+    }
+    const item = value.method === 'item/started' ? record(params.item) : value;
+    if (typeof item.id !== 'string') {
+      return { events, files };
+    }
+    const descriptor = codexActivity(item);
+    if (!descriptor) {
+      return { events, files };
+    }
+    events.push(
+      ...start(item.id, descriptor.name, descriptor.kind, descriptor.input, descriptor.files),
+    );
+    if (value.method === 'item/started') {
+      return { events, files };
+    }
+    const previous = tools.get(item.id)!;
+    const output = descriptor.output;
+    const tail = output.startsWith(previous.output) ? output.slice(previous.output.length) : output;
+    events.push(...progress(item.id, tail));
+    const status = item.status === 'completed' ? 'ok' : 'error';
+    events.push(...end(item.id, status));
+    if (status === 'ok') {
+      files.push(...descriptor.files);
+    }
+    return { events, files };
+  }
+  function claude(value: Record<string, unknown>) {
+    const events: AgentEvent[] = [];
+    const files: string[] = [];
+    if (value.type === 'content_block_start') {
+      const block = record(value.content_block);
+      if (block.type === 'tool_use' && typeof block.id === 'string') {
+        pending.set(Number(value.index), { id: block.id, name: String(block.name), bytes: 0 });
+        events.push({
+          type: 'tool.pending',
+          callId: `${turn}:${block.id}`,
+          name: String(block.name),
+          bytes: 0,
+        });
+      }
+    } else if (value.type === 'content_block_delta') {
+      const tool = pending.get(Number(value.index));
+      const partial = record(value.delta).partial_json;
+      if (tool && typeof partial === 'string') {
+        tool.bytes += new TextEncoder().encode(partial).length;
+        events.push({
+          type: 'tool.pending',
+          callId: `${turn}:${tool.id}`,
+          name: tool.name,
+          bytes: tool.bytes,
+        });
+      }
+    } else if (value.type === 'tool_use' && typeof value.id === 'string') {
+      const input = record(value.input);
+      const name = String(value.name);
+      const paths =
+        ['Write', 'Edit', 'MultiEdit'].includes(name) && typeof input.file_path === 'string'
+          ? [input.file_path]
+          : [];
+      events.push(...start(value.id, name, claudeKind(name), input, paths));
+    } else if (value.type === 'user') {
+      const blocks = record(value.message).content;
+      for (const raw of Array.isArray(blocks) ? blocks : []) {
+        const block = record(raw);
+        if (block.type !== 'tool_result') {
+          continue;
+        }
+        const id = String(block.tool_use_id);
+        events.push(...progress(id, contentText(block.content)));
+        events.push(...end(id, block.is_error === true ? 'error' : 'ok'));
+        if (block.is_error !== true) {
+          files.push(...(tools.get(id)?.files ?? []));
+        }
+      }
+    }
+    return { events, files };
+  }
+  return {
+    observe: (data) => (provider === 'codex' ? codex(record(data)) : claude(record(data))),
+    finish: (status) => finishActivities(turn, tools, pending, end, status),
+  };
+}
+
+function codexActivity(item: Record<string, unknown>) {
+  if (item.type === 'commandExecution') {
+    return {
+      name: 'Bash',
+      kind: 'exec' as const,
+      input: { command: item.command },
+      files: [] as string[],
+      output: String(item.aggregatedOutput ?? ''),
+    };
+  }
+  if (item.type === 'fileChange') {
+    const changes = (Array.isArray(item.changes) ? item.changes : []).map(record);
+    return {
+      name: 'Edit',
+      kind: 'write' as const,
+      input: { file_path: changes[0]?.path, changes },
+      files: changes
+        .filter(
+          (change) => record(change.kind).type !== 'delete' && typeof change.path === 'string',
+        )
+        .map((change) => String(change.path)),
+      output: changes
+        .map((change) => `${String(change.path)}\n${String(change.diff ?? '')}`)
+        .join('\n'),
+    };
+  }
+  if (item.type === 'mcpToolCall' || item.type === 'dynamicToolCall') {
+    return {
+      name: String(item.tool ?? '外部工具'),
+      kind: 'other' as const,
+      input: item.arguments,
+      files: [] as string[],
+      output: contentText(record(item.result).content),
+    };
+  }
+  return undefined;
+}
+function claudeKind(name: string): ToolKind {
+  if (['Write', 'Edit', 'MultiEdit'].includes(name)) {
+    return 'write';
+  }
+  if (name === 'Bash') {
+    return 'exec';
+  }
+  if (name === 'Read') {
+    return 'read';
+  }
+  return ['Grep', 'Glob'].includes(name) ? 'search' : 'other';
+}
+function contentText(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+  return Array.isArray(value)
+    ? value.map((part) => String(record(part).text ?? '')).join('\n')
+    : '';
+}
+
+function createToolState(turn: string) {
+  const tools = new Map<string, Activity>();
+  function start(
+    id: string,
+    name: string,
+    kind: ToolKind,
+    input: unknown,
+    files: readonly string[],
+  ): AgentEvent[] {
+    if (tools.has(id)) {
+      return [];
+    }
+    tools.set(id, { name, kind, files, output: '', done: false });
+    return [{ type: 'tool.started', callId: `${turn}:${id}`, name, kind, input }];
+  }
+  function progress(id: string, text: string): AgentEvent[] {
+    const tool = tools.get(id);
+    if (!tool || tool.done || text === '') {
+      return [];
+    }
+    tool.output += text;
+    return [{ type: 'tool.progress', callId: `${turn}:${id}`, text }];
+  }
+  function end(id: string, status: ToolStatus): AgentEvent[] {
+    const tool = tools.get(id);
+    if (!tool || tool.done) {
+      return [];
+    }
+    tool.done = true;
+    return [
+      { type: 'tool.finished', callId: `${turn}:${id}`, name: tool.name, kind: tool.kind, status },
+    ];
+  }
+
+  return { tools, start, progress, end };
+}
+
+function finishActivities(
+  turn: string,
+  tools: Map<string, Activity>,
+  pending: Map<number, { id: string; name: string; bytes: number }>,
+  end: ReturnType<typeof createToolState>['end'],
+  status: 'completed' | 'failed' | 'cancelled',
+): AgentEvent[] {
+  const events = [...tools.keys()].flatMap((id) =>
+    end(id, status === 'cancelled' ? 'cancelled' : 'error'),
+  );
+  for (const tool of pending.values()) {
+    if (!tools.has(tool.id)) {
+      events.push({
+        type: 'tool.finished',
+        callId: `${turn}:${tool.id}`,
+        name: tool.name,
+        kind: claudeKind(tool.name),
+        status: status === 'cancelled' ? 'cancelled' : 'error',
+      });
+    }
+  }
+  pending.clear();
+  return events;
+}

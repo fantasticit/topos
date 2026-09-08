@@ -93,6 +93,7 @@ const TRANSCRIPT_WINDOW = 400;
 const SETTLED: UiSession['phase'] = 'idle';
 
 export function TranscriptPane(props: {
+  footer?: import('react').ReactNode;
   transcript: TranscriptState;
   session: UiSession | undefined;
   library?: readonly LibraryRow[];
@@ -220,6 +221,7 @@ export function TranscriptPane(props: {
               />
             );
           })}
+          {props.footer}
         </div>
       </div>
       {preview === null ? null : (

@@ -2,10 +2,21 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { LibraryPane } from '@/features/library/ui/AppLibrary';
+import { asLibrary } from '@/features/library/data/library-parse.js';
 import { WikiPane } from '@topos/plugin-wiki/surface/ui/WikiPane.js';
 import { buildWikiSnapshot } from '@topos/plugin-wiki/browser';
 
 afterEach(cleanup);
+
+it('外部源文件的删除限制经过资料库解析到达界面，保留打开位置', () => {
+  const remove = vi.fn();
+  const items = asLibrary([
+    { id: 'external', name: 'index.html', workspaceId: 'workspace', canDeleteFile: false },
+  ]);
+  render(<LibraryPane items={items} onDelete={remove} onReveal={vi.fn()} />);
+  expect(screen.queryByRole('button', { name: '文件操作：index.html' })).toBeNull();
+  expect(items[0]?.canDeleteFile).toBe(false);
+});
 
 async function openDelete(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(screen.getByRole('button', { name: `文件操作：${name}` }));

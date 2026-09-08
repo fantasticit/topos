@@ -26,3 +26,6 @@ export {
   sessionCacheKey,
   type ExternalScope,
 } from './scope.js';
+export { createProviderPresentation, type ProviderPresentation } from './presentation.js';
+export { externalFileMessage } from './file-message.js';
+export { presentationRunId } from './presentation-frame.js';

@@ -25,6 +25,7 @@ export interface ExternalServiceOptions extends Omit<
   readonly context: ProcessContext;
   readonly openSession: (workspaceId: string, sessionId: string) => Promise<SessionContext>;
   readonly emitWork: (task: ExternalTask) => AgentEventSink;
+  readonly observeExecution?: (task: ExternalTask, event: TaskEvent) => Promise<void>;
 }
 
 /** 两个组合根传入同样的存储与进程端口；这里不构造接缝实现。 */
@@ -37,6 +38,7 @@ export function createExternalService(options: ExternalServiceOptions) {
   const manager = createExternalManager({
     ...options,
     docs: options.context.docs,
+    presentationRecorded: options.observeExecution !== undefined,
     async conversationPrompt(task, text) {
       const owner = await options.openSession(task.workspaceId, task.ownerSessionId);
       return conversationPrompt(
@@ -84,6 +86,7 @@ export function createExternalService(options: ExternalServiceOptions) {
           },
         ]);
       }
+      await options.observeExecution?.(task, original);
     }),
     async work(task) {
       const found = stores.get(sessionCacheKey(task.workspaceId, task.ownerSessionId));

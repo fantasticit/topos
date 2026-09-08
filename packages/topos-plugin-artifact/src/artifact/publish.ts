@@ -52,6 +52,14 @@ export interface SnapshotDeps {
 }
 
 function assertOrigin(origin: ArtifactOrigin): ArtifactOrigin {
+  if (
+    origin.sourcePath !== undefined &&
+    (typeof origin.sourcePath !== 'string' ||
+      !/^(?:\/|[a-zA-Z]:[\\/]|\\\\)/u.test(origin.sourcePath) ||
+      origin.sourcePath.includes('\0'))
+  ) {
+    throw new ArtifactError('INVALID_ARTIFACT_INPUT', '产物源文件必须使用绝对路径。');
+  }
   if (!isArtifactVia(origin.via)) {
     throw new ArtifactError(
       'INVALID_ARTIFACT_INPUT',
@@ -69,6 +77,7 @@ function assertOrigin(origin: ArtifactOrigin): ArtifactOrigin {
     sessionId: origin.sessionId,
     runId: origin.runId,
     via: origin.via,
+    ...(origin.sourcePath === undefined ? {} : { sourcePath: origin.sourcePath }),
     ...(origin.workItemId === undefined ? {} : { workItemId: origin.workItemId }),
     ...(origin.tool === undefined ? {} : { tool: origin.tool }),
   });

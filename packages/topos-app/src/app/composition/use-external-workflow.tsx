@@ -69,7 +69,11 @@ export function useExternalWorkflow(input: {
           onConfigure={() => input.dispatch({ type: 'route', route: 'external-agents' })}
         />
       ) : null,
-    externalEntry: externalEntry || input.sessions.some((session) => session.engine !== undefined),
+    externalEntry:
+      externalEntry ||
+      input.sessions.some(
+        (session) => session.engine !== undefined || session.hasExternalTasks === true,
+      ),
     start: input.onNativeNew,
     chooseExternal:
       port && enabled

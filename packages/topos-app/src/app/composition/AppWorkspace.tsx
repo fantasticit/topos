@@ -543,6 +543,7 @@ export function AppWorkspace(props: AppProps) {
             userName={live.userName}
             current={current}
             transcript={transcript ?? emptyTranscript()}
+            externalTasks={external.binding ? undefined : external.taskCards}
             historicalDurations={historicalRuns.map((run) => run.durationMs)}
             historicalFinishedAts={historicalRuns.map((run) => run.finishedAt)}
             historicalRunIds={historicalRuns.map((run) => run.runId)}
@@ -571,7 +572,7 @@ export function AppWorkspace(props: AppProps) {
               <AppComposerDock
                 externalBinding={external.binding}
                 recipients={external.recipients}
-                externalTasks={external.taskCards}
+                externalTasks={external.binding ? external.taskCards : undefined}
                 state={{
                   workspaceId: state.workspaceId,
                   currentSessionId: state.currentSessionId,

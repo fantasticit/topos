@@ -6,6 +6,30 @@ import {
   groupTurns,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 
+it('同一外部轮次的工具和文件归属具名回复，重放仍按网络帧去重', () => {
+  const journal = createServerJournal({ runId: 'replay-parent' });
+  const message = unknownAgentEvent('topos.external-agent.message', {
+    agent: 'Codex',
+    messageId: 'message',
+    text: 'ANSWER',
+    done: true,
+  });
+  const events = [
+    message,
+    { type: 'tool.started' as const, callId: 'turn:tool', name: 'Write', kind: 'write' as const },
+  ];
+  let state = emptyTranscript();
+  for (const event of events) {
+    const frame = journal.event(
+      unknownAgentEvent('topos.external-agent.replay-frame', { event, runId: 'turn' }),
+    );
+    state = applyFrame(state, frame);
+    expect(applyFrame(state, frame)).toBe(state);
+  }
+  expect(state.rows.every((row) => row.runId === 'turn')).toBe(true);
+  expect(groupTurns(state.rows)).toHaveLength(1);
+});
+
 it('外部失败终态保留身份、原因和状态，重放不显示为成功', () => {
   const journal = createServerJournal({ runId: 'failed' });
   const state = applyFrame(

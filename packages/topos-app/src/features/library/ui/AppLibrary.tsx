@@ -1,7 +1,7 @@
 import { useLibrarySelection } from './use-library-selection.js';
 import { LibraryPreviewBody } from './LibraryPreviewBody.js';
 import { Button, Typography, Input, Select, Table } from 'antd';
-import { ExternalLink, FileSearch, Filter, Search, X } from 'lucide-react';
+import { Download, ExternalLink, FileSearch, Filter, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
@@ -447,6 +447,17 @@ export function PreviewOverlay(props: {
           </span>
         </div>
         <div className={styles.previewActions}>
+          {props.metadata === undefined || props.metadata.mediaType === props.item.mediaType ? (
+            <Button
+              type="text"
+              size="small"
+              aria-label="下载文件"
+              title="下载文件"
+              icon={<Download size={15} />}
+              href={`data:${props.item.mediaType};base64,${props.item.bytes}`}
+              download={props.item.name.split(/[\\/]/u).at(-1)}
+            />
+          ) : null}
           {props.onReveal === undefined ? null : (
             <Button
               type="text"

@@ -5,11 +5,33 @@ import { byRecency, restoredSessionsOf, withCreatedAt } from './session-order.js
 import { isDerivedSessionId, titledSessions } from './session-logs.js';
 import { isSessionArchived } from './archived-sessions.js';
 import { withSessionEngine } from './external-agent-session.js';
+import { externalRuntimeFor } from './external-agent-runtime.js';
+import { sessionCacheKey } from '@topos/plugin-external-agent';
 export async function listHostSessions(
   host: ToposHost,
   workspaceId?: string,
 ): Promise<readonly HostSession[]> {
-  const all = host.sessions.list().filter((one) => !isDerivedSessionId(one.sessionId));
+  const runtime = externalRuntimeFor(host);
+  await runtime.ready;
+  const tasks = await runtime.manager.repository.list();
+  const externalOwners = new Set(
+    tasks
+      .filter((task) => task.delivery === 'conversation')
+      .map((task) => sessionCacheKey(task.workspaceId, task.ownerSessionId)),
+  );
+  const markOwner = (session: HostSession): HostSession =>
+    externalOwners.has(sessionCacheKey(session.workspaceId, session.sessionId))
+      ? { ...session, hasExternalTasks: true }
+      : session;
+  const hidden = new Set(
+    tasks
+      .filter((task) => task.delivery === 'conversation')
+      .map((task) => sessionCacheKey(task.workspaceId, task.sessionId)),
+  );
+  const visible = (one: HostSession) =>
+    !isDerivedSessionId(one.sessionId) &&
+    !hidden.has(sessionCacheKey(one.workspaceId, one.sessionId));
+  const all = host.sessions.list().filter(visible).map(markOwner);
   const target = workspaceId ?? host.selectedWorkspaceId;
   if (target === null || target === undefined) {
     return byRecency(all);
@@ -54,8 +76,8 @@ export async function listHostSessions(
   const diskAt = new Map(historical.map((entry) => [entry.sessionId, entry.createdAt]));
   const dated = live.map((one) => withCreatedAt(one, diskAt.get(one.sessionId)));
   return Promise.all(
-    (await titledSessions(host, target, byRecency([...dated, ...restored]))).map((session) =>
-      withSessionEngine(host, session),
+    (await titledSessions(host, target, byRecency([...dated, ...restored].filter(visible)))).map(
+      (session) => withSessionEngine(host, markOwner(session)),
     ),
   );
 }

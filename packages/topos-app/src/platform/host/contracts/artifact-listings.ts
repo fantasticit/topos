@@ -1,4 +1,5 @@
 export interface LibraryRow {
+  readonly canDeleteFile?: boolean;
   readonly id: string;
   /**
    * 这件产物来自哪个工作空间。**只有跨空间那一档才有**——单空间那一档里所有行都

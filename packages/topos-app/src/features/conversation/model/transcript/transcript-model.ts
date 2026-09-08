@@ -97,12 +97,25 @@ export function applyFrameWith(
       rows: insertRow(state.rows, requestRowOf(frame), runId),
     };
   }
+  const envelope = frame.event as unknown as {
+    type: string;
+    unknownType?: string;
+    payload?: { runId?: unknown; event?: unknown };
+  };
+  const replay =
+    envelope.type === '$unknown' &&
+    envelope.unknownType === 'topos.external-agent.replay-frame' &&
+    typeof envelope.payload?.runId === 'string' &&
+    typeof envelope.payload.event === 'object' &&
+    envelope.payload.event !== null
+      ? envelope.payload
+      : undefined;
   return applyEvent(
     state,
     frame.seq,
     seen,
-    frame.event as { type: string } & Record<string, unknown>,
-    runId,
+    (replay?.event ?? frame.event) as { type: string } & Record<string, unknown>,
+    typeof replay?.runId === 'string' ? replay.runId : runId,
     {
       ...context,
       ...(typeof (frame as { ts?: unknown }).ts === 'number'
@@ -677,7 +690,14 @@ function rowHasSurface(row: GuiRow): boolean {
 
 export function groupTurns(rows: readonly GuiRow[]): readonly TranscriptBlock[] {
   const blocks: TranscriptBlock[] = [];
-  for (const row of rows) {
+  const speakers = new Map(
+    rows.flatMap((row) => (row.runId && row.speaker ? [[row.runId, row.speaker] as const] : [])),
+  );
+  for (const original of rows) {
+    const speaker =
+      original.speaker ??
+      (original.kind !== 'text' && original.runId ? speakers.get(original.runId) : undefined);
+    const row = speaker === undefined ? original : { ...original, speaker };
     if (row.role === 'user') {
       blocks.push({ kind: 'user', row });
       continue;

@@ -21,6 +21,7 @@ export function asSessions(value: unknown): UiSession[] {
     }
     const item = row as {
       sessionId?: unknown;
+      hasExternalTasks?: unknown;
       workspaceId?: unknown;
       phase?: unknown;
       pendingRequests?: unknown;
@@ -42,6 +43,7 @@ export function asSessions(value: unknown): UiSession[] {
           : {}),
         ...(typeof item.assistantIcon === 'string' ? { assistantIcon: item.assistantIcon } : {}),
         sessionId: item.sessionId,
+        ...(item.hasExternalTasks === true ? { hasExternalTasks: true } : {}),
         workspaceId: item.workspaceId,
         ...(typeof item.engine?.agent === 'string' && typeof item.engine.project === 'string'
           ? { engine: { agent: item.engine.agent, project: item.engine.project } }

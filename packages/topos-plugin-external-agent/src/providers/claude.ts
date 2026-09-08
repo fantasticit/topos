@@ -14,6 +14,7 @@ class ClaudeEvents {
   public terminal: ProviderResult['status'] | undefined;
   public error: string | undefined;
   private partial = '';
+  private messageId: string | undefined;
   private readonly messages = new Set<string>();
   public constructor(
     turn: ProviderTurn,
@@ -50,6 +51,9 @@ class ClaudeEvents {
   }
 
   private stream(event: Record<string, unknown>): void {
+    if (event.type === 'message_start' && typeof record(event.message).id === 'string') {
+      this.messageId = String(record(event.message).id);
+    }
     const delta = record(event.delta);
     if (
       event.type === 'content_block_delta' &&
@@ -57,7 +61,11 @@ class ClaudeEvents {
       typeof delta.text === 'string'
     ) {
       this.partial += delta.text;
-      this.delivery.emit({ kind: 'text', text: delta.text });
+      this.delivery.emit({
+        kind: 'text',
+        text: delta.text,
+        ...(this.messageId ? { messageId: this.messageId } : {}),
+      });
     } else {
       this.delivery.emit({ kind: 'observation', data: event });
     }
@@ -76,8 +84,13 @@ class ClaudeEvents {
       .map((block) => String(block.text ?? ''))
       .join('');
     const remaining = text.startsWith(this.partial) ? text.slice(this.partial.length) : text;
-    if (remaining !== '') {
-      this.delivery.emit({ kind: 'text', text: remaining });
+    if (remaining !== '' || text !== '') {
+      this.delivery.emit({
+        kind: 'text',
+        text: remaining,
+        ...(typeof message.id === 'string' ? { messageId: message.id } : {}),
+        done: true,
+      });
     }
     this.partial = '';
     for (const block of blocks.filter((part) => part.type !== 'text')) {

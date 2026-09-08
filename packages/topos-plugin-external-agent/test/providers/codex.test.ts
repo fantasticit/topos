@@ -70,7 +70,8 @@ describe('Codex App Server', () => {
       sandbox: 'danger-full-access',
     });
     expect(events.filter((event) => event.kind === 'text')).toEqual([
-      { kind: 'text', text: '完成' },
+      { kind: 'text', text: '完成', messageId: 'item-1' },
+      { kind: 'text', text: '', messageId: 'item-1', done: true },
     ]);
   });
 });

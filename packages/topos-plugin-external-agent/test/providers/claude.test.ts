@@ -56,6 +56,7 @@ describe('Claude Code 轮次', () => {
     expect(supervisor.launches[0]?.args).toContain('saved-session');
     expect(events.filter((event) => event.kind === 'text')).toEqual([
       { kind: 'text', text: '已修改' },
+      { kind: 'text', text: '', done: true },
     ]);
   });
 });

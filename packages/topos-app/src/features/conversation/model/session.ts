@@ -4,6 +4,7 @@ import { type PendingRequest } from '@/platform/host/contracts/pending-request.j
 import type { SummonRef } from '@topos/core/protocol';
 
 export interface UiSession {
+  readonly hasExternalTasks?: boolean;
   readonly assistantName?: string;
   readonly assistantIcon?: string;
   readonly engine?: { readonly agent: string; readonly project: string };

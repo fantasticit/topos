@@ -41,6 +41,8 @@ export type ArtifactVia = (typeof ARTIFACT_VIA)[number];
 
 /** 溯源：哪次会话、哪次运行、哪个工作项、哪个工具产生的。 */
 export interface ArtifactOrigin {
+  /** 宿主核验的源文件绝对路径；缺省仍按标准交付目录定位。 */
+  readonly sourcePath?: string;
   readonly sessionId: string;
   readonly runId: string;
   readonly workItemId?: string | undefined;
