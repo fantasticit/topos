@@ -2,6 +2,7 @@ import type { AgentRequest, InputRequest } from '@topos/core';
 import type { Binding, InboxItem, TaskDispatch } from '@topos/plugin-assistant-channels';
 import type { ToposHost } from '../host.js';
 import type { RequestAnswer } from '../request-hub.js';
+import { USER_STOP_REASON } from '../session-table.js';
 import type { ConnectorNotice, ConnectorProgress } from './dispatch.js';
 
 /*
@@ -128,7 +129,7 @@ async function cancelPendingTask(
   if (run !== undefined) {
     run.superseded = true;
   }
-  host.interruptSession(binding.sessionId);
+  host.abortCurrentRun(binding.sessionId, USER_STOP_REASON);
   host.requests.dropSession(binding.sessionId);
   progress?.stop();
   await notify.cancel?.(binding, QUESTION_NOTICE_PREFIX).catch(() => undefined);

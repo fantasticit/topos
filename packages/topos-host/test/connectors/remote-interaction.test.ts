@@ -439,7 +439,7 @@ it('等待确认时收到新问题，取消旧请求并将消息退回任务队�
       { cancel: vi.fn(async () => undefined) },
     );
     const dispatch = createConnectorDispatch(host, notify);
-    const stopped = vi.spyOn(host, 'interruptSession');
+    const stopped = vi.spyOn(host, 'abortCurrentRun');
     const pending = host.requests.parkInput(binding.sessionId, 'old-confirm', {
       type: 'input',
       prompt: '是否发送？',
@@ -453,7 +453,7 @@ it('等待确认时收到新问题，取消旧请求并将消息退回任务队�
       'task',
     );
     await expect(pending).resolves.toMatchObject({ outcome: 'cancelled' });
-    expect(stopped).toHaveBeenCalledWith(binding.sessionId);
+    expect(stopped).toHaveBeenCalledWith(binding.sessionId, expect.any(String));
     expect(notify).not.toHaveBeenCalled();
   });
 });
