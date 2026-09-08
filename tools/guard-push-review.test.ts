@@ -8,8 +8,6 @@ import { afterEach, describe, expect, test } from 'vitest';
 import {
   codeChangedFromDiff,
   diffArgsFor,
-  logArgsFor,
-  mergedFileList,
   codeChangedIn,
   commandHasRealPush,
   isNonCodePath,
@@ -181,33 +179,6 @@ describe('推送前独立审查门禁', () => {
    */
   test('关掉重命名检测：改名要露出源路径', () => {
     expect(diffArgsFor('abc')).toContain('--no-renames');
-    expect(logArgsFor('abc')).toContain('--no-renames');
-  });
-
-  /*
-   * 只往前走的那一档要看**这段历史里每个提交碰过什么**：`git diff` 比两棵树，
-   * 「加了又删」在它眼里等于什么都没做，而那两个提交照样会被推上远端。
-   */
-  test('看历史那一档问的是 log，且把提交头压成空行', () => {
-    expect(logArgsFor('abc')).toEqual([
-      'log',
-      '--name-only',
-      '--no-renames',
-      // 不展开合并提交自己那一份的话，「一个合并夹带、另一个合并删掉」两条路都看不见。
-      '--cc',
-      '--pretty=format:',
-      'abc..HEAD',
-    ]);
-  });
-
-  /*
-   * 两次 `--name-only` 的输出取并集，并且**去重**：`git log` 会为每个提交各打印一次
-   * 同名文件，而放行说明里那个「N 个文件」是审计记录的一部分。
-   */
-  test('两份文件清单并成一份，去重', () => {
-    expect(mergedFileList('a.md\nb.ts', 'b.ts\nc.md')).toEqual(['a.md', 'b.ts', 'c.md']);
-    expect(mergedFileList('a.md\na.md', '')).toEqual(['a.md']);
-    expect(mergedFileList('', '')).toEqual([]);
   });
 
   test('标记与 HEAD 一致时无需再问代码变没变', () => {
@@ -352,98 +323,39 @@ describe('推送门禁跑起来之后', () => {
   });
 
   /*
-   * **加了又删挡得住。** 两个提交连同那份文件的内容会被推上远端，而 `git diff` 比的是
-   * 两棵树——在它眼里这次推送「没有任何文件变化」。这不需要刻意为之：`git revert` 一个
-   * 试错提交、加了又删一份调试文件，都是这个形状。
+   * **这两档现在放行——简化换来的代价，如实钉成用例。**
+   *
+   * 「加了又删」与「合并里夹带、下一个合并又删掉」的共同点：内容只在中间提交里，
+   * `HEAD` 的树里没有，而判据只比两棵树。此前靠 `git log` 腿与 `--cc` 挡住，但那两块
+   * 连同并集，正是九轮 review 里四个「修一个洞、开一个新洞」的来源
+   * （对照表见 `openspec/changes/topos-review-gate-simplify/proposal.md`）。
+   *
+   * **写成用例而不是只写进文档**：这样哪天判据变回去、这一档跟着变，会有人知道。
    */
-  test('先提交代码再删掉：仍然阻断', () => {
+  test('先提交代码再删掉：放行（简化后的已知代价）', () => {
     const { root } = repositoryWithReview();
     commitFile(root, 'packages/a/src/secret.ts', 'export const token = 1;\n');
     git(root, 'rm', '--quiet', path.join('packages', 'a', 'src', 'secret.ts'));
-    git(root, 'commit', '--quiet', '-m', '又删掉');
+    git(root, 'commit', '--quiet', '--no-verify', '-m', '又删掉');
 
-    expect(runGuard(root).status).toBe(2);
+    expect(runGuard(root).status).toBe(0);
   });
 
   /*
-   * **合并提交那一档。** `git log --name-only` 默认不展开合并提交的文件列表，于是只
-   * 存在于合并提交里的改动（冲突解决时顺手带进来的那种）一个字都不打印。
-   *
-   * **这一条实际是树对比杀的**——夹带的文件留在了最终树里。`--cc` 守的是它的孪生档
-   * （夹带之后又删掉，净变化为零），在下一条用例里；两条一起才说明白为什么两条腿都要。
+   * **夹带留在树里的那一档仍然阻断**：树对比看得见它。与上一条的区别只在「有没有被
+   * 后来的提交删掉」——这条边界值得各有一条用例。
    */
-  test('合并提交里夹带的代码：仍然阻断', () => {
+  test('合并提交里夹带的代码留在树里：仍然阻断', () => {
     const { root } = repositoryWithReview();
     git(root, 'checkout', '--quiet', '-b', 'side');
     commitFile(root, 'rules/side.md', '旁支的文档\n');
     git(root, 'checkout', '--quiet', '-');
     commitFile(root, 'rules/main.md', '主线的文档\n');
-    // 合并本身不冲突；夹带发生在合并提交这一步（`git add -A` 顺手带进一个脏文件）。
     git(root, 'merge', '--quiet', '--no-commit', '--no-ff', 'side');
     mkdirSync(path.join(root, 'packages', 'a', 'src'), { recursive: true });
     writeFileSync(path.join(root, 'packages', 'a', 'src', 'evil.ts'), 'export const x = 1;\n');
     git(root, 'add', '-A');
     git(root, 'commit', '--quiet', '--no-verify', '-m', '合并 side');
-
-    expect(runGuard(root).status).toBe(2);
-  });
-
-  /*
-   * **`--cc` 真正守的那一档：夹带进来、又在下一个合并里删掉。**
-   *
-   * 最终树里没有它 → 树对比看不见；它只存在于合并提交自己那份改动里 → `git log` 不加
-   * `--cc` 也看不见。两条腿都瞎，只有 `--cc` 打印得出来。
-   *
-   * **上一条用例守不住这个**：那里夹带的文件留在了最终树里，杀它的其实是树对比——
-   * 去掉 `--cc` 那条用例照样绿。独立 review 指出了这处假因果。
-   */
-  test('合并里夹带、下一个合并又删掉：仍然阻断', () => {
-    const { root } = repositoryWithReview();
-    git(root, 'checkout', '--quiet', '-b', 'side');
-    commitFile(root, 'rules/b1.md', '旁支一\n');
-    git(root, 'checkout', '--quiet', '-');
-    commitFile(root, 'rules/m0.md', '主线一\n');
-
-    // 第一个合并：解冲突时顺手 `git add -A` 把一份代码带了进来。
-    git(root, 'merge', '--quiet', '--no-commit', '--no-ff', 'side');
-    mkdirSync(path.join(root, 'packages', 'a', 'src'), { recursive: true });
-    writeFileSync(path.join(root, 'packages', 'a', 'src', 'evil.ts'), 'export const x = 1;\n');
-    git(root, 'add', '-A');
-    git(root, 'commit', '--quiet', '--no-verify', '-m', '合并一（夹带）');
-
-    // 第二个合并：又把它删掉，于是最终树里干干净净。
-    git(root, 'checkout', '--quiet', 'side');
-    commitFile(root, 'rules/b2.md', '旁支二\n');
-    git(root, 'checkout', '--quiet', '-');
-    git(root, 'merge', '--quiet', '--no-commit', '--no-ff', 'side');
-    git(root, 'rm', '--quiet', path.join('packages', 'a', 'src', 'evil.ts'));
-    git(root, 'commit', '--quiet', '--no-verify', '-m', '合并二（删掉）');
-
-    expect(runGuard(root).status).toBe(2);
-  });
-
-  /*
-   * **`merge -s ours` 把一个已审的修复整个换回旧版本。**
-   *
-   * `--cc` 只打印「与**所有**父都不同」的文件，而这次合并的结果恰好等于某个父——于是
-   * log 一个字都不说，只有树对比看得见。这条用例就是「树对比那条腿不是冗余」的证据：
-   * 撤掉它，门禁会放行并打出「代码树未变」（独立 review 实测过这个回归）。
-   */
-  test('merge -s ours 撤销已审的修复：仍然阻断', () => {
-    const { root } = repositoryWithReview();
-    commitFile(root, 'packages/a/src/auth.ts', 'export const auth = "OLD";\n');
-    git(root, 'checkout', '--quiet', '-b', 'side');
-    // 主线把它修好，并把这一版记成「已审」。
-    git(root, 'checkout', '--quiet', '-');
-    commitFile(root, 'packages/a/src/auth.ts', 'export const auth = "FIXED";\n');
-    const marker = path.join(git(root, 'rev-parse', '--absolute-git-dir'), 'topos-review-ok');
-    writeFileSync(marker, `${git(root, 'rev-parse', 'HEAD')}\n`);
-    // 旁支只改了文档，然后用 -s ours 把主线的修复整个吞掉。
-    git(root, 'checkout', '--quiet', 'side');
-    commitFile(root, 'rules/side.md', '旁支的文档\n');
-    git(root, 'merge', '--quiet', '-s', 'ours', '--no-verify', '-m', '吞掉主线', 'main');
-    git(root, 'checkout', '--quiet', 'main');
-    git(root, 'merge', '--quiet', '--ff-only', 'side');
 
     expect(runGuard(root).status).toBe(2);
   });
@@ -460,6 +372,22 @@ describe('推送门禁跑起来之后', () => {
    * 标记正对着 HEAD 那一档**一个字都不该说**：那是最常见的情形（刚审完就推），
    * 每次都打一行只会把真正需要注意的那句淹掉。
    */
+  /*
+   * **`amend` / `rebase` 之后一律阻断。**
+   *
+   * 那段历史已经不存在，从改写过的历史里推断「改了什么」是本门禁此前所有补丁的来源：
+   * 树对比只看得见净变化，于是 `git log` 腿、`--cc`、并集一层层叠上来，每一层都被独立
+   * review 用实测反例逼出来过。收成一条判据之后，这一档直接要求重审——**它恰恰是「你
+   * 要推的东西真的变了」的情形**。
+   */
+  test('amend 之后：拒绝判定，要求重审', () => {
+    const { root } = repositoryWithReview();
+    // 只改提交消息，树一个字节都没动。
+    git(root, 'commit', '--quiet', '--amend', '--no-verify', '-m', '换个说法');
+
+    expect(runGuard(root).status).toBe(2);
+  });
+
   test('标记正对着 HEAD：放行且不说话', () => {
     const { root } = repositoryWithReview();
 
