@@ -180,7 +180,7 @@ export class TaskRepository {
       return task;
     });
     if (removed.length > 0) {
-      const work = await this.options.work(restored);
+      const work = await (this.options.repairWork ?? this.options.work)(restored);
       for (const instruction of removed) {
         await settleInstruction(work, instruction, 'cancelled');
       }

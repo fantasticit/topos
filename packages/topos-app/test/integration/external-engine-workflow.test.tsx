@@ -94,6 +94,8 @@ it('从当前输入框选择外部执行者，无主模型也通过原会话提�
   await waitFor(() => expect(document.querySelector('[data-composer-input]')).not.toBeNull());
   await user.click(document.querySelector('[data-composer-input]')!);
   await user.keyboard('@');
+  await user.click(screen.getByRole('button', { name: '配置外部 Agent' }));
+  expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'external-agents' });
   await user.click(await screen.findByRole('option', { name: /Codex/u }));
   await user.keyboard('执行任务');
   await user.click(screen.getByRole('button', { name: '更改目录' }));

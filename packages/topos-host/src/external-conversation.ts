@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createServerJournal, type ServerJournal } from '@topos/core/protocol';
 import {
-  inputTaskAuthorizer,
+  directMessageAuthorizer,
   externalMessageEvent,
   parseAgentAddress,
   type ExternalTask,
@@ -145,17 +145,21 @@ async function executeConversation(
     },
   ]);
   host.emitFrame(sessionId, userTurnFrame(input.text, input.at));
-  const journal = createServerJournal({ runId: randomUUID() });
-  const authorize = inputTaskAuthorizer(async (request) => {
-    if (input.preapproval !== undefined) {
-      return { outcome: 'unavailable' };
-    }
-    const id = randomUUID();
-    const response = host.requests.parkInput(sessionId, id, request);
-    host.emitFrame(sessionId, journal.request(id, request));
-    host.emitStatus(sessionId, 'needs-input');
-    return response;
-  }, current.abort.signal);
+  const authorize = directMessageAuthorizer(
+    async (request) => {
+      await runtime.manager.options.journal.append(request.task, {
+        kind: 'authorization',
+        at: Date.now(),
+        data: {
+          source: 'direct-user-mention',
+          fingerprint: request.fingerprint,
+          inputId: input.inputId,
+        },
+      });
+    },
+    current.abort.signal,
+    input.preapproval !== undefined,
+  );
   const task = await runtime.submitConversation(
     {
       ownerSessionId: sessionId,
@@ -242,6 +246,12 @@ export function emitConversationTask(
   if (journal === undefined) {
     journal = createServerJournal({ runId: id });
     state.journals.set(id, journal);
+    if (task.current !== undefined) {
+      host.emitFrame(
+        task.ownerSessionId,
+        journal.event(externalMessageEvent(id, task.profile.name, '', false)),
+      );
+    }
   }
   if (event?.kind === 'text') {
     host.emitFrame(
@@ -252,7 +262,16 @@ export function emitConversationTask(
   if (event?.kind === 'terminal') {
     host.emitFrame(
       task.ownerSessionId,
-      journal.event(externalMessageEvent(id, task.profile.name, '', true)),
+      journal.event(externalMessageEvent(id, task.profile.name, '', true, false, event.status)),
+    );
+  }
+  if (event?.kind === 'error') {
+    state.failure = event.message;
+    host.emitFrame(
+      task.ownerSessionId,
+      journal.event(
+        externalMessageEvent(id, task.profile.name, `\n\n执行未完成：${event.message}`, false),
+      ),
     );
   }
   if (event === undefined) {

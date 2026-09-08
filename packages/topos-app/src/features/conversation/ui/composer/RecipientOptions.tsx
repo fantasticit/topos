@@ -24,7 +24,7 @@ export function RecipientOptions(props: {
       ) : null}
       {props.port.status === 'failed' ? (
         <div className={styles.notice} role="alert">
-          无法读取外部 Agent 配置。请重试或打开插件配置。
+          无法读取外部 Agent 配置。请重试或打开外部 Agent 配置。
           <Button type="link" onClick={props.port.onOpen}>
             重试
           </Button>
@@ -51,7 +51,7 @@ export function RecipientOptions(props: {
         </Button>
       ))}
       <Button type="text" htmlType="button" onClick={props.port.onConfigure}>
-        打开插件配置
+        配置外部 Agent
       </Button>
     </div>
   );

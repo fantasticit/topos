@@ -254,7 +254,8 @@ export function ComposerEditor(props: {
   }, [editor, props.text]);
 
   useEffect(() => {
-    editor?.setEditable(props.editable !== false);
+    // 编辑权限变化不是正文编辑，不能触发 onChange 覆盖待恢复的接收对象。
+    editor?.setEditable(props.editable !== false, false);
   }, [editor, props.editable]);
 
   // 召唤清单异步到达时占位语会从“文件”扩成“Agent 或文件”；触发一次空事务让

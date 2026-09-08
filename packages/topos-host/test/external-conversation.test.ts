@@ -10,6 +10,50 @@ import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { replayHistoryInto } from '@/history-replay.js';
 import type { ServerFrame } from '@topos/core/protocol';
 import type { AgentEnvelope } from '@/types.js';
+import { parseUnattendedPreapproval } from '@topos/core';
+
+it('外部失败在当前对话发送具体原因与失败终态，父工作项不留在待办', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-conversation-failure-'));
+  const fixture = mixedSupervisor(
+    createNodeProcessSupervisor(),
+    false,
+    undefined,
+    'CODEX_TEST_ERROR',
+  );
+  const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
+  try {
+    await host.createWorkspace('workspace', '工作空间');
+    host.selectWorkspace('workspace');
+    await host.createSession('parent', 'workspace');
+    await host.submit('parent', '@agent{codex} 执行检查', 'read-only');
+    const runtime = externalRuntimeFor(host);
+    await expect
+      .poll(async () => (await runtime.manager.repository.list('parent'))[0]?.status, {
+        timeout: 10000,
+      })
+      .toBe('failed');
+    const frames = host.sessions.framesAfter('parent', 0) as readonly ServerFrame[];
+    const events = frames.flatMap((frame) => (frame.kind === 'event' ? [frame.event] : []));
+    expect(JSON.stringify(events)).toContain('CODEX_TEST_ERROR');
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: '$unknown',
+        payload: expect.objectContaining({ status: 'failed', done: true }),
+      }),
+    );
+    expect(host.requests.list('parent')).toEqual([]);
+    const task = (await runtime.manager.repository.list('parent'))[0]!;
+    expect(
+      (await (await runtime.manager.options.work(task)).load()).every(
+        (item) => item.status === 'failed',
+      ),
+    ).toBe(true);
+  } finally {
+    await host.closeExternalAgents();
+    host.dispose();
+    await rm(home, { recursive: true, force: true });
+  }
+});
 
 it('原生队列放行使用提交时的文件副本，公开快照只携带执行目录', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-conversation-snapshot-'));
@@ -49,12 +93,7 @@ it('原生队列放行使用提交时的文件副本，公开快照只携带执�
     host.sessions.clearQueue('parent');
     host.sessions.setPhase('parent', 'idle');
     await host.resumeQueued('parent', queued);
-    await expect.poll(() => host.requests.list('parent').length).toBe(1);
-    host.requests.answer('parent', host.requests.list('parent')[0]!.id, {
-      type: 'input',
-      outcome: 'answered',
-      choiceId: 'authorize-task',
-    });
+    expect(host.requests.list('parent')).toEqual([]);
     await expect.poll(() => fixture.prompts.length).toBe(1);
     const match = /"path":("(?:[^"\\]|\\.)*")/u.exec(fixture.prompts[0]!);
     expect(match).not.toBeNull();
@@ -88,12 +127,7 @@ it('停止后保留会话占用，直到 Provider 真实退出并完成结算', 
       undefined,
       home,
     );
-    await expect.poll(() => host.requests.list('parent').length).toBe(1);
-    host.requests.answer('parent', host.requests.list('parent')[0]!.id, {
-      type: 'input',
-      outcome: 'answered',
-      choiceId: 'authorize-task',
-    });
+    expect(host.requests.list('parent')).toEqual([]);
     await expect.poll(() => fixture.starts.length).toBe(1);
     host.interruptSession('parent');
     await expect
@@ -127,12 +161,7 @@ it.each([false, true])('未另选目录时直接使用工作区文件根（自�
     const workspace = await host.workspaceOf('workspace');
     await mkdir(path.join(workspace.scope.root, 'files'), { recursive: true });
     await host.submit('parent', '@agent{codex} 使用默认目录', 'read-only');
-    await expect.poll(() => host.requests.list('parent').length).toBe(1);
-    host.requests.answer('parent', host.requests.list('parent')[0]!.id, {
-      type: 'input',
-      outcome: 'answered',
-      choiceId: 'authorize-task',
-    });
+    expect(host.requests.list('parent')).toEqual([]);
     const manager = externalRuntimeFor(host).manager;
     await expect
       .poll(async () => (await manager.repository.list('parent'))[0]?.status)
@@ -197,12 +226,7 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
         },
       });
     await submit('首次执行');
-    await expect.poll(() => host.requests.list('parent').length).toBe(1);
-    host.requests.answer('parent', host.requests.list('parent')[0]!.id, {
-      type: 'input',
-      outcome: 'answered',
-      choiceId: 'authorize-task',
-    });
+    expect(host.requests.list('parent')).toEqual([]);
     await expect.poll(() => fixture.starts.length).toBe(1);
     await submit('取消前追加');
     const manager = externalRuntimeFor(host).manager;
@@ -252,7 +276,12 @@ it('原生运行中收到 @ 指令只入原队列，不覆盖原生停止处理�
   }
 });
 
-function mixedSupervisor(native: ProcessSupervisor, holdFirst = false, exitGate?: Promise<void>) {
+function mixedSupervisor(
+  native: ProcessSupervisor,
+  holdFirst = false,
+  exitGate?: Promise<void>,
+  failure?: string,
+) {
   const starts: string[] = [];
   const prompts: string[] = [];
   const supervisor: ProcessSupervisor = {
@@ -296,6 +325,13 @@ function mixedSupervisor(native: ProcessSupervisor, holdFirst = false, exitGate?
           if (request.method === 'turn/start') {
             prompts.push(request.params!.input![0]!.text);
             output({ id: request.id, result: { turn: { id: 'turn' } } });
+            if (failure !== undefined) {
+              output({
+                method: 'error',
+                params: { error: { message: failure }, willRetry: false },
+              });
+              return;
+            }
             if (holdFirst && starts.length === 1) {
               return;
             }
@@ -353,16 +389,7 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
         },
       });
       expect(response).not.toHaveProperty('error');
-      if (index < 2) {
-        await expect.poll(() => host.requests.list('parent').length).toBe(1);
-        expect(fixture.starts).toHaveLength(index);
-        const request = host.requests.list('parent')[0]!;
-        host.requests.answer('parent', request.id, {
-          type: 'input',
-          outcome: 'answered',
-          choiceId: 'authorize-task',
-        });
-      }
+      expect(host.requests.list('parent')).toEqual([]);
       await expect.poll(() => fixture.starts.length).toBe(index + 1);
       await expect
         .poll(async () =>
@@ -385,10 +412,28 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
       }),
     ).toBeUndefined();
     expect(fixture.prompts).toEqual(['指令 0', '指令 1', '指令 2']);
+    await expect(
+      host.submit(
+        'parent',
+        '@agent{codex} 自动提交',
+        'read-only',
+        undefined,
+        parseUnattendedPreapproval({ approvedMode: 'workspace-write', allowedViolations: [] }),
+      ),
+    ).rejects.toThrow();
+    expect(fixture.prompts).toHaveLength(3);
+    const logs = await runtime.manager.options.journal.read(tasks[0]!);
+    expect(
+      logs.some(
+        (row) =>
+          row.event.kind === 'authorization' &&
+          (row.event.data as { source?: string } | undefined)?.source === 'direct-user-mention',
+      ),
+    ).toBe(true);
     const requestFrames = (host.sessions.framesAfter('parent', 0) as readonly ServerFrame[]).filter(
       (frame) => frame.kind === 'request',
     );
-    expect(new Set(requestFrames.map((frame) => frame.runId)).size).toBe(2);
+    expect(requestFrames).toEqual([]);
     const nativeFrame = host
       .journalOf('parent', 'native-after-external')
       .event({ type: 'notice', level: 'info', message: 'native' });

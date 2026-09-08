@@ -1,5 +1,6 @@
 import type { ProviderResult } from '../ports.js';
 import { EventDelivery, record } from './shared.js';
+import { providerErrorText } from './provider-error.js';
 
 export class CodexEvents {
   public readonly completed: Promise<ProviderResult['status']>;
@@ -44,12 +45,12 @@ export class CodexEvents {
       const turn = record(params.turn);
       this.turnId = typeof turn.id === 'string' ? turn.id : this.turnId;
       if (turn.error !== undefined && turn.error !== null) {
-        this.error = JSON.stringify(turn.error);
+        this.error = providerErrorText(turn.error);
       }
       this.finish(terminalStatus(turn.status, this.error));
     } else if (method === 'error') {
       if (params.willRetry !== true) {
-        this.error = JSON.stringify(params.error ?? params);
+        this.error = providerErrorText(params.error ?? params);
         this.finish('failed');
       }
       this.delivery.emit({ kind: 'observation', data: { method, params } });

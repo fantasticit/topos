@@ -19,7 +19,7 @@ import { deliverExternalInbox } from './delivery.js';
 
 export interface ExternalServiceOptions extends Omit<
   ExternalManagerOptions,
-  'docs' | 'journal' | 'work'
+  'docs' | 'journal' | 'work' | 'repairWork'
 > {
   readonly context: ProcessContext;
   readonly openSession: (workspaceId: string, sessionId: string) => Promise<SessionContext>;
@@ -36,6 +36,7 @@ export function createExternalService(options: ExternalServiceOptions) {
   const manager = createExternalManager({
     ...options,
     docs: options.context.docs,
+    repairWork: (task) => bareWork(options, coordinators, task),
     resultReady: (task) => deliverConversationResult(options, manager, task),
     journal: createTaskJournal(events, options.context.blobs, async (task, event, original) => {
       const session = await options.openSession(task.workspaceId, task.sessionId);
@@ -81,15 +82,6 @@ export function createExternalService(options: ExternalServiceOptions) {
       if (found !== undefined) {
         return found;
       }
-      const session = await options.openSession(task.workspaceId, task.ownerSessionId);
-      const storage = session.workspace.process.storage.createEventStore(
-        session.workspace.scope.paths.work,
-      );
-      let coordinator = coordinators.get(task.workspaceId);
-      if (coordinator === undefined) {
-        coordinator = createWorkMutationCoordinator();
-        coordinators.set(task.workspaceId, coordinator);
-      }
       const registry = createWorkExecutorRegistry({
         executors: { [EXTERNAL_AGENT_NAMESPACE]: manager.executor },
         onStalled(problem) {
@@ -100,16 +92,7 @@ export function createExternalService(options: ExternalServiceOptions) {
         registry,
         store: publishingWorkStore({
           emit: options.emitWork(task),
-          store: createWorkStore({
-            session: {
-              sessionId: task.ownerSessionId,
-              streamId: `session-${task.ownerSessionId}`,
-              store: storage,
-            },
-            workspaceStore: storage,
-            applyOperation: applyWorkOperation,
-            coordinator,
-          }),
+          store: await bareWork(options, coordinators, task),
         }),
       });
       stores.set(sessionCacheKey(task.workspaceId, task.ownerSessionId), store);
@@ -122,6 +105,32 @@ export function createExternalService(options: ExternalServiceOptions) {
       stores.set(sessionCacheKey(workspaceId, sessionId), store);
     },
   };
+}
+
+async function bareWork(
+  options: ExternalServiceOptions,
+  coordinators: Map<string, ReturnType<typeof createWorkMutationCoordinator>>,
+  task: ExternalTask,
+): Promise<WorkStore> {
+  const session = await options.openSession(task.workspaceId, task.ownerSessionId);
+  const storage = session.workspace.process.storage.createEventStore(
+    session.workspace.scope.paths.work,
+  );
+  let coordinator = coordinators.get(task.workspaceId);
+  if (coordinator === undefined) {
+    coordinator = createWorkMutationCoordinator();
+    coordinators.set(task.workspaceId, coordinator);
+  }
+  return createWorkStore({
+    session: {
+      sessionId: task.ownerSessionId,
+      streamId: `session-${task.ownerSessionId}`,
+      store: storage,
+    },
+    workspaceStore: storage,
+    applyOperation: applyWorkOperation,
+    coordinator,
+  });
 }
 
 async function deliverConversationResult(

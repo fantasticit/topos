@@ -35,5 +35,14 @@ export function projectConversationReplay(
   }
   const agent =
     typeof event.payload.agentName === 'string' ? event.payload.agentName : '外部 Agent';
-  return [externalMessageEvent(messageId, agent, text, true, true)];
+  return [
+    externalMessageEvent(
+      messageId,
+      agent,
+      text,
+      true,
+      true,
+      typeof event.payload.status === 'string' ? event.payload.status : undefined,
+    ),
+  ];
 }

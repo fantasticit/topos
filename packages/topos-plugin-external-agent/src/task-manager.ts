@@ -11,7 +11,7 @@ import type {
 } from './task-types.js';
 import { applyWork, createInstructionWork, settleInstruction } from './task-work.js';
 import { executeInstruction } from './task-execution.js';
-import { interruptOwnedTasks } from './task-lifecycle.js';
+import { interruptOwnedTasks, reconcileTerminalWork } from './task-lifecycle.js';
 
 export class ExternalManager {
   public readonly repository: TaskRepository;
@@ -422,6 +422,7 @@ export class ExternalManager {
         (task.ownerPid === undefined || !this.options.ownerAlive(task.ownerPid)),
       '上次执行已中断。原会话与工作目录已保留；请重新授权并提交后续指令。',
     );
+    await reconcileTerminalWork(this.repository, this.options);
   }
 }
 

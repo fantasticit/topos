@@ -77,6 +77,8 @@ export interface ExternalManagerOptions {
   readonly pid: number;
   readonly ownerAlive: (pid: number) => boolean;
   readonly work: (task: ExternalTask) => Promise<WorkStore>;
+  /** 恢复阶段只修复账本，不向尚未载入的会话发布运行帧。 */
+  readonly repairWork?: (task: ExternalTask) => Promise<WorkStore>;
   readonly notify: (task: ExternalTask, event?: ProviderEvent) => void;
   readonly resultReady?: (task: ExternalTask) => Promise<void>;
   readonly audit: (

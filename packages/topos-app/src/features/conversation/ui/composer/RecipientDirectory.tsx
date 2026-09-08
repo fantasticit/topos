@@ -32,6 +32,9 @@ export function RecipientDirectory(props: {
       <Button type="text" size="small" onClick={() => setEditing(!editing)}>
         更改目录
       </Button>
+      <Button type="text" size="small" onClick={recipients.onConfigure}>
+        配置 Agent
+      </Button>
       {editing ? (
         <Input
           aria-label="外部任务执行目录"

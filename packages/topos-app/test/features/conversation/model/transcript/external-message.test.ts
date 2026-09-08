@@ -6,6 +6,29 @@ import {
   groupTurns,
 } from '@/features/conversation/model/transcript/transcript-model.js';
 
+it('外部失败终态保留身份、原因和状态，重放不显示为成功', () => {
+  const journal = createServerJournal({ runId: 'failed' });
+  const state = applyFrame(
+    emptyTranscript(),
+    journal.event(
+      unknownAgentEvent('topos.external-agent.message', {
+        type: 'topos.external-agent.message',
+        agent: 'Codex',
+        messageId: 'one',
+        text: 'PROVIDER_ERROR',
+        done: true,
+        status: 'failed',
+      }),
+    ),
+  );
+  expect(state.rows[0]).toMatchObject({
+    speaker: 'Codex',
+    text: 'PROVIDER_ERROR',
+    frozen: true,
+    status: 'failed',
+  });
+});
+
 it('外部回复按实际执行者流式合并和分组，不从正文猜测说话者', () => {
   let state = emptyTranscript();
   for (const [agent, id] of [

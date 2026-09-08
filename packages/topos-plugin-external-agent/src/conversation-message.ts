@@ -7,6 +7,7 @@ export function externalMessageEvent(
   text: string,
   done: boolean,
   replace = false,
+  status?: string,
 ) {
   return unknownAgentEvent(EXTERNAL_MESSAGE_EVENT, {
     type: EXTERNAL_MESSAGE_EVENT,
@@ -15,5 +16,6 @@ export function externalMessageEvent(
     text,
     done,
     replace,
+    ...(status === undefined ? {} : { status }),
   });
 }

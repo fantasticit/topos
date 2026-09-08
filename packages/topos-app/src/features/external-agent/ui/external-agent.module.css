@@ -86,10 +86,53 @@ dl.details {
   border-radius: var(--radius-card);
 }
 .tasks {
-  width: 100%;
+  width: min(var(--conversation-max-width), 100%);
   max-height: 34vh;
   overflow: auto;
-  margin-bottom: 10px;
+  margin: 0 auto 12px;
+}
+.taskRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 2px;
+  border-bottom: 1px solid hsl(var(--border));
+  font-size: var(--fs-sm);
+}
+.taskRow > svg {
+  flex: none;
+  color: hsl(var(--foreground) / 0.6);
+}
+.taskTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: hsl(var(--foreground) / 0.6);
+}
+.taskMeta {
+  color: hsl(var(--foreground) / 0.6);
+  white-space: nowrap;
+}
+.taskActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+@media (max-width: 640px) {
+  .taskRow {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .taskTitle {
+    flex-basis: 35%;
+  }
+  .taskActions {
+    margin-left: auto;
+  }
 }
 .composer {
   width: 100%;

@@ -1,0 +1,29 @@
+import { expect, it, vi } from 'vitest';
+import { createExternalManager } from '@/task-manager.js';
+import { managerFixture } from '@test/manager-fixture.js';
+
+it('索引丢失且旧任务未结束时，用恢复账本结算，不调用实时发布存储', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const task = await manager.dispatch(fixture.request, async () => true);
+  const key = (await fixture.docs.list()).find((item) => item.endsWith(`/tasks/${task.id}.json`))!;
+  await fixture.docs.delete(key);
+  const work = vi.fn(async () => {
+    throw new Error('LIVE_WORK_CALLED');
+  });
+  const repairWork = vi.fn(async () => fixture.work);
+  const recovered = createExternalManager({
+    ...fixture.options,
+    lifecycleId: 'recovered',
+    work,
+    repairWork,
+  });
+  await recovered.recover();
+  expect((await recovered.repository.get(task.id)).status).toBe('interrupted');
+  expect(work).not.toHaveBeenCalled();
+  expect(repairWork).toHaveBeenCalled();
+  expect((await fixture.work.load()).every((item) => item.status === 'cancelled')).toBe(true);
+  expect(fixture.prompts).toEqual([]);
+  await recovered.dispose();
+  await manager.dispose();
+});

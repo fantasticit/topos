@@ -38,6 +38,8 @@ export async function executeInstruction(
   let current = claimed;
   const output: string[] = [];
   let outputLength = 0;
+  let reportedError: string | undefined;
+  let terminalRecorded = false;
   const emit = async (event: ProviderEvent) => {
     await options.journal.append(current, {
       kind: 'provider',
@@ -52,7 +54,14 @@ export async function executeInstruction(
       output.push(event.text);
       outputLength += event.text.length;
     }
-    options.notify(current, event);
+    if (event.kind === 'error') {
+      reportedError = event.message;
+    }
+    if (event.kind === 'terminal') {
+      terminalRecorded = true;
+    } else {
+      options.notify(current, event);
+    }
   };
   let result: ProviderResult;
   try {
@@ -86,6 +95,15 @@ export async function executeInstruction(
   if (signal.aborted) {
     result = { ...result, status: 'cancelled' };
   }
+  // 执行器统一收束：启动/目录异常和取消竞态也必须结束实时消息。
+  if (result.error !== undefined && result.error !== reportedError) {
+    await emit({ kind: 'error', message: result.error });
+  }
+  const terminal: ProviderEvent = { kind: 'terminal', status: result.status };
+  if (!terminalRecorded) {
+    await emit(terminal);
+  }
+  options.notify(current, terminal);
   const text =
     output.join('') + (outputLength >= 1024 * 1024 ? '\n输出过长，完整内容见任务日志。' : '');
   await finish(context, current, instruction, result, text);

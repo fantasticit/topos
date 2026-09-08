@@ -58,6 +58,7 @@ interface WorkspaceRoutesProps {
 }
 export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const { state, dispatch } = props;
+  const pluginPage = state.route === 'connectors' || state.route === 'external-agents';
   return (
     <>
       {state.route === 'assistants' && (
@@ -79,13 +80,12 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           {...libraryHandlers(props.actions)}
         />
       ) : null}
-      {state.route === 'connectors' ||
-      state.route === 'expert-skills' ||
-      state.route === 'workflows' ? (
+      {pluginPage || state.route === 'expert-skills' || state.route === 'workflows' ? (
         <ConnectorsPane
           externalAgents={props.externalAgents}
-          key={state.route === 'connectors' ? 'plugins' : 'experts'}
-          page={state.route === 'connectors' ? 'plugins' : 'experts'}
+          key={pluginPage ? state.route : 'experts'}
+          page={pluginPage ? 'plugins' : 'experts'}
+          {...(state.route === 'external-agents' ? { defaultTab: 'external-agents' as const } : {})}
           skills={props.skills}
           experts={props.experts}
           capabilities={props.capabilities}

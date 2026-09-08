@@ -389,6 +389,7 @@ function AssistantTurn(props: {
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
+  const execution = externalExecutionOf(props.rows, props.phase);
   const settlementRow = props.rows.find((row) => row.durationMs !== undefined);
   const durationMs = settlementRow?.durationMs ?? props.historicalDurationMs;
   const finishedAt = settlementRow?.at ?? props.historicalFinishedAt;
@@ -417,8 +418,8 @@ function AssistantTurn(props: {
             {props.rows.find((row) => row.speaker !== undefined)?.speaker ?? BRAND_NAME}
           </span>
           <div className={styles.statusLine} data-assistant-status-line="true">
-            <span className={styles.status} data-assistant-status={props.phase}>
-              {assistantStatus(props.phase, subagentFlying(props.rows))}
+            <span className={styles.status} data-assistant-status={execution.phase}>
+              {execution.label ?? assistantStatus(props.phase, subagentFlying(props.rows))}
             </span>
           </div>
         </div>
@@ -724,6 +725,20 @@ function assistantStatus(phase: UiSession['phase'], flying = false): string {
     return '失败';
   }
   return '已完成';
+}
+
+function externalExecutionOf(rows: readonly GuiRow[], fallback: UiSession['phase']) {
+  const row = rows.find((item) => item.speaker !== undefined);
+  if (row === undefined) {
+    return { phase: fallback, label: undefined };
+  }
+  if (row.status === 'failed') {
+    return { phase: 'error', label: '执行失败' };
+  }
+  if (row.status === 'cancelled' || row.status === 'interrupted') {
+    return { phase: 'idle', label: '已停止' };
+  }
+  return row.frozen ? { phase: 'idle', label: '已完成' } : { phase: 'running', label: '执行中' };
 }
 
 function mentionFileOpener(

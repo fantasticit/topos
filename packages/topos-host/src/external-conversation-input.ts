@@ -22,6 +22,9 @@ export async function prepareConversationInput(
   input: QueuedInput,
   address: AgentAddress,
 ): Promise<ConversationInput> {
+  if (input.preapproval !== undefined) {
+    throw new Error('自动提交不能使用直接 @ 授权，请通过外部任务委派入口执行。');
+  }
   const profile = (await readExternalConfig(host.process.docs)).profiles.find(
     (item) => item.id === address.agent && item.enabled,
   );

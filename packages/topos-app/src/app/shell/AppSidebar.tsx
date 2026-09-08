@@ -486,7 +486,7 @@ function selectWorkspaceSession(
 
 function navActive(id: PrimaryNavId, route: MainRoute): boolean {
   if (id === 'catalog') {
-    return route === 'connectors';
+    return route === 'connectors' || route === 'external-agents';
   }
   if (id === 'expert-skills') {
     return route === 'expert-skills' || route === 'workflows';

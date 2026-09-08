@@ -2,6 +2,8 @@
 import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
 import { ExternalAgentCenter } from '@/features/external-agent/ui/ExternalAgentCenter.js';
+import { ExternalTasks } from '@/features/external-agent/ui/ExternalTasks.js';
+import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 import { NewEngineSession } from '@/features/external-agent/ui/NewEngineSession.js';
 import { ExternalTaskDetails } from '@/features/external-agent/ui/ExternalTaskDetails.js';
 import { ExternalComposer } from '@/features/external-agent/ui/ExternalComposer.js';
@@ -18,7 +20,14 @@ const scheme = params.get('scheme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset.scheme = scheme;
 applyAppearance(document.documentElement, DEFAULT_APPEARANCE, scheme);
 const profiles = [
-  { id: 'codex', name: 'Codex', provider: 'codex' as const, command: 'codex', enabled: true },
+  {
+    id: 'codex',
+    name: 'Codex',
+    provider: 'codex' as const,
+    command: 'codex',
+    enabled: true,
+    model: 'gpt-5.4-mini',
+  },
   {
     id: 'claude',
     name: 'Claude Code',
@@ -101,6 +110,9 @@ const port: ExternalAgentPort = {
   async cancel() {},
 };
 function View() {
+  if (params.get('view') === 'status') {
+    return <StatusPreview />;
+  }
   if (params.get('view') === 'engine') {
     return (
       <NewEngineSession port={port} onCancel={() => undefined} onCreate={async () => undefined} />
@@ -160,6 +172,46 @@ function View() {
   }
   return <ExternalAgentCenter port={port} />;
 }
+function StatusPreview() {
+  const status = params.get('status') ?? 'failed';
+  return (
+    <>
+      <h2>当前对话</h2>
+      <p>Codex · {status === 'running' ? '执行中' : '执行失败'}</p>
+      <p>
+        {status === 'running'
+          ? '正在处理指令，可以继续追加。'
+          : '当前模型需要更新版本的 Codex，请配置兼容模型或更新程序。'}
+      </p>
+      <div style={{ marginTop: 220 }}>
+        <ExternalTasks
+          port={port}
+          tasks={[{ ...task, delivery: 'conversation', status }]}
+          sessionId="owner"
+          onOpen={() => undefined}
+          onConfigure={() => undefined}
+        />
+        <AppComposer
+          placement="transcript"
+          workspaceId="sample"
+          sandboxMode="read-only"
+          dispatch={() => undefined}
+          busy={status === 'running'}
+          recipients={{
+            options: [{ id: 'codex', label: 'Codex' }],
+            initial: { id: 'codex', label: 'Codex' },
+            project: task.directory.project,
+            onProjectChange: () => undefined,
+            onOpen: () => undefined,
+            onConfigure: () => undefined,
+          }}
+        />
+      </div>
+      <p>实现验收夹具 · 本页使用模拟数据</p>
+    </>
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
   <ConfigProvider theme={antdTheme(scheme, 14, false)} button={{ autoInsertSpace: false }}>
     <main style={{ padding: 24, maxWidth: 1000, margin: '0 auto', height: '100dvh' }}>

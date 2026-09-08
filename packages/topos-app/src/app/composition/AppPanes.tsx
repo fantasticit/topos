@@ -173,7 +173,7 @@ export function ConnectorsPane(props: {
   /** 删除第三方专家/专家团，或当前工作区创建的专家团。 */
   onRemoveSummon?: ((ref: SummonRef) => Promise<boolean | void>) | undefined;
   /** 从工作流路由进来时停在技能档——流程与专家两个页签都已撤（专家不再由用户手工挑）。 */
-  defaultTab?: 'skills' | 'plugins' | 'mcp' | 'connectors';
+  defaultTab?: 'skills' | 'plugins' | 'mcp' | 'connectors' | 'external-agents';
   /** 主页面拆分后的展示范围；省略时保留完整目录，供嵌入场景兼容。 */
   page?: 'all' | 'plugins' | 'experts';
 }) {
@@ -349,11 +349,22 @@ export function ConnectorsPane(props: {
                           ? {}
                           : { onSetModel: props.onSetCapabilityModel })}
                       />
-                      {props.externalAgents ? (
-                        <ExternalAgentCenter port={props.externalAgents} />
-                      ) : null}
                     </>
                   ),
+                },
+              ]),
+          ...(page === 'experts' || props.externalAgents === undefined
+            ? []
+            : [
+                {
+                  key: 'external-agents',
+                  label: (
+                    <span className={styles.tabLabel} data-tab="external-agents">
+                      <Bot size={14} />
+                      外部 Agent
+                    </span>
+                  ),
+                  children: <ExternalAgentCenter port={props.externalAgents} />,
                 },
               ]),
           ...(page === 'experts' || props.mcp === undefined

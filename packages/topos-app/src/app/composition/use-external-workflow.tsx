@@ -48,7 +48,7 @@ export function useExternalWorkflow(input: {
     sessionId: input.state.currentSessionId,
     tasks: details.tasks,
     lastInput: input.lastInput,
-    onConfigure: () => input.dispatch({ type: 'route', route: 'connectors' }),
+    onConfigure: () => input.dispatch({ type: 'route', route: 'external-agents' }),
   });
   return {
     port: available ? port : undefined,
@@ -66,6 +66,7 @@ export function useExternalWorkflow(input: {
           tasks={details.tasks}
           sessionId={input.state.currentSessionId}
           onOpen={(sessionId) => input.dispatch({ type: 'select-session', sessionId })}
+          onConfigure={() => input.dispatch({ type: 'route', route: 'external-agents' })}
         />
       ) : null,
     externalEntry: externalEntry || input.sessions.some((session) => session.engine !== undefined),

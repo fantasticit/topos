@@ -34,7 +34,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
     <section className={styles.center}>
       <header>
         <h2>外部 Agent</h2>
-        <p>使用本机已安装并登录的程序，执行任务或直接对话。配置保存在本机，不管理外部 API Key。</p>
+        <p>在对话中 @ 选择执行者，发送后直接执行本次任务。使用程序自身的登录态。</p>
       </header>
       {error ? <Alert type="error" title={error} /> : null}
       <div className={styles.grid}>
@@ -74,6 +74,10 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
             </Button>
           ))}
       </div>
+      <p>
+        直接 @ 发送即授予本次任务执行权限。外部程序通过自身工具操作，项目目录与 Git
+        工作树不构成强制沙箱。
+      </p>
     </section>
   );
 }
@@ -142,6 +146,7 @@ function ProfileCard(props: {
           onChange={(enabled) => setProfile({ ...profile, enabled })}
         />
       </label>
+      <p>模型留空时使用 CLI 配置。遇到模型不兼容错误，请指定兼容模型或更新程序后重试。</p>
       {availability?.detail ? <p>{availability.detail}</p> : null}
       {error ? <Alert type="error" title={error} /> : null}
       {saved ? <p role="status">配置已保存，将用于新建任务。</p> : null}

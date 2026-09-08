@@ -29,6 +29,7 @@ export function applyExternalMessage(
     speaker: payload.agent,
     text: payload.replace === true ? payload.text : (previous?.text ?? '') + payload.text,
     frozen: payload.done === true,
+    ...(typeof payload.status === 'string' ? { status: payload.status } : {}),
   };
   return { rows: upsertNamed(state.rows, row, runId), lastSeq: seq, seen };
 }

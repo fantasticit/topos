@@ -41,7 +41,7 @@ export function ComposerFooter(props: {
         {...(props.onRevealWorkspace === undefined ? {} : { onReveal: props.onRevealWorkspace })}
       />
       {props.external ? (
-        <span>按任务授权</span>
+        <span>发送即授权本次任务</span>
       ) : (
         <ComposerPermission
           sandboxMode={props.sandboxMode}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button } from 'antd';
+import { Badge, Button } from 'antd';
+import { Terminal } from 'lucide-react';
 import {
   TASK_STATUS_LABELS,
   type ExternalAgentPort,
@@ -13,6 +14,7 @@ export function ExternalTasks(props: {
   tasks: readonly ExternalTaskView[];
   sessionId: string;
   onOpen: (sessionId: string) => void;
+  onConfigure?: (() => void) | undefined;
 }) {
   const [selected, setSelected] = useState<string>();
   const task = props.tasks.find((item) => item.id === selected);
@@ -22,23 +24,45 @@ export function ExternalTasks(props: {
   return (
     <section className={styles.tasks} aria-label="外部任务">
       {props.tasks.map((item) => (
-        <details key={item.id} className={styles.details}>
-          <summary>
-            {item.profile.name} · {TASK_STATUS_LABELS[item.status] ?? item.status} ·{' '}
-            {item.task.slice(0, 70)}
-          </summary>
-          <div className={styles.card}>
-            <p>{item.directory.cwd}</p>
-            <p>排队指令：{item.queue.length}</p>
-            {item.error ? <p role="alert">{item.error}</p> : null}
-            <div className={styles.actions}>
-              <Button onClick={() => setSelected(item.id)}>执行详情与差异</Button>
-              {item.sessionId !== props.sessionId ? (
-                <Button onClick={() => props.onOpen(item.sessionId)}>打开外部会话</Button>
-              ) : null}
-            </div>
+        <div key={item.id} className={styles.taskRow} data-external-task={item.id}>
+          <Terminal size={16} aria-hidden="true" />
+          <strong>{item.profile.name}</strong>
+          <Badge
+            status={taskBadge(item.status)}
+            text={TASK_STATUS_LABELS[item.status] ?? item.status}
+          />
+          <span className={styles.taskTitle} title={item.task}>
+            {item.task}
+          </span>
+          {item.queue.length > 0 ? (
+            <span className={styles.taskMeta}>排队 {item.queue.length}</span>
+          ) : null}
+          <div className={styles.taskActions}>
+            {props.onConfigure ? (
+              <Button
+                size="small"
+                type="text"
+                aria-label={`配置 ${item.profile.name}`}
+                onClick={props.onConfigure}
+              >
+                配置
+              </Button>
+            ) : null}
+            <Button
+              size="small"
+              type="text"
+              aria-label={`查看 ${item.profile.name} 执行详情`}
+              onClick={() => setSelected(item.id)}
+            >
+              执行详情
+            </Button>
+            {item.delivery !== 'conversation' && item.sessionId !== props.sessionId ? (
+              <Button size="small" type="text" onClick={() => props.onOpen(item.sessionId)}>
+                打开会话
+              </Button>
+            ) : null}
           </div>
-        </details>
+        </div>
       ))}
       {task ? (
         <ExternalTaskDetails
@@ -50,4 +74,16 @@ export function ExternalTasks(props: {
       ) : null}
     </section>
   );
+}
+
+function taskBadge(status: string): 'error' | 'success' | 'processing' | 'default' {
+  if (status === 'failed') {
+    return 'error';
+  }
+  if (status === 'completed') {
+    return 'success';
+  }
+  return ['running', 'queued', 'awaiting-authorization'].includes(status)
+    ? 'processing'
+    : 'default';
 }

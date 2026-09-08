@@ -8,6 +8,7 @@ export const MAIN_ROUTES = [
   'library',
   'expert-skills',
   'connectors',
+  'external-agents',
   'workflows',
 ] as const;
 export type MainRoute = (typeof MAIN_ROUTES)[number] | (string & {});
