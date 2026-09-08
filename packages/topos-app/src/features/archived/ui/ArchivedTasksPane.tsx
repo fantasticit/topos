@@ -49,9 +49,16 @@ export function ArchivedTasksPane(props: {
   const [loading, setLoading] = useState(true);
   const [purging, setPurging] = useState(false);
   const { port } = props;
+  /**
+   * 取一页回来。**`silent` 那一档不掀骨架**：恢复或删除掉一行之后也要重取，但那次
+   * 重取不该把整张表换成骨架——用户操作的是一行，其余各行凭什么消失，而那一行自己的
+   * 转圈也会跟着列表一起没掉。
+   */
   const refresh = useCallback(
-    async (target: string) => {
-      setLoading(true);
+    async (target: string, silent = false) => {
+      if (!silent) {
+        setLoading(true);
+      }
       try {
         setPage(await port.list(target === ALL ? undefined : target));
         // 取到了就把上一条错误撤掉：一条修好了的故障不该一直挂在页顶。
@@ -72,7 +79,7 @@ export function ArchivedTasksPane(props: {
     setError('');
     setBusyId(row.sessionId);
     void action()
-      .then(() => refresh(scope))
+      .then(() => refresh(scope, true))
       .catch((cause: unknown) => {
         setError(messageOf(cause));
       })
@@ -92,7 +99,8 @@ export function ArchivedTasksPane(props: {
       okText: '永久删除',
       okButtonProps: { danger: true },
       // 焦点落在「取消」：删除后随手一个回车不该是"永久删除"。
-      autoFocusButton: 'cancel' as const,
+      // v6 的写法是 `focusable`，顶层那个 `autoFocusButton` 已经 deprecated。
+      focusable: { autoFocusButton: 'cancel' as const },
       onOk: () => {
         perform(row, async () => {
           await port.remove({ sessionId: row.sessionId, workspaceId: row.workspaceId });
@@ -123,7 +131,7 @@ export function ArchivedTasksPane(props: {
         `任务列表中的任务与「我的文件」不受影响。${scoped}此操作无法撤销。`,
       okText: '全部删除',
       okButtonProps: { danger: true },
-      autoFocusButton: 'cancel' as const,
+      focusable: { autoFocusButton: 'cancel' as const },
       onOk: () => {
         setError('');
         setPurging(true);
@@ -190,9 +198,19 @@ export function ArchivedTasksPane(props: {
             { value: ALL, label: '全部工作区' },
           ]}
         />
-        <span className={styles.count}>共 {page.tasks.length} 个已归档任务</span>
+        {/*
+         * **在飞时条数与危险按钮一起收起来。** 两者的判据是上一次的 `page`：切了范围
+         * 之后新的一页还没回来，屏幕上就是"范围是新的、条数是旧的"，而那个旧数字会被
+         * 原样写进「将永久删除全部工作区中的 N 个」这句确认文案里——一个用户核对不了
+         * 的数字，落在这一页唯一不可撤销的动作上。
+         */}
+        {loading ? null : (
+          <span className={styles.count} data-testid="archived-count">
+            共 {page.tasks.length} 个已归档任务
+          </span>
+        )}
         {/* 一条可删的都没有时不摆这颗危险按钮：点了什么也不会发生的按钮比没有更糟。 */}
-        {page.tasks.length === 0 ? null : (
+        {loading || page.tasks.length === 0 ? null : (
           <Button
             danger
             htmlType="button"
@@ -225,6 +243,7 @@ export function ArchivedTasksPane(props: {
       <ArchivedList
         rows={shown}
         loading={loading}
+        failed={error !== ''}
         empty={page.tasks.length === 0}
         grouped={scope === ALL}
         busyId={busyId}
@@ -246,6 +265,7 @@ export function ArchivedTasksPane(props: {
 function ArchivedList(props: {
   readonly rows: readonly ArchivedTaskRow[];
   readonly loading: boolean;
+  readonly failed: boolean;
   readonly empty: boolean;
   readonly grouped: boolean;
   readonly busyId: string | null;
@@ -261,6 +281,13 @@ function ArchivedList(props: {
         <Skeleton active paragraph={{ rows: 3 }} title={false} />
       </div>
     );
+  }
+  /*
+   * **取数失败时不画空态。** 上面那条错误已经把话说完了；再补一句「还没有已归档的
+   * 任务」等于在同一屏上同时说"读不出来"和"里面是空的"，而后者是编出来的。
+   */
+  if (props.failed && props.empty) {
+    return null;
   }
   if (props.empty) {
     return (

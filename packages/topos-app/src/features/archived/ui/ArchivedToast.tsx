@@ -21,6 +21,7 @@ export function ArchivedToast(props: {
       <Button
         type="link"
         size="small"
+        className={styles.undo ?? ''}
         htmlType="button"
         aria-label="撤销归档"
         onClick={() => {

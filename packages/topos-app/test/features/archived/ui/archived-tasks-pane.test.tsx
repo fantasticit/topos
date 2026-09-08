@@ -10,7 +10,19 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { ArchivedTasksPane } from '@/features/archived/ui/ArchivedTasksPane.js';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  /*
+   * **确认框挂在 `document.body` 上，`cleanup` 收不走它。**
+   * 留一个开着的浮层给下一条用例，它的遮罩会把点击与输入全接走——现象是下一条用例
+   * 里 `user.type` 敲进去的字一个都没进输入框，而失败信息指向的是那条用例自己。
+   */
+  document
+    .querySelectorAll('.ant-modal-root, .ant-message, .ant-select-dropdown')
+    .forEach((node) => {
+      node.remove();
+    });
+});
 
 const task = (over: Record<string, unknown> = {}) => ({
   sessionId: 's1',
@@ -128,6 +140,65 @@ it('全部删除按当前范围走 purge，并把失败的条数说出来', asyn
 
   await waitFor(() => expect(api.purge).toHaveBeenCalledWith('w1'));
   await screen.findByRole('alert');
+});
+
+it('切换范围期间不摆旧条数与「全部删除」——那个数字会被写进删除确认', async () => {
+  let settle: ((page: unknown) => void) | undefined;
+  const api = mount({
+    list: vi
+      .fn()
+      .mockResolvedValueOnce({ tasks: [task(), task({ sessionId: 's2' })], unreadable: [] })
+      .mockImplementationOnce(
+        async () =>
+          new Promise((resolve) => {
+            settle = resolve;
+          }),
+      ),
+  });
+  const user = userEvent.setup();
+  await screen.findByTestId('archived-count');
+
+  await user.click(screen.getByRole('combobox', { name: '选择范围' }));
+  await user.click(await screen.findByRole('option', { name: '全部工作区' }));
+
+  // 范围已经是新的，条数还是旧的——这一刻摆出来的任何数字都是假的。
+  await screen.findByTestId('archived-loading');
+  expect(screen.queryByTestId('archived-count')).toBeNull();
+  expect(screen.queryByRole('button', { name: '全部删除' })).toBeNull();
+
+  settle?.({ tasks: [task()], unreadable: [] });
+  await waitFor(() => expect(screen.getByTestId('archived-count')).toBeTruthy());
+  expect(api.list).toHaveBeenLastCalledWith(undefined);
+});
+
+it('恢复一行不会把整张表换成骨架', async () => {
+  mount();
+  const user = userEvent.setup();
+  await screen.findByTestId('archived-row-s1');
+
+  await user.click(screen.getByRole('button', { name: '恢复任务：重做插件卡片' }));
+
+  // 操作的是一行，其余各行凭什么消失——那一行自己的忙碌状态也会跟着列表一起没掉。
+  expect(screen.queryByTestId('archived-loading')).toBeNull();
+});
+
+it('取数失败时只说失败，不补一句「还没有已归档的任务」', async () => {
+  mount({ list: vi.fn().mockRejectedValue(new Error('连接已断开')) });
+
+  await screen.findByRole('alert');
+  expect(screen.queryByTestId('archived-empty')).toBeNull();
+});
+
+it('破坏性确认框的默认焦点落在取消上', async () => {
+  mount();
+  const user = userEvent.setup();
+  await screen.findByTestId('archived-row-s1');
+
+  await user.click(screen.getByRole('button', { name: '永久删除任务：重做插件卡片' }));
+
+  // 随手一个回车不该是"永久删除"。
+  const cancel = await screen.findByRole('button', { name: /取\s*消/ });
+  await waitFor(() => expect(document.activeElement).toBe(cancel));
 });
 
 it('切到全部工作区时不点名工作区，并按工作区分组', async () => {

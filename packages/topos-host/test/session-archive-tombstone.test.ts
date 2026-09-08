@@ -45,7 +45,7 @@ async function plant(host: ToposHost, sessionId: string): Promise<void> {
   ] as never);
 }
 
-describe('归档标记这条退化路径', () => {
+describe('归档标记是任务列表的判据', () => {
   it('带标记的会话不进列表，哪怕它的日志还整整齐齐躺在盘上', async () => {
     const host = await openHost();
     try {

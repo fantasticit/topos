@@ -156,3 +156,11 @@
   align-items: center;
   gap: 8px;
 }
+
+/*
+ * 撤销那一枚走本仓的语义蓝，不用 antd 默认的 #1677ff：后者落在变暗之后的提示条上
+ * 只有 3.5:1，低于正文的 AA 线，而 `--tone-blue` 的两档都是按 4.5:1 调过的。
+ */
+.undo {
+  color: hsl(var(--tone-blue));
+}

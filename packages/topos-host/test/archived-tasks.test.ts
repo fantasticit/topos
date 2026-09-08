@@ -18,6 +18,7 @@ import { openSessionLog } from '@topos/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { markSessionArchived } from '@/archived-sessions.js';
+import { acquireLock } from '@/session-lock.js';
 import {
   deleteArchivedTask,
   listArchivedTasks,
@@ -240,6 +241,35 @@ describe('归档之后又被用起来', () => {
 
       expect((await listArchivedTasks(host, 'w1')).tasks).toEqual([]);
       expect((await host.listSessions('w1')).map((one) => one.sessionId)).toContain('s1');
+    } finally {
+      host.dispose();
+    }
+  });
+
+  it('接不回来时一个字节都不碰：锁被别的活进程握着，它仍留在归档页', async () => {
+    const host = await openHost();
+    try {
+      await plant(host, 's1', '被别人握着的');
+      await host.archiveSession('s1');
+      /*
+       * 造一次**真冲突**：锁归另一个活着的 pid（父进程），本进程接不回来。
+       * `process.pid` 造不出冲突——同 pid 不同 holder 走的是"接管旧格式锁"那一路。
+       */
+      await acquireLock(host.process.docs, 's1', process.ppid, { holder: 'other-host' });
+
+      await expect(host.submit('s1', '再说一句')).rejects.toMatchObject({
+        code: 'SESSION_LOCKED',
+      });
+
+      /*
+       * **这一条钉的是顺序**：清归档标记必须在拿到锁之后。写在之前的话，用户什么都
+       * 没做成，这条会话却离开了归档页、回到了任务列表，而且从此删不掉——永久删除
+       * 只认归档过的。
+       */
+      expect((await listArchivedTasks(host, 'w1')).tasks.map((one) => one.sessionId)).toEqual([
+        's1',
+      ]);
+      expect((await host.listSessions('w1')).map((one) => one.sessionId)).not.toContain('s1');
     } finally {
       host.dispose();
     }

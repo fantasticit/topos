@@ -17,5 +17,5 @@
 .ant-message .ant-message-list-content .ant-message-notice.ant-message-notice {
   background: hsl(var(--card));
   color: hsl(var(--foreground));
-  box-shadow: var(--shadow-panel, 0 12px 32px hsl(0 0% 0% / 0.18));
+  box-shadow: var(--shadow-lg);
 }
