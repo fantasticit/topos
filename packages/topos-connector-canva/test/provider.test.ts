@@ -5,6 +5,10 @@ it('注册提供方，配置缺省停用，凭据路径按实例隔离', () => {
   const addMcpConnector = vi.fn();
   activate({ addMcpConnector });
   expect(addMcpConnector).toHaveBeenCalledWith(connector);
+  expect(connector.definition).toMatchObject({
+    listed: true,
+    icon: expect.stringMatching(/^data:image\/png;base64,/u),
+  });
   const server = upsertMcpServer({ version: 1, servers: [] }, connector.createDraft!({}))
     .servers[0]!;
   expect(server.enabled).toBe(false);

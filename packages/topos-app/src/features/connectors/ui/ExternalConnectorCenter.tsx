@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Tag } from 'antd';
+import { Alert, Button, Form, Input, Tag } from 'antd';
 import { ArrowLeft, Settings2, BookOpen, Video, FileText, Plug } from 'lucide-react';
 import type { McpPort, McpConnectorDefinition } from '@/features/mcp/model/index.js';
 import { McpCenter } from '@/features/mcp/index.js';
@@ -11,6 +11,7 @@ const icons: Record<string, typeof Plug> = {
   video: Video,
   'file-text': FileText,
 };
+const CREDENTIALS_FORM_ID = 'external-connector-credentials';
 export function ExternalConnectorCenter({ port }: { port: McpPort }) {
   const [providers, setProviders] = useState<readonly McpConnectorDefinition[]>([]);
   const [configured, setConfigured] = useState<readonly string[]>([]);
@@ -20,6 +21,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
+  const [credentials] = Form.useForm<Record<string, string>>();
   useEffect(() => {
     let live = true;
     void Promise.all([port.load(), port.listConnectors?.() ?? Promise.resolve([])])
@@ -39,14 +41,17 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
       live = false;
     };
   }, [port, managing, revision]);
-  const configure = async () => {
+  const configure = async (fields: Record<string, string> = {}) => {
     if (!selected || !port.configureManaged) {
       return;
     }
     setBusy(true);
     setError('');
     try {
-      await port.configureManaged(selected.id, {});
+      await port.configureManaged(selected.id, fields);
+      if (selected.setup.kind === 'credentials') {
+        credentials.resetFields();
+      }
       setSelected(undefined);
       setManaging(true);
     } catch (cause) {
@@ -84,25 +89,21 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
           const Icon = icons[provider.icon ?? ''] ?? Plug;
           const exists = provider.serverIds.some((id) => configured.includes(id));
           return (
-            <div className={styles.card} key={provider.id}>
+            <div className={`${styles.card} ${styles.connectorCard}`} key={provider.id}>
               <div className={styles.cardHeading}>
-                {provider.icon?.startsWith('data:image/') ? (
-                  <img src={provider.icon} width={32} height={32} alt="" />
-                ) : (
-                  <Icon size={32} aria-hidden />
-                )}
+                <ConnectorIcon icon={provider.icon} fallback={Icon} />
                 <h3>{provider.name}</h3>
                 <Tag>用户授权</Tag>
               </div>
               <p>{provider.description}</p>
               <Button
-                aria-label={`连接 ${provider.name}`}
+                aria-label={`${connectionLabel(provider, exists)} ${provider.name}`}
                 disabled={
                   provider.setup.kind === 'flow' ? !port.connectConnector : !port.configureManaged
                 }
                 onClick={() => {
                   setError('');
-                  if (exists && provider.setup.kind === 'oauth') {
+                  if (exists && provider.setup.kind !== 'flow') {
                     setManaging(true);
                   } else {
                     setSelected(provider);
@@ -130,23 +131,71 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
         />
       )}
       <AppModal
-        open={selected?.setup.kind === 'oauth'}
+        open={selected?.setup.kind === 'oauth' || selected?.setup.kind === 'credentials'}
         title={`连接 ${selected?.name ?? ''}`}
         onCancel={() => {
           if (!busy) {
+            if (selected?.setup.kind === 'credentials') {
+              credentials.resetFields();
+            }
             setSelected(undefined);
           }
         }}
-        onOk={() => void configure()}
         confirmLoading={busy}
         okText="保存并继续检测"
+        {...(selected?.setup.kind === 'credentials'
+          ? { okButtonProps: { htmlType: 'submit' as const, form: CREDENTIALS_FORM_ID } }
+          : { onOk: () => void configure() })}
         destroyOnHidden
       >
         {error && <Alert type="error" showIcon title={error} />}
         <p>{selected?.setup.introduction}</p>
+        {selected?.setup.kind === 'credentials' ? (
+          <Form
+            id={CREDENTIALS_FORM_ID}
+            form={credentials}
+            layout="vertical"
+            requiredMark={false}
+            onFinish={(fields) => void configure(fields)}
+          >
+            {selected.setup.fields.map((field) => (
+              <Form.Item
+                key={field.key}
+                name={field.key}
+                label={field.label}
+                extra={field.description}
+                rules={[{ required: true, whitespace: true, message: `请填写${field.label}` }]}
+              >
+                {field.secret ? (
+                  <Input.Password
+                    placeholder={field.placeholder}
+                    autoComplete="new-password"
+                    visibilityToggle={false}
+                  />
+                ) : (
+                  <Input placeholder={field.placeholder} autoComplete="off" />
+                )}
+              </Form.Item>
+            ))}
+          </Form>
+        ) : null}
       </AppModal>
     </section>
   );
+}
+
+function ConnectorIcon({
+  icon,
+  fallback: Fallback,
+}: {
+  icon: string | undefined;
+  fallback: typeof Plug;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (!icon?.startsWith('data:image/') || failed) {
+    return <Fallback size={32} aria-hidden />;
+  }
+  return <img src={icon} width={32} height={32} alt="" onError={() => setFailed(true)} />;
 }
 
 function connectionLabel(provider: McpConnectorDefinition, exists: boolean): string {

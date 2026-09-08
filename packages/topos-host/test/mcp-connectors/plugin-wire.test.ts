@@ -26,7 +26,7 @@ async function seed(home: string, declared = true) {
     join(root, 'index.mjs'),
     `export function activate(registry){
     registry.addMcpConnector({
-      definition:{id:'probe',name:'扩展测试',description:'动态工具',serverIds:['managed-probe'],setup:{kind:'flow',introduction:'测试'}},
+      definition:{id:'probe',name:'扩展测试',description:'动态工具',serverIds:['managed-probe'],setup:{kind:'flow',introduction:'测试',steps:[]}},
       commands:['topos-managed:probe'],
       createSetup(root,save){
         let state;const abort=new AbortController();

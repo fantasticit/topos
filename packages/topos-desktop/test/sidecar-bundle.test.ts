@@ -683,6 +683,8 @@ describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
     expect(names).toEqual(
       expect.arrayContaining([
         '@topos/connector-feishu',
+        '@topos/connector-github',
+        '@topos/connector-netease-mail',
         '@topos/connector-notion',
         '@topos/connector-tencent-meeting',
       ]),

@@ -28,6 +28,46 @@ S1 在宽屏双列/多列、窄窗口单列，卡片不截断操作；S2/S3 复�
 
 真实账号授权、读写和 Windows 安装包端到端验收需要单独记录，自动化模拟不能代替。
 
+## v4：品牌资产、网易邮箱与 GitHub（2026-09-08，界面实现前）
+
+用户提供的三张图片按实际内容分别用于腾讯会议、网易邮箱与 Notion。目录卡片使用提供方声明的内嵌品牌图，不从外部图像服务器加载；图像保持方形比例并以 `object-fit: cover` 适配现有 42px 标识位。GitHub 使用本地矢量标识。页面信息架构、卡片层级和亮暗主题保持 v3，不进行视觉重设计。
+
+![v4 UX 初稿](assets/ux-v4.png)
+
+S9 为五个随包连接器的目录：飞书、Notion、腾讯会议、网易邮箱、GitHub；窄窗口改单列，长文案不挤压操作。S10 为网易邮箱通用凭据表单，包含邮箱地址和客户端授权码，支持 `163.com`、`126.com`、`yeah.net`，提交前说明需开启 IMAP/SMTP，秘密字段离开输入态后不得回显。S11 为 GitHub 细粒度访问令牌表单，明确仓库范围与操作权限由令牌决定。两个表单都提供取消、字段校验、提交中禁用、连接失败原位提示，以及保存后进入现有“测试并启用”流程。
+
+网易邮箱使用 TLS 的 IMAP/SMTP 官方客户端协议：按邮箱后缀选择 `imap.*:993` 与 `smtp.*:465`，客户端授权码作为密码；提供邮箱文件夹列举、邮件搜索、邮件读取和发送，默认写操作仍需审批，不提供删除或移动邮件。此轮不支持网易企业邮箱的自定义域名。GitHub 使用官方远程 MCP 地址 `https://api.githubcopilot.com/mcp/`，通过 Bearer 令牌接入；不在桌面客户端内嵌 OAuth 应用秘密，也不宣称令牌范围之外的能力。
+
+v4 初稿源文件为 [ux-v4.html](assets/ux-v4.html)，状态为初稿，未声称用户确认。验收覆盖三张提供图片的正确映射、五个提供方可见、亮暗主题、430px 窗口、键盘焦点、秘密字段不回显、无效邮箱后缀、错误授权码、GitHub 401/403 及连接取消。
+
+### v4 实际界面对照
+
+[亮色](assets/implementation-v4-light.png)、[暗色](assets/implementation-v4-dark.png)与
+[窄窗口](assets/implementation-v4-narrow.png)来自真实通用连接器页面和五个提供方声明。
+[网易邮箱凭据表单](assets/implementation-v4-mail-form.png)与
+[GitHub 凭据表单](assets/implementation-v4-github-form.png)使用真实通用凭据组件及提供方元数据；
+表单没有提交真实账号凭据，因此不代表远端授权成功。
+
+## v5：补齐 Canva 目录与授权体验（2026-09-08，界面实现前）
+
+Canva 已有独立连接器包和官方 MCP 地址，但提供方声明为不公开列出，导致宿主在目录接口过滤它；用户无法从连接器页进入已有配置流程。本轮保持通用目录和 OAuth 弹窗不变，只补齐提供方元数据与品牌标识，不在 app 中增加 Canva 标识分支。
+
+![v5 Canva UX 初稿](assets/ux-v5.png)
+
+S9 从五个随包连接器补为六个，Canva 与同类受管连接器保持相同卡片层级和“配置连接”入口。S12 复用现有 OAuth 配置弹窗：先保存默认停用的连接，再由管理页“测试并启用”触发浏览器授权；授权取消、失败或工具检测失败均不得启用。Canva 按个人账号授权，可用工具受账号方案、内容权限及服务端开放范围约束。
+
+初稿源文件为 [ux-v5.html](assets/ux-v5.html)，状态为初稿，未声称用户确认。验收覆盖 Canva 目录可见、品牌标识内嵌与失败降级、键盘进入配置、取消不保存、保存空字段配置、既有配置进入管理，以及亮色、暗色和 430px 窗口。
+
+### v5 实际界面对照
+
+[亮色](assets/implementation-v5-light.png)、[暗色](assets/implementation-v5-dark.png)与
+[窄窗口](assets/implementation-v5-narrow.png)来自真实宿主目录和 Canva 提供方声明；
+[Canva OAuth 配置](assets/implementation-v5-canva-oauth.png)来自真实通用弹窗。
+自动化未提交真实 Canva 账号授权，因此不代表服务端已允许当前客户端完成 OAuth。
+
+协议与授权边界以 [Canva MCP 官方文档](https://www.canva.dev/docs/mcp/) 为准：远程地址为
+`https://mcp.canva.com/mcp`，每位用户单独授权，DCR 仅作为向后兼容方式保留。
+
 ## v2：独立评审后的写入重试裁决（2026-09-07）
 
 官方 v1.0.16 的 RequestProxy 对写请求亦会重试。真实 HTTP 超时负向用例确认 POST/PUT/DELETE 各发送 4 次。为使会议创建不因响应丢失而重复，本版本采用固定官方源码的最小补丁构建：仅将非 GET 的 MaxAttempts 设为 0；不改认证、API、账号与权限协议。组件版本为 `1.0.16-topos.1`，明确是象外补丁构建，不称官方原版制品。

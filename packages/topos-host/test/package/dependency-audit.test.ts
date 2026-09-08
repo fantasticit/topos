@@ -105,6 +105,8 @@ const DESKTOP_BLACKLIST = [
 const RUNTIME_ALLOWLIST = [
   '@larksuiteoapi/node-sdk',
   '@topos/connector-feishu',
+  '@topos/connector-github',
+  '@topos/connector-netease-mail',
   '@topos/connector-notion',
   '@topos/connector-canva',
   '@topos/connector-tencent-meeting',

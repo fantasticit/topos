@@ -32,4 +32,22 @@ export const connectorDefinitions: readonly McpConnectorDefinition[] = [
       steps: [{ id: 'authorizing', title: '账号授权', message: '等待授权' }],
     },
   },
+  {
+    id: 'github',
+    name: 'GitHub',
+    description: '代码协作工具',
+    serverIds: ['managed-github'],
+    setup: {
+      kind: 'credentials',
+      introduction: '使用细粒度访问令牌连接。',
+      fields: [{ key: 'token', label: '细粒度访问令牌', secret: true }],
+    },
+  },
+  {
+    id: 'canva',
+    name: 'Canva',
+    description: '设计工具',
+    serverIds: ['managed-canva'],
+    setup: { kind: 'oauth', introduction: '保存后通过浏览器完成个人账号授权' },
+  },
 ];

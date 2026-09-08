@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>连接器 UX 初稿 v4</title>
+  <style>
+    :root {
+      --bg: #f2f2f2;
+      --card: #fff;
+      --fg: #1f1f1f;
+      --muted: #666;
+      --border: #e5e5e5;
+      --soft: #f7f7f7;
+      --accent: #1f1f1f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 44px;
+      color: var(--fg);
+      background: var(--bg);
+      font: 16px/1.6 system-ui, sans-serif;
+    }
+    main { max-width: 1180px; margin: 0 auto; }
+    h1 { margin: 0; font-size: 28px; }
+    h2 { margin: 0; font-size: 18px; }
+    p { color: var(--muted); }
+    .meta { margin-bottom: 8px; color: var(--muted); font-size: 13px; }
+    .heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; }
+    .manage, button {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 15px;
+      color: var(--fg);
+      background: var(--card);
+      font: inherit;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 28px;
+    }
+    .card, .panel {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--card);
+    }
+    .card { display: grid; min-height: 218px; padding: 22px; }
+    .identity { display: flex; align-items: center; gap: 13px; }
+    .identity img, .github {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      object-fit: cover;
+    }
+    .github { display: grid; place-items: center; color: #fff; background: #181717; }
+    .card p { margin: 16px 0 20px; }
+    .card button { align-self: end; justify-self: start; }
+    .flows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 24px; }
+    .panel { padding: 24px; }
+    .fields { display: grid; gap: 15px; margin: 22px 0; }
+    label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+    input, select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--fg);
+      background: var(--soft);
+      font: inherit;
+    }
+    .actions { display: flex; justify-content: end; gap: 10px; }
+    .primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+    .hint { margin: 10px 0 0; font-size: 13px; }
+    @media (max-width: 760px) {
+      body { padding: 20px; }
+      .heading { align-items: start; flex-direction: column; }
+      .cards, .flows { grid-template-columns: 1fr; }
+    }
+  </style>
+  <body>
+    <main>
+      <div class="meta">设计 · S9–S11 · v4 · 2026-09-08 · 初稿</div>
+      <div class="heading">
+        <div><h1>连接器</h1><p>连接外部应用，在不同对话中读取资料、创建内容和执行操作。</p></div>
+        <button class="manage">管理连接与自定义接入</button>
+      </div>
+      <section class="cards">
+        <article class="card"><div class="identity"><h2>飞书连接器</h2></div><p>调用飞书文档、多维表格及其他已授权业务工具。</p><button>连接</button></article>
+        <article class="card"><div class="identity"><img src="notion-icon.png" alt="" /><h2>Notion</h2></div><p>搜索与读取工作区资料，创建和更新页面及数据库内容。</p><button>配置连接</button></article>
+        <article class="card"><div class="identity"><img src="tencent-meeting-icon.png" alt="" /><h2>腾讯会议</h2></div><p>创建、查询和管理会议，查询及管理会议受邀成员。</p><button>连接</button></article>
+        <article class="card"><div class="identity"><img src="netease-mail-icon.png" alt="" /><h2>网易邮箱</h2></div><p>搜索和阅读邮件，通过已授权邮箱发送邮件。</p><button>配置连接</button></article>
+        <article class="card"><div class="identity"><span class="github" aria-hidden="true">GH</span><h2>GitHub</h2></div><p>查询仓库、议题与拉取请求，并执行已授权的代码协作操作。</p><button>配置连接</button></article>
+      </section>
+      <section class="flows">
+        <article class="panel">
+          <h2>S10 · 连接网易邮箱</h2>
+          <p>使用邮箱地址和客户端授权码建立加密连接。授权码仅用于连接，不在界面回显。</p>
+          <div class="fields">
+            <label>邮箱地址<input value="name@163.com" readonly /></label>
+            <label>客户端授权码<input value="••••••••••••••••" readonly /></label>
+          </div>
+          <p class="hint">支持 163.com、126.com 和 yeah.net 邮箱；请先在网易邮箱中开启 IMAP/SMTP。</p>
+          <div class="actions"><button>取消</button><button class="primary">保存并继续检测</button></div>
+        </article>
+        <article class="panel">
+          <h2>S11 · 连接 GitHub</h2>
+          <p>通过 GitHub 细粒度访问令牌连接官方 MCP 服务。最终权限由令牌的仓库范围和权限决定。</p>
+          <div class="fields">
+            <label>细粒度访问令牌<input value="github_pat_••••••••••••" readonly /></label>
+          </div>
+          <p class="hint">建议只授权当前工作所需的仓库和操作；令牌保存后不在界面回显。</p>
+          <div class="actions"><button>取消</button><button class="primary">保存并继续检测</button></div>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>
