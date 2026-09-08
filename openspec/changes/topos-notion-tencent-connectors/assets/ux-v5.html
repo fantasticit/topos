@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>连接器 UX 初稿 v5</title>
+  <style>
+    :root {
+      --bg: #f2f2f2;
+      --card: #fff;
+      --fg: #1f1f1f;
+      --muted: #666;
+      --border: #e5e5e5;
+      --accent: #1f1f1f;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 44px; color: var(--fg); background: var(--bg); font: 16px/1.6 system-ui, sans-serif; }
+    main { max-width: 1180px; margin: 0 auto; }
+    h1 { margin: 0; font-size: 28px; }
+    h2 { margin: 0; font-size: 18px; }
+    p { color: var(--muted); }
+    .meta { margin-bottom: 8px; color: var(--muted); font-size: 13px; }
+    .heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; }
+    button { border: 1px solid var(--border); border-radius: 8px; padding: 8px 15px; color: var(--fg); background: var(--card); font: inherit; }
+    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 28px; }
+    .card, .panel { border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+    .card { display: grid; min-height: 218px; padding: 22px; }
+    .identity { display: flex; align-items: center; gap: 13px; }
+    .identity img, .mark { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; }
+    .mark { display: grid; place-items: center; color: #fff; background: #181717; }
+    .canva { background: linear-gradient(135deg, #00c4cc, #7d2ae8); font: italic 700 25px/1 Georgia, serif; }
+    .card p { margin: 16px 0 20px; }
+    .card button { align-self: end; justify-self: start; }
+    .panel { max-width: 580px; margin-top: 24px; padding: 24px; }
+    .steps { margin: 20px 0; padding-left: 22px; color: var(--muted); }
+    .steps li + li { margin-top: 8px; }
+    .actions { display: flex; justify-content: end; gap: 10px; }
+    .primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+    .hint { font-size: 13px; }
+    @media (max-width: 760px) {
+      body { padding: 20px; }
+      .heading { align-items: start; flex-direction: column; }
+      .cards { grid-template-columns: 1fr; }
+    }
+  </style>
+  <body>
+    <main>
+      <div class="meta">设计 · S9、S12 · v5 · 2026-09-08 · 初稿</div>
+      <div class="heading">
+        <div><h1>连接器</h1><p>连接外部应用，在不同对话中读取资料、创建内容和执行操作。</p></div>
+        <button>管理连接与自定义接入</button>
+      </div>
+      <section class="cards">
+        <article class="card"><div class="identity"><h2>飞书连接器</h2></div><p>调用飞书文档、多维表格及其他已授权业务工具。</p><button>连接</button></article>
+        <article class="card"><div class="identity"><img src="notion-icon.png" alt="" /><h2>Notion</h2></div><p>搜索与读取工作区资料，创建和更新页面及数据库内容。</p><button>配置连接</button></article>
+        <article class="card"><div class="identity"><img src="tencent-meeting-icon.png" alt="" /><h2>腾讯会议</h2></div><p>创建、查询和管理会议，查询及管理会议受邀成员。</p><button>连接</button></article>
+        <article class="card"><div class="identity"><img src="netease-mail-icon.png" alt="" /><h2>网易邮箱</h2></div><p>搜索和阅读邮件，通过已授权邮箱发送邮件。</p><button>配置连接</button></article>
+        <article class="card"><div class="identity"><span class="mark" aria-hidden="true">GH</span><h2>GitHub</h2></div><p>查询仓库、议题与拉取请求，并执行已授权的代码协作操作。</p><button>配置连接</button></article>
+        <article class="card"><div class="identity"><span class="mark canva" aria-hidden="true">C</span><h2>Canva</h2></div><p>创建和编辑设计，搜索素材与品牌内容，并导出已授权作品。</p><button>配置连接</button></article>
+      </section>
+      <section class="panel">
+        <h2>S12 · 连接 Canva</h2>
+        <p>保存连接后，在检测过程中通过浏览器登录个人 Canva 账号并确认授权。</p>
+        <ol class="steps">
+          <li>保存一条默认停用的 Canva 连接。</li>
+          <li>在连接管理中选择“测试并启用”。</li>
+          <li>浏览器授权成功且工具检测通过后，连接才会启用。</li>
+        </ol>
+        <p class="hint">Canva 按个人账号授权；可用操作受账号方案、内容权限与 Canva 当前开放范围约束。</p>
+        <div class="actions"><button>取消</button><button class="primary">保存并继续检测</button></div>
+      </section>
+    </main>
+  </body>
+</html>
