@@ -387,7 +387,23 @@ export const APP_MODULE_FULL_COVERAGE = [
   'packages/topos-app/src/shared/ui/presentation.module.css',
   'packages/topos-app/src/shared/ui/session-replay.module.css',
 ];
+const SKILL_CATALOG_TESTS = [
+  'test/features/skill-catalog/ui/skill-catalog.test.tsx',
+  'test/integration/wire-host-actions.test.tsx',
+];
 export const APP_MODULE_TARGETS = [
+  [
+    'packages/topos-app/src/app/composition/compose-task.ts',
+    ['test/integration/wire-host-actions.test.tsx', 'test/app/composition/wiki-actions.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/features/skill-catalog/data/skill-avatar-source.ts',
+    SKILL_CATALOG_TESTS,
+  ],
+  ['packages/topos-app/src/features/skill-catalog/model/skill-avatar.ts', SKILL_CATALOG_TESTS],
+  ['packages/topos-app/src/features/skill-catalog/ui/SkillAvatar.tsx', SKILL_CATALOG_TESTS],
+  ['packages/topos-app/src/features/skill-catalog/ui/SkillCards.tsx', SKILL_CATALOG_TESTS],
+  ['packages/topos-app/src/features/skill-catalog/ui/skill-cards.module.css', SKILL_CATALOG_TESTS],
   [
     'packages/topos-app/src/features/connectors/ui/LocalAssistant.tsx',
     ['test/integration/assistant-center.test.tsx'],

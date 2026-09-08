@@ -76,6 +76,7 @@ export {
   BUILTIN_ASSETS_DIR,
   BUILTIN_SKILLS_DIR,
   createBuiltinSkills,
+  createPresetSkills,
   createUserSkills,
 } from './assets.js';
 

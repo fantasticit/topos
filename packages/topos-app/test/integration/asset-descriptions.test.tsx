@@ -205,9 +205,7 @@ describe('资产清单的展示', () => {
       />,
     );
     await user.click(screen.getByRole('tab', { name: '技能' }));
-    await user.click(
-      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
-    );
+    await user.click(document.querySelector('[data-skill-detail="research"]')!);
 
     await waitFor(() => {
       expect(document.querySelector('[data-asset-editor]')).not.toBeNull();

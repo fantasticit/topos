@@ -1,9 +1,12 @@
 import { describeAsset } from '@topos/core';
+import type { SkillAvatarRef } from './skill-display.js';
 
 /** 清单里的一条：名字、适用时机，以及可删除来源。 */
 export interface ListedAsset {
   readonly name: string;
   readonly description?: string;
+  readonly displayName?: string;
+  readonly avatar?: SkillAvatarRef;
   readonly origin?: 'user' | 'workspace';
   readonly removable?: true;
 }

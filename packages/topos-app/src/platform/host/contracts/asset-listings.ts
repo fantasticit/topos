@@ -4,18 +4,26 @@
  * **描述可能没有**——工作区里躺着用户手写的、没有 frontmatter 的技能，抠不出描述
  * 不等于它不存在。缺了描述照常显示这一条，只是少一行字。
  */
+export interface SkillAvatarRef {
+  readonly workspaceId: string;
+  readonly name: string;
+  readonly path: string;
+  readonly revision: string;
+}
+
 export interface ListedAsset {
   readonly name: string;
   readonly description?: string | undefined;
   readonly origin?: 'user' | 'workspace' | undefined;
   readonly removable?: true | undefined;
+  readonly avatar?: SkillAvatarRef | undefined;
   /**
    * 给人看的称呼（内置专家那批是**人名**，如「寇豆码」）与职业。
    *
    * **两栏都是后台报上来的**（`expert.list` 走 `expertDisplayOf`），界面不自己造：
    * 它们写在专家卡自己的 JSON 里，而这一侧连那份文件都读不到。
    *
-   * **技能没有这两栏**——它的正文里根本没有这两个字段，缺席是常态而不是异常。
+   * 技能的展示名来自随附元数据；缺席时仍以标识显示。
    */
   readonly displayName?: string | undefined;
   readonly profession?: string | undefined;

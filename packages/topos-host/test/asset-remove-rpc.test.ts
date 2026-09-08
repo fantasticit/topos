@@ -62,9 +62,9 @@ it('skill.list 只把用户和工作区技能标记为可删除', async () => {
     })) as { result?: readonly Record<string, unknown>[] };
 
     const mapping = listed.result?.find((item) => item.name === 'mapping');
-    const research = listed.result?.find((item) => item.name === 'research');
+    const research = listed.result?.find((item) => item.name === 'gmail');
     expect(mapping).toMatchObject({ name: 'mapping', origin: 'user', removable: true });
-    expect(research).toMatchObject({ name: 'research' });
+    expect(research).toMatchObject({ name: 'gmail' });
     expect(research).not.toHaveProperty('removable', true);
   });
 });

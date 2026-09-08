@@ -198,14 +198,9 @@ describe('几组能力接到了宿主上', () => {
     });
     render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
     await user.click(screen.getByRole('tab', { name: '技能' }));
-    await waitUntil(
-      () =>
-        document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]') !== null,
-    );
+    await waitUntil(() => document.querySelector('[data-skill-detail="research"]') !== null);
 
-    await user.click(
-      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
-    );
+    await user.click(document.querySelector('[data-skill-detail="research"]')!);
     await waitUntil(() => host.calls.some((one) => one.method === 'skill.read'));
 
     expect(host.calls.find((one) => one.method === 'skill.read')?.params?.name).toBe('research');
@@ -311,14 +306,9 @@ describe('几组能力接到了宿主上', () => {
     });
     render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
     await user.click(screen.getByRole('tab', { name: '技能' }));
-    await waitUntil(
-      () =>
-        document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]') !== null,
-    );
+    await waitUntil(() => document.querySelector('[data-skill-detail="research"]') !== null);
 
-    await user.click(
-      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
-    );
+    await user.click(document.querySelector('[data-skill-detail="research"]')!);
     await waitUntil(() => document.querySelector('[data-asset-mode="source"]') !== null);
     await user.click(document.querySelector('[data-asset-mode="source"]')!);
     await waitUntil(
@@ -332,4 +322,38 @@ describe('几组能力接到了宿主上', () => {
 
     expect(host.calls.find((one) => one.method === 'skill.write')?.params?.body).toBe('原正文改了');
   });
+});
+
+it('技能头像通过宿主加载，使用按钮进入新草稿并附上技能但不发送', async () => {
+  const user = userEvent.setup();
+  const avatar = { workspaceId: 'main', name: 'apple-notes', path: '_icon.png', revision: 'v1' };
+  const host = stub(createFakeHost(), {
+    'skill.list': [{ name: avatar.name, displayName: '备忘录', avatar }],
+    'skill.avatar': { mediaType: 'image/png', bytes: 'aWNvbg==' },
+    'session.create': { sessionId: 'new-skill-task', workspaceId: 'main', phase: 'idle' },
+    'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
+  });
+  render(
+    <App
+      bridge={host}
+      initial={{ ...initialState(), route: 'expert-skills', currentSessionId: 's1' }}
+    />,
+  );
+  await user.click(screen.getByRole('tab', { name: '技能' }));
+  await waitUntil(() => document.querySelector('[data-skill-avatar="image"] img') !== null);
+  expect(host.calls.find((one) => one.method === 'skill.avatar')?.params).toEqual({
+    workspaceId: avatar.workspaceId,
+    name: avatar.name,
+    path: avatar.path,
+  });
+  await user.click(document.querySelector('[data-use-skill="apple-notes"]')!);
+  await waitUntil(
+    () =>
+      document.querySelector('[data-mention-kind="skill"][data-mention-id="apple-notes"]') !== null,
+  );
+  expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('launchpad');
+  expect(document.querySelector('[data-main]')?.getAttribute('data-session-id')).toBe(
+    'new-skill-task',
+  );
+  expect(host.calls.filter((one) => one.method === 'session.submit')).toEqual([]);
 });

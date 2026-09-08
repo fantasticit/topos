@@ -53,6 +53,7 @@ describe('产线代码的 import 面', () => {
       '@topos/core/tool-guard',
       'node:child_process',
       'node:fs/promises',
+      'node:module',
       'node:os',
       'node:path',
       'node:url',

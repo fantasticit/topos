@@ -96,8 +96,8 @@ describe('技能装到了模型面前', () => {
     const system = systemTextOf(requests);
 
     expect((requests[0]?.tools ?? []).map((tool) => tool.name)).toContain(SKILL_TOOL_NAME);
-    expect(system).toContain('reviewing');
-    expect(system).not.toContain('模糊问题');
+    expect(system).toContain('humanizer');
+    expect(system).not.toContain('Remove signs of AI-generated writing from text.');
   });
 
   /**
@@ -109,8 +109,10 @@ describe('技能装到了模型面前', () => {
   it('模型不给 name 调一次 Skill，下一次请求的历史里就带着整份清单', async () => {
     const requests = await requestsSeenByModel();
 
-    expect(systemTextOf(requests)).not.toContain('模糊问题');
-    expect(JSON.stringify(requests[1]?.messages ?? [])).toContain('模糊问题');
+    expect(systemTextOf(requests)).not.toContain('Remove signs of AI-generated writing from text.');
+    expect(JSON.stringify(requests[1]?.messages ?? [])).toContain(
+      'Remove signs of AI-generated writing from text.',
+    );
   });
 
   /**
@@ -120,7 +122,9 @@ describe('技能装到了模型面前', () => {
    * 一条防"灌多了"。合成一条时任何一侧变红都指向同一个用例名，查起来更慢。
    */
   it('技能正文一个字都不进提示词', async () => {
-    // `research/SKILL.md` 正文里的句子。
-    expect(systemTextOf(await requestsSeenByModel())).not.toContain('二手来源之间互相印证');
+    // `humanizer/SKILL.md` 正文里的句子。
+    expect(systemTextOf(await requestsSeenByModel())).not.toContain(
+      'This guide is based on Wikipedia',
+    );
   });
 });

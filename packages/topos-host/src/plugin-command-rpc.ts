@@ -46,7 +46,7 @@ import {
   type PluginCommandResolution,
   type PluginCommandSource,
 } from '@topos/core/plugin-commands';
-import { createBuiltinSkills, createUserSkills } from '@topos/plugin-skill';
+import { createPresetSkills, createUserSkills } from '@topos/plugin-skill';
 // 知识库那一条 `/wiki`。**它不走 `addSlashCommand`**——那是三方 `.mjs` 插件的注册面，
 // 而本包是仓内的编译期能力块，由本组合根直接装配（理由写在 `plugin-wiki/src/commands.ts`）。
 import { wikiCommandSource } from '@topos/plugin-wiki';
@@ -73,7 +73,7 @@ export const DESKTOP_BUILTIN_COMMANDS: readonly string[] = Object.freeze([]);
 async function processSkillNames(host: ToposHost): Promise<readonly string[]> {
   const [user, builtin] = await Promise.all([
     createUserSkills(host.process.home).list(),
-    createBuiltinSkills().list(),
+    createPresetSkills().list(),
   ]);
   return [...new Set([...user, ...builtin])];
 }

@@ -125,7 +125,7 @@ describe('用户级技能', () => {
     try {
       const ws = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
       try {
-        expect(await workspaceSkillSource(ws).list()).toContain('reviewing');
+        expect(await workspaceSkillSource(ws).list()).toContain('gmail');
       } finally {
         ws.dispose();
       }

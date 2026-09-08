@@ -111,9 +111,7 @@ describe('连接器页上的资产编辑', () => {
     );
 
     await user.click(screen.getByRole('tab', { name: '技能' }));
-    await user.click(
-      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
-    );
+    await user.click(document.querySelector('[data-skill-detail="research"]')!);
 
     expect(read.mock.calls).toEqual([['skill', 'research']]);
   });
@@ -125,10 +123,9 @@ describe('连接器页上的资产编辑', () => {
       <ConnectorsPane skills={[{ name: 'research' }]} onReadAsset={read} onWriteAsset={vi.fn()} />,
     );
 
-    const card = document.querySelector(
-      '[data-connector-kind="skill"][data-asset-id="research"]',
-    ) as HTMLElement;
-    expect([card.getAttribute('role'), card.tabIndex]).toEqual(['button', 0]);
+    const card = document.querySelector('[data-skill-detail="research"]') as HTMLElement;
+    expect(card instanceof HTMLButtonElement).toBe(true);
+    expect(card.tabIndex).toBe(0);
 
     card.focus();
     await user.keyboard('{Enter}');
@@ -146,9 +143,7 @@ describe('连接器页上的资产编辑', () => {
     );
 
     await user.click(screen.getByRole('tab', { name: '技能' }));
-    await user.click(
-      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
-    );
+    await user.click(document.querySelector('[data-skill-detail="research"]')!);
 
     expect(document.querySelector('[data-asset-preview="markdown"]')).not.toBeNull();
     expect(document.querySelector('[data-asset-preview="markdown"] [data-md]')).not.toBeNull();
@@ -180,9 +175,7 @@ describe('连接器页上的资产编辑', () => {
     );
 
     await user.click(screen.getByRole('tab', { name: '技能' }));
-    await user.click(
-      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
-    );
+    await user.click(document.querySelector('[data-skill-detail="research"]')!);
 
     expect(
       document
@@ -203,9 +196,7 @@ describe('连接器页上的资产编辑', () => {
     );
 
     await user.click(screen.getByRole('tab', { name: '技能' }));
-    await user.click(
-      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
-    );
+    await user.click(document.querySelector('[data-skill-detail="research"]')!);
     await user.click(document.querySelector('[data-asset-mode="source"]')!);
     await waitFor(() => {
       expect(document.querySelector('[data-asset-body]')?.getAttribute('contenteditable')).toBe(
@@ -234,9 +225,7 @@ describe('连接器页上的资产编辑', () => {
     );
 
     await user.click(screen.getByRole('tab', { name: '技能' }));
-    await user.click(
-      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
-    );
+    await user.click(document.querySelector('[data-skill-detail="research"]')!);
 
     expect(document.querySelector('[data-asset-editor]')).toBeNull();
   });

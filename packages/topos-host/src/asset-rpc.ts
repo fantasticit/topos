@@ -34,10 +34,12 @@ import {
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString } from './json-rpc.js';
+import { readSkillAvatar, skillDisplayOf } from './skill-display.js';
 
 /** 在册的方法名。`control.ts` 用它注册，用例用它保证注册表与实现对得上。 */
 export const ASSET_METHODS = [
   'skill.list',
+  'skill.avatar',
   'skill.read',
   'skill.write',
   'skill.remove',
@@ -75,9 +77,19 @@ export async function handleAsset(
    */
   if (action === 'list') {
     if (kind === 'skill') {
-      return describedList(workspaceSkillSource(workspace), async (name) => {
+      const source = workspaceSkillSource(workspace);
+      return describedList(source, async (name) => {
         const origin = await removableSkillOriginOf(host, workspace, name);
-        return origin === undefined ? {} : { origin, removable: true as const };
+        const display = await skillDisplayOf(
+          source,
+          name,
+          workspace.scope.workspaceId,
+          host.process.pathResolver,
+        );
+        return {
+          ...display,
+          ...(origin === undefined ? {} : { origin, removable: true as const }),
+        };
       });
     }
     if (kind === 'workflow') {
@@ -103,6 +115,14 @@ export async function handleAsset(
     return listExpertsForUi(workspace.experts);
   }
   const name = requiredString(params, 'name');
+  if (action === 'avatar' && kind === 'skill') {
+    return readSkillAvatar(
+      workspaceSkillSource(workspace),
+      name,
+      requiredString(params, 'path'),
+      host.process.pathResolver,
+    );
+  }
   if (action === 'remove') {
     if (kind !== 'skill') {
       throw new HostError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });

@@ -62,7 +62,7 @@ function namesOf(listed: unknown): string[] {
  *
  * 断言要同时挡住两种漏法：带前缀漏出来（`document-skills/docx`）与**脱了前缀**
  * 漏出来（`docx`）。只查前缀的话，一个「把命名空间剥掉再列」的实现照样能过，
- * 而那正是撞名静默覆盖的入口——本仓自己也有一份叫 `research` 的技能。
+ * 避免专家技能与通用技能发生撞名覆盖。
  */
 const OWN_SKILL_BARE = ['docx', 'pptx', 'impeccable', 'frontend-dev', 'browser-use'];
 
@@ -73,7 +73,7 @@ describe('专家自带的技能不进技能页那条清单', () => {
       const names = namesOf(await rpc(host, 'skill.list'));
 
       // 这条清单本身不是空的，否则下面两条断言在一个空表上恒真。
-      expect(names).toContain('research');
+      expect(names).toContain('humanizer');
       expect(names.filter((one) => one.includes('/'))).toEqual([]);
       for (const bare of OWN_SKILL_BARE) {
         expect(names).not.toContain(bare);

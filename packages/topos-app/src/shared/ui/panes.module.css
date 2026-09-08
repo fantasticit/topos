@@ -109,27 +109,12 @@
   padding: var(--card-padding);
 }
 
-.card[data-connector-kind='skill'] :global(.ant-card-body),
 .card[data-connector-kind='expert'] :global(.ant-card-body) {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
   grid-auto-rows: min-content;
   column-gap: var(--card-section-gap);
   padding: var(--card-padding);
-}
-
-/*
- * 技能卡片维持一排等高，并给两行说明留出稳定的阅读空间。
- * 高度设上下界而不是随最长内容无限增长；说明仍由 `.assetSummary` 收束为两行。
- */
-.card[data-connector-kind='skill'] {
-  min-height: 168px;
-  max-height: 188px;
-}
-
-.card[data-connector-kind='skill'] :global(.ant-card-body) {
-  height: 100%;
-  padding-block: 22px;
 }
 
 .card[data-connector-kind='team'] :global(.ant-card-body) {
@@ -162,19 +147,6 @@
   grid-row: 1 / span 3;
   margin-bottom: 0;
   border-radius: 12px;
-  background: hsl(var(--tone) / 0.14);
-  color: hsl(var(--tone));
-}
-
-.skillIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  grid-row: 1 / span 3;
-  margin: 0 6px;
-  border-radius: 8px;
   background: hsl(var(--tone) / 0.14);
   color: hsl(var(--tone));
 }
@@ -320,10 +292,5 @@
   .grid,
   .expertGrid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .card[data-connector-kind='skill'] {
-    min-height: 148px;
-    max-height: none;
   }
 }
