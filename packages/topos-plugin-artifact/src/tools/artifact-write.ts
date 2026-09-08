@@ -307,7 +307,7 @@ export async function landArtifactFile(
    * 另一个文件上去了。整份写完的那一刻（覆盖写、`path`、收尾）才有资格谈格式。
    */
   const completed = appended
-    ? ({ kind: 'target', target, naming: namingOf(target.name) } as const)
+    ? ({ kind: 'target', target, naming: namingOf(target.name, content) } as const)
     : completeTarget(context, dir, target, content);
   if (completed.kind === 'rejected') {
     return { kind: 'rejected', result: completed.result };
@@ -666,6 +666,12 @@ export async function landOrReadArtifactFile(
    */
   return {
     kind: 'landed',
-    file: { ...target, content, written: 0, appended: false, naming: namingOf(target.name) },
+    file: {
+      ...target,
+      content,
+      written: 0,
+      appended: false,
+      naming: namingOf(target.name, content),
+    },
   };
 }

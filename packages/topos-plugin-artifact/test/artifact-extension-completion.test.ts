@@ -202,6 +202,8 @@ describe('格式答不出来时，不静默', () => {
     expect(result.ok).toBe(true);
     expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/随手记`)).toBe('这是一段正文。');
     expect(result.output).toContain('扩展名');
+    // 这一条才是真的"预览不了"：名字与内容都答不出格式。
+    expect(result.output).toContain('预览不了');
   });
 
   /** 名字带了扩展名的正常交付**不该**被这句提醒打扰——噪音会让它失去意义。 */
@@ -240,6 +242,13 @@ describe('格式答不出来时，不静默', () => {
     const [entry] = await harness.library.search();
     expect(entry?.artifact.name).toBe('方案 v2.1');
     expect(entry?.artifact.mediaType).toBe('image/png');
+    /*
+     * **提醒本身也不许说假话。** 这一格里格式是判出来了的（来源后缀与魔数两条都命中），
+     * 只是名字没接住它——回执得说出判定结果，且**不能**说"预览不了"：同一句回执前半段
+     * 刚报过 image，自相矛盾的提醒会被当成噪音。
+     */
+    expect(result.output).toContain('image/png');
+    expect(result.output).not.toContain('预览不了');
   });
 });
 

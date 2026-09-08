@@ -7,7 +7,8 @@
  * **单独一个文件，而不是堆在 `artifact-write.ts` 里**：那份文件已经在守四件事（名字的
  * 两道闸、分段账本、三条来源互斥、读写分开报错），再往里加一族就不是"落点这一半"了。
  */
-import { completeArtifactName, hasPlausibleExtension } from '../artifact/naming.js';
+import { DEFAULT_MEDIA_TYPE } from '../artifact/media.js';
+import { completeArtifactName, hasPlausibleExtension, inferMediaType } from '../artifact/naming.js';
 
 import type { ToolContext, ToolResult } from '@topos/core';
 import { guardWritePath } from '@topos/core/tool-guard';
@@ -44,6 +45,15 @@ export type TargetOutcome =
 export interface ArtifactNaming {
   readonly added?: string;
   readonly missing: boolean;
+  /**
+   * 名字看不出格式、但**内容看得出**时，认出来的媒体类型。
+   *
+   * 这一格是为了让回执说真话。`missing` 的意思是「名字看不出格式」，**不是**「格式答
+   * 不出来」——`方案 v2.1` 加一张 PNG 两者都成立，而那份产物在界面上是预览得了的。
+   * 少了这一格，回执只能笼统地说一句「格式无法判定、预览不了」，而它同一句话里刚报过
+   * `image`：自相矛盾的提醒会被当成噪音，那正是这条提醒最不该有的下场。
+   */
+  readonly detected?: string;
 }
 
 /**
@@ -70,10 +80,13 @@ export function targetAt(context: ToolContext, dir: string, name: string): Targe
  * `completeArtifactName` 上。少了这一格，`方案 v2.1` 这类名字**既不补、也不出声**，
  * 那正是这次要治的病换了个名字形态又回来了。
  */
-export function namingOf(name: string, added?: string): ArtifactNaming {
+export function namingOf(name: string, content: Uint8Array, added?: string): ArtifactNaming {
+  const missing = !hasPlausibleExtension(name);
+  const detected = missing ? inferMediaType(name, content) : DEFAULT_MEDIA_TYPE;
   return {
     ...(added === undefined ? {} : { added }),
-    missing: !hasPlausibleExtension(name),
+    ...(detected === DEFAULT_MEDIA_TYPE ? {} : { detected }),
+    missing,
   };
 }
 
@@ -86,12 +99,12 @@ export type CompletedOutcome =
  * 指着 `out/插画.png` 的拒绝，而它给的是 `插画`：它改不动那个 `.png`，因为那不是它写的。
  */
 function rejectedAfterCompletion(result: ToolResult, name: string, added: string): ToolResult {
-  const reason = typeof result.output === 'string' ? result.output : '';
+  const reason = typeof result.output === 'string' ? result.output.trim() : '';
   return toolFailure(
     'invalid-input',
-    `你给的名字没带扩展名，工具按内容的格式把它补成了 ${name}，而这个落点过不了边界检查：` +
-      `${reason}` +
-      `本次没有落盘、也没有交付任何东西。换一个名字重试，或者自己带上 .${added} 之外的扩展名。`,
+    `你给的名字没带扩展名，工具按内容的格式把它补成了 ${name}（.${added}），` +
+      `而这个落点过不了边界检查：${reason === '' ? '' : `${reason} `}` +
+      '本次没有落盘、也没有交付任何东西。请换一个名字重试，并且自己把扩展名写全。',
   );
 }
 
@@ -111,7 +124,7 @@ export function completeTarget(
 ): CompletedOutcome {
   const completed = completeArtifactName(target.name, content, sourceName);
   if (completed.added === undefined) {
-    return { kind: 'target', target, naming: namingOf(target.name) };
+    return { kind: 'target', target, naming: namingOf(target.name, content) };
   }
   const guarded = targetAt(context, dir, completed.name);
   if (guarded.kind === 'rejected') {
@@ -123,6 +136,6 @@ export function completeTarget(
   return {
     kind: 'target',
     target: guarded.target,
-    naming: namingOf(completed.name, completed.added),
+    naming: namingOf(completed.name, content, completed.added),
   };
 }
