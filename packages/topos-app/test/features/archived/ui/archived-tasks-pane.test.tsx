@@ -229,6 +229,59 @@ it('过期那次取数回来时什么都不改——否则确认框会报上一�
   expect(screen.getAllByRole('button', { name: /^恢复任务：/ })).toHaveLength(1);
 });
 
+it('过期那次取数失败时不出声——它报的是一个用户已经离开的范围', async () => {
+  let reject!: (cause: unknown) => void;
+  const stale = new Promise((_resolve, settle) => {
+    reject = settle;
+  });
+  stale.catch(() => undefined);
+  mount({
+    list: vi.fn().mockReturnValueOnce(stale).mockResolvedValueOnce(pageOf(task())),
+  });
+  const user = userEvent.setup();
+  await screen.findByTestId('archived-loading');
+
+  await user.click(screen.getByRole('combobox', { name: '选择范围' }));
+  await user.click(await screen.findByRole('option', { name: '全部工作区' }));
+  await screen.findByTestId('archived-row-s1');
+
+  /*
+   * **失败要晚于新范围那次成功。** 让它先失败的话，后一次成功会顺手把错误清掉，
+   * 用例就分辨不出"没出声"和"出过声又被抹掉"——那正是这条要守的区别。
+   */
+  reject(new Error('旧范围读失败'));
+
+  await waitFor(() => expect(screen.getByTestId('archived-row-s1')).toBeTruthy());
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('行内动作的静默重取带着旧范围回来时，同样什么都不改', async () => {
+  const restoring = deferred<undefined>();
+  const api = mount({
+    list: vi
+      .fn()
+      .mockResolvedValueOnce(pageOf(task(), task({ sessionId: 's2', title: '另一条任务' })))
+      .mockResolvedValueOnce(pageOf(task({ sessionId: 's9', title: '全部工作区那条' })))
+      .mockResolvedValueOnce(pageOf(task(), task({ sessionId: 's2', title: '另一条任务' }))),
+    unarchive: vi.fn().mockReturnValue(restoring.promise),
+  });
+  const user = userEvent.setup();
+  await screen.findByTestId('archived-row-s1');
+
+  // 恢复在飞时把范围切走：动作完成后的那次静默重取带的是**按下按钮那一刻**的范围。
+  await user.click(screen.getByRole('button', { name: '恢复任务：重做插件卡片' }));
+  await user.click(screen.getByRole('combobox', { name: '选择范围' }));
+  await user.click(await screen.findByRole('option', { name: '全部工作区' }));
+  await screen.findByTestId('archived-row-s9');
+
+  restoring.settle(undefined);
+
+  // 它的票是最新的（发起得最晚），但它取的是用户已经离开的那个范围。
+  await waitFor(() => expect(api.list).toHaveBeenCalledTimes(3));
+  expect(screen.getByTestId('archived-row-s9')).toBeTruthy();
+  expect(screen.queryByTestId('archived-row-s1')).toBeNull();
+});
+
 it('静默重取不会拆掉别人立起来的骨架', async () => {
   const restored = deferred<unknown>();
   const switched = deferred<unknown>();
@@ -300,6 +353,12 @@ it('读不出来的工作区单独说明，不把它显示成"里面是空的"',
   const user = userEvent.setup();
 
   const notice = await screen.findByTestId('archived-unreadable-w9');
+  /*
+   * **同一屏上不许同时说"读不出来"和"里面是空的"。** 读不出来的那些里有没有东西，
+   * 这一层根本无从知道——空态与「共 0 个」都是在替它下一个它下不了的结论。
+   */
+  expect(screen.queryByTestId('archived-empty')).toBeNull();
+  expect(screen.queryByTestId('archived-count')).toBeNull();
   // 说明之外还得留一条出路：读不出来多半是暂时的（卷没挂上、工作区正被移动）。
   // antd 给两个汉字的按钮插了一个分隔空格，可读名字因此是「重 试」。
   await user.click(within(notice).getByRole('button', { name: /重\s*试/ }));

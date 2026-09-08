@@ -66,6 +66,14 @@ export function ArchivedTasksPane(props: {
    *    silent 那条先回来，它的 `finally` 会把**别人的**骨架拆掉。
    */
   const ticket = useRef(0);
+  /*
+   * **票之外还要比一次目标范围。** 票只排发起顺序，不排"这次取的是不是用户现在看的那个
+   * 范围"：行内动作（恢复、删除）的那次静默重取带的是**按下按钮那一刻**的范围，而用户
+   * 完全可以在它回来之前把范围切走——那时它的票是最新的，于是它赢，屏幕上又变成
+   * "范围是新的、条数是旧的"。
+   */
+  const current = useRef(scope);
+  current.current = scope;
   const refresh = useCallback(
     async (target: string, silent = false) => {
       const mine = (ticket.current += 1);
@@ -74,7 +82,7 @@ export function ArchivedTasksPane(props: {
       }
       try {
         const next = await port.list(target === ALL ? undefined : target);
-        if (mine !== ticket.current) {
+        if (mine !== ticket.current || target !== current.current) {
           return;
         }
         setPage(next);
@@ -82,7 +90,7 @@ export function ArchivedTasksPane(props: {
         setError('');
       } catch (cause: unknown) {
         // 过期那次的失败也不该出声：它报的是一个用户已经离开的范围。
-        if (mine === ticket.current) {
+        if (mine === ticket.current && target === current.current) {
           throw cause;
         }
       } finally {
@@ -228,7 +236,12 @@ export function ArchivedTasksPane(props: {
          * 原样写进「将永久删除全部工作区中的 N 个」这句确认文案里——一个用户核对不了
          * 的数字，落在这一页唯一不可撤销的动作上。
          */}
-        {loading ? null : (
+        {/*
+         * 有工作区读不出来时连条数一起收起：那个数字只覆盖读得出来的那些，而
+         * 「共 0 个已归档任务」与旁边那句「暂时无法读取」放在同一屏上，说的是两件
+         * 互相打架的事——读不出来的里面有没有东西，这一层根本无从知道。
+         */}
+        {loading || page.unreadable.length > 0 ? null : (
           <span className={styles.count} data-testid="archived-count">
             共 {page.tasks.length} 个已归档任务
           </span>

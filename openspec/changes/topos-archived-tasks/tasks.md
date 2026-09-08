@@ -19,6 +19,7 @@
 - [x] 全量测试两包全绿；**两包 typecheck 与 lint 均已确认干净**（第三轮 review 指出上一批
       提交把 `@topos/host` 的 typecheck 打红了：新用例少传 `sandboxMode`，而 pre-push
       不跑 typecheck、本仓也没有 CI，钩子放它过去了）。
+- [x] 第四轮独立 review（复核并发那批），处理它的 2 条必改与 2 条应改。
 - [ ] 推独立分支并创建 PR。
 
 ## 独立 review 的处理

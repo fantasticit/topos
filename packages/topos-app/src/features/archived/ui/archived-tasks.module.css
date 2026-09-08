@@ -158,21 +158,25 @@
 }
 
 /*
- * 撤销那一枚走本仓的语义蓝，不用 antd 默认的 `#1677ff`。实测（从验收截图逐像素取样）：
- * 默认蓝在亮档白底上 3.83:1、暗档卡片底上 4.45:1，两档都够不着正文的 AA 线；
- * 换成 `--tone-blue` 之后是 6.32:1 与 7.23:1。
+ * 撤销那一枚走本仓的语义蓝，不用 antd 默认的 `#1677ff`。按 WCAG 相对亮度算过：默认蓝
+ * 在亮档白底上 4.10:1、在暗档卡片底（`#1c1c1c`）上 4.15:1，两档都够不着正文的 AA 线
+ * （4.5）；换成 `--tone-blue` 之后是 6.32:1 与 7.23:1。
  *
- * **hover 也要压住**：antd 的 `.ant-btn:not(:disabled):not(.ant-btn-disabled):hover`
- * 特异性 0,4,0，压得过单个类名，而静态 `message` 又拿不到 `ConfigProvider` 的主题——
- * 不覆盖的话悬停瞬间回落到 `colorLinkHover`（`#4096ff`，亮档白底上只有 3.02:1，
- * 比不改还差）。反馈改用下划线表达，颜色一档不动。
+ * **hover 那一档只能靠 `!important`**，与 `antd-button.css` 同一条路子。试过的两条都不行：
+ * 叠类名（`.undo.undo:hover` 是 0,3,0）输给 antd 那条
+ * `.ant-btn:not(:disabled):not(.ant-btn-disabled):hover`——`:where()` 只包住第一段，
+ * 其余各段保留完整特异性，合计 0,4,0（论证在 `antd-modal.css` 开头）；改喂
+ * `--ant-btn-text-color-hover` 也不行，那个变量由 cssinjs 定义在按钮自身上，同元素
+ * 两条声明里它注入得更晚。两次实测悬停都回落到 `#69b1ff`，亮档白底上 **2.25:1**，
+ * 比不改还差——是这枚按钮所有状态里最糟的一档。
  */
 .undo {
   color: hsl(var(--tone-blue));
 }
 
-.undo.undo:hover,
-.undo.undo:active {
-  color: hsl(var(--tone-blue));
+/* 悬停的反馈交给下划线：颜色一档不动，对比度就不会在任何状态上掉下来。 */
+.undo:hover,
+.undo:active {
+  color: hsl(var(--tone-blue)) !important;
   text-decoration: underline;
 }
