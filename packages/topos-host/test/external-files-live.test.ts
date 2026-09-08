@@ -32,11 +32,15 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     const workspace = await host.workspaceOf('workspace');
     const library = artifactLibraryFor(workspace);
     await expect
-      .poll(
-        async () =>
-          (await searchLibrary(library, workspace.scope.root, { sessionId: 'parent' })).length,
+      .poll(() =>
+        host.sessions
+          .framesAfter('parent', 0)
+          .some((frame) => frame.kind === 'event' && frame.event.type === 'artifact.published'),
       )
-      .toBe(1);
+      .toBe(true);
+    expect(
+      await searchLibrary(library, workspace.scope.root, { sessionId: 'parent' }),
+    ).toHaveLength(1);
     const frames = host.sessions.framesAfter('parent', 0);
     expect(JSON.stringify(frames)).toContain('tool.started');
     expect(JSON.stringify(frames)).toContain('tool.progress');

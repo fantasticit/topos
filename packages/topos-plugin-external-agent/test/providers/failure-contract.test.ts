@@ -67,7 +67,7 @@ it('Claude 重复完整消息只投递一次，错误事件使成功 result 失�
   });
   const result = await createClaudeAdapter(supervisor, {}).run(turn('claude', events));
   expect(events.filter((event) => event.kind === 'text')).toEqual([
-    { kind: 'text', text: 'partial' },
+    { kind: 'text', text: 'partial', messageId: 'm', done: true },
   ]);
   expect(result.status).toBe('failed');
 });
@@ -146,7 +146,7 @@ it('Codex 非预期退出保留此前文本，并以退出失败结算', async (
   const result = await createCodexAdapter(supervisor, {}).run(turn('codex', events));
   expect(result.status).toBe('failed');
   expect(events.filter((event) => event.kind === 'text')).toEqual([
-    { kind: 'text', text: 'saved output' },
+    { kind: 'text', text: 'saved output', messageId: 'partial' },
   ]);
 });
 it('Claude 未知事件保留为观察，残缺 JSON 不能被当作成功', async () => {
