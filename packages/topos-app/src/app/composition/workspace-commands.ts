@@ -33,7 +33,7 @@ interface WorkspaceCommandInput {
     ((id: string) => Promise<{ mediaType: string; bytes: string } | undefined>) | undefined;
 }
 export function createWorkspaceCommands(input: WorkspaceCommandInput) {
-  const { bridge, state, current, workspaces, dispatch, dispatchLive, onSend, onRetrieve } = input;
+  const { bridge, state, workspaces, dispatch, dispatchLive, onSend, onRetrieve } = input;
   const handleSelectModel: (profileId: string) => void = (profileId) => {
     if (bridge === undefined) {
       dispatchLive({ type: 'hydrate', currentModelId: profileId });
@@ -78,28 +78,7 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
     }
     void interruptTurn(bridge, state.currentSessionId);
   };
-  const handleAnswer: (payload: RequestAnswer) => void = (payload) => {
-    const sessionId = state.currentSessionId;
-    const requestId = headRequest(current?.pendingRequests ?? [])?.id;
-    if (bridge === undefined || sessionId === null || requestId === undefined) {
-      return;
-    }
-    void bridge
-      .call('session.answer', { sessionId, requestId, ...payload })
-      .then((result) => {
-        if (!answerOk(result)) {
-          return;
-        }
-        dispatch({ type: 'answer', requestId });
-        dispatchLive({
-          type: 'answered',
-          sessionId,
-          requestId,
-          ...answeredPartsOf(payload),
-        });
-      })
-      .catch(reportTo(dispatchLive));
-  };
+  const handleAnswer = (payload: RequestAnswer) => submitRequestAnswer(input, payload);
   const handleModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown> = (
     method,
     params,
@@ -130,4 +109,35 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
     handleSaveName,
     handleRetrieve,
   };
+}
+
+async function submitRequestAnswer(
+  input: WorkspaceCommandInput,
+  payload: RequestAnswer,
+): Promise<boolean> {
+  const { state, current, bridge, dispatch, dispatchLive } = input;
+  const sessionId = state.currentSessionId;
+  const requestId = headRequest(current?.pendingRequests ?? [])?.id;
+  if (bridge === undefined || sessionId === null || requestId === undefined) {
+    return false;
+  }
+  return bridge
+    .call('session.answer', { sessionId, requestId, ...payload })
+    .then((result) => {
+      if (!answerOk(result)) {
+        return false;
+      }
+      dispatch({ type: 'answer', requestId });
+      dispatchLive({
+        type: 'answered',
+        sessionId,
+        requestId,
+        ...answeredPartsOf(payload),
+      });
+      return true;
+    })
+    .catch((error: unknown) => {
+      reportTo(dispatchLive)(error);
+      return false;
+    });
 }

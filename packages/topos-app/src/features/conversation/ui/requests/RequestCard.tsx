@@ -1,23 +1,22 @@
+import { approvalViolationTarget } from '@/features/conversation/model/requests/approval-presentation.js';
 import { Card, Space, Tag, Typography } from 'antd';
 import { CircleCheck, CircleSlash, MessageCircleQuestion, ShieldAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import {
+  InlineRequestAnswer,
+  useRequestInteraction,
+} from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
+import { RequestPrompt } from '@/features/conversation/ui/requests/RequestPrompt.js';
 
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import styles from '@/features/conversation/ui/requests/request-card.module.css';
 import { requestToneOf } from '@/shared/lib/agent-identity.js';
 import { toolLabelOf } from '@/shared/lib/process-names.js';
-import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 
-/**
- * 转录里的一张请求卡片。**只读**——真正的交互控件在输入区，不在这里。
- *
- * 它据 `row.status` 换脸：未决时摆问题等作答，答完之后摆问题 + 用户答了什么。
- * 此前它拿到了状态却不看，答完照旧渲染一排**空的**选项占位，屏幕上是几个灰方块。
- *
- * 位置由**它到达的先后**决定（`AppTranscript` 的 `assistantSurface`）：这张卡是
- * 对话历史里的一件事，不是一个钉在末尾的面板。
- */
+/** 请求按事件顺序展示；只有当前队头提供可提交的表单。 */
 export function RequestCard(props: { row: GuiRow }) {
+  const interaction = useRequestInteraction();
+  const [expanded, setExpanded] = useState(false);
   const type = props.row.requestType ?? 'unknown';
   const status = props.row.status;
   /*
@@ -26,13 +25,14 @@ export function RequestCard(props: { row: GuiRow }) {
    * 来源是 `projectRequestRow`：它拿宿主给的未决名单判过一遍，未决的那些留
    * `frozen: false`，其余一律定稿。此前卡片自己按 `status` 判，而重开客户端之后
    * 落点是空的（`requestOutcomes` 只活在界面进程里）——于是一屏答过的审批集体
-   * 退回「等你作答」，还各带一句"在下方输入区作答"，而输入区那边根本没有它们。
+   * 退回「等你作答」，还各带一句"等待你的回应"，而输入区那边根本没有它们。
    */
   const pending = props.row.frozen !== true;
   const choices = props.row.choiceIds ?? [];
   return (
     <Card
       size="small"
+      tabIndex={-1}
       className={styles.card ?? ''}
       data-request={props.row.id}
       data-request-type={type}
@@ -49,13 +49,28 @@ export function RequestCard(props: { row: GuiRow }) {
       {...(status === undefined ? {} : { 'data-request-status': status })}
       {...(choices.length === 0 ? {} : { 'data-request-choices': choices.join(',') })}
     >
-      <RequestHead
-        type={type}
-        status={status}
-        pending={pending}
-        approvalScope={props.row.approvalScope}
-      />
-      <RequestBody row={props.row} />
+      <details open={pending || expanded} className={styles.history}>
+        <summary
+          onClick={(event) => {
+            event.preventDefault();
+            if (!pending) {
+              setExpanded(!expanded);
+            }
+          }}
+        >
+          <RequestHead
+            type={type}
+            status={status}
+            pending={pending}
+            approvalScope={props.row.approvalScope}
+          />
+        </summary>
+        {pending && interaction?.pending?.id === props.row.id ? (
+          <InlineRequestAnswer key={props.row.id} interaction={interaction} />
+        ) : (
+          <RequestBody row={props.row} />
+        )}
+      </details>
     </Card>
   );
 }
@@ -82,7 +97,9 @@ function RequestHead(props: {
       <span className={styles.headTitle}>
         {headTitle(props.type, pending, props.status, props.approvalScope)}
       </span>
-      {pending ? <span className={styles.headHint}>在下方输入区作答</span> : null}
+      {pending ? (
+        <span className={styles.headHint}>{props.type === 'permission' ? '待批准' : '待回答'}</span>
+      ) : null}
       {!pending &&
       props.type === 'permission' &&
       (props.status === 'answered' || props.status === 'rejected') ? (
@@ -114,7 +131,7 @@ function headTitle(
 ): string {
   if (type === 'permission') {
     if (pending) {
-      return '待批准';
+      return '审批';
     }
     if (status === 'answered') {
       return permissionConclusion('允许', approvalScope);
@@ -131,19 +148,19 @@ function headTitle(
     return '权限请求';
   }
   if (type === 'input') {
-    return pending ? '待回答' : '提问';
+    return '提问';
   }
   return pending ? '待处理' : '请求';
 }
 
 function permissionConclusion(action: string, scope: GuiRow['approvalScope']): string {
   if (scope === 'workspace') {
-    return `已选择：工作区始终${action}`;
+    return `已提交：工作区始终${action}`;
   }
   if (scope === 'session') {
-    return `已选择：本次任务${action}`;
+    return `已提交：本次任务${action}`;
   }
-  return scope === 'call' ? `已选择：${action}本次` : `已选择${action}（范围未记录）`;
+  return scope === 'call' ? `已提交：${action}本次` : `已提交${action}（范围未记录）`;
 }
 
 function RequestBody(props: { row: GuiRow }) {
@@ -164,7 +181,7 @@ function RequestBody(props: { row: GuiRow }) {
             data-md="true"
             data-selectable
           >
-            <MarkdownBody text={row.preview} live={!row.frozen} />
+            <RequestPrompt text={row.preview} />
           </div>
         )}
         <RequestAnswerLine row={row} />
@@ -173,6 +190,22 @@ function RequestBody(props: { row: GuiRow }) {
   }
   if (row.violationKind === 'host.tool' && row.violationScope === 'mcp') {
     return <McpPermissionBody row={row} />;
+  }
+  if (row.originalRequest?.type === 'permission') {
+    const request = row.originalRequest;
+    const command =
+      request.command ??
+      (request.violation.kind === 'command.exact' ? request.violation.command : undefined);
+    return (
+      <div className={styles.body} data-selectable>
+        <p>{approvalViolationTarget(request.violation)}</p>
+        {command === undefined ? null : (
+          <pre className={styles.originalCommand} data-approval-command>
+            {command}
+          </pre>
+        )}
+      </div>
+    );
   }
   return (
     <div className={styles.body}>

@@ -40,6 +40,7 @@ export function MarkdownBody(props: {
   text: string;
   live: boolean;
   animating?: boolean;
+  plainEmailLinks?: boolean;
 }): ReactNode {
   const dark = useColorScheme() === 'dark';
   return (
@@ -80,7 +81,7 @@ export function MarkdownBody(props: {
          * `window.open(url, '_blank')`，在桌面壳里就是弹出一个新窗口。
          * 语义也一并丢了（右键没有「复制链接地址」）。理由全文在 `MarkdownLink` 上。
          */
-        a: MarkdownLink,
+        a: props.plainEmailLinks ? PlainEmailLink : MarkdownLink,
       }}
       /*
        * **流式期间不挂高亮，定稿之后才挂。**
@@ -126,5 +127,13 @@ export function MarkdownBody(props: {
     >
       {props.text}
     </Streamdown>
+  );
+}
+
+function PlainEmailLink(props: React.ComponentProps<typeof MarkdownLink>) {
+  return props.href?.startsWith('mailto:') ? (
+    <span>{props.children}</span>
+  ) : (
+    <MarkdownLink {...props} />
   );
 }

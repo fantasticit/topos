@@ -11,7 +11,8 @@ import { type PendingRequest } from '@/platform/host/contracts/pending-request.j
 
 afterEach(cleanup);
 
-it('结构化命令目标存在时仍展示完整命令原文与候选范围', () => {
+it('结构化命令目标存在时仍展示完整命令原文与候选范围', async () => {
+  const user = userEvent.setup();
   const command = 'printf "one"\nprintf "two"';
   const pending: PendingRequest = {
     id: 'command-1',
@@ -43,6 +44,11 @@ it('结构化命令目标存在时仍展示完整命令原文与候选范围', (
   };
   render(<ComposerAnswer pending={pending} onAnswer={() => undefined} />);
   expect(document.querySelector('[data-approval-command]')?.textContent).toBe(command);
+  await user.click(document.querySelector('[data-scope-options] summary')!);
+  await user.click(document.querySelector('[role="combobox"]')!);
+  await user.click(
+    document.querySelector('.ant-select-dropdown [data-answer-candidate="directory"]')!,
+  );
   expect(document.querySelector('[data-candidate-range="directory"]')?.textContent).toContain(
     '/reports',
   );
@@ -263,9 +269,11 @@ describe('composer 应答面', () => {
     const calls: unknown[] = [];
     render(<ComposerAnswer pending={choicePending} onAnswer={(payload) => calls.push(payload)} />);
     expect(document.querySelector('[data-composer-input]')).toBeNull();
-    // 选项卡片自带「其他补充」一栏：选项列不全时用户还得说得出话。
-    expect(document.querySelector('[data-answer-text]')).not.toBeNull();
+    // 自由回答保留入口，选择前不展示输入框。
+    expect(document.querySelector('[data-answer-custom]')).not.toBeNull();
     await user.click(document.querySelector('[data-answer-choice="e"]')!);
+    expect(calls).toEqual([]);
+    await user.click(document.querySelector('[data-answer-submit]')!);
     expect(calls).toEqual([{ type: 'input', outcome: 'answered', choiceId: 'e', value: '东' }]);
   });
 
@@ -277,9 +285,9 @@ describe('composer 应答面', () => {
     );
     await user.click(document.querySelector('[data-answer-choice="e"]')!);
     await user.click(document.querySelector('[data-answer-choice="w"]')!);
-    expect(document.querySelector('[data-answer-choice="e"]')?.getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    expect(
+      (document.querySelector('input[data-answer-choice="e"]') as HTMLInputElement).checked,
+    ).toBe(true);
     await user.click(document.querySelector('[data-answer-submit]')!);
     expect(calls).toEqual([
       { type: 'input', outcome: 'answered', choiceIds: ['e', 'w'], value: '东、西' },
@@ -375,40 +383,21 @@ describe('composer 应答面', () => {
     ).toBe('7');
   });
 
-  /**
-   * **卡片一出现、什么都不动就回车，提交的是第一个选项。**
-   *
-   * 这是这张卡的一条**行为契约**，不是实现细节：高亮项初值是 `choices[0]`、卡片一出现
-   * 即抢焦点、空草稿回车直接提交高亮项——三件事叠起来，`choices[0]` 就是"随手一个回车"
-   * 的落点。
-   *
-   * 出题的那一侧据此排选项：任何一道**授权性质**的题都必须把不同意排在第一位
-   * （`@topos/plugin-subagent` 的 `confirmRequest` 上写着这条，那边另有一条用例守着
-   * 顺序）。本仓对同一件事另有一条更硬的办法——`ComposerAnswer` 对 `permission` 请求
-   * 直接 `preventDefault` 掉 Enter，两处的理由都是不许让肌肉记忆决定授权。
-   *
-   * 这条用例把那个前提钉住：哪天默认高亮改成"一个都不选"，出题那侧的顺序讲究就该
-   * 跟着重新审一遍，而不是在两边同时失效之后没有任何地方会红。
-   */
-  it('什么都不动直接回车，提交的是第一个选项', async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
+  it('未选择时回车不产生回答', async () => {
+    const user = userEvent.setup();
     const calls: unknown[] = [];
     render(<ComposerAnswer pending={choicePending} onAnswer={(payload) => calls.push(payload)} />);
     await user.keyboard('{Enter}');
-    expect(calls).toEqual([{ type: 'input', outcome: 'answered', choiceId: 'e', value: '东' }]);
+    expect(calls).toEqual([]);
   });
 
-  it('下键挪选中项，回车提交的是挪到的那一项', async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
+  it('键盘选择后按提交快捷键，提交已选择的选项', async () => {
+    const user = userEvent.setup();
     const calls: unknown[] = [];
     render(<ComposerAnswer pending={choicePending} onAnswer={(payload) => calls.push(payload)} />);
-    expect(
-      document.querySelector('[data-answer-choice="e"]')?.getAttribute('data-answer-active'),
-    ).toBe('true');
-    await user.keyboard('{ArrowDown}');
-    expect(
-      document.querySelector('[data-answer-choice="w"]')?.getAttribute('data-answer-active'),
-    ).toBe('true');
+    (document.querySelector('input[data-answer-choice="w"]') as HTMLInputElement).focus();
+    await user.keyboard(' ');
+    expect(calls).toEqual([]);
     await user.keyboard('{Meta>}{Enter}{/Meta}');
     expect(calls).toEqual([{ type: 'input', outcome: 'answered', choiceId: 'w', value: '西' }]);
   });
@@ -425,6 +414,7 @@ describe('composer 应答面', () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const calls: unknown[] = [];
     render(<ComposerAnswer pending={choicePending} onAnswer={(payload) => calls.push(payload)} />);
+    await user.click(document.querySelector('[data-answer-custom]')!);
     await user.type(document.querySelector('[data-answer-text]') as HTMLTextAreaElement, '都不是');
     await user.click(document.querySelector('[data-answer-submit]')!);
     expect(calls).toEqual([{ type: 'input', outcome: 'answered', value: '都不是' }]);
@@ -505,6 +495,7 @@ describe('composer 自由回答快捷键', () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const calls: unknown[] = [];
     render(<ComposerAnswer pending={choicePending} onAnswer={(payload) => calls.push(payload)} />);
+    await user.click(document.querySelector('[data-answer-custom]')!);
     const field = document.querySelector('[data-answer-text]') as HTMLTextAreaElement;
     await user.type(field, '第一行{Enter}第二行');
 

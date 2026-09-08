@@ -22,7 +22,7 @@ export function ComposerPermissionAnswer(props: {
   );
   const fallback =
     candidates.find((candidate) => candidate.action === 'allow' && candidate.scope === 'call') ??
-    candidates[0];
+    candidates.find((candidate) => candidate.scope === 'call');
   const [selectedId, setSelectedId] = useState(fallback?.id);
   const selected = candidates.find((candidate) => candidate.id === selectedId) ?? fallback;
   const patterns =
@@ -41,15 +41,19 @@ export function ComposerPermissionAnswer(props: {
   const command =
     request.command ??
     (request.violation.kind === 'command.exact' ? request.violation.command : undefined);
+  const cwd = request.target?.kind === 'command' ? request.target.cwd : undefined;
+  const directory =
+    cwd ?? (request.violation.kind === 'command.exact' ? request.violation.cwd : undefined);
   return (
     <section className={styles.panel} data-permission-panel>
-      <header className={styles.head}>
+      <header className={styles.head} data-permission-header>
         <strong>
           <ShieldAlert size={16} aria-hidden /> 权限审批
           {request.toolName ? ` · ${request.toolName}` : ''}
         </strong>
         <span>{approvalModeLabel(request.approvalMode)}</span>
       </header>
+      <h3 className={styles.confirmTitle}>是否允许此操作？</h3>
       <div className={styles.body} data-permission-scroll>
         <div data-permission-summary>
           {command === undefined ? (
@@ -59,12 +63,7 @@ export function ComposerPermissionAnswer(props: {
                 : approvalTargetLabel(request.target)}
             </p>
           ) : (
-            <details
-              className={styles.details}
-              data-command-original
-              open={patterns === undefined}
-              key={patterns === undefined ? 'exact' : 'pattern'}
-            >
+            <details className={styles.details} data-command-original open>
               <summary>执行命令</summary>
               <pre
                 className={styles.command}
@@ -88,24 +87,35 @@ export function ComposerPermissionAnswer(props: {
             </p>
           )}
         </div>
-        <label className={styles.choice} htmlFor={choiceId}>
-          授权范围
-          <Select
-            id={choiceId}
-            value={selected?.id}
-            onChange={setSelectedId}
-            aria-describedby={rangeId}
-            virtual={false}
-            options={candidates.map((candidate) => ({
-              value: candidate.id,
-              label: (
-                <span data-answer-candidate={candidate.id}>
-                  {approvalCandidateLabel(candidate)}
-                </span>
-              ),
-            }))}
-          />
-        </label>
+        {directory === undefined ? null : (
+          <p className={styles.target} data-approval-cwd data-selectable>
+            运行目录：{directory}
+          </p>
+        )}
+        <div className={styles.scopeSummary}>
+          {selected === undefined ? '请选择授权范围' : approvalCandidateLabel(selected)}
+        </div>
+        <details className={styles.details} data-scope-options>
+          <summary>更改范围</summary>
+          <label className={styles.choice} htmlFor={choiceId}>
+            授权范围
+            <Select
+              id={choiceId}
+              value={selected?.id}
+              onChange={setSelectedId}
+              aria-describedby={rangeId}
+              virtual={false}
+              options={candidates.map((candidate) => ({
+                value: candidate.id,
+                label: (
+                  <span data-answer-candidate={candidate.id}>
+                    {approvalCandidateLabel(candidate)}
+                  </span>
+                ),
+              }))}
+            />
+          </label>
+        </details>
         {patterns === undefined ? null : (
           <pre
             className={styles.command}
@@ -154,22 +164,6 @@ export function ComposerPermissionAnswer(props: {
       </div>
       <footer className={styles.foot}>
         <Button
-          htmlType="button"
-          data-answer-cancel
-          onClick={() => props.onAction({ kind: 'cancel' })}
-        >
-          取消
-        </Button>
-        {denyOnce === undefined || selected?.action === 'deny' ? null : (
-          <Button
-            htmlType="button"
-            data-answer-reject
-            onClick={() => props.onAction({ kind: 'candidate', candidateId: denyOnce.id })}
-          >
-            拒绝本次
-          </Button>
-        )}
-        <Button
           type="primary"
           danger={selected?.action === 'deny'}
           htmlType="button"
@@ -181,7 +175,25 @@ export function ComposerPermissionAnswer(props: {
             }
           }}
         >
-          {selected?.action === 'deny' ? '确认拒绝' : '确认允许'}
+          {selected === undefined ? '确认选择' : approvalCandidateLabel(selected)}
+        </Button>
+
+        {denyOnce === undefined || selected?.action === 'deny' ? null : (
+          <Button
+            htmlType="button"
+            data-answer-reject
+            onClick={() => props.onAction({ kind: 'candidate', candidateId: denyOnce.id })}
+          >
+            拒绝本次
+          </Button>
+        )}
+
+        <Button
+          htmlType="button"
+          data-answer-cancel
+          onClick={() => props.onAction({ kind: 'cancel' })}
+        >
+          取消
         </Button>
       </footer>
     </section>

@@ -1,3 +1,4 @@
+import { approvalViolationTarget } from '@/features/conversation/model/requests/approval-presentation.js';
 import {
   RequestConfigurationContext,
   type ConfigurationRenderer,
@@ -12,6 +13,7 @@ import {
   type AnswerAction,
   type RequestAnswer,
 } from '@/features/conversation/model/requests/pending-request.js';
+import { RequestPrompt } from '@/features/conversation/ui/requests/RequestPrompt.js';
 import { ComposerChoiceCard } from '@/features/conversation/ui/requests/ComposerChoiceCard.js';
 import { insertAnswerLineBreak } from '@/features/conversation/ui/requests/answer-line-break.js';
 import styles from '@/features/conversation/ui/requests/composer-answer.module.css';
@@ -148,6 +150,11 @@ function PermissionAnswer(props: {
   const allowWorkspace = answerPayloadOf(props.pending, { kind: 'allow-workspace' });
   return (
     <div className={styles.actions}>
+      {props.pending.request.type === 'permission' ? (
+        <p data-approval-target data-selectable>
+          {approvalViolationTarget(props.pending.request.violation)}
+        </p>
+      ) : null}
       {allow === undefined ? null : (
         <Button
           type="primary"
@@ -214,6 +221,7 @@ function InputAnswer(props: {
         prompt={props.request.prompt}
         choices={choices}
         multiple={props.request.multiple === true}
+        allowCustom={props.request.allowCustom !== false}
         sendShortcut={props.sendShortcut}
         onAction={props.onAction}
       />
@@ -222,6 +230,7 @@ function InputAnswer(props: {
   const multiline = props.request.multiline === true;
   return (
     <>
+      <RequestPrompt text={props.request.prompt} />
       <Input.TextArea
         variant="borderless"
         className={styles.field ?? ''}
@@ -241,7 +250,9 @@ function InputAnswer(props: {
             setDraft(insertAnswerLineBreak(event.currentTarget));
             return;
           }
-          props.onAction({ kind: 'text', value: draft });
+          if (draft.trim() !== '') {
+            props.onAction({ kind: 'text', value: draft });
+          }
         }}
       />
       <div className={styles.actions}>
@@ -249,8 +260,11 @@ function InputAnswer(props: {
           type="primary"
           htmlType="button"
           data-answer-submit
+          disabled={draft.trim() === ''}
           onClick={() => {
-            props.onAction({ kind: 'text', value: draft });
+            if (draft.trim() !== '') {
+              props.onAction({ kind: 'text', value: draft });
+            }
           }}
         >
           提交

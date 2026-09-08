@@ -9,20 +9,6 @@
   outline: none;
 }
 
-/*
- * **这张卡必须有高度上限，否则问得长一点就按不到提交。**
- *
- * 它住在输入坞里，而那条布局链上没有一处会替它兜底：`.dock` 是 `flex-shrink: 0`
- * （不让位）、`.shell` 是 `overflow: hidden`（溢出直接裁掉，且滚不到）。于是提问
- * 正文一长，整张卡往下顶出视口，`.cardFoot` 里那颗提交按钮和 `.pager` 里的取消
- * 一起消失——用户既批不了也拒不了，只能重启客户端。
- *
- * Chrome 实测（60 行提问、600px 高的壳）：**提交按钮底边超出壳底 845px**，
- * 完全在可视区之外；补上下面这几条之后它回到壳内。
- *
- * 上限取 `50vh` 而不是一个像素值：这张卡与转录共享同一屏，一半是它能占的极限；
- * 而 `.shell` 的高度就是视口高度（`height: 100%`），所以 `vh` 在这里量的正是它。
- */
 .card {
   display: flex;
   flex-direction: column;
@@ -60,7 +46,7 @@
   min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
-  font-weight: 600;
+  font-weight: 400;
   line-height: 1.5;
 }
 
@@ -117,7 +103,7 @@
 .options {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -125,65 +111,27 @@
 
 .option {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-start;
   width: 100%;
-  padding: 7px 10px;
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.option:global(.ant-btn),
-.option:global(.ant-btn):hover,
-.option:global(.ant-btn):active {
-  justify-content: flex-start;
-  height: auto;
-  border-width: var(--ant-btn-border-width);
-  border-style: var(--ant-btn-border-style);
-}
-
-/* 当前那一行整行浅底，右端露出去向。 */
-.optionActive {
-  background: var(--active-bg);
-}
-
-.optionActive .optionGo {
-  opacity: 1;
-}
-
-.badge {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  background: hsl(var(--muted));
-  color: hsl(var(--foreground) / 0.72);
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.optionActive .badge {
-  background: hsl(var(--brand));
-  color: hsl(var(--card));
-}
-
-.optionLabel {
-  flex: 1;
-  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
   overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
 }
-
-.optionGo {
-  flex-shrink: 0;
-  opacity: 0;
-  color: hsl(var(--foreground) / 0.55);
+.option:has(input:checked) {
+  background: hsl(var(--muted));
+}
+.customToggle {
+  align-self: flex-start;
+  padding-inline: 0;
+}
+.promptPreview :global(.markdown-flow) {
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .other {
@@ -217,7 +165,8 @@
 .cardFoot {
   display: flex;
   flex-shrink: 0;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  gap: 8px;
 }
 
 .choices,
@@ -243,4 +192,14 @@
 .field:focus {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
+}
+
+.cardHead[hidden] {
+  display: none;
+}
+
+.questionTitle {
+  margin: 4px 0 12px;
+  font-size: var(--fs-lg);
+  font-weight: 600;
 }

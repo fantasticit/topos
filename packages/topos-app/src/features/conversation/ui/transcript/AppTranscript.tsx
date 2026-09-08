@@ -25,7 +25,6 @@ import {
   groupTasks,
   isDurationOnly,
   mergeNotices,
-  nestedRequestIds,
 } from '@/features/conversation/model/transcript/transcript-groups.js';
 import {
   groupTurns,
@@ -159,7 +158,9 @@ export function TranscriptPane(props: {
     surfaceBlocks,
     props.historicalFinishedAts ?? [],
   );
-  const rows = windowRows(surface, TRANSCRIPT_WINDOW);
+  const visible = new Set(windowRows(surface, TRANSCRIPT_WINDOW).map((row) => row.id));
+  const pendingHead = props.session?.pendingRequests[0]?.id;
+  const rows = surface.filter((row) => visible.has(row.id) || row.id === pendingHead);
   /*
    * 资料库那一路的去重集合：**这一轮已经在屏幕上有交代的那些产物**——画出来的那几行，
    * 加上被那条折叠行代表的那一批。三个时刻各对应一个踩过的坑，全文在 `dedupeIdsByRunOf`。
@@ -513,19 +514,14 @@ function assistantSurface(
    */
   const dispatched = dispatchToolIds(rows);
   const kept = rows.filter((row) => !dispatched.has(row.id));
-  const nested = nestedRequestIds(kept);
-  const requests = kept.filter((row) => row.kind === 'request');
   const nodes: ReactNode[] = [];
-  const shown = kept.filter((row) => !nested.has(row.id) && !isDurationOnly(row));
+  const shown = kept.filter((row) => !isDurationOnly(row));
   for (const entry of groupMembers(mergeNotices(groupTasks(shown)))) {
     if (Array.isArray(entry)) {
       nodes.push(groupNode(entry as readonly GuiRow[], view.board));
       continue;
     }
     const row = entry as GuiRow;
-    const pinned = requests.filter(
-      (request) => nested.has(request.id) && request.callId === row.callId,
-    );
     if (row.kind === 'artifact') {
       continue;
     }
@@ -539,11 +535,7 @@ function assistantSurface(
         row={row}
         onOpenLibrary={view.onOpenLibrary}
         subagentLog={view.subagentLog}
-      >
-        {pinned.map((request) => (
-          <RequestCard key={request.id} row={projectRequestRow(request, ctx)} />
-        ))}
-      </AssistantBodyRow>,
+      ></AssistantBodyRow>,
     );
   }
   return nodes;

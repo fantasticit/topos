@@ -59,13 +59,14 @@ const SCHEMA: ToolInputSchema = {
     },
     choices: {
       type: 'array',
-      description: '给定选项时界面可渲染成选择题；留空则是自由文本。',
+      description: '存在明确候选答案时优先提供简洁选项；只有开放问题才留空使用自由文本。',
       items: {
         type: 'object',
         properties: { id: { type: 'string' }, label: { type: 'string' } },
         required: ['id', 'label'],
       },
     },
+    multiple: { type: 'boolean', description: '允许同时选择多个选项时为 true；缺省为单选。' },
     multiline: { type: 'boolean' },
     defaultValue: {
       type: 'string',
@@ -111,12 +112,14 @@ function buildRequest(input: unknown): InputRequest | undefined {
   const choices = parseChoices((input as Record<string, unknown> | null)?.choices);
   const defaultValue = stringField(input, 'defaultValue');
   const multiline = (input as Record<string, unknown> | null)?.multiline;
+  const multiple = (input as Record<string, unknown> | null)?.multiple;
   return {
     type: 'input',
     prompt,
     ...(choices === undefined ? {} : { choices }),
     ...(defaultValue === undefined ? {} : { defaultValue }),
     ...(typeof multiline === 'boolean' ? { multiline } : {}),
+    ...(typeof multiple === 'boolean' ? { multiple } : {}),
   };
 }
 
@@ -173,6 +176,9 @@ function renderOutcome(result: AskResult, request: InputRequest): string {
   if (result.cause === 'answered') {
     // 走到这里必定不是空白：空白在 `requestAnswer` 里就已改判成 `blank`。
     // `?? ''` 只是让类型收口，真的兜到它说明上面那条不变量破了。
+    if (result.choiceIds !== undefined && result.choiceIds.length > 0) {
+      return `用户选择了：${result.choiceIds.join('、')}`;
+    }
     return result.choiceId === undefined ? (result.value ?? '') : `用户选择了：${result.choiceId}`;
   }
   // 运行都中止了，"按默认继续"是句废话：这条路上唯一正确的下一步是收场。
@@ -193,8 +199,16 @@ function blankResult(reply: { readonly value?: string }): AskResult {
   return { outcome: 'unanswered', cause: 'blank', value: reply.value, choiceId: undefined };
 }
 
-function isBlank(reply: { readonly value?: string; readonly choiceId?: string }): boolean {
-  return reply.choiceId === undefined && (reply.value ?? '').trim() === '';
+function isBlank(reply: {
+  readonly value?: string;
+  readonly choiceId?: string;
+  readonly choiceIds?: readonly string[];
+}): boolean {
+  return (
+    reply.choiceId === undefined &&
+    (reply.choiceIds?.length ?? 0) === 0 &&
+    (reply.value ?? '').trim() === ''
+  );
 }
 
 const REPLY_CAUSES: Readonly<Record<'cancelled' | 'unavailable', AskCause>> = {
@@ -216,11 +230,23 @@ async function requestAnswer(
     const reply = settled.value;
     if (reply.outcome !== 'answered') {
       const cause = REPLY_CAUSES[reply.outcome];
-      return { outcome: reply.outcome, cause, value: reply.value, choiceId: reply.choiceId };
+      return {
+        outcome: reply.outcome,
+        cause,
+        value: reply.value,
+        choiceId: reply.choiceId,
+        choiceIds: reply.choiceIds,
+      };
     }
     return isBlank(reply)
       ? blankResult(reply)
-      : { outcome: 'answered', cause: 'answered', value: reply.value, choiceId: reply.choiceId };
+      : {
+          outcome: 'answered',
+          cause: 'answered',
+          value: reply.value,
+          choiceId: reply.choiceId,
+          choiceIds: reply.choiceIds,
+        };
   }
   if (settled.reason === 'aborted') {
     return { outcome: 'cancelled', cause: 'aborted', value: undefined, choiceId: undefined };
@@ -240,6 +266,7 @@ export function createAskUserTool(options: AskToolOptions & { ask: InputResponde
     name: ASK_TOOL_NAME,
     description:
       '向用户提一个问题并等待回答。只在缺少必要信息且无法从工作区里查到时使用。' +
+      '存在明确候选时优先提供 choices；多项可同时成立时设置 multiple，尽量让用户选择而不是输入。' +
       '没拿到回答时你会收到一条明确的提示，届时：可逆或低风险的选择自行按合理默认继续' +
       '并在答复里说明，不要反复追问；不可逆的动作（删除、覆盖、对外发送）停下来，' +
       '向用户说清楚还缺什么，不要替他挑一个。',

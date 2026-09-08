@@ -117,6 +117,7 @@ function requestRowOf(frame: RequestFrame): GuiRow {
   const base: GuiRow = {
     id: frame.id,
     kind: 'request',
+    originalRequest: frame.request,
     seq: frame.seq,
     frozen: false,
   };

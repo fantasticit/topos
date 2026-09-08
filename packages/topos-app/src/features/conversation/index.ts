@@ -9,3 +9,5 @@ export {
   RequestConfigurationProvider,
   type ConfigurationRenderer,
 } from '@/features/conversation/ui/requests/RequestConfigurationProvider.js';
+
+export { RequestInteractionProvider } from '@/features/conversation/ui/requests/RequestInteractionProvider.js';

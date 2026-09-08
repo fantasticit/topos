@@ -56,6 +56,8 @@ describe('任务内 MCP 配置卡', () => {
     const { container } = render(<ComposerAnswer pending={pending} onAnswer={answer} />);
     expect(container.querySelector('[data-mcp-setup-answer]')).toBeNull();
     fireEvent.click(within(container).getByText('跳过'));
+    expect(answer).not.toHaveBeenCalled();
+    fireEvent.click(container.querySelector('[data-answer-submit]')!);
     expect(answer.mock.calls[0]?.[0]).toMatchObject({ choiceId: 'skip' });
   });
   it('应用装配只接管 MCP 配置，普通文本请求仍可提交', () => {

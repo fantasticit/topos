@@ -1,3 +1,6 @@
+import { RequestInteractionProvider } from '@/features/conversation/index.js';
+import { headRequest, type RequestAnswer } from '@/features/conversation/model/index.js';
+import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { Launchpad } from '@/app/composition/AppPanes.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
@@ -14,6 +17,8 @@ import type { WorkItemView } from '@topos/core/protocol';
 import type { ReactNode } from 'react';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 interface ConversationWorkspaceProps {
+  onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
+  sendShortcut?: ComposerSendShortcut | undefined;
   composerPlacement: 'launchpad' | 'transcript' | 'hidden';
   userName: string;
   current: AppState['sessions'][number] | undefined;
@@ -42,100 +47,117 @@ interface ConversationWorkspaceProps {
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const { view } = props;
   const { visiblePreview } = view;
+  const head = headRequest(props.current?.pendingRequests ?? []);
+  const pending =
+    props.route === 'transcript' &&
+    props.transcript.rows.some((row) => row.kind === 'request' && row.id === head?.id)
+      ? head
+      : undefined;
   return (
-    <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
-      {props.header}
-      {props.composerPlacement === 'launchpad' ? (
-        <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
-          {props.error}
-          <Launchpad userName={props.userName} />
-          {props.composer}
-        </div>
-      ) : (
-        <div
-          className={styles.workArea}
-          data-transcript-preview-open={String(visiblePreview !== null)}
-        >
-          <div className={styles.conversationColumn}>
-            <div className={styles.stage} data-scroll-stage="true">
-              <div
-                className={cx(
-                  styles.body,
-                  props.route === 'transcript' ? styles.bodyTranscript : undefined,
-                )}
-                {...(props.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
-                ref={props.route === 'transcript' ? undefined : view.setPane}
-              >
-                {props.error}
-                {props.route === 'transcript' ? (
-                  <TranscriptPane
-                    key={props.current?.sessionId ?? 'empty-transcript'}
-                    transcript={props.transcript}
-                    {...(props.historicalDurations === undefined
-                      ? {}
-                      : { historicalDurations: props.historicalDurations })}
-                    {...(props.historicalFinishedAts === undefined
-                      ? {}
-                      : { historicalFinishedAts: props.historicalFinishedAts })}
-                    {...(props.historicalRunIds === undefined
-                      ? {}
-                      : { historicalRunIds: props.historicalRunIds })}
-                    session={props.current}
-                    library={props.library}
-                    board={props.board}
-                    scrollPaneRef={view.setPane}
-                    onOpenLibrary={() => {
-                      props.onOpenLibrary();
-                    }}
-                    onOpenFile={view.openTranscriptArtifact}
-                    {...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog })}
-                  />
-                ) : null}
-
-                {/*
-                 * 编辑页那一半要的东西（工作区、模型、技能、专家，以及"去配模型"
-                 * 与"去管理技能"两个出口）**在这里装**：它们全是骨架早就拿在手里
-                 * 的 props，而 `useAutomation` 那一侧只认识宿主。
-                 */}
-                {props.management}
-              </div>
-              {props.route === 'transcript' ? (
-                <>
-                  <ScrollToLatest pane={view.pane} stickKey={props.transcript.lastSeq} />
-                  <ActiveDock
-                    rows={props.transcript.rows}
-                    {...(props.workTree === undefined ? {} : { tree: props.workTree })}
-                    /*
-                     * **判形态要的两样，递下去让面板自己判**
-                     * （`topos-team-orchestration` D7）：这一段带着谁
-                     * （`summon.summoned` + 目录里那张团队卡），以及黑板
-                     * （未读那一格由它与游标算出来）。
-                     *
-                     * 判据不放在这里：调用点只知道"现在该不该摆活动面板"，
-                     * 它没有理由知道"活动面板有两种"。挪上来的话，将来多一种
-                     * 形态要同时改两个文件，而漏改的那一处不报错——它只是
-                     * 永远走通用那条路。
-                     */
-                    {...(props.summon === undefined ? {} : { summon: props.summon })}
-                    board={props.board}
-                  />
-                </>
-              ) : null}
-            </div>
+    <RequestInteractionProvider
+      key={props.sessionId}
+      pending={props.onAnswer === undefined ? undefined : pending}
+      onAnswer={props.onAnswer ?? (async () => false)}
+      sendShortcut={props.sendShortcut}
+    >
+      <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
+        {props.header}
+        {props.composerPlacement === 'launchpad' ? (
+          <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
+            {props.error}
+            <Launchpad userName={props.userName} />
             {props.composer}
           </div>
-          {visiblePreview === null ? null : (
-            <div className={styles.previewColumn}>
-              <PreviewOverlay
-                item={visiblePreview}
-                metadata={props.library.find((item) => item.id === visiblePreview.id)}
-                {...(props.actions === undefined ? {} : { onReveal: props.actions.revealArtifact })}
-                onClose={() => view.setTranscriptPreview(null)}
-              />
+        ) : (
+          <div
+            className={styles.workArea}
+            data-transcript-preview-open={String(visiblePreview !== null)}
+          >
+            <div className={styles.conversationColumn}>
+              <div className={styles.stage} data-scroll-stage="true">
+                <div
+                  className={cx(
+                    styles.body,
+                    props.route === 'transcript' ? styles.bodyTranscript : undefined,
+                  )}
+                  {...(props.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
+                  ref={props.route === 'transcript' ? undefined : view.setPane}
+                >
+                  {props.error}
+                  {props.route === 'transcript' ? (
+                    <TranscriptPane
+                      key={props.current?.sessionId ?? 'empty-transcript'}
+                      transcript={props.transcript}
+                      {...(props.historicalDurations === undefined
+                        ? {}
+                        : { historicalDurations: props.historicalDurations })}
+                      {...(props.historicalFinishedAts === undefined
+                        ? {}
+                        : { historicalFinishedAts: props.historicalFinishedAts })}
+                      {...(props.historicalRunIds === undefined
+                        ? {}
+                        : { historicalRunIds: props.historicalRunIds })}
+                      session={props.current}
+                      library={props.library}
+                      board={props.board}
+                      scrollPaneRef={view.setPane}
+                      onOpenLibrary={() => {
+                        props.onOpenLibrary();
+                      }}
+                      onOpenFile={view.openTranscriptArtifact}
+                      {...(props.subagentLog === undefined
+                        ? {}
+                        : { subagentLog: props.subagentLog })}
+                    />
+                  ) : null}
+
+                  {/*
+                   * 编辑页那一半要的东西（工作区、模型、技能、专家，以及"去配模型"
+                   * 与"去管理技能"两个出口）**在这里装**：它们全是骨架早就拿在手里
+                   * 的 props，而 `useAutomation` 那一侧只认识宿主。
+                   */}
+                  {props.management}
+                </div>
+                {props.route === 'transcript' ? (
+                  <>
+                    <ScrollToLatest pane={view.pane} stickKey={props.transcript.lastSeq} />
+                    <ActiveDock
+                      rows={props.transcript.rows}
+                      {...(props.workTree === undefined ? {} : { tree: props.workTree })}
+                      /*
+                       * **判形态要的两样，递下去让面板自己判**
+                       * （`topos-team-orchestration` D7）：这一段带着谁
+                       * （`summon.summoned` + 目录里那张团队卡），以及黑板
+                       * （未读那一格由它与游标算出来）。
+                       *
+                       * 判据不放在这里：调用点只知道"现在该不该摆活动面板"，
+                       * 它没有理由知道"活动面板有两种"。挪上来的话，将来多一种
+                       * 形态要同时改两个文件，而漏改的那一处不报错——它只是
+                       * 永远走通用那条路。
+                       */
+                      {...(props.summon === undefined ? {} : { summon: props.summon })}
+                      board={props.board}
+                    />
+                  </>
+                ) : null}
+              </div>
+              {props.composer}
             </div>
-          )}
-        </div>
-      )}
-    </main>
+            {visiblePreview === null ? null : (
+              <div className={styles.previewColumn}>
+                <PreviewOverlay
+                  item={visiblePreview}
+                  metadata={props.library.find((item) => item.id === visiblePreview.id)}
+                  {...(props.actions === undefined
+                    ? {}
+                    : { onReveal: props.actions.revealArtifact })}
+                  onClose={() => view.setTranscriptPreview(null)}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+    </RequestInteractionProvider>
   );
 }
