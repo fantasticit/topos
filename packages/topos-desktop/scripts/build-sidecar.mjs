@@ -38,7 +38,6 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { stagePackageTree } from './stage-package-tree.mjs';
 import { stageExternalRuntimeDependencies } from './stage-runtime-dependencies.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -335,11 +334,6 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
       }
     }
   }
-  await stagePackageTree({
-    name: '@modelcontextprotocol/client',
-    from: path.join(repoRoot, 'packages', 'topos-plugin-mcp', 'dist', 'index.js'),
-    copy,
-  });
   await stageExternalRuntimeDependencies({ copy, repoRoot, packages: SIDECAR_PACKAGES });
   await stageWindowsLauncher(copy, triple);
   return target;
