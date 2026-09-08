@@ -3,3 +3,8 @@ export {
   publishedLibraryRowOf,
   withPublishedArtifact,
 } from '@/features/library/model/library-live.js';
+export {
+  buildLibraryHierarchy,
+  fileVisualKindOf,
+  type FileVisualKind,
+} from '@/features/library/model/library-hierarchy.js';

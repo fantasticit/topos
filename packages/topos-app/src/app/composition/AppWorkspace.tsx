@@ -405,6 +405,7 @@ export function AppWorkspace(props: AppProps) {
     handleCreateWorkspace,
     handleSelectWorkspace,
     handleNew,
+    workspaceManagement,
     handleSend,
     handleStop,
     handleAnswer,
@@ -477,6 +478,7 @@ export function AppWorkspace(props: AppProps) {
               dispatch={dispatch}
               workspaces={workspaces}
               onNew={handleNew}
+              {...workspaceManagement}
               onSelectWorkspace={handleSelectWorkspace}
               onCreateWorkspace={handleCreateWorkspace}
               onToggleCollapsed={() => {
@@ -621,8 +623,6 @@ export function AppWorkspace(props: AppProps) {
                 actions={actions}
                 workspaces={workspaces}
                 onSelectWorkspace={handleSelectWorkspace}
-                onCreateWorkspace={handleCreateWorkspace}
-                onNew={handleNew}
                 skills={live.skills}
                 experts={live.experts}
                 capabilities={live.capabilities}

@@ -21,7 +21,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ComposerWorkspace } from '@/features/conversation/ui/composer/ComposerWorkspace.js';
-import { WorkspacePane } from '@/features/workspaces/ui/WorkspacePane.js';
 
 afterEach(cleanup);
 
@@ -33,54 +32,6 @@ const SPACES = [
 function revealButton(workspaceId: string): HTMLElement | null {
   return document.querySelector(`[data-reveal-workspace="${workspaceId}"]`);
 }
-
-function workspacePane(props: {
-  onSelect?: (workspaceId: string) => void;
-  onReveal?: (workspaceId: string) => void;
-}) {
-  return (
-    <WorkspacePane
-      workspaces={SPACES}
-      sessions={[]}
-      currentId="w"
-      onSelect={props.onSelect ?? (() => undefined)}
-      onCreate={() => undefined}
-      {...(props.onReveal === undefined ? {} : { onReveal: props.onReveal })}
-      onStart={() => undefined}
-    />
-  );
-}
-
-describe('工作区管理页', () => {
-  it('详情区打开的是当前选中的工作区文件夹', async () => {
-    const user = userEvent.setup();
-    const opened: string[] = [];
-    const view = render(workspacePane({ onReveal: (workspaceId) => opened.push(workspaceId) }));
-
-    await user.click(view.container.querySelector('[data-workspace-row="w"]') as Element);
-    await user.click(view.getByRole('button', { name: '在文件管理器中打开' }));
-
-    expect(opened).toEqual(['w']);
-  });
-
-  it('没接这个能力时不画按钮——摆一个点了没反应的图标比没有更糟', () => {
-    render(workspacePane({}));
-
-    expect(document.querySelector('[data-workspace-row="w"]')).not.toBeNull();
-    expect(document.querySelector('[data-workspace-reveal]')).toBeNull();
-  });
-
-  /** 主动作没被挤掉：那一行本来的意思仍然是"切到它上面去"。 */
-  it('行本身照旧是切换工作区', async () => {
-    const user = userEvent.setup();
-    const selected: string[] = [];
-    render(workspacePane({ onSelect: (workspaceId) => selected.push(workspaceId) }));
-
-    await user.click(document.querySelector('[data-workspace-row="other"]') as Element);
-
-    expect(selected).toEqual(['other']);
-  });
-});
 
 describe('输入框上方的工作区菜单', () => {
   async function openMenu(user: ReturnType<typeof userEvent.setup>): Promise<void> {

@@ -7,7 +7,6 @@ import {
   ChevronDown,
   CircleCheck,
   Clock,
-  Folder,
   LayoutGrid,
   Library,
   ListFilter,
@@ -22,11 +21,11 @@ import {
 import { useState, type ComponentType } from 'react';
 
 import { type AppAction, type AppState } from '@/app/composition/app-state.js';
-import { SidebarSessionRow } from '@/features/conversation/index.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
 import { shortcutAriaKeys, shortcutLabel } from '@/features/preferences/index.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { byRecency } from '@/shared/lib/recency.js';
+import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
 import { APP_VERSION } from '../../shared/lib/version.js';
 import { ExpertIcon } from '../../shared/ui/ExpertIcon.js';
 import { BrandLockup } from '../../shared/ui/BrandLockup.js';
@@ -39,9 +38,9 @@ import {
   type PrimaryNavId,
 } from '../routing/nav.js';
 import nav from './nav-item.module.css';
+import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
-  workspaces: Folder,
   library: Library,
   assistants: Bot,
   'expert-skills': ExpertIcon,
@@ -49,7 +48,6 @@ const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
 };
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
-  workspaces: '工作区',
   library: '我的文件',
   assistants: '助理',
   'expert-skills': '专家与技能',
@@ -65,6 +63,9 @@ export function AppSidebar(props: {
   readonly onSelectWorkspace?: (workspaceId: string) => void;
   /** 新建一个空间。**不给即不显示入口**——没有能力就别画按钮。 */
   readonly onCreateWorkspace?: (workspaceId: string, root?: string) => void;
+  readonly onNewInWorkspace?: (workspaceId: string) => void;
+  readonly onRenameWorkspace?: (workspaceId: string, name: string) => void;
+  readonly onRemoveWorkspace?: (workspaceId: string) => void;
   /**
    * 归档一条任务。同样是**不给即不显示入口**。
    *
@@ -88,6 +89,7 @@ export function AppSidebar(props: {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [phaseFilter, setPhaseFilter] = useState<'all' | UiSession['phase']>('all');
+  const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
   const collapsed = state.sidebarCollapsed;
   const sidebarShortcut = shortcutLabel(state.appShortcuts.toggleSidebar);
   const newTaskShortcut = shortcutLabel(state.appShortcuts.newTask);
@@ -259,23 +261,22 @@ export function AppSidebar(props: {
                 onOpenChange={setCollapsedTasksOpen}
                 content={
                   <div className={styles.collapsedTasks} data-collapsed-task-list="true">
-                    {sessions.length === 0 ? (
+                    {hasNoWorkspaceContent(sessions, props.workspaces) ? (
                       <div className={styles.sectionTitle}>还没有任务</div>
                     ) : (
-                      sessions.map((session) => (
-                        <SidebarSessionRow
-                          key={session.sessionId}
-                          session={session}
-                          current={session.sessionId === state.currentSessionId}
-                          onClick={() => {
-                            dispatch({ type: 'select-session', sessionId: session.sessionId });
-                            // Popover 的 click trigger 会在同一轮冒泡结束时再次切换 open。
-                            // 延后一拍关闭，确保选中任务后的最终状态一定是收起。
-                            queueMicrotask(() => setCollapsedTasksOpen(false));
-                          }}
-                          onArchive={props.onArchiveSession}
-                        />
-                      ))
+                      <SidebarWorkspaceGroups
+                        workspaces={props.workspaces}
+                        sessions={sessions}
+                        currentWorkspaceId={state.workspaceId}
+                        currentSessionId={state.currentSessionId}
+                        hideEmpty={isTaskFilterActive(needle, phaseFilter)}
+                        onSelectWorkspace={props.onSelectWorkspace}
+                        onSelectSession={(session) => {
+                          selectWorkspaceSession(props, state, dispatch, session);
+                          queueMicrotask(() => setCollapsedTasksOpen(false));
+                        }}
+                        onArchiveSession={props.onArchiveSession}
+                      />
                     )}
                   </div>
                 }
@@ -316,7 +317,7 @@ export function AppSidebar(props: {
                       onClick={() => setTasksCollapsed((current) => !current)}
                     >
                       <span>
-                        任务 ({matched.length}
+                        工作区 ({props.workspaces.length}) · 任务 ({matched.length}
                         {phaseFilter === 'all' ? '' : `/${String(state.sessions.length)}`})
                       </span>
                       <ChevronDown
@@ -324,6 +325,10 @@ export function AppSidebar(props: {
                         className={tasksCollapsed ? styles.sectionChevronCollapsed : undefined}
                       />
                     </Button>
+                    <WorkspaceCreateButton
+                      enabled={props.onCreateWorkspace !== undefined}
+                      onClick={() => setCreateWorkspaceOpen(true)}
+                    />
                     <Popover
                       placement="bottomLeft"
                       trigger="click"
@@ -373,17 +378,22 @@ export function AppSidebar(props: {
                       {needle !== '' && sessions.length === 0 ? (
                         <div className={styles.searchEmpty}>没有找到匹配的任务</div>
                       ) : null}
-                      {sessions.map((session) => (
-                        <SidebarSessionRow
-                          key={session.sessionId}
-                          session={session}
-                          current={session.sessionId === state.currentSessionId}
-                          onClick={() => {
-                            dispatch({ type: 'select-session', sessionId: session.sessionId });
-                          }}
-                          onArchive={props.onArchiveSession}
-                        />
-                      ))}
+                      <SidebarWorkspaceGroups
+                        workspaces={props.workspaces}
+                        sessions={sessions}
+                        currentWorkspaceId={state.workspaceId}
+                        currentSessionId={state.currentSessionId}
+                        hideEmpty={isTaskFilterActive(needle, phaseFilter)}
+                        onSelectWorkspace={props.onSelectWorkspace}
+                        onSelectSession={(session) => {
+                          selectWorkspaceSession(props, state, dispatch, session);
+                        }}
+                        onNewTask={props.onNewInWorkspace}
+                        onArchiveSession={props.onArchiveSession}
+                        onRevealWorkspace={props.onRevealWorkspace}
+                        onRenameWorkspace={props.onRenameWorkspace}
+                        onRemoveWorkspace={props.onRemoveWorkspace}
+                      />
                       {matched.length > SESSION_LIST_LIMIT && !showAllSessions ? (
                         <Button
                           type="text"
@@ -420,8 +430,64 @@ export function AppSidebar(props: {
           </div>
         </nav>
       </>
+      <WorkspaceCreateDialog
+        open={createWorkspaceOpen}
+        onClose={() => setCreateWorkspaceOpen(false)}
+        onConfirm={props.onCreateWorkspace}
+      />
     </>
   );
+}
+
+function WorkspaceCreateButton(props: { readonly enabled: boolean; readonly onClick: () => void }) {
+  if (!props.enabled) {
+    return null;
+  }
+  return (
+    <Button
+      type="text"
+      size="small"
+      className={styles.sectionAction ?? ''}
+      data-create-workspace="true"
+      aria-label="新建工作区"
+      icon={<Plus size={14} />}
+      onClick={props.onClick}
+    />
+  );
+}
+
+function WorkspaceCreateDialog(props: {
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly onConfirm?: ((workspaceId: string, root?: string) => void) | undefined;
+}) {
+  if (props.onConfirm === undefined) {
+    return null;
+  }
+  return <CreateWorkspaceModal {...props} onConfirm={props.onConfirm} />;
+}
+
+function hasNoWorkspaceContent(
+  sessions: readonly UiSession[],
+  workspaces: readonly ListedWorkspace[],
+): boolean {
+  return sessions.length === 0 && workspaces.length === 0;
+}
+
+function isTaskFilterActive(needle: string, phase: 'all' | UiSession['phase']): boolean {
+  return needle !== '' || phase !== 'all';
+}
+
+function selectWorkspaceSession(
+  props: { readonly onSelectWorkspace?: (workspaceId: string) => void },
+  state: AppState,
+  dispatch: (action: AppAction) => void,
+  session: UiSession,
+): void {
+  if (session.workspaceId !== state.workspaceId) {
+    props.onSelectWorkspace?.(session.workspaceId);
+  }
+  dispatch({ type: 'select-session', sessionId: session.sessionId });
 }
 
 function navActive(id: PrimaryNavId, route: MainRoute): boolean {

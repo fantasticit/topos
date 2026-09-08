@@ -15,7 +15,6 @@ import { LibraryPane } from '@/features/library/index.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
 import type { DormantSkillsPort, SummonPort } from '@/features/skill-catalog/application/index.js';
 import { type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
-import { WorkspacePane } from '@/features/workspaces/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
@@ -32,8 +31,6 @@ interface WorkspaceRoutesProps {
   actions?: HostActions | undefined;
   workspaces: readonly ListedWorkspace[];
   onSelectWorkspace: (workspaceId: string) => void;
-  onCreateWorkspace: (workspaceId: string, root?: string) => void;
-  onNew: () => void;
   onUseSkill?: ((skill: string) => void) | undefined;
   skills: readonly ListedAsset[];
   experts: readonly ListedAsset[];
@@ -67,33 +64,11 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
       {state.route === 'library' ? (
         <LibraryPane
           items={props.library}
+          workspaces={props.workspaces}
+          sessions={state.sessions}
           onAddToTask={props.onAddFilesToTask}
           onRetrieve={props.onRetrieve}
           {...libraryHandlers(props.actions)}
-        />
-      ) : null}
-      {state.route === 'workspaces' ? (
-        <WorkspacePane
-          workspaces={props.workspaces}
-          sessions={state.sessions}
-          currentId={state.workspaceId}
-          onSelect={(workspaceId) => {
-            props.onSelectWorkspace(workspaceId);
-            dispatch({ type: 'workspace', workspaceId });
-            dispatch({ type: 'route', route: 'workspaces' });
-          }}
-          onCreate={props.onCreateWorkspace}
-          {...(props.actions === undefined
-            ? {}
-            : {
-                onReveal: (workspaceId: string) => {
-                  void props.actions?.revealWorkspace(workspaceId);
-                },
-              })}
-          onStart={() => {
-            props.onNew();
-            dispatch({ type: 'route', route: 'launchpad' });
-          }}
         />
       ) : null}
       {state.route === 'connectors' ||

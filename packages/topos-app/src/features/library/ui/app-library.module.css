@@ -241,6 +241,53 @@
   min-width: 0;
 }
 
+.name[data-library-node='workspace'],
+.name[data-library-node='task'] {
+  align-items: center;
+  font-weight: 600;
+}
+
+.name[data-library-node='workspace'] > svg {
+  color: hsl(var(--tone-amber));
+}
+
+.name[data-library-node='task'] > svg {
+  color: hsl(var(--tone-blue));
+}
+
+.groupCount {
+  padding-inline: 7px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.08);
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.fileIcon {
+  flex: none;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.fileIcon[data-file-icon='code'],
+.fileIcon[data-file-icon='data'] {
+  color: hsl(var(--tone-blue));
+}
+
+.fileIcon[data-file-icon='spreadsheet'] {
+  color: hsl(var(--tone-green));
+}
+
+.fileIcon[data-file-icon='presentation'],
+.fileIcon[data-file-icon='archive'] {
+  color: hsl(var(--tone-amber));
+}
+
+.fileIcon[data-file-icon='image'] {
+  color: hsl(var(--tone-violet));
+}
+
 /*
  * 「交付目录里已没有」这一句。用 amber 而不是 danger：这不是一次失败，
  * 是一条事实——他自己删掉了那个文件，而资料库里的那一份仍然取得回。

@@ -24,11 +24,13 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  EMPTY_SYSTEM_CONFIG,
   SYSTEM_CONFIG_KEY,
   createProcessContext,
   readSystemConfig,
   registerWorkspaceEntry,
   removeWorkspaceEntry,
+  visibleWorkspaceEntries,
   writeSystemConfig,
   type SystemConfig,
 } from '@/composition';
@@ -117,6 +119,23 @@ describe('系统配置的落点', () => {
       await writeSystemConfig(runtime.docs, config);
 
       expect(await readSystemConfig(runtime.docs)).toEqual(config);
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('隐藏工作区不再进入列表，但登记与路径保持不变', async () => {
+    const { process: runtime } = await openFresh();
+    try {
+      const config: SystemConfig = {
+        ...EMPTY_SYSTEM_CONFIG,
+        workspaces: [{ id: 'w1', name: '项目', root: '/tmp/项目', hidden: true }],
+      };
+      await writeSystemConfig(runtime.docs, config);
+
+      const stored = await readSystemConfig(runtime.docs);
+      expect(stored.workspaces).toEqual(config.workspaces);
+      expect(visibleWorkspaceEntries(stored)).toEqual([]);
     } finally {
       runtime.dispose();
     }

@@ -1,7 +1,5 @@
-/**
- * 资料库永远扁表、永远跨空间。出处落在 data-*，不绑文案。
- */
-import { cleanup, render, screen } from '@testing-library/react';
+/** 资料库跨空间，并以工作区 → 任务 → 文件保留出处。 */
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LibraryPane } from '@/features/library/ui/AppLibrary.js';
@@ -22,13 +20,17 @@ const ROW: LibraryRow = {
   sessionId: 's1',
 };
 
-describe('资料库扁表', () => {
-  it('没有空间段控；有 workspaceId 的行标出处', () => {
+describe('资料库层级', () => {
+  it('没有空间段控；有 workspaceId 的行进入两组工作区祖先', () => {
     render(
       <LibraryPane
         items={[
           { ...ROW, workspaceId: 'w1' },
           { ...ROW, id: 'a2', workspaceId: 'w2' },
+        ]}
+        workspaces={[
+          { id: 'w1', name: '甲' },
+          { id: 'w2', name: '乙' },
         ]}
       />,
     );
@@ -39,17 +41,14 @@ describe('资料库扁表', () => {
         .map((node) => node.getAttribute('data-library-id'))
         .sort(),
     ).toEqual(['a1', 'a2']);
-    expect(
-      screen
-        .getAllByTestId('library-workspace')
-        .map((node) => node.dataset.libraryWorkspace)
-        .sort(),
-    ).toEqual(['w1', 'w2']);
+    expect(document.querySelectorAll('[data-library-node="workspace"]')).toHaveLength(2);
+    expect(document.querySelectorAll('[data-testid="library-workspace"]')).toHaveLength(0);
   });
 
-  it('无 workspaceId 的行不标出处', () => {
+  it('无 workspaceId 的行仍进入一组明确的兜底祖先', () => {
     render(<LibraryPane items={[ROW]} />);
-    expect(screen.queryAllByTestId('library-workspace')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-library-node="workspace"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-testid="library-workspace"]')).toHaveLength(0);
   });
 
   it('时间给人看短格式，测试只认时间戳属性', () => {

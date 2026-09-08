@@ -11,6 +11,8 @@ import {
   createWorkspace,
   loadWorkspaceScope,
   rememberName,
+  removeWorkspace,
+  renameWorkspace,
 } from '@/app/composition/host-commands.js';
 import { type LiveAction } from '@/app/composition/live-state.js';
 import { interruptTurn } from '@/features/conversation/data/index.js';
@@ -97,17 +99,49 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
     id: string,
   ) => Promise<{ mediaType: string; bytes: string } | undefined> = (id) =>
     retrieveArtifact(bridge, id, onRetrieve);
+  const workspaceManagement = createWorkspaceManagement(input);
   return {
     handleSelectModel,
     handleCreateWorkspace,
     handleSelectWorkspace,
     handleNew,
+    workspaceManagement,
     handleSend,
     handleStop,
     handleAnswer,
     handleModelAction,
     handleSaveName,
     handleRetrieve,
+  };
+}
+
+function createWorkspaceManagement(input: WorkspaceCommandInput) {
+  const { bridge, state, workspaces, dispatch, dispatchLive } = input;
+  if (bridge === undefined) {
+    return {};
+  }
+  return {
+    onNewInWorkspace: (workspaceId: string) => {
+      dispatch({ type: 'workspace', workspaceId });
+      void createLiveSession(bridge, workspaceId, workspaces, dispatch, dispatchLive);
+    },
+    onRenameWorkspace: (workspaceId: string, name: string) => {
+      void renameWorkspace(bridge, workspaceId, name, dispatchLive).catch(reportTo(dispatchLive));
+    },
+    onRemoveWorkspace: (workspaceId: string) => {
+      void removeWorkspace(bridge, workspaceId, dispatchLive)
+        .then(async (remaining) => {
+          if (workspaceId !== state.workspaceId) {
+            return;
+          }
+          const next = remaining[0];
+          dispatch({ type: 'workspace', workspaceId: next?.id ?? '' });
+          if (next !== undefined) {
+            await loadWorkspaceScope(bridge, next.id, dispatchLive);
+          }
+        })
+        .catch(reportTo(dispatchLive));
+    },
   };
 }
 

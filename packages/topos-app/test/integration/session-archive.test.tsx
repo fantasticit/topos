@@ -37,6 +37,9 @@ function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
       if (method === 'session.archive') {
         return { archived: true };
       }
+      if (!Object.hasOwn(rows, method)) {
+        throw new Error(`未知方法 ${method}`);
+      }
       return rows[method] ?? [];
     }),
     attach: vi.fn(),
@@ -53,12 +56,13 @@ describe('归档会话', () => {
     expect(bridge.calls[0]).toEqual({ method: 'session.archive', params: { sessionId: 's1' } });
   });
 
-  it('归档后重问一次会话表——列表由宿主说了算，不本地猜', async () => {
+  it('归档后优先重问全部工作区的会话表——列表由宿主说了算，不本地猜', async () => {
     const bridge = fakeBridge({ 'session.list': [] });
 
     await archiveSession(bridge, 's1', 'w1', () => undefined);
 
-    expect(bridge.calls[1]).toEqual({ method: 'session.list', params: { workspaceId: 'w1' } });
+    expect(bridge.calls[1]).toEqual({ method: 'session.list-all' });
+    expect(bridge.calls[2]).toEqual({ method: 'session.list', params: { workspaceId: 'w1' } });
   });
 
   it('宿主说没了就没了', async () => {
@@ -73,6 +77,15 @@ describe('归档会话', () => {
       ['s2'],
       [{ type: 'hydrate', sessions: [session('s2')] }],
     ]);
+  });
+
+  it('新宿主返回空的全局清单时不再回问旧接口', async () => {
+    const bridge = fakeBridge({ 'session.list-all': [], 'session.list': [session('s1')] });
+
+    const sessions = await archiveSession(bridge, 's1', 'w1', () => undefined);
+
+    expect(sessions).toEqual([]);
+    expect(bridge.calls).toHaveLength(2);
   });
 
   /*
@@ -121,12 +134,13 @@ describe('归档会话', () => {
     expect(shown).toEqual(['刚建的', 'b-上周的', 'a-去年的']);
   });
 
-  it('没有工作区标识时不硬编一个——那一问问的是所有会话', async () => {
+  it('旧宿主降级时，没有工作区标识就不硬编一个', async () => {
     const bridge = fakeBridge({ 'session.list': [] });
 
     await archiveSession(bridge, 's1', '', () => undefined);
 
-    expect(bridge.calls[1]).toEqual({ method: 'session.list' });
+    expect(bridge.calls[1]).toEqual({ method: 'session.list-all' });
+    expect(bridge.calls[2]).toEqual({ method: 'session.list' });
   });
 
   it('宿主不认这个方法时把话说出来，而不是静默什么都没发生', async () => {

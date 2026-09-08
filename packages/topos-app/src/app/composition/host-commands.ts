@@ -13,6 +13,7 @@ import { asSessions } from '@/features/conversation/data/index.js';
 import { asModelDoc } from '@/features/models/data/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { asWorkspaces } from '@/features/workspaces/data/index.js';
+import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { HostBridge } from '../../platform/host/host-bridge.js';
 
 /**
@@ -172,7 +173,7 @@ export async function loadWorkspaceScope(
 ): Promise<void> {
   await bridge.call('workspace.select', { workspaceId });
   const scope = { workspaceId };
-  const sessions = asSessions(await bridge.call('session.list', scope));
+  const sessions = await listAllSessions(bridge, workspaceId);
   const { skills, experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
   /*
    * **这里不拉资料库。**
@@ -325,6 +326,28 @@ export async function createWorkspace(
   await loadWorkspaceScope(bridge, workspaceId, dispatch);
 }
 
+export async function renameWorkspace(
+  bridge: HostBridge,
+  workspaceId: string,
+  name: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<void> {
+  await bridge.call('workspace.rename', { workspaceId, name });
+  dispatch({ type: 'hydrate', workspaces: asWorkspaces(await bridge.call('workspace.list')) });
+}
+
+export async function removeWorkspace(
+  bridge: HostBridge,
+  workspaceId: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<readonly ListedWorkspace[]> {
+  await bridge.call('workspace.remove', { workspaceId });
+  const workspaces = asWorkspaces(await bridge.call('workspace.list'));
+  const sessions = await listAllSessions(bridge);
+  dispatch({ type: 'hydrate', workspaces, sessions });
+  return workspaces;
+}
+
 /**
  * 归档一个会话：宿主会中断它、从会话表移除、释放写锁与会话锁。
  *
@@ -340,13 +363,12 @@ export async function createWorkspace(
 export async function archiveSession(
   bridge: HostBridge,
   sessionId: string,
-  workspaceId: string,
+  _workspaceId: string,
   dispatch: (action: LiveAction) => void,
 ): Promise<readonly UiSession[] | undefined> {
   try {
     await bridge.call('session.archive', { sessionId });
-    const scope = workspaceId === '' ? undefined : { workspaceId };
-    const sessions = asSessions(await bridge.call('session.list', scope)).filter(
+    const sessions = (await listAllSessions(bridge, _workspaceId)).filter(
       (one) => one.sessionId !== sessionId,
     );
     dispatch({ type: 'hydrate', sessions });
@@ -355,6 +377,22 @@ export async function archiveSession(
     dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
     return undefined;
   }
+}
+
+async function listAllSessions(
+  bridge: HostBridge,
+  fallbackWorkspaceId?: string,
+): Promise<readonly UiSession[]> {
+  try {
+    const result = await bridge.call('session.list-all');
+    if (Array.isArray(result)) {
+      return asSessions(result);
+    }
+  } catch {
+    // 旧版宿主不认识跨工作区方法；下面退回原有清单。
+  }
+  const scope = fallbackWorkspaceId ? { workspaceId: fallbackWorkspaceId } : undefined;
+  return asSessions(await bridge.call('session.list', scope));
 }
 
 /**

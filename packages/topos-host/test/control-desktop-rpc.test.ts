@@ -218,6 +218,66 @@ describe('工作区与上传经控制面', () => {
     });
   });
 
+  it('重命名只改列表显示名，不改工作区目录或清单名', async () => {
+    await withHost(async (host) => {
+      await call(host, 'workspace.create', { workspaceId: 'w-rename', name: '原名称' });
+      const before = await host.workspaceOf('w-rename');
+
+      await call(host, 'workspace.rename', { workspaceId: 'w-rename', name: '新名称' });
+      const listed = await call(host, 'workspace.list');
+      const rows = 'result' in listed ? (listed.result as { id: string; name: string }[]) : [];
+      const after = await host.workspaceOf('w-rename');
+
+      expect(rows.find((one) => one.id === 'w-rename')?.name).toBe('新名称');
+      expect(after.scope.root).toBe(before.scope.root);
+      expect(after.manifest.name).toBe('原名称');
+    });
+  });
+
+  it('从列表移除后目录和文件仍保留，重新创建同一登记可恢复显示', async () => {
+    await withHost(async (host) => {
+      await call(host, 'workspace.create', { workspaceId: 'w-hide', name: '保留内容' });
+      const workspace = await host.workspaceOf('w-hide');
+      const marker = path.join(workspace.scope.root, '保留.txt');
+      await writeFile(marker, '仍在', 'utf8');
+
+      await call(host, 'workspace.remove', { workspaceId: 'w-hide' });
+      const hidden = await call(host, 'workspace.list');
+
+      expect(
+        'result' in hidden
+          ? (hidden.result as { id: string }[]).some((one) => one.id === 'w-hide')
+          : true,
+      ).toBe(false);
+      expect(await readFile(marker, 'utf8')).toBe('仍在');
+
+      await call(host, 'workspace.create', { workspaceId: 'w-hide', name: '再次显示' });
+      const restored = await call(host, 'workspace.list');
+      expect(
+        'result' in restored
+          ? (restored.result as { id: string; name: string }[]).find((one) => one.id === 'w-hide')
+              ?.name
+          : undefined,
+      ).toBe('再次显示');
+    });
+  });
+
+  it('一次列出全部可见工作区的任务，并排除已移除工作区', async () => {
+    await withHost(async (host) => {
+      await host.createWorkspace('w-a', 'A');
+      await host.createSession('s-a', 'w-a');
+      await host.createWorkspace('w-b', 'B');
+      await host.createSession('s-b', 'w-b');
+      await call(host, 'workspace.remove', { workspaceId: 'w-b' });
+
+      const listed = await call(host, 'session.list-all');
+      const rows =
+        'result' in listed ? (listed.result as { sessionId: string; workspaceId: string }[]) : [];
+
+      expect(rows.map((one) => [one.sessionId, one.workspaceId])).toEqual([['s-a', 'w-a']]);
+    });
+  });
+
   it('上传落进选中工作区的 uploads/，客户端拿到的是相对路径', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
