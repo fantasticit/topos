@@ -51,9 +51,18 @@
 - [x] Minor：两个核不上的数字改对——`openspec` 下非文档文件实测 **62**（本 change 自己新增的 `.openspec.yaml` 就是第 62 个）；「632 份包内文档」改成可复现的命令与实测值 646
 - [x] 建议：括号子 shell `(cd x && git push)` 连 `cd` 都解析不出来，比「决心绕过」更接近手滑，登记进已知口子一并交用户裁定
 
+## 第五轮独立 review 的处理
+
+- [x] **Minor（但改了实现）**：并集之后仍漏一档——「一个合并提交夹带、另一个合并提交又删掉」，两条路都看不见（树里净变化为零、log 不展开合并）。`logArgsFor` 加 `--cc`；随后发现 log 那条在它自己那一档已是超集（夹带的文件在每个父里都不存在，`--cc` 必然打印），于是把树对比那条从线性档撤掉——留着只是一条**杀不死的冗余变异**。`design.md` 里那句「只用其中一条都留着口子」的绝对化断言随之改掉
+- [x] Minor：「并集不去重」此前只红 1 条，因为「N 个文件」这句审计记录在脚本层零覆盖。端到端那条加上 `expect(stderr).toContain('1 个文件')`，现在红 2 条
+- [x] Minor：「末尾 9 条真跑脚本」实测 8 条；`proposal.md` 的 `Scope` 少列 `affected-test-targets.mjs` 与 `handoff.md` 两个实际改动的文件。均已改正
+- [x] Minor：`design.md` 把 `cd 别处 && git push` 说成绕得开——**实测不绕**（解析器把前导 `cd` 转成 `-C`，读的是目标仓库自己的标记）。真正绕得开的是**括号子 shell** `(cd x && git push)`，已改正并单独登记
+- [x] 建议采纳：`amend` / `rebase` 那一档挡不住「加了又删」，作为判据本身的边界登记进已知口子
+- [ ] **不在本 change 处理**：`guard-git-branch.{mjs,test.ts}` 同样不在 `TARGETED_TEST_ENTRIES` 里（而本门禁 import 它的 `parseGitSubcommands`）。同形态、一行修法，但越出本 change 的 `Scope`——按「范围」纪律不顺手修，建议单开
+
 ## 验证
 
-- [x] `tools/` 五份用例全绿（`guard-push-review` 由 7 条增至 **35** 条，其中末尾 9 条在临时仓库里真跑脚本）
+- [x] `tools/` 五份用例全绿（`guard-push-review` 由 7 条增至 **35** 条，其中末尾 8 条在临时仓库里真跑脚本）
 - [x] `npx eslint tools/ --max-warnings=0`、`npx prettier --check` 改动文件：干净
-- [x] **变异检验八处（在当前 HEAD 上整表重跑），全部被杀死**：只用 log（合并提交夹带溜过去）→ 红 1；只用 diff（加了又删溜过去）→ 红 1；并集不去重 → 红 2；去掉 `--no-renames` → 红 2；判定不了改成放行 → 红 2；删掉 stderr 留声 → 红 2；退回整目录豁免 → 红 2；`reviewStillValid` 的 `=== false` 放宽 → 红 2
+- [x] **变异检验八处（在当前 HEAD 上整表重跑），全部被杀死**：去掉 `--cc`（合并夹带溜过去）→ 红 2；线性档也走 diff（加了又删溜过去）→ 红 1；祖先判定反转 → 红 1；并集不去重 → 红 2；去掉 `--no-renames` → 红 5；判定不了改成放行 → 红 2；删掉 stderr 留声 → 红 2；退回整目录豁免 → 红 2
 - [x] **端到端实测**（`echo '{"tool_input":{"command":"git push"}}' | node tools/guard-push-review.mjs`）：标记精确匹配 → 0 无输出；纯文档提交 → 0 且留声；改一行代码 → 2 阻断；标记非法 → 2 阻断

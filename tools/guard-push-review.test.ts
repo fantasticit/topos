@@ -193,6 +193,8 @@ describe('推送前独立审查门禁', () => {
       'log',
       '--name-only',
       '--no-renames',
+      // 不展开合并提交自己那一份的话，「一个合并夹带、另一个合并删掉」两条路都看不见。
+      '--cc',
       '--pretty=format:',
       'abc..HEAD',
     ]);
@@ -317,6 +319,11 @@ describe('推送门禁跑起来之后', () => {
     // 留声本身就是不变量：删掉那行 stderr，纯函数用例一条都不会红。
     expect(stderr.trim().length).toBeGreaterThan(0);
     expect(stderr).toContain('沿用该次审查结论放行');
+    /*
+     * 「N 个文件」是这行审计记录的一部分，而 `git log` 会为每个提交各打印一次同名
+     * 文件——不去重就会把一份文件说成两份。这条断言是它在脚本层唯一的守卫。
+     */
+    expect(stderr).toContain('1 个文件');
   });
 
   test('碰了代码：阻断，并说清下一步', () => {

@@ -129,10 +129,14 @@ export function diffArgsFor(markerSha) {
  * 连同内容照样推上远端，而门禁还打出一行「没有任何文件变化」。这不需要刻意为之：
  * `git revert` 一个试错提交、加了又删一份 `.env`，都是这个形状。
  *
+ * **`--cc` 展开合并提交自己那一份改动**。不加的话（`--diff-merges=off` 是默认），
+ * 「一个合并提交夹带进来、另一个合并提交又删掉」这一档两条路都看不见：树对比里它净
+ * 变化为零，log 里它压根不打印。独立 review 实测复现过。
+ *
  * `--pretty=format:` 把提交头压成空行，与文件名混在一起交给调用方按空串过滤。
  */
 export function logArgsFor(markerSha) {
-  return ['log', '--name-only', '--no-renames', '--pretty=format:', `${markerSha}..HEAD`];
+  return ['log', '--name-only', '--no-renames', '--cc', '--pretty=format:', `${markerSha}..HEAD`];
 }
 
 /**
@@ -265,25 +269,22 @@ function changedFilesSince(markerSha, globalArgs = []) {
     return null;
   }
   /*
-   * **两条都要问，取并集。** 各自兜住对方漏的那一半：
+   * **两档各一条路，各自是那一档的完整答案。**
    *
-   *  - `git diff` 比两棵**树**：合并提交里独有的改动（冲突解决时顺手带进来的那种）在
-   *    树差里跑不掉，但「加了又删」在它眼里等于什么都没做。
-   *  - `git log --name-only` 逐个提交看碰过什么：「加了又删」挡得住，但它**默认不展开
-   *    合并提交的文件列表**（`--diff-merges=off`），于是只存在于合并提交里的改动一个字
-   *    都不打印——独立 review 实测：树里明明有 `packages/a/src/evil.ts`，log 只看见那份
-   *    `.md`，门禁放行还打出「代码树未变」。
+   *  - marker 还是 HEAD 的祖先（`git push` 的常态）：走 `git log --name-only --cc`。
+   *    范围内每个提交碰过什么都算数，「加了又删」挡得住；`--cc` 让**合并提交自己那份
+   *    改动**也展开——不加它，冲突解决时 `git add -A` 夹带进来的文件一个字都不打印
+   *    （`--diff-merges=off` 是默认），独立 review 实测复现过。
+   *  - marker 不是祖先（`commit --amend`、`rebase`）：那段历史已经不存在，只能比两棵树。
+   *    这一档天然只看得见净变化——「加了又删」在这里挡不住，如实记在 change 的已知口子。
    *
-   * 只用其中一条都留着一个能送未审代码出去的口子，所以两条都跑、结果取并集。marker
-   * 不是 HEAD 祖先时（`commit --amend`、`rebase`）那段历史已经不存在，只剩树对比。
+   * 曾经两条一起跑取并集，但 `--cc` 补上之后 log 那条在它自己那一档已经是超集：夹带
+   * 进来的文件在每个父里都不存在，`--cc` 必然打印它。留着树对比只是一条杀不死的冗余，
+   * 按本仓的规矩不留。
    */
   const linear = gitSucceeds(['merge-base', '--is-ancestor', markerSha, 'HEAD'], globalArgs);
-  const fromDiff = gitOutput(diffArgsFor(markerSha), globalArgs);
-  const fromLog = linear ? gitOutput(logArgsFor(markerSha), globalArgs) : '';
-  if (fromDiff === null || fromLog === null) {
-    return null;
-  }
-  return mergedFileList(fromDiff, fromLog);
+  const out = gitOutput(linear ? logArgsFor(markerSha) : diffArgsFor(markerSha), globalArgs);
+  return out === null ? null : mergedFileList(out);
 }
 
 function readMarker(globalArgs = []) {
