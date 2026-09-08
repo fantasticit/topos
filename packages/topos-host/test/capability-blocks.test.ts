@@ -67,7 +67,10 @@ describe('能力块清单', () => {
       'workflow',
     ]);
     expect(CAPABILITY_BLOCKS.map((one) => one.packageName)).toEqual(
-      CAPABILITY_BLOCKS.map((one) => `@topos/plugin-${one.id}`),
+      CAPABILITY_BLOCKS.map((one) =>
+        // 配置键保留原身份，包名明确为助理消息通道。
+        one.id === 'connectors' ? '@topos/plugin-assistant-channels' : `@topos/plugin-${one.id}`,
+      ),
     );
   });
 

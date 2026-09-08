@@ -99,7 +99,7 @@ const DESKTOP_BLACKLIST = [
  *   漏铺的现象是「专家清单里少了 27 个人」而没有任何一处报错。
  */
 /**
- * - `@topos/plugin-assistant-channels` 与两个 `@topos/connector-*`：桌面组合根持有连接器引擎，
+ * - `@topos/plugin-assistant-channels` 与两个 `@topos/assistant-channel-*`：桌面组合根持有消息通道引擎，
  *   并明确装配微信和企业微信两个提供方。它们必须随 sidecar 一起铺进桌面产物。
  */
 const RUNTIME_ALLOWLIST = [
