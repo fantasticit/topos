@@ -10,15 +10,15 @@
 
 ## 用例
 
-- [x] 删掉随判据消失的：`logArgsFor` / `mergedFileList` 的纯函数用例、`merge -s ours`、合并夹带后又删掉
+- [x] 删掉随判据消失的：`logArgsFor` / `mergedFileList` / `codeChangedFromDiff` 的纯函数用例、`merge -s ours`
 - [x] 新增：`amend` 之后阻断
-- [x] **变松的两档改成如实断言 + 成对钉边界**：「先提交代码再删掉：放行（简化后的已知代价）」与「合并提交里夹带的代码留在树里：仍然阻断」
+- [x] **变松的两档各一条如实断言，再加一条钉边界**：「先提交代码再删掉：放行」与「合并里夹带、下一个合并又删掉：放行」（两档的代价），对着「合并提交里夹带的代码留在树里：仍然阻断」（区别只在有没有被后来的提交删掉）。第二条一度漏掉，见下面第三轮 review
 
 ## 验证
 
 - [x] `tools/guard-push-review.test.ts` 全绿。用例的**增删形态**（不写条数，理由同变异表）：纯删 `logArgsFor` / `mergedFileList` / `codeChangedFromDiff` 三个已删导出的纯函数用例，以及 `merge -s ours`、`--cc` 依赖的那几条端到端；纯增「改写到标记本身之后：阻断」；**原地翻转期望**「加了又删」与「合并里夹带、下一个合并又删掉」（阻断 → 放行，钉住代价）。
 - [x] 脚本删掉 `logArgsFor`、`mergedFileList`、`codeChangedFromDiff` 三个导出与并集逻辑；判据核心 9 行（行数总数不记：它随每次注释改动漂移，同一份文件里已经抄错过一次）
-- [x] `tools/` 下八份 `*.test.ts` 全绿（`pnpm --filter ./tools run test`）。注：直接 `npx vitest run` 会多收一个 `eslint-plugin-topos/index.test.cjs` 并报 "No test suite found"——**既有失败，`origin/main` 上同样存在**，与本改动无关。`npx eslint tools/ --max-warnings=0`、`npx prettier --check` 改动文件：干净
+- [x] `pnpm --filter ./tools run test` 全绿（它按名字跑七份；`verify-files.test.ts` 不在这个脚本里，单跑也绿）。注：裸 `npx vitest run` 会多收一个 `eslint-plugin-topos/index.test.cjs` 并报 "No test suite found"——那份设计上是 `node index.test.cjs` 直跑，**既有失败、`origin/main` 上同样存在**，与本改动无关。`npx eslint tools/ --max-warnings=0`、`npx prettier --check` 改动文件：干净
 - [x] **变异检验十处，全部被杀死。记形态，不记条数**——
 
   | 把这一处改成                                                         | 结果 |
