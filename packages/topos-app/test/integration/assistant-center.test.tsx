@@ -120,7 +120,7 @@ it('飞书连接器入口直接启动用户授权，不写入应用凭据', asyn
     import: vi.fn(),
   };
   render(<ExternalConnectorCenter port={port} />);
-  fireEvent.click(screen.getByRole('button', { name: /^连\s*接$/u }));
+  fireEvent.click(screen.getByRole('button', { name: '连接 飞书连接器' }));
   await waitFor(() => expect(connectFeishu).toHaveBeenCalledOnce());
   expect(port.configureManaged).not.toHaveBeenCalled();
 });

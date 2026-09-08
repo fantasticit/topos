@@ -1,7 +1,9 @@
+import { handleMeetingSetup } from './connectors/tencent-meeting/rpc.js';
+import { clearMeetingProfile, meetingProfile } from './connectors/tencent-meeting/client.js';
 import { clearLarkProfile } from './connectors/lark-cli/cleanup.js';
 import { larkProfile } from './connectors/lark-cli/client.js';
 import { handleLarkSetup } from './connectors/lark-cli/rpc.js';
-import { managedControl, canvaCredentialPath } from './connectors/managed-control.js';
+import { managedControl, oauthCredentialPath } from './connectors/managed-control.js';
 import { join } from 'node:path';
 import { managedConnectorDraft, managedMcpClientFactory } from './connectors/managed-tools.js';
 import { rm } from 'node:fs/promises';
@@ -31,6 +33,9 @@ import type { ToposHost } from './host.js';
 import { readDisabledCapabilities } from './capability-state.js';
 
 export const MCP_METHODS = Object.freeze([
+  'mcp.tencent-meeting-connect',
+  'mcp.tencent-meeting-status',
+  'mcp.tencent-meeting-cancel',
   'mcp.feishu-connect',
   'mcp.feishu-status',
   'mcp.feishu-cancel',
@@ -66,6 +71,12 @@ async function dispatchMcp(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if (method.startsWith('mcp.tencent-meeting-')) {
+    if (method === 'mcp.tencent-meeting-connect') {
+      await assertMcpEnabled(host);
+    }
+    return handleMeetingSetup(host, method, params);
+  }
   if (method.startsWith('mcp.feishu-')) {
     if (method === 'mcp.feishu-connect') {
       await assertMcpEnabled(host);
@@ -103,25 +114,7 @@ async function dispatchMcp(
     return result;
   }
   if (method === 'mcp.remove') {
-    const id = idOf(params);
-    const before = (await readMcpConfig(host.process.docs)).servers.find((one) => one.id === id);
-    if (before?.transport === 'stdio' && before.command === 'topos-managed:feishu-cli') {
-      await closeManagedSessions(integrationRoot(host), id);
-      await mutate(host, (current) => setMcpServerEnabled(current, id, false));
-      await clearLarkProfile(integrationRoot(host), larkProfile(before));
-    }
-    const result = await mutate(host, (current) => {
-      if (!current.servers.some((server) => server.id === id)) {
-        throw notFound(id);
-      }
-      return removeMcpServer(current, id);
-    });
-    const root = join(host.process.home, 'users', host.userId, 'integrations');
-    await closeManagedSessions(root, id);
-    if (before?.transport === 'stdio' && before.command === 'topos-managed:canva') {
-      await rm(canvaCredentialPath(root, id), { recursive: true, force: true });
-    }
-    return result;
+    return removeServer(host, params);
   }
   if (method === 'mcp.set-enabled') {
     const id = idOf(params);
@@ -305,4 +298,33 @@ function notFound(id: string): HostError {
   return new HostError('MCP_SERVER_NOT_FOUND', `没有 id 为 ${id} 的 MCP 服务器。`, {
     rpcCode: -32602,
   });
+}
+
+async function removeServer(host: ToposHost, params: Record<string, unknown>): Promise<unknown> {
+  const id = idOf(params);
+  const before = (await readMcpConfig(host.process.docs)).servers.find((one) => one.id === id);
+  if (before?.transport === 'stdio' && before.command === 'topos-managed:feishu-cli') {
+    await closeManagedSessions(integrationRoot(host), id);
+    await mutate(host, (current) => setMcpServerEnabled(current, id, false));
+    await clearLarkProfile(integrationRoot(host), larkProfile(before));
+  }
+  const result = await mutate(host, (current) => {
+    if (!current.servers.some((server) => server.id === id)) {
+      throw notFound(id);
+    }
+    return removeMcpServer(current, id);
+  });
+  const root = join(host.process.home, 'users', host.userId, 'integrations');
+  await closeManagedSessions(root, id);
+  if (before?.transport === 'stdio' && before.command === 'topos-managed:tencent-meeting') {
+    await clearMeetingProfile(root, meetingProfile(before));
+  }
+  if (
+    before?.transport === 'stdio' &&
+    ['topos-managed:canva', 'topos-managed:notion'].includes(before.command)
+  ) {
+    const provider = before.command === 'topos-managed:notion' ? 'notion' : 'canva';
+    await rm(oauthCredentialPath(root, provider, id), { recursive: true, force: true });
+  }
+  return result;
 }

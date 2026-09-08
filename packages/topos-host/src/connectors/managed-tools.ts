@@ -1,5 +1,6 @@
+import { openMeetingClient } from './tencent-meeting/client.js';
 import { openLarkClient } from './lark-cli/client.js';
-import { canvaCredentialPath } from './managed-control.js';
+import { oauthCredentialPath } from './managed-control.js';
 import { openManagedSession, assertManagedGeneration } from './managed-session.js';
 import { BRAND_NAME } from '../brand.js';
 import { verifyFeishuApplication } from './feishu-preflight.js';
@@ -27,19 +28,19 @@ export function managedConnectorDraft(
   provider: string,
   fields: Record<string, unknown>,
 ): McpServerDraft {
-  if (provider !== 'canva' && provider !== 'feishu') {
+  if (provider !== 'canva' && provider !== 'notion' && provider !== 'feishu') {
     throw new Error('此外部连接器尚不可用。');
   }
   const base = {
     id: `managed-${provider}`,
-    name: provider === 'canva' ? 'Canva' : '飞书连接器',
+    name: { feishu: '飞书连接器', notion: 'Notion', canva: 'Canva' }[provider],
     toolApproval: 'ask' as const,
     transport: 'stdio' as const,
     command: `${PREFIX}${provider}`,
     connectTimeoutMs: 180_000,
     callTimeoutMs: 120_000,
   };
-  if (provider === 'canva') {
+  if (provider !== 'feishu') {
     return base;
   }
   const appId = requiredField(fields, 'appId');
@@ -63,14 +64,15 @@ export function resolveManagedConnector(
   if (server.transport !== 'stdio' || !server.command.startsWith(PREFIX)) {
     return server;
   }
-  if (server.command === `${PREFIX}canva`) {
+  if (server.command === `${PREFIX}canva` || server.command === `${PREFIX}notion`) {
+    const provider = server.command === `${PREFIX}notion` ? 'notion' : 'canva';
     const root = dirname(require.resolve('mcp-remote/package.json'));
     return {
       ...server,
       command: process.execPath,
       args: [
         join(root, 'dist/proxy.js'),
-        'https://mcp.canva.com/mcp',
+        provider === 'notion' ? 'https://mcp.notion.com/mcp' : 'https://mcp.canva.com/mcp',
         '--static-oauth-client-metadata',
         JSON.stringify({ client_name: BRAND_NAME }),
       ],
@@ -78,7 +80,7 @@ export function resolveManagedConnector(
       env: {
         MCP_REMOTE_CONFIG_DIR: {
           source: 'literal',
-          value: canvaCredentialPath(credentialRoot, server.id),
+          value: oauthCredentialPath(credentialRoot, provider, server.id),
         },
       },
     };
@@ -124,6 +126,9 @@ export function managedMcpClientFactory(
         await mkdir(credentialRoot, { recursive: true, mode: 0o700 });
         if (config.transport === 'stdio' && config.command === `${PREFIX}feishu-cli`) {
           return openLarkClient(credentialRoot, config, current);
+        }
+        if (config.transport === 'stdio' && config.command === `${PREFIX}tencent-meeting`) {
+          return openMeetingClient(credentialRoot, config, current);
         }
         await verifyFeishuApplication(config, current);
         return createSdkMcpClient(resolveManagedConnector(config, credentialRoot), current);

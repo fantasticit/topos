@@ -1,3 +1,4 @@
+import { cancelMeetingSetup } from './connectors/tencent-meeting/rpc.js';
 import { managedControl } from './connectors/managed-control.js';
 import { cancelLarkSetup } from './connectors/lark-cli/rpc.js';
 /**
@@ -147,6 +148,7 @@ export async function handleCapability(
   const persist = async () => {
     if (id === 'mcp' && params.enabled !== true) {
       await cancelLarkSetup(host);
+      await cancelMeetingSetup(host);
     }
     await writeDisabledCapabilities(host.process.docs, disabled);
   };

@@ -12,13 +12,20 @@ export interface FeishuSetupState {
   error?: string;
   account?: string;
 }
+export type TencentMeetingSetupState = Omit<FeishuSetupState, 'phase'> & {
+  phase: Exclude<FeishuSetupState['phase'], 'creating-app'>;
+};
 export interface McpPort {
+  readonly connectTencentMeeting?: () => Promise<TencentMeetingSetupState>;
+  readonly tencentMeetingStatus?: () => Promise<TencentMeetingSetupState | null>;
+  readonly cancelTencentMeeting?: (id: string) => Promise<unknown>;
+
   readonly connectFeishu?: () => Promise<FeishuSetupState>;
   readonly feishuStatus?: () => Promise<FeishuSetupState | null>;
   readonly cancelFeishu?: (id: string) => Promise<unknown>;
 
   readonly configureManaged?: (
-    provider: 'canva' | 'feishu',
+    provider: 'canva' | 'feishu' | 'notion',
     fields: Record<string, unknown>,
   ) => Promise<unknown>;
   readonly load: () => Promise<McpListing>;

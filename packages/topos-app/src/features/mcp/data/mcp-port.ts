@@ -20,6 +20,15 @@ export function createMcpPort(
   return bridge === undefined || !enabled
     ? undefined
     : {
+        connectTencentMeeting: () =>
+          bridge.call('mcp.tencent-meeting-connect', {}) as ReturnType<
+            NonNullable<McpPort['connectTencentMeeting']>
+          >,
+        tencentMeetingStatus: () =>
+          bridge.call('mcp.tencent-meeting-status', {}) as ReturnType<
+            NonNullable<McpPort['tencentMeetingStatus']>
+          >,
+        cancelTencentMeeting: (id) => bridge.call('mcp.tencent-meeting-cancel', { id }),
         connectFeishu: () =>
           bridge.call('mcp.feishu-connect', {}) as ReturnType<
             NonNullable<McpPort['connectFeishu']>

@@ -1,0 +1,13 @@
+{
+  "version": "1.0.16-topos.1",
+  "revision": "069867f7af86fef4f80cd9e9662bfef3886c92eb",
+  "go": "go version go1.27.1 darwin/arm64",
+  "archiveSha256": "946d54f83f39505b3031f3773737bfc9a3ea4b56158059901e592663fafa9a3b",
+  "binaries": {
+    "tmeet-macOS-AppleSilicon": "e8cb2e613b786d491324f0e9a2b4976a3e4796222b245fb219f6accc7dc3c6b6",
+    "tmeet-macOS-Intel": "fb037ad2239ea0f964dbead2a55681e08b05ec53782ddca18a52d72ee157c2df",
+    "tmeet-Windows-x86_64.exe": "24dc5120ff3c20b51a246307a3cbec5489d48b1af6ee0db3153accff460bcd56",
+    "tmeet-Linux-x86_64": "9ab1f0615fb5878a5aecc9c4bb9a8940a75753c662011c95a1aa9125eb499211",
+    "tmeet-Linux-ARM64": "96fe8bf7c1c7f3fa05d99f7c8f3d34699bd34eeaf3e8b389f8a29cdcc833abd2"
+  }
+}

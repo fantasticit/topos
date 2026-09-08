@@ -3,6 +3,21 @@ import { managedConnectorDraft, resolveManagedConnector } from '@/connectors/man
 import { upsertMcpServer } from '@topos/plugin-mcp';
 
 describe('外部工具与消息集成分离', () => {
+  it('Notion 保存停用配置并使用独立 OAuth 缓存连接官方端点', () => {
+    const saved = upsertMcpServer({ version: 1, servers: [] }, managedConnectorDraft('notion', {}))
+      .servers[0]!;
+    expect(saved.enabled).toBe(false);
+    const resolved = resolveManagedConnector(saved, '/tmp/topos-managed');
+    if (resolved.transport !== 'stdio') {
+      throw new Error('transport');
+    }
+    expect(resolved.args).toContain('https://mcp.notion.com/mcp');
+    expect(resolved.env?.MCP_REMOTE_CONFIG_DIR).toMatchObject({
+      source: 'literal',
+      value: expect.stringContaining('/notion/'),
+    });
+    expect(resolved.command).toBe(process.execPath);
+  });
   it('Canva 使用可搬迁的宿主管理标识并解析为随包 Node 代理', () => {
     const config = upsertMcpServer({ version: 1, servers: [] }, managedConnectorDraft('canva', {}));
     const saved = config.servers[0]!;

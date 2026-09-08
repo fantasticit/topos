@@ -1,1 +1,5 @@
-export { type McpPort, type FeishuSetupState } from '@/features/mcp/model/mcp-port.js';
+export {
+  type McpPort,
+  type TencentMeetingSetupState,
+  type FeishuSetupState,
+} from '@/features/mcp/model/mcp-port.js';

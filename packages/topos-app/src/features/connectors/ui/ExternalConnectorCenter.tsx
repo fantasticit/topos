@@ -1,7 +1,8 @@
+import { TencentMeetingConnectorSetup } from './TencentMeetingConnectorSetup.js';
 import { FeishuConnectorSetup } from './FeishuConnectorSetup.js';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, Tag } from 'antd';
-import { ArrowLeft, Settings2 } from 'lucide-react';
+import { ArrowLeft, Settings2, BookOpen, Video } from 'lucide-react';
 import { FeishuIcon } from '@/shared/ui/FeishuIcon.js';
 import type { McpPort } from '@/features/mcp/model/index.js';
 import { McpCenter } from '@/features/mcp/index.js';
@@ -10,10 +11,11 @@ import styles from './connector-center.module.css';
 
 export function ExternalConnectorCenter({ port }: { port: McpPort }) {
   const [configured, setConfigured] = useState<readonly string[]>([]);
+  const [meetingSetup, setMeetingSetup] = useState(false);
   const [feishuSetup, setFeishuSetup] = useState(false);
   const [revision, setRevision] = useState(0);
   const [managing, setManaging] = useState(false);
-  const [provider, setProvider] = useState<'feishu'>();
+  const [provider, setProvider] = useState<'feishu' | 'notion'>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [form] = Form.useForm();
@@ -42,7 +44,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
     setBusy(true);
     setError('');
     try {
-      const fields = await form.validateFields();
+      const fields = provider === 'feishu' ? await form.validateFields() : {};
       await port.configureManaged(provider, fields);
       if (provider === 'feishu') {
         form.resetFields();
@@ -76,6 +78,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
           管理连接与自定义接入
         </Button>
       </div>
+      {error && provider === undefined && <Alert type="error" showIcon title={error} />}
       <div className={styles.grid}>
         {[
           {
@@ -83,6 +86,20 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
             name: '飞书连接器',
             icon: <FeishuIcon size={32} />,
             description: '调用飞书文档、多维表格及其他已授权业务工具。此接入不会接收机器人消息。',
+            identity: '用户授权',
+          },
+          {
+            id: 'notion' as const,
+            name: 'Notion',
+            icon: <BookOpen size={32} aria-hidden />,
+            description: '搜索与读取工作区资料，创建和更新页面及数据库内容。',
+            identity: '用户授权',
+          },
+          {
+            id: 'tencent-meeting' as const,
+            name: '腾讯会议',
+            icon: <Video size={32} aria-hidden />,
+            description: '创建、查询和管理会议，查询及管理会议受邀成员。',
             identity: '用户授权',
           },
         ].map((item) => (
@@ -94,10 +111,17 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
             </div>
             <p>{item.description}</p>
             <Button
-              disabled={port.configureManaged === undefined}
+              aria-label={`连接 ${item.name}`}
+              disabled={
+                item.id === 'tencent-meeting'
+                  ? !port.connectTencentMeeting
+                  : port.configureManaged === undefined
+              }
               onClick={() => {
                 setError('');
-                if (item.id === 'feishu' && port.connectFeishu) {
+                if (item.id === 'tencent-meeting') {
+                  setMeetingSetup(true);
+                } else if (item.id === 'feishu' && port.connectFeishu) {
                   setFeishuSetup(true);
                 } else if (configured.includes(`managed-${item.id}`)) {
                   setManaging(true);
@@ -111,6 +135,16 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
           </div>
         ))}
       </div>
+      {meetingSetup && (
+        <TencentMeetingConnectorSetup
+          port={port}
+          onClose={() => setMeetingSetup(false)}
+          onConnected={() => {
+            setMeetingSetup(false);
+            setRevision((value) => value + 1);
+          }}
+        />
+      )}
       {feishuSetup && (
         <FeishuConnectorSetup
           port={port}
@@ -123,7 +157,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
       )}
       <AppModal
         open={provider !== undefined}
-        title="连接飞书业务工具"
+        title={provider === 'notion' ? '连接 Notion' : '连接飞书业务工具'}
         onCancel={() => {
           if (!busy) {
             setProvider(undefined);
@@ -138,23 +172,33 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
         destroyOnHidden
       >
         {error && <Alert type="error" showIcon title={error} />}
-        <Form form={form} layout="vertical">
+        {provider === 'notion' ? (
           <p>
-            使用飞书企业自建应用凭据。请发布所需文档、表格等权限，并将目标资料授权给应用。机器人集成在助理设置中单独管理。
+            保存后，在管理页面选择“测试并启用”，并在浏览器中完成 Notion 官方授权。可访问范围由
+            Notion 授权页面决定；授权完成并检测成功后才能使用。
           </p>
-          <Form.Item name="appId" label="App ID" rules={[{ required: true }]}>
-            <Input autoComplete="off" />
-          </Form.Item>
-          <Form.Item name="appSecret" label="App Secret" rules={[{ required: true }]}>
-            <Input.Password autoComplete="new-password" />
-          </Form.Item>
-        </Form>
+        ) : (
+          <Form form={form} layout="vertical">
+            <p>
+              使用飞书企业自建应用凭据。请发布所需文档、表格等权限，并将目标资料授权给应用。机器人集成在助理设置中单独管理。
+            </p>
+            <Form.Item name="appId" label="App ID" rules={[{ required: true }]}>
+              <Input autoComplete="off" />
+            </Form.Item>
+            <Form.Item name="appSecret" label="App Secret" rules={[{ required: true }]}>
+              <Input.Password autoComplete="new-password" />
+            </Form.Item>
+          </Form>
+        )}
       </AppModal>
     </section>
   );
 }
 
 function connectionLabel(id: string, configured: readonly string[]): string {
+  if (id === 'tencent-meeting') {
+    return configured.includes('managed-tencent-meeting') ? '重新授权' : '连接';
+  }
   if (id === 'feishu') {
     return configured.includes('managed-feishu-cli') ? '重新授权' : '连接';
   }

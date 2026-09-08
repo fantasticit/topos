@@ -18,5 +18,13 @@ export function managedControl<T>(owner: object, action: () => Promise<T>): Prom
 }
 
 export function canvaCredentialPath(root: string, id: string): string {
-  return join(root, 'canva', createHash('sha256').update(id).digest('hex'));
+  return oauthCredentialPath(root, 'canva', id);
+}
+
+export function oauthCredentialPath(
+  root: string,
+  provider: 'canva' | 'notion',
+  id: string,
+): string {
+  return join(root, provider, createHash('sha256').update(id).digest('hex'));
 }

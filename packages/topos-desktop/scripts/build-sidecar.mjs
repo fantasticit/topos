@@ -310,6 +310,7 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
    * 现象都只是模型手里少一件工具，一处都不报错。**
    */
   await copy(path.join(host, 'prompts'), 'prompts');
+  await copy(path.join(host, 'assets'), 'assets');
   /*
    * **宿主之外的每一个 workspace 包都铺进 `node_modules/@topos/`**，按同一份清单。
    *

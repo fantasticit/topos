@@ -1,5 +1,5 @@
+import { stopConnectorSetups } from './connectors/setup-lifecycle.js';
 import { createPluginPlatform } from './plugin-platform.js';
-import { stopLarkSetup } from './connectors/lark-cli/rpc.js';
 import { assistantSessionNames } from './assistants/session-names.js';
 import { stopMcpSetups } from './mcp-setup-driver.js';
 import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
@@ -237,7 +237,7 @@ export class ToposHost {
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
     stopMcpSetups(this);
-    stopLarkSetup(this);
+    stopConnectorSetups(this);
     // **先收长驻进程**：它们是这个进程唯一会留下的、没有任何人认得的孤儿。
     this.pools.close();
     this.skinWatch.close();

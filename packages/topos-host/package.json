@@ -18,7 +18,8 @@
   "files": [
     "bin",
     "dist",
-    "prompts"
+    "prompts",
+    "assets/tencent-meeting"
   ],
   "engines": {
     "node": ">=22"
