@@ -791,12 +791,17 @@ export class ToposHost {
     this.writeLocks.releaseAll(sessionId);
     await this.heldLocks.release(sessionId);
     if (workspaceId !== null && workspaceId !== undefined) {
-      const workspace = await this.workspaceOf(workspaceId);
-      if (typeof workspace.events.drop === 'function') {
-        await workspace.events.drop(sessionId);
-      } else {
-        await markSessionArchived(workspace, sessionId);
-      }
+      /*
+       * **只打标记，一个字节都不删。**
+       *
+       * 这里从前先问一句 `typeof workspace.events.drop === 'function'`，有就把整条会话流
+       * 从盘上删掉。本地事件存储恰好给得出 `drop`，所以桌面端那枚看着像"收起来"的按钮
+       * 做的是销毁——界面上没有一处说出这件事，也没有任何一条路能找回来。
+       *
+       * 拿走字节的现在只有一条路：归档页里的永久删除（`archived-tasks.ts`），它自己
+       * 要求目标已经归档，并且由用户在确认框里点头。
+       */
+      await markSessionArchived(await this.workspaceOf(workspaceId), sessionId);
     }
   }
 

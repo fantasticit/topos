@@ -1,6 +1,6 @@
 import type { SummonRef } from '@topos/core/protocol';
 
-import { archiveSession } from '@/app/composition/host-commands.js';
+import { archiveSession, unarchiveSession } from '@/app/composition/host-commands.js';
 import {
   approveKernelPlugin,
   removeKernelPlugin as deleteKernelPluginPackage,
@@ -76,6 +76,8 @@ export interface HostActions {
   uploadFilePath(source: string): Promise<{ path: string } | undefined>;
   searchArtifacts(kind: string): Promise<void>;
   archiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
+  /** 把一条归档掉的任务放回任务列表。归档提示里的撤销用它。 */
+  unarchiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
   /**
    * 批准并加载一个**内核级插件**。`digest` 是用户在卡片上看过的那一份，原样送回去
    * 由宿主与磁盘上重算的对一遍——批准的是那一份内容，不是那个名字。
@@ -132,6 +134,7 @@ export function createHostActions(
     uploadFilePath: (source) => uploadFilePath(bridge, source, workspaceId),
     searchArtifacts: (kind) => refreshLibrary(bridge, kind, dispatch),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
+    unarchiveSession: (sessionId) => unarchiveSession(bridge, sessionId, workspaceId, dispatch),
     approveKernelPlugin: (id, digest) => trustKernelPlugin(bridge, id, digest, dispatch),
     revokeKernelPlugin: (id) => untrustKernelPlugin(bridge, id, dispatch),
     removeKernelPlugin: (id) => removeKernelPackage(bridge, id, workspaceId, dispatch),

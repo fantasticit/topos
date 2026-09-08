@@ -1,0 +1,158 @@
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/*
+ * 工具条**钉在滚动区顶上**：设置弹窗的高度被 `min(82vh, 700px)` 钉死，内容区整块滚动，
+ * 而搜索、范围与「全部删除」滚出视野之后，用户要先滚回去才能换个范围。
+ */
+.tools {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 4px;
+  background: hsl(var(--card));
+}
+
+.search {
+  max-width: 320px;
+}
+
+.scope {
+  min-width: 200px;
+}
+
+.count {
+  margin-left: auto;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+
+.alert {
+  margin: 0;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 2px 8px;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+
+.group b {
+  color: hsl(var(--foreground));
+  font-weight: 600;
+}
+
+.groupCount {
+  margin-left: auto;
+}
+
+.rows {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel, 12px);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-top: 1px solid hsl(var(--foreground) / 0.08);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.row:hover {
+  background: hsl(var(--foreground) / 0.045);
+}
+
+.who {
+  min-width: 0;
+  flex: 1;
+}
+
+.name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 没有标题的那些压一档：它是降级文案，不该和真标题一样重。 */
+.name[data-untitled='true'] {
+  color: hsl(var(--subtle));
+}
+
+.meta {
+  display: block;
+  margin-top: 2px;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-xs);
+}
+
+.acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.iconBtn {
+  color: hsl(var(--subtle));
+}
+
+/* 窄窗口：设置弹窗自己的断点也在这里，操作降为整行下方一排，不横向滚。 */
+@media (max-width: 640px) {
+  .tools {
+    flex-wrap: wrap;
+  }
+
+  .search {
+    max-width: none;
+    flex: 1 1 100%;
+  }
+
+  .row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  /*
+   * **竖排之后要自己把宽度收住。** 横排时 `flex: 1` 给了 `.who` 一个确定宽度，
+   * 标题因此截得出省略号；竖排时那一位失效，长标题会直接顶出弹窗右缘
+   * （实测形态：430px 下标题被裁在边界上，没有省略号，也没有横向滚动条）。
+   */
+  .who {
+    width: 100%;
+  }
+
+  .acts {
+    width: 100%;
+  }
+
+  /* 危险动作在窄窗下独占一行：与范围选择器挤在一行时，两者都只剩半个字的余量。 */
+  .tools > button {
+    width: 100%;
+  }
+
+  .acts .iconBtn {
+    margin-left: auto;
+  }
+}
+
+/* 归档提示条：一行说明加一枚撤销，跟着 antd 的提示容器走，不自己定位。 */
+.toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

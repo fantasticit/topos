@@ -356,7 +356,7 @@ export function AppWorkspace(props: AppProps) {
     live.runs,
   );
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
-  const { security, memory } = useSettingsPorts(bridge, workspaceId);
+  const settingsPorts = useSettingsPorts(bridge, workspaceId, workspaces);
   const mcp = useMemo(() => createMcpPort(bridge, live.capabilities), [bridge, live.capabilities]);
   const enableMcp = useCallback(async () => {
     if (bridge === undefined) {
@@ -517,8 +517,9 @@ export function AppWorkspace(props: AppProps) {
                     onSaveClientNotifications: desktopPreferences.onSaveClientNotifications,
                     onSaveComposerSendShortcut: composerShortcutSaver,
                     actions: actions,
-                    memory: memory,
-                    security: security,
+                    // 设置那几格要的端口与名册当一个整体递过去，逐条列举会让这份
+                    // 调用参数随着新增一格就长一行，而这个文件贴着 500 行上限。
+                    ...settingsPorts,
                   })}
                 />
               ) : null}

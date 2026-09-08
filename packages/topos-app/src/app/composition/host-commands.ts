@@ -358,6 +358,32 @@ export async function archiveSession(
 }
 
 /**
+ * 把一条归档掉的任务放回任务列表。
+ *
+ * **归档提示里的撤销走的就是这一条**，归档页里的「恢复」走的也是它：两处共用同一条路，
+ * 否则它们迟早在某次改动之后给出不同结果，而没有任何地方会报错。
+ *
+ * 与归档那一条对称：列表由宿主说了算，恢复完重问一次，不本地把行插回去。
+ */
+export async function unarchiveSession(
+  bridge: HostBridge,
+  sessionId: string,
+  workspaceId: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<readonly UiSession[] | undefined> {
+  try {
+    await bridge.call('session.unarchive', { sessionId, workspaceId });
+    const scope = workspaceId === '' ? undefined : { workspaceId };
+    const sessions = asSessions(await bridge.call('session.list', scope));
+    dispatch({ type: 'hydrate', sessions });
+    return sessions;
+  } catch (error) {
+    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    return undefined;
+  }
+}
+
+/**
  * 归档掉的正是当前正看着的那条，且宿主也不再列出它——此时该离开转录页。
  *
  * 反过来（宿主仍列着它）就留在原地：它还看得见，界面别自作主张。
