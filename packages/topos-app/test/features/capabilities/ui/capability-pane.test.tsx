@@ -184,7 +184,7 @@ describe('能力块列表', () => {
           ...WIRE,
           {
             id: 'connectors',
-            packageName: '@topos/plugin-connectors',
+            packageName: '@topos/plugin-assistant-channels',
             enabled: true,
             selfEnabled: true,
             requires: [],

@@ -1,12 +1,12 @@
 {
-  "name": "@topos/connector-weixin",
+  "name": "@topos/assistant-channel-wecom",
   "version": "0.0.1",
-  "description": "微信消息连接器提供方",
+  "description": "企业微信助理消息通道提供方",
   "toposKernel": {
     "entry": "dist/index.js",
     "registers": {
       "connectors": [
-        "weixin"
+        "wecom"
       ]
     }
   },
@@ -36,7 +36,8 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/plugin-connectors": "workspace:*"
+    "@topos/plugin-assistant-channels": "workspace:*",
+    "@wecom/aibot-node-sdk": "1.0.7"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

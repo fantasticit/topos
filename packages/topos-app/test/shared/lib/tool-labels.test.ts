@@ -37,13 +37,17 @@ function scanRoots(): readonly { readonly label: string; readonly dir: string }[
         entry.name.startsWith('topos-plugin-') &&
         // MCP 工具名来自每次运行开始时的远端发现，不存在可供源码审计枚举的静态清单。
         // 动态命名契约由本文件下方的专门用例覆盖，不能用一份伪造的本地工具表代替。
-        entry.name !== 'topos-plugin-mcp',
+        entry.name !== 'topos-plugin-mcp' &&
+        // 助理通道运行时只维护消息与任务队列，不定义模型工具。
+        // connector_send 由宿主提供，下面单独扫描其实际定义。
+        entry.name !== 'topos-plugin-assistant-channels',
     )
     .map((entry) => ({ label: entry.name, dir: path.join(PACKAGES_DIR, entry.name, 'src') }));
   return [
     { label: 'core/tools', dir: path.join(PACKAGES_DIR, 'topos-core', 'src', 'tools') },
     // `ask_user` 不住 `src/tools/`——它是审批通道那一侧的工具，而界面照样要认得它。
     { label: 'core/security', dir: path.join(PACKAGES_DIR, 'topos-core', 'src', 'security') },
+    { label: 'host/connectors', dir: path.join(PACKAGES_DIR, 'topos-host', 'src', 'connectors') },
     ...plugins,
   ];
 }
@@ -144,7 +148,7 @@ describe('内置工具的中文名', () => {
      * **还要断"插件那一类真的枚举到了"**：前缀写错时 `scanRoots()` 直接返回零个插件根，
      * 于是"没有一棵是空的"恒真——一条恒真的断言比一条恒假的更糟。
      */
-    const plugins = [...NAMES_BY_ROOT.keys()].filter((at) => !at.startsWith('core/'));
+    const plugins = [...NAMES_BY_ROOT.keys()].filter((at) => at.startsWith('topos-plugin-'));
 
     expect({ empty, plugins: plugins.length > 0 }).toEqual({ empty: [], plugins: true });
   });

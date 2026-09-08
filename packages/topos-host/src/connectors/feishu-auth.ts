@@ -1,4 +1,4 @@
-import type { AuthSession } from '@topos/plugin-connectors';
+import type { AuthSession } from '@topos/plugin-assistant-channels';
 
 const ENDPOINT = 'https://accounts.feishu.cn/oauth/v1/app/registration';
 type Reply = Record<string, unknown>;

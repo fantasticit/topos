@@ -6,7 +6,7 @@ import {
   type ConnectorDefinition,
   type Credential,
   type InboundMessage,
-} from '@topos/plugin-connectors';
+} from '@topos/plugin-assistant-channels';
 import { WECOM_ICON } from './icon.js';
 
 interface Client {

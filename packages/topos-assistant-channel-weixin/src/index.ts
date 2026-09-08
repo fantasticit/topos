@@ -2,7 +2,7 @@ import type {
   ConnectorAdapterContext,
   ConnectorProvider,
   ConnectorProviderRegistry,
-} from '@topos/plugin-connectors';
+} from '@topos/plugin-assistant-channels';
 import { createWeixinAdapter } from './adapter.js';
 
 export { createWeixinAdapter } from './adapter.js';

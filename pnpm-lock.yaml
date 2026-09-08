@@ -70,9 +70,9 @@ importers:
       '@topos/plugin-automation':
         specifier: workspace:*
         version: link:../topos-plugin-automation
-      '@topos/plugin-connectors':
+      '@topos/plugin-assistant-channels':
         specifier: workspace:*
-        version: link:../topos-connectors
+        version: link:../topos-plugin-assistant-channels
       '@topos/plugin-subagent':
         specifier: workspace:*
         version: link:../topos-plugin-subagent
@@ -256,11 +256,11 @@ importers:
         specifier: ^2.1.2
         version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
 
-  packages/topos-connector-wecom:
+  packages/topos-assistant-channel-wecom:
     dependencies:
-      '@topos/plugin-connectors':
+      '@topos/plugin-assistant-channels':
         specifier: workspace:*
-        version: link:../topos-connectors
+        version: link:../topos-plugin-assistant-channels
       '@wecom/aibot-node-sdk':
         specifier: 1.0.7
         version: 1.0.7
@@ -290,11 +290,11 @@ importers:
         specifier: ^2.1.2
         version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
 
-  packages/topos-connector-weixin:
+  packages/topos-assistant-channel-weixin:
     dependencies:
-      '@topos/plugin-connectors':
+      '@topos/plugin-assistant-channels':
         specifier: workspace:*
-        version: link:../topos-connectors
+        version: link:../topos-plugin-assistant-channels
     devDependencies:
       '@types/node':
         specifier: ^22.7.4
@@ -321,7 +321,7 @@ importers:
         specifier: ^2.1.2
         version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
 
-  packages/topos-connectors:
+  packages/topos-plugin-assistant-channels:
     devDependencies:
       '@types/node':
         specifier: ^22.7.4
@@ -486,12 +486,12 @@ importers:
       '@larksuiteoapi/node-sdk':
         specifier: 1.67.0
         version: 1.67.0
-      '@topos/connector-wecom':
+      '@topos/assistant-channel-wecom':
         specifier: workspace:*
-        version: link:../topos-connector-wecom
-      '@topos/connector-weixin':
+        version: link:../topos-assistant-channel-wecom
+      '@topos/assistant-channel-weixin':
         specifier: workspace:*
-        version: link:../topos-connector-weixin
+        version: link:../topos-assistant-channel-weixin
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
@@ -510,9 +510,9 @@ importers:
       '@topos/plugin-automation':
         specifier: workspace:*
         version: link:../topos-plugin-automation
-      '@topos/plugin-connectors':
+      '@topos/plugin-assistant-channels':
         specifier: workspace:*
-        version: link:../topos-connectors
+        version: link:../topos-plugin-assistant-channels
       '@topos/plugin-context':
         specifier: workspace:*
         version: link:../topos-plugin-context

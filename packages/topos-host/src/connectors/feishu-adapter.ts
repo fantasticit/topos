@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { ConnectorAdapter, ConnectorDefinition, Credential } from '@topos/plugin-connectors';
+import type {
+  ConnectorAdapter,
+  ConnectorDefinition,
+  Credential,
+} from '@topos/plugin-assistant-channels';
 import { FEISHU_ICON } from './feishu-icon.js';
 import { authorizeFeishu } from './feishu-auth.js';
 import { feishuMessageOf } from './feishu-message.js';

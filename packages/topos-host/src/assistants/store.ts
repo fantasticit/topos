@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Connection, ConnectorState, ConnectorStore } from '@topos/plugin-connectors';
+import type { Connection, ConnectorState, ConnectorStore } from '@topos/plugin-assistant-channels';
 import type { ChannelDocuments } from '../connectors/feishu-queue.js';
 
 export interface AssistantProfile {

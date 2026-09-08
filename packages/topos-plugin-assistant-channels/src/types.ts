@@ -175,9 +175,11 @@ export interface TaskDispatch {
     connection: Connection,
     binding: Binding,
     item: InboxItem,
-  ): Promise<string | { text: string; attachments?: readonly ConnectorAttachment[] }>;
+  ): Promise<
+    string | { text: string; attachments?: readonly ConnectorAttachment[]; suppressReply?: boolean }
+  >;
   /** 同一会话当前正等待连接器一侧回答的请求标识。 */
   pendingAnswerId?(binding: Binding): string | undefined;
-  /** 消费一条已被持久化为答复的消息；它不得再启动新的模型运行。 */
-  answer?(connection: Connection, binding: Binding, item: InboxItem): Promise<void>;
+  /** 消费持久化的答复；返回 task 时交由正常收件队列执行新任务。 */
+  answer?(connection: Connection, binding: Binding, item: InboxItem): Promise<void | 'task'>;
 }

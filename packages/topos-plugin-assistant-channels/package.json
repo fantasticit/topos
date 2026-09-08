@@ -1,15 +1,7 @@
 {
-  "name": "@topos/connector-wecom",
+  "name": "@topos/plugin-assistant-channels",
   "version": "0.0.1",
-  "description": "企业微信消息连接器提供方",
-  "toposKernel": {
-    "entry": "dist/index.js",
-    "registers": {
-      "connectors": [
-        "wecom"
-      ]
-    }
-  },
+  "description": "助理消息通道运行时：消息收发、任务路由与投递状态，不提供业务工具连接器",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -35,10 +27,7 @@
     "lint": "eslint src test --ext .ts --max-warnings=0",
     "format": "prettier --write src test"
   },
-  "dependencies": {
-    "@topos/plugin-connectors": "workspace:*",
-    "@wecom/aibot-node-sdk": "1.0.7"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",

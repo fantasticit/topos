@@ -187,7 +187,7 @@ export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
   }),
   Object.freeze({
     id: 'connectors',
-    packageName: '@topos/plugin-connectors',
+    packageName: '@topos/plugin-assistant-channels',
     requires: Object.freeze([]),
   }),
   /*

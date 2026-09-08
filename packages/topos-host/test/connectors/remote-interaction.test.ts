@@ -6,7 +6,7 @@ import {
   type Binding,
   type Connection,
   type InboxItem,
-} from '@topos/plugin-connectors';
+} from '@topos/plugin-assistant-channels';
 import {
   createConnectorDispatch,
   remoteQuestionText,
@@ -124,7 +124,7 @@ it('连接器审批只接受明确答复，并且只批准当前一次', async (
       type: 'permission',
       violation: { kind: 'host.tool', tool: 'subagent_start' },
     });
-    await dispatch.answer?.(connection, binding, item('继续处理', 'p1'));
+    await dispatch.answer?.(connection, binding, item('?', 'p1'));
     expect(host.requests.get('p1')).not.toBeUndefined();
     expect(notices).toHaveBeenCalledWith(
       binding,
@@ -416,4 +416,97 @@ it('共享助理里排队的远程输入不能接管本地提问，实际执行�
     },
     { transport },
   );
+});
+
+it('短任务直接返回结果，不发送处理中通知', async () => {
+  await withHost(
+    async (host) => {
+      await provisionModel(host);
+      await openWorkspace(host);
+      const notify = vi.fn(async () => undefined);
+      const dispatch = createConnectorDispatch(host, notify);
+      const result = await dispatch(connection, binding, { ...item('你好'), purpose: 'task' });
+      expect(result).toMatchObject({ text: '已完成。' });
+      expect(notify).not.toHaveBeenCalled();
+    },
+    { transport: replyingTransport() },
+  );
+});
+it('等待确认时收到新问题，取消旧请求并将消息退回任务队列', async () => {
+  await withHost(async (host) => {
+    const notify = Object.assign(
+      vi.fn(async () => undefined),
+      { cancel: vi.fn(async () => undefined) },
+    );
+    const dispatch = createConnectorDispatch(host, notify);
+    const stopped = vi.spyOn(host, 'abortCurrentRun');
+    const pending = host.requests.parkInput(binding.sessionId, 'old-confirm', {
+      type: 'input',
+      prompt: '是否发送？',
+      choices: [
+        { id: 'send', label: '发送消息' },
+        { id: 'cancel', label: '取消' },
+      ],
+      allowCustom: false,
+    });
+    expect(await dispatch.answer?.(connection, binding, item('现在几点', 'old-confirm'))).toBe(
+      'task',
+    );
+    await expect(pending).resolves.toMatchObject({ outcome: 'cancelled' });
+    expect(stopped).toHaveBeenCalledWith(binding.sessionId, expect.any(String));
+    expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+it('新任务中断正在运行的旧确认后，不回传旧任务结束提示', async () => {
+  await withHost(async (host) => {
+    await openWorkspace(host);
+    await host.createSession(binding.sessionId, binding.workspaceId);
+    let ready!: () => void;
+    const started = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    vi.spyOn(host, 'submit').mockImplementation(async () => {
+      const pending = host.requests.parkInput(binding.sessionId, 'old-confirm', {
+        type: 'input',
+        prompt: '是否发送？',
+        allowCustom: false,
+        choices: [{ id: 'send', label: '发送' }],
+      });
+      ready();
+      await pending;
+      host.emitStatus(binding.sessionId, 'idle');
+      return host.sessions.get(binding.sessionId)!;
+    });
+    const dispatch = createConnectorDispatch(host);
+    const running = dispatch(connection, binding, { ...item('旧任务'), purpose: 'task' });
+    await started;
+    expect(await dispatch.answer?.(connection, binding, item('新的问题', 'old-confirm'))).toBe(
+      'task',
+    );
+    await expect(running).resolves.toMatchObject({ suppressReply: true });
+  });
+});
+
+it('同一批的后续新问题不会被已经取消的确认吞掉', async () => {
+  await withHost(async (host) => {
+    const notify = vi.fn(async () => undefined);
+    const dispatch = createConnectorDispatch(host, notify);
+    const pending = host.requests.parkInput(binding.sessionId, 'old-batch', {
+      type: 'input',
+      prompt: '确认发送？',
+      allowCustom: false,
+      choices: [{ id: 'send', label: '发送' }],
+    });
+    expect(await dispatch.answer?.(connection, binding, item('现在几点', 'old-batch'))).toBe(
+      'task',
+    );
+    await expect(pending).resolves.toMatchObject({ outcome: 'cancelled' });
+    expect(await dispatch.answer?.(connection, binding, item('再查天气', 'old-batch'))).toBe(
+      'task',
+    );
+    expect(notify).not.toHaveBeenCalled();
+    expect(await dispatch.answer?.(connection, binding, item('1', 'old-batch'))).toBeUndefined();
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
 });

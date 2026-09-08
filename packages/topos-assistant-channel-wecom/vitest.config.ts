@@ -3,7 +3,10 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   resolve: {
     alias: {
-      '@topos/plugin-connectors': path.resolve(__dirname, '../topos-connectors/src/index.ts'),
+      '@topos/plugin-assistant-channels': path.resolve(
+        __dirname,
+        '../topos-plugin-assistant-channels/src/index.ts',
+      ),
       '@': path.resolve(__dirname, 'src'),
     },
   },

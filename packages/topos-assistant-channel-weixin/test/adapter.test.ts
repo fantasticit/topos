@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { ConnectorAuthenticationError } from '@topos/plugin-connectors';
+import { ConnectorAuthenticationError } from '@topos/plugin-assistant-channels';
 import { createWeixinAdapter } from '@/adapter.js';
 
 it('使用账户令牌接收文字并把上下文留在宿主，拒绝向非官方主机发送令牌', async () => {

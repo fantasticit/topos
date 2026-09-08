@@ -9,8 +9,8 @@ import {
   type Binding,
   type ConnectorAdapter,
   type ConnectorProvider,
-} from '@topos/plugin-connectors';
-import { weixinProvider } from '@topos/connector-weixin';
+} from '@topos/plugin-assistant-channels';
+import { weixinProvider } from '@topos/assistant-channel-weixin';
 import type { ToposHost } from '../host.js';
 import {
   kernelPluginConnectorProvidersOf,

@@ -1,5 +1,9 @@
 import { expect, it, vi } from 'vitest';
-import { ConnectorEngine, ConnectorManager, createConnectorStore } from '@topos/plugin-connectors';
+import {
+  ConnectorEngine,
+  ConnectorManager,
+  createConnectorStore,
+} from '@topos/plugin-assistant-channels';
 import { createFeishuAdapter } from '@/connectors/feishu-adapter.js';
 
 it('飞书扫码通过实际适配器与管理器保存独立通道，禁止界面扩大允许成员', async () => {

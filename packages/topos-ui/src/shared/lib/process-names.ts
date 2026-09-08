@@ -6,6 +6,7 @@
  * 原名去搜，编出来的名字连查都没法查。
  */
 const TOOL_LABELS: Readonly<Record<string, string>> = {
+  connector_send: '发送消息',
   ask_user: '向用户提问',
   Read: '读取文件',
   Write: '写入文件',

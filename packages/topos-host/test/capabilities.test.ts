@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
-import { createConnectorStore } from '@topos/plugin-connectors';
+import { createConnectorStore } from '@topos/plugin-assistant-channels';
 
 import { handleCapability } from '@/capability-rpc.js';
 import { ToposHost } from '@/host.js';

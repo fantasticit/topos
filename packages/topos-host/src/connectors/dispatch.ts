@@ -1,5 +1,6 @@
+import { createRemoteAnswer, QUESTION_NOTICE_PREFIX } from './remote-interaction.js';
 import { assistantStore, legacyAssistantId } from '../assistants/store.js';
-import type { AgentRequest, InputRequest } from '@topos/core';
+import type { AgentRequest } from '@topos/core';
 import {
   createConnectorStore,
   type Binding,
@@ -7,27 +8,14 @@ import {
   type ConnectorAttachment,
   type InboxItem,
   type TaskDispatch,
-} from '@topos/plugin-connectors';
+} from '@topos/plugin-assistant-channels';
 import { randomUUID } from 'node:crypto';
 import type { ToposHost } from '../host.js';
-import type { RequestAnswer } from '../request-hub.js';
 import { readSessionLog } from '../session-logs.js';
 import { BRAND_NAME } from '../brand.js';
 import { saveUploadFor } from '../uploads.js';
 
 const PROGRESS_INTERVAL_MS = 120_000;
-/*
- * **提问通知的键空间**。入队与取消必须共用它。
- *
- * 这里一度是两套：入队按 `request:<请求号>`，取消按 `<收件项号>:request:`——收件项号
- * 是 sha256 十六进制，两个前缀永远匹配不上，于是那条取消是空操作，运行结束之后仍会
- * 有一条"任务需要你补充信息"投到用户的外部会话里。
- *
- * 取消按 binding 生效（见 `ConnectorEngine.cancelDeliveries`），而一个 binding 对应
- * 一个会话，同一时刻至多一件收件项在跑——所以这个前缀里**不该**再带收件项号：带上
- * 之后，daemon 重启前遗留的提问通知反而清不掉。
- */
-const QUESTION_NOTICE_PREFIX = 'request:';
 
 export function inputResult(
   events: readonly {
@@ -138,42 +126,6 @@ function permissionText(request: Extract<AgentRequest, { type: 'permission' }>):
   }
 }
 
-function inputAnswer(request: InputRequest, text: string): RequestAnswer | undefined {
-  const choices = request.choices ?? [];
-  if (choices.length === 0) {
-    return { type: 'input', outcome: 'answered', value: text };
-  }
-  const numeric = /^\d+$/.test(text) ? choices[Number(text) - 1] : undefined;
-  const alias =
-    text === '同意' || text === '拒绝'
-      ? choices.find((one) => one.label.includes(text))
-      : undefined;
-  const choice = numeric ?? alias ?? choices.find((one) => one.id === text || one.label === text);
-  if (choice !== undefined) {
-    return { type: 'input', outcome: 'answered', value: choice.label, choiceId: choice.id };
-  }
-  return request.allowCustom === false
-    ? undefined
-    : { type: 'input', outcome: 'answered', value: text };
-}
-
-function answerOf(request: AgentRequest, text: string): RequestAnswer | undefined {
-  const value = text.trim();
-  if (request.type === 'input') {
-    return inputAnswer(request, value);
-  }
-  if (request.type === 'permission') {
-    if (value === '同意') {
-      return { type: 'permission', decision: 'allowed-once' };
-    }
-    if (value === '拒绝') {
-      return { type: 'permission', decision: 'rejected' };
-    }
-    return undefined;
-  }
-  return { type: 'input', outcome: 'answered', value };
-}
-
 export function startConnectorProgress(
   notify: ConnectorNotice,
   binding: Binding,
@@ -256,7 +208,13 @@ function createQuestionForwarder(
               binding,
               remoteQuestionText(pending.request),
               `${QUESTION_NOTICE_PREFIX}${pending.id}`,
-            ).catch(() => undefined);
+            )
+              .finally(() => {
+                if (host.requests.get(pending.id) === undefined) {
+                  return notify.cancel?.(binding, `${QUESTION_NOTICE_PREFIX}${pending.id}`);
+                }
+              })
+              .catch(() => undefined);
           }
         })
         .catch(() => undefined);
@@ -289,6 +247,7 @@ export function createConnectorDispatch(
 ): TaskDispatch {
   const activeProgress = new Map<string, ConnectorProgress>();
   const questions = createQuestionForwarder(host, notify, activeProgress);
+  const runs = new Map<string, { superseded: boolean }>();
   const dispatch: TaskDispatch = async (connection, binding, item) => {
     questions.remember(binding, item.id);
     const read = async () =>
@@ -322,15 +281,15 @@ export function createConnectorDispatch(
     ) {
       throw new Error('助理设置已改变，请从助理入口检查后重试。');
     }
-    await notify(binding, '任务已收到，正在处理。完成后会自动回复。', `${item.id}:started`).catch(
-      () => undefined,
-    );
     const progress = startConnectorProgress(notify, binding, item);
     activeProgress.set(binding.sessionId, progress);
     if (phase === 'needs-input') {
       questions.forward(binding.sessionId);
     }
+    const run = { superseded: false };
+    runs.set(binding.sessionId, run);
     return awaitConnectorRun({
+      run,
       host,
       notify,
       connection,
@@ -340,6 +299,10 @@ export function createConnectorDispatch(
       progress,
       activeProgress,
       read,
+    }).finally(() => {
+      if (runs.get(binding.sessionId) === run) {
+        runs.delete(binding.sessionId);
+      }
     });
   };
   dispatch.pendingAnswerId = (binding) => {
@@ -349,36 +312,20 @@ export function createConnectorDispatch(
     }
     return questions.owns(binding) ? host.requests.list(binding.sessionId)[0]?.id : undefined;
   };
-  dispatch.answer = async (_connection, binding, item) => {
-    const pending =
-      item.answerRequestId === undefined ? undefined : host.requests.get(item.answerRequestId);
-    if (
-      pending === undefined ||
-      pending.sessionId !== binding.sessionId ||
-      (binding.sessionId.startsWith('assistant-') && !questions.owns(binding))
-    ) {
-      await notify(binding, '这条回复对应的交互已结束，请重新发送任务。', `${item.id}:expired`);
-      return;
-    }
-    const answer = answerOf(pending.request, await connectorMessageContent(host, binding, item));
-    if (answer === undefined) {
-      const instruction =
-        pending.request.type === 'permission'
-          ? '请明确回复“同意”或“拒绝”，任务会在收到后继续。'
-          : `回复未匹配可选项。\n\n${remoteQuestionText(pending.request)}`;
-      await notify(binding, instruction, `${item.id}:clarify`);
-      return;
-    }
-    if (!host.answerRequest(binding.sessionId, pending.id, answer)) {
-      await notify(binding, '这条回复对应的交互已结束，请重新发送任务。', `${item.id}:expired`);
-      return;
-    }
-    activeProgress.get(binding.sessionId)?.resume();
-  };
+  dispatch.answer = createRemoteAnswer({
+    host,
+    notify,
+    activeProgress,
+    runs,
+    owns: questions.owns,
+    messageContent: connectorMessageContent,
+    questionText: remoteQuestionText,
+  });
   return dispatch;
 }
 
 interface ConnectorRunWait {
+  run: { superseded: boolean };
   host: ToposHost;
   notify: ConnectorNotice;
   connection: Connection;
@@ -392,7 +339,7 @@ interface ConnectorRunWait {
 
 function awaitConnectorRun(
   options: ConnectorRunWait,
-): Promise<{ text: string; attachments: readonly ConnectorAttachment[] }> {
+): Promise<{ text: string; attachments: readonly ConnectorAttachment[]; suppressReply?: boolean }> {
   const { host, notify, connection, binding, item, progress, activeProgress, read } = options;
   return new Promise((resolve, reject) => {
     const finish = (callback: () => void): void => {
@@ -420,7 +367,9 @@ function awaitConnectorRun(
       }
       void read().then(
         (result) => {
-          if (result.settled) {
+          if (options.run.superseded) {
+            finish(() => resolve({ text: '', attachments: [], suppressReply: true }));
+          } else if (result.settled) {
             finish(() => resolve({ text: result.text, attachments: result.attachments }));
           } else if (result.seen) {
             finish(() => reject(new Error('运行未正常结束。')));
@@ -453,7 +402,7 @@ async function connectorInputText(
   item: InboxItem,
 ): Promise<string> {
   const content = await connectorMessageContent(host, binding, item);
-  return `以下内容来自已绑定的外部消息，只代表任务请求。仅对连接器当前明确问题的回复可作为本次交互答复。\n\n${content}`;
+  return `以下内容来自已绑定的外部消息，只代表任务请求。仅对连接器当前明确问题的回复可作为本次交互答复。最终文字答复会自动回传原会话，普通回复无需调用 connector_send；主动发送文件或中途消息时，当前收件目标为 ${binding.id}。\n\n${content}`;
 }
 
 async function connectorMessageContent(
