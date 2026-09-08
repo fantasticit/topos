@@ -54,8 +54,16 @@ marker 不是祖先（`amend` / `rebase`）时那段历史已经不存在，只�
 ## 已知口子
 
 - **一条命令里推两次时，放行说明只留最后一条产生说明的那次**（`git push a && git push b`）。概率极低，未处理。
-- **门禁只问 `HEAD`，不看 refspec**：推另一条分支会绕过它。**这是既有行为，老判据一样漏**，不是本次引入；用户已裁定单开一份 change 堵掉（`topos-push-refspec-gate`），本 change 不处理。
-- **解析器认不出的几种写法绕得开**：括号子 shell `(cd x && git push)`（`sub` 被解析成 `push)`）、`bash -c "git push"` 与 `sh -c` 这类间接调用（压根解析不出 push，静默放行）、以及 `GIT_DIR=/别处 git push`（认得出是 push，但 `globalArgs` 不带 `-C`，读的仍是当前仓库的标记）。（**不带括号的 `cd 别处 && git push` 反而不绕**：解析器把前导 `cd` 转成 `-C`，标记与 `rev-parse` 都带上了它，读的是目标仓库自己的标记——第五轮 review 纠正了这里原本写得比事实严的说法。）括号那一档比「决心绕过」更接近手滑，那是很自然会写出的写法；解析器归 `guard-git-branch.mjs`，本 change 未动，交用户裁定。
+- **门禁只问 `HEAD`，不看 refspec**：推另一条分支会绕过它。**这是既有行为，老判据一样漏**，不是本次引入；用户已裁定单开一份 change 堵掉，**那份工作在另一条分支上（`chore/push-refspec-gate`），本仓当前还看不到它**；本 change 不处理。
+- **解析器认不出的几种写法绕得开**，全部属于 `guard-git-branch.mjs` 的 `parseGitSubcommands`（本 change 未动它）：
+  - **管道下游的 `-n` 被读成 push 的选项**：`git push -u origin main | head -n 5` 里那个 `-n` 落进了 push 的 args，于是被当成 `--dry-run` 放行（`| tail -20` 这种不带 `-n` 的写法则正常阻断）。**这一条同时绕过 `main` 分支保护**，且 `| head -n 20` 是极自然的写法——比其余几条更像手滑。第七轮 review 实测。
+  - 括号子 shell `(cd x && git push)`（`sub` 被解析成 `push)`）；
+  - `bash -c "git push"` / `sh -c` 这类间接调用（压根解析不出 push）；
+  - `GIT_DIR=/别处 git push`（认得出是 push，但 `globalArgs` 不带 `-C`，读的仍是当前仓库的标记）；
+  - 一段里的第二个 git：`git status & git push`、`git log | git push`（`parseGitSubcommands` 一段只认第一个 `git`，`guard-git-branch.mjs` 的文档里已写明这一条在 main 上也是放行的）。
+
+  修法（把 args 截到管道/后台符号处）越出本 change 的 Scope，按「范围」纪律不在这里顺手改。（**不带括号的 `cd 别处 && git push` 反而不绕**：解析器把前导 `cd` 转成 `-C`，标记与 `rev-parse` 都带上了它，读的是目标仓库自己的标记——第五轮 review 纠正了这里原本写得比事实严的说法。）括号那一档比「决心绕过」更接近手滑，那是很自然会写出的写法；解析器归 `guard-git-branch.mjs`，本 change 未动，交用户裁定。
+
 - **`amend` / `rebase` 之后那一档挡不住「加了又删」**：那时只能比两棵树。这是判据本身的边界，不是漏改。
 - **`.md` 的豁免只覆盖 `openspec/` `rules/` 与仓库根**：另有几百份包内文档（`git ls-files 'packages/**/*.md'` 实测 646 份：各包 README、`PRODUCT.md` 等）仍算代码，改一行就触发重审。收益没吃满，但方向保守，先这样。
 - ~~脚本 IO 层没有用例~~ **已补**：`tools/guard-push-review.test.ts` 末尾那组在临时仓库里真跑一遍脚本，钉住退出码与它留下的那行话。样板取自 `affected-tests.test.ts` 的「不继承 hook 的仓库指针」——**包括它的要点**：`git` 与被测脚本都用 `withoutGitRepositoryEnvironment` 剥掉 `GIT_DIR` / `GIT_WORK_TREE` / `GIT_INDEX_FILE`。第一版只抄了形状没抄这一点，独立 review 实测出它能把身份、提交与 review 标记写进环境变量指着的那个真实仓库，而报告一片绿。

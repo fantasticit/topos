@@ -68,9 +68,18 @@
 - [x] Minor：测试注释里「树对比兜住的正是这一半」与实现对不上（杀那条的是 `--cc`），已改
 - [x] Minor：已知口子补记两条同族路径——`bash -c "git push"` 这类间接调用压根解析不出 push；`GIT_DIR=/别处 git push` 认得出是 push 但读的是当前仓库的标记。与括号子 shell 同属 `guard-git-branch.mjs` 的解析器，按「范围」纪律不在本 change 修
 
+## 第七轮独立 review 的处理
+
+- [x] **Major**：`--cc` 零行为覆盖——我以为「合并提交里夹带的代码」那条端到端用例守着它，实测去掉 `--cc` 只红一条 **argv 形状**断言，那条 e2e 照样绿（夹带的文件留在最终树里，杀它的是树对比）。补上 `--cc` 真正守的那一档：**夹带进来、下一个合并又删掉**（净变化为零，两条腿都瞎）。现在去掉 `--cc` 红 2 条，其中一条落在行为层
+- [x] **同时改正两处假因果**：那条 e2e 的注释与本文件里「去掉 `--cc` → 红 1（合并夹带溜过去）」的括号解释，都把功劳记错了人
+- [x] **Major（登记，不在本 change 修）**：`git push … | head -n 5` 里管道下游的 `-n` 被 `parseGitSubcommands` 读成 push 自己的选项，当成 `--dry-run` 放行——**同时也绕过 `main` 分支保护**，而 `| head -n 20` 是极自然的写法，比已登记的几条更像手滑。连同 `git status & git push` / `git log | git push`（一段只认第一个 git）一并登记进已知口子；修法（args 截到管道符）属于 `guard-git-branch.mjs` 的解析器，越出本 change 的 Scope
+- [x] Minor：`changedFilesSince` 的 docblock 首段仍写着「新判据挡不住加了又删」——那是加 log 腿**之前**的实情，第三轮之后就不成立了。改正，并写明真实边界只剩 `amend` / `rebase` 那一档
+- [x] Minor：`design.md` 里 `topos-push-refspec-gate` 写得像已存在的目录，实际那份工作在另一条分支上，措辞改正
+- [x] Minor：变异表两个数字（`--no-renames` 红 5→实测因用例增加变化、`--cc` 红 1→2），整表在当前 HEAD 上重跑
+
 ## 验证
 
-- [x] `tools/` 五份用例全绿（`guard-push-review` 由 7 条增至 **36** 条，其中末尾 9 条在临时仓库里真跑脚本）
+- [x] `tools/` 五份用例全绿（`guard-push-review` 由 7 条增至 **37** 条，其中末尾 10 条在临时仓库里真跑脚本）
 - [x] `npx eslint tools/ --max-warnings=0`、`npx prettier --check` 改动文件：干净
-- [x] **变异检验九处（在当前 HEAD 上整表重跑），全部被杀死**：只用 log（`-s ours` 溜过去）→ 红 1；只用 diff（加了又删溜过去）→ 红 1；去掉 `--cc`（合并夹带溜过去）→ 红 1；并集不去重 → 红 2；去掉 `--no-renames` → 红 5；祖先判定反转 → 红 1；判定不了改成放行 → 红 2；删掉 stderr 留声 → 红 2；退回整目录豁免 → 红 2
+- [x] **变异检验十处（在当前 HEAD 上整表重跑），全部被杀死**：只用 log（`-s ours` 溜过去）→ 红 1；只用 diff（加了又删溜过去）→ 红 2；去掉 `--cc`（夹带后又删掉溜过去）→ 红 2；并集不去重 → 红 2；去掉 `--no-renames` → 红 5；祖先判定反转 → 红 2；判定不了改成放行 → 红 2；删掉 stderr 留声 → 红 2；退回整目录豁免 → 红 2；去掉 SHA 校验 → 红 1
 - [x] **端到端实测**（`echo '{"tool_input":{"command":"git push"}}' | node tools/guard-push-review.mjs`）：标记精确匹配 → 0 无输出；纯文档提交 → 0 且留声；改一行代码 → 2 阻断；标记非法 → 2 阻断

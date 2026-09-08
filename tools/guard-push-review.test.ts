@@ -367,8 +367,10 @@ describe('推送门禁跑起来之后', () => {
 
   /*
    * **合并提交那一档。** `git log --name-only` 默认不展开合并提交的文件列表，于是只
-   * 存在于合并提交里的改动（冲突解决时顺手带进来的那种）一个字都不打印。杀掉这条的
-   * 是 `--cc`；树对比那条腿守的是另一档（`merge -s ours`，见下面那条用例）。
+   * 存在于合并提交里的改动（冲突解决时顺手带进来的那种）一个字都不打印。
+   *
+   * **这一条实际是树对比杀的**——夹带的文件留在了最终树里。`--cc` 守的是它的孪生档
+   * （夹带之后又删掉，净变化为零），在下一条用例里；两条一起才说明白为什么两条腿都要。
    */
   test('合并提交里夹带的代码：仍然阻断', () => {
     const { root } = repositoryWithReview();
@@ -382,6 +384,40 @@ describe('推送门禁跑起来之后', () => {
     writeFileSync(path.join(root, 'packages', 'a', 'src', 'evil.ts'), 'export const x = 1;\n');
     git(root, 'add', '-A');
     git(root, 'commit', '--quiet', '--no-verify', '-m', '合并 side');
+
+    expect(runGuard(root).status).toBe(2);
+  });
+
+  /*
+   * **`--cc` 真正守的那一档：夹带进来、又在下一个合并里删掉。**
+   *
+   * 最终树里没有它 → 树对比看不见；它只存在于合并提交自己那份改动里 → `git log` 不加
+   * `--cc` 也看不见。两条腿都瞎，只有 `--cc` 打印得出来。
+   *
+   * **上一条用例守不住这个**：那里夹带的文件留在了最终树里，杀它的其实是树对比——
+   * 去掉 `--cc` 那条用例照样绿。独立 review 指出了这处假因果。
+   */
+  test('合并里夹带、下一个合并又删掉：仍然阻断', () => {
+    const { root } = repositoryWithReview();
+    git(root, 'checkout', '--quiet', '-b', 'side');
+    commitFile(root, 'rules/b1.md', '旁支一\n');
+    git(root, 'checkout', '--quiet', '-');
+    commitFile(root, 'rules/m0.md', '主线一\n');
+
+    // 第一个合并：解冲突时顺手 `git add -A` 把一份代码带了进来。
+    git(root, 'merge', '--quiet', '--no-commit', '--no-ff', 'side');
+    mkdirSync(path.join(root, 'packages', 'a', 'src'), { recursive: true });
+    writeFileSync(path.join(root, 'packages', 'a', 'src', 'evil.ts'), 'export const x = 1;\n');
+    git(root, 'add', '-A');
+    git(root, 'commit', '--quiet', '--no-verify', '-m', '合并一（夹带）');
+
+    // 第二个合并：又把它删掉，于是最终树里干干净净。
+    git(root, 'checkout', '--quiet', 'side');
+    commitFile(root, 'rules/b2.md', '旁支二\n');
+    git(root, 'checkout', '--quiet', '-');
+    git(root, 'merge', '--quiet', '--no-commit', '--no-ff', 'side');
+    git(root, 'rm', '--quiet', path.join('packages', 'a', 'src', 'evil.ts'));
+    git(root, 'commit', '--quiet', '--no-verify', '-m', '合并二（删掉）');
 
     expect(runGuard(root).status).toBe(2);
   });
