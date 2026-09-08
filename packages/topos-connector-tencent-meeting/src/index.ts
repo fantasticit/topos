@@ -1,11 +1,12 @@
 import type { McpConnectorProvider, McpConnectorRegistry } from '@topos/plugin-mcp/connectors';
 import { openMeetingClient, clearMeetingProfile, meetingProfile } from './client.js';
 import { MeetingSetup } from './setup.js';
+import { TENCENT_MEETING_ICON } from './icon.js';
 export const connector: McpConnectorProvider = {
   definition: {
     id: 'tencent-meeting',
     name: '腾讯会议',
-    icon: 'video',
+    icon: TENCENT_MEETING_ICON,
     description: '创建、查询和管理会议，查询及管理会议受邀成员。',
     serverIds: ['managed-tencent-meeting'],
     setup: {

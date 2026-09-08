@@ -18,7 +18,10 @@ export function McpConnectorSetup({
   onClose: () => void;
   onConnected: () => void;
 }) {
-  const steps = definition.setup.steps ?? [];
+  const steps =
+    definition.setup.kind === 'flow' && Array.isArray(definition.setup.steps)
+      ? definition.setup.steps
+      : [];
   const [state, setState] = useState<McpConnectorSetupState>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

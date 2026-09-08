@@ -38,6 +38,12 @@
 .card:hover {
   border-color: hsl(var(--foreground) / 0.35);
 }
+.connectorCard {
+  cursor: default;
+}
+.connectorCard:hover {
+  border-color: hsl(var(--border));
+}
 .card:focus-visible,
 .instance:focus-visible,
 .examples button:focus-visible {
@@ -53,6 +59,14 @@
   flex: 1;
   margin: 0;
   font-size: 1.125rem;
+}
+.cardHeading > img {
+  display: block;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-control);
+  object-fit: cover;
+  flex: 0 0 auto;
 }
 .cardAction {
   border: 1px solid hsl(var(--border));

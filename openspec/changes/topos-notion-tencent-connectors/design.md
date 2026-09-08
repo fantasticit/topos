@@ -40,6 +40,14 @@ S9 为五个随包连接器的目录：飞书、Notion、腾讯会议、网易�
 
 v4 初稿源文件为 [ux-v4.html](assets/ux-v4.html)，状态为初稿，未声称用户确认。验收覆盖三张提供图片的正确映射、五个提供方可见、亮暗主题、430px 窗口、键盘焦点、秘密字段不回显、无效邮箱后缀、错误授权码、GitHub 401/403 及连接取消。
 
+### v4 实际界面对照
+
+[亮色](assets/implementation-v4-light.png)、[暗色](assets/implementation-v4-dark.png)与
+[窄窗口](assets/implementation-v4-narrow.png)来自真实通用连接器页面和五个提供方声明。
+[网易邮箱凭据表单](assets/implementation-v4-mail-form.png)与
+[GitHub 凭据表单](assets/implementation-v4-github-form.png)使用真实通用凭据组件及提供方元数据；
+表单没有提交真实账号凭据，因此不代表远端授权成功。
+
 ## v2：独立评审后的写入重试裁决（2026-09-07）
 
 官方 v1.0.16 的 RequestProxy 对写请求亦会重试。真实 HTTP 超时负向用例确认 POST/PUT/DELETE 各发送 4 次。为使会议创建不因响应丢失而重复，本版本采用固定官方源码的最小补丁构建：仅将非 GET 的 MaxAttempts 设为 0；不改认证、API、账号与权限协议。组件版本为 `1.0.16-topos.1`，明确是象外补丁构建，不称官方原版制品。

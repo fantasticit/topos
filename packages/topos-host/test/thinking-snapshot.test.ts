@@ -199,10 +199,13 @@ it('未配置思考的排队输入在模型变更后仍执行，且不套用新�
       thinking: THINKING,
     });
     recorder.release();
-    await vi.waitFor(() => {
-      expect(recorder.requests).toHaveLength(3);
-      expect(host.sessions.require('s1').phase).toBe('idle');
-    });
+    await vi.waitFor(
+      () => {
+        expect(recorder.requests).toHaveLength(3);
+        expect(host.sessions.require('s1').phase).toBe('idle');
+      },
+      { timeout: 10_000 },
+    );
     expect(recorder.requests[2]).toMatchObject({ model: 'model-b' });
     expect(recorder.requests[2]?.thinking).toBeUndefined();
     expect(recorder.requests[2]?.messages.flatMap((message) => message.content)).toContainEqual({

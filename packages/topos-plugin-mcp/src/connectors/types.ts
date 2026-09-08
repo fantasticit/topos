@@ -8,6 +8,25 @@ export interface McpConnectorStep {
   readonly actionLabel?: string;
   readonly qr?: boolean;
 }
+export interface McpConnectorField {
+  readonly key: string;
+  readonly label: string;
+  readonly secret?: boolean;
+  readonly placeholder?: string;
+  readonly description?: string;
+}
+export type McpConnectorSetupView =
+  | { readonly kind: 'oauth'; readonly introduction: string }
+  | {
+      readonly kind: 'flow';
+      readonly introduction: string;
+      readonly steps: readonly McpConnectorStep[];
+    }
+  | {
+      readonly kind: 'credentials';
+      readonly introduction: string;
+      readonly fields: readonly [McpConnectorField, ...McpConnectorField[]];
+    };
 /** 可序列化的目录与接入视图；页面不识别任何提供方标识。 */
 export interface McpConnectorDefinition {
   readonly id: string;
@@ -16,11 +35,7 @@ export interface McpConnectorDefinition {
   readonly icon?: string;
   readonly serverIds: readonly string[];
   readonly listed?: boolean;
-  readonly setup: {
-    readonly kind: 'oauth' | 'flow';
-    readonly introduction: string;
-    readonly steps?: readonly McpConnectorStep[];
-  };
+  readonly setup: McpConnectorSetupView;
 }
 export interface McpConnectorSetupState {
   readonly id: string;

@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { McpConnectorProvider, McpConnectorRegistry } from '@topos/plugin-mcp/connectors';
+import { NOTION_ICON } from './icon.js';
 const require = createRequire(import.meta.url);
 const credentialPath = (root: string, id: string) =>
   join(root, 'notion', createHash('sha256').update(id).digest('hex'));
@@ -10,7 +11,7 @@ export const connector: McpConnectorProvider = {
   definition: {
     id: 'notion',
     name: 'Notion',
-    icon: 'book-open',
+    icon: NOTION_ICON,
     description: '搜索与读取工作区资料，创建和更新页面及数据库内容。',
     serverIds: ['managed-notion'],
     listed: true,

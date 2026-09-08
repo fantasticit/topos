@@ -1,5 +1,7 @@
 export type {
   McpConnectorDefinition,
+  McpConnectorField,
+  McpConnectorSetupView,
   McpConnectorStep,
   McpConnectorSetupState,
   McpConnectorSetup,

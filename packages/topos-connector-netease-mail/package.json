@@ -1,0 +1,58 @@
+{
+  "name": "@topos/connector-netease-mail",
+  "version": "0.0.1",
+  "description": "Topos 网易邮箱外部工具连接器插件",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "assets"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "format": "prettier --write src test"
+  },
+  "dependencies": {
+    "@topos/plugin-mcp": "workspace:*",
+    "imapflow": "2.0.0",
+    "mailparser": "3.9.23",
+    "nodemailer": "10.0.1"
+  },
+  "devDependencies": {
+    "@types/mailparser": "3.4.6",
+    "@types/node": "^22.7.4",
+    "@types/nodemailer": "8.0.1",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2"
+  },
+  "toposKernel": {
+    "entry": "dist/index.js",
+    "registers": {
+      "mcpConnectors": [
+        "netease-mail"
+      ]
+    }
+  }
+}
