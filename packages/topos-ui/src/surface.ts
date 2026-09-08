@@ -5,6 +5,7 @@ import type { ListedModel } from './platform/host/contracts/model-listings.js';
 import type { LaunchpadAsset } from './features/skill-catalog/model/launchpad-asset.js';
 import type { SummonCard } from './features/skill-catalog/model/summon-catalog.js';
 import type { ConnectorPort } from './features/connectors/model/index.js';
+import type { SummonRef } from '@topos/core/protocol';
 export interface CapabilityRow {
   readonly id: string;
   readonly enabled: boolean;
@@ -23,6 +24,7 @@ export interface SurfaceContext {
   readonly onCompose: (text: string) => void;
   readonly onConfigureModel: () => void;
   readonly onManageSkills: () => void;
+  readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }
 export interface SurfaceProps {
   readonly active: boolean;

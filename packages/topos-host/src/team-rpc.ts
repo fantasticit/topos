@@ -5,6 +5,8 @@ import {
   openBlackboard,
   openBlackboardCursors,
   teamDisplayOf,
+  parseTeamConfig,
+  serializeTeamConfig,
   type BlackboardCursor,
   type TeamConfig,
   type TeamDisplay,
@@ -14,7 +16,7 @@ import { TEAM_FILE_NAME } from '@topos/plugin-team/node';
 import { listNamedDirs } from './assets.js';
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
-import { optionalString, requiredString } from './json-rpc.js';
+import { asRecord, optionalString, requiredString } from './json-rpc.js';
 import { readSessionSummon } from './session-team.js';
 import { applySummon } from './summon.js';
 import { teamNotFoundMessage, teamSourceOf } from './team-source.js';
@@ -52,10 +54,31 @@ export async function handleTeam(
   if (method === 'team.select') {
     return selectTeam(host, workspace, params);
   }
+  if (method === 'team.save') {
+    return saveTeam(workspace, params);
+  }
   if (method === 'team.read') {
     return readTeam(workspace, params);
   }
   return readBlackboard(workspace, params);
+}
+
+async function saveTeam(
+  workspace: WorkspaceContext,
+  params: Record<string, unknown>,
+): Promise<{ name: string }> {
+  const raw = asRecord(params.config, 'Agent 小队配置');
+  const name = requiredString(raw, 'name');
+  const config = parseTeamConfig(serializeTeamConfig(raw as unknown as TeamConfig), name);
+  const source = teamSourceOf(workspace);
+  if (source.save === undefined) {
+    throw new HostError(
+      'TEAM_READ_ONLY',
+      '当前工作空间不能保存 Agent 小队。请切换到可写工作空间后重试。',
+    );
+  }
+  await source.save(name, config);
+  return { name };
 }
 
 /**

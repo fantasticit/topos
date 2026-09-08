@@ -14,6 +14,14 @@
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
     },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
+    },
+    "./surface/*.js": {
+      "types": "./dist/surface/*.d.ts",
+      "import": "./dist/surface/*.js"
+    },
     "./cursor": {
       "types": "./dist/blackboard-cursor.d.ts",
       "import": "./dist/blackboard-cursor.js"
@@ -33,21 +41,26 @@
   },
   "sideEffects": [
     "./dist/register.js",
-    "./dist/index.js"
+    "./dist/index.js",
+    "**/*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/copy-ui-styles.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
     "@topos/core": "workspace:*",
     "@topos/plugin-work": "workspace:*",
-    "@topos/plugin-subagent": "workspace:*"
+    "@topos/plugin-subagent": "workspace:*",
+    "@topos/ui": "workspace:*",
+    "antd": "^6.6.0",
+    "lucide-react": "^0.511.0",
+    "react": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -57,6 +70,20 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
-    "vitest": "^2.1.2"
+    "vitest": "^2.1.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
+    "jsdom": "^26.0.0",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2"
+  },
+  "topos": {
+    "runtimeDependencies": [
+      "@topos/core",
+      "@topos/plugin-work",
+      "@topos/plugin-subagent"
+    ]
   }
 }

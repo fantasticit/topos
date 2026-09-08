@@ -1,0 +1,191 @@
+.pane {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 4px 2px 2px;
+}
+
+.header h1 {
+  margin: 4px 0 6px;
+  font-size: var(--fs-2xl);
+  color: hsl(var(--foreground));
+}
+.header p {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.62);
+}
+.eyebrow {
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: hsl(var(--tone));
+}
+.workspace {
+  min-width: 180px;
+}
+.tabs {
+  flex: 1;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 4px 0 16px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+.chatLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 16px;
+}
+.chatCard,
+.roster,
+.agentCard,
+.teamCard {
+  border-color: hsl(var(--border));
+}
+.chatHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.chatHead div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.chatHead span,
+.roster span,
+.sendRow span {
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.55);
+}
+.chatStage {
+  display: grid;
+  min-height: 250px;
+  place-items: center;
+  padding: 28px 0;
+}
+.coordinatorNote {
+  display: flex;
+  max-width: 520px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid hsl(var(--tone) / 0.25);
+  border-radius: var(--radius-panel);
+  background: hsl(var(--tone) / 0.06);
+}
+.coordinatorNote svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: hsl(var(--tone));
+}
+.coordinatorNote p {
+  margin: 5px 0 0;
+  line-height: 1.65;
+  color: hsl(var(--foreground) / 0.64);
+}
+.mentions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.sendRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 10px;
+}
+.rosterLead,
+.rosterMember {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 0;
+}
+.rosterLead + .rosterMember,
+.rosterMember + .rosterMember {
+  border-top: 1px solid hsl(var(--border));
+}
+.rosterLead div,
+.rosterMember div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.avatar,
+.agentIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone) / 0.12);
+  color: hsl(var(--tone));
+}
+.agentCard :global(.ant-card-body),
+.teamCard :global(.ant-card-body) {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+}
+.agentCard p,
+.teamCard p {
+  margin: 4px 0 0;
+  line-height: 1.55;
+  color: hsl(var(--foreground) / 0.58);
+}
+.teamMembers {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+@media (max-width: 900px) {
+  .chatLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  .header,
+  .chatHead,
+  .sendRow {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .workspace {
+    width: 100%;
+  }
+  .actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

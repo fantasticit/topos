@@ -9,6 +9,17 @@
  * 给出——那是运行时的地基，本插件没装的时候那条路径照样存在，宿主的资产面读的就是它。
  */
 export { createNodeTeamSource, TEAM_FILE_NAME, type NodeTeamSourceOptions } from './source.js';
+export {
+  createNodeAgentProfileSource,
+  type AgentProfileSource,
+  type NodeAgentProfileSourceOptions,
+} from './agent-profile-source.js';
+export {
+  discoverLocalAgents,
+  type LocalAgentCandidate,
+  type LocalAgentDiscoveryOptions,
+} from './local-agent-discovery.js';
+export { probeA2aAgent, type A2aAgentCard, type A2aFetcher } from './a2a-agent.js';
 
 /*
  * ## `createBuiltinTeams()` 与 `assets/teams/` 已退役

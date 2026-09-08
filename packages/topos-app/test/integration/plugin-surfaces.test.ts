@@ -21,3 +21,15 @@ it('定时任务入口同样由插件启停决定', () => {
   expect(activePluginSurfaces([capability]).map((surface) => surface.id)).toEqual(['automation']);
   expect(activePluginSurfaces([{ ...capability, enabled: false }])).toEqual([]);
 });
+it('Agent 协作入口跟随团队能力启停', () => {
+  const capability = {
+    id: 'team',
+    packageName: '@topos/plugin-team',
+    enabled: true,
+    selfEnabled: true,
+  };
+  expect(activePluginSurfaces([capability]).map((surface) => surface.id)).toEqual([
+    'agent-collaboration',
+  ]);
+  expect(activePluginSurfaces([{ ...capability, enabled: false }])).toEqual([]);
+});

@@ -161,6 +161,13 @@ export interface MemberStarterOptions {
    */
   readonly experts: ExpertSource;
   /**
+   * 由宿主提供的外部 Agent 执行入口。返回 `undefined` 即使用 Topos 内部运行时。
+   * 外部进程与协议属于组合根的环境事实，本包只负责成员生命周期与审计。
+   */
+  readonly delegate?: ((member: TeamMember) => Promise<MemberDelegate | undefined>) | undefined;
+  /** 追加到工作项之前的 Agent 工作约定；它会与任务一起写入成员会话日志。 */
+  readonly instructions?: ((member: TeamMember) => Promise<string | undefined>) | undefined;
+  /**
    * **成员即使只读也写得进去的那几个落点**（交付目录与草稿目录），绝对路径。
    *
    * ## 为什么必须有这个口子
@@ -218,6 +225,15 @@ export interface MemberStarterOptions {
    */
   readonly extraWritableRoots?: readonly string[] | undefined;
 }
+
+export interface MemberDelegateInput {
+  readonly task: string;
+  readonly signal: AbortSignal;
+  readonly member: TeamMember;
+  readonly workItemId: string;
+}
+
+export type MemberDelegate = (input: MemberDelegateInput) => Promise<string>;
 
 /**
  * 成员**永远拿得到**的那几个工具，不受专家白名单裁剪。
@@ -514,6 +530,10 @@ export function createMemberStarter(
       extraWritableRoots: starterOptions.extraWritableRoots,
     });
     const agent = createAgent(run, config);
+    const delegate = await starterOptions.delegate?.(member);
+    const instructions = await starterOptions.instructions?.(member);
+    const task = startTextOf(item);
+    const memberInput = instructions === undefined ? task : `${instructions}\n\n${task}`;
 
     options.emit(
       memberStartedEvent({
@@ -531,15 +551,32 @@ export function createMemberStarter(
       try {
         // **模型收到的是 `startTextOf`，上屏的是 `taskOf`**：那句去黑板哪个主题取前置
         // 结论的机器指令只走这一条路，不进 `member.started`（见 `taskOf` 的说明）。
-        const result = await agent.start({
-          input: [{ type: 'user.message', text: startTextOf(item) }],
-        });
-        summary = await lastAssistantText(run);
-        // **判的是成员自己那条信号**：父运行的信号从这一轮起与它无关了。
-        status = statusOf(result.status === 'ok', ticket.signal.aborted);
-        if (status !== 'completed') {
-          reason =
-            abortReasonOf(ticket.signal) ?? result.error?.message ?? terminalTextOf(status, result);
+        if (delegate === undefined) {
+          const result = await agent.start({
+            input: [{ type: 'user.message', text: memberInput }],
+          });
+          summary = await lastAssistantText(run);
+          // **判的是成员自己那条信号**：父运行的信号从这一轮起与它无关了。
+          status = statusOf(result.status === 'ok', ticket.signal.aborted);
+          if (status !== 'completed') {
+            reason =
+              abortReasonOf(ticket.signal) ??
+              result.error?.message ??
+              terminalTextOf(status, result);
+          }
+        } else {
+          // 外部 Agent 看到的完整输入先落日志，再跨进程或网络发出。
+          await run.session.log.append([{ type: 'user.message', text: memberInput }]);
+          summary = await delegate({
+            task: memberInput,
+            signal: ticket.signal,
+            member,
+            workItemId: item.id,
+          });
+          status = statusOf(true, ticket.signal.aborted);
+          if (status !== 'completed') {
+            reason = abortReasonOf(ticket.signal) ?? '成员已被中断';
+          }
         }
       } catch (error) {
         /*

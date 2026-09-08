@@ -112,6 +112,12 @@ function schemaFieldsOf(toolName: string): readonly string[] {
 }
 
 describe('团队节里的派活规程', () => {
+  it('把用户的成员 mention 解释为明确指派', async () => {
+    const withTeam = await assembleWith(CONFIG);
+
+    expect(withTeam.text).toContain('@成员名');
+    expect(withTeam.text).toContain('work_create');
+  });
   it('这一节进了装配结果，且点到派活要用的那两个工具', async () => {
     const withTeam = await assembleWith(CONFIG);
     const without = await assembleWith(undefined);

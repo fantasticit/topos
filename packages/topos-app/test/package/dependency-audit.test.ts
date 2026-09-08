@@ -215,6 +215,8 @@ describe('依赖与层边界', () => {
        */
       '@topos/plugin-subagent/session-id',
       '@topos/plugin-team/cursor',
+      // 协作页入口的模块图只有 React、UI 组件与宿主 RPC 契约，不引入 `./node`。
+      '@topos/plugin-team/surface/entry.js',
       '@topos/plugin-wiki/browser',
       '@topos/plugin-wiki/surface/entry.js',
       '@topos/plugin-automation/surface/entry.js',

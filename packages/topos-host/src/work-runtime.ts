@@ -8,7 +8,11 @@
  * 环怎么解开、为什么收尾必须写最外层那份存储，都在 `work-executors.ts` 的文件头。
  */
 import type { AgentEvent, RunContext, WorkspaceContext } from '@topos/core';
+import path from 'node:path';
+import { createNodeAgentProfileSource } from '@topos/plugin-team/node';
+import type { AgentProfile, TeamMember } from '@topos/plugin-team';
 
+import { definedEnvironment, memberDelegateFor } from './agent-delegate.js';
 import { createWorkRuntime, type WorkRuntime } from './work-executors.js';
 import type { ToposHost } from './host.js';
 
@@ -27,10 +31,41 @@ export interface WorkRuntimeInput {
 
 export function workRuntimeFor(input: WorkRuntimeInput): WorkRuntime {
   const { host, submit, journal } = input;
+  const profiles = createNodeAgentProfileSource({
+    dir: path.join(input.workspace.scope.paths.dir, 'agents'),
+  });
+  const profileOf = async (member: TeamMember): Promise<AgentProfile | null> => {
+    const direct = await profiles.load(member.expert);
+    if (direct !== null) {
+      return direct;
+    }
+    for (const id of await profiles.list()) {
+      const profile = await profiles.load(id);
+      if (profile?.expert === member.expert) {
+        return profile;
+      }
+    }
+    return null;
+  };
+  const credentialEnv = definedEnvironment(host.env);
   return createWorkRuntime({
     run: input.run,
     // **按会话取，不按运行造**：成员活得比团长这一轮长（见 `work-executors.ts`）。
     members: host.members.of(submit.sessionId),
+    memberDelegate: async (member) => {
+      const profile = await profileOf(member);
+      return profile === null
+        ? undefined
+        : memberDelegateFor({
+            profile,
+            runner: host.process.runner,
+            cwd: input.workspace.scope.root,
+            env: input.exec.env,
+            credentialEnv,
+            fetcher: fetch,
+          });
+    },
+    memberInstructions: async (member) => (await profileOf(member))?.instructions,
     // 作业的工作目录取工作区根——与沙箱边界同一份事实。
     cwd: input.workspace.scope.root,
     env: input.exec.env,

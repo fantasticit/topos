@@ -59,6 +59,7 @@ import {
   createMemberStarter,
   teamConfigOf,
   type MemberRegistry,
+  type MemberStarterOptions,
 } from '@topos/plugin-team';
 import { SUBAGENT_ASSIGNEE_KIND } from '@topos/plugin-subagent';
 
@@ -83,6 +84,8 @@ export interface WorkRuntimeInput {
    * 团长一收场它当场被杀（用户实测：「主会话会主动停止，导致派出去的成员全部被杀了」）。
    */
   readonly members: MemberRegistry;
+  readonly memberDelegate?: MemberStarterOptions['delegate'];
+  readonly memberInstructions?: MemberStarterOptions['instructions'];
   /**
    * 「这一项进了进行中却没人跑它」与「它跑完了但树没收尾」的唯一出口。
    *
@@ -333,6 +336,10 @@ function memberExecutor(
         members: input.members,
         inheritedTools,
         experts,
+        ...(input.memberDelegate === undefined ? {} : { delegate: input.memberDelegate }),
+        ...(input.memberInstructions === undefined
+          ? {}
+          : { instructions: input.memberInstructions }),
         ...(extraWritableRoots === undefined ? {} : { extraWritableRoots }),
       })(item, { emit: input.emit });
       void started.done.then(async (settled) => {

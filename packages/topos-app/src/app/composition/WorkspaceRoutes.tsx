@@ -137,6 +137,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             onCompose: props.onCompose,
             onConfigureModel: () => dispatch({ type: 'open-settings' }),
             onManageSkills: () => dispatch({ type: 'route', route: 'expert-skills' }),
+            ...(props.onSummonTask === undefined ? {} : { onSummonTask: props.onSummonTask }),
           }}
         />
       ))}

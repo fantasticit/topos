@@ -29,7 +29,7 @@ import { teamConfigOf } from '@/runtime';
 
 import { wiring } from './support/wiring';
 import type { AgentEvent } from '@core/protocol/index';
-import type { Tool } from '@topos/core';
+import { openSessionContext, type Tool } from '@topos/core';
 import { memberAssignee, type TeamConfig } from '@/types';
 import { workStoreFor, type WorkItem } from '@topos/plugin-work';
 
@@ -41,6 +41,46 @@ let fixture: AgentFixture | undefined;
 afterEach(async () => {
   await fixture?.cleanup();
   fixture = undefined;
+});
+
+describe('外部 Agent 成员', () => {
+  it('工作约定与任务先落成员日志，再交给外部执行入口', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const base = {
+      ...BASE,
+      ...wiring({ team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM } }),
+    } as never;
+    const leader = fixture.agent(base);
+    const received: string[] = [];
+    const starter = createMemberStarter(fixture.run, base, {
+      members: createMemberRegistry(),
+      inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
+      instructions: async () => '只报告可复现的问题。',
+      delegate:
+        async () =>
+        async ({ task }) => {
+          received.push(task);
+          return '外部评审完成。';
+        },
+    });
+
+    const started = await starter(itemFor('审阅'), { emit: () => undefined });
+    const outcome = await started.done;
+    const session = openSessionContext(fixture.workspace, { sessionId: outcome.sessionId });
+    const records = await session.log.records();
+    session.dispose();
+
+    expect(outcome.summary).toBe('外部评审完成。');
+    expect(received[0]).toContain('只报告可复现的问题。');
+    expect(
+      records.some(
+        (record) =>
+          record.value.type === 'user.message' && record.value.text === (received[0] ?? ''),
+      ),
+    ).toBe(true);
+    expect(fixture.transport.requests).toHaveLength(0);
+  });
 });
 
 const TEAM: TeamConfig = {

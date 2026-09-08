@@ -98,6 +98,17 @@ export { serializeTeamConfig } from './serialize.js';
  * **「一个团队是什么」只该有一个答案**，而那个答案现在住在这三个函数里。
  */
 export { expertPackageTeams, overlayTeams, teamFromExpertPackage } from './from-package.js';
+export {
+  LOCAL_AGENT_PROVIDERS,
+  parseAgentProfile,
+  serializeAgentProfile,
+  type A2aAgentRuntime,
+  type AgentProfile,
+  type AgentRuntime,
+  type LocalAgentProvider,
+  type LocalAgentRuntime,
+  type ToposAgentRuntime,
+} from './agent-profile.js';
 
 /*
  * 展示面（`topos-expert-market` D1 / 第 7 步）。**必须转出去**：消费者是宿主与界面
@@ -188,6 +199,8 @@ export {
   memberAgentConfig,
   memberSessionIdOf,
   type MemberExecution,
+  type MemberDelegate,
+  type MemberDelegateInput,
   type MemberOutcome,
   type MemberStartOptions,
   type MemberStarter,
