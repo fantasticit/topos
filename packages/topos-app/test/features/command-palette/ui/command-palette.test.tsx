@@ -83,6 +83,13 @@ describe('命令面板', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'open-session', sessionId: 's-1' });
   });
 
+  it('命中的那几个字被标出来，让用户看得出这一行为什么会出现', () => {
+    open();
+    type('绩效');
+    const marks = [...document.querySelectorAll('[data-palette-row="task:s-1"] mark')];
+    expect(marks.map((node) => node.textContent)).toEqual(['绩效']);
+  });
+
   it('⌘回车不看选中行，一律以输入内容开始新任务', () => {
     const { onAction } = open();
     type('绩效');

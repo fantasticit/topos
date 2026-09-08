@@ -1,17 +1,30 @@
 import {
   Archive,
+  Bot,
+  ChevronLeft,
+  ChevronRight,
   CircleAlert,
   Clock,
   CornerDownLeft,
   FileText,
   Folder,
   Globe,
+  LayoutGrid,
+  Library,
   Loader,
+  Maximize,
   MessageCircleQuestion,
   MessageSquare,
+  Moon,
+  PanelLeft,
+  PanelRight,
   Plus,
   Search,
   Settings,
+  Sparkles,
+  Square,
+  Type,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from 'antd';
@@ -20,7 +33,7 @@ import type { ReactNode } from 'react';
 import { SESSION_PHASE_LABELS, relativeSessionTime } from '@/features/conversation/model/index.js';
 import { shortcutLabel } from '@/features/preferences/index.js';
 
-import type { PaletteGroup, PaletteItem } from '../model/palette-types.js';
+import type { PaletteAction, PaletteGroup, PaletteItem } from '../model/palette-types.js';
 import styles from './command-palette.module.css';
 
 /** 行的 DOM id：`aria-activedescendant` 要指得到它，而结果 id 里带冒号和斜杠。 */
@@ -45,26 +58,107 @@ const PHASE_ICONS: Readonly<Record<string, LucideIcon>> = {
 
 const KIND_TONES: Readonly<Record<PaletteItem['kind'], string>> = {
   task: 'slate',
-  command: 'blue',
+  command: 'slate',
   file: 'green',
   workspace: 'cyan',
   extra: 'violet',
+};
+
+/**
+ * 图标按**这一行会做什么**给，不是按它属于哪一类给。
+ *
+ * 十几条命令共用一枚齿轮时，列表读起来是一片相同的灰点——用户只能靠读字找行，
+ * 而图标本该替他先筛一遍。
+ */
+const ACTION_ICONS: Partial<Record<PaletteAction['type'], LucideIcon>> = {
+  'new-task': Plus,
+  'new-task-with': Plus,
+  noop: X,
+  'open-session': MessageSquare,
+  'focus-sidebar-session': PanelLeft,
+  'select-workspace': Folder,
+  'reveal-workspace': Folder,
+  'open-file': FileText,
+  'reveal-file': FileText,
+  'open-settings': Settings,
+  'toggle-sidebar': PanelLeft,
+  'toggle-artifacts': PanelRight,
+  'toggle-scheme': Moon,
+  'toggle-fullscreen': Maximize,
+  'focus-composer': Type,
+  'stop-generation': Square,
+  'previous-task': ChevronLeft,
+  'next-task': ChevronRight,
+  'expand-scope': Globe,
+  'set-scope': Folder,
+};
+
+const ROUTE_ICONS: Readonly<Record<string, LucideIcon>> = {
+  workspaces: Folder,
+  assistants: Bot,
+  library: Library,
+  'expert-skills': Sparkles,
+  connectors: LayoutGrid,
+};
+
+const ROUTE_TONES: Readonly<Record<string, string>> = {
+  workspaces: 'cyan',
+  assistants: 'violet',
+  library: 'green',
+  'expert-skills': 'amber',
+  connectors: 'slate',
 };
 
 function iconOf(item: PaletteItem): LucideIcon {
   if (item.danger === true) {
     return Archive;
   }
-  if (item.action.type === 'new-task' || item.action.type === 'new-task-with') {
-    return Plus;
+  if (item.action.type === 'route') {
+    return ROUTE_ICONS[item.action.route] ?? KIND_ICONS[item.kind];
   }
-  return KIND_ICONS[item.kind];
+  return ACTION_ICONS[item.action.type] ?? KIND_ICONS[item.kind];
+}
+
+function toneOf(item: PaletteItem): string {
+  if (item.danger === true) {
+    return 'danger';
+  }
+  if (item.action.type === 'route') {
+    return ROUTE_TONES[item.action.route] ?? 'slate';
+  }
+  if (item.action.type === 'new-task' || item.action.type === 'new-task-with') {
+    return 'blue';
+  }
+  return KIND_TONES[item.kind];
+}
+
+/**
+ * 把命中的那一段标出来。**用户要看得出"这一行为什么会出现在这里"**——尤其是命中在
+ * 标题中段、或者命中的其实是文件扩展名的时候。
+ *
+ * 只标第一处：一行标题里同一个词出现两次时，第二处不标也不会让人误解，而把切分做成
+ * 全局匹配要多一层循环与 key，不值。
+ */
+function marked(title: string, needle: string) {
+  const at = needle === '' ? -1 : title.toLowerCase().indexOf(needle);
+  if (at < 0) {
+    return title;
+  }
+  return (
+    <>
+      {title.slice(0, at)}
+      <mark className={styles.mark}>{title.slice(at, at + needle.length)}</mark>
+      {title.slice(at + needle.length)}
+    </>
+  );
 }
 
 export function PaletteRow(props: {
   readonly item: PaletteItem;
   readonly active: boolean;
   readonly now: number;
+  /** 已经规范过的查询（去空白、转小写）。空串即不标。 */
+  readonly needle?: string | undefined;
   readonly onRun: (item: PaletteItem) => void;
   readonly onHover?: ((item: PaletteItem) => void) | undefined;
 }) {
@@ -93,13 +187,10 @@ export function PaletteRow(props: {
       }}
       onClick={() => props.onRun(item)}
     >
-      <span
-        className={styles.badge}
-        data-tone={item.danger === true ? 'danger' : KIND_TONES[item.kind]}
-      >
+      <span className={styles.badge} data-tone={toneOf(item)}>
         <Icon size={14} />
       </span>
-      <span className={styles.title}>{item.title}</span>
+      <span className={styles.title}>{marked(item.title, props.needle ?? '')}</span>
       {item.subtitle === undefined ? null : <span className={styles.sub}>{item.subtitle}</span>}
       {item.disabledReason === undefined ? null : (
         <span className={styles.sub}>{item.disabledReason}</span>
@@ -130,6 +221,7 @@ export function PaletteGroups(props: {
   readonly groups: readonly PaletteGroup[];
   readonly activeId: string | undefined;
   readonly now: number;
+  readonly needle?: string | undefined;
   readonly onRun: (item: PaletteItem) => void;
   readonly onHover: (item: PaletteItem) => void;
 }) {
@@ -149,6 +241,7 @@ export function PaletteGroups(props: {
               item={item}
               active={item.id === props.activeId}
               now={props.now}
+              needle={props.needle}
               onRun={props.onRun}
               onHover={props.onHover}
             />

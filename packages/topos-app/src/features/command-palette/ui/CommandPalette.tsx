@@ -1,6 +1,7 @@
 import { Button } from 'antd';
 import { CornerDownLeft, Folder, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { UiSession } from '@/features/conversation/model/index.js';
 import type { AppShortcuts } from '@/features/preferences/model/index.js';
@@ -263,7 +264,14 @@ export function CommandPalette(props: CommandPaletteProps) {
   );
 
   const scopeNote = wide ? '范围：全部工作区' : `范围：工作区「${workspaceName(props)}」`;
-  return (
+  /*
+   * **挂到 `document.body` 上，不留在应用外壳里。**
+   *
+   * 遮罩是 `position: fixed`，而外壳那一层有做玻璃质感的祖先（`backdrop-filter`）——
+   * 那会给 fixed 元素新建一个包含块，于是"铺满视口"变成"铺满内容区"：窄窗口下面板
+   * 被侧栏挤出去一截，右边直接裁掉（实测截到过一次）。
+   */
+  return createPortal(
     <div className={styles.mask} onMouseDown={close}>
       <div
         className={styles.panel}
@@ -333,6 +341,7 @@ export function CommandPalette(props: CommandPaletteProps) {
           actionsOpen={actionsFor !== undefined}
           activeId={activeId}
           now={now}
+          needle={query.trim().toLowerCase()}
           pending={pending}
           failed={failed}
           emptyTitle={fallbackOnly ? `未找到与「${query.trim()}」匹配的内容` : undefined}
@@ -389,7 +398,8 @@ export function CommandPalette(props: CommandPaletteProps) {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

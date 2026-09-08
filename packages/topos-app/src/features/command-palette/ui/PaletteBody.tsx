@@ -17,6 +17,7 @@ export function PaletteBody(props: {
   readonly actionsOpen: boolean;
   readonly activeId: string | undefined;
   readonly now: number;
+  readonly needle: string;
   readonly pending: boolean;
   readonly failed: boolean;
   readonly emptyTitle: string | undefined;
@@ -62,6 +63,7 @@ export function PaletteBody(props: {
             groups={props.listed}
             activeId={props.activeId}
             now={props.now}
+            needle={props.needle}
             onRun={props.onRun}
             onHover={props.onHover}
           />

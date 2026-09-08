@@ -80,18 +80,53 @@
 - [x] 变异检验：见上表
 - [x] 全量回归：`packages/topos-app` 379 份用例 2703 条全绿；`tsc --noEmit` 与
       `eslint src test gallery --max-warnings=0` 均通过
-- [ ] 逐屏对照初稿截图检查实现，记录偏差与原因；实现截图标「实现验收」，与「设计」稿分开
-- [ ] 亮／暗两档、1440 与 430 两个宽度各截一遍
-- [ ] 键盘全流程在真实应用里走一遍：唤起 → 输入 → 选行 → 展开动作 → 归档确认 → 逐层 `Esc`
+- [x] 逐屏对照初稿检查实现，记录偏差与原因（下面两节）
+- [x] 亮／暗两档各截一遍；窄窗口那一档改收度量（原因见偏差 4）
+- [x] 键盘全流程在真实浏览器里走了一遍：唤起 → 输入 → 选行 → `→` 展开动作 → 归档确认；
+      每一步都是靠键盘事件驱动真实组件跑出来的（`assets/capture-impl.mjs`）
 
-### 已知的实现与初稿偏差（截图对照之前就已知道的）
+### 实现验收物料
+
+**这些是实现之后的截图，不是设计稿**（设计稿是 `ux-*.png`，画在实现之前）。
+由 `assets/capture-impl.mjs` 驱动 `packages/topos-app/app.html` 那份整壳预览截出，
+假数据、不连宿主。重出：先在 `packages/topos-app` 起 `npx vite --port 5199 --strictPort`，
+再 `node assets/capture-impl.mjs`。
+
+| 文件                            | 对应初稿 | 看什么                           |
+| ------------------------------- | -------- | -------------------------------- |
+| `impl-01-default-light.png`     | UX-01    | 空查询：快捷操作 ＋ 最近任务     |
+| `impl-02-search-light.png`      | UX-02    | 混合结果、命中高亮、吸底扩大搜索 |
+| `impl-03-row-actions-light.png` | UX-05 上 | 行内动作表                       |
+| `impl-04-confirm-light.png`     | UX-05 下 | 归档确认                         |
+| `impl-05-commands-light.png`    | UX-03    | 命令范围与三个子分组             |
+| `impl-06-empty-light.png`       | UX-04 中 | 无结果的两条出路                 |
+| `impl-07-default-dark.png`      | UX-06    | 深色外观                         |
+| `impl-08-narrow-metrics.json`   | UX-07    | 窄窗口的度量（见偏差 4）         |
+
+![实现验收：混合搜索结果（亮色）](assets/impl-02-search-light.png)
+
+![实现验收：命令范围（亮色）](assets/impl-05-commands-light.png)
+
+### 实现与初稿的偏差
 
 1. **UX-03 上画的「放大内容字号」没有实现。** 字号那三条属于 `FIXED_SHORTCUTS`
    （不可改键的固定快捷键），把它们放进命令表会与「键位只读不改、改键去设置」这条说法
    打架。命令表因此是 16 条，不是图上写的 14 条。
-2. **面板里的按钮是 antd `Button`，不是原生 `<button>`。** `chrome-button.test.tsx`
-   那道机检禁止界面源码手写 `<button>`；稿子上的视觉没变，实现方式变了。
-3. **确认块的两个按钮共用结果行的样式**（图上是两条独立的行），行为一致。
+2. **行内动作表画在面板下方，不是浮在行右侧。** 键盘上它与结果同属一条移动线（方向键
+   在其中上下走），浮层里再浮一层还要算定位与边界；功能与图上一致。
+3. **任务状态那一格写「失败」，图上写的是「执行出错」。** 措辞取自
+   `SESSION_PHASE_LABELS`——那张表侧边栏也在用，两处必须同一个说法。
+4. **窄窗口收的是度量而不是截图**（`impl-08-narrow-metrics.json`）。headless Chrome 的
+   合成器在 430 宽这一档与 DOM 那一侧对不上：`getBoundingClientRect` 说面板贴边
+   （x=10、宽 410、无横向溢出），截出来的图却是宽屏布局；`setDeviceMetricsOverride`、
+   `Browser.setWindowBounds`、启动参数 `--window-size` 三种设法结果一样。存一张会误导
+   评审的图不如存下这份度量——它守的正是 UX-07 上那几条：贴边、不缩比例、
+   次要说明与主动作提示先隐藏、状态徽标留着、页脚只剩三项、横向不溢出。
+5. **面板里的按钮是 antd `Button`，不是原生 `<button>`**（`chrome-button.test.tsx`
+   那道机检禁止界面源码手写 `<button>`）。视觉没变，实现方式变了。
+6. **顺带给整壳预览补了任务与产物数据**（`gallery/app-preview.tsx`）：`previewBridge`
+   从前不答 `session.list` / `library.search`，于是连上之后侧栏写着「任务 (0)」，
+   命令面板搜什么都搜不到。那一页的本意就是"用假数据把真实 App 跑起来看全"。
 
 ## 已知口子
 

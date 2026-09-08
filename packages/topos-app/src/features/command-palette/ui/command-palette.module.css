@@ -211,6 +211,11 @@
   color: hsl(var(--tone-violet));
 }
 
+.badge[data-tone='amber'] {
+  background: hsl(var(--tone-amber) / 0.16);
+  color: hsl(var(--tone-amber));
+}
+
 .badge[data-tone='danger'] {
   background: hsl(var(--danger) / 0.12);
   color: hsl(var(--danger));
@@ -222,6 +227,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mark {
+  background: hsl(var(--tone-amber) / 0.24);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
 }
 
 .sub,

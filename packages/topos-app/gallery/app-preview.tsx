@@ -160,6 +160,13 @@ function previewBridge() {
     },
     // 引导页的第三步判的是「怎么称呼你」，答不上来它就还会拦在预览前面。
     'desktop.settings': { displayName: '赵旭', rememberedWorkspaceId: WORKSPACE },
+    /*
+     * **任务与产物也要答。** 连上之后界面用的是 live 那一份，答不上来它就是空表——
+     * 侧栏写着「任务 (0)」、命令面板搜什么都搜不到，而这一页要看的恰恰是**有东西**
+     * 时的样子。与下面喂给 `App` 的 props 取同一份常量，同 `workspace.list` 一条理由。
+     */
+    'session.list': SESSIONS,
+    'library.search': LIBRARY,
   };
   return {
     call: async (method: string) => answers[method],
@@ -193,42 +200,49 @@ const LIBRARY: readonly LibraryRow[] = [
   },
 ];
 
+/** 四条任务，四种状态。**带上标题与时刻**：列表按时刻排，面板按标题匹配。 */
+const SESSIONS = [
+  {
+    sessionId: 's1',
+    workspaceId: WORKSPACE,
+    phase: 'running' as const,
+    pendingRequests: [],
+    title: '把卡片过一遍，重点看空态',
+    createdAt: Date.parse('2026-09-08T09:41:00+08:00'),
+  },
+  {
+    sessionId: 's2',
+    workspaceId: WORKSPACE,
+    phase: 'needs-input' as const,
+    pendingRequests: [],
+    title: '要不要删 workflow 分支',
+    createdAt: Date.parse('2026-09-07T20:58:00+08:00'),
+  },
+  {
+    sessionId: 's3',
+    workspaceId: WORKSPACE,
+    phase: 'error' as const,
+    pendingRequests: [],
+    title: 'Windows 上命令工具起不来',
+    createdAt: Date.parse('2026-09-05T17:20:00+08:00'),
+  },
+  {
+    sessionId: 's4',
+    workspaceId: WORKSPACE,
+    phase: 'idle' as const,
+    pendingRequests: [],
+    title: '内置资产扩一轮',
+    createdAt: Date.parse('2026-09-02T15:33:00+08:00'),
+  },
+];
+
 function stateOf(): AppState {
   return {
     ...initialState(),
     route: 'transcript',
     workspaceId: WORKSPACE,
     currentSessionId: 's1',
-    sessions: [
-      {
-        sessionId: 's1',
-        workspaceId: WORKSPACE,
-        phase: 'running',
-        pendingRequests: [],
-        preview: '把卡片过一遍',
-      },
-      {
-        sessionId: 's2',
-        workspaceId: WORKSPACE,
-        phase: 'needs-input',
-        pendingRequests: [],
-        preview: '要不要删 workflow 分支',
-      },
-      {
-        sessionId: 's3',
-        workspaceId: WORKSPACE,
-        phase: 'error',
-        pendingRequests: [],
-        preview: 'Windows 上命令工具起不来',
-      },
-      {
-        sessionId: 's4',
-        workspaceId: WORKSPACE,
-        phase: 'idle',
-        pendingRequests: [],
-        preview: '内置资产扩一轮',
-      },
-    ],
+    sessions: SESSIONS,
   };
 }
 
