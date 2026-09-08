@@ -102,8 +102,13 @@ S1–S6，**v2**，2026-09-08，**已确认**（用户 2026-09-08 拍板三条�
 
 ![暗色确认框](assets/implemented-confirm-dark.png)
 
-其余四张：[暗色列表](assets/implemented-dark-1280.png)、[窄窗口 430px](assets/implemented-narrow-430.png)、
-[空态](assets/implemented-empty-light.png)、[工作区读不出来](assets/implemented-unreadable-light.png)。
+S5 的归档提示条（暗色，含撤销）：
+
+![归档提示条](assets/implemented-toast-dark.png)
+
+其余五张：[暗色列表](assets/implemented-dark-1280.png)、[窄窗口 430px](assets/implemented-narrow-430.png)、
+[空态](assets/implemented-empty-light.png)、[工作区读不出来](assets/implemented-unreadable-light.png)、
+[亮色提示条](assets/implemented-toast-light.png)。
 
 ### 与初稿的偏差
 
@@ -114,10 +119,31 @@ S1–S6，**v2**，2026-09-08，**已确认**（用户 2026-09-08 拍板三条�
   两者各只剩半个字的余量；独占一行比藏进一个菜单少一次点击，且危险动作不该更难被看见。
 - 初稿画的「归档时间未知」「此工作区暂时无法读取」两种降级都按稿实现，后者带重试。
 
-### 验收中改掉的两个真问题
+### 验收与独立 review 中改掉的问题
+
+自查发现的两条：
 
 - **窄窗下长标题顶出弹窗右缘**：竖排之后 `.who` 失去 `flex: 1` 给的宽度，省略号因此不生效。
 - **暗色下确认框是一圈白框箍着黑底**：antd 的静态 `Modal.confirm` 拿不到 ConfigProvider
   的主题。**这不是本次引入的**——安全中心那两处 `confirmOverlay` 一直如此；修在
   `antd-modal.css` 这一层（一条选择器），所有确认框一起受益。确认框里那枚「取消」仍是
   浅色默认按钮，同一个成因，本次没动。
+
+独立 review 提出、随后修掉的（按严重程度）：
+
+- **归档掉的会话被重新用起来时，会同时躺在两个列表里。** 归档不再 `drop` 日志之后，
+  `adoptIfOnDisk` 能把它接回内存表（提交、接管、连接器绑定的助理来了新消息都走这条），
+  而任务列表的内存那一半不过归档判定——于是归档页上那颗永久删除会在一次运行正写日志的
+  中途把整条流删掉。现在**接回来的那一刻就清掉归档标记**（等价于用户按下「恢复」）。
+- **首屏必然先闪一句「还没有已归档的任务」**：初始状态与"宿主说这里是空的"在数据上一模
+  一样。补了加载骨架，并加了一条用例守着——端口永不 resolve 时页面必须是骨架而不是空态。
+- **破坏性确认框的默认焦点在危险按钮上**，与本文件「焦点默认落在「取消」」的裁决相反。
+  现在两处都传 `autoFocusButton: 'cancel'`。
+- **三条文案指向不存在的东西**：「在诊断中查看原因」（失败根本没写进诊断）、「联系管理员」
+  （单机桌面端没有管理员）、「刷新后重试」（这一页没有刷新入口）。逐条改写。
+- **归档提示条在暗色下是白底黑字**：与确认框同一个成因（静态 `message`），补了
+  `antd-message.css`。上色的是 `.ant-message-notice` 本身——`.ant-message-notice-content`
+  是 antd 5 的名字，写成它一次都匹配不上，而提示条看起来"仍然正常"。
+- 另外补齐了三块"写了但一行都没守住"的覆盖：四条 RPC 的方法名（两端各写一遍，中间没有
+  共享常量）、宿主的 `unreadable` 与 `failed` 两个计数、界面侧的回执解析。三处变异各自
+  都能杀死用例（1 / 1 / 2 条）。

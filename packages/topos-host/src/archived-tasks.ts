@@ -1,11 +1,6 @@
 import { listSessionEntries, listWorkspaceIds } from '@topos/core';
 
-import {
-  archivedAtOf,
-  clearSessionArchived,
-  isSessionArchived,
-  markSessionArchived,
-} from './archived-sessions.js';
+import { archivedAtOf, clearSessionArchived, isSessionArchived } from './archived-sessions.js';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { firstUserTextOf, isDerivedSessionId } from './session-logs.js';
@@ -144,13 +139,15 @@ export async function deleteArchivedTask(
   if (!(await isSessionArchived(workspace, ref.sessionId))) {
     throw new HostError(
       'NOT_ARCHIVED',
-      '该任务不在已归档任务中，无法永久删除。请刷新后重试，或先在任务列表中归档该任务。',
+      '该任务不在已归档任务中，无法永久删除。它可能已经被恢复或删除；' +
+        '请关闭并重新打开「已归档任务」查看最新列表。',
     );
   }
   if (typeof workspace.events.drop !== 'function') {
     throw new HostError(
       'DROP_UNSUPPORTED',
-      '当前存储方式不支持删除任务记录，该任务仍保留在已归档任务中。请联系管理员检查存储配置。',
+      '当前存储方式不支持删除任务记录，该任务仍保留在已归档任务中。' +
+        '可以先恢复这条任务继续使用它。',
     );
   }
   await workspace.events.drop(ref.sessionId);
@@ -183,5 +180,3 @@ export async function purgeArchivedTasks(
   }
   return { deleted, failed };
 }
-
-export { markSessionArchived };

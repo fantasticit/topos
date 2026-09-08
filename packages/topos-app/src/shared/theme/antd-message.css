@@ -1,0 +1,21 @@
+/*
+ * **静态 `message` 与静态 `Modal.confirm` 是同一个病**：antd 的静态方法不在 React
+ * 上下文里，`ConfigProvider` 的主题算法因此不作用在它们身上。暗色档下的实测形态是
+ * 一条白底黑字的提示条浮在深色界面上——归档后那条「已归档，可在「设置 → 已归档任务」
+ * 中恢复」正是走这条路，而它停留六秒、还带一枚「撤销」，是这一档里最显眼的浮层。
+ *
+ * 修在主题层而不是让每个调用点传一份 `style`：出声的地方会越来越多，而"提示条长什么
+ * 样"从来不是某个功能的决定。选择器叠到 0,0,4,0——antd 的规则经 `injectSelectorHash`
+ * 展开后只有第一段被包进 `:where()`，其余各段保留完整特异性（详见 `antd-modal.css`
+ * 开头那段论证），同级之下运行时注入的样式还总在静态 CSS 之后。
+ */
+/*
+ * 上色的是 `.ant-message-notice` 本身。**不是 `.ant-message-notice-content`**——
+ * 那是 antd 5 的名字，v6 里那一层叫 `.ant-message-notice-title`，写成前者一次都匹配
+ * 不上，而提示条看起来"仍然正常"（它本来就是白的），错得毫无征兆。
+ */
+.ant-message .ant-message-list-content .ant-message-notice.ant-message-notice {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: var(--shadow-panel, 0 12px 32px hsl(0 0% 0% / 0.18));
+}

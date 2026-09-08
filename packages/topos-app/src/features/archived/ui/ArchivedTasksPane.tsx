@@ -1,4 +1,4 @@
-import { Alert, Button, Input, Select } from 'antd';
+import { Alert, Button, Input, Select, Skeleton } from 'antd';
 import { Archive, SearchX, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -36,23 +36,38 @@ export function ArchivedTasksPane(props: {
   readonly workspaceId: string;
   readonly workspaces: readonly ListedWorkspace[];
 }) {
-  const [scope, setScope] = useState<string>(props.workspaceId);
+  const [scope, setScope] = useState<string>(props.workspaceId === '' ? ALL : props.workspaceId);
   const [page, setPage] = useState<ArchivedTaskPage>(EMPTY_PAGE);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  /*
+   * **首屏不许写「还没有已归档的任务」。** 初始状态与"宿主说这里是空的"在数据上
+   * 长得一模一样，直接照 `tasks.length === 0` 画的话，列表还在飞的时候屏幕上是一句
+   * 假话；端口挂住时它就是终态。
+   */
+  const [loading, setLoading] = useState(true);
+  const [purging, setPurging] = useState(false);
   const { port } = props;
   const refresh = useCallback(
     async (target: string) => {
-      setPage(await port.list(target === ALL ? undefined : target));
+      setLoading(true);
+      try {
+        setPage(await port.list(target === ALL ? undefined : target));
+        // 取到了就把上一条错误撤掉：一条修好了的故障不该一直挂在页顶。
+        setError('');
+      } finally {
+        setLoading(false);
+      }
     },
     [port],
   );
-  useEffect(() => {
+  const reload = useCallback(() => {
     void refresh(scope).catch((cause: unknown) => {
       setError(messageOf(cause));
     });
   }, [refresh, scope]);
+  useEffect(reload, [reload]);
   const perform = (row: ArchivedTaskRow, action: () => Promise<void>) => {
     setError('');
     setBusyId(row.sessionId);
@@ -76,6 +91,8 @@ export function ArchivedTasksPane(props: {
       content: `将删除这条任务的全部对话记录与运行日志。它产生的文件与产物保留在「我的文件」中。此操作无法撤销。`,
       okText: '永久删除',
       okButtonProps: { danger: true },
+      // 焦点落在「取消」：删除后随手一个回车不该是"永久删除"。
+      autoFocusButton: 'cancel' as const,
       onOk: () => {
         perform(row, async () => {
           await port.remove({ sessionId: row.sessionId, workspaceId: row.workspaceId });
@@ -91,25 +108,40 @@ export function ArchivedTasksPane(props: {
     const target = scope === ALL ? undefined : scope;
     const where =
       target === undefined ? '全部工作区' : `工作区 ${nameOf(props.workspaces, target)}`;
+    /*
+     * **读不出来的工作区不在删除范围里，就得说出来。** 它们没被列出来，条数里也没有；
+     * 不加这一句的话，「全部工作区中的 N 个」是一句用户核对不了的话。
+     */
+    const scoped =
+      page.unreadable.length === 0
+        ? ''
+        : `暂时无法读取的 ${page.unreadable.length} 个工作区不在本次范围内。`;
     confirmOverlay({
       title: '删除全部已归档任务？',
-      content: `将永久删除${where}中的 ${page.tasks.length} 个已归档任务及其对话记录与运行日志。任务列表中的任务与「我的文件」不受影响。此操作无法撤销。`,
+      content:
+        `将永久删除${where}中的 ${page.tasks.length} 个已归档任务及其对话记录与运行日志。` +
+        `任务列表中的任务与「我的文件」不受影响。${scoped}此操作无法撤销。`,
       okText: '全部删除',
       okButtonProps: { danger: true },
+      autoFocusButton: 'cancel' as const,
       onOk: () => {
         setError('');
+        setPurging(true);
         void port
           .purge(target)
           .then(async (outcome) => {
             await refresh(scope);
             if (outcome.failed > 0) {
               setError(
-                `已删除 ${outcome.deleted} 个，${outcome.failed} 个未能删除。请稍后重试，或在诊断中查看原因。`,
+                `已删除 ${outcome.deleted} 个，${outcome.failed} 个未能删除，它们仍在下面的列表中。请稍后重试。`,
               );
             }
           })
           .catch((cause: unknown) => {
             setError(messageOf(cause));
+          })
+          .finally(() => {
+            setPurging(false);
           });
       },
     });
@@ -141,24 +173,39 @@ export function ArchivedTasksPane(props: {
             setQuery('');
             setScope(next);
           }}
+          /*
+           * **还没有当前工作区时只剩「全部工作区」一档。** 否则那一项的标签是
+           * 「当前工作区：」后面一片空白，而它映射到的空串在端口那侧等于"不带
+           * workspaceId"——也就是全部工作区。一个空标签的选项列出所有工作区。
+           */
           options={[
-            {
-              value: props.workspaceId,
-              label: `当前工作区：${nameOf(props.workspaces, props.workspaceId)}`,
-            },
+            ...(props.workspaceId === ''
+              ? []
+              : [
+                  {
+                    value: props.workspaceId,
+                    label: `当前工作区：${nameOf(props.workspaces, props.workspaceId)}`,
+                  },
+                ]),
             { value: ALL, label: '全部工作区' },
           ]}
         />
         <span className={styles.count}>共 {page.tasks.length} 个已归档任务</span>
         {/* 一条可删的都没有时不摆这颗危险按钮：点了什么也不会发生的按钮比没有更糟。 */}
         {page.tasks.length === 0 ? null : (
-          <Button danger htmlType="button" icon={<Trash2 size={14} />} onClick={purge}>
+          <Button
+            danger
+            htmlType="button"
+            loading={purging}
+            icon={<Trash2 size={14} />}
+            onClick={purge}
+          >
             全部删除
           </Button>
         )}
       </div>
       {error === '' ? null : (
-        <Alert type="error" showIcon role="alert" className={styles.alert ?? ''} message={error} />
+        <Alert type="error" showIcon role="alert" className={styles.alert ?? ''} title={error} />
       )}
       {page.unreadable.map((workspaceId) => (
         <Alert
@@ -167,15 +214,9 @@ export function ArchivedTasksPane(props: {
           showIcon
           className={styles.alert ?? ''}
           data-testid={`archived-unreadable-${workspaceId}`}
-          message={`工作区 ${nameOf(props.workspaces, workspaceId)} 暂时无法读取，其中的已归档任务未列出。`}
+          title={`工作区 ${nameOf(props.workspaces, workspaceId)} 暂时无法读取，其中的已归档任务未列出。`}
           action={
-            <Button
-              size="small"
-              htmlType="button"
-              onClick={() => {
-                void refresh(scope);
-              }}
-            >
+            <Button size="small" htmlType="button" onClick={reload}>
               重试
             </Button>
           }
@@ -183,6 +224,7 @@ export function ArchivedTasksPane(props: {
       ))}
       <ArchivedList
         rows={shown}
+        loading={loading}
         empty={page.tasks.length === 0}
         grouped={scope === ALL}
         busyId={busyId}
@@ -203,6 +245,7 @@ export function ArchivedTasksPane(props: {
  */
 function ArchivedList(props: {
   readonly rows: readonly ArchivedTaskRow[];
+  readonly loading: boolean;
   readonly empty: boolean;
   readonly grouped: boolean;
   readonly busyId: string | null;
@@ -211,6 +254,14 @@ function ArchivedList(props: {
   readonly onRemove: (row: ArchivedTaskRow) => void;
   readonly onClearQuery: () => void;
 }) {
+  if (props.loading) {
+    // 骨架而不是「暂无」：还没回来与"里面是空的"是两回事，画错了就是一句假话。
+    return (
+      <div data-testid="archived-loading">
+        <Skeleton active paragraph={{ rows: 3 }} title={false} />
+      </div>
+    );
+  }
   if (props.empty) {
     return (
       <div data-testid="archived-empty">

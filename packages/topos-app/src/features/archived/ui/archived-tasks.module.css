@@ -57,7 +57,7 @@
 
 .rows {
   border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-panel, 12px);
+  border-radius: var(--radius-panel);
 }
 
 .row {

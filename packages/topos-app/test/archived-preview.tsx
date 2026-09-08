@@ -2,9 +2,11 @@ import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 
 import { AppSettings } from '@/app/composition/AppSettings.js';
+import { notifyArchived } from '@/features/archived/index.js';
 import type { ArchivedTaskPage } from '@/features/archived/model/index.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import '@/shared/theme/antd-button.css';
+import '@/shared/theme/antd-message.css';
 import '@/shared/theme/antd-modal.css';
 import '@/shared/theme/tokens.css';
 import 'antd/dist/reset.css';
@@ -51,6 +53,13 @@ const port = {
   remove: async () => undefined,
   purge: async () => ({ deleted: 0, failed: 0 }),
 };
+
+// S5 的验收：归档提示条挂在 antd 的静态 message 上，两档主题各要看一眼。
+if (state === 'toast') {
+  setTimeout(() => {
+    notifyArchived(() => undefined);
+  }, 100);
+}
 
 createRoot(document.getElementById('root')!).render(
   <ConfigProvider theme={antdTheme(scheme)}>

@@ -101,6 +101,15 @@ it('在确认框上取消，一个字节都不动', async () => {
   expect(screen.getByTestId('archived-row-s1')).toBeTruthy();
 });
 
+it('列表还没回来时画骨架，不写「还没有已归档的任务」', async () => {
+  mount({ list: vi.fn(() => new Promise(() => undefined)) });
+
+  await screen.findByTestId('archived-loading');
+  // 这句假话在端口挂住时会是终态，而它与"宿主说这里是空的"在数据上长得一模一样。
+  expect(screen.queryByTestId('archived-empty')).toBeNull();
+  expect(screen.queryByRole('button', { name: '全部删除' })).toBeNull();
+});
+
 it('一条都没有时不摆「全部删除」——没有可删的东西就别摆一颗危险按钮', async () => {
   mount({ list: vi.fn().mockResolvedValue({ tasks: [], unreadable: [] }) });
 

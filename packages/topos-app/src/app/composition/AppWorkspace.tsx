@@ -38,7 +38,14 @@ import { createSkillCatalogService } from '@/features/skill-catalog/data/index.j
 import { createSkillAvatarSource } from '@/features/skill-catalog/data/index.js';
 import { createWorkspaceService } from '@/features/workspaces/data/index.js';
 import { createAvatarSource } from '@/platform/host/avatar-source.js';
+import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+
+/*
+ * **一份常量空名册。** `?? []` 每次渲染都新建一个数组，而 `useSettingsPorts` 按名册
+ * 记忆几个端口——那会让端口的身份跟着每一次渲染变。
+ */
+const NO_WORKSPACES: readonly ListedWorkspace[] = [];
 
 import { StartupCurtain } from '@/app/bootstrap/StartupCurtain.js';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
@@ -235,7 +242,7 @@ export function AppWorkspace(props: AppProps) {
   const historicalRuns = useHistoryRuns(bridge, state.currentSessionId, state.workspaceId);
   const transcript = transcriptOf(live.transcripts, state.currentSessionId, props.transcript);
   const workTree = workTreeOf(live.workTrees, state.currentSessionId);
-  const workspaces = live.connected ? live.workspaces : (props.workspaces ?? []);
+  const workspaces = live.connected ? live.workspaces : (props.workspaces ?? NO_WORKSPACES);
   const models = live.connected ? live.models : (props.models ?? []);
   const modelChannels = live.connected ? live.modelChannels : [];
   const currentModelId = live.currentModelId ?? props.currentModelId ?? null;

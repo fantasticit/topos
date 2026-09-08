@@ -63,7 +63,11 @@ import { cancelQueuedInput, drainAfterRun, pumpQueuedSessions } from './run-queu
 import { wireHostServices } from './host-wiring.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
-import { isSessionArchived, markSessionArchived } from './archived-sessions.js';
+import {
+  clearSessionArchived,
+  isSessionArchived,
+  markSessionArchived,
+} from './archived-sessions.js';
 import { createSessionTable, USER_STOP_REASON } from './session-table.js';
 import { attachFrames, userTurnFrame } from './session-frames.js';
 import { byRecency, restoredSessionsOf, withCreatedAt } from './session-order.js';
@@ -737,6 +741,19 @@ export class ToposHost {
           );
         }
       }
+      /*
+       * **接回来就不再是归档的。**
+       *
+       * 归档现在只打标记（不再 `drop` 日志），于是盘上的日志还在，这条路照样接得回来。
+       * 不清标记的话，同一条会话会**同时**躺在两个列表里：任务列表（内存表那一半不过
+       * 归档判定）与归档页（盘上标记还在）。更糟的是归档页上那颗永久删除只问"归没归过
+       * 档"，于是它会在一次运行正写日志的中途把整条流删掉。
+       *
+       * 走到这里意味着有人正要用这条会话（提交、接管、连接器绑定的助理来了新消息），
+       * 而"又被用起来了"与"收在归档里"是互斥的两件事——清标记即恢复，与用户在归档页
+       * 上按下「恢复」是同一个结果。
+       */
+      await clearSessionArchived(workspace, sessionId);
       await this.heldLocks.acquire(sessionId, { force });
       if (this.sessions.get(sessionId) === undefined) {
         /*

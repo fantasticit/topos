@@ -1,11 +1,13 @@
 /**
  * **归档一个会话。**
  *
- * 宿主一直有 `session.archive`（中断该会话、从会话表移除、释放写锁，并删掉会话目录）。
+ * 宿主一直有 `session.archive`（中断该会话、从会话表移除、释放写锁，并写下归档标记）。
  * 界面从没调过它：侧栏的任务只增不减，用户攒了几十条跑完的任务，唯一的办法是
  * 关掉客户端。
  *
- * 一条必须如实反映的事实：**归档从任务列表消失**。对应的会话日志也从盘上拿走。
+ * 一条必须如实反映的事实：**归档从任务列表消失**。会话日志留在盘上——拿走字节的只有
+ * 「设置 → 已归档任务」里的永久删除（`session-unarchive.test.tsx` 与宿主的
+ * `archived-tasks.test.ts` 各守一半）。
  */
 import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
