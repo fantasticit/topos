@@ -50,6 +50,9 @@ function fakeBridge() {
         },
       ];
     }
+    if (method === 'library.retrieve') {
+      return { mediaType: 'text/markdown', bytes: btoa('# 校准口径') };
+    }
     if (['skill.list', 'expert.list', 'library.search-all'].includes(method)) {
       return [];
     }
@@ -117,6 +120,29 @@ it('面板打开时把当前工作区的产物拉进来——「我的文件」�
   fireEvent.change(input, { target: { value: '校准' } });
   await waitFor(() =>
     expect(document.querySelector('[data-palette-row="file:a1"]')).not.toBeNull(),
+  );
+});
+
+it('回车一个不属于当前任务的文件，把它在文件管理器里定位出来', async () => {
+  const bridge = fakeBridge();
+  render(
+    <App bridge={bridge} initial={{ ...initialState(), workspaceId: 'w', sessions: SESSIONS }} />,
+  );
+  fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
+  const input = document.querySelector('[data-palette-input]') as HTMLInputElement;
+  fireEvent.change(input, { target: { value: '校准' } });
+  await waitFor(() =>
+    expect(document.querySelector('[data-palette-row="file:a1"]')).not.toBeNull(),
+  );
+
+  fireEvent.click(document.querySelector('[data-palette-row="file:a1"]') as Element);
+
+  /*
+   * **出处要一起交出去**：宿主按它取工作区，不传就落到当前选中的那个——而面板搜得到
+   * 别处的文件。这条断言同时钉住"文件行的主动作是定位"这条裁决。
+   */
+  await waitFor(() =>
+    expect(bridge.call).toHaveBeenCalledWith('library.reveal', { id: 'a1', workspaceId: 'w' }),
   );
 });
 

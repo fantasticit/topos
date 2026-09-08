@@ -33,7 +33,6 @@ export type PaletteAction =
   | { readonly type: 'new-task-with'; readonly text: string }
   | { readonly type: 'open-session'; readonly sessionId: string }
   | { readonly type: 'select-workspace'; readonly workspaceId: string }
-  | { readonly type: 'open-file'; readonly fileId: string; readonly workspaceId?: string }
   | {
       readonly type: 'reveal-file';
       readonly fileId: string;

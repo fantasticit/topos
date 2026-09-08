@@ -42,8 +42,6 @@ export function WorkspacePalette(props: {
   readonly onStop: () => void;
   readonly onToggleSidebar: () => void;
   readonly onToggleArtifacts: () => void;
-  /** 打开一件产物的预览。**收整行**，不收 id——理由见 `openArtifactRow`。 */
-  readonly onOpenFile: (row: LibraryRow) => void;
 }) {
   const { state, dispatch, bridge } = props;
   /*
@@ -112,12 +110,11 @@ export function WorkspacePalette(props: {
   }, [open, bridge, state.workspaceId]);
 
   const sessions = mergeById(props.sessions, wider.sessions, (one) => one.sessionId);
-  const rows = mergeById(
+  const files: readonly PaletteFile[] = mergeById(
     mergeById(props.library, workspaceFiles, (one) => one.id),
     wider.files,
     (one) => one.id,
-  );
-  const files: readonly PaletteFile[] = rows.map((row) => ({
+  ).map((row) => ({
     id: row.id,
     name: row.name,
     at: row.createdAt,
@@ -143,19 +140,6 @@ export function WorkspacePalette(props: {
     }
     if (action.type === 'select-workspace') {
       props.onSelectWorkspace(action.workspaceId);
-      return;
-    }
-    if (action.type === 'open-file') {
-      const row = rows.find((one) => one.id === action.fileId);
-      if (row === undefined) {
-        return;
-      }
-      /*
-       * **预览只画在转录那一屏**（`visibleTranscriptPreview` 的路由门）。冷启动与刚切完
-       * 工作区时缺省停在起始页——不切过去的话，面板收起、屏幕上一个字都不出现。
-       */
-      dispatch({ type: 'route', route: 'transcript' });
-      props.onOpenFile(row);
       return;
     }
     if (action.type === 'reveal-file') {

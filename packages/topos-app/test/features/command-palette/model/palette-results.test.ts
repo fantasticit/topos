@@ -133,6 +133,20 @@ describe('结果分组', () => {
     ).toEqual(['file:f-x']);
   });
 
+  it('文件行的动作带上出处——别处的文件靠它才定位得到', () => {
+    const groups = paletteGroups({
+      ...input,
+      query: '绩效',
+      allWorkspaces: true,
+      files: [{ id: 'f-9', name: '别处的绩效台账.md', workspaceId: 'w-2' }],
+    });
+    expect(groups.find((group) => group.id === 'file')?.items[0]?.action).toEqual({
+      type: 'reveal-file',
+      fileId: 'f-9',
+      workspaceId: 'w-2',
+    });
+  });
+
   it('每一组都有上限，计数仍报真实命中数——列表画不下不等于只有这么多', () => {
     const many = Array.from({ length: 60 }, (_, at) => ({
       id: `f-${String(at)}`,

@@ -35,21 +35,7 @@ describe('行内动作表', () => {
     ).toEqual(['open-session', 'archive-session']);
   });
 
-  it('别处的文件只给「在文件管理器中显示」——预览取内容走的是当前工作区那条路', () => {
-    const elsewhere: PaletteItem = {
-      id: 'file:f-9',
-      kind: 'file',
-      title: '别处的说明.md',
-      workspaceId: 'w-2',
-      action: { type: 'open-file', fileId: 'f-9', workspaceId: 'w-2' },
-    };
-    const actions = rowActions(elsewhere, 'w-1');
-    expect(actions.map((one) => one.action.type)).toEqual(['reveal-file']);
-    // 出处要一起交出去，否则宿主拿当前工作区去查这个 id。
-    expect(actions[0]?.action).toEqual({ type: 'reveal-file', fileId: 'f-9', workspaceId: 'w-2' });
-  });
-
-  it('文件行与工作区行各有各的一组', () => {
+  it('文件行没有第二个动作——主动作就是「在文件管理器中显示」', () => {
     expect(
       rowActions(
         {
@@ -57,11 +43,14 @@ describe('行内动作表', () => {
           kind: 'file',
           title: '绩效校准说明.md',
           workspaceId: 'w-1',
-          action: { type: 'open-file', fileId: 'f-1', workspaceId: 'w-1' },
+          action: { type: 'reveal-file', fileId: 'f-1', workspaceId: 'w-1' },
         },
         'w-1',
-      ).map((one) => one.action.type),
-    ).toEqual(['open-file', 'reveal-file']);
+      ),
+    ).toEqual([]);
+  });
+
+  it('工作区行给切换与定位两条', () => {
     expect(
       rowActions({
         id: 'workspace:w-1',
