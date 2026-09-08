@@ -105,12 +105,19 @@ export function codeChangedIn(files) {
 /**
  * 问「从标记那次到现在改了哪些文件」的那条 argv。
  *
- * **两点，且方向是 `标记..HEAD`。** 抽出来是为了让这两件事有人守——它们都是错了也不会
- * 报错的那种：写成三点（`...`）比的是分叉点，rebase 之后会把上游的改动一起算进来、判定
- * 反而更松；方向写反（`HEAD..标记`）在只往前走的分支上恒为空，等于永远放行。
+ * 三处讲究，都是**写错了也不会报错**的那种，所以抽出来让用例逐个钉住：
+ *
+ *  1. **两点，且方向是 `标记..HEAD`**。三点（`...`）比的是分叉点，rebase 之后会把上游
+ *     的改动一起算进来、判定反而更松；方向写反（`HEAD..标记`）在只往前走的分支上恒为空，
+ *     等于永远放行。
+ *  2. **`--no-renames`**。`git diff --name-only` 默认开重命名检测，一次改名**只打印目标
+ *     路径**——于是 `git mv packages/…/src/index.ts rules/moved.md` 在这里看起来只有一份
+ *     文档改动，门禁放行并打出「只改了设计文档与规则」，而那个源文件已被删掉推上远端。
+ *     独立 review 实测复现。关掉之后源与目标各占一行，源路径把这次改动打回代码那一侧；
+ *     文档目录内部的改名两边都是文档，仍然放行，不误伤。
  */
 export function diffArgsFor(markerSha) {
-  return ['diff', '--name-only', `${markerSha}..HEAD`];
+  return ['diff', '--name-only', '--no-renames', `${markerSha}..HEAD`];
 }
 
 /**

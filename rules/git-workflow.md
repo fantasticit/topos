@@ -115,7 +115,7 @@ git push -u origin "$(git branch --show-current)"
 1. 用 Agent 工具启动一个全新上下文的独立 reviewer，审查本次改动（`git diff` 相对中心仓 `main`），聚焦最近完成的未提交/已提交工作。Claude 可调用 `pr-review-toolkit:code-reviewer`；Codex 使用独立 review agent，且不得把作者结论预先喂给 reviewer。
 2. 按 review 结论修复问题（真问题必须处理；误报可判定后跳过）。
 3. 修复完成、`HEAD` 稳定后执行 `node tools/guard-push-review.mjs --record`，把当前 `HEAD` 记为「已 review」。
-4. 再 `git push`。此后**动了代码就要重审**：`HEAD` 变化（含 amend / rebase）之后，门禁比较的是「从已 review 那次到现在有没有碰过代码路径」——只改 `openspec/`、`rules/` 与仓库根说明文件时标记继续有效，并在 stderr 打一行说明；碰了任何源码、工具脚本或 `prompts/` 下的提示词，就必须重新审查并重新 `--record`。判定不了（标记指向的提交已被回收）一律当没审过。
+4. 再 `git push`。此后**动了代码就要重审**：`HEAD` 变化（含 amend / rebase）之后，门禁比较的是「从已 review 那次到现在有没有碰过代码路径」——只改 `openspec/`、`rules/` 与仓库根说明文件时标记继续有效，并在 stderr 打一行说明；碰了任何源码、工具脚本或 `prompts/` 下的提示词，就必须重新审查并重新 `--record`。判定不了一律当没审过（两档：标记指向的提交已被 gc 回收，或标记内容不是合法的 40 位 SHA）。
 
 ### reviewer 的必查清单（每一轮都要过一遍）
 

@@ -1,4 +1,9 @@
-import { describe, expect, test } from 'vitest';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, test } from 'vitest';
 import {
   codeChangedFromDiff,
   diffArgsFor,
@@ -163,7 +168,16 @@ describe('推送前独立审查门禁', () => {
    * 两个都是错了不报错的形态。
    */
   test('问的是「标记..HEAD」这两点，方向不能反', () => {
-    expect(diffArgsFor('abc')).toEqual(['diff', '--name-only', 'abc..HEAD']);
+    expect(diffArgsFor('abc')).toEqual(['diff', '--name-only', '--no-renames', 'abc..HEAD']);
+  });
+
+  /*
+   * **`--no-renames` 不是可有可无的开关。** `git diff --name-only` 默认做重命名检测，
+   * 一次改名只打印目标路径：把一个 `.ts` 搬进 `rules/` 并改名成 `.md`，diff 里就只剩
+   * 一行文档——门禁放行，而那个源文件已经被删掉推上去了。实测复现过。
+   */
+  test('关掉重命名检测：改名要露出源路径', () => {
+    expect(diffArgsFor('abc')).toContain('--no-renames');
   });
 
   test('标记与 HEAD 一致时无需再问代码变没变', () => {
@@ -188,5 +202,131 @@ describe('推送前独立审查门禁', () => {
 
   test('没有标记时不看代码，直接要求 review', () => {
     expect(reviewStillValid('def', null, () => false)).toBe(false);
+  });
+});
+
+/**
+ * **脚本那一半：真的跑一遍它，看退出码与它留下的那行话。**
+ *
+ * 纯函数那批用例守不住 IO 块——把 `process.stderr.write(notice)` 整行删掉，上面 25 条
+ * 一条都不红，而门禁从此悄悄放行。而「悄悄放行的门禁等于没有门禁」正是这个脚本自己
+ * 写下的理由，所以这条不变量必须有断言，不能只靠一次跑完就没了的手工实验。
+ *
+ * 在**临时仓库**里跑，样板与 `affected-tests.test.ts` 那条「不继承 hook 的仓库指针」
+ * 一致：造真提交、把标记写进真的 `.git/`、拿真 stdin 负载喂脚本。
+ */
+const SCRIPT = fileURLToPath(new URL('./guard-push-review.mjs', import.meta.url));
+const PUSH_PAYLOAD = JSON.stringify({ tool_input: { command: 'git push' } });
+
+const temporaries: string[] = [];
+
+afterEach(() => {
+  for (const directory of temporaries.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+function git(cwd: string, ...args: readonly string[]): string {
+  return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+}
+
+/** 一个有初始提交的临时仓库，标记已记在那次提交上。 */
+function repositoryWithReview(): { root: string; marker: string } {
+  const root = mkdtempSync(path.join(tmpdir(), 'topos-review-gate-'));
+  temporaries.push(root);
+  git(root, 'init', '--quiet', '--initial-branch=main');
+  git(root, 'config', 'user.name', 'Topos Test');
+  git(root, 'config', 'user.email', 'tester@localhost');
+  writeFileSync(path.join(root, 'seed.ts'), 'export {};\n');
+  git(root, 'add', '.');
+  git(root, 'commit', '--quiet', '-m', '初始提交');
+  const marker = path.join(git(root, 'rev-parse', '--absolute-git-dir'), 'topos-review-ok');
+  writeFileSync(marker, `${git(root, 'rev-parse', 'HEAD')}\n`);
+  return { root, marker };
+}
+
+function commitFile(root: string, relative: string, contents: string): void {
+  const target = path.join(root, relative);
+  mkdirSync(path.dirname(target), { recursive: true });
+  writeFileSync(target, contents);
+  git(root, 'add', '.');
+  git(root, 'commit', '--quiet', '-m', `改 ${relative}`);
+}
+
+function runGuard(root: string): { status: number | null; stderr: string } {
+  const result = spawnSync('node', [SCRIPT], {
+    cwd: root,
+    input: PUSH_PAYLOAD,
+    encoding: 'utf8',
+    env: { ...process.env, ALLOW_UNREVIEWED_PUSH: '' },
+  });
+  return { status: result.status, stderr: result.stderr };
+}
+
+describe('推送门禁跑起来之后', () => {
+  test('只改了文档：放行，并且**留下一行说明**', () => {
+    const { root } = repositoryWithReview();
+    commitFile(root, 'rules/a.md', '改了规矩\n');
+
+    const { status, stderr } = runGuard(root);
+
+    expect(status).toBe(0);
+    // 留声本身就是不变量：删掉那行 stderr，纯函数用例一条都不会红。
+    expect(stderr.trim().length).toBeGreaterThan(0);
+    expect(stderr).toContain('沿用该次审查结论放行');
+  });
+
+  test('碰了代码：阻断，并说清下一步', () => {
+    const { root } = repositoryWithReview();
+    commitFile(root, 'packages/a/src/index.ts', 'export {};\n');
+
+    const { status, stderr } = runGuard(root);
+
+    expect(status).toBe(2);
+    expect(stderr).toContain('--record');
+  });
+
+  /*
+   * 改名那一手：源在代码目录、目标在文档目录。默认的重命名检测只会打印目标路径，
+   * 于是这次改动看起来「只改了一份文档」——而源文件已经被删掉了。
+   */
+  test('把代码文件改名搬进文档目录：仍然阻断', () => {
+    const { root } = repositoryWithReview();
+    mkdirSync(path.join(root, 'rules'), { recursive: true });
+    git(root, 'mv', 'seed.ts', path.join('rules', 'seed.md'));
+    git(root, 'commit', '--quiet', '-m', '把代码搬进文档目录');
+
+    expect(runGuard(root).status).toBe(2);
+  });
+
+  test('标记里不是一个合法 SHA：当没审过', () => {
+    const { root, marker } = repositoryWithReview();
+    writeFileSync(marker, 'deadbeef\n');
+    commitFile(root, 'rules/a.md', '改了规矩\n');
+
+    expect(runGuard(root).status).toBe(2);
+  });
+
+  /*
+   * 标记正对着 HEAD 那一档**一个字都不该说**：那是最常见的情形（刚审完就推），
+   * 每次都打一行只会把真正需要注意的那句淹掉。
+   */
+  test('标记正对着 HEAD：放行且不说话', () => {
+    const { root } = repositoryWithReview();
+
+    const { status, stderr } = runGuard(root);
+
+    expect(status).toBe(0);
+    expect(stderr.trim()).toBe('');
+  });
+
+  test('什么都没提交时不说「只改了文档」这种假话', () => {
+    const { root } = repositoryWithReview();
+    git(root, 'commit', '--quiet', '--allow-empty', '-m', '空提交');
+
+    const { status, stderr } = runGuard(root);
+
+    expect(status).toBe(0);
+    expect(stderr).toContain('没有任何文件变化');
   });
 });

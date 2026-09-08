@@ -23,9 +23,18 @@
 - [x] Minor：放行话术区分「没有变化」与「只改了文档」；`markerSha` 加 40 位十六进制校验；两点语法与方向抽成 `diffArgsFor` 并锁住；`git-workflow.md` 改为正面列举豁免集；「对账」写进 `llm-as-judge.md` §4；`ux-design-workflow.md` 补空行
 - [x] Minor：「加了又删」的口子登记进脚本注释与 D3
 
+## 第二轮独立 review 的处理
+
+- [x] **Major**：`git diff --name-only` 默认开重命名检测，一次改名只打印目标路径——把一个 `.ts` 改名搬进 `rules/` 就只剩一行文档，门禁放行且源文件已被删掉推上远端（reviewer 实测复现）。`diffArgsFor` 加 `--no-renames`，纯函数与端到端各钉一条
+- [x] **Major**：「放行必须留声」这条不变量在自动化里零覆盖（删掉那行 stderr，25 条全绿）。补一组**在临时仓库里真跑脚本**的端到端用例（样板取自 `affected-tests.test.ts`），钉住退出码与那行话
+- [x] Minor：`notice` 的条件被简化也不红 —— 由新增的「标记正对着 HEAD：放行且不说话」一条杀掉
+- [x] Minor：规则里「判定不了」补上第二档（标记不是合法 40 位 SHA）
+- [x] Minor：`llm-as-judge.md` 里核不到的数字（「十一轮」「七轮」）改成仓库里可核实的表述——那是一份 `inclusion: always` 的规则，承重论断必须查得到
+- [x] Minor：「一条命令推两次时说明只留最后一条」登记进 `design.md` 的已知口子
+
 ## 验证
 
-- [x] `tools/` 五份用例 5 files / 177 tests 全绿（`guard-push-review` 由 7 条增至 24 条）
+- [x] `tools/` 五份用例全绿（`guard-push-review` 由 7 条增至 **31** 条，其中末尾 6 条在临时仓库里真跑脚本）
 - [x] `npx eslint tools/ --max-warnings=0`、`npx prettier --check` 改动文件：干净
-- [x] **变异检验七处，全部被杀死**：判定不了改成放行 → 红 1；退回整目录豁免 → 红 2；去掉 SHA 校验 → 红 1；放行话术不分两种 → 红 1；根豁免扩到 `json`/`yaml` → 红 1；两点改三点 → 红 1；diff 方向反转 → 红 1
+- [x] **变异检验十一处，全部被杀死**：判定不了改成放行 → 红 2；退回整目录豁免 → 红 2；去掉 SHA 校验 → 红 1；放行话术不分两种 → 红 1；根豁免扩到 `json`/`yaml` → 红 1；两点改三点 → 红 1；diff 方向反转 → 红 1；去掉 `--no-renames` → 红 3；删掉 stderr 留声 → 红 2；`notice` 条件简化 → 红 1；`reviewStillValid` 的 `=== false` 放宽 → 红 1
 - [x] **端到端实测**（`echo '{"tool_input":{"command":"git push"}}' | node tools/guard-push-review.mjs`）：标记精确匹配 → 0 无输出；纯文档提交 → 0 且留声；改一行代码 → 2 阻断；标记非法 → 2 阻断
