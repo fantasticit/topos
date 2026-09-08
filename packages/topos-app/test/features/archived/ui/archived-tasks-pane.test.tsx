@@ -316,7 +316,7 @@ it('清空完成后的重取也取当前范围——它是最后一个还能把�
   expect(screen.getByTestId('archived-row-s9')).toBeTruthy();
 });
 
-it('搜索之后条数说的是屏幕上这几行，并且确认框讲明删除范围与搜索无关', async () => {
+it('搜索之后条数说的是屏幕上这几行', async () => {
   mount({
     list: vi.fn().mockResolvedValue(pageOf(task(), task({ sessionId: 's2', title: '连接器 UX' }))),
   });
