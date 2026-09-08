@@ -188,7 +188,7 @@ describe('自带技能的子树', () => {
       expect(existsSync(path.join(root, '.codebuddy-plugin'))).toBe(false);
       expect(existsSync(path.join(root, 'expert.json'))).toBe(true);
     }
-    expect(packages).toHaveLength(31);
+    expect(packages).toHaveLength(30);
   });
 });
 
