@@ -20,9 +20,16 @@
  * 放行时**一定在 stderr 打一行说明**：一道悄悄放行的门禁等于没有门禁，出事时也查不出
  * 是谁放的。判定不了一律当没审过——这条门禁存在的全部理由就是不让未审代码溜过去。
  *
- * 「判定不了」实测只有两档：标记那个提交**已被 gc 回收**，以及标记文件的内容不是一个
- * 合法 SHA。`commit --amend` 与 `rebase` **不在其中**——旧提交还在对象库里，`git diff`
- * 照常算得出来，因此走的是正常判定。别把这两个写成「判定不了」的例子。
+ * 「判定不了」实践中是两档：**标记不再是 `HEAD` 的祖先**，以及标记文件的内容不是一个合法
+ * SHA。（还有一条很少走到但并非不可达：`git diff` 自己答不上来，对象库缺 tree 时会这样，
+ * 见 `changedFilesSince` 的 JSDoc。处置与前两档完全一样。）
+ * 本门禁不从改写过的历史里推断「改了什么」，判定不了就要求重审。
+ *
+ * 前一档的**精确边界**：改写标记**之后**的提交时标记仍是祖先，走正常判定、可能放行；
+ * 改写标记本身或它的祖先才落进这一档。别写成「`amend` 一律重审」，那比实际严。
+ *
+ * （「提交已被 gc 回收」一度被单列，其实并入了「标记不再是祖先」那一档：那种 SHA 在
+ * `merge-base` 那一步就已经失败。）
  *
  * 当前由 Claude Code 与 Codex 复用；其它端的纪律仍由 husky/CI/人审兜底
  *（见 coding-standards.md §1.7）。
@@ -123,60 +130,6 @@ export function diffArgsFor(markerSha) {
 }
 
 /**
- * 问「这段历史里**每个提交各自碰过**哪些文件」的那条 argv。
- *
- * 与 {@link diffArgsFor} 的区别就是这次要堵的那个口子：`git diff` 比的是两棵**树**，
- * 于是「先提交一份调试文件、下一个提交又删掉」在它眼里等于什么都没做——两个未审提交
- * 连同内容照样推上远端，而门禁还打出一行「没有任何文件变化」。这不需要刻意为之：
- * `git revert` 一个试错提交、加了又删一份 `.env`，都是这个形状。
- *
- * **`--cc` 展开合并提交自己那一份改动**。不加的话（`--diff-merges=off` 是默认），
- * 「一个合并提交夹带进来、另一个合并提交又删掉」这一档两条路都看不见：树对比里它净
- * 变化为零，log 里它压根不打印。独立 review 实测复现过。
- *
- * `--pretty=format:` 把提交头压成空行，与文件名混在一起交给调用方按空串过滤。
- */
-export function logArgsFor(markerSha) {
-  return ['log', '--name-only', '--no-renames', '--cc', '--pretty=format:', `${markerSha}..HEAD`];
-}
-
-/**
- * 把两次 `--name-only` 的输出并成一份**去重**的文件清单。
- *
- * 去重不只是整洁：放行说明里那个「N 个文件」是审计记录的一部分，而 `git log` 会为
- * 每个提交各打印一次同名文件——同一份 `rules/a.md` 连改两个提交，不去重就会说成
- * 「2 个文件」。
- */
-export function mergedFileList(...outputs) {
-  const files = new Set();
-  for (const output of outputs) {
-    for (const line of output.split('\n')) {
-      if (line.length > 0) {
-        files.add(line);
-      }
-    }
-  }
-  return [...files];
-}
-
-/**
- * `git diff --name-only` 的输出 → 有没有碰过代码。
- *
- * **`null` 原样传出去，不许塌成 `false`。** 这个函数是「判定不了就当没审过」那条不变量
- * 的**产生侧**——把它写成 `return false`（问不出来就放行）时，消费侧那几条用例一条都不
- * 会红。实测过。
- *
- * @param {string | null} diffOutput
- * @returns {boolean | null}
- */
-export function codeChangedFromDiff(diffOutput) {
-  if (diffOutput === null) {
-    return null;
-  }
-  return codeChangedIn(diffOutput.split('\n').filter((line) => line.length > 0));
-}
-
-/**
  * 标记文件里那串东西是不是一个能拿去问 git 的 SHA。
  *
  * 不合法就当「判定不了」，而不是把它原样拼进 argv：marker 被截断或写坏时，
@@ -256,14 +209,16 @@ function markerPath(globalArgs = []) {
 }
 
 /**
- * 从 `markerSha` 到 HEAD 改了哪些文件。`null` = 问不出来（SHA 不合法、那个提交已被回收）。
+ * 从 `markerSha` 到 HEAD 改了哪些文件。
  *
- * **「加了又删」在 marker 仍是 HEAD 祖先的那一档挡得住**——下面那条 `git log` 腿逐个提交
- * 看碰过什么。它挡不住的只剩 `amend` / `rebase` 之后那一档：那时那段历史已经不存在，
- * 只剩两棵树的差，而树差天然只看得见净变化。这条边界记在 change 的已知口子里。
+ * **`null` 有两个来源，都当「没审过」**：标记不是合法 SHA、标记不再是 `HEAD` 的祖先。
+ * （`git diff` 那一层的 `null` 分支很少走到，但**不是不可达**：非法或已回收的 SHA 在
+ * `merge-base` 就先失败了，可 `merge-base` 只读 commit 对象、`git diff` 还要读 tree——
+ * 对象库缺 tree 时它照样会答不上来，那时仍然阻断。独立 review 实测过这一条。）
  *
- * （这段话曾经写着「新判据挡不住加了又删」——那是加上 log 腿**之前**的实情，第三轮之后
- * 就不成立了，第七轮 review 把它揪了出来。）
+ * **挡不住的是线性档的「加了又删」**：内容只在中间提交里、`HEAD` 的树里没有，而这里只
+ * 比两棵树。那是把判据收成一条换来的代价，`openspec/changes/topos-review-gate-simplify`
+ * 的 D3 有完整对照表，两档在用例里各钉了一条。
  *
  * @returns {readonly string[] | null}
  */
@@ -272,30 +227,24 @@ function changedFilesSince(markerSha, globalArgs = []) {
     return null;
   }
   /*
-   * **两条都要问，取并集。** 各自兜住对方看不见的那一半：
+   * **marker 必须是 HEAD 的祖先，否则拒绝判定。**
    *
-   *  - `git log --name-only --cc` 逐个提交看碰过什么：「加了又删」挡得住；`--cc` 让
-   *    合并提交自己那份改动也展开（不加它，冲突解决时 `git add -A` 夹带进来的文件一个
-   *    字都不打印）。
-   *  - `git diff` 比两棵**树**：`--cc` 只打印「与**所有**父都不同」的文件，于是
-   *    `git merge -s ours` 把一个已审的修复整个换回旧版本时，log 一个字都不说——那份
-   *    文件相对某个父没有变化。树对比看得见。
+   * `amend` / `rebase` 之后那段历史已经不存在，只剩两棵树可比——而树差天然只看得见净
+   * 变化。本门禁此前所有的补丁（`git log` 腿、`--cc`、并集、去重）都是为了从这种残缺
+   * 信息里把「碰过什么」推出来，每一块都被独立 review 用实测反例逼出来过，九轮里有四
+   * 条是修上一个问题时自己引入的。
    *
-   * **中间一度以为 log 加了 `--cc` 之后已是超集、把树对比撤了，那是错的**：当时的依据
-   * 是「只用 log」这个变异杀不死，而真正的原因是**缺一条 `-s ours` 的用例**，不是那条
-   * 腿冗余。用变异杀不死去论证代码可以删，因果是反的——正确反应是把断言挪到有区分力
-   * 的那一层。独立 review 实测了这个回归：门禁 `exit 0`，还打出「代码树未变」。
-   *
-   * marker 不是 HEAD 祖先时（`amend` / `rebase`）那段历史已经不存在，只剩树对比，
-   * 那一档天然只看得见净变化。
+   * 收成一条判据之后这一整族问题消失：**改写过历史就重审**。被拦下的多数时候确实是
+   * 「你要推的东西真的变了」，但不总是——记完标记后主干只前进一份 `.md`、按 `rules`
+   * §3 强制 rebase，净变化只有文档，这一档也照样重审。代价另有一处：线性档的「加了
+   * 又删」不再挡得住（内容只在中间提交里，HEAD
+   * 的树里没有），如实记在 change 的已知口子里。
    */
-  const linear = gitSucceeds(['merge-base', '--is-ancestor', markerSha, 'HEAD'], globalArgs);
-  const fromDiff = gitOutput(diffArgsFor(markerSha), globalArgs);
-  const fromLog = linear ? gitOutput(logArgsFor(markerSha), globalArgs) : '';
-  if (fromDiff === null || fromLog === null) {
+  if (!gitSucceeds(['merge-base', '--is-ancestor', markerSha, 'HEAD'], globalArgs)) {
     return null;
   }
-  return mergedFileList(fromDiff, fromLog);
+  const out = gitOutput(diffArgsFor(markerSha), globalArgs);
+  return out === null ? null : out.split('\n').filter((line) => line.length > 0);
 }
 
 function readMarker(globalArgs = []) {
@@ -340,7 +289,8 @@ if (process.argv[1] && process.argv[1].endsWith('guard-push-review.mjs')) {
     let files = null;
     const valid = reviewStillValid(head, marker, (sha) => {
       files = changedFilesSince(sha, globalArgs);
-      return codeChangedFromDiff(files === null ? null : files.join('\n'));
+      // **`null` 不许塌成 `false`**：问不出来就是没审过，不是「没碰代码」。
+      return files === null ? null : codeChangedIn(files);
     });
     // 精确匹配那一档不说话（`reviewStillValid` 短路，回调没跑，`files` 仍是 null）。
     if (valid && marker && files !== null) {
