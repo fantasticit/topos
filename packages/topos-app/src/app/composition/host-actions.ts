@@ -99,7 +99,7 @@ export interface HostActions {
    * 只认识一块能力，于是每多一块要模型的能力就得多一条动作、多一格状态、多一处接线；
    * 这一条不认识任何一块——它只认识「哪一块、哪一格槽、指到哪个档案」。
    */
-  setCapabilityModel(id: string, key: string, profileId: string | null): Promise<void>;
+  setCapabilityModel(id: string, key: string, profileId: string | null): Promise<boolean>;
   readAsset(kind: AssetKind, name: string): Promise<string | undefined>;
   removeAsset(kind: AssetKind, name: string): Promise<boolean>;
   removeSummon(ref: SummonRef): Promise<boolean>;
@@ -227,7 +227,7 @@ async function assignCapabilityModel(
   key: string,
   profileId: string | null,
   dispatch: (action: LiveAction) => void,
-): Promise<void> {
+): Promise<boolean> {
   const rows = await setCapabilityModel(bridge, id, key, profileId);
   if (rows === undefined) {
     dispatch({
@@ -238,9 +238,10 @@ async function assignCapabilityModel(
     });
     // 拉一次真实状态回来：用户改过的那个下拉得弹回它本来的样子。
     dispatch({ type: 'hydrate', capabilities: await loadCapabilities(bridge) });
-    return;
+    return false;
   }
   dispatch({ type: 'hydrate', capabilities: rows });
+  return true;
 }
 
 async function toggleCapability(

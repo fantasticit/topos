@@ -82,8 +82,9 @@ export const IMAGE_UNDERSTANDING_MODEL_SLOT: ModelBindingSlot = {
 不抄字面量——抄的后果是整块能力安静地不装，那是本仓能力块历史上真实发生过的事故形态。
 
 `capability.list` 每一行带 `models: [{ key, label, hint, profileId }]`；
-`capability.set-model { id, key, profileId? }` 写一格。界面在能力卡片上摆一个下拉，
-候选就是 `model.list` 那份档案清单（**不带密钥**，与今天一样）。
+`capability.set-model { id, key, profileId? }` 写一格。界面入口仍在能力卡片上，具体选择器
+由 [插件卡片 UX](../topos-plugin-card-ux/design.md) 收进统一配置弹窗；候选就是
+`model.list` 那份档案清单（**不带密钥**，与今天一样）。
 
 **「设置 → 模型」那两个图标撤掉**，档案卡上那两个徽章跟着撤。理由是用户的原话
 （「配置和插件在一块」），也是那两个图标本身的问题：它们把一个**指派**画成了档案的属性，
@@ -127,7 +128,7 @@ export const IMAGE_UNDERSTANDING_MODEL_SLOT: ModelBindingSlot = {
 ## 五、通用到什么程度，以及后面怎么接
 
 **已经通用的**：绑定表的键空间是任意字符串；`capabilityStatesOf`、`capability.set-model`、
-界面那个下拉，三处都不认识「图像」这两个字，它们只认识「这一块声明了几个模型槽」。
+界面配置弹窗，三处都不认识「图像」这两个字，它们只认识「这一块声明了几个模型槽」。
 再来一块要模型的能力（语音转写、重排序、嵌入），**代码只需要多一个 `ModelBindingSlot`
 声明和把它挂进能力块表**——core、RPC、界面一行都不用改。
 

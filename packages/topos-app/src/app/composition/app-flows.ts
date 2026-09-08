@@ -415,9 +415,8 @@ export function connectorHandlers(actions: HostActions | undefined) {
      * 给一块能力指派模型。**它与上面那条是两件事**：那条答"许不许用"，这条答
      * "用哪个模型"，两件都能让工具从模型手里消失，而卡片上分别说得出是哪一个。
      */
-    onSetCapabilityModel: (id: string, key: string, profileId: string | null) => {
-      void actions.setCapabilityModel(id, key, profileId);
-    },
+    onSetCapabilityModel: (id: string, key: string, profileId: string | null) =>
+      actions.setCapabilityModel(id, key, profileId),
     // **不包一层 `void`**：安装面板要等这个 promise，失败时还要拿到宿主那句原话。
     onInstallSkill: actions.installSkill,
   };

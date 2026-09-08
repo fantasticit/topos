@@ -148,6 +148,8 @@ describe('能力块列表', () => {
 
     expect(document.querySelector('[data-capability-toggle="memory"]')).toBeNull();
     expect(rowOf('memory')?.getAttribute('data-capability-pinned')).toBe('true');
+    expect(rowOf('memory')?.textContent).toContain('这个宿主的产品形态本身。');
+    expect(rowOf('memory')?.querySelector('[tabindex="0"]')).not.toBeNull();
   });
 
   it('被地基带着关掉的那一块不给开关，并指出是被谁带的', () => {
@@ -155,6 +157,7 @@ describe('能力块列表', () => {
 
     expect(document.querySelector('[data-capability-toggle="subagent"]')).toBeNull();
     expect(rowOf('subagent')?.getAttribute('data-capability-blocked-by')).toBe('work');
+    expect(rowOf('subagent')?.querySelector('[data-capability-footer]')).toBeNull();
   });
 
   it('由环境变量锁住的那一块不给开关，并指出是哪个变量', () => {
@@ -230,210 +233,5 @@ describe('能力块列表', () => {
     expect(
       document.querySelector('[data-capability-group] [data-capability-group-title]'),
     ).not.toBeNull();
-  });
-});
-
-/**
- * **要模型的那几块：卡片上直接选，别让用户去另一个页面找。**
- *
- * 这一组取代了从前的 `vision-model-pick.test.tsx` 与 `image-gen-model-pick.test.tsx`
- * ——那两份测的是「设置 → 模型」每张档案卡右下角那两枚图标（「设为视觉模型」
- * 「设为生图模型」）。那种画法把一条**指派**画成了模型档案的属性，于是能力的开关在
- * 这一页、能力用哪个模型在另一页。
- *
- * 三条判据：
- *
- *  1. **一块能力声明了几个槽就摆几个下拉**，界面不认识「图像」这两个字；
- *  2. **选中的那个要显示出来**，否则用户看不出自己配过没有；
- *  3. **改一下真的报出去**（哪一块、哪一格、指到哪），而且**清得掉**——指派是一次
- *     授权（把图发给谁、由谁计费），只能设不能取消的话用户回不到"没配过"。
- */
-describe('要模型的那几块', () => {
-  const imageRow = (profileId: string | null, needsConfig?: string) =>
-    capabilityRowsOf([
-      {
-        id: 'image-understanding',
-        packageName: '@topos/plugin-image-understanding',
-        enabled: true,
-        selfEnabled: true,
-        requires: [],
-        models: [
-          {
-            key: 'topos.image-understanding',
-            label: '图像理解模型',
-            hint: '被查看的图片会发送到该模型档案配置的端点。',
-            requirements: {
-              anyOf: [
-                {
-                  purpose: 'chat',
-                  inputModalities: ['image'],
-                  outputModalities: ['text'],
-                },
-              ],
-            },
-            profileId,
-          },
-        ],
-        ...(needsConfig === undefined ? {} : { needsConfig }),
-      },
-    ]);
-
-  const MODELS = [
-    {
-      id: 'p1',
-      channelId: 'c1',
-      channelDisplayName: '视觉渠道',
-      displayName: '甲端点',
-      remoteModelId: 'qwen-vl',
-      purpose: 'chat' as const,
-      inputModalities: ['text', 'image'] as const,
-      outputModalities: ['text'] as const,
-      defaults: { purpose: 'chat' },
-      references: [],
-    },
-    {
-      id: 'p2',
-      channelId: 'c2',
-      channelDisplayName: '云端渠道',
-      displayName: '乙端点',
-      remoteModelId: 'gpt-4o',
-      purpose: 'chat' as const,
-      inputModalities: ['text', 'image'] as const,
-      outputModalities: ['text'] as const,
-      defaults: { purpose: 'chat' },
-      references: [],
-    },
-    {
-      id: 'p3',
-      channelId: 'c2',
-      channelDisplayName: '云端渠道',
-      displayName: '向量端点',
-      remoteModelId: 'text-embedding',
-      purpose: 'embedding' as const,
-      inputModalities: ['text'] as const,
-      outputModalities: ['text'] as const,
-      defaults: { purpose: 'embedding', dimensions: 768 },
-      references: [],
-    },
-    {
-      id: 'p4',
-      channelId: 'c2',
-      channelDisplayName: '云端渠道',
-      displayName: '缺少凭据',
-      remoteModelId: 'vision-without-key',
-      purpose: 'chat' as const,
-      inputModalities: ['text', 'image'] as const,
-      outputModalities: ['text'] as const,
-      defaults: { purpose: 'chat' },
-      references: [],
-      available: false,
-    },
-  ];
-
-  it('没指派模型时，这一行明说还缺什么', () => {
-    render(
-      <CapabilityPane
-        capabilities={imageRow(
-          null,
-          '尚未指定「图像理解模型」，相应功能不会出现。请在本卡片中选择一个模型档案。',
-        )}
-        models={MODELS}
-      />,
-    );
-
-    const note = document.querySelector('[data-capability-needs-config]');
-    expect(note?.textContent).toContain('已启用');
-    expect(note?.textContent).toContain('模型档案');
-  });
-
-  it('配好之后不再提配置的事——那句话会变成噪音', () => {
-    render(<CapabilityPane capabilities={imageRow('p1')} models={MODELS} />);
-
-    expect(document.querySelector('[data-capability-needs-config]')).toBeNull();
-  });
-
-  /**
-   * **下拉就摆在这张卡上**，而且它知道现在选的是谁。判据落在那个 `data-` 标记上而不是
-   * 显示出来的文字：后者是 antd 的渲染细节，改一次组件库版本就得改一次用例。
-   */
-  it('卡片上摆着这一块自己那格下拉，并标出当前选中的档案', () => {
-    render(<CapabilityPane capabilities={imageRow('p2')} models={MODELS} />);
-
-    expect(
-      document
-        .querySelector('[data-capability-model-slot="topos.image-understanding"]')
-        ?.querySelector('[data-capability-model-current]')
-        ?.getAttribute('data-capability-model-current'),
-    ).toBe('p2');
-  });
-
-  it('迁移后的不兼容指派显示模型别名，但不重新进入可选列表', async () => {
-    render(
-      <CapabilityPane capabilities={imageRow('p3')} models={MODELS} onSetModel={() => undefined} />,
-    );
-
-    const select = document.querySelector('[data-capability-model-select]') as Element;
-    expect(select.querySelector('.ant-select-content')?.textContent).toContain('向量端点');
-    expect(document.querySelector('[data-capability-model-incompatible]')).not.toBeNull();
-
-    await userEvent.click(select.querySelector('[role="combobox"]') as Element);
-    const unavailable = [...document.querySelectorAll('.ant-select-item-option')].find(
-      (one) => one.textContent === '向量端点',
-    );
-    expect(unavailable?.classList.contains('ant-select-item-option-disabled')).toBe(true);
-  });
-
-  /**
-   * **改一下要报出「哪一块、哪一格、指到哪」三样。** 少任何一样，宿主那边就得猜——
-   * 而猜错的现象是用户为甲配的模型落到了乙头上，两块都真实存在、都不报错。
-   */
-  it('选一个之后把三样都报出去', async () => {
-    const onSetModel = vi.fn();
-    render(
-      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={onSetModel} />,
-    );
-
-    await userEvent.click(
-      document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
-    );
-    await userEvent.click(
-      [...document.querySelectorAll('.ant-select-item-option')].find(
-        (one) => one.textContent === '乙端点',
-      ) as Element,
-    );
-
-    expect(onSetModel).toHaveBeenCalledWith(
-      'image-understanding',
-      'topos.image-understanding',
-      'p2',
-    );
-  });
-
-  it('下拉只列出满足该槽位用途与模态的模型', async () => {
-    render(
-      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={() => undefined} />,
-    );
-
-    await userEvent.click(
-      document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
-    );
-
-    expect(document.querySelectorAll('.ant-select-item-option')).toHaveLength(2);
-  });
-
-  /** 不给回调即**不给改**：摆一个点了什么都不会发生的下拉比没有它更糟。 */
-  it('宿主没给这条动作时下拉是停用的', () => {
-    render(<CapabilityPane capabilities={imageRow('p1')} models={MODELS} />);
-
-    expect(
-      document.querySelector('[data-capability-model-select] input')?.hasAttribute('disabled'),
-    ).toBe(true);
-  });
-
-  /** 没有模型槽的块整栏不出现——那一栏对它们没有任何意义。 */
-  it('不要模型的块不摆这一栏', () => {
-    render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} />);
-
-    expect(document.querySelector('[data-capability-models]')).toBeNull();
   });
 });

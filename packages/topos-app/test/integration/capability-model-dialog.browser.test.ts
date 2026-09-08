@@ -1,0 +1,58 @@
+import react from '@vitejs/plugin-react';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium, type Browser, type Page } from 'playwright';
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+let server: ViteDevServer;
+let browser: Browser;
+let baseUrl: string;
+
+beforeAll(async () => {
+  server = await createServer({
+    root,
+    configFile: false,
+    plugins: [react()],
+    resolve: { alias: { '@': path.join(root, 'src') } },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  await server.listen();
+  baseUrl = server.resolvedUrls?.local[0] ?? '';
+  browser = await chromium.launch({
+    ...(process.env['TOPOS_BROWSER_CHANNEL'] === undefined
+      ? {}
+      : { channel: process.env['TOPOS_BROWSER_CHANNEL'] }),
+  });
+});
+
+afterAll(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+async function openPage(): Promise<Page> {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+  page.setDefaultTimeout(8_000);
+  await page.goto(`${baseUrl}test/plugin-card-preview.html`);
+  await page.locator('[data-capability="image-understanding"]').waitFor();
+  return page;
+}
+
+describe('插件模型弹窗焦点', () => {
+  it('取消后把键盘焦点还给配置入口', async () => {
+    const page = await openPage();
+    try {
+      const trigger = page.locator('[data-capability-model-config="image-understanding"]');
+      await trigger.click();
+      await page.locator('[data-capability-model-dialog]').waitFor();
+      await page.locator('[data-capability-model-cancel]').click();
+      await page.locator('[data-capability-model-dialog]').waitFor({ state: 'detached' });
+
+      expect(await trigger.evaluate((element) => document.activeElement === element)).toBe(true);
+    } finally {
+      await page.close();
+    }
+  });
+});
