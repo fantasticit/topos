@@ -65,11 +65,13 @@ it('插件弹窗在宽窄窗口居中显示', async () => {
       await page.locator('[data-capability-model-config="image-understanding"]').click();
       const dialog = page.getByRole('dialog');
       await dialog.waitFor();
-      await dialog.evaluate(async (element) => {
-        await Promise.all(
-          element
-            .getAnimations({ subtree: true })
-            .map((animation) => animation.finished.catch(() => undefined)),
+      // motion 的准备帧尚未登记动画，getAnimations() 的空数组不代表已结束。
+      await page.waitForFunction(() => {
+        const element = document.querySelector('[role="dialog"]');
+        return (
+          element !== null &&
+          !/-(appear|enter|leave)/.test(element.className) &&
+          getComputedStyle(element).transform === 'none'
         );
       });
       const box = await dialog.boundingBox();
