@@ -3,6 +3,7 @@ import {
   updateDelivery,
   interruptedDeliveryState,
 } from './engine-state.js';
+import { settleAnswer } from './remote-answer.js';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { acceptMessage, type InboundMessage } from './inbox.js';
@@ -252,7 +253,7 @@ export class ConnectorEngine {
       }
       const claimed = await this.store.update((next) => {
         const current = next.inbox.find((one) => one.id === item.id);
-        if (current === undefined || current.state !== 'pending') {
+        if (current === undefined || current.state !== 'pending' || current.purpose !== 'answer') {
           return false;
         }
         current.state = 'running';
@@ -262,22 +263,18 @@ export class ConnectorEngine {
         continue;
       }
       let failed = false;
+      let outcome: void | 'task' = undefined;
       try {
-        await this.dispatch.answer(connection, binding, item);
+        outcome = await this.dispatch.answer(connection, binding, item);
       } catch {
         failed = true;
       }
-      await this.store.update((next) => {
-        const current = next.inbox.find((one) => one.id === item.id);
-        if (current !== undefined) {
-          current.state = failed ? 'failed' : 'completed';
-        }
-      });
+      await settleAnswer(this.store, item.id, failed, outcome);
     }
   }
 
   private async execute(connection: Connection, binding: Binding, item: InboxItem): Promise<void> {
-    let output: { text: string; attachments?: readonly ConnectorAttachment[] };
+    let output: Exclude<Awaited<ReturnType<TaskDispatch>>, string>;
     let failed = false;
     try {
       const result = await this.dispatch(connection, binding, item);
@@ -305,6 +302,9 @@ export class ConnectorEngine {
         return;
       }
       current.state = failed ? 'failed' : 'completed';
+      if (output.suppressReply) {
+        return;
+      }
       const live = state.connections.find((one) => one.id === connection.id);
       if (live === undefined || textLimit === undefined || !allowedTarget(live, binding)) {
         return;

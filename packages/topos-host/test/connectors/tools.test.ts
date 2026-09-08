@@ -129,3 +129,61 @@ it('连接器发送工具能把工作区图片交给媒体发送链路', async (
     );
   });
 });
+
+it('同一微信目标的历史绑定不被误判成跨会话发送', async () => {
+  await withHost(async (host) => {
+    await seedBinding(host);
+    await createConnectorStore(host.process.docs, host.userId).update((state) => {
+      state.bindings.push({ ...state.bindings[0]!, id: 'legacy', sessionId: 'old-session' });
+    });
+    const manager = connectorManagerFor(host);
+    const queue = vi.spyOn(manager.engine, 'queueDelivery').mockResolvedValue('d1');
+    vi.spyOn(manager.engine, 'flush').mockResolvedValue(undefined);
+    const ask = vi.fn(async () => ({ outcome: 'cancelled' })) as InputResponder;
+    const [send] = await connectorTools(
+      host,
+      'w1',
+      ask,
+      new AbortController().signal,
+      'connector-b1',
+    );
+    await expect(
+      send?.execute({ target: 'legacy', text: '结果' }, undefined as never),
+    ).resolves.toMatchObject({ ok: true });
+    expect(ask).not.toHaveBeenCalled();
+    expect(queue.mock.calls[0]?.[0]).toBe('b1');
+  });
+});
+
+it.each(['connectionId', 'conversation', 'sender', 'group'] as const)(
+  '历史绑定的 %s 不同时仍要求确认',
+  async (field) => {
+    await withHost(async (host) => {
+      await seedBinding(host);
+      await createConnectorStore(host.process.docs, host.userId).update((state) => {
+        const other = { ...state.bindings[0]!, id: 'other', sessionId: 'old-session' };
+        if (field === 'group') {
+          other.group = true;
+        } else {
+          other[field] = 'different';
+        }
+        state.bindings.push(other);
+      });
+      const manager = connectorManagerFor(host);
+      const queue = vi.spyOn(manager.engine, 'queueDelivery');
+      const ask = vi.fn(async () => ({ outcome: 'cancelled' })) as InputResponder;
+      const [send] = await connectorTools(
+        host,
+        'w1',
+        ask,
+        new AbortController().signal,
+        'connector-b1',
+      );
+      await expect(
+        send?.execute({ target: 'other', text: '结果' }, undefined as never),
+      ).resolves.toMatchObject({ ok: false });
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(queue).not.toHaveBeenCalled();
+    });
+  },
+);

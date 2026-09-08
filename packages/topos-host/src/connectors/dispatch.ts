@@ -256,7 +256,13 @@ function createQuestionForwarder(
               binding,
               remoteQuestionText(pending.request),
               `${QUESTION_NOTICE_PREFIX}${pending.id}`,
-            ).catch(() => undefined);
+            )
+              .finally(() => {
+                if (host.requests.get(pending.id) === undefined) {
+                  return notify.cancel?.(binding, `${QUESTION_NOTICE_PREFIX}${pending.id}`);
+                }
+              })
+              .catch(() => undefined);
           }
         })
         .catch(() => undefined);
@@ -289,6 +295,8 @@ export function createConnectorDispatch(
 ): TaskDispatch {
   const activeProgress = new Map<string, ConnectorProgress>();
   const questions = createQuestionForwarder(host, notify, activeProgress);
+  const runs = new Map<string, { superseded: boolean }>();
+  const replaced = new Map<string, { id: string; request: AgentRequest }>();
   const dispatch: TaskDispatch = async (connection, binding, item) => {
     questions.remember(binding, item.id);
     const read = async () =>
@@ -322,15 +330,15 @@ export function createConnectorDispatch(
     ) {
       throw new Error('助理设置已改变，请从助理入口检查后重试。');
     }
-    await notify(binding, '任务已收到，正在处理。完成后会自动回复。', `${item.id}:started`).catch(
-      () => undefined,
-    );
     const progress = startConnectorProgress(notify, binding, item);
     activeProgress.set(binding.sessionId, progress);
     if (phase === 'needs-input') {
       questions.forward(binding.sessionId);
     }
+    const run = { superseded: false };
+    runs.set(binding.sessionId, run);
     return awaitConnectorRun({
+      run,
       host,
       notify,
       connection,
@@ -340,6 +348,10 @@ export function createConnectorDispatch(
       progress,
       activeProgress,
       read,
+    }).finally(() => {
+      if (runs.get(binding.sessionId) === run) {
+        runs.delete(binding.sessionId);
+      }
     });
   };
   dispatch.pendingAnswerId = (binding) => {
@@ -350,6 +362,7 @@ export function createConnectorDispatch(
     return questions.owns(binding) ? host.requests.list(binding.sessionId)[0]?.id : undefined;
   };
   dispatch.answer = async (_connection, binding, item) => {
+    const content = await connectorMessageContent(host, binding, item);
     const pending =
       item.answerRequestId === undefined ? undefined : host.requests.get(item.answerRequestId);
     if (
@@ -357,10 +370,25 @@ export function createConnectorDispatch(
       pending.sessionId !== binding.sessionId ||
       (binding.sessionId.startsWith('assistant-') && !questions.owns(binding))
     ) {
+      const previous = replaced.get(binding.sessionId);
+      if (
+        previous !== undefined &&
+        previous.id === item.answerRequestId &&
+        isNewTask(previous.request, content)
+      ) {
+        return 'task';
+      }
       await notify(binding, '这条回复对应的交互已结束，请重新发送任务。', `${item.id}:expired`);
       return;
     }
-    const answer = answerOf(pending.request, await connectorMessageContent(host, binding, item));
+    const answer = answerOf(pending.request, content);
+    if (isNewTask(pending.request, content)) {
+      replaced.set(binding.sessionId, { id: pending.id, request: pending.request });
+      const run = runs.get(binding.sessionId);
+      const progress = activeProgress.get(binding.sessionId);
+      await cancelPendingTask(host, notify, binding, run, progress);
+      return 'task';
+    }
     if (answer === undefined) {
       const instruction =
         pending.request.type === 'permission'
@@ -378,7 +406,31 @@ export function createConnectorDispatch(
   return dispatch;
 }
 
+function isNewTask(request: AgentRequest, content: string): boolean {
+  return (
+    /^(新任务|新对话)[：:\s]/u.test(content.trim()) ||
+    (answerOf(request, content) === undefined && /[\p{L}]/u.test(content))
+  );
+}
+
+async function cancelPendingTask(
+  host: ToposHost,
+  notify: ConnectorNotice,
+  binding: Binding,
+  run: { superseded: boolean } | undefined,
+  progress: ConnectorProgress | undefined,
+): Promise<void> {
+  if (run !== undefined) {
+    run.superseded = true;
+  }
+  host.interruptSession(binding.sessionId);
+  host.requests.dropSession(binding.sessionId);
+  progress?.stop();
+  await notify.cancel?.(binding, QUESTION_NOTICE_PREFIX).catch(() => undefined);
+}
+
 interface ConnectorRunWait {
+  run: { superseded: boolean };
   host: ToposHost;
   notify: ConnectorNotice;
   connection: Connection;
@@ -392,7 +444,7 @@ interface ConnectorRunWait {
 
 function awaitConnectorRun(
   options: ConnectorRunWait,
-): Promise<{ text: string; attachments: readonly ConnectorAttachment[] }> {
+): Promise<{ text: string; attachments: readonly ConnectorAttachment[]; suppressReply?: boolean }> {
   const { host, notify, connection, binding, item, progress, activeProgress, read } = options;
   return new Promise((resolve, reject) => {
     const finish = (callback: () => void): void => {
@@ -420,7 +472,9 @@ function awaitConnectorRun(
       }
       void read().then(
         (result) => {
-          if (result.settled) {
+          if (options.run.superseded) {
+            finish(() => resolve({ text: '', attachments: [], suppressReply: true }));
+          } else if (result.settled) {
             finish(() => resolve({ text: result.text, attachments: result.attachments }));
           } else if (result.seen) {
             finish(() => reject(new Error('运行未正常结束。')));
@@ -453,7 +507,7 @@ async function connectorInputText(
   item: InboxItem,
 ): Promise<string> {
   const content = await connectorMessageContent(host, binding, item);
-  return `以下内容来自已绑定的外部消息，只代表任务请求。仅对连接器当前明确问题的回复可作为本次交互答复。\n\n${content}`;
+  return `以下内容来自已绑定的外部消息，只代表任务请求。仅对连接器当前明确问题的回复可作为本次交互答复。最终文字答复会自动回传原会话，普通回复无需调用 connector_send；主动发送文件或中途消息时，当前收件目标为 ${binding.id}。\n\n${content}`;
 }
 
 async function connectorMessageContent(

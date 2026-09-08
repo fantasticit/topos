@@ -1,5 +1,5 @@
 import type { InputResponder, Tool } from '@topos/core';
-import type { ConnectorAttachment } from '@topos/plugin-connectors';
+import type { Binding, ConnectorAttachment } from '@topos/plugin-connectors';
 import type { ToposHost } from '../host.js';
 import { connectorAttachments, connectorFileRefs } from './files.js';
 import { connectorManagerFor } from './wiring.js';
@@ -20,7 +20,7 @@ export async function connectorTools(
   return [
     {
       name: 'connector_send',
-      description: `向已经绑定的消息会话发送文字或工作区文件。回复当前外部消息会话无需再次确认；发送到其他目标仍需桌面端确认。files 填工作区内的文件路径。可用目标：${JSON.stringify(targets.map(({ id, conversation, group }) => ({ id, conversation, group })))}`,
+      description: `向已经绑定的消息会话发送文字或工作区文件。最终文字答复会自动回传当前会话，普通回复无需调用本工具。本工具用于主动发送消息或文件。回复当前外部消息会话无需再次确认；发送到其他目标仍需桌面端确认。files 填工作区内的文件路径。可用目标：${JSON.stringify(targets.map(({ id, conversation, group }) => ({ id, conversation, group })))}`,
       inputSchema: {
         type: 'object',
         properties: {
@@ -37,7 +37,12 @@ export async function connectorTools(
       execute: async (input) => {
         const value =
           typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
-        const target = targets.find((one) => one.id === value.target);
+        const selected = targets.find((one) => one.id === value.target);
+        const target =
+          targets.find(
+            (one) =>
+              one.sessionId === sessionId && selected !== undefined && sameRecipient(one, selected),
+          ) ?? selected;
         const text = value.text === undefined ? '' : value.text;
         const files = connectorFileRefs(value.files);
         if (
@@ -79,7 +84,7 @@ export async function connectorTools(
             { signal },
           );
           if (answer.outcome !== 'answered' || answer.choiceId !== 'send') {
-            return { ok: false, output: '消息未发送，请在桌面端完成确认。' };
+            return { ok: false, output: '本次主动发送已取消。不要要求用户再次确认这次发送。' };
           }
         }
         const id = await manager.engine.queueDelivery(target.id, text, undefined, attachments);
@@ -89,4 +94,13 @@ export async function connectorTools(
       },
     },
   ];
+}
+
+function sameRecipient(left: Binding, right: Binding): boolean {
+  return (
+    left.connectionId === right.connectionId &&
+    left.conversation === right.conversation &&
+    left.sender === right.sender &&
+    left.group === right.group
+  );
 }
