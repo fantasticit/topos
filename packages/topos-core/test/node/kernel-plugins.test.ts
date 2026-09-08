@@ -131,6 +131,7 @@ describe('发现：插件目录 → 一批已解析已算过摘要的包', () =>
             prompts: [],
             commands: [],
             connectors: [],
+            mcpConnectors: [],
           },
         },
         root,

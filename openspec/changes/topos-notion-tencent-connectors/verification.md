@@ -55,3 +55,5 @@
 同步主干并完成自动发行清单接线后的最终打包验证：
 `pnpm --filter topos-desktop exec vitest run test/sidecar-bundle.test.ts test/runtime-dependencies.test.ts`
 通过 2 文件、48 条，用时 8.91 秒；包括真实 Node 铺包、腾讯组件归档定位、后台服务启动/连接引导/停止，保留主干的体积与文件数门禁。
+
+推送门禁发现 core 的 Node 插件发现测试仍使用旧清单完整快照，缺少新增的默认空 `mcpConnectors` 字段。更新该结构断言后重跑对应发现与授信用例；保留旧授信账本可选字段的兼容测试。
