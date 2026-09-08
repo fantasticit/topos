@@ -51,10 +51,20 @@ export function createArtifactDraftTool(options: ArtifactDraftToolOptions): Tool
       if (landed.kind === 'rejected') {
         return landed.result;
       }
+      /*
+       * **补了扩展名就必须说**：草稿的用途就是"接着拿别的工具去读它、跑它"，
+       * 而回执里这个路径是模型唯一的线索。落点与它给的名字不一样却不出声，
+       * 下一步 `Read` / `Bash` 就会指着一个不存在的文件。
+       *
+       * 草稿这一侧**不提"没有扩展名"**：草稿不进资料库、不进界面，没有扩展名不妨碍
+       * 任何事，那句提醒在这里只是噪音。它留给 `artifact_publish`。
+       */
+      const added = landed.file.naming.added;
       return {
         ok: true,
         output:
           `已写入草稿 ${landed.file.at}（${landed.file.content.byteLength} 字节）。` +
+          `${added === undefined ? '' : '你给的名字没带扩展名，已按内容的格式补上——按上面这个路径读它。'}` +
           '它是一个普通文件，按这个路径读它、改它、拿命令跑它都可以。' +
           '它不会进资料库；这份东西如果最后成了交付物，用 artifact_publish 把定稿发出去。',
       };

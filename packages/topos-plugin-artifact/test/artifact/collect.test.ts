@@ -211,3 +211,32 @@ describe('重复扫描不制造版本噪声', () => {
     expect(await fixture.records()).toHaveLength(2);
   });
 });
+
+/**
+ * **收录不改名，但格式仍要认出来。**
+ *
+ * 目录里的文件名是别人（`Bash`、`Write`、用户自己）写下的，收录器无权改它——
+ * 改了之后模型下一轮按原名去读就找不到。但「叫什么」与「是什么」是两件事：
+ * 一份没有后缀的 PNG，名字照旧，媒体类型该由字节说了算。少了这一条，它在界面上
+ * 只有一个图标，而字节明明说得清它是一张图。
+ */
+describe('收录时的格式认定', () => {
+  it('没有后缀的文件：名字原样，媒体类型由内容认定', async () => {
+    fixture = makeLibraryFixture('collect-sniff');
+    fixture.file(
+      `${DEFAULT_OUTPUT_DIRNAME}/chart`,
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]),
+    );
+
+    const [collected] = await collectOutputDir({
+      library: fixture.library,
+      fs: fixture.fs,
+      dir: outDir(fixture),
+      origin: originOf(),
+    });
+
+    expect(collected?.artifact.name).toBe('chart');
+    expect(collected?.artifact.mediaType).toBe('image/png');
+    expect(collected?.artifact.kind).toBe('image');
+  });
+});

@@ -64,7 +64,13 @@ const KINDS_BY_TYPE: Readonly<Record<string, ArtifactKind>> = {
   'text/plain': 'document',
 };
 
-function extensionOf(name: string): string {
+/**
+ * 名字最后一段的扩展名，小写、不含点；没有即空串。
+ *
+ * **`.gitignore` 这类以点开头的名字整个就是"名字"**（`dot <= 0`），不是「空名字 +
+ * 扩展名」——把它读成有扩展名，`naming.ts` 那一层就会认为格式已经声明过了。
+ */
+export function extensionOf(name: string): string {
   const base = name.replaceAll('\\', '/').split('/').pop() ?? '';
   const dot = base.lastIndexOf('.');
   return dot <= 0 ? '' : base.slice(dot + 1).toLowerCase();

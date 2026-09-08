@@ -29,6 +29,7 @@ import {
   landOrReadArtifactFile,
   landingSchemaProperties,
   sourcePathSchemaProperty,
+  type ArtifactNaming,
 } from './artifact-write.js';
 
 import { messageOf } from '@topos/core/tool-guard';
@@ -114,6 +115,45 @@ function appendedText(at: string, written: number, total: number): string {
   );
 }
 
+/**
+ * 名字那一格的回话，**只在有事发生时才出声**。
+ *
+ * 三种情形，说的话必须各不相同——**这一句是那次交付事故里唯一缺席的东西**，
+ * 静默成功让调用方在当场拿不到任何信号，错误一直拖到用户点开预览才暴露。
+ *
+ *  1. **补上了**：落点因此与它给的名字不同，它可能要拿这个路径去读、去引用；
+ *  2. **名字看不出格式，但内容看得出**（`方案 v2.1` 加一张 PNG）：界面按类型照样
+ *     预览得了，落下的隐患只在文件名上——用户存下来那份没有后缀；
+ *  3. **两边都看不出**：这才是"未知类型、预览不了"。
+ *
+ * 2 与 3 分开说不是讲究措辞。合成一句的话，情形 2 收到的是「格式无法判定、预览不了」
+ * ——**假的**，而同一句回执前半段刚报过 `image`。一条自相矛盾的提醒会被当成噪音，
+ * 那正是这条提醒最不该有的下场。
+ *
+ * **正常交付不许被它打扰**：名字带着扩展名时这里返回空串。
+ */
+function namingNote(naming: ArtifactNaming, name: string): string {
+  if (naming.added !== undefined) {
+    return `你给的名字没带扩展名，已按内容的格式补成 ${name}——后续要引用它，用这个名字。`;
+  }
+  if (!naming.missing) {
+    return '';
+  }
+  if (naming.detected !== undefined) {
+    return (
+      `注意：${name} 的结尾不是可识别的扩展名，它按这个名字原样落盘了。` +
+      `内容的格式已按字节判定为 ${naming.detected}，界面据此仍然展示得了；` +
+      '但文件名上没有后缀，用户把它存到自己电脑上之后可能打不开。' +
+      '要稳妥的话，带上扩展名重新交付一次。'
+    );
+  }
+  return (
+    `注意：${name} 的结尾不是可识别的扩展名，格式也无法从内容判定，它按这个名字原样落盘了。` +
+    '界面据扩展名决定怎么展示，这样的产物只能列成一个未知类型的文件、预览不了，' +
+    '用户下载之后也未必打得开。要修的话，带上扩展名重新交付一次。'
+  );
+}
+
 export interface ArtifactPublishToolOptions {
   readonly library: ArtifactLibrary;
   /** 本次运行的溯源。**由装配点注入**：工具不认识会话，也不该认识。 */
@@ -154,7 +194,7 @@ export function createArtifactPublishTool(options: ArtifactPublishToolOptions): 
       if (landed.kind === 'rejected') {
         return landed.result;
       }
-      const { at, name, content } = landed.file;
+      const { at, name, content, naming } = landed.file;
       if (landed.file.appended) {
         return { ok: true, output: appendedText(at, landed.file.written, content.byteLength) };
       }
@@ -191,7 +231,8 @@ export function createArtifactPublishTool(options: ArtifactPublishToolOptions): 
               `已写入 ${at}；资料库跳过（已有相同产物）：${duplicate.artifact.id}` +
               `（${duplicate.artifact.name}）的内容与本次逐字节相同，未新建条目。` +
               '要发布的是新版本的话，先改内容；' +
-              `要声明取代关系的话，带上 supersedes=${duplicate.artifact.id} 再发一次。`,
+              `要声明取代关系的话，带上 supersedes=${duplicate.artifact.id} 再发一次。` +
+              `${namingNote(naming, name)}`,
           };
         }
         const artifact = await options.library.publish({
@@ -221,7 +262,7 @@ export function createArtifactPublishTool(options: ArtifactPublishToolOptions): 
                 ? ''
                 : `注意：资料库里还有一个同名产物 ${previous.artifact.id}，两条会并排列出；` +
                   '这一份若是它的新版本，请带 supersedes 重新发布。'
-            }`,
+            }${namingNote(naming, name)}`,
         };
       } catch (error) {
         // 产物层的错误（取代目标不存在、名称非法）是模型改得对的一类，如实回给它。

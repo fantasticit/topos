@@ -1,0 +1,103 @@
+/**
+ * **字节自己说得清的那部分格式。**
+ *
+ * 这一层与 `media.ts` 的后缀表是两件事：后缀表读的是**调用方的声明**，本模块读的是
+ * **内容的事实**。收进来的只有魔数足够长、足够独特、不会与文本撞车的那几种——
+ * 「猜」在这条链上是禁止的（`artifact-write.ts` 的既有裁决：不猜调用方意图），
+ * 而魔数不是猜：一份以 `\x89PNG\r\n\x1a\n` 开头的字节就是 PNG。
+ *
+ * **容器格式给类型不给扩展名**：`.docx`、`.pptx`、`.jar` 全都是 ZIP，认出 ZIP 之后
+ * 把文件补成 `.zip` 是把一件对的事做成错的——类型说「这是个压缩包」不误导任何人，
+ * 名字说「这是个 zip 文件」会。
+ */
+import { describe, expect, it } from 'vitest';
+
+import { sniffFormat } from '@/artifact';
+
+const PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+]);
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+/*
+ * **写成字节数组，不写成字符串。** 这里要的是 `GIF89a` 之后那两个原始字节，而把它们
+ * 直接敲进字符串会在文件里留下字面 NUL——本仓吃过这个亏，处置写在仓库根的属性文件里：
+ * 那种文件会被判成二进制，此后它的任何改动在 PR 上都不可评审，`grep` / `rg` 也搜不到它。
+ */
+const GIF = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00]);
+const WEBP = new Uint8Array([
+  0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20,
+]);
+const PDF = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n');
+const ZIP = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00]);
+const GZIP = new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00]);
+
+describe('按内容认格式', () => {
+  it('PNG：认出类型，也认出该叫什么后缀', () => {
+    expect(sniffFormat(PNG)).toEqual({ mediaType: 'image/png', extension: 'png' });
+  });
+
+  it('JPEG：后缀取 jpg 这一个写法，不在 jpg/jpeg 之间摇摆', () => {
+    expect(sniffFormat(JPEG)).toEqual({ mediaType: 'image/jpeg', extension: 'jpg' });
+  });
+
+  it('GIF', () => {
+    expect(sniffFormat(GIF)).toEqual({ mediaType: 'image/gif', extension: 'gif' });
+  });
+
+  /** WebP 的魔数分两段：头四字节是 `RIFF`，第 8–11 字节才是 `WEBP`。只看前四字节会把 wav 也认成图。 */
+  it('WebP：RIFF 头之后第二段也要对上', () => {
+    expect(sniffFormat(WEBP)).toEqual({ mediaType: 'image/webp', extension: 'webp' });
+  });
+
+  it('只有 RIFF、第二段不是 WEBP：不认（那可能是 wav / avi）', () => {
+    const wav = new Uint8Array(WEBP);
+    wav.set(new TextEncoder().encode('WAVE'), 8);
+    expect(sniffFormat(wav)).toBeUndefined();
+  });
+
+  it('PDF：两代文件头都认', () => {
+    expect(sniffFormat(PDF)).toEqual({ mediaType: 'application/pdf', extension: 'pdf' });
+    expect(sniffFormat(new TextEncoder().encode('%PDF-2.0\n'))).toEqual({
+      mediaType: 'application/pdf',
+      extension: 'pdf',
+    });
+  });
+
+  /**
+   * **`%PDF-` 五个字符不够**。这条签名是纯 ASCII，而 `contents` 那一格收的是 UTF-8 文本
+   * ——真正的二进制 PDF 永远进不来，能命中的只有"一段正文碰巧这么开头"。多要版本号
+   * 那两个字节，巧合的窗口就近乎为零，而对真 PDF 一件不漏。
+   */
+  it('只有 %PDF- 而后面不是版本号：不认', () => {
+    expect(sniffFormat(new TextEncoder().encode('%PDF-规范笔记：文件头是什么'))).toBeUndefined();
+  });
+
+  /**
+   * **容器格式只给类型**。认出 ZIP 之后补一个 `.zip`，一份 `.docx` 就会被落成
+   * `报告.zip`——用户双击打不开，而且他手上再没有任何线索说明它其实是文档。
+   */
+  it('ZIP：给类型，但不给扩展名（docx / pptx / jar 都是 ZIP）', () => {
+    expect(sniffFormat(ZIP)).toEqual({ mediaType: 'application/zip' });
+  });
+
+  it('gzip：同理只给类型（tar.gz 补成 .gz 就丢了一层）', () => {
+    expect(sniffFormat(GZIP)).toEqual({ mediaType: 'application/gzip' });
+  });
+
+  /**
+   * **文本一律不认**。这条边界是这次改动与既有裁决的接缝：Markdown、CSV、SVG 都没有
+   * 魔数，靠开头几个字符去猜是真的在猜——猜错的代价是把一份 `.txt` 落成 `.svg`，
+   * 而它此后既打不开也说不清为什么。文本的格式仍然只由调用方给的名字决定。
+   */
+  it('纯文本：不认，格式仍然只由名字说了算', () => {
+    expect(sniffFormat(new TextEncoder().encode('# 标题\n\n正文'))).toBeUndefined();
+    expect(sniffFormat(new TextEncoder().encode('a,b\n1,2\n'))).toBeUndefined();
+    expect(sniffFormat(new TextEncoder().encode('<svg xmlns="x"></svg>'))).toBeUndefined();
+  });
+
+  /** 比任何一条魔数都短的内容不许越界读，也不许瞎认。 */
+  it('空的与极短的内容：不认，也不报错', () => {
+    expect(sniffFormat(new Uint8Array(0))).toBeUndefined();
+    expect(sniffFormat(new Uint8Array([0x89, 0x50]))).toBeUndefined();
+  });
+});
