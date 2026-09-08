@@ -4,8 +4,11 @@ export function createRunBudget(limit: number): RunBudget {
   return new RunBudget(limit);
 }
 
+export type RunBudgetLease = symbol;
+
 export class RunBudget {
-  private running = 0;
+  private readonly running = new Set<RunBudgetLease>();
+  private readonly reserved = new Set<RunBudgetLease>();
   /**
    * 「腾出一格了」的订阅方。
    *
@@ -23,18 +26,45 @@ export class RunBudget {
   constructor(readonly limit: number) {}
 
   get active(): number {
-    return this.running;
+    return this.running.size;
   }
 
   get full(): boolean {
-    return this.running >= this.limit;
+    return this.running.size + this.reserved.size >= this.limit;
   }
 
-  acquire(): boolean {
+  /** 在异步运行准备之前原子占住一格；返回值是这一轮独有的预算凭证。 */
+  reserve(): RunBudgetLease | undefined {
+    if (this.full) {
+      return undefined;
+    }
+    const lease = Symbol('run-budget');
+    this.reserved.add(lease);
+    return lease;
+  }
+
+  /** 将指定预留转成运行占位；不给凭证时保留直接占格的既有入口。 */
+  acquire(lease?: RunBudgetLease): boolean {
+    if (lease !== undefined) {
+      if (!this.reserved.delete(lease)) {
+        return false;
+      }
+      this.running.add(lease);
+      return true;
+    }
     if (this.full) {
       return false;
     }
-    this.running += 1;
+    this.running.add(Symbol('run-budget'));
+    return true;
+  }
+
+  /** 准备阶段失败或 driver 未启动时归还本轮预留。 */
+  cancelReservation(lease: RunBudgetLease): boolean {
+    if (!this.reserved.delete(lease)) {
+      return false;
+    }
+    this.notifyReleased();
     return true;
   }
 
@@ -55,8 +85,16 @@ export class RunBudget {
    * 一个无人处理的 rejection，而 Node 22 对它的反应是把整个服务干掉——为了放行
    * 一条排队的会话而杀死进程，恰好是这套东西存在的反面。
    */
-  release(): void {
-    this.running = Math.max(0, this.running - 1);
+  release(lease?: RunBudgetLease): boolean {
+    const target = lease ?? this.running.values().next().value;
+    if (target === undefined || !this.running.delete(target)) {
+      return false;
+    }
+    this.notifyReleased();
+    return true;
+  }
+
+  private notifyReleased(): void {
     for (const listener of [...this.released]) {
       try {
         listener();

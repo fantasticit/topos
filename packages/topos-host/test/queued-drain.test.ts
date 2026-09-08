@@ -198,11 +198,9 @@ describe('收尾多出来的那一次泵', () => {
    *
    * 泵的入口现在有两个（预算的 `onRelease`、收尾的 `drainAfterRun`），一次
    * `release()` 因此可能在同一拍里引出两轮泵。`pumpQueuedSessions` 自己的
-   * 「一次只放一条」纪律挡不住这种情形——真正兜住的是 `requeueIfFull`。
+   * 「一次只放一条」纪律挡不住这种情形——真正兜住的是 `dispatchInput` 的预算预留。
    *
-   * 这条不变量此前不在任何一份用例里。它现在成立，但成立的理由是一段同步性
-   * （查预算与 `acquire()` 之间没有让步点），而那种东西正是最容易在下一次重构里
-   * 被无声破坏的。
+   * 这条不变量由宿主在异步审计前做的预算预留保证，driver 启动时再将预留转成运行占位。
    */
   it('同一拍连泵两次也不会让两轮同时跑（上限 1）', async () => {
     const held = drainingDriver();
@@ -222,6 +220,22 @@ describe('收尾多出来的那一次泵', () => {
         expect(held.started).toEqual(['s1 第一句']);
 
         /*
+         * 两条泵路都在预算检查之后撞上一次受控审计等待。若预算只由 driver 占用，
+         * 两条都会在 active 仍为 0 时越过检查，放开屏障后同时启动。
+         */
+        let auditing = 0;
+        let releaseAudit = (): void => undefined;
+        const auditGate = new Promise<void>((resolve) => {
+          releaseAudit = resolve;
+        });
+        const noteGovernance = host.security.noteGovernance.bind(host.security);
+        host.security.noteGovernance = async (...args) => {
+          await noteGovernance(...args);
+          auditing += 1;
+          await auditGate;
+        };
+
+        /*
          * 这一次收尾同时喂给 `release()` 与 `drainAfterRun` 两条泵路。
          *
          * **判据写成 `>=` 而不是 `===`**：上限一旦破了，两轮会在同一次微任务清空里
@@ -230,6 +244,10 @@ describe('收尾多出来的那一次泵', () => {
          * 与真相（多跑了一轮）恰好相反。用 `>=` 才能让下面那句 `peak` 成为红的那一行。
          */
         held.finish('s1');
+        await waitFor('一条派发进入审计', () => auditing >= 1);
+        const auditSnapshot = [auditing, host.runBudget.full];
+        releaseAudit();
+        expect(auditSnapshot).toEqual([1, true]);
         await waitFor('第二轮起来', () => held.started.length >= 2);
         expect(held.peak()).toBe(1);
 

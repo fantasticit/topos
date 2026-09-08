@@ -56,14 +56,9 @@ import { createRunBudget, createSubprocessBudget } from './budget.js';
 import { failWorkspace, HostError } from './errors.js';
 import { listModelsFor, selectModelFor, transportPartsFor, upsertModelFor } from './model-doc.js';
 import type { LegacyHostModelProfile } from './model-doc.js';
-import { defaultDriver, withSandboxAudit } from './run-driver.js';
-import {
-  cancelQueuedInput,
-  drainAfterRun,
-  enqueueIfBusy,
-  pumpQueuedSessions,
-  requeueIfFull,
-} from './run-queue.js';
+import { defaultDriver } from './run-driver.js';
+import { reserveAuditedRun } from './run-dispatch.js';
+import { cancelQueuedInput, drainAfterRun, pumpQueuedSessions } from './run-queue.js';
 import { wireHostServices } from './host-wiring.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
@@ -202,7 +197,7 @@ export class ToposHost {
       options.maxSubprocesses ?? DEFAULT_MAX_SUBPROCESSES,
     );
     this.pid = options.pid ?? process.pid;
-    this.driver = withSandboxAudit(options.driver ?? defaultDriver);
+    this.driver = options.driver ?? defaultDriver;
     this.transport = options.transport;
     this.env = options.env ?? process.env;
     this.pluginTrust = options.pluginTrust;
@@ -919,13 +914,11 @@ export class ToposHost {
     await this.requireModel(input.modelProfileId);
     await this.adoptIfOnDisk(sessionId);
     const session = this.sessions.require(sessionId);
-    if (
-      fromQueue
-        ? requeueIfFull(this, sessionId, input)
-        : enqueueIfBusy(this, sessionId, session.phase, input)
-    ) {
+    const reservation = await reserveAuditedRun(this, sessionId, input, session.phase, fromQueue);
+    if (reservation === undefined) {
       return this.sessions.get(sessionId) as HostSession;
     }
+    const budgetLease = reservation.lease;
     /*
      * **这一轮真的要跑了，把用户说的这一句记进帧表并发出去**（`emitFrame` 一次做完两件
      * 事；从前是「记而不发」，改动的原委见 `session-frames.ts` 的规矩一）。
@@ -939,7 +932,8 @@ export class ToposHost {
     }
     this.sessions.setActiveInput(sessionId, input.inputId);
     try {
-      await this.driver(this, { ...input, sessionId });
+      const running = this.driver(this, { ...input, sessionId, budgetLease });
+      await running;
     } catch (error: unknown) {
       /*
        * **这一轮没起来，队里压着的那句不许跟着沉掉。**
@@ -949,8 +943,14 @@ export class ToposHost {
        * 是"发出去的第二句石沉大海"——没有任何一处会报错。
        */
       this.sessions.setActiveInput(sessionId, undefined);
+      reservation.releaseDispatch();
+      this.runBudget.cancelReservation(budgetLease);
+      this.runBudget.release(budgetLease);
       drainAfterRun(this, sessionId);
       throw error;
+    } finally {
+      reservation.releaseDispatch();
+      this.runBudget.cancelReservation(budgetLease);
     }
     return this.sessions.get(sessionId) as HostSession;
   }

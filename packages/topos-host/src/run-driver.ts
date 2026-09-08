@@ -404,7 +404,7 @@ function emitRemedy(
 export function runtimeAccessOf(
   host: ToposHost,
   workspaceRoot: string,
-  submit: RunSubmit,
+  submit: Omit<RunSubmit, 'budgetLease'>,
 ): Pick<
   AgentConfig,
   'boundary' | 'runtimeWritableRoots' | 'extraWritableRoots' | 'approvedMode' | 'preapproval'
@@ -533,7 +533,7 @@ function startPreparedAgent(
           }),
         );
       } finally {
-        host.runBudget.release();
+        host.runBudget.release(submit.budgetLease);
         host.requests.dropSession(submit.sessionId);
         host.mcpWorkspaceApprovals.end(submit.sessionId);
         host.dropJournal(submit.sessionId);
@@ -786,20 +786,18 @@ const startRun: RunDriver = async (host, submit) => {
  * 那一格就被永久吃掉：攒够并发上限之后每一条提交都排队，而再也没有运行会结束来释放。
  * 那是一次只能靠重启客户端解开的死锁，且屏幕上没有任何一处说得出为什么。
  */
-export { withSandboxAudit } from './sandbox-audit-driver.js';
-
 export const defaultDriver: RunDriver = async (host, submit) => {
-  host.runBudget.acquire();
+  host.runBudget.acquire(submit.budgetLease);
   try {
     if (await deferMcpSetup(host, submit)) {
-      host.runBudget.release();
+      host.runBudget.release(submit.budgetLease);
       return;
     }
     await startRun(host, submit);
   } catch (error: unknown) {
     // **先还格子**：还回去会顺带放行一条排队的会话（`run-queue.ts`），而那正是
     // 这一格被吃掉时永远等不到的东西。
-    host.runBudget.release();
+    host.runBudget.release(submit.budgetLease);
     reportUnstarted(host, submit.sessionId, error);
     /*
      * **队里压着的那句由 `dispatchInput` 善后，不在这里做。**

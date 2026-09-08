@@ -45,7 +45,7 @@ const STILL_PARKED = 'approval-parked';
  */
 function approvalDriver(): RunDriver {
   return async (host, submit) => {
-    host.runBudget.acquire();
+    host.runBudget.acquire(submit.budgetLease);
     const runId = `run-${submit.text}`;
     const journal = host.journalOf(submit.sessionId, runId);
     host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
@@ -75,7 +75,7 @@ function approvalDriver(): RunDriver {
         journal.event({ type: 'message.delta', channel: 'answer', text: '写完了。' }),
       );
       host.emitFrame(submit.sessionId, journal.event({ type: 'message.end', channel: 'answer' }));
-      host.runBudget.release();
+      host.runBudget.release(submit.budgetLease);
       host.dropJournal(submit.sessionId);
       host.emitStatus(submit.sessionId, 'idle');
       return;
@@ -85,7 +85,7 @@ function approvalDriver(): RunDriver {
      * 这一路刻意不收场——它就是"活着的提问"，重连后必须还找得回来。
      */
     void parked;
-    host.runBudget.release();
+    host.runBudget.release(submit.budgetLease);
   };
 }
 

@@ -85,7 +85,13 @@ describe('边界与预算', () => {
     const runs = createRunBudget(2);
     const beats: number[] = [];
     const stop = runs.onRelease(() => beats.push(runs.active));
-    expect([runs.acquire(), runs.acquire()]).toEqual([true, true]);
+    const reserved = runs.reserve();
+    expect([reserved !== undefined, runs.acquire(reserved), runs.acquire(), runs.full]).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
     runs.release();
     runs.release();
     stop();
@@ -95,6 +101,24 @@ describe('边界与预算', () => {
     // 两次释放各通知一次，且通知时读到的已经是**还完之后**的占用数；
     // 退订之后那一次一个字都不该再来。
     expect(beats).toEqual([1, 0]);
+  });
+
+  it('一轮只能取消自己的预算预留，不能误还另一轮的格子', () => {
+    const runs = createRunBudget(2);
+    const first = runs.reserve();
+    const second = runs.reserve();
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    if (first === undefined || second === undefined) {
+      return;
+    }
+
+    expect(runs.acquire(first)).toBe(true);
+    expect(runs.cancelReservation(first)).toBe(false);
+    expect([runs.active, runs.full]).toEqual([1, true]);
+    expect(runs.cancelReservation(second)).toBe(true);
+    expect([runs.active, runs.full]).toEqual([1, false]);
+    expect(runs.release(first)).toBe(true);
   });
 });
 

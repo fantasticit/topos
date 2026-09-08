@@ -77,7 +77,7 @@ function racingDriver(): {
     },
     driver: async (host: ToposHost, submit) => {
       started.push(submit.sessionId);
-      host.runBudget.acquire();
+      host.runBudget.acquire(submit.budgetLease);
       // 产线上这里隔着两次真实 I/O 才落相位。
       await Promise.resolve();
       const runId = `run-${String(started.length)}`;
@@ -86,7 +86,7 @@ function racingDriver(): {
       host.emitStatus(submit.sessionId, 'running');
       await new Promise<void>((resolve) => {
         finishers.set(submit.sessionId, () => {
-          host.runBudget.release();
+          host.runBudget.release(submit.budgetLease);
           host.emitStatus(submit.sessionId, 'idle');
           resolve();
         });
@@ -252,14 +252,14 @@ describe('放行排队的会话', () => {
          * 真实的装配耗时（打开工作区、装能力块、探沙箱）——用户正是在这段时间里
          * 发出了第二句。收尾那一句 `idle` 复刻 `defaultDriver` 的 `reportUnstarted`。
          */
-        host.runBudget.acquire();
+        host.runBudget.acquire(submit.budgetLease);
         host.sessions.setPhase(submit.sessionId, 'running', { runId: 'r-bad', lastSeq: 0 });
         host.emitStatus(submit.sessionId, 'running');
         await waitFor(
           '第二句进队列',
           () => (host.sessions.get(submit.sessionId)?.inputQueue.length ?? 0) > 0,
         );
-        host.runBudget.release();
+        host.runBudget.release(submit.budgetLease);
         host.emitStatus(submit.sessionId, 'idle', '装配没成');
         throw new Error('装配没成');
       }
@@ -321,5 +321,18 @@ describe('放行排队的会话', () => {
 
     expect(parked).toBe(true);
     expect(sessions.get('s1')?.inputQueue.map((one) => one.text)).toEqual(['后']);
+  });
+
+  it('旧轮收尾不能摘掉下一轮的派发位，落到运行相位后才释放', () => {
+    const sessions = createSessionTable();
+    sessions.create('s1', 'w1', 1);
+    sessions.enqueue('s1', queuedInput('下一轮'));
+    expect(sessions.beginDispatch('s1', '当前轮')).toBe(true);
+
+    sessions.releaseDispatch('s1', '另一轮');
+    expect(sessions.claimQueued('s1').kind).toBe('dispatching');
+
+    sessions.setPhase('s1', 'running', { runId: '当前轮', lastSeq: 0 });
+    expect(sessions.claimQueued('s1')).toMatchObject({ kind: 'input' });
   });
 });

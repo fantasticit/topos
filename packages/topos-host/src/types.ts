@@ -2,6 +2,7 @@ import type { AgentRequest, UnattendedPreapproval } from '@topos/core';
 
 // 类型引用，运行期擦除——`host.ts` 反过来引本文件不会形成真的循环。
 import type { ToposHost } from './host.js';
+import type { RunBudgetLease } from './budget.js';
 
 export const SESSION_PHASES = ['idle', 'running', 'queued', 'needs-input', 'error'] as const;
 export type SessionPhase = (typeof SESSION_PHASES)[number];
@@ -272,6 +273,8 @@ export interface RunSubmit {
   readonly inputId?: string | undefined;
   readonly thinkingSnapshot?: import('./thinking-snapshot.js').ThinkingSnapshot;
   readonly sessionId: string;
+  /** 宿主为这一轮独占的并发预算凭证；driver 只可凭此占用与归还自己的格子。 */
+  readonly budgetLease: RunBudgetLease;
   readonly text: string;
   /** 用户提交这一轮的时刻；排队等待不会改写它。 */
   readonly at: number;

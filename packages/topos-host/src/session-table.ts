@@ -118,6 +118,9 @@ export class SessionTable {
   setPhase(sessionId: string, phase: SessionPhase, run?: HostSession['run']): void {
     const record = this.require(sessionId);
     record.phase = phase;
+    if (phase === 'running' || phase === 'needs-input') {
+      delete record.dispatchingId;
+    }
     if (phase === 'idle' || phase === 'error') {
       delete record.activeInputId;
     }
@@ -335,6 +338,19 @@ export class SessionTable {
   }
 
   /**
+   * 直提的一句进入异步准备前占住会话派发位。与 {@link claimQueued} 同一条不变量：
+   * 一条会话同时只能有一句从排队判定走向 driver。
+   */
+  beginDispatch(sessionId: string, inputId: string): boolean {
+    const record = this.sessions.get(sessionId);
+    if (record === undefined || record.dispatchingId !== undefined) {
+      return false;
+    }
+    record.dispatchingId = inputId;
+    return true;
+  }
+
+  /**
    * 那一句又跑不成了（放行途中预算被别人占满）：**原样放回队首**。
    *
    * 队尾是错的：它本来排在最前面，塞到后面等于把用户的两句话调个个儿，而没有任何
@@ -344,10 +360,10 @@ export class SessionTable {
     this.sessions.get(sessionId)?.inputQueue.unshift(input);
   }
 
-  /** 那一句已经走到 driver（或者没走成）：把「派发中」摘掉。 */
-  releaseDispatch(sessionId: string): void {
+  /** 那一句已经走到 driver（或者没走成）：只摘掉属于它自己的「派发中」。 */
+  releaseDispatch(sessionId: string, inputId: string): void {
     const record = this.sessions.get(sessionId);
-    if (record !== undefined) {
+    if (record?.dispatchingId === inputId) {
       delete record.dispatchingId;
     }
   }
