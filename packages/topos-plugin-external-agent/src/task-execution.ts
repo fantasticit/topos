@@ -70,18 +70,22 @@ export async function executeInstruction(
         return { status: 'cancelled' };
       }
       await options.workspace.materialize(current.directory);
+      const prompt =
+        current.delivery === 'conversation' && options.conversationPrompt !== undefined
+          ? await options.conversationPrompt(current, instruction.text)
+          : instruction.text;
       // 在任何 CLI 输入写入之前记下完整文本。
       await options.journal.append(current, {
         kind: 'input',
         at: Date.now(),
         instructionId,
-        text: instruction.text,
+        text: prompt,
       });
       await options.audit(current, 'external-agent.start', 'succeeded');
       return options.adapters[current.profile.provider].run({
         profile: current.profile,
         cwd: current.directory.cwd,
-        prompt: instruction.text,
+        prompt,
         ...(current.providerSessionId === undefined
           ? {}
           : { sessionId: current.providerSessionId }),
@@ -103,10 +107,32 @@ export async function executeInstruction(
   if (!terminalRecorded) {
     await emit(terminal);
   }
-  options.notify(current, terminal);
   const text =
     output.join('') + (outputLength >= 1024 * 1024 ? '\n输出过长，完整内容见任务日志。' : '');
-  await finish(context, current, instruction, result, text);
+  await finishWithNotification(context, current, instruction, result, text);
+}
+
+async function finishWithNotification(
+  context: TaskExecutionContext,
+  task: ExternalTask,
+  instruction: TaskInstruction,
+  result: ProviderResult,
+  text: string,
+): Promise<void> {
+  const { options } = context;
+  let delivered = false;
+  try {
+    await finish(context, task, instruction, result, text, () => {
+      delivered = true;
+      options.notify(task, { kind: 'terminal', status: result.status });
+    });
+  } catch (error) {
+    if (!delivered) {
+      options.notify(task, { kind: 'error', message: errorText(error) });
+      options.notify(task, { kind: 'terminal', status: 'failed' });
+    }
+    throw error;
+  }
 }
 
 async function finish(
@@ -115,6 +141,7 @@ async function finish(
   instruction: TaskInstruction,
   result: ProviderResult,
   text: string,
+  delivered: () => void,
 ): Promise<void> {
   const { options, repository } = context;
   const blob = await options.journal.result(text);
@@ -129,6 +156,7 @@ async function finish(
     ...(task.delivery === 'conversation'
       ? {
           delivery: task.delivery,
+          inputText: instruction.text,
           agentName: task.profile.name,
           bodyText: `${text}${result.error === undefined ? '' : `\n\n执行未完成：${result.error}`}`,
           displayText: `**${task.profile.name.replace(/[\\`*_[\]]/gu, '\\$&')}**\n\n${text}${result.error === undefined ? '' : `\n\n执行未完成：${result.error}`}`,
@@ -148,6 +176,8 @@ async function finish(
     JSON.stringify(inbox),
   );
   await options.resultReady?.(task);
+  // 完成可见之前，其他执行者必须已经能读到这一轮的持久结果。
+  delivered();
   await settleInstruction(await options.work(task), instruction, result.status, blob.locator);
   const current = await repository.mutate(task.id, async (latest) => {
     const rest = { ...latest };

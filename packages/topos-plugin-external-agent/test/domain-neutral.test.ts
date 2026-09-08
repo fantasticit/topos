@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, it } from 'vitest';
 import { externalPromptDir } from '@/runtime.js';
+import { CONVERSATION_CONTEXT_INSTRUCTION } from '@/conversation-context.js';
 
 // 逐条沿用 plugin-team 的历史业务词表；本测试只扫描本包资产。
 const DOMAIN_WORDS = [
@@ -37,4 +38,7 @@ it('本包内置提示词存在且领域无关', async () => {
     );
   }
   expect(hits).toEqual([]);
+  expect(
+    DOMAIN_WORDS.filter((word) => CONVERSATION_CONTEXT_INSTRUCTION.toLowerCase().includes(word)),
+  ).toEqual([]);
 });

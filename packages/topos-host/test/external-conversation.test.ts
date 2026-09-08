@@ -239,7 +239,12 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
     await expect
       .poll(async () => (await manager.repository.list('parent'))[0]?.status)
       .toBe('completed');
-    expect(fixture.prompts).toEqual(['首次执行', '停止后继续']);
+    expect(fixture.prompts).toHaveLength(2);
+    expect(fixture.prompts[0]).toBe('首次执行');
+    const packet = JSON.parse(fixture.prompts[1]!.split('\n').slice(1).join('\n'));
+    expect(packet.instruction).toBe('停止后继续');
+    expect(packet.messages.at(-1).status).toBe('cancelled');
+    expect(fixture.prompts[1]).not.toContain('取消前追加');
     expect((await manager.repository.list('parent'))[0]?.queue).toEqual([]);
     await expect.poll(() => host.sessions.require('parent').phase).toBe('idle');
   } finally {
@@ -376,6 +381,18 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
       params: { sessionId: 'parent' },
     });
     const runtime = externalRuntimeFor(host);
+    await host.createWorkspace('other', '另一个工作空间');
+    const otherOwner = await runtime.openSession('workspace', 'other');
+    const otherWorkspace = await runtime.openSession('other', 'parent');
+    for (const isolated of [otherOwner, otherWorkspace]) {
+      await isolated.log.append([{ type: 'user.message', text: 'ISOLATED_HISTORY', at: 1 }]);
+    }
+    await (
+      await runtime.openSession('workspace', 'parent')
+    ).log.append([
+      { type: 'user.message', text: 'NATIVE_CONTEXT', at: 1 },
+      { type: 'assistant.message', text: 'NATIVE_REPLY', reasoning: 'PRIVATE_REASONING', at: 2 },
+    ]);
     for (const [index, agent] of ['codex', 'claude', 'codex'].entries()) {
       const response = await dispatchControl(host, {
         jsonrpc: '2.0',
@@ -411,7 +428,22 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
         workspaceId: 'workspace',
       }),
     ).toBeUndefined();
-    expect(fixture.prompts).toEqual(['指令 0', '指令 1', '指令 2']);
+    expect(fixture.prompts.every((prompt) => prompt.includes('NATIVE_CONTEXT'))).toBe(true);
+    expect(fixture.prompts.every((prompt) => prompt.includes('NATIVE_REPLY'))).toBe(true);
+    expect(fixture.prompts.join('')).not.toMatch(/ISOLATED_HISTORY|PRIVATE_REASONING/u);
+    expect(fixture.prompts[1]).toContain('CODEX_REPLY');
+    expect(fixture.prompts[2]).toContain('CLAUDE_REPLY');
+    expect(fixture.prompts[2]).toContain('指令 0');
+    expect(fixture.prompts[2]).toContain('指令 1');
+    const delivered = await Promise.all(
+      tasks.map((task) => runtime.manager.options.journal.read(task)),
+    );
+    expect(
+      delivered
+        .flat()
+        .filter((row) => row.event.kind === 'input')
+        .map((row) => row.event.text),
+    ).toEqual(expect.arrayContaining(fixture.prompts));
     await expect(
       host.submit(
         'parent',
@@ -440,7 +472,7 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
     expect(nativeFrame.runId).toBe('native-after-external');
     const owner = await runtime.openSession('workspace', 'parent');
     const records = await owner.log.records();
-    expect(records.filter((record) => record.value.type === 'user.message')).toHaveLength(3);
+    expect(records.filter((record) => record.value.type === 'user.message')).toHaveLength(4);
     expect(
       records.filter(
         (record) =>

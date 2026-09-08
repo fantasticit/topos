@@ -16,10 +16,11 @@ import { createTaskJournal } from './task-journal.js';
 import { bindExternalSession } from './session-binding.js';
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
 import { deliverExternalInbox } from './delivery.js';
+import { conversationPrompt } from './conversation-context.js';
 
 export interface ExternalServiceOptions extends Omit<
   ExternalManagerOptions,
-  'docs' | 'journal' | 'work' | 'repairWork'
+  'docs' | 'journal' | 'work' | 'repairWork' | 'conversationPrompt'
 > {
   readonly context: ProcessContext;
   readonly openSession: (workspaceId: string, sessionId: string) => Promise<SessionContext>;
@@ -36,6 +37,13 @@ export function createExternalService(options: ExternalServiceOptions) {
   const manager = createExternalManager({
     ...options,
     docs: options.context.docs,
+    async conversationPrompt(task, text) {
+      const owner = await options.openSession(task.workspaceId, task.ownerSessionId);
+      return conversationPrompt(
+        (await owner.log.records()).map((row) => row.value),
+        text,
+      );
+    },
     repairWork: (task) => bareWork(options, coordinators, task),
     resultReady: (task) => deliverConversationResult(options, manager, task),
     journal: createTaskJournal(events, options.context.blobs, async (task, event, original) => {

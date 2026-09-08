@@ -1,0 +1,23 @@
+[
+  {
+    "name": "host-context-wiring",
+    "code": 1,
+    "failedTests": 2,
+    "restored": true,
+    "sha256": "ede6775625840f7275a9285e64209580710866b29e3bd8ffa8971f8118048333"
+  },
+  {
+    "name": "queued-input-isolation",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "52ac806d265dc9b77e33f0e3166fadad2f24e7490f16267b04414dbb69aa07ce"
+  },
+  {
+    "name": "persist-before-terminal",
+    "code": 1,
+    "failedTests": 2,
+    "restored": true,
+    "sha256": "c929a2a658c4e793b8e55ca898d8925cdc817508cd44033957f6a68206737580"
+  }
+]

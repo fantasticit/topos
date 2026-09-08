@@ -81,6 +81,8 @@ export interface ExternalManagerOptions {
   readonly repairWork?: (task: ExternalTask) => Promise<WorkStore>;
   readonly notify: (task: ExternalTask, event?: ProviderEvent) => void;
   readonly resultReady?: (task: ExternalTask) => Promise<void>;
+  /** 每轮真正执行时读取当前对话，不能复用入队时的旧快照。 */
+  readonly conversationPrompt?: (task: ExternalTask, text: string) => Promise<string>;
   readonly audit: (
     task: ExternalTask,
     action: string,
