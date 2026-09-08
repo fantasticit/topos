@@ -1,8 +1,7 @@
 import { Button } from 'antd';
 import { useEffect } from 'react';
 
-import { SkillAvatar } from '@/features/skill-catalog/ui/SkillAvatar.js';
-import { revealInView } from '@/features/skill-catalog/index.js';
+import { SkillAvatar, revealInView } from '@/features/skill-catalog/index.js';
 import { type SlashPick, type SlashPickKind } from '@/features/skill-catalog/model/index.js';
 import { expertIdentityOf, toneOfName, type AgentIdentity } from '@/shared/lib/agent-identity.js';
 import { cx } from '@/shared/lib/cx.js';
