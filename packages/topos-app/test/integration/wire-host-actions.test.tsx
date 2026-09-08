@@ -41,6 +41,7 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
 function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost {
   const answers: Record<string, unknown> = {
     'workspace.list': [{ id: 'main', name: 'main' }],
+    'session.list-all': rows['session.list'] ?? [],
     ...rows,
   };
   const original = host.call.bind(host);
@@ -188,6 +189,35 @@ describe('几组能力接到了宿主上', () => {
 
     expect(host.calls.some((one) => one.method === 'session.create')).toBe(false);
     expect(document.querySelector('[data-main]')?.getAttribute('data-session-id')).toBe('');
+  });
+
+  it('工作区菜单把重命名与确认后的移除接到宿主', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const host = stub(createFakeHost(), {});
+    render(<App bridge={host} />);
+    await waitUntil(() => document.querySelector('[data-sidebar-workspace-menu="main"]') !== null);
+
+    await user.click(document.querySelector('[data-sidebar-workspace-menu="main"]')!);
+    await user.click(document.querySelector('[data-workspace-action="rename"]')!);
+    const input = document.querySelector('[data-workspace-rename-input]')!;
+    await user.clear(input);
+    await user.type(input, '产品研发');
+    await user.click(document.querySelector('[data-workspace-rename-confirm]')!);
+    await waitUntil(() => host.calls.some((one) => one.method === 'workspace.rename'));
+
+    await user.click(document.querySelector('[data-sidebar-workspace-menu="main"]')!);
+    await user.click(document.querySelector('[data-workspace-action="remove"]')!);
+    expect(host.calls.some((one) => one.method === 'workspace.remove')).toBe(false);
+    await user.click(document.querySelector('[data-workspace-remove-confirm]')!);
+    await waitUntil(() => host.calls.some((one) => one.method === 'workspace.remove'));
+
+    expect(host.calls.find((one) => one.method === 'workspace.rename')?.params).toEqual({
+      workspaceId: 'main',
+      name: '产品研发',
+    });
+    expect(host.calls.find((one) => one.method === 'workspace.remove')?.params).toEqual({
+      workspaceId: 'main',
+    });
   });
 
   it('点一份技能会问一句 skill.read', async () => {

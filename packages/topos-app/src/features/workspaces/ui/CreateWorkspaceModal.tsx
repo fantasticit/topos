@@ -4,35 +4,50 @@ import { useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
 import { pickFolderPath } from '../../../platform/desktop/pick-folder.js';
+import { messageOf } from '../../../shared/lib/report-error.js';
 import { workspaceIdFromName, workspaceIdFromPath } from '../model/workspace-id.js';
 import styles from './create-workspace.module.css';
 
 export function CreateWorkspaceModal(props: {
   open: boolean;
   onClose: () => void;
-  onConfirm: (workspaceId: string, root?: string) => void;
+  onConfirm: (workspaceId: string, root?: string) => Promise<void> | void;
 }) {
   const [name, setName] = useState('');
   const [picking, setPicking] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
   const workspaceId = workspaceIdFromName(name);
-  const submit = () => {
+  const busy = picking || submitting;
+  const submit = async () => {
     if (workspaceId === undefined) {
       return;
     }
-    props.onConfirm(workspaceId);
-    setName('');
-    props.onClose();
+    setSubmitting(true);
+    setError('');
+    try {
+      await props.onConfirm(workspaceId);
+      setName('');
+      props.onClose();
+    } catch (reason) {
+      setError(workspaceFailureMessage(reason));
+    } finally {
+      setSubmitting(false);
+    }
   };
   const pickExisting = async () => {
     setPicking(true);
+    setError('');
     try {
       const root = await pickFolderPath(window);
       const pickedId = root === undefined ? undefined : workspaceIdFromPath(root);
       if (root === undefined || pickedId === undefined) {
         return;
       }
-      props.onConfirm(pickedId, root);
+      await props.onConfirm(pickedId, root);
       props.onClose();
+    } catch (reason) {
+      setError(workspaceFailureMessage(reason));
     } finally {
       setPicking(false);
     }
@@ -42,14 +57,21 @@ export function CreateWorkspaceModal(props: {
       <div data-workspace-create-modal="true" className={styles.box}>
         <header className={styles.head}>
           <strong>新建工作区</strong>
-          <Button type="text" aria-label="关闭" icon={<X size={16} />} onClick={props.onClose} />
+          <Button
+            type="text"
+            aria-label="关闭"
+            disabled={busy}
+            icon={<X size={16} />}
+            onClick={props.onClose}
+          />
         </header>
         <p className={styles.hint}>将本地目录连接为工作区，AI 可在授权范围内读取文件并执行任务。</p>
         <Button
           htmlType="button"
           className={styles.folderChoice ?? ''}
           data-workspace-pick-folder="true"
-          disabled={picking}
+          disabled={busy}
+          loading={picking}
           onClick={() => void pickExisting()}
         >
           <span className={styles.choiceIcon}>
@@ -71,24 +93,35 @@ export function CreateWorkspaceModal(props: {
             value={name}
             placeholder="例如：产品研发"
             maxLength={64}
+            disabled={busy}
+            status={error === '' ? '' : 'error'}
+            aria-invalid={error === '' ? undefined : true}
+            aria-describedby={error === '' ? undefined : 'workspace-create-error'}
             onChange={(event) => {
               setName(event.target.value);
+              setError('');
             }}
-            onPressEnter={submit}
+            onPressEnter={() => void submit()}
           />
           <small>
             {workspaceId === undefined ? '输入名称后即可创建' : '将创建新的本地工作目录'}
           </small>
         </label>
+        {error === '' ? null : (
+          <p id="workspace-create-error" className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
         <div className={styles.actions}>
-          <Button data-workspace-create-cancel="true" onClick={props.onClose}>
+          <Button data-workspace-create-cancel="true" disabled={busy} onClick={props.onClose}>
             取消
           </Button>
           <Button
             type="primary"
             data-workspace-create-confirm="true"
-            disabled={workspaceId === undefined}
-            onClick={submit}
+            disabled={workspaceId === undefined || busy}
+            loading={submitting}
+            onClick={() => void submit()}
           >
             创建工作区
           </Button>
@@ -96,4 +129,8 @@ export function CreateWorkspaceModal(props: {
       </div>
     </AppModal>
   );
+}
+
+function workspaceFailureMessage(reason: unknown): string {
+  return `无法创建工作区：${messageOf(reason)}。请检查工作区名称和目录权限后重试。`;
 }

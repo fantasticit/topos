@@ -122,6 +122,13 @@
   font-size: var(--fs-xs);
 }
 
+.error {
+  margin: -4px 0 0;
+  color: hsl(var(--danger));
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;

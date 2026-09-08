@@ -107,20 +107,14 @@ describe('信息架构', () => {
   });
 
   it('一级导航包含独立的专家与技能入口', () => {
-    expect(PRIMARY_NAV).toEqual([
-      'workspaces',
-      'assistants',
-      'library',
-      'expert-skills',
-      'catalog',
-    ]);
+    expect(PRIMARY_NAV).toEqual(['assistants', 'library', 'expert-skills', 'catalog']);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistant')).toBe(false);
     render(<App />);
     expect(document.querySelector('[data-nav="tasks"]')).toBeNull();
     expect(document.querySelector('[data-nav="craft"]')).toBeNull();
-    expect(document.querySelector('[data-nav="workspaces"]')).not.toBeNull();
+    expect(document.querySelector('[data-nav="workspaces"]')).toBeNull();
     expect(document.querySelector('[data-nav="assistant"]')).toBeNull();
     expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
     expect(document.querySelector('[data-new-task]')).not.toBeNull();
@@ -991,7 +985,7 @@ describe('壳布局', () => {
     );
   });
 
-  it('工作区页列出本地工作环境，点行选用', async () => {
+  it('侧栏列出本地工作区，点标题即可选用', async () => {
     const user = userEvent.setup();
     render(
       <App
@@ -1002,15 +996,14 @@ describe('壳布局', () => {
         ]}
       />,
     );
-    await user.click(document.querySelector('[data-nav="workspaces"]')!);
-    expect(document.querySelector('[data-workspace-row="w1"]')?.getAttribute('data-current')).toBe(
-      'true',
-    );
-    await user.click(document.querySelector('[data-workspace-row="w2"]')!);
-    expect(document.querySelector('[data-workspace-row="w2"]')?.getAttribute('data-current')).toBe(
-      'true',
-    );
-    expect(document.querySelector('[data-view="workspaces"]')).not.toBeNull();
+    expect(
+      document.querySelector('[data-workspace-group="w1"]')?.getAttribute('data-current'),
+    ).toBe('true');
+    await user.click(document.querySelector('[data-select-workspace="w2"]')!);
+    expect(
+      document.querySelector('[data-workspace-group="w2"]')?.getAttribute('data-current'),
+    ).toBe('true');
+    expect(document.querySelector('[data-view="workspaces"]')).toBeNull();
   });
 
   it('任务超过 8 条出现查看更多', async () => {

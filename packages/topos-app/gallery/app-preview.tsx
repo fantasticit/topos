@@ -160,6 +160,9 @@ function previewBridge() {
     },
     // 引导页的第三步判的是「怎么称呼你」，答不上来它就还会拦在预览前面。
     'desktop.settings': { displayName: '赵旭', rememberedWorkspaceId: WORKSPACE },
+    'session.list': SESSIONS,
+    'session.list-all': SESSIONS,
+    'library.search-all': LIBRARY,
   };
   return {
     call: async (method: string) => answers[method],
@@ -177,9 +180,10 @@ const LIBRARY: readonly LibraryRow[] = [
     kind: 'document',
     status: 'available',
     bytes: 8421,
-    createdAt: 1,
+    createdAt: Date.UTC(2026, 8, 7, 9, 10),
     mediaType: 'text/markdown',
     sessionId: 's1',
+    workspaceId: WORKSPACE,
   },
   {
     id: 'a2',
@@ -187,48 +191,91 @@ const LIBRARY: readonly LibraryRow[] = [
     kind: 'data',
     status: 'available',
     bytes: 1180,
-    createdAt: 2,
+    createdAt: Date.UTC(2026, 8, 7, 9, 12),
     mediaType: 'text/csv',
     sessionId: 's1',
+    workspaceId: WORKSPACE,
+  },
+  {
+    id: 'a3',
+    name: '官网/index.html',
+    kind: 'code',
+    status: 'available',
+    bytes: 14_302,
+    createdAt: Date.UTC(2026, 8, 7, 9, 15),
+    mediaType: 'text/html',
+    sessionId: 's3',
+    workspaceId: WORKSPACE,
+  },
+  {
+    id: 'a4',
+    name: '竞品截图.png',
+    kind: 'image',
+    status: 'available',
+    bytes: 284_901,
+    createdAt: Date.UTC(2026, 8, 6, 16, 30),
+    mediaType: 'image/png',
+    sessionId: 's5',
+    workspaceId: 'ws-notes',
+  },
+  {
+    id: 'a5',
+    name: '季度规划.pptx',
+    kind: 'document',
+    status: 'available',
+    bytes: 63_700,
+    createdAt: Date.UTC(2026, 8, 6, 16, 35),
+    mediaType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    sessionId: 's5',
+    workspaceId: 'ws-notes',
+  },
+];
+
+const SESSIONS: AppState['sessions'] = [
+  {
+    sessionId: 's1',
+    workspaceId: WORKSPACE,
+    phase: 'running',
+    pendingRequests: [],
+    title: '把卡片过一遍',
+  },
+  {
+    sessionId: 's2',
+    workspaceId: WORKSPACE,
+    phase: 'needs-input',
+    pendingRequests: [],
+    title: '要不要删 workflow 分支',
+  },
+  {
+    sessionId: 's3',
+    workspaceId: WORKSPACE,
+    phase: 'error',
+    pendingRequests: [],
+    title: 'Windows 上命令工具起不来',
+  },
+  {
+    sessionId: 's4',
+    workspaceId: WORKSPACE,
+    phase: 'idle',
+    pendingRequests: [],
+    title: '内置资产扩一轮',
+  },
+  {
+    sessionId: 's5',
+    workspaceId: 'ws-notes',
+    phase: 'idle',
+    pendingRequests: [],
+    title: '整理竞品资料与季度规划',
   },
 ];
 
 function stateOf(): AppState {
   return {
     ...initialState(),
-    route: 'transcript',
+    route: new URLSearchParams(location.search).has('library') ? 'library' : 'transcript',
     workspaceId: WORKSPACE,
     currentSessionId: 's1',
-    sessions: [
-      {
-        sessionId: 's1',
-        workspaceId: WORKSPACE,
-        phase: 'running',
-        pendingRequests: [],
-        preview: '把卡片过一遍',
-      },
-      {
-        sessionId: 's2',
-        workspaceId: WORKSPACE,
-        phase: 'needs-input',
-        pendingRequests: [],
-        preview: '要不要删 workflow 分支',
-      },
-      {
-        sessionId: 's3',
-        workspaceId: WORKSPACE,
-        phase: 'error',
-        pendingRequests: [],
-        preview: 'Windows 上命令工具起不来',
-      },
-      {
-        sessionId: 's4',
-        workspaceId: WORKSPACE,
-        phase: 'idle',
-        pendingRequests: [],
-        preview: '内置资产扩一轮',
-      },
-    ],
+    sessions: SESSIONS,
   };
 }
 

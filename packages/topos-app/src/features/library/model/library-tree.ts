@@ -11,6 +11,9 @@
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 
 export interface LibraryTreeNode extends LibraryRow {
+  readonly treeKey?: string;
+  readonly nodeType?: 'workspace' | 'task' | 'directory' | 'file';
+  readonly groupId?: string;
   /** 有它就是目录。**文件节点不带这个键**（不是空数组）——表格靠它决定摆不摆展开箭头。 */
   readonly children?: readonly LibraryTreeNode[];
 }
@@ -115,4 +118,8 @@ function dirNodeOf(dir: Building): LibraryTreeNode {
 /** 这一行是不是目录。**判据是有没有子节点**，不是名字长什么样。 */
 export function isDirectoryNode(node: LibraryTreeNode): boolean {
   return node.children !== undefined;
+}
+
+export function isLibraryGroupNode(node: LibraryTreeNode): boolean {
+  return node.nodeType === 'workspace' || node.nodeType === 'task';
 }

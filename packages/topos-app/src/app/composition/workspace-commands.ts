@@ -11,6 +11,8 @@ import {
   createWorkspace,
   loadWorkspaceScope,
   rememberName,
+  removeWorkspace,
+  renameWorkspace,
 } from '@/app/composition/host-commands.js';
 import { type LiveAction } from '@/app/composition/live-state.js';
 import { interruptTurn } from '@/features/conversation/data/index.js';
@@ -47,17 +49,18 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
       })
       .catch(reportTo(dispatchLive));
   };
-  const handleCreateWorkspace: (workspaceId: string, root?: string) => void = (
+  const handleCreateWorkspace: (workspaceId: string, root?: string) => Promise<void> = async (
     workspaceId,
     root,
   ) => {
     if (bridge === undefined) {
       // 「工作区」是这件东西唯一的名字（`rules/user-facing-copy.md` 裁决二）。
-      dispatchLive({ type: 'error', message: offlineMessageOf('无法新建工作区') });
-      return;
+      const message = offlineMessageOf('无法新建工作区');
+      dispatchLive({ type: 'error', message });
+      throw new Error(message);
     }
+    await createWorkspace(bridge, workspaceId, dispatchLive, root);
     dispatch({ type: 'workspace', workspaceId });
-    void createWorkspace(bridge, workspaceId, dispatchLive, root).catch(reportTo(dispatchLive));
   };
   const handleSelectWorkspace: (workspaceId: string) => void = (workspaceId) => {
     dispatch({ type: 'workspace', workspaceId });
@@ -97,17 +100,56 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
     id: string,
   ) => Promise<{ mediaType: string; bytes: string } | undefined> = (id) =>
     retrieveArtifact(bridge, id, onRetrieve);
+  const workspaceManagement = createWorkspaceManagement(input);
   return {
     handleSelectModel,
     handleCreateWorkspace,
     handleSelectWorkspace,
     handleNew,
+    workspaceManagement,
     handleSend,
     handleStop,
     handleAnswer,
     handleModelAction,
     handleSaveName,
     handleRetrieve,
+  };
+}
+
+function createWorkspaceManagement(input: WorkspaceCommandInput) {
+  const { bridge, state, workspaces, dispatch, dispatchLive } = input;
+  if (bridge === undefined) {
+    return {};
+  }
+  return {
+    onNewInWorkspace: (workspaceId: string) => {
+      dispatch({ type: 'workspace', workspaceId });
+      void createLiveSession(bridge, workspaceId, workspaces, dispatch, dispatchLive);
+    },
+    onRenameWorkspace: async (workspaceId: string, name: string) => {
+      try {
+        await renameWorkspace(bridge, workspaceId, name, dispatchLive);
+      } catch (error) {
+        reportTo(dispatchLive)(error);
+        throw error;
+      }
+    },
+    onRemoveWorkspace: async (workspaceId: string) => {
+      try {
+        const remaining = await removeWorkspace(bridge, workspaceId, dispatchLive);
+        if (workspaceId !== state.workspaceId) {
+          return;
+        }
+        const next = remaining[0];
+        dispatch({ type: 'workspace', workspaceId: next?.id ?? '' });
+        if (next !== undefined) {
+          await loadWorkspaceScope(bridge, next.id, dispatchLive);
+        }
+      } catch (error) {
+        reportTo(dispatchLive)(error);
+        throw error;
+      }
+    },
   };
 }
 

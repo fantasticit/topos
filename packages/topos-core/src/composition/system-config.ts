@@ -52,6 +52,8 @@ export interface WorkspaceEntry {
   readonly id: string;
   /** 给人看的名字。可以和目录名不同——用户改个显示名不该动到磁盘。 */
   readonly name: string;
+  /** 从工作区列表隐藏；目录、会话和产物仍原样保留。 */
+  readonly hidden?: true | undefined;
   /**
    * 这个工作空间的**沙箱根**，即 agent 可写的那片目录。
    *
@@ -564,4 +566,9 @@ export function workspaceEntryOf(
   workspaceId: string,
 ): WorkspaceEntry | undefined {
   return config.workspaces.find((one) => one.id === workspaceId);
+}
+
+/** 工作区列表只消费可见登记；隐藏是展示状态，不是删除。 */
+export function visibleWorkspaceEntries(config: SystemConfig): readonly WorkspaceEntry[] {
+  return config.workspaces.filter((one) => one.hidden !== true);
 }
