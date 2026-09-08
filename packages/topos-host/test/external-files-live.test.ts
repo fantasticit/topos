@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm, mkdir, symlink, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
+import type { ServerFrame } from '@topos/core/protocol';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ExternalTask } from '@topos/plugin-external-agent';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
@@ -33,9 +34,9 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     const library = artifactLibraryFor(workspace);
     await expect
       .poll(() =>
-        host.sessions
-          .framesAfter('parent', 0)
-          .some((frame) => frame.kind === 'event' && frame.event.type === 'artifact.published'),
+        (host.sessions.framesAfter('parent', 0) as readonly ServerFrame[]).some(
+          (frame) => frame.kind === 'event' && frame.event.type === 'artifact.published',
+        ),
       )
       .toBe(true);
     expect(
