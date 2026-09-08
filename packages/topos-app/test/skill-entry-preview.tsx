@@ -17,6 +17,12 @@ for (const element of [document.documentElement, document.body, document.getElem
 }
 const items = [
   {
+    name: 'apple-notes',
+    displayName: 'Apple 备忘录',
+    description: '管理 Apple 备忘录',
+    avatar: { workspaceId: 'preview', name: 'apple-notes', path: 'icon.png', revision: 'v1' },
+  },
+  {
     name: 'multi-search-engine',
     displayName: '多引擎搜索',
     description: '集成多个搜索引擎，无需 API',
@@ -30,16 +36,35 @@ const items = [
 ];
 const assets = assetsOf(items, [], 'preview');
 const source = {
-  read: async () => ({
-    mediaType: 'image/svg+xml',
-    bytes: btoa(
-      await (
-        await fetch(
-          new URL('../../topos-skills/assets/skills/minimax-docx/_icon.svg', import.meta.url),
-        )
-      ).text(),
-    ),
-  }),
+  read: async (ref: { name: string }) =>
+    ref.name === 'apple-notes'
+      ? {
+          mediaType: 'image/png',
+          bytes: btoa(
+            String.fromCharCode(
+              ...new Uint8Array(
+                await (
+                  await fetch(
+                    new URL(
+                      '../../topos-skills/assets/skills/apple-notes/_icon.png',
+                      import.meta.url,
+                    ),
+                  )
+                ).arrayBuffer(),
+              ),
+            ),
+          ),
+        }
+      : {
+          mediaType: 'image/svg+xml',
+          bytes: btoa(
+            await (
+              await fetch(
+                new URL('../../topos-skills/assets/skills/minimax-docx/_icon.svg', import.meta.url),
+              )
+            ).text(),
+          ),
+        },
 };
 const noop = () => undefined;
 createRoot(document.getElementById('root')!).render(

@@ -27,15 +27,15 @@ afterAll(async () => {
 it('技能卡片悬停不改变内容位置，两个引用入口读取相同头像', async () => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
   try {
-    await page.goto(`${baseUrl  }test/skill-entry-preview.html`);
+    await page.goto(`${baseUrl}test/skill-entry-preview.html`);
     const button = page.locator('[data-skill-detail]').first();
     const content = button.locator('[data-skill-avatar]');
     const before = await content.boundingBox();
     await button.hover();
     expect(await content.boundingBox()).toEqual(before);
-    const images = page.locator('[data-skill-avatar="image"] img');
+    const images = page.locator('[data-asset-id="minimax-docx"] [data-skill-avatar="image"] img');
     await page.waitForFunction(
-      () => document.querySelectorAll('[data-skill-avatar="image"] img').length === 3,
+      () => document.querySelectorAll('[data-skill-avatar="image"] img').length === 6,
     );
     expect(
       new Set(
