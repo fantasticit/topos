@@ -215,4 +215,59 @@ describe('格式答不出来时，不静默', () => {
 
     expect(result.output).not.toContain('扩展名');
   });
+
+  /**
+   * **版本号的尾巴会骗过"有没有点"这个判据。**
+   *
+   * `方案 v2.1` 的点后面是 `1`。补名那一侧存疑不动是对的（改名不可逆），但如果出声
+   * 那一侧也用同一个判据，这次交付就**既不补、也不出声**——事故换了个名字形态原样
+   * 复活：盘上一个叫 `方案 v2.1` 的 PNG，用户双击打不开，而回执里一个字都没提。
+   *
+   * 类型那一层照旧兜着，因此界面仍预览得了：两层各兜一半，这条用例把两半都钉住。
+   */
+  it('名字末尾是版本号而不是扩展名：不改名，但照样出声', async () => {
+    harness = makeHarness('ext-version-tail');
+    seedBytes(harness.base, 'scratch/chart.png', PNG_BYTES);
+
+    const result = await harness.publish.execute(
+      { name: '方案 v2.1', path: 'scratch/chart.png' },
+      harness.ctx,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(harness.base.exists(`${DEFAULT_OUTPUT_DIRNAME}/方案 v2.1`)).toBe(true);
+    expect(result.output).toContain('扩展名');
+    const [entry] = await harness.library.search();
+    expect(entry?.artifact.name).toBe('方案 v2.1');
+    expect(entry?.artifact.mediaType).toBe('image/png');
+  });
+});
+
+describe('补全之后的落点照样要过边界闸', () => {
+  /**
+   * **补名把落点换成了另一条路径，那条路径没验过。**
+   *
+   * `out/插画` 可写，不代表 `out/插画.png` 可写——后者可以是一条指向工作区之外的软链。
+   * 少了补名之后那一次 `guardWritePath`，这次交付就会把字节写到工作区外面去，
+   * 而模型给的名字里根本没有 `.png`：没有任何一处会说这件事发生过。
+   */
+  it('补出来的名字是一条越界软链：整次拒绝，工作区外那份一个字节不动', async () => {
+    harness = makeHarness('ext-escapes');
+    const outside = path.join(harness.base.base, 'outside.png');
+    fs.writeFileSync(outside, '工作区之外的东西');
+    seedBytes(harness.base, 'scratch/chart.png', PNG_BYTES);
+    fs.mkdirSync(path.join(harness.base.root, DEFAULT_OUTPUT_DIRNAME), { recursive: true });
+    fs.symlinkSync(outside, path.join(harness.base.root, DEFAULT_OUTPUT_DIRNAME, '插画.png'));
+
+    const result = await harness.publish.execute(
+      { name: '插画', path: 'scratch/chart.png' },
+      harness.ctx,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(fs.readFileSync(outside, 'utf8')).toBe('工作区之外的东西');
+    expect(await harness.library.search()).toEqual([]);
+    // 拒绝话术必须说出那个名字是工具补的——调用方给的是 `插画`，它改不动这个 `.png`。
+    expect(result.output).toContain('插画.png');
+  });
 });

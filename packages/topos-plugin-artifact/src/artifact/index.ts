@@ -48,7 +48,7 @@ export type { SniffedFormat } from './sniff.js';
 export { sniffFormat } from './sniff.js';
 
 export type { CompletedArtifactName } from './naming.js';
-export { completeArtifactName, inferMediaType } from './naming.js';
+export { completeArtifactName, hasPlausibleExtension, inferMediaType } from './naming.js';
 
 export type { ArtifactBlobReader, ArtifactBlobWriter, ArtifactFs } from './ports.js';
 

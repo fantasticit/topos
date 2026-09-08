@@ -36,10 +36,17 @@
  * 后者反过来。少任何一道，「名字」就成了一条可以逃出去的路径。
  */
 import { ArtifactError, assertArtifactName } from '../artifact/types.js';
-import { extensionOf } from '../artifact/media.js';
-import { completeArtifactName } from '../artifact/naming.js';
 
-import { guardConfinedReadPath, guardWritePath, messageOf } from '@topos/core/tool-guard';
+import {
+  completeTarget,
+  namingOf,
+  targetAt,
+  type ArtifactNaming,
+  type ArtifactTarget,
+  type TargetOutcome,
+} from './artifact-naming.js';
+
+import { guardConfinedReadPath, messageOf } from '@topos/core/tool-guard';
 import type { ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
 import { fieldOf, stringField, toolFailure } from '@topos/core/extension';
 
@@ -72,35 +79,6 @@ export function landingSchemaProperties(what: string): ToolInputSchema['properti
   };
 }
 
-/**
- * 名字解析出来的落点。
- *
- * **与「写字节」分成两步**，因为有一条路只要落点不要写：`artifact_publish` 收尾时
- * （只给名字、不给内容）要读回盘上那份完整的内容进库。合成一步的话，那条路就只能靠
- * 再写一遍已经在盘上的东西来拿到路径——一次没有任何理由的覆盖，而且它会把并发写进来
- * 的内容盖掉。
- */
-export interface ArtifactTarget {
-  /** 绝对路径。 */
-  readonly path: string;
-  /** 相对工作区根的落点，形如 `out/report.md`。**回话里给的是它**，不是绝对路径。 */
-  readonly at: string;
-  /** 规范化后的名称（`\` 已换成 `/`）。产物记录里存的就是它。 */
-  readonly name: string;
-}
-
-/**
- * 落盘时对名字做过什么。**回执要据它说话**——这一格是那次交付事故的第二道防线。
- *
- * `added` 有值即「名字原本没有扩展名，工具按已知事实补了一段」；`missing` 为真即
- * 「补不出来，这份东西落在了一个没有扩展名的名字上」。后者不是错误，但**必须说出口**：
- * 静默成功是事故的放大器，调用方在当场拿不到任何信号，错误只能等用户点开时才暴露。
- */
-export interface ArtifactNaming {
-  readonly added?: string;
-  readonly missing: boolean;
-}
-
 export interface LandedFile extends ArtifactTarget {
   /** 名字这一格发生了什么，见 {@link ArtifactNaming}。 */
   readonly naming: ArtifactNaming;
@@ -117,12 +95,10 @@ export interface LandedFile extends ArtifactTarget {
   readonly appended: boolean;
 }
 
+export type { ArtifactNaming, ArtifactTarget, TargetOutcome };
+
 export type LandingOutcome =
   | { readonly kind: 'landed'; readonly file: LandedFile }
-  | { readonly kind: 'rejected'; readonly result: ToolResult };
-
-export type TargetOutcome =
-  | { readonly kind: 'target'; readonly target: ArtifactTarget }
   | { readonly kind: 'rejected'; readonly result: ToolResult };
 
 /**
@@ -152,59 +128,6 @@ export function resolveArtifactTarget(
     };
   }
   return targetAt(context, dir, name);
-}
-
-/**
- * 名字（**已经过词法校验**）→ 落点。单独一层，是因为补全扩展名之后要再解析一次：
- * 名字变了，路径就变了，而**那道文件系统闸不许因此少过一遍**。
- */
-function targetAt(context: ToolContext, dir: string, name: string): TargetOutcome {
-  const at = `${dir}/${name}`;
-  const guarded = guardWritePath(context, at);
-  if (guarded.kind === 'rejected') {
-    return { kind: 'rejected', result: guarded.result };
-  }
-  return { kind: 'target', target: { path: guarded.path, at, name } };
-}
-
-function namingOf(name: string, added?: string): ArtifactNaming {
-  return {
-    ...(added === undefined ? {} : { added }),
-    missing: extensionOf(name) === '',
-  };
-}
-
-type CompletedOutcome =
-  | { readonly kind: 'target'; readonly target: ArtifactTarget; readonly naming: ArtifactNaming }
-  | { readonly kind: 'rejected'; readonly result: ToolResult };
-
-/**
- * **名字没带扩展名、而格式是已知事实时，把它补上**，随后重新解析落点。
- *
- * 整段理由在 `artifact/naming.ts` 的文件头（那次交付事故的复盘）。这里只说落点这一半：
- * 补名之后**盘上那份也必须叫新名字**——落盘一份、资料库记另一份的话，模型拿回执里的
- * 路径去读会读到不存在的文件，而那正是这条链上最难查的一类错。
- */
-function completeTarget(
-  context: ToolContext,
-  dir: string,
-  target: ArtifactTarget,
-  content: Uint8Array,
-  sourceName?: string,
-): CompletedOutcome {
-  const completed = completeArtifactName(target.name, content, sourceName);
-  if (completed.added === undefined) {
-    return { kind: 'target', target, naming: namingOf(target.name) };
-  }
-  const guarded = targetAt(context, dir, completed.name);
-  if (guarded.kind === 'rejected') {
-    return guarded;
-  }
-  return {
-    kind: 'target',
-    target: guarded.target,
-    naming: namingOf(completed.name, completed.added),
-  };
 }
 
 /**

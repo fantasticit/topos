@@ -40,8 +40,9 @@
 
 ## What Changes
 
-- 新增 `artifact/sniff.ts`：按魔数认格式，只收 PNG / JPEG / GIF / WebP / PDF / ZIP / gzip。**文本一律不认**（Markdown、CSV、SVG 都没有魔数，靠开头几个字符判就是猜）。
-- 新增 `artifact/naming.ts`：`inferMediaType`（名字优先、内容兜底）与 `completeArtifactName`（来源后缀优先、魔数兜底、都没有就不补）。
+- 新增 `artifact/sniff.ts`：按魔数认格式，只收 PNG / JPEG / GIF / WebP / PDF / ZIP / gzip 七种（九条签名：GIF 与 PDF 各两代文件头）。**没有为任何文本格式建签名**——Markdown、CSV、SVG 都没有魔数，靠开头几个字符判就是猜。
+- 新增 `artifact/naming.ts`：`inferMediaType`（名字优先、内容兜底）、`completeArtifactName`（来源后缀优先、魔数兜底、都没有就不补）与 `hasPlausibleExtension`（出声那一侧的判据，比补名那一侧宽，理由见 `design.md` D7）。
+- 新增 `tools/artifact-naming.ts`：把补名接到落点上的那一半——补完重新过闸、拒绝话术、`naming` 的整理。
 - `snapshotArtifact` 的 `mediaType` 改由 `inferMediaType` 得出；显式传入的 `mediaType` 仍然一个字不改。
 - `landArtifactFile` / `landSourceFile` 在写盘之前补全扩展名，并**重新过一遍路径闸**；分段写的中间态与收尾读回**不补**（理由见 `design.md` D3 / D4）。
 - `artifact_publish` 回执：补了就说补成了什么；补不出来就说清「没有扩展名 → 预览不了 → 带扩展名重发」。名字本来就带扩展名时**一个字都不多说**。

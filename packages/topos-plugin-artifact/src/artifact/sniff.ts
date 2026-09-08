@@ -44,6 +44,8 @@ function ascii(text: string): readonly number[] {
 /**
  * 魔数表。**只列敢下断言的那几种**——漏认的代价是退回今天的行为（按名字定格式），
  * 误认的代价是给一份文件安上一个错的身份，两者不对称。
+ *
+ * 表里是**九条签名、七种格式**（GIF 与 PDF 各占两条：两代文件头）。
  */
 const SIGNATURES: readonly Signature[] = [
   {
@@ -71,8 +73,20 @@ const SIGNATURES: readonly Signature[] = [
     ],
     format: { mediaType: 'image/webp', extension: 'webp' },
   },
+  /*
+   * **PDF 要连版本号一起对上**（`%PDF-1.` / `%PDF-2.`），不是光看 `%PDF-`。
+   *
+   * 理由是这条签名**纯 ASCII**：`contents` 那一格收的是 UTF-8 文本，真正的二进制 PDF
+   * 永远不可能从那条路进来，能命中的只有"一段正文碰巧以这几个字符开头"。多要两个字节
+   * 就把那个巧合的窗口收窄到几乎不存在，而对真 PDF 一件都不漏——PDF 的头就是
+   * `%PDF-<major>.<minor>`，现存只有 1.x 与 2.0 两代。
+   */
   {
-    parts: [{ at: 0, bytes: ascii('%PDF-') }],
+    parts: [{ at: 0, bytes: ascii('%PDF-1.') }],
+    format: { mediaType: 'application/pdf', extension: 'pdf' },
+  },
+  {
+    parts: [{ at: 0, bytes: ascii('%PDF-2.') }],
     format: { mediaType: 'application/pdf', extension: 'pdf' },
   },
   {

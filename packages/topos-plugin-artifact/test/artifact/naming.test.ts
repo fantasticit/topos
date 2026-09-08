@@ -17,7 +17,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { completeArtifactName, inferMediaType } from '@/artifact';
+import { completeArtifactName, hasPlausibleExtension, inferMediaType } from '@/artifact';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
 const TEXT = new TextEncoder().encode('这是一段正文，没有任何魔数。');
@@ -102,8 +102,48 @@ describe('补全扩展名', () => {
     });
   });
 
-  /** 隐藏文件（`.gitignore`）整个就是"名字"，不是"空名字 + 扩展名"，别在后面再接一段。 */
-  it('以点开头的名字：当成没有扩展名的整名，不因此被改写', () => {
+  /**
+   * 隐藏文件（`.gitignore`）整个就是"名字"，不是"空名字 + 扩展名"——`extensionOf` 的
+   * `dot <= 0` 守的就是这一格。因此内容认得出时它照样会被补成 `.gitignore.png`
+   * （如实记着这个行为，别写一句"不会被改写"的假话）；把那道判断改成 `dot < 0`，
+   * 这个名字就会被读成"扩展名是 gitignore"，于是一个字都不补——这条用例杀的是那个变异。
+   */
+  it('以点开头的名字：整名当成没有扩展名，内容认得出就往后接', () => {
+    expect(completeArtifactName('.gitignore', PNG)).toEqual({
+      name: '.gitignore.png',
+      added: 'png',
+    });
     expect(completeArtifactName('.gitignore', TEXT)).toEqual({ name: '.gitignore' });
+  });
+
+  /**
+   * **版本号不是扩展名，但这一层不敢据此改名。**
+   *
+   * `方案 v2.1` 的点后面是 `1`：说它是扩展名不对，说它一定不是也没有依据。改名不可逆，
+   * 因此存疑不动——名字原样落盘。出声那一侧判据不同（`hasPlausibleExtension`），
+   * 由它把风险说给调用方，两边合起来才是完整的一格。
+   */
+  it('名字里带版本号那种点：不补名（改名不可逆，存疑不动）', () => {
+    expect(completeArtifactName('方案 v2.1', PNG)).toEqual({ name: '方案 v2.1' });
+    expect(completeArtifactName('报告 2024.10', PNG)).toEqual({ name: '报告 2024.10' });
+  });
+});
+
+describe('这个名字看得出格式吗', () => {
+  it('像扩展名的才算', () => {
+    expect(hasPlausibleExtension('报告.md')).toBe(true);
+    expect(hasPlausibleExtension('report/2024/q1.csv')).toBe(true);
+  });
+
+  /**
+   * 这几种此前都被 `extensionOf(name) !== ''` 读成"已经声明过格式了"，于是回执一个字
+   * 都不说——事故换了个名字形态又回来了：`方案 v2.1` 加一张 PNG，落盘之后照样打不开。
+   */
+  it('版本号的尾巴、长得不像扩展名的尾巴，都算没有', () => {
+    expect(hasPlausibleExtension('方案 v2.1')).toBe(false);
+    expect(hasPlausibleExtension('报告 2024.10')).toBe(false);
+    expect(hasPlausibleExtension('x.thisisnotanextension')).toBe(false);
+    expect(hasPlausibleExtension('随手记')).toBe(false);
+    expect(hasPlausibleExtension('.gitignore')).toBe(false);
   });
 });

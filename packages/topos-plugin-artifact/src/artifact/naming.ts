@@ -54,27 +54,64 @@ export interface CompletedArtifactName {
 }
 
 /**
- * 来源后缀的采信范围。
+ * 「点后面那一段像不像扩展名」。
  *
- * 来源路径是**不可信输入**：`报告 v1.2 终稿`、`x.thisisnotanextension`、`archive.tar.gz.bak`
- * 这些都能让 `extensionOf` 返回一段不是扩展名的东西，接到名字后面只会造出一个更难看懂的
- * 名字。只收「短、纯字母数字」这一类——漏采信退回按魔数补或不补，误采信没有下限。
+ * 名字与来源路径都是**不可信输入**：`方案 v2.1`、`报告 2024.10`、`x.thisisnotanextension`、
+ * `archive.tar.gz.bak` 都能让 `extensionOf` 返回一段根本不是扩展名的东西。只收
+ * 「短、纯字母数字」这一类——漏判退回按魔数补或不补，误判没有下限。
  */
 const PLAUSIBLE_EXTENSION = /^[a-z0-9]{1,8}$/;
+
+/**
+ * **纯数字的尾巴不是扩展名**，是版本号：`方案 v2.1`、`报告 2024.10`、`备份.2024`。
+ * 真实的扩展名没有纯数字的（`7z`、`mp3`、`h264` 都带字母），因此多要一个字母
+ * 是一条不误伤的收紧。
+ */
+const HAS_LETTER = /[a-z]/;
+
+function looksLikeExtension(extension: string): boolean {
+  return PLAUSIBLE_EXTENSION.test(extension) && HAS_LETTER.test(extension);
+}
+
+/**
+ * 这个名字看起来**已经声明过格式**了吗。
+ *
+ * `方案 v2.1` 里的 `1` 不是声明，是版本号的尾巴。这件事有两个消费者，而它们
+ * **刻意用了不同的判据**，理由在 {@link completeArtifactName} 上：改名字是不可逆的，
+ * 出声是零成本的。
+ */
+export function hasPlausibleExtension(name: string): boolean {
+  return looksLikeExtension(extensionOf(name));
+}
 
 function extensionFromSource(sourceName: string | undefined): string | undefined {
   if (sourceName === undefined) {
     return undefined;
   }
   const extension = extensionOf(sourceName);
-  return PLAUSIBLE_EXTENSION.test(extension) ? extension : undefined;
+  return looksLikeExtension(extension) ? extension : undefined;
 }
 
 /**
  * 名字没带扩展名时，按已知事实补一段。
  *
  * **名字自己带了扩展名就一个字不动**——那是调用方的声明，见文件头。
- * 都答不出来时同样不动，`added` 缺席，由调用方在回执里把「这份东西没有扩展名」说出口。
+ *
+ * ## 这里判「有没有点」，而回执那一侧判「像不像扩展名」
+ *
+ * 两个判据不一样，是刻意的，理由是**代价不对称**：
+ *
+ *  - 改名字**不可逆**：用户拿到的文件名变了。`方案 v2.1` 后面那个 `1` 到底是版本号
+ *    还是扩展名，这一层判不了；判错就把 `方案 v2.1` 改成 `方案 v2.1.png`，而调用方
+ *    从没说过要那个名字。**存疑不动**。
+ *  - 出声**零成本**：回执多一句「它可能没有扩展名」，最坏是一句多余的话。
+ *
+ * 所以 `方案 v2.1` + 一张 PNG 的结局是：名字原样落盘，但回执把这件事说出来
+ * （`hasPlausibleExtension` 判它为"没有扩展名"），由调用方自己决定要不要重发。
+ * 媒体类型那一层同时兜着（`inferMediaType` 按内容认出 `image/png`），因此界面照样
+ * 预览得了——这正是两层防线不合并的价值。
+ *
+ * 都答不出来时同样不动，`added` 缺席。
  */
 export function completeArtifactName(
   name: string,
