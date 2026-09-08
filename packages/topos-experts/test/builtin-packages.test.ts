@@ -109,11 +109,20 @@ const FOREIGN_MARKS: readonly { readonly why: string; readonly pattern: RegExp }
 ];
 
 describe('随仓预制的专家包', () => {
-  it('三十一个包全部读得出来，一个都没被拒', async () => {
+  it('三十个包全部读得出来，一个都没被拒', async () => {
     const found = await builtinExpertPackages(DEFAULTS);
 
     expect(found.rejected).toEqual([]);
-    expect(found.packages).toHaveLength(31);
+    expect(found.packages).toHaveLength(30);
+  });
+
+  it('移除的数据分析专家及其自带技能不再进入预制目录', async () => {
+    const found = await builtinExpertPackages(DEFAULTS);
+
+    expect(readdirSync(BUILTIN_EXPERT_PACKAGES_DIR)).not.toContain('data-analysis');
+    expect(found.packages.some((one) => one.manifest.id === 'data-analysis')).toBe(false);
+    expect(expertDefinitionsOf(found.packages).has('data-analysis-expert')).toBe(false);
+    expect(found.expertSources.some((one) => one.pluginId === 'data-analysis')).toBe(false);
   });
 
   it('目录名就是包 id：自带技能的命名空间与撞名时的归属都认它', async () => {
@@ -136,7 +145,7 @@ describe('随仓预制的专家包', () => {
       }
     }
 
-    expect(names.size).toBe(84);
+    expect(names.size).toBe(83);
     for (const name of names) {
       expect(definitions.get(name)?.body.length ?? 0).toBeGreaterThan(0);
     }
