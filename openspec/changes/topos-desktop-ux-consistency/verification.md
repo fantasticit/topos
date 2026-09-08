@@ -33,3 +33,5 @@
 ![输入区提问](assets/implemented-s2-question-light.png)
 ![窄窗口审批](assets/implemented-s2-approval-dark.png)
 ![窄窗口多选](assets/implemented-s2-multiple-light.png)
+
+S2 首次全量推送：宿主 1461 条通过；应用两条旧集成断言要求转录表单与跳转按钮，按新位置更新为输入区唯一表单，答案记录和提交行为断言保留。
