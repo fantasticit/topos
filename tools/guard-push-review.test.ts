@@ -315,13 +315,50 @@ describe('推送门禁跑起来之后', () => {
    * 连同并集，正是九轮 review 里四个「修一个洞、开一个新洞」的来源
    * （对照表见 `openspec/changes/topos-review-gate-simplify/proposal.md`）。
    *
-   * **写成用例而不是只写进文档**：这样哪天判据变回去、这一档跟着变，会有人知道。
+   * **两档各写一份，不是只写进文档**：这样哪天判据变回去、某一档跟着变，会有人知道。
+   * 第一版只写了线性那一条，却在三处文档里宣称「各有用例钉着」——独立 review 用反向
+   * 变异实测揭穿：把 `git log --cc` 腿加回来，31 条里只红线性那一条。
    */
   test('先提交代码再删掉：放行（简化后的已知代价）', () => {
     const { root } = repositoryWithReview();
     commitFile(root, 'packages/a/src/secret.ts', 'export const token = 1;\n');
     git(root, 'rm', '--quiet', path.join('packages', 'a', 'src', 'secret.ts'));
     git(root, 'commit', '--quiet', '--no-verify', '-m', '又删掉');
+
+    expect(runGuard(root).status).toBe(0);
+  });
+
+  /*
+   * **第二档：夹带进来、又在下一个合并里删掉。**
+   *
+   * main 上这条是 `--cc` 唯一真正守着的那一档（树对比与不加 `--cc` 的 `git log` 两条腿
+   * 都瞎），期望是阻断；简化之后它跟着「加了又删」一起变成放行。
+   *
+   * **它必须与上一条各写一份，不能只写进已知口子**：反向变异（把 main 的 `git log --cc`
+   * 腿并集加回 `changedFilesSince`）只会红上面那条线性用例——独立 review 实测，而当时
+   * 文档三处都宣称「两档各有用例钉着」。
+   */
+  test('合并里夹带、下一个合并又删掉：放行（简化后的已知代价）', () => {
+    const { root } = repositoryWithReview();
+    git(root, 'checkout', '--quiet', '-b', 'side');
+    commitFile(root, 'rules/b1.md', '旁支一\n');
+    git(root, 'checkout', '--quiet', '-');
+    commitFile(root, 'rules/m0.md', '主线一\n');
+
+    // 第一个合并：解冲突时顺手 `git add -A` 把一份代码带了进来。
+    git(root, 'merge', '--quiet', '--no-commit', '--no-ff', 'side');
+    mkdirSync(path.join(root, 'packages', 'a', 'src'), { recursive: true });
+    writeFileSync(path.join(root, 'packages', 'a', 'src', 'evil.ts'), 'export const x = 1;\n');
+    git(root, 'add', '-A');
+    git(root, 'commit', '--quiet', '--no-verify', '-m', '合并一（夹带）');
+
+    // 第二个合并：又把它删掉，于是最终树里干干净净。
+    git(root, 'checkout', '--quiet', 'side');
+    commitFile(root, 'rules/b2.md', '旁支二\n');
+    git(root, 'checkout', '--quiet', '-');
+    git(root, 'merge', '--quiet', '--no-commit', '--no-ff', 'side');
+    git(root, 'rm', '--quiet', path.join('packages', 'a', 'src', 'evil.ts'));
+    git(root, 'commit', '--quiet', '--no-verify', '-m', '合并二（删掉）');
 
     expect(runGuard(root).status).toBe(0);
   });

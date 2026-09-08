@@ -26,8 +26,8 @@
  * 前一档的**精确边界**：改写标记**之后**的提交时标记仍是祖先，走正常判定、可能放行；
  * 改写标记本身或它的祖先才落进这一档。别写成「`amend` 一律重审」，那比实际严。
  *
- * （「提交已被 gc 回收」曾被列作第三档，其实**不可达**：那种 SHA 在 `merge-base` 那一步
- * 就已经失败，走不到 `git diff`。）
+ * （「提交已被 gc 回收」曾被列作第三档，其实并入了第一档：那种 SHA 在 `merge-base` 那一步
+ * 就已经失败。）
  *
  * 当前由 Claude Code 与 Codex 复用；其它端的纪律仍由 husky/CI/人审兜底
  *（见 coding-standards.md §1.7）。
@@ -210,12 +210,13 @@ function markerPath(globalArgs = []) {
  * 从 `markerSha` 到 HEAD 改了哪些文件。
  *
  * **`null` 有两个来源，都当「没审过」**：标记不是合法 SHA、标记不再是 `HEAD` 的祖先。
- * （`git diff` 那一层的 `null` 分支保留着，但走不到——非法或已回收的 SHA 在 `merge-base`
- * 就先失败了。）
+ * （`git diff` 那一层的 `null` 分支很少走到，但**不是不可达**：非法或已回收的 SHA 在
+ * `merge-base` 就先失败了，可 `merge-base` 只读 commit 对象、`git diff` 还要读 tree——
+ * 对象库缺 tree 时它照样会答不上来，那时仍然阻断。独立 review 实测过这一条。）
  *
  * **挡不住的是线性档的「加了又删」**：内容只在中间提交里、`HEAD` 的树里没有，而这里只
  * 比两棵树。那是把判据收成一条换来的代价，`openspec/changes/topos-review-gate-simplify`
- * 的 D3 有完整对照表，用例里也各钉了一条。
+ * 的 D3 有完整对照表，两档在用例里各钉了一条。
  *
  * @returns {readonly string[] | null}
  */

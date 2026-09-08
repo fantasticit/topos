@@ -6,7 +6,7 @@
 - [x] Green：`changedFilesSince` 收成「非祖先即 `null`」+ 一次 `git diff`
 - [x] 删除 `logArgsFor`、`mergedFileList`、并集与祖先分档；`--cc` 随 `logArgsFor` 一起消失
 - [x] 保留：豁免集、`--no-renames`、`isRecordedSha`、放行留声、「判定不了一律当没审过」
-- [x] 文件头「判定不了只有两档」改成三档（`amend` / `rebase` 现在是其中一档）
+- [x] 文件头「判定不了」的枚举改成**两档**：标记非祖先、标记内容不是合法 SHA。（中途一度写成三档、把「提交已被 gc 回收」算作一档，**实测不可达**——那种 SHA 在 `merge-base` 就先失败，走不到 `git diff`；已降为括注。）
 
 ## 用例
 
@@ -16,9 +16,9 @@
 
 ## 验证
 
-- [x] `tools/guard-push-review.test.ts` **31 条全绿**（main 上 37 条；净 −6：纯删 7 条、纯增 1 条，另有 2 条原地翻转期望）
-- [x] 脚本 371 → 311 行；判据核心 9 行
-- [x] `tools/` 五份用例全绿；`npx eslint tools/ --max-warnings=0`、`npx prettier --check` 改动文件：干净
+- [x] `tools/guard-push-review.test.ts` 全绿。用例的**增删形态**（不写条数，理由同变异表）：纯删 `logArgsFor` / `mergedFileList` / `codeChangedFromDiff` 三个已删导出的纯函数用例，以及 `merge -s ours`、`--cc` 依赖的那几条端到端；纯增「改写到标记本身之后：阻断」；**原地翻转期望**「加了又删」与「合并里夹带、下一个合并又删掉」（阻断 → 放行，钉住代价）。
+- [x] 脚本删掉 `logArgsFor`、`mergedFileList`、`codeChangedFromDiff` 三个导出与并集逻辑；判据核心 9 行（行数总数不记：它随每次注释改动漂移，同一份文件里已经抄错过一次）
+- [x] `tools/` 下八份 `*.test.ts` 全绿（`pnpm --filter ./tools run test`）。注：直接 `npx vitest run` 会多收一个 `eslint-plugin-topos/index.test.cjs` 并报 "No test suite found"——**既有失败，`origin/main` 上同样存在**，与本改动无关。`npx eslint tools/ --max-warnings=0`、`npx prettier --check` 改动文件：干净
 - [x] **变异检验十处，全部被杀死。记形态，不记条数**——
 
   | 把这一处改成                                                         | 结果 |
@@ -42,12 +42,12 @@
 
 ## 连带
 
-- [x] `rules/git-workflow.md` 两处描述对齐到新判据（含「判定不了」由两档改三档）
+- [x] `rules/git-workflow.md` 两处描述对齐到新判据（「判定不了」写成两档：非祖先、非法 SHA）
 - [x] `topos-review-gate-scope/design.md` 顶部标注取代：**被取代的只是「怎么算出改了哪些文件」那一段**，豁免集 / `--no-renames` / 判定不了当没审过 / 放行留声 / 「提醒不是控制」全部原样生效；原文一字未删
 
 ## 第一轮独立 review 的处理
 
-- [x] **Major**：`changedFilesSince` 的 JSDoc 还是旧判据的说明，**方向还是反的**（说线性档挡得住「加了又删」，现在正相反），`null` 成因也漏了本次新增的「非祖先」。我在本文件里勾了「两档改三档」却只改了文件头——同一个函数的 JSDoc 没跟上
+- [x] **Major**：`changedFilesSince` 的 JSDoc 还是旧判据的说明，**方向还是反的**（说线性档挡得住「加了又删」，现在正相反），`null` 成因也漏了本次新增的「非祖先」。我在本文件里勾了「两档改三档」却只改了文件头——同一个函数的 JSDoc 没跟上（**当时的修法「两档改三档」后来又被推翻**：gc 那一档实测并入第一档，最终定为两档，见本文件第一节）
 - [x] **Major**：旧 change 顶部的「被取代」标注**划漏两条活句子**：D2 的「`amend` 与 `rebase` 不属于判定不了」（现在正相反）、已知口子里「`amend`/`rebase` 那一档挡不住加了又删」（方向整个反）。banner 扩到四处
 - [x] Minor：「`amend` / `rebase` 之后一律重审」是**绝对化表述**——改写标记**之后**的提交时标记仍是祖先，走正常判定并可能放行（reviewer 实测）。改成按「标记还是不是祖先」说；**第一版只改了三处、漏了三处**（`rules` 的第二处、测试注释、`proposal`），第二轮 review 用 grep 全扫出来才补齐
 - [x] Minor：删掉并集时代的 `join('\n')` → split 往返，连同只为它存在的 `codeChangedFromDiff`；测试注释里那套「`git log` 会为每个提交各打印一次、所以要去重」的死机制一并清掉
@@ -55,4 +55,4 @@
 
 ## 已知口子
 
-见 `design.md`。核心两条：线性档「加了又删」与「合并夹带后又删掉」现在放行（各有用例钉着）；refspec 的等价写法仍不覆盖，`chore/push-refspec-gate` 封存不合并。
+见 `design.md`。核心两条：线性档「加了又删」与「合并夹带后又删掉」现在放行（**两档各有一条用例**——第一版只写了线性那条却宣称两档都有，独立 review 用反向变异实测揭穿：把 `git log --cc` 腿加回来只红一条，补齐后红两条）；refspec 的等价写法仍不覆盖，`chore/push-refspec-gate` 封存不合并。
