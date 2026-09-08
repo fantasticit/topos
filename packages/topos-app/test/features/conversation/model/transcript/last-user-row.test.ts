@@ -63,6 +63,14 @@ describe('用户最近一次把话交出去', () => {
     expect(lastUserSignal(rows, [items[2]!, items[0]!, items[1]!])).toBe(before);
   });
 
+  it('两项撞上同一毫秒时，改序照样不改信号', () => {
+    const items = [
+      { id: 'q1', text: '甲', at: 42 },
+      { id: 'q2', text: '乙', at: 42 },
+    ];
+    expect(lastUserSignal(rows, [items[1]!, items[0]!])).toBe(lastUserSignal(rows, items));
+  });
+
   it('两个来源各占一个键空间，标识撞上也不会把跳转吞掉', () => {
     expect(lastUserSignal([row({ id: 'x', role: 'user' })], [])).not.toBe(
       lastUserSignal([], [{ id: 'x', text: '', at: 1 }]),

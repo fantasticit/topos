@@ -10,7 +10,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
-import { createFakeHost } from '../fake-host.js';
+import { queueHost, settleFrames } from '../queue-host.js';
 import {
   applyFrame,
   emptyTranscript,
@@ -39,31 +39,6 @@ function said(state: TranscriptState, seq: number, text: string): TranscriptStat
 
 const probe = () =>
   document.querySelector('[data-scroll-probe]')?.getAttribute('data-scroll-probe');
-
-/** 让 React 把信封与随后的重渲染都吐出来。 */
-async function settle(): Promise<void> {
-  for (let index = 0; index < 4; index += 1) {
-    await new Promise((resolve) => {
-      setTimeout(resolve, 0);
-    });
-  }
-}
-
-/** 一台把当前会话报成"正在跑"的假宿主——本轮还在跑时发送，那句话进的是队列。 */
-function queueHost() {
-  const host = createFakeHost();
-  const original = host.call.bind(host);
-  host.call = async (method, params) => {
-    if (method === 'workspace.list') {
-      return [{ id: 'main', name: 'main' }];
-    }
-    if (method === 'session.list') {
-      return [{ sessionId: 's1', workspaceId: 'main', phase: 'running' }];
-    }
-    return original(method, params);
-  };
-  return host;
-}
 
 it('用户最近一次把话交出去，这件事被交给了滚动那一层', () => {
   const one = said(emptyTranscript(), 1, '先看看空态');
@@ -94,6 +69,8 @@ it('模型那一侧长内容不算——只抬帧序号不会把人拽到底部'
     />,
   );
   const first = probe();
+  // 探针不在场时 `probe()` 是 undefined，下面那条「没变」会真空通过——先把在场钉死。
+  expect(first).toMatch(/^r:.+\|q:/);
 
   // 一帧纯助手内容：`lastSeq` 变了，用户那一侧一个字都没说。
   const withAssistant = applyFrame(one, {
@@ -121,11 +98,11 @@ it('本轮还在跑时发送——那句话进队列，信号照样变', async (
       initial={{ ...initialState(), currentSessionId: 's1', route: 'transcript' }}
     />,
   );
-  await settle();
+  await settleFrames();
   const before = probe();
 
   host.emit({ type: 'queue', sessionId: 's1', items: [{ id: 'q1', text: '再补一句', at: 1 }] });
-  await settle();
+  await settleFrames();
   const queued = probe();
   expect(queued).not.toBe(before);
 
@@ -137,6 +114,6 @@ it('本轮还在跑时发送——那句话进队列，信号照样变', async (
       { id: 'q2', text: '还有一句', at: 2 },
     ],
   });
-  await settle();
+  await settleFrames();
   expect(probe()).not.toBe(queued);
 });

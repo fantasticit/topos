@@ -31,38 +31,9 @@ import {
   updateQueued,
 } from '@/features/conversation/data/queue/queue-commands.js';
 
-import { createFakeHost } from '../fake-host.js';
+import { queueHost, settleFrames as settle } from '../queue-host.js';
 
 afterEach(cleanup);
-
-/** 一台把当前会话报成"正在跑"的假宿主；`reply` 用来定制队列那几条的回执。 */
-function queueHost(reply: (method: string) => unknown = () => ({ ok: true })) {
-  const host = createFakeHost();
-  const original = host.call.bind(host);
-  host.call = async (method, params) => {
-    if (method === 'workspace.list') {
-      return [{ id: 'main', name: 'main' }];
-    }
-    if (method === 'session.list') {
-      return [{ sessionId: 's1', workspaceId: 'main', phase: 'running' }];
-    }
-    if (method.startsWith('session.queue.')) {
-      // **自己记一笔**：这一支不走 `original`，而 `calls` 是在那里 push 的（见文件头）。
-      host.calls.push(params === undefined ? { method } : { method, params });
-      return reply(method);
-    }
-    return original(method, params);
-  };
-  return host;
-}
-
-async function settle(): Promise<void> {
-  for (let index = 0; index < 4; index += 1) {
-    await new Promise((resolve) => {
-      setTimeout(resolve, 0);
-    });
-  }
-}
 
 const queueCalls = (host: ReturnType<typeof queueHost>) =>
   host.calls.filter((one) => one.method.startsWith('session.queue.'));
