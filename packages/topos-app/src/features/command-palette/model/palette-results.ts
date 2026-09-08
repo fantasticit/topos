@@ -28,6 +28,18 @@ export interface PaletteInput {
 
 const RECENT_LIMIT = 8;
 
+/**
+ * 每一组最多画多少行。
+ *
+ * **必须有个上限**：`library.search` 答的是这个工作区的**全量**产物（约定输出目录递归
+ * 全收，实测过 32532 行 / 13.4 MB），而这一层每按一次键就重算一遍分组与计数。没有上限
+ * 时，一个匹配面很宽的词（比如 `.md`）会当场把界面挂住。
+ *
+ * 计数仍报**真实命中数**（`paletteCounts` 不截断）：芯片上写着 3200、列表画 50，用户
+ * 知道这里还有更多，而不是以为只有 50 条。
+ */
+const GROUP_LIMIT = 50;
+
 const SECTION_TITLES: Readonly<Record<CommandSection, string>> = {
   task: '任务',
   navigate: '前往',
@@ -72,10 +84,15 @@ export function paletteGroups(input: PaletteInput): readonly PaletteGroup[] {
     ]);
   }
   const groups: readonly PaletteGroup[] = [
-    { id: 'task', title: '任务', hint: '标题匹配 · 按最近活动排序', items: taskItems(input) },
-    { id: 'command', title: '命令', items: commandItems(input) },
-    { id: 'file', title: '我的文件', items: fileItems(input) },
-    { id: 'workspace', title: '工作区', items: workspaceItems(input) },
+    {
+      id: 'task',
+      title: '任务',
+      hint: '标题匹配 · 按最近活动排序',
+      items: capped(taskItems(input)),
+    },
+    { id: 'command', title: '命令', items: capped(commandItems(input)) },
+    { id: 'file', title: '我的文件', items: capped(fileItems(input)) },
+    { id: 'workspace', title: '工作区', items: capped(workspaceItems(input)) },
   ];
   return nonEmpty(groups.filter((group) => input.scope === 'all' || group.id === input.scope));
 }
@@ -89,13 +106,23 @@ export function paletteGroups(input: PaletteInput): readonly PaletteGroup[] {
  */
 export function paletteCounts(input: PaletteInput): Readonly<Record<PaletteScope, number>> {
   const wide = { ...input, scope: 'all' as const };
+  /*
+   * **两个数各答各的问题。**
+   *
+   * 芯片上那个答"点进去能看到几行"，所以命令那格**算**兜底的「以这句话开始新任务」；
+   * `all` 答"找到了几条结果"，兜底不是结果——算进去的话，一次零命中的查询会在头部
+   * 播报"1 项结果"，而正文写着"未找到匹配的内容"，读屏用户听到的是前者。
+   */
   const counts = {
     task: taskItems(wide).length,
-    command: matchedCommands(wide).length,
+    command: commandItems(wide).length,
     file: fileItems(wide).length,
     workspace: workspaceItems(wide).length,
   };
-  return { ...counts, all: counts.task + counts.command + counts.file + counts.workspace };
+  return {
+    ...counts,
+    all: counts.task + matchedCommands(wide).length + counts.file + counts.workspace,
+  };
 }
 
 /**
@@ -239,6 +266,10 @@ function needleOf(input: PaletteInput): string {
 
 function matches(text: string, needle: string): boolean {
   return needle === '' || text.toLowerCase().includes(needle);
+}
+
+function capped(items: readonly PaletteItem[]): readonly PaletteItem[] {
+  return items.length <= GROUP_LIMIT ? items : items.slice(0, GROUP_LIMIT);
 }
 
 function nonEmpty(groups: readonly PaletteGroup[]): readonly PaletteGroup[] {

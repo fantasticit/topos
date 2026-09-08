@@ -72,7 +72,7 @@
             <div>
               <h4>归档任务「季度绩效评语汇总」？</h4>
               <p>
-                归档后它不再出现在任务列表与本面板的结果中，历史记录仍保留在工作区「绩效中台」内，可在「工作区」页面重新打开。
+                该任务与它的历史记录将从工作区「绩效中台」中移除，无法恢复；它正在执行时会被中断。它产出的文件不受影响，仍留在「我的文件」中。
               </p>
             </div>
           </div>
@@ -109,18 +109,6 @@
           <span class="title">打开任务</span>
           <span class="keys"><kbd>↵</kbd></span>
         </div>
-        <div class="row">
-          <span class="badge"
-            ><svg class="ic" data-sm><use href="#i-panel-left" /></svg
-          ></span>
-          <span class="title">在侧边栏中定位</span>
-        </div>
-        <div class="row">
-          <span class="badge" data-tone="cyan"
-            ><svg class="ic" data-sm><use href="#i-folder" /></svg
-          ></span>
-          <span class="title">切换到它所在的工作区</span>
-        </div>
         <div class="sep"></div>
         <div class="row" data-danger>
           <span class="badge"
@@ -132,11 +120,13 @@
 
       <div class="callout" style="left: 24px; top: 60px">
         <b>一行一个主动作，其余收进右箭头</b>
-        回车永远是"打开"。归档、定位、切换工作区这些不常用又不该误触的动作，按 <kbd>→</kbd> 才出现。
+        回车永远是"打开"。归档与"切换到它所在的工作区"这些不常用又不该误触的动作，按 <kbd>→</kbd> 才出现。
       </div>
       <div class="callout" style="left: 24px; top: 232px">
         <b>动作表按行的类型给</b>
-        任务行给这四条；文件行给"打开预览 / 在文件管理器中显示"；工作区行给"切换 /
+        当前工作区里的任务给这两条；**别处**的任务多一条「切换到它所在的工作区」——
+        对本工作区的任务它是一条按下去什么都不变的行。文件行给"打开预览 /
+        在文件管理器中显示"；文件行给"打开预览 / 在文件管理器中显示"；工作区行给"切换 /
         在文件管理器中打开"。同一个键，不同的表。
       </div>
       <div class="callout" style="left: 24px; top: 470px">
@@ -146,7 +136,7 @@
       </div>
       <div class="callout" style="left: 1148px; top: 470px">
         <b>说清楚归档之后东西去哪儿了</b>
-        「不再出现在列表中，历史仍在工作区内」——用户要能判断这一步可不可逆，而不是只看到一个红色按钮。
+        「移除、无法恢复、产出的文件不受影响」——用户要能判断这一步可不可逆，而不是只看到一个红色按钮。归档在宿主那一侧是 `dropJournal` ＋ `events.drop`，确认框必须照实说。
       </div>
       <div class="stamp">UX-05 · 行内动作与破坏性确认（亮色，1440×880）· v1 初稿 · 2026-09-08</div>
     </div>

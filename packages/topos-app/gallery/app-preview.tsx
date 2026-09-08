@@ -189,6 +189,16 @@ const LIBRARY: readonly LibraryRow[] = [
     sessionId: 's1',
   },
   {
+    id: 'a3',
+    name: '卡片渲染核对表.md',
+    kind: 'document',
+    status: 'available',
+    bytes: 2048,
+    createdAt: 3,
+    mediaType: 'text/markdown',
+    sessionId: 's1',
+  },
+  {
     id: 'a2',
     name: 'cards-matrix.csv',
     kind: 'data',

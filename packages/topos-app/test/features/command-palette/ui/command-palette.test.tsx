@@ -143,6 +143,16 @@ describe('命令面板', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'new-task-with', text: '绩效' });
   });
 
+  it('点了范围芯片之后，键盘还在面板手里', () => {
+    open();
+    const chip = document.querySelector('[data-palette-scope="task"]') as HTMLElement;
+    // 真实浏览器点按钮会把焦点移过去（jsdom 不会），所以这里手动摆成那个样子再点。
+    chip.focus();
+    fireEvent.click(chip);
+    // 键盘处理挂在输入框上：焦点留在按钮上的话，此后 Esc / 方向键 / 回车全不响应。
+    expect(document.activeElement).toBe(input());
+  });
+
   it('输入框首位打一个 > 就进命令范围，退格退回全部结果', () => {
     open();
     type('>');
@@ -195,6 +205,17 @@ describe('命令面板', () => {
     fireEvent.keyDown(input(), { key: 'ArrowRight' });
     expect(document.querySelector('[data-palette-actions]')).toBeNull();
     expect(document.querySelector('[data-palette-confirm]')).not.toBeNull();
+  });
+
+  it('确认盖着的时候，读屏不再被指向一个不存在的行', () => {
+    open();
+    type('绩效');
+    expect(input().getAttribute('aria-activedescendant')).not.toBeNull();
+
+    fireEvent.keyDown(input(), { key: 'ArrowRight' });
+    fireEvent.click(document.querySelector('[data-palette-row="task:s-1/archive"]') as Element);
+    // 确认那一层把结果区与吸底区都换掉了，这时候还指着某一行就是指向一个不在 DOM 里的 id。
+    expect(input().getAttribute('aria-activedescendant')).toBeNull();
   });
 
   it('归档要在面板内确认一次，取消后回到刚才那份结果', () => {

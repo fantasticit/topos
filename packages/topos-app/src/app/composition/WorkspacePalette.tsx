@@ -1,5 +1,5 @@
 import { message } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
@@ -11,7 +11,7 @@ import {
 } from '@/features/command-palette/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import { asSessions } from '@/features/conversation/data/index.js';
-import { loadAllArtifacts } from '@/features/library/data/index.js';
+import { loadAllArtifacts, loadWorkspaceArtifacts } from '@/features/library/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
@@ -29,7 +29,11 @@ export function WorkspacePalette(props: {
   readonly sessions: readonly UiSession[];
   readonly workspaces: readonly ListedWorkspace[];
   readonly library: readonly LibraryRow[];
-  /** 没有它就没有"扩大到全部工作区"那一行——面板照常工作，只是范围收在当前工作区。 */
+  /**
+   * 没有它，"扩大到全部工作区"那一行**仍然摆在那儿**（它由 `paletteExtras` 无条件产出），
+   * 只是按下去不会有新数据进来；当前工作区的产物也拉不到，「我的文件」那一格只剩当前
+   * 任务产出的那几件。面板其余部分照常工作。
+   */
   readonly bridge?: HostBridge | undefined;
   readonly actions?: HostActions | undefined;
   readonly busy: boolean;
@@ -50,16 +54,63 @@ export function WorkspacePalette(props: {
     readonly sessions: readonly UiSession[];
     readonly files: readonly LibraryRow[];
   }>({ sessions: [], files: [] });
+  /**
+   * 当前工作区里的产物。
+   *
+   * **不能只吃 `props.library`**：那一份是"当前这条任务产出的那几件"
+   * （`use-session-library.ts` 按 `sessionId` 拉的），而面板明说它在按文件名搜这个
+   * 工作区——用两份不同量级的数据说同一句话，用户搜上周那个文件会被告知"未找到"。
+   *
+   * 在面板打开的那一刻问一次，不在启动时：那次全量是 main 刚刚为性能拿掉的东西。
+   */
+  const [workspaceFiles, setWorkspaceFiles] = useState<readonly LibraryRow[]>([]);
+  const open = state.overlay === 'palette';
+
+  useEffect(() => {
+    if (!open) {
+      // 关掉就把两份快照都放掉：它们是一次搜索的结果，留着会让下一次打开看见旧行
+      //（切了工作区之后甚至会冒出已归档任务的幽灵行）。
+      setWider({ sessions: [], files: [] });
+      setWorkspaceFiles([]);
+      return undefined;
+    }
+    if (bridge === undefined || state.workspaceId === '') {
+      setWorkspaceFiles([]);
+      return undefined;
+    }
+    let dropped = false;
+    const workspaceId = state.workspaceId;
+    void loadWorkspaceArtifacts(bridge, workspaceId).then((files) => {
+      // 应答回来时面板可能已经关了，或者人已经切走了工作区。
+      if (dropped) {
+        return;
+      }
+      /*
+       * **出处要自己盖上。** 单空间那一档（`library.search`）的行**不带 `workspaceId`**
+       * ——宿主知道问的是哪个空间，行里不重复写（`library-rpc.ts` 的 `artifactRowOf`）。
+       * 而面板按范围过滤时逐行比对这个字段：不盖的话每一行都是 `undefined`，
+       * 与当前工作区比不上，**整批被静默滤掉**，「我的文件」那一格恒为 0。
+       *
+       * 跨工作区那份（`library.search-all`）宿主会写出处，原样用它的。
+       */
+      setWorkspaceFiles(stampWorkspace(files, workspaceId));
+    });
+    return () => {
+      dropped = true;
+    };
+  }, [open, bridge, state.workspaceId]);
 
   const sessions = mergeById(props.sessions, wider.sessions, (one) => one.sessionId);
-  const files: readonly PaletteFile[] = mergeById(props.library, wider.files, (one) => one.id).map(
-    (row) => ({
-      id: row.id,
-      name: row.name,
-      at: row.createdAt,
-      ...(row.workspaceId === undefined ? {} : { workspaceId: row.workspaceId }),
-    }),
-  );
+  const files: readonly PaletteFile[] = mergeById(
+    mergeById(props.library, workspaceFiles, (one) => one.id),
+    wider.files,
+    (one) => one.id,
+  ).map((row) => ({
+    id: row.id,
+    name: row.name,
+    at: row.createdAt,
+    ...(row.workspaceId === undefined ? {} : { workspaceId: row.workspaceId }),
+  }));
 
   const run = (action: PaletteAction) => {
     if (action.type === 'noop') {
@@ -149,7 +200,7 @@ export function WorkspacePalette(props: {
 
   return (
     <CommandPalette
-      open={state.overlay === 'palette'}
+      open={open}
       shortcuts={state.appShortcuts}
       workspaceId={state.workspaceId}
       sessions={sessions}
@@ -184,6 +235,23 @@ async function loadWider(bridge: HostBridge): Promise<{
     loadAllArtifacts(bridge),
   ]);
   return { sessions: asSessions(listed), files: artifacts };
+}
+
+/**
+ * 给单空间那一档的产物行**盖上出处**。
+ *
+ * `library.search` 的行不带 `workspaceId`——宿主知道问的是哪个空间，行里不重复写
+ * （`library-rpc.ts` 的 `artifactRowOf`）。而面板按范围过滤时逐行比对这个字段：不盖的话
+ * 每一行都是 `undefined`，与当前工作区比不上，**整批被静默滤掉**，「我的文件」那一格
+ * 恒为 0——而它看起来只是"这个工作区没有文件"，不像一处接线断了。
+ *
+ * 跨工作区那份（`library.search-all`）宿主会写出处，原样用它的。
+ */
+export function stampWorkspace(
+  rows: readonly LibraryRow[],
+  workspaceId: string,
+): readonly LibraryRow[] {
+  return rows.map((row) => ({ ...row, workspaceId }));
 }
 
 /** 两份列表按标识合一，先到的那一份优先——本地那份带着实时状态。 */

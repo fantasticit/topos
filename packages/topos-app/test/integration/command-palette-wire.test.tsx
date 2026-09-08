@@ -31,7 +31,26 @@ function fakeBridge() {
     if (method === 'model.list') {
       return { currentId: null, profiles: [] };
     }
-    if (['skill.list', 'expert.list', 'library.search', 'library.search-all'].includes(method)) {
+    if (method === 'library.search') {
+      /*
+       * **按宿主的真实形状答：单空间那一档不带 `workspaceId`**
+       *（`library-rpc.ts` 的 `artifactRowOf` 不写这个字段）。界面要自己把出处盖上，
+       * 否则整批被范围过滤静默滤掉——这条用例守的就是那一下。
+       */
+      return [
+        {
+          id: 'a1',
+          name: '绩效校准说明.md',
+          kind: 'document',
+          status: 'available',
+          bytes: 128,
+          createdAt: 1,
+          mediaType: 'text/markdown',
+          sessionId: 's1',
+        },
+      ];
+    }
+    if (['skill.list', 'expert.list', 'library.search-all'].includes(method)) {
       return [];
     }
     return { ok: true };
@@ -74,6 +93,18 @@ it('面板里选中一条任务并回车，应用真的切到那条任务上', a
     expect(
       document.querySelector('[data-palette-row="command:archive"]')?.getAttribute('data-disabled'),
     ).toBe('false'),
+  );
+});
+
+it('面板打开时把当前工作区的产物拉进来——「我的文件」那一格不能只有当前任务那几件', async () => {
+  const bridge = fakeBridge();
+  render(
+    <App bridge={bridge} initial={{ ...initialState(), workspaceId: 'w', sessions: SESSIONS }} />,
+  );
+  fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
+
+  await waitFor(() =>
+    expect(bridge.call).toHaveBeenCalledWith('library.search', { workspaceId: 'w' }),
   );
 });
 

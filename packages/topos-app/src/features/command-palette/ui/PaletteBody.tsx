@@ -38,7 +38,7 @@ export function PaletteBody(props: {
           <PaletteNotice
             kind="confirm"
             title={`归档任务「${props.confirmSubject ?? ''}」？`}
-            body="该任务与它的历史记录将从这个工作区中移除，无法恢复；正在执行的运行会被中断。需要留档请先在「我的文件」中取走它产出的文件。"
+            body="该任务与它的历史记录将从这个工作区中移除，无法恢复；它正在执行时会被中断。它产出的文件不受影响，仍留在「我的文件」中。"
           />
         ) : null}
         {props.failed && !confirming ? (
@@ -82,7 +82,7 @@ export function PaletteBody(props: {
             onHover={props.onHover}
           />
         )}
-        {props.pending ? (
+        {props.pending && !confirming ? (
           <div data-palette-pending="" className={styles.skeletons}>
             <div className={styles.skeleton} />
             <div className={styles.skeleton} />

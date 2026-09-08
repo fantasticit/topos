@@ -129,6 +129,13 @@ export function CommandPalette(props: CommandPaletteProps) {
   const activeId =
     picked !== undefined && items.some((item) => item.id === picked) ? picked : items[0]?.id;
   const current = items.find((item) => item.id === activeId);
+  /*
+   * 读屏要指向的那一行。**确认盖着时是 `undefined`**：那一层把结果区与吸底区都换成了
+   * 说明文字，这时候还指着某一行，等于让 `aria-activedescendant` 指向一个不在 DOM 里
+   * 的 id——读屏在这一屏什么都读不出来。
+   */
+  const activeDescendant =
+    activeId === undefined || confirming !== undefined ? undefined : rowDomId(activeId);
 
   useEffect(() => {
     if (!pending) {
@@ -339,7 +346,9 @@ export function CommandPalette(props: CommandPaletteProps) {
             aria-expanded="true"
             aria-controls="palette-listbox"
             aria-label="搜索任务、文件，或输入命令"
-            {...(activeId === undefined ? {} : { 'aria-activedescendant': rowDomId(activeId) })}
+            {...(activeDescendant === undefined
+              ? {}
+              : { 'aria-activedescendant': activeDescendant })}
             placeholder="搜索任务、文件，或输入命令"
             value={scope === 'command' ? `>${query}` : query}
             onChange={(event) => onChange(event.target.value)}

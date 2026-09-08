@@ -120,11 +120,36 @@ describe('结果分组', () => {
     expect(groups.find((group) => group.id === 'task')?.items[0]?.subtitle).toBe('供应链');
   });
 
+  it('不知道出处的文件行进不了当前工作区那一档——所以取数那头必须把出处盖上', () => {
+    const orphan = { id: 'f-x', name: '绩效补充说明.md' };
+    expect(itemIds(paletteGroups({ ...input, query: '绩效', files: [orphan] }), 'file')).toEqual(
+      [],
+    );
+    expect(
+      itemIds(
+        paletteGroups({ ...input, query: '绩效', files: [{ ...orphan, workspaceId: 'w-1' }] }),
+        'file',
+      ),
+    ).toEqual(['file:f-x']);
+  });
+
+  it('每一组都有上限，计数仍报真实命中数——列表画不下不等于只有这么多', () => {
+    const many = Array.from({ length: 60 }, (_, at) => ({
+      id: `f-${String(at)}`,
+      name: `绩效附件-${String(at)}.md`,
+      workspaceId: 'w-1',
+    }));
+    const wide = { ...input, query: '绩效', files: many };
+    expect(itemIds(paletteGroups(wide), 'file')).toHaveLength(50);
+    expect(paletteCounts(wide).file).toBe(60);
+  });
+
   it('芯片计数按范围各算各的；「以这句话开始新任务」不算一条结果', () => {
     expect(paletteCounts({ ...input, query: '绩效' })).toEqual({
       all: 4,
+      // 芯片答"点进去能看到几行"：命令那一行是兜底的「以「绩效」开始新任务」。
       task: 2,
-      command: 0,
+      command: 1,
       file: 1,
       workspace: 1,
     });

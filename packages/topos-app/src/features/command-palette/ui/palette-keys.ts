@@ -61,6 +61,28 @@ export function paletteKeyHandler(
       return;
     }
     const modified = event.metaKey || event.ctrlKey;
+    /*
+     * **确认盖着的时候，这一层只认两个键。**
+     *
+     * 从前只短路了 `→`／`←`，于是方向键仍在改一张没渲染的列表、`Tab` 仍在换底下的
+     * 范围、`⌘⇧A` 仍会发起一次跨工作区搜索——骨架屏与确认框同时在屏幕上。D9 要求
+     * "当前处于第几层"唯一，那就得整层收口，而不是逐个键去堵。
+     */
+    if (state.confirming) {
+      /*
+       * **无条件吃掉这一下。** 只在 Esc / Enter 上 `preventDefault` 的话，`Tab` 会把焦点
+       * 带出输入框——而键盘处理只挂在输入框上、面板又没有焦点陷阱，从那一刻起 `Esc`
+       * 在任何地方都不再取消确认，继续 `Tab` 还会走进遮罩背后的应用外壳。一个破坏性
+       * 确认框上的键盘死角。
+       */
+      event.preventDefault();
+      if (event.key === 'Escape') {
+        actions.escape();
+      } else if (event.key === 'Enter') {
+        actions.acceptConfirm();
+      }
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       actions.escape();
@@ -81,14 +103,7 @@ export function paletteKeyHandler(
       );
       return;
     }
-    /*
-     * **确认那一层盖着的时候，方向键不再去动下面那张表。**
-     *
-     * 不短路的话，眼前是确认、`→` 却把行内动作表摊开，两块同时在；而回车仍然先看
-     * `confirming`——用户看着动作表按回车，执行的是归档。D9 要求"当前处于第几层"
-     * 唯一，这里就是那个唯一。
-     */
-    if (event.key === 'ArrowRight' && state.hasRowActions && !state.confirming) {
+    if (event.key === 'ArrowRight' && state.hasRowActions) {
       /*
        * **光标不在末尾时，`→` 是文本编辑键，不归面板管。**
        *
@@ -101,7 +116,7 @@ export function paletteKeyHandler(
         return;
       }
     }
-    if (event.key === 'ArrowLeft' && state.actionsOpen && !state.confirming) {
+    if (event.key === 'ArrowLeft' && state.actionsOpen) {
       event.preventDefault();
       actions.closeActions();
       return;
@@ -111,10 +126,7 @@ export function paletteKeyHandler(
 }
 
 function onEnter(state: PaletteKeyState, actions: PaletteKeyActions, modified: boolean): void {
-  if (state.confirming) {
-    actions.acceptConfirm();
-    return;
-  }
+  // 确认那一层在上面就收口了，走到这里的一定是普通结果行。
   if (modified) {
     actions.startNewTask();
     return;
