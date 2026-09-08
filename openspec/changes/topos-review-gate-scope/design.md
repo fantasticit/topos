@@ -80,7 +80,7 @@ marker 不是祖先（`amend` / `rebase`）时那段历史已经不存在，只�
 ## 已知口子
 
 - **一条命令里推两次时，放行说明只留最后一条产生说明的那次**（`git push a && git push b`）。概率极低，未处理。
-- **门禁只问 `HEAD`，不看 refspec**：推另一条分支会绕过它。**这是既有行为，老判据一样漏**，不是本次引入；用户已裁定单开一份 change 堵掉，**那份工作在另一条分支上（`chore/push-refspec-gate`），不在本分支上**；本 change 不处理。
+- **门禁只问 `HEAD`，不看 refspec**：推另一条分支会绕过它。**这是既有行为，老判据一样漏**，不是本次引入；用户曾裁定单开一份 change 堵掉（`chore/push-refspec-gate`），**那条分支三轮 review 没有收敛，已封存、不合并**（理由见 `topos-review-gate-simplify` 的 Non-goals）；这一格至今不覆盖。
 - **解析器认不出的几种写法绕得开**，全部属于 `guard-git-branch.mjs` 的 `parseGitSubcommands`（本 change 未动它）：
   - **`cd 到另一个仓库` 只有绝对路径那一档不绕**：`parseGitSubcommands` 把前导 `cd` 转成 `-C`，但 `cdTarget` 对**相对路径 / `~` / 含 `$` 的路径一律返回 `null`**（它自己的 docblock 写着）——于是不注入 `-C`，本门禁 `rev-parse` 与读标记用的都是**钩子进程 cwd 的那个仓库**，也就是刚 `--record` 过的这一个。实测：`cd ../B && git push`、`cd ./../B && git push`、`cd $HOME/x/B && git push` 全部放行（B 连标记文件都没有），只有 `cd /绝对路径/B && git push` 与 `git -C /绝对路径/B push` 阻断。
 

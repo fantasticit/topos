@@ -16,10 +16,29 @@
 
 ## 验证
 
-- [x] `tools/guard-push-review.test.ts` **31 条全绿**（main 上 37 条；净 −6：删 8 条、增 2 条）
-- [x] 脚本 371 → 326 行；判据核心 9 行
+- [x] `tools/guard-push-review.test.ts` **31 条全绿**（main 上 37 条；净 −6：纯删 7 条、纯增 1 条，另有 2 条原地翻转期望）
+- [x] 脚本 371 → 311 行；判据核心 9 行
 - [x] `tools/` 五份用例全绿；`npx eslint tools/ --max-warnings=0`、`npx prettier --check` 改动文件：干净
-- [x] **变异检验十处，全部被杀死**（数字是删完 `codeChangedFromDiff` 之后**在最终 HEAD 上整表重跑**的实测——此前写的是从上一个 change 抄来的旧数，独立 review 核出对不上，这是同类第三次）：去掉祖先判定（回到 main 的形状）→ 红 1；祖先判定方向反转 → 红 3；去掉 `--no-renames` → 红 5；`null` 塌成「没碰代码」→ 红 2；删掉 stderr 留声 → 红 2；退回整目录豁免 → 红 1；去掉 SHA 校验 → 红 1；两点改三点 → 红 1；diff 方向反转 → 红 1；`reviewStillValid` 放宽 → 红 3
+- [x] **变异检验十处，全部被杀死。记形态，不记条数**——
+
+  | 把这一处改成                                                         | 结果 |
+  | -------------------------------------------------------------------- | ---- |
+  | 删掉 `merge-base --is-ancestor` 那道判定（回到 main 的形状）         | 杀死 |
+  | `--is-ancestor` 的两个参数对调                                       | 杀死 |
+  | `diffArgsFor` 里删掉 `--no-renames`                                  | 杀死 |
+  | 主流程 `files === null ? null : …` 改成 `codeChangedIn(files ?? [])` | 杀死 |
+  | 删掉 `process.stderr.write(notice)`                                  | 杀死 |
+  | `isNonCodePath` 退回整目录前缀豁免                                   | 杀死 |
+  | `isRecordedSha` 去掉 40 位十六进制校验                               | 杀死 |
+  | `diffArgsFor` 的两点改三点                                           | 杀死 |
+  | `diffArgsFor` 的方向反转成 `HEAD..标记`                              | 杀死 |
+  | `reviewStillValid` 的 `=== false` 放宽成 `!== true`                  | 杀死 |
+
+  **为什么不写红了几条**：同一处有多种改法，条数随改法而变——把 `--no-renames` 改成一个
+  **无效选项**会让 `git diff` 整个失败、全线阻断（红 5，其中三条是误阻断），而**删掉**它
+  才是这个开关真正的语义（红 3）。这张表上的数字被独立 review 抓到过**四次**，每次都是
+  「抄了上一版」或「变异构造与描述不符」。记形态可复跑、可证伪；记条数只是给下一个人
+  一个对不上的数。
 
 ## 连带
 
@@ -30,7 +49,7 @@
 
 - [x] **Major**：`changedFilesSince` 的 JSDoc 还是旧判据的说明，**方向还是反的**（说线性档挡得住「加了又删」，现在正相反），`null` 成因也漏了本次新增的「非祖先」。我在本文件里勾了「两档改三档」却只改了文件头——同一个函数的 JSDoc 没跟上
 - [x] **Major**：旧 change 顶部的「被取代」标注**划漏两条活句子**：D2 的「`amend` 与 `rebase` 不属于判定不了」（现在正相反）、已知口子里「`amend`/`rebase` 那一档挡不住加了又删」（方向整个反）。banner 扩到四处
-- [x] Minor：「`amend` / `rebase` 之后一律重审」是**绝对化表述**——改写更早的提交、标记仍是祖先时走正常判定并可能放行（reviewer 实测）。脚本、`rules/`、`design.md` 三处都改成按「标记还是不是祖先」说
+- [x] Minor：「`amend` / `rebase` 之后一律重审」是**绝对化表述**——改写标记**之后**的提交时标记仍是祖先，走正常判定并可能放行（reviewer 实测）。改成按「标记还是不是祖先」说；**第一版只改了三处、漏了三处**（`rules` 的第二处、测试注释、`proposal`），第二轮 review 用 grep 全扫出来才补齐
 - [x] Minor：删掉并集时代的 `join('\n')` → split 往返，连同只为它存在的 `codeChangedFromDiff`；测试注释里那套「`git log` 会为每个提交各打印一次、所以要去重」的死机制一并清掉
 - [x] Minor：变异表数字按最终 HEAD 整表重跑改对
 

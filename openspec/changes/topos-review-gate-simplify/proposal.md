@@ -31,7 +31,9 @@ marker 必须是 HEAD 的祖先，且 git diff --no-renames marker..HEAD 全是�
 
 - 删除 `logArgsFor`、`mergedFileList`、并集逻辑与祖先分档；`changedFilesSince` 变成「非祖先即 `null`」+ 一次 `git diff`。
 - 保留：豁免集（`isNonCodePath` / `DOC_DIRS` / `DOC_EXTENSIONS`）、`--no-renames`、`isRecordedSha`、放行留声、「判定不了一律当没审过」。
-- 随之删掉的用例：`merge -s ours`、合并夹带、合并夹带后又删掉、加了又删、并集去重。新增：`amend` 之后一律阻断。
+- 随之**删掉**的用例：`merge -s ours`、合并夹带后又删掉、`logArgsFor` / `mergedFileList` / `codeChangedFromDiff` 的纯函数用例。
+- **保留但翻转期望**的：「加了又删」（阻断 → 放行，如实钉住代价）、「合并夹带」（改名为「留在树里」，仍然阻断，与前者成对钉边界）。
+- **新增**：改写到标记本身之后（标记非祖先）阻断。
 
 ## 这不是「纯增强」——权衡如实写在这里
 
