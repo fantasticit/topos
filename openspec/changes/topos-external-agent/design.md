@@ -1,5 +1,28 @@
 # 外部 Agent 设计
 
+## UX v4：在当前对话中 @ 执行者
+
+日期：2026-09-08。状态：实现前设计初稿；用户已明确交互方向与每条消息只指定一个 Agent，尚未单独确认本版图片。v4 替代 v1–v3 中先创建独立外部会话再提交任务的主要入口；配置和差异管理继续保留。
+
+参考 Clowder 的 `packages/web/src/components/ChatInput.tsx`、`ChatInputMenus.tsx`：光标处输入 @，候选菜单贴着输入框弹出，方向键选择、Enter/Tab 确认、Esc 关闭，选中后继续输入并发送。借鉴交互而不复制其品牌、角色或业务概念。
+
+- 主入口是现有对话输入框。@ 候选在文件引用之外新增执行者分组，包含启用的外部档案及返回 Topos 的选项；每条消息一个执行者。
+- 选择后显示明确的 @Agent 标识及执行目录，在同一个输入框提交。后续可继续当前执行者，也可再次 @ 切换。切换不改变现有平台会话的引擎绑定，不迁移 Provider 历史；每个外部执行者保留独立任务会话和工作树。
+- 用户消息、授权请求、Agent 输出和任务状态留在当前对话。日志标明实际执行者，外部任务详情和差异是消息附近的次级动作，不要求跳转页面才能继续下发指令。
+- 外部指令在 Topos 主模型校验之前路由；没有主模型仍能 @ 外部 Agent。未选择外部执行者时继续原生流程。输入区不提升原生提交权限。
+- 授权仍按任务冻结实际目录、Git 基线、Provider 档案和权限。@ 选择本身不授权、不启动；待授权、拒绝、取消、运行队列和错误在当前对话内处理。
+- 默认执行目录为当前工作区的文件目录，可在发送前修改。再次指向同一执行者与项目目录时复用其外部会话；不同目录属于新任务。切换 Agent 不自动共享另一工作树尚未合入的修改。
+
+可编辑源：[ux-mentions-v4.html](assets/ux-mentions-v4.html)，渲染脚本：[render-mentions-v4.mjs](assets/render-mentions-v4.mjs)。模式为 Operate，沿用现有象外主题与输入框交互。
+
+![M1 @ 候选](assets/m-menu-v4.png)
+![M2 直接提交](assets/m-selected-v4.png)
+![M3 对话内授权](assets/m-authorization-v4.png)
+![M4 回复与继续](assets/m-reply-v4.png)
+![M5 同一对话切换执行者](assets/m-switch-v4.png)
+
+亮暗主题与窄窗口见 spec。以下旧版 UX 保留作为设计过程记录，主要入口已由 v4 替代。
+
 ## 架构裁决
 
 - 新增 `@topos/plugin-external-agent`，依赖 core 与 plugin-work。Provider 与协议解析留在插件。
