@@ -1,11 +1,10 @@
+import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
+import '@/shared/theme/antd-button.css';
 import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
 import { useState } from 'react';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
-import {
-  RequestInteractionProvider,
-  RequestWaiting,
-} from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
+import { RequestInteractionProvider } from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
 import {
   applyFrame,
   emptyTranscript,
@@ -64,7 +63,7 @@ let pending: PendingRequest =
         id: 'request',
         request: {
           type: 'input',
-          prompt: `是否发送这条消息？\n\n收件人：o9cq801FqfcKEFjX8gRAzlEe8xzo@im.wechat\n\n${Array.from(
+          prompt: `是否发送这条消息？\n\n收件人：示例成员\n\n${Array.from(
             { length: 6 },
             () =>
               '以下是待发送的材料原文。请核对收件人与内容，确认后继续处理。此处使用示例材料检验长内容的展开与收起，不会发送真实消息。',
@@ -138,7 +137,19 @@ function Preview() {
               requestOutcomes: outcomes,
             }}
           />
-          <RequestWaiting />
+          <div style={{ marginTop: 48 }} data-preview-composer>
+            <AppComposer
+              workspaceId="preview"
+              sandboxMode="workspace-write"
+              placement="transcript"
+              dispatch={() => undefined}
+              busy={!answered}
+              {...(answered ? {} : { pending })}
+            />
+          </div>
+          <button data-remote-answer onClick={() => setAnswered(true)}>
+            模拟通道已回答
+          </button>
         </RequestInteractionProvider>
       </div>
     </ConfigProvider>

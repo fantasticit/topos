@@ -1,5 +1,5 @@
 import {
-  RequestWaiting,
+  ComposerRequest,
   useRequestInteraction,
 } from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
 /* eslint-disable max-lines -- 输入、待答与装配状态需保持同一组件文件，后续单独拆分。 */
@@ -855,7 +855,7 @@ function AnsweringComposer(props: {
           <div className={styles.body}>
             <div className={styles.field}>
               {interaction?.pending?.id === props.pending.id ? (
-                <RequestWaiting />
+                <ComposerRequest />
               ) : (
                 <ComposerAnswer
                   pending={props.pending}

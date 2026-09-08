@@ -1,11 +1,7 @@
 import { approvalViolationTarget } from '@/features/conversation/model/requests/approval-presentation.js';
 import { Card, Space, Tag, Typography } from 'antd';
 import { CircleCheck, CircleSlash, MessageCircleQuestion, ShieldAlert } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import {
-  InlineRequestAnswer,
-  useRequestInteraction,
-} from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
+import { useEffect, useState, type ReactNode } from 'react';
 import { RequestPrompt } from '@/features/conversation/ui/requests/RequestPrompt.js';
 
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
@@ -13,9 +9,8 @@ import styles from '@/features/conversation/ui/requests/request-card.module.css'
 import { requestToneOf } from '@/shared/lib/agent-identity.js';
 import { toolLabelOf } from '@/shared/lib/process-names.js';
 
-/** 请求按事件顺序展示；只有当前队头提供可提交的表单。 */
+/** 对话记录保留请求详情，作答表单由聊天输入区承载。 */
 export function RequestCard(props: { row: GuiRow }) {
-  const interaction = useRequestInteraction();
   const [expanded, setExpanded] = useState(false);
   const type = props.row.requestType ?? 'unknown';
   const status = props.row.status;
@@ -28,6 +23,9 @@ export function RequestCard(props: { row: GuiRow }) {
    * 退回「等你作答」，还各带一句"等待你的回应"，而输入区那边根本没有它们。
    */
   const pending = props.row.frozen !== true;
+  useEffect(() => {
+    setExpanded(false);
+  }, [pending]);
   const choices = props.row.choiceIds ?? [];
   return (
     <Card
@@ -49,13 +47,11 @@ export function RequestCard(props: { row: GuiRow }) {
       {...(status === undefined ? {} : { 'data-request-status': status })}
       {...(choices.length === 0 ? {} : { 'data-request-choices': choices.join(',') })}
     >
-      <details open={pending || expanded} className={styles.history}>
+      <details open={expanded} className={styles.history}>
         <summary
           onClick={(event) => {
             event.preventDefault();
-            if (!pending) {
-              setExpanded(!expanded);
-            }
+            setExpanded(!expanded);
           }}
         >
           <RequestHead
@@ -65,11 +61,7 @@ export function RequestCard(props: { row: GuiRow }) {
             approvalScope={props.row.approvalScope}
           />
         </summary>
-        {pending && interaction?.pending?.id === props.row.id ? (
-          <InlineRequestAnswer key={props.row.id} interaction={interaction} />
-        ) : (
-          <RequestBody row={props.row} />
-        )}
+        <RequestBody row={props.row} />
       </details>
     </Card>
   );
@@ -148,7 +140,10 @@ function headTitle(
     return '权限请求';
   }
   if (type === 'input') {
-    return '提问';
+    if (pending) {
+      return '提问';
+    }
+    return status === 'answered' ? '已回答' : '提问记录';
   }
   return pending ? '待处理' : '请求';
 }

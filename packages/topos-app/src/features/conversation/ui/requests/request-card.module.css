@@ -26,7 +26,6 @@
 .history > summary:focus-visible {
   outline: var(--focus-ring);
 }
-.inline,
 .body {
   margin-left: calc(var(--icon-inline-box) + 8px);
 }
@@ -36,19 +35,9 @@
   padding: 0;
   border: 0;
 }
-.inline [data-answer-card],
-.inline [data-permission-panel] {
-  max-height: none;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.inline [data-answer-scroll],
-.inline [data-permission-scroll] {
-  overflow: visible;
-}
-.inline [data-permission-header] {
-  display: none;
+.inline {
+  min-width: 0;
+  width: 100%;
 }
 .feedback {
   margin: 8px 0 0;

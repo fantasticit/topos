@@ -17,4 +17,19 @@
 ![删除确认](assets/implemented-manage-light-900.png)
 ![真实转录审批](assets/implemented-transcript-light-430.png)
 
-本机日志：`/tmp/topos-desktop-ux-final-tests.log`、`/tmp/topos-desktop-ux-final-browser.log`、`/tmp/topos-desktop-ux-recovery.log`、`/tmp/topos-desktop-ux-mutation.log`。推送门禁结果随后补充。
+本机日志：`/tmp/topos-desktop-ux-final-tests.log`、`/tmp/topos-desktop-ux-final-browser.log`、`/tmp/topos-desktop-ux-recovery.log`、`/tmp/topos-desktop-ux-mutation.log`。S1 推送门禁通过：app 2663 条、浏览器 20 条，另有专项 198 条及审计 31 条通过；PR #96 已创建。
+
+## S2 补充修复
+
+设计提交 `0cd9d85c` 先于实现。回到真实 AppComposer 的唯一作答表单，转录记录可展开；宿主外部应答广播真实未决名单，live-state 同步移除。若先展开记录再外部回答，记录也会收起。连接器与 MCP 标签页移除重复大标题。
+
+- Red：输入区唯一作答断言 1 红、宿主回答广播断言 1 红。
+- Green：应用请求与状态专项 30 条、宿主应答与通道专项 20 条、浏览器 7 条通过。
+- 变异：禁用广播后宿主回归 1 红，逐字节恢复后 20 条通过。
+- 宿主类型检查首次缺少依赖包声明，完成依赖构建后通过。
+- 独立审查发现「先展开再回答未收起」，修复后补用例通过。
+- 本轮模拟外部回答，不连接真实微信账号，不生成安装包。
+
+![输入区提问](assets/implemented-s2-question-light.png)
+![窄窗口审批](assets/implemented-s2-approval-dark.png)
+![窄窗口多选](assets/implemented-s2-multiple-light.png)
