@@ -269,22 +269,30 @@ function changedFilesSince(markerSha, globalArgs = []) {
     return null;
   }
   /*
-   * **两档各一条路，各自是那一档的完整答案。**
+   * **两条都要问，取并集。** 各自兜住对方看不见的那一半：
    *
-   *  - marker 还是 HEAD 的祖先（`git push` 的常态）：走 `git log --name-only --cc`。
-   *    范围内每个提交碰过什么都算数，「加了又删」挡得住；`--cc` 让**合并提交自己那份
-   *    改动**也展开——不加它，冲突解决时 `git add -A` 夹带进来的文件一个字都不打印
-   *    （`--diff-merges=off` 是默认），独立 review 实测复现过。
-   *  - marker 不是祖先（`commit --amend`、`rebase`）：那段历史已经不存在，只能比两棵树。
-   *    这一档天然只看得见净变化——「加了又删」在这里挡不住，如实记在 change 的已知口子。
+   *  - `git log --name-only --cc` 逐个提交看碰过什么：「加了又删」挡得住；`--cc` 让
+   *    合并提交自己那份改动也展开（不加它，冲突解决时 `git add -A` 夹带进来的文件一个
+   *    字都不打印）。
+   *  - `git diff` 比两棵**树**：`--cc` 只打印「与**所有**父都不同」的文件，于是
+   *    `git merge -s ours` 把一个已审的修复整个换回旧版本时，log 一个字都不说——那份
+   *    文件相对某个父没有变化。树对比看得见。
    *
-   * 曾经两条一起跑取并集，但 `--cc` 补上之后 log 那条在它自己那一档已经是超集：夹带
-   * 进来的文件在每个父里都不存在，`--cc` 必然打印它。留着树对比只是一条杀不死的冗余，
-   * 按本仓的规矩不留。
+   * **中间一度以为 log 加了 `--cc` 之后已是超集、把树对比撤了，那是错的**：当时的依据
+   * 是「只用 log」这个变异杀不死，而真正的原因是**缺一条 `-s ours` 的用例**，不是那条
+   * 腿冗余。用变异杀不死去论证代码可以删，因果是反的——正确反应是把断言挪到有区分力
+   * 的那一层。独立 review 实测了这个回归：门禁 `exit 0`，还打出「代码树未变」。
+   *
+   * marker 不是 HEAD 祖先时（`amend` / `rebase`）那段历史已经不存在，只剩树对比，
+   * 那一档天然只看得见净变化。
    */
   const linear = gitSucceeds(['merge-base', '--is-ancestor', markerSha, 'HEAD'], globalArgs);
-  const out = gitOutput(linear ? logArgsFor(markerSha) : diffArgsFor(markerSha), globalArgs);
-  return out === null ? null : mergedFileList(out);
+  const fromDiff = gitOutput(diffArgsFor(markerSha), globalArgs);
+  const fromLog = linear ? gitOutput(logArgsFor(markerSha), globalArgs) : '';
+  if (fromDiff === null || fromLog === null) {
+    return null;
+  }
+  return mergedFileList(fromDiff, fromLog);
 }
 
 function readMarker(globalArgs = []) {

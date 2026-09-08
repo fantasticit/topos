@@ -311,7 +311,9 @@ function runGuard(root: string): { status: number | null; stderr: string } {
 describe('推送门禁跑起来之后', () => {
   test('只改了文档：放行，并且**留下一行说明**', () => {
     const { root } = repositoryWithReview();
+    // 同一份文档跨两个提交各改一次：`git log` 会为它打印两次，不去重就会说成「2 个文件」。
     commitFile(root, 'rules/a.md', '改了规矩\n');
+    commitFile(root, 'rules/a.md', '又改了一版\n');
 
     const { status, stderr } = runGuard(root);
 
@@ -365,8 +367,8 @@ describe('推送门禁跑起来之后', () => {
 
   /*
    * **合并提交那一档。** `git log --name-only` 默认不展开合并提交的文件列表，于是只
-   * 存在于合并提交里的改动（冲突解决时顺手带进来的那种）一个字都不打印——只靠 log
-   * 判定的话，门禁会放行并打出「代码树未变」。树对比兜住的正是这一半。
+   * 存在于合并提交里的改动（冲突解决时顺手带进来的那种）一个字都不打印。杀掉这条的
+   * 是 `--cc`；树对比那条腿守的是另一档（`merge -s ours`，见下面那条用例）。
    */
   test('合并提交里夹带的代码：仍然阻断', () => {
     const { root } = repositoryWithReview();
@@ -380,6 +382,32 @@ describe('推送门禁跑起来之后', () => {
     writeFileSync(path.join(root, 'packages', 'a', 'src', 'evil.ts'), 'export const x = 1;\n');
     git(root, 'add', '-A');
     git(root, 'commit', '--quiet', '--no-verify', '-m', '合并 side');
+
+    expect(runGuard(root).status).toBe(2);
+  });
+
+  /*
+   * **`merge -s ours` 把一个已审的修复整个换回旧版本。**
+   *
+   * `--cc` 只打印「与**所有**父都不同」的文件，而这次合并的结果恰好等于某个父——于是
+   * log 一个字都不说，只有树对比看得见。这条用例就是「树对比那条腿不是冗余」的证据：
+   * 撤掉它，门禁会放行并打出「代码树未变」（独立 review 实测过这个回归）。
+   */
+  test('merge -s ours 撤销已审的修复：仍然阻断', () => {
+    const { root } = repositoryWithReview();
+    commitFile(root, 'packages/a/src/auth.ts', 'export const auth = "OLD";\n');
+    git(root, 'checkout', '--quiet', '-b', 'side');
+    // 主线把它修好，并把这一版记成「已审」。
+    git(root, 'checkout', '--quiet', '-');
+    commitFile(root, 'packages/a/src/auth.ts', 'export const auth = "FIXED";\n');
+    const marker = path.join(git(root, 'rev-parse', '--absolute-git-dir'), 'topos-review-ok');
+    writeFileSync(marker, `${git(root, 'rev-parse', 'HEAD')}\n`);
+    // 旁支只改了文档，然后用 -s ours 把主线的修复整个吞掉。
+    git(root, 'checkout', '--quiet', 'side');
+    commitFile(root, 'rules/side.md', '旁支的文档\n');
+    git(root, 'merge', '--quiet', '-s', 'ours', '--no-verify', '-m', '吞掉主线', 'main');
+    git(root, 'checkout', '--quiet', 'main');
+    git(root, 'merge', '--quiet', '--ff-only', 'side');
 
     expect(runGuard(root).status).toBe(2);
   });
