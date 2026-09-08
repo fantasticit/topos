@@ -4,7 +4,7 @@ import type {
   ConnectorAttachment,
   Credential,
   SendTarget,
-} from '@topos/plugin-connectors';
+} from '@topos/plugin-assistant-channels';
 import { BASE_URL, objectOf, request } from './http.js';
 
 const CDN_BASE_URL = 'https://novac2c.cdn.weixin.qq.com/c2c';

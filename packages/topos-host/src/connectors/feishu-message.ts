@@ -1,4 +1,4 @@
-import type { InboundMessage } from '@topos/plugin-connectors';
+import type { InboundMessage } from '@topos/plugin-assistant-channels';
 
 function record(raw: unknown): Record<string, unknown> {
   return typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};

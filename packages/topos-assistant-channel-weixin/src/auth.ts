@@ -1,4 +1,4 @@
-import type { AuthSession, AuthState } from '@topos/plugin-connectors';
+import type { AuthSession, AuthState } from '@topos/plugin-assistant-channels';
 import { BASE_URL, request, trustedBase } from './http.js';
 
 export async function authorize(

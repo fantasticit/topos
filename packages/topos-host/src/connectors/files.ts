@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { resolveWithinWorkspace } from '@topos/core';
-import type { ConnectorAttachment, ConnectorMediaKind } from '@topos/plugin-connectors';
+import type { ConnectorAttachment, ConnectorMediaKind } from '@topos/plugin-assistant-channels';
 
 import type { ToposHost } from '../host.js';
 

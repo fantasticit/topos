@@ -6,7 +6,7 @@ import {
   type ConnectorAdapterContext,
   type ConnectorAttachment,
   type InboundMessage,
-} from '@topos/plugin-connectors';
+} from '@topos/plugin-assistant-channels';
 import { authorize } from './auth.js';
 import { BASE_URL, objectOf, request } from './http.js';
 import { WEIXIN_ICON } from './icon.js';

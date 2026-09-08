@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { InputResponder } from '@topos/core';
-import { createConnectorStore, type ConnectorAttachment } from '@topos/plugin-connectors';
+import { createConnectorStore, type ConnectorAttachment } from '@topos/plugin-assistant-channels';
 import { expect, it, vi } from 'vitest';
 
 import { connectorTools } from '@/connectors/tools.js';

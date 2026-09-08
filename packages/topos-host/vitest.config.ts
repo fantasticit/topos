@@ -44,9 +44,18 @@ export default defineConfig({
         __dirname,
         '../topos-plugin-automation/src/node/host-state.ts',
       ),
-      '@topos/plugin-connectors': path.resolve(__dirname, '../topos-connectors/src/index.ts'),
-      '@topos/connector-weixin': path.resolve(__dirname, '../topos-connector-weixin/src/index.ts'),
-      '@topos/connector-wecom': path.resolve(__dirname, '../topos-connector-wecom/src/index.ts'),
+      '@topos/plugin-assistant-channels': path.resolve(
+        __dirname,
+        '../topos-plugin-assistant-channels/src/index.ts',
+      ),
+      '@topos/assistant-channel-weixin': path.resolve(
+        __dirname,
+        '../topos-assistant-channel-weixin/src/index.ts',
+      ),
+      '@topos/assistant-channel-wecom': path.resolve(
+        __dirname,
+        '../topos-assistant-channel-wecom/src/index.ts',
+      ),
 
       '@topos/core/thinking': path.resolve(__dirname, '../topos-core/src/model/thinking.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),

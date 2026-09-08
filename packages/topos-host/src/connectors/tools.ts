@@ -1,5 +1,5 @@
 import type { InputResponder, Tool } from '@topos/core';
-import type { Binding, ConnectorAttachment } from '@topos/plugin-connectors';
+import type { Binding, ConnectorAttachment } from '@topos/plugin-assistant-channels';
 import type { ToposHost } from '../host.js';
 import { connectorAttachments, connectorFileRefs } from './files.js';
 import { connectorManagerFor } from './wiring.js';

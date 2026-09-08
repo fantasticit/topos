@@ -1,5 +1,5 @@
 import { Client, WSClient, EventDispatcher, Domain } from '@larksuiteoapi/node-sdk';
-import { DeliveryError, type Credential } from '@topos/plugin-connectors';
+import { DeliveryError, type Credential } from '@topos/plugin-assistant-channels';
 
 export interface FeishuTransport {
   identity(signal: AbortSignal): Promise<string>;

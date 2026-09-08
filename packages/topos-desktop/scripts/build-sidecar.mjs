@@ -240,9 +240,12 @@ export const SIDECAR_PACKAGES = Object.freeze([
   Object.freeze({ name: '@topos/core', dir: 'topos-core' }),
   Object.freeze({ name: '@topos/host', dir: 'topos-host' }),
   Object.freeze({ name: '@topos/doctor', dir: 'topos-doctor' }),
-  Object.freeze({ name: '@topos/plugin-connectors', dir: 'topos-connectors' }),
-  Object.freeze({ name: '@topos/connector-weixin', dir: 'topos-connector-weixin' }),
-  Object.freeze({ name: '@topos/connector-wecom', dir: 'topos-connector-wecom' }),
+  Object.freeze({
+    name: '@topos/plugin-assistant-channels',
+    dir: 'topos-plugin-assistant-channels',
+  }),
+  Object.freeze({ name: '@topos/assistant-channel-weixin', dir: 'topos-assistant-channel-weixin' }),
+  Object.freeze({ name: '@topos/assistant-channel-wecom', dir: 'topos-assistant-channel-wecom' }),
   // 随仓预制的专家与专家团：`dist` 只有一个读取函数，真东西全在 `assets/`
   // （`PACKAGE_PARTS` 已经含它）。漏铺的现象是专家清单里少了 27 个人，零报错。
   Object.freeze({ name: '@topos/experts', dir: 'topos-experts' }),

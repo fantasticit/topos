@@ -51,7 +51,7 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "streamdown": "^2.5.0",
-    "@topos/plugin-connectors": "workspace:*",
+    "@topos/plugin-assistant-channels": "workspace:*",
     "@topos/plugin-wiki": "workspace:*",
     "@topos/ui": "workspace:*"
   },

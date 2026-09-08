@@ -1,7 +1,15 @@
 {
-  "name": "@topos/plugin-connectors",
+  "name": "@topos/assistant-channel-weixin",
   "version": "0.0.1",
-  "description": "通用消息连接器运行时与可插拔提供方契约",
+  "description": "微信助理消息通道提供方",
+  "toposKernel": {
+    "entry": "dist/index.js",
+    "registers": {
+      "connectors": [
+        "weixin"
+      ]
+    }
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -27,7 +35,9 @@
     "lint": "eslint src test --ext .ts --max-warnings=0",
     "format": "prettier --write src test"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@topos/plugin-assistant-channels": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "^22.7.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",

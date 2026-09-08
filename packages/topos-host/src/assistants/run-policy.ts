@@ -1,4 +1,4 @@
-import { createConnectorStore } from '@topos/plugin-connectors';
+import { createConnectorStore } from '@topos/plugin-assistant-channels';
 import type { ToposHost } from '../host.js';
 import { assistantStore, legacyAssistantId } from './store.js';
 

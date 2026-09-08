@@ -4,8 +4,13 @@ export type {
   Connection,
   ConnectorDefinition,
   Delivery,
-} from '@topos/plugin-connectors';
-import type { Binding, Connection, ConnectorDefinition, Delivery } from '@topos/plugin-connectors';
+} from '@topos/plugin-assistant-channels';
+import type {
+  Binding,
+  Connection,
+  ConnectorDefinition,
+  Delivery,
+} from '@topos/plugin-assistant-channels';
 
 export type ConnectorDraft = Omit<Connection, 'id' | 'provider' | 'revision' | 'health'>;
 

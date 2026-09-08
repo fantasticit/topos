@@ -3,7 +3,7 @@ import {
   assertConnectorProvider,
   type ConnectorProvider,
   type ConnectorProviderRegistry,
-} from '@topos/plugin-connectors';
+} from '@topos/plugin-assistant-channels';
 
 export interface ConnectorProviderContribution {
   readonly pluginId: string;

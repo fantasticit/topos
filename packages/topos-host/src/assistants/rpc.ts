@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { ToposHost } from '../host.js';
 import { requiredBoolean, requiredString, optionalString } from '../json-rpc.js';
 import { connectorManagerFor } from '../connectors/wiring.js';
-import type { ConnectorState } from '@topos/plugin-connectors';
+import type { ConnectorState } from '@topos/plugin-assistant-channels';
 import { assistantStore, legacyAssistantId, type AssistantProfile } from './store.js';
 
 export const ASSISTANT_METHODS = [

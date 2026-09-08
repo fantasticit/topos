@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { InboundMessage } from '@topos/plugin-connectors';
+import type { InboundMessage } from '@topos/plugin-assistant-channels';
 
 export interface ChannelDocuments {
   read(key: string): Promise<string | null>;

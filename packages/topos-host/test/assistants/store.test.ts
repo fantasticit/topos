@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assistantRoutingStore, assistantStore } from '@/assistants/store.js';
-import { createConnectorStore, type Connection } from '@topos/plugin-connectors';
+import { createConnectorStore, type Connection } from '@topos/plugin-assistant-channels';
 
 const connection: Connection = {
   id: 'old',

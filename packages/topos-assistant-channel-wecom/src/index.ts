@@ -1,4 +1,7 @@
-import type { ConnectorProvider, ConnectorProviderRegistry } from '@topos/plugin-connectors';
+import type {
+  ConnectorProvider,
+  ConnectorProviderRegistry,
+} from '@topos/plugin-assistant-channels';
 import { createWecomAdapter } from './adapter.js';
 
 export { createWecomAdapter } from './adapter.js';

@@ -1,7 +1,7 @@
-import { weixinProvider } from '@topos/connector-weixin';
-import { wecomProvider } from '@topos/connector-wecom';
+import { weixinProvider } from '@topos/assistant-channel-weixin';
+import { wecomProvider } from '@topos/assistant-channel-wecom';
 import { FEISHU_ICON } from '../connectors/feishu-icon.js';
-import { createConnectorStore } from '@topos/plugin-connectors';
+import { createConnectorStore } from '@topos/plugin-assistant-channels';
 import type { ToposHost } from '../host.js';
 import { assistantStore, legacyAssistantId } from './store.js';
 

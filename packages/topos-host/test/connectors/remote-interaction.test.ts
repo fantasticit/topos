@@ -6,7 +6,7 @@ import {
   type Binding,
   type Connection,
   type InboxItem,
-} from '@topos/plugin-connectors';
+} from '@topos/plugin-assistant-channels';
 import {
   createConnectorDispatch,
   remoteQuestionText,

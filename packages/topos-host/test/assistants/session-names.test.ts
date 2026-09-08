@@ -1,6 +1,6 @@
-import { weixinProvider } from '@topos/connector-weixin';
+import { weixinProvider } from '@topos/assistant-channel-weixin';
 import { expect, it } from 'vitest';
-import { createConnectorStore } from '@topos/plugin-connectors';
+import { createConnectorStore } from '@topos/plugin-assistant-channels';
 import { userTurnFrame } from '@/session-frames.js';
 import { assistantStore } from '@/assistants/store.js';
 import { openWorkspace, withHost } from '@/../test/support.js';
