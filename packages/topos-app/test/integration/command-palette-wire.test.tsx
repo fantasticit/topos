@@ -106,6 +106,18 @@ it('面板打开时把当前工作区的产物拉进来——「我的文件」�
   await waitFor(() =>
     expect(bridge.call).toHaveBeenCalledWith('library.search', { workspaceId: 'w' }),
   );
+
+  /*
+   * **断言必须落在"那一行画出来了"这一层。**
+   *
+   * 只断言 RPC 发出去过，区分力是零：宿主答的行不带出处，界面若不盖上，整批会被范围
+   * 过滤静默滤掉——面板上那一格恒为 0，而 RPC 断言照样绿。第三轮的 bug 就是这么溜过去的。
+   */
+  const input = document.querySelector('[data-palette-input]') as HTMLInputElement;
+  fireEvent.change(input, { target: { value: '校准' } });
+  await waitFor(() =>
+    expect(document.querySelector('[data-palette-row="file:a1"]')).not.toBeNull(),
+  );
 });
 
 it('侧边栏那枚放大镜就是面板的入口，侧栏里不再单独摆一个搜索框', () => {

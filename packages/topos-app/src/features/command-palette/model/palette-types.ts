@@ -34,7 +34,12 @@ export type PaletteAction =
   | { readonly type: 'open-session'; readonly sessionId: string }
   | { readonly type: 'select-workspace'; readonly workspaceId: string }
   | { readonly type: 'open-file'; readonly fileId: string; readonly workspaceId?: string }
-  | { readonly type: 'reveal-file'; readonly fileId: string }
+  | {
+      readonly type: 'reveal-file';
+      readonly fileId: string;
+      /** 它在哪个工作区。**别处的文件必须带上**，否则宿主拿当前工作区去查，查不到。 */
+      readonly workspaceId?: string | undefined;
+    }
   | { readonly type: 'route'; readonly route: PaletteDestination }
   | { readonly type: 'open-settings' }
   | { readonly type: 'toggle-sidebar' }

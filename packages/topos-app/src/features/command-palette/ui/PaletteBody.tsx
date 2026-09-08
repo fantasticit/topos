@@ -21,6 +21,7 @@ export function PaletteBody(props: {
   readonly pending: boolean;
   readonly pendingSeconds: number;
   readonly failed: boolean;
+  readonly filesUnavailable: boolean;
   readonly emptyTitle: string | undefined;
   readonly emptyBody: string;
   readonly confirmSubject: string | undefined;
@@ -68,6 +69,13 @@ export function PaletteBody(props: {
               </Button>
             </span>
           </PaletteNotice>
+        ) : null}
+        {props.filesUnavailable && !confirming ? (
+          <PaletteNotice
+            kind="error"
+            title="这个工作区的文件暂时读不到"
+            body="后台服务没有答上这个工作区的产物清单，下面只列出当前任务产出的文件。可以重开面板重试，或在「设置 → 诊断」中查看后台服务状态。"
+          />
         ) : null}
         {props.emptyTitle === undefined || confirming ? null : (
           <PaletteNotice kind="empty" title={props.emptyTitle} body={props.emptyBody} />

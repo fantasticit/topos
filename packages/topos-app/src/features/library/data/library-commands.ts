@@ -65,15 +65,16 @@ export function retrievePayloadOf(
  * 实测 32532 行、13.4 MB（`use-session-library.ts` 记着这笔账），因此它只在用户明确
  * 要求跨工作区时才走；这一条只问当前这个工作区，是命令面板"按文件名找东西"的底料。
  *
- * 宿主不认这条方法时给空表：老版本的 sidecar 不该让面板整个打不开，代价至多是
- * 「我的文件」那一格为空。
+ * **失败不吞成空表**：宿主报错、超时、老版本 sidecar 不认这条方法——三种情况若都答
+ * 空表，屏幕上就是「我的文件 0」，而那**同时也是"这个工作区确实没有文件"的样子**。
+ * 用户与下一个评审者都没有办法分辨（这个恒 0 已经骗过两轮评审了）。抛出去，由调用方
+ * 决定怎么说。
  */
 export async function loadWorkspaceArtifacts(
   bridge: HostBridge,
   workspaceId: string,
 ): Promise<LibraryRow[]> {
-  const raw = await bridge.call('library.search', { workspaceId }).catch(() => []);
-  return asLibrary(raw);
+  return asLibrary(await bridge.call('library.search', { workspaceId }));
 }
 
 /**

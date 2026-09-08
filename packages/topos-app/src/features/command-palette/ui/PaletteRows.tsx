@@ -78,7 +78,7 @@ const ACTION_ICONS: Partial<Record<PaletteAction['type'], LucideIcon>> = {
   'select-workspace': Folder,
   'reveal-workspace': Folder,
   'open-file': FileText,
-  'reveal-file': FileText,
+  'reveal-file': Folder,
   'open-settings': Settings,
   'toggle-sidebar': PanelLeft,
   'toggle-artifacts': PanelRight,

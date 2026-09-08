@@ -30,6 +30,7 @@ it('确认盖着的时候，已经在跑的那次慢查询也不许留在屏幕�
       pending
       pendingSeconds={1.2}
       failed={false}
+      filesUnavailable={false}
       emptyTitle={undefined}
       emptyBody=""
       confirmSubject="季度绩效评语汇总"
@@ -56,6 +57,7 @@ it('确认盖着的时候，动作表一定不出现在屏幕上', () => {
       pending={false}
       pendingSeconds={0}
       failed={false}
+      filesUnavailable={false}
       emptyTitle={undefined}
       emptyBody=""
       confirmSubject="季度绩效评语汇总"
@@ -67,4 +69,30 @@ it('确认盖着的时候，动作表一定不出现在屏幕上', () => {
   );
   expect(document.querySelector('[data-palette-confirm]')).not.toBeNull();
   expect(document.querySelector('[data-palette-actions]')).toBeNull();
+});
+
+it('这个工作区的文件读不到时，那一档要说出来——不能装成「没有文件」', () => {
+  render(
+    <PaletteBody
+      listed={[]}
+      pinned={[]}
+      actionRows={[]}
+      actionsOpen={false}
+      activeId={undefined}
+      now={0}
+      needle=""
+      pending={false}
+      pendingSeconds={0}
+      failed={false}
+      filesUnavailable
+      emptyTitle={undefined}
+      emptyBody=""
+      confirmSubject={undefined}
+      onRun={vi.fn()}
+      onHover={vi.fn()}
+      onRetry={vi.fn()}
+      onNarrowBack={vi.fn()}
+    />,
+  );
+  expect(document.querySelector('[data-palette-notice="error"]')).not.toBeNull();
 });

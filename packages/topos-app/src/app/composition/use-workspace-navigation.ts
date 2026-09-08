@@ -42,9 +42,15 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
   const sidebarCollapsed = compactViewport ? !compactSidebarOpen : state.sidebarCollapsed;
   const sidebarState =
     sidebarCollapsed === state.sidebarCollapsed ? state : { ...state, sidebarCollapsed };
-  const openTranscriptArtifact = (id: string) => {
+  /**
+   * 拿着**整行**去开预览。
+   *
+   * 与 `openTranscriptArtifact` 的分工：那一条只有 id，得回查当前会话那份产物清单
+   * （`props.library`）——而命令面板递过来的文件多半**不在**那份里（它搜的是整个
+   * 工作区）。查不到就落到一个只有 id 的兜底行，预览标题于是印着裸产物标识而不是文件名。
+   */
+  const openArtifactRow = (item: LibraryRow) => {
     const sessionId = state.currentSessionId;
-    const item = libraryItemOf(id, props.library);
     void openLibraryRow(
       item,
       {
@@ -55,6 +61,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
       (value) => setTranscriptExplanation(value === null ? null : { sessionId, value }),
     );
   };
+  const openTranscriptArtifact = (id: string) => openArtifactRow(libraryItemOf(id, props.library));
   const [searchOpen, setSearchOpen] = useState(false);
   /*
    * **这几条动作有两个消费者**：快捷键那一层，与命令面板里同名的那几条命令。
@@ -112,6 +119,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     sidebarCollapsed,
     sidebarState,
     openTranscriptArtifact,
+    openArtifactRow,
     commands,
     busy,
     searchOpen,

@@ -42,7 +42,8 @@ export function WorkspacePalette(props: {
   readonly onStop: () => void;
   readonly onToggleSidebar: () => void;
   readonly onToggleArtifacts: () => void;
-  readonly onOpenFile: (id: string) => void;
+  /** 打开一件产物的预览。**收整行**，不收 id——理由见 `openArtifactRow`。 */
+  readonly onOpenFile: (row: LibraryRow) => void;
 }) {
   const { state, dispatch, bridge } = props;
   /*
@@ -64,6 +65,8 @@ export function WorkspacePalette(props: {
    * 在面板打开的那一刻问一次，不在启动时：那次全量是 main 刚刚为性能拿掉的东西。
    */
   const [workspaceFiles, setWorkspaceFiles] = useState<readonly LibraryRow[]>([]);
+  /** 这个工作区的文件读不到了。**与"确实没有文件"必须分得开**（见 `loadWorkspaceArtifacts`）。 */
+  const [filesUnavailable, setFilesUnavailable] = useState(false);
   const open = state.overlay === 'palette';
 
   useEffect(() => {
@@ -72,6 +75,7 @@ export function WorkspacePalette(props: {
       //（切了工作区之后甚至会冒出已归档任务的幽灵行）。
       setWider({ sessions: [], files: [] });
       setWorkspaceFiles([]);
+      setFilesUnavailable(false);
       return undefined;
     }
     if (bridge === undefined || state.workspaceId === '') {
@@ -80,32 +84,40 @@ export function WorkspacePalette(props: {
     }
     let dropped = false;
     const workspaceId = state.workspaceId;
-    void loadWorkspaceArtifacts(bridge, workspaceId).then((files) => {
-      // 应答回来时面板可能已经关了，或者人已经切走了工作区。
-      if (dropped) {
-        return;
-      }
-      /*
-       * **出处要自己盖上。** 单空间那一档（`library.search`）的行**不带 `workspaceId`**
-       * ——宿主知道问的是哪个空间，行里不重复写（`library-rpc.ts` 的 `artifactRowOf`）。
-       * 而面板按范围过滤时逐行比对这个字段：不盖的话每一行都是 `undefined`，
-       * 与当前工作区比不上，**整批被静默滤掉**，「我的文件」那一格恒为 0。
-       *
-       * 跨工作区那份（`library.search-all`）宿主会写出处，原样用它的。
-       */
-      setWorkspaceFiles(stampWorkspace(files, workspaceId));
-    });
+    void loadWorkspaceArtifacts(bridge, workspaceId)
+      .then((files) => {
+        // 应答回来时面板可能已经关了，或者人已经切走了工作区。
+        if (dropped) {
+          return;
+        }
+        /*
+         * **出处要自己盖上。** 单空间那一档（`library.search`）的行**不带 `workspaceId`**
+         * ——宿主知道问的是哪个空间，行里不重复写（`library-rpc.ts` 的 `artifactRowOf`）。
+         * 而面板按范围过滤时逐行比对这个字段：不盖的话每一行都是 `undefined`，
+         * 与当前工作区比不上，**整批被静默滤掉**，「我的文件」那一格恒为 0。
+         *
+         * 跨工作区那份（`library.search-all`）宿主会写出处，原样用它的。
+         */
+        setWorkspaceFiles(stampWorkspace(files, workspaceId));
+        setFilesUnavailable(false);
+      })
+      .catch(() => {
+        if (!dropped) {
+          setFilesUnavailable(true);
+        }
+      });
     return () => {
       dropped = true;
     };
   }, [open, bridge, state.workspaceId]);
 
   const sessions = mergeById(props.sessions, wider.sessions, (one) => one.sessionId);
-  const files: readonly PaletteFile[] = mergeById(
+  const rows = mergeById(
     mergeById(props.library, workspaceFiles, (one) => one.id),
     wider.files,
     (one) => one.id,
-  ).map((row) => ({
+  );
+  const files: readonly PaletteFile[] = rows.map((row) => ({
     id: row.id,
     name: row.name,
     at: row.createdAt,
@@ -134,11 +146,21 @@ export function WorkspacePalette(props: {
       return;
     }
     if (action.type === 'open-file') {
-      props.onOpenFile(action.fileId);
+      const row = rows.find((one) => one.id === action.fileId);
+      if (row === undefined) {
+        return;
+      }
+      /*
+       * **预览只画在转录那一屏**（`visibleTranscriptPreview` 的路由门）。冷启动与刚切完
+       * 工作区时缺省停在起始页——不切过去的话，面板收起、屏幕上一个字都不出现。
+       */
+      dispatch({ type: 'route', route: 'transcript' });
+      props.onOpenFile(row);
       return;
     }
     if (action.type === 'reveal-file') {
-      void props.actions?.revealArtifact(action.fileId);
+      // 别处的文件要把出处一起交出去，否则宿主拿当前工作区去查这个 id。
+      void props.actions?.revealArtifact(action.fileId, action.workspaceId);
       return;
     }
     if (action.type === 'reveal-workspace') {
@@ -209,6 +231,7 @@ export function WorkspacePalette(props: {
       busy={props.busy}
       currentSessionId={state.currentSessionId ?? undefined}
       scheme={state.scheme}
+      filesUnavailable={filesUnavailable}
       onClose={() => dispatch({ type: 'close-palette' })}
       onAction={run}
       {...(bridge === undefined

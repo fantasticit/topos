@@ -42,6 +42,8 @@ export interface CommandPaletteProps {
   readonly busy: boolean;
   readonly currentSessionId?: string | undefined;
   readonly scheme: 'light' | 'dark';
+  /** 这个工作区的文件读不到了——那一档要说出来，而不是装成"没有文件"。 */
+  readonly filesUnavailable?: boolean | undefined;
   readonly onClose: () => void;
   readonly onAction: (action: PaletteAction) => void;
   /**
@@ -406,6 +408,7 @@ export function CommandPalette(props: CommandPaletteProps) {
           pending={pending}
           pendingSeconds={elapsed}
           failed={failed}
+          filesUnavailable={props.filesUnavailable === true}
           onNarrowBack={() => setFailed(false)}
           emptyTitle={fallbackOnly ? `未找到与「${query.trim()}」匹配的内容` : undefined}
           emptyBody={`当前只在${scopeNote.replace('范围：', '')}内按任务标题、命令名与文件名匹配。可以扩大范围再搜一次，或直接用这句话开始一个新任务。`}

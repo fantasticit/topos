@@ -54,7 +54,7 @@ export function WorkspaceOverlays(props: {
         onStop={props.onStop}
         onToggleSidebar={navigation.commands.toggleSidebar}
         onToggleArtifacts={navigation.commands.onArtifacts}
-        onOpenFile={navigation.openTranscriptArtifact}
+        onOpenFile={navigation.openArtifactRow}
       />
       {navigation.activeExplanation === null ? null : (
         <ExplainOverlay
