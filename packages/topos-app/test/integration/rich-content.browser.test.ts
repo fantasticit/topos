@@ -229,9 +229,9 @@ it('审批长内容独立滚动，展开详情后确认与拒绝仍可操作', a
       await page.locator('[data-approval-details] summary').click();
       const command = page.locator('[data-approval-command]');
       await command.evaluate((e) => {
-        e.scrollTop = 1000;
+        e.scrollLeft = 1000;
       });
-      expect(await command.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
+      expect(await command.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
       const confirm = await page.locator('[data-answer-confirm]').boundingBox();
       expect(confirm!.y).toBeGreaterThanOrEqual(0);
       expect(confirm!.y + confirm!.height).toBeLessThan(700);
