@@ -172,3 +172,11 @@ Windows 先把监督进程加入带 `KILL_ON_JOB_CLOSE` 的 Job Object，再允�
 ![V9-2 暗色窄窗口](assets/conversation-dark-narrow-v9.png)
 
 设计源：[可编辑 HTML](assets/ux-conversation-v9.html)。V9-1 对应产物/交付内容/用量/终态，V9-2 对应窄窗与暗色。按钮可 Tab 聚焦与 Enter 打开，详情 Esc 返回原按钮；长路径和 JSON 换行。错误保留内容与重试入口，未知用量不显示零，非 Git 不显示合入入口。此图为设计初稿，不是实现截图。
+
+## UX v10：外部思考流可见（2026-09-09）
+
+状态：实现前初稿；复用既有 ProcessCard 思考折叠区和执行信息入口。外部轮次启动即明确执行者，Claude 已公开的 thinking_delta、Codex 已公开的 reasoning summary 进入独立思考区，正文/工具仍按原路径显示。思考不并入最终回答、复制正文和跨 Agent 历史。结束/取消/中断一并收束并可重放。签名、估算遥测和未公开内部推理不显示。键盘可展开/收起；亮暗窄窗沿用 v9 和原生组件。
+
+![V10-1 思考阶段](assets/thinking-v10.png)
+
+可编辑源：[UX HTML](assets/ux-thinking-v10.html)。该图为事前交互草图，示意文本不是真实 Agent 输出。
