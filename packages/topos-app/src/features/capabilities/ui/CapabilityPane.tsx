@@ -1,16 +1,15 @@
-import { Button, Card, Select, Tooltip } from 'antd';
-import { Blocks, Lock } from 'lucide-react';
+import { Button, Card, Tooltip } from 'antd';
+import { Blocks, Lock, Settings2 } from 'lucide-react';
+import { useRef, useState, type RefObject } from 'react';
 
 import { capabilityBlockLabelOf } from '@/features/capabilities/model/capability-label.js';
-import { groupedModelOptions, isListedModelCompatible } from '@/features/models/model/index.js';
-import {
-  type CapabilityModelBinding,
-  type CapabilityRow,
-} from '@/platform/host/contracts/capability-listings.js';
+import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import grid from '@/shared/ui/panes.module.css';
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { BRAND_NAME } from '../../../shared/lib/brand.js';
+import { CapabilityModelDialog } from './CapabilityModelDialog.js';
+import { CapabilityGlyph, capabilityDescriptionOf } from './capability-identity.js';
 import styles from './capability-pane.module.css';
 
 /**
@@ -36,12 +35,13 @@ export function CapabilityPane(props: {
   capabilities: readonly CapabilityRow[];
   onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
   /**
-   * 可选的模型档案。**卡片上那个下拉的候选就是它**，与「设置 → 模型」那一屏读的是
-   * 同一份清单（`model.list`，不带密钥）。
+   * 可选的模型档案。配置弹窗的候选就是它，与「设置 → 模型」读取同一份清单
+   * （`model.list`，不带密钥）。
    */
   models?: readonly ListedModel[] | undefined;
   /** 给一块能力指派（或取消指派）模型。**不给即只显示不给改**。 */
-  onSetModel?: ((id: string, key: string, profileId: string | null) => void) | undefined;
+  onSetModel?:
+    ((id: string, key: string, profileId: string | null) => boolean | Promise<boolean>) | undefined;
 }) {
   return (
     <section className={styles.group} data-capability-group="true" data-capability-scope="next-run">
@@ -87,9 +87,18 @@ function CapabilityCard(props: {
   block: CapabilityRow;
   models: readonly ListedModel[];
   onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
-  onSetModel?: ((id: string, key: string, profileId: string | null) => void) | undefined;
+  onSetModel?:
+    ((id: string, key: string, profileId: string | null) => boolean | Promise<boolean>) | undefined;
 }) {
   const { block } = props;
+  const [configuring, setConfiguring] = useState(false);
+  const [dialogMounted, setDialogMounted] = useState(false);
+  const configTrigger = useRef<HTMLButtonElement>(null);
+  const showActions = props.onSetEnabled !== undefined && block.blockedBy === undefined;
+  const openModelDialog = () => {
+    setDialogMounted(true);
+    setConfiguring(true);
+  };
   return (
     <Card
       className={grid.card ?? ''}
@@ -106,7 +115,7 @@ function CapabilityCard(props: {
       <div className={styles.card}>
         <header className={styles.head}>
           <span className={styles.icon} data-tone={toneOfName(block.id)} aria-hidden="true">
-            <Blocks size={16} />
+            <CapabilityGlyph id={block.id} />
           </span>
           <span className={styles.title}>
             <span className={styles.name}>{capabilityBlockLabelOf(block.id)}</span>
@@ -114,17 +123,37 @@ function CapabilityCard(props: {
           </span>
           <CapabilityBadge block={block} />
         </header>
+        <p className={styles.description}>{capabilityDescriptionOf(block.id)}</p>
         <CapabilityReason block={block} />
-        <CapabilityModels
+        {(block.models?.length ?? 0) > 0 || showActions ? (
+          <div className={styles.footer} data-capability-footer="true">
+            <CapabilityModelSummary
+              block={block}
+              models={props.models}
+              editable={props.onSetModel !== undefined}
+              triggerRef={configTrigger}
+              onOpen={openModelDialog}
+            />
+            <CapabilityActions
+              block={block}
+              {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
+            />
+          </div>
+        ) : null}
+      </div>
+      {dialogMounted ? (
+        <CapabilityModelDialog
+          open={configuring}
           block={block}
           models={props.models}
+          onClose={() => setConfiguring(false)}
+          afterClose={() => {
+            setDialogMounted(false);
+            configTrigger.current?.focus();
+          }}
           {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
         />
-        <CapabilityActions
-          block={block}
-          {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
-        />
-      </div>
+      ) : null}
     </Card>
   );
 }
@@ -161,7 +190,7 @@ function CapabilityBadge(props: { block: CapabilityRow }) {
  *
  * 第四条（`needsConfig`）与前三条问的不是同一件事：那三条答"这一格为什么拨不动 /
  * 为什么是关的"，它答"**拨到开了，为什么还是没生效**"。要模型的那几块由下面那栏
- * 下拉决定，因此它排在最前——一行写着"已启用"、模型手里却一件工具都没有，是这一页上
+ * 配置入口决定，因此它排在最前——一行写着"已启用"、模型手里却一件工具都没有，是这一页上
  * 最容易让人以为坏掉的状态。
  */
 function CapabilityReason(props: { block: CapabilityRow }) {
@@ -174,7 +203,7 @@ function CapabilityReason(props: { block: CapabilityRow }) {
     );
   }
   if (block.pinned !== undefined) {
-    return <p className={styles.summary}>不可停用：{block.pinned}</p>;
+    return <p className={styles.summary}>固定启用：{block.pinned}</p>;
   }
   if (block.lockedBy !== undefined) {
     return (
@@ -195,7 +224,7 @@ function CapabilityReason(props: { block: CapabilityRow }) {
   if (capabilityEffectOf(block.id) === 'immediate') {
     return <p className={styles.summary}>更改立即生效；停用时保留已有连接与投递记录。</p>;
   }
-  return <p className={styles.summary}>更改将在下一次运行时生效，本轮的装配不会中途改变。</p>;
+  return null;
 }
 
 function capabilityEffectOf(id: string): 'immediate' | 'next-run' {
@@ -210,96 +239,51 @@ function capabilityEffectOf(id: string): 'immediate' | 'next-run' {
  * 那种画法把一条**指派**画成了档案的属性，后果有两层：设置页要认识每一块用模型的
  * 能力（再来一块就再加两枚图标），而用户要在两个页面之间来回。
  *
- * **一块能力声明了几个槽就摆几个下拉**，这里不认识「图像」这两个字——槽是宿主从
- * 插件包里读出来的（`capability.list` 的 `models`）。
+ * 一块能力声明了几个槽，配置弹窗就摆几个选择器；这里不认识「图像」这两个字——槽是
+ * 宿主从插件包里读出来的（`capability.list` 的 `models`）。
  *
  * **没有槽的块整栏不出现**，不是摆一个空的：那一栏对它们没有任何意义。
  */
-function CapabilityModels(props: {
+function CapabilityModelSummary(props: {
   block: CapabilityRow;
   models: readonly ListedModel[];
-  onSetModel?: ((id: string, key: string, profileId: string | null) => void) | undefined;
+  editable: boolean;
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  onOpen: () => void;
 }) {
   const slots = props.block.models ?? [];
   if (slots.length === 0) {
     return null;
   }
+  const assigned = slots.flatMap((slot) => {
+    const model = props.models.find((candidate) => candidate.id === slot.profileId);
+    return model === undefined ? [] : [model.displayName];
+  });
   return (
-    <div className={styles.models} data-capability-models={props.block.id}>
-      {slots.map((slot) => (
-        <ModelSlot
-          key={slot.key}
-          blockId={props.block.id}
-          slot={slot}
-          models={props.models}
-          {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
-        />
-      ))}
-    </div>
-  );
-}
-
-/**
- * 一格模型槽。
- *
- * **清得掉**（`allowClear`）：指派是一次授权——把图发给谁、由谁为一次生成计费——
- * 用户必须收得回。只能设不能取消的开关，用户第一次点下去就再也回不到"没配过"。
- *
- * **一个档案都没有时照样摆这个下拉，但摆得出为什么是空的**：空态那句话指向添加档案的
- * 地方。换成"干脆不摆"的话，用户在这张卡上看到的是一句"还差一件配置"和一片空白。
- */
-function ModelSlot(props: {
-  blockId: string;
-  slot: CapabilityModelBinding;
-  models: readonly ListedModel[];
-  onSetModel?: ((id: string, key: string, profileId: string | null) => void) | undefined;
-}) {
-  const { slot, onSetModel } = props;
-  const compatible = props.models.filter((model) =>
-    isListedModelCompatible(model, slot.requirements),
-  );
-  const assigned = props.models.find((model) => model.id === slot.profileId);
-  const incompatible =
-    assigned !== undefined && !isListedModelCompatible(assigned, slot.requirements);
-  const options = [
-    ...groupedModelOptions(compatible),
-    ...(incompatible
-      ? [
-          {
-            label: '当前指派（不兼容）',
-            options: [{ value: assigned.id, label: assigned.displayName, disabled: true }],
-          },
-        ]
-      : []),
-  ];
-  return (
-    <label className={styles.slot} data-capability-model-slot={slot.key}>
-      <span className={styles.slotLabel}>{slot.label}</span>
-      <Select
-        size="small"
-        allowClear
-        disabled={onSetModel === undefined}
-        placeholder="选择一个模型配置"
-        notFoundContent={
-          incompatible
-            ? '当前指派与此功能不兼容。请清除指派，或在「设置 → 模型」中配置兼容模型。'
-            : '尚无兼容的模型配置。请先在「设置 → 模型」中添加。'
-        }
-        data-capability-model-select={slot.key}
-        data-capability-model-current={slot.profileId ?? ''}
-        value={assigned?.id}
-        options={options}
-        onChange={(value: string | undefined) => {
-          onSetModel?.(props.blockId, slot.key, value ?? null);
-        }}
-      />
-      {incompatible ? (
-        <span className={styles.slotHint} data-capability-model-incompatible="true">
-          当前指派不再兼容此功能，请重新选择或清除。
+    <div
+      className={styles.modelSummary}
+      data-capability-models={props.block.id}
+      data-capability-model-summary="true"
+      data-model-count={String(slots.length)}
+    >
+      <span className={styles.modelSummaryText}>
+        <small>{slots.length === 1 ? slots[0]?.label : '模型配置'}</small>
+        <span>
+          {slots.length === 1 && assigned.length === 1
+            ? assigned[0]
+            : `${assigned.length}/${slots.length} 已配置`}
         </span>
-      ) : null}
-      {slot.hint === undefined ? null : <span className={styles.slotHint}>{slot.hint}</span>}
-    </label>
+      </span>
+      <Button
+        ref={props.triggerRef}
+        size="small"
+        icon={<Settings2 size={14} />}
+        data-capability-model-config={props.block.id}
+        onClick={props.onOpen}
+      >
+        {props.editable ? '配置模型' : '查看模型配置'}
+      </Button>
+    </div>
   );
 }
 
@@ -313,8 +297,17 @@ function CapabilityActions(props: {
 }) {
   const { block, onSetEnabled } = props;
   const fixed = block.pinned !== undefined || block.lockedBy !== undefined;
-  if (onSetEnabled === undefined || fixed || block.blockedBy !== undefined) {
+  if (onSetEnabled === undefined || block.blockedBy !== undefined) {
     return null;
+  }
+  if (fixed) {
+    return (
+      <Tooltip title={block.pinned ?? `此项由环境变量 ${block.lockedBy ?? ''} 控制。`}>
+        <span className={styles.fixed} tabIndex={0}>
+          {block.pinned === undefined ? '由部署策略管理' : '固定启用'}
+        </span>
+      </Tooltip>
+    );
   }
   return (
     <div className={styles.actions}>

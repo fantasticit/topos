@@ -61,12 +61,13 @@ export function ConnectorsPane(props: {
    */
   capabilities?: readonly CapabilityRow[];
   /**
-   * 可选的模型档案。**能力卡片上那个「这一块用哪个模型」的下拉要它**——那条指派
-   * 跟着插件走，配置就摆在这一页上，而不是让用户去「设置 → 模型」再找一遍。
+   * 可选的模型档案。能力卡片的模型摘要与配置弹窗使用这份清单；指派仍跟着插件走，
+   * 不让用户去「设置 → 模型」寻找另一处入口。
    */
   models?: readonly ListedModel[] | undefined;
   /** 给一块能力指派（或取消指派）模型。**不给即只显示不给改**。 */
-  onSetCapabilityModel?: ((id: string, key: string, profileId: string | null) => void) | undefined;
+  onSetCapabilityModel?:
+    ((id: string, key: string, profileId: string | null) => boolean | Promise<boolean>) | undefined;
   /**
    * **内核级插件**：运行时从 `<home>/plugins/` 装进来的那些。与能力块分开
    * （见 `KernelPluginPane`），它唯一的闸是用户的一次点头。**空表即整组不出现**。

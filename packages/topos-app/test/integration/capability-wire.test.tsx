@@ -29,6 +29,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectorsPane } from '@/app/composition/AppPanes.js';
+import { createHostActions } from '@/app/composition/host-actions.js';
 import {
   loadCapabilities,
   setCapabilityEnabled,
@@ -176,5 +177,19 @@ describe('能力块那两条 RPC', () => {
     const bridge = fakeBridge({ 'capability.set': new Error('停不掉') });
 
     await expect(setCapabilityEnabled(bridge, 'memory', false)).resolves.toBeUndefined();
+  });
+
+  it('模型保存失败通过接线返回 false，配置弹窗据此留在原处', async () => {
+    const bridge = fakeBridge({
+      'capability.set-model': new Error('档案已删除'),
+      'capability.list': CAPS,
+    });
+    const dispatch = vi.fn();
+    const actions = createHostActions(bridge, 'workspace-1', dispatch);
+
+    await expect(
+      actions.setCapabilityModel('image-understanding', 'topos.image-understanding', 'missing'),
+    ).resolves.toBe(false);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }));
   });
 });

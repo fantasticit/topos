@@ -55,7 +55,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   align-items: stretch;
   gap: 16px;
 }
@@ -154,6 +154,14 @@
   color: hsl(var(--foreground) / 0.6);
 }
 
+.description {
+  min-height: 48px;
+  margin: 0;
+  color: hsl(var(--foreground) / 0.64);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
 .summary code {
   padding: 0 4px;
   border-radius: var(--radius-control);
@@ -167,10 +175,21 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+  min-height: 24px;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-top: auto;
   padding-top: 10px;
   border-top: 1px solid hsl(var(--border));
-  min-height: 24px;
+}
+
+.fixed {
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-2xs);
 }
 
 /*
@@ -181,10 +200,74 @@
  * 排在 `.actions` 之前、`.summary` 之后：先说「这一块是什么、现在什么处境」，
  * 再给它要配的东西，最后才是开关。
  */
-.models {
+.modelSummary {
   display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.modelSummaryText {
+  display: flex;
+  flex: 1;
+  min-width: 0;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
+}
+
+.modelSummaryText small {
+  color: hsl(var(--foreground) / 0.48);
+  font-size: var(--fs-2xs);
+}
+
+.modelSummaryText > span {
+  overflow: hidden;
+  color: hsl(var(--foreground) / 0.78);
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modelDialog {
+  display: grid;
+  gap: 18px;
+  padding-top: 6px;
+}
+
+.dialogTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dialogTitle > span:last-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dialogTitle small {
+  overflow: hidden;
+  color: hsl(var(--foreground) / 0.48);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialogIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-card-box);
+  height: var(--icon-card-box);
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
 }
 
 .slot {
