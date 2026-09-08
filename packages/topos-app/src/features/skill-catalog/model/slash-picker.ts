@@ -84,12 +84,13 @@ export interface SlashPick {
    * 这一行那位的头像引用。**只有召唤那两档给得出来**——它们手里有整张卡，
    * 而卡上就带着 `{ 包 id, 相对路径 }` 那两栏。
    *
-   * 其余四档缺席：技能与命令没有脸；专家配置卡（`kind: 'expert'`）住在工作区的
+   * 该字段不供技能与命令使用；技能头像使用独立的 skillAvatar 引用。专家配置卡（`kind: 'expert'`）住在工作区的
    * `experts/*.json` 里、不属于任何包，它那一支由渲染点按 agent 名去查那张全局表
    * （见 `SlashPicker.tsx`）——**按名查这件事不能对所有档开**，技能名与专家名是两个
    * 命名空间，撞名时会把一位专家的脸画到一行技能上。
    */
   readonly avatar?: AvatarRef | undefined;
+  readonly skillAvatar?: LaunchpadAsset['skillAvatar'];
 }
 
 export interface SlashPickSource {
@@ -306,7 +307,7 @@ function matches(needle: string, title: string, summary: string): boolean {
 }
 
 /**
- * 一份技能 / 专家卡 → 一行。**标题写「人名 · 职业」，不是文件名。**
+ * 一份技能 / 专家卡转换为列表项，保留展示名与技能头像引用。
  *
  * 后台每一条专家都带着这两栏（`expert.list` 走 `expertDisplayOf`），此前这里只写
  * `asset.id`——屏幕上是一排 `engineer`、`product-director`。技能没有这两栏，
@@ -324,6 +325,9 @@ function assetPick(asset: LaunchpadAsset): SlashPick {
       fallback: asset.id,
     }),
     summary: asset.summary ?? '',
+    ...(asset.kind === 'skill' && asset.skillAvatar !== undefined
+      ? { skillAvatar: asset.skillAvatar }
+      : {}),
   };
 }
 
