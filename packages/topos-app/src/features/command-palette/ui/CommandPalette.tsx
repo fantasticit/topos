@@ -71,6 +71,13 @@ export function CommandPalette(props: CommandPaletteProps) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  /**
+   * 这一次选中行的变化**是不是键盘引起的**。
+   *
+   * 只有键盘那一路要把行滚进视野：鼠标划过的那一行本来就在眼皮底下，替它滚一次会把
+   * 列表在指针底下抽走。
+   */
+  const byKeyboard = useRef(false);
   // 这一次慢查询的编号。取消与超时之后回来的那一份结果不许再写状态。
   const attempt = useRef(0);
   useOpenOverlay(props.open);
@@ -134,6 +141,23 @@ export function CommandPalette(props: CommandPaletteProps) {
     setNow(Date.now());
     field.current?.focus();
   }, [props.open]);
+
+  useEffect(() => {
+    /*
+     * **键盘选到哪一行，就把哪一行滚进来。**
+     *
+     * 列表比面板高（空查询那一屏就已经列到第八条任务），只改选中底色而不滚动的话，
+     * 用户按着下箭头，屏幕上什么都不动——他以为按键没生效。
+     *
+     * `block: 'nearest'` 是关键：已经在视野里的行一动不动，只有走出去的那一行才滚，
+     * 而且只滚最少的距离。`scrollIntoView` 在 jsdom 里没有实现，因此是可选调用。
+     */
+    if (!byKeyboard.current || activeId === undefined) {
+      return;
+    }
+    byKeyboard.current = false;
+    document.getElementById(rowDomId(activeId))?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeId]);
 
   if (!props.open) {
     return null;
@@ -247,7 +271,10 @@ export function CommandPalette(props: CommandPaletteProps) {
     {
       close,
       escape,
-      pick: setPicked,
+      pick: (id) => {
+        byKeyboard.current = true;
+        setPicked(id);
+      },
       run,
       acceptConfirm: () => {
         if (confirming !== undefined) {

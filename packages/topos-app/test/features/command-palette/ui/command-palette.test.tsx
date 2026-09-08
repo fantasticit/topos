@@ -83,6 +83,26 @@ describe('命令面板', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'open-session', sessionId: 's-1' });
   });
 
+  it('方向键选到视野之外的行时，把它滚进来', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    open();
+    // 空查询那一屏本来就长：最近任务列到第八条，键盘往下走会走出可视区。
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    expect(scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('鼠标划过某一行不触发滚动——那一行本来就在眼皮底下', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    open();
+    type('绩效');
+    fireEvent.mouseMove(
+      document.querySelector('[data-palette-row="command:new-task-with"]') as Element,
+    );
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it('命中的那几个字被标出来，让用户看得出这一行为什么会出现', () => {
     open();
     type('绩效');
