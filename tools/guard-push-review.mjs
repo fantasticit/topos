@@ -66,7 +66,8 @@ export function reviewSatisfied(headSha, markerSha) {
 
 /**
  * 只有这两个目录下的**文档类文件**能被豁免。整目录前缀豁免过一次，实测口子很大：
- * `git ls-files openspec` 里有 62 个非文档文件，其中 `acceptance/` 下十几个 `.mjs`
+ * `git ls-files openspec` 里有几十个非文档文件（数字随 main 变，别写死），其中
+ * `acceptance/` 下十几个 `.mjs`
  * 是**产出验收报告的可执行脚本**，另有 `ui/` 里的 `.js` / `.py` / `.html`。改验收脚本
  * 能改验收结论，那正是这道门禁该挡的形状。
  */

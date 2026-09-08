@@ -12,7 +12,7 @@
 | 仓库根的 `*.md` / `*.txt`（`AGENTS.md`、`README.md`） | 根目录的 `package.json`、`pnpm-lock.yaml`、`.eslintrc.cjs`                  |
 | ——                                                    | `packages/**/prompts/*.md`、`.github/`、`.husky/`、`.claude/settings.json`  |
 
-**第一版是整目录前缀豁免，那是个真口子**：`git ls-files openspec` 里有 62 个非文档文件，其中十几个是产出验收报告的可执行脚本——改验收脚本能改验收结论，正是这道门禁该挡的形状。独立 review 抓到，已收窄成「前缀 + 文档扩展名」。
+**第一版是整目录前缀豁免，那是个真口子**：`git ls-files openspec | grep -vE '\.(md|png|webp|jpe?g|svg|gif)$'` 数出来是几十个非文档文件，其中十几个是产出验收报告的可执行脚本——改验收脚本能改验收结论，正是这道门禁该挡的形状。独立 review 抓到，已收窄成「前缀 + 文档扩展名」。
 
 **划线的判据是「谁的运行时」，不是「写给谁看」。** 根说明文件与 `rules/` 同样是写给模型读的，但它们治理的是**开发流程**；`prompts/` 下的 `.md` 治理的是**产品运行时**，改它等于改模型在产品里的行为——所以后者一个字都不豁免。这也是根锚点写成 `^[^/]+\.` 而不是按后缀一刀切的原因。
 
@@ -54,17 +54,27 @@ marker 不是祖先（`amend` / `rebase`）时那段历史已经不存在，只�
 ## 已知口子
 
 - **一条命令里推两次时，放行说明只留最后一条产生说明的那次**（`git push a && git push b`）。概率极低，未处理。
-- **门禁只问 `HEAD`，不看 refspec**：推另一条分支会绕过它。**这是既有行为，老判据一样漏**，不是本次引入；用户已裁定单开一份 change 堵掉，**那份工作在另一条分支上（`chore/push-refspec-gate`），本仓当前还看不到它**；本 change 不处理。
+- **门禁只问 `HEAD`，不看 refspec**：推另一条分支会绕过它。**这是既有行为，老判据一样漏**，不是本次引入；用户已裁定单开一份 change 堵掉，**那份工作在另一条分支上（`chore/push-refspec-gate`），不在本分支上**；本 change 不处理。
 - **解析器认不出的几种写法绕得开**，全部属于 `guard-git-branch.mjs` 的 `parseGitSubcommands`（本 change 未动它）：
+  - **`cd 到另一个仓库` 只有绝对路径那一档不绕**：`parseGitSubcommands` 把前导 `cd` 转成 `-C`，但 `cdTarget` 对**相对路径 / `~` / 含 `$` 的路径一律返回 `null`**（它自己的 docblock 写着）——于是不注入 `-C`，本门禁 `rev-parse` 与读标记用的都是**钩子进程 cwd 的那个仓库**，也就是刚 `--record` 过的这一个。实测：`cd ../B && git push`、`cd ./../B && git push`、`cd $HOME/x/B && git push` 全部放行（B 连标记文件都没有），只有 `cd /绝对路径/B && git push` 与 `git -C /绝对路径/B push` 阻断。
+
+    **根因是同一个 `null` 在两道门禁里方向相反**：对 `guard-git-branch.mjs` 它落回「当前分支」是**保守**（那份注释自己论证过），对本门禁它落回「当前仓库的标记」是**放行**。本 change 复用了那个解析器却没有为这处不对称做任何事。
+
+    在一个强制「每任务独占 worktree」的仓库里，`cd ../另一个-worktree && git push` 是最自然的写法——**这一条比其余几条都更像手滑**。同一根因还有一个门禁根本看不见的形态：**钩子进程的 cwd 不等于 Bash 会话的 cwd**，上一轮调用里 `cd` 走开之后，这一轮的命令串里连 `cd` 都没有。
+
+    （第五轮 review 曾把这里从「绕得开」纠正为「不绕」——那句纠正**只对绝对路径成立**，第八轮把它纠了回来。两次都记在这里：这个判断反复了两轮。）
+
   - **管道下游的 `-n` 被读成 push 的选项**：`git push -u origin main | head -n 5` 里那个 `-n` 落进了 push 的 args，于是被当成 `--dry-run` 放行（`| tail -20` 这种不带 `-n` 的写法则正常阻断）。**这一条同时绕过 `main` 分支保护**，且 `| head -n 20` 是极自然的写法——比其余几条更像手滑。第七轮 review 实测。
   - 括号子 shell `(cd x && git push)`（`sub` 被解析成 `push)`）；
   - `bash -c "git push"` / `sh -c` 这类间接调用（压根解析不出 push）；
   - `GIT_DIR=/别处 git push`（认得出是 push，但 `globalArgs` 不带 `-C`，读的仍是当前仓库的标记）；
   - 一段里的第二个 git：`git status & git push`、`git log | git push`（`parseGitSubcommands` 一段只认第一个 `git`，`guard-git-branch.mjs` 的文档里已写明这一条在 main 上也是放行的）。
 
-  修法（把 args 截到管道/后台符号处）越出本 change 的 Scope，按「范围」纪律不在这里顺手改。（**不带括号的 `cd 别处 && git push` 反而不绕**：解析器把前导 `cd` 转成 `-C`，标记与 `rev-parse` 都带上了它，读的是目标仓库自己的标记——第五轮 review 纠正了这里原本写得比事实严的说法。）括号那一档比「决心绕过」更接近手滑，那是很自然会写出的写法；解析器归 `guard-git-branch.mjs`，本 change 未动，交用户裁定。
+  修法（把 args 截到管道/后台符号处）越出本 change 的 Scope，按「范围」纪律不在这里顺手改。
+
+- **反方向也有一档：假阳性。** 钩子读的是整条 Bash 命令的文本，于是**提交信息里写了推送命令的字面量**（用 heredoc 传 `-m` 正文时）也会被判成一次真实推送并阻断。写这份 change 的提交信息时当场撞上过一次——正文里举的例子恰好是几条 `cd … && git push`。绕法是把提交信息写进文件再 `-F` 传。这是解析器「只看文本、不看语义」的必然代价，与上面几条同源。（**不带括号的 `cd 别处 && git push` 反而不绕**：解析器把前导 `cd` 转成 `-C`，标记与 `rev-parse` 都带上了它，读的是目标仓库自己的标记——第五轮 review 纠正了这里原本写得比事实严的说法。）括号那一档比「决心绕过」更接近手滑，那是很自然会写出的写法；解析器归 `guard-git-branch.mjs`，本 change 未动，交用户裁定。
 
 - **`amend` / `rebase` 之后那一档挡不住「加了又删」**：那时只能比两棵树。这是判据本身的边界，不是漏改。
-- **`.md` 的豁免只覆盖 `openspec/` `rules/` 与仓库根**：另有几百份包内文档（`git ls-files 'packages/**/*.md'` 实测 646 份：各包 README、`PRODUCT.md` 等）仍算代码，改一行就触发重审。收益没吃满，但方向保守，先这样。
+- **`.md` 的豁免只覆盖 `openspec/` `rules/` 与仓库根**：另有几百份包内文档（`git ls-files 'packages/**/*.md'`：各包 README、`PRODUCT.md` 等）仍算代码，改一行就触发重审。收益没吃满，但方向保守，先这样。
 - ~~脚本 IO 层没有用例~~ **已补**：`tools/guard-push-review.test.ts` 末尾那组在临时仓库里真跑一遍脚本，钉住退出码与它留下的那行话。样板取自 `affected-tests.test.ts` 的「不继承 hook 的仓库指针」——**包括它的要点**：`git` 与被测脚本都用 `withoutGitRepositoryEnvironment` 剥掉 `GIT_DIR` / `GIT_WORK_TREE` / `GIT_INDEX_FILE`。第一版只抄了形状没抄这一点，独立 review 实测出它能把身份、提交与 review 标记写进环境变量指着的那个真实仓库，而报告一片绿。
 - **规则本身没有机检**：范围、对账、§3.5 全靠 reviewer 与作者自觉；本仓没有 CI，这一条无法改善。
