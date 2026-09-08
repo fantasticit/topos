@@ -16,7 +16,7 @@
 
 ## 验证
 
-- [x] `tools/guard-push-review.test.ts` 全绿。用例的**增删形态**（不写条数，理由同变异表）：纯删 `logArgsFor` / `mergedFileList` / `codeChangedFromDiff` 三个已删导出的纯函数用例，以及 `merge -s ours`、`--cc` 依赖的那几条端到端；纯增「改写到标记本身之后：阻断」；**原地翻转期望**「加了又删」与「合并里夹带、下一个合并又删掉」（阻断 → 放行，钉住代价）。
+- [x] `tools/guard-push-review.test.ts` 全绿。用例的**增删形态**（不写条数，理由同变异表）：纯删 `logArgsFor` / `mergedFileList` / `codeChangedFromDiff` 三个已删导出的纯函数用例，端到端只删了 `merge -s ours` 一条（它守的是并集那条腿，`--cc` 恰恰看不见它——简化后树对比照样阻断，见 D3 表）；纯增「改写到标记本身之后：阻断」；**原地翻转期望**「加了又删」与「合并里夹带、下一个合并又删掉」（阻断 → 放行，钉住代价）。
 - [x] 脚本删掉 `logArgsFor`、`mergedFileList`、`codeChangedFromDiff` 三个导出与并集逻辑；判据核心 9 行（行数总数不记：它随每次注释改动漂移，同一份文件里已经抄错过一次）
 - [x] `pnpm --filter ./tools run test` 全绿（它按名字跑七份；`verify-files.test.ts` 不在这个脚本里，单跑也绿）。注：裸 `npx vitest run` 会多收一个 `eslint-plugin-topos/index.test.cjs` 并报 "No test suite found"——那份设计上是 `node index.test.cjs` 直跑，**既有失败、`origin/main` 上同样存在**，与本改动无关。`npx eslint tools/ --max-warnings=0`、`npx prettier --check` 改动文件：干净
 - [x] **变异检验十处，全部被杀死。记形态，不记条数**——
