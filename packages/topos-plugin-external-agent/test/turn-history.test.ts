@@ -25,6 +25,19 @@ it('旧会话恢复按轮次读取提交指令，累计用量先扣历史基线'
 
 it('已有运行摘要根据持久结果恢复，缺少终态的残留执行标为中断', async () => {
   const task = {
+    userId: 'user',
+    id: 'task',
+    ownerSessionId: 'parent',
+    sessionId: 'child',
+    workspaceId: 'workspace',
+    profile: { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true },
+    directory: { project: 'C:/workspace', cwd: 'C:/workspace' },
+    permission: 'unrestricted-task',
+    createdAt: 0,
+    updatedAt: 0,
+    revision: 1,
+    queue: [],
+    task: 'ORIGINAL',
     status: 'interrupted',
     turns: [
       { id: 'done', text: 'DONE', status: 'running', at: 1, input: { locator: 'one', bytes: 1 } },

@@ -11,7 +11,10 @@ it('消息操作读取指定轮次的真实输入，默认不拉取整个执行�
   const port = { input, logs } as unknown as ExternalAgentPort;
   const task = {
     id: 'task',
-    profile: { name: 'Codex' },
+    sessionId: 'child',
+    ownerSessionId: 'parent',
+    revision: 1,
+    profile: { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true },
     status: 'completed',
     task: 'CURRENT',
     directory: { cwd: 'C:/project', project: 'C:/project' },
