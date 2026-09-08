@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>审批与提问 · S1 设计预览</title>
+    <style>
+      :root {
+        --bg: #f2f2f2;
+        --paper: #fff;
+        --ink: #242424;
+        --secondary: #737373;
+        --line: #e9e9e9;
+        --quiet: #f7f7f7;
+        --accent: #292929;
+        --on-accent: #fff;
+        --amber: #946523;
+        --amber-bg: #f7f1e7;
+        --green: #378363;
+        --red: #c44740;
+        --focus: #4878b9;
+        --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --bg: #101010;
+        --paper: #171717;
+        --ink: #eaeaea;
+        --secondary: #9b9b9b;
+        --line: #323232;
+        --quiet: #202020;
+        --accent: #e8e8e8;
+        --on-accent: #191919;
+        --amber: #c6a26a;
+        --amber-bg: #2b251b;
+        --green: #79b799;
+        --red: #e17f78;
+        --focus: #87ade0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        font: 15px/1.6 var(--font);
+        color: var(--ink);
+      }
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      summary:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      button {
+        border: 0;
+        background: none;
+      }
+      svg {
+        width: 19px;
+        height: 19px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+      .design-tools {
+        max-width: 1140px;
+        margin: 22px auto 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 20px;
+        font-size: 12px;
+        color: var(--secondary);
+      }
+      .design-tools strong {
+        margin-right: auto;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .design-tools button {
+        padding: 6px 12px;
+        border-radius: 6px;
+      }
+      .design-tools button.active {
+        color: var(--ink);
+        background: var(--paper);
+      }
+      .surface {
+        max-width: 1120px;
+        margin: 0 auto 32px;
+        min-height: 860px;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .topbar {
+        height: 64px;
+        padding: 0 30px;
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid var(--line);
+        gap: 15px;
+        font-size: 13px;
+      }
+      .brand {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .crumb {
+        color: var(--secondary);
+      }
+      .topbar .end {
+        margin-left: auto;
+        display: flex;
+        gap: 20px;
+        align-items: center;
+        color: var(--secondary);
+      }
+      .main {
+        width: min(830px, calc(100% - 100px));
+        margin: 38px auto 32px;
+        flex: 1;
+      }
+      .user-message {
+        margin: 0 0 28px auto;
+        padding: 11px 16px;
+        background: var(--quiet);
+        border-radius: 12px;
+        max-width: 460px;
+        width: fit-content;
+        font-size: 14px;
+      }
+      .assistant-line {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13px;
+        margin-bottom: 18px;
+        font-weight: 500;
+      }
+      .assistant-line .mark {
+        font-size: 18px;
+      }
+      .rows {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .process-head {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr);
+        column-gap: 8px;
+        align-items: start;
+      }
+      .glyph {
+        height: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--secondary);
+      }
+      .line-text {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        min-height: 26px;
+        font-size: 14px;
+        color: var(--secondary);
+        flex-wrap: wrap;
+      }
+      .chev {
+        width: 13px;
+        height: 13px;
+      }
+      .status {
+        font-size: 12px;
+      }
+      .success {
+        color: var(--green);
+      }
+      .failure {
+        color: var(--red);
+      }
+      .waiting {
+        color: var(--amber);
+      }
+      .request {
+        margin-top: 18px;
+        position: relative;
+        padding-top: 14px;
+        padding-bottom: 18px;
+      }
+      .request::before {
+        content: '';
+        position: absolute;
+        inset: 0 -12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        pointer-events: none;
+      }
+      .request .glyph {
+        color: var(--amber);
+      }
+      .request .line-text {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      .badge {
+        font-size: 11px;
+        line-height: 20px;
+        padding: 0 7px;
+        background: var(--amber-bg);
+        color: var(--amber);
+        border-radius: 5px;
+        font-weight: 400;
+      }
+      .request-body {
+        margin-left: 32px;
+        padding-top: 13px;
+      }
+      .request-title {
+        font-size: 18px;
+        line-height: 1.55;
+        font-weight: 600;
+        margin: 0 0 9px;
+        letter-spacing: 0.01em;
+      }
+      .lede {
+        font-size: 14px;
+        color: var(--secondary);
+        margin: 0 0 20px;
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: 76px minmax(0, 1fr);
+        gap: 8px 16px;
+        margin: 18px 0;
+        font-size: 13px;
+      }
+      .facts dt {
+        color: var(--secondary);
+      }
+      .facts dd {
+        margin: 0;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .mono {
+        font:
+          12px/1.6 ui-monospace,
+          SFMono-Regular,
+          monospace;
+      }
+      .command-box {
+        background: var(--quiet);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        margin: 14px 0 12px;
+        overflow: hidden;
+      }
+      .box-label {
+        padding: 10px 13px 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        color: var(--secondary);
+        font-size: 11px;
+      }
+      .box-label button {
+        padding: 0;
+        color: var(--secondary);
+        font-size: 11px;
+      }
+      pre {
+        padding: 10px 13px 14px;
+        margin: 0;
+        font:
+          13px/1.7 ui-monospace,
+          SFMono-Regular,
+          monospace;
+        overflow-x: auto;
+        white-space: pre;
+      }
+      .detail-link {
+        padding: 0;
+        font-size: 12px;
+        color: var(--secondary);
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .permissions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-top: 1px solid var(--line);
+        margin-top: 23px;
+        padding-top: 17px;
+        gap: 16px;
+      }
+      .range-title {
+        font-size: 13px;
+      }
+      .range-copy {
+        color: var(--secondary);
+        font-size: 12px;
+        margin-top: 3px;
+      }
+      .link {
+        font-size: 12px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        white-space: nowrap;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-top: 23px;
+      }
+      .btn {
+        padding: 7px 16px;
+        min-height: 36px;
+        font-size: 13px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--paper);
+      }
+      .primary {
+        background: var(--accent);
+        color: var(--on-accent);
+        border-color: var(--accent);
+      }
+      .text-button {
+        border: 0;
+        color: var(--secondary);
+        background: transparent;
+      }
+      .action-hint {
+        font-size: 11px;
+        color: var(--secondary);
+        margin-left: auto;
+      }
+      .material {
+        border-left: 2px solid var(--line);
+        padding: 1px 0 0 15px;
+        margin: 14px 0 22px;
+      }
+      .material .label {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 12px;
+        color: var(--secondary);
+        margin-bottom: 8px;
+      }
+      .material .preview {
+        font-size: 14px;
+        line-height: 1.75;
+        display: -webkit-box;
+        -webkit-line-clamp: 4;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        position: relative;
+      }
+      .material.expanded .preview {
+        display: block;
+        -webkit-line-clamp: unset;
+        max-height: 280px;
+        overflow: auto;
+        padding-right: 12px;
+      }
+      .preview p {
+        margin: 0 0 12px;
+      }
+      .preview strong {
+        font-weight: 600;
+      }
+      .recipient {
+        font-size: 12px;
+        color: var(--secondary);
+        margin: 6px 0 15px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .recipient button {
+        font-size: 11px;
+        color: var(--secondary);
+        padding: 0;
+      }
+      .recipient code {
+        overflow-wrap: anywhere;
+      }
+      .expand {
+        padding: 0;
+        margin-top: 9px;
+        font-size: 12px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .choices {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 18px 0 12px;
+      }
+      .choice {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        border: 1px solid var(--line);
+        padding: 10px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .choice:has(input:checked) {
+        border-color: var(--secondary);
+        background: var(--quiet);
+      }
+      .choice input {
+        margin: 5px 0 0;
+        width: 14px;
+        height: 14px;
+        accent-color: var(--accent);
+      }
+      .choice strong {
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .choice small {
+        display: block;
+        font-size: 12px;
+        color: var(--secondary);
+        margin-top: 2px;
+      }
+      .free-toggle {
+        font-size: 12px;
+        padding: 4px 0;
+        color: var(--secondary);
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .free-toggle svg {
+        width: 13px;
+        height: 13px;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        padding: 10px 12px;
+        margin-top: 8px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper);
+        resize: vertical;
+        min-height: 80px;
+        font-size: 13px;
+      }
+      .bottom {
+        width: min(830px, calc(100% - 100px));
+        margin: 0 auto 23px;
+        padding: 13px 0 0;
+        border-top: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--secondary);
+        font-size: 12px;
+      }
+      .bottom button {
+        font-size: 12px;
+      }
+      .bottom .dot {
+        display: inline-block;
+        width: 5px;
+        height: 5px;
+        background: var(--amber);
+        border-radius: 50%;
+        margin-right: 8px;
+        vertical-align: 2px;
+      }
+      .settled .glyph {
+        color: var(--secondary);
+      }
+      .settled .line-text {
+        color: var(--secondary);
+        font-weight: 400;
+      }
+      .conclusion {
+        color: var(--ink);
+      }
+      .history-details {
+        margin-left: 32px;
+        margin-top: 8px;
+        padding: 12px 16px;
+        border-left: 2px solid var(--line);
+        font-size: 13px;
+        color: var(--secondary);
+      }
+      .response {
+        margin: 22px 0 0 32px;
+        font-size: 15px;
+      }
+      .mock-input {
+        width: min(830px, calc(100% - 100px));
+        margin: 0 auto 25px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 15px;
+        color: var(--secondary);
+        font-size: 13px;
+      }
+      .mock-input .input-foot {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 20px;
+        font-size: 11px;
+      }
+      .notice {
+        padding: 0 20px;
+        max-width: 1140px;
+        margin: 0 auto 30px;
+        color: var(--secondary);
+        font-size: 12px;
+      }
+      .view[hidden],
+      [hidden] {
+        display: none !important;
+      }
+      .scope-options {
+        margin-top: 12px;
+        padding: 12px;
+        background: var(--quiet);
+        border-radius: 8px;
+        font-size: 12px;
+      }
+      .scope-options label {
+        display: block;
+        padding: 6px 0;
+      }
+      .scope-options input {
+        accent-color: var(--accent);
+      }
+      @media (max-width: 650px) {
+        .design-tools {
+          flex-wrap: wrap;
+          margin: 12px 0;
+        }
+        .design-tools strong {
+          flex-basis: 100%;
+        }
+        .surface {
+          border-radius: 0;
+          border-left: 0;
+          border-right: 0;
+          margin-bottom: 18px;
+          min-height: 900px;
+        }
+        .topbar {
+          padding: 0 18px;
+          height: 55px;
+        }
+        .topbar .end {
+          gap: 12px;
+        }
+        .main {
+          width: calc(100% - 36px);
+          margin-top: 24px;
+        }
+        .user-message {
+          max-width: 90%;
+          font-size: 13px;
+        }
+        .request-title {
+          font-size: 17px;
+        }
+        .facts {
+          grid-template-columns: 56px 1fr;
+          gap: 7px 10px;
+        }
+        .request-body {
+          margin-left: 32px;
+        }
+        .actions {
+          gap: 7px;
+          flex-wrap: wrap;
+        }
+        .action-hint {
+          flex-basis: 100%;
+          margin-left: 0;
+        }
+        .permissions {
+          gap: 10px;
+        }
+        .bottom,
+        .mock-input {
+          width: calc(100% - 36px);
+        }
+        .btn {
+          min-height: 44px;
+        }
+        .crumb {
+          display: none;
+        }
+        .line-text {
+          font-size: 13px;
+        }
+        .bottom {
+          align-items: flex-start;
+        }
+        .notice {
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg style="display: none" aria-hidden="true">
+      <defs>
+        <symbol id="wrench" viewBox="0 0 24 24">
+          <path
+            d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0L21.5 5.5a6 6 0 0 1-7.9 7.9l-7.9 7.9a2.1 2.1 0 0 1-3-3l7.9-7.9a6 6 0 0 1 7.9-7.9z"
+          />
+        </symbol>
+        <symbol id="shield" viewBox="0 0 24 24">
+          <path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z" />
+          <path d="M12 8v5m0 3h.01" />
+        </symbol>
+        <symbol id="icon-question" viewBox="0 0 24 24">
+          <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2V11.5a9.5 9.5 0 0 1 19 0z" />
+          <path d="M9 8a3 3 0 0 1 5.5 1.5c0 2-2.5 2-2.5 4M12 16h.01" />
+        </symbol>
+        <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+        <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
+        <symbol id="edit" viewBox="0 0 24 24"><path d="m16 3 5 5L8 21H3v-5zM14 5l5 5" /></symbol>
+      </defs>
+    </svg>
+    <div class="design-tools">
+      <strong>S1 v2 · 已确认方向 · 边框与选择优先</strong><button data-view="approval">审批</button
+      ><button data-view="question">提问</button><button data-view="resolved">完成记录</button
+      ><button id="theme">切换亮暗</button>
+    </div>
+    <div class="surface">
+      <header class="topbar">
+        <span class="brand">象外</span><span class="crumb">/</span><span>整理发布会通稿</span
+        ><span class="end"><span>···</span><span>↗</span></span>
+      </header>
+      <main class="main">
+        <div class="user-message">整理这份通稿，并生成一份文档发给同事。</div>
+        <div class="assistant-line"><span class="mark">✳</span><span>象外</span></div>
+        <section class="view" id="approval">
+          <div class="rows">
+            <div class="process-head">
+              <span class="glyph"
+                ><svg><use href="#wrench" /></svg></span
+              ><span class="line-text"
+                >读取通稿 <span class="status success">完成</span
+                ><svg class="chev"><use href="#down" /></svg
+              ></span>
+            </div>
+            <div class="process-head">
+              <span class="glyph"
+                ><svg><use href="#wrench" /></svg></span
+              ><span class="line-text"
+                >准备生成文档 <span class="status">等待权限确认</span
+                ><svg class="chev"><use href="#down" /></svg
+              ></span>
+            </div>
+          </div>
+          <div class="request" id="approval-request">
+            <div class="process-head">
+              <span class="glyph"
+                ><svg><use href="#shield" /></svg></span
+              ><span class="line-text">审批 <span class="badge">待批准</span></span>
+            </div>
+            <div class="request-body">
+              <h1 class="request-title">允许运行文档生成脚本？</h1>
+              <p class="lede">此操作需要你的批准。确认命令与授权范围后继续。</p>
+              <dl class="facts">
+                <dt>操作</dt>
+                <dd>执行命令</dd>
+                <dt>运行目录</dt>
+                <dd class="mono">~/Documents/发布会资料</dd>
+              </dl>
+              <div class="command-box">
+                <div class="box-label">
+                  <span>完整命令</span><button id="copy-command">复制</button>
+                </div>
+                <pre>python scripts/build_report.py --source 通稿.md</pre>
+              </div>
+              <button class="detail-link" id="more-detail">
+                查看操作详情 <svg class="chev"><use href="#down" /></svg>
+              </button>
+              <div class="scope-options" id="operation-detail" hidden>
+                工具：exec<br />匹配条件：上述命令、运行目录与沙箱设置完全相同。
+              </div>
+              <div class="permissions">
+                <div>
+                  <div class="range-title">授权范围：仅本次调用</div>
+                  <div class="range-copy">不会保存为持续生效的授权规则。</div>
+                </div>
+                <button class="link" id="change-scope">更改范围</button>
+              </div>
+              <div class="scope-options" id="scope-options" hidden>
+                <label><input type="radio" name="scope" checked /> 仅本次调用</label
+                ><label><input type="radio" name="scope" /> 本次任务期间允许相同命令</label
+                ><label><input type="radio" name="scope" /> 当前工作区始终允许相同命令</label>
+                <div>
+                  此处展示候选样式。产品中仅列出后台实际提供的范围，选择后同步更新匹配边界说明。
+                </div>
+              </div>
+              <div class="actions">
+                <button class="btn primary" data-finish="approval">允许一次</button
+                ><button class="btn" data-finish="deny">拒绝本次</button
+                ><button class="btn text-button" data-finish="cancel">取消</button
+                ><span class="action-hint">仅提交选择，执行结果随后显示</span>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="view" id="question" hidden>
+          <div class="rows">
+            <div class="process-head">
+              <span class="glyph"
+                ><svg><use href="#wrench" /></svg></span
+              ><span class="line-text"
+                >读取通稿 <span class="status success">完成</span
+                ><svg class="chev"><use href="#down" /></svg
+              ></span>
+            </div>
+            <div class="process-head">
+              <span class="glyph"
+                ><svg><use href="#wrench" /></svg></span
+              ><span class="line-text"
+                >发送消息 <span class="status failure">失败</span
+                ><svg class="chev"><use href="#down" /></svg
+              ></span>
+            </div>
+          </div>
+          <div class="request" id="question-request">
+            <div class="process-head">
+              <span class="glyph"
+                ><svg><use href="#icon-question" /></svg></span
+              ><span class="line-text">提问 <span class="badge">待回答</span></span>
+            </div>
+            <div class="request-body">
+              <h1 class="request-title">是否发送这条消息？</h1>
+              <div class="recipient">
+                <span>收件人</span
+                ><code class="mono" id="recipient-id">o9cq801FqfcKEFjX8gRAzlEe8xzo@im.wechat</code>
+              </div>
+              <div class="material" id="material">
+                <div class="label">待发送内容</div>
+                <div class="preview">
+                  <p>看完了，这是小米秋季旗舰新品发布会的通稿（雷军署名），核心内容如下：</p>
+                  <p>
+                    <strong>四款车上市</strong>　小米澎湃系列（定位“移动的房子”）。N70
+                    Pro（中大型五座增程SUV，前驱）：20.99万；N70
+                    Max（双电机四驱，零百5.5s）：23.99万；N90
+                    Max（2+2+3大七座旗舰，5.28米）：26.99万；N90 Max探索版：29.99万。
+                  </p>
+                  <p>
+                    <strong>芯片</strong>　三款玄戒AI芯片。玄戒O3：3nm
+                    AI旗舰SoC，240亿晶体管、10核全大核CPU、16核GPU；玄戒O10：6nm圆晶级3D垂直堆叠端侧AI加速芯片，1.22TB/s高带宽。
+                  </p>
+                </div>
+                <button class="expand" id="expand-material">
+                  展开全文 <svg class="chev"><use href="#down" /></svg>
+                </button>
+              </div>
+              <div class="choices">
+                <label class="choice"
+                  ><input type="radio" name="answer" value="确认发送" /><span
+                    ><strong>确认发送</strong><small>按当前内容继续发送。</small></span
+                  ></label
+                ><label class="choice"
+                  ><input type="radio" name="answer" value="暂不发送" /><span
+                    ><strong>暂不发送</strong><small>先保留这份内容。</small></span
+                  ></label
+                >
+              </div>
+              <button class="free-toggle" id="free-toggle">
+                <svg><use href="#edit" /></svg>其他回答</button
+              ><textarea
+                id="free-answer"
+                hidden
+                aria-label="其他答复"
+                placeholder="输入你的答复或修改要求"
+              ></textarea>
+              <div class="actions">
+                <button class="btn primary" id="submit-answer" disabled>提交回答</button
+                ><button class="btn text-button" data-finish="cancel">取消</button
+                ><span class="action-hint">选择后确认提交</span>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="view" id="resolved" hidden>
+          <div class="rows">
+            <div class="process-head">
+              <span class="glyph"
+                ><svg><use href="#wrench" /></svg></span
+              ><span class="line-text"
+                >读取通稿 <span class="status success">完成</span
+                ><svg class="chev"><use href="#down" /></svg
+              ></span>
+            </div>
+            <div class="process-head settled">
+              <span class="glyph"
+                ><svg><use href="#shield" /></svg></span
+              ><span class="line-text"
+                >审批 <span class="conclusion">已提交：允许本次</span
+                ><svg class="chev"><use href="#down" /></svg
+              ></span>
+            </div>
+            <div class="process-head">
+              <span class="glyph"
+                ><svg><use href="#wrench" /></svg></span
+              ><span class="line-text"
+                >生成文档 <span class="status success">完成</span
+                ><svg class="chev"><use href="#down" /></svg
+              ></span>
+            </div>
+            <div class="process-head settled">
+              <span class="glyph"
+                ><svg><use href="#icon-question" /></svg></span
+              ><button class="line-text" style="padding: 0; text-align: left" id="history-toggle">
+                提问 <span class="conclusion">已回答：确认发送</span
+                ><svg class="chev"><use href="#down" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="history-details" id="history-details" hidden>
+            <div>问题：是否发送这条消息？</div>
+            <div>你的回答：确认发送</div>
+            <div>此处可查看原问题、材料与回答，不重复提交。</div>
+          </div>
+          <p class="response">已收到你的回答，将继续处理这项任务。</p>
+        </section>
+      </main>
+      <div class="bottom" id="waiting-bottom">
+        <span><i class="dot"></i><span id="waiting-text">任务正在等待你的批准</span></span
+        ><button id="back-request">回到审批 ↑</button>
+      </div>
+      <div class="mock-input" id="normal-input" hidden>
+        继续输入你的要求…
+        <div class="input-foot"><span>＋　选择工具</span><span>↑</span></div>
+      </div>
+    </div>
+    <div class="notice">
+      设计样张 ·
+      所有按钮只演示界面状态，不会执行命令或发送消息。审批命令与选择项为示例；提问材料摘自反馈截图。
+    </div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      let active = params.get('view') || 'approval';
+      function show(view) {
+        active = view;
+        document.querySelectorAll('.view').forEach((x) => (x.hidden = x.id !== view));
+        document
+          .querySelectorAll('[data-view]')
+          .forEach((x) => x.classList.toggle('active', x.dataset.view === view));
+        document.getElementById('waiting-bottom').hidden = view === 'resolved';
+        document.getElementById('normal-input').hidden = view !== 'resolved';
+        document.getElementById('waiting-text').textContent =
+          view === 'question' ? '任务正在等待你的回答' : '任务正在等待你的批准';
+        document.getElementById('back-request').textContent =
+          view === 'question' ? '回到提问 ↑' : '回到审批 ↑';
+      }
+      show(active);
+      if (params.get('theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+      document
+        .querySelectorAll('[data-view]')
+        .forEach((x) => (x.onclick = () => show(x.dataset.view)));
+      document.getElementById('theme').onclick = () =>
+        (document.documentElement.dataset.theme =
+          document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+      function toggle(button, content) {
+        document.getElementById(button).onclick = () => {
+          const el = document.getElementById(content);
+          el.hidden = !el.hidden;
+        };
+      }
+      toggle('change-scope', 'scope-options');
+      toggle('more-detail', 'operation-detail');
+      toggle('history-toggle', 'history-details');
+      document.getElementById('expand-material').onclick = () => {
+        const el = document.getElementById('material');
+        el.classList.toggle('expanded');
+        document.getElementById('expand-material').firstChild.textContent = el.classList.contains(
+          'expanded',
+        )
+          ? '收起全文 '
+          : '展开全文 ';
+      };
+      document.getElementById('free-toggle').onclick = () => {
+        const input = document.getElementById('free-answer');
+        input.hidden = !input.hidden;
+        if (!input.hidden) {
+          document.querySelectorAll('[name=answer]').forEach((x) => (x.checked = false));
+          input.focus();
+        }
+        updateAnswer();
+      };
+      function updateAnswer() {
+        const field = document.getElementById('free-answer');
+        document.getElementById('submit-answer').disabled = field.hidden
+          ? !document.querySelector('[name=answer]:checked')
+          : !field.value.trim();
+      }
+      document.querySelectorAll('[name=answer]').forEach(
+        (x) =>
+          (x.onchange = () => {
+            document.getElementById('free-answer').hidden = true;
+            updateAnswer();
+          }),
+      );
+      document.getElementById('free-answer').oninput = updateAnswer;
+      document.querySelectorAll('[name=scope]').forEach(
+        (radio, index) =>
+          (radio.onchange = () => {
+            document.querySelector('.range-title').textContent =
+              '授权范围：' +
+              ['仅本次调用', '本次任务期间允许相同命令', '当前工作区始终允许相同命令'][index];
+            document.querySelector('.range-copy').textContent = [
+              '不会保存为持续生效的授权规则。',
+              '仅本次任务；命令、目录与沙箱必须完全相同。',
+              '包含后台任务；命令、目录与沙箱必须相同，可在安全中心撤销。',
+            ][index];
+            document.querySelector('[data-finish=approval]').textContent = [
+              '允许一次',
+              '允许本次任务',
+              '工作区始终允许',
+            ][index];
+          }),
+      );
+      document.getElementById('submit-answer').onclick = () => {
+        const field = document.getElementById('free-answer');
+        const answer = field.hidden
+          ? document.querySelector('[name=answer]:checked')?.value
+          : field.value;
+        show('resolved');
+        document.querySelector('#history-toggle .conclusion').textContent = '已回答：' + answer;
+        document.querySelector('#history-details').children[1].textContent = '你的回答：' + answer;
+      };
+      document.querySelectorAll('[data-finish]').forEach(
+        (x) =>
+          (x.onclick = () => {
+            if (x.dataset.finish === 'approval') {
+              show('resolved');
+              const row = document.querySelectorAll('#resolved .rows .process-head')[2];
+              row.querySelector('.status').className = 'status waiting';
+              row.querySelector('.status').textContent = '等待执行';
+              document.querySelector('#resolved .response').textContent =
+                '已提交你的审批选择，正在等待执行结果。';
+            } else {
+              document.getElementById('waiting-text').textContent =
+                x.dataset.finish === 'deny' ? '已提交：拒绝本次' : '本次请求已取消';
+              document.getElementById('back-request').textContent = '返回预览';
+            }
+          }),
+      );
+      document.getElementById('back-request').onclick = () =>
+        document
+          .getElementById(active === 'question' ? 'question-request' : 'approval-request')
+          .scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('copy-command').onclick = () => {
+        navigator.clipboard?.writeText('python scripts/build_report.py --source 通稿.md');
+        document.getElementById('copy-command').textContent = '已复制';
+      };
+    </script>
+  </body>
+</html>

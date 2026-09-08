@@ -1,5 +1,5 @@
 import type { Presentation } from '@/shared/lib/presentation.js';
-import type { ApprovalCandidate } from '@topos/core/protocol';
+import type { ApprovalCandidate, AgentRequest } from '@topos/core/protocol';
 
 export type GuiRowKind =
   | 'text'
@@ -83,6 +83,7 @@ export interface GuiRow {
    * 同专家的成员画成同一行。子代理没有这个问题——它匿名，`name` 直接就是专家。
    */
   readonly expert?: string | undefined;
+  readonly originalRequest?: AgentRequest | undefined;
   readonly requestType?: 'permission' | 'input' | 'unknown' | undefined;
   readonly violationKind?: string | undefined;
   readonly violationScope?: string | undefined;

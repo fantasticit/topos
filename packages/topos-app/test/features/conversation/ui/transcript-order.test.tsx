@@ -114,7 +114,7 @@ describe('请求卡片按时序落位', () => {
     expect(order(container)).toEqual(['request:q1', 'text']);
   });
 
-  it('审批仍然跟着那次调用走，不另占一行', () => {
+  it('审批按事件顺序独立展示并保留工具关联', () => {
     const transcript = feed([
       event(1, { type: 'tool.started', callId: 'c1', name: 'Bash' }),
       event(2, { type: 'tool.progress', callId: 'c1', name: 'Bash', text: '正在跑' }),
@@ -124,9 +124,12 @@ describe('请求卡片按时序落位', () => {
 
     const { container } = render(<TranscriptPane transcript={transcript} session={undefined} />);
 
-    // 审批在工具卡**内部**：它记的是"这件事挂在这次调用上"。
+    // 审批与工具同行对齐，关联通过 data-request-for 保留。
     const tool = container.querySelector('[data-row="tool"]');
-    expect(tool?.querySelector('[data-request="p1"]')).not.toBeNull();
+    expect(tool?.querySelector('[data-request="p1"]')).toBeNull();
+    expect(container.querySelector('[data-request="p1"]')?.getAttribute('data-request-for')).toBe(
+      'c1',
+    );
     expect(order(container)).toEqual(['tool', 'request:p1', 'text']);
   });
 
@@ -148,9 +151,7 @@ describe('请求卡片按时序落位', () => {
 
     const { container } = render(<TranscriptPane transcript={transcript} session={undefined} />);
 
-    expect(
-      container.querySelector('[data-row="tool"]')?.querySelector('[data-request="p1"]'),
-    ).not.toBeNull();
+    expect(container.querySelector('[data-request="p1"]')).not.toBeNull();
     expect(order(container)).toEqual(['tool', 'request:p1', 'text']);
   });
 });

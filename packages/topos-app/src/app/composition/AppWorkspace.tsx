@@ -532,6 +532,8 @@ export function AppWorkspace(props: AppProps) {
           }
         >
           <ConversationWorkspace
+            onAnswer={handleAnswer}
+            sendShortcut={state.composerSendShortcut}
             composerPlacement={composerPlacement}
             userName={live.userName}
             current={current}

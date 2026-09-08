@@ -1,3 +1,4 @@
+import { REQUEST_UI_TEST_TARGETS } from './request-ui-test-targets.mjs';
 import { APPROVAL_TEST_TARGETS } from './approval-test-targets.mjs';
 import { WIKI_TEST_TARGETS } from './affected-test-targets-wiki.mjs';
 import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
@@ -115,6 +116,7 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  * 会红——这比再加一条容易被忘记同步的守卫用例可靠。
  */
 export const TARGETED_TEST_ENTRIES = [
+  ...REQUEST_UI_TEST_TARGETS,
   ...APPROVAL_TEST_TARGETS,
   ...APP_MODULE_TARGETS,
   ...WIKI_TEST_TARGETS,

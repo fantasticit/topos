@@ -1,3 +1,7 @@
+import {
+  RequestWaiting,
+  useRequestInteraction,
+} from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
 /* eslint-disable max-lines -- 输入、待答与装配状态需保持同一组件文件，后续单独拆分。 */
 import { DEFAULT_APP_SHORTCUTS, shortcutMatches } from '@/features/preferences/model/index.js';
 import { Alert } from 'antd';
@@ -831,6 +835,7 @@ function AnsweringComposer(props: {
   onRevealWorkspace?: (workspaceId: string) => void;
   onSelectModel?: (profileId: string) => void;
 }) {
+  const interaction = useRequestInteraction();
   return (
     <div
       className={cx(
@@ -849,13 +854,17 @@ function AnsweringComposer(props: {
         <div data-glass-layer="content">
           <div className={styles.body}>
             <div className={styles.field}>
-              <ComposerAnswer
-                pending={props.pending}
-                sendShortcut={props.composerSendShortcut}
-                onAnswer={(payload) => {
-                  props.onAnswer?.(payload);
-                }}
-              />
+              {interaction?.pending?.id === props.pending.id ? (
+                <RequestWaiting />
+              ) : (
+                <ComposerAnswer
+                  pending={props.pending}
+                  sendShortcut={props.composerSendShortcut}
+                  onAnswer={(payload) => {
+                    props.onAnswer?.(payload);
+                  }}
+                />
+              )}
             </div>
             <div className={styles.toolbar}>
               <div className={styles.toolbarLeft} />

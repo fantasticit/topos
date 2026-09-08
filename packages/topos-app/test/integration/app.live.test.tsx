@@ -149,7 +149,7 @@ describe('界面接线宿主', () => {
     expect(document.querySelector('[data-host="down"]')).not.toBeNull();
   });
 
-  it('agent 帧进入当前会话转录，卡片只读且队列仍在', async () => {
+  it('agent 帧进入当前会话转录，当前请求就地作答且队列仍在', async () => {
     const host = createFakeHost();
     render(<App bridge={host} />);
     await waitUntil(() => host.calls.some((item) => item.method === 'session.list'));
@@ -176,7 +176,7 @@ describe('界面接线宿主', () => {
     });
     await waitUntil(() => document.querySelector('[data-request="apx"]') !== null);
     expect(document.querySelector('[data-approval-allow]')).toBeNull();
-    expect(document.querySelector('[data-request="apx"] button')).toBeNull();
+    expect(document.querySelector('[data-request="apx"] [data-answer-allow]')).not.toBeNull();
     expect(
       document.querySelector('[data-request="apx"]')?.getAttribute('data-request-status'),
     ).toBe('pending');
@@ -237,7 +237,14 @@ describe('界面接线宿主', () => {
       },
     });
     await waitUntil(() => document.querySelector('[data-answer-choice="e"]') !== null);
+    expect(
+      document.querySelector('[data-request="q1"] [data-composer-answer="q1"]'),
+    ).not.toBeNull();
+    expect(document.querySelectorAll('[data-composer-answer="q1"]')).toHaveLength(1);
+    expect(document.querySelector('[data-request-waiting="q1"]')).not.toBeNull();
     fireEvent.click(document.querySelector('[data-answer-choice="e"]')!);
+    expect(host.calls.some((item) => item.method === 'session.answer')).toBe(false);
+    fireEvent.click(document.querySelector('[data-answer-submit]')!);
     await waitUntil(() => host.calls.some((item) => item.method === 'session.answer'));
     await waitUntil(
       () => document.querySelector('[data-request="q1"] [data-request-answer]') !== null,

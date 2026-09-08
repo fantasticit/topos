@@ -198,7 +198,7 @@ describe('转录请求卡片', () => {
     expect(document.querySelector('[data-request="ap1"] button')).toBeNull();
   });
 
-  it('有 callId 的 permission 跟在对应工具行后面', () => {
+  it('有 callId 的 permission 保留关联但按事件时序呈现', () => {
     const tool = (seq: number, callId: string): ServerFrame =>
       ({
         v: 1,
@@ -244,12 +244,12 @@ describe('转录请求卡片', () => {
     ).toBe(true);
     expect(
       Boolean(
-        second && card && card.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+        second && card && second.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
       ),
     ).toBe(true);
   });
 
-  it('有 callId 的 permission 挂在工具行下', () => {
+  it('有 callId 的 permission 独立展示并保留关联', () => {
     const toolThenPermission = applyFrame(
       applyFrame(emptyTranscript(), {
         v: 1,
@@ -278,8 +278,8 @@ describe('转录请求卡片', () => {
     };
     render(<TranscriptPane transcript={toolThenPermission} session={session} />);
     const tool = document.querySelector('[data-call-id="c1"]');
-    expect(tool?.querySelector('[data-request="ap1"]')).not.toBeNull();
-    expect(tool?.querySelector('[data-request="ap1"]')?.getAttribute('data-request-for')).toBe(
+    expect(tool?.querySelector('[data-request="ap1"]')).toBeNull();
+    expect(document.querySelector('[data-request="ap1"]')?.getAttribute('data-request-for')).toBe(
       'c1',
     );
   });

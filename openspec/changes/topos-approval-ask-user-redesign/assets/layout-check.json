@@ -1,0 +1,45 @@
+[
+  {
+    "file": "approval-light",
+    "pageWidth": 1200,
+    "scrollWidth": 1200,
+    "toolIconX": 185,
+    "requestIconX": 185,
+    "toolTextX": 217,
+    "requestBodyX": 217
+  },
+  {
+    "file": "question-light",
+    "pageWidth": 1200,
+    "scrollWidth": 1200,
+    "toolIconX": 185,
+    "requestIconX": 185,
+    "toolTextX": 217,
+    "requestBodyX": 217
+  },
+  {
+    "file": "resolved-light",
+    "pageWidth": 1200,
+    "scrollWidth": 1200,
+    "toolIconX": 185,
+    "toolTextX": 217
+  },
+  {
+    "file": "question-dark",
+    "pageWidth": 1200,
+    "scrollWidth": 1200,
+    "toolIconX": 185,
+    "requestIconX": 185,
+    "toolTextX": 217,
+    "requestBodyX": 217
+  },
+  {
+    "file": "question-small",
+    "pageWidth": 430,
+    "scrollWidth": 430,
+    "toolIconX": 18,
+    "requestIconX": 18,
+    "toolTextX": 50,
+    "requestBodyX": 50
+  }
+]

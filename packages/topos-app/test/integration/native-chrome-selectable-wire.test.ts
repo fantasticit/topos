@@ -79,15 +79,16 @@ const EXPECTED: Readonly<Record<string, number>> = {
   /** 技能正文预览 + 专家卡的描述那一句（是一段散文，不是结构化事实，得算）。 */
   'features/skill-catalog/ui/AssetPreview.tsx': 2,
   /** 提问正文——用户要照着它做决定，是他最可能整段抄走的一屏。 */
-  'features/conversation/ui/requests/ComposerChoiceCard.tsx': 1,
+  'features/conversation/ui/requests/RequestPrompt.tsx': 1,
+  'features/conversation/ui/requests/ComposerAnswer.tsx': 1,
   /** 审批完整命令与技术详情均可选择复制。 */
-  'features/conversation/ui/requests/ComposerPermissionAnswer.tsx': 3,
+  'features/conversation/ui/requests/ComposerPermissionAnswer.tsx': 4,
   /**
    * 提问正文 + 用户自己填的回答回显（两半对称，漏一半就是半吊子），外加**访问地址**
    * ——那一格是 `https://127.0.0.1:9443/mcp` 这种东西，用户要整段抄走去配别处，
    * 不给选中等于逼他照着屏幕手敲一串 URL。
    */
-  'features/conversation/ui/requests/RequestCard.tsx': 3,
+  'features/conversation/ui/requests/RequestCard.tsx': 4,
   /** 工具/子代理详情三档：失败原因、纯文本输出、markdown 正文。 */
   'features/conversation/ui/transcript/ProcessCard.tsx': 3,
   /** 演示文稿的正文块，markdown、散文与纯文本三档都算——都是模型写出来的内容。 */

@@ -11,29 +11,73 @@
  * 走**左边框**：边框沿着圆角包过去，而一条绝对定位的直条到了圆角那两头就露出底色。
  */
 .card {
-  max-width: 520px;
-  border-color: hsl(var(--tone) / 0.42);
+  width: calc(100% + 26px);
+  max-width: none;
+  margin: 12px -13px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
 }
-
 .card :global(.ant-card-body) {
-  padding: var(--card-padding);
+  padding: 12px;
 }
-
-/*
- * **等着人点的那张会呼吸。** 一屏历史里只有它需要动作，而它此前和答完的那些
- * 长得一样静。收尾之后（已答 / 已拒 / 已取消）动画停下——那是"这件事过去了"。
- */
-.card[data-request-status='pending'],
-.card:not([data-request-status]) {
-  animation: edge-pulse 2s ease-in-out infinite;
+.card:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
-
+.history > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.history > summary::-webkit-details-marker {
+  display: none;
+}
+.history > summary:focus-visible {
+  outline: var(--focus-ring);
+}
+.inline,
+.body {
+  margin-left: calc(var(--icon-inline-box) + 8px);
+}
+.form {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.inline [data-answer-card],
+.inline [data-permission-panel] {
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.inline [data-answer-scroll],
+.inline [data-permission-scroll] {
+  overflow: visible;
+}
+.inline [data-permission-header] {
+  display: none;
+}
+.feedback {
+  margin: 8px 0 0;
+  font-size: var(--fs-sm);
+  color: hsl(var(--foreground));
+}
+.waiting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
 .head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-bottom: 8px;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: hsl(var(--tone));
 }
@@ -43,6 +87,8 @@
   flex-shrink: 0;
   align-items: center;
   line-height: 0;
+  width: var(--icon-inline-box);
+  justify-content: center;
 }
 
 .headTitle {
@@ -103,7 +149,7 @@
   flex: 1 1 100%;
   margin-bottom: 0;
   overflow-wrap: anywhere;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 /* 用户答出来的那句话：给它一块弱底，与提问区分开。 */
@@ -120,23 +166,9 @@
   font-size: var(--fs-sm);
 }
 
-/* keyframes 必须定义在本文件里：CSS Modules 会把引用处的名字局部化（见 process-card）。 */
-@keyframes edge-pulse {
-  50% {
-    border-left-color: hsl(var(--tone) / 0.28);
-  }
-}
-
-/*
- * **不喜欢动效的人，边框不再呼吸。**
- *
- * 停掉之后那条边仍然是它自己的颜色——"这里在等你答话"由颜色说，不由呼吸说。
- * 与 `team-board.module.css` 里那条流光同一套规矩：动效可以减，信息不能减。
- */
-@media (prefers-reduced-motion: reduce) {
-  /* 与上面那条逐字对齐：`.card` 一个类压不住带属性的那两个选择器。 */
-  .card[data-request-status='pending'],
-  .card:not([data-request-status]) {
-    animation: none;
-  }
+.originalCommand {
+  width: 100%;
+  overflow: auto;
+  white-space: pre;
+  font: var(--fs-sm)/1.6 var(--font-mono);
 }
