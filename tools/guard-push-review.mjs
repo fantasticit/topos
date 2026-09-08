@@ -17,8 +17,11 @@
  * 实测一次改动里有三轮 review 是被这种纯文档提交烧掉的。
  *
  * 放行时**一定在 stderr 打一行说明**：一道悄悄放行的门禁等于没有门禁，出事时也查不出
- * 是谁放的。判定不了（rebase、标记指向的提交被回收）一律当没审过——这条门禁存在的
- * 全部理由就是不让未审代码溜过去。
+ * 是谁放的。判定不了一律当没审过——这条门禁存在的全部理由就是不让未审代码溜过去。
+ *
+ * 「判定不了」实测只有两档：标记那个提交**已被 gc 回收**，以及标记文件的内容不是一个
+ * 合法 SHA。`commit --amend` 与 `rebase` **不在其中**——旧提交还在对象库里，`git diff`
+ * 照常算得出来，因此走的是正常判定。别把这两个写成「判定不了」的例子。
  *
  * 当前由 Claude Code 与 Codex 复用；其它端的纪律仍由 husky/CI/人审兜底
  *（见 coding-standards.md §1.7）。
@@ -61,27 +64,99 @@ export function reviewSatisfied(headSha, markerSha) {
 }
 
 /**
+ * 只有这两个目录下的**文档类文件**能被豁免。整目录前缀豁免过一次，实测口子很大：
+ * `git ls-files openspec` 里有 61 个非文档文件，其中 `acceptance/` 下十几个 `.mjs`
+ * 是**产出验收报告的可执行脚本**，另有 `ui/` 里的 `.js` / `.py` / `.html`。改验收脚本
+ * 能改验收结论，那正是这道门禁该挡的形状。
+ */
+const DOC_DIRS = ['openspec/', 'rules/'];
+
+/** 文档与它的插图。**不含 `.yaml` / `.json`**：那些是配置与基线数据，改了要重审。 */
+const DOC_EXTENSIONS = /\.(?:md|png|webp|jpe?g|svg|gif)$/u;
+
+/**
  * 这个路径**不是代码**吗。
  *
- * 只豁免三类：`openspec/`（设计决策与它的 UX 资产）、`rules/`（写给人和 agent 的规矩）、
- * 以及仓库根那几份说明文件（`CLAUDE.md` / `README.md` …）。
+ * 两类豁免，都收得很紧：
  *
- * **`prompts/` 下的 `.md` 不在豁免里**，别按后缀一刀切：那是写给模型的正文，改它就是改
- * 运行时行为，与改一行 TypeScript 没有区别。同理，各包 src 下的 assets 目录是产品资产
- * 而不是设计草稿，也算代码。
+ *  1. `openspec/` 与 `rules/` 下的**文档与插图**（设计决策、规矩、UX 初稿）；
+ *  2. 仓库根那几份说明文件（`AGENTS.md` / `CLAUDE.md` / `README.md` …）。
+ *
+ * **划线的判据是「谁的运行时」，不是「写给谁看」。** 根说明文件与 `rules/` 同样是写给
+ * 模型读的，但它们治理的是**开发流程**；`prompts/` 下的 `.md` 治理的是**产品运行时**，
+ * 改它等于改模型在产品里的行为，与改一行 TypeScript 没有区别——所以后者一个字都不豁免。
+ * 这也是为什么根锚点是 `^[^/]+\.`：按后缀一刀切会把 `prompts/*.md` 一起放走。
  *
  * @param {string} file 仓库相对路径（`git diff --name-only` 的原样输出）
  * @returns {boolean}
  */
 export function isNonCodePath(file) {
-  return (
-    file.startsWith('openspec/') || file.startsWith('rules/') || /^[^/]+\.(?:md|txt)$/u.test(file)
-  );
+  if (/^[^/]+\.(?:md|txt)$/u.test(file)) {
+    return true;
+  }
+  return DOC_DIRS.some((dir) => file.startsWith(dir)) && DOC_EXTENSIONS.test(file);
 }
 
 /** 这一批改动里有没有碰到代码。空数组算「没碰」。 */
 export function codeChangedIn(files) {
   return files.some((file) => !isNonCodePath(file));
+}
+
+/**
+ * 问「从标记那次到现在改了哪些文件」的那条 argv。
+ *
+ * **两点，且方向是 `标记..HEAD`。** 抽出来是为了让这两件事有人守——它们都是错了也不会
+ * 报错的那种：写成三点（`...`）比的是分叉点，rebase 之后会把上游的改动一起算进来、判定
+ * 反而更松；方向写反（`HEAD..标记`）在只往前走的分支上恒为空，等于永远放行。
+ */
+export function diffArgsFor(markerSha) {
+  return ['diff', '--name-only', `${markerSha}..HEAD`];
+}
+
+/**
+ * `git diff --name-only` 的输出 → 有没有碰过代码。
+ *
+ * **`null` 原样传出去，不许塌成 `false`。** 这个函数是「判定不了就当没审过」那条不变量
+ * 的**产生侧**——把它写成 `return false`（问不出来就放行）时，消费侧那几条用例一条都不
+ * 会红。实测过。
+ *
+ * @param {string | null} diffOutput
+ * @returns {boolean | null}
+ */
+export function codeChangedFromDiff(diffOutput) {
+  if (diffOutput === null) {
+    return null;
+  }
+  return codeChangedIn(diffOutput.split('\n').filter((line) => line.length > 0));
+}
+
+/**
+ * 标记文件里那串东西是不是一个能拿去问 git 的 SHA。
+ *
+ * 不合法就当「判定不了」，而不是把它原样拼进 argv：marker 被截断或写坏时，
+ * `git diff <垃圾>..HEAD` 的行为不该由 git 的错误处理来决定。
+ */
+export function isRecordedSha(value) {
+  return typeof value === 'string' && /^[0-9a-f]{40}$/u.test(value);
+}
+
+/**
+ * 放行时在 stderr 说的那句话。**悄悄放行的门禁等于没有门禁。**
+ *
+ * 两种情形要分开说：什么都没改（`commit --amend` 只改了消息，或加了又删回去），
+ * 与只改了文档。此前两种共用一句「只改了设计文档与规则」——那在第一种情形下是假话，
+ * 而一行会说谎的审计记录比没有更糟。
+ *
+ * @param {string} markerSha
+ * @param {readonly string[]} changedFiles
+ * @returns {string}
+ */
+export function releaseNoticeOf(markerSha, changedFiles) {
+  const scope =
+    changedFiles.length === 0
+      ? '没有任何文件变化'
+      : `只改了设计文档与规则（${String(changedFiles.length)} 个文件）`;
+  return `自上次 review（${markerSha}）以来${scope}，代码树未变，沿用该次审查结论放行。\n`;
 }
 
 /**
@@ -130,15 +205,21 @@ function markerPath(globalArgs = []) {
 }
 
 /**
- * 从 `markerSha` 到 HEAD 有没有动过代码。`null` = 问不出来（标记那个提交已不在等）。
- * @returns {boolean | null}
+ * 从 `markerSha` 到 HEAD 改了哪些文件。`null` = 问不出来（SHA 不合法、那个提交已被回收）。
+ *
+ * **两点 `A..HEAD` 比的是两棵树，不是提交范围**——中间那些提交不进判定。于是「加一个
+ * 文件、下一个提交又删掉」这种来回，在这里看起来与什么都没做一样，而那两个提交连同内容
+ * 会被推上远端。老判据（SHA 相等）挡得住这一手，新判据挡不住：**这是本次放宽新开的口子，
+ * 如实记在这里**。没有改成三点，因为三点在 rebase 之后反而更松。
+ *
+ * @returns {readonly string[] | null}
  */
-function codeChangedSince(markerSha, globalArgs = []) {
-  const out = gitOutput(['diff', '--name-only', `${markerSha}..HEAD`], globalArgs);
-  if (out === null) {
+function changedFilesSince(markerSha, globalArgs = []) {
+  if (!isRecordedSha(markerSha)) {
     return null;
   }
-  return codeChangedIn(out.split('\n').filter((line) => line.length > 0));
+  const out = gitOutput(diffArgsFor(markerSha), globalArgs);
+  return out === null ? null : out.split('\n').filter((line) => line.length > 0);
 }
 
 function readMarker(globalArgs = []) {
@@ -176,24 +257,25 @@ if (process.argv[1] && process.argv[1].endsWith('guard-push-review.mjs')) {
   if (pushes.length === 0) {
     process.exit(0);
   }
-  let documentationOnly = null;
+  let notice = null;
   const failedPush = pushes.find(({ globalArgs }) => {
     const head = gitOutput(['rev-parse', 'HEAD'], globalArgs);
     const marker = readMarker(globalArgs);
-    const exact = reviewSatisfied(head, marker);
-    const valid = reviewStillValid(head, marker, (sha) => codeChangedSince(sha, globalArgs));
-    if (valid && !exact) {
-      documentationOnly = marker;
+    let files = null;
+    const valid = reviewStillValid(head, marker, (sha) => {
+      files = changedFilesSince(sha, globalArgs);
+      return codeChangedFromDiff(files === null ? null : files.join('\n'));
+    });
+    // 精确匹配那一档不说话（`reviewStillValid` 短路，回调没跑，`files` 仍是 null）。
+    if (valid && marker && files !== null) {
+      notice = releaseNoticeOf(marker, files);
     }
     return !valid;
   });
   if (!failedPush) {
-    if (documentationOnly) {
+    if (notice) {
       // 放行也要留声：悄悄放行的门禁等于没有门禁。
-      process.stderr.write(
-        `自上次 review（${documentationOnly}）以来只改了设计文档与规则，代码树未变，` +
-          '沿用该次审查结论放行。\n',
-      );
+      process.stderr.write(notice);
     }
     process.exit(0);
   }
