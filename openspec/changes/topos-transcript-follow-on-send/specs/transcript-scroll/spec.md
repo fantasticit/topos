@@ -1,5 +1,12 @@
 # Transcript scroll specification
 
+![UX-01 发送之后回到底部，v1 补录，2026-09-08](../../assets/ux-01-follow-on-send.png)
+
+设计源：`../../assets/ux-01-follow-on-send.html`；状态：**补录**（实现先于图存在，
+理由与代码基线见 `../../design.md` 与 `../../tasks.md`）。四格分别对应下面四条场景：
+翻在历史里发一句、本轮还在跑时发送（进队列）、跳到底部之后模型继续输出、以及三种
+不算「把话交出去」的情况。
+
 ## ADDED Requirements
 
 ### Requirement: 用户刚把话交出去就回到底部

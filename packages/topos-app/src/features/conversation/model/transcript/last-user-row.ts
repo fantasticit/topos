@@ -27,12 +27,31 @@ export function lastUserSignal(
   queued: readonly QueuedItem[] = [],
 ): string | undefined {
   const row = lastUserRowId(rows);
-  const tail = queued.at(-1)?.id;
-  if (row === undefined && tail === undefined) {
+  const latest = latestQueued(queued)?.id;
+  if (row === undefined && latest === undefined) {
     return undefined;
   }
   // 两个键空间各自加前缀：队列项与转录行的标识撞上同一个串时，跳转会被静默吞掉。
-  return `r:${row ?? ''}|q:${tail ?? ''}`;
+  return `r:${row ?? ''}|q:${latest ?? ''}`;
+}
+
+/**
+ * 队列里**最近交出去**的那一项——按提交时刻取，不是取数组的最后一个。
+ *
+ * 队列的顺序是**执行顺序**，用户改得动它：拖拽改序、「立即执行」把某项提到队首、
+ * 「撤下此项」删掉一条，三样都会换掉数组末位，而它们恰恰是**与"交出一句话"相反**
+ * 的动作——按数组尾取，用户拖到一半屏幕就被拽到底部。
+ *
+ * `at` 是宿主给的提交时刻，改序与插队都不改写它，因此它才是"最近说了什么"的那把尺。
+ *
+ * **仍有一处会误跳**：删掉的正好是最新那一项时，这一位跟着变，视图会回一次底部。
+ * 记在 change 的已知口子里——要治得让队列信封带上"这次变化是谁引起的"，那是另一件事。
+ */
+function latestQueued(queued: readonly QueuedItem[]): QueuedItem | undefined {
+  return queued.reduce<QueuedItem | undefined>(
+    (best, one) => (best === undefined || one.at > best.at ? one : best),
+    undefined,
+  );
 }
 
 /** 转录里最后一条用户消息的标识。助手那一侧的行不算。 */

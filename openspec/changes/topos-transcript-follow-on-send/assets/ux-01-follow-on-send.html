@@ -28,10 +28,27 @@
       }
       .board {
         width: 1200px;
-        height: 620px;
+        height: 980px;
         padding: 24px;
         display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .band {
+        display: flex;
         gap: 24px;
+        flex: 1;
+      }
+      .queued {
+        border: 1px dashed hsl(var(--tone-blue) / 0.5);
+        background: hsl(var(--tone-blue) / 0.07);
+        border-radius: 10px;
+        margin: 8px 16px 0;
+        padding: 7px 10px;
+        font-size: 12px;
+        color: hsl(var(--foreground) / 0.8);
+        display: flex;
+        justify-content: space-between;
       }
       .col {
         flex: 1;
@@ -150,6 +167,7 @@
   </head>
   <body>
     <div class="board">
+      <div class="band">
       <div class="col">
         <div class="label">改前 <span>· 翻在历史里发一句，屏幕不动</span></div>
         <div class="screen">
@@ -190,6 +208,57 @@
           ③ 右下角那颗「滚动到最新」随之收起——spec 把这一条写成了验收 AND。
         </div>
       </div>
+      </div>
+
+      <div class="band">
+        <div class="col">
+          <div class="label">
+            本轮还在跑的时候发送 <span>· 那句话进队列，不产生转录行</span>
+          </div>
+          <div class="screen">
+            <div class="rows" style="justify-content: flex-end">
+              <div class="bubble" data-dim>提示合并只发生在连续的同码行之间</div>
+              <div class="bubble" data-who="user" data-dim>那第三条呢，能不能顺手一起改</div>
+              <div class="bubble">正在读 process-card.module.css…</div>
+            </div>
+            <div class="queued" data-new>
+              <span>排队中 · 顺便把 workflow 那一类也补上</span><span>撤下 · 立即执行</span>
+            </div>
+            <div class="track"></div>
+            <div class="thumb" style="bottom: 84px"></div>
+            <div class="composer">
+              <span>队列里那一条也算「把话交出去」</span><span>↓ 滑块贴底</span>
+            </div>
+          </div>
+          <div class="note">
+            <b>这一档才是主场</b>
+            「翻着看历史时补一句」多半发生在模型正在跑的时候，而那时那句话<b>进的是队列</b>、
+            不产生任何转录行。只认转录行的话，这个功能恰好在它最该生效的地方不生效。
+          </div>
+        </div>
+        <div class="col">
+          <div class="label">不算数的那几种 <span>· 视图一动不动</span></div>
+          <div class="screen">
+            <div class="rows">
+              <div class="bubble" data-dim>我把转录渲染层过了一遍</div>
+              <div class="bubble" data-dim>workflow 这一类行全仓没有产生点</div>
+              <div class="bubble" data-dim>工具行不带 status</div>
+              <div class="bubble" data-dim>提示合并只发生在连续的同码行之间</div>
+            </div>
+            <div class="track"></div>
+            <div class="thumb" style="top: 190px"></div>
+            <div class="jump">↓</div>
+            <div class="composer"><span>人在看历史，模型在输出</span><span>↑ 滑块不动</span></div>
+          </div>
+          <div class="note">
+            <b>三种都不算「把话交出去」</b>
+            ① 模型那一侧持续输出（内容长高了，信号不变）；② 拖拽改序、「立即执行」把某项
+            提到队首（数组末位换了人，但没人说新话——所以信号按<b>提交时刻</b>取，不按数组尾）；
+            ③ 同一句话反复重渲染。三种情况下滚动条都归用户。
+          </div>
+        </div>
+      </div>
+
       <div class="stamp">
         UX-01 · 发送之后回到底部 · v1 补录（实现已存在，见 tasks.md）· 2026-09-08
       </div>

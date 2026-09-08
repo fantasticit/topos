@@ -43,6 +43,26 @@ describe('用户最近一次把话交出去', () => {
     );
   });
 
+  it('取的是最近交出去的那一项，不是数组末位', () => {
+    const items = [
+      { id: 'q1', text: '先说的', at: 1 },
+      { id: 'q2', text: '后说的', at: 2 },
+    ];
+    // 拖拽改序把后说的那句挪到了前面：执行顺序变了，"最近说了什么"没变。
+    expect(lastUserSignal(rows, [items[1]!, items[0]!])).toBe(lastUserSignal(rows, items));
+  });
+
+  it('改序、插队这些动作不该把人拽到底部', () => {
+    const items = [
+      { id: 'q1', text: '甲', at: 10 },
+      { id: 'q2', text: '乙', at: 20 },
+      { id: 'q3', text: '丙', at: 30 },
+    ];
+    const before = lastUserSignal(rows, items);
+    // 「立即执行」把丙提到队首——数组末位换了人，而没有人交出新的话。
+    expect(lastUserSignal(rows, [items[2]!, items[0]!, items[1]!])).toBe(before);
+  });
+
   it('两个来源各占一个键空间，标识撞上也不会把跳转吞掉', () => {
     expect(lastUserSignal([row({ id: 'x', role: 'user' })], [])).not.toBe(
       lastUserSignal([], [{ id: 'x', text: '', at: 1 }]),

@@ -24,6 +24,10 @@ export function followPinned(el: HTMLElement, wasPinned: boolean): boolean {
  * 这是**既有形态**（那颗按钮的 `onClick` 一直是这么写的），不是「回到底部」这一路引入
  * 的；但那一路给它加了一条新的触发时机。要修就得让 pinned 只有一份真相（把当前值改成
  * 由外部 getter 提供），那会牵动按钮、跟随与跳转三处，单独一次改动做。
+ *
+ * **爆炸半径有限**：`stickKey` 那条路读的是调用方的 `pinnedRef`，而跳转写得到它，所以
+ * 「跳完之后模型继续输出还跟不跟」是对的（有用例守着）。真正落在这个窗口里的只剩
+ * **不抬 `stickKey` 的内容增高**——图片加载完撑高一段之类。
  */
 export function watchPinned(pane: HTMLElement, onChange: (pinned: boolean) => void): () => void {
   let pinned = isPinnedToBottom(pane);
