@@ -2,6 +2,15 @@ export interface LaunchpadAsset {
   readonly kind: 'expert' | 'skill';
   readonly id: string;
   readonly workspaceId: string;
+  /** 生效技能的头像资源引用；渲染与读取由宿主提供。 */
+  readonly skillAvatar?:
+    | {
+        readonly workspaceId: string;
+        readonly name: string;
+        readonly path: string;
+        readonly revision: string;
+      }
+    | undefined;
   readonly summary?: string;
   /**
    * 给人看的称呼与职业，由后台报上来（见 `ListedAsset` 上的说明）。

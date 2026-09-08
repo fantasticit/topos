@@ -1,16 +1,4 @@
-/**
- * **`/` 清单里一眼分得出三类：技能、专家、专家团。**
- *
- * 用户在这一列要回答的第一个问题不是"哪一位"，而是"这是哪一类"——三档选中之后
- * 发生的事完全不同：技能与专家卡往正文里插一段引用，召唤是真把一位专家带进这一轮，
- * 团队换掉的是这一轮的团章。
- *
- * 此前专家那一档走 `expertIdentityOf`，**每位一个角色图标**（望远镜、罗盘、锤子），
- * 于是一列五行五个图标，类别读不出来。现在图标按类固定，个体差异交给色调。
- *
- * 判据落在 `data-agent-icon` 这枚符号键上（`AgentIcon` 转出的结构标志），
- * 不去比对 SVG 路径——那才是表现层。
- */
+/** 技能使用独立头像；专家、专家团与命令沿用原有类别图标。 */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -38,7 +26,7 @@ function renderPicks(items: readonly SlashPick[]) {
 }
 
 describe('斜杠清单的类别图标', () => {
-  it('技能、专家、专家团三类各一枚，且互不相同', () => {
+  it('技能使用头像，专家和专家团仍保留各自类别图标', () => {
     renderPicks([
       pick('skill', 'research'),
       pick('expert', 'engineer'),
@@ -48,7 +36,10 @@ describe('斜杠清单的类别图标', () => {
     const icons = ['research', 'engineer', 'software-company'].map((id) => iconOf(id));
 
     expect(new Set(icons).size).toBe(3);
-    expect(icons).toEqual(['puzzle', 'bot', 'users-round']);
+    expect(icons).toEqual([null, 'bot', 'users-round']);
+    expect(
+      document.querySelector('[data-asset-id="research"] [data-skill-avatar="fallback"]'),
+    ).not.toBeNull();
   });
 
   /**
