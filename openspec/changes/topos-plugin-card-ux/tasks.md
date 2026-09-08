@@ -6,4 +6,4 @@
 - [x] Green / Refactor / Wire：实现插件图标、卡片摘要与统一模型配置弹窗。
 - [x] 完成亮暗、窄窗口、键盘、长文本与状态对照验收。
 - [x] 执行变异检验、相关测试、类型、lint、构建与独立 review。
-- [ ] 推送独立分支并创建 PR。
+- [x] 推送独立分支并创建 PR：[#99](https://github.com/fantasticit/topos/pull/99)。
