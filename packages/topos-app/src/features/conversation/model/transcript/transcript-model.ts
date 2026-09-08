@@ -247,6 +247,15 @@ function applyEvent(
   if (event.type === 'work.focus') {
     return applyWorkFocus(state, seq, seen, event);
   }
+  if (event.type === 'artifact.superseded') {
+    return {
+      rows: state.rows.map((row) =>
+        row.id === `artifact-${String(event.id)}` ? { ...row, status: 'superseded' } : row,
+      ),
+      lastSeq: seq,
+      seen,
+    };
+  }
   if (event.type === 'artifact.published') {
     return applyArtifact(state, seq, seen, event, runId);
   }
@@ -629,6 +638,9 @@ export function projectRequestRow(
 }
 
 function rowHasSurface(row: GuiRow): boolean {
+  if (row.kind === 'artifact' && row.status === 'superseded') {
+    return false;
+  }
   if (row.kind === 'request') {
     return true;
   }
@@ -703,7 +715,11 @@ export function groupTurns(rows: readonly GuiRow[]): readonly TranscriptBlock[] 
       continue;
     }
     const last = blocks[blocks.length - 1];
-    if (last?.kind === 'assistant' && last.rows[0]?.speaker === row.speaker) {
+    if (
+      last?.kind === 'assistant' &&
+      last.rows[0]?.speaker === row.speaker &&
+      (row.speaker === undefined || last.rows[0]?.runId === row.runId)
+    ) {
       blocks[blocks.length - 1] = { kind: 'assistant', rows: [...last.rows, row] };
     } else {
       blocks.push({ kind: 'assistant', rows: [row] });

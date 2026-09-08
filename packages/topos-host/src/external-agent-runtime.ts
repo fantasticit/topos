@@ -257,6 +257,7 @@ async function recoverExternalPresentation(
         if (JSON.stringify(turns) !== JSON.stringify(task.turns ?? [])) {
           await manager.repository.patch(task.id, { turns });
         }
+        await presentation.restoreVersions(task);
         await presentation.restoreFiles(task, records);
       } catch (error) {
         process.stderr.write(`外部任务 ${task.id} 的文件与过程恢复未完成：${String(error)}\n`);

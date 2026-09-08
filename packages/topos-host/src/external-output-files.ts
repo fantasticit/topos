@@ -11,7 +11,7 @@ export async function publishExternalFile(
   task: ExternalTask,
   instructionId: string,
   file: string,
-): Promise<{ source: string; id: string; event: AgentEvent } | undefined> {
+): Promise<{ source: string; id: string; event: AgentEvent; supersedes?: string } | undefined> {
   const root = await realpath(task.directory.cwd);
   const target = await realpath(path.resolve(root, file));
   const relative = path.relative(root, target);
@@ -49,6 +49,7 @@ export async function publishExternalFile(
         source: target,
         id: previous.artifact.id,
         event: artifactPublishedEvent(previous.artifact),
+        ...(previous.artifact.supersedes ? { supersedes: previous.artifact.supersedes } : {}),
       };
     }
   }
@@ -65,5 +66,10 @@ export async function publishExternalFile(
     },
     ...(previous ? { supersedes: previous.artifact.id } : {}),
   });
-  return { source: target, id: artifact.id, event: artifactPublishedEvent(artifact) };
+  return {
+    source: target,
+    id: artifact.id,
+    event: artifactPublishedEvent(artifact),
+    ...(artifact.supersedes ? { supersedes: artifact.supersedes } : {}),
+  };
 }

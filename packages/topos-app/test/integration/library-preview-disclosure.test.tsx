@@ -1,3 +1,4 @@
+import { retrievePayloadOf } from '@/features/library/data/library-commands.js';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -82,4 +83,31 @@ describe('资料库预览的渐进披露', () => {
     fireEvent.keyDown(separator, { key: 'ArrowLeft' });
     expect(separator.getAttribute('aria-valuenow')).toBe('408');
   });
+});
+
+it('取回响应保留真实文件名，元数据尚未加载时预览不使用标识作为文件名', async () => {
+  const { openLibraryRow } = await import('@/features/library/ui/AppLibrary.js');
+  const item = {
+    id: 'opaque-id',
+    name: 'opaque-id',
+    kind: 'other',
+    status: 'available',
+    bytes: 0,
+    createdAt: 0,
+    mediaType: 'application/octet-stream',
+    sessionId: 'session',
+  };
+  let preview: unknown;
+  await openLibraryRow(
+    item,
+    {
+      onRetrieve: async () =>
+        retrievePayloadOf({ name: 'index.html', mediaType: 'text/html', bytes: 'BODY' }),
+    },
+    (value) => {
+      preview = value;
+    },
+    () => {},
+  );
+  expect(preview).toMatchObject({ name: 'index.html', id: 'opaque-id', bytes: 'BODY' });
 });

@@ -377,7 +377,7 @@ export async function openLibraryRow(
   if (item.status !== 'cleaned') {
     const payload = await handlers.onRetrieve?.(item.id);
     if (payload !== undefined) {
-      setPreview({ ...payload, id: item.id, name: item.name });
+      setPreview({ ...payload, id: item.id, name: payload.name ?? item.name });
       return;
     }
   }
@@ -433,8 +433,8 @@ export function PreviewOverlay(props: {
       data-preview-id={props.item.id}
     >
       <header className={styles.previewHead}>
-        <div>
-          <strong>{props.item.name}</strong>
+        <div className={styles.previewIdentity}>
+          <strong title={props.item.name}>{props.item.name}</strong>
           <span className={styles.previewMeta}>
             <span>可用</span>
             {props.metadata === undefined ? null : (

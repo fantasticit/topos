@@ -135,3 +135,51 @@ it('遥测事件也核验精确恢复的会话，不能混入其他会话', asyn
   expect(result.status).toBe('failed');
   expect(events.filter((event) => event.kind === 'observation')).toEqual([]);
 });
+
+it('适配器用消息用量补足CLI全零终态，重复消息不重复计费', async () => {
+  const supervisor = fakeProcess((launch) => {
+    output(launch, {
+      type: 'stream_event',
+      event: {
+        type: 'message_start',
+        message: {
+          id: 'm',
+          usage: { input_tokens: 10, output_tokens: 0, cache_read_input_tokens: 20 },
+        },
+      },
+    });
+    output(launch, {
+      type: 'stream_event',
+      event: { type: 'message_delta', usage: { output_tokens: 7 } },
+    });
+    for (let index = 0; index < 2; index++) {
+      output(launch, {
+        type: 'assistant',
+        message: {
+          id: 'm',
+          content: [{ type: 'text', text: 'FINAL' }],
+          usage: { input_tokens: 10, output_tokens: 7, cache_read_input_tokens: 20 },
+        },
+      });
+    }
+    output(launch, {
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      usage: { input_tokens: 0, output_tokens: 0 },
+    });
+  });
+  const result = await createClaudeAdapter(supervisor, {}).run({
+    profile: { id: 'claude', provider: 'claude', name: 'Claude', command: 'claude', enabled: true },
+    cwd: process.cwd(),
+    prompt: 'TASK',
+    signal: new AbortController().signal,
+    emit: async () => {},
+  });
+  expect(result.usage).toEqual({
+    inputTokens: 30,
+    outputTokens: 7,
+    cachedInputTokens: 20,
+    cacheWriteInputTokens: 0,
+  });
+});

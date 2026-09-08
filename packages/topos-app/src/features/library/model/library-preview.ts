@@ -1,4 +1,5 @@
 export interface RetrievedPayload {
+  readonly name?: string;
   readonly mediaType: string;
   readonly bytes: string;
 }

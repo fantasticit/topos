@@ -93,3 +93,55 @@ it('首次 submitted 无轮次标识时保留原始任务，已有摘要不被�
   const restored = await restoreTurnSummaries({ ...task, turns: first }, records, journal);
   expect(restored[0]?.text).toBe('ORIGINAL');
 });
+
+it('旧Claude轮次的零汇总从已存消息用量恢复，重复消息只记一次', async () => {
+  const task = {
+    task: 'TASK',
+    status: 'completed',
+    profile: { provider: 'claude' },
+  } as unknown as ExternalTask;
+  const events: TaskEvent[] = [
+    { kind: 'input', at: 1, instructionId: 'turn', text: 'TASK' },
+    {
+      kind: 'provider',
+      at: 2,
+      instructionId: 'turn',
+      data: {
+        kind: 'observation',
+        data: {
+          type: 'message_start',
+          message: {
+            id: 'm',
+            usage: { input_tokens: 10, output_tokens: 0, cache_read_input_tokens: 20 },
+          },
+        },
+      },
+    },
+    {
+      kind: 'provider',
+      at: 3,
+      instructionId: 'turn',
+      data: { kind: 'observation', data: { type: 'message_delta', usage: { output_tokens: 7 } } },
+    },
+    {
+      kind: 'result',
+      at: 4,
+      instructionId: 'turn',
+      data: {
+        status: 'completed',
+        usage: { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteInputTokens: 0 },
+      },
+    },
+  ];
+  const turns = await restoreTurnSummaries(
+    task,
+    events.map((event) => ({ event })),
+    { result: async (text) => ({ locator: text, bytes: text.length }) },
+  );
+  expect(turns[0]?.usage).toEqual({
+    inputTokens: 30,
+    outputTokens: 7,
+    cachedInputTokens: 20,
+    cacheWriteInputTokens: 0,
+  });
+});

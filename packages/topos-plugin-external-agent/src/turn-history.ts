@@ -1,3 +1,4 @@
+import { ClaudeUsageLedger, preferredUsage } from './providers/claude-usage.js';
 import type { ExternalTask, ExternalTurnSummary, TaskEvent, TaskJournal } from './task-types.js';
 import type { ProviderUsage } from './ports.js';
 import { record } from './providers/shared.js';
@@ -17,6 +18,7 @@ export async function restoreTurnSummaries(
         : [],
     ),
   );
+  const ledgers = new Map<string, ClaudeUsageLedger>();
   const baseline = new Map<string, ProviderUsage>();
   for (const { event } of records) {
     const id = event.instructionId;
@@ -42,16 +44,14 @@ export async function restoreTurnSummaries(
     }
     const data = record(event.data);
     const observation = record(data.data);
-    if (observation.method === 'thread/tokenUsage/updated') {
-      const usage = record(record(observation.params).tokenUsage);
-      const total = codexUsage(usage.total);
-      const last = codexUsage(usage.last);
-      if (total && last) {
-        if (!baseline.has(id)) {
-          baseline.set(id, subtractUsage(total, last));
-        }
-        turns.set(id, { ...turn, usage: subtractUsage(total, baseline.get(id)!) });
-      }
+    if (task.profile?.provider === 'claude') {
+      const ledger = ledgers.get(id) ?? new ClaudeUsageLedger();
+      ledger.observe(observation);
+      ledgers.set(id, ledger);
+    }
+    const codex = observedCodexUsage(observation, baseline, id);
+    if (codex) {
+      turns.set(id, { ...turn, usage: codex });
     }
     if (event.kind === 'result') {
       turns.set(id, {
@@ -62,6 +62,7 @@ export async function restoreTurnSummaries(
       });
     }
   }
+  mergeClaudeUsage(turns, ledgers);
   const active = ['running', 'queued', 'awaiting-authorization'].includes(task.status);
   return [...turns.values()].map((turn) =>
     !active && turn.status === 'running' ? { ...turn, status: 'interrupted' as const } : turn,
@@ -73,4 +74,37 @@ function resultStatus(value: unknown): ExternalTurnSummary['status'] {
     return value;
   }
   return 'failed';
+}
+
+function observedCodexUsage(
+  observation: Record<string, unknown>,
+  baseline: Map<string, ProviderUsage>,
+  id: string,
+): ProviderUsage | undefined {
+  if (observation.method !== 'thread/tokenUsage/updated') {
+    return undefined;
+  }
+  const usage = record(record(observation.params).tokenUsage);
+  const total = codexUsage(usage.total);
+  const last = codexUsage(usage.last);
+  if (!total || !last) {
+    return undefined;
+  }
+  if (!baseline.has(id)) {
+    baseline.set(id, subtractUsage(total, last));
+  }
+  return subtractUsage(total, baseline.get(id)!);
+}
+
+function mergeClaudeUsage(
+  turns: Map<string, ExternalTurnSummary>,
+  ledgers: Map<string, ClaudeUsageLedger>,
+): void {
+  for (const [id, ledger] of ledgers) {
+    const turn = turns.get(id)!;
+    const usage = preferredUsage(turn.usage, ledger.total());
+    if (usage) {
+      turns.set(id, { ...turn, usage });
+    }
+  }
 }

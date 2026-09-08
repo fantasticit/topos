@@ -170,7 +170,15 @@ export function TranscriptPane(props: {
   const dedupeIdsByRun = dedupeIdsByRunOf(rows, collapsed.folded);
   const blocks = groupTurns(rows);
   const phase = props.session?.phase ?? SETTLED;
-  const artifacts = sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null);
+  const superseded = new Set(
+    props.transcript.rows
+      .filter((row) => row.kind === 'artifact' && row.status === 'superseded')
+      .map((row) => row.id),
+  );
+  const artifacts = sessionArtifactsOf(
+    props.library ?? [],
+    props.session?.sessionId ?? null,
+  ).filter((item) => !superseded.has(`artifact-${item.id}`));
   const artifactRowsByBlock = artifactRowsByBlockOf(
     surfaceBlocks,
     props.historicalRunIds ?? [],

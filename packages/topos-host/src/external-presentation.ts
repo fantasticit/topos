@@ -1,3 +1,5 @@
+import { restoreExternalFileVersions } from './external-file-versions.js';
+import { artifactSupersededEvent } from '@topos/plugin-artifact';
 import { restoreExternalPresentation } from './external-presentation-recovery.js';
 import type { AgentEvent } from '@topos/core/protocol';
 import type { SessionContext } from '@topos/core';
@@ -122,6 +124,8 @@ export function createExternalPresentation(options: Options) {
     /** 持久投递失败时仍收束实时内容；失败索引由原执行器记录。 */
     failed: (task: ExternalTask, event: ProviderEvent) =>
       emitFailedPresentation(options, turns.get(task.current?.id ?? task.id), task, event),
+    restoreVersions: (task: ExternalTask) =>
+      restoreExternalFileVersions(task, options.openSession, record),
     restoreFiles: (task: ExternalTask, records: readonly { event: TaskEvent }[]) =>
       restoreExternalPresentation(task, records, { ...options, record, files }),
   };
@@ -156,7 +160,12 @@ function presentationIo(options: Options) {
       try {
         const published = await publishExternalFile(owner, task, instruction, file);
         if (published) {
-          await record(task, [published.event]);
+          await record(task, [
+            published.event,
+            ...(published.supersedes
+              ? [artifactSupersededEvent(published.supersedes, published.id)]
+              : []),
+          ]);
         }
       } catch (error) {
         succeeded = false;

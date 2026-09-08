@@ -121,3 +121,21 @@ it('外部思考进入原生折叠思考行，不混入最终正文', () => {
   });
   expect(state.rows.filter((row) => row.kind === 'text')).toHaveLength(0);
 });
+
+it('同一执行者的不同轮次不合并，执行信息和用量保持各自归属', () => {
+  const rows = ['first', 'second'].map((runId, index) => ({
+    id: runId,
+    runId,
+    kind: 'text' as const,
+    role: 'assistant' as const,
+    speaker: 'Claude Code',
+    text: 'BODY',
+    seq: index,
+    frozen: true,
+  }));
+  const blocks = groupTurns(rows);
+  expect(blocks).toHaveLength(2);
+  expect(
+    blocks.map((block) => (block.kind === 'assistant' ? block.rows[0]?.runId : undefined)),
+  ).toEqual(['first', 'second']);
+});

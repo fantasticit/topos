@@ -27,13 +27,14 @@ const LOG_KINDS: Readonly<Record<string, string>> = {
 };
 
 export function ExternalTaskDetails(props: {
+  initialTab?: 'input' | 'usage';
   instructionId?: string | undefined;
   port: ExternalAgentPort;
   task: ExternalTaskView;
   sessionId: string;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState('input');
+  const [tab, setTab] = useState<string>(props.initialTab ?? 'input');
   const [logs, setLogs] = useState<readonly ExternalLog[]>([]);
   const [preview, setPreview] = useState<ExternalDiff>();
   const [reviewed, setReviewed] = useState(false);

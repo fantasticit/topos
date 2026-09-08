@@ -1,5 +1,6 @@
 /** 外部会话的公开接线与操作闭环共用这组回归；视觉夹具不启动真实宿主。 */
 const EXTERNAL_UI_TESTS = [
+  'test/features/conversation/model/transcript/artifact-versions.test.ts',
   'test/features/external-agent/ui/external-turn-actions.test.tsx',
   'test/features/conversation/model/activity/external-container.test.ts',
   'test/features/conversation/data/sessions-parse.test.ts',

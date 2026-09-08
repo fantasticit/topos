@@ -1,3 +1,5 @@
+import { restoreExternalFileVersions } from '@/external-file-versions.js';
+import { retrieveArtifact } from '@/library-rpc.js';
 import { mkdtemp, readFile, rm, mkdir, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -94,8 +96,58 @@ it('只预览已核验目录内的文件，拒绝父目录和目录链接越界�
     });
     expect((await publishExternalFile(owner, task, 'turn', 'index.html'))?.id).toBe(first.id);
     await writeFile(path.join(root, 'index.html'), 'SECOND_SNAPSHOT');
-    expect((await publishExternalFile(owner, task, 'turn-2', 'index.html'))?.id).not.toBe(first.id);
+    const second = (await publishExternalFile(owner, task, 'turn-2', 'index.html'))!;
+    expect(second.id).not.toBe(first.id);
+    expect(second.supersedes).toBe(first.id);
+    const versions: unknown[] = [];
+    await restoreExternalFileVersions(
+      task,
+      async () => owner,
+      async (_task, events) => {
+        versions.push(...events);
+      },
+    );
+    expect(versions).toContainEqual({ type: 'artifact.superseded', id: first.id, by: second.id });
+    expect((await retrieveArtifact(artifactLibraryFor(owner.workspace), first.id)).name).toBe(
+      'index.html',
+    );
     expect(await readFile(path.join(root, 'index.html'), 'utf8')).toBe('SECOND_SNAPSHOT');
+    await mkdir(path.join(root, 'a'));
+    await mkdir(path.join(root, 'b'));
+    await writeFile(path.join(root, 'a/index.html'), 'A');
+    await writeFile(path.join(root, 'b/index.html'), 'B');
+    const a1 = (await publishExternalFile(owner, task, 'turn', 'a/index.html'))!;
+    const b1 = (await publishExternalFile(owner, task, 'turn', 'b/index.html'))!;
+    expect(a1.supersedes).toBeUndefined();
+    expect(b1.supersedes).toBeUndefined();
+    await writeFile(path.join(root, 'a/index.html'), 'A2');
+    const a2 = (await publishExternalFile(owner, task, 'turn', 'a/index.html'))!;
+    expect(a2.supersedes).toBe(a1.id);
+    expect(
+      (await artifactLibraryFor(owner.workspace).search({ sessionId: 'parent' })).map(
+        (entry) => entry.artifact.id,
+      ),
+    ).toContain(b1.id);
+    const persisted: unknown[] = [];
+    const recordVersions = async (
+      _task: ExternalTask,
+      events: readonly import('@topos/core/protocol').AgentEvent[],
+    ) => {
+      persisted.push(...events);
+      await owner.log.append(
+        events.map((event) => ({
+          type: 'extension' as const,
+          extType: 'topos.external-agent.frame',
+          at: Date.now(),
+          payload: { event, taskId: task.id },
+        })),
+      );
+    };
+    await restoreExternalFileVersions(task, async () => owner, recordVersions);
+    const count = persisted.length;
+    expect(count).toBeGreaterThan(0);
+    await restoreExternalFileVersions(task, async () => owner, recordVersions);
+    expect(persisted).toHaveLength(count);
     const outside = path.join(home, 'outside');
     await mkdir(outside);
     await writeFile(path.join(outside, 'secret.txt'), 'OUTSIDE_CONTENT');

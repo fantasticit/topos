@@ -1,3 +1,4 @@
+import { ClaudeUsageLedger, preferredUsage } from './claude-usage.js';
 import { claudeUsage } from './usage.js';
 import type { ProviderUsage } from '../ports.js';
 import { JsonLines } from '../json-lines.js';
@@ -15,7 +16,11 @@ class ClaudeEvents {
   public sessionId: string | undefined;
   public terminal: ProviderResult['status'] | undefined;
   public error: string | undefined;
-  public usage: ProviderUsage | undefined;
+  private reportedUsage: ProviderUsage | undefined;
+  private readonly usageLedger = new ClaudeUsageLedger();
+  public get usage(): ProviderUsage | undefined {
+    return preferredUsage(this.reportedUsage, this.usageLedger.total());
+  }
   private estimate: Record<string, unknown> | undefined;
   private estimateCount = 0;
   private estimateDelta = 0;
@@ -38,6 +43,7 @@ class ClaudeEvents {
       this.sessionId = value.session_id;
       this.delivery.emit({ kind: 'session', sessionId: value.session_id });
     }
+    this.usageLedger.observe(value);
     if (this.captureEstimate(value)) {
       return;
     }
@@ -49,7 +55,7 @@ class ClaudeEvents {
     } else if (value.type === 'assistant') {
       this.assistant(record(value.message));
     } else if (value.type === 'result' && this.terminal === undefined) {
-      this.usage = claudeUsage(value.usage);
+      this.reportedUsage = claudeUsage(value.usage);
       this.terminal =
         value.is_error === false && value.subtype === 'success' ? 'completed' : 'failed';
       if (this.terminal === 'failed') {

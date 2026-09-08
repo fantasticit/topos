@@ -217,6 +217,7 @@ export async function retrieveArtifact(
       try {
         const bytes = await blobs.get(resource.locator);
         return {
+          name: lookup.entry.artifact.name,
           bytes: Buffer.from(bytes).toString('base64'),
           mediaType: resource.mediaType,
         };
@@ -227,6 +228,7 @@ export async function retrieveArtifact(
   }
   const bytes = await library.fetch(id);
   return {
+    name: lookup.entry.artifact.name,
     bytes: Buffer.from(bytes).toString('base64'),
     mediaType: lookup.entry.artifact.mediaType,
   };
