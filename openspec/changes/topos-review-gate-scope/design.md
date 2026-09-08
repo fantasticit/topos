@@ -12,7 +12,7 @@
 | 仓库根的 `*.md` / `*.txt`（`AGENTS.md`、`README.md`） | 根目录的 `package.json`、`pnpm-lock.yaml`、`.eslintrc.cjs`                  |
 | ——                                                    | `packages/**/prompts/*.md`、`.github/`、`.husky/`、`.claude/settings.json`  |
 
-**第一版是整目录前缀豁免，那是个真口子**：`git ls-files openspec` 里有 61 个非文档文件，其中十几个是产出验收报告的可执行脚本——改验收脚本能改验收结论，正是这道门禁该挡的形状。独立 review 抓到，已收窄成「前缀 + 文档扩展名」。
+**第一版是整目录前缀豁免，那是个真口子**：`git ls-files openspec` 里有 62 个非文档文件，其中十几个是产出验收报告的可执行脚本——改验收脚本能改验收结论，正是这道门禁该挡的形状。独立 review 抓到，已收窄成「前缀 + 文档扩展名」。
 
 **划线的判据是「谁的运行时」，不是「写给谁看」。** 根说明文件与 `rules/` 同样是写给模型读的，但它们治理的是**开发流程**；`prompts/` 下的 `.md` 治理的是**产品运行时**，改它等于改模型在产品里的行为——所以后者一个字都不豁免。这也是根锚点写成 `^[^/]+\.` 而不是按后缀一刀切的原因。
 
@@ -32,6 +32,8 @@
 
 **这一档还得看历史，不能只看两棵树。** marker 仍是 HEAD 祖先时（`git push` 的常态）改用 `git log --name-only --no-renames`：范围内每个提交碰过什么都算数。否则「先提交一份调试文件、下一个提交又删掉」在两棵树的差里等于什么都没做——两个未审提交连同内容照样上远端，而门禁打出一行「没有任何文件变化」。**这不需要刻意为之**：`git revert` 一个试错提交就是这个形状。marker 不是祖先（`amend` / `rebase`）时那段历史已不存在，只能退回树对比。
 
+**两条都要问，取并集。** `git log --name-only` **默认不展开合并提交的文件列表**（`--diff-merges=off`），于是只存在于合并提交里的改动——冲突解决时顺手 `git add -A` 带进来的那种——一个字都不打印；独立 review 实测：树里明明有 `packages/a/src/evil.ts`，log 只看见那份 `.md`，门禁放行还打出「代码树未变」。树对比兜住这一半，log 兜住「加了又删」那一半，**只用其中一条都留着一个能送未审代码出去的口子**。
+
 **`--no-renames` 是必须的，不是风格选择。** `git diff --name-only` 默认做重命名检测，一次改名**只打印目标路径**：`git mv packages/…/src/index.ts rules/moved.md` 在判定里就只剩一份文档改动——门禁放行、打出「只改了设计文档与规则」，而那个源文件已被删掉推上远端。独立 review 实测复现，已关掉；文档目录内部的改名两边都是文档，仍然放行，不误伤。
 
 按 `guard-git-branch.mjs` 的既有立场：这道门禁挡的是手滑与顺手，不是一个决心绕过的调用方。
@@ -45,7 +47,8 @@
 ## 已知口子
 
 - **一条命令里推两次时，放行说明只留最后一条产生说明的那次**（`git push a && git push b`）。概率极低，未处理。
-- **门禁只问 `HEAD`，不看 refspec**：`git push origin 另一条分支` / `git push --all` 会绕过它（`cd 别的仓库 && git push` 同理）。**这是既有行为，老判据一样漏**，不是本次引入；要不要堵是扩范围的决定，已交用户裁定，未在本 change 处理。
-- **`.md` 的豁免只覆盖 `openspec/` `rules/` 与仓库根**：另有 632 份包内文档（各包 README、`PRODUCT.md` 等）仍算代码，改一行就触发重审。收益没吃满，但方向保守，先这样。
+- **门禁只问 `HEAD`，不看 refspec**：推另一条分支会绕过它。**这是既有行为，老判据一样漏**，不是本次引入；用户已裁定单开一份 change 堵掉（`topos-push-refspec-gate`），本 change 不处理。
+- **换个仓库推就绕开了**：`cd 别的仓库 && git push` 时脚本仍在钩子的 cwd 里算标记；**括号子 shell**（`(cd x && git push)`）连那段 `cd` 都解析不出来。后者比前者更接近「手滑」——那是很自然会写出的写法。解析器归 `guard-git-branch.mjs`，本 change 未动，一并交用户裁定。
+- **`.md` 的豁免只覆盖 `openspec/` `rules/` 与仓库根**：另有几百份包内文档（`git ls-files 'packages/**/*.md'` 实测 646 份：各包 README、`PRODUCT.md` 等）仍算代码，改一行就触发重审。收益没吃满，但方向保守，先这样。
 - ~~脚本 IO 层没有用例~~ **已补**：`tools/guard-push-review.test.ts` 末尾那组在临时仓库里真跑一遍脚本，钉住退出码与它留下的那行话。样板取自 `affected-tests.test.ts` 的「不继承 hook 的仓库指针」——**包括它的要点**：`git` 与被测脚本都用 `withoutGitRepositoryEnvironment` 剥掉 `GIT_DIR` / `GIT_WORK_TREE` / `GIT_INDEX_FILE`。第一版只抄了形状没抄这一点，独立 review 实测出它能把身份、提交与 review 标记写进环境变量指着的那个真实仓库，而报告一片绿。
 - **规则本身没有机检**：范围、对账、§3.5 全靠 reviewer 与作者自觉；本仓没有 CI，这一条无法改善。

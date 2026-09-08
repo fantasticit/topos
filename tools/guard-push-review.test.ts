@@ -9,6 +9,7 @@ import {
   codeChangedFromDiff,
   diffArgsFor,
   logArgsFor,
+  mergedFileList,
   codeChangedIn,
   commandHasRealPush,
   isNonCodePath,
@@ -84,7 +85,7 @@ describe('推送前独立审查门禁', () => {
   });
 
   /*
-   * **`openspec/` 不是整目录豁免。** 那里面有 61 个非文档文件——`acceptance/` 下十几个
+   * **`openspec/` 不是整目录豁免。** 那里面有 62 个非文档文件——`acceptance/` 下十几个
    * 产出验收报告的 `.mjs`、`ui/` 里的 `.js` / `.py` / `.html`、各 change 的 `.yaml` 与
    * 基线 `.json`。改验收脚本能改验收结论，整目录放走就是把这道门禁自己的判据交出去。
    */
@@ -195,6 +196,16 @@ describe('推送前独立审查门禁', () => {
       '--pretty=format:',
       'abc..HEAD',
     ]);
+  });
+
+  /*
+   * 两次 `--name-only` 的输出取并集，并且**去重**：`git log` 会为每个提交各打印一次
+   * 同名文件，而放行说明里那个「N 个文件」是审计记录的一部分。
+   */
+  test('两份文件清单并成一份，去重', () => {
+    expect(mergedFileList('a.md\nb.ts', 'b.ts\nc.md')).toEqual(['a.md', 'b.ts', 'c.md']);
+    expect(mergedFileList('a.md\na.md', '')).toEqual(['a.md']);
+    expect(mergedFileList('', '')).toEqual([]);
   });
 
   test('标记与 HEAD 一致时无需再问代码变没变', () => {
@@ -341,6 +352,27 @@ describe('推送门禁跑起来之后', () => {
     commitFile(root, 'packages/a/src/secret.ts', 'export const token = 1;\n');
     git(root, 'rm', '--quiet', path.join('packages', 'a', 'src', 'secret.ts'));
     git(root, 'commit', '--quiet', '-m', '又删掉');
+
+    expect(runGuard(root).status).toBe(2);
+  });
+
+  /*
+   * **合并提交那一档。** `git log --name-only` 默认不展开合并提交的文件列表，于是只
+   * 存在于合并提交里的改动（冲突解决时顺手带进来的那种）一个字都不打印——只靠 log
+   * 判定的话，门禁会放行并打出「代码树未变」。树对比兜住的正是这一半。
+   */
+  test('合并提交里夹带的代码：仍然阻断', () => {
+    const { root } = repositoryWithReview();
+    git(root, 'checkout', '--quiet', '-b', 'side');
+    commitFile(root, 'rules/side.md', '旁支的文档\n');
+    git(root, 'checkout', '--quiet', '-');
+    commitFile(root, 'rules/main.md', '主线的文档\n');
+    // 合并本身不冲突；夹带发生在合并提交这一步（`git add -A` 顺手带进一个脏文件）。
+    git(root, 'merge', '--quiet', '--no-commit', '--no-ff', 'side');
+    mkdirSync(path.join(root, 'packages', 'a', 'src'), { recursive: true });
+    writeFileSync(path.join(root, 'packages', 'a', 'src', 'evil.ts'), 'export const x = 1;\n');
+    git(root, 'add', '-A');
+    git(root, 'commit', '--quiet', '--no-verify', '-m', '合并 side');
 
     expect(runGuard(root).status).toBe(2);
   });
