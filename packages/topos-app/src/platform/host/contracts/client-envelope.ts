@@ -77,6 +77,8 @@ export type AgentEnvelope =
         readonly workspaceId: string;
         readonly phase: SessionPhase;
         readonly createdAt?: number;
+        readonly assistantName?: string;
+        readonly assistantIcon?: string;
       };
     }
   | {
@@ -250,6 +252,10 @@ function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
   return {
     type: 'session',
     session: {
+      ...(typeof one.assistantName === 'string' && one.assistantName
+        ? { assistantName: one.assistantName }
+        : {}),
+      ...(typeof one.assistantIcon === 'string' ? { assistantIcon: one.assistantIcon } : {}),
       sessionId: one.sessionId,
       workspaceId: one.workspaceId,
       phase: typeof one.phase === 'string' ? (one.phase as SessionPhase) : 'idle',

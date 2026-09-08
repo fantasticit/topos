@@ -2,7 +2,7 @@ import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot } from 'react-dom/client';
 import { buildWikiSnapshot } from '@topos/plugin-wiki/browser';
-import { WikiPane } from '@/features/wiki/ui/WikiPane';
+import { WikiPane } from '@topos/plugin-wiki/surface/ui/WikiPane.js';
 import { SecurityCenter } from '@/features/security/ui/SecurityCenter';
 import type { SecurityPort } from '@/features/security/model/security-port';
 import { antdTheme } from '@/shared/theme/antd-theme';

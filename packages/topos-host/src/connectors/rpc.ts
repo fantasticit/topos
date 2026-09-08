@@ -1,6 +1,7 @@
 import { asRecord, requiredBoolean, requiredString, optionalString } from '../json-rpc.js';
 import type { ToposHost } from '../host.js';
 import { connectorManagerFor, connectorServicesEnabled } from './wiring.js';
+import { assistantStore } from '../assistants/store.js';
 
 export const CONNECTOR_METHODS = [
   'connector.list',
@@ -49,6 +50,7 @@ export async function handleConnector(
   }
   if (method === 'connector.configure') {
     const draft = asRecord(params.draft, '连接配置');
+    const assistantId = await applyAssistantRouting(host, draft);
     const workspaceId = requiredString(draft, 'workspaceId');
     await host.workspaceOf(workspaceId);
     const modelProfileId = optionalString(draft, 'modelProfileId');
@@ -58,6 +60,7 @@ export async function handleConnector(
       id,
       {
         name: requiredString(draft, 'name'),
+        ...(assistantId === undefined ? {} : { assistantId }),
         workspaceId,
         sandboxMode,
         receive: requiredBoolean(draft, 'receive'),
@@ -116,4 +119,21 @@ function revisionOf(params: Record<string, unknown>): number {
     throw new Error('连接版本无效，请刷新后重试。');
   }
   return Number(params.revision);
+}
+
+async function applyAssistantRouting(host: ToposHost, draft: Record<string, unknown>) {
+  const assistantId = optionalString(draft, 'assistantId');
+  if (assistantId === undefined) {
+    return undefined;
+  }
+  const profile = (await assistantStore(host.process.docs, host.userId).list()).find(
+    (one) => one.id === assistantId,
+  );
+  if (profile === undefined) {
+    throw new Error('请选择可用的助理。');
+  }
+  draft.workspaceId = profile.workspaceId;
+  draft.sandboxMode = profile.sandboxMode;
+  draft.modelProfileId = profile.modelProfileId;
+  return assistantId;
 }

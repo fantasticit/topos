@@ -190,9 +190,10 @@ describe('铺出来的包树', () => {
     await stageSidecar(staged);
   }, 120_000);
 
+  // 清理完整依赖树的实测耗时接近 10 秒；与铺包使用相同的有限 I/O 预算。
   afterAll(async () => {
     await rm(staged, { recursive: true, force: true });
-  });
+  }, 120_000);
 
   /**
    * **宿主自己的人格节也要进包。**

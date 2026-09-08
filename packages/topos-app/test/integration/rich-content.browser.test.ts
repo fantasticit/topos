@@ -123,11 +123,31 @@ it('输入框配置位于主操作下方，附件菜单与发送在窄屏仍可�
       const button = await send.boundingBox();
       expect(footer!.y).toBeGreaterThanOrEqual(button!.y + button!.height);
       expect(await page.getByRole('button', { name: '上传附件', exact: true }).isVisible()).toBe(
-        false,
+        true,
       );
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.getByRole('button', { name: '上传附件', exact: true }).click(),
+      ]);
+      await chooser.setFiles({
+        name: 'direct.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('direct'),
+      });
+      await page.locator('[data-mention-id="uploads/direct.txt"]').waitFor();
       await page.getByRole('button', { name: '添加', exact: true }).click();
-      await page.getByRole('button', { name: '上传附件', exact: true }).waitFor();
-      await page.locator('[data-composer-attach-input]').setInputFiles({
+      await page
+        .locator('[data-plus-menu="true"]')
+        .getByRole('button', { name: '上传附件', exact: true })
+        .waitFor();
+      const [menuChooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page
+          .locator('[data-plus-menu="true"]')
+          .getByRole('button', { name: '上传附件', exact: true })
+          .click(),
+      ]);
+      await menuChooser.setFiles({
         name: 'sample.txt',
         mimeType: 'text/plain',
         buffer: Buffer.from('content'),

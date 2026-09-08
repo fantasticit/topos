@@ -7,7 +7,7 @@ import {
 } from '@/features/connectors/model/connector-types.js';
 import { Alert, Button, Form, Input, QRCode, Result, Select, Spin, Switch } from 'antd';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 import styles from './connector-center.module.css';
 
@@ -35,11 +35,13 @@ export function ConnectorSetup(props: {
   const [savedWorkspaceId, setSavedWorkspaceId] = useState<string>();
   const attempt = useRef<string | undefined>(undefined);
   const generation = useRef(0);
+  const autoStarted = useRef(false);
   const [credentials] = Form.useForm<Record<string, string>>();
-  const start = async (): Promise<void> => {
+  const start = useCallback(async (): Promise<void> => {
     const version = ++generation.current;
     setBusy(true);
     setError('');
+    setAuth(undefined);
     try {
       if (attempt.current !== undefined) {
         await props.port.cancel(attempt.current);
@@ -47,11 +49,13 @@ export function ConnectorSetup(props: {
       const credential =
         props.definition.auth === 'credentials' ? await credentials.validateFields() : {};
       const next = await props.port.begin(props.definition.id, credential, props.connection?.id);
-      credentials.resetFields(
-        props.definition.setup?.credentialFields
-          .filter((field) => field.secret)
-          .map((field) => field.key) ?? [],
-      );
+      if (props.definition.auth === 'credentials') {
+        credentials.resetFields(
+          props.definition.setup?.credentialFields
+            .filter((field) => field.secret)
+            .map((field) => field.key) ?? [],
+        );
+      }
       if (generation.current !== version) {
         await props.port.cancel(next.id);
         return;
@@ -67,9 +71,16 @@ export function ConnectorSetup(props: {
         setBusy(false);
       }
     }
-  };
+  }, [credentials, props.definition, props.port, props.connection?.id]);
+  useEffect(() => {
+    if (props.definition.auth === 'qr' && !autoStarted.current) {
+      autoStarted.current = true;
+      void start();
+    }
+  }, [props.definition.auth, start]);
   useEffect(
     () => () => {
+      autoStarted.current = false;
       generation.current += 1;
       if (attempt.current !== undefined) {
         void props.port.cancel(attempt.current).catch(() => undefined);
@@ -172,6 +183,7 @@ export function ConnectorSetup(props: {
   } else if (auth?.status === 'confirmed') {
     content = (
       <ConnectorRouting
+        routing={props.port.routing}
         definition={props.definition}
         connection={props.connection}
         account={auth.account}
@@ -265,6 +277,7 @@ function connectorAuthContent(
       ) : (
         <ConnectorQr
           auth={auth}
+          providerName={definition.name}
           busy={busy}
           code={code}
           codeLabel={definition.setup?.verificationCodeLabel ?? '验证码'}
@@ -280,6 +293,7 @@ function connectorAuthContent(
 
 function ConnectorQr(props: {
   auth: AuthState | undefined;
+  providerName: string;
   busy: boolean;
   code: string;
   codeLabel: string;
@@ -295,7 +309,7 @@ function ConnectorQr(props: {
         <div className={styles.qrEmpty}>
           <p>
             {props.auth === undefined
-              ? '获取二维码后，使用微信扫码授权。'
+              ? `使用${props.providerName}客户端扫码，完成绑定。`
               : AUTH_LABELS[props.auth.status]}
           </p>
           <Button type="primary" loading={props.busy} onClick={() => void props.start()}>
@@ -311,6 +325,8 @@ function ConnectorQr(props: {
     <div className={styles.qrPanel}>
       <QRCode
         value={auth.qr}
+        color="black"
+        bgColor="white"
         size={236}
         status={auth.status === 'expired' ? 'expired' : 'active'}
         onRefresh={() => void props.start()}
@@ -338,6 +354,7 @@ function ConnectorQr(props: {
   );
 }
 function ConnectorRouting(props: {
+  routing?: ConnectorPort['routing'] | undefined;
   definition: ConnectorDefinition;
   connection?: Connection | undefined;
   account?: string | undefined;
@@ -345,17 +362,20 @@ function ConnectorRouting(props: {
   busy: boolean;
   onSave: (draft: ConnectorDraft) => Promise<void>;
 }) {
-  const initial = props.connection ?? {
-    name: props.definition.name,
-    workspaceId: props.workspaces[0]?.id,
-    allowedSenders:
-      senderModeOf(props.definition) === 'authenticated-account' && props.account !== undefined
-        ? [props.account]
-        : [],
-    allowedGroups: [],
-    sandboxMode: 'workspace-write',
-    receive: true,
-    send: true,
+  const initial = {
+    ...(props.connection ?? {
+      name: props.definition.name,
+      workspaceId: props.workspaces[0]?.id,
+      allowedSenders:
+        senderModeOf(props.definition) === 'authenticated-account' && props.account !== undefined
+          ? [props.account]
+          : [],
+      allowedGroups: [],
+      sandboxMode: 'workspace-write',
+      receive: true,
+      send: true,
+    }),
+    ...props.routing,
   };
   return (
     <Form
@@ -380,7 +400,12 @@ function ConnectorRouting(props: {
       <Form.Item label="连接名称" name="name" rules={[{ required: true }]}>
         <Input maxLength={80} />
       </Form.Item>
-      <Form.Item label="任务工作区" name="workspaceId" rules={[{ required: true }]}>
+      <Form.Item
+        hidden={props.routing !== undefined}
+        label="任务工作区"
+        name="workspaceId"
+        rules={[{ required: true }]}
+      >
         <Select options={props.workspaces.map((one) => ({ value: one.id, label: one.name }))} />
       </Form.Item>
       {senderModeOf(props.definition) === 'authenticated-account' ? (
@@ -395,16 +420,18 @@ function ConnectorRouting(props: {
           >
             <Select mode="tags" tokenSeparators={[',', '，']} />
           </Form.Item>
-          <Form.Item
-            label="允许的群 ID"
-            name="allowedGroups"
-            extra="留空表示不接收群任务；只处理允许成员在群内提及机器人的消息。"
-          >
-            <Select mode="tags" tokenSeparators={[',', '，']} />
-          </Form.Item>
         </>
       )}
-      <Form.Item label="任务权限" name="sandboxMode">
+      {props.definition.capabilities.groups && (
+        <Form.Item
+          label="允许的群 ID"
+          name="allowedGroups"
+          extra="留空表示不接收群任务；只处理允许成员在群内提及机器人的消息。"
+        >
+          <Select mode="tags" tokenSeparators={[',', '，']} />
+        </Form.Item>
+      )}
+      <Form.Item hidden={props.routing !== undefined} label="任务权限" name="sandboxMode">
         <Select
           options={[
             { value: 'read-only', label: '只读' },

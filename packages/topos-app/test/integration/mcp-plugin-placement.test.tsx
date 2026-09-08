@@ -26,7 +26,7 @@ const port: McpPort = {
 };
 
 describe('MCP 管理入口', () => {
-  it('作为插件页的独立页签挂载', async () => {
+  it('MCP 独立标签直接进入完整管理', async () => {
     render(<ConnectorsPane defaultTab="mcp" mcp={port} />);
 
     const mcpTab = document.querySelector('[data-tab="mcp"]');

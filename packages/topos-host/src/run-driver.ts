@@ -1,3 +1,4 @@
+import { openHostMcpRuntime } from './managed-mcp-runtime.js';
 import { deferMcpSetup } from './mcp-setup-driver.js';
 import { randomUUID } from 'node:crypto';
 import { thinkingForRun } from './thinking-snapshot.js';
@@ -19,7 +20,6 @@ import {
 import {
   mcpBoundaryGuard,
   mcpToolIntegration,
-  openMcpRuntime,
   type McpConfigDoc,
   type McpRuntime,
   type McpRuntimeDiagnostic,
@@ -165,22 +165,6 @@ function execConfigOf(
  * 挂在 `run.finished` 上而不是逐个工具失败上：`sandbox-unavailable` 的分类是
  * `never-ran`，第一次撞上就终止整轮，所以这条帧必然紧随其后，而且只有一条。
  */
-async function openHostMcpRuntime(
-  config: McpConfigDoc,
-  environment: Readonly<Record<string, string | undefined>>,
-  workspaceRoot: string,
-  ask: InputResponder,
-  signal: AbortSignal,
-  reservedToolNames: readonly string[],
-): Promise<McpRuntime> {
-  return openMcpRuntime(config, {
-    workspaceRoot,
-    environment,
-    input: ask,
-    signal,
-    reservedToolNames,
-  });
-}
 
 function emitMcpDiagnostic(
   host: ToposHost,
@@ -681,6 +665,7 @@ const startRun: RunDriver = async (host, submit) => {
       enabledCapabilities,
     });
     mcp = await openHostMcpRuntime(
+      host,
       mcpConfig,
       host.env,
       workspace.scope.root,

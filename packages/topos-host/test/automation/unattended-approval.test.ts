@@ -55,8 +55,8 @@ import type {
 import { startScheduleLoop } from '@topos/plugin-automation/node';
 import type { AutomationTask } from '@topos/plugin-automation';
 
-import { createAutomationDispatch } from '@/automation/dispatch.js';
-import { automationStoreFor } from '@/automation/wiring.js';
+import { createAutomationDispatch } from '@topos/plugin-automation/node/dispatch';
+import { automationStoreFor } from '@topos/plugin-automation/node/host-state';
 import type { ToposHost } from '@/host.js';
 import { RUN_UNATTENDED_CODE } from '@/run-driver.js';
 import type { AgentEnvelope } from '@/types.js';

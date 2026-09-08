@@ -1,11 +1,17 @@
+import {
+  updateConnectionHealth,
+  updateDelivery,
+  interruptedDeliveryState,
+} from './engine-state.js';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { acceptMessage, type InboundMessage } from './inbox.js';
 import { ConnectorAuthenticationError, DeliveryError, deliveryAfterError } from './outbox.js';
-import { checkedAdapters, retireAdapters } from './adapter-lifecycle.js';
+import { checkedAdapters, retireAdapters, requireAdapter } from './adapter-lifecycle.js';
 import {
   allowedTarget,
   bindingOf,
+  pendingForSession,
   deliveryOf,
   deliveryPayloadOf,
   sendableMessage,
@@ -17,7 +23,6 @@ import type {
   ConnectorAdapter,
   ConnectorAttachment,
   ConnectorStore,
-  Delivery,
   InboxItem,
   TaskDispatch,
 } from './types.js';
@@ -42,11 +47,7 @@ export class ConnectorEngine {
   }
 
   adapter(provider: string): ConnectorAdapter {
-    const adapter = this.tryAdapter(provider);
-    if (adapter === undefined) {
-      throw new Error('此连接器当前不可用。');
-    }
-    return adapter;
+    return requireAdapter(this.adapterList, provider);
   }
 
   /**
@@ -75,7 +76,7 @@ export class ConnectorEngine {
     const contexts: { id: string; context: string }[] = [];
     await this.store.update((state) => {
       const connection = state.connections.find((one) => one.id === connectionId);
-      if (connection === undefined || !connection.receive) {
+      if (connection === undefined || connection.suspended === true || !connection.receive) {
         return;
       }
       const seen = state.inbox
@@ -196,25 +197,27 @@ export class ConnectorEngine {
   }
 
   private async runBinding(bindingId: string): Promise<void> {
-    if (this.busy.has(bindingId)) {
+    const sessionId = (await this.store.read()).bindings.find(
+      (one) => one.id === bindingId,
+    )?.sessionId;
+    if (sessionId === undefined || this.busy.has(sessionId)) {
       return;
     }
-    this.busy.add(bindingId);
+    this.busy.add(sessionId);
     try {
       while (!this.controller.signal.aborted) {
         const state = await this.store.read();
-        const item = state.inbox.find(
-          (one) =>
-            one.bindingId === bindingId &&
-            one.purpose !== 'answer' &&
-            ['pending', 'running'].includes(one.state),
-        );
-        const binding = state.bindings.find((one) => one.id === bindingId);
+        const item = pendingForSession(state, sessionId);
+        const binding = state.bindings.find((one) => one.id === item?.bindingId);
         const connection = state.connections.find((one) => one.id === binding?.connectionId);
         if (item === undefined || binding === undefined || connection === undefined) {
           return;
         }
-        if (!connection.receive || !allowedTarget(connection, binding)) {
+        if (
+          connection.suspended === true ||
+          !connection.receive ||
+          !allowedTarget(connection, binding)
+        ) {
           return;
         }
         await this.store.update((next) => {
@@ -226,7 +229,7 @@ export class ConnectorEngine {
         await this.execute(connection, binding, item);
       }
     } finally {
-      this.busy.delete(bindingId);
+      this.busy.delete(sessionId);
     }
   }
 
@@ -346,7 +349,7 @@ export class ConnectorEngine {
     ) {
       return;
     }
-    if (!connection.send || !allowedTarget(connection, binding)) {
+    if (connection.suspended === true || !connection.send || !allowedTarget(connection, binding)) {
       return;
     }
     const credential = await this.store.readSecret(connection.id);
@@ -371,9 +374,14 @@ export class ConnectorEngine {
         const latest = (await this.store.read()).connections.find(
           (one) => one.id === connection.id,
         );
-        if (latest === undefined || !latest.send || !allowedTarget(latest, binding)) {
-          await this.changeDelivery(id, (one) => {
-            one.state = latest === undefined ? 'cancelled' : 'paused';
+        if (
+          latest === undefined ||
+          latest.suspended === true ||
+          !latest.send ||
+          !allowedTarget(latest, binding)
+        ) {
+          await updateDelivery(this.store, id, (one) => {
+            one.state = interruptedDeliveryState(latest);
           });
           return;
         }
@@ -389,11 +397,11 @@ export class ConnectorEngine {
         if (this.adapterList.find((one) => one.definition.id === connection.provider) !== adapter) {
           throw new DeliveryError('uncertain');
         }
-        await this.changeDelivery(id, (one) => {
+        await updateDelivery(this.store, id, (one) => {
           one.acceptedParts = index + 1;
         });
       }
-      await this.changeDelivery(id, (one) => {
+      await updateDelivery(this.store, id, (one) => {
         one.state = 'accepted';
       });
     } catch (error) {
@@ -403,14 +411,14 @@ export class ConnectorEngine {
          * 与接收那条路同一处置——把连接置为需重新授权，投递停在等待用户处理，
          * 用户重新授权之后可以原样重试。
          */
-        await this.health(connection.id, 'auth-required');
-        await this.changeDelivery(id, (one) => {
+        await updateConnectionHealth(this.store, connection.id, 'auth-required');
+        await updateDelivery(this.store, id, (one) => {
           // 已经发出去一部分的，重试会重复投递：停在要求先核对收件端的那一档。
           one.state = error.partial ? 'uncertain' : 'waiting-user';
         });
         return;
       }
-      await this.changeDelivery(id, (one) => {
+      await updateDelivery(this.store, id, (one) => {
         one.state = deliveryAfterError(
           error instanceof DeliveryError ? error : { kind: 'uncertain' },
           one.attempts,
@@ -418,15 +426,6 @@ export class ConnectorEngine {
         one.nextAttemptAt = Date.now() + 1000 * 2 ** one.attempts;
       });
     }
-  }
-
-  private async changeDelivery(id: string, change: (one: Delivery) => void): Promise<void> {
-    await this.store.update((state) => {
-      const one = state.deliveries.find((item) => item.id === id);
-      if (one !== undefined) {
-        change(one);
-      }
-    });
   }
 
   async start(): Promise<void> {
@@ -456,6 +455,7 @@ export class ConnectorEngine {
         for (const connection of state.connections) {
           if (
             connection.receive &&
+            connection.suspended !== true &&
             !['configuration-required', 'auth-required'].includes(connection.health) &&
             !this.polling.has(connection.id)
           ) {
@@ -464,6 +464,7 @@ export class ConnectorEngine {
             void this.poll(connection, controller)
               .catch(() => undefined)
               .finally(() => {
+                controller.abort();
                 this.polling.delete(connection.id);
               });
           }
@@ -484,7 +485,12 @@ export class ConnectorEngine {
         const current = (await this.store.read()).connections.find(
           (one) => one.id === connection.id,
         );
-        if (current === undefined || !current.receive || current.revision !== connection.revision) {
+        if (
+          current === undefined ||
+          current.suspended === true ||
+          !current.receive ||
+          current.revision !== connection.revision
+        ) {
           return;
         }
         const credential = await this.store.readSecret(connection.id);
@@ -501,16 +507,16 @@ export class ConnectorEngine {
           return;
         }
         await this.ingest(connection.id, batch.messages, batch.cursor);
-        await this.health(connection.id, 'ready');
+        await updateConnectionHealth(this.store, connection.id, 'ready');
       } catch (error) {
         if (controller.signal.aborted || this.controller.signal.aborted) {
           return;
         }
         if (error instanceof ConnectorAuthenticationError) {
-          await this.health(connection.id, 'auth-required');
+          await updateConnectionHealth(this.store, connection.id, 'auth-required');
           return;
         }
-        await this.health(connection.id, 'offline');
+        await updateConnectionHealth(this.store, connection.id, 'offline');
         try {
           await delay(5000, undefined, { signal: controller.signal });
         } catch {
@@ -518,15 +524,6 @@ export class ConnectorEngine {
         }
       }
     }
-  }
-
-  private async health(id: string, health: Connection['health']): Promise<void> {
-    await this.store.update((state) => {
-      const one = state.connections.find((item) => item.id === id);
-      if (one !== undefined) {
-        one.health = health;
-      }
-    });
   }
 
   interrupt(id: string): void {

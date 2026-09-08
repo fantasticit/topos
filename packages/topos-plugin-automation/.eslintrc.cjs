@@ -42,6 +42,23 @@ module.exports = {
   env: { browser: false, node: true, es2022: true },
   overrides: [
     {
+      files: ['src/surface/**/*.{ts,tsx}'],
+      env: { browser: true },
+      plugins: ['react', 'react-hooks'],
+      extends: ['plugin:react/recommended', 'plugin:react-hooks/recommended'],
+      settings: { react: { version: '19.2' } },
+      rules: {
+        'react/react-in-jsx-scope': 'off',
+        'react/prop-types': 'off',
+        'no-restricted-imports': [
+          'error',
+          { patterns: ['@topos/app*', '@topos/host*', '@topos/cli*', 'node:*'] },
+        ],
+      },
+    },
+    { files: ['test/surface-setup.ts'], env: { browser: true } },
+
+    {
       /*
        * **浏览器安全的那一半。** `src/node/**` 在下一条里被放行回来——写成"全禁 +
        * 局部放行"而不是"只禁某几个目录"，是因为前者对**新增的文件**默认是安全的：

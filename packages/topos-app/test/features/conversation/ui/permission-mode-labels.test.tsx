@@ -24,8 +24,8 @@ import {
   AUTOMATION_APPROVED_MODES,
   AUTOMATION_APPROVED_MODE_LABELS,
   AUTOMATION_APPROVED_MODE_OPTIONS,
-} from '@/features/automation/model/automation-draft.js';
-import { approvedModeLabelOf } from '@/features/automation/model/automation-view.js';
+} from '@topos/plugin-automation/surface/model/automation-draft.js';
+import { approvedModeLabelOf } from '@topos/plugin-automation/surface/model/automation-view.js';
 import { ComposerPermission } from '@/features/conversation/ui/composer/ComposerPermission.js';
 import { SANDBOX_MODE_LABELS } from '@/shared/lib/sandbox-labels.js';
 import { SANDBOX_CHOICES } from '@/shared/lib/slash.js';

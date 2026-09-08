@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { registerWindowShortcut } from '../../platform/desktop/native-shortcuts.js';
 
 import { type DiagnosticsPort } from '@/features/diagnostics/model/index.js';
@@ -43,12 +43,14 @@ export function settingsPanelPropsOf(
     readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
     readonly actions?: HostActions | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
+    readonly diagnosticsExtensions?: ReactNode;
     readonly memory?: MemoryPort | undefined;
     readonly security?: SecurityPort | undefined;
   },
 ): ComponentProps<typeof AppSettings> {
   const port = shell.diagnostics;
   return {
+    diagnosticsExtensions: shell.diagnosticsExtensions,
     scheme: state.scheme,
     initialPane: state.settingsPane ?? 'appearance',
     font: state.font,
@@ -101,9 +103,6 @@ export function settingsPanelPropsOf(
            * 会报错。顺序原样传：它是标识字典序，不是时间顺序，这件事由界面说出来。
            */
           replaySessions: state.sessions,
-          onLoadDiagnosticsTargets: port.loadDiagnosticsTargets,
-          onExportDiagnostics: port.exportDiagnostics,
-          onRevealDiagnosticsExport: port.revealDiagnosticsExport,
         }),
     ...(shell.memory === undefined ? {} : { memory: shell.memory }),
     ...(shell.security === undefined

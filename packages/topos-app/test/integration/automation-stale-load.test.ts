@@ -1,4 +1,4 @@
-import { createAutomationService } from '@/features/automation/data/automation-service.js';
+import { createAutomationService } from '@topos/plugin-automation/surface/data/automation-service.js';
 /**
  * **过期的那一轮取数不许写进状态。**
  *
@@ -19,10 +19,10 @@ import { createAutomationService } from '@/features/automation/data/automation-s
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { LiveAction } from '@/app/composition/live-state.js';
-import { useAutomation } from '@/features/automation/application/use-automation.js';
-import type { AutomationSnapshot } from '@/features/automation/model/automation-view.js';
-import { emptyAutomation } from '@/features/automation/model/automation-view.js';
+type LiveAction = { type: 'hydrate'; automation: AutomationSnapshot };
+import { useAutomation } from '@topos/plugin-automation/surface/application/use-automation.js';
+import type { AutomationSnapshot } from '@topos/plugin-automation/surface/model/automation-view.js';
+import { emptyAutomation } from '@topos/plugin-automation/surface/model/automation-view.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 const bridge = { call: async () => ({}) } as unknown as HostBridge;

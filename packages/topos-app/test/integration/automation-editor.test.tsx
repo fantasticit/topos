@@ -22,8 +22,8 @@ import {
   emptyAutomationDraft,
   type AutomationDraft,
   type AutomationTaskFields,
-} from '@/features/automation/model/automation-draft.js';
-import { AutomationEditor } from '@/features/automation/ui/AutomationEditor.js';
+} from '@topos/plugin-automation/surface/model/automation-draft.js';
+import { AutomationEditor } from '@topos/plugin-automation/surface/ui/AutomationEditor.js';
 import { type LaunchpadAsset } from '@/features/skill-catalog/model/launchpad-asset.js';
 import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';

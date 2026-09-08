@@ -1,5 +1,7 @@
 import type { AuthState, Connection, ConnectorDraft, ConnectorListing } from './connector-types.js';
 export interface ConnectorPort {
+  readonly routing?: { workspaceId: string; sandboxMode: 'read-only' | 'workspace-write' };
+  readonly assistants?: AssistantPort;
   readonly load: () => Promise<ConnectorListing>;
   readonly begin: (
     provider: string,
@@ -14,3 +16,4 @@ export interface ConnectorPort {
   readonly testSend: (bindingId: string, id: string) => Promise<unknown>;
   readonly retry: (id: string, confirmed?: boolean) => Promise<unknown>;
 }
+import type { AssistantPort } from './assistant-types.js';

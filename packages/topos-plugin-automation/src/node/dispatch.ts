@@ -1,0 +1,123 @@
+import { cancelAutomationDelivery, registerAutomationDelivery } from './delivery.js';
+
+import { parseUnattendedPreapproval, type UnattendedPreapproval } from '@topos/core';
+
+import { ControlError as HostError } from '@topos/core/plugin-control';
+import type { AutomationHost } from './host-context.js';
+
+import type { AutomationTask, ScheduleWindow } from '@topos/plugin-automation';
+
+import type { RunOutcomeWatcher } from './outcome.js';
+
+const AUTOMATION_SESSION_PREFIX = 'auto';
+
+export function automationSessionIdOf(taskId: string, windowStartEpochMs: number): string {
+  return `${AUTOMATION_SESSION_PREFIX}-${taskId}-${windowStartEpochMs}`;
+}
+
+export interface AutomationSessionRef {
+  readonly taskId: string;
+  readonly windowStartEpochMs: number;
+}
+
+export function automationRefOfSessionId(sessionId: string): AutomationSessionRef | undefined {
+  const head = `${AUTOMATION_SESSION_PREFIX}-`;
+  if (!sessionId.startsWith(head)) {
+    return undefined;
+  }
+  const rest = sessionId.slice(head.length);
+  const cut = rest.lastIndexOf('-');
+  // 切不出两截即中间那段任务标识是空的，不是一次触发。
+  if (cut <= 0) {
+    return undefined;
+  }
+  const tail = rest.slice(cut + 1);
+  if (!/^\d+$/.test(tail)) {
+    return undefined;
+  }
+  return { taskId: rest.slice(0, cut), windowStartEpochMs: Number(tail) };
+}
+
+function missingWorkspace(task: AutomationTask): HostError {
+  return new HostError(
+    'AUTOMATION_TASK_NO_WORKSPACE',
+    `定时任务「${task.name}」未指定工作区，因此本次触发无法执行。` +
+      '自动执行不会自行选择工作区，否则任务可能在您未预期的目录中运行。' +
+      '请在「定时任务」中打开该任务，为它指定一个工作区后重新保存。',
+    { rpcCode: -32602 },
+  );
+}
+
+function preapprovalOf(task: AutomationTask): UnattendedPreapproval {
+  try {
+    return parseUnattendedPreapproval({
+      approvedMode: task.approvedMode,
+      allowedViolations: [],
+    });
+  } catch (error: unknown) {
+    throw badPreapproval(task, error);
+  }
+}
+
+export const PREAPPROVAL_REMEDY =
+  '请在「定时任务」中打开该任务，重新选择它的「执行权限」后保存；' +
+  '若保存后仍然如此，请删除该任务并重新创建。';
+
+function badPreapproval(task: AutomationTask, cause: unknown): HostError {
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  return new HostError(
+    'AUTOMATION_TASK_BAD_PREAPPROVAL',
+    `定时任务「${task.name}」的「执行权限」配置无法采信，因此本次触发无法执行。${reason}${PREAPPROVAL_REMEDY}`,
+    { rpcCode: -32602, cause },
+  );
+}
+
+export function createAutomationDispatch(
+  host: AutomationHost,
+
+  outcomes?: Pick<RunOutcomeWatcher, 'expect' | 'forget'> | undefined,
+) {
+  return async (task: AutomationTask, window: ScheduleWindow): Promise<void> => {
+    const workspaceId = task.workspaceId;
+    if (workspaceId === undefined || workspaceId.trim() === '') {
+      throw missingWorkspace(task);
+    }
+    const sessionId = automationSessionIdOf(task.taskId, window.startEpochMs);
+    await host.createSession(sessionId, workspaceId);
+
+    if (task.summon !== undefined) {
+      // 名字不对时**当场抛**，由调用方留一条失败记录——静默忽略是这里唯一不许有的结局。
+      await host.platform.selectSummon(workspaceId, sessionId, task.summon);
+    }
+
+    const inputId = `automation:${sessionId}`;
+    if (task.deliveryTarget !== undefined) {
+      await registerAutomationDelivery(host, {
+        sessionId,
+        workspaceId,
+        inputId,
+        bindingId: task.deliveryTarget,
+      });
+    }
+    outcomes?.expect(sessionId, task, window.idempotencyKey);
+    try {
+      await host.submit(
+        sessionId,
+        task.prompt,
+        // 真子集，见文件头第三条：这里不做转换，由编译器保证两边是同一套词。
+        task.approvedMode,
+        task.modelProfileId,
+
+        preapprovalOf(task),
+        ...(task.deliveryTarget === undefined ? [] : [inputId]),
+      );
+    } catch (error: unknown) {
+      // 提交本身没成：结局由调用方另记一条失败，这里别留一个永远等不到的盯梢。
+      outcomes?.forget(sessionId);
+      if (task.deliveryTarget !== undefined) {
+        await cancelAutomationDelivery(host, inputId);
+      }
+      throw error;
+    }
+  };
+}

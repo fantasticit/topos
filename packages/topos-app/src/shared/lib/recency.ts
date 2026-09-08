@@ -20,11 +20,14 @@
  *  - **个别条目没有时刻**时把它当成最新的。缺席在这一侧只有一种来路：这条会话
  *    是本地刚建的，后台服务还没把它列回来。它就是最新的那一条。
  */
-export function byRecency<T extends { readonly createdAt?: number | undefined }>(
-  sessions: readonly T[],
-): readonly T[] {
+export function byRecency<
+  T extends { readonly createdAt?: number | undefined; readonly assistantName?: string },
+>(sessions: readonly T[]): readonly T[] {
   // 先反转：没有任何时刻可用时，这一步的结果就是最终结果（与从前逐字一致）。
   return [...sessions].reverse().sort((left, right) => {
+    if (Boolean(left.assistantName) !== Boolean(right.assistantName)) {
+      return left.assistantName ? -1 : 1;
+    }
     if (left.createdAt === right.createdAt) {
       return 0;
     }

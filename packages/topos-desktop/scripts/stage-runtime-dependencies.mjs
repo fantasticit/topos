@@ -5,7 +5,7 @@
  * 存在。这里从真正的消费包位置解析每一环，并把子依赖放进父包自己的 `node_modules`，既不
  * 假设依赖会被提升，也允许未来出现同名不同版本。可选原生依赖仍由目标平台专用装配处理。
  */
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -20,17 +20,34 @@ async function dependenciesOf(packageRoot) {
   return Object.entries(dependencies).sort(([left], [right]) => left.localeCompare(right));
 }
 
-function packageRootOf(name, from) {
+async function packageRootOf(name, from) {
   const require_ = createRequire(pathToFileURL(from));
   let entry;
   try {
     entry = require_.resolve(name);
+    // 显式依赖可能与 Node 内置模块同名（如 buffer）。内置标识不是可复制的包根。
+    if (!path.isAbsolute(entry)) {
+      entry = require_.resolve(`${name}/package.json`);
+    }
   } catch {
     try {
       // 少数合法包只导出子路径而没有 `.`（例如 dunder-proto）。它们无法按包名
       // resolve，但 package.json 仍可定位包根；打包依赖闭包不能因此漏掉整包。
       entry = require_.resolve(`${name}/package.json`);
     } catch (manifestCause) {
+      // import-only 包可能同时隐藏清单；沿 Node 的真实查找路径定位已安装包，
+      // 不执行入口，也不把 require 条件误当作包是否存在的依据。
+      for (const directory of require_.resolve.paths(`${name}/package.json`) ?? []) {
+        const candidate = path.join(directory, ...name.split('/'));
+        try {
+          await readFile(path.join(candidate, 'package.json'), 'utf8');
+          return await realpath(candidate);
+        } catch (error) {
+          if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') {
+            throw error;
+          }
+        }
+      }
       throw new Error(`${path.dirname(from)} 声明了 ${name}，但打包时无法解析它。`, {
         cause: manifestCause,
       });
@@ -45,7 +62,7 @@ function packageRootOf(name, from) {
 }
 
 async function stageOne(input, name, from, into, ancestors) {
-  const source = packageRootOf(name, from);
+  const source = await packageRootOf(name, from);
   if (ancestors.has(source)) {
     return;
   }

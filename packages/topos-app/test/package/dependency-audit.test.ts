@@ -87,6 +87,7 @@ const ALLOW = [
   '@tiptap/react',
   '@tiptap/starter-kit',
   '@topos/core',
+  '@topos/ui', // 通用浏览器 UI 基础包，插件与 app 共用。
   '@topos/plugin-connectors',
   '@topos/doctor',
   '@topos/plugin-automation',
@@ -213,6 +214,9 @@ describe('依赖与层边界', () => {
       '@topos/plugin-subagent/session-id',
       '@topos/plugin-team/cursor',
       '@topos/plugin-wiki/browser',
+      '@topos/plugin-wiki/surface/entry.js',
+      '@topos/plugin-automation/surface/entry.js',
+      '@topos/plugin-automation/surface/diagnostics/entry.js',
       /*
        * 第二个窄子入口。**同样只有子路径在表上**：成员 `ref` 的格式（造 + 解）住在那一个
        * 模块里，全部 import 都是纯类型。界面引它，是为了让那个格式**只有一份**——上一轮
@@ -226,7 +230,7 @@ describe('依赖与层边界', () => {
         .map((match) => match[1] ?? '')
         .filter((name) => name.startsWith('@topos/'));
       return specifiers
-        .filter((name) => !allowed.has(name))
+        .filter((name) => !allowed.has(name) && !name.startsWith('@topos/ui/'))
         .map((name) => `${path.relative(packageRoot, file)}: ${name}`);
     });
     expect(offenders).toEqual([]);

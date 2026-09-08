@@ -97,7 +97,6 @@ const EXPECTED: Readonly<Record<string, number>> = {
   /** 制品库的文本预览面板——这张面板存在的唯一理由就是把内容读出来、抄出去。 */
   /** 纯文本预览与 Markdown 预览各自都是需要复制的内容容器。 */
   'features/library/ui/LibraryPreviewBody.tsx': 2,
-  'features/wiki/ui/WikiArticle.tsx': 1,
   /** 会话被锁时那句宿主原话——注释自己写着"排障时唯一的线索"。 */
   'features/conversation/ui/SubmitError.tsx': 1,
   /**
@@ -122,12 +121,10 @@ const EXPECTED: Readonly<Record<string, number>> = {
    * 落点那一条尤其要紧：用户下一步要做的正是照着它去找那份文件，而"打开所在位置"
    * 那颗钮在远程协助、纯键盘、以及文件管理器起不来的机器上都用不了。
    */
-  'features/diagnostics/ui/DiagnosticsExportSection.tsx': 3,
   /**
    * 挑选清单上三处**宿主原样转发的话**：清单读不出来那句、打不开的工作区名单、
    * 以及某份定时任务配置读不出来那句。三处都是排障的起点，得抄得进报障里。
    */
-  'features/diagnostics/ui/DiagnosticsPickerModal.tsx': 3,
   /** 拒收原因、来源路径、安装失败、安装成功四处——都是宿主原样转发的话或真路径。 */
   'features/skill-catalog/ui/SkillInstaller.tsx': 4,
   /** 失败分组卡的错误码——这张卡的主语，用户第一件事就是拿它去搜。 */

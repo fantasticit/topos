@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
 import { useState } from 'react';
 import { buildWikiSnapshot } from '@topos/plugin-wiki/browser';
-import { WikiPane } from '@/features/wiki/index';
+import { WikiPane } from '@topos/plugin-wiki/surface/index.js';
 import { antdTheme } from '@/shared/theme/antd-theme';
 import 'antd/dist/reset.css';
 import '@/shared/theme/tokens.css';

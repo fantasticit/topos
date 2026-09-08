@@ -5,9 +5,18 @@ import {
 import type { AuthState, Connection } from '@topos/plugin-connectors';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
 import type { ConnectorPort } from '../model/connector-port.js';
+import type { AssistantListing, AssistantProfile } from '../model/assistant-types.js';
 
 export function connectorPort(bridge: Pick<HostBridge, 'call'>): ConnectorPort {
   return {
+    assistants: {
+      local: async (workspaceId) =>
+        (await bridge.call('assistant.local', { workspaceId })) as AssistantProfile,
+      load: async () => (await bridge.call('assistant.list')) as AssistantListing,
+      save: async (draft) => (await bridge.call('assistant.save', draft)) as AssistantProfile,
+      remove: (id, revision) => bridge.call('assistant.remove', { id, revision }),
+      open: async (id) => (await bridge.call('assistant.open', { id })) as AssistantProfile,
+    },
     load: async (): Promise<ConnectorListing> => {
       const raw = (await bridge.call('connector.list')) as Partial<ConnectorListing> | null;
       if (

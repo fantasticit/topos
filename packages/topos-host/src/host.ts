@@ -1,5 +1,8 @@
+import { createPluginPlatform } from './plugin-platform.js';
+import { stopLarkSetup } from './connectors/lark-cli/rpc.js';
+import { assistantSessionNames } from './assistants/session-names.js';
 import { stopMcpSetups } from './mcp-setup-driver.js';
-import { submitUserInput } from './input-idempotency.js';
+import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -8,7 +11,6 @@ import {
   listSessionIds,
   listWorkspaceIds,
   openWorkspaceContext,
-  type UnattendedPreapproval,
   type ModelTransport,
   type ProcessContext,
   type SessionEntry,
@@ -78,7 +80,6 @@ import {
   type ModelProfile,
   type RunDriver,
   type QueuedInput,
-  type SandboxOption,
   type SessionPhase,
 } from './types.js';
 import { isDerivedSessionId, titledSessions } from './session-logs.js';
@@ -236,6 +237,7 @@ export class ToposHost {
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
     stopMcpSetups(this);
+    stopLarkSetup(this);
     // **先收长驻进程**：它们是这个进程唯一会留下的、没有任何人认得的孤儿。
     this.pools.close();
     this.skinWatch.close();
@@ -661,6 +663,8 @@ export class ToposHost {
     return this.sessions.get(sessionId)?.lastSeq ?? 0;
   }
 
+  readonly platform = createPluginPlatform(this);
+
   async createSession(
     sessionId: string | undefined,
     workspaceId: string | undefined,
@@ -684,7 +688,14 @@ export class ToposHost {
      * 在界面上新建，定时任务到点时是后台服务自己开一条——少了这句话，那条任务
      * 在列表里根本不出现，要重启客户端才看得见（见 `AgentEnvelope` 的 `session` 档）。
      */
-    this.broadcast({ type: 'session', session });
+    const assistantName = (await assistantSessionNames(this)).get(id);
+    this.broadcast({
+      type: 'session',
+      session:
+        assistantName === undefined
+          ? session
+          : { ...session, ...assistantName, title: assistantName.assistantName },
+    });
     this.emitStatus(id, 'idle');
     return session;
   }
@@ -874,27 +885,10 @@ export class ToposHost {
     return transportPartsFor(this.process.docs, profileId);
   }
 
-  async submit(
-    sessionId: string,
-    text: string,
-    sandboxMode: SandboxOption,
-    modelProfileId?: string,
-    /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不传**。 */
-    preapproval?: UnattendedPreapproval,
-    inputId?: string,
-    thinkingValue?: string,
-  ): Promise<HostSession> {
-    /*
-     * **身份与时刻在这里生成，而且只在这里**（`resumeQueued` 拿到的是已经有身份的那一份，
-     * 不许重造）。这是全仓唯一构造 `QueuedInput` 的地方——automation 与控制面都走 `submit`。
-     */
-    await this.adoptIfOnDisk(sessionId);
-    return submitUserInput(
-      this,
-      sessionId,
-      { text, sandboxMode, modelProfileId, preapproval, inputId },
-      (input) => this.dispatchInput(sessionId, input, false),
-      thinkingValue,
+  async submit(...args: SubmitInputArgs): Promise<HostSession> {
+    await this.adoptIfOnDisk(args[0]);
+    return submitHostInput(this, args, (sessionId, input) =>
+      this.dispatchInput(sessionId, input, false),
     );
   }
 
@@ -943,6 +937,7 @@ export class ToposHost {
     if (input.mcpSetupComplete !== true) {
       this.emitFrame(sessionId, userTurnFrame(input.text, input.at));
     }
+    this.sessions.setActiveInput(sessionId, input.inputId);
     try {
       await this.driver(this, { ...input, sessionId });
     } catch (error: unknown) {
@@ -953,6 +948,7 @@ export class ToposHost {
        * 只写一遍。写进 `defaultDriver` 的话，换一个实现就要重做一次，而漏掉的现象
        * 是"发出去的第二句石沉大海"——没有任何一处会报错。
        */
+      this.sessions.setActiveInput(sessionId, undefined);
       drainAfterRun(this, sessionId);
       throw error;
     }

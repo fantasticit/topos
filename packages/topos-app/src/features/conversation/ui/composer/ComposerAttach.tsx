@@ -12,7 +12,7 @@ import {
   type UploadFile,
   type UploadFilePath,
 } from '@/features/conversation/model/composer/attachments.js';
-import styles from '@/features/conversation/ui/composer/composer-plus.module.css';
+import menuStyles from '@/shared/ui/composer-menu.module.css';
 import { pickUploadPaths } from '@/platform/desktop/pick-upload.js';
 import type { Mention } from '@/shared/lib/mention.js';
 
@@ -123,15 +123,16 @@ export function ComposerAttach(props: {
         htmlType="button"
         shape={props.menu ? 'default' : 'circle'}
         disabled={busy}
-        className={(props.menu ? styles.attachmentEntry : styles.trigger) ?? ''}
+        className={(props.menu ? menuStyles.row : '') ?? ''}
         data-composer-attach=""
         aria-label="上传附件"
-        icon={<Paperclip size={16} />}
+        icon={props.menu ? undefined : <Paperclip size={16} />}
         onClick={() => {
           void open();
         }}
       >
-        {props.menu ? '上传附件' : null}
+        {props.menu ? <Paperclip size={16} /> : null}
+        {props.menu ? <span className={menuStyles.name}>上传附件</span> : null}
       </Button>
     </>
   );

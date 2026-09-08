@@ -22,8 +22,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
-import { AUTOMATION_TASK_ID } from '@/features/automation/data/automation-commands.js';
-import { localTimeZone } from '@/features/automation/model/automation-time.js';
+import { AUTOMATION_TASK_ID } from '@topos/plugin-automation/surface/data/automation-commands.js';
+import { localTimeZone } from '@topos/plugin-automation/surface/model/automation-time.js';
 
 import { createFakeHost } from '../fake-host.js';
 

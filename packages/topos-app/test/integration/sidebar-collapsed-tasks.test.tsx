@@ -78,7 +78,14 @@ describe('折起来的侧栏', () => {
       // 「新建任务」那颗不在这一组里，它自己一格。
       .filter((one) => one !== 'new');
 
-    expect(order).toEqual(['workspaces', 'library', 'expert-skills', 'catalog', 'tasks']);
+    expect(order).toEqual([
+      'workspaces',
+      'assistants',
+      'library',
+      'expert-skills',
+      'catalog',
+      'tasks',
+    ]);
   });
 
   it('鼠标停上去，任务列在浮层里', async () => {

@@ -119,7 +119,10 @@ import { runAgentExtensionsFor } from './run-agent-extensions.js';
 import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
-import { automationSchedulerProbeFor, reportSchedulerProbeFailure } from './automation/wiring.js';
+import {
+  automationSchedulerProbeFor,
+  reportSchedulerProbeFailure,
+} from '@topos/plugin-automation/node/host-state';
 import { appThemeConfig } from './app-theme-config.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';

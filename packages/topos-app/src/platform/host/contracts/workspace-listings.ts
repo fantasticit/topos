@@ -1,4 +1,1 @@
-export interface ListedWorkspace {
-  readonly id: string;
-  readonly name: string;
-}
+export * from '@topos/ui/platform/host/contracts/workspace-listings.js';

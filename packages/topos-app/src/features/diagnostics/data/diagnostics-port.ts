@@ -7,12 +7,6 @@ import {
   readStatsOverview,
 } from '@/features/diagnostics/data/observability-commands.js';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
-import {
-  exportDiagnostics,
-  loadDiagnosticsTargets,
-  revealDiagnostics,
-} from '../data/diagnostics-commands.js';
-import type { DiagnosticsSelectionView } from '../model/diagnostics-view.js';
 
 export function createDiagnosticsPort(
   bridge: HostBridge | undefined,
@@ -34,9 +28,5 @@ export function createDiagnosticsPort(
     // 同一条理由：`session.replay` 也得知道去哪个工作区找那条会话。
     replaySession: (query: { readonly sessionId: string }) =>
       readSessionReplay(bridge, { ...query, workspaceId }),
-    loadDiagnosticsTargets: () => loadDiagnosticsTargets(bridge),
-    exportDiagnostics: (selection: DiagnosticsSelectionView) =>
-      exportDiagnostics(bridge, selection),
-    revealDiagnosticsExport: () => revealDiagnostics(bridge),
   };
 }

@@ -137,6 +137,7 @@ export function cyclesOf(edges: readonly Edge[]): string[][] {
 
 /** 单向公开复用；所有权与理由登记在 topos-app-module-boundaries/design.md。 */
 const FEATURE_DEPENDENCIES: Readonly<Record<string, readonly string[]>> = {
+  connectors: ['mcp'],
   automation: ['connectors', 'skill-catalog', 'models'],
   capabilities: ['models'],
   conversation: ['preferences', 'workspaces', 'skill-catalog', 'models', 'library', 'diagnostics'],

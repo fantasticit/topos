@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { resolveSchedulerStatus } from '@topos/plugin-automation/node';
 
-import { automationSchedulerProbeFor } from '@/automation/wiring.js';
+import { automationSchedulerProbeFor } from '@topos/plugin-automation/node/host-state';
 import { readDaemonEndpoint } from '@/daemon-endpoint.js';
 import { createRotatingLog, parseHeartbeat, readHealth } from '@/health/index.js';
 import {

@@ -1,3 +1,5 @@
+import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
+import type { ReactNode } from 'react';
 import { WifiOff } from 'lucide-react';
 
 import {
@@ -12,13 +14,12 @@ import styles from './app-workbar.module.css';
 /** 工作栏只呈现对当前工作有用的上下文。 */
 const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   launchpad: '新建任务',
+  assistants: '助理',
   workspaces: '工作区',
   library: '资料库',
   'expert-skills': '专家与技能',
   connectors: '插件',
   workflows: '专家与技能',
-  automation: '定时任务',
-  wiki: '知识库',
 };
 
 /**
@@ -30,9 +31,12 @@ export function AppWorkbar(props: {
   readonly connected: boolean;
   readonly threadId?: string;
   readonly threadTitle?: string;
+  readonly leading?: ReactNode;
 }) {
-  const title = ROUTE_TITLES[props.route];
-  const hasRouteTitle = title !== undefined;
+  const title =
+    ROUTE_TITLES[props.route] ??
+    PLUGIN_SURFACES.find((surface) => surface.id === props.route)?.title;
+  const hasRouteTitle = title !== undefined || props.leading !== undefined;
   const chrome = resolveWindowChrome({
     userAgent: window.navigator.userAgent,
     inTauri: isTauriRuntime(window as unknown as TauriGlobals),
@@ -66,6 +70,7 @@ export function AppWorkbar(props: {
         data-tauri-drag-region
       >
         <div className={styles.lead} data-tauri-drag-region>
+          {props.leading}
           {title === undefined ? null : (
             <span
               data-testid="workbar-title"
@@ -89,7 +94,7 @@ export function AppWorkbar(props: {
             </span>
           )}
         </div>
-        {props.threadId === undefined ? null : (
+        {props.threadId === undefined || props.leading !== undefined ? null : (
           <span
             data-workbar-thread="true"
             data-session-id={props.threadId}

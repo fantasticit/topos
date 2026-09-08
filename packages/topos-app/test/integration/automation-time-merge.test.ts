@@ -30,7 +30,7 @@ vi.mock('@topos/plugin-automation', async (importOriginal) => {
 });
 
 const { automationTaskOf, emptyAutomationDraft } =
-  await import('@/features/automation/model/automation-draft.js');
+  await import('@topos/plugin-automation/surface/model/automation-draft.js');
 
 describe('本地时刻 → 绝对时刻只有一份实现', () => {
   it('单次那一档的落点来自插件包的 resolveLocalDateTime', () => {

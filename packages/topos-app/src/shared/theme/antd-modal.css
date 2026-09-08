@@ -139,29 +139,9 @@
   overscroll-behavior: contain;
 }
 
-/*
- * **滚到一半时，内容不该像是从标题底下钻出来的。**
- *
- * 标题与操作条钉住之后立刻暴露出第二个问题：三者之间一条边界都没有，滚动中的内容
- * 直接贴着标题被切断，看起来像渲染坏了而不是"上面还有"。
- *
- * 用滚动阴影而不是常驻分隔线：一条常驻的线只说"这里有一层"，而阴影同时说出**哪一边
- * 还有内容**——滚到顶时上缘的阴影消失，滚到底时下缘的消失。用户因此不必试着滚一下
- * 才知道到没到头。
- *
- * 做法是四层背景的经典叠法，纯 CSS、不依赖脚本也不依赖滚动时间线：`local` 的两层
- * 跟着内容滚动，恰好在到顶/到底时盖住 `scroll` 的那两层阴影。它要求背景不透明，
- * 因此这里显式取弹窗自己的底色 token，暗色下自动跟着变。
- */
+/* 保持正文纯色：local/scroll 背景在 WebKit 的滚动条预留区会留下阴影残块。 */
 .ant-modal-root .ant-modal-wrap .ant-modal.ant-modal > * > .ant-modal-body {
-  background:
-    linear-gradient(hsl(var(--card)) 30%, hsl(var(--card) / 0)) local top / 100% 12px no-repeat,
-    linear-gradient(hsl(var(--foreground) / 0.09), hsl(var(--foreground) / 0)) scroll top / 100% 6px
-      no-repeat,
-    linear-gradient(hsl(var(--card) / 0), hsl(var(--card)) 70%) local bottom / 100% 12px no-repeat,
-    linear-gradient(hsl(var(--foreground) / 0), hsl(var(--foreground) / 0.09)) scroll bottom / 100%
-      6px no-repeat,
-    hsl(var(--card));
+  background: hsl(var(--card));
 }
 
 /*

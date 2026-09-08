@@ -1,0 +1,236 @@
+.wrap {
+  position: relative;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  max-width: 220px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground) / 0.72);
+  padding: 4px 10px;
+  box-shadow: 0 0 0 1px hsl(var(--foreground) / 0.06);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+.pill:hover,
+.pill:focus-visible {
+  background: var(--hover-bg);
+}
+
+.pill:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.pill:global(.ant-btn),
+.pill:global(.ant-btn):hover,
+.pill:global(.ant-btn):active {
+  height: auto;
+  min-width: 0;
+  border-width: var(--ant-btn-border-width);
+  border-style: var(--ant-btn-border-style);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  width: min(280px, 70vw);
+  max-height: min(360px, 50vh);
+  border: 1px solid hsl(var(--border));
+  border-radius: 16px;
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-lg);
+  padding: 10px;
+}
+
+.trail {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.fromEnd {
+  left: auto;
+  right: 0;
+}
+
+/*
+ * 向下开。**`bottom` 必须显式还原成 `auto`**：`.panel` 上写着 `bottom: calc(100% + 8px)`，
+ * 只加一句 `top` 的话两端同时被约束，面板会被拉伸到从触发器上方一直铺到下方。
+ */
+.fromBelow {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
+.search {
+  border-radius: 999px;
+}
+
+.list {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  min-height: 0;
+}
+
+.sectionLabel {
+  padding: 8px 12px 4px;
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: transparent;
+  text-align: left;
+  padding: 8px;
+  min-height: 40px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+.row:hover,
+.row:focus-visible,
+.rowActive {
+  background: hsl(var(--muted));
+}
+
+.row:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.row:global(.ant-btn),
+.row:global(.ant-btn):hover,
+.row:global(.ant-btn):active {
+  justify-content: flex-start;
+  height: auto;
+  min-width: 0;
+  box-shadow: none;
+  border-width: var(--ant-btn-border-width);
+  border-style: var(--ant-btn-border-style);
+}
+
+.copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary {
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.55);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note {
+  margin: 0;
+  padding: 8px 4px 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.62);
+}
+
+.actions {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid hsl(var(--border));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 4px 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    box-shadow: none;
+  }
+}
+
+/*
+ * 一行**带次级动作**的工作区：正文占满，「打开文件夹」压在右端、悬停才现身。
+ *
+ * 与侧栏那一份（`app-sidebar.module.css` 的 `.hoverRow`）是同一种东西的两套皮：
+ * 那边行高 30px、这边 40px，圆角与内边距也各随各的面板。合成一份要么让侧栏变胖、
+ * 要么让菜单变瘦，因此两处各写各的**尺寸**，而"悬停才现身"这条行为是一样的。
+ */
+.hoverRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.rowAction {
+  position: absolute;
+  right: 6px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+  color: hsl(var(--foreground) / 0.55);
+  appearance: none;
+  cursor: pointer;
+}
+
+.hoverRow:hover .rowAction,
+.rowAction:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 给右端那枚按钮让出位置：名字长起来时不该压在图标底下。 */
+.hoverRow .row {
+  padding-inline-end: 34px;
+}

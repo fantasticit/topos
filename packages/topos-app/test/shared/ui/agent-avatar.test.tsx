@@ -16,7 +16,7 @@ import { createAvatarSource } from '@/platform/host/avatar-source.js';
  * 样式或文案上——那正是 `topos/no-presentation-assertion` 要拦的东西。
  */
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { createRequire } from 'node:module';
 
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -158,7 +158,7 @@ describe('AgentAvatar', () => {
    */
   it('样式表里真有那条把图撑满的规则', () => {
     const css = readFileSync(
-      path.join(import.meta.dirname, '../../..', 'src', 'shared/ui/agent-avatar.module.css'),
+      createRequire(import.meta.url).resolve('@topos/ui/shared/ui/agent-avatar.module.css'),
       'utf8',
     ).replace(/\/\*[\s\S]*?\*\//g, '');
     const at = css.indexOf('.imageFill');

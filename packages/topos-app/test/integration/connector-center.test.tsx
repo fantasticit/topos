@@ -68,30 +68,24 @@ it('从目录进入授权，凭据验证成功后仍需用户保存配置', asyn
   expect(configure.mock.calls[0]?.[1]).toMatchObject({ sandboxMode: 'workspace-write' });
 });
 
-it('插件独立页保留连接器入口并显示图标', async () => {
-  const port: ConnectorPort = {
-    load: vi.fn().mockResolvedValue({
-      catalog: [],
-      connections: [],
-      bindings: [],
-      deliveries: [],
-      workspaces: [],
-    }),
-    begin: vi.fn(),
-    configure: vi.fn(),
-    poll: vi.fn(),
-    cancel: vi.fn(),
-    update: vi.fn(),
-    remove: vi.fn(),
-    testSend: vi.fn(),
-    retry: vi.fn(),
-  };
-  const view = render(<ConnectorsPane page="plugins" connectors={port} />);
+it('外部连接器入口使用 MCP 能力，不读取远程消息通道', async () => {
+  const load = vi.fn().mockResolvedValue({ version: 1, servers: [] });
+  const view = render(
+    <ConnectorsPane
+      page="plugins"
+      mcp={{
+        load,
+        upsert: vi.fn(),
+        remove: vi.fn(),
+        setEnabled: vi.fn(),
+        test: vi.fn(),
+        activate: vi.fn(),
+        import: vi.fn(),
+      }}
+    />,
+  );
   const tabs = [...view.container.querySelectorAll('[data-tab]')].map((node) =>
     node.getAttribute('data-tab'),
   );
-  expect(tabs).toEqual(['plugins', 'connectors']);
-  expect(view.container.querySelector('[data-tab="connectors"]')?.getAttribute('data-icon')).toBe(
-    'lucide',
-  );
+  expect(tabs).toEqual(['plugins', 'connectors', 'mcp']);
 });

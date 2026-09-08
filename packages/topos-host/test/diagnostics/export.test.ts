@@ -30,8 +30,11 @@ import {
   type AutomationTask,
 } from '@topos/plugin-automation';
 
-import { automationSessionIdOf } from '@/automation/dispatch.js';
-import { automationStoreFor, provideAutomationScheduler } from '@/automation/wiring.js';
+import { automationSessionIdOf } from '@topos/plugin-automation/node/dispatch';
+import {
+  automationStoreFor,
+  provideAutomationScheduler,
+} from '@topos/plugin-automation/node/host-state';
 import { DIAGNOSTICS_BUNDLE_KIND, DIAGNOSTICS_BUNDLE_VERSION } from '@/diagnostics/bundle.js';
 import { DIAGNOSTICS_DIRNAME } from '@/diagnostics/export.js';
 import { handleDiagnostics } from '@/diagnostics-rpc.js';

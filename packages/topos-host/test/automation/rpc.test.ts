@@ -21,7 +21,7 @@ import {
   runAutomation,
   type AutomationRpcContext,
   type AutomationTaskRow,
-} from '@/automation-rpc.js';
+} from '@topos/plugin-automation/node/control';
 import {
   AUTOMATION_ERROR_CODES,
   AutomationError,
@@ -41,7 +41,10 @@ import {
   type AutomationStore,
 } from '@topos/plugin-automation/node';
 
-import { provideAutomationDowntime, provideAutomationScheduler } from '@/automation/wiring.js';
+import {
+  provideAutomationDowntime,
+  provideAutomationScheduler,
+} from '@topos/plugin-automation/node/host-state';
 import { dispatchControl } from '@/control.js';
 import { isHostError } from '@/errors.js';
 import { daemonHeartbeatPath, serializeHeartbeat } from '@topos/core/health';

@@ -1,3 +1,6 @@
+import type { SandboxOption } from './types.js';
+import type { UnattendedPreapproval } from '@topos/core';
+import { assistantSubmitOptions } from './assistants/run-policy.js';
 import { snapshotInput } from './thinking-snapshot.js';
 import type { ToposHost } from './host.js';
 import type { QueuedInput, HostSession } from './types.js';
@@ -76,5 +79,43 @@ export async function submitUserInput(
     () => readSessionLog(host, host.sessions.require(sessionId).workspaceId, sessionId),
     submit,
     () => host.sessions.require(sessionId),
+  );
+}
+
+export type SubmitInputArgs = [
+  sessionId: string,
+  text: string,
+  sandboxMode: SandboxOption,
+  modelProfileId?: string,
+  preapproval?: UnattendedPreapproval,
+  inputId?: string,
+  thinkingValue?: string,
+];
+
+/** 身份与时刻只在首次提交生成，队列恢复复用已记录的输入。 */
+export async function submitHostInput(
+  host: ToposHost,
+  [
+    sessionId,
+    text,
+    sandboxMode,
+    modelProfileId,
+    preapproval,
+    inputId,
+    thinkingValue,
+  ]: SubmitInputArgs,
+  dispatch: (sessionId: string, input: QueuedInput) => Promise<HostSession>,
+): Promise<HostSession> {
+  return submitUserInput(
+    host,
+    sessionId,
+    {
+      text,
+      preapproval,
+      inputId,
+      ...(await assistantSubmitOptions(host, sessionId, sandboxMode, modelProfileId)),
+    },
+    (input) => dispatch(sessionId, input),
+    thinkingValue,
   );
 }

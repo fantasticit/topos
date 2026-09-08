@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { type ConnectorPort } from '@/features/connectors/model/connector-port.js';
 import {
   type Connection,
@@ -57,7 +58,7 @@ export function ConnectorCenter(props: {
       }
     } catch (cause) {
       if (revision.current === current) {
-        setError(cause instanceof Error ? cause.message : '连接器读取失败，请重试。');
+        setError(cause instanceof Error ? cause.message : '远程通道读取失败，请重试。');
       }
     }
   }, [props.port]);
@@ -94,8 +95,8 @@ export function ConnectorCenter(props: {
       <div className={styles.toolbar}>
         <Input
           prefix={<Link2 size={16} />}
-          aria-label="搜索连接器"
-          placeholder="搜索连接器"
+          aria-label="搜索远程通道"
+          placeholder="搜索远程通道"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           allowClear
@@ -323,7 +324,8 @@ export function ConnectorCenter(props: {
   );
 }
 
-function ConnectorManagement(props: {
+export function ConnectorManagement(props: {
+  preferences?: ReactNode;
   connection: Connection;
   data: ConnectorListing;
   busy: boolean;
@@ -378,6 +380,7 @@ function ConnectorManagement(props: {
             删除连接
           </Button>
         </div>
+        {props.preferences}
         <h3>发送测试</h3>
         <p className={styles.note}>请先从允许的账号发来一条文字消息，再选择已建立的会话。</p>
         <div className={styles.toolbar}>
@@ -444,32 +447,40 @@ function ConnectorManagement(props: {
           <Empty description="暂无投递记录" />
         )}
       </div>
-      <AppModal
-        open={deleting}
-        title="删除此连接？"
-        onCancel={() => setDeleting(false)}
-        onOk={props.onRemove}
-        okText="删除连接"
-        okButtonProps={{ danger: true }}
-        confirmLoading={props.busy}
-      >
-        <p>将停止接收、删除凭据并取消尚未发送的消息。已经发出或正在发送的消息无法撤回。</p>
-      </AppModal>
-      <AppModal
-        open={resendingId !== undefined}
-        title="确认重新发送？"
-        onCancel={() => setResendingId(undefined)}
-        onOk={() => {
-          if (resendingId !== undefined) {
-            props.onRetry(resendingId, true);
-            setResendingId(undefined);
+      {deleting && (
+        <Alert
+          type="warning"
+          title="取消连接后将停止接收任务并清除凭据，历史对话保留。"
+          action={
+            <>
+              <Button onClick={() => setDeleting(false)}>返回</Button>
+              <Button danger loading={props.busy} onClick={props.onRemove}>
+                确认取消连接
+              </Button>
+            </>
           }
-        }}
-        okText="仍要重新发送"
-        confirmLoading={props.busy}
-      >
-        <p>平台没有返回确定结果。请先核对收件端；继续操作可能发送一条重复消息。</p>
-      </AppModal>
+        />
+      )}
+      {resendingId !== undefined && (
+        <Alert
+          type="warning"
+          title="请先核对收件端，继续发送可能产生重复消息。"
+          action={
+            <>
+              <Button onClick={() => setResendingId(undefined)}>返回</Button>
+              <Button
+                loading={props.busy}
+                onClick={() => {
+                  props.onRetry(resendingId, true);
+                  setResendingId(undefined);
+                }}
+              >
+                确认重新发送
+              </Button>
+            </>
+          }
+        />
+      )}
     </AppModal>
   );
 }

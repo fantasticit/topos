@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { buildWikiSnapshot } from '@topos/plugin-wiki/browser';
-import { WikiPane } from '@/features/wiki/ui/WikiPane';
+import { WikiPane } from '@topos/plugin-wiki/surface/ui/WikiPane.js';
 import { LibraryPane } from '@/features/library/ui/AppLibrary';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings';
 import { antdTheme } from '@/shared/theme/antd-theme';
@@ -104,7 +104,7 @@ createRoot(document.getElementById('root')!).render(
           workspaces={[{ id: 'one', name: '示例工作区' }]}
           sandboxMode={initialState().sandboxMode}
           dispatch={() => undefined}
-          onUpload={async () => ({ path: 'uploads/sample.txt' })}
+          onUpload={async (name) => ({ path: `uploads/${name}` })}
           onSend={() => {
             document.body.dataset.sent = 'true';
           }}

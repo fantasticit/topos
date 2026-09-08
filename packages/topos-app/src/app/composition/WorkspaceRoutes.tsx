@@ -1,13 +1,11 @@
-import { WikiRoute } from '@/features/wiki/index.js';
-import type { WikiService } from '@/features/wiki/model/index.js';
+import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
+import type { HostBridge } from '@topos/ui/rpc.js';
+import { AssistantWorkbar } from './AssistantWorkbar.js';
 import { ConnectorsPane } from '@/app/composition/AppPanes.js';
 import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
-import type { AutomationPort } from '@/features/automation/application/index.js';
-import type { AutomationEditorContext } from '@/features/automation/index.js';
-import { AutomationRoute } from '@/features/automation/index.js';
 import {
   type KernelPluginListing,
   type PluginCommandListing,
@@ -16,7 +14,7 @@ import { type ConnectorPort } from '@/features/connectors/model/index.js';
 import { LibraryPane } from '@/features/library/index.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
 import type { DormantSkillsPort, SummonPort } from '@/features/skill-catalog/application/index.js';
-import { listedSkills, type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
+import { type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
 import { WorkspacePane } from '@/features/workspaces/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
@@ -25,8 +23,8 @@ import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
 interface WorkspaceRoutesProps {
-  wiki?: WikiService | undefined;
-  onWikiCompose: (text: string) => void;
+  bridge?: HostBridge | undefined;
+  onCompose: (text: string) => void;
   library: readonly LibraryRow[];
   onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
   actions?: HostActions | undefined;
@@ -49,53 +47,20 @@ interface WorkspaceRoutesProps {
   onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
   assets: readonly LaunchpadAsset[];
   state: AppState;
-  readonly automation?: AutomationPort | undefined;
-}
-function automationEditorContextOf(props: WorkspaceRoutesProps): AutomationEditorContext {
-  return {
-    workspaces: props.workspaces,
-    connectors: props.connectors,
-    models: props.models,
-    /*
-     * **只递技能，专家过滤掉。**
-     *
-     * 递整份清单时编辑页上会并排出现两颗按钮做**两件不同的事**，而屏幕上没有任何东西
-     * 说得出差别：点「技能」，清单里有一行明明白白标着「专家」（`SkillPicker` 自己就
-     * 会渲染 `kind === 'expert'` 的行），选中它走 `promptWithSkill` 往提示词里追加一段
-     * `@expert{...}` 文本，而旁边「专家」那一格**仍是空的**。用户以为召唤好了，任务跑
-     * 起来时那位专家的正文与技能一份都没装——两样都在 `createAgent` 那一刻定死，
-     * 一段文本改变不了它们（`AutomationEditor` 的 `AssetRow` 上写着这条裁决）。
-     *
-     * 过滤器取 `listedSkills`，与输入框那一侧**同一个**（`AppComposer` 在同一份
-     * `props.assets` 上走的就是它）：另写一个判据就是第二种"什么算技能"的语义。
-     */
-    skills: listedSkills(props.assets ?? []),
-    summons: [...(props.summon?.experts ?? []), ...(props.summon?.teams ?? [])],
-    onConfigureModel: () => {
-      props.dispatch({ type: 'open-settings' });
-    },
-    onManageSkills: () => {
-      props.dispatch({ type: 'route', route: 'expert-skills' });
-    },
-  };
 }
 export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const { state, dispatch } = props;
   return (
     <>
-      {state.route === 'wiki' &&
-      props.capabilities.some((item) => item.id === 'wiki' && item.enabled) ? (
-        <WikiRoute
-          service={props.wiki}
-          workspaceId={state.workspaceId}
-          workspaces={props.workspaces}
-          onWorkspace={(workspaceId) => {
-            props.onSelectWorkspace(workspaceId);
-            dispatch({ type: 'route', route: 'wiki' });
-          }}
-          onCompose={props.onWikiCompose}
+      {state.route === 'assistants' && (
+        <AssistantWorkbar
+          port={props.connectors}
+          state={state}
+          dispatch={dispatch}
+          models={props.models}
+          onWorkspace={props.onSelectWorkspace}
         />
-      ) : null}
+      )}
       {state.route === 'library' ? (
         <LibraryPane
           items={props.library}
@@ -172,11 +137,29 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           {...connectorHandlers(props.actions)}
         />
       ) : null}
-      <AutomationRoute
-        route={state.route}
-        automation={props.automation}
-        editor={automationEditorContextOf(props)}
-      />
+      {PLUGIN_SURFACES.map(({ id, Component }) => (
+        <Component
+          key={id}
+          active={state.route === id}
+          context={{
+            bridge: props.bridge,
+            workspaceId: state.workspaceId,
+            workspaces: props.workspaces,
+            models: props.models,
+            assets: props.assets,
+            summons: [...(props.summon?.experts ?? []), ...(props.summon?.teams ?? [])],
+            connectors: props.connectors,
+            capabilities: props.capabilities,
+            onWorkspace: (workspaceId) => {
+              props.onSelectWorkspace(workspaceId);
+              dispatch({ type: 'route', route: id });
+            },
+            onCompose: props.onCompose,
+            onConfigureModel: () => dispatch({ type: 'open-settings' }),
+            onManageSkills: () => dispatch({ type: 'route', route: 'expert-skills' }),
+          }}
+        />
+      ))}
     </>
   );
 }
