@@ -77,6 +77,11 @@ export function useAppShortcuts(props: {
         dispatch({ type: 'route', route: 'launchpad' });
       },
       openSettings: () => dispatch({ type: 'open-settings' }),
+      /*
+       * 面板打开之后这一层就不再管它了：`state.overlay !== 'none'` 会让这里整个早退，
+       * 于是"再按一次关掉"由面板自己处理（它认得同一份绑定）。
+       */
+      openCommandPalette: () => dispatch({ type: 'open-palette' }),
       findConversation: props.onFind,
       previousTask: () => select(-1),
       nextTask: () => select(1),

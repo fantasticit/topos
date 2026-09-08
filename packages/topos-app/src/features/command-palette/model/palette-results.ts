@@ -1,0 +1,235 @@
+import type { UiSession } from '@/features/conversation/model/index.js';
+import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
+import { byRecency } from '@/shared/lib/recency.js';
+
+import type { CommandSection, PaletteGroup, PaletteItem, PaletteScope } from './palette-types.js';
+
+/** 资料库那一档只用得上这三样，不吃整份 `LibraryRow`——面板不需要字节数与摘要。 */
+export interface PaletteFile {
+  readonly id: string;
+  readonly name: string;
+  readonly workspaceId?: string | undefined;
+  readonly at?: number | undefined;
+}
+
+export interface PaletteInput {
+  readonly query: string;
+  readonly scope: PaletteScope;
+  readonly workspaceId: string;
+  /** 范围有没有被扩大到全部工作区（`⌘⇧A` 或吸底那一行）。 */
+  readonly allWorkspaces: boolean;
+  readonly sessions: readonly UiSession[];
+  readonly workspaces: readonly ListedWorkspace[];
+  readonly files: readonly PaletteFile[];
+  readonly commands: readonly PaletteItem[];
+  /** 空查询时「最近任务」列几条。 */
+  readonly recentLimit?: number | undefined;
+}
+
+const RECENT_LIMIT = 8;
+
+const SECTION_TITLES: Readonly<Record<CommandSection, string>> = {
+  task: '任务',
+  navigate: '前往',
+  interface: '界面',
+};
+
+/**
+ * 一次查询的分组结果。
+ *
+ * **分组顺序写死**（design.md D2）：任务 → 命令 → 资料库 → 工作区。位置稳定比"聪明"
+ * 值钱——一个每天用十次的入口，用户靠肌肉记忆按方向键，跨组的相关度打分每次都会把
+ * 同一条结果挪到不同的位置。任务排在最前，因为它是这个产品里被找得最多的东西。
+ *
+ * **空的分组不出现**，但它在芯片上的计数仍然是 0（`paletteCounts`）——用户看得见
+ * "文件那一组一条都没有"，而不是猜。
+ */
+export function paletteGroups(input: PaletteInput): readonly PaletteGroup[] {
+  /*
+   * **命令范围先分流**：它的空查询态是"把命令表整个摊开"（UX-03），不是快捷操作加
+   * 最近任务——用户特意打了一个 `>` 或点了「命令」，要的就是那张表。
+   * 别的几档同理：切到「工作区」而不打字，就是要看全部工作区（快捷操作里那条
+   * 「切换工作区…」正是跳到这一态）。
+   */
+  if (input.scope === 'command') {
+    return nonEmpty(
+      (Object.keys(SECTION_TITLES) as CommandSection[]).map((section) => ({
+        id: `command:${section}`,
+        title: SECTION_TITLES[section],
+        items: commandItems(input).filter((item) => item.section === section),
+      })),
+    );
+  }
+  if (input.scope === 'all' && needleOf(input) === '') {
+    return nonEmpty([
+      { id: 'quick', title: '快捷操作', items: quickItems(input) },
+      {
+        id: 'recent',
+        title: '最近任务',
+        hint: input.allWorkspaces ? '按最近活动排序' : '按最近活动排序 · 只列当前工作区',
+        items: taskItems(input).slice(0, input.recentLimit ?? RECENT_LIMIT),
+      },
+    ]);
+  }
+  const groups: readonly PaletteGroup[] = [
+    { id: 'task', title: '任务', hint: '标题匹配 · 按最近活动排序', items: taskItems(input) },
+    { id: 'command', title: '命令', items: commandItems(input) },
+    { id: 'file', title: '资料库', items: fileItems(input) },
+    { id: 'workspace', title: '工作区', items: workspaceItems(input) },
+  ];
+  return nonEmpty(groups.filter((group) => input.scope === 'all' || group.id === input.scope));
+}
+
+/** 芯片上的计数。**不受当前范围影响**：切到「任务」之后仍要看得见别的组有几条。 */
+export function paletteCounts(input: PaletteInput): Readonly<Record<PaletteScope, number>> {
+  const wide = { ...input, scope: 'all' as const };
+  const counts = {
+    task: taskItems(wide).length,
+    command: commandItems(wide).length,
+    file: fileItems(wide).length,
+    workspace: workspaceItems(wide).length,
+  };
+  return { ...counts, all: counts.task + counts.command + counts.file + counts.workspace };
+}
+
+/**
+ * 吸底那一组：**扩大搜索**。
+ *
+ * 固定在列表下方而不是排在结果末尾（UX-02）：找不到东西的时候用户正在往下滚，
+ * 而"再往外搜一圈"恰恰是这时唯一还想做的事，它不该跟着滚出视野。
+ *
+ * 已经扩大过就不再给——一条按下去什么都不变的行比没有更糟。
+ */
+export function paletteExtras(input: PaletteInput): readonly PaletteItem[] {
+  if (needleOf(input) === '' || input.allWorkspaces) {
+    return [];
+  }
+  return [
+    {
+      id: 'extra:expand-scope',
+      kind: 'extra',
+      title: `在全部工作区中搜索「${input.query.trim()}」`,
+      action: { type: 'expand-scope' },
+    },
+  ];
+}
+
+function quickItems(input: PaletteInput): readonly PaletteItem[] {
+  const current = input.workspaces.find((one) => one.id === input.workspaceId);
+  const picked = ['command:new-task', 'command:open-settings'].flatMap((id) => {
+    const found = input.commands.find((one) => one.id === id);
+    return found === undefined ? [] : [found];
+  });
+  return [
+    ...picked.slice(0, 1),
+    {
+      id: 'quick:workspaces',
+      kind: 'command',
+      title: '切换工作区…',
+      action: { type: 'set-scope', scope: 'workspace' },
+      ...(current === undefined ? {} : { meta: `当前：${current.name}` }),
+    },
+    ...picked.slice(1),
+  ];
+}
+
+function taskItems(input: PaletteInput): readonly PaletteItem[] {
+  const needle = needleOf(input);
+  const matched = input.sessions.filter(
+    (session) => inScope(input, session.workspaceId) && matches(titleOf(session), needle),
+  );
+  return byRecency(matched).map((session) => ({
+    id: `task:${session.sessionId}`,
+    kind: 'task' as const,
+    title: titleOf(session),
+    action: { type: 'open-session' as const, sessionId: session.sessionId },
+    ...(session.phase === 'idle' ? {} : { phase: session.phase }),
+    ...(session.createdAt === undefined ? {} : { at: session.createdAt }),
+    workspaceId: session.workspaceId,
+    ...(input.allWorkspaces ? { subtitle: workspaceName(input, session.workspaceId) } : {}),
+  }));
+}
+
+/**
+ * 命令那一组。**查询非空时末尾追加一条"以这句话开始新任务"**（design.md D3）：
+ * 它把一次没找到的搜索直接变成一次可执行的动作，是这个面板最有价值的兜底路径。
+ */
+function commandItems(input: PaletteInput): readonly PaletteItem[] {
+  const needle = needleOf(input);
+  const matched = input.commands.filter((item) => matches(item.title, needle));
+  if (needle === '') {
+    return matched;
+  }
+  const text = input.query.trim();
+  return [
+    ...matched,
+    {
+      id: 'command:new-task-with',
+      kind: 'command',
+      section: 'task',
+      title: `以「${text}」开始新任务`,
+      action: { type: 'new-task-with', text },
+      ...(workspaceName(input, input.workspaceId) === undefined
+        ? {}
+        : { subtitle: `在工作区「${workspaceName(input, input.workspaceId)}」中新建` }),
+    },
+  ];
+}
+
+function fileItems(input: PaletteInput): readonly PaletteItem[] {
+  const needle = needleOf(input);
+  return input.files
+    .filter((file) => inScope(input, file.workspaceId) && matches(file.name, needle))
+    .map((file) => ({
+      id: `file:${file.id}`,
+      kind: 'file' as const,
+      title: file.name,
+      action: {
+        type: 'open-file' as const,
+        fileId: file.id,
+        ...(file.workspaceId === undefined ? {} : { workspaceId: file.workspaceId }),
+      },
+      ...(file.at === undefined ? {} : { at: file.at }),
+      ...(file.workspaceId === undefined ? {} : { workspaceId: file.workspaceId }),
+      ...(input.allWorkspaces ? { subtitle: workspaceName(input, file.workspaceId) } : {}),
+    }));
+}
+
+function workspaceItems(input: PaletteInput): readonly PaletteItem[] {
+  const needle = needleOf(input);
+  return input.workspaces
+    .filter((one) => matches(one.name, needle))
+    .map((one) => ({
+      id: `workspace:${one.id}`,
+      kind: 'workspace' as const,
+      title: one.name,
+      action: { type: 'select-workspace' as const, workspaceId: one.id },
+      meta: `${input.sessions.filter((session) => session.workspaceId === one.id).length} 项任务`,
+      ...(one.id === input.workspaceId ? { subtitle: '当前工作区' } : {}),
+    }));
+}
+
+/** 没有标题的任务用它开场那句话，再没有就用标识——一行都不许被吞掉。 */
+function titleOf(session: UiSession): string {
+  return session.title ?? session.preview ?? session.sessionId;
+}
+
+function workspaceName(input: PaletteInput, workspaceId: string | undefined): string | undefined {
+  return input.workspaces.find((one) => one.id === workspaceId)?.name;
+}
+
+function inScope(input: PaletteInput, workspaceId: string | undefined): boolean {
+  return input.allWorkspaces || workspaceId === input.workspaceId;
+}
+
+function needleOf(input: PaletteInput): string {
+  return input.query.trim().toLowerCase();
+}
+
+function matches(text: string, needle: string): boolean {
+  return needle === '' || text.toLowerCase().includes(needle);
+}
+
+function nonEmpty(groups: readonly PaletteGroup[]): readonly PaletteGroup[] {
+  return groups.filter((group) => group.items.length > 0);
+}

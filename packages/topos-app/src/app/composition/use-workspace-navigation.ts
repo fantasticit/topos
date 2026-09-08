@@ -56,9 +56,12 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     );
   };
   const [searchOpen, setSearchOpen] = useState(false);
-  useAppShortcuts({
-    state,
-    dispatch,
+  /*
+   * **这几条动作有两个消费者**：快捷键那一层，与命令面板里同名的那几条命令。
+   * 提出来给两边共用，而不是各写一份——同一条命令在两处做的事不一样是迟早的，
+   * 且没有任何东西会报错（`session-time.ts` 同一条理由）。
+   */
+  const commands = {
     onNew: () => {
       setCompactSidebarOpen(false);
       onNew();
@@ -89,8 +92,9 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
       openTranscriptArtifact(artifact.id);
     },
     onStop: props.onStop,
-    busy: runInFlight(props.current?.phase),
-  });
+  };
+  const busy = runInFlight(props.current?.phase);
+  useAppShortcuts({ state, dispatch, ...commands, busy });
   useEffect(() => {
     if (!compactViewport) {
       setCompactSidebarOpen(false);
@@ -108,6 +112,8 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     sidebarCollapsed,
     sidebarState,
     openTranscriptArtifact,
+    commands,
+    busy,
     searchOpen,
     setSearchOpen,
     setTranscriptPreview,

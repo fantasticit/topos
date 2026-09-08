@@ -1,0 +1,65 @@
+import type { PaletteItem } from './palette-types.js';
+
+/**
+ * 一行按下 `→` 之后摊开的那张小表。
+ *
+ * **回车永远是"打开"**（design.md D3），归档、定位、切换工作区这些不常用又不该误触的
+ * 动作收在这里。动作表**按行的类型给**：任务、文件、工作区各有各的一组，同一个键，
+ * 不同的表。命令没有第二个动作——回车就是它的全部，摆一张只有一条的表是噪声。
+ */
+export function rowActions(item: PaletteItem): readonly PaletteItem[] {
+  if (item.kind === 'task') {
+    const sessionId = sessionIdOf(item);
+    return [
+      action(item, 'open', '打开任务', item.action),
+      action(item, 'locate', '在侧边栏中定位', {
+        type: 'focus-sidebar-session',
+        sessionId,
+      }),
+      ...(item.workspaceId === undefined
+        ? []
+        : [
+            action(item, 'workspace', '切换到它所在的工作区', {
+              type: 'select-workspace',
+              workspaceId: item.workspaceId,
+            }),
+          ]),
+      {
+        ...action(item, 'archive', '归档任务', { type: 'archive-session', sessionId }),
+        danger: true,
+      },
+    ];
+  }
+  if (item.kind === 'file' && item.action.type === 'open-file') {
+    return [
+      action(item, 'open', '打开预览', item.action),
+      action(item, 'reveal', '在文件管理器中显示', {
+        type: 'reveal-file',
+        fileId: item.action.fileId,
+      }),
+    ];
+  }
+  if (item.kind === 'workspace' && item.action.type === 'select-workspace') {
+    return [
+      action(item, 'open', '切换到这个工作区', item.action),
+      action(item, 'reveal', '在文件管理器中打开', {
+        type: 'reveal-workspace',
+        workspaceId: item.action.workspaceId,
+      }),
+    ];
+  }
+  return [];
+}
+
+function sessionIdOf(item: PaletteItem): string {
+  return item.action.type === 'open-session' ? item.action.sessionId : '';
+}
+
+function action(
+  owner: PaletteItem,
+  id: string,
+  title: string,
+  next: PaletteItem['action'],
+): PaletteItem {
+  return { id: `${owner.id}/${id}`, kind: owner.kind, title, action: next };
+}

@@ -23,16 +23,15 @@ import {
   workspaceRevealProps,
 } from '@/app/composition/app-flows.js';
 import { settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
+import { WorkspaceOverlays } from '@/app/composition/WorkspaceOverlays.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
 import { createWorkspaceCommands } from '@/app/composition/workspace-commands.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
-import { MAIN_ROUTES } from '@/app/routing/nav.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { connectorPort } from '@/features/connectors/data/index.js';
 import { createConversationService } from '@/features/conversation/data/index.js';
-import { ConversationSearch, SubmitError } from '@/features/conversation/index.js';
+import { SubmitError } from '@/features/conversation/index.js';
 import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
-import { ExplainOverlay } from '@/features/library/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
 import { createSkillCatalogService } from '@/features/skill-catalog/data/index.js';
 import { createSkillAvatarSource } from '@/features/skill-catalog/data/index.js';
@@ -493,12 +492,6 @@ export function AppWorkspace(props: AppProps) {
           }
           overlays={
             <>
-              {navigation.searchOpen ? (
-                <ConversationSearch
-                  rows={transcript.rows}
-                  onClose={() => navigation.setSearchOpen(false)}
-                />
-              ) : null}
               {state.overlay === 'settings' ? (
                 <AppSettings
                   {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
@@ -522,13 +515,19 @@ export function AppWorkspace(props: AppProps) {
                   })}
                 />
               ) : null}
-              {navigation.activeExplanation === null ? null : (
-                <ExplainOverlay
-                  explained={navigation.activeExplanation}
-                  onClose={() => navigation.setTranscriptExplanation(null)}
-                />
-              )}
-              <span data-main-routes={MAIN_ROUTES.join(',')} hidden />
+              <WorkspaceOverlays
+                state={state}
+                dispatch={dispatch}
+                sessions={sessions}
+                workspaces={workspaces}
+                library={library}
+                bridge={bridge}
+                actions={actions}
+                navigation={navigation}
+                transcriptRows={transcript.rows}
+                onSelectWorkspace={handleSelectWorkspace}
+                onStop={handleStop}
+              />
             </>
           }
         >

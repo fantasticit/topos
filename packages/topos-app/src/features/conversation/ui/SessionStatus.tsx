@@ -1,16 +1,18 @@
+import { SESSION_PHASE_LABELS } from '@/features/conversation/model/session-phase.js';
 import { type UiSession } from '@/features/conversation/model/session.js';
 import { AlertCircle, Clock, Loader, MessageCircleQuestion } from 'lucide-react';
 import type { ComponentType } from 'react';
 import styles from '../../../shared/ui/sidebar.module.css';
 
-const STATUS_META: Record<
+/** 图标在这里，措辞在 `SESSION_PHASE_LABELS`——那张表命令面板也在用。 */
+const STATUS_ICONS: Record<
   Exclude<UiSession['phase'], 'idle'>,
-  { readonly Icon: ComponentType<{ size?: number }>; readonly label: string }
+  ComponentType<{ size?: number }>
 > = {
-  'needs-input': { Icon: MessageCircleQuestion, label: '待确认' },
-  error: { Icon: AlertCircle, label: '失败' },
-  queued: { Icon: Clock, label: '排队中' },
-  running: { Icon: Loader, label: '进行中' },
+  'needs-input': MessageCircleQuestion,
+  error: AlertCircle,
+  queued: Clock,
+  running: Loader,
 };
 
 export function SessionStatus(props: { session: UiSession }) {
@@ -18,16 +20,17 @@ export function SessionStatus(props: { session: UiSession }) {
   if (phase === 'idle') {
     return null;
   }
-  const meta = STATUS_META[phase];
+  const Icon = STATUS_ICONS[phase];
+  const label = SESSION_PHASE_LABELS[phase];
   return (
     <span
       data-testid="session-status"
       data-status={phase}
-      aria-label={meta.label}
-      title={meta.label}
+      aria-label={label}
+      title={label}
       className={styles.status}
     >
-      <meta.Icon size={13} />
+      <Icon size={13} />
     </span>
   );
 }

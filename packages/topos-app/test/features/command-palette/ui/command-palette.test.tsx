@@ -1,0 +1,205 @@
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { CommandPalette } from '@/features/command-palette/ui/CommandPalette.js';
+import type { UiSession } from '@/features/conversation/model/index.js';
+import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/index.js';
+import { openOverlayCount } from '@/shared/ui/overlay-registry.js';
+
+afterEach(cleanup);
+
+function session(one: Partial<UiSession> & { sessionId: string }): UiSession {
+  return { workspaceId: 'w-1', phase: 'idle', pendingRequests: [], ...one };
+}
+
+const SESSIONS = [
+  session({ sessionId: 's-1', title: '季度绩效评语汇总', createdAt: 300 }),
+  session({ sessionId: 's-2', title: '成本归因分析', createdAt: 200 }),
+  session({ sessionId: 's-9', title: '别处的绩效台账', workspaceId: 'w-2', createdAt: 400 }),
+];
+
+function open(overrides: Partial<Parameters<typeof CommandPalette>[0]> = {}) {
+  const onAction = vi.fn();
+  const onClose = vi.fn();
+  const view = render(
+    <CommandPalette
+      open
+      shortcuts={DEFAULT_APP_SHORTCUTS}
+      workspaceId="w-1"
+      sessions={SESSIONS}
+      workspaces={[
+        { id: 'w-1', name: '绩效中台' },
+        { id: 'w-2', name: '供应链' },
+      ]}
+      files={[{ id: 'f-1', name: '绩效校准说明.md', workspaceId: 'w-1' }]}
+      busy={false}
+      scheme="light"
+      onAction={onAction}
+      onClose={onClose}
+      {...overrides}
+    />,
+  );
+  return { onAction, onClose, view };
+}
+
+const input = () => document.querySelector('[data-palette-input]') as HTMLInputElement;
+const rows = () =>
+  [...document.querySelectorAll('[data-palette-row]')].map((node) =>
+    node.getAttribute('data-palette-row'),
+  );
+const active = () =>
+  document
+    .querySelector('[data-palette-row][data-active="true"]')
+    ?.getAttribute('data-palette-row');
+
+function type(value: string) {
+  fireEvent.change(input(), { target: { value } });
+}
+
+describe('命令面板', () => {
+  it('打开时焦点落在输入框，并记进浮层账本', () => {
+    const before = openOverlayCount();
+    open();
+    expect(document.activeElement).toBe(input());
+    expect(openOverlayCount()).toBe(before + 1);
+  });
+
+  it('输入后列出当前工作区的匹配任务，别的工作区不进来', () => {
+    open();
+    type('绩效');
+    expect(rows()).toContain('task:s-1');
+    expect(rows()).not.toContain('task:s-9');
+  });
+
+  it('第一行默认选中，方向键上下移动，回车执行这一行的主动作', () => {
+    const { onAction } = open();
+    type('绩效');
+    expect(active()).toBe('task:s-1');
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    expect(active()).toBe('command:new-task-with');
+    fireEvent.keyDown(input(), { key: 'ArrowUp' });
+    expect(active()).toBe('task:s-1');
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    expect(onAction).toHaveBeenCalledWith({ type: 'open-session', sessionId: 's-1' });
+  });
+
+  it('⌘回车不看选中行，一律以输入内容开始新任务', () => {
+    const { onAction } = open();
+    type('绩效');
+    fireEvent.keyDown(input(), { key: 'Enter', metaKey: true });
+    expect(onAction).toHaveBeenCalledWith({ type: 'new-task-with', text: '绩效' });
+  });
+
+  it('输入框首位打一个 > 就进命令范围，退格退回全部结果', () => {
+    open();
+    type('>');
+    expect(document.querySelector('[data-palette-scope="command"]')?.getAttribute('data-on')).toBe(
+      'true',
+    );
+    fireEvent.keyDown(input(), { key: 'Backspace' });
+    expect(document.querySelector('[data-palette-scope="all"]')?.getAttribute('data-on')).toBe(
+      'true',
+    );
+  });
+
+  it('按不动的命令回车什么都不做', () => {
+    const { onAction } = open();
+    type('>停止');
+    expect(
+      document
+        .querySelector('[data-palette-row="command:stop-generation"]')
+        ?.getAttribute('data-disabled'),
+    ).toBe('true');
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('右箭头摊开这一行的动作表，左箭头收起，面板不关', () => {
+    const { onClose } = open();
+    type('绩效');
+    fireEvent.keyDown(input(), { key: 'ArrowRight' });
+    expect(document.querySelector('[data-palette-actions]')).not.toBeNull();
+    fireEvent.keyDown(input(), { key: 'ArrowLeft' });
+    expect(document.querySelector('[data-palette-actions]')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('归档要在面板内确认一次，取消后回到刚才那份结果', () => {
+    const { onAction } = open();
+    type('绩效');
+    fireEvent.keyDown(input(), { key: 'ArrowRight' });
+    fireEvent.click(document.querySelector('[data-palette-row="task:s-1/archive"]') as Element);
+    expect(onAction).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-palette-confirm]')).not.toBeNull();
+
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(document.querySelector('[data-palette-confirm]')).toBeNull();
+    expect(rows()).toContain('task:s-1');
+
+    fireEvent.keyDown(input(), { key: 'ArrowRight' });
+    fireEvent.click(document.querySelector('[data-palette-row="task:s-1/archive"]') as Element);
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    expect(onAction).toHaveBeenCalledWith({ type: 'archive-session', sessionId: 's-1' });
+  });
+
+  it('Esc 一层一次：先收动作表，再清输入，最后才关面板', () => {
+    const { onClose } = open();
+    type('绩效');
+    fireEvent.keyDown(input(), { key: 'ArrowRight' });
+
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(document.querySelector('[data-palette-actions]')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(input().value).toBe('');
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('扩大到全部工作区：等的时候只盖住自己那一块，回来之后别处的任务才进来', async () => {
+    let release = () => {};
+    const onExpandScope = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    open({ onExpandScope });
+    type('绩效');
+    fireEvent.click(document.querySelector('[data-palette-row="extra:expand-scope"]') as Element);
+
+    expect(onExpandScope).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-palette-pending]')).not.toBeNull();
+    expect(rows()).toContain('task:s-1');
+
+    release();
+    await waitFor(() => expect(document.querySelector('[data-palette-pending]')).toBeNull());
+    expect(rows()).toContain('task:s-9');
+  });
+
+  it('扩大范围失败时给出错误与重试，已有结果不被清掉', async () => {
+    const onExpandScope = vi.fn(() => Promise.reject(new Error('后台服务未响应')));
+    open({ onExpandScope });
+    type('绩效');
+    fireEvent.click(document.querySelector('[data-palette-row="extra:expand-scope"]') as Element);
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-palette-notice="error"]')).not.toBeNull(),
+    );
+    expect(rows()).toContain('task:s-1');
+
+    fireEvent.click(document.querySelector('[data-palette-retry]') as Element);
+    expect(onExpandScope).toHaveBeenCalledTimes(2);
+  });
+
+  it('一条都没匹配上时给出空态，第一条出路是以这句话开始新任务', () => {
+    const { onAction } = open();
+    type('离职交接清单模板');
+    expect(document.querySelector('[data-palette-notice="empty"]')).not.toBeNull();
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    expect(onAction).toHaveBeenCalledWith({ type: 'new-task-with', text: '离职交接清单模板' });
+  });
+});

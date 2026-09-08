@@ -12,6 +12,7 @@ export interface AppShortcuts {
   readonly newTask: AppShortcutBinding;
   readonly openSettings: AppShortcutBinding;
   readonly findConversation: AppShortcutBinding;
+  readonly openCommandPalette: AppShortcutBinding;
   readonly previousTask: AppShortcutBinding;
   readonly nextTask: AppShortcutBinding;
   readonly toggleArtifacts: AppShortcutBinding;
@@ -26,6 +27,12 @@ export const DEFAULT_APP_SHORTCUTS: AppShortcuts = {
   newTask: 'modifier|KeyN',
   openSettings: 'modifier|Comma',
   findConversation: 'modifier|KeyF',
+  /*
+   * **⌘K 此前没有主人**：`LEGACY_BINDINGS` 里那条 `'modifier-k'` 只是一次旧写法迁移，
+   * 没有任何命令绑在上面。同类产品都用它唤起这一层，所以缺省取它——但它在中文输入法与
+   * 部分终端里可能被抢，因此与其余十一条一样**可改键、可设为不启用**。
+   */
+  openCommandPalette: 'modifier|KeyK',
   previousTask: 'modifier|BracketLeft',
   nextTask: 'modifier|BracketRight',
   toggleArtifacts: 'modifier|shift|KeyB',
