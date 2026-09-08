@@ -1,24 +1,16 @@
-/*
- * 卡片外壳交给 antd 的 `Card`：边框、圆角、底色都由主题 Provider 配好的 token 决定。
- * 这里只管它在转录里占多宽、以及**它是什么状态**——那两样是版式与语义，不是主题。
- */
-/*
- * 左侧一条色带：未决是暖色、答完是绿、拒了是红。
- *
- * 一屏转录里可能有三四张请求卡，其中只有一张还等着人点——此前它们长得一模一样，
- * 用户得逐张读底下那行小字。色带只有 3px，不抢内容，但扫一眼就分得出。
- *
- * 走**左边框**：边框沿着圆角包过去，而一条绝对定位的直条到了圆角那两头就露出底色。
- */
+/* 内描边保持卡片在内容列内，不改变工具行共用的图标与文字起点。 */
 .card {
-  width: calc(100% + 26px);
-  max-width: none;
-  margin: 12px -13px;
-  border: 1px solid hsl(var(--border));
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  outline: 1px solid hsl(var(--border));
+  outline-offset: -1px;
   border-radius: var(--radius-panel);
 }
 .card :global(.ant-card-body) {
-  padding: 12px;
+  padding: 12px 0;
 }
 .card:focus-visible {
   outline: var(--focus-ring);
@@ -76,7 +68,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 0;
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: hsl(var(--tone));
@@ -92,6 +84,8 @@
 }
 
 .headTitle {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 600;
 }
 
@@ -171,4 +165,15 @@
   overflow: auto;
   white-space: pre;
   font: var(--fs-sm)/1.6 var(--font-mono);
+}
+
+.history[open] .head {
+  margin-bottom: 12px;
+}
+.history:not([open]) .headHint {
+  display: none;
+}
+.headHint {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

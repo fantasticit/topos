@@ -101,7 +101,7 @@ export function ProcessCard(props: {
           data-open-library=""
           onClick={props.onOpenLibrary}
         >
-          在资料库打开
+          在我的文件打开
         </Button>
       )}
     </ProcessShell>
@@ -236,10 +236,10 @@ function hasDetail(row: GuiRow): boolean {
     return true;
   }
   /*
-   * **「在资料库打开」也住在折叠区里**，因此它一样算内容。
+   * **「在我的文件打开」也住在折叠区里**，因此它一样算内容。
    *
    * 这一条是补的：`hasDetail` 从前只看正文与原因，而带 `locator` 的行（子代理的
-   * 完整产出溢出到了资料库）若正文恰好没有可展开的东西，整个折叠区连同那个入口
+   * 完整产出溢出到了我的文件）若正文恰好没有可展开的东西，整个折叠区连同那个入口
    * 一起不渲染——回读那份产出的唯一路径就此从屏幕上消失，且没有一处会报错。
    */
   if (row.locator !== undefined) {

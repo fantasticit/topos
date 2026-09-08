@@ -48,7 +48,7 @@ it('筛选收敛选中项，全选包含折叠目录里的文件，清除不触�
   const remove = vi.fn();
   render(<LibraryPane items={items} onDelete={remove} />);
   await user.click(screen.getByRole('button', { name: '全选筛选结果' }));
-  await user.type(screen.getByRole('textbox', { name: '搜索资料库' }), 'a.md');
+  await user.type(screen.getByRole('textbox', { name: '搜索我的文件' }), 'a.md');
   await user.click(screen.getByRole('button', { name: '删除所选' }));
   await user.click(screen.getByRole('button', { name: '确认删除' }));
   await waitFor(() => expect(remove).toHaveBeenCalledTimes(1));

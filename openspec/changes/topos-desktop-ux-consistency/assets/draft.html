@@ -1,1 +1,107 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><style>body{font:15px system-ui;margin:32px;color:#222;background:#f4f4f4}h1{font-size:22px}section{display:flex;gap:24px;align-items:start}.panel{width:350px;padding:24px;border:1px solid #ddd;border-radius:16px;background:white;box-sizing:border-box}h2{font-size:18px;margin:0 0 16px}p{line-height:1.6;color:#666}button{border:1px solid #ddd;padding:8px 14px;border-radius:8px;background:white}.primary{background:#222;color:white}.foot{display:flex;justify-content:end;gap:8px;margin-top:24px}.steps{display:grid;gap:12px;margin:20px 0}.card{border:1px solid #ddd;border-radius:12px;padding:12px;margin:12px 0}.danger{color:#d33}.pop{border:1px solid #ddd;border-radius:12px;padding:16px;box-shadow:0 4px 12px #0002;margin:8px 0}aside{color:#666;font-size:13px}</style><h1>S1 桌面界面一致性修复 · 局部设计</h1><section><div class="panel"><h2>连接腾讯会议</h2><p>授权后可使用已授权的会议能力。</p><div class="steps"><span>✓ 安装组件</span><b>② 账号授权</b><span>③ 检测连接</span></div><p>请在系统浏览器中确认账号与授权范围。</p><button class="primary">打开腾讯会议授权页面</button><div class="foot"><button>取消连接</button></div><p>窄窗口步骤纵向排列，正文可滚动，标题与操作保持可见。</p></div><div class="panel"><h2>审批与工具记录</h2><p>⌘ 执行命令</p><div class="card">✓ 已提交：允许本次</div><p>思考与后续内容</p><aside>卡片边界不外扩；上下间距统一。已提交说明只在展开后展示。</aside></div><div class="panel"><h2>连接管理</h2><button>重新授权与配置</button> <button class="danger">删除连接</button><div class="pop"><b>删除此连接？</b><p>停止接收任务并清除凭据，历史对话保留。</p><div class="foot"><button>取消</button><button class="danger">确认删除</button></div></div><p>确认紧邻触发按钮，不改变页面布局。</p><h2>我的文件</h2><aside>统一导航、搜索、空态与产物入口名称。</aside></div></section></html>
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><style>
+    body {
+      font: 15px system-ui;
+      margin: 32px;
+      color: #222;
+      background: #f4f4f4;
+    }
+    h1 {
+      font-size: 22px;
+    }
+    section {
+      display: flex;
+      gap: 24px;
+      align-items: start;
+    }
+    .panel {
+      width: 350px;
+      padding: 24px;
+      border: 1px solid #ddd;
+      border-radius: 16px;
+      background: white;
+      box-sizing: border-box;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0 0 16px;
+    }
+    p {
+      line-height: 1.6;
+      color: #666;
+    }
+    button {
+      border: 1px solid #ddd;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: white;
+    }
+    .primary {
+      background: #222;
+      color: white;
+    }
+    .foot {
+      display: flex;
+      justify-content: end;
+      gap: 8px;
+      margin-top: 24px;
+    }
+    .steps {
+      display: grid;
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .card {
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 12px;
+      margin: 12px 0;
+    }
+    .danger {
+      color: #d33;
+    }
+    .pop {
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 4px 12px #0002;
+      margin: 8px 0;
+    }
+    aside {
+      color: #666;
+      font-size: 13px;
+    }
+  </style>
+  <h1>S1 桌面界面一致性修复 · 局部设计</h1>
+  <section>
+    <div class="panel">
+      <h2>连接腾讯会议</h2>
+      <p>授权后可使用已授权的会议能力。</p>
+      <div class="steps"><span>✓ 安装组件</span><b>② 账号授权</b><span>③ 检测连接</span></div>
+      <p>请在系统浏览器中确认账号与授权范围。</p>
+      <button class="primary">打开腾讯会议授权页面</button>
+      <div class="foot"><button>取消连接</button></div>
+      <p>窄窗口步骤纵向排列，正文可滚动，标题与操作保持可见。</p>
+    </div>
+    <div class="panel">
+      <h2>审批与工具记录</h2>
+      <p>⌘ 执行命令</p>
+      <div class="card">✓ 已提交：允许本次</div>
+      <p>思考与后续内容</p>
+      <aside>卡片边界不外扩；上下间距统一。已提交说明只在展开后展示。</aside>
+    </div>
+    <div class="panel">
+      <h2>连接管理</h2>
+      <button>重新授权与配置</button> <button class="danger">删除连接</button>
+      <div class="pop">
+        <b>删除此连接？</b>
+        <p>停止接收任务并清除凭据，历史对话保留。</p>
+        <div class="foot"><button>取消</button><button class="danger">确认删除</button></div>
+      </div>
+      <p>确认紧邻触发按钮，不改变页面布局。</p>
+      <h2>我的文件</h2>
+      <aside>统一导航、搜索、空态与产物入口名称。</aside>
+    </div>
+  </section>
+</html>

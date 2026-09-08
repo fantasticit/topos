@@ -21,6 +21,12 @@ import type { RequestFrame } from '@topos/core/protocol';
 const params = new URLSearchParams(location.search);
 const scheme = params.get('theme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset.scheme = scheme;
+const command = params.has('long')
+  ? Array.from(
+      { length: 20 },
+      () => `python scripts/build_report.py --source ${'material'.repeat(50)}`,
+    ).join('\n')
+  : 'python scripts/build_report.py --source 通稿.md';
 let pending: PendingRequest =
   params.get('view') === 'approval'
     ? {
@@ -28,10 +34,10 @@ let pending: PendingRequest =
         request: {
           type: 'permission',
           toolName: 'exec',
-          command: 'python scripts/build_report.py --source 通稿.md',
+          command,
           violation: {
             kind: 'command.exact',
-            command: 'python scripts/build_report.py --source 通稿.md',
+            command,
             cwd: '/workspace/reports',
             shell: 'bash',
             sandboxMode: 'workspace-write',
