@@ -8,6 +8,7 @@ import { DEFAULT_TOOL_KINDS } from '@topos/core';
 import { DEFAULT_DRAFTS_DIRNAME, DEFAULT_OUTPUT_DIRNAME } from '@/artifact';
 import { ARTIFACT_TOOL_NAMES } from '@/tools';
 import { artifactLibraryFor } from '@/runtime';
+import { collectFailedMessageOf } from '@/register';
 
 import { wiring } from './support/wiring';
 
@@ -132,6 +133,38 @@ describe('约定输出目录的收录接在轮次终止上', () => {
     expect(
       (await artifactLibraryFor(fixture.workspace).search()).map((e) => e.artifact.name),
     ).toEqual(['a.txt']);
+  });
+});
+
+/**
+ * **这条通知的结构，不是它的措辞。**
+ *
+ * `rules/user-facing-copy.md` 要求错误消息三段齐，且"为什么"那一格不许是异常串。钉文案
+ * 字面的用例守不住这件事（改一个词就红，而结构错了照样绿），所以判据落在位置上：原始
+ * 错误必须排在"下一步"之后。
+ */
+describe('扫不动那一档通知的结构', () => {
+  it('原始错误排在下一步之后，不占"为什么"那一格', () => {
+    const detail = 'EACCES: permission denied';
+    const message = collectFailedMessageOf('out', new Error(detail));
+
+    /*
+     * **钉的是段落标记与它的位置，不是措辞。**
+     *
+     * 只写 `indexOf(a) < indexOf(b)`，锚点被改掉时 `indexOf` 返回 -1，断言退化成恒真；
+     * 而把那句「下一轮会再扫一次」写进断言，又等于拿文案去守文案。`原始错误：` 是这条
+     * 消息的**结构**——它必须在最后，前面留给人话。
+     */
+    expect(message.endsWith(`原始错误：${detail}`)).toBe(true);
+  });
+
+  it('说得出下一步，且用界面正式名称', () => {
+    const message = collectFailedMessageOf('out', new Error('boom'));
+
+    expect(/请确认该目录/u.test(message)).toBe(true);
+    // 术语表：这件东西在界面上叫「产物」。正面断言——只禁一个错词的话，换个错词照样绿。
+    expect(message).toContain('产物');
+    expect(message).not.toContain('交付物');
   });
 });
 

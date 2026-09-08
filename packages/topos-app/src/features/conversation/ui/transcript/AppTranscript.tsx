@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert, Button } from 'antd';
-import { Copy, FileText, TriangleAlert } from 'lucide-react';
+import { Copy, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
@@ -13,6 +13,11 @@ import {
   type TeamBoardData,
 } from '@/features/conversation/model/activity/team-board-data.js';
 import { sessionArtifactsOf } from '@/features/conversation/model/session-files.js';
+import {
+  collapseTurnArtifacts,
+  dedupeIdsByRunOf,
+  shelfArtifacts,
+} from '@/features/conversation/model/transcript/transcript-artifacts.js';
 import type { SubagentLogPort } from '@/features/conversation/model/transcript/subagent-log.js';
 import {
   dispatchToolIds,
@@ -23,7 +28,6 @@ import {
   nestedRequestIds,
 } from '@/features/conversation/model/transcript/transcript-groups.js';
 import {
-  formatBytes,
   groupTurns,
   projectRequestRow,
   surfaceRows,
@@ -38,6 +42,7 @@ import { RequestCard } from '@/features/conversation/ui/requests/RequestCard.js'
 import { PresentationCard } from '@/features/conversation/ui/transcript/PresentationCard.js';
 import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.js';
 import { TaskListCard } from '@/features/conversation/ui/transcript/TaskListCard.js';
+import { ArtifactRow, ArtifactShelf } from '@/features/conversation/ui/transcript/ArtifactShelf.js';
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 import {
@@ -138,7 +143,16 @@ export function TranscriptPane(props: {
    * 后果是超过五十行的对话里模型后面说的每个字都不显示（而 `ScrollToLatest`
    * 还在跟着 `lastSeq` 往下滚一片空白），被过滤掉的行还白占额度。
    */
-  const surface = surfaceRows(props.transcript.rows);
+  /*
+   * **产物折叠必须发生在这里，不能等到棚里再折。**
+   *
+   * 窗口只有 `TRANSCRIPT_WINDOW` 行，产物行与正文行共用它：一轮灌进上千件产物时，
+   * 正文在进棚之前就已经被 `windowRows` 丢掉了。实测原话「在工作区随便放个文件，
+   * 对话内容就展示错乱了」说的正是这一段。
+   */
+  const surfaceAll = surfaceRows(props.transcript.rows);
+  const collapsed = collapseTurnArtifacts(surfaceAll);
+  const surface = collapsed.rows;
   const surfaceBlocks = groupTurns(surface);
   const durationByRowId = durationRowsOf(surfaceBlocks, props.historicalDurations ?? []);
   const finishedAtByRowId = assistantValuesByRowIdOf(
@@ -146,6 +160,11 @@ export function TranscriptPane(props: {
     props.historicalFinishedAts ?? [],
   );
   const rows = windowRows(surface, TRANSCRIPT_WINDOW);
+  /*
+   * 资料库那一路的去重集合：**这一轮已经在屏幕上有交代的那些产物**——画出来的那几行，
+   * 加上被那条折叠行代表的那一批。三个时刻各对应一个踩过的坑，全文在 `dedupeIdsByRunOf`。
+   */
+  const dedupeIdsByRun = dedupeIdsByRunOf(rows, collapsed.folded);
   const blocks = groupTurns(rows);
   const phase = props.session?.phase ?? SETTLED;
   const artifacts = sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null);
@@ -153,6 +172,7 @@ export function TranscriptPane(props: {
     surfaceBlocks,
     props.historicalRunIds ?? [],
     artifacts,
+    dedupeIdsByRun,
   );
   const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
   const outcomes = props.session?.requestOutcomes ?? {};
@@ -276,10 +296,21 @@ function artifactRowOfLibraryItem(item: LibraryRow): GuiRow {
   };
 }
 
+/**
+ * 资料库里属于每一轮的产物，**去掉那一轮转录里已经有的**。
+ *
+ * `live` 由 `dedupeIdsByRunOf` 给出：这一轮已经在屏幕上有交代的那些产物（画出来的行 +
+ * 被折叠行代表的那一批）。三个时刻的理由都写在那个函数上。
+ *
+ * 历史回放那一档天然不受影响，但**理由不是 `runId` 对不上**：`artifact.published` 是
+ * agent 事件、不进会话日志（见 `plugin-artifact/src/register.ts` 的文件头），回放里
+ * 压根没有产物行，集合因此为空，资料库那一路照常整批挂上。
+ */
 function artifactRowsByBlockOf(
   blocks: ReturnType<typeof groupTurns>,
   historicalRunIds: readonly (string | undefined)[],
   artifacts: readonly LibraryRow[],
+  live: ReadonlyMap<string, ReadonlySet<string>>,
 ): ReadonlyMap<string, readonly GuiRow[]> {
   const byBlock = new Map<string, readonly GuiRow[]>();
   let assistantIndex = 0;
@@ -293,9 +324,11 @@ function artifactRowsByBlockOf(
     if (blockId === undefined || runId === undefined) {
       continue;
     }
+    const known = live.get(runId) ?? new Set<string>();
     const rows = artifacts
       .filter((artifact) => artifact.runId === runId)
-      .map(artifactRowOfLibraryItem);
+      .map(artifactRowOfLibraryItem)
+      .filter((row) => !known.has(row.id));
     for (const row of block.rows) {
       byBlock.set(row.id, rows);
     }
@@ -360,10 +393,14 @@ function AssistantTurn(props: {
   const finishedAt = settlementRow?.at ?? props.historicalFinishedAt;
   const liveArtifacts = props.rows.filter((row) => row.kind === 'artifact');
   const liveArtifactIds = new Set(liveArtifacts.map((row) => row.id));
-  const artifacts = [
+  /*
+   * 两路合流：实时那一路已经折过一次，历史那一路是从资料库按 `runId` 直接挂上来的
+   * （`artifactRowsByBlockOf`），一次都没折过。棚层这一折两路都盖得住。
+   */
+  const artifacts = shelfArtifacts([
     ...liveArtifacts,
     ...(props.historicalArtifacts ?? []).filter((row) => !liveArtifactIds.has(row.id)),
-  ];
+  ]);
   return (
     <article className={styles.assistant} data-role="assistant">
       <header className={styles.head} data-assistant-head="true">
@@ -402,7 +439,9 @@ function AssistantTurn(props: {
           <section
             className={styles.turnArtifacts}
             data-turn-artifacts="true"
-            data-turn-artifact-count={String(artifacts.length)}
+            data-turn-artifact-count={String(
+              artifacts.filter((row) => row.overflow === undefined).length,
+            )}
             aria-label="本轮产物"
           >
             <ArtifactShelf
@@ -574,74 +613,6 @@ function AssistantBodyRow(props: {
    * 也就是说"忘了加一档"是常态而不是意外。退回提示行至少让那一行说得出自己是什么。
    */
   return <NoticeRow row={props.row} />;
-}
-
-/**
- * 一件产物。**它是转录里的一行**，位置就是它的归属：产出它的那一轮。
- *
- * 此前产物不进转录——从资料库按会话查一遍再整批挂到最后一个助手块上，于是上一轮的
- * 文件永远显示在最新一轮。协议里 `artifact.published` 一直都在（命令行早就消费了），
- * 只有这一端没接。
- */
-function ArtifactShelf(props: {
-  rows: readonly GuiRow[];
-  onOpenLibrary?: (() => void) | undefined;
-  onOpenArtifact?: ((id: string) => void) | undefined;
-}) {
-  return (
-    <div className={styles.artifactShelf} data-artifact-shelf="true" aria-label="本轮产物">
-      {props.rows.map((row) => (
-        <ArtifactRow
-          key={row.id}
-          row={row}
-          onOpenLibrary={props.onOpenLibrary}
-          onOpenArtifact={props.onOpenArtifact}
-        />
-      ))}
-    </div>
-  );
-}
-
-function ArtifactRow(props: {
-  row: GuiRow;
-  onOpenLibrary?: (() => void) | undefined;
-  onOpenArtifact?: ((id: string) => void) | undefined;
-}) {
-  const bytes = props.row.bytes;
-  const artifactId = props.row.id.replace(/^artifact-/, '');
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      className={styles.artifact ?? ''}
-      data-artifact-card={artifactId}
-      data-row="artifact"
-      title={bytes === undefined ? props.row.name : `${props.row.name} · ${formatBytes(bytes)}`}
-      onClick={() => {
-        if (props.onOpenArtifact !== undefined) {
-          props.onOpenArtifact(artifactId);
-          return;
-        }
-        props.onOpenLibrary?.();
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') {
-          return;
-        }
-        event.preventDefault();
-        if (props.onOpenArtifact !== undefined) {
-          props.onOpenArtifact(artifactId);
-          return;
-        }
-        props.onOpenLibrary?.();
-      }}
-    >
-      <span className={styles.artifactIcon} aria-hidden="true">
-        <FileText />
-      </span>
-      <span className={styles.artifactName}>{props.row.name}</span>
-    </div>
-  );
 }
 
 /**

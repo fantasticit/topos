@@ -1,0 +1,119 @@
+import { FileText } from 'lucide-react';
+
+import { isArtifactOverflowRow } from '@/features/conversation/model/transcript/transcript-artifacts.js';
+import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
+import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
+import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
+
+/**
+ * 一件产物。**它是转录里的一行**，位置就是它的归属：产出它的那一轮。
+ *
+ * 此前产物不进转录——从资料库按会话查一遍再整批挂到最后一个助手块上，于是上一轮的
+ * 文件永远显示在最新一轮。协议里 `artifact.published` 一直都在（命令行早就消费了），
+ * 只有这一端没接。
+ */
+export function ArtifactShelf(props: {
+  rows: readonly GuiRow[];
+  onOpenLibrary?: (() => void) | undefined;
+  onOpenArtifact?: ((id: string) => void) | undefined;
+}) {
+  return (
+    <div className={styles.artifactShelf} data-artifact-shelf="true" aria-label="本轮产物">
+      {props.rows.map((row) => (
+        <ArtifactRow
+          key={row.id}
+          row={row}
+          onOpenLibrary={props.onOpenLibrary}
+          onOpenArtifact={props.onOpenArtifact}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function ArtifactRow(props: {
+  row: GuiRow;
+  onOpenLibrary?: (() => void) | undefined;
+  onOpenArtifact?: ((id: string) => void) | undefined;
+}) {
+  if (isArtifactOverflowRow(props.row)) {
+    return (
+      <ArtifactOverflowRow
+        hidden={props.row.overflow ?? 0}
+        {...(props.onOpenLibrary === undefined ? {} : { onOpenLibrary: props.onOpenLibrary })}
+      />
+    );
+  }
+  const bytes = props.row.bytes;
+  const artifactId = props.row.id.replace(/^artifact-/, '');
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={styles.artifact ?? ''}
+      data-artifact-card={artifactId}
+      data-row="artifact"
+      title={bytes === undefined ? props.row.name : `${props.row.name} · ${formatBytes(bytes)}`}
+      onClick={() => {
+        if (props.onOpenArtifact !== undefined) {
+          props.onOpenArtifact(artifactId);
+          return;
+        }
+        props.onOpenLibrary?.();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') {
+          return;
+        }
+        event.preventDefault();
+        if (props.onOpenArtifact !== undefined) {
+          props.onOpenArtifact(artifactId);
+          return;
+        }
+        props.onOpenLibrary?.();
+      }}
+    >
+      <span className={styles.artifactIcon} aria-hidden="true">
+        <FileText />
+      </span>
+      <span className={styles.artifactName}>{props.row.name}</span>
+    </div>
+  );
+}
+
+/**
+ * **没画出来的那些有一行交代。**
+ *
+ * 一轮的交付物列表有上限（`transcript-artifacts.ts` 的 `TURN_ARTIFACT_LIMIT`）。省略
+ * 掉的那些**只是没画**——资料库里一条不少，所以这一行必须说得出还有多少份，并且点得
+ * 进去。默默少几行是本仓明令禁止的形态（`rules/user-facing-copy.md`）。
+ *
+ * 沿用产物行自己那套样式与键盘行为：它在用户眼里就是这一列的最后一行，不是另一种东西。
+ */
+function ArtifactOverflowRow(props: { hidden: number; onOpenLibrary?: (() => void) | undefined }) {
+  const open = () => props.onOpenLibrary?.();
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={styles.artifact ?? ''}
+      data-row="artifact-overflow"
+      data-artifact-overflow={String(props.hidden)}
+      onClick={open}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') {
+          return;
+        }
+        event.preventDefault();
+        open();
+      }}
+    >
+      <span className={styles.artifactIcon} aria-hidden="true">
+        <FileText />
+      </span>
+      <span className={styles.artifactName}>
+        另有 {props.hidden} 份产物未在此展示 · 在「资料库」中查看
+      </span>
+    </div>
+  );
+}

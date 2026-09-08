@@ -33,6 +33,25 @@ function messageOf(error: unknown): string {
 }
 
 /**
+ * 扫不动那一档对用户说的话。
+ *
+ * 措辞纪律（`rules/user-facing-copy.md`）：界面正式名称是「产物」，
+ * 且必须说得出下一步。**原始错误排在人话后面**——它长这样：
+ * `EACCES: permission denied, scandir '…'`。把它摆在"为什么"那一格上就是规则明令
+ * 禁止的"拿异常串当解释"；但它是用户去查磁盘与权限时唯一的线索，不能丢。
+ *
+ * **导出**是为了让用例守得住这个结构（三段在不在、原始错误排第几），而不是去钉某一个
+ * 词——钉词的用例只会让下一次改文案连带改用例。
+ */
+export function collectFailedMessageOf(dirname: string, error: unknown): string {
+  return (
+    `扫描工作区的 ${dirname} 目录时出错，本轮没有收录任何产物。` +
+    `请确认该目录存在且可读（例如磁盘空间与访问权限），下一轮会再扫一次。` +
+    `原始错误：${messageOf(error)}`
+  );
+}
+
+/**
  * 约定输出目录的收录：挂在**轮次终止**拦截点上，一次运行一份，跑完就摘。
  *
  * 四处取舍：
@@ -53,7 +72,8 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
     return undefined;
   }
   const workspace = run.session.workspace;
-  const dir = path.join(workspace.scope.root, artifacts.outputDir ?? DEFAULT_OUTPUT_DIRNAME);
+  const dirname = artifacts.outputDir ?? DEFAULT_OUTPUT_DIRNAME;
+  const dir = path.join(workspace.scope.root, dirname);
   const bus = workspace.process.registry.events;
   return bus.use(AGENT_TURN_STOPPING, async (payload, next) => {
     /*
@@ -89,7 +109,7 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
         type: 'notice',
         level: 'warn',
         code: ARTIFACT_COLLECT_FAILED_CODE,
-        message: `扫描约定输出目录失败，本轮的交付物没有被收录：${messageOf(error)}`,
+        message: collectFailedMessageOf(dirname, error),
       });
     }
   });

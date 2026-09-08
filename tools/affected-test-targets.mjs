@@ -191,6 +191,23 @@ export const TARGETED_TEST_ENTRIES = [
     ],
   ],
   /*
+   * 一轮的产物列表折叠（行数上限、折叠行代表哪一批、资料库那一路怎么去重）。
+   *
+   * **清单是量出来的，不是猜的**：把 `TURN_ARTIFACT_LIMIT` 放大到十万（等于不折）跑全包，
+   * 红的只有 `artifact-overflow.test.tsx` 一份。`turn-scope.test.tsx` 一并登记是因为它走的是
+   * 同一条路（产物落在产出它的那一轮），改折叠时它是最先受影响的邻居。
+   *
+   * 消费它的 `AppTranscript.tsx` 在上面那张整包名单里（改到骨架就该付整包的钱），
+   * 不必在这里重复。
+   */
+  [
+    'packages/topos-app/src/features/conversation/model/transcript/transcript-artifacts.ts',
+    [
+      'test/features/conversation/ui/transcript/artifact-overflow.test.tsx',
+      'test/features/conversation/ui/turn-scope.test.tsx',
+    ],
+  ],
+  /*
    * 侧栏那行任务标题。四档的档序全在这一个函数里，而它的消费者（工作栏、后台通知）
    * 都只读 `titledSessions` 写回的 `preview`，不另走一条路。
    */

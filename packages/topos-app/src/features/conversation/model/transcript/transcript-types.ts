@@ -147,6 +147,13 @@ export interface GuiRow {
    */
   readonly runId?: string | undefined;
   /**
+   * 这一行代表的是**还有多少件产物没画出来**，而不是一件产物。
+   *
+   * 一轮的交付物列表有上限（`transcript-artifacts.ts`）；超出的那些收进这一行，
+   * 点它去资料库。**只有折叠行有这一格**——它同时是"这一行不是文件"的判据。
+   */
+  readonly overflow?: number | undefined;
+  /**
    * 这件事**谁在干**：`self` / `job` / `subagent` / `member` / `user`
    * （协议的 `WorkItemView.assignee`，不透明分类）。
    *
