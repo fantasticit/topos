@@ -1369,7 +1369,6 @@ importers:
         specifier: ^2.1.2
         version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
 
-
 packages:
   '@alcalzone/ansi-tokenize@0.3.0':
     resolution:
