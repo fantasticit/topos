@@ -1,3 +1,4 @@
+import { connectorState } from './mcp-connectors/state.js';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { managedMcpClientFactory } from './connectors/managed-tools.js';
@@ -73,6 +74,7 @@ export async function deferMcpSetup(host: ToposHost, submit: RunSubmit): Promise
       {
         workspaceRoot: workspace.scope.root,
         clientFactory: managedMcpClientFactory(
+          connectorState(host).registry,
           join(host.process.home, 'users', host.userId, 'integrations'),
           host.process.docs,
         ),

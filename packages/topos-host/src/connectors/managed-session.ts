@@ -78,6 +78,22 @@ export async function openManagedSession(
     }
     return {
       ...client,
+      listTools: async () => {
+        signal.throwIfAborted();
+        if (closing) {
+          throw new Error('连接器会话已关闭。');
+        }
+        return client.listTools();
+      },
+      callTool: async (name, args, requested) => {
+        signal.throwIfAborted();
+        if (closing) {
+          throw new Error('连接器会话已关闭。');
+        }
+        const active = AbortSignal.any([signal, ...(requested ? [requested] : [])]);
+        active.throwIfAborted();
+        return client.callTool(name, args, active);
+      },
       close: async () => {
         signal.removeEventListener('abort', abort);
         await close?.();

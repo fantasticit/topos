@@ -67,12 +67,15 @@ importers:
       '@topos/doctor':
         specifier: workspace:*
         version: link:../topos-doctor
-      '@topos/plugin-automation':
-        specifier: workspace:*
-        version: link:../topos-plugin-automation
       '@topos/plugin-assistant-channels':
         specifier: workspace:*
         version: link:../topos-plugin-assistant-channels
+      '@topos/plugin-automation':
+        specifier: workspace:*
+        version: link:../topos-plugin-automation
+      '@topos/plugin-mcp':
+        specifier: workspace:*
+        version: link:../topos-plugin-mcp
       '@topos/plugin-subagent':
         specifier: workspace:*
         version: link:../topos-plugin-subagent
@@ -158,7 +161,6 @@ importers:
       vitest:
         specifier: ^2.1.2
         version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
-
   packages/topos-cli:
     dependencies:
       '@topos/core':
@@ -480,9 +482,6 @@ importers:
 
   packages/topos-host:
     dependencies:
-      '@larksuiteoapi/lark-mcp':
-        specifier: 0.5.1
-        version: 0.5.1(zod@4.4.3)
       '@larksuiteoapi/node-sdk':
         specifier: 1.67.0
         version: 1.67.0
@@ -492,6 +491,18 @@ importers:
       '@topos/assistant-channel-weixin':
         specifier: workspace:*
         version: link:../topos-assistant-channel-weixin
+      '@topos/connector-canva':
+        specifier: workspace:*
+        version: link:../topos-connector-canva
+      '@topos/connector-feishu':
+        specifier: workspace:*
+        version: link:../topos-connector-feishu
+      '@topos/connector-notion':
+        specifier: workspace:*
+        version: link:../topos-connector-notion
+      '@topos/connector-tencent-meeting':
+        specifier: workspace:*
+        version: link:../topos-connector-tencent-meeting
       '@topos/core':
         specifier: workspace:*
         version: link:../topos-core
@@ -507,12 +518,12 @@ importers:
       '@topos/plugin-artifact':
         specifier: workspace:*
         version: link:../topos-plugin-artifact
-      '@topos/plugin-automation':
-        specifier: workspace:*
-        version: link:../topos-plugin-automation
       '@topos/plugin-assistant-channels':
         specifier: workspace:*
         version: link:../topos-plugin-assistant-channels
+      '@topos/plugin-automation':
+        specifier: workspace:*
+        version: link:../topos-plugin-automation
       '@topos/plugin-context':
         specifier: workspace:*
         version: link:../topos-plugin-context
@@ -546,15 +557,6 @@ importers:
       '@topos/plugin-workflow':
         specifier: workspace:*
         version: link:../topos-plugin-workflow
-      fflate:
-        specifier: 0.8.3
-        version: 0.8.3
-      mcp-remote:
-        specifier: 0.8.3
-        version: 0.8.3
-      tar:
-        specifier: 7.5.22
-        version: 7.5.22
     devDependencies:
       '@types/node':
         specifier: ^22.7.4
@@ -580,7 +582,6 @@ importers:
       vitest:
         specifier: ^2.1.2
         version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
-
   packages/topos-plugin-app-theme:
     dependencies:
       '@topos/core':
@@ -1198,6 +1199,148 @@ importers:
       eslint:
         specifier: ^8.57.0
         version: 8.57.1
+
+  packages/topos-connector-feishu:
+    dependencies:
+      '@larksuiteoapi/lark-mcp':
+        specifier: 0.5.1
+        version: 0.5.1(zod@4.4.3)
+      '@topos/plugin-mcp':
+        specifier: workspace:*
+        version: link:../topos-plugin-mcp
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
+      tar:
+        specifier: 7.5.22
+        version: 7.5.22
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.4
+        version: 22.20.1
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^8.8.0
+        version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^8.8.0
+        version: 8.67.0(eslint@8.57.1)(typescript@5.9.3)
+      '@vitest/coverage-v8':
+        specifier: ^2.1.2
+        version: 2.1.9(vitest@2.1.9(@types/node@22.20.1)(jsdom@26.1.0))
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      eslint-plugin-topos:
+        specifier: workspace:*
+        version: link:../../tools/eslint-plugin-topos
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.2
+        version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
+
+  packages/topos-connector-notion:
+    dependencies:
+      '@topos/plugin-mcp':
+        specifier: workspace:*
+        version: link:../topos-plugin-mcp
+      mcp-remote:
+        specifier: 0.8.3
+        version: 0.8.3
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.4
+        version: 22.20.1
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^8.8.0
+        version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^8.8.0
+        version: 8.67.0(eslint@8.57.1)(typescript@5.9.3)
+      '@vitest/coverage-v8':
+        specifier: ^2.1.2
+        version: 2.1.9(vitest@2.1.9(@types/node@22.20.1)(jsdom@26.1.0))
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      eslint-plugin-topos:
+        specifier: workspace:*
+        version: link:../../tools/eslint-plugin-topos
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.2
+        version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
+
+  packages/topos-connector-canva:
+    dependencies:
+      '@topos/plugin-mcp':
+        specifier: workspace:*
+        version: link:../topos-plugin-mcp
+      mcp-remote:
+        specifier: 0.8.3
+        version: 0.8.3
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.4
+        version: 22.20.1
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^8.8.0
+        version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^8.8.0
+        version: 8.67.0(eslint@8.57.1)(typescript@5.9.3)
+      '@vitest/coverage-v8':
+        specifier: ^2.1.2
+        version: 2.1.9(vitest@2.1.9(@types/node@22.20.1)(jsdom@26.1.0))
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      eslint-plugin-topos:
+        specifier: workspace:*
+        version: link:../../tools/eslint-plugin-topos
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.2
+        version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
+
+  packages/topos-connector-tencent-meeting:
+    dependencies:
+      '@topos/plugin-mcp':
+        specifier: workspace:*
+        version: link:../topos-plugin-mcp
+      tar:
+        specifier: 7.5.22
+        version: 7.5.22
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.4
+        version: 22.20.1
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^8.8.0
+        version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^8.8.0
+        version: 8.67.0(eslint@8.57.1)(typescript@5.9.3)
+      '@vitest/coverage-v8':
+        specifier: ^2.1.2
+        version: 2.1.9(vitest@2.1.9(@types/node@22.20.1)(jsdom@26.1.0))
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      eslint-plugin-topos:
+        specifier: workspace:*
+        version: link:../../tools/eslint-plugin-topos
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.2
+        version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
 
   packages/topos-skills:
     devDependencies:

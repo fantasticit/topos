@@ -51,6 +51,7 @@ const REGISTER_LABELS: readonly (readonly [keyof PluginTrustRequest['registers']
   ['prompts', '提示词'],
   ['commands', '命令'],
   ['connectors', '消息连接器'],
+  ['mcpConnectors', '外部工具连接器'],
 ];
 
 /** 卡片上到底念了哪几档。**用例数它**，不去正则那段人话。 */
@@ -91,7 +92,7 @@ function describeRegister(
 
 function registersBlock(request: PluginTrustRequest): string {
   return REGISTER_LABELS.map(([key, label]) => {
-    const names = describeRegister(key, request.registers[key]);
+    const names = describeRegister(key, request.registers[key] ?? []);
     return `    ${label}：${names.length === 0 ? '（无）' : names.join('、')}`;
   }).join('\n');
 }

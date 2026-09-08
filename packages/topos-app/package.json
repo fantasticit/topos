@@ -1,7 +1,7 @@
 {
   "name": "@topos/app",
   "version": "0.0.1",
-  "description": "Topos \u684c\u9762\u754c\u9762\uff1a\u534f\u8bae\u8f6c\u5f55\u4e0e\u7ba1\u7406\u5de5\u4f5c\u53f0",
+  "description": "Topos 桌面界面：协议转录与管理工作台",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -53,7 +53,8 @@
     "streamdown": "^2.5.0",
     "@topos/plugin-assistant-channels": "workspace:*",
     "@topos/plugin-wiki": "workspace:*",
-    "@topos/ui": "workspace:*"
+    "@topos/ui": "workspace:*",
+    "@topos/plugin-mcp": "workspace:*"
   },
   "devDependencies": {
     "@testing-library/react": "^16.2.0",

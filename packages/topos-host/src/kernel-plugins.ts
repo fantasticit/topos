@@ -1,3 +1,9 @@
+import {
+  withMcpConnectorRegistry,
+  acceptMcpConnectors,
+  removeMcpConnectors,
+  type McpConnectorContribution,
+} from './mcp-connectors/plugin-registration.js';
 /**
  * 桌面宿主这一侧的**内核级插件装配**：`<home>/plugins/` 里的包 → 授信 → import →
  * 它们贡献的工具，最终经 `run-wiring.ts` 进这一次运行的 `toolExtensions`。
@@ -404,7 +410,12 @@ async function bootOnce(
    */
   const registry = createKernelPluginRegistry({ onFabricated: fabricatedProjectionSink(say) });
   const connectorRound: ConnectorProviderContribution[] = [];
-  const unboundRegistry = connectorRegistryFor(registry, '(未绑定)', connectorRound);
+  const mcpRound: McpConnectorContribution[] = [];
+  const unboundRegistry = withMcpConnectorRegistry(
+    connectorRegistryFor(registry, '(未绑定)', connectorRound),
+    '(未绑定)',
+    mcpRound,
+  );
   /*
    * **这一轮的注册面攒起来**：停用一个包时要靠它把进程级表里的那两样摘掉。
    * 记在装配之前，装到一半抛出去时已经注册进去的东西一样撤得掉。
@@ -415,10 +426,14 @@ async function bootOnce(
     registry: unboundRegistry,
     // **按包绑一份注册面**：收下来的专家要记在贡献者名下，撞车时才说得出该删哪个。
     registryFor: (pluginId, packageRoot) =>
-      connectorRegistryFor(
-        registry.forPlugin(pluginId, packageRoot) as KernelPluginRegistry,
+      withMcpConnectorRegistry(
+        connectorRegistryFor(
+          registry.forPlugin(pluginId, packageRoot) as KernelPluginRegistry,
+          pluginId,
+          connectorRound,
+        ),
         pluginId,
-        connectorRound,
+        mcpRound,
       ),
     ...(host.pluginTrust === undefined ? {} : { confirm: host.pluginTrust }),
     // **本进程装过的不再走一遍**：ESM 模块表按 URL 缓存，重装的现象是集体失败。
@@ -435,6 +450,7 @@ async function bootOnce(
   state.commands.push(...registry.commands);
   state.promptDirs.push(...registry.promptDirectories);
   await acceptConnectorProviders(state.connectors, connectorRound, result.packages, say);
+  acceptMcpConnectors(host, mcpRound, result.packages, say);
   /*
    * **算完当场说**：这一句是关于"这一轮装配相对于已经打开的那些工作区错过了什么"，
    * 而那个"已经打开的"集合此后只会变大——晚一步问，答案就变了。
@@ -751,6 +767,7 @@ export function revokeKernelPluginContributions(
     const say =
       host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
     await removeConnectorProviders(state.connectors, pluginId, say);
+    await removeMcpConnectors(host, pluginId);
     return dropped;
   });
 }

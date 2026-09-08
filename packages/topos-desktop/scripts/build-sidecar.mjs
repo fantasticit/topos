@@ -1,3 +1,4 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 /**
  * 把 Node sidecar 装进壳里。
  *
@@ -235,38 +236,46 @@ export async function stageWindowsLauncher(copy, triple, resolve = optionalPacka
  * react-reconciler / es-toolkit / yoga-layout…… 38 个包、约 24 MB），宿主没有这一支。
  * 一个字节都买不到东西的 24 MB，因此退了回去。
  */
-export const SIDECAR_PACKAGES = Object.freeze([
-  Object.freeze({ name: '@topos/core', dir: 'topos-core' }),
-  Object.freeze({ name: '@topos/host', dir: 'topos-host' }),
-  Object.freeze({ name: '@topos/doctor', dir: 'topos-doctor' }),
-  Object.freeze({
-    name: '@topos/plugin-assistant-channels',
-    dir: 'topos-plugin-assistant-channels',
-  }),
-  Object.freeze({ name: '@topos/assistant-channel-weixin', dir: 'topos-assistant-channel-weixin' }),
-  Object.freeze({ name: '@topos/assistant-channel-wecom', dir: 'topos-assistant-channel-wecom' }),
-  // 随仓预制的专家与专家团：`dist` 只有一个读取函数，真东西全在 `assets/`
-  // （`PACKAGE_PARTS` 已经含它）。漏铺的现象是专家清单里少了 27 个人，零报错。
-  Object.freeze({ name: '@topos/experts', dir: 'topos-experts' }),
-  Object.freeze({ name: '@topos/skills', dir: 'topos-skills' }),
-  Object.freeze({ name: '@topos/plugin-app-theme', dir: 'topos-plugin-app-theme' }),
-  Object.freeze({ name: '@topos/plugin-artifact', dir: 'topos-plugin-artifact' }),
-  Object.freeze({ name: '@topos/plugin-automation', dir: 'topos-plugin-automation' }),
-  Object.freeze({ name: '@topos/plugin-context', dir: 'topos-plugin-context' }),
-  Object.freeze({ name: '@topos/plugin-mcp', dir: 'topos-plugin-mcp' }),
-  Object.freeze({ name: '@topos/plugin-memory', dir: 'topos-plugin-memory' }),
-  Object.freeze({ name: '@topos/plugin-skill', dir: 'topos-plugin-skill' }),
-  Object.freeze({ name: '@topos/plugin-subagent', dir: 'topos-plugin-subagent' }),
-  Object.freeze({ name: '@topos/plugin-team', dir: 'topos-plugin-team' }),
-  Object.freeze({
-    name: '@topos/plugin-image-understanding',
-    dir: 'topos-plugin-image-understanding',
-  }),
-  Object.freeze({ name: '@topos/plugin-image-generation', dir: 'topos-plugin-image-generation' }),
-  Object.freeze({ name: '@topos/plugin-wiki', dir: 'topos-plugin-wiki' }),
-  Object.freeze({ name: '@topos/plugin-work', dir: 'topos-plugin-work' }),
-  Object.freeze({ name: '@topos/plugin-workflow', dir: 'topos-plugin-workflow' }),
-]);
+
+/** 发布包集合来自宿主实际运行依赖，不按提供方名称维护第二份白名单。 */
+export const SIDECAR_PACKAGES = runtimeWorkspacePackages();
+function runtimeWorkspacePackages() {
+  const packagesRoot = path.join(repoRoot, 'packages');
+  const packages = new Map();
+  for (const entry of readdirSync(packagesRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+    const file = path.join(packagesRoot, entry.name, 'package.json');
+    if (!existsSync(file)) {
+      continue;
+    }
+    const manifest = JSON.parse(readFileSync(file, 'utf8'));
+    packages.set(manifest.name, {
+      name: manifest.name,
+      dir: entry.name,
+      dependencies: nodeRuntimeDependencies(manifest),
+    });
+  }
+  const selected = new Map();
+  const visit = (name) => {
+    if (selected.has(name)) {
+      return;
+    }
+    const pkg = packages.get(name);
+    if (!pkg) {
+      throw new Error(`缺少运行时工作区包：${name}`);
+    }
+    selected.set(name, Object.freeze({ name, dir: pkg.dir }));
+    for (const [dependency, range] of Object.entries(pkg.dependencies)) {
+      if (String(range).startsWith('workspace:')) {
+        visit(dependency);
+      }
+    }
+  };
+  visit('@topos/host');
+  return Object.freeze([...selected.values()]);
+}
 
 /**
  * 一个包要铺哪几样东西。
@@ -468,4 +477,20 @@ if (launched) {
   const triple = process.argv[2] ?? hostTriple();
   const made = await buildSidecar(triple);
   process.stdout.write(`sidecar → ${made.sidecar}\nnode → ${made.binary}\n`);
+}
+
+/** 与外部依赖铺设使用相同声明，防止自动遍历把浏览器专用工作区包带进后台服务。 */
+function nodeRuntimeDependencies(manifest) {
+  const dependencies = manifest.dependencies ?? {};
+  const names = manifest.topos?.runtimeDependencies;
+  if (names === undefined) {
+    return dependencies;
+  }
+  if (
+    !Array.isArray(names) ||
+    names.some((name) => typeof name !== 'string' || !Object.hasOwn(dependencies, name))
+  ) {
+    throw new TypeError(`${manifest.name} 的 topos.runtimeDependencies 必须只包含已声明的依赖。`);
+  }
+  return Object.fromEntries(names.map((name) => [name, dependencies[name]]));
 }

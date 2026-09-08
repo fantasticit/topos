@@ -1,10 +1,3 @@
-import { openLarkClient } from './lark-cli/client.js';
-import { canvaCredentialPath } from './managed-control.js';
-import { openManagedSession, assertManagedGeneration } from './managed-session.js';
-import { BRAND_NAME } from '../brand.js';
-import { verifyFeishuApplication } from './feishu-preflight.js';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import {
   createSdkMcpClient,
@@ -12,131 +5,71 @@ import {
   stableJson,
   type McpClientFactory,
   type McpServerConfig,
-  type McpServerDraft,
-  type SecretPatch,
 } from '@topos/plugin-mcp';
-
-const require = createRequire(import.meta.url);
-const PREFIX = 'topos-managed:';
-const literal = (value: string): SecretPatch => ({
-  operation: 'replace',
-  value: { source: 'literal', value },
-});
-
+import { createMcpConnectorRegistry } from '@topos/plugin-mcp/connectors';
+import { openManagedSession, assertManagedGeneration } from './managed-session.js';
+import { BRAND_NAME } from '../brand.js';
+type Registry = ReturnType<typeof createMcpConnectorRegistry>;
 export function managedConnectorDraft(
+  registry: Registry,
   provider: string,
   fields: Record<string, unknown>,
-): McpServerDraft {
-  if (provider !== 'canva' && provider !== 'feishu') {
-    throw new Error('此外部连接器尚不可用。');
+) {
+  const entry = registry.get(provider);
+  if (!entry?.createDraft) {
+    throw new Error('此外部连接器不支持配置接入。');
   }
-  const base = {
-    id: `managed-${provider}`,
-    name: provider === 'canva' ? 'Canva' : '飞书连接器',
-    toolApproval: 'ask' as const,
-    transport: 'stdio' as const,
-    command: `${PREFIX}${provider}`,
-    connectTimeoutMs: 180_000,
-    callTimeoutMs: 120_000,
-  };
-  if (provider === 'canva') {
-    return base;
-  }
-  const appId = requiredField(fields, 'appId');
-  const appSecret = requiredField(fields, 'appSecret');
-  return {
-    ...base,
-    env: {
-      APP_ID: literal(appId),
-      APP_SECRET: literal(appSecret),
-      LARK_TOKEN_MODE: literal('tenant_access_token'),
-      LARK_DOMAIN: literal('https://open.feishu.cn'),
-    },
-  };
+  return entry.createDraft(fields);
 }
-
-/** 安装目录在运行时解析；移动免安装包不把旧绝对路径带入配置。 */
 export function resolveManagedConnector(
+  registry: Registry,
   server: McpServerConfig,
-  credentialRoot: string,
+  root: string,
 ): McpServerConfig {
-  if (server.transport !== 'stdio' || !server.command.startsWith(PREFIX)) {
+  if (server.transport !== 'stdio' || !server.command.startsWith('topos-managed:')) {
     return server;
   }
-  if (server.command === `${PREFIX}canva`) {
-    const root = dirname(require.resolve('mcp-remote/package.json'));
-    return {
-      ...server,
-      command: process.execPath,
-      args: [
-        join(root, 'dist/proxy.js'),
-        'https://mcp.canva.com/mcp',
-        '--static-oauth-client-metadata',
-        JSON.stringify({ client_name: BRAND_NAME }),
-      ],
-      cwd: credentialRoot,
-      env: {
-        MCP_REMOTE_CONFIG_DIR: {
-          source: 'literal',
-          value: canvaCredentialPath(credentialRoot, server.id),
-        },
-      },
-    };
+  const provider = registry.byCommand(server.command);
+  if (!provider) {
+    throw new Error('连接器未安装或已停用。');
   }
-  if (server.command === `${PREFIX}feishu`) {
-    const root = dirname(require.resolve('@larksuiteoapi/lark-mcp/package.json'));
-    return {
-      ...server,
-      command: process.execPath,
-      args: [join(root, 'dist/cli.js'), 'mcp'],
-      cwd: credentialRoot,
-      env: {
-        ...server.env,
-        LARK_TOKEN_MODE: { source: 'literal', value: 'tenant_access_token' },
-        LARK_DOMAIN: { source: 'literal', value: 'https://open.feishu.cn' },
-      },
-    };
-  }
-  throw new Error('无法识别此受管连接器，请更新应用。');
+  return provider.resolve?.(server, root, BRAND_NAME) ?? server;
 }
-
 export function managedMcpClientFactory(
+  registry: Registry,
   credentialRoot: string,
   docs: Parameters<typeof readMcpConfig>[0],
   allowDisabled = false,
   generation?: number,
 ): McpClientFactory {
   return async (server, options) => {
-    if (server.transport === 'stdio' && server.command.startsWith(PREFIX)) {
-      return openManagedSession(credentialRoot, server, options, async (config, current) => {
-        if (generation !== undefined) {
-          assertManagedGeneration(credentialRoot, config.id, generation);
-        }
-        const saved = (await readMcpConfig(docs)).servers.find((one) => one.id === config.id);
-        if (
-          saved === undefined ||
-          (!allowDisabled && !saved.enabled) ||
-          stableJson({ ...saved, enabled: true }) !== stableJson({ ...config, enabled: true })
-        ) {
-          throw new Error('连接器配置已变化，请重新连接。');
-        }
-        current.signal?.throwIfAborted();
-        await mkdir(credentialRoot, { recursive: true, mode: 0o700 });
-        if (config.transport === 'stdio' && config.command === `${PREFIX}feishu-cli`) {
-          return openLarkClient(credentialRoot, config, current);
-        }
-        await verifyFeishuApplication(config, current);
-        return createSdkMcpClient(resolveManagedConnector(config, credentialRoot), current);
-      });
+    if (server.transport !== 'stdio' || !server.command.startsWith('topos-managed:')) {
+      return createSdkMcpClient(server, options);
     }
-    return createSdkMcpClient(server, options);
+    const provider = registry.byCommand(server.command);
+    if (!provider) {
+      throw new Error('连接器未安装或已停用。');
+    }
+    return openManagedSession(credentialRoot, server, options, async (config, current) => {
+      if (generation !== undefined) {
+        assertManagedGeneration(credentialRoot, config.id, generation);
+      }
+      const saved = (await readMcpConfig(docs)).servers.find((one) => one.id === config.id);
+      if (
+        !saved ||
+        (!allowDisabled && !saved.enabled) ||
+        stableJson({ ...saved, enabled: true }) !== stableJson({ ...config, enabled: true }) ||
+        registry.get(provider.definition.id) !== provider
+      ) {
+        throw new Error('连接器配置或提供方已变化，请重新连接。');
+      }
+      current.signal?.throwIfAborted();
+      await mkdir(credentialRoot, { recursive: true, mode: 0o700 });
+      if (provider.openClient) {
+        return provider.openClient(credentialRoot, config, current);
+      }
+      await provider.preflight?.(config, current);
+      return createSdkMcpClient(resolveManagedConnector(registry, config, credentialRoot), current);
+    });
   };
-}
-
-function requiredField(fields: Record<string, unknown>, key: string): string {
-  const value = fields[key];
-  if (typeof value !== 'string' || !value.trim() || value.length > 8192) {
-    throw new Error('请填写有效的飞书应用凭据。');
-  }
-  return value.trim();
 }

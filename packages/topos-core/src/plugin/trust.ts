@@ -202,6 +202,9 @@ function parseRecord(value: unknown): PluginTrustRecord {
       ui: nameArray(registers.ui, 'registers.ui'),
       commands: nameArray(registers.commands, 'registers.commands'),
       connectors: nameArray(registers.connectors, 'registers.connectors'),
+      ...(registers.mcpConnectors === undefined
+        ? {}
+        : { mcpConnectors: nameArray(registers.mcpConnectors, 'registers.mcpConnectors') }),
       /*
        * 结构化两档回读时也逐档挑，理由同上一段；**但它们不能用 `nameArray`**
        * ——那条判据要的是字符串数组，而这两档每一项是 `{ id, order }`（`prompts`

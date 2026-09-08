@@ -257,6 +257,7 @@ const REGISTER_LABELS: Readonly<Record<keyof KernelPluginRegisters, string>> = {
   prompts: '提示词',
   commands: '命令',
   connectors: '消息连接器',
+  mcpConnectors: '外部工具连接器',
 };
 
 /** 卡片上到底念了哪几档。**对账用例数它**，不去正则那段渲染结果。 */
@@ -307,7 +308,7 @@ function itemLabel(item: KernelPluginRegisterItem): string {
 function registerFacts(
   value: KernelPluginRegisters[keyof KernelPluginRegisters],
 ): readonly string[] {
-  return value.map((one) =>
+  return (value ?? []).map((one) =>
     typeof one === 'string' ? one : `${one.id}${one.order === undefined ? '' : `@${one.order}`}`,
   );
 }
@@ -402,10 +403,10 @@ function RegisterFact(props: {
     <div className={styles.fact}>
       <dt className={styles.factLabel}>{props.label}</dt>
       <dd className={styles.chips}>
-        {props.value.length === 0 ? (
+        {(props.value?.length ?? 0) === 0 ? (
           <span className={styles.none}>无</span>
         ) : (
-          props.value.map((one) => {
+          props.value?.map((one) => {
             const item: KernelPluginRegisterItem = typeof one === 'string' ? { id: one } : one;
             return (
               <span

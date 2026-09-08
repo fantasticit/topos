@@ -42,6 +42,7 @@ export interface KernelPluginRegisters {
   readonly prompts: readonly KernelPluginRegisterItem[];
   readonly commands: readonly string[];
   readonly connectors: readonly string[];
+  readonly mcpConnectors?: readonly string[];
 }
 
 export interface KernelPluginRow {

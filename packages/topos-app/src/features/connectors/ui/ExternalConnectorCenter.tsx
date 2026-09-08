@@ -1,29 +1,33 @@
-import { FeishuConnectorSetup } from './FeishuConnectorSetup.js';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Form, Input, Tag } from 'antd';
-import { ArrowLeft, Settings2 } from 'lucide-react';
-import { FeishuIcon } from '@/shared/ui/FeishuIcon.js';
-import type { McpPort } from '@/features/mcp/model/index.js';
+import { Alert, Button, Tag } from 'antd';
+import { ArrowLeft, Settings2, BookOpen, Video, FileText, Plug } from 'lucide-react';
+import type { McpPort, McpConnectorDefinition } from '@/features/mcp/model/index.js';
 import { McpCenter } from '@/features/mcp/index.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
+import { McpConnectorSetup } from './McpConnectorSetup.js';
 import styles from './connector-center.module.css';
-
+const icons: Record<string, typeof Plug> = {
+  'book-open': BookOpen,
+  video: Video,
+  'file-text': FileText,
+};
 export function ExternalConnectorCenter({ port }: { port: McpPort }) {
+  const [providers, setProviders] = useState<readonly McpConnectorDefinition[]>([]);
   const [configured, setConfigured] = useState<readonly string[]>([]);
-  const [feishuSetup, setFeishuSetup] = useState(false);
-  const [revision, setRevision] = useState(0);
+  const [selected, setSelected] = useState<McpConnectorDefinition>();
   const [managing, setManaging] = useState(false);
-  const [provider, setProvider] = useState<'feishu'>();
+  const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
-  const [form] = Form.useForm();
   useEffect(() => {
     let live = true;
-    void port
-      .load()
-      .then((data) => {
+    void Promise.all([port.load(), port.listConnectors?.() ?? Promise.resolve([])])
+      .then(([data, catalog]) => {
         if (live) {
           setConfigured(data.servers.map((one) => one.id));
+          setProviders(catalog);
+          setLoaded(true);
         }
       })
       .catch((cause: unknown) => {
@@ -35,22 +39,18 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
       live = false;
     };
   }, [port, managing, revision]);
-  const configure = async (): Promise<void> => {
-    if (provider === undefined || port.configureManaged === undefined) {
+  const configure = async () => {
+    if (!selected || !port.configureManaged) {
       return;
     }
     setBusy(true);
     setError('');
     try {
-      const fields = await form.validateFields();
-      await port.configureManaged(provider, fields);
-      if (provider === 'feishu') {
-        form.resetFields();
-      }
-      setProvider(undefined);
+      await port.configureManaged(selected.id, {});
+      setSelected(undefined);
       setManaging(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '配置未保存，请检查后重试。');
+      setError(cause instanceof Error ? cause.message : '配置未保存，请重试。');
     } finally {
       setBusy(false);
     }
@@ -76,60 +76,66 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
           管理连接与自定义接入
         </Button>
       </div>
+      {error && !selected && <Alert type="error" showIcon title={error} />}
+      {loaded && providers.length === 0 && (
+        <p>尚未安装连接器插件。请安装并启用插件，或使用自定义接入。</p>
+      )}
       <div className={styles.grid}>
-        {[
-          {
-            id: 'feishu' as const,
-            name: '飞书连接器',
-            icon: <FeishuIcon size={32} />,
-            description: '调用飞书文档、多维表格及其他已授权业务工具。此接入不会接收机器人消息。',
-            identity: '用户授权',
-          },
-        ].map((item) => (
-          <div className={styles.card} key={item.id}>
-            <div className={styles.cardHeading}>
-              {item.icon}
-              <h3>{item.name}</h3>
-              <Tag>{item.identity}</Tag>
-            </div>
-            <p>{item.description}</p>
-            <Button
-              disabled={port.configureManaged === undefined}
-              onClick={() => {
-                setError('');
-                if (item.id === 'feishu' && port.connectFeishu) {
-                  setFeishuSetup(true);
-                } else if (configured.includes(`managed-${item.id}`)) {
-                  setManaging(true);
-                } else {
-                  setProvider(item.id);
+        {providers.map((provider) => {
+          const Icon = icons[provider.icon ?? ''] ?? Plug;
+          const exists = provider.serverIds.some((id) => configured.includes(id));
+          return (
+            <div className={styles.card} key={provider.id}>
+              <div className={styles.cardHeading}>
+                {provider.icon?.startsWith('data:image/') ? (
+                  <img src={provider.icon} width={32} height={32} alt="" />
+                ) : (
+                  <Icon size={32} aria-hidden />
+                )}
+                <h3>{provider.name}</h3>
+                <Tag>用户授权</Tag>
+              </div>
+              <p>{provider.description}</p>
+              <Button
+                aria-label={`连接 ${provider.name}`}
+                disabled={
+                  provider.setup.kind === 'flow' ? !port.connectConnector : !port.configureManaged
                 }
-              }}
-            >
-              {connectionLabel(item.id, configured)}
-            </Button>
-          </div>
-        ))}
+                onClick={() => {
+                  setError('');
+                  if (exists && provider.setup.kind === 'oauth') {
+                    setManaging(true);
+                  } else {
+                    setSelected(provider);
+                  }
+                }}
+              >
+                {connectionLabel(provider, exists)}
+              </Button>
+            </div>
+          );
+        })}
       </div>
-      {feishuSetup && (
-        <FeishuConnectorSetup
+      {selected?.setup.kind === 'flow' && (
+        <McpConnectorSetup
           port={port}
-          onClose={() => setFeishuSetup(false)}
+          definition={selected}
+          onClose={() => {
+            setSelected(undefined);
+            setRevision((value) => value + 1);
+          }}
           onConnected={() => {
-            setFeishuSetup(false);
+            setSelected(undefined);
             setRevision((value) => value + 1);
           }}
         />
       )}
       <AppModal
-        open={provider !== undefined}
-        title="连接飞书业务工具"
+        open={selected?.setup.kind === 'oauth'}
+        title={`连接 ${selected?.name ?? ''}`}
         onCancel={() => {
           if (!busy) {
-            setProvider(undefined);
-            if (provider === 'feishu') {
-              form.resetFields();
-            }
+            setSelected(undefined);
           }
         }}
         onOk={() => void configure()}
@@ -138,25 +144,15 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
         destroyOnHidden
       >
         {error && <Alert type="error" showIcon title={error} />}
-        <Form form={form} layout="vertical">
-          <p>
-            使用飞书企业自建应用凭据。请发布所需文档、表格等权限，并将目标资料授权给应用。机器人集成在助理设置中单独管理。
-          </p>
-          <Form.Item name="appId" label="App ID" rules={[{ required: true }]}>
-            <Input autoComplete="off" />
-          </Form.Item>
-          <Form.Item name="appSecret" label="App Secret" rules={[{ required: true }]}>
-            <Input.Password autoComplete="new-password" />
-          </Form.Item>
-        </Form>
+        <p>{selected?.setup.introduction}</p>
       </AppModal>
     </section>
   );
 }
 
-function connectionLabel(id: string, configured: readonly string[]): string {
-  if (id === 'feishu') {
-    return configured.includes('managed-feishu-cli') ? '重新授权' : '连接';
+function connectionLabel(provider: McpConnectorDefinition, exists: boolean): string {
+  if (provider.setup.kind === 'flow') {
+    return exists ? '重新连接' : '连接';
   }
-  return configured.includes(`managed-${id}`) ? '管理连接' : '配置连接';
+  return exists ? '管理连接' : '配置连接';
 }

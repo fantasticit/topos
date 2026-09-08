@@ -1,1 +1,5 @@
-export { type McpPort, type FeishuSetupState } from '@/features/mcp/model/mcp-port.js';
+export type {
+  McpPort,
+  McpConnectorDefinition,
+  McpConnectorSetupState,
+} from '@/features/mcp/model/mcp-port.js';
