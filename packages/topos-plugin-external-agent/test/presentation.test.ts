@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest';
 import { createProviderPresentation } from '@/presentation.js';
 
+it.each(['Bash', 'PowerShell'])('命令工具 %s 使用执行类别', (name) => {
+  const mapper = createProviderPresentation('claude', 'turn');
+  expect(
+    mapper.observe({ type: 'tool_use', id: 'command', name, input: { command: 'list' } }).events,
+  ).toEqual([expect.objectContaining({ type: 'tool.started', kind: 'exec', name })]);
+});
+
 it('Codex 命令和文件变更以同一工具标识逐步输出，不显示未知和内部推理事件', () => {
   const mapper = createProviderPresentation('codex', 'turn');
   const started = mapper.observe({

@@ -151,7 +151,7 @@ function claudeKind(name: string): ToolKind {
   if (['Write', 'Edit', 'MultiEdit'].includes(name)) {
     return 'write';
   }
-  if (name === 'Bash') {
+  if (name === 'Bash' || name === 'PowerShell') {
     return 'exec';
   }
   if (name === 'Read') {

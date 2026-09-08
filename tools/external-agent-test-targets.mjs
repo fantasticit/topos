@@ -78,6 +78,14 @@ export function withExternalAgentCoverage(entries) {
   ]);
 }
 export const EXTERNAL_AGENT_TEST_TARGETS = [
+  [
+    'packages/topos-app/src/shared/ui/layout.module.css',
+    [
+      'test/integration/library-preview-overflow.test.ts',
+      'test/integration/library-preview-disclosure.test.tsx',
+      'test/features/external-agent/ui/external-feedback.test.tsx',
+    ],
+  ],
   ...EXTERNAL_UI_FILES.map((file) => [`packages/topos-app/${file}`, EXTERNAL_UI_TESTS]),
   ['tools/external-agent-test-targets.mjs', ['affected-tests.test.ts']],
 ];
