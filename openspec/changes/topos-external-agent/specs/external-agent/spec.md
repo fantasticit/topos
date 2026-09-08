@@ -110,3 +110,12 @@ Esc/返回不执行，确认后按钮进入忙碌态，完成后焦点回到触�
 ![S2 引擎选择 v2](../../assets/s-engine-v2.png)
 
 可编辑源：`assets/ux-draft.html`；v1 源保留在 `assets/ux-draft-v1.html`。此条记录归档时，正式组件尚未开始实现。
+
+## UX v9：消息内的执行信息与完整产物（2026-09-08）
+
+状态：实现前初稿。参考 Clowder 的消息操作、InvocationPromptCaptureInspector、CatTokenUsage；沿用 Topos 原生产物预览。取消底部逐 Agent 的「执行记录与差异」，执行信息入口归属具名回复，侧面查看已记录的完整交付内容、用量与日志；Git 差异作为次级页签。多轮按指令区分，未报告 token 明示未知，缓存读入不重复计入总输入。用户任务和内部容器不重复计数。工具参数完成后显示实际 JSON，流式阶段合并分片，终态等待持久内容完成。
+
+![V9-1 亮色消息与详情](../../assets/conversation-light-v9.png)
+![V9-2 暗色窄窗口](../../assets/conversation-dark-narrow-v9.png)
+
+设计源：[可编辑 HTML](../../assets/ux-conversation-v9.html)。V9-1 对应产物/交付内容/用量/终态，V9-2 对应窄窗与暗色。按钮可 Tab 聚焦与 Enter 打开，详情 Esc 返回原按钮；长路径和 JSON 换行。错误保留内容与重试入口，未知用量不显示零，非 Git 不显示合入入口。此图为设计初稿，不是实现截图。
