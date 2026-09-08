@@ -64,6 +64,32 @@ describe('命令面板', () => {
     expect(openOverlayCount()).toBe(before + 1);
   });
 
+  it('关掉之后焦点回到唤起它的那个元素，不掉回页面顶端', () => {
+    const trigger = document.createElement('button');
+    document.body.append(trigger);
+    trigger.focus();
+
+    const onAction = vi.fn();
+    const onClose = vi.fn();
+    const props = {
+      shortcuts: DEFAULT_APP_SHORTCUTS,
+      workspaceId: 'w-1',
+      sessions: SESSIONS,
+      workspaces: [{ id: 'w-1', name: '绩效中台' }],
+      files: [],
+      busy: false,
+      scheme: 'light' as const,
+      onAction,
+      onClose,
+    };
+    const view = render(<CommandPalette open {...props} />);
+    expect(document.activeElement).toBe(input());
+
+    view.rerender(<CommandPalette open={false} {...props} />);
+    expect(document.activeElement).toBe(trigger);
+    trigger.remove();
+  });
+
   it('输入后列出当前工作区的匹配任务，别的工作区不进来', () => {
     open();
     type('绩效');
@@ -151,6 +177,26 @@ describe('命令面板', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('光标不在末尾时，→ 归输入框自己管——那是文本编辑键', () => {
+    open();
+    type('绩效');
+    input().setSelectionRange(0, 0);
+    fireEvent.keyDown(input(), { key: 'ArrowRight' });
+    expect(document.querySelector('[data-palette-actions]')).toBeNull();
+  });
+
+  it('确认盖着的时候，方向键不再去动下面那张表', () => {
+    open();
+    type('绩效');
+    fireEvent.keyDown(input(), { key: 'ArrowRight' });
+    fireEvent.click(document.querySelector('[data-palette-row="task:s-1/archive"]') as Element);
+    expect(document.querySelector('[data-palette-confirm]')).not.toBeNull();
+
+    fireEvent.keyDown(input(), { key: 'ArrowRight' });
+    expect(document.querySelector('[data-palette-actions]')).toBeNull();
+    expect(document.querySelector('[data-palette-confirm]')).not.toBeNull();
+  });
+
   it('归档要在面板内确认一次，取消后回到刚才那份结果', () => {
     const { onAction } = open();
     type('绩效');
@@ -207,6 +253,28 @@ describe('命令面板', () => {
     expect(rows()).toContain('task:s-9');
   });
 
+  it('取消之后，迟到回来的那次搜索不许把范围悄悄扩大', async () => {
+    let release = () => {};
+    const onExpandScope = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    open({ onExpandScope });
+    type('绩效');
+    fireEvent.click(document.querySelector('[data-palette-row="extra:expand-scope"]') as Element);
+    expect(document.querySelector('[data-palette-pending]')).not.toBeNull();
+
+    // 中途反悔：Esc 先取消这次搜索，面板留着。
+    fireEvent.keyDown(input(), { key: 'Escape' });
+    expect(document.querySelector('[data-palette-pending]')).toBeNull();
+
+    release();
+    await waitFor(() => expect(onExpandScope).toHaveBeenCalledTimes(1));
+    expect(rows()).not.toContain('task:s-9');
+  });
+
   it('扩大范围失败时给出错误与重试，已有结果不被清掉', async () => {
     const onExpandScope = vi.fn(() => Promise.reject(new Error('后台服务未响应')));
     open({ onExpandScope });
@@ -220,6 +288,33 @@ describe('命令面板', () => {
 
     fireEvent.click(document.querySelector('[data-palette-retry]') as Element);
     expect(onExpandScope).toHaveBeenCalledTimes(2);
+  });
+
+  it('失败之后也可以就此收手，只看当前工作区已经拿到的那批', async () => {
+    const onExpandScope = vi.fn(() => Promise.reject(new Error('后台服务未响应')));
+    open({ onExpandScope });
+    type('绩效');
+    fireEvent.click(document.querySelector('[data-palette-row="extra:expand-scope"]') as Element);
+    await waitFor(() =>
+      expect(document.querySelector('[data-palette-notice="error"]')).not.toBeNull(),
+    );
+
+    fireEvent.click(document.querySelector('[data-palette-narrow]') as Element);
+    expect(document.querySelector('[data-palette-notice="error"]')).toBeNull();
+    expect(rows()).toContain('task:s-1');
+  });
+
+  it('换一个查询就把上一次的失败收起来——那块说的是上一次的事', async () => {
+    const onExpandScope = vi.fn(() => Promise.reject(new Error('后台服务未响应')));
+    open({ onExpandScope });
+    type('绩效');
+    fireEvent.click(document.querySelector('[data-palette-row="extra:expand-scope"]') as Element);
+    await waitFor(() =>
+      expect(document.querySelector('[data-palette-notice="error"]')).not.toBeNull(),
+    );
+
+    type('成本');
+    expect(document.querySelector('[data-palette-notice="error"]')).toBeNull();
   });
 
   it('一条都没匹配上时给出空态，第一条出路是以这句话开始新任务', () => {

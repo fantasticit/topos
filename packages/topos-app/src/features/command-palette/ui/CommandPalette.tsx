@@ -28,7 +28,7 @@ const SCOPES: readonly { readonly id: PaletteScope; readonly label: string }[] =
   { id: 'all', label: '全部' },
   { id: 'task', label: '任务' },
   { id: 'command', label: '命令' },
-  { id: 'file', label: '资料库' },
+  { id: 'file', label: '我的文件' },
   { id: 'workspace', label: '工作区' },
 ];
 
@@ -70,7 +70,11 @@ export function CommandPalette(props: CommandPaletteProps) {
   const [wide, setWide] = useState(false);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** 这次慢查询已经等了多久（秒，一位小数）。**要让用户看见时间在走**，否则等同卡死。 */
+  const [elapsed, setElapsed] = useState(0);
   const field = useRef<HTMLInputElement>(null);
+  /** 唤起面板之前焦点在哪儿。**关掉之后要还回去**，否则键盘用户被丢回 `<body>`。 */
+  const opener = useRef<HTMLElement | null>(null);
   /**
    * 这一次选中行的变化**是不是键盘引起的**。
    *
@@ -113,7 +117,7 @@ export function CommandPalette(props: CommandPaletteProps) {
   const fallbackOnly = only.length === 1 && only[0]?.id === 'command:new-task-with';
   const listed = fallbackOnly ? [] : groups;
   const pinned = fallbackOnly ? [...only, ...extras] : extras;
-  const actionRows = actionsFor === undefined ? [] : rowActions(actionsFor);
+  const actionRows = actionsFor === undefined ? [] : rowActions(actionsFor, props.workspaceId);
   const items = actionsFor === undefined ? flattenItems(listed, pinned) : actionRows;
   /*
    * **当前选中行是算出来的，不是存下来的。**
@@ -127,9 +131,24 @@ export function CommandPalette(props: CommandPaletteProps) {
   const current = items.find((item) => item.id === activeId);
 
   useEffect(() => {
+    if (!pending) {
+      return undefined;
+    }
+    const startedAt = Date.now();
+    setElapsed(0);
+    const timer = setInterval(() => setElapsed((Date.now() - startedAt) / 1000), 100);
+    return () => clearInterval(timer);
+  }, [pending]);
+
+  useEffect(() => {
     if (!props.open) {
+      // 关掉了：焦点还给唤起它的那个元素（侧栏那枚放大镜、或用户按快捷键时所在之处）。
+      const back = opener.current;
+      opener.current = null;
+      back?.focus?.();
       return;
     }
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setQuery('');
     setScope('all');
     setPicked(undefined);
@@ -246,6 +265,8 @@ export function CommandPalette(props: CommandPaletteProps) {
   };
 
   const onChange = (value: string) => {
+    // 上一次扩大搜索失败的那块说的是上一次查询的事，换了查询就不再成立。
+    setFailed(false);
     if (value.startsWith('>')) {
       setScope('command');
       setQuery(value.slice(1));
@@ -266,7 +287,7 @@ export function CommandPalette(props: CommandPaletteProps) {
       confirming: confirming !== undefined,
       query,
       scope,
-      hasRowActions: current !== undefined && rowActions(current).length > 0,
+      hasRowActions: current !== undefined && rowActions(current, props.workspaceId).length > 0,
     },
     {
       close,
@@ -347,7 +368,11 @@ export function CommandPalette(props: CommandPaletteProps) {
               data-palette-scope={one.id}
               data-on={String(scope === one.id)}
               aria-pressed={scope === one.id}
-              onClick={() => setScope(one.id)}
+              onClick={() => {
+                setScope(one.id);
+                // 键盘处理挂在输入框上；焦点留在按钮上的话，此后 Esc / 方向键 / 回车全不响应。
+                field.current?.focus();
+              }}
             >
               {one.label}
               {one.id === 'all' || query.trim() === '' ? null : (
@@ -370,7 +395,9 @@ export function CommandPalette(props: CommandPaletteProps) {
           now={now}
           needle={query.trim().toLowerCase()}
           pending={pending}
+          pendingSeconds={elapsed}
           failed={failed}
+          onNarrowBack={() => setFailed(false)}
           emptyTitle={fallbackOnly ? `未找到与「${query.trim()}」匹配的内容` : undefined}
           emptyBody={`当前只在${scopeNote.replace('范围：', '')}内按任务标题、命令名与文件名匹配。可以扩大范围再搜一次，或直接用这句话开始一个新任务。`}
           confirmSubject={confirming === undefined ? undefined : subjectOf(props, confirming)}
@@ -392,6 +419,12 @@ export function CommandPalette(props: CommandPaletteProps) {
             <span className={styles.footerItem}>
               <span className={styles.key}>→</span>更多动作
             </span>
+            {query.trim() === '' ? null : (
+              <span className={styles.footerItem}>
+                <span className={styles.key}>⌘</span>
+                <span className={styles.key}>↵</span>以此内容开始新任务
+              </span>
+            )}
             <span className={`${styles.footerItem} ${styles.footerRight}`}>仅按标题匹配</span>
           </div>
         ) : (

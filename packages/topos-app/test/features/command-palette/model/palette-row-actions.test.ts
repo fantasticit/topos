@@ -12,23 +12,27 @@ const task: PaletteItem = {
 };
 
 describe('行内动作表', () => {
-  it('任务行给出四条动作，主动作在最前、破坏性动作在最后', () => {
-    const actions = rowActions(task);
+  it('别处的任务多一条「切换到它所在的工作区」，破坏性动作永远在最后', () => {
+    const actions = rowActions(task, 'w-current');
     expect(actions.map((one) => one.action.type)).toEqual([
       'open-session',
-      'focus-sidebar-session',
       'select-workspace',
       'archive-session',
     ]);
     expect(actions.at(-1)?.danger).toBe(true);
   });
 
-  it('任务行不知道自己属于哪个工作区时，不给「切换到它所在的工作区」', () => {
-    expect(rowActions({ ...task, workspaceId: undefined }).map((one) => one.action.type)).toEqual([
+  it('就在当前工作区里的任务不给「切换过去」——按下去什么都不变', () => {
+    expect(rowActions(task, 'w-1').map((one) => one.action.type)).toEqual([
       'open-session',
-      'focus-sidebar-session',
       'archive-session',
     ]);
+  });
+
+  it('不知道自己属于哪个工作区时同样不给', () => {
+    expect(
+      rowActions({ ...task, workspaceId: undefined }, 'w-1').map((one) => one.action.type),
+    ).toEqual(['open-session', 'archive-session']);
   });
 
   it('文件行与工作区行各有各的一组', () => {

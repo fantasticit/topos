@@ -19,6 +19,7 @@ export function PaletteBody(props: {
   readonly now: number;
   readonly needle: string;
   readonly pending: boolean;
+  readonly pendingSeconds: number;
   readonly failed: boolean;
   readonly emptyTitle: string | undefined;
   readonly emptyBody: string;
@@ -26,6 +27,8 @@ export function PaletteBody(props: {
   readonly onRun: (item: PaletteItem) => void;
   readonly onHover: (item: PaletteItem) => void;
   readonly onRetry: () => void;
+  /** 放弃这次扩大搜索，回到当前工作区已经拿到的那批结果。 */
+  readonly onNarrowBack: () => void;
 }) {
   const confirming = props.confirmSubject !== undefined;
   return (
@@ -35,7 +38,7 @@ export function PaletteBody(props: {
           <PaletteNotice
             kind="confirm"
             title={`归档任务「${props.confirmSubject ?? ''}」？`}
-            body="归档后它不再出现在任务列表与本面板的结果中，历史记录仍保留在工作区内，可在「工作区」页面重新打开。"
+            body="该任务与它的历史记录将从这个工作区中移除，无法恢复；正在执行的运行会被中断。需要留档请先在「我的文件」中取走它产出的文件。"
           />
         ) : null}
         {props.failed && !confirming ? (
@@ -44,15 +47,26 @@ export function PaletteBody(props: {
             title="全部工作区的搜索未完成"
             body="后台服务没有响应，本次搜索已停止。当前工作区内匹配的结果仍然可用；您可以重试一次，或在「设置 → 诊断」中查看后台服务状态。"
           >
-            <Button
-              type="text"
-              htmlType="button"
-              className={styles.chip ?? ''}
-              data-palette-retry=""
-              onClick={props.onRetry}
-            >
-              重新搜索全部工作区
-            </Button>
+            <span className={styles.noticeActions}>
+              <Button
+                type="text"
+                htmlType="button"
+                className={styles.chip ?? ''}
+                data-palette-retry=""
+                onClick={props.onRetry}
+              >
+                重新搜索全部工作区
+              </Button>
+              <Button
+                type="text"
+                htmlType="button"
+                className={styles.chip ?? ''}
+                data-palette-narrow=""
+                onClick={props.onNarrowBack}
+              >
+                只看当前工作区的结果
+              </Button>
+            </span>
           </PaletteNotice>
         ) : null}
         {props.emptyTitle === undefined || confirming ? null : (
@@ -73,11 +87,14 @@ export function PaletteBody(props: {
             <div className={styles.skeleton} />
             <div className={styles.skeleton} />
             <div className={styles.skeleton} />
+            <p className={styles.pendingNote} role="status" aria-live="polite">
+              正在搜索全部工作区…已用 {props.pendingSeconds.toFixed(1)} 秒，按 Esc 取消
+            </p>
           </div>
         ) : null}
       </div>
 
-      {props.actionsOpen ? (
+      {props.actionsOpen && !confirming ? (
         <div className={styles.actions} data-palette-actions="">
           <PaletteRows
             items={props.actionRows}

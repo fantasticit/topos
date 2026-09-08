@@ -88,25 +88,41 @@ it('侧边栏那枚放大镜就是面板的入口，侧栏里不再单独摆一�
   expect(document.querySelector('[data-palette]')).not.toBeNull();
 });
 
-it('面板打开时应用级快捷键让位，Esc 不会掐掉正在执行的任务', () => {
+/**
+ * **守的是"浮层开着时应用级快捷键让位"**，所以用的必须是一个**带修饰键**的绑定。
+ *
+ * 这条用例第一版用的是 `Escape`：它照样绿，但绿的原因与浮层无关——裸 `Esc` 落在输入
+ * 控件里时被 `yieldsToTextField` 挡住了，把让位那一整段守卫删掉它也不会红（独立评审
+ * 实测）。`⌘B` 没有那层豁免，收起侧边栏又是看得见的。
+ */
+it('面板打开时应用级快捷键让位——⌘B 不会把侧边栏收起来', () => {
   const bridge = fakeBridge();
   render(
-    <App
-      bridge={bridge}
-      initial={{
-        ...initialState(),
-        workspaceId: 'w',
-        currentSessionId: 's1',
-        route: 'transcript',
-        sessions: [{ ...SESSIONS[0]!, phase: 'running' as const }],
-      }}
-    />,
+    <App bridge={bridge} initial={{ ...initialState(), workspaceId: 'w', sessions: SESSIONS }} />,
   );
-  fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
-  const input = document.querySelector('[data-palette-input]') as HTMLInputElement;
-  fireEvent.change(input, { target: { value: '绩效' } });
-  fireEvent.keyDown(input, { key: 'Escape' });
+  const collapsed = () => document.querySelector('[data-sidebar]')?.getAttribute('data-collapsed');
+  const before = collapsed();
 
-  expect(bridge.call).not.toHaveBeenCalledWith('session.interrupt', expect.anything());
+  fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
   expect(document.querySelector('[data-palette]')).not.toBeNull();
+  fireEvent.keyDown(window, { code: 'KeyB', ctrlKey: true });
+
+  expect(collapsed()).toBe(before);
+  expect(document.querySelector('[data-palette]')).not.toBeNull();
+});
+
+it('面板关掉之后，同一个 ⌘B 又管用了', () => {
+  const bridge = fakeBridge();
+  render(
+    <App bridge={bridge} initial={{ ...initialState(), workspaceId: 'w', sessions: SESSIONS }} />,
+  );
+  const collapsed = () => document.querySelector('[data-sidebar]')?.getAttribute('data-collapsed');
+  const before = collapsed();
+
+  fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
+  fireEvent.keyDown(document.querySelector('[data-palette-input]') as Element, { key: 'Escape' });
+  expect(document.querySelector('[data-palette]')).toBeNull();
+
+  fireEvent.keyDown(window, { code: 'KeyB', ctrlKey: true });
+  expect(collapsed()).not.toBe(before);
 });

@@ -3,27 +3,32 @@ import type { PaletteItem } from './palette-types.js';
 /**
  * 一行按下 `→` 之后摊开的那张小表。
  *
- * **回车永远是"打开"**（design.md D3），归档、定位、切换工作区这些不常用又不该误触的
- * 动作收在这里。动作表**按行的类型给**：任务、文件、工作区各有各的一组，同一个键，
- * 不同的表。命令没有第二个动作——回车就是它的全部，摆一张只有一条的表是噪声。
+ * **回车永远是"打开"**（design.md D3），归档、切换工作区这些不常用又不该误触的动作收在
+ * 这里。动作表**按行的类型给**：任务、文件、工作区各有各的一组，同一个键，不同的表。
+ * 命令没有第二个动作——回车就是它的全部，摆一张只有一条的表是噪声。
+ *
+ * **每一条都得真的与"打开"不同。** 这里曾经摆过一条「在侧边栏中定位」，它落到的
+ * dispatch 与「打开任务」逐字相同——两条名字不同、行为一样的动作，用户按哪条都一样，
+ * 而这件事没有任何用例发现得了（那些用例只断言 action 的 `type`）。
  */
-export function rowActions(item: PaletteItem): readonly PaletteItem[] {
+export function rowActions(
+  item: PaletteItem,
+  /** 此刻打开着哪个工作区。**"切换到它所在的工作区"只对别处的任务才成立。** */
+  workspaceId?: string | undefined,
+): readonly PaletteItem[] {
   if (item.kind === 'task') {
     const sessionId = sessionIdOf(item);
+    const elsewhere = item.workspaceId !== undefined && item.workspaceId !== workspaceId;
     return [
       action(item, 'open', '打开任务', item.action),
-      action(item, 'locate', '在侧边栏中定位', {
-        type: 'focus-sidebar-session',
-        sessionId,
-      }),
-      ...(item.workspaceId === undefined
-        ? []
-        : [
+      ...(elsewhere
+        ? [
             action(item, 'workspace', '切换到它所在的工作区', {
               type: 'select-workspace',
-              workspaceId: item.workspaceId,
+              workspaceId: item.workspaceId as string,
             }),
-          ]),
+          ]
+        : []),
       {
         ...action(item, 'archive', '归档任务', { type: 'archive-session', sessionId }),
         danger: true,

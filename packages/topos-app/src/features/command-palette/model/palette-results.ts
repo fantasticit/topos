@@ -4,7 +4,7 @@ import { byRecency } from '@/shared/lib/recency.js';
 
 import type { CommandSection, PaletteGroup, PaletteItem, PaletteScope } from './palette-types.js';
 
-/** 资料库那一档只用得上这三样，不吃整份 `LibraryRow`——面板不需要字节数与摘要。 */
+/** 「我的文件」那一档只用得上这三样，不吃整份 `LibraryRow`——面板不需要字节数与摘要。 */
 export interface PaletteFile {
   readonly id: string;
   readonly name: string;
@@ -37,7 +37,7 @@ const SECTION_TITLES: Readonly<Record<CommandSection, string>> = {
 /**
  * 一次查询的分组结果。
  *
- * **分组顺序写死**（design.md D2）：任务 → 命令 → 资料库 → 工作区。位置稳定比"聪明"
+ * **分组顺序写死**（design.md D2）：任务 → 命令 → 我的文件 → 工作区。位置稳定比"聪明"
  * 值钱——一个每天用十次的入口，用户靠肌肉记忆按方向键，跨组的相关度打分每次都会把
  * 同一条结果挪到不同的位置。任务排在最前，因为它是这个产品里被找得最多的东西。
  *
@@ -74,18 +74,24 @@ export function paletteGroups(input: PaletteInput): readonly PaletteGroup[] {
   const groups: readonly PaletteGroup[] = [
     { id: 'task', title: '任务', hint: '标题匹配 · 按最近活动排序', items: taskItems(input) },
     { id: 'command', title: '命令', items: commandItems(input) },
-    { id: 'file', title: '资料库', items: fileItems(input) },
+    { id: 'file', title: '我的文件', items: fileItems(input) },
     { id: 'workspace', title: '工作区', items: workspaceItems(input) },
   ];
   return nonEmpty(groups.filter((group) => input.scope === 'all' || group.id === input.scope));
 }
 
-/** 芯片上的计数。**不受当前范围影响**：切到「任务」之后仍要看得见别的组有几条。 */
+/**
+ * 芯片上的计数。**不受当前范围影响**：切到「任务」之后仍要看得见别的组有几条。
+ *
+ * **不算「以这句话开始新任务」那一条**：它是没找到时的出路，不是搜索结果。算进去的话，
+ * 一次零命中的查询会在头部播报"1 项结果"，而正文写着"未找到匹配的内容"——读屏用户
+ * 听到的是前者。
+ */
 export function paletteCounts(input: PaletteInput): Readonly<Record<PaletteScope, number>> {
   const wide = { ...input, scope: 'all' as const };
   const counts = {
     task: taskItems(wide).length,
-    command: commandItems(wide).length,
+    command: matchedCommands(wide).length,
     file: fileItems(wide).length,
     workspace: workspaceItems(wide).length,
   };
@@ -154,9 +160,14 @@ function taskItems(input: PaletteInput): readonly PaletteItem[] {
  * 命令那一组。**查询非空时末尾追加一条"以这句话开始新任务"**（design.md D3）：
  * 它把一次没找到的搜索直接变成一次可执行的动作，是这个面板最有价值的兜底路径。
  */
+function matchedCommands(input: PaletteInput): readonly PaletteItem[] {
+  const needle = needleOf(input);
+  return input.commands.filter((item) => matches(item.title, needle));
+}
+
 function commandItems(input: PaletteInput): readonly PaletteItem[] {
   const needle = needleOf(input);
-  const matched = input.commands.filter((item) => matches(item.title, needle));
+  const matched = matchedCommands(input);
   if (needle === '') {
     return matched;
   }

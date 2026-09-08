@@ -35,6 +35,12 @@ export interface PaletteKeyActions {
 
 const SCOPE_ORDER: readonly PaletteScope[] = ['all', 'task', 'command', 'file', 'workspace'];
 
+/** 光标是不是停在输入的末尾（且没有选区）。 */
+function caretAtEnd(event: KeyboardEvent<HTMLInputElement>): boolean {
+  const field = event.currentTarget;
+  return field.selectionStart === field.selectionEnd && field.selectionStart === field.value.length;
+}
+
 /**
  * 面板的键盘层。**从组件里搬出来**，理由是 `complexity` 那道闸——十来个键各有各的分支，
  * 与渲染写在同一个函数里，那个函数就再也读不动了。
@@ -75,12 +81,27 @@ export function paletteKeyHandler(
       );
       return;
     }
-    if (event.key === 'ArrowRight' && state.hasRowActions) {
-      event.preventDefault();
-      actions.openActions();
-      return;
+    /*
+     * **确认那一层盖着的时候，方向键不再去动下面那张表。**
+     *
+     * 不短路的话，眼前是确认、`→` 却把行内动作表摊开，两块同时在；而回车仍然先看
+     * `confirming`——用户看着动作表按回车，执行的是归档。D9 要求"当前处于第几层"
+     * 唯一，这里就是那个唯一。
+     */
+    if (event.key === 'ArrowRight' && state.hasRowActions && !state.confirming) {
+      /*
+       * **光标不在末尾时，`→` 是文本编辑键，不归面板管。**
+       *
+       * 任务组永远排第一（D2），于是"选中行有动作表"几乎恒为真；不看光标就等于
+       * 用户一搜出任务，输入框里再也不能右移一格——打错一个字只能靠鼠标。
+       */
+      if (caretAtEnd(event)) {
+        event.preventDefault();
+        actions.openActions();
+        return;
+      }
     }
-    if (event.key === 'ArrowLeft' && state.actionsOpen) {
+    if (event.key === 'ArrowLeft' && state.actionsOpen && !state.confirming) {
       event.preventDefault();
       actions.closeActions();
       return;

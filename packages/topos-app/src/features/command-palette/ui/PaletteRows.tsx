@@ -75,7 +75,6 @@ const ACTION_ICONS: Partial<Record<PaletteAction['type'], LucideIcon>> = {
   'new-task-with': Plus,
   noop: X,
   'open-session': MessageSquare,
-  'focus-sidebar-session': PanelLeft,
   'select-workspace': Folder,
   'reveal-workspace': Folder,
   'open-file': FileText,

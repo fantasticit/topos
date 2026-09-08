@@ -120,14 +120,18 @@ describe('结果分组', () => {
     expect(groups.find((group) => group.id === 'task')?.items[0]?.subtitle).toBe('供应链');
   });
 
-  it('芯片计数按范围各算各的，与列表条数一致', () => {
+  it('芯片计数按范围各算各的；「以这句话开始新任务」不算一条结果', () => {
     expect(paletteCounts({ ...input, query: '绩效' })).toEqual({
-      all: 5,
+      all: 4,
       task: 2,
-      command: 1,
+      command: 0,
       file: 1,
       workspace: 1,
     });
+  });
+
+  it('一条都没命中时计数是 0——不能一边说「1 项结果」一边说「未找到」', () => {
+    expect(paletteCounts({ ...input, query: '离职交接清单模板' }).all).toBe(0);
   });
 
   it('吸底区在当前工作区档给出扩大范围，扩大之后不再重复给', () => {

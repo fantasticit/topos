@@ -74,7 +74,7 @@ export function WorkspacePalette(props: {
       }
       return;
     }
-    if (action.type === 'open-session' || action.type === 'focus-sidebar-session') {
+    if (action.type === 'open-session') {
       dispatch({ type: 'select-session', sessionId: action.sessionId });
       return;
     }

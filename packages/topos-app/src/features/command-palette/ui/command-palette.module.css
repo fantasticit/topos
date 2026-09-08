@@ -310,6 +310,18 @@
   color: hsl(var(--subtle));
 }
 
+.pendingNote {
+  margin: 10px 16px 2px;
+  font-size: var(--fs-xs);
+  color: hsl(var(--subtle));
+}
+
+.noticeActions {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .skeletons > :nth-child(1) {
   width: 46%;
 }

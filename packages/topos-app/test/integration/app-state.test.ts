@@ -278,3 +278,17 @@ describe('开场白落进输入框', () => {
     expect(next.route).toBe('library');
   });
 });
+
+describe('浮层这一格', () => {
+  it('设置正开着时，关面板那一下不许把设置也一起关掉', () => {
+    // 面板里执行「打开设置」是两条 dispatch 同批：先开设置，再关面板。
+    const withSettings = reduceApp(initialState(), { type: 'open-settings' });
+    expect(reduceApp(withSettings, { type: 'close-palette' }).overlay).toBe('settings');
+  });
+
+  it('面板自己那一层照常关得掉', () => {
+    const open = reduceApp(initialState(), { type: 'open-palette' });
+    expect(open.overlay).toBe('palette');
+    expect(reduceApp(open, { type: 'close-palette' }).overlay).toBe('none');
+  });
+});

@@ -48,8 +48,7 @@ export type PaletteAction =
   | { readonly type: 'archive-session'; readonly sessionId: string }
   | { readonly type: 'expand-scope' }
   | { readonly type: 'set-scope'; readonly scope: PaletteScope }
-  | { readonly type: 'reveal-workspace'; readonly workspaceId: string }
-  | { readonly type: 'focus-sidebar-session'; readonly sessionId: string };
+  | { readonly type: 'reveal-workspace'; readonly workspaceId: string };
 
 export interface PaletteItem {
   readonly id: string;
