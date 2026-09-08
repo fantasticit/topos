@@ -11,6 +11,24 @@ const reports = await mkdtemp(path.join(os.tmpdir(), 'topos-feedback-mutations-'
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const cases = [
   {
+    name: 'atomic-retry',
+    storage: true,
+    package: 'topos-core',
+    file: 'store/local/atomic-write.ts',
+    test: 'test/store/local/atomic-write.test.ts',
+    from: 'await renameWithRetry(temporary, file);',
+    to: 'await rename(temporary, file);',
+  },
+  {
+    name: 'stable-binding',
+    storage: true,
+    package: 'topos-plugin-external-agent',
+    file: 'session-binding.ts',
+    test: 'test/session-binding.test.ts',
+    from: 'if (existing === undefined || existing.taskId !== binding.taskId)',
+    to: 'if (true)',
+  },
+  {
     name: 'unattended-boundary',
     package: 'topos-host',
     file: 'external-conversation-input.ts',
@@ -53,7 +71,8 @@ const cases = [
   },
 ];
 const results = [];
-for (const item of cases) {
+const storageOnly = process.argv.includes('--storage');
+for (const item of cases.filter((entry) => !storageOnly || entry.storage === true)) {
   const file = path.join(root, 'packages', item.package, 'src', item.file);
   const original = await readFile(file);
   const changed = original.toString().replace(item.from, item.to);
@@ -103,6 +122,9 @@ for (const item of cases) {
   }
 }
 await writeFile(
-  path.join(assets, 'mutation-feedback-v5-results.json'),
+  path.join(
+    assets,
+    storageOnly ? 'mutation-feedback-v5-storage-results.json' : 'mutation-feedback-v5-results.json',
+  ),
   JSON.stringify(results, null, 2),
 );

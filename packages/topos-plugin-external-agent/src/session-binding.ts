@@ -60,6 +60,8 @@ export async function bindExternalSession(
     ) {
       throw new Error('会话已经绑定执行引擎和目录，不能替换。');
     }
-    await docs.write(key(binding.sessionId, binding), JSON.stringify(binding));
+    if (existing === undefined || existing.taskId !== binding.taskId) {
+      await docs.write(key(binding.sessionId, binding), JSON.stringify(binding));
+    }
   });
 }

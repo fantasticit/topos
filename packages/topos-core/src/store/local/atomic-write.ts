@@ -14,6 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 /**
  * 私密文件的权限位。
@@ -54,9 +55,25 @@ export async function writeFileAtomic(
     } finally {
       await handle.close();
     }
-    await rename(temporary, file);
+    await renameWithRetry(temporary, file);
   } catch (cause) {
     await unlink(temporary).catch(() => undefined);
     throw cause;
+  }
+}
+
+/** 扫描器或读者可能短暂占用文件；仍只做原子 rename，不退化为覆盖写。 */
+async function renameWithRetry(temporary: string, file: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(temporary, file);
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (attempt >= 4 || (code !== 'EPERM' && code !== 'EBUSY')) {
+        throw error;
+      }
+      await delay(20 * 2 ** attempt);
+    }
   }
 }
