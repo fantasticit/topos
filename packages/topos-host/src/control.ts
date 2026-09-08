@@ -238,6 +238,7 @@ const METHODS: Record<string, MethodHandler> = {
       'library.search-all',
       'library.explain',
       'library.retrieve',
+      'library.attach',
       'library.reveal',
       'library.delete',
     ],

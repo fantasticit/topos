@@ -55,7 +55,7 @@ function reachesAntdSideways(text: string): boolean {
   return (
     /import\s+\*\s+as\s+\w+\s+from\s*['"]antd['"]/.test(text) ||
     /import\s*\(\s*['"]antd['"]\s*\)/.test(text) ||
-    /from\s*['"]antd\//.test(text) ||
+    /from\s*['"]antd\/(?!locale\/)/.test(text) ||
     /require\s*\(\s*['"]antd['"]\s*\)/.test(text)
   );
 }
@@ -81,4 +81,10 @@ it('确认框不走 antd 的 hook 形态', () => {
     .filter((file) => /\b(?:useApp|useModal)\s*\(\s*\)/.test(readFileSync(file, 'utf8')))
     .map((file) => path.relative(srcRoot, file));
   expect(offenders).toEqual([]);
+});
+
+it('允许语言包，但仍拦截浮层的深路径导入', () => {
+  expect(reachesAntdSideways("import zhCN from 'antd/locale/zh_CN'")).toBe(false);
+  expect(reachesAntdSideways("import Modal from 'antd/es/modal'")).toBe(true);
+  expect(reachesAntdSideways("import Drawer from 'antd/lib/drawer'")).toBe(true);
 });

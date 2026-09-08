@@ -1,3 +1,4 @@
+import type { JSONContent } from '@tiptap/core';
 import Placeholder from '@tiptap/extension-placeholder';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -9,7 +10,7 @@ import {
   submitsComposerOnEnter,
   type ComposerSendShortcut,
 } from '@/features/preferences/model/index.js';
-import type { Mention } from '@/shared/lib/mention.js';
+import { segmentsOf, type Mention } from '@/shared/lib/mention.js';
 import { filesFromClipboard, filesFromDrop } from '@/shared/lib/paste-files.js';
 import { createMentionExtension } from '@/shared/ui/mention-extension.js';
 
@@ -37,7 +38,8 @@ export interface ComposerEditorHandle {
    * 引用；这一条插的是用户接着会去改的一句话。把开场白走 mention 那条路的结果是
    * 输入框里出现一枚指向不存在技能的芯片，而没有任何一处会报错。
    */
-  setText(text: string): void;
+  /** references 为 true 时恢复序列化正文里的引用芯片，普通文本调用保持原义。 */
+  setText(text: string, references?: boolean): void;
   serialized(): string;
   clear(): void;
 }
@@ -199,14 +201,25 @@ export function ComposerEditor(props: {
             .deleteRange({ from: at - eaten, to: at })
             .run();
         },
-        setText(text: string) {
+        setText(text: string, references = false) {
           /*
            * **整段换掉，不是追加。** 这一句是新任务的开场白，而那一刻输入框里可能还
            * 留着上一次没发出去的半句——拼在一起的那段话两边都不认识。
            */
           editor.commands.setContent({
             type: 'doc',
-            content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+            content: text.split('\n').map((line) => {
+              let content: JSONContent[] = line === '' ? [] : [{ type: 'text', text: line }];
+              if (references) {
+                content = segmentsOf(line).map((part) => {
+                  if (part.type === 'mention') {
+                    return { type: 'mention', attrs: part.mention };
+                  }
+                  return { type: 'text', text: part.text };
+                });
+              }
+              return { type: 'paragraph', content };
+            }),
           });
           editor.commands.focus('end');
         },

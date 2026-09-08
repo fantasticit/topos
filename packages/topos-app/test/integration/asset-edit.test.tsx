@@ -107,7 +107,11 @@ describe('连接器页上的资产编辑', () => {
     const user = userEvent.setup();
     const read = vi.fn(async () => '# 原正文');
     render(
-      <ConnectorsPane skills={[{ name: 'research' }]} onReadAsset={read} onWriteAsset={vi.fn()} />,
+      <ConnectorsPane
+        skills={[{ name: 'research', origin: 'workspace', removable: true }]}
+        onReadAsset={read}
+        onWriteAsset={vi.fn()}
+      />,
     );
 
     await user.click(screen.getByRole('tab', { name: '技能' }));
@@ -120,7 +124,11 @@ describe('连接器页上的资产编辑', () => {
     const user = userEvent.setup();
     const read = vi.fn(async () => '# 原正文');
     render(
-      <ConnectorsPane skills={[{ name: 'research' }]} onReadAsset={read} onWriteAsset={vi.fn()} />,
+      <ConnectorsPane
+        skills={[{ name: 'research', origin: 'workspace', removable: true }]}
+        onReadAsset={read}
+        onWriteAsset={vi.fn()}
+      />,
     );
 
     const card = document.querySelector('[data-skill-detail="research"]') as HTMLElement;
@@ -136,7 +144,7 @@ describe('连接器页上的资产编辑', () => {
     const user = userEvent.setup();
     render(
       <ConnectorsPane
-        skills={[{ name: 'research' }]}
+        skills={[{ name: 'research', origin: 'workspace', removable: true }]}
         onReadAsset={async () => '### 技能描述\n- bash'}
         onWriteAsset={vi.fn()}
       />,
@@ -168,7 +176,7 @@ describe('连接器页上的资产编辑', () => {
     const user = userEvent.setup();
     render(
       <ConnectorsPane
-        skills={[{ name: 'research' }]}
+        skills={[{ name: 'research', origin: 'workspace', removable: true }]}
         onReadAsset={async () => '# 原正文'}
         onWriteAsset={vi.fn()}
       />,
@@ -189,7 +197,7 @@ describe('连接器页上的资产编辑', () => {
     const write = vi.fn(async () => true);
     render(
       <ConnectorsPane
-        skills={[{ name: 'research' }]}
+        skills={[{ name: 'research', origin: 'workspace', removable: true }]}
         onReadAsset={async () => '原正文'}
         onWriteAsset={write}
       />,
@@ -218,7 +226,7 @@ describe('连接器页上的资产编辑', () => {
     const user = userEvent.setup();
     render(
       <ConnectorsPane
-        skills={[{ name: 'research' }]}
+        skills={[{ name: 'research', origin: 'workspace', removable: true }]}
         onReadAsset={async () => undefined}
         onWriteAsset={vi.fn()}
       />,
@@ -237,3 +245,28 @@ describe('连接器页上的资产编辑', () => {
     expect(read).not.toHaveBeenCalled();
   });
 });
+
+it.each([{}, { origin: 'workspace' as const, removable: true as const, preset: true as const }])(
+  '预制技能及未修改的历史副本只读，不再提供工作区保存入口 %j',
+  async (metadata) => {
+    const user = userEvent.setup();
+    const write = vi.fn();
+    render(
+      <ConnectorsPane
+        skills={[{ name: 'research', ...metadata }]}
+        onReadAsset={async () => '# 原正文'}
+        onWriteAsset={write}
+      />,
+    );
+    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await user.click(document.querySelector('[data-skill-detail="research"]')!);
+    expect(document.querySelector('[data-asset-save]')).toBeNull();
+    await user.click(document.querySelector('[data-asset-mode="source"]')!);
+    await waitFor(() =>
+      expect(document.querySelector('[data-asset-body]')?.getAttribute('contenteditable')).toBe(
+        'false',
+      ),
+    );
+    expect(write).not.toHaveBeenCalled();
+  },
+);

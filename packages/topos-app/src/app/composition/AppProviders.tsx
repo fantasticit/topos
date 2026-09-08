@@ -4,6 +4,7 @@ import { antdTheme } from '@/shared/theme/antd-theme.js';
 import { AgentAvatarProvider } from '@/shared/ui/AgentAvatar.js';
 import { ExternalLinkProvider } from '@/shared/ui/ExternalLinkProvider.js';
 import { ConfigProvider } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
 import { useMemo, type ReactNode } from 'react';
 import { SkillAvatarProvider } from '@/features/skill-catalog/index.js';
 import type { SkillAvatarSource } from '@/features/skill-catalog/model/index.js';
@@ -29,6 +30,7 @@ export function AppProviders(props: {
   return (
     <ExternalLinkProvider open={openLink}>
       <ConfigProvider
+        locale={zhCN}
         theme={antdTheme(props.scheme, props.typeSize, props.wallpaper, props.surface)}
         button={{ autoInsertSpace: false }}
       >

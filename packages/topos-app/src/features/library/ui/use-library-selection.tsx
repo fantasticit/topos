@@ -1,3 +1,4 @@
+import { MessageCirclePlus } from 'lucide-react';
 import { Alert, Button, type TableProps } from 'antd';
 import { useEffect, useRef, useState, type Key } from 'react';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
@@ -8,12 +9,39 @@ import styles from './app-library.module.css';
 export function useLibrarySelection(
   rows: readonly LibraryRow[],
   remove: ((row: LibraryRow) => Promise<void>) | undefined,
+  addToTask: ((rows: readonly LibraryRow[], signal: AbortSignal) => Promise<void>) | undefined,
 ) {
   const [keys, setKeys] = useState<Key[]>([]);
   const [pending, setPending] = useState<readonly LibraryRow[] | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
+  const preparation = useRef<AbortController | null>(null);
+  useEffect(() => () => preparation.current?.abort(), []);
+  const [addError, setAddError] = useState<string | null>(null);
+  const selectable = remove !== undefined || addToTask !== undefined;
+  const add = async () => {
+    if (running.current || addToTask === undefined || selected.length === 0) {
+      return;
+    }
+    const controller = new AbortController();
+    preparation.current = controller;
+    running.current = true;
+    setBusy(true);
+    setAddError(null);
+    try {
+      await addToTask(selected, controller.signal);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setAddError(error instanceof Error ? error.message : '无法添加文件，请重试。');
+      }
+    } finally {
+      running.current = false;
+      if (!controller.signal.aborted) {
+        setBusy(false);
+      }
+    }
+  };
   const eligible = rows.filter((row) => row.workspaceId !== undefined);
   const selected = eligible.filter((row) => keys.includes(row.id));
   useEffect(() => {
@@ -60,26 +88,35 @@ export function useLibrarySelection(
     ),
   };
   return {
-    rowSelection: remove === undefined ? undefined : rowSelection,
-    controls:
-      remove === undefined ? null : (
-        <>
-          <div className={styles.batchActions} data-library-selection-count={selected.length}>
-            <span>已选 {selected.length} 项</span>
+    rowSelection: selectable ? rowSelection : undefined,
+    controls: !selectable ? null : (
+      <>
+        <div className={styles.batchActions} data-library-selection-count={selected.length}>
+          <span>已选 {selected.length} 项</span>
+          {addToTask === undefined ? null : (
             <Button
-              type="text"
-              disabled={busy || eligible.length === 0}
-              onClick={() => setKeys(eligible.map((row) => row.id))}
+              type="primary"
+              icon={<MessageCirclePlus size={16} />}
+              loading={busy && pending === null}
+              disabled={
+                busy || selected.length === 0 || selected.some((row) => row.status === 'cleaned')
+              }
+              onClick={() => void add()}
             >
-              全选筛选结果
+              添加到任务
             </Button>
-            <Button
-              type="text"
-              disabled={busy || selected.length === 0}
-              onClick={() => setKeys([])}
-            >
-              清除选择
-            </Button>
+          )}
+          <Button
+            type="text"
+            disabled={busy || eligible.length === 0}
+            onClick={() => setKeys(eligible.map((row) => row.id))}
+          >
+            全选筛选结果
+          </Button>
+          <Button type="text" disabled={busy || selected.length === 0} onClick={() => setKeys([])}>
+            清除选择
+          </Button>
+          {remove === undefined ? null : (
             <Button
               danger
               disabled={busy || selected.length === 0}
@@ -95,49 +132,53 @@ export function useLibrarySelection(
             >
               删除所选
             </Button>
-          </div>
-          <AppModal
-            open={pending !== null}
-            title="删除所选文件"
-            okText={errors.length === 0 ? '确认删除' : '重试失败项'}
-            cancelText="取消"
-            okButtonProps={{ danger: true }}
-            confirmLoading={busy}
-            closable={!busy}
-            cancelButtonProps={{ disabled: busy }}
-            mask={{ closable: !busy }}
-            keyboard={!busy}
-            onCancel={() => {
-              if (!busy) {
-                setPending(null);
+          )}
+        </div>
+        {addError === null ? null : (
+          <Alert type="error" showIcon title="无法添加到任务" description={addError} />
+        )}
+        <AppModal
+          open={pending !== null}
+          title="删除所选文件"
+          okText={errors.length === 0 ? '确认删除' : '重试失败项'}
+          cancelText="取消"
+          okButtonProps={{ danger: true }}
+          confirmLoading={busy}
+          closable={!busy}
+          cancelButtonProps={{ disabled: busy }}
+          mask={{ closable: !busy }}
+          keyboard={!busy}
+          onCancel={() => {
+            if (!busy) {
+              setPending(null);
+            }
+          }}
+          onOk={() => void confirm()}
+        >
+          <p>确认删除 {pending?.length ?? 0} 个工作区文件？此操作无法撤销，历史快照仍会保留。</p>
+          <ul className={styles.batchFiles}>
+            {pending?.map((row) => (
+              <li key={row.id}>
+                {row.workspaceId} / {row.name}
+              </li>
+            ))}
+          </ul>
+          {errors.length === 0 ? null : (
+            <Alert
+              type="error"
+              showIcon
+              title="部分文件未能删除"
+              description={
+                <ul>
+                  {errors.map((error, index) => (
+                    <li key={index}>{error}</li>
+                  ))}
+                </ul>
               }
-            }}
-            onOk={() => void confirm()}
-          >
-            <p>确认删除 {pending?.length ?? 0} 个工作区文件？此操作无法撤销，历史快照仍会保留。</p>
-            <ul className={styles.batchFiles}>
-              {pending?.map((row) => (
-                <li key={row.id}>
-                  {row.workspaceId} / {row.name}
-                </li>
-              ))}
-            </ul>
-            {errors.length === 0 ? null : (
-              <Alert
-                type="error"
-                showIcon
-                title="部分文件未能删除"
-                description={
-                  <ul>
-                    {errors.map((error, index) => (
-                      <li key={index}>{error}</li>
-                    ))}
-                  </ul>
-                }
-              />
-            )}
-          </AppModal>
-        </>
-      ),
+            />
+          )}
+        </AppModal>
+      </>
+    ),
   };
 }

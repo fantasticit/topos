@@ -34,6 +34,7 @@ import {
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString } from './json-rpc.js';
+import { skillDisplaySource } from './skill-display-source.js';
 import { readSkillAvatar, skillDisplayOf } from './skill-display.js';
 
 /** 在册的方法名。`control.ts` 用它注册，用例用它保证注册表与实现对得上。 */
@@ -80,14 +81,16 @@ export async function handleAsset(
       const source = workspaceSkillSource(workspace);
       return describedList(source, async (name) => {
         const origin = await removableSkillOriginOf(host, workspace, name);
+        const displaySource = await skillDisplaySource(workspace, name);
         const display = await skillDisplayOf(
-          source,
+          displaySource.source,
           name,
           workspace.scope.workspaceId,
           host.process.pathResolver,
         );
         return {
           ...display,
+          ...(displaySource.preset ? { preset: true as const } : {}),
           ...(origin === undefined ? {} : { origin, removable: true as const }),
         };
       });
@@ -117,7 +120,7 @@ export async function handleAsset(
   const name = requiredString(params, 'name');
   if (action === 'avatar' && kind === 'skill') {
     return readSkillAvatar(
-      workspaceSkillSource(workspace),
+      (await skillDisplaySource(workspace, name)).source,
       name,
       requiredString(params, 'path'),
       host.process.pathResolver,

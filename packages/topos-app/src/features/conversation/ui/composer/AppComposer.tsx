@@ -425,7 +425,8 @@ export function AppComposer(props: {
       return;
     }
     queueMicrotask(() => {
-      editorRef.current?.setText(pendingPrompt);
+      // 预填可能携带文件引用；按既有 mention 文法还原为可编辑芯片。
+      editorRef.current?.setText(pendingPrompt, true);
       dispatchRef.current({ type: 'compose-prompt', text: '' });
     });
   }, [pendingPrompt, editorReady]);

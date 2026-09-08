@@ -33,6 +33,7 @@ export function asAssets(value: unknown): ListedAsset[] {
       profession?: unknown;
       origin?: unknown;
       removable?: unknown;
+      preset?: unknown;
       avatar?: unknown;
     };
     if (typeof item.name !== 'string') {
@@ -41,6 +42,7 @@ export function asAssets(value: unknown): ListedAsset[] {
     return [
       {
         name: item.name,
+        ...(item.preset === true ? { preset: true as const } : {}),
         // 抠不出描述不等于不存在：缺了它照常列出这一条，只是少一行字。
         ...(typeof item.description === 'string' && item.description !== ''
           ? { description: item.description }

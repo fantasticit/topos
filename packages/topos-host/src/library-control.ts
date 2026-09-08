@@ -1,3 +1,4 @@
+import { saveUploadFor } from './uploads.js';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
 import { deleteArtifactFile } from './library-rpc.js';
 import { optionalString, requiredString } from './json-rpc.js';
@@ -44,6 +45,22 @@ export async function handleLibrary(
   }
   if (method === 'library.reveal') {
     return revealArtifact(workspace, id);
+  }
+  if (method === 'library.attach') {
+    const library = artifactLibraryFor(workspace);
+    // 附件取原始快照，不能复用可能返回派生预览的展示路径。
+    const payload = await retrieveArtifact(library, id);
+    const lookup = await library.get(id);
+    if (lookup.kind !== 'available') {
+      throw new HostError('LIBRARY_MISSING', '文件已不可用，请刷新文件列表后重试。');
+    }
+    const saved = await saveUploadFor(
+      host,
+      requiredString(params, 'targetWorkspaceId'),
+      lookup.entry.artifact.name,
+      payload.bytes,
+    );
+    return { path: saved.path };
   }
   const payload = await retrieveArtifact(
     artifactLibraryFor(workspace),

@@ -11,20 +11,13 @@ import {
 import styles from '@/shared/ui/panes.module.css';
 import { AssetSourceEditor } from './AssetSourceEditor.js';
 
-/**
- * 一份技能 / 专家的预览与编辑。
- *
- * **必须说清写到哪一层。** 技能与专家是三层叠加的（包自带 → 用户级 `~/.topos/skills`
- * → 工作区级），读到的很可能是内置的那一份，而保存**只写进当前工作区**：那等于在
- * 这个工作区里建一份同名的覆盖它。不说清的话，用户以为自己改的是全局那份，
- * 换个工作区回头发现改动"没了"——而它其实好好地待在另一个工作区里。
- *
- * 打开先给人看渲染过的正文：技能走 markdown，专家走字段。源码 / JSON 是改的时候才切。
- */
+/** 预制技能只读；工作区资产与新建技能可编辑，正文先展示渲染预览。 */
 export function AssetEditor(props: {
   kind: AssetKind;
   name: string;
   body: string;
+  readOnly?: boolean;
+  displayName?: string | undefined;
   onSave: (body: string, name: string) => void;
   onClose: () => void;
 }) {
@@ -40,34 +33,38 @@ export function AssetEditor(props: {
       open
       centered
       width={920}
-      title={creating ? '新技能' : props.name}
+      title={creating ? '新技能' : (props.displayName ?? props.name)}
       onCancel={props.onClose}
       footer={
-        <Button
-          type="primary"
-          data-asset-save={creating ? 'true' : props.name}
-          onClick={() => {
-            const name = draftName.trim();
-            if (name === '') {
-              return;
-            }
-            props.onSave(draft, name);
-          }}
-        >
-          保存到当前工作区
-        </Button>
+        props.readOnly ? null : (
+          <Button
+            type="primary"
+            data-asset-save={creating ? 'true' : props.name}
+            onClick={() => {
+              const name = draftName.trim();
+              if (name === '') {
+                return;
+              }
+              props.onSave(draft, name);
+            }}
+          >
+            {creating ? '创建技能' : '保存修改'}
+          </Button>
+        )
       }
     >
       <div
         data-asset-editor={creating ? 'new' : props.name}
         data-asset-editor-kind={props.kind}
-        data-asset-write-scope="workspace"
+        data-asset-write-scope={props.readOnly ? undefined : 'workspace'}
         {...(creating ? { 'data-asset-create': 'true' } : {})}
       >
-        <p className={styles.hint}>
-          保存仅写入当前工作区。若与内置或用户级的同名资产重名，工作区中的这一份将优先生效，
-          另外两层保持不变。
-        </p>
+        {props.readOnly ? null : (
+          <p className={styles.hint}>
+            保存仅写入当前工作区。若与内置或用户级的同名资产重名，工作区中的这一份将优先生效，
+            另外两层保持不变。
+          </p>
+        )}
         {creating ? (
           <Input
             data-asset-name="true"
@@ -90,7 +87,7 @@ export function AssetEditor(props: {
         {viewing ? (
           <AssetPreviewPane json={json} draft={draft} />
         ) : (
-          <AssetSourceEditor text={draft} onChange={setDraft} />
+          <AssetSourceEditor text={draft} onChange={setDraft} readOnly={props.readOnly} />
         )}
       </div>
     </AppModal>

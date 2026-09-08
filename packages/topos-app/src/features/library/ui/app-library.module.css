@@ -325,3 +325,9 @@
 .previewPane[data-preview-mode='html'] .previewBody {
   overflow: hidden;
 }
+
+/* 文件勾选直接落定，避免勾形缩放越过终点后回弹。 */
+.table :global(.ant-checkbox),
+.table :global(.ant-checkbox::after) {
+  transition: none;
+}

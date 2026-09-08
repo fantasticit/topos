@@ -25,6 +25,8 @@ import type { SummonRef } from '@topos/core/protocol';
 interface WorkspaceRoutesProps {
   bridge?: HostBridge | undefined;
   onCompose: (text: string) => void;
+  onAddFilesToTask?:
+    ((rows: readonly LibraryRow[], signal: AbortSignal) => Promise<void>) | undefined;
   library: readonly LibraryRow[];
   onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
   actions?: HostActions | undefined;
@@ -65,6 +67,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
       {state.route === 'library' ? (
         <LibraryPane
           items={props.library}
+          onAddToTask={props.onAddFilesToTask}
           onRetrieve={props.onRetrieve}
           {...libraryHandlers(props.actions)}
         />
