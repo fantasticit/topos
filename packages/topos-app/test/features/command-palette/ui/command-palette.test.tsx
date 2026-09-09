@@ -177,6 +177,25 @@ describe('命令面板', () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
+  it('选中行的右端写明这一次回车会做什么，且它跟着选中走', () => {
+    open();
+    fireEvent.change(input(), { target: { value: '绩效' } });
+    const hint = () => document.querySelector('[data-palette-enter]');
+    // 第一行是任务；往下走到文件那一行，同一个「打开」指的是另一件事。
+    expect(hint()?.getAttribute('data-palette-enter')).toBe('open-session');
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    expect(hint()?.getAttribute('data-palette-enter')).toBe('open-file');
+    // 只有选中那一行有这句话——每行都写等于没写。
+    expect(document.querySelectorAll('[data-palette-enter]')).toHaveLength(1);
+    /*
+     * **这一格守的是"写了字"，不是"写的是哪几个字"**（文案改了不该红）。少了它，
+     * 把那句话删光只留一个 `↵` 图标，上面几条断言照样全绿——而 spec 与 UX-02 要的
+     * 恰恰是那句话。
+     */
+    expect((hint()?.textContent ?? '').trim()).not.toBe('');
+  });
+
   it('右箭头摊开这一行的动作表，左箭头收起，面板不关', () => {
     const { onClose } = open();
     type('绩效');

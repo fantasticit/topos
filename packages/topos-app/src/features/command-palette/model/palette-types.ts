@@ -33,7 +33,13 @@ export type PaletteAction =
   | { readonly type: 'new-task-with'; readonly text: string }
   | { readonly type: 'open-session'; readonly sessionId: string }
   | { readonly type: 'select-workspace'; readonly workspaceId: string }
-  | { readonly type: 'open-file'; readonly fileId: string; readonly workspaceId?: string }
+  /*
+   * **`open-file` 不带出处是有意的。** 接线层拿 `fileId` 在那份行清单里找回**整行**
+   * （`WorkspacePalette` 的 open-file 分支），出处跟着行走；产物 id 是 `randomUUID`
+   * （`plugin-artifact/library.ts:88`），跨工作区不会撞。再在动作上抄一份，就成了一个
+   * 只有测试在读的字段。定位那一条不同——它只交出 id，出处必须自己带。
+   */
+  | { readonly type: 'open-file'; readonly fileId: string }
   | {
       readonly type: 'reveal-file';
       readonly fileId: string;

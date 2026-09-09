@@ -59,8 +59,13 @@ function fakeBridge(options: { readonly searchFails?: boolean } = {}) {
        * 而这一条异常会被取内容那一路的 `void` 吞掉——面板收起、预览不出现、零报错。
        * 我曾据此判定"预览在这个入口打不开"并撤掉了一整条功能，是独立评审把中文换成
        * 英文、代码一字未动地推翻了那个结论。
+       *
+       * **答 `application/octet-stream` 是有意的**：这条路上 `previewModeOf` 只在
+       * 媒体类型说不出话时才去看文件名（`library-preview.ts:146`）。答 `text/markdown`
+       * 的话不论界面交出的是真行还是一个只有 id 的兜底桩，预览都是 markdown——
+       * 那条断言就没有分水岭了。
        */
-      return { mediaType: 'text/markdown', bytes: btoa('# calibration') };
+      return { mediaType: 'application/octet-stream', bytes: btoa('# calibration') };
     }
     if (method === 'library.search-all') {
       // 跨工作区那一档：宿主**会**写出处，界面要原样用它（别拿当前工作区去查）。
@@ -163,14 +168,74 @@ it('回车一个不属于当前任务的文件，预览拿到的是那一行本�
   fireEvent.click(document.querySelector('[data-palette-row="file:a1"]') as Element);
 
   /*
-   * **`data-preview-mode` 是"拿到整行"与"落到兜底桩"的分水岭**：兜底桩的 mediaType 是
-   * `application/octet-stream`、名字是裸 id，预览会退化；拿到真行才认得出 markdown。
-   * 这一格同时守住了路由那一门——不切到转录，预览整个不渲染。
+   * **`data-preview-mode` 是"拿到整行"与"落到兜底桩"的分水岭**——但分水岭在**名字**上，
+   * 不在媒体类型上：预览层的 `mediaType` 取自取回的 payload（`AppLibrary.tsx:493`），
+   * 行上那一格根本到不了这里。夹具答的是 `application/octet-stream`，于是模式由文件名
+   * 决定：拿到真行（`…说明.md`）出 markdown，落到只有 id 的兜底桩（`a1`，没有扩展名）
+   * 出 degraded。这一格同时守住了路由那一门——不切到转录，预览整个不渲染。
    */
   await waitFor(() =>
     expect(
       document.querySelector('[data-preview-overlay][data-preview-mode="markdown"]'),
     ).not.toBeNull(),
+  );
+});
+
+it('动作表里那条「打开预览」按下去出的是预览，不是在文件管理器里定位', async () => {
+  const bridge = fakeBridge();
+  render(
+    <App bridge={bridge} initial={{ ...initialState(), workspaceId: 'w', sessions: SESSIONS }} />,
+  );
+  fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
+  const input = document.querySelector('[data-palette-input]') as HTMLInputElement;
+  fireEvent.change(input, { target: { value: '校准' } });
+  await waitFor(() =>
+    expect(document.querySelector('[data-palette-row="file:a1"]')).not.toBeNull(),
+  );
+
+  // 先把选中挪到那一行：`→` 摊开的是**选中行**的动作表，缺省选中的是第一条结果。
+  fireEvent.mouseMove(document.querySelector('[data-palette-row="file:a1"]') as Element);
+  fireEvent.keyDown(input, { key: 'ArrowRight' });
+  fireEvent.click(document.querySelector('[data-palette-row="file:a1/open"]') as Element);
+
+  /*
+   * **动作表那两条落到的地方必须真的不同。** 它们同在一张表上、名字不同，而"按下去
+   * 发生了什么"此前只由断言 `action.type` 的纯函数用例守着——把「打开预览」偷偷改成
+   * 派发 `reveal-file`，全仓一条都不红。`rowActions` 的文档注释记着同一个坑在任务那一档
+   * 出过一次；这一格守的是文件那一档别再出第二次。
+   */
+  await waitFor(() => expect(document.querySelector('[data-preview-overlay]')).not.toBeNull());
+  expect(bridge.call).not.toHaveBeenCalledWith('library.reveal', expect.anything());
+});
+
+it('别处工作区的文件，取内容时也把出处一起交出去', async () => {
+  const bridge = fakeBridge();
+  render(
+    <App bridge={bridge} initial={{ ...initialState(), workspaceId: 'w', sessions: SESSIONS }} />,
+  );
+  fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
+  const input = document.querySelector('[data-palette-input]') as HTMLInputElement;
+  fireEvent.change(input, { target: { value: '校准' } });
+  await waitFor(() =>
+    expect(document.querySelector('[data-palette-row="file:a1"]')).not.toBeNull(),
+  );
+
+  fireEvent.click(document.querySelector('[data-palette-row="extra:expand-scope"]') as Element);
+  await waitFor(() =>
+    expect(document.querySelector('[data-palette-row="file:a9"]')).not.toBeNull(),
+  );
+  fireEvent.click(document.querySelector('[data-palette-row="file:a9"]') as Element);
+
+  /*
+   * **定位与取内容是两条各自独立的问路**，`library.reveal` 那一格守不到这一格：出处在
+   * `retrieveArtifact` → `handleRetrieve` → `openArtifactRow` 三跳里任意一跳掉了，这里
+   * 就收不到 `w-2`。夹具里那件文件在别处、当前工作区是 `w`——两个不同，才有区分力。
+   */
+  await waitFor(() =>
+    expect(bridge.call).toHaveBeenCalledWith('library.retrieve', {
+      id: 'a9',
+      workspaceId: 'w-2',
+    }),
   );
 });
 

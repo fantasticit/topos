@@ -133,18 +133,17 @@ describe('结果分组', () => {
     ).toEqual(['file:f-x']);
   });
 
-  it('文件行的动作带上出处——别处的文件靠它才定位得到', () => {
+  it('文件行记得自己来自哪个工作区——别处的文件靠它才定位得到', () => {
     const groups = paletteGroups({
       ...input,
       query: '绩效',
       allWorkspaces: true,
       files: [{ id: 'f-9', name: '别处的绩效台账.md', workspaceId: 'w-2' }],
     });
-    expect(groups.find((group) => group.id === 'file')?.items[0]?.action).toEqual({
-      type: 'open-file',
-      fileId: 'f-9',
-      workspaceId: 'w-2',
-    });
+    const item = groups.find((group) => group.id === 'file')?.items[0];
+    // 出处记在**行**上：预览按整行走，定位那一条由 `rowActions` 从行上取。
+    expect(item?.workspaceId).toBe('w-2');
+    expect(item?.action).toEqual({ type: 'open-file', fileId: 'f-9' });
   });
 
   it('每一组都有上限，计数仍报真实命中数——列表画不下不等于只有这么多', () => {

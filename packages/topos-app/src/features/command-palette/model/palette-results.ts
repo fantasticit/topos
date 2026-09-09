@@ -225,11 +225,7 @@ function fileItems(input: PaletteInput): readonly PaletteItem[] {
       /**
        * 主动作是打开预览；出处跟着行走，别处的文件靠它才取得到内容。
        */
-      action: {
-        type: 'open-file' as const,
-        fileId: file.id,
-        ...(file.workspaceId === undefined ? {} : { workspaceId: file.workspaceId }),
-      },
+      action: { type: 'open-file' as const, fileId: file.id },
       ...(file.at === undefined ? {} : { at: file.at }),
       ...(file.workspaceId === undefined ? {} : { workspaceId: file.workspaceId }),
       ...(input.allWorkspaces ? { subtitle: workspaceName(input, file.workspaceId) } : {}),

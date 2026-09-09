@@ -118,6 +118,26 @@ function iconOf(item: PaletteItem): LucideIcon {
   return ACTION_ICONS[item.action.type] ?? KIND_ICONS[item.kind];
 }
 
+/**
+ * 选中行右端那句话——**回车按下去会发生什么**（design.md D3、UX-02）。
+ *
+ * 一个「打开」在这里指四件不同的事：任务行是换掉当前任务、文件行是把人带到转录屏并
+ * 摊开预览、工作区行是整片切过去。只画一个 `↵` 图标等于让用户自己猜。
+ *
+ * 表里没有的动作不写字（只留图标）：命令行的标题本身就是那句话，再抄一遍是噪声。
+ */
+const ENTER_LABELS: Partial<Record<PaletteAction['type'], string>> = {
+  'open-session': '打开任务',
+  'open-file': '打开预览',
+  'select-workspace': '切换到这个工作区',
+  'reveal-file': '在文件管理器中显示',
+  'reveal-workspace': '在文件管理器中打开',
+  'archive-session': '归档任务',
+  'new-task': '开始新任务',
+  'new-task-with': '以此内容开始新任务',
+  'expand-scope': '在全部工作区里搜',
+};
+
 function toneOf(item: PaletteItem): string {
   if (item.danger === true) {
     return 'danger';
@@ -160,6 +180,8 @@ export function PaletteRow(props: {
   readonly needle?: string | undefined;
   readonly onRun: (item: PaletteItem) => void;
   readonly onHover?: ((item: PaletteItem) => void) | undefined;
+  /** 结果列表里写出主动作那句话；动作表与吸底区不写——那儿的标题本身就是动作。 */
+  readonly hint?: boolean | undefined;
 }) {
   const { item } = props;
   const Icon = iconOf(item);
@@ -208,8 +230,15 @@ export function PaletteRow(props: {
         <span className={styles.key}>{shortcutLabel(item.binding)}</span>
       )}
       {props.active && !disabled ? (
-        <span className={styles.enter}>
+        /*
+         * `data-palette-enter` 放的是**动作类型**而不是那句话：用例要守的是"这句提示
+         * 由这一行的动作决定"，不是"这几个字长这样"（`topos/no-presentation-assertion`）。
+         */
+        <span className={styles.enter} data-palette-enter={item.action.type}>
           <CornerDownLeft size={12} />
+          {props.hint === true && ENTER_LABELS[item.action.type] !== undefined
+            ? ENTER_LABELS[item.action.type]
+            : null}
         </span>
       ) : null}
     </Button>
@@ -243,6 +272,7 @@ export function PaletteGroups(props: {
               needle={props.needle}
               onRun={props.onRun}
               onHover={props.onHover}
+              hint
             />
           ))}
         </div>
