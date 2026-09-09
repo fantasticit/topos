@@ -247,3 +247,10 @@ Windows 先把监督进程加入带 `KILL_ON_JOB_CLOSE` 的 Job Object，再允�
 ## v16 · 恢复与退出检视修正（2026-09-09）
 
 本轮处理10条检视意见并同步main冲突，不新增界面。孤立或无效绑定不应毒化整份任务列表；真实存储故障仍明确失败，下一次访问可重试恢复。恢复失败不能跳过进程监督器、会话与工作区清理；所有后台Promise须有拒绝处理，显式关闭失败保留错误而不跳过父作用域释放。取消路径使用持久settlements记录撤下的指令，Provider主动取消同样清空和结算队列。编辑锁只由同一条目的操作释放，保存失败不能先放行旧文本。结果镜像使用原始结果文本Blob而非整事件包装Blob。CLI的工作事件订阅和临时WorkStore绑定随运行退出释放，外部任务本身仍归会话所有。
+
+## v17 · 外部 Agent 品牌标识（2026-09-09，设计初稿）
+
+![S17 亮色初稿](assets/provider-logos-light-v17.png)
+![S17 暗色窄窗初稿](assets/provider-logos-dark-v17.png)
+
+[可编辑源](assets/ux-provider-logos-v17.html)。配置卡片复用连接器页的 ProviderIcon：名称左侧40px品牌图标，与名称和状态组成一个横向组，右侧启用开关位置沿用S13。Codex使用OpenAI标识，Claude Code使用Claude标识，Gemini CLI使用Gemini标识，内嵌SVG来自cc-switch/Lobe Icons，随代码注明来源与MIT许可。单色标识随亮暗主题调整，彩色品牌保留原色。窄窗不挤压标题或状态；图标为相邻名称的装饰，无新增焦点、网络请求、按钮或权限变化。验收检查三枚图标加载、亮暗对比、430px单列、既有配置操作。

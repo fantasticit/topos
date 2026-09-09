@@ -166,3 +166,10 @@ Esc/返回不执行，确认后按钮进入忙碌态，完成后焦点回到触�
 ## v15 运行反馈与预览
 
 沿用 [S15 事前设计](../../assets/ux-runtime-feedback-v15.html) 及亮暗图片：用量显示 `↑ 输入`、`↓ 输出`；工具错误不冒充 Provider 终态；HTML 预览保留媒体/画布固有尺寸并在窄窗内滚动。实现验收需覆盖执行中、未报告、命令失败后继续、整轮失败与 canvas 预览。
+
+## v17 配置品牌标识
+
+![S17 亮色](../../assets/provider-logos-light-v17.png)
+![S17 暗色窄窗](../../assets/provider-logos-dark-v17.png)
+
+2026-09-09设计初稿，[可编辑源](../../assets/ux-provider-logos-v17.html)。三家执行者配置卡显示相应本地内嵌品牌图标，40px并与名称、状态对齐；Codex单色标识兼容暗色，图标不额外占据键盘焦点。操作和错误状态沿用S13。
