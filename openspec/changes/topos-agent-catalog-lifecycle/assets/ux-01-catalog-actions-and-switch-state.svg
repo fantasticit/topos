@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+  <rect width="1440" height="900" fill="#0b0b0d"/>
+  <rect x="48" y="42" width="1344" height="816" rx="30" fill="#151517" stroke="#2e2e32"/>
+  <text x="92" y="102" fill="#f2f2f3" font-family="Arial, sans-serif" font-size="28" font-weight="700">协作中心 · 生命周期操作</text>
+  <text x="92" y="136" fill="#929297" font-family="Arial, sans-serif" font-size="16">状态不只依赖颜色；编辑与删除从目录就能到达</text>
+
+  <rect x="92" y="182" width="382" height="610" rx="20" fill="#1c1c1f" stroke="#35353a"/>
+  <text x="124" y="228" fill="#f2f2f3" font-family="Arial, sans-serif" font-size="20" font-weight="700">工具与权限</text>
+  <text x="124" y="257" fill="#929297" font-family="Arial, sans-serif" font-size="14">始终展示状态文字与状态图形</text>
+  <line x1="124" y1="288" x2="442" y2="288" stroke="#35353a"/>
+  <text x="124" y="330" fill="#ededee" font-family="Arial, sans-serif" font-size="16" font-weight="700">读取工作区文件</text>
+  <text x="124" y="356" fill="#929297" font-family="Arial, sans-serif" font-size="13">查看源代码与项目文档</text>
+  <rect x="306" y="318" width="62" height="32" rx="16" fill="#397a64"/>
+  <circle cx="352" cy="334" r="13" fill="#fff"/>
+  <path d="M347 334l3 3 7-8" fill="none" stroke="#397a64" stroke-width="2.4" stroke-linecap="round"/>
+  <text x="378" y="340" fill="#7bd8b6" font-family="Arial, sans-serif" font-size="14" font-weight="700">已开启</text>
+  <line x1="124" y1="392" x2="442" y2="392" stroke="#35353a"/>
+  <text x="124" y="434" fill="#ededee" font-family="Arial, sans-serif" font-size="16" font-weight="700">修改工作区文件</text>
+  <text x="124" y="460" fill="#929297" font-family="Arial, sans-serif" font-size="13">创建、编辑和删除文件</text>
+  <rect x="306" y="422" width="62" height="32" rx="16" fill="#56565c"/>
+  <circle cx="322" cy="438" r="13" fill="#fff"/>
+  <path d="M318 434l8 8m0-8l-8 8" fill="none" stroke="#66666c" stroke-width="2" stroke-linecap="round"/>
+  <text x="378" y="444" fill="#b0b0b5" font-family="Arial, sans-serif" font-size="14" font-weight="700">已关闭</text>
+  <rect x="124" y="516" width="318" height="92" rx="14" fill="#25252a"/>
+  <text x="146" y="550" fill="#d8d8da" font-family="Arial, sans-serif" font-size="14" font-weight="700">三个并行信号</text>
+  <text x="146" y="578" fill="#9e9ea4" font-family="Arial, sans-serif" font-size="13">位置 + 图形 + 文字，亮暗主题都可辨认</text>
+
+  <rect x="506" y="182" width="400" height="610" rx="20" fill="#1c1c1f" stroke="#35353a"/>
+  <text x="538" y="228" fill="#f2f2f3" font-family="Arial, sans-serif" font-size="20" font-weight="700">Agent 目录</text>
+  <rect x="538" y="280" width="336" height="92" rx="14" fill="#25252a"/>
+  <rect x="558" y="300" width="52" height="52" rx="13" fill="#71542c"/>
+  <text x="575" y="333" fill="#fff" font-family="Arial, sans-serif" font-size="19" font-weight="700">CC</text>
+  <text x="626" y="320" fill="#f0f0f1" font-family="Arial, sans-serif" font-size="16" font-weight="700">Claude Code</text>
+  <text x="626" y="346" fill="#929297" font-family="Arial, sans-serif" font-size="13">本机 · 可写</text>
+  <circle cx="846" cy="326" r="20" fill="#38383d"/>
+  <text x="837" y="331" fill="#ddd" font-family="Arial, sans-serif" font-size="18">•••</text>
+  <rect x="650" y="384" width="224" height="126" rx="13" fill="#2b2b30" stroke="#44444a"/>
+  <text x="678" y="423" fill="#f2f2f3" font-family="Arial, sans-serif" font-size="15">✎  编辑 Agent</text>
+  <line x1="666" y1="444" x2="858" y2="444" stroke="#44444a"/>
+  <text x="678" y="479" fill="#ff8585" font-family="Arial, sans-serif" font-size="15">⌫  删除 Agent</text>
+  <rect x="538" y="552" width="336" height="140" rx="14" fill="#202024" stroke="#55555c"/>
+  <text x="562" y="586" fill="#f2f2f3" font-family="Arial, sans-serif" font-size="16" font-weight="700">删除 Claude Code？</text>
+  <text x="562" y="616" fill="#a0a0a6" font-family="Arial, sans-serif" font-size="13">移除工作区配置；任务与会话记录保留。</text>
+  <rect x="690" y="646" width="72" height="30" rx="8" fill="#333338"/>
+  <text x="711" y="666" fill="#ddd" font-family="Arial, sans-serif" font-size="13">取消</text>
+  <rect x="770" y="646" width="82" height="30" rx="8" fill="#a43b3b"/>
+  <text x="787" y="666" fill="#fff" font-family="Arial, sans-serif" font-size="13">确认删除</text>
+
+  <rect x="938" y="182" width="410" height="610" rx="20" fill="#1c1c1f" stroke="#35353a"/>
+  <text x="970" y="228" fill="#f2f2f3" font-family="Arial, sans-serif" font-size="20" font-weight="700">Agent 小队</text>
+  <rect x="970" y="280" width="346" height="108" rx="14" fill="#25252a"/>
+  <rect x="990" y="302" width="54" height="54" rx="14" fill="#315f61"/>
+  <text x="1007" y="336" fill="#fff" font-family="Arial, sans-serif" font-size="19">♙</text>
+  <text x="1060" y="320" fill="#f0f0f1" font-family="Arial, sans-serif" font-size="16" font-weight="700">软件开发小队</text>
+  <text x="1060" y="347" fill="#929297" font-family="Arial, sans-serif" font-size="13">4 名成员 · 工作区创建</text>
+  <circle cx="1288" cy="334" r="20" fill="#38383d"/>
+  <text x="1279" y="339" fill="#ddd" font-family="Arial, sans-serif" font-size="18">•••</text>
+  <rect x="1092" y="400" width="224" height="126" rx="13" fill="#2b2b30" stroke="#44444a"/>
+  <text x="1120" y="439" fill="#f2f2f3" font-family="Arial, sans-serif" font-size="15">✎  编辑小队</text>
+  <line x1="1108" y1="460" x2="1300" y2="460" stroke="#44444a"/>
+  <text x="1120" y="495" fill="#ff8585" font-family="Arial, sans-serif" font-size="15">⌫  删除小队</text>
+  <rect x="970" y="566" width="346" height="112" rx="14" fill="#25252a"/>
+  <text x="994" y="601" fill="#f0f0f1" font-family="Arial, sans-serif" font-size="15" font-weight="700">编辑时保持稳定标识</text>
+  <text x="994" y="630" fill="#929297" font-family="Arial, sans-serif" font-size="13">回填成员、协调者与权限；历史不被改写</text>
+  <path d="M994 650h116" stroke="#6ec5a6" stroke-width="3" stroke-linecap="round"/>
+</svg>
