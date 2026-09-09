@@ -235,12 +235,13 @@
 }
 
 .name {
-  display: flex;
-  width: 100%;
+  display: inline-flex;
+  max-width: 100%;
   align-items: baseline;
   gap: 8px;
   min-width: 0;
   overflow: hidden;
+  vertical-align: middle;
   white-space: nowrap;
 }
 
