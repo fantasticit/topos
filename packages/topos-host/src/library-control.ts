@@ -50,6 +50,17 @@ export async function handleLibrary(
     const library = artifactLibraryFor(workspace);
     // 附件取原始快照，不能复用可能返回派生预览的展示路径。
     const payload = await retrieveArtifact(library, id);
+    /*
+     * **这一次再查是为了拿名字，顺带守一个窄窗口——次序不能倒过来。**
+     *
+     * `retrieveArtifact` 自己按「从未生成／已删除」与「内容已被清理」分两句话报错
+     * （`library-rpc.ts`），两句都比下面这一句具体：后者只说"不可用"，前者还说得出
+     * "请重新生成一次"。把这道判定挪到它前面，常见路径上的用户就从那两句退回这一句。
+     *
+     * 那它还留着做什么：`payload` 不带名字（只有 `bytes` 与 `mediaType`），
+     * 而附件要用原名落盘，所以这一次查询本来就省不掉；既然查了，就顺手守住两次查询
+     * **之间**被清理掉的那个窄窗口——这一支只在那时候走得到。
+     */
     const lookup = await library.get(id);
     if (lookup.kind !== 'available') {
       throw new HostError('LIBRARY_MISSING', '文件已不可用，请刷新文件列表后重试。');
