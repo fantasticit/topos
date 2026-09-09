@@ -819,11 +819,16 @@ export async function runWiringOf(
         if (store === undefined) {
           throw new Error('外部 Agent 执行器需要工作项存储。');
         }
-        externalRuntimeFor(input.host).useWorkStore(
+        const release = externalRuntimeFor(input.host).useWorkStore(
           input.workspace.workspaceId,
           input.run.session.sessionId,
           store,
         );
+        if (input.run.signal.aborted) {
+          release();
+        } else {
+          input.run.signal.addEventListener('abort', release, { once: true });
+        }
       }
       return workRuntime.ready(agent, config);
     },

@@ -1,15 +1,22 @@
 import { createHash } from 'node:crypto';
 import { userPrefix, workspacePrefix } from './scope.js';
-import { settleInstruction } from './task-work.js';
+import { settlePending } from './task-lifecycle.js';
 import type {
   ExternalManagerOptions,
   ExternalTask,
   TaskEvent,
   TaskInstruction,
 } from './task-types.js';
+import { record } from './providers/shared.js';
+
+class MissingTaskError extends Error {}
+
+function validTaskId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-zA-Z0-9-]+$/u.test(value);
+}
 
 export function taskKey(id: string, userId: string): string {
-  if (!/^[a-zA-Z0-9-]+$/u.test(id)) {
+  if (!validTaskId(id)) {
     throw new Error('外部任务标识无效。');
   }
   return `${userPrefix(userId)}/tasks/${id}.json`;
@@ -36,7 +43,10 @@ function parsedTask(raw: string | null): ExternalTask | undefined {
     return undefined;
   }
   try {
-    return JSON.parse(raw) as ExternalTask;
+    const value = JSON.parse(raw) as unknown;
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? (value as ExternalTask)
+      : undefined;
   } catch {
     return undefined;
   }
@@ -71,7 +81,7 @@ export class TaskRepository {
         .split('/')
         .at(-1)
         ?.replace(/\.json$/u, '');
-      if (id !== undefined) {
+      if (validTaskId(id)) {
         ids.add(id);
       }
     }
@@ -85,8 +95,13 @@ export class TaskRepository {
         continue;
       }
       const raw = await this.options.docs.read(key);
-      const binding = raw === null ? undefined : (JSON.parse(raw) as { taskId?: string });
-      if (binding?.taskId !== undefined) {
+      let binding: Record<string, unknown>;
+      try {
+        binding = record(raw === null ? undefined : JSON.parse(raw));
+      } catch {
+        continue;
+      }
+      if (validTaskId(binding.taskId)) {
         const indexed = parsedTask(
           await this.options.docs.read(taskKey(binding.taskId, this.options.userId)),
         );
@@ -98,9 +113,16 @@ export class TaskRepository {
     }
     const result: ExternalTask[] = [];
     for (const id of ids) {
-      const task = await this.get(id);
-      if (belongsTo(task, owner, workspaceId)) {
-        result.push(task);
+      try {
+        const task = await this.get(id);
+        if (belongsTo(task, owner, workspaceId)) {
+          result.push(task);
+        }
+      } catch (error) {
+        // 绑定可能比任务留存更久；真实存储故障仍交给调用方处理和重试。
+        if (!(error instanceof MissingTaskError)) {
+          throw error;
+        }
       }
     }
     return result.sort((a, b) => b.createdAt - a.createdAt);
@@ -141,7 +163,7 @@ export class TaskRepository {
     const snapshot = await this.options.journal.snapshot(id);
     const task = snapshot ?? indexed;
     if (task === undefined || task.id !== id) {
-      throw new Error('找不到指定的外部任务。');
+      throw new MissingTaskError('找不到指定的外部任务。');
     }
     this.assertScope(task);
     return {
@@ -182,6 +204,10 @@ export class TaskRepository {
             ...next,
             status: 'interrupted',
             queue: [],
+            settlements: [
+              ...(task.settlements ?? []),
+              ...removed.map((instruction) => ({ instruction, status: 'cancelled' as const })),
+            ],
             error: '任务索引已恢复，上次提交状态无法确认。请重新授权并提交后续指令。',
             revision: task.revision + 1,
             updatedAt: Date.now(),
@@ -195,12 +221,10 @@ export class TaskRepository {
     });
     if (removed.length > 0) {
       const work = await (this.options.repairWork ?? this.options.work)(restored);
-      for (const instruction of removed) {
-        await settleInstruction(work, instruction, 'cancelled');
-      }
+      await settlePending(this, restored, work);
       await this.options.audit(restored, 'external-agent.index.recovered', 'failed');
     }
-    return restored;
+    return removed.length > 0 ? this.get(id, owner, workspaceId) : restored;
   }
   private exclusive<T>(id: string, action: () => Promise<T>): Promise<T> {
     const exclusive = this.options.docs.runExclusive;

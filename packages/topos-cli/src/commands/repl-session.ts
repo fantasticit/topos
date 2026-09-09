@@ -392,7 +392,11 @@ export async function openReplSession(
     dispose(): void {
       session.dispose();
       workspace.dispose();
-      void closeCliExternalRuntime(runtime).finally(() => runtime.dispose());
+      void closeCliExternalRuntime(runtime)
+        .finally(() => runtime.dispose())
+        .catch((error) => {
+          process.stderr.write(`外部会话清理失败：${String(error)}\n`);
+        });
     },
   };
 }

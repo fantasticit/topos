@@ -9,6 +9,9 @@ import {
 } from '@topos/core';
 import {
   createExternalService,
+  createExternalRecovery,
+  cleanupExternalResources,
+  disposeExternalPool,
   sessionCacheKey,
   createDirectSubmitter,
   createCodexAdapter,
@@ -70,11 +73,13 @@ export function createCliExternalRuntime(
     audit: auditAppender(audit),
   });
   const profiles = async () => (await readExternalConfig(context.docs)).profiles;
-  const ready = service.manager.recover();
+  const recovery = createExternalRecovery(() => service.manager.recover());
   let closing: Promise<void> | undefined;
   return {
     ...service,
-    ready,
+    get ready() {
+      return recovery.ready;
+    },
     openSession: open,
     profiles,
     submit: createDirectSubmitter(service.manager, profiles),
@@ -83,7 +88,14 @@ export function createCliExternalRuntime(
       return () => listeners.delete(listener);
     },
     emitWork(sessionId: string, workspaceId: string, emit: AgentEventSink) {
-      workListeners.set(sessionCacheKey(workspaceId, sessionId), emit);
+      const key = sessionCacheKey(workspaceId, sessionId);
+      workListeners.set(key, emit);
+      return () => {
+        if (workListeners.get(key) === emit) {
+          workListeners.delete(key);
+          service.releaseWorkStore(workspaceId, sessionId);
+        }
+      };
     },
     async check(id: string) {
       const profile = (await profiles()).find((item) => item.id === id);
@@ -101,20 +113,18 @@ export function createCliExternalRuntime(
       );
     },
     close(): Promise<void> {
-      closing ??= (async () => {
-        await ready;
-        try {
-          await service.manager.dispose();
-        } finally {
-          await supervisor.dispose();
-        }
-        for (const session of sessions.values()) {
-          (await session).dispose();
-        }
-        for (const workspace of workspaces.values()) {
-          (await workspace).dispose();
-        }
-      })();
+      closing ??= cleanupExternalResources([
+        () => recovery.close(),
+        () => service.manager.dispose(),
+        () => supervisor.dispose(),
+        () => disposeExternalPool(sessions),
+        () => disposeExternalPool(workspaces),
+        () => {
+          listeners.clear();
+          workListeners.clear();
+          service.clearCaches();
+        },
+      ]);
       return closing;
     },
   };
@@ -138,7 +148,13 @@ export function cliExternalRuntime(context: ProcessContext, userId: string, env:
   return runtime;
 }
 export async function closeCliExternalRuntime(context: ProcessContext): Promise<void> {
-  await Promise.all([...(runtimes.get(context)?.values() ?? [])].map((runtime) => runtime.close()));
+  try {
+    await cleanupExternalResources(
+      [...(runtimes.get(context)?.values() ?? [])].map((runtime) => () => runtime.close()),
+    );
+  } finally {
+    runtimes.delete(context);
+  }
 }
 
 function sessionPool(context: ProcessContext, userId: string) {
@@ -151,9 +167,22 @@ function sessionPool(context: ProcessContext, userId: string) {
       if (workspace === undefined) {
         workspace = openWorkspace(context, { userId, workspaceId, createIfMissing: true });
         workspaces.set(workspaceId, workspace);
+        const opened = workspace;
+        void opened.catch(() => {
+          if (workspaces.get(workspaceId) === opened) {
+            workspaces.delete(workspaceId);
+          }
+        });
       }
       session = workspace.then((value) => openSession(value, sessionId));
       sessions.set(sessionCacheKey(workspaceId, sessionId), session);
+      const opened = session;
+      void opened.catch(() => {
+        const key = sessionCacheKey(workspaceId, sessionId);
+        if (sessions.get(key) === opened) {
+          sessions.delete(key);
+        }
+      });
     }
     return session;
   };

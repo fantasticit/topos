@@ -37,3 +37,8 @@ export { presentationRunId } from './presentation-frame.js';
 export { restoreTurnSummaries } from './turn-history.js';
 
 export { createGeminiAdapter } from './providers/gemini.js';
+export {
+  createExternalRecovery,
+  cleanupExternalResources,
+  disposeExternalPool,
+} from './runtime-lifecycle.js';

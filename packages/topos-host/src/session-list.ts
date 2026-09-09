@@ -12,8 +12,7 @@ export async function listHostSessions(
   workspaceId?: string,
 ): Promise<readonly HostSession[]> {
   const runtime = externalRuntimeFor(host);
-  await runtime.ready;
-  const tasks = await runtime.manager.repository.list();
+  const tasks = await externalTasksForListing(runtime);
   const externalOwners = new Set(
     tasks
       .filter((task) => task.delivery === 'conversation')
@@ -80,4 +79,14 @@ export async function listHostSessions(
       (session) => withSessionEngine(host, markOwner(session)),
     ),
   );
+}
+
+async function externalTasksForListing(runtime: ReturnType<typeof externalRuntimeFor>) {
+  try {
+    await runtime.ready;
+    return await runtime.manager.repository.list();
+  } catch (error) {
+    process.stderr.write(`外部任务索引暂不可用：${String(error)}\n`);
+    return [];
+  }
 }

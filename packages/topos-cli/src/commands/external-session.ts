@@ -44,26 +44,26 @@ export async function openExternalSession(
     env: options.env,
     homedir: options.homedir,
   });
-  const settings = await resolveSettings(context, options.env);
-  const runtime = createCliExternalRuntime(
-    context,
-    settings.userId,
-    options.env,
-    options.supervisor,
-  );
-  let sessionId = options.sessionId ?? randomUUID();
-  let opened = 0;
-  let released = 0;
-  const active: { channel?: RunChannel } = {};
+  let openedRuntime: ReturnType<typeof createCliExternalRuntime> | undefined;
   try {
+    const settings = await resolveSettings(context, options.env);
+    const runtime = createCliExternalRuntime(
+      context,
+      settings.userId,
+      options.env,
+      options.supervisor,
+    );
+    openedRuntime = runtime;
+    let sessionId = options.sessionId ?? randomUUID();
+    let opened = 0;
+    let released = 0;
+    const active: { channel?: RunChannel } = {};
     await runtime.ready;
     const binding = await resolveBinding(runtime, options, sessionId, settings.workspaceId);
     const workspaceId = binding.workspaceId;
     const selected = binding;
-    const close = async () => {
-      await runtime.close();
-      context.dispose();
-    };
+    let closing: Promise<void> | undefined;
+    const close = () => (closing ??= runtime.close().finally(() => context.dispose()));
     return {
       get sessionId() {
         return sessionId;
@@ -81,6 +81,7 @@ export async function openExternalSession(
         };
       },
       async beginTurn(spec: TurnSpec) {
+        await runtime.ready;
         await bindExternalSession(
           context.docs,
           (await readExternalBinding(context.docs, sessionId, selected)) ??
@@ -117,13 +118,18 @@ export async function openExternalSession(
         throw new Error('外部会话的项目目录已固定，请新建会话选择其他目录。');
       },
       dispose() {
-        void close();
+        void close().catch(reportCleanupError);
       },
       close,
     };
   } catch (error) {
-    await runtime.close();
-    context.dispose();
+    try {
+      await openedRuntime?.close();
+    } catch (failure) {
+      reportCleanupError(failure);
+    } finally {
+      context.dispose();
+    }
     throw error;
   }
 }
@@ -186,7 +192,7 @@ async function executeTurn(
       });
     }
   });
-  runtime.emitWork(sessionId, workspaceId, channel.emit);
+  const unwork = runtime.emitWork(sessionId, workspaceId, channel.emit);
   const authorize =
     options.authorizeTask === true
       ? async (request: Parameters<ReturnType<typeof inputTaskAuthorizer>>[0]) => {
@@ -194,15 +200,22 @@ async function executeTurn(
           return !channel.signal.aborted;
         }
       : inputTaskAuthorizer(respondersOf(channel).ask, channel.signal);
+  let cancelling: Promise<void> | undefined;
+  let cancellationFailed = false;
   const cancel = () => {
-    void readExternalBinding(runtime.manager.options.docs, sessionId, {
+    cancelling ??= readExternalBinding(runtime.manager.options.docs, sessionId, {
       userId: runtime.manager.options.userId,
       workspaceId,
-    }).then(async (binding) => {
-      if (binding?.taskId !== undefined) {
-        await runtime.manager.cancel(binding.taskId, sessionId);
-      }
-    });
+    })
+      .then(async (binding) => {
+        if (binding?.taskId !== undefined) {
+          await runtime.manager.cancel(binding.taskId, sessionId);
+        }
+      })
+      .catch((error) => {
+        cancellationFailed = true;
+        reportCleanupError(error);
+      });
   };
   channel.signal.addEventListener('abort', cancel, { once: true });
   try {
@@ -213,7 +226,15 @@ async function executeTurn(
       authorize,
       channel.signal,
     );
-    const result = await runtime.manager.wait(task.id, sessionId);
+    let result = await runtime.manager.wait(task.id, sessionId, channel.signal);
+    if (channel.signal.aborted) {
+      await cancelling;
+      if (cancellationFailed) {
+        await runtime.close().catch(reportCleanupError);
+      } else {
+        result = await runtime.manager.wait(task.id, sessionId);
+      }
+    }
     channel.emit({ type: 'message.end', channel: 'answer', messageId: spec.runId });
     return {
       status: runStatus(result.status),
@@ -223,9 +244,15 @@ async function executeTurn(
         : { error: { code: 'EXTERNAL_AGENT_FAILED', message: result.error } }),
     };
   } finally {
+    await cancelling;
     unlisten();
+    unwork();
     channel.signal.removeEventListener('abort', cancel);
   }
+}
+
+function reportCleanupError(error: unknown): void {
+  process.stderr.write(`外部会话清理失败：${String(error)}\n`);
 }
 
 async function resolveBinding(

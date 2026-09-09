@@ -71,6 +71,9 @@ it('CLI 经正式参数和提交入口，无主模型配置也能执行及恢复
           if (request.method === 'initialize') {
             emit({ id: request.id, result: {} });
           }
+          if (request.method === 'model/list') {
+            emit({ id: request.id, result: { data: [] } });
+          }
           if (request.method.startsWith('thread/')) {
             emit({ id: request.id, result: { thread: { id: 'original-thread' } } });
           }

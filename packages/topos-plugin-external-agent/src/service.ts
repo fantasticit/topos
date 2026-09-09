@@ -10,7 +10,7 @@ import {
   publishingWorkStore,
   type WorkStore,
 } from '@topos/plugin-work';
-import type { ExternalManagerOptions, ExternalTask, TaskEvent } from './task-types.js';
+import type { ExternalManagerOptions, ExternalTask, TaskEvent, TaskJournal } from './task-types.js';
 import { createExternalManager } from './task-manager.js';
 import { createTaskJournal } from './task-journal.js';
 import { bindExternalSession } from './session-binding.js';
@@ -89,15 +89,7 @@ export function createExternalService(options: ExternalServiceOptions) {
           },
         ]);
       }
-      if (event.kind === 'result' && event.blob !== undefined) {
-        await session.log.append([
-          {
-            type: 'assistant.message',
-            text: await manager.options.journal.text(event.blob),
-            at: event.at,
-          },
-        ]);
-      }
+      await mirrorResult(session, original, manager.options.journal);
       await options.observeExecution?.(task, original);
     }),
     async work(task) {
@@ -124,8 +116,36 @@ export function createExternalService(options: ExternalServiceOptions) {
   });
   return {
     manager,
+    ...workStoreAccess(stores),
+    clearCaches() {
+      stores.clear();
+      bindings.clear();
+      coordinators.clear();
+    },
+  };
+}
+
+async function mirrorResult(session: SessionContext, original: TaskEvent, journal: TaskJournal) {
+  if (original.kind === 'result' && original.blob !== undefined) {
+    await session.log.append([
+      { type: 'assistant.message', text: await journal.text(original.blob), at: original.at },
+    ]);
+  }
+}
+
+function workStoreAccess(stores: Map<string, WorkStore>) {
+  return {
     useWorkStore(workspaceId: string, sessionId: string, store: WorkStore) {
-      stores.set(sessionCacheKey(workspaceId, sessionId), store);
+      const key = sessionCacheKey(workspaceId, sessionId);
+      stores.set(key, store);
+      return () => {
+        if (stores.get(key) === store) {
+          stores.delete(key);
+        }
+      };
+    },
+    releaseWorkStore(workspaceId: string, sessionId: string) {
+      stores.delete(sessionCacheKey(workspaceId, sessionId));
     },
   };
 }

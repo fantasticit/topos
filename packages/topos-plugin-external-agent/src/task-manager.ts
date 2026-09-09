@@ -9,9 +9,15 @@ import type {
   ExternalManagerOptions,
   ExternalTask,
 } from './task-types.js';
-import { applyWork, createInstructionWork, settleInstruction } from './task-work.js';
+import { applyWork, createInstructionWork } from './task-work.js';
 import { executeInstruction } from './task-execution.js';
-import { failInstruction, interruptOwnedTasks, reconcileTerminalWork } from './task-lifecycle.js';
+import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
+import {
+  failInstruction,
+  interruptOwnedTasks,
+  reconcileTerminalWork,
+  settlePending,
+} from './task-lifecycle.js';
 
 export class ExternalManager {
   public readonly repository: TaskRepository;
@@ -313,15 +319,17 @@ export class ExternalManager {
     this.editing.delete(id);
     this.merges.get(id)?.abort();
     this.active.get(id)?.abort.abort();
-    let removed = task.queue;
     const cancelled = await this.repository.mutate(id, async (latest) => {
       this.assertOwner(latest);
-      removed = latest.queue;
       return this.repository.save(
         {
           ...latest,
           status: 'cancelled',
           queue: [],
+          settlements: [
+            ...(latest.settlements ?? []),
+            ...latest.queue.map((instruction) => ({ instruction, status: 'cancelled' as const })),
+          ],
           cancellationVersion: (latest.cancellationVersion ?? 0) + 1,
           revision: latest.revision + 1,
           updatedAt: Date.now(),
@@ -330,9 +338,7 @@ export class ExternalManager {
       );
     });
     const work = await this.options.work(task);
-    for (const instruction of removed) {
-      await settleInstruction(work, instruction, 'cancelled');
-    }
+    await settlePending(this.repository, cancelled, work);
     await this.options.audit(task, 'external-agent.cancel', 'succeeded');
     return cancelled;
   }
@@ -340,7 +346,7 @@ export class ExternalManager {
   public async promote(id: string, owner: string): Promise<void> {
     this.assertOwner(await this.repository.get(id, owner));
     const active = this.active.get(id);
-    active?.abort.abort();
+    active?.abort.abort(EXTERNAL_QUEUE_PROMOTION);
     await active?.done;
     const task = await this.repository.patch(id, { status: 'queued' });
     await this.next(task);

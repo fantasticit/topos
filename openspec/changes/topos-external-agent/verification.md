@@ -272,3 +272,17 @@ v11 最终正常pre-push门禁通过，bbff45c8已推送：生产构建、受影
 - 外部 Codex 真实记录中，`git status` 在非 Git 项目目录返回 `fatal: not a git repository`，但同一轮随后继续产生 reasoning、验证命令和最终回答，任务最终为 completed。该命令失败属于 Agent 内部工具结果，现按警告呈现，不阻断轮次；若 Provider 终态为 failed，仍显示整轮失败。
 - Codex App Server 当前实机会发送 `item/started` 与 `item/commandExecution/outputDelta`，但不保证每个命令都有独立完成事件；轮次成功时收束仍未闭合的命令为成功工具终态，轮次失败/取消才按对应终态收束，避免“输出停止后凭空显示失败”。
 - 新增 presentation 7 条、app 用量/预览 5 条回归；改动文件 ESLint、Prettier、类型检查和 detector 通过。Detector 仅提示现有缓存进度条 2px 圆角基线，不是本轮新增。
+
+## v16 · 10条检视与冲突修正（2026-09-09）
+
+- 基于 `origin/main` 的 `33ed7c77` 重放42个本功能提交。两处冲突位于 AppWorkspace 和 host，分别保留主干新搜索/工作区逻辑、归档恢复逻辑与本功能外部执行接线；清理抽出函数后遗留的未使用导入。主干新增的归档列表与墓碑回归4条通过，app类型检查通过。
+- 恢复以共享在途Promise串行，失败会释放缓存，下一次访问可重试；失败的会话/工作区打开Promise也按实例身份淘汰。原生会话列表在外部恢复故障时仍可读取。孤立或无效taskId的绑定跳过，真实IO故障不静默吞掉；索引缺失但日志尚在的任务继续按日志恢复。
+- Host/CLI关闭使用逐项异常收集，恢复或manager.dispose失败也必须尝试监督器、每个会话和工作区清理；资源池最终清空。显式close保留错误，void dispose的拒绝明确处理。CLI命令关闭失败返回1并释放ProcessContext；connect与REPL保证父作用域finally执行。
+- CLI中止链等待取消完成再退订，wait同时接收当前运行signal，因此cancel读取失败也能结束当前轮并由close收掉进程；真实CLI注入CANCEL_READ_FAILED的回归通过，无未处理拒绝。工作订阅返回按身份退订函数，旧退订不误删新轮；run.signal释放临时WorkStore绑定，后台任务继续归会话所有。
+- 启动前取消、Provider主动取消、manager.cancel、recover与索引修复都持久保存撤下指令的settlements，成功结算后幂等清除。第一次恢复work读取失败后，第二次恢复能补完全部子项，不重放任务。立即执行使用独立abort原因，首轮中断后按third/second顺序继续执行，避免清空待执行队列。
+- 只有对正在编辑条目的成功保存、移除或取消编辑才能释放锁；无关条目的重排/删除、保存失败不释放，未保存的条目不能被立即执行。
+- 大result事件跨32KiB包装边界后，镜像仍从original.blob读取答案；回归检查assistant.message为原始答案而非事件JSON。
+- 新鲜验证：插件整包38文件115条通过；CLI5文件9条通过（原生主Agent委派、直接恢复、索引故障恢复、Ctrl+C失败清理、事件退订）；Host5文件15条通过（恢复故障、资源关闭、直接/同会话调用、主干归档）。plugin构建与类型检查、CLI/host/app类型检查通过。
+- 四项变异分别破坏恢复重试、连续资源清理、原始结果Blob和主动取消队列结算，最终各检出1条失败，finally按SHA-256复核恢复。主动取消变异初次被注册表自动cancel回调掩盖，增加纯WorkStore路径断言后检出，未放宽断言。
+- 最终CLI取消边界补充：正常取消必须等待旧Provider真实退出后结束轮次；取消读取失败则关闭当前运行器并拒绝下一轮，以免旧尾部输出串入新轮。实际CLI注入延迟尾部 `OLD_LATE_RESULT`，下一轮仅收到 `NEW_RESULT`；三条取消回归通过。
+- 独立审查发现的“立即执行误清队列”和“恢复重试丢待结算身份”均已复现并修正；本轮不新增界面或权限入口。

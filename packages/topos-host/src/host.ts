@@ -71,11 +71,7 @@ import {
 import { wireHostServices } from './host-wiring.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
-import {
-  clearSessionArchived,
-  isSessionArchived,
-  markSessionArchived,
-} from './archived-sessions.js';
+import { clearSessionArchived, markSessionArchived } from './archived-sessions.js';
 import { createSessionTable, USER_STOP_REASON } from './session-table.js';
 import { attachFrames, userTurnFrame } from './session-frames.js';
 import {
@@ -249,7 +245,9 @@ export class ToposHost {
   }
 
   dispose(): void {
-    void closeExternalRuntime(this);
+    void closeExternalRuntime(this).catch((error) =>
+      process.stderr.write(`外部运行器清理失败：${String(error)}\n`),
+    );
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
     stopMcpSetups(this);

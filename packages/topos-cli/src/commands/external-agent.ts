@@ -21,7 +21,7 @@ export async function externalAgentCommand(
     homedir: deps.homedir,
   });
   let runtime: ReturnType<typeof createCliExternalRuntime> | undefined;
-  try {
+  const execute = async () => {
     const settings = await resolveSettings(context, deps.env);
     const output = (value: unknown) => deps.io.out(JSON.stringify(value, null, 2));
     if (command.action === 'list') {
@@ -83,11 +83,21 @@ export async function externalAgentCommand(
       }
     }
     return EXIT_CODES.OK;
+  };
+  let code: number = EXIT_CODES.ERROR;
+  try {
+    code = await execute();
   } catch (error) {
     deps.io.err(error instanceof Error ? error.message : String(error));
-    return EXIT_CODES.ERROR;
   } finally {
-    await runtime?.close();
-    context.dispose();
+    try {
+      await runtime?.close();
+    } catch (error) {
+      code = EXIT_CODES.ERROR;
+      deps.io.err(error instanceof Error ? error.message : String(error));
+    } finally {
+      context.dispose();
+    }
   }
+  return code;
 }

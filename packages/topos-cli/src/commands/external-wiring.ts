@@ -61,9 +61,14 @@ export async function withCliExternalAgent(
     log: run.session.log,
     signal: run.signal,
   };
+  const liveEmit: AgentEventSink = (event) => {
+    if (!run.signal.aborted) {
+      emit(event);
+    }
+  };
   const wired = {
     ...result,
-    events: emit,
+    events: liveEmit,
     extensions: {
       ...base.extensions,
       [WORK_CONFIG_KEY]: { ...work, executors: registry },
@@ -75,7 +80,16 @@ export async function withCliExternalAgent(
   if (store === undefined) {
     throw new Error('外部执行者无法取得工作项存储。');
   }
-  runtime.useWorkStore(workspace.workspaceId, run.session.sessionId, store);
-  runtime.emitWork(run.session.sessionId, workspace.workspaceId, emit);
+  const releaseStore = runtime.useWorkStore(workspace.workspaceId, run.session.sessionId, store);
+  const releaseSink = runtime.emitWork(run.session.sessionId, workspace.workspaceId, liveEmit);
+  const release = () => {
+    releaseStore();
+    releaseSink();
+  };
+  if (run.signal.aborted) {
+    release();
+  } else {
+    run.signal.addEventListener('abort', release, { once: true });
+  }
   return wired;
 }

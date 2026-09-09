@@ -1,6 +1,7 @@
 import type { ExternalManager } from './task-manager.js';
 import { requiredText } from './config.js';
 import { settleInstruction } from './task-work.js';
+import type { TaskInstruction } from './task-types.js';
 
 export type ExternalQueueAction =
   'remove' | 'update' | 'reorder' | 'edit.start' | 'edit.cancel' | 'promote';
@@ -36,8 +37,14 @@ export async function changeExternalQueue(
       }
       return latest;
     }
-    manager.editing.delete(id);
+    if (action === 'promote' && manager.editing.get(id) === instruction?.id) {
+      result = { ok: false, reason: 'item-editing' };
+      return latest;
+    }
     if (action === 'edit.cancel') {
+      if (manager.editing.get(id) === instruction!.id) {
+        manager.editing.delete(id);
+      }
       return latest;
     }
     if (
@@ -48,32 +55,21 @@ export async function changeExternalQueue(
       result = { ok: false, reason: 'preapproved' };
       return latest;
     }
-    let queue = [...latest.queue];
-    if (action === 'remove') {
-      queue = queue.filter((item) => item.id !== input.id);
-    }
-    if (action === 'update') {
-      queue = queue.map((item) =>
-        item.id === input.id ? { ...item, text: requiredText(input.text, '追加指令') } : item,
-      );
-    }
-    if (action === 'reorder' || action === 'promote') {
-      const ids = action === 'promote' ? [input.id!] : (input.ids ?? []);
-      const byId = new Map(queue.map((item) => [item.id, item]));
-      const selected = ids.flatMap((key) => {
-        const item = byId.get(key);
-        byId.delete(key);
-        return item === undefined ? [] : [item];
-      });
-      queue = [...selected, ...byId.values()];
-    }
+    const queue = queueForAction(latest.queue, action, input);
     if (action === 'remove') {
       await settleInstruction(await manager.options.work(latest), instruction!, 'cancelled');
     }
-    return manager.repository.save(
+    const saved = await manager.repository.save(
       { ...latest, queue, revision: latest.revision + 1, updatedAt: Date.now() },
       { kind: 'state', at: Date.now(), data: { action, queue } },
     );
+    if (
+      (action === 'remove' || action === 'update') &&
+      manager.editing.get(id) === instruction!.id
+    ) {
+      manager.editing.delete(id);
+    }
+    return saved;
   });
   if (result.ok && action === 'promote') {
     await manager.promote(id, owner);
@@ -82,4 +78,27 @@ export async function changeExternalQueue(
     await manager.next(task);
   }
   return result;
+}
+
+function queueForAction(
+  queue: readonly TaskInstruction[],
+  action: ExternalQueueAction,
+  input: { id?: string; ids?: readonly string[]; text?: string },
+): readonly TaskInstruction[] {
+  if (action === 'remove') {
+    return queue.filter((item) => item.id !== input.id);
+  }
+  if (action === 'update') {
+    return queue.map((item) =>
+      item.id === input.id ? { ...item, text: requiredText(input.text, '追加指令') } : item,
+    );
+  }
+  const ids = action === 'promote' ? [input.id!] : (input.ids ?? []);
+  const byId = new Map(queue.map((item) => [item.id, item]));
+  const selected = ids.flatMap((key) => {
+    const item = byId.get(key);
+    byId.delete(key);
+    return item === undefined ? [] : [item];
+  });
+  return [...selected, ...byId.values()];
 }

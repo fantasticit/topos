@@ -3,6 +3,9 @@ import type { WorkStore } from '@topos/plugin-work';
 import type { AgentProfile, ProviderAdapter, ProviderEvent } from './ports.js';
 import type { ExecutionDirectory, WorkspaceManager } from './workspace.js';
 
+/** 仅停止当前轮以抢先执行队列，与取消整个任务分开。 */
+export const EXTERNAL_QUEUE_PROMOTION = Symbol('external-queue-promotion');
+
 export type ExternalTaskStatus =
   | 'awaiting-authorization'
   | 'queued'

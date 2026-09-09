@@ -52,7 +52,7 @@ export async function failInstruction(
   options.notify(task, { kind: 'terminal', status: 'failed' });
 }
 
-async function settlePending(
+export async function settlePending(
   repository: TaskRepository,
   task: ExternalTask,
   work: WorkStore,
@@ -76,6 +76,42 @@ async function settlePending(
       { kind: 'state', at: Date.now() },
     ),
   );
+}
+
+/** 启动前取消按最新队列原子撤销，保留待结算身份以便故障恢复。 */
+export async function cancelBeforeStart(
+  repository: TaskRepository,
+  task: ExternalTask,
+  instruction: TaskInstruction,
+  work: WorkStore,
+  continueQueue = false,
+): Promise<void> {
+  const cancelled = await repository.mutate(task.id, (latest) => {
+    if (!latest.queue.some((item) => item.id === instruction.id)) {
+      return Promise.resolve(latest);
+    }
+    const removed = continueQueue
+      ? latest.queue.filter((item) => item.id === instruction.id)
+      : latest.queue;
+    const status = latest.status === 'cancelled' ? 'cancelled' : 'interrupted';
+    return repository.save(
+      {
+        ...latest,
+        status: continueQueue ? 'queued' : status,
+        queue: continueQueue ? latest.queue.filter((item) => item.id !== instruction.id) : [],
+        settlements: [
+          ...(latest.settlements ?? []),
+          ...removed.map((item) => ({ instruction: item, status: 'cancelled' as const })),
+        ],
+        cancellationVersion: (latest.cancellationVersion ?? 0) + 1,
+        revision: latest.revision + 1,
+        updatedAt: Date.now(),
+      },
+      { kind: 'state', at: Date.now() },
+    );
+  });
+  await settlePending(repository, cancelled, work);
+  await settleInstruction(work, instruction, 'cancelled');
 }
 
 /** 修复旧版本已结束任务留下的待办父项；只结算账本，不重新执行任何指令。 */
@@ -123,6 +159,10 @@ export async function interruptOwnedTasks(
           ...rest,
           status: 'interrupted',
           queue: [],
+          settlements: [
+            ...(latest.settlements ?? []),
+            ...removed.map((instruction) => ({ instruction, status: 'cancelled' as const })),
+          ],
           error: reason,
           cancellationVersion: (latest.cancellationVersion ?? 0) + 1,
           revision: latest.revision + 1,
@@ -135,9 +175,7 @@ export async function interruptOwnedTasks(
       continue;
     }
     const work = await (options.repairWork ?? options.work)(task);
-    for (const instruction of removed) {
-      await settleInstruction(work, instruction, 'cancelled');
-    }
+    await settlePending(repository, task, work);
     await options.audit(task, 'external-agent.interrupted', 'failed');
   }
 }

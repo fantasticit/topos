@@ -121,8 +121,11 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
         ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),
       }),
     }).finally(async () => {
-      await closeCliExternalRuntime(runtime);
-      runtime.dispose();
+      try {
+        await closeCliExternalRuntime(runtime);
+      } finally {
+        runtime.dispose();
+      }
     });
 
     return { client: pair.client, finished };

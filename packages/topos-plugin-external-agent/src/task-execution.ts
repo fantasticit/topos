@@ -4,6 +4,8 @@ import type { ExternalManagerOptions, ExternalTask, TaskInstruction } from './ta
 import type { TaskRepository } from './task-repository.js';
 import { settleInstruction } from './task-work.js';
 import { errorText } from './providers/shared.js';
+import { cancelBeforeStart, settlePending } from './task-lifecycle.js';
+import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
 
 export interface TaskExecutionContext {
   readonly options: ExternalManagerOptions;
@@ -25,14 +27,14 @@ export async function executeInstruction(
     return;
   }
   const work = await options.work(task);
+  const promotion = () => signal.reason === EXTERNAL_QUEUE_PROMOTION;
   if (!context.authorized(task) || signal.aborted) {
-    await settleInstruction(work, instruction, 'cancelled');
-    await repository.patch(taskId, { status: 'interrupted', queue: [] });
+    await cancelBeforeStart(repository, task, instruction, work, promotion());
     return;
   }
   const claimed = await claimInstruction(context, task, instruction, signal);
   if (claimed === undefined) {
-    await settleInstruction(work, instruction, 'cancelled');
+    await cancelBeforeStart(repository, task, instruction, work, promotion());
     return;
   }
   let current = claimed;
@@ -103,7 +105,7 @@ export async function executeInstruction(
   }
   const text =
     output.join('') + (outputLength >= 1024 * 1024 ? '\n输出过长，完整内容见任务日志。' : '');
-  await finishWithNotification(context, current, instruction, result, text);
+  await finishWithNotification(context, current, instruction, result, text, promotion());
 }
 
 async function finishWithNotification(
@@ -112,14 +114,23 @@ async function finishWithNotification(
   instruction: TaskInstruction,
   result: ProviderResult,
   text: string,
+  continueQueue: boolean,
 ): Promise<void> {
   const { options } = context;
   let delivered = false;
   try {
-    await finish(context, task, instruction, result, text, () => {
-      delivered = true;
-      options.notify(task, { kind: 'terminal', status: result.status });
-    });
+    await finish(
+      context,
+      task,
+      instruction,
+      result,
+      text,
+      () => {
+        delivered = true;
+        options.notify(task, { kind: 'terminal', status: result.status });
+      },
+      continueQueue,
+    );
   } catch (error) {
     if (!delivered) {
       options.notify(task, { kind: 'error', message: errorText(error) });
@@ -136,6 +147,7 @@ async function finish(
   result: ProviderResult,
   text: string,
   delivered: () => void,
+  continueQueue: boolean,
 ): Promise<void> {
   const { options, repository } = context;
   const blob = await options.journal.result(text);
@@ -181,6 +193,19 @@ async function finish(
     return repository.save(
       {
         ...rest,
+        ...(result.status === 'cancelled' && !continueQueue
+          ? {
+              queue: [],
+              cancellationVersion: (latest.cancellationVersion ?? 0) + 1,
+              settlements: [
+                ...(latest.settlements ?? []),
+                ...latest.queue.map((item) => ({
+                  instruction: item,
+                  status: 'cancelled' as const,
+                })),
+              ],
+            }
+          : {}),
         result: blob,
         turns: (latest.turns ?? []).map((turn) =>
           turn.id === instruction.id
@@ -192,7 +217,7 @@ async function finish(
               }
             : turn,
         ),
-        status: settledTaskStatus(latest, result),
+        status: settledTaskStatus(latest, result, continueQueue),
         ...(result.error === undefined ? {} : { error: result.error }),
         ...(result.sessionId === undefined ? {} : { providerSessionId: result.sessionId }),
         updatedAt: Date.now(),
@@ -201,6 +226,7 @@ async function finish(
       { kind: 'state', at: Date.now(), data: { status: result.status } },
     );
   });
+  await settlePending(repository, current, await options.work(current));
   await options.audit(
     current,
     'external-agent.settle',
@@ -209,11 +235,15 @@ async function finish(
   await context.next(current);
 }
 
-function settledTaskStatus(task: ExternalTask, result: ProviderResult): ExternalTask['status'] {
+function settledTaskStatus(
+  task: ExternalTask,
+  result: ProviderResult,
+  continueQueue: boolean,
+): ExternalTask['status'] {
   if (task.status === 'interrupted') {
     return 'interrupted';
   }
-  if (task.queue.length > 0 && result.status !== 'cancelled') {
+  if (task.queue.length > 0 && (result.status !== 'cancelled' || continueQueue)) {
     return 'queued';
   }
   return result.status;

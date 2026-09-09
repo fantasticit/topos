@@ -5,6 +5,9 @@ import { openSessionContext, type AgentEvent, type SessionContext } from '@topos
 import { createServerJournal, type ServerJournal } from '@topos/core/protocol';
 import {
   createExternalService,
+  createExternalRecovery,
+  cleanupExternalResources,
+  disposeExternalPool,
   restoreTurnSummaries,
   sessionCacheKey,
   createCodexAdapter,
@@ -99,15 +102,21 @@ function createRuntime(host: ToposHost) {
     audit: (task, action, outcome) => auditExternalTask(host, task, action, outcome),
   });
   const profiles = async () => (await readExternalConfig(host.process.docs)).profiles;
-  const ready = recoverExternalPresentation(service.manager, presentation);
+  const recovery = createExternalRecovery(() =>
+    recoverExternalPresentation(service.manager, presentation),
+  );
   let closing: Promise<void> | undefined;
   return {
     ...service,
     openSession,
-    ready,
+    get ready() {
+      return recovery.ready;
+    },
     submit: createDirectSubmitter(service.manager, profiles),
-    submitConversation: createConversationSubmitter(service.manager, profiles, (request) =>
-      createConversationChild(host, request),
+    submitConversation: createConversationSubmitter(
+      service.manager,
+      profiles,
+      createConversationChild,
     ),
     async list() {
       const config = await readExternalConfig(host.process.docs);
@@ -119,36 +128,36 @@ function createRuntime(host: ToposHost) {
       );
     },
     async check(profileId: string) {
-      const profile = (await readExternalConfig(host.process.docs)).profiles.find(
-        (item) => item.id === profileId,
-      );
-      if (profile === undefined) {
-        throw new Error('找不到指定的外部 Agent 档案。');
-      }
+      const profile = await externalProfile(host, profileId);
       return checkExternalProfile(profile, supervisor, env, host.process.home);
     },
     close(): Promise<void> {
-      closing ??= (async () => {
-        await ready;
-        await abortConversationSubmissions(host);
-        try {
-          await service.manager.dispose();
-        } finally {
-          await supervisor.dispose();
-        }
-        for (const session of sessions.values()) {
-          (await session).dispose();
-        }
-      })();
+      closing ??= cleanupExternalResources([
+        () => recovery.close(),
+        () => abortConversationSubmissions(host),
+        () => service.manager.dispose(),
+        () => supervisor.dispose(),
+        () => disposeExternalPool(sessions),
+        () => workJournals.clear(),
+        () => taskJournals.clear(),
+        () => service.clearCaches(),
+      ]);
       return closing;
     },
   };
 }
 
-async function createConversationChild(
-  _host: ToposHost,
-  request: ConversationCommand,
-): Promise<string> {
+async function externalProfile(host: ToposHost, profileId: string) {
+  const profile = (await readExternalConfig(host.process.docs)).profiles.find(
+    (item) => item.id === profileId,
+  );
+  if (profile === undefined) {
+    throw new Error('找不到指定的外部 Agent 档案。');
+  }
+  return profile;
+}
+
+async function createConversationChild(request: ConversationCommand): Promise<string> {
   // 内部日志由插件按需打开，不创建或广播另一条用户任务。
   return `${request.ownerSessionId}--external-${randomUUID()}`;
 }
@@ -216,6 +225,13 @@ function sessionOpener(host: ToposHost, sessions: Map<string, Promise<SessionCon
         .workspaceOf(workspaceId)
         .then((workspace) => openSessionContext(workspace, { sessionId }));
       sessions.set(sessionCacheKey(workspaceId, sessionId), session);
+      const opened = session;
+      void opened.catch(() => {
+        const key = sessionCacheKey(workspaceId, sessionId);
+        if (sessions.get(key) === opened) {
+          sessions.delete(key);
+        }
+      });
     }
     return session;
   };
