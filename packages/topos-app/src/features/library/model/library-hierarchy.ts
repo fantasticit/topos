@@ -98,6 +98,21 @@ function prefixTree(
   }));
 }
 
+/**
+ * 这棵树的**形状签名**。
+ *
+ * 表格的默认展开只在挂载那一刻生效，界面靠一个随树变化的 `key` 逼它重挂。签名此前只含
+ * 工作区与任务标识——于是在同一个任务下翻到下一页时它一个字都没变，新页的目录仍然收着。
+ */
+export function hierarchySignatureOf(nodes: readonly LibraryTreeNode[]): string {
+  return nodes
+    .flatMap((node) => [
+      node.id,
+      ...(node.children === undefined ? [] : [hierarchySignatureOf(node.children)]),
+    ])
+    .join('\0');
+}
+
 function workspaceNameOf(id: string): string {
   return id === UNASSIGNED_WORKSPACE ? '未关联工作区' : id;
 }

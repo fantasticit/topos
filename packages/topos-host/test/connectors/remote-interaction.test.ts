@@ -14,6 +14,19 @@ import {
 } from '@/connectors/dispatch.js';
 import { openWorkspace, provisionModel, withHost } from '../support.js';
 
+/**
+ * **这几处轮询等的是真正的异步收敛，给它一个够用的期限。**
+ *
+ * `vi.waitFor` 自带的期限是一秒，而本包的 `testTimeout` 是三十秒——两个数字差了一个
+ * 量级，于是这个文件里等"模型第二次被调起"的那一处，在单跑时永远绿、在全仓三十个包
+ * 并排跑时会随机红（实测：`expected 1 to be 2`，全仓那一轮 tests 累计 371 秒）。
+ *
+ * 它不是固定墙钟等待：条件一成立就往下走，长的只是**放弃之前肯等多久**。一条会随
+ * 机器忙闲变色的用例，比一条没有的用例更坏——本仓没有 CI，本地这一遍是唯一的门禁，
+ * 而它红过一次之后，下一次红就没人当真了。
+ */
+const SETTLE = { timeout: 10_000 } as const;
+
 const binding: Binding = {
   id: 'b1',
   connectionId: 'c1',
@@ -106,7 +119,7 @@ it('连接器会话后续再次提问时仍把问题发回原会话', async () =
         expect.stringContaining('请选择产品型多维表格或分析型多维模型。'),
         'request:later-question',
       );
-    });
+    }, SETTLE);
 
     host.answerRequest(binding.sessionId, 'later-question', {
       type: 'input',
@@ -313,7 +326,7 @@ it('运行结束时取消的正是那条提问通知', async () => {
       host.emitStatus(binding.sessionId, 'needs-input');
       await vi.waitFor(() => {
         expect(notices).toHaveBeenCalledWith(binding, expect.any(String), 'request:q-remote');
-      });
+      }, SETTLE);
       // 问题在别处答掉了：会话回到 idle，而那条已投出的提问通知还挂在外部会话里。
       host.answerRequest(binding.sessionId, 'q-remote', { type: 'input', outcome: 'cancelled' });
       await question;
@@ -376,7 +389,7 @@ it('共享助理里排队的远程输入不能接管本地提问，实际执行�
         undefined,
         'local-input',
       );
-      await vi.waitFor(() => expect(calls).toBe(1));
+      await vi.waitFor(() => expect(calls).toBe(1), SETTLE);
       const localQuestion = host.requests.parkInput(shared.sessionId, 'local-q', {
         type: 'input',
         prompt: '本地问题',
@@ -387,8 +400,9 @@ it('共享助理里排队的远程输入不能接管本地提问，实际执行�
       const task: InboxItem = { ...item('远程任务'), id: 'remote-input', purpose: 'task' };
       const result = dispatch(connection, shared, task);
       try {
-        await vi.waitFor(() =>
-          expect(host.sessions.get(shared.sessionId)?.inputQueue.length).toBe(1),
+        await vi.waitFor(
+          () => expect(host.sessions.get(shared.sessionId)?.inputQueue.length).toBe(1),
+          SETTLE,
         );
         expect(dispatch.pendingAnswerId?.(shared)).toBeUndefined();
         expect(
@@ -399,7 +413,7 @@ it('共享助理里排队的远程输入不能接管本地提问，实际执行�
         host.answerRequest(shared.sessionId, 'local-q', { type: 'input', outcome: 'cancelled' });
         await localQuestion;
         releaseLocal();
-        await vi.waitFor(() => expect(calls).toBe(2));
+        await vi.waitFor(() => expect(calls).toBe(2), SETTLE);
         const remoteQuestion = host.requests.parkInput(shared.sessionId, 'remote-q', {
           type: 'input',
           prompt: '远程问题',
