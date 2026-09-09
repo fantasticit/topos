@@ -20,6 +20,7 @@ import { execFile, spawn } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -61,6 +62,26 @@ function bundledHostEntry(): string {
     throw new Error('lib.rs 的 bundled_host_entry 里找不到那条资源路径——两侧的接头对不上了');
   }
   return literal;
+}
+
+/** 用包内真实端口算法选择测试数据根，不改变产线的单实例互斥规则。 */
+async function availableDaemonHome(staged: string): Promise<string> {
+  const { singleInstancePort } = await import(
+    pathToFileURL(path.join(staged, 'dist/single-instance.js')).href
+  );
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const home = await mkdtemp(path.join(tmpdir(), 'topos-daemon-home-'));
+    const free = await new Promise<boolean>((resolve) => {
+      const probe = createServer();
+      probe.once('error', () => resolve(false));
+      probe.listen(singleInstancePort(home), '127.0.0.1', () => probe.close(() => resolve(true)));
+    });
+    if (free) {
+      return home;
+    }
+    await rm(home, { recursive: true, force: true });
+  }
+  throw new Error('测试数据根的单实例端口连续不可用。');
 }
 
 /** 轮询 tick。**每一次都重新判条件**，成立即返回——不是"睡 N 毫秒然后直接断言"。 */
@@ -514,7 +535,7 @@ describe('铺出来的包树', () => {
    */
   it('铺出来的那份后台服务真的起得来：写下连接记录、兑得出引导凭据、停得下来', async () => {
     const entry = path.join(staged, ...bundledHostEntry().slice('sidecar/'.length).split('/'));
-    const home = await mkdtemp(path.join(tmpdir(), 'topos-daemon-home-'));
+    const home = await availableDaemonHome(staged);
     const record = path.join(home, 'daemon.json');
     const child = spawn(process.execPath, [entry, '--home', home], {
       cwd: tmpdir(),
