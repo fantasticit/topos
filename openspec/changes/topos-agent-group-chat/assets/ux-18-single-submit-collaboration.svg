@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="760" viewBox="0 0 1440 760">
+  <rect width="1440" height="760" fill="#0b0b0c"/>
+  <text x="72" y="70" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="30" font-weight="700">UX-18 · 协作任务一次发送</text>
+  <text x="72" y="108" fill="#9a9aa1" font-family="Arial, sans-serif" font-size="17">用户在项目群聊点击“发起协作”后，系统直接创建任务、召集小队并发送首条消息。</text>
+
+  <rect x="72" y="154" width="566" height="500" rx="18" fill="#171719" stroke="#303034"/>
+  <text x="104" y="199" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="18" font-weight="700">修复前 · 两次发送</text>
+  <rect x="104" y="232" width="502" height="154" rx="16" fill="#202023" stroke="#39393e"/>
+  <text x="132" y="270" fill="#d4d4d8" font-family="Arial, sans-serif" font-size="17">@Claude Code 实现登录模块</text>
+  <circle cx="556" cy="346" r="25" fill="#f4f4f5"/>
+  <path d="M546 346h20m-8-8 8 8-8 8" stroke="#18181b" stroke-width="2.5" fill="none"/>
+  <text x="104" y="430" fill="#71717a" font-family="Arial, sans-serif" font-size="16">① 仅进入普通任务输入框</text>
+  <rect x="104" y="458" width="502" height="118" rx="16" fill="#202023" stroke="#39393e"/>
+  <text x="132" y="501" fill="#d4d4d8" font-family="Arial, sans-serif" font-size="17">@Claude Code 实现登录模块</text>
+  <text x="132" y="543" fill="#71717a" font-family="Arial, sans-serif" font-size="15">② 还要再次点击发送</text>
+  <line x1="663" y1="404" x2="773" y2="404" stroke="#52525b" stroke-width="2"/>
+  <path d="M773 404l-14-8v16z" fill="#52525b"/>
+
+  <rect x="802" y="154" width="566" height="500" rx="18" fill="#171719" stroke="#315c4b"/>
+  <text x="834" y="199" fill="#6ee7b7" font-family="Arial, sans-serif" font-size="18" font-weight="700">修复后 · 一次发送</text>
+  <rect x="834" y="232" width="502" height="154" rx="16" fill="#202023" stroke="#3f3f46"/>
+  <text x="862" y="270" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="17">@Claude Code 实现登录模块</text>
+  <circle cx="1286" cy="346" r="25" fill="#f4f4f5"/>
+  <path d="M1276 346h20m-8-8 8 8-8 8" stroke="#18181b" stroke-width="2.5" fill="none"/>
+  <rect x="834" y="430" width="502" height="146" rx="14" fill="#15221d" stroke="#315c4b"/>
+  <circle cx="864" cy="464" r="8" fill="#34d399"/>
+  <text x="886" y="470" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="17" font-weight="700">任务已创建并开始执行</text>
+  <text x="862" y="510" fill="#a7b8b0" font-family="Arial, sans-serif" font-size="15">创建会话 → 召集小队 → 提交首条消息</text>
+  <text x="862" y="544" fill="#a7b8b0" font-family="Arial, sans-serif" font-size="15">自动进入任务 Chat，无需再次发送</text>
+
+  <text x="72" y="708" fill="#71717a" font-family="Arial, sans-serif" font-size="15">状态约定：提交期间禁止重复操作；创建、召集或发送失败时保留原始输入并展示可恢复错误。</text>
+</svg>
