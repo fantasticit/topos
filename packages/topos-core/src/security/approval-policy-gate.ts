@@ -247,6 +247,51 @@ function candidatesOf(
   ];
 }
 
+/**
+ * **「本次任务内，这个工具不再逐条问」那一档。**
+ *
+ * 只在两类目标上给：`command`（整条命令的哈希）与 `exact-call`（整份入参的摘要）——
+ * 这两类的身份就是"这一次调用"，下一次必然不匹配，而 78% 的真实命令连
+ * `command-pattern` 都推不出来（理由与实测数据写在 `ApprovalMatcher` 的 `tool` 上）。
+ * 其余几类各自绑着一个具体资源，那是另一个问题，不该由一条按工具的规则盖过。
+ *
+ * **拿不到沙箱模式就一档都不给**（fail-closed）：这一档的全部安全性建在那个模式上。
+ * 会话级无条件给，长期那一档要先开高风险长期授权（`assertHighRiskEnabled`）。
+ */
+function toolCandidates(
+  approvalId: string,
+  target: ApprovalMatcher,
+  toolName: string,
+  sandboxMode: ApprovalSubject['sandboxMode'],
+  allowHighRisk: boolean,
+): readonly ApprovalCandidate[] {
+  if (
+    sandboxMode === undefined ||
+    toolName === '' ||
+    (target.kind !== 'command' && target.kind !== 'exact-call')
+  ) {
+    return [];
+  }
+  const matcher: ApprovalMatcher = { kind: 'tool', toolId: toolName, sandboxMode };
+  return [
+    { id: `${approvalId}:allow:session-tool`, action: 'allow', scope: 'session', matcher },
+    /*
+     * **长期那一档要先开高风险长期授权**（`assertHighRiskEnabled` 那道闸）。
+     * 没开时它在这里就不生成——比生成出来再被存储层拒掉好：后者让用户点完才知道不行。
+     */
+    ...(allowHighRisk
+      ? [
+          {
+            id: `${approvalId}:allow:workspace-tool`,
+            action: 'allow' as const,
+            scope: 'workspace' as const,
+            matcher,
+          },
+        ]
+      : []),
+  ];
+}
+
 function patternCandidates(
   approvalId: string,
   target: ApprovalMatcher,
@@ -327,6 +372,8 @@ export async function prepareApprovalPolicy(
     modeSource: loaded.modeSource,
     effect,
     target,
+    toolId: subject.toolName,
+    ...(subject.sandboxMode === undefined ? {} : { sandboxMode: subject.sandboxMode }),
     command,
     searchesDescendants: subject.searchesDescendants,
     rules: independentBoundary
@@ -357,6 +404,13 @@ export async function prepareApprovalPolicy(
                     : undefined),
               ),
               ...patternCandidates(approvalId, target, command),
+              ...toolCandidates(
+                approvalId,
+                target,
+                subject.toolName,
+                subject.sandboxMode,
+                loaded.allowHighRiskPersistentGrants ?? false,
+              ),
             ],
             independentBoundary,
           )

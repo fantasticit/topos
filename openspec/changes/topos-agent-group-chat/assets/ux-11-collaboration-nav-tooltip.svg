@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620">
+  <rect width="900" height="620" fill="#0d0e10"/>
+  <text x="56" y="62" fill="#f2f2f2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="27" font-weight="700">UX-11 · 协作中心折叠导航 Tooltip</text>
+  <text x="56" y="94" fill="#91949a" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">设计初稿 · 2026-09-08 · 五个入口均可在悬停与聚焦时识别</text>
+  <rect x="56" y="132" width="94" height="430" rx="22" fill="#151719" stroke="#303238"/>
+  <g fill="none" stroke="#d5d7da" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="74" y="162" width="58" height="58" rx="13" fill="#34363a" stroke="none"/><path d="M88 179h30v22H99l-11 9z"/>
+    <path d="M88 263h30v22H88z"/><path d="M94 258v-7h18v7"/>
+    <circle cx="103" cy="352" r="10"/><path d="M83 374c3-17 37-17 40 0M119 343c8 3 11 14 5 21"/>
+    <path d="m86 438 10 10-10 10M101 458h17"/>
+    <path d="M87 516c2-9 11-13 19-8 8-7 20 0 17 10-2 7-10 8-17 8H92c-7 0-9-6-5-10z"/>
+  </g>
+  <rect x="174" y="168" width="142" height="46" rx="10" fill="#292b30" stroke="#454850"/>
+  <text x="198" y="197" fill="#f0f0f1" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">项目群聊</text>
+  <path d="M150 191h24" stroke="#454850"/>
+  <text x="368" y="210" fill="#f0f0f1" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="650">交互约定</text>
+  <text x="368" y="254" fill="#999ca2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">• 五个入口使用相同 Tooltip 组件与出现时机</text>
+  <text x="368" y="292" fill="#999ca2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">• 悬停或键盘聚焦时展示完整入口名称</text>
+  <text x="368" y="330" fill="#999ca2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">• 选中态、图标热区、点击与焦点顺序不变</text>
+  <text x="368" y="368" fill="#999ca2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">• Tooltip 向内容区展开，不被侧栏边界裁切</text>
+</svg>

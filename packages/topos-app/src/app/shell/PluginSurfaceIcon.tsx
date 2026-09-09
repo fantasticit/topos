@@ -1,8 +1,9 @@
-import { BookOpen, CalendarClock, Blocks } from 'lucide-react';
+import { BookOpen, CalendarClock, Blocks, UsersRound } from 'lucide-react';
 
 const ICONS: Record<string, typeof Blocks> = {
   'book-open': BookOpen,
   'calendar-clock': CalendarClock,
+  'users-round': UsersRound,
 };
 
 /** 插件声明语义图标名，宿主负责映射到统一图标库。 */

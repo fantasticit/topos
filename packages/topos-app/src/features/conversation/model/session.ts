@@ -1,6 +1,7 @@
 import { type RequestOutcomeEntry } from '@/features/conversation/model/requests/pending-request.js';
 import type { SessionPhase } from '@/platform/host/contracts/client-envelope.js';
 import { type PendingRequest } from '@/platform/host/contracts/pending-request.js';
+import type { SummonRef } from '@topos/core/protocol';
 
 export interface UiSession {
   readonly assistantName?: string;
@@ -29,4 +30,6 @@ export interface UiSession {
    * 缺席是正常形态：一句话都没说过的会话没有标题，本地刚建的那条也还没列回来。
    */
   readonly title?: string;
+  /** 这条任务实际召集的 Agent 或小队；由宿主会话清单提供。 */
+  readonly summon?: SummonRef;
 }

@@ -12,7 +12,11 @@ import { foldLibraryDuplicates } from '../model/library-dedupe.js';
 import type { ArtifactExplanation } from '../model/library-explain.js';
 import { previewModeOf, type RetrievedPayload } from '../model/library-preview.js';
 import { isDirectoryNode, type LibraryTreeNode } from '../model/library-tree.js';
-import { buildLibraryHierarchy, type LibraryTask } from '../model/library-hierarchy.js';
+import {
+  buildLibraryHierarchy,
+  hierarchySignatureOf,
+  type LibraryTask,
+} from '../model/library-hierarchy.js';
 import styles from './app-library.module.css';
 import { columnsWith, formatLibraryTime, KIND_LABELS } from './library-columns.js';
 import { useLibraryPreviewResize } from './library-preview-resize.js';
@@ -84,6 +88,21 @@ export function LibraryPane(props: {
     () => filterLibrary(items, kind, query, props.workspaces, props.sessions),
     [items, kind, query, props.workspaces, props.sessions],
   );
+  /*
+   * **分页数的是文件，折树只改变"这一页怎么显示"。**
+   *
+   * 这两件事的单位不同，是有意的，各自守着一条硬约束：
+   *
+   *  - **一页 50 条是这一页唯一的性能闸**（`LIBRARY_PAGE_SIZE` 上那段实测：3000 行
+   *    渲染 1500 毫秒）。它必须切在**文件**这一层——按顶层节点切的话，一个任务底下
+   *    直挂三千个文件仍会一次画完，闸就白设了（改成那样时 `library-scale` 当场转红）。
+   *  - **目录默认收着**（下面的 `initiallyExpanded` 只摊开工作区与任务两层）：
+   *    一次 `npm install` 的依赖不该把用户自己产出的那几份埋掉。
+   *
+   * 代价如实记：当页那 50 个文件恰好都落在同一个目录下时，屏幕上只剩一行，
+   * 而页码写着几百页——用户实测反馈过这一幕。真要消掉它，得让"折完之后的行数"
+   * 成为分页单位**同时**给任务的子节点也分页，那是另一次改动。
+   */
   const paged = visible.slice((page - 1) * LIBRARY_PAGE_SIZE, page * LIBRARY_PAGE_SIZE);
   const hierarchy = useMemo(
     () => buildLibraryHierarchy(paged, props.workspaces ?? [], props.sessions ?? []),
@@ -93,9 +112,11 @@ export function LibraryPane(props: {
     workspace.treeKey ?? workspace.id,
     ...(workspace.children ?? []).map((task) => task.treeKey ?? task.id),
   ]);
-  const hierarchyKey = hierarchy
-    .flatMap((workspace) => [workspace.id, ...(workspace.children ?? []).map((task) => task.id)])
-    .join('\0');
+  /*
+   * **签名含每一层。** 它只含工作区与任务时，在同一个任务下翻页它一个字不动——
+   * 表格不重挂，于是新一页套的是上一页的展开状态。
+   */
+  const hierarchyKey = hierarchySignatureOf(hierarchy);
   useEffect(() => {
     const lastPage = Math.max(1, Math.ceil(visible.length / LIBRARY_PAGE_SIZE));
     if (page > lastPage) {
@@ -214,7 +235,8 @@ export function LibraryPane(props: {
            * `id` 带 `dir:` 前缀，与文件 id 不会撞——撞了的话点开一个目录会连带展开
            * 另一行。
            *
-           * **分页数的是顶层节点**：一个目录连同底下几千个文件只占一行，这正是要的。
+           * **分页数的是文件，不是顶层节点。** 这句话此前写反了；两个单位为什么不同、
+           * 各自守着哪条硬约束，整段写在上面 `paged` 那里。
            */}
           <Table<LibraryTreeNode>
             key={hierarchyKey}
@@ -237,6 +259,7 @@ export function LibraryPane(props: {
             pagination={{
               current: page,
               pageSize: LIBRARY_PAGE_SIZE,
+              // 与 `paged` 同一个单位：数的是文件（见上面那段）。
               total: visible.length,
               showSizeChanger: false,
               onChange: setPage,

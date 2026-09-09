@@ -53,6 +53,21 @@ describe('补全扩展名', () => {
     expect(completeArtifactName('插画.txt', PNG)).toEqual({ name: '插画.txt' });
   });
 
+  /*
+   * **名字以点收尾时不许补出两个点。**
+   *
+   * `extensionOf('报告.')` 返回空串（点后面什么都没有），于是这一层判定"没带扩展名"
+   * ——判得对，接着却当成"名字里没有点"直接又拼了一个，落地是 `报告..png`。
+   * 那个名字会原样进资料库、进文件系统、进用户看到的每一处。
+   *
+   * 收尾的点**就是分隔符本身**：补的是它后面缺的那一截。
+   */
+  it('名字以点收尾：补在那个点后面，不再多加一个', () => {
+    expect(completeArtifactName('报告.', PNG)).toEqual({ name: '报告.png', added: 'png' });
+    // 连着几个点同理：多出来的点不是我们加的，一个字不动。
+    expect(completeArtifactName('报告..', PNG)).toEqual({ name: '报告..png', added: 'png' });
+  });
+
   it('名字没带、内容认得出：按内容补', () => {
     expect(completeArtifactName('南京城市文化插画', PNG)).toEqual({
       name: '南京城市文化插画.png',

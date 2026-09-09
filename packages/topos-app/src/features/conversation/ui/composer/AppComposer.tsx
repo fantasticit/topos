@@ -42,6 +42,7 @@ import { SummonChip, handleSlashKey } from '@/features/skill-catalog/index.js';
 import {
   listedExperts,
   listedSkills,
+  rosterOf,
   slashAtLineStart,
   slashEffectOf,
   slashNeedle,
@@ -50,7 +51,11 @@ import {
   type LaunchpadAsset,
   type SlashPick,
 } from '@/features/skill-catalog/model/index.js';
-import { FilePicker, type WorkspaceFilesHint } from '@/features/workspaces/index.js';
+import {
+  FilePicker,
+  type TeamAgentChoice,
+  type WorkspaceFilesHint,
+} from '@/features/workspaces/index.js';
 import { nativeFilePickerAvailable } from '@/platform/desktop/pick-upload.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type PendingRequest } from '@/platform/host/contracts/pending-request.js';
@@ -197,6 +202,52 @@ function workspaceFilesProps(hint: WorkspaceFilesHint | undefined): {
   workspaceFiles?: WorkspaceFilesHint;
 } {
   return hint === undefined ? {} : { workspaceFiles: hint };
+}
+
+/** 当前会话已召唤小队中可被继续点名的执行成员；主协调者不在候选中。 */
+function teamAgentsOf(
+  summon: SummonPort | undefined,
+  needle: string | undefined,
+): readonly TeamAgentChoice[] {
+  if (summon?.summoned?.kind !== 'team') {
+    return [];
+  }
+  const team = summon.teams.find((one) => one.id === summon.summoned?.id);
+  if (team === undefined) {
+    return [];
+  }
+  const query = (needle ?? '').trim().toLocaleLowerCase();
+  return rosterOf(team)
+    .filter((person) => !person.lead)
+    .filter((person) => {
+      const displayName = person.displayName ?? person.profession ?? person.id;
+      return query === '' || `${displayName} ${person.id}`.toLocaleLowerCase().includes(query);
+    })
+    .map((person) => ({
+      id: person.expert ?? person.id,
+      displayName: person.displayName ?? person.profession ?? person.id,
+      ...(person.avatar === undefined ? {} : { avatar: person.avatar }),
+      ...(person.execution === undefined ? {} : { execution: person.execution }),
+    }));
+}
+
+function pickerMentionOf(
+  agents: readonly TeamAgentChoice[],
+  files: readonly ComposerFile[],
+  active: number,
+): Mention | undefined {
+  const agent = agents[active];
+  if (agent !== undefined) {
+    return { kind: 'expert', id: agent.id, label: agent.displayName };
+  }
+  const file = files[active - agents.length];
+  return file === undefined ? undefined : { kind: 'file', id: file.id, label: file.name };
+}
+
+function composerPlaceholder(hasTeamAgents: boolean): string {
+  return hasTeamAgents
+    ? '输入任务描述；@ 引用 Agent 或文件，/ 调用技能与专家'
+    : '输入任务描述；@ 引用文件，/ 调用技能与专家';
 }
 
 function SendRefusal({ message }: { message: string | undefined }) {
@@ -528,6 +579,7 @@ export function AppComposer(props: {
     );
   }
   const files = matchingFiles(props.files ?? [], atNeedle ?? '');
+  const teamAgents = teamAgentsOf(props.summon, atNeedle);
   const skills = listedSkills(props.assets ?? []);
   const experts = listedExperts(props.assets ?? []);
   /*
@@ -566,24 +618,33 @@ export function AppComposer(props: {
   const pickFile = (file: ComposerFile) => {
     placeMention({ kind: 'file', id: file.id, label: file.name });
   };
+  const pickAgent = (agent: TeamAgentChoice) => {
+    placeMention({ kind: 'expert', id: agent.id, label: agent.displayName });
+  };
   const handleFileKey = (event: KeyboardEvent): boolean => {
     if (!atListing) {
       return false;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      setFileActive(stepActive(fileActive, files.length, event.key === 'ArrowDown' ? 1 : -1));
+      setFileActive(
+        stepActive(
+          fileActive,
+          teamAgents.length + files.length,
+          event.key === 'ArrowDown' ? 1 : -1,
+        ),
+      );
       return true;
     }
     if (event.key !== 'Enter' || event.shiftKey) {
       return false;
     }
-    const file = files[fileActive];
-    if (file === undefined) {
+    const mention = pickerMentionOf(teamAgents, files, fileActive);
+    if (mention === undefined) {
       return false;
     }
     event.preventDefault();
-    pickFile(file);
+    placeMention(mention);
     return true;
   };
   return (
@@ -664,11 +725,13 @@ export function AppComposer(props: {
           <div className={styles.body}>
             {atListing ? (
               <FilePicker
+                agents={teamAgents}
                 files={files}
                 active={fileActive}
                 canUpload={props.onUpload !== undefined}
                 {...workspaceFilesProps(props.workspaceFiles)}
                 onHover={setFileActive}
+                onPickAgent={pickAgent}
                 onPick={pickFile}
               />
             ) : null}
@@ -691,6 +754,7 @@ export function AppComposer(props: {
               <ComposerEditor
                 ref={editorRef}
                 text={draft}
+                placeholder={composerPlaceholder(teamAgents.length > 0)}
                 onChange={setDraft}
                 onReady={() => {
                   setEditorReady(true);

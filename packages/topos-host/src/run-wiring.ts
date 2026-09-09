@@ -18,6 +18,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
 import {
   expertDefinitionsOf,
@@ -87,8 +88,11 @@ import {
   teamPromptVarsOf,
   teamToolExtension,
   teamWorkContribution,
+  type MemberRuntimeLabels,
+  type TeamConfig,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
+import { createNodeAgentProfileSource } from '@topos/plugin-team/node';
 import {
   WIKI_NAMESPACE,
   wikiPromptFlags,
@@ -96,6 +100,7 @@ import {
   type WikiConfig,
 } from '@topos/plugin-wiki';
 
+import { memberRuntimeLabelOf } from './agent-delegate.js';
 import { memoryFor } from './memory-persistence.js';
 import {
   APPROVAL_PROMPT_FLAG,
@@ -402,6 +407,9 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
   const derivedWritableRoots = derivesRuns
     ? await derivedWritableRootsOf(input.host.process.homedir, input.workspace.scope.root)
     : undefined;
+  const team = enabled.has('team')
+    ? await teamRuntimeOf(input, summon, experts, derivedWritableRoots)
+    : undefined;
   return {
     experts,
     derivedWritableRoots,
@@ -425,7 +433,13 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     ),
     work: enabled.has('work'),
     workflow: enabled.has('workflow'),
-    subagent: enabled.has('subagent'),
+    /*
+     * **团队运行只开放成员执行路径。** 名册里的稳定专家标识同时也是普通子代理能解析的
+     * 标识；两条路并存时，模型可能把用户明确点名的团队成员交给 `subagent_start`，
+     * 工作确实启动了，但团队工作项、黑板与活动面板全部不知道它。这里让两条执行语义
+     * 互斥：没有团队时保留普通子代理，召集团队后只能通过成员工作项分发。
+     */
+    subagent: enabled.has('subagent') && team === undefined,
     /*
      * 团队还多三层：块开着、这次会话真的点了名、**且点的是一个团队**。关掉这一块时
      * 连管理面（`team_create` / `expert_create`）也不装——只关黑板、留着管理面的话，
@@ -434,9 +448,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * **召唤了一位专家时这里必然是 `undefined`**，而那不是一次判断：那个会话字段
      * 只有一个位置（`session-team.ts`），`teamRefOf` 拿不到团队引用就没有团队。
      */
-    team: enabled.has('team')
-      ? await teamRuntimeOf(input, summon, experts, derivedWritableRoots)
-      : undefined,
+    team,
     teamAdmin: enabled.has('team'),
     /*
      * 两块图像能力的凭据与端点来自**用户在「插件」页上为各自指派的那个模型档案**
@@ -1008,6 +1020,32 @@ async function summonOf(
  * **这条分支是向前兼容的**：格式统一之后 `teamSourceOf` 若开始把专家包的团也吐出来，
  * `text` 不再是 `null`，两半会一起装上，本函数一个字都不用改。
  */
+/**
+ * 名单上那一列「谁在跑」。**按稳定专家标识索引**，与成员条目上的 `expert` 对齐。
+ *
+ * 档案标识与专家标识多数时候相同，但允许不同（`AgentProfile.expert` 是独立一格），
+ * 因此两条都认——与 `work-runtime.ts` 的 `profileOf` 同一条查找规则。
+ * 读不到档案就一格都不写：**明确的降级**，名单回到从前的样子，不猜一个。
+ */
+async function memberRuntimesOf(
+  workspace: WiringInput['workspace'],
+  config: TeamConfig,
+): Promise<MemberRuntimeLabels> {
+  const source = createNodeAgentProfileSource({
+    dir: path.join(workspace.scope.paths.dir, 'agents'),
+  });
+  const wanted = new Set(config.members.map((member) => member.expert));
+  const labels: Record<string, string> = {};
+  for (const id of await source.list()) {
+    const profile = await source.load(id).catch(() => null);
+    const label = profile === null ? undefined : memberRuntimeLabelOf(profile);
+    if (profile !== null && label !== undefined && wanted.has(profile.expert)) {
+      labels[profile.expert] = label;
+    }
+  }
+  return labels;
+}
+
 async function teamRuntimeOf(
   input: WiringInput,
   summon: SummonFacts,
@@ -1051,6 +1089,15 @@ async function teamRuntimeOf(
   return {
     actor: { team: teamName, role: 'leader' },
     config,
+    /*
+     * **每位成员实际由谁在跑**，交给团长的名单用。
+     *
+     * 实测事故：团长面对一支含本机 Claude Code 与 Codex 的小队，名单每行只有
+     * 「名字 —— 稳定标识（可写）」，它判断不出这两位能不能联网、能不能跑命令，
+     * 于是花了三十轮自己去抓网页、一条活都没派出去。运行方式是 Agent 档案上的**事实**，
+     * 而档案只有宿主认识——`plugin-team` 只认识团队配置，所以这一份只能在这里填。
+     */
+    memberRuntimes: await memberRuntimesOf(workspace, config),
     /*
      * **成员执行体按名取专家用的就是这一份**（`TeamRuntimeConfig.experts`）。
      * 交下去而不是让它自己去 `workspace.experts` 取：那一层不含插件与专家包贡献的

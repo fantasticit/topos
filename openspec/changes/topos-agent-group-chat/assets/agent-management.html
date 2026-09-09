@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Agent 管理与小队编排 UX</title>
+    <link rel="stylesheet" href="agent-management.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" class="symbols">
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-4-4" />
+      </symbol>
+      <symbol id="panel" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M9 4v16" />
+      </symbol>
+      <symbol id="bot" viewBox="0 0 24 24">
+        <rect x="4" y="7" width="16" height="13" rx="3" />
+        <path d="M12 3v4M8 12h.01M16 12h.01M8 16h8" />
+      </symbol>
+      <symbol id="files" viewBox="0 0 24 24">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+        <path d="M14 2v6h6" />
+      </symbol>
+      <symbol id="puzzle" viewBox="0 0 24 24">
+        <path
+          d="M8.5 3H5a2 2 0 0 0-2 2v3.5a2.5 2.5 0 1 1 0 5V17a2 2 0 0 0 2 2h3.5a2.5 2.5 0 1 1 5 0H17a2 2 0 0 0 2-2v-3.5a2.5 2.5 0 1 0 0-5V5a2 2 0 0 0-2-2h-3.5a2.5 2.5 0 1 0-5 0Z"
+        />
+      </symbol>
+      <symbol id="users" viewBox="0 0 24 24">
+        <path
+          d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"
+        />
+      </symbol>
+      <symbol id="group" viewBox="0 0 24 24">
+        <circle cx="9" cy="8" r="3" />
+        <circle cx="17" cy="9" r="2.5" />
+        <path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M15 14h1a4 4 0 0 1 4 4v2" />
+      </symbol>
+      <symbol id="message" viewBox="0 0 24 24">
+        <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z" />
+      </symbol>
+      <symbol id="terminal" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="m7 9 3 3-3 3M13 15h4" />
+      </symbol>
+      <symbol id="cloud" viewBox="0 0 24 24">
+        <path d="M17.5 19H7a5 5 0 1 1 1-9.9A7 7 0 0 1 21 12a4 4 0 0 1-3.5 7Z" />
+      </symbol>
+      <symbol id="scan" viewBox="0 0 24 24">
+        <path
+          d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8"
+        />
+      </symbol>
+      <symbol id="settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path
+          d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1A8 8 0 0 0 15 6.2L14.7 4h-4L10 6.4a8 8 0 0 0-1.5.8L6.2 6.1l-2 3.4L6.1 11a7 7 0 0 0 0 2L4.2 14.5l2 3.4 2.3-1.1a8 8 0 0 0 1.5.8l.7 2.4h4l.4-2.2a8 8 0 0 0 1.5-.9l2.4 1 2-3.4-2-1.5a7 7 0 0 0 .1-1Z"
+        />
+      </symbol>
+      <symbol id="chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" /></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14M14 7l5 5-5 5" /></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
+      <symbol id="more" viewBox="0 0 24 24">
+        <circle cx="5" cy="12" r="1" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+        <circle cx="19" cy="12" r="1" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="grip" viewBox="0 0 24 24">
+        <circle cx="9" cy="6" r="1" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="6" r="1" fill="currentColor" stroke="none" />
+        <circle cx="9" cy="12" r="1" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="12" r="1" fill="currentColor" stroke="none" />
+        <circle cx="9" cy="18" r="1" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="18" r="1" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="shield" viewBox="0 0 24 24">
+        <path d="M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6Z" />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="refresh" viewBox="0 0 24 24">
+        <path d="M20 7v5h-5M4 17v-5h5M18 9a7 7 0 0 0-12-2M6 15a7 7 0 0 0 12 2" />
+      </symbol>
+      <symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+    </svg>
+    <main class="screen">
+      <aside class="app-sidebar">
+        <div class="traffic"><i></i><i></i><i></i></div>
+        <div class="brand">
+          <strong>象外</strong>
+          <div>
+            <button class="icon-btn">
+              <svg class="icon"><use href="#search" /></svg></button
+            ><button class="icon-btn">
+              <svg class="icon"><use href="#panel" /></svg>
+            </button>
+          </div>
+        </div>
+        <button class="new-task">
+          <svg class="icon"><use href="#plus" /></svg>新建任务
+        </button>
+        <nav class="app-nav">
+          <button>
+            <svg class="icon"><use href="#bot" /></svg>助理
+          </button>
+          <button>
+            <svg class="icon"><use href="#files" /></svg>我的文件
+          </button>
+          <button>
+            <svg class="icon"><use href="#puzzle" /></svg>专家与技能
+          </button>
+          <button class="active">
+            <svg class="icon"><use href="#users" /></svg>协作中心
+          </button>
+          <button>
+            <svg class="icon"><use href="#puzzle" /></svg>插件
+          </button>
+        </nav>
+        <div class="recent">
+          <label>任务</label>
+          <div><i class="online"></i>Agent 协作插件<span>现在</span></div>
+          <div><i></i>运行时适配边界<span>2时</span></div>
+          <div><i></i>插件模型绑定<span>周一</span></div>
+        </div>
+        <footer>
+          <svg class="icon"><use href="#settings" /></svg>设置
+        </footer>
+      </aside>
+      <section class="workspace">
+        <header class="topbar">
+          <strong>协作中心</strong><span>/</span><span>Topos</span
+          ><button class="icon-btn">
+            <svg class="icon"><use href="#search" /></svg>
+          </button>
+        </header>
+        <div class="body">
+          <aside class="section-nav">
+            <header>
+              <h1>协作中心</h1>
+              <p>管理 Agent、组建小队并协同工作</p>
+            </header>
+            <nav>
+              <a data-nav="chat"
+                ><svg class="icon"><use href="#message" /></svg>项目群聊</a
+              >
+              <a data-nav="agents"
+                ><svg class="icon"><use href="#bot" /></svg>Agent<span>4</span></a
+              >
+              <a data-nav="teams"
+                ><svg class="icon"><use href="#group" /></svg>Agent 小队<span>2</span></a
+              >
+            </nav>
+            <label>运行环境</label>
+            <nav>
+              <a data-nav="local"
+                ><svg class="icon"><use href="#terminal" /></svg>本机发现</a
+              ><a data-nav="remote"
+                ><svg class="icon"><use href="#cloud" /></svg>远程连接</a
+              >
+            </nav>
+            <footer>
+              <svg class="icon"><use href="#settings" /></svg>协作设置
+            </footer>
+          </aside>
+          <div class="content">
+            <section class="view view-agents">
+              <header class="page-head">
+                <div>
+                  <h2>Agent</h2>
+                  <p>创建可复用的工作角色，并为每个角色选择本机或远程运行环境。</p>
+                </div>
+                <div class="actions">
+                  <button class="btn">
+                    <svg class="icon"><use href="#scan" /></svg>扫描本机</button
+                  ><button class="btn primary">
+                    <svg class="icon"><use href="#plus" /></svg>添加 Agent
+                  </button>
+                </div>
+              </header>
+              <div class="notice">
+                <svg class="icon"><use href="#terminal" /></svg>
+                <div>
+                  <strong>发现 2 个尚未添加的本机 Agent</strong
+                  ><small>扫描到 Gemini CLI 和 OpenCode，可验证后添加为 Agent。</small>
+                </div>
+                <button>查看扫描结果</button>
+              </div>
+              <div class="stats">
+                <span><strong>4</strong>全部 Agent</span><span><strong>3</strong>当前可用</span
+                ><span><strong>3</strong>本机运行</span><span><strong>1</strong>远程服务</span>
+              </div>
+              <div class="table-head agent-grid">
+                <span>Agent</span><span>运行环境</span><span>主要职责</span><span>状态</span
+                ><span>最近活动</span><span></span>
+              </div>
+              <div class="agent-row agent-grid">
+                <span class="agent-name"
+                  ><i class="avatar lead">主</i><b>主协调 Agent<small>默认协调者</small></b></span
+                ><span
+                  ><svg class="icon"><use href="#bot" /></svg>Topos 内置</span
+                ><span>理解需求、拆解和调度</span><span class="status ready">可用</span
+                ><span>刚刚</span
+                ><button class="icon-btn">
+                  <svg class="icon"><use href="#more" /></svg>
+                </button>
+              </div>
+              <div class="agent-row agent-grid">
+                <span class="agent-name"
+                  ><i class="avatar claude">CC</i
+                  ><b>Claude Code<small>自定义 Agent</small></b></span
+                ><span
+                  ><svg class="icon"><use href="#terminal" /></svg>本机 · 2.1.38</span
+                ><span>功能开发与重构</span><span class="status ready">可用</span
+                ><span>12 分钟前</span
+                ><button class="icon-btn">
+                  <svg class="icon"><use href="#more" /></svg>
+                </button>
+              </div>
+              <div class="agent-row agent-grid">
+                <span class="agent-name"
+                  ><i class="avatar codex">CX</i><b>Codex<small>自定义 Agent</small></b></span
+                ><span
+                  ><svg class="icon"><use href="#terminal" /></svg>本机 · 0.46.0</span
+                ><span>代码评审与测试</span><span class="status busy">执行中</span><span>现在</span
+                ><button class="icon-btn">
+                  <svg class="icon"><use href="#more" /></svg>
+                </button>
+              </div>
+              <div class="agent-row agent-grid">
+                <span class="agent-name"
+                  ><i class="avatar qa">QA</i><b>测试 Agent<small>自定义 Agent</small></b></span
+                ><span
+                  ><svg class="icon"><use href="#cloud" /></svg>远程 · A2A</span
+                ><span>端到端质量验证</span><span class="status ready">可用</span><span>昨天</span
+                ><button class="icon-btn">
+                  <svg class="icon"><use href="#more" /></svg>
+                </button>
+              </div>
+            </section>
+
+            <section class="view view-local">
+              <header class="page-head">
+                <div>
+                  <div class="back">
+                    <svg class="icon"><use href="#back" /></svg>Agent
+                  </div>
+                  <h2>发现本机 Agent</h2>
+                  <p>只读取可执行文件位置和版本；添加前不会启动 Agent，也不会授予工作区权限。</p>
+                </div>
+                <button class="btn">
+                  <svg class="icon"><use href="#refresh" /></svg>重新扫描
+                </button>
+              </header>
+              <div class="scan-summary">
+                <span class="scan-ok"
+                  ><svg class="icon"><use href="#check" /></svg
+                ></span>
+                <div>
+                  <strong>扫描完成</strong
+                  ><small>发现 3 个可用 Agent，1 个需要配置。扫描耗时 1.2 秒。</small>
+                </div>
+              </div>
+              <h3 class="subhead">可添加 · 3</h3>
+              <div class="runtime-row">
+                <i class="avatar claude">CC</i>
+                <div class="runtime-main">
+                  <strong>Claude Code</strong><small>/opt/homebrew/bin/claude · 2.1.38</small>
+                </div>
+                <span class="verified"
+                  ><svg class="icon"><use href="#shield" /></svg>已验证</span
+                ><button class="btn primary small">创建 Agent</button>
+              </div>
+              <div class="runtime-row">
+                <i class="avatar codex">CX</i>
+                <div class="runtime-main">
+                  <strong>Codex</strong><small>/opt/homebrew/bin/codex · 0.46.0</small>
+                </div>
+                <span class="verified"
+                  ><svg class="icon"><use href="#shield" /></svg>已验证</span
+                ><button class="btn small">已添加</button>
+              </div>
+              <div class="runtime-row">
+                <i class="avatar gemini">GE</i>
+                <div class="runtime-main">
+                  <strong>Gemini CLI</strong><small>/opt/homebrew/bin/gemini · 0.18.2</small>
+                </div>
+                <span class="verified"
+                  ><svg class="icon"><use href="#shield" /></svg>已验证</span
+                ><button class="btn primary small">创建 Agent</button>
+              </div>
+              <h3 class="subhead">需要配置 · 1</h3>
+              <div class="runtime-row muted-row">
+                <i class="avatar">OC</i>
+                <div class="runtime-main">
+                  <strong>OpenCode</strong><small>已找到命令，但首次启动尚未完成认证。</small>
+                </div>
+                <span class="warning">需要登录</span><button class="btn small">打开终端配置</button>
+              </div>
+              <div class="safety-note">
+                <svg class="icon"><use href="#shield" /></svg><strong>安全边界</strong
+                ><span
+                  >发现过程不读取 Agent 的账户凭据、历史会话或项目文件。工作区访问权限在创建 Agent
+                  时单独设置。</span
+                >
+              </div>
+            </section>
+
+            <section class="view view-remote">
+              <header class="page-head">
+                <div>
+                  <div class="back">
+                    <svg class="icon"><use href="#back" /></svg>Agent
+                  </div>
+                  <h2>接入远程 Agent</h2>
+                  <p>连接已有 Agent 服务，验证身份与能力后再保存为可指派成员。</p>
+                </div>
+              </header>
+              <div class="form-layout">
+                <form class="form">
+                  <label>连接名称<input value="质量验证服务" /></label>
+                  <label
+                    >协议<button type="button" class="select">
+                      A2A（Agent-to-Agent）<svg class="icon"><use href="#chevron" /></svg></button
+                  ></label>
+                  <label>服务地址<input value="https://10.24.8.16:8443/a2a" /></label>
+                  <label
+                    >认证方式<button type="button" class="select">
+                      Bearer Token<svg class="icon"><use href="#chevron" /></svg></button
+                  ></label>
+                  <label
+                    >访问令牌<input type="password" value="123456789012345678" /><small
+                      >令牌写入系统凭据库，不进入工作区或会话日志。</small
+                    ></label
+                  >
+                  <div class="form-actions">
+                    <button type="button" class="btn">取消</button
+                    ><button type="button" class="btn primary">重新测试</button>
+                  </div>
+                </form>
+                <aside class="check-panel">
+                  <h3>连接检查</h3>
+                  <p>
+                    测试成功后，将从服务声明中读取名称、版本与能力；保存前仍可修改显示名称和权限。
+                  </p>
+                  <ol>
+                    <li class="done">
+                      <i
+                        ><svg class="icon"><use href="#check" /></svg
+                      ></i>
+                      <div><strong>网络可达</strong><small>TLS 连接正常 · 86 毫秒</small></div>
+                    </li>
+                    <li class="done">
+                      <i
+                        ><svg class="icon"><use href="#check" /></svg
+                      ></i>
+                      <div><strong>身份验证</strong><small>服务已接受当前凭据</small></div>
+                    </li>
+                    <li class="active">
+                      <i>3</i>
+                      <div><strong>读取能力</strong><small>正在读取能力声明</small></div>
+                    </li>
+                    <li>
+                      <i>4</i>
+                      <div><strong>创建 Agent</strong><small>选择职责与工作区权限</small></div>
+                    </li>
+                  </ol>
+                  <div class="protocols">
+                    <strong>支持的连接方式</strong><span>A2A</span><span>OpenAI 兼容接口</span
+                    ><span>自定义 HTTP</span>
+                  </div>
+                </aside>
+              </div>
+            </section>
+
+            <section class="view view-custom">
+              <header class="page-head">
+                <div>
+                  <div class="back">
+                    <svg class="icon"><use href="#back" /></svg>Agent
+                  </div>
+                  <h2>自定义 Agent</h2>
+                  <p>角色描述决定“何时应指派给它”，行为指令决定“它如何完成工作”。</p>
+                </div>
+                <div class="actions">
+                  <button class="btn">取消</button><button class="btn primary">保存 Agent</button>
+                </div>
+              </header>
+              <div class="edit-layout">
+                <form class="form agent-form">
+                  <div class="identity">
+                    <i class="avatar claude large">CC</i
+                    ><label>显示名称<input value="Claude Code" /></label>
+                  </div>
+                  <label
+                    >主要职责<input value="功能开发与重构" /><small
+                      >主协调 Agent 会根据这段描述选择执行成员。</small
+                    ></label
+                  >
+                  <label
+                    >行为指令<textarea>
+负责实现已确认的技术方案。开始前读取项目规范；提交结果时说明改动范围、验证证据和仍存风险。不得自行扩大需求。</textarea>
+                  </label>
+                  <label
+                    >运行环境<button type="button" class="select">
+                      <span
+                        ><svg class="icon"><use href="#terminal" /></svg>Claude Code · 本机
+                        2.1.38</span
+                      ><svg class="icon"><use href="#chevron" /></svg></button
+                  ></label>
+                </form>
+                <aside class="policy-panel">
+                  <h3>工具与权限</h3>
+                  <p>权限按工作区生效；没有获得的能力不会进入该 Agent 的工具列表。</p>
+                  <div class="permission">
+                    <div><strong>读取工作区文件</strong><small>查看源代码与项目文档</small></div>
+                    <button class="toggle on"><i></i></button>
+                  </div>
+                  <div class="permission">
+                    <div><strong>修改工作区文件</strong><small>创建、编辑和删除文件</small></div>
+                    <button class="toggle on"><i></i></button>
+                  </div>
+                  <div class="permission">
+                    <div><strong>运行本机命令</strong><small>遵循当前沙箱与审批策略</small></div>
+                    <button class="toggle on"><i></i></button>
+                  </div>
+                  <div class="permission">
+                    <div><strong>访问网络</strong><small>连接外部服务和软件源</small></div>
+                    <button class="toggle"><i></i></button>
+                  </div>
+                  <div class="scope">
+                    <strong>可用范围</strong
+                    ><button class="select">
+                      仅 Topos 工作区<svg class="icon"><use href="#chevron" /></svg>
+                    </button>
+                  </div>
+                </aside>
+              </div>
+            </section>
+
+            <section class="view view-teams">
+              <header class="page-head">
+                <div>
+                  <div class="back">
+                    <svg class="icon"><use href="#back" /></svg>Agent 小队
+                  </div>
+                  <h2>组建 Agent 小队</h2>
+                  <p>
+                    选择协调者和执行成员。小队只定义长期角色，具体依赖仍由每次任务的调度计划决定。
+                  </p>
+                </div>
+                <div class="actions">
+                  <button class="btn">取消</button><button class="btn primary">创建小队</button>
+                </div>
+              </header>
+              <div class="team-layout">
+                <section class="team-info">
+                  <h3>小队信息</h3>
+                  <label>名称<input value="产品研发小队" /></label
+                  ><label
+                    >协作目标<textarea>负责 Topos 的功能开发、代码评审与质量验证。</textarea></label
+                  ><label
+                    >默认工作区<button class="select">
+                      Topos<svg class="icon"><use href="#chevron" /></svg></button
+                  ></label>
+                  <div class="team-option">
+                    <div>
+                      <strong>允许协调者分派工作</strong><small>每次调度都会在群内留下记录</small>
+                    </div>
+                    <button class="toggle on"><i></i></button>
+                  </div>
+                </section>
+                <section class="roster">
+                  <header>
+                    <div>
+                      <h3>小队成员 · 4</h3>
+                      <p>拖动调整展示顺序；协调者始终负责理解用户输入。</p>
+                    </div>
+                    <button class="btn small">
+                      <svg class="icon"><use href="#plus" /></svg>添加成员
+                    </button>
+                  </header>
+                  <div class="roster-row lead-row">
+                    <svg class="icon grip"><use href="#grip" /></svg><i class="avatar lead">主</i>
+                    <div><strong>主协调 Agent</strong><small>协调者 · 拆解、调度与汇总</small></div>
+                    <span class="role">协调者</span
+                    ><button class="icon-btn">
+                      <svg class="icon"><use href="#more" /></svg>
+                    </button>
+                  </div>
+                  <div class="roster-row">
+                    <svg class="icon grip"><use href="#grip" /></svg><i class="avatar claude">CC</i>
+                    <div><strong>Claude Code</strong><small>本机 · 功能开发与重构</small></div>
+                    <button class="role select">
+                      开发<svg class="icon"><use href="#chevron" /></svg></button
+                    ><button class="icon-btn">
+                      <svg class="icon"><use href="#more" /></svg>
+                    </button>
+                  </div>
+                  <div class="roster-row">
+                    <svg class="icon grip"><use href="#grip" /></svg><i class="avatar codex">CX</i>
+                    <div><strong>Codex</strong><small>本机 · 代码评审与测试</small></div>
+                    <button class="role select">
+                      评审<svg class="icon"><use href="#chevron" /></svg></button
+                    ><button class="icon-btn">
+                      <svg class="icon"><use href="#more" /></svg>
+                    </button>
+                  </div>
+                  <div class="roster-row">
+                    <svg class="icon grip"><use href="#grip" /></svg><i class="avatar qa">QA</i>
+                    <div><strong>测试 Agent</strong><small>远程 · 端到端质量验证</small></div>
+                    <button class="role select">
+                      验证<svg class="icon"><use href="#chevron" /></svg></button
+                    ><button class="icon-btn">
+                      <svg class="icon"><use href="#more" /></svg>
+                    </button>
+                  </div>
+                  <div class="team-preview">
+                    <span>默认协作路径</span><b>用户</b><svg class="icon"><use href="#arrow" /></svg
+                    ><b>主协调 Agent</b><svg class="icon"><use href="#arrow" /></svg
+                    ><b>按任务选择成员</b>
+                  </div>
+                </section>
+                <aside class="available">
+                  <header>
+                    <h3>可添加的 Agent</h3>
+                    <button class="icon-btn">
+                      <svg class="icon"><use href="#search" /></svg>
+                    </button>
+                  </header>
+                  <div class="candidate">
+                    <i class="avatar gemini">GE</i>
+                    <div><strong>Gemini CLI</strong><small>本机 · 可用</small></div>
+                    <button>
+                      <svg class="icon"><use href="#plus" /></svg>
+                    </button>
+                  </div>
+                  <div class="candidate">
+                    <i class="avatar">DA</i>
+                    <div><strong>文档 Agent</strong><small>远程 · 可用</small></div>
+                    <button>
+                      <svg class="icon"><use href="#plus" /></svg>
+                    </button>
+                  </div>
+                  <div class="candidate disabled">
+                    <i class="avatar">OP</i>
+                    <div><strong>OpenCode</strong><small>需要完成登录</small></div>
+                    <button disabled>
+                      <svg class="icon"><use href="#plus" /></svg>
+                    </button>
+                  </div>
+                  <div class="create-agent">
+                    <svg class="icon"><use href="#plus" /></svg
+                    ><span
+                      ><strong>创建新的 Agent</strong><small>自定义角色或连接运行环境</small></span
+                    >
+                  </div>
+                </aside>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script>
+      const screen = new URLSearchParams(location.search).get('screen') || 'agents';
+      document.body.dataset.screen = screen;
+      const nav = screen === 'custom' ? 'agents' : screen;
+      document.querySelector(`[data-nav="${nav}"]`)?.classList.add('active');
+    </script>
+  </body>
+</html>

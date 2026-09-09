@@ -21,6 +21,10 @@ import { type CapabilityRow } from '@/platform/host/contracts/capability-listing
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
+
+import { canPickFolderPath, pickFolderPath } from '@/platform/desktop/pick-folder.js';
+import type { WorkspaceFilesPort } from '@/features/workspaces/application/index.js';
+import { surfaceReferenceFilesOf } from '@/app/composition/surface-reference-files.js';
 interface WorkspaceRoutesProps {
   bridge?: HostBridge | undefined;
   onCompose: (text: string) => void;
@@ -45,7 +49,9 @@ interface WorkspaceRoutesProps {
   summon?: SummonPort | undefined;
   dormantSkills?: DormantSkillsPort | undefined;
   onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
+  onSubmitCollaboration?: ((ref: SummonRef, prompt: string) => void) | undefined;
   assets: readonly LaunchpadAsset[];
+  workspaceFiles?: WorkspaceFilesPort | undefined;
   state: AppState;
 }
 export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
@@ -130,13 +136,40 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             summons: [...(props.summon?.experts ?? []), ...(props.summon?.teams ?? [])],
             connectors: props.connectors,
             capabilities: props.capabilities,
+            sessions: state.sessions.map((session) =>
+              session.sessionId === state.currentSessionId && props.summon?.summoned != null
+                ? { ...session, summon: props.summon.summoned }
+                : session,
+            ),
+            ...(state.currentSessionId === null
+              ? {}
+              : { currentSessionId: state.currentSessionId }),
+            composerSendShortcut: state.composerSendShortcut,
+            ...surfaceReferenceFilesOf({
+              workspaceFiles: props.workspaceFiles,
+              library: props.library,
+              sessionId: state.currentSessionId,
+            }),
             onWorkspace: (workspaceId) => {
               props.onSelectWorkspace(workspaceId);
               dispatch({ type: 'route', route: id });
             },
             onCompose: props.onCompose,
             onConfigureModel: () => dispatch({ type: 'open-settings' }),
+            onManagePlugins: () => dispatch({ type: 'route', route: 'connectors' }),
             onManageSkills: () => dispatch({ type: 'route', route: 'expert-skills' }),
+            /*
+             * **只在宿主真的给得出绝对路径时才交这一格**（`canPickFolderPath`）。
+             * 浏览器里 `showDirectoryPicker` 只拿得到目录名，交上去的会是 `project`
+             * 而不是 `/Users/me/project`——界面据"给没给"决定摆不摆那个按钮，
+             * 交一个必然失败的实现等于让它摆一个填出错路径的按钮。
+             */
+            ...(canPickFolderPath(window) ? { onPickFolder: () => pickFolderPath(window) } : {}),
+            onOpenSession: (sessionId) => dispatch({ type: 'select-session', sessionId }),
+            ...(props.onSummonTask === undefined ? {} : { onSummonTask: props.onSummonTask }),
+            ...(props.onSubmitCollaboration === undefined
+              ? {}
+              : { onSubmitCollaboration: props.onSubmitCollaboration }),
           }}
         />
       ))}

@@ -532,7 +532,17 @@ function applyOneFrame(
    * 不告诉投影层这一点，昨天那段对话下面会写着「0 毫秒」，而屏幕上毫无破绽。
    */
   const nextTranscript = applyFrameWith(current, frame, { replay });
-  const published = publishedLibraryRowOf(frame, sessionId);
+  /*
+   * **工作区从会话上取，不用"此刻打开的是哪个"。**
+   *
+   * 后者在切工作区、后台任务收场那一刻会指向别处，而这条产物属于**发布它的那条会话**。
+   * 取错一个的形态比取不到更坏：它会安静地把文件归到另一个工作区名下。
+   */
+  const published = publishedLibraryRowOf(
+    frame,
+    sessionId,
+    state.sessions.find((session) => session.sessionId === sessionId)?.workspaceId,
+  );
   /*
    * **回放的请求帧不进未决队列。**
    *

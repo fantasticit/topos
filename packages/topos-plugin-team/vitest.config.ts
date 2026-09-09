@@ -34,7 +34,8 @@ export default defineConfig({
   test: {
     globals: false,
     environment: 'node',
-    include: ['test/**/*.test.ts'],
+    include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
+    setupFiles: ['./test/surface-setup.ts'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',

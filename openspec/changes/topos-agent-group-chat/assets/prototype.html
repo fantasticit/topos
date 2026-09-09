@@ -1,0 +1,1184 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Agent 群聊与协作中心 UX</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --app: #111213;
+        --sidebar: #171819;
+        --panel: #1b1c1e;
+        --panel-2: #202123;
+        --panel-3: #27282b;
+        --hover: #292a2d;
+        --active: #303136;
+        --line: #303236;
+        --line-soft: #292a2e;
+        --ink: #f0f0ed;
+        --muted: #9b9c9f;
+        --faint: #6f7074;
+        --blue: #6698eb;
+        --blue-dim: #243651;
+        --green: #62b985;
+        --green-dim: #203b2c;
+        --amber: #d7a25b;
+        --amber-dim: #49351f;
+        --violet: #a58ae6;
+        --violet-dim: #342b4c;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Microsoft YaHei',
+          sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #070708;
+        color: var(--ink);
+      }
+      button {
+        color: inherit;
+        font: inherit;
+      }
+      svg {
+        display: block;
+      }
+      .icon {
+        width: 17px;
+        height: 17px;
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.8;
+      }
+      .screen {
+        width: 1440px;
+        height: 960px;
+        overflow: hidden;
+        background: var(--app);
+      }
+      .window {
+        display: grid;
+        grid-template-columns: 238px minmax(0, 1fr);
+        height: 100%;
+      }
+      .app-sidebar {
+        position: relative;
+        display: flex;
+        min-height: 0;
+        flex-direction: column;
+        gap: 10px;
+        padding: 46px 10px 12px;
+        border-right: 1px solid var(--line);
+        background: var(--sidebar);
+      }
+      .traffic {
+        position: absolute;
+        top: 18px;
+        left: 18px;
+        display: flex;
+        gap: 8px;
+      }
+      .traffic i {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: #45464a;
+      }
+      .brand {
+        display: flex;
+        height: 32px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 8px;
+      }
+      .brand strong {
+        font-size: 17px;
+        letter-spacing: 0.06em;
+      }
+      .brand-tools {
+        display: flex;
+        gap: 1px;
+      }
+      .icon-btn {
+        display: grid;
+        width: 29px;
+        height: 29px;
+        place-items: center;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+      }
+      .icon-btn:hover {
+        background: var(--hover);
+      }
+      .new-task {
+        display: flex;
+        height: 37px;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        border: 1px solid #3c3e42;
+        border-radius: 9px;
+        background: #f0f0ed;
+        color: #151617;
+        font-size: 13px;
+        font-weight: 650;
+      }
+      .nav {
+        display: grid;
+        gap: 2px;
+      }
+      .nav-item {
+        display: flex;
+        height: 34px;
+        align-items: center;
+        gap: 9px;
+        padding: 0 9px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: #c6c6c4;
+        font-size: 13px;
+        text-align: left;
+      }
+      .nav-item:hover {
+        background: var(--hover);
+      }
+      .nav-item.active {
+        background: var(--active);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .nav-item .new-badge {
+        margin-left: auto;
+        padding: 2px 6px;
+        border-radius: 5px;
+        background: var(--blue-dim);
+        color: #a9c8fb;
+        font-size: 10px;
+      }
+      .task-section {
+        min-height: 0;
+        flex: 1;
+        overflow: hidden;
+        border-top: 1px solid var(--line-soft);
+        padding-top: 8px;
+      }
+      .section-label {
+        display: flex;
+        height: 30px;
+        align-items: center;
+        padding: 0 9px;
+        color: var(--faint);
+        font-size: 11px;
+        font-weight: 650;
+        letter-spacing: 0.04em;
+      }
+      .section-label span {
+        flex: 1;
+      }
+      .workspace-row {
+        display: flex;
+        height: 33px;
+        align-items: center;
+        gap: 7px;
+        padding: 0 8px;
+        border-radius: 8px;
+        color: #c3c3c1;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .workspace-row .count {
+        margin-left: auto;
+        color: var(--faint);
+        font-weight: 400;
+      }
+      .session {
+        display: grid;
+        grid-template-columns: 7px minmax(0, 1fr) auto;
+        height: 30px;
+        align-items: center;
+        gap: 8px;
+        margin-left: 19px;
+        padding: 0 7px 0 10px;
+        border-radius: 7px;
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+      .session .title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .session .time {
+        color: var(--faint);
+        font-size: 10px;
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--faint);
+      }
+      .dot.running {
+        background: var(--blue);
+      }
+      .app-footer {
+        display: flex;
+        height: 36px;
+        align-items: center;
+        gap: 8px;
+        padding: 0 9px;
+        border-top: 1px solid var(--line-soft);
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .surface {
+        display: grid;
+        min-width: 0;
+        grid-template-rows: 52px minmax(0, 1fr);
+      }
+      .surface-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 18px;
+        border-bottom: 1px solid var(--line);
+        background: #171819;
+      }
+      .surface-title {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 13px;
+      }
+      .surface-title strong {
+        font-size: 14px;
+      }
+      .surface-title .slash {
+        color: var(--faint);
+      }
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--muted);
+      }
+      .layout {
+        display: grid;
+        min-width: 0;
+        min-height: 0;
+        grid-template-columns: 222px minmax(560px, 1fr) 278px;
+      }
+
+      .room-sidebar {
+        display: flex;
+        min-height: 0;
+        flex-direction: column;
+        border-right: 1px solid var(--line);
+        background: #18191b;
+      }
+      .room-head {
+        padding: 16px 14px 12px;
+      }
+      .room-head h1 {
+        margin: 0;
+        font-size: 17px;
+      }
+      .room-head p {
+        margin: 5px 0 0;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .workspace-select {
+        display: flex;
+        height: 36px;
+        align-items: center;
+        gap: 8px;
+        margin: 0 10px 11px;
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--panel-2);
+        font-size: 12px;
+      }
+      .workspace-select span {
+        flex: 1;
+      }
+      .room-label {
+        display: flex;
+        height: 30px;
+        align-items: center;
+        padding: 0 12px;
+        color: var(--faint);
+        font-size: 10.5px;
+        font-weight: 650;
+        letter-spacing: 0.04em;
+      }
+      .room-label span {
+        flex: 1;
+      }
+      .room {
+        display: grid;
+        grid-template-columns: 18px minmax(0, 1fr) auto;
+        min-height: 40px;
+        align-items: center;
+        gap: 7px;
+        margin: 1px 7px;
+        padding: 0 9px;
+        border-radius: 8px;
+        color: #b9b9b7;
+        font-size: 12px;
+      }
+      .room.active {
+        background: var(--active);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .room .room-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .room .unread {
+        display: grid;
+        min-width: 18px;
+        height: 18px;
+        place-items: center;
+        padding: 0 5px;
+        border-radius: 9px;
+        background: var(--blue);
+        color: #fff;
+        font-size: 10px;
+      }
+      .room .meta {
+        color: var(--faint);
+        font-size: 10px;
+      }
+      .room-footer {
+        margin-top: auto;
+        padding: 10px;
+        border-top: 1px solid var(--line-soft);
+      }
+      .add-room {
+        display: flex;
+        width: 100%;
+        height: 34px;
+        align-items: center;
+        gap: 8px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .chat {
+        display: grid;
+        min-width: 0;
+        min-height: 0;
+        grid-template-rows: 61px minmax(0, 1fr) auto;
+        background: var(--app);
+      }
+      .chat-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 21px;
+        border-bottom: 1px solid var(--line);
+      }
+      .chat-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .chat-title h2 {
+        margin: 0;
+        font-size: 15px;
+      }
+      .chat-title small {
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 10.5px;
+        font-weight: 400;
+      }
+      .presence-stack {
+        display: flex;
+        padding-left: 7px;
+      }
+      .mini-avatar {
+        display: grid;
+        width: 24px;
+        height: 24px;
+        margin-left: -7px;
+        place-items: center;
+        border: 2px solid var(--app);
+        border-radius: 50%;
+        background: var(--panel-3);
+        color: #d7d7d4;
+        font-size: 9px;
+        font-weight: 700;
+      }
+      .timeline {
+        min-height: 0;
+        overflow: hidden;
+        padding: 20px 22px 8px;
+      }
+      .date-sep {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 18px;
+        color: var(--faint);
+        font-size: 10px;
+      }
+      .date-sep::before,
+      .date-sep::after {
+        height: 1px;
+        flex: 1;
+        background: var(--line-soft);
+        content: '';
+      }
+      .message {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr);
+        gap: 10px;
+        margin-bottom: 17px;
+      }
+      .avatar {
+        display: grid;
+        width: 32px;
+        height: 32px;
+        place-items: center;
+        border-radius: 9px;
+        background: #343539;
+        color: #e4e4e1;
+        font-size: 10px;
+        font-weight: 750;
+      }
+      .avatar.you {
+        background: #e6e6e2;
+        color: #1b1b1c;
+      }
+      .avatar.claude {
+        background: #503529;
+        color: #f3c5a9;
+      }
+      .avatar.codex {
+        background: #1f4036;
+        color: #a9ddc7;
+      }
+      .message-head {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 20px;
+      }
+      .message-head strong {
+        font-size: 12.5px;
+      }
+      .message-head time {
+        color: var(--faint);
+        font-size: 10px;
+      }
+      .message-copy {
+        margin-top: 4px;
+        color: #d4d4d1;
+        font-size: 12.5px;
+        line-height: 1.6;
+      }
+      .mention {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 4px;
+        background: var(--blue-dim);
+        color: #b7d1fb;
+        padding: 0 4px;
+        font-weight: 600;
+      }
+      .dispatch {
+        margin: -4px 0 18px 42px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        background: var(--panel);
+      }
+      .dispatch-head {
+        display: flex;
+        min-height: 38px;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        border-bottom: 1px solid var(--line-soft);
+        font-size: 11px;
+      }
+      .dispatch-head strong {
+        font-size: 12px;
+      }
+      .dispatch-head .open {
+        margin-left: auto;
+        color: var(--blue);
+      }
+      .flow {
+        display: grid;
+        grid-template-columns: 1fr 26px 1fr 26px 1fr;
+        align-items: center;
+        padding: 11px 12px;
+      }
+      .flow-step {
+        min-width: 0;
+      }
+      .step-label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: #d5d5d2;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .step-label i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--faint);
+      }
+      .step-label i.done {
+        background: var(--green);
+      }
+      .step-label i.running {
+        background: var(--blue);
+        box-shadow: 0 0 0 3px rgb(102 152 235 / 14%);
+      }
+      .step-meta {
+        margin: 4px 0 0 13px;
+        overflow: hidden;
+        color: var(--faint);
+        font-size: 9.5px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .flow-arrow {
+        color: var(--faint);
+      }
+      .result-box {
+        margin-top: 8px;
+        padding: 9px 10px;
+        border-left: 2px solid var(--green);
+        background: #181d1a;
+        color: #bfc8c1;
+        font-size: 11px;
+        line-height: 1.55;
+      }
+      .result-meta {
+        display: flex;
+        gap: 12px;
+        margin-top: 5px;
+        color: var(--muted);
+        font-size: 10px;
+      }
+      .running-line {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 7px;
+        color: #b9c9e1;
+        font-size: 10.5px;
+      }
+      .pulse {
+        width: 7px;
+        height: 7px;
+        border: 2px solid var(--blue);
+        border-radius: 50%;
+      }
+
+      .compose-wrap {
+        padding: 8px 18px 18px;
+      }
+      .dispatch-preview {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 31px;
+        padding: 0 11px;
+        border: 1px solid #30415d;
+        border-bottom: 0;
+        border-radius: 10px 10px 0 0;
+        background: #182131;
+        color: #b8c8e2;
+        font-size: 10px;
+      }
+      .dispatch-preview strong {
+        color: #d5e2f6;
+      }
+      .composer {
+        border: 1px solid #414349;
+        border-radius: 0 0 13px 13px;
+        background: var(--panel-2);
+        box-shadow: 0 12px 30px rgb(0 0 0 / 18%);
+      }
+      .editor {
+        min-height: 60px;
+        padding: 13px 14px 8px;
+        color: #d9d9d6;
+        font-size: 12.5px;
+        line-height: 1.6;
+        outline: 0;
+      }
+      .composer-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 9px 9px;
+        color: var(--muted);
+      }
+      .compose-tools {
+        display: flex;
+        gap: 2px;
+      }
+      .compose-tools .icon-btn {
+        width: 27px;
+        height: 27px;
+      }
+      .send {
+        display: flex;
+        height: 29px;
+        align-items: center;
+        gap: 5px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 8px;
+        background: #e9e9e5;
+        color: #171819;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .members {
+        min-height: 0;
+        overflow: hidden;
+        border-left: 1px solid var(--line);
+        background: #18191b;
+      }
+      .members section {
+        padding: 15px 14px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .panel-head {
+        display: flex;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      .panel-head h3 {
+        flex: 1;
+        margin: 0;
+        font-size: 11.5px;
+      }
+      .panel-head span {
+        color: var(--faint);
+        font-size: 10px;
+      }
+      .manage-link {
+        margin-left: auto;
+        border: 0;
+        background: transparent;
+        color: var(--blue);
+        font-size: 10px;
+      }
+      .member {
+        display: grid;
+        grid-template-columns: 30px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 9px;
+        min-height: 48px;
+      }
+      .member-avatar {
+        position: relative;
+        display: grid;
+        width: 30px;
+        height: 30px;
+        place-items: center;
+        border-radius: 9px;
+        background: #343539;
+        font-size: 9px;
+        font-weight: 750;
+      }
+      .member-avatar::after {
+        position: absolute;
+        right: -2px;
+        bottom: -2px;
+        width: 7px;
+        height: 7px;
+        border: 2px solid #18191b;
+        border-radius: 50%;
+        background: var(--green);
+        content: '';
+      }
+      .member-avatar.busy::after {
+        background: var(--blue);
+      }
+      .member-avatar.wait::after {
+        background: var(--amber);
+      }
+      .member-copy {
+        min-width: 0;
+      }
+      .member-copy strong {
+        display: block;
+        overflow: hidden;
+        font-size: 11.5px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .member-copy small {
+        display: block;
+        margin-top: 3px;
+        overflow: hidden;
+        color: var(--muted);
+        font-size: 9.5px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .member-state {
+        color: var(--muted);
+        font-size: 9px;
+      }
+      .work-summary {
+        display: grid;
+        gap: 11px;
+      }
+      .progress-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+      .progress-row strong {
+        font-size: 18px;
+      }
+      .progress-row span {
+        color: var(--muted);
+        font-size: 10px;
+      }
+      .progress {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 3px;
+      }
+      .progress i {
+        height: 4px;
+        border-radius: 3px;
+        background: #37383d;
+      }
+      .progress i.done {
+        background: var(--green);
+      }
+      .progress i.running {
+        background: var(--blue);
+      }
+      .work-line {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--muted);
+        font-size: 10px;
+      }
+      .work-line i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--faint);
+      }
+      .work-line i.done {
+        background: var(--green);
+      }
+      .work-line i.running {
+        background: var(--blue);
+      }
+      .context-row {
+        display: flex;
+        min-height: 31px;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 10.5px;
+      }
+      .context-row strong {
+        color: #cacac7;
+        font-weight: 550;
+      }
+      .context-row span {
+        margin-left: auto;
+        color: var(--faint);
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-4-4" />
+      </symbol>
+      <symbol id="panel" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M9 4v16" />
+      </symbol>
+      <symbol id="bot" viewBox="0 0 24 24">
+        <rect x="4" y="7" width="16" height="13" rx="3" />
+        <path d="M12 3v4M8 12h.01M16 12h.01M8 16h8" />
+      </symbol>
+      <symbol id="files" viewBox="0 0 24 24">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+        <path d="M14 2v6h6" />
+      </symbol>
+      <symbol id="puzzle" viewBox="0 0 24 24">
+        <path
+          d="M8.5 3H5a2 2 0 0 0-2 2v3.5a2.5 2.5 0 1 1 0 5V17a2 2 0 0 0 2 2h3.5a2.5 2.5 0 1 1 5 0H17a2 2 0 0 0 2-2v-3.5a2.5 2.5 0 1 0 0-5V5a2 2 0 0 0-2-2h-3.5a2.5 2.5 0 1 0-5 0Z"
+        />
+      </symbol>
+      <symbol id="users" viewBox="0 0 24 24">
+        <path
+          d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"
+        />
+      </symbol>
+      <symbol id="hash" viewBox="0 0 24 24">
+        <path d="M4 9h16M3 15h16M10 3 8 21M16 3l-2 18" />
+      </symbol>
+      <symbol id="folder" viewBox="0 0 24 24">
+        <path d="M3 6.8a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8.7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+      </symbol>
+      <symbol id="chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" /></symbol>
+      <symbol id="more" viewBox="0 0 24 24">
+        <circle cx="5" cy="12" r="1" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+        <circle cx="19" cy="12" r="1" fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path
+          d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1A8 8 0 0 0 15 6.2L14.7 4h-4L10 6.4a8 8 0 0 0-1.5.8L6.2 6.1l-2 3.4L6.1 11a7 7 0 0 0 0 2L4.2 14.5l2 3.4 2.3-1.1a8 8 0 0 0 1.5.8l.7 2.4h4l.4-2.2a8 8 0 0 0 1.5-.9l2.4 1 2-3.4-2-1.5a7 7 0 0 0 .1-1Z"
+        />
+      </symbol>
+      <symbol id="paperclip" viewBox="0 0 24 24">
+        <path
+          d="m21.4 11.6-8.8 8.8a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"
+        />
+      </symbol>
+      <symbol id="at" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
+      </symbol>
+      <symbol id="workflow" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="6" height="6" rx="2" />
+        <rect x="15" y="15" width="6" height="6" rx="2" />
+        <path d="M9 6h3a3 3 0 0 1 3 3v6" />
+      </symbol>
+      <symbol id="external" viewBox="0 0 24 24">
+        <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14M14 7l5 5-5 5" /></symbol>
+      <symbol id="info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5M12 8h.01" />
+      </symbol>
+    </svg>
+    <main class="screen">
+      <div class="window">
+        <aside class="app-sidebar">
+          <div class="traffic"><i></i><i></i><i></i></div>
+          <div class="brand">
+            <strong>象外</strong>
+            <div class="brand-tools">
+              <button class="icon-btn">
+                <svg class="icon"><use href="#search" /></svg></button
+              ><button class="icon-btn">
+                <svg class="icon"><use href="#panel" /></svg>
+              </button>
+            </div>
+          </div>
+          <button class="new-task">
+            <svg class="icon"><use href="#plus" /></svg>新建任务
+          </button>
+          <nav class="nav">
+            <button class="nav-item">
+              <svg class="icon"><use href="#bot" /></svg>助理
+            </button>
+            <button class="nav-item">
+              <svg class="icon"><use href="#files" /></svg>我的文件
+            </button>
+            <button class="nav-item">
+              <svg class="icon"><use href="#puzzle" /></svg>专家与技能
+            </button>
+            <button class="nav-item active">
+              <svg class="icon"><use href="#users" /></svg>协作中心<span class="new-badge">新</span>
+            </button>
+            <button class="nav-item">
+              <svg class="icon"><use href="#puzzle" /></svg>插件
+            </button>
+          </nav>
+          <section class="task-section">
+            <div class="section-label">
+              <span>任务</span><svg class="icon" style="width: 14px"><use href="#plus" /></svg>
+            </div>
+            <div class="workspace-row">
+              <svg class="icon" style="width: 14px"><use href="#folder" /></svg><span>Topos</span
+              ><span class="count">4</span>
+            </div>
+            <div class="session">
+              <i class="dot running"></i><span class="title">Agent 协作插件</span
+              ><span class="time">现在</span>
+            </div>
+            <div class="session">
+              <i class="dot"></i><span class="title">运行时适配边界</span
+              ><span class="time">2时</span>
+            </div>
+            <div class="session">
+              <i class="dot"></i><span class="title">插件模型绑定</span
+              ><span class="time">周一</span>
+            </div>
+            <div class="workspace-row">
+              <svg class="icon" style="width: 14px"><use href="#folder" /></svg
+              ><span>个人知识库</span><span class="count">2</span>
+            </div>
+          </section>
+          <div class="app-footer">
+            <svg class="icon"><use href="#settings" /></svg>设置
+          </div>
+        </aside>
+
+        <section class="surface">
+          <header class="surface-top">
+            <div class="surface-title">
+              <strong>协作中心</strong><span class="slash">/</span><span>Topos</span>
+            </div>
+            <div class="top-actions">
+              <button class="icon-btn">
+                <svg class="icon"><use href="#search" /></svg></button
+              ><button class="icon-btn">
+                <svg class="icon"><use href="#more" /></svg>
+              </button>
+            </div>
+          </header>
+          <div class="layout">
+            <aside class="room-sidebar">
+              <header class="room-head">
+                <h1>项目群聊</h1>
+                <p>与 Agent 团队共同推进工作</p>
+              </header>
+              <div class="workspace-select">
+                <svg class="icon"><use href="#folder" /></svg><span>Topos</span
+                ><svg class="icon" style="width: 14px"><use href="#chevron" /></svg>
+              </div>
+              <div class="room-label">
+                <span>群聊</span><svg class="icon" style="width: 14px"><use href="#plus" /></svg>
+              </div>
+              <div class="room active">
+                <svg class="icon"><use href="#users" /></svg><span class="room-name">项目协作</span
+                ><span class="unread">2</span>
+              </div>
+              <div class="room">
+                <svg class="icon"><use href="#hash" /></svg><span class="room-name">产品与架构</span
+                ><span class="meta">刚刚</span>
+              </div>
+              <div class="room-label" style="margin-top: 9px"><span>工作主题</span></div>
+              <div class="room">
+                <svg class="icon"><use href="#hash" /></svg><span class="room-name">登录模块</span
+                ><span class="meta">3</span>
+              </div>
+              <div class="room">
+                <svg class="icon"><use href="#hash" /></svg
+                ><span class="room-name">远程 Agent 接入</span><span class="meta">1</span>
+              </div>
+              <div class="room">
+                <svg class="icon"><use href="#hash" /></svg><span class="room-name">任务看板</span>
+              </div>
+              <footer class="room-footer">
+                <button class="add-room">
+                  <svg class="icon"><use href="#plus" /></svg>新建群聊
+                </button>
+              </footer>
+            </aside>
+
+            <section class="chat">
+              <header class="chat-head">
+                <div class="chat-title">
+                  <svg class="icon"><use href="#users" /></svg>
+                  <div>
+                    <h2>项目协作</h2>
+                    <small>项目主群 · 4 名成员</small>
+                  </div>
+                </div>
+                <div class="presence-stack">
+                  <span class="mini-avatar">你</span><span class="mini-avatar">主</span
+                  ><span class="mini-avatar">CC</span><span class="mini-avatar">CX</span>
+                </div>
+              </header>
+              <div class="timeline">
+                <div class="date-sep">今天 09:41</div>
+                <article class="message">
+                  <span class="avatar you">你</span>
+                  <div>
+                    <div class="message-head"><strong>你</strong><time>09:41</time></div>
+                    <div class="message-copy">
+                      <span class="mention">@Claude Code</span> 实现登录模块，完成后让
+                      <span class="mention">@Codex</span> 评审。重点检查会话安全和测试覆盖。
+                    </div>
+                  </div>
+                </article>
+                <section class="dispatch">
+                  <header class="dispatch-head">
+                    <svg class="icon" style="color: var(--violet)"><use href="#workflow" /></svg
+                    ><strong>主协调 Agent 已创建 3 个工作项</strong
+                    ><span class="open">打开任务看板</span
+                    ><svg class="icon" style="width: 13px; color: var(--blue)">
+                      <use href="#external" />
+                    </svg>
+                  </header>
+                  <div class="flow">
+                    <div class="flow-step">
+                      <div class="step-label"><i class="done"></i>实现登录模块</div>
+                      <div class="step-meta">Claude Code · 已完成</div>
+                    </div>
+                    <svg class="icon flow-arrow"><use href="#arrow" /></svg>
+                    <div class="flow-step">
+                      <div class="step-label"><i class="running"></i>代码评审</div>
+                      <div class="step-meta">Codex · 执行中</div>
+                    </div>
+                    <svg class="icon flow-arrow"><use href="#arrow" /></svg>
+                    <div class="flow-step">
+                      <div class="step-label"><i></i>汇总结论</div>
+                      <div class="step-meta">主协调 Agent · 等待</div>
+                    </div>
+                  </div>
+                </section>
+                <article class="message">
+                  <span class="avatar claude">CC</span>
+                  <div>
+                    <div class="message-head"><strong>Claude Code</strong><time>10:08</time></div>
+                    <div class="message-copy">
+                      登录模块已实现，包含会话轮换、退出失效和 12 条行为测试。
+                    </div>
+                    <div class="result-box">
+                      已修改 8 个文件 · 新增 426 行 · 删除 37 行
+                      <div class="result-meta">
+                        <span>✓ 测试 48/48</span><span>✓ 类型检查</span><span>查看变更</span>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+                <article class="message" style="margin-bottom: 0">
+                  <span class="avatar codex">CX</span>
+                  <div>
+                    <div class="message-head"><strong>Codex</strong><time>10:09</time></div>
+                    <div class="message-copy">
+                      我已接手评审，将核对鉴权边界、并发会话和回归测试。
+                    </div>
+                    <div class="running-line">
+                      <i class="pulse"></i>正在检查变更 · 已读取 6 / 8 个文件
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <div class="compose-wrap">
+                <div class="dispatch-preview">
+                  <svg class="icon" style="width: 14px"><use href="#info" /></svg
+                  ><strong>发送前预览</strong><span>立即交给 Claude Code，完成后由 Codex 评审</span>
+                </div>
+                <div class="composer">
+                  <div class="editor" contenteditable="true">
+                    <span class="mention">@Claude Code</span> 修复评审提出的问题，再请
+                    <span class="mention">@Codex</span> 复核
+                  </div>
+                  <footer class="composer-foot">
+                    <div class="compose-tools">
+                      <button class="icon-btn" title="提及成员">
+                        <svg class="icon"><use href="#at" /></svg></button
+                      ><button class="icon-btn" title="添加文件">
+                        <svg class="icon"><use href="#paperclip" /></svg>
+                      </button>
+                    </div>
+                    <button class="send">发送 <span>⌘↵</span></button>
+                  </footer>
+                </div>
+              </div>
+            </section>
+
+            <aside class="members">
+              <section>
+                <header class="panel-head">
+                  <h3>群成员 · 4</h3>
+                  <button class="manage-link">管理成员</button>
+                </header>
+                <div class="member">
+                  <span class="member-avatar">主</span>
+                  <div class="member-copy">
+                    <strong>主协调 Agent</strong><small>任务拆解与调度</small>
+                  </div>
+                  <span class="member-state">在线</span>
+                </div>
+                <div class="member">
+                  <span class="member-avatar busy" style="background: #503529; color: #f3c5a9"
+                    >CC</span
+                  >
+                  <div class="member-copy">
+                    <strong>Claude Code</strong><small>本机 · 开发</small>
+                  </div>
+                  <span class="member-state">可用</span>
+                </div>
+                <div class="member">
+                  <span class="member-avatar busy" style="background: #1f4036; color: #a9ddc7"
+                    >CX</span
+                  >
+                  <div class="member-copy"><strong>Codex</strong><small>本机 · 评审</small></div>
+                  <span class="member-state">执行中</span>
+                </div>
+                <div class="member">
+                  <span class="member-avatar wait">QA</span>
+                  <div class="member-copy">
+                    <strong>测试 Agent</strong><small>远程 · 质量验证</small>
+                  </div>
+                  <span class="member-state">可用</span>
+                </div>
+              </section>
+              <section>
+                <header class="panel-head">
+                  <h3>本群工作</h3>
+                  <span>打开看板</span>
+                </header>
+                <div class="work-summary">
+                  <div class="progress-row"><strong>1 / 3</strong><span>工作项已完成</span></div>
+                  <div class="progress"><i class="done"></i><i class="running"></i><i></i></div>
+                  <div class="work-line"><i class="done"></i><span>实现登录模块</span></div>
+                  <div class="work-line"><i class="running"></i><span>代码评审 · 进行中</span></div>
+                  <div class="work-line"><i></i><span>汇总结论 · 等待</span></div>
+                </div>
+              </section>
+              <section>
+                <header class="panel-head"><h3>协作上下文</h3></header>
+                <div class="context-row">
+                  <svg class="icon"><use href="#folder" /></svg><strong>Topos</strong
+                  ><span>工作区</span>
+                </div>
+                <div class="context-row">
+                  <svg class="icon"><use href="#files" /></svg><strong>登录模块</strong
+                  ><span>8 个文件</span>
+                </div>
+                <div class="context-row">
+                  <svg class="icon"><use href="#workflow" /></svg><strong>开发 → 评审</strong
+                  ><span>工作流</span>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

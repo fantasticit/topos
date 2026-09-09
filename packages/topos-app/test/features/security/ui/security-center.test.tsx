@@ -444,3 +444,43 @@ describe('安全治理结果与归属', () => {
     await waitFor(() => expect(port.setRuleEnabled).toHaveBeenCalledTimes(2));
   });
 });
+
+describe('审批规则页的新建入口（UX-23）', () => {
+  /*
+   * **Wire 未完成不算完成**：`SecurityRuleCreate` 自己的用例证明得了表单，
+   * 证明不了它出现在"审批规则"那一页上、且拿到了高风险开关的真实值。
+   */
+  it('开了高风险长期授权时，规则页上建得出一条放开整个工具的规则', async () => {
+    const port = securityPort();
+    const permissive: SecurityPort = {
+      ...port,
+      loadOverview: async () => {
+        const base = await port.loadOverview();
+        return {
+          ...base,
+          settings: { ...base.settings, allowHighRiskPersistentGrants: true },
+        };
+      },
+    };
+    const screen = render(<SecurityCenter port={permissive} sandboxMode="workspace-write" />);
+
+    await userEvent.click(await screen.findByRole('button', { name: '审批规则' }));
+    await userEvent.type(await screen.findByRole('textbox', { name: '工具' }), 'Bash');
+    await userEvent.click(screen.getByRole('button', { name: '保存规则' }));
+
+    await waitFor(() => {
+      expect(permissive.saveRule).toHaveBeenCalled();
+    });
+    expect((permissive.saveRule as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).toMatchObject({
+      matcher: { kind: 'tool', toolId: 'Bash' },
+    });
+  });
+
+  it('未开启高风险长期授权时，规则页不提供这张表', async () => {
+    const screen = render(<SecurityCenter port={securityPort()} sandboxMode="workspace-write" />);
+
+    await userEvent.click(await screen.findByRole('button', { name: '审批规则' }));
+
+    expect(screen.queryByRole('button', { name: '保存规则' })).toBeNull();
+  });
+});

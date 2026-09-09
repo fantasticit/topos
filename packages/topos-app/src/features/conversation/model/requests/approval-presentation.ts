@@ -26,6 +26,8 @@ export function approvalTargetLabel(target: Target): string {
       return `${target.resource} ≤ ${String(target.max)}`;
     case 'exact-call':
       return `${target.toolId}（完整入参完全相同的调用）`;
+    case 'tool':
+      return `${target.toolId}（${sandboxLabel(target.sandboxMode)}）`;
   }
 }
 
@@ -73,6 +75,16 @@ export function approvalCandidateLabel(candidate: ApprovalCandidate): string {
   if (matcher?.kind === 'external-tool') {
     return `${scope}${action}${matcher.tool === undefined ? '整项服务' : '此工具'}`;
   }
+  /*
+   * **把工具名写进来，不写"此类操作"。**
+   *
+   * 这一档是所有候选里最宽的一个——它放行的是这个工具在这次任务里的全部调用。
+   * 用户按下它之前必须知道自己放行的是什么，而"允许此类操作"这句话什么都没说
+   * （`rules/user-facing-copy.md`：判据是读完知不知道下一步会发生什么）。
+   */
+  if (matcher?.kind === 'tool') {
+    return `${scope}不再询问 ${matcher.toolId}`;
+  }
   return `${scope}${action}此类操作`;
 }
 
@@ -84,6 +96,10 @@ export function approvalCandidateRange(candidate: ApprovalCandidate, target?: Ta
   }
   if (matcher?.kind === 'command-pattern') {
     parts.push('参数可变，不限制文件路径');
+  }
+  if (matcher?.kind === 'tool') {
+    // 两句都要：一句说清放行到什么份上，一句说清**没有**放行什么。
+    parts.push('该工具的全部调用', '沙箱边界与拒绝规则仍然生效');
   }
   if (matcher?.kind === 'path' && candidate.scope !== 'call') {
     parts.push('包含子目录');

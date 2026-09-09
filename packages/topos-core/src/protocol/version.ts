@@ -378,7 +378,18 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  */
 /** 28：命令审批可选携带冻结的完整原文，保留原始风险原因；旧端忽略新增字段。 */
 /** 29：新增有界命令通配匹配器和可选多规则命中编号；旧精确候选与应答字段保持兼容。 */
-export const PROTOCOL_MINOR_VERSION = 29;
+/** 30：`member.started` 可选携带实际执行环境；旧端忽略，新端对旧事件不推断。 */
+/**
+ * - **31**：新增 `member.progress`——成员还在跑时报一句"此刻在做什么"。只发给界面，
+ *   不进团长上下文也不进黑板；老端经逃生舱忽略，回到只有一条运行光带的旧形态。
+ */
+/**
+ * - **32**：审批候选新增 `tool` 匹配器——「这个工具在这个沙箱模式下不再逐条询问」。
+ *   只对 `command` 与 `exact-call` 两类目标生效、绑沙箱模式；会话级随任务消失，
+ *   持久到工作区要先开高风险长期授权。
+ *   旧端不认识这个 kind：它只会少一个候选，既有候选一字未动。
+ */
+export const PROTOCOL_MINOR_VERSION = 32;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

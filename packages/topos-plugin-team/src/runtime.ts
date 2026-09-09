@@ -56,7 +56,7 @@ import { openBlackboardCursors, type BlackboardCursors } from './blackboard-curs
 import { memberAwareClaim, type MemberSettledHook } from './member-claim.js';
 import type { MemberRegistry, MemberRegistryOptions } from './member-registry.js';
 import { createMemberRegistry } from './member-registry.js';
-import { teamPromptVars } from './prompt.js';
+import { teamPromptVars, type MemberRuntimeLabels } from './prompt.js';
 import { createTeamAdminTools } from './admin-tools.js';
 import { createTeamTools } from './tools.js';
 import {
@@ -182,6 +182,12 @@ export interface TeamRuntimeConfig {
    * **不给就一个根都不开。**
    */
   readonly extraWritableRoots?: readonly string[] | undefined;
+  /**
+   * **每位成员实际由谁在跑**，按稳定专家标识索引（见 `prompt.ts` 的
+   * `MemberRuntimeLabels`）。由组合根填：运行方式是 Agent 档案上的事实，本包只认识
+   * 团队配置。不给即名单与从前逐字相同——明确的降级，不是猜一个。
+   */
+  readonly memberRuntimes?: MemberRuntimeLabels | undefined;
 }
 
 /** 「能不能召集和组建」那份配置。 */
@@ -819,7 +825,8 @@ export function teamPromptFlags(config: TeamHostConfig): Readonly<Record<string,
  * 再拿一个空串把这里的真值顶掉。
  */
 export function teamPromptVarsOf(config: TeamHostConfig): Readonly<Record<string, string>> {
-  return teamPromptVars(teamConfigOf(config)?.config);
+  const team = teamConfigOf(config);
+  return teamPromptVars(team?.config, team?.memberRuntimes ?? {});
 }
 
 export { MEMBER_ASSIGNEE_KIND };

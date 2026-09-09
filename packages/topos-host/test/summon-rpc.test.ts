@@ -113,6 +113,32 @@ describe('控制面：召唤', () => {
     });
   });
 
+  it('团队成员清单带出 Agent 档案配置的运行环境，供后续 @ 时辨认', async () => {
+    await withSession(async (host, workspace) => {
+      await workspace.process.docs.write(
+        path.join(workspace.scope.paths.dir, 'agents', 'claude-reviewer.json'),
+        JSON.stringify({
+          id: 'claude-reviewer',
+          displayName: '本机评审',
+          description: '在本机评审变更',
+          instructions: '逐项核对',
+          expert: 'reviewer',
+          tools: [],
+          runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
+        }),
+      );
+      const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));
+      const team = (listed.teams as { id: string; members: Record<string, unknown>[] }[]).find(
+        (one) => one.id === 'review',
+      );
+      const member = team?.members.find((one) => one.id === '审阅');
+
+      expect(member?.expert).toBe('reviewer');
+      expect(member?.execution).toEqual({ kind: 'local-cli', provider: 'claude-code' });
+      expect(JSON.stringify(member)).not.toContain('/opt/bin/claude');
+    });
+  });
+
   it('列出来的每一条都带着它自带的技能名，界面据此说得出「召唤后才可用」', async () => {
     await withSession(async (host) => {
       const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));

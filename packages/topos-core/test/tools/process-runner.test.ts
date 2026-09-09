@@ -69,6 +69,22 @@ describe('createNodeProcessRunner', () => {
     expect(result.stdout).toBe('yes|/usr/bin:/bin');
   });
 
+  it('端口没有 stdin 输入时，子进程从起跑起就收到 EOF', async () => {
+    const result = await runner.run({
+      ...base,
+      argv: [
+        process.execPath,
+        '-e',
+        "process.stdin.once('end',()=>process.stdout.write('eof'));process.stdin.resume()",
+      ],
+      timeoutMs: 250,
+    });
+
+    expect(result.timedOut).toBe(false);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toBe('eof');
+  });
+
   it('空 argv 被拒绝，不去 spawn 一个空程序名', async () => {
     await expect(runner.run({ ...base, argv: [] })).rejects.toThrow(/argv/i);
   });

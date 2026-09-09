@@ -47,7 +47,13 @@ function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, 
   const grouped = new Map<string, T[]>();
   for (const row of rows) {
     const key = keyOf(row);
-    grouped.set(key, [...(grouped.get(key) ?? []), row]);
+    // 往里推，不重建：重建的话同一组每多一行就要复制一次前面所有行，整体是平方级。
+    const bucket = grouped.get(key);
+    if (bucket === undefined) {
+      grouped.set(key, [row]);
+    } else {
+      bucket.push(row);
+    }
   }
   return grouped;
 }
@@ -96,6 +102,21 @@ function prefixTree(
           children: prefixTree(node.children, workspaceId, sessionId),
         }),
   }));
+}
+
+/**
+ * 这棵树的**形状签名**。
+ *
+ * 表格的默认展开只在挂载那一刻生效，界面靠一个随树变化的 `key` 逼它重挂。签名此前只含
+ * 工作区与任务标识——于是在同一个任务下翻到下一页时它一个字都没变，新页的目录仍然收着。
+ */
+export function hierarchySignatureOf(nodes: readonly LibraryTreeNode[]): string {
+  return nodes
+    .flatMap((node) => [
+      node.id,
+      ...(node.children === undefined ? [] : [hierarchySignatureOf(node.children)]),
+    ])
+    .join('\0');
 }
 
 function workspaceNameOf(id: string): string {

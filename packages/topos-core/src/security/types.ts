@@ -159,6 +159,13 @@ export interface ApprovalSubject {
   /** 宿主按真实路径、连接摘要等冻结出的结构化目标。 */
   readonly target?: ApprovalMatcher | undefined;
   readonly pathTarget?: 'file' | 'directory' | undefined;
+  /**
+   * 这次运行的沙箱模式。**只给「按工具放行」那一档用**（`ApprovalMatcher` 的 `tool`）：
+   * 它绑在模式上，而模式不在任何一个目标匹配器里（`command` 只带命令哈希）。
+   *
+   * 可缺省：拿不到就不生成那一档候选（fail-closed）。缺省一个值等于替用户假定边界。
+   */
+  readonly sandboxMode?: 'read-only' | 'workspace-write' | 'danger-full-access' | undefined;
   readonly searchesDescendants?: boolean | undefined;
   /** 当前沙箱的结构化边界要求显式批准，本字段不改变沙箱本身。 */
   readonly requiresApproval?: boolean | undefined;

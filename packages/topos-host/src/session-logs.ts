@@ -23,6 +23,7 @@ import { isMemberSessionId, memberSessionIdOf } from '@topos/plugin-team';
 import type { ChildSessionLog, SessionRecords } from '@topos/core/observability';
 
 import type { ToposHost } from './host.js';
+import { readSessionSummon } from './session-team.js';
 import type { HostSession } from './types.js';
 
 /**
@@ -203,10 +204,13 @@ export async function titledSessions(
 ): Promise<readonly HostSession[]> {
   const out: HostSession[] = [];
   const names = await assistantSessionNames(host);
+  const workspace = await host.workspaceOf(workspaceId);
   for (const session of sessions) {
+    const summon = await readSessionSummon(workspace, session.sessionId, host.env);
+    const withSummon = summon === undefined ? session : { ...session, summon };
     const assistantName = names.get(session.sessionId);
     if (assistantName !== undefined) {
-      out.push({ ...session, title: assistantName.assistantName, ...assistantName });
+      out.push({ ...withSummon, title: assistantName.assistantName, ...assistantName });
       continue;
     }
     const title = await firstUserTextOf(
@@ -214,7 +218,7 @@ export async function titledSessions(
       session.workspaceId || workspaceId,
       session.sessionId,
     );
-    out.push(title === undefined ? session : { ...session, title });
+    out.push(title === undefined ? withSummon : { ...withSummon, title });
   }
   return out;
 }

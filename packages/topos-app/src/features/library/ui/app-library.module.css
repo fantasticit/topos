@@ -236,9 +236,27 @@
 
 .name {
   display: inline-flex;
+  max-width: 100%;
   align-items: baseline;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.nameText {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nameText:focus-visible {
+  border-radius: var(--radius-control);
+  outline: 2px solid hsl(var(--tone-blue));
+  outline-offset: 2px;
 }
 
 .name[data-library-node='workspace'],
@@ -256,6 +274,7 @@
 }
 
 .groupCount {
+  flex: none;
   padding-inline: 7px;
   border-radius: var(--radius-pill);
   background: hsl(var(--foreground) / 0.08);

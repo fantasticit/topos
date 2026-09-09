@@ -4,7 +4,12 @@
  * 事件只描述"发生了什么"，不描述"该怎么显示"——渲染是宿主的事。
  * 因此这里出现的都是枚举与结构化字段，不放供直接展示的文案。
  */
-import type { MemberReportEvent, MemberStartedEvent, MemberStatusEvent } from './member.js';
+import type {
+  MemberProgressEvent,
+  MemberReportEvent,
+  MemberStartedEvent,
+  MemberStatusEvent,
+} from './member.js';
 import type { SubagentReportEvent, SubagentStartedEvent, SubagentStatusEvent } from './subagent.js';
 import type { WorkDeltaEvent, WorkFocusEvent } from './work.js';
 
@@ -427,6 +432,7 @@ export type KnownAgentEvent =
   | MemberStartedEvent
   | MemberStatusEvent
   | MemberReportEvent
+  | MemberProgressEvent
   | NoticeEvent
   | ErrorEvent;
 
@@ -481,6 +487,7 @@ const KNOWN_EVENT_TYPES: Readonly<Record<KnownAgentEventType, true>> = {
   'member.started': true,
   'member.status': true,
   'member.report': true,
+  'member.progress': true,
   notice: true,
   error: true,
 };

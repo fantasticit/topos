@@ -50,6 +50,7 @@ export interface SummonPort {
   /** 选择器要露面了，重新取一次目录。**不给即不刷新**，不是"点了没反应"。 */
   readonly onOpen?: (() => void) | undefined;
   readonly onSummon?: ((ref: SummonRef) => void) | undefined;
+  readonly onSummonInSession?: ((ref: SummonRef, sessionId: string) => Promise<void>) | undefined;
   readonly onClear?: (() => void) | undefined;
 }
 
@@ -134,6 +135,11 @@ export function useSummon(input: SummonPortInput): SummonPort {
           },
           onSummon: (ref: SummonRef) => {
             setPending(ref);
+          },
+          onSummonInSession: async (ref: SummonRef, targetSessionId: string) => {
+            await service.selectSummon({ workspaceId, sessionId: targetSessionId, ref });
+            setHostSummon(ref);
+            setPending(undefined);
           },
           onClear: () => {
             setPending(null);

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960">
+  <rect width="1600" height="960" fill="#0d0e10"/>
+  <text x="72" y="76" fill="#f2f2f2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="30" font-weight="700">UX-09 · Chat 交互、折叠侧栏与 Agent 身份统一</text>
+  <text x="72" y="111" fill="#91949a" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">设计初稿 · 2026-09-08 · 沿用现有暗色主题与 Chat 组件</text>
+
+  <rect x="72" y="154" width="1456" height="300" rx="20" fill="#16181b" stroke="#303238"/>
+  <text x="104" y="198" fill="#f2f2f2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="20" font-weight="650">A · 群聊发送方式与任务 Chat 相同</text>
+  <rect x="104" y="224" width="1392" height="194" rx="18" fill="#202226" stroke="#41444b"/>
+  <text x="132" y="270" fill="#7f838a" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17">描述目标；@ 引用 Agent 或文件</text>
+  <line x1="132" y1="330" x2="1468" y2="330" stroke="#34373d"/>
+  <path d="M134 369h17l4 4h15v-19h-36z" fill="none" stroke="#91949a" stroke-width="2" stroke-linejoin="round"/>
+  <text x="181" y="374" fill="#91949a" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">发送后进入 Topos 的任务记录</text>
+  <circle cx="1448" cy="370" r="22" fill="#f1f1f1"/>
+  <path d="M1448 379v-18m0 0-7 7m7-7 7 7" fill="none" stroke="#18191c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="1254" y="346" width="158" height="47" rx="10" fill="#0f1012" stroke="#3b3d42"/>
+  <text x="1271" y="375" fill="#d5d6d8" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">发送（⌘ + Enter）</text>
+  <path d="M1412 369h12" stroke="#585b62" stroke-width="1.5"/>
+
+  <rect x="72" y="486" width="442" height="402" rx="20" fill="#16181b" stroke="#303238"/>
+  <text x="104" y="530" fill="#f2f2f2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="20" font-weight="650">B · 折叠侧栏统一居中与 Tooltip</text>
+  <rect x="108" y="560" width="76" height="292" rx="20" fill="#111315"/>
+  <g fill="none" stroke="#d7d8da" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="130" y="582" width="32" height="32" rx="9" fill="#f2f2f2" stroke="none"/><path d="M146 590v16m-8-8h16" stroke="#17181a"/>
+    <path d="M137 647h18v16h-18z"/><path d="M140 643h12"/>
+    <path d="M137 701h18v14h-18z"/><path d="M141 698v-4h10v4"/>
+    <circle cx="146" cy="753" r="10"/><path d="M142 753h8m-4-4v8"/>
+    <path d="M136 802h20v15h-20z"/><path d="M140 798h12"/>
+  </g>
+  <rect x="200" y="621" width="112" height="46" rx="10" fill="#2a2c31" stroke="#454850"/>
+  <text x="222" y="650" fill="#f0f0f1" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">我的文件</text>
+  <path d="M184 644h16" stroke="#454850"/>
+  <text x="340" y="604" fill="#91949a" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">40 × 40 热区</text>
+  <text x="340" y="632" fill="#91949a" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">图标与选中底色同轴</text>
+  <text x="340" y="660" fill="#91949a" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">悬停即时显示名称</text>
+
+  <rect x="546" y="486" width="982" height="402" rx="20" fill="#16181b" stroke="#303238"/>
+  <text x="578" y="530" fill="#f2f2f2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="20" font-weight="650">C · Agent 列表复用头像；本机 Agent 使用产品图标兜底</text>
+  <text x="582" y="576" fill="#8d9096" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600">AGENT</text>
+  <text x="1100" y="576" fill="#8d9096" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="600">运行环境</text>
+  <line x1="578" y1="594" x2="1494" y2="594" stroke="#303238"/>
+
+  <defs>
+    <clipPath id="portrait"><rect x="582" y="619" width="52" height="52" rx="13"/></clipPath>
+  </defs>
+  <rect x="582" y="619" width="52" height="52" rx="13" fill="#6c5260"/>
+  <circle cx="608" cy="638" r="11" fill="#e8c6b5"/>
+  <path d="M588 674c5-20 35-20 40 0" fill="#b995a4" clip-path="url(#portrait)"/>
+  <text x="654" y="642" fill="#f3f3f3" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="650">古见远</text>
+  <text x="654" y="665" fill="#898d93" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">A 股研究顾问</text>
+  <text x="1100" y="648" fill="#b9bbc0" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">Topos 内置</text>
+  <line x1="578" y1="694" x2="1494" y2="694" stroke="#303238"/>
+
+  <rect x="582" y="720" width="52" height="52" rx="13" fill="#332720"/>
+  <g transform="translate(608 746)" stroke="#d97757" stroke-width="3" stroke-linecap="round"><path d="M0-15v30M-13-8 13 8M-13 8 13-8M-15 0h30"/></g>
+  <text x="654" y="743" fill="#f3f3f3" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="650">Claude Code</text>
+  <text x="654" y="766" fill="#898d93" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">本机开发 Agent</text>
+  <text x="1100" y="749" fill="#b9bbc0" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">本机 · Claude Code</text>
+  <line x1="578" y1="795" x2="1494" y2="795" stroke="#303238"/>
+
+  <rect x="582" y="812" width="52" height="52" rx="13" fill="#173832"/>
+  <g transform="translate(608 838)" fill="none" stroke="#e8eceb" stroke-width="2.2"><circle cx="0" cy="-8" r="8"/><circle cx="7" cy="4" r="8"/><circle cx="-7" cy="4" r="8"/></g>
+  <text x="654" y="835" fill="#f3f3f3" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="650">Codex</text>
+  <text x="654" y="858" fill="#898d93" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">本机评审 Agent</text>
+  <text x="1100" y="841" fill="#b9bbc0" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">本机 · Codex</text>
+</svg>

@@ -1,4 +1,4 @@
-import { Button, type TableColumnsType } from 'antd';
+import { Button, type TableColumnsType, Tooltip } from 'antd';
 import {
   File,
   FileArchive,
@@ -48,7 +48,11 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryTreeNode> = [
         data-library-node={item.nodeType ?? (isDirectoryNode(item) ? 'directory' : 'file')}
       >
         <LibraryNodeIcon item={item} />
-        <span>{value}</span>
+        <Tooltip title={value} placement="topLeft">
+          <span className={styles.nameText} tabIndex={0} aria-label={value}>
+            {value}
+          </span>
+        </Tooltip>
         {isLibraryGroupNode(item) ? (
           <span className={styles.groupCount}>{item.children?.length ?? 0}</span>
         ) : null}

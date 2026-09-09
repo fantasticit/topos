@@ -30,6 +30,8 @@
  * 合并它们不是这一刀该做的事（那要么让 `TEAM.md` 的成员指得到包里的正文，要么让包
  * 也带团章），但**分不清哪一半用户是看得出来的**：清单里那一条 `source` 就是为此。
  */
+import path from 'node:path';
+
 import {
   skillNameOf,
   type ExpertPackageManifest,
@@ -37,9 +39,15 @@ import {
   type WorkspaceContext,
 } from '@topos/core';
 import type { SummonKind, SummonRef } from '@topos/core/protocol';
+import type { MemberExecutionRuntime } from '@topos/core/protocol';
 import { namespacedSkillName } from '@topos/plugin-skill';
-import { teamDisplayOf, teamFromExpertPackage, type TeamConfig } from '@topos/plugin-team';
-import { createNodeTeamSource } from '@topos/plugin-team/node';
+import {
+  teamDisplayOf,
+  teamFromExpertPackage,
+  type AgentProfile,
+  type TeamConfig,
+} from '@topos/plugin-team';
+import { createNodeAgentProfileSource, createNodeTeamSource } from '@topos/plugin-team/node';
 
 import { capabilityEnabledSet } from './host-capabilities.js';
 import { readDisabledCapabilities } from './capability-state.js';
@@ -60,6 +68,8 @@ import { isManagedDirectory } from './asset-remove-rpc.js';
 export interface SummonMemberListing {
   /** agent 名 / 成员名。**派子代理与编排权认的是它**，不是下面那两个给人看的字。 */
   readonly id: string;
+  /** 真正交给提及解析与成员执行体的专家标识；可与中文成员位置名不同。 */
+  readonly expert: string;
   /** 人名。缺省回退到职业。 */
   readonly displayName: string;
   /** 职业。缺省回退到 `id`。 */
@@ -72,6 +82,8 @@ export interface SummonMemberListing {
    * 字节**。缺席即没有，界面退到兜底图标。`TEAM.md` 那一路恒缺席——它没有包根。
    */
   readonly avatar?: string;
+  /** 这位成员按当前 Agent 档案配置的运行环境；仅供选择前辨认，不替代启动事件事实。 */
+  readonly execution?: MemberExecutionRuntime;
 }
 
 /** 一条可召唤项。**界面拿它画卡片**，因此每一栏都得是今天真取得到的东西。 */
@@ -194,6 +206,18 @@ type SummonDisplay = Pick<
   | 'tags'
 >;
 
+function listedExecutionOf(
+  role: SummonMemberListing['role'],
+  expert: string,
+  configured: ReadonlyMap<string, MemberExecutionRuntime>,
+  included: boolean,
+): MemberExecutionRuntime | undefined {
+  if (!included) {
+    return undefined;
+  }
+  return role === 'leader' ? { kind: 'topos' } : configured.get(expert);
+}
+
 /**
  * **只回退一条**：`displayDescription` → `description`（D1 的核心裁决）。两栏仍然
  * 分开报，合并的话模型面那句「只读，不改动任何文件」会原样印在卡片上。
@@ -227,6 +251,8 @@ function displayOf(source: DisplaySource): SummonDisplay {
 function membersOf(
   config: TeamConfig | null,
   people?: ExpertPackageManifest['people'],
+  executionByExpert: ReadonlyMap<string, MemberExecutionRuntime> = new Map(),
+  includeConfiguredExecution = false,
 ): readonly SummonMemberListing[] {
   if (config === null) {
     return Object.freeze([]);
@@ -241,15 +267,55 @@ function membersOf(
        * 谁都不该读的东西，而 `TEAM.md` 那一路根本表达不出它。
        */
       const avatar = people?.get(row.name)?.avatar;
+      const execution = listedExecutionOf(
+        row.role,
+        row.expert,
+        executionByExpert,
+        includeConfiguredExecution,
+      );
       return Object.freeze({
         id: row.name,
+        expert: row.expert,
         displayName: row.displayName,
         profession: row.profession,
         role: row.role,
         ...(avatar === undefined ? {} : { avatar }),
+        ...(execution === undefined ? {} : { execution }),
       });
     }),
   );
+}
+
+function configuredExecutionOf(profile: AgentProfile): MemberExecutionRuntime {
+  if (profile.runtime.kind === 'topos') {
+    return { kind: 'topos' };
+  }
+  return profile.runtime.kind === 'local-cli'
+    ? { kind: 'local-cli', provider: profile.runtime.provider }
+    : { kind: 'a2a' };
+}
+
+async function executionByExpertOf(
+  workspace: WorkspaceContext,
+): Promise<ReadonlyMap<string, MemberExecutionRuntime>> {
+  const source = createNodeAgentProfileSource({
+    dir: path.join(workspace.scope.paths.dir, 'agents'),
+  });
+  const profiles = (
+    await Promise.all((await source.list()).map(async (id) => source.load(id)))
+  ).filter((one): one is AgentProfile => one !== null);
+  const byExpert = new Map<string, MemberExecutionRuntime>();
+  // 与 `work-runtime.ts` 同序：没有同名档案时，取排序后第一份匹配专家的档案。
+  for (const profile of profiles) {
+    if (!byExpert.has(profile.expert)) {
+      byExpert.set(profile.expert, configuredExecutionOf(profile));
+    }
+  }
+  // 同名档案永远优先；实际执行端也是先 `load(member.expert)` 再遍历匹配。
+  for (const profile of profiles) {
+    byExpert.set(profile.id, configuredExecutionOf(profile));
+  }
+  return byExpert;
 }
 
 /**
@@ -308,6 +374,7 @@ async function teamMdListings(workspace: WorkspaceContext): Promise<readonly Sum
   const workspaceTeams = createNodeTeamSource({ dir: workspace.scope.paths.teams });
   const removable = new Set(await workspaceTeams.list());
   const names = await teams.list();
+  const executionByExpert = await executionByExpertOf(workspace);
   return Promise.all(
     names.map(async (name): Promise<SummonListing> => {
       /*
@@ -332,7 +399,7 @@ async function teamMdListings(workspace: WorkspaceContext): Promise<readonly Sum
           tags: config?.tags,
           category: config?.category,
         }),
-        members: membersOf(config),
+        members: membersOf(config, undefined, executionByExpert, true),
         skills: [],
         source: 'team-md',
         ...(removable.has(name) ? { removable: true as const } : {}),

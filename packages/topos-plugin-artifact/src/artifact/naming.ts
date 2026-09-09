@@ -31,10 +31,15 @@ import { DEFAULT_MEDIA_TYPE, extensionOf, mediaTypeOf } from './media.js';
 import { sniffFormat } from './sniff.js';
 
 /**
- * 媒体类型：**名字优先，内容兜底**。
+ * 媒体类型：**认得出的后缀优先，其余交给字节**。
  *
- * 名字赢是有理由的：一份被刻意命名为 `.bin` 的 PNG，调用方要的就是 `.bin`。
- * 只有名字答不出来（后缀缺席，或者后缀根本不在表里）时才轮到字节说话。
+ * 名字赢的前提是**它说得出一个我们认得的类型**：一份叫 `插画.txt` 的 PNG 仍然是
+ * `text/plain`——那个后缀在表里，是人写下的声明，这一层没资格推翻它。
+ *
+ * 后缀缺席、或者**不在表里**（`.bin`、`.dat` 这些）时才轮到字节说话。这两种情形
+ * 在 `mediaTypeOf` 眼里是同一个答案（`DEFAULT_MEDIA_TYPE`），因此一份叫 `x.bin` 的
+ * PNG 得到的是 `image/png` 而不是 `.bin` 对应的类型——**这是有意的**：认不出的后缀
+ * 本来就没说出任何类型，此时字节是唯一的信息来源。
  */
 export function inferMediaType(name: string, content: Uint8Array): string {
   const named = mediaTypeOf(name);
@@ -125,5 +130,15 @@ export function completeArtifactName(
     return { name };
   }
   const added = extensionFromSource(sourceName) ?? sniffFormat(content)?.extension;
-  return added === undefined ? { name } : { name: `${name}.${added}`, added };
+  if (added === undefined) {
+    return { name };
+  }
+  /*
+   * **名字以点收尾时，那个点就是分隔符本身**，不能再加一个。
+   *
+   * `extensionOf('报告.')` 返回空串（点后面什么都没有），上面那道判定因此认为
+   * "没带扩展名"——判得对；接着若当成"名字里没有点"直接拼，落地是 `报告..png`，
+   * 而那个名字会原样进资料库、进文件系统、进用户看到的每一处。
+   */
+  return { name: `${name.endsWith('.') ? name : `${name}.`}${added}`, added };
 }

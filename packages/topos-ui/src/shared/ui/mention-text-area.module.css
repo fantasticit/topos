@@ -7,6 +7,7 @@
  */
 
 .host {
+  position: relative;
   display: flex;
   min-width: 0;
 }
@@ -40,4 +41,15 @@
 
 .surface p {
   margin: 0;
+}
+
+.placeholder {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  color: hsl(var(--foreground) / 0.45);
+  line-height: 1.5;
+  pointer-events: none;
 }

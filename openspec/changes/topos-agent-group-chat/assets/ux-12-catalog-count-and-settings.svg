@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
+  <rect width="1200" height="720" rx="28" fill="#101113"/>
+  <rect x="40" y="40" width="286" height="640" rx="18" fill="#17181a" stroke="#34363a"/>
+  <text x="72" y="92" fill="#f4f4f5" font-family="sans-serif" font-size="25" font-weight="700">协作中心</text>
+  <rect x="56" y="132" width="254" height="62" rx="12" fill="#34363a"/>
+  <text x="82" y="171" fill="#fafafa" font-family="sans-serif" font-size="21" font-weight="700">Agent</text>
+  <text x="278" y="171" fill="#c5c7ca" font-family="sans-serif" font-size="19" text-anchor="end">21</text>
+  <text x="82" y="236" fill="#b8bbc0" font-family="sans-serif" font-size="20">Agent 小队</text>
+  <text x="278" y="236" fill="#8f9298" font-family="sans-serif" font-size="18" text-anchor="end">11</text>
+  <line x1="56" y1="600" x2="310" y2="600" stroke="#34363a"/>
+  <rect x="56" y="612" width="254" height="52" rx="10" fill="#24262a"/>
+  <text x="82" y="645" fill="#f4f4f5" font-family="sans-serif" font-size="19">⚙  协作设置</text>
+  <text x="288" y="645" fill="#9da1a8" font-family="sans-serif" font-size="21" text-anchor="end">›</text>
+  <rect x="350" y="40" width="810" height="640" rx="18" fill="#191a1c" stroke="#34363a"/>
+  <text x="392" y="98" fill="#fafafa" font-family="sans-serif" font-size="30" font-weight="700">Agent</text>
+  <text x="392" y="140" fill="#a8abb0" font-family="sans-serif" font-size="18">创建可复用的工作角色，并选择运行环境</text>
+  <text x="392" y="214" fill="#fafafa" font-family="sans-serif" font-size="36" font-weight="700">21</text>
+  <text x="446" y="214" fill="#a8abb0" font-family="sans-serif" font-size="18">全部 Agent</text>
+  <rect x="392" y="260" width="726" height="70" rx="12" fill="#232529"/>
+  <circle cx="430" cy="295" r="20" fill="#42454b"/>
+  <text x="466" y="302" fill="#f5f5f5" font-family="sans-serif" font-size="20" font-weight="700">主协调 Agent</text>
+  <rect x="392" y="344" width="726" height="70" rx="12" fill="#202226"/>
+  <circle cx="430" cy="379" r="20" fill="#5b4034"/>
+  <text x="466" y="386" fill="#f5f5f5" font-family="sans-serif" font-size="20" font-weight="700">Claude Code</text>
+  <rect x="392" y="428" width="726" height="70" rx="12" fill="#202226"/>
+  <circle cx="430" cy="463" r="20" fill="#245d51"/>
+  <text x="466" y="470" fill="#f5f5f5" font-family="sans-serif" font-size="20" font-weight="700">Codex</text>
+  <path d="M314 638 C350 638 342 606 388 606" fill="none" stroke="#78aafc" stroke-width="3"/>
+  <rect x="388" y="565" width="430" height="82" rx="12" fill="#183153" stroke="#78aafc"/>
+  <text x="412" y="598" fill="#d8e8ff" font-family="sans-serif" font-size="18" font-weight="700">点击进入插件管理</text>
+  <text x="412" y="625" fill="#a9c8f7" font-family="sans-serif" font-size="16">定位 Agent 协作能力与相关配置</text>
+</svg>

@@ -24,6 +24,7 @@ import {
   type GuiRow,
   type TranscriptState,
 } from '@/features/conversation/model/transcript/transcript-types.js';
+import type { MemberExecutionRuntime } from '@topos/core/protocol';
 
 const ROW_PREFIX = 'member::';
 
@@ -79,6 +80,7 @@ export function applyMember(
         // "这个位置上用的是谁的本事"。只留专家，两个同专家的成员会画成同一行。
         name: member,
         ...(next.expert === undefined ? {} : { expert: next.expert }),
+        ...(next.execution === undefined ? {} : { execution: next.execution }),
         ...(next.status === undefined ? {} : { status: next.status }),
         // 没有原因就**不写这个键**：写一个 `undefined` 与写一个空串在下游是同一种形态。
         ...(next.reason === undefined ? {} : { reason: next.reason }),
@@ -96,6 +98,7 @@ interface MemberFields {
   /** 领的是什么活。**起手那一帧记下，后续任何一帧都不覆盖**（见 `GuiRow.workTitle`）。 */
   readonly workTitle?: string | undefined;
   readonly expert?: string | undefined;
+  readonly execution?: MemberExecutionRuntime | undefined;
   readonly status?: string | undefined;
   readonly locator?: string | undefined;
   readonly reason?: string | undefined;
@@ -112,6 +115,7 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
     preview: existing?.preview ?? '',
     workTitle: existing?.workTitle,
     expert: existing?.expert,
+    execution: existing?.execution,
     status: existing?.status,
     locator: existing?.locator,
     reason: existing?.reason,
@@ -142,8 +146,12 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
        */
       workTitle: stringOf(event.task) ?? base.workTitle,
       expert: stringOf(event.expert) ?? base.expert,
+      execution: executionOf(event.execution) ?? base.execution,
       status: base.status ?? 'running',
     };
+  }
+  if (event.type === 'member.progress') {
+    return withProgress(base, stringOf(event.note));
   }
   if (event.type === 'member.status') {
     /*
@@ -177,4 +185,38 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
     status: stringOf(event.status) ?? base.status,
     locator: stringOf(event.locator) ?? base.locator,
   };
+}
+
+/**
+ * 一句进度落到行上。**只在还没收场时写，且只写正文。**
+ *
+ * 落在 `preview` 上而不是新开一栏：那一栏的契约本来就是"交给它的任务；收尾之后是它的
+ * 结论摘要"（`TeamMemberRow.task`），而卡片正文早已按 `live={status === 'running'}`
+ * 渲染——那个元素就是为"它正一个字一个字往外吐"造的。任务正文另有一份在 `workTitle`
+ * 上，不会丢。
+ *
+ * **收场之后一个字都不许写**：协议让每一帧都带定位信息，正是因为断线续传时消费者真的
+ * 会乱序收到（同一条注释在 `member.started` 那一支上）。一句迟到的进度盖掉结论，
+ * 那张卡上唯一有信息量的东西就没了，而全链路零报错。
+ *
+ * **也不碰 `status`**：它答的是"此刻在做什么"，不是"收没收场"。顺手写成 `running`
+ * 的话，一条迟到的进度会把一位已经失败的成员打回运行中——而黑板那一侧的触发器
+ * 判的正是终态。
+ */
+function withProgress(base: MemberFields, note: string | undefined): MemberFields {
+  const settled = base.status !== undefined && base.status !== 'running';
+  return settled || note === undefined || note === '' ? base : { ...base, preview: note };
+}
+
+function executionOf(value: unknown): MemberExecutionRuntime | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const raw = value as Record<string, unknown>;
+  if (raw.kind === 'topos' || raw.kind === 'a2a') {
+    return { kind: raw.kind };
+  }
+  return raw.kind === 'local-cli' && typeof raw.provider === 'string'
+    ? { kind: 'local-cli', provider: raw.provider }
+    : undefined;
 }

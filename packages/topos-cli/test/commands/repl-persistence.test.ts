@@ -162,8 +162,15 @@ describe('展开与折叠不改变任何持久数据', () => {
     await settle();
     type('\r');
 
-    // 运行完成后再用独立读者拍快照，避免与追加日志的写者竞争。
-    await vi.waitFor(() => expect(turnEnded).toBe(true));
+    /*
+     * 运行完成后再用独立读者拍快照，避免与追加日志的写者竞争。
+     *
+     * **期限要显式给**：`vi.waitFor` 自带一秒，而本包的 `testTimeout` 是三十秒——
+     * 差一个量级。这里等的是一整轮真的跑完（起进程、走模型、落盘），单跑绰绰有余，
+     * 全仓几十个包并排跑时会随机不够（实测：`expected false to be true`）。
+     * 它不是固定墙钟等待：条件一成立就往下走，长的只是放弃之前肯等多久。
+     */
+    await vi.waitFor(() => expect(turnEnded).toBe(true), { timeout: 15_000 });
     const logBefore = await logTextOf(env, 'sess-collapse');
     expect(logBefore).toContain('干活');
     expect(logBefore).toContain('topos.turn.ended');

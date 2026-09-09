@@ -76,6 +76,17 @@ export type MemberViewStatus = (typeof MEMBER_VIEW_STATUSES)[number];
 export type MemberTerminalStatus = Exclude<MemberViewStatus, 'running'>;
 
 /**
+ * 一次成员执行实际采用的运行环境。
+ *
+ * 这里只记录用户判断执行来源所需的最小事实，不记录命令路径、远程地址或凭据名称。
+ * `provider` 保持不透明字符串：新增本机 Agent 产品不应迫使协议再升一次版本。
+ */
+export type MemberExecutionRuntime =
+  | { readonly kind: 'topos' }
+  | { readonly kind: 'local-cli'; readonly provider: string }
+  | { readonly kind: 'a2a' };
+
+/**
  * 三类事件共有的**定位信息**：谁在干、这活挂在哪一项上。
  *
  * 三帧都带它，理由与 `SubagentRef` 一字不差：**断线续传后才接上来的消费者可能从未
@@ -140,6 +151,8 @@ export interface MemberStartedEvent extends MemberRef {
    * 因此这一句也是界面唯一能说清"它在干什么"的依据。长文本由界面折叠，协议不截断。
    */
   readonly task: string;
+  /** 这次运行实际采用的执行环境；旧事件中缺席时消费者不得猜测。 */
+  readonly execution?: MemberExecutionRuntime;
 }
 
 /**
@@ -182,8 +195,47 @@ export interface MemberReportEvent extends MemberRef {
   readonly locator?: string;
 }
 
-/** 三类成员事件的联合。挂位置等公共处置对它们一视同仁。 */
-export type MemberEvent = MemberStartedEvent | MemberStatusEvent | MemberReportEvent;
+/**
+ * 成员**还在跑的时候**报一句它此刻在做什么。
+ *
+ * ## 它与「中间过程一条都不上线」不冲突
+ *
+ * 那条裁决（`plugin-team` 的 `member.ts` 文件头）禁的是**把成员的 `message.delta`
+ * 搬上父运行的帧流**——理由是通道语义（「同一通道任一时刻至多一个未结束文本段」，
+ * 而成员并发是常态）与路由（结论只走黑板，不开父子直连）。这一帧两条都不碰：
+ *
+ *  - 它**不进团长的上下文**，也不进黑板；只发给界面。
+ *  - 它是**一句自成一体的短句**，不是未结束的文本段——没有"续上一帧"这回事，
+ *    后一帧整个替换前一帧。
+ *
+ * 要修的是另一件事：一位跑在本机 `claude -p` 上的成员可以跑三十分钟，而这段时间里
+ * 用户屏幕上只有一条绕着卡片跑的光带。**"看不见它在干活"与"它没干活"在屏幕上
+ * 不可分辨**，而这两件事的下一步完全不同。
+ *
+ * ## 为什么是一句话而不是结构化的工具调用
+ *
+ * 外部 Agent 的过程是**它自己的**：`claude --output-format stream-json` 与
+ * `codex --json` 的事件形状彼此不同，往后每接一个 CLI 就多一种。协议照抄任何一家的
+ * 形状都会在下一家那里碎掉；而"此刻在做什么"翻成一句人话，是所有 CLI 都给得出的
+ * 最小公共面。要完整过程的人看那个进程自己的日志。
+ *
+ * 新增本事件属**次版本**变更：老端经 `$unknown` 逃生舱接住并忽略，回到"只有一条光带"
+ * 的旧形态，不改变任何既有判定。
+ */
+export interface MemberProgressEvent extends MemberRef {
+  readonly type: 'member.progress';
+  /**
+   * 此刻在做什么，**一句给人读的话**。
+   *
+   * 不是日志行、不是命令原文：那两样都可能很长、可能含路径与凭据，而这一帧是发给
+   * 界面直接摆出来的。产生它的一侧负责翻成人话并控制长度。
+   */
+  readonly note: string;
+}
+
+/** 四类成员事件的联合。挂位置等公共处置对它们一视同仁。 */
+export type MemberEvent =
+  MemberStartedEvent | MemberStatusEvent | MemberReportEvent | MemberProgressEvent;
 
 /**
  * 可缺省的字段：没有值就**不写这个键**，而不是写一个 `undefined`。
@@ -201,6 +253,7 @@ export interface MemberStartedInput {
   readonly workItemId: MemberWorkItemViewId;
   readonly expert: string;
   readonly task: string;
+  readonly execution?: MemberExecutionRuntime | undefined;
 }
 
 export function memberStartedEvent(input: MemberStartedInput): MemberStartedEvent {
@@ -210,6 +263,7 @@ export function memberStartedEvent(input: MemberStartedInput): MemberStartedEven
     workItemId: input.workItemId,
     expert: input.expert,
     task: input.task,
+    ...optional('execution', input.execution),
   };
 }
 
@@ -227,6 +281,21 @@ export function memberStatusEvent(input: MemberStatusInput): MemberStatusEvent {
     workItemId: input.workItemId,
     status: input.status,
     ...optional('reason', input.reason),
+  };
+}
+
+export interface MemberProgressInput {
+  readonly member: MemberViewName;
+  readonly workItemId: MemberWorkItemViewId;
+  readonly note: string;
+}
+
+export function memberProgressEvent(input: MemberProgressInput): MemberProgressEvent {
+  return {
+    type: 'member.progress',
+    member: input.member,
+    workItemId: input.workItemId,
+    note: input.note,
   };
 }
 

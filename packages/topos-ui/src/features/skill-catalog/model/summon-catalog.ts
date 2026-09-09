@@ -24,13 +24,14 @@
  * 而**兜底档只在真有无分类的卡时才出现**。
  */
 
-import type { SummonKind, SummonRef } from '@topos/core/protocol';
+import type { MemberExecutionRuntime, SummonKind, SummonRef } from '@topos/core/protocol';
 
 import type { AvatarRef } from '../../../shared/lib/avatar-source.js';
 
 /** 名单上的一位。`lead` 是主理人标记，**它只有一个真相源**：清单三处点名的那位。 */
 export interface SummonPerson {
   readonly id: string;
+  readonly expert?: string | undefined;
   readonly displayName?: string | undefined;
   readonly profession?: string | undefined;
   readonly lead: boolean;
@@ -41,15 +42,19 @@ export interface SummonPerson {
    * 而两个包里同名的 `avatars/expert.png` 真的存在（`avatars/expert.png` 是约定名）。
    */
   readonly avatar?: AvatarRef | undefined;
+  /** 团队目录读取时这位成员配置的运行环境。 */
+  readonly execution?: MemberExecutionRuntime | undefined;
 }
 
 /** 名单上一行的原始形状。`role` 是宿主给的主理人判定，**有它就以它为准**。 */
 interface RawPerson {
+  readonly expert?: string;
   readonly displayName?: string;
   readonly profession?: string;
   readonly role?: 'leader' | 'member';
   /** 这一位的头像，**相对包根**。取字节走 `summon.avatar`，见 `avatar-source.ts`。 */
   readonly avatar?: string;
+  readonly execution?: MemberExecutionRuntime;
 }
 
 export interface SummonCard {
@@ -165,22 +170,41 @@ function personOf(raw: Record<string, unknown>): RawPerson | undefined {
   const displayName =
     textOf(raw.displayName) ?? (textOf(raw.id) === undefined ? undefined : textOf(raw.name));
   const profession = textOf(raw.profession);
+  const expert = textOf(raw.expert);
   const role = raw.role === 'leader' || raw.role === 'member' ? raw.role : undefined;
   const avatar = textOf(raw.avatar);
+  const execution = executionOf(raw.execution);
   if (
     displayName === undefined &&
     profession === undefined &&
+    expert === undefined &&
     role === undefined &&
-    avatar === undefined
+    avatar === undefined &&
+    execution === undefined
   ) {
     return undefined;
   }
   return {
     ...(displayName === undefined ? {} : { displayName }),
     ...(profession === undefined ? {} : { profession }),
+    ...(expert === undefined ? {} : { expert }),
     ...(role === undefined ? {} : { role }),
     ...(avatar === undefined ? {} : { avatar }),
+    ...(execution === undefined ? {} : { execution }),
   };
+}
+
+function executionOf(value: unknown): MemberExecutionRuntime | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const raw = value as Record<string, unknown>;
+  if (raw.kind === 'topos' || raw.kind === 'a2a') {
+    return { kind: raw.kind };
+  }
+  return raw.kind === 'local-cli' && typeof raw.provider === 'string'
+    ? { kind: 'local-cli', provider: raw.provider }
+    : undefined;
 }
 
 /** 后端另给一张 `people` 表时（`ExpertPackageDisplay.people` 序列化后的形状）读它。 */
@@ -364,8 +388,10 @@ export function rosterOf(card: SummonCard): readonly SummonPerson[] {
       id,
       lead: person?.role === undefined ? id === lead : person.role === 'leader',
       ...(person?.displayName === undefined ? {} : { displayName: person.displayName }),
+      ...(person?.expert === undefined ? {} : { expert: person.expert }),
       ...(person?.profession === undefined ? {} : { profession: person.profession }),
       ...(person?.avatar === undefined ? {} : { avatar: { id: card.id, path: person.avatar } }),
+      ...(person?.execution === undefined ? {} : { execution: person.execution }),
     };
   });
 }

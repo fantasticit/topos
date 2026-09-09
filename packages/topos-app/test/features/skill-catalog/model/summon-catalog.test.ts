@@ -260,6 +260,34 @@ describe('团队成员名单', () => {
     expect(roster[0]?.profession).toBe('技术负责人');
   });
 
+  it('成员对象里的运行环境经过宽解析后仍能到达任务输入框', () => {
+    const catalog = asSummonCatalog({
+      experts: [],
+      teams: [
+        {
+          id: 't',
+          lead: 'lead',
+          members: [
+            { id: 'lead', role: 'leader', execution: { kind: 'topos' } },
+            {
+              id: 'developer',
+              expert: 'slide-developer',
+              role: 'member',
+              execution: { kind: 'local-cli', provider: 'claude-code' },
+            },
+          ],
+        },
+      ],
+    });
+
+    const developer = rosterOf(catalog.teams[0] as SummonCard)[1];
+    expect(developer?.expert).toBe('slide-developer');
+    expect(developer?.execution).toEqual({
+      kind: 'local-cli',
+      provider: 'claude-code',
+    });
+  });
+
   it('主理人不在成员表里时也要出现在名单上——他是被召唤之后说话的那一位', () => {
     const roster = rosterOf(cardOf({ kind: 'team', lead: 'tech-lead', members: ['engineer'] }));
 

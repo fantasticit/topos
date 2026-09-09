@@ -36,7 +36,7 @@ import {
   provideAutomationScheduler,
 } from '@topos/plugin-automation/node/host-state';
 import { DIAGNOSTICS_BUNDLE_KIND, DIAGNOSTICS_BUNDLE_VERSION } from '@/diagnostics/bundle.js';
-import { DIAGNOSTICS_DIRNAME } from '@/diagnostics/export.js';
+import { createDiagnostics, DIAGNOSTICS_DIRNAME } from '@/diagnostics/export.js';
 import { handleDiagnostics } from '@/diagnostics-rpc.js';
 import type { ToposHost } from '@/host.js';
 
@@ -845,6 +845,54 @@ describe('导出包里的工具调用错误汇总', () => {
       const { bundle } = await exportBundle(host);
 
       expect(bundle.toolFailures).toEqual([]);
+    });
+  });
+});
+
+/**
+ * **「在文件夹中显示」那一路。**
+ *
+ * 它有三件事只有用例说得清，而此前一条都没有：三个平台各走一条命令、认不出的平台
+ * 报的话里要带**用户自己够得着的路径**、以及目录还没建过时先建再开。
+ *
+ * 最后一件是有代价的那一件：不先建目录，一个从没导过诊断的用户点这颗钮，
+ * 拿到的是操作系统一句「找不到该文件夹」——而那句话既不是事实（它只是还没被创建），
+ * 也没告诉他下一步该做什么。
+ */
+describe('打开诊断信息所在的文件夹', () => {
+  it.each([
+    ['darwin', 'open'],
+    ['win32', 'explorer.exe'],
+    ['linux', 'xdg-open'],
+  ])('%s 上调用它自己的文件管理器', async (platform, command) => {
+    await withHost(async (host) => {
+      const calls: { command: string; args: readonly string[] }[] = [];
+      const port = createDiagnostics(host, {
+        platform,
+        run: async (one) => {
+          calls.push(one);
+        },
+      });
+
+      const result = await port.reveal();
+
+      expect(calls[0]?.command).toBe(command);
+      // 打开的就是它自己那个目录，不是别处。
+      expect(result.path).toBe(path.join(host.process.home, DIAGNOSTICS_DIRNAME));
+      // 目录先建出来：一次都没导过的用户点它，不该撞上「找不到该文件夹」。
+      expect((await stat(result.path)).isDirectory()).toBe(true);
+    });
+  });
+
+  /*
+   * 认不出的平台上**不能只说"不支持"**：那句话里必须带上那个目录，
+   * 否则用户连手动去哪儿找都不知道。
+   */
+  it('认不出的平台报出的话里带着那个目录', async () => {
+    await withHost(async (host) => {
+      const port = createDiagnostics(host, { platform: 'sunos', run: async () => undefined });
+
+      await expect(port.reveal()).rejects.toThrow(DIAGNOSTICS_DIRNAME);
     });
   });
 });

@@ -40,6 +40,9 @@ export function approvalTargetLabel(matcher: ApprovalMatcher): string {
   if (matcher.kind === 'quota') {
     return `${matcher.resource} · 上限 ${matcher.max}`;
   }
+  if (matcher.kind === 'tool') {
+    return `${matcher.toolId} · 沙箱 ${matcher.sandboxMode}`;
+  }
   return `${matcher.toolId} · 完整入参 SHA-256 ${matcher.inputHash}`;
 }
 
@@ -53,6 +56,7 @@ export function approvalResourceLabel(kind: ApprovalMatcher['kind']): string {
     'bulk-delete': '批量删除',
     quota: '配额',
     'exact-call': '未知工具调用',
+    tool: '整个工具',
   }[kind];
 }
 

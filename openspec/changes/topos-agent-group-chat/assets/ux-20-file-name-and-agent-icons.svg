@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 1440 720">
+  <rect width="1440" height="720" fill="#101113"/>
+  <rect x="72" y="64" width="1296" height="592" rx="24" fill="#1b1d20" stroke="#34373c"/>
+  <text x="112" y="122" fill="#f3f4f6" font-family="Arial, sans-serif" font-size="24" font-weight="700">我的文件 · 名称与 Agent 身份</text>
+  <rect x="112" y="162" width="748" height="92" rx="14" fill="#24272b"/>
+  <path d="M150 196h28l10 10h54v28h-92z" fill="none" stroke="#aeb4bd" stroke-width="3"/>
+  <text x="266" y="211" fill="#f5f6f8" font-family="Arial, sans-serif" font-size="21">帮我分析为什么大模型公司没有专门模型…</text>
+  <rect x="266" y="223" width="402" height="2" fill="#69717c"/>
+  <rect x="318" y="268" width="420" height="52" rx="9" fill="#0d0e10" stroke="#4b5260"/>
+  <text x="338" y="301" fill="#f3f4f6" font-family="Arial, sans-serif" font-size="18">帮我分析为什么大模型公司没有专门模型.docx</text>
+  <path d="M520 268l18-14 18 14" fill="#0d0e10" stroke="#4b5260"/>
+  <text x="112" y="370" fill="#9da3ad" font-family="Arial, sans-serif" font-size="17">单行省略 · 悬停展示全文 · 图标与状态固定</text>
+  <rect x="920" y="162" width="388" height="342" rx="18" fill="#24272b"/>
+  <text x="956" y="208" fill="#f3f4f6" font-family="Arial, sans-serif" font-size="20" font-weight="700">默认产品头像</text>
+  <rect x="956" y="246" width="316" height="88" rx="14" fill="#1b1d20"/>
+  <rect x="976" y="264" width="52" height="52" rx="12" fill="#38251e"/>
+  <path d="M984 282h8v-14h8v14h8v-14h8v14h8v12h-8v12h-8v-12h-8v12h-8v-12h-8z" fill="#D97757"/>
+  <text x="1048" y="297" fill="#f3f4f6" font-family="Arial, sans-serif" font-size="20" font-weight="700">Claude Code</text>
+  <rect x="956" y="352" width="316" height="88" rx="14" fill="#1b1d20"/>
+  <rect x="976" y="370" width="52" height="52" rx="12" fill="#ffffff"/>
+  <circle cx="1002" cy="386" r="10" fill="#8d88ff"/><circle cx="1012" cy="403" r="10" fill="#5368ff"/><circle cx="992" cy="403" r="10" fill="#7395ff"/>
+  <text x="1048" y="403" fill="#f3f4f6" font-family="Arial, sans-serif" font-size="20" font-weight="700">Codex</text>
+  <text x="112" y="602" fill="#7f8792" font-family="Arial, sans-serif" font-size="16">UX-20 · 2026-09-09</text>
+</svg>

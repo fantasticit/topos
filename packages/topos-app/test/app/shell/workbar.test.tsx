@@ -72,6 +72,12 @@ describe('沉浸式工作栏说得出当前状态', () => {
       expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(route);
     }
   });
+
+  it('自带工作台导航的插件不重复呈现普通页面工作栏', () => {
+    render(<AppWorkbar route="agent-collaboration" connected={true} />);
+
+    expect(screen.queryByTestId('workbar')).toBeNull();
+  });
 });
 
 describe('只呈现有真实能力的信息', () => {

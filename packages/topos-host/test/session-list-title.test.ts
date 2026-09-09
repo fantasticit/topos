@@ -23,6 +23,7 @@ import { openSessionLog } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
 import { openWorkspace, withHost } from './support.js';
+import { writeSessionSummon } from '@/session-team.js';
 
 type Host = Parameters<Parameters<typeof withHost>[0]>[0];
 
@@ -36,6 +37,24 @@ async function seed(host: Host, sessionId: string, texts: readonly string[]): Pr
 }
 
 describe('session.list 里的每一条', () => {
+  it('带着会话实际召集的小队，协作目录才能按小队归档原任务', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await seed(host, 'team-task', ['制作产品发布演示']);
+      await writeSessionSummon(await host.workspaceOf('w1'), 'team-task', {
+        kind: 'team',
+        id: 'ppt-delivery',
+      });
+
+      const listed = await host.listSessions('w1');
+
+      expect(listed.find((one) => one.sessionId === 'team-task')?.summon).toEqual({
+        kind: 'team',
+        id: 'ppt-delivery',
+      });
+    });
+  });
+
   it('带着第一句用户说的话——列表得说得出这条任务是干什么的', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);

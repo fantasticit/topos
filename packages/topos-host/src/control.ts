@@ -56,6 +56,7 @@ import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { contextUsage } from './context-usage-rpc.js';
 import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
 import { handleTeam } from './team-rpc.js';
+import { AGENT_METHODS, handleAgent } from './agent-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import { handleMemory, MEMORY_METHODS } from './memory-rpc.js';
 import { handleMcp, MCP_METHODS } from './mcp-rpc.js';
@@ -379,9 +380,10 @@ const METHODS: Record<string, MethodHandler> = {
       workspaceId: requiredString(params, 'workspaceId'),
     }),
   ...bindMethods(
-    ['team.list', 'team.current', 'team.select', 'team.read', 'team.blackboard.read'],
+    ['team.list', 'team.current', 'team.select', 'team.save', 'team.read', 'team.blackboard.read'],
     handleTeam,
   ),
+  ...bindMethods(AGENT_METHODS, handleAgent),
   /*
    * **召唤四条**（`topos-expert-market` 第 8 步）：列出可召唤的 / 召唤一个 /
    * 取消召唤 / 读当前带着谁。

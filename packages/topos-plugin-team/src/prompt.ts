@@ -33,6 +33,24 @@ import type { TeamConfig, TeamMember } from './types.js';
 export type TeamPromptVars = Readonly<Record<'teamName' | 'teamCharter' | 'teamMembers', string>>;
 
 /**
+ * **每位成员实际由谁在跑**，按稳定专家标识索引，值是一句给模型读的话
+ * （「本机 Claude Code」「远程服务」…）。
+ *
+ * 由组合根填：运行方式是 `AgentProfile.runtime` 上的事实，而那份档案住在宿主那一侧
+ * ——本包只认识团队配置。
+ *
+ * ## 为什么团长非知道不可
+ *
+ * 实测事故：面对一支含本机 Claude Code 与 Codex 的小队，团长看到的名单每行只有
+ * 「名字 —— 稳定标识（可写）」。它据此判断不出这两位能不能联网、能不能跑命令，
+ * 于是花了三十轮**自己**去抓网页，一条活都没派出去。往提示词里再加一句「必须派活」
+ * 治不了这个：它缺的是事实，不是命令。
+ *
+ * **没有对应事实的成员不写这一格**：名单上多一句猜出来的话，比少一句更坏。
+ */
+export type MemberRuntimeLabels = Readonly<Record<string, string>>;
+
+/**
  * 没有团队时那几个变量的值。
  *
  * **必须给**，不能省：`renderTemplate` 对缺变量是抛错（那是对的——把 `{{x}}` 原样
@@ -48,9 +66,11 @@ const EMPTY: TeamPromptVars = Object.freeze({ teamName: '', teamCharter: '', tea
  * 的活派给一个只读的人——而那次失败发生在成员那一侧，团长只收到一句"失败了"。
  * 只读的**不标**：一屏名单里每行都挂一个「只读」，真正例外的那个反而不显眼了。
  */
-function memberLine(member: TeamMember): string {
+function memberLine(member: TeamMember, runtimes: MemberRuntimeLabels): string {
   const writable = member.writable === true ? '（可写）' : '';
-  return `- ${member.name} —— ${member.expert}${writable}`;
+  const runtime = runtimes[member.expert];
+  const where = runtime === undefined || runtime.trim() === '' ? '' : `［${runtime.trim()}］`;
+  return `- ${member.name} —— ${member.expert}${writable}${where}`;
 }
 
 /**
@@ -59,13 +79,16 @@ function memberLine(member: TeamMember): string {
  * 不给团队即三个空串（见 `EMPTY`）。**成员名单必须给全**：编排权只认身份，而模型
  * 不知道名单就派不出活——「能不能指派」这条判定说得再准，它也只是在拦一个瞎猜的名字。
  */
-export function teamPromptVars(config?: TeamConfig): TeamPromptVars {
+export function teamPromptVars(
+  config?: TeamConfig,
+  runtimes: MemberRuntimeLabels = {},
+): TeamPromptVars {
   if (config === undefined) {
     return EMPTY;
   }
   return Object.freeze({
     teamName: config.name,
     teamCharter: config.charter.trim(),
-    teamMembers: config.members.map(memberLine).join('\n'),
+    teamMembers: config.members.map((member) => memberLine(member, runtimes)).join('\n'),
   });
 }

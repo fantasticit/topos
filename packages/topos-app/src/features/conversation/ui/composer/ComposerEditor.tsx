@@ -69,6 +69,8 @@ export function ComposerEditor(props: {
   onFiles?: (files: readonly File[]) => void;
   ref?: Ref<ComposerEditorHandle | null>;
 }) {
+  const placeholderRef = useRef(props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用技能与专家');
+  placeholderRef.current = props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用技能与专家';
   const readyRef = useRef(props.onReady);
   readyRef.current = props.onReady;
   const options = useRef({
@@ -99,7 +101,7 @@ export function ComposerEditor(props: {
         link: false,
       }),
       Placeholder.configure({
-        placeholder: props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用技能与专家',
+        placeholder: () => placeholderRef.current,
       }),
       createMentionExtension(),
     ],
@@ -254,6 +256,14 @@ export function ComposerEditor(props: {
   useEffect(() => {
     editor?.setEditable(props.editable !== false);
   }, [editor, props.editable]);
+
+  // 召唤清单异步到达时占位语会从“文件”扩成“Agent 或文件”；触发一次空事务让
+  // Placeholder 扩展重算装饰，不重建编辑器，也不丢用户已经输入的草稿。
+  useEffect(() => {
+    if (editor !== null) {
+      editor.view.dispatch(editor.state.tr);
+    }
+  }, [editor, props.placeholder]);
 
   return (
     <>

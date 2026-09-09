@@ -1,4 +1,5 @@
 import type { AgentRequest, UnattendedPreapproval } from '@topos/core';
+import type { SummonRef } from '@topos/core/protocol';
 
 // 类型引用，运行期擦除——`host.ts` 反过来引本文件不会形成真的循环。
 import type { ToposHost } from './host.js';
@@ -70,6 +71,8 @@ export interface HostSession {
    * 空串会被当成"标题就是一个空字符串"。
    */
   readonly title?: string;
+  /** 当前会话实际选择的 Agent 或小队；缺席表示未召集。 */
+  readonly summon?: SummonRef;
 }
 
 /**

@@ -188,6 +188,8 @@ const MEMBER_EVENTS: ReadonlySet<string> = new Set([
   'member.started',
   'member.status',
   'member.report',
+  // 进度（协议次版本 31）：外部 Agent 还在跑时"此刻在做什么"。归一键与那三帧相同。
+  'member.progress',
 ]);
 
 function applyEvent(

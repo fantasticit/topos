@@ -161,6 +161,16 @@
   color: hsl(var(--foreground) / 0.6);
 }
 
+.runtimeTag {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: hsl(var(--foreground) / 0.045);
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.55);
+  white-space: nowrap;
+}
+
 /*
  * **收场原因**：跑砸 / 被叫停时那一句给人读的话。它不是结论，是事故说明——与下面那块
  * 结论共用一种字的话，一张跑砸的卡和一张干完的卡在视觉上没有分界，而这一句恰恰是整张

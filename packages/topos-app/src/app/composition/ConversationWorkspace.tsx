@@ -5,6 +5,7 @@ import { Launchpad } from '@/app/composition/AppPanes.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';
+import { pluginSurfaceLayout } from '@/app/routing/plugin-surfaces.js';
 import { ActiveDock, ScrollToLatest, TranscriptPane } from '@/features/conversation/index.js';
 import type { SubagentLogPort, TeamBoardData } from '@/features/conversation/model/index.js';
 import { type TranscriptState } from '@/features/conversation/model/index.js';
@@ -87,6 +88,9 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                   className={cx(
                     styles.body,
                     props.route === 'transcript' ? styles.bodyTranscript : undefined,
+                    pluginSurfaceLayout(props.route) === 'workbench'
+                      ? styles.bodyWorkbench
+                      : undefined,
                   )}
                   {...(props.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
                   ref={props.route === 'transcript' ? undefined : view.setPane}

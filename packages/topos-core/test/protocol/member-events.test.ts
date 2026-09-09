@@ -25,12 +25,13 @@ import { AGENT_EVENT_TYPES, isAgentEventType, unknownAgentEvent } from '@/protoc
 import type { EventFrame } from '@/protocol/frames';
 import {
   MEMBER_VIEW_STATUSES,
+  memberProgressEvent,
   memberReportEvent,
   memberStartedEvent,
   memberStatusEvent,
 } from '@/protocol/member';
 import type { MemberEvent, MemberStartedEvent } from '@/protocol/member';
-import { PROTOCOL_MAJOR_VERSION } from '@/protocol/version';
+import { PROTOCOL_MAJOR_VERSION, PROTOCOL_MINOR_VERSION } from '@/protocol/version';
 
 const head = { v: PROTOCOL_MAJOR_VERSION, runId: 'run-1', seq: 1, ts: 1 } as const;
 
@@ -72,6 +73,26 @@ describe('三类事件 · 编解码往返', () => {
     expect(isAgentEventType('member.started')).toBe(true);
   });
 
+  it('开始事件记录这次实际采用的运行环境，旧事件仍可缺席', () => {
+    const event = memberStartedEvent({
+      member: '幻灯片开发',
+      workItemId: 'w-8',
+      expert: 'slide-developer',
+      task: '生成演示文稿',
+      execution: { kind: 'local-cli', provider: 'claude-code' },
+    });
+
+    expect(roundTrip(event)).toMatchObject({
+      type: 'member.started',
+      execution: { kind: 'local-cli', provider: 'claude-code' },
+    });
+    // 这一格是次版本 30 的增补；号码本身由 increments.test.ts 单独钉住。
+    expect(PROTOCOL_MINOR_VERSION).toBeGreaterThanOrEqual(30);
+    expect(
+      memberStartedEvent({ member: '旧成员', workItemId: 'w-old', expert: 'writer', task: '写' }),
+    ).not.toHaveProperty('execution');
+  });
+
   it('状态变更事件带得动终态与一句可读的原因', () => {
     const event = memberStatusEvent({
       member: '排版',
@@ -108,10 +129,35 @@ describe('三类事件 · 编解码往返', () => {
     expect(isAgentEventType('member.report')).toBe(true);
   });
 
-  it('三类是三类：分别是三个判别值，界面不必靠字段缺省去猜这一帧说的是哪件事', () => {
+  it('每件事一个判别值，界面不必靠字段缺省去猜这一帧说的是哪件事', () => {
     const types = AGENT_EVENT_TYPES.filter((type) => type.startsWith('member.'));
 
-    expect([...types].sort()).toEqual(['member.report', 'member.started', 'member.status']);
+    expect([...types].sort()).toEqual([
+      'member.progress',
+      'member.report',
+      'member.started',
+      'member.status',
+    ]);
+  });
+
+  /*
+   * 进度帧是**一句自成一体的话**，不是一段还没结束的文本：没有"续上一帧"这回事，
+   * 后一帧整个替换前一帧。它因此不带 `delta` / `index` 之类的续接字段——
+   * 那些字段一旦出现，「同一通道至多一个未结束文本段」就又要开始讨论了。
+   */
+  it('进度事件只带成员、工作项与一句话，没有任何续接字段', () => {
+    const event = memberProgressEvent({
+      member: '排版',
+      workItemId: 'w-2',
+      note: '正在读 packages/topos-core/src/protocol/member.ts',
+    });
+
+    expect(roundTrip(event)).toEqual({
+      type: 'member.progress',
+      member: '排版',
+      workItemId: 'w-2',
+      note: '正在读 packages/topos-core/src/protocol/member.ts',
+    });
   });
 });
 
@@ -195,15 +241,27 @@ describe('挂得上工作项 · 谁在干哪一项就在帧里，界面不必反
   });
 });
 
-describe('中间过程不上线 · 并发成员会把「至多一个未结束文本段」当场破掉', () => {
-  it('事件面里成员只有三类，没有任何转发成员消息或工具调用的类型', () => {
-    // 成员天生并发：团长在标了 parallelChildren 的父项下同时派活。把它们的消息
-    // 搬进同一条帧流，两个成员就会各自在 answer 通道上写，接收方无从分段——
-    // 这与子代理那条裁决是同一条，只是在成员这一侧并发是常态而不是特例。
+describe('中间过程不转发 · 并发成员会把「至多一个未结束文本段」当场破掉', () => {
+  /*
+   * **这条裁决收窄了，没有取消。**
+   *
+   * 禁的一直是「把成员的 `message.delta` / `tool.*` 搬上父运行的帧流」：成员天生并发
+   * （团长在标了 `parallelChildren` 的父项下同时派活），两个成员各自在 answer 通道上
+   * 写，接收方无从分段。
+   *
+   * 而「用户看不看得见它在干活」是另一件事。`member.progress`（次版本 31）走的是
+   * 另一条路：**一句自成一体的短句**，不是未结束的文本段，也不进团长的上下文与黑板。
+   * 它补的是实测那一幕——一位跑本机 `claude -p` 的成员跑三十分钟，屏幕上只有一条
+   * 绕着卡片跑的光带，而"看不见它在干活"与"它没干活"在那块屏幕上不可分辨。
+   *
+   * 因此判据从"只有三类"改成**"一类转发都没有"**：这才是那条裁决真正说的话，
+   * 而且它对下一个想把成员消息搬上来的人仍然有区分力。
+   */
+  it('事件面里没有任何转发成员消息或工具调用的类型', () => {
     const forwarded = AGENT_EVENT_TYPES.filter(
       (type) =>
         type.startsWith('member.') &&
-        !['started', 'status', 'report'].includes(type.slice('member.'.length)),
+        !['started', 'status', 'report', 'progress'].includes(type.slice('member.'.length)),
     );
 
     expect(forwarded).toEqual([]);

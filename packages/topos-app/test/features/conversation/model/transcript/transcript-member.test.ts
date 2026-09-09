@@ -63,6 +63,21 @@ describe('成员事件的投影', () => {
     ]);
   });
 
+  it('成员行保留开始事件记录的实际运行环境', () => {
+    const rows = feed([
+      event(1, {
+        type: 'member.started',
+        member: '幻灯片开发',
+        workItemId: 'wi-local',
+        expert: 'slide-developer',
+        task: '生成演示文稿',
+        execution: { kind: 'local-cli', provider: 'claude-code' },
+      }),
+    ]);
+
+    expect(rows[0]?.execution).toEqual({ kind: 'local-cli', provider: 'claude-code' });
+  });
+
   it('同一个成员在两项工作上跑，是两行而不是互相覆盖', () => {
     const rows = feed([
       ...MIXED,
@@ -193,5 +208,69 @@ describe('成员事件的投影', () => {
       '闸门第三处对不上',
       true,
     ]);
+  });
+});
+
+describe('成员还在跑时的进度', () => {
+  /*
+   * **实测那一幕**：一位跑本机 `claude -p` 的成员可以跑三十分钟，而这段时间里卡片上
+   * 只有一条绕着边框跑的光带——"看不见它在干活"与"它没干活"在屏幕上不可分辨。
+   *
+   * 进度落在 `preview` 上而不是新开一栏：那一栏的契约本来就是"交给它的任务；收尾之后
+   * 是它的结论摘要"（`TeamMemberRow.task`），而卡片正文早已按 `live={status==='running'}`
+   * 渲染——那个元素就是为这件事造的。任务正文另有一份在 `workTitle` 上，不会丢。
+   */
+  it('跑着的时候把最新一句进度摆到正文上', () => {
+    const rows = feed([
+      ...MIXED,
+      event(3, { type: 'member.progress', member: '阿岚', workItemId: 'wi-9f3c21', note: '读 A' }),
+      event(4, { type: 'member.progress', member: '阿岚', workItemId: 'wi-9f3c21', note: '读 B' }),
+    ]);
+    const member = rows.find((row) => row.kind === 'member');
+
+    // 后一句整个替换前一句：它是"此刻在做什么"，不是一段还没结束的文本。
+    expect(member?.preview).toBe('读 B');
+    // 任务正文没丢——回查标题的人此刻仍然需要它。
+    expect(member?.workTitle).toBe('把协议闸门核一遍');
+    expect(member?.status).toBe('running');
+  });
+
+  /*
+   * **收场之后到的进度一个字都不许写**。这条不是假想：协议里三帧都带定位信息，
+   * 正是因为断线续传时消费者真的会乱序收到——一句迟到的进度盖掉结论，那张卡上
+   * 唯一有信息量的东西就没了，而全链路零报错。
+   */
+  it('收场之后迟到的进度不覆盖结论', () => {
+    const rows = feed([
+      ...MIXED,
+      event(3, {
+        type: 'member.report',
+        member: '阿岚',
+        workItemId: 'wi-9f3c21',
+        status: 'completed',
+        summary: '闸门核完了',
+      }),
+      event(4, { type: 'member.progress', member: '阿岚', workItemId: 'wi-9f3c21', note: '读 C' }),
+    ]);
+
+    expect(rows.find((row) => row.kind === 'member')?.preview).toBe('闸门核完了');
+  });
+
+  it('进度不改状态——它说的是"在做什么"，不是"收没收场"', () => {
+    const rows = feed([
+      ...MIXED,
+      event(3, {
+        type: 'member.status',
+        member: '阿岚',
+        workItemId: 'wi-9f3c21',
+        status: 'failed',
+        reason: '起不来',
+      }),
+      event(4, { type: 'member.progress', member: '阿岚', workItemId: 'wi-9f3c21', note: '读 C' }),
+    ]);
+    const member = rows.find((row) => row.kind === 'member');
+
+    expect(member?.status).toBe('failed');
+    expect(member?.reason).toBe('起不来');
   });
 });

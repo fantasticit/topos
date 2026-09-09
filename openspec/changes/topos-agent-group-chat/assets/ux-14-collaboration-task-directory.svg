@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <rect width="1600" height="1000" fill="#08090b"/>
+  <rect x="30" y="30" width="1540" height="940" rx="28" fill="#151619" stroke="#2b2d32"/>
+  <rect x="30" y="30" width="1540" height="64" rx="28" fill="#1a1b1f"/>
+  <rect x="30" y="70" width="1540" height="24" fill="#1a1b1f"/>
+  <text x="64" y="69" fill="#f2f3f5" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="700">协作中心</text>
+  <text x="174" y="69" fill="#777b84" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">/  Topos</text>
+
+  <rect x="30" y="94" width="210" height="876" fill="#121316"/>
+  <line x1="240" y1="94" x2="240" y2="970" stroke="#2b2d32"/>
+  <text x="55" y="138" fill="#f2f3f5" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="19" font-weight="700">协作中心</text>
+  <text x="55" y="164" fill="#777b84" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">组织小队与协作任务</text>
+  <rect x="44" y="188" width="182" height="44" rx="10" fill="#34363c"/>
+  <text x="66" y="216" fill="#f6f7f8" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" font-weight="650">▢  项目协作</text>
+  <text x="66" y="274" fill="#a4a7ae" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">▣  Agent</text>
+  <text x="66" y="326" fill="#a4a7ae" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">♙  Agent 小队</text>
+  <text x="55" y="382" fill="#666a72" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="700">运行环境</text>
+  <text x="66" y="426" fill="#a4a7ae" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">〉_  本机发现</text>
+  <text x="66" y="478" fill="#a4a7ae" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">☁  远程连接</text>
+
+  <rect x="240" y="94" width="390" height="876" fill="#101114"/>
+  <line x1="630" y1="94" x2="630" y2="970" stroke="#2b2d32"/>
+  <text x="270" y="139" fill="#f2f3f5" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="20" font-weight="700">项目协作</text>
+  <text x="270" y="164" fill="#777b84" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">从项目大厅发起任务，在任务目录继续对话</text>
+  <rect x="270" y="188" width="330" height="42" rx="9" fill="#191a1e" stroke="#34363c"/>
+  <text x="286" y="215" fill="#e8e9eb" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">▣  Topos</text>
+  <text x="270" y="269" fill="#666a72" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="700">项目大厅</text>
+  <rect x="262" y="284" width="346" height="58" rx="11" fill="#2d3035"/>
+  <circle cx="289" cy="313" r="16" fill="#2d6150"/>
+  <text x="282" y="319" fill="#d9fff0" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">AI</text>
+  <text x="316" y="307" fill="#f4f5f6" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="650">AI PPT 专职小队</text>
+  <text x="316" y="328" fill="#8d9199" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">提出新目标并创建任务</text>
+
+  <text x="270" y="383" fill="#666a72" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="700">任务</text>
+  <rect x="270" y="400" width="88" height="30" rx="8" fill="#2f3339"/>
+  <text x="289" y="420" fill="#f0f1f3" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">全部  8</text>
+  <text x="378" y="420" fill="#8d9199" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">进行中  2</text>
+  <text x="486" y="420" fill="#8d9199" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">待确认  1</text>
+  <rect x="270" y="446" width="330" height="36" rx="9" fill="#18191d"/>
+  <text x="287" y="469" fill="#7f838b" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">⌕  搜索任务、消息或 Agent</text>
+
+  <rect x="262" y="500" width="346" height="84" rx="12" fill="#34363c"/>
+  <circle cx="287" cy="526" r="7" fill="#4f92ff"/>
+  <text x="305" y="530" fill="#f6f7f8" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" font-weight="650">PPTX 训练可行性分析</text>
+  <text x="279" y="555" fill="#9da1a9" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">Claude Code 执行中 · 2 个工作项</text>
+  <text x="542" y="555" fill="#9da1a9" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">刚刚</text>
+  <rect x="262" y="592" width="346" height="78" rx="12" fill="transparent"/>
+  <circle cx="287" cy="618" r="7" fill="#d6a94d"/>
+  <text x="305" y="622" fill="#d8dade" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">登录模块开发与评审</text>
+  <text x="279" y="647" fill="#777b84" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">待你确认 · Codex 已完成评审</text>
+  <rect x="262" y="678" width="346" height="78" rx="12" fill="transparent"/>
+  <circle cx="287" cy="704" r="7" fill="#d95d5d"/>
+  <text x="305" y="708" fill="#d8dade" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">远程 Agent 接入</text>
+  <text x="279" y="733" fill="#777b84" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">执行失败 · 需要重新连接</text>
+  <rect x="262" y="764" width="346" height="78" rx="12" fill="transparent"/>
+  <circle cx="287" cy="790" r="7" fill="#666a72"/>
+  <text x="305" y="794" fill="#d8dade" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">竞品调研材料整理</text>
+  <text x="279" y="819" fill="#777b84" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11">已结束 · 昨天 18:24</text>
+
+  <rect x="630" y="94" width="670" height="876" fill="#151619"/>
+  <line x1="1300" y1="94" x2="1300" y2="970" stroke="#2b2d32"/>
+  <text x="660" y="130" fill="#8d9199" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">AI PPT 专职小队  /</text>
+  <text x="660" y="158" fill="#f4f5f6" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="700">PPTX 训练可行性分析</text>
+  <rect x="1110" y="124" width="86" height="30" rx="8" fill="#22362f"/>
+  <text x="1129" y="144" fill="#70d7aa" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">执行中</text>
+  <text x="660" y="198" fill="#6f737b" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">今天 09:41</text>
+  <circle cx="680" cy="238" r="18" fill="#eeeeee"/>
+  <text x="674" y="244" fill="#202124" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">你</text>
+  <text x="712" y="228" fill="#f2f3f5" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="650">你</text>
+  <text x="712" y="253" fill="#c5c8ce" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">@Claude Code 分析直接训练 PPTX 的可行性，再请 @Codex 评审。</text>
+  <rect x="712" y="277" width="520" height="86" rx="12" fill="#1c1e22" stroke="#34363c"/>
+  <text x="734" y="305" fill="#f0f1f3" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="650">主协调 Agent 已创建 2 个工作项</text>
+  <text x="734" y="338" fill="#6fcf97" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">● 资料分析</text>
+  <text x="857" y="338" fill="#747881" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">→</text>
+  <text x="887" y="338" fill="#5da0ff" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">● 结论评审</text>
+  <circle cx="680" cy="414" r="18" fill="#8f593e"/>
+  <text x="670" y="420" fill="#fff2e8" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="10" font-weight="700">CC</text>
+  <text x="712" y="407" fill="#f2f3f5" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" font-weight="650">Claude Code</text>
+  <text x="712" y="430" fill="#9da1a9" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">本机 · Claude Code  ·  正在执行</text>
+  <text x="712" y="458" fill="#c5c8ce" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">已完成训练数据、渲染反馈和结构校验三部分分析。</text>
+  <rect x="650" y="782" width="630" height="150" rx="16" fill="#1a1b1f" stroke="#3a3d43"/>
+  <text x="674" y="823" fill="#8d9199" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">继续讨论；@ 引用当前小队 Agent 或文件</text>
+  <line x1="674" y1="868" x2="1256" y2="868" stroke="#303238"/>
+  <text x="674" y="903" fill="#797d85" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">＋  附件</text>
+  <circle cx="1234" cy="901" r="20" fill="#f3f4f5"/>
+  <path d="M1227 904 L1234 897 L1241 904 M1234 897 L1234 909" fill="none" stroke="#1e2024" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="1300" y="94" width="270" height="876" fill="#121316"/>
+  <text x="1326" y="138" fill="#f1f2f4" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" font-weight="700">本任务</text>
+  <text x="1326" y="180" fill="#737780" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700">参与成员</text>
+  <text x="1326" y="216" fill="#d9dbe0" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">✦  主协调 Agent</text>
+  <text x="1326" y="252" fill="#d9dbe0" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">●  Claude Code</text>
+  <text x="1326" y="288" fill="#d9dbe0" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13">●  Codex</text>
+  <line x1="1326" y1="318" x2="1544" y2="318" stroke="#2b2d32"/>
+  <text x="1326" y="356" fill="#737780" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700">工作项  1 / 2</text>
+  <text x="1326" y="393" fill="#70d7aa" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">● 资料分析 · 已完成</text>
+  <text x="1326" y="429" fill="#62a5ff" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">● 结论评审 · 执行中</text>
+  <line x1="1326" y1="461" x2="1544" y2="461" stroke="#2b2d32"/>
+  <text x="1326" y="499" fill="#737780" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="11" font-weight="700">任务记录</text>
+  <text x="1326" y="536" fill="#a8abb2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">消息、工作项、运行和产物</text>
+  <text x="1326" y="558" fill="#a8abb2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">都保存在这条任务中</text>
+</svg>

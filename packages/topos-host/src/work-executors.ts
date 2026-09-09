@@ -54,11 +54,14 @@ import {
   type WorkSettler,
   type WorkStore,
 } from '@topos/plugin-work';
+import { memberStatusEvent } from '@topos/core/protocol';
 import {
   MEMBER_ASSIGNEE_KIND,
   createMemberStarter,
+  memberParamsOf,
   teamConfigOf,
   type MemberRegistry,
+  type MemberStarterOptions,
 } from '@topos/plugin-team';
 import { SUBAGENT_ASSIGNEE_KIND } from '@topos/plugin-subagent';
 
@@ -83,6 +86,8 @@ export interface WorkRuntimeInput {
    * 团长一收场它当场被杀（用户实测：「主会话会主动停止，导致派出去的成员全部被杀了」）。
    */
   readonly members: MemberRegistry;
+  readonly memberDelegate?: MemberStarterOptions['delegate'];
+  readonly memberInstructions?: MemberStarterOptions['instructions'];
   /**
    * 「这一项进了进行中却没人跑它」与「它跑完了但树没收尾」的唯一出口。
    *
@@ -273,6 +278,37 @@ function stalledRecoveryOf(input: WorkRuntimeInput, state: WorkRuntimeBackfill):
  * `dispatchKeyOf` 交出来的是 `topos.team.member`——写字面量的话，派出去的项会报
  * 「这个部署没有登记对应的执行体」，而那条路是静默停摆的。
  */
+/**
+ * 一位成员**没起来**这件事，发一帧出去。
+ *
+ * ## 为什么起不来也要发帧
+ *
+ * 实测事故：两条成员工作项建出来即 `failed`，成因（"专家声明了未注册的工具"）只落在
+ * `terminalReason` 上——而那是个只写字段（`plugin-work` 的 `display.ts` 写着这条）。
+ * 于是这条路上**一条 `member.*` 帧都没有**：界面上连一张卡都不存在，用户看到的是活
+ * 凭空消失，团长手里只有一句 `[失败]`，于是它判成"团队执行通道用不了"、改成自己干。
+ *
+ * ## 为什么是 `member.status` 而不是补一条 `member.started`
+ *
+ * 「先解析成员，再发 `member.started`」那条裁决不动（`plugin-team` 的 `member.ts`）：
+ * 名字对不上时它从来没跑起来过，先起后败会在界面上闪出一个根本不存在的成员。
+ * 而转录那一侧按 `(成员, 工作项)` 归一、且刻意容忍乱序到达
+ * （`transcript-member.ts`：「续传的消费者可能先看到状态、后看到开始」），
+ * 单独一帧状态就画得出一张带成因的失败卡。
+ *
+ * ## 认不出成员名就不发
+ *
+ * 那一帧的归一键就是成员名，凑一个空串会把所有起不来的成员画成同一张卡。
+ * 那时用户能读到的仍是 `onProblem` 那条停摆通知。
+ */
+function reportMemberStartFailure(input: WorkRuntimeInput, item: WorkItem, reason: string): void {
+  const member = memberParamsOf(item.assignee);
+  if (member === undefined || member === '') {
+    return;
+  }
+  input.emit(memberStatusEvent({ member, workItemId: item.id, status: 'failed', reason }));
+}
+
 function memberExecutor(
   input: WorkRuntimeInput,
   state: WorkRuntimeBackfill,
@@ -301,6 +337,7 @@ function memberExecutor(
        */
       const experts = teamConfigOf(config)?.experts;
       if (experts === undefined) {
+        reportMemberStartFailure(input, item, '本轮未提供可用的专家来源，该项从未开始执行');
         /*
          * **给部署方的那句话留在这里，不进用户那条消息**（`rules/user-facing-copy.md`）：
          * 装配点要在 `TEAM_CONFIG_KEY` 上带一份 `experts`（叠好插件与专家包那一层的
@@ -329,12 +366,28 @@ function memberExecutor(
        * 而那正是这条接线最不该造出来的东西。
        */
       const extraWritableRoots = teamConfigOf(config)?.extraWritableRoots;
-      const started = await createMemberStarter(input.run, config, {
+      const starter = createMemberStarter(input.run, config, {
         members: input.members,
         inheritedTools,
         experts,
+        ...(input.memberDelegate === undefined ? {} : { delegate: input.memberDelegate }),
+        ...(input.memberInstructions === undefined
+          ? {}
+          : { instructions: input.memberInstructions }),
         ...(extraWritableRoots === undefined ? {} : { extraWritableRoots }),
-      })(item, { emit: input.emit });
+      });
+      /*
+       * **发完帧再把它抛回去**：善后（回滚那一项、给用户那条停摆通知）仍归注册表的
+       * `onStalled` 管，这里只补上"屏幕上有没有这件事"。咽掉异常会让那一项停在进行中。
+       */
+      const started = await starter(item, { emit: input.emit }).catch((error: unknown) => {
+        reportMemberStartFailure(
+          input,
+          item,
+          error instanceof Error ? error.message : String(error),
+        );
+        throw error;
+      });
       void started.done.then(async (settled) => {
         /*
          * **写回之前过一道「这一项现在还归不归它」的闸**（`work-ownership.ts`）。
