@@ -43,6 +43,7 @@ const EXTERNAL_UI_FILES = [
   'src/features/external-agent/data/port.ts',
   'src/features/external-agent/index.ts',
   'src/features/external-agent/model/types.ts',
+  'src/features/external-agent/model/provider-icons.ts',
   'src/features/external-agent/ui/ExternalAgentCenter.tsx',
   'src/features/external-agent/ui/ExternalComposer.tsx',
   'src/features/external-agent/ui/ExternalTaskDetails.tsx',

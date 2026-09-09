@@ -131,7 +131,8 @@ export function FilePicker(props: {
    */
   const unsettled = notices.includes('loading') || notices.includes('failed');
   const agentCount = props.agents?.length ?? 0;
-  const blank = props.files.length === 0 && agentCount === 0 && !unsettled && props.hideEmpty !== true;
+  const blank =
+    props.files.length === 0 && agentCount === 0 && !unsettled && props.hideEmpty !== true;
 
   return (
     <div

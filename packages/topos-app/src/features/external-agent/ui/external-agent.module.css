@@ -246,6 +246,26 @@ dl.details {
 .profileIdentity {
   min-width: 0;
 }
+.profileBrand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.profileLogo {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+.profileLogo img {
+  display: block;
+}
+:global([data-scheme='dark']) .profileLogo[data-provider='codex'] {
+  filter: invert(1);
+}
 .profileCard .field {
   gap: 6px;
   color: hsl(var(--foreground) / 0.65);

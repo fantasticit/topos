@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Dropdown, Input, Popover, Switch, Tooltip } from 'antd';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 import { Check, ExternalLink, Info, MoreHorizontal, RefreshCw, Trash2 } from 'lucide-react';
+import { ProviderIcon } from '@/shared/ui/ProviderIcon.js';
+import { EXTERNAL_PROVIDER_ICONS } from '../model/provider-icons.js';
 import {
   AVAILABILITY_LABELS,
   EXTERNAL_PROVIDER_NAMES,
@@ -157,13 +159,22 @@ function ProfileCard(props: {
   return (
     <article className={`${styles.card} ${styles.profileCard}`}>
       <header className={styles.profileHeader}>
-        <div className={styles.profileIdentity}>
-          <h3>{profile.name}</h3>
-          <ProfileStatus
-            profile={profile}
-            availability={availability}
-            checking={operation === 'check'}
-          />
+        <div className={styles.profileBrand}>
+          <span className={styles.profileLogo} data-provider={profile.provider} aria-hidden="true">
+            <ProviderIcon
+              provider={profile.provider}
+              icon={EXTERNAL_PROVIDER_ICONS[profile.provider]}
+              size={40}
+            />
+          </span>
+          <div className={styles.profileIdentity}>
+            <h3>{profile.name}</h3>
+            <ProfileStatus
+              profile={profile}
+              availability={availability}
+              checking={operation === 'check'}
+            />
+          </div>
         </div>
         <Tooltip title={profile.enabled ? '已启用，修改后保存' : '已停用，修改后保存'}>
           <Switch
