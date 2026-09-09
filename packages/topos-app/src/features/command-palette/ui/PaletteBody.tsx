@@ -39,7 +39,7 @@ export function PaletteBody(props: {
           <PaletteNotice
             kind="confirm"
             title={`归档任务「${props.confirmSubject ?? ''}」？`}
-            body="该任务与它的历史记录将从这个工作区中移除，无法恢复；它正在执行时会被中断。它产出的文件不受影响，仍留在「我的文件」中。"
+            body="该任务将从任务列表中移出，历史记录完整保留；您可以在「设置 → 已归档任务」中随时恢复它。它正在执行时会被中断。"
           />
         ) : null}
         {props.failed && !confirming ? (

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>UX-01 发送之后回到底部（补录）</title>
+    <style>
+      /* token 值抄自 packages/topos-app/src/shared/theme/tokens.css 的亮色档。 */
+      :root {
+        --background: 0 0% 95%;
+        --foreground: 0 0% 12%;
+        --muted: 0 0% 90%;
+        --card: 0 0% 100%;
+        --border: 0 0% 92%;
+        --subtle: 0 0% 54%;
+        --tone-blue: 213 85% 40%;
+        --tone-amber: 32 90% 36%;
+        --font: ui-sans-serif, system-ui, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: var(--font);
+        color: hsl(var(--foreground));
+        background: hsl(var(--background));
+      }
+      .board {
+        width: 1200px;
+        height: 980px;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .band {
+        display: flex;
+        gap: 24px;
+        flex: 1;
+      }
+      .queued {
+        border: 1px dashed hsl(var(--tone-blue) / 0.5);
+        background: hsl(var(--tone-blue) / 0.07);
+        border-radius: 10px;
+        margin: 8px 16px 0;
+        padding: 7px 10px;
+        font-size: 12px;
+        color: hsl(var(--foreground) / 0.8);
+        display: flex;
+        justify-content: space-between;
+      }
+      .col {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .label {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .label span {
+        font-weight: 400;
+        color: hsl(var(--subtle));
+      }
+      .screen {
+        position: relative;
+        flex: 1;
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-radius: 14px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .rows {
+        flex: 1;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        overflow: hidden;
+      }
+      .bubble {
+        max-width: 74%;
+        border-radius: 12px;
+        padding: 8px 12px;
+        font-size: 12.5px;
+        line-height: 1.5;
+        background: hsl(var(--muted) / 0.7);
+      }
+      .bubble[data-who='user'] {
+        align-self: flex-end;
+        background: hsl(var(--tone-blue) / 0.12);
+      }
+      .bubble[data-dim] {
+        opacity: 0.45;
+      }
+      .bubble[data-new] {
+        outline: 2px solid hsl(var(--tone-amber) / 0.55);
+        outline-offset: 2px;
+      }
+      .track {
+        position: absolute;
+        right: 6px;
+        top: 10px;
+        bottom: 74px;
+        width: 4px;
+        border-radius: 999px;
+        background: hsl(var(--foreground) / 0.08);
+      }
+      .thumb {
+        position: absolute;
+        right: 6px;
+        width: 4px;
+        height: 120px;
+        border-radius: 999px;
+        background: hsl(var(--foreground) / 0.28);
+      }
+      .jump {
+        position: absolute;
+        right: 18px;
+        bottom: 86px;
+        width: 30px;
+        height: 30px;
+        border-radius: 999px;
+        border: 1px solid hsl(var(--border));
+        background: hsl(var(--card));
+        display: grid;
+        place-items: center;
+        font-size: 13px;
+        color: hsl(var(--subtle));
+        box-shadow: 0 6px 16px hsl(var(--foreground) / 0.08);
+      }
+      .composer {
+        border-top: 1px solid hsl(var(--border));
+        padding: 12px 16px;
+        font-size: 12.5px;
+        color: hsl(var(--subtle));
+        background: hsl(var(--muted) / 0.35);
+        display: flex;
+        justify-content: space-between;
+      }
+      .note {
+        font-size: 12px;
+        line-height: 1.6;
+        color: hsl(var(--foreground) / 0.78);
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--tone-blue) / 0.35);
+        border-left: 3px solid hsl(var(--tone-blue));
+        border-radius: 10px;
+        padding: 8px 10px;
+      }
+      .note b {
+        color: hsl(var(--tone-blue));
+      }
+      .stamp {
+        position: absolute;
+        left: 24px;
+        bottom: 6px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: hsl(var(--subtle));
+      }
+    </style>
+  </head>
+  <body>
+    <div class="board">
+      <div class="band">
+      <div class="col">
+        <div class="label">改前 <span>· 翻在历史里发一句，屏幕不动</span></div>
+        <div class="screen">
+          <div class="rows">
+            <div class="bubble" data-who="user" data-dim>三处对不上，先看渲染层</div>
+            <div class="bubble" data-dim>我把转录渲染层过了一遍，结论在上面那张表里。</div>
+            <div class="bubble" data-dim>workflow 这一类行全仓没有产生点</div>
+            <div class="bubble" data-dim>工具行不带 status，于是「运行中」只对子代理生效</div>
+          </div>
+          <div class="track"></div>
+          <div class="thumb" style="top: 190px"></div>
+          <div class="jump">↓</div>
+          <div class="composer"><span>刚发出去的那句话在屏幕外</span><span>↑ 滑块停在中段</span></div>
+        </div>
+        <div class="note">
+          <b>症状</b>
+          人往上翻着看历史时发一句后续，转录一动不动——那句话与它引出的进展都在屏幕外，
+          第一反应是「是不是没发出去」。右下角那颗「滚动到最新」仍在。
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="label">改后 <span>· 那句话交出去，就带他回到底部</span></div>
+        <div class="screen">
+          <div class="rows" style="justify-content: flex-end">
+            <div class="bubble" data-dim>工具行不带 status，于是「运行中」只对子代理生效</div>
+            <div class="bubble" data-dim>提示合并只发生在连续的同码行之间</div>
+            <div class="bubble" data-who="user" data-new>那第三条呢，能不能顺手一起改</div>
+            <div class="bubble">正在读 process-card.module.css…</div>
+          </div>
+          <div class="track"></div>
+          <div class="thumb" style="bottom: 84px"></div>
+          <div class="composer"><span>刚发的那句话与后续都在视野里</span><span>↓ 滑块贴底</span></div>
+        </div>
+        <div class="note">
+          <b>三处差别（这就是本次改动的全部可见面）</b>
+          ① 滚动条滑块从中段落到底部；② 屏幕上从历史中段换成刚发的那句话与它的后续；
+          ③ 右下角那颗「滚动到最新」随之收起——spec 把这一条写成了验收 AND。
+        </div>
+      </div>
+      </div>
+
+      <div class="band">
+        <div class="col">
+          <div class="label">
+            本轮还在跑的时候发送 <span>· 那句话进队列，不产生转录行</span>
+          </div>
+          <div class="screen">
+            <div class="rows" style="justify-content: flex-end">
+              <div class="bubble" data-dim>提示合并只发生在连续的同码行之间</div>
+              <div class="bubble" data-who="user" data-dim>那第三条呢，能不能顺手一起改</div>
+              <div class="bubble">正在读 process-card.module.css…</div>
+            </div>
+            <div class="queued" data-new>
+              <span>排队中 · 顺便把 workflow 那一类也补上</span><span>撤下 · 立即执行</span>
+            </div>
+            <div class="track"></div>
+            <div class="thumb" style="bottom: 84px"></div>
+            <div class="composer">
+              <span>队列里那一条也算「把话交出去」</span><span>↓ 滑块贴底</span>
+            </div>
+          </div>
+          <div class="note">
+            <b>这一档才是主场</b>
+            「翻着看历史时补一句」多半发生在模型正在跑的时候，而那时那句话<b>进的是队列</b>、
+            不产生任何转录行。只认转录行的话，这个功能恰好在它最该生效的地方不生效。
+          </div>
+        </div>
+        <div class="col">
+          <div class="label">不算数的那几种 <span>· 视图一动不动</span></div>
+          <div class="screen">
+            <div class="rows">
+              <div class="bubble" data-dim>我把转录渲染层过了一遍</div>
+              <div class="bubble" data-dim>workflow 这一类行全仓没有产生点</div>
+              <div class="bubble" data-dim>工具行不带 status</div>
+              <div class="bubble" data-dim>提示合并只发生在连续的同码行之间</div>
+            </div>
+            <div class="track"></div>
+            <div class="thumb" style="top: 190px"></div>
+            <div class="jump">↓</div>
+            <div class="composer"><span>人在看历史，模型在输出</span><span>↑ 滑块不动</span></div>
+          </div>
+          <div class="note">
+            <b>三种都不算「把话交出去」</b>
+            ① 模型那一侧持续输出（内容长高了，信号不变）；② 拖拽改序、「立即执行」把某项
+            提到队首（数组末位换了人，但没人说新话——所以信号按<b>提交时刻</b>取，不按数组尾）；
+            ③ 同一句话反复重渲染。三种情况下滚动条都归用户。
+          </div>
+        </div>
+      </div>
+
+      <div class="stamp">
+        UX-01 · 发送之后回到底部 · v1 补录（实现已存在，见 tasks.md）· 2026-09-08
+      </div>
+    </div>
+  </body>
+</html>

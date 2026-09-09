@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { registerWindowShortcut } from '../../platform/desktop/native-shortcuts.js';
 
 import { type DiagnosticsPort } from '@/features/diagnostics/model/index.js';
+import { type ArchivedPort } from '@/features/archived/model/index.js';
 import { type MemoryPort } from '@/features/memory/model/index.js';
 import { saveAppShortcuts } from '@/features/preferences/data/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
@@ -10,6 +11,7 @@ import {
   type ListedModel,
   type ListedModelChannel,
 } from '@/platform/host/contracts/model-listings.js';
+import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { AppSettings } from '@/app/composition/AppSettings.js';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import type { SecurityPort } from '@/features/security/model/index.js';
@@ -45,6 +47,8 @@ export function settingsPanelPropsOf(
     readonly diagnostics?: DiagnosticsPort | undefined;
     readonly diagnosticsExtensions?: ReactNode;
     readonly memory?: MemoryPort | undefined;
+    readonly archived?: ArchivedPort | undefined;
+    readonly workspaces?: readonly ListedWorkspace[] | undefined;
     readonly security?: SecurityPort | undefined;
   },
 ): ComponentProps<typeof AppSettings> {
@@ -105,6 +109,17 @@ export function settingsPanelPropsOf(
           replaySessions: state.sessions,
         }),
     ...(shell.memory === undefined ? {} : { memory: shell.memory }),
+    /*
+     * 归档页要三样：端口、工作区名册（把标识画成名字）和"当前工作区是哪一个"。
+     * 后两样从状态里取，不另问一次宿主——第二份真相迟早与侧栏那份对不上。
+     */
+    ...(shell.archived === undefined
+      ? {}
+      : {
+          archived: shell.archived,
+          workspaces: shell.workspaces ?? [],
+          workspaceId: state.workspaceId,
+        }),
     ...(shell.security === undefined
       ? {}
       : { security: shell.security, sandboxMode: state.sandboxMode }),

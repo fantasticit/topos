@@ -14,6 +14,7 @@ import { openSessionLog } from '@topos/core';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { isSessionArchived } from '@/archived-sessions.js';
 import { ToposHost } from '@/host.js';
 
 const dirs: string[] = [];
@@ -53,7 +54,17 @@ describe('归档过的会话不进任务列表', () => {
     }
   });
 
-  it('归档后会话目录从盘上拿走，不只写墓碑', async () => {
+  /*
+   * **这条用例从前断言的是反面**（「归档后会话目录从盘上拿走，不只写墓碑」）。
+   *
+   * 它忠实记录了当时的实现：`archiveSession` 只要事件存储给得出 `drop` 就把整条会话流
+   * 删掉，而本地存储恰好给得出——于是桌面端那枚看着像"收起来"的按钮做的是销毁，
+   * 界面上没有一处说出这件事，也没有任何一条路能找回来。
+   *
+   * 归档页（`openspec/changes/topos-archived-tasks`）要的正是那些字节，所以语义换了个方向：
+   * **归档只打标记，拿走字节的只有永久删除那一条路**（`archived-tasks.test.ts` 守着它）。
+   */
+  it('归档只写标记，日志留在盘上——归档不是销毁', async () => {
     const home = await tempHome();
     const host = new ToposHost({ home, homedir: home, env: {} });
     try {
@@ -61,10 +72,12 @@ describe('归档过的会话不进任务列表', () => {
       host.selectWorkspace('w1');
       await host.createSession('s1', 'w1');
       await plant(host, 's1');
-      const dir = path.join((await host.workspaceOf('w1')).scope.paths.sessions, 's1');
+      const workspace = await host.workspaceOf('w1');
+      const dir = path.join(workspace.scope.paths.sessions, 's1');
       await host.archiveSession('s1');
 
-      await expect(readdir(dir)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(await readdir(dir)).not.toEqual([]);
+      expect(await isSessionArchived(workspace, 's1')).toBe(true);
     } finally {
       host.dispose();
     }

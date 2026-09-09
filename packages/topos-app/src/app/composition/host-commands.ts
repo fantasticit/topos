@@ -354,8 +354,10 @@ export async function removeWorkspace(
  * ## 归档之后从任务列表消失
  *
  * 归档就是用户按下去要把这一条拿走。宿主以前会把盘上有日志的历史会话再列回来，
- * 于是发过一句之后点右侧图标，行还在——看起来像没反应。界面因此丢掉这一条；
- * 宿主同时把会话目录从盘上拿走，而不是只写墓碑。
+ * 于是发过一句之后点右侧图标，行还在——看起来像没反应。界面因此丢掉这一条。
+ *
+ * **宿主那边只写一份归档标记，日志一个字节不动**（从前是有 `drop` 就把整条流删掉）。
+ * 收起来的那些去了「设置 → 已归档任务」，在那里恢复或永久删除。
  *
  * 失败时把话说出来（`error`）而不是静默：这是用户按下去的一次改动，
  * 什么都不发生比报错更难查。
@@ -393,6 +395,53 @@ async function listAllSessions(
   }
   const scope = fallbackWorkspaceId ? { workspaceId: fallbackWorkspaceId } : undefined;
   return asSessions(await bridge.call('session.list', scope));
+}
+
+/**
+ * **重新问一次任务列表，并把它灌回界面。**
+ *
+ * 归档页与侧边栏是两份状态：在归档页里恢复或删除一条任务，宿主那边确实变了，而侧栏要
+ * 等下一次 `session.list` 才知道。端到端实测的形态是「点了恢复，任务没回来」，用户只能
+ * 重开应用——组件用例照不出它，那一层的端口是 mock 的，侧栏不在视野里。
+ */
+export async function reloadSessions(
+  bridge: HostBridge,
+  workspaceId: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<readonly UiSession[] | undefined> {
+  try {
+    const scope = workspaceId === '' ? undefined : { workspaceId };
+    const sessions = asSessions(await bridge.call('session.list', scope));
+    dispatch({ type: 'hydrate', sessions });
+    return sessions;
+  } catch (error) {
+    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    return undefined;
+  }
+}
+
+/**
+ * 把一条归档掉的任务放回任务列表。
+ *
+ * **归档提示里的撤销走的是这一条**；归档页里的「恢复」走的是它自己的端口
+ * （`features/archived/data`），两条路在宿主那一侧汇到同一个 `session.unarchive`，
+ * 而"改完要重拉任务列表"这件事两边都得做——那正是端到端抓到的那个洞。
+ *
+ * 与归档那一条对称：列表由宿主说了算，恢复完重问一次，不本地把行插回去。
+ */
+export async function unarchiveSession(
+  bridge: HostBridge,
+  sessionId: string,
+  workspaceId: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<readonly UiSession[] | undefined> {
+  try {
+    await bridge.call('session.unarchive', { sessionId, workspaceId });
+  } catch (error) {
+    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    return undefined;
+  }
+  return reloadSessions(bridge, workspaceId, dispatch);
 }
 
 /**

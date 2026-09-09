@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>已归档任务 UX 初稿 v2 · S1–S6</title>
+  <style>
+    :root {
+      --background: 0 0% 95%; --foreground: 0 0% 12%; --muted: 0 0% 90%; --card: 0 0% 100%;
+      --border: 0 0% 92%; --subtle: 0 0% 54%; --danger: 4 74% 52%; --tone-blue: 213 85% 40%;
+      --line: hsl(var(--foreground) / .08); --hover: hsl(var(--foreground) / .045);
+      --shadow: 0 18px 52px hsl(0 0% 0% / .16);
+    }
+    [data-scheme='dark'] {
+      --background: 0 0% 8%; --foreground: 0 0% 96%; --muted: 0 0% 14%; --card: 0 0% 11%;
+      --border: 0 0% 18%; --subtle: 0 0% 54%; --danger: 4 80% 66%; --tone-blue: 213 90% 70%;
+      --line: hsl(var(--foreground) / .1); --hover: hsl(var(--foreground) / .07);
+      --shadow: 0 22px 60px hsl(0 0% 0% / .6);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 40px 44px 56px; background: hsl(var(--background)); color: hsl(var(--foreground));
+      font: 14px/1.55 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif; }
+    svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .board { max-width: 1240px; margin: 0 auto 46px; }
+    .tag { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; font-size: 13px; color: hsl(var(--subtle)); }
+    .tag b { font-size: 15px; color: hsl(var(--foreground)); }
+    .note { margin: 12px 2px 0; color: hsl(var(--subtle)); font-size: 12.5px; }
+    .stack { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+    /* —— 设置弹窗 —— */
+    .modal { width: 1120px; height: 700px; display: flex; background: hsl(var(--card)); border: 1px solid hsl(var(--border));
+      border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; }
+    .side { width: 224px; flex: 0 0 auto; padding: 18px 12px; background: hsl(var(--muted) / .5); border-right: 1px solid hsl(var(--border)); }
+    .side .brand { padding: 4px 10px 14px; font-size: 15px; font-weight: 600; }
+    .nav { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 9px; color: hsl(var(--subtle)); }
+    .nav[data-active='true'] { background: hsl(var(--foreground) / .07); color: hsl(var(--foreground)); font-weight: 600; }
+    .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .pane-head { display: flex; align-items: center; gap: 16px; padding: 22px 26px 16px; border-bottom: 1px solid hsl(var(--border)); }
+    .pane-head strong { display: block; font-size: 16px; }
+    .pane-head span { display: block; margin-top: 2px; color: hsl(var(--subtle)); font-size: 13px; }
+    .pane-head .grow { flex: 1; min-width: 0; }
+    .pane-body { flex: 1; min-height: 0; overflow: hidden; padding: 18px 26px 22px; display: flex; flex-direction: column; }
+    .scroll-hint { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+    /* —— 控件 —— */
+    .btn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid hsl(var(--border)); background: transparent;
+      color: hsl(var(--foreground)); border-radius: 8px; padding: 7px 13px; font: inherit; white-space: nowrap; }
+    .btn.danger { color: hsl(var(--danger)); border-color: hsl(var(--danger) / .35); }
+    .btn.solid-danger { color: #fff; background: hsl(var(--danger)); border-color: hsl(var(--danger)); }
+    [data-scheme='dark'] .btn.solid-danger { color: hsl(0 0% 10%); }
+    .btn.icon { padding: 6px; color: hsl(var(--subtle)); border-color: transparent; }
+    .tools { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .field { display: flex; align-items: center; gap: 8px; flex: 1; max-width: 360px; border: 1px solid hsl(var(--border));
+      background: hsl(var(--muted) / .55); border-radius: 10px; padding: 8px 12px; color: hsl(var(--subtle)); }
+    .select { display: inline-flex; align-items: center; gap: 8px; border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 8px 12px; }
+    .count { margin-left: auto; color: hsl(var(--subtle)); font-size: 13px; }
+    .group { display: flex; align-items: center; gap: 8px; padding: 16px 2px 8px; color: hsl(var(--subtle)); font-size: 13px; }
+    .group:first-child { padding-top: 2px; }
+    .group b { color: hsl(var(--foreground)); font-weight: 600; }
+    .group .n { margin-left: auto; }
+    .rows { border: 1px solid hsl(var(--border)); border-radius: 12px; }
+    .row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-top: 1px solid var(--line); }
+    .row:first-child { border-top: 0; }
+    .row[data-hover='true'] { background: var(--hover); }
+    .row .who { min-width: 0; flex: 1; }
+    .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .meta { display: block; margin-top: 2px; color: hsl(var(--subtle)); font-size: 12px; }
+    .untitled { color: hsl(var(--subtle)); }
+    .acts { display: flex; align-items: center; gap: 6px; }
+    .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 34px;
+      background: linear-gradient(hsl(var(--card) / 0), hsl(var(--card))); }
+    /* —— 空态 —— */
+    .empty { display: grid; place-items: center; gap: 10px; padding: 62px 20px; text-align: center; }
+    .empty svg { width: 30px; height: 30px; color: hsl(var(--subtle)); }
+    .empty p { margin: 0; max-width: 400px; color: hsl(var(--subtle)); }
+    /* —— 确认弹窗 —— */
+    .dialog { width: 420px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 16px; box-shadow: var(--shadow); }
+    .dialog h2 { margin: 0; font-size: 17px; }
+    .dialog .body { display: flex; gap: 12px; padding: 22px 24px 6px; }
+    .dialog .body > svg { width: 20px; height: 20px; flex: 0 0 auto; color: hsl(var(--danger)); margin-top: 1px; }
+    .dialog p { margin: 8px 0 0; color: hsl(var(--subtle)); }
+    .dialog .foot { display: flex; justify-content: flex-end; gap: 8px; padding: 18px 24px 20px; }
+    /* —— 侧栏局部与提示条 —— */
+    .sider { width: 252px; background: hsl(var(--muted) / .6); border: 1px solid hsl(var(--border)); border-radius: 14px; padding: 12px 10px; }
+    .sec { display: flex; align-items: center; gap: 4px; padding: 4px 6px; color: hsl(var(--subtle)); font-size: 12.5px; }
+    .sec span:first-child { flex: 1; }
+    .srow { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 8px; font-size: 13px; }
+    .srow .dot { width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--subtle) / .5); flex: 0 0 auto; }
+    .srow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .srow[data-hover='true'] { background: var(--hover); }
+    .foot-nav { display: flex; align-items: center; gap: 9px; padding: 8px; margin-top: 8px; border-top: 1px solid var(--line);
+      padding-top: 12px; color: hsl(var(--subtle)); font-size: 13px; }
+    .toast { display: flex; align-items: center; gap: 12px; width: 420px; padding: 12px 14px; border-radius: 12px;
+      background: hsl(var(--card)); border: 1px solid hsl(var(--border)); box-shadow: var(--shadow); font-size: 13px; }
+    .toast .u { margin-left: auto; color: hsl(var(--tone-blue)); }
+    /* —— 窄窗 —— */
+    .narrow { width: 430px; height: 620px; flex-direction: column; }
+    .narrow .side { width: 100%; border-right: 0; border-bottom: 1px solid hsl(var(--border)); padding: 10px; display: flex; gap: 6px; overflow: hidden; }
+    .narrow .side .nav { padding: 6px 10px; white-space: nowrap; }
+    .narrow .pane-head { padding: 14px 16px 12px; }
+    .narrow .pane-body { padding: 14px 16px 16px; }
+    .narrow .field { max-width: none; }
+    .narrow .row { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .narrow .acts { width: 100%; }
+    .narrow .acts .btn:last-child { margin-left: auto; }
+  </style>
+  <body>
+    <section class="board">
+      <p class="tag"><b>S1</b> 设置 → 已归档任务 · 默认（当前工作区）· 第 2 行为悬停态</p>
+      <div class="modal">
+        <aside class="side">
+          <div class="brand">设置</div>
+          <div class="nav"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>通用</div>
+          <div class="nav"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>外观</div>
+          <div class="nav"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>快捷键</div>
+          <div class="nav"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg>模型</div>
+          <div class="nav"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>使用概览</div>
+          <div class="nav" data-active="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>已归档任务</div>
+          <div class="nav"><svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 0-5 5v3a5 5 0 0 0 10 0V8a5 5 0 0 0-5-5Z"/><path d="M5 12a7 7 0 0 0 14 0M12 19v2"/></svg>记忆</div>
+          <div class="nav"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6Z"/></svg>安全中心</div>
+          <div class="nav"><svg viewBox="0 0 24 24"><path d="M3 12h4l2 6 4-14 2 8h6"/></svg>诊断</div>
+        </aside>
+        <div class="pane">
+          <div class="pane-head">
+            <div class="grow"><strong>已归档任务</strong><span>恢复已归档的任务，或彻底删除它的对话记录</span></div>
+            <button class="btn danger"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>全部删除</button>
+          </div>
+          <div class="pane-body">
+            <div class="tools">
+              <div class="field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>搜索已归档任务</span></div>
+              <div class="select"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>当前工作区：topos</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+              <span class="count">共 10 个已归档任务</span>
+            </div>
+            <div class="scroll-hint">
+              <div class="rows">
+                <div class="row"><span class="who"><span class="name">移除 data-analysis 更新专家头像</span><span class="meta">归档于 2026年9月8日 02:15 · 创建于 2026年9月7日</span></span>
+                  <span class="acts"><button class="btn icon" aria-label="永久删除"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button></span></div>
+                <div class="row" data-hover="true"><span class="who"><span class="name">更新并新增连接器 UX</span><span class="meta">归档于 2026年9月8日 01:36 · 创建于 2026年9月5日</span></span>
+                  <span class="acts"><button class="btn icon" aria-label="永久删除"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button></span></div>
+                <div class="row"><span class="who"><span class="name">为 Wiki 插件注册可视化界面并补齐缺省 SCHEMA 与领域无关跳闸用例</span><span class="meta">归档于 2026年9月6日 17:14 · 创建于 2026年9月6日</span></span>
+                  <span class="acts"><button class="btn icon" aria-label="永久删除"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button></span></div>
+                <div class="row"><span class="who"><span class="name untitled">未命名任务 · 8f3c1a2e</span><span class="meta">归档于 2026年9月6日 08:40 · 创建时间未知</span></span>
+                  <span class="acts"><button class="btn icon" aria-label="永久删除"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button></span></div>
+                <div class="row"><span class="who"><span class="name">构建 macOS 安装包并验证</span><span class="meta">归档于 2026年9月6日 08:40 · 创建于 2026年9月4日</span></span>
+                  <span class="acts"><button class="btn icon" aria-label="永久删除"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button></span></div>
+                <div class="row"><span class="who"><span class="name">修复提交门禁推送过慢</span><span class="meta">归档于 2026年9月6日 00:21 · 创建于 2026年9月3日</span></span>
+                  <span class="acts"><button class="btn icon" aria-label="永久删除"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button></span></div>
+                <div class="row"><span class="who"><span class="name">调研微信连接器方案</span><span class="meta">归档于 2026年9月5日 22:57 · 创建于 2026年9月5日</span></span>
+                  <span class="acts"><button class="btn icon" aria-label="永久删除"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button></span></div>
+                <div class="row"><span class="who"><span class="name">优化对话历史渲染设计</span><span class="meta">归档于 2026年9月5日 22:48 · 创建于 2026年9月2日</span></span>
+                  <span class="acts"><button class="btn icon" aria-label="永久删除"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button></span></div>
+              </div>
+              <div class="fade"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note">列表按归档时间倒序，只有列表区滚动：搜索、范围与「全部删除」始终停在视野里。子代理与团队成员的派生记录不在此列。</p>
+    </section>
+
+    <section class="board">
+      <p class="tag"><b>S2</b> 切到「全部工作区」后按工作区分组（右侧内容区局部）</p>
+      <div class="modal" style="height: 430px; width: 896px">
+        <div class="pane">
+          <div class="pane-head"><div class="grow"><strong>已归档任务</strong><span>恢复已归档的任务，或彻底删除它的对话记录</span></div>
+            <button class="btn danger"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>全部删除</button></div>
+          <div class="pane-body">
+            <div class="tools">
+              <div class="field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>搜索已归档任务</span></div>
+              <div class="select"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>全部工作区</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+              <span class="count">共 14 个已归档任务</span>
+            </div>
+            <div class="scroll-hint">
+              <div class="group"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>topos</b><span class="n">10 个</span></div>
+              <div class="rows">
+                <div class="row"><span class="who"><span class="name">移除 data-analysis 更新专家头像</span><span class="meta">归档于 2026年9月8日 02:15</span></span>
+                  <span class="acts"><button class="btn icon"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button></span></div>
+                <div class="row"><span class="who"><span class="name">修复提交门禁推送过慢</span><span class="meta">归档于 2026年9月6日 00:21</span></span>
+                  <span class="acts"><button class="btn icon"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button></span></div>
+              </div>
+              <div class="group"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>design-system</b><span class="n">4 个</span></div>
+              <div class="rows">
+                <div class="row"><span class="who"><span class="name">调研微信连接器方案</span><span class="meta">归档于 2026年9月5日 22:57</span></span>
+                  <span class="acts"><button class="btn icon"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button></span></div>
+              </div>
+              <div class="fade"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note">工作区读取失败时，该分组显示「此工作区暂时无法读取」并保留重试入口，其余分组照常展示。</p>
+    </section>
+
+    <section class="board">
+      <p class="tag"><b>S3</b> 破坏性操作确认 · 叠在设置弹窗之上</p>
+      <div class="stack">
+        <div class="dialog">
+          <div class="body"><svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
+            <div><h2>永久删除该任务？</h2><p>将删除「更新并新增连接器 UX」的全部对话记录与运行日志。它产生的文件与产物保留在我的文件中。此操作无法撤销。</p></div>
+          </div>
+          <div class="foot"><button class="btn">取消</button><button class="btn solid-danger">永久删除</button></div>
+        </div>
+        <div class="dialog">
+          <div class="body"><svg viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
+            <div><h2>删除全部已归档任务？</h2><p>将永久删除工作区 topos 中的 10 个已归档任务及其对话记录与运行日志。任务列表中的任务与我的文件不受影响。此操作无法撤销。</p></div>
+          </div>
+          <div class="foot"><button class="btn">取消</button><button class="btn solid-danger">全部删除</button></div>
+        </div>
+      </div>
+      <p class="note">删除范围始终等于当前筛选范围：选「全部工作区」时，确认文案改为「全部工作区中的 14 个已归档任务」。焦点默认落在「取消」，关闭后回到触发它的那一行按钮。</p>
+    </section>
+
+    <section class="board">
+      <p class="tag"><b>S4</b> 空态与搜索无结果（内容区局部）</p>
+      <div class="stack">
+        <div class="modal" style="width: 600px; height: 300px">
+          <div class="pane"><div class="pane-head"><div class="grow"><strong>已归档任务</strong><span>恢复已归档的任务，或彻底删除它的对话记录</span></div></div>
+            <div class="empty"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+              <b>还没有已归档的任务</b><p>在任务列表中点击任务右侧的归档按钮，任务会收纳到这里，随时可以恢复。</p></div>
+          </div>
+        </div>
+        <div class="modal" style="width: 600px; height: 300px">
+          <div class="pane"><div class="pane-head"><div class="grow"><strong>已归档任务</strong><span>恢复已归档的任务，或彻底删除它的对话记录</span></div></div>
+            <div class="empty"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <b>没有找到匹配的已归档任务</b><p>试试其他关键词，或切换到全部工作区继续查找。</p>
+              <button class="btn" style="margin-top: 4px">清除搜索</button></div>
+          </div>
+        </div>
+      </div>
+      <p class="note">一条已归档任务都没有时，页头不展示「全部删除」。</p>
+    </section>
+
+    <section class="board">
+      <p class="tag"><b>S5</b> 归档动作与反馈 · 侧边栏（局部）与提示条</p>
+      <div class="stack">
+        <div class="sider">
+          <div class="sec"><span>任务 (8)</span>
+            <button class="btn icon" aria-label="筛选任务状态"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+          </div>
+          <div class="srow"><span class="dot"></span><span class="t">重做插件卡片与模型配置入口</span></div>
+          <div class="srow" data-hover="true"><span class="dot"></span><span class="t">修复运行预算竞态</span>
+            <button class="btn icon" aria-label="归档任务"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg></button></div>
+          <div class="srow"><span class="dot"></span><span class="t">校验 Windows 免安装包</span></div>
+          <div class="foot-nav"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.9 1.9M16.9 16.9l1.9 1.9M18.8 5.2l-1.9 1.9M7.1 16.9l-1.9 1.9"/></svg><span>设置</span></div>
+        </div>
+        <div>
+          <div class="toast"><svg viewBox="0 0 24 24" style="color: hsl(var(--subtle))"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+            <span>已归档，可在「设置 → 已归档任务」中恢复</span><span class="u">撤销</span></div>
+          <p class="note">
+            <b>入口只有一处：设置 → 已归档任务。</b>侧边栏任务区不新增任何按钮，归档动作与今天完全一致。<br />
+            归档后的提示条给一次就地撤销的机会（等价于恢复），并顺带告诉用户这条任务去了哪里——否则设置里那一格没人找得到。<br />
+            归档一条正在运行的任务会先中断它；恢复后回到任务列表并处于空闲状态，不会自动继续。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="board">
+      <p class="tag"><b>S6</b> 窄窗口 430px · 设置导航横排、行内操作降为下一排</p>
+      <div class="modal narrow">
+        <aside class="side">
+          <div class="nav">通用</div><div class="nav">外观</div><div class="nav" data-active="true">已归档任务</div><div class="nav">记忆</div>
+        </aside>
+        <div class="pane">
+          <div class="pane-head"><div class="grow"><strong>已归档任务</strong><span>恢复或彻底删除已归档的任务</span></div>
+            <button class="btn icon" aria-label="更多操作"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></div>
+          <div class="pane-body">
+            <div class="tools"><div class="field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>搜索已归档任务</span></div></div>
+            <div class="tools"><div class="select"><span>当前工作区：topos</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div><span class="count">10 个</span></div>
+            <div class="scroll-hint">
+              <div class="rows">
+                <div class="row"><span class="who"><span class="name">移除 data-analysis 更新专家头像</span><span class="meta">归档于 2026年9月8日 02:15</span></span>
+                  <span class="acts"><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button><button class="btn icon"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button></span></div>
+                <div class="row"><span class="who"><span class="name">为 Wiki 插件注册可视化界面并补齐缺省 SCHEMA</span><span class="meta">归档于 2026年9月6日 17:14</span></span>
+                  <span class="acts"><button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>恢复</button><button class="btn icon"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button></span></div>
+              </div>
+              <div class="fade"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note">≤640px 时设置弹窗的导航本来就横排（`app-settings.module.css` 已有的断点），这一格沿用它；「全部删除」收进页头右侧的更多菜单，避免与标题挤在一行。</p>
+    </section>
+  </body>
+</html>

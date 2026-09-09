@@ -145,6 +145,20 @@
 }
 
 /*
+ * **静态 `Modal.confirm` 拿不到 ConfigProvider 的主题。**
+ *
+ * antd 的静态方法不在 React 上下文里，主题算法因此不作用在它身上：暗色档下外层
+ * `.ant-modal-container` 停在浅色默认值，而上面那条已经把 `.ant-modal-body` 涂成
+ * `--card`——屏幕上是一圈白框箍着一块黑底。
+ *
+ * 不是某个功能的问题：`confirmOverlay` 弹出的每一个确认框都如此（安全中心那两处
+ * 一直这样）。所以修在主题这一层，而不是让每个调用点各自传一份样式。
+ */
+.ant-modal-root .ant-modal.ant-modal-confirm > .ant-modal-container {
+  background: hsl(var(--card));
+}
+
+/*
  * 滚动条也归设计系统管。
  *
  * 浏览器默认的那根滚动条不属于任何一套设计语言，而弹窗里它恰恰紧挨着内容、每次滚动

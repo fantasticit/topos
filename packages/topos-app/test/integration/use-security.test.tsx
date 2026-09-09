@@ -13,7 +13,8 @@ describe('安全治理端口接线', () => {
       recentBlocked: [],
     }));
     const bridge = { call } as unknown as HostBridge;
-    const port = renderHook(() => useSettingsPorts(bridge, 'workspace-a')).result.current.security!;
+    const port = renderHook(() => useSettingsPorts(bridge, 'workspace-a', () => undefined)).result
+      .current.security!;
     await expect(port.loadOverview()).resolves.toMatchObject({
       settings: { mode: 'standard' },
       userSettings: { mode: 'autonomous' },
@@ -27,7 +28,8 @@ describe('安全治理端口接线', () => {
       .mockResolvedValueOnce({ path: 'C:\\private\\audit.csv' })
       .mockResolvedValue({});
     const bridge = { call } as unknown as HostBridge;
-    const port = renderHook(() => useSettingsPorts(bridge, 'workspace-a')).result.current.security!;
+    const port = renderHook(() => useSettingsPorts(bridge, 'workspace-a', () => undefined)).result
+      .current.security!;
     await expect(port.exportAudit('csv')).resolves.toBe('C:\\private\\audit.csv');
     expect(call).toHaveBeenLastCalledWith('security.audit.export', {
       format: 'csv',
@@ -42,7 +44,8 @@ describe('安全治理端口接线', () => {
   it('确认和清理预览数量必须由调用方明确传入，工作区不会丢失', async () => {
     const call = vi.fn<HostBridge['call']>(async () => ({}));
     const bridge = { call } as unknown as HostBridge;
-    const port = renderHook(() => useSettingsPorts(bridge, 'workspace-a')).result.current.security!;
+    const port = renderHook(() => useSettingsPorts(bridge, 'workspace-a', () => undefined)).result
+      .current.security!;
     await port.setHighRisk(true);
     expect(call).toHaveBeenLastCalledWith(
       'security.settings.update',
@@ -61,7 +64,7 @@ describe('安全治理端口接线', () => {
       confirmed: true,
     });
     expect(
-      renderHook(() => useSettingsPorts(undefined, '')).result.current.security,
+      renderHook(() => useSettingsPorts(undefined, '', () => undefined)).result.current.security,
     ).toBeUndefined();
   });
 });
