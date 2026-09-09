@@ -417,6 +417,30 @@ describe('Agent 协作页面', () => {
 
     await waitFor(() => expect(screen.getByText('未发现 Claude Code 或 Codex CLI')).toBeTruthy());
   });
+
+  it('小队组建页仅让候选 Agent 行进入独立滚动区', async () => {
+    const user = userEvent.setup();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[
+          { id: 'developer', displayName: '开发工程师' },
+          { id: 'reviewer', displayName: '评审工程师' },
+        ]}
+        teams={[]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+    await user.click(screen.getByRole('button', { name: '组建 Agent 小队' }));
+
+    const list = screen.getByRole('region', { name: '可添加的 Agent 列表' });
+    expect(list.querySelector('[aria-label="添加 开发工程师"]')).not.toBeNull();
+    expect(list.querySelector('[aria-label="添加 评审工程师"]')).not.toBeNull();
+    expect(list.contains(screen.getByRole('heading', { name: '可添加的 Agent' }))).toBe(false);
+    expect(list.contains(screen.getByRole('button', { name: '创建小队' }))).toBe(false);
+  });
 });
 
 describe('协作任务目录', () => {

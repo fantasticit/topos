@@ -91,7 +91,10 @@ export function TeamBuilder(props: {
   };
 
   return (
-    <section className={styles.view} data-collaboration-view="team-builder">
+    <section
+      className={`${styles.view} ${styles.teamBuilderView}`}
+      data-collaboration-view="team-builder"
+    >
       <header className={styles.pageHead}>
         <div>
           <button className={styles.backButton} type="button" onClick={props.onClose}>
@@ -193,27 +196,36 @@ export function TeamBuilder(props: {
         </div>
         <aside className={styles.availableAgents}>
           <h3>可添加的 Agent</h3>
-          {available.map((agent) => (
-            <div className={styles.availableRow} key={agent.id}>
-              <AgentFace
-                id={agent.id}
-                name={agent.name}
-                runtime={agent.runtime}
-                provider={agent.provider}
-              />
-              <div>
-                <strong>{agent.name}</strong>
-                <span>{agent.runtime === 'a2a' ? '远程' : '本机或内置'} · 可用</span>
+          <div
+            className={styles.availableRows}
+            role="region"
+            aria-label="可添加的 Agent 列表"
+            tabIndex={0}
+          >
+            {available.map((agent) => (
+              <div className={styles.availableRow} key={agent.id}>
+                <AgentFace
+                  id={agent.id}
+                  name={agent.name}
+                  runtime={agent.runtime}
+                  provider={agent.provider}
+                />
+                <div>
+                  <strong>{agent.name}</strong>
+                  <span>{agent.runtime === 'a2a' ? '远程' : '本机或内置'} · 可用</span>
+                </div>
+                <Button
+                  type="text"
+                  aria-label={`添加 ${agent.name}`}
+                  icon={<Plus size={15} />}
+                  onClick={() => setSelected((current) => [...current, agent.id])}
+                />
               </div>
-              <Button
-                type="text"
-                aria-label={`添加 ${agent.name}`}
-                icon={<Plus size={15} />}
-                onClick={() => setSelected((current) => [...current, agent.id])}
-              />
-            </div>
-          ))}
-          {available.length === 0 ? <p className={styles.muted}>所有 Agent 已加入小队。</p> : null}
+            ))}
+            {available.length === 0 ? (
+              <p className={styles.muted}>所有 Agent 已加入小队。</p>
+            ) : null}
+          </div>
         </aside>
       </div>
     </section>
