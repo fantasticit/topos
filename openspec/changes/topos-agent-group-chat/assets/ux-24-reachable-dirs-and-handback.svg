@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+  <rect width="1440" height="900" fill="#0b0b0c"/>
+  <text x="72" y="70" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="30" font-weight="700">UX-24 · 额外可访问目录，与外部成员怎么交回结论</text>
+  <text x="72" y="108" fill="#9a9aa1" font-family="Arial, sans-serif" font-size="17">一个工作目录不够：一次任务往往同时要读代码仓和一个放在别处的文件。外部成员也拿不到黑板，结论要另有一条路。</text>
+  <text x="72" y="136" fill="#71717a" font-family="Arial, sans-serif" font-size="15">实测：四个工作项全部卡在第 1 步——仓库与目标文件都在边界外；成员另在结论里写「没有黑板写入工具，未能写入 topic=…」。</text>
+
+  <rect x="72" y="176" width="620" height="376" rx="18" fill="#171719" stroke="#303034"/>
+  <text x="104" y="220" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="19" font-weight="700">执行配置 · 再加一行</text>
+  <text x="104" y="248" fill="#71717a" font-family="Arial, sans-serif" font-size="15">工作目录之外，这一位还够得着哪些地方。</text>
+
+  <text x="104" y="288" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="15">工作目录</text>
+  <rect x="104" y="300" width="556" height="44" rx="12" fill="#202023" stroke="#3f3f46"/>
+  <text x="126" y="328" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="15">/Users/me/code/nslide</text>
+
+  <text x="104" y="382" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="15">额外可访问目录</text>
+  <rect x="104" y="394" width="556" height="96" rx="12" fill="#202023" stroke="#5b5be0"/>
+  <text x="126" y="422" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="15">/Users/me/Documents</text>
+  <text x="126" y="448" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="15">/Users/me/assets/decks</text>
+  <text x="104" y="518" fill="#71717a" font-family="Arial, sans-serif" font-size="14">一行一个绝对路径。素材、参考仓库、要处理的文件不在工作目录里时写在这儿</text>
+  <text x="104" y="540" fill="#71717a" font-family="Arial, sans-serif" font-size="14">——不写它就够不着，而那次失败会发生在成员那一侧，隔着一条通知。</text>
+
+  <rect x="732" y="176" width="636" height="376" rx="18" fill="#171719" stroke="#303034"/>
+  <text x="764" y="220" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="19" font-weight="700">它落到哪个参数上</text>
+  <rect x="764" y="244" width="572" height="96" rx="12" fill="#202023" stroke="#3f3f46"/>
+  <text x="788" y="274" fill="#d4d4d8" font-family="Arial, sans-serif" font-size="16">两家都用可重复的 --add-dir</text>
+  <text x="788" y="300" fill="#8b8b93" font-family="Arial, sans-serif" font-size="14">工作区根（换了工作目录时）+ 这里列的每一个，逐个交出去</text>
+  <text x="788" y="324" fill="#8b8b93" font-family="Arial, sans-serif" font-size="14">去重并保持顺序；一个都没有时一个参数都不加</text>
+  <rect x="764" y="356" width="572" height="72" rx="12" fill="#202023" stroke="#3f3f46"/>
+  <text x="788" y="386" fill="#d4d4d8" font-family="Arial, sans-serif" font-size="16">Codex 额外带 --skip-git-repo-check</text>
+  <text x="788" y="412" fill="#8b8b93" font-family="Arial, sans-serif" font-size="14">派活的目录不一定是 Git 仓库，实测它会直接拒绝启动</text>
+  <text x="764" y="466" fill="#71717a" font-family="Arial, sans-serif" font-size="14">保存时逐个校验：必须绝对路径、必须是本机真实存在的目录。</text>
+  <text x="764" y="490" fill="#71717a" font-family="Arial, sans-serif" font-size="14">内置运行时下这一格与工作目录一样禁用——它走 Topos 自己的沙箱。</text>
+  <text x="764" y="522" fill="#71717a" font-family="Arial, sans-serif" font-size="14">这些目录不经过任何审批：边界在启动参数里定死。</text>
+
+  <rect x="72" y="584" width="1296" height="228" rx="18" fill="#171719" stroke="#315c4b"/>
+  <text x="104" y="626" fill="#6ee7b7" font-family="Arial, sans-serif" font-size="17" font-weight="700">外部成员怎么交回结论（不涉及界面，记在这里备查）</text>
+  <text x="104" y="660" fill="#9a9aa1" font-family="Arial, sans-serif" font-size="15">外部进程手上一件本项目的工具都没有。运行时因此替它做两件事：</text>
+  <rect x="104" y="682" width="600" height="96" rx="12" fill="#15221d" stroke="#315c4b"/>
+  <text x="128" y="712" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="15">① 前置结论直接内联进它收到的任务</text>
+  <text x="128" y="740" fill="#a7b8b0" font-family="Arial, sans-serif" font-size="14">不再发「用 blackboard_read 按 topic 取」——那是它执行不了的指令</text>
+  <text x="128" y="764" fill="#a7b8b0" font-family="Arial, sans-serif" font-size="14">内部成员那条路一个字不变：它有黑板，按需拉取是既有裁决</text>
+  <rect x="736" y="682" width="600" height="96" rx="12" fill="#15221d" stroke="#315c4b"/>
+  <text x="760" y="712" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="15">② 明说「最终回复就是交回团队的结论」</text>
+  <text x="760" y="740" fill="#a7b8b0" font-family="Arial, sans-serif" font-size="14">它交回的文本由运行时以它的名字记上黑板，它不必也没法自己写</text>
+  <text x="760" y="764" fill="#a7b8b0" font-family="Arial, sans-serif" font-size="14">团长的提示词同步收紧：不许在任务说明里要求成员自己写黑板</text>
+
+  <text x="72" y="858" fill="#71717a" font-family="Arial, sans-serif" font-size="15">状态约定：留空即不额外开放，档案里不写这个键；空行与首尾空白丢掉；目录事后被删或改名不在保存时报错，由派活那一刻的失败消息说明。</text>
+</svg>

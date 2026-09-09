@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+  <rect width="1440" height="900" fill="#0b0b0c"/>
+  <text x="72" y="70" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="30" font-weight="700">UX-22 · Agent 工作目录</text>
+  <text x="72" y="108" fill="#9a9aa1" font-family="Arial, sans-serif" font-size="17">给一个 Agent 指定它在哪个目录里干活。编码任务在代码仓里，而工作区根是资料目录——两者不是同一个地方。</text>
+  <text x="72" y="136" fill="#71717a" font-family="Arial, sans-serif" font-size="15">实测：成员被拦在工作区根之外，一手文件一个都没读到；它自己在黑板上写「本会话无审批入口，重试同样会被拒」。</text>
+
+  <rect x="72" y="176" width="620" height="330" rx="18" fill="#171719" stroke="#303034"/>
+  <text x="104" y="220" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="19" font-weight="700">执行配置 · 新增一行</text>
+  <text x="104" y="248" fill="#71717a" font-family="Arial, sans-serif" font-size="15">排在运行时之下：先定谁来跑，再定在哪儿跑。</text>
+
+  <text x="104" y="292" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="15">运行时</text>
+  <rect x="104" y="306" width="556" height="48" rx="12" fill="#202023" stroke="#3f3f46"/>
+  <circle cx="130" cy="330" r="9" fill="#d97757"/>
+  <text x="152" y="336" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="16">本机 Claude Code · 2.1.266</text>
+
+  <text x="104" y="392" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="15">工作目录</text>
+  <rect x="104" y="406" width="556" height="48" rx="12" fill="#202023" stroke="#5b5be0"/>
+  <text x="126" y="436" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="16">/Users/me/code/nslide</text>
+  <text x="104" y="482" fill="#71717a" font-family="Arial, sans-serif" font-size="14">留空即工作区根目录。必须是绝对路径，且保存时目录要真实存在。</text>
+
+  <rect x="732" y="176" width="636" height="330" rx="18" fill="#171719" stroke="#303034"/>
+  <text x="764" y="220" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="19" font-weight="700">它落到哪个参数上</text>
+  <text x="764" y="248" fill="#71717a" font-family="Arial, sans-serif" font-size="15">本机命令行不跑在 Topos 沙箱里；交给它的目录就是它的全部边界。</text>
+  <rect x="764" y="270" width="572" height="94" rx="12" fill="#202023" stroke="#3f3f46"/>
+  <text x="788" y="300" fill="#d4d4d8" font-family="Arial, sans-serif" font-size="16">本机 Claude Code</text>
+  <text x="788" y="326" fill="#8b8b93" font-family="Arial, sans-serif" font-size="14">进程 cwd = 工作目录</text>
+  <text x="788" y="350" fill="#8b8b93" font-family="Arial, sans-serif" font-size="14">--add-dir 工作区根：交付与素材仍然够得着</text>
+  <rect x="764" y="382" width="572" height="72" rx="12" fill="#202023" stroke="#3f3f46"/>
+  <text x="788" y="412" fill="#d4d4d8" font-family="Arial, sans-serif" font-size="16">本机 Codex</text>
+  <text x="788" y="438" fill="#8b8b93" font-family="Arial, sans-serif" font-size="14">-C 工作目录（进程 cwd 同时是它的沙箱根）</text>
+  <text x="764" y="486" fill="#71717a" font-family="Arial, sans-serif" font-size="14">两家都不需要任何审批点击——边界在启动参数里，不在弹窗里。</text>
+
+  <rect x="72" y="536" width="620" height="256" rx="18" fill="#171719" stroke="#4a3a22"/>
+  <text x="104" y="580" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="17" font-weight="700">内置运行时仍受工作区根约束</text>
+  <rect x="104" y="602" width="556" height="88" rx="12" fill="#1b1710" stroke="#4a3a22"/>
+  <text x="126" y="634" fill="#e8c07d" font-family="Arial, sans-serif" font-size="14">选中内置运行时时，这一行禁用并说明：</text>
+  <text x="126" y="662" fill="#e8c07d" font-family="Arial, sans-serif" font-size="14">内置运行时在工作区根内执行，暂不支持另指目录。</text>
+  <text x="104" y="722" fill="#71717a" font-family="Arial, sans-serif" font-size="14">它走 Topos 自己的沙箱，而沙箱的可读根今天只有工作区根一个。</text>
+  <text x="104" y="746" fill="#71717a" font-family="Arial, sans-serif" font-size="14">给它开第二个可读根是 core 的接缝改动，不在本稿范围。</text>
+  <text x="104" y="770" fill="#71717a" font-family="Arial, sans-serif" font-size="14">不摆一个点得动却不生效的输入框。</text>
+
+  <rect x="732" y="536" width="636" height="256" rx="18" fill="#171719" stroke="#303034"/>
+  <text x="764" y="580" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="17" font-weight="700">保存时校验与事后失效</text>
+  <rect x="764" y="602" width="572" height="60" rx="12" fill="#1a1114" stroke="#5c2b34"/>
+  <text x="788" y="628" fill="#f7a8b8" font-family="Arial, sans-serif" font-size="14">工作目录必须是绝对路径。</text>
+  <text x="788" y="650" fill="#f7a8b8" font-family="Arial, sans-serif" font-size="14">请填写完整路径，例如 /Users/me/code/project。</text>
+  <rect x="764" y="674" width="572" height="60" rx="12" fill="#1a1114" stroke="#5c2b34"/>
+  <text x="788" y="700" fill="#f7a8b8" font-family="Arial, sans-serif" font-size="14">这个目录在本机不存在。</text>
+  <text x="788" y="722" fill="#f7a8b8" font-family="Arial, sans-serif" font-size="14">请确认路径无误，或先在本机创建它。</text>
+  <text x="764" y="762" fill="#71717a" font-family="Arial, sans-serif" font-size="14">保存之后目录被删或改名不在保存时报错，由派活那一刻的失败消息说明。</text>
+
+  <text x="72" y="846" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="15" font-weight="700">状态约定</text>
+  <text x="72" y="874" fill="#71717a" font-family="Arial, sans-serif" font-size="15">留空 = 工作区根，档案里不写这个键；换到内置运行时后已填的目录不保存，避免留下一个不生效的值。编辑既有 Agent 时回填当前工作目录。</text>
+</svg>

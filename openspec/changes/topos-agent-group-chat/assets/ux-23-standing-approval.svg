@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="960" viewBox="0 0 1440 960">
+  <rect width="1440" height="960" fill="#0b0b0c"/>
+  <text x="72" y="70" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="30" font-weight="700">UX-23 · 始终允许，与安全中心自建规则</text>
+  <text x="72" y="108" fill="#9a9aa1" font-family="Arial, sans-serif" font-size="17">一次任务里反复弹审批的解法有两条：审批当场选「始终允许」，或事先在安全中心写一条规则。两条落到同一份规则表上。</text>
+  <text x="72" y="136" fill="#71717a" font-family="Arial, sans-serif" font-size="15">实测：995 条真实命令里只有 17.5% 推得出可复用的通配式，其余只能按整条命令的哈希授权——下一条命令就不匹配。</text>
+
+  <rect x="72" y="176" width="620" height="410" rx="18" fill="#171719" stroke="#303034"/>
+  <text x="104" y="220" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="19" font-weight="700">审批面板 · 授权范围</text>
+  <text x="104" y="248" fill="#71717a" font-family="Arial, sans-serif" font-size="15">从窄到宽排列；越宽的越要说清放行了什么。</text>
+
+  <rect x="104" y="272" width="556" height="46" rx="10" fill="#202023" stroke="#3f3f46"/>
+  <text x="126" y="301" fill="#d4d4d8" font-family="Arial, sans-serif" font-size="15">允许一次</text>
+  <text x="560" y="301" fill="#5c5c63" font-family="Arial, sans-serif" font-size="13">不建规则</text>
+
+  <rect x="104" y="326" width="556" height="46" rx="10" fill="#202023" stroke="#3f3f46"/>
+  <text x="126" y="355" fill="#d4d4d8" font-family="Arial, sans-serif" font-size="15">当前工作区始终允许匹配命令</text>
+  <text x="512" y="355" fill="#5c5c63" font-family="Arial, sans-serif" font-size="13">git status *</text>
+
+  <rect x="104" y="380" width="556" height="66" rx="10" fill="#1a2118" stroke="#3f6b3a"/>
+  <text x="126" y="408" fill="#a7e8a0" font-family="Arial, sans-serif" font-size="15" font-weight="700">当前工作区始终不再询问 Bash</text>
+  <text x="126" y="432" fill="#8fae8c" font-family="Arial, sans-serif" font-size="13">该工具的全部调用 · 沙箱边界与拒绝规则仍然生效 · 可在安全中心撤销</text>
+
+  <rect x="104" y="454" width="556" height="46" rx="10" fill="#202023" stroke="#3f3f46"/>
+  <text x="126" y="483" fill="#d4d4d8" font-family="Arial, sans-serif" font-size="15">本次任务期间不再询问 Bash</text>
+  <text x="500" y="483" fill="#5c5c63" font-family="Arial, sans-serif" font-size="13">任务结束即失效</text>
+
+  <text x="104" y="534" fill="#71717a" font-family="Arial, sans-serif" font-size="14">「始终不再询问某个工具」是最宽的一档，因此：绑当前沙箱模式、</text>
+  <text x="104" y="558" fill="#71717a" font-family="Arial, sans-serif" font-size="14">需要先在安全中心打开「高风险长期授权」，且只对命令类调用生效。</text>
+
+  <rect x="732" y="176" width="636" height="410" rx="18" fill="#171719" stroke="#303034"/>
+  <text x="764" y="220" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="19" font-weight="700">安全中心 · 新建规则</text>
+  <text x="764" y="248" fill="#71717a" font-family="Arial, sans-serif" font-size="15">不必等一次审批弹出来，也不必先有一条同类规则可复制。</text>
+
+  <text x="764" y="288" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="14">效果</text>
+  <rect x="764" y="298" width="130" height="40" rx="10" fill="#202023" stroke="#5b5be0"/>
+  <text x="784" y="323" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="14">允许</text>
+  <text x="914" y="288" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="14">作用域</text>
+  <rect x="914" y="298" width="180" height="40" rx="10" fill="#202023" stroke="#3f3f46"/>
+  <text x="934" y="323" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="14">当前工作区</text>
+  <text x="1114" y="288" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="14">沙箱模式</text>
+  <rect x="1114" y="298" width="222" height="40" rx="10" fill="#202023" stroke="#3f3f46"/>
+  <text x="1134" y="323" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="14">工作区写入</text>
+
+  <text x="764" y="368" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="14">工具</text>
+  <rect x="764" y="378" width="572" height="42" rx="10" fill="#202023" stroke="#5b5be0"/>
+  <text x="784" y="404" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="14">Bash</text>
+  <text x="764" y="446" fill="#71717a" font-family="Arial, sans-serif" font-size="13">这张表只建「整个工具」这一种。命令通配式（git status *）由审批面板当场生成——</text>
+  <text x="764" y="468" fill="#71717a" font-family="Arial, sans-serif" font-size="13">它要绑一个确切的工作目录，而只有那一刻知道是哪个。</text>
+
+  <rect x="764" y="514" width="572" height="52" rx="10" fill="#1b1710" stroke="#4a3a22"/>
+  <text x="784" y="536" fill="#e8c07d" font-family="Arial, sans-serif" font-size="13">变更后：当前工作区内，工作区写入模式下的 Bash 调用不再询问。</text>
+  <text x="784" y="556" fill="#e8c07d" font-family="Arial, sans-serif" font-size="13">沙箱边界、拒绝规则与内核拦截不受影响。保存前需确认这段话。</text>
+
+  <rect x="72" y="616" width="1296" height="216" rx="18" fill="#171719" stroke="#303034"/>
+  <text x="104" y="658" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="17" font-weight="700">两条路同一份规则表</text>
+  <text x="104" y="692" fill="#9a9aa1" font-family="Arial, sans-serif" font-size="15">审批面板选中的那一档、安全中心新建的那一条，落到的是同一个规则存储，都出现在「授权规则」列表里，</text>
+  <text x="104" y="718" fill="#9a9aa1" font-family="Arial, sans-serif" font-size="15">都能停用、复制到另一个作用域、撤销。列表里那一行写清：效果 · 作用域 · 资源类型 · 目标 · 命中次数。</text>
+  <rect x="104" y="742" width="1232" height="56" rx="12" fill="#202023" stroke="#3f3f46"/>
+  <text x="126" y="766" fill="#a7e8a0" font-family="Arial, sans-serif" font-size="14">允许</text>
+  <text x="186" y="766" fill="#d4d4d8" font-family="Arial, sans-serif" font-size="14">当前工作区</text>
+  <text x="306" y="766" fill="#d4d4d8" font-family="Arial, sans-serif" font-size="14">整个工具</text>
+  <text x="426" y="766" fill="#d4d4d8" font-family="Arial, sans-serif" font-size="14">Bash · 沙箱 workspace-write</text>
+  <text x="126" y="788" fill="#71717a" font-family="Arial, sans-serif" font-size="13">创建于 2026-09-09 · 命中 12 次 · 可停用 / 撤销</text>
+
+  <text x="72" y="878" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="15" font-weight="700">状态约定</text>
+  <text x="72" y="906" fill="#71717a" font-family="Arial, sans-serif" font-size="15">未开启「高风险长期授权」时，「整个工具」这一档在两处都不出现，并说明去哪儿开启；用户级允许规则保存前需要额外确认。</text>
+  <text x="72" y="932" fill="#71717a" font-family="Arial, sans-serif" font-size="15">保存失败保留全部输入并就地说明原因；拒绝规则、内核拦截与沙箱边界不被任何允许规则盖过。</text>
+</svg>
