@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040">
+  <rect width="1600" height="1040" fill="#090909"/>
+  <rect x="48" y="40" width="1504" height="960" rx="28" fill="#151515" stroke="#2e2e2e"/>
+  <rect x="48" y="40" width="292" height="960" rx="28" fill="#111111"/>
+  <path d="M340 40v960" stroke="#303030"/>
+  <text x="88" y="98" fill="#f4f4f4" font-family="system-ui,sans-serif" font-size="26" font-weight="650">AI PPT 制作</text>
+  <text x="88" y="142" fill="#8f8f8f" font-family="system-ui,sans-serif" font-size="17">AI PPT 专职小队</text>
+
+  <rect x="72" y="184" width="244" height="72" rx="12" fill="#292929"/>
+  <circle cx="112" cy="220" r="20" fill="#345a49"/>
+  <path d="M104 221l6 6 11-15" fill="none" stroke="#9be7bd" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="146" y="215" fill="#f7f7f7" font-family="system-ui,sans-serif" font-size="18" font-weight="650">正在协作</text>
+  <text x="146" y="239" fill="#a5a5a5" font-family="system-ui,sans-serif" font-size="14">2 个工作项进行中</text>
+
+  <text x="380" y="96" fill="#f4f4f4" font-family="system-ui,sans-serif" font-size="22" font-weight="650">任务对话</text>
+  <rect x="380" y="126" width="1132" height="82" rx="14" fill="#1d1d1d" stroke="#363636"/>
+  <circle cx="422" cy="167" r="20" fill="#353535"/>
+  <path d="M413 168h18M422 159v18" stroke="#f0f0f0" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="460" y="158" fill="#f3f3f3" font-family="system-ui,sans-serif" font-size="17" font-weight="650">主协调 Agent 已分派任务</text>
+  <text x="460" y="183" fill="#a5a5a5" font-family="system-ui,sans-serif" font-size="15">幻灯片开发 · 本机 Claude Code · 可修改工作区</text>
+  <rect x="1320" y="147" width="156" height="40" rx="20" fill="#183d2c"/>
+  <circle cx="1343" cy="167" r="5" fill="#63d494"/>
+  <text x="1357" y="173" fill="#8ce5b3" font-family="system-ui,sans-serif" font-size="15">执行中</text>
+
+  <rect x="404" y="250" width="1084" height="190" rx="14" fill="#191919" stroke="#313131"/>
+  <text x="436" y="290" fill="#f3f3f3" font-family="system-ui,sans-serif" font-size="17" font-weight="650">调度与通信</text>
+  <circle cx="454" cy="342" r="24" fill="#343434"/>
+  <text x="454" y="349" text-anchor="middle" fill="#f5f5f5" font-family="system-ui,sans-serif" font-size="14" font-weight="700">主</text>
+  <text x="494" y="337" fill="#f2f2f2" font-family="system-ui,sans-serif" font-size="16" font-weight="600">主协调 Agent</text>
+  <text x="494" y="361" fill="#909090" font-family="system-ui,sans-serif" font-size="14">已发送：生成 10 页产品发布演示文稿</text>
+  <path d="M748 342h110" stroke="#5b8ee6" stroke-width="2"/>
+  <path d="M850 335l10 7-10 7" fill="none" stroke="#5b8ee6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="886" y="312" width="250" height="62" rx="12" fill="#242424"/>
+  <circle cx="919" cy="343" r="20" fill="#754a32"/>
+  <text x="919" y="349" text-anchor="middle" fill="#ffd1b6" font-family="system-ui,sans-serif" font-size="12" font-weight="700">CC</text>
+  <text x="952" y="337" fill="#f3f3f3" font-family="system-ui,sans-serif" font-size="16" font-weight="650">幻灯片开发</text>
+  <text x="952" y="359" fill="#aaa" font-family="system-ui,sans-serif" font-size="14">本机 · Claude Code</text>
+  <path d="M1162 342h88" stroke="#555" stroke-width="2" stroke-dasharray="6 6"/>
+  <path d="M1242 335l10 7-10 7" fill="none" stroke="#777" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="1274" y="338" fill="#b0b0b0" font-family="system-ui,sans-serif" font-size="14">等待回传</text>
+  <text x="1274" y="360" fill="#777" font-family="system-ui,sans-serif" font-size="13">完成后进入协调上下文</text>
+  <text x="436" y="410" fill="#858585" font-family="system-ui,sans-serif" font-size="13">这些状态来自成员启动、状态与报告事件；失败时保留真实错误与恢复建议。</text>
+
+  <rect x="380" y="492" width="1132" height="466" rx="20" fill="#1b1b1b" stroke="#3a3a3a"/>
+  <text x="416" y="540" fill="#9e9e9e" font-family="system-ui,sans-serif" font-size="17">继续描述任务；@ 指定当前小队 Agent 或引用文件</text>
+  <text x="416" y="594" fill="#f4f4f4" font-family="system-ui,sans-serif" font-size="22">@</text>
+
+  <rect x="404" y="620" width="720" height="290" rx="14" fill="#242424" stroke="#414141"/>
+  <text x="430" y="654" fill="#9f9f9f" font-family="system-ui,sans-serif" font-size="13" font-weight="650">当前小队 AGENT</text>
+  <rect x="418" y="670" width="692" height="72" rx="10" fill="#353535"/>
+  <circle cx="454" cy="706" r="22" fill="#754a32"/>
+  <text x="454" y="712" text-anchor="middle" fill="#ffd1b6" font-family="system-ui,sans-serif" font-size="12" font-weight="700">CC</text>
+  <text x="490" y="700" fill="#f4f4f4" font-family="system-ui,sans-serif" font-size="17" font-weight="650">幻灯片开发</text>
+  <text x="490" y="723" fill="#9b9b9b" font-family="system-ui,sans-serif" font-size="13">slide-developer</text>
+  <rect x="882" y="689" width="196" height="34" rx="8" fill="#292929"/>
+  <circle cx="902" cy="706" r="4" fill="#62d395"/>
+  <text x="915" y="711" fill="#b9dbc8" font-family="system-ui,sans-serif" font-size="13">本机 · Claude Code</text>
+  <circle cx="454" cy="778" r="22" fill="#24584f"/>
+  <text x="454" y="784" text-anchor="middle" fill="#b9efe4" font-family="system-ui,sans-serif" font-size="12" font-weight="700">CX</text>
+  <text x="490" y="772" fill="#f4f4f4" font-family="system-ui,sans-serif" font-size="17" font-weight="650">质量评审</text>
+  <text x="490" y="795" fill="#9b9b9b" font-family="system-ui,sans-serif" font-size="13">slide-reviewer</text>
+  <rect x="901" y="761" width="177" height="34" rx="8" fill="#292929"/>
+  <circle cx="921" cy="778" r="4" fill="#62d395"/>
+  <text x="934" y="783" fill="#b9dbc8" font-family="system-ui,sans-serif" font-size="13">本机 · Codex</text>
+  <path d="M430 824h652" stroke="#414141"/>
+  <text x="430" y="856" fill="#9f9f9f" font-family="system-ui,sans-serif" font-size="13" font-weight="650">文件</text>
+  <text x="430" y="885" fill="#d6d6d6" font-family="system-ui,sans-serif" font-size="15">产品发布资料.pdf</text>
+
+  <circle cx="1444" cy="902" r="27" fill="#f4f4f4"/>
+  <path d="M1433 905l11-11 11 11M1444 895v18" fill="none" stroke="#181818" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
