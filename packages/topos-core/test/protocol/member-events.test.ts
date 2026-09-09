@@ -30,7 +30,7 @@ import {
   memberStatusEvent,
 } from '@/protocol/member';
 import type { MemberEvent, MemberStartedEvent } from '@/protocol/member';
-import { PROTOCOL_MAJOR_VERSION } from '@/protocol/version';
+import { PROTOCOL_MAJOR_VERSION, PROTOCOL_MINOR_VERSION } from '@/protocol/version';
 
 const head = { v: PROTOCOL_MAJOR_VERSION, runId: 'run-1', seq: 1, ts: 1 } as const;
 
@@ -70,6 +70,25 @@ describe('三类事件 · 编解码往返', () => {
       task: '把三家端点的限流口径写成一页对照表',
     });
     expect(isAgentEventType('member.started')).toBe(true);
+  });
+
+  it('开始事件记录这次实际采用的运行环境，旧事件仍可缺席', () => {
+    const event = memberStartedEvent({
+      member: '幻灯片开发',
+      workItemId: 'w-8',
+      expert: 'slide-developer',
+      task: '生成演示文稿',
+      execution: { kind: 'local-cli', provider: 'claude-code' },
+    });
+
+    expect(roundTrip(event)).toMatchObject({
+      type: 'member.started',
+      execution: { kind: 'local-cli', provider: 'claude-code' },
+    });
+    expect(PROTOCOL_MINOR_VERSION).toBe(30);
+    expect(
+      memberStartedEvent({ member: '旧成员', workItemId: 'w-old', expert: 'writer', task: '写' }),
+    ).not.toHaveProperty('execution');
   });
 
   it('状态变更事件带得动终态与一句可读的原因', () => {

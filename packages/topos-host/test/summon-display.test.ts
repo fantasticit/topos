@@ -207,6 +207,7 @@ describe('summon.list 摆得出目录卡要的那几栏', () => {
 
     expect(entry.members[0]).toEqual({
       id: 'product-director',
+      expert: 'product-director',
       displayName: '方向明',
       profession: '产品舵手',
       role: 'leader',
@@ -214,6 +215,7 @@ describe('summon.list 摆得出目录卡要的那几栏', () => {
     });
     expect(entry.members).toContainEqual({
       id: 'requirement-analyst',
+      expert: 'requirement-analyst',
       displayName: '析客',
       profession: '需求分析师',
       role: 'member',

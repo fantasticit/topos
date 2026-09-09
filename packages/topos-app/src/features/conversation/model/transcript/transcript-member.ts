@@ -24,6 +24,7 @@ import {
   type GuiRow,
   type TranscriptState,
 } from '@/features/conversation/model/transcript/transcript-types.js';
+import type { MemberExecutionRuntime } from '@topos/core/protocol';
 
 const ROW_PREFIX = 'member::';
 
@@ -79,6 +80,7 @@ export function applyMember(
         // "这个位置上用的是谁的本事"。只留专家，两个同专家的成员会画成同一行。
         name: member,
         ...(next.expert === undefined ? {} : { expert: next.expert }),
+        ...(next.execution === undefined ? {} : { execution: next.execution }),
         ...(next.status === undefined ? {} : { status: next.status }),
         // 没有原因就**不写这个键**：写一个 `undefined` 与写一个空串在下游是同一种形态。
         ...(next.reason === undefined ? {} : { reason: next.reason }),
@@ -96,6 +98,7 @@ interface MemberFields {
   /** 领的是什么活。**起手那一帧记下，后续任何一帧都不覆盖**（见 `GuiRow.workTitle`）。 */
   readonly workTitle?: string | undefined;
   readonly expert?: string | undefined;
+  readonly execution?: MemberExecutionRuntime | undefined;
   readonly status?: string | undefined;
   readonly locator?: string | undefined;
   readonly reason?: string | undefined;
@@ -112,6 +115,7 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
     preview: existing?.preview ?? '',
     workTitle: existing?.workTitle,
     expert: existing?.expert,
+    execution: existing?.execution,
     status: existing?.status,
     locator: existing?.locator,
     reason: existing?.reason,
@@ -142,6 +146,7 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
        */
       workTitle: stringOf(event.task) ?? base.workTitle,
       expert: stringOf(event.expert) ?? base.expert,
+      execution: executionOf(event.execution) ?? base.execution,
       status: base.status ?? 'running',
     };
   }
@@ -177,4 +182,17 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
     status: stringOf(event.status) ?? base.status,
     locator: stringOf(event.locator) ?? base.locator,
   };
+}
+
+function executionOf(value: unknown): MemberExecutionRuntime | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const raw = value as Record<string, unknown>;
+  if (raw.kind === 'topos' || raw.kind === 'a2a') {
+    return { kind: raw.kind };
+  }
+  return raw.kind === 'local-cli' && typeof raw.provider === 'string'
+    ? { kind: 'local-cli', provider: raw.provider }
+    : undefined;
 }

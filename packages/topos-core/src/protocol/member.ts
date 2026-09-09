@@ -76,6 +76,17 @@ export type MemberViewStatus = (typeof MEMBER_VIEW_STATUSES)[number];
 export type MemberTerminalStatus = Exclude<MemberViewStatus, 'running'>;
 
 /**
+ * 一次成员执行实际采用的运行环境。
+ *
+ * 这里只记录用户判断执行来源所需的最小事实，不记录命令路径、远程地址或凭据名称。
+ * `provider` 保持不透明字符串：新增本机 Agent 产品不应迫使协议再升一次版本。
+ */
+export type MemberExecutionRuntime =
+  | { readonly kind: 'topos' }
+  | { readonly kind: 'local-cli'; readonly provider: string }
+  | { readonly kind: 'a2a' };
+
+/**
  * 三类事件共有的**定位信息**：谁在干、这活挂在哪一项上。
  *
  * 三帧都带它，理由与 `SubagentRef` 一字不差：**断线续传后才接上来的消费者可能从未
@@ -140,6 +151,8 @@ export interface MemberStartedEvent extends MemberRef {
    * 因此这一句也是界面唯一能说清"它在干什么"的依据。长文本由界面折叠，协议不截断。
    */
   readonly task: string;
+  /** 这次运行实际采用的执行环境；旧事件中缺席时消费者不得猜测。 */
+  readonly execution?: MemberExecutionRuntime;
 }
 
 /**
@@ -201,6 +214,7 @@ export interface MemberStartedInput {
   readonly workItemId: MemberWorkItemViewId;
   readonly expert: string;
   readonly task: string;
+  readonly execution?: MemberExecutionRuntime | undefined;
 }
 
 export function memberStartedEvent(input: MemberStartedInput): MemberStartedEvent {
@@ -210,6 +224,7 @@ export function memberStartedEvent(input: MemberStartedInput): MemberStartedEven
     workItemId: input.workItemId,
     expert: input.expert,
     task: input.task,
+    ...optional('execution', input.execution),
   };
 }
 

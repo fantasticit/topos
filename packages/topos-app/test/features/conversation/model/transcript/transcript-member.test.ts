@@ -63,6 +63,21 @@ describe('成员事件的投影', () => {
     ]);
   });
 
+  it('成员行保留开始事件记录的实际运行环境', () => {
+    const rows = feed([
+      event(1, {
+        type: 'member.started',
+        member: '幻灯片开发',
+        workItemId: 'wi-local',
+        expert: 'slide-developer',
+        task: '生成演示文稿',
+        execution: { kind: 'local-cli', provider: 'claude-code' },
+      }),
+    ]);
+
+    expect(rows[0]?.execution).toEqual({ kind: 'local-cli', provider: 'claude-code' });
+  });
+
   it('同一个成员在两项工作上跑，是两行而不是互相覆盖', () => {
     const rows = feed([
       ...MIXED,

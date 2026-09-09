@@ -18,6 +18,7 @@ import { expertIdentityOf, memberIdentityOf } from '@/shared/lib/agent-identity.
 import { PROCESS_KIND_LABELS, processState } from '@/shared/lib/process-names.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
+import { AgentProductIcon } from '@topos/plugin-team/surface/AgentProductIcon.js';
 
 /*
  * 数据形状住在 `team-board-data.ts`，**这里只再导出一次**：调用点分两类，一类要画它、
@@ -74,6 +75,34 @@ function failureReasonOf(member: TeamMemberRow): string | undefined {
   return member.reason === undefined || member.reason === '' ? undefined : member.reason;
 }
 
+function runtimeLabelOf(member: TeamMemberRow): string {
+  const execution = member.execution;
+  if (execution === undefined) {
+    return '运行环境未记录';
+  }
+  if (execution.kind === 'topos') {
+    return 'Topos 内置';
+  }
+  if (execution.kind === 'a2a') {
+    return '远程服务';
+  }
+  if (execution.provider === 'claude-code') {
+    return '本机 · Claude Code';
+  }
+  if (execution.provider === 'codex') {
+    return '本机 · Codex';
+  }
+  return `本机 · ${execution.provider}`;
+}
+
+function runtimeIconOf(member: TeamMemberRow) {
+  const execution = member.execution;
+  return execution?.kind === 'local-cli' &&
+    (execution.provider === 'claude-code' || execution.provider === 'codex') ? (
+    <AgentProductIcon provider={execution.provider} />
+  ) : undefined;
+}
+
 function MemberCard(props: { member: TeamMemberRow }) {
   const { member } = props;
   const role = roleAsideOf(member);
@@ -92,6 +121,10 @@ function MemberCard(props: { member: TeamMemberRow }) {
       data-member-name={member.member}
       data-member-expert={member.expert}
       data-member-status={member.status}
+      data-execution-kind={member.execution?.kind}
+      data-execution-provider={
+        member.execution?.kind === 'local-cli' ? member.execution.provider : undefined
+      }
       data-member-collapsed={String(collapsed)}
       data-tone={memberIdentityOf(member.member, member.expert).tone}
       // 活跃条目浮坞按这个属性把面板一行滚到它对应的转录行；挂在这一位成员自己的
@@ -126,6 +159,7 @@ function MemberCard(props: { member: TeamMemberRow }) {
           <AgentAvatar
             agent={member.expert}
             icon={memberIdentityOf(member.member, member.expert).icon}
+            fallback={runtimeIconOf(member)}
             size={15}
             fill
           />
@@ -142,6 +176,9 @@ function MemberCard(props: { member: TeamMemberRow }) {
             {role}
           </span>
         )}
+        <span className={styles.runtimeTag} data-member-runtime="">
+          {runtimeLabelOf(member)}
+        </span>
         <span className={styles.topicTag}>{processState(member.status)}</span>
         {/*
          * 折叠开关摆在抬头行尾。**它是这一行里唯一的交互元素**——整行可点会与卡片

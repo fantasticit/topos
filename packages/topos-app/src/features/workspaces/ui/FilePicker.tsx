@@ -10,11 +10,15 @@
  * 截断同理：列不全就说出口（`rules/user-facing-copy.md`）。
  */
 import { Button } from 'antd';
-import { FileSearch, FileText, FolderOpen } from 'lucide-react';
+import { Bot, FileSearch, FileText, FolderOpen } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { revealInView } from '@/features/skill-catalog/index.js';
+import type { AvatarRef } from '@/shared/lib/avatar-source.js';
+import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
 import styles from '@/shared/ui/picker.module.css';
+import type { MemberExecutionRuntime } from '@topos/core/protocol';
+import { AgentProductIcon } from '@topos/plugin-team/surface/AgentProductIcon.js';
 import { cx } from '../../../shared/lib/cx.js';
 import type { ComposerFile, ComposerFileOrigin } from '../../../shared/lib/file-picker.js';
 import { useCeilingAwareHeight } from '../../../shared/lib/menu-float.js';
@@ -31,6 +35,13 @@ export interface WorkspaceFilesHint {
    * **必须说出口**：默默少几行，用户得到的又是那句「我明明放进去了」。
    */
   readonly unreferenceable: number;
+}
+
+export interface TeamAgentChoice {
+  readonly id: string;
+  readonly displayName: string;
+  readonly avatar?: AvatarRef | undefined;
+  readonly execution?: MemberExecutionRuntime | undefined;
 }
 
 type Notice = 'loading' | 'failed' | 'truncated' | 'unreferenceable';
@@ -87,11 +98,13 @@ function noticesOf(hint: WorkspaceFilesHint | undefined): readonly Notice[] {
 }
 
 export function FilePicker(props: {
+  agents?: readonly TeamAgentChoice[];
   files: readonly ComposerFile[];
   active: number;
   canUpload: boolean;
   workspaceFiles?: WorkspaceFilesHint | undefined;
   onHover: (index: number) => void;
+  onPickAgent?: ((agent: TeamAgentChoice) => void) | undefined;
   onPick: (file: ComposerFile) => void;
 }) {
   /*
@@ -102,18 +115,19 @@ export function FilePicker(props: {
   const { ref: panelRef, maxHeight } = useCeilingAwareHeight<HTMLDivElement>();
   useEffect(() => {
     const panel = panelRef.current;
-    const row = panel?.querySelector('[data-file-active="true"]');
+    const row = panel?.querySelector('[data-picker-active="true"]');
     if (panel !== null && row instanceof HTMLElement) {
       revealInView(panel, row);
     }
-  }, [panelRef, props.active, props.files]);
+  }, [panelRef, props.active, props.files, props.agents]);
   const notices = noticesOf(props.workspaceFiles);
   /*
    * **还在读、或者读不出来时不画空态。** 那两档下的空白不代表"这里没有文件"，
    * 而空态说的恰恰是那句话。
    */
   const unsettled = notices.includes('loading') || notices.includes('failed');
-  const blank = props.files.length === 0 && !unsettled;
+  const agentCount = props.agents?.length ?? 0;
+  const blank = props.files.length === 0 && agentCount === 0 && !unsettled;
 
   return (
     <div
@@ -128,18 +142,95 @@ export function FilePicker(props: {
           {NOTICE_TEXT[notice]}
         </div>
       ))}
+      {agentCount === 0 || props.onPickAgent === undefined ? null : (
+        <AgentSection
+          agents={props.agents ?? []}
+          active={props.active}
+          onHover={props.onHover}
+          onPick={props.onPickAgent}
+        />
+      )}
       {SECTIONS.map((section) => (
         <FileSection
           key={section.origin}
           origin={section.origin}
           label={section.label}
           files={props.files}
+          offset={agentCount}
           active={props.active}
           onHover={props.onHover}
           onPick={props.onPick}
         />
       ))}
       {blank ? <EmptyFiles canUpload={props.canUpload} /> : null}
+    </div>
+  );
+}
+
+function runtimeLabel(execution: MemberExecutionRuntime | undefined): string {
+  if (execution?.kind === 'local-cli') {
+    if (execution.provider === 'claude-code') {
+      return '本机 · Claude Code';
+    }
+    return execution.provider === 'codex' ? '本机 · Codex' : `本机 · ${execution.provider}`;
+  }
+  return execution?.kind === 'a2a' ? '远程服务' : 'Topos 内置';
+}
+
+function runtimeIcon(execution: MemberExecutionRuntime | undefined) {
+  return execution?.kind === 'local-cli' &&
+    (execution.provider === 'claude-code' || execution.provider === 'codex') ? (
+    <AgentProductIcon provider={execution.provider} />
+  ) : (
+    <Bot />
+  );
+}
+
+function AgentSection(props: {
+  agents: readonly TeamAgentChoice[];
+  active: number;
+  onHover: (index: number) => void;
+  onPick: (agent: TeamAgentChoice) => void;
+}) {
+  return (
+    <div className={styles.section} data-agent-section="current-team">
+      <div className={styles.sectionLabel}>当前小队成员</div>
+      {props.agents.map((agent, index) => (
+        <Button
+          key={agent.id}
+          type="text"
+          htmlType="button"
+          block
+          role="option"
+          className={cx(styles.row, index === props.active && styles.rowActive)}
+          aria-selected={index === props.active}
+          data-agent-id={agent.id}
+          data-agent-display-name={agent.displayName}
+          data-execution-kind={agent.execution?.kind}
+          data-execution-provider={
+            agent.execution?.kind === 'local-cli' ? agent.execution.provider : undefined
+          }
+          {...(index === props.active ? { 'data-picker-active': 'true' } : {})}
+          icon={
+            <span className={styles.icon} data-tone="violet" aria-hidden="true">
+              <AgentAvatar
+                avatar={agent.avatar}
+                agent={agent.id}
+                icon="bot"
+                fallback={runtimeIcon(agent.execution)}
+                fill
+              />
+            </span>
+          }
+          onMouseEnter={() => props.onHover(index)}
+          onClick={() => props.onPick(agent)}
+        >
+          <span className={styles.title}>{agent.displayName}</span>
+          <span className={styles.summary}>
+            @{agent.id} · {runtimeLabel(agent.execution)}
+          </span>
+        </Button>
+      ))}
     </div>
   );
 }
@@ -152,12 +243,13 @@ function FileSection(props: {
   origin: ComposerFileOrigin;
   label: string;
   files: readonly ComposerFile[];
+  offset: number;
   active: number;
   onHover: (index: number) => void;
   onPick: (file: ComposerFile) => void;
 }) {
   const rows = props.files
-    .map((file, index) => ({ file, index }))
+    .map((file, index) => ({ file, index: index + props.offset }))
     .filter((row) => row.file.origin === props.origin);
   if (rows.length === 0) {
     return null;
@@ -178,7 +270,9 @@ function FileSection(props: {
           aria-selected={index === props.active}
           data-file-id={file.id}
           data-file-origin={file.origin}
-          {...(index === props.active ? { 'data-file-active': 'true' } : {})}
+          {...(index === props.active
+            ? { 'data-file-active': 'true', 'data-picker-active': 'true' }
+            : {})}
           icon={
             <span
               className={styles.icon}

@@ -43,6 +43,7 @@ import {
   memberReportEvent,
   memberStartedEvent,
   memberStatusEvent,
+  type MemberExecutionRuntime,
   type MemberTerminalStatus,
 } from '@topos/core/protocol';
 import { workStoreFor, type WorkId, type WorkItem } from '@topos/plugin-work';
@@ -165,6 +166,11 @@ export interface MemberStarterOptions {
    * 外部进程与协议属于组合根的环境事实，本包只负责成员生命周期与审计。
    */
   readonly delegate?: ((member: TeamMember) => Promise<MemberDelegate | undefined>) | undefined;
+  /**
+   * 这位成员实际采用的执行环境。外部 delegate 自带的身份优先；这一口用于没有
+   * delegate 对象元数据的宿主，并让启动事件仍能留下可审计事实。
+   */
+  readonly execution?: ((member: TeamMember) => Promise<MemberExecutionRuntime>) | undefined;
   /** 追加到工作项之前的 Agent 工作约定；它会与任务一起写入成员会话日志。 */
   readonly instructions?: ((member: TeamMember) => Promise<string | undefined>) | undefined;
   /**
@@ -233,7 +239,19 @@ export interface MemberDelegateInput {
   readonly workItemId: string;
 }
 
-export type MemberDelegate = (input: MemberDelegateInput) => Promise<string>;
+export interface MemberDelegate {
+  (input: MemberDelegateInput): Promise<string>;
+  /** 与这一个可调用执行体绑定，避免“记录的是甲、实际调用的是乙”。 */
+  readonly execution?: MemberExecutionRuntime;
+}
+
+async function executionFor(
+  delegate: MemberDelegate | undefined,
+  member: TeamMember,
+  configured: MemberStarterOptions['execution'],
+): Promise<MemberExecutionRuntime> {
+  return delegate?.execution ?? (await configured?.(member)) ?? { kind: 'topos' };
+}
 
 /**
  * 成员**永远拿得到**的那几个工具，不受专家白名单裁剪。
@@ -531,6 +549,7 @@ export function createMemberStarter(
     });
     const agent = createAgent(run, config);
     const delegate = await starterOptions.delegate?.(member);
+    const execution = await executionFor(delegate, member, starterOptions.execution);
     const instructions = await starterOptions.instructions?.(member);
     const task = startTextOf(item);
     const memberInput = instructions === undefined ? task : `${instructions}\n\n${task}`;
@@ -541,6 +560,7 @@ export function createMemberStarter(
         workItemId: item.id,
         expert: member.expert,
         task: taskOf(item),
+        execution,
       }),
     );
 

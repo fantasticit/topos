@@ -1,7 +1,7 @@
 import type { ProcessRunner } from '@topos/core';
 import { describe, expect, it, vi } from 'vitest';
 
-import { memberDelegateFor } from '@/agent-delegate.js';
+import { memberDelegateFor, memberExecutionOf } from '@/agent-delegate.js';
 
 const ok = (stdout: string) => ({
   exitCode: 0,
@@ -12,6 +12,24 @@ const ok = (stdout: string) => ({
 });
 
 describe('外部 Agent 执行适配', () => {
+  it('把 Agent 配置翻成可审计且不含命令与凭据的运行身份', () => {
+    expect(
+      memberExecutionOf({
+        id: 'claude-developer',
+        displayName: '开发',
+        description: '开发',
+        instructions: '实现任务',
+        expert: 'developer',
+        tools: [],
+        runtime: {
+          kind: 'local-cli',
+          provider: 'claude-code',
+          command: '/secret/location/claude',
+        },
+      }),
+    ).toEqual({ kind: 'local-cli', provider: 'claude-code' });
+  });
+
   it('Codex 以成员权限运行并提取最终回复', async () => {
     const calls: readonly string[][] = [];
     const mutableCalls = calls as string[][];
@@ -45,6 +63,7 @@ describe('外部 Agent 执行适配', () => {
       fetcher: vi.fn(),
     });
 
+    expect(delegate?.execution).toEqual({ kind: 'local-cli', provider: 'codex' });
     await expect(
       delegate?.({
         task: '检查改动',

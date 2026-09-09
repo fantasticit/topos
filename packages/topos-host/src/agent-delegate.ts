@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { ProcessRunner } from '@topos/core';
+import type { MemberExecutionRuntime } from '@topos/core/protocol';
 import type { AgentProfile, MemberDelegate } from '@topos/plugin-team';
 import { probeA2aAgent, type A2aFetcher } from '@topos/plugin-team/node';
 
@@ -62,12 +63,26 @@ function claudeText(stdout: string): string {
   throw new Error('Claude Code 已退出，但没有返回最终回复');
 }
 
+/**
+ * Agent 配置 → 可以写进会话事件的最小运行身份。
+ * 命令路径、远程地址与凭据都属于敏感部署细节，不进入协议。
+ */
+export function memberExecutionOf(profile: AgentProfile): MemberExecutionRuntime {
+  if (profile.runtime.kind === 'topos') {
+    return { kind: 'topos' };
+  }
+  if (profile.runtime.kind === 'local-cli') {
+    return { kind: 'local-cli', provider: profile.runtime.provider };
+  }
+  return { kind: 'a2a' };
+}
+
 function localDelegate(options: MemberDelegateOptions): MemberDelegate {
   const runtime = options.profile.runtime;
   if (runtime.kind !== 'local-cli') {
     throw new Error('Agent 不是本机运行方式');
   }
-  return async ({ task, signal, member }) => {
+  const delegate: MemberDelegate = async ({ task, signal, member }) => {
     const writable = member.writable === true;
     const argv =
       runtime.provider === 'codex'
@@ -108,6 +123,7 @@ function localDelegate(options: MemberDelegateOptions): MemberDelegate {
     }
     return runtime.provider === 'codex' ? codexText(result.stdout) : claudeText(result.stdout);
   };
+  return Object.assign(delegate, { execution: memberExecutionOf(options.profile) });
 }
 
 function recordOf(value: unknown): Record<string, unknown> {
@@ -232,7 +248,7 @@ function a2aDelegate(options: MemberDelegateOptions): MemberDelegate {
   if (runtime.kind !== 'a2a') {
     throw new Error('Agent 不是 A2A 运行方式');
   }
-  return async ({ task, signal }) => {
+  const delegate: MemberDelegate = async ({ task, signal }) => {
     const token = bearerTokenOf(options);
     const card = await probeA2aAgent(options.fetcher, runtime.agentCardUrl, token);
     const result = await rpc(
@@ -251,6 +267,7 @@ function a2aDelegate(options: MemberDelegateOptions): MemberDelegate {
     );
     return settleRemoteTask(options, card.endpoint, result, signal);
   };
+  return Object.assign(delegate, { execution: memberExecutionOf(options.profile) });
 }
 
 export function memberDelegateFor(options: MemberDelegateOptions): MemberDelegate | undefined {

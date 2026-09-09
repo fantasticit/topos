@@ -378,7 +378,8 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  */
 /** 28：命令审批可选携带冻结的完整原文，保留原始风险原因；旧端忽略新增字段。 */
 /** 29：新增有界命令通配匹配器和可选多规则命中编号；旧精确候选与应答字段保持兼容。 */
-export const PROTOCOL_MINOR_VERSION = 29;
+/** 30：`member.started` 可选携带实际执行环境；旧端忽略，新端对旧事件不推断。 */
+export const PROTOCOL_MINOR_VERSION = 30;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

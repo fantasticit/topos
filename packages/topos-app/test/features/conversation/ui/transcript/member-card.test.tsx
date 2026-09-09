@@ -46,6 +46,7 @@ function transcript(): TranscriptState {
       workItemId: WORK_ITEM_ID,
       expert: 'researcher',
       task: '把协议闸门核一遍',
+      execution: { kind: 'local-cli', provider: 'claude-code' },
     }),
   ].reduce(applyFrame, emptyTranscript());
 }
@@ -107,5 +108,15 @@ describe('转录里的成员', () => {
     expect(text.includes(WORK_ITEM_ID)).toBe(false);
     expect(text.includes('running')).toBe(false);
     expect(text.includes(processState('running'))).toBe(true);
+  });
+
+  it('成员卡显示事件记录的执行环境，而不是根据名字猜测', () => {
+    const { container } = render(<TranscriptPane transcript={transcript()} session={IDLE} />);
+    const card = container.querySelector('[data-member-name="阿岚"]');
+
+    expect(card?.getAttribute('data-execution-kind')).toBe('local-cli');
+    expect(card?.getAttribute('data-execution-provider')).toBe('claude-code');
+    expect(card?.querySelector('[data-member-runtime]')).not.toBeNull();
+    expect(card?.querySelector('[data-agent-product-icon="claude-code"]')).not.toBeNull();
   });
 });

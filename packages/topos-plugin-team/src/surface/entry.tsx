@@ -19,7 +19,8 @@ export function agentIdentitiesOf(cards: SurfaceProps['context']['summons']) {
       identities.set(card.lead, card.displayName ?? card.lead);
     }
     for (const member of card.members) {
-      identities.set(member, card.people?.[member]?.displayName ?? member);
+      const person = card.people?.[member];
+      identities.set(person?.expert ?? member, person?.displayName ?? member);
     }
   }
   return [...identities].map(([id, displayName]) => ({ id, displayName }));
@@ -53,7 +54,7 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
         .filter((item) => item.kind === 'team')
         .map((item) => ({
           id: item.id,
-          members: item.members,
+          members: item.members.map((member) => item.people?.[member]?.expert ?? member),
           ...(item.avatar === undefined ? {} : { avatar: { id: item.id, path: item.avatar } }),
           ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
           ...(descriptionOf(item) === undefined ? {} : { description: descriptionOf(item) }),

@@ -145,6 +145,7 @@ async function runMember(
   emitted: AgentEvent[] = [],
   extraTools: readonly Tool[] = [],
   item: WorkItem = itemFor(member),
+  execution?: { readonly kind: 'local-cli'; readonly provider: string },
 ) {
   fixture = await makeAgentFixture({ attempts: [textStep('我做完了，结论是三条。')] });
   // 团长这一轮的事件出口：**成员的任何一帧都不该落进它**。
@@ -174,6 +175,7 @@ async function runMember(
     members: createMemberRegistry(),
     inheritedTools: leader.tools,
     experts: fixture.run.session.workspace.experts,
+    ...(execution === undefined ? {} : { execution: async () => execution }),
   });
   const started = await starter(item, {
     emit: (event: AgentEvent) => emitted.push(event),
@@ -413,6 +415,19 @@ describe('成员执行体', () => {
     expect(types).toContain('member.started');
     expect(types).toContain('member.status');
     expect(types).toContain('member.report');
+  });
+
+  it('开始帧记录宿主实际装配的运行环境', async () => {
+    const emitted: AgentEvent[] = [];
+    const { started } = await runMember('撰稿', emitted, [], itemFor('撰稿'), {
+      kind: 'local-cli',
+      provider: 'claude-code',
+    });
+    await started.done;
+
+    expect(emitted.find((event) => event.type === 'member.started')).toMatchObject({
+      execution: { kind: 'local-cli', provider: 'claude-code' },
+    });
   });
 
   /**

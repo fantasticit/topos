@@ -1,6 +1,7 @@
 import { workItemIdOfRow } from '@/features/conversation/model/transcript/transcript-member.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { memberIdentityOf, type AgentIdentity } from '@/shared/lib/agent-identity.js';
+import type { MemberExecutionRuntime } from '@topos/core/protocol';
 
 /**
  * 黑板卡上的一位**团队成员**。
@@ -24,6 +25,8 @@ export interface TeamMemberRow {
   /** 交给它的任务；收尾之后这里是它的结论摘要（投影就是这么覆盖的）。 */
   readonly task: string;
   readonly status: string;
+  /** 本次执行的事实来源，不是团队配置里的预期来源。 */
+  readonly execution?: MemberExecutionRuntime | undefined;
   /**
    * **非正常收尾的原因**（协议 `member.status.reason`）。
    *
@@ -71,6 +74,7 @@ export function membersOf(rows: readonly GuiRow[]): readonly TeamMemberRow[] {
       workItemId: workItemIdOfRow(row.id),
       task: row.preview ?? '',
       status: row.status ?? 'running',
+      ...(row.execution === undefined ? {} : { execution: row.execution }),
       // 缺席就**不写这个键**：`row.reason ?? ''` 会把"没说"与"说了一句空话"合成一类。
       ...(row.reason === undefined ? {} : { reason: row.reason }),
     }));
