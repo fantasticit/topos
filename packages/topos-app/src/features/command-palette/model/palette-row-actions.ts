@@ -35,10 +35,16 @@ export function rowActions(
       },
     ];
   }
-  /*
-   * **文件行没有第二个动作**：主动作就是"在文件管理器中显示"（理由写在
-   * `palette-results.ts` 的 `fileItems` 里）。摆一张只有一条的表是噪声。
-   */
+  if (item.kind === 'file' && item.action.type === 'open-file') {
+    return [
+      action(item, 'open', '打开预览', item.action),
+      action(item, 'reveal', '在文件管理器中显示', {
+        type: 'reveal-file',
+        fileId: item.action.fileId,
+        ...(item.workspaceId === undefined ? {} : { workspaceId: item.workspaceId }),
+      }),
+    ];
+  }
   if (item.kind === 'workspace' && item.action.type === 'select-workspace') {
     return [
       action(item, 'open', '切换到这个工作区', item.action),

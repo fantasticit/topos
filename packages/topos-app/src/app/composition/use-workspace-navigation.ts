@@ -11,7 +11,10 @@ import { message } from 'antd';
 import { useEffect, useState } from 'react';
 interface WorkspaceNavigationInput {
   library: readonly LibraryRow[];
-  onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
+  onRetrieve: (
+    id: string,
+    workspaceId?: string,
+  ) => Promise<{ mediaType: string; bytes: string } | undefined>;
   actions?: HostActions | undefined;
   onStop: () => void;
   current: AppState['sessions'][number] | undefined;
@@ -54,7 +57,8 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     void openLibraryRow(
       item,
       {
-        onRetrieve: props.onRetrieve,
+        // 行自己知道它在哪个工作区；别处的文件靠这一格才取得到内容。
+        onRetrieve: (id) => props.onRetrieve(id, item.workspaceId),
         ...(props.actions === undefined ? {} : { onExplain: props.actions.explainArtifact }),
       },
       (value) => setTranscriptPreview(value === null ? null : { sessionId, item: value }),

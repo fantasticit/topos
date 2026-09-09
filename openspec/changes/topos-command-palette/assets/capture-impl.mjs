@@ -50,6 +50,16 @@ const SHOTS = [
       { click: '[data-palette-actions] [data-palette-row$="/archive"]' },
     ],
   },
+  {
+    /* 文件行的动作表：这一轮恢复「打开预览」之后，它是那条承诺的验收证据。 */
+    name: 'impl-10-file-actions-light',
+    steps: [
+      { value: '卡片' },
+      { press: { key: 'ArrowDown' } },
+      { press: { key: 'ArrowDown' } },
+      { press: { key: 'ArrowRight' } },
+    ],
+  },
   { name: 'impl-05-commands-light', steps: [{ value: '>' }] },
   { name: 'impl-06-empty-light', steps: [{ value: '离职交接清单模板' }] },
 ];

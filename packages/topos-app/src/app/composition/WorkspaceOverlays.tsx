@@ -50,6 +50,7 @@ export function WorkspaceOverlays(props: {
         actions={props.actions}
         busy={navigation.busy}
         onSelectWorkspace={props.onSelectWorkspace}
+        onOpenFile={navigation.openArtifactRow}
         onNew={navigation.commands.onNew}
         onStop={props.onStop}
         onToggleSidebar={navigation.commands.toggleSidebar}

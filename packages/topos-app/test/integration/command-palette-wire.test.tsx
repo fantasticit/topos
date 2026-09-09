@@ -16,8 +16,11 @@ const SESSIONS = [
   },
 ];
 
-function fakeBridge() {
+function fakeBridge(options: { readonly searchFails?: boolean } = {}) {
   const call = vi.fn(async (method: string) => {
+    if (method === 'library.search' && options.searchFails === true) {
+      throw new Error('后台服务未响应');
+    }
     if (method === 'session.list') {
       return SESSIONS;
     }
@@ -51,9 +54,31 @@ function fakeBridge() {
       ];
     }
     if (method === 'library.retrieve') {
-      return { mediaType: 'text/markdown', bytes: btoa('# 校准口径') };
+      /*
+       * **别用 `btoa` 编中文**：它只吃 Latin-1，遇到中文抛 `InvalidCharacterError`，
+       * 而这一条异常会被取内容那一路的 `void` 吞掉——面板收起、预览不出现、零报错。
+       * 我曾据此判定"预览在这个入口打不开"并撤掉了一整条功能，是独立评审把中文换成
+       * 英文、代码一字未动地推翻了那个结论。
+       */
+      return { mediaType: 'text/markdown', bytes: btoa('# calibration') };
     }
-    if (['skill.list', 'expert.list', 'library.search-all'].includes(method)) {
+    if (method === 'library.search-all') {
+      // 跨工作区那一档：宿主**会**写出处，界面要原样用它（别拿当前工作区去查）。
+      return [
+        {
+          id: 'a9',
+          workspaceId: 'w-2',
+          name: '别处的校准台账.md',
+          kind: 'document',
+          status: 'available',
+          bytes: 64,
+          createdAt: 2,
+          mediaType: 'text/markdown',
+          sessionId: 's9',
+        },
+      ];
+    }
+    if (['skill.list', 'expert.list'].includes(method)) {
       return [];
     }
     return { ok: true };
@@ -123,7 +148,7 @@ it('面板打开时把当前工作区的产物拉进来——「我的文件」�
   );
 });
 
-it('回车一个不属于当前任务的文件，把它在文件管理器里定位出来', async () => {
+it('回车一个不属于当前任务的文件，预览拿到的是那一行本身', async () => {
   const bridge = fakeBridge();
   render(
     <App bridge={bridge} initial={{ ...initialState(), workspaceId: 'w', sessions: SESSIONS }} />,
@@ -138,11 +163,59 @@ it('回车一个不属于当前任务的文件，把它在文件管理器里定�
   fireEvent.click(document.querySelector('[data-palette-row="file:a1"]') as Element);
 
   /*
-   * **出处要一起交出去**：宿主按它取工作区，不传就落到当前选中的那个——而面板搜得到
-   * 别处的文件。这条断言同时钉住"文件行的主动作是定位"这条裁决。
+   * **`data-preview-mode` 是"拿到整行"与"落到兜底桩"的分水岭**：兜底桩的 mediaType 是
+   * `application/octet-stream`、名字是裸 id，预览会退化；拿到真行才认得出 markdown。
+   * 这一格同时守住了路由那一门——不切到转录，预览整个不渲染。
    */
   await waitFor(() =>
-    expect(bridge.call).toHaveBeenCalledWith('library.reveal', { id: 'a1', workspaceId: 'w' }),
+    expect(
+      document.querySelector('[data-preview-overlay][data-preview-mode="markdown"]'),
+    ).not.toBeNull(),
+  );
+});
+
+it('这个工作区的文件读不到时，面板说出来——不装成「没有文件」', async () => {
+  const bridge = fakeBridge({ searchFails: true });
+  render(
+    <App bridge={bridge} initial={{ ...initialState(), workspaceId: 'w', sessions: SESSIONS }} />,
+  );
+  fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
+
+  // 守的是整条接线：宿主拒绝 → 状态翻起来 → 面板画出那条提示。
+  await waitFor(() =>
+    expect(document.querySelector('[data-palette-notice="error"]')).not.toBeNull(),
+  );
+});
+
+it('别处工作区的文件，定位时把出处一起交出去', async () => {
+  const bridge = fakeBridge();
+  render(
+    <App bridge={bridge} initial={{ ...initialState(), workspaceId: 'w', sessions: SESSIONS }} />,
+  );
+  fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
+  const input = document.querySelector('[data-palette-input]') as HTMLInputElement;
+  fireEvent.change(input, { target: { value: '校准' } });
+  await waitFor(() =>
+    expect(document.querySelector('[data-palette-row="file:a1"]')).not.toBeNull(),
+  );
+
+  // 扩大到全部工作区，别处那一件才进来。
+  fireEvent.click(document.querySelector('[data-palette-row="extra:expand-scope"]') as Element);
+  await waitFor(() =>
+    expect(document.querySelector('[data-palette-row="file:a9"]')).not.toBeNull(),
+  );
+
+  fireEvent.mouseMove(document.querySelector('[data-palette-row="file:a9"]') as Element);
+  fireEvent.keyDown(input, { key: 'ArrowRight' });
+  fireEvent.click(document.querySelector('[data-palette-row="file:a9/reveal"]') as Element);
+
+  /*
+   * **不传出处的话宿主拿当前工作区去查这个 id，只会答"查不到"**——而那条调用不 catch，
+   * 用户看不到任何东西。夹具里那件文件在 `w-2`，当前工作区是 `w`：这两个不同，
+   * 才守得住"出处真的传下去了"。
+   */
+  await waitFor(() =>
+    expect(bridge.call).toHaveBeenCalledWith('library.reveal', { id: 'a9', workspaceId: 'w-2' }),
   );
 });
 

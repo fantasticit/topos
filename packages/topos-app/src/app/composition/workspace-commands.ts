@@ -95,8 +95,9 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
   };
   const handleRetrieve: (
     id: string,
-  ) => Promise<{ mediaType: string; bytes: string } | undefined> = (id) =>
-    retrieveArtifact(bridge, id, onRetrieve);
+    workspaceId?: string,
+  ) => Promise<{ mediaType: string; bytes: string } | undefined> = (id, workspaceId) =>
+    retrieveArtifact(bridge, id, onRetrieve, workspaceId);
   return {
     handleSelectModel,
     handleCreateWorkspace,

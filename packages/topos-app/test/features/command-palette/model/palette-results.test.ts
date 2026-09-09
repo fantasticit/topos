@@ -141,7 +141,7 @@ describe('结果分组', () => {
       files: [{ id: 'f-9', name: '别处的绩效台账.md', workspaceId: 'w-2' }],
     });
     expect(groups.find((group) => group.id === 'file')?.items[0]?.action).toEqual({
-      type: 'reveal-file',
+      type: 'open-file',
       fileId: 'f-9',
       workspaceId: 'w-2',
     });

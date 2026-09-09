@@ -222,18 +222,11 @@ function fileItems(input: PaletteInput): readonly PaletteItem[] {
       id: `file:${file.id}`,
       kind: 'file' as const,
       title: file.name,
-      /*
-       * **主动作是"在文件管理器中显示"，不是"打开预览"。**
-       *
-       * 预览那条路依赖当前会话、当前路由与取内容那一问，从面板这个入口上没有一条能
-       * 稳定成立的路径（实测：`library.retrieve` 问到了、面板也收起了，而预览浮层
-       * 一直没出现）。定位一个文件则是可靠的——宿主那条 `library.reveal` 收得下出处，
-       * 别处的文件也定位得到。
-       *
-       * 摆一条按下去什么都不发生的动作，比不摆更糟。
+      /**
+       * 主动作是打开预览；出处跟着行走，别处的文件靠它才取得到内容。
        */
       action: {
-        type: 'reveal-file' as const,
+        type: 'open-file' as const,
         fileId: file.id,
         ...(file.workspaceId === undefined ? {} : { workspaceId: file.workspaceId }),
       },
