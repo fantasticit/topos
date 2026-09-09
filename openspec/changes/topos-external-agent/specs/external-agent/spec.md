@@ -149,3 +149,16 @@ Esc/返回不执行，确认后按钮进入忙碌态，完成后焦点回到触�
 ![V12-2 暗色窄窗口](../../assets/gemini-dark-narrow-v12.png)
 
 [可编辑源](../../assets/ux-gemini-v12.html)。草图为示意状态，非实现截图。沿用亮暗主题、键盘@选择、Esc关闭与长路径换行。官方依据：[headless](https://geminicli.com/docs/cli/headless/)、[认证](https://geminicli.com/docs/get-started/authentication/)、[配置](https://geminicli.com/docs/reference/configuration/)。
+
+## v13 · 外部 Agent 配置精简（2026-09-09，设计初稿）
+
+![S13 亮色配置初稿](../../assets/agent-settings-light-v13.png)
+![S13 暗色窄窗初稿](../../assets/agent-settings-dark-narrow-v13.png)
+
+可编辑源：[ux-agent-settings-v13.html](../../assets/ux-agent-settings-v13.html)。本轮延续现有外部 Agent 功能，仅调整配置面，参考 cc-switch 的状态分层与按需说明，沿用项目主题和 Ant Design 控件。
+
+- 标题下使用状态灯与短标签，版本独立弱化并保留完整值提示。可用为绿色，认证未知/未登录/兼容性异常为注意色，未检查/停用为中性色；不能只凭颜色识别。检查中给明确反馈，异常详情可点击或键盘展开。
+- 保留程序路径、可选模型；模型留空沿用 CLI。启用开关移到卡片标题，保存前为草稿。改变程序路径使旧检测结果失效，避免显示旧程序可用。
+- 卡片底部固定单行：更多、检查、保存。安装登录和移除配置进入更多菜单；移除配置先确认，取消不写入。检查沿用保存并检测当前配置的行为；请求期间禁止重复操作与修改，保存成功后按钮回到禁用并给短反馈。
+- 页面说明只留一行，授权范围、非强制沙箱及模型问题说明移到“使用说明”，不修改发送授权逻辑。
+- S13 覆盖亮色宽屏、暗色430px单列、长路径截断但可编辑、版本长文本提示、未检查/停用/检查中/异常、空配置恢复入口、Tab焦点/Enter菜单/ESC返回。未确认认证不能显示可用。
