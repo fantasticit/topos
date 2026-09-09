@@ -535,6 +535,7 @@ export function AppWorkspace(props: AppProps) {
           }
         >
           <ConversationWorkspace
+            queuedItems={queue?.items ?? []}
             onAnswer={handleAnswer}
             sendShortcut={state.composerSendShortcut}
             composerPlacement={composerPlacement}
