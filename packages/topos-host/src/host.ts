@@ -62,7 +62,11 @@ import { cancelQueuedInput, drainAfterRun, pumpQueuedSessions } from './run-queu
 import { wireHostServices } from './host-wiring.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
-import { isSessionArchived, markSessionArchived } from './archived-sessions.js';
+import {
+  clearSessionArchived,
+  isSessionArchived,
+  markSessionArchived,
+} from './archived-sessions.js';
 import { createSessionTable, USER_STOP_REASON } from './session-table.js';
 import { attachFrames, userTurnFrame } from './session-frames.js';
 import { byRecency, restoredSessionsOf, withCreatedAt } from './session-order.js';
@@ -741,6 +745,24 @@ export class ToposHost {
         }
       }
       await this.heldLocks.acquire(sessionId, { force });
+      /*
+       * **接回来就不再是归档的，但必须先拿到锁。**
+       *
+       * 归档现在只打标记（不再 `drop` 日志），于是盘上的日志还在，这条路照样接得回来。
+       * 不清标记的话，同一条会话会**同时**躺在两个列表里：任务列表（内存表那一半不过
+       * 归档判定）与归档页（盘上标记还在）。更糟的是归档页上那颗永久删除只问"归没归过
+       * 档"，于是它会在一次运行正写日志的中途把整条流删掉。
+       *
+       * **顺序不能反。** 写在 `acquire` 之前的话，一次因为"别的活进程正握着它"而失败的
+       * 提交会顺手把这条会话解档：用户什么都没做成，它却离开了归档页、回到了任务列表，
+       * 而且从此在归档页上删不掉（永久删除只认归档过的）。写在这里，失败的那一路
+       * 一个字节都不碰。
+       *
+       * 走到这里意味着有人正要用这条会话（提交、接管、连接器绑定的助理来了新消息），
+       * 而"又被用起来了"与"收在归档里"是互斥的两件事——清标记即恢复，与用户在归档页
+       * 上按下「恢复」是同一个结果。
+       */
+      await clearSessionArchived(workspace, sessionId);
       if (this.sessions.get(sessionId) === undefined) {
         /*
          * 这里记下的是**接管这一刻**，不是它当初开始的时刻——它只是兜底，
@@ -794,12 +816,17 @@ export class ToposHost {
     this.writeLocks.releaseAll(sessionId);
     await this.heldLocks.release(sessionId);
     if (workspaceId !== null && workspaceId !== undefined) {
-      const workspace = await this.workspaceOf(workspaceId);
-      if (typeof workspace.events.drop === 'function') {
-        await workspace.events.drop(sessionId);
-      } else {
-        await markSessionArchived(workspace, sessionId);
-      }
+      /*
+       * **只打标记，一个字节都不删。**
+       *
+       * 这里从前先问一句 `typeof workspace.events.drop === 'function'`，有就把整条会话流
+       * 从盘上删掉。本地事件存储恰好给得出 `drop`，所以桌面端那枚看着像"收起来"的按钮
+       * 做的是销毁——界面上没有一处说出这件事，也没有任何一条路能找回来。
+       *
+       * 拿走字节的现在只有一条路：归档页里的永久删除（`archived-tasks.ts`），它自己
+       * 要求目标已经归档，并且由用户在确认框里点头。
+       */
+      await markSessionArchived(await this.workspaceOf(workspaceId), sessionId);
     }
   }
 
