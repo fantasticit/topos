@@ -38,7 +38,8 @@ it('恢复走完之后重拉任务列表，并把它灌回界面', async () => {
   await result.current.archived!.unarchive({ sessionId: 's1', workspaceId: 'w1' });
 
   expect(bridge.calls).toEqual(['session.unarchive', 'session.list']);
-  expect(actions.map((one) => one.type)).toContain('hydrate');
+  // 只该有这一条：多冒一条 `error` 说明重拉那一路出了岔子，而 `toContain` 会放它过去。
+  expect(actions.map((one) => one.type)).toEqual(['hydrate']);
 });
 
 it('端口的身份不随渲染变——归档页的取数挂在它上面，逐帧换身份就是每帧重取', () => {

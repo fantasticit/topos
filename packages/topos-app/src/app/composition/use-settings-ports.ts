@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { createSecurityPort } from '@/features/security/data/index.js';
@@ -43,7 +43,12 @@ export function useSettingsPorts(
    * 传一个内联箭头函数进来是再自然不过的写法。
    */
   const latest = useRef(dispatch);
-  useEffect(() => {
+  /*
+   * **`useLayoutEffect` 而不是 `useEffect`**：它在 commit 时同步跑，连"已提交、passive
+   * effect 还没 flush"那个窗口都不留。React 官方 `useEffectEvent` 的 polyfill 用的就是它。
+   * 本仓当下的 `dispatch` 恒等（`AppWorkspace` 的 `useCallback([])`），所以这是纯防御。
+   */
+  useLayoutEffect(() => {
     latest.current = dispatch;
   }, [dispatch]);
   return useMemo(
