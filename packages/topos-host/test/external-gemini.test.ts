@@ -23,10 +23,10 @@ it('无主模型时在当前对话@Gemini、跨Agent共享历史、恢复同一C
       ['gemini', 'CHECK'],
       ['gemini', 'CONTINUE'],
     ]) {
-      await host.submit('parent', `@agent{${agent}} ${text}`, 'read-only');
-      await expect.poll(() => host.sessions.require('parent').phase).toBe('idle');
+      await submitAndWait(host, `@agent{${agent}} ${text}`);
     }
     const tasks = await externalRuntimeFor(host).manager.repository.list('parent', 'workspace');
+    expect(tasks.map((task) => task.status)).toEqual(['completed', 'completed']);
     const gemini = tasks.find((task) => task.profile.provider === 'gemini')!;
     expect(gemini.providerSessionId).toBe('gemini-original');
     expect(gemini.turns).toHaveLength(2);
@@ -53,3 +53,30 @@ it('无主模型时在当前对话@Gemini、跨Agent共享历史、恢复同一C
     await rm(home, { recursive: true, force: true });
   }
 });
+
+/** 等待实际状态通知，跨文件并发与磁盘耗时不属于此接线用例的性能断言。 */
+async function submitAndWait(host: ToposHost, text: string): Promise<void> {
+  let started = false;
+  let finish!: () => void;
+  const completed = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const unlisten = host.onEnvelope((envelope) => {
+    if (envelope.type !== 'status' || envelope.sessionId !== 'parent') {
+      return;
+    }
+    if (envelope.phase === 'running' || envelope.phase === 'queued') {
+      started = true;
+    }
+    if (started && envelope.phase === 'idle') {
+      finish();
+    }
+  });
+  try {
+    await host.submit('parent', text, 'read-only');
+    await completed;
+    expect(host.sessions.require('parent').phase).toBe('idle');
+  } finally {
+    unlisten();
+  }
+}
