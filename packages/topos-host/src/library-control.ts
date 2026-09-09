@@ -51,18 +51,23 @@ export async function handleLibrary(
     // 附件取原始快照，不能复用可能返回派生预览的展示路径。
     const payload = await retrieveArtifact(library, id);
     /*
-     * **这一次再查是为了拿名字，顺带守一个窄窗口——次序不能倒过来。**
+     * **这一次再查只为拿名字，次序不能倒过来。**
      *
      * `retrieveArtifact` 自己按「从未生成／已删除」与「内容已被清理」分两句话报错
      * （`library-rpc.ts`），两句都比下面这一句具体：后者只说"不可用"，前者还说得出
      * "请重新生成一次"。把这道判定挪到它前面，常见路径上的用户就从那两句退回这一句。
      *
-     * 那它还留着做什么：`payload` 不带名字（只有 `bytes` 与 `mediaType`），
-     * 而附件要用原名落盘，所以这一次查询本来就省不掉；既然查了，就顺手守住两次查询
-     * **之间**被清理掉的那个窄窗口——这一支只在那时候走得到。
+     * 省不掉它是因为 `payload` 不带名字（只有 `bytes` 与 `mediaType`），而附件要用
+     * 原名落盘。
+     *
+     * **只有 `missing` 才失败**——这一支此前写的是"不是 available 就失败"，而
+     * `cleaned` 那一档**带着 `entry`**（`tombstone.ts`），名字取得到，字节也已经在上一行
+     * 拿到手里。也就是说：两次查询之间恰好被清理时，手上什么都不缺，却会甩给用户一句
+     * 「请刷新文件列表后重试」——刷新不会让它回来，而它此刻就在内存里。
+     * 真正无路可走的只有 `missing`：`entry` 整个没了，原名无处可取。
      */
     const lookup = await library.get(id);
-    if (lookup.kind !== 'available') {
+    if (lookup.kind === 'missing') {
       throw new HostError('LIBRARY_MISSING', '文件已不可用，请刷新文件列表后重试。');
     }
     const saved = await saveUploadFor(

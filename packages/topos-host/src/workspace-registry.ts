@@ -101,7 +101,9 @@ export async function hideWorkspaceListing(
    * **它要是当前那个去处，一并清掉。**
    *
    * 「当前是哪个工作区」记在两处：界面自己的状态，以及这里的 `selectedWorkspaceId`
-   * ——后者是五处调用的兜底目标（不带 `workspaceId` 的请求都落到它上面）。
+   * ——后者是**二十一处**读取的兜底目标，跨十二个文件；其中十六处是各 RPC 入口那句
+   * `optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace()`
+   * ，也就是「不带 `workspaceId` 的请求」。
    * 只改配置里的 `hidden` 会让两处分岔：用户在列表上再也看不到它，而下一条不指定
    * 去处的请求仍然落在它里面。
    *
