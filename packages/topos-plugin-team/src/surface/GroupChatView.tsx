@@ -1,9 +1,14 @@
-import { Button, Input, Select } from 'antd';
-import { Bot, ChevronRight, Folder, Hash, MessageSquare, Send, Sparkles } from 'lucide-react';
+import { Button, Select } from 'antd';
+import { Bot, ChevronRight, Folder, Hash, MessageSquare, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 
 import { AgentBadge } from './AgentBadge.js';
+import {
+  CollaborationComposer,
+  type CollaborationReferenceFile,
+  type CollaborationReferenceFilesHint,
+} from './CollaborationComposer.js';
 import type { CollaborationTeam } from './CollaborationPane.js';
 import styles from './collaboration-pane.module.css';
 
@@ -13,21 +18,20 @@ export function GroupChatView(props: {
   readonly workspaces: readonly { readonly id: string; readonly name: string }[];
   readonly onWorkspace?: ((id: string) => void) | undefined;
   readonly onOpenTeams: () => void;
+  readonly referenceFiles: readonly CollaborationReferenceFile[];
+  readonly referenceFilesHint?: CollaborationReferenceFilesHint | undefined;
+  readonly onOpenFiles?: (() => void) | undefined;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }) {
   const [teamId, setTeamId] = useState(props.teams[0]?.id);
-  const [text, setText] = useState('');
   const team = props.teams.find((item) => item.id === teamId) ?? props.teams[0];
   useEffect(() => {
     if (teamId === undefined && props.teams[0] !== undefined) {
       setTeamId(props.teams[0].id);
     }
   }, [props.teams, teamId]);
-  const appendMention = (member: string) => {
-    setText(
-      (current) => `${current}${current === '' || current.endsWith(' ') ? '' : ' '}@${member} `,
-    );
-  };
+  const workspaceName =
+    props.workspaces.find((item) => item.id === props.workspaceId)?.name ?? props.workspaceId;
   return (
     <section className={styles.groupChat} data-collaboration-view="chat">
       <aside className={styles.groupRail}>
@@ -116,40 +120,15 @@ export function GroupChatView(props: {
                 </div>
               </div>
             </div>
-            <div className={styles.composer}>
-              <div className={styles.mentions}>
-                {team.members.map((member) => (
-                  <Button key={member} size="small" onClick={() => appendMention(member)}>
-                    @{member}
-                  </Button>
-                ))}
-              </div>
-              <Input.TextArea
-                aria-label="协作任务"
-                rows={3}
-                value={text}
-                placeholder="描述目标，或输入 @ 指定 Agent…"
-                onChange={(event) => setText(event.target.value)}
-              />
-              <div className={styles.sendRow}>
-                <span>
-                  <Folder size={13} />
-                  发送后进入{' '}
-                  {props.workspaces.find((item) => item.id === props.workspaceId)?.name ??
-                    props.workspaceId}{' '}
-                  的任务记录
-                </span>
-                <Button
-                  type="primary"
-                  aria-label="发起协作"
-                  icon={<Send size={14} />}
-                  disabled={text.trim() === '' || props.onSummonTask === undefined}
-                  onClick={() => props.onSummonTask?.({ kind: 'team', id: team.id }, text.trim())}
-                >
-                  发送
-                </Button>
-              </div>
-            </div>
+            <CollaborationComposer
+              members={team.members}
+              files={props.referenceFiles}
+              filesHint={props.referenceFilesHint}
+              workspaceName={workspaceName}
+              disabled={props.onSummonTask === undefined}
+              onOpenFiles={props.onOpenFiles}
+              onSubmit={(prompt) => props.onSummonTask?.({ kind: 'team', id: team.id }, prompt)}
+            />
           </div>
           <aside className={styles.roster}>
             <header>
@@ -180,10 +159,7 @@ export function GroupChatView(props: {
               <h3>协作上下文</h3>
               <div>
                 <Folder size={14} />
-                <span>
-                  {props.workspaces.find((item) => item.id === props.workspaceId)?.name ??
-                    props.workspaceId}
-                </span>
+                <span>{workspaceName}</span>
               </div>
               <div>
                 <MessageSquare size={14} />

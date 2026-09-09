@@ -10,6 +10,16 @@ export interface CapabilityRow {
   readonly id: string;
   readonly enabled: boolean;
 }
+export interface SurfaceReferenceFile {
+  readonly id: string;
+  readonly name: string;
+  readonly origin: 'workspace' | 'session';
+}
+export interface SurfaceReferenceFilesHint {
+  readonly status: 'loading' | 'ready' | 'failed';
+  readonly truncated: boolean;
+  readonly unreferenceable: number;
+}
 /** 页面只接收平台能力，不认识宿主状态或路由实现。 */
 export interface SurfaceContext {
   readonly bridge: HostBridge | undefined;
@@ -20,6 +30,9 @@ export interface SurfaceContext {
   readonly summons: readonly SummonCard[];
   readonly connectors: ConnectorPort | undefined;
   readonly capabilities: readonly CapabilityRow[];
+  readonly referenceFiles?: readonly SurfaceReferenceFile[] | undefined;
+  readonly referenceFilesHint?: SurfaceReferenceFilesHint | undefined;
+  readonly onOpenReferenceFiles?: (() => void) | undefined;
   readonly onWorkspace: (id: string) => void;
   readonly onCompose: (text: string) => void;
   readonly onConfigureModel: () => void;

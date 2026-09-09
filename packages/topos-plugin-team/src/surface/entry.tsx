@@ -43,6 +43,9 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
           ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
           ...(descriptionOf(item) === undefined ? {} : { description: descriptionOf(item) }),
         }))}
+      referenceFiles={context.referenceFiles ?? []}
+      referenceFilesHint={context.referenceFilesHint}
+      onOpenFiles={context.onOpenReferenceFiles}
       {...(context.onSummonTask === undefined ? {} : { onSummonTask: context.onSummonTask })}
     />
   );

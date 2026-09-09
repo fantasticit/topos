@@ -21,6 +21,8 @@ import { type CapabilityRow } from '@/platform/host/contracts/capability-listing
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
+import type { WorkspaceFilesPort } from '@/features/workspaces/application/index.js';
+import { surfaceReferenceFilesOf } from '@/app/composition/surface-reference-files.js';
 interface WorkspaceRoutesProps {
   bridge?: HostBridge | undefined;
   onCompose: (text: string) => void;
@@ -46,6 +48,7 @@ interface WorkspaceRoutesProps {
   dormantSkills?: DormantSkillsPort | undefined;
   onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
   assets: readonly LaunchpadAsset[];
+  workspaceFiles?: WorkspaceFilesPort | undefined;
   state: AppState;
 }
 export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
@@ -130,6 +133,11 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             summons: [...(props.summon?.experts ?? []), ...(props.summon?.teams ?? [])],
             connectors: props.connectors,
             capabilities: props.capabilities,
+            ...surfaceReferenceFilesOf({
+              workspaceFiles: props.workspaceFiles,
+              library: props.library,
+              sessionId: state.currentSessionId,
+            }),
             onWorkspace: (workspaceId) => {
               props.onSelectWorkspace(workspaceId);
               dispatch({ type: 'route', route: id });

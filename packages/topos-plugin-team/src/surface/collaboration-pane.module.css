@@ -773,18 +773,109 @@
   text-align: center;
 }
 .composer {
+  position: relative;
   margin: 0 18px 18px;
-  padding: 12px;
-  border: 1px solid hsl(var(--tone-blue) / 0.34);
+  padding: 10px 12px 11px;
+  border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--background));
+  background: hsl(var(--card));
   box-shadow: var(--shadow-sm);
 }
-.mentions {
+.composer:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.composer :global([data-collaboration-composer]) {
+  min-height: 88px;
+  max-height: 220px;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+}
+.composer :global([data-collaboration-composer]):focus-visible {
+  outline: 0;
+}
+.referencePicker {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: var(--z-overlay);
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
+  max-height: min(360px, 48vh);
+  flex-direction: column;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-lg);
+}
+.referenceSection {
+  display: flex;
+  flex-direction: column;
+}
+.referenceSection > span {
+  padding: 7px 10px 3px;
+  color: hsl(var(--foreground) / 0.52);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.referenceSection button {
+  display: grid;
+  min-height: 42px;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: hsl(var(--foreground));
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.referenceSection button:hover,
+.referenceSection button[data-active='true'] {
+  background: var(--active-bg);
+}
+.referenceSection button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.referenceSection button svg {
+  color: hsl(var(--foreground) / 0.56);
+}
+.referenceSection button strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.referenceSection button small {
+  max-width: 260px;
+  overflow: hidden;
+  color: hsl(var(--foreground) / 0.48);
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.referenceEmpty {
+  padding: 28px 14px;
+  color: hsl(var(--foreground) / 0.52);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+.referenceNotice {
+  padding: 8px 12px;
+  color: hsl(var(--foreground) / 0.64);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  background: hsl(var(--muted) / 0.58);
+  border-bottom: 1px solid hsl(var(--border));
 }
 .sendRow {
   display: flex;
@@ -792,6 +883,8 @@
   justify-content: space-between;
   gap: 14px;
   margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid hsl(var(--border));
 }
 .sendRow > span {
   display: flex;

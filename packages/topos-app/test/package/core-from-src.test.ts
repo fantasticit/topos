@@ -44,6 +44,7 @@ const SRC_OF: Readonly<Record<string, string>> = {
   '@topos/core/plugin-commands': coreSrc,
   '@topos/core': coreSrc,
   '@topos/doctor': doctorSrc,
+  '@topos/plugin-team/surface': teamSrc,
   '@topos/plugin-team/cursor': teamSrc,
   /*
    * `@topos/plugin-team/member-ref` 是成员 `ref` 的格式那一个模块——**造与解全仓只有

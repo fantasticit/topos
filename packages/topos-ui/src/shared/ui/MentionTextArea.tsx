@@ -1,8 +1,8 @@
-import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
+import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useEffect, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 
-import { segmentsOf } from '../lib/mention.js';
+import { segmentsOf, type Mention } from '../lib/mention.js';
 import { createMentionExtension } from './mention-extension.js';
 import styles from './mention-text-area.module.css';
 
@@ -33,6 +33,12 @@ import styles from './mention-text-area.module.css';
  * 进来的时候一行一个段落，出去的时候 `blockSeparator: '\n'`——与 `AssetSourceEditor`
  * 同一条约定。少了这一格，一段三行的提示词存回去会粘成一行。
  */
+export interface MentionTextAreaHandle {
+  focus(): void;
+  insertMention(mention: Mention): void;
+  clear(): void;
+}
+
 export function MentionTextArea(props: {
   text: string;
   onChange: (text: string) => void;
@@ -40,6 +46,9 @@ export function MentionTextArea(props: {
   label: string;
   /** 用例与样式挂钩用的属性名（形如 `data-automation-prompt`）。 */
   hook?: string | undefined;
+  placeholder?: string | undefined;
+  onKey?: ((event: KeyboardEvent) => boolean) | undefined;
+  ref?: Ref<MentionTextAreaHandle | null>;
 }) {
   /**
    * **本组件自己发出去、还没等到回声的那几次变更。**
@@ -59,6 +68,8 @@ export function MentionTextArea(props: {
   const echoes = useRef(0);
   const onChange = useRef(props.onChange);
   onChange.current = props.onChange;
+  const onKey = useRef(props.onKey);
+  onKey.current = props.onKey;
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -88,12 +99,44 @@ export function MentionTextArea(props: {
         'aria-label': props.label,
         ...(props.hook === undefined ? {} : { [props.hook]: 'true' }),
       },
+      handleKeyDown(_view, event) {
+        return onKey.current?.(event) === true;
+      },
     },
     onUpdate: ({ editor: current }) => {
       echoes.current += 1;
       onChange.current(current.getText({ blockSeparator: '\n' }));
     },
   });
+
+  useImperativeHandle<MentionTextAreaHandle | null, MentionTextAreaHandle | null>(
+    props.ref,
+    () => {
+      if (editor === null) {
+        return null;
+      }
+      return {
+        focus() {
+          editor.commands.focus('end');
+        },
+        insertMention(mention) {
+          const eaten = triggerLength(editor);
+          const at = editor.state.selection.from;
+          editor
+            .chain()
+            .focus()
+            .deleteRange({ from: at - eaten, to: at })
+            .insertContent({ type: 'mention', attrs: mention })
+            .insertContent(' ')
+            .run();
+        },
+        clear() {
+          editor.commands.clearContent();
+        },
+      };
+    },
+    [editor],
+  );
 
   /*
    * **外面改了才回灌，自己敲出来的那一下不回灌**（技能菜单往正文里追加一段引用，
@@ -123,9 +166,20 @@ export function MentionTextArea(props: {
 
   return (
     <div className={styles.host}>
+      {props.text === '' && props.placeholder !== undefined ? (
+        <span className={styles.placeholder} aria-hidden="true">
+          {props.placeholder}
+        </span>
+      ) : null}
       <EditorContent editor={editor} />
     </div>
   );
+}
+
+function triggerLength(editor: Editor): number {
+  const { selection, doc } = editor.state;
+  const before = doc.textBetween(selection.$from.start(), selection.from, '\n', '￼');
+  return /(?:^|\s)(@\S*)$/u.exec(before)?.[1]?.length ?? 0;
 }
 
 /**

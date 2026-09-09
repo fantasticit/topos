@@ -637,6 +637,7 @@ export function AppWorkspace(props: AppProps) {
                 dormantSkills={dormantSkills}
                 onSummonTask={summonTask}
                 assets={assets}
+                workspaceFiles={workspaceFiles}
                 state={{ ...state, sessions }}
                 bridge={bridge}
                 onCompose={(text) =>

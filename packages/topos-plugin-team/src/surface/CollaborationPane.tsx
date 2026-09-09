@@ -5,6 +5,10 @@ import type { SummonRef } from '@topos/core/protocol';
 
 import type { AgentProfile } from '../agent-profile.js';
 import { AgentCatalogView, TeamCatalogView } from './CatalogViews.js';
+import type {
+  CollaborationReferenceFile,
+  CollaborationReferenceFilesHint,
+} from './CollaborationComposer.js';
 import { AgentEditorView, LocalDiscoveryView, RemoteAgentView } from './AgentDialogs.js';
 import { GroupChatView } from './GroupChatView.js';
 import type { CollaborationService, TeamDraft } from './model.js';
@@ -62,6 +66,9 @@ export function CollaborationPane(props: {
   readonly onWorkspace?: ((id: string) => void) | undefined;
   readonly experts: readonly CollaborationExpert[];
   readonly teams: readonly CollaborationTeam[];
+  readonly referenceFiles?: readonly CollaborationReferenceFile[] | undefined;
+  readonly referenceFilesHint?: CollaborationReferenceFilesHint | undefined;
+  readonly onOpenFiles?: (() => void) | undefined;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }) {
   const [view, setView] = useState<CollaborationView>('chat');
@@ -194,6 +201,9 @@ export function CollaborationPane(props: {
               workspaces={workspaces}
               onWorkspace={props.onWorkspace}
               onOpenTeams={() => setView('teams')}
+              referenceFiles={props.referenceFiles ?? []}
+              referenceFilesHint={props.referenceFilesHint}
+              onOpenFiles={props.onOpenFiles}
               onSummonTask={props.onSummonTask}
             />
           ) : null}

@@ -47,4 +47,41 @@ if (typeof window !== 'undefined') {
     }
     return computed(element);
   }) as typeof window.getComputedStyle;
+
+  const layoutBox: DOMRect = {
+    x: 0,
+    y: 0,
+    top: 0,
+    left: 0,
+    right: 800,
+    bottom: 24,
+    width: 800,
+    height: 24,
+    toJSON() {
+      return this;
+    },
+  };
+  const clientRects = (): DOMRectList => {
+    const list = [layoutBox] as unknown as DOMRectList;
+    Object.assign(list, {
+      item: (index: number) => (index === 0 ? layoutBox : null),
+      length: 1,
+    });
+    return list;
+  };
+  window.scrollBy = () => undefined;
+  window.scrollTo = () => undefined;
+  document.elementFromPoint = () => document.body;
+  Range.prototype.getBoundingClientRect = () => layoutBox;
+  Range.prototype.getClientRects = clientRects;
+  Element.prototype.getBoundingClientRect = () => layoutBox;
+  Element.prototype.getClientRects = clientRects;
+  Object.defineProperty(Text.prototype, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => layoutBox,
+  });
+  Object.defineProperty(Text.prototype, 'getClientRects', {
+    configurable: true,
+    value: clientRects,
+  });
 }
