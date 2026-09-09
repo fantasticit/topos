@@ -58,6 +58,36 @@
 - **THEN** 系统保留正文、Agent 提及与文件引用
 - **AND** 提供可以继续修改或重新提交的错误反馈
 
+#### Scenario: 沿用任务 Chat 的发送方式
+
+- **GIVEN** 用户在任务 Chat 中选择了发送快捷键
+- **WHEN** 用户在群聊输入区按下该快捷键或点击发送按钮
+- **THEN** 系统使用与任务 Chat 相同的发送判定提交内容
+- **AND** Shift + Enter 保持换行，输入法合成期间不提交
+- **AND** 按钮以 Tooltip 告知当前快捷键
+
+### Requirement: 折叠侧栏可识别
+
+侧边菜单收起后，系统必须让每个入口的图标、交互热区和选中状态居中，并以 Tooltip 展示入口名称。
+
+#### Scenario: 使用折叠侧栏
+
+- **WHEN** 用户收起侧边菜单并悬停任一入口
+- **THEN** 该入口的图标与选中背景在侧栏中轴居中
+- **AND** Tooltip 展示该入口的可读名称
+- **AND** 键盘焦点与读屏名称仍可识别该入口
+
+### Requirement: Agent 头像身份一致
+
+Agent 目录、群成员与提及候选必须复用同一头像解析规则；已知本机 Agent 在没有自定义头像时必须显示对应产品图标。
+
+#### Scenario: 展示本机 Claude Code 与 Codex
+
+- **GIVEN** Claude Code 或 Codex Agent 没有自定义头像
+- **WHEN** 系统在 Agent 目录、群成员或提及候选中展示该 Agent
+- **THEN** 系统分别显示 Claude Code 或 Codex 产品图标
+- **AND** 如果 Agent 已有资产头像，则资产头像覆盖产品图标兜底
+
 ### Requirement: 可审计执行
 
 系统必须把给成员的行为指令与工作内容写入成员会话日志，并通过既有成员报告和工作项结算链记录结果。
