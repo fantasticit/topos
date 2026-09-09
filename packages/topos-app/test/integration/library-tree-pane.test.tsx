@@ -6,7 +6,7 @@
  *
  * 三条判据：顶层只剩目录名、目录行摆得出展开箭头、点开之后子项才出现。
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -76,5 +76,19 @@ describe('资料库按目录折叠', () => {
     const dir = document.querySelector('[data-library-row-name="d"]');
 
     expect(dir?.closest('tr')?.textContent).toContain('2.0 KB');
+  });
+
+  it('长名称截断后悬停仍能读到完整名称', async () => {
+    const user = userEvent.setup();
+    const longName = '帮我分析为什么大模型公司没有专门模型以及相关产品路线.docx';
+    render(<LibraryPane items={[file(longName)]} />);
+
+    const name = document.querySelector(`[data-library-row-name="${longName}"]`);
+    expect(name).not.toBeNull();
+    const text = name?.querySelector('[tabindex="0"]');
+    expect(text).not.toBeNull();
+    await user.hover(text as Element);
+
+    expect(await screen.findByRole('tooltip', { name: longName })).toBeTruthy();
   });
 });

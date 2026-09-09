@@ -24,6 +24,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { resetAvatarCache } from '@/shared/lib/avatar-source.js';
 import { AgentAvatar, AgentAvatarProvider } from '@/shared/ui/AgentAvatar.js';
+import { AgentProductIcon } from '@topos/ui/shared/ui/AgentProductIcon.js';
 
 beforeEach(() => {
   resetAvatarCache();
@@ -44,6 +45,22 @@ function bridgeOf(reply: unknown): { bridge: HostBridge; call: ReturnType<typeof
 const face = (): HTMLElement | null => document.querySelector('[data-agent-avatar]');
 
 describe('AgentAvatar', () => {
+  it('产品兜底使用指定的 Claude Code 与 Codex 图形', () => {
+    render(
+      <>
+        <AgentProductIcon provider="claude-code" />
+        <AgentProductIcon provider="codex" />
+      </>,
+    );
+
+    expect(
+      document.querySelector('[data-agent-product-icon="claude-code"] path')?.getAttribute('d'),
+    ).toContain('M20.998 10.949H24');
+    expect(
+      document.querySelector('[data-agent-product-icon="codex"] path')?.getAttribute('d'),
+    ).toContain('M19.503 0H4.496');
+  });
+
   it('没接 provider 时画兜底图标，不画破图', () => {
     render(<AgentAvatar avatar={{ id: 'ui-designer', path: 'avatars/expert.png' }} icon="bot" />);
 
