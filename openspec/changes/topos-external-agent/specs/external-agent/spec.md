@@ -136,3 +136,16 @@ Esc/返回不执行，确认后按钮进入忙碌态，完成后焦点回到触�
 ![V11-2 暗色窄窗](../../assets/files-usage-dark-narrow-v11.png)
 
 [可编辑源](../../assets/ux-files-usage-v11.html)。图片为设计初稿，数字为示意。空态/读取失败仍显示原错误反馈，旧快照保留可查；下载使用真实文件名。
+
+## v12：Gemini CLI（2026-09-09）
+
+状态：实现前初稿。用户明确追加Google Gemini，扩展原首期两执行者范围；复用当前独占功能分支。参考本机Clowder GeminiAgentService/gemini-event-parser的CLI载体，与Google官方headless/configuration文档交叉核验。只接Gemini CLI，不引入Antigravity载体。
+
+启动采用非TTY stdin完整输入、stream-json和任务授权后的approval-mode yolo；精确UUID恢复，取消清理受管进程树。正文/工具/文件/用量沿现有通道，成功必须同时有成功result和正常退出；警告不作失败，错误与未知事件保留。Gemini协议未公开思考流时只展示真实执行状态，不伪造思考内容。
+
+配置新增Gemini内置档案及恢复入口、安装/登录指引和可选模型；默认不覆盖CLI自选模型。现有保存的档案不自动改写，用户可添加Gemini，本机预览通过管理接口添加。沿用一次@发送即本任务授权、跨执行者已结算历史共享、工作树隔离与手动合入。无可靠免模型认证查询时明确显示认证状态未知，不把help成功当已登录。
+
+![V12-1 Gemini入口](../../assets/gemini-light-v12.png)
+![V12-2 暗色窄窗口](../../assets/gemini-dark-narrow-v12.png)
+
+[可编辑源](../../assets/ux-gemini-v12.html)。草图为示意状态，非实现截图。沿用亮暗主题、键盘@选择、Esc关闭与长路径换行。官方依据：[headless](https://geminicli.com/docs/cli/headless/)、[认证](https://geminicli.com/docs/get-started/authentication/)、[配置](https://geminicli.com/docs/reference/configuration/)。
