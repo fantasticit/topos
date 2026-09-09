@@ -75,7 +75,11 @@ export function ExternalTurnInfo(props: {
           <dd>{(usage.inputTokens + usage.outputTokens).toLocaleString()}</dd>
         </dl>
       ) : (
-        <p>外部程序尚未报告本轮用量。</p>
+        <p className={styles.usagePending}>
+          {['awaiting-authorization', 'queued', 'running'].includes(props.task.status)
+            ? '统计中'
+            : '—'}
+        </p>
       )}
       <p>输入包含缓存读取与写入，合计不重复累加缓存。仅显示程序报告的 token，不估算费用。</p>
       {turn?.finishedAt ? (

@@ -200,9 +200,7 @@ function finishActivities(
   end: ReturnType<typeof createToolState>['end'],
   status: 'completed' | 'failed' | 'cancelled',
 ): AgentEvent[] {
-  const events = [...tools.keys()].flatMap((id) =>
-    end(id, status === 'cancelled' ? 'cancelled' : 'error'),
-  );
+  const events = [...tools.keys()].flatMap((id) => end(id, toolStatusForTurn(status)));
   for (const tool of pending.values()) {
     if (!tools.has(tool.id)) {
       events.push({
@@ -210,12 +208,19 @@ function finishActivities(
         callId: `${turn}:${tool.id}`,
         name: tool.name,
         kind: claudeKind(tool.name),
-        status: status === 'cancelled' ? 'cancelled' : 'error',
+        status: toolStatusForTurn(status),
       });
     }
   }
   pending.clear();
   return events;
+}
+
+function toolStatusForTurn(status: 'completed' | 'failed' | 'cancelled'): ToolStatus {
+  if (status === 'cancelled') {
+    return 'cancelled';
+  }
+  return status === 'completed' ? 'ok' : 'error';
 }
 
 function codexObservation(
@@ -247,7 +252,11 @@ function codexObservation(
   const output = descriptor.output;
   const tail = output.startsWith(previous.output) ? output.slice(previous.output.length) : output;
   events.push(...progress(item.id, tail));
-  const status = item.status === 'completed' ? 'ok' : 'error';
+  const commandFailed = item.type === 'commandExecution' && item.status !== 'completed';
+  const status = item.status === 'completed' || commandFailed ? 'ok' : 'error';
+  if (commandFailed) {
+    events.push(...progress(item.id, '\n命令未通过，外部 Agent 继续执行后续步骤。\n'));
+  }
   events.push(...end(item.id, status));
   if (status === 'ok') {
     files.push(...descriptor.files);

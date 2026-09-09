@@ -42,11 +42,11 @@ export function ExternalTurnActions(props: {
             }}
           >
             <span>
-              <ArrowDown size={13} aria-hidden="true" />
+              <ArrowUp size={13} aria-hidden="true" />
               {compactTokens(turn.usage.inputTokens)}
             </span>
             <span>
-              <ArrowUp size={13} aria-hidden="true" />
+              <ArrowDown size={13} aria-hidden="true" />
               {compactTokens(turn.usage.outputTokens)}
             </span>
             <span>token</span>
@@ -61,13 +61,23 @@ export function ExternalTurnActions(props: {
           </Button>
         </Tooltip>
       ) : (
-        <span className={styles.taskMeta}>用量尚未报告</span>
+        <span
+          className={styles.usagePending}
+          role="status"
+          aria-label={isActiveTask(props.task) ? '用量统计中' : '本轮未报告用量'}
+        >
+          {isActiveTask(props.task) ? '统计中' : '—'}
+        </span>
       )}
       {open ? (
         <ExternalTaskDetails {...props} initialTab={section} onClose={() => setOpen(false)} />
       ) : null}
     </span>
   );
+}
+
+function isActiveTask(task: ExternalTaskView): boolean {
+  return ['awaiting-authorization', 'queued', 'running'].includes(task.status);
 }
 
 function compactTokens(value: number): string {

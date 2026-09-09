@@ -2,6 +2,34 @@ import { Radio } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from './html-preview.module.css';
 
+function previewContent(content: string): string {
+  const dimensions = content.replace(
+    /<canvas\b([^>]*?)\bwidth=["'](\d+)["']([^>]*?)\bheight=["'](\d+)["']([^>]*)>/giu,
+    (
+      match: string,
+      before: string,
+      width: string,
+      middle: string,
+      height: string,
+      after: string,
+    ) => {
+      const dimensions = `width:${width}px;height:${height}px;`;
+      if (/\bstyle=/iu.test(match)) {
+        return match.replace(
+          /\bstyle=["']([^"']*)["']/iu,
+          (_style, value: string) => `style="${value};${dimensions}"`,
+        );
+      }
+      return `<canvas${before}${middle}${after} style="${dimensions}">`;
+    },
+  );
+  const style =
+    '<style data-topos-preview="true">html,body{min-width:100%;min-height:100%;overflow-x:hidden;}canvas{display:block;max-width:100%;}</style>';
+  return dimensions.includes('</head>')
+    ? dimensions.replace('</head>', `${style}</head>`)
+    : `${style}${dimensions}`;
+}
+
 /** 脚本始终禁用；同源权限只用于宿主测量静态文档的布局宽度。 */
 export function HtmlPreview({ content }: { content: string }) {
   const viewport = useRef<HTMLDivElement>(null);
@@ -49,13 +77,18 @@ export function HtmlPreview({ content }: { content: string }) {
           { label: '原始尺寸', value: 'original' },
         ]}
       />
-      <div ref={viewport} className={styles.viewport}>
+      <div
+        ref={viewport}
+        className={styles.viewport}
+        data-fit={fit}
+        style={{ overflowX: fit ? 'hidden' : 'auto' }}
+      >
         <div className={styles.canvas} style={{ width: width * scale, height: size.height }}>
           <iframe
             ref={frame}
             title="HTML 预览"
             sandbox="allow-same-origin"
-            srcDoc={content}
+            srcDoc={previewContent(content)}
             onLoad={measure}
             style={{ width, height: size.height / scale, transform: `scale(${scale})` }}
           />

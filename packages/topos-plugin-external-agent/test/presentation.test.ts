@@ -52,6 +52,50 @@ it('Codex 命令和文件变更以同一工具标识逐步输出，不显示未�
   expect(mapper.observe({ type: 'reasoning', text: 'PRIVATE' })).toEqual({ events: [], files: [] });
 });
 
+it('Codex 命令失败只显示命令警告，外部 Agent 可继续执行', () => {
+  const mapper = createProviderPresentation('codex', 'turn');
+  mapper.observe({
+    method: 'item/started',
+    params: {
+      item: {
+        id: 'command',
+        type: 'commandExecution',
+        command: 'git status',
+        status: 'inProgress',
+      },
+    },
+  });
+  const result = mapper.observe({
+    id: 'command',
+    type: 'commandExecution',
+    command: 'git status',
+    status: 'failed',
+    aggregatedOutput: 'fatal: not a git repository',
+  });
+  expect(result.events).toContainEqual(
+    expect.objectContaining({ type: 'tool.finished', callId: 'turn:command', status: 'ok' }),
+  );
+  expect(result.events).toContainEqual(
+    expect.objectContaining({
+      type: 'tool.progress',
+      text: expect.stringContaining('外部 Agent 继续'),
+    }),
+  );
+});
+
+it('Codex 协议只发命令输出没有完成事件时，轮次成功会正常收束工具', () => {
+  const mapper = createProviderPresentation('codex', 'turn');
+  mapper.observe({
+    method: 'item/started',
+    params: {
+      item: { id: 'command', type: 'commandExecution', command: 'check', status: 'inProgress' },
+    },
+  });
+  expect(mapper.finish('completed')).toEqual([
+    expect.objectContaining({ type: 'tool.finished', callId: 'turn:command', status: 'ok' }),
+  ]);
+});
+
 it('Claude 工具输入和结果关联，失败不宣告文件写入且取消会结束未完成工具', () => {
   const mapper = createProviderPresentation('claude', 'turn');
   expect(

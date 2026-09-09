@@ -11,6 +11,9 @@
   min-height: 0;
   overflow: auto;
 }
+.viewport[data-fit='true'] {
+  overflow-x: hidden;
+}
 .canvas {
   position: relative;
 }

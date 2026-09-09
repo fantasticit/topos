@@ -189,6 +189,11 @@ dl.details {
   align-items: center;
   gap: 4px;
 }
+.usagePending {
+  color: hsl(var(--foreground) / 0.45);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
 .cacheUsage {
   gap: 6px;
 }
