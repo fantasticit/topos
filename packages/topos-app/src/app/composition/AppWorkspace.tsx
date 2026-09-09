@@ -363,7 +363,7 @@ export function AppWorkspace(props: AppProps) {
     live.runs,
   );
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
-  const settingsPorts = useSettingsPorts(bridge, workspaceId, workspaces);
+  const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
   const mcp = useMemo(() => createMcpPort(bridge, live.capabilities), [bridge, live.capabilities]);
   const enableMcp = useCallback(async () => {
     if (bridge === undefined) {

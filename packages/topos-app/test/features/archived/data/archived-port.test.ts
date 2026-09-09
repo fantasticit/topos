@@ -62,6 +62,52 @@ describe('方法名与范围', () => {
   });
 });
 
+describe('改动之后要让任务列表跟着变', () => {
+  /*
+   * **端到端实测出来的洞。** 归档页里恢复一条任务，宿主那边确实恢复了（归档页不再有它、
+   * 盘上标记也清了），但**侧边栏的任务列表纹丝不动**——它是另一份状态，只有重新
+   * `session.list` 才会变。用户看到的是"点了恢复，任务没回来"，而 `spec` 写的是
+   * "该任务回到任务列表"。
+   *
+   * 组件用例照不出它：那一层的端口是 mock 的，侧栏根本不在视野里。
+   */
+  it('恢复、永久删除、清空成功之后各招呼一次', async () => {
+    const bridge = fakeBridge({ deleted: 1, failed: 0 });
+    const changed = vi.fn();
+    const port = createArchivedPort(bridge, changed);
+
+    await port.unarchive({ sessionId: 's1', workspaceId: 'w1' });
+    await port.remove({ sessionId: 's1', workspaceId: 'w1' });
+    await port.purge('w1');
+
+    expect(changed).toHaveBeenCalledTimes(3);
+  });
+
+  it('只列一列不算改动，不必惊动任务列表', async () => {
+    const bridge = fakeBridge();
+    const changed = vi.fn();
+
+    await createArchivedPort(bridge, changed).list('w1');
+
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('失败时不招呼——什么都没变，重拉一次只会让人以为变了', async () => {
+    const bridge = {
+      call: vi.fn().mockRejectedValue(new Error('连接已断开')),
+      attach: vi.fn(),
+      detach: vi.fn(),
+    } as never;
+    const changed = vi.fn();
+
+    await expect(
+      createArchivedPort(bridge, changed).unarchive({ sessionId: 's1', workspaceId: 'w1' }),
+    ).rejects.toThrow();
+
+    expect(changed).not.toHaveBeenCalled();
+  });
+});
+
 describe('解析宿主回执', () => {
   it('缺席的可选字段保持缺席，不补默认值', () => {
     const page = asArchivedPage({
