@@ -85,6 +85,8 @@ describe('外部 Agent 执行适配', () => {
       'read-only',
       '-C',
       '/workspace',
+      // 正文站在这道墙后面：`--add-dir` 是可变元参数，会把紧跟其后的正文吃掉。
+      '--',
       '检查改动',
     ]);
   });
@@ -501,6 +503,108 @@ describe('额外可访问目录与 Codex 的信任目录', () => {
     await delegateFor('claude-code', {})?.(input);
 
     expect(seen.argv).not.toContain('--add-dir');
+  });
+
+  /*
+   * **任务正文必须站在 `--` 后面。**
+   *
+   * `claude --help` 写的是 `--add-dir <directories...>`——尖括号里那三个点是
+   * commander 的可变元参数，它会一直吃到下一个以 `-` 开头的 token 为止。模型与思考
+   * 等级留空（那正是缺省）时，`--add-dir` 后面紧跟的就是任务正文，于是正文被当成
+   * 第二个目录吃掉。本机拿生产 argv 原样跑过：
+   *
+   *     Error: Input must be provided either through stdin or as a prompt argument
+   *
+   * 退出码 1、没有最终回复，而用户看到的是「它自己说的是：Error: Input must be…」
+   * ——一句和真实原因毫无关系的话。**配了工作目录或额外目录的成员，每一次派活都必然
+   * 失败**，而那正是这一批改动的主路径。加上 `--` 之后同一条命令正常返回。
+   *
+   * 顺带堵掉另一件事：任务正文是**团长模型写的**，而它上游可以是读进来的文档或网页。
+   * 不隔离的话，正文里一个 `--permission-mode=bypassPermissions` 这样的单 token
+   * 就会覆盖前面按 `writable` 定死的档位——这条路上的成员不跑在 Topos 沙箱里，
+   * 也没有审批入口，那是一次从沙箱内的团长到宿主账号的提升。
+   */
+  it.each(['claude-code', 'codex'] as const)('%s 的任务正文站在 -- 后面', async (provider) => {
+    await delegateFor(provider, { extraDirs: ['/srv/assets'] })?.(input);
+
+    const at = seen.argv.indexOf('--');
+    expect(at).toBeGreaterThan(0);
+    // `--` 之后只剩正文一项：多一项就说明还有别的东西会被当成位置参数。
+    expect(seen.argv.slice(at + 1)).toEqual(['t']);
+  });
+
+  /*
+   * 正文里带一个看起来像开关的 token，照样只能是正文——`--` 之后 commander 与 clap
+   * 都不再解析选项。这一条钉的是上面那段注释的后半句。
+   */
+  /*
+   * **Wire**：读者那一侧的收尾冲刷有用例（`local-agent-run.test.ts`），
+   * 但"派活这条路真的调了它"要单独钉——这正是本仓反复吃亏的形态。
+   * 中间断掉的现象：一次成功的运行被判成「没有交回结论」。
+   */
+  it('最后一个分片不带换行时，结论照样取得到', async () => {
+    const runner: ProcessRunner = {
+      run: async (request) => {
+        seen.argv = request.argv;
+        request.onOutput?.(
+          JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: '好了' } }),
+        );
+        return ok('');
+      },
+    };
+
+    await expect(
+      memberDelegateFor({
+        profile: {
+          id: 'local-codex',
+          displayName: 'codex',
+          description: '执行',
+          instructions: '照做',
+          expert: 'local-codex',
+          tools: [],
+          writable: true,
+          runtime: { kind: 'local-cli', provider: 'codex', command: '/opt/bin/codex' },
+        },
+        runner,
+        cwd: '/ws',
+        env: {},
+        fetcher: vi.fn(),
+      } as never)?.(input),
+    ).resolves.toBe('好了');
+  });
+
+  /*
+   * **只读成员在两家都要拿到只读的那一档。**
+   *
+   * Codex 那半此前有一条全 argv 断言钉着，Claude Code 那半没有——把
+   * `writable ? 'acceptEdits' : 'dontAsk'` 改成恒 `acceptEdits`，一条用例都不红。
+   * 那是一位只读成员拿到可写档位，而这条路上的成员不跑在 Topos 沙箱里，
+   * 档位就是边界本身。（变异检验挖出来的，不在两位 reviewer 的清单上。）
+   */
+  it.each([
+    ['claude-code', '--permission-mode', 'dontAsk', 'acceptEdits'] as const,
+    ['codex', '-s', 'read-only', 'workspace-write'] as const,
+  ])('%s 的只读成员拿到只读档位，可写成员拿到可写档位', async (provider, flag, ro, rw) => {
+    await delegateFor(provider, {})?.({ ...input, member: { ...input.member, writable: false } });
+    expect(seen.argv[seen.argv.indexOf(flag) + 1]).toBe(ro);
+
+    await delegateFor(provider, {})?.(input);
+    expect(seen.argv[seen.argv.indexOf(flag) + 1]).toBe(rw);
+  });
+
+  it('正文里像开关的字样进不了参数位', async () => {
+    await delegateFor(
+      'claude-code',
+      {},
+    )?.({
+      ...input,
+      task: '--permission-mode=bypassPermissions',
+    } as never);
+
+    expect(seen.argv.indexOf('--permission-mode=bypassPermissions')).toBeGreaterThan(
+      seen.argv.indexOf('--'),
+    );
+    expect(seen.argv.indexOf('--')).toBeGreaterThan(0);
   });
 
   /*

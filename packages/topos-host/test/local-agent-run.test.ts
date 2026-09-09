@@ -29,6 +29,49 @@ function feed(reader: LocalStreamReader, chunks: readonly string[]): readonly st
   return notes;
 }
 
+/** 收场那一行，**不带换行**——两家各一份，字面量只写这一处。 */
+const CLAUDE_RESULT_LINE = JSON.stringify({
+  type: 'result',
+  subtype: 'success',
+  result: '一切就绪',
+  is_error: false,
+});
+const CODEX_RESULT_LINE = JSON.stringify({
+  type: 'item.completed',
+  item: { type: 'agent_message', text: '评审完成' },
+});
+
+/**
+ * **最后一行不带换行**——进程收场时这是常态，不是异常。
+ *
+ * 攒半行的读者只在读到换行才出队，因此没有一次收尾冲刷的话，`result` 那一行永远
+ * 进不了解析器：一次**成功**的运行会被判成「没有交回结论」。
+ */
+describe('收场时把攒着的半行交出去', () => {
+  it.each([
+    ['Claude Code', claudeStreamReader, CLAUDE_RESULT_LINE, '一切就绪'],
+    ['Codex', codexStreamReader, CODEX_RESULT_LINE, '评审完成'],
+  ])('%s 的最后一行没有换行也取得到结论', (_label, make, line, expected) => {
+    const reader = make();
+
+    feed(reader, [line]);
+    expect(reader.result()).toBeUndefined();
+    reader.end();
+
+    expect(reader.result()).toBe(expected);
+  });
+
+  it('收场之后再调一次不会重复解析', () => {
+    const reader = claudeStreamReader();
+
+    feed(reader, [CLAUDE_RESULT_LINE]);
+    reader.end();
+    reader.end();
+
+    expect(reader.result()).toBe('一切就绪');
+  });
+});
+
 const CLAUDE_LINES = [
   JSON.stringify({ type: 'system', subtype: 'init', session_id: 's' }),
   JSON.stringify({

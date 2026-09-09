@@ -55,25 +55,51 @@ function textOf(value: unknown): string | undefined {
 export interface LocalStreamReader {
   /** 喂一段输出；每认出一句进度就回调一次。 */
   push(chunk: string, onNote: (note: string) => void): void;
+  /**
+   * 进程收场了，**把攒着的那半行交出去**。
+   *
+   * 最后一行不带换行是常态而不是异常。没有这一口的话，攒半行的读者永远等不到那个
+   * 换行，`result` 那一行进不了解析器，一次**成功**的运行会被判成「没有交回结论」
+   * ——而那句话会连同它的全部输出摆到用户面前。
+   *
+   * 幂等：调第二次不会把同一行再解析一遍。
+   */
+  end(): void;
   /** 最终回复。没读到就是 `undefined`——**不编一个**，那正是要报出去的失败。 */
   result(): string | undefined;
 }
 
-function lineReader(onLine: (line: string) => void): (chunk: string) => void {
+interface LineReader {
+  push(chunk: string): void;
+  /** 收场：把剩下的半行当作完整的一行交出去。再调不会重复。 */
+  end(): void;
+}
+
+function lineReader(onLine: (line: string) => void): LineReader {
   let pending = '';
-  return (chunk: string): void => {
-    pending += chunk;
-    for (;;) {
-      const at = pending.indexOf('\n');
-      if (at < 0) {
-        return;
+  return {
+    push(chunk: string): void {
+      pending += chunk;
+      for (;;) {
+        const at = pending.indexOf('\n');
+        if (at < 0) {
+          return;
+        }
+        const line = pending.slice(0, at).trim();
+        pending = pending.slice(at + 1);
+        if (line !== '') {
+          onLine(line);
+        }
       }
-      const line = pending.slice(0, at).trim();
-      pending = pending.slice(at + 1);
+    },
+    end(): void {
+      const line = pending.trim();
+      // 先清空再交出去：交的过程中若再被调一次，攒着的东西已经不在了。
+      pending = '';
       if (line !== '') {
         onLine(line);
       }
-    }
+    },
   };
 }
 
@@ -123,8 +149,9 @@ export function claudeStreamReader(): LocalStreamReader {
   return {
     push(chunk, notify): void {
       onNote = notify;
-      read(chunk);
+      read.push(chunk);
     },
+    end: () => read.end(),
     result: () => result,
   };
 }
@@ -165,8 +192,9 @@ export function codexStreamReader(): LocalStreamReader {
   return {
     push(chunk, notify): void {
       onNote = notify;
-      read(chunk);
+      read.push(chunk);
     },
+    end: () => read.end(),
     result: () => result,
   };
 }

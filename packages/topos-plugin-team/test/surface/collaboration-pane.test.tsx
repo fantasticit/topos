@@ -636,6 +636,16 @@ describe('Agent 协作页面', () => {
     expect(await screen.findByRole('heading', { name: '编辑 Agent 小队' })).toBeTruthy();
     const name = screen.getByRole('textbox', { name: '名称' });
     expect((name as HTMLInputElement).value).toBe('交付小队');
+    /*
+     * **回填是五项，不是一项。** 只断名称的话，目标、协调者、成员、写入权限里任意
+     * 一项没填回来都不会红——而用户点开编辑看到的是一张半空的表，保存下去就把原配置
+     * 抹了。写入权限尤其：它缺省是关的，回填漏掉等于把一个可写小队悄悄改成只读。
+     */
+    expect((screen.getByRole('textbox', { name: '协作目标' }) as HTMLTextAreaElement).value).toBe(
+      '开发与评审',
+    );
+    expect(screen.getByRole('switch', { name: '允许执行成员修改文件，已开启' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '移除 开发工程师' })).toBeTruthy();
     await user.clear(name);
     await user.type(name, '新版交付小队');
     await user.click(screen.getByRole('button', { name: '保存更改' }));
@@ -643,9 +653,45 @@ describe('Agent 协作页面', () => {
     await waitFor(() =>
       expect(saveTeam).toHaveBeenCalledWith(
         'w1',
-        expect.objectContaining({ name: 'delivery', displayName: '新版交付小队' }),
+        expect.objectContaining({
+          name: 'delivery',
+          displayName: '新版交付小队',
+          /*
+           * 协调者与成员在表上不是可断言的控件（一位是文字、一位是列表项），
+           * **它们回填了没有，判据是保存下去时还在不在**——那正是漏填会造成的伤害：
+           * 点开编辑改一个名字，另存回去把协调者和成员一起抹了。
+           */
+          leader: 'topos-coordinator',
+          members: [expect.objectContaining({ expert: 'developer', writable: true })],
+        }),
       ),
     );
+  });
+
+  /*
+   * **随应用提供的小队不摆删除入口。** 那半的闸是 `team.removable === true`，而此前
+   * 每一条用例传的都是 `removable: true`——闸整个拆掉也没有一条会红。内置 Agent 那半
+   * 有用例钉着，小队这半没有。
+   */
+  it('随应用提供的小队一个更多操作都没有', async () => {
+    const user = userEvent.setup();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[
+          { id: 'builtin', displayName: '随应用提供的小队', members: [] },
+          { id: 'delivery', displayName: '交付小队', members: [], removable: true },
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+
+    expect(screen.queryByRole('button', { name: '随应用提供的小队 更多操作' })).toBeNull();
+    // 同一屏上可删的那个照旧摆着——否则这条用例在"入口整个没渲染出来"时也会绿。
+    expect(await screen.findByRole('button', { name: '交付小队 更多操作' })).toBeTruthy();
   });
 
   it('工作区小队可以确认删除并立即从目录移除', async () => {
@@ -736,6 +782,26 @@ describe('Agent 协作页面', () => {
 
     await user.click(toggle);
     expect(toggle.getAttribute('data-state')).toBe('on');
+  });
+
+  /*
+   * **开关自己要说得出当前是开还是关。**
+   *
+   * 上面那条用的是正则、只断 `data-state`：把可访问名称里的「，已关闭」整段删掉它照样
+   * 绿——而屏幕阅读器读到的就只剩一个开关名，用户听不出它此刻是什么状态。
+   * 常驻的那行文字是 `aria-hidden` 的，替不了这一格。
+   */
+  it('开关的可访问名称带着当前状态，切换后跟着变', async () => {
+    const user = userEvent.setup();
+    render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
+
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+    await user.click(screen.getByRole('button', { name: '组建 Agent 小队' }));
+    const off = screen.getByRole('switch', { name: '允许执行成员修改文件，已关闭' });
+
+    await user.click(off);
+
+    expect(screen.getByRole('switch', { name: '允许执行成员修改文件，已开启' })).toBeTruthy();
   });
 
   it('身份索引不会覆盖小队组建页的协调能力与本机产品身份', async () => {
@@ -1194,7 +1260,7 @@ describe('Agent 工作目录（UX-22）', () => {
   });
 });
 
-describe('工作目录用系统选择器选（UX-25）', () => {
+describe('工作目录用系统选择器选', () => {
   const discovered: CollaborationService = {
     ...service,
     listAgents: vi.fn(async () => []),

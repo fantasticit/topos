@@ -30,6 +30,7 @@ import type { ApprovalRule } from '@topos/core/protocol';
 import type { SecurityPort } from '@/features/security/model/security-port.js';
 import { useSecurityOperation } from '@/features/security/application/use-security-operation.js';
 import styles from '@/features/security/ui/security-center.module.css';
+import { confirmOverlay } from '@/shared/ui/AppOverlay.js';
 
 type Effect = ApprovalRule['effect'];
 type Scope = 'user' | 'workspace';
@@ -90,11 +91,8 @@ export function SecurityRuleCreate(props: {
       </p>
     );
   }
-  const save = () => {
-    if (tool.trim() === '') {
-      return;
-    }
-    void perform(async () => {
+  const submit = (confirmed: boolean) =>
+    perform(async () => {
       await props.port.saveRule(
         {
           id: `rule-${Date.now().toString(36)}-${Math.random().toString(16).slice(2)}`,
@@ -104,11 +102,37 @@ export function SecurityRuleCreate(props: {
           enabled: true,
           createdAt: new Date().toISOString(),
         },
-        // 用户级允许规则由宿主再要一次确认；这张表把那次确认前置成上面那句"变更后"。
-        true,
+        confirmed,
       );
       setTool('');
       await props.onSaved();
+    });
+  /*
+   * **用户级的允许规则要单独点一次头。**
+   *
+   * 宿主对这个组合会回 `CONFIRMATION_REQUIRED`（`security-rpc.ts`），而这一格此前
+   * 恒填 `true`——那道闸对这张表永远不触发，一次点击就能建出「所有工作区 · 这个工具
+   * 一律不再询问」的长期规则，而它是全仓最宽的一档匹配器。
+   *
+   * 摆在表单里那句常驻的「变更后：…」不算确认：它是页面状态，没有任何用户动作。
+   * 同一页里既有的复制流程对同一组合正是弹窗、拿到确认才传 `true`
+   * （`SecurityRulesPane` 的 `duplicate`），这里照它，不另造一套。
+   *
+   * 其余组合不弹：工作区级的允许与任何拒绝规则，宿主本来就直接收，多一次点击只是噪音。
+   */
+  const save = () => {
+    if (tool.trim() === '') {
+      return;
+    }
+    if (scope !== 'user' || effect !== 'allow') {
+      void submit(false);
+      return;
+    }
+    confirmOverlay({
+      title: '建立用户级允许规则？',
+      content: outcomeOf(effect, scope, mode, tool),
+      okText: '确认建立',
+      onOk: () => submit(true),
     });
   };
   return (

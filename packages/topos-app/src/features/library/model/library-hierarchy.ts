@@ -47,7 +47,13 @@ function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, 
   const grouped = new Map<string, T[]>();
   for (const row of rows) {
     const key = keyOf(row);
-    grouped.set(key, [...(grouped.get(key) ?? []), row]);
+    // 往里推，不重建：重建的话同一组每多一行就要复制一次前面所有行，整体是平方级。
+    const bucket = grouped.get(key);
+    if (bucket === undefined) {
+      grouped.set(key, [row]);
+    } else {
+      bucket.push(row);
+    }
   }
   return grouped;
 }

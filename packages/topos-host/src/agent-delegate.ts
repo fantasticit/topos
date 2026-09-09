@@ -26,6 +26,26 @@ export function definedEnvironment(
   );
 }
 
+/**
+ * **任务正文与参数之间的那道墙。**
+ *
+ * `claude --help` 写的是 `--add-dir <directories...>`——尖括号里那三个点是可变元
+ * 参数，它一直吃到下一个以 `-` 开头的 token 为止。模型与思考等级留空（那正是缺省）
+ * 时，`--add-dir` 后面紧跟的就是正文，于是正文被当成第二个目录吃掉。本机拿生产 argv
+ * 原样跑过：`Error: Input must be provided either through stdin or as a prompt
+ * argument when using --print`，退出码 1、没有最终回复。**配了工作目录或额外目录的
+ * 成员每一次派活都必然失败**，而屏幕上那句话（「它自己说的是：Error: Input must
+ * be…」）与真实原因毫无关系。加上这一格之后同一条命令正常返回。
+ *
+ * 它同时堵掉另一件事：正文是**团长模型写的**，上游可以是读进来的文档或网页。
+ * 不隔离的话，正文里一个 `--permission-mode=bypassPermissions` 这样的单 token 就会
+ * 覆盖前面按 `writable` 定死的档位——而这条路上的成员不跑在 Topos 沙箱里、没有审批
+ * 入口，那是一次从沙箱内的团长到宿主账号的提升。
+ *
+ * 两家都认这一格：commander 与 clap 都把 `--` 当作"后面全是位置参数"。
+ */
+const TASK_SEPARATOR = '--';
+
 /** 本机 Agent 的两家，各自的**显示名**与流式读者。 */
 const LOCAL_PROVIDERS = {
   'claude-code': { label: 'Claude Code', reader: claudeStreamReader },
@@ -74,22 +94,32 @@ export function memberRuntimeLabelOf(profile: AgentProfile): string | undefined 
   return profile.workdir === undefined ? product : `${product} · ${profile.workdir}`;
 }
 
-function localDelegate(options: MemberDelegateOptions): MemberDelegate {
-  const runtime = options.profile.runtime;
-  if (runtime.kind !== 'local-cli') {
-    throw new Error('Agent 不是本机运行方式');
-  }
-  const { label, reader: readerOf } = LOCAL_PROVIDERS[runtime.provider];
+type LocalRuntime = Extract<AgentProfile['runtime'], { readonly kind: 'local-cli' }>;
+
+/**
+ * **一次本机派活的完整命令行。**
+ *
+ * 抽成纯函数不只是为了行数：argv 是这条路上唯一的边界（本机命令行**不跑在 Topos 沙箱
+ * 里**——这条路把原样 argv 交给端口，中间没有 `confine`），而边界值得能被单独喂进去
+ * 断言，不必先起一个进程。
+ */
+function localArgvOf(input: {
+  readonly runtime: LocalRuntime;
+  readonly profile: AgentProfile;
+  readonly cwd: string;
+  readonly task: string;
+  readonly writable: boolean;
+}): readonly string[] {
+  const { runtime, profile, cwd, task, writable } = input;
   /*
    * **这一位在哪个目录里干活。**
    *
-   * 本机命令行**不跑在 Topos 沙箱里**（这条路把原样 argv 交给端口，中间没有 `confine`），
-   * 于是交给它的 `cwd` 就是它的全部边界——实测被拒的那两次，是命令行自己的权限模型在拦
+   * 交给它的 `cwd` 就是它的全部边界——实测被拒的那两次，是命令行自己的权限模型在拦
    * "cwd 之外"，而那台机器上没有可用的审批入口，重试同样会被拒。
    *
    * 因此这一格是启动参数不是弹窗：边界在 argv 里定死，无人值守也照样生效。
    */
-  const workdir = options.profile.workdir ?? options.cwd;
+  const workdir = profile.workdir ?? cwd;
   /*
    * **这一位够得着哪些目录。**
    *
@@ -110,10 +140,7 @@ function localDelegate(options: MemberDelegateOptions): MemberDelegate {
    * 去重并保持顺序：重复交同一个目录不报错，但会让 argv 变长且难读。
    */
   const reachable = [
-    ...new Set([
-      ...(workdir === options.cwd ? [] : [options.cwd]),
-      ...(options.profile.extraDirs ?? []),
-    ]),
+    ...new Set([...(workdir === cwd ? [] : [cwd]), ...(profile.extraDirs ?? [])]),
   ].flatMap((dir) => ['--add-dir', dir]);
   /*
    * **档案上的覆盖项 → 这一家命令行的参数**。
@@ -125,20 +152,17 @@ function localDelegate(options: MemberDelegateOptions): MemberDelegate {
    * **没写就一个参数都不加**：传一个空值等于替用户做主，而命令行自己那份配置
    * 才是他此前设好的东西。
    */
-  const overrides = (): readonly string[] => {
-    const model = options.profile.model;
-    const effort = options.profile.effort;
-    if (runtime.provider === 'codex') {
-      return [
+  const codex = runtime.provider === 'codex';
+  const { model, effort } = profile;
+  const overrides = codex
+    ? [
         ...(model === undefined ? [] : ['-m', model]),
         ...(effort === undefined ? [] : ['-c', `model_reasoning_effort=${effort}`]),
+      ]
+    : [
+        ...(model === undefined ? [] : ['--model', model]),
+        ...(effort === undefined ? [] : ['--effort', effort]),
       ];
-    }
-    return [
-      ...(model === undefined ? [] : ['--model', model]),
-      ...(effort === undefined ? [] : ['--effort', effort]),
-    ];
-  };
   /*
    * **这一位在本机能做到什么份上。**
    *
@@ -150,64 +174,81 @@ function localDelegate(options: MemberDelegateOptions): MemberDelegate {
    * 因此它**只由用户在 Agent 配置里显式选**（`AgentProfile.access`），缺省一格不动——
    * 下面两支的缺省分支与从前逐字相同。
    */
-  const unrestricted = options.profile.access === 'unrestricted';
-  const codexSandbox = (writable: boolean): string => {
+  const unrestricted = profile.access === 'unrestricted';
+  const codexSandbox = (): string => {
     if (unrestricted) {
       return 'danger-full-access';
     }
     return writable ? 'workspace-write' : 'read-only';
   };
-  const claudePermission = (writable: boolean): string => {
+  const claudePermission = (): string => {
     if (unrestricted) {
       return 'bypassPermissions';
     }
     return writable ? 'acceptEdits' : 'dontAsk';
   };
+  if (codex) {
+    return [
+      runtime.command,
+      'exec',
+      '--ephemeral',
+      '--json',
+      /*
+       * 实测报错：`Not inside a trusted directory and --skip-git-repo-check was not
+       * specified`。派活的目录不一定是 Git 仓库（资料目录、素材目录都不是），
+       * 而"这个目录是不是仓库"与"该不该在这儿干活"无关——那是用户在配置里
+       * 已经答过的问题。
+       */
+      '--skip-git-repo-check',
+      '-s',
+      codexSandbox(),
+      '-C',
+      workdir,
+      ...reachable,
+      ...overrides,
+      TASK_SEPARATOR,
+      task,
+    ];
+  }
+  return [
+    runtime.command,
+    '-p',
+    /*
+     * **`stream-json` 而不是 `json`**：后者要等进程整个结束才有一个字，
+     * 而这条路上一次运行可以跑三十分钟。实测那一幕是"用户屏幕上只有一条
+     * 绕着卡片跑的光带"——而"看不见它在干活"与"它没干活"在屏幕上不可分辨。
+     * `--verbose` 是 CLI 对这个格式的硬要求（`claude --help` 写着）。
+     */
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    '--no-session-persistence',
+    '--permission-mode',
+    claudePermission(),
+    '--permission-prompts',
+    'none',
+    ...reachable,
+    ...overrides,
+    TASK_SEPARATOR,
+    task,
+  ];
+}
+
+function localDelegate(options: MemberDelegateOptions): MemberDelegate {
+  const runtime = options.profile.runtime;
+  if (runtime.kind !== 'local-cli') {
+    throw new Error('Agent 不是本机运行方式');
+  }
+  const { label, reader: readerOf } = LOCAL_PROVIDERS[runtime.provider];
+  const workdir = options.profile.workdir ?? options.cwd;
   const delegate: MemberDelegate = async ({ task, signal, member, onProgress }) => {
-    const writable = member.writable === true;
-    const argv =
-      runtime.provider === 'codex'
-        ? [
-            runtime.command,
-            'exec',
-            '--ephemeral',
-            '--json',
-            /*
-             * 实测报错：`Not inside a trusted directory and --skip-git-repo-check was not
-             * specified`。派活的目录不一定是 Git 仓库（资料目录、素材目录都不是），
-             * 而"这个目录是不是仓库"与"该不该在这儿干活"无关——那是用户在配置里
-             * 已经答过的问题。
-             */
-            '--skip-git-repo-check',
-            '-s',
-            codexSandbox(writable),
-            '-C',
-            workdir,
-            ...reachable,
-            ...overrides(),
-            task,
-          ]
-        : [
-            runtime.command,
-            '-p',
-            /*
-             * **`stream-json` 而不是 `json`**：后者要等进程整个结束才有一个字，
-             * 而这条路上一次运行可以跑三十分钟。实测那一幕是"用户屏幕上只有一条
-             * 绕着卡片跑的光带"——而"看不见它在干活"与"它没干活"在屏幕上不可分辨。
-             * `--verbose` 是 CLI 对这个格式的硬要求（`claude --help` 写着）。
-             */
-            '--output-format',
-            'stream-json',
-            '--verbose',
-            '--no-session-persistence',
-            '--permission-mode',
-            claudePermission(writable),
-            '--permission-prompts',
-            'none',
-            ...reachable,
-            ...overrides(),
-            task,
-          ];
+    const argv = localArgvOf({
+      runtime,
+      profile: options.profile,
+      cwd: options.cwd,
+      task,
+      writable: member.writable === true,
+    });
     const reader = readerOf();
     /*
      * 端口**可以**不实现边跑边回调（`onOutput` 在契约上是可选的，而 `ProcessRunner`
@@ -234,8 +275,14 @@ function localDelegate(options: MemberDelegateOptions): MemberDelegate {
       },
     });
     if (!streamed && result.stdout !== '') {
-      reader.push(result.stdout.endsWith('\n') ? result.stdout : `${result.stdout}\n`, () => {});
+      reader.push(result.stdout, () => {});
     }
+    /*
+     * **收场时把攒着的半行交出去。** 最后一行不带换行是常态：读者按换行断句，
+     * 少了这一步，`result` 那一行永远进不了解析器，一次成功的运行会被判成
+     * 「没有交回结论」——连同它的全部输出摆到用户面前。
+     */
+    reader.end();
     const text = reader.result();
     if (result.exitCode !== 0 || result.outputTruncated || text === undefined) {
       throw new Error(localFailureMessage(label, result));

@@ -8,13 +8,22 @@
  * 判据落在**交给端口的那条规则长什么样**，不落在表单里有几个控件。
  */
 // @vitest-environment jsdom
+import { Modal } from 'antd';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SecurityRuleCreate } from '@/features/security/ui/SecurityRuleCreate';
 
-afterEach(cleanup);
+/*
+ * **确认框挂在 `document.body` 上，`cleanup()` 够不着它。** 不销的话，下一条用例
+ * 一睁眼就看见上一条留下的那个框，点到的 `onOk` 绑的还是上一条的端口桩——
+ * 现象是"点了确认却没人保存"，而它与真的没接上一模一样。
+ */
+afterEach(() => {
+  cleanup();
+  Modal.destroyAll();
+});
 
 function portOf(overrides: Record<string, unknown> = {}) {
   return {
@@ -54,6 +63,75 @@ describe('安全中心 · 新建规则', () => {
       enabled: true,
       matcher: { kind: 'tool', toolId: 'Bash', sandboxMode: 'workspace-write' },
     });
+  });
+
+  /*
+   * **用户级 + 允许，要先过宿主那道确认闸。**
+   *
+   * 宿主对这个组合会回 `CONFIRMATION_REQUIRED`（`security-rpc.ts`），而这张表此前把
+   * `confirmed` 恒填 `true`——那道闸对它永远不触发。后果：一次点击就能建出
+   * 「所有工作区 · Bash 一律不再询问」的永久允许规则，而它是全仓最宽的一档匹配器。
+   *
+   * 同一页里既有的复制流程对同一组合是弹窗、拿到确认才传 `true`（`SecurityRulesPane`），
+   * 这里照它。判据落在**交给端口的第二个参数**上，不落在弹窗长什么样。
+   */
+  it('用户级允许规则先弹确认，点掉就什么都不保存', async () => {
+    const port = portOf();
+    render(<SecurityRuleCreate port={port} allowHighRisk onSaved={vi.fn()} />);
+
+    await choose('作用域', /用户级/);
+    await userEvent.type(screen.getByRole('textbox', { name: '工具' }), 'Bash');
+    await userEvent.click(screen.getByRole('button', { name: '保存规则' }));
+
+    await waitFor(() => {
+      expect(document.querySelector('.ant-modal-confirm-btns')).not.toBeNull();
+    });
+    expect((port as { saveRule: ReturnType<typeof vi.fn> }).saveRule).not.toHaveBeenCalled();
+  });
+
+  it('确认之后才保存，且带着那次确认交下去', async () => {
+    const port = portOf();
+    render(<SecurityRuleCreate port={port} allowHighRisk onSaved={vi.fn()} />);
+
+    await choose('作用域', /用户级/);
+    await userEvent.type(screen.getByRole('textbox', { name: '工具' }), 'Bash');
+    await userEvent.click(screen.getByRole('button', { name: '保存规则' }));
+    await waitFor(() => {
+      expect(document.querySelector('.ant-modal-confirm-btns')).not.toBeNull();
+    });
+    await userEvent.click(
+      document.querySelector('.ant-modal-confirm-btns .ant-btn-primary') as Element,
+    );
+
+    await waitFor(() => {
+      expect((port as { saveRule: ReturnType<typeof vi.fn> }).saveRule).toHaveBeenCalled();
+    });
+    const call = (port as { saveRule: { mock: { calls: unknown[][] } } }).saveRule.mock.calls[0];
+    expect(call?.[1]).toBe(true);
+  });
+
+  /*
+   * **别的组合不该被这道闸挡住**：工作区级的允许、以及任何拒绝规则，
+   * 宿主本来就直接收——多弹一次窗只是让用户多点一次。
+   */
+  it.each([
+    ['工作区级的允许', /工作区级/, /允许/],
+    ['用户级的拒绝', /用户级/, /拒绝/],
+  ])('%s 不弹确认，直接保存', async (_label, scope, effect) => {
+    const port = portOf();
+    render(<SecurityRuleCreate port={port} allowHighRisk onSaved={vi.fn()} />);
+
+    await choose('作用域', scope);
+    await choose('效果', effect);
+    await userEvent.type(screen.getByRole('textbox', { name: '工具' }), 'Bash');
+    await userEvent.click(screen.getByRole('button', { name: '保存规则' }));
+
+    await waitFor(() => {
+      expect((port as { saveRule: ReturnType<typeof vi.fn> }).saveRule).toHaveBeenCalled();
+    });
+    expect(document.querySelector('.ant-modal-confirm-btns')).toBeNull();
+    const call = (port as { saveRule: { mock: { calls: unknown[][] } } }).saveRule.mock.calls[0];
+    expect(call?.[1]).toBe(false);
   });
 
   it('选得了拒绝、用户级与另一个沙箱模式', async () => {
