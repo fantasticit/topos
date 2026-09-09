@@ -46,10 +46,15 @@ it('富内容在宽窄屏中单独滚动，图片实际加载并支持双击预�
       await page.goto(`${baseUrl}test/rich-content.html`, { timeout: 15000 });
       const code = page.locator('[data-streamdown="code-block-body"]');
       await code.waitFor();
-      await code.evaluate((node) => {
-        node.scrollLeft = 200;
-      });
-      expect(await code.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+      // 高亮器的 Suspense 会替换初始代码节点，滚动与读取必须作用于同一实例。
+      await expect
+        .poll(() =>
+          code.evaluate((node) => {
+            node.scrollLeft = 200;
+            return node.scrollLeft;
+          }),
+        )
+        .toBeGreaterThan(0);
       const table = page.locator('[data-streamdown="table-wrapper"]');
       expect((await page.locator('article td').nth(1).boundingBox())!.width).toBeGreaterThanOrEqual(
         150,
