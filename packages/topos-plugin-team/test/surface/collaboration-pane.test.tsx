@@ -673,6 +673,60 @@ describe('Agent 协作页面', () => {
    * 每一条用例传的都是 `removable: true`——闸整个拆掉也没有一条会红。内置 Agent 那半
    * 有用例钉着，小队这半没有。
    */
+  /*
+   * **组建表单自己那几道闸。** 三件事此前一条用例都没有：必填缺一样时不发请求、
+   * 协调者不许被自己移除、保存失败时把话原样摆出来而不是清空表单。
+   * 最后一条是有代价的那一条：保存失败还清空，用户刚填的东西就没了。
+   */
+  it('名称或目标为空时不发保存请求，就地说清缺什么', async () => {
+    const user = userEvent.setup();
+    const saveTeam = vi.fn(async () => undefined);
+    render(
+      <CollaborationPane
+        service={{ ...service, saveTeam }}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+    await user.click(screen.getByRole('button', { name: '组建 Agent 小队' }));
+    await user.click(screen.getByRole('button', { name: '创建小队' }));
+
+    expect(saveTeam).not.toHaveBeenCalled();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+
+  it('保存失败时保留已填内容，并把失败原因原样摆出来', async () => {
+    const user = userEvent.setup();
+    const saveTeam = vi.fn(async () => {
+      throw new Error('工作区暂时不可写');
+    });
+    render(
+      <CollaborationPane
+        service={{ ...service, saveTeam }}
+        workspaceId="w1"
+        experts={[{ id: 'developer', displayName: '开发工程师', canCoordinate: true }]}
+        teams={[]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+    await user.click(screen.getByRole('button', { name: '组建 Agent 小队' }));
+    await user.type(screen.getByRole('textbox', { name: '名称' }), '交付小队');
+    await user.type(screen.getByRole('textbox', { name: '协作目标' }), '开发与评审');
+    await user.click(screen.getByRole('button', { name: '创建小队' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('工作区暂时不可写');
+    });
+    // 表单还在，填过的东西一个字没丢——重填一遍是这条路上最恼人的收场。
+    expect((screen.getByRole('textbox', { name: '名称' }) as HTMLInputElement).value).toBe(
+      '交付小队',
+    );
+  });
+
   it('随应用提供的小队一个更多操作都没有', async () => {
     const user = userEvent.setup();
     render(
