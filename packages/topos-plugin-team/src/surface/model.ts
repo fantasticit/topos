@@ -23,6 +23,7 @@ export interface TeamDraft {
 export interface CollaborationService {
   listAgents(workspaceId: string): Promise<readonly AgentProfile[]>;
   saveAgent(workspaceId: string, profile: AgentProfile): Promise<void>;
+  removeAgent(workspaceId: string, id: string): Promise<void>;
   discoverLocal(workspaceId: string): Promise<readonly LocalAgentView[]>;
   probeRemote(
     workspaceId: string,
@@ -30,4 +31,6 @@ export interface CollaborationService {
     bearerTokenEnv?: string,
   ): Promise<{ readonly name: string; readonly description?: string; readonly endpoint: string }>;
   saveTeam(workspaceId: string, draft: TeamDraft): Promise<void>;
+  readTeam(workspaceId: string, name: string): Promise<TeamDraft>;
+  removeTeam(workspaceId: string, name: string): Promise<void>;
 }

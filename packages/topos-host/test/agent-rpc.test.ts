@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import path from 'node:path';
 
 import { dispatchControl } from '@/control.js';
 
@@ -44,7 +45,15 @@ describe('Agent 管理控制面', () => {
     });
   });
 
-  it('把 Agent 的工作区写入工具保存为可写专家模式', async () => {
+  /*
+   * **外部 runtime 的 Agent，它在 Topos 这一侧没有工具面。**
+   *
+   * `claude -p` / `codex exec` 带的是自己的工具，档案上那份表对它一个字都不起作用。
+   * 而它此前被原样抄进专家资产，于是表里随便一个本次装配没注册的名字（实测是 Codex
+   * 的 `apply_patch`）会让**分发在起跑前就死掉**。修法不是把那个名字过滤掉——那只挡得住
+   * 它自己——而是不再写一份假表。
+   */
+  it('外部 runtime 的 Agent 不把工具表抄进专家资产', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
       await dispatchControl(host, {
@@ -60,6 +69,7 @@ describe('Agent 管理控制面', () => {
             instructions: '实现后运行测试并报告结果。',
             expert: 'local-claude-code',
             tools: ['Read', 'Write', 'Edit', 'apply_patch', 'Bash'],
+            writable: true,
             runtime: {
               kind: 'local-cli',
               provider: 'claude-code',
@@ -72,7 +82,78 @@ describe('Agent 管理控制面', () => {
       const expert = await (await host.workspaceOf('w1')).experts.load('local-claude-code');
       expect(JSON.parse(expert ?? '{}')).toMatchObject({
         mode: 'workspace-write',
-        tools: ['Read', 'Write', 'Edit', 'Bash'],
+        tools: [],
+      });
+    });
+  });
+
+  /*
+   * **写权限是档案上一个显式字段，不从工具表反推。**
+   *
+   * 反推的写法在外部 runtime 上必然错：那份表是虚构的，而它推出来的 `mode` 决定
+   * `claude -p` 拿到 `acceptEdits` 还是 `dontAsk`——一份没用的数据，唯一的真实后果
+   * 是能不能写文件。
+   */
+  it('专家模式由档案上的 writable 决定，与工具表无关', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.save',
+        params: {
+          workspaceId: 'w1',
+          profile: {
+            id: 'readonly-codex',
+            displayName: 'Codex',
+            description: '只读复核',
+            instructions: '只看，不改。',
+            expert: 'readonly-codex',
+            tools: ['Read', 'Write', 'Edit'],
+            writable: false,
+            runtime: { kind: 'local-cli', provider: 'codex', command: 'codex' },
+          },
+        },
+      });
+
+      const expert = await (await host.workspaceOf('w1')).experts.load('readonly-codex');
+      expect(JSON.parse(expert ?? '{}')).toMatchObject({ mode: 'read-only' });
+    });
+  });
+
+  /*
+   * 存量档案没有 `writable` 这一位。**从工具表推一次并写回**，不是每次读都推：
+   * 推导只在这一次迁移里发生，之后那一位是自己的事实。
+   */
+  it('旧档案没有 writable 时按工具表迁移一次', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.save',
+        params: {
+          workspaceId: 'w1',
+          profile: {
+            id: 'legacy-agent',
+            displayName: '存量 Agent',
+            description: '老档案',
+            instructions: '照旧执行。',
+            expert: 'legacy-agent',
+            tools: ['Read', 'Write', 'Edit', 'Bash'],
+            runtime: { kind: 'topos' },
+          },
+        },
+      });
+
+      const listed = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'agent.list',
+        params: { workspaceId: 'w1' },
+      });
+      expect(resultOf(listed)).toMatchObject({
+        profiles: [{ id: 'legacy-agent', writable: true }],
       });
     });
   });
@@ -105,6 +186,213 @@ describe('Agent 管理控制面', () => {
 
       expect('error' in saved).toBe(false);
       expect(resultOf(listed)).toMatchObject({ names: ['delivery-squad'] });
+    });
+  });
+
+  it('删除 Agent 时同时移除档案和对应专家资产', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const profile = {
+        id: 'qa-agent',
+        displayName: '质量验证',
+        description: '运行测试并报告失败',
+        instructions: '先复现，再报告根因。',
+        expert: 'qa-agent',
+        tools: ['Read'],
+        writable: false,
+        runtime: { kind: 'topos' as const },
+      };
+      await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.save',
+        params: { workspaceId: 'w1', profile },
+      });
+
+      const removed = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'agent.remove',
+        params: { workspaceId: 'w1', id: profile.id },
+      });
+      const workspace = await host.workspaceOf('w1');
+
+      expect('error' in removed).toBe(false);
+      expect(resultOf(removed)).toEqual({ id: 'qa-agent', removed: true });
+      expect(
+        await workspace.process.docs.exists(
+          path.join(workspace.scope.paths.experts, 'qa-agent.json'),
+        ),
+      ).toBe(false);
+      expect(
+        resultOf(
+          await dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: 3,
+            method: 'agent.list',
+            params: { workspaceId: 'w1' },
+          }),
+        ),
+      ).toEqual({ profiles: [] });
+    });
+  });
+
+  it('Agent 仍被小队引用时拒绝删除且保留配置', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.save',
+        params: {
+          workspaceId: 'w1',
+          profile: {
+            id: 'developer-profile',
+            displayName: '开发',
+            description: '实现功能',
+            instructions: '完成开发。',
+            expert: 'developer',
+            tools: [],
+            writable: true,
+            runtime: { kind: 'topos' },
+          },
+        },
+      });
+      await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'team.save',
+        params: {
+          workspaceId: 'w1',
+          config: {
+            name: 'delivery',
+            description: '交付',
+            charter: '完成交付。',
+            leader: 'architect',
+            members: [{ name: '开发', expert: 'developer', writable: true }],
+          },
+        },
+      });
+
+      const removed = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'agent.remove',
+        params: { workspaceId: 'w1', id: 'developer-profile' },
+      });
+
+      expect('error' in removed ? removed.error.data : undefined).toEqual({
+        code: 'AGENT_IN_USE',
+      });
+      expect(
+        resultOf(
+          await dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: 4,
+            method: 'agent.list',
+            params: { workspaceId: 'w1' },
+          }),
+        ),
+      ).toMatchObject({ profiles: [{ id: 'developer-profile' }] });
+    });
+  });
+
+  it('team.read 返回可供编辑页完整回填的配置', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const config = {
+        name: 'delivery',
+        displayName: '交付小队',
+        description: '开发与评审',
+        charter: '完成实现。',
+        leader: 'architect',
+        members: [{ name: '开发', expert: 'developer', writable: true }],
+      };
+      await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'team.save',
+        params: { workspaceId: 'w1', config },
+      });
+
+      expect(
+        resultOf(
+          await dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: 2,
+            method: 'team.read',
+            params: { workspaceId: 'w1', name: 'delivery' },
+          }),
+        ),
+      ).toMatchObject({ config });
+    });
+  });
+});
+
+describe('工作目录在保存时校验', () => {
+  const profileOf = (workdir: string) => ({
+    id: 'coder',
+    displayName: '编码',
+    description: '实现功能',
+    instructions: '写完自测。',
+    expert: 'coder',
+    tools: [],
+    writable: true,
+    workdir,
+    runtime: { kind: 'local-cli', provider: 'claude-code', command: 'claude' },
+  });
+
+  /*
+   * **错一个字要当场说**。不校验的后果是保存看着成功、派活那一刻才炸，
+   * 而那条失败发生在成员那一侧、隔着一层通知。
+   */
+  it('目录不存在时保存失败并说得出下一步', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.save',
+        params: { workspaceId: 'w1', profile: profileOf('/definitely/not/here') },
+      });
+
+      expect((reply as { error?: { message?: string } }).error?.message ?? '').toMatch(/不存在/);
+    });
+  });
+
+  it('额外可访问目录同样逐个校验', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.save',
+        params: {
+          workspaceId: 'w1',
+          profile: {
+            ...profileOf(workspace.scope.root),
+            extraDirs: ['/definitely/not/here'],
+          },
+        },
+      });
+
+      expect((reply as { error?: { message?: string } }).error?.message ?? '').toMatch(/不存在/);
+    });
+  });
+
+  it('目录存在时照常保存', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.save',
+        params: { workspaceId: 'w1', profile: profileOf(workspace.scope.root) },
+      });
+
+      expect('error' in reply).toBe(false);
     });
   });
 });

@@ -266,7 +266,7 @@ function EntryGroup(props: {
 function EntryCard(props: { entry: BoardEntry; members: readonly TeamMemberRow[] }) {
   const { entry, members } = props;
   const signer = signerIdentityOf(entry.by, members);
-  const expert = members.find((member) => member.member === entry.by)?.expert;
+  const member = members.find((one) => one.member === entry.by);
   return (
     <article
       data-entry-seq={String(entry.seq)}
@@ -278,8 +278,9 @@ function EntryCard(props: { entry: BoardEntry; members: readonly TeamMemberRow[]
       <p className={styles.meta}>
         <span className={styles.expertFace} aria-hidden="true">
           <AgentAvatar
-            {...(expert === undefined ? {} : { agent: expert })}
+            {...(member === undefined ? {} : { agent: member.expert })}
             icon={signer.icon}
+            fallback={member === undefined ? undefined : runtimeIconOf(member)}
             size={15}
             fill
           />

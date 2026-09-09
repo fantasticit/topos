@@ -31,6 +31,14 @@ export interface ApprovalPolicyInput {
   readonly modeSource: ApprovalModeSource;
   readonly effect: ToolEffect;
   readonly target: ApprovalMatcher;
+  /**
+   * 发起这次调用的工具，以及这次运行的沙箱模式。**`tool` 规则只认这两样**
+   * ——它们都不在 `target` 上（`command` 只带命令哈希，`exact-call` 只带入参摘要）。
+   *
+   * 两个都可缺省：拿不到就当没有这一档规则（fail-closed），而不是拿一个缺省值去凑。
+   */
+  readonly toolId?: string | undefined;
+  readonly sandboxMode?: 'read-only' | 'workspace-write' | 'danger-full-access' | undefined;
   /** 仅用于当前裁决的冻结命令，不写入会话匹配目标。 */
   readonly command?: string | undefined;
   readonly searchesDescendants?: boolean | undefined;
@@ -123,6 +131,15 @@ const MATCHER_CHECKS: Readonly<Record<ApprovalMatcher['kind'], MatcherCheck>> = 
     const right = target as Extract<ApprovalMatcher, { readonly kind: 'quota' }>;
     return left.resource === right.resource && right.max <= left.max;
   },
+  /*
+   * **同类相比不成立的一档**：`tool` 规则要比的是"哪个工具 + 哪个沙箱模式"，
+   * 而这两样都不在 `target` 上。它由 `toolGrantApplies` 单独判（`matchesRule` 里那一支），
+   * 走不到这里。摆一个恒假在这儿是为了让这张表保持穷举——少一个键编译不过，
+   * 而那正是"新增了匹配器却忘了想清楚怎么比"的唯一拦截点。
+   */
+  tool() {
+    return false;
+  },
   'exact-call'(matcher, target) {
     const left = matcher as Extract<ApprovalMatcher, { readonly kind: 'exact-call' }>;
     const right = target as Extract<ApprovalMatcher, { readonly kind: 'exact-call' }>;
@@ -186,7 +203,41 @@ function matchingCommandRules(input: ApprovalPolicyInput): {
   return { allowed };
 }
 
+/**
+ * 一条按工具给的规则，**这次调用算不算它管的**。
+ *
+ * ## 只对两类目标生效
+ *
+ * `command`（整条命令的哈希）与 `exact-call`（整份入参的摘要）——这两类的身份就是
+ * "这一次调用"，下一次必然不匹配，用户因此永远点不完。其余几类（路径、网络、批量删除、
+ * 配额）各自绑着一个**具体资源**，那是另一个问题：一条按工具给的放行不该盖过它们，
+ * 否则用户为"别再问我 Write 了"点的一次头，会连"写到工作区外面"一起放行。
+ *
+ * ## 两样都要齐
+ *
+ * 缺工具名或缺沙箱模式就不匹配（**fail-closed**）。缺省一个模式等于替用户假定边界，
+ * 而这一档的全部安全性正建在那个模式上：会话中途从只读换到完全访问是一次扩大，
+ * 先前那次放行不跟着走。
+ */
+function toolGrantApplies(
+  matcher: Extract<ApprovalMatcher, { readonly kind: 'tool' }>,
+  input: ApprovalPolicyInput,
+): boolean {
+  if (input.target.kind !== 'command' && input.target.kind !== 'exact-call') {
+    return false;
+  }
+  return (
+    input.toolId !== undefined &&
+    input.sandboxMode !== undefined &&
+    matcher.toolId === input.toolId &&
+    matcher.sandboxMode === input.sandboxMode
+  );
+}
+
 function matchesRule(rule: ApprovalRule, input: ApprovalPolicyInput): boolean {
+  if (rule.matcher.kind === 'tool') {
+    return toolGrantApplies(rule.matcher, input);
+  }
   if (matchesApprovalTarget(rule.matcher, input.target)) {
     return true;
   }

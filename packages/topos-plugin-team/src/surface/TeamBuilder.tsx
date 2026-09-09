@@ -1,10 +1,11 @@
-import { Alert, Button, Input, Select, Switch } from 'antd';
+import { Alert, Button, Input, Select } from 'antd';
 import { ArrowRight, GripVertical, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { AgentFace } from './AgentBadge.js';
 import type { TeamDraft } from './model.js';
 import type { LocalAgentProvider } from '../agent-profile.js';
+import { StateSwitch } from './StateSwitch.js';
 import styles from './collaboration-pane.module.css';
 
 export interface AgentChoice {
@@ -32,21 +33,58 @@ function teamIdOf(name: string): string {
   return `team-${Math.abs(hash).toString(36)}`;
 }
 
+function MemberRoleControl(props: {
+  readonly agent: AgentChoice;
+  readonly leader: string;
+  readonly onLeader: (id: string) => void;
+}) {
+  if (props.agent.id === props.leader) {
+    return <span className={styles.roleLabel}>协调者</span>;
+  }
+  if (!props.agent.canCoordinate) {
+    return <span className={styles.roleLabel}>执行成员</span>;
+  }
+  return (
+    <Select
+      aria-label={`${props.agent.name} 的角色`}
+      value="member"
+      options={[
+        { label: '协调者', value: 'leader' },
+        { label: '执行成员', value: 'member' },
+      ]}
+      onChange={(role) => {
+        if (role === 'leader') {
+          props.onLeader(props.agent.id);
+        }
+      }}
+    />
+  );
+}
+
 export function TeamBuilder(props: {
   readonly agents: readonly AgentChoice[];
+  readonly initial?: TeamDraft | undefined;
   readonly workspaceName: string;
   readonly onClose: () => void;
   readonly onSave: (draft: TeamDraft) => Promise<void>;
 }) {
+  const initial = props.initial;
   const coordinators = props.agents.filter((agent) => agent.canCoordinate);
-  const initialLeader = coordinators[0]?.id ?? '';
-  const [displayName, setDisplayName] = useState('');
-  const [goal, setGoal] = useState('');
+  const initialLeader = initial?.leader ?? coordinators[0]?.id ?? '';
+  const [displayName, setDisplayName] = useState(initial?.displayName ?? '');
+  const [goal, setGoal] = useState(initial?.charter ?? initial?.description ?? '');
   const [leader, setLeader] = useState(initialLeader);
-  const [selected, setSelected] = useState<readonly string[]>(
-    initialLeader === '' ? [] : [initialLeader],
+  const [selected, setSelected] = useState<readonly string[]>([
+    ...new Set([
+      ...(initialLeader === '' ? [] : [initialLeader]),
+      ...(initial?.members.map((member) => member.expert) ?? []),
+    ]),
+  ]);
+  const [writable, setWritable] = useState(
+    initial !== undefined &&
+      initial.members.length > 0 &&
+      initial.members.every((member) => member.writable === true),
   );
-  const [writable, setWritable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const selectedAgents = useMemo(
@@ -73,7 +111,7 @@ export function TeamBuilder(props: {
     setError('');
     try {
       await props.onSave({
-        name: teamIdOf(displayName),
+        name: initial?.name ?? teamIdOf(displayName),
         displayName: displayName.trim(),
         description: goal.trim(),
         charter: goal.trim(),
@@ -100,13 +138,13 @@ export function TeamBuilder(props: {
           <button className={styles.backButton} type="button" onClick={props.onClose}>
             ‹ Agent 小队
           </button>
-          <h2>组建 Agent 小队</h2>
+          <h2>{initial === undefined ? '组建 Agent 小队' : '编辑 Agent 小队'}</h2>
           <p>选择协调者和执行成员。具体依赖仍由每次任务的调度计划决定。</p>
         </div>
         <div className={styles.actions}>
           <Button onClick={props.onClose}>取消</Button>
           <Button type="primary" loading={saving} onClick={() => void save()}>
-            创建小队
+            {initial === undefined ? '创建小队' : '保存更改'}
           </Button>
         </div>
       </header>
@@ -135,7 +173,7 @@ export function TeamBuilder(props: {
               <strong>允许执行成员修改文件</strong>
               <span>每次调度都会在工作项留下记录</span>
             </div>
-            <Switch checked={writable} onChange={setWritable} />
+            <StateSwitch label="允许执行成员修改文件" checked={writable} onChange={setWritable} />
           </div>
         </div>
         <div className={styles.memberEditor}>
@@ -159,23 +197,7 @@ export function TeamBuilder(props: {
                   <strong>{agent.name}</strong>
                   <span>{agent.description ?? '按工作项参与协作'}</span>
                 </div>
-                {agent.canCoordinate ? (
-                  <Select
-                    aria-label={`${agent.name} 的角色`}
-                    value={agent.id === leader ? 'leader' : 'member'}
-                    options={[
-                      { label: '协调者', value: 'leader' },
-                      { label: '执行成员', value: 'member' },
-                    ]}
-                    onChange={(role) => {
-                      if (role === 'leader') {
-                        chooseLeader(agent.id);
-                      }
-                    }}
-                  />
-                ) : (
-                  <span className={styles.roleLabel}>执行成员</span>
-                )}
+                <MemberRoleControl agent={agent} leader={leader} onLeader={chooseLeader} />
                 <Button
                   type="text"
                   aria-label={`移除 ${agent.name}`}

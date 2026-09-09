@@ -196,7 +196,7 @@ async function selectTeam(
 async function readTeam(
   workspace: WorkspaceContext,
   params: Record<string, unknown>,
-): Promise<{ body: string | null; display?: TeamDisplay }> {
+): Promise<{ body: string | null; config?: TeamConfig; display?: TeamDisplay }> {
   const name = requiredString(params, 'name');
   /*
    * **来源现在吐 `TeamConfig`，不吐原文**（`plugin-team` 的 `TeamSource`）：随仓预制的
@@ -213,7 +213,7 @@ async function readTeam(
     return { body: null };
   }
   const display = await teamDisplayFor(workspace, config);
-  return { body: config.charter, display };
+  return { body: config.charter, config, display };
 }
 
 /**

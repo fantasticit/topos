@@ -349,3 +349,43 @@
     flex-wrap: wrap;
   }
 }
+
+/* 新建规则：一行四格（效果 / 作用域 / 沙箱模式 / 工具），窄窗口折成两列。
+   它与下面的规则列表之间要有明确间距——两者是"加一条"与"已经有哪些"，不是同一块。 */
+.ruleCreate {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+.ruleCreateRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.ruleCreateRow label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: hsl(var(--foreground) / 0.78);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+}
+.ruleCreateSubmit {
+  /* 按钮跟着内容宽度走：flex 列里不收这一句它会撑满整行，读起来像一个页面级动作，
+     而它只是这张小表的提交。 */
+  align-self: flex-start;
+}
+.ruleCreateOutcome {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.6);
+  font-size: var(--fs-xs);
+}
+@media (max-width: 900px) {
+  .ruleCreateRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

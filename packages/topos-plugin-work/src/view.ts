@@ -120,11 +120,41 @@ function resolveFocus(
   if (requested !== undefined && byId.has(requested)) {
     return requested;
   }
-  // 回退顺序即"下一步最该盯着的东西"。全部终结时没有焦点，视图随之为空——
-  // 此时注入一句"没有待办"是纯粹的噪音。
-  const firstWith = (status: WorkStatus): WorkId | undefined =>
-    nodes.find((node) => node.item.status === status)?.item.id;
-  return firstWith('in_progress') ?? firstWith('pending') ?? firstWith('blocked');
+  /*
+   * 回退顺序即"下一步最该盯着的东西"。全部终结时没有焦点，视图随之为空——
+   * 此时注入一句"没有待办"是纯粹的噪音。
+   *
+   * **自动回退只在本会话的项里挑，工作区级的一条都不选。**
+   *
+   * 实测事故：一个刚开的会话（自己一条项都还没有），半个月前卡在等用户应答的
+   * `#ledger-system`（工作区级、受阻）被选成了焦点，而用户刚发的是一件毫不相干的新
+   * 任务。它随后靠"焦点与祖先链豁免作用域过滤"进了视图——**模型读到的第一段上下文
+   * 是另一件事**，而这条路上没有任何一处说得出它为什么在那儿。
+   *
+   * 这不与「受阻项始终可见」冲突：那条守的是"模型别在自己卡住的地方空转"，
+   * 判据里的"自己"就是本会话。跨会话的那些由 `HEADER` 明说要用查询工具取。
+   *
+   * **显式给的焦点不受这条限制**：那是调用方的决定（用户答完那次追问、要接着做它），
+   * 与"没人指定时替它挑一个"是两件事。
+   */
+  const firstWith = (status: WorkStatus, anyScope = false): WorkId | undefined =>
+    nodes.find(
+      (node) => node.item.status === status && (anyScope || node.item.scope !== 'workspace'),
+    )?.item.id;
+  return (
+    firstWith('in_progress') ??
+    firstWith('pending') ??
+    firstWith('blocked') ??
+    /*
+     * 本会话一条项都没有时才轮到工作区级的，**且只到"在做 / 该做"为止**。
+     *
+     * 留这一档是为了守住另一条既有裁决：只剩工作区项时，模型正在推进的那一件不该对
+     * 它自己不可见。而**受阻的那些不在这一档里**——受阻的定义就是没人在推它，
+     * 它可能已经等了几个星期；把它选成一个全新会话的焦点，是拿另一件事去当开场白。
+     */
+    firstWith('in_progress', true) ??
+    firstWith('pending', true)
+  );
 }
 
 /** 五项之并。这里只算标识集合，作用域过滤与排序交给调用者，好让"并集"这件事保持单一职责。 */
@@ -275,6 +305,34 @@ function describeParams(params: Readonly<Record<string, unknown>>): string {
   return parts.length === 0 ? '' : `（${parts.join('，')}）`;
 }
 
+/**
+ * 收场原因的**上限**。那句话最长的一份实测有四千多字（起不来的成员把本次装配可用的
+ * 全部工具名列了一遍）。整段进每一步的注入，是拿上下文预算换一件已经说清楚的事；
+ * 而完整的一份仍在 `WorkItem.terminalReason` 上，`work_query` 取得到。
+ */
+const TERMINAL_REASON_LIMIT = 200;
+
+/**
+ * 没成的那些项**为什么没成**。
+ *
+ * 此前它是一个只写字段：`terminalReason` 写进了账本，而注入文本、线上视图
+ * （`publish.ts` 的 `workItemViewOf`）一处都不发它。实测的后果是一次**配置错误**
+ * （成员的专家声明了未注册的工具）在团长眼里只剩一句 `[失败]`，于是它判成"团队执行
+ * 通道用不了"，改成自己把活干完——而真正该发生的是把那句话给用户看，让他去改配置。
+ *
+ * **只摆没成的那几种**。`done` 上的那句话是收尾留言，不是一件待处理的事；
+ * 把它一起摆出来会让每一条完成的项都在注入里多占两行。
+ */
+function describeTerminalReason(item: WorkItem): string | undefined {
+  const reason = item.terminalReason?.trim();
+  if (reason === undefined || reason === '' || item.status === 'done') {
+    return undefined;
+  }
+  const clipped =
+    reason.length > TERMINAL_REASON_LIMIT ? `${reason.slice(0, TERMINAL_REASON_LIMIT)}…` : reason;
+  return `原因：${clipped}`;
+}
+
 function renderLine(
   node: WorkNode,
   focusId: WorkId | undefined,
@@ -284,6 +342,10 @@ function renderLine(
   const notes: string[] = [];
   if (item.status === 'blocked') {
     notes.push(describeBlockReason(item.blockReason));
+  }
+  const terminal = describeTerminalReason(item);
+  if (terminal !== undefined) {
+    notes.push(terminal);
   }
   // 声明在受阻原因**之后**：前者是"按设计要等谁"，后者是"此刻卡在谁身上"，
   // 两件事并列摆着，模型才看得出一条 blocked 的项是不是还差别的前置。

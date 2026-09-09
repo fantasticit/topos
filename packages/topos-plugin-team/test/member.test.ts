@@ -13,10 +13,14 @@
  *  4. **结论只走黑板**，不走子代理那个收件箱——那是父子直连的通道，用在这里等于
  *     在「成员之间只经黑板间接可见」上开一条后门。
  */
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { TEAM_ADMIN_TOOL_NAMES } from '@/admin-tools';
 import {
+  EXTERNAL_HANDBACK_NOTE,
   createMemberStarter,
   dependencyBriefing,
   isMemberSessionId,
@@ -81,6 +85,230 @@ describe('外部 Agent 成员', () => {
     ).toBe(true);
     expect(fixture.transport.requests).toHaveLength(0);
   });
+
+  /*
+   * **外部 Agent 的工具表是虚构的，不该是一道硬门禁。**
+   *
+   * `claude -p` / `codex exec` 带的是它们自己的工具，Topos 这一侧那份清单对它们
+   * 一个字都不起作用。而此前起跑之前必先 `resolveExpert`，于是清单里随便一个本次
+   * 装配没注册的名字（实测是 Codex 的 `apply_patch`）会让分发在**起跑前**就死掉——
+   * 两条成员工作项建出来即 `failed`，团长只看到一句「失败」，用户什么都看不到。
+   */
+  it('外部 Agent 成员：专家声明了本次装配没有的工具，仍然起得到执行入口', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    await writeWorkspaceExpert(fixture, 'external-cli', {
+      name: 'external-cli',
+      description: '本机命令行 Agent',
+      tools: ['Read', 'apply_patch'],
+      mode: 'workspace-write',
+    });
+    const team: TeamConfig = {
+      ...TEAM,
+      members: [{ name: '审阅', expert: 'external-cli', writable: true }],
+    };
+    const base = {
+      ...BASE,
+      ...wiring({ team: { actor: { team: team.name, role: 'leader' }, config: team } }),
+    } as never;
+    const leader = fixture.agent(base);
+    const starter = createMemberStarter(fixture.run, base, {
+      members: createMemberRegistry(),
+      inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
+      delegate: async () => async () => '外部评审完成。',
+    });
+
+    const started = await starter(itemForTeam(team, '审阅'), { emit: () => undefined });
+    const outcome = await started.done;
+
+    expect(outcome.status).toBe('completed');
+    expect(outcome.summary).toBe('外部评审完成。');
+  });
+
+  it('用户中止后外部进程抛错，成员仍以被中断收场', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const base = {
+      ...BASE,
+      ...wiring({ team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM } }),
+    } as never;
+    const leader = fixture.agent(base);
+    const members = createMemberRegistry();
+    let entered = (): void => undefined;
+    const running = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const starter = createMemberStarter(fixture.run, base, {
+      members,
+      inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
+      delegate:
+        async () =>
+        async ({ signal }) => {
+          entered();
+          return await new Promise<string>((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(new Error('退出码 null')), {
+              once: true,
+            });
+          });
+        },
+    });
+
+    const started = await starter(itemFor('审阅'), { emit: () => undefined });
+    await running;
+    members.cancelAll('用户手动停止');
+    const outcome = await started.done;
+
+    expect(outcome.status).toBe('interrupted');
+    expect(outcome.reason).toBe('用户手动停止');
+  });
+
+  /*
+   * 反过来那一半：**没有外部执行入口时，那道门禁必须还在**。专家名拼错、工具名打错
+   * 都只有这一刻会被发现，放行的结果是一位成员端着一份被悄悄砍掉一半的能力开跑。
+   */
+  it('内部成员：专家声明了本次装配没有的工具时照旧起不来', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    await writeWorkspaceExpert(fixture, 'inhouse', {
+      name: 'inhouse',
+      description: '内部专家',
+      tools: ['Read', 'apply_patch'],
+      mode: 'read-only',
+    });
+    const team: TeamConfig = {
+      ...TEAM,
+      members: [{ name: '审阅', expert: 'inhouse' }],
+    };
+    const base = {
+      ...BASE,
+      ...wiring({ team: { actor: { team: team.name, role: 'leader' }, config: team } }),
+    } as never;
+    const leader = fixture.agent(base);
+    const starter = createMemberStarter(fixture.run, base, {
+      members: createMemberRegistry(),
+      inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
+    });
+
+    await expect(starter(itemForTeam(team, '审阅'), { emit: () => undefined })).rejects.toThrow(
+      /apply_patch/,
+    );
+  });
+});
+
+/** 往工作区那一层写一份专家资产。**真写盘**：这条路要测的正是解析读盘那一段。 */
+async function writeWorkspaceExpert(
+  target: AgentFixture,
+  name: string,
+  body: Record<string, unknown>,
+): Promise<void> {
+  const dir = target.workspace.scope.paths.experts;
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, `${name}.json`), JSON.stringify(body, null, 2), 'utf8');
+}
+
+describe('外部 Agent 成员的通信', () => {
+  /*
+   * **实测事故**：一位跑本机 CLI 的成员在结论里写「当前会话没有黑板写入工具，因此未能
+   * 写入 topic=…」。它说得对——外部进程手上没有本仓的任何工具。而运行时此前还给它发了
+   * 一句「着手之前先用 blackboard_read 按 topic=… 取回来」，那是一条它**执行不了**的
+   * 机器指令，且前置结论因此一个字都没到它手上。
+   *
+   * 修法：**前置结论直接内联进任务文本**，并明说"最终回复就是结论"。
+   */
+  it('前置结论内联进任务，不再发它执行不了的取结论指令', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const base = {
+      ...BASE,
+      ...wiring({ team: { actor: { team: TEAM.name, role: 'leader' }, config: TEAM } }),
+    } as never;
+    const board = openBlackboard({
+      team: TEAM.name,
+      store: fixture.workspace.process.storage.createEventStore(fixture.workspace.scope.paths.work),
+    });
+    await board.write({ by: '撰稿', topic: 'w-前置', content: '初稿已完成，重点在第三节。' });
+    const leader = fixture.agent(base);
+    const received: string[] = [];
+    const starter = createMemberStarter(fixture.run, base, {
+      members: createMemberRegistry(),
+      inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
+      delegate:
+        async () =>
+        async ({ task }) => {
+          received.push(task);
+          return '照办了。';
+        },
+    });
+
+    const item = { ...itemFor('审阅'), dependsOn: ['w-前置'] } as WorkItem;
+    await (
+      await starter(item, { emit: () => undefined })
+    ).done;
+
+    const sent = received[0] ?? '';
+    expect(sent).toContain('初稿已完成，重点在第三节。');
+    // 它没有这个工具；发这句话只会让它去找一个不存在的东西。
+    expect(sent).not.toContain('blackboard_read');
+  });
+
+  it('明确告诉它最终回复就是交回团队的结论', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const base = {
+      ...BASE,
+      ...wiring({ team: { actor: { team: TEAM.name, role: 'leader' }, config: TEAM } }),
+    } as never;
+    const leader = fixture.agent(base);
+    const received: string[] = [];
+    const starter = createMemberStarter(fixture.run, base, {
+      members: createMemberRegistry(),
+      inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
+      delegate:
+        async () =>
+        async ({ task }) => {
+          received.push(task);
+          return '照办了。';
+        },
+    });
+
+    await (
+      await starter(itemFor('审阅'), { emit: () => undefined })
+    ).done;
+
+    expect(received[0] ?? '').toContain(EXTERNAL_HANDBACK_NOTE);
+  });
+
+  /*
+   * **内部成员那条路一个字都不变**：它手上有黑板两件套，按需去拉是既有裁决
+   * （黑板是纯拉取的）。把结论提前灌给它，等于让每一次派活都先付一次全量读。
+   */
+  it('内部成员照旧收到那句去黑板取结论的指令', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('好了')] });
+    const base = {
+      ...BASE,
+      ...wiring({ team: { actor: { team: TEAM.name, role: 'leader' }, config: TEAM } }),
+    } as never;
+    const leader = fixture.agent(base);
+    const starter = createMemberStarter(fixture.run, base, {
+      members: createMemberRegistry(),
+      inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
+    });
+
+    const item = { ...itemFor('审阅'), dependsOn: ['w-前置'] } as WorkItem;
+    const started = await starter(item, { emit: () => undefined });
+    const outcome = await started.done;
+    const session = openSessionContext(fixture.workspace, { sessionId: outcome.sessionId });
+    const records = await session.log.records();
+    session.dispose();
+    const sent = records
+      .map((record) => record.value)
+      .find(
+        (event): event is { type: 'user.message'; text: string } => event.type === 'user.message',
+      );
+
+    expect(sent?.text ?? '').toContain('blackboard_read');
+  });
 });
 
 const TEAM: TeamConfig = {
@@ -95,13 +323,17 @@ const TEAM: TeamConfig = {
 };
 
 function itemFor(member: string): WorkItem {
+  return itemForTeam(TEAM, member);
+}
+
+function itemForTeam(team: TeamConfig, member: string): WorkItem {
   return {
     id: `w-${member}`,
     title: `${member}要做的事`,
     detail: '细节在这里',
     status: 'in_progress',
     scope: 'session',
-    assignee: memberAssignee(TEAM.name, member),
+    assignee: memberAssignee(team.name, member),
     origin: { kind: 'model' },
   } as WorkItem;
 }

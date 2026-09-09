@@ -1,4 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { isSafePathSegment } from '@topos/core';
@@ -12,6 +12,7 @@ export interface AgentProfileSource {
   list(): Promise<readonly string[]>;
   load(id: string): Promise<AgentProfile | null>;
   save(profile: AgentProfile): Promise<void>;
+  remove(id: string): Promise<boolean>;
 }
 
 export interface NodeAgentProfileSourceOptions {
@@ -59,6 +60,21 @@ export function createNodeAgentProfileSource(
       }
       const normalized = parseAgentProfile(serializeAgentProfile(profile), profile.id);
       await writeFileAtomic(file, serializeAgentProfile(normalized));
+    },
+    async remove(id: string): Promise<boolean> {
+      const file = fileOf(options.dir, id);
+      if (file === undefined) {
+        return false;
+      }
+      try {
+        await rm(file);
+        return true;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          return false;
+        }
+        throw error;
+      }
     },
   });
 }

@@ -78,10 +78,38 @@ function assertSafePersistentRoot(rule: ApprovalRule, options: PersistableApprov
   }
 }
 
+/**
+ * **按工具授权做成长期规则，要先开高风险长期授权那个开关。**
+ *
+ * 它是所有匹配器里最宽的一档（整个工具，不看入参）。S18 引入它时限死在会话作用域，
+ * 理由是"一条这么宽的规则不该活过这次会话"；用户明确要求它能持久（"不能让用户不停
+ * 审批"），于是那条限制换成了这道闸——与批量删除、配额、完全访问同一道。
+ *
+ * **代价换成三样可复核的东西**（UX-23）：绑当前沙箱模式、需要显式开启这个开关、
+ * 进「授权规则」列表可停用可撤销。它挡不住的仍然挡不住：拒绝规则、内核拦截与沙箱边界
+ * 一条都不受它影响。
+ *
+ * 会话级不受这个开关管：它随任务一起消失，本来就没有"长期"可言——除非沙箱模式是
+ * 完全访问，那里没有边界兜底，"放开整个工具"哪怕只活一次任务也等于"随便"。
+ */
 function assertHighRiskEnabled(rule: ApprovalRule, options: PersistableApprovalOptions): void {
-  const highRisk = rule.matcher.kind === 'bulk-delete' || rule.matcher.kind === 'quota';
+  const matcher = rule.matcher;
+  const highRisk =
+    matcher.kind === 'bulk-delete' ||
+    matcher.kind === 'quota' ||
+    /*
+     * 按工具授权有两种情形要过这道闸，**取并集**：
+     *
+     *  - **长期的**（非会话级）。
+     *  - **完全访问下的**（任何作用域）。
+     */
+    (matcher.kind === 'tool' &&
+      (rule.scope !== 'session' || matcher.sandboxMode === 'danger-full-access'));
   if (rule.effect === 'allow' && highRisk && !options.allowHighRiskPersistentGrants) {
-    throw new TypeError('高风险长期授权尚未启用，批量删除与配额越界只能单次批准。');
+    throw new TypeError(
+      '高风险长期授权尚未启用：批量删除、配额越界与「放开整个工具」只能单次或本次任务内批准。' +
+        '需要长期生效的话，先在安全中心开启高风险长期授权。',
+    );
   }
 }
 
@@ -202,6 +230,17 @@ function assertRemainingMatcher(kind: unknown, matcher: Record<string, unknown>)
   if (kind === 'exact-call') {
     requiredText(matcher['toolId'], '未知工具标识');
     sha256(matcher['inputHash'], '完整入参');
+    return;
+  }
+  if (kind === 'tool') {
+    requiredText(matcher['toolId'], '工具标识');
+    if (
+      !['read-only', 'workspace-write', 'danger-full-access'].includes(
+        String(matcher['sandboxMode']),
+      )
+    ) {
+      throw new TypeError('按工具授权必须绑定有效沙箱模式。');
+    }
     return;
   }
   throw new TypeError(`审批规则包含未知的结构化匹配器：${JSON.stringify(kind)}。`);

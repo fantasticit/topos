@@ -47,6 +47,12 @@ export interface SurfaceContext {
   readonly currentSessionId?: string | undefined;
   readonly composerSendShortcut?: ComposerSendShortcut | undefined;
   readonly onOpenReferenceFiles?: (() => void) | undefined;
+  /**
+   * 用系统目录选择器选一个**本机绝对路径**。宿主给不出时**不给这一格**——
+   * 浏览器的 `showDirectoryPicker` 只拿得到目录名，交上来的会是 `project` 而不是
+   * `/Users/me/project`，那比没有更糟。界面据它决定摆不摆那个按钮。
+   */
+  readonly onPickFolder?: (() => Promise<string | undefined>) | undefined;
   readonly onOpenSession?: ((sessionId: string) => void) | undefined;
   readonly onWorkspace: (id: string) => void;
   readonly onCompose: (text: string) => void;

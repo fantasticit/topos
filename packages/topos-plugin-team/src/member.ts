@@ -40,6 +40,7 @@ import {
 } from '@topos/core';
 import { lastAssistantText } from '@topos/core/extension';
 import {
+  memberProgressEvent,
   memberReportEvent,
   memberStartedEvent,
   memberStatusEvent,
@@ -237,12 +238,84 @@ export interface MemberDelegateInput {
   readonly signal: AbortSignal;
   readonly member: TeamMember;
   readonly workItemId: string;
+  /**
+   * 外部 Agent **还在跑的时候**报一句它此刻在做什么。
+   *
+   * 可选是有意的：一个不认识自家进度形状的宿主（或一个只回一句话的远程服务）不给即可，
+   * 行为一字不变——回到"只有一条运行光带"的旧形态。
+   *
+   * 这一口**不与「中间过程一条都不上线」冲突**：那条裁决禁的是把成员的
+   * `message.delta` / 工具帧搬上父运行的通道（并发成员会当场破掉"至多一个未结束文本段"），
+   * 而这里过去的是一句自成一体的短句，且它不进团长的上下文、不进黑板。
+   */
+  readonly onProgress?: ((note: string) => void) | undefined;
 }
 
 export interface MemberDelegate {
   (input: MemberDelegateInput): Promise<string>;
   /** 与这一个可调用执行体绑定，避免“记录的是甲、实际调用的是乙”。 */
   readonly execution?: MemberExecutionRuntime;
+}
+
+/**
+ * 交给外部进程去跑的成员，**它在 Topos 这一侧的"专家"是什么**。
+ *
+ * 答案是"几乎什么都不是"：工具面为空、描述从成员条目上取。这不是降级，是如实——
+ * 外部 Agent 的能力边界由它自己的进程决定，Topos 这一侧写下来的任何一份工具表都是
+ * 虚构的。留一份空表比留一份假表好：假表**唯一**的真实后果就是让分发起不来。
+ *
+ * `mode` 仍按成员的 `writable` 给。它在这条路上也不决定沙箱——外部进程不跑在这次
+ * 装配的沙箱里——但让它与 `memberAgentConfig` 算出来的 `deploymentMode` 保持一致，
+ * 好过在两处各写一个值。真正把写权限传出去的是 `MemberDelegateInput.member.writable`
+ * （`agent-delegate.ts` 据它选 `--permission-mode` / `-s`）。
+ */
+function externalExpertOf(member: TeamMember): ResolvedExpert {
+  return Object.freeze({
+    name: member.expert,
+    description: member.name,
+    toolNames: [] as readonly string[],
+    tier: 'balanced' as const,
+    mode: member.writable === true ? ('workspace-write' as const) : ('read-only' as const),
+  });
+}
+
+/**
+ * 起跑前要先备齐的那两样：**外部执行入口**，以及**这次运行按哪份专家配置装**。
+ *
+ * ## 顺序是要害
+ *
+ * 先问有没有外部入口，**再**决定要不要解析专家。反过来的后果实测过：一位跑本机
+ * `claude -p` 的成员，它的专家资产上那份工具表对它**一个字都不起作用**（外部进程带的
+ * 是它自己的工具面），可那份表里随便一个本次装配没注册的名字，都会让 `resolveExpert`
+ * 当场抛出——两条成员工作项建出来即 `failed`，团长只看到一句"失败"，用户屏幕上连一张
+ * 卡都没有。**一份虚构的清单不该是一道真的门禁。**
+ *
+ * 反过来那一半原样保留：**没有外部入口时这道门禁必须还在**。那时工具表是真的，拼错
+ * 一个名字的后果是一位成员端着被悄悄砍掉一半的能力开跑，而配置看起来完好无损。
+ *
+ * ## 为什么专家在这里解析，不在 `memberAgentConfig` 里
+ *
+ * 那是一个纯函数（"只读成员在可写的团长运行里仍然只读"这条性质要能被真的断言到），
+ * 而解析要读盘。解析失败一路抛出去，由执行体那一侧翻成一次 `start-failed`——一条从来
+ * 没跑起来的项不该停在进行中。
+ */
+async function entryOf(
+  base: AgentConfig,
+  member: TeamMember,
+  options: MemberStarterOptions,
+): Promise<{ delegate: MemberDelegate | undefined; expert: ResolvedExpert }> {
+  const delegate = await options.delegate?.(member);
+  if (delegate !== undefined) {
+    return { delegate, expert: externalExpertOf(member) };
+  }
+  const expert = await resolveExpert({
+    name: member.expert,
+    // **叠好的那一份**，由装配点交下来（见 `MemberStarterOptions.experts`）：
+    // 工作区那一层不含插件与专家包贡献的成员，而团队的成员表正是从那里来的。
+    source: options.experts,
+    knownToolNames: (options.inheritedTools ?? base.tools ?? []).map((tool) => tool.name),
+  });
+  return { delegate: undefined, expert };
 }
 
 async function executionFor(
@@ -490,6 +563,22 @@ function abortReasonOf(signal: AbortSignal): string | undefined {
   return signal.aborted && typeof reason === 'string' && reason.trim() !== '' ? reason : undefined;
 }
 
+/** 外部执行入口抛错时，先按中止信号裁决终态，再决定是否暴露异常。 */
+function caughtOutcomeOf(
+  error: unknown,
+  signal: AbortSignal,
+): { readonly status: MemberTerminalStatus; readonly reason: string } {
+  if (signal.aborted) {
+    return { status: 'interrupted', reason: abortReasonOf(signal) ?? '成员已被中断' };
+  }
+  return {
+    status: 'failed',
+    reason:
+      `成员执行时出错：${error instanceof Error ? error.message : String(error)}。` +
+      '这一条工作项没有产出，可重新指派给该成员，或改交给另一位。',
+  };
+}
+
 /**
  * 造一个「起一个成员」的启动函数。
  *
@@ -507,19 +596,7 @@ export function createMemberStarter(
     // 先起后败会在界面上闪出一个根本不存在的成员（子代理那边同一条裁决）。
     const member = memberOf(base, name);
     assertActive(parent, `为成员 ${name} 起子会话`);
-    /*
-     * **专家在这里解析，不在 `memberAgentConfig` 里**：那是一个纯函数（"只读成员
-     * 在可写的团长运行里仍然只读"这条性质要能被真的断言到），而解析要读盘。
-     * 解析失败一路抛出去，由执行体那一侧翻成一次 `start-failed`——一条从来没跑起来
-     * 的项不该停在进行中。
-     */
-    const expert = await resolveExpert({
-      name: member.expert,
-      // **叠好的那一份**，由装配点交下来（见 `MemberStarterOptions.experts`）：
-      // 工作区那一层不含插件与专家包贡献的成员，而团队的成员表正是从那里来的。
-      source: starterOptions.experts,
-      knownToolNames: (starterOptions.inheritedTools ?? base.tools ?? []).map((tool) => tool.name),
-    });
+    const { delegate, expert } = await entryOf(base, member, starterOptions);
 
     const sessionId = memberSessionIdOf(parent.session.sessionId, name, item.id);
     const session = openSessionContext(parent.session.workspace, { sessionId });
@@ -548,10 +625,15 @@ export function createMemberStarter(
       extraWritableRoots: starterOptions.extraWritableRoots,
     });
     const agent = createAgent(run, config);
-    const delegate = await starterOptions.delegate?.(member);
     const execution = await executionFor(delegate, member, starterOptions.execution);
     const instructions = await starterOptions.instructions?.(member);
-    const task = startTextOf(item);
+    /*
+     * **外部成员与内部成员收到的东西不一样**，理由不是偏好，是它们手上有什么：
+     * 内部成员端着黑板两件套，按需去拉是既有裁决（黑板是纯拉取的）；
+     * 外部进程手上**一件本仓的工具都没有**。
+     */
+    const task =
+      delegate === undefined ? startTextOf(item) : await externalTextOf(parent, base, item);
     const memberInput = instructions === undefined ? task : `${instructions}\n\n${task}`;
 
     options.emit(
@@ -592,6 +674,14 @@ export function createMemberStarter(
             signal: ticket.signal,
             member,
             workItemId: item.id,
+            /*
+             * **进度只发给界面**：它不进黑板、不进团长的上下文，也不参与调度。
+             * 与那三帧走同一个 `emit` 出口是对的——它们说的是同一位成员的同一件事，
+             * 分两个出口只会让界面去关心"这两条流谁先到"。
+             */
+            onProgress: (note) => {
+              options.emit(memberProgressEvent({ member: name, workItemId: item.id, note }));
+            },
           });
           status = statusOf(true, ticket.signal.aborted);
           if (status !== 'completed') {
@@ -605,9 +695,7 @@ export function createMemberStarter(
          * 原文照留，但后面补一句下一步——这句话现在同时进模型的上下文与团队看板
          * （`TeamBoard.tsx`），而一条只说"异常"的消息在屏幕上等于没说。
          */
-        reason =
-          `成员执行时出错：${error instanceof Error ? error.message : String(error)}。` +
-          '这一条工作项没有产出，可重新指派给该成员，或改交给另一位。';
+        ({ status, reason } = caughtOutcomeOf(error, ticket.signal));
       } finally {
         /*
          * **上黑板之前先问一次「这一项现在还归我吗」**（见 `stillOwnedBy`）。
@@ -701,6 +789,67 @@ function startTextOf(item: WorkItem): string {
   const briefing = dependencyBriefing(item.dependsOn ?? []);
   return briefing === undefined ? taskOf(item) : `${taskOf(item)}\n\n${briefing}`;
 }
+
+/**
+ * **交给外部命令行成员的那段话。**
+ *
+ * ## 它与内部成员那一份差在哪儿
+ *
+ * 差的不是措辞，是**对方手上有什么**。内部成员端着黑板两件套，因此给它一句"去哪个主题
+ * 取前置结论"就够了（`dependencyBriefing`，黑板是纯拉取的）。外部进程手上一件本仓的
+ * 工具都没有——那句话对它是一条**执行不了的指令**，而前置结论一个字都到不了它手上。
+ *
+ * 实测的现象：一位跑本机 CLI 的成员在结论里写「当前会话没有黑板写入工具，因此未能写入
+ * topic=…」。它说得对，而它花在找那个工具上的时间是白花的。
+ *
+ * ## 因此这一份做两件事
+ *
+ *  1. **前置结论直接内联**。多付一次读的代价是真的，但对面没有第二条路取它。
+ *  2. **明说"最终回复就是结论"**。它交回来的那段文本会由 `postToBoard` 以它的名字
+ *     记上黑板——对面不需要、也没法自己动手。不说这一句，它会去找一个不存在的东西。
+ *
+ * 读黑板失败一律咽掉：拿不到前置结论时它仍然可以按任务正文开工，而把一次读盘抖动
+ * 变成"这一项起不来"是更坏的收场。
+ */
+async function externalTextOf(
+  parent: RunContext,
+  base: AgentConfig,
+  item: WorkItem,
+): Promise<string> {
+  const deps = item.dependsOn ?? [];
+  const team = teamConfigOf(base);
+  const posts =
+    deps.length === 0 || team === undefined
+      ? []
+      : await Promise.all(
+          deps.map(async (topic) =>
+            blackboardFor(parent, team)
+              .read({ topic })
+              .catch(() => []),
+          ),
+        ).then((groups) => groups.flat());
+  const prior =
+    posts.length === 0
+      ? []
+      : [
+          '## 前置结论',
+          ...posts.map((post) => `### ${post.by}（${post.topic}）\n\n${post.content}`),
+        ];
+  return [taskOf(item), ...prior, '## 怎么把结论交回来', EXTERNAL_HANDBACK_NOTE].join('\n\n');
+}
+
+/**
+ * 交给外部成员的那句「怎么交回结论」。
+ *
+ * **导出是给用例用的**：断言这段话在不在只能拿这个常量比，抄一句字面量进 `toContain`
+ * 会在措辞改一个字之后变成一片红，更糟的是——它抄的那半句可能在别处也出现，
+ * 于是这条断言在这段话整个消失时照样绿（实测的变异检验正是这么漏掉一次的）。
+ * 与 {@link SUPERSEDED_NOTE} 同一条理由。
+ */
+export const EXTERNAL_HANDBACK_NOTE =
+  '**你的最终回复就是交给团队的结论**，它会以你的名字记录下来。' +
+  '这次运行里没有本项目的任何协作工具（黑板、工作项、团队指令都不在你手上），不必去找。' +
+  '份量大的产出写成文件，回复里说清它落在哪个路径。';
 
 /**
  * 收尾这一刻，**这一项还归不归这位成员**。

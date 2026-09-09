@@ -145,6 +145,12 @@ export function createNodeProcessRunner(): ProcessRunner {
         const child = spawn(command, args, {
           cwd: request.cwd,
           env: { ...request.env },
+          /*
+           * 这条端口没有 stdin 字段，因此 fd 0 从起跑起就是 EOF。保留默认的 pipe
+           * 却不写也不关，会让 Claude Code 一类命令先等三秒再报警，甚至让只等输入的
+           * 程序一直挂到超时；那不是调用方的输入慢，而是端口虚构了一条输入通道。
+           */
+          stdio: ['ignore', 'pipe', 'pipe'],
           // Windows 上这一条是**整棵进程树**的窗口开关：子进程拿到一个无窗口的控制台，
           // 它再起的孙进程原样继承。抽掉这个控制台的只有 `detached`，见 `detachedFor`。
           windowsHide: true,

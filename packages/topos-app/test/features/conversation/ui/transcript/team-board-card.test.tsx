@@ -249,6 +249,35 @@ describe('留言按主题归组，摆的是这一组人的账', () => {
     expect(entry?.textContent?.includes(expertIdentityOf('reviewer').label)).toBe(false);
   });
 
+  it('本机成员的黑板留言复用同一个产品图标', () => {
+    const roster = feed({
+      type: 'member.started',
+      member: 'Claude Code',
+      workItemId: LAN_WORK,
+      expert: 'local-claude-code',
+      task: '说明自己的身份',
+      execution: { kind: 'local-cli', provider: 'claude-code' },
+    });
+    render(
+      <TranscriptPane
+        transcript={roster}
+        session={IDLE}
+        board={boardOf([
+          { seq: 1, by: 'Claude Code', topic: LAN_WORK, content: '我是 Claude Code', at: 7 },
+        ])}
+      />,
+    );
+
+    expect(
+      document.querySelector('[data-member-roster] [data-agent-product-icon="claude-code"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector(
+        '[data-entry-by="Claude Code"] [data-agent-product-icon="claude-code"]',
+      ),
+    ).not.toBeNull();
+  });
+
   /**
    * **未读会回落**——这是这一格存在的全部理由（`topos-team-orchestration` D3）。
    *

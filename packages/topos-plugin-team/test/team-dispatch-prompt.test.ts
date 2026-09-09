@@ -262,3 +262,44 @@ describe('团队节里的派活规程', () => {
     expect(tokens.filter((token) => !allowed.has(token))).toEqual([]);
   });
 });
+
+describe('成员名单要说清"这位是谁在跑"', () => {
+  /*
+   * **实测事故**：团长面对一支含本机 Claude Code 与 Codex 的小队，名单上每行只有
+   * 「名字 —— 稳定标识」外加一个「（可写）」。它无从判断这两位能不能联网、能不能跑命令，
+   * 于是花了三十轮自己去抓网页，一条活都没派出去（会话 d6e54274 的原话是
+   * 「专家里没有带联网检索的通用研究员……所以这次我自己主导检索与分析」）。
+   *
+   * 往提示词里再加一句祈使句解决不了这个：团长缺的是**事实**，不是更多命令。
+   */
+  it('给了运行环境时，它出现在成员那一行上', () => {
+    const team: TeamConfig = {
+      name: 'squad',
+      description: '小队',
+      leader: 'planner',
+      charter: '把活干完',
+      members: [
+        { name: 'Claude Code', expert: 'local-claude-code', writable: true },
+        { name: '审阅', expert: 'reviewer' },
+      ],
+    };
+
+    const line = teamPromptVars(team, { 'local-claude-code': '本机 Claude Code' }).teamMembers;
+
+    expect(line).toContain('本机 Claude Code');
+    // 没有对应事实的那位不编一个——名单上多一句猜出来的话比少一句更坏。
+    expect(line.split('\n')[1]).not.toContain('本机');
+  });
+
+  it('一份都没给时，名单与从前逐字相同', () => {
+    const team: TeamConfig = {
+      name: 'squad',
+      description: '小队',
+      leader: 'planner',
+      charter: '把活干完',
+      members: [{ name: '审阅', expert: 'reviewer' }],
+    };
+
+    expect(teamPromptVars(team).teamMembers).toBe(teamPromptVars(team, {}).teamMembers);
+  });
+});

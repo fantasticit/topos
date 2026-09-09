@@ -150,6 +150,9 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
       status: base.status ?? 'running',
     };
   }
+  if (event.type === 'member.progress') {
+    return withProgress(base, stringOf(event.note));
+  }
   if (event.type === 'member.status') {
     /*
      * **收场原因只在这一帧上**（报告帧按协议根本没有这个字段），而它是一张写着「失败」
@@ -182,6 +185,27 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
     status: stringOf(event.status) ?? base.status,
     locator: stringOf(event.locator) ?? base.locator,
   };
+}
+
+/**
+ * 一句进度落到行上。**只在还没收场时写，且只写正文。**
+ *
+ * 落在 `preview` 上而不是新开一栏：那一栏的契约本来就是"交给它的任务；收尾之后是它的
+ * 结论摘要"（`TeamMemberRow.task`），而卡片正文早已按 `live={status === 'running'}`
+ * 渲染——那个元素就是为"它正一个字一个字往外吐"造的。任务正文另有一份在 `workTitle`
+ * 上，不会丢。
+ *
+ * **收场之后一个字都不许写**：协议让每一帧都带定位信息，正是因为断线续传时消费者真的
+ * 会乱序收到（同一条注释在 `member.started` 那一支上）。一句迟到的进度盖掉结论，
+ * 那张卡上唯一有信息量的东西就没了，而全链路零报错。
+ *
+ * **也不碰 `status`**：它答的是"此刻在做什么"，不是"收没收场"。顺手写成 `running`
+ * 的话，一条迟到的进度会把一位已经失败的成员打回运行中——而黑板那一侧的触发器
+ * 判的正是终态。
+ */
+function withProgress(base: MemberFields, note: string | undefined): MemberFields {
+  const settled = base.status !== undefined && base.status !== 'running';
+  return settled || note === undefined || note === '' ? base : { ...base, preview: note };
 }
 
 function executionOf(value: unknown): MemberExecutionRuntime | undefined {

@@ -249,6 +249,13 @@ async function authorize(
     ...(target === undefined ? {} : { target }),
     pathTarget: tool.security?.pathTarget,
     searchesDescendants: tool.security?.searchesDescendants,
+    /*
+     * **这次运行的沙箱模式**，只给「本次任务内这个工具不再逐条问」那一档用
+     * （`ApprovalMatcher` 的 `tool`）。它不在任何目标匹配器里：`command` 只带命令哈希，
+     * `exact-call` 只带入参摘要。不交这一份，那一档候选永远生成不出来——
+     * 而它正是 78% 推不出命令模式的调用唯一的出路。
+     */
+    ...(options.context === undefined ? {} : { sandboxMode: options.context.policy.mode }),
     requiresApproval:
       requiresSandboxWriteApproval(target, options.context, tool.security, call.input) ||
       (options.context?.policy.mode === 'read-only' &&
@@ -257,10 +264,27 @@ async function authorize(
   return applyPreapproval(outcome, gate.preapproval);
 }
 
-/** 持久模式描述未来调用的范围；本次执行只注入审批时冻结的精确目标。 */
+/**
+ * **描述未来范围的那几种授权，不能当成本次执行的目标。**
+ *
+ * `command-pattern` 说的是"以后这一类命令都行"，`tool` 说的是"本次任务内这个工具都行"
+ * ——两者都**不描述这一次调用**。把它们交给下面那道"审批后目标有没有变"的复核，
+ * 复核会拿一个宽范围去比一个精确目标，当场判成"目标已变化"，于是**用户明明点了同意，
+ * 工具却没执行**。这一条在加 `tool` 那一档时实测踩到过，是 `pipeline-tool-grant`
+ * 那条用例抓出来的。
+ *
+ * 这一格要的始终是审批那一刻冻结下来的精确目标（`evaluatedTarget`）。
+ */
+const BROAD_GRANT_KINDS: ReadonlySet<ApprovalMatcher['kind']> = new Set([
+  'command-pattern',
+  'tool',
+]);
+
 function executionMatcherOf(approval: ApprovalOutcome | undefined): ApprovalMatcher | undefined {
   const matcher = approval?.grantedMatcher;
-  return matcher?.kind === 'command-pattern' ? approval?.evaluatedTarget : matcher;
+  return matcher !== undefined && BROAD_GRANT_KINDS.has(matcher.kind)
+    ? approval?.evaluatedTarget
+    : matcher;
 }
 
 function approvalTargetChanged(

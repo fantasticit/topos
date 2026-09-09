@@ -18,6 +18,7 @@ const service: CollaborationService = {
       instructions: '完成后报告验证结果。',
       expert: 'developer',
       tools: ['Read', 'Glob', 'Grep', 'Bash'],
+      writable: true,
       runtime: {
         kind: 'local-cli',
         provider: 'claude-code',
@@ -27,9 +28,34 @@ const service: CollaborationService = {
     },
   ],
   saveAgent: async () => undefined,
-  discoverLocal: async () => [],
+  removeAgent: async () => undefined,
+  // 本机扫描的桩：**要有内容**，否则运行时那张表在预览里永远只有内置一条，
+  // 而「按运行时创建 Agent」这件事恰恰要看那张表长什么样。
+  discoverLocal: async () => [
+    {
+      provider: 'claude-code' as const,
+      command: '/opt/homebrew/bin/claude',
+      displayName: 'Claude Code',
+      version: '2.1.266',
+    },
+    {
+      provider: 'codex' as const,
+      command: '/opt/homebrew/bin/codex',
+      displayName: 'Codex',
+      version: '0.5.3',
+    },
+  ],
   probeRemote: async () => ({ name: 'Remote', endpoint: 'https://127.0.0.1/a2a' }),
   saveTeam: async () => undefined,
+  readTeam: async (_, name) => ({
+    name,
+    displayName: name,
+    description: '协作目标',
+    charter: '协作目标',
+    leader: 'topos-coordinator',
+    members: [],
+  }),
+  removeTeam: async () => undefined,
 };
 
 const root = document.getElementById('root');

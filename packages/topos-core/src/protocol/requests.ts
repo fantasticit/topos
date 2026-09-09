@@ -186,7 +186,37 @@ export type ApprovalMatcher =
     }
   | { readonly kind: 'bulk-delete'; readonly root: string; readonly maxCount: number }
   | { readonly kind: 'quota'; readonly resource: QuotaResource; readonly max: number }
-  | { readonly kind: 'exact-call'; readonly toolId: string; readonly inputHash: string };
+  | { readonly kind: 'exact-call'; readonly toolId: string; readonly inputHash: string }
+  /**
+   * **这个工具在这个沙箱模式下，本次会话内不再逐条询问。**
+   *
+   * ## 为什么需要一档这么宽的
+   *
+   * 另外两档按"这一次调用"认身份：`command` 是整条命令的 SHA-256，`exact-call` 是整份
+   * 入参的摘要。它们**下一次调用必然不匹配**——换一个字节就是另一条规则。实测 995 条
+   * 真实 `Bash` 调用里只有 17.5% 推得出可复用的 `command-pattern`（其余是带 heredoc、
+   * `$(...)`、内嵌脚本的复合命令，**本来就推不出安全的模式**：把解析器放宽到把 `$`、
+   * 反斜杠与重定向统统放行，覆盖率也只到 22.4%）。于是那 78% 的调用，用户唯一的持久
+   * 选项等于没有——一次会话点 81 次审批就是这么来的。
+   *
+   * ## 它宽在哪儿、不宽在哪儿
+   *
+   *  - **只对 `command` 与 `exact-call` 这两类目标生效**（`approval-policy.ts` 的
+   *    `toolGrantApplies`）。它答的是"这个工具为它自己的日常动作问得太频"，
+   *    **不是**"让这个工具越过某条边界"——路径越界、网络出网、批量删除、配额那几类
+   *    各自绑着一个具体资源，一条按工具给的规则不该盖过它们。
+   *  - **绑沙箱模式**。会话中途从只读换到完全访问是一次扩大，先前那次放行不跟着走。
+   *  - **会话级随任务消失；长期的（工作区级）要先开高风险长期授权**
+   *    （`assertPersistableApprovalRule` 那道闸）。一条"这个工具永远别问"的规则活得比
+   *    任何人的记忆都长，因此它不能是点一下就有的：换来的是绑沙箱模式、显式开启那个
+   *    开关、进「授权规则」列表可停用可撤销。完全访问下不论作用域都要过这道闸。
+   *  - **压不过强制拦截**：内核事实上拦下的越界照旧不看规则。
+   */
+  | {
+      readonly kind: 'tool';
+      readonly toolId: string;
+      readonly sandboxMode: 'read-only' | 'workspace-write' | 'danger-full-access';
+    };
 
 export interface ApprovalCandidate {
   /** 不透明编号；应答端只能回传这一格，不能自造更宽的匹配器。 */

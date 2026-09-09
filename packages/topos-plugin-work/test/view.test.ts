@@ -293,6 +293,45 @@ describe('work/view 焦点解析', () => {
     expect(view.focusId).toBe('a1');
   });
 
+  /*
+   * **自动回退的焦点不许跨作用域。**
+   *
+   * 实测事故：一个刚开的会话里，半个月前卡在等用户应答的 `#ledger-system`（工作区级、
+   * 受阻）成了「当前焦点」，而用户刚发的是一件毫不相干的新任务。这条项随后靠"焦点与
+   * 祖先链豁免作用域过滤"进了视图——于是模型看到的第一段上下文，是另一件事。
+   *
+   * 显式给的焦点不受这条限制：那是调用方的决定（用户回答完那次追问、要接着做它）。
+   */
+  it('自动回退不把工作区级的项选成焦点', () => {
+    const items = [
+      item('ws-blocked', {
+        scope: 'workspace',
+        status: 'blocked',
+        blockReason: { kind: 'awaiting-user', requestId: 'r-1' },
+      }),
+    ];
+    const view = buildWorkView(items);
+
+    expect(view.focusId).toBeUndefined();
+    expect(view.text).toBe('');
+  });
+
+  it('显式指定时工作区级的项照样当得成焦点', () => {
+    const items = [item('ws-blocked', { scope: 'workspace', status: 'blocked' })];
+
+    expect(buildWorkView(items, { focusId: 'ws-blocked' }).focusId).toBe('ws-blocked');
+  });
+
+  it('自动回退在会话级的项里照旧按进行中 → 待办 → 受阻取', () => {
+    const items = [
+      item('ws', { scope: 'workspace', status: 'in_progress' }),
+      item('s-blocked', { status: 'blocked' }),
+      item('s-pending', { status: 'pending' }),
+    ];
+
+    expect(buildWorkView(items).focusId).toBe('s-pending');
+  });
+
   it('全部项都已终结时没有焦点，视图为空', () => {
     const items = [item('x', { status: 'done' }), item('y', { status: 'cancelled' })];
     const view = buildWorkView(items);
@@ -300,6 +339,53 @@ describe('work/view 焦点解析', () => {
     expect(view.focusId).toBeUndefined();
     expect(view.items).toEqual([]);
     expect(view.text).toBe('');
+  });
+});
+
+describe('work/view 终态原因', () => {
+  /*
+   * **失败原因必须进注入文本。**
+   *
+   * 实测事故：两条成员工作项建出来即失败，成因写在 `terminalReason` 上（"专家声明了
+   * 未注册的工具：apply_patch"），而注入给团长的只有一句 `[失败]`。团长因此**猜**了一句
+   * "团队执行通道此刻没有真正承接任务"，然后改成自己干——一次配置错误被读成了能力不足。
+   *
+   * 这一段此前是只写字段（`display.ts` 写着"写进去了，没有任何人读得到"）。
+   */
+  it('失败与取消的项把收场原因带进文本', () => {
+    const items = [
+      item('root'),
+      item('kid', { parentId: 'root', status: 'failed', terminalReason: '专家配置有误' }),
+    ];
+
+    const view = buildWorkView(items, { focusId: 'root' });
+
+    expect(view.text).toContain('专家配置有误');
+  });
+
+  it('已完成的项不摆收场原因——那不是一件要处理的事', () => {
+    const items = [
+      item('root'),
+      item('kid', { parentId: 'root', status: 'done', terminalReason: '顺利收尾' }),
+    ];
+
+    expect(buildWorkView(items, { focusId: 'root' }).text).not.toContain('顺利收尾');
+  });
+
+  /*
+   * 那句话可以非常长（实测那一条把本次装配可用的**全部** 130 个工具名列了一遍，
+   * 四千多字）。整段塞进每一步的注入里，是拿上下文预算换一件已经说清楚的事。
+   */
+  it('过长的收场原因按上限截断', () => {
+    const items = [
+      item('root'),
+      item('kid', { parentId: 'root', status: 'failed', terminalReason: 'x'.repeat(1000) }),
+    ];
+
+    const view = buildWorkView(items, { focusId: 'root' });
+
+    expect(view.text).toContain('…');
+    expect(view.text.length).toBeLessThan(600);
   });
 });
 

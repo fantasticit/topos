@@ -498,6 +498,31 @@
   color: hsl(var(--foreground) / 0.48);
   font-size: var(--fs-xs);
 }
+.stateSwitch {
+  display: inline-flex;
+  min-width: 112px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  white-space: nowrap;
+}
+.stateSwitch > span {
+  min-width: 42px;
+  color: hsl(var(--foreground) / 0.62);
+  font-weight: 650;
+}
+.stateSwitch[data-state='on'] > span {
+  color: hsl(var(--tone-green));
+}
+.stateSwitchControl[data-state='on'],
+.stateSwitchControl[data-state='on']:hover {
+  background: hsl(var(--tone-green)) !important;
+}
+.stateSwitch :global(.ant-switch-inner-checked),
+.stateSwitch :global(.ant-switch-inner-unchecked) {
+  display: inline-flex;
+  align-items: center;
+}
 .permissionPanel > label {
   margin-top: 22px;
 }
@@ -508,11 +533,10 @@
 .teamRow {
   display: grid;
   min-height: 78px;
-  grid-template-columns: 40px minmax(0, 1fr) 100px auto;
+  grid-template-columns: minmax(0, 1fr) 36px;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 0;
+  gap: 4px;
+  padding: 0 8px 0 0;
   border-bottom: 1px solid hsl(var(--border));
   background: transparent;
   color: inherit;
@@ -522,24 +546,77 @@
 .teamRow:hover {
   background: var(--hover-bg);
 }
-.teamRow > div:nth-child(2) {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.teamOpen {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  min-height: 77px;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
-.teamRow > div span,
-.teamRow > span {
+.teamSummary {
+  min-width: 0;
+}
+.teamHeading {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 100px 146px;
+  align-items: center;
+  gap: 12px;
+}
+.teamHeading strong,
+.teamHeading > span,
+.teamDescription {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.teamHeading > span,
+.teamDescription {
   color: hsl(var(--foreground) / 0.52);
   font-size: var(--fs-xs);
+}
+.teamDescription {
+  display: block;
+  margin-top: 4px;
 }
 .teamAvatars {
   display: flex !important;
   flex-direction: row !important;
+  align-self: center;
   gap: 0 !important;
+  justify-content: flex-start;
 }
 .teamAvatars .agentBadge {
-  margin-left: -6px;
   border: 2px solid hsl(var(--card));
+}
+.teamAvatarItem,
+.teamAvatarOverflow {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-left: -6px;
+}
+.teamAvatarItem:first-child {
+  margin-left: 0;
+}
+.teamAvatarOverflow {
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid hsl(var(--card));
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone-slate) / 0.24);
+  color: hsl(var(--foreground) / 0.72) !important;
+  font-size: 10px !important;
+  font-weight: 750;
 }
 
 .teamBuilderGrid {
@@ -1346,4 +1423,30 @@
   .memberRow > :nth-child(4) {
     display: none;
   }
+}
+
+/* 模型与思考等级并排：它们是同一件事（覆盖运行时默认值）的两半，拆成上下两行会让
+   「跟着上面那个运行时走」这层从属关系在视觉上断掉。窄窗口下改为纵向。 */
+.overrideRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 960px) {
+  .overrideRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 目录选择按钮住在输入框的 addon 里：它是这一格的附属动作，不是一个独立按钮。
+   尺寸跟着行高走，不额外撑高那一行。 */
+.pickDirButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }

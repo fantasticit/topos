@@ -5,6 +5,8 @@ import type { MemberExecutionRuntime } from '@topos/core/protocol';
 import type { AgentProfile, MemberDelegate } from '@topos/plugin-team';
 import { probeA2aAgent, type A2aFetcher } from '@topos/plugin-team/node';
 
+import { claudeStreamReader, codexStreamReader, localFailureMessage } from './local-agent-run.js';
+
 export interface MemberDelegateOptions {
   readonly profile: AgentProfile;
   readonly runner: ProcessRunner;
@@ -24,44 +26,11 @@ export function definedEnvironment(
   );
 }
 
-function processFailure(
-  provider: string,
-  result: Awaited<ReturnType<ProcessRunner['run']>>,
-): Error {
-  const detail = (result.spawnError ?? result.stderr.trim()) || `退出码 ${String(result.exitCode)}`;
-  return new Error(`${provider} 未能完成任务：${detail}`);
-}
-
-function codexText(stdout: string): string {
-  let last = '';
-  for (const line of stdout.split(/\r?\n/)) {
-    try {
-      const event = JSON.parse(line) as Record<string, unknown>;
-      const item = event.item as Record<string, unknown> | undefined;
-      if (event.type === 'item.completed' && item?.type === 'agent_message') {
-        last = typeof item.text === 'string' ? item.text : last;
-      }
-    } catch {
-      // `codex --json` 应为 JSONL；无法识别的一行留给后续有效事件兜底。
-    }
-  }
-  if (last === '') {
-    throw new Error('Codex 已退出，但没有返回最终回复');
-  }
-  return last;
-}
-
-function claudeText(stdout: string): string {
-  try {
-    const value = JSON.parse(stdout) as Record<string, unknown>;
-    if (typeof value.result === 'string' && value.result.trim() !== '') {
-      return value.result;
-    }
-  } catch {
-    // 统一走下面那条明确错误。
-  }
-  throw new Error('Claude Code 已退出，但没有返回最终回复');
-}
+/** 本机 Agent 的两家，各自的**显示名**与流式读者。 */
+const LOCAL_PROVIDERS = {
+  'claude-code': { label: 'Claude Code', reader: claudeStreamReader },
+  codex: { label: 'Codex', reader: codexStreamReader },
+} as const;
 
 /**
  * Agent 配置 → 可以写进会话事件的最小运行身份。
@@ -77,12 +46,124 @@ export function memberExecutionOf(profile: AgentProfile): MemberExecutionRuntime
   return { kind: 'a2a' };
 }
 
+/**
+ * 一位成员在名单上那句「谁在跑它」。
+ *
+ * **`topos` 那一档不写**：内置是缺省形态，每行都挂一个「内置」只会把真正的例外
+ * （本机命令行、远程服务）淹掉——与 `memberLine` 里「只读的不标」同一条理由。
+ *
+ * 它进的是团长的系统提示词（`plugin-team` 的 `MemberRuntimeLabels`）。**只到运行方式
+ * 为止，不含命令路径与地址**：那两样是敏感部署细节，与 `memberExecutionOf` 同一条界线。
+ */
+export function memberRuntimeLabelOf(profile: AgentProfile): string | undefined {
+  if (profile.runtime.kind === 'a2a') {
+    return '远程 Agent 服务';
+  }
+  if (profile.runtime.kind !== 'local-cli') {
+    return undefined;
+  }
+  const product = profile.runtime.provider === 'codex' ? '本机 Codex' : '本机 Claude Code';
+  /*
+   * **工作目录也要说出来。** 团长写工作项细节时要给出必读文件的路径，而那些路径的基准
+   * 是成员那一侧的起点，不是工作区根。不告诉它这一条，它写出来的清单成员一个都打不开
+   * ——实测那次事故的另一半正是这个（团长按工作区根写路径，成员在别处）。
+   *
+   * 命令路径仍然不出现：那是敏感部署细节，与 `memberExecutionOf` 同一条界线。
+   * 工作目录不同——它是用户自己填的、且团长非知道不可。
+   */
+  return profile.workdir === undefined ? product : `${product} · ${profile.workdir}`;
+}
+
 function localDelegate(options: MemberDelegateOptions): MemberDelegate {
   const runtime = options.profile.runtime;
   if (runtime.kind !== 'local-cli') {
     throw new Error('Agent 不是本机运行方式');
   }
-  const delegate: MemberDelegate = async ({ task, signal, member }) => {
+  const { label, reader: readerOf } = LOCAL_PROVIDERS[runtime.provider];
+  /*
+   * **这一位在哪个目录里干活。**
+   *
+   * 本机命令行**不跑在 Topos 沙箱里**（这条路把原样 argv 交给端口，中间没有 `confine`），
+   * 于是交给它的 `cwd` 就是它的全部边界——实测被拒的那两次，是命令行自己的权限模型在拦
+   * "cwd 之外"，而那台机器上没有可用的审批入口，重试同样会被拒。
+   *
+   * 因此这一格是启动参数不是弹窗：边界在 argv 里定死，无人值守也照样生效。
+   */
+  const workdir = options.profile.workdir ?? options.cwd;
+  /*
+   * **这一位够得着哪些目录。**
+   *
+   * 两条来源合成一份：换了工作目录时**工作区根要单独加回去**（素材、上传件与交付落点
+   * 都在那儿，而它此刻已不在 cwd 之下），加上档案上显式列的那几个。
+   *
+   * 一份清单而不是一个目录，是实测逼出来的：一次任务同时要读一个代码仓与一份放在别处的
+   * 输入文件，成员两个都够不着，四个工作项全部卡在第 1 步。**两家都支持 `--add-dir`
+   * 且都可重复**：Claude Code 那半在本机 `claude --help` 上逐字核对过；Codex 那半
+   * 本机没装，核对的是官方文档与 `openai/codex` 的问题单——**这一半是二手证据**，
+   * 装上之后应当再核一次。
+   *
+   * Codex 那份文档还写着一条**要挡掉的行为**：`--add-dir` 收到一个不存在的路径会
+   * **静默忽略**——成员够不着文件，而屏幕上没有一处说得出为什么，正是这次要消灭的那一幕。
+   * 挡它的闸在保存那一步（`agent-rpc.ts` 的 `assertWorkdir`：存不进一个不存在的目录）。
+   * **剩下的口子如实记着**：档案存下之后那个目录才被删掉的话，这里仍然照传不误。
+   *
+   * 去重并保持顺序：重复交同一个目录不报错，但会让 argv 变长且难读。
+   */
+  const reachable = [
+    ...new Set([
+      ...(workdir === options.cwd ? [] : [options.cwd]),
+      ...(options.profile.extraDirs ?? []),
+    ]),
+  ].flatMap((dir) => ['--add-dir', dir]);
+  /*
+   * **档案上的覆盖项 → 这一家命令行的参数**。
+   *
+   * 两家的写法不同（Claude Code 是两个具名开关，Codex 的思考等级走通用配置覆盖），
+   * 而"哪一档存在"由 `effortsFor` 那一份表说了算——界面按它裁下拉、落盘按它拒收，
+   * 到这里已经不可能出现一个这家不认识的值。
+   *
+   * **没写就一个参数都不加**：传一个空值等于替用户做主，而命令行自己那份配置
+   * 才是他此前设好的东西。
+   */
+  const overrides = (): readonly string[] => {
+    const model = options.profile.model;
+    const effort = options.profile.effort;
+    if (runtime.provider === 'codex') {
+      return [
+        ...(model === undefined ? [] : ['-m', model]),
+        ...(effort === undefined ? [] : ['-c', `model_reasoning_effort=${effort}`]),
+      ];
+    }
+    return [
+      ...(model === undefined ? [] : ['--model', model]),
+      ...(effort === undefined ? [] : ['--effort', effort]),
+    ];
+  };
+  /*
+   * **这一位在本机能做到什么份上。**
+   *
+   * 前面几格解决的是文件够不够得着（工作目录、额外可访问目录）。命令类调用是另一件事：
+   * 命令行自己的权限模型会拦下它们，而我们传的是"不弹窗"——**一次拦下就是一次拒绝**。
+   * 实测的形态是成员起不了容器、跑不了包管理器、开不了端口。
+   *
+   * `unrestricted` 那一档把这位成员在本机的边界整个交出去：它跑在用户自己的账号下。
+   * 因此它**只由用户在 Agent 配置里显式选**（`AgentProfile.access`），缺省一格不动——
+   * 下面两支的缺省分支与从前逐字相同。
+   */
+  const unrestricted = options.profile.access === 'unrestricted';
+  const codexSandbox = (writable: boolean): string => {
+    if (unrestricted) {
+      return 'danger-full-access';
+    }
+    return writable ? 'workspace-write' : 'read-only';
+  };
+  const claudePermission = (writable: boolean): string => {
+    if (unrestricted) {
+      return 'bypassPermissions';
+    }
+    return writable ? 'acceptEdits' : 'dontAsk';
+  };
+  const delegate: MemberDelegate = async ({ task, signal, member, onProgress }) => {
     const writable = member.writable === true;
     const argv =
       runtime.provider === 'codex'
@@ -91,37 +172,75 @@ function localDelegate(options: MemberDelegateOptions): MemberDelegate {
             'exec',
             '--ephemeral',
             '--json',
+            /*
+             * 实测报错：`Not inside a trusted directory and --skip-git-repo-check was not
+             * specified`。派活的目录不一定是 Git 仓库（资料目录、素材目录都不是），
+             * 而"这个目录是不是仓库"与"该不该在这儿干活"无关——那是用户在配置里
+             * 已经答过的问题。
+             */
+            '--skip-git-repo-check',
             '-s',
-            writable ? 'workspace-write' : 'read-only',
+            codexSandbox(writable),
             '-C',
-            options.cwd,
+            workdir,
+            ...reachable,
+            ...overrides(),
             task,
           ]
         : [
             runtime.command,
             '-p',
+            /*
+             * **`stream-json` 而不是 `json`**：后者要等进程整个结束才有一个字，
+             * 而这条路上一次运行可以跑三十分钟。实测那一幕是"用户屏幕上只有一条
+             * 绕着卡片跑的光带"——而"看不见它在干活"与"它没干活"在屏幕上不可分辨。
+             * `--verbose` 是 CLI 对这个格式的硬要求（`claude --help` 写着）。
+             */
             '--output-format',
-            'json',
+            'stream-json',
+            '--verbose',
             '--no-session-persistence',
             '--permission-mode',
-            writable ? 'acceptEdits' : 'dontAsk',
+            claudePermission(writable),
             '--permission-prompts',
             'none',
+            ...reachable,
+            ...overrides(),
             task,
           ];
+    const reader = readerOf();
+    /*
+     * 端口**可以**不实现边跑边回调（`onOutput` 在契约上是可选的，而 `ProcessRunner`
+     * 是一个接缝：装配点换一个实现完全合法）。那时收场之后把累积的全文一次喂进去，
+     * 结论照样取得到——**此时不再报进度**：一次已经结束的运行，进度是噪音不是信息。
+     */
+    let streamed = false;
     const result = await options.runner.run({
       argv,
-      cwd: options.cwd,
+      cwd: workdir,
       env: options.env,
       timeoutMs: 30 * 60_000,
       maxOutputBytes: 8 * 1_024 * 1_024,
       signal,
       detached: true,
+      /*
+       * **边跑边交付**。端口一直有这一口（`ProcessRunRequest.onOutput`），
+       * 这条路此前没用过它。不给 `streamOnly`：跑砸那句话要拿全文的尾巴去解释，
+       * 而那份全文正是端口累积的那一份。
+       */
+      onOutput: (chunk) => {
+        streamed = true;
+        reader.push(chunk, (note) => onProgress?.(note));
+      },
     });
-    if (result.exitCode !== 0 || result.outputTruncated) {
-      throw processFailure(runtime.provider === 'codex' ? 'Codex' : 'Claude Code', result);
+    if (!streamed && result.stdout !== '') {
+      reader.push(result.stdout.endsWith('\n') ? result.stdout : `${result.stdout}\n`, () => {});
     }
-    return runtime.provider === 'codex' ? codexText(result.stdout) : claudeText(result.stdout);
+    const text = reader.result();
+    if (result.exitCode !== 0 || result.outputTruncated || text === undefined) {
+      throw new Error(localFailureMessage(label, result));
+    }
+    return text;
   };
   return Object.assign(delegate, { execution: memberExecutionOf(options.profile) });
 }

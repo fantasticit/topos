@@ -87,6 +87,7 @@ export {
 } from './types.js';
 
 export { assertTeamExpertsExist, assertTeamMembersExist, parseTeamConfig } from './parse.js';
+export type { MemberRuntimeLabels } from './prompt.js';
 export { serializeTeamConfig } from './serialize.js';
 
 /*

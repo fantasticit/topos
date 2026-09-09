@@ -224,6 +224,9 @@ function targetSummaryOf(target: ApprovalMatcher): string {
   if (target.kind === 'quota') {
     return `${target.resource} · 上限 ${target.max}`;
   }
+  if (target.kind === 'tool') {
+    return `${target.toolId} · 沙箱 ${target.sandboxMode}`;
+  }
   return `${target.toolId} · SHA-256 ${target.inputHash}`;
 }
 

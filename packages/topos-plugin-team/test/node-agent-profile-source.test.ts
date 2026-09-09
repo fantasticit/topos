@@ -26,10 +26,31 @@ describe('工作区 Agent 档案来源', () => {
       instructions: '优先报告高风险问题。',
       expert: 'reviewer',
       tools: [],
+      writable: true,
       runtime: { kind: 'local-cli', provider: 'codex', command: '/opt/bin/codex' },
     });
 
     expect(await source.list()).toEqual(['local-codex']);
     expect((await source.load('local-codex'))?.runtime.kind).toBe('local-cli');
+  });
+
+  it('删除档案是幂等操作', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-agent-profiles-'));
+    roots.push(root);
+    const source = createNodeAgentProfileSource({ dir: root });
+    await source.save({
+      id: 'local-codex',
+      displayName: 'Codex',
+      description: '代码评审',
+      instructions: '优先报告高风险问题。',
+      expert: 'reviewer',
+      tools: [],
+      writable: false,
+      runtime: { kind: 'local-cli', provider: 'codex', command: '/opt/bin/codex' },
+    });
+
+    expect(await source.remove('local-codex')).toBe(true);
+    expect(await source.remove('local-codex')).toBe(false);
+    expect(await source.list()).toEqual([]);
   });
 });

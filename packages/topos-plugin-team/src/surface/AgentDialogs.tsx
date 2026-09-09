@@ -1,29 +1,12 @@
-import { Alert, Button, Input, Select, Spin, Switch } from 'antd';
-import { Check, Cloud, RefreshCw, ShieldCheck, Terminal } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Input, Select, Spin } from 'antd';
+import { Check, Cloud, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
-import type { AgentProfile, AgentRuntime, LocalAgentProvider } from '../agent-profile.js';
+import type { AgentProfile, LocalAgentProvider } from '../agent-profile.js';
 import { AgentBadge } from './AgentBadge.js';
+import { DEFAULT_TOOLS, idOf } from './agent-form.js';
 import type { CollaborationService, LocalAgentView } from './model.js';
 import styles from './collaboration-pane.module.css';
-
-const DEFAULT_TOOLS = ['Read', 'Glob', 'Grep', 'Write', 'Edit', 'Bash', 'PowerShell'] as const;
-
-function idOf(name: string): string {
-  const ascii = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  if (ascii !== '') {
-    return ascii;
-  }
-  let hash = 0;
-  for (const char of name) {
-    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) | 0;
-  }
-  return `agent-${Math.abs(hash).toString(36)}`;
-}
 
 function localProfileOf(item: LocalAgentView): AgentProfile {
   return {
@@ -33,6 +16,9 @@ function localProfileOf(item: LocalAgentView): AgentProfile {
     instructions: '严格按工作项要求执行，完成后报告改动、验证结果与剩余风险。',
     expert: `local-${item.provider}`,
     tools: [...DEFAULT_TOOLS],
+    // 本机 Claude Code / Codex 装进来就是为了改工作区里的东西；只读的那一档留给
+    // 用户在编辑里显式关掉，而不是让"派了活、对面报只读"成为缺省形态。
+    writable: true,
     runtime: {
       kind: 'local-cli',
       provider: item.provider as LocalAgentProvider,
@@ -157,16 +143,6 @@ function checkStepDescription(done: boolean, index: number): string {
   return index === 0 ? '等待测试连接' : '等待上一步完成';
 }
 
-function permissionDescription(label: string): string {
-  if (label === '读取工作区文件') {
-    return '查看源代码与项目文档';
-  }
-  if (label === '修改工作区文件') {
-    return '创建、编辑和删除文件';
-  }
-  return '遵循当前沙箱与审批策略';
-}
-
 export function RemoteAgentView(props: {
   readonly workspaceId: string;
   readonly service: CollaborationService;
@@ -215,6 +191,7 @@ export function RemoteAgentView(props: {
         instructions: '严格按工作项要求执行，并返回可核验的结果。',
         expert: idOf(displayName),
         tools: [],
+        writable: true,
         runtime: {
           kind: 'a2a',
           agentCardUrl: url.trim(),
@@ -306,146 +283,6 @@ export function RemoteAgentView(props: {
               </div>
             </div>
           )}
-        </aside>
-      </div>
-    </section>
-  );
-}
-
-export function AgentEditorView(props: {
-  readonly initialProfile?: AgentProfile | undefined;
-  readonly workspaceName: string;
-  readonly profiles: readonly AgentProfile[];
-  readonly workspaceId: string;
-  readonly service: CollaborationService;
-  readonly onSaved: () => void;
-  readonly onDone: () => void;
-}) {
-  const initial = props.initialProfile;
-  const runtimeOptions = useMemo(
-    () => [
-      { label: 'Topos 内置运行环境', value: 'topos' },
-      ...props.profiles.map((profile) => ({
-        label: `${profile.displayName} · ${profile.runtime.kind === 'a2a' ? '远程' : '本机'}`,
-        value: profile.id,
-      })),
-    ],
-    [props.profiles],
-  );
-  const [name, setName] = useState(initial?.displayName ?? '');
-  const [description, setDescription] = useState(initial?.description ?? '');
-  const [instructions, setInstructions] = useState(initial?.instructions ?? '');
-  const [runtimeKey, setRuntimeKey] = useState(initial?.id ?? 'topos');
-  const [read, setRead] = useState(
-    initial === undefined || initial.tools.some((tool) => ['Read', 'Glob', 'Grep'].includes(tool)),
-  );
-  const [write, setWrite] = useState(
-    initial?.tools.some((tool) => ['Write', 'Edit', 'apply_patch'].includes(tool)) ?? false,
-  );
-  const [commands, setCommands] = useState(
-    initial === undefined || initial.tools.some((tool) => ['Bash', 'PowerShell'].includes(tool)),
-  );
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const save = async () => {
-    if ([name, description, instructions].some((value) => value.trim() === '')) {
-      setError('请填写显示名称、主要职责和行为指令。');
-      return;
-    }
-    const runtime: AgentRuntime =
-      runtimeKey === 'topos'
-        ? { kind: 'topos' }
-        : (props.profiles.find((profile) => profile.id === runtimeKey)?.runtime ?? {
-            kind: 'topos',
-          });
-    const tools = [
-      ...(read ? ['Read', 'Glob', 'Grep'] : []),
-      ...(write ? ['Write', 'Edit'] : []),
-      ...(commands ? ['Bash', 'PowerShell'] : []),
-    ];
-    const id = initial?.id ?? idOf(name);
-    setBusy(true);
-    setError('');
-    try {
-      await props.service.saveAgent(props.workspaceId, {
-        id,
-        displayName: name.trim(),
-        description: description.trim(),
-        instructions: instructions.trim(),
-        expert: initial?.expert ?? id,
-        tools,
-        runtime,
-      });
-      props.onSaved();
-      props.onDone();
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <section className={styles.view} data-collaboration-view="custom">
-      <header className={styles.pageHead}>
-        <div>
-          <h2>{initial === undefined ? '自定义 Agent' : '编辑 Agent'}</h2>
-          <p>角色描述决定何时应指派给它，行为指令决定它如何完成工作。</p>
-        </div>
-        <div className={styles.actions}>
-          <Button onClick={props.onDone}>取消</Button>
-          <Button type="primary" loading={busy} onClick={() => void save()}>
-            保存 Agent
-          </Button>
-        </div>
-      </header>
-      {error === '' ? null : <Alert type="error" showIcon message={error} />}
-      <div className={styles.editorGrid}>
-        <div className={styles.formColumn}>
-          <label>
-            显示名称
-            <Input value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label>
-            主要职责
-            <Input value={description} onChange={(event) => setDescription(event.target.value)} />
-          </label>
-          <label>
-            行为指令
-            <Input.TextArea
-              rows={6}
-              value={instructions}
-              onChange={(event) => setInstructions(event.target.value)}
-            />
-          </label>
-          <label>
-            运行环境
-            <Select value={runtimeKey} options={runtimeOptions} onChange={setRuntimeKey} />
-          </label>
-        </div>
-        <aside className={styles.permissionPanel}>
-          <h3>工具与权限</h3>
-          <p>权限按工作区生效；没有获得的能力不会进入该 Agent 的工具列表。</p>
-          {[
-            ['读取工作区文件', read, setRead],
-            ['修改工作区文件', write, setWrite],
-            ['运行本机命令', commands, setCommands],
-          ].map(([label, checked, setter]) => (
-            <div className={styles.switchRow} key={String(label)}>
-              <div>
-                <strong>{String(label)}</strong>
-                <span>{permissionDescription(String(label))}</span>
-              </div>
-              <Switch checked={Boolean(checked)} onChange={setter as (value: boolean) => void} />
-            </div>
-          ))}
-          <label>
-            可用范围
-            <Input value={`仅 ${props.workspaceName} 工作区`} disabled />
-          </label>
-          <div className={styles.safetyNote}>
-            <Terminal size={16} />
-            <span>运行环境和角色定义相互独立，同一运行环境可以承载多个不同职责的 Agent。</span>
-          </div>
         </aside>
       </div>
     </section>

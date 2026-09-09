@@ -78,6 +78,67 @@ const TEAM_MD = [
 
 const TERMINAL = new Set(['done', 'failed', 'cancelled']);
 
+/** 只说一句话就收工——用来看装配出来的系统提示词，不真的派活起进程。 */
+function saysNothing(): ModelTransport & { readonly requests: TransportRequest[] } {
+  const requests: TransportRequest[] = [];
+  return {
+    id: 'quiet',
+    requests,
+    async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      requests.push(request);
+      yield { type: 'message_start', messageId: 'm0' };
+      yield { type: 'text_delta', text: '知道了' };
+      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+const LOCAL_TEAM_MD = TEAM_MD.replace('- 撰稿: writer [可写]', '- 撰稿: local-claude-code [可写]');
+
+const LOCAL_AGENT = JSON.stringify({
+  id: 'local-claude-code',
+  displayName: 'Claude Code',
+  // **描述里不许出现「本机 Claude Code」**：专家清单本身也进提示词，那句话在描述里的话，
+  // 下面那条断言在名单压根没接上时也成立——一条假绿。变异检验就是这么抓到它的。
+  description: '按工作项要求实现并自测',
+  instructions: '严格按工作项要求执行。',
+  expert: 'local-claude-code',
+  tools: [],
+  writable: true,
+  workdir: '/opt/code/project',
+  runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
+});
+
+const LOCAL_EXPERT = JSON.stringify({
+  name: 'local-claude-code',
+  description: '按工作项要求实现并自测',
+  tools: [],
+  mode: 'workspace-write',
+});
+
+/*
+ * 名单上那位的专家**存在**（装配点那道 `assertTeamMembersExist` 因此放行），
+ * 但它声明了一个本次装配没注册的工具——于是失败发生在**起跑那一刻**，
+ * 正是实测踩到的那一种（Codex 的 `apply_patch` 留在了档案里）。
+ */
+const BROKEN_TEAM_MD = TEAM_MD.replace('- 撰稿: writer [可写]', '- 撰稿: broken-writer [可写]');
+
+const BROKEN_EXPERT = JSON.stringify({
+  name: 'broken-writer',
+  description: '工具表里有一个本次装配没有的名字',
+  tools: ['Read', 'apply_patch'],
+  mode: 'workspace-write',
+});
+
+function memberFrameOf(envelope: unknown): Record<string, unknown> | undefined {
+  const one = envelope as {
+    type?: string;
+    frame?: { kind?: string; event?: Record<string, unknown> };
+  };
+  return one.type === 'frame' && one.frame?.kind === 'event' ? one.frame.event : undefined;
+}
+
 /** 轮询到条件成立。**不睡固定时长**：那在慢机器上是 flaky、在快机器上是白等。 */
 async function until<T>(probe: () => Promise<T | undefined>, budgetMs = 30_000): Promise<T> {
   const deadline = Date.now() + budgetMs;
@@ -210,6 +271,108 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
         expect(posted.map((one) => ({ by: one.by, topic: one.topic }))).toEqual([
           { by: '撰稿', topic: 'w1' },
         ]);
+      },
+      { transport: dispatchesToMember(), env: { TOPOS_TEAM: 'solo' } },
+    );
+  }, 60_000);
+
+  /*
+   * **团长的名单上要说得出"这位由谁在跑"。**
+   *
+   * 实测事故：团长面对一支含本机 Claude Code 与 Codex 的小队，名单每行只有
+   * 「名字 —— 稳定标识（可写）」，它判断不出这两位能不能联网、能不能跑命令，于是花了
+   * 三十轮自己去抓网页，一条活都没派出去。
+   *
+   * 判据落在**真的装配一轮之后系统提示词里有没有那句话**——`teamPromptVars` 那条
+   * 单测证明得了函数，证明不了组合根把 Agent 档案接了上去（CLAUDE.md 记着的
+   * 「Wire 未完成不算完成」，以及那个 `orphanJobsOf` 的先例）。
+   */
+  it('成员的运行环境从 Agent 档案进到团长的名单上', async () => {
+    const transport = saysNothing();
+    await withHost(
+      async (host) => {
+        await provisionModel(host);
+        await openWorkspace(host);
+        const workspace = await host.workspaceOf('w1');
+        await workspace.process.docs.write(
+          `${workspace.scope.paths.teams}/solo/TEAM.md`,
+          LOCAL_TEAM_MD,
+        );
+        await workspace.process.docs.write(
+          `${workspace.scope.paths.experts}/local-claude-code.json`,
+          LOCAL_EXPERT,
+        );
+        await workspace.process.docs.write(
+          `${workspace.scope.paths.dir}/agents/local-claude-code.json`,
+          LOCAL_AGENT,
+        );
+        await host.createSession('s1', 'w1');
+        await host.submit('s1', '先看看名单', 'workspace-write');
+        await waitIdle(host);
+
+        // **判据落在真的发出去的那份请求上**：提示词装配对不对，只有它说了算。
+        const sent = JSON.stringify(transport.requests[0]?.messages ?? []);
+
+        /*
+         * **比的是名单那一行的完整形状**，不是「本机 Claude Code」这几个字。
+         * 那几个字在提示词里另有两个出处（团队那一节讲名单格式时举了例、专家清单里
+         * 也可能有），只比它的话，名单压根没接上时这条断言照样成立——变异检验实测
+         * 抓到过这条假绿（把 `memberRuntimes` 改成 `{}` 之后它仍然绿）。
+         */
+        /*
+         * **工作目录也要进名单**：团长写工作项细节时要用得上的路径，正是成员那一侧的
+         * 起点。它不知道这一条，写出来的必读文件清单会以工作区根为基准——而成员根本
+         * 不在那儿。
+         */
+        expect(sent).toContain('local-claude-code（可写）［本机 Claude Code · /opt/code/project］');
+      },
+      { transport, env: { TOPOS_TEAM: 'solo' } },
+    );
+  }, 60_000);
+
+  /*
+   * **起不来的成员也要留下一帧，且那一帧要带着成因。**
+   *
+   * 实测事故：两条成员工作项建出来即 `failed`，成因（"专家声明了未注册的工具"）只落在
+   * `terminalReason` 上——而那是个只写字段。于是**一条 `member.*` 帧都没有**：界面上
+   * 连一张卡都不存在，团长手里只有一句 `[失败]`，用户屏幕上什么都没有。
+   *
+   * 判据落在真的跑一轮之后**流上有没有那一帧**，不落在"我调了 emit"。
+   */
+  it('成员起不来时，失败与成因作为成员帧上屏', async () => {
+    await withHost(
+      async (host) => {
+        await provisionModel(host);
+        await openWorkspace(host);
+        const workspace = await host.workspaceOf('w1');
+        await workspace.process.docs.write(
+          `${workspace.scope.paths.teams}/solo/TEAM.md`,
+          BROKEN_TEAM_MD,
+        );
+        await workspace.process.docs.write(
+          `${workspace.scope.paths.experts}/broken-writer.json`,
+          BROKEN_EXPERT,
+        );
+        await host.createSession('s1', 'w1');
+        const frames: Record<string, unknown>[] = [];
+        const listener = (envelope: unknown): void => {
+          const frame = memberFrameOf(envelope);
+          if (frame !== undefined) {
+            frames.push(frame);
+          }
+        };
+        host.onEnvelope(listener);
+        host.attach(listener, 's1', 0);
+        await host.submit('s1', '让撰稿写一稿', 'workspace-write');
+        await waitIdle(host);
+
+        const failure = await until(async () =>
+          frames.find((frame) => frame.type === 'member.status' && frame.status === 'failed'),
+        );
+
+        expect(failure).toMatchObject({ member: '撰稿', workItemId: 'w1' });
+        // 成因必须在那一帧上：只说"失败了"与什么都不说，对用户是同一件事。
+        expect(String(failure.reason ?? '')).toContain('apply_patch');
       },
       { transport: dispatchesToMember(), env: { TOPOS_TEAM: 'solo' } },
     );

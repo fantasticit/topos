@@ -9,6 +9,7 @@ import type { SandboxChoice } from '@/shared/lib/slash.js';
 import { SecurityAdvancedPane } from '@/features/security/ui/SecurityAdvancedPane.js';
 import { SecurityAuditPane } from '@/features/security/ui/SecurityAuditPane.js';
 import { SecurityOverviewPane } from '@/features/security/ui/SecurityOverviewPane.js';
+import { SecurityRuleCreate } from '@/features/security/ui/SecurityRuleCreate.js';
 import { SecurityRulesPane } from '@/features/security/ui/SecurityRulesPane.js';
 import type { SecurityPort } from '@/features/security/model/security-port.js';
 import styles from '@/features/security/ui/security-center.module.css';
@@ -104,7 +105,18 @@ export function SecurityCenter(props: {
         />
       ) : null}
       {tab === 'rules' ? (
-        <SecurityRulesPane rules={rules} port={props.port} onRefresh={refresh} />
+        <>
+          {/*
+           * 新建那张表排在列表**之前**：这一页此前只回答"已经有哪些规则"，
+           * 而用户来这儿多半是因为刚被反复问烦了，想加一条。
+           */}
+          <SecurityRuleCreate
+            port={props.port}
+            allowHighRisk={overview.settings.allowHighRiskPersistentGrants}
+            onSaved={refresh}
+          />
+          <SecurityRulesPane rules={rules} port={props.port} onRefresh={refresh} />
+        </>
       ) : null}
       {tab === 'audit' ? (
         <SecurityAuditPane page={audit} port={props.port} onLoad={loadAudit} onRefresh={refresh} />

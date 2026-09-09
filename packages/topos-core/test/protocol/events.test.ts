@@ -48,6 +48,8 @@ describe('protocol/events 事件面', () => {
       'member.started',
       'member.status',
       'member.report',
+      // 成员进度（次版本 31）：外部 Agent 跑起来之后"此刻在做什么"，只发给界面。
+      'member.progress',
       'notice',
       'error',
     ]);
@@ -200,6 +202,9 @@ function summarizeCrew(event: CrewEvent): string {
     // 报专家就分不清是哪个成员在干——这正是成员事件比子代理多带一个字段的理由。
     case 'member.started':
       return `member.started:${event.member}`;
+    // 进度只答"此刻在做什么"，没有状态可报。
+    case 'member.progress':
+      return `member.progress:${event.member}`;
     // 四者都带终态，同一句摘要够用。
     case 'subagent.status':
     case 'subagent.report':
@@ -349,6 +354,7 @@ describe('protocol/events 未知事件逃生舱', () => {
         status: 'completed',
         summary: 's',
       },
+      { type: 'member.progress', member: '排版', workItemId: 'w-2', note: '在读一个文件' },
       { type: 'notice', level: 'warn', message: 'm' },
       { type: 'error', error: { code: 'E', message: 'm' } },
       unknownAgentEvent('plugin.x', { type: 'plugin.x' }),
@@ -374,6 +380,7 @@ describe('protocol/events 未知事件逃生舱', () => {
       'member.started:排版',
       'member.status:running',
       'member.report:completed',
+      'member.progress:排版',
       'notice:warn',
       'error:E',
       'unknown:plugin.x',
@@ -408,6 +415,7 @@ describe('protocol/events 未知事件逃生舱', () => {
       'member.started': '成员开始',
       'member.status': '成员状态变更',
       'member.report': '成员报告',
+      'member.progress': '成员进度',
       notice: '通知',
       error: '错误',
       [UNKNOWN_EVENT_TYPE]: '未知',

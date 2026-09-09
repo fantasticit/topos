@@ -1,11 +1,13 @@
-import { Button, Dropdown, Tag } from 'antd';
-import { Cloud, MoreHorizontal, Pencil, Plus, ScanLine, Terminal } from 'lucide-react';
+import { Button, Dropdown, Modal, Tag, Tooltip } from 'antd';
+import { Cloud, MoreHorizontal, Pencil, Plus, ScanLine, Terminal, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 
 import type { AgentProfile } from '../agent-profile.js';
 import { AgentBadge, AgentFace } from './AgentBadge.js';
 import type { LocalAgentProvider } from '../agent-profile.js';
 import { AgentAvatar } from '@topos/ui/agent.js';
 import type { CollaborationExpert, CollaborationTeam } from './CollaborationPane.js';
+import type { AgentChoice } from './TeamBuilder.js';
 import styles from './collaboration-pane.module.css';
 
 interface AgentRow {
@@ -30,6 +32,16 @@ function runtimeText(row: AgentRow): string {
   return `本机${row.version === undefined ? '' : ` · ${row.version}`}`;
 }
 
+function teamRuntimeText(runtime?: string): string {
+  if (runtime === 'local-cli') {
+    return '本机运行';
+  }
+  if (runtime === 'a2a') {
+    return '远程服务';
+  }
+  return 'Topos 内置';
+}
+
 export function AgentCatalogView(props: {
   readonly profiles: readonly AgentProfile[];
   readonly experts: readonly CollaborationExpert[];
@@ -37,7 +49,10 @@ export function AgentCatalogView(props: {
   readonly onRemote: () => void;
   readonly onCustom: () => void;
   readonly onEdit: (profile: AgentProfile) => void;
+  readonly onDelete: (profile: AgentProfile) => Promise<void>;
 }) {
+  const [deleting, setDeleting] = useState<AgentProfile>();
+  const [busy, setBusy] = useState(false);
   const rows: readonly AgentRow[] = [
     ...props.profiles.map((profile) => ({
       id: profile.id,
@@ -139,8 +154,23 @@ export function AgentCatalogView(props: {
             <Dropdown
               trigger={['click']}
               menu={{
-                items: [{ key: 'edit', label: '编辑 Agent', icon: <Pencil size={14} /> }],
-                onClick: () => props.onEdit(row.profile as AgentProfile),
+                items: [
+                  { key: 'edit', label: '编辑 Agent', icon: <Pencil size={14} /> },
+                  { type: 'divider' },
+                  {
+                    key: 'delete',
+                    label: '删除 Agent',
+                    danger: true,
+                    icon: <Trash2 size={14} />,
+                  },
+                ],
+                onClick: ({ key }) => {
+                  if (key === 'edit') {
+                    props.onEdit(row.profile as AgentProfile);
+                  } else if (key === 'delete') {
+                    setDeleting(row.profile);
+                  }
+                },
               }}
             >
               <Button
@@ -155,15 +185,46 @@ export function AgentCatalogView(props: {
       {rows.length === 0 ? (
         <div className={styles.empty}>还没有 Agent。扫描本机或添加一个自定义 Agent。</div>
       ) : null}
+      <Modal
+        title={`删除 ${deleting?.displayName ?? 'Agent'}？`}
+        open={deleting !== undefined}
+        okText="确认删除"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+        confirmLoading={busy}
+        onCancel={() => setDeleting(undefined)}
+        onOk={async () => {
+          if (deleting === undefined) {
+            return;
+          }
+          setBusy(true);
+          try {
+            await props.onDelete(deleting);
+            setDeleting(undefined);
+          } catch {
+            // 具体错误由页面级 Alert 展示；确认框保留，允许用户修正后重试或取消。
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <p>将移除该工作区中的角色与运行环境绑定。既有任务和会话记录不会被删除。</p>
+      </Modal>
     </section>
   );
 }
 
 export function TeamCatalogView(props: {
   readonly teams: readonly CollaborationTeam[];
+  readonly agents: readonly AgentChoice[];
   readonly onCreate: () => void;
-  readonly onOpenChat: () => void;
+  readonly onOpenChat: (team: CollaborationTeam) => void;
+  readonly onEdit: (team: CollaborationTeam) => Promise<void>;
+  readonly onDelete: (team: CollaborationTeam) => Promise<void>;
 }) {
+  const [deleting, setDeleting] = useState<CollaborationTeam>();
+  const [busy, setBusy] = useState(false);
+  const agents = new Map(props.agents.map((agent) => [agent.id, agent]));
   return (
     <section className={styles.view} data-collaboration-view="teams">
       <header className={styles.pageHead}>
@@ -177,27 +238,130 @@ export function TeamCatalogView(props: {
       </header>
       <div className={styles.teamList}>
         {props.teams.map((team) => (
-          <button type="button" className={styles.teamRow} key={team.id} onClick={props.onOpenChat}>
-            <span className={styles.teamIcon}>
-              <AgentAvatar avatar={team.avatar} icon="users-round" fill />
-            </span>
-            <div>
-              <strong>{team.displayName ?? team.id}</strong>
-              <span>{team.description ?? '固定成员与唯一主协调 Agent'}</span>
-            </div>
-            <span>{team.members.length + 1} 名成员</span>
-            <div className={styles.teamAvatars}>
-              <AgentBadge name="主协调 Agent" runtime="topos" />
-              {team.members.slice(0, 3).map((member) => (
-                <AgentBadge name={member} key={member} />
-              ))}
-            </div>
-          </button>
+          <div className={styles.teamRow} key={team.id}>
+            <button
+              type="button"
+              className={styles.teamOpen}
+              aria-label={team.displayName ?? team.id}
+              onClick={() => props.onOpenChat(team)}
+            >
+              <span className={styles.teamIcon}>
+                <AgentAvatar avatar={team.avatar} icon="users-round" fill />
+              </span>
+              <div className={styles.teamSummary}>
+                <div className={styles.teamHeading} data-team-row="heading">
+                  <strong>{team.displayName ?? team.id}</strong>
+                  <span data-team-member-count>{team.members.length + 1} 名成员</span>
+                  <div className={styles.teamAvatars} data-team-avatar-stack>
+                    <Tooltip title="主协调 Agent · Topos 内置" mouseEnterDelay={0}>
+                      <span className={styles.teamAvatarItem} data-team-agent-role="coordinator">
+                        <AgentBadge name="主协调 Agent" runtime="topos" />
+                      </span>
+                    </Tooltip>
+                    {team.members.slice(0, 3).map((member) => {
+                      const agent = agents.get(member);
+                      const name = agent?.name ?? member;
+                      const runtime = agent?.runtime;
+                      return (
+                        <Tooltip
+                          title={`${name} · ${teamRuntimeText(runtime)}`}
+                          mouseEnterDelay={0}
+                          key={member}
+                        >
+                          <span
+                            className={styles.teamAvatarItem}
+                            data-team-agent-id={member}
+                            aria-label={name}
+                          >
+                            <AgentFace
+                              id={member}
+                              name={name}
+                              runtime={runtime}
+                              provider={agent?.provider}
+                            />
+                          </span>
+                        </Tooltip>
+                      );
+                    })}
+                    {team.members.length > 3 ? (
+                      <Tooltip title={`还有 ${team.members.length - 3} 名成员`} mouseEnterDelay={0}>
+                        <span
+                          className={styles.teamAvatarOverflow}
+                          data-team-member-overflow={team.members.length - 3}
+                          aria-label={`还有 ${team.members.length - 3} 名成员`}
+                        >
+                          +{team.members.length - 3}
+                        </span>
+                      </Tooltip>
+                    ) : null}
+                  </div>
+                </div>
+                <span className={styles.teamDescription}>
+                  {team.description ?? '固定成员与唯一主协调 Agent'}
+                </span>
+              </div>
+            </button>
+            {team.removable === true ? (
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: [
+                    { key: 'edit', label: '编辑小队', icon: <Pencil size={14} /> },
+                    { type: 'divider' },
+                    {
+                      key: 'delete',
+                      label: '删除小队',
+                      danger: true,
+                      icon: <Trash2 size={14} />,
+                    },
+                  ],
+                  onClick: ({ key }) => {
+                    if (key === 'edit') {
+                      void props.onEdit(team).catch(() => undefined);
+                    } else if (key === 'delete') {
+                      setDeleting(team);
+                    }
+                  },
+                }}
+              >
+                <Button
+                  type="text"
+                  aria-label={`${team.displayName ?? team.id} 更多操作`}
+                  icon={<MoreHorizontal size={15} />}
+                />
+              </Dropdown>
+            ) : null}
+          </div>
         ))}
       </div>
       {props.teams.length === 0 ? (
         <div className={styles.empty}>还没有 Agent 小队。组建后即可创建项目群聊。</div>
       ) : null}
+      <Modal
+        title={`删除 ${deleting?.displayName ?? 'Agent 小队'}？`}
+        open={deleting !== undefined}
+        okText="确认删除"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+        confirmLoading={busy}
+        onCancel={() => setDeleting(undefined)}
+        onOk={async () => {
+          if (deleting === undefined) {
+            return;
+          }
+          setBusy(true);
+          try {
+            await props.onDelete(deleting);
+            setDeleting(undefined);
+          } catch {
+            // 具体错误由页面级 Alert 展示；确认框保留，允许用户修正后重试或取消。
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <p>该小队将无法用于后续协作。既有任务和会话记录不会被删除。</p>
+      </Modal>
     </section>
   );
 }

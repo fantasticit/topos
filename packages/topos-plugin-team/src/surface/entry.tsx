@@ -56,6 +56,7 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
           id: item.id,
           members: item.members.map((member) => item.people?.[member]?.expert ?? member),
           ...(item.avatar === undefined ? {} : { avatar: { id: item.id, path: item.avatar } }),
+          ...(item.removable === true ? { removable: true as const } : {}),
           ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
           ...(descriptionOf(item) === undefined ? {} : { description: descriptionOf(item) }),
         }))}
@@ -64,6 +65,7 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
       composerSendShortcut={context.composerSendShortcut}
       onOpenFiles={context.onOpenReferenceFiles}
       onSettings={context.onManagePlugins}
+      {...(context.onPickFolder === undefined ? {} : { onPickFolder: context.onPickFolder })}
       sessions={context.sessions ?? []}
       currentSessionId={context.currentSessionId}
       onOpenSession={context.onOpenSession}

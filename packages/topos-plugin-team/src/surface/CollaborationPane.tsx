@@ -12,7 +12,8 @@ import type {
   CollaborationReferenceFile,
   CollaborationReferenceFilesHint,
 } from './CollaborationComposer.js';
-import { AgentEditorView, LocalDiscoveryView, RemoteAgentView } from './AgentDialogs.js';
+import { LocalDiscoveryView, RemoteAgentView } from './AgentDialogs.js';
+import { AgentEditorView } from './AgentEditor.js';
 import { GroupChatView } from './GroupChatView.js';
 import type { CollaborationService, TeamDraft } from './model.js';
 import { TeamBuilder, type AgentChoice } from './TeamBuilder.js';
@@ -24,6 +25,7 @@ export interface CollaborationTeam {
   readonly description?: string | undefined;
   readonly members: readonly string[];
   readonly avatar?: AvatarRef | undefined;
+  readonly removable?: true | undefined;
 }
 
 export interface CollaborationExpert {
@@ -84,6 +86,8 @@ export function CollaborationPane(props: {
   readonly composerSendShortcut?: ComposerSendShortcut | undefined;
   readonly onOpenFiles?: (() => void) | undefined;
   readonly onSettings?: (() => void) | undefined;
+  /** 系统目录选择器；宿主给不出时界面不摆那个按钮（见 `SurfaceContext.onPickFolder`）。 */
+  readonly onPickFolder?: (() => Promise<string | undefined>) | undefined;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
   readonly sessions?: readonly SurfaceSession[] | undefined;
   readonly currentSessionId?: string | undefined;
@@ -92,8 +96,10 @@ export function CollaborationPane(props: {
   const [view, setView] = useState<CollaborationView>('chat');
   const [profiles, setProfiles] = useState<readonly AgentProfile[]>([]);
   const [editingAgent, setEditingAgent] = useState<AgentProfile>();
+  const [editingTeam, setEditingTeam] = useState<TeamDraft>();
   const [error, setError] = useState('');
   const [draftTeams, setDraftTeams] = useState<readonly CollaborationTeam[]>([]);
+  const [removedTeams, setRemovedTeams] = useState<ReadonlySet<string>>(new Set());
   const load = useCallback(async () => {
     setError('');
     try {
@@ -107,7 +113,13 @@ export function CollaborationPane(props: {
   const workspaces = props.workspaces ?? [{ id: props.workspaceId, name: props.workspaceId }];
   const workspaceName =
     workspaces.find((item) => item.id === props.workspaceId)?.name ?? props.workspaceId;
-  const teams = useMemo(() => [...props.teams, ...draftTeams], [props.teams, draftTeams]);
+  const teams = useMemo(() => {
+    const overrides = new Set(draftTeams.map((team) => team.id));
+    return [
+      ...props.teams.filter((team) => !removedTeams.has(team.id) && !overrides.has(team.id)),
+      ...draftTeams.filter((team) => !removedTeams.has(team.id)),
+    ];
+  }, [draftTeams, props.teams, removedTeams]);
   const builtins = useMemo(
     () => [COORDINATOR, ...props.experts.filter((item) => item.id !== COORDINATOR.id)],
     [props.experts],
@@ -117,6 +129,13 @@ export function CollaborationPane(props: {
       (props.agentIdentities ?? []).map((identity) => [identity.id, identity.displayName]),
     );
     const choices = [
+      ...(props.agentIdentities ?? []).map((item) => ({
+        id: item.id,
+        name: item.displayName,
+        description: '小队成员',
+        runtime: 'topos',
+        canCoordinate: false,
+      })),
       ...builtins.map((item) => ({
         id: item.id,
         name: identities.get(item.id) ?? item.displayName ?? item.id,
@@ -132,13 +151,6 @@ export function CollaborationPane(props: {
         ...(item.runtime.kind === 'local-cli' ? { provider: item.runtime.provider } : {}),
         canCoordinate: item.runtime.kind === 'topos',
       })),
-      ...(props.agentIdentities ?? []).map((item) => ({
-        id: item.id,
-        name: item.displayName,
-        description: '小队成员',
-        runtime: 'topos',
-        canCoordinate: false,
-      })),
     ];
     return [...new Map(choices.map((item) => [item.id, item])).values()];
   }, [builtins, profiles, props.agentIdentities]);
@@ -152,9 +164,37 @@ export function CollaborationPane(props: {
         displayName: draft.displayName,
         description: draft.description,
         members: draft.members.map((member) => member.expert),
+        removable: true,
       },
     ]);
+    setRemovedTeams((current) => {
+      const next = new Set(current);
+      next.delete(draft.name);
+      return next;
+    });
+    setEditingTeam(undefined);
     setView('teams');
+  };
+  const editTeam = async (team: CollaborationTeam) => {
+    setError('');
+    try {
+      setEditingTeam(await props.service.readTeam(props.workspaceId, team.id));
+      setView('team-builder');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+      throw reason;
+    }
+  };
+  const removeTeam = async (team: CollaborationTeam) => {
+    setError('');
+    try {
+      await props.service.removeTeam(props.workspaceId, team.id);
+      setDraftTeams((current) => current.filter((item) => item.id !== team.id));
+      setRemovedTeams((current) => new Set(current).add(team.id));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+      throw reason;
+    }
   };
   let navView: CollaborationView = view;
   if (view === 'custom') {
@@ -259,13 +299,29 @@ export function CollaborationPane(props: {
                 setEditingAgent(profile);
                 setView('custom');
               }}
+              onDelete={async (profile) => {
+                setError('');
+                try {
+                  await props.service.removeAgent(props.workspaceId, profile.id);
+                  await load();
+                } catch (reason) {
+                  setError(reason instanceof Error ? reason.message : String(reason));
+                  throw reason;
+                }
+              }}
             />
           ) : null}
           {view === 'teams' ? (
             <TeamCatalogView
               teams={teams}
-              onCreate={() => setView('team-builder')}
+              agents={agents}
+              onCreate={() => {
+                setEditingTeam(undefined);
+                setView('team-builder');
+              }}
               onOpenChat={() => setView('chat')}
+              onEdit={editTeam}
+              onDelete={removeTeam}
             />
           ) : null}
           {view === 'local' ? (
@@ -291,6 +347,7 @@ export function CollaborationPane(props: {
               profiles={profiles}
               workspaceId={props.workspaceId}
               service={props.service}
+              {...(props.onPickFolder === undefined ? {} : { onPickFolder: props.onPickFolder })}
               onSaved={() => void load()}
               onDone={() => setView('agents')}
             />
@@ -298,6 +355,7 @@ export function CollaborationPane(props: {
           {view === 'team-builder' ? (
             <TeamBuilder
               agents={agents}
+              initial={editingTeam}
               workspaceName={workspaceName}
               onClose={() => setView('teams')}
               onSave={saveTeam}

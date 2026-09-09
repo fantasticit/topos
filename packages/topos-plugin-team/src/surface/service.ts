@@ -26,6 +26,9 @@ export function createCollaborationService(bridge: HostBridge | undefined): Coll
     async saveAgent(workspaceId, profile) {
       await call('agent.save', { workspaceId, profile });
     },
+    async removeAgent(workspaceId, id) {
+      await call('agent.remove', { workspaceId, id });
+    },
     async discoverLocal(workspaceId) {
       const candidates = recordOf(await call('agent.local.discover', { workspaceId })).candidates;
       return Array.isArray(candidates) ? (candidates as LocalAgentView[]) : [];
@@ -41,6 +44,16 @@ export function createCollaborationService(bridge: HostBridge | undefined): Coll
     },
     async saveTeam(workspaceId, draft: TeamDraft) {
       await call('team.save', { workspaceId, config: draft });
+    },
+    async readTeam(workspaceId, name) {
+      const config = recordOf(await call('team.read', { workspaceId, name })).config;
+      if (typeof config !== 'object' || config === null) {
+        throw new Error(`无法读取 Agent 小队 ${name} 的配置。请刷新目录后重试。`);
+      }
+      return config as TeamDraft;
+    },
+    async removeTeam(workspaceId, name) {
+      await call('summon.remove', { workspaceId, kind: 'team', id: name });
     },
   };
 }
