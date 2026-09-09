@@ -32,6 +32,7 @@ export interface ExternalServiceOptions extends Omit<
 export function createExternalService(options: ExternalServiceOptions) {
   const stores = new Map<string, WorkStore>();
   const coordinators = new Map<string, ReturnType<typeof createWorkMutationCoordinator>>();
+  const bindings = new Map<string, Promise<void>>();
   const events = options.context.storage.createEventStore<TaskEvent>(
     path.join(options.context.home, 'external-agent', 'users', scopeKey(options.userId), 'events'),
   );
@@ -50,23 +51,34 @@ export function createExternalService(options: ExternalServiceOptions) {
     resultReady: (task) => deliverConversationResult(options, manager, task),
     journal: createTaskJournal(events, options.context.blobs, async (task, event, original) => {
       const session = await options.openSession(task.workspaceId, task.sessionId);
-      await bindExternalSession(options.context.docs, {
-        engine: 'external',
-        userId: options.userId,
-        sessionId: task.sessionId,
-        workspaceId: task.workspaceId,
-        agent: task.profile.id,
-        project: task.directory.project,
-        taskId: task.id,
-      });
-      await session.log.append([
-        {
-          type: 'extension',
-          extType: `${EXTERNAL_AGENT_NAMESPACE}.execution`,
-          at: event.at,
-          payload: { taskId: task.id, ...event },
-        },
-      ]);
+      let binding = bindings.get(task.id);
+      if (binding === undefined) {
+        binding = bindExternalSession(options.context.docs, {
+          engine: 'external',
+          userId: options.userId,
+          sessionId: task.sessionId,
+          workspaceId: task.workspaceId,
+          agent: task.profile.id,
+          project: task.directory.project,
+          taskId: task.id,
+        }).catch((error: unknown) => {
+          bindings.delete(task.id);
+          throw error;
+        });
+        bindings.set(task.id, binding);
+      }
+      await binding;
+      // 原始流已在任务日志中持久化；公开呈现由 observeExecution 记录，不重复镜像。
+      if (event.kind !== 'provider') {
+        await session.log.append([
+          {
+            type: 'extension',
+            extType: `${EXTERNAL_AGENT_NAMESPACE}.execution`,
+            at: event.at,
+            payload: { taskId: task.id, ...event },
+          },
+        ]);
+      }
       if (original.kind === 'submitted' && original.text !== undefined) {
         await session.log.append([
           {

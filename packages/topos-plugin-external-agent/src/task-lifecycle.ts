@@ -1,6 +1,82 @@
 import type { ExternalManagerOptions, ExternalTask, TaskInstruction } from './task-types.js';
 import type { TaskRepository } from './task-repository.js';
+import type { WorkStore } from '@topos/plugin-work';
 import { settleInstruction, settleContainer, EXTERNAL_CONTAINER_ID } from './task-work.js';
+
+/** 执行层之外的存储异常同样必须结算当前项与撤销的队列。 */
+export async function failInstruction(
+  repository: TaskRepository,
+  options: ExternalManagerOptions,
+  id: string,
+  error: unknown,
+): Promise<void> {
+  const task = await repository.mutate(id, async (latest) => {
+    const rest = { ...latest };
+    delete rest.current;
+    return repository.save(
+      {
+        ...rest,
+        status: 'failed',
+        error: String(error),
+        queue: [],
+        settlements: [
+          ...(latest.settlements ?? []),
+          ...latest.queue.map((instruction) => ({ instruction, status: 'cancelled' as const })),
+          ...(latest.current === undefined
+            ? []
+            : [{ instruction: latest.current, status: 'failed' as const }]),
+        ],
+        turns:
+          latest.turns?.map((turn) =>
+            turn.status === 'running'
+              ? { ...turn, status: 'failed', finishedAt: Date.now() }
+              : turn,
+          ) ?? [],
+        cancellationVersion: (latest.cancellationVersion ?? 0) + 1,
+        revision: latest.revision + 1,
+        updatedAt: Date.now(),
+      },
+      { kind: 'state', at: Date.now() },
+    );
+  });
+  let work;
+  try {
+    work = await options.work(task);
+  } catch (failure) {
+    if (options.repairWork === undefined) {
+      throw failure;
+    }
+    work = await options.repairWork(task);
+  }
+  await settlePending(repository, task, work);
+  options.notify(task, { kind: 'terminal', status: 'failed' });
+}
+
+async function settlePending(
+  repository: TaskRepository,
+  task: ExternalTask,
+  work: WorkStore,
+): Promise<void> {
+  const pending = task.settlements ?? [];
+  if (pending.length === 0) {
+    return;
+  }
+  for (const entry of pending) {
+    await settleInstruction(work, entry.instruction, entry.status);
+  }
+  const ids = new Set(pending.map((entry) => entry.instruction.id));
+  await repository.mutate(task.id, (latest) =>
+    repository.save(
+      {
+        ...latest,
+        settlements: (latest.settlements ?? []).filter((entry) => !ids.has(entry.instruction.id)),
+        revision: latest.revision + 1,
+        updatedAt: Date.now(),
+      },
+      { kind: 'state', at: Date.now() },
+    ),
+  );
+}
 
 /** 修复旧版本已结束任务留下的待办父项；只结算账本，不重新执行任何指令。 */
 export async function reconcileTerminalWork(
@@ -14,13 +90,11 @@ export async function reconcileTerminalWork(
     ) {
       continue;
     }
+    const work = await (options.repairWork ?? options.work)(task);
+    await settlePending(repository, task, work);
     const status =
       task.status === 'completed' || task.status === 'failed' ? task.status : 'cancelled';
-    await settleContainer(
-      await (options.repairWork ?? options.work)(task),
-      `${EXTERNAL_CONTAINER_ID}-${task.id}`,
-      status,
-    );
+    await settleContainer(work, `${EXTERNAL_CONTAINER_ID}-${task.id}`, status);
   }
 }
 

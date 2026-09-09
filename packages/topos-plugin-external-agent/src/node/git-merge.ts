@@ -23,7 +23,12 @@ export async function mergeReviewed(
       throw new Error('目标工作区存在未提交内容，请先提交或保存这些内容。');
     }
     const branch = preview.targetBranch;
-    if (branch === undefined || branch !== preview.targetBranch) {
+    if (
+      branch === undefined ||
+      branch !== frozenTarget.targetBranch ||
+      preview.targetHead !== frozenTarget.targetHead ||
+      !frozenTarget.cleanTarget
+    ) {
       throw new Error('请先在源目录检出有效的目标分支，刷新预览后再合入。');
     }
     const status = await git.text(baseline.worktree, [

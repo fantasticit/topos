@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createExternalManager } from '@/task-manager.js';
 import { managerFixture } from '@test/manager-fixture.js';
 
@@ -95,4 +95,86 @@ describe('外部任务授权', () => {
         .map((item) => item.status),
     ).toEqual(['cancelled', 'cancelled']);
   });
+});
+
+it('结果存储故障会结算当前项与追加队列，不继续执行', async () => {
+  const fixture = managerFixture();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const run = vi.fn(async () => {
+    await gate;
+    return { status: 'completed' as const };
+  });
+  const manager = createExternalManager({
+    ...fixture.options,
+    adapters: { codex: { run }, claude: { run }, gemini: { run } },
+  });
+  fixture.connect(manager.executor);
+  const task = await manager.dispatch(fixture.request, async () => true);
+  await expect.poll(() => run.mock.calls.length).toBe(1);
+  await manager.send(task.id, 'owner', 'next-1', async () => true);
+  await manager.send(task.id, 'owner', 'next-2', async () => true);
+  vi.spyOn(fixture.options.journal, 'result').mockRejectedValueOnce(new Error('BLOB_WRITE_FAILED'));
+  release();
+  const result = await manager.wait(task.id, 'owner');
+  expect(result.status).toBe('failed');
+  expect(result.current).toBeUndefined();
+  expect(result.queue).toEqual([]);
+  expect(
+    (await fixture.work.load())
+      .filter((item) => item.assignee.kind === 'extension')
+      .map((item) => item.status),
+  ).toEqual(['failed', 'cancelled', 'cancelled']);
+  expect(run).toHaveBeenCalledTimes(1);
+  await manager.dispose();
+});
+
+it('非Git合入在进入执行锁之前拒绝', async () => {
+  const fixture = managerFixture();
+  const exclusive = vi.spyOn(fixture.options.workspace, 'exclusive');
+  const manager = createExternalManager(fixture.options);
+  const task = await manager.dispatch(fixture.request, async () => false);
+  await expect(manager.merge(task.id, 'owner', 'fingerprint')).rejects.toThrow();
+  expect(exclusive).not.toHaveBeenCalled();
+});
+
+it('合入等待不持有任务文档锁，取消能中止等待且不执行Git', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const task = await manager.dispatch(fixture.request, async () => false);
+  await manager.repository.patch(task.id, {
+    directory: {
+      ...task.directory,
+      git: {
+        repository: '/repo',
+        commonDir: '/repo/.git',
+        worktree: '/tree',
+        head: 'head',
+        taskBranch: 'task',
+        targetBranch: 'main',
+        relativeProject: '',
+        dirtySource: false,
+      },
+    },
+  });
+  const locks = vi.spyOn(fixture.docs, 'runExclusive');
+  let signal: AbortSignal | undefined;
+  vi.spyOn(fixture.options.workspace, 'exclusive').mockImplementation(async (_directory, abort) => {
+    signal = abort;
+    return new Promise((_resolve, reject) =>
+      abort.addEventListener('abort', () => reject(new Error('ABORTED')), { once: true }),
+    );
+  });
+  const git = vi.spyOn(fixture.options.workspace, 'merge');
+  const pending = manager.merge(task.id, 'owner', 'fingerprint');
+  const rejected = expect(pending).rejects.toThrow();
+  await expect.poll(() => signal !== undefined).toBe(true);
+  expect(locks).not.toHaveBeenCalled();
+  await manager.cancel(task.id, 'owner');
+  await rejected;
+  expect(signal?.aborted).toBe(true);
+  expect(git).not.toHaveBeenCalled();
+  await manager.dispose();
 });

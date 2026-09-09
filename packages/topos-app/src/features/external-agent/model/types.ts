@@ -86,6 +86,7 @@ export interface ExternalDiff {
   }[];
 }
 export interface ExternalAgentPort {
+  watch?(sessionId: string, changed: () => void): () => void;
   input?(sessionId: string, taskId: string, instructionId: string): Promise<string>;
   list(): Promise<readonly ExternalProfile[]>;
   upsert(profile: ExternalProfile): Promise<void>;

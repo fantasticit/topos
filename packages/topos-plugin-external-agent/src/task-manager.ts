@@ -11,7 +11,7 @@ import type {
 } from './task-types.js';
 import { applyWork, createInstructionWork, settleInstruction } from './task-work.js';
 import { executeInstruction } from './task-execution.js';
-import { interruptOwnedTasks, reconcileTerminalWork } from './task-lifecycle.js';
+import { failInstruction, interruptOwnedTasks, reconcileTerminalWork } from './task-lifecycle.js';
 
 export class ExternalManager {
   public readonly repository: TaskRepository;
@@ -21,6 +21,7 @@ export class ExternalManager {
   private readonly scheduled = new Map<string, Promise<void>>();
   public readonly editing = new Map<string, string>();
   private disposed = false;
+  private readonly merges = new Map<string, AbortController>();
   public readonly executor: WorkExecutor = {
     start: (item) => {
       if (item.assignee.kind !== 'extension') {
@@ -33,13 +34,13 @@ export class ExternalManager {
       }
       const abort = new AbortController();
       const done = executeInstruction(this, id, instructionId, abort.signal)
-        .catch(async (error: unknown) => {
-          await this.repository.patch(id, { status: 'failed', error: String(error), queue: [] });
-        })
+        .catch((error: unknown) => failInstruction(this.repository, this.options, id, error))
         .finally(() => {
           this.active.delete(id);
         });
       this.active.set(id, { abort, done });
+      // 后台委派不一定有 wait 消费者；保留 done 的失败供等待方读取，同时观察拒绝。
+      void done.catch(() => undefined);
     },
     cancel: async (item) => {
       if (item.assignee.kind === 'extension' && typeof item.assignee.params.taskId === 'string') {
@@ -310,6 +311,7 @@ export class ExternalManager {
     const task = await this.repository.get(id, owner, workspaceId);
     this.assertOwner(task);
     this.editing.delete(id);
+    this.merges.get(id)?.abort();
     this.active.get(id)?.abort.abort();
     let removed = task.queue;
     const cancelled = await this.repository.mutate(id, async (latest) => {
@@ -367,36 +369,62 @@ export class ExternalManager {
     targetBranch?: string,
     workspaceId?: string,
   ): Promise<{ conflict: boolean }> {
-    await this.repository.get(id, owner, workspaceId);
+    const initial = await this.repository.get(id, owner, workspaceId);
+    if (initial.directory.git === undefined) {
+      throw new Error('当前任务没有 Git 工作树。');
+    }
+    if (this.merges.has(id)) {
+      throw new Error('该任务正在合入，请等待完成。');
+    }
+    this.assertOwner(initial);
+    if (
+      this.active.has(id) ||
+      initial.queue.length > 0 ||
+      ['running', 'awaiting-authorization'].includes(initial.status)
+    ) {
+      throw new Error('请先停止任务，再审阅并合入。');
+    }
+    const abort = new AbortController();
+    this.merges.set(id, abort);
+    const timeout = setTimeout(() => abort.abort(), 30_000);
     let result!: { conflict: boolean };
-    await this.repository.mutate(id, async (task) => {
-      this.assertOwner(task);
-      if (
-        this.active.has(id) ||
-        task.queue.length > 0 ||
-        task.status === 'running' ||
-        task.status === 'awaiting-authorization'
-      ) {
-        throw new Error('请先停止任务，再审阅并合入。');
-      }
-      result = await this.options.workspace.exclusive(
-        task.directory,
-        new AbortController().signal,
-        () => this.options.workspace.merge(task.directory, fingerprint, targetBranch),
-      );
-      await this.options.audit(
-        task,
-        'external-agent.merge',
-        result.conflict ? 'failed' : 'succeeded',
-      );
-      await this.options.journal.append(task, { kind: 'merge', at: Date.now(), data: result });
-      return task;
-    });
+    try {
+      await this.options.workspace.exclusive(initial.directory, abort.signal, async () => {
+        await this.repository.mutate(id, async (task) => {
+          this.assertOwner(task);
+          if (
+            abort.signal.aborted ||
+            task.revision !== initial.revision ||
+            this.active.has(id) ||
+            task.queue.length > 0 ||
+            task.status === 'running' ||
+            task.status === 'awaiting-authorization'
+          ) {
+            throw new Error('请先停止任务，再审阅并合入。');
+          }
+          clearTimeout(timeout);
+          result = await this.options.workspace.merge(task.directory, fingerprint, targetBranch);
+          await this.options.audit(
+            task,
+            'external-agent.merge',
+            result.conflict ? 'failed' : 'succeeded',
+          );
+          await this.options.journal.append(task, { kind: 'merge', at: Date.now(), data: result });
+          return task;
+        });
+      });
+    } finally {
+      clearTimeout(timeout);
+      this.merges.delete(id);
+    }
     return result;
   }
 
   public async dispose(): Promise<void> {
     this.disposed = true;
+    for (const merge of this.merges.values()) {
+      merge.abort();
+    }
     for (const active of this.active.values()) {
       active.abort.abort();
     }

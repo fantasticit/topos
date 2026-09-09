@@ -21,16 +21,34 @@ export function useExternalTasks(port: ExternalAgentPort | undefined, sessionId:
     }
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
+    let refreshing = false;
+    let requested = false;
+    let active = false;
+    let retry = false;
     const refresh = async () => {
+      if (disposed) {
+        return;
+      }
+      if (refreshing) {
+        requested = true;
+        return;
+      }
+      refreshing = true;
+      requested = false;
+      retry = false;
       try {
         const [binding, tasks] = await Promise.all([
           port.binding(sessionId),
           port.tasks(sessionId),
         ]);
+        active = tasks.some((task) =>
+          ['running', 'queued', 'awaiting-authorization'].includes(task.status),
+        );
         if (!disposed) {
           setState({ port, sessionId, binding, tasks, error: '' });
         }
       } catch (error) {
+        retry = true;
         if (!disposed) {
           setState((current) =>
             current.port === port && current.sessionId === sessionId
@@ -39,16 +57,32 @@ export function useExternalTasks(port: ExternalAgentPort | undefined, sessionId:
           );
         }
       }
-      if (!disposed) {
-        timer = setTimeout(() => {
-          void refresh();
-        }, 1500);
+      refreshing = false;
+      const fallbackDelay = active ? 1500 : 10000;
+      if (!disposed && (requested || active || retry || port.watch === undefined)) {
+        timer = setTimeout(
+          () => {
+            void refresh();
+          },
+          requested ? 100 : fallbackDelay,
+        );
       }
     };
+    const unsubscribe = port.watch?.(sessionId, () => {
+      if (refreshing) {
+        requested = true;
+        return;
+      }
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        void refresh();
+      }, 100);
+    });
     void refresh();
     return () => {
       disposed = true;
       clearTimeout(timer);
+      unsubscribe?.();
     };
   }, [port, sessionId]);
   return port !== undefined && state.port === port && state.sessionId === sessionId

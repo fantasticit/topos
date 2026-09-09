@@ -63,7 +63,7 @@ export async function checkExternalProfile(
   try {
     const checks = { codex: checkCodex, claude: checkClaude, gemini: checkGemini };
     const state = await checks[profile.provider](profile, supervisor, env, cwd);
-    return { ...base, version, state };
+    return { ...base, version, ...(typeof state === 'string' ? { state } : state) };
   } catch (error) {
     return { ...base, version, state: 'auth-unknown', detail: errorText(error) };
   }
@@ -74,18 +74,58 @@ async function checkClaude(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
   cwd: string,
-): Promise<AgentAvailabilityState> {
+): Promise<Pick<AgentAvailability, 'state' | 'detail'>> {
   const help = await capture(supervisor, profile.command, ['--help'], cwd, env);
   const flags = help.stdout.toString('utf8');
-  if (!flags.includes('--include-partial-messages') || !flags.includes('--resume')) {
-    return 'incompatible';
+  if (
+    help.error !== undefined ||
+    help.code !== 0 ||
+    !flags.includes('--include-partial-messages') ||
+    !flags.includes('--resume')
+  ) {
+    return {
+      state: 'incompatible',
+      detail:
+        help.error ??
+        (help.stderr.toString('utf8').trim() || '程序未提供所需功能，请更新 Claude Code 后重试。'),
+    };
   }
   const auth = await capture(supervisor, profile.command, ['auth', 'status', '--json'], cwd, env);
-  const state = record(JSON.parse(auth.stdout.toString('utf8')) as unknown);
-  if (state.loggedIn === true && auth.code === 0) {
-    return 'ready';
+  if (auth.error !== undefined) {
+    return {
+      state: missingProgram(auth.error) ? 'not-installed' : 'incompatible',
+      detail: auth.error,
+    };
   }
-  return state.loggedIn === false ? 'not-authenticated' : 'auth-unknown';
+  const output = auth.stdout.toString('utf8').trim();
+  const detail = auth.stderr.toString('utf8').trim();
+  if (auth.code !== 0 && !output.startsWith('{')) {
+    return {
+      state: 'incompatible',
+      detail: detail || '认证检查命令执行失败，请更新 Claude Code 后重试。',
+    };
+  }
+  if (output === '') {
+    return { state: 'auth-unknown', detail: '认证检查未返回结果，请在本机 CLI 完成登录后重试。' };
+  }
+  let state;
+  try {
+    state = record(JSON.parse(output) as unknown);
+  } catch {
+    return {
+      state: 'auth-unknown',
+      detail: '认证检查返回格式无法识别，请更新 Claude Code 后重新检查。',
+    };
+  }
+  if (state.loggedIn === true && auth.code === 0) {
+    return { state: 'ready' };
+  }
+  if (state.loggedIn === false) {
+    return { state: 'not-authenticated' };
+  }
+  return auth.code !== 0
+    ? { state: 'incompatible', detail: detail || '认证检查命令执行失败，请更新程序后重试。' }
+    : { state: 'auth-unknown', detail: '程序未报告登录状态，请在本机 CLI 中确认。' };
 }
 
 async function checkCodex(

@@ -19,6 +19,26 @@ export function createExternalAgentPort(
   const call = bridge.call.bind(bridge);
   const scope = workspaceId === undefined || workspaceId === '' ? {} : { workspaceId };
   return {
+    ...(bridge.subscribe === undefined
+      ? {}
+      : {
+          watch(sessionId: string, changed: () => void) {
+            return bridge.subscribe((envelope) => {
+              if (!('sessionId' in envelope) || envelope.sessionId !== sessionId) {
+                return;
+              }
+              if (envelope.type === 'queue' || envelope.type === 'status') {
+                changed();
+              }
+              if (envelope.type === 'frame' && !envelope.replay) {
+                const frame = envelope.frame as { kind?: string; event?: { type?: string } } | null;
+                if (frame?.kind === 'event' && frame.event?.type === 'work.delta') {
+                  changed();
+                }
+              }
+            });
+          },
+        }),
     async list() {
       const result = (await call('external-agent.list')) as { profiles?: unknown };
       if (!Array.isArray(result?.profiles)) {

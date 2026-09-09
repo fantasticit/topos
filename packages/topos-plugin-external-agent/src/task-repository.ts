@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { userPrefix } from './scope.js';
+import { userPrefix, workspacePrefix } from './scope.js';
 import { settleInstruction } from './task-work.js';
 import type {
   ExternalManagerOptions,
@@ -63,6 +63,10 @@ export class TaskRepository {
     const ids = new Set<string>();
     const prefix = userPrefix(this.options.userId);
     for (const key of await this.options.docs.list(`${prefix}/tasks`)) {
+      const indexed = parsedTask(await this.options.docs.read(key));
+      if (indexed !== undefined && !belongsTo(indexed, owner, workspaceId)) {
+        continue;
+      }
       const id = key
         .split('/')
         .at(-1)
@@ -72,13 +76,23 @@ export class TaskRepository {
       }
     }
     // 已发布绑定也是任务目录，覆盖“事件与绑定成功、查询索引写失败”的窗口。
-    for (const key of await this.options.docs.list(`${prefix}/workspaces`)) {
+    const bindingPrefix =
+      workspaceId === undefined
+        ? `${prefix}/workspaces`
+        : workspacePrefix({ userId: this.options.userId, workspaceId });
+    for (const key of await this.options.docs.list(bindingPrefix)) {
       if (!key.includes('/sessions/')) {
         continue;
       }
       const raw = await this.options.docs.read(key);
       const binding = raw === null ? undefined : (JSON.parse(raw) as { taskId?: string });
       if (binding?.taskId !== undefined) {
+        const indexed = parsedTask(
+          await this.options.docs.read(taskKey(binding.taskId, this.options.userId)),
+        );
+        if (indexed !== undefined && !belongsTo(indexed, owner, workspaceId)) {
+          continue;
+        }
         ids.add(binding.taskId);
       }
     }

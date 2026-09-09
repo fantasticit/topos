@@ -28,6 +28,10 @@ export interface ExternalTurnSummary {
   readonly finishedAt?: number;
 }
 export interface ExternalTask {
+  readonly settlements?: readonly {
+    readonly instruction: TaskInstruction;
+    readonly status: 'failed' | 'cancelled';
+  }[];
   readonly turns?: readonly ExternalTurnSummary[];
   readonly lastSubmittedAt?: number;
   readonly delivery?: 'conversation';

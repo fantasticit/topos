@@ -1,9 +1,13 @@
-import { renderHook, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import { useExternalTasks } from '@/features/external-agent/application/use-external-tasks.js';
 import { createExternalAgentPort } from '@/features/external-agent/data/port.js';
 import type { ExternalAgentPort, ExternalTaskView } from '@/features/external-agent/model/types.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 it.each(['session', 'port', 'disabled'] as const)(
   '改变查询作用域（%s）后，失败或停用不继承原会话引擎与任务',
@@ -59,3 +63,38 @@ it.each(['session', 'port', 'disabled'] as const)(
     expect(result.current.tasks).toEqual([]);
   },
 );
+
+it('原生空闲会话不周期查询，宿主事件合并刷新并在卸载后退订', async () => {
+  vi.useFakeTimers();
+  let listener!: Parameters<HostBridge['subscribe']>[0];
+  const unsubscribe = vi.fn();
+  const call = vi.fn(async (method: string) => (method === 'external-agent.binding' ? null : []));
+  const bridge = {
+    call,
+    subscribe: (next: typeof listener) => {
+      listener = next;
+      return unsubscribe;
+    },
+  } as unknown as HostBridge;
+  const port = createExternalAgentPort(bridge, 'workspace');
+  const view = renderHook(() => useExternalTasks(port, 'native'));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(call).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(60000);
+  });
+  expect(call).toHaveBeenCalledTimes(2);
+  act(() => {
+    listener({ type: 'status', sessionId: 'other', phase: 'running' });
+    listener({ type: 'queue', sessionId: 'native', items: [] });
+    listener({ type: 'status', sessionId: 'native', phase: 'running' });
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  expect(call).toHaveBeenCalledTimes(4);
+  view.unmount();
+  expect(unsubscribe).toHaveBeenCalledTimes(1);
+});

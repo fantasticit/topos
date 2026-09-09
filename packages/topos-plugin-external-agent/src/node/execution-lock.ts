@@ -22,6 +22,7 @@ export async function executionExclusive<T>(
   identity: string,
   signal: AbortSignal,
   action: () => Promise<T>,
+  waitTimeoutMs = Infinity,
 ): Promise<T> {
   const exclusive = docs.runExclusive?.bind(docs);
   if (exclusive === undefined) {
@@ -31,8 +32,12 @@ export async function executionExclusive<T>(
   const key = `topos.external-agent/execution-locks/${digest(comparable)}.json`;
   const holder = randomUUID();
   let claimed = false;
+  const deadline = Date.now() + waitTimeoutMs;
   try {
     while (!claimed) {
+      if (Date.now() >= deadline) {
+        throw new Error('等待执行目录超时，请确认其他任务已结束后重试。');
+      }
       if (signal.aborted) {
         throw new Error('等待执行目录时已取消。');
       }

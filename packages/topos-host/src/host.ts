@@ -415,9 +415,7 @@ export class ToposHost {
        * 不会错，换来的是这一份的构造只有一个落点。
        */
       this.emitQueue(sessionId);
-      void refreshExternalQueue(this, sessionId).catch((error: unknown) =>
-        this.emitStatus(sessionId, 'idle', String(error)),
-      );
+      void refreshExternalQueue(this, sessionId);
     }
   }
 

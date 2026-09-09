@@ -24,6 +24,39 @@ describe('外部 Agent 可用性', () => {
   });
 });
 
+it.each([
+  [0, '', 'auth-unknown'],
+  [1, 'usage', 'incompatible'],
+  [0, 'not-json', 'auth-unknown'],
+  [1, '{"loggedIn":false}', 'not-authenticated'],
+  [1, '{"loggedIn":true}', 'incompatible'],
+  [0, '{"loggedIn":true}', 'ready'],
+] as const)('Claude认证退出%s和输出%s分别归类', async (code, output, expected) => {
+  const supervisor = fakeProcess(() => {});
+  supervisor.launch = async (options) => {
+    const auth = options.args[0] === 'auth';
+    const info =
+      options.args[0] === '--version' ? '2.1.263' : '--include-partial-messages --resume';
+    options.stdout(new TextEncoder().encode(auth ? output : info));
+    return {
+      exited: Promise.resolve({ code: auth ? code : 0 }),
+      write: async () => {},
+      end() {},
+      stop: async () => {},
+    };
+  };
+  const result = await checkExternalProfile(
+    { id: 'claude', name: 'Claude Code', provider: 'claude', command: 'claude', enabled: true },
+    supervisor,
+    {},
+    process.cwd(),
+  );
+  expect(result.state).toBe(expected);
+  if (expected === 'auth-unknown' || expected === 'incompatible') {
+    expect(result.detail).toBeDefined();
+  }
+});
+
 it('Gemini版本和必需参数可用不等于已登录，运行失败与缺失分开', async () => {
   const profile = {
     id: 'gemini',

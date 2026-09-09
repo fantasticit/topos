@@ -27,3 +27,18 @@ it('索引丢失且旧任务未结束时，用恢复账本结算，不调用实�
   await recovered.dispose();
   await manager.dispose();
 });
+
+it('限定工作区和会话时不恢复无关任务的事件流', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const own = await manager.dispatch(fixture.request, async () => false);
+  await manager.dispatch(
+    { ...fixture.request, sessionId: 'other', ownerSessionId: 'other', workspaceId: 'elsewhere' },
+    async () => false,
+  );
+  const snapshot = vi.spyOn(fixture.options.journal, 'snapshot');
+  expect((await manager.repository.list('owner', 'workspace')).map((task) => task.id)).toEqual([
+    own.id,
+  ]);
+  expect(snapshot.mock.calls.map(([id]) => id)).toEqual([own.id]);
+});

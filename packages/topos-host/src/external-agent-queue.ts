@@ -23,6 +23,23 @@ export function setExternalQueue(host: ToposHost, sessionId: string, items: read
   host.emitQueue(sessionId);
 }
 export async function refreshExternalQueue(host: ToposHost, sessionId: string): Promise<void> {
+  try {
+    await readQueue(host, sessionId);
+  } catch (error) {
+    await host.security
+      .noteGovernance({
+        type: 'execution.resolved',
+        sessionId,
+        actionSummary: 'external-agent.queue.refresh',
+        targetSummary: sessionId,
+        resourceKind: 'external-agent',
+        execution: { status: 'failed' },
+        rawInput: { error: String(error) },
+      })
+      .catch(() => undefined);
+  }
+}
+async function readQueue(host: ToposHost, sessionId: string): Promise<void> {
   const binding = await readExternalBinding(
     host.process.docs,
     sessionId,
