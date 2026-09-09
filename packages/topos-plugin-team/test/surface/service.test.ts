@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createCollaborationService } from '@/surface/service.js';
 
 function serviceWith(reply: unknown = {}) {
-  const call = vi.fn(async () => reply);
+  const call = vi.fn(async (_method: string, _params: Record<string, unknown>) => reply);
   return { service: createCollaborationService({ call } as never), call };
 }
 

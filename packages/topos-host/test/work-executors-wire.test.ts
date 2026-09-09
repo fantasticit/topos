@@ -377,4 +377,45 @@ describe('指派给成员的活，在真机上真的跑起来', () => {
       { transport: dispatchesToMember(), env: { TOPOS_TEAM: 'solo' } },
     );
   }, 60_000);
+
+  /*
+   * **档案的文件名与它声明的专家名可以不一样。**
+   *
+   * 名单那一句是按档案里的 `expert` 字段认人的（`run-wiring.ts` 的
+   * `memberRuntimesOf` 把这个工作区的档案翻一遍、比 `profile.expert`），
+   * **不是按文件名**。两者对不上很常见：用户改一次 Agent 的稳定标识、或者从别处
+   * 导入一份档案。认错的现象是名单上那句「谁在跑它」整个消失，而屏幕上没有一处
+   * 说得出为什么。变异检验：把那一比换成比文件名 → 当场红。
+   */
+  it('档案文件名与专家名不同时，按 expert 字段仍然认得出来', async () => {
+    const transport = saysNothing();
+    await withHost(
+      async (host) => {
+        await provisionModel(host);
+        await openWorkspace(host);
+        const workspace = await host.workspaceOf('w1');
+        await workspace.process.docs.write(
+          `${workspace.scope.paths.teams}/solo/TEAM.md`,
+          LOCAL_TEAM_MD,
+        );
+        await workspace.process.docs.write(
+          `${workspace.scope.paths.experts}/local-claude-code.json`,
+          LOCAL_EXPERT,
+        );
+        // 档案落在一个**与专家名无关**的文件名下——直接按名字找那一步必然落空。
+        await workspace.process.docs.write(
+          `${workspace.scope.paths.dir}/agents/agent-7f3a.json`,
+          JSON.stringify({ ...JSON.parse(LOCAL_AGENT), id: 'agent-7f3a' }),
+        );
+        await host.createSession('s1', 'w1');
+        await host.submit('s1', '先看看名单', 'workspace-write');
+        await waitIdle(host);
+
+        const sent = JSON.stringify(transport.requests[0]?.messages ?? []);
+
+        expect(sent).toContain('local-claude-code（可写）［本机 Claude Code · /opt/code/project］');
+      },
+      { transport, env: { TOPOS_TEAM: 'solo' } },
+    );
+  }, 60_000);
 });

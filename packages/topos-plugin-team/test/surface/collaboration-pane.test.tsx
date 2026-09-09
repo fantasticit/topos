@@ -707,7 +707,7 @@ describe('Agent 协作页面', () => {
       <CollaborationPane
         service={{ ...service, saveTeam }}
         workspaceId="w1"
-        experts={[{ id: 'developer', displayName: '开发工程师', canCoordinate: true }]}
+        experts={[{ id: 'developer', displayName: '开发工程师' }]}
         teams={[]}
       />,
     );

@@ -395,4 +395,51 @@ describe('工作目录在保存时校验', () => {
       expect('error' in reply).toBe(false);
     });
   });
+
+  /*
+   * **远程 Agent 的凭据取自环境变量，取不到就当场说清楚。**
+   *
+   * 这一支此前没有用例。它错掉的形态很难查：环境变量名拼错时，`host.env[name]` 是
+   * `undefined`，不拦的话会带着一个空令牌去探测，对面回 401，而屏幕上那句话说的是
+   * "远程服务拒绝了连接"——用户去查网络、去查对面的服务，唯独不会去看自己那个变量名。
+   */
+  it('探测远程 Agent 时，指定的环境变量没设置就当场说清是哪一个', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.remote.probe',
+        params: {
+          workspaceId: 'w1',
+          agentCardUrl: 'https://127.0.0.1/a2a',
+          bearerTokenEnv: 'NO_SUCH_TOKEN_ENV',
+        },
+      });
+
+      const error = (reply as { error?: { data?: { code?: string }; message?: string } }).error;
+      expect(error?.data?.code).toBe('AGENT_CREDENTIAL_MISSING');
+      // 那个变量名要出现在话里：不说是哪一个，用户没法动手。
+      expect(error?.message).toContain('NO_SUCH_TOKEN_ENV');
+    });
+  });
+
+  /*
+   * **认不出的方法不该悄悄落进"探测远程"那一支。** 这条派发是 if 链 + 兜底 return，
+   * 兜底那一格接的是探测——于是一个打错的方法名会被当成一次没有 `agentCardUrl` 的探测。
+   * 报出来的必须是"这个参数缺了"，而不是一次莫名其妙的网络请求。
+   */
+  it('方法名认不出时不会悄悄发一次远程探测', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.no-such-method',
+        params: { workspaceId: 'w1' },
+      });
+
+      expect('error' in reply).toBe(true);
+    });
+  });
 });

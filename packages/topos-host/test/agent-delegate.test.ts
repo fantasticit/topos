@@ -1,7 +1,7 @@
 import type { ProcessRunner } from '@topos/core';
 import { describe, expect, it, vi } from 'vitest';
 
-import { memberDelegateFor, memberExecutionOf } from '@/agent-delegate.js';
+import { memberDelegateFor, memberExecutionOf, memberRuntimeLabelOf } from '@/agent-delegate.js';
 
 const ok = (stdout: string) => ({
   exitCode: 0,
@@ -631,5 +631,63 @@ describe('额外可访问目录与 Codex 的信任目录', () => {
     const codexMode = seen.argv[seen.argv.indexOf('-s') + 1];
 
     expect([claudeMode, codexMode]).toEqual(['acceptEdits', 'workspace-write']);
+  });
+});
+
+/**
+ * **名单上那句「谁在跑它」。** 它进的是团长的系统提示词，因此三件事都要钉住：
+ *
+ *  - **内置那一档不写**。内置是缺省形态，每行都挂一个「内置」只会把真正的例外
+ *    （本机命令行、远程服务）淹掉。
+ *  - **工作目录要说出来**。团长写工作项细节时要给出必读文件的路径，而那些路径的基准
+ *    是成员那一侧的起点，不是工作区根——实测那次事故的另一半正是这个。
+ *  - **命令路径一个字都不出现**。那是敏感部署细节，与 `memberExecutionOf` 同一条界线。
+ */
+describe('成员运行方式的那一句', () => {
+  const profileWith = (overrides: Record<string, unknown>) =>
+    ({
+      id: 'x',
+      displayName: 'x',
+      description: 'x',
+      instructions: 'x',
+      expert: 'x',
+      tools: [],
+      writable: false,
+      ...overrides,
+    }) as never;
+
+  it('内置运行时不写这一句', () => {
+    expect(memberRuntimeLabelOf(profileWith({ runtime: { kind: 'topos' } }))).toBeUndefined();
+  });
+
+  it('远程服务只说是远程，不带地址', () => {
+    expect(
+      memberRuntimeLabelOf(
+        profileWith({ runtime: { kind: 'a2a', agentCardUrl: 'https://127.0.0.1/a2a' } }),
+      ),
+    ).toBe('远程 Agent 服务');
+  });
+
+  it.each([
+    ['claude-code', '本机 Claude Code'],
+    ['codex', '本机 Codex'],
+  ])('本机 %s 报出产品名，且不带命令路径', (provider, expected) => {
+    const label = memberRuntimeLabelOf(
+      profileWith({ runtime: { kind: 'local-cli', provider, command: '/secret/location/cli' } }),
+    );
+
+    expect(label).toBe(expected);
+    expect(label).not.toContain('/secret/location');
+  });
+
+  it('配了工作目录就把它一并说出来', () => {
+    expect(
+      memberRuntimeLabelOf(
+        profileWith({
+          workdir: '/opt/code/project',
+          runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
+        }),
+      ),
+    ).toBe('本机 Claude Code · /opt/code/project');
   });
 });
