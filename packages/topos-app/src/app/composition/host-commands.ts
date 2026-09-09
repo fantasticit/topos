@@ -399,14 +399,11 @@ export async function unarchiveSession(
 ): Promise<readonly UiSession[] | undefined> {
   try {
     await bridge.call('session.unarchive', { sessionId, workspaceId });
-    const scope = workspaceId === '' ? undefined : { workspaceId };
-    const sessions = asSessions(await bridge.call('session.list', scope));
-    dispatch({ type: 'hydrate', sessions });
-    return sessions;
   } catch (error) {
     dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
     return undefined;
   }
+  return reloadSessions(bridge, workspaceId, dispatch);
 }
 
 /**

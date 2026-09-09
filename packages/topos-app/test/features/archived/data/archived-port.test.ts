@@ -17,12 +17,15 @@ import {
 } from '@/features/archived/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
-function fakeBridge(reply: unknown = { tasks: [], unreadable: [] }) {
+function fakeBridge(reply: unknown = { tasks: [], unreadable: [] }, fails = false) {
   const calls: Array<{ method: string; params?: Record<string, unknown> }> = [];
   const bridge = {
     calls,
     call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
       calls.push({ method, ...(params === undefined ? {} : { params }) });
+      if (fails) {
+        throw new Error('连接已断开');
+      }
       return reply;
     }),
     attach: vi.fn(),
@@ -62,7 +65,7 @@ describe('方法名与范围', () => {
   });
 });
 
-describe('改动之后要让任务列表跟着变', () => {
+describe('恢复之后要让任务列表跟着变', () => {
   /*
    * **端到端实测出来的洞。** 归档页里恢复一条任务，宿主那边确实恢复了（归档页不再有它、
    * 盘上标记也清了），但**侧边栏的任务列表纹丝不动**——它是另一份状态，只有重新
@@ -71,16 +74,26 @@ describe('改动之后要让任务列表跟着变', () => {
    *
    * 组件用例照不出它：那一层的端口是 mock 的，侧栏根本不在视野里。
    */
-  it('恢复、永久删除、清空成功之后各招呼一次', async () => {
+  it('恢复成功之后招呼一次', async () => {
+    const bridge = fakeBridge();
+    const changed = vi.fn();
+
+    await createArchivedPort(bridge, changed).unarchive({ sessionId: 's1', workspaceId: 'w1' });
+
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('删除与清空不招呼——它们动的都是任务列表里本来就没有的东西', async () => {
     const bridge = fakeBridge({ deleted: 1, failed: 0 });
     const changed = vi.fn();
     const port = createArchivedPort(bridge, changed);
 
-    await port.unarchive({ sessionId: 's1', workspaceId: 'w1' });
     await port.remove({ sessionId: 's1', workspaceId: 'w1' });
     await port.purge('w1');
 
-    expect(changed).toHaveBeenCalledTimes(3);
+    // 重拉一次必然拿回同一份列表：白付一趟 RPC，还会在"删成功、列失败"时弹一条
+    // 与用户这次动作无关的错误。
+    expect(changed).not.toHaveBeenCalled();
   });
 
   it('只列一列不算改动，不必惊动任务列表', async () => {
@@ -93,15 +106,13 @@ describe('改动之后要让任务列表跟着变', () => {
   });
 
   it('失败时不招呼——什么都没变，重拉一次只会让人以为变了', async () => {
-    const bridge = {
-      call: vi.fn().mockRejectedValue(new Error('连接已断开')),
-      attach: vi.fn(),
-      detach: vi.fn(),
-    } as never;
     const changed = vi.fn();
 
     await expect(
-      createArchivedPort(bridge, changed).unarchive({ sessionId: 's1', workspaceId: 'w1' }),
+      createArchivedPort(fakeBridge(undefined, true), changed).unarchive({
+        sessionId: 's1',
+        workspaceId: 'w1',
+      }),
     ).rejects.toThrow();
 
     expect(changed).not.toHaveBeenCalled();
