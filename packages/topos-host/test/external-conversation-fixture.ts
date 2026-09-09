@@ -13,7 +13,7 @@ export function mixedSupervisor(
   const supervisor: ProcessSupervisor = {
     dispose: () => native.dispose(),
     async launch(options) {
-      if (!['codex', 'claude'].includes(options.command)) {
+      if (!['codex', 'claude', 'gemini'].includes(options.command)) {
         return native.launch(options);
       }
       starts.push(options.command);
@@ -24,6 +24,33 @@ export function mixedSupervisor(
           finish = resolve;
         }),
         async write(text) {
+          if (options.command === 'gemini') {
+            prompts.push(text);
+            output({ type: 'init', session_id: 'gemini-original', model: 'gemini-test' });
+            if (fileOutput) {
+              const file = path.join(options.cwd, fileOutput.name);
+              await writeFile(file, fileOutput.content);
+              output({
+                type: 'tool_use',
+                tool_id: 'gemini-file',
+                tool_name: 'write_file',
+                parameters: { file_path: file, content: fileOutput.content },
+              });
+              output({
+                type: 'tool_result',
+                tool_id: 'gemini-file',
+                status: 'success',
+                output: 'WRITTEN',
+              });
+            }
+            output({ type: 'message', role: 'assistant', content: 'GEMINI_REPLY', delta: true });
+            output({
+              type: 'result',
+              status: 'success',
+              stats: { input_tokens: 100, output_tokens: 9, cached: 50 },
+            });
+            return;
+          }
           if (options.command === 'claude') {
             prompts.push(text);
             output({ type: 'system', subtype: 'init', session_id: 'claude-original' });

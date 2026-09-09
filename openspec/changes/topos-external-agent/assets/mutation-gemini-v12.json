@@ -1,0 +1,12 @@
+[
+  {
+    "case": "exit-status",
+    "exitCode": 1,
+    "failedTests": 1
+  },
+  {
+    "case": "resume",
+    "exitCode": 1,
+    "failedTests": 1
+  }
+]

@@ -101,8 +101,8 @@ function upsertArgs(
   take: (flag: string, fallback?: string) => string | undefined,
 ): ExternalArgs {
   const provider = take('--provider');
-  if (provider !== 'codex' && provider !== 'claude') {
-    throw new Error('--provider 只接受 codex 或 claude。');
+  if (provider !== 'codex' && provider !== 'claude' && provider !== 'gemini') {
+    throw new Error('--provider 只接受 codex、claude 或 gemini。');
   }
   const enabled = take('--enabled', 'true');
   if (enabled !== 'true' && enabled !== 'false') {

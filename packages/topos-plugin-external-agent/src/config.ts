@@ -20,6 +20,7 @@ const DEFAULTS: ExternalAgentConfig = {
       enabled: true,
     },
     { id: 'claude', name: 'Claude Code', provider: 'claude', command: 'claude', enabled: true },
+    { id: 'gemini', name: 'Gemini CLI', provider: 'gemini', command: 'gemini', enabled: true },
   ],
 };
 
@@ -46,7 +47,7 @@ export function profileOf(raw: unknown): AgentProfile {
   if (typeof value.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,31}$/u.test(value.id)) {
     throw new Error('档案标识必须是 1 至 32 位小写字母、数字或连字符。');
   }
-  if (value.provider !== 'codex' && value.provider !== 'claude') {
+  if (value.provider !== 'codex' && value.provider !== 'claude' && value.provider !== 'gemini') {
     throw new Error('不支持指定的外部 Agent 类型。');
   }
   if (typeof value.enabled !== 'boolean') {

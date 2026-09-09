@@ -1,7 +1,7 @@
 export interface ExternalProfile {
   readonly id: string;
   readonly name: string;
-  readonly provider: 'codex' | 'claude';
+  readonly provider: 'codex' | 'claude' | 'gemini';
   readonly command: string;
   readonly enabled: boolean;
   readonly model?: string;
@@ -119,3 +119,14 @@ export const TASK_STATUS_LABELS: Readonly<Record<string, string>> = {
   cancelled: '已停止',
   interrupted: '执行中断',
 };
+
+export const EXTERNAL_PROVIDER_NAMES = {
+  codex: 'Codex',
+  claude: 'Claude Code',
+  gemini: 'Gemini CLI',
+} as const;
+export const EXTERNAL_PROVIDER_GUIDES = {
+  codex: 'https://developers.openai.com/codex/cli',
+  claude: 'https://code.claude.com/docs/en/quickstart',
+  gemini: 'https://geminicli.com/docs/get-started/authentication/',
+} as const;

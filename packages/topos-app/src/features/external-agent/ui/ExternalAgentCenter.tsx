@@ -3,6 +3,8 @@ import { Alert, Button, Input, Switch } from 'antd';
 import { RefreshCw } from 'lucide-react';
 import {
   AVAILABILITY_LABELS,
+  EXTERNAL_PROVIDER_NAMES,
+  EXTERNAL_PROVIDER_GUIDES,
   type ExternalAgentPort,
   type ExternalProfile,
   type Availability,
@@ -51,7 +53,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
         <p>暂无外部 Agent 档案。可恢复内置档案后指定程序路径。</p>
       ) : null}
       <div className={styles.actions}>
-        {(['codex', 'claude'] as const)
+        {(['codex', 'claude', 'gemini'] as const)
           .filter((provider) => !profiles.some((item) => item.id === provider))
           .map((provider) => (
             <Button
@@ -60,7 +62,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
                 const profile: ExternalProfile = {
                   id: provider,
                   provider,
-                  name: provider === 'codex' ? 'Codex' : 'Claude Code',
+                  name: EXTERNAL_PROVIDER_NAMES[provider],
                   command: provider,
                   enabled: true,
                 };
@@ -70,7 +72,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
                   .catch((failure: unknown) => setError(String(failure)));
               }}
             >
-              恢复 {provider === 'codex' ? 'Codex' : 'Claude Code'} 档案
+              恢复 {EXTERNAL_PROVIDER_NAMES[provider]} 档案
             </Button>
           ))}
       </div>
@@ -104,10 +106,7 @@ function ProfileCard(props: {
       setBusy(false);
     }
   };
-  const guide =
-    profile.provider === 'codex'
-      ? 'https://developers.openai.com/codex/cli'
-      : 'https://code.claude.com/docs/en/quickstart';
+  const guide = EXTERNAL_PROVIDER_GUIDES[profile.provider];
   return (
     <article className={styles.card}>
       <header className={styles.actions}>

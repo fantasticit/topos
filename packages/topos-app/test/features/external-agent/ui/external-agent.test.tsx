@@ -1,10 +1,12 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { NewEngineSession } from '@/features/external-agent/ui/NewEngineSession.js';
 import { ExternalAgentCenter } from '@/features/external-agent/ui/ExternalAgentCenter.js';
 import { createExternalAgentPort } from '@/features/external-agent/data/port.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+
+afterEach(cleanup);
 
 const profile = { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true };
 function fixture() {
@@ -47,4 +49,23 @@ it('配置页检查并保存程序路径和可选模型，未收集模型密钥'
   );
   await userEvent.click(screen.getByRole('button', { name: '检查 Codex 状态' }));
   await waitFor(() => expect(call).toHaveBeenCalledWith('external-agent.check', { id: 'codex' }));
+});
+
+it('已有配置可添加Gemini档案并选择，模型沿用CLI配置', async () => {
+  const { port, call } = fixture();
+  const view = render(<ExternalAgentCenter port={port} />);
+  await userEvent.click(await screen.findByRole('button', { name: '恢复 Gemini CLI 档案' }));
+  await waitFor(() =>
+    expect(call).toHaveBeenCalledWith('external-agent.upsert', {
+      profile: {
+        id: 'gemini',
+        provider: 'gemini',
+        name: 'Gemini CLI',
+        command: 'gemini',
+        enabled: true,
+      },
+    }),
+  );
+  expect(screen.getByLabelText('Gemini CLI 模型')).toHaveProperty('value', '');
+  view.unmount();
 });

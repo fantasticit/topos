@@ -52,3 +52,45 @@ it.runIf(process.platform === 'win32')(
     }
   },
 );
+
+it.skipIf(process.platform !== 'win32')(
+  'PATH优先，缺失时发现fnm稳定安装目录并跳过WindowsApps别名',
+  async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-gemini-path-'));
+    try {
+      const appData = path.join(root, 'Roaming');
+      const bin = path.join(appData, 'fnm/node-versions/v22.17.0/installation');
+      const alias = path.join(root, 'Microsoft/WindowsApps');
+      const chosen = path.join(root, 'chosen');
+      await mkdir(bin, { recursive: true });
+      await mkdir(alias, { recursive: true });
+      await mkdir(chosen, { recursive: true });
+      await writeFile(path.join(bin, 'gemini.cmd'), 'CLI');
+      await writeFile(path.join(alias, 'gemini.exe'), 'ALIAS');
+      await writeFile(path.join(chosen, 'gemini.cmd'), 'CHOSEN');
+      expect(
+        await resolveProgram('gemini', { PATH: alias, APPDATA: appData, USERPROFILE: root }),
+      ).toBe(path.join(bin, 'gemini.cmd'));
+      expect(
+        await resolveProgram('gemini', {
+          PATH: `"${chosen}"`,
+          APPDATA: appData,
+          USERPROFILE: root,
+        }),
+      ).toBe(path.join(chosen, 'gemini.cmd'));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+it('显式路径不存在时保留ENOENT，不改用另一个已安装版本', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-explicit-cli-'));
+  try {
+    await expect(
+      resolveProgram(path.join(root, 'missing-cli.exe'), { PATH: '' }),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

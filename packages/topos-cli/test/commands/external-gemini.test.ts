@@ -1,0 +1,68 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { expect, it } from 'vitest';
+import { parseArgs } from '@/commands/args.js';
+import { runCommand } from '@/commands/run.js';
+import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
+import type { ProcessSupervisor } from '@topos/plugin-external-agent';
+it('CLI无主模型运行Gemini并从保存的绑定恢复，不重复创建CLI会话', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-gemini-cli-'));
+  const native = createNodeProcessSupervisor();
+  const launches: string[][] = [];
+  const supervisor: ProcessSupervisor = {
+    dispose: () => native.dispose(),
+    launch: async (options) => {
+      if (options.command !== 'gemini') {
+        return native.launch(options);
+      }
+      launches.push([...options.args]);
+      let finish!: (exit: { code: number }) => void;
+      const emit = (value: unknown) => options.stdout(Buffer.from(`${JSON.stringify(value)}\n`));
+      return {
+        exited: new Promise((resolve) => {
+          finish = resolve;
+        }),
+        stop: async () => finish({ code: 0 }),
+        end: () => finish({ code: 0 }),
+        write: async () => {
+          emit({ type: 'init', session_id: 'same-session', model: 'gemini' });
+          emit({ type: 'message', role: 'assistant', content: 'REPLY', delta: true });
+          emit({ type: 'result', status: 'success' });
+        },
+      };
+    },
+  };
+  try {
+    const deps = {
+      io: { out: (_text: string) => {}, err: (_text: string) => {} },
+      env: { AGENT_HOME: home },
+      homedir: home,
+      externalSupervisor: supervisor,
+      connect: async () => {
+        throw new Error('不能依赖主模型');
+      },
+    };
+    for (const extra of [['--agent', 'gemini', '--project', home], []]) {
+      const args = parseArgs([
+        'run',
+        'TASK',
+        '--session',
+        'gemini-session',
+        '--json',
+        '--authorize-external-task',
+        ...extra,
+      ]);
+      if (args.kind !== 'run') {
+        throw new Error('参数解析失败');
+      }
+      expect(await runCommand(args, deps)).toBe(0);
+    }
+    expect(launches).toHaveLength(2);
+    expect(launches[0]).not.toContain('--resume');
+    expect(launches[1]).toContain('same-session');
+  } finally {
+    await native.dispose();
+    await rm(home, { recursive: true, force: true });
+  }
+});

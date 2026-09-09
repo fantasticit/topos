@@ -115,7 +115,7 @@ export function managerFixture() {
         throw new Error('本用例不合入');
       },
     },
-    adapters: { codex: adapter, claude: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter },
     async work() {
       return wired;
     },

@@ -47,7 +47,7 @@ it.each(['completed', 'failed', 'cancelled'] as const)(
     };
     const manager = createExternalManager({
       ...fixture.options,
-      adapters: { codex: adapter, claude: adapter },
+      adapters: { codex: adapter, claude: adapter, gemini: adapter },
     });
     fixture.connect(manager.executor);
     try {

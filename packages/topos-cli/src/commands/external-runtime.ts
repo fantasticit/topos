@@ -13,6 +13,7 @@ import {
   createDirectSubmitter,
   createCodexAdapter,
   createClaudeAdapter,
+  createGeminiAdapter,
   readExternalConfig,
   checkExternalProfile,
   type ProcessSupervisor,
@@ -56,6 +57,7 @@ export function createCliExternalRuntime(
     adapters: {
       codex: createCodexAdapter(supervisor, cleanEnv),
       claude: createClaudeAdapter(supervisor, cleanEnv),
+      gemini: createGeminiAdapter(supervisor, cleanEnv),
     },
     openSession: open,
     emitWork: (task) => (event) =>

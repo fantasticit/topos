@@ -202,3 +202,9 @@ Windows 先把监督进程加入带 `KILL_ON_JOB_CLOSE` 的 Job Object，再允�
 ![V12-2 暗色窄窗口](assets/gemini-dark-narrow-v12.png)
 
 [可编辑源](assets/ux-gemini-v12.html)。草图为示意状态，非实现截图。沿用亮暗主题、键盘@选择、Esc关闭与长路径换行。官方依据：[headless](https://geminicli.com/docs/cli/headless/)、[认证](https://geminicli.com/docs/get-started/authentication/)、[配置](https://geminicli.com/docs/reference/configuration/)。
+
+### v12 补充：cc-switch 检测与 Gemini 任务信任
+
+参考 cc-switch `src-tauri/src/commands/misc.rs` 的检测次序：显式路径和 PATH 中实际默认安装优先，只有未命中才扫描用户安装目录（npm、fnm、nvm、Volta、pnpm、Bun及Unix常见目录）。不启动登录shell、不自动运行WindowsApps别名、不搜索任务目录。显式路径缺失保留ENOENT，已有程序的版本/环境失败标为不兼容，不静默改用旧安装。来源：https://github.com/farion1231/cc-switch/blob/main/src-tauri/src/commands/misc.rs 。
+
+本机真实Gemini 0.59.0试运行显示未信任目录会覆盖yolo为default。采用CLI已公开的`--skip-trust`，只信任当前CLI会话的实际执行目录；仅在Topos任务已授权后设置，不修改用户trustedFolders.json或生成永久放行规则。help检查将此能力列为必要条件。官方依据：https://geminicli.com/docs/cli/trusted-folders/ 。实际输入继续完整走非TTY stdin（无额外提示词拼接），认证仍由CLI自身负责。

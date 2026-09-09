@@ -35,3 +35,5 @@ export { externalFileMessage, externalFilePaths } from './file-message.js';
 export { presentationRunId } from './presentation-frame.js';
 
 export { restoreTurnSummaries } from './turn-history.js';
+
+export { createGeminiAdapter } from './providers/gemini.js';

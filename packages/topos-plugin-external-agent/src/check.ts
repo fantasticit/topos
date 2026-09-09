@@ -24,30 +24,45 @@ export async function checkExternalProfile(
   const base = {
     profileId: profile.id,
     checkedAt: Date.now(),
-    guideUrl:
-      profile.provider === 'codex'
-        ? 'https://developers.openai.com/codex/cli'
-        : 'https://code.claude.com/docs/en/setup',
+    guideUrl: {
+      codex: 'https://developers.openai.com/codex/cli',
+      claude: 'https://code.claude.com/docs/en/setup',
+      gemini: 'https://geminicli.com/docs/get-started/authentication/',
+    }[profile.provider],
   };
   const env = providerEnvironment(environment);
   let version: string;
   try {
     const result = await capture(supervisor, profile.command, ['--version'], cwd, env);
     if (result.error !== undefined) {
-      return { ...base, state: 'not-installed', detail: result.error };
+      return {
+        ...base,
+        state: missingProgram(result.error) ? 'not-installed' : 'incompatible',
+        detail: result.error,
+      };
     }
     version = result.stdout.toString('utf8').trim();
     if (result.code !== 0 || version === '') {
-      return { ...base, state: 'incompatible' };
+      return {
+        ...base,
+        state: 'incompatible',
+        detail:
+          result.stderr.toString('utf8').trim() || '程序未返回有效版本，请检查程序路径和运行环境。',
+      };
     }
   } catch (error) {
-    return { ...base, state: 'not-installed', detail: errorText(error) };
+    return {
+      ...base,
+      state:
+        (error as { code?: string })?.code === 'ENOENT' || missingProgram(errorText(error))
+          ? 'not-installed'
+          : 'incompatible',
+      detail: errorText(error),
+    };
   }
   try {
-    const state =
-      profile.provider === 'codex'
-        ? await checkCodex(profile, supervisor, env, cwd)
-        : await checkClaude(profile, supervisor, env, cwd);
+    const checks = { codex: checkCodex, claude: checkClaude, gemini: checkGemini };
+    const state = await checks[profile.provider](profile, supervisor, env, cwd);
     return { ...base, version, state };
   } catch (error) {
     return { ...base, version, state: 'auth-unknown', detail: errorText(error) };
@@ -116,4 +131,23 @@ async function checkCodex(
     rpc.close(new Error('检测结束。'));
     await child.stop();
   }
+}
+
+function missingProgram(message: string): boolean {
+  return /ENOENT|未找到程序/iu.test(message);
+}
+async function checkGemini(
+  profile: AgentProfile,
+  supervisor: ProcessSupervisor,
+  env: Readonly<Record<string, string>>,
+  cwd: string,
+): Promise<AgentAvailabilityState> {
+  const result = await capture(supervisor, profile.command, ['--help'], cwd, env);
+  const help = result.stdout.toString('utf8');
+  return result.code === 0 &&
+    ['--output-format', '--resume', '--approval-mode', '--skip-trust'].every((flag) =>
+      help.includes(flag),
+    )
+    ? 'auth-unknown'
+    : 'incompatible';
 }

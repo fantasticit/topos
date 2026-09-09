@@ -9,6 +9,7 @@ import {
   sessionCacheKey,
   createCodexAdapter,
   createClaudeAdapter,
+  createGeminiAdapter,
   createDirectSubmitter,
   createConversationSubmitter,
   checkExternalProfile,
@@ -72,6 +73,7 @@ function createRuntime(host: ToposHost) {
     adapters: {
       codex: createCodexAdapter(supervisor, env),
       claude: createClaudeAdapter(supervisor, env),
+      gemini: createGeminiAdapter(supervisor, env),
     },
     openSession,
     observeExecution: presentation.observe,

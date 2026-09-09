@@ -75,7 +75,7 @@ describe('外部任务授权', () => {
     };
     const manager = createExternalManager({
       ...fixture.options,
-      adapters: { codex: adapter, claude: adapter },
+      adapters: { codex: adapter, claude: adapter, gemini: adapter },
     });
     fixture.connect(manager.executor);
     const task = await manager.dispatch(fixture.request, async () => true);

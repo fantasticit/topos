@@ -221,3 +221,17 @@ v10 最终正常推送门禁通过，c1b3fc4c已推送：生产构建、受影�
 行为回归覆盖零汇总回退、重复消息、不同路径版本、替代旧版重放、滞后资料库、跨轮分组、真实文件名和用量页入口。两项后端变异分别检出1条失败，源码逐字节恢复，见[mutation-v11-results.json](assets/mutation-v11-results.json)。UX初稿2d3ada19先于实现归档。独立审查无must-fix，建议的真实同名文件及恢复幂等测试已补充。
 
 v11 最终正常pre-push门禁通过，bbff45c8已推送：生产构建、受影响包typecheck以及客户端/宿主/CLI/插件/工具/桌面选定回归完成，未绕过hooks。实际网页与数据恢复已生效，PR同步v11事前设计图和验收记录。
+
+## v12 Gemini CLI 与安装发现（2026-09-09）
+
+已安装官方npm包 @google/gemini-cli 0.59.0，Node要求>=20。本机稳定安装在fnm的Node22目录，已通过管理接口将Gemini档案加入现有网页预览配置，模型留空沿用CLI默认。未覆盖用户CLI认证或模型配置。CLI --version/--help能力核验、网页状态检查通过，显示认证状态未知；真实非TTY试运行明确返回尚未配置认证，不能据此声称Google模型成功调用。用户需先在终端运行gemini并完成认证。
+
+协议经本地Clowder的GeminiAgentService/gemini-event-parser、官方headless文档和本机0.59.0 bundle交叉核验；stdin、精确UUID恢复、message/tool_use/tool_result/result.stats字段一致。只有有效初始化、成功result和exit0同时成立才成功；警告、错误、未知事件、重复终态、无终态退出与取消有专门回归。公开协议不包含思考时不构造虚假思考内容。
+
+桌面真实ToposHost+测试Gemini验证Codex→Gemini→Gemini连续对话、共享已结算历史、保持同一Provider会话、生成原生产物及用量，用户会话只有1个。CLI正式参数/提交入口无主模型执行和恢复Gemini通过。网页实际三档案并列、检查Gemini版本0.59.0、@菜单选择Gemini成功；未发起额外模型调用，测试产生的空草稿已归档。
+
+独立审查直接读取本机CLI bundle并运行插件定向12条通过，无must-fix。插件整包34文件86条通过；后补显式缺失路径回归，定向13条通过。桌面/CLI各1条集成、UI3条通过；类型检查和lint另执行。终态退出码与精确resume两项变异各检出1条失败并逐字节恢复，见[mutation-gemini-v12.json](assets/mutation-gemini-v12.json)。
+
+按用户补充参考cc-switch：PATH优先、fnm等用户目录回退、WindowsApps自动别名跳过、已安装但不可运行与未安装区分。测试覆盖PATH优先于已知旧安装、fnm目录发现、带引号PATH、显式路径缺失不回退。
+
+已知口子：本机尚未配置Gemini认证，真实Google模型成功调用、真实Gemini文件开发/取消恢复/合入闭环待登录后验收；不把测试Provider通过替代此结论。

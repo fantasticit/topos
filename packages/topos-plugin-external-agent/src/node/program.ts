@@ -1,3 +1,4 @@
+import { cliInstallDirectories } from './cli-paths.js';
 import { access, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
@@ -11,6 +12,10 @@ export async function resolveProgram(
   env: Readonly<Record<string, string>>,
 ): Promise<string> {
   if (path.isAbsolute(command)) {
+    await access(command, constants.X_OK);
+    if (!(await stat(command)).isFile()) {
+      throw new Error('程序路径不是文件。');
+    }
     return command;
   }
   if (command.includes('/') || command.includes('\\')) {
@@ -21,10 +26,49 @@ export async function resolveProgram(
     process.platform === 'win32' && path.extname(command) === ''
       ? (variable(env, 'PATHEXT') ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)
       : [''];
-  for (const directory of [
-    ...searchPath.split(path.delimiter),
-    ...userInstallDirectories(command, env),
+  for (const load of [
+    async () => searchPath.split(path.delimiter),
+    () => cliInstallDirectories(command, env),
   ]) {
+    const found = await findProgram(command, extensions, await load());
+    if (found) {
+      return found;
+    }
+  }
+  throw Object.assign(new Error(`未找到程序：${command}。请安装程序或指定其绝对路径。`), {
+    code: 'ENOENT',
+  });
+}
+
+export function programEnvironment(
+  input: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  if (process.platform !== 'win32') {
+    return input;
+  }
+  const root = process.env.SystemRoot ?? process.env.windir;
+  if (root === undefined || !path.isAbsolute(root)) {
+    throw new Error('无法确定 Windows 系统目录。');
+  }
+  const env = Object.fromEntries(
+    Object.entries(input).filter(([key]) => !['comspec', 'systemroot'].includes(key.toLowerCase())),
+  );
+  return { ...env, SystemRoot: root, ComSpec: path.join(root, 'System32', 'cmd.exe') };
+}
+
+async function findProgram(
+  command: string,
+  extensions: readonly string[],
+  directories: readonly string[],
+): Promise<string | undefined> {
+  for (const rawDirectory of directories) {
+    const directory = rawDirectory.trim().replace(/^"(.*)"$/u, '$1');
+    if (
+      process.platform === 'win32' &&
+      /\/microsoft\/windowsapps(?:\/|$)/iu.test(directory.replaceAll('\\', '/'))
+    ) {
+      continue;
+    }
     if (!path.isAbsolute(directory)) {
       continue;
     }
@@ -40,39 +84,5 @@ export async function resolveProgram(
       }
     }
   }
-  throw Object.assign(new Error(`未找到程序：${command}。请安装程序或指定其绝对路径。`), {
-    code: 'ENOENT',
-  });
-}
-
-function userInstallDirectories(command: string, env: Readonly<Record<string, string>>): string[] {
-  const name = path.parse(command).name.toLowerCase();
-  if (name !== 'claude' && name !== 'codex') {
-    return [];
-  }
-  const directories: string[] = [];
-  const home = variable(env, process.platform === 'win32' ? 'USERPROFILE' : 'HOME');
-  if (name === 'claude' && home && path.isAbsolute(home)) {
-    directories.push(path.join(home, '.local', 'bin'));
-  }
-  const appData = variable(env, 'APPDATA');
-  if (process.platform === 'win32' && appData && path.isAbsolute(appData)) {
-    directories.push(path.join(appData, 'npm'));
-  }
-  return directories;
-}
-export function programEnvironment(
-  input: Readonly<Record<string, string>>,
-): Readonly<Record<string, string>> {
-  if (process.platform !== 'win32') {
-    return input;
-  }
-  const root = process.env.SystemRoot ?? process.env.windir;
-  if (root === undefined || !path.isAbsolute(root)) {
-    throw new Error('无法确定 Windows 系统目录。');
-  }
-  const env = Object.fromEntries(
-    Object.entries(input).filter(([key]) => !['comspec', 'systemroot'].includes(key.toLowerCase())),
-  );
-  return { ...env, SystemRoot: root, ComSpec: path.join(root, 'System32', 'cmd.exe') };
+  return undefined;
 }

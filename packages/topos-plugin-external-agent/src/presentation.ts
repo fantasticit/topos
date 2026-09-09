@@ -84,10 +84,16 @@ export function createProviderPresentation(
     return { events, files };
   }
   return {
-    observe: (data) =>
-      provider === 'codex'
-        ? codexObservation(record(data), { tools, start, progress, end })
-        : claude(record(data)),
+    observe: (data) => {
+      const state = { tools, start, progress, end };
+      if (provider === 'codex') {
+        return codexObservation(record(data), state);
+      }
+      if (provider === 'gemini') {
+        return geminiObservation(record(data), state);
+      }
+      return claude(record(data));
+    },
     finish: (status) => finishActivities(turn, tools, pending, end, status),
   };
 }
@@ -281,4 +287,50 @@ export function providerThought(data: unknown): string | undefined {
     return typeof params.delta === 'string' ? params.delta : undefined;
   }
   return undefined;
+}
+
+function geminiObservation(
+  value: Record<string, unknown>,
+  state: ReturnType<typeof createToolState>,
+) {
+  const events: AgentEvent[] = [];
+  const files: string[] = [];
+  if (
+    value.type === 'tool_use' &&
+    typeof value.tool_id === 'string' &&
+    typeof value.tool_name === 'string'
+  ) {
+    const aliases: Record<string, string> = {
+      run_shell_command: 'Bash',
+      read_file: 'Read',
+      read_many_files: 'Read',
+      write_file: 'Write',
+      replace: 'Edit',
+      search_file_content: 'Grep',
+      grep_search: 'Grep',
+      glob: 'Glob',
+      list_directory: 'Glob',
+    };
+    const name = aliases[value.tool_name] ?? value.tool_name;
+    const input = record(value.parameters);
+    const file = input.file_path ?? input.absolute_path;
+    const paths =
+      ['write_file', 'replace'].includes(value.tool_name) && typeof file === 'string' ? [file] : [];
+    events.push(...state.start(value.tool_id, name, claudeKind(name), input, paths));
+  } else if (value.type === 'tool_result' && typeof value.tool_id === 'string') {
+    const text =
+      typeof value.output === 'string' ? value.output : String(record(value.error).message ?? '');
+    events.push(...state.progress(value.tool_id, text));
+    events.push(...state.end(value.tool_id, value.status === 'success' ? 'ok' : 'error'));
+    if (value.status === 'success') {
+      files.push(...(state.tools.get(value.tool_id)?.files ?? []));
+    }
+  } else if (
+    value.type === 'error' &&
+    value.severity === 'warning' &&
+    typeof value.message === 'string'
+  ) {
+    events.push({ type: 'notice', level: 'warn', message: value.message });
+  }
+  return { events, files };
 }
