@@ -506,6 +506,12 @@ export async function retrieveArtifact(
   bridge: HostBridge | undefined,
   id: string,
   injected: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined,
+  /**
+   * 这件产物在哪个工作区。**不给就落到当前选中的那个**——宿主在分派任何库方法之前
+   * 就按它取工作区（`library-control.ts`），所以命令面板搜到别处的文件时必须带上，
+   * 否则拿当前工作区去查那个 id，只会答"查不到"。
+   */
+  workspaceId?: string | undefined,
 ): Promise<RetrievedPayload | undefined> {
   if (injected !== undefined) {
     return injected(id);
@@ -513,7 +519,8 @@ export async function retrieveArtifact(
   if (bridge === undefined) {
     return undefined;
   }
-  return retrievePayloadOf(await bridge.call('library.retrieve', { id }));
+  const params = workspaceId === undefined ? { id } : { id, workspaceId };
+  return retrievePayloadOf(await bridge.call('library.retrieve', params));
 }
 
 export function composerPlacementOf(

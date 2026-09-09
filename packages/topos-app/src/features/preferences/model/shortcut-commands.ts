@@ -7,6 +7,7 @@ export const SHORTCUT_COMMANDS: readonly {
 }[] = [
   { id: 'openSettings', label: '打开设置' },
   { id: 'findConversation', label: '对话内搜索' },
+  { id: 'openCommandPalette', label: '打开命令面板' },
   { id: 'newTask', label: '开始新对话' },
   { id: 'stopGeneration', label: '停止生成' },
   { id: 'previousTask', label: '上一个任务' },

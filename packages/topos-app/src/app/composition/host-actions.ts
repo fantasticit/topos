@@ -56,7 +56,13 @@ export interface HostActions {
   explainArtifact(id: string): Promise<ArtifactExplanation | undefined>;
   /** 在系统文件管理器里打开这件产物所在的位置。 */
   deleteArtifactFile(id: string, workspaceId: string): Promise<void>;
-  revealArtifact(id: string): Promise<void>;
+  /**
+   * 在系统文件管理器里打开这件产物所在的位置。
+   *
+   * **`workspaceId` 要传**：宿主按它取工作区（不传就落到当前选中的那个），而命令面板
+   * 搜得到别处的文件——不传的话宿主拿当前工作区去查别处的 id，只会答"查不到"。
+   */
+  revealArtifact(id: string, workspaceId?: string): Promise<void>;
   /**
    * 在系统文件管理器里打开一个工作区的文件夹。
    *
@@ -128,7 +134,7 @@ export function createHostActions(
     explainArtifact: (id) => explainArtifact(bridge, id, workspaceId),
     deleteArtifactFile: (id, targetWorkspaceId) =>
       deleteArtifactFile(bridge, id, targetWorkspaceId),
-    revealArtifact: (id) => revealArtifact(bridge, id, workspaceId),
+    revealArtifact: (id, from) => revealArtifact(bridge, id, from ?? workspaceId),
     revealWorkspace: (id) => openWorkspaceFolder(bridge, id, dispatch),
     uploadFile: (name, bytes) => uploadFile(bridge, name, bytes, workspaceId),
     uploadFilePath: (source) => uploadFilePath(bridge, source, workspaceId),

@@ -39,3 +39,8 @@ export {
   lastUserRowId,
   lastUserSignal,
 } from '@/features/conversation/model/transcript/last-user-row.js';
+export {
+  relativeSessionTime,
+  sessionDateTime,
+} from '@/features/conversation/model/session-time.js';
+export { SESSION_PHASE_LABELS } from '@/features/conversation/model/session-phase.js';

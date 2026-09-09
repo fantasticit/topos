@@ -25,11 +25,13 @@ describe('应用快捷键设置面板', () => {
 
     const recorder = document.querySelector('[data-shortcut-field="newTask"]') as Element;
     fireEvent.click(recorder);
-    fireEvent.keyDown(recorder, { code: 'KeyK', key: 'k', ctrlKey: true });
+    // 换成没有主人的那一档：`⌘K` 自命令面板起是「打开命令面板」的缺省绑定，
+    // 拿它来录入会被冲突检测正确地挡下来（下面那条用例守的正是这件事）。
+    fireEvent.keyDown(recorder, { code: 'KeyJ', key: 'j', ctrlKey: true });
 
     expect(onChange).toHaveBeenCalledWith({
       ...DEFAULT_APP_SHORTCUTS,
-      newTask: 'modifier|KeyK',
+      newTask: 'modifier|KeyJ',
     });
   });
 });

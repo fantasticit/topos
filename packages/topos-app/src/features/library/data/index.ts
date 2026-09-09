@@ -1,5 +1,6 @@
 export {
   loadAllArtifacts,
+  loadWorkspaceArtifacts,
   retrievePayloadOf,
   revealArtifact,
   deleteArtifactFile,

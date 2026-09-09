@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>UX-03 命令面板 · 命令范围</title>
+    <link rel="stylesheet" href="ux.css" />
+    <script src="icons.js"></script>
+  </head>
+  <body>
+    <div class="board" data-tall>
+      <div class="shell">
+        <div class="rail">
+          <div class="ghost" data-w="m"></div>
+          <div class="ghost" data-tall data-w="l"></div>
+          <div class="ghost" data-w="s"></div>
+          <div class="ghost" data-w="l"></div>
+        </div>
+        <div class="stage">
+          <div class="ghost" data-w="s"></div>
+          <div class="ghost" data-tall data-w="l"></div>
+        </div>
+      </div>
+      <div class="mask"></div>
+
+      <div class="palette">
+        <div class="query">
+          <svg class="ic" data-lg><use href="#i-command" /></svg>
+          <span class="text">&gt;<span class="caret"></span></span>
+          <span class="meta">命令 · 14 条</span>
+          <span class="close"
+            ><svg class="ic"><use href="#i-x" /></svg
+          ></span>
+        </div>
+        <div class="scopes">
+          <span class="chip">全部</span>
+          <span class="chip">任务</span>
+          <span class="chip" data-on>命令 <span class="count">14</span></span>
+          <span class="chip">我的文件</span>
+          <span class="chip">工作区</span>
+          <span class="scope-note">
+            <svg class="ic" data-sm><use href="#i-keyboard" /></svg>
+            键位在「设置 → 快捷键」中修改
+          </span>
+        </div>
+        <div class="results" data-scrolled data-tallbox>
+          <div class="group">任务</div>
+          <div class="row" data-active>
+            <span class="badge" data-tone="blue"
+              ><svg class="ic" data-sm><use href="#i-plus" /></svg
+            ></span>
+            <span class="title">开始新任务</span>
+            <span class="keys"><kbd>⌘</kbd><kbd>N</kbd></span>
+            <span class="enter"
+              ><svg class="ic" data-sm><use href="#i-corner-down-left" /></svg>执行</span
+            >
+          </div>
+          <div class="row" data-off>
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-square" /></svg
+            ></span>
+            <span class="title">停止生成</span>
+            <span class="sub">当前没有正在执行的任务</span>
+            <span class="keys"><kbd>esc</kbd></span>
+          </div>
+          <div class="row">
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-chevron-right" /></svg
+            ></span>
+            <span class="title">切换到下一个任务</span>
+            <span class="keys"><kbd>⌘</kbd><kbd>]</kbd></span>
+          </div>
+          <div class="row" data-danger>
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-archive" /></svg
+            ></span>
+            <span class="title">归档当前任务</span>
+            <span class="sub">执行前需要确认</span>
+          </div>
+
+          <div class="group">前往</div>
+          <div class="row">
+            <span class="badge" data-tone="cyan"
+              ><svg class="ic" data-sm><use href="#i-folder" /></svg
+            ></span>
+            <span class="title">前往「工作区」</span>
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="violet"
+              ><svg class="ic" data-sm><use href="#i-bot" /></svg
+            ></span>
+            <span class="title">前往「助理」</span>
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="green"
+              ><svg class="ic" data-sm><use href="#i-library" /></svg
+            ></span>
+            <span class="title">前往「我的文件」</span>
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="amber"
+              ><svg class="ic" data-sm><use href="#i-sparkles" /></svg
+            ></span>
+            <span class="title">前往「专家与技能」</span>
+          </div>
+          <div class="row">
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-layout-grid" /></svg
+            ></span>
+            <span class="title">前往「插件」</span>
+          </div>
+
+          <div class="group">界面</div>
+          <div class="row">
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-panel-left" /></svg
+            ></span>
+            <span class="title">收起或展开侧边栏</span>
+            <span class="keys"><kbd>⌘</kbd><kbd>B</kbd></span>
+          </div>
+          <div class="row">
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-panel-right" /></svg
+            ></span>
+            <span class="title">切换右侧产物面板</span>
+            <span class="keys"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>B</kbd></span>
+          </div>
+          <div class="row">
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-moon" /></svg
+            ></span>
+            <span class="title">切换深色外观</span>
+            <span class="sub">当前：跟随系统</span>
+          </div>
+          <div class="row">
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-type" /></svg
+            ></span>
+            <span class="title">放大内容字号</span>
+            <span class="keys"><kbd>⌘</kbd><kbd>+</kbd></span>
+          </div>
+          <div class="row">
+            <span class="badge"
+              ><svg class="ic" data-sm><use href="#i-settings" /></svg
+            ></span>
+            <span class="title">打开设置</span>
+            <span class="keys"><kbd>⌘</kbd><kbd>,</kbd></span>
+          </div>
+        </div>
+        <div class="footer">
+          <span class="item"><kbd>↑</kbd><kbd>↓</kbd>选择</span>
+          <span class="item"><kbd>↵</kbd>执行</span>
+          <span class="item"><kbd>⌫</kbd>删除「&gt;」回到全部结果</span>
+          <span class="item right">14 条命令 · 1 条当前不可用</span>
+        </div>
+      </div>
+
+      <div class="callout" style="left: 24px; top: 100px">
+        <b>两条入口，同一张表</b>
+        点「命令」筛选，或在输入框首位打一个
+        <kbd>&gt;</kbd>。前者给第一次使用的人，后者给不想抬手的人；筛选状态两边同步。
+      </div>
+      <div class="callout" style="left: 24px; top: 268px">
+        <b>命令不是新造的</b>
+        这张表由三段拼成：现有快捷键表（`SHORTCUT_COMMANDS`）、主导航的五个去处、以及外观等已有设置动作。面板不新增用户此前做不到的事。
+      </div>
+      <div class="callout" style="left: 24px; top: 452px">
+        <b>与斜杠命令划清界限</b>
+        输入框里的
+        <kbd>/</kbd>
+        是对当前任务说的话（插件贡献、会发送给模型）；这里的命令是对应用本身的操作。两者不混列，避免"回车之后到底发生了什么"没有定论。
+      </div>
+      <div class="callout" style="left: 1148px; top: 100px">
+        <b>此刻不可用的命令：留着，并说明原因</b>
+        「停止生成」在没有任务执行时灰显，右侧写明原因。抹掉它会让用户以为这个产品没有这个能力。
+      </div>
+      <div class="callout" style="left: 1148px; top: 268px">
+        <b>破坏性命令另有一道门</b>
+        归档一类的动作用告警色，且回车后先出确认（见 UX-05）。命令面板不提供任何一步到位的删除。
+      </div>
+      <div class="callout" style="left: 1148px; top: 420px">
+        <b>键位只读不改</b>
+        面板显示当前绑定，改键仍在「设置 → 快捷键」——同一件事两处可改会让用户不知道哪一处说了算。
+      </div>
+      <div class="stamp">UX-03 · 命令范围（亮色，1440×960）· v1 初稿 · 2026-09-08</div>
+    </div>
+  </body>
+</html>

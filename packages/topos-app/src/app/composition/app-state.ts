@@ -14,7 +14,11 @@ import type { MainRoute } from '../routing/nav.js';
 
 export interface AppState {
   readonly currentSessionId: string | null;
-  readonly overlay: 'none' | 'settings';
+  /**
+   * 此刻开着哪一层浮层。**命令面板与设置互斥**：两层都能盖住整屏，同时开着的话
+   * `Esc` 该退哪一层没有定论（命令面板自己的逐层退出裁决同一条理由）。
+   */
+  readonly overlay: 'none' | 'settings' | 'palette';
   readonly settingsPane?: 'appearance' | 'model' | undefined;
   readonly route: MainRoute;
   readonly scheme: 'light' | 'dark';
@@ -97,6 +101,8 @@ export type AppAction =
   | PreferenceAction
   | { readonly type: 'open-settings'; readonly pane?: 'appearance' | 'model' }
   | { readonly type: 'close-settings' }
+  | { readonly type: 'open-palette' }
+  | { readonly type: 'close-palette' }
   | { readonly type: 'select-session'; readonly sessionId: string }
   | { readonly type: 'route'; readonly route: AppState['route'] }
 
@@ -140,16 +146,35 @@ export type AppAction =
       readonly keepRoute?: true | undefined;
     };
 
-export function reduceApp(state: AppState, action: AppAction): AppState {
-  const composerShortcut = reduceComposerSendShortcut(state, action);
-  if (composerShortcut !== undefined) {
-    return composerShortcut;
-  }
+/**
+ * 浮层那几条单独一格。**分出来是为了给 `reduceApp` 让出复杂度**（`complexity` 那道闸），
+ * 顺带把"哪几条动作在动同一格状态"摆到了一处。
+ */
+function reduceOverlay(state: AppState, action: AppAction): AppState | undefined {
   if (action.type === 'open-settings') {
     return { ...state, overlay: 'settings', settingsPane: action.pane };
   }
   if (action.type === 'close-settings') {
     return { ...state, overlay: 'none' };
+  }
+  if (action.type === 'open-palette') {
+    return { ...state, overlay: 'palette' };
+  }
+  if (action.type === 'close-palette') {
+    // 只收自己那一层：设置正开着时按 `⌘K` 不该把设置也一起关掉。
+    return state.overlay === 'palette' ? { ...state, overlay: 'none' } : state;
+  }
+  return undefined;
+}
+
+export function reduceApp(state: AppState, action: AppAction): AppState {
+  const composerShortcut = reduceComposerSendShortcut(state, action);
+  if (composerShortcut !== undefined) {
+    return composerShortcut;
+  }
+  const overlay = reduceOverlay(state, action);
+  if (overlay !== undefined) {
+    return overlay;
   }
   if (action.type === 'select-session') {
     return { ...state, currentSessionId: action.sessionId, route: 'transcript' };

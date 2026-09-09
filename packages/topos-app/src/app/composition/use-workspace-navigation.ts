@@ -11,7 +11,10 @@ import { message } from 'antd';
 import { useEffect, useState } from 'react';
 interface WorkspaceNavigationInput {
   library: readonly LibraryRow[];
-  onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
+  onRetrieve: (
+    id: string,
+    workspaceId?: string,
+  ) => Promise<{ mediaType: string; bytes: string } | undefined>;
   actions?: HostActions | undefined;
   onStop: () => void;
   current: AppState['sessions'][number] | undefined;
@@ -42,23 +45,34 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
   const sidebarCollapsed = compactViewport ? !compactSidebarOpen : state.sidebarCollapsed;
   const sidebarState =
     sidebarCollapsed === state.sidebarCollapsed ? state : { ...state, sidebarCollapsed };
-  const openTranscriptArtifact = (id: string) => {
+  /**
+   * 拿着**整行**去开预览。
+   *
+   * 与 `openTranscriptArtifact` 的分工：那一条只有 id，得回查当前会话那份产物清单
+   * （`props.library`）——而命令面板递过来的文件多半**不在**那份里（它搜的是整个
+   * 工作区）。查不到就落到一个只有 id 的兜底行，预览标题于是印着裸产物标识而不是文件名。
+   */
+  const openArtifactRow = (item: LibraryRow) => {
     const sessionId = state.currentSessionId;
-    const item = libraryItemOf(id, props.library);
     void openLibraryRow(
       item,
       {
-        onRetrieve: props.onRetrieve,
+        // 行自己知道它在哪个工作区；别处的文件靠这一格才取得到内容。
+        onRetrieve: (id) => props.onRetrieve(id, item.workspaceId),
         ...(props.actions === undefined ? {} : { onExplain: props.actions.explainArtifact }),
       },
       (value) => setTranscriptPreview(value === null ? null : { sessionId, item: value }),
       (value) => setTranscriptExplanation(value === null ? null : { sessionId, value }),
     );
   };
+  const openTranscriptArtifact = (id: string) => openArtifactRow(libraryItemOf(id, props.library));
   const [searchOpen, setSearchOpen] = useState(false);
-  useAppShortcuts({
-    state,
-    dispatch,
+  /*
+   * **这几条动作有两个消费者**：快捷键那一层，与命令面板里同名的那几条命令。
+   * 提出来给两边共用，而不是各写一份——同一条命令在两处做的事不一样是迟早的，
+   * 且没有任何东西会报错（`session-time.ts` 同一条理由）。
+   */
+  const commands = {
     onNew: () => {
       setCompactSidebarOpen(false);
       onNew();
@@ -89,8 +103,9 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
       openTranscriptArtifact(artifact.id);
     },
     onStop: props.onStop,
-    busy: runInFlight(props.current?.phase),
-  });
+  };
+  const busy = runInFlight(props.current?.phase);
+  useAppShortcuts({ state, dispatch, ...commands, busy });
   useEffect(() => {
     if (!compactViewport) {
       setCompactSidebarOpen(false);
@@ -108,6 +123,9 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     sidebarCollapsed,
     sidebarState,
     openTranscriptArtifact,
+    openArtifactRow,
+    commands,
+    busy,
     searchOpen,
     setSearchOpen,
     setTranscriptPreview,

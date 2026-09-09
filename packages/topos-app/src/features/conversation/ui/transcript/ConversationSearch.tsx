@@ -13,7 +13,7 @@ export function ConversationSearch(props: { rows: readonly GuiRow[]; onClose: ()
       ? []
       : props.rows.filter((row) => searchableText(row).toLocaleLowerCase().includes(needle));
   return (
-    <AppModal open title="对话内搜索" footer={null} onCancel={props.onClose} width={680}>
+    <AppModal open centered title="对话内搜索" footer={null} onCancel={props.onClose} width={680}>
       <Input
         autoFocus
         aria-label="搜索当前对话"
