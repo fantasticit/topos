@@ -180,6 +180,7 @@ describe('桌面宿主的缺省装配', () => {
 
     expect(names).toContain('blackboard_write');
     expect(names).toContain('blackboard_read');
+    expect(names).not.toContain('subagent_start');
   });
 
   it('会话上显式选了"不带团队"时压过环境变量——用户关掉的东西不许自己回来', async () => {

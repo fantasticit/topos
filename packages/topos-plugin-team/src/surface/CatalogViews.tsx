@@ -1,5 +1,5 @@
-import { Button, Tag } from 'antd';
-import { Cloud, MoreHorizontal, Plus, ScanLine, Terminal } from 'lucide-react';
+import { Button, Dropdown, Tag } from 'antd';
+import { Cloud, MoreHorizontal, Pencil, Plus, ScanLine, Terminal } from 'lucide-react';
 
 import type { AgentProfile } from '../agent-profile.js';
 import { AgentBadge, AgentFace } from './AgentBadge.js';
@@ -17,6 +17,7 @@ interface AgentRow {
   readonly version?: string | undefined;
   readonly provider?: LocalAgentProvider | undefined;
   readonly builtin: boolean;
+  readonly profile?: AgentProfile | undefined;
 }
 
 function runtimeText(row: AgentRow): string {
@@ -35,6 +36,7 @@ export function AgentCatalogView(props: {
   readonly onLocal: () => void;
   readonly onRemote: () => void;
   readonly onCustom: () => void;
+  readonly onEdit: (profile: AgentProfile) => void;
 }) {
   const rows: readonly AgentRow[] = [
     ...props.profiles.map((profile) => ({
@@ -48,6 +50,7 @@ export function AgentCatalogView(props: {
         ? { version: profile.runtime.version }
         : {}),
       builtin: false,
+      profile,
     })),
     ...props.experts.map((expert) => ({
       id: expert.id,
@@ -130,11 +133,23 @@ export function AgentCatalogView(props: {
           </span>
           <span>{row.description}</span>
           <Tag color="success">可用</Tag>
-          <Button
-            type="text"
-            aria-label={`${row.name} 更多操作`}
-            icon={<MoreHorizontal size={15} />}
-          />
+          {row.profile === undefined ? (
+            <span />
+          ) : (
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: [{ key: 'edit', label: '编辑 Agent', icon: <Pencil size={14} /> }],
+                onClick: () => props.onEdit(row.profile as AgentProfile),
+              }}
+            >
+              <Button
+                type="text"
+                aria-label={`${row.name} 更多操作`}
+                icon={<MoreHorizontal size={15} />}
+              />
+            </Dropdown>
+          )}
         </div>
       ))}
       {rows.length === 0 ? (

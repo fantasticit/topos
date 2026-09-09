@@ -402,6 +402,9 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
   const derivedWritableRoots = derivesRuns
     ? await derivedWritableRootsOf(input.host.process.homedir, input.workspace.scope.root)
     : undefined;
+  const team = enabled.has('team')
+    ? await teamRuntimeOf(input, summon, experts, derivedWritableRoots)
+    : undefined;
   return {
     experts,
     derivedWritableRoots,
@@ -425,7 +428,13 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     ),
     work: enabled.has('work'),
     workflow: enabled.has('workflow'),
-    subagent: enabled.has('subagent'),
+    /*
+     * **团队运行只开放成员执行路径。** 名册里的稳定专家标识同时也是普通子代理能解析的
+     * 标识；两条路并存时，模型可能把用户明确点名的团队成员交给 `subagent_start`，
+     * 工作确实启动了，但团队工作项、黑板与活动面板全部不知道它。这里让两条执行语义
+     * 互斥：没有团队时保留普通子代理，召集团队后只能通过成员工作项分发。
+     */
+    subagent: enabled.has('subagent') && team === undefined,
     /*
      * 团队还多三层：块开着、这次会话真的点了名、**且点的是一个团队**。关掉这一块时
      * 连管理面（`team_create` / `expert_create`）也不装——只关黑板、留着管理面的话，
@@ -434,9 +443,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * **召唤了一位专家时这里必然是 `undefined`**，而那不是一次判断：那个会话字段
      * 只有一个位置（`session-team.ts`），`teamRefOf` 拿不到团队引用就没有团队。
      */
-    team: enabled.has('team')
-      ? await teamRuntimeOf(input, summon, experts, derivedWritableRoots)
-      : undefined,
+    team,
     teamAdmin: enabled.has('team'),
     /*
      * 两块图像能力的凭据与端点来自**用户在「插件」页上为各自指派的那个模型档案**

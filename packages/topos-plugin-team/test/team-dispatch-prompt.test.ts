@@ -117,6 +117,19 @@ describe('团队节里的派活规程', () => {
 
     expect(withTeam.text).toContain('@成员名');
     expect(withTeam.text).toContain('work_create');
+    expect(withTeam.text).toContain('至少创建并分发一个成员工作项');
+    expect(withTeam.text).toContain('不得只把工作项指派给自己');
+  });
+
+  it('把匹配名册专家标识的稳定 mention 映射为成员工作项', async () => {
+    const withTeam = await assembleWith(CONFIG);
+
+    expect(withTeam.text).toContain(CONFIG.members[0]?.expert);
+    expect(withTeam.text).toContain(CONFIG.members[0]?.name);
+    expect(withTeam.text).toContain('稳定专家标识');
+    expect(withTeam.text).toContain('assignee');
+    expect(withTeam.text).toContain('member');
+    expect(withTeam.text).toContain(SUBAGENT_TOOL_NAMES[0]);
   });
   it('这一节进了装配结果，且点到派活要用的那两个工具', async () => {
     const withTeam = await assembleWith(CONFIG);

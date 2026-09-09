@@ -138,6 +138,9 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
                 ? { ...session, summon: props.summon.summoned }
                 : session,
             ),
+            ...(state.currentSessionId === null
+              ? {}
+              : { currentSessionId: state.currentSessionId }),
             composerSendShortcut: state.composerSendShortcut,
             ...surfaceReferenceFilesOf({
               workspaceFiles: props.workspaceFiles,

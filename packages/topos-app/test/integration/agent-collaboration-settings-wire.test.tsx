@@ -118,6 +118,16 @@ it('协作任务目录点击后打开原会话', async () => {
         teams: [
           {
             kind: 'team',
+            id: 'first',
+            lead: 'coordinator',
+            displayName: '第一小队',
+            members: ['planner'],
+            people: { planner: { displayName: '规划 Agent', role: 'member' } },
+            skills: [],
+            source: 'workspace',
+          },
+          {
+            kind: 'team',
             id: 'delivery',
             lead: 'coordinator',
             displayName: '交付小队',
@@ -141,10 +151,20 @@ it('协作任务目录点击后打开原会话', async () => {
   render(
     <App
       bridge={bridge}
-      initial={{ ...initialState(), workspaceId: 'main', route: 'agent-collaboration' }}
+      initial={{
+        ...initialState(),
+        workspaceId: 'main',
+        currentSessionId: 'team-task',
+        route: 'agent-collaboration',
+      }}
     />,
   );
 
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '交付小队' }).getAttribute('data-active')).toBe(
+      'true',
+    ),
+  );
   const task = await waitFor(() => {
     const row = document.querySelector('[data-collaboration-task="team-task"]');
     expect(row).not.toBeNull();

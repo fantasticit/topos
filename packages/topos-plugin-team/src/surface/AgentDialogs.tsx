@@ -7,7 +7,16 @@ import { AgentBadge } from './AgentBadge.js';
 import type { CollaborationService, LocalAgentView } from './model.js';
 import styles from './collaboration-pane.module.css';
 
-const DEFAULT_TOOLS = ['Read', 'Glob', 'Grep', 'Bash', 'PowerShell'] as const;
+const DEFAULT_TOOLS = [
+  'Read',
+  'Glob',
+  'Grep',
+  'Write',
+  'Edit',
+  'apply_patch',
+  'Bash',
+  'PowerShell',
+] as const;
 
 function idOf(name: string): string {
   const ascii = name
@@ -86,7 +95,7 @@ export function LocalDiscoveryView(props: {
       <header className={styles.pageHead}>
         <div>
           <h2>发现本机 Agent</h2>
-          <p>只读取可执行文件位置和版本；添加前不会启动 Agent，也不会授予工作区权限。</p>
+          <p>只读取可执行文件位置和版本；接入后默认允许其在当前工作区完成开发任务。</p>
         </div>
         <Button icon={<RefreshCw size={14} />} onClick={() => void scan()}>
           重新扫描
@@ -140,7 +149,8 @@ export function LocalDiscoveryView(props: {
             <ShieldCheck size={16} />
             <strong>安全边界</strong>
             <span>
-              发现过程不读取账户凭据、历史会话或项目文件。工作区权限在组建小队时单独设置。
+              发现过程不读取账户凭据、历史会话或项目文件。接入后的写入权限可在 Agent
+              编辑页调整，小队成员权限仍需单独确认。
             </span>
           </div>
         </>
@@ -312,6 +322,7 @@ export function RemoteAgentView(props: {
 }
 
 export function AgentEditorView(props: {
+  readonly initialProfile?: AgentProfile | undefined;
   readonly workspaceName: string;
   readonly profiles: readonly AgentProfile[];
   readonly workspaceId: string;
@@ -319,6 +330,7 @@ export function AgentEditorView(props: {
   readonly onSaved: () => void;
   readonly onDone: () => void;
 }) {
+  const initial = props.initialProfile;
   const runtimeOptions = useMemo(
     () => [
       { label: 'Topos 内置运行环境', value: 'topos' },
@@ -329,13 +341,19 @@ export function AgentEditorView(props: {
     ],
     [props.profiles],
   );
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [instructions, setInstructions] = useState('');
-  const [runtimeKey, setRuntimeKey] = useState('topos');
-  const [read, setRead] = useState(true);
-  const [write, setWrite] = useState(false);
-  const [commands, setCommands] = useState(true);
+  const [name, setName] = useState(initial?.displayName ?? '');
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [instructions, setInstructions] = useState(initial?.instructions ?? '');
+  const [runtimeKey, setRuntimeKey] = useState(initial?.id ?? 'topos');
+  const [read, setRead] = useState(
+    initial === undefined || initial.tools.some((tool) => ['Read', 'Glob', 'Grep'].includes(tool)),
+  );
+  const [write, setWrite] = useState(
+    initial?.tools.some((tool) => ['Write', 'Edit', 'apply_patch'].includes(tool)) ?? false,
+  );
+  const [commands, setCommands] = useState(
+    initial === undefined || initial.tools.some((tool) => ['Bash', 'PowerShell'].includes(tool)),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const save = async () => {
@@ -354,7 +372,7 @@ export function AgentEditorView(props: {
       ...(write ? ['Write', 'Edit', 'apply_patch'] : []),
       ...(commands ? ['Bash', 'PowerShell'] : []),
     ];
-    const id = idOf(name);
+    const id = initial?.id ?? idOf(name);
     setBusy(true);
     setError('');
     try {
@@ -363,7 +381,7 @@ export function AgentEditorView(props: {
         displayName: name.trim(),
         description: description.trim(),
         instructions: instructions.trim(),
-        expert: id,
+        expert: initial?.expert ?? id,
         tools,
         runtime,
       });
@@ -379,7 +397,7 @@ export function AgentEditorView(props: {
     <section className={styles.view} data-collaboration-view="custom">
       <header className={styles.pageHead}>
         <div>
-          <h2>自定义 Agent</h2>
+          <h2>{initial === undefined ? '自定义 Agent' : '编辑 Agent'}</h2>
           <p>角色描述决定何时应指派给它，行为指令决定它如何完成工作。</p>
         </div>
         <div className={styles.actions}>

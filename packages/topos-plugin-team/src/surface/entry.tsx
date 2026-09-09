@@ -65,6 +65,7 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
       onOpenFiles={context.onOpenReferenceFiles}
       onSettings={context.onManagePlugins}
       sessions={context.sessions ?? []}
+      currentSessionId={context.currentSessionId}
       onOpenSession={context.onOpenSession}
       {...(context.onSummonTask === undefined ? {} : { onSummonTask: context.onSummonTask })}
     />

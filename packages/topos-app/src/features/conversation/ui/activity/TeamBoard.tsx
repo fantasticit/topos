@@ -15,10 +15,11 @@ import {
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import styles from '@/features/conversation/ui/activity/team-board.module.css';
 import { expertIdentityOf, memberIdentityOf } from '@/shared/lib/agent-identity.js';
+import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { PROCESS_KIND_LABELS, processState } from '@/shared/lib/process-names.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
-import { AgentProductIcon } from '@topos/plugin-team/surface/AgentProductIcon.js';
+import { AgentProductIcon } from '@topos/ui/shared/ui/AgentProductIcon.js';
 
 /*
  * 数据形状住在 `team-board-data.ts`，**这里只再导出一次**：调用点分两类，一类要画它、
@@ -81,7 +82,7 @@ function runtimeLabelOf(member: TeamMemberRow): string {
     return '运行环境未记录';
   }
   if (execution.kind === 'topos') {
-    return 'Topos 内置';
+    return `${BRAND_NAME}内置`;
   }
   if (execution.kind === 'a2a') {
     return '远程服务';

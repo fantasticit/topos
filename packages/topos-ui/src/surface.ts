@@ -44,6 +44,7 @@ export interface SurfaceContext {
   readonly referenceFiles?: readonly SurfaceReferenceFile[] | undefined;
   readonly referenceFilesHint?: SurfaceReferenceFilesHint | undefined;
   readonly sessions?: readonly SurfaceSession[] | undefined;
+  readonly currentSessionId?: string | undefined;
   readonly composerSendShortcut?: ComposerSendShortcut | undefined;
   readonly onOpenReferenceFiles?: (() => void) | undefined;
   readonly onOpenSession?: ((sessionId: string) => void) | undefined;

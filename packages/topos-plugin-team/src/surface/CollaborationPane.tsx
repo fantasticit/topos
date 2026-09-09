@@ -1,5 +1,5 @@
 import { Alert, Tooltip } from 'antd';
-import { Bot, Cloud, MessageSquare, Search, Settings, Terminal, UsersRound } from 'lucide-react';
+import { Bot, Cloud, MessageSquare, Settings, Terminal, UsersRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 import type { ComposerSendShortcut } from '@topos/ui/composer-shortcut.js';
@@ -86,10 +86,12 @@ export function CollaborationPane(props: {
   readonly onSettings?: (() => void) | undefined;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
   readonly sessions?: readonly SurfaceSession[] | undefined;
+  readonly currentSessionId?: string | undefined;
   readonly onOpenSession?: ((sessionId: string) => void) | undefined;
 }) {
   const [view, setView] = useState<CollaborationView>('chat');
   const [profiles, setProfiles] = useState<readonly AgentProfile[]>([]);
+  const [editingAgent, setEditingAgent] = useState<AgentProfile>();
   const [error, setError] = useState('');
   const [draftTeams, setDraftTeams] = useState<readonly CollaborationTeam[]>([]);
   const load = useCallback(async () => {
@@ -167,9 +169,6 @@ export function CollaborationPane(props: {
         <strong>协作中心</strong>
         <span>/</span>
         <span>{workspaceName}</span>
-        <button type="button" aria-label="搜索协作内容">
-          <Search size={16} />
-        </button>
       </header>
       <div className={styles.workbenchBody}>
         <aside className={styles.sectionNav}>
@@ -242,6 +241,7 @@ export function CollaborationPane(props: {
               onOpenFiles={props.onOpenFiles}
               onSummonTask={props.onSummonTask}
               sessions={props.sessions ?? []}
+              currentSessionId={props.currentSessionId}
               onOpenSession={props.onOpenSession}
             />
           ) : null}
@@ -251,7 +251,14 @@ export function CollaborationPane(props: {
               experts={builtins}
               onLocal={() => setView('local')}
               onRemote={() => setView('remote')}
-              onCustom={() => setView('custom')}
+              onCustom={() => {
+                setEditingAgent(undefined);
+                setView('custom');
+              }}
+              onEdit={(profile) => {
+                setEditingAgent(profile);
+                setView('custom');
+              }}
             />
           ) : null}
           {view === 'teams' ? (
@@ -279,6 +286,7 @@ export function CollaborationPane(props: {
           ) : null}
           {view === 'custom' ? (
             <AgentEditorView
+              initialProfile={editingAgent}
               workspaceName={workspaceName}
               profiles={profiles}
               workspaceId={props.workspaceId}

@@ -26,6 +26,12 @@ function sourceOf(workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>) {
   return createNodeAgentProfileSource({ dir: path.join(workspace.scope.paths.dir, 'agents') });
 }
 
+const WRITE_TOOLS = new Set(['Write', 'Edit', 'apply_patch']);
+
+function expertModeOf(profile: AgentProfile): 'read-only' | 'workspace-write' {
+  return profile.tools.some((tool) => WRITE_TOOLS.has(tool)) ? 'workspace-write' : 'read-only';
+}
+
 async function listAgents(workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>) {
   const source = sourceOf(workspace);
   const profiles = await Promise.all((await source.list()).map((id) => source.load(id)));
@@ -47,7 +53,7 @@ async function saveAgent(
       displayName: profile.displayName,
       displayDescription: profile.description,
       tools: profile.tools,
-      mode: 'read-only',
+      mode: expertModeOf(profile),
     },
     null,
     2,

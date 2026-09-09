@@ -30,16 +30,23 @@ export function GroupChatView(props: {
   readonly onOpenFiles?: (() => void) | undefined;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
   readonly sessions: readonly SurfaceSession[];
+  readonly currentSessionId?: string | undefined;
   readonly onOpenSession?: ((sessionId: string) => void) | undefined;
 }) {
-  const [teamId, setTeamId] = useState(props.teams[0]?.id);
+  const sessionTeamId = props.sessions.find(
+    (session) => session.sessionId === props.currentSessionId && session.summon?.kind === 'team',
+  )?.summon?.id;
+  const [teamId, setTeamId] = useState(sessionTeamId ?? props.teams[0]?.id);
   const [directoryOpen, setDirectoryOpen] = useState(false);
   const team = props.teams.find((item) => item.id === teamId) ?? props.teams[0];
   useEffect(() => {
-    if (teamId === undefined && props.teams[0] !== undefined) {
-      setTeamId(props.teams[0].id);
-    }
-  }, [props.teams, teamId]);
+    setTeamId((current) => {
+      if (sessionTeamId !== undefined && props.teams.some((item) => item.id === sessionTeamId)) {
+        return sessionTeamId;
+      }
+      return props.teams.some((item) => item.id === current) ? current : props.teams[0]?.id;
+    });
+  }, [props.teams, sessionTeamId]);
   const workspaceName =
     props.workspaces.find((item) => item.id === props.workspaceId)?.name ?? props.workspaceId;
   const identityOf = (id: string) => props.agents.find((agent) => agent.id === id);

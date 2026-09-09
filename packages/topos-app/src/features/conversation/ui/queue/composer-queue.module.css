@@ -4,12 +4,18 @@
  */
 
 .bar {
+  box-sizing: border-box;
+  width: min(calc(var(--conversation-max-width) - 32px), calc(100% - 32px));
   min-height: 0;
-  margin-bottom: 6px;
+  margin: 0 auto 6px;
   padding: 8px;
   border: 1px solid hsl(var(--border));
   border-radius: 12px;
   background: hsl(var(--card));
+}
+
+:global([data-composer-dock='center']) .bar {
+  width: min(808px, calc(100% - 32px));
 }
 
 .list {
@@ -99,7 +105,6 @@
   border-radius: 6px;
   background: transparent;
   color: hsl(var(--subtle));
-  font-size: 0.75rem;
   line-height: 1;
   cursor: pointer;
 }

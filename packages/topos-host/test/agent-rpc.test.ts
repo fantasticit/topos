@@ -38,9 +38,39 @@ describe('Agent 管理控制面', () => {
 
       expect('error' in reply).toBe(false);
       expect(resultOf(listed)).toMatchObject({ profiles: [{ id: 'qa-agent' }] });
-      expect(await (await host.workspaceOf('w1')).experts.load('qa-agent')).toContain(
-        '运行测试并报告失败',
-      );
+      const expert = await (await host.workspaceOf('w1')).experts.load('qa-agent');
+      expect(expert).toContain('运行测试并报告失败');
+      expect(JSON.parse(expert ?? '{}')).toMatchObject({ mode: 'read-only' });
+    });
+  });
+
+  it('把 Agent 的工作区写入工具保存为可写专家模式', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.save',
+        params: {
+          workspaceId: 'w1',
+          profile: {
+            id: 'local-claude-code',
+            displayName: 'Claude Code',
+            description: '通过本机 Claude Code 开发',
+            instructions: '实现后运行测试并报告结果。',
+            expert: 'local-claude-code',
+            tools: ['Read', 'Write', 'Edit', 'apply_patch', 'Bash'],
+            runtime: {
+              kind: 'local-cli',
+              provider: 'claude-code',
+              command: 'claude',
+            },
+          },
+        },
+      });
+
+      const expert = await (await host.workspaceOf('w1')).experts.load('local-claude-code');
+      expect(JSON.parse(expert ?? '{}')).toMatchObject({ mode: 'workspace-write' });
     });
   });
 

@@ -15,10 +15,11 @@ import { useEffect } from 'react';
 
 import { revealInView } from '@/features/skill-catalog/index.js';
 import type { AvatarRef } from '@/shared/lib/avatar-source.js';
+import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
 import styles from '@/shared/ui/picker.module.css';
 import type { MemberExecutionRuntime } from '@topos/core/protocol';
-import { AgentProductIcon } from '@topos/plugin-team/surface/AgentProductIcon.js';
+import { AgentProductIcon } from '@topos/ui/shared/ui/AgentProductIcon.js';
 import { cx } from '../../../shared/lib/cx.js';
 import type { ComposerFile, ComposerFileOrigin } from '../../../shared/lib/file-picker.js';
 import { useCeilingAwareHeight } from '../../../shared/lib/menu-float.js';
@@ -174,7 +175,7 @@ function runtimeLabel(execution: MemberExecutionRuntime | undefined): string {
     }
     return execution.provider === 'codex' ? '本机 · Codex' : `本机 · ${execution.provider}`;
   }
-  return execution?.kind === 'a2a' ? '远程服务' : 'Topos 内置';
+  return execution?.kind === 'a2a' ? '远程服务' : `${BRAND_NAME}内置`;
 }
 
 function runtimeIcon(execution: MemberExecutionRuntime | undefined) {

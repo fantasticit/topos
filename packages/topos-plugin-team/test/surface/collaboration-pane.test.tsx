@@ -19,6 +19,12 @@ const service: CollaborationService = {
 };
 
 describe('Agent 协作页面', () => {
+  it('顶栏不展示没有行为实现的搜索操作', () => {
+    render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
+
+    expect(screen.queryByRole('button', { name: '搜索协作内容' })).toBeNull();
+  });
+
   it('导航数量与 Agent 目录使用同一可展示集合', async () => {
     const catalogService: CollaborationService = {
       ...service,
@@ -394,6 +400,63 @@ describe('Agent 协作页面', () => {
     ).not.toBeNull();
   });
 
+  it('Agent 更多菜单进入回填编辑，并以稳定标识保存', async () => {
+    const user = userEvent.setup();
+    const saveAgent = vi.fn(async () => undefined);
+    const catalogService: CollaborationService = {
+      ...service,
+      saveAgent,
+      listAgents: vi.fn(async () => [
+        {
+          id: 'local-claude-code',
+          displayName: 'Claude Code',
+          description: '功能开发与重构',
+          instructions: '实现后报告验证结果',
+          expert: 'local-claude-code',
+          tools: ['Read', 'Write', 'Bash'],
+          runtime: {
+            kind: 'local-cli' as const,
+            provider: 'claude-code' as const,
+            command: 'claude',
+          },
+        },
+      ]),
+    };
+    render(
+      <CollaborationPane
+        service={catalogService}
+        workspaceId="w1"
+        experts={[{ id: 'builtin-reviewer', displayName: '内置评审' }]}
+        teams={[]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agent' }));
+    expect(screen.queryByRole('button', { name: '内置评审 更多操作' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Claude Code 更多操作' }));
+    await user.click(await screen.findByRole('menuitem', { name: '编辑 Agent' }));
+
+    const name = screen.getByRole('textbox', { name: '显示名称' });
+    expect((name as HTMLInputElement).value).toBe('Claude Code');
+    expect((screen.getByRole('textbox', { name: '主要职责' }) as HTMLInputElement).value).toBe(
+      '功能开发与重构',
+    );
+    await user.clear(name);
+    await user.type(name, 'Claude Code 开发');
+    await user.click(screen.getByRole('button', { name: '保存 Agent' }));
+
+    await waitFor(() =>
+      expect(saveAgent).toHaveBeenCalledWith(
+        'w1',
+        expect.objectContaining({
+          id: 'local-claude-code',
+          expert: 'local-claude-code',
+          displayName: 'Claude Code 开发',
+        }),
+      ),
+    );
+  });
+
   it('从团队目录的人物信息解析成员中文名', () => {
     expect(
       agentIdentitiesOf([
@@ -416,6 +479,37 @@ describe('Agent 协作页面', () => {
     fireEvent.click(screen.getByRole('button', { name: '本机发现' }));
 
     await waitFor(() => expect(screen.getByText('未发现 Claude Code 或 Codex CLI')).toBeTruthy());
+  });
+
+  it('新接入的本机开发 Agent 默认允许修改工作区', async () => {
+    const user = userEvent.setup();
+    const saveAgent = vi.fn(async () => undefined);
+    const localService: CollaborationService = {
+      ...service,
+      saveAgent,
+      discoverLocal: vi.fn(async () => [
+        {
+          provider: 'claude-code' as const,
+          command: 'claude',
+          displayName: 'Claude Code',
+          version: '2.1.266',
+        },
+      ]),
+    };
+    render(<CollaborationPane service={localService} workspaceId="w1" experts={[]} teams={[]} />);
+
+    await user.click(screen.getByRole('button', { name: '本机发现' }));
+    await user.click(await screen.findByRole('button', { name: '创建 Agent' }));
+
+    await waitFor(() =>
+      expect(saveAgent).toHaveBeenCalledWith(
+        'w1',
+        expect.objectContaining({
+          id: 'local-claude-code',
+          tools: expect.arrayContaining(['Read', 'Write', 'Edit', 'apply_patch', 'Bash']),
+        }),
+      ),
+    );
   });
 
   it('小队组建页仅让候选 Agent 行进入独立滚动区', async () => {
@@ -491,6 +585,27 @@ describe('协作任务目录', () => {
     await user.click(screen.getByRole('button', { name: '只看执行中的任务' }));
     expect(document.querySelector('[data-collaboration-task="running-task"]')).not.toBeNull();
     expect(document.querySelector('[data-collaboration-task="review-task"]')).toBeNull();
+  });
+
+  it('重新进入时选中当前任务实际召集的小队', () => {
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[
+          { id: 'first', displayName: '第一小队', members: ['developer'] },
+          { id: 'delivery', displayName: '交付小队', members: ['reviewer'] },
+        ]}
+        sessions={tasks}
+        currentSessionId="running-task"
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: '交付小队' }).getAttribute('data-active')).toBe(
+      'true',
+    );
+    expect(document.querySelector('[data-collaboration-task="running-task"]')).not.toBeNull();
   });
 
   it('搜索标题与摘要，不把未匹配任务留在目录中', async () => {
