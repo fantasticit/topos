@@ -89,7 +89,7 @@ it('删除目录内文件后移除完整路径对应行', async () => {
     workspaceId: 'one',
   } as const;
   const view = render(<LibraryPane items={[item]} onDelete={remove} />);
-  await user.click(view.container.querySelector('.ant-table-row-expand-icon')!);
+  await user.click(view.container.querySelector('.ant-table-row-expand-icon-collapsed')!);
   await openDelete(user, 'report.md');
   await user.click(screen.getByRole('button', { name: /^删\s*除$/ }));
   await waitFor(() => expect(remove).toHaveBeenCalledWith('nested', 'one'));

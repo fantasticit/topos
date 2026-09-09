@@ -10,7 +10,6 @@ import {
   defaultWorkspaceRoot,
   listSessionEntries,
   listSessionIds,
-  listWorkspaceIds,
   openWorkspaceContext,
   type ModelTransport,
   type ProcessContext,
@@ -82,6 +81,13 @@ import { isDerivedSessionId, titledSessions } from './session-logs.js';
 import { ensureSandboxRoot, restoreSandboxRoot } from './sandbox-root.js';
 import { createWriteLockMap } from './write-lock.js';
 import { createHostProcessContext } from './host-process.js';
+import {
+  hideWorkspaceListing,
+  listVisibleSessions,
+  listVisibleWorkspaces,
+  rememberVisibleWorkspace,
+  renameWorkspaceListing,
+} from './workspace-registry.js';
 import {
   createMcpWorkspaceApprovalPool,
   type McpWorkspaceApprovalPool,
@@ -579,6 +585,8 @@ export class ToposHost {
     return await titledSessions(this, target, byRecency([...dated, ...restored]));
   }
 
+  readonly listAllSessions = async () => listVisibleSessions(this);
+
   async workspaceOf(workspaceId: string): Promise<WorkspaceContext> {
     const cached = this.workspaces.get(workspaceId);
     if (cached !== undefined && !cached.disposed) {
@@ -611,15 +619,12 @@ export class ToposHost {
     return searchAllLibraries(entries, (id) => this.workspaceOf(id));
   }
 
-  async listWorkspaces(): Promise<readonly { id: string; name: string }[]> {
-    const ids = await listWorkspaceIds(this.process, this.userId);
-    const rows = [];
-    for (const id of ids) {
-      const workspace = await this.workspaceOf(id);
-      rows.push({ id, name: workspace.manifest.name });
-    }
-    return rows;
-  }
+  readonly listWorkspaces = async () => listVisibleWorkspaces(this);
+
+  readonly renameWorkspace = async (workspaceId: string, name: string) =>
+    renameWorkspaceListing(this, workspaceId, name);
+
+  readonly removeWorkspace = async (workspaceId: string) => hideWorkspaceListing(this, workspaceId);
 
   /**
    * 新建一个工作空间。
@@ -647,7 +652,7 @@ export class ToposHost {
     });
     await ensureSandboxRoot(workspace);
     this.workspaces.set(workspaceId, workspace);
-    return { id: workspace.workspaceId, name: workspace.manifest.name };
+    return rememberVisibleWorkspace(this, workspace, name ?? workspace.manifest.name);
   }
 
   selectWorkspace(workspaceId: string): { workspaceId: string } {
@@ -655,9 +660,7 @@ export class ToposHost {
     return { workspaceId };
   }
 
-  currentSeq(sessionId: string): number {
-    return this.sessions.get(sessionId)?.lastSeq ?? 0;
-  }
+  readonly currentSeq = (sessionId: string): number => this.sessions.get(sessionId)?.lastSeq ?? 0;
 
   readonly platform = createPluginPlatform(this);
 

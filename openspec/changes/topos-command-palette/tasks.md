@@ -389,6 +389,27 @@ D14 改写成"文件那一档的每一问都要带上出处"，并把这次误�
 这三条都有用例守着入口行为（`command-palette-wire.test.tsx` 里那条「侧边栏那枚放大镜就是
 面板的入口」）；居中本身是视觉，交给上面两张验收图，不写成断言。
 
+### 合并 main（工作区任务层级）时的三处冲突（2026-09-08）
+
+PR #104 在这条分支推上去之后合进了 main，两边碰在同一批文件上。逐条：
+
+1. `workspace-commands.ts` 与 `gallery/app-preview.tsx` 是**两边各加各的**，取并集。
+2. `AppSidebar.tsx` **自动合并"成功"了，产出的却是坏代码**：本 change 删掉了侧栏那个
+   搜索框（连同 `needle` 状态），而 main 新增的 `hideEmpty={isTaskFilterActive(needle,
+phaseFilter)}` 在用它——git 没报冲突，`tsc` 报了。侧栏此刻只剩状态一档筛选，
+   `isTaskFilterActive` 因此收一个参数。main 那条守"筛选时不留空工作区"的用例改到
+   状态筛选那个入口上（行为没变），并验过区分力：把 `hideEmpty` 写死成 `false` 它就红。
+3. **合并后验收图上「我的文件」那一格又是 0**。查下来不是产品问题：预览页拿同一份
+   `LIBRARY` 常量答了 `library.search` 与 `library.search-all` 两条**语义不同**的方法
+   （前者宿主不写 `workspaceId`，后者逐行写——`library-rpc.ts` 的 `artifactRowOf` 与
+   `userArtifactRowsOf`），而两边新加的行里有一条 id 撞了（都叫 `a3`）。夹具改成照
+   宿主的形状答：`hereRows()` 去掉出处，`-all` 原样给。
+
+**第 3 条我一开始判成了产品 bug**（`mergeById` 先到者优先，没盖出处的会把盖过的挤掉），
+还写了一条"红用例"——它一直是绿的。去核宿主源码才看清 `library.search-all` 每行都写
+出处，那条路在真实宿主上不成立，用例守不住任何东西，删掉了。**先证实再下结论**这条，
+这一轮总算是按顺序做的。
+
 ## 已知口子
 
 - 任务正文搜不到。宿主没有正文检索方法（`session.list` 只给标题与状态），首版按 D5 明确不做，

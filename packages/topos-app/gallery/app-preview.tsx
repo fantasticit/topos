@@ -164,9 +164,17 @@ function previewBridge() {
      * **任务与产物也要答。** 连上之后界面用的是 live 那一份，答不上来它就是空表——
      * 侧栏写着「任务 (0)」、命令面板搜什么都搜不到，而这一页要看的恰恰是**有东西**
      * 时的样子。与下面喂给 `App` 的 props 取同一份常量，同 `workspace.list` 一条理由。
+     *
+     * **四条都要答**：面板缺省问当前工作区那两条（`session.list` / `library.search`），
+     * 扩大范围后问跨工作区那两条（`-all`）——少答一条，那一档在这一页上就是空的。
+     *
+     * **两条产物方法答的形状不一样**，见 `hereRows`：拿同一份常量答两条，这一页就演不出
+     * 界面"给单空间那档的行盖出处"那一步，还会让一件文件在两份清单里长得不一样。
      */
     'session.list': SESSIONS,
-    'library.search': LIBRARY,
+    'session.list-all': SESSIONS,
+    'library.search': hereRows(),
+    'library.search-all': LIBRARY,
   };
   return {
     call: async (method: string) => answers[method],
@@ -177,6 +185,17 @@ function previewBridge() {
   };
 }
 
+/**
+ * 当前工作区那一档（`library.search`）答的行**不带 `workspaceId`**——宿主知道问的是哪个
+ * 空间，行里不重复写（`library-rpc.ts` 的 `artifactRowOf`）；跨空间那一档（`-all`）逐行写
+ * （同文件的 `userArtifactRowsOf`）。照着这个形状答，界面那一步"自己把出处盖上"才演得到。
+ */
+function hereRows(): readonly LibraryRow[] {
+  return LIBRARY.filter((row) => row.workspaceId === WORKSPACE).map(
+    ({ workspaceId: _workspaceId, ...rest }) => rest,
+  );
+}
+
 const LIBRARY: readonly LibraryRow[] = [
   {
     id: 'a1',
@@ -184,19 +203,22 @@ const LIBRARY: readonly LibraryRow[] = [
     kind: 'document',
     status: 'available',
     bytes: 8421,
-    createdAt: 1,
+    createdAt: Date.UTC(2026, 8, 7, 9, 10),
     mediaType: 'text/markdown',
     sessionId: 's1',
+    workspaceId: WORKSPACE,
   },
   {
-    id: 'a3',
+    // 中文名：用来看命中高亮在非 ASCII 上的样子。
+    id: 'a6',
     name: '卡片渲染核对表.md',
     kind: 'document',
     status: 'available',
     bytes: 2048,
-    createdAt: 3,
+    createdAt: Date.UTC(2026, 8, 7, 9, 8),
     mediaType: 'text/markdown',
     sessionId: 's1',
+    workspaceId: WORKSPACE,
   },
   {
     id: 'a2',
@@ -204,18 +226,57 @@ const LIBRARY: readonly LibraryRow[] = [
     kind: 'data',
     status: 'available',
     bytes: 1180,
-    createdAt: 2,
+    createdAt: Date.UTC(2026, 8, 7, 9, 12),
     mediaType: 'text/csv',
     sessionId: 's1',
+    workspaceId: WORKSPACE,
+  },
+  {
+    id: 'a3',
+    name: '官网/index.html',
+    kind: 'code',
+    status: 'available',
+    bytes: 14_302,
+    createdAt: Date.UTC(2026, 8, 7, 9, 15),
+    mediaType: 'text/html',
+    sessionId: 's3',
+    workspaceId: WORKSPACE,
+  },
+  {
+    id: 'a4',
+    name: '竞品截图.png',
+    kind: 'image',
+    status: 'available',
+    bytes: 284_901,
+    createdAt: Date.UTC(2026, 8, 6, 16, 30),
+    mediaType: 'image/png',
+    sessionId: 's5',
+    workspaceId: 'ws-notes',
+  },
+  {
+    id: 'a5',
+    name: '季度规划.pptx',
+    kind: 'document',
+    status: 'available',
+    bytes: 63_700,
+    createdAt: Date.UTC(2026, 8, 6, 16, 35),
+    mediaType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    sessionId: 's5',
+    workspaceId: 'ws-notes',
   },
 ];
 
-/** 四条任务，四种状态。**带上标题与时刻**：列表按时刻排，面板按标题匹配。 */
-const SESSIONS = [
+/**
+ * 五条任务、四种状态，第五条在另一个工作区。
+ *
+ * **带上时刻**：列表按时刻排、面板按标题匹配，缺了 `createdAt` 侧栏与命令面板都排不出
+ * 稳定顺序。**留着 `ws-notes` 那一条**：工作区分组与"跨工作区"那一档要看的就是它。
+ */
+const SESSIONS: AppState['sessions'] = [
   {
     sessionId: 's1',
     workspaceId: WORKSPACE,
-    phase: 'running' as const,
+    phase: 'running',
     pendingRequests: [],
     title: '把卡片过一遍，重点看空态',
     createdAt: Date.parse('2026-09-08T09:41:00+08:00'),
@@ -223,7 +284,7 @@ const SESSIONS = [
   {
     sessionId: 's2',
     workspaceId: WORKSPACE,
-    phase: 'needs-input' as const,
+    phase: 'needs-input',
     pendingRequests: [],
     title: '要不要删 workflow 分支',
     createdAt: Date.parse('2026-09-07T20:58:00+08:00'),
@@ -231,7 +292,7 @@ const SESSIONS = [
   {
     sessionId: 's3',
     workspaceId: WORKSPACE,
-    phase: 'error' as const,
+    phase: 'error',
     pendingRequests: [],
     title: 'Windows 上命令工具起不来',
     createdAt: Date.parse('2026-09-05T17:20:00+08:00'),
@@ -239,17 +300,25 @@ const SESSIONS = [
   {
     sessionId: 's4',
     workspaceId: WORKSPACE,
-    phase: 'idle' as const,
+    phase: 'idle',
     pendingRequests: [],
     title: '内置资产扩一轮',
     createdAt: Date.parse('2026-09-02T15:33:00+08:00'),
+  },
+  {
+    sessionId: 's5',
+    workspaceId: 'ws-notes',
+    phase: 'idle',
+    pendingRequests: [],
+    title: '整理竞品资料与季度规划',
+    createdAt: Date.parse('2026-09-01T11:05:00+08:00'),
   },
 ];
 
 function stateOf(): AppState {
   return {
     ...initialState(),
-    route: 'transcript',
+    route: new URLSearchParams(location.search).has('library') ? 'library' : 'transcript',
     workspaceId: WORKSPACE,
     currentSessionId: 's1',
     sessions: SESSIONS,

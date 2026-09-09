@@ -157,6 +157,7 @@ export {
   readSystemConfig,
   registerWorkspaceEntry,
   removeWorkspaceEntry,
+  visibleWorkspaceEntries,
   workspaceEntryOf,
   writeSystemConfig,
   type SystemConfig,

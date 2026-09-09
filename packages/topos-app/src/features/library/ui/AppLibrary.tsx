@@ -1,31 +1,23 @@
 import { useLibrarySelection } from './use-library-selection.js';
 import { LibraryPreviewBody } from './LibraryPreviewBody.js';
-import { DeleteFileButton } from '@/shared/ui/DeleteFileButton.js';
-import { Button, Typography, Input, Select, Table, type TableColumnsType } from 'antd';
-import { ExternalLink, FileSearch, Filter, Folder, Search, X } from 'lucide-react';
+import { Button, Typography, Input, Select, Table } from 'antd';
+import { ExternalLink, FileSearch, Filter, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { humanBytes } from '../../../shared/lib/human-bytes.js';
 import { foldLibraryDuplicates } from '../model/library-dedupe.js';
 import type { ArtifactExplanation } from '../model/library-explain.js';
 import { previewModeOf, type RetrievedPayload } from '../model/library-preview.js';
-import { foldLibraryTree, isDirectoryNode, type LibraryTreeNode } from '../model/library-tree.js';
+import { isDirectoryNode, type LibraryTreeNode } from '../model/library-tree.js';
+import { buildLibraryHierarchy, type LibraryTask } from '../model/library-hierarchy.js';
 import styles from './app-library.module.css';
+import { columnsWith, formatLibraryTime, KIND_LABELS } from './library-columns.js';
 import { useLibraryPreviewResize } from './library-preview-resize.js';
 
 const KINDS = ['document', 'image', 'archive', 'data', 'code', 'report', 'other'] as const;
-const KIND_LABELS: Readonly<Record<string, string>> = {
-  directory: '文件夹',
-  document: '文档',
-  image: '图片',
-  archive: '压缩包',
-  data: '数据',
-  code: '代码',
-  report: '报告',
-  other: '其他',
-};
 const EMPTY_LIBRARY: readonly LibraryRow[] = [];
 
 /**
@@ -47,125 +39,14 @@ const KIND_OPTIONS = [
     label: <span data-kind-option={kind}>{KIND_LABELS[kind]}</span>,
   })),
 ];
-const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
-  {
-    title: '名称',
-    dataIndex: 'name',
-    key: 'name',
-    ellipsis: true,
-    width: 210,
-    render: (value: string, item: LibraryRow) => (
-      <span className={styles.name} data-library-row-name={value}>
-        {/* 目录与文件一眼分得开：图标比"类型"那一列离名字近得多。 */}
-        {isDirectoryNode(item as LibraryTreeNode) ? (
-          <Folder size={14} aria-hidden className={styles.dirIcon ?? ''} />
-        ) : null}
-        <span>{value}</span>
-        {/*
-         * **只在"确实没了"这一档出声。** 还在的那一档不必说（那是常态），
-         * 说不出来的那一档更不许说——把"答不上来"显示成"没了"就是造一个事实。
-         */}
-        {item.delivered === false ? <span className={styles.gone}>交付目录中已不存在</span> : null}
-      </span>
-    ),
-  },
-  {
-    title: '类型',
-    dataIndex: 'kind',
-    key: 'kind',
-    width: 76,
-    render: (value: string) => KIND_LABELS[value] ?? value,
-  },
-  {
-    title: '工作区',
-    dataIndex: 'workspaceId',
-    key: 'workspaceId',
-    width: 72,
-    render: (value: string | undefined) =>
-      value === undefined ? null : (
-        <span data-testid="library-workspace" data-library-workspace={value}>
-          {value}
-        </span>
-      ),
-  },
-  {
-    title: '时间',
-    dataIndex: 'createdAt',
-    key: 'createdAt',
-    width: 122,
-    render: (value: number) => (
-      <span data-library-time-format="short">{formatLibraryTime(value)}</span>
-    ),
-  },
-  {
-    title: '大小',
-    dataIndex: 'bytes',
-    key: 'bytes',
-    width: 70,
-    /*
-     * **人读得懂的形态**：这一列存在的意义是"一眼看出哪份大"，而原始字节
-     * （`192568`）要人在心里数位数——等于没有这一列。缺失与 0 分得开，见
-     * `humanBytes`。
-     */
-    render: (value: string) => <span data-library-bytes={value}>{humanBytes(value)}</span>,
-  },
-];
-
-/**
- * 摆不摆「在文件夹中显示」那一列，取决于宿主给没给这条能力。
- *
- * 按钮自己吞掉点击（`stopPropagation`）：整行的点击是"打开预览"，两件事不能连发。
- */
-function columnsWith(
-  onReveal: ((id: string) => Promise<void>) | undefined,
-  onDelete: ((item: LibraryRow) => Promise<void>) | undefined,
-): TableColumnsType<LibraryRow> {
-  if (onReveal === undefined && onDelete === undefined) {
-    return LIBRARY_COLUMNS;
-  }
-  return [
-    ...LIBRARY_COLUMNS,
-    {
-      title: '',
-      key: 'reveal',
-      width: 130,
-      render: (_value: unknown, item: LibraryRow) => (
-        <span className={styles.rowActions}>
-          {onReveal === undefined ? null : (
-            <Button
-              type="link"
-              size="small"
-              data-library-reveal={item.id}
-              onClick={(event) => {
-                event.stopPropagation();
-                void onReveal(item.id);
-              }}
-            >
-              打开位置
-            </Button>
-          )}
-          {onDelete === undefined ||
-          item.id.startsWith('dir:') ||
-          item.workspaceId === undefined ? null : (
-            <DeleteFileButton
-              name={item.name}
-              workspace={item.workspaceId}
-              keepsSnapshot
-              onDelete={() => onDelete(item)}
-            />
-          )}
-        </span>
-      ),
-    },
-  ];
-}
-
 export type { RetrievedPayload } from '../model/library-preview.js';
 
 export function LibraryPane(props: {
   onAddToTask?: ((rows: readonly LibraryRow[], signal: AbortSignal) => Promise<void>) | undefined;
   onDelete?: ((id: string, workspaceId: string) => Promise<void>) | undefined;
   items?: readonly LibraryRow[];
+  workspaces?: readonly ListedWorkspace[];
+  sessions?: readonly LibraryTask[];
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
   /**
    * 问一句"这份产物怎么了"。
@@ -193,12 +74,34 @@ export function LibraryPane(props: {
   );
   const [kind, setKind] = useState('');
   const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
   const [preview, setPreview] = useState<
     (RetrievedPayload & { id: string; name: string; row: LibraryRow }) | null
   >(null);
   const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
   const previewResize = useLibraryPreviewResize();
-  const visible = useMemo(() => filterLibrary(items, kind, query), [items, kind, query]);
+  const visible = useMemo(
+    () => filterLibrary(items, kind, query, props.workspaces, props.sessions),
+    [items, kind, query, props.workspaces, props.sessions],
+  );
+  const paged = visible.slice((page - 1) * LIBRARY_PAGE_SIZE, page * LIBRARY_PAGE_SIZE);
+  const hierarchy = useMemo(
+    () => buildLibraryHierarchy(paged, props.workspaces ?? [], props.sessions ?? []),
+    [paged, props.workspaces, props.sessions],
+  );
+  const initiallyExpanded = hierarchy.flatMap((workspace) => [
+    workspace.treeKey ?? workspace.id,
+    ...(workspace.children ?? []).map((task) => task.treeKey ?? task.id),
+  ]);
+  const hierarchyKey = hierarchy
+    .flatMap((workspace) => [workspace.id, ...(workspace.children ?? []).map((task) => task.id)])
+    .join('\0');
+  useEffect(() => {
+    const lastPage = Math.max(1, Math.ceil(visible.length / LIBRARY_PAGE_SIZE));
+    if (page > lastPage) {
+      setPage(lastPage);
+    }
+  }, [page, visible.length]);
   const removeFile = async (selected: LibraryRow) => {
     // 树节点只保留文件名；删除后的列表与预览必须按原始完整路径同步。
     const item =
@@ -258,6 +161,7 @@ export function LibraryPane(props: {
             onChange={(next) => {
               const kind = next === 'all' ? '' : next;
               setKind(kind);
+              setPage(1);
               props.onKindChange?.(kind);
             }}
             options={KIND_OPTIONS}
@@ -273,6 +177,7 @@ export function LibraryPane(props: {
             aria-label="搜索我的文件"
             onChange={(event) => {
               setQuery(event.currentTarget.value);
+              setPage(1);
             }}
           />
         </div>
@@ -312,6 +217,7 @@ export function LibraryPane(props: {
            * **分页数的是顶层节点**：一个目录连同底下几千个文件只占一行，这正是要的。
            */}
           <Table<LibraryTreeNode>
+            key={hierarchyKey}
             size="small"
             locale={{
               emptyText: (
@@ -328,8 +234,15 @@ export function LibraryPane(props: {
                 </div>
               ),
             }}
-            pagination={{ pageSize: LIBRARY_PAGE_SIZE, showSizeChanger: false }}
-            rowKey="id"
+            pagination={{
+              current: page,
+              pageSize: LIBRARY_PAGE_SIZE,
+              total: visible.length,
+              showSizeChanger: false,
+              onChange: setPage,
+            }}
+            rowKey={(item) => item.treeKey ?? item.id}
+            expandable={{ defaultExpandedRowKeys: initiallyExpanded }}
             {...(selection.rowSelection === undefined
               ? {}
               : { rowSelection: selection.rowSelection })}
@@ -337,13 +250,11 @@ export function LibraryPane(props: {
               !isDirectoryNode(item) && item.id === preview?.id ? (styles.selectedRow ?? '') : ''
             }
             scroll={{ x: 626 }}
-            columns={
-              columnsWith(
-                props.onReveal,
-                props.onDelete === undefined ? undefined : removeFile,
-              ) as TableColumnsType<LibraryTreeNode>
-            }
-            dataSource={[...foldLibraryTree(visible)]}
+            columns={columnsWith(
+              props.onReveal,
+              props.onDelete === undefined ? undefined : removeFile,
+            )}
+            dataSource={[...hierarchy]}
             onRow={(item) =>
               // 目录行没有内容可预览：点它只该展开，不该弹一个空预览。
               isDirectoryNode(item)
@@ -543,6 +454,8 @@ export function filterLibrary(
   items: readonly LibraryRow[],
   kind: string,
   query: string,
+  workspaces: readonly ListedWorkspace[] = [],
+  sessions: readonly LibraryTask[] = [],
 ): readonly LibraryRow[] {
   const needle = query.trim().toLowerCase();
   /*
@@ -553,12 +466,13 @@ export function filterLibrary(
     if (kind !== '' && item.kind !== kind) {
       return false;
     }
-    return needle === '' || item.name.toLowerCase().includes(needle);
+    const workspaceName = workspaces.find((workspace) => workspace.id === item.workspaceId)?.name;
+    const taskName = sessions.find((session) => session.sessionId === item.sessionId)?.preview;
+    return (
+      needle === '' ||
+      item.name.toLowerCase().includes(needle) ||
+      workspaceName?.toLowerCase().includes(needle) === true ||
+      taskName?.toLowerCase().includes(needle) === true
+    );
   });
-}
-
-function formatLibraryTime(value: number): string {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' }).format(
-    new Date(value),
-  );
 }

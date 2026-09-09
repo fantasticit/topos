@@ -93,6 +93,9 @@ const METHODS: Record<string, MethodHandler> = {
       ),
     ),
   'workspace.create': createWorkspaceFrom,
+  'workspace.rename': (host, params) =>
+    host.renameWorkspace(requiredString(params, 'workspaceId'), requiredString(params, 'name')),
+  'workspace.remove': (host, params) => host.removeWorkspace(requiredString(params, 'workspaceId')),
   'workspace.select': selectWorkspaceFrom,
   /*
    * 用户上传。**名字与落点都由宿主定**（见 `ToposHost.saveUpload`）：客户端只说得出
@@ -169,6 +172,7 @@ const METHODS: Record<string, MethodHandler> = {
   'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),
+  'session.list-all': (host) => host.listAllSessions(),
   'session.create': (host, params) =>
     host.createSession(optionalString(params, 'sessionId'), optionalString(params, 'workspaceId')),
   'session.archive': archiveSessionFrom,

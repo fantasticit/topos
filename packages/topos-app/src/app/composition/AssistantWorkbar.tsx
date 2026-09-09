@@ -27,7 +27,7 @@ export function AssistantWorkbar({
       models={models}
       entering={state.route === 'assistants'}
       sessionId={state.currentSessionId ?? ''}
-      onWorkspaces={() => dispatch({ type: 'route', route: 'workspaces' })}
+      onWorkspaces={() => dispatch({ type: 'route', route: 'launchpad' })}
       onOpen={(assistant) => {
         onWorkspace(assistant.workspaceId);
         dispatch({ type: 'workspace', workspaceId: assistant.workspaceId });

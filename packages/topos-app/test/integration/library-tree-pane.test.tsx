@@ -56,7 +56,10 @@ describe('资料库按目录折叠', () => {
     const user = userEvent.setup();
     const view = render(<LibraryPane items={ITEMS} />);
 
-    const toggle = view.container.querySelector('.ant-table-row-expand-icon');
+    const toggle = view.container
+      .querySelector('[data-library-row-name="kanban"]')
+      ?.closest('tr')
+      ?.querySelector('.ant-table-row-expand-icon');
     expect(toggle).not.toBeNull();
     await user.click(toggle as Element);
 
