@@ -57,7 +57,11 @@ export const APPROVAL_TEST_TARGETS = [
   ],
   [
     'packages/topos-core/src/security/approval.ts',
-    ['test/security/approval.test.ts', 'test/security/approval-policy-gate.test.ts'],
+    [
+      'test/security/approval.test.ts',
+      'test/security/approval-policy-gate.test.ts',
+      'test/security/approval-concurrent.test.ts',
+    ],
   ],
   [
     'packages/topos-host/src/host-approval-policy.ts',
@@ -97,6 +101,7 @@ export const APPROVAL_TEST_TARGETS = [
     'packages/topos-core/src/security/command-pattern.ts',
     [
       'test/security/command-pattern.test.ts',
+      'test/security/command-pattern-broad.test.ts',
       'test/security/command-pattern-policy.test.ts',
       'test/security/approval-policy-gate.test.ts',
     ],
@@ -105,6 +110,8 @@ export const APPROVAL_TEST_TARGETS = [
     'packages/topos-core/src/security/approval-policy.ts',
     [
       'test/security/approval-policy.test.ts',
+      'test/security/approval-full-access.test.ts',
+      'test/loop/pipeline-approval-reuse.test.ts',
       'test/security/search-deny-policy.test.ts',
       'test/security/command-pattern-policy.test.ts',
       'test/loop/pipeline-search-deny.test.ts',
@@ -131,6 +138,7 @@ export const APPROVAL_TEST_TARGETS = [
     'packages/topos-core/src/security/approval-authorization.ts',
     [
       'test/security/approval.test.ts',
+      'test/security/approval-concurrent.test.ts',
       'test/security/approval-policy-gate.test.ts',
       'test/security/approval-publication.test.ts',
     ],

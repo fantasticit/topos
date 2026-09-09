@@ -307,6 +307,12 @@ export interface ApprovalGateOptions {
 
 export function createApprovalGate(options: ApprovalGateOptions = {}): ApprovalGate {
   const decisions: ApprovalOutcome[] = [];
+  let pendingPrompt: Promise<unknown> = Promise.resolve();
+  const serializePrompt = (operation: () => Promise<ApprovalOutcome>): Promise<ApprovalOutcome> => {
+    const result = pendingPrompt.then(operation);
+    pendingPrompt = result.catch(() => undefined);
+    return result;
+  };
   const timer = options.timer ?? defaultTimeoutSeam;
   const timeoutMs = options.timeoutMs ?? DEFAULT_APPROVAL_TIMEOUT_MS;
   const nextId = options.ids ?? ((): string => `approval-${randomUUID()}`);
@@ -355,7 +361,7 @@ export function createApprovalGate(options: ApprovalGateOptions = {}): ApprovalG
     },
 
     authorize(subject: ApprovalSubject): Promise<ApprovalOutcome> {
-      return authorizeApproval({ options, decisions, nextId, ask }, subject);
+      return authorizeApproval({ options, decisions, nextId, ask, serializePrompt }, subject);
     },
   };
 }

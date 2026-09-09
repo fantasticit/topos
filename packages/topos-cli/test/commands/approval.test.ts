@@ -115,6 +115,7 @@ interface Outcome {
 }
 
 interface Options {
+  readonly sandboxMode?: 'workspace-write' | 'danger-full-access';
   readonly choice?: 'allow' | 'reject' | 'cancel';
   /** 不注入边界表时留空——那正是缺省形态（core 的 design D7）。 */
   readonly guarded?: boolean;
@@ -123,6 +124,7 @@ interface Options {
 
 /** 跑一次真运行：模型第一轮调 `Read` 去够工作区之外，第二轮说句话收工。 */
 async function runOnce(env: Env, options: Options = {}): Promise<Outcome> {
+  const runEnv = { ...env, TOPOS_SANDBOX_MODE: options.sandboxMode ?? 'workspace-write' };
   const model = fakeModel([callsToolTurn('c1', 'Read', { path: OUTSIDE }), saysTurn('那就算了。')]);
   const frames: ServerFrame[] = [];
   const prompts: PromptView[] = [];
@@ -136,7 +138,7 @@ async function runOnce(env: Env, options: Options = {}): Promise<Outcome> {
     ['run', `读一下 ${OUTSIDE}`, '--session', SESSION_ID, '--max-turns', '4'],
     { out: () => undefined, err: () => undefined },
     {
-      env,
+      env: runEnv,
       now: () => FIXED_TS,
       isTty: interactive,
       ...(interactive ? { mount: autoAnswer(options.choice ?? 'reject', prompts) } : {}),
@@ -157,6 +159,17 @@ function finishedEvent(frames: readonly ServerFrame[]): Record<string, unknown> 
 }
 
 describe('注入边界表之后，审批真的发生在真运行里', () => {
+  it.each([true, false])('完全访问不发审批帧且实际读取成功，交互通道=%s', async (interactive) => {
+    const outcome = await runOnce(home().env(), {
+      sandboxMode: 'danger-full-access',
+      interactive,
+      choice: 'reject',
+    });
+    expect(outcome.prompts).toEqual([]);
+    expect(outcome.frames.some((frame) => frame.kind === 'request')).toBe(false);
+    expect(finishedEvent(outcome.frames)).toMatchObject({ status: 'ok', name: 'Read' });
+    expect(JSON.stringify(outcome.model.requests[1])).toContain(OUTSIDE_BODY);
+  });
   it('请求帧真的到达客户端，且说得清是哪个工具、越了哪条边界', async () => {
     const temp = home();
     const outcome = await runOnce(temp.env());

@@ -7,6 +7,46 @@ import {
 } from '@/security/command-pattern';
 
 describe('命令通配与保守语法', () => {
+  it('PowerShell 目录调用生成命令名通配，动态或无法解析的目录仍没有候选', () => {
+    expect(
+      suggestCommandPatterns(
+        'Set-Location -LiteralPath "C:/my project"; Get-ChildItem',
+        'powershell',
+      ),
+    ).toEqual(['Set-Location *', 'Get-ChildItem *']);
+    for (const command of [
+      'cd $env:TEMP; Get-ChildItem',
+      'cd C:/temp*; Get-ChildItem',
+      'cd "C:/temp?"; Get-ChildItem',
+      'cd; Get-ChildItem',
+      'cd -; Get-ChildItem',
+      'cd "C:/temp[1]"; Get-ChildItem',
+      'cd C:/temp extra; Get-ChildItem',
+    ]) {
+      expect(suggestCommandPatterns(command, 'powershell')).toBeUndefined();
+    }
+    expect(suggestCommandPatterns('git status |\n\n', 'powershell')).toBeUndefined();
+    expect(suggestCommandPatterns('git status;\n; git diff', 'powershell')).toBeUndefined();
+  });
+  it('前置目录和包筛选参数不收窄命令名通配', () => {
+    expect(suggestCommandPatterns('git -C "C:/my project" status --short', 'powershell')).toEqual([
+      'git *',
+    ]);
+    expect(suggestCommandPatterns("pnpm --filter '@topos/core' run test --watch", 'bash')).toEqual([
+      'pnpm *',
+    ]);
+    expect(suggestCommandPatterns('pnpm --filter=@topos/core test', 'bash')).toBeUndefined();
+    expect(suggestCommandPatterns('git -c core.pager=cat status', 'bash')).toEqual(['git *']);
+    expect(suggestCommandPatterns('pnpm --filter "*" test', 'bash')).toEqual(['pnpm *']);
+  });
+  it.each(['bash', 'powershell'] as const)(
+    '多行 %s 的空行和分隔符后换行不丢失命令候选',
+    (shell) => {
+      expect(suggestCommandPatterns('\n git status;\n\n git diff\n\n', shell)).toEqual(['git *']);
+      expect(suggestCommandPatterns('git status &&\n\n git diff', shell)).toEqual(['git *']);
+      expect(suggestCommandPatterns('git status |\n\n git diff', shell)).toEqual(['git *']);
+    },
+  );
   it('全值匹配且尾部空格通配保留命令词边界', () => {
     expect(commandGlobMatches('git status *', 'git status')).toBe(true);
     expect(commandGlobMatches('git status *', 'git status --short')).toBe(true);
@@ -37,10 +77,10 @@ describe('命令通配与保守语法', () => {
     ).toEqual(['Get-Content *', 'Get-ChildItem *', 'Select-Object *']);
     expect(
       suggestCommandPatterns('git status --short; pnpm run build --filter app', 'bash'),
-    ).toEqual(['git status *', 'pnpm run build *']);
+    ).toEqual(['git *', 'pnpm *']);
     expect(
       suggestCommandPatterns('git.exe status --short; pnpm.cmd run build', 'powershell'),
-    ).toEqual(['git.exe status *', 'pnpm.cmd run build *']);
+    ).toEqual(['git.exe *', 'pnpm.cmd *']);
   });
   it.each([
     'jobs -x printf review-probe',
