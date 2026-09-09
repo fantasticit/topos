@@ -69,3 +69,52 @@ it('已有配置可添加Gemini档案并选择，模型沿用CLI配置', async (
   expect(screen.getByLabelText('Gemini CLI 模型')).toHaveProperty('value', '');
   view.unmount();
 });
+
+it('只有配置改动后才能保存，请求期间锁定字段并防止重复提交', async () => {
+  let resolveSave!: () => void;
+  const { port, call } = fixture();
+  render(<ExternalAgentCenter port={port} />);
+  const save = await screen.findByRole('button', { name: '保存 Codex 配置' });
+  expect(save).toHaveProperty('disabled', true);
+  const input = screen.getByLabelText('Codex 程序路径');
+  fireEvent.change(input, { target: { value: 'custom-codex' } });
+  call.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveSave = () => resolve({ state: 'ready' });
+      }),
+  );
+  await userEvent.click(save);
+  expect(input).toHaveProperty('disabled', true);
+  resolveSave();
+  await waitFor(() => expect(input).toHaveProperty('disabled', false));
+  expect(save).toHaveProperty('disabled', true);
+});
+
+it('更多菜单的移除必须确认，取消不删除配置', async () => {
+  const { port, call } = fixture();
+  render(<ExternalAgentCenter port={port} />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Codex 更多操作' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: /移除配置/ }));
+  await userEvent.click(await screen.findByRole('button', { name: /取\s*消/ }));
+  expect(call).not.toHaveBeenCalledWith('external-agent.remove', expect.anything());
+  await userEvent.click(screen.getByRole('button', { name: 'Codex 更多操作' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: /移除配置/ }));
+  await userEvent.click(await screen.findByRole('button', { name: /移\s*除/ }));
+  await waitFor(() => expect(call).toHaveBeenCalledWith('external-agent.remove', { id: 'codex' }));
+  await waitFor(() => expect(screen.queryByLabelText('Codex 程序路径')).toBeNull());
+});
+
+it('键盘可展开说明与状态详情，Escape关闭并保留焦点', async () => {
+  const { port } = fixture();
+  render(<ExternalAgentCenter port={port} />);
+  for (const name of ['外部 Agent 使用说明', 'Codex 状态详情']) {
+    const button = await screen.findByRole('button', { name });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(button.getAttribute('aria-expanded')).toBe('true'));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(button.getAttribute('aria-expanded')).toBe('false'));
+    expect(document.activeElement).toBe(button);
+  }
+});

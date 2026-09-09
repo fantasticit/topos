@@ -205,3 +205,135 @@ dl.details {
   height: 100%;
   background: hsl(var(--tone-green));
 }
+
+.centerHeading,
+.profileHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.centerHeading h2 {
+  font-size: var(--fs-xl);
+  font-weight: 600;
+}
+.centerHeading p {
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+}
+.profileCard {
+  gap: 20px;
+  padding: 20px;
+}
+.center > .grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+.profileCard h3 {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.profileHeader > :global(.ant-switch) {
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+.profileIdentity {
+  min-width: 0;
+}
+.profileCard .field {
+  gap: 6px;
+  color: hsl(var(--foreground) / 0.65);
+  font-size: var(--fs-xs);
+}
+.profileCard :global(.ant-input) {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+.profileMeta,
+.healthStatus {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.profileMeta {
+  margin-top: 4px;
+  color: hsl(var(--foreground) / 0.65);
+  font-size: var(--fs-xs);
+}
+.healthButton {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  border-radius: var(--radius-control);
+}
+.healthButton:focus-visible {
+  outline: 2px solid hsl(var(--foreground));
+  outline-offset: 3px;
+}
+.healthDot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: hsl(var(--foreground) / 0.45);
+}
+.healthDot[data-tone='success'] {
+  background: hsl(var(--tone-green));
+}
+.healthDot[data-tone='warning'] {
+  background: hsl(var(--tone-amber));
+}
+.healthDot[data-tone='active'] {
+  background: hsl(var(--tone-blue));
+}
+.profileVersion {
+  margin-left: 5px;
+  padding-left: 12px;
+  border-left: 1px solid hsl(var(--border));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profileFooter {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+}
+.iconButton {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  color: hsl(var(--foreground) / 0.65);
+}
+.saveFeedback {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-right: 8px;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.65);
+}
+.helpContent {
+  max-width: min(320px, calc(100vw - 64px));
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+.helpContent p + p {
+  margin-top: 12px;
+}
+@media (max-width: 640px) {
+  .profileCard {
+    padding: 16px;
+  }
+}
