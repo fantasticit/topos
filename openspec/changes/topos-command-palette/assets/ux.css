@@ -1,0 +1,675 @@
+/*
+ * 命令面板 UX 初稿的样式。**token 值逐条抄自 `packages/topos-app/src/shared/theme/tokens.css`**
+ * （亮色 :root 与 [data-scheme='dark'] 两档），稿子不另立一套配色；抄过来只是因为
+ * 静态 HTML 加载不了应用的构建产物。改主题时以那份为准，这里是快照。
+ */
+:root {
+  --background: 0 0% 95%;
+  --foreground: 0 0% 12%;
+  --muted: 0 0% 90%;
+  --card: 0 0% 100%;
+  --border: 0 0% 92%;
+  --subtle: 0 0% 54%;
+  --danger: 4 74% 52%;
+  --tone-slate: 220 9% 42%;
+  --tone-blue: 213 85% 40%;
+  --tone-violet: 265 60% 50%;
+  --tone-teal: 178 70% 30%;
+  --tone-amber: 32 90% 36%;
+  --tone-green: 152 65% 30%;
+  --tone-rose: 348 75% 45%;
+  --tone-cyan: 199 85% 33%;
+  --tone-indigo: 232 62% 48%;
+  --bg-mask: 0 0% 100% / 0.46;
+  --hover-bg: hsl(var(--foreground) / 0.04);
+  --active-bg: hsl(var(--foreground) / 0.11);
+  --focus-ring: 2px solid hsl(var(--tone-blue) / 0.6);
+  --shadow-sm: 0 1px 2px hsl(var(--foreground) / 0.06);
+  --shadow-lg: 0 18px 48px hsl(var(--foreground) / 0.14), 0 4px 12px hsl(var(--foreground) / 0.06);
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+  --radius-pill: 999px;
+  --font: ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+:root[data-scheme='dark'] {
+  --background: 0 0% 8%;
+  --foreground: 0 0% 96%;
+  --muted: 0 0% 14%;
+  --card: 0 0% 11%;
+  --border: 0 0% 18%;
+  --subtle: 0 0% 54%;
+  --danger: 4 80% 66%;
+  --tone-slate: 220 10% 65%;
+  --tone-blue: 213 90% 70%;
+  --tone-violet: 265 85% 76%;
+  --tone-teal: 175 60% 55%;
+  --tone-amber: 38 92% 62%;
+  --tone-green: 150 55% 58%;
+  --tone-rose: 348 90% 70%;
+  --tone-cyan: 196 85% 62%;
+  --tone-indigo: 232 90% 76%;
+  --bg-mask: 0 0% 0% / 0.52;
+  --hover-bg: hsl(0 0% 100% / 0.06);
+  --active-bg: hsl(0 0% 100% / 0.14);
+  --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.4);
+  --shadow-lg: 0 22px 54px hsl(0 0% 0% / 0.62), 0 6px 16px hsl(0 0% 0% / 0.4);
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 画板：一屏一块，导出时按 .board 裁剪。 */
+.board {
+  position: relative;
+  width: 1440px;
+  height: 820px;
+  overflow: hidden;
+  background: hsl(var(--background));
+}
+.board[data-tall] {
+  height: 960px;
+}
+.board[data-narrow] {
+  width: 940px;
+  height: 800px;
+}
+/* 窄窗口那一格：左边是 430 宽的窗口本身，右边留给标注。 */
+.frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 430px;
+  height: 800px;
+  overflow: hidden;
+  border-right: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+}
+.frame .palette {
+  top: 44px;
+  left: 10px;
+  right: 10px;
+  width: auto;
+  transform: none;
+}
+.frame .row .sub,
+.frame .row .enter,
+.frame .scope-note {
+  display: none;
+}
+.frame .footer .item[data-wide] {
+  display: none;
+}
+.frame .scopes {
+  overflow: hidden;
+  padding-right: 0;
+}
+.frame .results {
+  max-height: 620px;
+}
+
+/* 面板底下那层应用外壳只是上下文，画到"认得出是这个产品"为止。 */
+.shell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.shell .rail {
+  width: 240px;
+  border-right: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.55);
+  padding: 16px 12px;
+}
+.shell .stage {
+  flex: 1;
+  padding: 28px 40px;
+}
+.ghost {
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.07);
+  margin-bottom: 12px;
+}
+.ghost[data-w='s'] {
+  width: 40%;
+}
+.ghost[data-w='m'] {
+  width: 62%;
+}
+.ghost[data-w='l'] {
+  width: 84%;
+}
+.ghost[data-tall] {
+  height: 34px;
+  border-radius: var(--radius-card);
+}
+
+.mask {
+  position: absolute;
+  inset: 0;
+  background: hsl(var(--bg-mask));
+  backdrop-filter: blur(2px);
+}
+
+.palette {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 96px;
+  width: 720px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-modal);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 一、查询行 */
+.query {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 14px 0 16px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.query .ic {
+  color: hsl(var(--subtle));
+}
+.query .text {
+  flex: 1;
+  font-size: 15px;
+  letter-spacing: 0.2px;
+}
+.query .text[data-placeholder] {
+  color: hsl(var(--subtle));
+}
+.caret {
+  display: inline-block;
+  width: 1px;
+  height: 17px;
+  background: hsl(var(--foreground));
+  vertical-align: -3px;
+  margin-left: 1px;
+}
+.close {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  display: grid;
+  place-items: center;
+  color: hsl(var(--subtle));
+}
+.close:hover {
+  background: var(--hover-bg);
+}
+
+/* 二、范围条 */
+.scopes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.chip {
+  height: 26px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  color: hsl(var(--foreground) / 0.72);
+  background: hsl(var(--foreground) / 0.05);
+  white-space: nowrap;
+}
+.chip[data-on] {
+  background: hsl(var(--foreground));
+  color: hsl(var(--card));
+  font-weight: 600;
+}
+.chip .count {
+  font-size: 12px;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+.scope-note {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: hsl(var(--subtle));
+  white-space: nowrap;
+}
+
+/* 三、结果区 */
+.results {
+  max-height: 470px;
+  overflow: hidden;
+  padding-bottom: 6px;
+}
+.group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 14px 16px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: hsl(var(--subtle));
+}
+.group .hint {
+  font-weight: 400;
+  font-size: 11px;
+  opacity: 0.85;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  margin: 0 8px;
+  padding: 0 8px;
+  border-radius: var(--radius-control);
+  font-size: 14px;
+}
+.row[data-hover] {
+  background: var(--hover-bg);
+}
+.row[data-active] {
+  background: var(--active-bg);
+}
+.row[data-focus] {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.row .badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: hsl(var(--tone-slate) / 0.14);
+  color: hsl(var(--tone-slate));
+}
+.row .badge[data-tone='blue'] {
+  background: hsl(var(--tone-blue) / 0.14);
+  color: hsl(var(--tone-blue));
+}
+.row .badge[data-tone='violet'] {
+  background: hsl(var(--tone-violet) / 0.14);
+  color: hsl(var(--tone-violet));
+}
+.row .badge[data-tone='green'] {
+  background: hsl(var(--tone-green) / 0.14);
+  color: hsl(var(--tone-green));
+}
+.row .badge[data-tone='amber'] {
+  background: hsl(var(--tone-amber) / 0.16);
+  color: hsl(var(--tone-amber));
+}
+.row .badge[data-tone='cyan'] {
+  background: hsl(var(--tone-cyan) / 0.14);
+  color: hsl(var(--tone-cyan));
+}
+.row .badge[data-tone='rose'] {
+  background: hsl(var(--tone-rose) / 0.14);
+  color: hsl(var(--tone-rose));
+}
+.row .title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row .title mark {
+  background: hsl(var(--tone-amber) / 0.24);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+.row .sub {
+  color: hsl(var(--subtle));
+  font-size: 12px;
+  white-space: nowrap;
+}
+.row .state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+.row .state[data-phase='running'] {
+  color: hsl(var(--tone-blue));
+  background: hsl(var(--tone-blue) / 0.12);
+}
+.row .state[data-phase='needs-input'] {
+  color: hsl(var(--tone-amber));
+  background: hsl(var(--tone-amber) / 0.14);
+}
+.row .state[data-phase='error'] {
+  color: hsl(var(--danger));
+  background: hsl(var(--danger) / 0.12);
+}
+.row .state[data-phase='queued'] {
+  color: hsl(var(--tone-slate));
+  background: hsl(var(--tone-slate) / 0.14);
+}
+.row .meta {
+  color: hsl(var(--subtle));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.row .enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: hsl(var(--foreground) / 0.66);
+  white-space: nowrap;
+}
+.row[data-danger] .title {
+  color: hsl(var(--danger));
+}
+.row[data-danger] .badge {
+  background: hsl(var(--danger) / 0.12);
+  color: hsl(var(--danger));
+}
+
+.keys {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.row[data-off] {
+  opacity: 0.55;
+}
+.row[data-off] .sub {
+  color: hsl(var(--subtle));
+}
+kbd {
+  font-family: var(--font);
+  font-size: 11px;
+  line-height: 18px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  text-align: center;
+  border-radius: var(--radius-chip);
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.7);
+  color: hsl(var(--foreground) / 0.7);
+  display: inline-block;
+}
+
+/* 四、页脚 */
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 40px;
+  padding: 0 16px;
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.4);
+  font-size: 12px;
+  color: hsl(var(--subtle));
+}
+.footer .item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.footer .right {
+  margin-left: auto;
+}
+
+/* 空态 / 加载 / 错误 */
+.notice {
+  padding: 18px 16px 12px;
+  display: flex;
+  gap: 12px;
+}
+.notice .badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: hsl(var(--tone-slate) / 0.14);
+  color: hsl(var(--tone-slate));
+}
+.notice[data-kind='error'] .badge {
+  background: hsl(var(--danger) / 0.12);
+  color: hsl(var(--danger));
+}
+.notice h4 {
+  margin: 2px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.notice p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: hsl(var(--subtle));
+  max-width: 52ch;
+}
+.skeleton {
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    90deg,
+    hsl(var(--foreground) / 0.06),
+    hsl(var(--foreground) / 0.12),
+    hsl(var(--foreground) / 0.06)
+  );
+  margin: 12px 16px;
+}
+
+/* 行内动作面板（UX-05） */
+.actions {
+  position: absolute;
+  width: 236px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
+}
+.actions .row {
+  margin: 0;
+  height: 36px;
+  font-size: 13px;
+}
+.actions .sep {
+  height: 1px;
+  background: hsl(var(--border));
+  margin: 6px 8px;
+}
+
+/* 结果多于一屏时列表滚动；吸底区不随滚动移动。 */
+.results {
+  position: relative;
+}
+.results[data-tallbox] {
+  max-height: 646px;
+}
+.results[data-scrolled]::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 12px;
+  width: 4px;
+  height: 300px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.16);
+}
+.pinned {
+  border-top: 1px solid hsl(var(--border));
+  padding: 6px 0;
+  background: hsl(var(--card));
+}
+.pinned .group {
+  padding-top: 6px;
+}
+
+/* 三态同屏（UX-04）：面板改为竖排的局部，不各画一整屏。 */
+.stack {
+  position: absolute;
+  left: 50%;
+  top: 40px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.stack .palette {
+  position: static;
+  transform: none;
+  width: 720px;
+}
+.board[data-stack] {
+  height: 1140px;
+}
+.board[data-stack][data-short] {
+  height: 880px;
+}
+
+/* 键位与可访问性那一屏的表格。 */
+.spec-table {
+  position: absolute;
+  right: 40px;
+  top: 96px;
+  width: 640px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.spec-table h3 {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 13px;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--muted) / 0.5);
+}
+.spec-table .line {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 16px;
+  font-size: 13px;
+  border-bottom: 1px solid hsl(var(--border) / 0.7);
+}
+.spec-table .line:last-child {
+  border-bottom: none;
+}
+.spec-table .line .k {
+  width: 118px;
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding-top: 1px;
+}
+.spec-table .line .v {
+  color: hsl(var(--foreground) / 0.82);
+  line-height: 1.5;
+}
+.spec-table .line .v em {
+  font-style: normal;
+  color: hsl(var(--subtle));
+}
+.spec-table[data-left] {
+  right: auto;
+  left: 40px;
+  top: 566px;
+  width: 700px;
+}
+.spec-table .line .k[data-mono] {
+  width: 132px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: hsl(var(--tone-violet));
+  line-height: 1.5;
+}
+.tag {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: hsl(var(--tone-violet));
+  background: hsl(var(--tone-violet) / 0.12);
+  border: 1px solid hsl(var(--tone-violet) / 0.35);
+  border-radius: var(--radius-chip);
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+/* 稿子上的标注：只在图上，不进实现。 */
+.callout {
+  position: absolute;
+  max-width: 268px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: hsl(var(--foreground) / 0.78);
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--tone-blue) / 0.35);
+  border-left: 3px solid hsl(var(--tone-blue));
+  border-radius: var(--radius-card);
+  padding: 8px 10px;
+  box-shadow: var(--shadow-sm);
+}
+.callout b {
+  display: block;
+  font-size: 12px;
+  color: hsl(var(--tone-blue));
+  margin-bottom: 2px;
+}
+.stamp {
+  position: absolute;
+  left: 24px;
+  bottom: 20px;
+  font-size: 12px;
+  color: hsl(var(--subtle));
+  font-family: var(--font-mono);
+}
+.ic {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.ic[data-sm] {
+  width: 14px;
+  height: 14px;
+}
+.ic[data-lg] {
+  width: 18px;
+  height: 18px;
+}

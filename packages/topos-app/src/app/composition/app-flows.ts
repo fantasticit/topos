@@ -3,6 +3,7 @@ import type { SummonRef } from '@topos/core/protocol';
 import { saveThinkingChoice } from '@/platform/browser/session-thinking.js';
 
 import { type AppAction, type AppState } from '@/app/composition/app-state.js';
+import { notifyArchived } from '@/features/archived/index.js';
 import { loadCapabilities } from '@/features/capabilities/data/index.js';
 import { startSession, submitTurn } from '@/features/conversation/data/index.js';
 import type { SubmitErrorProps } from '@/features/conversation/index.js';
@@ -447,9 +448,22 @@ export function sidebarHandlers(
     : {
         onArchiveSession: (sessionId: string) => {
           void actions.archiveSession(sessionId).then((sessions) => {
-            if (sessions !== undefined) {
-              onSessions?.(sessions);
+            if (sessions === undefined) {
+              // 失败已经由 `archiveSession` 说出口了，这里不再叠一条提示。
+              return;
             }
+            onSessions?.(sessions);
+            /*
+             * **归档成功才提示。** 提示里点名去处（入口只有设置里那一格，藏得深）
+             * 并给一次撤销——归档的误触几乎都发生在按下去的几秒之内。
+             */
+            notifyArchived(() => {
+              void actions.unarchiveSession(sessionId).then((restored) => {
+                if (restored !== undefined) {
+                  onSessions?.(restored);
+                }
+              });
+            });
           });
         },
         onRevealWorkspace: (workspaceId: string) => {
@@ -492,6 +506,12 @@ export async function retrieveArtifact(
   bridge: HostBridge | undefined,
   id: string,
   injected: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined,
+  /**
+   * 这件产物在哪个工作区。**不给就落到当前选中的那个**——宿主在分派任何库方法之前
+   * 就按它取工作区（`library-control.ts`），所以命令面板搜到别处的文件时必须带上，
+   * 否则拿当前工作区去查那个 id，只会答"查不到"。
+   */
+  workspaceId?: string | undefined,
 ): Promise<RetrievedPayload | undefined> {
   if (injected !== undefined) {
     return injected(id);
@@ -499,7 +519,8 @@ export async function retrieveArtifact(
   if (bridge === undefined) {
     return undefined;
   }
-  return retrievePayloadOf(await bridge.call('library.retrieve', { id }));
+  const params = workspaceId === undefined ? { id } : { id, workspaceId };
+  return retrievePayloadOf(await bridge.call('library.retrieve', params));
 }
 
 export function composerPlacementOf(

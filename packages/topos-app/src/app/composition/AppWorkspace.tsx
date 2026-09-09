@@ -24,20 +24,20 @@ import {
 import { collaborationTaskHandlerOf } from '@/app/composition/collaboration-task-flow.js';
 import { settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
 import { useConnectorPort, useEnableMcp } from '@/app/composition/use-enable-mcp.js';
+import { WorkspaceOverlays } from '@/app/composition/WorkspaceOverlays.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
 import { createWorkspaceCommands } from '@/app/composition/workspace-commands.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
-import { MAIN_ROUTES } from '@/app/routing/nav.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { createConversationService } from '@/features/conversation/data/index.js';
-import { ConversationSearch, SubmitError } from '@/features/conversation/index.js';
+import { SubmitError } from '@/features/conversation/index.js';
 import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
-import { ExplainOverlay } from '@/features/library/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
 import { createSkillCatalogService } from '@/features/skill-catalog/data/index.js';
 import { createSkillAvatarSource } from '@/features/skill-catalog/data/index.js';
 import { createWorkspaceService } from '@/features/workspaces/data/index.js';
 import { createAvatarSource } from '@/platform/host/avatar-source.js';
+import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 
 import { StartupCurtain } from '@/app/bootstrap/StartupCurtain.js';
@@ -89,6 +89,12 @@ import { surfaceOf } from '@/shared/theme/theme.js';
  * 是因为它是一条产品判断，不是某一次渲染的参数。
  */
 const STARTUP_CURTAIN_DELAY_MS = 200;
+
+/*
+ * **一份常量空名册。** `?? []` 每次渲染都新建一个数组，而 `useSettingsPorts` 按名册
+ * 记忆几个端口——那会让端口的身份跟着每一次渲染变。
+ */
+const NO_WORKSPACES: readonly ListedWorkspace[] = [];
 
 export function AppWorkspace(props: AppProps) {
   const [state, dispatch] = useReducer(reduceApp, props.initial ?? initialState());
@@ -235,7 +241,7 @@ export function AppWorkspace(props: AppProps) {
   const historicalRuns = useHistoryRuns(bridge, state.currentSessionId, state.workspaceId);
   const transcript = transcriptOf(live.transcripts, state.currentSessionId, props.transcript);
   const workTree = workTreeOf(live.workTrees, state.currentSessionId);
-  const workspaces = live.connected ? live.workspaces : (props.workspaces ?? []);
+  const workspaces = live.connected ? live.workspaces : (props.workspaces ?? NO_WORKSPACES);
   const models = live.connected ? live.models : (props.models ?? []);
   const modelChannels = live.connected ? live.modelChannels : [];
   const currentModelId = live.currentModelId ?? props.currentModelId ?? null;
@@ -365,7 +371,7 @@ export function AppWorkspace(props: AppProps) {
     live.runs,
   );
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
-  const { security, memory } = useSettingsPorts(bridge, workspaceId);
+  const settingsPorts = useSettingsPorts(bridge, workspaceId, liveDispatch, workspaces);
   const mcp = useMemo(() => createMcpPort(bridge, live.capabilities), [bridge, live.capabilities]);
   const enableMcp = useEnableMcp(bridge, dispatchLive);
 
@@ -492,12 +498,6 @@ export function AppWorkspace(props: AppProps) {
           }
           overlays={
             <>
-              {navigation.searchOpen ? (
-                <ConversationSearch
-                  rows={transcript.rows}
-                  onClose={() => navigation.setSearchOpen(false)}
-                />
-              ) : null}
               {state.overlay === 'settings' ? (
                 <AppSettings
                   {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
@@ -516,22 +516,30 @@ export function AppWorkspace(props: AppProps) {
                     onSaveClientNotifications: desktopPreferences.onSaveClientNotifications,
                     onSaveComposerSendShortcut: composerShortcutSaver,
                     actions: actions,
-                    memory: memory,
-                    security: security,
+                    // 设置那几格要的端口与名册当一个整体递过去，逐条列举会让这份
+                    // 调用参数随着新增一格就长一行，而这个文件贴着 500 行上限。
+                    ...settingsPorts,
                   })}
                 />
               ) : null}
-              {navigation.activeExplanation === null ? null : (
-                <ExplainOverlay
-                  explained={navigation.activeExplanation}
-                  onClose={() => navigation.setTranscriptExplanation(null)}
-                />
-              )}
-              <span data-main-routes={MAIN_ROUTES.join(',')} hidden />
+              <WorkspaceOverlays
+                state={state}
+                dispatch={dispatch}
+                sessions={sessions}
+                workspaces={workspaces}
+                library={library}
+                bridge={bridge}
+                actions={actions}
+                navigation={navigation}
+                transcriptRows={transcript.rows}
+                onSelectWorkspace={handleSelectWorkspace}
+                onStop={handleStop}
+              />
             </>
           }
         >
           <ConversationWorkspace
+            queuedItems={queue?.items ?? []}
             onAnswer={handleAnswer}
             sendShortcut={state.composerSendShortcut}
             composerPlacement={composerPlacement}

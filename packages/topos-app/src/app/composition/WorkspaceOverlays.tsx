@@ -1,0 +1,68 @@
+import type { AppAction, AppState } from '@/app/composition/app-state.js';
+import type { HostActions } from '@/app/composition/host-actions.js';
+import type { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
+import { WorkspacePalette } from '@/app/composition/WorkspacePalette.js';
+import { MAIN_ROUTES } from '@/app/routing/nav.js';
+import { ConversationSearch } from '@/features/conversation/index.js';
+import type { UiSession } from '@/features/conversation/model/index.js';
+import { ExplainOverlay } from '@/features/library/index.js';
+import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { ComponentProps } from 'react';
+
+/**
+ * 设置面板之外的那几层浮层：对话内搜索、命令面板、产物说明。
+ *
+ * **它们从 `AppWorkspace` 里搬出来**，理由与那个文件的 `max-lines` 一样直白——组合根
+ * 越薄越好，而这三层彼此无关、也都不需要设置面板那一大堆端口。
+ */
+export function WorkspaceOverlays(props: {
+  readonly state: AppState;
+  readonly dispatch: (action: AppAction) => void;
+  readonly sessions: readonly UiSession[];
+  readonly workspaces: readonly ListedWorkspace[];
+  readonly library: readonly LibraryRow[];
+  readonly bridge?: HostBridge | undefined;
+  readonly actions?: HostActions | undefined;
+  readonly navigation: ReturnType<typeof useWorkspaceNavigation>;
+  /** 转录行的类型跟着 `ConversationSearch` 走，不在这里另起一个名字。 */
+  readonly transcriptRows: ComponentProps<typeof ConversationSearch>['rows'];
+  readonly onSelectWorkspace: (workspaceId: string) => void;
+  readonly onStop: () => void;
+}) {
+  const { navigation } = props;
+  return (
+    <>
+      {navigation.searchOpen ? (
+        <ConversationSearch
+          rows={props.transcriptRows}
+          onClose={() => navigation.setSearchOpen(false)}
+        />
+      ) : null}
+      <WorkspacePalette
+        state={props.state}
+        dispatch={props.dispatch}
+        sessions={props.sessions}
+        workspaces={props.workspaces}
+        library={props.library}
+        bridge={props.bridge}
+        actions={props.actions}
+        busy={navigation.busy}
+        onSelectWorkspace={props.onSelectWorkspace}
+        onOpenFile={navigation.openArtifactRow}
+        onNew={navigation.commands.onNew}
+        onStop={props.onStop}
+        onToggleSidebar={navigation.commands.toggleSidebar}
+        onToggleArtifacts={navigation.commands.onArtifacts}
+      />
+      {navigation.activeExplanation === null ? null : (
+        <ExplainOverlay
+          explained={navigation.activeExplanation}
+          onClose={() => navigation.setTranscriptExplanation(null)}
+        />
+      )}
+      <span data-main-routes={MAIN_ROUTES.join(',')} hidden />
+    </>
+  );
+}

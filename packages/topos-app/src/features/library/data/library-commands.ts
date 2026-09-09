@@ -59,6 +59,25 @@ export function retrievePayloadOf(
 }
 
 /**
+ * **一个工作区里的产物**（`library.search`）。
+ *
+ * 与 `loadAllArtifacts` 的分工是量级：那一条问的是"这个用户做过什么"，开场那次全量
+ * 实测 32532 行、13.4 MB（`use-session-library.ts` 记着这笔账），因此它只在用户明确
+ * 要求跨工作区时才走；这一条只问当前这个工作区，是命令面板"按文件名找东西"的底料。
+ *
+ * **失败不吞成空表**：宿主报错、超时、老版本 sidecar 不认这条方法——三种情况若都答
+ * 空表，屏幕上就是「我的文件 0」，而那**同时也是"这个工作区确实没有文件"的样子**。
+ * 用户与下一个评审者都没有办法分辨（这个恒 0 已经骗过两轮评审了）。抛出去，由调用方
+ * 决定怎么说。
+ */
+export async function loadWorkspaceArtifacts(
+  bridge: HostBridge,
+  workspaceId: string,
+): Promise<LibraryRow[]> {
+  return asLibrary(await bridge.call('library.search', { workspaceId }));
+}
+
+/**
  * 在系统文件管理器里打开这件产物所在的位置。
  *
  * **只传标识**：路径由宿主自己算（产物是内容快照，界面无从知道它来自哪个文件），

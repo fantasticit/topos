@@ -5,6 +5,8 @@ import type { SecurityPort } from '@/features/security/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
 import { AppModal } from '../../shared/ui/AppOverlay.js';
 
+import { ArchivedTasksPane } from '@/features/archived/index.js';
+import type { ArchivedPort } from '@/features/archived/model/index.js';
 import type { ReplaySessionRef } from '@/features/diagnostics/index.js';
 import { DiagnosticsCenter, ProfileCenter } from '@/features/diagnostics/index.js';
 import type { RunRecord } from '@/features/diagnostics/model/index.js';
@@ -19,6 +21,7 @@ import {
   type ListedModel,
   type ListedModelChannel,
 } from '@/platform/host/contracts/model-listings.js';
+import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { type Appearance } from '@/shared/theme/appearance-types.js';
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
 import { NATIVE_SKIN, type SkinManifest } from '../../shared/theme/skin.js';
@@ -27,7 +30,15 @@ import styles from '@/app/composition/app-settings.module.css';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 
 type SettingsPane =
-  'appearance' | 'shortcuts' | 'model' | 'user' | 'profile' | 'diagnostics' | 'memory' | 'security';
+  | 'appearance'
+  | 'shortcuts'
+  | 'model'
+  | 'user'
+  | 'profile'
+  | 'archived'
+  | 'diagnostics'
+  | 'memory'
+  | 'security';
 
 /**
  * 诊断页那几格**可给可不给**的口子。
@@ -42,6 +53,7 @@ const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   model: '模型',
   user: '通用',
   profile: '使用概览',
+  archived: '已归档任务',
   diagnostics: '诊断',
   memory: '记忆',
   security: '安全中心',
@@ -53,6 +65,7 @@ const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
   model: '模型档案与默认模型',
   user: '后台运行、通知与称呼',
   profile: '本机任务与用量统计',
+  archived: '恢复已归档的任务，或彻底删除它的对话记录',
   diagnostics: '环境、运行与故障检查',
   memory: '长期记忆与工作偏好',
   security: '审批规则、运行防护与审计日志',
@@ -80,6 +93,7 @@ function ShortcutPane(props: {
 
 function availablePanes(props: {
   readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+  readonly archived?: ArchivedPort | undefined;
   readonly onSaveName?: ((displayName: string) => void) | undefined;
   readonly onLoadStats?: (() => Promise<StatsOverview>) | undefined;
   readonly onCheckDoctor?: (() => Promise<DoctorReport>) | undefined;
@@ -94,6 +108,12 @@ function availablePanes(props: {
     'shortcuts',
     'model',
     ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
+    /*
+     * **不给端口就不摆这一格**（与本文件其余几格同一条）：摆一个永远转圈的列表，
+     * 比没有那一格糟得多。归档页的入口只有这里，见
+     * `openspec/changes/topos-archived-tasks/design.md` 的 v2 裁决。
+     */
+    ...(props.archived === undefined ? [] : (['archived'] as const)),
     ...(props.memory === undefined ? [] : (['memory'] as const)),
     ...(props.security === undefined ? [] : (['security'] as const)),
     ...(props.onCheckDoctor === undefined || props.onInspectRun === undefined
@@ -149,6 +169,11 @@ export function AppSettings(props: {
   diagnosticsExtensions?: ReactNode;
   /** 长期记忆的读取与编辑口子。不给即不摆一个无法读取内容的空页。 */
   memory?: MemoryPort | undefined;
+  /** 已归档任务那一格。**不给即不摆那一格**（`availablePanes`）。 */
+  archived?: ArchivedPort | undefined;
+  /** 归档页要它把工作区标识画成名字，也要它知道"当前工作区"是哪一个。 */
+  workspaces?: readonly ListedWorkspace[] | undefined;
+  workspaceId?: string | undefined;
   /** 审批治理端口。不给即不摆安全中心。 */
   security?: SecurityPort | undefined;
   /** 当前运行沙箱，用于在安全概览中明确展示实际边界。 */
@@ -317,11 +342,34 @@ export function AppSettings(props: {
                 extensions={props.diagnosticsExtensions}
               />
             ) : null}
+            {archivedPane(pane, props)}
             {governancePane(pane, props)}
           </div>
         </section>
       </div>
     </AppModal>
+  );
+}
+
+/**
+ * 已归档任务那一格。归档页自己管取数与刷新，这里只把端口和工作区名册递进去。
+ *
+ * **端口缺席即整格不画**（`availablePanes` 已经把它从导航里去掉了，这里是同一条约定的
+ * 另一半）：没有宿主连接时摆一个永远转圈的列表，比没有那一格糟得多。
+ */
+function archivedPane(
+  pane: SettingsPane,
+  props: Pick<Parameters<typeof AppSettings>[0], 'archived' | 'workspaces' | 'workspaceId'>,
+) {
+  if (pane !== 'archived' || props.archived === undefined) {
+    return null;
+  }
+  return (
+    <ArchivedTasksPane
+      port={props.archived}
+      workspaceId={props.workspaceId ?? ''}
+      workspaces={props.workspaces ?? []}
+    />
   );
 }
 

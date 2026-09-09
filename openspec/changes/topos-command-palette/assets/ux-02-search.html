@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>UX-02 命令面板 · 混合搜索结果</title>
+    <link rel="stylesheet" href="ux.css" />
+    <script src="icons.js"></script>
+  </head>
+  <body>
+    <div class="board" data-tall style="height: 880px">
+      <div class="shell">
+        <div class="rail">
+          <div class="ghost" data-w="m"></div>
+          <div class="ghost" data-tall data-w="l"></div>
+          <div class="ghost" data-w="s"></div>
+          <div class="ghost" data-w="l"></div>
+          <div class="ghost" data-w="m"></div>
+        </div>
+        <div class="stage">
+          <div class="ghost" data-w="s"></div>
+          <div class="ghost" data-tall data-w="l"></div>
+          <div class="ghost" data-w="l"></div>
+        </div>
+      </div>
+      <div class="mask"></div>
+
+      <div class="palette">
+        <div class="query">
+          <svg class="ic" data-lg><use href="#i-search" /></svg>
+          <span class="text">绩效<span class="caret"></span></span>
+          <span class="meta">7 项结果</span>
+          <span class="close"
+            ><svg class="ic"><use href="#i-x" /></svg
+          ></span>
+        </div>
+        <div class="scopes">
+          <span class="chip" data-on>全部 <span class="count">7</span></span>
+          <span class="chip">任务 <span class="count">3</span></span>
+          <span class="chip">命令 <span class="count">1</span></span>
+          <span class="chip">我的文件 <span class="count">2</span></span>
+          <span class="chip">工作区 <span class="count">1</span></span>
+          <span class="scope-note">
+            <svg class="ic" data-sm><use href="#i-folder" /></svg>
+            范围：工作区「绩效中台」
+          </span>
+        </div>
+        <div class="results">
+          <div class="group">任务 <span class="hint">标题匹配 · 按最近活动排序</span></div>
+          <div class="row" data-active>
+            <span class="badge" data-tone="amber"
+              ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+            ></span>
+            <span class="title">季度<mark>绩效</mark>评语汇总</span>
+            <span class="state" data-phase="needs-input"
+              ><svg class="ic" data-sm><use href="#i-message-circle-question" /></svg>待确认</span
+            >
+            <span class="meta">昨天 20:58</span>
+            <span class="enter"
+              ><svg class="ic" data-sm><use href="#i-corner-down-left" /></svg>打开</span
+            >
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="slate"
+              ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+            ></span>
+            <span class="title">上半年<mark>绩效</mark>自评材料整理</span>
+            <span class="meta">9月3日 19:18</span>
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="slate"
+              ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+            ></span>
+            <span class="title"><mark>绩效</mark>考核初评意见汇编</span>
+            <span class="meta">7月1日 02:41</span>
+          </div>
+          <div class="group">命令</div>
+          <div class="row">
+            <span class="badge" data-tone="blue"
+              ><svg class="ic" data-sm><use href="#i-plus" /></svg
+            ></span>
+            <span class="title">以「<mark>绩效</mark>」开始新任务</span>
+            <span class="sub">在工作区「绩效中台」中新建</span>
+            <span class="keys"><kbd>⌘</kbd><kbd>↵</kbd></span>
+          </div>
+          <div class="group">我的文件</div>
+          <div class="row">
+            <span class="badge" data-tone="green"
+              ><svg class="ic" data-sm><use href="#i-file-text" /></svg
+            ></span>
+            <span class="title">2026 上半年<mark>绩效</mark>校准说明.md</span>
+            <span class="sub">绩效中台 / 参考资料</span>
+            <span class="meta">9月1日</span>
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="green"
+              ><svg class="ic" data-sm><use href="#i-file-text" /></svg
+            ></span>
+            <span class="title"><mark>绩效</mark>评估表（模板）.xlsx</span>
+            <span class="sub">绩效中台 / 模板</span>
+            <span class="meta">8月18日</span>
+          </div>
+          <div class="group">工作区</div>
+          <div class="row">
+            <span class="badge" data-tone="cyan"
+              ><svg class="ic" data-sm><use href="#i-folder" /></svg
+            ></span>
+            <span class="title"><mark>绩效</mark>中台</span>
+            <span class="sub">当前工作区</span>
+            <span class="meta">12 项任务</span>
+          </div>
+        </div>
+        <div class="pinned">
+          <div class="group">
+            扩大搜索 <span class="hint">固定在列表下方，不随滚动移出视野</span>
+          </div>
+          <div class="row">
+            <span class="badge" data-tone="violet"
+              ><svg class="ic" data-sm><use href="#i-globe" /></svg
+            ></span>
+            <span class="title">在全部工作区中搜索「绩效」</span>
+            <span class="keys"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>A</kbd></span>
+          </div>
+        </div>
+        <div class="footer">
+          <span class="item"><kbd>↑</kbd><kbd>↓</kbd>选择</span>
+          <span class="item"><kbd>↵</kbd>打开任务</span>
+          <span class="item"><kbd>⌘</kbd><kbd>↵</kbd>以此内容开始新任务</span>
+          <span class="item"><kbd>→</kbd>更多动作</span>
+          <span class="item right">共 7 项 · 仅按标题匹配</span>
+        </div>
+      </div>
+
+      <div class="callout" style="left: 24px; top: 100px">
+        <b>一个输入框，四类结果</b>
+        任务、命令、文件、工作区同列一屏，分组顺序固定：先「任务」，因为它是这个产品里被找得最多的东西；命令排在其后。
+      </div>
+      <div class="callout" style="left: 24px; top: 260px">
+        <b>命令随查询生成</b>
+        「以『绩效』开始新任务」不是预置条目：它把一次没找到的搜索直接变成一次可执行的动作。
+      </div>
+      <div class="callout" style="left: 24px; top: 400px">
+        <b>匹配处高亮</b>
+        命中片段用琥珀底标出，让用户看清"为什么这一行会出现在这里"。
+      </div>
+      <div class="callout" style="left: 1148px; top: 100px">
+        <b>回车＝这一行的主动作</b>
+        任务行打开任务，命令行执行命令，文件行打开预览，工作区行切换工作区。主动作永远写在选中行右端，不让用户猜。
+      </div>
+      <div class="callout" style="left: 1148px; top: 268px">
+        <b>只匹配名字，并且说出来</b>
+        任务标题、命令名、文件名、工作区名全部即时匹配。任务正文不在首版范围——宿主今天没有正文检索方法。页脚写明「仅按标题匹配」，用户据此知道搜不到的是什么。
+      </div>
+      <div class="callout" style="left: 1148px; top: 436px">
+        <b>范围可以当场扩大</b>
+        默认在当前工作区。找不到时不必先去切工作区再重搜一次——扩大搜索固定在列表下方，是这一屏唯一的慢查询。
+      </div>
+      <div class="stamp">
+        UX-02 · 混合搜索结果（查询「绩效」，亮色，1440×880）· v1 初稿 · 2026-09-08
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>UX-07 命令面板 · 窄窗口 430</title>
+    <link rel="stylesheet" href="ux.css" />
+    <script src="icons.js"></script>
+  </head>
+  <body>
+    <div class="board" data-narrow>
+      <div class="frame">
+        <div class="shell">
+          <div class="stage">
+            <div class="ghost" data-w="m"></div>
+            <div class="ghost" data-tall data-w="l"></div>
+            <div class="ghost" data-w="l"></div>
+          </div>
+        </div>
+        <div class="mask"></div>
+        <div class="palette">
+          <div class="query">
+            <svg class="ic" data-lg><use href="#i-search" /></svg>
+            <span class="text">绩效<span class="caret"></span></span>
+            <span class="close"
+              ><svg class="ic"><use href="#i-x" /></svg
+            ></span>
+          </div>
+          <div class="scopes">
+            <span class="chip" data-on>全部 <span class="count">7</span></span>
+            <span class="chip">任务 <span class="count">3</span></span>
+            <span class="chip">命令 <span class="count">1</span></span>
+            <span class="chip">我的文件 <span class="count">2</span></span>
+            <span class="chip">工作区 <span class="count">1</span></span>
+          </div>
+          <div class="results" data-scrolled>
+            <div class="group">任务</div>
+            <div class="row" data-active>
+              <span class="badge" data-tone="amber"
+                ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+              ></span>
+              <span class="title">季度<mark>绩效</mark>评语汇总</span>
+              <span class="state" data-phase="needs-input"
+                ><svg class="ic" data-sm><use href="#i-message-circle-question" /></svg>待确认</span
+              >
+            </div>
+            <div class="row">
+              <span class="badge" data-tone="slate"
+                ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+              ></span>
+              <span class="title">上半年<mark>绩效</mark>自评材料整理</span>
+              <span class="meta">9月3日</span>
+            </div>
+            <div class="row">
+              <span class="badge" data-tone="slate"
+                ><svg class="ic" data-sm><use href="#i-message-square" /></svg
+              ></span>
+              <span class="title"><mark>绩效</mark>考核初评意见汇编</span>
+              <span class="meta">7月1日</span>
+            </div>
+            <div class="group">命令</div>
+            <div class="row">
+              <span class="badge" data-tone="blue"
+                ><svg class="ic" data-sm><use href="#i-plus" /></svg
+              ></span>
+              <span class="title">以「<mark>绩效</mark>」开始新任务</span>
+            </div>
+            <div class="group">我的文件</div>
+            <div class="row">
+              <span class="badge" data-tone="green"
+                ><svg class="ic" data-sm><use href="#i-file-text" /></svg
+              ></span>
+              <span class="title">2026 上半年<mark>绩效</mark>校准说明.md</span>
+            </div>
+            <div class="row">
+              <span class="badge" data-tone="green"
+                ><svg class="ic" data-sm><use href="#i-file-text" /></svg
+              ></span>
+              <span class="title"><mark>绩效</mark>评估表（模板）.xlsx</span>
+            </div>
+            <div class="group">工作区</div>
+            <div class="row">
+              <span class="badge" data-tone="cyan"
+                ><svg class="ic" data-sm><use href="#i-folder" /></svg
+              ></span>
+              <span class="title"><mark>绩效</mark>中台</span>
+            </div>
+          </div>
+          <div class="pinned">
+            <div class="row">
+              <span class="badge" data-tone="violet"
+                ><svg class="ic" data-sm><use href="#i-globe" /></svg
+              ></span>
+              <span class="title">在全部工作区中搜索</span>
+            </div>
+          </div>
+          <div class="footer">
+            <span class="item"><kbd>↵</kbd>打开</span>
+            <span class="item"><kbd>esc</kbd>关闭</span>
+            <span class="item right">共 7 项</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout" style="left: 470px; top: 60px; max-width: 430px">
+        <b>窄窗口：面板贴边，不缩比例</b>
+        面板左右各留 10px，宽度随窗口。不做等比缩小——那会把 14px
+        的正文缩到读不清，而这是一个用来读标题的界面。
+      </div>
+      <div class="callout" style="left: 470px; top: 190px; max-width: 430px">
+        <b>先砍元信息，不砍结果条数</b>
+        次要说明（所在目录、"在工作区…中新建"）和主动作提示先隐藏，时间只留日期。状态徽标留着——它决定用户要不要点进去。
+      </div>
+      <div class="callout" style="left: 470px; top: 330px; max-width: 430px">
+        <b>范围条横向滚动，不折行</b>
+        五个筛选在 430
+        宽下仍排得下；用户放大字号或语言更长时向右滚动，不折行——折成两行会把结果区再挤掉一行。当前范围的说明文字在这一档隐藏，改由「工作区」筛选自己表达。
+      </div>
+      <div class="callout" style="left: 470px; top: 476px; max-width: 430px">
+        <b>页脚只留两条</b>
+        窄窗口上多半用鼠标或触屏，页脚缩到「打开 / 关闭」两条加计数；完整键位表仍在「设置 →
+        快捷键」。
+      </div>
+      <div class="callout" style="left: 470px; top: 600px; max-width: 430px">
+        <b>横向不允许溢出</b>
+        长标题一律省略号截断。导出脚本每次都比对 `scrollWidth`
+        与视口宽度，出现横向滚动条即报错，不出图。
+      </div>
+      <div class="stamp" style="left: 470px">
+        UX-07 · 窄窗口 430×800（亮色）· v1 初稿 · 2026-09-08
+      </div>
+    </div>
+  </body>
+</html>

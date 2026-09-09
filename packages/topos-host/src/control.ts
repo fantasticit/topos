@@ -1,3 +1,9 @@
+import {
+  deleteArchivedTask,
+  listArchivedTasks,
+  purgeArchivedTasks,
+  unarchiveTask,
+} from './archived-tasks.js';
 import { handleLibrary } from './library-control.js';
 import { handleAssistant, ASSISTANT_METHODS } from './assistants/rpc.js';
 import { submitFrom } from './session-submit-rpc.js';
@@ -177,6 +183,28 @@ const METHODS: Record<string, MethodHandler> = {
   'session.create': (host, params) =>
     host.createSession(optionalString(params, 'sessionId'), optionalString(params, 'workspaceId')),
   'session.archive': archiveSessionFrom,
+  /*
+   * **归档页那四条。** 归档只打标记之后，被标记的那一批需要一个去处：
+   * 列出来、放回去、彻底删掉、按当前范围清空（`archived-tasks.ts`）。
+   *
+   * `workspaceId` 在列与清这两条上**可选，缺席即全部工作区**——界面上那个范围选择器
+   * 的两档就是这个可选性，而「全部删除」删的必须正好是此刻列表里的那些。
+   * 删与恢复这两条要求点名工作区：它们动的是具体一条会话，猜一个工作区等于猜要删谁。
+   */
+  'session.list-archived': (host, params) =>
+    listArchivedTasks(host, optionalString(params, 'workspaceId')),
+  'session.unarchive': (host, params) =>
+    unarchiveTask(host, {
+      sessionId: requiredString(params, 'sessionId'),
+      workspaceId: requiredString(params, 'workspaceId'),
+    }),
+  'session.delete-archived': (host, params) =>
+    deleteArchivedTask(host, {
+      sessionId: requiredString(params, 'sessionId'),
+      workspaceId: requiredString(params, 'workspaceId'),
+    }),
+  'session.purge-archived': (host, params) =>
+    purgeArchivedTasks(host, optionalString(params, 'workspaceId')),
   // 强制接管：抢一把被别端握着的会话锁。**用户显式点头才走这条**，见 `takeoverSession`。
   'session.takeover': (host, params) => host.takeoverSession(requiredString(params, 'sessionId')),
   'session.submit': (host, params) => submitFrom(host, params, sandboxOf(params)),

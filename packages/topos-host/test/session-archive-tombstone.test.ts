@@ -1,17 +1,17 @@
 /**
- * **归档的退化路径：只写得下墓碑时，列表照样不许把它冒回来。**
+ * **归档标记就是任务列表的判据本身。**
  *
- * `archiveSession` 首选把会话目录整段删掉（`events.drop`）。但那是事件存储的**可选**
- * 能力——`typeof workspace.events.drop === 'function'` 这句判断存在的理由就是它可能
- * 没有。给不出 `drop` 的存储走的是另一条路：写一份归档标记，日志留在盘上。
+ * 这个文件从前叫「归档的退化路径」：那时 `archiveSession` 首选把会话目录整段删掉
+ * （`events.drop`），标记只是存储给不出 `drop` 时的备胎，而两条路要给出同一个可见结果。
  *
- * 两条路必须给出**同一个可见结果**。只测首选那条的话，退化路径断了没有任何地方会响：
- * 用户点了归档，行消失了，重启之后它自己回来了——而这正是归档这个功能唯一的失败形态。
+ * `topos-archived-tasks` 那个 change 把方向反过来了——**归档只打标记，一个字节都不删**
+ * （拿走字节的只剩归档页里的永久删除）。于是这里守的不再是备胎，而是主路径上唯一那条
+ * 判据：**标记在，任务列表里就不许有它；标记不在，它就得照常列出来。**
  *
- * **守的是标记那一半，不是分支选择那一半。** 这里直接调 `markSessionArchived`，
- * 因为本机的事件存储有 `drop`，构造一个没有 `drop` 的要伪造整个存储面。
- * 所以「`archiveSession` 在缺 `drop` 时会走到这条路」仍然没有用例——记在这里，
- * 不要把它当成测过了。
+ * 与 `archived-tasks.test.ts` 的分工是两个面：那边验归档页读得出、恢复得了、删得掉，
+ * 这边验**任务列表**这一侧认这份标记——同一份标记的两个消费者，各自会因为不同的改动而坏。
+ * 这里仍然直接调 `markSessionArchived`（而不是 `archiveSession`），因为要验的是标记与
+ * 列表的关系，不该把中断、释放锁那一串副作用一起拖进来。
  */
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -45,7 +45,7 @@ async function plant(host: ToposHost, sessionId: string): Promise<void> {
   ] as never);
 }
 
-describe('归档标记这条退化路径', () => {
+describe('归档标记是任务列表的判据', () => {
   it('带标记的会话不进列表，哪怕它的日志还整整齐齐躺在盘上', async () => {
     const host = await openHost();
     try {

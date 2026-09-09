@@ -116,6 +116,17 @@ model 不导入 React、antd、DOM、网络或 native API。application 可以�
 
 如果未来确实出现稳定、不可避免的 feature 间依赖，必须单独列明公开接口、依赖方向和所有权，且无环；不能以“type-only”为理由绕过归属。多数跨功能流程应当能用数据与回调注入解决。
 
+### 已登记的 feature 间依赖
+
+| 依赖方            | 被依赖方       | 公开接口                                                   | 理由                                                            |
+| ----------------- | -------------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| `command-palette` | `conversation` | `UiSession`、`SESSION_PHASE_LABELS`、`relativeSessionTime` | 面板列的就是任务列表那批数据；状态措辞与时间写法各只许有一份    |
+| `command-palette` | `preferences`  | `AppShortcuts`、`shortcutMatches`、`shortcutLabel`         | 面板显示当前键位并认自己的那条绑定；改键仍只在「设置 → 快捷键」 |
+
+方向单向，无环。面板不反向被任何 feature 依赖：它的每一个动作都以 `PaletteAction`
+交给 `app/composition/WorkspacePalette.tsx` 去翻译，因此 `features/` 里没有一处引用它
+（裁决见 `openspec/changes/topos-command-palette/design.md` 的 D6 与 D11）。
+
 保持当前包级浏览器安全白名单；目录分层不授予 import @topos/host、@topos/cli 或 core 根入口的权限。协议 v1、会话日志和运行时权限语义不因本次重构变更。
 
 ## 5. 状态和副作用的所有权

@@ -1,0 +1,12 @@
+{
+  "viewport": 430,
+  "panel": {
+    "x": 10,
+    "width": 410
+  },
+  "horizontalOverflow": false,
+  "subtitleHidden": true,
+  "enterHintHidden": true,
+  "statePresent": true,
+  "footerItemsVisible": 3
+}

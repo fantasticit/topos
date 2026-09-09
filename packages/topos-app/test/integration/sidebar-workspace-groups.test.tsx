@@ -63,10 +63,18 @@ describe('侧栏工作区层级', () => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'select-session', sessionId: 's-b' });
   });
 
+  /*
+   * **筛选入口从搜索框换成了状态筛选**：命令面板那个 change 把侧栏的搜索框删掉、
+   * 搜索并进 `⌘K`，于是侧栏只剩状态这一档筛选。这条用例守的行为没变——**在筛，
+   * 就不留没有匹配任务的空工作区**。
+   */
   it('筛选结果不保留没有匹配任务的空工作区', () => {
     const view = render(
       <AppSidebar
-        state={{ ...initialState(), sessions: [task('s-a', 'w-a')] }}
+        state={{
+          ...initialState(),
+          sessions: [task('s-a', 'w-a'), { ...task('s-b', 'w-b'), phase: 'running' }],
+        }}
         dispatch={() => undefined}
         workspaces={[
           { id: 'w-a', name: 'A' },
@@ -75,10 +83,8 @@ describe('侧栏工作区层级', () => {
       />,
     );
 
-    fireEvent.click(view.container.querySelector('[aria-label="搜索会话"]') as HTMLElement);
-    fireEvent.change(view.container.querySelector('[data-session-search]') as HTMLElement, {
-      target: { value: 's-a' },
-    });
+    fireEvent.click(view.container.querySelector('[data-session-filter-toggle]') as HTMLElement);
+    fireEvent.click(document.querySelector('[data-task-filter="idle"]') as HTMLElement);
 
     expect(view.container.querySelector('[data-workspace-group="w-a"]')).not.toBeNull();
     expect(view.container.querySelector('[data-workspace-group="w-b"]')).toBeNull();

@@ -17,6 +17,8 @@ import styles from '@/shared/ui/layout.module.css';
 import type { WorkItemView } from '@topos/core/protocol';
 import type { ReactNode } from 'react';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
+import { lastUserSignal } from '@/features/conversation/model/index.js';
+import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
 interface ConversationWorkspaceProps {
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
   sendShortcut?: ComposerSendShortcut | undefined;
@@ -40,6 +42,11 @@ interface ConversationWorkspaceProps {
   readonly composer: ReactNode;
   readonly error: ReactNode;
   readonly onOpenLibrary: () => void;
+  /**
+   * 这条会话此刻排着的那几句话。**只用来判断"用户刚把话交出去"**（`lastUserSignal`）——
+   * 队列本身画在输入框那一条，不归这一层管。
+   */
+  readonly queuedItems?: readonly QueuedItem[] | undefined;
   readonly view: Pick<
     ReturnType<typeof useWorkspaceNavigation>,
     'visiblePreview' | 'pane' | 'setPane' | 'openTranscriptArtifact' | 'setTranscriptPreview'
@@ -47,6 +54,11 @@ interface ConversationWorkspaceProps {
 }
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const { view } = props;
+  /*
+   * 用户自己刚把一句话交出去就带他回到底部。**队列那一档必须算进来**：本轮还在跑时
+   * 发送不产生转录行，而那正是这件事最常发生的时刻（`lastUserSignal` 的注释）。
+   */
+  const userSignal = lastUserSignal(props.transcript.rows, props.queuedItems ?? []);
   const { visiblePreview } = view;
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
@@ -120,7 +132,11 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                 </div>
                 {props.route === 'transcript' ? (
                   <>
-                    <ScrollToLatest pane={view.pane} stickKey={props.transcript.lastSeq} />
+                    <ScrollToLatest
+                      pane={view.pane}
+                      stickKey={props.transcript.lastSeq}
+                      jumpKey={userSignal}
+                    />
                     <ActiveDock
                       rows={props.transcript.rows}
                       {...(props.workTree === undefined ? {} : { tree: props.workTree })}

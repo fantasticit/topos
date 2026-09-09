@@ -11,7 +11,19 @@ import styles from '@/features/conversation/ui/transcript/scroll-to-latest.modul
 
 export function ScrollToLatest(props: {
   readonly pane: HTMLElement | null;
+  /** 内容长高了。**贴底才跟**——人往上翻着看历史时不打断他。 */
   readonly stickKey?: number | string;
+  /**
+   * **用户自己刚说了一句话。** 这个键一变就无条件回到底部，不看他此刻翻到了哪里。
+   *
+   * 与 `stickKey` 的分工是"谁在动"：模型那一侧源源不断地长内容，抢滚动条是打扰；
+   * 而用户刚把一句话发出去，他要看的就是这句话之后发生了什么——那时留在半空中的
+   * 历史里，反而会让人以为发送没成功。
+   *
+   * 取的是**最后一条用户消息的标识**而不是"发送了几次"：发送到消息落进转录之间还隔着
+   * 一次往返，按次数滚会滚到一个还没有那句话的底部。
+   */
+  readonly jumpKey?: string | undefined;
 }) {
   const [pinned, setPinned] = useState(true);
   const pinnedRef = useRef(true);
@@ -35,6 +47,14 @@ export function ScrollToLatest(props: {
     pinnedRef.current = next;
     setPinned(next);
   }, [props.stickKey, pane]);
+  useEffect(() => {
+    if (pane === null || props.jumpKey === undefined) {
+      return;
+    }
+    pinToBottom(pane);
+    pinnedRef.current = true;
+    setPinned(true);
+  }, [props.jumpKey, pane]);
   if (pane === null || pinned) {
     return null;
   }
