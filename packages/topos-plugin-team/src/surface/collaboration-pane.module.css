@@ -622,11 +622,16 @@
 }
 
 .groupChat {
+  position: relative;
   display: grid;
   height: 100%;
   min-height: 0;
   grid-template-columns: 210px minmax(360px, 1fr) 270px;
   overflow: hidden;
+}
+.directoryBackdrop,
+.directoryToggle {
+  display: none;
 }
 .groupRail {
   display: flex;
@@ -654,6 +659,11 @@
   display: grid;
   min-width: 0;
   gap: 3px;
+}
+.groupRail > nav {
+  max-height: 190px;
+  flex: 0 1 auto;
+  overflow: auto;
 }
 .groupRail nav button {
   display: flex;
@@ -711,6 +721,141 @@
 .railFooter {
   margin-top: auto;
   justify-content: flex-start;
+}
+.taskDirectory {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.taskFilters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 0 1px 8px;
+}
+.taskFilters button {
+  min-width: 0;
+  height: 28px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: hsl(var(--foreground) / 0.5);
+  font: inherit;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.taskFilters button:hover,
+.taskFilters button[data-active='true'] {
+  background: var(--active-bg);
+  color: hsl(var(--foreground));
+}
+.taskFilters button span {
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.taskSearch {
+  display: flex;
+  height: 34px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  margin: 0 1px 7px;
+  padding: 0 9px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground) / 0.46);
+}
+.taskSearch:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.taskSearch input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+.taskSearch input::placeholder {
+  color: hsl(var(--foreground) / 0.42);
+}
+.taskRows {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+.taskRows > button {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  min-height: 58px;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: hsl(var(--foreground));
+  font: inherit;
+  text-align: left;
+}
+.taskRows > button:hover {
+  background: var(--hover-bg);
+}
+.taskRows > button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.taskRows strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.taskRows small,
+.taskRows time {
+  color: hsl(var(--foreground) / 0.48);
+  font-size: 10px;
+}
+.taskRows small {
+  grid-column: 2;
+}
+.taskRows time {
+  grid-column: 3;
+  grid-row: 2;
+  font-variant-numeric: tabular-nums;
+}
+.taskStatus {
+  grid-row: 1 / span 2;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: hsl(var(--tone-slate));
+}
+.taskRows > button[data-phase='running'] .taskStatus,
+.taskRows > button[data-phase='queued'] .taskStatus {
+  background: hsl(var(--tone-blue));
+}
+.taskRows > button[data-phase='needs-input'] .taskStatus {
+  background: hsl(var(--tone-amber));
+}
+.taskRows > button[data-phase='error'] .taskStatus {
+  background: hsl(var(--tone-rose));
+}
+.taskEmpty {
+  padding: 16px 10px;
+  color: hsl(var(--foreground) / 0.48);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
 }
 .threadColumn {
   display: grid;
@@ -1041,7 +1186,50 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .groupRail {
-    display: none;
+    position: absolute;
+    z-index: 4;
+    inset: 0 auto 0 0;
+    width: 210px;
+    border-right: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-lg);
+    pointer-events: none;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 160ms ease,
+      visibility 0s linear 160ms;
+  }
+  .groupRail[data-open='true'] {
+    pointer-events: auto;
+    transform: translateX(0);
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .directoryBackdrop[data-open='true'] {
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    display: block;
+    width: 100%;
+    border: 0;
+    background: hsl(var(--background) / 0.58);
+  }
+  .directoryToggle {
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: hsl(var(--foreground) / 0.68);
+  }
+  .directoryToggle:hover {
+    background: var(--hover-bg);
+    color: hsl(var(--foreground));
   }
   .agentGrid {
     grid-template-columns: minmax(180px, 1fr) minmax(130px, 0.7fr) 82px 36px;

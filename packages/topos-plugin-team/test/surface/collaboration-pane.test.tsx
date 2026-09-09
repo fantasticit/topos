@@ -418,3 +418,109 @@ describe('Agent 协作页面', () => {
     await waitFor(() => expect(screen.getByText('未发现 Claude Code 或 Codex CLI')).toBeTruthy());
   });
 });
+
+describe('协作任务目录', () => {
+  const tasks = [
+    {
+      sessionId: 'running-task',
+      workspaceId: 'w1',
+      phase: 'running' as const,
+      title: 'PPTX 训练可行性分析',
+      createdAt: 300,
+      summon: { kind: 'team' as const, id: 'delivery' },
+    },
+    {
+      sessionId: 'review-task',
+      workspaceId: 'w1',
+      phase: 'needs-input' as const,
+      title: '登录模块开发与评审',
+      preview: '等待确认评审结果',
+      createdAt: 200,
+      summon: { kind: 'team' as const, id: 'delivery' },
+    },
+    {
+      sessionId: 'other-team-task',
+      workspaceId: 'w1',
+      phase: 'running' as const,
+      title: '另一支小队的任务',
+      createdAt: 100,
+      summon: { kind: 'team' as const, id: 'other' },
+    },
+  ];
+
+  it('只列出当前小队的原任务，并按真实会话阶段筛选', async () => {
+    const user = userEvent.setup();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
+        sessions={tasks}
+      />,
+    );
+
+    expect(document.querySelector('[data-collaboration-task="running-task"]')).not.toBeNull();
+    expect(document.querySelector('[data-collaboration-task="review-task"]')).not.toBeNull();
+    expect(document.querySelector('[data-collaboration-task="other-team-task"]')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '只看执行中的任务' }));
+    expect(document.querySelector('[data-collaboration-task="running-task"]')).not.toBeNull();
+    expect(document.querySelector('[data-collaboration-task="review-task"]')).toBeNull();
+  });
+
+  it('搜索标题与摘要，不把未匹配任务留在目录中', async () => {
+    const user = userEvent.setup();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
+        sessions={tasks}
+      />,
+    );
+
+    await user.type(screen.getByRole('searchbox', { name: '搜索协作任务' }), '评审结果');
+    expect(document.querySelector('[data-collaboration-task="running-task"]')).toBeNull();
+    expect(document.querySelector('[data-collaboration-task="review-task"]')).not.toBeNull();
+  });
+
+  it('点击目录条目打开原任务会话', async () => {
+    const user = userEvent.setup();
+    const onOpenSession = vi.fn();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
+        sessions={tasks}
+        onOpenSession={onOpenSession}
+      />,
+    );
+
+    await user.click(document.querySelector('[data-collaboration-task="running-task"]')!);
+    expect(onOpenSession).toHaveBeenCalledWith('running-task');
+  });
+
+  it('窄窗口任务目录保留可访问的打开与关闭状态', async () => {
+    const user = userEvent.setup();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
+        sessions={tasks}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: '打开任务目录' });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    await user.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    await user.click(screen.getByRole('button', { name: '关闭任务目录' }));
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+});

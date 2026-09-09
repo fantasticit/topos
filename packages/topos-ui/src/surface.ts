@@ -21,6 +21,16 @@ export interface SurfaceReferenceFilesHint {
   readonly truncated: boolean;
   readonly unreferenceable: number;
 }
+export interface SurfaceSession {
+  readonly sessionId: string;
+  readonly workspaceId: string;
+  readonly phase: 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
+  readonly title?: string | undefined;
+  readonly preview?: string | undefined;
+  readonly assistantName?: string | undefined;
+  readonly createdAt?: number | undefined;
+  readonly summon?: SummonRef | undefined;
+}
 /** 页面只接收平台能力，不认识宿主状态或路由实现。 */
 export interface SurfaceContext {
   readonly bridge: HostBridge | undefined;
@@ -33,8 +43,10 @@ export interface SurfaceContext {
   readonly capabilities: readonly CapabilityRow[];
   readonly referenceFiles?: readonly SurfaceReferenceFile[] | undefined;
   readonly referenceFilesHint?: SurfaceReferenceFilesHint | undefined;
+  readonly sessions?: readonly SurfaceSession[] | undefined;
   readonly composerSendShortcut?: ComposerSendShortcut | undefined;
   readonly onOpenReferenceFiles?: (() => void) | undefined;
+  readonly onOpenSession?: ((sessionId: string) => void) | undefined;
   readonly onWorkspace: (id: string) => void;
   readonly onCompose: (text: string) => void;
   readonly onConfigureModel: () => void;

@@ -20,3 +20,16 @@ it('通道任务名称优先于消息标题，并始终排在普通任务之前'
   expect(sessionTitleOf(sessions[0]!, undefined)).toBe(sessions[0]!.assistantName);
   expect(byRecency(sessions).map((one) => one.sessionId)).toEqual(['channel', 'new']);
 });
+
+it('会话清单保留宿主给出的召集身份，供协作目录归入原小队', () => {
+  const [session] = asSessions([
+    {
+      sessionId: 'team-task',
+      workspaceId: 'w',
+      phase: 'running',
+      summon: { kind: 'team', id: 'delivery' },
+    },
+  ]);
+
+  expect(session?.summon).toEqual({ kind: 'team', id: 'delivery' });
+});

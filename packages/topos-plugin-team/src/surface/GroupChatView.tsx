@@ -1,9 +1,10 @@
 import { Button, Select, Tooltip } from 'antd';
-import { Bot, ChevronRight, Folder, Hash, MessageSquare, Sparkles } from 'lucide-react';
+import { Bot, ChevronRight, Folder, ListTree, MessageSquare, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 import type { ComposerSendShortcut } from '@topos/ui/composer-shortcut.js';
 import { AgentAvatar } from '@topos/ui/agent.js';
+import type { SurfaceSession } from '@topos/ui/surface.js';
 
 import { AgentBadge, AgentFace } from './AgentBadge.js';
 import {
@@ -14,6 +15,7 @@ import {
 import type { CollaborationTeam } from './CollaborationPane.js';
 import styles from './collaboration-pane.module.css';
 import type { AgentChoice } from './TeamBuilder.js';
+import { TaskDirectory } from './TaskDirectory.js';
 
 export function GroupChatView(props: {
   readonly teams: readonly CollaborationTeam[];
@@ -27,8 +29,11 @@ export function GroupChatView(props: {
   readonly composerSendShortcut?: ComposerSendShortcut | undefined;
   readonly onOpenFiles?: (() => void) | undefined;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
+  readonly sessions: readonly SurfaceSession[];
+  readonly onOpenSession?: ((sessionId: string) => void) | undefined;
 }) {
   const [teamId, setTeamId] = useState(props.teams[0]?.id);
+  const [directoryOpen, setDirectoryOpen] = useState(false);
   const team = props.teams.find((item) => item.id === teamId) ?? props.teams[0];
   useEffect(() => {
     if (teamId === undefined && props.teams[0] !== undefined) {
@@ -40,7 +45,14 @@ export function GroupChatView(props: {
   const identityOf = (id: string) => props.agents.find((agent) => agent.id === id);
   return (
     <section className={styles.groupChat} data-collaboration-view="chat">
-      <aside className={styles.groupRail}>
+      <button
+        type="button"
+        className={styles.directoryBackdrop}
+        data-open={String(directoryOpen)}
+        aria-label="关闭任务目录"
+        onClick={() => setDirectoryOpen(false)}
+      />
+      <aside className={styles.groupRail} data-open={String(directoryOpen)}>
         <header>
           <h2>项目群聊</h2>
           <p>与 Agent 团队共同推进工作</p>
@@ -54,7 +66,7 @@ export function GroupChatView(props: {
           {...(props.onWorkspace === undefined ? {} : { onChange: props.onWorkspace })}
           aria-label="当前工作空间"
         />
-        <div className={styles.railLabel}>群聊</div>
+        <div className={styles.railLabel}>项目大厅</div>
         <nav aria-label="项目群聊">
           {props.teams.map((item) => (
             <Tooltip
@@ -77,11 +89,18 @@ export function GroupChatView(props: {
             </Tooltip>
           ))}
         </nav>
-        <div className={styles.railLabel}>工作主题</div>
-        <div className={styles.topicHint}>
-          <Hash size={14} />
-          <span>发送消息后创建真实任务</span>
-        </div>
+        <div className={styles.railLabel}>任务</div>
+        {team === undefined ? null : (
+          <TaskDirectory
+            sessions={props.sessions}
+            workspaceId={props.workspaceId}
+            teamId={team.id}
+            onOpenSession={(sessionId) => {
+              setDirectoryOpen(false);
+              props.onOpenSession?.(sessionId);
+            }}
+          />
+        )}
         <Button type="text" className={styles.railFooter ?? ''} onClick={props.onOpenTeams}>
           ＋ 新建群聊
         </Button>
@@ -99,6 +118,17 @@ export function GroupChatView(props: {
         <>
           <div className={styles.threadColumn}>
             <header className={styles.threadHead}>
+              <Tooltip title="任务目录" mouseEnterDelay={0}>
+                <button
+                  type="button"
+                  className={styles.directoryToggle}
+                  aria-label="打开任务目录"
+                  aria-expanded={directoryOpen}
+                  onClick={() => setDirectoryOpen(true)}
+                >
+                  <ListTree size={17} />
+                </button>
+              </Tooltip>
               <div>
                 <strong>{team.displayName ?? team.id}</strong>
                 <span>主协调 Agent · {team.members.length + 1} 名成员</span>

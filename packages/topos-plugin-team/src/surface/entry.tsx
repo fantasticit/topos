@@ -64,6 +64,8 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
       composerSendShortcut={context.composerSendShortcut}
       onOpenFiles={context.onOpenReferenceFiles}
       onSettings={context.onManagePlugins}
+      sessions={context.sessions ?? []}
+      onOpenSession={context.onOpenSession}
       {...(context.onSummonTask === undefined ? {} : { onSummonTask: context.onSummonTask })}
     />
   );

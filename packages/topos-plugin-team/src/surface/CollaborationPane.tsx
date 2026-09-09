@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 import type { ComposerSendShortcut } from '@topos/ui/composer-shortcut.js';
 import type { AvatarRef } from '@topos/ui/agent.js';
+import type { SurfaceSession } from '@topos/ui/surface.js';
 
 import type { AgentProfile } from '../agent-profile.js';
 import { AgentCatalogView, TeamCatalogView } from './CatalogViews.js';
@@ -84,6 +85,8 @@ export function CollaborationPane(props: {
   readonly onOpenFiles?: (() => void) | undefined;
   readonly onSettings?: (() => void) | undefined;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
+  readonly sessions?: readonly SurfaceSession[] | undefined;
+  readonly onOpenSession?: ((sessionId: string) => void) | undefined;
 }) {
   const [view, setView] = useState<CollaborationView>('chat');
   const [profiles, setProfiles] = useState<readonly AgentProfile[]>([]);
@@ -238,6 +241,8 @@ export function CollaborationPane(props: {
               composerSendShortcut={props.composerSendShortcut}
               onOpenFiles={props.onOpenFiles}
               onSummonTask={props.onSummonTask}
+              sessions={props.sessions ?? []}
+              onOpenSession={props.onOpenSession}
             />
           ) : null}
           {view === 'agents' ? (
