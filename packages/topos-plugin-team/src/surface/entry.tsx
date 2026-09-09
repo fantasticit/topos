@@ -67,7 +67,9 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
       sessions={context.sessions ?? []}
       currentSessionId={context.currentSessionId}
       onOpenSession={context.onOpenSession}
-      {...(context.onSummonTask === undefined ? {} : { onSummonTask: context.onSummonTask })}
+      {...(context.onSubmitCollaboration === undefined
+        ? {}
+        : { onSummonTask: context.onSubmitCollaboration })}
     />
   );
 }

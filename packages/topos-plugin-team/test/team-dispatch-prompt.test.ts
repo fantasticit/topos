@@ -119,6 +119,8 @@ describe('团队节里的派活规程', () => {
     expect(withTeam.text).toContain('work_create');
     expect(withTeam.text).toContain('至少创建并分发一个成员工作项');
     expect(withTeam.text).toContain('不得只把工作项指派给自己');
+    expect(withTeam.text).toContain('第一批工具调用');
+    expect(withTeam.text).toContain('不得重新判断是否需要团队');
   });
 
   it('把匹配名册专家标识的稳定 mention 映射为成员工作项', async () => {

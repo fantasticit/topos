@@ -54,6 +54,7 @@ export interface SurfaceContext {
   readonly onManagePlugins?: (() => void) | undefined;
   readonly onManageSkills: () => void;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
+  readonly onSubmitCollaboration?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }
 export interface SurfaceProps {
   readonly active: boolean;

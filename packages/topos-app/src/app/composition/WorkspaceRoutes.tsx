@@ -47,6 +47,7 @@ interface WorkspaceRoutesProps {
   summon?: SummonPort | undefined;
   dormantSkills?: DormantSkillsPort | undefined;
   onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
+  onSubmitCollaboration?: ((ref: SummonRef, prompt: string) => void) | undefined;
   assets: readonly LaunchpadAsset[];
   workspaceFiles?: WorkspaceFilesPort | undefined;
   state: AppState;
@@ -157,6 +158,9 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             onManageSkills: () => dispatch({ type: 'route', route: 'expert-skills' }),
             onOpenSession: (sessionId) => dispatch({ type: 'select-session', sessionId }),
             ...(props.onSummonTask === undefined ? {} : { onSummonTask: props.onSummonTask }),
+            ...(props.onSubmitCollaboration === undefined
+              ? {}
+              : { onSubmitCollaboration: props.onSubmitCollaboration }),
           }}
         />
       ))}

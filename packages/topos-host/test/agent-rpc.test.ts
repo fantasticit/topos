@@ -70,7 +70,10 @@ describe('Agent 管理控制面', () => {
       });
 
       const expert = await (await host.workspaceOf('w1')).experts.load('local-claude-code');
-      expect(JSON.parse(expert ?? '{}')).toMatchObject({ mode: 'workspace-write' });
+      expect(JSON.parse(expert ?? '{}')).toMatchObject({
+        mode: 'workspace-write',
+        tools: ['Read', 'Write', 'Edit', 'Bash'],
+      });
     });
   });
 

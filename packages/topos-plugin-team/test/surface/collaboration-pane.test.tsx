@@ -402,7 +402,7 @@ describe('Agent 协作页面', () => {
 
   it('Agent 更多菜单进入回填编辑，并以稳定标识保存', async () => {
     const user = userEvent.setup();
-    const saveAgent = vi.fn(async () => undefined);
+    const saveAgent = vi.fn<CollaborationService['saveAgent']>(async () => undefined);
     const catalogService: CollaborationService = {
       ...service,
       saveAgent,
@@ -483,7 +483,7 @@ describe('Agent 协作页面', () => {
 
   it('新接入的本机开发 Agent 默认允许修改工作区', async () => {
     const user = userEvent.setup();
-    const saveAgent = vi.fn(async () => undefined);
+    const saveAgent = vi.fn<CollaborationService['saveAgent']>(async () => undefined);
     const localService: CollaborationService = {
       ...service,
       saveAgent,
@@ -506,10 +506,11 @@ describe('Agent 协作页面', () => {
         'w1',
         expect.objectContaining({
           id: 'local-claude-code',
-          tools: expect.arrayContaining(['Read', 'Write', 'Edit', 'apply_patch', 'Bash']),
+          tools: expect.arrayContaining(['Read', 'Write', 'Edit', 'Bash']),
         }),
       ),
     );
+    expect(saveAgent.mock.calls[0]?.[1].tools).not.toContain('apply_patch');
   });
 
   it('小队组建页仅让候选 Agent 行进入独立滚动区', async () => {

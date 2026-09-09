@@ -7,16 +7,7 @@ import { AgentBadge } from './AgentBadge.js';
 import type { CollaborationService, LocalAgentView } from './model.js';
 import styles from './collaboration-pane.module.css';
 
-const DEFAULT_TOOLS = [
-  'Read',
-  'Glob',
-  'Grep',
-  'Write',
-  'Edit',
-  'apply_patch',
-  'Bash',
-  'PowerShell',
-] as const;
+const DEFAULT_TOOLS = ['Read', 'Glob', 'Grep', 'Write', 'Edit', 'Bash', 'PowerShell'] as const;
 
 function idOf(name: string): string {
   const ascii = name
@@ -369,7 +360,7 @@ export function AgentEditorView(props: {
           });
     const tools = [
       ...(read ? ['Read', 'Glob', 'Grep'] : []),
-      ...(write ? ['Write', 'Edit', 'apply_patch'] : []),
+      ...(write ? ['Write', 'Edit'] : []),
       ...(commands ? ['Bash', 'PowerShell'] : []),
     ];
     const id = initial?.id ?? idOf(name);

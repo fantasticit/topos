@@ -175,3 +175,75 @@ it('协作任务目录点击后打开原会话', async () => {
   await waitFor(() => expect(bridge.attached).toContain('team-task'));
   expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('transcript');
 });
+
+it('项目群聊一次提交就创建任务、召集小队并发送首条消息', async () => {
+  const bridge = createFakeHost();
+  const call = bridge.call.bind(bridge);
+  bridge.call = async (method, params) => {
+    if (method === 'workspace.list') {
+      return [{ id: 'main', name: 'main' }];
+    }
+    if (method === 'desktop.settings') {
+      return { nameSkipped: true, workspaceId: 'main' };
+    }
+    if (method === 'capability.list') {
+      return [
+        {
+          id: 'team',
+          enabled: true,
+          selfEnabled: true,
+          requires: [],
+          packageName: '@topos/plugin-team',
+        },
+      ];
+    }
+    if (method === 'summon.list') {
+      return {
+        experts: [],
+        teams: [
+          {
+            kind: 'team',
+            id: 'delivery',
+            lead: 'coordinator',
+            displayName: '交付小队',
+            members: ['developer'],
+            people: { developer: { displayName: '开发工程师', role: 'member' } },
+            skills: [],
+            source: 'workspace',
+          },
+        ],
+      };
+    }
+    if (method === 'summon.current') {
+      return { summoned: null };
+    }
+    if (method === 'agent.list') {
+      return { profiles: [] };
+    }
+    return call(method, params);
+  };
+  const user = userEvent.setup();
+  render(
+    <App
+      bridge={bridge}
+      initial={{ ...initialState(), workspaceId: 'main', route: 'agent-collaboration' }}
+    />,
+  );
+
+  const editor = await screen.findByRole('textbox', { name: '协作任务' });
+  await user.click(editor);
+  await user.keyboard('实现登录模块');
+  await user.click(screen.getByRole('button', { name: '发起协作' }));
+
+  await waitFor(() =>
+    expect(bridge.calls.some((entry) => entry.method === 'session.submit')).toBe(true),
+  );
+  const methods = bridge.calls.map((entry) => entry.method);
+  const createdAt = methods.indexOf('session.create');
+  const summonedAt = methods.indexOf('summon.select');
+  const submittedAt = methods.indexOf('session.submit');
+  expect(createdAt).toBeGreaterThanOrEqual(0);
+  expect(summonedAt).toBeGreaterThan(createdAt);
+  expect(submittedAt).toBeGreaterThan(summonedAt);
+  expect(bridge.calls[submittedAt]?.params?.text).toBe('实现登录模块');
+});

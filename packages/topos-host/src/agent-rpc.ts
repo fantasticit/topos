@@ -26,10 +26,14 @@ function sourceOf(workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>) {
   return createNodeAgentProfileSource({ dir: path.join(workspace.scope.paths.dir, 'agents') });
 }
 
-const WRITE_TOOLS = new Set(['Write', 'Edit', 'apply_patch']);
+const WRITE_TOOLS = new Set(['Write', 'Edit']);
 
 function expertModeOf(profile: AgentProfile): 'read-only' | 'workspace-write' {
   return profile.tools.some((tool) => WRITE_TOOLS.has(tool)) ? 'workspace-write' : 'read-only';
+}
+
+function normalizedProfileOf(profile: AgentProfile): AgentProfile {
+  return { ...profile, tools: profile.tools.filter((tool) => tool !== 'apply_patch') };
 }
 
 async function listAgents(workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>) {
@@ -45,7 +49,7 @@ async function saveAgent(
 ) {
   const raw = asRecord(params.profile, 'Agent 档案');
   const id = requiredString(raw, 'id');
-  const profile = parseAgentProfile(JSON.stringify(raw), id);
+  const profile = normalizedProfileOf(parseAgentProfile(JSON.stringify(raw), id));
   const expertBody = `${JSON.stringify(
     {
       name: profile.expert,

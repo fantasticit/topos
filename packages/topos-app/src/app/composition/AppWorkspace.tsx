@@ -6,7 +6,6 @@ import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
 import { activePluginSurfaces } from '@/app/routing/plugin-surfaces.js';
 import { composeSkillTask, composeTask } from '@/app/composition/compose-task.js';
 import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
-import { setCapabilityEnabled } from '@/features/capabilities/data/index.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
 import { transcriptOf, workTreeOf } from '@/app/composition/conversation-selection.js';
 
@@ -22,13 +21,14 @@ import {
   sidebarHandlers,
   workspaceRevealProps,
 } from '@/app/composition/app-flows.js';
+import { collaborationTaskHandlerOf } from '@/app/composition/collaboration-task-flow.js';
 import { settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
+import { useConnectorPort, useEnableMcp } from '@/app/composition/use-enable-mcp.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
 import { createWorkspaceCommands } from '@/app/composition/workspace-commands.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { MAIN_ROUTES } from '@/app/routing/nav.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
-import { connectorPort } from '@/features/connectors/data/index.js';
 import { createConversationService } from '@/features/conversation/data/index.js';
 import { ConversationSearch, SubmitError } from '@/features/conversation/index.js';
 import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
@@ -328,6 +328,15 @@ export function AppWorkspace(props: AppProps) {
     dispatchLive,
     onSummon: summon.onSummon,
   });
+  const collaborationTask = collaborationTaskHandlerOf({
+    bridge,
+    state,
+    currentModelId,
+    workspaces: live.workspaces,
+    dispatch,
+    dispatchLive,
+    onSummonInSession: summon.onSummonInSession,
+  });
   const library = live.connected ? live.library : (props.library ?? []);
   /*
    * 这里曾经再回落一次 `live.workspaces[0]`。**删掉了**：上面那条效应一落，
@@ -358,21 +367,9 @@ export function AppWorkspace(props: AppProps) {
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
   const { security, memory } = useSettingsPorts(bridge, workspaceId);
   const mcp = useMemo(() => createMcpPort(bridge, live.capabilities), [bridge, live.capabilities]);
-  const enableMcp = useCallback(async () => {
-    if (bridge === undefined) {
-      throw new Error('尚未连接后台服务，请连接后重试。');
-    }
-    const capabilities = await setCapabilityEnabled(bridge, 'mcp', true);
-    if (!capabilities?.some((row) => row.id === 'mcp' && row.enabled)) {
-      throw new Error('MCP 服务未能启用，请检查部署策略或连接状态。');
-    }
-    dispatchLive({ type: 'hydrate', capabilities });
-  }, [bridge]);
+  const enableMcp = useEnableMcp(bridge, dispatchLive);
 
-  const connectors = useMemo(
-    () => (bridge === undefined ? undefined : connectorPort(bridge)),
-    [bridge],
-  );
+  const connectors = useConnectorPort(bridge);
 
   const assets = live.connected
     ? assetsOf(live.skills, live.experts, workspaceId)
@@ -636,6 +633,7 @@ export function AppWorkspace(props: AppProps) {
                 summon={summon}
                 dormantSkills={dormantSkills}
                 onSummonTask={summonTask}
+                onSubmitCollaboration={collaborationTask}
                 assets={assets}
                 workspaceFiles={workspaceFiles}
                 state={{ ...state, sessions }}
