@@ -55,13 +55,13 @@ it('真实宿主在正文前推送思考流，思考不混入最终结果和共�
     await host.createWorkspace('workspace');
     await host.createSession('parent', 'workspace');
     await host.submit('parent', '@agent{claude} TASK', 'read-only');
-    await expect
-      .poll(() => JSON.stringify(host.sessions.framesAfter('parent', 0)))
-      .toContain('PUBLIC_CLI_THOUGHT');
+    await pollExternal(() => JSON.stringify(host.sessions.framesAfter('parent', 0))).toContain(
+      'PUBLIC_CLI_THOUGHT',
+    );
     expect(host.sessions.require('parent').phase).toBe('running');
     expect(JSON.stringify(host.sessions.framesAfter('parent', 0))).not.toContain('FINAL_REPLY');
     release();
-    await expect.poll(() => host.sessions.require('parent').phase).toBe('idle');
+    await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
     const runtime = externalRuntimeFor(host);
     const [task] = await runtime.manager.repository.list('parent', 'workspace');
     expect(await runtime.manager.options.journal.text(task!.result!)).toBe('FINAL_REPLY');
@@ -72,3 +72,4 @@ it('真实宿主在正文前推送思考流，思考不混入最终结果和共�
     await rm(home, { recursive: true, force: true });
   }
 });
+import { pollExternal } from '@test/external-poll.js';

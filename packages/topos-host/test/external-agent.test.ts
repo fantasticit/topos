@@ -71,7 +71,7 @@ describe('桌面外部引擎接线', () => {
       });
       expect('result' in created).toBe(true);
       await host.submit('direct-external', '执行任务', 'danger-full-access');
-      await expect.poll(() => host.requests.list('direct-external').length).toBe(1);
+      await pollExternal(() => host.requests.list('direct-external').length).toBe(1);
       expect(launches).toBe(0);
       const approval = host.requests.list('direct-external')[0]!;
       host.requests.answer('direct-external', approval.id, {
@@ -80,9 +80,9 @@ describe('桌面外部引擎接线', () => {
         choiceId: 'authorize-task',
       });
       const runtime = externalRuntimeFor(host);
-      await expect
-        .poll(async () => (await runtime.manager.repository.list('direct-external'))[0]?.status)
-        .toBe('completed');
+      await pollExternal(
+        async () => (await runtime.manager.repository.list('direct-external'))[0]?.status,
+      ).toBe('completed');
       expect(launches).toBe(1);
       const task = (await runtime.manager.repository.list('direct-external'))[0]!;
       expect(await runtime.manager.options.journal.text(task.result!)).toBe('执行结果');
@@ -93,3 +93,4 @@ describe('桌面外部引擎接线', () => {
     }
   });
 });
+import { pollExternal } from '@test/external-poll.js';

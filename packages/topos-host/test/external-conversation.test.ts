@@ -28,11 +28,9 @@ it('外部失败在当前对话发送具体原因与失败终态，父工作项�
     await host.createSession('parent', 'workspace');
     await host.submit('parent', '@agent{codex} 执行检查', 'read-only');
     const runtime = externalRuntimeFor(host);
-    await expect
-      .poll(async () => (await runtime.manager.repository.list('parent'))[0]?.status, {
-        timeout: 10000,
-      })
-      .toBe('failed');
+    await pollExternal(async () => (await runtime.manager.repository.list('parent'))[0]?.status, {
+      timeout: 10000,
+    }).toBe('failed');
     const frames = host.sessions.framesAfter('parent', 0) as readonly ServerFrame[];
     const events = frames.flatMap((frame) => (frame.kind === 'event' ? [frame.event] : []));
     expect(JSON.stringify(events)).toContain('CODEX_TEST_ERROR');
@@ -95,7 +93,7 @@ it('原生队列放行使用提交时的文件副本，公开快照只携带执�
     host.sessions.setPhase('parent', 'idle');
     await host.resumeQueued('parent', queued);
     expect(host.requests.list('parent')).toEqual([]);
-    await expect.poll(() => fixture.prompts.length).toBe(1);
+    await pollExternal(() => fixture.prompts.length).toBe(1);
     const match = /"path":("(?:[^"\\]|\\.)*")/u.exec(fixture.prompts[0]!);
     expect(match).not.toBeNull();
     expect(await readFile(JSON.parse(match![1]!) as string, 'utf8')).toBe('SUBMITTED_BYTES');
@@ -129,16 +127,14 @@ it('停止后保留会话占用，直到 Provider 真实退出并完成结算', 
       home,
     );
     expect(host.requests.list('parent')).toEqual([]);
-    await expect.poll(() => fixture.starts.length).toBe(1);
+    await pollExternal(() => fixture.starts.length).toBe(1);
     host.interruptSession('parent');
-    await expect
-      .poll(
-        async () => (await externalRuntimeFor(host).manager.repository.list('parent'))[0]?.status,
-      )
-      .toBe('cancelled');
+    await pollExternal(
+      async () => (await externalRuntimeFor(host).manager.repository.list('parent'))[0]?.status,
+    ).toBe('cancelled');
     expect(host.sessions.require('parent').phase).not.toBe('idle');
     release();
-    await expect.poll(() => host.sessions.require('parent').phase).toBe('idle');
+    await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
   } finally {
     release();
     await host.closeExternalAgents();
@@ -164,9 +160,9 @@ it.each([false, true])('未另选目录时直接使用工作区文件根（自�
     await host.submit('parent', '@agent{codex} 使用默认目录', 'read-only');
     expect(host.requests.list('parent')).toEqual([]);
     const manager = externalRuntimeFor(host).manager;
-    await expect
-      .poll(async () => (await manager.repository.list('parent'))[0]?.status)
-      .toBe('completed');
+    await pollExternal(async () => (await manager.repository.list('parent'))[0]?.status).toBe(
+      'completed',
+    );
     expect((await manager.repository.list('parent'))[0]?.directory.project).toBe(
       await realpath(workspace.scope.root),
     );
@@ -228,18 +224,18 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
       });
     await submit('首次执行');
     expect(host.requests.list('parent')).toEqual([]);
-    await expect.poll(() => fixture.starts.length).toBe(1);
+    await pollExternal(() => fixture.starts.length).toBe(1);
     await submit('取消前追加');
     const manager = externalRuntimeFor(host).manager;
-    await expect
-      .poll(async () => (await manager.repository.list('parent'))[0]?.queue.length)
-      .toBe(1);
+    await pollExternal(async () => (await manager.repository.list('parent'))[0]?.queue.length).toBe(
+      1,
+    );
     host.interruptSession('parent');
     await submit('停止后继续');
-    await expect.poll(() => fixture.starts.length).toBe(2);
-    await expect
-      .poll(async () => (await manager.repository.list('parent'))[0]?.status)
-      .toBe('completed');
+    await pollExternal(() => fixture.starts.length).toBe(2);
+    await pollExternal(async () => (await manager.repository.list('parent'))[0]?.status).toBe(
+      'completed',
+    );
     expect(fixture.prompts).toHaveLength(2);
     expect(fixture.prompts[0]).toBe('首次执行');
     const packet = JSON.parse(fixture.prompts[1]!.split('\n').slice(1).join('\n'));
@@ -247,7 +243,7 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
     expect(packet.messages.at(-1).status).toBe('cancelled');
     expect(fixture.prompts[1]).not.toContain('取消前追加');
     expect((await manager.repository.list('parent'))[0]?.queue).toEqual([]);
-    await expect.poll(() => host.sessions.require('parent').phase).toBe('idle');
+    await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
   } finally {
     await host.closeExternalAgents();
     host.dispose();
@@ -324,15 +320,13 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
       });
       expect(response).not.toHaveProperty('error');
       expect(host.requests.list('parent')).toEqual([]);
-      await expect.poll(() => fixture.starts.length).toBe(index + 1);
-      await expect
-        .poll(async () =>
-          (await runtime.manager.repository.list('parent')).every(
-            (task) => task.status === 'completed',
-          ),
-        )
-        .toBe(true);
-      await expect.poll(() => host.sessions.require('parent').phase).toBe('idle');
+      await pollExternal(() => fixture.starts.length).toBe(index + 1);
+      await pollExternal(async () =>
+        (await runtime.manager.repository.list('parent')).every(
+          (task) => task.status === 'completed',
+        ),
+      ).toBe(true);
+      await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
     }
     const tasks = await runtime.manager.repository.list('parent');
     expect(tasks).toHaveLength(2);
@@ -414,3 +408,4 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
     await rm(home, { recursive: true, force: true });
   }
 });
+import { pollExternal } from '@test/external-poll.js';

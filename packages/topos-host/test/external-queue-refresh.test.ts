@@ -26,7 +26,7 @@ it('attach刷新外部队列失败只写诊断，不覆盖运行中的会话相�
     };
     host.onEnvelope(listener);
     host.attach(listener, 'session');
-    await expect.poll(() => note.mock.calls.length).toBe(1);
+    await pollExternal(() => note.mock.calls.length).toBe(1);
     expect(host.sessions.get('session')?.phase).toBe('running');
     expect(
       envelopes
@@ -38,3 +38,4 @@ it('attach刷新外部队列失败只写诊断，不覆盖运行中的会话相�
     await rm(home, { recursive: true, force: true });
   }
 });
+import { pollExternal } from '@test/external-poll.js';

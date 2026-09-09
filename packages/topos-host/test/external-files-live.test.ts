@@ -35,13 +35,11 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     await host.submit('parent', '@agent{codex} CREATE_PAGE', 'read-only');
     const workspace = await host.workspaceOf('workspace');
     const library = artifactLibraryFor(workspace);
-    await expect
-      .poll(() =>
-        (host.sessions.framesAfter('parent', 0) as readonly ServerFrame[]).some(
-          (frame) => frame.kind === 'event' && frame.event.type === 'artifact.published',
-        ),
-      )
-      .toBe(true);
+    await pollExternal(() =>
+      (host.sessions.framesAfter('parent', 0) as readonly ServerFrame[]).some(
+        (frame) => frame.kind === 'event' && frame.event.type === 'artifact.published',
+      ),
+    ).toBe(true);
     expect(
       await searchLibrary(library, workspace.scope.root, { sessionId: 'parent' }),
     ).toHaveLength(1);
@@ -58,7 +56,7 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     ]);
     expect((await host.listSessions('workspace'))[0]?.hasExternalTasks).toBe(true);
     release();
-    await expect.poll(() => host.sessions.require('parent').phase).toBe('idle');
+    await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
     const replay: unknown[] = [];
     await replayHistoryInto({
       workspace,
@@ -175,7 +173,7 @@ it('只有正文文件链接也发布原生产物并记录真实交付，宿主�
     await host.createWorkspace('workspace');
     await host.createSession('parent', 'workspace');
     await host.submit('parent', '@agent{codex} CREATE_LINK', 'read-only');
-    await expect.poll(() => host.sessions.require('parent').phase).toBe('idle');
+    await pollExternal(() => host.sessions.require('parent').phase).toBe('idle');
     const workspace = await host.workspaceOf('workspace');
     const entries = await artifactLibraryFor(workspace).search({ sessionId: 'parent' });
     expect(entries).toHaveLength(1);
@@ -206,3 +204,4 @@ it('只有正文文件链接也发布原生产物并记录真实交付，宿主�
     await rm(home, { recursive: true, force: true });
   }
 });
+import { pollExternal } from '@test/external-poll.js';
