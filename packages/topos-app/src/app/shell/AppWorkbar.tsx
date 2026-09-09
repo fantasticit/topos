@@ -1,4 +1,4 @@
-import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
+import { PLUGIN_SURFACES, pluginSurfaceLayout } from '../routing/plugin-surfaces.js';
 import type { ReactNode } from 'react';
 import { WifiOff } from 'lucide-react';
 
@@ -33,6 +33,9 @@ export function AppWorkbar(props: {
   readonly threadTitle?: string;
   readonly leading?: ReactNode;
 }) {
+  if (pluginSurfaceLayout(props.route) === 'workbench') {
+    return null;
+  }
   const title =
     ROUTE_TITLES[props.route] ??
     PLUGIN_SURFACES.find((surface) => surface.id === props.route)?.title;

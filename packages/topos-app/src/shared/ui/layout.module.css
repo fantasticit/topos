@@ -246,6 +246,11 @@
   overflow: hidden;
 }
 
+.bodyWorkbench {
+  padding: 0;
+  overflow: hidden;
+}
+
 .bodyCentered {
   display: flex;
   flex-direction: column;

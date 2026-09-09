@@ -28,8 +28,8 @@ it('Agent 协作入口跟随团队能力启停', () => {
     enabled: true,
     selfEnabled: true,
   };
-  expect(activePluginSurfaces([capability]).map((surface) => surface.id)).toEqual([
-    'agent-collaboration',
-  ]);
+  const surfaces = activePluginSurfaces([capability]);
+  expect(surfaces.map((surface) => surface.id)).toEqual(['agent-collaboration']);
+  expect(surfaces[0]?.layout).toBe('workbench');
   expect(activePluginSurfaces([{ ...capability, enabled: false }])).toEqual([]);
 });

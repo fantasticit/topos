@@ -12,3 +12,7 @@ export function activePluginSurfaces(capabilities: readonly CapabilityRow[]) {
     capabilities.some((item) => item.id === surface.capabilityId && item.enabled),
   );
 }
+
+export function pluginSurfaceLayout(route: string): 'page' | 'workbench' {
+  return PLUGIN_SURFACES.find((surface) => surface.id === route)?.layout ?? 'page';
+}

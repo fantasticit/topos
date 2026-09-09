@@ -35,5 +35,7 @@ export interface SurfaceDefinition {
   readonly capabilityId: string;
   readonly title: string;
   readonly icon: string;
+  /** `workbench` 页面自带顶部定位与二级导航，不再套普通管理页标题和内边距。 */
+  readonly layout?: 'page' | 'workbench' | undefined;
   readonly Component: ComponentType<SurfaceProps>;
 }

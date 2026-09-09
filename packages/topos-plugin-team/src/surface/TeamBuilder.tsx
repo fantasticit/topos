@@ -1,100 +1,209 @@
-import { Alert, Form, Input, Modal, Select, Switch } from 'antd';
-import { useState } from 'react';
+import { Alert, Button, Input, Select, Switch } from 'antd';
+import { ArrowRight, GripVertical, Plus, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
+import { AgentBadge } from './AgentBadge.js';
 import type { TeamDraft } from './model.js';
+import styles from './collaboration-pane.module.css';
 
 export interface AgentChoice {
   readonly id: string;
   readonly name: string;
+  readonly description?: string | undefined;
+  readonly runtime?: string | undefined;
   readonly canCoordinate: boolean;
 }
 
-interface TeamFields {
-  readonly name: string;
-  readonly displayName: string;
-  readonly description: string;
-  readonly charter: string;
-  readonly leader: string;
-  readonly members: readonly string[];
-  readonly writable: boolean;
+function teamIdOf(name: string): string {
+  const ascii = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  if (ascii !== '') {
+    return ascii;
+  }
+  let hash = 0;
+  for (const char of name) {
+    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) | 0;
+  }
+  return `team-${Math.abs(hash).toString(36)}`;
 }
 
 export function TeamBuilder(props: {
-  readonly open: boolean;
   readonly agents: readonly AgentChoice[];
+  readonly workspaceName: string;
   readonly onClose: () => void;
   readonly onSave: (draft: TeamDraft) => Promise<void>;
 }) {
-  const [form] = Form.useForm<TeamFields>();
+  const coordinators = props.agents.filter((agent) => agent.canCoordinate);
+  const initialLeader = coordinators[0]?.id ?? '';
+  const [displayName, setDisplayName] = useState('');
+  const [goal, setGoal] = useState('');
+  const [leader, setLeader] = useState(initialLeader);
+  const [selected, setSelected] = useState<readonly string[]>(
+    initialLeader === '' ? [] : [initialLeader],
+  );
+  const [writable, setWritable] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const selectedAgents = useMemo(
+    () => selected.flatMap((id) => props.agents.filter((agent) => agent.id === id)),
+    [props.agents, selected],
+  );
+  const available = props.agents.filter((agent) => !selected.includes(agent.id));
+
+  const remove = (id: string) => {
+    if (id !== leader) {
+      setSelected((current) => current.filter((item) => item !== id));
+    }
+  };
+  const chooseLeader = (id: string) => {
+    setLeader(id);
+    setSelected((current) => (current.includes(id) ? current : [id, ...current]));
+  };
   const save = async () => {
+    if (displayName.trim() === '' || goal.trim() === '' || leader === '') {
+      setError('请填写小队名称与协作目标，并选择主协调 Agent。');
+      return;
+    }
+    setSaving(true);
     setError('');
     try {
-      const fields = await form.validateFields();
       await props.onSave({
-        name: fields.name.trim(),
-        displayName: fields.displayName.trim(),
-        description: fields.description.trim(),
-        charter: fields.charter.trim(),
-        leader: fields.leader,
-        members: fields.members
-          .filter((id) => id !== fields.leader)
-          .map((id) => ({
-            name: props.agents.find((agent) => agent.id === id)?.name ?? id,
-            expert: id,
-            writable: fields.writable,
-          })),
+        name: teamIdOf(displayName),
+        displayName: displayName.trim(),
+        description: goal.trim(),
+        charter: goal.trim(),
+        leader,
+        members: selectedAgents
+          .filter((agent) => agent.id !== leader)
+          .map((agent) => ({ name: agent.name, expert: agent.id, writable })),
       });
-      form.resetFields();
       props.onClose();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSaving(false);
     }
   };
-  const options = props.agents.map((agent) => ({ label: agent.name, value: agent.id }));
-  const coordinatorOptions = props.agents
-    .filter((agent) => agent.canCoordinate)
-    .map((agent) => ({ label: agent.name, value: agent.id }));
+
   return (
-    <Modal
-      open={props.open}
-      title="组建 Agent 小队"
-      okText="保存小队"
-      cancelText="取消"
-      width={640}
-      onOk={() => void save()}
-      onCancel={props.onClose}
-      destroyOnHidden
-    >
-      <Form form={form} layout="vertical" initialValues={{ writable: false }}>
-        <Form.Item name="displayName" label="小队名称" rules={[{ required: true }]}>
-          <Input placeholder="例如：产品交付小队" />
-        </Form.Item>
-        <Form.Item name="name" label="小队标识" rules={[{ required: true }]}>
-          <Input placeholder="product-delivery" />
-        </Form.Item>
-        <Form.Item name="description" label="职责" rules={[{ required: true }]}>
-          <Input placeholder="一句话说明这个小队负责什么" />
-        </Form.Item>
-        <Form.Item name="charter" label="目标与验收标准" rules={[{ required: true }]}>
-          <Input.TextArea rows={4} />
-        </Form.Item>
-        <Form.Item name="leader" label="主协调 Agent" rules={[{ required: true }]}>
-          <Select options={coordinatorOptions} placeholder="选择唯一的主协调 Agent" />
-        </Form.Item>
-        <Alert
-          type="info"
-          showIcon
-          message="主协调 Agent 使用 Topos 运行时；本机与远程 Agent 可作为执行成员。"
-        />
-        <Form.Item name="members" label="成员" rules={[{ required: true }]}>
-          <Select mode="multiple" options={options} placeholder="选择参与协作的 Agent" />
-        </Form.Item>
-        <Form.Item name="writable" label="成员可修改工作空间" valuePropName="checked">
-          <Switch />
-        </Form.Item>
-      </Form>
-      {error !== '' ? <Alert type="error" showIcon message={error} /> : null}
-    </Modal>
+    <section className={styles.view} data-collaboration-view="team-builder">
+      <header className={styles.pageHead}>
+        <div>
+          <button className={styles.backButton} type="button" onClick={props.onClose}>
+            ‹ Agent 小队
+          </button>
+          <h2>组建 Agent 小队</h2>
+          <p>选择协调者和执行成员。具体依赖仍由每次任务的调度计划决定。</p>
+        </div>
+        <div className={styles.actions}>
+          <Button onClick={props.onClose}>取消</Button>
+          <Button type="primary" loading={saving} onClick={() => void save()}>
+            创建小队
+          </Button>
+        </div>
+      </header>
+      {error === '' ? null : <Alert type="error" showIcon message={error} />}
+      <div className={styles.teamBuilderGrid}>
+        <div className={styles.teamInfo}>
+          <h3>小队信息</h3>
+          <label>
+            名称
+            <Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
+          </label>
+          <label>
+            协作目标
+            <Input.TextArea
+              rows={5}
+              value={goal}
+              onChange={(event) => setGoal(event.target.value)}
+            />
+          </label>
+          <label>
+            默认工作区
+            <Input value={props.workspaceName} disabled />
+          </label>
+          <div className={styles.switchRow}>
+            <div>
+              <strong>允许执行成员修改文件</strong>
+              <span>每次调度都会在工作项留下记录</span>
+            </div>
+            <Switch checked={writable} onChange={setWritable} />
+          </div>
+        </div>
+        <div className={styles.memberEditor}>
+          <div className={styles.sectionTitle}>
+            <div>
+              <h3>小队成员 · {selectedAgents.length}</h3>
+              <p>协调者始终负责理解用户输入、拆解任务与汇总结论。</p>
+            </div>
+          </div>
+          <div className={styles.memberRows}>
+            {selectedAgents.map((agent) => (
+              <div className={styles.memberRow} key={agent.id}>
+                <GripVertical size={15} aria-hidden="true" />
+                <AgentBadge name={agent.name} runtime={agent.runtime} />
+                <div>
+                  <strong>{agent.name}</strong>
+                  <span>{agent.description ?? '按工作项参与协作'}</span>
+                </div>
+                {agent.canCoordinate ? (
+                  <Select
+                    aria-label={`${agent.name} 的角色`}
+                    value={agent.id === leader ? 'leader' : 'member'}
+                    options={[
+                      { label: '协调者', value: 'leader' },
+                      { label: '执行成员', value: 'member' },
+                    ]}
+                    onChange={(role) => {
+                      if (role === 'leader') {
+                        chooseLeader(agent.id);
+                      }
+                    }}
+                  />
+                ) : (
+                  <span className={styles.roleLabel}>执行成员</span>
+                )}
+                <Button
+                  type="text"
+                  aria-label={`移除 ${agent.name}`}
+                  icon={<Trash2 size={14} />}
+                  disabled={agent.id === leader}
+                  onClick={() => remove(agent.id)}
+                />
+              </div>
+            ))}
+          </div>
+          <div className={styles.flowHint}>
+            <span>用户</span>
+            <ArrowRight size={14} />
+            <span>主协调 Agent</span>
+            <ArrowRight size={14} />
+            <span>按任务选择成员</span>
+          </div>
+        </div>
+        <aside className={styles.availableAgents}>
+          <h3>可添加的 Agent</h3>
+          {available.map((agent) => (
+            <div className={styles.availableRow} key={agent.id}>
+              <AgentBadge name={agent.name} runtime={agent.runtime} />
+              <div>
+                <strong>{agent.name}</strong>
+                <span>{agent.runtime === 'a2a' ? '远程' : '本机或内置'} · 可用</span>
+              </div>
+              <Button
+                type="text"
+                aria-label={`添加 ${agent.name}`}
+                icon={<Plus size={15} />}
+                onClick={() => setSelected((current) => [...current, agent.id])}
+              />
+            </div>
+          ))}
+          {available.length === 0 ? <p className={styles.muted}>所有 Agent 已加入小队。</p> : null}
+        </aside>
+      </div>
+    </section>
   );
 }
