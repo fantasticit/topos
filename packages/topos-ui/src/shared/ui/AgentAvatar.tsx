@@ -115,6 +115,8 @@ export function AgentAvatar(props: {
   agent?: string | undefined;
   /** 没有头像时画哪一枚。**必填**：兜底不是可选项。 */
   icon: AgentIconKey;
+  /** 已知运行环境可以提供产品级兜底；资产头像仍拥有更高优先级。 */
+  fallback?: ReactNode | undefined;
   /**
    * **占满外面那个身份章，而不是在它里面画一个小方块。**
    *
@@ -142,7 +144,7 @@ export function AgentAvatar(props: {
         {...(props.fill === true ? {} : { style: { width: size, height: size } })}
         data-agent-avatar="icon"
       >
-        <AgentIcon icon={props.icon} size={size} />
+        {props.fallback ?? <AgentIcon icon={props.icon} size={size} />}
       </span>
     );
   }

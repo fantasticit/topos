@@ -2,8 +2,9 @@ import { Alert, Button, Input, Select, Switch } from 'antd';
 import { ArrowRight, GripVertical, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { AgentBadge } from './AgentBadge.js';
+import { AgentFace } from './AgentBadge.js';
 import type { TeamDraft } from './model.js';
+import type { LocalAgentProvider } from '../agent-profile.js';
 import styles from './collaboration-pane.module.css';
 
 export interface AgentChoice {
@@ -11,6 +12,7 @@ export interface AgentChoice {
   readonly name: string;
   readonly description?: string | undefined;
   readonly runtime?: string | undefined;
+  readonly provider?: LocalAgentProvider | undefined;
   readonly canCoordinate: boolean;
 }
 
@@ -144,7 +146,12 @@ export function TeamBuilder(props: {
             {selectedAgents.map((agent) => (
               <div className={styles.memberRow} key={agent.id}>
                 <GripVertical size={15} aria-hidden="true" />
-                <AgentBadge name={agent.name} runtime={agent.runtime} />
+                <AgentFace
+                  id={agent.id}
+                  name={agent.name}
+                  runtime={agent.runtime}
+                  provider={agent.provider}
+                />
                 <div>
                   <strong>{agent.name}</strong>
                   <span>{agent.description ?? '按工作项参与协作'}</span>
@@ -188,7 +195,12 @@ export function TeamBuilder(props: {
           <h3>可添加的 Agent</h3>
           {available.map((agent) => (
             <div className={styles.availableRow} key={agent.id}>
-              <AgentBadge name={agent.name} runtime={agent.runtime} />
+              <AgentFace
+                id={agent.id}
+                name={agent.name}
+                runtime={agent.runtime}
+                provider={agent.provider}
+              />
               <div>
                 <strong>{agent.name}</strong>
                 <span>{agent.runtime === 'a2a' ? '远程' : '本机或内置'} · 可用</span>

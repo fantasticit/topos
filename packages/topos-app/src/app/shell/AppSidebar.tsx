@@ -39,6 +39,7 @@ import {
 } from '../routing/nav.js';
 import nav from './nav-item.module.css';
 import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
+import { SidebarTooltip } from './SidebarTooltip.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
   library: Library,
@@ -129,21 +130,25 @@ export function AppSidebar(props: {
           <div className={styles.brandHeader} data-sidebar-brand-header="true">
             {collapsed ? null : <BrandLockup />}
             <div className={styles.tools} data-sidebar-tools="true">
-              <Button
-                type="text"
-                data-collapse-sidebar="true"
-                aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
-                aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.toggleSidebar)}
-                title={`${collapsed ? '展开' : '收起'}侧边栏${sidebarShortcut === '' ? '' : `（${sidebarShortcut}）`}`}
-                icon={<PanelLeft size={16} />}
-                onClick={() => {
-                  if (props.onToggleCollapsed !== undefined) {
-                    props.onToggleCollapsed();
-                    return;
-                  }
-                  dispatch({ type: 'sidebar', collapsed: !collapsed });
-                }}
-              />
+              <SidebarTooltip
+                active={collapsed}
+                title={`展开侧边栏${sidebarShortcut === '' ? '' : `（${sidebarShortcut}）`}`}
+              >
+                <Button
+                  type="text"
+                  data-collapse-sidebar="true"
+                  aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
+                  aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.toggleSidebar)}
+                  icon={<PanelLeft size={16} />}
+                  onClick={() => {
+                    if (props.onToggleCollapsed !== undefined) {
+                      props.onToggleCollapsed();
+                      return;
+                    }
+                    dispatch({ type: 'sidebar', collapsed: !collapsed });
+                  }}
+                />
+              </SidebarTooltip>
               {collapsed ? null : (
                 <Button
                   type="text"
@@ -180,25 +185,29 @@ export function AppSidebar(props: {
             />
           )}
           <div className={styles.compose}>
-            <Button
-              type="primary"
-              htmlType="button"
-              block={!collapsed}
-              className={styles.composeBtn ?? ''}
-              data-nav="new"
-              data-new-task="true"
-              data-icon="lucide"
-              aria-label="新建任务"
-              aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.newTask)}
+            <SidebarTooltip
+              active={collapsed}
               title={`新建任务${newTaskShortcut === '' ? '' : `（${newTaskShortcut}）`}`}
-              icon={<Plus size={16} />}
-              onClick={() => {
-                props.onNew?.();
-                dispatch({ type: 'route', route: 'launchpad' });
-              }}
             >
-              {collapsed ? undefined : '新建任务'}
-            </Button>
+              <Button
+                type="primary"
+                htmlType="button"
+                block={!collapsed}
+                className={styles.composeBtn ?? ''}
+                data-nav="new"
+                data-new-task="true"
+                data-icon="lucide"
+                aria-label="新建任务"
+                aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.newTask)}
+                icon={<Plus size={16} />}
+                onClick={() => {
+                  props.onNew?.();
+                  dispatch({ type: 'route', route: 'launchpad' });
+                }}
+              >
+                {collapsed ? undefined : '新建任务'}
+              </Button>
+            </SidebarTooltip>
           </div>
           <div className={styles.nav}>
             {PRIMARY_NAV.map((id) => (
@@ -221,21 +230,22 @@ export function AppSidebar(props: {
                 role="group"
                 aria-label="插件扩展"
                 data-nav-group="plugins"
+                data-collapsed={String(collapsed)}
               >
                 {(props.additionalNav ?? []).map((surface) => (
-                  <Button
-                    key={surface.id}
-                    type="text"
-                    className={nav.item ?? ''}
-                    data-nav-route={surface.id}
-                    data-active={String(state.route === surface.id)}
-                    aria-label={surface.title}
-                    title={surface.title}
-                    icon={surface.icon}
-                    onClick={() => dispatch({ type: 'route', route: surface.id })}
-                  >
-                    {collapsed ? undefined : surface.title}
-                  </Button>
+                  <SidebarTooltip active={collapsed} title={surface.title} key={surface.id}>
+                    <Button
+                      type="text"
+                      className={nav.item ?? ''}
+                      data-nav-route={surface.id}
+                      data-active={String(state.route === surface.id)}
+                      aria-label={surface.title}
+                      icon={surface.icon}
+                      onClick={() => dispatch({ type: 'route', route: surface.id })}
+                    >
+                      {collapsed ? undefined : surface.title}
+                    </Button>
+                  </SidebarTooltip>
                 ))}
               </div>
             )}
@@ -257,6 +267,7 @@ export function AppSidebar(props: {
                 placement="right"
                 trigger={['hover', 'click']}
                 destroyOnHidden
+                title="任务列表"
                 open={collapsedTasksOpen}
                 onOpenChange={setCollapsedTasksOpen}
                 content={
@@ -415,18 +426,19 @@ export function AppSidebar(props: {
             )}
           </div>
           <div className={styles.footer}>
-            <Button
-              type="text"
-              data-open-settings="true"
-              aria-label="设置"
-              title="设置"
-              icon={<Settings size={16} />}
-              onClick={() => {
-                dispatch({ type: 'open-settings' });
-              }}
-            >
-              {collapsed ? undefined : '设置'}
-            </Button>
+            <SidebarTooltip active={collapsed} title="设置">
+              <Button
+                type="text"
+                data-open-settings="true"
+                aria-label="设置"
+                icon={<Settings size={16} />}
+                onClick={() => {
+                  dispatch({ type: 'open-settings' });
+                }}
+              >
+                {collapsed ? undefined : '设置'}
+              </Button>
+            </SidebarTooltip>
           </div>
         </nav>
       </>
@@ -509,21 +521,22 @@ function NavButton(props: {
   const Icon = NAV_ICONS[props.id];
   const label = NAV_LABELS[props.id];
   return (
-    <Button
-      type="text"
-      htmlType="button"
-      block={!props.collapsed}
-      className={nav.item ?? ''}
-      data-nav={props.id}
-      data-icon="lucide"
-      data-active={String(props.active)}
-      aria-label={label}
-      title={label}
-      icon={<Icon size={16} />}
-      onClick={props.onClick}
-    >
-      {props.collapsed ? undefined : label}
-    </Button>
+    <SidebarTooltip active={props.collapsed} title={label}>
+      <Button
+        type="text"
+        htmlType="button"
+        block={!props.collapsed}
+        className={nav.item ?? ''}
+        data-nav={props.id}
+        data-icon="lucide"
+        data-active={String(props.active)}
+        aria-label={label}
+        icon={<Icon size={16} />}
+        onClick={props.onClick}
+      >
+        {props.collapsed ? undefined : label}
+      </Button>
+    </SidebarTooltip>
   );
 }
 

@@ -2,8 +2,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AgentAvatarProvider } from '@topos/ui/agent.js';
 
 import { CollaborationPane } from '@/surface/CollaborationPane.js';
+import { agentIdentitiesOf } from '@/surface/entry.js';
 import type { CollaborationService } from '@/surface/model.js';
 
 afterEach(cleanup);
@@ -17,7 +19,57 @@ const service: CollaborationService = {
 };
 
 describe('Agent 协作页面', () => {
+  it('导航数量与 Agent 目录使用同一可展示集合', async () => {
+    const catalogService: CollaborationService = {
+      ...service,
+      listAgents: vi.fn(async () => [
+        {
+          id: 'local-codex',
+          expert: 'codex-reviewer',
+          displayName: '代码评审',
+          description: '审查代码变更',
+          instructions: '检查代码质量',
+          tools: [],
+          runtime: { kind: 'local-cli' as const, provider: 'codex' as const, command: 'codex' },
+        },
+      ]),
+    };
+    render(
+      <CollaborationPane
+        service={catalogService}
+        workspaceId="w1"
+        experts={[]}
+        agentIdentities={[
+          { id: 'member-a', displayName: '成员甲' },
+          { id: 'member-b', displayName: '成员乙' },
+        ]}
+        teams={[]}
+      />,
+    );
+
+    const agentNav = screen.getByRole('button', { name: 'Agent' });
+    await waitFor(() => expect(agentNav.getAttribute('data-count')).toBe('2'));
+  });
+
+  it('协作设置进入真实的插件管理流程', async () => {
+    const user = userEvent.setup();
+    const onSettings = vi.fn();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        onSettings={onSettings}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '协作设置' }));
+    expect(onSettings).toHaveBeenCalledOnce();
+  });
+
   it('用协作中心二级导航承载六个独立流程，而不是压成页签与弹窗', async () => {
+    const user = userEvent.setup();
     render(
       <CollaborationPane
         service={service}
@@ -29,6 +81,8 @@ describe('Agent 协作页面', () => {
 
     expect(screen.getByRole('heading', { name: '协作中心' })).toBeTruthy();
     expect(screen.getByRole('navigation', { name: '协作中心' })).toBeTruthy();
+    await user.hover(screen.getByRole('button', { name: '项目群聊' }));
+    expect(await screen.findByRole('tooltip', { name: '项目群聊' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
     expect(screen.getByRole('heading', { name: 'Agent' })).toBeTruthy();
@@ -104,11 +158,45 @@ describe('Agent 协作页面', () => {
       picker.querySelector('[data-reference-kind="agent"][data-reference-id="developer"]'),
     ).not.toBeNull();
     expect(
+      picker.querySelector(
+        '[data-reference-kind="agent"][data-reference-id="developer"] [data-agent-avatar="icon"]',
+      ),
+    ).not.toBeNull();
+    expect(
       picker.querySelector('[data-reference-kind="file"][data-reference-id="uploads/plan.md"]'),
     ).not.toBeNull();
     expect(
       picker.querySelector('[data-reference-kind="file"][data-reference-id="artifact-1"]'),
     ).not.toBeNull();
+  });
+
+  it('小队目录展示已有头像，长名称入口悬停时提供完整名称', async () => {
+    const user = userEvent.setup();
+    const longName = '腾讯自选股股票投研专家团';
+    render(
+      <AgentAvatarProvider
+        source={{ read: vi.fn(async () => ({ mediaType: 'image/png', bytes: 'AQ==' })) }}
+      >
+        <CollaborationPane
+          service={service}
+          workspaceId="w1"
+          experts={[]}
+          teams={[
+            {
+              id: 'stock-research',
+              displayName: longName,
+              members: ['developer'],
+              avatar: { id: 'stock-research', path: 'avatars/team.png' },
+            },
+          ]}
+        />
+      </AgentAvatarProvider>,
+    );
+
+    const row = screen.getByRole('button', { name: longName });
+    await waitFor(() => expect(row.querySelector('[data-agent-avatar="image"]')).not.toBeNull());
+    await user.hover(row);
+    expect(await screen.findByRole('tooltip', { name: longName })).toBeTruthy();
   });
 
   it('选择文件后保留稳定文件引用，并在首次打开候选时读取工作区文件', async () => {
@@ -169,6 +257,157 @@ describe('Agent 协作页面', () => {
     expect(
       editor.querySelector('[data-mention-kind="file"][data-mention-id="uploads/plan.md"]'),
     ).not.toBeNull();
+  });
+
+  it('沿用 Chat 的头像与中文名，但提交时仍使用稳定 Agent 标识', async () => {
+    const user = userEvent.setup();
+    const onSummonTask = vi.fn();
+    render(
+      <AgentAvatarProvider
+        avatars={new Map([['developer', { id: 'team-package', path: 'avatars/developer.png' }]])}
+        source={{ read: vi.fn(async () => ({ mediaType: 'image/png', bytes: 'AQ==' })) }}
+      >
+        <CollaborationPane
+          service={service}
+          workspaceId="w1"
+          experts={[]}
+          agentIdentities={[{ id: 'developer', displayName: '开发工程师' }]}
+          teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
+          onSummonTask={onSummonTask}
+        />
+      </AgentAvatarProvider>,
+    );
+
+    const editor = screen.getByRole('textbox', { name: '协作任务' });
+    await user.click(editor);
+    await user.keyboard('@');
+    const option = document.querySelector(
+      '[data-reference-kind="agent"][data-reference-id="developer"]',
+    ) as HTMLElement;
+    expect(option.querySelector('[data-agent-display-name="开发工程师"]')).not.toBeNull();
+    await waitFor(() => expect(option.querySelector('[data-agent-avatar="image"]')).not.toBeNull());
+    await user.click(option);
+    await user.click(screen.getByRole('button', { name: '发起协作' }));
+
+    expect(onSummonTask).toHaveBeenCalledWith(
+      { kind: 'team', id: 'delivery' },
+      '@expert{developer}',
+    );
+  });
+
+  it('沿用任务 Chat 的发送快捷键，并在输入法合成与换行时不误发', async () => {
+    const user = userEvent.setup();
+    const onSummonTask = vi.fn();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
+        composerSendShortcut="enter"
+        onSummonTask={onSummonTask}
+      />,
+    );
+
+    const editor = screen.getByRole('textbox', { name: '协作任务' });
+    await user.click(editor);
+    await user.keyboard('检查交付结果');
+    fireEvent.keyDown(editor, { key: 'Enter', keyCode: 229, isComposing: true });
+    fireEvent.keyDown(editor, { key: 'Enter', shiftKey: true });
+    expect(onSummonTask).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(editor, { key: 'Enter' });
+    expect(onSummonTask).toHaveBeenCalledWith({ kind: 'team', id: 'delivery' }, '检查交付结果');
+    expect(document.querySelector('[data-composer-send="send"]')).not.toBeNull();
+  });
+
+  it('Agent 目录优先展示资产头像，并为 Claude Code 与 Codex 提供产品图标兜底', async () => {
+    const user = userEvent.setup();
+    const catalogService: CollaborationService = {
+      ...service,
+      listAgents: vi.fn(async () => [
+        {
+          id: 'claude-developer',
+          displayName: 'Claude Code',
+          description: '功能开发',
+          instructions: '实现功能',
+          expert: 'claude-developer',
+          tools: [],
+          runtime: {
+            kind: 'local-cli' as const,
+            provider: 'claude-code' as const,
+            command: 'claude',
+          },
+        },
+        {
+          id: 'codex-reviewer',
+          displayName: 'Codex',
+          description: '代码评审',
+          instructions: '评审代码',
+          expert: 'codex-reviewer',
+          tools: [],
+          runtime: { kind: 'local-cli' as const, provider: 'codex' as const, command: 'codex' },
+        },
+      ]),
+    };
+    render(
+      <AgentAvatarProvider
+        avatars={new Map([['asset-expert', { id: 'experts', path: 'avatars/expert.png' }]])}
+        source={{ read: vi.fn(async () => ({ mediaType: 'image/png', bytes: 'AQ==' })) }}
+      >
+        <CollaborationPane
+          service={catalogService}
+          workspaceId="w1"
+          experts={[{ id: 'asset-expert', displayName: '资产专家' }]}
+          teams={[
+            {
+              id: 'delivery',
+              displayName: '交付小队',
+              members: ['claude-developer', 'codex-reviewer'],
+            },
+          ]}
+        />
+      </AgentAvatarProvider>,
+    );
+
+    await waitFor(() => expect(catalogService.listAgents).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-agent-product-icon="claude-code"]')).not.toBeNull(),
+    );
+    expect(document.querySelector('[data-agent-product-icon="codex"]')).not.toBeNull();
+    await waitFor(() =>
+      expect(
+        document.querySelector(
+          '[data-agent-catalog-id="asset-expert"] [data-agent-avatar="image"]',
+        ),
+      ).not.toBeNull(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '项目群聊' }));
+    await user.click(screen.getByRole('textbox', { name: '协作任务' }));
+    await user.keyboard('@');
+    expect(
+      document.querySelector(
+        '[data-reference-id="claude-developer"] [data-agent-product-icon="claude-code"]',
+      ),
+    ).not.toBeNull();
+  });
+
+  it('从团队目录的人物信息解析成员中文名', () => {
+    expect(
+      agentIdentitiesOf([
+        {
+          kind: 'team',
+          id: 'delivery',
+          lead: 'coordinator',
+          members: ['developer'],
+          skills: [],
+          source: 'package',
+          people: { developer: { displayName: '开发工程师' } },
+        },
+      ]),
+    ).toEqual([{ id: 'developer', displayName: '开发工程师' }]);
   });
 
   it('本机没有可接入 CLI 时结束加载并给出空态', async () => {

@@ -1,7 +1,9 @@
-import { Alert } from 'antd';
+import { Alert, Tooltip } from 'antd';
 import { Bot, Cloud, MessageSquare, Search, Settings, Terminal, UsersRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
+import type { ComposerSendShortcut } from '@topos/ui/composer-shortcut.js';
+import type { AvatarRef } from '@topos/ui/agent.js';
 
 import type { AgentProfile } from '../agent-profile.js';
 import { AgentCatalogView, TeamCatalogView } from './CatalogViews.js';
@@ -20,12 +22,18 @@ export interface CollaborationTeam {
   readonly displayName?: string | undefined;
   readonly description?: string | undefined;
   readonly members: readonly string[];
+  readonly avatar?: AvatarRef | undefined;
 }
 
 export interface CollaborationExpert {
   readonly id: string;
   readonly displayName?: string | undefined;
   readonly description?: string | undefined;
+}
+
+export interface CollaborationAgentIdentity {
+  readonly id: string;
+  readonly displayName: string;
 }
 
 type CollaborationView =
@@ -46,16 +54,19 @@ function NavButton(props: {
 }) {
   const Icon = props.icon;
   return (
-    <button
-      type="button"
-      aria-label={props.label}
-      data-active={String(props.active)}
-      onClick={props.onClick}
-    >
-      <Icon size={16} />
-      <span>{props.label}</span>
-      {props.count === undefined ? null : <em>{props.count}</em>}
-    </button>
+    <Tooltip title={props.label} placement="right" mouseEnterDelay={0}>
+      <button
+        type="button"
+        aria-label={props.label}
+        data-active={String(props.active)}
+        {...(props.count === undefined ? {} : { 'data-count': props.count })}
+        onClick={props.onClick}
+      >
+        <Icon size={16} />
+        <span>{props.label}</span>
+        {props.count === undefined ? null : <em>{props.count}</em>}
+      </button>
+    </Tooltip>
   );
 }
 
@@ -65,10 +76,13 @@ export function CollaborationPane(props: {
   readonly workspaces?: readonly { readonly id: string; readonly name: string }[] | undefined;
   readonly onWorkspace?: ((id: string) => void) | undefined;
   readonly experts: readonly CollaborationExpert[];
+  readonly agentIdentities?: readonly CollaborationAgentIdentity[] | undefined;
   readonly teams: readonly CollaborationTeam[];
   readonly referenceFiles?: readonly CollaborationReferenceFile[] | undefined;
   readonly referenceFilesHint?: CollaborationReferenceFilesHint | undefined;
+  readonly composerSendShortcut?: ComposerSendShortcut | undefined;
   readonly onOpenFiles?: (() => void) | undefined;
+  readonly onSettings?: (() => void) | undefined;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }) {
   const [view, setView] = useState<CollaborationView>('chat');
@@ -94,24 +108,36 @@ export function CollaborationPane(props: {
     [props.experts],
   );
   const agents: readonly AgentChoice[] = useMemo(() => {
+    const identities = new Map(
+      (props.agentIdentities ?? []).map((identity) => [identity.id, identity.displayName]),
+    );
     const choices = [
       ...builtins.map((item) => ({
         id: item.id,
-        name: item.displayName ?? item.id,
+        name: identities.get(item.id) ?? item.displayName ?? item.id,
         description: item.description ?? 'Topos 内置 Agent',
         runtime: 'topos',
         canCoordinate: item.id === COORDINATOR.id,
       })),
       ...profiles.map((item) => ({
         id: item.expert,
-        name: item.displayName,
+        name: identities.get(item.expert) ?? item.displayName,
         description: item.description,
         runtime: item.runtime.kind,
+        ...(item.runtime.kind === 'local-cli' ? { provider: item.runtime.provider } : {}),
         canCoordinate: item.runtime.kind === 'topos',
+      })),
+      ...(props.agentIdentities ?? []).map((item) => ({
+        id: item.id,
+        name: item.displayName,
+        description: '小队成员',
+        runtime: 'topos',
+        canCoordinate: false,
       })),
     ];
     return [...new Map(choices.map((item) => [item.id, item])).values()];
-  }, [builtins, profiles]);
+  }, [builtins, profiles, props.agentIdentities]);
+  const catalogAgentCount = builtins.length + profiles.length;
   const saveTeam = async (draft: TeamDraft) => {
     await props.service.saveTeam(props.workspaceId, draft);
     setDraftTeams((current) => [
@@ -159,7 +185,7 @@ export function CollaborationPane(props: {
               active={navView === 'agents'}
               icon={Bot}
               label="Agent"
-              count={agents.length}
+              count={catalogAgentCount}
               onClick={() => setView('agents')}
             />
             <NavButton
@@ -185,7 +211,12 @@ export function CollaborationPane(props: {
               onClick={() => setView('remote')}
             />
           </nav>
-          <button className={styles.settingsButton} type="button" disabled>
+          <button
+            className={styles.settingsButton}
+            type="button"
+            disabled={props.onSettings === undefined}
+            onClick={props.onSettings}
+          >
             <Settings size={15} />
             协作设置
           </button>
@@ -196,6 +227,7 @@ export function CollaborationPane(props: {
           )}
           {view === 'chat' ? (
             <GroupChatView
+              agents={agents}
               teams={teams}
               workspaceId={props.workspaceId}
               workspaces={workspaces}
@@ -203,6 +235,7 @@ export function CollaborationPane(props: {
               onOpenTeams={() => setView('teams')}
               referenceFiles={props.referenceFiles ?? []}
               referenceFilesHint={props.referenceFilesHint}
+              composerSendShortcut={props.composerSendShortcut}
               onOpenFiles={props.onOpenFiles}
               onSummonTask={props.onSummonTask}
             />

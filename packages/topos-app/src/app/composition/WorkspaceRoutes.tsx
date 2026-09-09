@@ -133,6 +133,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             summons: [...(props.summon?.experts ?? []), ...(props.summon?.teams ?? [])],
             connectors: props.connectors,
             capabilities: props.capabilities,
+            composerSendShortcut: state.composerSendShortcut,
             ...surfaceReferenceFilesOf({
               workspaceFiles: props.workspaceFiles,
               library: props.library,
@@ -144,6 +145,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             },
             onCompose: props.onCompose,
             onConfigureModel: () => dispatch({ type: 'open-settings' }),
+            onManagePlugins: () => dispatch({ type: 'route', route: 'connectors' }),
             onManageSkills: () => dispatch({ type: 'route', route: 'expert-skills' }),
             ...(props.onSummonTask === undefined ? {} : { onSummonTask: props.onSummonTask }),
           }}

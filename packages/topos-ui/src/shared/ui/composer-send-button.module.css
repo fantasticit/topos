@@ -1,0 +1,55 @@
+.send:global(.ant-btn.ant-btn-circle) {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+}
+
+.send {
+  box-shadow: var(--shadow-sm);
+  transition:
+    box-shadow var(--motion),
+    transform var(--motion);
+}
+
+.send:hover:not(:disabled) {
+  box-shadow: var(--shadow-md);
+}
+
+.send:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.send:disabled {
+  box-shadow: none;
+  opacity: 0.55;
+}
+
+.send[data-composer-send='stop'] {
+  animation: send-pulse 1.8s ease-in-out infinite;
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes send-pulse {
+  50% {
+    box-shadow:
+      var(--shadow-sm),
+      0 0 0 5px hsl(var(--tone-blue) / 0.16);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .send,
+  .spin {
+    animation: none;
+  }
+}

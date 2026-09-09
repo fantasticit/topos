@@ -1,8 +1,16 @@
-import { Button } from 'antd';
-import { Bot, FileText, Folder, Send } from 'lucide-react';
+import { FileText, Folder } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MentionTextArea, type Mention, type MentionTextAreaHandle } from '@topos/ui/composer.js';
+import { AgentAvatar } from '@topos/ui/agent.js';
+import { ComposerSendButton } from '@topos/ui/composer-send-button.js';
+import {
+  DEFAULT_COMPOSER_SEND_SHORTCUT,
+  submitsComposerOnEnter,
+  type ComposerSendShortcut,
+} from '@topos/ui/composer-shortcut.js';
+import type { LocalAgentProvider } from '../agent-profile.js';
 
+import { AgentProductIcon } from './AgentProductIcon.js';
 import styles from './collaboration-pane.module.css';
 
 export interface CollaborationReferenceFile {
@@ -17,11 +25,18 @@ export interface CollaborationReferenceFilesHint {
   readonly unreferenceable: number;
 }
 
+export interface CollaborationAgentIdentity {
+  readonly id: string;
+  readonly displayName: string;
+  readonly provider?: LocalAgentProvider | undefined;
+}
+
 interface ReferenceChoice {
   readonly id: string;
   readonly label: string;
   readonly kind: 'agent' | 'file';
   readonly origin: 'agent' | 'workspace' | 'session';
+  readonly provider?: LocalAgentProvider | undefined;
 }
 
 function mentionNeedle(text: string): string | undefined {
@@ -29,16 +44,17 @@ function mentionNeedle(text: string): string | undefined {
 }
 
 function matchingChoices(
-  members: readonly string[],
+  members: readonly CollaborationAgentIdentity[],
   files: readonly CollaborationReferenceFile[],
   needle: string,
 ): readonly ReferenceChoice[] {
   const choices: ReferenceChoice[] = [
     ...members.map((member) => ({
-      id: member,
-      label: member,
+      id: member.id,
+      label: member.displayName,
       kind: 'agent' as const,
       origin: 'agent' as const,
+      ...(member.provider === undefined ? {} : { provider: member.provider }),
     })),
     ...files.map((file) => ({
       id: file.id,
@@ -127,9 +143,28 @@ function ReferencePicker(props: {
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => props.onPick(choice)}
               >
-                {choice.kind === 'agent' ? <Bot size={15} /> : <FileText size={15} />}
-                <strong>{choice.label}</strong>
-                <small>{choice.kind === 'agent' ? 'Agent' : choice.id}</small>
+                {choice.kind === 'agent' ? (
+                  <span className={styles.referenceAvatar}>
+                    <AgentAvatar
+                      agent={choice.id}
+                      icon="bot"
+                      fill
+                      fallback={
+                        choice.provider === undefined ? undefined : (
+                          <AgentProductIcon provider={choice.provider} />
+                        )
+                      }
+                    />
+                  </span>
+                ) : (
+                  <FileText size={15} />
+                )}
+                <strong
+                  {...(choice.kind === 'agent' ? { 'data-agent-display-name': choice.label } : {})}
+                >
+                  {choice.label}
+                </strong>
+                <small>{choice.id}</small>
               </button>
             ))}
           </div>
@@ -143,10 +178,11 @@ function ReferencePicker(props: {
 }
 
 export function CollaborationComposer(props: {
-  readonly members: readonly string[];
+  readonly members: readonly CollaborationAgentIdentity[];
   readonly files: readonly CollaborationReferenceFile[];
   readonly filesHint?: CollaborationReferenceFilesHint | undefined;
   readonly workspaceName: string;
+  readonly sendShortcut?: ComposerSendShortcut | undefined;
   readonly disabled: boolean;
   readonly onOpenFiles?: (() => void) | undefined;
   readonly onSubmit: (text: string) => void;
@@ -205,7 +241,16 @@ export function CollaborationComposer(props: {
       pick(choice);
       return true;
     }
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+    if (
+      event.key === 'Enter' &&
+      submitsComposerOnEnter(props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT, {
+        ctrlKey: event.ctrlKey,
+        isComposing: event.isComposing,
+        keyCode: event.keyCode,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+      })
+    ) {
       event.preventDefault();
       submit();
       return true;
@@ -247,15 +292,14 @@ export function CollaborationComposer(props: {
           <Folder size={13} />
           发送后进入 {props.workspaceName} 的任务记录
         </span>
-        <Button
-          type="primary"
-          htmlType="submit"
-          aria-label="发起协作"
-          icon={<Send size={14} />}
+        <ComposerSendButton
+          busy={false}
+          ariaLabel="发起协作"
+          sendShortcut={props.sendShortcut}
           disabled={text.trim() === '' || props.disabled}
-        >
-          发送
-        </Button>
+          onStop={() => undefined}
+          onSend={submit}
+        />
       </div>
     </form>
   );

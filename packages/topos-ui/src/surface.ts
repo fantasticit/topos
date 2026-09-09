@@ -6,6 +6,7 @@ import type { LaunchpadAsset } from './features/skill-catalog/model/launchpad-as
 import type { SummonCard } from './features/skill-catalog/model/summon-catalog.js';
 import type { ConnectorPort } from './features/connectors/model/index.js';
 import type { SummonRef } from '@topos/core/protocol';
+import type { ComposerSendShortcut } from './composer-shortcut.js';
 export interface CapabilityRow {
   readonly id: string;
   readonly enabled: boolean;
@@ -32,10 +33,12 @@ export interface SurfaceContext {
   readonly capabilities: readonly CapabilityRow[];
   readonly referenceFiles?: readonly SurfaceReferenceFile[] | undefined;
   readonly referenceFilesHint?: SurfaceReferenceFilesHint | undefined;
+  readonly composerSendShortcut?: ComposerSendShortcut | undefined;
   readonly onOpenReferenceFiles?: (() => void) | undefined;
   readonly onWorkspace: (id: string) => void;
   readonly onCompose: (text: string) => void;
   readonly onConfigureModel: () => void;
+  readonly onManagePlugins?: (() => void) | undefined;
   readonly onManageSkills: () => void;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }

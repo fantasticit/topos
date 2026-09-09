@@ -650,3 +650,8 @@
   gap: 4px;
   width: 100%;
 }
+
+.sider[data-collapsed='true'] .pluginNav {
+  align-items: center;
+  width: auto;
+}

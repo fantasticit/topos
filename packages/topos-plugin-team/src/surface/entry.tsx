@@ -12,6 +12,19 @@ function descriptionOf(item: {
   return item.displayDescription ?? item.description;
 }
 
+export function agentIdentitiesOf(cards: SurfaceProps['context']['summons']) {
+  const identities = new Map<string, string>();
+  for (const card of cards) {
+    if (card.kind === 'expert' && card.lead !== '') {
+      identities.set(card.lead, card.displayName ?? card.lead);
+    }
+    for (const member of card.members) {
+      identities.set(member, card.people?.[member]?.displayName ?? member);
+    }
+  }
+  return [...identities].map(([id, displayName]) => ({ id, displayName }));
+}
+
 function AgentCollaborationSurface({ active, context }: SurfaceProps) {
   const service = useMemo(() => createCollaborationService(context.bridge), [context.bridge]);
   if (
@@ -31,21 +44,25 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
       experts={context.summons
         .filter((item) => item.kind === 'expert')
         .map((item) => ({
-          id: item.id,
+          id: item.lead === '' ? item.id : item.lead,
           ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
           ...(descriptionOf(item) === undefined ? {} : { description: descriptionOf(item) }),
         }))}
+      agentIdentities={agentIdentitiesOf(context.summons)}
       teams={context.summons
         .filter((item) => item.kind === 'team')
         .map((item) => ({
           id: item.id,
           members: item.members,
+          ...(item.avatar === undefined ? {} : { avatar: { id: item.id, path: item.avatar } }),
           ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
           ...(descriptionOf(item) === undefined ? {} : { description: descriptionOf(item) }),
         }))}
       referenceFiles={context.referenceFiles ?? []}
       referenceFilesHint={context.referenceFilesHint}
+      composerSendShortcut={context.composerSendShortcut}
       onOpenFiles={context.onOpenReferenceFiles}
+      onSettings={context.onManagePlugins}
       {...(context.onSummonTask === undefined ? {} : { onSummonTask: context.onSummonTask })}
     />
   );

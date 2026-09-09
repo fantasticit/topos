@@ -1,9 +1,11 @@
-import { Button, Select } from 'antd';
+import { Button, Select, Tooltip } from 'antd';
 import { Bot, ChevronRight, Folder, Hash, MessageSquare, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
+import type { ComposerSendShortcut } from '@topos/ui/composer-shortcut.js';
+import { AgentAvatar } from '@topos/ui/agent.js';
 
-import { AgentBadge } from './AgentBadge.js';
+import { AgentBadge, AgentFace } from './AgentBadge.js';
 import {
   CollaborationComposer,
   type CollaborationReferenceFile,
@@ -11,15 +13,18 @@ import {
 } from './CollaborationComposer.js';
 import type { CollaborationTeam } from './CollaborationPane.js';
 import styles from './collaboration-pane.module.css';
+import type { AgentChoice } from './TeamBuilder.js';
 
 export function GroupChatView(props: {
   readonly teams: readonly CollaborationTeam[];
+  readonly agents: readonly AgentChoice[];
   readonly workspaceId: string;
   readonly workspaces: readonly { readonly id: string; readonly name: string }[];
   readonly onWorkspace?: ((id: string) => void) | undefined;
   readonly onOpenTeams: () => void;
   readonly referenceFiles: readonly CollaborationReferenceFile[];
   readonly referenceFilesHint?: CollaborationReferenceFilesHint | undefined;
+  readonly composerSendShortcut?: ComposerSendShortcut | undefined;
   readonly onOpenFiles?: (() => void) | undefined;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }) {
@@ -32,6 +37,7 @@ export function GroupChatView(props: {
   }, [props.teams, teamId]);
   const workspaceName =
     props.workspaces.find((item) => item.id === props.workspaceId)?.name ?? props.workspaceId;
+  const identityOf = (id: string) => props.agents.find((agent) => agent.id === id);
   return (
     <section className={styles.groupChat} data-collaboration-view="chat">
       <aside className={styles.groupRail}>
@@ -51,15 +57,24 @@ export function GroupChatView(props: {
         <div className={styles.railLabel}>群聊</div>
         <nav aria-label="项目群聊">
           {props.teams.map((item) => (
-            <button
-              type="button"
-              data-active={String(item.id === team?.id)}
+            <Tooltip
+              title={item.displayName ?? item.id}
+              placement="right"
+              mouseEnterDelay={0}
               key={item.id}
-              onClick={() => setTeamId(item.id)}
             >
-              <MessageSquare size={15} />
-              <span>{item.displayName ?? item.id}</span>
-            </button>
+              <button
+                type="button"
+                data-active={String(item.id === team?.id)}
+                aria-label={item.displayName ?? item.id}
+                onClick={() => setTeamId(item.id)}
+              >
+                <span className={styles.teamDirectoryAvatar}>
+                  <AgentAvatar avatar={item.avatar} icon="users-round" fill />
+                </span>
+                <span className={styles.teamDirectoryName}>{item.displayName ?? item.id}</span>
+              </button>
+            </Tooltip>
           ))}
         </nav>
         <div className={styles.railLabel}>工作主题</div>
@@ -91,7 +106,12 @@ export function GroupChatView(props: {
               <div className={styles.memberDots} aria-hidden="true">
                 <AgentBadge name="主协调 Agent" runtime="topos" />
                 {team.members.slice(0, 3).map((member) => (
-                  <AgentBadge name={member} key={member} />
+                  <AgentFace
+                    id={member}
+                    name={identityOf(member)?.name ?? member}
+                    provider={identityOf(member)?.provider}
+                    key={member}
+                  />
                 ))}
               </div>
             </header>
@@ -121,9 +141,16 @@ export function GroupChatView(props: {
               </div>
             </div>
             <CollaborationComposer
-              members={team.members}
+              members={team.members.map((id) => ({
+                id,
+                displayName: identityOf(id)?.name ?? id,
+                ...(identityOf(id)?.provider === undefined
+                  ? {}
+                  : { provider: identityOf(id)?.provider }),
+              }))}
               files={props.referenceFiles}
               filesHint={props.referenceFilesHint}
+              sendShortcut={props.composerSendShortcut}
               workspaceName={workspaceName}
               disabled={props.onSummonTask === undefined}
               onOpenFiles={props.onOpenFiles}
@@ -147,9 +174,13 @@ export function GroupChatView(props: {
             </div>
             {team.members.map((member) => (
               <div className={styles.rosterMember} key={member}>
-                <AgentBadge name={member} />
+                <AgentFace
+                  id={member}
+                  name={identityOf(member)?.name ?? member}
+                  provider={identityOf(member)?.provider}
+                />
                 <div>
-                  <strong>{member}</strong>
+                  <strong>{identityOf(member)?.name ?? member}</strong>
                   <span>按 @ 与工作项参与</span>
                 </div>
                 <em>可用</em>

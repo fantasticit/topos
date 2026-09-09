@@ -1,17 +1,21 @@
 import { Button, Tag } from 'antd';
-import { Cloud, MoreHorizontal, Plus, ScanLine, Terminal, UsersRound } from 'lucide-react';
+import { Cloud, MoreHorizontal, Plus, ScanLine, Terminal } from 'lucide-react';
 
 import type { AgentProfile } from '../agent-profile.js';
-import { AgentBadge } from './AgentBadge.js';
+import { AgentBadge, AgentFace } from './AgentBadge.js';
+import type { LocalAgentProvider } from '../agent-profile.js';
+import { AgentAvatar } from '@topos/ui/agent.js';
 import type { CollaborationExpert, CollaborationTeam } from './CollaborationPane.js';
 import styles from './collaboration-pane.module.css';
 
 interface AgentRow {
   readonly id: string;
+  readonly avatarId: string;
   readonly name: string;
   readonly description: string;
   readonly runtime: 'topos' | 'local-cli' | 'a2a';
   readonly version?: string | undefined;
+  readonly provider?: LocalAgentProvider | undefined;
   readonly builtin: boolean;
 }
 
@@ -35,9 +39,11 @@ export function AgentCatalogView(props: {
   const rows: readonly AgentRow[] = [
     ...props.profiles.map((profile) => ({
       id: profile.id,
+      avatarId: profile.expert,
       name: profile.displayName,
       description: profile.description,
       runtime: profile.runtime.kind,
+      ...(profile.runtime.kind === 'local-cli' ? { provider: profile.runtime.provider } : {}),
       ...(profile.runtime.kind === 'local-cli' && profile.runtime.version !== undefined
         ? { version: profile.runtime.version }
         : {}),
@@ -45,6 +51,7 @@ export function AgentCatalogView(props: {
     })),
     ...props.experts.map((expert) => ({
       id: expert.id,
+      avatarId: expert.id,
       name: expert.displayName ?? expert.id,
       description: expert.description ?? 'Topos 内置 Agent',
       runtime: 'topos' as const,
@@ -103,9 +110,15 @@ export function AgentCatalogView(props: {
         <div
           className={`${styles.agentGrid} ${styles.agentRow}`}
           key={`${row.builtin ? 'builtin' : 'profile'}-${row.id}`}
+          data-agent-catalog-id={row.id}
         >
           <span className={styles.agentName}>
-            <AgentBadge name={row.name} runtime={row.runtime} />
+            <AgentFace
+              id={row.avatarId}
+              name={row.name}
+              runtime={row.runtime}
+              provider={row.provider}
+            />
             <b>
               {row.name}
               <small>{row.builtin ? '内置 Agent' : '自定义 Agent'}</small>
@@ -151,7 +164,7 @@ export function TeamCatalogView(props: {
         {props.teams.map((team) => (
           <button type="button" className={styles.teamRow} key={team.id} onClick={props.onOpenChat}>
             <span className={styles.teamIcon}>
-              <UsersRound size={17} />
+              <AgentAvatar avatar={team.avatar} icon="users-round" fill />
             </span>
             <div>
               <strong>{team.displayName ?? team.id}</strong>

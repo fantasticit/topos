@@ -1,5 +1,8 @@
 import { Bot, Cloud, Sparkles, Terminal } from 'lucide-react';
+import { AgentAvatar } from '@topos/ui/agent.js';
+import type { LocalAgentProvider } from '../agent-profile.js';
 
+import { AgentProductIcon } from './AgentProductIcon.js';
 import styles from './collaboration-pane.module.css';
 
 export type AgentTone = 'lead' | 'claude' | 'codex' | 'remote' | 'default';
@@ -56,6 +59,26 @@ export function AgentBadge(props: {
   return (
     <span className={styles.agentBadge} data-tone={tone} aria-hidden="true">
       {tone === 'lead' ? <Sparkles size={15} /> : initialsOf(props.name)}
+    </span>
+  );
+}
+
+export function AgentFace(props: {
+  readonly id: string;
+  readonly name: string;
+  readonly runtime?: string | undefined;
+  readonly provider?: LocalAgentProvider | undefined;
+}) {
+  return (
+    <span className={styles.agentBadge} data-tone={toneOf(props.name, props.runtime)} aria-hidden>
+      <AgentAvatar
+        agent={props.id}
+        icon="bot"
+        fill
+        fallback={
+          props.provider === undefined ? undefined : <AgentProductIcon provider={props.provider} />
+        }
+      />
     </span>
   );
 }
