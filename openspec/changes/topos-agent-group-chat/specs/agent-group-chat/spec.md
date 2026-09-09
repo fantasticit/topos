@@ -275,3 +275,36 @@ Agent 目录、群成员与提及候选必须复用同一头像解析规则；�
 - **WHEN** 用户查看协作中心导航与 Agent 目录
 - **THEN** 导航数量只统计 Agent 目录实际展示的条目
 - **AND** 点击协作设置后进入插件管理中的 Agent 协作配置
+
+### Requirement: 本机开发 Agent 获得明确的写入权限
+
+系统必须把 Agent 配置中的工作区写入选择传递到专家配置和本机执行进程；新接入的 Claude Code 与 Codex 默认适合承担开发任务。
+
+#### Scenario: 保存可写的本机开发 Agent
+
+- **WHEN** 用户接入或编辑本机 Claude Code 或 Codex，并允许其修改工作区
+- **THEN** Agent 档案包含工作区写入工具
+- **AND** 对应专家配置使用工作区写入模式
+- **AND** 实际本机进程以可修改工作区的权限模式启动
+
+### Requirement: 小队成员提及形成确定性成员分发
+
+当前小队中的 Agent 提及必须按稳定专家标识解析到小队成员，并通过团队成员执行路径创建工作项。
+
+#### Scenario: 点名本机 Claude Code 成员
+
+- **GIVEN** 当前小队名册把成员“Claude Code”绑定到专家 `local-claude-code`
+- **WHEN** 用户在任务中提及 `local-claude-code`
+- **THEN** 主协调 Agent 创建指派给成员“Claude Code”的工作项
+- **AND** 不调用普通子代理执行该成员工作
+- **AND** 活动面板根据真实成员工作项显示已分派与本机运行环境
+
+### Requirement: 协作顶栏不展示无效操作
+
+协作中心不得展示没有行为实现的顶栏操作。
+
+#### Scenario: 打开协作中心
+
+- **WHEN** 用户进入协作中心
+- **THEN** 顶栏不显示无效的搜索按钮
+- **AND** 任务目录中的既有搜索能力保持可用

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <rect width="1600" height="900" fill="#090a0b"/>
+  <rect x="36" y="36" width="1528" height="828" rx="28" fill="#17191b" stroke="#303337"/>
+  <text x="76" y="90" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="26" font-weight="700">可写本机成员 · 确定性分发</text>
+  <text x="76" y="120" fill="#9da3aa" font-family="Arial, sans-serif" font-size="15">稳定 Agent 引用先匹配小队名册，再进入成员工作项；活动面板只展示真实执行证据。</text>
+
+  <rect x="76" y="154" width="452" height="668" rx="20" fill="#111315" stroke="#303337"/>
+  <text x="108" y="198" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="19" font-weight="700">编辑 Agent</text>
+  <rect x="108" y="226" width="388" height="78" rx="13" fill="#1c1f21"/>
+  <rect x="128" y="241" width="48" height="48" rx="12" fill="#76551e"/>
+  <text x="139" y="271" fill="#fff1c2" font-family="Arial, sans-serif" font-size="15">CC</text>
+  <text x="192" y="258" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="17" font-weight="700">Claude Code</text>
+  <text x="192" y="283" fill="#9da3aa" font-family="Arial, sans-serif" font-size="14">本机 · 2.1.266</text>
+  <text x="108" y="350" fill="#9da3aa" font-family="Arial, sans-serif" font-size="14" font-weight="700">工作区权限</text>
+  <rect x="108" y="370" width="388" height="88" rx="13" fill="#1c1f21" stroke="#3a3e42"/>
+  <text x="132" y="405" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="16" font-weight="700">允许修改工作区</text>
+  <text x="132" y="431" fill="#9da3aa" font-family="Arial, sans-serif" font-size="13">开发、修复与测试需要创建和编辑文件</text>
+  <rect x="426" y="393" width="46" height="26" rx="13" fill="#2f81f7"/>
+  <circle cx="459" cy="406" r="10" fill="#ffffff"/>
+  <rect x="108" y="490" width="388" height="64" rx="13" fill="#15231b" stroke="#2c6842"/>
+  <text x="132" y="529" fill="#8de5aa" font-family="Arial, sans-serif" font-size="14">专家模式：workspace-write</text>
+  <rect x="352" y="746" width="144" height="48" rx="12" fill="#f4f4f5"/>
+  <text x="392" y="776" fill="#17191b" font-family="Arial, sans-serif" font-size="15" font-weight="700">保存 Agent</text>
+
+  <rect x="552" y="154" width="972" height="668" rx="20" fill="#111315" stroke="#303337"/>
+  <rect x="552" y="154" width="972" height="62" rx="20" fill="#151719"/>
+  <text x="584" y="193" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="18" font-weight="700">协作中心</text>
+  <text x="698" y="193" fill="#747980" font-family="Arial, sans-serif" font-size="16">/　custw</text>
+  <text x="1486" y="193" text-anchor="end" fill="#747980" font-family="Arial, sans-serif" font-size="13">无无效搜索入口</text>
+  <rect x="584" y="246" width="908" height="112" rx="16" fill="#1b1e20" stroke="#34383c"/>
+  <text x="612" y="278" fill="#9da3aa" font-family="Arial, sans-serif" font-size="13">用户</text>
+  <rect x="612" y="294" width="202" height="38" rx="9" fill="#193b31"/>
+  <text x="628" y="319" fill="#79ddb0" font-family="Arial, sans-serif" font-size="15">@ Claude Code</text>
+  <text x="832" y="319" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="16">实现登录模块并运行测试</text>
+  <path d="M1038 388h78" stroke="#4b5259" stroke-width="2"/>
+  <circle cx="1051" cy="388" r="7" fill="#3fb950"/>
+  <text x="584" y="397" fill="#9da3aa" font-family="Arial, sans-serif" font-size="13">稳定标识 local-claude-code</text>
+  <text x="1130" y="394" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="15">匹配名册成员“Claude Code”</text>
+  <rect x="584" y="430" width="908" height="126" rx="16" fill="#151b18" stroke="#29543c"/>
+  <text x="612" y="462" fill="#8de5aa" font-family="Arial, sans-serif" font-size="13">真实成员工作项</text>
+  <text x="612" y="496" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="17" font-weight="700">登录模块开发</text>
+  <text x="612" y="526" fill="#9da3aa" font-family="Arial, sans-serif" font-size="14">assignee: member　·　member: Claude Code　·　可写</text>
+  <rect x="1232" y="470" width="228" height="52" rx="12" fill="#173d2a"/>
+  <text x="1260" y="502" fill="#8de5aa" font-family="Arial, sans-serif" font-size="15" font-weight="700">本机 Claude Code 执行中</text>
+  <rect x="584" y="588" width="908" height="176" rx="16" fill="#1b1d1f" stroke="#3b3f44"/>
+  <text x="612" y="625" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="17" font-weight="700">团队活动</text>
+  <circle cx="628" cy="674" r="22" fill="#76551e"/>
+  <text x="616" y="680" fill="#fff1c2" font-family="Arial, sans-serif" font-size="14">CC</text>
+  <text x="666" y="664" fill="#f4f4f5" font-family="Arial, sans-serif" font-size="16" font-weight="700">Claude Code</text>
+  <text x="666" y="691" fill="#9da3aa" font-family="Arial, sans-serif" font-size="14">已分派 1/1　·　本机 2.1.266　·　工作区可写</text>
+  <rect x="1284" y="650" width="176" height="46" rx="11" fill="#173d2a"/>
+  <text x="1328" y="679" fill="#8de5aa" font-family="Arial, sans-serif" font-size="14" font-weight="700">正在执行</text>
+  <text x="612" y="738" fill="#747980" font-family="Arial, sans-serif" font-size="13">普通 subagent_start 不得冒充团队成员分发。</text>
+</svg>
