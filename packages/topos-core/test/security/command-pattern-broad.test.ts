@@ -4,6 +4,16 @@ import { createApprovalGate } from '@/security/approval';
 import { approvalCommandDigest } from '@/security/approval-policy-gate';
 import type { ApprovalRule } from '@/security/approval-policy';
 
+it.each(['cd ~', 'cd ~/repo', 'cd -Path C:/x', 'Set-Location -Path C:/x', 'cd -', 'cd'])(
+  '常用 PowerShell 目录写法能生成复合命令候选：%s',
+  (location) => {
+    expect(suggestCommandPatterns(`${location}; Get-ChildItem`, 'powershell')).toEqual([
+      `${location.split(' ')[0]} *`,
+      'Get-ChildItem *',
+    ]);
+  },
+);
+
 it('通配候选按命令名覆盖不同目录、包、脚本和子命令', () => {
   expect(
     suggestCommandPatterns(

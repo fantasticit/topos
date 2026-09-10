@@ -115,7 +115,7 @@ interface Outcome {
 }
 
 interface Options {
-  readonly sandboxMode?: 'workspace-write' | 'danger-full-access';
+  readonly sandboxMode?: 'workspace-write' | 'danger-full-access' | 'default';
   readonly choice?: 'allow' | 'reject' | 'cancel';
   /** 不注入边界表时留空——那正是缺省形态（core 的 design D7）。 */
   readonly guarded?: boolean;
@@ -124,7 +124,10 @@ interface Options {
 
 /** 跑一次真运行：模型第一轮调 `Read` 去够工作区之外，第二轮说句话收工。 */
 async function runOnce(env: Env, options: Options = {}): Promise<Outcome> {
-  const runEnv = { ...env, TOPOS_SANDBOX_MODE: options.sandboxMode ?? 'workspace-write' };
+  const runEnv =
+    options.sandboxMode === 'default'
+      ? env
+      : { ...env, TOPOS_SANDBOX_MODE: options.sandboxMode ?? 'workspace-write' };
   const model = fakeModel([callsToolTurn('c1', 'Read', { path: OUTSIDE }), saysTurn('那就算了。')]);
   const frames: ServerFrame[] = [];
   const prompts: PromptView[] = [];
@@ -159,6 +162,15 @@ function finishedEvent(frames: readonly ServerFrame[]): Record<string, unknown> 
 }
 
 describe('注入边界表之后，审批真的发生在真运行里', () => {
+  it('未显式设置档位的产品默认完全访问也不发审批帧', async () => {
+    const env = { ...home().env() };
+    delete env['TOPOS_SANDBOX_MODE'];
+    const outcome = await runOnce(env, { sandboxMode: 'default', choice: 'reject' });
+    expect(outcome.prompts).toEqual([]);
+    expect(outcome.frames.some((frame) => frame.kind === 'request')).toBe(false);
+    expect(finishedEvent(outcome.frames)).toMatchObject({ status: 'ok', name: 'Read' });
+    expect(JSON.stringify(outcome.model.requests[1])).toContain(OUTSIDE_BODY);
+  });
   it.each([true, false])('完全访问不发审批帧且实际读取成功，交互通道=%s', async (interactive) => {
     const outcome = await runOnce(home().env(), {
       sandboxMode: 'danger-full-access',

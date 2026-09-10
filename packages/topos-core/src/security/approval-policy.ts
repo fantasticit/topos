@@ -297,7 +297,7 @@ export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPoli
       modeSource: input.modeSource,
     };
   }
-  // 完全访问由本次运行明确选择，覆盖标准/严格模式的人工询问；拒绝与强制保护已在前面裁决。
+  // 实际运行处于完全访问时覆盖标准/严格模式的人工询问；拒绝与强制保护已在前面裁决。
   if (input.sandboxMode === 'danger-full-access' || input.mode === 'autonomous') {
     return {
       action: 'allow',

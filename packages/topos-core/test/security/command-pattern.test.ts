@@ -18,8 +18,6 @@ describe('命令通配与保守语法', () => {
       'cd $env:TEMP; Get-ChildItem',
       'cd C:/temp*; Get-ChildItem',
       'cd "C:/temp?"; Get-ChildItem',
-      'cd; Get-ChildItem',
-      'cd -; Get-ChildItem',
       'cd "C:/temp[1]"; Get-ChildItem',
       'cd C:/temp extra; Get-ChildItem',
     ]) {

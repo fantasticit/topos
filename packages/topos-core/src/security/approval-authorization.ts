@@ -41,8 +41,13 @@ interface AuthorizationRuntime {
   readonly decisions: ApprovalOutcome[];
   readonly nextId: () => string;
   readonly ask: AskPermission;
+  readonly promptRevision?: (() => number) | undefined;
   readonly serializePrompt?:
-    ((operation: () => Promise<ApprovalOutcome>) => Promise<ApprovalOutcome>) | undefined;
+    | ((
+        operation: (waited: boolean, ask: AskPermission) => Promise<ApprovalOutcome>,
+        preparedRevision?: number,
+      ) => Promise<ApprovalOutcome>)
+    | undefined;
 }
 
 type AuditedContext =
@@ -310,23 +315,26 @@ function answeredOutcome(
   };
 }
 
+interface PreparedAuthorization {
+  readonly subject: ApprovalSubject;
+  readonly context: ApprovalContext;
+  readonly violation: BoundaryViolation | undefined;
+  readonly policy: PreparedApprovalPolicy | undefined;
+}
+
 export async function authorizeApproval(
   runtime: AuthorizationRuntime,
   subject: ApprovalSubject,
 ): Promise<ApprovalOutcome> {
+  const preparedRevision = runtime.promptRevision?.();
   const frozenSubject = snapshotApprovalSubject(subject);
-  let context: ApprovalContext = {
+  const context: ApprovalContext = {
     approvalId: runtime.nextId(),
     callId: subject.callId,
     toolName: subject.toolName,
     input: frozenSubject.input,
     signal: runtime.options.signal,
   };
-  if (runtime.options.signal?.aborted) {
-    const outcome = outcomeOf(context, ABORTED, undefined);
-    runtime.decisions.push(outcome);
-    return outcome;
-  }
   const violation = runtime.options.guard?.(frozenSubject);
   const policy =
     runtime.options.policy === undefined
@@ -338,19 +346,55 @@ export async function authorizeApproval(
           context.approvalId,
           runtime.options.permission !== undefined,
         );
+  const prepared = { subject: frozenSubject, context, violation, policy };
   if (policy?.action === 'prompt' && runtime.serializePrompt !== undefined) {
-    // 只串行人工裁决，自动允许与工具执行仍可并发；入队时已冻结原始入参。
-    // 等待前一次裁决的审计和规则发布完成，出队后重新加载规则再决定是否询问。
-    return runtime.serializePrompt(() =>
-      authorizeApproval({ ...runtime, serializePrompt: undefined }, frozenSubject),
-    );
+    return runtime.serializePrompt(async (waited, ask) => {
+      // 等待或准备期间跨过其他裁决后重新读取规则；复用原编号和冻结入参。
+      const latest =
+        waited && !runtime.options.signal?.aborted
+          ? await refreshAuthorization(runtime, prepared)
+          : prepared;
+      return finishAuthorization({ ...runtime, ask }, latest);
+    }, preparedRevision);
   }
+  return finishAuthorization(runtime, prepared);
+}
+
+async function refreshAuthorization(
+  runtime: AuthorizationRuntime,
+  prepared: PreparedAuthorization,
+): Promise<PreparedAuthorization> {
+  const violation = runtime.options.guard?.(prepared.subject);
+  const policy = await prepareApprovalPolicy(
+    runtime.options.policy!,
+    prepared.subject,
+    violation,
+    prepared.context.approvalId,
+    runtime.options.permission !== undefined,
+  );
+  return { ...prepared, violation, policy };
+}
+
+async function finishAuthorization(
+  runtime: AuthorizationRuntime,
+  prepared: PreparedAuthorization,
+): Promise<ApprovalOutcome> {
+  const { subject: frozenSubject, violation, policy } = prepared;
+  let context = prepared.context;
   const effectiveViolation = effectiveViolationOf(frozenSubject, violation, policy);
   const audited = await auditBefore(runtime, context, policy, effectiveViolation);
   if (!audited.ok) {
     return audited.outcome;
   }
   context = audited.context;
+  if (
+    runtime.options.signal?.aborted &&
+    effectiveViolation !== undefined &&
+    policy?.action !== 'allow' &&
+    policy?.action !== 'deny'
+  ) {
+    return finishOutcome(runtime, outcomeOf(context, ABORTED, effectiveViolation, policy));
+  }
   await recordRuleHit(runtime, policy);
   const automatic = await policyOutcome(runtime, context, policy, effectiveViolation);
   if (automatic !== undefined) {

@@ -302,13 +302,16 @@ function literalLocation(command: string, shell: 'bash' | 'powershell'): boolean
   if (shell !== 'powershell' || !['cd', 'set-location'].includes(words[0]?.toLowerCase() ?? '')) {
     return false;
   }
-  const index = words[1]?.toLowerCase() === '-literalpath' ? 2 : 1;
+  if (words.length === 1) {
+    return true;
+  }
+  const index = ['-literalpath', '-path'].includes(words[1]?.toLowerCase() ?? '') ? 2 : 1;
   const value = words[index];
   return (
     words.length === index + 1 &&
     value !== undefined &&
-    /^(?:"[^"*?[\]]+"|'[^'*?[\]]+'|[A-Za-z0-9_./:\\-]+)$/u.test(value) &&
-    !value.startsWith('-') &&
+    /^(?:"[^"*?[\]]+"|'[^'*?[\]]+'|[A-Za-z0-9_~./:\\-]+)$/u.test(value) &&
+    (value === '-' || !value.startsWith('-')) &&
     validCommandPatterns([command])
   );
 }
