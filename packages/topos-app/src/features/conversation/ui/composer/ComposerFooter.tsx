@@ -19,6 +19,7 @@ import styles from '@/features/conversation/ui/composer/app-composer.module.css'
 
 export function ComposerFooter(props: {
   external?: boolean | undefined;
+  externalControls?: import('react').ReactNode;
   workspaceId: string;
   workspaces: readonly { id: string; name: string }[];
   sandboxMode: ComposerState['sandboxMode'];
@@ -41,7 +42,7 @@ export function ComposerFooter(props: {
         {...(props.onRevealWorkspace === undefined ? {} : { onReveal: props.onRevealWorkspace })}
       />
       {props.external ? (
-        <span>发送即授权本次任务</span>
+        (props.externalControls ?? <span>发送即授权本次任务</span>)
       ) : (
         <ComposerPermission
           sandboxMode={props.sandboxMode}

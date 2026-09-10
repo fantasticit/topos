@@ -949,6 +949,9 @@ export function AppComposer(props: {
           </div>
           <ComposerFooter
             external={recipient !== undefined}
+            externalControls={
+              <RecipientDirectory recipients={props.recipients} label={recipient?.label} />
+            }
             workspaceId={props.workspaceId}
             workspaces={workspaces}
             sandboxMode={props.sandboxMode}
@@ -957,7 +960,6 @@ export function AppComposer(props: {
             onCreateWorkspace={props.onCreateWorkspace}
             onRevealWorkspace={props.onRevealWorkspace}
           />
-          <RecipientDirectory recipients={props.recipients} label={recipient?.label} />
         </div>
       </form>
     </div>

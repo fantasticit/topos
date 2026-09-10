@@ -9,6 +9,7 @@ import { externalFileReferences } from './external-file-references.js';
 import { HostError } from './errors.js';
 
 export interface ConversationInput {
+  readonly agentName: string;
   readonly snapshot: NonNullable<QueuedInput['externalInputSnapshot']>;
   readonly owner: SessionContext;
   readonly project: string;
@@ -47,6 +48,7 @@ export async function prepareConversationInput(
       ? previous.deliveredText
       : await externalFileReferences(owner, address.text, host.userId);
   return {
+    agentName: profile.name,
     owner,
     project,
     address: { ...address, text: deliveredText },

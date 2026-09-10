@@ -13,6 +13,7 @@ export interface ExecutionDirectory {
   readonly project: string;
   readonly cwd: string;
   readonly git?: GitBaseline;
+  readonly unborn?: { readonly repository: string; readonly branch: string };
 }
 
 export interface FileDifference {

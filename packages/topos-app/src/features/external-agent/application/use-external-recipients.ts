@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { recipientOf, type ComposerRecipients } from '@/shared/lib/recipient.js';
 import type { ExternalAgentPort, ExternalProfile, ExternalTaskView } from '../model/types.js';
+import { EXTERNAL_PROVIDER_ICONS } from '../model/provider-icons.js';
 
 export function useExternalRecipients(input: {
   port: ExternalAgentPort | undefined;
@@ -57,19 +58,30 @@ export function useExternalRecipients(input: {
   )[0];
   const rows = profiles?.request === request ? profiles.rows : [];
   return {
+    scopeKey: scope,
+    browseDirectories: port.browseDirectories,
     status: profiles?.request === request ? profiles.status : 'loading',
     initial,
     options: [
       ...rows
         .filter((profile) => profile.enabled && !/[{}|]/u.test(profile.id))
-        .map((profile) => ({ id: profile.id, label: profile.name })),
+        .map((profile) => ({
+          id: profile.id,
+          label: profile.name,
+          provider: profile.provider,
+          icon: EXTERNAL_PROVIDER_ICONS[profile.provider],
+        })),
       { id: '', label: BRAND_NAME, aliases: ['topos'] },
     ],
     project:
       project?.request === request
         ? project.value
         : (last?.project ?? latest?.directory.project ?? ''),
-    onProjectChange: (value) => setProject({ request, value }),
+    onProjectChange: (value) => {
+      if (current.current === request) {
+        setProject({ request, value });
+      }
+    },
     onOpen: load,
     onConfigure: input.onConfigure,
   };

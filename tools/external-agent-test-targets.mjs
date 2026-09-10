@@ -2,6 +2,7 @@
 const EXTERNAL_UI_TESTS = [
   'test/features/conversation/model/transcript/artifact-versions.test.ts',
   'test/features/external-agent/ui/external-turn-actions.test.tsx',
+  'test/features/conversation/ui/composer/recipient-directory.test.tsx',
   'test/features/conversation/model/activity/external-container.test.ts',
   'test/features/conversation/data/sessions-parse.test.ts',
   'test/features/external-agent/ui/external-feedback.test.tsx',
@@ -84,6 +85,27 @@ export function withExternalAgentCoverage(entries) {
   ]);
 }
 export const EXTERNAL_AGENT_TEST_TARGETS = [
+  [
+    'packages/topos-app/src/features/conversation/ui/composer/RecipientFolderPicker.tsx',
+    ['test/features/conversation/ui/composer/recipient-directory.test.tsx'],
+  ],
+  ...[
+    'external-directories',
+    'external-agent-rpc',
+    'external-conversation',
+    'external-conversation-input',
+  ].map((name) => [
+    `packages/topos-host/src/${name}.ts`,
+    ['test/external-entry.test.ts', 'test/external-conversation.test.ts'],
+  ]),
+  [
+    'packages/topos-plugin-external-agent/src/node/workspace.ts',
+    [
+      'test/node/unborn-workspace.test.ts',
+      'test/node/workspace.test.ts',
+      'test/node/execution-lock.test.ts',
+    ],
+  ],
   [
     'packages/topos-app/src/shared/ui/layout.module.css',
     [

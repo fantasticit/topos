@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createServerJournal, type ServerJournal, type AgentEvent } from '@topos/core/protocol';
 import {
   directMessageAuthorizer,
+  externalMessageEvent,
   parseAgentAddress,
   type ExternalTask,
   type ProviderEvent,
@@ -96,19 +97,32 @@ export async function routeConversationInput(
     stopConversation(host, sessionId, current);
   });
   const job = executeConversation(host, sessionId, current, submitted, prepared, existing?.stopping)
-    .catch((error: unknown) => {
+    .catch(async (error: unknown) => {
       if (!current.abort.signal.aborted && states(host).get(sessionId) === current) {
-        current.failure = String(error);
-        const journal = createServerJournal({ runId: randomUUID() });
-        host.emitFrame(
-          sessionId,
-          journal.event({
-            type: 'notice',
-            level: 'warn',
-            code: 'external-agent.submit-failed',
-            message: current.failure,
-          }),
+        current.failure = error instanceof Error ? error.message : String(error);
+        const id = randomUUID();
+        const event = externalMessageEvent(
+          id,
+          prepared.agentName,
+          current.failure,
+          true,
+          true,
+          'failed',
         );
+        try {
+          await prepared.owner.log.append([
+            {
+              type: 'extension',
+              extType: 'topos.external-agent.frame',
+              at: Date.now(),
+              payload: { instructionId: id, event },
+            },
+          ]);
+        } catch (recordError) {
+          current.failure += `（错误记录保存失败：${String(recordError)}）`;
+        }
+        const journal = createServerJournal({ runId: id });
+        host.emitFrame(sessionId, journal.event(event));
       }
     })
     .finally(() => {

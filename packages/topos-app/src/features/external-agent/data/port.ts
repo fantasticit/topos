@@ -19,6 +19,12 @@ export function createExternalAgentPort(
   const call = bridge.call.bind(bridge);
   const scope = workspaceId === undefined || workspaceId === '' ? {} : { workspaceId };
   return {
+    async browseDirectories(path) {
+      return (await call('external-agent.directories', {
+        ...scope,
+        ...(path ? { path } : {}),
+      })) as import('@/shared/lib/recipient.js').DirectoryListing;
+    },
     ...(bridge.subscribe === undefined
       ? {}
       : {

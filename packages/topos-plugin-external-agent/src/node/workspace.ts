@@ -1,4 +1,4 @@
-import { access, mkdir, realpath } from 'node:fs/promises';
+import { access, lstat, mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { ExecutionDirectory, WorkspaceManager } from '../workspace.js';
 import { digest, GitCommands, type NodeWorkspaceOptions } from './git.js';
@@ -31,16 +31,22 @@ async function prepare(git: GitCommands, id: string, project: string): Promise<E
     if (probe.error !== undefined) {
       throw new Error(probe.error);
     }
+    await assertNoBrokenRepository(normalized);
     return { project: normalized, cwd: normalized };
   }
   const repository = await realpath(probe.stdout.toString('utf8').trim());
+  const headProbe = await git.raw(repository, ['rev-parse', '--verify', 'HEAD^{commit}']);
+  if (headProbe.code !== 0) {
+    const branch = await unbornBranch(git, repository);
+    return { project: normalized, cwd: normalized, unborn: { repository, branch } };
+  }
   const common = await git.text(repository, [
     'rev-parse',
     '--path-format=absolute',
     '--git-common-dir',
   ]);
   const commonDir = await realpath(common);
-  const head = await git.text(repository, ['rev-parse', 'HEAD']);
+  const head = headProbe.stdout.toString('utf8').trim();
   const targetBranch = await git.branch(repository);
   const relativeProject = path.relative(repository, normalized);
   const worktree = path.resolve(git.options.root, digest(commonDir).slice(0, 20), id);
@@ -70,6 +76,13 @@ async function prepare(git: GitCommands, id: string, project: string): Promise<E
 }
 
 async function materialize(git: GitCommands, directory: ExecutionDirectory): Promise<void> {
+  if (directory.unborn !== undefined) {
+    const { repository, branch } = directory.unborn;
+    const head = await git.raw(repository, ['rev-parse', '--verify', 'HEAD^{commit}']);
+    if (head.code !== 0 && (await unbornBranch(git, repository)) !== branch) {
+      throw new Error('所选仓库的分支已变化，请重新发送任务。');
+    }
+  }
   const baseline = directory.git;
   if (baseline === undefined) {
     await access(directory.cwd);
@@ -113,4 +126,33 @@ async function materialize(git: GitCommands, directory: ExecutionDirectory): Pro
     ]);
     await access(directory.cwd);
   });
+}
+
+async function assertNoBrokenRepository(directory: string): Promise<void> {
+  for (let current = directory; ; current = path.dirname(current)) {
+    const marker = await lstat(path.join(current, '.git')).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') {
+        return undefined;
+      }
+      throw error;
+    });
+    if (marker !== undefined) {
+      throw new Error('所选目录的 Git 元数据不可用，请修复仓库或选择其他目录。');
+    }
+    if (path.dirname(current) === current) {
+      return;
+    }
+  }
+}
+
+async function unbornBranch(git: GitCommands, repository: string): Promise<string> {
+  const ref = await git.raw(repository, ['symbolic-ref', '--quiet', 'HEAD']);
+  const branch = ref.stdout.toString('utf8').trim();
+  if (ref.code === 0 && branch.startsWith('refs/heads/')) {
+    const exists = await git.raw(repository, ['show-ref', '--verify', '--quiet', branch]);
+    if (exists.code === 1 && exists.error === undefined) {
+      return branch;
+    }
+  }
+  throw new Error('所选仓库的 Git 基线不可用或已变化，请检查仓库状态后重新发送任务。');
 }

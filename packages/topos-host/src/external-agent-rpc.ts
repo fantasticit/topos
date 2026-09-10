@@ -9,6 +9,7 @@ import {
 import type { ToposHost } from './host.js';
 import { externalRuntimeFor } from './external-agent-runtime.js';
 import { requiredString, optionalString } from './json-rpc.js';
+import { externalDirectoriesFor } from './external-directories.js';
 
 export const EXTERNAL_AGENT_METHODS = [
   'external-agent.list',
@@ -23,6 +24,7 @@ export const EXTERNAL_AGENT_METHODS = [
   'external-agent.merge',
   'external-agent.cancel',
   'external-agent.binding',
+  'external-agent.directories',
 ] as const;
 
 export function externalSelectionOf(value: unknown): ExternalSessionSelection | undefined {
@@ -41,6 +43,9 @@ export async function handleExternalAgent(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  if (method === 'external-agent.directories') {
+    return externalDirectoriesFor(host, params);
+  }
   if (method === 'external-agent.list') {
     return readExternalConfig(host.process.docs);
   }

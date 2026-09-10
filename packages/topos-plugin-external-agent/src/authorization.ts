@@ -7,9 +7,13 @@ export function externalAuthorizationRequest(request: TaskAuthorization): InputR
   const taskText =
     task.task +
     (request.instruction === undefined ? '' : `\n\n本次追加指令：\n${request.instruction}`);
+  const directMode =
+    task.directory.unborn === undefined
+      ? '非 Git 目录，按目录串行执行。'
+      : 'Git 仓库尚无首次提交，在所选目录串行执行，不创建工作树。';
   const baseline =
     git === undefined
-      ? '非 Git 目录，按目录串行执行。'
+      ? directMode
       : `Git 基线：${git.targetBranch ?? 'detached HEAD'} · ${git.head}\n任务分支：${git.taskBranch}\n从 HEAD 创建，不复制源目录未提交修改。`;
   const fence = '`'.repeat(
     Math.max(3, ...[...taskText.matchAll(/`+/gu)].map((match) => match[0].length + 1)),

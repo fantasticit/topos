@@ -5,8 +5,19 @@ export interface ComposerRecipient {
   readonly label: string;
   readonly detail?: string;
   readonly aliases?: readonly string[];
+  readonly icon?: string;
+  readonly provider?: string;
+}
+export interface DirectoryListing {
+  readonly path: string;
+  readonly parent?: string;
+  readonly locations: readonly { name: string; path: string }[];
+  readonly directories: readonly { name: string; path: string }[];
+  readonly truncated: boolean;
 }
 export interface ComposerRecipients {
+  readonly scopeKey?: string;
+  readonly browseDirectories?: ((path?: string) => Promise<DirectoryListing>) | undefined;
   readonly status?: 'loading' | 'ready' | 'failed';
   readonly projectLocked?: boolean;
   readonly initial?: ComposerRecipient | undefined;
