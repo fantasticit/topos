@@ -114,7 +114,8 @@ it('从当前输入框选择外部执行者，无主模型也通过原会话提�
     expect(document.activeElement).toBe(input);
   });
   await user.keyboard('执行任务');
-  await user.click(screen.getByRole('button', { name: '更改目录' }));
+  // 目录那一枚芯片就是入口：这台机器（jsdom）上没有原生选择器，点它退回手输。
+  await user.click(screen.getByRole('button', { name: /执行目录/u }));
   await user.type(screen.getByLabelText('外部任务执行目录'), 'D:/project');
   await user.click(document.querySelector('[data-composer-send="send"]')!);
   await waitFor(() =>
