@@ -4,6 +4,7 @@ import type { ProviderUsage } from '../ports.js';
 import { JsonLines } from '../json-lines.js';
 import type {
   DuplexProcess,
+  ExternalAccess,
   ProcessExit,
   ProcessSupervisor,
   ProviderAdapter,
@@ -151,6 +152,46 @@ class ClaudeEvents {
   }
 }
 
+/**
+ * 档位 → `claude --permission-mode` 的那一档。
+ *
+ * 三个值在本机 `claude --help` 上逐字核对过（可选项是
+ * acceptEdits / auto / bypassPermissions / manual / dontAsk / plan）。
+ *
+ * **不给档位即 `bypassPermissions`**：外部 Agent 那条路上用户刚刚亲手授权过这一次，
+ * 而它此前就是这么跑的——这一行保证那条路一个字节都没变。
+ */
+/** 这一轮的完整命令行参数。抽成纯函数是行数逼出来的，但它本来就该有名字。 */
+function claudeArgs(turn: ProviderTurn): string[] {
+  const args = [
+    '-p',
+    '--output-format',
+    'stream-json',
+    '--include-partial-messages',
+    '--verbose',
+    '--permission-mode',
+    claudePermission(turn.access),
+    ...(turn.access?.extraDirs ?? []).flatMap((dir) => ['--add-dir', dir]),
+  ];
+  if (turn.sessionId !== undefined) {
+    args.push('--resume', turn.sessionId);
+  }
+  if (turn.profile.model !== undefined) {
+    args.push('--model', turn.profile.model);
+  }
+  if (turn.profile.effort !== undefined) {
+    args.push('--effort', turn.profile.effort);
+  }
+  return args;
+}
+
+function claudePermission(access: ExternalAccess | undefined): string {
+  if (access === undefined || access.level === 'full') {
+    return 'bypassPermissions';
+  }
+  return access.level === 'workspace-write' ? 'acceptEdits' : 'dontAsk';
+}
+
 export function createClaudeAdapter(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
@@ -172,21 +213,7 @@ async function runClaude(
   let parseError: string | undefined;
   const running: { child?: DuplexProcess } = {};
   const stderr = new TextDecoder();
-  const args = [
-    '-p',
-    '--output-format',
-    'stream-json',
-    '--include-partial-messages',
-    '--verbose',
-    '--permission-mode',
-    'bypassPermissions',
-  ];
-  if (turn.sessionId !== undefined) {
-    args.push('--resume', turn.sessionId);
-  }
-  if (turn.profile.model !== undefined) {
-    args.push('--model', turn.profile.model);
-  }
+  const args = claudeArgs(turn);
   const child = await supervisor.launch({
     command: turn.profile.command,
     args,

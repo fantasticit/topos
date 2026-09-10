@@ -1,5 +1,11 @@
 import { JsonLines } from '../json-lines.js';
-import type { ProcessSupervisor, ProviderAdapter, ProviderResult, ProviderTurn } from '../ports.js';
+import type {
+  ExternalAccess,
+  ProcessSupervisor,
+  ProviderAdapter,
+  ProviderResult,
+  ProviderTurn,
+} from '../ports.js';
 import { CodexEvents } from './codex-events.js';
 import { JsonRpc } from './json-rpc.js';
 import { errorText, EventDelivery, providerEnvironment, record } from './shared.js';
@@ -11,6 +17,16 @@ export function createCodexAdapter(
   return { run: (turn) => runCodex(supervisor, env, turn) };
 }
 
+/**
+ * 档位 → Codex 的 `sandbox`。见 {@link ExternalAccess}；不给即最宽那一档。
+ */
+function codexSandbox(access: ExternalAccess | undefined): string {
+  if (access === undefined || access.level === 'full') {
+    return 'danger-full-access';
+  }
+  return access.level;
+}
+
 async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn): Promise<string> {
   await rpc.request('initialize', {
     clientInfo: { name: 'topos', title: 'Topos', version: '0.0.1' },
@@ -20,7 +36,15 @@ async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn)
   const common = {
     cwd: turn.cwd,
     approvalPolicy: 'never',
-    sandbox: 'danger-full-access',
+    /*
+     * **档位与 Codex 自己那三档一一对应**（`read-only` / `workspace-write` /
+     * `danger-full-access`）。不给即最宽——外部 Agent 那条路上用户刚刚亲手授权过这一次，
+     * 它此前就是这么跑的。
+     *
+     * **如实记一笔：这三个字面量是二手证据。** 本机没装 Codex，核对的是官方文档；
+     * `danger-full-access` 那一个是本插件原本就在用的，另外两个装上之后应当再核一次。
+     */
+    sandbox: codexSandbox(turn.access),
     ...(turn.profile.model === undefined ? {} : { model: turn.profile.model }),
   };
   const response = await rpc.request(
@@ -151,7 +175,8 @@ async function modelEffort(
 
 async function startTurn(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn): Promise<void> {
   const id = await initialize(rpc, events, turn);
-  const effort = await modelEffort(rpc, turn.profile.model);
+  // **档案上写了就用档案的**：那是用户自己选的；没写才回退到这个模型的默认推理档。
+  const effort = turn.profile.effort ?? (await modelEffort(rpc, turn.profile.model));
   events.start();
   const response = await rpc.request('turn/start', {
     threadId: id,

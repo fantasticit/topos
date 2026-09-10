@@ -57,6 +57,18 @@ function createRuntime(host: ToposHost) {
   const workJournals = new Map<string, ServerJournal>();
   const taskJournals = new Map<string, ServerJournal>();
   const openSession = sessionOpener(host, sessions);
+  /*
+   * **一份执行体，两条消费路径。**
+   *
+   * 对话里被 @ 出来的外部 Agent 走 `service`；团队里那位交给本机命令行的成员走
+   * `agent-delegate.ts`。两边共用同一份进程监督器与同一批 adapter，于是宿主收场时
+   * `supervisor.dispose()` 收得干净——各造一份的话，成员起的那些进程没有任何人认得。
+   */
+  const adapters = {
+    codex: createCodexAdapter(supervisor, env),
+    claude: createClaudeAdapter(supervisor, env),
+    gemini: createGeminiAdapter(supervisor, env),
+  };
   const presentation = createExternalPresentation({
     openSession,
     emit: (task, event) => emitConversationFrame(host, task, event),
@@ -73,11 +85,7 @@ function createRuntime(host: ToposHost) {
       supervisor,
       env,
     }),
-    adapters: {
-      codex: createCodexAdapter(supervisor, env),
-      claude: createClaudeAdapter(supervisor, env),
-      gemini: createGeminiAdapter(supervisor, env),
-    },
+    adapters,
     openSession,
     observeExecution: presentation.observe,
     resultReady: presentation.complete,
@@ -108,6 +116,7 @@ function createRuntime(host: ToposHost) {
   let closing: Promise<void> | undefined;
   return {
     ...service,
+    adapters,
     openSession,
     get ready() {
       return recovery.ready;

@@ -36,6 +36,39 @@ export interface AgentProfile {
   readonly enabled: boolean;
   readonly command: string;
   readonly model?: string;
+  /**
+   * 思考档位。**没写就一个参数都不加**——传一个空值等于替用户做主，而命令行自己那份
+   * 配置才是他此前设好的东西。
+   */
+  readonly effort?: string;
+}
+
+/**
+ * **这一轮在本机能做到什么份上。**
+ *
+ * 两条消费路径的默认恰好相反，而两者都对：
+ *
+ *  - **对话里被 @ 出来的外部 Agent**：用户刚刚亲手点过那次授权（`authorization.ts`），
+ *    档位一律最宽。这条路**不给这一格**，于是三家的参数与从前逐字相同。
+ *  - **团队里的一位成员**：派活的是团长（一个模型），不是人。它的边界由用户事先在成员
+ *    档案里定死，只读的成员必须真的只读。
+ *
+ * 少了这一格，把成员执行改成走本插件就等于**把每一位只读成员静默提升成完全放行**，
+ * 而屏幕上不会有任何一处说得出来。
+ */
+export interface ExternalAccess {
+  /**
+   * 三档，与三家命令行自己的档位一一对应：
+   * 只读 / 可以改工作目录里的东西 / 完全交出这台机器。
+   */
+  readonly level: 'read-only' | 'workspace-write' | 'full';
+  /**
+   * 工作目录之外还够得着哪些目录。
+   *
+   * 一份清单而不是一个目录，是实测逼出来的：一次任务同时要读一个代码仓与一份放在别处的
+   * 输入文件，成员两个都够不着，四个工作项全部卡在第一步。
+   */
+  readonly extraDirs?: readonly string[];
 }
 
 export type ProviderEvent =
@@ -57,6 +90,8 @@ export interface ProviderTurn {
   readonly sessionId?: string;
   readonly signal: AbortSignal;
   readonly emit: (event: ProviderEvent) => Promise<void>;
+  /** 见 {@link ExternalAccess}。**不给即完全放行**，那是外部 Agent 那条路的既有行为。 */
+  readonly access?: ExternalAccess;
 }
 
 export interface ProviderUsage {

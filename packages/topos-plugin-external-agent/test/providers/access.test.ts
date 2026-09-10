@@ -1,0 +1,137 @@
+/**
+ * **一次外部轮次在本机能做到什么份上。**
+ *
+ * 这一格是给「团队成员」那条路加的。两条路的默认恰好相反，而两者都对：
+ *
+ *  - **对话里被 @ 出来的外部 Agent**：用户刚刚亲手点了那次授权，档位一律最宽
+ *    （`authorization.ts`）。不给 `access` 就是这一档，三家的参数一个字没动。
+ *  - **团队里的一位成员**：派活的是团长（一个模型），不是人。它的边界由用户事先在
+ *    成员档案里定死——只读的成员必须真的只读，而不是"反正跑在用户账号下"。
+ *
+ * 没有这一格时，把成员执行改成走本插件等于**把每一位只读成员静默提升成完全放行**，
+ * 而屏幕上不会有任何一处说得出来。
+ */
+import { describe, expect, it } from 'vitest';
+
+import { createClaudeAdapter } from '@/providers/claude.js';
+import { createCodexAdapter } from '@/providers/codex.js';
+import type { ExternalAccess, ProviderTurn } from '@/ports.js';
+import { fakeProcess, output } from '@test/fake-process.js';
+
+function claudeTurn(access?: ExternalAccess, effort?: string): ProviderTurn {
+  return {
+    profile: {
+      id: 'claude',
+      name: 'Claude Code',
+      provider: 'claude',
+      command: 'claude',
+      enabled: true,
+      ...(effort === undefined ? {} : { effort }),
+    },
+    cwd: process.cwd(),
+    prompt: '干活',
+    signal: new AbortController().signal,
+    async emit() {},
+    ...(access === undefined ? {} : { access }),
+  };
+}
+
+async function claudeArgs(access?: ExternalAccess, effort?: string): Promise<readonly string[]> {
+  const supervisor = fakeProcess((launch) => {
+    output(launch, { type: 'result', subtype: 'success', is_error: false });
+  });
+  await createClaudeAdapter(supervisor, { PATH: 'p' }).run(claudeTurn(access, effort));
+  return supervisor.launches[0]?.args ?? [];
+}
+
+describe('Claude Code 的授权档位', () => {
+  it('不给档位时一字不变：外部 Agent 那条路是用户当场授权的', async () => {
+    const args = await claudeArgs();
+
+    expect(args).toContain('bypassPermissions');
+    expect(args).not.toContain('--add-dir');
+  });
+
+  it('只读的成员真的只读，不是"反正跑在用户账号下"', async () => {
+    const args = await claudeArgs({ level: 'read-only' });
+
+    expect(args).toContain('dontAsk');
+    expect(args).not.toContain('bypassPermissions');
+  });
+
+  it('可写的成员按可写档，仍然不是完全放行', async () => {
+    const args = await claudeArgs({ level: 'workspace-write' });
+
+    expect(args).toContain('acceptEdits');
+    expect(args).not.toContain('bypassPermissions');
+  });
+
+  it('显式选了完全放行才给完全放行', async () => {
+    const args = await claudeArgs({ level: 'full' });
+
+    expect(args).toContain('bypassPermissions');
+  });
+
+  /*
+   * **一份清单而不是一个目录**，这一条是实测逼出来的：一次任务同时要读一个代码仓与
+   * 一份放在别处的输入文件，成员两个都够不着，四个工作项全部卡在第一步。
+   */
+  it('工作目录之外还够得着哪些，逐个交出去', async () => {
+    const args = await claudeArgs({
+      level: 'workspace-write',
+      extraDirs: ['/data/inbox', '/repo'],
+    });
+
+    expect(args.filter((one) => one === '--add-dir')).toHaveLength(2);
+    expect(args).toContain('/data/inbox');
+    expect(args).toContain('/repo');
+  });
+
+  it('思考档位跟着档案走，没写就一个参数都不加', async () => {
+    expect(await claudeArgs(undefined, 'high')).toContain('--effort');
+    expect(await claudeArgs(undefined, 'high')).toContain('high');
+    expect(await claudeArgs()).not.toContain('--effort');
+  });
+});
+
+describe('Codex 的授权档位', () => {
+  async function codexSandbox(access?: ExternalAccess): Promise<unknown> {
+    const requests: Record<string, unknown>[] = [];
+    const supervisor = fakeProcess((launch, input) => {
+      const request = JSON.parse(input) as Record<string, unknown>;
+      requests.push(request);
+      if (request.method === 'initialize') {
+        output(launch, { id: request.id, result: {} });
+      }
+      if (request.method === 'thread/start') {
+        output(launch, { id: request.id, result: { thread: { id: 'thread-1' } } });
+      }
+      if (request.method === 'turn/start') {
+        output(launch, { id: request.id, result: { turn: { id: 'turn-1' } } });
+        output(launch, {
+          method: 'turn/completed',
+          params: { threadId: 'thread-1', turn: { id: 'turn-1', status: 'completed' } },
+        });
+      }
+    });
+    await createCodexAdapter(supervisor, { PATH: 'p' }).run({
+      profile: { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true },
+      cwd: process.cwd(),
+      prompt: '干活',
+      signal: new AbortController().signal,
+      async emit() {},
+      ...(access === undefined ? {} : { access }),
+    });
+    const start = requests.find((one) => one.method === 'thread/start');
+    return (start?.params as Record<string, unknown> | undefined)?.sandbox;
+  }
+
+  it('不给档位时仍是完全放行', async () => {
+    expect(await codexSandbox()).toBe('danger-full-access');
+  });
+
+  it('只读与可写各自落到自己那一档', async () => {
+    expect(await codexSandbox({ level: 'read-only' })).toBe('read-only');
+    expect(await codexSandbox({ level: 'workspace-write' })).toBe('workspace-write');
+  });
+});
