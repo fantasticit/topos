@@ -510,3 +510,87 @@
   + :is(:global([data-process-open]), .noticeLine) {
   margin-top: -8px;
 }
+
+/*
+ * **外部 Agent 那一轮：一张有边界的卡。**
+ *
+ * 它与主 Agent 那一轮此前走的是同一套「头像 + 名字 + 正文」，只有头像里那枚图标不同——
+ * 读下来像同一个人说了两段话，而第二段其实是**另一个进程在本机跑出来的**。
+ * 边界是这里唯一要说的事：一层 1px 边框把它整段圈起来，与周围那些没有边界的轮次
+ * 从结构上分开。DESIGN.md 那条「一个元素只声明一次高度」——所以只有边框，没有阴影。
+ *
+ * **这一段此前住在同目录一个叫 `transcript.module.css` 的文件里，而全仓没有一个
+ * import 指向它**：`styles.externalTurn` 于是恒为 `undefined`，`className={undefined}`
+ * 一声不响地什么都不上，界面上一个像素都没变——类型、构建、lint 全绿。守门用例见
+ * `test/package/module-boundaries.test.ts` 的「每一份 CSS 模块都有导入者」。
+ */
+.externalTurn {
+  position: relative;
+  padding: 12px 14px;
+  background: hsl(var(--card));
+}
+
+/* 品牌标志用裸槽，不垫底色：与 `@` 菜单、Agent 列表、配置页同一条规矩。 */
+.externalAvatar {
+  background: transparent;
+}
+
+.externalAvatar img {
+  width: 20px;
+  height: 20px;
+}
+
+:global([data-scheme='dark']) .externalAvatar[data-provider='codex'] img {
+  filter: invert(1);
+}
+
+/*
+ * **在哪个目录里干的。** 它是路径，因此用等宽（DESIGN.md：等宽只给需要逐字符辨认的
+ * 内容）；靠右、降一档颜色——它是这张卡的出处，不与名字争。
+ */
+.externalWhere {
+  overflow: hidden;
+  max-width: 46%;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.45);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * `.statusLine` 是列向 flex，默认 `stretch`——不按住就会被拉成整行宽的一条色带，
+ * 而语义色调那条裁决（`tokens.css`）说的是它们只给标记用、不做大面积底色。
+ */
+.externalState {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone, var(--tone-slate)) / 0.13);
+  color: hsl(var(--tone, var(--tone-slate)));
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+}
+
+.externalState i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+}
+
+.externalState[data-external-status='running'] {
+  --tone: var(--tone-blue);
+}
+
+.externalState[data-external-status='completed'] {
+  --tone: var(--tone-green);
+}
+
+.externalState[data-external-status='failed'] {
+  --tone: var(--danger);
+}
