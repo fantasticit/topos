@@ -9,7 +9,15 @@
       after.css 只在 data-variant='after' 时压在它之上，改的全是 token。
     -->
     <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <!--
+      两份玻璃 CSS，由 ?css= 参数二选一（另一份用 disabled 关掉）：
+        baseline —— 改造前那版，`git show origin/main:...` 导出后随仓归档，初稿对照用它
+        live     —— src 里的真实文件，实现验收用它
+      归档基线而不是临时 checkout：初稿图必须能被任何人原样复现。
+    -->
+    <link id="cssBaseline" rel="stylesheet" href="baseline.css" />
     <link
+      id="cssLive"
       rel="stylesheet"
       href="../../../../packages/topos-app/src/shared/theme/liquid-glass.css"
     />
@@ -271,9 +279,24 @@
         border: 1px solid transparent;
         color: hsl(var(--foreground));
       }
+      /*
+       * **模拟 antd 给主按钮的字色**，不是随手挑的白。
+       *
+       * antd 6 的规则是 `:where(.css-hash).ant-btn { color: var(--ant-btn-text-color) }`，
+       * `:where()` 特异度为 0，所以实际只有 0-1-0；值由 `primaryTextOn(surface.brand)`
+       * 在近黑/近白之间二选一。液态玻璃暗色档 brand 由 `#C084FC` 派生（近白），
+       * antd 因此给**近黑字**；亮色档 brand 较深，给白字。
+       *
+       * 这里照抄那两档取值与那个特异度（`:where()` 压掉 data-scheme 那一层），
+       * 好让改造前后的差别在图上是真的：改造前 liquid-glass.css 只接管了底、没接管字，
+       * 于是暗色档就是近黑字压在紫底上；改造后 0-1-1 的规则接管了 color，才是白字。
+       */
       .ant-btn-primary {
-        color: hsl(0 0% 100%);
+        color: hsl(0 0% 10%);
         font-weight: 500;
+      }
+      :where([data-scheme='light']) .ant-btn-primary {
+        color: hsl(0 0% 100%);
       }
 
       /* ---- 输入坞 ---- */
@@ -459,6 +482,9 @@
       const root = document.documentElement;
       root.dataset.variant = params.get('variant') === 'after' ? 'after' : 'before';
       root.dataset.scheme = params.get('scheme') === 'light' ? 'light' : 'dark';
+      const useLive = params.get('css') === 'live';
+      document.getElementById('cssBaseline').disabled = useLive;
+      document.getElementById('cssLive').disabled = !useLive;
     </script>
   </body>
 </html>

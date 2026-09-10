@@ -33,8 +33,8 @@
       .status {
         padding: 2px 9px;
         border-radius: 5px;
-        background: #3a2f12;
-        color: #e8c168;
+        background: #16342a;
+        color: #7fcfa6;
         font-size: 12px;
       }
       .sub {
@@ -116,11 +116,13 @@
   <body>
     <div class="head">
       <h1>「液态玻璃」内置风格 · 改造对照</h1>
-      <span class="status">初稿 · 待确认</span>
-      <span class="meta">v1 · 2026-09-10 · 设计源 prototype.html + after.css</span>
+      <span class="status">已确认 · 已实现</span>
+      <span class="meta">v1.1 · 2026-09-10 · 设计源 prototype.html + baseline.css + after.css</span>
     </div>
     <p class="sub">
-      左列为现状（真实 liquid-glass.css 渲染），右列为改造方案（同一份真实 CSS 之上只改 token）。
+      左列为现状（改造前的 baseline.css，由 <code>git show origin/main</code> 导出后随仓归档），
+      右列为改造方案（同一份基线之上只改 token）。主按钮字色照 antd 的真实取值与特异度模拟：
+      暗色档 antd 给近黑字，改造前只接管了底、没接管字，于是就是图上这样。
     </p>
 
     <div class="grid">
@@ -152,7 +154,7 @@
         <img src="ux-after-light-430.png" alt="方案窄窗口亮色" />
       </figure>
       <div class="note">
-        <b>改造四条（全部落在 token 层，不动一处结构）</b>
+        <b>改造五条（全部落在 token 层，不动一处结构）</b>
         <ol>
           <li>
             <b>修亮色渐变的硬编码。</b>现状 <code>linear-gradient</code> 两端写死
@@ -169,6 +171,12 @@
             <b>强调色与背景极光拆开。</b>背景要弱、主操作要强，一个 token 满足不了两个相反的
             要求。新增 <code>--glass-accent</code>：现状主按钮渐变白字对比度全程 4.11–4.13:1，
             <b>低于 WCAG AA</b>；方案 5.20:1（暗）/ 7.28:1（亮）。
+          </li>
+          <li>
+            <b>主按钮的字也要接管。</b>改造前只用 CSS 换了底，字色仍由 antd 按
+            <code>surface.brand</code> 猜——暗色档 brand 近白，于是给近黑字压在紫底上，
+            实测 <b>4.23:1</b>。改造后连 <code>color</code> 一起接管，白字 5.20:1。
+            这一条是独立 review 抓出来的：初版只接底不接字，暗色档反而更差（3.37:1）。
           </li>
           <li>
             <b>细描边做出厚度。</b>补一条底部暗边 <code>--glass-shade</code>，顶部接光、底部背光，

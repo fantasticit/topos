@@ -20,7 +20,11 @@ const { chromium } = require(playwrightModule);
 
 const prototype = new URL('prototype.html', import.meta.url);
 const shotPath = (name) => fileURLToPath(new URL(`${name}.png`, import.meta.url));
-const pageUrl = (scheme) => `${prototype.href}?variant=before&scheme=${scheme}`;
+/*
+ * `css=live` 取 src 里的真实文件，`variant=before` 不叠 after.css——
+ * 渲染的因此纯粹是 packages/topos-app/src/shared/theme/liquid-glass.css 本身。
+ */
+const pageUrl = (scheme) => `${prototype.href}?css=live&variant=before&scheme=${scheme}`;
 
 const browser = await chromium.launch({ headless: true });
 

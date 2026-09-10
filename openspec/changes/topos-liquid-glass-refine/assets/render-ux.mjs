@@ -19,7 +19,12 @@ const { chromium } = require(playwrightModule);
 
 const prototype = new URL('prototype.html', import.meta.url);
 const shotPath = (name) => fileURLToPath(new URL(`${name}.png`, import.meta.url));
-const pageUrl = (variant, scheme) => `${prototype.href}?variant=${variant}&scheme=${scheme}`;
+/*
+ * **初稿一律跑归档的基线 CSS**（`css=baseline`）：初稿要能被任何人原样复现，
+ * 而 src 里那份会随实现改动，跑它渲染出来的「现状」早就不是现状了。
+ */
+const pageUrl = (variant, scheme) =>
+  `${prototype.href}?css=baseline&variant=${variant}&scheme=${scheme}`;
 
 const browser = await chromium.launch({ headless: true });
 
@@ -56,7 +61,10 @@ const detail = await browser.newPage({
 for (const variant of ['before', 'after']) {
   await detail.goto(pageUrl(variant, 'dark'));
   await detail.waitForTimeout(320);
-  await detail.locator('.ant-card').nth(1).screenshot({ path: shotPath(`ux-edge-${variant}`) });
+  await detail
+    .locator('.ant-card')
+    .nth(1)
+    .screenshot({ path: shotPath(`ux-edge-${variant}`) });
 }
 await detail.close();
 

@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { matchesRoot, parseCss, winnerOf, type CssDeclaration } from '../../css-cascade.js';
 import { MIN_TEXT_CONTRAST, contrastOf } from './contrast-support.js';
 
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src');
@@ -55,6 +56,37 @@ function customProperty(selector: string, property: string): string {
 
 const DARK = ":root[data-native-style='liquid-glass']";
 const LIGHT = ":root[data-native-style='liquid-glass'][data-scheme='light']";
+
+const PARSED = parseCss(CSS);
+
+/**
+ * **层叠之后谁赢**，而不是「文件里写了什么」。
+ *
+ * 用 `test/css-cascade.ts`——它的文件头逐字写着自己就是为这个坑造的：
+ * 「旧那条审计正是栽在这上面，媒体查询不加特异度，而它根本没算特异度」。
+ * 比对字面值的写法看不出「亮色块把整个无障碍媒体块压掉了」，而那正是本轮
+ * review 抓到的真缺陷。
+ *
+ * `:root` 换成 `html` 只用于**匹配**：`matchesRoot` 只认 `html[a='b']` 那一档形态。
+ * **特异度仍按原始选择器算**（`winnerOf` 内部自己取 `declaration.selector`）——
+ * 这两者不能混：`:root[x]` 是 [0,2,0]（伪类+属性），`html[x]` 是 [0,1,1]（属性+元素）。
+ */
+function cascadeWinner(
+  property: string,
+  attributes: Readonly<Record<string, string>>,
+  activeMedia: readonly string[],
+): CssDeclaration | undefined {
+  const candidates = PARSED.declarations.filter(
+    (declaration) =>
+      declaration.property === property &&
+      matchesRoot(declaration.selector.replace(/^:root/, 'html'), attributes) &&
+      declaration.media.every((condition) => activeMedia.includes(condition)),
+  );
+  return winnerOf(candidates, PARSED.layers);
+}
+
+const REDUCE = '(prefers-reduced-transparency: reduce)';
+const GLASS = { 'data-native-style': 'liquid-glass' } as const;
 
 describe('液态玻璃：主操作按钮的字看得见', () => {
   /*
@@ -125,18 +157,108 @@ describe('液态玻璃：背景渐变在两种颜色模式下都够得着', () =
 
 describe('液态玻璃：降低透明度偏好下仍然可用', () => {
   /**
-   * 这一条本次没改，但 spec 的 A-6 列了它，而「没碰它」不等于「验过它」——
-   * 改造把三档 surface 的不透明度全调了一遍，降级块正是靠 `--glass-tint` 派生的，
-   * 一次手滑就能让降级态跟着变透明，而那时用户既看不清字也关不掉玻璃。
+   * **亮暗两档都要查**——这一条是 review 抓出来的真缺陷。
+   *
+   * 降级块从前只写 `:root[data-native-style='liquid-glass']`（0-2-0），压不过亮色块
+   * `:root[...][data-scheme='light']`（0-3-0），而媒体查询不加特异度。后果不是
+   * 「降级没生效」：`--glass-blur` 因为亮色块没声明而照常置 `none`，于是亮色档拿到
+   * **半透明面板 + 无模糊**，正文直接压在渐变上，比不理会这条偏好更难读。
+   *
+   * 判据写成「层叠赢家来自降级块」而不是「文件里有 none」：后者在缺陷存在时照样全绿
+   * （实测把降级块的 surface 改成 0.3，旧写法 0 条红）。
    */
-  it('降级块把两档模糊都关掉', () => {
-    const start = CSS.indexOf('@media (prefers-reduced-transparency: reduce)');
-    expect(start, '找不到降低透明度的降级块').toBeGreaterThanOrEqual(0);
-    const block = CSS.slice(start);
+  for (const [label, attributes] of [
+    ['暗色', GLASS],
+    ['亮色', { ...GLASS, 'data-scheme': 'light' }],
+  ] as const) {
+    it(`${label}档：面板转不透明且关掉模糊`, () => {
+      const surface = cascadeWinner('--glass-surface', attributes, [REDUCE]);
+      const blur = cascadeWinner('--glass-blur', attributes, [REDUCE]);
+      const blurStrong = cascadeWinner('--glass-blur-strong', attributes, [REDUCE]);
 
-    expect(/--glass-blur:\s*none;/.test(block), '--glass-blur 没有置 none').toBe(true);
-    expect(/--glass-blur-strong:\s*none;/.test(block), '--glass-blur-strong 没有置 none').toBe(
-      true,
+      expect(surface?.media, '--glass-surface 的层叠赢家不在降级块里').toContain(REDUCE);
+      expect(blur?.value.trim()).toBe('none');
+      expect(blurStrong?.value.trim()).toBe('none');
+    });
+  }
+
+  /**
+   * 三档表面**都要转不透明**，而且要查到值上。
+   *
+   * 只断言「赢家来自降级块」是不够的：把降级块的 alpha 改成 0.3，赢家照样是它，
+   * 测试照样绿——而用户拿到的仍是半透明面板。这条盲区是第一版新测试实测出来的
+   * （那个变异 0 条红），补上之后才杀得掉。
+   *
+   * 阈值取 0.9：这条偏好的语义是「别让我看穿」，具体取 0.94 还是 0.98 是配色，
+   * 「基本不透明」是契约。
+   */
+  const MIN_OPAQUE = 0.9;
+  for (const [label, attributes] of [
+    ['暗色', GLASS],
+    ['亮色', { ...GLASS, 'data-scheme': 'light' }],
+  ] as const) {
+    for (const property of [
+      '--glass-surface',
+      '--glass-surface-soft',
+      '--glass-surface-strong',
+    ] as const) {
+      it(`${label}档：${property} 由降级块接管且基本不透明`, () => {
+        const winner = cascadeWinner(property, attributes, [REDUCE]);
+        expect(winner?.media, `${property} 的层叠赢家不在降级块里`).toContain(REDUCE);
+
+        const alpha = /\/\s*([\d.]+)\s*\)/.exec(winner?.value ?? '');
+        expect(alpha, `${property} 的值里读不出透明度：${String(winner?.value)}`).not.toBeNull();
+        expect(Number(alpha?.[1])).toBeGreaterThanOrEqual(MIN_OPAQUE);
+      });
+    }
+  }
+});
+
+describe('液态玻璃：主按钮的底与字由同一条规则接管', () => {
+  /**
+   * **底设了，字也必须设**——`antd-theme.ts:90-95` 那条裁决的普遍形式，
+   * 也是本轮 review 抓到的最严重一条。
+   *
+   * antd 的 `primaryColor` 按 `surface.brand` 的亮度在近黑/近白之间二选一，而这里用
+   * CSS 把按钮底换成了 `--glass-accent`，antd 对此一无所知。暗色档 brand 由 `#C084FC`
+   * 派生（近白），antd 于是给**近黑字**——实测压在靛紫底上只有 3.37:1，比改造前的
+   * 4.23:1 还差。只接底不接字，就是这个下场。
+   *
+   * 这条规则能赢是算过的：antd 6 的字色规则是 `:where(.css-hash).ant-btn`，
+   * `:where()` 特异度为 0，实际只有 0-1-0；本规则 `html[data-native-style] :where(...)`
+   * 是 0-1-1，压得过。
+   */
+  it('主按钮规则同时声明 background 与 color', () => {
+    const start = CSS.indexOf('.ant-btn-primary)');
+    expect(start, '找不到主按钮的规则').toBeGreaterThanOrEqual(0);
+    const rule = CSS.slice(start, CSS.indexOf('}', start));
+
+    expect(rule, '主按钮只接管了底，没接管字').toMatch(
+      /\bcolor:\s*hsl\(var\(--glass-accent-text\)\)/,
     );
+    expect(rule).toMatch(/\bbackground:\s*hsl\(var\(--glass-accent\)\)/);
   });
+});
+
+describe('液态玻璃：边缘表达厚度', () => {
+  /**
+   * spec 写了 SHALL 就得有证据。这条 MODIFIED Requirement 原本**零覆盖**——
+   * 把两处 `inset 0 -1px 0 var(--glass-shade)` 全删掉，主题测试照样全绿。
+   *
+   * 判据是**结构**不是色值：上缘接光、下缘背光这两条内阴影必须同时在，
+   * 具体取什么颜色是配色，由 `--glass-highlight` / `--glass-shade` 各自决定。
+   */
+  for (const [label, selector] of [
+    ['暗色', DARK],
+    ['亮色', LIGHT],
+  ] as const) {
+    it(`${label}档：阴影同时含顶部高光与底部暗边`, () => {
+      const shadow = customProperty(selector, '--glass-shadow');
+
+      expect(shadow, '缺顶部高光').toContain('inset 0 1px 0 var(--glass-highlight)');
+      expect(shadow, '缺底部暗边，边缘就只是一个描了边的矩形').toContain(
+        'inset 0 -1px 0 var(--glass-shade)',
+      );
+    });
+  }
 });

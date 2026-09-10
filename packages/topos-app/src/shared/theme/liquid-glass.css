@@ -32,6 +32,18 @@
    * `liquid-glass-contract.test.ts` 守这一条。
    */
   --glass-accent: 258 60% 58%;
+  /*
+   * **底设了，字也必须设**——`antd-theme.ts:90-95` 那条裁决的普遍形式。
+   *
+   * antd 的 `primaryColor` 是按 `surface.brand` 的亮度在近黑/近白之间二选一的，
+   * 而这里用 CSS 把按钮底换成了 `--glass-accent`，antd 对此一无所知：
+   * 暗色档 brand 由 `#C084FC` 派生（近白），于是 antd 给的是**近黑字**，
+   * 压在靛紫底上实测只有 3.37:1。底和字分属两条路，只接一条就是这个下场。
+   *
+   * 所以这条规则把两样一起接管。两档都用近白：它对两档 accent 分别是
+   * 5.20:1 与 7.28:1，都过 4.5:1。
+   */
+  --glass-accent-text: 0 0% 100%;
 
   /* 表面。饱和度收到 16%，靠明度分层而不是靠色相。 */
   --glass-tint: 258 16% 15%;
@@ -209,6 +221,7 @@ html[data-native-style='liquid-glass'] :where(.ant-btn-default, .ant-btn-text) {
 html[data-native-style='liquid-glass'] :where(.ant-btn-primary) {
   border-color: hsl(0 0% 100% / 0.12);
   background: hsl(var(--glass-accent));
+  color: hsl(var(--glass-accent-text));
   /* 只留内高光，不要外发光：外发光是改造前那版「霓虹」的最后一处残留。 */
   box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.18);
 }
@@ -233,8 +246,21 @@ html[data-native-style='liquid-glass'] :where(.ant-modal-mask, .ant-drawer-mask)
   }
 }
 
+/*
+ * **降低透明度偏好。选择器必须写两条，少一条亮色档就静默失效。**
+ *
+ * 媒体查询**不加特异度**：块里若只写 `:root[data-native-style='liquid-glass']`（0-2-0），
+ * 它压不过上面那个亮色块 `:root[data-native-style='liquid-glass'][data-scheme='light']`
+ * （0-3-0）。后果不是「降级没生效」这么简单——`--glass-blur` 因为亮色块没声明而照常
+ * 置 `none`，于是亮色档的用户拿到**半透明面板 + 关掉背景模糊**：模糊本来还能把背后的
+ * 渐变糊成一片色块，关掉之后正文直接压在渐变和光斑上，**比不理会这条偏好更难读**。
+ *
+ * 所以亮色那条单独列出来：同为 0-3-0，靠源序（本块在后）赢。
+ * 由 `liquid-glass-contract.test.ts` 用真实层叠计算器钉住，不靠肉眼读特异度。
+ */
 @media (prefers-reduced-transparency: reduce) {
-  :root[data-native-style='liquid-glass'] {
+  :root[data-native-style='liquid-glass'],
+  :root[data-native-style='liquid-glass'][data-scheme='light'] {
     --glass-surface: hsl(var(--glass-tint) / 0.94);
     --glass-surface-soft: hsl(var(--glass-tint) / 0.9);
     --glass-surface-strong: hsl(var(--glass-tint) / 0.98);
