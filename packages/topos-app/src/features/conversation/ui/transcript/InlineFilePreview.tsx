@@ -151,16 +151,29 @@ export function InlineFilePreview(props: {
         data-artifact-card={props.artifactId}
         onClick={view.toggle}
       >
-        <span className={styles.chevron} aria-hidden="true">
-          <ChevronRight size={14} />
+        {/*
+         * **行内容包在自己这一层里。**
+         *
+         * 这里此前没有这一层，样式靠 `.head > span` 去够——而那条选择器建立在
+         * 「antd 把 children 包进一层 span」这个假设上。实测 DOM 证伪：antd Button
+         * 直接渲染 children，于是那条 `flex: 1 1 auto` 命中了下面四格**每一个**，
+         * 四格等分整行，屏幕上是「图标在左五分之一、名字居中」的散架样子。
+         *
+         * 修法不是加一条更强的覆盖，而是**不再猜别人的内部结构**：布局挂在这一层，
+         * 与 antd 渲染成什么样无关。同一个错误在执行日志那一屏也犯过一遍。
+         */}
+        <span className={styles.row ?? ''} data-inline-file-row={props.artifactId}>
+          <span className={styles.chevron} aria-hidden="true">
+            <ChevronRight size={14} />
+          </span>
+          <span className={styles.icon} aria-hidden="true">
+            {iconOf(mode)}
+          </span>
+          <span className={styles.name} title={props.name}>
+            {props.name}
+          </span>
+          <HeadMeta supersedes={props.supersedes} bytes={props.bytes} outdated={props.outdated} />
         </span>
-        <span className={styles.icon} aria-hidden="true">
-          {iconOf(mode)}
-        </span>
-        <span className={styles.name} title={props.name}>
-          {props.name}
-        </span>
-        <HeadMeta supersedes={props.supersedes} bytes={props.bytes} outdated={props.outdated} />
       </Button>
       {props.onOpenSidePreview === undefined ? null : (
         <Button

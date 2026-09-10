@@ -44,13 +44,20 @@
   text-align: start;
 }
 
-/* antd 把 children 包在一层 span 里；行内那几格摆在它上面。 */
-.head > span {
+/*
+ * **行内容那一层是自己的（`data-inline-file-row`），不是 antd 的。**
+ *
+ * 这里此前写的是 `.head > span`，注释还把假设写在上面：「antd 把 children 包在一层
+ * span 里」。实测 DOM 证伪——antd Button 直接渲染 children，于是这条 `flex: 1 1 auto`
+ * 命中了 chevron / icon / name / meta **每一个**，四格等分整行。
+ */
+.row {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .sideEntry {

@@ -370,3 +370,34 @@ describe('对话流里的内嵌文件回显', () => {
     expect(card('n1')?.getAttribute('data-inline-file-change')).toBe('added');
   });
 });
+
+/*
+ * **行内容那一层必须是我们自己的，不是猜 antd 的。**
+ *
+ * `inline-file-preview.module.css` 里此前写着 `.head > span`，注释还把假设写在上面：
+ * 「antd 把 children 包在一层 span 里」。实测 DOM 证伪——antd Button 直接渲染 children，
+ * 于是那条 `flex: 1 1 auto` 命中了 chevron / icon / name / meta **每一个**，四格等分整行，
+ * 屏幕上是「图标在左五分之一、名字居中」的散架样子。
+ *
+ * 这条断言守的不是那一次的排版，而是**那一类错误**：只要行内容是按钮唯一的元素子节点，
+ * 就没有任何一条选择器需要去猜别人的内部结构。同一个错误在执行日志那一屏也犯过一遍。
+ */
+it('行内容是按钮唯一的元素子节点，样式不依赖 antd 的内部结构', async () => {
+  const state = fold([
+    frame(1, {
+      type: 'artifact.published',
+      artifact: artifactOf('a1', 'src/answer.ts', 'text/plain'),
+    }),
+  ]);
+  render(
+    <TranscriptPane
+      transcript={state}
+      session={undefined}
+      onRetrieve={async () => ({ mediaType: 'text/plain', bytes: btoa('x') })}
+    />,
+  );
+  await waitFor(() => expect(card('a1')).not.toBeNull());
+  const button = head('a1');
+  expect(button.children).toHaveLength(1);
+  expect(button.firstElementChild?.getAttribute('data-inline-file-row')).toBe('a1');
+});
