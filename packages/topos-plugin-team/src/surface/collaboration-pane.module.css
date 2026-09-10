@@ -1469,8 +1469,13 @@
 /*
  * **品牌标志的槽。**
  *
- * 与 `.agentBadge` 同尺寸（34px），但不垫 tone 底色：品牌标志自带颜色，再垫一层就是
- * 两层色抢同一处。同一条规矩也在输入框 `@` 菜单与外部 Agent 配置页上。
+ * 与 `.agentBadge` 同尺寸、同圆角，但底色是**中性灰**而不是那九档 `tone-*`：品牌标志
+ * 自带颜色，再垫一层语义色就是两层色抢同一处。中性灰不构成抢色，它只提供一个槽。
+ *
+ * **这一层底不能省。** 它最初写成了裸槽，实测当场露馅：成员头像在团队卡片上是**堆叠**的
+ * （`.teamAvatarItem` 靠 `margin-left: -6px` 相互压住），而这一排里内置那几位用的是
+ * `.agentBadge` 的 tone 底——没有底的那两枚品牌标志就直接融进卡片白底，用户看到的是
+ * 「agent icon 背景掉了」。堆叠里分开相邻两枚靠的正是底色，不是描边。
  */
 .brandFace {
   display: inline-flex;
@@ -1480,11 +1485,20 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-control);
+  background: hsl(var(--muted));
 }
 
+/*
+ * **与相邻那些图标同一档，不是"品牌标志要大一点"。**
+ *
+ * 槽是 34px，内置那几位用的是 18px 的 lucide 图标（`AgentAvatar` 的兜底尺寸）。
+ * 品牌标志此前设成 22px，于是成员头像堆叠里它比邻居大一圈——实测原话「大小不一致了」。
+ * 并排渲染 16/17/18/19/20/22 六档量过：**18px 与 lucide 那两枚视觉最齐**，
+ * 实心多色的品牌图在这一档上不会压过描边图标。
+ */
 .brandFace svg {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
 }
 
 /* Codex 的标志是单色的，暗色下反相才看得见。与配置页、`@` 菜单同一条处理。 */

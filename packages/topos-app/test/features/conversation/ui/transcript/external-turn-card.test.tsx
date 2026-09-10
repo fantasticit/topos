@@ -88,3 +88,50 @@ describe('外部 Agent 的执行卡', () => {
     expect(container.querySelector('[data-external-where]')).toBeNull();
   });
 });
+
+/**
+ * **五态要分得开，而且不能只靠颜色。**
+ *
+ * 这张卡此前只有一种长相（"已完成"）：跑着的时候看不出跑到哪，砸了看不出为什么砸的，
+ * 被停掉与跑完了长得一模一样。用户的原话是「补齐处理中、完成、失败、取消与重试等状态，
+ * 整体要分明」。
+ *
+ * 判据落在 `data-external-state` 这一格上——**它同时是样式钩子与语义**：色轨、状态胶囊
+ * 与脚注三处都读它，而断言颜色是被禁的（`topos/no-presentation-assertion`），
+ * 能守住"三者说的是同一件事"的只有这一格。
+ */
+describe('执行卡的五态', () => {
+  function cardOf(payload: Record<string, unknown>) {
+    const transcript = [
+      event(1, { type: 'assistant.message', text: '我来安排。' }),
+      event(2, {
+        type: '$unknown',
+        unknownType: 'topos.external-agent.message',
+        payload: { messageId: 'm1', agent: 'Claude Code', text: '正文', ...payload },
+      }),
+    ].reduce(applyFrame, emptyTranscript());
+    const { container } = render(
+      <TranscriptPane transcript={transcript} session={IDLE} externalExecution={execution} />,
+    );
+    return container.querySelector('[data-external-turn]');
+  }
+
+  it.each([
+    [{ done: true, status: 'completed' }, 'completed'],
+    [{ done: false }, 'running'],
+    [{ done: true, status: 'failed' }, 'failed'],
+    [{ done: true, status: 'cancelled' }, 'cancelled'],
+  ])('%o 落成 %s', (payload, expected) => {
+    expect(cardOf(payload)?.getAttribute('data-external-state')).toBe(expected);
+  });
+
+  /*
+   * **状态不能只靠颜色**（DESIGN.md 的无障碍那一条）：除了色轨，还要有一处文字说得出
+   * 它此刻是什么。
+   */
+  it('每一态都有一句说得出口的状态文字', () => {
+    expect(cardOf({ done: true, status: 'failed' })?.textContent).toContain('失败');
+    expect(cardOf({ done: true, status: 'cancelled' })?.textContent).toContain('停止');
+    expect(cardOf({ done: false })?.textContent).toContain('执行中');
+  });
+});

@@ -94,3 +94,40 @@ it('发送内容降为次级，且名副其实', () => {
   expect(screen.getByRole('tab', { name: '发送内容' })).not.toBeNull();
   expect(screen.queryByRole('tab', { name: '交付内容' })).toBeNull();
 });
+
+/**
+ * **同一份元信息只出现一次。**
+ *
+ * 实测那一幕：「交付」里一次执行目录，切到任何一个 tab 底部再来一次——三个 tab 就是三遍。
+ * 根因是新的主线与旧的 tabs 并列着，两套都在。用户的原话是「整体要分明」。
+ */
+it('执行目录在整扇窗里只出现一次', () => {
+  open(base);
+
+  const shown = [...document.querySelectorAll('[data-external-detail-cwd]')];
+  expect(shown).toHaveLength(1);
+});
+
+/*
+ * **失败时第一屏只答两件事**：为什么砸的、现在能做什么。用量与日志退到下面——
+ * 排障时才展开。
+ */
+it('失败时把原因摆在第一屏，并给得出下一步', () => {
+  const failed: ExternalTaskView = {
+    ...base,
+    status: 'failed',
+    error: 'Credit balance is too low',
+  };
+  open(failed);
+
+  const reason = document.querySelector('[data-external-failure]');
+  expect(reason?.textContent).toContain('Credit balance is too low');
+  expect(document.querySelector('[data-external-retry]')).not.toBeNull();
+});
+
+/** 跑成功那一档不摆重试：没有可重试的东西，摆一个只会让人以为出了事。 */
+it('成功时不摆重试', () => {
+  open(base);
+
+  expect(document.querySelector('[data-external-retry]')).toBeNull();
+});

@@ -33,6 +33,16 @@ export function ExternalTaskDetails(props: {
   task: ExternalTaskView;
   sessionId: string;
   onClose: () => void;
+  /**
+   * 重试这一轮：**把同一句指令再发一次给同一个任务**（用户裁定的语义）。
+   *
+   * 走的是**与追加指令同一条提交路径**（`onSend` → `sendLive`），不新造一条 RPC：
+   * 那条路已经处理了会话绑定、目录、排队与失败回填，另开一条等于把它们再实现一遍，
+   * 而其中任何一处的差别都会让"重试"与"手动再发一遍"跑出不同的结果。
+   *
+   * 不给这一格即不摆那个按钮——摆一个点了没反应的按钮比不摆更糟。
+   */
+  onRetry?: ((text: string) => void) | undefined;
 }) {
   const [tab, setTab] = useState<string>(props.initialTab ?? 'input');
   const [logs, setLogs] = useState<readonly ExternalLog[]>([]);
@@ -43,6 +53,13 @@ export function ExternalTaskDetails(props: {
   const [busy, setBusy] = useState(false);
   const { port, sessionId, task } = props;
   const active = ['running', 'queued', 'awaiting-authorization'].includes(task.status);
+  /*
+   * **失败的原因取任务上那一份**（`task.error`），不取本地那次操作的报错：后者说的是
+   * "我刚才那次点击失败了"，而这扇窗第一屏要答的是"这一轮为什么砸的"。
+   */
+  const failure = task.status === 'failed' ? (task.error ?? '执行未完成。') : undefined;
+  /** 重试发的是**这一轮那句原话**——它在轮次上，不在任务标题上。 */
+  const retryText = task.turns?.at(-1)?.text ?? task.task;
   useEffect(() => {
     let disposed = false;
     if (tab !== 'logs') {
@@ -101,6 +118,26 @@ export function ExternalTaskDetails(props: {
          *
          * 溯源那几段（发送内容、日志、差异）没有删，降为下面的次级区——需要审计时才去看。
          */}
+        {/*
+         * **失败时第一屏只答两件事**：为什么砸的、现在能做什么。用量与日志退到下面
+         * ——排障时才展开。摆在最上面而不是原来那个夹在中间的 `Alert`：一次没跑成的
+         * 执行，用户打开这扇窗要找的就是它。
+         */}
+        {failure === undefined || retryText === '' ? null : (
+          <section className={styles.center} data-external-failure={task.id}>
+            <Alert type="error" title={failure} />
+            <div className={styles.actions}>
+              <Button
+                type="primary"
+                data-external-retry={task.id}
+                disabled={props.onRetry === undefined}
+                onClick={() => props.onRetry?.(retryText)}
+              >
+                重试这一轮
+              </Button>
+            </div>
+          </section>
+        )}
         <ExternalDelivery task={task} onReview={() => setTab('files')} />
         <Tabs
           activeKey={tab}
@@ -120,21 +157,6 @@ export function ExternalTaskDetails(props: {
           section={tab}
         />
 
-        <dl className={styles.details}>
-          <dt>执行目录</dt>
-          <dd>{task.directory.cwd}</dd>
-          <dt>原项目目录</dt>
-          <dd>{task.directory.project}</dd>
-          {task.directory.git ? (
-            <>
-              <dt>Git 基线</dt>
-              <dd>{task.directory.git.head}</dd>
-              <dt>任务分支</dt>
-              <dd>{task.directory.git.taskBranch}</dd>
-            </>
-          ) : null}
-        </dl>
-        {task.error ? <Alert type="error" title={task.error} /> : null}
         <details className={styles.details} open hidden={tab !== 'logs'}>
           <summary>执行日志与工具观察</summary>
           <pre className={styles.code}>{logs.map(logText).join('\n')}</pre>
@@ -291,7 +313,11 @@ function ExternalDelivery(props: { task: ExternalTaskView; onReview: () => void 
   return (
     <section className={styles.center} data-external-delivery={props.task.id}>
       <h3>交付</h3>
-      <dl className={styles.details}>
+      {/*
+       * **元信息在整扇窗里只出现这一次。** 它此前既在这儿、又在每个 tab 的底部——
+       * 三个 tab 就是三遍，而根因是新的主线与旧的那份 `<dl>` 并列着，两套都在。
+       */}
+      <dl className={styles.details} data-external-detail-cwd={props.task.directory.cwd}>
         <dt>执行目录</dt>
         <dd>{props.task.directory.cwd}</dd>
         {usage === undefined ? null : (

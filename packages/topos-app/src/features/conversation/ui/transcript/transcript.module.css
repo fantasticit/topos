@@ -42,3 +42,66 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/*
+ * **外部执行的状态：三处说同一件事。**
+ *
+ * 左边缘一条色轨（一眼扫到）、一枚带圆点的胶囊（形状与文字）、脚注里的时间与用量。
+ * `data-external-state` 是它们共同的判据——DESIGN.md 的无障碍那一条要求
+ * **状态不能只靠颜色**，而色盲与暗色下立得住的正是后两者。
+ */
+.externalTurn[data-external-state]::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: hsl(var(--tone-slate));
+}
+
+.externalTurn {
+  position: relative;
+}
+
+.externalTurn[data-external-state='running']::before {
+  background: linear-gradient(hsl(var(--tone-blue)), hsl(var(--tone-blue) / 0.25));
+}
+
+.externalTurn[data-external-state='completed']::before {
+  background: hsl(var(--tone-green));
+}
+
+.externalTurn[data-external-state='failed']::before {
+  background: hsl(var(--danger));
+}
+
+.externalState {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone, var(--tone-slate)) / 0.13);
+  color: hsl(var(--tone, var(--tone-slate)));
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+}
+
+.externalState i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+}
+
+.externalState[data-external-status='running'] {
+  --tone: var(--tone-blue);
+}
+
+.externalState[data-external-status='completed'] {
+  --tone: var(--tone-green);
+}
+
+.externalState[data-external-status='failed'] {
+  --tone: var(--danger);
+}

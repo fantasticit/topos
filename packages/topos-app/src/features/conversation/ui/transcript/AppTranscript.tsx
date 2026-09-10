@@ -469,6 +469,7 @@ function AssistantTurn(props: {
       className={cx(styles.assistant, speaker !== undefined && styles.externalTurn)}
       data-role="assistant"
       {...(speaker === undefined ? {} : { 'data-external-turn': speaker })}
+      {...(execution.state === undefined ? {} : { 'data-external-state': execution.state })}
     >
       <header className={styles.head} data-assistant-head="true">
         <span
@@ -483,9 +484,24 @@ function AssistantTurn(props: {
             {speaker ?? BRAND_NAME}
           </span>
           <div className={styles.statusLine} data-assistant-status-line="true">
-            <span className={styles.status} data-assistant-status={execution.phase}>
-              {execution.label ?? assistantStatus(props.phase, subagentFlying(props.rows))}
-            </span>
+            {execution.state === undefined ? (
+              <span className={styles.status} data-assistant-status={execution.phase}>
+                {assistantStatus(props.phase, subagentFlying(props.rows))}
+              </span>
+            ) : (
+              /*
+               * **一枚带圆点的胶囊**：形状与文字各说一遍，色轨在卡的左边缘再说一遍。
+               * 三处读的是同一个 `state`（`externalExecutionOf`），分开判会漏档。
+               */
+              <span
+                className={styles.externalState}
+                data-external-status={execution.state}
+                data-assistant-status={execution.phase}
+              >
+                <i aria-hidden="true" />
+                {execution.label}
+              </span>
+            )}
           </div>
         </div>
         {/*
@@ -805,18 +821,29 @@ function assistantStatus(phase: UiSession['phase'], flying = false): string {
   return '已完成';
 }
 
+/**
+ * 这一轮外部执行**此刻是什么状态**。
+ *
+ * `state` 是判据的**唯一出处**：色轨、状态胶囊、脚注上摆哪些动作，三处都读它。分成三个
+ * 字段各判一次的下场是其中一处漏掉一档——那正是这张卡此前只有"已完成"一种长相的形状。
+ *
+ * **状态不能只靠颜色**（DESIGN.md 的无障碍那一条），所以 `label` 与 `state` 一起交出去：
+ * 色轨给一眼扫到的那一下，文字给读得出来的那一句。
+ */
 function externalExecutionOf(rows: readonly GuiRow[], fallback: UiSession['phase']) {
   const row = rows.find((item) => item.speaker !== undefined);
   if (row === undefined) {
-    return { phase: fallback, label: undefined };
+    return { phase: fallback, label: undefined, state: undefined };
   }
   if (row.status === 'failed') {
-    return { phase: 'error', label: '执行失败' };
+    return { phase: 'error', label: '执行失败', state: 'failed' as const };
   }
   if (row.status === 'cancelled' || row.status === 'interrupted') {
-    return { phase: 'idle', label: '已停止' };
+    return { phase: 'idle', label: '已停止', state: 'cancelled' as const };
   }
-  return row.frozen ? { phase: 'idle', label: '已完成' } : { phase: 'running', label: '执行中' };
+  return row.frozen
+    ? { phase: 'idle', label: '已完成', state: 'completed' as const }
+    : { phase: 'running', label: '执行中', state: 'running' as const };
 }
 
 function mentionFileOpener(
