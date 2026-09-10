@@ -141,6 +141,18 @@ export interface GuiRow {
    * 大小。混用会让「接收入参 8.2 KB」和「这份文件 8.2 KB」变成同一个字段。
    */
   readonly bytes?: number | undefined;
+  /**
+   * 这一行的 `preview` **省掉了多少个字符**。
+   *
+   * 工具输出在行上是有上限的（`OUTPUT_LIMIT`）——一次 `npm test` 的全量输出进转录等于
+   * 把整份日志搬进内存。但**截断必须说得出来**：从前它是一刀砍在第 200 个字符上、
+   * 一个字都不交代，屏幕上于是出现「…(file state is current in your context」这种断在
+   * 半句话里的东西，用户实测原话是「内容被截断了，导致看起来不对」。
+   *
+   * 没截就**不写这个键**：`0` 与"没截"在界面上是两件事，合成一类之后那一行注解会
+   * 挂在每一条完整输出下面。
+   */
+  readonly previewOmitted?: number | undefined;
   readonly focused?: boolean | undefined;
   /**
    * 这一行**属于哪一轮**（帧头的 `runId`），建行那一刻定死。
@@ -157,6 +169,13 @@ export interface GuiRow {
    * 点它去资料库。**只有折叠行有这一格**——它同时是"这一行不是文件"的判据。
    */
   readonly overflow?: number | undefined;
+  /**
+   * 这件产物**顶替了哪一件**（`artifact.superseded` 的 `id`，落在 `by` 那一行上）。
+   *
+   * 有值即"这是一次修改"，没有即"这是新出现的一份"。同时是内嵌预览取「改前」那一版
+   * 的钥匙——它是产物标识，不是路径，界面凭它去资料库取旧内容。
+   */
+  readonly supersedes?: string | undefined;
   /**
    * 这件事**谁在干**：`self` / `job` / `subagent` / `member` / `user`
    * （协议的 `WorkItemView.assignee`，不透明分类）。

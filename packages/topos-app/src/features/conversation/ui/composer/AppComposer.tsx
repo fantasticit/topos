@@ -21,7 +21,7 @@ import type { ContextUsage } from '@/features/conversation/model/composer/contex
 import { type RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
 import { ComposerAttach } from '@/features/conversation/ui/composer/ComposerAttach.js';
 import { RecipientOptions } from './RecipientOptions.js';
-import { RecipientDirectory } from './RecipientDirectory.js';
+import { ExternalGrantRow } from './ExternalGrantRow.js';
 import { serializeMention } from '@/shared/lib/mention.js';
 import {
   recipientChoices,
@@ -957,7 +957,13 @@ export function AppComposer(props: {
             onCreateWorkspace={props.onCreateWorkspace}
             onRevealWorkspace={props.onRevealWorkspace}
           />
-          <RecipientDirectory recipients={props.recipients} label={recipient?.label} />
+          {/*
+           * **这一条就是"这次要授权什么"的全部**：交给谁、什么范围、什么时候生效、
+           * 管多久，一行说完；可改的那几格在展开态。它取代了从前散在两行的四样东西
+           * （页脚那句「发送即授权本次任务」、「发送给 X」、一枚同名的目录标签、
+           * 一枚没有标签的齿轮）。默认档位不在这里决定，见 `external-grant.ts`。
+           */}
+          <ExternalGrantRow recipients={props.recipients} label={recipient?.label} />
         </div>
       </form>
     </div>

@@ -4,11 +4,15 @@ import type { HostActions } from '@/app/composition/host-actions.js';
 import { useAppShortcuts } from '@/app/routing/use-app-shortcuts.js';
 import { latestArtifactOf, runInFlight } from '@/features/conversation/model/index.js';
 import { openLibraryRow, type RetrievedPayload } from '@/features/library/index.js';
-import type { ArtifactExplanation } from '@/features/library/model/index.js';
+import {
+  libraryIndexOf,
+  libraryItemOf,
+  type ArtifactExplanation,
+} from '@/features/library/model/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import { message } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 interface WorkspaceNavigationInput {
   library: readonly LibraryRow[];
   onRetrieve: (
@@ -65,7 +69,13 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
       (value) => setTranscriptExplanation(value === null ? null : { sessionId, value }),
     );
   };
-  const openTranscriptArtifact = (id: string) => openArtifactRow(libraryItemOf(id, props.library));
+  /*
+   * **按标识查一条，用表不用扫。** 这一路挂在"点开转录里的一行产物"上：从前每点
+   * 一次就把整份产物表 `find` 一遍，而实测那份表有 61,094 行。表按行数组记忆一次，
+   * 一次重画只建一次（全文在 `library-index.ts`）。
+   */
+  const libraryIndex = useMemo(() => libraryIndexOf(props.library), [props.library]);
+  const openTranscriptArtifact = (id: string) => openArtifactRow(libraryItemOf(id, libraryIndex));
   const [searchOpen, setSearchOpen] = useState(false);
   /*
    * **这几条动作有两个消费者**：快捷键那一层，与命令面板里同名的那几条命令。
@@ -131,21 +141,6 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     setTranscriptPreview,
     setTranscriptExplanation,
   };
-}
-
-function libraryItemOf(id: string, library: readonly LibraryRow[]): LibraryRow {
-  return (
-    library.find((item) => item.id === id) ?? {
-      id,
-      name: id,
-      kind: 'other',
-      status: 'available',
-      bytes: 0,
-      createdAt: 0,
-      mediaType: 'application/octet-stream',
-      sessionId: '',
-    }
-  );
 }
 
 function visibleTranscriptPreview(

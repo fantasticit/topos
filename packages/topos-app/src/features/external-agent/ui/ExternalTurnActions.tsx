@@ -5,6 +5,19 @@ import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
 import { ExternalTaskDetails } from './ExternalTaskDetails.js';
 import styles from './external-agent.module.css';
 
+/**
+ * 本轮脚注那一行。**只摆用量读数。**
+ *
+ * 此前还并排着一个常驻的「执行信息」按钮，与旁边的复制图标黏成一个胶囊：
+ * 用户每读一次用量，都得先把读数从两个动作里分辨出来。读数区不是操作区。
+ *
+ * 详情抽屉没有删，入口合并到用量读数本身（点它就是这一轮的用量页，其余分页在抽屉内切）。
+ * **不再为它单独占一个按钮。**
+ *
+ * **有数与没数落在同一页。** 让目的地随"数字到没到"变化，等于让用户没法学会这个控件：
+ * 同一个位置、同一次点击，今天进用量、明天进日志。这一格问的始终是"这一轮花了多少"，
+ * 没数时那一页给的答案就是"还没报上来"——这也是个答案。
+ */
 export function ExternalTurnActions(props: {
   port: ExternalAgentPort;
   task: ExternalTaskView;
@@ -12,21 +25,9 @@ export function ExternalTurnActions(props: {
   instructionId: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [section, setSection] = useState<'input' | 'usage'>('input');
   const turn = props.task.turns?.find((item) => item.id === props.instructionId);
   return (
     <span className={styles.turnActions}>
-      <Button
-        type="text"
-        size="small"
-        onClick={() => {
-          setSection('input');
-          setOpen(true);
-        }}
-        aria-label={`查看 ${props.task.profile.name} 本轮执行信息`}
-      >
-        执行信息
-      </Button>
       {turn?.usage ? (
         <Tooltip
           title={`输入 ${turn.usage.inputTokens.toLocaleString()} · 输出 ${turn.usage.outputTokens.toLocaleString()} · 缓存读取 ${turn.usage.cachedInputTokens.toLocaleString()} · 缓存写入 ${turn.usage.cacheWriteInputTokens.toLocaleString()}`}
@@ -36,10 +37,8 @@ export function ExternalTurnActions(props: {
             size="small"
             className={styles.usageButton ?? ''}
             aria-label="查看本轮 Token 用量"
-            onClick={() => {
-              setSection('usage');
-              setOpen(true);
-            }}
+            data-turn-usage={props.instructionId}
+            onClick={() => setOpen(true)}
           >
             <span>
               <ArrowUp size={13} aria-hidden="true" />
@@ -61,16 +60,31 @@ export function ExternalTurnActions(props: {
           </Button>
         </Tooltip>
       ) : (
-        <span
-          className={styles.usagePending}
-          role="status"
-          aria-label={isActiveTask(props.task) ? '用量统计中' : '本轮未报告用量'}
+        /*
+         * **数字还没到，入口也得在。** 这一格此前是个不可点的 `span`——于是"还在跑、
+         * 还没出数"这一档，本轮详情从转录里根本打不开，而那正是用户最想点进去的时候。
+         * 入口在不在，不能取决于数字到没到。
+         *
+         * 用的是**与有数那一档同一个原生按钮**，不是挂了 `onClick` 的 `span`：光标、
+         * 悬停态、焦点环、Tab 可达与回车/空格触发都由它自带，一样都不用重造。
+         * `aria-live` 保住原先 `role="status"` 那份"数出来了会播报"的行为——按钮上不能
+         * 再写 `role="status"`，那会把它自己的按钮语义盖掉。
+         */
+        <Button
+          type="text"
+          size="small"
+          className={`${styles.usageButton ?? ''} ${styles.usagePending ?? ''}`}
+          aria-live="polite"
+          aria-label={`${isActiveTask(props.task) ? '用量统计中' : '本轮未报告用量'}，查看本轮用量详情`}
+          data-turn-usage={props.instructionId}
+          data-turn-usage-pending="true"
+          onClick={() => setOpen(true)}
         >
           {isActiveTask(props.task) ? '统计中' : '—'}
-        </span>
+        </Button>
       )}
       {open ? (
-        <ExternalTaskDetails {...props} initialTab={section} onClose={() => setOpen(false)} />
+        <ExternalTaskDetails {...props} initialTab="usage" onClose={() => setOpen(false)} />
       ) : null}
     </span>
   );

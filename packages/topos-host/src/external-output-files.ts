@@ -4,35 +4,49 @@ import { artifactLibraryFor, artifactPublishedEvent } from '@topos/plugin-artifa
 import type { AgentEvent } from '@topos/core/protocol';
 import type { SessionContext } from '@topos/core';
 import type { ExternalTask } from '@topos/plugin-external-agent';
+import { ExternalFileOutOfScopeError, ExternalFileTooLargeError } from './external-file-notice.js';
+import {
+  claimNameOf,
+  claimableFile,
+  externalFileScopeOf,
+  type ExternalFileProvenance,
+} from './external-file-scope.js';
 
-/** 文件事实来自 Provider，读取前再次核对真实落点；不会写回原检出目录。 */
+const PREVIEW_LIMIT_MIB = 16;
+const PREVIEW_LIMIT = PREVIEW_LIMIT_MIB * 1024 * 1024;
+
+/**
+ * 文件事实来自 Provider，读取前再次核对真实落点；不会写回原检出目录。
+ *
+ * **认领范围是"这次任务被授权够得着的目录"，不是单个执行目录**——判据与理由全在
+ * `external-file-scope.ts`，为什么必须这样改在
+ * `openspec/changes/topos-external-agent/diagnosis-file-echo.md`。
+ *
+ * `provenance` **缺省最严**（`mention`）：模型正文里提到的路径永远只在授权目录内认领。
+ */
 export async function publishExternalFile(
   owner: SessionContext,
   task: ExternalTask,
   instructionId: string,
   file: string,
+  provenance: ExternalFileProvenance = 'mention',
 ): Promise<{ source: string; id: string; event: AgentEvent; supersedes?: string } | undefined> {
-  const root = await realpath(task.directory.cwd);
-  const target = await realpath(path.resolve(root, file));
-  const relative = path.relative(root, target);
-  if (
-    !relative ||
-    relative.startsWith(`..${path.sep}`) ||
-    relative === '..' ||
-    path.isAbsolute(relative)
-  ) {
-    throw new Error('外部执行引用的文件不在本次任务目录中。');
+  const scope = await externalFileScopeOf(task);
+  const target = await realpath(path.resolve(scope.base, file));
+  if (!claimableFile(scope, target, provenance)) {
+    throw new ExternalFileOutOfScopeError(target);
   }
+  const relative = claimNameOf(scope, target);
   const info = await stat(target);
   if (!info.isFile()) {
     return undefined;
   }
-  if (info.size > 16 * 1024 * 1024) {
-    throw new Error('文件超过 16 MB，尚未生成预览快照，请从执行目录查看。');
+  if (info.size > PREVIEW_LIMIT) {
+    throw new ExternalFileTooLargeError(target, PREVIEW_LIMIT_MIB);
   }
   const content = await readFile(target);
-  if (content.length > 16 * 1024 * 1024) {
-    throw new Error('文件读取期间超过预览大小限制。');
+  if (content.length > PREVIEW_LIMIT) {
+    throw new ExternalFileTooLargeError(target, PREVIEW_LIMIT_MIB);
   }
   const library = artifactLibraryFor(owner.workspace);
   const previous = (await library.search({ sessionId: task.ownerSessionId })).find(
@@ -54,7 +68,7 @@ export async function publishExternalFile(
     }
   }
   const artifact = await library.publish({
-    name: relative.split(path.sep).join('/'),
+    name: relative,
     content,
     origin: {
       sessionId: task.ownerSessionId,

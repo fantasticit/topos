@@ -32,6 +32,8 @@ import type { ReactNode } from 'react';
 
 import { SESSION_PHASE_LABELS, relativeSessionTime } from '@/features/conversation/model/index.js';
 import { shortcutLabel } from '@/features/preferences/index.js';
+import { segmentsOf } from '@/shared/lib/mention.js';
+import { MentionChip } from '@/shared/ui/MentionChip.js';
 
 import type { PaletteAction, PaletteGroup, PaletteItem } from '../model/palette-types.js';
 import styles from './command-palette.module.css';
@@ -172,6 +174,39 @@ function marked(title: string, needle: string) {
   );
 }
 
+/**
+ * 标题里的引用画成芯片，**与转录、输入区、归档列表同一枚**（`MentionChip`）。
+ *
+ * 不自己认一遍 `@kind{...}`：切分走 `segmentsOf`，全仓这套文法只有一份。直接摆原文的
+ * 下场是用户在搜索结果里读到 `@agent{claude|Claude Code}`——内部记法当名词抛给用户，
+ * `rules/user-facing-copy.md` 禁令一。
+ *
+ * **高亮只落在文本那几段上。** 命中在芯片名字里时不标：那一段是一个整体的胶囊，往里塞
+ * 半截黄底会把它读成两个东西；而这一行的可搜索文本本来就是收成人话之后的那句
+ * （`palette-results.ts` 的 `matches`），用户看得见自己打的词在标题里。
+ *
+ * 芯片挤不下时由 `.title [data-mention-kind]` 限宽、名字自己省略（`MentionChip` 的
+ * `.label`）——退化形态是"少几个字"，不是"露出原文"。
+ */
+function titleOf(title: string, needle: string) {
+  const parts = segmentsOf(title);
+  if (parts.every((part) => part.type === 'text')) {
+    return marked(title, needle);
+  }
+  let pending = needle;
+  return parts.map((part, index) => {
+    if (part.type === 'mention') {
+      return <MentionChip key={`m${String(index)}`} mention={part.mention} />;
+    }
+    const hit = pending !== '' && part.text.toLowerCase().includes(pending);
+    const piece = marked(part.text, pending);
+    if (hit) {
+      pending = '';
+    }
+    return <span key={`t${String(index)}`}>{piece}</span>;
+  });
+}
+
 export function PaletteRow(props: {
   readonly item: PaletteItem;
   readonly active: boolean;
@@ -211,7 +246,7 @@ export function PaletteRow(props: {
       <span className={styles.badge} data-tone={toneOf(item)}>
         <Icon size={14} />
       </span>
-      <span className={styles.title}>{marked(item.title, props.needle ?? '')}</span>
+      <span className={styles.title}>{titleOf(item.title, props.needle ?? '')}</span>
       {item.subtitle === undefined ? null : <span className={styles.sub}>{item.subtitle}</span>}
       {item.disabledReason === undefined ? null : (
         <span className={styles.sub}>{item.disabledReason}</span>

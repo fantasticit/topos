@@ -36,7 +36,7 @@ describe('外部任务的执行目录', () => {
   it('有原生选择器时点一下就选，选中的路径直接落回去', async () => {
     const onProjectChange = vi.fn();
     window.__TOPOS_PICK_FOLDER = async () => '/picked/dir';
-    render(<RecipientDirectory recipients={portOf({ onProjectChange })} label="Claude Code" />);
+    render(<RecipientDirectory recipients={portOf({ onProjectChange })} />);
 
     await userEvent.click(screen.getByRole('button', { name: /执行目录/u }));
 
@@ -47,7 +47,7 @@ describe('外部任务的执行目录', () => {
   it('取消选择时一个字都不动', async () => {
     const onProjectChange = vi.fn();
     window.__TOPOS_PICK_FOLDER = async () => undefined;
-    render(<RecipientDirectory recipients={portOf({ onProjectChange })} label="Claude Code" />);
+    render(<RecipientDirectory recipients={portOf({ onProjectChange })} />);
 
     await userEvent.click(screen.getByRole('button', { name: /执行目录/u }));
 
@@ -55,7 +55,7 @@ describe('外部任务的执行目录', () => {
   });
 
   it('没有原生选择器时退回手输，而不是把这条路关掉', async () => {
-    render(<RecipientDirectory recipients={portOf()} label="Claude Code" />);
+    render(<RecipientDirectory recipients={portOf()} />);
 
     await userEvent.click(screen.getByRole('button', { name: /执行目录/u }));
 
@@ -64,7 +64,7 @@ describe('外部任务的执行目录', () => {
 
   /** 正在改排队指令时目录锁着：那一句已经带着自己的目录排在队里了。 */
   it('目录被锁住时不给选，也不给改', () => {
-    render(<RecipientDirectory recipients={portOf({ projectLocked: true })} label="Claude Code" />);
+    render(<RecipientDirectory recipients={portOf({ projectLocked: true })} />);
 
     expect(screen.queryByRole('button', { name: /执行目录/u })).toBeNull();
   });

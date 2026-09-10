@@ -106,8 +106,10 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-overlay="settings"]')).toBeNull();
   });
 
-  it('一级导航包含独立的专家与技能入口', () => {
-    expect(PRIMARY_NAV).toEqual(['assistants', 'library', 'expert-skills', 'catalog']);
+  it('一级导航包含独立的专家与技能入口，插件紧跟助理', () => {
+    expect(PRIMARY_NAV).toEqual(['assistants', 'catalog', 'library', 'expert-skills']);
+    // 相对位置单独钉一遍：整张表被重排时，上面那条只说"变了"，这条说得出"哪儿变了"。
+    expect(PRIMARY_NAV.indexOf('catalog')).toBe(PRIMARY_NAV.indexOf('assistants') + 1);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistant')).toBe(false);
@@ -124,6 +126,15 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
     expect(document.querySelector('[data-nav="connectors"]')).toBeNull();
+    /*
+     * **侧栏真按这张表摆**（Wire）。`data-nav="new"` 是「新建任务」那枚，住在导航区
+     * 上面一格，不属于这张表——只有它一个例外，逐条列白名单反而遮住漏掉的项。
+     */
+    expect(
+      [...document.querySelectorAll('[data-nav]')]
+        .map((one) => one.getAttribute('data-nav'))
+        .filter((id) => id !== 'new'),
+    ).toEqual([...PRIMARY_NAV]);
   });
 
   it('侧栏使用明确产品名称且不显示本地用户占位', () => {

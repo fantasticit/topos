@@ -15,3 +15,14 @@
 .chip[data-mention-open='true'] {
   cursor: pointer;
 }
+
+/*
+ * 名字挤不下时省略。**`min-width: 0` 少不了**：flex 项的缺省最小尺寸是内容宽度，
+ * 不压到 0 的话 `overflow: hidden` 永远没有机会生效。
+ */
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

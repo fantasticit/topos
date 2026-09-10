@@ -29,13 +29,22 @@ export function sanitizeMentionPart(value: string): string {
   return value.replace(/[{}|]/g, '');
 }
 
+/**
+ * **标识与名字分开写的那几种。**
+ *
+ * `skill` 不在里面：技能的标识本身就是用户在斜杠菜单里打的那个词，两截一模一样。
+ * 其余三种的标识都是内部的（`local-claude-code`、`uploads/a.txt`、一个 uuid），
+ * 不带名字写出去，等于把名字在序列化那一步就丢掉——之后任何一处再想显示人话都无米可炊。
+ */
+const LABELLED_KINDS: ReadonlySet<MentionKind> = new Set(['file', 'agent', 'expert']);
+
 export function serializeMention(mention: Mention): string {
   const id = sanitizeMentionPart(mention.id);
   const label = sanitizeMentionPart(mention.label);
   if (id === '') {
     return '';
   }
-  if ((mention.kind !== 'file' && mention.kind !== 'agent') || label === id) {
+  if (!LABELLED_KINDS.has(mention.kind) || label === id) {
     return `@${mention.kind}{${id}}`;
   }
   return `@${mention.kind}{${id}|${label}}`;
@@ -78,7 +87,7 @@ function mentionFromBody(kind: MentionKind, body: string): Mention | undefined {
   if (body === '') {
     return undefined;
   }
-  if (kind !== 'file' && kind !== 'agent') {
+  if (!LABELLED_KINDS.has(kind)) {
     return { kind, id: body, label: body };
   }
   const bar = body.indexOf('|');

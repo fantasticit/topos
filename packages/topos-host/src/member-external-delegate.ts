@@ -41,7 +41,14 @@
 import type { ExternalAccess, ExternalProvider } from '@topos/plugin-external-agent';
 import type { AgentProfile, MemberDelegate, TeamMember } from '@topos/plugin-team';
 
-/** 跑砸那句话里带多少原文。够认出「未登录」「配额用完」这类，又不至于糊满一屏。 */
+/**
+ * 跑砸那句话里带多少原文。够认出「未登录」「配额用完」这类，又不至于糊满一屏。
+ *
+ * **取的是尾巴，不是开头**——名字里的 `TAIL` 从前是句空话：`clip` 写的是
+ * `slice(0, limit)`，砍掉的正好是命令行把失败原因写下来的那一端。一次
+ * `claude --print` 的输出前 400 个字符多半是横幅与版本号，「Invalid API key」
+ * 之类的话在最后一行。
+ */
 const TAIL_LIMIT = 400;
 
 /**
@@ -128,15 +135,15 @@ function accessOf(
   return { level, ...(extraDirs.length === 0 ? {} : { extraDirs }) };
 }
 
-function clip(text: string, limit: number): string {
+function clipTail(text: string, limit: number): string {
   const one = text.replace(/\s+/g, ' ').trim();
-  return one.length > limit ? `${one.slice(0, limit)}…` : one;
+  return one.length > limit ? `…${one.slice(one.length - limit)}` : one;
 }
 
 /** 没跑成那句话。**provider 自己说的优先**，它才知道这一次是怎么砸的。 */
 function failureOf(label: string, status: string, said: string | undefined): string {
   if (said !== undefined && said.trim() !== '') {
-    return `${label} 未能完成这项工作：${clip(said, TAIL_LIMIT)} 请按这句话处理后重新指派；若提示未登录或额度不足，需要先在该命令行工具里完成登录。`;
+    return `${label} 未能完成这项工作：${clipTail(said, TAIL_LIMIT)} 请按这句话处理后重新指派；若提示未登录或额度不足，需要先在该命令行工具里完成登录。`;
   }
   if (status === 'cancelled') {
     return `${label} 的这一轮被中断，结论没能交回。`;

@@ -42,7 +42,7 @@ async function collect(
     dir: outDir(current),
     origin: { sessionId: origin.sessionId, runId: origin.runId },
   });
-  return collected.map((item) => item.artifact.name);
+  return collected.collected.map((item) => item.artifact.name);
 }
 
 describe('约定输出目录的收录', () => {
@@ -135,8 +135,8 @@ describe('写到一半的文件不被收录', () => {
       origin: { sessionId: 'sess-1', runId: 'run-1' },
     });
 
-    expect(collected).toHaveLength(1);
-    expect(textOf(await fixture.library.fetch(collected[0]?.artifact.id ?? ''))).toBe(
+    expect(collected.collected).toHaveLength(1);
+    expect(textOf(await fixture.library.fetch(collected.collected[0]?.artifact.id ?? ''))).toBe(
       '前半段。后半段。收尾。',
     );
   });
@@ -236,12 +236,14 @@ describe('收录时的格式认定', () => {
       new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]),
     );
 
-    const [collected] = await collectOutputDir({
-      library: fixture.library,
-      fs: fixture.fs,
-      dir: outDir(fixture),
-      origin: originOf(),
-    });
+    const [collected] = (
+      await collectOutputDir({
+        library: fixture.library,
+        fs: fixture.fs,
+        dir: outDir(fixture),
+        origin: originOf(),
+      })
+    ).collected;
 
     expect(collected?.artifact.name).toBe('chart');
     expect(collected?.artifact.mediaType).toBe('image/png');
@@ -291,7 +293,7 @@ describe('重扫不重读', () => {
       origin: { sessionId: 'sess-1', runId: 'run-1' },
       digests,
     });
-    return collected.map((item) => item.artifact.name);
+    return collected.collected.map((item) => item.artifact.name);
   }
 
   it('内容没动的文件第二轮一个字节都不再读', async () => {

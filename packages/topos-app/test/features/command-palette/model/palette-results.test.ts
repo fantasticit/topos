@@ -180,3 +180,57 @@ describe('结果分组', () => {
     expect(paletteExtras(input)).toEqual([]);
   });
 });
+
+describe('带引用的任务标题', () => {
+  /**
+   * 用户在面板里打的是他在屏幕上读到的那几个字。标题里的引用在事件里存的是
+   * `@agent{claude|Claude Code}`，拿原文去匹配的话，「Claude Code」一条都搜不到，
+   * 而能搜到的是没有人会去打的 `@agent{claude`。
+   */
+  const mentioned: PaletteInput = {
+    ...input,
+    sessions: [
+      session({ sessionId: 's-m', title: '@agent{claude|Claude Code} 你好', createdAt: 9 }),
+    ],
+  };
+
+  const titles = (query: string) =>
+    paletteGroups({ ...mentioned, query })
+      .flatMap((group) => group.items)
+      .filter((item) => item.kind === 'task')
+      .map((item) => item.id);
+
+  it('打名字搜得到', () => {
+    expect(titles('Claude Code')).toEqual(['task:s-m']);
+  });
+
+  it('打内部记法搜不到', () => {
+    expect(titles('@agent{claude')).toEqual([]);
+  });
+
+  /**
+   * 名字与后面那句话之间**在屏幕上是连着的**，在原文里隔着一个 `}`。这一条是拿原文
+   * 匹配与拿人话匹配唯一分得开的正向形态——只断"打名字搜得到"分不开，因为原文里
+   * 本来就抄着一份名字。
+   */
+  it('跨过芯片右边界的一段也搜得到', () => {
+    const across: PaletteInput = {
+      ...input,
+      sessions: [session({ sessionId: 's-x', title: '@agent{claude|Claude Code}的报告' })],
+    };
+
+    expect(
+      paletteGroups({ ...across, query: 'Code的' })
+        .flatMap((group) => group.items)
+        .map((item) => item.id),
+    ).toContain('task:s-x');
+  });
+
+  it('搜到之后交出去的仍是原文，芯片要靠它才画得出来', () => {
+    const found = paletteGroups({ ...mentioned, query: 'Claude Code' })
+      .flatMap((group) => group.items)
+      .find((item) => item.id === 'task:s-m');
+
+    expect(found?.title).toBe('@agent{claude|Claude Code} 你好');
+  });
+});

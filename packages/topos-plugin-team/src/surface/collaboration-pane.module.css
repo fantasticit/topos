@@ -609,6 +609,11 @@
   gap: 0 !important;
   justify-content: flex-start;
 }
+/*
+ * 堆叠里相邻两枚靠这一圈与卡片同色的环分开。**品牌标志那一支也走 `.agentBadge`**
+ * （见文件末尾 `[data-face='brand']`），因此这一条对它同样生效——它曾经是另一个类，
+ * 结果就是这一排里唯独它没有环、比邻居宽 4px。
+ */
 .teamAvatars .agentBadge {
   border: 2px solid hsl(var(--card));
 }
@@ -1012,6 +1017,11 @@
 .memberDots {
   display: flex;
 }
+/*
+ * 群聊头顶那一排比目录里的小一档，并靠 -5px 相互压叠。**品牌标志那一支也走
+ * `.agentBadge`**（见文件末尾 `[data-face='brand']`），因此这一条对它同样生效——
+ * 它曾经是另一个类，结果就是这一排里它是 34px 的独立方块，邻居是 27px 的压叠环。
+ */
 .memberDots .agentBadge {
   width: 27px;
   height: 27px;
@@ -1467,41 +1477,45 @@
 }
 
 /*
- * **品牌标志的槽。**
+ * **品牌标志那一支：只写它与内置那几位的差别，槽本身不再抄一遍。**
  *
- * 与 `.agentBadge` 同尺寸、同圆角，但底色是**中性灰**而不是那九档 `tone-*`：品牌标志
- * 自带颜色，再垫一层语义色就是两层色抢同一处。中性灰不构成抢色，它只提供一个槽。
+ * 它此前是一个自成一格的 `.brandFace`，把 `.agentBadge` 的尺寸、圆角、居中抄了一份。
+ * 抄下来的那一刻是齐的，但槽的尺寸不止写在一处——头像成堆的两处还会改它
+ * （`.memberDots .agentBadge` 压到 27px、`.teamAvatars .agentBadge` 补一圈分隔环），
+ * 而那两条都按 `.agentBadge` 选。品牌那一枚于是一条都没吃到：群聊头顶那一排实测
+ * 34px 裸槽 vs 邻居 27px 带环槽，差 7px，还不参与 -5px 的相互压叠。
  *
- * **这一层底不能省。** 它最初写成了裸槽，实测当场露馅：成员头像在团队卡片上是**堆叠**的
- * （`.teamAvatarItem` 靠 `margin-left: -6px` 相互压住），而这一排里内置那几位用的是
- * `.agentBadge` 的 tone 底——没有底的那两枚品牌标志就直接融进卡片白底，用户看到的是
- * 「agent icon 背景掉了」。堆叠里分开相邻两枚靠的正是底色，不是描边。
+ * 现在它就是 `.agentBadge`，`data-face="brand"` 只承载两处差别——底色与图形尺寸。
+ *
+ * **底色是中性灰而不是那九档 `tone-*`**：品牌标志自带颜色，再垫一层语义色就是两层色
+ * 抢同一处。中性灰不构成抢色，它只提供一个槽。**这一层底不能省**——它最初写成了裸槽，
+ * 实测当场露馅：堆叠里分开相邻两枚靠的正是底色，没有底的那两枚直接融进卡片白底，
+ * 用户看到的是「agent icon 背景掉了」。
  */
-.brandFace {
-  display: inline-flex;
-  flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-control);
+.agentBadge[data-face='brand'] {
   background: hsl(var(--muted));
 }
 
 /*
- * **与相邻那些图标同一档，不是"品牌标志要大一点"。**
+ * **按图形的墨迹外框对齐，不是按 svg 的框对齐。**
  *
- * 槽是 34px，内置那几位用的是 18px 的 lucide 图标（`AgentAvatar` 的兜底尺寸）。
- * 品牌标志此前设成 22px，于是成员头像堆叠里它比邻居大一圈——实测原话「大小不一致了」。
- * 并排渲染 16/17/18/19/20/22 六档量过：**18px 与 lucide 那两枚视觉最齐**，
- * 实心多色的品牌图在这一档上不会压过描边图标。
+ * 两种图形的 viewBox 都是 24，但画进去的东西差一圈：lucide 在 24 的格子里留一格留白、
+ * 描边再向外半格，实测墨迹外框是 **22/24**；品牌标志一律画满，墨迹外框就是 24/24。
+ * 于是把 `width/height` 都设成 18px 并不齐——canvas 逐像素量过：
+ *
+ *   lucide 18px  → 墨迹 16.50 × 16.50（sparkles）／16.50 × 13.50（bot）
+ *   品牌  18px   → 墨迹 18.00 × 18.00（codex）／18.00 × 11.25（claude）
+ *
+ * 换算过来是 18 × 22/24 = 16.5px，取整到 **16px**（整像素才有干净的栅格边，且这半个
+ * 像素的欠量正好把实心图形压轻一点——codex 那枚是一整块不透明的圆角方，墨迹面积
+ * 249px² 对 bot 的 81px²，面积是追不平的，能追平的只有外框）。
  */
-.brandFace svg {
-  width: 18px;
-  height: 18px;
+.agentBadge[data-face='brand'] svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* Codex 的标志是单色的，暗色下反相才看得见。与配置页、`@` 菜单同一条处理。 */
-:global([data-scheme='dark']) .brandFace [data-agent-product-icon='codex'] {
+:global([data-scheme='dark']) .agentBadge[data-face='brand'] [data-agent-product-icon='codex'] {
   filter: invert(1);
 }

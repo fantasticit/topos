@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import type { AppShortcuts } from '@/features/preferences/model/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
+import { mentionPlainText } from '@/shared/lib/mention.js';
 import { useOpenOverlay } from '@/shared/ui/overlay-registry.js';
 
 import { paletteCommands } from '../model/palette-commands.js';
@@ -488,8 +489,12 @@ function workspaceName(props: CommandPaletteProps): string {
 function subjectOf(props: CommandPaletteProps, item: PaletteItem): string {
   const action = item.action;
   if (action.type !== 'archive-session') {
-    return item.title;
+    return mentionPlainText(item.title);
   }
   const target = props.sessions.find((one) => one.sessionId === action.sessionId);
-  return target?.title ?? target?.preview ?? item.title;
+  /*
+   * **这一格只吃字符串**（确认句子是 `归档任务「…」？`），画不了芯片。收成人话，
+   * 否则用户读到的是 `归档任务「@agent{claude|Claude Code} 你好」？`。
+   */
+  return mentionPlainText(target?.title ?? target?.preview ?? item.title);
 }

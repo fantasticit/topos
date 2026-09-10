@@ -64,6 +64,8 @@ export interface ExternalLog {
   readonly seq: number;
   readonly event: {
     readonly kind: string;
+    /** 事件发生的时刻。宿主原样交出任务事件，这一格一直都在，只是此前没有声明。 */
+    readonly at?: number;
     readonly text?: string;
     readonly data?: unknown;
     readonly blob?: unknown;

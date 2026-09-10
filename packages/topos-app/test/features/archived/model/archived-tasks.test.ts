@@ -62,3 +62,23 @@ describe('按工作区分组', () => {
     expect(groups[0]?.rows.map((one) => one.sessionId)).toEqual(['a', 'c']);
   });
 });
+
+describe('带引用的标题', () => {
+  const mentioned = row({ title: '@agent{claude|Claude Code} 你好' });
+
+  it('按屏幕上读到的名字搜得到', () => {
+    expect(matchArchived(mentioned, 'Claude Code')).toBe(true);
+  });
+
+  it('内部记法不是可搜索文本', () => {
+    expect(matchArchived(mentioned, '@agent{claude')).toBe(false);
+  });
+
+  /**
+   * 名字与后面那句话之间**在屏幕上是连着的**，在原文里隔着一个 `}`。这一条是拿原文
+   * 匹配与拿人话匹配唯一分得开的正向形态。
+   */
+  it('跨过芯片右边界的一段也搜得到', () => {
+    expect(matchArchived(row({ title: '@agent{claude|Claude Code}的报告' }), 'Code的')).toBe(true);
+  });
+});

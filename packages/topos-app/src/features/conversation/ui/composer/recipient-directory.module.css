@@ -1,22 +1,3 @@
-.directory {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  padding: 8px 12px;
-  color: hsl(var(--foreground) / 0.65);
-  font-size: var(--fs-xs);
-}
-.path {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* 「交给谁」是这一行的主语，其余是它的状语——降一档颜色，不与它争。 */
-.lead {
-  flex-shrink: 0;
-}
-
 /*
  * 目录那一枚芯片。**只摆末端那个名字**：整条绝对路径在一行里会把旁边每一样东西挤到换行，
  * 而人认的本来就是末端。完整路径进 `title` 与 `aria-label`——要核对的人拿得到，
@@ -49,14 +30,4 @@
 
 .chipButton:hover {
   background: var(--active-bg);
-}
-
-/* 配置入口是这一行里最次的一件事：只留图标，靠 `aria-label` 说清它是什么。 */
-.quiet {
-  margin-left: auto;
-  color: hsl(var(--foreground) / 0.45);
-}
-
-.quiet:hover {
-  color: hsl(var(--foreground) / 0.75);
 }

@@ -20,6 +20,7 @@ import { uploadFile, uploadFilePath } from '@/features/conversation/data/index.j
 import { type UiSession } from '@/features/conversation/model/index.js';
 import {
   explainArtifact,
+  LIBRARY_PAGE_LIMIT,
   loadAllArtifacts,
   revealArtifact,
   deleteArtifactFile,
@@ -206,14 +207,21 @@ async function runInstall(
  * 资料库切类型时**再问一次宿主**。本地滤一份进页时的快照，装进去之后新产出的
  * 图/报告都看不见；而「全部类型」的那份快照也覆盖不了「只要 image」——得把 kind
  * 带进 `library.search-all`，让这一档仍然跨空间。
+ *
+ * **每次都带上限**（`LIBRARY_PAGE_LIMIT`）：实测有工作区的资料库索引是 61,162 条 /
+ * 40 MB，不设上限时这一页拉一次就是几十兆过线。没回的件数经 `libraryOmitted` 进状态，
+ * 页顶那句交代靠它——少显示必须说出来，不能悄悄少。
  */
 async function refreshLibrary(
   bridge: HostBridge,
   kind: string,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  const library = await loadAllArtifacts(bridge, kind === '' ? undefined : { kind });
-  dispatch({ type: 'hydrate', library });
+  const page = await loadAllArtifacts(bridge, {
+    limit: LIBRARY_PAGE_LIMIT,
+    ...(kind === '' ? {} : { kind }),
+  });
+  dispatch({ type: 'hydrate', library: page.rows, libraryOmitted: page.omitted });
 }
 
 /**

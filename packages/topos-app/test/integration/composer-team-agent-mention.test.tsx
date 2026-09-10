@@ -120,6 +120,13 @@ describe('任务内继续点名当前小队成员', () => {
       ).not.toBeNull();
     });
     await userEvent.click(view.container.querySelector('[data-composer-send="send"]')!);
-    expect(String(onSend.mock.calls[0]?.[0]?.text ?? '')).toContain('@expert{slide-developer}');
+    /*
+     * **标识与名字一起写出去。** 只写标识的话，名字在序列化那一步就没了：之后任何一处
+     * 想把它画回芯片、或收成人话（归档列表、命令面板、读屏），拿到的都只有
+     * `slide-developer` 这种内部标识。
+     */
+    expect(String(onSend.mock.calls[0]?.[0]?.text ?? '')).toContain(
+      '@expert{slide-developer|幻灯片开发}',
+    );
   });
 });

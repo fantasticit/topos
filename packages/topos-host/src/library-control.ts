@@ -7,10 +7,12 @@ import type { ToposHost } from './host.js';
 import {
   artifactQueryOf,
   explainArtifact,
+  libraryPageOf,
   retrieveArtifact,
   retrieveHasUrlField,
   revealArtifact,
   searchLibrary,
+  searchQueryOf,
 } from './library-rpc.js';
 
 export async function handleLibrary(
@@ -26,7 +28,18 @@ export async function handleLibrary(
    * 任何单个工作区。
    */
   if (method === 'library.search-all') {
-    return host.searchAllArtifacts(artifactQueryOf(params));
+    /*
+     * **上限在这一侧生效，不是让客户端拉回去再截。**
+     *
+     * 那一档答过 61,094 行 / 38.5 MB（一条会话下的产物），整份过线本身就是代价——
+     * 主线程一次 JSON 解析、一份几万条的数组常驻 React 状态。截在这里省掉的正是它。
+     *
+     * 回的是信封而不是裸数组：截断之后界面必须说得出"其实有多少件"，否则用户看到的
+     * 是产物凭空少了一批。两件事只能一起回，理由全文在 `libraryPageOf`。
+     */
+    const query = artifactQueryOf(params);
+    const rows = await host.searchAllArtifacts(searchQueryOf(query));
+    return libraryPageOf(rows, query?.limit);
   }
   const workspace = await host.workspaceOf(
     optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),

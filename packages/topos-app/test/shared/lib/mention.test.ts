@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  mentionPlainText,
   parseMentions,
   sanitizeMentionPart,
   segmentsOf,
@@ -45,5 +46,31 @@ describe('mention token', () => {
     expect(parseMentions(token).map((span) => span.mention)).toEqual([
       { kind: 'file', id: 'a1', label: 'a1' },
     ]);
+  });
+});
+
+describe('expert 的名字', () => {
+  /**
+   * `expert` 从前不认 `id|label`，于是名字在序列化那一步就被丢掉了：写进事件的是
+   * `@expert{local-claude-code}`，任何一处再想显示「Claude Code」都无米可炊。
+   */
+  it('expert 与 agent、file 走同一套解析，往返不丢名字', () => {
+    const expert = { kind: 'expert' as const, id: 'local-claude-code', label: 'Claude Code' };
+    const token = serializeMention(expert);
+
+    expect(token).toContain('|');
+    expect(parseMentions(token).map((span) => span.mention)).toEqual([expert]);
+  });
+
+  it('拿不到 label 时退回 id，而不是丢掉整条', () => {
+    expect(parseMentions('@expert{local-claude-code}').map((span) => span.mention)).toEqual([
+      { kind: 'expert', id: 'local-claude-code', label: 'local-claude-code' },
+    ]);
+  });
+
+  it('收成人话时用的是名字，不是标识', () => {
+    expect(mentionPlainText('@expert{local-claude-code|Claude Code} 你好')).toBe(
+      '@Claude Code 你好',
+    );
   });
 });

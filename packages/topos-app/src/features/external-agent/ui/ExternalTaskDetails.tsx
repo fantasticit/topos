@@ -1,3 +1,4 @@
+import { ExecutionLogTimeline } from './ExecutionLogTimeline.js';
 import { ExternalTurnInfo } from './ExternalTurnInfo.js';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Tabs } from 'antd';
@@ -15,15 +16,6 @@ const FILE_STATES: Readonly<Record<string, string>> = {
   modified: '已修改',
   deleted: '已删除',
   'type-changed': '类型变更',
-};
-const LOG_KINDS: Readonly<Record<string, string>> = {
-  submitted: '提交指令',
-  input: '交付指令',
-  state: '状态',
-  authorization: '任务授权',
-  provider: '执行记录',
-  result: '结果',
-  merge: '合入',
 };
 
 export function ExternalTaskDetails(props: {
@@ -157,21 +149,31 @@ export function ExternalTaskDetails(props: {
           section={tab}
         />
 
-        <details className={styles.details} open hidden={tab !== 'logs'}>
-          <summary>执行日志与工具观察</summary>
-          <pre className={styles.code}>{logs.map(logText).join('\n')}</pre>
-          <Button
-            disabled={busy || logs.length === 0}
-            onClick={() =>
-              void perform(async () => {
-                const next = await port.logs(sessionId, task.id, logs.at(-1)?.seq);
-                setLogs((current) => [...current, ...next]);
-              })
-            }
-          >
-            加载后续日志
-          </Button>
-        </details>
+        {/*
+         * **执行日志是一条时间线，不是一份原始记录的转储。**
+         *
+         * 此前这里是 `logs.map(logText)` 倒进一个 `<pre>`：整条任务的内部记录原样摆出来，
+         * 一个想知道"它做了什么"的人读到的是标识、指纹、时间戳和进程号。那些字段没有被
+         * 删掉——它们退到每一步的「原始记录」里，排障时展开即是逐条原文。
+         */}
+        <div hidden={tab !== 'logs'} data-external-logs={task.id}>
+          <ExecutionLogTimeline
+            logs={logs}
+            provider={task.profile.provider}
+            taskStatus={task.status}
+            busy={busy}
+            {...(logs.length === 0
+              ? {}
+              : {
+                  onLoadMore: () => {
+                    void perform(async () => {
+                      const next = await port.logs(sessionId, task.id, logs.at(-1)?.seq);
+                      setLogs((current) => [...current, ...next]);
+                    });
+                  },
+                })}
+          />
+        </div>
         {task.queue.length > 0 ? (
           <details className={styles.details} open>
             <summary>排队指令（{task.queue.length}）</summary>
@@ -287,17 +289,6 @@ export function ExternalTaskDetails(props: {
     </Drawer>
   );
 }
-function logText(log: ExternalLog): string {
-  const event = log.event;
-  const data =
-    typeof event.data === 'object' && event.data !== null
-      ? (event.data as Record<string, unknown>)
-      : {};
-  const text =
-    event.text ?? (typeof data.text === 'string' ? data.text : JSON.stringify(event.data ?? ''));
-  return `[${log.seq} · ${LOG_KINDS[event.kind] ?? '记录'}] ${text}`;
-}
-
 /**
  * 交付概览：**这一轮在哪儿干的、花了多少、改动能不能审**。
  *

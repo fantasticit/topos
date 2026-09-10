@@ -20,6 +20,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { initialState } from '@/app/composition/app-state.js';
+import { PRIMARY_NAV } from '@/app/routing/nav.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import { type UiSession } from '@/features/conversation/model/session.js';
 
@@ -103,7 +104,11 @@ describe('折起来的侧栏', () => {
       // 「新建任务」那颗不在这一组里，它自己一格。
       .filter((one) => one !== 'new');
 
-    expect(order).toEqual(['assistants', 'library', 'expert-skills', 'catalog', 'tasks']);
+    /*
+     * **不再抄一份一级导航的顺序**：这条用例问的只有一件事——那枚补位的在不在最后。
+     * 抄下来的那份会在导航重排时红一次，而它红的地方与它要守的东西无关。
+     */
+    expect(order).toEqual([...PRIMARY_NAV, 'tasks']);
   });
 
   it('鼠标停上去，任务列在浮层里', async () => {

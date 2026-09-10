@@ -30,6 +30,8 @@ function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
   } as never;
 }
 
+import { LIBRARY_PAGE_LIMIT } from '@/features/library/data/library-commands.js';
+
 describe('把宿主能力接到当前工作区上', () => {
   it('按类型检索产物走 library.search-all，结果灌进资料库', async () => {
     const row = {
@@ -49,9 +51,13 @@ describe('把宿主能力接到当前工作区上', () => {
       'image',
     );
 
+    /*
+     * **上限也带过去。** 不带的话这一档会照旧答出几万行（实测 61,162 条 / 40 MB），
+     * 而屏幕上那句「共 N 份，此处显示最近 M 份」是靠回来的总数说的。
+     */
     expect([bridge.calls, actions]).toEqual([
-      [{ method: 'library.search-all', params: { kind: 'image' } }],
-      [{ type: 'hydrate', library: [row] }],
+      [{ method: 'library.search-all', params: { limit: LIBRARY_PAGE_LIMIT, kind: 'image' } }],
+      [{ type: 'hydrate', library: [row], libraryOmitted: 0 }],
     ]);
   });
 

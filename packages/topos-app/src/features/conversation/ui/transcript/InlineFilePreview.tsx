@@ -1,0 +1,202 @@
+import { Button } from 'antd';
+import {
+  ChevronRight,
+  FileCode2,
+  FileImage,
+  FileQuestion,
+  FileText,
+  PanelRight,
+} from 'lucide-react';
+import { type ReactNode } from 'react';
+
+import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
+import {
+  DiffView,
+  LibraryPreviewBody,
+  bytesFromBase64,
+  decodePreviewText,
+  previewModeOf,
+  type PreviewMode,
+  type RetrievedPayload,
+} from '@/features/library/index.js';
+import {
+  useInlineFile,
+  type InlineFileTab,
+} from '@/features/conversation/ui/transcript/inline-file-state.js';
+import styles from '@/features/conversation/ui/transcript/inline-file-preview.module.css';
+
+/**
+ * 对话流里的**内嵌文件卡**。
+ *
+ * 用户原话：「外部 agent 改的代码、改的图片，我要都能预览，否则我无法进行工作。」
+ * 从前这一行只是个入口——点它把「我的文件」那一栏拉出来，视线离开对话、上下文断掉。
+ * 现在它就地展开，预览正文**复用「我的文件」那一份**（`LibraryPreviewBody`）。
+ *
+ * **取内容是点开时才做的事**：一轮十件产物在进屏那一刻各拉一次 base64 全文，
+ * 等于把资料库那次 13.4 MB 的全量拉取搬进转录（`use-session-library.ts` 记着那笔账）。
+ *
+ * 状态机（含与右侧预览栏的互斥）在 `inline-file-state.ts`；这里只负责画。
+ */
+
+/** 折叠行左边那枚图标按预览种类分档；取不到内容时按文件名先猜一个。 */
+function iconOf(mode: PreviewMode): ReactNode {
+  if (mode === 'image') {
+    return <FileImage size={14} />;
+  }
+  if (mode === 'text') {
+    return <FileCode2 size={14} />;
+  }
+  if (mode === 'degraded') {
+    return <FileQuestion size={14} />;
+  }
+  return <FileText size={14} />;
+}
+
+/**
+ * 预览取不到时那句话。**三段式**（`rules/user-facing-copy.md`）：发生了什么 /
+ * 为什么 / 接下来做什么。宿主已经把原因写成人话了（`external-file-notice.ts`），
+ * 这里只负责在宿主什么都没说时兜住。
+ */
+function failureTextOf(reason: string | undefined): string {
+  if (reason !== undefined && reason.trim() !== '') {
+    return reason;
+  }
+  return '未取到该文件的内容快照：它可能已被清理，或当前无法读取。请在「资料库」中确认这份文件是否仍然可用，然后重试。';
+}
+
+function textOf(payload: RetrievedPayload | null): string {
+  return payload === null ? '' : decodePreviewText(bytesFromBase64(payload.bytes));
+}
+
+const TAB_LABELS: Record<InlineFileTab, string> = { diff: '差异', before: '改前', after: '改后' };
+const TABS: readonly InlineFileTab[] = ['diff', 'before', 'after'];
+
+function TabRow(props: { active: InlineFileTab; onPick: (tab: InlineFileTab) => void }) {
+  return (
+    <div className={styles.versions} data-inline-file-versions="true">
+      {TABS.map((tab) => (
+        <Button
+          key={tab}
+          size="small"
+          className={styles.versionTab ?? ''}
+          data-inline-file-version={tab}
+          aria-pressed={props.active === tab}
+          onClick={() => props.onPick(tab)}
+        >
+          {TAB_LABELS[tab]}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function HeadMeta(props: {
+  supersedes: string | undefined;
+  bytes: number | undefined;
+  outdated: boolean | undefined;
+}) {
+  return (
+    <span className={styles.meta}>
+      <span>{props.supersedes === undefined ? '新增' : '修改'}</span>
+      {props.bytes === undefined ? null : <span>{formatBytes(props.bytes)}</span>}
+      {props.outdated === true ? <span>已有更新版本</span> : null}
+    </span>
+  );
+}
+
+export function InlineFilePreview(props: {
+  artifactId: string;
+  name: string;
+  bytes?: number | undefined;
+  /** 这一版顶替了哪一版。有值即「修改」，没有即「新增」。 */
+  supersedes?: string | undefined;
+  /** 它自己已被更新版本顶替。 */
+  outdated?: boolean | undefined;
+  onRetrieve: (id: string) => Promise<RetrievedPayload | undefined>;
+  /**
+   * 把这件产物摆到侧边预览栏里。那一栏上有下载与「在文件管理器中打开」，卡片里没有。
+   * **两者互斥**（见 `inline-file-state.ts`）：一份内容同一时刻只出现一次。
+   */
+  onOpenSidePreview?: ((id: string) => void) | undefined;
+  /** 右侧预览栏此刻摆的是哪一件，以及怎么关掉它。互斥靠这两格。 */
+  sidePreviewId?: string | undefined;
+  onCloseSidePreview?: (() => void) | undefined;
+}) {
+  const view = useInlineFile(props);
+  const { phase, payload, previous, tab } = view;
+  const shown = tab === 'before' && previous !== null ? previous : payload;
+  const mode = previewModeOf(shown?.mediaType ?? '', props.name);
+  const textual = mode === 'text' || mode === 'markdown';
+  const open = phase === 'expanded' || phase === 'failed';
+  /** 「差异」那一档只有在真有前一版时才存在——新增的文件没有可比的对象。 */
+  const diffing = previous !== null && tab === 'diff';
+  return (
+    <div
+      className={styles.card ?? ''}
+      data-inline-file={props.artifactId}
+      data-inline-file-name={props.name}
+      data-inline-file-state={phase}
+      data-inline-file-open={String(open)}
+      data-inline-file-change={props.supersedes === undefined ? 'added' : 'modified'}
+      data-inline-file-tab={previous === null ? 'after' : tab}
+      {...(props.outdated === true ? { 'data-inline-file-outdated': 'true' } : {})}
+      {...(phase === 'expanded' ? { 'data-inline-file-mode': mode } : {})}
+      {...(props.bytes === undefined ? {} : { 'data-inline-file-bytes': String(props.bytes) })}
+    >
+      <Button
+        type="text"
+        className={styles.head ?? ''}
+        block
+        aria-expanded={open}
+        data-artifact-card={props.artifactId}
+        onClick={view.toggle}
+      >
+        <span className={styles.chevron} aria-hidden="true">
+          <ChevronRight size={14} />
+        </span>
+        <span className={styles.icon} aria-hidden="true">
+          {iconOf(mode)}
+        </span>
+        <span className={styles.name} title={props.name}>
+          {props.name}
+        </span>
+        <HeadMeta supersedes={props.supersedes} bytes={props.bytes} outdated={props.outdated} />
+      </Button>
+      {props.onOpenSidePreview === undefined ? null : (
+        <Button
+          type="text"
+          size="small"
+          className={styles.sideEntry ?? ''}
+          aria-label="在右侧预览栏中放大查看"
+          title="在右侧预览栏中放大查看"
+          data-artifact-open={props.artifactId}
+          icon={<PanelRight size={14} />}
+          onClick={view.openSide}
+        />
+      )}
+      {phase === 'loading' ? (
+        <div className={styles.skeleton} data-inline-file-skeleton="true" aria-hidden="true">
+          <span className={styles.skeletonBar} />
+          <span className={styles.skeletonBar} />
+          <span className={styles.skeletonBar} />
+        </div>
+      ) : null}
+      {phase === 'failed' ? (
+        <p className={styles.failure} data-inline-file-failure="true">
+          {failureTextOf(view.failure)}
+        </p>
+      ) : null}
+      <div className={styles.body}>
+        <div className={styles.bodyInner}>
+          <div className={styles.bodyContent} data-inline-file-body="true">
+            {previous === null ? null : <TabRow active={tab} onPick={view.setTab} />}
+            {diffing ? (
+              <DiffView before={textOf(previous)} after={textOf(payload)} textual={textual} />
+            ) : null}
+            {diffing || shown === null ? null : <LibraryPreviewBody item={shown} mode={mode} />}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

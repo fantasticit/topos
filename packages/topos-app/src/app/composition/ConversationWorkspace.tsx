@@ -35,6 +35,8 @@ interface ConversationWorkspaceProps {
   historicalFinishedAts?: readonly (number | undefined)[] | undefined;
   historicalRunIds?: readonly (string | undefined)[] | undefined;
   library: readonly LibraryRow[];
+  /** 宿主按上限没有回的件数。转录顶上那句降级交代靠它。 */
+  libraryOmitted: number;
   board: TeamBoardData;
   subagentLog?: SubagentLogPort | undefined;
   workTree?: readonly WorkItemView[] | undefined;
@@ -50,6 +52,12 @@ interface ConversationWorkspaceProps {
   readonly externalExecution?: ExternalExecutionLookup | undefined;
   readonly error: ReactNode;
   readonly onOpenLibrary: () => void;
+  /**
+   * 取一件产物的内容。**内嵌文件卡就地展开靠它**（`InlineFilePreview.tsx`）——
+   * 不给就退回老形态：点一下把预览栏拉出来。
+   */
+  readonly onRetrieve?:
+    ((id: string) => Promise<{ mediaType: string; bytes: string } | undefined>) | undefined;
   /**
    * 这条会话此刻排着的那几句话。**只用来判断"用户刚把话交出去"**（`lastUserSignal`）——
    * 队列本身画在输入框那一条，不归这一层管。
@@ -122,12 +130,14 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                       externalTurnActions={props.externalTurnActions}
                       externalExecution={props.externalExecution}
                       library={props.library}
+                      libraryOmitted={props.libraryOmitted}
                       board={props.board}
                       scrollPaneRef={view.setPane}
                       onOpenLibrary={() => {
                         props.onOpenLibrary();
                       }}
                       onOpenFile={view.openTranscriptArtifact}
+                      {...(props.onRetrieve === undefined ? {} : { onRetrieve: props.onRetrieve })}
                       {...(props.subagentLog === undefined
                         ? {}
                         : { subagentLog: props.subagentLog })}

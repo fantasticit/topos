@@ -120,6 +120,18 @@ describe('成员执行走外部任务', () => {
     expect(String(failed)).toContain('Claude Code');
   });
 
+  it('原文过长时留的是**尾巴**——命令行把失败原因写在最后一行', async () => {
+    // 前面是横幅与版本号，真正有用的那句在末尾：砍头留尾才留得住它。
+    const banner = 'Claude Code CLI v1.2.3 starting up. '.repeat(40);
+    const { failed } = await run({
+      outcome: { status: 'failed', error: `${banner}Invalid API key · 请先登录`, text: '' },
+    });
+
+    expect(String(failed)).toContain('Invalid API key');
+    // 截了要看得出来：留了个记号，而不是让人以为原文就是这么开头的。
+    expect(String(failed)).toContain('…');
+  });
+
   it('跑完了却一个字都没交回，算失败而不是交一份空结论', async () => {
     const { failed } = await run({ outcome: { text: '' } });
 

@@ -21,8 +21,10 @@ import {
 } from '@topos/core/extension';
 
 import { collectOutputDir, type DigestCache } from './artifact/collect.js';
+import { COLLECT_ROUND_LIMIT, collectLimitedMessageOf } from './artifact/collect-policy.js';
 import {
   ARTIFACT_COLLECT_FAILED_CODE,
+  ARTIFACT_COLLECT_LIMITED_CODE,
   DEFAULT_OUTPUT_DIRNAME,
   announcedArtifacts,
   artifactConfigOf,
@@ -109,7 +111,7 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
     }
     await next();
     try {
-      await collectOutputDir({
+      const outcome = await collectOutputDir({
         digests,
         // 收录到的每一件都要上线：宣告接在资料库的发布口上，两条产生路径共用。
         library: announcedArtifacts(run, config),
@@ -117,6 +119,25 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
         dir,
         origin: { sessionId: payload.sessionId, runId: payload.runId },
       });
+      /*
+       * **收满即停要说出来。**
+       *
+       * 静默少收几份的形态是：用户在资料库里数不齐，只能以为那几份根本没生成，
+       * 而没有任何一处说得出为什么（`rules/user-facing-copy.md` 明令禁止）。
+       *
+       * **不做"一条会话只说一遍"的抑制。** 那道抑制被独立 review 挖出过三次错
+       * （按工作区记会让第二条会话一个字都看不到、按运行记等于没抑制、拿会话对象
+       * 当键在桌面端每轮都是新键——全文在 `topos-artifact-collect-guard` 的 D3b）。
+       * 而这条通知每一轮说的是**新的事实**（这一轮又剩下几份没收），本身不是重复。
+       */
+      if (outcome.skipped > 0) {
+        config.events?.({
+          type: 'notice',
+          level: 'warn',
+          code: ARTIFACT_COLLECT_LIMITED_CODE,
+          message: collectLimitedMessageOf(dirname, COLLECT_ROUND_LIMIT, outcome.skipped),
+        });
+      }
     } catch (error) {
       config.events?.({
         type: 'notice',

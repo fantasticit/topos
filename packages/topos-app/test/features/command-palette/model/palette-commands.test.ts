@@ -4,6 +4,7 @@ import {
   paletteCommands,
   type CommandContext,
 } from '@/features/command-palette/model/palette-commands.js';
+import { PRIMARY_NAV, routeForNav } from '@/app/routing/nav.js';
 import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/index.js';
 
 const base: CommandContext = {
@@ -50,12 +51,17 @@ describe('命令表', () => {
     expect(withSession?.danger).toBe(true);
   });
 
-  it('主导航的五个去处都有一条前往命令', () => {
+  it('主导航的五个去处都有一条前往命令，顺序跟着侧边栏那张表走', () => {
+    /*
+     * **顺序不再各写一遍。** `palette-commands.ts` 自称"顺序与侧边栏一致"，而侧边栏那
+     * 张表（`PRIMARY_NAV`）改过之后，这里不会有任何东西报错——那句话就只是句话。
+     * 「工作区」不在一级导航里（它没有自己的一格），排在最前。
+     */
     expect(
       paletteCommands(base)
         .filter((item) => item.action.type === 'route')
         .map((item) => (item.action.type === 'route' ? item.action.route : '')),
-    ).toEqual(['workspaces', 'assistants', 'library', 'expert-skills', 'connectors']);
+    ).toEqual(['workspaces', ...PRIMARY_NAV.map(routeForNav)]);
   });
 
   it('命令一律属于命令那一类，不混进别的分组', () => {

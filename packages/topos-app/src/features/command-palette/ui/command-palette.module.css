@@ -233,6 +233,17 @@
   white-space: nowrap;
 }
 
+/*
+ * **芯片在结果行里的退化形态。**
+ *
+ * `.title` 是单行截断的，而芯片是 `inline-flex`——`text-overflow` 管不到它，挤不下时
+ * 只会被从中间硬切。给它一个上限之后，超长的名字在芯片内部自己省略，用户看到的最差
+ * 情况是"名字少几个字"，而不是半枚被裁断的胶囊，更不会是内部记法原文。
+ */
+.title [data-mention-kind] {
+  max-width: 14em;
+}
+
 .mark {
   background: hsl(var(--tone-amber) / 0.24);
   color: inherit;

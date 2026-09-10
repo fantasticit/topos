@@ -1,6 +1,8 @@
 import { FileText } from 'lucide-react';
 
 import { isArtifactOverflowRow } from '@/features/conversation/model/transcript/transcript-artifacts.js';
+import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';
+import type { RetrievedPayload } from '@/features/library/index.js';
 import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
@@ -16,6 +18,9 @@ export function ArtifactShelf(props: {
   rows: readonly GuiRow[];
   onOpenLibrary?: (() => void) | undefined;
   onOpenArtifact?: ((id: string) => void) | undefined;
+  onRetrieve?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
+  sidePreviewId?: string | undefined;
+  onCloseSidePreview?: (() => void) | undefined;
 }) {
   return (
     <div className={styles.artifactShelf} data-artifact-shelf="true" aria-label="本轮产物">
@@ -25,6 +30,9 @@ export function ArtifactShelf(props: {
           row={row}
           onOpenLibrary={props.onOpenLibrary}
           onOpenArtifact={props.onOpenArtifact}
+          onRetrieve={props.onRetrieve}
+          sidePreviewId={props.sidePreviewId}
+          onCloseSidePreview={props.onCloseSidePreview}
         />
       ))}
     </div>
@@ -35,6 +43,16 @@ export function ArtifactRow(props: {
   row: GuiRow;
   onOpenLibrary?: (() => void) | undefined;
   onOpenArtifact?: ((id: string) => void) | undefined;
+  /**
+   * 取这件产物的内容。**给了就地展开，不给沿用老形态**（点一下把预览栏拉出来）。
+   *
+   * 命令行与还没接上取件口的宿主都会落到不给那一档，那时这一行仍是个能用的入口，
+   * 而不是一张点开永远在加载的卡。
+   */
+  onRetrieve?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
+  /** 右侧预览栏此刻摆的是哪一件，以及怎么关掉它——内嵌卡与那一栏互斥。 */
+  sidePreviewId?: string | undefined;
+  onCloseSidePreview?: (() => void) | undefined;
 }) {
   if (isArtifactOverflowRow(props.row)) {
     return (
@@ -46,6 +64,21 @@ export function ArtifactRow(props: {
   }
   const bytes = props.row.bytes;
   const artifactId = props.row.id.replace(/^artifact-/, '');
+  if (props.onRetrieve !== undefined) {
+    return (
+      <InlineFilePreview
+        artifactId={artifactId}
+        name={props.row.name ?? artifactId}
+        bytes={bytes}
+        supersedes={props.row.supersedes}
+        outdated={props.row.status === 'superseded'}
+        onRetrieve={props.onRetrieve}
+        onOpenSidePreview={props.onOpenArtifact}
+        sidePreviewId={props.sidePreviewId}
+        onCloseSidePreview={props.onCloseSidePreview}
+      />
+    );
+  }
   return (
     <div
       role="button"

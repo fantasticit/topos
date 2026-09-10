@@ -34,6 +34,8 @@ interface WorkspaceRoutesProps {
     ((rows: readonly LibraryRow[], signal: AbortSignal) => Promise<void>) | undefined;
   externalAgents?: ExternalAgentPort | undefined;
   library: readonly LibraryRow[];
+  /** 宿主按上限没有回的件数。「我的文件」页顶那句降级交代靠它。 */
+  libraryOmitted: number;
   onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
   actions?: HostActions | undefined;
   workspaces: readonly ListedWorkspace[];
@@ -85,6 +87,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
       {state.route === 'library' ? (
         <LibraryPane
           items={props.library}
+          omitted={props.libraryOmitted}
           workspaces={props.workspaces}
           sessions={state.sessions}
           onAddToTask={props.onAddFilesToTask}

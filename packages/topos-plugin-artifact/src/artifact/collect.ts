@@ -14,14 +14,18 @@
  * 收录不是「把工作区所有文件都收进来」：只有**这个目录**里的东西才是交付物，
  * 临时脚本、依赖目录与日志留在工作区别处，一个都不进资料库。
  *
- * **这里曾经有过第三条：一道体量闸门（超过 200 份整批不收）。它被撤掉了**，裁决与代价
- * 写在 `openspec/changes/topos-artifact-collect-guard/design.md` 的 D1–D3b。撤的理由是它
- * 会把一次合法的大交付整批拒收，而用户拿不到任何东西；留下的代价也写在那里，一句话：
- * 交付目录里躺着什么，资料库和对象库就照单全收多大——**别在这里重新发明它**，要治先去
- * 读那份 change 的「已知口子」。
+ * **第三条曾经是「超过 200 份整批不收」，那一道已被撤销**（裁决在
+ * `openspec/changes/topos-artifact-collect-guard/design.md` 的 D1–D3b）：它会把一次合法的
+ * 大交付整批拒收，而用户拿不到任何东西。**不要把它重新发明回来。**
+ *
+ * 现在这里有的是**两道形态不同的护栏**（`collect-policy.ts`，裁决在
+ * `openspec/changes/topos-library-scale-guard/design.md`）：一份「根本不是交付物」的
+ * 忽略清单（判据是这个文件由谁写下，不是它多大、什么后缀），以及一条**收满即停**的
+ * 单轮上限——超限的用户拿到 `COLLECT_ROUND_LIMIT` 份加一条通知，而不是零份。
  */
 import path from 'node:path';
 
+import { COLLECT_ROUND_LIMIT, isIgnoredCollectPath } from './collect-policy.js';
 import { digestOf } from './digest.js';
 import type { ArtifactFs } from './ports.js';
 import type { PublishArtifactInput } from './publish.js';
@@ -68,6 +72,11 @@ export interface CollectOutputInput {
    * 本模块逐字与改动前相同。
    */
   readonly digests?: DigestCache | undefined;
+  /**
+   * 单轮收录上限，缺省 {@link COLLECT_ROUND_LIMIT}。**可覆盖只为让用例说得清**——
+   * 用例要造 501 个文件才碰得到缺省值，而那测的是文件系统不是这里的判据。
+   */
+  readonly limit?: number | undefined;
 }
 
 /**
@@ -97,6 +106,21 @@ export interface CollectedArtifact {
   readonly supersededPrevious: boolean;
 }
 
+/**
+ * 一轮收录的结果。**「没收的有几份」必须交出去**，不能只回收到的那些：
+ * 调用方要据它发通知（`register.ts`），而静默少收正是本仓明令禁止的形态。
+ */
+export interface CollectOutcome {
+  readonly collected: readonly CollectedArtifact[];
+  /**
+   * 撞上单轮上限之后**没有收录**的候选文件数；没撞上即 0。
+   *
+   * 数的是"还剩几个没看"，不是"目录里有几个"：忽略规则挡掉的那些与早已收过的那些
+   * 都不在里面——把它们算进去，用户会照着一个虚高的数字去整理一个其实没问题的目录。
+   */
+  readonly skipped: number;
+}
+
 /** 名称即相对输出目录的路径，统一用 `/`：层级是有意义的，`report/2024/q1.csv` 不该被压平。 */
 function nameOf(dir: string, file: string): string {
   return path.relative(dir, file).replaceAll('\\', '/');
@@ -111,17 +135,35 @@ function nameOf(dir: string, file: string): string {
  * 名字不同但摘要相同也不收录：显式发布用人读的名字、目录收录再用文件名，会把
  * 同一份东西并排成两条。
  */
-export async function collectOutputDir(
-  input: CollectOutputInput,
-): Promise<readonly CollectedArtifact[]> {
-  const files = await input.fs.listFiles(input.dir);
+export async function collectOutputDir(input: CollectOutputInput): Promise<CollectOutcome> {
+  const listed = await input.fs.listFiles(input.dir);
+  /*
+   * **忽略规则在这里就把候选削掉**，而不是在循环里补一个 `continue`：削在前面，
+   * 「还剩几份没收」那个数字才不会把访达的 `.DS_Store` 与 `node_modules/` 里的
+   * 几万个文件算进去——那个数字是要给用户看的。判据本身写在 `collect-policy.ts`，
+   * 一处常量，不散成几个 if。
+   */
+  const files = listed.filter((file) => !isIgnoredCollectPath(nameOf(input.dir, file.path)));
   if (files.length === 0) {
-    return [];
+    return { collected: [], skipped: 0 };
   }
   const known = await indexExisting(input.library, input.origin.sessionId);
 
+  const limit = input.limit ?? COLLECT_ROUND_LIMIT;
   const collected: CollectedArtifact[] = [];
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
+    /*
+     * **收满即停，并把剩下几份交出去。**
+     *
+     * 数的是**真的发布出去的份数**（`collected.length`），不是扫过几个：没变过的
+     * 文件在下面那一步就被判成"收过了"，一个安静躺着的大目录因此不会每轮都撞线。
+     *
+     * 这不是那道被撤销的「整批不收」闸门（design D1–D3b）：那一档超限的用户拿到
+     * **零份**，这一档拿到 `limit` 份，外加一条说得出下一步的通知。
+     */
+    if (collected.length >= limit) {
+      return { collected, skipped: files.length - index };
+    }
     const name = nameOf(input.dir, file.path);
     /*
      * **先拿摘要，字节能省则省。** 一个没动过的文件的摘要上一轮已经算过，而它接下来
@@ -164,7 +206,7 @@ export async function collectOutputDir(
     known.add(artifact);
     collected.push({ artifact, supersededPrevious: previousId !== undefined });
   }
-  return collected;
+  return { collected, skipped: 0 };
 }
 
 /**

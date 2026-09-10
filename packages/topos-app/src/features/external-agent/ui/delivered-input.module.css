@@ -1,0 +1,140 @@
+/*
+ * 「实际发送内容」的分层（初稿 S20 · assets/ux-execution-log-v1.png 的 G 段）。
+ * 颜色全部走调色板 token，亮暗两档同一份规则。
+ */
+
+.delivered {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* 本轮指令：这段里最重要的一句，因此给它自己的一格与一条色边。 */
+.instruction {
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-left: 2px solid hsl(var(--tone-teal));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+  overflow-wrap: anywhere;
+}
+.instruction h4 {
+  margin: 0 0 6px;
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.notice {
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.6);
+}
+
+.historyHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.6);
+}
+.historyHead b {
+  color: hsl(var(--foreground));
+  font-weight: 600;
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+}
+/* 助理侧压一层浅底，谁说的一眼分得开——不靠颜色本身传达状态。 */
+.message[data-message-role='assistant'] {
+  background: hsl(var(--muted) / 0.5);
+}
+
+.messageHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.55);
+}
+.author {
+  font-weight: 600;
+  color: hsl(var(--foreground) / 0.8);
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone-amber) / 0.14);
+  color: hsl(var(--tone-amber));
+}
+
+.body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+}
+.body :global(.markdown-flow) > :first-child {
+  margin-top: 0;
+}
+
+.more {
+  padding: 0;
+  height: auto;
+  font-size: var(--fs-2xs);
+}
+
+.raw {
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.6);
+}
+.raw summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+.raw pre {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  max-height: 40vh;
+  overflow: auto;
+  background: hsl(var(--muted));
+  border-radius: var(--radius-chip);
+  font-family: var(--font-mono);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.plain {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 40vh;
+  overflow: auto;
+  background: hsl(var(--muted));
+  border-radius: var(--radius-chip);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

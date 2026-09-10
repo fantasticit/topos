@@ -74,6 +74,8 @@ describe('打开一个工作区', () => {
   });
 });
 
+import { SESSION_LIBRARY_LIMIT } from '@/features/library/data/library-commands.js';
+
 describe('当前打开的那条会话', () => {
   it('只问它自己那几件产物，且把会话带给宿主', async () => {
     const host = createFakeHost();
@@ -85,7 +87,8 @@ describe('当前打开的那条会话', () => {
     await waitFor(() => {
       expect(host.calls).toContainEqual({
         method: 'library.search-all',
-        params: { sessionId: 'a' },
+        // 上限一起带过去：按会话筛之后仍可能是几万条（实测一条会话 61,094 件）。
+        params: { sessionId: 'a', limit: SESSION_LIBRARY_LIMIT },
       });
     });
   });
@@ -102,6 +105,30 @@ describe('当前打开的那条会话', () => {
 
     await waitFor(() => {
       expect(actions).toContain('hydrate');
+    });
+  });
+
+  /**
+   * **被上限截掉了几件，这个数必须一路落到状态里。**
+   *
+   * 转录顶上那句「共 N 份，此处显示最近 M 份」是从它算出来的。这一格漏了的形态是：
+   * 请求带着上限发出去了、宿主也如实截了、屏幕上却一个字都没有——用户看到的是产物
+   * 凭空少了一批，而那与"根本没生成"长得一模一样。
+   */
+  it('宿主截掉了几件，那个数落进状态', async () => {
+    const host = createFakeHost();
+    host.call = async (method: string) =>
+      method === 'library.search-all' ? { items: [], total: 61_094 } : [];
+    const omitted: (number | undefined)[] = [];
+
+    renderHook(() => {
+      useSessionLibrary(host, 'a', (action) => {
+        omitted.push(action.libraryOmitted);
+      });
+    });
+
+    await waitFor(() => {
+      expect(omitted).toEqual([61_094]);
     });
   });
 

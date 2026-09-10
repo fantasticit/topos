@@ -1,7 +1,7 @@
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert, Button } from 'antd';
 import { Copy, TriangleAlert, Terminal } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
 import { noticeToneOf } from '@/shared/lib/agent-identity.js';
@@ -63,11 +63,17 @@ import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.j
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 import {
   ExplainOverlay,
+  LibraryTruncationNotice,
   PreviewOverlay,
   openLibraryRow,
   type RetrievedPayload,
 } from '@/features/library/index.js';
-import type { ArtifactExplanation } from '@/features/library/model/index.js';
+import {
+  libraryIndexOf,
+  libraryItemOf,
+  type ArtifactExplanation,
+  type LibraryIndex,
+} from '@/features/library/model/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { durationTextOf, timeTextOf } from '@/shared/lib/moment-text.js';
@@ -116,6 +122,14 @@ export function TranscriptPane(props: {
   transcript: TranscriptState;
   session: UiSession | undefined;
   library?: readonly LibraryRow[];
+  /**
+   * 上面那份产物表里，**宿主按上限没有回的件数**。
+   *
+   * 有它就在转录顶上说一句「这条任务共产生 N 份文件，此处显示最近 M 份」。
+   * 不说的话用户看到的是产物凭空少了一批，而没有任何一处解释得了
+   * （`rules/user-facing-copy.md`：静默降级不可接受）。
+   */
+  libraryOmitted?: number;
   onOpenLibrary?: () => void;
   onOpenFile?: (id: string) => void;
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
@@ -154,7 +168,12 @@ export function TranscriptPane(props: {
   const [mountedAt] = useState(() => Date.now());
   const today = props.today ?? mountedAt;
   const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
-  const onOpenFile = mentionFileOpener(props, setPreview, setExplained);
+  /*
+   * **按标识查一条产物走表，不扫整份数组**（全文在 `library-index.ts`）。
+   * 这一路挂在"点开转录里的一行"上，每点一次扫一遍是它本来就不该有的形状。
+   */
+  const libraryIndex = useMemo(() => libraryIndexOf(props.library ?? []), [props.library]);
+  const onOpenFile = mentionFileOpener(props, libraryIndex, setPreview, setExplained);
   /*
    * **先过滤，再取末尾那一窗。**
    *
@@ -193,10 +212,15 @@ export function TranscriptPane(props: {
       .filter((row) => row.kind === 'artifact' && row.status === 'superseded')
       .map((row) => row.id),
   );
-  const artifacts = sessionArtifactsOf(
-    props.library ?? [],
-    props.session?.sessionId ?? null,
-  ).filter((item) => !superseded.has(`artifact-${item.id}`));
+  /*
+   * **这一遍是整份产物表上的线性扫描**，因此按"表 + 会话"记忆一次：会话没换、表没换
+   * 时不必每次重画都重算。上限落地之后表已经小了，但这一句本来就不该跟着每一帧走。
+   */
+  const sessionArtifacts = useMemo(
+    () => sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null),
+    [props.library, props.session?.sessionId],
+  );
+  const artifacts = sessionArtifacts.filter((item) => !superseded.has(`artifact-${item.id}`));
   const artifactRowsByBlock = artifactRowsByBlockOf(
     surfaceBlocks,
     props.historicalRunIds ?? [],
@@ -213,6 +237,18 @@ export function TranscriptPane(props: {
     >
       <div className={styles.conversationPane} data-scroll-pane="true" ref={props.scrollPaneRef}>
         <div className={styles.list}>
+          {/*
+           * **少显示了就得说出来，且要说在正文之前。**
+           *
+           * 这一份产物表是带上限拉回来的（`SESSION_LIBRARY_LIMIT`）。不说的话，
+           * 一条产出过六万份文件的会话在屏幕上看起来就是"产物少了一批"，而用户没有
+           * 任何办法分辨那是被截断了还是根本没生成。
+           */}
+          <LibraryTruncationNotice
+            surface="transcript"
+            shown={sessionArtifacts.length}
+            omitted={props.libraryOmitted ?? 0}
+          />
           {blocks.map((block, index) => {
             if (block.kind === 'user') {
               return (
@@ -246,6 +282,9 @@ export function TranscriptPane(props: {
                 historicalArtifacts={artifactRowsByBlock.get(block.rows[0]?.id ?? '') ?? []}
                 onOpenLibrary={props.onOpenLibrary}
                 {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
+                {...(props.onRetrieve === undefined ? {} : { onRetrieve: props.onRetrieve })}
+                {...(preview === null ? {} : { sidePreviewId: preview.id })}
+                onCloseSidePreview={() => setPreview(null)}
                 {...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog })}
               />
             );
@@ -439,6 +478,9 @@ function AssistantTurn(props: {
   board: TeamBoardData;
   onOpenLibrary?: (() => void) | undefined;
   onOpenArtifact?: ((id: string) => void) | undefined;
+  onRetrieve?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
+  sidePreviewId?: string | undefined;
+  onCloseSidePreview?: (() => void) | undefined;
   historicalDurationMs?: number | undefined;
   historicalFinishedAt?: number | undefined;
   historicalArtifacts?: readonly GuiRow[] | undefined;
@@ -545,6 +587,9 @@ function AssistantTurn(props: {
               rows={artifacts}
               onOpenLibrary={props.onOpenLibrary}
               onOpenArtifact={props.onOpenArtifact}
+              onRetrieve={props.onRetrieve}
+              sidePreviewId={props.sidePreviewId}
+              onCloseSidePreview={props.onCloseSidePreview}
             />
           </section>
         )}
@@ -853,6 +898,7 @@ function mentionFileOpener(
     onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
     onExplain?: (id: string) => Promise<ArtifactExplanation | undefined>;
   },
+  index: LibraryIndex,
   setPreview: (value: (RetrievedPayload & { id: string; name: string }) | null) => void,
   setExplained: (value: ArtifactExplanation | null) => void,
 ): ((id: string) => void) | undefined {
@@ -868,23 +914,6 @@ function mentionFileOpener(
     if (props.onRetrieve === undefined && props.onExplain === undefined) {
       return;
     }
-    void openLibraryRow(libraryItemOf(id, props.library ?? []), props, setPreview, setExplained);
-  };
-}
-
-function libraryItemOf(id: string, library: readonly LibraryRow[]): LibraryRow {
-  const found = library.find((item) => item.id === id);
-  if (found !== undefined) {
-    return found;
-  }
-  return {
-    id,
-    name: id,
-    kind: 'other',
-    status: 'available',
-    bytes: 0,
-    createdAt: 0,
-    mediaType: 'application/octet-stream',
-    sessionId: '',
+    void openLibraryRow(libraryItemOf(id, index), props, setPreview, setExplained);
   };
 }

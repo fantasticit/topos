@@ -110,11 +110,9 @@ describe('控制面资产与资料库 RPC', () => {
         method: 'library.search-all',
         params: { kind: 'image' },
       });
-      expect(
-        'result' in filtered &&
-          Array.isArray(filtered.result) &&
-          filtered.result.map((row: { name?: string }) => row.name),
-      ).toEqual(['chart.png']);
+      const page =
+        'result' in filtered ? (filtered.result as { items: { name?: string }[] }) : undefined;
+      expect(page?.items.map((row) => row.name)).toEqual(['chart.png']);
     });
   });
 

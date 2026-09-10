@@ -1,0 +1,372 @@
+/**
+ * **外部 Agent 改的文件，就在对话流里展开看。**
+ *
+ * 用户原话：「外部 agent 改的代码、改的图片，我要都能预览，否则我无法进行工作。」
+ * 从前那一行只是个入口——点它把「我的文件」那一栏拉出来，视线离开对话。
+ *
+ * 这一组守的是**行为**，不是样子：卡在不在、点开取没取内容、预览按哪一档走、
+ * 收起回没回去、取不到时说不说话。文案与配色一个字都不断言。
+ */
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  applyFrame,
+  emptyTranscript,
+} from '@/features/conversation/model/transcript/transcript-model.js';
+import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
+import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
+import type { ServerFrame } from '@topos/core/protocol';
+
+afterEach(cleanup);
+
+function frame(seq: number, event: Record<string, unknown>, runId = 'r1'): ServerFrame {
+  return { v: 1, runId, seq, ts: seq, kind: 'event', event } as never;
+}
+
+function fold(frames: readonly ServerFrame[]): TranscriptState {
+  return frames.reduce(applyFrame, emptyTranscript());
+}
+
+function artifactOf(id: string, name: string, mediaType: string) {
+  return {
+    id,
+    name,
+    kind: 'code',
+    mediaType,
+    bytes: 42,
+    digest: `sha256-${id}`,
+    createdAt: 1,
+    labels: [],
+    origin: { runId: 'r1' },
+    locator: `blob://${id}`,
+  };
+}
+
+function card(id: string): Element | null {
+  return document.querySelector(`[data-inline-file="${id}"]`);
+}
+
+function head(id: string): Element {
+  return card(id)!.querySelector('button')!;
+}
+
+function stateOf(id: string): string | null | undefined {
+  return card(id)?.getAttribute('data-inline-file-state');
+}
+
+describe('对话流里的内嵌文件回显', () => {
+  it('折叠态先不取内容，点开才取，再点收回折叠态', async () => {
+    const state = fold([
+      frame(1, { type: 'message.delta', channel: 'answer', text: '改好了' }),
+      frame(2, {
+        type: 'artifact.published',
+        artifact: artifactOf('a1', 'src/answer.ts', 'text/plain'),
+      }),
+    ]);
+    const retrieve = vi.fn(async () =>
+      Promise.resolve({ mediaType: 'text/plain', bytes: btoa('const answer = 42;') }),
+    );
+
+    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+
+    expect(stateOf('a1')).toBe('collapsed');
+    expect(retrieve).not.toHaveBeenCalled();
+
+    fireEvent.click(head('a1'));
+    await waitFor(() => {
+      expect(stateOf('a1')).toBe('expanded');
+    });
+    expect(retrieve).toHaveBeenCalledWith('a1');
+    expect(card('a1')?.getAttribute('data-inline-file-mode')).toBe('text');
+    expect(card('a1')?.getAttribute('data-inline-file-open')).toBe('true');
+
+    fireEvent.click(head('a1'));
+    expect(stateOf('a1')).toBe('collapsed');
+    expect(card('a1')?.getAttribute('data-inline-file-open')).toBe('false');
+
+    // 收回来的内容不再重取：同一件产物在一条会话里只拉一次。
+    fireEvent.click(head('a1'));
+    await waitFor(() => {
+      expect(stateOf('a1')).toBe('expanded');
+    });
+    expect(retrieve).toHaveBeenCalledTimes(1);
+  });
+
+  it('图片走图片那一档，二进制落到降级档', async () => {
+    const state = fold([
+      frame(1, {
+        type: 'artifact.published',
+        artifact: artifactOf('img', 'ui/hero.png', 'image/png'),
+      }),
+      frame(2, {
+        type: 'artifact.published',
+        artifact: artifactOf('bin', 'out/app.bin', 'application/octet-stream'),
+      }),
+    ]);
+    const retrieve = vi.fn(async (id: string) =>
+      Promise.resolve(
+        id === 'img'
+          ? { mediaType: 'image/png', bytes: btoa('PNG') }
+          : { mediaType: 'application/octet-stream', bytes: btoa(' ') },
+      ),
+    );
+
+    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+
+    fireEvent.click(head('img'));
+    await waitFor(() => {
+      expect(card('img')?.getAttribute('data-inline-file-mode')).toBe('image');
+    });
+    expect(card('img')?.querySelector('img')).not.toBeNull();
+
+    fireEvent.click(head('bin'));
+    await waitFor(() => {
+      expect(card('bin')?.getAttribute('data-inline-file-mode')).toBe('degraded');
+    });
+    expect(card('bin')?.querySelector('[data-preview-degraded]')).not.toBeNull();
+  });
+
+  it('替换过的文件报成修改并给出改前那一版，新出现的文件只报新增', async () => {
+    const state = fold([
+      frame(1, {
+        type: 'artifact.published',
+        artifact: artifactOf('v1', 'src/a.ts', 'text/plain'),
+      }),
+      frame(2, {
+        type: 'artifact.published',
+        artifact: artifactOf('v2', 'src/a.ts', 'text/plain'),
+      }),
+      frame(3, { type: 'artifact.superseded', id: 'v1', by: 'v2' }),
+      frame(4, {
+        type: 'artifact.published',
+        artifact: artifactOf('n1', 'src/b.ts', 'text/plain'),
+      }),
+    ]);
+    const retrieve = vi.fn(async (id: string) =>
+      Promise.resolve({ mediaType: 'text/plain', bytes: btoa(`BODY_${id}`) }),
+    );
+
+    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+
+    expect(card('v2')?.getAttribute('data-inline-file-change')).toBe('modified');
+    expect(card('n1')?.getAttribute('data-inline-file-change')).toBe('added');
+    expect(card('v1')).toBeNull();
+
+    fireEvent.click(head('v2'));
+    await waitFor(() => {
+      expect(card('v2')?.querySelector('[data-inline-file-versions]')).not.toBeNull();
+    });
+    expect(retrieve.mock.calls.map(([id]) => id)).toEqual(['v2', 'v1']);
+
+    fireEvent.click(card('v2')!.querySelector('[data-inline-file-version="before"]')!);
+    expect(
+      card('v2')
+        ?.querySelector('[data-inline-file-version="before"]')
+        ?.getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('取不到内容时卡片落到失败态并给出一段说明，不停在加载中', async () => {
+    const state = fold([
+      frame(1, {
+        type: 'artifact.published',
+        artifact: artifactOf('gone', 'src/x.ts', 'text/plain'),
+      }),
+    ]);
+    const retrieve = vi.fn(async () => Promise.reject(new Error('RETRIEVE_FAILED')));
+
+    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+
+    fireEvent.click(head('gone'));
+    await waitFor(() => {
+      expect(stateOf('gone')).toBe('failed');
+    });
+    const failure = card('gone')?.querySelector('[data-inline-file-failure]');
+    expect(failure).not.toBeNull();
+    expect((failure?.textContent ?? '').trim().length).toBeGreaterThan(0);
+  });
+
+  it('没有取件口时退回原来的入口行，不摆一张点开永远加载的卡', () => {
+    const state = fold([
+      frame(1, {
+        type: 'artifact.published',
+        artifact: artifactOf('a1', 'src/a.ts', 'text/plain'),
+      }),
+    ]);
+
+    render(<TranscriptPane transcript={state} session={undefined} />);
+
+    expect(card('a1')).toBeNull();
+    expect(document.querySelector('[data-artifact-card="a1"]')).not.toBeNull();
+  });
+
+  it('点开内嵌预览不会同时打开右侧预览栏，转录列宽度不变', async () => {
+    const state = fold([
+      frame(1, {
+        type: 'artifact.published',
+        artifact: artifactOf('a1', 'src/answer.ts', 'text/plain'),
+      }),
+    ]);
+    const retrieve = vi.fn(async () =>
+      Promise.resolve({ mediaType: 'text/plain', bytes: btoa('const answer = 42;') }),
+    );
+
+    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+
+    fireEvent.click(head('a1'));
+    await waitFor(() => {
+      expect(stateOf('a1')).toBe('expanded');
+    });
+    // 右侧那一栏一开，转录列的栅格就从一栏变两栏——同一份内容并排两遍，列还被挤窄一半。
+    expect(
+      document.querySelector('[data-view="transcript"]')?.getAttribute('data-preview-open'),
+    ).toBe('false');
+    expect(document.querySelector('[data-preview-overlay]')).toBeNull();
+  });
+
+  it('放大到右侧预览栏时内嵌那一份收起来，同一份内容同一时刻只出现一次', async () => {
+    const state = fold([
+      frame(1, {
+        type: 'artifact.published',
+        artifact: artifactOf('a1', 'src/answer.ts', 'text/plain'),
+      }),
+    ]);
+    const retrieve = vi.fn(async () =>
+      Promise.resolve({ mediaType: 'text/plain', bytes: btoa('const answer = 42;') }),
+    );
+
+    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+
+    fireEvent.click(head('a1'));
+    await waitFor(() => {
+      expect(stateOf('a1')).toBe('expanded');
+    });
+
+    fireEvent.click(document.querySelector('[data-artifact-open="a1"]')!);
+    await waitFor(() => {
+      expect(document.querySelector('[data-preview-overlay]')).not.toBeNull();
+    });
+    expect(stateOf('a1')).toBe('collapsed');
+
+    // 反过来也成立：再点开内嵌那一份，右侧那一栏让位。
+    fireEvent.click(head('a1'));
+    await waitFor(() => {
+      expect(stateOf('a1')).toBe('expanded');
+    });
+    expect(document.querySelector('[data-preview-overlay]')).toBeNull();
+  });
+
+  it('有前一版时默认停在差异档，增删改三类各自数得出来', async () => {
+    const state = fold([
+      frame(1, {
+        type: 'artifact.published',
+        artifact: artifactOf('v1', 'src/a.ts', 'text/plain'),
+      }),
+      frame(2, {
+        type: 'artifact.published',
+        artifact: artifactOf('v2', 'src/a.ts', 'text/plain'),
+      }),
+      frame(3, { type: 'artifact.superseded', id: 'v1', by: 'v2' }),
+    ]);
+    const retrieve = vi.fn(async (id: string) =>
+      Promise.resolve({
+        mediaType: 'text/plain',
+        bytes: btoa(id === 'v1' ? 'keep\nold\ndrop\n' : 'keep\nnew\n'),
+      }),
+    );
+
+    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+
+    fireEvent.click(head('v2'));
+    await waitFor(() => {
+      expect(card('v2')?.getAttribute('data-inline-file-tab')).toBe('diff');
+    });
+    const diff = card('v2')?.querySelector('[data-diff-view]');
+    expect(diff?.getAttribute('data-diff-status')).toBe('ready');
+    // old → new 成对，算「改」；drop 无人接手，算「删」。
+    expect(diff?.getAttribute('data-diff-changed')).toBe('1');
+    expect(diff?.getAttribute('data-diff-removed')).toBe('1');
+    expect(diff?.getAttribute('data-diff-added')).toBe('0');
+    expect(card('v2')?.querySelectorAll('[data-diff-line="removed"]')).toHaveLength(2);
+    expect(card('v2')?.querySelectorAll('[data-diff-line="added"]')).toHaveLength(1);
+    expect(card('v2')?.querySelectorAll('[data-diff-paired="true"]')).toHaveLength(2);
+  });
+
+  it('切到改后就不再画差异，切回来又回到差异', async () => {
+    const state = fold([
+      frame(1, {
+        type: 'artifact.published',
+        artifact: artifactOf('v1', 'src/a.ts', 'text/plain'),
+      }),
+      frame(2, {
+        type: 'artifact.published',
+        artifact: artifactOf('v2', 'src/a.ts', 'text/plain'),
+      }),
+      frame(3, { type: 'artifact.superseded', id: 'v1', by: 'v2' }),
+    ]);
+    const retrieve = vi.fn(async (id: string) =>
+      Promise.resolve({ mediaType: 'text/plain', bytes: btoa(`BODY_${id}`) }),
+    );
+
+    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+
+    fireEvent.click(head('v2'));
+    await waitFor(() => {
+      expect(card('v2')?.querySelector('[data-diff-view]')).not.toBeNull();
+    });
+
+    fireEvent.click(card('v2')!.querySelector('[data-inline-file-version="after"]')!);
+    expect(card('v2')?.getAttribute('data-inline-file-tab')).toBe('after');
+    expect(card('v2')?.querySelector('[data-diff-view]')).toBeNull();
+    expect(card('v2')?.querySelector('[data-preview-text]')).not.toBeNull();
+
+    fireEvent.click(card('v2')!.querySelector('[data-inline-file-version="diff"]')!);
+    expect(card('v2')?.querySelector('[data-diff-view]')).not.toBeNull();
+  });
+
+  it('图片没有逐行差异，差异那一档给出交代并指向改前改后两档', async () => {
+    const state = fold([
+      frame(1, { type: 'artifact.published', artifact: artifactOf('p1', 'ui/a.png', 'image/png') }),
+      frame(2, { type: 'artifact.published', artifact: artifactOf('p2', 'ui/a.png', 'image/png') }),
+      frame(3, { type: 'artifact.superseded', id: 'p1', by: 'p2' }),
+    ]);
+    const retrieve = vi.fn(async (id: string) =>
+      Promise.resolve({ mediaType: 'image/png', bytes: btoa(`PNG_${id}`) }),
+    );
+
+    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+
+    fireEvent.click(head('p2'));
+    await waitFor(() => {
+      expect(card('p2')?.querySelector('[data-diff-view]')).not.toBeNull();
+    });
+    expect(card('p2')?.querySelector('[data-diff-notice]')).not.toBeNull();
+    expect(card('p2')?.querySelectorAll('[data-diff-line]')).toHaveLength(0);
+
+    fireEvent.click(card('p2')!.querySelector('[data-inline-file-version="before"]')!);
+    expect(card('p2')?.querySelector('img')).not.toBeNull();
+  });
+
+  it('新增文件没有可比的对象，不摆一排只会重复内容的页签', async () => {
+    const state = fold([
+      frame(1, {
+        type: 'artifact.published',
+        artifact: artifactOf('n1', 'src/b.ts', 'text/plain'),
+      }),
+    ]);
+    const retrieve = vi.fn(async () =>
+      Promise.resolve({ mediaType: 'text/plain', bytes: btoa('fresh') }),
+    );
+
+    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+
+    fireEvent.click(head('n1'));
+    await waitFor(() => {
+      expect(stateOf('n1')).toBe('expanded');
+    });
+    expect(card('n1')?.querySelector('[data-inline-file-versions]')).toBeNull();
+    expect(card('n1')?.querySelector('[data-diff-view]')).toBeNull();
+    expect(card('n1')?.getAttribute('data-inline-file-change')).toBe('added');
+  });
+});

@@ -5,3 +5,19 @@ export {
   openLibraryRow,
   type RetrievedPayload,
 } from '@/features/library/ui/AppLibrary.js';
+/**
+ * 「我的文件」那一片的预览正文**是全应用唯一一份**。
+ *
+ * 对话流里的内嵌文件卡（`InlineFilePreview.tsx`）用的就是它：用户在两处看同一个文件时
+ * 不该看到两种东西，而"再写一份轻量的"是这类重复的标准开场白。
+ */
+export { LibraryPreviewBody } from '@/features/library/ui/LibraryPreviewBody.js';
+export {
+  bytesFromBase64,
+  decodePreviewText,
+  previewModeOf,
+  type PreviewMode,
+} from '@/features/library/model/library-preview.js';
+/** 逐行差异：算在 `model/text-diff.ts`（纯函数），画在这里。转录的内嵌卡与本页共用。 */
+export { DiffView } from '@/features/library/ui/DiffView.js';
+export { LibraryTruncationNotice } from '@/features/library/ui/LibraryTruncationNotice.js';

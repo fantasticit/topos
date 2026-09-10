@@ -98,6 +98,11 @@ const EXPECTED: Readonly<Record<string, number>> = {
   /** 制品库的文本预览面板——这张面板存在的唯一理由就是把内容读出来、抄出去。 */
   /** 纯文本预览与 Markdown 预览各自都是需要复制的内容容器。 */
   'features/library/ui/LibraryPreviewBody.tsx': 2,
+  /**
+   * 差异那一栏的正文行。**这一屏存在的理由就是把改动读出来、抄出去**——用户拿它去
+   * 复现、去贴给别人问"这一行为什么这么改"，而桌面壳整页禁选。
+   */
+  'features/library/ui/DiffView.tsx': 1,
   /** 会话被锁时那句宿主原话——注释自己写着"排障时唯一的线索"。 */
   'features/conversation/ui/SubmitError.tsx': 1,
   /**

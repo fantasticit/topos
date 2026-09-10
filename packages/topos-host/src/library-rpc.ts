@@ -14,7 +14,7 @@ import {
 import { existsSync, statSync } from 'node:fs';
 
 import { HostError } from './errors.js';
-import { optionalString } from './json-rpc.js';
+import { optionalCount, optionalString } from './json-rpc.js';
 import { deliveredPathOf, revealCommandOf, revealPath, revealTargetOf } from './reveal.js';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
 
@@ -128,13 +128,79 @@ export function artifactQueryOf(params: Record<string, unknown>): ArtifactQuery 
     throw new HostError('INVALID_PARAMS', 'kind 不是合法产物类型。', { rpcCode: -32602 });
   }
   const sessionId = optionalString(params, 'sessionId');
-  if (kindRaw === undefined && sessionId === undefined) {
+  const limit = optionalCount(params, 'limit');
+  if (kindRaw === undefined && sessionId === undefined && limit === undefined) {
     return undefined;
   }
   return {
     ...(kindRaw === undefined ? {} : { kind: kindRaw }),
     ...(sessionId === undefined ? {} : { sessionId }),
+    ...(limit === undefined ? {} : { limit }),
   };
+}
+
+/**
+ * 检索这一步该用的条件：**把 `limit` 摘掉**。
+ *
+ * `limit` 不是筛选条件，是"回多少行"。跨空间那一档要先把每个工作区的结果并起来、
+ * 全局按时间倒序排一遍，才谈得上"最近 N 件"；把它下发到每个工作区，得到的是
+ * "每个空间各自最近 N 件"——空间一多，答出来的行数比上限还大，而排序是错的。
+ *
+ * **总数也会跟着错**：分片截断之后没有任何一处还说得出"其实有多少件"，而界面上那句
+ * 「共 N 件，此处显示最近 M 件」正是靠它。少了它，降级就变成静默少显示。
+ */
+export function searchQueryOf(query: ArtifactQuery | undefined): ArtifactQuery | undefined {
+  if (query === undefined || query.limit === undefined) {
+    return query;
+  }
+  const rest = Object.fromEntries(
+    Object.entries(query).filter(([field]) => field !== 'limit'),
+  ) as ArtifactQuery;
+  return Object.keys(rest).length === 0 ? undefined : rest;
+}
+
+/**
+ * 一页产物：**行 + 这一档一共有多少件**。
+ *
+ * ## 为什么必须是信封，不能只回一个数组
+ *
+ * 实测事故：一条会话下面躺着 61,094 件产物（一次任务把 74,349 个文件的构建产物树
+ * 放进了交付目录），`library.search-all { sessionId }` 答出 **38.5 MB**，整份进
+ * webview、进 React 状态——打开那条会话就是白屏。
+ *
+ * 上限因此必须在**这一侧**生效：拉回去再截等于那 38.5 MB 已经过了线，代价一分没省。
+ * 而截断之后界面必须说得出"其实有多少件"，否则用户看到的是产物凭空少了一批
+ * （`rules/user-facing-copy.md`：静默降级不可接受）。这两件事只能一起回，
+ * 于是形状是信封。
+ *
+ * ## 总数数的是「这一档本来会列出来的」
+ *
+ * 也就是过完 `listable`（交付目录里已经没有的那些不列）之后的数。用列举前的原始条数
+ * 会得到一个用户在任何一页上都数不出来的数字。
+ */
+export interface LibraryPage<T> {
+  readonly items: readonly T[];
+  readonly total: number;
+}
+
+/**
+ * 全局按创建时间倒序取前 `limit` 行。
+ *
+ * **排序在截断之前，且是全局的**：跨空间那一档的行是按工作区一段一段接起来的
+ * （`searchUserArtifacts` 的 `flat()`），不排就截，取到的是"第一个工作区的最近 N 件"，
+ * 而用户问的是"我最近产出了什么"。
+ *
+ * 不给上限即整份回去，`total` 与行数相等——老调用方与命令行那条路逐字不变。
+ */
+export function libraryPageOf<T extends { readonly createdAt: number }>(
+  rows: readonly T[],
+  limit: number | undefined,
+): LibraryPage<T> {
+  if (limit === undefined) {
+    return { items: rows, total: rows.length };
+  }
+  const ordered = [...rows].sort((left, right) => right.createdAt - left.createdAt);
+  return { items: ordered.slice(0, limit), total: rows.length };
 }
 
 /**

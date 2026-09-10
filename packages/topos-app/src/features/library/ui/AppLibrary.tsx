@@ -1,3 +1,4 @@
+import { LibraryTruncationNotice } from './LibraryTruncationNotice.js';
 import { useLibrarySelection } from './use-library-selection.js';
 import { LibraryPreviewBody } from './LibraryPreviewBody.js';
 import { Button, Typography, Input, Select, Table } from 'antd';
@@ -8,6 +9,7 @@ import { AppModal } from '../../../shared/ui/AppOverlay.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { humanBytes } from '../../../shared/lib/human-bytes.js';
+import { mentionPlainText } from '@/shared/lib/mention.js';
 import { foldLibraryDuplicates } from '../model/library-dedupe.js';
 import type { ArtifactExplanation } from '../model/library-explain.js';
 import { previewModeOf, type RetrievedPayload } from '../model/library-preview.js';
@@ -63,6 +65,13 @@ export function LibraryPane(props: {
    * 切类型时问宿主。**不给就只在本地滤**：无宿主的用例仍能收窄已灌进页的那份表。
    */
   onKindChange?: ((kind: string) => void) | undefined;
+  /**
+   * 宿主按上限**没有回**的件数。
+   *
+   * 有它就在页顶说一句「共 N 份，此处显示最近的 M 份」并说清怎么把数量降下来。
+   * 静默少显示会让用户以为文件丢了（`rules/user-facing-copy.md`）。
+   */
+  omitted?: number | undefined;
   /**
    * 在系统文件管理器里打开这件产物所在的位置。
    *
@@ -170,6 +179,16 @@ export function LibraryPane(props: {
   }, [canAsk]);
   return (
     <section data-view="library" className={styles.page}>
+      {/*
+       * **少列了就得说出来，且说在筛选条之前。** 这一页是带上限拉回来的
+       * （`LIBRARY_PAGE_LIMIT`）：实测有工作区的资料库索引是 61,162 条 / 40 MB，
+       * 不设上限时这一页拉一次就是几十兆过线、整页白屏。
+       */}
+      <LibraryTruncationNotice
+        surface="library"
+        shown={items.length}
+        omitted={props.omitted ?? 0}
+      />
       <header className={styles.toolbar}>
         <div className={styles.kindFilter} data-library-kind-filter="true">
           <Filter size={15} aria-hidden />
@@ -493,6 +512,23 @@ export function filterLibrary(
 ): readonly LibraryRow[] {
   const needle = query.trim().toLowerCase();
   /*
+   * **任务名匹配的是屏幕上那句话，不是事件里那一串。** 树上任务那一层的名字就是会话
+   * 标题，里面存的是 `@agent{claude|Claude Code}`；拿原文去匹配，用户打「Claude Code」
+   * 搜不全，而搜得到的是没有人会去打的 `@agent{claude`。收人话与画芯片读的是同一份
+   * 解析（`shared/lib/mention.ts`），两边不会漂移。
+   *
+   * **收人话摊在循环外**，不是每行一遍。这一档答的是整个工作区的全量产物（`library.search`
+   * 上那段实测：32532 行 / 13.4 MB），而这个函数每敲一个字就重跑一遍——命令面板那一处
+   * 因此刻意只在任务那一档收、放过文件名。这里的任务名本来就是按会话查的，收成一张表
+   * 反而把原来那句每行一次的 `sessions.find` 一并去掉了。
+   */
+  const spokenTaskNames = new Map(
+    sessions.map((session) => [
+      session.sessionId,
+      mentionPlainText(session.preview ?? '').toLowerCase(),
+    ]),
+  );
+  /*
    * **折叠接在这条唯一的漏斗上**：所有进表格的行都过它。接在渲染处的话，
    * 将来多一个入口（导出、统计）就会各自看到不同的行数。
    */
@@ -501,12 +537,12 @@ export function filterLibrary(
       return false;
     }
     const workspaceName = workspaces.find((workspace) => workspace.id === item.workspaceId)?.name;
-    const taskName = sessions.find((session) => session.sessionId === item.sessionId)?.preview;
+    const taskName = spokenTaskNames.get(item.sessionId);
     return (
       needle === '' ||
       item.name.toLowerCase().includes(needle) ||
       workspaceName?.toLowerCase().includes(needle) === true ||
-      taskName?.toLowerCase().includes(needle) === true
+      taskName?.includes(needle) === true
     );
   });
 }
