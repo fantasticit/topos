@@ -14,20 +14,13 @@
 
 ## 二、实现
 
-- [x] Red：`liquid-glass-contract.test.ts` 7 条，落地前 6 条全红（A-6 那条后补）
+- [x] Red：`liquid-glass-contract.test.ts` 落地前 6 条全红；经两轮 review 后扩到 21 条
 - [x] Green：改 `packages/topos-app/src/shared/theme/liquid-glass.css` 的 token 层
 - [x] Refactor：对比度判定抽到 `test/shared/theme/contrast-support.ts`，
       `primary-button-contrast.test.ts` 改用同一份，消除两处实现
-- [x] Wire：五个新 token 全部有消费者，无死 token。**判据用命令而不是记数字**——
-      数字会随后续改动失效（第一版记的「accent 7 处」在删掉主按钮外发光之后就不对了）：
-
-      ```bash
-                      for t in glass-canvas-far glass-canvas-near glass-accent glass-accent-text glass-shade; do
-                        printf '%s: 定义 %s / 消费 %s\n' "$t" \
-                          "$(grep -c -- "--$t:" packages/topos-app/src/shared/theme/liquid-glass.css)" \
-                          "$(grep -rc -- "var(--$t)" packages/topos-app/src | awk -F: '{n+=$2} END{print n+0}')"
-                      done   # 每一行的「消费」都必须 > 0
-                      ```
+- [x] Wire：新增的 token 全部有消费者，无死 token。**判据用命令而不是记数字**——
+      数字会随后续改动失效（第一版记的「accent 7 处」在删掉主按钮外发光之后就不对了）。
+      判据见下方代码块。
 
 - [x] 变异检验：每个变异点都被杀死，且还原后 `git diff --stat` 为空。
       **不记 md5**——第一版记的那个快照值在后续两次改动后就对不上了，
@@ -42,17 +35,31 @@
 
 - [x] 对照初稿逐项验收，实现截图前缀 `implemented-`，与初稿的 `ux-` 区分
 
+Wire 的判据（每一行的「消费」都必须 > 0）：
+
+```bash
+for t in glass-canvas-far glass-canvas-near glass-accent glass-accent-text \
+         glass-accent-hover glass-accent-active glass-shade; do
+  printf '%s: 定义 %s / 消费 %s\n' "$t" \
+    "$(grep -c -- "--$t:" packages/topos-app/src/shared/theme/liquid-glass.css)" \
+    "$(grep -rc -- "var(--$t)" packages/topos-app/src | awk -F: '{n+=$2} END{print n+0}')"
+done
+```
+
+> 这个代码块**刻意放在列表项之外**：嵌在 `- [x]` 里时 prettier 每跑一次就把它再往右
+> 推 4 格，永远收敛不了，于是 `prettier --check` 在这个文件上永远不会绿。
+
 ### 验收结果
 
-| 编号                 | 结果                                                                     |
-| -------------------- | ------------------------------------------------------------------------ |
-| A-1 亮色无深色块     | 通过。`implemented-light.png` 与初稿 `ux-after-light.png` **逐字节一致** |
-| A-2 暗色层级清楚     | 通过。`implemented-dark.png` 与初稿 **逐字节一致**                       |
-| A-3 主按钮对比度     | 通过。测试守住，暗 5.20:1 / 亮 7.28:1                                    |
-| A-4 边缘厚度         | 通过。`implemented-edge.png` 与初稿 `ux-edge-after.png` **逐字节一致**   |
-| A-5 窄窗口 430px     | 通过，但与初稿有差异，原因见下                                           |
-| A-6 降低透明度偏好   | 通过。补了一条测试钉住两档模糊都置 `none`                                |
-| A-7 其它风格不受影响 | 通过。全部改动都在 `[data-native-style='liquid-glass']` 作用域内         |
+| 编号                 | 结果                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| A-1 亮色无深色块     | 通过。`implemented-light.png` 与初稿 `ux-after-light.png` **逐字节一致**                                                 |
+| A-2 暗色层级清楚     | 通过。`implemented-dark.png` 与初稿 **逐字节一致**                                                                       |
+| A-3 主按钮对比度     | 通过。**常态** 暗 5.20:1 / 亮 7.28:1；**指向** 6.65 / 8.53；**按下** 8.00 / 9.87。底与字均取层叠赢家比对，一个都不硬编码 |
+| A-4 边缘厚度         | 通过。`implemented-edge.png` 与初稿 `ux-edge-after.png` **逐字节一致**                                                   |
+| A-5 窄窗口 430px     | 通过，但与初稿有差异，原因见下                                                                                           |
+| A-6 降低透明度偏好   | 通过。8 条测试：亮暗两档各查三档表面的层叠赢家来自降级块且 alpha ≥ 0.9，另查两档模糊置 `none`                            |
+| A-7 其它风格不受影响 | 通过。全部改动都在 `[data-native-style='liquid-glass']` 作用域内                                                         |
 
 ### 实现与初稿的三处偏差
 
@@ -146,6 +153,26 @@ antd 6 的交互态规则是
 这份工具原先**一个消费者都没有**（文件头点名的 `glass-cascade` / `glass-backdrop-budget`
 在仓库里从未存在过）。现在它的消费者是 `liquid-glass-contract.test.ts`，文件头已更正。
 
+### 第三轮复核
+
+| 编号                                        | 结论                   | 处置                                                                                                                   |
+| ------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **N-3 声称已做、实际没做**                  | **成立，最严重的一条** | 见下                                                                                                                   |
+| 测试注释「antd 换个写法时这条会先红」不成立 | 成立                   | 已删。`ANTD_INTERACTIVE_SPECIFICITY` 是硬编码常量，antd 改写法只会**静默失效**不会红；已在注释里写明这是它守不住的东西 |
+| `4.34:1` 引用的是另一档饱和度               | 成立                   | 已改为两个数都给（60% 档 4.34、64% 档 4.46），说明提亮是被对比度堵死的                                                 |
+| `css-cascade.js` 重复 import                | 成立                   | 已合并                                                                                                                 |
+| hover / active / focus 三态同色，按下无反馈 | 成立                   | 新增 `--glass-accent-active`，`:active` 单列一条规则（暗 8.00:1 / 亮 9.87:1）                                          |
+| `tasks.md` 的 prettier 不幂等               | 成立                   | 代码块从 `- [x]` 列表项里拉到顶层，已验证连跑两次 `--write` 后 `--check` 绿                                            |
+
+#### 那条「勾了没做」
+
+第二轮的表里写着「N-3 … A-3 限定为『常态与交互态』，A-6 改为 8 条」，而**验收结果那张表
+一个字都没动**。根因是一次 `str.replace()` **静默失败**：prettier 把表格补齐成对齐格式后
+加了空格，我的匹配串按原样写，没命中也没报错。
+
+这正是 `CLAUDE.md` 点名「实测抓到过三回，全是文本替换静默失败」的那一种。
+**本轮起所有文本替换一律带 `assert`**，本次修正连同 CSS 与测试的每一处改动都是这么做的。
+
 ## 四、已知口子
 
 - **对比度这条缺陷不只在液态玻璃**。本次只修这一个内置风格；其余四个内置风格
@@ -161,7 +188,13 @@ antd 6 的交互态规则是
 - **`contrast-support.ts` 的正则会把带 alpha 的值当成不透明解析**（m-8）。
   `hsl(H S% L% / 0.88)` 会被读成不透明色。当前调用方传的都是不透明值，没踩到，
   但这是个安静的口子。
-- **未在真实桌面 app 里跑过**。验收基于还原真实布局与真实 CSS 的原型页，
-  以及对 antd 注入规则特异度的实测（`:where(.css-hash).ant-btn` = 0-1-0）。
+- **未在真实桌面 app 里跑过**。验收基于还原真实布局与真实 CSS 的原型页，以及在 jsdom 里
+  用真实 `antdTheme()` 渲染按钮后**穷举 antd 注入的每一条规则**：能碰主按钮底/字的最高
+  特异度就是 0-4-0（`…ant-btn:not(:disabled):not(.ant-btn-disabled):hover` 与同形的
+  `:active`），本仓交互态规则是 0-5-1，稳赢。`:hover` 的真实渲染未在浏览器里验证过。
+- **`ANTD_INTERACTIVE_SPECIFICITY` 是硬编码的 0-4-0**。antd 哪天把自己的规则写得更高，
+  这条测试不会红、会静默失效。堵它要去 dump antd 的规则实算，成本不小，当前不做。
+- **hover 时那圈 1px 白边会消失**（存量，非本次引入）。antd 的 hover 规则里那条 `border:`
+  简写也是 0-4-0，会把常态的 `border-color` 覆盖掉。`origin/main` 就是如此，不在本次范围。
 - **`--glass-accent-text` 两档同值**（都是近白）。若将来某一档的 accent 变浅到白字不达标，
   这个 token 要拆成两档——测试会先红。

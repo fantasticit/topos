@@ -45,11 +45,14 @@
    */
   --glass-accent-text: 0 0% 100%;
   /*
-   * hover / active 那一档。**压暗而不是提亮**：白字要守住 4.5:1，而这个色相往上提
-   * 到 62% 就只剩 4.34:1 了（实测）。深色界面里「按下去变深」本来也更自然。
-   * 这一档白字实测 6.65:1。
+   * 指向那一档。**压暗而不是提亮**：白字要守住 4.5:1，而这个色相往上提到 62%
+   * 就守不住了——按常态那档饱和度（60%）算是 4.34:1，按本档饱和度（64%）算是
+   * 4.46:1，两个都低于 4.5。提亮这条路是被对比度堵死的，不是审美选择。
+   * 本档白字实测 6.65:1。
    */
   --glass-accent-hover: 258 64% 53%;
+  /* 按下去要与指向区分得开，再深一档。白字实测 8.00:1。 */
+  --glass-accent-active: 258 66% 48%;
 
   /* 表面。饱和度收到 16%，靠明度分层而不是靠色相。 */
   --glass-tint: 258 16% 15%;
@@ -112,6 +115,8 @@
   --glass-accent: 258 58% 50%;
   /* 同样压暗 5 点、饱和提 4 点，白字实测 8.53:1。 */
   --glass-accent-hover: 258 62% 45%;
+  /* 按下去那一档，白字实测 9.87:1。 */
+  --glass-accent-active: 258 64% 40%;
   --glass-tint: 264 30% 97%;
   --glass-surface: hsl(var(--glass-tint) / 0.72);
   --glass-surface-soft: hsl(var(--glass-tint) / 0.5);
@@ -251,10 +256,18 @@ html[data-native-style='liquid-glass'] :where(.ant-btn-primary) {
  */
 html[data-native-style='liquid-glass'] .ant-btn-primary:not(:disabled):not(.ant-btn-disabled):hover,
 html[data-native-style='liquid-glass']
-  .ant-btn-primary:not(:disabled):not(.ant-btn-disabled):active,
-html[data-native-style='liquid-glass']
   .ant-btn-primary:not(:disabled):not(.ant-btn-disabled):focus-visible {
   background-color: hsl(var(--glass-accent-hover));
+  color: hsl(var(--glass-accent-text));
+}
+
+/*
+ * **按下去单列一档**：三态同色的话，点击那一下没有任何视觉反馈。
+ * 排在 hover 之后，同特异度靠源序赢。
+ */
+html[data-native-style='liquid-glass']
+  .ant-btn-primary:not(:disabled):not(.ant-btn-disabled):active {
+  background-color: hsl(var(--glass-accent-active));
   color: hsl(var(--glass-accent-text));
 }
 

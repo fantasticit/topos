@@ -30,13 +30,17 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { matchesRoot, parseCss, winnerOf, type CssDeclaration } from '../../css-cascade.js';
+import {
+  matchesRoot,
+  parseCss,
+  specificityOf,
+  winnerOf,
+  type CssDeclaration,
+} from '../../css-cascade.js';
 import { MIN_TEXT_CONTRAST, contrastOf } from './contrast-support.js';
 
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src');
 const CSS = readFileSync(path.join(srcDir, 'shared/theme/liquid-glass.css'), 'utf8');
-
-import { specificityOf } from '../../css-cascade.js';
 
 /**
  * **antd 交互态规则的特异度**：
@@ -123,12 +127,14 @@ describe('液态玻璃：主操作按钮的字看得见', () => {
       expect(contrastOf(text, accent)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
     });
 
-    it(`${label}档：hover 的底与字对比度达到 ${String(MIN_TEXT_CONTRAST)}:1`, () => {
-      const hover = cascadeWinner('--glass-accent-hover', attributes, [])?.value ?? '';
-      const text = cascadeWinner('--glass-accent-text', attributes, [])?.value ?? '';
+    for (const state of ['--glass-accent-hover', '--glass-accent-active'] as const) {
+      it(`${label}档：${state} 的底与字对比度达到 ${String(MIN_TEXT_CONTRAST)}:1`, () => {
+        const background = cascadeWinner(state, attributes, [])?.value ?? '';
+        const text = cascadeWinner('--glass-accent-text', attributes, [])?.value ?? '';
 
-      expect(contrastOf(text, hover)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
-    });
+        expect(contrastOf(text, background)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+      });
+    }
   }
 
   /**
@@ -263,7 +269,11 @@ describe('液态玻璃：主按钮的底与字由同一条规则接管', () => {
    * 与常态的靛紫底白字整个反转。而 spec 那条「底色与文字由同一处接管」
    * 没有状态限定词，hover 直接违反它。
    *
-   * 判据钉在**特异度**上而不是「规则长什么样」：antd 换个写法时这条会先红。
+   * 判据钉在**特异度**上而不是「规则长什么样」，这样换个等价写法不会误报。
+   *
+   * **它守不住什么**：`ANTD_INTERACTIVE_SPECIFICITY` 是写死在这里的常量，没有一处
+   * 从 antd 推导。antd 哪天把自己的规则写得更高，这条**不会红，会静默失效**——
+   * 要堵这个口子得去 dump antd 注入的规则实算，成本不小，当前不做。
    */
   it('hover / active 规则里每一个选择器的特异度都高过 antd', () => {
     /*
@@ -276,10 +286,10 @@ describe('液态玻璃：主按钮的底与字由同一条规则接管', () => {
     const interactive = PARSED.declarations.filter(
       (declaration) =>
         declaration.property === 'background-color' &&
-        declaration.value.includes('--glass-accent-hover'),
+        /--glass-accent-(?:hover|active)/.test(declaration.value),
     );
 
-    expect(interactive.length, '交互态规则至少要覆盖 hover 与 active').toBeGreaterThanOrEqual(2);
+    expect(interactive.length, '交互态规则至少要覆盖 hover 与 active').toBeGreaterThanOrEqual(3);
     const [antdIds, antdClasses, antdElements] = ANTD_INTERACTIVE_SPECIFICITY;
     for (const declaration of interactive) {
       const [ids, classes, elements] = specificityOf(declaration.selector);
@@ -301,6 +311,11 @@ describe('液态玻璃：主按钮的底与字由同一条规则接管', () => {
     const rule = CSS.slice(at, CSS.indexOf('}', at));
 
     expect(rule).toMatch(/background-color:\s*hsl\(var\(--glass-accent-hover\)\)/);
+    const activeAt = CSS.indexOf(':active');
+    const activeRule = CSS.slice(activeAt, CSS.indexOf('}', activeAt));
+    expect(activeRule, '按下去要与指向区分开，否则点击没有反馈').toMatch(
+      /background-color:\s*hsl\(var\(--glass-accent-active\)\)/,
+    );
     expect(rule).toMatch(/\bcolor:\s*hsl\(var\(--glass-accent-text\)\)/);
     expect(rule, '交互态用了 background 简写，会把 background-image 清成 none').not.toMatch(
       /\bbackground:\s/,
