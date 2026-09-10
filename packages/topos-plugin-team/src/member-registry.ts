@@ -73,7 +73,12 @@ export interface MemberTicket {
 }
 
 export interface MemberRegistryOptions {
-  /** 单个成员的墙钟上限，缺省 `DEFAULT_MEMBER_TIMEOUT_MS`。 */
+  /**
+   * 单个成员的墙钟上限。**不给就是不设上限**——`timerFor` 在这一格缺省时根本不装定时器。
+   *
+   * （从前这里的缺省是 `DEFAULT_MEMBER_TIMEOUT_MS`，撤销的理由见本文件头「墙钟上限」一节。
+   * 那个常量还在，但只是一个现成的量级，**不再是缺省**。）
+   */
   readonly timeoutMs?: number | undefined;
   /** 到点被掐时的留痕出口。**不给就只有工作项上那条 `cancelled` 说得出话**。 */
   readonly onTimeout?: ((entry: InFlightMember, timeoutMs: number) => void) | undefined;
@@ -202,8 +207,8 @@ function stoppedTicket(ctx: Ctx, info: InFlightMember, reason: string): MemberTi
  * 名册此刻很可能**一个人都没有**：一位成员刚收场（名册已被划掉）、自动派发正卡在
  * `awaitTerminal` 里等它的终态写回。按停扫过一遍空名册之后，那一趟派发醒过来、照跑，
  * `begin` 交出一张**全新的、没被中止的**票——用户按下的那一下于是什么都没停住，
- * 而 `runTurns` 的 `finally` 还要去等这个刚起来的人，上限是
- * {@link DEFAULT_MEMBER_TIMEOUT_MS}（30 分钟）。
+ * 而 `runTurns` 的 `finally` 还要去等这个刚起来的人——**而且现在没有上限可等**
+ * （缺省不设墙钟，见本文件头），所以这一条闩不上的话，那一趟等待没有尽头。
  *
  * 闩上之后，`begin` 交出的是**一张已经中止、且已经结算掉的票**：
  *

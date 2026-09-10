@@ -171,6 +171,21 @@ function claudeArgs(turn: ProviderTurn): string[] {
     '--verbose',
     '--permission-mode',
     claudePermission(turn.access),
+    /*
+     * **「会弹窗的一律自动拒绝」。** `claude --help` 原话：`none` —— *nobody:
+     * anything that would prompt is denied automatically; the permission mode
+     * still decides everything else*。缺省是 `host`，而 `-p` 这条路上既没有
+     * SDK host、也没给 `--permission-prompt-tool`：回落到 `host` 的结果要么挂着
+     * 等一个不会来的答复、要么报错，**都不是"拒绝"**。
+     *
+     * 权限档只说"什么算越界"，这一格才兑现"越界之后怎么办"。**两格缺一不可**——
+     * 把成员执行迁进本插件时这一格被无声丢掉过一次（`main` 的 `agent-delegate.ts`
+     * 里它与 `--permission-mode` 成对出现），而当时那条名叫「只读的成员真的只读」
+     * 的用例照样是绿的：它断的是 argv 里有没有 `dontAsk`，那是参数拼装层，
+     * 而缺陷在进程实际权限层。
+     */
+    '--permission-prompts',
+    'none',
     ...(turn.access?.extraDirs ?? []).flatMap((dir) => ['--add-dir', dir]),
   ];
   if (turn.sessionId !== undefined) {

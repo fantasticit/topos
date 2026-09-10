@@ -47,7 +47,8 @@ const EXTERNAL_UI_FILES = [
   'src/features/external-agent/data/port.ts',
   'src/features/external-agent/index.ts',
   'src/features/external-agent/model/types.ts',
-  'src/features/external-agent/model/provider-icons.ts',
+  // `provider-icons.ts` 已搬去 `@topos/ui` 的 `shared/ui/provider-brand-icons.ts`；
+  // 跨了包，本表（只映射 topos-app 内的路径）管不着它，删掉死项而不是留一条永不命中的映射。
   'src/features/external-agent/ui/ExternalAgentCenter.tsx',
   'src/features/external-agent/ui/ExternalComposer.tsx',
   'src/features/external-agent/ui/ExecutionLogTimeline.tsx',

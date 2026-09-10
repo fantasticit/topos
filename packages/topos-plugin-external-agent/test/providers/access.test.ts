@@ -253,3 +253,40 @@ describe('Gemini 的授权档位', () => {
     expect(args).toContain('/data');
   });
 });
+
+/*
+ * **「不弹窗」那一格必须在，它才是"一次拦下就是一次拒绝"的兑现处。**
+ *
+ * `claude --help` 对它的原话：`--permission-prompts none`——
+ * *nobody: anything that would prompt is **denied automatically**;
+ * the permission mode still decides everything else*。缺省是 `host`，
+ * 而 `-p` 这条路上既没有 SDK host、也没给 `--permission-prompt-tool`：
+ * 回落到 `host` 的结果要么挂着等一个不会来的答复、要么报错，**都不是"拒绝"**。
+ *
+ * 这一格在把成员执行迁进本插件时被**无声丢掉了**（`main` 的 `agent-delegate.ts`
+ * 里它与 `--permission-mode` 是成对出现的），而当时那条名叫「只读的成员真的只读」
+ * 的用例照样是绿的——它断的是 argv 里有没有 `dontAsk`，那是**参数拼装层**；
+ * 而缺陷在**进程实际权限层**。丢掉这一格不改变 argv 里有没有 `dontAsk`。
+ *
+ * 所以这一条断的是那一对**一起**在，且四档一档不落——完全放开那一档也要有：
+ * 它此刻确实不会弹窗，但那是 `bypassPermissions` 的性质，不是这条路自己的保证；
+ * 哪天档位算错了，这一格是最后一道「拦下即拒绝」。
+ */
+it.each(['read-only', 'workspace-write', 'full'] as const)(
+  '%s 档都带着「会弹窗的一律自动拒绝」，权限档不是唯一的那道闸',
+  async (level) => {
+    const args = await claudeArgs({ level });
+    const at = args.indexOf('--permission-prompts');
+
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(args[at + 1]).toBe('none');
+  },
+);
+
+it('不带授权档（直接 @ 那一条路）同样带着它', async () => {
+  const args = await claudeArgs(undefined);
+  const at = args.indexOf('--permission-prompts');
+
+  expect(at).toBeGreaterThanOrEqual(0);
+  expect(args[at + 1]).toBe('none');
+});

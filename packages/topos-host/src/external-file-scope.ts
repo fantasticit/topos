@@ -74,10 +74,23 @@ export function containedIn(root: string, target: string): boolean {
 /**
  * 这个文件能不能被认领成一件产物。
  *
- * **授权边界没有被放宽**：进得来的只有两种——授权目录里的文件，或者用户已经点过
- * 「本任务完全访问」之后这位 Agent **确实写过**的那个文件。模型在正文里提一句路径，
- * 永远只在授权目录内认领（否则它只要写一个 Markdown 链接，就能把机器上任意文件抄进
- * 工作区产物库）。
+ * ## 执行授权没有放宽，**认领范围放宽了**——这两件事不是一回事
+ *
+ * 这一支不改变外部程序能读写什么（那由 `--permission-mode` 与沙箱档位决定，本次一字未动）；
+ * 它改变的是**哪些文件会被抄进工作区产物库**。而进了产物库就意味着：进 `BlobStore`、
+ * 上转录、进「我的文件」，并因此对**后续会话的主模型**（`artifact_search` / `artifact_read`）
+ * 与 `connector_send` 可见。**这是一次跨信任域的搬运，必须如实记着。**
+ *
+ * 与此前相比：旧实现只认 `realpath(task.directory.cwd)` 一个目录，越界一律拒绝；
+ * 现在是 `cwd ∪ project ∪ extraDirs`，**外加完全访问档下这位 Agent 确实写过的任意文件**。
+ * 而 `@` 直接指派那条路不传 `access`，`unrestricted` 在那里恒为真——也就是说，
+ * 那条路上 Agent 在整台机器上改过的文件都会被认领。改一次 `~/.ssh/config`，那份文件就进库了。
+ *
+ * ## 仍然守住的那一条
+ *
+ * `mention`（模型在正文里写的路径）**永远只在授权目录内认领**——否则它只要写一个
+ * Markdown 链接就能把机器上任意文件抄进产物库。放宽只发生在 `write` 这一档，
+ * 也就是**协议事实**（写类工具的成功回执），不是模型的说辞。
  */
 export function claimableFile(
   scope: ExternalFileScope,
