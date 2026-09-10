@@ -9,6 +9,9 @@
  *
  * 判据是**对比度**，不是具体色值：主色是主题的一部分，用户换皮肤时它会变，
  * 而"字要看得见"这条不该跟着变。阈值取 4.5:1（WCAG AA 正文），按钮上的字是正文级。
+ *
+ * 对比度那两个函数**不在这里实现**：同一条判定 `liquid-glass-contract.test.ts` 也要用，
+ * 各写一遍改一处忘一处是迟早的事，所以住在 `contrast-support.ts`。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -16,40 +19,7 @@ import { antdTheme } from '@/shared/theme/antd-theme.js';
 import { surfaceFromSkin } from '@/shared/theme/skin.js';
 import { surfaceOf, type ColorScheme } from '@/shared/theme/theme.js';
 
-/** `hsl(H S% L%)` → 相对亮度（WCAG 定义）。主题里的色值全是这个形态。 */
-function luminanceOf(css: string): number {
-  const matched = /hsl\(\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/.exec(css);
-  if (matched === null) {
-    throw new Error(`认不出的色值：${css}`);
-  }
-  const [hue, saturation, lightness] = [
-    Number(matched[1]),
-    Number(matched[2]) / 100,
-    Number(matched[3]) / 100,
-  ];
-  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
-  const second = chroma * (1 - Math.abs(((hue / 60) % 2) - 1));
-  const base = lightness - chroma / 2;
-  const sector = Math.floor(hue / 60) % 6;
-  const rgb = [
-    [chroma, second, 0],
-    [second, chroma, 0],
-    [0, chroma, second],
-    [0, second, chroma],
-    [second, 0, chroma],
-    [chroma, 0, second],
-  ][sector] as readonly number[];
-  const linear = rgb.map((part) => {
-    const value = part + base;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * (linear[0] ?? 0) + 0.7152 * (linear[1] ?? 0) + 0.0722 * (linear[2] ?? 0);
-}
-
-function contrastOf(one: string, other: string): number {
-  const [a, b] = [luminanceOf(one), luminanceOf(other)];
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-}
+import { MIN_TEXT_CONTRAST, contrastOf } from './contrast-support.js';
 
 /** 主按钮的字色。**必须由我们自己定**——不定的话 antd 按主题深浅猜，而它猜的是底色。 */
 function primaryTextOf(scheme: ColorScheme, surface?: ReturnType<typeof surfaceOf>): string {
@@ -61,10 +31,12 @@ function primaryTextOf(scheme: ColorScheme, surface?: ReturnType<typeof surfaceO
 
 describe('主按钮的字看得见', () => {
   for (const scheme of ['light', 'dark'] as const) {
-    it(`${scheme} 档下字与底的对比度达到 4.5:1`, () => {
+    it(`${scheme} 档下字与底的对比度达到 ${String(MIN_TEXT_CONTRAST)}:1`, () => {
       const surface = surfaceOf(scheme);
 
-      expect(contrastOf(primaryTextOf(scheme), surface.brand)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastOf(primaryTextOf(scheme), surface.brand)).toBeGreaterThanOrEqual(
+        MIN_TEXT_CONTRAST,
+      );
     });
   }
 
@@ -79,7 +51,9 @@ describe('主按钮的字看得见', () => {
     it(`${label}：主按钮的字仍然看得见`, () => {
       const surface = surfaceFromSkin(colors, 'dark');
 
-      expect(contrastOf(primaryTextOf('dark', surface), surface.brand)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastOf(primaryTextOf('dark', surface), surface.brand)).toBeGreaterThanOrEqual(
+        MIN_TEXT_CONTRAST,
+      );
     });
   }
 });

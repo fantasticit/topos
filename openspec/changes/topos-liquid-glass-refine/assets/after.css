@@ -1,0 +1,131 @@
+/*
+ * 「液态玻璃」改造方案 · v1 初稿（2026-09-10）
+ *
+ * **这份文件是设计稿，不是实现。** 它只在原型页 `[data-variant='after']` 下生效，
+ * 用来把改造后的材质压在真实 `liquid-glass.css` 之上做并排对照。
+ * 确认之后再落到 `packages/topos-app/src/shared/theme/liquid-glass.css`。
+ *
+ * 改造三条，全部落在 token 层，一处结构都不动：
+ *
+ * 1. **修亮色渐变的硬编码**（真缺陷）。现状 `linear-gradient` 两端写死
+ *    `hsl(258 44% 11%)` / `hsl(286 42% 10%)`，只有中间一站走 `--glass-canvas`；
+ *    亮色覆盖块换掉 canvas 而两端纹丝不动，于是亮色模式的背景是
+ *    「左上近黑深紫 → 中间浅带 → 右下深紫」。这里把两端也变成变量。
+ * 2. **降霓虹**。`PRODUCT.md` 与 `DESIGN.md` 各有一条边界写着「不用霓虹、
+ *    装饰性玻璃拟态」。品紫极光降到靛，饱和度砍掉一半以上，让玻璃靠层次存在，
+ *    不靠色彩表演。
+ * 3. **边缘做出厚度**。现状四边等亮 1px + 一条顶部高光；补一条底部暗边，
+ *    细描边才读得出是「一片有厚度的玻璃」而不是「一个描了边的矩形」。
+ */
+
+/* ============ 暗色：主场 ============ */
+:root[data-variant='after'][data-native-style='liquid-glass'] {
+  /* 渐变三站全部变量化。far = 左上远端，near = 右下近端。 */
+  --glass-canvas: 262 24% 7%;
+  --glass-canvas-far: 250 26% 9%;
+  --glass-canvas-near: 272 24% 8%;
+
+  /* 极光降霓虹：285°品紫 → 258°靛；饱和 76% → 38%。**它只管背景氛围。** */
+  --glass-aurora: 258 38% 46%;
+  --glass-orbit: 218 34% 42%;
+
+  /*
+   * **强调色与背景极光拆开**——这是初稿第一轮渲染逼出来的。
+   *
+   * 现状两者共用 `--glass-aurora`：背景光斑要弱、主操作要强，一个 token 满足不了
+   * 两个相反的要求。第一轮把极光降饱和之后，主按钮跟着变闷，「需要一眼答出的那一处」
+   * 反而最不显眼。拆开之后背景可以尽情往下压，强调色独立守自己的对比度。
+   *
+   * 明度按**白字 4.5:1 反推**定：这一档实测 5.20:1。现状那条 aurora→orbit 渐变
+   * 全程只有 4.11–4.13:1，**低于 WCAG AA**——而 `check.ts` 正拿 4.5:1 卡用户主题。
+   */
+  --glass-accent: 258 60% 58%;
+
+  /* 表面调成冷色调灰：饱和 28% → 16%，靠明度分层而不是靠色相。 */
+  --glass-tint: 258 16% 15%;
+  --glass-surface: hsl(var(--glass-tint) / 0.62);
+  --glass-surface-soft: hsl(var(--glass-tint) / 0.42);
+  --glass-surface-strong: hsl(258 18% 11% / 0.8);
+
+  /* 描边更细更中性：饱和 100% → 40%，alpha 0.16 → 0.13。 */
+  --glass-edge: hsl(255 40% 92% / 0.15);
+  --glass-edge-strong: hsl(var(--glass-aurora) / 0.55);
+
+  /* 厚度两条：顶部接光，底部背光。后者是新增的。 */
+  --glass-highlight: hsl(0 0% 100% / 0.07);
+  --glass-shade: hsl(258 40% 3% / 0.45);
+
+  /* saturate 从 142%/155% 收到 118%/126%：模糊是为了分层，不是为了增艳。 */
+  --glass-blur: blur(24px) saturate(118%);
+  --glass-blur-strong: blur(32px) saturate(126%);
+
+  --glass-shadow:
+    0 24px 70px hsl(262 50% 2% / 0.5), inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 var(--glass-shade);
+
+  --card-hover-border: hsl(var(--glass-accent) / 0.62);
+  --active-bg: hsl(var(--glass-accent) / 0.2);
+  --focus-ring: 2px solid hsl(var(--glass-accent) / 0.75);
+
+  background-color: hsl(var(--glass-canvas));
+  /* 光斑 alpha 0.24/0.20 → 0.16/0.13。 */
+  background-image:
+    radial-gradient(circle at 72% 16%, hsl(var(--glass-aurora) / 0.16), transparent 34%),
+    radial-gradient(circle at 14% 84%, hsl(var(--glass-orbit) / 0.13), transparent 38%),
+    linear-gradient(
+      145deg,
+      hsl(var(--glass-canvas-far)),
+      hsl(var(--glass-canvas)) 58%,
+      hsl(var(--glass-canvas-near))
+    );
+}
+
+/* ============ 亮色：修掉深紫对角带 ============ */
+:root[data-variant='after'][data-native-style='liquid-glass'][data-scheme='light'] {
+  /*
+   * 画布比第一轮再压深 5 个点（93% → 88%）。**降噪不能把玻璃降没**：
+   * 第一轮亮色面板与底几乎同色，「两块玻璃浮在渐变底上」这件事整个看不出来，
+   * 而那正是这个风格存在的理由。底压深、面板提亮，明度差重新拉开。
+   */
+  --glass-canvas: 258 26% 88%;
+  /* 关键：两端是浅色。现状这里够不着，于是亮色底上压着两块近黑。 */
+  --glass-canvas-far: 252 30% 92%;
+  --glass-canvas-near: 270 26% 85%;
+
+  --glass-aurora: 258 45% 62%;
+  --glass-orbit: 218 42% 58%;
+  /* 亮色下白字要更深的底：这一档实测 7.28:1。 */
+  --glass-accent: 258 58% 50%;
+
+  --glass-tint: 264 30% 97%;
+  --glass-surface: hsl(var(--glass-tint) / 0.72);
+  --glass-surface-soft: hsl(var(--glass-tint) / 0.5);
+  --glass-surface-strong: hsl(268 40% 99% / 0.82);
+
+  --glass-edge: hsl(258 32% 32% / 0.14);
+  --glass-highlight: hsl(0 0% 100% / 0.66);
+  --glass-shade: hsl(258 30% 40% / 0.1);
+
+  --glass-shadow:
+    0 24px 70px hsl(258 40% 32% / 0.14), inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 var(--glass-shade);
+}
+
+/* 两团光斑：暗色 opacity 0.38 → 0.22，亮色再降到 0.16。 */
+html[data-variant='after'] body::before,
+html[data-variant='after'] body::after {
+  opacity: 0.22;
+}
+
+html[data-variant='after'][data-scheme='light'] body::before,
+html[data-variant='after'][data-scheme='light'] body::after {
+  opacity: 0.2;
+}
+
+/* 主按钮从「极光渐变」改成单色实底——装饰性渐变是 DESIGN.md 那条边界的近亲。 */
+html[data-variant='after'] :where(.ant-btn-primary) {
+  border-color: hsl(0 0% 100% / 0.12);
+  background: hsl(var(--glass-accent));
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.18);
+  color: hsl(0 0% 100%);
+}

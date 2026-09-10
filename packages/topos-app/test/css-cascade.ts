@@ -1,5 +1,9 @@
 /**
- * **一个够用的层叠计算器**，给玻璃那两条审计用（`glass-cascade` 与 `glass-backdrop-budget`）。
+ * **一个够用的层叠计算器**。
+ *
+ * 消费者：`test/shared/theme/liquid-glass-contract.test.ts`。
+ * （文件头原先点名的 `glass-cascade` / `glass-backdrop-budget` 两条审计在仓库里
+ * 从未存在过——这份工具曾经一个调用者都没有。）
  *
  * 为什么要自己算：这两条审计要判的都是"层叠之后谁赢"，而不是"文件里写了什么"。
  * 旧那条审计正是栽在这上面——它比对两个声明块的字面值，于是"暗色档把整个无障碍
@@ -151,12 +155,25 @@ export function parseCss(source: string): ParsedCss {
 
 /** 特异度三元组 `[id, 类/属性/伪类, 元素]`。 */
 export function specificityOf(selector: string): readonly [number, number, number] {
-  const ids = selector.match(/#[\w-]+/g)?.length ?? 0;
+  /*
+   * **`:where()` 连同它里面的东西一律记 0**（CSS Selectors Level 4）。
+   *
+   * 不先摘掉它的话，`:where(.ant-btn-primary:hover)` 会被算成「1 个伪类 + 1 个类 +
+   * 1 个伪类」= 3 档，而真实是 0——反而比不写还高。这不是纸上谈兵：antd 6 的每一条
+   * 规则都套着 `:where(.css-hash)`，谁拿这个函数去比「我的规则压不压得过 antd」，
+   * 谁就会得到反的结论（本仓实测栽过：一条本该红的变异连着两版都是 0 条红）。
+   *
+   * **仍未处理**：`:is()` 与 `:not()` 应取参数里最高的那一档，这里把括号内外都当
+   * 普通选择器加起来，结果偏高。用它比大小时要清楚这一点；真要比 `:is()` / `:not()`
+   * 的精确值，得先把这里补完。嵌套括号（`:where(a:not(b))`）也不认。
+   */
+  const scoped = selector.replace(/:where\([^)]*\)/g, ' ');
+  const ids = scoped.match(/#[\w-]+/g)?.length ?? 0;
   const classes =
-    (selector.match(/\.[\w-]+/g)?.length ?? 0) +
-    (selector.match(/\[[^\]]*\]/g)?.length ?? 0) +
-    (selector.match(/(?<!:):(?!:)[\w-]+/g)?.length ?? 0);
-  const elements = selector
+    (scoped.match(/\.[\w-]+/g)?.length ?? 0) +
+    (scoped.match(/\[[^\]]*\]/g)?.length ?? 0) +
+    (scoped.match(/(?<!:):(?!:)[\w-]+/g)?.length ?? 0);
+  const elements = scoped
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/[.#][\w-]+/g, ' ')
     .replace(/::?[\w-]+(\([^)]*\))?/g, ' ')
