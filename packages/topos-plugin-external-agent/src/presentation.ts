@@ -9,6 +9,47 @@ interface Activity {
   output: string;
   done: boolean;
 }
+/** 正在成形的那次调用；`chunks` 攒的是入参原文，`announced` 是上次播报时的字节数。 */
+interface PendingCall {
+  readonly id: string;
+  readonly name: string;
+  bytes: number;
+  announced: number;
+  readonly chunks: string[];
+}
+
+/**
+ * 收下一片入参，**够一档才播一帧**。
+ *
+ * 片本身一律收进 `chunks`（入参要靠它们拼完整），播不播只影响屏幕上那个字节数。
+ */
+function pendingDelta(
+  turn: string,
+  tool: PendingCall | undefined,
+  delta: Record<string, unknown>,
+): AgentEvent[] {
+  const partial = delta.partial_json;
+  if (tool === undefined || typeof partial !== 'string') {
+    return [];
+  }
+  tool.bytes += new TextEncoder().encode(partial).length;
+  tool.chunks.push(partial);
+  if (tool.bytes - tool.announced < PENDING_STEP) {
+    return [];
+  }
+  tool.announced = tool.bytes;
+  return [
+    { type: 'tool.pending', callId: `${turn}:${tool.id}`, name: tool.name, bytes: tool.bytes },
+  ];
+}
+
+/**
+ * 入参进度每推进这么多字节才播一帧。**1 KiB**：屏幕上那个数以 KB 为单位显示，
+ * 低于一档的推进在界面上看不出来；调用一开场那一帧（`bytes: 0`）不受此限，
+ * 「这次调用开始成形了」是另一件事，不能等到攒够一档才说。
+ */
+const PENDING_STEP = 1024;
+
 export interface ProviderPresentation {
   observe(data: unknown): { events: AgentEvent[]; files: string[] };
   finish(status: 'completed' | 'failed' | 'cancelled'): AgentEvent[];
@@ -20,7 +61,18 @@ export function createProviderPresentation(
   turn: string,
 ): ProviderPresentation {
   const { tools, start, progress, end } = createToolState(turn);
-  const pending = new Map<number, { id: string; name: string; bytes: number; chunks: string[] }>();
+  /*
+   * **入参流式进度按字节档合并。**
+   *
+   * `content_block_delta` 是模型逐 token 吐出的入参片段：实测一条真实会话里 88 次
+   * 工具调用产出 8753 条 `tool.pending`，单次最多 1397 条，每条只把计数推进约 9 个
+   * 字节。屏幕上只有一个字节数在动，人看不出 9 字节的差别——而这些帧逐条写进只追加
+   * 的会话日志，那条日志因此 6.8 MB，其中 91% 是它们。
+   *
+   * 档位按字节而不按时钟：投影是纯函数，掺进时钟就得给它注入一个，而档位在同一段
+   * 输入上给出同一串帧，用例读得出、回放对得上。
+   */
+  const pending = new Map<number, PendingCall>();
   function claude(value: Record<string, unknown>) {
     const events: AgentEvent[] = [];
     const files: string[] = [];
@@ -31,6 +83,7 @@ export function createProviderPresentation(
           id: block.id,
           name: String(block.name),
           bytes: 0,
+          announced: 0,
           chunks: [],
         });
         events.push({
@@ -41,18 +94,7 @@ export function createProviderPresentation(
         });
       }
     } else if (value.type === 'content_block_delta') {
-      const tool = pending.get(Number(value.index));
-      const partial = record(value.delta).partial_json;
-      if (tool && typeof partial === 'string') {
-        tool.bytes += new TextEncoder().encode(partial).length;
-        tool.chunks.push(partial);
-        events.push({
-          type: 'tool.pending',
-          callId: `${turn}:${tool.id}`,
-          name: tool.name,
-          bytes: tool.bytes,
-        });
-      }
+      events.push(...pendingDelta(turn, pending.get(Number(value.index)), record(value.delta)));
     } else if (value.type === 'content_block_stop') {
       const complete = completedToolInput(pending.get(Number(value.index)));
       if (complete) {

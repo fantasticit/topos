@@ -526,7 +526,6 @@
  */
 .externalTurn {
   position: relative;
-  padding: 12px 14px;
   background: hsl(var(--card));
 }
 
@@ -549,6 +548,7 @@
  * 内容）；靠右、降一档颜色——它是这张卡的出处，不与名字争。
  */
 .externalWhere {
+  margin-top: 3px;
   overflow: hidden;
   max-width: 46%;
   font-family: var(--font-mono);

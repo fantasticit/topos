@@ -185,3 +185,62 @@ it('只提取公开思考分片与摘要，不展示签名和未公开推理项'
   ).toBeUndefined();
   expect(providerThought({ type: 'reasoning', text: 'PRIVATE' })).toBeUndefined();
 });
+
+/*
+ * **入参流式进度不得一片一片地播。**
+ *
+ * 实测一条真实会话：88 次工具调用产出 8753 条 `tool.pending`，单次最多 1397 条，
+ * 每条只把字节计数推进约 9 个字节——而这些帧逐条写进只追加的会话日志，那条日志
+ * 因此 6.8 MB，其中 91% 是它们。屏幕上只有一个字节计数在动，人看不出 9 字节的差别。
+ */
+it('Claude 入参流式进度按字节档合并，不逐片播报', () => {
+  const mapper = createProviderPresentation('claude', 'turn');
+  const start = mapper.observe({
+    type: 'content_block_start',
+    index: 3,
+    content_block: { type: 'tool_use', id: 'bash', name: 'Bash' },
+  });
+  expect(start.events).toEqual([
+    expect.objectContaining({ type: 'tool.pending', callId: 'turn:bash', bytes: 0 }),
+  ]);
+
+  const chunk = 'x'.repeat(9);
+  const slices = 1000;
+  let pendingFrames = 0;
+  for (let i = 0; i < slices; i += 1) {
+    pendingFrames += mapper
+      .observe({
+        type: 'content_block_delta',
+        index: 3,
+        delta: { type: 'input_json_delta', partial_json: chunk },
+      })
+      .events.filter((event) => event.type === 'tool.pending').length;
+  }
+  // 9000 字节按 1 KiB 一档最多九档；逐片播报会是 1000 条。
+  expect(pendingFrames).toBeLessThanOrEqual(9);
+  expect(pendingFrames).toBeGreaterThan(0);
+});
+
+it('合并进度不影响入参组装', () => {
+  const mapper = createProviderPresentation('claude', 'turn');
+  mapper.observe({
+    type: 'content_block_start',
+    index: 4,
+    content_block: { type: 'tool_use', id: 'write', name: 'Write' },
+  });
+  const full = `{"file_path":"a.txt","content":"${'y'.repeat(4000)}"}`;
+  for (let i = 0; i < full.length; i += 7) {
+    mapper.observe({
+      type: 'content_block_delta',
+      index: 4,
+      delta: { type: 'input_json_delta', partial_json: full.slice(i, i + 7) },
+    });
+  }
+  expect(mapper.observe({ type: 'content_block_stop', index: 4 }).events).toContainEqual(
+    expect.objectContaining({
+      type: 'tool.started',
+      callId: 'turn:write',
+      input: { file_path: 'a.txt', content: 'y'.repeat(4000) },
+    }),
+  );
+});

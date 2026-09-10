@@ -21,6 +21,7 @@ import { projectConversationReplay } from '@topos/plugin-external-agent';
 import type { WorkspaceContext } from '@topos/core';
 import { createServerJournal } from '@topos/core/protocol';
 
+import { keepLatestPending } from './pending-compaction.js';
 import type { AgentEnvelope } from './types.js';
 
 /** 回放帧用的运行标识。**必须与真实运行区分得开**：见下面那段关于去重的说明。 */
@@ -69,27 +70,19 @@ export async function replayHistoryInto(options: HistoryReplayOptions): Promise<
   emit({ type: 'frames', sessionId, frames, replay: true });
 }
 
-/** 历史只需保留每次工具调用最后的参数接收进度，原日志保持完整。 */
+/**
+ * 历史只需保留每次工具调用最后的参数接收进度，原日志保持完整。
+ *
+ * 规矩本身在 `pending-compaction.ts`——**内存直连那条路用的是同一个**，两条路差一个
+ * 字都会让同一段历史在"刚跑完"与"重开应用"两种打开方式下长得不一样。
+ */
 export function compactExternalPending<T extends { value: import('@topos/core').SessionEvent }>(
   records: readonly T[],
 ): T[] {
-  const latest = new Map<string, T>();
-  for (const row of records) {
+  return keepLatestPending(records, (row) => {
     const event = row.value;
-    if (event.type !== 'extension' || event.extType !== 'topos.external-agent.frame') {
-      continue;
-    }
-    const frame = event.payload.event as import('@topos/core/protocol').AgentEvent;
-    if (frame?.type === 'tool.pending') {
-      latest.set(frame.callId, row);
-    }
-  }
-  return records.filter((row) => {
-    const event = row.value;
-    if (event.type !== 'extension' || event.extType !== 'topos.external-agent.frame') {
-      return true;
-    }
-    const frame = event.payload.event as import('@topos/core/protocol').AgentEvent;
-    return frame?.type !== 'tool.pending' || latest.get(frame.callId) === row;
+    return event.type === 'extension' && event.extType === 'topos.external-agent.frame'
+      ? (event.payload.event as import('@topos/core/protocol').AgentEvent | undefined)
+      : undefined;
   });
 }
