@@ -22,12 +22,12 @@
       数字会随后续改动失效（第一版记的「accent 7 处」在删掉主按钮外发光之后就不对了）：
 
       ```bash
-              for t in glass-canvas-far glass-canvas-near glass-accent glass-accent-text glass-shade; do
-                printf '%s: 定义 %s / 消费 %s\n' "$t" \
-                  "$(grep -c -- "--$t:" packages/topos-app/src/shared/theme/liquid-glass.css)" \
-                  "$(grep -rc -- "var(--$t)" packages/topos-app/src | awk -F: '{n+=$2} END{print n+0}')"
-              done   # 每一行的「消费」都必须 > 0
-              ```
+                      for t in glass-canvas-far glass-canvas-near glass-accent glass-accent-text glass-shade; do
+                        printf '%s: 定义 %s / 消费 %s\n' "$t" \
+                          "$(grep -c -- "--$t:" packages/topos-app/src/shared/theme/liquid-glass.css)" \
+                          "$(grep -rc -- "var(--$t)" packages/topos-app/src | awk -F: '{n+=$2} END{print n+0}')"
+                      done   # 每一行的「消费」都必须 > 0
+                      ```
 
 - [x] 变异检验：每个变异点都被杀死，且还原后 `git diff --stat` 为空。
       **不记 md5**——第一版记的那个快照值在后续两次改动后就对不上了，
@@ -85,20 +85,66 @@
 | **m-8** 文本解析脆弱                                                       | 部分成立             | 降级与层叠判定已改用 `css-cascade.ts`；`customProperty` 仍取首个匹配块，见下「已知口子」                                          |
 | **m-3** `render-ux.mjs` 提交时未格式化，疑似绕过钩子                       | **成立，但不是绕过** | 见下                                                                                                                              |
 
-### m-3 的解释：钩子为什么没跑
+### m-3 的解释：钩子为什么没跑（机制经复核修正）
 
-第一笔提交（`ae23bbd7`）时，这个 worktree **还没执行 `pnpm install`**——依赖是在随后写测试、
-被 `verify-hook` 拦下时才装的。husky 的 `pre-commit` 找不到 `lint-staged` 便未能生效，
-于是那一笔的文件没过格式化门禁。**没有使用 `--no-verify` 或任何等价手段**（第二笔提交的
-输出里可以看到完整的 lint-staged 执行记录）。本轮已对 `assets/` 下全部脚本补跑 prettier。
+第一笔提交（`ae23bbd7`）时，这个 worktree **还没执行 `pnpm install`**。
 
-教训记在这里：**新建 worktree 后应先 `pnpm install` 再提交**，否则本地门禁静默失效。
+**真正的静默机制**：`core.hooksPath` 指向 `.husky/_`，而这个目录是 husky 在 `prepare`
+（即 `pnpm install`）时生成的、**未纳入版本管理**（`git ls-files .husky/` 只有
+`pre-commit` 与 `pre-push` 两个文件）。没装依赖时该目录根本不存在，git 找不到钩子文件，
+**一声不响地不执行任何钩子**。
+
+初版把原因写成「husky 找不到 lint-staged」，那是错的——若真如此，`pre-commit` 会非零
+退出并中止提交，而不是静默放过。此处经独立 review 复核后更正。
+
+**没有使用 `--no-verify` 或任何等价手段**（第二、三笔提交的输出里都能看到完整的
+lint-staged 执行记录）。本轮已对 `assets/` 下全部脚本补跑 prettier。
+
+教训：**新建 worktree 后必须先 `pnpm install` 再提交**，否则本地门禁整体静默失效——
+不是某一项检查没跑，是一项都没跑。
 
 ### 一处流程瑕疵
 
 初稿最初在**主检出目录**生成，之后才迁入本 worktree 并在树内重新渲染。这不符合
 `rules/git-workflow.md`「禁止在创建 worktree 之前修改文件，再把改动搬过去」。
 主检出目录当时未提交任何内容，现已恢复干净。如实记录，不冒充流程干净。
+
+### 第二轮复核（修完之后又抓到的）
+
+| 编号                                                                            | 结论             | 处置                                                                  |
+| ------------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------- |
+| **N-1** hover / active 未接管，且这一笔让 hover 比 `origin/main` 更偏离风格意图 | **成立，已复现** | 见下                                                                  |
+| **N-2** `--glass-accent-text` 自己没人守，改成近黑仍 64 条全绿                  | **成立，已复现** | 对比度用例改成**底与字都从层叠赢家取**，不再硬编码；该变异现在红 4 条 |
+| **N-3** 验收表没跟着更新                                                        | 成立             | A-3 限定为「常态与交互态」，A-6 改为 8 条                             |
+| **m-3** 机制说错                                                                | 成立             | 已按 `core.hooksPath` / `.husky/_` 的真实机制改写（见上）             |
+
+#### N-1 的根因：`background` 简写与 `background-color` 长写的差别
+
+antd 6 的交互态规则是
+`:where(.css-hash).ant-btn:not(:disabled):not(.ant-btn-disabled):hover`，
+`:where()` 记 0、后三档各记一，合计 **0-4-0**。
+
+|               | 规则写法                         | 实际渲染                                                                                               |
+| ------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `origin/main` | `background: linear-gradient(…)` | 落在 **`background-image`** 上，antd 只覆盖 `background-color`，两者井水不犯河水，渐变照常画           |
+| 上一笔        | `background: hsl(…)`             | 落在 **`background-color`** 上，正面撞上 antd 的 0-4-0 被压掉；简写还把 `background-image` 清成 `none` |
+
+于是 hover 那一刻底翻成 antd 的 `#c59ee8`、字翻成近黑，与常态的靛紫底白字整个反转，
+而上一笔的 `tasks.md` 还写着「与常态同源」——那条规则从未生效过。
+
+**处置**：交互态规则重写为 0-5-1（不用 `:where()`），用 `background-color` 长写而不是简写，
+并新增 `--glass-accent-hover`（**压暗而非提亮**：这个色相往上提到 62% 白字就只剩 4.34:1）。
+暗色档 `258 64% 53%` 白字 6.65:1，亮色档 `258 62% 45%` 白字 8.53:1。
+
+#### 连带修好的一处工具缺陷
+
+`test/css-cascade.ts` 的 `specificityOf` **把 `:where()` 当普通伪类记了 1 档，还把括号里的
+类也算了进去**——于是 `:where(.ant-btn-primary:hover)` 被算成 3 档，比不写还高。
+拿它去比「压不压得过 antd」会得到**反的**结论：一条本该红的变异连着两版都是 0 条红。
+已修正为「`:where()` 连同内容一律记 0」，并在注释里点明 `:is()` / `:not()` 仍未精确处理。
+
+这份工具原先**一个消费者都没有**（文件头点名的 `glass-cascade` / `glass-backdrop-budget`
+在仓库里从未存在过）。现在它的消费者是 `liquid-glass-contract.test.ts`，文件头已更正。
 
 ## 四、已知口子
 

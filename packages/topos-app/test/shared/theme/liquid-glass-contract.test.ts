@@ -36,8 +36,14 @@ import { MIN_TEXT_CONTRAST, contrastOf } from './contrast-support.js';
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src');
 const CSS = readFileSync(path.join(srcDir, 'shared/theme/liquid-glass.css'), 'utf8');
 
-/** 主按钮上的字色。液态玻璃两档都用白字。 */
-const BUTTON_TEXT = 'hsl(0 0% 100%)';
+import { specificityOf } from '../../css-cascade.js';
+
+/**
+ * **antd 交互态规则的特异度**：
+ * `:where(.css-hash).ant-btn:not(:disabled):not(.ant-btn-disabled):hover`
+ * ——`:where()` 记 0，后面三档各记一，合计 0-4-0。想在 hover 上说了算就得高过它。
+ */
+const ANTD_INTERACTIVE_SPECIFICITY = [0, 4, 0] as const;
 
 /**
  * 取某个选择器块里的一条自定义属性。
@@ -93,14 +99,35 @@ describe('液态玻璃：主操作按钮的字看得见', () => {
    * 亮暗各测一次。**只测一种是不够的**：强调色在两档下是两个独立取值，
    * 而白字是同一个——测暗的过了不代表亮的也过。
    */
-  for (const [label, selector] of [
-    ['暗色', DARK],
-    ['亮色', LIGHT],
+  /*
+   * **用层叠赢家取值，不按选择器块去抠。**
+   *
+   * `--glass-accent-text` 只在暗色块声明一次，亮色档靠自定义属性的继承拿到它——
+   * 按块抠会得到「亮色档没有这一项」的错误结论，而真实层叠里它是有的。
+   */
+  for (const [label, attributes] of [
+    ['暗色', GLASS],
+    ['亮色', { ...GLASS, 'data-scheme': 'light' }],
   ] as const) {
-    it(`${label}档：强调色与白字的对比度达到 ${String(MIN_TEXT_CONTRAST)}:1`, () => {
-      const accent = customProperty(selector, '--glass-accent');
+    /*
+     * **底与字都从 CSS 读**，一个都不硬编码。
+     *
+     * 上一版把字色写死成白，于是「字色改成什么」没有任何断言——把
+     * `--glass-accent-text` 改成近黑，64 条全绿。那正是这轮要消灭的缺陷形状，
+     * 只是搬到了新 token 上。
+     */
+    it(`${label}档：常态的底与字对比度达到 ${String(MIN_TEXT_CONTRAST)}:1`, () => {
+      const accent = cascadeWinner('--glass-accent', attributes, [])?.value ?? '';
+      const text = cascadeWinner('--glass-accent-text', attributes, [])?.value ?? '';
 
-      expect(contrastOf(BUTTON_TEXT, accent)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+      expect(contrastOf(text, accent)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    });
+
+    it(`${label}档：hover 的底与字对比度达到 ${String(MIN_TEXT_CONTRAST)}:1`, () => {
+      const hover = cascadeWinner('--glass-accent-hover', attributes, [])?.value ?? '';
+      const text = cascadeWinner('--glass-accent-text', attributes, [])?.value ?? '';
+
+      expect(contrastOf(text, hover)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
     });
   }
 
@@ -228,6 +255,58 @@ describe('液态玻璃：主按钮的底与字由同一条规则接管', () => {
    * `:where()` 特异度为 0，实际只有 0-1-0；本规则 `html[data-native-style] :where(...)`
    * 是 0-1-1，压得过。
    */
+  /**
+   * **hover / active 也要接管，而且要赢得过 antd。**
+   *
+   * 上一版的 hover 规则写成 `:where(...)`（0-1-1），压不过 antd 的 0-4-0，
+   * **一次都没生效过**：hover 那一刻底翻成 antd 的浅薰衣草、字翻成近黑，
+   * 与常态的靛紫底白字整个反转。而 spec 那条「底色与文字由同一处接管」
+   * 没有状态限定词，hover 直接违反它。
+   *
+   * 判据钉在**特异度**上而不是「规则长什么样」：antd 换个写法时这条会先红。
+   */
+  it('hover / active 规则里每一个选择器的特异度都高过 antd', () => {
+    /*
+     * **选择器从 `parseCss` 拿，不手工定位。**
+     *
+     * 前两版都用 `CSS.indexOf(...)` 找规则起点，结果把三个选择器里被改坏的那一个
+     * 正好跳过去了——变异实测 0 条红，两次都是。`parseCss` 已经把逗号拆成一条一条，
+     * 每条自带自己的 selector，漏不掉。
+     */
+    const interactive = PARSED.declarations.filter(
+      (declaration) =>
+        declaration.property === 'background-color' &&
+        declaration.value.includes('--glass-accent-hover'),
+    );
+
+    expect(interactive.length, '交互态规则至少要覆盖 hover 与 active').toBeGreaterThanOrEqual(2);
+    const [antdIds, antdClasses, antdElements] = ANTD_INTERACTIVE_SPECIFICITY;
+    for (const declaration of interactive) {
+      const [ids, classes, elements] = specificityOf(declaration.selector);
+      const wins =
+        ids > antdIds ||
+        (ids === antdIds && classes > antdClasses) ||
+        (ids === antdIds && classes === antdClasses && elements > antdElements);
+
+      expect(
+        wins,
+        `选择器 ${declaration.selector} 的特异度 ${String([ids, classes, elements])} 压不过 antd 的 0-4-0`,
+      ).toBe(true);
+    }
+  });
+
+  /** 交互态必须用 background-color 而不是简写——简写会把 background-image 一并清掉。 */
+  it('hover / active 同时接管底与字，且不用 background 简写', () => {
+    const at = CSS.indexOf('.ant-btn-primary:not(:disabled)');
+    const rule = CSS.slice(at, CSS.indexOf('}', at));
+
+    expect(rule).toMatch(/background-color:\s*hsl\(var\(--glass-accent-hover\)\)/);
+    expect(rule).toMatch(/\bcolor:\s*hsl\(var\(--glass-accent-text\)\)/);
+    expect(rule, '交互态用了 background 简写，会把 background-image 清成 none').not.toMatch(
+      /\bbackground:\s/,
+    );
+  });
+
   it('主按钮规则同时声明 background 与 color', () => {
     const start = CSS.indexOf('.ant-btn-primary)');
     expect(start, '找不到主按钮的规则').toBeGreaterThanOrEqual(0);

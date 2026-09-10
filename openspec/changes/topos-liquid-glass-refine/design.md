@@ -91,6 +91,13 @@ antd 的 `primaryColor` 是 `primaryTextOn(surface.brand)`（`antd-theme.ts:95`�
 这条规则赢得过 antd 是算过的：antd 6 的字色规则是 `:where(.css-hash).ant-btn`，
 `:where()` 特异度为 0，实际只有 0-1-0；本规则 `html[data-native-style] :where(...)` 是 0-1-1。
 
+**交互态同样要接管，而且门槛更高。** antd 的 hover / active 规则是 0-4-0（`:where()` 记 0，
+后面三档各记一），常态那种 `:where(.ant-btn-primary)` 的写法（0-1-1）压不过它。
+而且必须用 `background-color` 长写：`background` 简写会把 `background-image` 一并清成
+`none`，而改造前那条渐变正是靠落在 `background-image` 上才躲开 antd 的覆盖。
+交互态用 `--glass-accent-hover`——**压暗而不是提亮**，因为这个色相提到 62% 白字就只剩
+4.34:1 了。
+
 ### 5. 细描边做出厚度
 
 现状四边等亮 1px + 一条顶部高光（`inset 0 1px 0`）。真实玻璃片的边缘上缘接光、下缘背光，
