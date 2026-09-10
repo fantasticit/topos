@@ -1309,6 +1309,13 @@ describe('pre-push 输入', () => {
         },
       ]);
       const entry = path.join(repoRoot, 'tools/pre-push.mjs');
+      // 此夹具只验证后续测试计划；基础检查的真实失败路径由 push-basic-checks.test.ts 验证。
+      for (const cli of ['eslint/bin/eslint.js', 'prettier/bin/prettier.cjs']) {
+        const target = path.join(directory, 'node_modules', cli);
+        mkdirSync(path.dirname(target), { recursive: true });
+        writeFileSync(target, 'process.exit(0);\n');
+      }
+      writeFileSync(path.join(directory, '.git/info/exclude'), 'node_modules/\n');
       const invoked = spawnSync(process.execPath, [entry, 'origin'], {
         cwd: directory,
         input,
