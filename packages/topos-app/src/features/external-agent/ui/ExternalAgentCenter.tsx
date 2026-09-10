@@ -336,7 +336,7 @@ function ProfileStatus(props: {
         <Button
           type="text"
           size="small"
-          className={styles.healthButton}
+          className={styles.healthButton ?? ''}
           aria-label={`${profile.name} 状态详情`}
           aria-expanded={open}
           onKeyDown={(event) => {
