@@ -58,14 +58,17 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
     /*
      * **还没派出任务的绑定：认领了，但明确答"没有这一项"。**
      *
-     * 这一刻会话已经绑了引擎、却还没有任务号。落回宿主那张表会答"删掉了"（那张表里
-     * 本来就没有这个 id，等于把一次无效操作说成成功），所以它必须自己答。
+     * 探针用改序而不是撤项：宿主那张表的撤项对未知 id 同样答 `not-found`
+     *（`run-queue.ts` 的 `removeQueued` 走 `locate`），两条路同形，分不开。
+     * **改序才分得开**——宿主的改序压根没有"找不到"这一档（`control.ts` 上那段
+     * 注释：认不出的身份一律忽略），它无条件答 `{ ok: true }`。所以这里收到
+     * `not-found`，只可能是外部那条路自己认领并答的。
      */
     expect(
       resultOf(
-        await queueControl(host, 'session.queue.remove', {
+        await queueControl(host, 'session.queue.reorder', {
           sessionId: 'external',
-          id: 'nothing-queued-yet',
+          ids: ['nothing-queued-yet'],
         }),
       ),
     ).toEqual({ ok: false, reason: 'not-found' });

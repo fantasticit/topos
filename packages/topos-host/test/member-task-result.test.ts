@@ -72,7 +72,7 @@ describe('成员任务的结论回收', () => {
 
     await run({ ...request, signal: new AbortController().signal });
 
-    expect(dispatch.mock.calls[0]?.[0]).toMatchObject({ origin: 'member' });
+    expect(dispatch.mock.calls[0]?.[0]).toMatchObject({ origin: 'member', member: '清理工' });
   });
 
   /** 没跑成时不编一个结论出来——那一格本来就该是空的。 */
