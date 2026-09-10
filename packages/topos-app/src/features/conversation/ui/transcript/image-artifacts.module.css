@@ -1,0 +1,309 @@
+/*
+ * 转录里的图片产物：**默认就是一张看得见的图**。
+ *
+ * 一个颜色字面量都没有，全部走 `shared/theme/tokens.css`——亮暗两档由根元素上的
+ * token 表切换，本文件不认识"暗色"这件事。
+ *
+ * 运动参数与内嵌文件卡同一套曲线（`rules/ux-design-principles.md` §3.1）：
+ * 展开减速、收起加速且更快、内容延迟入场。
+ */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin-block: 4px;
+}
+
+/* 一张独占一格：宽高比来自图本身，不裁。 */
+.grid[data-image-grid-count='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tile {
+  position: relative;
+  display: block;
+  margin: 0;
+  min-width: 0;
+}
+
+/*
+ * 没有提供方那一档退回内嵌文件行。它是一行，不是一格——占满整行，
+ * 否则两条文件行挤在半宽里，名字全被省略号吃掉。
+ */
+.tile[data-image-tile-state='none'] {
+  grid-column: 1 / -1;
+}
+
+/*
+ * 整格是热区（不另设按钮）。**它是 antd 的按钮**：本仓不许手写 `<button>`
+ * （`chrome-button.test.tsx` 机检），因此这里要把按钮那套定高定宽的壳压平。
+ * 边宽仍走 `--ant-btn-border-width` 那条全局约定，不写 `border: 0`。
+ */
+.hit {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: var(--ant-btn-border-width, 1px) solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--muted));
+  cursor: zoom-in;
+  overflow: hidden;
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.hit:hover {
+  background: hsl(var(--muted));
+  transform: scale(1.02);
+}
+
+.hit:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/*
+ * **行内容包在自己的一层里。**
+ *
+ * 不去猜按钮内部会不会替我们包一层——本仓两处栽在「antd 把 children 包进一层 span」
+ * 这个被实测证伪的假设上。布局挂在这一层，与按钮渲染成什么样无关。
+ */
+.frame {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.shot {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+/* 一张的时候不裁：高度封顶，宽高比交给图自己。 */
+.grid[data-image-grid-count='1'] .shot {
+  aspect-ratio: auto;
+  max-height: 220px;
+  object-fit: contain;
+}
+
+.caption {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  padding: 14px 8px 5px;
+  background: linear-gradient(to top, hsl(var(--image-viewer-background) / 0.72), transparent);
+  color: hsl(var(--image-viewer-foreground));
+  font-size: var(--fs-2xs);
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+ * 「这一版顶替了上一版」：一枚**写着字**的标记，颜色只是第三重冗余（§2.2）。
+ * 缺省态（新增）不摆标记——缺省不需要标记，摆了就是十几个没有信息的锚点（§1.3）。
+ */
+.badge {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone-amber));
+  color: hsl(var(--background));
+  font-size: var(--fs-2xs);
+}
+
+/* ① 缩略生成中：占住最终尺寸的骨架，不让行高跳动。 */
+.skeleton {
+  aspect-ratio: 16 / 9;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: linear-gradient(
+    100deg,
+    hsl(var(--muted)) 30%,
+    hsl(var(--foreground) / 0.06) 50%,
+    hsl(var(--muted)) 70%
+  );
+  background-size: 300% 100%;
+  animation: image-tile-shimmer 1.4s linear infinite;
+}
+
+@keyframes image-tile-shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+/* ②④ 出不来 / 取不到：说得出是什么、多大、下一步做什么。 */
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  padding: 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--muted));
+  color: hsl(var(--subtle));
+  font-size: var(--fs-2xs);
+  text-align: center;
+}
+
+.placeholderName {
+  max-width: 100%;
+  color: hsl(var(--foreground));
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.placeholderAction {
+  height: auto;
+  padding: 0;
+  color: inherit;
+  font-size: var(--fs-2xs);
+}
+
+/* 另有几张：与格子同高，虚线边表示"这不是一张图，是个入口"。 */
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  padding: 8px;
+  white-space: normal;
+  border: 1px dashed hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-2xs);
+  text-align: center;
+  cursor: pointer;
+}
+
+/* ── 放大查看 ─────────────────────────────────────────────── */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: hsl(var(--bg-mask));
+  animation: image-viewer-scrim 140ms ease-out;
+}
+
+@keyframes image-viewer-scrim {
+  from {
+    opacity: 0;
+  }
+}
+
+.viewer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--radius-panel);
+  background: hsl(var(--image-viewer-background));
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  transform-origin: top left;
+  transition: transform 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.viewerImage {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 120px);
+  object-fit: contain;
+}
+
+/* 事实行：**先把图交出去，字随后到**（延迟 80ms 后 120ms 淡入）。 */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  color: hsl(var(--image-viewer-foreground));
+  font-size: var(--fs-2xs);
+  animation: image-viewer-facts 120ms ease-out 80ms both;
+}
+
+@keyframes image-viewer-facts {
+  from {
+    opacity: 0;
+  }
+}
+
+.close {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  z-index: 1;
+  height: auto;
+  padding: 2px 10px;
+  border: 1px solid hsl(var(--image-viewer-foreground) / 0.35);
+  border-radius: var(--radius-pill);
+  background: hsl(var(--image-viewer-background) / 0.62);
+  color: hsl(var(--image-viewer-foreground));
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+}
+
+.step {
+  height: auto;
+  padding: 2px 10px;
+  border: 1px solid hsl(var(--image-viewer-foreground) / 0.35);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: hsl(var(--image-viewer-foreground));
+  font-size: var(--fs-2xs);
+  cursor: pointer;
+}
+
+/*
+ * **减少动态效果那一档：撤掉补间与位移，位置关系改由静态形状表达。**
+ *
+ * 不写 `transition: 0ms` 假装还有过渡（§3.3）。开合仍然看得出来，靠的是三样静态标记：
+ * 琥珀色描边指明"这一张是被放大的那一格"、事实行明说来自第几格、关闭按钮把去处
+ * 写成字——后两样两档都在，因为它们在有动画的那一档也一样有用。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .viewer {
+    transition: none;
+    border: 2px solid hsl(var(--tone-amber));
+  }
+
+  .overlay,
+  .facts {
+    animation: none;
+  }
+
+  .hit {
+    transition: none;
+  }
+
+  .hit:hover {
+    transform: none;
+  }
+
+  .skeleton {
+    animation: none;
+  }
+}

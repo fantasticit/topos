@@ -3,9 +3,11 @@ import {
   createLiveSession,
   offlineMessageOf,
   retrieveArtifact,
+  retrieveThumbnail,
   runModelAction,
   sendLive,
 } from '@/app/composition/app-flows.js';
+import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import {
   createWorkspace,
@@ -101,6 +103,12 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
     workspaceId?: string,
   ) => Promise<{ mediaType: string; bytes: string } | undefined> = (id, workspaceId) =>
     retrieveArtifact(bridge, id, onRetrieve, workspaceId);
+  /**
+   * 转录里那张缩略图的取件口。**与 `handleRetrieve` 分开**：那一条回的是整份原件，
+   * 一屏十几张图各拉一次就是把 1.9 MB×N 搬进界面。
+   */
+  const handleThumbnail: (id: string) => Promise<ArtifactThumbnail> = (id) =>
+    retrieveThumbnail(bridge, id);
   const workspaceManagement = createWorkspaceManagement(input);
   return {
     handleSelectModel,
@@ -113,6 +121,7 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
     handleAnswer,
     handleModelAction,
     handleSaveName,
+    handleThumbnail,
     handleRetrieve,
   };
 }

@@ -4,6 +4,7 @@ export {
   loadAllArtifacts,
   loadWorkspaceArtifacts,
   retrievePayloadOf,
+  thumbnailPayloadOf,
   revealArtifact,
   deleteArtifactFile,
 } from '@/features/library/data/library-commands.js';

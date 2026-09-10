@@ -1,7 +1,7 @@
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert, Button } from 'antd';
 import { Copy, TriangleAlert, Terminal } from 'lucide-react';
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
 import { noticeToneOf } from '@/shared/lib/agent-identity.js';
@@ -532,7 +532,7 @@ function TurnHead(props: {
           {member ?? speaker ?? BRAND_NAME}
         </span>
         {owner !== 'member' || speaker === undefined ? null : (
-          <span className={styles.status} data-turn-via={speaker}>
+          <span className={styles.via} data-turn-via={speaker}>
             {speaker}
           </span>
         )}
@@ -542,14 +542,15 @@ function TurnHead(props: {
            * 四处（段根、摆不摆、字、色）读的是同一个 `state`，分开判会漏档——
            * 「团长在等成员」此前正是漏在主 Agent 那一支的缺省里，屏幕上写着「已完成」。
            *
+           * **色不在这里**：胶囊上写的是与段根同名同值的 `data-turn-state`，八档色由
+           * `app-transcript.module.css` 按这个值挑（`rules/frontend-theming.md` 方式 B）。
+           * 此前它是组件用 `style` 注进 `--tone` 的——那是那份样式表进过避让清单留下的
+           * 权宜之计，不是设计。
+           *
            * `settled` 那一档**整个不渲染**：理由见 {@link TURN_LABELS}。
            */}
           {state === 'settled' ? null : (
-            <span
-              className={styles.externalState}
-              data-external-status={state}
-              style={{ '--tone': TURN_TONES[state] } as CSSProperties}
-            >
+            <span className={styles.turnState} data-turn-state={state}>
               <i aria-hidden="true" />
               {TURN_LABELS[state]}
             </span>
@@ -1019,8 +1020,13 @@ function turnStateOf(rows: readonly GuiRow[], phase: UiSession['phase']): TurnSt
  * 两轮，信息量恒为零；② 这一轮收没收场段尾已经说过——耗时与时刻两格只有收场那一轮才摆；
  * ③ 外部那一位摆它有不可替代的理由（**那是另一个进程**，"它收场了没有"用户问不到别处），
  * 主 Agent 就在眼前。所以"与外部一致"落在**视觉语言**上而不是摆法上。
+ *
+ * **色不在这张表旁边**：它按 `data-turn-state` 挑在 `app-transcript.module.css` 里
+ * （颜色属于样式表）。这里导出，是为了让那份用例拿到**闭集的键**去核对样式表一档不
+ * 少——两处分别维护一张状态表正是这次要修的毛病本身；**色只是第二遍**，形状（圆点）
+ * 与文字各说一遍在前。
  */
-const TURN_LABELS: Readonly<Record<Exclude<TurnState, 'settled'>, string>> = {
+export const TURN_LABELS: Readonly<Record<Exclude<TurnState, 'settled'>, string>> = {
   thinking: '思考中',
   'awaiting-subagent': '子代理运行中',
   'awaiting-member': '等待成员',
@@ -1029,24 +1035,6 @@ const TURN_LABELS: Readonly<Record<Exclude<TurnState, 'settled'>, string>> = {
   completed: '已完成',
   failed: '执行失败',
   cancelled: '已停止',
-};
-
-/**
- * 每一档的色调。**写成 token 引用而不是色值**——`--tone` 是 `.externalState` 已经在读的
- * 那个自定义属性，两档主题各自的取值住在 `tokens.css` 里。
- *
- * 与上面那张表一一对应、同一个键空间：两张表分别判一次的下场就是这次要修的毛病本身。
- * **色只是第二遍**：形状（圆点）与文字各说一遍在前，色最后（DESIGN.md 的无障碍那一条）。
- */
-const TURN_TONES: Readonly<Record<Exclude<TurnState, 'settled'>, string>> = {
-  thinking: 'var(--tone-blue)',
-  'awaiting-subagent': 'var(--tone-blue)',
-  'awaiting-member': 'var(--tone-blue)',
-  'needs-input': 'var(--tone-amber)',
-  running: 'var(--tone-blue)',
-  completed: 'var(--tone-green)',
-  failed: 'var(--danger)',
-  cancelled: 'var(--tone-slate)',
 };
 
 function mentionFileOpener(

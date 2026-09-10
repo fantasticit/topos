@@ -19,6 +19,7 @@ import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.j
 import { WorkspaceRoutes } from '@/app/composition/WorkspaceRoutes.js';
 import {
   composerPlacementOf,
+  shouldFollowSession,
   submitErrorOf,
   summonTaskHandlerOf,
   sidebarHandlers,
@@ -125,10 +126,7 @@ export function AppWorkspace(props: AppProps) {
        * 是把它换了个方向（实测复现）。
        */
       const sessionId = action.envelope.sessionId;
-      const following =
-        currentRef.current === null ||
-        (routeRef.current === 'launchpad' && currentRef.current === sessionId);
-      if (following) {
+      if (shouldFollowSession(routeRef.current, currentRef.current, sessionId)) {
         dispatch({ type: 'select-session', sessionId });
       }
     }
@@ -399,6 +397,7 @@ export function AppWorkspace(props: AppProps) {
     handleModelAction,
     handleSaveName,
     handleRetrieve,
+    handleThumbnail,
   } = createWorkspaceCommands({
     bridge,
     state,
@@ -553,6 +552,7 @@ export function AppWorkspace(props: AppProps) {
             libraryOmitted={libraryOmitted}
             board={live.board}
             onRetrieve={handleRetrieve}
+            onThumbnail={handleThumbnail}
             {...subagentLogPortOf(bridge, state.workspaceId, state.currentSessionId)}
             workTree={workTree}
             summon={summon}

@@ -3,7 +3,10 @@ import {
   asLibraryPage,
   type LibraryPage,
 } from '@/features/library/data/library-parse.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import {
+  type ArtifactThumbnail,
+  type LibraryRow,
+} from '@/platform/host/contracts/artifact-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 /**
@@ -97,6 +100,28 @@ export function retrievePayloadOf(
     bytes: item.bytes,
     ...(typeof item.name === 'string' ? { name: item.name } : {}),
   };
+}
+
+/**
+ * `library.thumbnail` 的答复。
+ *
+ * **认不出就当"这套装配没接"**，不当失败：老 sidecar 不认这条方法、或者答了一个
+ * 我们读不懂的形状——两者对界面的正确反应都是退回内嵌文件行，而不是给每一张图
+ * 摆一句"出错了"。真正的失败（内容已被清理一类）由调用会抛出去，那一条另有出路。
+ */
+export function thumbnailPayloadOf(value: unknown): ArtifactThumbnail {
+  if (typeof value !== 'object' || value === null) {
+    return { state: 'none' };
+  }
+  const item = value as { state?: unknown; mediaType?: unknown; bytes?: unknown };
+  if (
+    item.state === 'ready' &&
+    typeof item.mediaType === 'string' &&
+    typeof item.bytes === 'string'
+  ) {
+    return { state: 'ready', mediaType: item.mediaType, bytes: item.bytes };
+  }
+  return item.state === 'unavailable' ? { state: 'unavailable' } : { state: 'none' };
 }
 
 /**

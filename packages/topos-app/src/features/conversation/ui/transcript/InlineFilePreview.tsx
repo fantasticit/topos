@@ -20,6 +20,7 @@ import {
   type RetrievedPayload,
 } from '@/features/library/index.js';
 import {
+  failureTextOf,
   useInlineFile,
   type InlineFileTab,
 } from '@/features/conversation/ui/transcript/inline-file-state.js';
@@ -50,18 +51,6 @@ function iconOf(mode: PreviewMode): ReactNode {
     return <FileQuestion size={14} />;
   }
   return <FileText size={14} />;
-}
-
-/**
- * 预览取不到时那句话。**三段式**（`rules/user-facing-copy.md`）：发生了什么 /
- * 为什么 / 接下来做什么。宿主已经把原因写成人话了（`external-file-notice.ts`），
- * 这里只负责在宿主什么都没说时兜住。
- */
-function failureTextOf(reason: string | undefined): string {
-  if (reason !== undefined && reason.trim() !== '') {
-    return reason;
-  }
-  return '未取到该文件的内容快照：它可能已被清理，或当前无法读取。请在「资料库」中确认这份文件是否仍然可用，然后重试。';
 }
 
 function textOf(payload: RetrievedPayload | null): string {

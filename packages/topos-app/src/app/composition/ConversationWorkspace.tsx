@@ -15,6 +15,7 @@ import {
 import type { SubagentLogPort, TeamBoardData } from '@/features/conversation/model/index.js';
 import { type TranscriptState } from '@/features/conversation/model/index.js';
 import { PreviewOverlay } from '@/features/library/index.js';
+import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conversation/index.js';
 import type { SummonPort } from '@/features/skill-catalog/application/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { cx } from '@/shared/lib/cx.js';
@@ -58,6 +59,10 @@ interface ConversationWorkspaceProps {
    */
   readonly onRetrieve?:
     ((id: string) => Promise<{ mediaType: string; bytes: string } | undefined>) | undefined;
+  /**
+   * 取一件产物的缩略图。**不给即转录里的图片产物退回内嵌文件行**——那是明确的降级。
+   */
+  readonly onThumbnail?: ThumbnailSource | undefined;
   /**
    * 这条会话此刻排着的那几句话。**只用来判断"用户刚把话交出去"**（`lastUserSignal`）——
    * 队列本身画在输入框那一条，不归这一层管。
@@ -113,37 +118,49 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                 >
                   {props.error}
                   {props.route === 'transcript' ? (
-                    <TranscriptPane
-                      key={props.current?.sessionId ?? 'empty-transcript'}
-                      transcript={props.transcript}
-                      {...(props.historicalDurations === undefined
-                        ? {}
-                        : { historicalDurations: props.historicalDurations })}
-                      {...(props.historicalFinishedAts === undefined
-                        ? {}
-                        : { historicalFinishedAts: props.historicalFinishedAts })}
-                      {...(props.historicalRunIds === undefined
-                        ? {}
-                        : { historicalRunIds: props.historicalRunIds })}
-                      session={props.current}
-                      footer={props.externalTasks}
-                      externalTurnActions={props.externalTurnActions}
-                      externalExecution={props.externalExecution}
-                      library={props.library}
-                      libraryOmitted={props.libraryOmitted}
-                      board={props.board}
-                      scrollPaneRef={view.setPane}
-                      onOpenLibrary={() => {
-                        props.onOpenLibrary();
-                      }}
-                      onOpenFile={view.openTranscriptArtifact}
-                      {...(visiblePreview === null ? {} : { sidePreviewId: visiblePreview.id })}
-                      onCloseSidePreview={() => view.setTranscriptPreview(null)}
-                      {...(props.onRetrieve === undefined ? {} : { onRetrieve: props.onRetrieve })}
-                      {...(props.subagentLog === undefined
-                        ? {}
-                        : { subagentLog: props.subagentLog })}
-                    />
+                    /*
+                     * **缩略图的提供方在这里接上。**
+                     *
+                     * 与 `preview.seam` 同一条纪律：定义在下游、提供方由装配点传、
+                     * 缺省一个都不接，不接的结果是图片产物退回内嵌文件行——那是明确的
+                     * 降级，不是错误。中间那几层是管道，对缩略图这件事一无所知，
+                     * 所以走上下文而不是再加一格 prop。
+                     */
+                    <ThumbnailSourceProvider source={props.onThumbnail}>
+                      <TranscriptPane
+                        key={props.current?.sessionId ?? 'empty-transcript'}
+                        transcript={props.transcript}
+                        {...(props.historicalDurations === undefined
+                          ? {}
+                          : { historicalDurations: props.historicalDurations })}
+                        {...(props.historicalFinishedAts === undefined
+                          ? {}
+                          : { historicalFinishedAts: props.historicalFinishedAts })}
+                        {...(props.historicalRunIds === undefined
+                          ? {}
+                          : { historicalRunIds: props.historicalRunIds })}
+                        session={props.current}
+                        footer={props.externalTasks}
+                        externalTurnActions={props.externalTurnActions}
+                        externalExecution={props.externalExecution}
+                        library={props.library}
+                        libraryOmitted={props.libraryOmitted}
+                        board={props.board}
+                        scrollPaneRef={view.setPane}
+                        onOpenLibrary={() => {
+                          props.onOpenLibrary();
+                        }}
+                        onOpenFile={view.openTranscriptArtifact}
+                        {...(visiblePreview === null ? {} : { sidePreviewId: visiblePreview.id })}
+                        onCloseSidePreview={() => view.setTranscriptPreview(null)}
+                        {...(props.onRetrieve === undefined
+                          ? {}
+                          : { onRetrieve: props.onRetrieve })}
+                        {...(props.subagentLog === undefined
+                          ? {}
+                          : { subagentLog: props.subagentLog })}
+                      />
+                    </ThumbnailSourceProvider>
                   ) : null}
 
                   {/*

@@ -228,7 +228,7 @@ describe('团长与成员在同一段转录里', () => {
     const turn = container.querySelector('article[data-role="assistant"]');
 
     expect(turn?.getAttribute('data-turn-state')).toBe('settled');
-    expect(turn?.querySelector('[data-external-status]')).toBeNull();
+    expect(turn?.querySelector('[data-turn-state]')).toBeNull();
   });
 
   /** 对照组：**偏离缺省的那几档一定摆**，否则上面那条会被"干脆一个都不摆"糊弄过去。 */
@@ -240,9 +240,9 @@ describe('团长与成员在同一段转录里', () => {
     const { container } = render(<TranscriptPane transcript={transcript} session={RUNNING} />);
     const turn = container.querySelector('article[data-role="assistant"]');
 
-    expect(
-      turn?.querySelector('[data-external-status]')?.getAttribute('data-external-status'),
-    ).toBe(turn?.getAttribute('data-turn-state'));
+    expect(turn?.querySelector('[data-turn-state]')?.getAttribute('data-turn-state')).toBe(
+      turn?.getAttribute('data-turn-state'),
+    );
   });
 
   it('成员收场之后团长这一段才算收场', () => {

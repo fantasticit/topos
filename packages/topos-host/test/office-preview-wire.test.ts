@@ -58,7 +58,8 @@ describe('桌面宿主的 Office 预览装配', () => {
       });
 
       expect(outcome.degraded).toBe('no-provider');
-      expect(host.process.preview.providers).toEqual(['pdf-direct@1']);
+      // 图片那一档**无条件装上**（不起进程、不碰本机可执行文件），所以它在这张表上。
+      expect(host.process.preview.providers).toEqual(['pdf-direct@1', 'image-thumbnail@1']);
     } finally {
       await disposeTestHost(host, home);
     }

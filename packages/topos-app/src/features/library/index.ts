@@ -15,6 +15,7 @@ export { LibraryPreviewBody } from '@/features/library/ui/LibraryPreviewBody.js'
 export {
   bytesFromBase64,
   decodePreviewText,
+  imageMediaTypeOf,
   previewModeOf,
   type PreviewMode,
 } from '@/features/library/model/library-preview.js';

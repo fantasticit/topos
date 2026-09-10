@@ -1,6 +1,7 @@
 import { saveUploadFor } from './uploads.js';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
 import { deleteArtifactFile } from './library-rpc.js';
+import { thumbnailArtifact } from './library-thumbnail.js';
 import { optionalString, requiredString } from './json-rpc.js';
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -90,6 +91,19 @@ export async function handleLibrary(
       payload.bytes,
     );
     return { path: saved.path };
+  }
+  if (method === 'library.thumbnail') {
+    /*
+     * **缩略图与原件是两条方法**：这一条回几十 KB，`library.retrieve` 回整份原件
+     * （现场那张 1.9 MB 的截图）。转录一屏可能有十几张图，走错一条就是把那笔账
+     * 原样搬进 webview——而它正是这一屏要修的毛病。
+     */
+    return thumbnailArtifact(
+      artifactLibraryFor(workspace),
+      id,
+      workspace.process.preview,
+      workspace.process.blobs,
+    );
   }
   const payload = await retrieveArtifact(
     artifactLibraryFor(workspace),

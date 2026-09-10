@@ -1,6 +1,8 @@
 import { FileText } from 'lucide-react';
 
 import { isArtifactOverflowRow } from '@/features/conversation/model/transcript/transcript-artifacts.js';
+import { splitImageArtifacts } from '@/features/conversation/model/transcript/transcript-images.js';
+import { ImageArtifactGrid } from '@/features/conversation/ui/transcript/ImageArtifactGrid.js';
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';
 import type { RetrievedPayload } from '@/features/library/index.js';
 import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
@@ -22,9 +24,26 @@ export function ArtifactShelf(props: {
   sidePreviewId?: string | undefined;
   onCloseSidePreview?: (() => void) | undefined;
 }) {
+  /*
+   * **图片走图片那一档，其余一个字不改。**
+   *
+   * 分流的判断放在这一层，是因为它已经是"这一轮的产物"那一层；别处不必认识图片。
+   * 图排在前面：用户要看的就是图，而文件行是次要的（`ux-image-in-transcript-v1`）。
+   */
+  const split = splitImageArtifacts(props.rows);
   return (
     <div className={styles.artifactShelf} data-artifact-shelf="true" aria-label="本轮产物">
-      {props.rows.map((row) => (
+      {split.images.length === 0 ? null : (
+        <ImageArtifactGrid
+          rows={split.images}
+          onOpenLibrary={props.onOpenLibrary}
+          onOpenArtifact={props.onOpenArtifact}
+          onRetrieve={props.onRetrieve}
+          sidePreviewId={props.sidePreviewId}
+          onCloseSidePreview={props.onCloseSidePreview}
+        />
+      )}
+      {split.others.map((row) => (
         <ArtifactRow
           key={row.id}
           row={row}

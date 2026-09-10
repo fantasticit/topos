@@ -92,3 +92,21 @@ export function useInlineFile(input: InlineFileInput) {
 
   return { phase, payload, previous, failure, tab, setTab, toggle, openSide };
 }
+
+/**
+ * 预览取不到时那句话。**三段式**（`rules/user-facing-copy.md`）：发生了什么 /
+ * 为什么 / 接下来做什么。宿主已经把原因写成人话了（`external-file-notice.ts`），
+ * 这里只负责在宿主什么都没说时兜住。
+ *
+ * **从组件里搬到这里，是因为它有了第二个读者**：图片产物那一格取不到内容时说的是
+ * 同一件事。两处各抄一遍的下场是其中一处哪天改了措辞，同一件事在屏幕上出现两种说法。
+ *
+ * 指路写的是「我的文件」——顶层导航上那一格就叫这个名字（`AppSidebar.tsx`）。
+ * 从前这里写的是「资料库」，而界面上没有任何一处叫这个名字。
+ */
+export function failureTextOf(reason: string | undefined): string {
+  if (reason !== undefined && reason.trim() !== '') {
+    return reason;
+  }
+  return '未取到该文件的内容快照：它可能已被清理，或当前无法读取。请在「我的文件」中确认这份文件是否仍然可用，然后重试。';
+}

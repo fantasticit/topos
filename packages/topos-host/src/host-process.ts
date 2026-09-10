@@ -1,6 +1,7 @@
 import { createProcessContext } from '@topos/core';
 
 import type { HostOptions } from './host-options.js';
+import { createImageThumbnailProvider } from './image-preview.js';
 import { createLibreOfficePreviewProvider, createPdfPreviewProvider } from './office-preview.js';
 
 export function createHostProcessContext(options: HostOptions) {
@@ -10,6 +11,14 @@ export function createHostProcessContext(options: HostOptions) {
     ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
     previewProviders: [
       createPdfPreviewProvider(),
+      /*
+       * **图片这一档不要求部署方注入任何东西**，与 Office 那一档刻意不同：它不起进程、
+       * 不碰本机可执行文件，只用 `node:zlib`。所以它无条件装上，缺省就是能用的。
+       *
+       * 命令行那一侧（`runtime-scopes.ts`）照旧只接文本摘录——那不是缺陷：接缝的降级
+       * 形态本来就是可用状态，没有缩略图的宿主里图片退回内嵌文件行。
+       */
+      createImageThumbnailProvider(),
       ...(options.officePreview === undefined
         ? []
         : [createLibreOfficePreviewProvider(options.officePreview)]),

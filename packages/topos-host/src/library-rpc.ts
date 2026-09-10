@@ -255,12 +255,14 @@ export async function explainArtifact(library: ArtifactLibrary, id: string) {
   return { lookup, explanation: explainLookup(lookup) };
 }
 
-export async function retrieveArtifact(
-  library: ArtifactLibrary,
-  id: string,
-  preview?: PreviewSeam | undefined,
-  blobs?: Pick<BlobStore, 'get'> | undefined,
-) {
+/**
+ * 「这件产物此刻取得到吗」。**两句话各说各的，只写在这一处。**
+ *
+ * 取原件与取缩略图是两条方法（载荷量级差一个数量级），但"取不到"的两种成因是同一件
+ * 事：从未生成／已删除，与内容已被清理。两处各抄一遍的下场是其中一处哪天改了措辞，
+ * 同一件事在界面上出现两种说法，而没有任何一处说得出为什么。
+ */
+export async function lookupAvailableArtifact(library: ArtifactLibrary, id: string) {
   const lookup = await library.get(id);
   if (lookup.kind === 'missing') {
     throw new HostError(
@@ -276,6 +278,16 @@ export async function retrieveArtifact(
       { rpcCode: -32005 },
     );
   }
+  return lookup;
+}
+
+export async function retrieveArtifact(
+  library: ArtifactLibrary,
+  id: string,
+  preview?: PreviewSeam | undefined,
+  blobs?: Pick<BlobStore, 'get'> | undefined,
+) {
+  const lookup = await lookupAvailableArtifact(library, id);
   if (preview !== undefined && blobs !== undefined) {
     const generated = await preview.preview(lookup.entry.artifact);
     const resource = generated.preview?.resource;
