@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>液态玻璃改造 · 现状与方案对照</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 28px 30px 30px;
+        background: #14161c;
+        color: #e8e9ee;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+      }
+      .head {
+        display: flex;
+        align-items: baseline;
+        gap: 14px;
+        margin-bottom: 4px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 21px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+      }
+      .meta {
+        font-size: 12.5px;
+        color: #9aa0ad;
+      }
+      .status {
+        padding: 2px 9px;
+        border-radius: 5px;
+        background: #3a2f12;
+        color: #e8c168;
+        font-size: 12px;
+      }
+      .sub {
+        margin: 0 0 20px;
+        font-size: 13px;
+        color: #9aa0ad;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px 18px;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 7px;
+        font-size: 13px;
+      }
+      .no {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11.5px;
+        color: #8b90a0;
+      }
+      .tagBefore,
+      .tagAfter {
+        padding: 1px 8px;
+        border-radius: 4px;
+        font-size: 11.5px;
+      }
+      .tagBefore {
+        background: #3a2226;
+        color: #e0919b;
+      }
+      .tagAfter {
+        background: #16342a;
+        color: #7fcfa6;
+      }
+      img {
+        display: block;
+        width: 100%;
+        border-radius: 7px;
+        border: 1px solid #2a2e38;
+      }
+      .narrowRow {
+        display: flex;
+        gap: 18px;
+        margin-top: 22px;
+        align-items: flex-start;
+      }
+      .narrowRow figure {
+        width: 215px;
+      }
+      .note {
+        flex: 1;
+        border: 1px solid #2a2e38;
+        border-radius: 8px;
+        padding: 14px 16px;
+        font-size: 12.5px;
+        line-height: 1.75;
+        color: #b9bec9;
+      }
+      .note b {
+        color: #e8e9ee;
+        font-weight: 600;
+      }
+      .note ol {
+        margin: 8px 0 0;
+        padding-left: 18px;
+      }
+      .note li {
+        margin-bottom: 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="head">
+      <h1>「液态玻璃」内置风格 · 改造对照</h1>
+      <span class="status">初稿 · 待确认</span>
+      <span class="meta">v1 · 2026-09-10 · 设计源 prototype.html + after.css</span>
+    </div>
+    <p class="sub">
+      左列为现状（真实 liquid-glass.css 渲染），右列为改造方案（同一份真实 CSS 之上只改 token）。
+    </p>
+
+    <div class="grid">
+      <figure>
+        <figcaption><span class="no">S-01</span><span class="tagBefore">现状</span>暗色</figcaption>
+        <img src="ux-before-dark.png" alt="现状暗色" />
+      </figure>
+      <figure>
+        <figcaption><span class="no">S-02</span><span class="tagAfter">方案</span>暗色</figcaption>
+        <img src="ux-after-dark.png" alt="方案暗色" />
+      </figure>
+      <figure>
+        <figcaption><span class="no">S-03</span><span class="tagBefore">现状</span>亮色 · 背景两端硬编码深紫</figcaption>
+        <img src="ux-before-light.png" alt="现状亮色" />
+      </figure>
+      <figure>
+        <figcaption><span class="no">S-04</span><span class="tagAfter">方案</span>亮色 · 渐变三站全部变量化</figcaption>
+        <img src="ux-after-light.png" alt="方案亮色" />
+      </figure>
+    </div>
+
+    <div class="narrowRow">
+      <figure>
+        <figcaption><span class="no">S-05</span>方案 430px 暗</figcaption>
+        <img src="ux-after-dark-430.png" alt="方案窄窗口暗色" />
+      </figure>
+      <figure>
+        <figcaption><span class="no">S-06</span>方案 430px 亮</figcaption>
+        <img src="ux-after-light-430.png" alt="方案窄窗口亮色" />
+      </figure>
+      <div class="note">
+        <b>改造四条（全部落在 token 层，不动一处结构）</b>
+        <ol>
+          <li>
+            <b>修亮色渐变的硬编码。</b>现状 <code>linear-gradient</code> 两端写死
+            <code>hsl(258 44% 11%)</code> / <code>hsl(286 42% 10%)</code>，只有中间一站走
+            <code>--glass-canvas</code>；亮色覆盖块换掉 canvas 而两端够不着，于是亮色背景是
+            「左上近黑深紫 → 中间浅带 → 右下深紫」。见 S-03 四周边缘。
+          </li>
+          <li>
+            <b>降霓虹。</b>极光 285° 品紫 → 258° 靛，饱和 76% → 38%；两团光斑 opacity
+            0.38 → 0.22。<code>PRODUCT.md</code> 与 <code>DESIGN.md</code> 各有一条边界写着
+            「不用霓虹、装饰性玻璃拟态」。
+          </li>
+          <li>
+            <b>强调色与背景极光拆开。</b>背景要弱、主操作要强，一个 token 满足不了两个相反的
+            要求。新增 <code>--glass-accent</code>：现状主按钮渐变白字对比度全程 4.11–4.13:1，
+            <b>低于 WCAG AA</b>；方案 5.20:1（暗）/ 7.28:1（亮）。
+          </li>
+          <li>
+            <b>细描边做出厚度。</b>补一条底部暗边 <code>--glass-shade</code>，顶部接光、底部背光，
+            边缘读得出是一片玻璃而不是一个描了边的矩形。放大对照见
+            <code>ux-edge-before/after.png</code>。
+          </li>
+        </ol>
+      </div>
+    </div>
+  </body>
+</html>

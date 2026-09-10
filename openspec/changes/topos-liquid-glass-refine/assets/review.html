@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>液态玻璃改造 · 滑动对比</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        background: #0d0f14;
+        color: #e8e9ee;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .bar {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 10px 16px;
+        border-bottom: 1px solid #23262f;
+        font-size: 13px;
+      }
+      .title {
+        font-weight: 600;
+      }
+      .hint {
+        color: #8b90a0;
+        font-size: 12.5px;
+      }
+      .grow {
+        margin-left: auto;
+      }
+      .seg {
+        display: inline-flex;
+        border: 1px solid #2c303b;
+        border-radius: 7px;
+        overflow: hidden;
+      }
+      .seg button {
+        appearance: none;
+        border: 0;
+        padding: 5px 13px;
+        background: transparent;
+        color: #b9bec9;
+        font: inherit;
+        font-size: 12.5px;
+        cursor: pointer;
+      }
+      .seg button[aria-pressed='true'] {
+        background: #2f3442;
+        color: #fff;
+      }
+
+      .stage {
+        flex: 1;
+        position: relative;
+        overflow: hidden;
+        cursor: ew-resize;
+        user-select: none;
+      }
+      iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      /* 上层只露出分割线左侧那部分；内部 iframe 保持全宽，所以内容不被压缩，只被裁切。 */
+      .clip {
+        position: absolute;
+        inset: 0;
+        width: 50%;
+        overflow: hidden;
+      }
+      .clip iframe {
+        width: 100vw;
+      }
+
+      .divider {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: 2px;
+        margin-left: -1px;
+        background: #ffffff;
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+        pointer-events: none;
+      }
+      .knob {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 34px;
+        height: 34px;
+        margin: -17px 0 0 -17px;
+        border-radius: 999px;
+        background: #ffffff;
+        color: #14161c;
+        display: grid;
+        place-items: center;
+        font-size: 13px;
+        font-weight: 600;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+        pointer-events: none;
+      }
+      .tag {
+        position: absolute;
+        top: 12px;
+        padding: 3px 10px;
+        border-radius: 5px;
+        font-size: 12px;
+        font-weight: 500;
+        pointer-events: none;
+        backdrop-filter: blur(6px);
+      }
+      .tagL {
+        left: 14px;
+        background: rgba(58, 34, 38, 0.82);
+        color: #f0a8b2;
+      }
+      .tagR {
+        right: 14px;
+        background: rgba(22, 52, 42, 0.82);
+        color: #8fdfb6;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <span class="title">「液态玻璃」改造 · 滑动对比</span>
+      <span class="hint">左右拖动，或按 ← → 键</span>
+      <span class="grow"></span>
+      <span class="seg" id="scheme">
+        <button data-scheme="dark" aria-pressed="true">暗色</button>
+        <button data-scheme="light" aria-pressed="false">亮色</button>
+      </span>
+      <span class="seg" id="jump">
+        <button data-pos="0">全看现状</button>
+        <button data-pos="50">对半</button>
+        <button data-pos="100">全看方案</button>
+      </span>
+    </div>
+
+    <div class="stage" id="stage">
+      <iframe id="after" title="方案"></iframe>
+      <div class="clip" id="clip"><iframe id="before" title="现状"></iframe></div>
+      <span class="tag tagL">现状</span>
+      <span class="tag tagR">方案</span>
+      <div class="divider" id="divider"></div>
+      <div class="knob" id="knob">⇔</div>
+    </div>
+
+    <script>
+      const stage = document.getElementById('stage');
+      const clip = document.getElementById('clip');
+      const divider = document.getElementById('divider');
+      const knob = document.getElementById('knob');
+      const before = document.getElementById('before');
+      const after = document.getElementById('after');
+
+      let scheme = 'dark';
+      let pos = 50;
+
+      function loadFrames() {
+        before.src = `prototype.html?variant=before&scheme=${scheme}`;
+        after.src = `prototype.html?variant=after&scheme=${scheme}`;
+      }
+
+      function place(next) {
+        pos = Math.min(100, Math.max(0, next));
+        clip.style.width = `${pos}%`;
+        divider.style.left = `${pos}%`;
+        knob.style.left = `${pos}%`;
+      }
+
+      function moveFromEvent(event) {
+        const rect = stage.getBoundingClientRect();
+        place(((event.clientX - rect.left) / rect.width) * 100);
+      }
+
+      let dragging = false;
+      stage.addEventListener('pointerdown', (event) => {
+        dragging = true;
+        stage.setPointerCapture(event.pointerId);
+        moveFromEvent(event);
+      });
+      stage.addEventListener('pointermove', (event) => {
+        if (dragging) moveFromEvent(event);
+      });
+      stage.addEventListener('pointerup', () => {
+        dragging = false;
+      });
+
+      window.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowLeft') place(pos - 4);
+        if (event.key === 'ArrowRight') place(pos + 4);
+      });
+
+      document.getElementById('scheme').addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        scheme = button.dataset.scheme;
+        for (const item of event.currentTarget.querySelectorAll('button')) {
+          item.setAttribute('aria-pressed', String(item === button));
+        }
+        loadFrames();
+      });
+
+      document.getElementById('jump').addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (button) place(Number(button.dataset.pos));
+      });
+
+      loadFrames();
+      place(50);
+    </script>
+  </body>
+</html>

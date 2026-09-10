@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="zh-CN" data-native-style="liquid-glass" data-scheme="dark" data-variant="before">
+  <head>
+    <meta charset="utf-8" />
+    <title>液态玻璃改造 · UX 初稿</title>
+    <!--
+      「现状」那一半引的是**真实产品 CSS**，不是复刻：
+      材质规则命中 :where(.ant-layout-sider, main) 与 .ant-card 等真实类名。
+      after.css 只在 data-variant='after' 时压在它之上，改的全是 token。
+    -->
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <link
+      rel="stylesheet"
+      href="../../../../packages/topos-app/src/shared/theme/liquid-glass.css"
+    />
+    <link rel="stylesheet" href="after.css" />
+    <style>
+      /* 以下只有布局与排版，材质一律交给上面两份真实 CSS。 */
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        font-size: var(--fs-sm);
+        line-height: 1.6;
+        color: hsl(var(--foreground));
+        overflow: hidden;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+      }
+      .ant-layout-sider {
+        flex: 0 0 248px;
+        margin: 10px 8px 10px 10px;
+        border-radius: var(--radius-panel);
+        padding: 16px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        overflow: hidden;
+      }
+      main {
+        flex: 1;
+        margin: 10px 10px 10px 0;
+        border-radius: var(--radius-panel);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+
+      /* ---- 侧栏 ---- */
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 2px 6px 0;
+      }
+      .brandMark {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        display: grid;
+        place-items: center;
+        background: hsl(var(--glass-accent, var(--glass-aurora)) / 0.22);
+        border: 1px solid var(--glass-edge);
+      }
+      .brandName {
+        font-size: var(--fs-md);
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      .navGroup {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .navLabel {
+        padding: 0 8px 6px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        letter-spacing: 0.06em;
+      }
+      .navItem {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 8px;
+        border-radius: var(--radius-control);
+        color: hsl(var(--foreground) / 0.82);
+        border: 1px solid transparent;
+      }
+      .navItem[aria-current='page'] {
+        background: var(--active-bg);
+        border-color: var(--glass-edge);
+        color: hsl(var(--foreground));
+        font-weight: 500;
+      }
+      .navItem svg {
+        flex: 0 0 16px;
+        opacity: 0.78;
+      }
+      .sessionRow {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        padding: 7px 8px;
+        border-radius: var(--radius-control);
+      }
+      .sessionRow.on {
+        background: var(--hover-bg);
+      }
+      .sessionTitle {
+        font-size: var(--fs-xs);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .sessionMeta {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+      }
+      .siderFoot {
+        margin-top: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px;
+        border-radius: var(--radius-control);
+        border: 1px solid var(--glass-edge);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.8);
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: hsl(var(--tone-green));
+      }
+
+      /* ---- 主区 ---- */
+      .topbar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--glass-edge);
+      }
+      .topTitle {
+        font-size: var(--fs-md);
+        font-weight: 600;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 9px;
+        border-radius: var(--radius-chip);
+        border: 1px solid var(--glass-edge);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.82);
+      }
+      .spacer {
+        margin-left: auto;
+      }
+      .iconBtn {
+        width: 30px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        border-radius: var(--radius-control);
+        border: 1px solid var(--glass-edge);
+        color: hsl(var(--foreground) / 0.8);
+      }
+
+      .transcript {
+        flex: 1;
+        overflow: hidden;
+        padding: 22px 24px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .turn {
+        display: flex;
+        gap: 12px;
+      }
+      .avatar {
+        flex: 0 0 26px;
+        height: 26px;
+        border-radius: 999px;
+        display: grid;
+        place-items: center;
+        font-size: var(--fs-2xs);
+        border: 1px solid var(--glass-edge);
+        background: var(--glass-surface-soft);
+      }
+      .turnBody {
+        min-width: 0;
+        flex: 1;
+      }
+      .turnWho {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--subtle));
+        margin-bottom: 3px;
+      }
+      .turnText {
+        font-size: var(--fs-sm);
+      }
+
+      .ant-card {
+        border-radius: var(--radius-card);
+        padding: 12px 14px;
+        margin-top: 10px;
+      }
+      .toolHead {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: var(--fs-xs);
+      }
+      .toolName {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.9);
+      }
+      .toolState {
+        margin-left: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--tone-blue));
+      }
+      .toolBody {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--glass-edge);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.72);
+      }
+
+      .askHead {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        color: hsl(var(--tone-amber));
+      }
+      .askText {
+        margin: 7px 0 12px;
+        font-size: var(--fs-xs);
+        color: hsl(var(--foreground) / 0.85);
+      }
+      .askActions {
+        display: flex;
+        gap: 8px;
+      }
+      .ant-btn {
+        padding: 5px 14px;
+        border-radius: var(--radius-control);
+        font-size: var(--fs-xs);
+        border: 1px solid transparent;
+        color: hsl(var(--foreground));
+      }
+      .ant-btn-primary {
+        color: hsl(0 0% 100%);
+        font-weight: 500;
+      }
+
+      /* ---- 输入坞 ---- */
+      .dock {
+        padding: 0 24px 18px;
+      }
+      .ant-input-affix-wrapper {
+        border-radius: var(--radius-card);
+        border: 1px solid var(--glass-edge);
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .dockText {
+        font-size: var(--fs-sm);
+        color: hsl(var(--foreground) / 0.45);
+      }
+      .dockBar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .dockSend {
+        margin-left: auto;
+      }
+
+      /* 窄窗口：侧栏收起，主区占满并贴回四边留白。 */
+      @media (max-width: 760px) {
+        .ant-layout-sider {
+          display: none;
+        }
+        main {
+          margin: 10px;
+        }
+        .transcript {
+          padding: 16px 14px 8px;
+        }
+        .dock {
+          padding: 0 14px 14px;
+        }
+        .topbar {
+          padding: 12px 14px;
+          flex-wrap: wrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <aside class="ant-layout-sider">
+        <div class="brand">
+          <span class="brandMark">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l7 4v10l-7 4-7-4V7z"/></svg>
+          </span>
+          <span class="brandName">象外</span>
+        </div>
+
+        <nav class="navGroup">
+          <a class="navItem" aria-current="page">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 7h7l2 2h9v10H3z"/></svg>
+            工作区
+          </a>
+          <a class="navItem">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 5h9v14H4zM13 7h7v12h-7z"/></svg>
+            资料库
+          </a>
+          <a class="navItem">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 4h12v6H6zM9 10v4h6v-4M8 14h8v6H8z"/></svg>
+            插件
+          </a>
+          <a class="navItem">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+            定时任务
+          </a>
+        </nav>
+
+        <div class="navGroup">
+          <div class="navLabel">最近会话</div>
+          <div class="sessionRow on">
+            <div class="sessionTitle">重构结算服务的重试策略</div>
+            <div class="sessionMeta">进行中 · 12 分钟前</div>
+          </div>
+          <div class="sessionRow">
+            <div class="sessionTitle">补齐导出接口的集成测试</div>
+            <div class="sessionMeta">已完成 · 今天 10:24</div>
+          </div>
+          <div class="sessionRow">
+            <div class="sessionTitle">梳理灰度发布的回滚路径</div>
+            <div class="sessionMeta">已完成 · 昨天</div>
+          </div>
+        </div>
+
+        <div class="siderFoot">
+          <span class="dot"></span>
+          运行时正常 · 3 个插件已启用
+        </div>
+      </aside>
+
+      <main>
+        <div class="topbar">
+          <span class="topTitle">重构结算服务的重试策略</span>
+          <span class="chip">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
+            Claude Opus 5
+          </span>
+          <span class="chip">结算服务</span>
+          <span class="spacer"></span>
+          <span class="iconBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="2.5"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></svg>
+          </span>
+        </div>
+
+        <div class="transcript">
+          <div class="turn">
+            <span class="avatar">我</span>
+            <div class="turnBody">
+              <div class="turnWho">我</div>
+              <div class="turnText">
+                结算服务在下游超时的时候会把同一笔请求重发三次，读一下现在的重试实现，判断幂等键有没有覆盖到全部路径。
+              </div>
+            </div>
+          </div>
+
+          <div class="turn">
+            <span class="avatar">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l7 4v10l-7 4-7-4V7z"/></svg>
+            </span>
+            <div class="turnBody">
+              <div class="turnWho">象外</div>
+              <div class="turnText">
+                我先读取重试策略的实现与调用方，确认幂等键是在入口生成还是在每次重试时重新生成。
+              </div>
+
+              <div class="ant-card">
+                <div class="toolHead">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+                  <span class="toolName">read_file · settlement/retry-policy.ts</span>
+                  <span class="toolState">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/></svg>
+                    读取中
+                  </span>
+                </div>
+                <div class="toolBody">
+                  第 42–96 行 · 已匹配 3 处 retryWithBackoff 调用
+                </div>
+              </div>
+
+              <div class="ant-card">
+                <div class="askHead">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 8v5M12 16h.01"/><circle cx="12" cy="12" r="9"/></svg>
+                  需要你确认
+                </div>
+                <div class="askText">
+                  修改重试策略会影响正在灰度的两个批次。是否继续在当前分支上改动？
+                </div>
+                <div class="askActions">
+                  <button class="ant-btn ant-btn-primary">继续修改</button>
+                  <button class="ant-btn ant-btn-default">改到新分支</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dock">
+          <div class="ant-input-affix-wrapper">
+            <div class="dockText">描述你要完成的工作，或者回应上面的问题</div>
+            <div class="dockBar">
+              <span class="chip">结算服务</span>
+              <span class="chip">3 项技能</span>
+              <span class="dockSend">
+                <button class="ant-btn ant-btn-primary">发送</button>
+              </span>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script>
+      /* 初稿渲染用：?variant=before|after&scheme=dark|light */
+      const params = new URLSearchParams(location.search);
+      const root = document.documentElement;
+      root.dataset.variant = params.get('variant') === 'after' ? 'after' : 'before';
+      root.dataset.scheme = params.get('scheme') === 'light' ? 'light' : 'dark';
+    </script>
+  </body>
+</html>
