@@ -55,7 +55,12 @@ export type { ArtifactBlobReader, ArtifactBlobWriter, ArtifactFs } from './ports
 export type { PublishArtifactInput, SnapshotDeps } from './publish.js';
 export { snapshotArtifact } from './publish.js';
 
-export type { CollectOutputInput, CollectedArtifact } from './collect.js';
+export type {
+  CollectOutputInput,
+  CollectedArtifact,
+  CollectedDigest,
+  DigestCache,
+} from './collect.js';
 export { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from './collect.js';
 
 /**

@@ -1,10 +1,18 @@
+import { utimesSync } from 'node:fs';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from '@/artifact';
+import { DEFAULT_OUTPUT_DIRNAME, collectOutputDir, type CollectedDigest } from '@/artifact';
 
-import { bytesOf, makeLibraryFixture, originOf, textOf, type LibraryFixture } from './support';
+import {
+  FIXTURE_EPOCH,
+  bytesOf,
+  makeLibraryFixture,
+  originOf,
+  textOf,
+  type LibraryFixture,
+} from './support';
 
 /**
  * design D1「约定输出目录」。
@@ -238,5 +246,132 @@ describe('收录时的格式认定', () => {
     expect(collected?.artifact.name).toBe('chart');
     expect(collected?.artifact.mediaType).toBe('image/png');
     expect(collected?.artifact.kind).toBe('image');
+  });
+});
+
+/**
+ * **收录挂在每一个轮次的末尾，而它整个在 `runTurn` 的关键路径上。**
+ *
+ * 实测事故：一个交付目录里躺进了整棵克隆的仓库（74,349 个文件 / 754MB），于是每一轮
+ * 结束都要把这些字节重读一遍、重算一遍摘要。用户看到的是「模型已经把话说完了，任务却
+ * 结束不了，必须按一次停止才能发下一句」——因为运行不收场，会话相位就停在运行中，
+ * 新提交一律被判忙入队，而队列泵只认排队中的会话，够不着它。
+ *
+ * 摘要缓存的判据是**尺寸与修改时刻**：内容真变了这两样必变其一（同一毫秒内的改写
+ * 由尺寸兜住，尺寸不变的改写由时刻兜住），而 `touch` 一下不该重收——那一条由
+ * 「内容没变时再扫一遍不产生新版本」守着，此处不重复。
+ */
+describe('重扫不重读', () => {
+  function countingFs(base: LibraryFixture['fs']): {
+    readonly fs: LibraryFixture['fs'];
+    readonly reads: string[];
+  } {
+    const reads: string[] = [];
+    return {
+      fs: {
+        ...base,
+        readBytes: async (absolutePath: string): Promise<Uint8Array> => {
+          reads.push(absolutePath);
+          return base.readBytes(absolutePath);
+        },
+      },
+      reads,
+    };
+  }
+
+  async function collectWith(
+    current: LibraryFixture,
+    fs: LibraryFixture['fs'],
+    digests: Map<string, CollectedDigest>,
+  ): Promise<readonly string[]> {
+    const collected = await collectOutputDir({
+      library: current.library,
+      fs,
+      dir: outDir(current),
+      origin: { sessionId: 'sess-1', runId: 'run-1' },
+      digests,
+    });
+    return collected.map((item) => item.artifact.name);
+  }
+
+  it('内容没动的文件第二轮一个字节都不再读', async () => {
+    fixture = makeLibraryFixture('rescan-cached');
+    fixture.file('out/report.csv', 'a,b\n1,2\n');
+    fixture.file('out/deps/pkg/index.js', 'module.exports={}');
+    const digests = new Map<string, CollectedDigest>();
+    const counting = countingFs(fixture.fs);
+
+    await collectWith(fixture, counting.fs, digests);
+    const firstRound = counting.reads.length;
+    counting.reads.length = 0;
+    const second = await collectWith(fixture, counting.fs, digests);
+
+    expect(firstRound).toBe(2);
+    expect(second).toEqual([]);
+    expect(counting.reads).toEqual([]);
+  });
+
+  it('改过的那一个照样重收，没改的那些仍然不读', async () => {
+    fixture = makeLibraryFixture('rescan-changed');
+    const changing = fixture.file('out/report.csv', '第一版');
+    fixture.file('out/deps/pkg/index.js', 'module.exports={}');
+    const digests = new Map<string, CollectedDigest>();
+    const counting = countingFs(fixture.fs);
+    await collectWith(fixture, counting.fs, digests);
+
+    fixture.clock += 1000;
+    fixture.file('out/report.csv', '第二版，长度也不一样');
+    counting.reads.length = 0;
+    const second = await collectWith(fixture, counting.fs, digests);
+
+    expect(second).toEqual(['report.csv']);
+    expect(counting.reads).toEqual([changing]);
+  });
+
+  /*
+   * **尺寸这一半单独守着。**
+   *
+   * 第一版只有「改过的那一个照样重收」，而那条用例里新内容的长度也变了——于是把判据
+   * 砍成只看尺寸，16 条用例一条都不红（变异检验实测）。同长度改写是常态（改一个数字、
+   * 换一个字），少了修改时刻这一半，那样的成品此后永远不会再被收录。
+   */
+  it('尺寸一样、只有修改时刻变了的那个也要重收', async () => {
+    fixture = makeLibraryFixture('rescan-same-size');
+    const changing = fixture.file('out/report.csv', '第一版');
+    const digests = new Map<string, CollectedDigest>();
+    const counting = countingFs(fixture.fs);
+    await collectWith(fixture, counting.fs, digests);
+
+    fixture.clock += 1000;
+    fixture.file('out/report.csv', '第二版');
+    const later = new Date(FIXTURE_EPOCH + 60_000);
+    utimesSync(changing, later, later);
+    counting.reads.length = 0;
+    const second = await collectWith(fixture, counting.fs, digests);
+
+    expect(second).toEqual(['report.csv']);
+    expect(counting.reads).toEqual([changing]);
+  });
+
+  it('没给缓存时逐字与从前相同：这一格是可选的，缺席即每轮全读', async () => {
+    fixture = makeLibraryFixture('rescan-nocache');
+    fixture.file('out/report.csv', 'a,b\n1,2\n');
+    const counting = countingFs(fixture.fs);
+
+    await collectOutputDir({
+      library: fixture.library,
+      fs: counting.fs,
+      dir: outDir(fixture),
+      origin: { sessionId: 'sess-1', runId: 'run-1' },
+    });
+    counting.reads.length = 0;
+    await collectOutputDir({
+      library: fixture.library,
+      fs: counting.fs,
+      dir: outDir(fixture),
+      origin: { sessionId: 'sess-1', runId: 'run-1' },
+    });
+
+    expect(counting.reads).toHaveLength(1);
   });
 });
