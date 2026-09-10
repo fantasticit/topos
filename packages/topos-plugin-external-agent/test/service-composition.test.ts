@@ -1,0 +1,274 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  EventStore,
+  ProcessContext,
+  SessionContext,
+  SessionEvent,
+  StoredRecord,
+} from '@topos/core';
+import type { WorkStore } from '@topos/plugin-work';
+import { createExternalService } from '@/service.js';
+import type { ExternalTask, TaskEvent } from '@/task-types.js';
+import { CONVERSATION_CONTEXT_INSTRUCTION } from '@/conversation-context.js';
+import { scopeKey, workspacePrefix } from '@/scope.js';
+import { managerFixture } from '@test/manager-fixture.js';
+
+function memoryEventStore<T>() {
+  const streams = new Map<string, T[]>();
+  return {
+    async append(stream: string, records: readonly T[]) {
+      const rows = streams.get(stream) ?? [];
+      rows.push(...records);
+      streams.set(stream, rows);
+      return { from: rows.length - records.length + 1, to: rows.length };
+    },
+    async *read(stream: string, fromSeq = 0) {
+      for (const [index, value] of (streams.get(stream) ?? []).entries()) {
+        if (index + 1 > fromSeq) {
+          yield { seq: index + 1, value };
+        }
+      }
+    },
+    async segments() {
+      return [];
+    },
+    async lastSeq(stream: string) {
+      return (streams.get(stream) ?? []).length;
+    },
+  } as unknown as EventStore<T>;
+}
+
+function serviceFixture() {
+  const base = managerFixture();
+  const opened: string[] = [];
+  const sessionEvents = new Map<string, SessionEvent[]>();
+  const workStorage = memoryEventStore<unknown>();
+  const openSession = async (workspaceId: string, sessionId: string) => {
+    opened.push(`${workspaceId}/${sessionId}`);
+    const rows = sessionEvents.get(sessionId) ?? [];
+    sessionEvents.set(sessionId, rows);
+    return {
+      log: {
+        sessionId,
+        async append(events: readonly SessionEvent[]) {
+          rows.push(...events);
+          return { from: rows.length - events.length + 1, to: rows.length };
+        },
+        async records(): Promise<readonly StoredRecord<SessionEvent>[]> {
+          return rows.map(
+            (value, index) => ({ seq: index + 1, value }) as StoredRecord<SessionEvent>,
+          );
+        },
+      },
+      workspace: {
+        scope: { paths: { work: `/work/${workspaceId}` } },
+        process: { storage: { createEventStore: () => workStorage } },
+      },
+    } as unknown as SessionContext;
+  };
+  const readyCalls: string[] = [];
+  const service = createExternalService({
+    ...base.options,
+    context: {
+      home: process.cwd(),
+      docs: base.docs,
+      blobs: {
+        async put(bytes: Uint8Array) {
+          return { locator: 'b', bytes: bytes.length };
+        },
+        async get() {
+          return new Uint8Array();
+        },
+      },
+      storage: { createEventStore: () => memoryEventStore<TaskEvent>() },
+    } as unknown as ProcessContext,
+    openSession,
+    emitWork: () => () => undefined,
+    async resultReady(task) {
+      readyCalls.push(task.id);
+    },
+  });
+  return { base, service, opened, sessionEvents, readyCalls };
+}
+
+const task = (overrides: Partial<ExternalTask> = {}): ExternalTask =>
+  ({
+    userId: 'local',
+    id: 'task-1',
+    ownerSessionId: 'owner',
+    sessionId: 'external',
+    workspaceId: 'workspace',
+    profile: { id: 'codex', name: 'Codex', provider: 'codex', enabled: true, command: 'codex' },
+    task: '创建文件',
+    directory: { project: '/repo', cwd: '/repo' },
+    permission: 'unrestricted-task',
+    createdAt: 1,
+    updatedAt: 1,
+    revision: 1,
+    status: 'running',
+    queue: [],
+    ...overrides,
+  }) as ExternalTask;
+
+/**
+ * 这是本会话刚修过的那条缺陷的落点：**成员的结论被团长的收件箱吃掉**。
+ * 结论投递这一步就在这里分流，改坏它屏幕上不会有任何提示——团队看板只会写
+ * 「没有交回结论」。
+ */
+describe('对话结论的投递分流', () => {
+  it('对话任务的结论投进派活方会话，随后才通知宿主', async () => {
+    const fixture = serviceFixture();
+
+    await fixture.service.manager.options.resultReady?.(task({ delivery: 'conversation' }));
+
+    expect(fixture.opened).toContain('workspace/owner');
+    expect(fixture.readyCalls).toEqual(['task-1']);
+  });
+
+  it('团队成员的结论不碰派活方的收件箱，但宿主照样收到通知', async () => {
+    const fixture = serviceFixture();
+
+    await fixture.service.manager.options.resultReady?.(
+      task({ delivery: 'conversation', origin: 'member', member: '复核' }),
+    );
+
+    expect(fixture.opened).toEqual([]);
+    expect(fixture.readyCalls).toEqual(['task-1']);
+  });
+
+  it('不是对话投递的任务本来就不走收件箱', async () => {
+    const fixture = serviceFixture();
+
+    await fixture.service.manager.options.resultReady?.(task());
+
+    expect(fixture.opened).toEqual([]);
+    expect(fixture.readyCalls).toEqual(['task-1']);
+  });
+});
+
+describe('对话上下文快照', () => {
+  it('每一轮读当前对话，而不是入队那一刻的旧快照', async () => {
+    const fixture = serviceFixture();
+    const prompt = fixture.service.manager.options.conversationPrompt!;
+    const running = task({ delivery: 'conversation' });
+
+    const first = await prompt(running, '继续');
+    const owner = await fixture.sessionEvents.get('owner')!;
+    owner.push({ type: 'user.message', text: '改成蓝色', at: 2 });
+    const second = await prompt(running, '继续');
+
+    expect(first).toBe('继续');
+    expect(second).toContain(CONVERSATION_CONTEXT_INSTRUCTION);
+    expect(second).toContain('改成蓝色');
+  });
+});
+
+describe('工作项存储的装配与缓存', () => {
+  it('同一派活会话共用一份存储，换一条会话就换一份', async () => {
+    const fixture = serviceFixture();
+    const work = fixture.service.manager.options.work;
+
+    const first = await work(task());
+    const again = await work(task({ id: 'task-2' }));
+    const other = await work(task({ ownerSessionId: 'owner-2' }));
+
+    expect(again).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
+  it('清空缓存后重新装配，宿主换了会话上下文不会继续用旧的', async () => {
+    const fixture = serviceFixture();
+    const work = fixture.service.manager.options.work;
+    const first = await work(task());
+
+    fixture.service.clearCaches();
+
+    expect(await work(task())).not.toBe(first);
+  });
+
+  it('宿主注入的存储优先于自建的那一份', async () => {
+    const fixture = serviceFixture();
+    const injected = {
+      async load() {
+        return [];
+      },
+      async apply() {
+        return { ok: true, items: [] };
+      },
+    } as unknown as WorkStore;
+
+    const release = fixture.service.useWorkStore('workspace', 'owner', injected);
+    expect(await fixture.service.manager.options.work(task())).toBe(injected);
+
+    release();
+    expect(await fixture.service.manager.options.work(task())).not.toBe(injected);
+  });
+
+  it('过期的解绑不许把后来注入的那一份撤掉', async () => {
+    const fixture = serviceFixture();
+    const first = { load: async () => [] } as unknown as WorkStore;
+    const second = { load: async () => [] } as unknown as WorkStore;
+
+    const releaseFirst = fixture.service.useWorkStore('workspace', 'owner', first);
+    fixture.service.useWorkStore('workspace', 'owner', second);
+    releaseFirst();
+
+    expect(await fixture.service.manager.options.work(task())).toBe(second);
+  });
+
+  it('显式释放后回到自建的那一份', async () => {
+    const fixture = serviceFixture();
+    const injected = { load: async () => [] } as unknown as WorkStore;
+    fixture.service.useWorkStore('workspace', 'owner', injected);
+
+    fixture.service.releaseWorkStore('workspace', 'owner');
+
+    expect(await fixture.service.manager.options.work(task())).not.toBe(injected);
+  });
+
+  it('恢复阶段用的是不发布运行帧的裸账本，与执行期那一份不是同一个对象', async () => {
+    const fixture = serviceFixture();
+    const repair = await fixture.service.manager.options.repairWork!(task());
+
+    expect(repair).not.toBe(await fixture.service.manager.options.work(task()));
+    // 裸账本可读可写：恢复阶段要靠它把中断的工作项收尾。
+    expect(await repair.load()).toEqual([]);
+  });
+});
+
+describe('任务事件镜像到外部会话', () => {
+  it('首个事件绑定会话，并把提交的原始输入按用户消息写进转录', async () => {
+    const fixture = serviceFixture();
+    const running = task();
+
+    await fixture.service.manager.options.journal.append(running, {
+      kind: 'submitted',
+      at: 5,
+      text: '创建文件',
+      inputId: 'input-1',
+    });
+
+    const rows = fixture.sessionEvents.get('external')!;
+    expect(rows).toEqual([
+      {
+        type: 'extension',
+        extType: 'topos.external-agent.execution',
+        at: 5,
+        payload: {
+          taskId: 'task-1',
+          kind: 'submitted',
+          at: 5,
+          text: '创建文件',
+          inputId: 'input-1',
+        },
+      },
+      { type: 'user.message', text: '创建文件', at: 5, inputId: 'input-1' },
+    ]);
+    // 绑定文档只写一次；每个事件都重写一次会把会话选择反复覆盖。
+    expect(
+      await fixture.base.docs.list(
+        `${workspacePrefix({ userId: 'local', workspaceId: 'workspace' })}/sessions/${scopeKey('external')}`,
+      ),
+    ).toHaveLength(1);
+  });
+});
