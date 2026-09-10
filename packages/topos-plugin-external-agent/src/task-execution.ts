@@ -1,3 +1,4 @@
+import { EXTERNAL_LANGUAGE_DIRECTIVE } from './conversation-context.js';
 import { workspacePrefix, scopeKey } from './scope.js';
 import type { ProviderEvent, ProviderResult } from './ports.js';
 import type { ExternalManagerOptions, ExternalTask, TaskInstruction } from './task-types.js';
@@ -72,10 +73,20 @@ export async function executeInstruction(
         return { status: 'cancelled' };
       }
       await options.workspace.materialize(current.directory);
-      const prompt =
+      /*
+       * **语言规矩加在这一格，两条投递分支共用一处。**
+       *
+       * 加在 `conversationPrompt` 里盖不住另一条分支（没有对话历史时它原样交出
+       * `instruction.text`），而这条规矩与有没有历史无关。加在三家 provider 的参数里
+       * 会变成三份——`claude` 有 `--append-system-prompt`，Codex 走 `thread/start`
+       * 这条 RPC、Gemini 的参数表里也没有对应项，而本仓对 Codex 的参数只有二手证据。
+       * 轮次文本是三家都一定收得到的那一格。
+       */
+      const body =
         current.delivery === 'conversation' && options.conversationPrompt !== undefined
           ? await options.conversationPrompt(current, instruction.text)
           : instruction.text;
+      const prompt = `${body}\n\n${EXTERNAL_LANGUAGE_DIRECTIVE}`;
       current = await recordInput(context, current, instruction, prompt);
       await options.audit(current, 'external-agent.start', 'succeeded');
       return options.adapters[current.profile.provider].run({

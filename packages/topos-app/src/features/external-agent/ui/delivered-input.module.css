@@ -89,13 +89,96 @@
   color: hsl(var(--tone-amber));
 }
 
+/*
+ * **引用整体降一档。**
+ *
+ * 这一段是「我们发出去的那份快照」，是引用，不是这一屏的主角——主角是上面的
+ * 「本轮指令」。按正文尺寸原样渲染的实测后果：一条消息里的 `##` 渲染成一个比
+ * 「共享的对话历史」这个真正的区标题还大的二级标题，后面跟一张与真正对话正文同字号的
+ * 表格；19 条这样的消息叠起来，引用把主角盖住了。
+ *
+ * 降的是三样：字号与对比度、markdown 的标题层级、块级内容的高度上限。
+ */
 .body {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.72);
 }
 .body :global(.markdown-flow) > :first-child {
   margin-top: 0;
+}
+.body :global(.markdown-flow) > :last-child {
+  margin-bottom: 0;
+}
+
+/*
+ * **标题层级一律拍平。**引用里的 `#` 与 `######` 在这一屏没有层级意义——它们是被引用
+ * 文本自己的结构，不该参与本屏的信息层级，更不该比本屏的区标题还大。保留"这是个标题"
+ * 的字重，去掉"它有多重要"的字号。
+ */
+.body :global(.markdown-flow) h1,
+.body :global(.markdown-flow) h2,
+.body :global(.markdown-flow) h3,
+.body :global(.markdown-flow) h4,
+.body :global(.markdown-flow) h5,
+.body :global(.markdown-flow) h6 {
+  margin: 8px 0 4px;
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.85);
+}
+.body :global(.markdown-flow) p,
+.body :global(.markdown-flow) ul,
+.body :global(.markdown-flow) ol {
+  margin: 4px 0;
+}
+.body :global(.markdown-flow) li {
+  margin: 2px 0;
+}
+.body :global(.markdown-flow) blockquote {
+  margin: 4px 0;
+  padding-left: 8px;
+  border-left: 2px solid hsl(var(--border));
+}
+
+/* 表格与代码块各自有上限并独立滚动：一条消息不许撑成半屏。 */
+.body :global(.markdown-flow) table {
+  display: block;
+  max-height: 200px;
+  overflow: auto;
+  font-size: var(--fs-2xs);
+  border-collapse: collapse;
+}
+.body :global(.markdown-flow) th,
+.body :global(.markdown-flow) td {
+  padding: 2px 8px;
+  border: 1px solid hsl(var(--border));
+  white-space: nowrap;
+}
+.body :global(.markdown-flow) pre {
+  max-height: 180px;
+  overflow: auto;
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+}
+.body :global(.markdown-flow) img {
+  max-height: 160px;
+}
+
+/*
+ * 整条消息也有上限。折叠态收得更紧（它本来就是摘要），展开态放宽但仍然独立滚动——
+ * 「展开」是想看全，不是想让这一条把整页顶走。
+ */
+.body[data-message-body='preview'] {
+  max-height: 220px;
+  overflow: hidden;
+}
+.body[data-message-body='full'] {
+  max-height: 46vh;
+  overflow: auto;
 }
 
 .more {

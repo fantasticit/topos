@@ -99,5 +99,42 @@ function messagesOf(value: unknown): readonly DeliveredMessage[] {
   });
 }
 
-/** 一条消息在折叠态最多摆这么多字；再长就收起来，并说清收了多少。 */
+/** 一条消息在折叠态最多摆这么多字。 */
 export const MESSAGE_PREVIEW_CHARACTERS = 600;
+
+/**
+ * **也按行数收一道。**
+ *
+ * 字符数一个人扛不住这件事：**一条 500 字符的表格比一条 800 字符的散文高得多**——
+ * markdown 表格每行几十个字符却占一整行，一条五行表格轻松顶掉半屏，而它连 600 字符
+ * 都不到，按旧阈值一个字都不折。视觉高度是折叠要管的东西，行数是它最便宜的代理。
+ */
+export const MESSAGE_PREVIEW_LINES = 10;
+
+export interface MessagePreview {
+  readonly text: string;
+  readonly collapsed: boolean;
+  readonly hiddenCharacters: number;
+}
+
+/** 两道闸取先到的那一道：字符数与行数谁先触底就在哪儿切。 */
+export function messagePreview(text: string): MessagePreview {
+  const byLines = lineLimit(text, MESSAGE_PREVIEW_LINES);
+  const cut = Math.min(MESSAGE_PREVIEW_CHARACTERS, byLines);
+  if (cut >= text.length) {
+    return { text, collapsed: false, hiddenCharacters: 0 };
+  }
+  return { text: text.slice(0, cut), collapsed: true, hiddenCharacters: text.length - cut };
+}
+
+function lineLimit(text: string, lines: number): number {
+  let index = -1;
+  for (let seen = 0; seen < lines; seen += 1) {
+    const next = text.indexOf('\n', index + 1);
+    if (next < 0) {
+      return text.length;
+    }
+    index = next;
+  }
+  return index;
+}

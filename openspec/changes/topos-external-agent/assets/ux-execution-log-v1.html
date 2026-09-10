@@ -563,7 +563,7 @@
         取代原「执行日志与工具观察」里那段把任务内部记录原样倒出的 <code>&lt;pre&gt;</code>，
         以及「实际发送内容」里那段把整份请求体原样贴出的 JSON。
         <b>顶部先给摘要</b>：共几步、用时多久、几步未通过，失败那几步直接点得到。
-        <b>成功不摆标记</b>——缺省就是成了，一屏十四枚绿胶囊只会把真正该看的那一行压下去；
+        <b>行的形态是「状态 · 内容摘要」：偏离缺省的那枚标记排在标题前面，让"是什么状态"先于"做了什么"进入视线。<b>成功不摆标记</b>——缺省就是成了，一屏十四枚绿胶囊只会把真正该看的那一行压下去；
         只有失败、进行中、未完成、已停止才标，且各带一枚图形。
         id / 指纹 / 进程号 / 生命周期标识退到展开后的「原始记录」里，一条不删。
       </p>
@@ -585,6 +585,7 @@
               <div class="stepHead">
                 <span class="chev">▸</span><span class="idx">04</span>
                 <span class="kindIcon">⌘</span>
+                <span class="pill" data-outcome="running">◐ 进行中</span>
                 <span class="title">执行命令 · <code>git status --short</code></span>
                 <span class="clock">00:03</span>
               </div>
@@ -815,7 +816,6 @@
                 <span class="chev">▸</span><span class="idx">07</span>
                 <span class="kindIcon">⌘</span>
                 <span class="title">执行命令 · <code>pnpm test</code></span>
-                <span class="pill" data-outcome="running">◐ 进行中</span>
                 <span class="clock">00:42</span>
               </div>
               <div class="stepBody"><div class="stepBodyInner"></div></div>
@@ -824,8 +824,8 @@
               <div class="stepHead">
                 <span class="chev">▸</span><span class="idx">08</span>
                 <span class="kindIcon">◷</span>
-                <span class="title">状态 · 执行中</span>
                 <span class="pill" data-outcome="running">◐ 进行中</span>
+                <span class="title">状态 · 执行中</span>
                 <span class="clock">00:42</span>
               </div>
               <div class="stepBody"><div class="stepBodyInner"></div></div>
@@ -846,6 +846,7 @@
               <div class="stepHead">
                 <span class="chev">▸</span><span class="idx">12</span>
                 <span class="kindIcon">✓</span>
+                <span class="pill" data-outcome="error">⚠ 失败</span>
                 <span class="title">本轮结果 · 已完成</span>
                 <span class="clock">01:04</span>
               </div>
@@ -869,7 +870,6 @@
                 <span class="chev">▸</span><span class="idx">09</span>
                 <span class="kindIcon">!</span>
                 <span class="title">执行异常</span>
-                <span class="pill" data-outcome="error">⚠ 失败</span>
                 <span class="clock">00:51</span>
               </div>
               <div class="stepBody">
@@ -895,8 +895,8 @@
               <div class="stepHead">
                 <span class="chev">▸</span><span class="idx">05</span>
                 <span class="kindIcon">⌘</span>
-                <span class="title">执行命令 · <code>rg TODO</code></span>
                 <span class="pill">◌ 未完成</span>
+                <span class="title">执行命令 · <code>rg TODO</code></span>
                 <span class="clock">00:18</span>
               </div>
               <div class="stepBody"><div class="stepBodyInner"></div></div>
@@ -905,8 +905,8 @@
               <div class="stepHead">
                 <span class="chev">▸</span><span class="idx">06</span>
                 <span class="kindIcon">◷</span>
-                <span class="title">状态 · 已停止</span>
                 <span class="pill">◌ 已停止</span>
+                <span class="title">状态 · 已停止</span>
                 <span class="clock">00:19</span>
               </div>
               <div class="stepBody"><div class="stepBodyInner"></div></div>
@@ -938,7 +938,8 @@
               <div class="stepHead">
                 <span class="chev">▸</span><span class="idx">29</span>
                 <span class="kindIcon">⌘</span>
-                <span class="title">读取文件 · <code>table.ts</code></span>
+                <span class="pill" data-outcome="error">⚠ 失败</span>
+              <span class="title">读取文件 · <code>table.ts</code></span>
                 <span class="clock">02:47</span>
               </div>
               <div class="stepBody"><div class="stepBodyInner"></div></div>
@@ -994,7 +995,6 @@
               <span class="chev">▸</span><span class="idx">03</span>
               <span class="kindIcon">⌘</span>
               <span class="title">执行命令 · <code>pnpm -w test --filter report</code></span>
-              <span class="pill" data-outcome="error">⚠ 失败</span>
               <span class="clock">00:36</span>
             </div>
             <div class="stepBody">

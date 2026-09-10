@@ -225,16 +225,33 @@ export function toolHeadline(name: string, input: Readonly<Record<string, unknow
       return { action, hint: firstLine(value) };
     }
   }
-  return { action, hint: matched === undefined ? '' : firstStringValue(input) };
+  /*
+   * **认不出的工具也得有摘要。**这里此前对未列在表上的工具直接交回空串，于是
+   * MCP 工具那一档在屏幕上只剩一个类别名。现在一律回落到第一个可读参数——
+   * 「做了什么」是这一行的主语，宁可给一段参数，也不给一个光秃秃的类别。
+   */
+  return { action, hint: firstStringValue(input) };
 }
 
 function firstStringValue(input: Readonly<Record<string, unknown>>): string {
   for (const value of Object.values(input)) {
-    if (typeof value === 'string' && value !== '') {
-      return firstLine(value);
+    const text = readableValue(value);
+    if (text !== '') {
+      return firstLine(text);
     }
   }
   return '';
+}
+
+/** 数组也算：Gemini 的 `read_many_files` 把路径装在 `paths` 里，取第一条即可。 */
+function readableValue(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (!Array.isArray(value)) {
+    return '';
+  }
+  return value.find((item): item is string => typeof item === 'string' && item !== '') ?? '';
 }
 
 function firstLine(text: string): string {

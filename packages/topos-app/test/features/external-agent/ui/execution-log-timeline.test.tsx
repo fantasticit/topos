@@ -7,6 +7,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { summarizeExecutionLog } from '@/features/external-agent/model/execution-log.js';
 import { ExecutionLogTimeline } from '@/features/external-agent/ui/ExecutionLogTimeline.js';
 import { ExternalTaskDetails } from '@/features/external-agent/ui/ExternalTaskDetails.js';
 import { createExternalAgentPort } from '@/features/external-agent/data/port.js';
@@ -81,6 +82,54 @@ describe('执行日志时间线', () => {
       'result',
     ]);
     expect(rendered.map((node) => node.dataset.stepOutcome)).toEqual(['info', 'ok', 'ok', 'ok']);
+  });
+
+  /**
+   * **一行至少读得出它的序号与标题。**
+   *
+   * 这一条是补的。此前 72 条用例断了行数、展开、证据条数、胶囊数量——**唯独没有一条断过
+   * "这一行到底写了什么"**，于是整行渲染成空的（只剩一个右对齐的时刻）也照样全绿：
+   * `.head.head > span` 那条规则假定 antd 会把 children 包进一层 `<span>`，而本仓这一版
+   * 直接渲染 children，于是序号、标题、胶囊、时刻**每一个**都被强制 `width: 100%`，
+   * 实测按钮 `scrollWidth` 1258 对 `clientWidth` 416，标题被压到 0 宽。
+   *
+   * 断的是"这一格非空且等于模型给的 title"，不钉具体中文。
+   */
+  it('每一行都读得出序号与内容摘要', () => {
+    seq = 0;
+    const logs = [log('submitted', { text: '你好' }), ...tool('t1', false)];
+    const { container } = show(logs);
+    const expected = summarizeExecutionLog(logs, 'claude', 'completed').steps;
+
+    const titles = [...container.querySelectorAll<HTMLElement>('[data-step-title]')];
+    const indexes = [...container.querySelectorAll<HTMLElement>('[data-step-index]')];
+    expect(titles.map((node) => node.textContent)).toEqual(expected.map((step) => step.title));
+    expect(titles.every((node) => (node.textContent ?? '') !== '')).toBe(true);
+    expect(indexes.map((node) => node.textContent)).toEqual(['01', '02']);
+  });
+
+  /**
+   * **状态先于内容进入视线。**用户要的形态是「状态 · 内容摘要」，因此偏离缺省的那枚标记
+   * 排在标题**前面**。缺省态没有标记，标题就是行首之后的第一件事。
+   */
+  it('偏离缺省时，状态标记排在内容摘要之前', () => {
+    const { container } = show(tool('bad', true));
+    const row = container.querySelector<HTMLElement>('[data-step-row]')!;
+    const cells = [...row.querySelectorAll('[data-step-pill], [data-step-title]')];
+
+    expect(cells[0]?.hasAttribute('data-step-pill')).toBe(true);
+    expect(cells[1]?.hasAttribute('data-step-title')).toBe(true);
+  });
+
+  /**
+   * **不再依赖 antd 按钮的内部 DOM。**行内容包在自己那一层里，样式挂在它身上——
+   * 上一版正是因为猜了别人的包装层才把整行渲染没。
+   */
+  it('行内容包在自己那一层里，是按钮的唯一元素子节点', () => {
+    const { container } = show(tool('t1', false));
+    const toggle = container.querySelector<HTMLElement>('[data-step-toggle]')!;
+
+    expect([...toggle.children].map((node) => node.hasAttribute('data-step-row'))).toEqual([true]);
   });
 
   /**

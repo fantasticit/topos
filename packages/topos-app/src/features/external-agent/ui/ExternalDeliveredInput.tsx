@@ -4,7 +4,7 @@ import { Button } from 'antd';
 import { cx } from '@/shared/lib/cx.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 import {
-  MESSAGE_PREVIEW_CHARACTERS,
+  messagePreview,
   parseDeliveredInput,
   type DeliveredMessage,
 } from '../model/delivered-input.js';
@@ -77,8 +77,8 @@ export function ExternalDeliveredInput(props: { text: string }) {
 function DeliveredMessageCard(props: { index: number; message: DeliveredMessage }) {
   const { message } = props;
   const [full, setFull] = useState(false);
-  const long = message.text.length > MESSAGE_PREVIEW_CHARACTERS;
-  const shown = full || !long ? message.text : message.text.slice(0, MESSAGE_PREVIEW_CHARACTERS);
+  const preview = messagePreview(message.text);
+  const shown = full ? message.text : preview.text;
   const status = message.status === undefined ? undefined : MESSAGE_STATUS[message.status];
   return (
     <li
@@ -99,19 +99,25 @@ function DeliveredMessageCard(props: { index: number; message: DeliveredMessage 
           </span>
         )}
       </div>
-      <div className={styles.body}>
+      {/*
+       * **这是引用，不是这一屏的主角。**
+       *
+       * 这一段装的是"我们发出去的那份快照"，主角是上面的「本轮指令」。原样按正文尺寸
+       * 渲染的后果实测是：一条消息里的 `##` 变成一个比区标题还大的二级标题，后面跟一张
+       * 与真正对话正文同字号的表格——19 条这样的消息，引用把主角盖住了。
+       * 因此整体降一档：字号、标题层级、表格密度都收，并给一个高度上限。
+       */}
+      <div className={styles.body} data-message-body={full ? 'full' : 'preview'}>
         <MarkdownBody text={shown} live={false} />
       </div>
-      {long ? (
+      {preview.collapsed ? (
         <Button
           type="link"
           className={cx(styles.more)}
           data-delivery-expand={props.index}
           onClick={() => setFull((current) => !current)}
         >
-          {full
-            ? '收起'
-            : `展开剩余 ${(message.text.length - MESSAGE_PREVIEW_CHARACTERS).toLocaleString()} 个字符`}
+          {full ? '收起' : `展开剩余 ${preview.hiddenCharacters.toLocaleString()} 个字符`}
         </Button>
       ) : null}
     </li>

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createConversationSubmitter, parseAgentAddress } from '@/conversation.js';
 import { createExternalManager } from '@/task-manager.js';
 import type { AgentProfile } from '@/ports.js';
-import { managerFixture } from '@test/manager-fixture.js';
+import { managerFixture, promptBody } from '@test/manager-fixture.js';
 
 it('同一对话切换 Agent 后，分别持有任务并可继续原 Provider 会话', async () => {
   const fixture = managerFixture();
@@ -43,7 +43,9 @@ it('同一对话切换 Agent 后，分别持有任务并可继续原 Provider �
     sessionId: 'child-1',
     delivery: 'conversation',
   });
-  expect(fixture.prompts.map((turn) => [turn.profile.id, turn.prompt, turn.sessionId])).toEqual([
+  expect(
+    fixture.prompts.map((turn) => [turn.profile.id, promptBody(turn.prompt), turn.sessionId]),
+  ).toEqual([
     ['codex', '首次检查', undefined],
     ['claude', '独立检查', undefined],
     ['codex', '继续修改', 'provider-session'],

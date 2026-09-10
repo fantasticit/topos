@@ -39,20 +39,36 @@ export function ExecutionStepCard(props: {
         aria-expanded={open}
         onClick={props.onToggle}
       >
-        <ChevronRight className={styles.chev} size={12} aria-hidden />
-        <span className={styles.index}>{String(step.index).padStart(2, '0')}</span>
-        <span className={styles.title}>{step.title}</span>
         {/*
-         * **成功不摆标记。**缺省就是成了，而一屏十四枚同样的绿胶囊只会把真正该看的
-         * 那一行压下去。偏离缺省的那几档才摆——且各带一枚图形，不只靠颜色。
+         * **行内容包在自己这一层里。**
+         *
+         * 上一版把样式挂在 `.head > span` 上，也就是**猜 antd 会把 children 包进一层
+         * `<span>`**——本仓这一版不包，于是那条规则命中了序号、标题、标记、时刻每一个，
+         * 各自被强制 `width: 100%`：实测按钮 `scrollWidth` 1258 对 `clientWidth` 416，
+         * 标题被压到 0 宽，整行只剩一个漂在溢出位的时刻。
+         *
+         * 现在这一层是自己的，样式不再依赖别人的内部 DOM。
          */}
-        {step.notable && step.status !== '' ? (
-          <span className={styles.pill} data-step-pill={step.outcome}>
-            <StepMark outcome={step.outcome} />
-            {step.status}
+        <span className={styles.row} data-step-row>
+          <ChevronRight className={styles.chev} size={12} aria-hidden />
+          <span className={styles.index} data-step-index>
+            {String(step.index).padStart(2, '0')}
           </span>
-        ) : null}
-        <span className={styles.clock}>{props.clock}</span>
+          {/*
+           * **状态 · 内容摘要**：偏离缺省的那枚标记排在标题**前面**，让"是什么状态"
+           * 先于"做了什么"进入视线。缺省态不摆标记——无标记不是无信息，是"正常"。
+           */}
+          {step.notable && step.status !== '' ? (
+            <span className={styles.pill} data-step-pill={step.outcome}>
+              <StepMark outcome={step.outcome} />
+              {step.status}
+            </span>
+          ) : null}
+          <span className={styles.title} data-step-title>
+            {step.title}
+          </span>
+          <span className={styles.clock}>{props.clock}</span>
+        </span>
       </Button>
       <div className={styles.body}>
         <div className={styles.bodyInner}>

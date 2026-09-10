@@ -273,3 +273,80 @@ describe('执行日志折叠', () => {
     expect(summary.steps.map((step) => [step.kind, step.outcome])).toEqual([['error', 'error']]);
   });
 });
+
+/**
+ * **每一行的主语是"做了什么"，因此摘要必须有实质。**
+ *
+ * 三家命令行的工具名与参数键各不相同，认不出的那几档（MCP、动态工具）也得能看出是哪一档。
+ */
+describe('内容摘要', () => {
+  it.each([
+    ['claude', { type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'pnpm test' } }],
+    ['claude', { type: 'tool_use', id: 'a', name: 'Read', input: { file_path: '/w/a.ts' } }],
+    ['claude', { type: 'tool_use', id: 'a', name: 'Grep', input: { pattern: 'TODO' } }],
+    [
+      'claude',
+      { type: 'tool_use', id: 'a', name: 'mcp__notion__search', input: { query: '季度报告' } },
+    ],
+    [
+      'gemini',
+      {
+        type: 'tool_use',
+        tool_id: 'a',
+        tool_name: 'run_shell_command',
+        parameters: { command: 'ls' },
+      },
+    ],
+    [
+      'gemini',
+      {
+        type: 'tool_use',
+        tool_id: 'a',
+        tool_name: 'read_many_files',
+        parameters: { paths: ['/w/a.ts'] },
+      },
+    ],
+  ] as const)('%s 的工具行带得出关键参数', (provider, data) => {
+    reset();
+    const step = summarizeExecutionLog([observation(data)], provider).steps[0]!;
+
+    expect(step.title.includes(' · ')).toBe(true);
+    expect(step.title.split(' · ').at(-1)).not.toBe('');
+  });
+
+  it('Codex 的命令与文件改动各自带得出对象', () => {
+    reset();
+    const summary = summarizeExecutionLog(
+      [
+        observation({
+          method: 'item/started',
+          params: { item: { id: 'c', type: 'commandExecution', command: 'pnpm build' } },
+        }),
+        observation({
+          method: 'item/started',
+          params: {
+            item: { id: 'f', type: 'fileChange', changes: [{ path: '/w/a.ts', kind: {} }] },
+          },
+        }),
+      ],
+      'codex',
+    );
+
+    expect(summary.steps.map((step) => step.title.split(' · ').at(-1))).toEqual([
+      'pnpm build',
+      '/w/a.ts',
+    ]);
+  });
+
+  /** 没有可读参数的那几档不许变成空标题——至少要说得出是哪一类动作。 */
+  it('没有参数时仍然说得出是哪一类动作', () => {
+    reset();
+    const step = summarizeExecutionLog(
+      [observation({ type: 'tool_use', id: 'a', name: 'TodoWrite', input: {} })],
+      'claude',
+    ).steps[0]!;
+
+    expect(step.title).not.toBe('');
+    expect(step.title.endsWith(' · ')).toBe(false);
+  });
+});

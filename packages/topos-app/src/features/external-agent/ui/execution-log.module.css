@@ -118,12 +118,27 @@
 .step[data-step-open='true'] .head.head {
   background: var(--hover-bg);
 }
-.head.head > span {
+/* 按钮自身不许成为横向滚动源：行内容已经在 .row 里收敛过一次。 */
+.head.head {
+  overflow: hidden;
+}
+/*
+ * **行内容那一层是自己的，不是 antd 的。**
+ *
+ * 这里此前写的是 `.head.head > span`——它假定 antd Button 会把 children 包进一层
+ * `<span>`。本仓这一版**直接渲染 children**，于是那条规则命中了序号 / 标记 / 标题 /
+ * 时刻每一个，各自被强制 `width: 100%`：实测容器 422px 时 `.index` 拿到 396px 独占整行、
+ * `.title` 被压到 0 宽、`.pill` 与 `.clock` 落在 x=445 / x=865（容器外），
+ * 按钮 `scrollWidth` 1258 对 `clientWidth` 416。屏幕上的现象就是"每一行都是空的，
+ * 只剩一个右对齐的时刻，行还横向溢出"。
+ */
+.row {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
   min-width: 0;
+  overflow: hidden;
 }
 
 .chev {

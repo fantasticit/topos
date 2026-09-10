@@ -111,3 +111,45 @@ describe('实际发送内容这一屏', () => {
     expect(container.querySelectorAll('[data-delivery-raw]')).toHaveLength(0);
   });
 });
+
+/**
+ * **引用不是主角。**
+ *
+ * 这一段装的是「我们发出去的那份快照」，主角是「本轮指令」。降档落在样式上，
+ * 而样式不进断言（`topos/no-presentation-assertion`）——这里断的是**结构钩子**：
+ * 正文那一格声明了自己是摘要还是全文，样式据此收高度。
+ */
+describe('引用降档', () => {
+  it('历史正文声明折叠态，展开后改声明全文', () => {
+    const long = Array.from({ length: 30 }, (_, row) => `| 列 ${row} | 值 |`).join('\n');
+    const { container } = show(
+      body({ messages: [{ role: 'user', author: '用户', text: long }], instruction: 'y' }),
+    );
+
+    const cell = () => container.querySelector<HTMLElement>('[data-message-body]')!;
+    expect(cell().dataset.messageBody).toBe('preview');
+    fireEvent.click(container.querySelector<HTMLElement>('[data-delivery-expand]')!);
+    expect(cell().dataset.messageBody).toBe('full');
+  });
+
+  /** 表格行数少、字符数低，旧阈值一个字都不折——它正是把一条消息撑成半屏的那一档。 */
+  it('短字符数的长表格也会被折叠', () => {
+    const table = Array.from({ length: 20 }, (_, row) => `| 列 ${row} | 值 |`).join('\n');
+    const { container } = show(
+      body({ messages: [{ role: 'user', author: '用户', text: table }], instruction: 'y' }),
+    );
+
+    expect(container.querySelectorAll('[data-delivery-expand]')).toHaveLength(1);
+  });
+
+  /** 「本轮指令」保持原重量：它不跟着降档。 */
+  it('本轮指令不套引用降档的那一格', () => {
+    const { container } = show(
+      body({ messages: [{ role: 'user', author: '用户', text: 'a' }], instruction: '同意' }),
+    );
+
+    const instruction = container.querySelector<HTMLElement>('[data-delivery-instruction]')!;
+    expect(instruction.querySelectorAll('[data-message-body]')).toHaveLength(0);
+    expect(container.querySelectorAll('[data-message-body]')).toHaveLength(1);
+  });
+});

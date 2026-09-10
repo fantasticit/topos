@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createExternalManager } from '@/task-manager.js';
-import { managerFixture } from '@test/manager-fixture.js';
+import { managerFixture, promptBody } from '@test/manager-fixture.js';
 
 describe('外部任务授权', () => {
   it('同一主会话并行委派两个任务时，各自工作项都能创建与结算', async () => {
@@ -40,7 +40,7 @@ describe('外部任务授权', () => {
     await manager.wait(task.id, 'owner');
     await manager.send(task.id, 'owner', '修改同一文件', async () => true);
     await manager.wait(task.id, 'owner');
-    expect(fixture.prompts.map((turn) => [turn.prompt, turn.sessionId])).toEqual([
+    expect(fixture.prompts.map((turn) => [promptBody(turn.prompt), turn.sessionId])).toEqual([
       ['创建文件', undefined],
       ['修改同一文件', 'provider-session'],
     ]);
@@ -61,7 +61,7 @@ describe('外部任务授权', () => {
     const prompts: string[] = [];
     const adapter = {
       async run(turn: import('@/ports.js').ProviderTurn) {
-        prompts.push(turn.prompt);
+        prompts.push(promptBody(turn.prompt));
         started();
         await new Promise<void>((resolve) => {
           if (turn.signal.aborted) {
