@@ -125,3 +125,43 @@
 - [x] 实现前归档S17亮暗初稿、源文件与规范。
 - [x] 复用ProviderIcon接入三家品牌标识，并验证亮暗、窄窗与配置操作。
 - [x] 同步 main `ee573a83`，保留外部执行者、小队成员、文件三类引用与会话召唤绑定；补充混合键盘选择回归。
+
+## v18 头像堆叠尺寸对齐
+
+- [x] 实测改前像素（无头 Chrome + canvas 墨迹外框），确认是选择器漏支而非数值调错。
+- [x] 品牌标志并入 `.agentBadge` 共用槽，差异收敛到 `data-face="brand"`；图形按墨迹外框对齐到 16px。
+- [x] 归档改前／改后对照图与实测数字；插件包用例、类型检查、lint 全绿。
+- [ ] **已知口子**：这一项没有守门用例。jsdom 无排版，量不到几何；类名断言被 `topos/no-presentation-assertion` 明令禁止（`toHaveClass` 在禁用 matcher 表上）。两次变异（把品牌支移回独立类、把图形尺寸改成 30px）各红 0 条，如实记在此处——证据是截图实测，不是用例。
+
+## v20 执行日志时间线与实际发送内容
+
+- [x] 穷举任务日志的 7 类事件与 `provider` 的 5 个子类，按本机真实任务日志核对分布（3769 条事件 / 3739 条 `provider` / 2230 条流式分片）。
+- [x] 实现前归档 S19 初稿（`assets/ux-execution-log-v1.html` / `.png`）与设计裁决：三帧运动参数、reduced-motion 取舍、六种状态、亮暗两档、原始记录折叠段。
+- [x] 折叠规则落到纯模型（`model/execution-log.ts` + `execution-log-observation.ts`），三家命令行各自的观察形态在同一层翻成工具动作。
+- [x] 时间线与步骤卡接进执行详情「执行日志」页，取代原 `<pre>` 转储；Wire 由回归用例守（切页后拿到的是步骤卡，不是转储）。
+- [x] 用户评审第一轮反馈两条：一屏十四枚同样的绿胶囊要改成摘要 + 缺省不摆标记；「实际发送内容」不再原样转储 JSON。
+- [x] 顶部摘要（共几步 / 用时 / 未通过 / 进行中 / 未完成）+ 失败步直接跳转；`ExecutionStep.notable` 决定摆不摆标记，圆点缺省中性；标记各带一枚图形。
+- [x] 「实际发送内容」拆成本轮指令 → 共享历史（markdown、状态、长消息折叠、截断提示）→ 原始请求体（默认收起），解析在 `model/delivered-input.ts`。
+- [x] 变异检验六处：失败步骤默认展开改为默认折叠（红 2 条）、状态去重去掉（红 1 条）、结算后未闭合的工具判为失败（红 1 条）、去掉摘要条（红 2 条）、把成功行的标记加回来（红 1 条）、原始请求体改成默认展开（红 1 条）；六处均按 SHA-256 逐字节还原。
+- [x] `@topos/app` 全量用例、`tsconfig.build.json` 与默认 `tsconfig.json` 两轮类型检查、`eslint src test`（含 `.css`）全绿。
+- [ ] **待确认**：本节为实现前初稿，尚未经用户评审确认；对照验收（亮暗、430px 窄窗、键盘焦点）需在真实宿主中补一轮实现截图，标「实现验收」。
+
+## S20 授权行重做（design.md v20）
+
+- [x] 查清实际授权语义，不靠猜：`@` 直接指派这条路**不传 `ProviderTurn.access`**，三家适配器对 `undefined` 各自落到 `danger-full-access` / `bypassPermissions` / `yolo`，即完全放开；`extraDirs` 为空；Git 项目在独立工作树里起跑但工作目录与工作树都不是强制沙箱；授权记在 `ExternalTaskManager.grants`（内存 Map，键 `task.id`、值 `authorizationFingerprint`），因此只对本次任务有效，换 Agent／程序路径／模型／目录即失效，宿主进程退出即失效，自动提交与主模型自主委派不继承。
+- [x] 实现前归档 S20 初稿（`assets/ux-grant-row-v1.html` / `.png`）与设计裁决：改前对照、三帧运动参数、reduced-motion 取舍、七种状态、亮暗两档、验收映射；同步写入 `specs/external-agent/spec.md` 的 v20 一节。
+- [x] 授权边界抽成纯模型 `model/composer/external-grant.ts`（`DIRECT_MENTION_GRANT` + 三档措辞），与运行时"不给 `access` 即最宽档"逐字对齐。
+- [x] 新组件 `ui/composer/ExternalGrantRow.tsx` + `external-grant.module.css`：收起一行说清发给谁 / 什么范围 / 什么时候生效与管多久，展开给权限范围、起始目录、额外目录、有效期与带文字标签的「外部 Agent 设置」。收起时详情带 `inert`。
+- [x] `RecipientDirectory` 收敛成"只答起始目录"一件事（原先兼着「发送给 X」与无标签齿轮）；`ComposerFooter` 的外部分支不再摆那句后果说明。
+- [x] Wire：`AppComposer` 渲染这一行；`external-grant-wire.test.tsx` 钉住"@ 之后它真的在输入框那一坞里、档位是默认那一档"，以及"没 @ 时不摆、页脚仍是常驻两格"。
+- [x] 变异检验五处，逐字节还原（SHA-256 逐条核对）：
+      ① `DIRECT_MENTION_GRANT.level` 由 `full` 改窄成 `workspace-write`（界面谎报比实际窄）→ **红 3 条**；
+      ② 默认 `extraDirs` 由 `[]` 改成 `['/']`（默认多放开一个根目录）→ **红 3 条**；
+      ③ `claudePermission` 把只读档抬成 `acceptEdits`（把档位改高一档）→ **红 1 条**；
+      ④ `member-external-delegate.ts` 的 `levelOf` 把不可写成员抬成 `workspace-write`（把档位改高一档）→ **红 1 条**；
+      ⑤ 把起始目录塞回收起行（重新制造"同一个目录出现两次"）→ **红 1 条**。
+- [x] `@topos/app` 全量用例、`tsconfig.build.json` 类型检查、`eslint src test --max-warnings=0` 全绿。
+- [ ] **一条如实记的口子**：`@` 直接指派这条路上，**默认档位本身已经是最高的那一档**（完全放开），因此"把默认级别改高一档"在这条路上不可表达——杀不死任何用例，不是因为没人守，而是没有更高的一档。可表达的两个方向都补了守门用例：往窄里改（界面与实际执行对不上）由 ① ② 守，往高里抬只发生在团队成员与适配器那两处，由 ③ ④ 守。
+- [ ] **另一条口子**：起始目录**不在发送前校验**（判定在执行侧的 `realpath`），"目录不存在或没有权限"只能由发送后的失败回执呈现。初稿画了这一态，实现没有提前给结论。
+- [ ] **待确认**：本节为实现前初稿，尚未经用户评审确认；对照验收（亮暗、430px 窄窗、键盘焦点、reduced-motion）需在真实宿主中补一轮实现截图，标「实现验收」。
+- [ ] **提交顺序**：按 `rules/ux-design-workflow.md`，初稿与 spec 必须**单独成一个提交**，界面实现在其后；本轮由并行代理执行，未代为提交，落地时须拆成两个提交以便 git 历史证明先后。

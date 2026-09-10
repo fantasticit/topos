@@ -1,0 +1,1084 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8" />
+<title>外部 Agent 文件回显卡 · UX 初稿 v2（差异视图）</title>
+<style>
+/* =========================================================================
+ * 配色唯一来源：packages/topos-app/src/shared/theme/tokens.css
+ * 下面两块是从该文件逐行抄来的变量定义（暗色选择器由 :root[data-scheme='dark']
+ * 改写成 [data-scheme='dark']，好让半页生效）。
+ * 只省略了 --shadow-* / --hover-bg / --active-bg / --heat-* / --bg-mask 五组：
+ * 它们的定义体里带数值形式的 hsl( ) 字面量，本稿不用，省掉可保持"零颜色字面量"。
+ * 本文件其余每一处颜色都写成 hsl(var(--token)) 形式。
+ * ========================================================================= */
+:root {
+  --background: 0 0% 95%;
+  --foreground: 0 0% 12%;
+  --muted: 0 0% 90%;
+  --accent: 0 0% 12%;
+  --card: 0 0% 100%;
+  --border: 0 0% 92%;
+  --brand: 0 0% 12%;
+  --subtle: 0 0% 54%;
+  --danger: 4 74% 52%;
+  --tone-slate: 220 9% 42%;
+  --tone-blue: 213 85% 40%;
+  --tone-violet: 265 60% 50%;
+  --tone-teal: 178 70% 30%;
+  --tone-amber: 32 90% 36%;
+  --tone-green: 152 65% 30%;
+  --tone-rose: 348 75% 45%;
+  --tone-cyan: 199 85% 33%;
+  --tone-indigo: 232 62% 48%;
+  --mention-bg: hsl(var(--tone-amber) / 0.18);
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 14px;
+  --radius-modal: 16px;
+  --radius-pill: 999px;
+  --space-panel: 24px;
+  --space-card: 16px;
+  --card-padding: 16px;
+  --card-padding-compact: 12px;
+  --card-section-gap: 12px;
+  --card-content-gap: 8px;
+  --card-tag-height: 22px;
+  --card-tag-padding: 8px;
+  --icon-glyph-sm: 14px;
+  --icon-glyph-md: 16px;
+  --icon-glyph-lg: 20px;
+  --conversation-max-width: 880px;
+  --conversation-body-inset: 14px;
+  --conversation-secondary: color-mix(in srgb, hsl(var(--foreground)) 64%, hsl(var(--card)));
+  --icon-inline-box: 22px;
+  --icon-card-box: 32px;
+  --card-hover-border: hsl(var(--tone-blue) / 0.6);
+  --focus-ring: 2px solid hsl(var(--tone-blue) / 0.6);
+  --motion: 160ms ease;
+  --font: ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --type-size: 14px;
+  --leading-message: 1.55;
+  --fs-2xs: 0.8rem;
+  --fs-xs: 0.8667rem;
+  --fs-sm: 0.9333rem;
+  --fs-md: 1rem;
+  --fs-base: 1.0667rem;
+  --fs-lg: 1.1333rem;
+  --fs-xl: 1.3333rem;
+  --fs-2xl: 1.6rem;
+  --fs-3xl: 1.8667rem;
+  --fs-4xl: 2.4rem;
+}
+
+[data-scheme='dark'] {
+  --background: 0 0% 8%;
+  --foreground: 0 0% 96%;
+  --muted: 0 0% 14%;
+  --accent: 0 0% 96%;
+  --card: 0 0% 11%;
+  --border: 0 0% 18%;
+  --brand: 0 0% 96%;
+  --subtle: 0 0% 54%;
+  --danger: 4 80% 66%;
+  --tone-slate: 220 10% 65%;
+  --tone-blue: 213 90% 70%;
+  --tone-violet: 265 85% 76%;
+  --tone-teal: 175 60% 55%;
+  --tone-amber: 38 92% 62%;
+  --tone-green: 150 55% 58%;
+  --tone-rose: 348 90% 70%;
+  --tone-cyan: 196 85% 62%;
+  --tone-indigo: 232 90% 76%;
+  --mention-bg: hsl(var(--tone-amber) / 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion: 0.01ms; }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  width: 1300px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: var(--font);
+  font-size: var(--type-size);
+  line-height: 1.55;
+}
+.half { padding: 26px 40px 44px; background: hsl(var(--background)); color: hsl(var(--foreground)); }
+.docHead { padding: 26px 40px 18px; border-bottom: 1px solid hsl(var(--border)); }
+.docHead h1 { margin: 0 0 6px; font-size: var(--fs-2xl); letter-spacing: -0.01em; }
+.docMeta { font-size: var(--fs-xs); color: hsl(var(--foreground) / 0.5); font-family: var(--font-mono); }
+.docLead { margin: 10px 0 0; max-width: 96ch; font-size: var(--fs-sm); color: hsl(var(--foreground) / 0.66); }
+.docLead b { color: hsl(var(--foreground) / 0.9); }
+
+.schemeBar {
+  display: flex; align-items: baseline; gap: 12px;
+  margin: 0 0 22px; padding: 8px 12px;
+  border: 1px solid hsl(var(--border)); border-radius: var(--radius-control);
+  background: hsl(var(--card));
+}
+.schemeBar b { font-size: var(--fs-md); }
+.schemeBar code, .mono { font-family: var(--font-mono); }
+.schemeBar span { font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.5); font-family: var(--font-mono); }
+
+h2 {
+  margin: 36px 0 4px; font-size: var(--fs-lg); font-weight: 650;
+  padding-bottom: 7px; border-bottom: 1px solid hsl(var(--border));
+}
+h2:first-of-type { margin-top: 4px; }
+h2 em { font-style: normal; font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.42); margin-left: 8px; font-weight: 500; }
+.lead { margin: 8px 0 16px; max-width: 100ch; font-size: var(--fs-xs); color: hsl(var(--foreground) / 0.62); }
+.lead b { color: hsl(var(--foreground) / 0.88); }
+
+/* ---------------- 卡片本体（转录里的那一行） ---------------- */
+.echo {
+  width: var(--conversation-max-width);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  overflow: hidden;
+  position: relative;
+}
+.echo[data-rm='1']::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: hsl(var(--tone-blue));
+}
+.row {
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px var(--card-padding-compact);
+  min-height: 40px;
+}
+.ic {
+  width: var(--icon-inline-box); height: var(--icon-inline-box); flex: none;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-chip);
+  border: 1px solid hsl(var(--tone, var(--tone-slate)) / 0.35);
+  color: hsl(var(--tone, var(--tone-slate)));
+  font-size: var(--fs-2xs); line-height: 1; font-weight: 700;
+}
+.name { font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+.dir { font-family: var(--font-mono); font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.42); white-space: nowrap; }
+.dot { color: hsl(var(--foreground) / 0.26); }
+.chip {
+  display: inline-flex; align-items: center; height: var(--card-tag-height);
+  padding: 0 var(--card-tag-padding); border-radius: var(--radius-pill);
+  border: 1px solid hsl(var(--tone, var(--tone-slate)) / 0.4);
+  color: hsl(var(--tone, var(--tone-slate)));
+  font-size: var(--fs-2xs); font-weight: 600; white-space: nowrap;
+}
+.size { font-family: var(--font-mono); font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.42); white-space: nowrap; }
+.spacer { margin-left: auto; }
+.zoom {
+  width: 20px; height: 20px; flex: none; margin-right: 2px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-chip);
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground) / 0.5); font-size: var(--fs-2xs);
+}
+.chev { width: 7px; height: 7px; flex: none; margin-right: 4px;
+  border-right: 1.5px solid hsl(var(--foreground) / 0.45);
+  border-bottom: 1.5px solid hsl(var(--foreground) / 0.45);
+  transform: rotate(45deg); }
+.chev[data-deg='90'] { transform: rotate(135deg); }
+.chev[data-deg='180'] { transform: rotate(225deg); }
+
+/* 「+n / −m」目标态留白 */
+.slot {
+  display: inline-flex; align-items: center; height: var(--card-tag-height);
+  padding: 0 8px; border-radius: var(--radius-chip);
+  border: 1px dashed hsl(var(--foreground) / 0.3);
+  color: hsl(var(--foreground) / 0.35);
+  font-family: var(--font-mono); font-size: var(--fs-2xs); white-space: nowrap;
+}
+.slot sup { font-size: 0.75em; margin-left: 2px; color: hsl(var(--tone-amber)); font-weight: 700; }
+.pend {
+  margin-top: 8px; padding: 9px 11px; font-size: var(--fs-2xs); line-height: 1.65;
+  border: 1px dashed hsl(var(--tone-amber) / 0.65); border-radius: var(--radius-control);
+  color: hsl(var(--foreground) / 0.7);
+}
+.pend b { color: hsl(var(--tone-amber)); }
+.pend[data-k='info'] { border-color: hsl(var(--tone-blue) / 0.55); }
+.pend[data-k='info'] b { color: hsl(var(--tone-blue)); }
+
+/* ---------------- 展开区 ---------------- */
+.body { border-top: 1px solid hsl(var(--border)); }
+.body[data-boxed='1'] { margin: 10px 12px 12px; border: 1px solid hsl(var(--foreground) / 0.28); border-radius: var(--radius-control); }
+
+/* 页签 */
+.tabs { position: relative; border-bottom: 1px solid hsl(var(--border)); }
+.tabRow { display: flex; align-items: center; padding: 0 var(--card-padding-compact); height: 34px; }
+.tab {
+  width: 64px; flex: none; text-align: center; line-height: 33px;
+  font-size: var(--fs-2xs); font-weight: 500; color: hsl(var(--foreground) / 0.55);
+}
+.tab[data-on='1'] { color: hsl(var(--foreground)); font-weight: 700; }
+.tabMeta { font-family: var(--font-mono); font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.38); }
+.ind {
+  position: absolute; bottom: -1px; height: 2px;
+  background: hsl(var(--tone-blue));
+}
+.ind[data-mid='1'] { background: hsl(var(--tone-blue) / 0.75); }
+.indGhost { position: absolute; bottom: -1px; height: 2px; border-top: 2px dashed hsl(var(--tone-blue) / 0.5); }
+.indArrow { position: absolute; bottom: -10px; font-size: 13px; line-height: 1; font-weight: 700; color: hsl(var(--tone-blue)); }
+.tab[data-mid='out'] { color: hsl(var(--foreground) / 0.62); font-weight: 600; }
+.tab[data-mid='in'] { color: hsl(var(--foreground) / 0.82); font-weight: 700; }
+.ind[data-sk='1'] { background: hsl(var(--foreground) / 0.11); }
+.tabs[data-rm='1'] .tab[data-on='1'] { background: hsl(var(--foreground) / 0.09); border-radius: var(--radius-chip) var(--radius-chip) 0 0; }
+.tabs[data-rm='1'] .ind { height: 3px; }
+
+/* 差异区 */
+.pane { position: relative; }
+.diffScroll { position: relative; overflow: hidden; }
+.code { font-family: var(--font-mono); font-size: var(--fs-2xs); line-height: 1.8; padding: 6px 0; width: max-content; min-width: 100%; }
+.clipFade {
+  position: absolute; top: 0; bottom: 0; right: 0; width: 30px; pointer-events: none;
+  background: linear-gradient(to right, hsl(var(--card) / 0), hsl(var(--card)));
+}
+.ln { display: flex; gap: 0; padding-right: var(--card-padding-compact); }
+.ln .no { width: 34px; flex: none; text-align: right; padding-right: 8px; color: hsl(var(--foreground) / 0.3); font-style: normal; }
+.ln .no:first-child { padding-left: 6px; }
+.ln .sg { width: 22px; flex: none; text-align: center; font-style: normal; color: hsl(var(--foreground) / 0.3); }
+.ln code { white-space: pre; }
+.ln[data-k='add'] { background: hsl(var(--tone-green) / 0.12); box-shadow: inset 2px 0 0 hsl(var(--tone-green)); }
+.ln[data-k='add'] .sg { color: hsl(var(--tone-green)); font-weight: 700; }
+.ln[data-k='del'] { background: hsl(var(--danger) / 0.12); box-shadow: inset 2px 0 0 hsl(var(--danger)); }
+.ln[data-k='del'] .sg { color: hsl(var(--danger)); font-weight: 700; }
+.ln[data-k='mod-old'] { background: hsl(var(--tone-amber) / 0.08); box-shadow: inset 2px 0 0 hsl(var(--tone-amber)); }
+.ln[data-k='mod-new'] { background: hsl(var(--tone-amber) / 0.12); box-shadow: inset 2px 0 0 hsl(var(--tone-amber)); }
+.ln[data-k='mod-old'] .sg, .ln[data-k='mod-new'] .sg { color: hsl(var(--tone-amber)); font-weight: 700; }
+.ln[data-k='mod-old'] code { opacity: 0.72; }
+.kw { color: hsl(var(--tone-violet)); }
+.fn { color: hsl(var(--tone-blue)); }
+.str { color: hsl(var(--tone-teal)); }
+.cm { color: hsl(var(--foreground) / 0.38); }
+
+/* hunk 折叠行 */
+.fold {
+  display: flex; align-items: center; gap: 10px;
+  padding: 3px var(--card-padding-compact) 3px 0;
+  background: hsl(var(--foreground) / 0.04);
+  border-top: 1px solid hsl(var(--border)); border-bottom: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground) / 0.5); font-size: var(--fs-2xs);
+}
+.fold .foldNo { width: 90px; flex: none; text-align: right; padding-right: 8px; font-style: normal; color: hsl(var(--foreground) / 0.35); }
+.foldBtn {
+  margin-left: 8px; padding: 0 8px; border-radius: var(--radius-chip);
+  border: 1px solid hsl(var(--border)); color: hsl(var(--foreground) / 0.6); font-weight: 600;
+}
+
+/* 卡内横向滚动条（画出来的） */
+.hbar {
+  margin: 0 var(--card-padding-compact) 0; height: 8px; border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.07);
+}
+.hthumb { height: 8px; border-radius: var(--radius-pill); background: hsl(var(--foreground) / 0.26); }
+.hbarNote { padding: 4px var(--card-padding-compact) 8px; font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.4); }
+
+/* 交叉淡入（帧 2） */
+.xfade { position: relative; overflow: hidden; }
+.paneOut { position: absolute; inset: 0; opacity: 0.35; }
+.paneIn { position: relative; opacity: 0.55; transform: translateY(6px); }
+.paneIn .pane { background: hsl(var(--card) / 0.82); }
+.layerTag {
+  position: absolute; right: 12px; z-index: 2;
+  padding: 1px 8px; border-radius: var(--radius-pill);
+  background: hsl(var(--card)); font-size: var(--fs-2xs); line-height: 1.7;
+  border: 1px solid hsl(var(--border));
+}
+.layerTag[data-k='out'] { top: 8px; color: hsl(var(--foreground) / 0.5); }
+.layerTag[data-k='in'] { top: 34px; color: hsl(var(--tone-blue)); border-color: hsl(var(--tone-blue) / 0.5); }
+
+.pvFoot {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px var(--card-padding-compact);
+  border-top: 1px solid hsl(var(--border));
+  font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.45);
+}
+.ghost {
+  display: inline-flex; align-items: center; height: var(--card-tag-height);
+  padding: 0 10px; border-radius: var(--radius-control);
+  border: 1px solid hsl(var(--border)); color: hsl(var(--foreground) / 0.72);
+  font-size: var(--fs-2xs); font-weight: 600;
+}
+.note { padding: 12px var(--card-padding-compact); font-size: var(--fs-xs); line-height: 1.7; color: hsl(var(--foreground) / 0.66); }
+.note b { color: hsl(var(--foreground) / 0.9); }
+
+/* ---------------- 帧 ---------------- */
+.frame { display: flex; gap: 16px; align-items: stretch; margin-bottom: 20px; }
+.frameMain { width: var(--conversation-max-width); flex: none; }
+.tag {
+  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 7px;
+  font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em;
+  color: hsl(var(--foreground) / 0.5);
+}
+.tag i { width: 6px; height: 6px; border-radius: var(--radius-pill); background: hsl(var(--tone-blue)); font-style: normal; }
+.cap {
+  display: grid; grid-template-columns: 1.5fr 2fr 1.2fr 1.4fr; gap: 12px;
+  margin-top: 8px; padding: 9px 11px;
+  border: 1px dashed hsl(var(--foreground) / 0.22); border-radius: var(--radius-control);
+}
+.cap > div > b { display: block; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.05em;
+  color: hsl(var(--foreground) / 0.42); margin-bottom: 3px; }
+.cap > div > span { display: block; font-size: var(--fs-2xs); line-height: 1.5; color: hsl(var(--foreground) / 0.8); }
+.cap .mono { font-size: var(--fs-2xs); }
+
+/* 回程 / 侧栏标注 */
+.retn { display: flex; gap: 9px; flex: 1; min-width: 0; padding-top: 24px; }
+.retnLine { width: 1px; flex: none; margin-left: 4px; position: relative;
+  border-left: 1px dashed hsl(var(--tone-blue) / 0.75); }
+.retnLine::before {
+  content: ''; position: absolute; top: 0; left: -4px;
+  border-left: 4px solid transparent; border-right: 4px solid transparent;
+  border-bottom: 7px solid hsl(var(--tone-blue));
+}
+.retnLine::after {
+  content: ''; position: absolute; top: 0; left: -22px; width: 22px;
+  border-top: 1px dashed hsl(var(--tone-blue) / 0.75);
+}
+.retnText { font-size: var(--fs-2xs); line-height: 1.65; color: hsl(var(--foreground) / 0.72); }
+.retnText b { font-weight: 700; color: hsl(var(--foreground) / 0.88); }
+.retnText .rl { display: block; font-weight: 700; color: hsl(var(--tone-blue)); margin-bottom: 3px; }
+.retnText .mono { color: hsl(var(--foreground) / 0.85); }
+
+/* ---------------- 状态网格 ---------------- */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.grid2 > * { min-width: 0; }
+.stCard { border: 1px solid hsl(var(--border)); border-radius: var(--radius-panel);
+  background: hsl(var(--card)); padding: var(--card-padding); }
+.stCard > h3 { margin: 0 0 3px; font-size: var(--fs-sm); font-weight: 650; }
+.stCard > p { margin: 0 0 11px; font-size: var(--fs-2xs); line-height: 1.6; color: hsl(var(--foreground) / 0.58); }
+.stCard .echo { width: 100%; }
+.stCard .row { gap: 7px; padding-left: 10px; padding-right: 10px; }
+.stCard .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.stNote { margin-top: 10px; font-size: var(--fs-2xs); line-height: 1.65; color: hsl(var(--foreground) / 0.6); }
+.stNote b { color: hsl(var(--foreground) / 0.88); }
+.sk { height: 9px; border-radius: var(--radius-pill); background: hsl(var(--foreground) / 0.11); display: inline-block; }
+.skLn { display: flex; align-items: center; gap: 14px; padding: 5px 0 5px 12px; }
+
+/* 图片并排 */
+.sideBySide { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px var(--card-padding-compact) 4px; }
+.shotBox { border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); padding: 8px 10px 10px;
+  background: hsl(var(--foreground) / 0.03); }
+.shotCapTop { font-family: var(--font-mono); font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.42); margin-bottom: 6px; }
+.shotBars { display: flex; align-items: flex-end; gap: 8px; height: 62px; }
+.bar { width: 20px; border-radius: 3px 3px 0 0; background: hsl(var(--tone-blue) / 0.55); }
+.bar[data-new='1'] { background: hsl(var(--tone-green) / 0.6); }
+
+/* 图例 */
+.legend { display: grid; gap: 8px; margin-bottom: 18px; max-width: 1100px; }
+.lgRow {
+  display: grid; grid-template-columns: 34px 60px 220px 1fr; align-items: center; gap: 12px;
+  padding: 8px 12px; border-radius: var(--radius-control);
+  border: 1px solid hsl(var(--border));
+}
+.lgRow[data-k='add'] { background: hsl(var(--tone-green) / 0.12); box-shadow: inset 2px 0 0 hsl(var(--tone-green)); }
+.lgRow[data-k='del'] { background: hsl(var(--danger) / 0.12); box-shadow: inset 2px 0 0 hsl(var(--danger)); }
+.lgRow[data-k='mod-new'] { background: hsl(var(--tone-amber) / 0.12); box-shadow: inset 2px 0 0 hsl(var(--tone-amber)); }
+.lgSg { font-family: var(--font-mono); font-style: normal; font-weight: 700; text-align: center; font-size: var(--fs-sm); }
+.lgRow[data-k='add'] .lgSg { color: hsl(var(--tone-green)); }
+.lgRow[data-k='del'] .lgSg { color: hsl(var(--danger)); }
+.lgRow[data-k='mod-new'] .lgSg { color: hsl(var(--tone-amber)); }
+.lgRow b { font-size: var(--fs-xs); }
+.lgRow .mono { font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.7); }
+.lgRow > span:last-child { font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.65); }
+
+/* 说明面板 */
+.copyGrid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 16px; align-items: start; }
+.panel { border: 1px solid hsl(var(--border)); border-radius: var(--radius-panel);
+  background: hsl(var(--card)); padding: var(--card-padding); }
+.panel > h3 { margin: 0 0 10px; font-size: var(--fs-2xs); letter-spacing: 0.08em;
+  text-transform: uppercase; color: hsl(var(--foreground) / 0.42); }
+.pTxt { margin: 0 0 10px; font-size: var(--fs-xs); line-height: 1.7; color: hsl(var(--foreground) / 0.72); }
+.pTxt b { color: hsl(var(--foreground) / 0.92); }
+.faults { margin: 0; padding-left: 18px; font-size: var(--fs-2xs); line-height: 1.8; color: hsl(var(--foreground) / 0.68); }
+.faults li::marker { color: hsl(var(--tone-blue)); }
+.faults b { color: hsl(var(--foreground) / 0.9); }
+.caveat {
+  margin-top: 12px; padding: 9px 11px; font-size: var(--fs-2xs); line-height: 1.65;
+  border: 1px dashed hsl(var(--tone-amber) / 0.65); border-radius: var(--radius-control);
+  color: hsl(var(--foreground) / 0.72);
+}
+.caveat b { color: hsl(var(--tone-amber)); }
+</style>
+</head><body>
+<div class="docHead"><h1>内嵌文件回显卡 &mdash; 差异视图（v2）</h1><div class="docMeta">屏幕 FE-01 &sim; FE-06 · v2 · 2026-09-10 · 状态：初稿（待确认） · 取代 v1 的「改前 / 改后」两段切换 · 设计源：openspec/changes/topos-external-agent/assets/ux-inline-file-echo-v2.html</div><p class="docLead">v1 的内嵌文件卡展开后只有<b>「改前 / 改后」两枚分段按钮</b>来回切；实测反馈是「<b>应该加个差异视图</b>」——来回切换等于让人在脑子里做比对。v2 改为<b>三档页签「差异 / 改前 / 改后」，默认停在「差异」</b>，差异按行分三类（新增 / 删除 / 修改）、按 hunk 折叠上下文、行号双列。整页配色只取 <span class="mono">packages/topos-app/src/shared/theme/tokens.css</span> 的 token，无任何颜色字面量；上半页亮色（<span class="mono">:root</span>），下半页暗色（<span class="mono">data-scheme='dark'</span>），<b>同一份标记渲染两遍</b>。</p></div>
+<div class="half"><div class="schemeBar"><b>亮色</b><code>:root</code><span>--background: 0 0% 95% · --card: 0 0% 100% · --foreground: 0 0% 12%</span></div>
+
+<h2>组一 · 切换页签的三帧<em>Motion-Driven：触发动作 / 运动方向 / 参考时长 / 缓动曲线，逐帧写死</em></h2>
+<p class="lead">v1 的展开区只有<b>「改前 / 改后」两枚分段按钮</b>来回切，等于让人在脑子里做差异比对。v2 把它换成<b>三档页签「差异 / 改前 / 改后」，默认停在「差异」</b>——一个人打开「外部 Agent 改了什么」，第一眼要看的是改动本身。本组画的运动是<b>切换页签</b>，不是展开；展开那一段沿用 v1 的三帧，未变。</p>
+
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 1 · 「差异」（默认档，静止态）</div>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="slot" title="目标态">+n / &minus;m<sup>①</sup></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="true" data-on="1">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="false" data-on="0">改后</span><span class="spacer"></span><span class="tabMeta">变更处上下各 3 行上下文，其余折叠</span></div>
+  <div class="ind" data-mid="0" style="left: 12px; width: 64px;"></div>
+</div>
+<div class="pane">
+  <div class="diffScroll">
+    <div class="code">
+    <div class="ln"><i class="no">38</i><i class="no">38</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+    <div class="ln"><i class="no">39</i><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+    <div class="ln"><i class="no">40</i><i class="no">40</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln" data-k="mod-old"><i class="no">41</i><i class="no">&nbsp;</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = [task.directory.cwd];</code></div>
+    <div class="ln" data-k="mod-new"><i class="no">&nbsp;</i><i class="no">41</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln"><i class="no">42</i><i class="no">42</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no">43</i><i class="no">43</i><i class="sg">&nbsp;</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) {</code></div>
+    <div class="ln"><i class="no">44</i><i class="no">44</i><i class="sg">&nbsp;</i><code>    <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+    <div class="fold"><i class="foldNo">⋯</i><span>已折叠 24 行未变内容</span><span class="foldBtn">展开</span></div>
+    <div class="ln"><i class="no">69</i><i class="no">69</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    <div class="ln"><i class="no">70</i><i class="no">70</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> after = <span class="kw">await</span> <span class="fn">readFile</span>(target, <span class="str">'utf8'</span>);</code></div>
+    <div class="ln"><i class="no">71</i><i class="no">71</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">72</i><i class="sg">+</i><code>  <span class="kw">const</span> snapshotId = <span class="kw">await</span> <span class="fn">putBlob</span>(after);</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">73</i><i class="sg">+</i><code>  <span class="kw">const</span> previousId = before ? <span class="kw">await</span> <span class="fn">putBlob</span>(before) : <span class="kw">null</span>;</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">74</i><i class="sg">+</i><code>  <span class="fn">emit</span>({ type: <span class="str">'external-file-changed'</span>, path: target, snapshotId, previousId, roots: roots.<span class="fn">map</span>((r) =&gt; <span class="fn">relative</span>(workspaceRoot, r)), at: <span class="fn">Date</span>.<span class="fn">now</span>() });</code></div>
+    <div class="ln"><i class="no">72</i><i class="no">75</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="fold"><i class="foldNo">⋯</i><span>已折叠 11 行未变内容</span><span class="foldBtn">展开</span></div>
+    <div class="ln"><i class="no">84</i><i class="no">87</i><i class="sg">&nbsp;</i><code>  <span class="cm">// 只有落盘成功的快照才对界面可见</span></code></div>
+    <div class="ln" data-k="del"><i class="no">85</i><i class="no">&nbsp;</i><i class="sg">&minus;</i><code>  <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">'[external] wrote'</span>, target);</code></div>
+    <div class="ln"><i class="no">86</i><i class="no">88</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> { path: target, snapshotId };</code></div>
+    </div>
+    <div class="clipFade"></div>
+  </div>
+  <div class="hbar"><div class="hthumb" style="width: 58%"></div></div>
+  <div class="hbarNote">超长行在卡内滚动，不把转录列推宽</div>
+</div>
+<div class="pvFoot"><span class="ghost">在编辑器中打开</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>无（这是打开后的落点）。整卡展开后<b>直接停在「差异」</b>，不需要用户再选一次</span></div><div><b>运动方向</b><span>静止。仅 hover 页签时该页签文字由 <span class="mono">hsl(var(--foreground) / 0.55)</span> 提到 <span class="mono">hsl(var(--foreground))</span>，无位移</span></div><div><b>参考时长</b><span class="mono">hover 文字 120ms</span></div><div><b>缓动曲线</b><span class="mono">ease</span></div></div>
+<div class="pend"><b>①「+n / &minus;m」这一格是目标态，本轮未实现。</b>折叠行里给它<b>留了位</b>（图中那枚虚线框），但宿主侧今天给不出逐文件的增删行数事实——它要先随 <span class="mono">external-file-changed</span> 进协议才算数。<b>请勿把这张图读成「已经有了」</b>：本轮落地时这一格<b>整格不渲染</b>，右侧字段依次左移，不留空框。见 <span class="mono">design.md</span> 的「已知口子」一节。</div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">页签行是锚点</span>卡片顶边与页签行的 y 坐标在三档之间<b>全程不动</b>。三档内容高度不同（差异 &gt; 改后 &gt; 改前），<b>面板高度不做补间</b>——补间会让整张卡在切换时上下弹跳，把下方转录一起抽动。高度<b>直接跳到新值</b>，运动只落在指示条与内容的透明度上。</div></div></div>
+
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 2 · 过渡中（约第 100ms，「差异」&rarr;「改后」）</div>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="slot" title="目标态">+n / &minus;m<sup>①</sup></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="false" data-on="0" data-mid="out">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="true" data-on="0" data-mid="in">改后</span><span class="spacer"></span><span class="tabMeta">变更处上下各 3 行上下文，其余折叠</span></div>
+  <div class="ind" data-mid="1" style="left: 90px; width: 64px;"></div>
+  <div class="indGhost" style="left: 140px; width: 64px;"></div>
+  <div class="indArrow" style="left: 116px;">&rarr;</div>
+</div>
+<div class="xfade">
+  <div class="paneOut"><div class="pane">
+  <div class="diffScroll">
+    <div class="code">
+    <div class="ln"><i class="no">38</i><i class="no">38</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+    <div class="ln"><i class="no">39</i><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+    <div class="ln"><i class="no">40</i><i class="no">40</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln" data-k="mod-old"><i class="no">41</i><i class="no">&nbsp;</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = [task.directory.cwd];</code></div>
+    <div class="ln" data-k="mod-new"><i class="no">&nbsp;</i><i class="no">41</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln"><i class="no">42</i><i class="no">42</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no">43</i><i class="no">43</i><i class="sg">&nbsp;</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) {</code></div>
+    <div class="ln"><i class="no">44</i><i class="no">44</i><i class="sg">&nbsp;</i><code>    <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+    <div class="fold"><i class="foldNo">⋯</i><span>已折叠 24 行未变内容</span><span class="foldBtn">展开</span></div>
+    <div class="ln"><i class="no">69</i><i class="no">69</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    <div class="ln"><i class="no">70</i><i class="no">70</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> after = <span class="kw">await</span> <span class="fn">readFile</span>(target, <span class="str">'utf8'</span>);</code></div>
+    <div class="ln"><i class="no">71</i><i class="no">71</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">72</i><i class="sg">+</i><code>  <span class="kw">const</span> snapshotId = <span class="kw">await</span> <span class="fn">putBlob</span>(after);</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">73</i><i class="sg">+</i><code>  <span class="kw">const</span> previousId = before ? <span class="kw">await</span> <span class="fn">putBlob</span>(before) : <span class="kw">null</span>;</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">74</i><i class="sg">+</i><code>  <span class="fn">emit</span>({ type: <span class="str">'external-file-changed'</span>, path: target, snapshotId, previousId, roots: roots.<span class="fn">map</span>((r) =&gt; <span class="fn">relative</span>(workspaceRoot, r)), at: <span class="fn">Date</span>.<span class="fn">now</span>() });</code></div>
+    <div class="ln"><i class="no">72</i><i class="no">75</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="fold"><i class="foldNo">⋯</i><span>已折叠 11 行未变内容</span><span class="foldBtn">展开</span></div>
+    <div class="ln"><i class="no">84</i><i class="no">87</i><i class="sg">&nbsp;</i><code>  <span class="cm">// 只有落盘成功的快照才对界面可见</span></code></div>
+    <div class="ln" data-k="del"><i class="no">85</i><i class="no">&nbsp;</i><i class="sg">&minus;</i><code>  <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">'[external] wrote'</span>, target);</code></div>
+    <div class="ln"><i class="no">86</i><i class="no">88</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> { path: target, snapshotId };</code></div>
+    </div>
+    <div class="clipFade"></div>
+  </div>
+  <div class="hbar"><div class="hthumb" style="width: 58%"></div></div>
+  <div class="hbarNote">超长行在卡内滚动，不把转录列推宽</div>
+</div></div>
+  <div class="paneIn"><div class="pane" data-plain="1">
+  <div class="diffScroll">
+    <div class="code" data-plain="1">
+    <div class="ln"><i class="no"></i><i class="no">38</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+    <div class="ln"><i class="no"></i><i class="no">40</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">41</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">42</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">43</i><i class="sg">&nbsp;</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) {</code></div>
+    <div class="ln"><i class="no"></i><i class="no">44</i><i class="sg">&nbsp;</i><code>    <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">45</i><i class="sg">&nbsp;</i><code>  }</code></div>
+    <div class="ln"><i class="no"></i><i class="no">46</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">47</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    </div>
+    <div class="clipFade"></div>
+  </div>
+  <div class="hbar"><div class="hthumb" style="width: 72%"></div></div>
+  <div class="hbarNote">同一条约束：改前 / 改后两档也在卡内横向滚动</div>
+</div></div>
+  <div class="layerTag" data-k="out">旧面板「差异」· 透明度 0.35 · 已被裁到新档高度</div>
+  <div class="layerTag" data-k="in">新面板「改后」· 淡入中 · 自 translateY(6px) 归零</div>
+</div>
+<div class="pvFoot"><span class="ghost">在编辑器中打开</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>点击「改后」页签；键盘 &larr; / &rarr; 在三档间移动，Home / End 跳首尾</span></div><div><b>运动方向</b><span>底部滑动指示条<b>沿页签行向右</b>移动，此帧已越过「差异」与「改后」的中点、正驶向「改后」（虚线块是目标位）；旧面板（差异）透明度降到 <span class="mono">0.35</span>；新面板（改后）自 <span class="mono">translateY(6px)</span> 处淡入，同一矩形内交叉，<b>不做左右滑动</b></span></div><div><b>参考时长</b><span class="mono">指示条 200ms<br>面板交叉淡入 140ms<br>位移 6px &rarr; 0</span></div><div><b>缓动曲线</b><span class="mono">指示条 cubic-bezier(0.2, 0, 0, 1)<br>面板 ease-out</span></div></div>
+<div class="pend" data-k="info"><b>此帧的容器高度已经是「改后」那一档的高度。</b>高度<b>不做补间</b>，切换的第一帧就跳到新值，因此仍在淡出的差异面板<b>在此帧已被裁切</b>（图中旧面板下沿被切掉的那几行）。页签行下方那枚虚线块是指示条的<b>目标位</b>，箭头是它此刻的行进方向；<span class="mono">aria-selected</span> 在点击的那一刻就已经落到「改后」，不等动画结束。</div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">为什么面板不做左右滑动</span>三档是<b>同一个文件的三种读法</b>，不是三页并排的内容。左右滑动会暗示「它们在一条横轴上排队」，于是用户会去找第四档、也会误以为可以横向拖动——而横向拖动这个手势在这张卡里已经被<b>差异区的长行滚动</b>占用了。交叉淡入不占用任何手势。</div></div></div>
+
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 3 · 「改后」（终态）</div>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="slot" title="目标态">+n / &minus;m<sup>①</sup></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="false" data-on="0">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="true" data-on="1">改后</span><span class="spacer"></span><span class="tabMeta">当前版本全文 · 自变更处起</span></div>
+  <div class="ind" data-mid="0" style="left: 140px; width: 64px;"></div>
+</div>
+<div class="pane" data-plain="1">
+  <div class="diffScroll">
+    <div class="code" data-plain="1">
+    <div class="ln"><i class="no"></i><i class="no">38</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+    <div class="ln"><i class="no"></i><i class="no">40</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">41</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">42</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">43</i><i class="sg">&nbsp;</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) {</code></div>
+    <div class="ln"><i class="no"></i><i class="no">44</i><i class="sg">&nbsp;</i><code>    <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">45</i><i class="sg">&nbsp;</i><code>  }</code></div>
+    <div class="ln"><i class="no"></i><i class="no">46</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">47</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    </div>
+    <div class="clipFade"></div>
+  </div>
+  <div class="hbar"><div class="hthumb" style="width: 72%"></div></div>
+  <div class="hbarNote">同一条约束：改前 / 改后两档也在卡内横向滚动</div>
+</div>
+<div class="pvFoot"><span class="ghost">在编辑器中打开</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>动画结束；焦点仍在「改后」页签，<span class="mono">aria-selected="true"</span>，面板 <span class="mono">role="tabpanel"</span> 由 <span class="mono">aria-labelledby</span> 指回该页签</span></div><div><b>运动方向</b><span>已完成，无运动。指示条停在「改后」正下方；面板不带增删底色，只有单列行号</span></div><div><b>参考时长</b><span class="mono">0ms</span></div><div><b>缓动曲线</b><span class="mono">&mdash;</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">回程 &larr; 切回「差异」</span>触发：点击「差异」页签或按 &larr;。指示条<b>沿同一条轴反向滑回</b>最左档，<span class="mono">200ms cubic-bezier(0.2, 0, 0, 1)</span>——与去程同曲线、方向相反；面板交叉淡入 <span class="mono">140ms ease-out</span>，位移仍是 6px。<br><br><b>卡片顶边与页签行位置全程不动，作为锚点。</b>用户的视线钉在页签行上，只有它下方那一块在换；因此「我回到了哪一档」由指示条的落点回答，不必重新扫一遍卡片。</div></div></div>
+
+<h2>组二 · <span class="mono">prefers-reduced-motion: reduce</span><em>同样两档，去掉滑动、位移与交叉淡入</em></h2>
+<p class="lead">与 <span class="mono">tokens.css</span> 那条一致：<span class="mono">--motion: 0.01ms</span>。指示条不滑、面板不位移、不交叉淡入，<b>因此这一栏画不出「过渡中」那一帧</b>——只有两档终态。</p>
+
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>档 A · 「差异」（即时）</div>
+<div class="echo" data-rm="1"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="slot" title="目标态">+n / &minus;m<sup>①</sup></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body" data-boxed="1">
+<div class="tabs" data-rm="1">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="true" data-on="1">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="false" data-on="0">改后</span><span class="spacer"></span><span class="tabMeta">变更处上下各 3 行上下文，其余折叠</span></div>
+  <div class="ind" data-mid="0" style="left: 12px; width: 64px;"></div>
+</div>
+<div class="pane">
+  <div class="diffScroll">
+    <div class="code">
+    <div class="ln"><i class="no">38</i><i class="no">38</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+    <div class="ln"><i class="no">39</i><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+    <div class="ln"><i class="no">40</i><i class="no">40</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln" data-k="mod-old"><i class="no">41</i><i class="no">&nbsp;</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = [task.directory.cwd];</code></div>
+    <div class="ln" data-k="mod-new"><i class="no">&nbsp;</i><i class="no">41</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln"><i class="no">42</i><i class="no">42</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no">43</i><i class="no">43</i><i class="sg">&nbsp;</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) {</code></div>
+    <div class="ln"><i class="no">44</i><i class="no">44</i><i class="sg">&nbsp;</i><code>    <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+    <div class="fold"><i class="foldNo">⋯</i><span>已折叠 24 行未变内容</span><span class="foldBtn">展开</span></div>
+    <div class="ln"><i class="no">69</i><i class="no">69</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    <div class="ln"><i class="no">70</i><i class="no">70</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> after = <span class="kw">await</span> <span class="fn">readFile</span>(target, <span class="str">'utf8'</span>);</code></div>
+    <div class="ln"><i class="no">71</i><i class="no">71</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">72</i><i class="sg">+</i><code>  <span class="kw">const</span> snapshotId = <span class="kw">await</span> <span class="fn">putBlob</span>(after);</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">73</i><i class="sg">+</i><code>  <span class="kw">const</span> previousId = before ? <span class="kw">await</span> <span class="fn">putBlob</span>(before) : <span class="kw">null</span>;</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">74</i><i class="sg">+</i><code>  <span class="fn">emit</span>({ type: <span class="str">'external-file-changed'</span>, path: target, snapshotId, previousId, roots: roots.<span class="fn">map</span>((r) =&gt; <span class="fn">relative</span>(workspaceRoot, r)), at: <span class="fn">Date</span>.<span class="fn">now</span>() });</code></div>
+    <div class="ln"><i class="no">72</i><i class="no">75</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="fold"><i class="foldNo">⋯</i><span>已折叠 11 行未变内容</span><span class="foldBtn">展开</span></div>
+    <div class="ln"><i class="no">84</i><i class="no">87</i><i class="sg">&nbsp;</i><code>  <span class="cm">// 只有落盘成功的快照才对界面可见</span></code></div>
+    <div class="ln" data-k="del"><i class="no">85</i><i class="no">&nbsp;</i><i class="sg">&minus;</i><code>  <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">'[external] wrote'</span>, target);</code></div>
+    <div class="ln"><i class="no">86</i><i class="no">88</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> { path: target, snapshotId };</code></div>
+    </div>
+    <div class="clipFade"></div>
+  </div>
+  <div class="hbar"><div class="hthumb" style="width: 58%"></div></div>
+  <div class="hbarNote">超长行在卡内滚动，不把转录列推宽</div>
+</div>
+<div class="pvFoot"><span class="ghost">在编辑器中打开</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>同上；键盘与鼠标路径完全一致，不因关掉动效而少一条入口</span></div><div><b>运动方向</b><span>无。指示条<b>直接出现</b>在选中页签正下方，不经过中间位置；面板即时替换</span></div><div><b>参考时长</b><span class="mono"><span class="mono">--motion: 0.01ms</span></span></div><div><b>缓动曲线</b><span class="mono">&mdash;（补间被取消）</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">取舍</span>没有运动时，「现在停在哪一档」不能再靠指示条<b>滑到哪里</b>来表达，只能靠<b>静止时就成立的三样</b>同时说：<b>①</b> 选中页签换成<b>实心底</b>（<span class="mono">hsl(var(--foreground) / 0.09)</span>）；<b>②</b> 字重提到 700，未选中档保持 500；<b>③</b> <span class="mono">aria-selected="true"</span>，读屏用户拿到的是同一件事实。指示条本身不删——它改为<b>静态实心块</b>直接画在选中项下方，只是不滑。</div></div></div>
+
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>档 B · 「改后」（即时）</div>
+<div class="echo" data-rm="1"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="slot" title="目标态">+n / &minus;m<sup>①</sup></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body" data-boxed="1">
+<div class="tabs" data-rm="1">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="false" data-on="0">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="true" data-on="1">改后</span><span class="spacer"></span><span class="tabMeta">当前版本全文 · 自变更处起</span></div>
+  <div class="ind" data-mid="0" style="left: 140px; width: 64px;"></div>
+</div>
+<div class="pane" data-plain="1">
+  <div class="diffScroll">
+    <div class="code" data-plain="1">
+    <div class="ln"><i class="no"></i><i class="no">38</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+    <div class="ln"><i class="no"></i><i class="no">40</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">41</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">42</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">43</i><i class="sg">&nbsp;</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) {</code></div>
+    <div class="ln"><i class="no"></i><i class="no">44</i><i class="sg">&nbsp;</i><code>    <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">45</i><i class="sg">&nbsp;</i><code>  }</code></div>
+    <div class="ln"><i class="no"></i><i class="no">46</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">47</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    </div>
+    <div class="clipFade"></div>
+  </div>
+  <div class="hbar"><div class="hthumb" style="width: 72%"></div></div>
+  <div class="hbarNote">同一条约束：改前 / 改后两档也在卡内横向滚动</div>
+</div>
+<div class="pvFoot"><span class="ghost">在编辑器中打开</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>点击「改后」；下一帧就是终态，没有中间帧</span></div><div><b>运动方向</b><span>无位移、无补间。三处静态标记同时换档：<b>实心底移到「改后」</b>、<b>指示条整块出现在它下方</b>、<b>面板内容直接替换</b></span></div><div><b>参考时长</b><span class="mono">0.01ms</span></div><div><b>缓动曲线</b><span class="mono">&mdash;</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">高度仍然不补间</span>这一条在两个版本里是<b>同一条</b>：正常版本里高度就不做补间，所以关掉动效不会让高度行为发生变化——用户在两种偏好下看到的「卡片会不会弹跳」是同一个答案。</div></div></div>
+
+<h2>组三 · 差异视图的六个状态<em>修改 / 新增 / 删除 / 二进制与图片 / 过大 / 加载中</em></h2>
+<p class="lead">「差异」这一档并非在所有文件上都成立。<b>不成立的四档必须各自交代清楚</b>，而不是画一个空面板让用户以为坏了。</p>
+<div class="grid2">
+
+<div class="stCard"><h3>① 修改（正常差异）</h3><p>有增、有删、有改三类行同时出现的常态。三类靠 gutter 符号 <span class="mono">+</span> / <span class="mono">&minus;</span> / <span class="mono">改</span> 区分，底色只是很淡的一层辅助。</p>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="slot" title="目标态">+n / &minus;m<sup>①</sup></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="true" data-on="1">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="false" data-on="0">改后</span><span class="spacer"></span><span class="tabMeta">上下文 3 行</span></div>
+  <div class="ind" data-mid="0" style="left: 12px; width: 64px;"></div>
+</div>
+<div class="pane">
+  <div class="diffScroll"><div class="code">
+    <div class="ln"><i class="no">69</i><i class="no">69</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    <div class="ln" data-k="mod-old"><i class="no">70</i><i class="no">&nbsp;</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = [task.directory.cwd];</code></div>
+    <div class="ln" data-k="mod-new"><i class="no">&nbsp;</i><i class="no">70</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">71</i><i class="sg">+</i><code>  <span class="kw">const</span> snapshotId = <span class="kw">await</span> <span class="fn">putBlob</span>(after);</code></div>
+    <div class="ln" data-k="del"><i class="no">71</i><i class="no">&nbsp;</i><i class="sg">&minus;</i><code>  <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">'[external] wrote'</span>, target);</code></div>
+    <div class="ln"><i class="no">72</i><i class="no">72</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> { path: target, snapshotId };</code></div>
+  </div><div class="clipFade"></div></div>
+  <div class="hbar"><div class="hthumb" style="width: 64%"></div></div>
+</div>
+</div></div>
+<div class="stNote"><b>这一档是基准。</b>下面五档都以「与它差在哪」来读。</div>
+</div>
+
+<div class="stCard"><h3>② 新增文件</h3><p>没有前一版，<b>因此不摆「差异」页签</b>——只有「内容」一档，页签行退化成一枚静态标签。</p>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-green)">+</span><span class="dir">…/topos-host/src/</span><span class="name">authorized-roots.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-green)">新增</span><span class="dot">·</span><span class="size">3.2 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="true" data-on="1">内容</span><span class="spacer"></span><span class="tabMeta">全文 · 128 行</span></div>
+  <div class="ind" data-mid="0" style="left: 12px; width: 64px;"></div>
+</div>
+<div class="pane">
+  <div class="diffScroll"><div class="code">
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">1</i><i class="sg">+</i><code><span class="kw">import</span> { relative, resolve } <span class="kw">from</span> <span class="str">'node:path'</span>;</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">2</i><i class="sg">+</i><code></code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">3</i><i class="sg">+</i><code><span class="kw">export function</span> <span class="fn">authorizedRoots</span>(task: ExternalTask): <span class="kw">readonly</span> <span class="fn">string</span>[] {</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">4</i><i class="sg">+</i><code>  <span class="kw">return</span> task.access.directories.<span class="fn">map</span>((d) =&gt; <span class="fn">resolve</span>(d.path));</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">5</i><i class="sg">+</i><code>}</code></div>
+  </div><div class="clipFade"></div></div>
+  <div class="hbar"><div class="hthumb" style="width: 78%"></div></div>
+</div>
+</div></div>
+<div class="stNote"><b>这是交代，不是漏画。</b>「差异」页签在这里<b>不渲染</b>，而不是渲染成禁用态——一个点不动的页签只会让用户反复去点它。整份内容按新增行渲染，是「这个文件从无到有」的直接说法。</div>
+</div>
+
+<div class="stCard"><h3>③ 删除文件</h3><p>文件已经不在了，<b>三档全部不成立</b>：没有改后，也就没有差异；改前虽然存在过，但本轮不保留其全文快照。</p>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-rose)">&minus;</span><span class="dir">…/topos-host/src/</span><span class="name">legacy-guard.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-rose)">删除</span><span class="dot">·</span><span class="size">已移除</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="note"><b>该文件已被删除，没有可预览的内容。</b>外部 Agent 在本次执行中移除了此文件（原 96 行）。如需查看它被删除前的内容，请在您的版本控制工具中检索该路径的历史版本。</div>
+</div></div>
+<div class="stNote">页签行整体不出现。<b>错误消息三段式在这里同样适用</b>：发生了什么（已删除）、为什么（本次执行移除）、下一步（去版本控制工具查历史）。</div>
+</div>
+
+<div class="stCard"><h3>④ 二进制 / 图片</h3><p>没有「行」，逐行差异<b>无从定义</b>。「差异」这一档因此<b>退化成「改前 / 改后」并排对照</b>，并保留一枚切换用于原位比对。</p>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-app/src/assets/</span><span class="name">usage-chart.png</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="size">84 KB &rarr; 96 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="true" data-on="1">对照</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="false" data-on="0">改后</span><span class="spacer"></span><span class="tabMeta">1440&times;900 &rarr; 1440&times;960</span></div>
+  <div class="ind" data-mid="0" style="left: 12px; width: 64px;"></div>
+</div>
+<div class="sideBySide">
+  <div class="shotBox"><div class="shotCapTop">改前</div><div class="shotBars"><div class="bar" style="height: 38%"></div><div class="bar" style="height: 62%"></div><div class="bar" style="height: 44%"></div><div class="bar" style="height: 80%"></div></div></div>
+  <div class="shotBox"><div class="shotCapTop">改后</div><div class="shotBars"><div class="bar" style="height: 38%"></div><div class="bar" style="height: 62%"></div><div class="bar" style="height: 44%"></div><div class="bar" style="height: 80%"></div><div class="bar" data-new="1" style="height: 96%"></div></div></div>
+</div>
+<div class="note" style="padding-top: 4px;">图片没有行的概念，因此不生成逐行差异。并排显示两版全图；如需逐像素比对，请切到「改前」/「改后」在同一位置来回切换。</div>
+</div></div>
+<div class="stNote">并排是<b>找不同</b>用的，原位切换是<b>对准同一处</b>用的，两者都要有。<b>非图片的二进制</b>（如 <span class="mono">.sqlite</span>）连并排也做不到，只保留一句说明与文件大小变化。</div>
+</div>
+
+<div class="stCard"><h3>⑤ 文件过大</h3><p>超过逐行差异的行数阈值，<b>不生成</b>差异；「差异」这一档留在原位，但内容换成事实与去处。</p>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-core/test/fixtures/</span><span class="name">protocol-fixture.json</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="size">6.7 MB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="true" data-on="1">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="false" data-on="0">改后</span><span class="spacer"></span><span class="tabMeta">阈值 5,000 行</span></div>
+  <div class="ind" data-mid="0" style="left: 12px; width: 64px;"></div>
+</div>
+<div class="note"><b>未生成逐行差异。</b>该文件共 214,806 行，超过逐行差异的处理上限（5,000 行），继续比对会让此处长时间无响应。<br>请切换到上方「改前」或「改后」查看内容片段，或在编辑器中打开该文件用您惯用的比对工具处理。</div>
+<div class="pvFoot"><span class="ghost">在编辑器中打开</span><span class="ghost">复制路径</span><span class="spacer"></span><span>阈值可在「插件」页的「外部 Agent」页签中调整</span></div>
+</div></div>
+<div class="stNote"><b>页签不撤。</b>撤掉「差异」会让同一类文件在两次执行里长得不一样（这次超阈值、下次没超）；留在原位、内容说明为什么，用户的心智模型才稳定。</div>
+</div>
+
+<div class="stCard"><h3>⑥ 加载中</h3><p>差异由宿主侧算完才推过来。骨架条<b>占住终态的版位</b>：页签行三格、差异区若干行，宽度按终态估。</p>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-slate)">&nbsp;</span><span class="dir"></span><span class="sk" style="width: 128px;"></span><span class="dot">·</span><span class="sk" style="width: 40px;"></span><span class="dot">·</span><span class="sk" style="width: 52px;"></span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs"><div class="tabRow"><span class="sk" style="width: 46px; margin-right: 18px;"></span><span class="sk" style="width: 46px; margin-right: 18px;"></span><span class="sk" style="width: 46px;"></span></div><div class="ind" data-sk="1" style="left: 12px; width: 64px;"></div></div>
+<div class="pane"><div class="code" style="padding: 10px 0 12px;">
+  <div class="skLn"><span class="sk" style="width: 34px;"></span><span class="sk" style="width: 300px;"></span></div>
+  <div class="skLn"><span class="sk" style="width: 34px;"></span><span class="sk" style="width: 420px;"></span></div>
+  <div class="skLn"><span class="sk" style="width: 34px;"></span><span class="sk" style="width: 236px;"></span></div>
+  <div class="skLn"><span class="sk" style="width: 34px;"></span><span class="sk" style="width: 388px;"></span></div>
+</div></div>
+</div></div>
+<div class="stNote">不加扫光、不加呼吸边。<b>版位对得上终态</b>就够了：内容到位时没有一处需要重排，用户不会看到一次二次跳动。</div>
+</div>
+
+</div>
+
+<h2>组四 · 差异高亮的配色与可达性<em>只取 tokens.css 的 token，零颜色字面量</em></h2>
+<p class="lead"><span class="mono">tokens.css</span> 明写语义色「<b>只给图标、标记与细边用，不做大面积底色</b>」。差异行的底是这条规矩<b>唯一的例外</b>，因此必须压到很淡的一层——并且<b>符号本身也带色、且不靠颜色也读得出</b>。</p>
+<div class="legend">
+  <div class="lgRow" data-k="add"><i class="lgSg">+</i><b>新增</b><span class="mono">hsl(var(--tone-green))</span><span>底 <span class="mono">/ 0.12</span> · 左细边 2px 实色 · gutter 符号 <span class="mono">+</span> 实色 700 字重</span></div>
+  <div class="lgRow" data-k="del"><i class="lgSg">&minus;</i><b>删除</b><span class="mono">hsl(var(--danger))</span><span>底 <span class="mono">/ 0.12</span> · 左细边 2px 实色 · gutter 符号 <span class="mono">&minus;</span> 实色 700 字重</span></div>
+  <div class="lgRow" data-k="mod-new"><i class="lgSg">改</i><b>修改</b><span class="mono">hsl(var(--tone-amber))</span><span>底 <span class="mono">/ 0.12</span>（改前那行 <span class="mono">/ 0.08</span>）· 左细边 2px 实色 · gutter 符号 <span class="mono">改</span> 实色 700 字重</span></div>
+</div>
+<div class="copyGrid">
+<div class="panel"><h3>不靠颜色也读得出</h3><p class="pTxt">把整页转成灰度，三类仍然分得开，靠的是<b>与颜色无关的四样</b>：</p>
+<ul class="faults" data-neutral="1"><li><b>gutter 符号</b><span class="mono"> + </span>/<span class="mono"> &minus; </span>/<span class="mono"> 改 </span>——形状不同，不是同一个方块换色；</li><li><b>行号双列的空缺位置</b>：新增行左列空、删除行右列空、修改那一对上行右列空下行左列空；</li><li><b>左侧 2px 细边</b>的有无（未变行没有）；</li><li><b>「修改」成对相邻</b>的版式本身——删除紧接新增、共用一条左边界，与孤立的增 / 删在结构上就不一样。</li></ul>
+</div>
+<div class="panel"><h3>为什么「修改」要单独一档</h3><p class="pTxt">纯粹按 <span class="mono">+</span>/<span class="mono">&minus;</span> 两分类时，「把一行改了」会显示成<b>一删一增两条不相干的记录</b>，用户要自己认出它们是同一处——这正是他反馈「切来切去等于在脑子里做差异比对」的同一种代价，只是从页签挪到了行上。</p>
+<p class="pTxt">成对合并的判定：<b>同一变更块内、删除段与新增段行数相等且相邻</b>时按序两两配对，标为「改」；配不上的余数退回孤立的增 / 删。这是显示层的归并，<b>不改变底层差异事实</b>。</p>
+<div class="caveat"><b>亮暗两档都要成立：</b><span class="mono">--tone-green</span> / <span class="mono">--danger</span> / <span class="mono">--tone-amber</span> 三档在 <span class="mono">tokens.css</span> 里各有亮暗两套值（亮色 L 在 30%&ndash;52%，暗色 58%&ndash;66%），<b>透明度 0.12 叠在它们各自的值上，两套自动都成立</b>——本页下半部分就是同一份标记在暗色下的渲染，可直接对照。</div>
+</div>
+</div>
+
+<h2>组五 · 版式约束<em>两条，都是 v1 落地时报上来的实际问题</em></h2>
+<div class="copyGrid">
+<div class="panel"><h3>一 · 长行在卡内横向滚动</h3><p class="pTxt">差异区 <span class="mono">overflow-x: auto</span>，滚动条画在<b>卡片内部</b>（本页每张差异卡下沿那条）。<b>长行绝不撑宽卡片</b>：卡片宽度恒等于转录正文宽 <span class="mono">--conversation-max-width: 880px</span>。</p><p class="pTxt">v1 落地时的实际现象是：一条 300 余字符的行把整列转录推宽，页面出现全局横向滚动条，<b>与该文件无关的每一条消息都跟着变宽</b>。这不是差异视图的问题，但差异视图是最容易触发它的地方，因此在 v2 固化成设计约束。</p></div>
+<div class="panel"><h3>二 · 高度不补间，页签行是锚点</h3><p class="pTxt">三档内容高度不同。<b>高度直接跳到新值</b>，不做补间——补间会让整张卡在切换时上下弹跳，而它下方还挂着整条转录。</p><p class="pTxt">代价是切换瞬间卡片下沿会跳一次。<b>接受这个代价</b>：下沿跳一次是一帧的事，而补间期间的连续弹跳是 200ms 的事，后者会把用户正在读的下一条消息一路推走。锚点定在<b>卡片顶边与页签行</b>，两者在三档之间都不动。</p></div>
+</div>
+
+</div>
+<div class="half" data-scheme="dark"><div class="schemeBar"><b>暗色</b><code>[data-scheme='dark']</code><span>--background: 0 0% 8% · --card: 0 0% 11% · --foreground: 0 0% 96%</span></div>
+
+<h2>组一 · 切换页签的三帧<em>Motion-Driven：触发动作 / 运动方向 / 参考时长 / 缓动曲线，逐帧写死</em></h2>
+<p class="lead">v1 的展开区只有<b>「改前 / 改后」两枚分段按钮</b>来回切，等于让人在脑子里做差异比对。v2 把它换成<b>三档页签「差异 / 改前 / 改后」，默认停在「差异」</b>——一个人打开「外部 Agent 改了什么」，第一眼要看的是改动本身。本组画的运动是<b>切换页签</b>，不是展开；展开那一段沿用 v1 的三帧，未变。</p>
+
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 1 · 「差异」（默认档，静止态）</div>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="slot" title="目标态">+n / &minus;m<sup>①</sup></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="true" data-on="1">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="false" data-on="0">改后</span><span class="spacer"></span><span class="tabMeta">变更处上下各 3 行上下文，其余折叠</span></div>
+  <div class="ind" data-mid="0" style="left: 12px; width: 64px;"></div>
+</div>
+<div class="pane">
+  <div class="diffScroll">
+    <div class="code">
+    <div class="ln"><i class="no">38</i><i class="no">38</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+    <div class="ln"><i class="no">39</i><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+    <div class="ln"><i class="no">40</i><i class="no">40</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln" data-k="mod-old"><i class="no">41</i><i class="no">&nbsp;</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = [task.directory.cwd];</code></div>
+    <div class="ln" data-k="mod-new"><i class="no">&nbsp;</i><i class="no">41</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln"><i class="no">42</i><i class="no">42</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no">43</i><i class="no">43</i><i class="sg">&nbsp;</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) {</code></div>
+    <div class="ln"><i class="no">44</i><i class="no">44</i><i class="sg">&nbsp;</i><code>    <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+    <div class="fold"><i class="foldNo">⋯</i><span>已折叠 24 行未变内容</span><span class="foldBtn">展开</span></div>
+    <div class="ln"><i class="no">69</i><i class="no">69</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    <div class="ln"><i class="no">70</i><i class="no">70</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> after = <span class="kw">await</span> <span class="fn">readFile</span>(target, <span class="str">'utf8'</span>);</code></div>
+    <div class="ln"><i class="no">71</i><i class="no">71</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">72</i><i class="sg">+</i><code>  <span class="kw">const</span> snapshotId = <span class="kw">await</span> <span class="fn">putBlob</span>(after);</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">73</i><i class="sg">+</i><code>  <span class="kw">const</span> previousId = before ? <span class="kw">await</span> <span class="fn">putBlob</span>(before) : <span class="kw">null</span>;</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">74</i><i class="sg">+</i><code>  <span class="fn">emit</span>({ type: <span class="str">'external-file-changed'</span>, path: target, snapshotId, previousId, roots: roots.<span class="fn">map</span>((r) =&gt; <span class="fn">relative</span>(workspaceRoot, r)), at: <span class="fn">Date</span>.<span class="fn">now</span>() });</code></div>
+    <div class="ln"><i class="no">72</i><i class="no">75</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="fold"><i class="foldNo">⋯</i><span>已折叠 11 行未变内容</span><span class="foldBtn">展开</span></div>
+    <div class="ln"><i class="no">84</i><i class="no">87</i><i class="sg">&nbsp;</i><code>  <span class="cm">// 只有落盘成功的快照才对界面可见</span></code></div>
+    <div class="ln" data-k="del"><i class="no">85</i><i class="no">&nbsp;</i><i class="sg">&minus;</i><code>  <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">'[external] wrote'</span>, target);</code></div>
+    <div class="ln"><i class="no">86</i><i class="no">88</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> { path: target, snapshotId };</code></div>
+    </div>
+    <div class="clipFade"></div>
+  </div>
+  <div class="hbar"><div class="hthumb" style="width: 58%"></div></div>
+  <div class="hbarNote">超长行在卡内滚动，不把转录列推宽</div>
+</div>
+<div class="pvFoot"><span class="ghost">在编辑器中打开</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>无（这是打开后的落点）。整卡展开后<b>直接停在「差异」</b>，不需要用户再选一次</span></div><div><b>运动方向</b><span>静止。仅 hover 页签时该页签文字由 <span class="mono">hsl(var(--foreground) / 0.55)</span> 提到 <span class="mono">hsl(var(--foreground))</span>，无位移</span></div><div><b>参考时长</b><span class="mono">hover 文字 120ms</span></div><div><b>缓动曲线</b><span class="mono">ease</span></div></div>
+<div class="pend"><b>①「+n / &minus;m」这一格是目标态，本轮未实现。</b>折叠行里给它<b>留了位</b>（图中那枚虚线框），但宿主侧今天给不出逐文件的增删行数事实——它要先随 <span class="mono">external-file-changed</span> 进协议才算数。<b>请勿把这张图读成「已经有了」</b>：本轮落地时这一格<b>整格不渲染</b>，右侧字段依次左移，不留空框。见 <span class="mono">design.md</span> 的「已知口子」一节。</div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">页签行是锚点</span>卡片顶边与页签行的 y 坐标在三档之间<b>全程不动</b>。三档内容高度不同（差异 &gt; 改后 &gt; 改前），<b>面板高度不做补间</b>——补间会让整张卡在切换时上下弹跳，把下方转录一起抽动。高度<b>直接跳到新值</b>，运动只落在指示条与内容的透明度上。</div></div></div>
+
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 2 · 过渡中（约第 100ms，「差异」&rarr;「改后」）</div>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="slot" title="目标态">+n / &minus;m<sup>①</sup></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="false" data-on="0" data-mid="out">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="true" data-on="0" data-mid="in">改后</span><span class="spacer"></span><span class="tabMeta">变更处上下各 3 行上下文，其余折叠</span></div>
+  <div class="ind" data-mid="1" style="left: 90px; width: 64px;"></div>
+  <div class="indGhost" style="left: 140px; width: 64px;"></div>
+  <div class="indArrow" style="left: 116px;">&rarr;</div>
+</div>
+<div class="xfade">
+  <div class="paneOut"><div class="pane">
+  <div class="diffScroll">
+    <div class="code">
+    <div class="ln"><i class="no">38</i><i class="no">38</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+    <div class="ln"><i class="no">39</i><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+    <div class="ln"><i class="no">40</i><i class="no">40</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln" data-k="mod-old"><i class="no">41</i><i class="no">&nbsp;</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = [task.directory.cwd];</code></div>
+    <div class="ln" data-k="mod-new"><i class="no">&nbsp;</i><i class="no">41</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln"><i class="no">42</i><i class="no">42</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no">43</i><i class="no">43</i><i class="sg">&nbsp;</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) {</code></div>
+    <div class="ln"><i class="no">44</i><i class="no">44</i><i class="sg">&nbsp;</i><code>    <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+    <div class="fold"><i class="foldNo">⋯</i><span>已折叠 24 行未变内容</span><span class="foldBtn">展开</span></div>
+    <div class="ln"><i class="no">69</i><i class="no">69</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    <div class="ln"><i class="no">70</i><i class="no">70</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> after = <span class="kw">await</span> <span class="fn">readFile</span>(target, <span class="str">'utf8'</span>);</code></div>
+    <div class="ln"><i class="no">71</i><i class="no">71</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">72</i><i class="sg">+</i><code>  <span class="kw">const</span> snapshotId = <span class="kw">await</span> <span class="fn">putBlob</span>(after);</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">73</i><i class="sg">+</i><code>  <span class="kw">const</span> previousId = before ? <span class="kw">await</span> <span class="fn">putBlob</span>(before) : <span class="kw">null</span>;</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">74</i><i class="sg">+</i><code>  <span class="fn">emit</span>({ type: <span class="str">'external-file-changed'</span>, path: target, snapshotId, previousId, roots: roots.<span class="fn">map</span>((r) =&gt; <span class="fn">relative</span>(workspaceRoot, r)), at: <span class="fn">Date</span>.<span class="fn">now</span>() });</code></div>
+    <div class="ln"><i class="no">72</i><i class="no">75</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="fold"><i class="foldNo">⋯</i><span>已折叠 11 行未变内容</span><span class="foldBtn">展开</span></div>
+    <div class="ln"><i class="no">84</i><i class="no">87</i><i class="sg">&nbsp;</i><code>  <span class="cm">// 只有落盘成功的快照才对界面可见</span></code></div>
+    <div class="ln" data-k="del"><i class="no">85</i><i class="no">&nbsp;</i><i class="sg">&minus;</i><code>  <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">'[external] wrote'</span>, target);</code></div>
+    <div class="ln"><i class="no">86</i><i class="no">88</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> { path: target, snapshotId };</code></div>
+    </div>
+    <div class="clipFade"></div>
+  </div>
+  <div class="hbar"><div class="hthumb" style="width: 58%"></div></div>
+  <div class="hbarNote">超长行在卡内滚动，不把转录列推宽</div>
+</div></div>
+  <div class="paneIn"><div class="pane" data-plain="1">
+  <div class="diffScroll">
+    <div class="code" data-plain="1">
+    <div class="ln"><i class="no"></i><i class="no">38</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+    <div class="ln"><i class="no"></i><i class="no">40</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">41</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">42</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">43</i><i class="sg">&nbsp;</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) {</code></div>
+    <div class="ln"><i class="no"></i><i class="no">44</i><i class="sg">&nbsp;</i><code>    <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">45</i><i class="sg">&nbsp;</i><code>  }</code></div>
+    <div class="ln"><i class="no"></i><i class="no">46</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">47</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    </div>
+    <div class="clipFade"></div>
+  </div>
+  <div class="hbar"><div class="hthumb" style="width: 72%"></div></div>
+  <div class="hbarNote">同一条约束：改前 / 改后两档也在卡内横向滚动</div>
+</div></div>
+  <div class="layerTag" data-k="out">旧面板「差异」· 透明度 0.35 · 已被裁到新档高度</div>
+  <div class="layerTag" data-k="in">新面板「改后」· 淡入中 · 自 translateY(6px) 归零</div>
+</div>
+<div class="pvFoot"><span class="ghost">在编辑器中打开</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>点击「改后」页签；键盘 &larr; / &rarr; 在三档间移动，Home / End 跳首尾</span></div><div><b>运动方向</b><span>底部滑动指示条<b>沿页签行向右</b>移动，此帧已越过「差异」与「改后」的中点、正驶向「改后」（虚线块是目标位）；旧面板（差异）透明度降到 <span class="mono">0.35</span>；新面板（改后）自 <span class="mono">translateY(6px)</span> 处淡入，同一矩形内交叉，<b>不做左右滑动</b></span></div><div><b>参考时长</b><span class="mono">指示条 200ms<br>面板交叉淡入 140ms<br>位移 6px &rarr; 0</span></div><div><b>缓动曲线</b><span class="mono">指示条 cubic-bezier(0.2, 0, 0, 1)<br>面板 ease-out</span></div></div>
+<div class="pend" data-k="info"><b>此帧的容器高度已经是「改后」那一档的高度。</b>高度<b>不做补间</b>，切换的第一帧就跳到新值，因此仍在淡出的差异面板<b>在此帧已被裁切</b>（图中旧面板下沿被切掉的那几行）。页签行下方那枚虚线块是指示条的<b>目标位</b>，箭头是它此刻的行进方向；<span class="mono">aria-selected</span> 在点击的那一刻就已经落到「改后」，不等动画结束。</div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">为什么面板不做左右滑动</span>三档是<b>同一个文件的三种读法</b>，不是三页并排的内容。左右滑动会暗示「它们在一条横轴上排队」，于是用户会去找第四档、也会误以为可以横向拖动——而横向拖动这个手势在这张卡里已经被<b>差异区的长行滚动</b>占用了。交叉淡入不占用任何手势。</div></div></div>
+
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 3 · 「改后」（终态）</div>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="slot" title="目标态">+n / &minus;m<sup>①</sup></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="false" data-on="0">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="true" data-on="1">改后</span><span class="spacer"></span><span class="tabMeta">当前版本全文 · 自变更处起</span></div>
+  <div class="ind" data-mid="0" style="left: 140px; width: 64px;"></div>
+</div>
+<div class="pane" data-plain="1">
+  <div class="diffScroll">
+    <div class="code" data-plain="1">
+    <div class="ln"><i class="no"></i><i class="no">38</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+    <div class="ln"><i class="no"></i><i class="no">40</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">41</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">42</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">43</i><i class="sg">&nbsp;</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) {</code></div>
+    <div class="ln"><i class="no"></i><i class="no">44</i><i class="sg">&nbsp;</i><code>    <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">45</i><i class="sg">&nbsp;</i><code>  }</code></div>
+    <div class="ln"><i class="no"></i><i class="no">46</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">47</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    </div>
+    <div class="clipFade"></div>
+  </div>
+  <div class="hbar"><div class="hthumb" style="width: 72%"></div></div>
+  <div class="hbarNote">同一条约束：改前 / 改后两档也在卡内横向滚动</div>
+</div>
+<div class="pvFoot"><span class="ghost">在编辑器中打开</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>动画结束；焦点仍在「改后」页签，<span class="mono">aria-selected="true"</span>，面板 <span class="mono">role="tabpanel"</span> 由 <span class="mono">aria-labelledby</span> 指回该页签</span></div><div><b>运动方向</b><span>已完成，无运动。指示条停在「改后」正下方；面板不带增删底色，只有单列行号</span></div><div><b>参考时长</b><span class="mono">0ms</span></div><div><b>缓动曲线</b><span class="mono">&mdash;</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">回程 &larr; 切回「差异」</span>触发：点击「差异」页签或按 &larr;。指示条<b>沿同一条轴反向滑回</b>最左档，<span class="mono">200ms cubic-bezier(0.2, 0, 0, 1)</span>——与去程同曲线、方向相反；面板交叉淡入 <span class="mono">140ms ease-out</span>，位移仍是 6px。<br><br><b>卡片顶边与页签行位置全程不动，作为锚点。</b>用户的视线钉在页签行上，只有它下方那一块在换；因此「我回到了哪一档」由指示条的落点回答，不必重新扫一遍卡片。</div></div></div>
+
+<h2>组二 · <span class="mono">prefers-reduced-motion: reduce</span><em>同样两档，去掉滑动、位移与交叉淡入</em></h2>
+<p class="lead">与 <span class="mono">tokens.css</span> 那条一致：<span class="mono">--motion: 0.01ms</span>。指示条不滑、面板不位移、不交叉淡入，<b>因此这一栏画不出「过渡中」那一帧</b>——只有两档终态。</p>
+
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>档 A · 「差异」（即时）</div>
+<div class="echo" data-rm="1"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="slot" title="目标态">+n / &minus;m<sup>①</sup></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body" data-boxed="1">
+<div class="tabs" data-rm="1">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="true" data-on="1">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="false" data-on="0">改后</span><span class="spacer"></span><span class="tabMeta">变更处上下各 3 行上下文，其余折叠</span></div>
+  <div class="ind" data-mid="0" style="left: 12px; width: 64px;"></div>
+</div>
+<div class="pane">
+  <div class="diffScroll">
+    <div class="code">
+    <div class="ln"><i class="no">38</i><i class="no">38</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+    <div class="ln"><i class="no">39</i><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+    <div class="ln"><i class="no">40</i><i class="no">40</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln" data-k="mod-old"><i class="no">41</i><i class="no">&nbsp;</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = [task.directory.cwd];</code></div>
+    <div class="ln" data-k="mod-new"><i class="no">&nbsp;</i><i class="no">41</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln"><i class="no">42</i><i class="no">42</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no">43</i><i class="no">43</i><i class="sg">&nbsp;</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) {</code></div>
+    <div class="ln"><i class="no">44</i><i class="no">44</i><i class="sg">&nbsp;</i><code>    <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+    <div class="fold"><i class="foldNo">⋯</i><span>已折叠 24 行未变内容</span><span class="foldBtn">展开</span></div>
+    <div class="ln"><i class="no">69</i><i class="no">69</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    <div class="ln"><i class="no">70</i><i class="no">70</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> after = <span class="kw">await</span> <span class="fn">readFile</span>(target, <span class="str">'utf8'</span>);</code></div>
+    <div class="ln"><i class="no">71</i><i class="no">71</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">72</i><i class="sg">+</i><code>  <span class="kw">const</span> snapshotId = <span class="kw">await</span> <span class="fn">putBlob</span>(after);</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">73</i><i class="sg">+</i><code>  <span class="kw">const</span> previousId = before ? <span class="kw">await</span> <span class="fn">putBlob</span>(before) : <span class="kw">null</span>;</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">74</i><i class="sg">+</i><code>  <span class="fn">emit</span>({ type: <span class="str">'external-file-changed'</span>, path: target, snapshotId, previousId, roots: roots.<span class="fn">map</span>((r) =&gt; <span class="fn">relative</span>(workspaceRoot, r)), at: <span class="fn">Date</span>.<span class="fn">now</span>() });</code></div>
+    <div class="ln"><i class="no">72</i><i class="no">75</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="fold"><i class="foldNo">⋯</i><span>已折叠 11 行未变内容</span><span class="foldBtn">展开</span></div>
+    <div class="ln"><i class="no">84</i><i class="no">87</i><i class="sg">&nbsp;</i><code>  <span class="cm">// 只有落盘成功的快照才对界面可见</span></code></div>
+    <div class="ln" data-k="del"><i class="no">85</i><i class="no">&nbsp;</i><i class="sg">&minus;</i><code>  <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">'[external] wrote'</span>, target);</code></div>
+    <div class="ln"><i class="no">86</i><i class="no">88</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> { path: target, snapshotId };</code></div>
+    </div>
+    <div class="clipFade"></div>
+  </div>
+  <div class="hbar"><div class="hthumb" style="width: 58%"></div></div>
+  <div class="hbarNote">超长行在卡内滚动，不把转录列推宽</div>
+</div>
+<div class="pvFoot"><span class="ghost">在编辑器中打开</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>同上；键盘与鼠标路径完全一致，不因关掉动效而少一条入口</span></div><div><b>运动方向</b><span>无。指示条<b>直接出现</b>在选中页签正下方，不经过中间位置；面板即时替换</span></div><div><b>参考时长</b><span class="mono"><span class="mono">--motion: 0.01ms</span></span></div><div><b>缓动曲线</b><span class="mono">&mdash;（补间被取消）</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">取舍</span>没有运动时，「现在停在哪一档」不能再靠指示条<b>滑到哪里</b>来表达，只能靠<b>静止时就成立的三样</b>同时说：<b>①</b> 选中页签换成<b>实心底</b>（<span class="mono">hsl(var(--foreground) / 0.09)</span>）；<b>②</b> 字重提到 700，未选中档保持 500；<b>③</b> <span class="mono">aria-selected="true"</span>，读屏用户拿到的是同一件事实。指示条本身不删——它改为<b>静态实心块</b>直接画在选中项下方，只是不滑。</div></div></div>
+
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>档 B · 「改后」（即时）</div>
+<div class="echo" data-rm="1"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="slot" title="目标态">+n / &minus;m<sup>①</sup></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body" data-boxed="1">
+<div class="tabs" data-rm="1">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="false" data-on="0">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="true" data-on="1">改后</span><span class="spacer"></span><span class="tabMeta">当前版本全文 · 自变更处起</span></div>
+  <div class="ind" data-mid="0" style="left: 140px; width: 64px;"></div>
+</div>
+<div class="pane" data-plain="1">
+  <div class="diffScroll">
+    <div class="code" data-plain="1">
+    <div class="ln"><i class="no"></i><i class="no">38</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+    <div class="ln"><i class="no"></i><i class="no">40</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">41</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">42</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">43</i><i class="sg">&nbsp;</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) {</code></div>
+    <div class="ln"><i class="no"></i><i class="no">44</i><i class="sg">&nbsp;</i><code>    <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+    <div class="ln"><i class="no"></i><i class="no">45</i><i class="sg">&nbsp;</i><code>  }</code></div>
+    <div class="ln"><i class="no"></i><i class="no">46</i><i class="sg">&nbsp;</i><code></code></div>
+    <div class="ln"><i class="no"></i><i class="no">47</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    </div>
+    <div class="clipFade"></div>
+  </div>
+  <div class="hbar"><div class="hthumb" style="width: 72%"></div></div>
+  <div class="hbarNote">同一条约束：改前 / 改后两档也在卡内横向滚动</div>
+</div>
+<div class="pvFoot"><span class="ghost">在编辑器中打开</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>点击「改后」；下一帧就是终态，没有中间帧</span></div><div><b>运动方向</b><span>无位移、无补间。三处静态标记同时换档：<b>实心底移到「改后」</b>、<b>指示条整块出现在它下方</b>、<b>面板内容直接替换</b></span></div><div><b>参考时长</b><span class="mono">0.01ms</span></div><div><b>缓动曲线</b><span class="mono">&mdash;</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">高度仍然不补间</span>这一条在两个版本里是<b>同一条</b>：正常版本里高度就不做补间，所以关掉动效不会让高度行为发生变化——用户在两种偏好下看到的「卡片会不会弹跳」是同一个答案。</div></div></div>
+
+<h2>组三 · 差异视图的六个状态<em>修改 / 新增 / 删除 / 二进制与图片 / 过大 / 加载中</em></h2>
+<p class="lead">「差异」这一档并非在所有文件上都成立。<b>不成立的四档必须各自交代清楚</b>，而不是画一个空面板让用户以为坏了。</p>
+<div class="grid2">
+
+<div class="stCard"><h3>① 修改（正常差异）</h3><p>有增、有删、有改三类行同时出现的常态。三类靠 gutter 符号 <span class="mono">+</span> / <span class="mono">&minus;</span> / <span class="mono">改</span> 区分，底色只是很淡的一层辅助。</p>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="slot" title="目标态">+n / &minus;m<sup>①</sup></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="true" data-on="1">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="false" data-on="0">改后</span><span class="spacer"></span><span class="tabMeta">上下文 3 行</span></div>
+  <div class="ind" data-mid="0" style="left: 12px; width: 64px;"></div>
+</div>
+<div class="pane">
+  <div class="diffScroll"><div class="code">
+    <div class="ln"><i class="no">69</i><i class="no">69</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> before = <span class="kw">await</span> <span class="fn">readIfExists</span>(target);</code></div>
+    <div class="ln" data-k="mod-old"><i class="no">70</i><i class="no">&nbsp;</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = [task.directory.cwd];</code></div>
+    <div class="ln" data-k="mod-new"><i class="no">&nbsp;</i><i class="no">70</i><i class="sg">改</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">71</i><i class="sg">+</i><code>  <span class="kw">const</span> snapshotId = <span class="kw">await</span> <span class="fn">putBlob</span>(after);</code></div>
+    <div class="ln" data-k="del"><i class="no">71</i><i class="no">&nbsp;</i><i class="sg">&minus;</i><code>  <span class="fn">console</span>.<span class="fn">log</span>(<span class="str">'[external] wrote'</span>, target);</code></div>
+    <div class="ln"><i class="no">72</i><i class="no">72</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> { path: target, snapshotId };</code></div>
+  </div><div class="clipFade"></div></div>
+  <div class="hbar"><div class="hthumb" style="width: 64%"></div></div>
+</div>
+</div></div>
+<div class="stNote"><b>这一档是基准。</b>下面五档都以「与它差在哪」来读。</div>
+</div>
+
+<div class="stCard"><h3>② 新增文件</h3><p>没有前一版，<b>因此不摆「差异」页签</b>——只有「内容」一档，页签行退化成一枚静态标签。</p>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-green)">+</span><span class="dir">…/topos-host/src/</span><span class="name">authorized-roots.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-green)">新增</span><span class="dot">·</span><span class="size">3.2 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="true" data-on="1">内容</span><span class="spacer"></span><span class="tabMeta">全文 · 128 行</span></div>
+  <div class="ind" data-mid="0" style="left: 12px; width: 64px;"></div>
+</div>
+<div class="pane">
+  <div class="diffScroll"><div class="code">
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">1</i><i class="sg">+</i><code><span class="kw">import</span> { relative, resolve } <span class="kw">from</span> <span class="str">'node:path'</span>;</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">2</i><i class="sg">+</i><code></code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">3</i><i class="sg">+</i><code><span class="kw">export function</span> <span class="fn">authorizedRoots</span>(task: ExternalTask): <span class="kw">readonly</span> <span class="fn">string</span>[] {</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">4</i><i class="sg">+</i><code>  <span class="kw">return</span> task.access.directories.<span class="fn">map</span>((d) =&gt; <span class="fn">resolve</span>(d.path));</code></div>
+    <div class="ln" data-k="add"><i class="no">&nbsp;</i><i class="no">5</i><i class="sg">+</i><code>}</code></div>
+  </div><div class="clipFade"></div></div>
+  <div class="hbar"><div class="hthumb" style="width: 78%"></div></div>
+</div>
+</div></div>
+<div class="stNote"><b>这是交代，不是漏画。</b>「差异」页签在这里<b>不渲染</b>，而不是渲染成禁用态——一个点不动的页签只会让用户反复去点它。整份内容按新增行渲染，是「这个文件从无到有」的直接说法。</div>
+</div>
+
+<div class="stCard"><h3>③ 删除文件</h3><p>文件已经不在了，<b>三档全部不成立</b>：没有改后，也就没有差异；改前虽然存在过，但本轮不保留其全文快照。</p>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-rose)">&minus;</span><span class="dir">…/topos-host/src/</span><span class="name">legacy-guard.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-rose)">删除</span><span class="dot">·</span><span class="size">已移除</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="note"><b>该文件已被删除，没有可预览的内容。</b>外部 Agent 在本次执行中移除了此文件（原 96 行）。如需查看它被删除前的内容，请在您的版本控制工具中检索该路径的历史版本。</div>
+</div></div>
+<div class="stNote">页签行整体不出现。<b>错误消息三段式在这里同样适用</b>：发生了什么（已删除）、为什么（本次执行移除）、下一步（去版本控制工具查历史）。</div>
+</div>
+
+<div class="stCard"><h3>④ 二进制 / 图片</h3><p>没有「行」，逐行差异<b>无从定义</b>。「差异」这一档因此<b>退化成「改前 / 改后」并排对照</b>，并保留一枚切换用于原位比对。</p>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-app/src/assets/</span><span class="name">usage-chart.png</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="size">84 KB &rarr; 96 KB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="true" data-on="1">对照</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="false" data-on="0">改后</span><span class="spacer"></span><span class="tabMeta">1440&times;900 &rarr; 1440&times;960</span></div>
+  <div class="ind" data-mid="0" style="left: 12px; width: 64px;"></div>
+</div>
+<div class="sideBySide">
+  <div class="shotBox"><div class="shotCapTop">改前</div><div class="shotBars"><div class="bar" style="height: 38%"></div><div class="bar" style="height: 62%"></div><div class="bar" style="height: 44%"></div><div class="bar" style="height: 80%"></div></div></div>
+  <div class="shotBox"><div class="shotCapTop">改后</div><div class="shotBars"><div class="bar" style="height: 38%"></div><div class="bar" style="height: 62%"></div><div class="bar" style="height: 44%"></div><div class="bar" style="height: 80%"></div><div class="bar" data-new="1" style="height: 96%"></div></div></div>
+</div>
+<div class="note" style="padding-top: 4px;">图片没有行的概念，因此不生成逐行差异。并排显示两版全图；如需逐像素比对，请切到「改前」/「改后」在同一位置来回切换。</div>
+</div></div>
+<div class="stNote">并排是<b>找不同</b>用的，原位切换是<b>对准同一处</b>用的，两者都要有。<b>非图片的二进制</b>（如 <span class="mono">.sqlite</span>）连并排也做不到，只保留一句说明与文件大小变化。</div>
+</div>
+
+<div class="stCard"><h3>⑤ 文件过大</h3><p>超过逐行差异的行数阈值，<b>不生成</b>差异；「差异」这一档留在原位，但内容换成事实与去处。</p>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-core/test/fixtures/</span><span class="name">protocol-fixture.json</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="size">6.7 MB</span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs">
+  <div class="tabRow"><span class="tab" role="tab" aria-selected="true" data-on="1">差异</span><span class="tab" role="tab" aria-selected="false" data-on="0">改前</span><span class="tab" role="tab" aria-selected="false" data-on="0">改后</span><span class="spacer"></span><span class="tabMeta">阈值 5,000 行</span></div>
+  <div class="ind" data-mid="0" style="left: 12px; width: 64px;"></div>
+</div>
+<div class="note"><b>未生成逐行差异。</b>该文件共 214,806 行，超过逐行差异的处理上限（5,000 行），继续比对会让此处长时间无响应。<br>请切换到上方「改前」或「改后」查看内容片段，或在编辑器中打开该文件用您惯用的比对工具处理。</div>
+<div class="pvFoot"><span class="ghost">在编辑器中打开</span><span class="ghost">复制路径</span><span class="spacer"></span><span>阈值可在「插件」页的「外部 Agent」页签中调整</span></div>
+</div></div>
+<div class="stNote"><b>页签不撤。</b>撤掉「差异」会让同一类文件在两次执行里长得不一样（这次超阈值、下次没超）；留在原位、内容说明为什么，用户的心智模型才稳定。</div>
+</div>
+
+<div class="stCard"><h3>⑥ 加载中</h3><p>差异由宿主侧算完才推过来。骨架条<b>占住终态的版位</b>：页签行三格、差异区若干行，宽度按终态估。</p>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-slate)">&nbsp;</span><span class="dir"></span><span class="sk" style="width: 128px;"></span><span class="dot">·</span><span class="sk" style="width: 40px;"></span><span class="dot">·</span><span class="sk" style="width: 52px;"></span><span class="spacer"></span><span class="zoom">⧉</span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="tabs"><div class="tabRow"><span class="sk" style="width: 46px; margin-right: 18px;"></span><span class="sk" style="width: 46px; margin-right: 18px;"></span><span class="sk" style="width: 46px;"></span></div><div class="ind" data-sk="1" style="left: 12px; width: 64px;"></div></div>
+<div class="pane"><div class="code" style="padding: 10px 0 12px;">
+  <div class="skLn"><span class="sk" style="width: 34px;"></span><span class="sk" style="width: 300px;"></span></div>
+  <div class="skLn"><span class="sk" style="width: 34px;"></span><span class="sk" style="width: 420px;"></span></div>
+  <div class="skLn"><span class="sk" style="width: 34px;"></span><span class="sk" style="width: 236px;"></span></div>
+  <div class="skLn"><span class="sk" style="width: 34px;"></span><span class="sk" style="width: 388px;"></span></div>
+</div></div>
+</div></div>
+<div class="stNote">不加扫光、不加呼吸边。<b>版位对得上终态</b>就够了：内容到位时没有一处需要重排，用户不会看到一次二次跳动。</div>
+</div>
+
+</div>
+
+<h2>组四 · 差异高亮的配色与可达性<em>只取 tokens.css 的 token，零颜色字面量</em></h2>
+<p class="lead"><span class="mono">tokens.css</span> 明写语义色「<b>只给图标、标记与细边用，不做大面积底色</b>」。差异行的底是这条规矩<b>唯一的例外</b>，因此必须压到很淡的一层——并且<b>符号本身也带色、且不靠颜色也读得出</b>。</p>
+<div class="legend">
+  <div class="lgRow" data-k="add"><i class="lgSg">+</i><b>新增</b><span class="mono">hsl(var(--tone-green))</span><span>底 <span class="mono">/ 0.12</span> · 左细边 2px 实色 · gutter 符号 <span class="mono">+</span> 实色 700 字重</span></div>
+  <div class="lgRow" data-k="del"><i class="lgSg">&minus;</i><b>删除</b><span class="mono">hsl(var(--danger))</span><span>底 <span class="mono">/ 0.12</span> · 左细边 2px 实色 · gutter 符号 <span class="mono">&minus;</span> 实色 700 字重</span></div>
+  <div class="lgRow" data-k="mod-new"><i class="lgSg">改</i><b>修改</b><span class="mono">hsl(var(--tone-amber))</span><span>底 <span class="mono">/ 0.12</span>（改前那行 <span class="mono">/ 0.08</span>）· 左细边 2px 实色 · gutter 符号 <span class="mono">改</span> 实色 700 字重</span></div>
+</div>
+<div class="copyGrid">
+<div class="panel"><h3>不靠颜色也读得出</h3><p class="pTxt">把整页转成灰度，三类仍然分得开，靠的是<b>与颜色无关的四样</b>：</p>
+<ul class="faults" data-neutral="1"><li><b>gutter 符号</b><span class="mono"> + </span>/<span class="mono"> &minus; </span>/<span class="mono"> 改 </span>——形状不同，不是同一个方块换色；</li><li><b>行号双列的空缺位置</b>：新增行左列空、删除行右列空、修改那一对上行右列空下行左列空；</li><li><b>左侧 2px 细边</b>的有无（未变行没有）；</li><li><b>「修改」成对相邻</b>的版式本身——删除紧接新增、共用一条左边界，与孤立的增 / 删在结构上就不一样。</li></ul>
+</div>
+<div class="panel"><h3>为什么「修改」要单独一档</h3><p class="pTxt">纯粹按 <span class="mono">+</span>/<span class="mono">&minus;</span> 两分类时，「把一行改了」会显示成<b>一删一增两条不相干的记录</b>，用户要自己认出它们是同一处——这正是他反馈「切来切去等于在脑子里做差异比对」的同一种代价，只是从页签挪到了行上。</p>
+<p class="pTxt">成对合并的判定：<b>同一变更块内、删除段与新增段行数相等且相邻</b>时按序两两配对，标为「改」；配不上的余数退回孤立的增 / 删。这是显示层的归并，<b>不改变底层差异事实</b>。</p>
+<div class="caveat"><b>亮暗两档都要成立：</b><span class="mono">--tone-green</span> / <span class="mono">--danger</span> / <span class="mono">--tone-amber</span> 三档在 <span class="mono">tokens.css</span> 里各有亮暗两套值（亮色 L 在 30%&ndash;52%，暗色 58%&ndash;66%），<b>透明度 0.12 叠在它们各自的值上，两套自动都成立</b>——本页下半部分就是同一份标记在暗色下的渲染，可直接对照。</div>
+</div>
+</div>
+
+<h2>组五 · 版式约束<em>两条，都是 v1 落地时报上来的实际问题</em></h2>
+<div class="copyGrid">
+<div class="panel"><h3>一 · 长行在卡内横向滚动</h3><p class="pTxt">差异区 <span class="mono">overflow-x: auto</span>，滚动条画在<b>卡片内部</b>（本页每张差异卡下沿那条）。<b>长行绝不撑宽卡片</b>：卡片宽度恒等于转录正文宽 <span class="mono">--conversation-max-width: 880px</span>。</p><p class="pTxt">v1 落地时的实际现象是：一条 300 余字符的行把整列转录推宽，页面出现全局横向滚动条，<b>与该文件无关的每一条消息都跟着变宽</b>。这不是差异视图的问题，但差异视图是最容易触发它的地方，因此在 v2 固化成设计约束。</p></div>
+<div class="panel"><h3>二 · 高度不补间，页签行是锚点</h3><p class="pTxt">三档内容高度不同。<b>高度直接跳到新值</b>，不做补间——补间会让整张卡在切换时上下弹跳，而它下方还挂着整条转录。</p><p class="pTxt">代价是切换瞬间卡片下沿会跳一次。<b>接受这个代价</b>：下沿跳一次是一帧的事，而补间期间的连续弹跳是 200ms 的事，后者会把用户正在读的下一条消息一路推走。锚点定在<b>卡片顶边与页签行</b>，两者在三档之间都不动。</p></div>
+</div>
+
+</div>
+</body></html>

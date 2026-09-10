@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8" />
+<title>外部 Agent 文件回显卡 · UX 初稿 v1</title>
+<style>
+/* =========================================================================
+ * 配色唯一来源：packages/topos-app/src/shared/theme/tokens.css
+ * 下面两块是从该文件逐行抄来的变量定义（暗色选择器由 :root[data-scheme='dark']
+ * 改写成 [data-scheme='dark']，好让半页生效）。
+ * 只省略了 --shadow-* / --hover-bg / --active-bg / --heat-* / --bg-mask 五组：
+ * 它们的定义体里带数值形式的 hsl( ) 字面量，本稿不用，省掉可保持"零颜色字面量"。
+ * 本文件其余每一处颜色都写成 hsl(var(--token)) 形式。
+ * ========================================================================= */
+:root {
+  --background: 0 0% 95%;
+  --foreground: 0 0% 12%;
+  --muted: 0 0% 90%;
+  --accent: 0 0% 12%;
+  --card: 0 0% 100%;
+  --border: 0 0% 92%;
+  --brand: 0 0% 12%;
+  --subtle: 0 0% 54%;
+  --danger: 4 74% 52%;
+  --tone-slate: 220 9% 42%;
+  --tone-blue: 213 85% 40%;
+  --tone-violet: 265 60% 50%;
+  --tone-teal: 178 70% 30%;
+  --tone-amber: 32 90% 36%;
+  --tone-green: 152 65% 30%;
+  --tone-rose: 348 75% 45%;
+  --tone-cyan: 199 85% 33%;
+  --tone-indigo: 232 62% 48%;
+  --mention-bg: hsl(var(--tone-amber) / 0.18);
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 14px;
+  --radius-modal: 16px;
+  --radius-pill: 999px;
+  --space-panel: 24px;
+  --space-card: 16px;
+  --card-padding: 16px;
+  --card-padding-compact: 12px;
+  --card-section-gap: 12px;
+  --card-content-gap: 8px;
+  --card-tag-height: 22px;
+  --card-tag-padding: 8px;
+  --icon-glyph-sm: 14px;
+  --icon-glyph-md: 16px;
+  --icon-glyph-lg: 20px;
+  --conversation-max-width: 880px;
+  --conversation-body-inset: 14px;
+  --conversation-secondary: color-mix(in srgb, hsl(var(--foreground)) 64%, hsl(var(--card)));
+  --icon-inline-box: 22px;
+  --icon-card-box: 32px;
+  --card-hover-border: hsl(var(--tone-blue) / 0.6);
+  --focus-ring: 2px solid hsl(var(--tone-blue) / 0.6);
+  --motion: 160ms ease;
+  --font: ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --type-size: 14px;
+  --leading-message: 1.55;
+  --fs-2xs: 0.8rem;
+  --fs-xs: 0.8667rem;
+  --fs-sm: 0.9333rem;
+  --fs-md: 1rem;
+  --fs-base: 1.0667rem;
+  --fs-lg: 1.1333rem;
+  --fs-xl: 1.3333rem;
+  --fs-2xl: 1.6rem;
+  --fs-3xl: 1.8667rem;
+  --fs-4xl: 2.4rem;
+}
+
+[data-scheme='dark'] {
+  --background: 0 0% 8%;
+  --foreground: 0 0% 96%;
+  --muted: 0 0% 14%;
+  --accent: 0 0% 96%;
+  --card: 0 0% 11%;
+  --border: 0 0% 18%;
+  --brand: 0 0% 96%;
+  --subtle: 0 0% 54%;
+  --danger: 4 80% 66%;
+  --tone-slate: 220 10% 65%;
+  --tone-blue: 213 90% 70%;
+  --tone-violet: 265 85% 76%;
+  --tone-teal: 175 60% 55%;
+  --tone-amber: 38 92% 62%;
+  --tone-green: 150 55% 58%;
+  --tone-rose: 348 90% 70%;
+  --tone-cyan: 196 85% 62%;
+  --tone-indigo: 232 90% 76%;
+  --mention-bg: hsl(var(--tone-amber) / 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0.01ms;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  width: 1300px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: var(--font);
+  font-size: var(--type-size);
+  line-height: 1.55;
+}
+.half { padding: 26px 40px 40px; background: hsl(var(--background)); color: hsl(var(--foreground)); }
+.docHead { padding: 26px 40px 18px; border-bottom: 1px solid hsl(var(--border)); }
+.docHead h1 { margin: 0 0 6px; font-size: var(--fs-2xl); letter-spacing: -0.01em; }
+.docMeta { font-size: var(--fs-xs); color: hsl(var(--foreground) / 0.5); font-family: var(--font-mono); }
+.docLead { margin: 10px 0 0; max-width: 92ch; font-size: var(--fs-sm); color: hsl(var(--foreground) / 0.66); }
+
+.schemeBar {
+  display: flex; align-items: baseline; gap: 12px;
+  margin: 0 0 22px; padding: 8px 12px;
+  border: 1px solid hsl(var(--border)); border-radius: var(--radius-control);
+  background: hsl(var(--card));
+}
+.schemeBar b { font-size: var(--fs-md); }
+.schemeBar code, .mono { font-family: var(--font-mono); }
+.schemeBar span { font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.5); font-family: var(--font-mono); }
+
+h2 {
+  margin: 34px 0 4px; font-size: var(--fs-lg); font-weight: 650;
+  padding-bottom: 7px; border-bottom: 1px solid hsl(var(--border));
+}
+h2:first-of-type { margin-top: 4px; }
+h2 em { font-style: normal; font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.42); margin-left: 8px; font-weight: 500; }
+.lead { margin: 8px 0 16px; max-width: 96ch; font-size: var(--fs-xs); color: hsl(var(--foreground) / 0.6); }
+.lead b { color: hsl(var(--foreground) / 0.85); }
+
+/* ---------------- 卡片本体（转录里的那一行） ---------------- */
+.echo {
+  width: var(--conversation-max-width);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  overflow: hidden;
+  position: relative;
+}
+.echo[data-hover='1'] { border-color: var(--card-hover-border); }
+.echo[data-rm='1'] { border-color: hsl(var(--border)); }
+.echo[data-rm='1']::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: hsl(var(--tone-blue));
+}
+.row {
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px var(--card-padding-compact);
+  min-height: 40px;
+}
+.ic {
+  width: var(--icon-inline-box); height: var(--icon-inline-box); flex: none;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-chip);
+  border: 1px solid hsl(var(--tone, var(--tone-slate)) / 0.35);
+  color: hsl(var(--tone, var(--tone-slate)));
+  font-size: var(--fs-2xs); line-height: 1; font-weight: 700;
+}
+.name { font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+.dir { font-family: var(--font-mono); font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.42); white-space: nowrap; }
+.arrow { font-family: var(--font-mono); font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.42); }
+.dot { color: hsl(var(--foreground) / 0.26); }
+.chip {
+  display: inline-flex; align-items: center; height: var(--card-tag-height);
+  padding: 0 var(--card-tag-padding); border-radius: var(--radius-pill);
+  border: 1px solid hsl(var(--tone, var(--tone-slate)) / 0.4);
+  color: hsl(var(--tone, var(--tone-slate)));
+  font-size: var(--fs-2xs); font-weight: 600; white-space: nowrap;
+}
+.stat { font-family: var(--font-mono); font-size: var(--fs-2xs); font-weight: 600; white-space: nowrap; }
+.plus { color: hsl(var(--tone-green)); }
+.minus { color: hsl(var(--danger)); }
+.size { font-family: var(--font-mono); font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.42); white-space: nowrap; }
+.spacer { margin-left: auto; }
+.chev { width: 7px; height: 7px; flex: none; margin-right: 4px;
+  border-right: 1.5px solid hsl(var(--foreground) / 0.45);
+  border-bottom: 1.5px solid hsl(var(--foreground) / 0.45);
+  transform: rotate(45deg); }
+.chev[data-deg='90'] { transform: rotate(135deg); }
+.chev[data-deg='180'] { transform: rotate(225deg); }
+
+/* 展开区 */
+.body { border-top: 1px solid hsl(var(--border)); }
+.body[data-mid='1'] { opacity: 0.4; }
+.body[data-boxed='1'] { margin: 10px 12px 12px; border: 1px solid hsl(var(--foreground) / 0.28); border-radius: var(--radius-control); border-top-width: 1px; }
+.pvHead {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px var(--card-padding-compact);
+  font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.45);
+  font-family: var(--font-mono);
+  border-bottom: 1px solid hsl(var(--border));
+}
+.pvHead .spacer { margin-left: auto; }
+.code { font-family: var(--font-mono); font-size: var(--fs-2xs); line-height: 1.75; padding: 6px 0; }
+.ln { display: flex; gap: 0; padding: 0 var(--card-padding-compact) 0 0; }
+.ln .no { width: 44px; flex: none; text-align: right; padding-right: 10px; color: hsl(var(--foreground) / 0.3); font-style: normal; }
+.ln .sg { width: 14px; flex: none; text-align: center; font-style: normal; color: hsl(var(--foreground) / 0.3); }
+.ln code { white-space: pre; }
+.ln[data-k='add'] { background: hsl(var(--tone-green) / 0.08); box-shadow: inset 2px 0 0 hsl(var(--tone-green)); }
+.ln[data-k='add'] .sg { color: hsl(var(--tone-green)); font-weight: 700; }
+.ln[data-k='del'] { background: hsl(var(--danger) / 0.08); box-shadow: inset 2px 0 0 hsl(var(--danger)); }
+.ln[data-k='del'] .sg { color: hsl(var(--danger)); font-weight: 700; }
+.kw { color: hsl(var(--tone-violet)); }
+.fn { color: hsl(var(--tone-blue)); }
+.str { color: hsl(var(--tone-green)); }
+.cm { color: hsl(var(--foreground) / 0.38); }
+.pvFoot {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px var(--card-padding-compact);
+  border-top: 1px solid hsl(var(--border));
+  font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.45);
+}
+.ghost {
+  display: inline-flex; align-items: center; height: var(--card-tag-height);
+  padding: 0 10px; border-radius: var(--radius-control);
+  border: 1px solid hsl(var(--border)); color: hsl(var(--foreground) / 0.72);
+  font-size: var(--fs-2xs); font-weight: 600;
+}
+.note {
+  padding: 12px var(--card-padding-compact); font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.66);
+}
+.note b { color: hsl(var(--foreground) / 0.9); }
+
+/* ---------------- 帧 ---------------- */
+.frame { display: flex; gap: 16px; align-items: stretch; margin-bottom: 18px; }
+.frameMain { width: var(--conversation-max-width); flex: none; }
+.tag {
+  display: inline-flex; align-items: center; gap: 6px; margin-bottom: 7px;
+  font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.06em;
+  color: hsl(var(--foreground) / 0.5);
+}
+.tag i { width: 6px; height: 6px; border-radius: var(--radius-pill); background: hsl(var(--tone-blue)); font-style: normal; }
+.cap {
+  display: grid; grid-template-columns: 1.5fr 2fr 1.5fr 1.4fr; gap: 12px;
+  margin-top: 8px; padding: 9px 11px;
+  border: 1px dashed hsl(var(--foreground) / 0.22); border-radius: var(--radius-control);
+}
+.cap > div > b { display: block; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: 0.05em;
+  color: hsl(var(--foreground) / 0.42); margin-bottom: 3px; }
+.cap > div > span { display: block; font-size: var(--fs-2xs); line-height: 1.5; color: hsl(var(--foreground) / 0.8); }
+.cap .mono { font-size: var(--fs-2xs); }
+
+/* 回程标注 */
+.retn { display: flex; gap: 9px; flex: 1; min-width: 0; padding-top: 24px; }
+.retnLine { width: 1px; flex: none; margin-left: 4px; position: relative;
+  border-left: 1px dashed hsl(var(--tone-blue) / 0.75); }
+.retnLine::before {
+  content: ''; position: absolute; top: 0; left: -4px;
+  border-left: 4px solid transparent; border-right: 4px solid transparent;
+  border-bottom: 7px solid hsl(var(--tone-blue));
+}
+.retnLine::after {
+  content: ''; position: absolute; top: 0; left: -22px; width: 22px;
+  border-top: 1px dashed hsl(var(--tone-blue) / 0.75);
+}
+.retnText { font-size: var(--fs-2xs); line-height: 1.6; color: hsl(var(--foreground) / 0.72); }
+.retnText b { font-weight: 700; }
+.retnText .rl { display: block; font-weight: 700; color: hsl(var(--tone-blue)); margin-bottom: 3px; }
+.retnText .mono { color: hsl(var(--foreground) / 0.85); }
+
+/* ---------------- 图片预览 ---------------- */
+.seg { display: inline-flex; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); overflow: hidden; }
+.seg span { padding: 3px 13px; font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.55); }
+.seg span + span { border-left: 1px solid hsl(var(--border)); }
+.seg span[data-on='1'] { background: hsl(var(--foreground) / 0.09); color: hsl(var(--foreground)); font-weight: 700; }
+.shot {
+  margin: 12px var(--card-padding-compact); padding: 14px 16px 12px;
+  border: 1px solid hsl(var(--border)); border-radius: var(--radius-control);
+  background: hsl(var(--foreground) / 0.03);
+}
+.shotBars { display: flex; align-items: flex-end; gap: 12px; height: 96px; }
+.bar { width: 34px; border-radius: 3px 3px 0 0; background: hsl(var(--tone-blue) / 0.55); }
+.bar[data-new='1'] { background: hsl(var(--tone-green) / 0.6); }
+.shotCap { margin-top: 9px; font-family: var(--font-mono); font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.4); }
+
+/* ---------------- 状态网格 ---------------- */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.grid2 > * { min-width: 0; }
+.stCard .row { gap: 7px; padding-left: 10px; padding-right: 10px; }
+.stCard .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.stCard { border: 1px solid hsl(var(--border)); border-radius: var(--radius-panel);
+  background: hsl(var(--card)); padding: var(--card-padding); }
+.stCard > h3 { margin: 0 0 3px; font-size: var(--fs-sm); font-weight: 650; }
+.stCard > p { margin: 0 0 11px; font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.55); }
+.stCard .echo { width: 100%; }
+.sk { height: 9px; border-radius: var(--radius-pill); background: hsl(var(--foreground) / 0.11); }
+.skRow { display: flex; align-items: center; gap: 9px; }
+.trunc {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px var(--card-padding-compact);
+  border-top: 1px solid hsl(var(--border));
+  font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.6);
+}
+.trunc .spacer { margin-left: auto; }
+
+/* ---------------- 文案对照 ---------------- */
+.copyGrid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; align-items: start; }
+.panel { border: 1px solid hsl(var(--border)); border-radius: var(--radius-panel);
+  background: hsl(var(--card)); padding: var(--card-padding); }
+.panel > h3 { margin: 0 0 10px; font-size: var(--fs-2xs); letter-spacing: 0.08em;
+  text-transform: uppercase; color: hsl(var(--foreground) / 0.42); }
+.panel.bad > h3 { color: hsl(var(--danger)); }
+.panel.good > h3 { color: hsl(var(--tone-green)); }
+.oldMsg {
+  padding: 10px 12px; border-radius: var(--radius-control);
+  border: 1px solid hsl(var(--danger) / 0.4);
+  font-size: var(--fs-xs); line-height: 1.7;
+}
+.oldMsg .warn { color: hsl(var(--danger)); font-weight: 700; }
+.oldMsg .bad { color: hsl(var(--danger)); text-decoration: underline; text-underline-offset: 3px; }
+.faults { margin: 12px 0 0; padding-left: 18px; font-size: var(--fs-2xs); line-height: 1.75; color: hsl(var(--foreground) / 0.68); }
+.faults li::marker { color: hsl(var(--danger)); }
+.three { display: flex; flex-direction: column; gap: 10px; }
+.seg3 { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: start; }
+.seg3 b { font-size: var(--fs-2xs); font-weight: 700; color: hsl(var(--tone-green)); padding-top: 2px; }
+.seg3 span { font-size: var(--fs-xs); line-height: 1.7; }
+.seg3 .mono { font-size: var(--fs-2xs); }
+.caveat {
+  margin-top: 12px; padding: 9px 11px; font-size: var(--fs-2xs); line-height: 1.65;
+  border: 1px dashed hsl(var(--tone-amber) / 0.65); border-radius: var(--radius-control);
+  color: hsl(var(--foreground) / 0.72);
+}
+.caveat b { color: hsl(var(--tone-amber)); }
+</style>
+</head><body>
+<div class="docHead"><h1>内嵌文件回显卡 &mdash; 外部 Agent 改过的文件在对话里的样子</h1><div class="docMeta">屏幕 FE-01 &sim; FE-05 · v1 · 2026-09-10 · 状态：初稿（待确认） · 设计源：openspec/changes/topos-external-agent/assets/ux-inline-file-echo-v1.html</div><p class="docLead">外部 Agent（Claude Code / Codex / Gemini CLI）在您授权的目录里改了文件之后，对话信息流里就地出现这张卡。折叠一行说清「哪个文件、怎么改的、改了多少」，展开在卡片内部就地给出预览。整页配色只取 <span class="mono">packages/topos-app/src/shared/theme/tokens.css</span> 的 token，无任何颜色字面量；上半页亮色（<span class="mono">:root</span>），下半页暗色（<span class="mono">data-scheme='dark'</span>），同一份标记渲染两遍。</p></div>
+<div class="half"><div class="schemeBar"><b>亮色</b><code>:root</code><span>--background: 0 0% 95% · --card: 0 0% 100% · --foreground: 0 0% 12%</span></div>
+<h2>组一 · 展开的三帧<em>Motion-Driven：触发动作 / 运动方向 / 参考时长 / 缓动曲线，逐帧写死</em></h2>
+<p class="lead">这张卡是<b>转录正文里的一行</b>，不是侧栏也不是弹窗，宽度与对话正文同宽（<span class="mono">--conversation-max-width: 880px</span>）。折叠态一行说清：目录尾段 + 文件名 · 变更类型 · 增删行数 · 文件大小。展开在<b>卡片内部就地发生</b>，标题行是不动的锚点，卡片只向下推开，下方转录内容整体下移。</p>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 1 · 点击前（折叠态）</div>
+<div class="echo" data-hover="1"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+42</span> / <span class="minus">&minus;7</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="0"></span></div></div>
+<div class="cap"><div><b>触发动作</b><span>整行可点（鼠标 pointer；键盘 Tab 聚焦后 Enter / 空格）</span></div><div><b>运动方向</b><span>静止。仅 hover 时整行底色由透明淡入到 <span class="mono">hsl(var(--foreground) / 0.04)</span>，无位移</span></div><div><b>参考时长</b><span class="mono">hover 底 120ms</span></div><div><b>缓动曲线</b><span class="mono">ease</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">锚点</span>标题行的 y 坐标在整段动画里不变。展开只向下增高，绝不上顶——上顶会把用户正在读的上一条消息推出视口。</div></div></div>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 2 · 过渡中（约第 120ms）</div>
+<div class="echo" data-hover="1"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+42</span> / <span class="minus">&minus;7</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="90"></span></div><div class="body" data-mid="1" style="height: 96px; overflow: hidden;">
+<div class="pvHead"><span>packages/topos-host/src/external-output-files.ts</span><span class="spacer"></span><span>变更行及其上下各两行</span></div>
+<div class="code">
+  <div class="ln"><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+  <div class="ln" data-k="del"><i class="no">40</i><i class="sg">&minus;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+  <div class="ln" data-k="del"><i class="no">41</i><i class="sg">&minus;</i><code>  <span class="kw">if</span> (<span class="fn">outsideOf</span>(root, target)) <span class="kw">throw</span> <span class="kw">new</span> <span class="fn">Error</span>(<span class="str">'…'</span>);</code></div>
+  <div class="ln" data-k="add"><i class="no">40</i><i class="sg">+</i><code>  <span class="cm">// 认领范围 = 任务被授权的目录集合，不是单个 cwd</span></code></div>
+  <div class="ln" data-k="add"><i class="no">41</i><i class="sg">+</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+  <div class="ln" data-k="add"><i class="no">42</i><i class="sg">+</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+  <div class="ln"><i class="no">43</i><i class="sg">&nbsp;</i><code></code></div>
+  <div class="ln"><i class="no">44</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> <span class="fn">publish</span>(target);</code></div>
+</div>
+<div class="pvFoot"><span class="ghost">查看完整变更</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>上一帧的点击；此帧是补间的中途，用户无需再操作</span></div><div><b>运动方向</b><span>容器高度 40px → 296px <b>向下</b>张开；预览内容原地淡入（0 → 1）并由 <span class="mono">translateY(4px)</span> 归零；雪佛龙转过 90&deg;（总行程的一半）</span></div><div><b>参考时长</b><span class="mono">容器 240ms<br>内容 140ms（delay 60ms）<br>雪佛龙 180ms</span></div><div><b>缓动曲线</b><span class="mono">容器 cubic-bezier(0.2, 0, 0, 1)<br>内容 ease-out<br>雪佛龙 cubic-bezier(0.2, 0, 0, 1)</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">为什么内容晚 60ms</span>容器还在长高时就把代码刷满，读到的是一段被裁切的文字；等高度走过约四分之一行程再淡入，视觉上是「先开门、后见物」。</div></div></div>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 3 · 详情展开（终态）</div>
+<div class="echo" data-hover="1"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+42</span> / <span class="minus">&minus;7</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="pvHead"><span>packages/topos-host/src/external-output-files.ts</span><span class="spacer"></span><span>变更行及其上下各两行</span></div>
+<div class="code">
+  <div class="ln"><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+  <div class="ln" data-k="del"><i class="no">40</i><i class="sg">&minus;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+  <div class="ln" data-k="del"><i class="no">41</i><i class="sg">&minus;</i><code>  <span class="kw">if</span> (<span class="fn">outsideOf</span>(root, target)) <span class="kw">throw</span> <span class="kw">new</span> <span class="fn">Error</span>(<span class="str">'…'</span>);</code></div>
+  <div class="ln" data-k="add"><i class="no">40</i><i class="sg">+</i><code>  <span class="cm">// 认领范围 = 任务被授权的目录集合，不是单个 cwd</span></code></div>
+  <div class="ln" data-k="add"><i class="no">41</i><i class="sg">+</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+  <div class="ln" data-k="add"><i class="no">42</i><i class="sg">+</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+  <div class="ln"><i class="no">43</i><i class="sg">&nbsp;</i><code></code></div>
+  <div class="ln"><i class="no">44</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> <span class="fn">publish</span>(target);</code></div>
+</div>
+<div class="pvFoot"><span class="ghost">查看完整变更</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>动画结束，容器高度交回 <span class="mono">auto</span>；焦点仍在标题行，<span class="mono">aria-expanded</span> 置 true</span></div><div><b>运动方向</b><span>已完成，无运动。增删靠行号槽的 <span class="mono">+</span> / <span class="mono">&minus;</span> 与左侧 2px 细边表达，底色只做 8% 的极淡提示</span></div><div><b>参考时长</b><span class="mono">0ms</span></div><div><b>缓动曲线</b><span class="mono">&mdash;</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">收起 · 回程</span>再次点击标题行 &rarr; 预览内容先淡出 <span class="mono">90ms ease-in</span>（无 delay），容器高度随即由 296px <b>向上收回到标题行</b>的 40px，<span class="mono">200ms cubic-bezier(0.2, 0, 0, 1)</span>（与展开同曲线、方向相反），雪佛龙 <span class="mono">180ms</span> 从 180&deg; 转回 0&deg;。<br><br>标题行位置全程不动，因此「收回到哪儿」这件事在屏幕上是看得见的：内容一路退回到它下沿。</div></div></div>
+<h2>组二 · 图片文件的展开态<em>「改前 / 改后」在卡片内部就地切换</em></h2>
+<p class="lead">图片没有行数，折叠行里 <b>+n / &minus;m</b> 那一格换成<b>尺寸变化</b>；文件大小一格保留。展开后直接显示图片本身，上方一枚两段的分段按钮切换改前 / 改后——<b>两张图占同一个位置</b>，切换只做 120ms 交叉淡入、不做位移，否则用户对不上「这两张图的同一处到底差在哪」。</p>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>展开态 · 选中「改前」</div>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-app/src/assets/</span><span class="name">usage-chart.png</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat">1440&times;900 &rarr; 1440&times;960</span><span class="dot">·</span><span class="size">84 KB &rarr; 96 KB</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body"><div class="pvHead"><div class="seg"><span data-on="1">改前</span><span data-on="0">改后</span></div><span class="spacer"></span><span>&larr; &rarr; 键可在两张之间切换</span></div><div class="shot"><div class="shotBars"><div class="bar" style="height: 38px" data-new="0"></div><div class="bar" style="height: 62px" data-new="0"></div><div class="bar" style="height: 26px" data-new="0"></div></div><div class="shotCap">1440 &times; 900 · 84 KB · 本次执行前的快照</div></div></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">切换的运动</span>触发：点击分段按钮或按 &larr; / &rarr;。方向：<b>无位移</b>，两张图在同一矩形内交叉淡入淡出。时长 <span class="mono">120ms</span>，缓动 <span class="mono">ease</span>。分段按钮的选中底跟着走同一条 120ms。卡片高度不变，因此切换不会把下方转录顶动。</div></div></div>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>展开态 · 选中「改后」</div>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-app/src/assets/</span><span class="name">usage-chart.png</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat">1440&times;900 &rarr; 1440&times;960</span><span class="dot">·</span><span class="size">84 KB &rarr; 96 KB</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body"><div class="pvHead"><div class="seg"><span data-on="0">改前</span><span data-on="1">改后</span></div><span class="spacer"></span><span>&larr; &rarr; 键可在两张之间切换</span></div><div class="shot"><div class="shotBars"><div class="bar" style="height: 38px" data-new="0"></div><div class="bar" style="height: 62px" data-new="0"></div><div class="bar" style="height: 26px" data-new="0"></div><div class="bar" style="height: 84px" data-new="1"></div></div><div class="shotCap">1440 &times; 960 · 96 KB · 本次执行后的快照</div></div></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">切换的运动</span>触发：点击分段按钮或按 &larr; / &rarr;。方向：<b>无位移</b>，两张图在同一矩形内交叉淡入淡出。时长 <span class="mono">120ms</span>，缓动 <span class="mono">ease</span>。分段按钮的选中底跟着走同一条 120ms。卡片高度不变，因此切换不会把下方转录顶动。</div></div></div>
+<h2>组三 · <span class="mono">prefers-reduced-motion: reduce</span><em>同样两帧，去掉位移与补间</em></h2>
+<p class="lead">与 <span class="mono">tokens.css</span> 里那条一致：<span class="mono">--motion: 0.01ms</span>，容器高度、内容淡入、雪佛龙旋转全部塌成一次即时切换，<b>没有中间帧</b>——所以这一栏只有两帧，画不出第三帧。</p>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 A · 折叠态</div>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+42</span> / <span class="minus">&minus;7</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="0"></span></div></div>
+<div class="cap"><div><b>触发动作</b><span>整行可点（同上）</span></div><div><b>运动方向</b><span>无。hover 底也即时切换，不做淡入</span></div><div><b>参考时长</b><span class="mono"><span class="mono">--motion: 0.01ms</span></span></div><div><b>缓动曲线</b><span class="mono">&mdash;（补间被取消）</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">折叠态不带指示条</span>左侧那条竖向指示条只在展开态出现，因此它本身就是「这张卡是开着的」的静态标记。</div></div></div>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 B · 展开态（即时）</div>
+<div class="echo" data-rm="1"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+42</span> / <span class="minus">&minus;7</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body" data-boxed="1">
+<div class="pvHead"><span>packages/topos-host/src/external-output-files.ts</span><span class="spacer"></span><span>变更行及其上下各两行</span></div>
+<div class="code">
+  <div class="ln"><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+  <div class="ln" data-k="del"><i class="no">40</i><i class="sg">&minus;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+  <div class="ln" data-k="del"><i class="no">41</i><i class="sg">&minus;</i><code>  <span class="kw">if</span> (<span class="fn">outsideOf</span>(root, target)) <span class="kw">throw</span> <span class="kw">new</span> <span class="fn">Error</span>(<span class="str">'…'</span>);</code></div>
+  <div class="ln" data-k="add"><i class="no">40</i><i class="sg">+</i><code>  <span class="cm">// 认领范围 = 任务被授权的目录集合，不是单个 cwd</span></code></div>
+  <div class="ln" data-k="add"><i class="no">41</i><i class="sg">+</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+  <div class="ln" data-k="add"><i class="no">42</i><i class="sg">+</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+  <div class="ln"><i class="no">43</i><i class="sg">&nbsp;</i><code></code></div>
+  <div class="ln"><i class="no">44</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> <span class="fn">publish</span>(target);</code></div>
+</div>
+<div class="pvFoot"><span class="ghost">查看完整变更</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>同一次点击；下一帧就是终态，没有中间帧</span></div><div><b>运动方向</b><span>无位移、无补间。三处静态标记同时出现：<b>标题行左侧 3px 竖向指示条</b>、<b>雪佛龙直接换向</b>、<b>预览区带一圈明确边框并内缩</b></span></div><div><b>参考时长</b><span class="mono"><span class="mono">0.01ms</span></span></div><div><b>缓动曲线</b><span class="mono">&mdash;</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">取舍</span>没有补间时，「这块内容是从哪儿冒出来的」不能再靠运动交代，只能靠<b>结构</b>：竖向指示条把标题行与预览区串成同一条左边界，内缩一圈的边框把预览圈成「标题行的下属」，雪佛龙的朝向说明这是同一个开关的另一档。位置关系由布局说清，不由动画说清。</div></div></div>
+<h2>组四 · 八个状态<em>新增 / 修改 / 删除 / 重命名 / 二进制 / 过大截断 / 取不到 / 加载中</em></h2>
+<p class="lead">语义色只落在<b>图标、数字与细边</b>上，不做大面积底色——一屏转录里十几张卡，每张一块彩底会盖过内容本身。</p>
+<div class="grid2">
+<div class="stCard"><h3>① 新增文件</h3><p>可展开，展开后整份内容都算新增行。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-green)">+</span><span class="dir">…/src/</span><span class="name">authorized-roots.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-green)">新增</span><span class="dot">·</span><span class="stat"><span class="plus">+128</span> / <span class="minus">&minus;0</span></span><span class="dot">·</span><span class="size">3.2 KB</span><span class="spacer"></span><span class="chev" data-deg="0"></span></div></div></div>
+<div class="stCard"><h3>② 修改</h3><p>最常见的一档，展开即组一那张代码预览。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+42</span> / <span class="minus">&minus;7</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="0"></span></div></div></div>
+<div class="stCard"><h3>③ 删除</h3><p>不给预览：文件已经不在了，展开区只放一句说明。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-rose)">&minus;</span><span class="dir">…/src/</span><span class="name">legacy-guard.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-rose)">删除</span><span class="dot">·</span><span class="stat"><span class="minus">&minus;96</span> 行</span><span class="dot">·</span><span class="size">已移除</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body"><div class="note"><b>此文件已被删除，没有可显示的内容。</b><br>删除前的最后一份快照仍保留在本次执行的产物中，可从下方入口取回。<div style="margin-top: 10px;"><span class="ghost">下载删除前的快照</span></div></div></div></div></div>
+<div class="stCard"><h3>④ 重命名</h3><p>旧名 &rarr; 新名同行显示；内容有改动时行数照常给出。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-violet)">⇄</span><span class="dir">…/src/</span><span class="name" style="text-decoration: line-through; opacity: 0.55;">guard.ts</span><span class="arrow">&rarr;</span><span class="name">authorized.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-violet)">重命名</span><span class="dot">·</span><span class="stat"><span class="plus">+3</span> / <span class="minus">&minus;3</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="0"></span></div></div></div>
+<div class="stCard"><h3>⑤ 二进制，不可预览</h3><p>说明为什么没有内容，并给一个此刻真能做的动作。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-slate)">◉</span><span class="dir">…/assets/</span><span class="name">icon-set.sqlite</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-slate)">修改</span><span class="dot">·</span><span class="stat">&mdash;</span><span class="dot">·</span><span class="size">1.8 MB &rarr; 1.9 MB</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body"><div class="note"><b>这是二进制文件，无法按行显示差异。</b><br>已记录本次执行前后的两份快照与各自的大小。<div style="margin-top: 10px;"><span class="ghost">用系统默认程序打开</span> <span class="ghost">下载改后文件</span></div></div></div></div></div>
+<div class="stCard"><h3>⑥ 文件过大，预览截断</h3><p>先给出被截断的事实与数量，再给完整入口。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/src/</span><span class="name">protocol-fixture.json</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+2,104</span> / <span class="minus">&minus;18</span></span><span class="dot">·</span><span class="size">6.7 MB</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body"><div class="code"><div class="ln" data-k="add"><i class="no">1</i><i class="sg">+</i><code>  { <span class="str">"version"</span>: <span class="str">"1.4"</span>,</code></div><div class="ln" data-k="add"><i class="no">2</i><i class="sg">+</i><code>    <span class="str">"roots"</span>: [</code></div><div class="ln"><i class="no">3</i><i class="sg">&nbsp;</i><code>      <span class="cm">/* … */</span></code></div></div><div class="trunc"><span>此文件较大，预览只显示前 200 行（共 48,912 行）。</span><span class="spacer"></span><span class="ghost">查看完整变更</span></div></div></div></div>
+<div class="stCard"><h3>⑦ 预览取不到</h3><p>三段式：发生了什么 / 为什么 / 下一步。完整文案见组五。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-slate)">⚠</span><span class="dir">…/notes/</span><span class="name">release-notes.md</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-slate)">已改动</span><span class="dot">·</span><span class="stat">&mdash;</span><span class="dot">·</span><span class="size">&mdash;</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body"><div class="note"><b>未能为 release-notes.md 生成文件预览。</b><br>文件预览只对<b>您授权此 Agent 访问的目录</b>内的文件生成；该文件在授权范围之外，因此没有留下快照。<br>请在「插件」页的「外部 Agent」页签中，把该文件所在目录加入此 Agent 的可访问目录后重新执行；或改用已授权目录中的文件重新执行。<div style="margin-top: 10px;"><span class="ghost">打开「外部 Agent」设置</span> <span class="ghost">复制路径</span></div></div></div></div></div>
+<div class="stCard"><h3>⑧ 加载中</h3><p>骨架条占住终态的版位，宽度按终态各字段估。不加任何额外动效。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-slate); border-style: dashed;">&nbsp;</span><div class="sk" style="width: 100px;"></div><div class="sk" style="width: 122px;"></div><span class="dot">·</span><div class="sk" style="width: 40px;"></div><span class="dot">·</span><div class="sk" style="width: 52px;"></div><span class="dot">·</span><div class="sk" style="width: 38px;"></div><span class="spacer"></span><span class="chev" data-deg="0" style="opacity: 0.35;"></span></div><div class="body"><div style="padding: 12px; display: flex; flex-direction: column; gap: 9px;"><div class="sk" style="width: 72%;"></div><div class="sk" style="width: 54%;"></div><div class="sk" style="width: 63%;"></div></div></div></div></div>
+</div>
+<h2>组五 · 错误文案：改前 / 改后<em>三段式重写，对应状态 ⑦</em></h2>
+<p class="lead">判据只有一条：<b>一个第一次打开这个产品的企业用户，读完这句话知不知道下一步该做什么。</b></p>
+<div class="copyGrid">
+<div class="panel bad"><h3>改前 · 线上现状</h3><div class="oldMsg"><span class="warn">⚠</span> 文件预览未生成：<span class="bad">Error:</span> 外部执行引用的文件不在<span class="bad">本次任务目录</span>中。</div><ul class="faults"><li><span class="mono">Error:</span> 是 <span class="mono">String(error)</span> 的产物，异常类名不该出现在用户面前。</li><li>「本次任务目录」是内部概念，用户手上没有这个词，界面上也找不到它。</li><li>只有第 1、2 段，缺第 3 段——读完不知道下一步该做什么。</li><li>同一个文件被写 8 次就重复 8 条，转录里刷成一片。</li></ul></div>
+<div class="panel good"><h3>改后 · 三段式</h3><div class="three"><div class="seg3"><b>发生了什么</b><span>未能为 <span class="mono">release-notes.md</span> 生成文件预览。</span></div><div class="seg3"><b>为什么</b><span>文件预览只对您授权此 Agent 访问的目录内的文件生成。该文件在授权范围之外，因此没有留下快照。</span></div><div class="seg3"><b>下一步</b><span>请在「插件」页的「外部 Agent」页签中，把该文件所在目录加入此 Agent 的可访问目录后重新执行；或改用已授权目录中的文件重新执行。</span></div></div><div class="caveat"><b>随附要求（本稿一并提出）：</b>「可访问目录」这个控件今天在「插件 &rarr; 外部 Agent」里<b>还不存在</b>（<span class="mono">access.extraDirs</span> 只在传给外部程序的参数里，没有配置入口）。第 3 段指向的必须是界面上真有的位置，所以实现时要么把这个控件补上，要么把这一段改写成别的、当下真能执行的动作。</div><div class="caveat"><b>去重：</b>同一路径在一次执行内只落一张卡，行数与大小按最后一次结果更新，不再逐次追加。</div></div>
+</div>
+</div>
+<div class="half" data-scheme="dark"><div class="schemeBar"><b>暗色</b><code>[data-scheme='dark']</code><span>--background: 0 0% 8% · --card: 0 0% 11% · --foreground: 0 0% 96%</span></div>
+<h2>组一 · 展开的三帧<em>Motion-Driven：触发动作 / 运动方向 / 参考时长 / 缓动曲线，逐帧写死</em></h2>
+<p class="lead">这张卡是<b>转录正文里的一行</b>，不是侧栏也不是弹窗，宽度与对话正文同宽（<span class="mono">--conversation-max-width: 880px</span>）。折叠态一行说清：目录尾段 + 文件名 · 变更类型 · 增删行数 · 文件大小。展开在<b>卡片内部就地发生</b>，标题行是不动的锚点，卡片只向下推开，下方转录内容整体下移。</p>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 1 · 点击前（折叠态）</div>
+<div class="echo" data-hover="1"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+42</span> / <span class="minus">&minus;7</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="0"></span></div></div>
+<div class="cap"><div><b>触发动作</b><span>整行可点（鼠标 pointer；键盘 Tab 聚焦后 Enter / 空格）</span></div><div><b>运动方向</b><span>静止。仅 hover 时整行底色由透明淡入到 <span class="mono">hsl(var(--foreground) / 0.04)</span>，无位移</span></div><div><b>参考时长</b><span class="mono">hover 底 120ms</span></div><div><b>缓动曲线</b><span class="mono">ease</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">锚点</span>标题行的 y 坐标在整段动画里不变。展开只向下增高，绝不上顶——上顶会把用户正在读的上一条消息推出视口。</div></div></div>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 2 · 过渡中（约第 120ms）</div>
+<div class="echo" data-hover="1"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+42</span> / <span class="minus">&minus;7</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="90"></span></div><div class="body" data-mid="1" style="height: 96px; overflow: hidden;">
+<div class="pvHead"><span>packages/topos-host/src/external-output-files.ts</span><span class="spacer"></span><span>变更行及其上下各两行</span></div>
+<div class="code">
+  <div class="ln"><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+  <div class="ln" data-k="del"><i class="no">40</i><i class="sg">&minus;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+  <div class="ln" data-k="del"><i class="no">41</i><i class="sg">&minus;</i><code>  <span class="kw">if</span> (<span class="fn">outsideOf</span>(root, target)) <span class="kw">throw</span> <span class="kw">new</span> <span class="fn">Error</span>(<span class="str">'…'</span>);</code></div>
+  <div class="ln" data-k="add"><i class="no">40</i><i class="sg">+</i><code>  <span class="cm">// 认领范围 = 任务被授权的目录集合，不是单个 cwd</span></code></div>
+  <div class="ln" data-k="add"><i class="no">41</i><i class="sg">+</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+  <div class="ln" data-k="add"><i class="no">42</i><i class="sg">+</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+  <div class="ln"><i class="no">43</i><i class="sg">&nbsp;</i><code></code></div>
+  <div class="ln"><i class="no">44</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> <span class="fn">publish</span>(target);</code></div>
+</div>
+<div class="pvFoot"><span class="ghost">查看完整变更</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>上一帧的点击；此帧是补间的中途，用户无需再操作</span></div><div><b>运动方向</b><span>容器高度 40px → 296px <b>向下</b>张开；预览内容原地淡入（0 → 1）并由 <span class="mono">translateY(4px)</span> 归零；雪佛龙转过 90&deg;（总行程的一半）</span></div><div><b>参考时长</b><span class="mono">容器 240ms<br>内容 140ms（delay 60ms）<br>雪佛龙 180ms</span></div><div><b>缓动曲线</b><span class="mono">容器 cubic-bezier(0.2, 0, 0, 1)<br>内容 ease-out<br>雪佛龙 cubic-bezier(0.2, 0, 0, 1)</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">为什么内容晚 60ms</span>容器还在长高时就把代码刷满，读到的是一段被裁切的文字；等高度走过约四分之一行程再淡入，视觉上是「先开门、后见物」。</div></div></div>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 3 · 详情展开（终态）</div>
+<div class="echo" data-hover="1"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+42</span> / <span class="minus">&minus;7</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body">
+<div class="pvHead"><span>packages/topos-host/src/external-output-files.ts</span><span class="spacer"></span><span>变更行及其上下各两行</span></div>
+<div class="code">
+  <div class="ln"><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+  <div class="ln" data-k="del"><i class="no">40</i><i class="sg">&minus;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+  <div class="ln" data-k="del"><i class="no">41</i><i class="sg">&minus;</i><code>  <span class="kw">if</span> (<span class="fn">outsideOf</span>(root, target)) <span class="kw">throw</span> <span class="kw">new</span> <span class="fn">Error</span>(<span class="str">'…'</span>);</code></div>
+  <div class="ln" data-k="add"><i class="no">40</i><i class="sg">+</i><code>  <span class="cm">// 认领范围 = 任务被授权的目录集合，不是单个 cwd</span></code></div>
+  <div class="ln" data-k="add"><i class="no">41</i><i class="sg">+</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+  <div class="ln" data-k="add"><i class="no">42</i><i class="sg">+</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+  <div class="ln"><i class="no">43</i><i class="sg">&nbsp;</i><code></code></div>
+  <div class="ln"><i class="no">44</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> <span class="fn">publish</span>(target);</code></div>
+</div>
+<div class="pvFoot"><span class="ghost">查看完整变更</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>动画结束，容器高度交回 <span class="mono">auto</span>；焦点仍在标题行，<span class="mono">aria-expanded</span> 置 true</span></div><div><b>运动方向</b><span>已完成，无运动。增删靠行号槽的 <span class="mono">+</span> / <span class="mono">&minus;</span> 与左侧 2px 细边表达，底色只做 8% 的极淡提示</span></div><div><b>参考时长</b><span class="mono">0ms</span></div><div><b>缓动曲线</b><span class="mono">&mdash;</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">收起 · 回程</span>再次点击标题行 &rarr; 预览内容先淡出 <span class="mono">90ms ease-in</span>（无 delay），容器高度随即由 296px <b>向上收回到标题行</b>的 40px，<span class="mono">200ms cubic-bezier(0.2, 0, 0, 1)</span>（与展开同曲线、方向相反），雪佛龙 <span class="mono">180ms</span> 从 180&deg; 转回 0&deg;。<br><br>标题行位置全程不动，因此「收回到哪儿」这件事在屏幕上是看得见的：内容一路退回到它下沿。</div></div></div>
+<h2>组二 · 图片文件的展开态<em>「改前 / 改后」在卡片内部就地切换</em></h2>
+<p class="lead">图片没有行数，折叠行里 <b>+n / &minus;m</b> 那一格换成<b>尺寸变化</b>；文件大小一格保留。展开后直接显示图片本身，上方一枚两段的分段按钮切换改前 / 改后——<b>两张图占同一个位置</b>，切换只做 120ms 交叉淡入、不做位移，否则用户对不上「这两张图的同一处到底差在哪」。</p>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>展开态 · 选中「改前」</div>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-app/src/assets/</span><span class="name">usage-chart.png</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat">1440&times;900 &rarr; 1440&times;960</span><span class="dot">·</span><span class="size">84 KB &rarr; 96 KB</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body"><div class="pvHead"><div class="seg"><span data-on="1">改前</span><span data-on="0">改后</span></div><span class="spacer"></span><span>&larr; &rarr; 键可在两张之间切换</span></div><div class="shot"><div class="shotBars"><div class="bar" style="height: 38px" data-new="0"></div><div class="bar" style="height: 62px" data-new="0"></div><div class="bar" style="height: 26px" data-new="0"></div></div><div class="shotCap">1440 &times; 900 · 84 KB · 本次执行前的快照</div></div></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">切换的运动</span>触发：点击分段按钮或按 &larr; / &rarr;。方向：<b>无位移</b>，两张图在同一矩形内交叉淡入淡出。时长 <span class="mono">120ms</span>，缓动 <span class="mono">ease</span>。分段按钮的选中底跟着走同一条 120ms。卡片高度不变，因此切换不会把下方转录顶动。</div></div></div>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>展开态 · 选中「改后」</div>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-app/src/assets/</span><span class="name">usage-chart.png</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat">1440&times;900 &rarr; 1440&times;960</span><span class="dot">·</span><span class="size">84 KB &rarr; 96 KB</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body"><div class="pvHead"><div class="seg"><span data-on="0">改前</span><span data-on="1">改后</span></div><span class="spacer"></span><span>&larr; &rarr; 键可在两张之间切换</span></div><div class="shot"><div class="shotBars"><div class="bar" style="height: 38px" data-new="0"></div><div class="bar" style="height: 62px" data-new="0"></div><div class="bar" style="height: 26px" data-new="0"></div><div class="bar" style="height: 84px" data-new="1"></div></div><div class="shotCap">1440 &times; 960 · 96 KB · 本次执行后的快照</div></div></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">切换的运动</span>触发：点击分段按钮或按 &larr; / &rarr;。方向：<b>无位移</b>，两张图在同一矩形内交叉淡入淡出。时长 <span class="mono">120ms</span>，缓动 <span class="mono">ease</span>。分段按钮的选中底跟着走同一条 120ms。卡片高度不变，因此切换不会把下方转录顶动。</div></div></div>
+<h2>组三 · <span class="mono">prefers-reduced-motion: reduce</span><em>同样两帧，去掉位移与补间</em></h2>
+<p class="lead">与 <span class="mono">tokens.css</span> 里那条一致：<span class="mono">--motion: 0.01ms</span>，容器高度、内容淡入、雪佛龙旋转全部塌成一次即时切换，<b>没有中间帧</b>——所以这一栏只有两帧，画不出第三帧。</p>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 A · 折叠态</div>
+<div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+42</span> / <span class="minus">&minus;7</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="0"></span></div></div>
+<div class="cap"><div><b>触发动作</b><span>整行可点（同上）</span></div><div><b>运动方向</b><span>无。hover 底也即时切换，不做淡入</span></div><div><b>参考时长</b><span class="mono"><span class="mono">--motion: 0.01ms</span></span></div><div><b>缓动曲线</b><span class="mono">&mdash;（补间被取消）</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">折叠态不带指示条</span>左侧那条竖向指示条只在展开态出现，因此它本身就是「这张卡是开着的」的静态标记。</div></div></div>
+<div class="frame"><div class="frameMain">
+<div class="tag"><i></i>帧 B · 展开态（即时）</div>
+<div class="echo" data-rm="1"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/topos-host/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+42</span> / <span class="minus">&minus;7</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body" data-boxed="1">
+<div class="pvHead"><span>packages/topos-host/src/external-output-files.ts</span><span class="spacer"></span><span>变更行及其上下各两行</span></div>
+<div class="code">
+  <div class="ln"><i class="no">39</i><i class="sg">&nbsp;</i><code>  <span class="kw">const</span> root = <span class="kw">await</span> <span class="fn">realpath</span>(task.directory.cwd);</code></div>
+  <div class="ln" data-k="del"><i class="no">40</i><i class="sg">&minus;</i><code>  <span class="kw">const</span> target = <span class="kw">await</span> <span class="fn">realpath</span>(path.<span class="fn">resolve</span>(root, file));</code></div>
+  <div class="ln" data-k="del"><i class="no">41</i><i class="sg">&minus;</i><code>  <span class="kw">if</span> (<span class="fn">outsideOf</span>(root, target)) <span class="kw">throw</span> <span class="kw">new</span> <span class="fn">Error</span>(<span class="str">'…'</span>);</code></div>
+  <div class="ln" data-k="add"><i class="no">40</i><i class="sg">+</i><code>  <span class="cm">// 认领范围 = 任务被授权的目录集合，不是单个 cwd</span></code></div>
+  <div class="ln" data-k="add"><i class="no">41</i><i class="sg">+</i><code>  <span class="kw">const</span> roots = <span class="fn">authorizedRoots</span>(task);</code></div>
+  <div class="ln" data-k="add"><i class="no">42</i><i class="sg">+</i><code>  <span class="kw">if</span> (!<span class="fn">withinAny</span>(roots, target)) <span class="kw">return</span> <span class="fn">unavailable</span>(target);</code></div>
+  <div class="ln"><i class="no">43</i><i class="sg">&nbsp;</i><code></code></div>
+  <div class="ln"><i class="no">44</i><i class="sg">&nbsp;</i><code>  <span class="kw">return</span> <span class="fn">publish</span>(target);</code></div>
+</div>
+<div class="pvFoot"><span class="ghost">查看完整变更</span><span class="ghost">复制路径</span><span class="spacer"></span><span>快照取自本次执行前后两次读取</span></div>
+</div></div>
+<div class="cap"><div><b>触发动作</b><span>同一次点击；下一帧就是终态，没有中间帧</span></div><div><b>运动方向</b><span>无位移、无补间。三处静态标记同时出现：<b>标题行左侧 3px 竖向指示条</b>、<b>雪佛龙直接换向</b>、<b>预览区带一圈明确边框并内缩</b></span></div><div><b>参考时长</b><span class="mono"><span class="mono">0.01ms</span></span></div><div><b>缓动曲线</b><span class="mono">&mdash;</span></div></div>
+</div><div class="retn"><div class="retnLine"></div><div class="retnText"><span class="rl">取舍</span>没有补间时，「这块内容是从哪儿冒出来的」不能再靠运动交代，只能靠<b>结构</b>：竖向指示条把标题行与预览区串成同一条左边界，内缩一圈的边框把预览圈成「标题行的下属」，雪佛龙的朝向说明这是同一个开关的另一档。位置关系由布局说清，不由动画说清。</div></div></div>
+<h2>组四 · 八个状态<em>新增 / 修改 / 删除 / 重命名 / 二进制 / 过大截断 / 取不到 / 加载中</em></h2>
+<p class="lead">语义色只落在<b>图标、数字与细边</b>上，不做大面积底色——一屏转录里十几张卡，每张一块彩底会盖过内容本身。</p>
+<div class="grid2">
+<div class="stCard"><h3>① 新增文件</h3><p>可展开，展开后整份内容都算新增行。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-green)">+</span><span class="dir">…/src/</span><span class="name">authorized-roots.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-green)">新增</span><span class="dot">·</span><span class="stat"><span class="plus">+128</span> / <span class="minus">&minus;0</span></span><span class="dot">·</span><span class="size">3.2 KB</span><span class="spacer"></span><span class="chev" data-deg="0"></span></div></div></div>
+<div class="stCard"><h3>② 修改</h3><p>最常见的一档，展开即组一那张代码预览。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/src/</span><span class="name">external-output-files.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+42</span> / <span class="minus">&minus;7</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="0"></span></div></div></div>
+<div class="stCard"><h3>③ 删除</h3><p>不给预览：文件已经不在了，展开区只放一句说明。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-rose)">&minus;</span><span class="dir">…/src/</span><span class="name">legacy-guard.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-rose)">删除</span><span class="dot">·</span><span class="stat"><span class="minus">&minus;96</span> 行</span><span class="dot">·</span><span class="size">已移除</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body"><div class="note"><b>此文件已被删除，没有可显示的内容。</b><br>删除前的最后一份快照仍保留在本次执行的产物中，可从下方入口取回。<div style="margin-top: 10px;"><span class="ghost">下载删除前的快照</span></div></div></div></div></div>
+<div class="stCard"><h3>④ 重命名</h3><p>旧名 &rarr; 新名同行显示；内容有改动时行数照常给出。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-violet)">⇄</span><span class="dir">…/src/</span><span class="name" style="text-decoration: line-through; opacity: 0.55;">guard.ts</span><span class="arrow">&rarr;</span><span class="name">authorized.ts</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-violet)">重命名</span><span class="dot">·</span><span class="stat"><span class="plus">+3</span> / <span class="minus">&minus;3</span></span><span class="dot">·</span><span class="size">12.4 KB</span><span class="spacer"></span><span class="chev" data-deg="0"></span></div></div></div>
+<div class="stCard"><h3>⑤ 二进制，不可预览</h3><p>说明为什么没有内容，并给一个此刻真能做的动作。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-slate)">◉</span><span class="dir">…/assets/</span><span class="name">icon-set.sqlite</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-slate)">修改</span><span class="dot">·</span><span class="stat">&mdash;</span><span class="dot">·</span><span class="size">1.8 MB &rarr; 1.9 MB</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body"><div class="note"><b>这是二进制文件，无法按行显示差异。</b><br>已记录本次执行前后的两份快照与各自的大小。<div style="margin-top: 10px;"><span class="ghost">用系统默认程序打开</span> <span class="ghost">下载改后文件</span></div></div></div></div></div>
+<div class="stCard"><h3>⑥ 文件过大，预览截断</h3><p>先给出被截断的事实与数量，再给完整入口。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-amber)">✎</span><span class="dir">…/src/</span><span class="name">protocol-fixture.json</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-amber)">修改</span><span class="dot">·</span><span class="stat"><span class="plus">+2,104</span> / <span class="minus">&minus;18</span></span><span class="dot">·</span><span class="size">6.7 MB</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body"><div class="code"><div class="ln" data-k="add"><i class="no">1</i><i class="sg">+</i><code>  { <span class="str">"version"</span>: <span class="str">"1.4"</span>,</code></div><div class="ln" data-k="add"><i class="no">2</i><i class="sg">+</i><code>    <span class="str">"roots"</span>: [</code></div><div class="ln"><i class="no">3</i><i class="sg">&nbsp;</i><code>      <span class="cm">/* … */</span></code></div></div><div class="trunc"><span>此文件较大，预览只显示前 200 行（共 48,912 行）。</span><span class="spacer"></span><span class="ghost">查看完整变更</span></div></div></div></div>
+<div class="stCard"><h3>⑦ 预览取不到</h3><p>三段式：发生了什么 / 为什么 / 下一步。完整文案见组五。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-slate)">⚠</span><span class="dir">…/notes/</span><span class="name">release-notes.md</span><span class="dot">·</span><span class="chip" style="--tone: var(--tone-slate)">已改动</span><span class="dot">·</span><span class="stat">&mdash;</span><span class="dot">·</span><span class="size">&mdash;</span><span class="spacer"></span><span class="chev" data-deg="180"></span></div><div class="body"><div class="note"><b>未能为 release-notes.md 生成文件预览。</b><br>文件预览只对<b>您授权此 Agent 访问的目录</b>内的文件生成；该文件在授权范围之外，因此没有留下快照。<br>请在「插件」页的「外部 Agent」页签中，把该文件所在目录加入此 Agent 的可访问目录后重新执行；或改用已授权目录中的文件重新执行。<div style="margin-top: 10px;"><span class="ghost">打开「外部 Agent」设置</span> <span class="ghost">复制路径</span></div></div></div></div></div>
+<div class="stCard"><h3>⑧ 加载中</h3><p>骨架条占住终态的版位，宽度按终态各字段估。不加任何额外动效。</p><div class="echo"><div class="row"><span class="ic" style="--tone: var(--tone-slate); border-style: dashed;">&nbsp;</span><div class="sk" style="width: 100px;"></div><div class="sk" style="width: 122px;"></div><span class="dot">·</span><div class="sk" style="width: 40px;"></div><span class="dot">·</span><div class="sk" style="width: 52px;"></div><span class="dot">·</span><div class="sk" style="width: 38px;"></div><span class="spacer"></span><span class="chev" data-deg="0" style="opacity: 0.35;"></span></div><div class="body"><div style="padding: 12px; display: flex; flex-direction: column; gap: 9px;"><div class="sk" style="width: 72%;"></div><div class="sk" style="width: 54%;"></div><div class="sk" style="width: 63%;"></div></div></div></div></div>
+</div>
+<h2>组五 · 错误文案：改前 / 改后<em>三段式重写，对应状态 ⑦</em></h2>
+<p class="lead">判据只有一条：<b>一个第一次打开这个产品的企业用户，读完这句话知不知道下一步该做什么。</b></p>
+<div class="copyGrid">
+<div class="panel bad"><h3>改前 · 线上现状</h3><div class="oldMsg"><span class="warn">⚠</span> 文件预览未生成：<span class="bad">Error:</span> 外部执行引用的文件不在<span class="bad">本次任务目录</span>中。</div><ul class="faults"><li><span class="mono">Error:</span> 是 <span class="mono">String(error)</span> 的产物，异常类名不该出现在用户面前。</li><li>「本次任务目录」是内部概念，用户手上没有这个词，界面上也找不到它。</li><li>只有第 1、2 段，缺第 3 段——读完不知道下一步该做什么。</li><li>同一个文件被写 8 次就重复 8 条，转录里刷成一片。</li></ul></div>
+<div class="panel good"><h3>改后 · 三段式</h3><div class="three"><div class="seg3"><b>发生了什么</b><span>未能为 <span class="mono">release-notes.md</span> 生成文件预览。</span></div><div class="seg3"><b>为什么</b><span>文件预览只对您授权此 Agent 访问的目录内的文件生成。该文件在授权范围之外，因此没有留下快照。</span></div><div class="seg3"><b>下一步</b><span>请在「插件」页的「外部 Agent」页签中，把该文件所在目录加入此 Agent 的可访问目录后重新执行；或改用已授权目录中的文件重新执行。</span></div></div><div class="caveat"><b>随附要求（本稿一并提出）：</b>「可访问目录」这个控件今天在「插件 &rarr; 外部 Agent」里<b>还不存在</b>（<span class="mono">access.extraDirs</span> 只在传给外部程序的参数里，没有配置入口）。第 3 段指向的必须是界面上真有的位置，所以实现时要么把这个控件补上，要么把这一段改写成别的、当下真能执行的动作。</div><div class="caveat"><b>去重：</b>同一路径在一次执行内只落一张卡，行数与大小按最后一次结果更新，不再逐次追加。</div></div>
+</div>
+</div>
+</body></html>

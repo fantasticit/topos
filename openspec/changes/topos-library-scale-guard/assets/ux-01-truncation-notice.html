@@ -1,0 +1,263 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --page: #141414;
+        --panel: #1c1c1c;
+        --line: #2c2c2c;
+        --text: #e8e8e8;
+        --muted: #9a9a9a;
+        --card: #232323;
+        --card-line: #333;
+        --accent: #7aa2f7;
+        --info-bg: #111d2c;
+        --info-line: #15395b;
+        --info-text: #bcd6f5;
+        --warn-bg: #2b2312;
+        --warn-line: #5a4a1c;
+        --warn-text: #e8d9a8;
+      }
+      html[data-theme='light'] {
+        --page: #f5f5f5;
+        --panel: #ffffff;
+        --line: #e6e6e6;
+        --text: #1f1f1f;
+        --muted: #6b6b6b;
+        --card: #fafafa;
+        --card-line: #e3e3e3;
+        --accent: #2f5fd0;
+        --info-bg: #e6f4ff;
+        --info-line: #91caff;
+        --info-text: #0a4a86;
+        --warn-bg: #fffbe6;
+        --warn-line: #ffe58f;
+        --warn-text: #614700;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--text);
+        font:
+          14px/1.6 'PingFang SC',
+          'Hiragino Sans GB',
+          'Microsoft YaHei',
+          system-ui,
+          sans-serif;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 17px;
+        margin: 0 0 4px;
+        font-weight: 600;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 18px;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 18px;
+      }
+      .col > h2 {
+        font-size: 13px;
+        font-weight: 600;
+        margin: 0 0 8px;
+        color: var(--muted);
+      }
+      .pane {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 14px;
+        min-height: 330px;
+      }
+      .banner {
+        border-radius: 6px;
+        padding: 9px 12px;
+        font-size: 12.5px;
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        margin-bottom: 12px;
+      }
+      .banner.info {
+        background: var(--info-bg);
+        border: 1px solid var(--info-line);
+        color: var(--info-text);
+      }
+      .banner.warn {
+        background: var(--warn-bg);
+        border: 1px solid var(--warn-line);
+        color: var(--warn-text);
+      }
+      .dot {
+        flex: 0 0 auto;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 1px solid currentColor;
+        font-size: 10px;
+        line-height: 12px;
+        text-align: center;
+        margin-top: 2px;
+      }
+      .bubble {
+        background: var(--card);
+        border: 1px solid var(--card-line);
+        border-radius: 8px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+        font-size: 13px;
+      }
+      .file {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        background: var(--card);
+        border: 1px solid var(--card-line);
+        border-radius: 6px;
+        padding: 6px 10px;
+        margin-bottom: 6px;
+        font-size: 12.5px;
+      }
+      .file .ic {
+        opacity: 0.6;
+      }
+      .file.more {
+        color: var(--accent);
+      }
+      .toolbar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 10px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .pill {
+        border: 1px solid var(--card-line);
+        border-radius: 6px;
+        padding: 4px 10px;
+        background: var(--card);
+      }
+      .grow {
+        flex: 1;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+        padding: 7px 2px;
+        font-size: 12.5px;
+      }
+      .row span:last-child {
+        color: var(--muted);
+      }
+      .note {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin-top: 10px;
+        line-height: 1.5;
+      }
+      .bad {
+        border: 1px dashed var(--card-line);
+        border-radius: 6px;
+        padding: 26px 10px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>屏 1 · 产物数量超出一次列举上限时的交代</h1>
+    <div class="meta">
+      v1 初稿 · 2026-09-10 · 状态：初稿 · openspec/changes/topos-library-scale-guard
+    </div>
+    <div class="cols">
+      <div class="col">
+        <h2>修改前 · 缺陷现状</h2>
+        <div class="pane">
+          <div class="bad">
+            打开这条任务后长时间空白<br />
+            （一次应答 61,094 行 / 38.5 MB）
+          </div>
+          <div class="note">
+            界面无条件拉回这条会话的全部产物：一次主线程 JSON 解析、一份六万条的数组常驻
+            React 状态，转录每次重画还在这份数组上线性扫描。屏幕上没有任何一处说得出正在发生什么。
+          </div>
+        </div>
+      </div>
+
+      <div class="col">
+        <h2>修改后 · 对话（转录顶部）</h2>
+        <div class="pane">
+          <div class="banner info">
+            <span class="dot">i</span>
+            <span
+              >本次任务共产生 61,094 份文件，此处显示最近的 200 份。其余文件均已保存，可在「我的文件」中按类型查找。</span
+            >
+          </div>
+          <div class="bubble">已按要求生成站点并写入交付目录。</div>
+          <div class="file"><span class="ic">▤</span><span>site/index.html</span></div>
+          <div class="file"><span class="ic">▤</span><span>site/about.html</span></div>
+          <div class="file more"><span class="ic">▤</span><span>另有 190 份产物未在此展示 · 在「我的文件」中查看</span></div>
+          <div class="note">
+            两句话分工：上面那条说的是<b>这一份数据被截断了</b>（会话级），下面那条说的是
+            <b>这一轮画不下</b>（轮次级，既有形态，本次不动）。
+          </div>
+        </div>
+      </div>
+
+      <div class="col">
+        <h2>修改后 ·「我的文件」页顶部</h2>
+        <div class="pane">
+          <div class="banner info">
+            <span class="dot">i</span>
+            <span
+              >共 61,094 份文件，此处显示最近的 2,000
+              份。请使用上方的类型筛选缩小范围；若数量异常，通常是构建产物或依赖目录被写入了任务的交付目录，将这些内容移出该目录后即不再列出。</span
+            >
+          </div>
+          <div class="toolbar">
+            <span class="pill">全部类型 ▾</span>
+            <span class="pill grow">搜索文件名称</span>
+            <span>2,000 项</span>
+          </div>
+          <div class="row"><span>季度报告.md</span><span>12 KB</span></div>
+          <div class="row"><span>图表.png</span><span>84 KB</span></div>
+          <div class="row"><span>原始数据.csv</span><span>1.2 MB</span></div>
+          <div class="note">
+            这一页的类型筛选<b>会重新问宿主</b>，因此它是真的能够到其余文件的动作；名称搜索只在已拉回的这一份上做，所以这句话不提它。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cols" style="margin-top: 18px; grid-template-columns: 1fr">
+      <div class="col">
+        <h2>附 · 收录侧撞上单轮上限时的通知（既有通知块，不新增组件）</h2>
+        <div class="pane" style="min-height: 0">
+          <div class="banner warn">
+            <span class="dot">!</span>
+            <span
+              >交付目录 out 中待收录的文件超过单轮上限，本轮收录 500 份产物后已停止，另有 73,849
+              份未收录。这通常是因为构建产物、依赖目录或解压出来的整包被写进了该目录。请将不作为交付物的内容移出
+              out 目录，下一轮会重新扫描并继续收录。</span
+            >
+          </div>
+          <div class="note">
+            走既有的通知事件出口（`notice` / `level: warn`），界面上就是转录里那种黄条，无新增组件与新增颜色。
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

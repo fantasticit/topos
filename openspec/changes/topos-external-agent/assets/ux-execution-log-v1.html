@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>外部 Agent · 执行日志时间线 · v1</title>
+    <style>
+      /*
+       * 配色一律取自 packages/topos-app/src/shared/theme/tokens.css 的 token 名与取值，
+       * 本文件不写任何新的颜色字面量：下面这两块是那份文件里亮 / 暗两档的逐字副本，
+       * 只抄了本稿用得到的通道。实现时直接写 hsl(var(--token))，不再复制。
+       */
+      :root {
+        --background: 0 0% 95%;
+        --foreground: 0 0% 12%;
+        --muted: 0 0% 90%;
+        --card: 0 0% 100%;
+        --border: 0 0% 92%;
+        --danger: 4 74% 52%;
+        --tone-slate: 220 9% 42%;
+        --tone-blue: 213 85% 40%;
+        --tone-violet: 265 60% 50%;
+        --tone-teal: 178 70% 30%;
+        --tone-amber: 32 90% 36%;
+        --tone-green: 152 65% 30%;
+        --radius-chip: 6px;
+        --radius-control: 8px;
+        --radius-card: 12px;
+        --radius-pill: 999px;
+        --card-padding: 16px;
+        --card-padding-compact: 12px;
+        --hover-bg: hsl(var(--foreground) / 0.04);
+        --shadow-sm: 0 1px 2px hsl(var(--foreground) / 0.06);
+        --font: ui-sans-serif, system-ui, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+        --fs-2xs: 0.8rem;
+        --fs-xs: 0.8667rem;
+        --fs-sm: 0.9333rem;
+        --fs-md: 1rem;
+        --fs-base: 1.0667rem;
+        --fs-lg: 1.1333rem;
+        --fs-xl: 1.3333rem;
+        --fs-2xl: 1.6rem;
+      }
+      [data-scheme='dark'] {
+        --background: 0 0% 8%;
+        --foreground: 0 0% 96%;
+        --muted: 0 0% 14%;
+        --card: 0 0% 11%;
+        --border: 0 0% 18%;
+        --danger: 4 80% 66%;
+        --tone-slate: 220 10% 65%;
+        --tone-blue: 213 90% 70%;
+        --tone-violet: 265 85% 76%;
+        --tone-teal: 175 60% 55%;
+        --tone-amber: 38 92% 62%;
+        --tone-green: 150 55% 58%;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: var(--font);
+        font-size: 14px;
+        line-height: 1.6;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+      }
+      main {
+        width: 1160px;
+        margin: 0 auto;
+        padding: 28px 20px 40px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: var(--fs-2xl);
+        font-weight: 600;
+      }
+      h2 {
+        margin: 32px 0 6px;
+        font-size: var(--fs-lg);
+        font-weight: 600;
+      }
+      h3 {
+        margin: 0 0 8px;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+      }
+      p.lead,
+      p.note {
+        margin: 0 0 14px;
+        color: hsl(var(--foreground) / 0.65);
+        font-size: var(--fs-xs);
+      }
+      .panel {
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        padding: var(--card-padding);
+      }
+      .frames {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+      }
+      .frame {
+        min-width: 0;
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        padding: var(--card-padding-compact);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .frameTag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.65);
+      }
+      .frameTag b {
+        color: hsl(var(--foreground));
+        font-weight: 600;
+        font-size: var(--fs-xs);
+      }
+
+      /* ---------- 摘要条 ---------- */
+      .sum {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        margin-bottom: 8px;
+        padding: 8px 10px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        background: hsl(var(--muted) / 0.5);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.65);
+      }
+      .sum b {
+        color: hsl(var(--foreground));
+        font-weight: 600;
+      }
+      .sum .jump {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 8px;
+        border: 1px solid hsl(var(--danger) / 0.4);
+        border-radius: var(--radius-control);
+        color: hsl(var(--danger));
+      }
+      .sumFacts {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+      }
+
+      /* ---------- 时间线 ---------- */
+      .timeline {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding-left: 20px;
+      }
+      .timeline::before {
+        content: '';
+        position: absolute;
+        left: 6px;
+        top: 12px;
+        bottom: 12px;
+        width: 1px;
+        background: hsl(var(--border));
+      }
+      .step {
+        position: relative;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        background: hsl(var(--card));
+        overflow: hidden;
+      }
+      .step::before {
+        content: '';
+        position: absolute;
+        left: -17px;
+        top: 15px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: hsl(var(--tone-slate));
+        box-shadow: 0 0 0 3px hsl(var(--card));
+      }
+      .step[data-outcome='ok']::before {
+        background: hsl(var(--tone-slate));
+      }
+      .step[data-outcome='error']::before {
+        background: hsl(var(--danger));
+      }
+      .step[data-outcome='running']::before {
+        background: hsl(var(--tone-blue));
+      }
+      .step[data-open='true'] {
+        box-shadow: var(--shadow-sm);
+      }
+      .stepHead {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        min-height: 38px;
+        background: transparent;
+      }
+      .step[data-open='true'] .stepHead {
+        background: var(--hover-bg);
+      }
+      .chev {
+        flex: none;
+        width: 12px;
+        color: hsl(var(--foreground) / 0.45);
+        font-size: var(--fs-2xs);
+        transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+      }
+      .step[data-open='true'] .chev {
+        transform: rotate(90deg);
+      }
+      .idx {
+        flex: none;
+        font-family: var(--font-mono);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.45);
+        font-variant-numeric: tabular-nums;
+      }
+      .kindIcon {
+        flex: none;
+        width: 16px;
+        text-align: center;
+        font-size: var(--fs-xs);
+        color: hsl(var(--tone-slate));
+      }
+      .step[data-kind='tool'] .kindIcon {
+        color: hsl(var(--tone-blue));
+      }
+      .step[data-kind='reply'] .kindIcon {
+        color: hsl(var(--tone-violet));
+      }
+      .step[data-kind='submitted'] .kindIcon {
+        color: hsl(var(--tone-teal));
+      }
+      .step[data-kind='authorization'] .kindIcon {
+        color: hsl(var(--tone-amber));
+      }
+      .step[data-kind='result'] .kindIcon {
+        color: hsl(var(--tone-green));
+      }
+      .step[data-kind='error'] .kindIcon {
+        color: hsl(var(--danger));
+      }
+      .title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: var(--fs-xs);
+      }
+      .title code {
+        font-family: var(--font-mono);
+        color: hsl(var(--foreground) / 0.75);
+      }
+      .pill {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 20px;
+        padding: 0 8px;
+        border-radius: var(--radius-pill);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--tone-slate));
+        background: hsl(var(--tone-slate) / 0.12);
+      }
+      .pill[data-outcome='ok'] {
+        color: hsl(var(--tone-green));
+        background: hsl(var(--tone-green) / 0.12);
+      }
+      .pill[data-outcome='error'] {
+        color: hsl(var(--danger));
+        background: hsl(var(--danger) / 0.12);
+      }
+      .pill[data-outcome='running'] {
+        color: hsl(var(--tone-blue));
+        background: hsl(var(--tone-blue) / 0.12);
+      }
+      .clock {
+        flex: none;
+        font-family: var(--font-mono);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.45);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stepBody {
+        display: grid;
+        grid-template-rows: 1fr;
+        border-top: 1px solid hsl(var(--border));
+      }
+      .stepBodyInner {
+        overflow: hidden;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: 76px minmax(0, 1fr);
+        gap: 4px 10px;
+        font-size: var(--fs-2xs);
+      }
+      .kv dt {
+        color: hsl(var(--foreground) / 0.55);
+      }
+      .kv dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+        font-family: var(--font-mono);
+      }
+      pre.out {
+        margin: 0;
+        padding: 8px 10px;
+        background: hsl(var(--muted));
+        border-radius: var(--radius-chip);
+        font-family: var(--font-mono);
+        font-size: var(--fs-2xs);
+        line-height: 1.5;
+        max-height: 120px;
+        overflow: hidden;
+        white-space: pre-wrap;
+      }
+      .rawBar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.55);
+        padding-top: 2px;
+        border-top: 1px dashed hsl(var(--border));
+      }
+      .rawBar b {
+        font-weight: 500;
+        color: hsl(var(--foreground) / 0.7);
+      }
+
+      /* 过渡中那一帧：body 停在 55% 高度上，用一条虚线标出终点。 */
+      .frame[data-phase='transition'] .stepBody {
+        grid-template-rows: 0.55fr;
+        position: relative;
+      }
+      .frame[data-phase='transition'] .stepBodyInner {
+        opacity: 0.55;
+        transform: translateY(-4px);
+      }
+      .ghost {
+        border: 1px dashed hsl(var(--tone-blue) / 0.7);
+        border-top: none;
+        border-radius: 0 0 var(--radius-control) var(--radius-control);
+        height: 34px;
+        margin: -1px 0 0;
+      }
+      .frame[data-phase='closed'] .stepBody {
+        display: none;
+      }
+
+      .arrowNote {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--tone-blue));
+      }
+      .arrowNote i {
+        font-style: normal;
+        font-family: var(--font-mono);
+      }
+      .cursor {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 7px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--tone-blue) / 0.14);
+        color: hsl(var(--tone-blue));
+        font-size: var(--fs-2xs);
+      }
+
+      table.motion {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: var(--fs-2xs);
+      }
+      table.motion th,
+      table.motion td {
+        border-bottom: 1px solid hsl(var(--border));
+        padding: 6px 8px;
+        text-align: left;
+        vertical-align: top;
+      }
+      table.motion th {
+        color: hsl(var(--foreground) / 0.55);
+        font-weight: 500;
+      }
+      table.motion td.mono {
+        font-family: var(--font-mono);
+      }
+
+      .states {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+      }
+      .empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 116px;
+        border: 1px dashed hsl(var(--border));
+        border-radius: var(--radius-control);
+        color: hsl(var(--foreground) / 0.55);
+        font-size: var(--fs-2xs);
+        text-align: center;
+        padding: 10px;
+      }
+      .moreBar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 6px;
+        padding: 7px 10px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.6);
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        height: 24px;
+        padding: 0 10px;
+        border-radius: var(--radius-control);
+        border: 1px solid hsl(var(--border));
+        background: hsl(var(--card));
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.8);
+      }
+      .btn[data-primary] {
+        border-color: hsl(var(--tone-blue) / 0.5);
+        color: hsl(var(--tone-blue));
+      }
+      .dark {
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        border-radius: var(--radius-card);
+        padding: 16px;
+      }
+      .deliver {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .instr {
+        padding: 8px 10px;
+        border: 1px solid hsl(var(--border));
+        border-left: 2px solid hsl(var(--tone-teal));
+        border-radius: var(--radius-control);
+      }
+      .instrTag {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.55);
+        margin-bottom: 3px;
+      }
+      .histHead {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        flex-wrap: wrap;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.6);
+      }
+      .histHead b {
+        color: hsl(var(--foreground));
+        font-size: var(--fs-xs);
+      }
+      .msg {
+        padding: 8px 10px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        font-size: var(--fs-2xs);
+        line-height: 1.6;
+      }
+      .msg[data-role='assistant'] {
+        background: hsl(var(--muted) / 0.5);
+      }
+      .msgHead {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 3px;
+        color: hsl(var(--foreground) / 0.55);
+      }
+      .who {
+        font-weight: 600;
+        color: hsl(var(--foreground) / 0.8);
+      }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        height: 17px;
+        padding: 0 7px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--tone-amber) / 0.14);
+        color: hsl(var(--tone-amber));
+      }
+      .link {
+        margin-top: 4px;
+        color: hsl(var(--tone-blue));
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.6);
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .swatch {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>外部 Agent · 执行详情 · 执行日志时间线</h1>
+      <p class="lead">
+        S20 设计初稿 · v1 · 2026-09-10 · 状态：初稿（待确认）· 数据为示意，非真实会话。
+        取代原「执行日志与工具观察」里那段把任务内部记录原样倒出的 <code>&lt;pre&gt;</code>，
+        以及「实际发送内容」里那段把整份请求体原样贴出的 JSON。
+        <b>顶部先给摘要</b>：共几步、用时多久、几步未通过，失败那几步直接点得到。
+        <b>成功不摆标记</b>——缺省就是成了，一屏十四枚绿胶囊只会把真正该看的那一行压下去；
+        只有失败、进行中、未完成、已停止才标，且各带一枚图形。
+        id / 指纹 / 进程号 / 生命周期标识退到展开后的「原始记录」里，一条不删。
+      </p>
+
+      <h2>A · 三帧：折叠 → 过渡 → 展开</h2>
+      <p class="note">
+        触发动作：指向卡片标题行按下（整行是一个可聚焦控件，Enter / Space 等效）。
+        运动方向：卡片<b>向下</b>长出正文，标题行原地不动，左侧时间线圆点是锚点。
+      </p>
+      <div class="frames">
+        <!-- 帧 1 -->
+        <div class="frame" data-phase="closed">
+          <div class="frameTag"><b>帧 1 · 折叠态</b>（0 ms）</div>
+          <div class="sum">
+            <span class="sumFacts"><b>共 16 步</b><span>用时 1 分 4 秒</span><span>未出现失败</span></span>
+          </div>
+          <div class="timeline">
+            <div class="step" data-kind="tool" data-outcome="ok" data-open="false">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">04</span>
+                <span class="kindIcon">⌘</span>
+                <span class="title">执行命令 · <code>git status --short</code></span>
+                <span class="clock">00:03</span>
+              </div>
+              <div class="stepBody">
+                <div class="stepBodyInner"></div>
+              </div>
+            </div>
+            <div class="step" data-kind="reply" data-outcome="ok" data-open="false">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">05</span>
+                <span class="kindIcon">◈</span>
+                <span class="title">Agent 回答 · 3 段 · 820 字</span>
+                <span class="clock">00:11</span>
+              </div>
+              <div class="stepBody"><div class="stepBodyInner"></div></div>
+            </div>
+          </div>
+          <div class="arrowNote">
+            <span class="cursor">▲ 按下标题行</span><i>chevron ▸ 0°</i>
+          </div>
+        </div>
+
+        <!-- 帧 2 -->
+        <div class="frame" data-phase="transition">
+          <div class="frameTag"><b>帧 2 · 展开过渡中</b>（+90 ms，约 55%）</div>
+          <div class="sum">
+            <span class="sumFacts"><b>共 16 步</b><span>用时 1 分 4 秒</span><span>未出现失败</span></span>
+          </div>
+          <div class="timeline">
+            <div class="step" data-kind="tool" data-outcome="ok" data-open="true">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">04</span>
+                <span class="kindIcon">⌘</span>
+                <span class="title">执行命令 · <code>git status --short</code></span>
+                <span class="clock">00:03</span>
+              </div>
+              <div class="stepBody">
+                <div class="stepBodyInner">
+                  <dl class="kv">
+                    <dt>命令</dt>
+                    <dd>git status --short</dd>
+                    <dt>目录</dt>
+                    <dd>/work/tree/task-3f2a</dd>
+                  </dl>
+                </div>
+              </div>
+              <div class="ghost"></div>
+            </div>
+            <div class="step" data-kind="reply" data-outcome="ok" data-open="false">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">05</span>
+                <span class="kindIcon">◈</span>
+                <span class="title">Agent 回答 · 3 段 · 820 字</span>
+                <span class="clock">00:11</span>
+              </div>
+              <div class="stepBody"><div class="stepBodyInner"></div></div>
+            </div>
+          </div>
+          <div class="arrowNote">
+            <i>↓ 高度 0fr → 1fr · 正文 opacity 0→1、translateY −4px→0 · chevron 0°→90°</i>
+          </div>
+        </div>
+
+        <!-- 帧 3 -->
+        <div class="frame" data-phase="open">
+          <div class="frameTag"><b>帧 3 · 展开态</b>（+180 ms 落定）</div>
+          <div class="sum">
+            <span class="sumFacts"><b>共 16 步</b><span>用时 1 分 4 秒</span><span>未出现失败</span></span>
+          </div>
+          <div class="timeline">
+            <div class="step" data-kind="tool" data-outcome="ok" data-open="true">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">04</span>
+                <span class="kindIcon">⌘</span>
+                <span class="title">执行命令 · <code>git status --short</code></span>
+                <span class="clock">00:03</span>
+              </div>
+              <div class="stepBody">
+                <div class="stepBodyInner">
+                  <dl class="kv">
+                    <dt>命令</dt>
+                    <dd>git status --short</dd>
+                    <dt>目录</dt>
+                    <dd>/work/tree/task-3f2a</dd>
+                    <dt>耗时</dt>
+                    <dd>1.2 秒</dd>
+                  </dl>
+                  <pre class="out">
+ M src/features/report/table.ts
+?? src/features/report/table.test.ts</pre
+                  >
+                  <div class="rawBar">▸ <b>原始记录</b>（4 条）· 工具调用标识、指纹与进程号</div>
+                </div>
+              </div>
+            </div>
+            <div class="step" data-kind="reply" data-outcome="ok" data-open="false">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">05</span>
+                <span class="kindIcon">◈</span>
+                <span class="title">Agent 回答 · 3 段 · 820 字</span>
+                <span class="clock">00:11</span>
+              </div>
+              <div class="stepBody"><div class="stepBodyInner"></div></div>
+            </div>
+          </div>
+          <div class="arrowNote">
+            <i>收起：反向 140 ms，正文收回标题行下沿；第 05 步与圆点位置不动</i>
+          </div>
+        </div>
+      </div>
+
+      <h2>B · 运动参数</h2>
+      <div class="panel">
+        <table class="motion">
+          <tr>
+            <th style="width: 120px">元素</th>
+            <th style="width: 150px">属性</th>
+            <th style="width: 190px">方向</th>
+            <th style="width: 120px">时长 / 曲线</th>
+            <th>说明</th>
+          </tr>
+          <tr>
+            <td>卡片正文</td>
+            <td class="mono">grid-template-rows</td>
+            <td>0fr → 1fr（向下）</td>
+            <td class="mono">180 ms<br />cubic-bezier(.2,0,0,1)</td>
+            <td>标题行是不动的锚，正文从它的下沿长出；收起 140 ms 反向，收回同一条边。</td>
+          </tr>
+          <tr>
+            <td>卡片正文</td>
+            <td class="mono">opacity / translateY</td>
+            <td>0 → 1 · −4px → 0</td>
+            <td class="mono">140 ms，延迟 40 ms</td>
+            <td>比高度略晚起、略早停，避免半高时正文已经满不透明、看起来像被裁掉了一半。</td>
+          </tr>
+          <tr>
+            <td>折叠箭头</td>
+            <td class="mono">transform: rotate</td>
+            <td>0° → 90°（顺时针）</td>
+            <td class="mono">160 ms</td>
+            <td>方向即状态：收起时逆时针转回，位置关系不靠记忆。</td>
+          </tr>
+          <tr>
+            <td>标题行底色</td>
+            <td class="mono">background</td>
+            <td>透明 → --hover-bg</td>
+            <td class="mono">120 ms</td>
+            <td>展开态在静止时也认得出，不只靠动画那一瞬。</td>
+          </tr>
+          <tr>
+            <td>时间线圆点</td>
+            <td class="mono">（不动）</td>
+            <td>—</td>
+            <td class="mono">—</td>
+            <td>圆点与序号在展开前后同一位置，收起时视线回得去。</td>
+          </tr>
+        </table>
+      </div>
+
+      <h2>C · 减少动态效果（prefers-reduced-motion: reduce）</h2>
+      <p class="note">
+        去掉位移与高度动画：正文<b>直接出现</b>，不再从 0fr 长出，也不再 translateY。
+        保留的是三样静止可辨的状态标记 —— 箭头字形（▸ / ▾，不转）、标题行底色、卡片投影。
+      </p>
+      <div class="frames">
+        <div class="frame" data-phase="closed">
+          <div class="frameTag"><b>折叠态</b> · 箭头 ▸ · 无底色</div>
+          <div class="sum">
+            <span class="sumFacts"><b>共 16 步</b><span>用时 1 分 4 秒</span><span>未出现失败</span></span>
+          </div>
+          <div class="timeline">
+            <div class="step" data-kind="tool" data-outcome="ok" data-open="false">
+              <div class="stepHead">
+                <span class="chev" style="transform: none">▸</span><span class="idx">04</span>
+                <span class="kindIcon">⌘</span>
+                <span class="title">执行命令 · <code>git status --short</code></span>
+                <span class="clock">00:03</span>
+              </div>
+              <div class="stepBody"><div class="stepBodyInner"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="frame" data-phase="open">
+          <div class="frameTag"><b>展开态</b> · 箭头 ▾ · 标题行底色 + 投影</div>
+          <div class="sum">
+            <span class="sumFacts"><b>共 16 步</b><span>用时 1 分 4 秒</span><span>未出现失败</span></span>
+          </div>
+          <div class="timeline">
+            <div class="step" data-kind="tool" data-outcome="ok" data-open="true">
+              <div class="stepHead">
+                <span class="chev" style="transform: none">▾</span><span class="idx">04</span>
+                <span class="kindIcon">⌘</span>
+                <span class="title">执行命令 · <code>git status --short</code></span>
+                <span class="clock">00:03</span>
+              </div>
+              <div class="stepBody">
+                <div class="stepBodyInner">
+                  <dl class="kv">
+                    <dt>命令</dt>
+                    <dd>git status --short</dd>
+                  </dl>
+                  <div class="rawBar">▸ <b>原始记录</b>（4 条）</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="frame">
+          <div class="frameTag"><b>取舍</b></div>
+          <p class="note" style="margin: 0">
+            砍掉的只有「怎么到的」这一段动画，没有砍掉「到了哪儿」：展开与折叠在静止画面上
+            由箭头字形、底色、投影三重区分，任何一重单独失效都还认得出。切换仍即时完成，
+            不用 0 ms 的 transition 假装有过渡 —— 那会在慢机器上留下一帧空白。
+          </p>
+        </div>
+      </div>
+
+      <h2>D · 状态补齐</h2>
+      <div class="states">
+        <div class="frame">
+          <div class="frameTag"><b>执行中</b>（任务 running）</div>
+          <div class="sum">
+            <span class="sumFacts"><b>共 8 步</b><span>已用 42 秒</span><span>未出现失败</span><span>1 步进行中</span></span>
+          </div>
+          <div class="timeline">
+            <div class="step" data-kind="tool" data-outcome="running" data-open="false">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">07</span>
+                <span class="kindIcon">⌘</span>
+                <span class="title">执行命令 · <code>pnpm test</code></span>
+                <span class="pill" data-outcome="running">◐ 进行中</span>
+                <span class="clock">00:42</span>
+              </div>
+              <div class="stepBody"><div class="stepBodyInner"></div></div>
+            </div>
+            <div class="step" data-kind="status" data-outcome="running" data-open="false">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">08</span>
+                <span class="kindIcon">◷</span>
+                <span class="title">状态 · 执行中</span>
+                <span class="pill" data-outcome="running">◐ 进行中</span>
+                <span class="clock">00:42</span>
+              </div>
+              <div class="stepBody"><div class="stepBodyInner"></div></div>
+            </div>
+          </div>
+          <p class="note" style="margin: 0">
+            末步保持「进行中」，不猜结果；新步骤追加在末尾，已展开的卡不被顶走。
+          </p>
+        </div>
+
+        <div class="frame">
+          <div class="frameTag"><b>已完成</b></div>
+          <div class="sum">
+            <span class="sumFacts"><b>共 12 步</b><span>用时 1 分 4 秒</span><span>未出现失败</span></span>
+          </div>
+          <div class="timeline">
+            <div class="step" data-kind="result" data-outcome="ok" data-open="false">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">12</span>
+                <span class="kindIcon">✓</span>
+                <span class="title">本轮结果 · 已完成</span>
+                <span class="clock">01:04</span>
+              </div>
+              <div class="stepBody"><div class="stepBodyInner"></div></div>
+            </div>
+          </div>
+          <p class="note" style="margin: 0">
+            结果步骤展开后给 ↑ 输入 / ↓ 输出 token 与 Agent 会话标识，与「用量」页同源。
+          </p>
+        </div>
+
+        <div class="frame">
+          <div class="frameTag"><b>失败</b> · 默认展开</div>
+          <div class="sum">
+            <span class="sumFacts"><b>共 12 步</b><span>用时 51 秒</span><span>1 步未通过</span></span>
+            <span class="jump">查看第 9 步</span>
+          </div>
+          <div class="timeline">
+            <div class="step" data-kind="error" data-outcome="error" data-open="true">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">09</span>
+                <span class="kindIcon">!</span>
+                <span class="title">执行异常</span>
+                <span class="pill" data-outcome="error">⚠ 失败</span>
+                <span class="clock">00:51</span>
+              </div>
+              <div class="stepBody">
+                <div class="stepBodyInner">
+                  <pre class="out">Credit balance is too low</pre>
+                  <div class="rawBar">▸ <b>原始记录</b>（2 条）</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="note" style="margin: 0">
+            失败的那一步<b>默认展开</b>：打开这扇窗就是为了看它，再点一次才看得到等于没做。
+          </p>
+        </div>
+
+        <div class="frame">
+          <div class="frameTag"><b>已取消</b></div>
+          <div class="sum">
+            <span class="sumFacts"><b>共 6 步</b><span>用时 19 秒</span><span>未出现失败</span><span>1 步未完成</span></span>
+          </div>
+          <div class="timeline">
+            <div class="step" data-kind="tool" data-outcome="info" data-open="false">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">05</span>
+                <span class="kindIcon">⌘</span>
+                <span class="title">执行命令 · <code>rg TODO</code></span>
+                <span class="pill">◌ 未完成</span>
+                <span class="clock">00:18</span>
+              </div>
+              <div class="stepBody"><div class="stepBodyInner"></div></div>
+            </div>
+            <div class="step" data-kind="status" data-outcome="info" data-open="false">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">06</span>
+                <span class="kindIcon">◷</span>
+                <span class="title">状态 · 已停止</span>
+                <span class="pill">◌ 已停止</span>
+                <span class="clock">00:19</span>
+              </div>
+              <div class="stepBody"><div class="stepBodyInner"></div></div>
+            </div>
+          </div>
+          <p class="note" style="margin: 0">
+            停止时开着的工具标「未完成」而不是「失败」：它没有跑砸，是被收走了。
+          </p>
+        </div>
+
+        <div class="frame">
+          <div class="frameTag"><b>空日志</b></div>
+          <div class="empty">
+            <div>这一轮还没有产生执行记录。</div>
+            <div>指令提交后，提交、授权与工具调用会按顺序出现在这里。</div>
+          </div>
+          <p class="note" style="margin: 0">
+            空态说清「什么时候会有」，不摆一个空白框让人以为界面坏了。
+          </p>
+        </div>
+
+        <div class="frame">
+          <div class="frameTag"><b>日志很长</b> · 截断与查看全部</div>
+          <div class="sum">
+            <span class="sumFacts"><b>共 91 步</b><span>用时 2 分 49 秒</span><span>未出现失败</span></span>
+          </div>
+          <div class="timeline">
+            <div class="step" data-kind="tool" data-outcome="ok" data-open="false">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">29</span>
+                <span class="kindIcon">⌘</span>
+                <span class="title">读取文件 · <code>table.ts</code></span>
+                <span class="clock">02:47</span>
+              </div>
+              <div class="stepBody"><div class="stepBodyInner"></div></div>
+            </div>
+            <div class="step" data-kind="tool" data-outcome="ok" data-open="false">
+              <div class="stepHead">
+                <span class="chev">▸</span><span class="idx">30</span>
+                <span class="kindIcon">⌘</span>
+                <span class="title">修改文件 · <code>table.ts</code></span>
+                <span class="clock">02:49</span>
+              </div>
+              <div class="stepBody"><div class="stepBodyInner"></div></div>
+            </div>
+          </div>
+          <div class="moreBar">
+            <span>仅显示最近 30 步，另有 61 步</span>
+            <span class="btn" data-primary>查看全部</span>
+          </div>
+          <div class="moreBar">
+            <span>已合并 2,190 条流式分片</span>
+            <span class="btn">加载后续日志</span>
+          </div>
+        </div>
+      </div>
+
+      <h2>E · 暗色（同一份 token，只换调色板）</h2>
+      <div class="dark" data-scheme="dark">
+        <div class="sum">
+          <span class="sumFacts"><b>共 4 步</b><span>用时 44 秒</span><span>1 步未通过</span></span>
+          <span class="jump">查看第 3 步</span>
+        </div>
+        <div class="timeline">
+          <div class="step" data-kind="submitted" data-outcome="info" data-open="false">
+            <div class="stepHead">
+              <span class="chev">▸</span><span class="idx">01</span>
+              <span class="kindIcon">✎</span>
+              <span class="title">提交指令 · 帮我把报表的排序改成按更新时间</span>
+              <span class="clock">00:00</span>
+            </div>
+            <div class="stepBody"><div class="stepBodyInner"></div></div>
+          </div>
+          <div class="step" data-kind="authorization" data-outcome="ok" data-open="false">
+            <div class="stepHead">
+              <span class="chev">▸</span><span class="idx">02</span>
+              <span class="kindIcon">⚑</span>
+              <span class="title">任务授权 · 由本人在对话中确认</span>
+              <span class="clock">00:00</span>
+            </div>
+            <div class="stepBody"><div class="stepBodyInner"></div></div>
+          </div>
+          <div class="step" data-kind="tool" data-outcome="error" data-open="true">
+            <div class="stepHead">
+              <span class="chev">▸</span><span class="idx">03</span>
+              <span class="kindIcon">⌘</span>
+              <span class="title">执行命令 · <code>pnpm -w test --filter report</code></span>
+              <span class="pill" data-outcome="error">⚠ 失败</span>
+              <span class="clock">00:36</span>
+            </div>
+            <div class="stepBody">
+              <div class="stepBodyInner">
+                <dl class="kv">
+                  <dt>目录</dt>
+                  <dd>/work/tree/task-3f2a</dd>
+                  <dt>退出</dt>
+                  <dd>1</dd>
+                </dl>
+                <pre class="out">
+FAIL  src/features/report/table.test.ts
+  × 排序按更新时间倒序 (12 ms)
+Tests  1 failed | 24 passed</pre
+                >
+                <div class="rawBar">
+                  ▸ <b>原始记录</b>（6 条）· 任务标识、授权指纹、宿主进程号、生命周期标识
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="step" data-kind="reply" data-outcome="ok" data-open="false">
+            <div class="stepHead">
+              <span class="chev">▸</span><span class="idx">04</span>
+              <span class="kindIcon">◈</span>
+              <span class="title">Agent 回答 · 2 段 · 431 字</span>
+              <span class="clock">00:44</span>
+            </div>
+            <div class="stepBody"><div class="stepBodyInner"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <h2>G · 实际发送内容：分层，不是转储</h2>
+      <p class="note">
+        此前这一段把整份请求体原样贴出来：满屏 <code>\n</code> 与 <code>\"</code>（正文本来是
+        markdown）、<code>"omittedMessages":0</code> 一类的 JSON 骨架混在正文里，而最重要的
+        那句本轮指令埋在末尾。拆成三层：本轮指令 → 共享的对话历史 → 原始请求体（默认收起）。
+      </p>
+      <div class="frames">
+        <div class="frame" style="grid-column: span 2">
+          <div class="frameTag"><b>改后</b> · 本轮指令在最前，历史按消息渲染</div>
+          <div class="deliver">
+            <div class="instr">
+              <div class="instrTag">本轮指令</div>
+              <div>同意</div>
+            </div>
+            <div class="histHead">
+              <b>共享的对话历史</b><span>2 条</span><span>因长度限制，省略了 3 条较早的消息</span>
+            </div>
+            <div class="msg" data-role="user">
+              <div class="msgHead"><span class="who">用户</span></div>
+              <div>帮我把报表的排序改成按更新时间</div>
+            </div>
+            <div class="msg" data-role="assistant">
+              <div class="msgHead">
+                <span class="who">Claude Code</span><span class="tag">◌ 已停止</span>
+                <span>正文过长，中间省略了 4,096 个字符</span>
+              </div>
+              <div>
+                <b>3. 缺三条本次引入的架构决策</b>，拟新增：<br />
+                · 相机投影用「离屏合成 + 竖条重采样」——canvas 2D 只有仿射变换画不出梯形…
+              </div>
+              <div class="link">展开剩余 1,204 个字符</div>
+            </div>
+            <div class="rawBar">▸ <b>原始请求体（排障用）</b> · 默认收起，一个字节不少</div>
+          </div>
+        </div>
+        <div class="frame">
+          <div class="frameTag"><b>改前</b> · 原样转储</div>
+          <pre class="out" style="max-height: 220px">…\n\n**3. 缺三条本次引入的架构决策**，拟新增：\n- **相机投影用「离屏合成 + 竖条重采样」**——canvas 2D 只有仿射变换画不出梯形…\n\n---\n\n## tasks.md\n\n3.2（重新生成 SmartArt 三维页截图）仍未勾选，保持原样。…","status":"cancelled"}],"omittedMessages":0,"instruction":"同意"}</pre>
+          <p class="note" style="margin: 0">
+            转义没还原、结构漏出来、没有分层——三处毛病叠在一起，用户要读的那一句在最末尾。
+          </p>
+        </div>
+      </div>
+
+      <h2>F · 图例与判据</h2>
+      <div class="panel">
+        <div class="legend">
+          <span><i class="swatch" style="background: hsl(var(--tone-slate))"></i>缺省（成功）· 不摆标记</span>
+          <span><i class="swatch" style="background: hsl(var(--danger))"></i>⚠ 失败 / 异常</span>
+          <span><i class="swatch" style="background: hsl(var(--tone-blue))"></i>◐ 进行中</span>
+          <span><i class="swatch" style="background: hsl(var(--tone-amber))"></i>◌ 未完成 / 已停止</span>
+        </div>
+        <p class="note" style="margin: 12px 0 0">
+          第一屏不出现的：任务标识、授权指纹、宿主进程号、生命周期标识、修订号、内部会话标识。
+          它们<b>没有被删</b>，全部落在每一步的「原始记录」折叠段里，展开即是逐条原文，
+          排障仍拿得到证据。颜色不是唯一区分手段：每一枚状态标记都带文字和一枚图形，
+          而成功那一档干脆不摆——<b>当一个字段在十五行里有十四行取同一个值时，它已经不携带
+          信息了</b>，只是在制造视觉锚点。
+        </p>
+      </div>
+    </main>
+  </body>
+</html>
