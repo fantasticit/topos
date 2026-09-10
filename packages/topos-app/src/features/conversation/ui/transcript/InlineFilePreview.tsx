@@ -170,6 +170,7 @@ export function InlineFilePreview(props: {
           aria-label="在右侧预览栏中放大查看"
           title="在右侧预览栏中放大查看"
           data-artifact-open={props.artifactId}
+          data-inline-file-zoom={props.artifactId}
           icon={<PanelRight size={14} />}
           onClick={view.openSide}
         />

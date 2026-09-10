@@ -132,6 +132,9 @@ export function TranscriptPane(props: {
   libraryOmitted?: number;
   onOpenLibrary?: () => void;
   onOpenFile?: (id: string) => void;
+  /** 工作区级那份预览此刻摆的是哪一件，以及怎么关掉它。内嵌卡的互斥盯的是这一格。 */
+  sidePreviewId?: string | undefined;
+  onCloseSidePreview?: (() => void) | undefined;
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
   onExplain?: (id: string) => Promise<ArtifactExplanation | undefined>;
   scrollPaneRef?: ((node: HTMLDivElement | null) => void) | undefined;
@@ -174,6 +177,16 @@ export function TranscriptPane(props: {
    */
   const libraryIndex = useMemo(() => libraryIndexOf(props.library ?? []), [props.library]);
   const onOpenFile = mentionFileOpener(props, libraryIndex, setPreview, setExplained);
+  /*
+   * **此刻真正立着的那份预览是谁。** 宿主给了 `onOpenFile` 时立起来的是工作区级那份
+   * （`props.sidePreviewId`），没给时才是本地这份。内嵌卡的互斥要盯的是**立着的那一份**——
+   * 盯错了状态的下场是判据恒假、互斥一次都不触发，而组件孤立态的用例照样全绿。
+   */
+  const sidePreviewId = props.sidePreviewId ?? preview?.id;
+  const closeSidePreview = () => {
+    props.onCloseSidePreview?.();
+    setPreview(null);
+  };
   /*
    * **先过滤，再取末尾那一窗。**
    *
@@ -283,8 +296,8 @@ export function TranscriptPane(props: {
                 onOpenLibrary={props.onOpenLibrary}
                 {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
                 {...(props.onRetrieve === undefined ? {} : { onRetrieve: props.onRetrieve })}
-                {...(preview === null ? {} : { sidePreviewId: preview.id })}
-                onCloseSidePreview={() => setPreview(null)}
+                {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
+                onCloseSidePreview={closeSidePreview}
                 {...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog })}
               />
             );
@@ -910,7 +923,21 @@ function mentionFileOpener(
     return undefined;
   }
   return (id: string) => {
-    props.onOpenFile?.(id);
+    /*
+     * **同一份内容只开一处。**
+     *
+     * 这里从前先 `onOpenFile?.(id)`（工作区级那份预览）**再**自己 `openLibraryRow`
+     * 到转录本地那份——两套互不知情的状态同时立起来，用户点一次得到两块一模一样的
+     * 面板；而栅格靠本地那份的 `data-preview-open` 换档，关掉其中一份另一份还立着，
+     * 转录列宽就再也收不回去。
+     *
+     * 宿主给了 `onOpenFile` 就整条交给它（它自己既开预览也接解释，见
+     * `use-workspace-navigation.ts` 的 `openArtifactRow`）；本地那份**只在没有它时兜底**。
+     */
+    if (props.onOpenFile !== undefined) {
+      props.onOpenFile(id);
+      return;
+    }
     if (props.onRetrieve === undefined && props.onExplain === undefined) {
       return;
     }

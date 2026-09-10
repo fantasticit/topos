@@ -137,6 +137,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                         props.onOpenLibrary();
                       }}
                       onOpenFile={view.openTranscriptArtifact}
+                      {...(visiblePreview === null ? {} : { sidePreviewId: visiblePreview.id })}
+                      onCloseSidePreview={() => view.setTranscriptPreview(null)}
                       {...(props.onRetrieve === undefined ? {} : { onRetrieve: props.onRetrieve })}
                       {...(props.subagentLog === undefined
                         ? {}
