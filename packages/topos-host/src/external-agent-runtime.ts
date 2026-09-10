@@ -60,9 +60,10 @@ export async function closeExternalRuntime(host: ToposHost): Promise<void> {
  * 团队名单与 `access` 定死；`authorize` 那道闸问的是"用户点没点过同意"，而组建团队、
  * 给成员配 Agent 与档位时他点过了。
  *
- * 结论从**收件箱**取而不是从 `ExternalTask` 上读：`ExternalTurnSummary.text` 是**指令**，
- * 最终回复走 provider 的消息流，落点正是收件箱那一份 `bodyText`
- * （`task-execution.ts` 的 `deliver`）。
+ * 结论从**任务自己的结果 blob** 取，不从 `ExternalTurnSummary.text` 读（那是**指令**），
+ * 也不从收件箱读——收件箱属于「@ 出来的那条路」，团长的每一步都会把它读空并删掉，
+ * 详见 `memberTaskRunnerOf` 里那段注释与
+ * `openspec/changes/topos-team-external-convergence/diagnosis-team-dispatch.md`。
  */
 /** 三家的执行体，**一份池子**：`@` 出来的外部 Agent 与团队成员共用它，收场也共用。 */
 function adaptersOf(
@@ -95,6 +96,15 @@ export function memberTaskRunnerOf(
         project: request.project,
         access: request.access,
         delivery: request.delivery,
+        /*
+         * **说清这条任务是谁派的。**
+         *
+         * 少了这一格，它在团长自己的对话面上与一条 `@` 出来的外部任务完全同形，而团长
+         * 手里正好装着 `external_agent_cancel`——实测两次，任务起跑 5 秒与 18 秒后被团长
+         * 当成「重复派发」停掉，成员那一侧收到的是「这一轮被中断」。带上它之后，
+         * 这条任务既不进团长的收件箱，也不接受他那张工具面上的任何动作。
+         */
+        origin: 'member',
         ownerSessionId,
         sessionId: `member-${randomUUID()}`,
         workspaceId,
@@ -124,13 +134,19 @@ export function memberTaskRunnerOf(
     } finally {
       request.signal.removeEventListener('abort', stop);
     }
-    const entries = await manager.inbox(ownerSessionId, workspaceId);
-    const mine = entries.find(
-      (entry) => entry.taskId === task.id && typeof entry.bodyText === 'string',
-    );
+    /*
+     * **结论从任务自己身上取，不从团长的收件箱取。**
+     *
+     * 收件箱是「@ 出来的那条路把结论送回用户对话」的专用通道：`finish()` 写完它，紧接着
+     * 就调 `resultReady`，而后者把整个收件箱读空、写进团长的会话日志、然后删掉那份 doc,
+     * 之后才落终态。等 `wait` 返回再去读，读到的**必然**是空——这不是竞态，是确定顺序。
+     * 实测两次：结论 2469 与 2839 字，30–40 毫秒后团队看板上写的是「没有交回结论」。
+     *
+     * `settled.result` 指的是 `finish()` 写收件箱时用的**同一份字节**，不是另开一条流。
+     */
     return {
       status: settled.status,
-      text: typeof mine?.bodyText === 'string' ? mine.bodyText : '',
+      text: settled.result === undefined ? '' : await manager.options.journal.text(settled.result),
       ...(settled.error === undefined ? {} : { error: settled.error }),
     };
   };

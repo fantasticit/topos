@@ -52,6 +52,7 @@ import { SUBAGENT_CONFIG_KEY, SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent
 
 import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
 import { authorize } from './authority.js';
+import { memberBoardBody, memberFailureReason } from './member-failure.js';
 import type { MemberRegistry } from './member-registry.js';
 import { blackboardFor, teamConfigOf, TEAM_CONFIG_KEY, type TeamRuntimeConfig } from './runtime.js';
 import { TEAM_TOOL_NAMES } from './tools.js';
@@ -569,13 +570,14 @@ function caughtOutcomeOf(
   signal: AbortSignal,
 ): { readonly status: MemberTerminalStatus; readonly reason: string } {
   if (signal.aborted) {
-    return { status: 'interrupted', reason: abortReasonOf(signal) ?? '成员已被中断' };
+    return {
+      status: 'interrupted',
+      reason: memberFailureReason(abortReasonOf(signal) ?? '这一位在交回结论前被停止'),
+    };
   }
   return {
     status: 'failed',
-    reason:
-      `成员执行时出错：${error instanceof Error ? error.message : String(error)}。` +
-      '这一条工作项没有产出，可重新指派给该成员，或改交给另一位。',
+    reason: memberFailureReason(error instanceof Error ? error.message : String(error)),
   };
 }
 
@@ -661,10 +663,11 @@ export function createMemberStarter(
           // **判的是成员自己那条信号**：父运行的信号从这一轮起与它无关了。
           status = statusOf(result.status === 'ok', ticket.signal.aborted);
           if (status !== 'completed') {
-            reason =
+            reason = memberFailureReason(
               abortReasonOf(ticket.signal) ??
-              result.error?.message ??
-              terminalTextOf(status, result);
+                result.error?.message ??
+                terminalTextOf(status, result),
+            );
           }
         } else {
           // 外部 Agent 看到的完整输入先落日志，再跨进程或网络发出。
@@ -685,7 +688,9 @@ export function createMemberStarter(
           });
           status = statusOf(true, ticket.signal.aborted);
           if (status !== 'completed') {
-            reason = abortReasonOf(ticket.signal) ?? '成员已被中断';
+            reason = memberFailureReason(
+              abortReasonOf(ticket.signal) ?? '这一位在交回结论前被停止',
+            );
           }
         }
       } catch (error) {
@@ -957,10 +962,7 @@ async function postToBoard(
     return;
   }
   const blackboard = blackboardFor(parent, team);
-  const body =
-    input.reason === undefined
-      ? input.summary
-      : `${input.summary}\n\n（未正常收尾：${input.reason}）`;
+  const body = memberBoardBody(input.summary, input.reason);
   const content = [body, input.superseded ? SUPERSEDED_NOTE : '']
     .filter((one) => one.trim() !== '')
     .join('\n\n');

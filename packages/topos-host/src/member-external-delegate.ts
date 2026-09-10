@@ -140,15 +140,22 @@ function clipTail(text: string, limit: number): string {
   return one.length > limit ? `…${one.slice(one.length - limit)}` : one;
 }
 
-/** 没跑成那句话。**provider 自己说的优先**，它才知道这一次是怎么砸的。 */
+/**
+ * 没跑成那句话。**provider 自己说的优先**，它才知道这一次是怎么砸的。
+ *
+ * **这一层只答「发生了什么 · 为什么」，不答「下一步」**——「重新指派」这个动作只有团队
+ * 那一侧知道它存在，由 `plugin-team` 的 `memberFailureReason` 统一补上。两边各写一遍的
+ * 后果实测过：一段话里「重新指派」出现三次，中间还夹着一个由两处各收一次尾拼出来的
+ * 「。。」。
+ */
 function failureOf(label: string, status: string, said: string | undefined): string {
   if (said !== undefined && said.trim() !== '') {
-    return `${label} 未能完成这项工作：${clipTail(said, TAIL_LIMIT)} 请按这句话处理后重新指派；若提示未登录或额度不足，需要先在该命令行工具里完成登录。`;
+    return `${label} 未能完成这项任务，它返回的信息是：${clipTail(said, TAIL_LIMIT)}`;
   }
   if (status === 'cancelled') {
-    return `${label} 的这一轮被中断，结论没能交回。`;
+    return `${label} 的这一轮在交回结论前被停止`;
   }
-  return `${label} 没有交回结论。请确认它在本机可以正常启动并已完成登录，然后重新指派。`;
+  return `${label} 没有交回结论，通常是它在本机尚未完成登录，或启动时就退出了`;
 }
 
 export function externalMemberDelegate(options: MemberExternalDelegateOptions): MemberDelegate {

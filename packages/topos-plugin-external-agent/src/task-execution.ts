@@ -1,5 +1,6 @@
 import { EXTERNAL_LANGUAGE_DIRECTIVE } from './conversation-context.js';
 import { workspacePrefix, scopeKey } from './scope.js';
+import { deliversToOwnerInbox } from './delivery.js';
 import type { ProviderEvent, ProviderResult } from './ports.js';
 import type { ExternalManagerOptions, ExternalTask, TaskInstruction } from './task-types.js';
 import type { TaskRepository } from './task-repository.js';
@@ -195,10 +196,12 @@ async function finish(
     result: blob,
     text: `外部任务 ${task.profile.name}（${task.id}）执行结果：\n状态：${result.status}\n${result.error === undefined ? '' : `错误：${result.error}\n`}${text}`,
   };
-  await options.docs.write(
-    `${workspacePrefix(task)}/inbox/${scopeKey(task.ownerSessionId)}/${instruction.id}.json`,
-    JSON.stringify(inbox),
-  );
+  if (deliversToOwnerInbox(task)) {
+    await options.docs.write(
+      `${workspacePrefix(task)}/inbox/${scopeKey(task.ownerSessionId)}/${instruction.id}.json`,
+      JSON.stringify(inbox),
+    );
+  }
   await options.resultReady?.(task);
   // 完成可见之前，其他执行者必须已经能读到这一轮的持久结果。
   delivered();

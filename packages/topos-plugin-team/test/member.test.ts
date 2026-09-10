@@ -159,7 +159,12 @@ describe('外部 Agent 成员', () => {
     const outcome = await started.done;
 
     expect(outcome.status).toBe('interrupted');
-    expect(outcome.reason).toBe('用户手动停止');
+    /*
+     * 判据是**「谁掐的」这句话进得了终态**，不是那段话逐字长什么样：用户按停、会话归档、
+     * 墙钟上限到点三者在信号上完全同形，分得开全靠这一句。外面那层「下一步」由
+     * `member-failure.ts` 统一补，措辞归它管（`rules/user-facing-copy.md` 禁止断言文案）。
+     */
+    expect(outcome.reason).toContain('用户手动停止');
   });
 
   /*

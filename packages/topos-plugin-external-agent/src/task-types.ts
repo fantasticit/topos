@@ -30,7 +30,21 @@ export interface ExternalTurnSummary {
   readonly usage?: import('./ports.js').ProviderUsage;
   readonly finishedAt?: number;
 }
+/**
+ * **这条任务是谁派的。**
+ *
+ * 缺省（不写）是用户在对话里 `@` 出来的那一次；`'member'` 是团队成员的执行体——
+ * 团长派的活，跑在成员的名义下。
+ *
+ * 这一格只做**收窄**，不做放行：带着它的任务不进派活方的对话收件箱，也不接受按任务标识
+ * 发起的外部 Agent 工具动作（见 `tools.ts`）。少了它，成员任务在团长自己的对话面上与一条
+ * `@` 出来的任务完全同形，而团长手里正好有 `external_agent_cancel`——实测两次，
+ * 任务起跑 5 秒与 18 秒后被团长当成「重复派发」清理掉了。
+ * 原委见 `openspec/changes/topos-team-external-convergence/diagnosis-team-dispatch.md`。
+ */
+export type ExternalTaskOrigin = 'member';
 export interface ExternalTask {
+  readonly origin?: ExternalTaskOrigin;
   readonly settlements?: readonly {
     readonly instruction: TaskInstruction;
     readonly status: 'failed' | 'cancelled';
@@ -114,6 +128,8 @@ export interface ExternalManagerOptions {
   ) => Promise<void>;
 }
 export interface DispatchExternalTask {
+  /** 见 {@link ExternalTaskOrigin}。缺省即「用户 @ 出来的那一次」。 */
+  readonly origin?: ExternalTaskOrigin;
   readonly delivery?: 'conversation';
   /**
    * 这一位在本机能做到什么份上（见 `ports.ts` 的 `ExternalAccess`）。

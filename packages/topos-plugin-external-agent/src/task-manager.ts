@@ -80,6 +80,7 @@ export class ExternalManager {
     const directory = await this.options.workspace.prepare(id, request.project);
     const at = Date.now();
     const task: ExternalTask = {
+      ...(request.origin === undefined ? {} : { origin: request.origin }),
       ...(request.delivery === undefined ? {} : { delivery: request.delivery }),
       userId: this.options.userId,
       id,
