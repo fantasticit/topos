@@ -12,12 +12,14 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+import type { DispatchExternalTask } from '@topos/plugin-external-agent';
+
 import { memberTaskRunnerOf } from '@/external-agent-runtime.js';
 
 const REPORT = '已按要求清理工作树，HEAD 仍是 e7439890。';
 
 function managerOf(overrides: Record<string, unknown> = {}) {
-  const dispatch = vi.fn(async () => ({ id: 'task-1' }));
+  const dispatch = vi.fn(async (_task: DispatchExternalTask) => ({ id: 'task-1' }));
   const manager = {
     dispatch,
     wait: vi.fn(async () => ({
@@ -46,6 +48,7 @@ const request = {
   project: '/ws',
   access: { level: 'workspace-write' as const },
   delivery: 'conversation' as const,
+  member: '清理工',
 };
 
 describe('成员任务的结论回收', () => {

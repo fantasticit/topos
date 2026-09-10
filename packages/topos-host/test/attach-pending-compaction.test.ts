@@ -43,7 +43,13 @@ it('其余帧一条不动', () => {
     kind: 'exec',
     input: {},
   });
-  const finished = journal.event({ type: 'tool.finished', callId: 'turn:bash', status: 'ok' });
+  const finished = journal.event({
+    type: 'tool.finished',
+    callId: 'turn:bash',
+    kind: 'exec',
+    name: 'Bash',
+    status: 'ok',
+  });
   const kept = attachFrames({
     journal: undefined,
     remembered: [started, finished],

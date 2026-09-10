@@ -43,6 +43,7 @@ const request = {
   project: '/ws',
   access: { level: 'workspace-write' as const },
   delivery: 'conversation' as const,
+  member: '清理工',
 };
 
 describe('成员中止', () => {

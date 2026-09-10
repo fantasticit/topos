@@ -5,7 +5,6 @@
  * 形状的又一个实例——接缝与 `thumbnail` 那一格早就在，一个提供方都没有。所以这一份
  * 从 `createDesktopHost` 起，走真实的对象库与真实的 RPC 分派，不搭任何替身。
  */
-import { rm } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 
 import { describe, expect, it } from 'vitest';
@@ -113,7 +112,16 @@ describe('桌面宿主的图片缩略图装配', () => {
 
       expect(outcome.provider).not.toBe('image-thumbnail@1');
     } finally {
-      await rm(home, { recursive: true, force: true }).catch(() => undefined);
+      /*
+       * **临时目录交给 `disposeTestHost` 删，这里不许抢在它前面。**
+       *
+       * 它的顺序是「先等审计写入落定 → 再 dispose → 最后释放目录」（`support.ts`）。
+       * 抢先 `rm` 掉 home，审计的 `cleanupExpired` 就写在一个已经不存在的目录上、
+       * 当场 reject，`waitForAuditCleanup` 于是抛 `测试审计清理失败`。
+       *
+       * 这条在普通 `vitest run` 下时序侥幸没撞上，**只在 `--coverage`（更慢）时红**——
+       * 而推送门禁跑的正是 `test:coverage`。
+       */
       await disposeTestHost(host, home);
     }
   });
@@ -153,8 +161,7 @@ describe('桌面宿主的图片缩略图装配', () => {
       });
       expect(ofText).toMatchObject({ result: { state: 'none' } });
     } finally {
-      host.dispose();
-      await rm(home, { recursive: true, force: true });
+      await disposeTestHost(host, home);
     }
   });
 });
