@@ -20,6 +20,7 @@ import { PROCESS_KIND_LABELS, processState } from '@/shared/lib/process-names.js
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 import { AgentProductIcon } from '@topos/ui/shared/ui/AgentProductIcon.js';
+import { localAgentLabelOf, productProviderOf } from '@/shared/lib/local-agent-label.js';
 
 /*
  * 数据形状住在 `team-board-data.ts`，**这里只再导出一次**：调用点分两类，一类要画它、
@@ -87,21 +88,12 @@ function runtimeLabelOf(member: TeamMemberRow): string {
   if (execution.kind === 'a2a') {
     return '远程服务';
   }
-  if (execution.provider === 'claude-code') {
-    return '本机 · Claude Code';
-  }
-  if (execution.provider === 'codex') {
-    return '本机 · Codex';
-  }
-  return `本机 · ${execution.provider}`;
+  return `本机 · ${localAgentLabelOf(execution.provider)}`;
 }
 
 function runtimeIconOf(member: TeamMemberRow) {
-  const execution = member.execution;
-  return execution?.kind === 'local-cli' &&
-    (execution.provider === 'claude-code' || execution.provider === 'codex') ? (
-    <AgentProductIcon provider={execution.provider} />
-  ) : undefined;
+  const provider = productProviderOf(member.execution);
+  return provider === undefined ? undefined : <AgentProductIcon provider={provider} />;
 }
 
 function MemberCard(props: { member: TeamMemberRow }) {

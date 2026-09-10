@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createClaudeAdapter } from '@/providers/claude.js';
 import { createCodexAdapter } from '@/providers/codex.js';
+import { createGeminiAdapter } from '@/providers/gemini.js';
 import type { ExternalAccess, ProviderTurn } from '@/ports.js';
 import { fakeProcess, output } from '@test/fake-process.js';
 
@@ -126,6 +127,37 @@ describe('Codex 的授权档位', () => {
     return (start?.params as Record<string, unknown> | undefined)?.sandbox;
   }
 
+  async function codexStart(access?: ExternalAccess): Promise<unknown> {
+    const requests: Record<string, unknown>[] = [];
+    const supervisor = fakeProcess((launch, input) => {
+      const request = JSON.parse(input) as Record<string, unknown>;
+      requests.push(request);
+      if (request.method === 'initialize') {
+        output(launch, { id: request.id, result: {} });
+      }
+      if (request.method === 'thread/start') {
+        output(launch, { id: request.id, result: { thread: { id: 'thread-1' } } });
+      }
+      if (request.method === 'turn/start') {
+        output(launch, { id: request.id, result: { turn: { id: 'turn-1' } } });
+        output(launch, {
+          method: 'turn/completed',
+          params: { threadId: 'thread-1', turn: { id: 'turn-1', status: 'completed' } },
+        });
+      }
+    });
+    await createCodexAdapter(supervisor, { PATH: 'p' }).run({
+      profile: { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true },
+      cwd: process.cwd(),
+      prompt: '干活',
+      signal: new AbortController().signal,
+      async emit() {},
+      ...(access === undefined ? {} : { access }),
+    });
+    const start = requests.find((one) => one.method === 'thread/start');
+    return (start?.params as Record<string, unknown> | undefined)?.config;
+  }
+
   it('不给档位时仍是完全放行', async () => {
     expect(await codexSandbox()).toBe('danger-full-access');
   });
@@ -133,5 +165,91 @@ describe('Codex 的授权档位', () => {
   it('只读与可写各自落到自己那一档', async () => {
     expect(await codexSandbox({ level: 'read-only' })).toBe('read-only');
     expect(await codexSandbox({ level: 'workspace-write' })).toBe('workspace-write');
+  });
+
+  /*
+   * **额外可达目录走配置覆盖，不是 `--add-dir`。**
+   *
+   * app-server 的 `ThreadStartParams` 没有这样一个字段，但它有 `config`
+   * （`additionalProperties: true`，等价于 CLI 的 `-c` 点路径覆盖），而
+   * `SandboxWorkspaceWrite.writable_roots` 收的正是一份目录清单。两者都在本机
+   * `codex app-server generate-json-schema` 出来的 schema 里逐字核对过。
+   *
+   * **只在可写档下给**：只读档整盘可读、放行档没有限制，那两档给了也只是噪音。
+   */
+  it('可写档把额外目录交成 writable_roots', async () => {
+    const config = await codexStart({ level: 'workspace-write', extraDirs: ['/ws', '/data'] });
+
+    expect(config).toEqual({ sandbox_workspace_write: { writable_roots: ['/ws', '/data'] } });
+  });
+
+  it('只读档与放行档不写这一格', async () => {
+    expect(await codexStart({ level: 'read-only', extraDirs: ['/ws'] })).toBeUndefined();
+    expect(await codexStart({ level: 'full', extraDirs: ['/ws'] })).toBeUndefined();
+  });
+
+  it('没有额外目录时一个字都不加', async () => {
+    expect(await codexStart({ level: 'workspace-write' })).toBeUndefined();
+  });
+});
+
+/**
+ * **Gemini 的三档与另外两家一一对应**，参数在本机 `gemini --help` 上逐字核对过：
+ * `--approval-mode` 的 choices 是 `default` / `auto_edit` / `yolo` / `plan`，其中
+ * `plan` 明写着 read-only mode；额外目录那一格叫 `--include-directories`。
+ */
+describe('Gemini 的授权档位', () => {
+  async function geminiArgs(access?: ExternalAccess): Promise<readonly string[]> {
+    const supervisor = fakeProcess((launch) => {
+      output(launch, { type: 'result', subtype: 'success', is_error: false });
+    });
+    await createGeminiAdapter(supervisor, { PATH: 'p' }).run({
+      profile: {
+        id: 'gemini',
+        name: 'Gemini CLI',
+        provider: 'gemini',
+        command: 'gemini',
+        enabled: true,
+      },
+      cwd: process.cwd(),
+      prompt: '干活',
+      signal: new AbortController().signal,
+      async emit() {},
+      ...(access === undefined ? {} : { access }),
+    });
+    return supervisor.launches[0]?.args ?? [];
+  }
+
+  it('不给档位时一字不变：仍是 yolo', async () => {
+    const args = await geminiArgs();
+
+    expect(args).toContain('yolo');
+    expect(args).not.toContain('--include-directories');
+  });
+
+  it('只读的成员落到 plan，那一档才是真的只读', async () => {
+    const args = await geminiArgs({ level: 'read-only' });
+
+    expect(args).toContain('plan');
+    expect(args).not.toContain('yolo');
+  });
+
+  it('可写的成员落到 auto_edit，仍然不是全部放行', async () => {
+    const args = await geminiArgs({ level: 'workspace-write' });
+
+    expect(args).toContain('auto_edit');
+    expect(args).not.toContain('yolo');
+  });
+
+  it('显式选了完全放行才给 yolo', async () => {
+    expect(await geminiArgs({ level: 'full' })).toContain('yolo');
+  });
+
+  it('额外目录逐个交出去', async () => {
+    const args = await geminiArgs({ level: 'workspace-write', extraDirs: ['/ws', '/data'] });
+
+    expect(args.filter((one) => one === '--include-directories')).toHaveLength(2);
+    expect(args).toContain('/ws');
+    expect(args).toContain('/data');
   });
 });

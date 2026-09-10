@@ -19,12 +19,37 @@ export function createCodexAdapter(
 
 /**
  * 档位 → Codex 的 `sandbox`。见 {@link ExternalAccess}；不给即最宽那一档。
+ *
+ * 三个字面量与协议 schema 里的 `SandboxMode` 枚举逐字一致
+ * （`read-only` / `workspace-write` / `danger-full-access`，本机
+ * `codex app-server generate-json-schema` 实测）。
  */
 function codexSandbox(access: ExternalAccess | undefined): string {
   if (access === undefined || access.level === 'full') {
     return 'danger-full-access';
   }
   return access.level;
+}
+
+/**
+ * **cwd 之外还够得着哪些，走配置覆盖。**
+ *
+ * `ThreadStartParams` 上没有这样一个字段，但它有 `config`
+ * （`additionalProperties: true`，等价于命令行 `-c` 的点路径覆盖），而
+ * `SandboxWorkspaceWrite.writable_roots` 收的正是一份目录清单——两者都在本机生成的
+ * 协议 schema 里核对过。
+ *
+ * **只在可写档下给**：只读档整盘可读、放行档没有限制，那两档写了也只是噪音，
+ * 而噪音会让后来的人以为这一格在那两档上也起作用。
+ */
+function codexWritableRoots(access: ExternalAccess | undefined): {
+  readonly config?: Record<string, unknown>;
+} {
+  const roots = access?.extraDirs ?? [];
+  if (access?.level !== 'workspace-write' || roots.length === 0) {
+    return {};
+  }
+  return { config: { sandbox_workspace_write: { writable_roots: [...roots] } } };
 }
 
 async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn): Promise<string> {
@@ -45,6 +70,7 @@ async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn)
      * `danger-full-access` 那一个是本插件原本就在用的，另外两个装上之后应当再核一次。
      */
     sandbox: codexSandbox(turn.access),
+    ...codexWritableRoots(turn.access),
     ...(turn.profile.model === undefined ? {} : { model: turn.profile.model }),
   };
   const response = await rpc.request(

@@ -209,15 +209,20 @@ describe('成员走外部 provider', () => {
 });
 
 /**
- * **够不着的目录要当场说出来。**
+ * **三家的额外可达目录都真的传得下去。**
  *
- * Codex 那条走 app-server 的 `thread/start`，而"cwd 之外还够得着哪些"在那份 RPC 上
- * 怎么表达，本仓没有一手证据。静默丢掉的后果实测过：成员够不着输入，四个工作项全部
- * 卡在第一步，屏幕上一个字都没有。
+ * 这里曾经有过一条降级：Codex 走 app-server 的 `thread/start`，而"cwd 之外还够得着
+ * 哪些"在那份 RPC 上怎么表达，当时没有一手证据，于是配了额外目录的 Codex 成员会收到
+ * 一句明确的失败——那比静默丢掉好，但仍然是派不动。
+ *
+ * 后来在本机跑 `codex app-server generate-json-schema` 拿到了协议 schema：
+ * `ThreadStartParams.config` 是任意对象（等价于 `-c` 的配置覆盖），而
+ * `SandboxWorkspaceWrite.writable_roots` 收的正是一份目录清单。降级因此撤掉了，
+ * 落点在 provider 那一层（`providers/codex.ts` 的 `codexWritableRoots`）。
  */
-describe('Codex 暂时表达不了额外可访问目录', () => {
-  it('配了就当场说清楚，并给得出两条下一步', async () => {
-    const { failed } = await runDelegate({
+describe('三家都传得下额外可达目录', () => {
+  it('Codex 也照常派得出去，目录交给 provider 去落', async () => {
+    const { summary, turn } = await runDelegate({
       profile: profileOf({
         displayName: 'Codex',
         runtime: { kind: 'local-cli', provider: 'codex', command: '/opt/bin/codex' },
@@ -225,18 +230,21 @@ describe('Codex 暂时表达不了额外可访问目录', () => {
       } as Partial<AgentProfile>),
     });
 
-    expect(String(failed)).toContain('Codex');
-    expect(String(failed)).toContain('Claude Code');
+    expect(summary).toBe('干完了');
+    expect(turn?.access?.extraDirs).toEqual(['/data/inbox']);
   });
 
-  it('没配就照常派得出去', async () => {
-    const { summary } = await runDelegate({
+  it('Gemini 是第三家，同一条路一个字不改', async () => {
+    const { summary, turn } = await runDelegate({
       profile: profileOf({
-        displayName: 'Codex',
-        runtime: { kind: 'local-cli', provider: 'codex', command: '/opt/bin/codex' },
+        displayName: 'Gemini CLI',
+        runtime: { kind: 'local-cli', provider: 'gemini', command: '/opt/bin/gemini' },
       } as Partial<AgentProfile>),
+      writable: false,
     });
 
     expect(summary).toBe('干完了');
+    expect(turn?.profile.provider).toBe('gemini');
+    expect(turn?.access?.level).toBe('read-only');
   });
 });

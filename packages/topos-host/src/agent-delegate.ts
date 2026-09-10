@@ -41,6 +41,7 @@ export function definedEnvironment(
 const LOCAL_LABELS = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
+  gemini: 'Gemini CLI',
 } as const;
 
 export function memberExecutionOf(profile: AgentProfile): MemberExecutionRuntime {
@@ -69,7 +70,7 @@ export function memberRuntimeLabelOf(profile: AgentProfile): string | undefined 
   if (profile.runtime.kind !== 'local-cli') {
     return undefined;
   }
-  const product = profile.runtime.provider === 'codex' ? '本机 Codex' : '本机 Claude Code';
+  const product = `本机 ${LOCAL_LABELS[profile.runtime.provider]}`;
   /*
    * **工作目录也要说出来。** 团长写工作项细节时要给出必读文件的路径，而那些路径的基准
    * 是成员那一侧的起点，不是工作区根。不告诉它这一条，它写出来的清单成员一个都打不开

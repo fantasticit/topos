@@ -1,6 +1,16 @@
 import { useId } from 'react';
 
-export type AgentProductProvider = 'claude-code' | 'codex';
+export type AgentProductProvider = 'claude-code' | 'codex' | 'gemini';
+
+/**
+ * Gemini 那份图形与外部 Agent 配置页用的是**同一份资源**（`topos-app` 的
+ * `provider-icons.ts`，来源与许可见 `public/licenses/external-agent-icons.txt`，
+ * 随应用分发）。那边存的是 data URI，这边要的是能跟着主题走的内联 SVG，因此形状照抄、
+ * 不另找一份——两份不同来源的品牌图会在同一个界面上并排出现，而没有人说得清为什么。
+ *
+ * **渐变的 id 必须按实例去重**：原始 SVG 里写死的那三个 id 在同一页出现两次就会互相
+ * 覆盖，第二个实例拿到的是第一个的渐变。Codex 那一档为同一件事已经在用 `useId`。
+ */
 
 export function AgentProductIcon(props: { readonly provider: AgentProductProvider }) {
   const gradientId = `agent-codex-${useId().replaceAll(':', '')}`;
@@ -21,6 +31,9 @@ export function AgentProductIcon(props: { readonly provider: AgentProductProvide
         />
       </svg>
     );
+  }
+  if (props.provider === 'gemini') {
+    return <GeminiIcon />;
   }
   return (
     <svg
@@ -51,6 +64,50 @@ export function AgentProductIcon(props: { readonly provider: AgentProductProvide
           <stop offset=".5" stopColor="#7A9DFF" />
           <stop offset="1" stopColor="#3941FF" />
         </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
+const GEMINI_PATH =
+  'M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z';
+
+/** 三层渐变叠在同一个形状上，与原始资源逐点一致；只有渐变的 id 按实例重编。 */
+const GEMINI_GRADIENTS = [
+  { color: '#08B962', x1: '7', x2: '11', y1: '15.5', y2: '12', offset: '1' },
+  { color: '#F94543', x1: '8', x2: '11.5', y1: '5.5', y2: '11', offset: '1' },
+  { color: '#FABC12', x1: '3.5', x2: '17.5', y1: '13.5', y2: '12', offset: '.46' },
+] as const;
+
+function GeminiIcon() {
+  const scope = `agent-gemini-${useId().replaceAll(':', '')}`;
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      aria-hidden="true"
+      data-agent-product-icon="gemini"
+    >
+      <path d={GEMINI_PATH} fill="#3186FF" />
+      {GEMINI_GRADIENTS.map((gradient, index) => (
+        <path d={GEMINI_PATH} fill={`url(#${scope}-${String(index)})`} key={gradient.color} />
+      ))}
+      <defs>
+        {GEMINI_GRADIENTS.map((gradient, index) => (
+          <linearGradient
+            gradientUnits="userSpaceOnUse"
+            id={`${scope}-${String(index)}`}
+            key={gradient.color}
+            x1={gradient.x1}
+            x2={gradient.x2}
+            y1={gradient.y1}
+            y2={gradient.y2}
+          >
+            <stop stopColor={gradient.color} />
+            <stop offset={gradient.offset} stopColor={gradient.color} stopOpacity="0" />
+          </linearGradient>
+        ))}
       </defs>
     </svg>
   );

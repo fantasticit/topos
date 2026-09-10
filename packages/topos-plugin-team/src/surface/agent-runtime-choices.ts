@@ -85,6 +85,6 @@ export function runtimeHintOf(runtime: AgentRuntime, scanning: boolean, found: n
     return '正在扫描本机命令行 Agent；内置运行时随时可用。';
   }
   return found === 0
-    ? '未在本机发现 Claude Code 或 Codex。安装并登录后重新打开本页即可选择它们。'
+    ? '未在本机发现 Claude Code、Codex 或 Gemini CLI。安装并登录后重新打开本页即可选择它们。'
     : '与主对话共用同一份工作区模型配置。';
 }

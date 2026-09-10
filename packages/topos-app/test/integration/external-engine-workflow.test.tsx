@@ -97,6 +97,22 @@ it('从当前输入框选择外部执行者，无主模型也通过原会话提�
   await user.click(screen.getByRole('button', { name: '配置外部 Agent' }));
   expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'external-agents' });
   await user.click(await screen.findByRole('option', { name: /Codex/u }));
+  /*
+   * **等这枚芯片真的落进编辑器、且焦点回到输入框，再开始打字。**
+   *
+   * 选中执行者走的是 `setRecipient`：一次 ProseMirror 事务加一次 `focus('end')`，而
+   * 编辑器是 `immediatelyRender: false` 的，事务落地与重新聚焦之间还隔着一次渲染。
+   * 不等的话，紧接着的头两个按键落在那次渲染之前，**被静静吃掉**——实测是
+   * 「执行任务」只剩「任务」，而屏幕上没有一处说得出为什么。
+   *
+   * 等的是条件不是时长：芯片出现 + 输入框是当前焦点。加一个固定 sleep 也能过，但那是
+   * 把时序赌在一台机器的快慢上（`rules/coding-standards.md`：固定墙钟 sleep 不算等待）。
+   */
+  await waitFor(() => {
+    const input = document.querySelector('[data-composer-input]');
+    expect(input?.textContent).toContain('@Codex');
+    expect(document.activeElement).toBe(input);
+  });
   await user.keyboard('执行任务');
   await user.click(screen.getByRole('button', { name: '更改目录' }));
   await user.type(screen.getByLabelText('外部任务执行目录'), 'D:/project');

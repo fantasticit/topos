@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Dropdown, Input, Popover, Switch, Tooltip } from 'antd';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 import { Check, ExternalLink, Info, MoreHorizontal, RefreshCw, Trash2 } from 'lucide-react';
+import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { ProviderIcon } from '@/shared/ui/ProviderIcon.js';
 import { EXTERNAL_PROVIDER_ICONS } from '../model/provider-icons.js';
 import {
@@ -304,7 +305,7 @@ function ProfileCard(props: {
           })
         }
       >
-        <p>此操作仅移除 Topos 中的配置，不会卸载程序或删除已有任务。</p>
+        <p>{`此操作仅移除${BRAND_NAME}中的配置，不会卸载程序或删除已有任务。`}</p>
         {error ? <Alert type="error" title={error} /> : null}
       </AppModal>
     </article>
@@ -332,8 +333,9 @@ function ProfileStatus(props: {
         title={state.label}
         content={<div className={styles.helpContent}>{detail}</div>}
       >
-        <button
-          type="button"
+        <Button
+          type="text"
+          size="small"
           className={styles.healthButton}
           aria-label={`${profile.name} 状态详情`}
           aria-expanded={open}
@@ -348,7 +350,7 @@ function ProfileStatus(props: {
             <i aria-hidden="true" className={styles.healthDot} data-tone={state.tone} />
             {state.label}
           </span>
-        </button>
+        </Button>
       </Popover>
       {version ? (
         <span className={styles.profileVersion} title={version}>

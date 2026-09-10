@@ -50,9 +50,18 @@ export interface MemberExternalDelegateOptions {
   readonly cwd: string;
 }
 
-/** 本机命令行那两家在两个插件里的名字对不上，映射只写这一处。 */
+/**
+ * 本机命令行那几家在两个插件里的名字对不上，映射只写这一处。
+ *
+ * 团队那边叫 `claude-code`（产品名），外部 Agent 插件那边叫 `claude`（厂商名）；
+ * 另外两家两边同名。**认不出的一律当 Claude**——这一档不会被走到（档案解析按
+ * `LOCAL_AGENT_PROVIDERS` 拒收未知的那些），留着只是让这个函数是全函数。
+ */
 export function externalProviderOf(provider: string): ExternalProvider {
-  return provider === 'codex' ? 'codex' : 'claude';
+  if (provider === 'codex' || provider === 'gemini') {
+    return provider;
+  }
+  return 'claude';
 }
 
 /**
@@ -134,23 +143,6 @@ export function externalMemberDelegate(options: MemberExternalDelegateOptions): 
   const provider = externalProviderOf(runtime.provider);
   return async ({ task, signal, member, workItemId, onProgress }) => {
     const access = accessOf(options.profile, member, options.cwd);
-    /*
-     * **够不着的目录要当场说出来，不许静默丢掉。**
-     *
-     * Codex 这条走的是 app-server 的 `thread/start`，而"cwd 之外还够得着哪些"在那份
-     * RPC 上怎么表达，本仓**没有一手证据**（本机没装 Codex；自建那条从前用的是
-     * `codex exec --add-dir`，是另一个子命令，且那也是照文档写的）。
-     *
-     * 静默丢掉的后果实测过：成员两个目录都够不着，四个工作项全部卡在第一步，而屏幕上
-     * 一个字都没有。明确失败比那个好——用户改派给 Claude Code、或者把输入挪进工作目录，
-     * 两条路都走得通，而他得先知道发生了什么。
-     */
-    if (provider === 'codex' && (access.extraDirs?.length ?? 0) > 0) {
-      throw new Error(
-        `${options.profile.displayName} 配置了工作目录之外的可访问目录，而本机 Codex 这条执行通道暂时传不了它。` +
-          '请把这一位改派给 Claude Code，或把需要的内容放进它的工作目录后重新指派。',
-      );
-    }
     /*
      * 投影**按这一件工作项各一份**：它攒着「这次运行里已经见过哪些工具调用」，
      * 跨工作项共用会让上一件的状态决定这一件报不报那一句。

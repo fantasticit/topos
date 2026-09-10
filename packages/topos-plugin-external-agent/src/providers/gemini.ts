@@ -1,6 +1,7 @@
 import { JsonLines } from '../json-lines.js';
 import type {
   DuplexProcess,
+  ExternalAccess,
   ProcessExit,
   ProcessSupervisor,
   ProviderAdapter,
@@ -9,6 +10,24 @@ import type {
 } from '../ports.js';
 import { GeminiEvents } from './gemini-events.js';
 import { errorText, EventDelivery, providerEnvironment } from './shared.js';
+
+/**
+ * 档位 → `gemini --approval-mode` 的那一档。
+ *
+ * 四个值在本机 `gemini --help` 上逐字核对过：`default`（提示审批）、`auto_edit`
+ * （自动批准编辑类工具）、`yolo`（自动批准全部）、`plan`（read-only mode）。
+ * 只读那一档取 `plan` 而不是 `default`——`default` 的意思是"每件事都问人"，而这条路上
+ * 没有人在场（派活的是团长），问了也没人答，运行会挂在那儿。
+ *
+ * **不给档位即 `yolo`**：外部 Agent 那条路上用户刚刚亲手授权过这一次，它此前就是这么
+ * 跑的——这一行保证那条路一个字节都没变。
+ */
+function geminiApproval(access: ExternalAccess | undefined): string {
+  if (access === undefined || access.level === 'full') {
+    return 'yolo';
+  }
+  return access.level === 'workspace-write' ? 'auto_edit' : 'plan';
+}
 
 export function createGeminiAdapter(
   supervisor: ProcessSupervisor,
@@ -31,7 +50,14 @@ async function runGemini(
   let parseError: string | undefined;
   let diagnostics = '';
   const running: { child?: DuplexProcess } = {};
-  const args = ['--output-format', 'stream-json', '--approval-mode', 'yolo', '--skip-trust'];
+  const args = [
+    '--output-format',
+    'stream-json',
+    '--approval-mode',
+    geminiApproval(turn.access),
+    '--skip-trust',
+    ...(turn.access?.extraDirs ?? []).flatMap((dir) => ['--include-directories', dir]),
+  ];
   if (turn.sessionId) {
     args.push('--resume', turn.sessionId);
   }
