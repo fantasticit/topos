@@ -37,6 +37,7 @@ import {
 import { openSession, openWorkspace } from './runtime-scopes.js';
 import type { RunBody, RunChannel } from './serve.js';
 import { createCliApprovalPolicy, migrateCliMcpApprovals } from './cli-security.js';
+import { withCliExternalAgent } from './external-wiring.js';
 
 /**
  * 把审批 / 提问接到**协议的应答通道**上。
@@ -107,7 +108,13 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
     let mcp: McpRuntime | undefined;
     let workspaceAllowedMcpServers: ReadonlySet<string> = new Set();
     try {
-      const capabilities = await capabilitiesOf(run, options, responders.ask, channel.emit);
+      const capabilities = await withCliExternalAgent(
+        run,
+        await capabilitiesOf(run, options, responders.ask, channel.emit),
+        options.env ?? {},
+        responders.ask,
+        channel.emit,
+      );
       const openedMcp = await openCliMcpRuntime(
         run,
         options,

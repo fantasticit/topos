@@ -27,5 +27,6 @@ const LABELS: Readonly<Record<string, string>> = {
   'image-understanding': '图像理解',
   'image-generation': '图像生成',
   mcp: 'MCP',
+  'external-agent': '外部 Agent',
   connectors: '连接器',
 };

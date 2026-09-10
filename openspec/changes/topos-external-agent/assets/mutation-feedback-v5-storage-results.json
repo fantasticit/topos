@@ -1,0 +1,16 @@
+[
+  {
+    "name": "atomic-retry",
+    "code": 1,
+    "failedTests": 2,
+    "restored": true,
+    "sha256": "05e9ad040dc2ff9dfd8dea36015f611b4b7d0aef5d485e10b97cf32654451afc"
+  },
+  {
+    "name": "stable-binding",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "723ba2cd56294091d4d94486ff8c29c0f4046ea2deb91a4419695559b20aaf24"
+  }
+]

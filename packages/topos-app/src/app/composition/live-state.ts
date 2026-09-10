@@ -164,6 +164,8 @@ export interface LiveState {
   /** 上一次提交点名的模型档案。接管之后的重发要用同一个，见 `app-flows` 的注释。 */
   readonly lastUserModelProfileId: string;
   readonly lastUserThinkingValue?: string | undefined;
+  readonly lastUserSessionId?: string | undefined;
+  readonly lastUserExternalProject?: string | undefined;
   readonly lastError: string;
 }
 
@@ -225,6 +227,7 @@ export type LiveAction =
     }
   | {
       readonly type: 'local-user';
+      readonly externalProject?: string | undefined;
       readonly sessionId: string;
       readonly text: string;
       /*
@@ -331,6 +334,8 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
       lastUserText: action.text,
       lastUserModelProfileId: action.modelProfileId ?? '',
       lastUserThinkingValue: action.thinkingValue,
+      lastUserSessionId: action.sessionId,
+      lastUserExternalProject: action.externalProject,
     };
   }
   if (action.type === 'answered') {

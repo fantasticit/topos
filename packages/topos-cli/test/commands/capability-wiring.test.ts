@@ -301,7 +301,7 @@ describe('技能安装工具接到了模型手上', () => {
  * 漏掉下一个新开关时同样不报错，而这正是那次误用的形态本身。
  */
 describe('布尔开关那一档', () => {
-  it('走 capabilityEnabled 的恰好是这五个，团队不在其中', async () => {
+  it('走 capabilityEnabled 的恰好是这六个，团队不在其中', async () => {
     const { readFile, readdir } = await import('node:fs/promises');
     const path = await import('node:path');
 
@@ -329,7 +329,14 @@ describe('布尔开关那一档', () => {
 
     // 元断言：扫空了的话下面那条恒真，而这正是本轮抓到过的一次假绿。
     expect(switches.size).toBeGreaterThan(0);
-    expect([...switches].sort()).toEqual(['mcp', 'skillInstall', 'subagent', 'work', 'workflow']);
+    expect([...switches].sort()).toEqual([
+      'externalAgent',
+      'mcp',
+      'skillInstall',
+      'subagent',
+      'work',
+      'workflow',
+    ]);
     expect(switches.has('team')).toBe(false);
   });
 });

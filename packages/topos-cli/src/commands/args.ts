@@ -15,6 +15,7 @@ export const TRANSPORTS = ['inproc', 'stdio'] as const;
 export type TransportKind = (typeof TRANSPORTS)[number];
 
 import { parseMcpArgs, type McpArgs } from './mcp-args.js';
+import { parseExternalArgs, type ExternalArgs } from './external-args.js';
 
 /**
  * 后台服务的四个动作。**闭集住在解析层**，与 `TRANSPORTS` 同一个理由：
@@ -41,6 +42,9 @@ export type AutomationAction = (typeof AUTOMATION_ACTIONS)[number];
 export type AutomationTargetAction = Exclude<AutomationAction, 'list'>;
 
 export interface RunArgs {
+  readonly agent?: string;
+  readonly project?: string;
+  readonly authorizeExternalTask?: boolean;
   readonly kind: 'run';
   /** 直接给在命令行上的任务。与 `promptFile` 二选一。 */
   readonly prompt: string | undefined;
@@ -122,6 +126,7 @@ export type ParsedCommand =
   | { readonly kind: 'ws'; readonly action: 'list' }
   | { readonly kind: 'ws'; readonly action: 'use' | 'new'; readonly workspaceId: string }
   | McpArgs
+  | ExternalArgs
   /** 参数错误：**未发起任何模型调用**，退出码 2。 */
   | { readonly kind: 'usage-error'; readonly message: string };
 
@@ -141,6 +146,9 @@ function valueAt(argv: readonly string[], index: number): string | undefined {
 }
 
 interface RunAccumulator {
+  agent?: string;
+  project?: string;
+  authorizeExternalTask?: boolean;
   prompt: string | undefined;
   promptFile: string | undefined;
   json: boolean;
@@ -154,6 +162,10 @@ interface RunAccumulator {
 function parseRunFlag(acc: RunAccumulator, argv: readonly string[], index: number): number {
   const token = argv[index] ?? '';
   const take = (): string | undefined => valueAt(argv, index + 1);
+  const externalNext = parseExternalRunFlag(acc, token, take, index);
+  if (externalNext !== undefined) {
+    return externalNext;
+  }
   if (token === '--json') {
     acc.json = true;
     return index + 1;
@@ -234,6 +246,11 @@ function parseRun(argv: readonly string[]): ParsedCommand {
     maxTurns: acc.maxTurns,
     sessionId: acc.sessionId,
     transport: acc.transport,
+    ...(acc.agent === undefined ? {} : { agent: acc.agent }),
+    ...(acc.project === undefined ? {} : { project: acc.project }),
+    ...(acc.authorizeExternalTask === undefined
+      ? {}
+      : { authorizeExternalTask: acc.authorizeExternalTask }),
   };
 }
 
@@ -571,6 +588,9 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
 }
 
 function parseStructuredCommand(first: string, rest: readonly string[]): ParsedCommand {
+  if (first === 'external-agent') {
+    return parseExternalArgs(rest);
+  }
   if (first === 'expert' || first === 'workflow') {
     return parseAsset(first, rest);
   }
@@ -593,4 +613,28 @@ function parseStructuredCommand(first: string, rest: readonly string[]): ParsedC
     return parseMcpArgs(rest);
   }
   return usageError(`未知命令：${first}`);
+}
+
+function parseExternalRunFlag(
+  acc: RunAccumulator,
+  token: string,
+  take: () => string | undefined,
+  index: number,
+): number | undefined {
+  if (token === '--agent' || token === '--project') {
+    const value = take();
+    if (value === undefined) {
+      acc.error = `${token} 需要一个值`;
+    } else if (token === '--agent') {
+      acc.agent = value;
+    } else {
+      acc.project = value;
+    }
+    return index + 2;
+  }
+  if (token === '--authorize-external-task') {
+    acc.authorizeExternalTask = true;
+    return index + 1;
+  }
+  return undefined;
 }

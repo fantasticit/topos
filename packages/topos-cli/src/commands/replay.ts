@@ -8,6 +8,7 @@
  * 这里把 `replayEvents` 再导出一次：它是本命令的公开面，搬家不该让调用方跟着改导入。
  */
 import { openSessionLog, replayEvents } from '@topos/core';
+import { projectConversationTextReplay } from '@topos/plugin-external-agent';
 
 import { EXIT_CODES } from '../exit-codes.js';
 import { asciiMode } from '../render/theme.js';
@@ -50,7 +51,9 @@ export async function replayCommand(sessionId: string, deps: ReplayDeps): Promis
         return EXIT_CODES.USAGE;
       }
       const printer = createPlainPrinter(deps.io.out, asciiMode(deps.env as NodeJS.ProcessEnv));
-      for (const event of replayEvents(records)) {
+      for (const event of replayEvents(records, {
+        projectExtension: projectConversationTextReplay,
+      })) {
         const view = translateEvent(event);
         if (view !== undefined) {
           printer.handle(view);

@@ -47,6 +47,8 @@ import { openReplSession } from './repl-session.js';
 import { mountReplUi } from './repl-tui.js';
 import { mountInkTui, type MountTui } from './tui.js';
 import type { CliIo } from '../cli.js';
+import type { ProcessSupervisor } from '@topos/plugin-external-agent';
+import { tryExternalRun } from './external-run.js';
 
 /** 产品名。横幅上那一行，别处不重复写。 */
 export const PRODUCT_NAME = 'Topos';
@@ -80,6 +82,7 @@ export interface ConnectSpec {
 export type RunConnector = (spec: ConnectSpec) => Promise<RunConnection>;
 
 export interface RunCommandDeps {
+  readonly externalSupervisor?: ProcessSupervisor;
   readonly io: CliIo;
   readonly env: EnvTable;
   readonly connect: RunConnector;
@@ -161,7 +164,10 @@ function createEventBridge(): ViewEventSource & { push: (event: ViewEvent) => vo
   };
 }
 
-async function promptTextOf(args: RunArgs, deps: RunCommandDeps): Promise<string | undefined> {
+export async function promptTextOf(
+  args: RunArgs,
+  deps: RunCommandDeps,
+): Promise<string | undefined> {
   if (args.promptFile === undefined) {
     return args.prompt;
   }
@@ -175,7 +181,7 @@ async function promptTextOf(args: RunArgs, deps: RunCommandDeps): Promise<string
  * `--json` **蕴含非交互**：帧正往管道里流，管道对面没有人能按键。
  * 显式的 `--interactive` 也压不过它——那会让 JSON 流里混进界面的重绘字节。
  */
-function interactiveOf(args: RunArgs, deps: RunCommandDeps): boolean {
+export function interactiveOf(args: RunArgs, deps: RunCommandDeps): boolean {
   if (args.json) {
     return false;
   }
@@ -249,7 +255,11 @@ function replLoopOptionalDepsOf(
  * 会话开一次、循环里每输入一句开一次运行。**退出码与一次性模式不共用一套**：
  * 那边的码是脚本判负的依据，这边说的是"这场对话正常收场了"。
  */
-async function replMode(args: RunArgs, deps: RunCommandDeps, config: ToposConfig): Promise<number> {
+export async function replMode(
+  args: RunArgs,
+  deps: RunCommandDeps,
+  config: ToposConfig,
+): Promise<number> {
   const host: ReplHostDeps = deps.repl ?? {};
   // 一份设置，两处用：状态栏与 `/context`。各算各的，用户没法判断该信哪一个。
   const settings = { scope: config.usageScope, window: config.contextWindow };
@@ -270,6 +280,9 @@ async function replMode(args: RunArgs, deps: RunCommandDeps, config: ToposConfig
           version: CLI_VERSION,
           ascii,
           settings,
+          ...(session.enqueue === undefined
+            ? {}
+            : { onBusySubmit: (text: string) => session.enqueue!(text) }),
           // 输入端结束即会话结束：不听这一下，标准输入关掉之后进程退不出去。
           stdin: host.stdin ?? process.stdin,
           facts: () => ({
@@ -344,6 +357,10 @@ async function configureIfNeeded(
 }
 
 export async function runCommand(args: RunArgs, deps: RunCommandDeps): Promise<number> {
+  const external = await tryExternalRun(args, deps);
+  if (external !== undefined) {
+    return external;
+  }
   // **落盘设置也算数**：只认环境变量的话，一个刚跑完向导的用户第一条命令仍会
   // 撞上"缺少模型端点配置"，而他确实配过了。
   const first = await loadSettings(deps.env, { homedir: deps.homedir });
@@ -385,7 +402,16 @@ export async function runCommand(args: RunArgs, deps: RunCommandDeps): Promise<n
     unattended: !interactive,
     ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
   });
+  return driveConnection(args, deps, connection, runId);
+}
 
+export async function driveConnection(
+  args: RunArgs,
+  deps: RunCommandDeps,
+  connection: RunConnection,
+  runId: string,
+): Promise<number> {
+  const interactive = interactiveOf(args, deps);
   const ascii = asciiMode(deps.env as NodeJS.ProcessEnv);
   const bridge = createEventBridge();
   const prompts = createPromptBridge();

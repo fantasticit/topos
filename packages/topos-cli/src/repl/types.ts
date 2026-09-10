@@ -56,6 +56,8 @@ export interface ReplLedger {
  * 而运行上下文由本端口在运行体收尾时释放（那是它自己开的）。
  */
 export interface ReplSession {
+  /** 宿主支持时，在当前运行内追加持久指令。 */
+  enqueue?(prompt: string): Promise<void>;
   readonly sessionId: string;
   readonly workspaceId: string;
   /** 本轮起用的模型名。`/model` 改的就是它，下一轮生效。 */
@@ -123,6 +125,7 @@ export interface ReplUiHost {
 }
 
 export interface ReplUiHostOptions {
+  readonly onBusySubmit?: (prompt: string) => Promise<void>;
   readonly productName: string;
   readonly version: string;
   readonly ascii: boolean;

@@ -18,6 +18,7 @@ import { ComposerWorkspace } from '@/features/conversation/ui/composer/ComposerW
 import styles from '@/features/conversation/ui/composer/app-composer.module.css';
 
 export function ComposerFooter(props: {
+  external?: boolean | undefined;
   workspaceId: string;
   workspaces: readonly { id: string; name: string }[];
   sandboxMode: ComposerState['sandboxMode'];
@@ -39,12 +40,16 @@ export function ComposerFooter(props: {
         {...(props.onCreateWorkspace === undefined ? {} : { onCreate: props.onCreateWorkspace })}
         {...(props.onRevealWorkspace === undefined ? {} : { onReveal: props.onRevealWorkspace })}
       />
-      <ComposerPermission
-        sandboxMode={props.sandboxMode}
-        onChange={(sandboxMode) => {
-          props.dispatch({ type: 'sandbox', sandboxMode });
-        }}
-      />
+      {props.external ? (
+        <span>发送即授权本次任务</span>
+      ) : (
+        <ComposerPermission
+          sandboxMode={props.sandboxMode}
+          onChange={(sandboxMode) => {
+            props.dispatch({ type: 'sandbox', sandboxMode });
+          }}
+        />
+      )}
     </div>
   );
 }

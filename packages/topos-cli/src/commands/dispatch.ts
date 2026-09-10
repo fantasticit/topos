@@ -30,6 +30,7 @@ import type { EnvTable } from './config.js';
 import type { EndpointProbe } from './doctor.js';
 import type { MountTui } from './tui.js';
 import { mcpCommand } from './mcp.js';
+import { externalAgentCommand } from './external-agent.js';
 
 /**
  * 帮助文本里说明那一列的起点。**只在下面那一处用**——其余行的缩进是手排的，
@@ -62,6 +63,19 @@ export const USAGE = `topos ${CLI_VERSION}
     --max-turns <N>             轮数预算（一步 = 一次模型请求加上它发起的工具调用）。
                                 缺省 3000：不挡路，真正的刹车是失败预算与 Ctrl+C
     --session <id>              续用一个会话
+    --agent <档案> --project <目录>
+                                直接使用 Codex 或 Claude Code，无需配置 Topos 主模型。
+                                新建后固定执行引擎与目录；--session 可恢复已有外部会话。
+    --authorize-external-task   只授权本次明确提供的外部任务；非交互调用必须显式提供。
+                                外部程序完全访问，内部工具不逐项审批，工作树不是强制沙箱。
+  topos external-agent list|tasks
+  topos external-agent upsert <档案> --provider codex|claude|gemini
+    --name <名称> --command <程序> --model <模型> --enabled true|false
+  topos external-agent check|remove <档案>
+  topos external-agent inspect|logs|diff|cancel <任务> --session <会话>
+  topos external-agent diff <任务> --session <会话> --target-branch <分支>
+  topos external-agent merge <任务> --session <会话> --fingerprint <审阅指纹>
+    --target-branch <分支>      detached HEAD 时先用 diff 选择目标，再用新指纹确认合入。
   topos replay <sessionId>      从会话日志重建并渲染一次运行
   topos report <runId>          把一次运行的现场打包成一个归档（已脱敏）
     --out <文件>                写到指定路径，缺省 ./topos-report-<runId>.json
@@ -366,6 +380,9 @@ function dispatchMcp(command: ParsedCommand, deps: DispatchDeps): Promise<number
 }
 
 export async function dispatch(command: ParsedCommand, deps: DispatchDeps): Promise<number> {
+  if (command.kind === 'external-agent') {
+    return externalAgentCommand(command, hostedDepsOf(deps));
+  }
   const standalone = dispatchStandalone(command, deps);
   if (standalone !== undefined) {
     return standalone;

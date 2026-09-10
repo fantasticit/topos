@@ -59,6 +59,38 @@ function composer(onSend = vi.fn()) {
 }
 
 describe('任务内继续点名当前小队成员', () => {
+  it.each([
+    [0, 'agent', 'codex'],
+    [1, 'expert', 'slide-developer'],
+    [3, 'file', 'uploads/readme.md'],
+  ])('外部执行者、小队成员和文件共存时，键盘索引 %i 选择正确对象', async (steps, kind, id) => {
+    const view = render(
+      <AppComposer
+        summon={SUMMON}
+        workspaceId="ws"
+        sandboxMode="workspace-write"
+        placement="transcript"
+        dispatch={vi.fn()}
+        onSend={vi.fn()}
+        files={[{ id: 'uploads/readme.md', name: 'readme.md', origin: 'workspace' }]}
+        recipients={{
+          options: [{ id: 'codex', label: 'Codex' }],
+          project: 'D:/project',
+          onOpen: vi.fn(),
+          onConfigure: vi.fn(),
+          onProjectChange: vi.fn(),
+        }}
+      />,
+    );
+    await userEvent.click(view.container.querySelector('[data-composer-input]')!);
+    await userEvent.keyboard(`@${'{ArrowDown}'.repeat(Number(steps))}{Enter}`);
+    await waitFor(() => {
+      expect(
+        view.container.querySelector(`[data-mention-kind="${kind}"][data-mention-id="${id}"]`),
+      ).not.toBeNull();
+    });
+  });
+
   it('输入 @ 后列出执行成员、中文名与已配置的本机运行环境，不把协调者列为执行成员', async () => {
     const { view } = composer();
     const input = view.container.querySelector('[data-composer-input]') as HTMLElement;

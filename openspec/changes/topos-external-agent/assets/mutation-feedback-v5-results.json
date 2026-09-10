@@ -1,0 +1,37 @@
+[
+  {
+    "name": "unattended-boundary",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "43901ae836567cc4a0be86f777f98662d3030f2e1de385444dd550020de66f75"
+  },
+  {
+    "name": "terminal-delivery",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "dd23c8f0073822c02acc4e832430590822d4f971cd1e55b24ba38278890f6f92"
+  },
+  {
+    "name": "index-recovery",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "62648b82fde0caa2129c69a2cab980e96b6c7d163d7c6c2a35d7d43296f1062e"
+  },
+  {
+    "name": "concurrent-settlement",
+    "code": 1,
+    "failedTests": 2,
+    "restored": true,
+    "sha256": "9ea30b524949ff77d6bc2c5be47b25870766525375a204a0b72f4f6ccbfc8877"
+  },
+  {
+    "name": "readable-provider-error",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "1a8bf3e7cd819baa6fbb04ed1e282fe1cf59d6694a86f0f0ac0becefa8d715ea"
+  }
+]

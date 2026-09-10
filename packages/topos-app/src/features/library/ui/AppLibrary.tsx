@@ -1,7 +1,7 @@
 import { useLibrarySelection } from './use-library-selection.js';
 import { LibraryPreviewBody } from './LibraryPreviewBody.js';
 import { Button, Typography, Input, Select, Table } from 'antd';
-import { ExternalLink, FileSearch, Filter, Search, X } from 'lucide-react';
+import { Download, ExternalLink, FileSearch, Filter, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
@@ -377,7 +377,7 @@ export async function openLibraryRow(
   if (item.status !== 'cleaned') {
     const payload = await handlers.onRetrieve?.(item.id);
     if (payload !== undefined) {
-      setPreview({ ...payload, id: item.id, name: item.name });
+      setPreview({ ...payload, id: item.id, name: payload.name ?? item.name });
       return;
     }
   }
@@ -433,8 +433,8 @@ export function PreviewOverlay(props: {
       data-preview-id={props.item.id}
     >
       <header className={styles.previewHead}>
-        <div>
-          <strong>{props.item.name}</strong>
+        <div className={styles.previewIdentity}>
+          <strong title={props.item.name}>{props.item.name}</strong>
           <span className={styles.previewMeta}>
             <span>可用</span>
             {props.metadata === undefined ? null : (
@@ -447,6 +447,17 @@ export function PreviewOverlay(props: {
           </span>
         </div>
         <div className={styles.previewActions}>
+          {props.metadata === undefined || props.metadata.mediaType === props.item.mediaType ? (
+            <Button
+              type="text"
+              size="small"
+              aria-label="下载文件"
+              title="下载文件"
+              icon={<Download size={15} />}
+              href={`data:${props.item.mediaType};base64,${props.item.bytes}`}
+              download={props.item.name.split(/[\\/]/u).at(-1)}
+            />
+          ) : null}
           {props.onReveal === undefined ? null : (
             <Button
               type="text"

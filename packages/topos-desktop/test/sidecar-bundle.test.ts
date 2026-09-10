@@ -20,6 +20,7 @@ import { execFile, spawn } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -61,6 +62,26 @@ function bundledHostEntry(): string {
     throw new Error('lib.rs 的 bundled_host_entry 里找不到那条资源路径——两侧的接头对不上了');
   }
   return literal;
+}
+
+/** 用包内真实端口算法选择测试数据根，不改变产线的单实例互斥规则。 */
+async function availableDaemonHome(staged: string): Promise<string> {
+  const { singleInstancePort } = await import(
+    pathToFileURL(path.join(staged, 'dist/single-instance.js')).href
+  );
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const home = await mkdtemp(path.join(tmpdir(), 'topos-daemon-home-'));
+    const free = await new Promise<boolean>((resolve) => {
+      const probe = createServer();
+      probe.once('error', () => resolve(false));
+      probe.listen(singleInstancePort(home), '127.0.0.1', () => probe.close(() => resolve(true)));
+    });
+    if (free) {
+      return home;
+    }
+    await rm(home, { recursive: true, force: true });
+  }
+  throw new Error('测试数据根的单实例端口连续不可用。');
 }
 
 /** 轮询 tick。**每一次都重新判条件**，成立即返回——不是"睡 N 毫秒然后直接断言"。 */
@@ -195,6 +216,35 @@ describe('铺出来的包树', () => {
   afterAll(async () => {
     await rm(staged, { recursive: true, force: true });
   }, 120_000);
+
+  it('铺包后的外部 Agent 监督器能加载原生依赖并运行受管进程', async () => {
+    const entry = pathToFileURL(
+      path.join(staged, 'node_modules/@topos/plugin-external-agent/dist/node/index.js'),
+    ).href;
+    const script = `
+      const { createNodeProcessSupervisor } = await import(${JSON.stringify(entry)});
+      const supervisor = createNodeProcessSupervisor();
+      try {
+        const child = await supervisor.launch({ command: process.execPath,
+          args: ['-e', 'process.stdout.write("PACKAGED_EXTERNAL_AGENT")'],
+          cwd: process.cwd(), env: process.env, stdout: bytes => process.stdout.write(bytes),
+          stderr: bytes => process.stderr.write(bytes) });
+        child.end();
+        const exit = await child.exited;
+        if (exit.code !== 0) throw new Error(JSON.stringify(exit));
+      } finally { await supervisor.dispose(); }
+    `;
+    const result = await promisify(execFile)(
+      process.execPath,
+      ['--input-type=module', '-e', script],
+      {
+        cwd: staged,
+        windowsHide: true,
+        timeout: 15000,
+      },
+    );
+    expect(result.stdout).toBe('PACKAGED_EXTERNAL_AGENT');
+  });
 
   /**
    * **宿主自己的人格节也要进包。**
@@ -485,7 +535,7 @@ describe('铺出来的包树', () => {
    */
   it('铺出来的那份后台服务真的起得来：写下连接记录、兑得出引导凭据、停得下来', async () => {
     const entry = path.join(staged, ...bundledHostEntry().slice('sidecar/'.length).split('/'));
-    const home = await mkdtemp(path.join(tmpdir(), 'topos-daemon-home-'));
+    const home = await availableDaemonHome(staged);
     const record = path.join(home, 'daemon.json');
     const child = spawn(process.execPath, [entry, '--home', home], {
       cwd: tmpdir(),

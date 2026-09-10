@@ -1,0 +1,102 @@
+import { useMemo, useState } from 'react';
+import {
+  createExternalAgentPort,
+  useExternalTasks,
+  ExternalTasks,
+  ExternalTurnActions,
+  useExternalRecipients,
+} from '@/features/external-agent/index.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+import type { AppAction, AppState } from './app-state.js';
+import type { UiSession } from '@/features/conversation/model/index.js';
+import type { LiveAction } from './live-state.js';
+
+export function lastExternalInputOf(live: {
+  lastUserSessionId?: string | undefined;
+  lastUserText: string;
+  lastUserExternalProject?: string | undefined;
+}) {
+  return {
+    sessionId: live.lastUserSessionId,
+    text: live.lastUserText,
+    project: live.lastUserExternalProject,
+  };
+}
+
+export function useExternalWorkflow(input: {
+  bridge: HostBridge | undefined;
+  capabilities: readonly { id: string; enabled: boolean }[];
+  current: UiSession | undefined;
+  sessions: readonly UiSession[];
+  onNativeNew: () => void;
+  lastInput: { sessionId?: string | undefined; text: string; project?: string | undefined };
+  state: AppState;
+  workspaces: readonly { id: string; name: string }[];
+  dispatch: (action: AppAction) => void;
+  dispatchLive: (action: LiveAction) => void;
+}) {
+  const enabled = input.capabilities.some((item) => item.id === 'external-agent' && item.enabled);
+  const available = input.capabilities.some((item) => item.id === 'external-agent');
+  const port = useMemo(
+    () => createExternalAgentPort(input.bridge, input.state.workspaceId),
+    [input.bridge, input.state.workspaceId],
+  );
+  const [externalEntry, setExternalEntry] = useState(false);
+  const details = useExternalTasks(enabled ? port : undefined, input.state.currentSessionId);
+  const recipients = useExternalRecipients({
+    port: enabled ? port : undefined,
+    workspaceId: input.state.workspaceId,
+    sessionId: input.state.currentSessionId,
+    tasks: details.tasks,
+    lastInput: input.lastInput,
+    onConfigure: () => input.dispatch({ type: 'route', route: 'external-agents' }),
+  });
+  return {
+    port: available ? port : undefined,
+    recipients,
+    ...details,
+    binding:
+      details.binding ??
+      (input.current?.engine
+        ? { ...input.current.engine, sessionId: input.current.sessionId }
+        : null),
+    turnActions: (instructionId: string) => {
+      const task = details.tasks.find((item) =>
+        item.turns?.some((turn) => turn.id === instructionId),
+      );
+      return task && port && input.state.currentSessionId ? (
+        <ExternalTurnActions
+          port={port}
+          task={task}
+          sessionId={input.state.currentSessionId}
+          instructionId={instructionId}
+        />
+      ) : null;
+    },
+    taskCards:
+      port && input.state.currentSessionId ? (
+        <ExternalTasks
+          port={port}
+          tasks={details.tasks.filter((task) => task.delivery !== 'conversation')}
+          sessionId={input.state.currentSessionId}
+          onOpen={(sessionId) => input.dispatch({ type: 'select-session', sessionId })}
+          onConfigure={() => input.dispatch({ type: 'route', route: 'external-agents' })}
+        />
+      ) : null,
+    externalEntry:
+      externalEntry ||
+      input.sessions.some(
+        (session) => session.engine !== undefined || session.hasExternalTasks === true,
+      ),
+    start: input.onNativeNew,
+    chooseExternal:
+      port && enabled
+        ? () => {
+            setExternalEntry(true);
+            input.onNativeNew();
+            input.dispatch({ type: 'compose-prompt', text: '@', keepRoute: true });
+          }
+        : undefined,
+    dialog: null,
+  };
+}

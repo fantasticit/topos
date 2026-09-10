@@ -1,0 +1,17 @@
+[
+  {
+    "case": "stream",
+    "exitCode": 1,
+    "failedTests": 1
+  },
+  {
+    "case": "restore",
+    "exitCode": 1,
+    "failedTests": 1
+  },
+  {
+    "case": "files",
+    "exitCode": 1,
+    "failedTests": 2
+  }
+]

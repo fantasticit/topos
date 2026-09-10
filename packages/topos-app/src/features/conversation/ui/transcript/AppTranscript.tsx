@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert, Button } from 'antd';
-import { Copy, TriangleAlert } from 'lucide-react';
+import { Copy, TriangleAlert, Terminal } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
@@ -93,6 +93,8 @@ const TRANSCRIPT_WINDOW = 400;
 const SETTLED: UiSession['phase'] = 'idle';
 
 export function TranscriptPane(props: {
+  footer?: import('react').ReactNode;
+  externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   transcript: TranscriptState;
   session: UiSession | undefined;
   library?: readonly LibraryRow[];
@@ -168,7 +170,15 @@ export function TranscriptPane(props: {
   const dedupeIdsByRun = dedupeIdsByRunOf(rows, collapsed.folded);
   const blocks = groupTurns(rows);
   const phase = props.session?.phase ?? SETTLED;
-  const artifacts = sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null);
+  const superseded = new Set(
+    props.transcript.rows
+      .filter((row) => row.kind === 'artifact' && row.status === 'superseded')
+      .map((row) => row.id),
+  );
+  const artifacts = sessionArtifactsOf(
+    props.library ?? [],
+    props.session?.sessionId ?? null,
+  ).filter((item) => !superseded.has(`artifact-${item.id}`));
   const artifactRowsByBlock = artifactRowsByBlockOf(
     surfaceBlocks,
     props.historicalRunIds ?? [],
@@ -206,6 +216,7 @@ export function TranscriptPane(props: {
               <AssistantTurn
                 key={block.rows[0]?.id ?? 'assistant'}
                 rows={block.rows}
+                externalTurnActions={props.externalTurnActions}
                 today={today}
                 phase={index === blocks.length - 1 ? phase : SETTLED}
                 pendingIds={pendingIds}
@@ -220,6 +231,7 @@ export function TranscriptPane(props: {
               />
             );
           })}
+          {props.footer}
         </div>
       </div>
       {preview === null ? null : (
@@ -373,6 +385,7 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
 }
 
 function AssistantTurn(props: {
+  externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   rows: readonly GuiRow[];
   today: number;
   phase: UiSession['phase'];
@@ -389,6 +402,7 @@ function AssistantTurn(props: {
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
+  const execution = externalExecutionOf(props.rows, props.phase);
   const settlementRow = props.rows.find((row) => row.durationMs !== undefined);
   const durationMs = settlementRow?.durationMs ?? props.historicalDurationMs;
   const finishedAt = settlementRow?.at ?? props.historicalFinishedAt;
@@ -406,15 +420,19 @@ function AssistantTurn(props: {
     <article className={styles.assistant} data-role="assistant">
       <header className={styles.head} data-assistant-head="true">
         <span className={styles.avatar} data-assistant-avatar="true">
-          <img src={brandMark} alt="" draggable={false} />
+          {props.rows.some((row) => row.speaker !== undefined) ? (
+            <Terminal size={18} aria-hidden="true" />
+          ) : (
+            <img src={brandMark} alt="" draggable={false} />
+          )}
         </span>
         <div className={styles.meta}>
           <span className={styles.name} data-assistant-name="true">
-            {BRAND_NAME}
+            {props.rows.find((row) => row.speaker !== undefined)?.speaker ?? BRAND_NAME}
           </span>
           <div className={styles.statusLine} data-assistant-status-line="true">
-            <span className={styles.status} data-assistant-status={props.phase}>
-              {assistantStatus(props.phase, subagentFlying(props.rows))}
+            <span className={styles.status} data-assistant-status={execution.phase}>
+              {execution.label ?? assistantStatus(props.phase, subagentFlying(props.rows))}
             </span>
           </div>
         </div>
@@ -466,6 +484,9 @@ function AssistantTurn(props: {
               }}
             />
           )}
+          {props.rows.some((row) => row.speaker)
+            ? props.externalTurnActions?.(props.rows.find((row) => row.speaker)?.runId ?? '')
+            : null}
           {durationMs === undefined ? null : (
             <span className={styles.duration} data-assistant-duration={String(durationMs)}>
               {durationTextOf(durationMs)}
@@ -720,6 +741,20 @@ function assistantStatus(phase: UiSession['phase'], flying = false): string {
     return '失败';
   }
   return '已完成';
+}
+
+function externalExecutionOf(rows: readonly GuiRow[], fallback: UiSession['phase']) {
+  const row = rows.find((item) => item.speaker !== undefined);
+  if (row === undefined) {
+    return { phase: fallback, label: undefined };
+  }
+  if (row.status === 'failed') {
+    return { phase: 'error', label: '执行失败' };
+  }
+  if (row.status === 'cancelled' || row.status === 'interrupted') {
+    return { phase: 'idle', label: '已停止' };
+  }
+  return row.frozen ? { phase: 'idle', label: '已完成' } : { phase: 'running', label: '执行中' };
 }
 
 function mentionFileOpener(

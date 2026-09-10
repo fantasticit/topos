@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openSessionLog } from '@topos/core';
 import type { SessionEvent, StoredRecord } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
+import { EXTERNAL_RESULT_EVENT } from '@topos/plugin-external-agent';
 
 import { runCli } from '@/cli.js';
 import { ENV_KEYS, readConfig } from '@/commands/config.js';
@@ -291,6 +292,27 @@ describe('历史里的子代理报告', () => {
       runtime.dispose();
     }
   }
+
+  it('当前对话的外部回复经真实 CLI 重放输出完整持久正文', async () => {
+    const env = home().env();
+    await runCli(['ws', 'new', 'default'], capture().io, { env });
+    const displayText = '**Agent A**\n\nEXTERNAL_REPLY_482';
+    await append(env, 'external-parent', {
+      type: 'extension',
+      extType: EXTERNAL_RESULT_EVENT,
+      payload: {
+        delivery: 'conversation',
+        agentName: 'Agent A',
+        bodyText: 'EXTERNAL_REPLY_482',
+        displayText,
+        text: 'MODEL_WRAPPER',
+      },
+    });
+    const shell = capture();
+    expect(await replayCommand('external-parent', { io: shell.io, env })).toBe(EXIT_CODES.OK);
+    expect(shell.out.join('\n')).toContain(displayText);
+    expect(shell.out.join('\n')).not.toContain('MODEL_WRAPPER');
+  });
 
   it('报告正文进重放的输出——补这条分支之前它整段消失', async () => {
     const env = home().env();

@@ -17,6 +17,7 @@ import type { ToposHost } from './host.js';
 import {
   asRecord,
   optionalString,
+  optionalStringArray,
   parseJsonRpc,
   requiredBoolean,
   requiredString,
@@ -60,6 +61,12 @@ import { AGENT_METHODS, handleAgent } from './agent-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import { handleMemory, MEMORY_METHODS } from './memory-rpc.js';
 import { handleMcp, MCP_METHODS } from './mcp-rpc.js';
+import {
+  EXTERNAL_AGENT_METHODS,
+  handleExternalAgent,
+  externalSelectionOf,
+} from './external-agent-rpc.js';
+import { externalQueueControl } from './external-agent-queue.js';
 import { handleSecurity, recordLegacyMcpAuthorization, SECURITY_METHODS } from './security-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
@@ -181,7 +188,11 @@ const METHODS: Record<string, MethodHandler> = {
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),
   'session.list-all': (host) => host.listAllSessions(),
   'session.create': (host, params) =>
-    host.createSession(optionalString(params, 'sessionId'), optionalString(params, 'workspaceId')),
+    host.createSession(
+      optionalString(params, 'sessionId'),
+      optionalString(params, 'workspaceId'),
+      externalSelectionOf(params.engine),
+    ),
   'session.archive': archiveSessionFrom,
   /*
    * **归档页那四条。** 归档只打标记之后，被标记的那一批需要一个去处：
@@ -349,6 +360,7 @@ const METHODS: Record<string, MethodHandler> = {
   ...bindMethods(MEMORY_METHODS, handleMemory),
   // MCP 配置与 CLI 共读用户级 config.json；列表和回执始终经过秘密脱敏。
   ...bindMethods(MCP_METHODS, handleMcp),
+  ...bindMethods(EXTERNAL_AGENT_METHODS, handleExternalAgent),
   ...bindMethods(CONNECTOR_METHODS, handleConnector),
   ...bindMethods(ASSISTANT_METHODS, handleAssistant),
   ...bindMethods(SECURITY_METHODS, handleSecurity),
@@ -441,6 +453,10 @@ function bindMethods(
 
 async function handle(host: ToposHost, method: string, rawParams: unknown): Promise<unknown> {
   const params = rawParams === undefined ? {} : asRecord(rawParams, 'params');
+  const external = await externalQueueControl(host, method, params);
+  if (external !== undefined) {
+    return external;
+  }
   const run = METHODS[method];
   if (run === undefined) {
     throw new HostError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
@@ -583,20 +599,6 @@ async function answerFrom(
       ...(choiceIds === undefined ? {} : { choiceIds }),
     }),
   };
-}
-
-function optionalStringArray(
-  params: Record<string, unknown>,
-  key: string,
-): readonly string[] | undefined {
-  const value = params[key];
-  if (value === undefined) {
-    return undefined;
-  }
-  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
-    throw new HostError('INVALID_PARAMS', `${key} 必须是字符串数组。`, { rpcCode: -32602 });
-  }
-  return value;
 }
 
 function validateAnswerFields(params: Record<string, unknown>): void {

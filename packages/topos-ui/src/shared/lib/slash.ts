@@ -159,6 +159,7 @@ export function slashSubmissionOf(
 }
 
 export interface ComposerPayload {
+  readonly externalProject?: string | undefined;
   readonly workspaceId: string;
   readonly sandboxMode: SandboxChoice;
   readonly text: string;

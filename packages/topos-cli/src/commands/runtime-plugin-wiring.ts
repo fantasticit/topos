@@ -199,6 +199,7 @@ function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>
      * `assertNoShadowedFlags` 兜着。
      */
     ...input.pluginPromptFlags,
+    externalAgent: false,
     [WORKFLOW_PROMPT_FLAG]: input.work && input.workflow,
     [MEMORY_PROMPT_FLAG]: true,
     [WORK_PROMPT_FLAG]: input.work,

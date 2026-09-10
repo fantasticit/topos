@@ -18,6 +18,7 @@ import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from '@topos
  */
 export const HOST_ENV_KEYS = {
   work: 'TOPOS_WORK',
+  externalAgent: 'TOPOS_EXTERNAL_AGENT',
   subagent: 'TOPOS_SUBAGENT',
   workflow: 'TOPOS_WORKFLOW',
   /*
@@ -140,6 +141,12 @@ export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
     id: 'subagent',
     packageName: '@topos/plugin-subagent',
     envKey: HOST_ENV_KEYS.subagent,
+    requires: Object.freeze(['work']),
+  }),
+  Object.freeze({
+    id: 'external-agent',
+    packageName: '@topos/plugin-external-agent',
+    envKey: HOST_ENV_KEYS.externalAgent,
     requires: Object.freeze(['work']),
   }),
   Object.freeze({

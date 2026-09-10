@@ -123,6 +123,7 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-context',
   '@topos/plugin-memory',
   '@topos/plugin-mcp',
+  '@topos/plugin-external-agent',
   '@topos/plugin-subagent',
   '@topos/plugin-team',
   '@topos/plugin-image-understanding',

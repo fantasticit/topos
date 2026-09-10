@@ -1,0 +1,34 @@
+[
+  {
+    "view": "config",
+    "scheme": "light",
+    "width": 1200,
+    "overflow": false,
+    "errors": [],
+    "aligned": true
+  },
+  {
+    "view": "config",
+    "scheme": "dark",
+    "width": 600,
+    "overflow": false,
+    "errors": [],
+    "aligned": true
+  },
+  {
+    "view": "status",
+    "scheme": "light",
+    "width": 1200,
+    "overflow": false,
+    "errors": [],
+    "aligned": true
+  },
+  {
+    "view": "status",
+    "scheme": "dark",
+    "width": 600,
+    "overflow": false,
+    "errors": [],
+    "aligned": true
+  }
+]

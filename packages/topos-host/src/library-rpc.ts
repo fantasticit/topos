@@ -56,6 +56,7 @@ export function artifactRowOf(entry: ArtifactEntry, workspaceRoot?: string | und
   return {
     // 说不出来时这个字段整个缺席：可缺省与「回一个 false」不是一回事，见上。
     ...(delivered === undefined ? {} : { delivered }),
+    ...(entry.artifact.origin.sourcePath === undefined ? {} : { canDeleteFile: false }),
     id: entry.artifact.id,
     name: entry.artifact.name,
     kind: entry.artifact.kind,
@@ -216,6 +217,7 @@ export async function retrieveArtifact(
       try {
         const bytes = await blobs.get(resource.locator);
         return {
+          name: lookup.entry.artifact.name,
           bytes: Buffer.from(bytes).toString('base64'),
           mediaType: resource.mediaType,
         };
@@ -226,6 +228,7 @@ export async function retrieveArtifact(
   }
   const bytes = await library.fetch(id);
   return {
+    name: lookup.entry.artifact.name,
     bytes: Buffer.from(bytes).toString('base64'),
     mediaType: lookup.entry.artifact.mediaType,
   };
@@ -285,6 +288,12 @@ export async function deleteArtifactFile(
     throw new HostError('LIBRARY_MISSING', '资料记录不存在，无法删除。请刷新资料库后重试。');
   }
   const target = deliveredPathOf(workspace.scope.root, lookup.entry.artifact);
+  if (lookup.entry.artifact.origin.sourcePath !== undefined) {
+    throw new HostError(
+      'DELETE_EXTERNAL_FILE',
+      '文件保留在外部执行目录，请通过打开位置管理源文件。',
+    );
+  }
   if (target === undefined) {
     throw new HostError('DELETE_NO_FILE', '这份资料没有可定位的工作区文件。请在文件管理器中检查。');
   }

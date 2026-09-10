@@ -4,7 +4,7 @@
  * 提交给模型、写入用户消息、历史 hydrate：同一串 `@kind{body}`。
  * Tiptap 节点的 renderText 必须吐这里的 serialize，投影不得另包文案。
  */
-export const MENTION_KINDS = ['skill', 'expert', 'file'] as const;
+export const MENTION_KINDS = ['skill', 'expert', 'file', 'agent'] as const;
 export type MentionKind = (typeof MENTION_KINDS)[number];
 
 export interface Mention {
@@ -23,7 +23,7 @@ export type MentionSegment =
   | { readonly type: 'text'; readonly text: string }
   | { readonly type: 'mention'; readonly mention: Mention };
 
-const TOKEN = /@(skill|expert|file)\{([^}]*)\}/g;
+const TOKEN = /@(skill|expert|file|agent)\{([^}]*)\}/g;
 
 export function sanitizeMentionPart(value: string): string {
   return value.replace(/[{}|]/g, '');
@@ -35,10 +35,10 @@ export function serializeMention(mention: Mention): string {
   if (id === '') {
     return '';
   }
-  if (mention.kind !== 'file' || label === id) {
+  if ((mention.kind !== 'file' && mention.kind !== 'agent') || label === id) {
     return `@${mention.kind}{${id}}`;
   }
-  return `@file{${id}|${label}}`;
+  return `@${mention.kind}{${id}|${label}}`;
 }
 
 export function parseMentions(text: string): readonly MentionSpan[] {
@@ -78,7 +78,7 @@ function mentionFromBody(kind: MentionKind, body: string): Mention | undefined {
   if (body === '') {
     return undefined;
   }
-  if (kind !== 'file') {
+  if (kind !== 'file' && kind !== 'agent') {
     return { kind, id: body, label: body };
   }
   const bar = body.indexOf('|');
@@ -87,5 +87,5 @@ function mentionFromBody(kind: MentionKind, body: string): Mention | undefined {
   if (id === '') {
     return undefined;
   }
-  return { kind: 'file', id, label: label === '' ? id : label };
+  return { kind, id, label: label === '' ? id : label };
 }

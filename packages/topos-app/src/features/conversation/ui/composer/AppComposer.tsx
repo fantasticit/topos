@@ -20,6 +20,17 @@ import type {
 import type { ContextUsage } from '@/features/conversation/model/composer/context-usage.js';
 import { type RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
 import { ComposerAttach } from '@/features/conversation/ui/composer/ComposerAttach.js';
+import { RecipientOptions } from './RecipientOptions.js';
+import { RecipientDirectory } from './RecipientDirectory.js';
+import { serializeMention } from '@/shared/lib/mention.js';
+import {
+  recipientChoices,
+  recipientBlockedReason,
+  recipientOf,
+  recipientBody,
+  type ComposerRecipients,
+  type ComposerRecipient,
+} from '@/shared/lib/recipient.js';
 import {
   ComposerEditor,
   type ComposerEditorHandle,
@@ -258,7 +269,13 @@ function sendDisabled(stops: boolean, reason: string | undefined): boolean {
   return !stops && reason !== undefined;
 }
 
+/** Esc 关闭的候选只在光标前内容改变后重新打开。 */
+function activeFileNeedle(cursorText: string, dismissedAt: string | undefined) {
+  return cursorText === dismissedAt ? undefined : fileNeedle(cursorText);
+}
+
 export function AppComposer(props: {
+  recipients?: ComposerRecipients | undefined;
   thinkingControl?: import('react').ReactNode;
   thinkingValue?: string | undefined;
   sendBlockedReason?: string | undefined;
@@ -367,7 +384,12 @@ export function AppComposer(props: {
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
   const [draft, setDraft] = useState('');
-  const stopsInsteadOfSends = stopsRatherThanSends(props.busy, draft);
+  const initializedRecipient = useRef(false);
+  const [cursorText, setCursorText] = useState('');
+  const [dismissedAt, setDismissedAt] = useState<string>();
+  const recipient = recipientOf(draft);
+  const blocked = recipientBlockedReason(props.sendBlockedReason, recipient);
+  const stopsInsteadOfSends = stopsRatherThanSends(props.busy, recipientBody(draft));
   const [plusOpen, setPlusOpen] = useState(false);
   /**
    * 界面自己拦下来的那次上传，以及为什么。
@@ -379,10 +401,16 @@ export function AppComposer(props: {
   const [attachRefusal, setAttachRefusal] = useState('');
   const [slashActive, setSlashActive] = useState(0);
   const [fileActive, setFileActive] = useState(0);
-  const needle = slashNeedle(draft);
+  const needle = slashNeedle(cursorText);
   const listing = needle !== undefined;
-  const atNeedle = fileNeedle(draft);
+  const atNeedle = activeFileNeedle(cursorText, dismissedAt);
   const atListing = atNeedle !== undefined;
+  const openRecipients = props.recipients?.onOpen;
+  useEffect(() => {
+    if (atListing) {
+      openRecipients?.();
+    }
+  }, [atListing, openRecipients]);
   useEffect(() => {
     setSlashActive(0);
   }, [needle]);
@@ -445,6 +473,19 @@ export function AppComposer(props: {
    * "点了『开发插件』，输入框里什么都没有"。
    */
   const [editorReady, setEditorReady] = useState(false);
+  const initialRecipient = props.recipients?.initial;
+  useEffect(() => {
+    if (
+      initializedRecipient.current ||
+      !editorReady ||
+      initialRecipient === undefined ||
+      editorRef.current === null
+    ) {
+      return;
+    }
+    initializedRecipient.current = true;
+    queueMicrotask(() => editorRef.current?.setRecipient({ kind: 'agent', ...initialRecipient }));
+  }, [editorReady, initialRecipient]);
   useEffect(() => {
     if (pendingSkill === '' || !editorReady) {
       return;
@@ -573,13 +614,19 @@ export function AppComposer(props: {
   }
   if (props.pending !== undefined) {
     return answering(
-      { ...props, placement: props.placement, composerSendShortcut },
+      {
+        ...props,
+        placement: props.placement,
+        composerSendShortcut,
+        external: pendingExternalRecipient(draft, props.recipients),
+      },
       workspaces,
       props.pending,
     );
   }
   const files = matchingFiles(props.files ?? [], atNeedle ?? '');
   const teamAgents = teamAgentsOf(props.summon, atNeedle);
+  const recipients = recipientChoices(props.recipients, atNeedle);
   const skills = listedSkills(props.assets ?? []);
   const experts = listedExperts(props.assets ?? []);
   /*
@@ -621,25 +668,41 @@ export function AppComposer(props: {
   const pickAgent = (agent: TeamAgentChoice) => {
     placeMention({ kind: 'expert', id: agent.id, label: agent.displayName });
   };
+  const pickRecipient = (option: ComposerRecipient) => {
+    editorRef.current?.setRecipient(
+      option.id === '' ? undefined : { kind: 'agent', id: option.id, label: option.label },
+    );
+  };
   const handleFileKey = (event: KeyboardEvent): boolean => {
     if (!atListing) {
       return false;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setDismissedAt(cursorText);
+      return true;
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       setFileActive(
         stepActive(
           fileActive,
-          teamAgents.length + files.length,
+          teamAgents.length + files.length + recipients.length,
           event.key === 'ArrowDown' ? 1 : -1,
         ),
       );
       return true;
     }
-    if (event.key !== 'Enter' || event.shiftKey) {
+    if (!['Enter', 'Tab'].includes(event.key) || event.shiftKey) {
       return false;
     }
-    const mention = pickerMentionOf(teamAgents, files, fileActive);
+    const selected = recipients[fileActive];
+    if (selected !== undefined) {
+      event.preventDefault();
+      pickRecipient(selected);
+      return true;
+    }
+    const mention = pickerMentionOf(teamAgents, files, fileActive - recipients.length);
     if (mention === undefined) {
       return false;
     }
@@ -686,7 +749,7 @@ export function AppComposer(props: {
           const fromEditor = editorRef.current?.serialized() ?? '';
           const fromForm = String(new FormData(form).get('text') ?? '');
           const text = fromEditor.trim() === '' ? fromForm : fromEditor;
-          if (text.trim() === '') {
+          if (recipientBody(text).trim() === '') {
             return;
           }
           /*
@@ -705,7 +768,7 @@ export function AppComposer(props: {
             editorRef.current?.setText(submission.text);
             return;
           }
-          if (props.sendBlockedReason !== undefined) {
+          if (blocked !== undefined) {
             return;
           }
           props.onSend?.(
@@ -713,12 +776,17 @@ export function AppComposer(props: {
               workspaceId: props.workspaceId,
               sandboxMode: props.sandboxMode,
               text: submission.text,
+              ...(recipient === undefined ? {} : { externalProject: props.recipients?.project }),
               ...modelChoice(props.currentModelId),
               ...(props.thinkingValue === undefined ? {} : { thinkingValue: props.thinkingValue }),
             }),
           );
-          editorRef.current?.clear();
-          setDraft('');
+          if (recipient === undefined) {
+            editorRef.current?.clear();
+          } else {
+            editorRef.current?.setText(`${serializeMention(recipient)} `);
+          }
+          setDraft(editorRef.current?.serialized() ?? '');
         }}
       >
         <div data-glass-layer="content">
@@ -726,12 +794,23 @@ export function AppComposer(props: {
             {atListing ? (
               <FilePicker
                 agents={teamAgents}
+                compact={props.recipients !== undefined}
                 files={files}
-                active={fileActive}
+                active={fileActive - recipients.length}
+                hideEmpty={recipients.length > 0}
+                leading={
+                  <RecipientOptions
+                    port={props.recipients}
+                    options={recipients}
+                    active={fileActive}
+                    onHover={setFileActive}
+                    onPick={pickRecipient}
+                  />
+                }
                 canUpload={props.onUpload !== undefined}
                 {...workspaceFilesProps(props.workspaceFiles)}
-                onHover={setFileActive}
                 onPickAgent={pickAgent}
+                onHover={(index) => setFileActive(index + recipients.length)}
                 onPick={pickFile}
               />
             ) : null}
@@ -743,7 +822,7 @@ export function AppComposer(props: {
                 onPick={pickSlash}
               />
             ) : null}
-            <SendRefusal message={props.sendBlockedReason} />
+            <SendRefusal message={blocked} />
             <AttachRefusal
               message={attachRefusal}
               onDismiss={() => {
@@ -755,7 +834,12 @@ export function AppComposer(props: {
                 ref={editorRef}
                 text={draft}
                 placeholder={composerPlaceholder(teamAgents.length > 0)}
-                onChange={setDraft}
+                onChange={(text) => {
+                  initializedRecipient.current = true;
+                  setDraft(text);
+                  setCursorText(text);
+                }}
+                onCursorText={setCursorText}
                 onReady={() => {
                   setEditorReady(true);
                 }}
@@ -824,28 +908,30 @@ export function AppComposer(props: {
               <div className={styles.toolbarRight}>
                 {/* `revision` 的类型显式收 `undefined`（缺席即"没有重算信号"），
                     因此这里直接传——条件展开只会给这个函数再添一分圈复杂度。 */}
-                <ContextUsagePopover
-                  load={props.onLoadContextUsage}
-                  revision={props.contextUsageRevision}
-                />
-                <ComposerModel
-                  models={props.models ?? []}
-                  currentModelId={props.currentModelId ?? null}
-                  onSelect={(profileId) => {
-                    props.onSelectModel?.(profileId);
-                  }}
-                  onConfigure={() => {
-                    props.dispatch({ type: 'open-settings' });
-                  }}
-                />
-                {props.thinkingControl}
+                <NativeControls external={recipient !== undefined}>
+                  <ContextUsagePopover
+                    load={props.onLoadContextUsage}
+                    revision={props.contextUsageRevision}
+                  />
+                  <ComposerModel
+                    models={props.models ?? []}
+                    currentModelId={props.currentModelId ?? null}
+                    onSelect={(profileId) => {
+                      props.onSelectModel?.(profileId);
+                    }}
+                    onConfigure={() => {
+                      props.dispatch({ type: 'open-settings' });
+                    }}
+                  />
+                  {props.thinkingControl}
+                </NativeControls>
                 <SendButton
                   /*
                    * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
                    * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
                    */
                   busy={stopsInsteadOfSends}
-                  disabled={sendDisabled(stopsInsteadOfSends, props.sendBlockedReason)}
+                  disabled={sendDisabled(stopsInsteadOfSends, blocked)}
                   sendShortcut={composerSendShortcut}
                   onStop={() => {
                     props.onStop?.();
@@ -862,6 +948,7 @@ export function AppComposer(props: {
             </div>
           </div>
           <ComposerFooter
+            external={recipient !== undefined}
             workspaceId={props.workspaceId}
             workspaces={workspaces}
             sandboxMode={props.sandboxMode}
@@ -870,13 +957,26 @@ export function AppComposer(props: {
             onCreateWorkspace={props.onCreateWorkspace}
             onRevealWorkspace={props.onRevealWorkspace}
           />
+          <RecipientDirectory recipients={props.recipients} label={recipient?.label} />
         </div>
       </form>
     </div>
   );
 }
 
+function NativeControls(props: { external: boolean; children: import('react').ReactNode }) {
+  return props.external ? null : <>{props.children}</>;
+}
+
+function pendingExternalRecipient(
+  draft: string,
+  recipients: ComposerRecipients | undefined,
+): boolean {
+  return recipientOf(draft) !== undefined || recipients?.initial !== undefined;
+}
+
 function AnsweringComposer(props: {
+  external?: boolean | undefined;
   thinkingControl?: import('react').ReactNode;
   workspaceId: string;
   sandboxMode: ComposerState['sandboxMode'];
@@ -934,22 +1034,24 @@ function AnsweringComposer(props: {
             <div className={styles.toolbar}>
               <div className={styles.toolbarLeft} />
               <div className={styles.toolbarRight}>
-                <ComposerModel
-                  models={props.models}
-                  currentModelId={props.currentModelId}
-                  onSelect={(profileId) => {
-                    props.onSelectModel?.(profileId);
-                  }}
-                  onConfigure={() => {
-                    props.dispatch({ type: 'open-settings' });
-                  }}
-                />
-                {/*
-                 * **不在跑就不摆**：这一摆没有编辑器，圆钮既没得停也没得发，
-                 * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——
-                 * 那次运行真的还挂着，只有中断收得了场。
-                 */}
-                {props.thinkingControl}
+                <NativeControls external={props.external === true}>
+                  <ComposerModel
+                    models={props.models}
+                    currentModelId={props.currentModelId}
+                    onSelect={(profileId) => {
+                      props.onSelectModel?.(profileId);
+                    }}
+                    onConfigure={() => {
+                      props.dispatch({ type: 'open-settings' });
+                    }}
+                  />
+                  {/*
+                   * **不在跑就不摆**：这一摆没有编辑器，圆钮既没得停也没得发，
+                   * 摆一个点了没反应的钮比不摆更糟。在跑时它是唯一的逃生口——
+                   * 那次运行真的还挂着，只有中断收得了场。
+                   */}
+                  {props.thinkingControl}
+                </NativeControls>
                 {props.busy ? (
                   <SendButton busy onStop={props.onStop} onSend={() => undefined} />
                 ) : null}
@@ -957,6 +1059,7 @@ function AnsweringComposer(props: {
             </div>
           </div>
           <ComposerFooter
+            external={props.external}
             workspaceId={props.workspaceId}
             workspaces={props.workspaces}
             sandboxMode={props.sandboxMode}
@@ -981,6 +1084,7 @@ function AnsweringComposer(props: {
  */
 function answering(
   props: {
+    external?: boolean | undefined;
     workspaceId: string;
     sandboxMode: ComposerState['sandboxMode'];
     /** `hidden` 在调用点之前已经早返回，所以这里只剩两种。 */
@@ -1003,6 +1107,7 @@ function answering(
 ) {
   return (
     <AnsweringComposer
+      external={props.external}
       workspaceId={props.workspaceId}
       sandboxMode={props.sandboxMode}
       placement={props.placement}

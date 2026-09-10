@@ -40,6 +40,8 @@ interface ConversationWorkspaceProps {
   readonly management: ReactNode;
   readonly header: ReactNode;
   readonly composer: ReactNode;
+  readonly externalTasks?: ReactNode;
+  readonly externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   readonly error: ReactNode;
   readonly onOpenLibrary: () => void;
   /**
@@ -110,6 +112,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                         ? {}
                         : { historicalRunIds: props.historicalRunIds })}
                       session={props.current}
+                      footer={props.externalTasks}
+                      externalTurnActions={props.externalTurnActions}
                       library={props.library}
                       board={props.board}
                       scrollPaneRef={view.setPane}

@@ -1,0 +1,37 @@
+[
+  {
+    "name": "authorization",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "5e247917c109d74c033587927fefc3cf522fac2032b0986938ebdfbe94450c80"
+  },
+  {
+    "name": "resume",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "7d34f0456c288663b8be59f7fc5c44ac679dd2b25b0a5f5418001204106199c1"
+  },
+  {
+    "name": "cancel",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "50dd858b88a5b2d8fa052bdbbca557bdb964957f618eeed44c8163a4f4559e2d"
+  },
+  {
+    "name": "delivery",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "43fecf9de959477f8a14ab0eb4ac8fce37cf1be8a2b5797e82fa2ff1a748c9bb"
+  },
+  {
+    "name": "recovery",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "09172edb7c40b2376b700dc6f20c5d80a2eff192f8aa188849d46aaf6f5e56e6"
+  }
+]

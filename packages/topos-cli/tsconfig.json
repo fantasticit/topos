@@ -14,20 +14,12 @@
     "types": ["node"],
     "jsx": "react-jsx",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@test/*": ["./test/*"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,
     "isolatedModules": true,
-    /*
-     * **这一份只做类型检查，不产出**——产出归 `tsconfig.build.json`。
-     *
-     * `declaration` / `declarationMap` / `sourceMap` / `outDir` 曾经也写在这里。它们在
-     * `noEmit: true` 下一个字节都不会写，却会让 TS 去校验 `rootDir`——而上面那份 `paths`
-     * **刻意**把别的包的源码树拉进了 program（为了让 tsc 与 vitest 看同一份源码）。
-     * 于是那些文件"不在 rootDir 下"，编辑器里满屏 `TS6059`（新版 TS 这条查得更严，
-     * 仓库里的 5.9 命令行还不报，所以它只在编辑器里现形）。
-     */
     "noEmit": true,
     "verbatimModuleSyntax": false
   },

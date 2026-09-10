@@ -1,0 +1,126 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it, vi } from 'vitest';
+import { useExternalWorkflow } from '@/app/composition/use-external-workflow.js';
+import { initialState } from '@/app/composition/app-state.js';
+import { sendLive } from '@/app/composition/app-flows.js';
+import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+
+it('外部目录被宿主拒绝时，原正文和重试所需目录都保留', async () => {
+  const bridge = {
+    call: vi.fn(async (method: string) => {
+      if (method === 'session.submit') {
+        throw new Error('目录不存在');
+      }
+      return { id: 'workspace', name: '工作空间' };
+    }),
+  } as unknown as HostBridge;
+  const dispatch = vi.fn();
+  const dispatchLive = vi.fn();
+  const text = '@agent{codex|Codex} 不应丢失的正文';
+  await sendLive(
+    bridge,
+    { ...initialState(), workspaceId: 'workspace', currentSessionId: 'parent' },
+    [{ id: 'workspace', name: '工作空间' }],
+    { workspaceId: 'workspace', sandboxMode: 'read-only', text, externalProject: 'D:/missing' },
+    dispatch,
+    dispatchLive,
+  );
+  expect(dispatch).toHaveBeenCalledWith({ type: 'compose-prompt', text, keepRoute: true });
+  expect(dispatchLive).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'local-user',
+      sessionId: 'parent',
+      externalProject: 'D:/missing',
+      text,
+    }),
+  );
+});
+
+it('从当前输入框选择外部执行者，无主模型也通过原会话提交入口下发正文与目录', async () => {
+  const call = vi.fn(async (method: string) => {
+    if (method === 'external-agent.list') {
+      return {
+        profiles: [
+          { id: 'codex', provider: 'codex', name: 'Codex', command: 'codex', enabled: true },
+        ],
+      };
+    }
+    if (method === 'external-agent.binding') {
+      return null;
+    }
+    if (method === 'external-agent.tasks') {
+      return [];
+    }
+    if (method === 'session.create') {
+      return { sessionId: 'parent', workspaceId: 'workspace', phase: 'idle' };
+    }
+    return { id: 'workspace', workspaceId: 'workspace', name: '工作空间' };
+  });
+  const bridge = { call } as unknown as HostBridge;
+  const dispatch = vi.fn();
+  const dispatchLive = vi.fn();
+  const state = { ...initialState(), workspaceId: 'workspace' };
+  const workspaces = [{ id: 'workspace', name: '工作空间' }];
+  function Harness() {
+    const flow = useExternalWorkflow({
+      bridge,
+      capabilities: [{ id: 'external-agent', enabled: true }],
+      state,
+      current: undefined,
+      sessions: [],
+      workspaces,
+      dispatch,
+      dispatchLive,
+      onNativeNew: vi.fn(),
+      lastInput: { text: '' },
+    });
+    return (
+      <AppComposer
+        workspaceId="workspace"
+        sandboxMode="read-only"
+        placement="transcript"
+        recipients={flow.recipients}
+        dispatch={dispatch}
+        onSend={(payload) => {
+          void sendLive(bridge, state, workspaces, payload, dispatch, dispatchLive);
+        }}
+      />
+    );
+  }
+  render(<Harness />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(document.querySelector('[data-composer-input]')).not.toBeNull());
+  await user.click(document.querySelector('[data-composer-input]')!);
+  await user.keyboard('@');
+  await user.click(screen.getByRole('button', { name: '配置外部 Agent' }));
+  expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'external-agents' });
+  await user.click(await screen.findByRole('option', { name: /Codex/u }));
+  await user.keyboard('执行任务');
+  await user.click(screen.getByRole('button', { name: '更改目录' }));
+  await user.type(screen.getByLabelText('外部任务执行目录'), 'D:/project');
+  await user.click(document.querySelector('[data-composer-send="send"]')!);
+  await waitFor(() =>
+    expect(call).toHaveBeenCalledWith('session.create', { workspaceId: 'workspace' }),
+  );
+  await waitFor(() =>
+    expect(call).toHaveBeenCalledWith(
+      'session.submit',
+      expect.objectContaining({
+        sessionId: 'parent',
+        text: expect.stringMatching(/^@agent\{codex\|Codex\}\s*执行任务\s*$/u),
+        externalProject: 'D:/project',
+        sandboxMode: 'read-only',
+      }),
+    ),
+  );
+  expect(dispatchLive).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'local-user',
+      sessionId: 'parent',
+      externalProject: 'D:/project',
+    }),
+  );
+  expect(call.mock.calls.some(([method]) => method.startsWith('model.'))).toBe(false);
+});

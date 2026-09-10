@@ -1,0 +1,12 @@
+[
+  {
+    "case": "usage",
+    "exitCode": 1,
+    "failedTests": 1
+  },
+  {
+    "case": "versions",
+    "exitCode": 1,
+    "failedTests": 1
+  }
+]

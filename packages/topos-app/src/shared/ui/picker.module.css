@@ -20,6 +20,11 @@
   flex-direction: column;
 }
 
+.panel[data-compact='true'] {
+  right: auto;
+  width: min(340px, calc(100% - 24px));
+}
+
 /* 组头：`@` 面板得让用户看出「这是我放进去的」与「这是模型产出的」两组的区别。 */
 .sectionLabel {
   padding: 6px 10px 2px;

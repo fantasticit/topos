@@ -39,7 +39,7 @@ function rowOf(rows: readonly CapabilityRowShape[], id: string): CapabilityRowSh
 }
 
 describe('capability.list / capability.set', () => {
-  it('十五块全列出来，缺省全开', async () => {
+  it('十六块全列出来，缺省全开', async () => {
     await withHost(async (host) => {
       const rows = await list(host);
 
@@ -49,6 +49,7 @@ describe('capability.list / capability.set', () => {
         'automation',
         'connectors',
         'context',
+        'external-agent',
         'image-generation',
         'image-understanding',
         'mcp',
@@ -73,7 +74,7 @@ describe('capability.list / capability.set', () => {
         params: { id: 'subagent', enabled: false },
       });
 
-      expect('result' in reply && (reply.result as CapabilityRowShape[]).length).toBe(15);
+      expect('result' in reply && (reply.result as CapabilityRowShape[]).length).toBe(16);
       expect([...(await readDisabledCapabilities(host.process.docs))]).toEqual(['subagent']);
       expect(rowOf(await list(host), 'subagent').enabled).toBe(false);
     });
@@ -94,7 +95,7 @@ describe('capability.list / capability.set', () => {
       });
       const rows = ('result' in reply ? reply.result : []) as CapabilityRowShape[];
 
-      for (const id of ['subagent', 'team', 'workflow']) {
+      for (const id of ['subagent', 'team', 'workflow', 'external-agent']) {
         expect(rowOf(rows, id).enabled).toBe(false);
         expect(rowOf(rows, id).blockedBy).toBe('work');
       }

@@ -39,6 +39,7 @@ export async function createLiveSession(
   workspaces: readonly { id: string; name: string }[],
   dispatch: (action: AppAction) => void,
   dispatchLive: (action: LiveAction) => void,
+  engine?: { agent: string; project: string },
 ): Promise<string | null> {
   dispatch({ type: 'route', route: 'launchpad' });
   if (bridge === undefined) {
@@ -46,7 +47,7 @@ export async function createLiveSession(
   }
   try {
     const workspace = await ensureWorkspace(bridge, workspaceId, workspaces);
-    const session = await startSession(bridge, workspace.id);
+    const session = await startSession(bridge, workspace.id, engine);
     dispatchLive({ type: 'put-session', session });
     dispatchLive({
       type: 'hydrate',
@@ -193,6 +194,7 @@ export async function sendLive(
      */
     dispatchLive({
       type: 'local-user',
+      externalProject: payload.externalProject,
       sessionId,
       text: payload.text,
       /*
@@ -211,6 +213,7 @@ export async function sendLive(
       payload.sandboxMode,
       payload.modelProfileId,
       payload.thinkingValue,
+      payload.externalProject,
     );
   } catch (error) {
     dispatchLive({
@@ -313,6 +316,7 @@ export function submitErrorOf(parts: {
     lastUserText: string;
     lastUserModelProfileId: string;
     lastUserThinkingValue?: string | undefined;
+    lastUserExternalProject?: string | undefined;
   };
   readonly bridge: HostBridge | undefined;
   readonly sessionId: string | null;
@@ -346,6 +350,7 @@ export function submitErrorOf(parts: {
         parts.dispatchLive,
         parts.live.lastUserModelProfileId === '' ? undefined : parts.live.lastUserModelProfileId,
         parts.live.lastUserThinkingValue,
+        parts.live.lastUserExternalProject,
       );
     },
   };
@@ -367,6 +372,7 @@ export async function takeoverAndResend(
   /** 原来那次点名的模型档案。**不带上它，重发会悄悄换成全局默认那一个。** */
   modelProfileId?: string | undefined,
   thinkingValue?: string | undefined,
+  externalProject?: string | undefined,
 ): Promise<void> {
   if (bridge === undefined || sessionId === null) {
     return;
@@ -375,7 +381,15 @@ export async function takeoverAndResend(
     await bridge.call('session.takeover', { sessionId });
     // 先把那条提示收掉：接管成功之后它已经不成立了，留着是在说一句假话。
     dispatchLive({ type: 'error', message: '' });
-    await submitTurn(bridge, sessionId, text, sandboxMode, modelProfileId, thinkingValue);
+    await submitTurn(
+      bridge,
+      sessionId,
+      text,
+      sandboxMode,
+      modelProfileId,
+      thinkingValue,
+      externalProject,
+    );
   } catch (error) {
     dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error), sessionId });
   }

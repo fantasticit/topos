@@ -143,7 +143,8 @@ export function resolveStartup(
 const shuttingDown = new WeakMap<object, Promise<void>>();
 
 export async function shutdownHost(parts: {
-  readonly host: Pick<ToposHost, 'releaseSessionLocks' | 'dispose'>;
+  readonly host: Pick<ToposHost, 'releaseSessionLocks' | 'dispose'> &
+    Partial<Pick<ToposHost, 'closeExternalAgents'>>;
   readonly listening: Pick<ListeningHost, 'close'>;
   /**
    * 心跳停表。**必须排在释放会话锁之后**，理由见下面实现处那段。
@@ -159,6 +160,7 @@ export async function shutdownHost(parts: {
   }
   const running = (async () => {
     await parts.listening.close();
+    await parts.host.closeExternalAgents?.();
     await parts.host.releaseSessionLocks();
     /*
      * **心跳停在还锁之后。**

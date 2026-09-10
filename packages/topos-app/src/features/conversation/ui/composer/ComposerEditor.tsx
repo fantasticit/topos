@@ -1,4 +1,3 @@
-import type { JSONContent } from '@tiptap/core';
 import Placeholder from '@tiptap/extension-placeholder';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -10,11 +9,14 @@ import {
   submitsComposerOnEnter,
   type ComposerSendShortcut,
 } from '@/features/preferences/model/index.js';
-import { segmentsOf, type Mention } from '@/shared/lib/mention.js';
+import type { Mention } from '@/shared/lib/mention.js';
+import { replaceEditorRecipient, composerDocument } from './editor-recipient.js';
+import { recipientOf } from '@/shared/lib/recipient.js';
 import { filesFromClipboard, filesFromDrop } from '@/shared/lib/paste-files.js';
 import { createMentionExtension } from '@/shared/ui/mention-extension.js';
 
 export interface ComposerEditorHandle {
+  setRecipient(mention?: Mention): void;
   focus(): void;
   /**
    * 插一枚芯片，**并且把光标前那根触发针（`/xxx` 或 `@`）一起吃掉**。
@@ -50,6 +52,7 @@ export function ComposerEditor(props: {
   ariaLabel?: string;
   editable?: boolean;
   onChange: (text: string) => void;
+  onCursorText?: (text: string) => void;
   onSubmit?: () => void;
   onKey?: (event: KeyboardEvent) => boolean;
   submitOnEnter?: boolean;
@@ -89,6 +92,7 @@ export function ComposerEditor(props: {
   };
   const editor = useEditor({
     immediatelyRender: false,
+    content: composerDocument(props.text),
     extensions: [
       StarterKit.configure({
         heading: false,
@@ -162,6 +166,14 @@ export function ComposerEditor(props: {
     },
     onUpdate: ({ editor: current }) => {
       props.onChange(current.getText());
+      props.onCursorText?.(
+        current.state.doc.textBetween(0, current.state.selection.from, '\n', ' '),
+      );
+    },
+    onSelectionUpdate: ({ editor: current }) => {
+      props.onCursorText?.(
+        current.state.doc.textBetween(0, current.state.selection.from, '\n', ' '),
+      );
     },
   });
 
@@ -178,6 +190,9 @@ export function ComposerEditor(props: {
         return null;
       }
       return {
+        setRecipient(mention?: Mention) {
+          replaceEditorRecipient(editor, triggerLength(editor), mention);
+        },
         focus() {
           editor.commands.focus('end');
         },
@@ -208,21 +223,9 @@ export function ComposerEditor(props: {
            * **整段换掉，不是追加。** 这一句是新任务的开场白，而那一刻输入框里可能还
            * 留着上一次没发出去的半句——拼在一起的那段话两边都不认识。
            */
-          editor.commands.setContent({
-            type: 'doc',
-            content: text.split('\n').map((line) => {
-              let content: JSONContent[] = line === '' ? [] : [{ type: 'text', text: line }];
-              if (references) {
-                content = segmentsOf(line).map((part) => {
-                  if (part.type === 'mention') {
-                    return { type: 'mention', attrs: part.mention };
-                  }
-                  return { type: 'text', text: part.text };
-                });
-              }
-              return { type: 'paragraph', content };
-            }),
-          });
+          editor.commands.setContent(
+            composerDocument(text, references || recipientOf(text) !== undefined),
+          );
           editor.commands.focus('end');
         },
         serialized() {
@@ -254,7 +257,8 @@ export function ComposerEditor(props: {
   }, [editor, props.text]);
 
   useEffect(() => {
-    editor?.setEditable(props.editable !== false);
+    // 编辑权限变化不是正文编辑，不能触发 onChange 覆盖待恢复的接收对象。
+    editor?.setEditable(props.editable !== false, false);
   }, [editor, props.editable]);
 
   // 召唤清单异步到达时占位语会从“文件”扩成“Agent 或文件”；触发一次空事务让

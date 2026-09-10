@@ -56,6 +56,15 @@ export default defineConfig({
         __dirname,
         '../topos-assistant-channel-wecom/src/index.ts',
       ),
+      '@test': path.resolve(__dirname, './test'),
+      '@topos/plugin-external-agent/node': path.resolve(
+        __dirname,
+        '../topos-plugin-external-agent/src/node/index.ts',
+      ),
+      '@topos/plugin-external-agent': path.resolve(
+        __dirname,
+        '../topos-plugin-external-agent/src/index.ts',
+      ),
 
       '@topos/core/thinking': path.resolve(__dirname, '../topos-core/src/model/thinking.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),

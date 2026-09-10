@@ -24,6 +24,7 @@ import {
   type TranscriptState,
 } from '@/features/conversation/model/transcript/transcript-types.js';
 import { PRESENTATION_FIELD, presentationOf } from '@/shared/lib/presentation.js';
+import { applyExternalMessage } from './transcript-external-message.js';
 
 function recordOf(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -126,6 +127,12 @@ export function applyForeign(
 ): TranscriptState {
   const type = stringOf(event.unknownType) ?? '$unknown';
   const payload = recordOf(event.payload);
+  if (type === 'topos.external-agent.message') {
+    const message = applyExternalMessage(state, seq, seen, payload, runId);
+    if (message !== undefined) {
+      return message;
+    }
+  }
   const view = presentationOf(payload[PRESENTATION_FIELD]);
   const id = `${runId === undefined ? '' : `${runId}-`}foreign-${String(seq)}`;
   const base: GuiRow = { id, kind: 'view', seq, frozen: true, name: type };

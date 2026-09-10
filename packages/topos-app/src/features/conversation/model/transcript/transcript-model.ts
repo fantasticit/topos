@@ -97,12 +97,25 @@ export function applyFrameWith(
       rows: insertRow(state.rows, requestRowOf(frame), runId),
     };
   }
+  const envelope = frame.event as unknown as {
+    type: string;
+    unknownType?: string;
+    payload?: { runId?: unknown; event?: unknown };
+  };
+  const replay =
+    envelope.type === '$unknown' &&
+    envelope.unknownType === 'topos.external-agent.replay-frame' &&
+    typeof envelope.payload?.runId === 'string' &&
+    typeof envelope.payload.event === 'object' &&
+    envelope.payload.event !== null
+      ? envelope.payload
+      : undefined;
   return applyEvent(
     state,
     frame.seq,
     seen,
-    frame.event as { type: string } & Record<string, unknown>,
-    runId,
+    (replay?.event ?? frame.event) as { type: string } & Record<string, unknown>,
+    typeof replay?.runId === 'string' ? replay.runId : runId,
     {
       ...context,
       ...(typeof (frame as { ts?: unknown }).ts === 'number'
@@ -233,6 +246,15 @@ function applyEvent(
   }
   if (event.type === 'work.focus') {
     return applyWorkFocus(state, seq, seen, event);
+  }
+  if (event.type === 'artifact.superseded') {
+    return {
+      rows: state.rows.map((row) =>
+        row.id === `artifact-${String(event.id)}` ? { ...row, status: 'superseded' } : row,
+      ),
+      lastSeq: seq,
+      seen,
+    };
   }
   if (event.type === 'artifact.published') {
     return applyArtifact(state, seq, seen, event, runId);
@@ -616,6 +638,9 @@ export function projectRequestRow(
 }
 
 function rowHasSurface(row: GuiRow): boolean {
+  if (row.kind === 'artifact' && row.status === 'superseded') {
+    return false;
+  }
   if (row.kind === 'request') {
     return true;
   }
@@ -677,13 +702,24 @@ function rowHasSurface(row: GuiRow): boolean {
 
 export function groupTurns(rows: readonly GuiRow[]): readonly TranscriptBlock[] {
   const blocks: TranscriptBlock[] = [];
-  for (const row of rows) {
+  const speakers = new Map(
+    rows.flatMap((row) => (row.runId && row.speaker ? [[row.runId, row.speaker] as const] : [])),
+  );
+  for (const original of rows) {
+    const speaker =
+      original.speaker ??
+      (original.kind !== 'text' && original.runId ? speakers.get(original.runId) : undefined);
+    const row = speaker === undefined ? original : { ...original, speaker };
     if (row.role === 'user') {
       blocks.push({ kind: 'user', row });
       continue;
     }
     const last = blocks[blocks.length - 1];
-    if (last?.kind === 'assistant') {
+    if (
+      last?.kind === 'assistant' &&
+      last.rows[0]?.speaker === row.speaker &&
+      (row.speaker === undefined || last.rows[0]?.runId === row.runId)
+    ) {
       blocks[blocks.length - 1] = { kind: 'assistant', rows: [...last.rows, row] };
     } else {
       blocks.push({ kind: 'assistant', rows: [row] });

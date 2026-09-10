@@ -1,0 +1,30 @@
+[
+  {
+    "name": "provider-session-isolation",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "bea2040828471025850de2aaa263ce6619ded09ab6933c52827b841ea3a6ad72"
+  },
+  {
+    "name": "cancel-process-exit",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "53a4a5611123eaf38a32a2744520a2a07949d93c29ab711f0db201896e47adfc"
+  },
+  {
+    "name": "queued-file-snapshot",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "53a4a5611123eaf38a32a2744520a2a07949d93c29ab711f0db201896e47adfc"
+  },
+  {
+    "name": "cli-recorded-reply",
+    "code": 1,
+    "failedTests": 1,
+    "restored": true,
+    "sha256": "a423cdd0a7d9580c1296ddaa560fe97580a5fdbf96e38c5c3b0204cf7dead93d"
+  }
+]

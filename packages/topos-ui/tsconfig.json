@@ -1,7 +1,7 @@
 {
   "extends": "../topos-app/tsconfig.json",
   "compilerOptions": {
-    "paths": {}
+    "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src"]
+  "include": ["src", "test", "vitest.config.ts"]
 }

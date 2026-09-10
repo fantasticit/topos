@@ -1,0 +1,267 @@
+import { ExternalTurnInfo } from './ExternalTurnInfo.js';
+import { useEffect, useState } from 'react';
+import { Alert, Button, Checkbox, Tabs } from 'antd';
+import { AppDrawer as Drawer } from '@/shared/ui/AppOverlay.js';
+import {
+  TASK_STATUS_LABELS,
+  type ExternalAgentPort,
+  type ExternalTaskView,
+  type ExternalLog,
+  type ExternalDiff,
+} from '../model/types.js';
+import styles from './external-agent.module.css';
+const FILE_STATES: Readonly<Record<string, string>> = {
+  added: '新增',
+  modified: '已修改',
+  deleted: '已删除',
+  'type-changed': '类型变更',
+};
+const LOG_KINDS: Readonly<Record<string, string>> = {
+  submitted: '提交指令',
+  input: '交付指令',
+  state: '状态',
+  authorization: '任务授权',
+  provider: '执行记录',
+  result: '结果',
+  merge: '合入',
+};
+
+export function ExternalTaskDetails(props: {
+  initialTab?: 'input' | 'usage';
+  instructionId?: string | undefined;
+  port: ExternalAgentPort;
+  task: ExternalTaskView;
+  sessionId: string;
+  onClose: () => void;
+}) {
+  const [tab, setTab] = useState<string>(props.initialTab ?? 'input');
+  const [logs, setLogs] = useState<readonly ExternalLog[]>([]);
+  const [preview, setPreview] = useState<ExternalDiff>();
+  const [reviewed, setReviewed] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const { port, sessionId, task } = props;
+  const active = ['running', 'queued', 'awaiting-authorization'].includes(task.status);
+  useEffect(() => {
+    let disposed = false;
+    if (tab !== 'logs') {
+      return;
+    }
+    void port
+      .logs(sessionId, task.id)
+      .then((items) => {
+        if (!disposed) {
+          setLogs(items);
+        }
+      })
+      .catch((failure: unknown) => {
+        if (!disposed) {
+          setError(String(failure));
+        }
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [port, sessionId, task.id, tab]);
+  const perform = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await action();
+    } catch (failure) {
+      setError(String(failure));
+      setReviewed(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const refresh = () =>
+    perform(async () => {
+      setReviewed(false);
+      setPreview(await port.diff(sessionId, task.id));
+    });
+  return (
+    <Drawer
+      open
+      title={`${task.profile.name} · ${TASK_STATUS_LABELS[task.status] ?? task.status}`}
+      size="large"
+      styles={{ wrapper: { maxWidth: '100vw' } }}
+
+      onClose={props.onClose}
+    >
+      <div className={styles.center}>
+        <Tabs
+          activeKey={tab}
+          onChange={setTab}
+          items={[
+            { key: 'input', label: '交付内容' },
+            { key: 'usage', label: '用量' },
+            { key: 'logs', label: '执行日志' },
+            ...(task.directory.git ? [{ key: 'files', label: '文件差异' }] : []),
+          ]}
+        />
+        <ExternalTurnInfo
+          port={port}
+          sessionId={sessionId}
+          task={task}
+          instructionId={props.instructionId}
+          section={tab}
+        />
+
+        <dl className={styles.details}>
+          <dt>执行目录</dt>
+          <dd>{task.directory.cwd}</dd>
+          <dt>原项目目录</dt>
+          <dd>{task.directory.project}</dd>
+          {task.directory.git ? (
+            <>
+              <dt>Git 基线</dt>
+              <dd>{task.directory.git.head}</dd>
+              <dt>任务分支</dt>
+              <dd>{task.directory.git.taskBranch}</dd>
+            </>
+          ) : null}
+        </dl>
+        {task.error ? <Alert type="error" title={task.error} /> : null}
+        <details className={styles.details} open hidden={tab !== 'logs'}>
+          <summary>执行日志与工具观察</summary>
+          <pre className={styles.code}>{logs.map(logText).join('\n')}</pre>
+          <Button
+            disabled={busy || logs.length === 0}
+            onClick={() =>
+              void perform(async () => {
+                const next = await port.logs(sessionId, task.id, logs.at(-1)?.seq);
+                setLogs((current) => [...current, ...next]);
+              })
+            }
+          >
+            加载后续日志
+          </Button>
+        </details>
+        {task.queue.length > 0 ? (
+          <details className={styles.details} open>
+            <summary>排队指令（{task.queue.length}）</summary>
+            <ol>
+              {task.queue.map((item) => (
+                <li key={item.id}>{item.text}</li>
+              ))}
+            </ol>
+          </details>
+        ) : null}
+        <div className={styles.actions}>
+          {active ? (
+            <Button danger onClick={() => void perform(() => port.cancel(sessionId, task.id))}>
+              停止执行并取消排队指令
+            </Button>
+          ) : null}
+          {task.directory.git && tab === 'files' ? (
+            <Button disabled={active} loading={busy} onClick={() => void refresh()}>
+              查看或刷新差异
+            </Button>
+          ) : null}
+        </div>
+        {preview && tab === 'files' ? (
+          <section className={styles.center}>
+            <h3>差异与手动合入</h3>
+            <p>
+              目标：{preview.targetBranch ?? '未检出分支'} · {preview.targetHead.slice(0, 12)}
+            </p>
+            {!preview.cleanTarget ? (
+              <Alert
+                type="warning"
+                title="目标工作区存在未提交内容。请先提交或保存，再刷新差异。"
+              />
+            ) : null}
+            {!preview.targetBranch ? (
+              <Alert
+                type="warning"
+                title="源目录尚未检出分支，请选择合入目标。确认合入时才会检出该分支。"
+              />
+            ) : null}
+            {preview.detachedTarget ? (
+              <label className={styles.field}>
+                合入目标分支
+                <select
+                  aria-label="合入目标分支"
+                  disabled={busy}
+                  value={preview.targetBranch ?? ''}
+                  onChange={(event) => {
+                    const branch = event.target.value;
+                    void perform(async () => {
+                      setReviewed(false);
+                      setPreview(await port.diff(sessionId, task.id, branch || undefined));
+                    });
+                  }}
+                >
+                  <option value="">选择目标分支</option>
+                  {(preview.availableBranches ?? []).map((branch) => (
+                    <option key={branch} value={branch}>
+                      {branch}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <ul>
+              {preview.files.map((file) => (
+                <li key={file.path}>
+                  {file.path} · {FILE_STATES[file.status] ?? '变更'} · {file.bytes} 字节
+                  {file.binary ? ' · 二进制文件' : ''}
+                </li>
+              ))}
+            </ul>
+            <pre className={styles.code}>{preview.patch || '当前没有文件差异。'}</pre>
+            {preview.truncated ? (
+              <Alert
+                type="warning"
+                title="预览过长，未显示全部内容。请在任务工作树中完成完整审阅后继续。"
+              />
+            ) : null}
+            <Checkbox checked={reviewed} onChange={(event) => setReviewed(event.target.checked)}>
+              我已审阅本次差异，同意提交任务修改并合入目标分支。
+            </Checkbox>
+            <p>提交与合并会正常运行 Git hooks，不自动推送。内容或目标变化后需要重新审阅。</p>
+            <Button
+              type="primary"
+              loading={busy}
+              disabled={!reviewed || !preview.cleanTarget || !preview.targetBranch || active}
+              onClick={() =>
+                void perform(async () => {
+                  const result = await port.merge(
+                    sessionId,
+                    task.id,
+                    preview.fingerprint,
+                    preview.targetBranch,
+                  );
+                  setReviewed(false);
+                  setPreview(undefined);
+                  setMessage(
+                    result.conflict
+                      ? `合入发生冲突，Git 现场已保留。请在 ${task.directory.git?.repository ?? task.directory.project} 处理冲突。`
+                      : '修改已合入，任务工作树已保留。',
+                  );
+                })
+              }
+            >
+              提交并合入
+            </Button>
+          </section>
+        ) : null}
+        {error ? <Alert type="error" title={error} /> : null}
+        {message ? <Alert type="info" title={message} /> : null}
+      </div>
+    </Drawer>
+  );
+}
+function logText(log: ExternalLog): string {
+  const event = log.event;
+  const data =
+    typeof event.data === 'object' && event.data !== null
+      ? (event.data as Record<string, unknown>)
+      : {};
+  const text =
+    event.text ?? (typeof data.text === 'string' ? data.text : JSON.stringify(event.data ?? ''));
+  return `[${log.seq} · ${LOG_KINDS[event.kind] ?? '记录'}] ${text}`;
+}

@@ -20,7 +20,7 @@
 /**
  * 队列里的一项。
  *
- * **只有这三格**：档位、模型档案与预批准是执行参数，界面既不摆也不该拿到——
+ * 公开身份、正文、时间与外部执行目录。档位、模型档案与预批准不公开——
  * 尤其最后一个，它是一次无人值守运行的授权。
  *
  * 这是宿主那份同名类型的**手抄副本**：本包不许从宿主包 import（见本包 eslint 的
@@ -29,6 +29,7 @@
  * 既有代价，`AgentEnvelope` 同一处境。
  */
 export interface QueuedItem {
+  readonly externalProject?: string;
   readonly id: string;
   readonly text: string;
   /** 交上来的那一刻（epoch 毫秒），由宿主给——两个窗口看同一条会话必须是同一个值。 */
@@ -51,11 +52,19 @@ export function queuedItemsFrom(value: unknown): readonly QueuedItem[] | undefin
     if (typeof raw !== 'object' || raw === null) {
       return undefined;
     }
-    const { id, text, at } = raw as { id?: unknown; text?: unknown; at?: unknown };
+    const { id, text, at, externalProject } = raw as {
+      id?: unknown;
+      text?: unknown;
+      at?: unknown;
+      externalProject?: unknown;
+    };
     if (typeof id !== 'string' || typeof text !== 'string' || typeof at !== 'number') {
       return undefined;
     }
-    items.push({ id, text, at });
+    if (externalProject !== undefined && typeof externalProject !== 'string') {
+      return undefined;
+    }
+    items.push({ id, text, at, ...(externalProject === undefined ? {} : { externalProject }) });
   }
   return items;
 }

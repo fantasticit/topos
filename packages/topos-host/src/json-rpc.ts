@@ -95,3 +95,17 @@ export function optionalString(params: Record<string, unknown>, field: string): 
   }
   return value;
 }
+
+export function optionalStringArray(
+  params: Record<string, unknown>,
+  key: string,
+): readonly string[] | undefined {
+  const value = params[key];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
+    throw new HostError('INVALID_PARAMS', `${key} 必须是字符串数组。`, { rpcCode: -32602 });
+  }
+  return value;
+}

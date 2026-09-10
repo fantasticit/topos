@@ -9,8 +9,17 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
  * （`history-replay.ts`），于是一条刚建好的会话会收到一份由 `session.started` 投影
  * 出来的、带着回放收尾提示的空历史。订阅只留一个落点，这种事就问不出来。
  */
-export async function startSession(bridge: HostBridge, workspaceId: string): Promise<UiSession> {
-  return asSession(await bridge.call('session.create', { workspaceId }));
+export async function startSession(
+  bridge: HostBridge,
+  workspaceId: string,
+  engine?: { agent: string; project: string },
+): Promise<UiSession> {
+  return asSession(
+    await bridge.call('session.create', {
+      workspaceId,
+      ...(engine === undefined ? {} : { engine }),
+    }),
+  );
 }
 
 export async function submitTurn(
@@ -20,6 +29,7 @@ export async function submitTurn(
   sandboxMode: string,
   modelProfileId?: string,
   thinkingValue?: string,
+  externalProject?: string,
 ): Promise<void> {
   /*
    * **模型跟着这一次提交走，不改全局默认。**
@@ -35,6 +45,7 @@ export async function submitTurn(
     sessionId,
     text,
     sandboxMode,
+    ...(externalProject === undefined || externalProject.trim() === '' ? {} : { externalProject }),
     ...(thinkingValue === undefined ? {} : { thinkingValue }),
     ...(modelProfileId === undefined || modelProfileId === '' ? {} : { modelProfileId }),
   });

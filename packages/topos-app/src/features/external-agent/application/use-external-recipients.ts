@@ -1,0 +1,76 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BRAND_NAME } from '@/shared/lib/brand.js';
+import { recipientOf, type ComposerRecipients } from '@/shared/lib/recipient.js';
+import type { ExternalAgentPort, ExternalProfile, ExternalTaskView } from '../model/types.js';
+
+export function useExternalRecipients(input: {
+  port: ExternalAgentPort | undefined;
+  workspaceId: string;
+  sessionId: string | null;
+  tasks: readonly ExternalTaskView[];
+  lastInput: { sessionId?: string | undefined; text: string; project?: string | undefined };
+  onConfigure: () => void;
+}): ComposerRecipients | undefined {
+  const { port } = input;
+  const scope = JSON.stringify([input.workspaceId, input.sessionId]);
+  const request = useMemo(() => ({ port, scope }), [port, scope]);
+  const current = useRef(request);
+  const fetchToken = useRef(0);
+  current.current = request;
+  const [profiles, setProfiles] = useState<{
+    request: typeof request;
+    rows: readonly ExternalProfile[];
+    status: 'loading' | 'ready' | 'failed';
+  }>();
+  const [project, setProject] = useState<{ request: typeof request; value: string }>();
+  const load = useCallback(() => {
+    const token = ++fetchToken.current;
+    if (port === undefined) {
+      return;
+    }
+    setProfiles((previous) => ({
+      request,
+      rows: previous?.request === request ? previous.rows : [],
+      status: 'loading',
+    }));
+    void port
+      .list()
+      .then((rows) => {
+        if (current.current === request && fetchToken.current === token) {
+          setProfiles({ request, rows, status: 'ready' });
+        }
+      })
+      .catch(() => {
+        if (current.current === request && fetchToken.current === token) {
+          setProfiles({ request, rows: [], status: 'failed' });
+        }
+      });
+  }, [port, request]);
+  useEffect(load, [load]);
+  if (port === undefined) {
+    return undefined;
+  }
+  const last = input.lastInput.sessionId === input.sessionId ? input.lastInput : undefined;
+  const initial = last === undefined ? undefined : recipientOf(last.text);
+  const latest = [...input.tasks].sort(
+    (a, b) => (b.lastSubmittedAt ?? b.createdAt ?? 0) - (a.lastSubmittedAt ?? a.createdAt ?? 0),
+  )[0];
+  const rows = profiles?.request === request ? profiles.rows : [];
+  return {
+    status: profiles?.request === request ? profiles.status : 'loading',
+    initial,
+    options: [
+      ...rows
+        .filter((profile) => profile.enabled && !/[{}|]/u.test(profile.id))
+        .map((profile) => ({ id: profile.id, label: profile.name })),
+      { id: '', label: BRAND_NAME, aliases: ['topos'] },
+    ],
+    project:
+      project?.request === request
+        ? project.value
+        : (last?.project ?? latest?.directory.project ?? ''),
+    onProjectChange: (value) => setProject({ request, value }),
+    onOpen: load,
+    onConfigure: input.onConfigure,
+  };
+}

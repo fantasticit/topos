@@ -73,6 +73,7 @@ export type AgentEnvelope =
   | {
       readonly type: 'session';
       readonly session: {
+        readonly engine?: { readonly agent: string; readonly project: string };
         readonly sessionId: string;
         readonly workspaceId: string;
         readonly phase: SessionPhase;
@@ -246,6 +247,10 @@ function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
     return undefined;
   }
   const one = raw as Record<string, unknown>;
+  const engine =
+    typeof one.engine === 'object' && one.engine !== null
+      ? (one.engine as Record<string, unknown>)
+      : {};
   if (typeof one.sessionId !== 'string' || typeof one.workspaceId !== 'string') {
     return undefined;
   }
@@ -256,6 +261,9 @@ function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
         ? { assistantName: one.assistantName }
         : {}),
       ...(typeof one.assistantIcon === 'string' ? { assistantIcon: one.assistantIcon } : {}),
+      ...(typeof engine.agent === 'string' && typeof engine.project === 'string'
+        ? { engine: { agent: engine.agent, project: engine.project } }
+        : {}),
       sessionId: one.sessionId,
       workspaceId: one.workspaceId,
       phase: typeof one.phase === 'string' ? (one.phase as SessionPhase) : 'idle',

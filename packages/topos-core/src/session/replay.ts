@@ -185,9 +185,21 @@ function assistantEvents(
 /** 把一整条会话日志投影成事件流。**末尾必有终态**，否则界面上永远没有收尾。 */
 export function replayEvents(
   records: readonly StoredRecord<SessionEvent>[],
+  options: {
+    projectExtension?: (
+      event: Extract<SessionEvent, { type: 'extension' }>,
+      messageId: string,
+    ) => readonly AgentEvent[] | undefined;
+  } = {},
 ): readonly AgentEvent[] {
   const approvals = new Map<string, ApprovalDecision>();
   const projected = records.flatMap((record) => {
+    if (record.value.type === 'extension') {
+      const supplied = options.projectExtension?.(record.value, `log-${record.seq}`);
+      if (supplied !== undefined) {
+        return supplied;
+      }
+    }
     if (record.value.type === 'approval.resolved') {
       approvals.set(record.value.approvalId, record.value.decision);
     }

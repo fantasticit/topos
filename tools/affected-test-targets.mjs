@@ -1,6 +1,10 @@
 import { DESKTOP_UX_TEST_TARGETS } from './desktop-ux-test-targets.mjs';
 import { REQUEST_UI_TEST_TARGETS } from './request-ui-test-targets.mjs';
 import { APPROVAL_TEST_TARGETS } from './approval-test-targets.mjs';
+import {
+  EXTERNAL_AGENT_TEST_TARGETS,
+  withExternalAgentCoverage,
+} from './external-agent-test-targets.mjs';
 import { WIKI_TEST_TARGETS } from './affected-test-targets-wiki.mjs';
 import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
 import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
@@ -17,6 +21,9 @@ import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-
  */
 
 export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
+  // 从应用组合根抽出的全局外观和工作区选择，影响整棵工作台。
+  'packages/topos-app/src/app/composition/use-workspace-appearance.ts',
+  'packages/topos-app/src/app/composition/use-workspace-selection.ts',
   // 安全中心的公开接口与设置组合端口到达工作台，保持与主干相同的完整回归口径。
   'packages/topos-app/src/app/composition/use-settings-ports.ts',
   'packages/topos-app/src/features/security/index.ts',
@@ -116,7 +123,7 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  * 所以判据必须落在**构造之前**。重复键在这里直接抛，模块一加载就炸，任何一条用例都
  * 会红——这比再加一条容易被忘记同步的守卫用例可靠。
  */
-export const TARGETED_TEST_ENTRIES = [
+export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   [
     'packages/topos-app/src/app/composition/compose-library-task.ts',
     [
@@ -129,6 +136,7 @@ export const TARGETED_TEST_ENTRIES = [
     'packages/topos-app/test/library-selection.tsx',
   ].map((file) => [file, ['test/features/library/ui/library-selection.browser.test.ts']]),
   ...REQUEST_UI_TEST_TARGETS,
+  ...EXTERNAL_AGENT_TEST_TARGETS,
   ...APPROVAL_TEST_TARGETS,
   ...APP_MODULE_TARGETS,
   ...DESKTOP_UX_TEST_TARGETS,
@@ -762,4 +770,4 @@ export const TARGETED_TEST_ENTRIES = [
     ],
   ],
   ...APP_MANAGEMENT_TARGETS,
-];
+]);

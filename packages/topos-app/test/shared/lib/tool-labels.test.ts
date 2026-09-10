@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
+import ts from 'typescript';
 
 import { toolIdentityOf } from '@/shared/lib/agent-identity.js';
 import { toolLabelOf } from '@/shared/lib/process-names.js';
@@ -66,6 +67,34 @@ function typeScriptFilesIn(dir: string): readonly string[] {
   return found;
 }
 
+/** 按对象结构排除执行者档案；保留工具方言等间接装配的名称，不能只认 Tool 字面量。 */
+function literalToolNames(text: string): readonly string[] {
+  const source = ts.createSourceFile('tools.ts', text, ts.ScriptTarget.Latest, true);
+  const names: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isObjectLiteralExpression(node)) {
+      const fields = new Set(node.properties.map((property) => property.name?.getText(source)));
+      const isAgentProfile = ['id', 'provider', 'command', 'enabled'].every((key) =>
+        fields.has(key),
+      );
+      if (!isAgentProfile) {
+        for (const property of node.properties) {
+          if (
+            ts.isPropertyAssignment(property) &&
+            property.name.getText(source) === 'name' &&
+            ts.isStringLiteral(property.initializer)
+          ) {
+            names.push(property.initializer.text);
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return names;
+}
+
 /**
  * 一棵源码树里**实际装得出来的工具名**。
  *
@@ -107,10 +136,12 @@ function toolNamesIn(dir: string): readonly string[] {
         names.add(name);
       }
     }
-    for (const pattern of [
-      /\n\s+name: '([A-Za-z][A-Za-z_]*)',/g,
-      /Tool\(\s*'([A-Za-z][A-Za-z_]*)'/g,
-    ]) {
+    for (const name of literalToolNames(text)) {
+      if (looksLikeToolName(name)) {
+        names.add(name);
+      }
+    }
+    for (const pattern of [/Tool\(\s*'([A-Za-z][A-Za-z_]*)'/g]) {
       for (const match of text.matchAll(pattern)) {
         const name = match[1] as string;
         if (looksLikeToolName(name)) {
@@ -129,6 +160,16 @@ const NAMES_BY_ROOT: ReadonlyMap<string, readonly string[]> = new Map(
 const DEFAULT_TOOL_NAMES = [...new Set([...NAMES_BY_ROOT.values()].flat())].sort();
 
 describe('内置工具的中文名', () => {
+  it('扫描真实工具对象，不把外部档案名称当作工具', () => {
+    const source = `
+      const profiles = [{ id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true }];
+      const tool = { name: 'real_tool', inputSchema: {}, execute() {} };
+      const nested = { tool: { name: 'nested_tool', inputSchema: schema } };
+      const dialect = { name: 'PowerShell', shell: 'powershell' };
+    `;
+    expect(literalToolNames(source)).toEqual(['real_tool', 'nested_tool', 'PowerShell']);
+  });
+
   /**
    * **判据不是"总数够多"，是"每一棵声称要扫的源码树都真的交出了工具名"。**
    *

@@ -397,3 +397,30 @@ describe('一轮的产物列表有上限', () => {
     expect(overflowCount()).toBe(String(300 - TURN_ARTIFACT_LIMIT));
   });
 });
+
+it('被替代版本不会从滞后的资料库列表重新补回卡片', () => {
+  let state = floodedTurn(2);
+  state = applyFrame(state, frame(9, { type: 'artifact.superseded', id: 'a0', by: 'a1' }));
+  const library = [
+    {
+      id: 'a0',
+      name: 'OLD',
+      kind: 'code',
+      status: 'available',
+      bytes: 12,
+      createdAt: 1,
+      mediaType: 'text/html',
+      sessionId: 'session',
+      runId: 'r1',
+    },
+  ];
+  render(
+    <TranscriptPane
+      transcript={state}
+      session={{ sessionId: 'session', phase: 'idle', pendingRequests: [] } as never}
+      library={library}
+    />,
+  );
+  expect(document.querySelector('[data-artifact-card="a0"]')).toBeNull();
+  expect(document.querySelector('[data-artifact-card="a1"]')).not.toBeNull();
+});

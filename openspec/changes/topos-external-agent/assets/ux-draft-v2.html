@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Topos 外部 Agent · UX 初稿 v1</title>
+  <style>
+    :root {
+      --background: 0 0% 95%;
+      --foreground: 0 0% 12%;
+      --card: 0 0% 100%;
+      --border: 0 0% 88%;
+      --muted: 0 0% 40%;
+      --accent: 213 85% 40%;
+      --success: 152 65% 30%;
+      --attention: 32 90% 36%;
+    }
+    :root.dark {
+      --background: 0 0% 8%;
+      --foreground: 0 0% 96%;
+      --card: 0 0% 11%;
+      --border: 0 0% 25%;
+      --muted: 0 0% 68%;
+      --accent: 213 80% 70%;
+      --success: 152 50% 65%;
+      --attention: 32 80% 68%;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font:
+        16px/1.6 system-ui,
+        sans-serif;
+    }
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: 8px;
+      padding: 9px 14px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid hsl(var(--accent));
+      outline-offset: 3px;
+    }
+    button.primary {
+      background: hsl(var(--foreground));
+      color: hsl(var(--card));
+      border-color: transparent;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    header {
+      height: 60px;
+      background: hsl(var(--card));
+      border-bottom: 1px solid hsl(var(--border));
+      display: flex;
+      align-items: center;
+      gap: 40px;
+      padding: 0 28px;
+    }
+    header strong {
+      font-size: 21px;
+    }
+    nav {
+      color: hsl(var(--muted));
+      display: flex;
+      gap: 26px;
+    }
+    nav b {
+      color: hsl(var(--foreground));
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 214px 1fr;
+      min-height: calc(100vh - 60px);
+    }
+    aside {
+      padding: 24px 16px;
+      border-right: 1px solid hsl(var(--border));
+    }
+    aside p {
+      padding: 8px 14px;
+      margin: 4px 0;
+    }
+    aside .selected {
+      background: hsl(var(--card));
+      border-radius: 8px;
+    }
+    main {
+      padding: 32px 40px;
+      max-width: 1160px;
+      width: 100%;
+    }
+    h1 {
+      font-size: 26px;
+      margin: 0 0 10px;
+      font-weight: 600;
+    }
+    h2 {
+      font-size: 20px;
+      font-weight: 600;
+      margin: 0;
+    }
+    p {
+      margin: 8px 0 16px;
+    }
+    .muted {
+      color: hsl(var(--muted));
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .panel {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: 12px;
+      padding: 24px;
+      margin: 22px 0;
+    }
+    .line {
+      padding: 18px 0;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .line:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+    .tag {
+      font-size: 14px;
+      color: hsl(var(--success));
+      font-weight: 500;
+    }
+    .attention {
+      color: hsl(var(--attention));
+    }
+    .running {
+      color: hsl(var(--accent));
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 14px 0;
+    }
+    .actions {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+      margin-top: 24px;
+    }
+    .note {
+      font-size: 14px;
+      padding: 14px 0;
+      color: hsl(var(--muted));
+    }
+    .mono {
+      font:
+        14px/1.65 ui-monospace,
+        monospace;
+      overflow-wrap: anywhere;
+    }
+    textarea {
+      width: 100%;
+      min-height: 125px;
+      resize: vertical;
+    }
+    dl {
+      display: grid;
+      grid-template-columns: 130px 1fr;
+      gap: 12px;
+      margin: 20px 0;
+    }
+    dt {
+      color: hsl(var(--muted));
+    }
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .code {
+      font:
+        14px/1.7 ui-monospace,
+        monospace;
+      white-space: pre-wrap;
+      margin: 0;
+      padding: 18px 0;
+    }
+    .badge {
+      font-size: 13px;
+      border: 1px solid hsl(var(--border));
+      border-radius: 6px;
+      padding: 2px 8px;
+    }
+    .footer {
+      font-size: 12px;
+      color: hsl(var(--muted));
+      margin-top: 20px;
+    }
+    .engine {
+      min-width: 145px;
+    }
+    .stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .notice {
+      padding: 14px 0;
+      border-top: 1px solid hsl(var(--border));
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    @media (max-width: 720px) {
+      header {
+        gap: 20px;
+        padding: 0 16px;
+      }
+      nav {
+        gap: 14px;
+        font-size: 14px;
+      }
+      .layout {
+        display: block;
+      }
+      aside {
+        display: none;
+      }
+      main {
+        padding: 24px 18px;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .panel {
+        padding: 18px;
+      }
+      .row {
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      dl {
+        grid-template-columns: 100px 1fr;
+      }
+      .actions {
+        flex-wrap: wrap;
+      }
+      h1 {
+        font-size: 24px;
+      }
+    }
+  </style>
+  <header>
+    <strong>象外</strong>
+    <nav>工作区　资料库　<b>插件</b>　定时任务</nav>
+  </header>
+  <div class="layout">
+    <aside>
+      <p class="muted">当前工作区</p>
+      <p class="selected">项目研发</p>
+      <p>最近会话</p>
+      <p class="muted">修复导出问题</p>
+      <p class="muted">检查数据读取</p>
+    </aside>
+    <main id="screen"></main>
+  </div>
+  <script>
+    const views = {
+      config: `<div class="row"><h1>外部 Agent</h1><button>检查全部</button></div><p class="muted">使用本机已安装并登录的程序，执行任务或直接开始对话。</p><section class="panel"><div class="row"><h2>Codex</h2><span class="tag">可用 · 0.139.0</span></div><div class="grid"><label>程序路径<input value="codex" aria-label="程序路径"></label><label>模型（可选）<input placeholder="使用 CLI 默认模型"></label></div><div class="row"><label><span><input type="checkbox" checked> 启用此 Agent</span></label><div class="stack"><button>检查状态</button><button class="primary">保存配置</button></div></div></section><section class="panel"><div class="row"><h2>Claude Code</h2><span class="attention">未找到程序</span></div><p>请安装 Claude Code 并在终端完成登录，再检查状态。</p><label>程序路径<input value="claude"></label><div class="row"><button>安装与登录指引</button><button>重新检查</button></div></section><p class="footer">S1 · 设计初稿 v2 · 状态示例：可用、未安装；支持不兼容、未登录、认证状态未知。</p>`,
+      engine: `<h1>开始新的会话</h1><p class="muted">入口：新建任务，或首次模型配置中的「使用外部 Agent」。选择执行引擎与项目目录，再输入任务。</p><section class="panel"><label>执行引擎<select class="engine"><option>Codex</option><option>Topos</option><option>Claude Code</option></select></label><p class="note">复用 Codex 的登录与模型设置，无需配置 Topos 主模型。</p><label>项目目录<div class="row"><input style="flex:1;min-width:0" value="D:\\Projects\\sample"><button>选择目录</button></div></label><p class="note">会话开始后，引擎与项目目录固定。Git 项目从当前 HEAD 创建独立工作树，原目录未提交的修改不会复制。</p><label>任务内容<textarea>检查导出流程，补充必要测试并修复发现的问题。</textarea></label><div class="actions"><button>返回</button><button class="primary">创建会话</button></div></section><p class="footer">S2 · 设计初稿 v2 · 外部引擎隐藏 Topos 模型、团队和思考强度设置。</p>`,
+      authorization: `<h1>授权外部任务</h1><p class="muted">核对本次任务和执行范围。确认后，外部 Agent 将自主执行。</p><section class="panel"><h2>检查并修复导出流程</h2><dl><dt>执行 Agent</dt><dd>Codex · CLI 默认模型</dd><dt>项目目录</dt><dd class="mono">D:\\Projects\\sample</dd><dt>实际执行目录</dt><dd class="mono">受管工作树 / sample / task-42</dd><dt>Git 基线</dt><dd class="mono">main · b837153f</dd><dt>执行权限</dt><dd>本任务完全访问</dd></dl><div class="notice">外部 CLI 使用其内置工具执行操作，Topos 不逐项审批内部调用。工作目录与工作树不构成强制沙箱。</div><p class="note">从当前 HEAD 创建工作树，不复制源目录未提交修改。授权仅对当前任务及本次宿主运行有效。</p><p>检查导出流程，补充必要测试并修复发现的问题。</p><div class="actions"><button autofocus>暂不执行</button><button class="primary">授权并执行</button></div></section><p class="footer">S3 · 设计初稿 v2 · 默认焦点位于拒绝；无人应答不启动，参数变化重新核对。</p>`,
+      execution: `<div class="row"><h1>修复导出流程</h1><span class="running">正在执行</span></div><p class="muted">Codex · 独立工作树</p><section class="panel"><div class="row"><h2>执行详情</h2><button>打开外部会话</button></div><dl><dt>执行目录</dt><dd class="mono">受管工作树 / sample / task-42</dd><dt>当前阶段</dt><dd>运行测试</dd></dl><div class="line"><span class="muted">最新输出</span><p>已定位导出参数未被正确读取的问题，正在验证相关测试。</p></div><div class="line"><span class="muted">排队指令 · 1</span><p>同时检查空输入时的处理。</p></div><div class="actions"><button>查看差异</button><button>停止当前执行</button></div></section><label>追加指令<textarea placeholder="说明下一步需要完成的工作"></textarea></label><div class="row"><span class="muted">运行中提交的指令按顺序执行。</span><button class="primary">提交指令</button></div><p class="footer">S4 · 设计初稿 v2 · 中断后保留会话与工作树，可重新授权并继续。</p>`,
+      diff: `<div class="row"><h1>审阅并合入</h1><button>刷新差异</button></div><p class="muted">任务工作树 → 项目原目录 · main</p><section class="panel"><div class="row"><h2>修改内容</h2><span class="badge">2 个文件</span></div><div class="line row"><span class="mono">src/export.ts</span><span>已修改</span></div><div class="line row"><span class="mono">test/export.test.ts</span><span>新增</span></div><pre class="code">@@ 参数检查 @@
+- const result = exportData(input);
++ const result = exportData(validateInput(input));
+
+新增测试：空输入时返回可恢复的错误。</pre><div class="notice">合入前会再次检查内容和目标工作区。未提交的修改将先在任务分支提交，正常运行 Git hooks。</div><div class="actions"><button>返回任务</button><button class="primary">确认合入 main</button></div></section><p class="attention">冲突状态：保留 Git 合并现场，请处理冲突后完成合并。</p><p class="footer">S5 · 设计初稿 v2 · 内容变化或目标变脏需刷新；二进制只显示状态和大小，不自动推送。</p>`,
+    };
+    const query = new URLSearchParams(location.search);
+    document.documentElement.classList.toggle('dark', query.get('theme') === 'dark');
+    document.querySelector('#screen').innerHTML = views[query.get('screen') || 'config'];
+  </script>
+</html>

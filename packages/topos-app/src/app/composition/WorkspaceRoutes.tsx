@@ -1,6 +1,7 @@
 import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { AssistantWorkbar } from './AssistantWorkbar.js';
+import type { ExternalAgentPort } from '@/features/external-agent/index.js';
 import { ConnectorsPane } from '@/app/composition/AppPanes.js';
 import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
@@ -30,6 +31,7 @@ interface WorkspaceRoutesProps {
   onCompose: (text: string) => void;
   onAddFilesToTask?:
     ((rows: readonly LibraryRow[], signal: AbortSignal) => Promise<void>) | undefined;
+  externalAgents?: ExternalAgentPort | undefined;
   library: readonly LibraryRow[];
   onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
   actions?: HostActions | undefined;
@@ -56,6 +58,7 @@ interface WorkspaceRoutesProps {
 }
 export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const { state, dispatch } = props;
+  const pluginPage = state.route === 'connectors' || state.route === 'external-agents';
   return (
     <>
       {state.route === 'assistants' && (
@@ -77,12 +80,12 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
           {...libraryHandlers(props.actions)}
         />
       ) : null}
-      {state.route === 'connectors' ||
-      state.route === 'expert-skills' ||
-      state.route === 'workflows' ? (
+      {pluginPage || state.route === 'expert-skills' || state.route === 'workflows' ? (
         <ConnectorsPane
-          key={state.route === 'connectors' ? 'plugins' : 'experts'}
-          page={state.route === 'connectors' ? 'plugins' : 'experts'}
+          externalAgents={props.externalAgents}
+          key={pluginPage ? state.route : 'experts'}
+          page={pluginPage ? 'plugins' : 'experts'}
+          {...(state.route === 'external-agents' ? { defaultTab: 'external-agents' as const } : {})}
           skills={props.skills}
           experts={props.experts}
           capabilities={props.capabilities}

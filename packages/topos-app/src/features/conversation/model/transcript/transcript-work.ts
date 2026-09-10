@@ -130,6 +130,13 @@ function applyItem(
   item: Record<string, unknown>,
   ctx: { readonly seq: number; readonly runId?: string | undefined; readonly aligning: boolean },
 ): GuiRow[] {
+  if (
+    typeof item.id === 'string' &&
+    item.id.startsWith('external-agents-') &&
+    item.assignee === 'self'
+  ) {
+    return withoutTaskRow(rows, item);
+  }
   if (representedByOwnCard(rows, item)) {
     return withoutTaskRow(rows, item);
   }

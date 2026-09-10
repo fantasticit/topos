@@ -121,6 +121,8 @@ import {
   imageUnderstandingToolExtension,
 } from '@topos/plugin-image-understanding';
 import { runAgentExtensionsFor } from './run-agent-extensions.js';
+import { withExternalAgent } from './external-agent-wiring.js';
+import { externalRuntimeFor } from './external-agent-runtime.js';
 import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
@@ -797,14 +799,37 @@ export async function runWiringOf(
     ...memoryEmbeddingConfigFor(input.workspace, facts.memoryEmbedding),
     ...(proposalRuntime.organizerEnabled ? { proposalScheduler: proposalRuntime.scheduler } : {}),
   };
-  const wiring = withMemoryProposalRecovery(
+  const memoryWiring = withMemoryProposalRecovery(
     await pluginWiringOf(wiringInput, facts, memory),
     proposalRuntime,
+  );
+  const wiring = await withExternalAgent(
+    input.host,
+    input.run,
+    memoryWiring,
+    workRuntime.registry,
+    input.ask,
   );
   const coordinated: WorkRuntime = {
     registry: workRuntime.registry,
     ready(agent, config) {
       activeConfig = config;
+      if (config.extensions?.['topos.external-agent'] !== undefined) {
+        const store = workStoreFor(input.run, config);
+        if (store === undefined) {
+          throw new Error('外部 Agent 执行器需要工作项存储。');
+        }
+        const release = externalRuntimeFor(input.host).useWorkStore(
+          input.workspace.workspaceId,
+          input.run.session.sessionId,
+          store,
+        );
+        if (input.run.signal.aborted) {
+          release();
+        } else {
+          input.run.signal.addEventListener('abort', release, { once: true });
+        }
+      }
       return workRuntime.ready(agent, config);
     },
   };
