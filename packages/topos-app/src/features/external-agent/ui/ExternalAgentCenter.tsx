@@ -4,7 +4,7 @@ import { AppModal } from '../../../shared/ui/AppOverlay.js';
 import { Check, ExternalLink, Info, MoreHorizontal, RefreshCw, Trash2 } from 'lucide-react';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { ProviderIcon } from '@/shared/ui/ProviderIcon.js';
-import { EXTERNAL_PROVIDER_ICONS } from '../model/provider-icons.js';
+import { EXTERNAL_PROVIDER_ICONS } from '@/shared/ui/provider-brand-icons.js';
 import {
   AVAILABILITY_LABELS,
   EXTERNAL_PROVIDER_NAMES,

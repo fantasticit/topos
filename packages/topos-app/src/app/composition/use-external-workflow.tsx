@@ -60,6 +60,22 @@ export function useExternalWorkflow(input: {
       (input.current?.engine
         ? { ...input.current.engine, sessionId: input.current.sessionId }
         : null),
+    /*
+     * **这一轮是谁、在哪儿干的。** 键与 `turnActions` 是同一个（本轮指令的标识），
+     * 因此两处查的必然是同一个任务——各写一份查法的下场是其中一处认错任务，而屏幕上
+     * 会显示成"这一段是另一位干的"。
+     *
+     * 查不到就交 `undefined`：历史回放、宿主还没答上来都会走到这一档，界面据此少摆
+     * 一格而不是编一个目录。
+     */
+    execution: (instructionId: string) => {
+      const task = details.tasks.find((item) =>
+        item.turns?.some((turn) => turn.id === instructionId),
+      );
+      return task === undefined
+        ? undefined
+        : { provider: task.profile.provider, project: task.directory.project };
+    },
     turnActions: (instructionId: string) => {
       const task = details.tasks.find((item) =>
         item.turns?.some((turn) => turn.id === instructionId),

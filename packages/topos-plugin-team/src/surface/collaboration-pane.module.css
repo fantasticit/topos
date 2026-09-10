@@ -1,3 +1,16 @@
+/*
+ * **整块协作面是一张内容面（`--card`），不是窗口底（`--background`）。**
+ *
+ * 它右边紧挨着的是应用的主导航，那一栏用的是窗口底色。两边都用同一档灰时，协作面看上去
+ * 像是主导航的延伸，而它其实是"打开的那件东西"。面内的分栏交给 1px 边框——
+ * DESIGN.md 那条「一层边界表达一层归属」。
+ *
+ * **容器查询的锚点也在这里。** 面内那些栏宽（导轨 210px、成员栏 270px）是按**这块面**
+ * 的宽度取舍的，而不是窗口宽度：窗口再宽，主导航与分区导航先各吃掉一截，剩给群聊的
+ * 可能只有一半。从前那几个断点问的是 `@media`（视口），于是一个 1200pt 的窗口不触发
+ * 任何断点，而群聊实际只分到 700pt——三栏 840px 的下限溢出去，右边那栏被
+ * `overflow: hidden` 齐刷刷切掉，用户看到的是"群成员那一列少了一半"。
+ */
 .workbench {
   display: grid;
   width: 100%;
@@ -7,6 +20,8 @@
   overflow: hidden;
   background: hsl(var(--card));
   color: hsl(var(--foreground));
+  container-type: inline-size;
+  container-name: collaboration;
 }
 
 .topbar {
@@ -15,7 +30,7 @@
   gap: 9px;
   padding: 0 18px;
   border-bottom: 1px solid hsl(var(--border));
-  background: hsl(var(--background));
+  background: hsl(var(--card));
   font-size: var(--fs-sm);
   -webkit-user-select: none;
   user-select: none;
@@ -52,7 +67,7 @@
   flex-direction: column;
   padding: 18px 10px 12px;
   border-right: 1px solid hsl(var(--border));
-  background: hsl(var(--background));
+  background: hsl(var(--card));
 }
 .sectionNav > header {
   padding: 0 8px 18px;
@@ -755,7 +770,7 @@
   overflow: hidden;
   padding: 18px 10px 10px;
   border-right: 1px solid hsl(var(--border));
-  background: hsl(var(--background));
+  background: hsl(var(--card));
 }
 .groupRail header {
   padding: 0 6px 14px;
@@ -1189,7 +1204,7 @@
   min-height: 0;
   overflow: auto;
   border-left: 1px solid hsl(var(--border));
-  background: hsl(var(--background));
+  background: hsl(var(--card));
 }
 .roster > header {
   display: flex;
@@ -1257,7 +1272,7 @@
   margin: 0;
 }
 
-@media (max-width: 1180px) {
+@container collaboration (max-width: 1180px) {
   .groupChat {
     grid-template-columns: 190px minmax(360px, 1fr);
   }
@@ -1276,7 +1291,7 @@
   }
 }
 
-@media (max-width: 900px) {
+@container collaboration (max-width: 900px) {
   .workbenchBody {
     grid-template-columns: 72px minmax(0, 1fr);
   }
@@ -1382,7 +1397,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@container collaboration (max-width: 640px) {
   .topbar {
     padding-inline: 12px;
   }
@@ -1432,7 +1447,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-@media (max-width: 960px) {
+@container collaboration (max-width: 960px) {
   .overrideRow {
     grid-template-columns: 1fr;
   }
@@ -1449,4 +1464,30 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+
+/*
+ * **品牌标志的槽。**
+ *
+ * 与 `.agentBadge` 同尺寸（34px），但不垫 tone 底色：品牌标志自带颜色，再垫一层就是
+ * 两层色抢同一处。同一条规矩也在输入框 `@` 菜单与外部 Agent 配置页上。
+ */
+.brandFace {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+}
+
+.brandFace svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Codex 的标志是单色的，暗色下反相才看得见。与配置页、`@` 菜单同一条处理。 */
+:global([data-scheme='dark']) .brandFace [data-agent-product-icon='codex'] {
+  filter: invert(1);
 }

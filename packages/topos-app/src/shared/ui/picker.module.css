@@ -168,3 +168,88 @@
     box-shadow: none;
   }
 }
+
+/*
+ * **品牌标志的槽。**
+ *
+ * 与 `.icon` 同尺寸（24px），但**不垫 tone 底色**：那层底色是给单色 lucide 图标用的，
+ * 而品牌标志自带颜色，两层色会抢同一处。外框尺寸一致，因此行的节奏与其它组仍然对齐。
+ * 外部 Agent 配置页的 `profileLogo` 是同一条做法。
+ */
+.logo {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.logo img {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+/*
+ * 产品自己那枚标志是白底方图（品牌资产原样保留，不重绘）。圆角裁切一下，
+ * 它才不会在两枚透明标志旁边变成一个突兀的白方块。
+ */
+.logoMark {
+  border-radius: var(--radius-chip);
+  overflow: hidden;
+}
+
+.logoMark img {
+  width: 20px;
+  height: 20px;
+}
+
+/* Codex 的标志是单色的，暗色下反相才看得见。与配置页同一条处理。 */
+:global([data-scheme='dark']) .logo[data-provider='codex'] {
+  filter: invert(1);
+}
+
+.logoPlus {
+  color: hsl(var(--foreground) / 0.45);
+}
+
+/* 列表与它的入口之间的一道分隔：两者是同一族，但后者是"去别处"，不是又一位执行者。 */
+.sectionRule {
+  height: 1px;
+  margin: 6px 10px;
+  background: hsl(var(--border));
+}
+
+/*
+ * 底部入口：与 `.row` 同一个图标列、同一条左边界，但字号与颜色降一档——它是去处，
+ * 不是候选。居中的裸按钮会被读成"另一块东西"。
+ */
+.linkRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: hsl(var(--foreground) / 0.62);
+  font-size: var(--fs-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.linkRow:global(.ant-btn),
+.linkRow:global(.ant-btn):hover,
+.linkRow:global(.ant-btn):active {
+  justify-content: flex-start;
+  height: auto;
+  min-width: 0;
+  border-width: var(--ant-btn-border-width);
+  border-style: var(--ant-btn-border-style);
+}
+
+.linkRow:hover {
+  background: var(--hover-bg);
+  color: hsl(var(--foreground) / 0.85);
+}

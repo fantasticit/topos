@@ -8,6 +8,23 @@ import { noticeToneOf } from '@/shared/lib/agent-identity.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 // 时刻与耗时的说法**全应用只有一份**——理由见 `moment-text.ts`。
 import brandMark from '@/assets/xiangwai-white-background-mark.png';
+import { EXTERNAL_PROVIDER_ICONS } from '@/shared/ui/provider-brand-icons.js';
+import { ProviderIcon } from '@/shared/ui/ProviderIcon.js';
+import { cx } from '@/shared/lib/cx.js';
+
+/**
+ * 这一轮**是谁、在哪儿干的**。
+ *
+ * 键是那一轮的运行标识（外部那条路上它同时是本轮指令的标识，`externalTurnActions` 用的
+ * 是同一个键）。**由上层查**：转录只认自己手上的行，而"这一轮属于哪个外部任务"住在
+ * 外部 Agent 那一侧的任务表里。
+ *
+ * 查不到就交 `undefined`，界面据此少摆一格而不是编一个——历史回放、非 Git 目录、
+ * 宿主还没答上来，都会走到这一档。
+ */
+export type ExternalExecutionLookup = (
+  instructionId: string,
+) => { readonly provider?: 'codex' | 'claude' | 'gemini'; readonly project?: string } | undefined;
 import {
   emptyBoard,
   type TeamBoardData,
@@ -95,6 +112,7 @@ const SETTLED: UiSession['phase'] = 'idle';
 export function TranscriptPane(props: {
   footer?: import('react').ReactNode;
   externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
+  externalExecution?: ExternalExecutionLookup | undefined;
   transcript: TranscriptState;
   session: UiSession | undefined;
   library?: readonly LibraryRow[];
@@ -217,6 +235,7 @@ export function TranscriptPane(props: {
                 key={block.rows[0]?.id ?? 'assistant'}
                 rows={block.rows}
                 externalTurnActions={props.externalTurnActions}
+                externalExecution={props.externalExecution}
                 today={today}
                 phase={index === blocks.length - 1 ? phase : SETTLED}
                 pendingIds={pendingIds}
@@ -384,8 +403,34 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
   );
 }
 
+/**
+ * 这一轮的**脸**。
+ *
+ * 三档，判据只此一处：本机那一位有品牌标志就用它自己的；认不出是哪一家时退回一枚终端
+ * 图标（历史回放、宿主还没答上来都会走到这一档）；其余是产品自己的标志。
+ */
+function TurnFace(props: {
+  speaker: string | undefined;
+  provider: 'codex' | 'claude' | 'gemini' | undefined;
+}) {
+  if (props.speaker === undefined) {
+    return <img src={brandMark} alt="" draggable={false} />;
+  }
+  if (props.provider === undefined) {
+    return <Terminal size={18} aria-hidden="true" />;
+  }
+  return (
+    <ProviderIcon
+      provider={props.provider}
+      icon={EXTERNAL_PROVIDER_ICONS[props.provider]}
+      size={20}
+    />
+  );
+}
+
 function AssistantTurn(props: {
   externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
+  externalExecution?: ExternalExecutionLookup | undefined;
   rows: readonly GuiRow[];
   today: number;
   phase: UiSession['phase'];
@@ -416,19 +461,26 @@ function AssistantTurn(props: {
     ...liveArtifacts,
     ...(props.historicalArtifacts ?? []).filter((row) => !liveArtifactIds.has(row.id)),
   ]);
+  const speaker = props.rows.find((row) => row.speaker !== undefined)?.speaker;
+  const runId = props.rows.find((row) => row.speaker !== undefined)?.runId;
+  const meta = speaker === undefined ? undefined : props.externalExecution?.(runId ?? '');
   return (
-    <article className={styles.assistant} data-role="assistant">
+    <article
+      className={cx(styles.assistant, speaker !== undefined && styles.externalTurn)}
+      data-role="assistant"
+      {...(speaker === undefined ? {} : { 'data-external-turn': speaker })}
+    >
       <header className={styles.head} data-assistant-head="true">
-        <span className={styles.avatar} data-assistant-avatar="true">
-          {props.rows.some((row) => row.speaker !== undefined) ? (
-            <Terminal size={18} aria-hidden="true" />
-          ) : (
-            <img src={brandMark} alt="" draggable={false} />
-          )}
+        <span
+          className={cx(styles.avatar, speaker !== undefined && styles.externalAvatar)}
+          data-assistant-avatar="true"
+          {...(meta?.provider === undefined ? {} : { 'data-provider': meta.provider })}
+        >
+          <TurnFace speaker={speaker} provider={meta?.provider} />
         </span>
         <div className={styles.meta}>
           <span className={styles.name} data-assistant-name="true">
-            {props.rows.find((row) => row.speaker !== undefined)?.speaker ?? BRAND_NAME}
+            {speaker ?? BRAND_NAME}
           </span>
           <div className={styles.statusLine} data-assistant-status-line="true">
             <span className={styles.status} data-assistant-status={execution.phase}>
@@ -436,6 +488,16 @@ function AssistantTurn(props: {
             </span>
           </div>
         </div>
+        {/*
+         * **在哪个目录里干的。** 外部那一位跑在本机自己的进程里，它改的是那个目录下的
+         * 文件——不说出来，用户看完这段话仍然不知道刚才动了哪儿。拿不到就不摆
+         * （非 Git 目录、历史回放、宿主还没答上来都可能没有），不编一个。
+         */}
+        {meta?.project === undefined ? null : (
+          <span className={styles.externalWhere} data-external-where={meta.project}>
+            {meta.project}
+          </span>
+        )}
       </header>
       <div className={styles.body} data-assistant-body="true">
         {assistantSurface(props.rows, {

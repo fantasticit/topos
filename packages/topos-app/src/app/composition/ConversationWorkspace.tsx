@@ -6,7 +6,12 @@ import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';
 import { pluginSurfaceLayout } from '@/app/routing/plugin-surfaces.js';
-import { ActiveDock, ScrollToLatest, TranscriptPane } from '@/features/conversation/index.js';
+import {
+  ActiveDock,
+  ScrollToLatest,
+  TranscriptPane,
+  type ExternalExecutionLookup,
+} from '@/features/conversation/index.js';
 import type { SubagentLogPort, TeamBoardData } from '@/features/conversation/model/index.js';
 import { type TranscriptState } from '@/features/conversation/model/index.js';
 import { PreviewOverlay } from '@/features/library/index.js';
@@ -42,6 +47,7 @@ interface ConversationWorkspaceProps {
   readonly composer: ReactNode;
   readonly externalTasks?: ReactNode;
   readonly externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
+  readonly externalExecution?: ExternalExecutionLookup | undefined;
   readonly error: ReactNode;
   readonly onOpenLibrary: () => void;
   /**
@@ -114,6 +120,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                       session={props.current}
                       footer={props.externalTasks}
                       externalTurnActions={props.externalTurnActions}
+                      externalExecution={props.externalExecution}
                       library={props.library}
                       board={props.board}
                       scrollPaneRef={view.setPane}

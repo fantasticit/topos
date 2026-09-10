@@ -544,6 +544,7 @@ export function AppWorkspace(props: AppProps) {
             transcript={transcript ?? emptyTranscript()}
             externalTasks={external.binding ? undefined : external.taskCards}
             externalTurnActions={external.turnActions}
+            externalExecution={external.execution}
             historicalDurations={historicalRuns.map((run) => run.durationMs)}
             historicalFinishedAts={historicalRuns.map((run) => run.finishedAt)}
             historicalRunIds={historicalRuns.map((run) => run.runId)}

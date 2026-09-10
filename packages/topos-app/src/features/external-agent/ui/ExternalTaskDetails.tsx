@@ -92,11 +92,21 @@ export function ExternalTaskDetails(props: {
       onClose={props.onClose}
     >
       <div className={styles.center}>
+        {/*
+         * **第一屏答"它干了什么"。**
+         *
+         * 这里此前第一屏是「本轮指令」＋「实际发送内容」，而那个 tab 叫「交付内容」——
+         * 名不副实：里面装的是**发出去的东西**，实测那一幕是同一句「你好」被摆了两遍。
+         * 用户打开这扇窗要知道的是：在哪儿干的、花了多少、改动能不能审。
+         *
+         * 溯源那几段（发送内容、日志、差异）没有删，降为下面的次级区——需要审计时才去看。
+         */}
+        <ExternalDelivery task={task} onReview={() => setTab('files')} />
         <Tabs
           activeKey={tab}
           onChange={setTab}
           items={[
-            { key: 'input', label: '交付内容' },
+            { key: 'input', label: '发送内容' },
             { key: 'usage', label: '用量' },
             { key: 'logs', label: '执行日志' },
             ...(task.directory.git ? [{ key: 'files', label: '文件差异' }] : []),
@@ -264,4 +274,45 @@ function logText(log: ExternalLog): string {
   const text =
     event.text ?? (typeof data.text === 'string' ? data.text : JSON.stringify(event.data ?? ''));
   return `[${log.seq} · ${LOG_KINDS[event.kind] ?? '记录'}] ${text}`;
+}
+
+/**
+ * 交付概览：**这一轮在哪儿干的、花了多少、改动能不能审**。
+ *
+ * 文件清单要先拉一次 `diff` 才有，而那会在本机起 git 进程——**不为了填一屏就自动起**。
+ * 因此这里给的是"去哪儿看"的入口；真正的清单与合入仍在「文件差异」那一段，一个字没动。
+ *
+ * **没有工作树时要说清为什么没有差异**：非 Git 目录、以及一个还没有任何提交的仓库，
+ * 都是在原地执行的（那是刻意的降级）。第一屏若只是空着，用户会以为"它什么都没干"。
+ */
+function ExternalDelivery(props: { task: ExternalTaskView; onReview: () => void }) {
+  const turn = props.task.turns?.at(-1);
+  const usage = turn?.usage;
+  return (
+    <section className={styles.center} data-external-delivery={props.task.id}>
+      <h3>交付</h3>
+      <dl className={styles.details}>
+        <dt>执行目录</dt>
+        <dd>{props.task.directory.cwd}</dd>
+        {usage === undefined ? null : (
+          <>
+            <dt>用量</dt>
+            <dd>
+              ↑ {usage.inputTokens.toLocaleString()} · ↓ {usage.outputTokens.toLocaleString()}
+            </dd>
+          </>
+        )}
+      </dl>
+      {props.task.directory.git ? (
+        <p>
+          本轮在隔离工作树中执行，改动可在「文件差异」中审阅并合入。
+          <Button type="link" onClick={props.onReview}>
+            去审阅
+          </Button>
+        </p>
+      ) : (
+        <p>本轮在原目录直接执行，没有隔离工作树，因此没有可比对的文件差异。</p>
+      )}
+    </section>
+  );
 }
