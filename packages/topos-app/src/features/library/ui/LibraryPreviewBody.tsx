@@ -3,17 +3,32 @@ import { HtmlPreview } from './HtmlPreview.js';
 import { Empty } from 'antd';
 import { ZoomableImage } from '@/shared/ui/ZoomableImage.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
-import { decodePreviewText, bytesFromBase64, type PreviewMode } from '../model/library-preview.js';
+import {
+  bytesFromBase64,
+  decodePreviewText,
+  imageMediaTypeOf,
+  type PreviewMode,
+} from '../model/library-preview.js';
 import type { RetrievedPayload } from '../model/library-preview.js';
 import styles from './app-library.module.css';
 
-export function LibraryPreviewBody(props: { item: RetrievedPayload; mode: PreviewMode }) {
+export function LibraryPreviewBody(props: {
+  item: RetrievedPayload;
+  mode: PreviewMode;
+  /**
+   * 这件产物的名字。**取回来的那份未必带着它**（`RetrievedPayload.name` 是可缺省的），
+   * 而它是图片类型兜底的唯一依据，所以让调用方能单独给一份。
+   */
+  name?: string | undefined;
+}) {
   if (props.mode === 'image') {
+    /*
+     * **不照抄内容对自己类型的说法。** 对象库认不出来那一档会回 `application/octet-stream`，
+     * 原样拼进 `data:` URL 得到的是一张永远画不出来的图——而文件名早就说了它是什么。
+     */
+    const mediaType = imageMediaTypeOf(props.item.mediaType, props.name ?? props.item.name ?? '');
     return (
-      <ZoomableImage
-        alt="我的文件图片"
-        src={`data:${props.item.mediaType};base64,${props.item.bytes}`}
-      />
+      <ZoomableImage alt="我的文件图片" src={`data:${mediaType};base64,${props.item.bytes}`} />
     );
   }
   if (props.mode === 'html') {

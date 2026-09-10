@@ -72,9 +72,17 @@ export function useExternalWorkflow(input: {
       const task = details.tasks.find((item) =>
         item.turns?.some((turn) => turn.id === instructionId),
       );
+      /*
+       * **成员名只在成员派出来的那条任务上有。** 缺席即「这是用户亲手 @ 出来的那一次」，
+       * 转录据此把这一段判成 `external` 而不是 `member`——不编一个名字。
+       */
       return task === undefined
         ? undefined
-        : { provider: task.profile.provider, project: task.directory.project };
+        : {
+            provider: task.profile.provider,
+            project: task.directory.project,
+            ...(task.member === undefined ? {} : { member: task.member }),
+          };
     },
     turnActions: (instructionId: string) => {
       const task = details.tasks.find((item) =>

@@ -35,9 +35,9 @@ export function useExternalRecipients(input: {
     }));
     void port
       .list()
-      .then((rows) => {
+      .then((catalog) => {
         if (current.current === request && fetchToken.current === token) {
-          setProfiles({ request, rows, status: 'ready' });
+          setProfiles({ request, rows: catalog.profiles, status: 'ready' });
         }
       })
       .catch(() => {

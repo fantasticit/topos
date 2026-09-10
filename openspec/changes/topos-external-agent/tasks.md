@@ -169,3 +169,24 @@
 - [x] 行内容改由自有 `.row` 承载，不再依赖 antd 内部 DOM；行形态改为「状态 · 内容摘要」，标记排在标题前；补上"每一行读得出序号与标题"的守门用例（此前 72 条一条没断过）。
 - [x] 引用整体降档：正文字号与对比度、markdown 标题层级拍平、表格/代码块/整条消息各自有高度上限并独立滚动；折叠阈值改为字符数与行数两道闸取先到的那一道。
 - [x] 变异检验三处：去掉标题那一格（红 2 条）、把成功行的胶囊加回来（红 1 条）、去掉历史消息的降档声明（红 2 条）；均按 SHA-256 逐字节还原。
+
+## 第 21 轮：markdown 渲染两组现场 + 检查状态持久化
+
+- [x] 从 `~/.topos/blobs` 取回执行卡的真实原文，确认「分隔线压字」是软换行折成空格，
+      而「孤立的复制按钮」是 `markdown.css` 的 `[data-md]` 网关漏了调用方（**不是空代码块**）
+- [x] `markdown.css` 网关由 `[data-md]` 改为 `.markdown-flow`，样式表跟着组件走
+- [x] `remarkAgentLineBreaks` / `remarkDropEmptyCode`（`markdown-remark.ts`）+ 段落级
+      `overflow-wrap: anywhere`
+- [x] 接管 `img`（`MarkdownImage`），去掉不可配置的下载按钮；`isFigureParagraph` 按
+      「独占一段」判插图；链接里只有图片时补悬停反馈
+- [x] `ExternalAgentConfig.checks`（观测，坏了就丢、改路径即作废）+ `recordExternalCheck`；
+      宿主 `external-agent.check` 查完落盘；配置页从落盘那份起手并摆出「检查于 …」
+- [x] UX 初稿：`assets/check-status-{light,dark,narrow}-v1.png`
+- [x] 变异检验 5 处，各红 1–2 条，SHA-256 逐字节还原
+
+### 已知口子（本轮未做）
+
+- **落盘的结论不会自己过期**。用户在别处卸载了程序，界面仍显示上一次的「可用」，只是
+  旁边写着那是什么时候看到的。要真过期得有一个"多久算旧"的阈值，而那个阈值没有依据。
+- **`@topos/cli` 那一侧的检查结果仍然不落盘**（`external-runtime.ts` 直接调
+  `checkExternalProfile`）。命令行每次都是当场查，本来就没有"重开这一页"这个动作。

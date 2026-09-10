@@ -10,6 +10,7 @@ import {
   EXTERNAL_PROVIDER_NAMES,
   EXTERNAL_PROVIDER_GUIDES,
   type ExternalAgentPort,
+  type ExternalCheck,
   type ExternalProfile,
   type Availability,
 } from '../model/types.js';
@@ -17,15 +18,17 @@ import styles from './external-agent.module.css';
 
 export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
   const [profiles, setProfiles] = useState<readonly ExternalProfile[]>([]);
+  const [checks, setChecks] = useState<readonly ExternalCheck[]>([]);
   const [error, setError] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
   useEffect(() => {
     let disposed = false;
     void props.port
       .list()
-      .then((items) => {
+      .then((catalog) => {
         if (!disposed) {
-          setProfiles(items);
+          setProfiles(catalog.profiles);
+          setChecks(catalog.checks);
         }
       })
       .catch((failure: unknown) => {
@@ -80,6 +83,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
           <ProfileCard
             key={profile.id}
             profile={profile}
+            lastCheck={checks.find((check) => check.profileId === profile.id)}
             port={props.port}
             onRemove={() => setProfiles((items) => items.filter((item) => item.id !== profile.id))}
           />
@@ -118,12 +122,20 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
 
 function ProfileCard(props: {
   profile: ExternalProfile;
+  /**
+   * 上一次检查的结论（宿主存着的那一份）。
+   *
+   * **它是初值，不是受控值**：这一格从此只由这张卡自己往前推——当场再查一次、或者改了
+   * 程序路径把它撤下来。让它跟着 props 走的话，一次无关的列表刷新会把用户刚查出来的
+   * 结论换成落盘那一版。
+   */
+  lastCheck: ExternalCheck | undefined;
   port: ExternalAgentPort;
   onRemove: () => void;
 }) {
   const [profile, setProfile] = useState(props.profile);
   const [persisted, setPersisted] = useState(props.profile);
-  const [availability, setAvailability] = useState<Availability>();
+  const [availability, setAvailability] = useState<Availability | undefined>(props.lastCheck);
   const [operation, setOperation] = useState<'check' | 'save' | 'remove'>();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [error, setError] = useState('');
@@ -229,7 +241,7 @@ function ProfileCard(props: {
               {
                 key: 'remove',
                 icon: <Trash2 size={14} />,
-                label: '移除配置…',
+                label: '移除配置',
                 onClick: () => setConfirmRemove(true),
               },
             ],
@@ -320,9 +332,18 @@ function ProfileStatus(props: {
   const { profile, availability, checking } = props;
   const [open, setOpen] = useState(false);
   const state = statusOf(profile.enabled, availability, checking);
+  const said = profile.enabled && !checking ? (availability?.detail ?? state.detail) : state.detail;
+  /*
+   * 详情里把观测时刻说全。卡片那一格是给"扫一眼"的，这一段是给"要动手了"的——
+   * 而要动手的人需要知道这句话有多旧。
+   */
   const detail =
-    profile.enabled && !checking ? (availability?.detail ?? state.detail) : state.detail;
+    availability?.checkedAt === undefined || checking
+      ? said
+      : `${said}（检查于 ${fullMoment(availability.checkedAt)}）`;
   const version = availability?.version;
+  // 检查中不摆时刻：那一刻显示的是上一次的时间，读起来像是"这次已经查完了"。
+  const checkedAt = checking ? undefined : availability?.checkedAt;
   const compactVersion = version?.match(/\d+\.\d+\.\d+(?:[-+][\w.-]+)?/)?.[0] ?? version;
   return (
     <div className={styles.profileMeta}>
@@ -357,8 +378,41 @@ function ProfileStatus(props: {
           v{compactVersion}
         </span>
       ) : null}
+      {checkedAt === undefined ? null : (
+        <span
+          className={styles.profileVersion}
+          data-checked-at={String(checkedAt)}
+          title={fullMoment(checkedAt)}
+        >
+          {`检查于 ${shortMoment(checkedAt)}`}
+        </span>
+      )}
     </div>
   );
+}
+
+/**
+ * **状态词旁边必须有时刻。**
+ *
+ * 「可用」这两个字单独摆着，说的是"现在可用"——而这是一句程序说不出口的话：结论来自
+ * 上一次实际去问的那一刻，之后用户可能卸载了、换了路径、退了登录。带上时刻，这句话才从
+ * 断言变回观测，用户也才判断得了要不要重查。
+ *
+ * 卡片上摆短的（`09-10 04:12`），悬停与详情里摆全的：一行状态挤不下年份，而排障时要的
+ * 恰恰是完整时刻。
+ */
+function shortMoment(at: number): string {
+  return new Date(at).toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function fullMoment(at: number): string {
+  return new Date(at).toLocaleString('zh-CN', { hour12: false });
 }
 
 function statusOf(enabled: boolean, availability: Availability | undefined, checking: boolean) {
@@ -369,7 +423,18 @@ function statusOf(enabled: boolean, availability: Availability | undefined, chec
     return { label: '已停用', tone: 'muted', detail: '启用并保存后，可在对话中选择此 Agent。' };
   }
   if (!availability) {
-    return { label: '未检查', tone: 'muted', detail: '点击检查按钮，检测当前程序配置。' };
+    /*
+     * **「未检查」从前是句假话**：结论没落盘，每次重开这一页都写「未检查」，而用户
+     * 上一分钟才刚查过。落盘之后这句话才重新为真，措辞也跟着改成不含歧义的那一版。
+     *
+     * 下一步指到**界面上真有的那个位置**：这里没有一颗写着「检查」两个字的按钮，
+     * 只有卡片右下角那枚刷新图标。
+     */
+    return {
+      label: '尚未检查',
+      tone: 'muted',
+      detail: '尚未检测过此程序的版本与登录状态。点击本卡片右下角的刷新按钮开始检查。',
+    };
   }
   return {
     label:

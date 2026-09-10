@@ -45,6 +45,17 @@ export interface ExternalTurnSummary {
 export type ExternalTaskOrigin = 'member';
 export interface ExternalTask {
   readonly origin?: ExternalTaskOrigin;
+  /**
+   * **这条任务挂在哪位成员名下**（`origin === 'member'` 时才有）。
+   *
+   * 与 `profile.name` 是两个问题：那一格答"跑在谁身上"（`Claude Code` 这个产品），
+   * 这一格答"团里的哪个位置领的这件活"（`复核` / `勘察`）。合成一格，同一个产品上的
+   * 两位成员在屏幕上就是同一个人——而团队这一屏唯一要回答的问题就是"这一段属于谁"。
+   *
+   * **不带工作项标识**：那是写给模型看的不透明串，界面拿它没有用；成员名本身就是
+   * 用户在团队配置里读得懂的那个名字（`rules/user-facing-copy.md`）。
+   */
+  readonly member?: string;
   readonly settlements?: readonly {
     readonly instruction: TaskInstruction;
     readonly status: 'failed' | 'cancelled';
@@ -130,6 +141,8 @@ export interface ExternalManagerOptions {
 export interface DispatchExternalTask {
   /** 见 {@link ExternalTaskOrigin}。缺省即「用户 @ 出来的那一次」。 */
   readonly origin?: ExternalTaskOrigin;
+  /** 见 {@link ExternalTask.member}。只有成员派出的那条任务写它。 */
+  readonly member?: string;
   readonly delivery?: 'conversation';
   /**
    * 这一位在本机能做到什么份上（见 `ports.ts` 的 `ExternalAccess`）。

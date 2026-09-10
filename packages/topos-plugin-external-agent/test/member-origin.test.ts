@@ -110,3 +110,46 @@ describe('成员派出的外部任务', () => {
     }
   });
 });
+
+/**
+ * **这一段属于谁。**
+ *
+ * `origin` 答的是「谁派的」，它只做收窄；而团队那一屏还要回答另一个问题——**这条任务
+ * 挂在哪位成员名下**。两者分不开的后果实测过：团长会话
+ * `47161a2a…/events-00000.jsonl` 里 9195 条成员执行帧，每一条只说得出
+ * `agent: "Claude Code"`；同一个产品上并行跑着的两位成员，在屏幕上是同一个人。
+ */
+describe('成员任务带着成员名', () => {
+  it('派出时给了成员名，任务上就留得住', async () => {
+    const fixture = managerFixture();
+    const manager = createExternalManager(fixture.options);
+    fixture.connect(manager.executor);
+    try {
+      const task = await manager.dispatch(
+        { ...fixture.request, delivery: 'conversation', origin: 'member', member: '复核' },
+        async () => true,
+      );
+
+      expect((await manager.repository.get(task.id)).member).toBe('复核');
+    } finally {
+      await manager.dispose();
+    }
+  });
+
+  /** 对照组：**`@` 出来的那条没有这一格**，缺席与空串在下游是两回事。 */
+  it('@ 出来的任务没有这一格', async () => {
+    const fixture = managerFixture();
+    const manager = createExternalManager(fixture.options);
+    fixture.connect(manager.executor);
+    try {
+      const task = await manager.dispatch(
+        { ...fixture.request, delivery: 'conversation' },
+        async () => true,
+      );
+
+      expect('member' in (await manager.repository.get(task.id))).toBe(false);
+    } finally {
+      await manager.dispose();
+    }
+  });
+});

@@ -14,10 +14,20 @@
 .card {
   position: relative;
   /*
+   * **标题行那条带的高度。** 折叠图标、文件名、元信息与右上那枚放大按钮全靠它对齐——
+   * 一个说得出来的值，好过四处各猜一个偏移量。
+   */
+  --inline-head-band: 36px;
+  /*
    * **每一层都要 `min-width: 0`。** flex / grid 子项的 `min-width` 缺省是 `auto`，
    * 也就是"不许小于内容的最小宽度"——预览里一行不折行的长代码或一张宽表格于是把
-   * 整张卡、连同它所在的那一轮一起推宽，而**折叠并不能把宽度收回来**：折叠只把高度
-   * 归零，内容仍在布局里贡献着那个最小宽度。超长内容该做的是在卡内部横向滚动。
+   * 整张卡、连同它所在的那一轮一起推宽。超长内容该做的是在卡内部横向滚动。
+   *
+   * **另一根轴上同一件事，修法不在样式里**：折叠只把高度归零，正文若留在 DOM 里，
+   * 一张 2342 像素宽的图照旧撑满这张卡的 max-content 宽度，而产物棚是
+   * `flex-wrap: wrap`，flex 基准取的正是那个宽度——收起来之后卡片独占一整行。
+   * 那一条由 `InlineFilePreview.tsx` 在折叠时**把正文摘下来**解决，不是靠再加一条
+   * 宽度规则；写在这里是因为下一个人多半会先来样式里找。
    */
   min-width: 0;
   max-width: 100%;
@@ -39,6 +49,7 @@
   display: flex;
   align-items: center;
   height: auto;
+  min-block-size: var(--inline-head-band);
   padding: 8px var(--card-padding-compact);
   color: hsl(var(--foreground));
   text-align: start;
@@ -60,13 +71,34 @@
   overflow: hidden;
 }
 
+/*
+ * **放大那枚图标要与标题行对齐，而不是与卡片顶端对齐。**
+ *
+ * 它是 `.head` 的兄弟、绝对定位在 `.card` 上，此前用的是「距顶 6px」——那是**猜**出来的
+ * 一个数：标题行实际多高由字号与内边距共同决定，猜中一次也守不住下一次改字号。
+ * 改成钉在一条**说得出来的带**上（`--inline-head-band`，与 `.head` 的最小高度同一个值），
+ * 在带内居中；展开态标题行高度不变，因此两态对齐位置一致。
+ */
 .sideEntry {
   position: absolute;
-  inset-block-start: 6px;
+  inset-block-start: 0;
   inset-inline-end: 6px;
+  display: flex;
+  align-items: center;
+  block-size: var(--inline-head-band);
   color: hsl(var(--subtle));
 }
 
+/*
+ * **那枚开合标记。**
+ *
+ * 这里此前有两条 `.chevron`：第二条只写着 `transform: rotate(90deg)`，**没有展开态那一层
+ * 前缀**，于是收起与展开两态都转了 90 度——用户实测「收起之后箭头没有变回去」说的就是它。
+ * 这张卡没有别的形状变化，标记两态一样等于用户看不出自己点没点动。
+ *
+ * 同一处还躺着一条与 `.sideEntry` 逐字相同的展开态副本，改不动任何东西，一并删掉：
+ * 留着它只会让下一个人以为展开态的那颗按钮另有讲究。
+ */
 .chevron {
   display: inline-flex;
   flex: none;
@@ -74,15 +106,18 @@
   transition: transform 180ms var(--inline-expand-curve);
 }
 
-.card[data-inline-file-open='true'] .sideEntry {
-  position: absolute;
-  inset-block-start: 6px;
-  inset-inline-end: 6px;
-  color: hsl(var(--subtle));
+.card[data-inline-file-open='true'] .chevron {
+  transform: rotate(90deg);
 }
 
-.chevron {
-  transform: rotate(90deg);
+.chevronIcon {
+  display: inline-flex;
+}
+
+/* 换字形那一格只在减少动态效果那一档露面；缺省档由上面那条旋转表达开合。 */
+.chevronGlyph {
+  display: none;
+  line-height: 1;
 }
 
 .icon {
@@ -209,15 +244,22 @@
     --inline-fade-duration: 0.01ms;
   }
 
-  .sideEntry {
-    position: absolute;
-    inset-block-start: 6px;
-    inset-inline-end: 6px;
-    color: hsl(var(--subtle));
+  /*
+   * **不转，换形。** 旋转是运动，换形是状态——这一档要的是后者。
+   * 两个字形由 JSX 按开合给出（`InlineFilePreview.tsx`），这里只负责让哪一格露面。
+   */
+  .chevron,
+  .card[data-inline-file-open='true'] .chevron {
+    transform: none;
+    transition: none;
   }
 
-  .chevron {
-    transition: none;
+  .chevronIcon {
+    display: none;
+  }
+
+  .chevronGlyph {
+    display: inline-flex;
   }
 
   .card[data-inline-file-open='true'] .head {

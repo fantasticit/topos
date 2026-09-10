@@ -81,6 +81,7 @@ export class ExternalManager {
     const at = Date.now();
     const task: ExternalTask = {
       ...(request.origin === undefined ? {} : { origin: request.origin }),
+      ...(request.member === undefined ? {} : { member: request.member }),
       ...(request.delivery === undefined ? {} : { delivery: request.delivery }),
       userId: this.options.userId,
       id,

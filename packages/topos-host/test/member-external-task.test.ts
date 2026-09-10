@@ -138,3 +138,25 @@ describe('成员执行走外部任务', () => {
     expect(String(failed)).toContain('Claude Code');
   });
 });
+
+/**
+ * **产品名与成员名是两个问题，两个都要交出去。**
+ *
+ * `profile.name` 答"跑在谁身上"（`Claude Code`），`member` 答"团里的哪个位置领的这件活"
+ * （`开发` / `复核`）。只交前者的后果实测过：团长会话里 9195 条成员执行帧，每一条只说得出
+ * `agent: "Claude Code"`——同一个产品上并行跑着的两位成员，在屏幕上是同一个人。
+ */
+describe('派出去的那次任务说得出是谁领的活', () => {
+  it('成员名随任务一起交给执行方', async () => {
+    const { request } = await run();
+
+    expect(request?.member).toBe('开发');
+  });
+
+  it('成员名与产品名分开两格，不互相顶替', async () => {
+    const { request } = await run();
+
+    expect(request?.profile.name).toBe('Claude Code');
+    expect(request?.member).not.toBe(request?.profile.name);
+  });
+});

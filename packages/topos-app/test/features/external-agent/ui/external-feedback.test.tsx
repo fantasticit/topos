@@ -16,7 +16,8 @@ const profile = {
 
 it('外部 Agent 独立标签可保存程序与模型，不需要滚到能力清单末尾', async () => {
   const port = {
-    list: vi.fn(async () => [profile]),
+    // `list` 一次交出档案与上一次的检查结论两样；这条用例不关心结论，给一张空表。
+    list: vi.fn(async () => ({ profiles: [profile], checks: [] })),
     upsert: vi.fn(async () => undefined),
   } as unknown as ExternalAgentPort;
   render(<ConnectorsPane page="plugins" defaultTab="external-agents" externalAgents={port} />);

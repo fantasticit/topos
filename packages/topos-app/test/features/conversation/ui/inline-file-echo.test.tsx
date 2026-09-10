@@ -401,3 +401,146 @@ it('行内容是按钮唯一的元素子节点，样式不依赖 antd 的内部�
   expect(button.children).toHaveLength(1);
   expect(button.firstElementChild?.getAttribute('data-inline-file-row')).toBe('a1');
 });
+
+/*
+ * **收起来必须回到它本来的样子。**
+ *
+ * 用户实测：两张并排的窄卡，把第一张展开再收起之后，第一张变成整行满宽、独占一行，
+ * 第二张还是原来的窄卡。
+ *
+ * 成因不在宽度那几行样式上，而在**折叠只归零高度**：`.body` 的
+ * `grid-template-rows: 0fr` 把高度收掉了，正文却仍留在 DOM 里，一张 2342 像素宽的图
+ * 照旧把这张卡的 max-content 宽度撑满；产物棚是 `display: flex; flex-wrap: wrap`
+ * （`app-transcript.module.css` 的 `.artifactShelf`），flex 基准取的正是那个宽度，
+ * 于是这张卡吃掉一整行。样式文件自己在 `min-width` 那一段就写过同一句话——
+ * 「折叠只把高度归零，内容仍在布局里贡献着那个最小宽度」，只是漏了另一根轴。
+ *
+ * 因此判据不是像素（jsdom 不做布局，量不出来），而是**结构逐字节一致**：折叠态的
+ * DOM 与展开前完全相同，宽度就不可能不同。这一条比"宽度相等"更强，也更守得住。
+ */
+describe('折叠态在展开前后是同一个东西', () => {
+  it('收起之后正文不再留在布局里，整张卡的结构与展开前逐字节一致', async () => {
+    const state = fold([
+      frame(1, {
+        type: 'artifact.published',
+        artifact: artifactOf('w1', 'out/wide.png', 'image/png'),
+      }),
+    ]);
+    const retrieve = vi.fn(async () =>
+      Promise.resolve({ mediaType: 'image/png', bytes: btoa('PNG_WIDE') }),
+    );
+
+    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+
+    const before = card('w1')!.outerHTML;
+    expect(card('w1')!.querySelector('[data-inline-file-body]')!.children).toHaveLength(0);
+
+    fireEvent.click(head('w1'));
+    await waitFor(() => {
+      expect(stateOf('w1')).toBe('expanded');
+    });
+    // 展开时正文真的在：否则下面那条"收起后为空"什么都没证明。
+    expect(card('w1')!.querySelector('[data-inline-file-body]')!.children.length).toBeGreaterThan(
+      0,
+    );
+
+    fireEvent.click(head('w1'));
+    expect(stateOf('w1')).toBe('collapsed');
+    expect(card('w1')!.querySelector('[data-inline-file-body]')!.children).toHaveLength(0);
+    expect(card('w1')!.outerHTML).toBe(before);
+  });
+
+  it('再次展开不重新取内容——收起只是把正文摘下来，不是把它丢掉', async () => {
+    const state = fold([
+      frame(1, {
+        type: 'artifact.published',
+        artifact: artifactOf('w2', 'out/wide.png', 'image/png'),
+      }),
+    ]);
+    const retrieve = vi.fn(async () =>
+      Promise.resolve({ mediaType: 'image/png', bytes: btoa('PNG_WIDE') }),
+    );
+
+    render(<TranscriptPane transcript={state} session={undefined} onRetrieve={retrieve} />);
+
+    fireEvent.click(head('w2'));
+    await waitFor(() => expect(stateOf('w2')).toBe('expanded'));
+    fireEvent.click(head('w2'));
+    fireEvent.click(head('w2'));
+    await waitFor(() => expect(stateOf('w2')).toBe('expanded'));
+
+    expect(retrieve).toHaveBeenCalledTimes(1);
+    expect(card('w2')!.querySelector('img')).not.toBeNull();
+  });
+});
+
+/*
+ * **那枚开合标记两态必须不一样。**
+ *
+ * 现场：收起之后箭头没有变回去——因为样式里那条 `transform: rotate(90deg)` 写在了
+ * 光秃秃的 `.chevron` 上（`inline-file-preview.module.css`），**没有展开态那一层前缀**，
+ * 于是两态都转了 90 度。这张卡没有别的形状变化，标记看不出开合，等于用户不知道自己
+ * 点没点动。
+ *
+ * 判据放在 `data-*` 上而不是 CSS 上：旋转与字形都是表现，两态"读得出不同"才是行为。
+ * 减少动态效果那一档不旋转、改换字形，两个字形由 JSX 按开合状态给出，因此同一条
+ * `data-inline-file-chevron` 同时守住了两档。
+ */
+it('开合标记在收起与展开两态读得出不同', async () => {
+  const state = fold([
+    frame(1, { type: 'artifact.published', artifact: artifactOf('c1', 'src/c.ts', 'text/plain') }),
+  ]);
+
+  render(
+    <TranscriptPane
+      transcript={state}
+      session={undefined}
+      onRetrieve={async () => ({ mediaType: 'text/plain', bytes: btoa('x') })}
+    />,
+  );
+
+  const marker = () => card('c1')!.querySelector('[data-inline-file-chevron]');
+  expect(marker()?.getAttribute('data-inline-file-chevron')).toBe('closed');
+  expect(head('c1').getAttribute('aria-expanded')).toBe('false');
+
+  fireEvent.click(head('c1'));
+  await waitFor(() => expect(stateOf('c1')).toBe('expanded'));
+  expect(marker()?.getAttribute('data-inline-file-chevron')).toBe('open');
+  expect(head('c1').getAttribute('aria-expanded')).toBe('true');
+
+  fireEvent.click(head('c1'));
+  expect(marker()?.getAttribute('data-inline-file-chevron')).toBe('closed');
+  expect(head('c1').getAttribute('aria-expanded')).toBe('false');
+});
+
+/*
+ * **对象库认不出类型的图，照样要画得出来。**
+ *
+ * 取回的内容有时自称 `application/octet-stream`。预览正文把媒体类型直接拼进 `data:` URL，
+ * 照抄这个自称得到的是一张永远画不出来的图——而文件名早就说了它是什么。这一条钉的是
+ * 「文件名说得清时不许把图丢给降级档」。
+ */
+it('内容自称未知类型时，按文件名把图画出来', async () => {
+  const state = fold([
+    frame(1, {
+      type: 'artifact.published',
+      artifact: artifactOf('u1', 'out/page-99.png', 'image/png'),
+    }),
+  ]);
+
+  render(
+    <TranscriptPane
+      transcript={state}
+      session={undefined}
+      onRetrieve={async () => ({ mediaType: 'application/octet-stream', bytes: btoa('PNGBYTES') })}
+    />,
+  );
+
+  fireEvent.click(head('u1'));
+  await waitFor(() => expect(stateOf('u1')).toBe('expanded'));
+
+  const image = card('u1')!.querySelector('img');
+  expect(image).not.toBeNull();
+  expect(image!.getAttribute('src')?.startsWith('data:image/')).toBe(true);
+  expect(card('u1')!.querySelector('[data-preview-degraded]')).toBeNull();
+});

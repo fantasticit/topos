@@ -1,0 +1,1188 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>团队转录：多执行者身份 v1</title>
+<style>
+  /* ═══ token（逐字取自 packages/topos-app/src/shared/theme/tokens.css）═══
+     初稿是独立文件，不能 @import 应用的样式表，因此把用到的那几档抄进来。
+     **抄的是定义，不是值的再发明**：下面每一处颜色都写成 var(--…)，一个字面量都没有。 */
+  .themed {
+    --background: 0 0% 95%;
+    --foreground: 0 0% 12%;
+    --muted: 0 0% 90%;
+    --card: 0 0% 100%;
+    --border: 0 0% 92%;
+    --danger: 4 74% 52%;
+    --tone-slate: 220 9% 42%;
+    --tone-blue: 213 85% 40%;
+    --tone-violet: 265 60% 50%;
+    --tone-teal: 178 70% 30%;
+    --tone-amber: 32 90% 36%;
+    --tone-green: 152 65% 30%;
+    --radius-chip: 6px;
+    --radius-control: 8px;
+    --radius-card: 12px;
+    --radius-panel: 14px;
+    --radius-pill: 999px;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    --fs-2xs: 0.8rem;
+    --fs-xs: 0.8667rem;
+    --fs-sm: 0.9333rem;
+    --fs-md: 1rem;
+    --fs-base: 1.0667rem;
+    --fs-lg: 1.1333rem;
+    --fs-xl: 1.3333rem;
+    --fs-2xl: 1.6rem;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+  .themed[data-scheme='dark'] {
+    --background: 0 0% 8%;
+    --foreground: 0 0% 96%;
+    --muted: 0 0% 14%;
+    --card: 0 0% 11%;
+    --border: 0 0% 18%;
+    --danger: 4 80% 66%;
+    --tone-slate: 220 10% 65%;
+    --tone-blue: 213 90% 70%;
+    --tone-violet: 265 85% 76%;
+    --tone-teal: 175 60% 55%;
+    --tone-amber: 38 92% 62%;
+    --tone-green: 150 55% 58%;
+  }
+
+  body {
+    margin: 0;
+    padding: 32px 40px 48px;
+    background: hsl(0 0% 95%);
+    color: hsl(0 0% 12%);
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', system-ui, sans-serif;
+    font-size: 0.9333rem;
+    line-height: 1.6;
+  }
+  h1 {
+    margin: 0 0 4px;
+    font-size: 1.6rem;
+  }
+  h2 {
+    margin: 40px 0 6px;
+    font-size: 1.1333rem;
+    padding-bottom: 8px;
+    border-bottom: 1px solid hsl(0 0% 84%);
+  }
+  .lead {
+    max-width: 82ch;
+    color: hsl(0 0% 12% / 0.62);
+    margin: 0 0 10px;
+  }
+  .note {
+    max-width: 88ch;
+    color: hsl(0 0% 12% / 0.58);
+    font-size: 0.8667rem;
+    margin: 10px 0 14px;
+  }
+  .note b {
+    color: hsl(0 0% 12% / 0.88);
+  }
+  .note code,
+  .spec code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.92em;
+    background: hsl(0 0% 88%);
+    padding: 0 4px;
+    border-radius: 4px;
+  }
+  .cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  .cols3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  /* 一块「屏」——初稿里每一块都自带主题作用域，亮暗两档各摆一份。 */
+  .screen {
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-panel);
+    padding: 16px 18px 18px;
+  }
+  .screen > h3 {
+    margin: 0 0 12px;
+    font-size: var(--fs-2xs);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: hsl(var(--foreground) / 0.45);
+  }
+  .bad > h3 {
+    color: hsl(var(--danger));
+  }
+  .good > h3 {
+    color: hsl(var(--tone-green));
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     执行者段（turn）。**身份靠段头四格说全：品牌标志 / 成员名 / 状态胶囊 / 执行目录。**
+     **没有色带**——理由见下面 `.turn[data-owner='member']` 那段。
+     ══════════════════════════════════════════════════════════ */
+  .turn {
+    position: relative;
+    padding: 10px 0 12px;
+  }
+  .turn + .turn {
+    margin-top: 2px;
+  }
+  /*
+   * **成员段：靠缩进分层，不靠色带。**
+   *
+   * 色带被两条既有裁决同时否掉：`tokens.css` 说语义色调「只给图标、标记与细边用，
+   * 不做大面积底色」；v2 那份已确认的初稿把轮次的边框、彩带与内边距整个去掉过。
+   * 而颜色在这一屏已经有主人——**状态**（执行中 / 失败 / 已停止）。同一个视觉通道
+   * 同时表达身份与状态，两件都读不准。
+   *
+   * 分层用的是**缩进**：团长的协调动作在外层，成员的执行动作缩进一格。层级本来就是
+   * 事实（是团长派出了这一位），画出来不需要额外发明任何东西。
+   */
+  .turn[data-owner='member'] {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-card);
+    padding: 10px 14px 12px;
+  }
+
+  .head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .face {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    border-radius: var(--radius-pill);
+    background: hsl(var(--muted));
+    font-size: 13px;
+    font-weight: 700;
+    color: hsl(var(--foreground) / 0.7);
+  }
+  /*
+   * **成员的脸是品牌标志，不是一枚彩色首字母。**
+   *
+   * 两位成员都跑在 Claude Code 上，首字母同为 `C`——只靠底色区分就是"只靠颜色"，
+   * 色盲用户读不出区别。既有的 `AgentBadge` 已经有品牌标志那一档，用它；
+   * 区分两位靠的是**名字**，不是脸。
+   */
+  .turn[data-owner='member'] .face {
+    background: transparent;
+    border: 1px solid hsl(var(--border));
+  }
+  .metaCol {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .who {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    font-size: var(--fs-md);
+    font-weight: 600;
+  }
+  /* 「用的是哪个产品」。与成员名分开：名是团里的位置，这一格是它跑在谁身上。 */
+  .via {
+    font-size: var(--fs-2xs);
+    font-weight: 500;
+    color: hsl(var(--foreground) / 0.45);
+  }
+  .where {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    color: hsl(var(--foreground) / 0.42);
+    white-space: nowrap;
+    padding-top: 5px;
+  }
+  .pill {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 8px;
+    border-radius: var(--radius-pill);
+    background: hsl(var(--pillTone, var(--tone-slate)) / 0.13);
+    color: hsl(var(--pillTone, var(--tone-slate)));
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+  }
+  .pill i {
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: currentColor;
+  }
+  .pill[data-s='running'] {
+    --pillTone: var(--tone-blue);
+  }
+  .pill[data-s='completed'] {
+    --pillTone: var(--tone-green);
+  }
+  .pill[data-s='failed'] {
+    --pillTone: var(--danger);
+  }
+  .pill[data-s='cancelled'],
+  .pill[data-s='empty'] {
+    --pillTone: var(--tone-slate);
+  }
+  .pill[data-s='queued'] {
+    --pillTone: var(--tone-amber);
+  }
+  .pill[data-s='waiting'] {
+    --pillTone: var(--tone-amber);
+  }
+
+  /* ══ 一档：结论 ══ 满宽、最大字号、最松行高（v2 原样） */
+  .say {
+    font-size: var(--fs-base);
+    line-height: 1.75;
+    margin: 12px 0 0 38px;
+  }
+  .turn[data-owner='member'] .say {
+    margin-left: 38px;
+  }
+  .say p {
+    margin: 0 0 10px;
+  }
+  .say p:last-child {
+    margin-bottom: 0;
+  }
+
+  /* ══ 二档：动作 ══ 无边框、无图标、一条导轨、密排、低对比（v2 原样） */
+  .acts {
+    margin: 8px 0 6px 38px;
+    padding-left: 13px;
+    border-left: 2px solid hsl(var(--border));
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .act {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: var(--fs-2xs);
+    line-height: 1.55;
+    color: hsl(var(--foreground) / 0.45);
+    cursor: pointer;
+  }
+  .act .k {
+    flex: none;
+    color: hsl(var(--foreground) / 0.62);
+  }
+  .act .v {
+    font-family: var(--font-mono);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .act .v em {
+    font-style: normal;
+    color: hsl(var(--foreground) / 0.3);
+    padding: 0 3px;
+  }
+  .act[data-s='failed'] .k {
+    color: hsl(var(--danger) / 0.85);
+  }
+  .act[data-s='running'] .k {
+    color: hsl(var(--tone-blue));
+  }
+  .act[data-s='running'] .v::after {
+    content: '···';
+    color: hsl(var(--tone-blue));
+    letter-spacing: 2px;
+  }
+
+  /* ══ 三档：证据 —— 点一条动作就地展开（v2 原样，参数一字不改） ══ */
+  .drawer {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .drawer > div {
+    overflow: hidden;
+  }
+  .drawer[data-open='true'] {
+    grid-template-rows: 1fr;
+  }
+  .drawer[data-open='half'] {
+    grid-template-rows: 0.4fr;
+  }
+  .evi {
+    margin: 5px 0 7px;
+    padding: 9px 11px;
+    border-radius: var(--radius-control);
+    background: hsl(var(--muted) / 0.75);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    line-height: 1.65;
+    color: hsl(var(--foreground) / 0.72);
+    white-space: pre-wrap;
+    opacity: 0;
+    transition: opacity 110ms linear 50ms;
+  }
+  .drawer[data-open='true'] .evi {
+    opacity: 1;
+  }
+  .drawer[data-open='half'] .evi {
+    opacity: 0.5;
+  }
+  /* 减少动态效果：高度不补间、内容不淡入，靠左侧竖线的静态形状表达"这是证据"。 */
+  .reduced .drawer {
+    transition: none;
+  }
+  .reduced .evi {
+    transition: none;
+    opacity: 1;
+    border-left: 3px solid hsl(var(--tone-blue) / 0.55);
+    border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  }
+
+  .fail {
+    margin: 10px 0 0 38px;
+    padding: 9px 11px;
+    border-radius: var(--radius-control);
+    background: hsl(var(--danger) / 0.07);
+    font-size: var(--fs-sm);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 12px;
+    margin: 8px 0 0 38px;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-control);
+    background: hsl(var(--card));
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+
+  /* 团长在等成员时那一行。**不是一条动作**——它说的是这一段自己此刻的处境。 */
+  .waitline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 0 38px;
+    font-size: var(--fs-2xs);
+    color: hsl(var(--foreground) / 0.5);
+  }
+
+  /* 现状复刻（左边那张坏的） */
+  .oldrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    font-size: var(--fs-sm);
+  }
+  .oldrow .ic {
+    width: 18px;
+    text-align: center;
+    opacity: 0.65;
+  }
+  .oldrow .cmd {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    color: hsl(var(--foreground) / 0.5);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 250px;
+  }
+  .dupe {
+    outline: 2px solid hsl(var(--danger) / 0.5);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  .ghost {
+    margin: 8px 0 0 38px;
+    padding: 8px 10px;
+    border: 1px dashed hsl(var(--danger) / 0.45);
+    border-radius: var(--radius-control);
+    font-size: var(--fs-2xs);
+    color: hsl(var(--danger));
+  }
+
+  .frame {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-card);
+    padding: 14px 16px;
+  }
+  .fno {
+    display: inline-flex;
+    gap: 6px;
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: hsl(var(--tone-blue));
+    margin-bottom: 10px;
+  }
+  .spec {
+    font-size: 0.8rem;
+    line-height: 1.65;
+    color: hsl(0 0% 12% / 0.6);
+    margin: 10px 0 0;
+  }
+  .spec b {
+    color: hsl(0 0% 12% / 0.88);
+  }
+  table.hooks {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.8667rem;
+    margin-top: 10px;
+  }
+  table.hooks th,
+  table.hooks td {
+    border-bottom: 1px solid hsl(0 0% 86%);
+    padding: 6px 10px 6px 0;
+    text-align: left;
+    vertical-align: top;
+  }
+  table.hooks th {
+    color: hsl(0 0% 12% / 0.5);
+    font-weight: 600;
+    font-size: 0.8rem;
+  }
+  table.hooks code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.92em;
+  }
+  .narrow {
+    width: 400px;
+  }
+  .statesGrid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+</style>
+
+<h1>团队转录：多执行者身份 v1</h1>
+<p class="lead">
+  基线是<b>转录信息架构 v2</b>（<code>topos-external-agent/assets/ux-transcript-ia-v2</code>，已确认）：三档密度、不折叠、Motion
+  只用在「点一条动作看它的证据」上。v2 覆盖的是<b>一段转录里只有一个执行者</b>那一格；这一份补的是它没画的另一格——<b
+    >同一段转录里有多个执行者时，身份怎么表达</b
+  >。三档密度、动画参数、状态词一个字不改，新增的只有「执行者归属」这一层。
+</p>
+
+<h2>一、少的是什么：不是好看，是四条信息在屏幕上没有落点</h2>
+<div class="cols">
+  <section class="screen themed bad">
+    <h3>现状 · team 派给「Claude Code」</h3>
+    <div class="turn" data-owner="host">
+      <div class="head">
+        <span class="face">象</span>
+        <div class="metaCol">
+          <div class="who">象外</div>
+          <span class="pill" data-s="running"><i></i>思考中</span>
+        </div>
+      </div>
+      <div class="say" style="margin-top: 8px">
+        <div class="oldrow"><span class="ic">▲</span><span>部分记忆未载入</span></div>
+        <div class="oldrow"><span class="ic">✳</span><span>思考</span></div>
+        <div class="oldrow dupe">
+          <span class="ic">▷</span><span>执行命令</span
+          ><span class="cmd">cd /Users/zhaoxu/Documents/code/nslide &amp;&amp; git status</span>
+        </div>
+        <div class="oldrow"><span class="ic">☑</span><span>任务列表</span></div>
+        <div class="oldrow dupe">
+          <span class="ic">✳</span><span>思考</span
+          ><span class="cmd">I'll start by reading the changed files…</span>
+        </div>
+      </div>
+      <p class="ghost">
+        红框那两行是<b>成员</b>干的，不是象外干的。屏幕上没有任何一个字说得出这件事。
+      </p>
+    </div>
+  </section>
+  <section class="screen themed good">
+    <h3>对照 · 直接 @ 同一位</h3>
+    <div class="turn" data-owner="external">
+      <div class="head">
+        <span class="face">C</span>
+        <div class="metaCol">
+          <div class="who">Claude Code</div>
+          <span class="pill" data-s="running"><i></i>执行中</span>
+        </div>
+        <span class="where">/Users/zhaoxu/Documents/code/nslide</span>
+      </div>
+      <div class="acts">
+        <div class="act" data-s="running">
+          <span class="k">执行命令</span><span class="v">git status --porcelain</span>
+        </div>
+      </div>
+      <div class="say">正在核对未提交的改动集。</div>
+    </div>
+    <p class="spec">
+      <b>它比左边多说了三件事</b>：这一段是<b>谁</b>干的（脸 + 名）、在<b>哪儿</b>干的（右上目录）、到<b>哪一步</b>了（状态胶囊）。
+    </p>
+  </section>
+</div>
+
+<div class="note">
+  <b>四条缺口（结论建立在真实日志的字节上，取证见本目录 design.md 新增一节）</b>：<br />
+  ① <b>身份段：数据在，画没画出来</b>。成员任务在
+  <code>~/.topos/topos.external-agent/users/k-local/tasks/*.json</code>
+  里逐条带着
+  <code>profile.name="Claude Code"</code>、<code>directory.project</code>、<code>access.level</code>、<code>origin</code>——四样全在。屏幕上一样都没有。<br />
+  ② <b>成员的执行过程实时一帧都不上屏</b>。团长会话
+  <code>47161a2a…/events-00000.jsonl</code> 共 9839 条，其中
+  <b>9195 条</b> 是 <code>topos.external-agent.frame</code>——成员的思考与命令<b>已经落盘</b>。而
+  <code>emitConversationFrame</code> 先取
+  <code>states(host).get(ownerSessionId)</code>，那张表只在用户亲手 <code>@</code>
+  某位外部 Agent 时才建（<code>routeConversationInput</code> 是唯一的写入点），团队派活从不建它 →
+  <b>每一帧当场丢掉</b>。同一条日志里 <code>work.injected</code> 走的是另一条不带这道闸的出口，30
+  条全都上了屏——用户看见「任务列表」而看不见思考，正是这道闸的形状。<br />
+  ③ <b>团长的协调动作与成员的执行动作分不开</b>。重开会话时
+  <code>history-replay</code> 会把那 9195 帧放回来，届时它们只说得出
+  <code>agent: "Claude Code"</code>——<b>没有成员名、没有工作项、没有目录</b>；而
+  <code>insertRow</code> 按运行标识回插，成员段会整块沉到转录末尾。<br />
+  ④ <b>多成员并行时读者认不出谁是谁</b>。同一条日志里 <code>member.started</code> /
+  <code>member.status</code> / <code>member.report</code> 各
+  <b>0 条</b>——它们是纯帧事件，不落盘；名册卡因此只活在实时那一次，而它上面本来就没有「在哪个目录」这一格。
+</div>
+
+<h2>二、改法：执行者身份段 —— 一段一个主人，主人写在段头上</h2>
+<p class="note">
+  <b>不新造视觉语言</b>：段头就是 v2 那个段头（脸 / 名 / 状态胶囊 / 右上目录），一个像素不动。新增的只有两样——
+  段头多一格 <b>「用的是哪个产品」</b>（成员名答"团里的哪个位置"，产品名答"这个位置上跑的是谁"），以及
+  <b>成员段与直接 @ 那一段走同一层卡边界</b>（既有的 <code>.externalTurn</code>：1px 边框，无阴影、无彩带）。
+  这不是新造的东西——它本来就是"这一段是<b>另一个进程</b>跑出来的"那句话的写法，成员跑的正是同一种进程。
+  <b>团长段没有边界</b>：没有边界的那一段就是团长。
+  <b>缩进层级留作下一步</b>：它更能画出"是团长派出了这一位"这层关系，但需要改
+  <code>app-transcript.module.css</code>，那份文件本轮由用户自己在改（见报告）。
+</p>
+
+<div class="cols">
+  <section class="screen themed"><h3>亮</h3>
+    <div class="turn" data-owner="host">
+      <div class="head">
+        <span class="face">象</span>
+        <div class="metaCol">
+          <div class="who">象外</div>
+          <span class="pill" data-s="waiting"><i></i>等待成员</span>
+        </div>
+      </div>
+      <div class="say"><p>这批改动我拆成两件事同时办：一件审代码，一件复现那条失败用例。</p></div>
+      <div class="waitline">
+        2 位成员在执行 · 结论回来后我再汇总
+      </div>
+    </div>
+
+    <div class="turn" data-owner="member">
+      <div class="head">
+        <span class="face">C</span>
+        <div class="metaCol">
+          <div class="who">复核 <span class="via">Claude Code</span></div>
+          <span class="pill" data-s="running"><i></i>执行中</span>
+        </div>
+        <span class="where">/Users/zhaoxu/Documents/code/nslide</span>
+      </div>
+      <div class="acts">
+        <div class="act">
+          <span class="k">读取</span><span class="v">three-d-camera.ts<em>·</em>local-canvas.ts<em>·</em>shape.ts</span>
+        </div>
+        <div class="act" data-s="running">
+          <span class="k">执行命令</span><span class="v">pnpm -C packages/sdk test scene3d</span>
+        </div>
+      </div>
+      <div class="say"><p>三个新文件已经读完，正在把 16 条用例跑一遍。</p></div>
+    </div>
+
+    <div class="turn" data-owner="member">
+      <div class="head">
+        <span class="face">C</span>
+        <div class="metaCol">
+          <div class="who">勘察 <span class="via">Claude Code</span></div>
+          <span class="pill" data-s="running"><i></i>执行中</span>
+        </div>
+        <span class="where">/Users/zhaoxu/Documents/code</span>
+      </div>
+      <div class="acts">
+        <div class="act"><span class="k">执行命令</span><span class="v">git log -1 --format=%H</span></div>
+        <div class="act" data-s="running">
+          <span class="k">执行命令</span><span class="v">node tools/seam-probe.mjs --page 99</span>
+        </div>
+      </div>
+      <div class="say"><p>探针已经跑起来，正在抓离屏位图。</p></div>
+    </div>
+
+    <div class="turn" data-owner="host">
+      <div class="head">
+        <span class="face">象</span>
+        <div class="metaCol">
+          <div class="who">象外</div>
+          <span class="pill" data-s="running"><i></i>思考中</span>
+        </div>
+      </div>
+      <div class="acts">
+        <div class="act"><span class="k">读取黑板</span><span class="v">nslide<em>·</em>1 条</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen themed" data-scheme="dark"><h3>暗</h3>
+    <div class="turn" data-owner="host">
+      <div class="head">
+        <span class="face">象</span>
+        <div class="metaCol">
+          <div class="who">象外</div>
+          <span class="pill" data-s="waiting"><i></i>等待成员</span>
+        </div>
+      </div>
+      <div class="say"><p>这批改动我拆成两件事同时办：一件审代码，一件复现那条失败用例。</p></div>
+      <div class="waitline">
+        2 位成员在执行 · 结论回来后我再汇总
+      </div>
+    </div>
+
+    <div class="turn" data-owner="member">
+      <div class="head">
+        <span class="face">C</span>
+        <div class="metaCol">
+          <div class="who">复核 <span class="via">Claude Code</span></div>
+          <span class="pill" data-s="running"><i></i>执行中</span>
+        </div>
+        <span class="where">/Users/zhaoxu/Documents/code/nslide</span>
+      </div>
+      <div class="acts">
+        <div class="act">
+          <span class="k">读取</span><span class="v">three-d-camera.ts<em>·</em>local-canvas.ts<em>·</em>shape.ts</span>
+        </div>
+        <div class="act" data-s="running">
+          <span class="k">执行命令</span><span class="v">pnpm -C packages/sdk test scene3d</span>
+        </div>
+      </div>
+      <div class="say"><p>三个新文件已经读完，正在把 16 条用例跑一遍。</p></div>
+    </div>
+
+    <div class="turn" data-owner="member">
+      <div class="head">
+        <span class="face">C</span>
+        <div class="metaCol">
+          <div class="who">勘察 <span class="via">Claude Code</span></div>
+          <span class="pill" data-s="running"><i></i>执行中</span>
+        </div>
+        <span class="where">/Users/zhaoxu/Documents/code</span>
+      </div>
+      <div class="acts">
+        <div class="act"><span class="k">执行命令</span><span class="v">git log -1 --format=%H</span></div>
+        <div class="act" data-s="running">
+          <span class="k">执行命令</span><span class="v">node tools/seam-probe.mjs --page 99</span>
+        </div>
+      </div>
+      <div class="say"><p>探针已经跑起来，正在抓离屏位图。</p></div>
+    </div>
+
+    <div class="turn" data-owner="host">
+      <div class="head">
+        <span class="face">象</span>
+        <div class="metaCol">
+          <div class="who">象外</div>
+          <span class="pill" data-s="running"><i></i>思考中</span>
+        </div>
+      </div>
+      <div class="acts">
+        <div class="act"><span class="k">读取黑板</span><span class="v">nslide<em>·</em>1 条</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<p class="note">
+  <b>为什么不折叠</b>——v2 已裁决过，这里一字不改：病灶是<b>权重</b>不是<b>数量</b>。折叠成员段等于把"现在有人在替我跑"这件事从屏幕上拿走，而那正是团队这一屏唯一的用处。
+  <b>为什么不并排两栏</b>：窄到 400 px 时两栏各剩 180 px，命令行当场断成三行；纵向堆叠 + 卡边界 + 名字在任何宽度上都成立。<br />
+  <b>为什么没有色带（此处是一次改稿）</b>：v1 的头一版给每位成员配了一条通体的竖色带，被两条既有裁决同时否掉——
+  <code>tokens.css</code> 说语义色调「<b>只给图标、标记与细边用，不做大面积底色</b>」；v2 那份已确认的初稿把轮次的边框、彩带与内边距整个去掉过，
+  按成员上色等于换个理由把彩带加回来。更要紧的是<b>颜色在这一屏已经有主人——状态</b>（执行中 / 失败 / 已停止）；
+  同一个视觉通道同时表达身份与状态，两件都读不准。<b>身份改由段头四格说全，多成员之间的区分靠留白、顺序、名字重量与缩进层级。</b><br />
+  <b>为什么脸不是一枚彩色首字母</b>：两位成员都跑在 Claude Code 上，首字母同为 <code>C</code>——只靠底色区分就是"<b>只靠颜色</b>"，色盲用户读不出区别。
+  用既有 <code>AgentBadge</code> 的品牌标志那一档，区分两位靠<b>名字</b>。
+</p>
+
+<h2>三、Motion 三帧：点一条<b>成员的</b>动作，就地展开它的证据</h2>
+<p class="note">
+  触发点与 v2 完全相同（点二档那一行），<b>参数一字不改</b>。团队这一屏唯一多出来的约束是：展开发生在成员段<b>内部</b>，
+  <b>段头不动</b>——它是读者此刻用来定位"我在看谁"的锚点，它一动，返回时就找不回位置了。
+</p>
+<div class="cols3">
+  <section class="frame themed">
+    <span class="fno">帧 1 · 点击前</span>
+    <div class="turn" data-owner="member">
+      <div class="head">
+        <span class="face">C</span>
+        <div class="metaCol">
+          <div class="who">复核 <span class="via">Claude Code</span></div>
+          <span class="pill" data-s="running"><i></i>执行中</span>
+        </div>
+      </div>
+      <div class="acts">
+        <div class="act"><span class="k">执行命令</span><span class="v">pnpm test scene3d</span></div>
+        <div class="drawer" data-open="false"><div><div class="evi">…</div></div></div>
+        <div class="act"><span class="k">思考</span><span class="v">12 秒</span></div>
+      </div>
+    </div>
+    <p class="spec">
+      <b>触发</b>：整条动作行可点（热区全宽，最小 22 px 高）。<b>态</b>：<code>aria-expanded="false"</code>；hover
+      时该行对比度 0.45 → 0.72，<b>没有箭头</b>——二档已经很轻，再挂一枚箭头就把它拉回一档。
+    </p>
+  </section>
+  <section class="frame themed">
+    <span class="fno">帧 2 · 过渡中 ↓</span>
+    <div class="turn" data-owner="member">
+      <div class="head">
+        <span class="face">C</span>
+        <div class="metaCol">
+          <div class="who">复核 <span class="via">Claude Code</span></div>
+          <span class="pill" data-s="running"><i></i>执行中</span>
+        </div>
+      </div>
+      <div class="acts">
+        <div class="act"><span class="k">执行命令</span><span class="v">pnpm test scene3d</span></div>
+        <div class="drawer" data-open="half"><div><div class="evi">Test Files  1 passed (1)
+     Tests  16 passed (16)</div></div></div>
+        <div class="act"><span class="k">思考</span><span class="v">12 秒</span></div>
+      </div>
+    </div>
+    <p class="spec">
+      <b>方向</b>：向下推开（<code>grid-template-rows 0fr → 1fr</code>），本段内它下面的那一行 y
+      不变，<b>下面那两段成员整体不动</b>。<b>时长</b>：展开 <code>200 ms, cubic-bezier(.2,0,0,1)</code>（减速）。
+      <b>内容淡入</b>：<code>110 ms</code>，延迟 <code>50 ms</code>——高度先动、字后到，避免文字被压扁。
+    </p>
+  </section>
+  <section class="frame themed">
+    <span class="fno">帧 3 · 展开</span>
+    <div class="turn" data-owner="member">
+      <div class="head">
+        <span class="face">C</span>
+        <div class="metaCol">
+          <div class="who">复核 <span class="via">Claude Code</span></div>
+          <span class="pill" data-s="running"><i></i>执行中</span>
+        </div>
+      </div>
+      <div class="acts">
+        <div class="act"><span class="k">执行命令</span><span class="v">pnpm test scene3d</span></div>
+        <div class="drawer" data-open="true"><div><div class="evi">$ pnpm -C packages/sdk test scene3d
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Duration  3.41s</div></div></div>
+        <div class="act"><span class="k">思考</span><span class="v">12 秒</span></div>
+      </div>
+    </div>
+    <p class="spec">
+      <b>收起</b>：<code>150 ms, cubic-bezier(.4,0,1,1)</code>（加速）——离开比进入快。
+      <b>位置关系</b>：被点那一行全程钉在原地，<b>段头也钉在原地</b>；收起后视线不用重新定位。
+      <b>同时只开一条</b>：开第二条时第一条自动收起，转录的滚动位置因此不会被推越过。
+    </p>
+  </section>
+</div>
+
+<h2>四、减少动态效果版（<code>prefers-reduced-motion: reduce</code>）</h2>
+<div class="cols">
+  <section class="frame themed reduced">
+    <span class="fno">点击前</span>
+    <div class="turn" data-owner="member">
+      <div class="head">
+        <span class="face">C</span>
+        <div class="metaCol">
+          <div class="who">复核 <span class="via">Claude Code</span></div>
+          <span class="pill" data-s="running"><i></i>执行中</span>
+        </div>
+      </div>
+      <div class="acts">
+        <div class="act"><span class="k">执行命令</span><span class="v">pnpm test scene3d</span></div>
+      </div>
+    </div>
+  </section>
+  <section class="frame themed reduced">
+    <span class="fno">展开</span>
+    <div class="turn" data-owner="member">
+      <div class="head">
+        <span class="face">C</span>
+        <div class="metaCol">
+          <div class="who">复核 <span class="via">Claude Code</span></div>
+          <span class="pill" data-s="running"><i></i>执行中</span>
+        </div>
+      </div>
+      <div class="acts">
+        <div class="act"><span class="k">执行命令</span><span class="v">pnpm test scene3d</span></div>
+        <div class="drawer" data-open="true"><div><div class="evi">$ pnpm -C packages/sdk test scene3d
+ Tests  16 passed (16)</div></div></div>
+      </div>
+    </div>
+  </section>
+</div>
+<p class="note">
+  <b>三处取舍</b>：<b>高度不补间</b>（直接切换，0 ms）；<b>内容不淡入</b>，直接可读；<b>补一条左侧竖线</b>把证据块与它所属的那一行绑起来——动画本来承担的"这段是从那一行长出来的"，在无动画时改由静态形状说。
+  <b>段头一个字不改</b>：它从来就是静态的，不靠动效表达身份，因此这一档下"谁在干"的答案完全没有降级。
+</p>
+
+<h2>五、状态补齐（六档成员 + 团长的两档）</h2>
+<div class="cols">
+  <section class="screen themed"><h3>亮</h3>
+    <div class="statesGrid">
+      <div class="turn" data-owner="member">
+        <div class="head">
+          <span class="face">C</span>
+          <div class="metaCol">
+            <div class="who">复核 <span class="via">Claude Code</span></div>
+            <span class="pill" data-s="queued"><i></i>排队中</span>
+          </div>
+        </div>
+        <div class="say"><p>前面还有 1 项，开跑后这里会变成执行中。</p></div>
+      </div>
+      <div class="turn" data-owner="member">
+        <div class="head">
+          <span class="face">C</span>
+          <div class="metaCol">
+            <div class="who">复核 <span class="via">Claude Code</span></div>
+            <span class="pill" data-s="running"><i></i>执行中</span>
+          </div>
+          <span class="where">/Users/…/nslide</span>
+        </div>
+        <div class="acts">
+          <div class="act" data-s="running"><span class="k">执行命令</span><span class="v">pnpm test</span></div>
+        </div>
+      </div>
+      <div class="turn" data-owner="member">
+        <div class="head">
+          <span class="face">C</span>
+          <div class="metaCol">
+            <div class="who">勘察 <span class="via">Claude Code</span></div>
+            <span class="pill" data-s="completed"><i></i>已完成</span>
+          </div>
+          <span class="where">/Users/…/nslide</span>
+        </div>
+        <div class="say"><p>接缝已在 Chromium 复现，成因是切片合成后那次 drawImage 的小数定位。</p></div>
+      </div>
+      <div class="turn" data-owner="member">
+        <div class="head">
+          <span class="face">C</span>
+          <div class="metaCol">
+            <div class="who">复核 <span class="via">Claude Code</span></div>
+            <span class="pill" data-s="failed"><i></i>执行失败</span>
+          </div>
+          <span class="where">/Users/…/nslide</span>
+        </div>
+        <div class="fail">Claude Code 没有交回结论，通常是它在本机尚未完成登录，或启动时就退出了。</div>
+        <span class="btn">重新指派</span>
+      </div>
+      <div class="turn" data-owner="member">
+        <div class="head">
+          <span class="face">C</span>
+          <div class="metaCol">
+            <div class="who">勘察 <span class="via">Claude Code</span></div>
+            <span class="pill" data-s="cancelled"><i></i>已停止</span>
+          </div>
+          <span class="where">/Users/…/nslide</span>
+        </div>
+        <div class="say"><p>已停止，产出保留到停止那一刻。</p></div>
+      </div>
+      <div class="turn" data-owner="member">
+        <div class="head">
+          <span class="face">C</span>
+          <div class="metaCol">
+            <div class="who">复核 <span class="via">Claude Code</span></div>
+            <span class="pill" data-s="empty"><i></i>未产出</span>
+          </div>
+          <span class="where">/Users/…/nslide</span>
+        </div>
+        <div class="say"><p>这一轮跑完了，但没有交回任何结论，也没有改动文件。</p></div>
+      </div>
+    </div>
+  </section>
+  <section class="screen themed" data-scheme="dark"><h3>暗</h3>
+    <div class="statesGrid">
+      <div class="turn" data-owner="member">
+        <div class="head">
+          <span class="face">C</span>
+          <div class="metaCol">
+            <div class="who">复核 <span class="via">Claude Code</span></div>
+            <span class="pill" data-s="queued"><i></i>排队中</span>
+          </div>
+        </div>
+        <div class="say"><p>前面还有 1 项，开跑后这里会变成执行中。</p></div>
+      </div>
+      <div class="turn" data-owner="member">
+        <div class="head">
+          <span class="face">C</span>
+          <div class="metaCol">
+            <div class="who">复核 <span class="via">Claude Code</span></div>
+            <span class="pill" data-s="running"><i></i>执行中</span>
+          </div>
+          <span class="where">/Users/…/nslide</span>
+        </div>
+        <div class="acts">
+          <div class="act" data-s="running"><span class="k">执行命令</span><span class="v">pnpm test</span></div>
+        </div>
+      </div>
+      <div class="turn" data-owner="member">
+        <div class="head">
+          <span class="face">C</span>
+          <div class="metaCol">
+            <div class="who">勘察 <span class="via">Claude Code</span></div>
+            <span class="pill" data-s="completed"><i></i>已完成</span>
+          </div>
+          <span class="where">/Users/…/nslide</span>
+        </div>
+        <div class="say"><p>接缝已在 Chromium 复现，成因是切片合成后那次 drawImage 的小数定位。</p></div>
+      </div>
+      <div class="turn" data-owner="member">
+        <div class="head">
+          <span class="face">C</span>
+          <div class="metaCol">
+            <div class="who">复核 <span class="via">Claude Code</span></div>
+            <span class="pill" data-s="failed"><i></i>执行失败</span>
+          </div>
+          <span class="where">/Users/…/nslide</span>
+        </div>
+        <div class="fail">Claude Code 没有交回结论，通常是它在本机尚未完成登录，或启动时就退出了。</div>
+        <span class="btn">重新指派</span>
+      </div>
+      <div class="turn" data-owner="member">
+        <div class="head">
+          <span class="face">C</span>
+          <div class="metaCol">
+            <div class="who">勘察 <span class="via">Claude Code</span></div>
+            <span class="pill" data-s="cancelled"><i></i>已停止</span>
+          </div>
+          <span class="where">/Users/…/nslide</span>
+        </div>
+        <div class="say"><p>已停止，产出保留到停止那一刻。</p></div>
+      </div>
+      <div class="turn" data-owner="member">
+        <div class="head">
+          <span class="face">C</span>
+          <div class="metaCol">
+            <div class="who">复核 <span class="via">Claude Code</span></div>
+            <span class="pill" data-s="empty"><i></i>未产出</span>
+          </div>
+          <span class="where">/Users/…/nslide</span>
+        </div>
+        <div class="say"><p>这一轮跑完了，但没有交回任何结论，也没有改动文件。</p></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<h2>六、主 Agent 自己的状态：同一套视觉语言，不是同一份摆法</h2>
+<p class="note">
+  主 Agent 此前是<b>一行灰字</b>，外部那一位是<b>一枚带圆点的胶囊</b>——同一个屏幕上两种说法。改成同一枚胶囊，但
+  <b>缺省档不摆</b>。<br />
+  <b>档位全集</b>（判据只此一处：<code>SessionPhase</code> 五档 × 派出去的人还在不在，穷举无遗漏）：
+</p>
+<table class="hooks">
+  <tr><th>输入</th><th><code>data-turn-state</code></th><th>屏幕上</th><th>为什么是这一档</th></tr>
+  <tr>
+    <td>子代理还在跑（<code>phase</code> ∈ idle/running/queued）</td>
+    <td><code>awaiting-subagent</code></td>
+    <td>蓝胶囊「子代理运行中」</td>
+    <td>派出去的人没回来，这一轮就没完——哪怕父代理这边已经没事干了。</td>
+  </tr>
+  <tr>
+    <td>成员还在跑（同上三档相位）</td>
+    <td><code>awaiting-member</code></td>
+    <td>蓝胶囊「等待成员」</td>
+    <td><b>本次新增</b>。团长在等人时此前显示「已完成」，而它一件事都没办完。</td>
+  </tr>
+  <tr><td><code>running</code> / <code>queued</code></td><td><code>thinking</code></td><td>蓝胶囊「思考中」</td><td>缺省的进行中。</td></tr>
+  <tr><td><code>needs-input</code></td><td><code>needs-input</code></td><td>琥珀胶囊「待确认」</td><td>整个会话卡在用户身上，必须跳出来。</td></tr>
+  <tr><td><code>error</code></td><td><code>failed</code></td><td>红胶囊「失败」</td><td>与外部那一位同色同形。</td></tr>
+  <tr>
+    <td><code>idle</code> 且没有人在外面跑</td>
+    <td><code>settled</code></td>
+    <td><b>什么都不摆</b></td>
+    <td>见下面那段裁决。</td>
+  </tr>
+</table>
+<div class="cols">
+  <section class="screen themed"><h3>亮</h3>
+    <div class="statesGrid">
+      <div class="turn" data-owner="host">
+        <div class="head"><span class="face">象</span>
+          <div class="metaCol"><div class="who">象外</div><span class="pill" data-s="running"><i></i>思考中</span></div>
+        </div>
+        <div class="say"><p>我先看看这批改动碰了哪些文件。</p></div>
+      </div>
+      <div class="turn" data-owner="host">
+        <div class="head"><span class="face">象</span>
+          <div class="metaCol"><div class="who">象外</div><span class="pill" data-s="running"><i></i>子代理运行中</span></div>
+        </div>
+        <div class="say"><p>已经派人去查，等它回话。</p></div>
+      </div>
+      <div class="turn" data-owner="host">
+        <div class="head"><span class="face">象</span>
+          <div class="metaCol"><div class="who">象外</div><span class="pill" data-s="running"><i></i>等待成员</span></div>
+        </div>
+        <div class="waitline">
+          3 位成员在执行 · 结论回来后我再汇总
+        </div>
+      </div>
+      <div class="turn" data-owner="host">
+        <div class="head"><span class="face">象</span>
+          <div class="metaCol"><div class="who">象外</div><span class="pill" data-s="queued"><i></i>待确认</span></div>
+        </div>
+        <div class="say"><p>这一步要写文件，需要你先拍板。</p></div>
+      </div>
+      <div class="turn" data-owner="host">
+        <div class="head"><span class="face">象</span>
+          <div class="metaCol"><div class="who">象外</div><span class="pill" data-s="failed"><i></i>失败</span></div>
+        </div>
+        <div class="say"><p>这一轮没走完。</p></div>
+      </div>
+      <div class="turn" data-owner="host">
+        <div class="head"><span class="face">象</span>
+          <div class="metaCol"><div class="who">象外</div></div>
+        </div>
+        <div class="say"><p>两位都交回来了，我把结论合起来说。</p></div>
+        <p class="spec" style="margin-left: 38px">缺省档 <code>settled</code>：状态那一格<b>整个不渲染</b>，正文直接接在名字下面。</p>
+      </div>
+    </div>
+  </section>
+  <section class="screen themed" data-scheme="dark"><h3>暗</h3>
+    <div class="statesGrid">
+      <div class="turn" data-owner="host">
+        <div class="head"><span class="face">象</span>
+          <div class="metaCol"><div class="who">象外</div><span class="pill" data-s="running"><i></i>思考中</span></div>
+        </div>
+        <div class="say"><p>我先看看这批改动碰了哪些文件。</p></div>
+      </div>
+      <div class="turn" data-owner="host">
+        <div class="head"><span class="face">象</span>
+          <div class="metaCol"><div class="who">象外</div><span class="pill" data-s="running"><i></i>子代理运行中</span></div>
+        </div>
+        <div class="say"><p>已经派人去查，等它回话。</p></div>
+      </div>
+      <div class="turn" data-owner="host">
+        <div class="head"><span class="face">象</span>
+          <div class="metaCol"><div class="who">象外</div><span class="pill" data-s="running"><i></i>等待成员</span></div>
+        </div>
+        <div class="waitline">
+          3 位成员在执行 · 结论回来后我再汇总
+        </div>
+      </div>
+      <div class="turn" data-owner="host">
+        <div class="head"><span class="face">象</span>
+          <div class="metaCol"><div class="who">象外</div><span class="pill" data-s="queued"><i></i>待确认</span></div>
+        </div>
+        <div class="say"><p>这一步要写文件，需要你先拍板。</p></div>
+      </div>
+      <div class="turn" data-owner="host">
+        <div class="head"><span class="face">象</span>
+          <div class="metaCol"><div class="who">象外</div><span class="pill" data-s="failed"><i></i>失败</span></div>
+        </div>
+        <div class="say"><p>这一轮没走完。</p></div>
+      </div>
+      <div class="turn" data-owner="host">
+        <div class="head"><span class="face">象</span>
+          <div class="metaCol"><div class="who">象外</div></div>
+        </div>
+        <div class="say"><p>两位都交回来了，我把结论合起来说。</p></div>
+        <p class="spec" style="margin-left: 38px">缺省档 <code>settled</code>：状态那一格<b>整个不渲染</b>。</p>
+      </div>
+    </div>
+  </section>
+</div>
+<p class="note">
+  <b>裁决：「已完成」不摆。</b> 三条理由，缺一条我都会保留它。<br />
+  ① <b>它在同一屏里恒为零信息量</b>：一屏十几轮历史，每一轮都是"已完成"，这一格不区分任何两轮；升格成绿胶囊只会让十几枚绿点盖过正文。<br />
+  ② <b>这一轮收没收场，段尾已经说了</b>：耗时（<code>data-assistant-duration</code>）与时刻（<code>data-assistant-at</code>）只有收场那一轮才摆，摆第三遍不增加任何事实。<br />
+  ③ <b>外部那一位摆它有不可替代的理由，主 Agent 没有</b>：那是<b>另一个进程</b>，"它收场了没有"用户问不到别处；主 Agent 就在眼前。<br />
+  <b>所以"一致"落在视觉语言上而不是摆法上</b>：五个偏离缺省的档全部升格成与外部同形的胶囊（圆点 + 文字 + 色，
+  <b>形状与文字各说一遍，不只靠颜色</b>），缺省那一档两边都按各自的事实决定摆不摆。
+</p>
+
+<div class="cols">
+  <section class="screen themed narrow"><h3>窄窗口 400 px</h3>
+    <div class="turn" data-owner="member">
+      <div class="head">
+        <span class="face">C</span>
+        <div class="metaCol">
+          <div class="who">复核 <span class="via">Claude Code</span></div>
+          <span class="pill" data-s="running"><i></i>执行中</span>
+        </div>
+      </div>
+      <div class="acts">
+        <div class="act" data-s="running">
+          <span class="k">执行命令</span><span class="v">pnpm -C packages/sdk test scene3d</span>
+        </div>
+      </div>
+      <div class="say"><p>正在把 16 条用例跑一遍。</p></div>
+    </div>
+    <p class="spec">
+      <b>目录那一格在窄窗口里让位</b>：它是段头里唯一可省的一格（名字与状态都不能省），省掉之后一行仍然只占一行。
+      <b>名字与脸不缩</b>——它们是身份，缩掉就等于回到现状。
+    </p>
+  </section>
+</div>
+
+<h2>七、机检把手（<code>data-*</code>，不断言文案与颜色）</h2>
+<table class="hooks">
+  <tr><th>把手</th><th>挂在哪</th><th>钉住什么判据</th></tr>
+  <tr>
+    <td><code>data-turn-owner="host" | "member" | "external"</code></td>
+    <td>段根节点</td>
+    <td><b>团长段与成员段分不分得开</b>。三档互斥，缺席即"这一段没有可指认的主人"。</td>
+  </tr>
+  <tr>
+    <td><code>data-turn-state</code></td>
+    <td>段根节点</td>
+    <td>
+      <b>状态判据的唯一出处</b>，三处（段根、胶囊、胶囊色）读同一个值。主 Agent 六档：<code>thinking</code> /
+      <code>awaiting-subagent</code> / <code>awaiting-member</code> / <code>needs-input</code> /
+      <code>failed</code> / <code>settled</code>；外部与成员四档：<code>running</code> /
+      <code>completed</code> / <code>failed</code> / <code>cancelled</code>。<b>缺省档
+      <code>settled</code> 时胶囊节点不存在</b>——"这一轮收场了"与"这一屏没有状态渲染"因此仍分得开。
+    </td>
+  </tr>
+  <tr>
+    <td><code>data-member-turn="&lt;成员名&gt;"</code></td>
+    <td>成员段根节点</td>
+    <td>这一段<b>属于谁</b>。多成员并行时按它区分；团长段与直接 @ 段没有这个属性。</td>
+  </tr>
+  <tr>
+    <td><code>data-external-turn="&lt;产品名&gt;"</code></td>
+    <td>成员段与直接 @ 段</td>
+    <td><b>已有属性，不动</b>。它答"跑在谁身上"，与上一格答的不是同一个问题。</td>
+  </tr>
+  <tr>
+    <td><code>data-external-state</code> / <code>data-external-status</code></td>
+    <td>段根 / 状态胶囊</td>
+    <td><b>已有属性，不动</b>。六档状态的唯一判据；<b>不许断言胶囊里的字</b>。</td>
+  </tr>
+  <tr>
+    <td><code>data-external-where</code></td>
+    <td>段头右上</td>
+    <td><b>已有属性，不动</b>。在哪个目录干的；拿不到就不摆这个节点。</td>
+  </tr>
+</table>
+<p class="note">
+  <b>行内容必须包在自己的一层里。</b> 本仓有两处写过 <code>.head &gt; span</code>，注释说"antd 把 children
+  包在一层 span 里"——<b>实测 DOM 证伪，antd Button 直接渲染 children</b>，那条规则于是命中每一个子元素，整行散架。
+  这一份初稿里段头的每一格都是自己的具名节点（<code>.face</code> / <code>.who</code> / <code>.via</code> /
+  <code>.pill</code> / <code>.where</code>），<b>没有任何一条选择器依赖第三方组件的内部结构</b>。
+</p>
+
+<p class="spec" style="margin-top: 26px">
+  屏幕编号 T-1 ～ T-6 · 版本 v1 · 2026-09-10 · 状态：<b>初稿（待确认）</b> · 设计源：本文件
+  <code>ux-team-transcript-v1.html</code> · 基线：<code>topos-external-agent/assets/ux-transcript-ia-v2</code>（已确认）
+</p>

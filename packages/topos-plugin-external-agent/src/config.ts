@@ -1,12 +1,32 @@
 import { mutateSystemConfig, readSystemConfig, type DocStore } from '@topos/core';
 import type { AgentProfile } from './ports.js';
+import type { AgentAvailability, AgentAvailabilityState } from './check.js';
 import { record } from './providers/shared.js';
 
 export const EXTERNAL_AGENT_NAMESPACE = 'topos.external-agent';
 export interface ExternalAgentConfig {
   readonly version: 1;
   readonly profiles: readonly AgentProfile[];
+  /**
+   * **上一次检查的结论，一个档案至多一条。**
+   *
+   * 它记的是**观测**不是配置：「这个命令行程序在本机装没装、登没登录」会过期——用户
+   * 可能卸载了、换了路径、退了登录。因此每条都带着 `checkedAt`，界面据此说得出
+   * 「什么时候看到的」；只报一个状态词而不报时刻，等于替用户断言"现在就是这样"。
+   *
+   * 从前这一格根本不存在：结论只活在配置页那个组件的 `useState` 里，页面一关就没了，
+   * 于是每次重新打开三张卡一律显示「未检查」——而用户上一分钟才刚查过。
+   */
+  readonly checks: readonly AgentAvailability[];
 }
+
+const AVAILABILITY_STATES: readonly AgentAvailabilityState[] = [
+  'not-installed',
+  'incompatible',
+  'not-authenticated',
+  'auth-unknown',
+  'ready',
+];
 
 const DEFAULTS: ExternalAgentConfig = {
   version: 1,
@@ -22,6 +42,7 @@ const DEFAULTS: ExternalAgentConfig = {
     { id: 'claude', name: 'Claude Code', provider: 'claude', command: 'claude', enabled: true },
     { id: 'gemini', name: 'Gemini CLI', provider: 'gemini', command: 'gemini', enabled: true },
   ],
+  checks: [],
 };
 
 export function externalConfigOf(
@@ -39,7 +60,57 @@ export function externalConfigOf(
   if (new Set(profiles.map((profile) => profile.id)).size !== profiles.length) {
     throw new Error('外部 Agent 档案标识不得重复。');
   }
-  return { version: 1, profiles };
+  return { version: 1, profiles, checks: checksOf(value.checks, profiles) };
+}
+
+/**
+ * **读检查结论：坏了就丢，不抛。**
+ *
+ * 与 `profileOf` 刻意相反。配置读不动该当场拦住用户——那是他亲手写的东西，糊弄过去
+ * 会让后面每一步都建在错的前提上。检查结论不是：它是这个程序自己写下的缓存，一条写坏的
+ * 缓存只该被当成"这一格没查过"，不该让整个配置页打不开。
+ *
+ * 顺带丢掉两类无主记录：**指向已删档案的**（那个档案的结论已经没有对象了），以及
+ * **同一档案的重复条目**（保留先出现的那条，避免"到底哪条作数"这种说不清的状态）。
+ */
+function checksOf(raw: unknown, profiles: readonly AgentProfile[]): readonly AgentAvailability[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const known = new Set(profiles.map((profile) => profile.id));
+  const kept = new Map<string, AgentAvailability>();
+  for (const entry of raw) {
+    const check = checkOf(entry);
+    if (check !== undefined && known.has(check.profileId) && !kept.has(check.profileId)) {
+      kept.set(check.profileId, check);
+    }
+  }
+  return [...kept.values()];
+}
+
+function checkOf(raw: unknown): AgentAvailability | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return undefined;
+  }
+  const value = raw as Record<string, unknown>;
+  const state = value.state as AgentAvailabilityState;
+  if (
+    typeof value.profileId !== 'string' ||
+    typeof value.guideUrl !== 'string' ||
+    typeof value.checkedAt !== 'number' ||
+    !Number.isFinite(value.checkedAt) ||
+    !AVAILABILITY_STATES.includes(state)
+  ) {
+    return undefined;
+  }
+  return {
+    profileId: value.profileId,
+    state,
+    checkedAt: value.checkedAt,
+    guideUrl: value.guideUrl,
+    ...(typeof value.version === 'string' ? { version: value.version } : {}),
+    ...(typeof value.detail === 'string' ? { detail: value.detail } : {}),
+  };
 }
 
 export function profileOf(raw: unknown): AgentProfile {
@@ -100,6 +171,36 @@ export async function upsertExternalProfile(
   return updateExternalConfig(docs, (config) => ({
     version: 1,
     profiles: [...config.profiles.filter((item) => item.id !== profile.id), profile],
+    /*
+     * **程序路径一改，上一次的结论立即作废。**
+     *
+     * 那条记录说的是**那个**程序在本机的状态；换了路径之后它既不是这个程序的结论，
+     * 也没法说明这个程序的情况——留着它，界面会拿旧程序的「可用」去描述新路径。
+     * 只改显示名或启停不算：那两件事动不了"能不能跑"。
+     */
+    checks: commandChanged(config.profiles, profile)
+      ? config.checks.filter((check) => check.profileId !== profile.id)
+      : config.checks,
+  }));
+}
+
+function commandChanged(profiles: readonly AgentProfile[], profile: AgentProfile): boolean {
+  const previous = profiles.find((item) => item.id === profile.id);
+  return previous === undefined || previous.command !== profile.command;
+}
+
+/** 记下一次检查的结论。同一个档案是**替换**：两条互相矛盾的结论说不清哪条作数。 */
+export async function recordExternalCheck(
+  docs: DocStore,
+  availability: AgentAvailability,
+): Promise<ExternalAgentConfig> {
+  return updateExternalConfig(docs, (config) => ({
+    version: 1,
+    profiles: config.profiles,
+    checks: [
+      ...config.checks.filter((check) => check.profileId !== availability.profileId),
+      availability,
+    ],
   }));
 }
 
@@ -110,5 +211,6 @@ export async function removeExternalProfile(
   return updateExternalConfig(docs, (config) => ({
     version: 1,
     profiles: config.profiles.filter((item) => item.id !== id),
+    checks: config.checks.filter((check) => check.profileId !== id),
   }));
 }

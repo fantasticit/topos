@@ -163,8 +163,25 @@ export function InlineFilePreview(props: {
          * 与 antd 渲染成什么样无关。同一个错误在执行日志那一屏也犯过一遍。
          */}
         <span className={styles.row ?? ''} data-inline-file-row={props.artifactId}>
-          <span className={styles.chevron} aria-hidden="true">
-            <ChevronRight size={14} />
+          <span
+            className={styles.chevron}
+            data-inline-file-chevron={open ? 'open' : 'closed'}
+            aria-hidden="true"
+          >
+            {/*
+             * **两格标记，各管一档。**
+             *
+             * 缺省那一档转的是这枚图标（90°，曲线与时长跟着卡片那一套）；
+             * `prefers-reduced-motion` 那一档不转，改由下面那格换字形——
+             * 旋转是运动，换形是状态，两者不该混在同一个元素上。
+             *
+             * 字形由 JSX 按开合给出而不是 CSS `content`：这样两档共用同一条
+             * `data-inline-file-chevron` 判据，用例不必去读样式表。
+             */}
+            <span className={styles.chevronIcon}>
+              <ChevronRight size={14} />
+            </span>
+            <span className={styles.chevronGlyph}>{open ? '\u25BE' : '\u25B8'}</span>
           </span>
           <span className={styles.icon} aria-hidden="true">
             {iconOf(mode)}
@@ -203,11 +220,30 @@ export function InlineFilePreview(props: {
       <div className={styles.body}>
         <div className={styles.bodyInner}>
           <div className={styles.bodyContent} data-inline-file-body="true">
-            {previous === null ? null : <TabRow active={tab} onPick={view.setTab} />}
-            {diffing ? (
-              <DiffView before={textOf(previous)} after={textOf(payload)} textual={textual} />
+            {/*
+             * **收起来就把正文摘下来，不只是把高度归零。**
+             *
+             * 用户实测：两张并排的窄卡，展开第一张再收起，它变成整行满宽、独占一行。
+             * 成因是折叠只动高度（`.body` 的 `grid-template-rows: 0fr`），正文仍留在
+             * DOM 里，一张 2342 像素宽的图照旧把这张卡的 max-content 宽度撑满；产物棚
+             * 是 `flex-wrap: wrap`，flex 基准取的正是那个宽度。样式文件在 `min-width`
+             * 那一段写过同一句话，只是漏了另一根轴。
+             *
+             * 摘下来的只是节点，**内容仍在 `useInlineFile` 的状态里**（`payload`），
+             * 再展开不重取。代价是收起那一下没有补间——正文瞬间撤走、高度本来就已是零；
+             * 展开那一程的补间原样保留，而收起有标题行这个不动的锚，读得出去了哪里。
+             */}
+            {open ? (
+              <>
+                {previous === null ? null : <TabRow active={tab} onPick={view.setTab} />}
+                {diffing ? (
+                  <DiffView before={textOf(previous)} after={textOf(payload)} textual={textual} />
+                ) : null}
+                {diffing || shown === null ? null : (
+                  <LibraryPreviewBody item={shown} mode={mode} name={props.name} />
+                )}
+              </>
             ) : null}
-            {diffing || shown === null ? null : <LibraryPreviewBody item={shown} mode={mode} />}
           </div>
         </div>
       </div>

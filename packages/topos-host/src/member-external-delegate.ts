@@ -72,6 +72,14 @@ export type MemberTaskRunner = (request: {
   readonly project: string;
   readonly access: ExternalAccess;
   readonly delivery: 'conversation';
+  /**
+   * **团里的哪个位置领的这件活。**
+   *
+   * 与 `profile.name` 是两个问题（那一格是产品名 `Claude Code`），理由见
+   * `ExternalTask.member`。少了它，同一个产品上并行跑着的两位成员在团长的对话面上
+   * 是同一个人——实测 9195 条成员执行帧，每一条只说得出 `agent: "Claude Code"`。
+   */
+  readonly member: string;
   readonly signal: AbortSignal;
   readonly onProgress?: ((note: string) => void) | undefined;
 }) => Promise<{
@@ -179,6 +187,8 @@ export function externalMemberDelegate(options: MemberExternalDelegateOptions): 
       text: task,
       project: options.profile.workdir ?? options.cwd,
       access: accessOf(options.profile, member, options.cwd),
+      // **谁领的这件活。** 产品名在 `profile.name` 上，这一格是团里的位置，两个都要。
+      member: member.name,
       /*
        * **按对话交付。** 成员的消息、用量与执行卡因此直接落进团长的对话流——那正是
        * 「team 里也要能看到」那一句要的东西。少了这一格，跑完之后看板上仍然只有一行标题。

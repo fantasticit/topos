@@ -1,7 +1,7 @@
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert, Button } from 'antd';
 import { Copy, TriangleAlert, Terminal } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
 import { noticeToneOf } from '@/shared/lib/agent-identity.js';
@@ -22,9 +22,24 @@ import { cx } from '@/shared/lib/cx.js';
  * 查不到就交 `undefined`，界面据此少摆一格而不是编一个——历史回放、非 Git 目录、
  * 宿主还没答上来，都会走到这一档。
  */
-export type ExternalExecutionLookup = (
-  instructionId: string,
-) => { readonly provider?: 'codex' | 'claude' | 'gemini'; readonly project?: string } | undefined;
+export type ExternalExecutionLookup = (instructionId: string) =>
+  | {
+      readonly provider?: 'codex' | 'claude' | 'gemini';
+      readonly project?: string;
+      /**
+       * **这一段挂在哪位成员名下**（团队派活那条路才有）。
+       *
+       * 与 `speaker` 是两个问题：那一格是**产品名**（`Claude Code`），这一格是**团里的
+       * 哪个位置**（`复核` / `勘察`）。只留产品名的后果实测过——团长会话里 9195 条成员
+       * 执行帧，每一条只说得出 `agent: "Claude Code"`；同一个产品上并行跑着的两位成员，
+       * 在屏幕上是同一个人。
+       *
+       * 缺席即「这不是成员派出来的那条任务」，界面据此把这一段判成 `external` 而不是
+       * `member`——**不编一个名字**。
+       */
+      readonly member?: string;
+    }
+  | undefined;
 import {
   emptyBoard,
   type TeamBoardData,
@@ -480,6 +495,81 @@ function TurnFace(props: {
   );
 }
 
+/**
+ * 这一轮的**段头**：谁 / 跑在谁身上 / 到哪一步 / 在哪儿干的。四格，直接 `@` 与团队成员
+ * 走**同一个**组件——两边各画一份的下场就是这次要修的毛病本身（团队那一边少了整段身份）。
+ *
+ * 从 `AssistantTurn` 里分出来是圈复杂度逼出来的（那个函数已到上限），但这条线本来就该在：
+ * 段头只认这六个值，它不需要知道有多少行、有没有产物、这一轮跑了多久。
+ */
+function TurnHead(props: {
+  owner: TurnOwner;
+  state: TurnState;
+  speaker: string | undefined;
+  member: string | undefined;
+  provider: 'codex' | 'claude' | 'gemini' | undefined;
+  project: string | undefined;
+}) {
+  const { owner, state, speaker, member, provider, project } = props;
+  return (
+    <header className={styles.head} data-assistant-head="true">
+      <span
+        className={cx(styles.avatar, speaker !== undefined && styles.externalAvatar)}
+        data-assistant-avatar="true"
+        {...(provider === undefined ? {} : { 'data-provider': provider })}
+      >
+        <TurnFace speaker={speaker} provider={provider} />
+      </span>
+      <div className={styles.meta}>
+        {/*
+         * **名字答"团里的哪个位置"，副名答"跑在谁身上"。**
+         *
+         * 两格分开是因为它们是两个问题：同一个 Agent 产品上可以同时跑着两位成员，
+         * 只留产品名，那两段在屏幕上就是同一个人。成员名缺席（`@` 出来的那条路）时
+         * 副名整个不摆——产品名此刻已经在主名那一格上，摆两遍等于重复一次。
+         */}
+        <span className={styles.name} data-assistant-name="true">
+          {member ?? speaker ?? BRAND_NAME}
+        </span>
+        {owner !== 'member' || speaker === undefined ? null : (
+          <span className={styles.status} data-turn-via={speaker}>
+            {speaker}
+          </span>
+        )}
+        <div className={styles.statusLine} data-assistant-status-line="true">
+          {/*
+           * **一枚带圆点的胶囊**：形状与文字各说一遍，色最后说一遍。
+           * 四处（段根、摆不摆、字、色）读的是同一个 `state`，分开判会漏档——
+           * 「团长在等成员」此前正是漏在主 Agent 那一支的缺省里，屏幕上写着「已完成」。
+           *
+           * `settled` 那一档**整个不渲染**：理由见 {@link TURN_LABELS}。
+           */}
+          {state === 'settled' ? null : (
+            <span
+              className={styles.externalState}
+              data-external-status={state}
+              style={{ '--tone': TURN_TONES[state] } as CSSProperties}
+            >
+              <i aria-hidden="true" />
+              {TURN_LABELS[state]}
+            </span>
+          )}
+        </div>
+      </div>
+      {/*
+       * **在哪个目录里干的。** 外部那一位跑在本机自己的进程里，它改的是那个目录下的
+       * 文件——不说出来，用户看完这段话仍然不知道刚才动了哪儿。拿不到就不摆
+       * （非 Git 目录、历史回放、宿主还没答上来都可能没有），不编一个。
+       */}
+      {project === undefined ? null : (
+        <span className={styles.externalWhere} data-external-where={project}>
+          {project}
+        </span>
+      )}
+    </header>
+  );
+}
+
 function AssistantTurn(props: {
   externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   externalExecution?: ExternalExecutionLookup | undefined;
@@ -502,7 +592,7 @@ function AssistantTurn(props: {
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
-  const execution = externalExecutionOf(props.rows, props.phase);
+  const state = turnStateOf(props.rows, props.phase);
   const settlementRow = props.rows.find((row) => row.durationMs !== undefined);
   const durationMs = settlementRow?.durationMs ?? props.historicalDurationMs;
   const finishedAt = settlementRow?.at ?? props.historicalFinishedAt;
@@ -519,57 +609,33 @@ function AssistantTurn(props: {
   const speaker = props.rows.find((row) => row.speaker !== undefined)?.speaker;
   const runId = props.rows.find((row) => row.speaker !== undefined)?.runId;
   const meta = speaker === undefined ? undefined : props.externalExecution?.(runId ?? '');
+  /*
+   * **这一段的主人**，三档互斥。
+   *
+   * `speaker` 只答得出"这一段是另一个进程跑出来的"；是不是**某位成员**在跑，只有任务
+   * 那一侧知道（`origin: 'member'` 与随任务存下的成员名）。少了这一档，团长的协调动作与
+   * 成员的执行动作在转录里长得一模一样——实测团长会话里 9195 条成员执行帧，每一条只
+   * 说得出 `agent: "Claude Code"`。
+   */
+  const owner = ownerOf(speaker, meta?.member);
   return (
     <article
       className={cx(styles.assistant, speaker !== undefined && styles.externalTurn)}
       data-role="assistant"
+      data-turn-owner={owner}
+      data-turn-state={state}
       {...(speaker === undefined ? {} : { 'data-external-turn': speaker })}
-      {...(execution.state === undefined ? {} : { 'data-external-state': execution.state })}
+      {...(meta?.member === undefined ? {} : { 'data-member-turn': meta.member })}
+      {...(state === 'settled' ? {} : { 'data-external-state': state })}
     >
-      <header className={styles.head} data-assistant-head="true">
-        <span
-          className={cx(styles.avatar, speaker !== undefined && styles.externalAvatar)}
-          data-assistant-avatar="true"
-          {...(meta?.provider === undefined ? {} : { 'data-provider': meta.provider })}
-        >
-          <TurnFace speaker={speaker} provider={meta?.provider} />
-        </span>
-        <div className={styles.meta}>
-          <span className={styles.name} data-assistant-name="true">
-            {speaker ?? BRAND_NAME}
-          </span>
-          <div className={styles.statusLine} data-assistant-status-line="true">
-            {execution.state === undefined ? (
-              <span className={styles.status} data-assistant-status={execution.phase}>
-                {assistantStatus(props.phase, subagentFlying(props.rows))}
-              </span>
-            ) : (
-              /*
-               * **一枚带圆点的胶囊**：形状与文字各说一遍，色轨在卡的左边缘再说一遍。
-               * 三处读的是同一个 `state`（`externalExecutionOf`），分开判会漏档。
-               */
-              <span
-                className={styles.externalState}
-                data-external-status={execution.state}
-                data-assistant-status={execution.phase}
-              >
-                <i aria-hidden="true" />
-                {execution.label}
-              </span>
-            )}
-          </div>
-        </div>
-        {/*
-         * **在哪个目录里干的。** 外部那一位跑在本机自己的进程里，它改的是那个目录下的
-         * 文件——不说出来，用户看完这段话仍然不知道刚才动了哪儿。拿不到就不摆
-         * （非 Git 目录、历史回放、宿主还没答上来都可能没有），不编一个。
-         */}
-        {meta?.project === undefined ? null : (
-          <span className={styles.externalWhere} data-external-where={meta.project}>
-            {meta.project}
-          </span>
-        )}
-      </header>
+      <TurnHead
+        owner={owner}
+        state={state}
+        speaker={speaker}
+        member={meta?.member}
+        provider={meta?.provider}
+        project={meta?.project}
+      />
       <div className={styles.body} data-assistant-body="true">
         {assistantSurface(props.rows, {
           pendingIds: props.pendingIds,
@@ -862,47 +928,126 @@ function subagentFlying(rows: readonly GuiRow[]): boolean {
   return rows.some((row) => row.kind === 'subagent' && row.status === 'running');
 }
 
-function assistantStatus(phase: UiSession['phase'], flying = false): string {
-  // 派出去的人还没回来，这一轮就没完——哪怕父代理这边已经没事干了。
-  if (flying && (phase === 'idle' || phase === 'running' || phase === 'queued')) {
-    return '子代理运行中';
+/**
+ * 这一段的**主人**：`host`（本产品自己的 agent）/ `member`（团队里那位成员）/
+ * `external`（用户亲手 `@` 出来的那一位）。
+ *
+ * **三档互斥，且这个函数是唯一的判处**：`speaker` 只分得出前一档与后两档，
+ * 「是不是某位成员在跑」只有任务那一侧知道。分成两处各判一次，其中一处迟早会把一位
+ * 成员当成一次 `@`——而团长与成员分不分得开，正是团队这一屏唯一要回答的问题。
+ */
+function ownerOf(speaker: string | undefined, member: string | undefined): TurnOwner {
+  if (speaker === undefined) {
+    return 'host';
   }
-  if (phase === 'running' || phase === 'queued') {
-    return '思考中';
-  }
-  if (phase === 'needs-input') {
-    return '待确认';
-  }
-  if (phase === 'error') {
-    return '失败';
-  }
-  return '已完成';
+  return member === undefined ? 'external' : 'member';
+}
+
+type TurnOwner = 'host' | 'member' | 'external';
+
+/**
+ * 一位成员**还在跑**。与 {@link subagentFlying} 分开：成员是团里的长期身份，子代理是
+ * 一次性的上下文防火墙——把两者并成"派出去的人"，屏幕上就再也说不出团长在等的是哪一种。
+ */
+function memberFlying(rows: readonly GuiRow[]): boolean {
+  return rows.some((row) => row.kind === 'member' && row.status === 'running');
 }
 
 /**
- * 这一轮外部执行**此刻是什么状态**。
+ * 这一轮此刻是什么状态。**闭集，且是判据的唯一出处**——段根的 `data-turn-state`、
+ * 胶囊摆不摆、胶囊上的字与色，四处读的都是这一个返回值。
  *
- * `state` 是判据的**唯一出处**：色轨、状态胶囊、脚注上摆哪些动作，三处都读它。分成三个
- * 字段各判一次的下场是其中一处漏掉一档——那正是这张卡此前只有"已完成"一种长相的形状。
+ * 此前它是两处：外部那一位走 `externalExecutionOf`（一枚带圆点的胶囊），主 Agent 走
+ * `assistantStatus`（一行灰字）。同一个屏幕上两种说法，而**漏档只会漏在被遗忘的那一处**
+ * ——「团长在等成员」这一档此前就落在主 Agent 那一支的缺省里，屏幕上写的是「已完成」，
+ * 而它一件事都没办完。
  *
- * **状态不能只靠颜色**（DESIGN.md 的无障碍那一条），所以 `label` 与 `state` 一起交出去：
- * 色轨给一眼扫到的那一下，文字给读得出来的那一句。
+ * ## 为什么外部那几档排在最前
+ *
+ * `speaker` 有值即"这一段是另一个进程跑出来的"，那时会话相位说的是**团长**到哪一步了，
+ * 与这一段无关。先判它，才不会让团长的相位去盖一位成员的终态。
+ *
+ * ## 为什么成员排在子代理前面
+ *
+ * 两者都在跑时哪一句都成立，取成员：它是团里的具名身份、活得比这一轮长，而子代理匿名、
+ * 随轮次散。让更耐久的那件事说话。
  */
-function externalExecutionOf(rows: readonly GuiRow[], fallback: UiSession['phase']) {
-  const row = rows.find((item) => item.speaker !== undefined);
-  if (row === undefined) {
-    return { phase: fallback, label: undefined, state: undefined };
+type TurnState =
+  | 'thinking'
+  | 'awaiting-subagent'
+  | 'awaiting-member'
+  | 'needs-input'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | 'settled';
+
+function turnStateOf(rows: readonly GuiRow[], phase: UiSession['phase']): TurnState {
+  const foreign = rows.find((item) => item.speaker !== undefined);
+  if (foreign !== undefined) {
+    if (foreign.status === 'failed') {
+      return 'failed';
+    }
+    if (foreign.status === 'cancelled' || foreign.status === 'interrupted') {
+      return 'cancelled';
+    }
+    return foreign.frozen ? 'completed' : 'running';
   }
-  if (row.status === 'failed') {
-    return { phase: 'error', label: '执行失败', state: 'failed' as const };
+  // 派出去的人还没回来，这一轮就没完——哪怕主 Agent 这边已经没事干了。
+  const idleOrBusy = phase === 'idle' || phase === 'running' || phase === 'queued';
+  if (idleOrBusy && memberFlying(rows)) {
+    return 'awaiting-member';
   }
-  if (row.status === 'cancelled' || row.status === 'interrupted') {
-    return { phase: 'idle', label: '已停止', state: 'cancelled' as const };
+  if (idleOrBusy && subagentFlying(rows)) {
+    return 'awaiting-subagent';
   }
-  return row.frozen
-    ? { phase: 'idle', label: '已完成', state: 'completed' as const }
-    : { phase: 'running', label: '执行中', state: 'running' as const };
+  if (phase === 'running' || phase === 'queued') {
+    return 'thinking';
+  }
+  if (phase === 'needs-input') {
+    return 'needs-input';
+  }
+  return phase === 'error' ? 'failed' : 'settled';
 }
+
+/**
+ * 每一档上摆的那句话。**`settled` 不在这张表里，这是类型层面的裁决**：
+ * 主 Agent 收场那一档**什么都不摆**。
+ *
+ * 三条理由，缺一条都会保留它：① 一屏十几轮历史每一轮都是"已完成"，这一格不区分任何
+ * 两轮，信息量恒为零；② 这一轮收没收场段尾已经说过——耗时与时刻两格只有收场那一轮才摆；
+ * ③ 外部那一位摆它有不可替代的理由（**那是另一个进程**，"它收场了没有"用户问不到别处），
+ * 主 Agent 就在眼前。所以"与外部一致"落在**视觉语言**上而不是摆法上。
+ */
+const TURN_LABELS: Readonly<Record<Exclude<TurnState, 'settled'>, string>> = {
+  thinking: '思考中',
+  'awaiting-subagent': '子代理运行中',
+  'awaiting-member': '等待成员',
+  'needs-input': '待确认',
+  running: '执行中',
+  completed: '已完成',
+  failed: '执行失败',
+  cancelled: '已停止',
+};
+
+/**
+ * 每一档的色调。**写成 token 引用而不是色值**——`--tone` 是 `.externalState` 已经在读的
+ * 那个自定义属性，两档主题各自的取值住在 `tokens.css` 里。
+ *
+ * 与上面那张表一一对应、同一个键空间：两张表分别判一次的下场就是这次要修的毛病本身。
+ * **色只是第二遍**：形状（圆点）与文字各说一遍在前，色最后（DESIGN.md 的无障碍那一条）。
+ */
+const TURN_TONES: Readonly<Record<Exclude<TurnState, 'settled'>, string>> = {
+  thinking: 'var(--tone-blue)',
+  'awaiting-subagent': 'var(--tone-blue)',
+  'awaiting-member': 'var(--tone-blue)',
+  'needs-input': 'var(--tone-amber)',
+  running: 'var(--tone-blue)',
+  completed: 'var(--tone-green)',
+  failed: 'var(--danger)',
+  cancelled: 'var(--tone-slate)',
+};
 
 function mentionFileOpener(
   props: {

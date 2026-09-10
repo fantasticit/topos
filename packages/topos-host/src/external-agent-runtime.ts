@@ -105,6 +105,12 @@ export function memberTaskRunnerOf(
          * 这条任务既不进团长的收件箱，也不接受他那张工具面上的任何动作。
          */
         origin: 'member',
+        /*
+         * **这一段属于谁。** `origin` 只答"谁派的"，它管的是收窄；界面还要答"挂在哪位
+         * 成员名下"——同一个 Agent 产品上并行跑着的两位成员，少了这一格在屏幕上是
+         * 同一个人（见 `ExternalTask.member`）。
+         */
+        member: request.member,
         ownerSessionId,
         sessionId: `member-${randomUUID()}`,
         workspaceId,

@@ -9,6 +9,16 @@
 .grant {
   border-top: 1px solid hsl(var(--border));
   background: hsl(var(--tone-amber) / 0.06);
+  /*
+   * **底色不许漫出外壳的圆角。** 这一行是输入框外壳的最后一个孩子，而外壳是圆角的；
+   * 自己不收角的话，那层淡底会在左右两个下角外面各露出一块方角。
+   *
+   * 取的是外壳自己传下来的 `--composer-radius`，不是再写一遍字面量：外壳换圆角
+   * 这一行自动跟上。**先前写的是 `border-radius: inherit`，实测没生效**——
+   * 这一行不是圆角那一层的直接子节点，中间还隔着一层，`inherit` 拿到的是 0。
+   */
+  border-end-start-radius: var(--composer-radius, 0);
+  border-end-end-radius: var(--composer-radius, 0);
 }
 
 .grant[data-external-grant-level='read-only'] {

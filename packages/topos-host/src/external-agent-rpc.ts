@@ -4,6 +4,7 @@ import {
   readExternalConfig,
   upsertExternalProfile,
   removeExternalProfile,
+  recordExternalCheck,
   type ExternalSessionSelection,
 } from '@topos/plugin-external-agent';
 import type { ToposHost } from './host.js';
@@ -66,7 +67,21 @@ export async function handleExternalAgent(
   const runtime = externalRuntimeFor(host);
   await runtime.ready;
   if (method === 'external-agent.check') {
-    return runtime.check(requiredString(params, 'id'));
+    /*
+     * **查完就记下来。**
+     *
+     * 「这个命令行程序在本机装没装、登没登录」是一件会过期的事实，但它**不是每次打开
+     * 配置页都值得重新问一遍的事实**：一次检查要拉起 `--version`、`--help`，Codex 那一档
+     * 还要起一个 `app-server` 走完 JSON-RPC 握手。三张卡各来一遍，用户每次进这一页都得
+     * 等一串子进程。
+     *
+     * 所以记结论、连同 `checkedAt` 一起交给界面，由界面说清"这是什么时候看到的"，
+     * 要不要重查交给用户。写在这里而不是 `runtime.check` 里：落盘是**宿主**的事，
+     * 插件那一侧只负责得出结论。
+     */
+    const availability = await runtime.check(requiredString(params, 'id'));
+    await recordExternalCheck(host.process.docs, availability);
+    return availability;
   }
   const owner = requiredString(params, 'sessionId');
   const scope = externalScopeFor(host, owner, optionalString(params, 'workspaceId'));

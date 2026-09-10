@@ -111,3 +111,141 @@ D4 原文说「在 `notify` 那一处旁路收集」，实现落成了「`wait` 
 两边各写一遍的实测后果：一段话里「重新指派」出现三次，中间夹着一个由两处各收一次尾
 拼出来的「。。」，整段还被无条件套进括号——而跑砸时它是这一轮唯一的产出。
 `plugin-team/src/member-failure.ts` 是这段话唯一的拼接处。
+
+## UX：同一段转录里有多个执行者时，身份怎么表达
+
+> 用户原话：「同样是调用 Claude Code agent，team 和外部 agent 的 UX 差距太大了，
+> **外部 agent 的 UX 更好、更清晰**，请重新设计 team 的 UX。」
+>
+> 初稿（**T-1 ～ T-6，v1，2026-09-10，状态：初稿（待确认）**）：
+> `assets/ux-team-transcript-v1.html` / `assets/ux-team-transcript-v1.png`。
+> 基线是 `topos-external-agent/assets/ux-transcript-ia-v2`（**已确认**）：三档密度、不折叠、
+> Motion 只用在「点一条动作看它的证据」上。v2 覆盖的是**一段转录里只有一个执行者**那一格，
+> 这一份补的是它没画的另一格。三档密度、动画参数、状态词一个字不改。
+
+![团队转录：多执行者身份 v1](assets/ux-team-transcript-v1.png)
+
+### 差在哪：四条缺口，全部建立在 `~/.topos` 的字节上
+
+取证路径可自行复核（只读）。
+
+**① 身份段：数据在，画没画出来。** 成员任务在
+`~/.topos/topos.external-agent/users/k-local/tasks/*.json` 里逐条带着
+`profile.name="Claude Code"`、`directory.project`（实测 `/Users/zhaoxu/Documents/code`，
+与 `@` 那条路的工作区根**不同**）、`access.level`、`origin`——四样全在。屏幕上一样都没有。
+
+**② 成员的执行过程实时一帧都不上屏——这是根因。**
+团长会话 `~/.topos/users/local/workspaces/custw/sessions/47161a2a-…/events-00000.jsonl`
+共 **9839** 条，其中 **9195** 条是 `topos.external-agent.frame`（4 条成员任务分别 3156 /
+2994 / 2903 / 142 条）——成员的思考与命令**已经落盘**。
+而 `external-conversation.ts` 的 `emitConversationFrame` 第一句是
+`states(host).get(task.ownerSessionId)`，那张表**只有 `routeConversationInput` 一个写入点**
+（`external-conversation.ts:94`），它要求 `parseAgentAddress(input.text) !== undefined`
+——即**用户在这条会话里亲手打了 `@某位外部 Agent`**。团队派活从不走那条路，于是
+成员的每一帧当场被丢掉。
+
+同一条日志里 `work.injected` 走的是 `emitWork` 那条**不带这道闸**的出口
+（`external-agent-runtime.ts` 的 `emitWork` 直接 `host.emitFrame`），30 条全都上了屏。
+**用户看得见「任务列表」、看不见思考，正是这道闸的形状**——这不是"投影里没有这个信息"，
+是"有而没画"。
+
+**③ 团长的协调动作与成员的执行动作分不开。**
+重开会话时 `history-replay.ts` 会把那 9195 帧放回来（`projectConversationReplay`），
+届时它们只说得出 `agent: "Claude Code"`——**没有成员名、没有工作项、没有目录**。
+而 `transcript-rows.ts` 的 `insertRow` 按运行标识回插，团长历史那一整条会话共用
+一个回放运行标识，成员段因此会整块沉到转录末尾。
+
+**④ 多成员并行时读者认不出谁是谁。**
+同一条日志里 `member.started` / `member.status` / `member.report` / `member.progress`
+各 **0** 条——它们是纯帧事件、不落盘，团队名册卡因此只活在实时那一次；而名册卡上
+本来就没有「在哪个目录」这一格（`TeamBoard.tsx` 的 `runtimeLabelOf` 只说得出
+「本机 · Claude Code」）。**两位成员跑在同一个产品上时，屏幕上是同一个人。**
+
+### D8. 身份写在段头，不写在色带上
+
+段头四格与直接 `@` 那一边**一模一样**（品牌标志 / 名字 / 状态胶囊 / 右上执行目录），
+新增的只有一格：**成员名**。
+
+- `member` 答「团里的哪个位置」（`复核` / `勘察`），`profile.name` 答「跑在谁身上」
+  （`Claude Code`）。**两格都要**——同一个 Agent 产品上并发是常态
+  （`@topos/core/protocol` 的 `member.ts`：「成员天生是并发的」），只留产品名，
+  两段在屏幕上就是同一个人。
+- 段与段的分层用**既有的执行者卡边界**（`.externalTurn`，1px 边框、无阴影、无彩带）。
+  它本来就是"这一段是**另一个进程**跑出来的"那句话的写法，成员跑的正是同一种进程。
+
+**不用色带表达身份**（这是 v1 的一次改稿，头一版画过、被否掉）：
+
+1. `tokens.css` 那条：语义色调「**只给图标、标记与细边用，不做大面积底色**」——
+   一条从头贯到底的竖条就是大面积用色；
+2. v2 那份已确认的初稿把轮次的边框、彩带与内边距整个去掉过，按成员上色等于换个理由
+   把彩带加回来；
+3. **颜色在这一屏已经有主人——状态**。同一个视觉通道同时表达身份与状态，两件都读不准。
+
+**脸也不是彩色首字母**：两位成员都跑在 Claude Code 上，首字母同为 `C`，
+只靠底色区分就是「只靠颜色」，色盲用户读不出区别。用既有 `AgentBadge` / `ProviderIcon`
+的品牌标志那一档，区分两位靠**名字**。
+
+**缩进层级留作下一步**：它更能画出"是团长派出了这一位"这层关系，但需要改
+`app-transcript.module.css`，那份文件本轮由用户自己在改。
+
+### D9. 状态判据只有一处，主 Agent 与外部 Agent 共用同一枚胶囊
+
+此前是两处：外部那一位走 `externalExecutionOf`（一枚带圆点的胶囊），主 Agent 走
+`assistantStatus`（一行灰字）。同一个屏幕上两种说法，而**漏档只会漏在被遗忘的那一处**
+——「团长在等成员」这一档就落在主 Agent 那一支的缺省里：一件事都没办完，屏幕上写着
+「已完成」。
+
+合成一个 `turnStateOf(rows, phase)`，返回一个闭集值；段根的 `data-turn-state`、
+摆不摆胶囊、胶囊上的字、胶囊的色，四处读的都是它。**档位全集**：
+
+| 输入                                         | `data-turn-state`   | 屏幕上                             |
+| -------------------------------------------- | ------------------- | ---------------------------------- |
+| `speaker` 有值 · `status === 'failed'`       | `failed`            | 红胶囊「执行失败」                 |
+| `speaker` 有值 · `cancelled` / `interrupted` | `cancelled`         | 灰胶囊「已停止」                   |
+| `speaker` 有值 · 已定稿                      | `completed`         | 绿胶囊「已完成」                   |
+| `speaker` 有值 · 未定稿                      | `running`           | 蓝胶囊「执行中」                   |
+| 成员还在跑（相位 idle/running/queued）       | `awaiting-member`   | 蓝胶囊「等待成员」**（本次新增）** |
+| 子代理还在跑（同上三档相位）                 | `awaiting-subagent` | 蓝胶囊「子代理运行中」             |
+| `running` / `queued`                         | `thinking`          | 蓝胶囊「思考中」                   |
+| `needs-input`                                | `needs-input`       | 琥珀胶囊「待确认」                 |
+| `error`                                      | `failed`            | 红胶囊「执行失败」                 |
+| `idle` 且外面没人在跑                        | `settled`           | **什么都不摆**                     |
+
+顺序上**外部那几档排最前**：`speaker` 有值即"这一段是另一个进程跑出来的"，那时会话
+相位说的是**团长**到哪一步了，与这一段无关。**成员排在子代理前**：两者都在跑时哪一句
+都成立，取成员——它是团里的具名身份、活得比这一轮长。
+
+**裁决：主 Agent 的「已完成」不摆。** 三条理由，缺一条都会保留它：
+
+1. **它在同一屏里恒为零信息量**：一屏十几轮历史每一轮都是「已完成」，这一格不区分
+   任何两轮；升格成绿胶囊只会让十几枚绿点盖过正文；
+2. **这一轮收没收场段尾已经说过**：耗时（`data-assistant-duration`）与时刻
+   （`data-assistant-at`）只有收场那一轮才摆，摆第三遍不增加任何事实；
+3. **外部那一位摆它有不可替代的理由**——那是**另一个进程**，"它收场了没有"用户问不到
+   别处；主 Agent 就在眼前。
+
+所以「与外部一致」落在**视觉语言**上（圆点 + 文字 + 色，形状与文字各说一遍，
+不只靠颜色），不落在摆法上。`settled` 那一档**不进 `TURN_LABELS`**——它是类型层面的
+裁决，不是一句注释。
+
+### 机检把手（不断言文案与颜色）
+
+| 把手                                               | 挂在哪      | 钉住什么                                                     |
+| -------------------------------------------------- | ----------- | ------------------------------------------------------------ |
+| `data-turn-owner="host" \| "member" \| "external"` | 段根        | 团长段与成员段分不分得开                                     |
+| `data-member-turn="<成员名>"`                      | 成员段根    | 这一段属于谁；多成员并行按它区分                             |
+| `data-turn-state`                                  | 段根        | 状态判据的唯一出处；`settled` 时胶囊节点不存在，而这个值仍在 |
+| `data-external-turn` / `data-external-where`       | 段根 / 段头 | 既有属性，一格未动                                           |
+
+用例：`packages/topos-app/test/features/conversation/ui/team-turn-identity.test.tsx`、
+`packages/topos-host/test/external-conversation-member-frame.test.ts`。
+
+### 已知口子（如实记）
+
+- **色带与缩进层级都没进实现**：前者被否掉（见 D8），后者需要改
+  `app-transcript.module.css`，本轮由用户自己在改，未碰。
+- **历史回放里成员段仍会沉到转录末尾**（缺口③的后半截）：`insertRow` 按运行标识回插，
+  而团长整条历史共用一个回放运行标识。本轮只修了实时那一路。
+- `.status[data-assistant-status=...]` 那三条相位着色规则在
+  `app-transcript.module.css` 里成了死代码（`data-assistant-status` 已由
+  `data-turn-state` 取代），同样因为那份文件在避让清单上而没有清理。

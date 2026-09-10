@@ -1,10 +1,13 @@
 import { createCodePlugin } from '@streamdown/code';
 import { createMermaidPlugin } from '@streamdown/mermaid';
 import type { ReactNode } from 'react';
-import { Streamdown } from 'streamdown';
+import { Streamdown, defaultRemarkPlugins } from 'streamdown';
 import 'streamdown/styles.css';
 
 import { useColorScheme } from '@/shared/theme/use-scheme.js';
+import { MarkdownImage } from './MarkdownImage.js';
+import { isFigureParagraph } from './markdown-figure.js';
+import { remarkAgentLineBreaks, remarkDropEmptyCode } from './markdown-remark.js';
 import {
   MarkdownLink,
   MentionInlineCode,
@@ -32,6 +35,22 @@ import {
  */
 const CODE_PLUGIN = createCodePlugin({ themes: ['github-light', 'github-dark'] });
 const MERMAID_PLUGIN = createMermaidPlugin();
+
+/**
+ * **默认那两条要自己带上。**
+ *
+ * `remarkPlugins` 不是追加而是**替换**——传了这个属性，Streamdown 自己那份
+ * （`gfm` 与 `codeMeta`）就一条都不装了，表格、删除线、任务列表当场全没。
+ * 所以先把它导出的默认表摊开，再接自己这两条；顺序也是它要的：`gfm` 先跑。
+ *
+ * 摆在模块级：这个数组每渲染一次新建一个，Streamdown 内部按引用记忆化的那几处
+ * （`remarkPlugins` 进了 `Block` 的比较条件）就每帧全部失效。
+ */
+const REMARK_PLUGINS = [
+  ...Object.values(defaultRemarkPlugins),
+  remarkAgentLineBreaks,
+  remarkDropEmptyCode,
+];
 
 /** 与 `tokens.css` 同一个字体栈：图里的字和正文不该是两种字。 */
 const DIAGRAM_FONT = 'var(--font), ui-sans-serif, system-ui, sans-serif';
@@ -71,8 +90,10 @@ export function MarkdownBody(props: {
        */
       translations={{ copyCode: '复制代码' } as never}
       lineNumbers={false}
+      /* 两条变换各自的理由写在 `markdown-remark.ts` 上，都是冲着"外部程序写的正文"去的。 */
+      remarkPlugins={REMARK_PLUGINS}
       components={{
-        p: MentionParagraph,
+        p: MarkdownParagraph,
         li: MentionListItem,
         inlineCode: MentionInlineCode,
         /*
@@ -82,6 +103,8 @@ export function MarkdownBody(props: {
          * 语义也一并丢了（右键没有「复制链接地址」）。理由全文在 `MarkdownLink` 上。
          */
         a: props.plainEmailLinks ? PlainEmailLink : MarkdownLink,
+        /* 图片也必须自己接管：那层壳固定带一颗下载按钮，理由全文在 `MarkdownImage` 上。 */
+        img: MarkdownImage,
       }}
       /*
        * **流式期间不挂高亮，定稿之后才挂。**
@@ -128,6 +151,26 @@ export function MarkdownBody(props: {
       {props.text}
     </Streamdown>
   );
+}
+
+type ParagraphProps = React.ComponentProps<typeof MentionParagraph>;
+
+/**
+ * **段落自己说清"我这一段就是一张图"。**
+ *
+ * 判据（以及为什么判在这一层）写在 `isFigureParagraph` 上；这里只负责把结论挂成
+ * `data-md-figure`，剩下的交给 `markdown.css`。`MentionParagraph` 把收到的属性原样
+ * 展开到 `<p>` 上（`domProps`），所以挂得上去。
+ *
+ * 那一处断言是为了绕开类型这一格：`HTMLAttributes` 不声明 `data-*`（JSX 只对内建元素
+ * 放行这类属性，对组件不放行），而运行时它一路直达 DOM。
+ */
+function MarkdownParagraph(props: ParagraphProps): ReactNode {
+  if (!isFigureParagraph(props.node)) {
+    return <MentionParagraph {...props} />;
+  }
+  const marked = { ...props, 'data-md-figure': '' } as ParagraphProps;
+  return <MentionParagraph {...marked} />;
 }
 
 function PlainEmailLink(props: React.ComponentProps<typeof MarkdownLink>) {
