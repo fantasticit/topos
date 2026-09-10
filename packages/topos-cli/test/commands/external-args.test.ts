@@ -139,7 +139,12 @@ describe('外部 Agent 参数解析：任务操作', () => {
     expect(usageErrorKindOf([action, 't-1'])).toBe('usage-error');
   });
 
-  it('merge 同样需要会话，且缺少会话时先于指纹被拒', () => {
+  /*
+   * **名字只说断言真守得住的那件事。** 这里原本叫「缺少会话时**先于指纹**被拒」，
+   * 而断言只看 `kind === 'usage-error'`——两种顺序都产出这个值，复审实测：
+   * 把「缺会话即拒」挪到指纹闸门之后，25 条照样全绿。**名字比断言强就是在骗下一个人。**
+   */
+  it('merge 同样需要 --session', () => {
     expect(usageErrorKindOf(['merge', 't-1', '--fingerprint', 'f-1'])).toBe('usage-error');
   });
 

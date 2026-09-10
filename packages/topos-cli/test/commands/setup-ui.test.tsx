@@ -114,7 +114,15 @@ it('六格全部收满后，向导以收到的值落定并交还终端', async (
   // 落定之后终端才退出（ink 卸载在前、`waitUntilExit` 在后）：这一次不算放弃，
   // 已经交还的值不得被改写，界面也不该再被动第二次。
   latest().exit();
-  await expect(pending).resolves.toMatchObject({ model: 'claude-opus-4' });
+  /*
+   * **这里不再断 `pending` 的值。** 它在上一行之前就已经 settle，而 settled promise 的值
+   * JS 保证改不了——`resolves.toMatchObject(...)` 在任何实现下都是绿的，复审实测过：
+   * 删掉一次性落定闸门之后，红的是下面那条 `unmounts`，不是那条恒真的。
+   *
+   * 有区分力的就是这一条：**界面不被动第二次**。闸门去掉之后它会变成 2。
+   * 为「落定只发生过一次」另加一个计数需要给产线代码开一个口——不值得为一条断言
+   * 改产线形状，何况这一条已经把同一个缺陷照出来了。
+   */
   expect(latest().unmounts).toBe(1);
 });
 
