@@ -22,12 +22,16 @@
  *     终态」，**不含结论正文**——把结论塞进这条路等于把 D5 禁掉的那个父子直连收件箱
  *     换个名字重开一遍。
  *
- * ## 墙钟上限：这份设计新引进的失败形态要有兜底
+ * ## 墙钟上限：**缺省不设**，但这一格留着
  *
- * 收场条件改成「模型说完了**且**派出去的人都回来了」之后，一个挂死的成员（端点不回、
- * 工具卡住）会让整条会话永远转圈。成员有自己的轮数预算，但**没有墙钟上限**——作业有
- * （`work/job.ts` 的 `DEFAULT_TIMEOUT_MS`）。这里补一条同量级的默认上限，到点掐掉并
- * 经 `onTimeout` 留痕：一个挂死的成员可以拖慢一次交付，但不许静默地拖死一条会话。
+ * 这里曾经有一条 30 分钟的默认上限，理由是"收场条件改成『模型说完了且派出去的人都回来
+ * 了』之后，一个挂死的成员会让整条会话永远转圈"。**那条默认值被撤掉了**（用户裁定）：
+ * 真实任务里确实有跑得久的活——把一个 124 页的文件逐页渲染一遍、跑一整套端到端——
+ * 而一条按分钟计的默认上限会在半路把它掐了，用户看到的是一次**没有任何理由的中断**。
+ * 那比"挂着"更糟：挂着至少还看得出它在跑。
+ *
+ * **兜底没有消失，是换了主人**：用户按停（`cancelAll`）、成员自己的轮数预算、以及外部
+ * 命令行那条路上任务自己的收场。上限这一格仍然接受显式赋值——谁需要谁给。
  */
 import type { MemberTerminalStatus } from '@topos/core/protocol';
 import type { WorkId } from '@topos/plugin-work';
@@ -35,10 +39,10 @@ import type { WorkId } from '@topos/plugin-work';
 import type { MemberName } from './types.js';
 
 /**
- * 成员的墙钟上限，缺省与后台作业同量级（`work/job.ts` 的 `DEFAULT_TIMEOUT_MS`）。
+ * 从前那条默认上限（30 分钟）。**已经不再作为缺省生效**，保留导出只为一件事：
+ * 需要给成员设一条上限的调用方有一个现成的量级可用，而不必自己拍一个数。
  *
- * 对齐作业而不是另定一个数：两者都是"派出去、不在本轮等它"的执行体，用户对
- * "多久算挂了"的直觉不该因为派给的是人还是命令而不同。
+ * 撤销的理由见本文件头「墙钟上限」一节。
  */
 export const DEFAULT_MEMBER_TIMEOUT_MS = 30 * 60_000;
 
@@ -121,7 +125,8 @@ export interface MemberRegistry {
 interface Entry {
   readonly info: InFlightMember;
   readonly controller: AbortController;
-  readonly timer: ReturnType<typeof setTimeout>;
+  /** 没设上限时没有定时器（见 {@link timerFor}）。 */
+  readonly timer: ReturnType<typeof setTimeout> | undefined;
   settled: boolean;
 }
 
@@ -133,7 +138,7 @@ interface Ctx {
    * 的**——一条 `AbortSignal.reason` 是空的中止，下游只能报"未知原因"。
    */
   stopped: string | undefined;
-  readonly timeoutMs: number;
+  readonly timeoutMs: number | undefined;
   readonly onTimeout: ((entry: InFlightMember, timeoutMs: number) => void) | undefined;
   readonly running: Map<WorkId, Entry>;
   readonly pending: MemberSettlement[];
@@ -161,7 +166,9 @@ function settleEntry(ctx: Ctx, entry: Entry, settlement: MemberSettlement): void
     return;
   }
   entry.settled = true;
-  clearTimeout(entry.timer);
+  if (entry.timer !== undefined) {
+    clearTimeout(entry.timer);
+  }
   ctx.running.delete(entry.info.workId);
   ctx.pending.push(settlement);
   wake(ctx);
@@ -207,10 +214,39 @@ function stoppedTicket(ctx: Ctx, info: InFlightMember, reason: string): MemberTi
  *
  * 闩由 {@link MemberRegistry.reopen} 松开，触发者是"这条会话上又装配了一次新运行"。
  */
+/**
+ * 这一位的墙钟定时器。**没给上限就不装**——不装比装一个大数好：后者仍然是一条会到期的
+ * 线，只是把"没有理由的中断"推远了一点。
+ *
+ * 装了的话**不许因为它让进程退不出去**：名册活得和会话一样久，而一个长定时器会把一次
+ * 本该结束的 sidecar 拖到到期那一刻。`unref` 只有 Node 有，因此按可选调用写——
+ * 本包在浏览器里也要能引。
+ */
+function timerFor(ctx: Ctx, info: InFlightMember): ReturnType<typeof setTimeout> | undefined {
+  const limit = ctx.timeoutMs;
+  if (limit === undefined) {
+    return undefined;
+  }
+  const timer = setTimeout(() => {
+    ctx.onTimeout?.(info, limit);
+    const current = ctx.running.get(info.workId);
+    if (current !== undefined) {
+      cancelEntry(
+        ctx,
+        current,
+        `成员 ${info.member} 运行超过 ${String(limit)}ms 仍未结束，已按时长上限终止`,
+      );
+    }
+  }, limit);
+  (timer as { unref?: () => void }).unref?.();
+  return timer;
+}
+
 export function createMemberRegistry(options: MemberRegistryOptions = {}): MemberRegistry {
   const ctx: Ctx = {
     stopped: undefined,
-    timeoutMs: options.timeoutMs ?? DEFAULT_MEMBER_TIMEOUT_MS,
+    // **不给就是不设**：`undefined` 在下面那一处表示"不装定时器"，不是"用默认值"。
+    timeoutMs: options.timeoutMs,
     onTimeout: options.onTimeout,
     running: new Map<WorkId, Entry>(),
     pending: [],
@@ -224,23 +260,7 @@ export function createMemberRegistry(options: MemberRegistryOptions = {}): Membe
         return stoppedTicket(ctx, info, stopped);
       }
       const controller = new AbortController();
-      const timer = setTimeout(() => {
-        ctx.onTimeout?.(info, ctx.timeoutMs);
-        const current = ctx.running.get(info.workId);
-        if (current !== undefined) {
-          cancelEntry(
-            ctx,
-            current,
-            `成员 ${info.member} 运行超过 ${String(ctx.timeoutMs)}ms 仍未结束，已按时长上限终止`,
-          );
-        }
-      }, ctx.timeoutMs);
-      /*
-       * **不许因为这个定时器让进程退不出去。** 名册活得和会话一样久，而一个 30 分钟的
-       * 定时器会把一次本该结束的 sidecar 拖到超时那一刻。`unref` 只有 Node 有，
-       * 因此按可选调用写——本包在浏览器里也要能引。
-       */
-      (timer as { unref?: () => void }).unref?.();
+      const timer = timerFor(ctx, info);
       const entry: Entry = { info, controller, timer, settled: false };
       ctx.running.set(info.workId, entry);
       return {

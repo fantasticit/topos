@@ -100,7 +100,10 @@ export interface MemberRegistryPool {
 }
 
 export interface MemberRegistryPoolOptions {
-  /** 单个成员的墙钟上限，缺省 `DEFAULT_MEMBER_TIMEOUT_MS`。 */
+  /**
+   * 单个成员的墙钟上限。**不给就是不设**——真实任务里确实有跑得久的活，而一条按分钟计的
+   * 默认上限会在半路把它掐了（原委见 `member-registry.ts` 的「墙钟上限」一节）。
+   */
   readonly timeoutMs?: number | undefined;
   /** 到点被掐时的留痕出口。**不给就只有工作项上那条 `cancelled` 说得出话**。 */
   readonly onTimeout?:
