@@ -25,6 +25,24 @@ export async function pickFolderPath(globals: FolderPickerGlobals): Promise<stri
   return undefined;
 }
 
+/**
+ * **这台机器上该用哪一条：原生优先，降级顶上。**
+ *
+ * 两条路的形状一模一样（`() => Promise<string | undefined>`），因此消费方只该拿到
+ * 一个答案。把这条裁决写成函数而不是在每个装配点各判一次：判两次的东西迟早会
+ * 判出两个结果，而那时屏幕上的表现是"同一件事在这一页能点、在那一页不能点"。
+ *
+ * `fallback` 是浏览器里那条（问宿主要目录，见 `use-folder-browser.ts`）。**两条都
+ * 没有时返回 `undefined`**——那一档界面上不该摆那个按钮，交一个必然失败的实现
+ * 等于让它摆一个填出错路径的按钮。
+ */
+export function folderPickerOf(
+  globals: FolderPickerGlobals,
+  fallback: (() => Promise<string | undefined>) | undefined,
+): (() => Promise<string | undefined>) | undefined {
+  return canPickFolderPath(globals) ? () => pickFolderPath(globals) : fallback;
+}
+
 export function canPickFolderPath(globals: FolderPickerGlobals): boolean {
   return (
     globals.__TOPOS_PICK_FOLDER !== undefined ||

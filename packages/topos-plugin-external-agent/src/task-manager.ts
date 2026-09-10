@@ -87,6 +87,8 @@ export class ExternalManager {
       sessionId: request.sessionId,
       workspaceId: request.workspaceId,
       profile: structuredClone(request.profile),
+      // 档位随任务存下：追加的那一句用的是同一档（见 `ExternalTask.access`）。
+      ...(request.access === undefined ? {} : { access: structuredClone(request.access) }),
       task: text,
       directory,
       permission: 'unrestricted-task',

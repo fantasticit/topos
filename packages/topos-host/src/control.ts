@@ -49,6 +49,7 @@ import {
 import { listPluginCommands } from './plugin-command-rpc.js';
 import { copyUploadFor, saveUploadFor } from './uploads.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
+import { browseDirectoriesFor } from './directory-browse.js';
 import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
 import { dormantExpertSkills } from './expert-package-skills.js';
 import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-config.js';
@@ -149,6 +150,15 @@ const METHODS: Record<string, MethodHandler> = {
       host,
       optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
     ),
+  /*
+   * **本机目录的一层只读列举**，给浏览器里那条目录选择的降级路用。
+   *
+   * 它不属于 `workspace.*`：那一批答的都是「这个工作区里的什么」，而这一条答的是
+   * 「这台机器上这个目录下面有哪些目录」，连工作区都可以没有。只回目录名与绝对
+   * 路径，**没有文件、没有内容**；能看到哪儿为止、这道闸买到了什么没买到什么，
+   * 整段写在 `directory-browse.ts` 的文件头上。
+   */
+  'path.browse': (host, params) => browseDirectoriesFor(host, params),
   // 桌面端自己的那点状态。与命令行的配置对称，**谁也不读谁的**。
   'desktop.settings': (host) => host.desktopSettings(),
   'desktop.remember-workspace': (host, params) =>

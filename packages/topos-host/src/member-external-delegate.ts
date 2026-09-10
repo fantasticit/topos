@@ -1,6 +1,6 @@
 /**
- * **一位团队成员交给外部命令行去跑**：把 `@topos/plugin-external-agent` 的 provider
- * 适配成团队插件那一口 `MemberDelegate`。
+ * **一位团队成员交给外部命令行去跑**：把外部 Agent 那套**任务**适配成团队插件那一口
+ * `MemberDelegate`。
  *
  * ## 为什么不再自己拼 argv
  *
@@ -17,34 +17,64 @@
  *  - **终态由 result 帧与退出码分别判定**，错误分得开；
  *  - **进程树连孙进程一起收走**（`ProcessSupervisor`），自建那条只到直接子进程。
  *
+ * ## 为什么是「任务」而不是「一次 provider 调用」
+ *
+ * 上一步只统一了执行层：成员不再自建 argv 与流式读者，改调 provider。但**任务层还是两套**
+ * ——外部 Agent 那条路上每次派活是一个 `ExternalTask`（turns、usage、logs、git diff、
+ * 可取消可恢复、执行卡与详情弹窗），而团队成员只落下一句进度 note 与一段结论。
+ * 用户实测的原话：「单独 @ 外部 agent 可以看到明确的消息和使用轨迹，但是 team 里看不到，
+ * 调度方式要和 external-agent 实现一致，**不要写两套逻辑**。」
+ *
+ * 改走任务之后那一半**一份都不用重写**：它们本来就是围绕 `ExternalTask` 长的。
+ *
  * ## 这一层自己只做三件事
  *
- * 1. **把成员档案上的边界翻成 provider 的授权档位**（见 {@link accessOf}）。缺了这一步，
- *    改走 provider 就等于把每一位只读成员静默提升成完全放行——那边的缺省是最宽档，
+ * 1. **把成员档案上的边界翻成授权档位**（见 {@link accessOf}）。缺了这一步，改走那条路
+ *    就等于把每一位只读成员静默提升成完全放行——外部 Agent 那边的缺省是最宽档，
  *    因为它服务的是"用户刚刚亲手 @ 出来并授权的那一次"。
- * 2. **把过程翻成一句短话**，交给团队看板。工具事件的形状问的是插件自己的投影
- *    （`createProviderPresentation`）：三家的原始事件各不相同，而那份投影已经把它们
- *    收敛成同一套工具事件了——从前是每家在本仓再写一份读者。
+ * 2. **按对话交付**（`delivery: 'conversation'`）：成员的消息、用量与执行卡因此直接落进
+ *    团长的对话流。少了这一格，成员跑完之后团队看板上仍然只有一行任务标题。
  * 3. **认定"有没有交回结论"**。
+ *
+ * 裁决见 `openspec/changes/topos-team-external-convergence/design.md`。
  */
-import {
-  createProviderPresentation,
-  type ExternalAccess,
-  type ExternalProvider,
-  type ProviderAdapter,
-  type ProviderEvent,
-} from '@topos/plugin-external-agent';
+import type { ExternalAccess, ExternalProvider } from '@topos/plugin-external-agent';
 import type { AgentProfile, MemberDelegate, TeamMember } from '@topos/plugin-team';
-import type { AgentEvent } from '@topos/core';
-
-/** 一句进度的长度上限。它是卡片上的一行，不是日志。 */
-const NOTE_LIMIT = 120;
 
 /** 跑砸那句话里带多少原文。够认出「未登录」「配额用完」这类，又不至于糊满一屏。 */
 const TAIL_LIMIT = 400;
 
+/**
+ * 派一次任务并等它收场。**由组合根实现**（`external-agent-runtime.ts` 那份 manager），
+ * 这一层只负责把成员档案翻成它的入参。
+ *
+ * 抽成一个函数而不是把 manager 整个交下来：这一层用得到的只有"派出去、等回来、拿结论"
+ * 三件事，交整份 manager 会让它顺手拿到取消、合入、收件箱——那些是别人的职责。
+ */
+export type MemberTaskRunner = (request: {
+  readonly profile: {
+    readonly id: string;
+    readonly name: string;
+    readonly provider: ExternalProvider;
+    readonly command: string;
+    readonly enabled: true;
+    readonly model?: string | undefined;
+    readonly effort?: string | undefined;
+  };
+  readonly text: string;
+  readonly project: string;
+  readonly access: ExternalAccess;
+  readonly delivery: 'conversation';
+  readonly signal: AbortSignal;
+  readonly onProgress?: ((note: string) => void) | undefined;
+}) => Promise<{
+  readonly status: string;
+  readonly text: string;
+  readonly error?: string | undefined;
+}>;
+
 export interface MemberExternalDelegateOptions {
-  readonly adapter: ProviderAdapter;
+  readonly runTask: MemberTaskRunner;
   readonly profile: AgentProfile;
   /** 工作区根。成员没有自己的工作目录时就在这儿干活。 */
   readonly cwd: string;
@@ -103,27 +133,6 @@ function clip(text: string, limit: number): string {
   return one.length > limit ? `${one.slice(0, limit)}…` : one;
 }
 
-/**
- * 一条工具事件 → 一句人话。
- *
- * **一句进度里不许有命令原文**：它是发给界面直接摆出来的，而命令行里可能有令牌、路径、
- * 整段脚本。`description` 是那家命令行自己写的一句人话，有就用它，没有就只报工具名——
- * 宁可少说，不许把原文摆上屏。
- */
-function noteOf(event: AgentEvent): string | undefined {
-  if (event.type !== 'tool.started') {
-    return undefined;
-  }
-  const input = event.input;
-  const described =
-    typeof input === 'object' && input !== null
-      ? (input as { description?: unknown }).description
-      : undefined;
-  return typeof described === 'string' && described.trim() !== ''
-    ? clip(described, NOTE_LIMIT)
-    : `正在执行 ${event.name}`;
-}
-
 /** 没跑成那句话。**provider 自己说的优先**，它才知道这一次是怎么砸的。 */
 function failureOf(label: string, status: string, said: string | undefined): string {
   if (said !== undefined && said.trim() !== '') {
@@ -141,58 +150,36 @@ export function externalMemberDelegate(options: MemberExternalDelegateOptions): 
     throw new Error('Agent 不是本机运行方式');
   }
   const provider = externalProviderOf(runtime.provider);
-  return async ({ task, signal, member, workItemId, onProgress }) => {
-    const access = accessOf(options.profile, member, options.cwd);
-    /*
-     * 投影**按这一件工作项各一份**：它攒着「这次运行里已经见过哪些工具调用」，
-     * 跨工作项共用会让上一件的状态决定这一件报不报那一句。
-     */
-    const presentation = createProviderPresentation(provider, workItemId);
-    let text = '';
-    let said: string | undefined;
-    const emit = async (event: ProviderEvent): Promise<void> => {
-      if (event.kind === 'text') {
-        text += event.text;
-        return;
-      }
-      if (event.kind === 'error') {
-        said = event.message;
-        return;
-      }
-      if (event.kind !== 'observation' || onProgress === undefined) {
-        return;
-      }
-      for (const projected of presentation.observe(event.data).events) {
-        const note = noteOf(projected);
-        if (note !== undefined) {
-          onProgress(note);
-        }
-      }
-    };
-    const result = await options.adapter.run({
+  const label = options.profile.displayName;
+  return async ({ task, signal, member, onProgress }) => {
+    const outcome = await options.runTask({
       profile: {
         id: options.profile.id,
-        name: options.profile.displayName,
+        name: label,
         provider,
         command: runtime.command,
         enabled: true,
         ...(options.profile.model === undefined ? {} : { model: options.profile.model }),
         ...(options.profile.effort === undefined ? {} : { effort: options.profile.effort }),
       },
-      cwd: options.profile.workdir ?? options.cwd,
-      prompt: task,
+      text: task,
+      project: options.profile.workdir ?? options.cwd,
+      access: accessOf(options.profile, member, options.cwd),
+      /*
+       * **按对话交付。** 成员的消息、用量与执行卡因此直接落进团长的对话流——那正是
+       * 「team 里也要能看到」那一句要的东西。少了这一格，跑完之后看板上仍然只有一行标题。
+       */
+      delivery: 'conversation',
       signal,
-      access,
-      emit,
+      ...(onProgress === undefined ? {} : { onProgress }),
     });
-    const label = options.profile.displayName;
-    if (result.status !== 'completed') {
-      throw new Error(failureOf(label, result.status, said ?? result.error));
+    if (outcome.status !== 'completed') {
+      throw new Error(failureOf(label, outcome.status, outcome.error));
     }
-    if (text.trim() === '') {
+    if (outcome.text.trim() === '') {
       // **不编一个结论**：跑完了却一个字都没说，正是要报出去的那件事。
-      throw new Error(failureOf(label, result.status, said ?? result.error));
+      throw new Error(failureOf(label, outcome.status, outcome.error));
     }
-    return text;
+    return outcome.text;
   };
 }

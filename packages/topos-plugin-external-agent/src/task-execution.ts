@@ -85,6 +85,12 @@ export async function executeInstruction(
         ...(current.providerSessionId === undefined
           ? {}
           : { sessionId: current.providerSessionId }),
+        /*
+         * **档位取任务上的那一份**（`ExternalTask.access`），不是每条指令各带一份：
+         * 它是这次任务的边界，追加的那一句用的是同一档。不给时 provider 走它自己的
+         * 缺省（最宽），那是 `@` 出来的外部 Agent 那条路的既有行为。
+         */
+        ...(current.access === undefined ? {} : { access: current.access }),
         signal,
         emit,
       });

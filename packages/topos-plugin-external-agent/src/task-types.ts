@@ -1,6 +1,6 @@
 import type { BlobRef, DocStore } from '@topos/core';
 import type { WorkStore } from '@topos/plugin-work';
-import type { AgentProfile, ProviderAdapter, ProviderEvent } from './ports.js';
+import type { AgentProfile, ExternalAccess, ProviderAdapter, ProviderEvent } from './ports.js';
 import type { ExecutionDirectory, WorkspaceManager } from './workspace.js';
 
 /** 仅停止当前轮以抢先执行队列，与取消整个任务分开。 */
@@ -47,6 +47,11 @@ export interface ExternalTask {
   readonly task: string;
   readonly directory: ExecutionDirectory;
   readonly permission: 'unrestricted-task';
+  /**
+   * 见 {@link DispatchExternalTask.access}。**存在任务上而不是指令上**：档位是这次任务
+   * 的边界，追加的那一句用的是同一档——每条指令各带一份，等于让第二句话可以比第一句更宽。
+   */
+  readonly access?: ExternalAccess;
   readonly createdAt: number;
   readonly updatedAt: number;
   readonly revision: number;
@@ -110,6 +115,17 @@ export interface ExternalManagerOptions {
 }
 export interface DispatchExternalTask {
   readonly delivery?: 'conversation';
+  /**
+   * 这一位在本机能做到什么份上（见 `ports.ts` 的 `ExternalAccess`）。
+   *
+   * **与 `permission` 是两件事**：那一格答"用户点没点过同意"（`unrestricted-task` 这条
+   * 既有的授权标记），这一格答"跑起来之后能做什么"。合成一格就表达不了团队那条路——
+   * 派活的是团长（一个模型），而成员的边界由用户事先在 Agent 档案里定死。
+   *
+   * **不给即最宽档**：`@` 出来的外部 Agent 那条路上用户刚刚亲手授权过那一次，
+   * 它此前就是这么跑的。
+   */
+  readonly access?: ExternalAccess;
   readonly inputId?: string;
   readonly ownerSessionId: string;
   readonly sessionId: string;

@@ -23,7 +23,8 @@ import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
 
-import { canPickFolderPath, pickFolderPath } from '@/platform/desktop/pick-folder.js';
+import { folderPickerOf } from '@/platform/desktop/pick-folder.js';
+import { useFolderPicker } from '@/shared/ui/FolderPickerProvider.js';
 import type { WorkspaceFilesPort } from '@/features/workspaces/application/index.js';
 import { surfaceReferenceFilesOf } from '@/app/composition/surface-reference-files.js';
 interface WorkspaceRoutesProps {
@@ -58,6 +59,17 @@ interface WorkspaceRoutesProps {
 }
 export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
   const { state, dispatch } = props;
+  /*
+   * **挑目录这件事由装配点交下来**（`AppWorkspace` 的 `folderPicker`：原生优先、
+   * 浏览器里退回问宿主要目录的那条降级路）。
+   *
+   * `?? folderPickerOf(window, undefined)` 那一半是给**单独渲染这棵子树的场合**留的：没有
+   * provider 时仍然认桌面壳里的原生选择器，行为与从前逐字相同。**两处都给不出时是
+   * `undefined`**，界面据"给没给"决定摆不摆那个按钮——交一个必然失败的实现，
+   * 等于让它摆一个填出错路径的按钮。
+   */
+  const provided = useFolderPicker();
+  const pickFolder = provided ?? folderPickerOf(window, undefined);
   const pluginPage = state.route === 'connectors' || state.route === 'external-agents';
   return (
     <>
@@ -161,13 +173,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             onConfigureModel: () => dispatch({ type: 'open-settings' }),
             onManagePlugins: () => dispatch({ type: 'route', route: 'connectors' }),
             onManageSkills: () => dispatch({ type: 'route', route: 'expert-skills' }),
-            /*
-             * **只在宿主真的给得出绝对路径时才交这一格**（`canPickFolderPath`）。
-             * 浏览器里 `showDirectoryPicker` 只拿得到目录名，交上去的会是 `project`
-             * 而不是 `/Users/me/project`——界面据"给没给"决定摆不摆那个按钮，
-             * 交一个必然失败的实现等于让它摆一个填出错路径的按钮。
-             */
-            ...(canPickFolderPath(window) ? { onPickFolder: () => pickFolderPath(window) } : {}),
+            ...(pickFolder === undefined ? {} : { onPickFolder: pickFolder }),
             onOpenSession: (sessionId) => dispatch({ type: 'select-session', sessionId }),
             ...(props.onSummonTask === undefined ? {} : { onSummonTask: props.onSummonTask }),
             ...(props.onSubmitCollaboration === undefined

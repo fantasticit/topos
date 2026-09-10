@@ -105,14 +105,11 @@ describe('本机 Agent 的执行体接线', () => {
     runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
   } as never;
 
-  it('按 provider 取执行体，并把运行身份绑在同一个可调用体上', async () => {
-    const run = vi.fn(async (turn: { emit: (event: unknown) => Promise<void> }) => {
-      await turn.emit({ kind: 'text', text: '干完了' });
-      return { status: 'completed' as const };
-    });
+  it('接上执行通道，并把运行身份绑在同一个可调用体上', async () => {
+    const runTask = vi.fn(async () => ({ status: 'completed', text: '干完了' }));
     const delegate = memberDelegateFor({
       profile: localProfile,
-      adapters: { claude: { run } as never },
+      runTask,
       cwd: '/ws',
       env: {},
       fetcher: vi.fn(),
@@ -127,18 +124,17 @@ describe('本机 Agent 的执行体接线', () => {
         workItemId: 'w-1',
       }),
     ).resolves.toBe('干完了');
-    expect(run).toHaveBeenCalledOnce();
+    expect(runTask).toHaveBeenCalledOnce();
   });
 
   /*
    * **不静默降级。** 少了执行体就是这台机器上派不动这一位，而一个"什么都不做的执行体"
    * 会让工作项以一份空结论收场——那比明说更难查。
    */
-  it('没有这一家的执行体时当场抛，不交一份空结论', () => {
+  it('没有执行通道时当场抛，不交一份空结论', () => {
     expect(() =>
       memberDelegateFor({
         profile: localProfile,
-        adapters: {},
         cwd: '/ws',
         env: {},
         fetcher: vi.fn(),

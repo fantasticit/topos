@@ -1,23 +1,41 @@
 import { desktopOpenerOf, openExternalLink } from '@/platform/desktop/open-link.js';
-import type { AvatarRef, AvatarSource } from '@/shared/lib/avatar-source.js';
+import { folderPickerOf } from '@/platform/desktop/pick-folder.js';
+import { createAvatarSource } from '@/platform/host/avatar-source.js';
+import type { AvatarRef } from '@/shared/lib/avatar-source.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import { AgentAvatarProvider } from '@/shared/ui/AgentAvatar.js';
 import { ExternalLinkProvider } from '@/shared/ui/ExternalLinkProvider.js';
+import { FolderPickerProvider } from '@/shared/ui/FolderPickerProvider.js';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, type ReactNode } from 'react';
 import { SkillAvatarProvider } from '@/features/skill-catalog/index.js';
-import type { SkillAvatarSource } from '@/features/skill-catalog/model/index.js';
+import { createSkillAvatarSource } from '@/features/skill-catalog/data/index.js';
+import { useFolderBrowser } from '@/features/workspaces/application/index.js';
+import { FolderBrowserModal } from '@/features/workspaces/index.js';
+import type { WorkspaceService } from '@/features/workspaces/model/index.js';
+
+/**
+ * 全局 provider 都摆在这一层。
+ *
+ * **几个数据源从前在 `AppWorkspace` 里各造一次再当 props 传进来，现在收在这里**：
+ * 它们无一例外只有这一个消费方（就是下面这几个 provider），而 `AppWorkspace` 已经
+ * 顶到单文件行数上限——把"哪个源接哪个 provider"放在装配 provider 的地方，比在
+ * 一个七百行的组件里造好再传一格更说得通。
+ */
 export function AppProviders(props: {
   readonly scheme: 'light' | 'dark';
   readonly typeSize: number;
   readonly wallpaper: boolean;
   readonly surface: Parameters<typeof antdTheme>[3];
-  readonly avatarSource: AvatarSource | undefined;
-  readonly skillAvatarSource?: SkillAvatarSource | undefined;
+  readonly bridge: HostBridge | undefined;
+  /** 目录浏览器要它（浏览器里那条降级选择路），没连上后台服务时是 `undefined`。 */
+  readonly workspaceService: WorkspaceService | undefined;
   readonly avatars: ReadonlyMap<string, AvatarRef>;
   readonly children: ReactNode;
 }) {
+  const bridge = props.bridge;
   const openLink = useMemo(
     () =>
       desktopOpenerOf(window) === undefined
@@ -27,6 +45,19 @@ export function AppProviders(props: {
           },
     [],
   );
+  const avatarSource = useMemo(() => createAvatarSource(bridge), [bridge]);
+  const skillAvatarSource = useMemo(() => createSkillAvatarSource(bridge), [bridge]);
+  /*
+   * **「挑一个本机目录」这件事在这里定成一条，往下只交结果。**
+   *
+   * 桌面壳里走原生选择器（`pick_path`）；浏览器里没有对等物——`showDirectoryPicker`
+   * 只交得出目录名，交不出 `/Users/me/project`（理由整段在 `pick-folder.ts`）。降级路
+   * 因此是**问宿主要目录**：它跑在 Node 里，路径由它算（`use-folder-browser.ts`）。
+   *
+   * **原生优先**（`folderPickerOf`），两条路的形状一模一样，所以消费方一个字都不用改。
+   * 对话框摆在 `ConfigProvider` 之内：它要跟着当前主题与中文语言包走。
+   */
+  const { pick, browser } = useFolderBrowser(props.workspaceService);
   return (
     <ExternalLinkProvider open={openLink}>
       <ConfigProvider
@@ -34,11 +65,12 @@ export function AppProviders(props: {
         theme={antdTheme(props.scheme, props.typeSize, props.wallpaper, props.surface)}
         button={{ autoInsertSpace: false }}
       >
-        <AgentAvatarProvider source={props.avatarSource} avatars={props.avatars}>
-          <SkillAvatarProvider source={props.skillAvatarSource}>
-            {props.children}
-          </SkillAvatarProvider>
-        </AgentAvatarProvider>
+        <FolderPickerProvider pick={folderPickerOf(window, pick)}>
+          <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
+            <SkillAvatarProvider source={skillAvatarSource}>{props.children}</SkillAvatarProvider>
+          </AgentAvatarProvider>
+          <FolderBrowserModal browser={browser} />
+        </FolderPickerProvider>
       </ConfigProvider>
     </ExternalLinkProvider>
   );

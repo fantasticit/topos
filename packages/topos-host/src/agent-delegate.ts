@@ -1,22 +1,21 @@
 import { randomUUID } from 'node:crypto';
 
 import type { MemberExecutionRuntime } from '@topos/core/protocol';
-import type { ExternalProvider, ProviderAdapter } from '@topos/plugin-external-agent';
 import type { AgentProfile, MemberDelegate } from '@topos/plugin-team';
 import { probeA2aAgent, type A2aFetcher } from '@topos/plugin-team/node';
 
-import { externalMemberDelegate, externalProviderOf } from './member-external-delegate.js';
+import { externalMemberDelegate, type MemberTaskRunner } from './member-external-delegate.js';
 
 export interface MemberDelegateOptions {
   readonly profile: AgentProfile;
   /**
-   * 本机命令行那条路的执行体，**按 provider 取一份**。
+   * 本机命令行那条路的执行通道：**派一次外部任务并等它收场**。
    *
-   * 由组合根交下来（`external-agent-runtime.ts` 里那份按宿主缓存的池子），进程监督器
-   * 与它的收场都归那里管——这条路自己不再起进程。不给即本机 Agent 这条路不可用，
+   * 由组合根交下来（`external-agent-runtime.ts` 那份 manager），进程、记账与收场都归
+   * 那里管——这条路自己不再起进程、也不再自建一套任务账。不给即本机 Agent 这条路不可用，
    * 失败发生在真的要派活时，而不是装配时。
    */
-  readonly adapters?: Readonly<Partial<Record<ExternalProvider, ProviderAdapter>>> | undefined;
+  readonly runTask?: MemberTaskRunner | undefined;
   readonly cwd: string;
   /** 传给本机 Agent 子进程的受限环境。 */
   readonly env: Readonly<Record<string, string>>;
@@ -93,16 +92,15 @@ function localDelegate(options: MemberDelegateOptions): MemberDelegate {
   if (runtime.kind !== 'local-cli') {
     throw new Error('Agent 不是本机运行方式');
   }
-  const adapter = options.adapters?.[externalProviderOf(runtime.provider)];
-  if (adapter === undefined) {
+  if (options.runTask === undefined) {
     /*
-     * **不静默降级。** 少了执行体就是这台机器上派不动这一位，而一个"什么都不做的
+     * **不静默降级。** 少了执行通道就是这台机器上派不动这一位，而一个"什么都不做的
      * 执行体"会让工作项以一份空结论收场——那比明说更难查。
      */
     throw new Error(`本机 ${LOCAL_LABELS[runtime.provider]} 的执行通道不可用，无法派活。`);
   }
   const delegate = externalMemberDelegate({
-    adapter,
+    runTask: options.runTask,
     profile: options.profile,
     cwd: options.cwd,
   });

@@ -59,8 +59,14 @@ export function workRuntimeFor(input: WorkRuntimeInput): WorkRuntime {
         ? undefined
         : memberDelegateFor({
             profile,
-            // 本机命令行那条路的执行体与它的进程监督器同住一处（`external-agent-runtime.ts`）。
-            adapters: externalRuntimeFor(host).adapters,
+            /*
+             * 本机命令行那条路走**外部 Agent 的任务**：进程、记账与展示都归那一套
+             * （`external-agent-runtime.ts`），团队这边不再自建第二份。
+             */
+            runTask: externalRuntimeFor(host).memberTaskRunner(
+              submit.sessionId,
+              input.workspace.workspaceId,
+            ),
             cwd: input.workspace.scope.root,
             env: input.exec.env,
             credentialEnv,

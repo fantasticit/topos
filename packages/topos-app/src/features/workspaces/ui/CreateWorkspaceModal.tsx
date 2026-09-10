@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
 import { pickFolderPath } from '../../../platform/desktop/pick-folder.js';
+import { useFolderPicker } from '../../../shared/ui/FolderPickerProvider.js';
 import { messageOf } from '../../../shared/lib/report-error.js';
 import { workspaceIdFromName, workspaceIdFromPath } from '../model/workspace-id.js';
 import styles from './create-workspace.module.css';
@@ -13,6 +14,13 @@ export function CreateWorkspaceModal(props: {
   onClose: () => void;
   onConfirm: (workspaceId: string, root?: string) => Promise<void> | void;
 }) {
+  /*
+   * **挑目录这件事由装配点交下来**：桌面壳里是原生选择器，浏览器里是问宿主要目录的
+   * 那条降级路（`AppWorkspace` 的 `folderPicker`）。没有 provider 时退回原生那一条，
+   * 于是单独渲染这个对话框的场合行为与从前逐字相同。
+   */
+  const provided = useFolderPicker();
+  const pickFolder = provided ?? (() => pickFolderPath(window));
   const [name, setName] = useState('');
   const [picking, setPicking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -39,7 +47,7 @@ export function CreateWorkspaceModal(props: {
     setPicking(true);
     setError('');
     try {
-      const root = await pickFolderPath(window);
+      const root = await pickFolder();
       const pickedId = root === undefined ? undefined : workspaceIdFromPath(root);
       if (root === undefined || pickedId === undefined) {
         return;

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
 import { workspaceIdFromPath } from '@/features/workspaces/model/index.js';
 import { pickFolderPath } from '@/platform/desktop/pick-folder.js';
+import { useFolderPicker } from '@/shared/ui/FolderPickerProvider.js';
 import { useDismiss } from '@/shared/lib/use-dismiss.js';
 import styles from '@/shared/ui/composer-menu.module.css';
 
@@ -21,6 +22,9 @@ export function ComposerWorkspace(props: {
    */
   onReveal?: (workspaceId: string) => void;
 }) {
+  // 同 `CreateWorkspaceModal`：挑目录由装配点交下来，没有 provider 时退回原生那一条。
+  const provided = useFolderPicker();
+  const pickFolder = provided ?? (() => pickFolderPath(window));
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
@@ -126,7 +130,7 @@ export function ComposerWorkspace(props: {
                 data-workspace-open-folder="true"
                 onClick={() => {
                   setOpen(false);
-                  void openPickedFolder(props.onCreate);
+                  void openPickedFolder(props.onCreate, pickFolder);
                 }}
               >
                 <FolderOpen size={14} />
@@ -167,8 +171,9 @@ function matchingWorkspaces(
 
 async function openPickedFolder(
   create: ((workspaceId: string, root?: string) => void) | undefined,
+  pick: () => Promise<string | undefined>,
 ): Promise<void> {
-  const path = await pickFolderPath(window);
+  const path = await pick();
   const workspaceId = path === undefined ? undefined : workspaceIdFromPath(path);
   if (workspaceId !== undefined) {
     /*

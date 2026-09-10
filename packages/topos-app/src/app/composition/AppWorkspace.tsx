@@ -37,9 +37,7 @@ import { SubmitError } from '@/features/conversation/index.js';
 import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
 import { createSkillCatalogService } from '@/features/skill-catalog/data/index.js';
-import { createSkillAvatarSource } from '@/features/skill-catalog/data/index.js';
 import { createWorkspaceService } from '@/features/workspaces/data/index.js';
-import { createAvatarSource } from '@/platform/host/avatar-source.js';
 import { useCallback, useMemo, useReducer, useRef } from 'react';
 
 import { StartupCurtain } from '@/app/bootstrap/StartupCurtain.js';
@@ -429,8 +427,6 @@ export function AppWorkspace(props: AppProps) {
     onNew: handleNew,
   });
 
-  const avatarSource = useMemo(() => createAvatarSource(bridge), [bridge]);
-  const skillAvatarSource = useMemo(() => createSkillAvatarSource(bridge), [bridge]);
   return (
     <McpSetupRequests port={mcp} enable={enableMcp}>
       <AppProviders
@@ -438,8 +434,8 @@ export function AppWorkspace(props: AppProps) {
         typeSize={state.typeSize}
         wallpaper={wallpaper}
         surface={surface}
-        avatarSource={avatarSource}
-        skillAvatarSource={skillAvatarSource}
+        bridge={bridge}
+        workspaceService={workspaceService}
         avatars={agentAvatars}
       >
         <NativeWindowControls />

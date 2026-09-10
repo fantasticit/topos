@@ -34,6 +34,7 @@ import {
 } from './external-conversation.js';
 import { createExternalPresentation } from './external-presentation.js';
 import { readExternalHistory } from './external-presentation-recovery.js';
+import type { MemberTaskRunner } from './member-external-delegate.js';
 
 const runtimes = new WeakMap<ToposHost, ReturnType<typeof createRuntime>>();
 export function externalRuntimeFor(host: ToposHost) {
@@ -46,6 +47,93 @@ export function externalRuntimeFor(host: ToposHost) {
 }
 export async function closeExternalRuntime(host: ToposHost): Promise<void> {
   await runtimes.get(host)?.close();
+}
+
+/**
+ * **团队成员那条路的执行通道**：派一次外部任务，等它收场，把结论交回去。
+ *
+ * 与 `@` 出来的外部 Agent 走的是**同一个 manager、同一套任务账**——turns、usage、logs、
+ * git diff、执行卡与详情弹窗因此一份都不用重写。两处的差别只在入口：那边由用户当场授权，
+ * 这边的边界是他事先在 Agent 档案里定死的档位，随 `access` 传下去。
+ *
+ * **授权回调恒真不是自动放行**：能不能派、派给谁、能做到什么份上，在这一步之前已经由
+ * 团队名单与 `access` 定死；`authorize` 那道闸问的是"用户点没点过同意"，而组建团队、
+ * 给成员配 Agent 与档位时他点过了。
+ *
+ * 结论从**收件箱**取而不是从 `ExternalTask` 上读：`ExternalTurnSummary.text` 是**指令**，
+ * 最终回复走 provider 的消息流，落点正是收件箱那一份 `bodyText`
+ * （`task-execution.ts` 的 `deliver`）。
+ */
+/** 三家的执行体，**一份池子**：`@` 出来的外部 Agent 与团队成员共用它，收场也共用。 */
+function adaptersOf(
+  supervisor: Parameters<typeof createCodexAdapter>[0],
+  env: Readonly<Record<string, string>>,
+) {
+  return {
+    codex: createCodexAdapter(supervisor, env),
+    claude: createClaudeAdapter(supervisor, env),
+    gemini: createGeminiAdapter(supervisor, env),
+  };
+}
+
+export function memberTaskRunnerOf(
+  manager: ReturnType<typeof createExternalService>['manager'],
+): (ownerSessionId: string, workspaceId: string) => MemberTaskRunner {
+  return (ownerSessionId, workspaceId) => async (request) => {
+    const task = await manager.dispatch(
+      {
+        profile: {
+          id: request.profile.id,
+          name: request.profile.name,
+          provider: request.profile.provider,
+          command: request.profile.command,
+          enabled: true,
+          ...(request.profile.model === undefined ? {} : { model: request.profile.model }),
+          ...(request.profile.effort === undefined ? {} : { effort: request.profile.effort }),
+        },
+        text: request.text,
+        project: request.project,
+        access: request.access,
+        delivery: request.delivery,
+        ownerSessionId,
+        sessionId: `member-${randomUUID()}`,
+        workspaceId,
+      },
+      async () => true,
+    );
+    /*
+     * **D5：名册信号一到就去掐外部任务。**
+     *
+     * 只把信号交给 `wait` 是不够的——那只让**等待**返回，而外部那个进程还在用户机器上
+     * 跑着，改着文件、烧着配额，团队看板上那一位却已经显示"已停止"。进程的主人只有一个，
+     * 掐它的入口也只能有一个。
+     *
+     * **掐不动不许把这一轮拖下水**：任务可能已经自己收场了，那时 `cancel` 会抛
+     * "任务已结束"。成员那一侧要的是"停下来"，而它已经停了。
+     */
+    const stop = (): void => {
+      void manager.cancel(task.id, ownerSessionId).catch(() => undefined);
+    };
+    request.signal.addEventListener('abort', stop, { once: true });
+    if (request.signal.aborted) {
+      stop();
+    }
+    let settled;
+    try {
+      settled = await manager.wait(task.id, ownerSessionId, request.signal);
+    } finally {
+      request.signal.removeEventListener('abort', stop);
+    }
+    const entries = await manager.inbox(ownerSessionId, workspaceId);
+    const mine = entries.find(
+      (entry) => entry.taskId === task.id && typeof entry.bodyText === 'string',
+    );
+    return {
+      status: settled.status,
+      text: typeof mine?.bodyText === 'string' ? mine.bodyText : '',
+      ...(settled.error === undefined ? {} : { error: settled.error }),
+    };
+  };
 }
 
 function createRuntime(host: ToposHost) {
@@ -64,11 +152,7 @@ function createRuntime(host: ToposHost) {
    * `agent-delegate.ts`。两边共用同一份进程监督器与同一批 adapter，于是宿主收场时
    * `supervisor.dispose()` 收得干净——各造一份的话，成员起的那些进程没有任何人认得。
    */
-  const adapters = {
-    codex: createCodexAdapter(supervisor, env),
-    claude: createClaudeAdapter(supervisor, env),
-    gemini: createGeminiAdapter(supervisor, env),
-  };
+  const adapters = adaptersOf(supervisor, env);
   const presentation = createExternalPresentation({
     openSession,
     emit: (task, event) => emitConversationFrame(host, task, event),
@@ -117,6 +201,7 @@ function createRuntime(host: ToposHost) {
   return {
     ...service,
     adapters,
+    memberTaskRunner: memberTaskRunnerOf(service.manager),
     openSession,
     get ready() {
       return recovery.ready;
