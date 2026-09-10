@@ -6,48 +6,102 @@
  */
 
 :root[data-native-style='liquid-glass'] {
-  --glass-canvas: 268 38% 8%;
-  --glass-aurora: 285 76% 58%;
-  --glass-orbit: 228 88% 64%;
-  --glass-tint: 275 28% 16%;
-  --glass-surface: hsl(var(--glass-tint) / 0.56);
-  --glass-surface-soft: hsl(var(--glass-tint) / 0.38);
-  --glass-surface-strong: hsl(270 30% 10% / 0.76);
-  --glass-edge: hsl(286 100% 94% / 0.16);
-  --glass-edge-strong: hsl(var(--glass-aurora) / 0.48);
-  --glass-highlight: hsl(0 0% 100% / 0.08);
-  --glass-blur: blur(24px) saturate(142%);
-  --glass-blur-strong: blur(32px) saturate(155%);
-  --glass-shadow: 0 24px 70px hsl(270 60% 2% / 0.42), inset 0 1px 0 var(--glass-highlight);
+  /*
+   * 画布三站。**far / near 是渐变两端**，从前那两端是写死的深色字面量，
+   * 只有中间一站走 `--glass-canvas`——亮色覆盖块换掉 canvas 却够不着两端，
+   * 于是亮色模式的背景是「左上近黑深紫 → 中间浅带 → 右下深紫」。
+   * 三站一起变量化之后，换模式时每一站都跟着走。
+   */
+  --glass-canvas: 262 24% 7%;
+  --glass-canvas-far: 250 26% 9%;
+  --glass-canvas-near: 272 24% 8%;
+
+  /* 背景氛围。**只管背景**，压多低都不影响主操作——那是 `--glass-accent` 的事。 */
+  --glass-aurora: 258 38% 46%;
+  --glass-orbit: 218 34% 42%;
+
+  /*
+   * 主操作强调色。**与背景氛围拆开是必需的**：背景要弱、主操作要强，
+   * 一个 token 满足不了两个相反的要求，共用之后任何一次压低背景都会顺带把按钮压暗。
+   *
+   * 明度按**白字 4.5:1 反推**定（WCAG AA 正文档，按钮上的字是正文级）：
+   * 这一档实测 5.20:1。改造前主按钮那条 `aurora → orbit` 渐变全程只有
+   * 4.11–4.13:1，**低于 AA**，而 `primary-button-contrast.test.ts` 全绿——
+   * 它守的是 antd 的 `colorPrimary` 通道，而这里是 CSS 直接覆盖 `background`，
+   * 同一件事两条路，门禁只守住了其中一条。现在由
+   * `liquid-glass-contract.test.ts` 守这一条。
+   */
+  --glass-accent: 258 60% 58%;
+
+  /* 表面。饱和度收到 16%，靠明度分层而不是靠色相。 */
+  --glass-tint: 258 16% 15%;
+  --glass-surface: hsl(var(--glass-tint) / 0.62);
+  --glass-surface-soft: hsl(var(--glass-tint) / 0.42);
+  --glass-surface-strong: hsl(258 18% 11% / 0.8);
+  --glass-edge: hsl(255 40% 92% / 0.15);
+  --glass-edge-strong: hsl(var(--glass-accent) / 0.55);
+
+  /*
+   * 边缘的**厚度**两条：顶部接住光，底部背光。
+   * 只有顶光没有底暗时，一张卡片读起来是「描了边的矩形」而不是「一片玻璃」。
+   */
+  --glass-highlight: hsl(0 0% 100% / 0.07);
+  --glass-shade: hsl(258 40% 3% / 0.45);
+
+  /* `saturate()` 收到 118%/126%：模糊是为了分层，不是为了增艳。 */
+  --glass-blur: blur(24px) saturate(118%);
+  --glass-blur-strong: blur(32px) saturate(126%);
+  --glass-shadow:
+    0 24px 70px hsl(262 50% 2% / 0.5), inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 var(--glass-shade);
 
   --radius-control: 12px;
   --radius-card: 16px;
   --radius-panel: 20px;
   --radius-modal: 22px;
   --hover-bg: hsl(0 0% 100% / 0.08);
-  --active-bg: hsl(var(--glass-aurora) / 0.18);
-  --card-hover-border: hsl(var(--glass-aurora) / 0.62);
-  --focus-ring: 2px solid hsl(var(--glass-aurora) / 0.7);
+  --active-bg: hsl(var(--glass-accent) / 0.2);
+  --card-hover-border: hsl(var(--glass-accent) / 0.62);
+  --focus-ring: 2px solid hsl(var(--glass-accent) / 0.75);
   --shadow-sm: 0 4px 14px hsl(270 60% 2% / 0.22);
   --shadow-md: 0 14px 36px hsl(270 60% 2% / 0.3), inset 0 1px 0 var(--glass-highlight);
   --shadow-lg: var(--glass-shadow);
 
   background-color: hsl(var(--glass-canvas));
   background-image:
-    radial-gradient(circle at 72% 16%, hsl(var(--glass-aurora) / 0.24), transparent 34%),
-    radial-gradient(circle at 14% 84%, hsl(var(--glass-orbit) / 0.2), transparent 38%),
-    linear-gradient(145deg, hsl(258 44% 11%), hsl(var(--glass-canvas)) 58%, hsl(286 42% 10%));
+    radial-gradient(circle at 72% 16%, hsl(var(--glass-aurora) / 0.16), transparent 34%),
+    radial-gradient(circle at 14% 84%, hsl(var(--glass-orbit) / 0.13), transparent 38%),
+    linear-gradient(
+      145deg,
+      hsl(var(--glass-canvas-far)),
+      hsl(var(--glass-canvas)) 58%,
+      hsl(var(--glass-canvas-near))
+    );
 }
 
 :root[data-native-style='liquid-glass'][data-scheme='light'] {
-  --glass-canvas: 266 45% 91%;
-  --glass-tint: 276 42% 95%;
-  --glass-surface: hsl(var(--glass-tint) / 0.58);
-  --glass-surface-soft: hsl(var(--glass-tint) / 0.4);
-  --glass-surface-strong: hsl(276 54% 98% / 0.78);
-  --glass-edge: hsl(270 68% 38% / 0.16);
-  --glass-highlight: hsl(0 0% 100% / 0.6);
-  --glass-shadow: 0 24px 70px hsl(267 48% 32% / 0.16), inset 0 1px 0 var(--glass-highlight);
+  /*
+   * 画布压到 88% 而不是更浅：**降噪不能把玻璃降没**。初稿第一轮取 93%，
+   * 亮色面板与底几乎同色，「两块玻璃浮在渐变底上」整个看不出来，
+   * 而那正是这个风格存在的理由。底压深、面板提亮，明度差才拉得开。
+   */
+  --glass-canvas: 258 26% 88%;
+  --glass-canvas-far: 252 30% 92%;
+  --glass-canvas-near: 270 26% 85%;
+  --glass-aurora: 258 45% 62%;
+  --glass-orbit: 218 42% 58%;
+  /* 亮色下白字要更深的底：这一档实测 7.28:1。 */
+  --glass-accent: 258 58% 50%;
+  --glass-tint: 264 30% 97%;
+  --glass-surface: hsl(var(--glass-tint) / 0.72);
+  --glass-surface-soft: hsl(var(--glass-tint) / 0.5);
+  --glass-surface-strong: hsl(268 40% 99% / 0.82);
+  --glass-edge: hsl(258 32% 32% / 0.14);
+  --glass-highlight: hsl(0 0% 100% / 0.66);
+  --glass-shade: hsl(258 30% 40% / 0.1);
+  --glass-shadow:
+    0 24px 70px hsl(258 40% 32% / 0.14), inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 var(--glass-shade);
 }
 
 html[data-native-style='liquid-glass'],
@@ -70,7 +124,7 @@ html[data-native-style='liquid-glass'] body::after {
   content: '';
   pointer-events: none;
   filter: blur(90px);
-  opacity: 0.38;
+  opacity: 0.22;
 }
 
 html[data-native-style='liquid-glass'] body::before {
@@ -83,6 +137,12 @@ html[data-native-style='liquid-glass'] body::after {
   bottom: -28%;
   left: 8%;
   background: hsl(var(--glass-orbit) / 0.4);
+}
+
+/* 亮色底上同样的光斑更抢眼，再压一档。 */
+html[data-native-style='liquid-glass'][data-scheme='light'] body::before,
+html[data-native-style='liquid-glass'][data-scheme='light'] body::after {
+  opacity: 0.2;
 }
 
 html[data-native-style='liquid-glass'] #root {
@@ -139,21 +199,23 @@ html[data-native-style='liquid-glass'] :where(.ant-btn-default, .ant-btn-text) {
   background: hsl(0 0% 100% / 0.035);
 }
 
+/*
+ * 主按钮取 `--glass-accent` 的**实底**，不再是 `aurora → orbit` 渐变。
+ *
+ * 两件事一起解决：装饰性渐变是 `DESIGN.md` 那条边界的近亲；而渐变两端各自的
+ * 对比度得分别守，实底只有一个值要守。`liquid-glass-contract.test.ts` 钉住
+ * 这条规则里不许再出现 `--glass-aurora`——那是背景氛围色，压低它不该动到按钮。
+ */
 html[data-native-style='liquid-glass'] :where(.ant-btn-primary) {
-  border-color: hsl(0 0% 100% / 0.14);
-  background: linear-gradient(
-    135deg,
-    hsl(var(--glass-aurora) / 0.92),
-    hsl(var(--glass-orbit) / 0.86)
-  );
-  box-shadow:
-    0 8px 24px hsl(var(--glass-aurora) / 0.24),
-    inset 0 1px 0 hsl(0 0% 100% / 0.26);
+  border-color: hsl(0 0% 100% / 0.12);
+  background: hsl(var(--glass-accent));
+  /* 只留内高光，不要外发光：外发光是改造前那版「霓虹」的最后一处残留。 */
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.18);
 }
 
 html[data-native-style='liquid-glass']
   :where(.ant-btn-primary:hover, .ant-btn-primary:focus-visible) {
-  background: linear-gradient(135deg, hsl(var(--glass-aurora)), hsl(var(--glass-orbit) / 0.96));
+  background: hsl(var(--glass-accent) / 0.88);
 }
 
 /* 遮罩本身保留环境色，避免弹层弹出时整套材质突然变成中性黑。 */
@@ -165,8 +227,9 @@ html[data-native-style='liquid-glass'] :where(.ant-modal-mask, .ant-drawer-mask)
 
 @media (max-width: 760px) {
   :root[data-native-style='liquid-glass'] {
-    --glass-blur: blur(16px) saturate(130%);
-    --glass-blur-strong: blur(20px) saturate(138%);
+    /* 半径降级是性能考虑，保留；saturate 跟主块一起收，否则窄屏比宽屏更艳。 */
+    --glass-blur: blur(16px) saturate(118%);
+    --glass-blur-strong: blur(20px) saturate(126%);
   }
 }
 
