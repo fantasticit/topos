@@ -180,8 +180,14 @@ src={`data:${props.item.mediaType};base64,${props.item.bytes}`}
 - `ArtifactShelf`（`.../transcript/ArtifactShelf.tsx`）——`display: flex; flex-wrap: wrap` 的一列行。
 - **`preview.seam`**——`ArtifactPreviewInput` 早就有 `thumbnail` 与 `resource` 两格
   （`packages/topos-plugin-artifact/src/artifact/view.ts:32-37`），`artifact.published`
-  也早就能把它带上线（`announce.ts`）。**但全仓没有任何一个提供方**：
-  `PreviewSeam` 只在 `packages/topos-host/src/library-rpc.ts:261` 作为形参类型出现过，一处实现都没有。
+  也早就能把它带上线（`announce.ts`）。**但没有任何一个提供方认识图片。**
+
+  > **【2026-09-10 更正】** 这一条原文写的是「全仓没有任何一个提供方，`PreviewSeam`
+  > 只在 `library-rpc.ts:261` 作为形参类型出现过」——**说过头了**。接缝上一直有三个
+  > 提供方：`pdf-direct@1` 与 `libreoffice-pdf@1`（`topos-host/src/office-preview.ts`，
+  > 由 `host-process.ts` 装上）、以及命令行那一侧的文本摘录
+  > （`runtime-scopes.ts` 的 `createTextExcerptProvider`）。**缺的只是认识图片的那一个**，
+  > 已由 `topos-host/src/image-preview.ts` 补上（裁决见 `design.md` 的 D4b）。
 
 也就是说「转录里那张缩略图」的接缝**已经铺好了、没人接**。这条是缩略图那一屏该走的路，
 而不是在转录里再拉一次 1.9 MB 的原图（`library.retrieve` 回的是整份 base64，

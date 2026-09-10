@@ -117,7 +117,7 @@ D4 原文说「在 `notify` 那一处旁路收集」，实现落成了「`wait` 
 > 用户原话：「同样是调用 Claude Code agent，team 和外部 agent 的 UX 差距太大了，
 > **外部 agent 的 UX 更好、更清晰**，请重新设计 team 的 UX。」
 >
-> 初稿（**T-1 ～ T-6，v1，2026-09-10，状态：初稿（待确认）**）：
+> 初稿（**T-1 ～ T-6，v1，2026-09-10，状态：已确认**，2026-09-10 由用户确认）：
 > `assets/ux-team-transcript-v1.html` / `assets/ux-team-transcript-v1.png`。
 > 基线是 `topos-external-agent/assets/ux-transcript-ia-v2`（**已确认**）：三档密度、不折叠、
 > Motion 只用在「点一条动作看它的证据」上。v2 覆盖的是**一段转录里只有一个执行者**那一格，
@@ -185,8 +185,11 @@ D4 原文说「在 `notify` 那一处旁路收集」，实现落成了「`wait` 
 只靠底色区分就是「只靠颜色」，色盲用户读不出区别。用既有 `AgentBadge` / `ProviderIcon`
 的品牌标志那一档，区分两位靠**名字**。
 
-**缩进层级留作下一步**：它更能画出"是团长派出了这一位"这层关系，但需要改
-`app-transcript.module.css`，那份文件本轮由用户自己在改。
+**缩进层级已经补上**（用户解除那份样式表的避让之后）：成员段整段缩进一级
+（`.assistant[data-turn-owner='member']` 的 `margin-inline-start`），团长段与直接 `@` 段
+都留在外层——缩进说的是"被谁派出来的"，而直接 `@` 出来的那一位不从属于任何人。
+一级的值不是猜的：头像画布 28px + 段头间距 10px = 38px，成员段的头像因此正对团长的名字。
+**它一点颜色都不花**，色带那三条否决理由原样成立。
 
 ### D9. 状态判据只有一处，主 Agent 与外部 Agent 共用同一枚胶囊
 
@@ -242,10 +245,13 @@ D4 原文说「在 `notify` 那一处旁路收集」，实现落成了「`wait` 
 
 ### 已知口子（如实记）
 
-- **色带与缩进层级都没进实现**：前者被否掉（见 D8），后者需要改
-  `app-transcript.module.css`，本轮由用户自己在改，未碰。
+- **色带仍然不做**（被否掉，见 D8）；**缩进层级已在 2026-09-10 补上**——那份样式表的
+  避让解除之后，成员段缩进一级，实测数字记在 `tasks.md`。
 - **历史回放里成员段仍会沉到转录末尾**（缺口③的后半截）：`insertRow` 按运行标识回插，
   而团长整条历史共用一个回放运行标识。本轮只修了实时那一路。
-- `.status[data-assistant-status=...]` 那三条相位着色规则在
-  `app-transcript.module.css` 里成了死代码（`data-assistant-status` 已由
-  `data-turn-state` 取代），同样因为那份文件在避让清单上而没有清理。
+- ~~`.status[data-assistant-status=...]` 那三条相位着色规则成了死代码~~ **已删**
+  （2026-09-10）：核实过全仓没有任何一处再写出 `data-assistant-status` 这个属性
+  （`data-assistant-status-line` 是另一个属性，属性选择器匹配不到它），由
+  `turn-state-style.test.ts` 钉住"没有生产者"。同一轮里那枚状态胶囊的类名从
+  `.externalState` 改成 `.turnState`（它两边共用，名字不该只说一边），八档色从组件的
+  内联 `--tone` 注入搬回样式表、按 `data-turn-state` 挑。

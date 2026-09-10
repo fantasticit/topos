@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-scheme="light">
   <head>
     <meta charset="utf-8" />
-    <title>UX 初稿 v1 · Agent 产出的图片在对话流里长什么样</title>
+    <title>UX 初稿 v1（已确认 · 含实测修正）· Agent 产出的图片在对话流里长什么样</title>
     <!--
       **配色一律来自真实的 token 文件**，不在这份稿子里抄一份。
       抄一份的形态是：换皮肤时稿子留在旧配色上，评审看到的和产品长得不一样。
@@ -14,7 +14,11 @@
         padding: 32px;
         background: hsl(var(--background));
         color: hsl(var(--foreground));
-        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
         font-size: var(--fs-sm);
         line-height: var(--leading-message);
       }
@@ -124,7 +128,11 @@
         inset-inline: 0;
         inset-block-end: 0;
         padding: 12px 8px 5px;
-        background: linear-gradient(to top, hsl(var(--image-viewer-background) / 0.72), transparent);
+        background: linear-gradient(
+          to top,
+          hsl(var(--image-viewer-background) / 0.72),
+          transparent
+        );
         color: hsl(var(--image-viewer-foreground));
         font-size: var(--fs-2xs);
         white-space: nowrap;
@@ -322,9 +330,18 @@
   <body>
     <h1>Agent 产出的图片在对话流里长什么样</h1>
     <p class="lede">
-      UX 初稿 v1 · 对应
+      UX 初稿 v1 · <b>状态：已确认（2026-09-10）</b> · 对应
       <code>openspec/changes/topos-external-agent/diagnosis-image-delivery.md</code> 的毛病二。
       用户原话：「我想看图片，对话消息看不到」「我根本在对话历史预览不到文件」。
+    </p>
+    <p class="note">
+      <b>本文件在实现之后按 <code>rules/ux-design-principles.md</code> §6.3 改过两格</b>——
+      初稿与事实不符时以事实为准，不把错的东西实现出来。两处修正各自标着「实测修正」，
+      它们替代的是同一份文件 2026-09-10 04:46 的那一版：<br />
+      ① 状态⑤「已被后一版取代」原本画的是"被顶替的那一版降饱和留在原轮次"，
+      而转录<b>根本不留那一行</b>；<br />
+      ② 「<code>preview.seam</code> 全仓一个提供方都没有」这句话只对图片成立， PDF、Office
+      与文本摘录三个提供方一直都在。
     </p>
     <p class="note">
       <b>这一稿只有一条主张：图片产物在转录里默认就是一张看得见的图，不是一行要点开的文件名。</b>
@@ -334,7 +351,10 @@
 
     <!-- ══════════════════════════════════════════════════════ -->
     <h2>一 · 静止态：转录里的图片产物</h2>
-    <p class="lede">四张是现场的真实批次（<code>page-52 / page-99 / page-99-selected / page-100</code>，各 1.3–1.9 MB、2342×1318）。</p>
+    <p class="lede">
+      四张是现场的真实批次（<code>page-52 / page-99 / page-99-selected / page-100</code>，各 1.3–1.9
+      MB、2342×1318）。
+    </p>
 
     <div class="grid">
       <figure class="plate" style="margin: 0">
@@ -397,7 +417,9 @@
             </figure>
           </div>
         </div>
-        <figcaption>四张 → 2×2 网格，每格 16:9 裁切（<code>object-fit: cover</code>），整块跟着转录列宽</figcaption>
+        <figcaption>
+          四张 → 2×2 网格，每格 16:9 裁切（<code>object-fit: cover</code>），整块跟着转录列宽
+        </figcaption>
       </figure>
 
       <figure class="plate" style="margin: 0">
@@ -425,23 +447,57 @@
       <figure class="plate" style="margin: 0">
         <div class="surface">
           <div class="speaker"><span class="dot"></span><span>象外</span></div>
-          <p class="body-text">这一轮跑出十四张对照图。</p>
+          <p class="body-text">这一轮跑出七张对照图。</p>
           <div class="shots" data-count="4">
-            <div class="shot"><svg viewBox="0 0 160 90"><rect width="160" height="90" fill="hsl(var(--muted))" /><circle cx="80" cy="45" r="22" fill="hsl(var(--tone-cyan))" opacity="0.5" /></svg></div>
-            <div class="shot"><svg viewBox="0 0 160 90"><rect width="160" height="90" fill="hsl(var(--muted))" /><rect x="30" y="24" width="100" height="42" fill="hsl(var(--tone-green))" opacity="0.5" /></svg></div>
-            <div class="shot"><svg viewBox="0 0 160 90"><rect width="160" height="90" fill="hsl(var(--muted))" /><path d="M20 70 L60 30 L100 55 L140 20" stroke="hsl(var(--tone-amber))" stroke-width="4" fill="none" /></svg></div>
-            <div class="more">另有 11 张<br />在「我的文件」中查看</div>
+            <div class="shot">
+              <svg viewBox="0 0 160 90">
+                <rect width="160" height="90" fill="hsl(var(--muted))" />
+                <circle cx="80" cy="45" r="22" fill="hsl(var(--tone-cyan))" opacity="0.5" />
+              </svg>
+            </div>
+            <div class="shot">
+              <svg viewBox="0 0 160 90">
+                <rect width="160" height="90" fill="hsl(var(--muted))" />
+                <rect
+                  x="30"
+                  y="24"
+                  width="100"
+                  height="42"
+                  fill="hsl(var(--tone-green))"
+                  opacity="0.5"
+                />
+              </svg>
+            </div>
+            <div class="shot">
+              <svg viewBox="0 0 160 90">
+                <rect width="160" height="90" fill="hsl(var(--muted))" />
+                <path
+                  d="M20 70 L60 30 L100 55 L140 20"
+                  stroke="hsl(var(--tone-amber))"
+                  stroke-width="4"
+                  fill="none"
+                />
+              </svg>
+            </div>
+            <div class="more">另有 4 张图片未在此展示<br />在「我的文件」中查看</div>
           </div>
         </div>
-        <figcaption>超过 <b>4</b> 张 → 画前 3 张 + 一格入口。上限与既有 <code>TURN_ARTIFACT_LIMIT</code> 是两件事：那一条数的是行，这一条数的是格</figcaption>
+        <figcaption>
+          超过 <b>4</b> 张 → 画前 3 张 + 一格入口。上限与既有
+          <code>TURN_ARTIFACT_LIMIT</code> 是两件事：那一条数的是行，这一条数的是格
+        </figcaption>
       </figure>
     </div>
 
     <p class="note">
       <b>缩略图从哪儿来：<code>preview.seam</code>，不是转录自己去拉原图。</b>
-      <code>ArtifactPreviewInput</code> 早就有 <code>thumbnail</code> 与 <code>resource</code> 两格，
-      <code>artifact.published</code> 也早就能把它带上线——全仓只是没有任何一个提供方。
-      转录直接拉 1.9 MB×4 的原图是明确不接受的形态（<code>use-session-library.ts</code> 记着那笔 13.4 MB 的账）。
+      <code>ArtifactPreviewInput</code> 早就有 <code>thumbnail</code> 与
+      <code>resource</code> 两格，
+      <code>artifact.published</code>
+      也早就能把它带上线。<b>【实测修正】</b>接缝上原本就有三个提供方 （<code>pdf-direct@1</code> /
+      <code>libreoffice-pdf@1</code> / 文本摘录），
+      <b>缺的只是认识图片的那一个</b>——初稿里「全仓一个提供方都没有」这句话说过头了。 转录直接拉 1.9
+      MB×4 的原图是明确不接受的形态（<code>use-session-library.ts</code> 记着那笔 13.4 MB 的账）。
     </p>
 
     <!-- ══════════════════════════════════════════════════════ -->
@@ -458,16 +514,24 @@
             <svg viewBox="0 0 160 90" style="width: 100%; height: 100%">
               <rect width="160" height="90" fill="hsl(var(--muted))" />
               <g fill="hsl(var(--tone-blue))" opacity="0.75">
-                <path d="M18 30 L46 22 L46 68 L18 60 Z" /><path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" /><path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" /><path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
+                <path d="M18 30 L46 22 L46 68 L18 60 Z" />
+                <path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" />
+                <path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" />
+                <path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
               </g>
             </svg>
           </div>
           <div class="tile" style="inset: 24px 24px 130px 200px; opacity: 0.5"></div>
           <div class="tile" style="inset: 130px 200px 24px 24px; opacity: 0.5"></div>
           <div class="tile" style="inset: 130px 24px 24px 200px; opacity: 0.5"></div>
-          <div class="arrow" style="inset-block-start: 60px; inset-inline-start: 66px">▲ 点这里</div>
+          <div class="arrow" style="inset-block-start: 60px; inset-inline-start: 66px">
+            ▲ 点这里
+          </div>
         </div>
-        <figcaption><b>帧 1 · 点击前</b>——四格静止；指针落在任意一格上时该格轻微抬起（<code>scale 1.02</code>，120ms）</figcaption>
+        <figcaption>
+          <b>帧 1 · 点击前</b>——四格静止；指针落在任意一格上时该格轻微抬起（<code>scale 1.02</code
+          >，120ms）
+        </figcaption>
       </figure>
 
       <figure class="plate" style="margin: 0">
@@ -477,13 +541,20 @@
             <svg viewBox="0 0 160 90" style="width: 100%; height: 100%">
               <rect width="160" height="90" fill="hsl(var(--muted))" />
               <g fill="hsl(var(--tone-blue))" opacity="0.75">
-                <path d="M18 30 L46 22 L46 68 L18 60 Z" /><path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" /><path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" /><path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
+                <path d="M18 30 L46 22 L46 68 L18 60 Z" />
+                <path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" />
+                <path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" />
+                <path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
               </g>
             </svg>
           </div>
-          <div class="arrow" style="inset-block-end: 46px; inset-inline-end: 92px">↗ 向中心放大</div>
+          <div class="arrow" style="inset-block-end: 46px; inset-inline-end: 92px">
+            ↗ 向中心放大
+          </div>
         </div>
-        <figcaption><b>帧 2 · 过渡中（约 t=120ms）</b>——同一块内容在放大，遮罩同步淡入；其余三格留在原位不动</figcaption>
+        <figcaption>
+          <b>帧 2 · 过渡中（约 t=120ms）</b>——同一块内容在放大，遮罩同步淡入；其余三格留在原位不动
+        </figcaption>
       </figure>
 
       <figure class="plate" style="margin: 0">
@@ -493,30 +564,45 @@
             <svg viewBox="0 0 160 90" style="width: 100%; height: 100%">
               <rect width="160" height="90" fill="hsl(var(--image-viewer-background))" />
               <g fill="hsl(var(--tone-blue))" opacity="0.85">
-                <path d="M18 30 L46 22 L46 68 L18 60 Z" /><path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" /><path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" /><path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
+                <path d="M18 30 L46 22 L46 68 L18 60 Z" />
+                <path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" />
+                <path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" />
+                <path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
               </g>
             </svg>
             <div class="caption">page-99.png · 2342×1318 · 1.9 MB · 第 2 / 4 张</div>
           </div>
           <div class="closebtn">Esc 关闭</div>
-          <div class="arrow" style="inset-block-end: 6px; inset-inline-start: 20px">← → 切上一张 / 下一张</div>
+          <div class="arrow" style="inset-block-end: 6px; inset-inline-start: 20px">
+            ← → 切上一张 / 下一张
+          </div>
         </div>
-        <figcaption><b>帧 3 · 展开</b>——铺满可视区（留 24px 边），底部一行事实；<code>Esc</code> / 点遮罩 / 再点图都按同一条路径缩回原格</figcaption>
+        <figcaption>
+          <b>帧 3 · 展开</b>——铺满可视区（留 24px 边），底部一行事实；<code>Esc</code> / 点遮罩 /
+          再点图都按同一条路径缩回原格
+        </figcaption>
       </figure>
     </div>
 
     <h3>运动参数（只写在一处，与内嵌文件卡同一套曲线）</h3>
     <dl class="spec">
-      <dt>放大</dt><dd>240ms <code>cubic-bezier(0.2, 0, 0, 1)</code>，位置与尺寸同时补间（FLIP）</dd>
-      <dt>遮罩</dt><dd>140ms <code>ease-out</code>，与放大同时起步、先到</dd>
-      <dt>底部事实行</dt><dd>延迟 80ms 后 120ms 淡入——先把图交出去，字随后到</dd>
-      <dt>缩回</dt><dd>200ms 同一曲线；比放大快，因为用户此刻已经知道要去哪儿</dd>
-      <dt>指针悬停</dt><dd>120ms <code>scale(1.02)</code>；触摸设备上不存在这一档</dd>
+      <dt>放大</dt>
+      <dd>240ms <code>cubic-bezier(0.2, 0, 0, 1)</code>，位置与尺寸同时补间（FLIP）</dd>
+      <dt>遮罩</dt>
+      <dd>140ms <code>ease-out</code>，与放大同时起步、先到</dd>
+      <dt>底部事实行</dt>
+      <dd>延迟 80ms 后 120ms 淡入——先把图交出去，字随后到</dd>
+      <dt>缩回</dt>
+      <dd>200ms 同一曲线；比放大快，因为用户此刻已经知道要去哪儿</dd>
+      <dt>指针悬停</dt>
+      <dd>120ms <code>scale(1.02)</code>；触摸设备上不存在这一档</dd>
     </dl>
 
     <!-- ══════════════════════════════════════════════════════ -->
     <h2>三 · 减少动态效果（<code>prefers-reduced-motion: reduce</code>）</h2>
-    <p class="lede">位移与补间全部撤掉。位置关系改由<b>结构</b>表达，而不是由用户看见运动去推断。</p>
+    <p class="lede">
+      位移与补间全部撤掉。位置关系改由<b>结构</b>表达，而不是由用户看见运动去推断。
+    </p>
     <div class="grid">
       <figure class="plate" style="margin: 0">
         <div class="stage">
@@ -532,7 +618,10 @@
             <svg viewBox="0 0 160 90" style="width: 100%; height: 100%">
               <rect width="160" height="90" fill="hsl(var(--image-viewer-background))" />
               <g fill="hsl(var(--tone-blue))" opacity="0.85">
-                <path d="M18 30 L46 22 L46 68 L18 60 Z" /><path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" /><path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" /><path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
+                <path d="M18 30 L46 22 L46 68 L18 60 Z" />
+                <path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" />
+                <path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" />
+                <path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
               </g>
             </svg>
             <div class="caption">page-99.png · 第 2 / 4 张 · 来自上方第 2 格</div>
@@ -592,25 +681,34 @@
             未取到该文件的内容快照：它可能已被清理，或当前无法读取。请在「我的文件」中确认这份文件是否仍然可用，然后重试。
           </p>
         </div>
-        <figcaption><b>④ 取不到内容</b>——三段式（发生了什么 / 为什么 / 下一步），沿用内嵌文件卡那一句</figcaption>
+        <figcaption>
+          <b>④ 取不到内容</b>——三段式（发生了什么 / 为什么 / 下一步），沿用内嵌文件卡那一句
+        </figcaption>
       </figure>
 
       <figure class="plate" style="margin: 0">
         <div class="surface" style="width: 260px">
-          <figure class="shot" data-state="stale" style="margin: 0">
+          <figure class="shot" style="margin: 0">
             <svg viewBox="0 0 160 90">
               <rect width="160" height="90" fill="hsl(var(--muted))" />
               <g fill="hsl(var(--tone-blue))">
-                <path d="M18 30 L46 22 L46 68 L18 60 Z" /><path d="M52 24 L78 19 L78 71 L52 66 Z" />
+                <path d="M18 30 L46 22 L46 68 L18 60 Z" />
+                <path d="M52 24 L78 19 L78 71 L52 66 Z" />
               </g>
             </svg>
-            <span class="badge">已有更新版本</span>
-            <figcaption>page-99.png · 这一轮的版本</figcaption>
+            <span class="badge">修改</span>
+            <figcaption>page-99.png · 2342×1318</figcaption>
           </figure>
         </div>
         <figcaption>
-          <b>⑤ 已被后一版取代</b>——<b>留在原轮次不删</b>（它是那一轮的事实），降饱和 + 明确标记；
-          点开时新旧两版并排，与内嵌文件卡的「改前 / 改后」同一套
+          <b>⑤ 这一版顶替了上一版</b> <b>【实测修正，替代 04:46 那一版的「已被后一版取代」】</b
+          ><br />
+          初稿画的是另一头：被顶替的那一版降饱和留在原轮次。<b>转录不留它</b>——
+          <code>transcript-model.ts</code> 的 <code>rowHasSurface</code> 把
+          <code>status === 'superseded'</code> 的产物行整行滤掉（「一件事一张卡」是既有裁决），
+          资料库那一路也按同一个集合去重。所以屏幕上能标的只有<b>新的这一格</b>，
+          标的内容是「这是一次修改」，用词与内嵌文件卡的「新增 / 修改」同一套。<br />
+          缺省态（新增）<b>不摆标记</b>：缺省不需要标记。
         </figcaption>
       </figure>
     </div>
@@ -640,27 +738,33 @@
       </tr>
       <tr>
         <td><code>preview.seam</code></td>
-        <td><b>新接一个提供方</b>（桌面宿主）</td>
-        <td>接缝与 <code>thumbnail</code> 两格早就在，缺的只是提供方；缺省不接时降级成 ③ 那一档</td>
+        <td><b>新接一个认识图片的提供方</b>（桌面宿主，缺省装上）</td>
+        <td>
+          接缝与 <code>thumbnail</code> 那一格早就在，缺的只是认识图片的那个提供方；
+          没接的宿主（命令行）降级成 ③ 那一档
+        </td>
       </tr>
       <tr>
         <td>放大查看器</td>
         <td><b>新写</b>，但只写壳</td>
-        <td>正文是 <code>LibraryPreviewBody</code>；壳负责 FLIP、遮罩、左右切换与 <code>Esc</code></td>
+        <td>
+          正文是 <code>LibraryPreviewBody</code>；壳负责 FLIP、遮罩、左右切换与 <code>Esc</code>
+        </td>
       </tr>
     </table>
 
     <p class="note">
       <b>没被采纳的两个更省事的做法，记在这里：</b>
-      ①「在内嵌文件卡里默认展开图片档」——一轮四张就是四次 1.9 MB 的取回，且展开态高度 420px×4 会把正文挤出屏幕；
-      ②「点文件名打开右侧预览栏」——那正是今天的形态，用户的原话就是冲它来的。
+      ①「在内嵌文件卡里默认展开图片档」——一轮四张就是四次 1.9 MB 的取回，且展开态高度 420px×4
+      会把正文挤出屏幕； ②「点文件名打开右侧预览栏」——那正是今天的形态，用户的原话就是冲它来的。
     </p>
     <h2>六 · 亮 / 暗两档</h2>
     <p class="lede">
       整份稿子一个颜色字面量都没有，全部走 <code>tokens.css</code>。
       <b>暗色档由 <code>:root[data-scheme='dark']</code> 切，只作用在根元素上</b>——
-      所以它没法在同一张图里并排画一块「暗色的局部」，那样画出来的是假的。
-      暗色档整页另出一张：<code>ux-image-in-transcript-v1-dark.png</code>
+      所以它没法在同一张图里并排画一块「暗色的局部」，那样画出来的是假的。 暗色档整页另出一张：<code
+        >ux-image-in-transcript-v1-dark.png</code
+      >
       （同一份 HTML，打开时在地址后加 <code>#dark</code>）。
     </p>
     <script>
