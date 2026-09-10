@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
 import { createExternalManager } from '@/task-manager.js';
 import type { ProviderTurn } from '@/ports.js';
-import type { DispatchExternalTask } from '@/task-types.js';
 import { EXTERNAL_LANGUAGE_DIRECTIVE } from '@/conversation-context.js';
 import { managerFixture, promptBody } from '@test/manager-fixture.js';
 
@@ -190,10 +189,11 @@ it('外部 Agent 的每一轮都带上语言规矩，有没有对话历史都带
      * **另一条分支是「不带 `delivery` 这一格」，不是别的值。** `DispatchExternalTask`
      * 上它的类型就是 `'conversation' | undefined`——我先前在这里写了 `'inbox'`，
      * `tsconfig.build.json` 不含测试树所以没照出来，是含测试树的那一次 `tsc` 抓到的。
+     *
+     * `fixture.request` 本来就不带这一格，所以直接用它——中间那版 `delete` 是空操作，
+     * 复审指出后去掉。
      */
-    const withoutDelivery: DispatchExternalTask = { ...fixture.request };
-    delete (withoutDelivery as { delivery?: unknown }).delivery;
-    const direct = await manager.dispatch(withoutDelivery, async () => true);
+    const direct = await manager.dispatch(fixture.request, async () => true);
     await manager.wait(direct.id, 'owner');
 
     expect(fixture.prompts.length).toBeGreaterThanOrEqual(2);

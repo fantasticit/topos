@@ -868,12 +868,32 @@ flex / grid 子项的 `min-width` 缺省是 `auto`，这条链上任何一环漏
 没有版本状态、没有内嵌进本文件。`rules/ux-design-workflow.md` 要求初稿必须在 `design.md`
 与 `specs/*/spec.md` 内嵌并标明「屏幕编号 / 版本 / 日期 / 状态 / 设计源」。**这是缺口，补录如下。**
 
-| 屏幕                          | 资产                                      | 版本 · 日期     | 状态                              |
-| ----------------------------- | ----------------------------------------- | --------------- | --------------------------------- |
-| S24 输入框 `@` 收件人菜单     | `assets/ux-recipient-menu-v1.{html,png}`  | v1 · 2026-09-09 | 已实现（`RecipientOptions.tsx`）  |
-| S25 外部 Agent 那一轮的执行卡 | `assets/ux-external-turn-v1.{html,png}`   | v1 · 2026-09-09 | **被 S26 取代**                   |
-| S26 执行卡五态                | `assets/ux-external-states-v2.{html,png}` | v2 · 2026-09-09 | 已实现；**取代 S25**              |
-| S27 转录信息架构（折叠版）    | `assets/ux-transcript-ia-v1.{html,png}`   | v1 · 2026-09-10 | **被 `ux-transcript-ia-v2` 取代** |
+| 屏幕                          | 资产                                                                  | 版本 · 日期     | 状态                              |
+| ----------------------------- | --------------------------------------------------------------------- | --------------- | --------------------------------- |
+| S24 输入框 `@` 收件人菜单     | `assets/ux-recipient-menu-v1.html` · `assets/recipient-menu-v1.png`   | v1 · 2026-09-09 | 已实现（`RecipientOptions.tsx`）  |
+| S25 外部 Agent 那一轮的执行卡 | `assets/ux-external-turn-v1.html` · `assets/external-turn-v1.png`     | v1 · 2026-09-09 | **被 S26 取代**                   |
+| S26 执行卡五态                | `assets/ux-external-states-v2.html` · `assets/external-states-v2.png` | v2 · 2026-09-09 | 已实现；**取代 S25**              |
+| S27 转录信息架构（折叠版）    | `assets/ux-transcript-ia-v1.html` · `assets/ux-transcript-ia-v1.png`  | v1 · 2026-09-10 | **被 `ux-transcript-ia-v2` 取代** |
+
+> **文件名不统一是既有事实**：三份的 PNG 没有 `ux-` 前缀，HTML 有。表里写的是磁盘上真实的
+> 名字——补录这一节的全部意义就是不让文档说假话，而**第一版用了 `{html,png}` 花括号简写，
+> 指向了三个不存在的路径**，被复审抓到。
+
+**S24 · 输入框 `@` 收件人菜单**
+
+![S24 收件人菜单 v1](assets/recipient-menu-v1.png)
+
+**S25 · 外部 Agent 执行卡（被 S26 取代）**
+
+![S25 外部 Agent 执行卡 v1](assets/external-turn-v1.png)
+
+**S26 · 执行卡五态**
+
+![S26 执行卡五态 v2](assets/external-states-v2.png)
+
+**S27 · 转录信息架构（折叠版，被 v2 取代）**
+
+![S27 转录信息架构 v1](assets/ux-transcript-ia-v1.png)
 
 **S27 为什么被取代**：v1 用折叠解决「过程行太多」，而病灶是过程行与结论**一样重**——
 折叠解决了数量，代价是把可见性一起拿走。v2 改为三档密度、一条不藏，已经用户确认。

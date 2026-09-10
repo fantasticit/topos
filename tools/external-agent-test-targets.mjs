@@ -47,8 +47,12 @@ const EXTERNAL_UI_FILES = [
   'src/features/external-agent/data/port.ts',
   'src/features/external-agent/index.ts',
   'src/features/external-agent/model/types.ts',
-  // `provider-icons.ts` 已搬去 `@topos/ui` 的 `shared/ui/provider-brand-icons.ts`；
-  // 跨了包，本表（只映射 topos-app 内的路径）管不着它，删掉死项而不是留一条永不命中的映射。
+  // 从前叫 `features/external-agent/model/provider-icons.ts`，搬到了共享层。
+  // **它仍在 topos-app 内**（`packages/topos-app/src/shared/ui/`），本表映射得了——
+  // 这一项一度被误删，理由写的是"跨了包"，而那句话是错的：`ls` 一下就知道。
+  // 未映射的文件在 `affected-tests.mjs` 里的处置是**选零条用例**且不作声，
+  // 而这个文件被收件人菜单、转录与外部 Agent 中心三处 import。
+  'src/shared/ui/provider-brand-icons.ts',
   'src/features/external-agent/ui/ExternalAgentCenter.tsx',
   'src/features/external-agent/ui/ExternalComposer.tsx',
   'src/features/external-agent/ui/ExecutionLogTimeline.tsx',

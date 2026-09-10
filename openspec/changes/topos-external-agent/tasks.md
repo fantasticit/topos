@@ -259,3 +259,31 @@
 - **提交顺序**：按 `rules/ux-design-workflow.md`，初稿与 spec 应单独成一个提交、实现在其后。
   本轮初稿早于实现产出（04:46 vs 06:30），但**未代为提交**；落地时须拆成两个提交，
   且第二个提交要带上按 §6.3 回改初稿的那一次。
+
+## 已知口子（复审补记，2026-09-10）
+
+- **`--no-session-persistence` 也在迁移中丢了，且此前连账都没记。** `main` 的
+  `agent-delegate.ts` 旧 argv 是三格：`--permission-mode` + `--permission-prompts none`
+  - `--no-session-persistence`。本轮只找回中间那一格，并在提交信息里写成「漏了与它成对的
+    另一半」——**口径不准，实际漏了两格**。第三格大概率是有意去掉的（插件靠
+    `--resume turn.sessionId` 做多轮追加，禁持久化就没法 resume），但副作用是真的：
+    成员执行现在整条走 `providers/claude.ts`，**每一次成员运行都会在磁盘上落一份 CLI 会话记录**，
+    旧路径明确不落。要不要保留由用户裁决。
+- **`--permission-prompts none` 在旧版 `claude` 上会硬失败，而 `check.ts` 不校验版本下限。**
+  它只把 `--version` 的输出记下来。装着不认识这个参数的 `claude` 的用户，检测那一屏照样
+  显示可用，然后每一次派活都拿到 `unknown option`。`main` 上这一格只在成员那条路上，
+  现在外部 Agent 委派与团队成员**两条路一起中招**。版本号已经拿在手里，加一条下限判断成本接近零。
+- **`tools.ts` 的 dispatch 会泄漏一条外部会话。** 对象字面量按书写次序求值，
+  `sessionId: await options.createSession(...)` 排在 `text: requiredText(input.task, '任务')`
+  之前——任务正文为空的失败委派仍会在宿主留下一条没人用的会话。
+- **「工作树不得落在源仓库内」这道闸在符号链接路径下失效。** `repository` 走了 `realpath`、
+  `worktree` 走的是 `path.resolve(git.options.root, …)`；macOS 上 `/var` → `/private/var`，
+  两侧形态不同时 `path.relative` 判成「在仓库外」而放行。
+  `test/node/workspace-materialize.test.ts` 里要先 `realpath` 过才能让这道闸开火。
+- **`json-rpc.ts` 超时回调里的 `pending.delete(id)` 没有用例守得住。** 待办表私有、
+  对已结算的 promise 再 resolve 是静默空操作，这一层观测不到。守它需要把待办表暴露出来
+  或换一层测——本轮没做，断言已挪到有区分力的那一层（超时说得出方法名 + 超时后连接照常收发）。
+- **`tools/external-agent-test-targets.mjs` 曾误删 `provider-brand-icons.ts` 的映射**，
+  理由写的是「跨了包」而那句话是错的（文件就在 `topos-app/src/shared/ui/`）。已修正。
+  这条值得记着的原因是失败形态：`affected-tests.mjs` 对未映射文件的处置是**选零条用例且不作声**，
+  而本仓没有 CI，这个钩子就是全部门禁——**门禁自己坏掉时没有任何东西会说话**。
