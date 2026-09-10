@@ -1,3 +1,22 @@
+import { EXTERNAL_LANGUAGE_DIRECTIVE } from '@topos/plugin-external-agent';
+
+/**
+ * 交付文本里**正文那一段**——把恒定的语言规矩后缀精确剥掉。
+ *
+ * 每一轮末尾都跟着 `EXTERNAL_LANGUAGE_DIRECTIVE`（插件的 `task-execution.ts` 加的）。
+ * 那一段**确实进了模型请求，因此也确实该记进日志**（「模型可见即已记录」）——所以
+ * 要改的是这些断言，不是实现。它们守的各自是别的事：交付了几轮、追加队列有没有被
+ * 取消带走、日志与真正发出去那份对不对得上。把这句规矩再钉一遍只会让它们和
+ * 插件那侧「带没带语言规矩」那条用例在同一件事上互相绑死。
+ *
+ * **常量从包入口引，不在这里抄一份字面量**：抄一份的话两处会各自变，而改错那一次
+ * 的现象是「用例仍然绿、断的却是一句已经不存在的话」。
+ */
+export function promptBody(text: string): string {
+  const suffix = `\n\n${EXTERNAL_LANGUAGE_DIRECTIVE}`;
+  return text.endsWith(suffix) ? text.slice(0, -suffix.length) : text;
+}
+
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';

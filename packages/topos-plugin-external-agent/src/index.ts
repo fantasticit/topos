@@ -6,6 +6,14 @@ export * from './task-manager.js';
 export * from './task-journal.js';
 export * from './workspace.js';
 export * from './authorization.js';
+/*
+ * **语言规矩那一句要能被外部引到。**
+ *
+ * 宿主那一侧的用例要断「交付出去的那份与日志里那份逐字相同」，而交付文本末尾跟着
+ * 这句规矩。让宿主自己抄一份字面量的话，两处会在不同的时候各自变，而改错那一次的
+ * 现象是"用例仍然绿、断的却是一句已经不存在的话"。
+ */
+export { EXTERNAL_LANGUAGE_DIRECTIVE } from './conversation-context.js';
 export * from './delivery.js';
 export * from './runtime.js';
 export * from './tools.js';
