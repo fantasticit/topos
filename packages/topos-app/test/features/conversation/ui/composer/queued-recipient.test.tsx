@@ -60,9 +60,10 @@ it('编辑排队指令时显示并锁定原目录，保存后继续使用该目�
       }}
     />,
   );
-  const directory = (await screen.findByLabelText('外部任务执行目录')) as HTMLInputElement;
-  expect(directory.value).toBe('D:/original');
-  expect(directory.readOnly).toBe(true);
+  const directory = await screen.findByRole('button', { name: '选择执行目录' });
+  expect(directory.hasAttribute('disabled')).toBe(true);
+  await userEvent.click(directory);
+  expect(onProjectChange).not.toHaveBeenCalled();
   await userEvent.click(document.querySelector('[data-composer-send="send"]')!);
   await waitFor(() => expect(onCommitEdit).toHaveBeenCalled());
   expect(onProjectChange).toHaveBeenCalledWith('D:/original');

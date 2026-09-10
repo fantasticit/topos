@@ -70,7 +70,7 @@ export function RecipientDirectory(props: {
       <Tooltip
         title={
           recipients.projectLocked
-            ? '正在编辑排队指令，执行目录已锁定'
+            ? `执行目录已锁定：${recipients.project || '当前工作区目录'}`
             : recipients.project || '使用当前工作区目录'
         }
       >

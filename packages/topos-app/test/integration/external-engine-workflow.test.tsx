@@ -53,6 +53,9 @@ it('从当前输入框选择外部执行者，无主模型也通过原会话提�
     if (method === 'external-agent.tasks') {
       return [];
     }
+    if (method === 'external-agent.directories') {
+      return { path: 'D:/project', locations: [], directories: [], truncated: false };
+    }
     if (method === 'session.create') {
       return { sessionId: 'parent', workspaceId: 'workspace', phase: 'idle' };
     }
@@ -98,8 +101,12 @@ it('从当前输入框选择外部执行者，无主模型也通过原会话提�
   expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'external-agents' });
   await user.click(await screen.findByRole('option', { name: /Codex/u }));
   await user.keyboard('执行任务');
-  await user.click(screen.getByRole('button', { name: '更改目录' }));
-  await user.type(screen.getByLabelText('外部任务执行目录'), 'D:/project');
+  await user.click(screen.getByRole('button', { name: '选择执行目录' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '选择此目录' }).hasAttribute('disabled')).toBe(false),
+  );
+  await user.click(screen.getByRole('button', { name: '选择此目录' }));
+  expect(call).toHaveBeenCalledWith('external-agent.directories', { workspaceId: 'workspace' });
   await user.click(document.querySelector('[data-composer-send="send"]')!);
   await waitFor(() =>
     expect(call).toHaveBeenCalledWith('session.create', { workspaceId: 'workspace' }),
