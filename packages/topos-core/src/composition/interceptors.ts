@@ -123,6 +123,14 @@ export const RUN_INTERCEPTOR_ORDERS = Object.freeze({
   'work-injection': 30,
   'memory-injection': 40,
   'subagent-inbox': 50,
+  /*
+   * **语言提醒排在所有注入之后**：先后由 seq 决定（谁最后写事件谁排后面），而这条
+   * 约束的全部意义就在位置上——它要贴着这一轮的用户消息，不是待在几千 token 之前的
+   * 系统提示里（理由与 907 条实测分布见 `session/language-reminder.ts`）。
+   *
+   * 又必须在估算（60）之前：那一步要把本步真正发出去的东西算进预算。
+   */
+  'language-reminder': 55,
   'context-pressure': 60,
   'memory-organizer': 70,
 });

@@ -222,6 +222,11 @@ export { installAgentExtensions } from './agent-extensions.js';
  * 顺序由显式 `order` 回答，不再是 `start()` 里那个数组字面量的书写顺序。
  */
 export type { RunInterceptor, RunInterceptorContext } from './interceptors.js';
+/*
+ * **这一行既是导出，也是注册**：语言提醒那条拦截器在模块加载时登记自己
+ * （理由同 `session/index.ts` 里那一段——没人 import 就等于没装）。
+ */
+export { attachLanguageReminder } from './language-reminder.js';
 export {
   RUN_INTERCEPTOR_ORDERS,
   attachRunInterceptors,

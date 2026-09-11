@@ -65,6 +65,21 @@ export {
  * **`Projection` 转出、`PROVENANCE` 不转出**：能力块交纯数据，印章由 core 盖。
  */
 export type { ModelVisibleProjector, Projection } from './model-visible.js';
+/*
+ * **语言提醒：这一行既是导出，也是注册。**
+ *
+ * 它的投影规则在模块加载时登记（与 core 自带那四条同一形态）。没有任何一处 import
+ * 它的话，注册压根不发生——有实现、有用例、有导出、全仓零调用者，本仓点名过这种事故
+ * （`rules/tdd-workflow.md` 的 Wire）。
+ */
+export {
+  LANGUAGE_REMINDER_EVENT,
+  LANGUAGE_REMINDER_TEXT,
+  languageReminderEvent,
+  projectLanguageReminder,
+  type LanguageReminderEvent,
+  type LanguageReminderPayload,
+} from './language-reminder.js';
 export {
   MODEL_VISIBLE_DUPLICATE_CODE,
   ModelVisibleRegistryError,

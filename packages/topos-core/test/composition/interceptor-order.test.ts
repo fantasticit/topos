@@ -141,24 +141,30 @@ describe('拦截器按显式 order 展开', () => {
       );
     }
     /*
-     * **core 自己一条都不装了。**
+     * **core 自己不装任何一块能力。**
      *
-     * 表有八行，八行的实现今天分属五个插件包：`spill` / `context-compaction` /
+     * 表有九行，其中八行的实现分属五个插件包：`spill` / `context-compaction` /
      * `context-pressure`（`@topos/plugin-context`）、`memory-injection` / `memory-organizer`
      * （`-memory`）、`work-injection`（`-work`）、`output-collector`（`-artifact`）、
      * `subagent-inbox`（`-subagent`，且它是一条**运行级**拦截器，由派生运行扩展在
      * 安装时交出来）。表留在 core 是因为**上面那两条相对次序是跨包约束**，
      * 放进任一包都会立刻变成几份可以各自漂移的真相。
      *
-     * 于是"表里每一行都注册上了"这句话在 core 单独跑时是**恒假**的，在装了插件的
-     * 进程里才成立——那条跨包不变量由
-     * `packages/topos-plugin-context/test/interceptor-seating.test.ts` 守着。
+     * ## 这条断言从"空表"收窄成了"白名单"（2026-09-10）
      *
-     * **这里断言的是空表，而空表是有牙的**：它钉住"core 不许自带拦截器"。加一条
-     * 回来（哪怕只是把某个插件的实现搬回来图省事）当场红——那正是本次改造的验收点，
-     * `agent.ts` 与本文件从此都不认识任何一块能力。
+     * 原来断的是 `[]`，理由写着"core 不许自带拦截器"。**那句话的本意是"core 不认识
+     * 任何一块能力"**——被它挡住的八条实现，每一条都是一块能力（记忆、工作项、子代理、
+     * 产物、上下文）。
+     *
+     * `language-reminder` 不是能力：它是**运行时对模型的基本约束**，与
+     * `prompts/90-language.md` 同源，而那一节也在 core、也没人主张把它外置。把它塞进
+     * 任意一个插件的后果是明确的——**没装那个插件的部署静默失去这条约束**，
+     * 而语言是所有部署都要的。
+     *
+     * **牙齿一颗没掉**：名单是穷举的，任何人把某个插件的实现搬回 core 图省事，
+     * 这一条当场红；往名单里加一行则必须在这里写明"它为什么不是一块能力"。
      */
-    expect(builtin).toEqual([]);
+    expect(builtin).toEqual(['language-reminder']);
   });
 });
 
