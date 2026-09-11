@@ -40,9 +40,7 @@
  * `extensionDisplayEvent`（记忆那块的「部分记忆未载入」就是那么来的）。这一条不发，
  * 因此用户看不见——用户要看的是模型说的话，不是运行时对模型的碎碎念。
  */
-import type { Disposer } from '../registry/disposer.js';
-
-import { registerModelVisibleEvent, type Projection } from './model-visible.js';
+import type { Projection } from './model-visible.js';
 import type { ExtensionEvent } from './types.js';
 
 /** 线上类型。**带 `topos.` 前缀**，与本仓其余扩展事件同一形态。 */
@@ -102,12 +100,14 @@ export function projectLanguageReminder(event: LanguageReminderEvent): Projectio
   };
 }
 
-/**
- * 登记投影规则。**在模块加载时登记一次**，与 core 自带那四条同一形态——注册表与它的
- * 内置项分家就会出现"谁先被 import 决定表里有没有东西"的加载顺序地雷。
+/*
+ * **登记发生在 `model-visible.ts` 里**，与 core 自带那四条并排——不在这里。
+ *
+ * 此前是在本文件末尾自注册的，后果实测过：`test/session/model-visible.test.ts` 那条
+ * 「每个注册进来的键都有样本」的跳闸**扫不到它**——那个用例的模块图里没有任何一处
+ * import 本文件，于是 `modelVisibleKeys()` 里就没有这个键，断言恒真地绿。
+ * D3「投影不得凭空拼接」的机检因此对这个投影器整个跳过了，而真实进程里它注册着。
+ *
+ * 这正是 `model-visible.ts` 开头那段「注册表与它的内置项分家会出现加载顺序地雷」
+ * 说的事。本文件只导出事件与投影函数（纯数据 + 纯函数），注册那一句归注册表。
  */
-export const disposeLanguageReminderProjector: Disposer =
-  registerModelVisibleEvent<LanguageReminderEvent>(
-    LANGUAGE_REMINDER_EVENT,
-    projectLanguageReminder,
-  );

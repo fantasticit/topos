@@ -66,11 +66,8 @@ export {
  */
 export type { ModelVisibleProjector, Projection } from './model-visible.js';
 /*
- * **语言提醒：这一行既是导出，也是注册。**
- *
- * 它的投影规则在模块加载时登记（与 core 自带那四条同一形态）。没有任何一处 import
- * 它的话，注册压根不发生——有实现、有用例、有导出、全仓零调用者，本仓点名过这种事故
- * （`rules/tdd-workflow.md` 的 Wire）。
+ * 语言提醒的事件与投影函数。**注册那一句不在这里**，在 `model-visible.ts` 与 core
+ * 自带那四条并排——理由见 `language-reminder.ts` 末尾那段（分家会让跳闸用例扫不到它）。
  */
 export {
   LANGUAGE_REMINDER_EVENT,

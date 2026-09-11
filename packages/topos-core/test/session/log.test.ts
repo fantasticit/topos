@@ -167,13 +167,15 @@ describe('session/types 模型可见事件的登记', () => {
     expect([...MODEL_VISIBLE_EVENT_TYPES].sort()).toEqual([
       'assistant.message',
       /*
-       * **只有 core 自己注册的那四条。** 工作项注入、子代理报告、成员唤醒、记忆注入、
+       * **只有 core 自己注册的那几条。** 工作项注入、子代理报告、成员唤醒、记忆注入、
        * 压缩摘要五种的**类型**仍在 `ModelVisibleEvent` 联合里（冻进 v1、已写进历史
        * 会话日志），投影规则随实现搬进了各自的插件包。「每一支都有人给它注册过投影器」
        * 由 `test/session/model-visible.test.ts` 的**跨包**静态扫描守着，不在这里重复。
        */
       'system.prompt',
       'tool.result',
+      // 语言提醒：core 自带的第五条，注册在 `session/model-visible.ts` 与另外四条并排。
+      'topos.language.reminder',
       'user.message',
     ]);
   });

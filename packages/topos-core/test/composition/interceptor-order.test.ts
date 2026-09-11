@@ -126,7 +126,12 @@ describe('拦截器按显式 order 展开', () => {
 
   it('三条注入排在**估算**之前、**压缩**之后——上下文管理的两半位置恰好相反', () => {
     const builtin = runInterceptors().map((one) => one.id);
-    const injections = ['work-injection', 'memory-injection', 'subagent-inbox'] as const;
+    const injections = [
+      'work-injection',
+      'memory-injection',
+      'subagent-inbox',
+      'language-reminder',
+    ] as const;
 
     for (const injection of injections) {
       // 估算报的是"这一步即将发出去的历史有多大"，因此必须看得到本步的注入。
@@ -165,6 +170,17 @@ describe('拦截器按显式 order 展开', () => {
      * 这一条当场红；往名单里加一行则必须在这里写明"它为什么不是一块能力"。
      */
     expect(builtin).toEqual(['language-reminder']);
+    /*
+     * **语言提醒排在三条注入之后**，这是它唯一真实存在的座次约束：提醒要贴着这一轮的
+     * 用户消息，而先后由"谁最后写事件"决定。此前这条没有任何断言——独立评审实测
+     * 55→15 与 55→65 都红 0 条，而 55→15 会让提醒投影到工作项与记忆注入之前，
+     * 再也不贴着用户消息，也就是把整条改动的意义抽掉。
+     */
+    for (const injection of ['work-injection', 'memory-injection', 'subagent-inbox'] as const) {
+      expect(RUN_INTERCEPTOR_ORDERS['language-reminder']).toBeGreaterThan(
+        RUN_INTERCEPTOR_ORDERS[injection],
+      );
+    }
   });
 });
 

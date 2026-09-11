@@ -318,7 +318,14 @@ describe('跳闸：模型可见事件的类型面与注册表不许脱节', () =
      * `modelVisibleKeys()` 变长，那是本 change 的目的。
      */
     expect([...modelVisibleKeys()].sort()).toEqual(
-      ['assistant.message', 'system.prompt', 'tool.result', 'user.message'].sort(),
+      [
+        'assistant.message',
+        'system.prompt',
+        'tool.result',
+        // 语言提醒：core 自带的第五条（`session/language-reminder.ts`）。
+        'topos.language.reminder',
+        'user.message',
+      ].sort(),
     );
   });
 });
@@ -339,6 +346,15 @@ describe('跳闸：模型可见事件的类型面与注册表不许脱节', () =
  * `modelVisibleKeys()` 绑死。
  */
 const SAMPLES: Readonly<Record<string, SessionEvent>> = {
+  /*
+   * 语言提醒。**它进这张表才算被 D3 检到**：此前投影器在自己的文件里自注册，而这份
+   * 用例的模块图里没有它，于是 `modelVisibleKeys()` 根本不含这个键，两条断言都恒真。
+   */
+  'topos.language.reminder': {
+    type: 'extension',
+    extType: 'topos.language.reminder',
+    payload: { text: '样本·语言提醒正文', runId: '样本运行号' },
+  },
   'system.prompt': { type: 'system.prompt', text: '样本·系统提示词' },
   'user.message': {
     type: 'user.message',
