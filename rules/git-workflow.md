@@ -185,6 +185,8 @@ logicalName 查 columnKeyToId，命中失败再按 UUID 在源-新表的 column
 
 ## 提交 / 推送前的自动校验
 
+推送首先对**完整 PR 差异与本次推送差异的并集**执行只读 ESLint 和 Prettier 检查，包括 rebase 自动合并、之前已推过而本次未暂存的文件。基础检查失败时，不得进入构建和行为测试。此阶段使用最终 HEAD 的实际文件并打印清单；不依赖工作树是否有未提交改动来选取 lint 范围。完成报告分别说明 lint、类型、构建与行为验证的结果，不能以测试通过代替其他检查。
+
 git 操作没有专用 skill，机器门禁由以下各层兜底（详见 `rules/coding-standards.md` §1.7）：
 
 - **commit 前**：`.husky/pre-commit` → `lint-staged` 对暂存文件跑 ESLint（`--fix --max-warnings=0`）+ Prettier + 禁外键 + 禁占位内容检查，未过不允许提交。
