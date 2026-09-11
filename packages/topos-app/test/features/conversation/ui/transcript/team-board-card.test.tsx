@@ -172,38 +172,96 @@ describe('状态随成员收场变，跑砸的看得出是跑砸了', () => {
   });
 });
 
-describe('留言按主题归组，摆的是这一组人的账', () => {
-  it('成员的结论归进它自己那一组，组名是成员名不是工作项标识', () => {
+describe('留言区只画还没有别处说过的那些（D13）', () => {
+  /**
+   * **同一份结论一屏只出现一次。**
+   *
+   * 成员的结论此刻就在他自己那张卡上（`member.report` 的 `summary` 覆盖了
+   * `preview`）。留言区再按主题画一遍，屏幕上就是同一段文字的两份——而它们还会随着
+   * 增量拉取各自漂移（`rules/ux-design-principles.md` §4.1）。
+   *
+   * 判据落在**节点在不在**上：留言区仍然在场（`data-board-entries`），只是这一条
+   * 不再进去。
+   */
+  it('成员的结论只在他自己那张卡上，留言区不再画第二遍', () => {
+    const settled = applyFrame(
+      dispatched(),
+      frame(3, {
+        type: 'member.report',
+        member: '阿岚',
+        workItemId: LAN_WORK,
+        status: 'completed',
+        summary: '闸门对得上',
+      }),
+    );
     render(
       <TranscriptPane
-        transcript={dispatched()}
+        transcript={settled}
         session={IDLE}
         board={boardOf([{ seq: 1, by: '阿岚', topic: LAN_WORK, content: '闸门对得上', at: 7 }])}
       />,
     );
-    const group = document.querySelector(`[data-board-topic="${LAN_WORK}"]`);
 
-    expect(group).not.toBeNull();
-    expect(group?.querySelectorAll('[data-entry-seq]')).toHaveLength(1);
-    // 组名得是人看得懂的那个：工作项标识是写给模型看的不透明串。
-    expect((group?.textContent ?? '').includes(LAN_WORK)).toBe(false);
-    expect((group?.textContent ?? '').includes('阿岚')).toBe(true);
+    expect(document.querySelector(`[data-board-topic="${LAN_WORK}"]`)).toBeNull();
+    expect(
+      document.querySelector('[data-member-name="阿岚"] [data-member-body]')?.textContent,
+    ).toContain('闸门对得上');
   });
 
-  it('不属于这一组任何人的留言不摆到这张卡上', () => {
+  /**
+   * **判据反过来之后，无主的那些必须画出来。**
+   *
+   * 团长自己起的主题只有这一处落点：它不属于名册里任何一位，成员卡上也没有它。
+   * 上一条若被实现成"留言区整个不画了"，这一条会红。
+   */
+  it('不属于名册里任何一位的留言摆在这张卡上', () => {
     render(
       <TranscriptPane
         transcript={dispatched()}
         session={IDLE}
         board={boardOf([
           { seq: 1, by: '阿岚', topic: LAN_WORK, content: '闸门对得上', at: 7 },
-          { seq: 2, by: 'lead', topic: 'wi-别人的活', content: '别处的结论', at: 8 },
+          { seq: 2, by: 'lead', topic: '收尾前的共识', content: '两条线索对上了', at: 8 },
         ])}
       />,
     );
 
     expect(document.querySelectorAll('[data-team-board] [data-entry-seq]')).toHaveLength(1);
-    expect(document.querySelector('[data-board-topic="wi-别人的活"]')).toBeNull();
+    expect(document.querySelector('[data-board-topic="收尾前的共识"]')).not.toBeNull();
+  });
+
+  /**
+   * **别的那一拨人的主题不许当成"无主"画出来。**
+   *
+   * 一次会话可以派好几拨人，每拨各有各的一张卡。只按本卡的名册判，第二张卡会把
+   * 第一拨人的主题画出来——而主题就是**工作项标识**，那是写给模型看的不透明串，
+   * 屏幕上一个字符都不该有（§5.1）。
+   */
+  it('另一拨成员的主题不出现在这张卡上，屏幕上也没有工作项标识', () => {
+    const twoBatches = applyFrame(
+      dispatched(),
+      frame(3, {
+        type: 'member.started',
+        member: '子墨',
+        workItemId: 'wi-第二拨',
+        expert: 'researcher',
+        task: '第二拨的活',
+      }),
+    );
+    render(
+      <TranscriptPane
+        transcript={twoBatches}
+        session={IDLE}
+        board={boardOf([
+          { seq: 1, by: '子墨', topic: 'wi-第二拨', content: '第二拨的结论', at: 9 },
+        ])}
+      />,
+    );
+
+    expect(document.querySelector('[data-board-topic="wi-第二拨"]')).toBeNull();
+    expect(document.querySelector('[data-team-board]')?.textContent ?? '').not.toContain(
+      'wi-第二拨',
+    );
   });
 
   /**
@@ -235,7 +293,9 @@ describe('留言按主题归组，摆的是这一组人的账', () => {
       <TranscriptPane
         transcript={roster}
         session={IDLE}
-        board={boardOf([{ seq: 1, by: 'reviewer', topic: LAN_WORK, content: '对得上', at: 7 }])}
+        board={boardOf([
+          { seq: 1, by: 'reviewer', topic: '收尾前的共识', content: '对得上', at: 7 },
+        ])}
       />,
     );
     const card = document.querySelector('[data-member-roster] [data-member-name="reviewer"]');
@@ -263,7 +323,7 @@ describe('留言按主题归组，摆的是这一组人的账', () => {
         transcript={roster}
         session={IDLE}
         board={boardOf([
-          { seq: 1, by: 'Claude Code', topic: LAN_WORK, content: '我是 Claude Code', at: 7 },
+          { seq: 1, by: 'Claude Code', topic: '收尾前的共识', content: '我是 Claude Code', at: 7 },
         ])}
       />,
     );
@@ -287,8 +347,8 @@ describe('留言按主题归组，摆的是这一组人的账', () => {
    */
   it('未读随游标回落——读过的不再算未读，同主题再写一条又冒出来', () => {
     const entries: TeamBoardData['entries'] = [
-      { seq: 1, by: '阿岚', topic: LAN_WORK, content: '闸门对得上', at: 7 },
-      { seq: 2, by: '小满', topic: MAN_WORK, content: '值班记录对上了', at: 8 },
+      { seq: 1, by: '阿岚', topic: '收尾前的共识', content: '闸门对得上', at: 7 },
+      { seq: 2, by: '小满', topic: '交接清单', content: '值班记录对上了', at: 8 },
     ];
     const unreadOf = (): string | null | undefined =>
       document.querySelector('[data-board-unread]')?.getAttribute('data-board-unread');
@@ -301,7 +361,7 @@ describe('留言按主题归组，摆的是这一组人的账', () => {
       <TranscriptPane
         transcript={dispatched()}
         session={IDLE}
-        board={boardOf(entries, { [LAN_WORK]: 1, [MAN_WORK]: 2 })}
+        board={boardOf(entries, { 收尾前的共识: 1, 交接清单: 2 })}
       />,
     );
     expect(unreadOf()).toBe('0');
@@ -312,8 +372,8 @@ describe('留言按主题归组，摆的是这一组人的账', () => {
         transcript={dispatched()}
         session={IDLE}
         board={boardOf(
-          [...entries, { seq: 3, by: '阿岚', topic: LAN_WORK, content: '改口了', at: 9 }],
-          { [LAN_WORK]: 1, [MAN_WORK]: 2 },
+          [...entries, { seq: 3, by: '阿岚', topic: '收尾前的共识', content: '改口了', at: 9 }],
+          { 收尾前的共识: 1, 交接清单: 2 },
         )}
       />,
     );
@@ -358,8 +418,8 @@ describe('接线：App 把黑板喂进转录', () => {
       }
       if (method === 'team.blackboard.read') {
         return {
-          topics: [LAN_WORK],
-          entries: [{ seq: 1, by: '阿岚', topic: LAN_WORK, content: '闸门对得上', at: 7 }],
+          topics: ['收尾前的共识'],
+          entries: [{ seq: 1, by: '阿岚', topic: '收尾前的共识', content: '闸门对得上', at: 7 }],
         };
       }
       return inner(method, params);

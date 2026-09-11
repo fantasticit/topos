@@ -93,8 +93,14 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'features/conversation/ui/transcript/ProcessCard.tsx': 3,
   /** 演示文稿的正文块，markdown、散文与纯文本三档都算——都是模型写出来的内容。 */
   'features/conversation/ui/transcript/PresentationCard.tsx': 3,
-  /** 团队黑板三处：成员失败原因、主理人结论、留言，各自独立的容器。 */
-  'features/conversation/ui/activity/TeamBoard.tsx': 3,
+  /** 团队黑板留言一处：成员那几处搬去了 `TeamMemberCard.tsx`（D10 拆卡）。 */
+  'features/conversation/ui/activity/TeamBoard.tsx': 1,
+  /**
+   * 成员卡三处：**派活指令原文**（用户要抄它去复现）、**失败原因**（要抄去搜、去贴
+   * issue）、**结论正文**（这张卡存在的意义）。执行流那一段不在这里数——它由
+   * `ProcessCard.tsx` 自己那三档管，画法是转录递进来的同一套。
+   */
+  'features/conversation/ui/activity/TeamMemberCard.tsx': 3,
   /** 制品库的文本预览面板——这张面板存在的唯一理由就是把内容读出来、抄出去。 */
   /** 纯文本预览与 Markdown 预览各自都是需要复制的内容容器。 */
   'features/library/ui/LibraryPreviewBody.tsx': 2,

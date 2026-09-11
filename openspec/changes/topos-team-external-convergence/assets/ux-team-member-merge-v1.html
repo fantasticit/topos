@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>团队成员：执行流并进名册卡 v1</title>
+    <!--
+      **配色引的是真实的那一份**（`packages/topos-app/src/shared/theme/tokens.css`），
+      不抄、不再发明：这份初稿里一个颜色字面量都没有，全部是 `hsl(var(--…))`。
+      暗色档由 `:root[data-scheme='dark']` 覆盖，切换只加一个属性（见文件末尾那段脚本），
+      因此亮暗两张图是**同一份 CSS 真渲染出来的两次**，不是在亮色页里画一块假的暗区。
+    -->
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      /* ── 页面外壳：只为摆屏幕，不参与设计 ────────────────────────────── */
+      body {
+        margin: 0;
+        padding: 32px 40px 56px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', system-ui, sans-serif;
+        font-size: var(--fs-sm);
+        line-height: 1.6;
+      }
+      h1 {
+        margin: 0 0 2px;
+        font-size: var(--fs-2xl);
+        letter-spacing: -0.01em;
+      }
+      h2 {
+        margin: 40px 0 8px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid hsl(var(--border));
+        font-size: var(--fs-lg);
+      }
+      .lead,
+      .note {
+        max-width: 90ch;
+        color: hsl(var(--foreground) / 0.62);
+      }
+      .lead {
+        margin: 0 0 6px;
+      }
+      .note {
+        margin: 8px 0 16px;
+        font-size: var(--fs-xs);
+      }
+      .note b {
+        color: hsl(var(--foreground) / 0.9);
+      }
+      .note code,
+      .spec code {
+        padding: 1px 4px;
+        border-radius: var(--radius-chip);
+        background: hsl(var(--muted));
+        font-family: var(--font-mono);
+        font-size: 0.92em;
+      }
+      .stage {
+        max-width: var(--conversation-max-width);
+        padding: 18px;
+        border-radius: var(--radius-panel);
+        background: hsl(var(--background));
+        box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 0.06);
+      }
+      .stage[data-width='narrow'] {
+        max-width: 430px;
+      }
+      .frames {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: flex-start;
+      }
+      .frame {
+        flex: 1 1 300px;
+        min-width: 280px;
+      }
+      .frameLabel {
+        margin: 0 0 6px;
+        font-size: var(--fs-2xs);
+        font-weight: 600;
+        color: hsl(var(--foreground) / 0.55);
+      }
+      .spec {
+        max-width: 100ch;
+        border-collapse: collapse;
+        font-size: var(--fs-xs);
+      }
+      .spec th,
+      .spec td {
+        padding: 6px 10px;
+        border: 1px solid hsl(var(--border));
+        text-align: left;
+        vertical-align: top;
+      }
+      .spec th {
+        background: hsl(var(--muted));
+        font-weight: 600;
+      }
+      .tag {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--muted));
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.66);
+      }
+
+      /* ═══════════════════════════════════════════════════════════════
+         名册：竖排全宽，一位成员一张卡。
+         此前是 `repeat(auto-fit, minmax(240px, 1fr))` 的并排网格——那是"卡上只有
+         抬头加一句话"时的排法。卡里进了执行流（命令与绝对路径）之后，240px 的列
+         逐字符读不了，而路径与命令正是这一层唯一不能省略号的内容。
+         ═══════════════════════════════════════════════════════════════ */
+      .roster {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      /*
+       * 一位成员一张卡。边界只有一层（1px 边框，无阴影）——DESIGN.md 那条
+       * 「一个元素只声明一次高度」。它同时是"这一段是**另一个进程**跑出来的"
+       * 那句话的写法，与 `@` 出来的那一位共用同一种边界。
+       */
+      .member {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-height: 42vh;
+        padding: var(--card-padding-compact);
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+      }
+      .member[data-tone='blue'] {
+        --tone: var(--tone-blue);
+      }
+      .member[data-tone='violet'] {
+        --tone: var(--tone-violet);
+      }
+      .member[data-tone='teal'] {
+        --tone: var(--tone-teal);
+      }
+      .member[data-tone='rose'] {
+        --tone: var(--tone-rose);
+      }
+
+      /* ── 第一行：谁 / 跑在谁身上 / 到哪一步 / 在哪个目录 ─────────────── */
+      .head {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        gap: 8px;
+        font-size: var(--fs-xs);
+        color: hsl(var(--subtle));
+      }
+      .face {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: var(--radius-control);
+        background: hsl(var(--tone) / 0.14);
+        color: hsl(var(--tone));
+      }
+      .face svg {
+        width: var(--icon-glyph-md);
+        height: var(--icon-glyph-md);
+      }
+      .name {
+        min-width: 0;
+        overflow: hidden;
+        font-weight: 600;
+        color: hsl(var(--tone));
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .role {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .runtime {
+        flex-shrink: 0;
+        padding: 0 var(--card-tag-padding);
+        border-radius: var(--radius-chip);
+        background: hsl(var(--muted));
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.62);
+        white-space: nowrap;
+      }
+      /*
+       * 状态胶囊：**与转录里那一枚逐像素相同**（`.turnState`）。形状（圆点）与文字
+       * 各说一遍，色是第三重冗余——色盲与暗色下立得住的是前两者。
+       */
+      .state {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        gap: 5px;
+        padding: 1px 9px;
+        border-radius: var(--radius-pill);
+        font-size: var(--fs-2xs);
+        white-space: nowrap;
+      }
+      .state i {
+        width: 6px;
+        height: 6px;
+        border-radius: var(--radius-pill);
+        background: currentcolor;
+      }
+      .state[data-turn-state='running'] {
+        background: hsl(var(--tone-blue) / 0.12);
+        color: hsl(var(--tone-blue));
+      }
+      .state[data-turn-state='completed'] {
+        background: hsl(var(--tone-green) / 0.12);
+        color: hsl(var(--tone-green));
+      }
+      .state[data-turn-state='failed'] {
+        background: hsl(var(--danger) / 0.12);
+        color: hsl(var(--danger));
+      }
+      .state[data-turn-state='cancelled'] {
+        background: hsl(var(--muted));
+        color: hsl(var(--foreground) / 0.6);
+      }
+      /* 在哪个目录里干的：靠右、等宽、降一档——它是出处，不与名字争。 */
+      .where {
+        margin-left: auto;
+        overflow: hidden;
+        max-width: 34%;
+        font-family: var(--font-mono);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.45);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        /*
+         * **从右往左截断**：末尾几级目录比盘符有用。`direction: rtl` 让省略号落在左边，
+         * 里面那层 `<bdi>` 把路径自己的方向隔回来——只写 rtl 的话前导斜杠会被搬到行尾，
+         * 屏幕上是 `Users/zhaoxu/Documents/code/`（实测，第一版初稿就是这么画的）。
+         */
+        direction: rtl;
+      }
+      .where bdi {
+        direction: ltr;
+      }
+
+      /* ── 第二行：领的是什么活。一行，点开才是指令原文（证据层） ──────── */
+      .task {
+        display: flex;
+        flex-shrink: 0;
+        align-items: baseline;
+        gap: 6px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: hsl(var(--foreground) / 0.82);
+        font-family: inherit;
+        font-size: var(--fs-sm);
+        text-align: left;
+        cursor: pointer;
+      }
+      .task .caret {
+        flex-shrink: 0;
+        color: hsl(var(--foreground) / 0.4);
+        font-size: var(--fs-2xs);
+      }
+      .task .text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      /*
+       * 展开的指令原文：**降一档**（§1.4「引用来的内容要降一档」）——它是发给另一个
+       * 进程的原始请求体，不是这一屏的主角。自己限高、自己滚。
+       */
+      .taskBody {
+        flex-shrink: 0;
+        overflow: auto;
+        max-height: 128px;
+        margin: 0;
+        padding: 8px 10px;
+        border-radius: var(--radius-control);
+        background: hsl(var(--muted) / 0.6);
+        font-size: var(--fs-xs);
+        color: hsl(var(--foreground) / 0.66);
+        white-space: pre-wrap;
+      }
+
+      /* ── 动作层：一条导轨，逐行不挂图标 ─────────────────────────────── */
+      .trail {
+        position: relative;
+        overflow: auto;
+        min-height: 0;
+        margin: 0;
+        padding: 2px 0 2px 14px;
+        border-left: 1px solid hsl(var(--border));
+        margin-left: 11px;
+        list-style: none;
+        font-size: var(--fs-xs);
+      }
+      .trail li {
+        padding: 3px 0;
+        color: hsl(var(--foreground) / 0.6);
+      }
+      .trail li.say {
+        color: hsl(var(--foreground) / 0.86);
+        font-size: var(--fs-sm);
+      }
+      .trail .cmd {
+        font-family: var(--font-mono);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.55);
+      }
+      .trail .lead {
+        margin: 0;
+        color: inherit;
+      }
+      .trail li[data-open='true'] {
+        color: hsl(var(--foreground) / 0.86);
+      }
+      /* 证据层：默认不存在，点一条动作就地展开。 */
+      .evidence {
+        overflow: auto;
+        max-height: 120px;
+        margin: 4px 0 2px;
+        padding: 8px 10px;
+        border-radius: var(--radius-control);
+        background: hsl(var(--muted) / 0.6);
+        font-family: var(--font-mono);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.66);
+        white-space: pre-wrap;
+      }
+      .more {
+        padding-top: 4px;
+        color: hsl(var(--foreground) / 0.42);
+        font-size: var(--fs-2xs);
+      }
+
+      /* ── 结论层：满宽、正文字号、行高最松。它才是这张卡的产出 ────────── */
+      .verdict {
+        flex-shrink: 0;
+        overflow: auto;
+        min-height: 0;
+        margin: 2px 0 0;
+        padding-top: 8px;
+        border-top: 1px solid hsl(var(--border));
+        font-size: var(--fs-base);
+        line-height: 1.6;
+      }
+      .verdict h4 {
+        margin: 0 0 4px;
+        font-size: inherit;
+      }
+      .verdict p {
+        margin: 0 0 6px;
+      }
+      .verdict ul {
+        margin: 0;
+        padding-left: 18px;
+      }
+      /*
+       * 跑砸那一句：**排在结论前面，原样摆，不加一个字**，也不套括号
+       * （§5.3：唯一的产出不要被括号降级）。
+       */
+      .reason {
+        flex-shrink: 0;
+        margin: 0;
+        padding: 8px 10px;
+        border-radius: var(--radius-control);
+        background: hsl(var(--danger) / 0.08);
+        color: hsl(var(--danger));
+        font-size: var(--fs-xs);
+      }
+      .reason b {
+        display: block;
+        font-weight: 600;
+      }
+
+      /* 还在跑的那位：一条彩带沿整圈边框匀速流转（既有实现，一格未动）。 */
+      .flow {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .flow rect {
+        x: 0.5px;
+        y: 0.5px;
+        width: calc(100% - 1px);
+        height: calc(100% - 1px);
+        rx: var(--radius-card);
+        fill: none;
+        stroke: hsl(var(--tone));
+        stroke-width: 2;
+        stroke-dasharray: 16 84;
+        animation: flow 3.2s linear infinite;
+      }
+      @keyframes flow {
+        to {
+          stroke-dashoffset: -100;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .flow rect {
+          animation: none;
+          stroke-dasharray: none;
+          stroke: hsl(var(--tone) / 0.45);
+        }
+      }
+
+      /* ── 对照：今天那一份（两处各画一份）──────────────────────────── */
+      .oldTurn {
+        margin-inline-start: 38px;
+        padding: var(--card-padding-compact) 14px;
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+      }
+      .oldHead {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      .oldAvatar {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--tone-violet) / 0.14);
+        color: hsl(var(--tone-violet));
+      }
+      .oldAvatar svg {
+        width: var(--icon-glyph-lg);
+        height: var(--icon-glyph-lg);
+      }
+      .strike {
+        color: hsl(var(--danger));
+      }
+      .ruler {
+        position: relative;
+        height: 18px;
+        margin-top: 6px;
+        border-top: 1px dashed hsl(var(--danger) / 0.6);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--danger));
+      }
+    </style>
+  </head>
+  <body>
+    <h1>团队成员：执行流并进名册卡</h1>
+    <p class="lead">
+      v1 · 2026-09-10 · <span class="tag">待确认</span> · 替代
+      <code>ux-team-transcript-v1</code> 的 T-3（成员段独立成段、缩进一级）那一格，其余各格不动。
+    </p>
+    <p class="note">
+      用户原话：「应该把图 2 的信息渲染到图 1 所在的卡片内，而不是渲染两份，而且图 2
+      有 padding 导致 UX 错乱。」<b>要修的是同一位成员在一屏里出现两次</b>：名册卡说得出他是谁、
+      到哪一步，说不出他在干什么；执行段说得出他在干什么，却把身份、目录与状态又画了一遍，
+      还额外缩进一级、自带一圈卡内边距——两段的左边缘对不上，而它们说的是同一个人。
+    </p>
+
+    <h2>M-1 · 合并后的名册（两位成员并行，都在跑）</h2>
+    <p class="note">
+      名册<b>改竖排全宽</b>：执行流里全是命令与绝对路径，240px 的并排列逐字符读不了，
+      而这一层恰恰不能用省略号。一屏之内仍然一眼看得出这队人各到哪一步——每张卡的第一行
+      是定高的抬头，<b>永不收缩、永不滚出去</b>，滚的只有中间那条导轨。
+    </p>
+    <div class="stage">
+      <div class="roster">
+        <article class="member" data-tone="violet" data-member-state="running" style="max-height: 320px">
+          <svg class="flow" aria-hidden="true"><rect pathLength="100"></rect></svg>
+          <p class="head">
+            <span class="face" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+            </span>
+            <span class="name">Claude Code</span>
+            <span class="runtime">本机</span>
+            <span class="state" data-turn-state="running"><i aria-hidden="true"></i>运行中</span>
+            <span class="where"><bdi>/Users/zhaoxu/Documents/code</bdi></span>
+          </p>
+          <button class="task" type="button">
+            <span class="caret" aria-hidden="true">▸</span>
+            <span class="text">查清 PR294 的事实面貌：要解决什么问题、改了什么、当前状态</span>
+          </button>
+          <ul class="trail">
+            <li class="say">我先定位 nslide 仓库，再收集 PR294 的事实。</li>
+            <li><span class="lead">执行命令</span> <span class="cmd">ls ~/Documents/code · git remote -v · git ls-remote origin 'refs/pull/294/*'</span></li>
+            <li>思考</li>
+            <li><span class="lead">执行命令</span> <span class="cmd">git fetch origin refs/pull/294/head:pr294-head</span></li>
+            <li class="say">远端拿不到 PR 描述，改以本地 git 为准，并把来源逐条标出来。</li>
+            <li><span class="lead">执行命令</span> <span class="cmd">git log --oneline pr294-head ^main · git diff --stat main…pr294-head</span></li>
+            <li data-open="true">
+              <span class="lead">读取文件</span> <span class="cmd">packages/nslide-io/src/pptx/import.ts</span>
+              <pre class="evidence">export function importPptx(buffer: ArrayBuffer): Deck {
+  const zip = unzipSync(new Uint8Array(buffer));
+  // slideLayout 的继承链在这里被摊平，母版上的占位符因此丢失
+  return parseSlides(zip, { inheritLayout: false });
+}</pre>
+            </li>
+            <li class="more">共 42 条动作，导轨在卡内滚动；跑的时候自动贴底跟随最新一条。</li>
+          </ul>
+        </article>
+
+        <article class="member" data-tone="teal" data-member-state="running">
+          <svg class="flow" aria-hidden="true"><rect pathLength="100"></rect></svg>
+          <p class="head">
+            <span class="face" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 9h10M7 13h6"></path></svg>
+            </span>
+            <span class="name">复核</span>
+            <span class="role">Codex</span>
+            <span class="runtime">本机 · Codex</span>
+            <span class="state" data-turn-state="running"><i aria-hidden="true"></i>运行中</span>
+            <span class="where"><bdi>/Users/zhaoxu/Documents/code</bdi></span>
+          </p>
+          <button class="task" type="button">
+            <span class="caret" aria-hidden="true">▸</span>
+            <span class="text">从代码侧定位 nslide pptx 导入导出问题的根因与修复面</span>
+          </button>
+          <ul class="trail">
+            <li class="say">先把导入与导出共用的那份模型摸清楚，再判断修复面。</li>
+            <li><span class="lead">执行命令</span> <span class="cmd">rg -n 'slideLayout' packages/nslide-io/src</span></li>
+            <li>思考</li>
+            <li class="more">共 9 条动作。</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+    <p class="note">
+      <b>名字那一格的去重规则不变</b>：上面那位的成员名与产品名都是「Claude Code」，
+      只出现一次；下面那位成员名是「复核」、跑在 Codex 上，两格都摆——它们回答的是两个问题
+      （团里的哪个位置 / 跑在谁身上）。<b>「本机 · Codex」那一格不与它重复</b>：那一格答的是
+      运行方式（本机命令行 / 远程服务 / 内置），不是产品名。
+    </p>
+
+    <h2>M-2 · 收场：已完成 / 执行失败</h2>
+    <p class="note">
+      收场之后彩带停、状态胶囊换档，<b>导轨原地定稿不消失</b>——事后回看「它凭什么得出这个结论」
+      问的就是它。结论接在导轨下面，用正文字号与最松行高：三档密度里它是「结论」那一档。
+    </p>
+    <div class="stage">
+      <div class="roster">
+        <article class="member" data-tone="violet" data-member-state="completed">
+          <p class="head">
+            <span class="face" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+            </span>
+            <span class="name">Claude Code</span>
+            <span class="runtime">本机</span>
+            <span class="state" data-turn-state="completed"><i aria-hidden="true"></i>已完成</span>
+            <span class="where"><bdi>/Users/zhaoxu/Documents/code</bdi></span>
+          </p>
+          <button class="task" type="button">
+            <span class="caret" aria-hidden="true">▸</span>
+            <span class="text">查清 PR294 的事实面貌：要解决什么问题、改了什么、当前状态</span>
+          </button>
+          <ul class="trail">
+            <li class="more">共 42 条动作 · 用时 6 分 12 秒</li>
+            <li><span class="lead">执行命令</span> <span class="cmd">git diff --stat main…pr294-head</span></li>
+            <li><span class="lead">写入文件</span> <span class="cmd">PR294-事实清单.md</span></li>
+          </ul>
+          <div class="verdict">
+            <h4>PR294 事实清单</h4>
+            <p>这条 PR 改的是 pptx 导入时母版占位符丢失的问题，共 3 个文件、+118 −24 行。</p>
+            <ul>
+              <li>导入侧把 <code>inheritLayout</code> 打开，母版占位符不再被摊平。</li>
+              <li>导出侧没有跟着改：同一份模型在写回时仍按摊平后的形状序列化。</li>
+              <li>主线上尚未有人用别的方式修同一个问题（按同主题检索已合入改动）。</li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="member" data-tone="rose" data-member-state="failed">
+          <p class="head">
+            <span class="face" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 9h10M7 13h6"></path></svg>
+            </span>
+            <span class="name">复核</span>
+            <span class="role">Codex</span>
+            <span class="runtime">本机 · Codex</span>
+            <span class="state" data-turn-state="failed"><i aria-hidden="true"></i>执行失败</span>
+            <span class="where"><bdi>/Users/zhaoxu/Documents/code</bdi></span>
+          </p>
+          <button class="task" type="button">
+            <span class="caret" aria-hidden="true">▸</span>
+            <span class="text">从代码侧定位 nslide pptx 导入导出问题的根因与修复面</span>
+          </button>
+          <p class="reason">
+            <b>Codex 在第 9 步退出，退出码 1。</b>
+            命令行报的原文：<code>error: unable to read ~/.codex/auth.json</code>。
+            请在「插件 → 外部 Agent」里重新登录 Codex，然后要求主理人重新指派这一项。
+          </p>
+          <ul class="trail">
+            <li><span class="lead">执行命令</span> <span class="cmd">rg -n 'slideLayout' packages/nslide-io/src</span></li>
+            <li>思考</li>
+            <li class="more">共 9 条动作 · 用时 41 秒</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+    <p class="note">
+      失败那张卡上<b>没有空的结论区</b>：跑砸时结论按定义就是空的，摆一块空白比不摆更糟。
+      那一段红字是错误消息三段式（发生了什么 · 为什么 · 下一步），<b>外部程序的原文不翻译、
+      标明出处</b>，与产品自己的措辞分开。
+    </p>
+
+    <h2>M-3 · 证据层：默认不存在，点一条就地展开</h2>
+    <p class="note">
+      两处可展开，都遵守「锚点不动」：被点的那一行全程钉在原地，内容从它下沿长出、收回同一条边。
+      <b>同时只开一条</b>——开第二条时第一条自动收起，否则滚动位置会被越推越远。
+    </p>
+    <div class="stage">
+      <div class="roster">
+        <article class="member" data-tone="violet" data-member-state="running">
+          <p class="head">
+            <span class="face" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+            </span>
+            <span class="name">Claude Code</span>
+            <span class="runtime">本机</span>
+            <span class="state" data-turn-state="running"><i aria-hidden="true"></i>运行中</span>
+            <span class="where"><bdi>/Users/zhaoxu/Documents/code</bdi></span>
+          </p>
+          <button class="task" type="button" aria-expanded="true">
+            <span class="caret" aria-hidden="true">▾</span>
+            <span class="text">查清 PR294 的事实面貌：要解决什么问题、改了什么、当前状态</span>
+          </button>
+          <pre class="taskBody">严格按工作项要求执行，完成后报告改动、验证结果与剩余风险。
+
+在 nslide 项目里查清 PR294 的全部客观事实，产出一份事实清单：
+1. 它要解决什么问题（引用 PR 描述 / issue 原话，原样保留）；
+2. 它实际改了哪些文件、哪些函数；
+3. 当前状态：开着、合了、还是关了；
+4. 这个 PR 相对当前主线的落后程度；
+5. 复现与验证素材。
+
+可用 gh 命令或 git 查询；仓库在本机，网络若不可用就以本地 git 信息为准。</pre>
+          <ul class="trail">
+            <li class="say">我先定位 nslide 仓库，再收集 PR294 的事实。</li>
+            <li><span class="lead">执行命令</span> <span class="cmd">ls ~/Documents/code · git remote -v</span></li>
+            <li class="more">共 42 条动作。</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+    <p class="note">
+      指令原文是<b>发给另一个进程的原始请求体</b>，属于证据层：默认不占篇幅，因此收起来不算
+      「用折叠解决多」。展开后整段降一档字号与对比度、自己限高滚动——它不是这一屏的主角。
+    </p>
+
+    <h2>M-4 · Motion 三帧（点一条动作看它的证据）</h2>
+    <div class="frames">
+      <div class="frame">
+        <p class="frameLabel">① 点击前</p>
+        <div class="stage">
+          <ul class="trail">
+            <li><span class="lead">读取文件</span> <span class="cmd">import.ts</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="frame">
+        <p class="frameLabel">② 过渡中（高度先动，180ms 减速）</p>
+        <div class="stage">
+          <ul class="trail">
+            <li data-open="true">
+              <span class="lead">读取文件</span> <span class="cmd">import.ts</span>
+              <pre class="evidence" style="max-height: 26px; opacity: 0.35"> </pre>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="frame">
+        <p class="frameLabel">③ 展开完成（正文延迟 40ms 淡入）</p>
+        <div class="stage">
+          <ul class="trail">
+            <li data-open="true">
+              <span class="lead">读取文件</span> <span class="cmd">import.ts</span>
+              <pre class="evidence">export function importPptx(buffer) {
+  return parseSlides(zip, { inheritLayout: false });
+}</pre>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <p class="note">
+      触发：点那一行动作。方向：从被点那一行的下沿向下长出。展开 <b>200ms</b>
+      <code>cubic-bezier(.2,0,0,1)</code>，收起 <b>160ms</b> <code>cubic-bezier(.4,0,1,1)</code>
+      （收起比展开快），内容 <b>120ms</b> 淡入、延迟 40ms。
+      <b>减少动态效果版</b>：撤掉高度补间与淡入，箭头<b>不旋转、改换字形</b>（<code>▸</code> →
+      <code>▾</code>），展开的内容靠那条导轨竖线与它所属的行绑在一起；卡片边框上那条流转彩带
+      停成一圈静态描边（<code>prefers-reduced-motion: reduce</code> 已在样式里落地）。
+    </p>
+
+    <h2>M-5 · 窄窗（430px）</h2>
+    <div class="stage" data-width="narrow">
+      <div class="roster">
+        <article class="member" data-tone="violet" data-member-state="running">
+          <p class="head">
+            <span class="face" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+            </span>
+            <span class="name">Claude Code</span>
+            <span class="state" data-turn-state="running"><i aria-hidden="true"></i>运行中</span>
+            <span class="where"><bdi>/Users/zhaoxu/Documents/code</bdi></span>
+          </p>
+          <button class="task" type="button">
+            <span class="caret" aria-hidden="true">▸</span>
+            <span class="text">查清 PR294 的事实面貌：要解决什么问题、改了什么</span>
+          </button>
+          <ul class="trail">
+            <li class="say">我先定位 nslide 仓库，再收集 PR294 的事实。</li>
+            <li><span class="lead">执行命令</span> <span class="cmd">git remote -v</span></li>
+            <li class="more">共 42 条动作。</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+    <p class="note">
+      窄到放不下时<b>先掉的是运行方式那一格</b>（「本机 · Claude Code」——此刻脸上那枚品牌标志
+      已经说了同一件事），其次是专家名；<b>目录那一格从右往左截断</b>（末尾几级目录比盘符有用），
+      状态胶囊与名字永不收缩。
+    </p>
+
+    <h2>M-6 · 降级：吸附不到落点的成员段</h2>
+    <p class="note">
+      成员的身份三帧（<code>member.started</code> / <code>status</code> / <code>report</code>）是纯帧、
+      不落盘，重开会话回放时名册卡不存在，而执行帧落了盘、照样回来。<b>那时不许让这一段消失</b>：
+      退回今天的独立段形态，只是<b>不再额外缩进一级</b>——缩进说的是「被名册里那一位派出来的」，
+      而此刻名册不在场，这句话无从说起。
+    </p>
+    <div class="stage">
+      <div class="oldTurn" style="margin-inline-start: 0">
+        <div class="oldHead">
+          <span class="oldAvatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+          </span>
+          <div>
+            <div style="font-weight: 600">Claude Code</div>
+            <span class="state" data-turn-state="completed"><i aria-hidden="true"></i>已完成</span>
+          </div>
+          <span class="where" style="margin-left: auto"><bdi>/Users/zhaoxu/Documents/code</bdi></span>
+        </div>
+        <ul class="trail">
+          <li class="say">我先定位 nslide 仓库，再收集 PR294 的事实。</li>
+          <li><span class="lead">执行命令</span> <span class="cmd">git remote -v</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>对照：今天那一份错在哪</h2>
+    <div class="stage">
+      <p class="note" style="margin-top: 0">
+        ① 名册卡（说得出他是谁，说不出他在干什么）：
+      </p>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px">
+        <article class="member" data-tone="violet" style="max-height: none">
+          <p class="head">
+            <span class="face" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+            </span>
+            <span class="name">Claude …</span>
+            <span class="role">local-claud…</span>
+            <span class="runtime">本机</span>
+            <span class="state" data-turn-state="running"><i aria-hidden="true"></i>运行中</span>
+          </p>
+          <p style="margin: 0; font-size: var(--fs-sm); color: hsl(var(--foreground) / 0.8)">
+            严格按工作项要求执行，完成后报告改动、验证结果与剩余风险。在 nslide 项目里查清
+            PR294 的全部客观事实，产出一份事实清单：1. 它要解决什么问题（引用 PR 描述 / issue
+            原话，原样保留）；2. 它实际改了哪些文件……
+          </p>
+        </article>
+      </div>
+      <p class="note">② 同一位成员的执行段（把身份、目录与状态又画了一遍，还缩进一级 + 一圈卡内边距）：</p>
+      <div class="oldTurn">
+        <div class="oldHead">
+          <span class="oldAvatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+          </span>
+          <div>
+            <div style="font-weight: 600">Claude Code</div>
+            <div style="font-size: var(--fs-xs); color: hsl(var(--subtle))">Claude Code</div>
+            <span class="state" data-turn-state="running"><i aria-hidden="true"></i>执行中</span>
+          </div>
+          <span class="where" style="margin-left: auto"><bdi>/Users/zhaoxu/Documents/code</bdi></span>
+        </div>
+        <ul class="trail">
+          <li class="say">I'll start by locating the nslide repo and gathering PR294 facts.</li>
+          <li><span class="lead">执行命令</span> <span class="cmd">ls /Users/zhaoxu/Documents/code | head -50</span></li>
+        </ul>
+      </div>
+      <div class="ruler">← 38px 缩进 + 14px 卡内边距：这一段的左边缘与上面那张卡对不上</div>
+    </div>
+    <p class="note">
+      三处重复一眼可数：<b>名字两遍、运行方式两遍、状态两遍</b>（一处写「运行中」、一处写
+      「执行中」，同一件事两种说法）；而<b>目录只在下面那一段有、执行流只在下面那一段有、
+      结论只在上面那张卡有</b>——两处都不完整，读者必须自己把它们拼起来。
+    </p>
+
+    <h2>这一版删掉了什么</h2>
+    <table class="spec">
+      <tr><th>删掉的</th><th>为什么</th></tr>
+      <tr>
+        <td><code>.assistant[data-turn-owner='member']</code> 那条缩进规则（成员这一支）</td>
+        <td>成员不再单独成段，没有"要缩进的那一段"了。<code>external</code>（用户亲手 @ 出来的那一位）与团长段一格未动。</td>
+      </tr>
+      <tr>
+        <td>执行段里的身份四格（脸 / 名字 / 副名 / 状态）</td>
+        <td>它们搬进了名册卡的抬头。此前副名与主名在成员名等于产品名时逐字相同，屏幕上写着两遍「Claude Code」。</td>
+      </tr>
+      <tr>
+        <td>名册卡里那一大段指令原文</td>
+        <td>降成一行工作项标题；原文进证据层。它是发给另一个进程的原始请求体，不是这一屏的主角。</td>
+      </tr>
+      <tr>
+        <td>黑板留言区里属于成员工作项的那几条</td>
+        <td>同一份结论此前在两处出现（成员卡的结论 + 留言区按主题归组的同一段文字）。结论只留在成员卡里一次；留言区从此只画<b>不属于名册里任何一位</b>的主题。</td>
+      </tr>
+    </table>
+
+    <h2>机检把手（不断言文案与颜色）</h2>
+    <table class="spec">
+      <tr><th>把手</th><th>挂在哪</th><th>钉住什么</th></tr>
+      <tr><td><code>data-member-turn-merged="true"</code></td><td>名册卡根</td><td>这张卡吸走了那一段执行流；两处渲染只剩一处</td></tr>
+      <tr><td><code>data-member-trail-rows="N"</code></td><td>导轨</td><td>吸进来几条动作；为 0 时导轨节点不存在</td></tr>
+      <tr><td><code>data-turn-owner="member"</code> 的顶层段</td><td>转录</td><td>合并成功时<b>一个都不该有</b>；吸附不到落点时才回退出现（M-6）</td></tr>
+      <tr><td><code>data-turn-state</code></td><td>名册卡抬头</td><td>状态判据仍只有一处，与转录那一枚胶囊同值同词</td></tr>
+      <tr><td><code>data-member-task-expanded</code></td><td>工作项标题</td><td>指令原文的展开态；默认为 <code>false</code></td></tr>
+    </table>
+
+    <script>
+      // 暗色档：加一个属性，走 tokens.css 自己的 `:root[data-scheme='dark']`——
+      // 亮暗两张图因此是同一份 CSS 真渲染出来的两次。
+      if (location.search.includes('dark')) {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+    </script>
+  </body>
+</html>

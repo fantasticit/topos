@@ -52,6 +52,10 @@ import {
 } from '@/features/conversation/model/transcript/transcript-artifacts.js';
 import type { SubagentLogPort } from '@/features/conversation/model/transcript/subagent-log.js';
 import {
+  splitMemberTurns,
+  type MemberTurn,
+} from '@/features/conversation/model/transcript/member-turns.js';
+import {
   dispatchToolIds,
   groupMembers,
   groupTasks,
@@ -233,7 +237,12 @@ export function TranscriptPane(props: {
    * 加上被那条折叠行代表的那一批。三个时刻各对应一个踩过的坑，全文在 `dedupeIdsByRunOf`。
    */
   const dedupeIdsByRun = dedupeIdsByRunOf(rows, collapsed.folded);
-  const blocks = groupTurns(rows);
+  /*
+   * **成员的执行段不作为顶层段渲染**（D10）：它并进名册里那一位自己的卡，
+   * 一位成员在一屏里只画一次。吸附不到落点的那些原样留在这里（D14）。
+   */
+  const split = splitMemberTurns(groupTurns(rows), props.externalExecution);
+  const blocks = split.blocks;
   const phase = props.session?.phase ?? SETTLED;
   const superseded = new Set(
     props.transcript.rows
@@ -298,6 +307,8 @@ export function TranscriptPane(props: {
               <AssistantTurn
                 key={block.rows[0]?.id ?? 'assistant'}
                 rows={block.rows}
+                memberTurns={split.turns}
+                ownedWorkItems={split.ownedWorkItems}
                 externalTurnActions={props.externalTurnActions}
                 externalExecution={props.externalExecution}
                 today={today}
@@ -572,6 +583,10 @@ function TurnHead(props: {
 }
 
 function AssistantTurn(props: {
+  /** 各位成员被摘下来的执行流，名册卡按成员名取（D10）。 */
+  memberTurns?: ReadonlyMap<string, MemberTurn> | undefined;
+  /** 整条转录里有主的工作项，黑板留言区据此去重（D13）。 */
+  ownedWorkItems?: ReadonlySet<string> | undefined;
   externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   externalExecution?: ExternalExecutionLookup | undefined;
   rows: readonly GuiRow[];
@@ -642,6 +657,8 @@ function AssistantTurn(props: {
           pendingIds: props.pendingIds,
           outcomes: props.outcomes ?? {},
           board: props.board,
+          ...(props.memberTurns === undefined ? {} : { memberTurns: props.memberTurns }),
+          ownedWorkItems: props.ownedWorkItems ?? new Set<string>(),
           ...(props.onOpenLibrary === undefined ? {} : { onOpenLibrary: props.onOpenLibrary }),
           ...(props.onOpenArtifact === undefined ? {} : { onOpenArtifact: props.onOpenArtifact }),
           ...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog }),
@@ -718,17 +735,29 @@ function AssistantTurn(props: {
  * 在下；用户答完之后它仍钉在末尾，后面每一条新消息都被推到它上方。用户看到的是
  * "这个表单卡住不走了"，而真正发生的是它从来就没有位置。
  */
-function assistantSurface(
-  rows: readonly GuiRow[],
-  view: {
-    pendingIds: readonly string[];
-    outcomes: NonNullable<UiSession['requestOutcomes']>;
-    board: TeamBoardData;
-    onOpenLibrary?: (() => void) | undefined;
-    onOpenArtifact?: ((id: string) => void) | undefined;
-    subagentLog?: SubagentLogPort | undefined;
-  },
-): readonly ReactNode[] {
+/**
+ * 画这一段表面要用到的全部外部依赖。**提成命名类型**是因为它现在要原样再递一层：
+ * 名册卡里那条导轨画的是同一批行，画法由 `groupNode` 把这份上下文递回
+ * `assistantSurface` 得到（见那里的说明）。
+ */
+interface SurfaceView {
+  pendingIds: readonly string[];
+  outcomes: NonNullable<UiSession['requestOutcomes']>;
+  board: TeamBoardData;
+  memberTurns?: ReadonlyMap<string, MemberTurn> | undefined;
+  ownedWorkItems: ReadonlySet<string>;
+  /**
+   * 这一批行**没有段尾的产物棚**（名册卡里那条导轨就是）。
+   *
+   * 置起来之后产物行由导轨自己画——否则它们两条路都落不着，屏幕上凭空少一批文件。
+   */
+  shelfless?: boolean | undefined;
+  onOpenLibrary?: (() => void) | undefined;
+  onOpenArtifact?: ((id: string) => void) | undefined;
+  subagentLog?: SubagentLogPort | undefined;
+}
+
+function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly ReactNode[] {
   const ctx = { pendingIds: view.pendingIds, outcomes: view.outcomes };
   /*
    * **派出成功的那张工具卡先撤下来**，子代理卡接手说这件事（`dispatchToolIds`）。
@@ -742,11 +771,24 @@ function assistantSurface(
   const shown = kept.filter((row) => !isDurationOnly(row));
   for (const entry of groupMembers(mergeNotices(groupTasks(shown)))) {
     if (Array.isArray(entry)) {
-      nodes.push(groupNode(entry as readonly GuiRow[], view.board));
+      nodes.push(groupNode(entry as readonly GuiRow[], view));
       continue;
     }
     const row = entry as GuiRow;
     if (row.kind === 'artifact') {
+      /*
+       * **产物行由段级的棚子画**（`AssistantTurn` 收集之后交给 `ArtifactShelf`），
+       * 所以这里跳过——**除非这一段根本不会成为一个段**。
+       *
+       * 成员的执行流被摘进名册卡之后正是这一档：它不再有段尾的棚子，而这里又跳过，
+       * 于是成员产出的每一个文件在屏幕上彻底消失，且没有任何一处报错
+       * （独立评审实测：同一份帧，走合并路径时文件名全 DOM 检索不到）。
+       * 那是 §5.2 点名的"静悄悄少显示"。
+       */
+      if (view.shelfless !== true) {
+        continue;
+      }
+      nodes.push(<AssistantBodyRow key={row.id} row={row} onOpenLibrary={view.onOpenLibrary} />);
       continue;
     }
     if (row.kind === 'request') {
@@ -766,10 +808,27 @@ function assistantSurface(
 }
 
 /** 成段的行画成哪一张卡：一份任务清单，还是一次派活的黑板。 */
-function groupNode(rows: readonly GuiRow[], board: TeamBoardData): ReactNode {
+function groupNode(rows: readonly GuiRow[], view: SurfaceView): ReactNode {
   const key = rows[0]?.id ?? 'group';
   if (rows[0]?.kind === 'member') {
-    return <TeamBoard key={key} rows={rows} board={board} />;
+    return (
+      <TeamBoard
+        key={key}
+        rows={rows}
+        board={view.board}
+        {...(view.memberTurns === undefined ? {} : { memberTurns: view.memberTurns })}
+        ownedWorkItems={view.ownedWorkItems}
+        /*
+         * **导轨的行怎么画，由这里递过去**：名册卡摆的是同一批行，画法必须与转录里
+         * 那一段逐像素相同（`rules/ux-design-principles.md` §4.2：同一类东西用同一套
+         * 视觉语言）。递函数而不是让 `TeamBoard` 自己 import：那会绕成一个环
+         * （`AppTranscript` → `TeamBoard` → `AppTranscript`）。
+         *
+         * 递归到自己是安全的：成员段里没有 `kind: 'member'` 的行——那是团长段才有的。
+         */
+        renderTrail={(trail) => assistantSurface(trail, { ...view, shelfless: true })}
+      />
+    );
   }
   return <TaskListCard key={key} rows={rows} />;
 }
