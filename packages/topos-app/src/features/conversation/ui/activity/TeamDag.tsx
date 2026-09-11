@@ -42,6 +42,7 @@ import {
 } from '@/features/conversation/model/activity/team-dag-geometry.js';
 import { TeamTaskChip } from '@/features/conversation/ui/activity/TeamTaskChip.js';
 import styles from '@/features/conversation/ui/activity/team-activity.module.css';
+import { mentionPlainText } from '@/shared/lib/mention.js';
 
 function DagEdges(props: { placed: readonly DagPlacement[]; chain: ReadonlySet<string> }) {
   return (
@@ -118,7 +119,7 @@ export function TeamDag(props: {
               >
                 <TeamTaskChip
                   code={node.code}
-                  title={node.title}
+                  title={mentionPlainText(node.title)}
                   tone={node.tone}
                   phase={node.phase}
                   dot

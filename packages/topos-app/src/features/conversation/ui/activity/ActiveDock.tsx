@@ -17,6 +17,8 @@ import {
   navigateToDockTarget,
   useIsNarrowViewport,
 } from '@/features/conversation/ui/activity/dock-shell.js';
+import { mentionPlainText } from '@/shared/lib/mention.js';
+import { MentionText } from '@/shared/ui/MentionText.js';
 import type { SummonPort } from '@/features/skill-catalog/application/index.js';
 import type { SummonCard } from '@/features/skill-catalog/model/index.js';
 import {
@@ -218,8 +220,20 @@ function DockCardHead(props: {
         />
       </span>
       <span className={styles.rowText ?? ''}>
-        <span className={styles.rowTitle ?? ''} data-dock-row-title="" title={item.title}>
-          {item.title}
+        {/*
+         * **标题里有引用就画成芯片**，别把 `@skill{lark-slides-pro}` 这串内部文法摆给
+         * 用户看（`rules/user-facing-copy.md` 禁令一）。工作项的标题来自用户那句话，
+         * 里面本来就可能挂着技能、专家、文件的引用。
+         *
+         * 悬浮提示只吃字符串，因此走 `mentionPlainText`——那个函数的注释逐字写着
+         * 这个场景：花括号原样摆出去，读屏软件会一个字符一个字符念出来。
+         */}
+        <span
+          className={styles.rowTitle ?? ''}
+          data-dock-row-title=""
+          title={mentionPlainText(item.title)}
+        >
+          <MentionText text={item.title} />
         </span>
         <DockMetaRow item={item} />
       </span>

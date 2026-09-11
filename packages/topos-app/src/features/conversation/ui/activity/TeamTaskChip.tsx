@@ -24,6 +24,8 @@
  */
 import type { TeamTaskPhase } from '@/features/conversation/model/activity/team-activity-data.js';
 import styles from '@/features/conversation/ui/activity/team-activity.module.css';
+import { mentionPlainText } from '@/shared/lib/mention.js';
+import { MentionText } from '@/shared/ui/MentionText.js';
 import type { AgentTone } from '@/shared/lib/agent-identity.js';
 
 export function TeamTaskChip(props: {
@@ -47,7 +49,7 @@ export function TeamTaskChip(props: {
       data-task-phase={props.phase}
       data-tone={props.tone}
       /* **单独出现的短号靠它解析**，见文件头。两档都带，缺一档就是缺一条退路。 */
-      title={`${props.code} ${props.title}`}
+      title={`${props.code} ${mentionPlainText(props.title)}`}
     >
       <span className={styles.taskCodeRow ?? ''}>
         {props.dot === true ? <span className={styles.taskDot ?? ''} aria-hidden="true" /> : null}
@@ -57,7 +59,7 @@ export function TeamTaskChip(props: {
       </span>
       {layout === 'block' ? (
         <span className={styles.taskTitle ?? ''} data-task-title="">
-          {props.title}
+          <MentionText text={props.title} />
         </span>
       ) : null}
     </span>

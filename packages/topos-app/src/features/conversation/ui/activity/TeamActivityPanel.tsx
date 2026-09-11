@@ -51,6 +51,7 @@ import {
   useIsNarrowViewport,
 } from '@/features/conversation/ui/activity/dock-shell.js';
 import styles from '@/features/conversation/ui/activity/team-activity.module.css';
+import { mentionPlainText } from '@/shared/lib/mention.js';
 import type { SummonCard } from '@/features/skill-catalog/model/index.js';
 import type { WorkItemView } from '@topos/core/protocol';
 
@@ -95,7 +96,7 @@ function hintLinesOf(hint: TeamHint): { text: string; hint: string } {
      */
     return {
       text: `${hint.task.code} ${tail}`,
-      hint: `${hint.task.code}「${hint.task.title}」${tail}`,
+      hint: `${hint.task.code}「${mentionPlainText(hint.task.title)}」${tail}`,
     };
   }
   // 其余三档一个短号都不含，`text` 与 `hint` 因此逐字相同。
