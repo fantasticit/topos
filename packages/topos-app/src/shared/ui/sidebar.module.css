@@ -670,12 +670,14 @@
  * 永远是产品标志，读屏之外没有任何东西说得出"按下去会发生什么"。
  */
 .toggleFace {
+  /*
+   * 只当画布用：两层都 `position: absolute`（下一条），因此这里**不写 flex 居中**
+   * ——脱流之后那几条对齐一行都不生效，留着只会让人以为居中靠它。
+   */
   position: relative;
-  display: inline-flex;
+  display: inline-block;
   width: var(--icon-glyph-md);
   height: var(--icon-glyph-md);
-  align-items: center;
-  justify-content: center;
 }
 
 .toggleFace > * {
@@ -688,7 +690,15 @@
 }
 
 .toggleMark {
-  border-radius: var(--radius-chip);
+  /*
+   * **圆形，与左边那枚 lockup 同一套**（`brand-lockup.module.css` 的 `.mark`）。
+   *
+   * 这份资产是**不透明白底**（1024×1024，`hasAlpha: no`，黑色图形只占画布约七成），
+   * 四角本来就是白的。lockup 一直靠 `border-radius: 50%` 把白角裁掉；这里先前用的是
+   * 6px 圆角方，于是暗色档下它是一枚发亮的白瓷片，与同一份资产在别处的长相也对不上
+   * （`rules/ux-design-principles.md` §4.2：同一类东西用同一套视觉语言）。
+   */
+  border-radius: 50%;
   object-fit: contain;
   /* 展开态用不着它：那时品牌标志在左边的 lockup 上，这里只是个收起按钮。 */
   opacity: 0;
