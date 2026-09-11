@@ -11,6 +11,7 @@ import {
   prepareApprovalPolicy,
 } from './approval-policy-gate.js';
 import {
+  ABORTED,
   MISMATCHED,
   NO_CHANNEL,
   allowedReason,
@@ -40,6 +41,13 @@ interface AuthorizationRuntime {
   readonly decisions: ApprovalOutcome[];
   readonly nextId: () => string;
   readonly ask: AskPermission;
+  readonly promptRevision?: (() => number) | undefined;
+  readonly serializePrompt?:
+    | ((
+        operation: (waited: boolean, ask: AskPermission) => Promise<ApprovalOutcome>,
+        preparedRevision?: number,
+      ) => Promise<ApprovalOutcome>)
+    | undefined;
 }
 
 type AuditedContext =
@@ -307,12 +315,20 @@ function answeredOutcome(
   };
 }
 
+interface PreparedAuthorization {
+  readonly subject: ApprovalSubject;
+  readonly context: ApprovalContext;
+  readonly violation: BoundaryViolation | undefined;
+  readonly policy: PreparedApprovalPolicy | undefined;
+}
+
 export async function authorizeApproval(
   runtime: AuthorizationRuntime,
   subject: ApprovalSubject,
 ): Promise<ApprovalOutcome> {
+  const preparedRevision = runtime.promptRevision?.();
   const frozenSubject = snapshotApprovalSubject(subject);
-  let context: ApprovalContext = {
+  const context: ApprovalContext = {
     approvalId: runtime.nextId(),
     callId: subject.callId,
     toolName: subject.toolName,
@@ -330,12 +346,55 @@ export async function authorizeApproval(
           context.approvalId,
           runtime.options.permission !== undefined,
         );
+  const prepared = { subject: frozenSubject, context, violation, policy };
+  if (policy?.action === 'prompt' && runtime.serializePrompt !== undefined) {
+    return runtime.serializePrompt(async (waited, ask) => {
+      // 等待或准备期间跨过其他裁决后重新读取规则；复用原编号和冻结入参。
+      const latest =
+        waited && !runtime.options.signal?.aborted
+          ? await refreshAuthorization(runtime, prepared)
+          : prepared;
+      return finishAuthorization({ ...runtime, ask }, latest);
+    }, preparedRevision);
+  }
+  return finishAuthorization(runtime, prepared);
+}
+
+async function refreshAuthorization(
+  runtime: AuthorizationRuntime,
+  prepared: PreparedAuthorization,
+): Promise<PreparedAuthorization> {
+  const violation = runtime.options.guard?.(prepared.subject);
+  const policy = await prepareApprovalPolicy(
+    runtime.options.policy!,
+    prepared.subject,
+    violation,
+    prepared.context.approvalId,
+    runtime.options.permission !== undefined,
+  );
+  return { ...prepared, violation, policy };
+}
+
+async function finishAuthorization(
+  runtime: AuthorizationRuntime,
+  prepared: PreparedAuthorization,
+): Promise<ApprovalOutcome> {
+  const { subject: frozenSubject, violation, policy } = prepared;
+  let context = prepared.context;
   const effectiveViolation = effectiveViolationOf(frozenSubject, violation, policy);
   const audited = await auditBefore(runtime, context, policy, effectiveViolation);
   if (!audited.ok) {
     return audited.outcome;
   }
   context = audited.context;
+  if (
+    runtime.options.signal?.aborted &&
+    effectiveViolation !== undefined &&
+    policy?.action !== 'allow' &&
+    policy?.action !== 'deny'
+  ) {
+    return finishOutcome(runtime, outcomeOf(context, ABORTED, effectiveViolation, policy));
+  }
   await recordRuleHit(runtime, policy);
   const automatic = await policyOutcome(runtime, context, policy, effectiveViolation);
   if (automatic !== undefined) {

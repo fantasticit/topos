@@ -2,7 +2,6 @@
 const MAX_COMMAND = 32_768;
 const MAX_PATTERNS = 32;
 const COMMAND_WORD = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/u;
-const MULTI_COMMAND = new Set(['git', 'npm', 'pnpm', 'yarn', 'cargo', 'docker', 'kubectl']);
 const INDIRECT_COMMAND = new Set([
   'bash',
   'sh',
@@ -172,14 +171,16 @@ function finishPart(state: ScanState): boolean {
   return state.commands.length <= MAX_PATTERNS;
 }
 
-function safeSimpleCommand(command: string): boolean {
-  const [head = '', second = ''] = command.split(' ');
+function safeSimpleCommand(command: string, shell: 'bash' | 'powershell'): boolean {
+  if (literalLocation(command, shell)) {
+    return true;
+  }
+  const [head = ''] = command.split(' ');
   const name = head.toLowerCase().replace(/\.(?:exe|com|cmd|bat)$/u, '');
   return (
     COMMAND_WORD.test(head) &&
     !INDIRECT_COMMAND.has(name) &&
-    !/^(?:python|pypy|perl|ruby|lua|php|node|nodejs|tclsh)\d*(?:\.\d+)*$/u.test(name) &&
-    !(MULTI_COMMAND.has(name) && second.startsWith('-'))
+    !/^(?:python|pypy|perl|ruby|lua|php|node|nodejs|tclsh)\d*(?:\.\d+)*$/u.test(name)
   );
 }
 
@@ -254,6 +255,9 @@ export function parseApprovalCommands(
   for (let i = 0; i < source.length; i += 1) {
     const ch = source[i]!;
     if (!state.quote && /[;|&\n\r]/u.test(ch)) {
+      if (isBlankLine(state, ch)) {
+        continue;
+      }
       if (!finishPart(state)) {
         return undefined;
       }
@@ -273,22 +277,43 @@ export function parseApprovalCommands(
   if (state.part.trim() && !finishPart(state)) {
     return undefined;
   }
-  return state.commands.length > 0 && state.commands.every(safeSimpleCommand)
-    ? state.commands
+  const commands = state.commands.filter((part) => !literalOutput(part, shell));
+  return commands.length > 0 && commands.every((part) => safeSimpleCommand(part, shell))
+    ? commands
     : undefined;
 }
 
-function prefixOf(command: string): string | undefined {
-  const words = command.split(' ');
-  const name = words[0]!.toLowerCase().replace(/\.(?:exe|com|cmd|bat)$/u, '');
-  let count = MULTI_COMMAND.has(name) ? 2 : 1;
-  if (['npm', 'pnpm', 'yarn'].includes(name) && words[1] === 'run') {
-    count = 3;
+function isBlankLine(state: ScanState, ch: string): boolean {
+  return /[\n\r]/u.test(ch) && !state.part.trim();
+}
+
+/** PowerShell 独立的字符串表达式只输出文本；不移除变量插值或执行表达式。 */
+function literalOutput(command: string, shell: 'bash' | 'powershell'): boolean {
+  return shell === 'powershell' && /^(?:'(?:[^']|'')*'|"[^"`$]*")$/u.test(command);
+}
+
+function commandWords(command: string): string[] {
+  return command.match(/(?:[^ '"\t\r\n]+|'[^']*'|"[^"]*")+/gu) ?? [];
+}
+
+/** 只解析已知形态的目录调用；候选范围由命令名通配规则决定。 */
+function literalLocation(command: string, shell: 'bash' | 'powershell'): boolean {
+  const words = commandWords(command);
+  if (shell !== 'powershell' || !['cd', 'set-location'].includes(words[0]?.toLowerCase() ?? '')) {
+    return false;
   }
-  const prefix = words.slice(0, count);
-  return prefix.length === count && prefix.every((word) => COMMAND_WORD.test(word))
-    ? `${prefix.join(' ')} *`
-    : undefined;
+  if (words.length === 1) {
+    return true;
+  }
+  const index = ['-literalpath', '-path'].includes(words[1]?.toLowerCase() ?? '') ? 2 : 1;
+  const value = words[index];
+  return (
+    words.length === index + 1 &&
+    value !== undefined &&
+    /^(?:"[^"*?[\]]+"|'[^'*?[\]]+'|[A-Za-z0-9_~./:\\-]+)$/u.test(value) &&
+    (value === '-' || !value.startsWith('-')) &&
+    validCommandPatterns([command])
+  );
 }
 
 export function suggestCommandPatterns(
@@ -299,9 +324,7 @@ export function suggestCommandPatterns(
   if (commands === undefined) {
     return undefined;
   }
-  const patterns = commands.map(prefixOf);
-  if (patterns.some((pattern) => pattern === undefined)) {
-    return undefined;
-  }
-  return [...new Set(patterns as string[])];
+  // 按命令名授权该程序的参数和子命令；不把整段复合命令交给一个跨命令通配符。
+  const patterns = [...new Set(commands.map((part) => `${part.split(' ')[0]} *`))];
+  return validCommandPatterns(patterns) ? patterns : undefined;
 }

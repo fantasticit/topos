@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateApprovalPolicy, type ApprovalRule } from '@/security/approval-policy';
 import { approvalCommandDigest } from '@/security/approval-policy-gate';
+import { suggestCommandPatterns } from '@/security/command-pattern';
 
 const ENVIRONMENT = {
   shell: 'powershell',
@@ -42,6 +43,63 @@ function evaluate(
 }
 
 describe('通配规则的实际审批裁决', () => {
+  it('PowerShell 查询间的纯字符串标题不阻断已有规则，标题不能隐藏执行语法', () => {
+    const command = String.raw`cd D:\OpenSource\topos; '--- tools ---'; Get-ChildItem tools | Select-Object Name`;
+    const patterns = suggestCommandPatterns(command, 'powershell');
+    expect(patterns).toEqual(['cd *', 'Get-ChildItem *', 'Select-Object *']);
+    const rules = [rule('list', [...(patterns ?? [])])];
+    expect(
+      evaluate(
+        String.raw`cd D:\OpenSource\topos; '--- packages ---'; Get-ChildItem packages | Select-Object Name`,
+        rules,
+      ).source,
+    ).toBe('allow-rule');
+    expect(
+      evaluate(String.raw`cd D:\OpenSource\topos; "$(Remove-Item secret)"; Get-ChildItem`, rules)
+        .action,
+    ).toBe('prompt');
+    expect(
+      evaluate(String.raw`cd D:\OpenSource\topos; 'title'; Remove-Item secret`, [
+        ...rules,
+        rule('deny', ['Remove-Item *'], 'deny'),
+      ]).source,
+    ).toBe('deny-rule');
+  });
+  it('用户的目录查询可生成命令名规则，换目录仍复用但不能增加未授权命令', () => {
+    const command = String.raw`cd D:\OpenSource\topos; Get-ChildItem -Force | Select-Object Name, Mode | Format-Table -AutoSize`;
+    const patterns = suggestCommandPatterns(command, 'powershell');
+    expect(patterns).toEqual(['cd *', 'Get-ChildItem *', 'Select-Object *', 'Format-Table *']);
+    const rules = [rule('list', [...(patterns ?? [])])];
+    expect(
+      evaluate(
+        String.raw`cd D:\OpenSource\topos; Get-ChildItem src | Select-Object Name | Format-Table`,
+        rules,
+      ).source,
+    ).toBe('allow-rule');
+    expect(
+      evaluate(
+        String.raw`cd D:\Other; Get-ChildItem src | Select-Object Name | Format-Table`,
+        rules,
+      ).action,
+    ).toBe('allow');
+    expect(evaluate(String.raw`cd D:\OpenSource\topos; Remove-Item src`, rules).action).toBe(
+      'prompt',
+    );
+  });
+  it('前置目录必须相同且多行排版不影响命中，子命令与拒绝边界保持有效', () => {
+    const rules = [rule('status', ['git -C "C:/my project" status *'])];
+    expect(evaluate('\n git -C "C:/my project" status --short;\n\n', rules).source).toBe(
+      'allow-rule',
+    );
+    expect(evaluate('git -C "C:/other" status --short', rules).action).toBe('prompt');
+    expect(evaluate('git -C "C:/my project" diff', rules).action).toBe('prompt');
+    expect(
+      evaluate('git -C "C:/my project" status;\n\nRemove-Item secret', [
+        ...rules,
+        rule('deny', ['Remove-Item *'], 'deny'),
+      ]).source,
+    ).toBe('deny-rule');
+  });
   it.each([
     'jobs -x rm secret',
     "test -v 'BASH_VERSINFO[$(rm secret)]'",

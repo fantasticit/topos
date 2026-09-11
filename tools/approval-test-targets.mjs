@@ -1,6 +1,15 @@
 /** 审批策略、审计与安全中心的行为回归登记；主干通用映射保持独立。 */
 export const APPROVAL_TEST_TARGETS = [
   [
+    'packages/topos-host/src/control.ts',
+    [
+      'test/control-rpc.test.ts',
+      'test/control-desktop-rpc.test.ts',
+      'test/sandbox-full-access.test.ts',
+      'test/sandbox-default-guard.test.ts',
+    ],
+  ],
+  [
     'packages/topos-app/src/features/conversation/model/activity/conversation-work-tree.ts',
     [
       'test/features/conversation/model/activity/conversation-work-tree.test.ts',
@@ -57,7 +66,12 @@ export const APPROVAL_TEST_TARGETS = [
   ],
   [
     'packages/topos-core/src/security/approval.ts',
-    ['test/security/approval.test.ts', 'test/security/approval-policy-gate.test.ts'],
+    [
+      'test/security/approval.test.ts',
+      'test/security/approval-policy-gate.test.ts',
+      'test/security/approval-concurrent.test.ts',
+      'test/security/approval-queue-lifecycle.test.ts',
+    ],
   ],
   [
     'packages/topos-host/src/host-approval-policy.ts',
@@ -97,6 +111,7 @@ export const APPROVAL_TEST_TARGETS = [
     'packages/topos-core/src/security/command-pattern.ts',
     [
       'test/security/command-pattern.test.ts',
+      'test/security/command-pattern-broad.test.ts',
       'test/security/command-pattern-policy.test.ts',
       'test/security/approval-policy-gate.test.ts',
     ],
@@ -105,6 +120,8 @@ export const APPROVAL_TEST_TARGETS = [
     'packages/topos-core/src/security/approval-policy.ts',
     [
       'test/security/approval-policy.test.ts',
+      'test/security/approval-full-access.test.ts',
+      'test/loop/pipeline-approval-reuse.test.ts',
       'test/security/search-deny-policy.test.ts',
       'test/security/command-pattern-policy.test.ts',
       'test/loop/pipeline-search-deny.test.ts',
@@ -131,6 +148,8 @@ export const APPROVAL_TEST_TARGETS = [
     'packages/topos-core/src/security/approval-authorization.ts',
     [
       'test/security/approval.test.ts',
+      'test/security/approval-concurrent.test.ts',
+      'test/security/approval-queue-lifecycle.test.ts',
       'test/security/approval-policy-gate.test.ts',
       'test/security/approval-publication.test.ts',
     ],

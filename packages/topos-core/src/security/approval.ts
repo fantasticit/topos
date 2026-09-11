@@ -295,7 +295,7 @@ export interface ApprovalGateOptions {
   readonly preapproval?: UnattendedPreapproval | undefined;
   /** 宿主的权限应答通道。**不给即结局为「不可用」**，而不是「拒绝」。 */
   readonly permission?: PermissionResponder | undefined;
-  /** `<= 0` 表示不设超时。缺省 `DEFAULT_APPROVAL_TIMEOUT_MS`。 */
+  /** 人工等待预算包含队列等待；`<= 0` 明确关闭超时，仍可取消。缺省 `DEFAULT_APPROVAL_TIMEOUT_MS`。 */
   readonly timeoutMs?: number | undefined;
   readonly timer?: TimeoutSeam | undefined;
   readonly signal?: AbortSignal | undefined;
@@ -307,35 +307,64 @@ export interface ApprovalGateOptions {
 
 export function createApprovalGate(options: ApprovalGateOptions = {}): ApprovalGate {
   const decisions: ApprovalOutcome[] = [];
+  let pendingPrompt: Promise<unknown> = Promise.resolve();
+  let pendingCount = 0;
+  let completedRevision = 0;
+  const serializePrompt = (
+    operation: (waited: boolean, ask: AskPermission) => Promise<ApprovalOutcome>,
+    preparedRevision?: number,
+  ): Promise<ApprovalOutcome> => {
+    const waited = pendingCount > 0 || preparedRevision !== completedRevision;
+    const queuedAt = performance.now();
+    pendingCount += 1;
+    const result = pendingPrompt
+      .then(() => operation(waited, askWithin(queuedAt)))
+      .finally(() => {
+        pendingCount -= 1;
+        completedRevision += 1;
+      });
+    pendingPrompt = result.catch(() => undefined);
+    return result;
+  };
   const timer = options.timer ?? defaultTimeoutSeam;
   const timeoutMs = options.timeoutMs ?? DEFAULT_APPROVAL_TIMEOUT_MS;
   const nextId = options.ids ?? ((): string => `approval-${randomUUID()}`);
 
-  const ask: AskPermission = async (
-    responder: PermissionResponder,
-    request: PermissionRequest,
-    context: ApprovalContext,
-  ): Promise<Verdict | PermissionAnswer> => {
-    const settled = await settleWithin(async () => responder(request, context), {
-      timeoutMs,
-      timer,
-      signal: options.signal,
-    });
-    if (settled.reason === 'timeout') {
-      return TIMED_OUT;
-    }
-    if (settled.reason === 'aborted') {
-      return ABORTED;
-    }
-    if (settled.reason === 'failed' || settled.value === undefined) {
-      return SEND_FAILED;
-    }
-    const answer = settled.value;
-    if (answer.approvalId !== undefined && answer.approvalId !== context.approvalId) {
-      return MISMATCHED;
-    }
-    return answer;
-  };
+  const askWithin =
+    (queuedAt?: number): AskPermission =>
+    async (
+      responder: PermissionResponder,
+      request: PermissionRequest,
+      context: ApprovalContext,
+    ): Promise<Verdict | PermissionAnswer> => {
+      const remainingMs =
+        queuedAt === undefined || timeoutMs <= 0
+          ? timeoutMs
+          : timeoutMs - (performance.now() - queuedAt);
+      if (timeoutMs > 0 && remainingMs <= 0) {
+        return TIMED_OUT;
+      }
+      const settled = await settleWithin(async () => responder(request, context), {
+        timeoutMs: remainingMs,
+        timer,
+        signal: options.signal,
+      });
+      if (settled.reason === 'timeout') {
+        return TIMED_OUT;
+      }
+      if (settled.reason === 'aborted') {
+        return ABORTED;
+      }
+      if (settled.reason === 'failed' || settled.value === undefined) {
+        return SEND_FAILED;
+      }
+      const answer = settled.value;
+      if (answer.approvalId !== undefined && answer.approvalId !== context.approvalId) {
+        return MISMATCHED;
+      }
+      return answer;
+    };
+  const ask = askWithin();
 
   return {
     decisions,
@@ -355,7 +384,17 @@ export function createApprovalGate(options: ApprovalGateOptions = {}): ApprovalG
     },
 
     authorize(subject: ApprovalSubject): Promise<ApprovalOutcome> {
-      return authorizeApproval({ options, decisions, nextId, ask }, subject);
+      return authorizeApproval(
+        {
+          options,
+          decisions,
+          nextId,
+          ask,
+          serializePrompt,
+          promptRevision: () => completedRevision,
+        },
+        subject,
+      );
     },
   };
 }

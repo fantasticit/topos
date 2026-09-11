@@ -76,11 +76,14 @@ describe('会话级的工具放行', () => {
   });
 
   /*
-   * 会话中途把沙箱从只读换成完全访问，是一次**扩大**。先前那次"别再问了"是在只读的
-   * 前提下点的，不该跟着扩大——否则用户为一件小事让出的，是他从没同意过的东西。
+   * 切换受限模式时，旧工具授权不能跨模式继承。完全访问由运行模式本身自动裁决。
    */
   it('换一个沙箱模式不受影响', () => {
-    expect(decide([toolRule()], { sandboxMode: 'danger-full-access' }).action).toBe('prompt');
+    expect(decide([toolRule()], { sandboxMode: 'read-only' }).action).toBe('prompt');
+    expect(decide([toolRule()], { sandboxMode: 'danger-full-access' })).toMatchObject({
+      action: 'allow',
+      source: 'mode-policy',
+    });
   });
 
   /*

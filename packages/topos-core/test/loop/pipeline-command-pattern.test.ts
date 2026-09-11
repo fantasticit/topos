@@ -25,7 +25,7 @@ it.each(['session', 'workspace'] as const)(
       };
       const gate = createApprovalGate({
         policy: {
-          load: async () => ({ mode: 'standard', modeSource: 'user-default', rules: [] }),
+          load: async () => ({ mode: 'strict', modeSource: 'user-default', rules: [] }),
           prepareSelection: async () => ({ ruleId: 'pattern', publish: async () => {} }),
         },
         permission: async (request) => {
@@ -45,7 +45,7 @@ it.each(['session', 'workspace'] as const)(
       });
       const context = {
         ...fixture.toolContext,
-        policy: { ...fixture.toolContext.policy, mode: 'danger-full-access' as const },
+        policy: { ...fixture.toolContext.policy, mode: 'workspace-write' as const },
       };
       const [outcome] = await dispatchToolCalls(
         [{ callId: 'first', name: tool.name, input: mutable }],

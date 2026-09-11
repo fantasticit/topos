@@ -655,8 +655,8 @@ function assertSeqUntouched(host: ToposHost, before: Map<string, number>): void 
 /**
  * 这一次用哪一档沙箱。
  *
- * **缺省保持 `danger-full-access`**，与桌面端和 CLI 的产品默认一致。审批策略独立于
- * 沙箱：标准模式下，未命中规则的 Shell 精确命令仍会在首次执行前询问。
+ * **缺省保持 `danger-full-access`**，与桌面端和 CLI 的产品默认一致。
+ * 本函数只解析执行档位；是否需要人工审批由运行时结合实际运行模式和审批策略裁决。
  * 词汇表本身在 `types.ts`，这里只做校验。
  */
 function sandboxOf(params: Record<string, unknown>): SandboxOption {

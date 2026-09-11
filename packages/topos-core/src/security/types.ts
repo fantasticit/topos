@@ -160,7 +160,7 @@ export interface ApprovalSubject {
   readonly target?: ApprovalMatcher | undefined;
   readonly pathTarget?: 'file' | 'directory' | undefined;
   /**
-   * 这次运行的沙箱模式。**只给「按工具放行」那一档用**（`ApprovalMatcher` 的 `tool`）：
+   * 这次运行的沙箱模式。用于按工具放行（`ApprovalMatcher` 的 `tool`）和完全访问免人工审批：
    * 它绑在模式上，而模式不在任何一个目标匹配器里（`command` 只带命令哈希）。
    *
    * 可缺省：拿不到就不生成那一档候选（fail-closed）。缺省一个值等于替用户假定边界。

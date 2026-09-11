@@ -32,7 +32,8 @@ export interface ApprovalPolicyInput {
   readonly effect: ToolEffect;
   readonly target: ApprovalMatcher;
   /**
-   * 发起这次调用的工具，以及这次运行的沙箱模式。**`tool` 规则只认这两样**
+   * 发起这次调用的工具，以及这次运行的沙箱模式。`tool` 规则绑定这两样，
+   * 完全访问免人工审批也以实际运行的沙箱模式为准。
    * ——它们都不在 `target` 上（`command` 只带命令哈希，`exact-call` 只带入参摘要）。
    *
    * 两个都可缺省：拿不到就当没有这一档规则（fail-closed），而不是拿一个缺省值去凑。
@@ -296,7 +297,8 @@ export function evaluateApprovalPolicy(input: ApprovalPolicyInput): ApprovalPoli
       modeSource: input.modeSource,
     };
   }
-  if (input.mode === 'autonomous') {
+  // 实际运行处于完全访问时覆盖标准/严格模式的人工询问；拒绝与强制保护已在前面裁决。
+  if (input.sandboxMode === 'danger-full-access' || input.mode === 'autonomous') {
     return {
       action: 'allow',
       source: 'mode-policy',

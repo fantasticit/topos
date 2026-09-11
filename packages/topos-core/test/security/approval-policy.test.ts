@@ -72,7 +72,7 @@ describe('security/approval-policy', () => {
     });
   });
 
-  it('标准模式直接放行普通读取，但完全访问下的精确命令首次必须询问', () => {
+  it('标准模式放行普通读取，但缺少实际运行模式时不能仅靠目标声明免审批', () => {
     const base = {
       mode: 'standard',
       modeSource: 'user-default',
