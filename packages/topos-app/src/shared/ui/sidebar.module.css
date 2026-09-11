@@ -655,3 +655,69 @@
   align-items: center;
   width: auto;
 }
+
+/*
+ * **侧栏收起时，那枚按钮先是产品标志，指上去才是展开图标。**
+ *
+ * 侧栏一收，整条栏上就只剩这一枚按钮——它此刻同时是这个产品在屏幕上唯一的脸。
+ * 默认摆展开图标等于把品牌那一格让给一个功能图标；而"这里能展开"只有在用户已经
+ * 想展开时才需要说，那一刻他的指针正停在上面。
+ *
+ * 两层叠在同一个 16px 的画布里（`position: absolute` + `inset: 0`），所以切换时
+ * **按钮的尺寸一个像素都不动**——换的是谁可见，不是布局。
+ *
+ * 焦点那一档与 hover 同时列出：键盘用户到得了这枚按钮，而只写 hover 的话，他看到的
+ * 永远是产品标志，读屏之外没有任何东西说得出"按下去会发生什么"。
+ */
+.toggleFace {
+  position: relative;
+  display: inline-flex;
+  width: var(--icon-glyph-md);
+  height: var(--icon-glyph-md);
+  align-items: center;
+  justify-content: center;
+}
+
+.toggleFace > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* 换的是"谁可见"，不是布局；缺省两档由下面按收起态挑。 */
+  transition: opacity var(--motion);
+}
+
+.toggleMark {
+  border-radius: var(--radius-chip);
+  object-fit: contain;
+  /* 展开态用不着它：那时品牌标志在左边的 lockup 上，这里只是个收起按钮。 */
+  opacity: 0;
+}
+
+.sider[data-collapsed='true'] .toggleMark {
+  opacity: 1;
+}
+
+.sider[data-collapsed='true'] .togglePanel {
+  opacity: 0;
+}
+
+.sider[data-collapsed='true'] [data-collapse-sidebar]:hover .toggleMark,
+.sider[data-collapsed='true'] [data-collapse-sidebar]:focus-visible .toggleMark {
+  opacity: 0;
+}
+
+.sider[data-collapsed='true'] [data-collapse-sidebar]:hover .togglePanel,
+.sider[data-collapsed='true'] [data-collapse-sidebar]:focus-visible .togglePanel {
+  opacity: 1;
+}
+
+/*
+ * **不喜欢动效的人：直接换，不淡入淡出。** 两档仍然分得清（换的是图形，不是运动），
+ * 这正是 `rules/ux-design-principles.md` §3.3 要的那种"撤掉补间之后仍然可辨"。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .toggleFace > * {
+    transition: none;
+  }
+}

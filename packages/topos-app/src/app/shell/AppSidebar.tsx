@@ -28,6 +28,7 @@ import { byRecency } from '@/shared/lib/recency.js';
 import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
 import { APP_VERSION } from '../../shared/lib/version.js';
 import { ExpertIcon } from '../../shared/ui/ExpertIcon.js';
+import brandMark from '../../assets/xiangwai-white-background-mark.png';
 import { BrandLockup } from '../../shared/ui/BrandLockup.js';
 import styles from '../../shared/ui/sidebar.module.css';
 import {
@@ -137,7 +138,42 @@ export function AppSidebar(props: {
                   data-collapse-sidebar="true"
                   aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
                   aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.toggleSidebar)}
-                  icon={<PanelLeft size={16} />}
+                  /*
+                   * **收起时这一格先是产品标志，指上去才变成展开图标。**
+                   *
+                   * 侧栏一收，整条栏上就只剩这一枚按钮——它此刻同时是这个产品在屏幕上
+                   * 唯一的脸。默认摆展开图标等于把品牌那一格让给了一个功能图标，而
+                   * "这里能展开"只有在用户**已经想展开**时才需要说，那一刻他的指针正
+                   * 停在上面。
+                   *
+                   * 两层都渲染、由样式表决定谁可见（`sidebar.module.css` 的
+                   * `.toggleFace`）：**不做成 React 的 hover 状态**——那要给每一次
+                   * 指针进出都重渲一次按钮，而这件事 CSS 天生就会。
+                   *
+                   * 展开态一格未动：那时品牌标志在左边的 `BrandLockup` 上，这里只需要
+                   * 是个收起按钮。
+                   */
+                  icon={
+                    <span className={styles.toggleFace} data-sidebar-toggle-face="">
+                      {/*
+                       * 两层各挂一个自己的把手：CSS 模块的类名是哈希，用例拿它断不出
+                       * "谁是谁"（实测变异：两层换成同一个类，断类名的用例照样全绿）。
+                       */}
+                      <img
+                        className={styles.toggleMark}
+                        data-toggle-layer="mark"
+                        src={brandMark}
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                      />
+                      <PanelLeft
+                        className={styles.togglePanel}
+                        data-toggle-layer="panel"
+                        size={16}
+                      />
+                    </span>
+                  }
                   onClick={() => {
                     if (props.onToggleCollapsed !== undefined) {
                       props.onToggleCollapsed();
