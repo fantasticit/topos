@@ -185,14 +185,20 @@ describe('拦截器按显式 order 展开', () => {
         RUN_INTERCEPTOR_ORDERS[injection],
       );
     }
-    /*
-     * **整张表都必须留在插件区间之下。** 这一条此前没有任何断言：独立评审实测把
-     * `language-reminder` 改成 150 红 0 条，而那会让 `registerPluginRunInterceptor` 的
-     * 错误信息（「插件拦截器必须让出 order < 100 给内置那几条」）当场变成假话——
-     * 插件被拒的理由是"那一段留给内置"，而内置自己跑进了插件那一段。
-     *
-     * 这是九行共同的口子，不属于某一条。
-     */
+  });
+
+  /**
+   * **整张表都必须留在插件区间之下。**
+   *
+   * 此前没有任何断言：独立评审实测把 `language-reminder` 改成 150 红 0 条，而那会让
+   * `kernel-plugin-contrib.ts` 拒插件时那句错误信息（「插件拦截器必须让出 order < 100
+   * 给内置那几条」）当场变成假话——插件被拒的理由是"那一段留给内置"，而内置自己跑进了
+   * 插件那一段。
+   *
+   * 这是九行共同的口子，不属于某一条，所以单独一条用例：挂在上面那条里的话，
+   * 失败名会报成"三条注入排在估算之前"，把人带往一个毫不相干的不变量。
+   */
+  it('内置座次全部留在插件区间之下', () => {
     for (const order of Object.values(RUN_INTERCEPTOR_ORDERS)) {
       expect(order).toBeLessThan(PLUGIN_INTERCEPTOR_ORDER_RANGE.min);
     }
