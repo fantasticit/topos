@@ -18,10 +18,10 @@
   },
   "scripts": {
     "build": "pnpm -r run build",
-    "typecheck": "pnpm -r --parallel run typecheck",
-    "test": "pnpm -r --parallel run test",
+    "typecheck": "pnpm -r --workspace-concurrency=4 run typecheck",
+    "test": "pnpm -r --workspace-concurrency=4 run test",
     "test:coverage": "pnpm -r run test:coverage",
-    "lint": "pnpm -r --parallel run lint",
+    "lint": "pnpm -r --workspace-concurrency=4 run lint",
     "eval": "node eval/run.mjs",
     "eval:report": "node eval/report.mjs",
     "eval:test": "node --test eval/checks.test.mjs eval/cases.test.mjs eval/frames.test.mjs",
