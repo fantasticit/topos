@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 
 import { themesRoot } from '@topos/plugin-app-theme';
 
@@ -63,6 +64,47 @@ export function coalescedNotifier(options: {
   };
 }
 
+/**
+ * 主题清单的指纹：**只认看得见的那些事实**——相对路径、是不是目录、大小、修改时刻。
+ *
+ * 不读文件内容：这一趟只在防抖到期时走一次，而 `bump()` 每来一下都重置定时器，
+ * 所以 `cp -r` 一整个主题的过程里一趟都不跑。实测中位耗时：15 个条目 0.3ms、
+ * 150 个 1.5ms、900 个（300 套主题）8.0ms。读内容换来的那点精度抵不上把一次目录
+ * 遍历变成一次全量读盘——**但它也不是免费的，别当成零成本**。
+ *
+ * **读不动就当变了**（返回一个一次性的值）：宁可多广播一条让客户端重读，
+ * 也不能因为一次 `EACCES` 把后续真实改动全咽掉。
+ *
+ * ## 看不出来的那几种改动（元数据级指纹的固有边界）
+ *
+ * - **保时间戳的等长覆盖写**。`rsync -t --inplace`、`touch -r ref`、解压后回填时间戳
+ *   都是这个形状：内容换了、字节数相同、`mtime` 又被还原回去，指纹逐字节一致。
+ *   **不是"同一毫秒内改两次"那回事**——macOS/APFS 的 `mtimeMs` 带亚微秒精度
+ *   （实测 `1789104463360.8975`，`mtimeNs` 到纳秒），200 次背靠背等长改写一次都没撞上。
+ *   反过来，在 1 秒分辨率的卷（HFS+）上这个口子宽一千倍。
+ * - **只改 mode 或归属**。`chmod 000 themes/<id>/theme.json` 是用户看得见的改动
+ *   （`readUserSkin` 拿到 EACCES 就把那张主题卡片从清单里静默去掉），而指纹没有
+ *   mode 这一项。
+ *
+ * 两种都够刁钻，真要收口就得读内容哈希。记在这里是为了将来有人撞上时不必重新查一遍。
+ */
+function skinFingerprint(root: string): string {
+  try {
+    const names = fs.readdirSync(root, { recursive: true, encoding: 'utf8' }).sort();
+    return names
+      .map((name) => {
+        const stat = fs.statSync(path.join(root, name), { throwIfNoEntry: false });
+        if (stat === undefined) {
+          return `${name}:gone`;
+        }
+        return `${name}:${stat.isDirectory() ? 'd' : 'f'}:${String(stat.size)}:${String(stat.mtimeMs)}`;
+      })
+      .join('\n');
+  } catch {
+    return `unreadable:${String(Date.now())}:${String(Math.random())}`;
+  }
+}
+
 export interface SkinWatch {
   close(): void;
 }
@@ -91,10 +133,66 @@ export function watchUserSkins(options: {
   readonly watch?: typeof fs.watch;
 }): SkinWatch {
   const root = themesRoot(options.home);
-  const gate = coalescedNotifier(options);
+  /*
+   * **事件不等于改动。**
+   *
+   * 广播出去的那条 `desktop/appearance` 会让每个连着的客户端重读一遍主题清单，
+   * 所以清单没变的时候广播就是纯噪声。而噪声不是理论上的：下面那句
+   * `mkdirSync(root)` 紧接着开流，macOS 的 FSEvents 会把**这个目录刚被创建**
+   * 投递给随后起来的那条流——目录里空无一物，照样响一下。
+   *
+   * 这曾经是 `desktop-theme-wire` 那几条"恰好一条信封"用例的 flaky 根因：
+   * 它们数出几条，数的其实是"那一下有没有落进防抖窗口"这场墙钟赛跑。
+   * 先前的对策是在宿主起来之前预建目录，靠的是把距离拉到 FSEvents 合并窗口之外
+   * ——**那仍然是余量，不是不变量**，负载一重就被吃掉。
+   *
+   * 现在改成比内容：防抖到期时算一次清单指纹，与上次相同就不广播。空目录刚建出来
+   * 指纹与初值相同，那一下于是结构性地消失，不依赖任何一段墙钟距离。
+   */
+  /*
+   * **`undefined` 是"还没取过快照"，不是某个合法指纹。** 别拿 `''` 当哨兵：空目录的
+   * 指纹恰好就是 `''`，两者一撞，"开流前取基线"这件事就成了可以删掉而无人察觉的死代码
+   * ——今后谁给指纹加个版本前缀或换成 JSON，头条那一发会静默回来。
+   */
+  let fingerprint: string | undefined;
+  const gate = coalescedNotifier({
+    ...options,
+    onChange: () => {
+      const next = skinFingerprint(root);
+      if (next === fingerprint) {
+        return;
+      }
+      /*
+       * **先播，播成了再记。** 反过来写的话，`onChange` 抛一次（往一条正在断开的
+       * 连接上写就会）就不只是丢一条广播——那次改动被当成"已经播过"消费掉，
+       * 后续同一状态的事件再也不会播。
+       */
+      options.onChange();
+      fingerprint = next;
+    },
+  });
   let watcher: fs.FSWatcher | undefined;
   try {
     fs.mkdirSync(root, { recursive: true });
+    /*
+     * **基线必须在开流之前取。** FSEvents 会把建流前一小段时间里的改动补投给这条流，
+     * 基线取晚了就把它们当成"开流后的新改动"又播一遍。
+     *
+     * 那段窗口有多宽（唯一变量是 mkdir 离开流的间隔，`mkdirSync` 一律执行、一律空操作，
+     * 每档 20 轮）——**三组读数放在一起看**：
+     *
+     * | 建于开流前          | 0ms   | 5ms   | 10ms | 20ms 起 |
+     * | ------------------- | ----- | ----- | ---- | ------- |
+     * | openspec 原始读数   | 17/20 | 13/20 | 0/20 | —       |
+     * | 本次重测            | 18/20 | 15/20 | 1/20 | 0/20    |
+     * | 独立 review 的读数  | 5/20  | 0/20  | 0/20 | 0/20    |
+     *
+     * **这个数是本机读数，不是常数**（`openspec/changes/topos-skin-watch-self-event`
+     * 原文就带着这句对冲）：三组之间 5ms 那一档从 15/20 到 0/20，定性都能反过来。
+     * 差异本身就是论据——**正因为它这么飘，把正确性押在这段距离上才是错的**，
+     * 而下面的指纹比较一点都不依赖它。
+     */
+    fingerprint = skinFingerprint(root);
     watcher = openWatcher(options.watch ?? fs.watch, root, () => {
       gate.bump();
     });

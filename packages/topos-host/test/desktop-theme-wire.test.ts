@@ -13,19 +13,13 @@
  * 技能安装一个占用者。两类工具仍必须**共存**——那正是当初两处各写一个 `extraTools`
  * 时消失掉的东西，而覆盖没有任何一处会报错。
  */
-import fs from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
 import { readDesktopConfig } from '@/desktop-config.js';
-import {
-  APP_THEME_CHOICES,
-  themesRoot,
-  writeUserSkin,
-  type StoredSkin,
-} from '@topos/plugin-app-theme';
+import { APP_THEME_CHOICES, writeUserSkin, type StoredSkin } from '@topos/plugin-app-theme';
 import { ToposHost } from '@/host.js';
 import type { AgentEnvelope } from '@/types.js';
 
@@ -236,33 +230,25 @@ async function runScripted(options: {
     },
     {
       transport: scriptedTransport(options.script),
-      /**
-       * **主题目录必须赶在宿主造出来之前就存在**，否则这一轮里凭空多一条
-       * `desktop/appearance` 广播。
+      /*
+       * **不再需要预建主题目录了。**
        *
-       * 监视器自己建自己要看的那个目录（`desktop-skin-watch.ts`：`mkdirSync(root)`
-       * 紧接着 `fs.watch(root, { recursive: true })`），而 macOS 的 FSEvents 会把
-       * **这个目录刚被创建**这件事投递给随后起来的那条流——目录里一个字节都没有，
-       * `bump()` 照样响一下，150ms 后补一条广播。
+       * 这里曾经摆着一道对策：赶在宿主造出来之前把 `themes/` 建好，否则这一轮里
+       * 凭空多一条 `desktop/appearance`——监视器自己 `mkdirSync(root)` 紧接着开流，
+       * 而 macOS 的 FSEvents 会把**这个目录刚被创建**投递给随后起来的那条流，
+       * 目录里一个字节都没有也照样响一下。
        *
-       * **决定性的变量是"建出来"离"开流"有多远，不是那句 mkdir 有没有真干活。**
-       * 最小实验（唯一变量是间隔，中间那句 `mkdirSync` 一律执行、一律是空操作，
-       * 每档 20 轮）：建于开流前 0ms→17/20 收到自发事件，5ms→13/20，
-       * **10ms 起→0/20**。也就是说事先建好之所以有效，是因为它落在了 FSEvents 的
-       * 合并窗口之外，而不是因为那句 mkdir 变成了空操作。
+       * 那道对策**靠的是一段墙钟距离**（实测：建于开流前 0ms→20 轮里 17 轮收到
+       * 自发事件，5ms→13/20，10ms 起→0/20；而 seed 到开流实测 59～80ms，约六倍余量）。
+       * 余量不是不变量：多个重包同时跑覆盖率时它被吃掉，这几条"恰好一条信封"就随机
+       * 数出两条。
        *
-       * 所以**这仍然是一场墙钟赛跑，只是赛道换了**：从前是"挂监听到 idle 能不能跑进
-       * 150ms 防抖"，现在是"seed 到开流有没有超过约 10ms 的合并窗口"——实测这一段是
-       * 59～80ms，约六倍余量，本机连跑 12 轮全绿。
-       * **余量不是不变量，别把它写成结构性属性。** 但它比原来那条稳得多：原来的窗口
-       * 由整轮运行的快慢决定（受机器负载摆布），现在这一段只是同步建个目录再起宿主。
-       *
-       * **修的是场景不是断言**（与上面 `theme_apply` 那条同一条理由）：这一轮里
-       * `desktop` 只剩 `onApplied` 一个产生源。**这对走 `runScripted` 的用例都成立**，
-       * 但同文件另一条路径 `seenByModel` 不预建目录（它不数信封，眼下无害）。
+       * 现在那一下在**实现层**被挡住了：`watchUserSkins` 广播前先比主题清单指纹，
+       * 空目录刚建出来指纹与初值相同，于是不广播（见 `desktop-skin-watch.ts`，
+       * 以及 `desktop-skin-watch.test.ts` 的「目录内容没变时不广播」那一组）。
+       * 判据因此不再是一场赛跑。
        */
       seed: (home: string) => {
-        fs.mkdirSync(themesRoot(home), { recursive: true });
         options.seed?.(home);
       },
     },
@@ -285,13 +271,14 @@ async function runScripted(options: {
  * 和监视器为那次保存补的一发。后者到底落不落进"从挂监听到 idle"这个窗口，取决于
  * 这一轮跑得比 150ms 防抖快还是慢。断言数出几条，其实数的是这场墙钟赛跑谁先到。
  *
- * **修的是场景不是断言**：那条广播不是缺陷，它就是监视器的职责（客户端收到任何
- * 一条 `desktop` 都会连主题清单一起重读，模型刚存下的那套主题正是靠它当场出现在
- * 选择器里）。所以把它从这条用例的场景里挪走——主题在宿主造出来之前就铺好。
+ * **监视器为真实改动补的那一发不是缺陷**，它就是监视器的职责（客户端收到任何一条
+ * `desktop` 都会连主题清单一起重读，模型刚存下的那套主题正是靠它当场出现在选择器里）。
+ * 所以这条用例把主题铺在盘上、不在这一轮里 `theme_save`，让场景里只剩
+ * `onApplied` 一个产生源。
  *
- * **但别把这说成"从此不是时机问题"。** 见下面 `runScripted` 的 `seed`：预建之所以
- * 有效，是因为它落在 FSEvents 合并窗口之外，那仍然是一段有余量的墙钟距离，
- * 只是这一段不受整轮运行快慢的摆布。
+ * **而"目录刚被创建"那一发是缺陷**，已经在实现层修掉：`watchUserSkins` 广播前
+ * 先比主题清单指纹，清单没变就不广播。这条用例因此不再依赖任何一段墙钟余量
+ * ——撤掉从前那道"预建目录"的对策之后它照样绿。
  */
 describe('模型换完主题之后，界面当场收到通知', () => {
   it('用户点头之后落盘，并广播一条 desktop 信封', async () => {
