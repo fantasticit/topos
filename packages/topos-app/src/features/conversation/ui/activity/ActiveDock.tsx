@@ -126,7 +126,11 @@ function useExpandedDockState(
 function dependsTextOf(depends: DockDepends): string {
   const waiting = depends.waitingFor;
   if (depends.pending === 1) {
-    return waiting === undefined ? '需先完成 1 项前置工作项' : `需先完成「${waiting}」`;
+    // 这句最终既当可见正文也当 `title`，而 `waiting` 是**另一条工作项的标题**——同一批
+    // 数据、同一种泄漏（标题那一行收了，正下方这一行漏了，独立评审点名的就是这处）。
+    return waiting === undefined
+      ? '需先完成 1 项前置工作项'
+      : `需先完成「${mentionPlainText(waiting)}」`;
   }
   const counted = `需先完成 ${depends.pending} 项前置工作项`;
   return waiting === undefined ? counted : `${counted}，当前等待「${waiting}」`;

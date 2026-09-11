@@ -27,6 +27,7 @@ import {
 
 import styles from '@/features/conversation/ui/queue/composer-queue.module.css';
 import { type QueuedItem } from '@/platform/host/contracts/queued-item.js';
+import { mentionPlainText } from '@/shared/lib/mention.js';
 import { MentionText } from '@/shared/ui/MentionText.js';
 
 /** 把第 `index` 项与它的邻居对调，给出新的全量顺序。 */
@@ -113,7 +114,8 @@ function QueueRow(props: QueueRowProps): ReactElement {
       data-queue-item=""
       draggable
       tabIndex={0}
-      aria-label={`${props.item.text}，可拖拽排序`}
+      // 同一段字在下面走的是芯片；读屏这一路此前听到的是一串花括号。
+      aria-label={`${mentionPlainText(props.item.text)}，可拖拽排序`}
       onDragStart={props.onDragStart}
       onDragEnd={props.onDragEnd}
       onDragOver={(event) => {

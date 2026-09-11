@@ -102,7 +102,9 @@ function blockedLabelOf(rows: readonly GuiRow[], row: GuiRow): string | undefine
     return fallback;
   }
   const title = workTitleOf(rows, row.blockedRef);
-  return title === undefined || title === '' ? fallback : `等待「${title}」`;
+  // 回查到的是**另一条工作项的标题**，它在下面当可见正文渲染——与同文件那两个字符串
+  // 口子同一种泄漏，此前只收了那两个、漏了这一处（独立评审点名）。
+  return title === undefined || title === '' ? fallback : `等待「${mentionPlainText(title)}」`;
 }
 
 /**

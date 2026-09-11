@@ -60,6 +60,12 @@ function dispatched(): TranscriptState {
  */
 const SPOKEN_ATTRIBUTES = ['title', 'aria-label', 'alt', 'placeholder'] as const;
 
+/**
+ * **扫的是 `document.body`，不是 render 返回的那棵子树。**
+ *
+ * antd 的 Tooltip / Modal 一律挂在 body 的 portal 上，`container` 子树里根本没有它们
+ * ——而本次改的正好有一个 `Tooltip title=`（独立评审点名：那一处此前零覆盖）。
+ */
 function everythingIn(root: ParentNode): string {
   const parts: string[] = [root.textContent ?? ''];
   for (const node of root.querySelectorAll('*')) {
@@ -77,7 +83,7 @@ describe('工作项标题里的引用', () => {
   it('任务清单卡上不出现内部文法，标题本身还在', () => {
     const { container } = render(<TranscriptPane transcript={dispatched()} session={IDLE} />);
 
-    expect(everythingIn(container)).not.toContain('@skill{');
+    expect(everythingIn(document.body)).not.toContain('@skill{');
     expect(container.textContent ?? '').toContain('做个上海城市历史和旅游的 ppt');
   });
 
@@ -93,7 +99,7 @@ describe('工作项标题里的引用', () => {
     fireEvent.click(container.querySelector('[data-active-dock-badge]') as Element);
 
     expect(container.textContent ?? '').toContain('做个上海城市历史和旅游的 ppt');
-    expect(everythingIn(container)).not.toContain('@skill{');
+    expect(everythingIn(document.body)).not.toContain('@skill{');
   });
 
   /**
@@ -111,12 +117,18 @@ describe('工作项标题里的引用', () => {
   });
 
   /**
-   * **对照组：芯片真的画出来了**，而不是把整个引用悄悄删掉——那样用户就看不出这条
-   * 工作项挂着哪份技能了（§5.2：降级要看得见）。
+   * **对照组：芯片真的画出来了。**
+   *
+   * 判据查的是芯片节点本身，不是"文本里有没有那个名字"——技能这一档 `label === id`，
+   * 所以 `mentionPlainText` 的输出（`@lark-slides-pro …`）同样含那个串。
+   * 只断名字的话，**把任意一处 `MentionText` 换成 `mentionPlainText` 用例全绿**
+   * （独立评审实测，而那正是本次在 `TeamDag` 上真实犯过的错）。
    */
-  it('引用画成了芯片，技能名读得出来', () => {
+  it('引用画成了芯片，不是降级成纯文本', () => {
     const { container } = render(<TranscriptPane transcript={dispatched()} session={IDLE} />);
+    const chip = container.querySelector('[data-mention-kind="skill"]');
 
-    expect(container.textContent ?? '').toContain('lark-slides-pro');
+    expect(chip).not.toBeNull();
+    expect(chip?.getAttribute('data-mention-id')).toBe('lark-slides-pro');
   });
 });
