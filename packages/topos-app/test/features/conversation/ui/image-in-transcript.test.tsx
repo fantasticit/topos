@@ -15,10 +15,8 @@ import {
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
-import {
-  ThumbnailSourceProvider,
-  type ArtifactThumbnail,
-} from '@/features/conversation/ui/transcript/thumbnail-source.js';
+import { ThumbnailSourceProvider } from '@/features/conversation/ui/transcript/thumbnail-source.js';
+import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
 afterEach(cleanup);
