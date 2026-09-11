@@ -7,7 +7,11 @@ import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js'
 import { NewEngineSession } from '@/features/external-agent/ui/NewEngineSession.js';
 import { ExternalTaskDetails } from '@/features/external-agent/ui/ExternalTaskDetails.js';
 import { ExternalComposer } from '@/features/external-agent/ui/ExternalComposer.js';
-import type { ExternalAgentPort, ExternalTaskView } from '@/features/external-agent/model/types.js';
+import type {
+  ExternalAgentPort,
+  ExternalCheck,
+  ExternalTaskView,
+} from '@/features/external-agent/model/types.js';
 import { applyAppearance, DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
 import 'antd/dist/reset.css';
@@ -58,17 +62,44 @@ const task: ExternalTaskView = {
     },
   },
 };
+/*
+ * 档案是配置，结论是观测——预览要摆的是「已经查过」的那个样子，所以两格都给。
+ * 这两条与下面 `check()` 的回答保持一致，免得同一份预览里两处自相矛盾。
+ */
+const CHECKED_AT = Date.parse('2026-09-10T04:12:00+08:00');
+const checks: readonly ExternalCheck[] = [
+  {
+    profileId: 'codex',
+    state: 'ready',
+    detail: '已登录，可开始任务。',
+    version: '0.139.0',
+    checkedAt: CHECKED_AT,
+  },
+  {
+    profileId: 'claude',
+    state: 'not-installed',
+    detail: '未找到程序，请安装后重新检查。',
+    checkedAt: CHECKED_AT,
+  },
+];
 const port: ExternalAgentPort = {
   async list() {
-    return profiles;
+    return { profiles, checks };
   },
   async upsert() {},
   async remove() {},
   async check(id) {
+    /*
+     * 与上面那两条结论同源。**`version` 只跟 `ready` 走**：生产侧 `check.ts` 的
+     * `not-installed` 分支从不带它，画廊也不该让「未找到程序」旁边挂一枚版本号。
+     * `checkedAt` 同理不能省——省了的话点一下刷新，卡片上「检查于」那一格会消失。
+     */
+    const found = id === 'codex';
     return {
-      state: id === 'codex' ? 'ready' : 'not-installed',
-      detail: id === 'codex' ? '已登录，可开始任务。' : '未找到程序，请安装后重新检查。',
-      version: '0.139.0',
+      state: found ? 'ready' : 'not-installed',
+      detail: found ? '已登录，可开始任务。' : '未找到程序，请安装后重新检查。',
+      ...(found ? { version: '0.139.0' } : {}),
+      checkedAt: CHECKED_AT,
     };
   },
   async binding() {
