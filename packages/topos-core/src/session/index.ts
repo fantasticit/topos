@@ -65,6 +65,18 @@ export {
  * **`Projection` 转出、`PROVENANCE` 不转出**：能力块交纯数据，印章由 core 盖。
  */
 export type { ModelVisibleProjector, Projection } from './model-visible.js';
+/*
+ * 语言提醒的事件与投影函数。**注册那一句不在这里**，在 `model-visible.ts` 与 core
+ * 自带那四条并排——理由见 `language-reminder.ts` 末尾那段（分家会让跳闸用例扫不到它）。
+ */
+export {
+  LANGUAGE_REMINDER_EVENT,
+  LANGUAGE_REMINDER_TEXT,
+  languageReminderEvent,
+  projectLanguageReminder,
+  type LanguageReminderEvent,
+  type LanguageReminderPayload,
+} from './language-reminder.js';
 export {
   MODEL_VISIBLE_DUPLICATE_CODE,
   ModelVisibleRegistryError,

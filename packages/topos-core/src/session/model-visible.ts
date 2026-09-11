@@ -33,6 +33,12 @@
  */
 import { createDisposer, type Disposer } from '../registry/disposer.js';
 
+import {
+  LANGUAGE_REMINDER_EVENT,
+  projectLanguageReminder,
+  type LanguageReminderEvent,
+} from './language-reminder.js';
+
 import type {
   AssistantMessageEvent,
   ExtensionEvent,
@@ -315,6 +321,14 @@ registerModelVisibleEvent<AssistantMessageEvent>('assistant.message', (event) =>
   }
   return message('assistant', content);
 });
+
+/*
+ * **语言提醒**：事件与投影函数住在 `language-reminder.ts`（那里有为什么要有这条的全部
+ * 论证），注册这一句留在这儿与另外四条并排——分家的后果见那份文件里的说明。
+ *
+ * 只 import 类型与纯函数，不产生运行时环。
+ */
+registerModelVisibleEvent<LanguageReminderEvent>(LANGUAGE_REMINDER_EVENT, projectLanguageReminder);
 
 registerModelVisibleEvent<ToolResultEvent>('tool.result', (event) =>
   message('tool', [

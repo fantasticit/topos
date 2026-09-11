@@ -78,7 +78,12 @@ const MOVED_TO_PLUGINS = [
 /**
  * P4 之后落地、因而从"没有产生机制"名单里摘掉的那些。
  *
- * **这份名单现在是空的，且这不是退化。** `work.injected` / `subagent.report` /
+ * **这份名单现在有一条：语言提醒。** 它由**组合根的一条拦截器**生产
+ * （`composition/language-reminder.ts`，每轮在 `agent/pre-step` 写一条），既不是循环
+ * 自己写的，也没有外置——正是下面那段说的"由 core 的别的层生产"那一档，这个常量留着
+ * 就是为了它。
+ *
+ * **其余几条仍然是空的，且这不是退化。** `work.injected` / `subagent.report` /
  * `member.wakeup` 三条确实落地了，但落在 `@topos/plugin-work` / `-subagent` /
  * `-team`——与 `compaction.summary` 走的是同一条路，因此它们都挪进了
  * `MOVED_TO_PLUGINS`。core 的注册快照里于是只剩循环自己会写的那四种。
@@ -86,7 +91,7 @@ const MOVED_TO_PLUGINS = [
  * 留着这个常量是为了让下面那条"注册快照的全集"断言的形状不变：将来若有一种
  * 模型可见事件由**core 的别的层**生产（不是循环、也不外置），它写在这里。
  */
-const LANDED_LATER: readonly string[] = [];
+const LANDED_LATER: readonly string[] = ['topos.language.reminder'];
 
 /** 反过来说：本阶段的循环只会往日志里写这四种模型可见事件。 */
 const STAGED_MODEL_VISIBLE = ['system.prompt', 'user.message', 'assistant.message', 'tool.result'];

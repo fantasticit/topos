@@ -126,6 +126,15 @@ describe('拦截器按显式 order 展开', () => {
 
   it('三条注入排在**估算**之前、**压缩**之后——上下文管理的两半位置恰好相反', () => {
     const builtin = runInterceptors().map((one) => one.id);
+    /*
+     * **`language-reminder` 不在这张表上，故意的。**
+     *
+     * 下面两条约束都只对"同一个事件上的注入"成立：估算挂 `agent/request`、压缩与注入
+     * 挂 `agent/pre-step`，而语言提醒挂 `agent/pre-step`——它与估算之间的 order 数字
+     * 不产生任何先后关系（同一步里 pre-step 永远先跑，事件早已落盘）。把它加进来的话，
+     * 这条跳闸就会钉住一个**不存在的**不变量：哪天把提醒挪到 order 80（完全合法）会
+     * 无理由地红。它真实存在的那条约束断在本用例末尾（必须排在三条注入之后）。
+     */
     const injections = ['work-injection', 'memory-injection', 'subagent-inbox'] as const;
 
     for (const injection of injections) {
@@ -141,24 +150,58 @@ describe('拦截器按显式 order 展开', () => {
       );
     }
     /*
-     * **core 自己一条都不装了。**
+     * **core 自己不装任何一块能力。**
      *
-     * 表有八行，八行的实现今天分属五个插件包：`spill` / `context-compaction` /
+     * 表有九行，其中八行的实现分属五个插件包：`spill` / `context-compaction` /
      * `context-pressure`（`@topos/plugin-context`）、`memory-injection` / `memory-organizer`
      * （`-memory`）、`work-injection`（`-work`）、`output-collector`（`-artifact`）、
      * `subagent-inbox`（`-subagent`，且它是一条**运行级**拦截器，由派生运行扩展在
      * 安装时交出来）。表留在 core 是因为**上面那两条相对次序是跨包约束**，
      * 放进任一包都会立刻变成几份可以各自漂移的真相。
      *
-     * 于是"表里每一行都注册上了"这句话在 core 单独跑时是**恒假**的，在装了插件的
-     * 进程里才成立——那条跨包不变量由
-     * `packages/topos-plugin-context/test/interceptor-seating.test.ts` 守着。
+     * ## 这条断言从"空表"收窄成了"白名单"（2026-09-10）
      *
-     * **这里断言的是空表，而空表是有牙的**：它钉住"core 不许自带拦截器"。加一条
-     * 回来（哪怕只是把某个插件的实现搬回来图省事）当场红——那正是本次改造的验收点，
-     * `agent.ts` 与本文件从此都不认识任何一块能力。
+     * 原来断的是 `[]`，理由写着"core 不许自带拦截器"。**那句话的本意是"core 不认识
+     * 任何一块能力"**——被它挡住的八条实现，每一条都是一块能力（记忆、工作项、子代理、
+     * 产物、上下文）。
+     *
+     * `language-reminder` 不是能力：它是**运行时对模型的基本约束**，与
+     * `prompts/90-language.md` 同源，而那一节也在 core、也没人主张把它外置。把它塞进
+     * 任意一个插件的后果是明确的——**没装那个插件的部署静默失去这条约束**，
+     * 而语言是所有部署都要的。
+     *
+     * **牙齿一颗没掉**：名单是穷举的，任何人把某个插件的实现搬回 core 图省事，
+     * 这一条当场红；往名单里加一行则必须在这里写明"它为什么不是一块能力"。
      */
-    expect(builtin).toEqual([]);
+    expect(builtin).toEqual(['language-reminder']);
+    /*
+     * **语言提醒排在三条注入之后**，这是它唯一真实存在的座次约束：提醒要贴着这一轮的
+     * 用户消息，而先后由"谁最后写事件"决定。此前这条没有任何断言——独立评审实测
+     * 55→15 与 55→65 都红 0 条，而 55→15 会让提醒投影到工作项与记忆注入之前，
+     * 再也不贴着用户消息，也就是把整条改动的意义抽掉。
+     */
+    for (const injection of ['work-injection', 'memory-injection', 'subagent-inbox'] as const) {
+      expect(RUN_INTERCEPTOR_ORDERS['language-reminder']).toBeGreaterThan(
+        RUN_INTERCEPTOR_ORDERS[injection],
+      );
+    }
+  });
+
+  /**
+   * **整张表都必须留在插件区间之下。**
+   *
+   * 此前没有任何断言：独立评审实测把 `language-reminder` 改成 150 红 0 条，而那会让
+   * `kernel-plugin-contrib.ts` 拒插件时那句错误信息（「插件拦截器必须让出 order < 100
+   * 给内置那几条」）当场变成假话——插件被拒的理由是"那一段留给内置"，而内置自己跑进了
+   * 插件那一段。
+   *
+   * 这是九行共同的口子，不属于某一条，所以单独一条用例：挂在上面那条里的话，
+   * 失败名会报成"三条注入排在估算之前"，把人带往一个毫不相干的不变量。
+   */
+  it('内置座次全部留在插件区间之下', () => {
+    for (const order of Object.values(RUN_INTERCEPTOR_ORDERS)) {
+      expect(order).toBeLessThan(PLUGIN_INTERCEPTOR_ORDER_RANGE.min);
+    }
   });
 });
 

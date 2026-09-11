@@ -81,15 +81,15 @@ export interface RunInterceptor {
 }
 
 /**
- * 一次运行上七条拦截器的 order —— **座次表**。**留出间隔**，让能力块插得进来。
+ * 一次运行上九条拦截器的 order —— **座次表**。**留出间隔**，让能力块插得进来。
  *
- * ## 为什么表还在 core，而其中六行的实现已经不在了
+ * ## 为什么表还在 core，而其中八行的实现已经不在了
  *
  * `spill` / `context-compaction` / `memory-injection` / `context-pressure` 由
  * `@topos/plugin-context` 与 `@topos/plugin-memory` 注册，`work-injection` 由
  * `@topos/plugin-work` 注册，`output-collector` 由 `@topos/plugin-artifact` 注册，
  * `subagent-inbox` 由 `@topos/plugin-subagent` 在装配点交出来（见文件末），
- * **core 一条都不装**。
+ * **core 只自带与能力无关的那一条（`language-reminder`）**。
  * 但**它们之间的相对次序不是任何一个包自己的事**——那是一条跨包的约束（见下），
  * 而跨包的约束放进任一包都会立刻变成两份可以各自漂移的真相。`registerRunInterceptor`
  * 收的是一个**任意数字**，插件当然可以自带；这张表只是"随 core 一起发的那几块坐哪"，
@@ -123,12 +123,24 @@ export const RUN_INTERCEPTOR_ORDERS = Object.freeze({
   'work-injection': 30,
   'memory-injection': 40,
   'subagent-inbox': 50,
+  /*
+   * **语言提醒排在三条注入之后**（工作项 30、记忆 40、子代理收件箱 50）：先后由 seq
+   * 决定（谁最后写事件谁排后面），而这条约束的全部意义就在位置上——提醒要贴着这一轮的
+   * 用户消息，不是待在几千 token 之前的系统提示里（理由与 907 条实测分布见
+   * `session/language-reminder.ts`）。
+   *
+   * **它与估算（60）之间没有约束**。此处原本写着「必须在估算之前」——那是编的：
+   * 估算挂在 `agent/request` 上（`@topos/plugin-context` 的 `pressure.ts`），而这一条
+   * 挂在 `agent/pre-step`，两个不同事件上的处理器之间 order 数字根本不产生先后关系，
+   * 同一步里 pre-step 永远先跑。独立评审实测证伪。
+   */
+  'language-reminder': 55,
   'context-pressure': 60,
   'memory-organizer': 70,
 });
 
 /**
- * 一条拦截器从哪来：**内置**（随 core 一起发的那八条，实现分住在各插件包里，
+ * 一条拦截器从哪来：**内置**（随 core 一起发的那九条，其中八条的实现分住在各插件包里、
  * 但它们的座次由上面 `RUN_INTERCEPTOR_ORDERS` 那张公示表给），还是**插件贡献**
  * （第三方通过 `addRunInterceptor` 注册面递进来的）。与 `prompt/section.ts` 的
  * `SectionOrigin` 同一形态——那道闸已经在提示词节这一侧跑了很久。
@@ -146,7 +158,7 @@ export interface InterceptorOrderRange {
 
 /**
  * 插件贡献的拦截器允许区间（design `topos-plugin-open-surface` 第六节）：
- * 严格高于内置八条里最大的 order（`memory-organizer`，70），**不设上界**——
+ * 严格高于内置九条里最大的 order（`memory-organizer`，70），**不设上界**——
  * 拦截器不像提示词节要给"收尾节"留位，插件想插在多后面都不会撞到内置的座次。
  */
 export const PLUGIN_INTERCEPTOR_ORDER_RANGE: InterceptorOrderRange = Object.freeze({
@@ -169,7 +181,7 @@ function assertInterceptorOrderAllowed(entry: RunInterceptor, origin: RunInterce
   }
   throw new TypeError(
     `插件 ${origin.plugin} 贡献的拦截器 ${entry.id} 声明 order=${entry.order}，超出允许区间 [${min}, ${max}]；` +
-      `插件拦截器必须让出 order < ${min} 给内置八条（10–70），拦截器改写每一条进模型的消息，越到内置座次中间没有任何一处会报错`,
+      `插件拦截器必须让出 order < ${min} 给内置那几条（10–70），拦截器改写每一条进模型的消息，越到内置座次中间没有任何一处会报错`,
     { cause: { id: entry.id, plugin: origin.plugin, order: entry.order, allowed: { min, max } } },
   );
 }
@@ -179,7 +191,7 @@ const interceptors = new Map<string, RunInterceptor>();
 /**
  * 登记一条拦截器。返回幂等的撤销句柄。
  *
- * `origin` 缺省即**内置**——仓内那八条（以及测试里模拟它们的样本）今天都是这么调的，
+ * `origin` 缺省即**内置**——仓内那几条（以及测试里模拟它们的样本）今天都是这么调的，
  * 换成插件贡献必须显式传 `{ kind: 'plugin', plugin: <id> }`，此时 order 越出
  * `PLUGIN_INTERCEPTOR_ORDER_RANGE` 当场拒绝。
  */
