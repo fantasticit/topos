@@ -279,6 +279,33 @@ function stubWatcher(): fs.FSWatcher {
   return { close: () => undefined, unref: () => undefined, on: () => undefined } as never;
 }
 
+/**
+ * 一条**手上能拨**的监视：`fire()` 就是 FSEvents 投递那一下。
+ *
+ * 这样判据落在「收到一个事件之后做了什么」，而不是「真去改盘上的东西看平台报不报」
+ * ——后者测的是 FSEvents 的时机，换台机器换个负载就换一个答案。
+ *
+ * `onOpen` 在 `fs.watch` 被调用的那一刻跑，也就是"流刚起来"：要验基线取早还是取晚，
+ * 就往这里塞写盘动作。
+ */
+function manualWatch(onOpen?: () => void): {
+  readonly watch: typeof fs.watch;
+  readonly fire: () => void;
+} {
+  let listener: (() => void) | undefined;
+  const watch = ((_root: string, _opts: unknown, cb: () => void) => {
+    onOpen?.();
+    listener = cb;
+    return stubWatcher();
+  }) as unknown as typeof fs.watch;
+  return {
+    watch,
+    fire: () => {
+      listener?.();
+    },
+  };
+}
+
 describe('以什么姿势去看这个目录', () => {
   /**
    * **必须递归。** 主题的内容在 `themes/<id>/theme.json` 里，只看顶层的话，
@@ -354,6 +381,309 @@ function countingOpen(): {
     closes: () => closed,
   };
 }
+
+/**
+ * **事件不等于改动。** 广播出去的那条 `desktop/appearance` 会让每个连着的客户端
+ * 重读一遍主题清单；清单一个字节都没变时那就是纯噪声。
+ *
+ * 这不是洁癖，是一条真 flaky 的根因：监视器自己 `mkdirSync(root)` 紧接着开流，
+ * 而 macOS 的 FSEvents 会把**这个目录刚被创建**投递给随后起来的那条流——目录里
+ * 空无一物，照样广播一条。`desktop-theme-wire` 那几条"恰好一条信封"的用例因此
+ * 在负载重的时候数出两条，而它们数的其实是一场墙钟赛跑谁先到。
+ *
+ * 判据落在**注入的 watch 上手动投递一次事件**，不落在"真的去建个目录看 FSEvents
+ * 报不报"——后者测的是平台时序，换台机器、换个负载就换一个答案。
+ */
+describe('目录内容没变时不广播', () => {
+  it('事件来了但清单一个字节没变，回调不跑', async () => {
+    const home = await tempHome();
+    const timers = fakeTimers();
+    let calls = 0;
+    const { watch, fire } = manualWatch();
+
+    watches.push(
+      watchUserSkins({
+        home,
+        watch,
+        timers,
+        quietMs: 150,
+        onChange: () => {
+          calls += 1;
+        },
+      }),
+    );
+
+    // 就是 FSEvents 投递「root 刚被创建」那一下：目录在，里面什么都没有。
+    fire();
+    timers.run();
+
+    expect(calls).toBe(0);
+  });
+
+  /*
+   * **基线不许取晚。**
+   *
+   * 基线取在开流之前，所以开流那一刻及之后落地的字节都算新改动。判据落在**注入的
+   * watch 被调用期间**写盘——那一刻正是"流刚起来"，比基线晚一步。基线若挪到开流之后，
+   * 它会把这些字节一起吸收掉，这次真实改动就此无声无息。
+   *
+   * 这一条同时钉住了那行基线的**位置**：没有它，把基线移到 `openWatcher` 之后
+   * 1655 条一条都不会红。
+   */
+  it('开流那一刻落地的改动照样播：基线不许取晚', async () => {
+    const home = await tempHome();
+    const timers = fakeTimers();
+    let calls = 0;
+    const { watch, fire } = manualWatch(() => {
+      const dir = path.join(themesRoot(home), 'dusk');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'theme.json'), '{"bg":"#111"}');
+    });
+
+    watches.push(
+      watchUserSkins({
+        home,
+        watch,
+        timers,
+        quietMs: 150,
+        onChange: () => {
+          calls += 1;
+        },
+      }),
+    );
+
+    fire();
+    timers.run();
+
+    expect(calls).toBe(1);
+  });
+
+  /*
+   * **读不动目录时按「当作变了」处理。**
+   *
+   * 这一条钉的是 `skinFingerprint` 的 catch 分支带着的那句承重论断：宁可多播一条让
+   * 客户端重读，也不能因为一次 `EACCES` 把后续真实改动全咽掉。若那里改成返回一个
+   * 固定值，连续读不动的期间就再也不播——而那正是"改了主题界面没反应"。
+   */
+  it('目录读不动的时候照样播，不把改动咽掉', async () => {
+    const home = await tempHome();
+    const root = themesRoot(home);
+    fs.mkdirSync(root, { recursive: true });
+    const timers = fakeTimers();
+    let calls = 0;
+    const { watch, fire } = manualWatch();
+
+    watches.push(
+      watchUserSkins({
+        home,
+        watch,
+        timers,
+        quietMs: 150,
+        onChange: () => {
+          calls += 1;
+        },
+      }),
+    );
+
+    fs.chmodSync(root, 0o000);
+    try {
+      // 读不动的状态一直持续，但每一次事件都得播——不许因为"上次也读不动"就判成没变。
+      fire();
+      timers.run();
+      fire();
+      timers.run();
+    } finally {
+      fs.chmodSync(root, 0o755);
+    }
+
+    expect(calls).toBe(2);
+  });
+
+  /*
+   * **播失败了，这次改动不算播过。**
+   *
+   * 生产里 `onChange` 是 `emitDesktop('appearance')`——往一条正在断开的连接上写就会抛。
+   * 若先记指纹再播，抛出去的那一次就把改动**消费掉**了：此后同一状态的事件全被判成
+   * "没变过"，界面再也等不到那条通知。丢一条广播和永久丢一次改动是两件事。
+   */
+  it('广播抛了之后，同一次改动还会再播一遍', async () => {
+    const home = await tempHome();
+    const dir = path.join(themesRoot(home), 'dusk');
+    fs.mkdirSync(dir, { recursive: true });
+    const timers = fakeTimers();
+    let calls = 0;
+    let failing = true;
+    const { watch, fire } = manualWatch();
+
+    watches.push(
+      watchUserSkins({
+        home,
+        watch,
+        timers,
+        quietMs: 150,
+        onChange: () => {
+          calls += 1;
+          if (failing) {
+            failing = false;
+            throw new Error('往一条已经断掉的连接上写');
+          }
+        },
+      }),
+    );
+
+    fs.writeFileSync(path.join(dir, 'theme.json'), '{"bg":"#111"}');
+    fire();
+    expect(() => {
+      timers.run();
+    }).toThrow();
+    expect(calls).toBe(1);
+
+    // 盘上一个字节都没再动，但上一次并没有播成功——这一次必须补上。
+    fire();
+    timers.run();
+
+    expect(calls).toBe(2);
+  });
+
+  /*
+   * **等长改写。** 主题里的颜色是定长十六进制（`store.ts` 的 `HEX = /^#[0-9A-F]{6}$/i`），
+   * 用户把 `#111111` 改成 `#222222` 时**一个字节都不差**。这一条守的是 `mtimeMs`：
+   * 指纹里只有它挡得住这种改动，而大小那一项在这里完全不动。
+   */
+  it('等长改写也算改动：颜色换一个值，字节数一个不差', async () => {
+    const home = await tempHome();
+    const dir = path.join(themesRoot(home), 'dusk');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'theme.json');
+    fs.writeFileSync(file, '{"accent":"#111111"}');
+    const before = fs.statSync(file).size;
+    const timers = fakeTimers();
+    let calls = 0;
+    const { watch, fire } = manualWatch();
+
+    watches.push(
+      watchUserSkins({
+        home,
+        watch,
+        timers,
+        quietMs: 150,
+        onChange: () => {
+          calls += 1;
+        },
+      }),
+    );
+
+    fs.writeFileSync(file, '{"accent":"#222222"}');
+    // 不许是空头支票：这一条的全部价值在于大小真的没变。
+    expect(fs.statSync(file).size).toBe(before);
+    fire();
+    timers.run();
+
+    expect(calls).toBe(1);
+  });
+
+  /*
+   * **只有大小变了。** 把修改时刻原样还原回去，逼着判据落在 `size` 那一项上。
+   * 与上一条互补：两条合起来，指纹里 `size` 与 `mtimeMs` 各自都不能删。
+   */
+  it('只有大小变了也算改动：修改时刻被原样还原', async () => {
+    const home = await tempHome();
+    const dir = path.join(themesRoot(home), 'dusk');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'theme.json');
+    fs.writeFileSync(file, '{"accent":"#111111"}');
+    const kept = fs.statSync(file);
+    const timers = fakeTimers();
+    let calls = 0;
+    const { watch, fire } = manualWatch();
+
+    watches.push(
+      watchUserSkins({
+        home,
+        watch,
+        timers,
+        quietMs: 150,
+        onChange: () => {
+          calls += 1;
+        },
+      }),
+    );
+
+    fs.writeFileSync(file, '{"accent":"#111111","extra":true}');
+    fs.utimesSync(file, kept.atimeMs / 1000, kept.mtimeMs / 1000);
+    expect(fs.statSync(file).mtimeMs).toBe(kept.mtimeMs);
+    fire();
+    timers.run();
+
+    expect(calls).toBe(1);
+  });
+
+  /*
+   * **改的是已经在那儿的那个文件**，名字与目录结构一个字都没动。
+   *
+   * 这一条是冲着"指纹只比文件名"去的：主题的颜色就写在 `theme.json` 里，用户在
+   * 编辑器里改一行，清单的**形状**不变。只比名字的话这一下收不到，而现象是
+   * "改了主题界面没反应"——与"监视器压根没在看"不可分辨。
+   */
+  it('已经在那儿的主题文件被改写，照样广播', async () => {
+    const home = await tempHome();
+    const dir = path.join(themesRoot(home), 'dusk');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'theme.json'), '{"bg":"#111"}');
+    const timers = fakeTimers();
+    let calls = 0;
+    const { watch, fire } = manualWatch();
+
+    watches.push(
+      watchUserSkins({
+        home,
+        watch,
+        timers,
+        quietMs: 150,
+        onChange: () => {
+          calls += 1;
+        },
+      }),
+    );
+
+    // 同一个文件、同一个名字，只有内容变了。
+    fs.writeFileSync(path.join(dir, 'theme.json'), '{"bg":"#222222","fg":"#eeeeee"}');
+    fire();
+    timers.run();
+
+    expect(calls).toBe(1);
+  });
+
+  it('清单真的变了才广播，且只广播一次', async () => {
+    const home = await tempHome();
+    const timers = fakeTimers();
+    let calls = 0;
+    const { watch, fire } = manualWatch();
+
+    watches.push(
+      watchUserSkins({
+        home,
+        watch,
+        timers,
+        quietMs: 150,
+        onChange: () => {
+          calls += 1;
+        },
+      }),
+    );
+
+    fs.mkdirSync(path.join(themesRoot(home), 'dusk'), { recursive: true });
+    fs.writeFileSync(path.join(themesRoot(home), 'dusk', 'theme.json'), '{"bg":"#111"}');
+    fire();
+    timers.run();
+    expect(calls).toBe(1);
+
+    // 同一份内容再来一次事件：不是新改动，不该再惊动任何人。
+    fire();
+    timers.run();
+    expect(calls).toBe(1);
+  });
+});
 
 describe('按占用计数开合', () => {
   it('连着两个客户端只开一条流', () => {
