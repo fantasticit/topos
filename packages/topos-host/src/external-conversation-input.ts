@@ -6,6 +6,7 @@ import type { ToposHost } from './host.js';
 import type { QueuedInput } from './types.js';
 import { externalRuntimeFor } from './external-agent-runtime.js';
 import { externalFileReferences } from './external-file-references.js';
+import { externalSkillReferences } from './external-skill-references.js';
 import { HostError } from './errors.js';
 
 export interface ConversationInput {
@@ -45,7 +46,10 @@ export async function prepareConversationInput(
     previous.workspaceId === owner.workspace.workspaceId &&
     previous.sourceText === input.text
       ? previous.deliveredText
-      : await externalFileReferences(owner, address.text, host.userId);
+      : await externalSkillReferences(
+          owner,
+          await externalFileReferences(owner, address.text, host.userId),
+        );
   return {
     owner,
     project,
