@@ -15,7 +15,7 @@
  * 判据落在**交出去的那段文本**上（`prepared.address.text`）：那是外部 Agent 真正收到的
  * 东西，不是"我们记了什么"。
  */
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -26,15 +26,31 @@ import { prepareConversationInput } from '@/external-conversation-input.js';
 import { ToposHost } from '@/host.js';
 
 let cleanup: (() => Promise<void>) | undefined;
+/** 这次 fixture 的家目录。两份技能要种在同一层，否则测不出"两处各换各的"。 */
+let currentHome = '';
+
+function homeOf(_host: ToposHost): string {
+  return currentHome;
+}
 
 afterEach(async () => {
   await cleanup?.();
   cleanup = undefined;
 });
 
-/** 一个装了一份技能的工作区。技能落在工作区那一层（三层来源里最靠前的那层）。 */
-async function fixture(skill?: { name: string; body: string }) {
+/**
+ * 一个装了一份技能的工作区。
+ *
+ * **`layer` 那一格不是摆设**：技能是三层叠加的（工作区 `<ws>/skills` > 用户级
+ * `~/.topos/skills` > 预制资产），而**用户报障的那一份在用户级**
+ * （实测 `~/.topos/skills/lark-slides-pro`，工作区那层只有另外两份）。
+ *
+ * 独立评审实跑过：fixture 只种工作区那层时，把实现换成只读工作区层，四条用例一条都不红
+ * ——**对用户报障的那一层零机检**。所以默认种在用户级。
+ */
+async function fixture(skill?: { name: string; body: string; layer?: 'workspace' | 'user' }) {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-skills-'));
+  currentHome = home;
   const host = new ToposHost({ home, homedir: home });
   cleanup = async () => {
     // 收尾三步与 `external-file-references.test.ts` 同序：外部运行时先关，再弃宿主、删目录。
@@ -47,7 +63,9 @@ async function fixture(skill?: { name: string; body: string }) {
   await host.createSession('parent', 'workspace');
   const workspace = await host.workspaceOf('workspace');
   if (skill !== undefined) {
-    const dir = path.join(workspace.scope.paths.skills, skill.name);
+    const root =
+      skill.layer === 'workspace' ? workspace.scope.paths.skills : path.join(home, 'skills');
+    const dir = path.join(root, skill.name);
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, 'SKILL.md'), skill.body);
   }
@@ -64,21 +82,53 @@ async function deliver(host: ToposHost, text: string): Promise<string> {
   return prepared.address.text;
 }
 
-it('技能引用换成正文的绝对路径，内部文法一个字都不留', async () => {
-  const { host } = await fixture({ name: 'lark-slides-pro', body: '# 做 PPT\n\n第一步……' });
+it('用户级那一层的技能也解得出路径，按它读出来就是那份正文', async () => {
+  const body = '# 做 PPT\n\n第一步……';
+  const { host } = await fixture({ name: 'lark-slides-pro', body });
 
   const delivered = await deliver(host, '@skill{lark-slides-pro} 做个上海城市历史和旅游的 ppt');
 
   // 内部文法不许吐给外部程序——它会照着猜，然后给出一个像模像样的错误结论。
   expect(delivered).not.toContain('@skill{');
-  // 交出去的是一条**能直接打开**的绝对路径，且指到 SKILL.md 本身而不是目录。
   const matched = /"path":("(?:[^"\\]|\\.)*")/u.exec(delivered);
   expect(matched).not.toBeNull();
   const file = JSON.parse(matched![1]!) as string;
   expect(path.isAbsolute(file)).toBe(true);
-  expect(path.basename(file)).toBe('SKILL.md');
+  /*
+   * **判据是"按这条路径读出来就是那份正文"**，不是"看起来像个路径"。
+   * 只断 `isAbsolute` 与 `basename === 'SKILL.md'` 的话，往路径里插一层不存在的目录
+   * 照样绿（独立评审实跑过）。
+   */
+  expect(await readFile(file, 'utf8')).toBe(body);
   // 用户那句话原样还在：换掉的只有那个记号。
   expect(delivered).toContain('做个上海城市历史和旅游的 ppt');
+});
+
+/** 工作区那一层盖在用户级上面，取的必须是盖过之后的那一份。 */
+it('工作区那一层的技能同样解得出来', async () => {
+  const body = '# 工作区自己的那份';
+  const { host } = await fixture({ name: 'lark-slides-pro', body, layer: 'workspace' });
+
+  const delivered = await deliver(host, '@skill{lark-slides-pro} 做点什么');
+  const file = JSON.parse(/"path":("(?:[^"\\]|\\.)*")/u.exec(delivered)![1]!) as string;
+
+  expect(await readFile(file, 'utf8')).toBe(body);
+});
+
+/**
+ * **专家那一半：这一轮不交正文，但记号也不许漏出去。**
+ *
+ * 「不注入专家定义」只否掉了正文，没有否掉泄露——`@expert{local-claude-code|Claude Code}`
+ * 原样交出去，毛病与技能那次一模一样（独立评审点名）。
+ */
+it('专家引用收成人话，不把内部标识交出去', async () => {
+  const { host } = await fixture();
+
+  const delivered = await deliver(host, '请 @expert{local-claude-code|Claude Code} 帮忙看一下');
+
+  expect(delivered).not.toContain('@expert{');
+  expect(delivered).not.toContain('local-claude-code');
+  expect(delivered).toContain('@Claude Code');
 });
 
 /**
@@ -104,7 +154,8 @@ it('没有技能引用时正文原样交出去', async () => {
 it('两份技能各换各的', async () => {
   const { host } = await fixture({ name: 'first', body: '# 一' });
   const workspace = await host.workspaceOf('workspace');
-  const second = path.join(workspace.scope.paths.skills, 'second');
+  void workspace;
+  const second = path.join(homeOf(host), 'skills', 'second');
   await mkdir(second, { recursive: true });
   await writeFile(path.join(second, 'SKILL.md'), '# 二');
 

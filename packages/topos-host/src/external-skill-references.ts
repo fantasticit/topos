@@ -11,9 +11,11 @@
  *
  * `parseAgentAddress` 只剥掉 `@agent{...}`，**剩下的原样交了出去**。于是 Claude Code
  * 收到一串它不认识的内部文法，自己猜成"要装载一个叫 `lark-slides-pro` 的 skill"，
- * 按它自己的规矩去 `<cwd>/.claude/skills/` 里找——那里当然没有：本仓的技能装在
- * `~/.topos/skills/`（运行时级）、`<home>/users/<uid>/skills`（用户级）与
- * `<ws>/skills`（工作区级）三层叠加的目录里。屏幕上的结果是「装载技能 失败」。
+ * 按它自己的规矩去 `<cwd>/.claude/skills/` 里找——那里当然没有。本仓的技能是三层叠加
+ * （`plugin-skill/src/runtime.ts` 的 `workspaceSkillSource`，前面的盖后面的）：
+ * **工作区级 `<ws>/skills`** > **用户级 `~/.topos/skills`** > **预制资产**（包自带那批）。
+ * 用户报障的那一份实测在第二层（`~/.topos/skills/lark-slides-pro`），而工作区那层只有
+ * 另外两份——屏幕上的结果是「装载技能 失败」。
  *
  * 两层毛病，这一份两层都治：
  *
@@ -37,8 +39,29 @@ import path from 'node:path';
 import type { SessionContext } from '@topos/core';
 import { SKILL_FILE_NAME, workspaceSkillSource } from '@topos/plugin-skill';
 
-/** 一次最多挂几份技能。与文件引用那条同一个量级，理由也一样：再多就不是"挂一份技能"了。 */
+/** 一次最多引用几份技能。与文件引用那条同一个量级，理由也一样。 */
 const MAX_SKILLS = 8;
+
+/**
+ * 正文里**其余那些记号**：专家与 Agent。
+ *
+ * 这一轮不把专家的定义交过去（外部 Agent 自带人格，两套叠在一起会打架，见 design.md
+ * 的范围一节）——**但那只否掉了"注入正文"，没有否掉"泄露记号"**。
+ * `@expert{local-claude-code|Claude Code}` 原样交出去，毛病与技能那次一模一样：
+ * 对方不认识这套文法，于是照着猜。
+ *
+ * 处置是收成人话（`@Claude Code`），与界面上那些只吃字符串的口子同一个办法。
+ *
+ * **这是本仓 mention 文法的第四份手写副本**（`external-file-references.ts`、
+ * `plugin-external-agent/src/conversation.ts`、`conversation-context.ts` 各有一份），
+ * 而 `@topos/ui` 那份自称唯一真相。`@topos/host` 不依赖 `@topos/ui`，要复用得把文法
+ * 下沉到 `@topos/core/protocol`——记在 `tasks.md` 的已知口子里，不在这一轮做。
+ */
+const LEFTOVER_MENTION = /@(?:expert|agent)\{([^{}|]+)(?:\|([^{}]*))?\}/gu;
+
+function plainMentions(text: string): string {
+  return text.replace(LEFTOVER_MENTION, (_match, id: string, label?: string) => `@${label || id}`);
+}
 
 /**
  * 把正文里的 `@skill{id}` 换成技能正文的**绝对路径**。
@@ -52,10 +75,10 @@ export async function externalSkillReferences(
 ): Promise<string> {
   const matches = [...text.matchAll(/@skill\{([^{}|]+)(?:\|([^{}]*))?\}/gu)];
   if (matches.length === 0) {
-    return text;
+    return plainMentions(text);
   }
   if (matches.length > MAX_SKILLS) {
-    throw new Error(`一次最多挂 ${String(MAX_SKILLS)} 份技能，请分批发送。`);
+    throw new Error(`一次最多引用 ${String(MAX_SKILLS)} 份技能，请分批发送。`);
   }
   const source = workspaceSkillSource(owner.workspace);
   const replacements: { start: number; end: number; replacement: string }[] = [];
@@ -63,7 +86,9 @@ export async function externalSkillReferences(
     const id = matched[1]!;
     const dir = await source.dirOf?.(id);
     if (dir === undefined || dir === null) {
-      throw new Error(`没有找到名为 ${id} 的技能，请确认它已安装或改用其它技能。`);
+      throw new Error(
+        `没有找到名为 ${id} 的技能。它可能尚未安装，或名称已经变更；请在「插件」页的「技能」里确认后重新发送。`,
+      );
     }
     replacements.push({
       start: matched.index,
@@ -86,5 +111,5 @@ export async function externalSkillReferences(
   for (const entry of replacements.reverse()) {
     result = result.slice(0, entry.start) + entry.replacement + result.slice(entry.end);
   }
-  return result;
+  return plainMentions(result);
 }
