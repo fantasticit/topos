@@ -24,6 +24,13 @@ export interface TeamMemberRow {
   readonly workItemId: string | undefined;
   /** 交给它的任务；收尾之后这里是它的结论摘要（投影就是这么覆盖的）。 */
   readonly task: string;
+  /**
+   * **派活指令的原文**，起手那一帧记下、后续任何一帧都不覆盖（`GuiRow.workTitle`）。
+   *
+   * 与上面那一栏分开的理由就在那一栏的契约里：它收场之后要让位给结论，而"当初派的是
+   * 什么活"在事后回看时仍然要答得出。卡上摆的是它的第一行，原文进展开区。
+   */
+  readonly workTitle?: string | undefined;
   readonly status: string;
   /** 本次执行的事实来源，不是团队配置里的预期来源。 */
   readonly execution?: MemberExecutionRuntime | undefined;
@@ -73,6 +80,7 @@ export function membersOf(rows: readonly GuiRow[]): readonly TeamMemberRow[] {
       expert: row.expert ?? '',
       workItemId: workItemIdOfRow(row.id),
       task: row.preview ?? '',
+      ...(row.workTitle === undefined ? {} : { workTitle: row.workTitle }),
       status: row.status ?? 'running',
       ...(row.execution === undefined ? {} : { execution: row.execution }),
       // 缺席就**不写这个键**：`row.reason ?? ''` 会把"没说"与"说了一句空话"合成一类。

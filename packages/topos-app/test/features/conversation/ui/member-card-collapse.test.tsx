@@ -27,7 +27,13 @@ function event(seq: number, body: Record<string, unknown>): ServerFrame {
   return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
 }
 
-/** 一位收了场的成员：抬头、正文都有，失败那一档另测。 */
+/**
+ * 一位收了场的成员：抬头、领的活、结论都有。
+ *
+ * **结论走 `member.report`**，不是拿起手帧那段任务正文冒充：自 D12 起任务原文是证据层
+ * （一行标题 + 点开的原文），只领了活还没交结论的那一档卡上本来就没有正文
+ * （`TeamMemberCard.tsx` 的 `bodyOf`）——拿它当"展开着"的判据会判错。
+ */
 function settled(): TranscriptState {
   return [
     event(1, {
@@ -35,9 +41,15 @@ function settled(): TranscriptState {
       member: '阿岚',
       workItemId: 'wi-1',
       expert: 'researcher',
-      task: '## 结论\n\n协议闸门核过了。',
+      task: '把协议闸门核一遍',
     }),
-    event(2, { type: 'member.status', member: '阿岚', workItemId: 'wi-1', status: 'done' }),
+    event(2, {
+      type: 'member.report',
+      member: '阿岚',
+      workItemId: 'wi-1',
+      status: 'completed',
+      summary: '## 结论\n\n协议闸门核过了。',
+    }),
   ].reduce(applyFrame, emptyTranscript());
 }
 
@@ -54,6 +66,7 @@ describe('成员卡的折叠', () => {
     const { container } = render(<TranscriptPane transcript={settled()} session={IDLE} />);
 
     expect(cardOf(container)?.getAttribute('data-member-collapsed')).toBe('false');
+    expect(cardOf(container)?.querySelector('[data-member-details]')).not.toBeNull();
     expect(cardOf(container)?.querySelector('[data-member-body]')).not.toBeNull();
   });
 
@@ -63,6 +76,12 @@ describe('成员卡的折叠', () => {
     toggle(container);
 
     expect(cardOf(container)?.getAttribute('data-member-collapsed')).toBe('true');
+    /*
+     * **判据是"下半截在不在"，不是"正文在不在"。** 一位只领了活、还没交结论的成员
+     * 本来就没有正文（D12 之后任务原文进了证据层），拿正文当判据会把那样的卡判成
+     * 折叠着——而它其实是展开的。
+     */
+    expect(cardOf(container)?.querySelector('[data-member-details]')).toBeNull();
     expect(cardOf(container)?.querySelector('[data-member-body]')).toBeNull();
     // 抬头是折叠之后唯一还答得出"这是谁、他怎么样了"的地方，收不得。
     expect(cardOf(container)?.querySelector('[data-member-meta]')).not.toBeNull();
@@ -76,6 +95,7 @@ describe('成员卡的折叠', () => {
     toggle(container);
 
     expect(cardOf(container)?.getAttribute('data-member-collapsed')).toBe('false');
+    expect(cardOf(container)?.querySelector('[data-member-details]')).not.toBeNull();
     expect(cardOf(container)?.querySelector('[data-member-body]')).not.toBeNull();
   });
 

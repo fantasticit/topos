@@ -56,22 +56,50 @@ afterEach(cleanup);
 
 const CONCLUSION = '结论写好了：**核心结论**，主题是 `agent-user-research`。';
 
-function boardWith(task: string) {
-  const state = [
+/**
+ * 一位刚派出去、还在跑的成员，外加一句进度。
+ *
+ * **进度那一句而不是任务原文**：任务原文自 D12 起是证据层（一行标题 + 点开的
+ * `<pre>` 原文，见 `TeamMemberCard.tsx`），它是发给另一个进程的原始请求体，
+ * 原样摆才对——过一道 markdown 渲染器反而会把它改写。卡上走 markdown 的是
+ * **成员自己写出来的字**：跑着时是进度，收场后是结论。
+ */
+function running(note: string) {
+  return [
     event(1, {
       type: 'member.started',
       member: '阿岚',
       workItemId: 'wi-1',
       expert: 'researcher',
-      task,
+      task: '把协议闸门核一遍',
     }),
-  ].reduce(applyFrame, emptyTranscript());
-  return state.rows;
+    event(2, { type: 'member.progress', member: '阿岚', workItemId: 'wi-1', note }),
+  ].reduce(applyFrame, emptyTranscript()).rows;
+}
+
+/** 同一位成员，已经交了结论。 */
+function settled(summary: string) {
+  return [
+    event(1, {
+      type: 'member.started',
+      member: '阿岚',
+      workItemId: 'wi-1',
+      expert: 'researcher',
+      task: '把协议闸门核一遍',
+    }),
+    event(2, {
+      type: 'member.report',
+      member: '阿岚',
+      workItemId: 'wi-1',
+      status: 'completed',
+      summary,
+    }),
+  ].reduce(applyFrame, emptyTranscript()).rows;
 }
 
 describe('黑板上的正文', () => {
   it('成员的结论交给了 markdown 渲染器，原文一字不改', () => {
-    render(<TeamBoard rows={boardWith(CONCLUSION)} board={emptyBoard()} />);
+    render(<TeamBoard rows={settled(CONCLUSION)} board={emptyBoard()} />);
 
     expect(rendered()).toContain(CONCLUSION);
   });
@@ -79,17 +107,20 @@ describe('黑板上的正文', () => {
   /**
    * **留言那一半同源，不能只修一半。** 两处此前是同一种写法，改一处漏一处的结果是
    * 名册里渲染得好好的、下面的结论账仍是满屏星号。
+   *
+   * 主题取一个**不属于名册里任何一位**的：成员自己那条结论此刻在他自己的卡上，
+   * 留言区不再画第二遍（D13）。
    */
   it('黑板留言同样交给 markdown 渲染器', () => {
     const board = {
       ...emptyBoard(),
-      entries: [{ seq: 1, at: 1, by: '阿岚', topic: 'wi-1', content: CONCLUSION }],
+      entries: [{ seq: 1, at: 1, by: '阿岚', topic: '收尾前的共识', content: CONCLUSION }],
     };
-    render(<TeamBoard rows={boardWith('随便什么任务')} board={board} />);
+    render(<TeamBoard rows={running('正在核对第三条闸门')} board={board} />);
 
-    // 两段都过了渲染器：成员那条 + 留言那条。
-    expect(rendered().filter((one) => one === CONCLUSION)).toHaveLength(1);
-    expect(rendered()).toContain('随便什么任务');
+    // 两段都过了渲染器：成员那条进度 + 留言那条。
+    expect(rendered()).toContain(CONCLUSION);
+    expect(rendered()).toContain('正在核对第三条闸门');
   });
 
   /**
@@ -98,9 +129,22 @@ describe('黑板上的正文', () => {
    * 就会闪。收尾了的就该是 `static`。
    */
   it('live 跟着成员状态走', () => {
-    render(<TeamBoard rows={boardWith(CONCLUSION)} board={emptyBoard()} />);
-
-    // `member.started` 之后成员是 running。
+    render(<TeamBoard rows={running(CONCLUSION)} board={emptyBoard()} />);
     expect(seen[0]?.mode).toBe('streaming');
+
+    cleanup();
+    seen.length = 0;
+    render(<TeamBoard rows={settled(CONCLUSION)} board={emptyBoard()} />);
+    expect(seen[0]?.mode).not.toBe('streaming');
+  });
+
+  /**
+   * **派活指令不过渲染器。** 它是发给另一个进程的原始请求体，原样摆（`<pre>`）——
+   * 过一道 markdown 会把缩进、星号、反引号改写，而那正是用户要抄去复现的那份字节。
+   */
+  it('派活指令原样摆，不交给 markdown 渲染器', () => {
+    render(<TeamBoard rows={running('正在核对')} board={emptyBoard()} />);
+
+    expect(rendered()).not.toContain('把协议闸门核一遍');
   });
 });

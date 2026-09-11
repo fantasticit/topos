@@ -158,33 +158,35 @@ describe('已经没人消费的规则', () => {
   });
 });
 
-describe('成员段的缩进层级', () => {
-  const member = blockOf(".assistant[data-turn-owner='member']");
+describe('成员段不再单独成段，因此也没有缩进规则（D10 / D14）', () => {
+  /**
+   * **成员的执行流并进了名册里那一位自己的卡**，顶层不再有"成员段"这种东西——
+   * 那条缩进规则于是没有作用对象。
+   *
+   * 吸附不到落点时它仍会在顶层出现（成员的身份三帧不落盘，回放时名册卡不在场），
+   * **但那时也不缩进**：缩进说的是"被名册里那一位派出来的"，而名册不在场时这句话
+   * 无从说起。合并那一层由 `team-member-merge.test.tsx` 钉，这里守的是样式表这一侧
+   * 不许再长出第二套身份表达。
+   */
+  it('样式表里没有按成员挑出来的那一档', () => {
+    expect(blockOf(".assistant[data-turn-owner='member']")).toBe('');
+  });
 
-  /** **是团长派出了这一位**——这层从属关系靠缩进画，不靠色带。 */
-  it('成员段自己缩进一级', () => {
-    expect(member).toMatch(/margin-inline-start:\s*\S+/);
+  /** 团长段与直接 `@` 段一格未动——它们本来就不从属于谁。 */
+  it('团长段与直接 @ 段也没有自己的缩进', () => {
+    expect(blockOf(".assistant[data-turn-owner='host']")).toBe('');
+    expect(blockOf(".assistant[data-turn-owner='external']")).toBe('');
   });
 
   /**
-   * **缩进不许变回彩带。** 用户明确否过左侧色带；`rules/ux-design-principles.md` §2.3
+   * **身份不许变回色带。** 用户明确否过左侧色带；`rules/ux-design-principles.md` §2.3
    * 也写着语义色调只给图标、标记与细边，且颜色留给状态、不同时表达身份。
+   * 这一条守的是"别在合并之后换个地方把它加回来"。
    */
-  it('缩进不靠语义色调、不靠左边框、不靠底色', () => {
-    expect(member).not.toMatch(/--tone/);
-    expect(member).not.toMatch(/border-left|border-inline-start/);
-    expect(member).not.toMatch(/background/);
-  });
-
-  /** 窄窗口下缩进要让位：不许有哪一档把整行推出容器。 */
-  it('缩进有上限——窄窗口里按比例退让', () => {
-    expect(member).toMatch(/min\(/);
-  });
-
-  /** 团长段与直接 `@` 段都不缩进：缩进说的是"被谁派出来的"。 */
-  it('团长段与直接 @ 段不缩进', () => {
-    expect(blockOf(".assistant[data-turn-owner='host']")).toBe('');
-    expect(blockOf(".assistant[data-turn-owner='external']")).toBe('');
+  it('段根那一层不靠语义色调、左边框或底色表达身份', () => {
+    const assistant = blockOf('.assistant');
+    expect(assistant).not.toMatch(/--tone/);
+    expect(assistant).not.toMatch(/border-left|border-inline-start/);
   });
 });
 

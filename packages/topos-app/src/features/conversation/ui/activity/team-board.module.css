@@ -150,6 +150,26 @@
   color: hsl(var(--foreground) / 0.5);
 }
 
+/*
+ * **状态胶囊：形状与文字各说一遍，色是第三重。**
+ *
+ * 那枚圆点不是装饰：色盲与暗色下立得住的是形状与文字（`rules/ux-design-principles.md`
+ * §2.2）。它与转录里那一枚（`app-transcript.module.css` 的 `.turnState`）是同一种画法
+ * ——同一类东西用同一套视觉语言（§4.2）。**词表仍是两套**（这里走 `processState`，
+ * 那边走 `TURN_LABELS`），合并之后同一位成员一屏只出现一处，不再自相矛盾；把两份词表
+ * 并成一份是另一件事，记在 `tasks.md` 的已知口子里。
+ */
+.topicTag::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border-radius: 999px;
+  background: currentcolor;
+  vertical-align: 1px;
+}
+
 .topicTag {
   flex-shrink: 0;
   margin-left: auto;
@@ -229,26 +249,20 @@
 }
 
 /*
- * 名册：**一个人时占满整行，两个人各一半，再多就按宽度铺、铺不下换行。**
+ * 名册：**竖排全宽，一位成员一张卡。**
  *
- * 关键只在 `auto-fit` 这一个词（原来是 `auto-fill`）。两者算轨道数的方式一样，
- * 差别在**空轨道怎么处理**：
+ * 此前是 `repeat(auto-fit, minmax(240px, 1fr))` 的并排网格——那是"卡上只有抬头加一句话"
+ * 时的排法。卡里进了执行流之后（`design.md` D10/D11），240px 的列**逐字符读不了命令与
+ * 绝对路径**，而这两样恰恰是这一层唯一不许用省略号的内容
+ * （`rules/ux-design-principles.md` §4.3）。
  *
- *  - `auto-fill` 把算得出来的空轨道**留着**——一千像素宽的容器铺得下四列，就真的
- *    摆四列。于是一个人的团队只占最左边那 240px，右边空出四分之三；两个人挤在
- *    左半边，右边照样空着。屏幕越宽越难看。
- *  - `auto-fit` 把空轨道**折叠掉**，剩下的列平分整行。一个人 → 一列全宽；
- *    两个人 → 两列各半；三个人 → 三列各三分之一；放不下的自然掉到下一行。
- *
- * 所以这三条不必写成三段 `[data-board-members='1']` 之类的选择器——那种写法要为
- * 每个数字各写一条，而第四个人一来就漏。列数交给网格自己算，人数变了不用改样式。
- *
- * `minmax` 的下界 240px 是"一张卡最窄能有多窄"：低于它名字与状态徽章就开始打架
- * （那正是上面 `.expertName` 那段省略号在治的事）。窄窗口下它保证换行而不是压扁。
+ * "一屏看得出这队人各到哪一步"由**抬头那一行**保住：它 `flex-shrink: 0`、永不收缩，
+ * 滚的只有卡里那条导轨。并排省下来的横向空间换成了每张卡都读得完的一行——这队人
+ * 有几位与它们各自有多长无关。
  */
 .roster {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 10px;
   padding-block-end: 4px;
 }
@@ -267,8 +281,8 @@
  * `.content`。理由见那一段：抬头与收场原因是这张卡上必须始终可见的两样，让整张卡滚
  * 等于把它们也滚出去。
  *
- * 名册是 grid，行高由这一行里最高的那张卡决定，所以这条上限同时也是**整块板**的上限
- * ——不必再给 `.roster` 或 `.board` 各写一条。
+ * 名册竖排之后每张卡各自受这条上限管（从前是 grid，行高由一行里最高的那张决定）。
+ * **整块板仍然不必再写一条**：几张卡各自封顶，板就封顶了。
  */
 .expert {
   position: relative;
@@ -392,4 +406,158 @@
     animation: none;
     stroke-dasharray: none;
   }
+}
+
+/*
+ * **在哪个目录里干的。**
+ *
+ * 它是路径，因此用等宽（DESIGN.md：等宽只给需要逐字符辨认的内容）；靠右、降一档颜色
+ * ——它是这张卡的出处，不与名字争。
+ *
+ * **从右往左截断**：末尾几级目录比盘符有用。`direction: rtl` 让省略号落在左边，里面
+ * 那层 `<bdi>` 把路径自己的方向隔回来——只写 rtl 的话前导斜杠会被搬到行尾，屏幕上是
+ * `Users/zhaoxu/Documents/code/`（初稿第一版实测到的正是这一幕）。
+ */
+.where {
+  min-width: 0;
+  overflow: hidden;
+  max-width: 34%;
+  margin-left: 2px;
+  direction: rtl;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.45);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.where bdi {
+  direction: ltr;
+}
+
+/*
+ * **领的是什么活：一行。**
+ *
+ * 派活指令动辄几百字，实测那一段占满了整张卡（`design.md` D12）。它是发给另一个进程的
+ * **原始请求体**，按 `rules/ux-design-principles.md` §1.2 的例外条款属于证据层：默认
+ * 不占篇幅、点开才有。所以这里只留第一行，且**不许换行**——两行标题就又开始吃卡了。
+ *
+ * 整行是按钮但长得不像按钮：这一屏里"可点"由 hover 提示，静止时它就是一行标题
+ * （没有原文可展开时 `disabled`，那时连指针都不变——不摆点了没反应的东西，§5.4）。
+ */
+/*
+ * **卡片下半截**：折叠收的就是它。
+ *
+ * 它是一层容器而不是散落的几个兄弟节点，因为"收起来了没有"要有一个**说得出的落点**
+ * ——从前的判据是"正文在不在"，而一位只领了活、还没交结论的成员本来就没有正文
+ * （见 `bodyOf`），那样的卡会被判成"折叠着"。
+ *
+ * `min-height: 0` 不能少：导轨要在这一层里滚，而 flex 子项的缺省是 `auto`。
+ */
+.details {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 4px;
+}
+
+.taskLine {
+  flex-shrink: 0;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  background: none;
+  color: hsl(var(--foreground) / 0.82);
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+
+.taskLine:disabled {
+  cursor: default;
+}
+
+/* 行内容自己一层，布局挂在它上面——不写依赖 antd 内部结构的选择器（§4.5）。 */
+.taskInner {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  width: 100%;
+}
+
+.taskCaret {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-self: center;
+  color: hsl(var(--foreground) / 0.4);
+}
+
+.taskText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * 展开的指令原文：**降一档**（§1.4「引用来的内容要降一档」）。它不是这一屏的主角，
+ * 自己限高、自己滚——一段几百字的原文若把卡撑满，导轨与结论就被挤出屏幕了。
+ */
+.assignment {
+  flex-shrink: 0;
+  overflow: auto;
+  max-height: 10em;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--foreground) / 0.04);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: hsl(var(--foreground) / 0.66);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * **执行过程那条导轨。**
+ *
+ * 它是这张卡里唯一会长得没有边际的东西（实测一位成员 3156 帧），所以**滚的是它**，
+ * 不是整张卡：抬头、收场原因与结论是必须始终可见的三样，让整张卡滚等于把它们也滚出去。
+ *
+ * 左边那条竖线把这一段与上面的标题绑在一起——减少动态效果那一档下，它就是"这些是
+ * 那一行底下长出来的"唯一还说得出这句话的东西（§3.3）。
+ *
+ * **`min-height: 0` 不能少**：flex 子项的缺省是 `auto`，不按住它的话这块内容会把卡片
+ * 的高度上限顶开，`overflow` 永远不触发（同一条在 `.content` 那段也写着）。
+ */
+.trail {
+  /*
+   * **整段降一档**（`rules/ux-design-principles.md` §1.1 三档密度、§1.4 引用降级）。
+   *
+   * 导轨里那些行是转录里那一段**原样搬过来的**（同一批组件、同一套画法），而它们在
+   * 转录里是"这一轮的主角"、在这张卡上只是结论的凭据。降档靠**就地重定义两档字号
+   * token**，不去选别人的类名：CSS 模块的类名是哈希，跨模块的选择器本来就写不出来，
+   * 而写得出的那种（元素名、第三方类名）正是 §4.5 点名的赌别人 DOM 的写法。
+   *
+   * 只动字号：图标画布、间距与颜色照旧，否则这一段会与转录里长得不像同一个东西。
+   */
+  --fs-base: var(--fs-sm);
+  --fs-sm: var(--fs-xs);
+
+  min-height: 0;
+  overflow-y: auto;
+  margin: 6px 0 0;
+  padding-left: 10px;
+  border-left: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground) / 0.78);
+}
+
+/*
+ * **结论与导轨之间有一条线。** 两者回答的是两个问题（它得出了什么 / 它凭什么得出），
+ * 而结论是这张卡的产出：给它一条上边界与一档更大的字，让它从过程里浮出来（§1.1 三档密度）。
+ */
+.trail + .content {
+  padding-top: 8px;
+  border-top: 1px solid hsl(var(--border));
+  font-size: var(--fs-base);
 }
