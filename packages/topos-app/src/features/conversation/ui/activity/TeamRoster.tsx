@@ -34,6 +34,7 @@ import styles from '@/features/conversation/ui/activity/team-activity.module.css
 import type { AgentTone } from '@/shared/lib/agent-identity.js';
 import { memberIdentityOf } from '@/shared/lib/agent-identity.js';
 import { cx } from '@/shared/lib/cx.js';
+import { mentionPlainText } from '@/shared/lib/mention.js';
 import { blockedReasonLabelOf } from '@/shared/lib/process-names.js';
 import { AgentAvatar } from '@/shared/ui/AgentAvatar.js';
 
@@ -146,6 +147,17 @@ function blockedKindOf(activity: TeamMemberActivity): string | undefined {
 }
 
 /**
+ * 工作项标题进这几句 `hint` 之前先收成人话。
+ *
+ * 那几句最终落在 `title` 属性上——**只吃字符串的口子**，画不出芯片。工作项的标题来自
+ * 用户那句话，里面本来就可能挂着 `@skill{…}` / `@expert{…}`，原样摆出去就是把内部记法
+ * 抛给用户（`rules/user-facing-copy.md` 禁令一），而读屏软件会把那串花括号逐字念出来。
+ */
+function titleOf(task: { readonly title: string }): string {
+  return mentionPlainText(task.title);
+}
+
+/**
  * 第二行那一句：**屏幕上只出短号，完整标题进 `title`**（D8 第二条）。
  *
  * 两句一起出而不是让调用点各拼一半：`hint` 是短号**当屏解析不了时的唯一退路**
@@ -157,7 +169,7 @@ function blockedKindOf(activity: TeamMemberActivity): string | undefined {
 function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: string } {
   if (activity.kind === 'executing') {
     const task = activity.task;
-    return { text: `正在执行 ${task.code}`, hint: `正在执行 ${task.code}「${task.title}」` };
+    return { text: `正在执行 ${task.code}`, hint: `正在执行 ${task.code}「${titleOf(task)}」` };
   }
   if (activity.kind === 'awaiting') {
     const owner = activity.blockerOwner === undefined ? '' : ` · ${activity.blockerOwner}`;
@@ -169,7 +181,7 @@ function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: st
      */
     return {
       text: `等待 ${blocker.code}${owner}`,
-      hint: `等待 ${blocker.code}「${blocker.title}」${owner}${awaitingUserStepOf(activity.blockedKind)}`,
+      hint: `等待 ${blocker.code}「${titleOf(blocker)}」${owner}${awaitingUserStepOf(activity.blockedKind)}`,
     };
   }
   if (activity.kind === 'stranded') {
@@ -182,7 +194,7 @@ function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: st
      */
     return {
       text: `前置 ${blocker.code} 已中止${owner}`,
-      hint: `前置 ${blocker.code}「${blocker.title}」已中止${owner}；${STRANDED_NEXT_STEP}`,
+      hint: `前置 ${blocker.code}「${titleOf(blocker)}」已中止${owner}；${STRANDED_NEXT_STEP}`,
     };
   }
   if (activity.kind === 'ready') {
@@ -193,7 +205,7 @@ function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: st
      * 里的「待」照样在承诺它排着队等轮到——同一张卡上徽章躲开的承诺，第二行又给了。
      * 两处用同一个词。
      */
-    return { text: `${task.code} 未开始`, hint: `${task.code}「${task.title}」未开始` };
+    return { text: `${task.code} 未开始`, hint: `${task.code}「${titleOf(task)}」未开始` };
   }
   /*
    * **不说「待开始」**：这一档是受阻，而本端说不出卡在哪一项上——说「待开始」是把一条
@@ -209,11 +221,14 @@ function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: st
     const task = activity.task;
     const label = blockedReasonLabelOf(activity.blockedKind) ?? '受阻';
     const step = awaitingUserStepOf(activity.blockedKind);
-    return { text: `${task.code} ${label}`, hint: `${task.code}「${task.title}」${label}${step}` };
+    return {
+      text: `${task.code} ${label}`,
+      hint: `${task.code}「${titleOf(task)}」${label}${step}`,
+    };
   }
   if (activity.kind === 'stopped') {
     const task = activity.task;
-    return { text: `${task.code} 已中止`, hint: `${task.code}「${task.title}」已中止` };
+    return { text: `${task.code} 已中止`, hint: `${task.code}「${titleOf(task)}」已中止` };
   }
   const settled = activity.kind === 'settled' ? '已完成全部分派的工作项' : '尚未分派工作项';
   return { text: settled, hint: settled };

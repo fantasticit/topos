@@ -118,6 +118,11 @@ export function TeamDag(props: {
               >
                 <TeamTaskChip
                   code={node.code}
+                  /*
+                   * **原样传**：`TeamTaskChip` 自己已经分两档处理（`title` 属性收成
+                   * 人话、可见标题走芯片）。在这里先碾平一次，block 布局下芯片就再也
+                   * 画不出来了——传进去的已经没有可解析的记号。
+                   */
                   title={node.title}
                   tone={node.tone}
                   phase={node.phase}

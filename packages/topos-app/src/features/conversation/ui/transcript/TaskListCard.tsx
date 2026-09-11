@@ -14,6 +14,7 @@ import {
   blockedReasonLabelOf,
   isDoneStatus,
 } from '@/shared/lib/process-names.js';
+import { mentionPlainText } from '@/shared/lib/mention.js';
 import { MentionText } from '@/shared/ui/MentionText.js';
 
 /**
@@ -101,7 +102,9 @@ function blockedLabelOf(rows: readonly GuiRow[], row: GuiRow): string | undefine
     return fallback;
   }
   const title = workTitleOf(rows, row.blockedRef);
-  return title === undefined || title === '' ? fallback : `等待「${title}」`;
+  // 回查到的是**另一条工作项的标题**，它在下面当可见正文渲染——与同文件那两个字符串
+  // 口子同一种泄漏，此前只收了那两个、漏了这一处（独立评审点名）。
+  return title === undefined || title === '' ? fallback : `等待「${mentionPlainText(title)}」`;
 }
 
 /**
@@ -157,8 +160,13 @@ function TaskItem(props: { row: GuiRow; rows: readonly GuiRow[] }) {
       <span className={styles.taskMark} aria-hidden="true">
         <TaskMark status={row.status} done={done} />
       </span>
-      <Tooltip title={title} placement="topLeft" mouseEnterDelay={0.45}>
-        <Typography.Text className={styles.taskTitle ?? ''} aria-label={title}>
+      {/*
+       * **两个只吃字符串的口子也要收**：可见那一层早就走芯片了，而悬浮提示与读屏名
+       * 此前抄的是原文——于是同一行字，看得见的那份是芯片、读出来的那份是
+       * `@skill{...}`（`mentionPlainText` 的注释点名了这种形态）。
+       */}
+      <Tooltip title={mentionPlainText(title)} placement="topLeft" mouseEnterDelay={0.45}>
+        <Typography.Text className={styles.taskTitle ?? ''} aria-label={mentionPlainText(title)}>
           <MentionText text={title} />
         </Typography.Text>
       </Tooltip>
