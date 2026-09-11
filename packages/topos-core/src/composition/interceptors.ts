@@ -140,7 +140,7 @@ export const RUN_INTERCEPTOR_ORDERS = Object.freeze({
 });
 
 /**
- * 一条拦截器从哪来：**内置**（随 core 一起发的那八条，实现分住在各插件包里，
+ * 一条拦截器从哪来：**内置**（随 core 一起发的那九条，其中八条的实现分住在各插件包里、
  * 但它们的座次由上面 `RUN_INTERCEPTOR_ORDERS` 那张公示表给），还是**插件贡献**
  * （第三方通过 `addRunInterceptor` 注册面递进来的）。与 `prompt/section.ts` 的
  * `SectionOrigin` 同一形态——那道闸已经在提示词节这一侧跑了很久。
@@ -158,7 +158,7 @@ export interface InterceptorOrderRange {
 
 /**
  * 插件贡献的拦截器允许区间（design `topos-plugin-open-surface` 第六节）：
- * 严格高于内置八条里最大的 order（`memory-organizer`，70），**不设上界**——
+ * 严格高于内置九条里最大的 order（`memory-organizer`，70），**不设上界**——
  * 拦截器不像提示词节要给"收尾节"留位，插件想插在多后面都不会撞到内置的座次。
  */
 export const PLUGIN_INTERCEPTOR_ORDER_RANGE: InterceptorOrderRange = Object.freeze({

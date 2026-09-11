@@ -223,8 +223,9 @@ export { installAgentExtensions } from './agent-extensions.js';
  */
 export type { RunInterceptor, RunInterceptorContext } from './interceptors.js';
 /*
- * **这一行既是导出，也是注册**：语言提醒那条拦截器在模块加载时登记自己
- * （理由同 `session/index.ts` 里那一段——没人 import 就等于没装）。
+ * **这一行既是导出，也是注册**：语言提醒那条拦截器在模块加载时登记自己，没人 import
+ * 就等于没装。（`session/index.ts` 那一侧相反——投影器的注册不在那行导出上，
+ * 在 `model-visible.ts` 里，那里写着为什么。别把这两处当成同一个理由。）
  */
 export { attachLanguageReminder } from './language-reminder.js';
 export {

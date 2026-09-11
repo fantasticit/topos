@@ -1,5 +1,5 @@
 /**
- * 组合根 · **每一步把语言提醒刷到消息流末端**。
+ * 组合根 · **每一轮把语言提醒追到消息流末端**。
  *
  * 为什么要有这条拦截器、为什么不是"再把系统提示写狠一点"，全文在
  * `session/language-reminder.ts` 的文件头（带 907 条历史思考的实测分布）。
@@ -16,9 +16,13 @@
  * ## 为什么座次是 55
  *
  * 提醒要尽量靠近这一轮的末尾，而先后由 seq 决定：谁最后写事件，谁的消息排后面。
- * 所以它排在所有注入之后（工作项 30、记忆 40、子代理收件箱 50），又必须在
- * 上下文估算（60）之前——那一步要把本步真正发出去的东西算进预算，漏掉这一条
- * 就会在最接近上限时少算一截。
+ * 所以它排在所有注入之后（工作项 30、记忆 40、子代理收件箱 50）。**这是它唯一真实
+ * 存在的座次约束**，断言在 `test/composition/interceptor-order.test.ts` 末尾。
+ *
+ * 此处原本还写着「又必须在上下文估算（60）之前」——**那是编的**：估算挂在
+ * `agent/request` 上（`@topos/plugin-context` 的 `pressure.ts`），这一条挂在
+ * `agent/pre-step`，两个不同事件上的处理器之间 order 数字不产生任何先后关系，
+ * 同一步里 pre-step 永远先跑。独立评审实测证伪（55→65 红 0 条）。
  *
  * **实测落点是"紧挨这一轮用户消息的前面"**：`agent/pre-step` 跑在用户输入落盘之前，
  * 而它是「要改内容的东西」唯一的落点（`agent/request` 那一步请求已经封印，
@@ -56,8 +60,15 @@ export function attachLanguageReminder(context: RunInterceptorContext): Disposer
   });
 }
 
-/** 注册。**摘得掉**——用例要能把它从进程级注册表上卸下来。 */
-export const disposeLanguageReminderInterceptor: Disposer = registerRunInterceptor({
+/*
+ * 注册。**句柄不留**——与 `session/model-visible.ts` 里那几条内置投影器同一形态：
+ * 这是随 core 一起发的座次，没有"卸下来"的场景（卸掉的后果是一个部署静默失去这条
+ * 约束）。此处原本把返回的 disposer 导出成 `disposeLanguageReminderInterceptor`，
+ * 理由写着"用例要能把它从进程级注册表上卸下来"——**全仓零引用，包外也拿不到它
+ * （`composition/index.ts` 只导出 `attachLanguageReminder`）**，正是 CLAUDE.md 点名的
+ * `orphanJobsOf` 形态：有实现、有导出、零调用者，外加一句编出来的存在理由。
+ */
+registerRunInterceptor({
   id: 'language-reminder',
   order: RUN_INTERCEPTOR_ORDERS['language-reminder'],
   attach: attachLanguageReminder,

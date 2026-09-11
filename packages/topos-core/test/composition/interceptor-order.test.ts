@@ -126,12 +126,16 @@ describe('拦截器按显式 order 展开', () => {
 
   it('三条注入排在**估算**之前、**压缩**之后——上下文管理的两半位置恰好相反', () => {
     const builtin = runInterceptors().map((one) => one.id);
-    const injections = [
-      'work-injection',
-      'memory-injection',
-      'subagent-inbox',
-      'language-reminder',
-    ] as const;
+    /*
+     * **`language-reminder` 不在这张表上，故意的。**
+     *
+     * 下面两条约束都只对"同一个事件上的注入"成立：估算挂 `agent/request`、压缩与注入
+     * 挂 `agent/pre-step`，而语言提醒挂 `agent/pre-step`——它与估算之间的 order 数字
+     * 不产生任何先后关系（同一步里 pre-step 永远先跑，事件早已落盘）。把它加进来的话，
+     * 这条跳闸就会钉住一个**不存在的**不变量：哪天把提醒挪到 order 80（完全合法）会
+     * 无理由地红。它真实存在的那条约束断在本用例末尾（必须排在三条注入之后）。
+     */
+    const injections = ['work-injection', 'memory-injection', 'subagent-inbox'] as const;
 
     for (const injection of injections) {
       // 估算报的是"这一步即将发出去的历史有多大"，因此必须看得到本步的注入。
