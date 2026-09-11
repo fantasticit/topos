@@ -69,11 +69,17 @@ function session(phase: UiSession['phase']): UiSession {
   return { sessionId: SESSION, workspaceId: 'w1', phase, pendingRequests: [] };
 }
 
-/** 每一块助手回答挂着的状态标记，按屏幕上从上到下的顺序。 */
+/**
+ * 每一块助手回答挂着的状态标记，按屏幕上从上到下的顺序。
+ *
+ * 读的是段根上那个**闭集值**（`data-turn-state`），不是相位：屏幕上摆不摆状态胶囊、摆
+ * 什么字、什么色，四处读的都是它，因此它也是"这一块此刻算不算在跑"唯一说得准的地方。
+ * 已经翻篇的那一块是 `settled`——**它不渲染胶囊，但段根上这个值仍在**，于是"收场了"
+ * 与"这一屏压根没有状态渲染"分得开。
+ */
 function turnStatuses(): readonly (string | null)[] {
-  return [...document.querySelectorAll('article[data-role="assistant"]')].map(
-    (turn) =>
-      turn.querySelector('[data-assistant-status]')?.getAttribute('data-assistant-status') ?? null,
+  return [...document.querySelectorAll('article[data-role="assistant"]')].map((turn) =>
+    turn.getAttribute('data-turn-state'),
   );
 }
 
@@ -96,7 +102,7 @@ describe('会话相位只属于正在进行的那一轮', () => {
     render(<TranscriptPane transcript={transcriptOf(live)} session={session('running')} />);
 
     // 头一块已经翻篇（`idle`），只有最后那一块跟着会话在跑。
-    expect(turnStatuses()).toEqual(['idle', 'running']);
+    expect(turnStatuses()).toEqual(['settled', 'thinking']);
   });
 
   it('用户追问后新一轮还一帧没到，上一轮也不许被当成在跑', () => {
@@ -107,7 +113,7 @@ describe('会话相位只属于正在进行的那一轮', () => {
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={session('running')} />);
 
-    expect(turnStatuses()).toEqual(['idle']);
+    expect(turnStatuses()).toEqual(['settled']);
   });
 
   it('要人回答时也只有当前那一轮说自己在等——历史块不跟着变', () => {
@@ -119,6 +125,6 @@ describe('会话相位只属于正在进行的那一轮', () => {
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={session('needs-input')} />);
 
-    expect(turnStatuses()).toEqual(['idle', 'needs-input']);
+    expect(turnStatuses()).toEqual(['settled', 'needs-input']);
   });
 });

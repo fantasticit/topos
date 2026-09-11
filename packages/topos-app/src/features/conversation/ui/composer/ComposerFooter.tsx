@@ -40,9 +40,15 @@ export function ComposerFooter(props: {
         {...(props.onCreateWorkspace === undefined ? {} : { onCreate: props.onCreateWorkspace })}
         {...(props.onRevealWorkspace === undefined ? {} : { onReveal: props.onRevealWorkspace })}
       />
-      {props.external ? (
-        <span>发送即授权本次任务</span>
-      ) : (
+      {/*
+       * **交给外部 Agent 那一档，这一格空着。**
+       *
+       * 它从前摆的是「发送即授权本次任务」——一句后果说明，被摆在这一排最重的位置上，
+       * 而真正的主语（交给谁、什么范围）在下一行、更轻。授权那件事现在整条归
+       * `ExternalGrantRow`（就在这一排下面），一句话说清发给谁、能动哪儿、什么时候
+       * 生效、管多久。沙箱那一枚在这一档本来就不适用：外部命令行不穿本机沙箱接缝。
+       */}
+      {props.external ? null : (
         <ComposerPermission
           sandboxMode={props.sandboxMode}
           onChange={(sandboxMode) => {

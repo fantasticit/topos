@@ -19,6 +19,29 @@ export interface Availability {
   readonly version?: string;
   readonly detail?: string;
   readonly guide?: string;
+  /**
+   * 这条结论是什么时候得出的。
+   *
+   * **可选是为了兼容旧版宿主**：老的后台不回这一格，界面这边就只摆状态、不摆时刻，
+   * 而不是摆一个 `1970`。
+   */
+  readonly checkedAt?: number;
+}
+
+/** 一条落了盘的检查结论：`Availability` 加上它说的是哪个档案。 */
+export interface ExternalCheck extends Availability {
+  readonly profileId: string;
+}
+
+/**
+ * 配置页要的两样东西，一次取回。
+ *
+ * 档案是**配置**，结论是**观测**——两者住在同一份文档里但不是一回事，所以分成两格，
+ * 而不是把结论塞进档案对象。
+ */
+export interface ExternalAgentCatalog {
+  readonly profiles: readonly ExternalProfile[];
+  readonly checks: readonly ExternalCheck[];
 }
 export interface ExternalTurnView {
   readonly id: string;
@@ -34,6 +57,14 @@ export interface ExternalTurnView {
   };
 }
 export interface ExternalTaskView {
+  /**
+   * **这条任务挂在哪位成员名下**（团队派活那条路才有；`@` 出来的那次缺席）。
+   *
+   * 与 `profile.name` 是两个问题：那一格是**产品名**（`Claude Code`），这一格是**团里的
+   * 哪个位置**（`复核` / `勘察`）。缺了它，同一个产品上并行跑着的两位成员在转录里是
+   * 同一个人——实测团长会话里 9195 条成员执行帧，每一条只说得出 `agent: "Claude Code"`。
+   */
+  readonly member?: string;
   readonly turns?: readonly ExternalTurnView[];
   readonly delivery?: 'conversation';
   readonly lastSubmittedAt?: number;
@@ -64,6 +95,8 @@ export interface ExternalLog {
   readonly seq: number;
   readonly event: {
     readonly kind: string;
+    /** 事件发生的时刻。宿主原样交出任务事件，这一格一直都在，只是此前没有声明。 */
+    readonly at?: number;
     readonly text?: string;
     readonly data?: unknown;
     readonly blob?: unknown;
@@ -88,7 +121,7 @@ export interface ExternalDiff {
 export interface ExternalAgentPort {
   watch?(sessionId: string, changed: () => void): () => void;
   input?(sessionId: string, taskId: string, instructionId: string): Promise<string>;
-  list(): Promise<readonly ExternalProfile[]>;
+  list(): Promise<ExternalAgentCatalog>;
   upsert(profile: ExternalProfile): Promise<void>;
   remove(id: string): Promise<void>;
   check(id: string): Promise<Availability>;

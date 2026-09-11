@@ -1,3 +1,4 @@
+import { ExecutionLogTimeline } from './ExecutionLogTimeline.js';
 import { ExternalTurnInfo } from './ExternalTurnInfo.js';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Tabs } from 'antd';
@@ -16,15 +17,6 @@ const FILE_STATES: Readonly<Record<string, string>> = {
   deleted: '已删除',
   'type-changed': '类型变更',
 };
-const LOG_KINDS: Readonly<Record<string, string>> = {
-  submitted: '提交指令',
-  input: '交付指令',
-  state: '状态',
-  authorization: '任务授权',
-  provider: '执行记录',
-  result: '结果',
-  merge: '合入',
-};
 
 export function ExternalTaskDetails(props: {
   initialTab?: 'input' | 'usage';
@@ -33,6 +25,16 @@ export function ExternalTaskDetails(props: {
   task: ExternalTaskView;
   sessionId: string;
   onClose: () => void;
+  /**
+   * 重试这一轮：**把同一句指令再发一次给同一个任务**（用户裁定的语义）。
+   *
+   * 走的是**与追加指令同一条提交路径**（`onSend` → `sendLive`），不新造一条 RPC：
+   * 那条路已经处理了会话绑定、目录、排队与失败回填，另开一条等于把它们再实现一遍，
+   * 而其中任何一处的差别都会让"重试"与"手动再发一遍"跑出不同的结果。
+   *
+   * 不给这一格即不摆那个按钮——摆一个点了没反应的按钮比不摆更糟。
+   */
+  onRetry?: ((text: string) => void) | undefined;
 }) {
   const [tab, setTab] = useState<string>(props.initialTab ?? 'input');
   const [logs, setLogs] = useState<readonly ExternalLog[]>([]);
@@ -43,6 +45,13 @@ export function ExternalTaskDetails(props: {
   const [busy, setBusy] = useState(false);
   const { port, sessionId, task } = props;
   const active = ['running', 'queued', 'awaiting-authorization'].includes(task.status);
+  /*
+   * **失败的原因取任务上那一份**（`task.error`），不取本地那次操作的报错：后者说的是
+   * "我刚才那次点击失败了"，而这扇窗第一屏要答的是"这一轮为什么砸的"。
+   */
+  const failure = task.status === 'failed' ? (task.error ?? '执行未完成。') : undefined;
+  /** 重试发的是**这一轮那句原话**——它在轮次上，不在任务标题上。 */
+  const retryText = task.turns?.at(-1)?.text ?? task.task;
   useEffect(() => {
     let disposed = false;
     if (tab !== 'logs') {
@@ -92,11 +101,41 @@ export function ExternalTaskDetails(props: {
       onClose={props.onClose}
     >
       <div className={styles.center}>
+        {/*
+         * **第一屏答"它干了什么"。**
+         *
+         * 这里此前第一屏是「本轮指令」＋「实际发送内容」，而那个 tab 叫「交付内容」——
+         * 名不副实：里面装的是**发出去的东西**，实测那一幕是同一句「你好」被摆了两遍。
+         * 用户打开这扇窗要知道的是：在哪儿干的、花了多少、改动能不能审。
+         *
+         * 溯源那几段（发送内容、日志、差异）没有删，降为下面的次级区——需要审计时才去看。
+         */}
+        {/*
+         * **失败时第一屏只答两件事**：为什么砸的、现在能做什么。用量与日志退到下面
+         * ——排障时才展开。摆在最上面而不是原来那个夹在中间的 `Alert`：一次没跑成的
+         * 执行，用户打开这扇窗要找的就是它。
+         */}
+        {failure === undefined || retryText === '' ? null : (
+          <section className={styles.center} data-external-failure={task.id}>
+            <Alert type="error" title={failure} />
+            <div className={styles.actions}>
+              <Button
+                type="primary"
+                data-external-retry={task.id}
+                disabled={props.onRetry === undefined}
+                onClick={() => props.onRetry?.(retryText)}
+              >
+                重试这一轮
+              </Button>
+            </div>
+          </section>
+        )}
+        <ExternalDelivery task={task} onReview={() => setTab('files')} />
         <Tabs
           activeKey={tab}
           onChange={setTab}
           items={[
-            { key: 'input', label: '交付内容' },
+            { key: 'input', label: '发送内容' },
             { key: 'usage', label: '用量' },
             { key: 'logs', label: '执行日志' },
             ...(task.directory.git ? [{ key: 'files', label: '文件差异' }] : []),
@@ -110,36 +149,31 @@ export function ExternalTaskDetails(props: {
           section={tab}
         />
 
-        <dl className={styles.details}>
-          <dt>执行目录</dt>
-          <dd>{task.directory.cwd}</dd>
-          <dt>原项目目录</dt>
-          <dd>{task.directory.project}</dd>
-          {task.directory.git ? (
-            <>
-              <dt>Git 基线</dt>
-              <dd>{task.directory.git.head}</dd>
-              <dt>任务分支</dt>
-              <dd>{task.directory.git.taskBranch}</dd>
-            </>
-          ) : null}
-        </dl>
-        {task.error ? <Alert type="error" title={task.error} /> : null}
-        <details className={styles.details} open hidden={tab !== 'logs'}>
-          <summary>执行日志与工具观察</summary>
-          <pre className={styles.code}>{logs.map(logText).join('\n')}</pre>
-          <Button
-            disabled={busy || logs.length === 0}
-            onClick={() =>
-              void perform(async () => {
-                const next = await port.logs(sessionId, task.id, logs.at(-1)?.seq);
-                setLogs((current) => [...current, ...next]);
-              })
-            }
-          >
-            加载后续日志
-          </Button>
-        </details>
+        {/*
+         * **执行日志是一条时间线，不是一份原始记录的转储。**
+         *
+         * 此前这里是 `logs.map(logText)` 倒进一个 `<pre>`：整条任务的内部记录原样摆出来，
+         * 一个想知道"它做了什么"的人读到的是标识、指纹、时间戳和进程号。那些字段没有被
+         * 删掉——它们退到每一步的「原始记录」里，排障时展开即是逐条原文。
+         */}
+        <div hidden={tab !== 'logs'} data-external-logs={task.id}>
+          <ExecutionLogTimeline
+            logs={logs}
+            provider={task.profile.provider}
+            taskStatus={task.status}
+            busy={busy}
+            {...(logs.length === 0
+              ? {}
+              : {
+                  onLoadMore: () => {
+                    void perform(async () => {
+                      const next = await port.logs(sessionId, task.id, logs.at(-1)?.seq);
+                      setLogs((current) => [...current, ...next]);
+                    });
+                  },
+                })}
+          />
+        </div>
         {task.queue.length > 0 ? (
           <details className={styles.details} open>
             <summary>排队指令（{task.queue.length}）</summary>
@@ -255,13 +289,47 @@ export function ExternalTaskDetails(props: {
     </Drawer>
   );
 }
-function logText(log: ExternalLog): string {
-  const event = log.event;
-  const data =
-    typeof event.data === 'object' && event.data !== null
-      ? (event.data as Record<string, unknown>)
-      : {};
-  const text =
-    event.text ?? (typeof data.text === 'string' ? data.text : JSON.stringify(event.data ?? ''));
-  return `[${log.seq} · ${LOG_KINDS[event.kind] ?? '记录'}] ${text}`;
+/**
+ * 交付概览：**这一轮在哪儿干的、花了多少、改动能不能审**。
+ *
+ * 文件清单要先拉一次 `diff` 才有，而那会在本机起 git 进程——**不为了填一屏就自动起**。
+ * 因此这里给的是"去哪儿看"的入口；真正的清单与合入仍在「文件差异」那一段，一个字没动。
+ *
+ * **没有工作树时要说清为什么没有差异**：非 Git 目录、以及一个还没有任何提交的仓库，
+ * 都是在原地执行的（那是刻意的降级）。第一屏若只是空着，用户会以为"它什么都没干"。
+ */
+function ExternalDelivery(props: { task: ExternalTaskView; onReview: () => void }) {
+  const turn = props.task.turns?.at(-1);
+  const usage = turn?.usage;
+  return (
+    <section className={styles.center} data-external-delivery={props.task.id}>
+      <h3>交付</h3>
+      {/*
+       * **元信息在整扇窗里只出现这一次。** 它此前既在这儿、又在每个 tab 的底部——
+       * 三个 tab 就是三遍，而根因是新的主线与旧的那份 `<dl>` 并列着，两套都在。
+       */}
+      <dl className={styles.details} data-external-detail-cwd={props.task.directory.cwd}>
+        <dt>执行目录</dt>
+        <dd>{props.task.directory.cwd}</dd>
+        {usage === undefined ? null : (
+          <>
+            <dt>用量</dt>
+            <dd>
+              ↑ {usage.inputTokens.toLocaleString()} · ↓ {usage.outputTokens.toLocaleString()}
+            </dd>
+          </>
+        )}
+      </dl>
+      {props.task.directory.git ? (
+        <p>
+          本轮在隔离工作树中执行，改动可在「文件差异」中审阅并合入。
+          <Button type="link" onClick={props.onReview}>
+            去审阅
+          </Button>
+        </p>
+      ) : (
+        <p>本轮在原目录直接执行，没有隔离工作树，因此没有可比对的文件差异。</p>
+      )}
+    </section>
+  );
 }

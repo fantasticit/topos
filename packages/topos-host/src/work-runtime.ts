@@ -13,6 +13,7 @@ import { createNodeAgentProfileSource } from '@topos/plugin-team/node';
 import type { AgentProfile, TeamMember } from '@topos/plugin-team';
 
 import { definedEnvironment, memberDelegateFor } from './agent-delegate.js';
+import { externalRuntimeFor } from './external-agent-runtime.js';
 import { createWorkRuntime, type WorkRuntime } from './work-executors.js';
 import type { ToposHost } from './host.js';
 
@@ -58,7 +59,14 @@ export function workRuntimeFor(input: WorkRuntimeInput): WorkRuntime {
         ? undefined
         : memberDelegateFor({
             profile,
-            runner: host.process.runner,
+            /*
+             * 本机命令行那条路走**外部 Agent 的任务**：进程、记账与展示都归那一套
+             * （`external-agent-runtime.ts`），团队这边不再自建第二份。
+             */
+            runTask: externalRuntimeFor(host).memberTaskRunner(
+              submit.sessionId,
+              input.workspace.workspaceId,
+            ),
             cwd: input.workspace.scope.root,
             env: input.exec.env,
             credentialEnv,

@@ -1,5 +1,6 @@
 import type { UiSession } from '@/features/conversation/model/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
+import { mentionPlainText } from '@/shared/lib/mention.js';
 import { byRecency } from '@/shared/lib/recency.js';
 
 import type { CommandSection, PaletteGroup, PaletteItem, PaletteScope } from './palette-types.js';
@@ -168,8 +169,18 @@ function quickItems(input: PaletteInput): readonly PaletteItem[] {
 
 function taskItems(input: PaletteInput): readonly PaletteItem[] {
   const needle = needleOf(input);
+  /*
+   * **匹配的是屏幕上那句话，不是事件里那一串。** 标题里的引用存的是
+   * `@agent{claude|Claude Code}`；拿原文去匹配，用户打「Claude Code」一条都搜不到，
+   * 而搜得到的是没有人会去打的 `@agent{claude`。收人话与画芯片走的是同一份解析
+   * （`shared/lib/mention.ts`），两边不会漂移。
+   *
+   * **只在任务这一档收**：文件名与工作区名里不会有引用，而文件那一档答的是整个
+   * 工作区的全量产物（实测三万余行），每按一次键给每一行多跑一遍正则不值。
+   */
   const matched = input.sessions.filter(
-    (session) => inScope(input, session.workspaceId) && matches(titleOf(session), needle),
+    (session) =>
+      inScope(input, session.workspaceId) && matches(mentionPlainText(titleOf(session)), needle),
   );
   return byRecency(matched).map((session) => ({
     id: `task:${session.sessionId}`,

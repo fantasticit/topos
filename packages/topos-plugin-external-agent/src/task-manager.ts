@@ -80,6 +80,8 @@ export class ExternalManager {
     const directory = await this.options.workspace.prepare(id, request.project);
     const at = Date.now();
     const task: ExternalTask = {
+      ...(request.origin === undefined ? {} : { origin: request.origin }),
+      ...(request.member === undefined ? {} : { member: request.member }),
       ...(request.delivery === undefined ? {} : { delivery: request.delivery }),
       userId: this.options.userId,
       id,
@@ -87,6 +89,8 @@ export class ExternalManager {
       sessionId: request.sessionId,
       workspaceId: request.workspaceId,
       profile: structuredClone(request.profile),
+      // 档位随任务存下：追加的那一句用的是同一档（见 `ExternalTask.access`）。
+      ...(request.access === undefined ? {} : { access: structuredClone(request.access) }),
       task: text,
       directory,
       permission: 'unrestricted-task',

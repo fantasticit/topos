@@ -125,3 +125,165 @@
 - [x] 实现前归档S17亮暗初稿、源文件与规范。
 - [x] 复用ProviderIcon接入三家品牌标识，并验证亮暗、窄窗与配置操作。
 - [x] 同步 main `ee573a83`，保留外部执行者、小队成员、文件三类引用与会话召唤绑定；补充混合键盘选择回归。
+
+## v18 头像堆叠尺寸对齐
+
+- [x] 实测改前像素（无头 Chrome + canvas 墨迹外框），确认是选择器漏支而非数值调错。
+- [x] 品牌标志并入 `.agentBadge` 共用槽，差异收敛到 `data-face="brand"`；图形按墨迹外框对齐到 16px。
+- [x] 归档改前／改后对照图与实测数字；插件包用例、类型检查、lint 全绿。
+- [ ] **已知口子**：这一项没有守门用例。jsdom 无排版，量不到几何；类名断言被 `topos/no-presentation-assertion` 明令禁止（`toHaveClass` 在禁用 matcher 表上）。两次变异（把品牌支移回独立类、把图形尺寸改成 30px）各红 0 条，如实记在此处——证据是截图实测，不是用例。
+
+## v20 执行日志时间线与实际发送内容
+
+- [x] 穷举任务日志的 7 类事件与 `provider` 的 5 个子类，按本机真实任务日志核对分布（3769 条事件 / 3739 条 `provider` / 2230 条流式分片）。
+- [x] 实现前归档 S19 初稿（`assets/ux-execution-log-v1.html` / `.png`）与设计裁决：三帧运动参数、reduced-motion 取舍、六种状态、亮暗两档、原始记录折叠段。
+- [x] 折叠规则落到纯模型（`model/execution-log.ts` + `execution-log-observation.ts`），三家命令行各自的观察形态在同一层翻成工具动作。
+- [x] 时间线与步骤卡接进执行详情「执行日志」页，取代原 `<pre>` 转储；Wire 由回归用例守（切页后拿到的是步骤卡，不是转储）。
+- [x] 用户评审第一轮反馈两条：一屏十四枚同样的绿胶囊要改成摘要 + 缺省不摆标记；「实际发送内容」不再原样转储 JSON。
+- [x] 顶部摘要（共几步 / 用时 / 未通过 / 进行中 / 未完成）+ 失败步直接跳转；`ExecutionStep.notable` 决定摆不摆标记，圆点缺省中性；标记各带一枚图形。
+- [x] 「实际发送内容」拆成本轮指令 → 共享历史（markdown、状态、长消息折叠、截断提示）→ 原始请求体（默认收起），解析在 `model/delivered-input.ts`。
+- [x] 变异检验六处：失败步骤默认展开改为默认折叠（红 2 条）、状态去重去掉（红 1 条）、结算后未闭合的工具判为失败（红 1 条）、去掉摘要条（红 2 条）、把成功行的标记加回来（红 1 条）、原始请求体改成默认展开（红 1 条）；六处均按 SHA-256 逐字节还原。
+- [x] `@topos/app` 全量用例、`tsconfig.build.json` 与默认 `tsconfig.json` 两轮类型检查、`eslint src test`（含 `.css`）全绿。
+- [x] **用户已确认这一版初稿**（2026-09-10）。
+- [ ] **对照验收仍未做**：亮暗、430px 窄窗、键盘焦点三档要在真实宿主里补一轮实现截图，标「实现验收」，并按屏幕编号逐项比对。**确认初稿不等于验收实现。**
+
+## S20 授权行重做（design.md v20）
+
+- [x] 查清实际授权语义，不靠猜：`@` 直接指派这条路**不传 `ProviderTurn.access`**，三家适配器对 `undefined` 各自落到 `danger-full-access` / `bypassPermissions` / `yolo`，即完全放开；`extraDirs` 为空；Git 项目在独立工作树里起跑但工作目录与工作树都不是强制沙箱；授权记在 `ExternalTaskManager.grants`（内存 Map，键 `task.id`、值 `authorizationFingerprint`），因此只对本次任务有效，换 Agent／程序路径／模型／目录即失效，宿主进程退出即失效，自动提交与主模型自主委派不继承。
+- [x] 实现前归档 S20 初稿（`assets/ux-grant-row-v1.html` / `.png`）与设计裁决：改前对照、三帧运动参数、reduced-motion 取舍、七种状态、亮暗两档、验收映射；同步写入 `specs/external-agent/spec.md` 的 v20 一节。
+- [x] 授权边界抽成纯模型 `model/composer/external-grant.ts`（`DIRECT_MENTION_GRANT` + 三档措辞），与运行时"不给 `access` 即最宽档"逐字对齐。
+- [x] 新组件 `ui/composer/ExternalGrantRow.tsx` + `external-grant.module.css`：收起一行说清发给谁 / 什么范围 / 什么时候生效与管多久，展开给权限范围、起始目录、额外目录、有效期与带文字标签的「外部 Agent 设置」。收起时详情带 `inert`。
+- [x] `RecipientDirectory` 收敛成"只答起始目录"一件事（原先兼着「发送给 X」与无标签齿轮）；`ComposerFooter` 的外部分支不再摆那句后果说明。
+- [x] Wire：`AppComposer` 渲染这一行；`external-grant-wire.test.tsx` 钉住"@ 之后它真的在输入框那一坞里、档位是默认那一档"，以及"没 @ 时不摆、页脚仍是常驻两格"。
+- [x] 变异检验五处，逐字节还原（SHA-256 逐条核对）：
+      ① `DIRECT_MENTION_GRANT.level` 由 `full` 改窄成 `workspace-write`（界面谎报比实际窄）→ **红 3 条**；
+      ② 默认 `extraDirs` 由 `[]` 改成 `['/']`（默认多放开一个根目录）→ **红 3 条**；
+      ③ `claudePermission` 把只读档抬成 `acceptEdits`（把档位改高一档）→ **红 1 条**；
+      ④ `member-external-delegate.ts` 的 `levelOf` 把不可写成员抬成 `workspace-write`（把档位改高一档）→ **红 1 条**；
+      ⑤ 把起始目录塞回收起行（重新制造"同一个目录出现两次"）→ **红 1 条**。
+- [x] `@topos/app` 全量用例、`tsconfig.build.json` 类型检查、`eslint src test --max-warnings=0` 全绿。
+- [ ] **一条如实记的口子**：`@` 直接指派这条路上，**默认档位本身已经是最高的那一档**（完全放开），因此"把默认级别改高一档"在这条路上不可表达——杀不死任何用例，不是因为没人守，而是没有更高的一档。可表达的两个方向都补了守门用例：往窄里改（界面与实际执行对不上）由 ① ② 守，往高里抬只发生在团队成员与适配器那两处，由 ③ ④ 守。
+- [ ] **另一条口子**：起始目录**不在发送前校验**（判定在执行侧的 `realpath`），"目录不存在或没有权限"只能由发送后的失败回执呈现。初稿画了这一态，实现没有提前给结论。
+- [x] **用户已确认这一版初稿**（2026-09-10）。
+- [ ] **对照验收仍未做**：亮暗、430px 窄窗、键盘焦点、reduced-motion 四档要在真实宿主里补一轮实现截图，标「实现验收」，并按屏幕编号逐项比对。**确认初稿不等于验收实现。**
+- [ ] **提交顺序**：按 `rules/ux-design-workflow.md`，初稿与 spec 必须**单独成一个提交**，界面实现在其后；本轮由并行代理执行，未代为提交，落地时须拆成两个提交以便 git 历史证明先后。
+- [x] 实机验收第二轮两条：时间线整行渲染成空（根因 `.head.head > span` 猜 antd 包装层，无头 Chrome 量到 `.title` 0 宽、按钮 scrollWidth 1258/416）；「实际发送内容」引用盖过主角。
+- [x] 行内容改由自有 `.row` 承载，不再依赖 antd 内部 DOM；行形态改为「状态 · 内容摘要」，标记排在标题前；补上"每一行读得出序号与标题"的守门用例（此前 72 条一条没断过）。
+- [x] 引用整体降档：正文字号与对比度、markdown 标题层级拍平、表格/代码块/整条消息各自有高度上限并独立滚动；折叠阈值改为字符数与行数两道闸取先到的那一道。
+- [x] 变异检验三处：去掉标题那一格（红 2 条）、把成功行的胶囊加回来（红 1 条）、去掉历史消息的降档声明（红 2 条）；均按 SHA-256 逐字节还原。
+
+## 第 21 轮：markdown 渲染两组现场 + 检查状态持久化
+
+- [x] 从 `~/.topos/blobs` 取回执行卡的真实原文，确认「分隔线压字」是软换行折成空格，
+      而「孤立的复制按钮」是 `markdown.css` 的 `[data-md]` 网关漏了调用方（**不是空代码块**）
+- [x] `markdown.css` 网关由 `[data-md]` 改为 `.markdown-flow`，样式表跟着组件走
+- [x] `remarkAgentLineBreaks` / `remarkDropEmptyCode`（`markdown-remark.ts`）+ 段落级
+      `overflow-wrap: anywhere`
+- [x] 接管 `img`（`MarkdownImage`），去掉不可配置的下载按钮；`isFigureParagraph` 按
+      「独占一段」判插图；链接里只有图片时补悬停反馈
+- [x] `ExternalAgentConfig.checks`（观测，坏了就丢、改路径即作废）+ `recordExternalCheck`；
+      宿主 `external-agent.check` 查完落盘；配置页从落盘那份起手并摆出「检查于 …」
+- [x] UX 初稿：`assets/check-status-{light,dark,narrow}-v1.png`
+- [x] 变异检验 5 处，各红 1–2 条，SHA-256 逐字节还原
+
+### 已知口子（本轮未做）
+
+- **落盘的结论不会自己过期**。用户在别处卸载了程序，界面仍显示上一次的「可用」，只是
+  旁边写着那是什么时候看到的。要真过期得有一个"多久算旧"的阈值，而那个阈值没有依据。
+- **`@topos/cli` 那一侧的检查结果仍然不落盘**（`external-runtime.ts` 直接调
+  `checkExternalProfile`）。命令行每次都是当场查，本来就没有"重开这一页"这个动作。
+
+## UX 初稿的确认状态（2026-09-10 一次记清）
+
+用户在这一天确认了下列几份初稿。**这一节只记"用户确认了图"**；每一份的对照验收都还没做，
+逐条列在下面，未做就是未做。
+
+- [x] `assets/ux-transcript-ia-v2.html` / `.png`（转录信息架构 v2）——**已确认**。
+      它是 `topos-team-external-convergence` 那份团队转录初稿的基线，那边一直按"已确认"引用；
+      本 change 的 `design.md` 里此前**没有它的状态字段**（这份资产没有对应的裁决小节），
+      所以这里补记，不是改。
+- [x] `assets/ux-execution-log-v1.*`（S20 执行日志时间线）——**已确认**。
+- [x] `assets/ux-inline-file-echo-v2.*`（S20 内嵌文件回显 · 差异视图）——**已确认**。
+- [x] `assets/ux-grant-row-v1.*`（S20 输入框上方的授权行）——**已确认**。
+- [x] `assets/check-status-{light,dark,narrow}-v1.png`（配置卡的检查状态行）——**已确认**。
+- [ ] **五份的对照验收一份都没做**：要在真实宿主里按屏幕编号逐屏比对，留「实现验收」截图
+      （亮 / 暗 / 430px 窄窗三档；执行日志与授权行另加键盘焦点与 reduced-motion 两档）。
+      **不许拿初稿图冒充实现验收**（`rules/ux-design-workflow.md`：两者标注必须分开）。
+- [x] `assets/ux-image-in-transcript-v1.*`（Agent 产出的图片在对话流里）——**已确认**（2026-09-10），
+      且已实现，逐条记在下面那一节。
+
+## 第 22 轮：图片产物在对话流里就是一张看得见的图
+
+- [x] **地基**：`preview.seam` 接上一个认识图片的提供方（`topos-host/src/image-preview.ts`
+      的 `createImageThumbnailProvider`，`host-process.ts` 缺省装上，不要求部署方注入任何东西——
+      它不起进程、不碰本机可执行文件）。此前接缝上的三个提供方都不认识图片。
+- [x] **缩略图在宿主侧生成**：`png-thumbnail.ts` 自带 PNG 解码 / 区块平均缩放 / 重编码，
+      只用 `node:zlib`，零外部依赖（原生扩展会把桌面端的交叉编译打成"装得上、起不来"的包）。
+      ≤ 256 KiB 的图原样透传，PNG 缩到长边 480，其余答"做不了"。
+- [x] **取件口**：`library.thumbnail`（与 `library.retrieve` 分成两条方法，量级差一个数量级），
+      三档答复 `ready` / `unavailable` / `none` 谁也不冒充谁。
+- [x] **界面**：`ImageArtifactGrid` / `ImageArtifactTile` / `ImageLightbox` +
+      `image-artifacts.module.css`（零颜色字面量，全部走 `tokens.css`）；
+      `ArtifactShelf` 按名字把图片行分流进图片格，非图片产物一个字不改。
+- [x] **缩略图提供方走上下文**（`thumbnail-source.tsx`），**缺省一个都不接**；
+      不接的结果是图片产物退回内嵌文件行，不是错误。
+- [x] **五档状态各有各的样子**：缩略生成中 / 出不来（说得出多大、指得出下一步）/
+      取不到内容（三段式）/ 这套装配没接（退回文件行）/ 这一版顶替了上一版（标「修改」）。
+      格式不支持那一档由分流判据挡在图片格之外，退回既有的内嵌文件卡。
+- [x] **放大**：FLIP 由原位放大（起点算式拆成纯函数 `flipTransformOf`，jsdom 里量不出布局，
+      留在组件里等于没人守）、遮罩 140ms、事实行延迟 80ms 后 120ms 淡入、缩回 200ms；
+      `prefers-reduced-motion` 撤位移与补间，改由琥珀色描边 +「来自上方第几格」+
+      显式关闭按钮表达位置关系（后两样两档都在）。与右侧预览栏互斥。
+- [x] **`failureTextOf` 收成一处**（搬进 `inline-file-state.ts`），指路由「资料库」改成
+      「我的文件」——界面上没有任何一处叫「资料库」（`AppSidebar.tsx` 那一格是「我的文件」）。
+- [x] **初稿按 `rules/ux-design-principles.md` §6.3 回改两格**（状态⑤画反了；
+      「一个提供方都没有」说过头了），HTML 与亮暗两张 PNG 一并重出，各标「实测修正」
+      与它替代的那一版。
+- [x] **变异检验三处**，各按 SHA-256 逐字节还原：
+      ① `library.thumbnail` 改成回原件（缩略图不走接缝而拉原图）→ **宿主红 1 条**；
+      ② `isImageArtifactRow` 恒真（格式不支持时仍画图片框）→ **界面红 9 条**；
+      ③ 没有提供方时落到"出不来"而不是"退回文件行"（降级改成报错）→ **界面红 6 条**。
+- [x] `@topos/app` / `@topos/host` / `@topos/core` 三个包全量用例、`tsconfig.build.json`
+      类型检查、`eslint src test --max-warnings=0` 全绿；`@topos/host` 已 `npm run build`。
+- [ ] **对照验收未做**：亮 / 暗 / 430px 窄窗 / reduced-motion 四档要在真实宿主里补实现截图，
+      标「实现验收」并按屏幕编号逐项比对。**确认初稿不等于验收实现。**
+
+### 已知口子（本轮未做）
+
+- **大 JPEG / WebP / AVIF 缩不动**：宿主侧只解 PNG（JPEG 的 DCT 解码不是几十行写得对的东西，
+  而引一棵原生依赖会把桌面端的交叉编译打成"装得上、起不来"的包）。超过 256 KiB 的非 PNG
+  图片落到「无法生成缩略图」那一档，指路是「在预览栏中打开原图」。
+- **`library.retrieve` 现在也会顺带算一次预览**：取原件那条路本来就调 `preview.preview()`，
+  接上图片提供方之后，首次取一张大 PNG 的原件会多解一遍。按摘要缓存兜住了重复，
+  而转录那一路本来就先取过缩略图，实践中命中缓存。
+- **提交顺序**：按 `rules/ux-design-workflow.md`，初稿与 spec 应单独成一个提交、实现在其后。
+  本轮初稿早于实现产出（04:46 vs 06:30），但**未代为提交**；落地时须拆成两个提交，
+  且第二个提交要带上按 §6.3 回改初稿的那一次。
+
+## 已知口子（复审补记，2026-09-10）
+
+- **`--no-session-persistence` 也在迁移中丢了，且此前连账都没记。** `main` 的
+  `agent-delegate.ts` 旧 argv 是三格：`--permission-mode` + `--permission-prompts none`
+  - `--no-session-persistence`。本轮只找回中间那一格，并在提交信息里写成「漏了与它成对的
+    另一半」——**口径不准，实际漏了两格**。第三格大概率是有意去掉的（插件靠
+    `--resume turn.sessionId` 做多轮追加，禁持久化就没法 resume），但副作用是真的：
+    成员执行现在整条走 `providers/claude.ts`，**每一次成员运行都会在磁盘上落一份 CLI 会话记录**，
+    旧路径明确不落。要不要保留由用户裁决。
+- **`--permission-prompts none` 在旧版 `claude` 上会硬失败，而 `check.ts` 不校验版本下限。**
+  它只把 `--version` 的输出记下来。装着不认识这个参数的 `claude` 的用户，检测那一屏照样
+  显示可用，然后每一次派活都拿到 `unknown option`。`main` 上这一格只在成员那条路上，
+  现在外部 Agent 委派与团队成员**两条路一起中招**。版本号已经拿在手里，加一条下限判断成本接近零。
+- **`tools.ts` 的 dispatch 会泄漏一条外部会话。** 对象字面量按书写次序求值，
+  `sessionId: await options.createSession(...)` 排在 `text: requiredText(input.task, '任务')`
+  之前——任务正文为空的失败委派仍会在宿主留下一条没人用的会话。
+- **「工作树不得落在源仓库内」这道闸在符号链接路径下失效。** `repository` 走了 `realpath`、
+  `worktree` 走的是 `path.resolve(git.options.root, …)`；macOS 上 `/var` → `/private/var`，
+  两侧形态不同时 `path.relative` 判成「在仓库外」而放行。
+  `test/node/workspace-materialize.test.ts` 里要先 `realpath` 过才能让这道闸开火。
+- **`json-rpc.ts` 超时回调里的 `pending.delete(id)` 没有用例守得住。** 待办表私有、
+  对已结算的 promise 再 resolve 是静默空操作，这一层观测不到。守它需要把待办表暴露出来
+  或换一层测——本轮没做，断言已挪到有区分力的那一层（超时说得出方法名 + 超时后连接照常收发）。
+- **`tools/external-agent-test-targets.mjs` 曾误删 `provider-brand-icons.ts` 的映射**，
+  理由写的是「跨了包」而那句话是错的（文件就在 `topos-app/src/shared/ui/`）。已修正。
+  这条值得记着的原因是失败形态：`affected-tests.mjs` 对未映射文件的处置是**选零条用例且不作声**，
+  而本仓没有 CI，这个钩子就是全部门禁——**门禁自己坏掉时没有任何东西会说话**。

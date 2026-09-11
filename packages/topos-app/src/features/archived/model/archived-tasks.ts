@@ -1,4 +1,5 @@
 import type { ArchivedTaskRow } from '@/features/archived/model/archived-types.js';
+import { mentionPlainText } from '@/shared/lib/mention.js';
 
 /** 标识只露前八位：一整条 uuid 占满整行，而它对用户不表达任何东西。 */
 const ID_HEAD = 8;
@@ -20,13 +21,18 @@ export function archivedTitleOf(row: ArchivedTaskRow): { text: string; untitled:
 /**
  * 搜索。**没有标题的那些按标识匹配**：只匹配标题的话，它们在搜索框里永远搜不到，
  * 而归档页恰恰是用来找那些说不出名字的旧记录的。
+ *
+ * **匹配的是屏幕上那句话，不是事件里那一串。** 标题里的引用存的是
+ * `@agent{claude|Claude Code}`，拿原文去匹配的结果是「Claude Code」一条都搜不到，
+ * 而能搜到的是没有人会去打的 `@agent{claude`。`mentionPlainText` 与这一行的渲染
+ * （`MentionText`）读的是同一份解析，两边不会漂移。
  */
 export function matchArchived(row: ArchivedTaskRow, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (needle === '') {
     return true;
   }
-  const title = row.title?.toLowerCase() ?? '';
+  const title = mentionPlainText(row.title ?? '').toLowerCase();
   return title.includes(needle) || row.sessionId.toLowerCase().includes(needle);
 }
 

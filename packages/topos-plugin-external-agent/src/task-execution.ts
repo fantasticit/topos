@@ -1,4 +1,6 @@
+import { EXTERNAL_LANGUAGE_DIRECTIVE } from './conversation-context.js';
 import { workspacePrefix, scopeKey } from './scope.js';
+import { deliversToOwnerInbox } from './delivery.js';
 import type { ProviderEvent, ProviderResult } from './ports.js';
 import type { ExternalManagerOptions, ExternalTask, TaskInstruction } from './task-types.js';
 import type { TaskRepository } from './task-repository.js';
@@ -72,10 +74,20 @@ export async function executeInstruction(
         return { status: 'cancelled' };
       }
       await options.workspace.materialize(current.directory);
-      const prompt =
+      /*
+       * **语言规矩加在这一格，两条投递分支共用一处。**
+       *
+       * 加在 `conversationPrompt` 里盖不住另一条分支（没有对话历史时它原样交出
+       * `instruction.text`），而这条规矩与有没有历史无关。加在三家 provider 的参数里
+       * 会变成三份——`claude` 有 `--append-system-prompt`，Codex 走 `thread/start`
+       * 这条 RPC、Gemini 的参数表里也没有对应项，而本仓对 Codex 的参数只有二手证据。
+       * 轮次文本是三家都一定收得到的那一格。
+       */
+      const body =
         current.delivery === 'conversation' && options.conversationPrompt !== undefined
           ? await options.conversationPrompt(current, instruction.text)
           : instruction.text;
+      const prompt = `${body}\n\n${EXTERNAL_LANGUAGE_DIRECTIVE}`;
       current = await recordInput(context, current, instruction, prompt);
       await options.audit(current, 'external-agent.start', 'succeeded');
       return options.adapters[current.profile.provider].run({
@@ -85,6 +97,12 @@ export async function executeInstruction(
         ...(current.providerSessionId === undefined
           ? {}
           : { sessionId: current.providerSessionId }),
+        /*
+         * **档位取任务上的那一份**（`ExternalTask.access`），不是每条指令各带一份：
+         * 它是这次任务的边界，追加的那一句用的是同一档。不给时 provider 走它自己的
+         * 缺省（最宽），那是 `@` 出来的外部 Agent 那条路的既有行为。
+         */
+        ...(current.access === undefined ? {} : { access: current.access }),
         signal,
         emit,
       });
@@ -178,10 +196,12 @@ async function finish(
     result: blob,
     text: `外部任务 ${task.profile.name}（${task.id}）执行结果：\n状态：${result.status}\n${result.error === undefined ? '' : `错误：${result.error}\n`}${text}`,
   };
-  await options.docs.write(
-    `${workspacePrefix(task)}/inbox/${scopeKey(task.ownerSessionId)}/${instruction.id}.json`,
-    JSON.stringify(inbox),
-  );
+  if (deliversToOwnerInbox(task)) {
+    await options.docs.write(
+      `${workspacePrefix(task)}/inbox/${scopeKey(task.ownerSessionId)}/${instruction.id}.json`,
+      JSON.stringify(inbox),
+    );
+  }
   await options.resultReady?.(task);
   // 完成可见之前，其他执行者必须已经能读到这一轮的持久结果。
   delivered();

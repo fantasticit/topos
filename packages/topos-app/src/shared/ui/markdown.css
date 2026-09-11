@@ -3,10 +3,21 @@
  *
  * 模型写的正文出现在三个地方：转录里的助手回复、过程卡展开后的详情、以及"等你回答"
  * 那张请求卡。它们此前各写各的——代码块的外框只有转录里有，另外两处是裸文字；同一段
- * markdown 在三个位置长成三个样子。判据统一成 `data-md="true"`（三处早就都有这个标记）。
+ * markdown 在三个位置长成三个样子。
  *
  * 这份文件是**全局 CSS 而不是 CSS Module**：选择器要能落到 Streamdown 生成的 DOM 上
  * （`[data-streamdown='code-block']` 那一层），而模块化的类名压根够不着第三方结构。
+ *
+ * ## 网关是 `.markdown-flow`，不是 `[data-md]`
+ *
+ * 从前每条规则都挂在 `[data-md]` 下，而那个标记要**调用方自己记得写**。漏一处的后果不是
+ * "样式差一点"：外部 Agent 的执行卡就漏了，于是代码块没有外框、正文丢了 `overflow-x`，
+ * 复制按钮丢掉绝对定位、从右上角掉回文档流**自己占掉一整行**——屏幕上是一枚孤零零的、
+ * 谁也说不清来路的按钮。同一个漏法在专家团面板与「等你回答」那张卡上也成立。
+ *
+ * `.markdown-flow` 是 `MarkdownBody` 自己写死在 Streamdown 根节点上的类名，**样式表跟着
+ * 组件走**，调用方不需要知道这件事。`[data-md]` 只留一个职责：**容器一级的排版旋钮**
+ * （字号、行高、前景色），那本来就是调用方该决定的（过程卡要压一号，转录不压）。
  *
  * ## 为什么要自己写代码块的壳
  *
@@ -25,89 +36,141 @@
 
 /* Streamdown 的正文位于包装层内，段首段尾不能再额外占据行间距。 */
 [data-md] > *:first-child,
-[data-md] > .markdown-flow > :first-child {
+.markdown-flow > :first-child {
   margin-top: 0;
 }
 
 [data-md] > *:last-child,
-[data-md] > .markdown-flow > :last-child {
+.markdown-flow > :last-child {
   margin-bottom: 0;
 }
 
-[data-md] p {
+.markdown-flow p {
   margin: 0 0 0.85em;
 }
 
-[data-md] h1,
-[data-md] h2,
-[data-md] h3,
-[data-md] h4 {
+/*
+ * **超长的不可断行内容必须折得开。**
+ *
+ * 外部程序爱用一整行 `═` 当分隔线。这类制表符在 Unicode 断行规则里是 AL（与字母同类），
+ * 一串三十六个之间**一个断点都没有**——默认的 `overflow-wrap: normal` 只好让它整条冲出
+ * 容器，把外面那张卡连同整列转录一起推宽。同一条也管住裸的长 URL、长哈希与长路径。
+ *
+ * `anywhere` 而不是 `break-word`：前者同时把这段的 min-content 宽度算进去，
+ * 卡片摆在 flex / grid 里时才不会被子元素顶开（`break-word` 只在绘制时折，量宽度时不算）。
+ *
+ * **代码块不在此列**：`pre` 是 `white-space: pre`，本来就不允许折行，这条对它无效——
+ * 它那一档由 `code-block-body` 的 `overflow-x: auto` 接住，长行横向滚动，不折断。
+ */
+.markdown-flow :is(p, li, h1, h2, h3, h4, blockquote) {
+  overflow-wrap: anywhere;
+}
+
+.markdown-flow h1,
+.markdown-flow h2,
+.markdown-flow h3,
+.markdown-flow h4 {
   margin: 1.15em 0 0.5em;
   font-weight: 650;
   letter-spacing: -0.02em;
   line-height: 1.35;
 }
 
-[data-md] h1 {
+.markdown-flow h1 {
   font-size: 1.22em;
 }
 
-[data-md] h2 {
+.markdown-flow h2 {
   font-size: 1.08em;
 }
 
-[data-md] h3,
-[data-md] h4 {
+.markdown-flow h3,
+.markdown-flow h4 {
   font-size: 1em;
 }
 
-[data-md] strong,
-[data-md] [data-streamdown='strong'] {
+.markdown-flow strong,
+.markdown-flow [data-streamdown='strong'] {
   font-weight: 600;
 }
 
-[data-md] a {
+.markdown-flow a {
   color: hsl(var(--tone-blue));
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-[data-md] ul,
-[data-md] ol {
+.markdown-flow ul,
+.markdown-flow ol {
   margin: 0 0 0.85em;
   padding-left: 1.35em;
 }
 
-[data-md] li {
+.markdown-flow li {
   margin: 0.28em 0;
 }
 
-[data-md] li::marker {
+.markdown-flow li::marker {
   color: hsl(var(--foreground) / 0.45);
 }
 
-[data-md] blockquote {
+.markdown-flow blockquote {
   margin: 0.9em 0;
   padding: 0 0 0 12px;
   border-left: 1px solid hsl(var(--tone-blue) / 0.35);
   color: hsl(var(--foreground) / 0.72);
 }
 
-[data-md] hr {
+.markdown-flow hr {
   border: 0;
   border-top: 1px solid hsl(var(--foreground) / 0.1);
   margin: 1.15em 0;
 }
 
+/* ── 图片 ─────────────────────────────────────────────────── */
+
+/*
+ * **缺省是行内。**
+ *
+ * markdown 里的图片有一大半根本不是插图：GitHub README 顶上那排 shields.io 徽章、
+ * 一句话中间的小图标、表格单元格里的状态点。它们的高度和一行字差不多，作者把它们写在
+ * 一行里，要的就是"排在一行"。Streamdown 那层 `image-wrapper` 反其道而行（`my-4` +
+ * 绝对定位的下载按钮），三枚徽章因此各占一整行——那层壳已经由 `MarkdownImage` 接管掉了，
+ * 这里补回真正该有的行为。
+ *
+ * `text-bottom` 而不是 `middle`：徽章的基线要和同一行的汉字对齐，`middle` 会把它顶高
+ * 半个字，一行里图文交替时上下乱跳。
+ */
+.markdown-flow [data-md-image] {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+  vertical-align: text-bottom;
+}
+
+/*
+ * **独占一段的才是插图。**
+ *
+ * 判据本身（以及为什么它判不在这里）写在 `markdown-figure.ts` 上——一句话：
+ * `:only-child` 只数元素不数文本，「构建状态 ![status](…) 目前正常。」会被它误判。
+ * 段落那一层判完把结论挂成 `data-md-figure`，这里只按结论排版。
+ */
+.markdown-flow [data-md-figure] [data-md-image] {
+  display: block;
+  margin: 0.9em 0;
+  border-radius: 8px;
+}
+
 /* ── 行内代码 ─────────────────────────────────────────────── */
 
-[data-md] code {
+.markdown-flow code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.92em;
 }
 
-[data-md] :not(pre) > code,
-[data-md] [data-streamdown='inline-code'] {
+.markdown-flow :not(pre) > code,
+.markdown-flow [data-streamdown='inline-code'] {
   padding: 0.12em 0.4em;
   border-radius: 5px;
   background: hsl(var(--foreground) / 0.07);
@@ -116,8 +179,8 @@
 
 /* ── 代码块 ───────────────────────────────────────────────── */
 
-[data-md] [data-streamdown='code-block'],
-[data-md] [data-streamdown='mermaid-block'] {
+.markdown-flow [data-streamdown='code-block'],
+.markdown-flow [data-streamdown='mermaid-block'] {
   display: flex;
   flex-direction: column;
   margin: 0.9em 0;
@@ -132,7 +195,7 @@
  * 普通规则）。短代码下面因此空出 200px——那正是当初把整个代码块换成裸 `pre` 的起因，
  * 而那次换掉的代价是高亮一起丢了。这里只关掉预留高度，壳跟着正文走。
  */
-[data-md] [data-streamdown='code-block'] {
+.markdown-flow [data-streamdown='code-block'] {
   content-visibility: visible !important;
   contain-intrinsic-size: none !important;
   /* 复制按钮的定位上下文——它绝对定位到右上角，见下面那条。 */
@@ -140,8 +203,8 @@
 }
 
 /* 头一行：语言名。它是标签，不是标题——压到最小、最淡。 */
-[data-md] [data-streamdown='code-block-header'],
-[data-md] [data-streamdown='mermaid-block'] > div:first-child {
+.markdown-flow [data-streamdown='code-block-header'],
+.markdown-flow [data-streamdown='mermaid-block'] > div:first-child {
   display: flex;
   box-sizing: border-box;
   min-height: 32px;
@@ -156,12 +219,12 @@
   color: hsl(var(--foreground) / 0.45);
 }
 
-[data-md] [data-streamdown='code-block-body'] {
+.markdown-flow [data-streamdown='code-block-body'] {
   overflow-x: auto;
   padding: 12px 14px;
 }
 
-[data-md] [data-streamdown='code-block'] pre {
+.markdown-flow [data-streamdown='code-block'] pre {
   margin: 0;
   padding: 0;
   border: 0;
@@ -170,7 +233,7 @@
   line-height: 1.6;
 }
 
-[data-md] [data-streamdown='code-block'] pre code {
+.markdown-flow [data-streamdown='code-block'] pre code {
   padding: 0;
   background: none;
   font-size: inherit;
@@ -189,27 +252,27 @@
  * 挤成了一行——实测就是这个样子。只对 `code` 的**直接子节点**生效：里层的 token
  * span 必须留在行内，否则每个关键字都会独占一行。
  */
-[data-md] [data-streamdown='code-block'] pre code > span {
+.markdown-flow [data-streamdown='code-block'] pre code > span {
   display: block;
   min-height: 1.6em;
 }
 
-[data-md] [data-streamdown='code-block'] pre code span {
+.markdown-flow [data-streamdown='code-block'] pre code span {
   color: var(--sdm-c, inherit);
 }
 
-:root[data-scheme='dark'] [data-md] [data-streamdown='code-block'] pre code span {
+:root[data-scheme='dark'] .markdown-flow [data-streamdown='code-block'] pre code span {
   color: var(--shiki-dark, var(--sdm-c, inherit));
 }
 
 /* 围栏还没闭合时（流式）Streamdown 会先摆一个骨架，别让它塌成一条缝。 */
-[data-md] [data-streamdown='code-block-skeleton'] {
+.markdown-flow [data-streamdown='code-block-skeleton'] {
   min-height: 2.6em;
 }
 
 /* ── Mermaid 图 ──────────────────────────────────────────── */
 
-[data-md] [data-streamdown='mermaid'] {
+.markdown-flow [data-streamdown='mermaid'] {
   display: flex;
   justify-content: center;
   width: 100%;
@@ -217,7 +280,7 @@
   overflow: auto;
 }
 
-[data-md] [data-streamdown='mermaid'] > div {
+.markdown-flow [data-streamdown='mermaid'] > div {
   width: 100%;
   min-height: 0;
 }
@@ -232,46 +295,46 @@
  * `useMaxWidth` 已经让图跟着容器宽度走，缩放本来就不需要。行内样式只能用 `!important`
  * 压过去。
  */
-[data-md] [data-streamdown='mermaid'] [style*='scale'] {
+.markdown-flow [data-streamdown='mermaid'] [style*='scale'] {
   transform: none !important;
 }
 
 /* 图跟着容器宽度走，且不许把整段版式撑破。 */
-[data-md] [data-streamdown='mermaid'] svg {
+.markdown-flow [data-streamdown='mermaid'] svg {
   max-width: 100%;
   height: auto;
 }
 
 /* ── 表格 ─────────────────────────────────────────────────── */
 
-[data-md] [data-streamdown='table-wrapper'] {
+.markdown-flow [data-streamdown='table-wrapper'] {
   overflow-x: auto;
   margin: 0.9em 0;
   border: 1px solid hsl(var(--foreground) / 0.1);
   border-radius: 10px;
 }
 
-[data-md] table {
+.markdown-flow table {
   width: 100%;
   border-collapse: collapse;
   margin: 0;
   font-size: var(--fs-sm);
 }
 
-[data-md] th,
-[data-md] td {
+.markdown-flow th,
+.markdown-flow td {
   padding: 8px 12px;
   border-bottom: 1px solid hsl(var(--foreground) / 0.08);
   text-align: left;
   vertical-align: top;
 }
 
-[data-md] th {
+.markdown-flow th {
   background: hsl(var(--foreground) / 0.04);
   font-weight: 600;
 }
 
-[data-md] tr:last-child td {
+.markdown-flow tr:last-child td {
   border-bottom: 0;
 }
 
@@ -292,7 +355,7 @@
  *
  * 下划线用 `underline-offset` 推开一点：中文字有下伸笔画，贴着基线的下划线会切到它们。
  */
-[data-md] [data-md-link] {
+.markdown-flow [data-md-link] {
   color: hsl(var(--tone-blue));
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -302,11 +365,29 @@
   transition: text-decoration-color var(--motion);
 }
 
-[data-md] [data-md-link]:hover {
+.markdown-flow [data-md-link]:hover {
   text-decoration-color: hsl(var(--tone-blue));
 }
 
-[data-md] [data-md-link]:focus-visible {
+/*
+ * **链接里只有一张图片时，上面那几条一条都落不到眼睛上。**
+ *
+ * 前景色、下划线、下划线颜色的过渡——全是给**文字**写的；而图片是原子行内盒，文字装饰
+ * 穿不进去，前景色也与它无关。于是一枚三百多像素宽的热区，悬停时**没有任何反馈**，
+ * 用户看不出那是可点的。
+ *
+ * 补的是图片自己的反馈：悬停压一点不透明度。**焦点不用另补**——下面那条
+ * `:focus-visible` 的外框画在 `<a>` 上，图片链接一样吃得到，Tab 过去看得见。
+ */
+.markdown-flow [data-md-link] > [data-md-image] {
+  transition: opacity var(--motion);
+}
+
+.markdown-flow [data-md-link]:hover > [data-md-image] {
+  opacity: 0.72;
+}
+
+.markdown-flow [data-md-link]:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
   border-radius: var(--radius-chip);
@@ -333,7 +414,7 @@
  * 按钮是不是 header 的兄弟节点是**它的实现细节**，跟着它排等于把布局押在一个
  * 随时会变的结构上。绝对定位只依赖代码块这一个定位上下文。
  */
-[data-md] [data-streamdown='code-block-copy-button'] {
+.markdown-flow [data-streamdown='code-block-copy-button'] {
   position: absolute;
   top: 3px;
   right: 8px;
@@ -356,17 +437,17 @@
     background-color var(--motion);
 }
 
-[data-md] [data-streamdown='code-block']:hover [data-streamdown='code-block-copy-button'],
-[data-md] [data-streamdown='code-block-copy-button']:focus-visible {
+.markdown-flow [data-streamdown='code-block']:hover [data-streamdown='code-block-copy-button'],
+.markdown-flow [data-streamdown='code-block-copy-button']:focus-visible {
   opacity: 1;
 }
 
-[data-md] [data-streamdown='code-block-copy-button']:hover {
+.markdown-flow [data-streamdown='code-block-copy-button']:hover {
   background: hsl(var(--foreground) / 0.08);
   color: hsl(var(--foreground));
 }
 
-[data-md] [data-streamdown='code-block-copy-button']:focus-visible {
+.markdown-flow [data-streamdown='code-block-copy-button']:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
 }

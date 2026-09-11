@@ -42,12 +42,45 @@ function runtimeIconOf(runtime?: string) {
   return Bot;
 }
 
+/**
+ * **本机命令行那几家一律用自己的品牌标志。**
+ *
+ * 它们是真实存在的产品，用户按标志认它们，比按首字母缩写（`CL` / `CO`）或一枚通用的
+ * 终端图标快得多——后两种在一列里还彼此长得一样，图标于是不承担任何区分。
+ *
+ * **不垫 tone 底色**：品牌标志自带颜色，再垫一层语义色就是两层色抢同一处。这与输入框
+ * `@` 菜单里那张执行 Agent 表、以及外部 Agent 配置页是同一条规矩。
+ *
+ * **槽用的是 `.agentBadge` 本身，品牌那份差异挂在 `data-face` 上。**
+ *
+ * 它此前是一个自成一格的 `.brandFace` 类，尺寸抄了 `.agentBadge` 一遍。抄得对的那一刻
+ * 是对的，但槽的尺寸不是只写在一处——头像成堆出现的地方还会把它改小、给它一圈与卡片
+ * 同色的分隔环：`.memberDots .agentBadge` 把槽压到 27px，`.teamAvatars .agentBadge`
+ * 补一圈 2px 的环。两条都按 `.agentBadge` 选，于是品牌那一枚一条都没吃到——实测
+ * 群聊头顶那一排里它是 34px 的裸槽，邻居是 27px 带环的槽，差 7px 且不参与相互压叠。
+ *
+ * 判据是：**槽属于"一位 agent 的脸"这件事，不属于"这张脸是不是品牌标志"。** 同一个类
+ * 只能有一个，后来的人再加一处堆叠上下文时也不会漏掉品牌那一支——漏不掉，因为没有
+ * 第二个类可漏。
+ */
+function BrandFace(props: { readonly provider: LocalAgentProvider }) {
+  return (
+    <span className={styles.agentBadge} data-face="brand" aria-hidden="true">
+      <AgentProductIcon provider={props.provider} />
+    </span>
+  );
+}
+
 export function AgentBadge(props: {
   readonly name: string;
   readonly runtime?: string | undefined;
   readonly icon?: boolean | undefined;
+  readonly provider?: LocalAgentProvider | undefined;
 }) {
   const tone = toneOf(props.name, props.runtime);
+  if (props.provider !== undefined) {
+    return <BrandFace provider={props.provider} />;
+  }
   if (props.icon) {
     const Icon = runtimeIconOf(props.runtime);
     return (
@@ -69,16 +102,22 @@ export function AgentFace(props: {
   readonly runtime?: string | undefined;
   readonly provider?: LocalAgentProvider | undefined;
 }) {
+  /*
+   * **品牌标志优先，不是 fallback。**
+   *
+   * 从前它挂在 `AgentAvatar` 的 `fallback` 上，而头像是按标识确定性生成的、**永远存在**
+   * ——于是那一枚品牌标志一次都轮不到。屏幕上的结果是：一位跑本机 Claude Code 的 Agent
+   * 顶着一张与它毫无关系的生成头像，而同一个产品在配置页、在 `@` 菜单里都是自己的标志。
+   *
+   * 生成头像是给**没有品牌**的那些角色用的（用户自建的专家、内置协调者）：它们本来就
+   * 没有一张公认的脸，一张稳定的生成头像比一枚通用图标好认。
+   */
+  if (props.provider !== undefined) {
+    return <BrandFace provider={props.provider} />;
+  }
   return (
     <span className={styles.agentBadge} data-tone={toneOf(props.name, props.runtime)} aria-hidden>
-      <AgentAvatar
-        agent={props.id}
-        icon="bot"
-        fill
-        fallback={
-          props.provider === undefined ? undefined : <AgentProductIcon provider={props.provider} />
-        }
-      />
+      <AgentAvatar agent={props.id} icon="bot" fill />
     </span>
   );
 }

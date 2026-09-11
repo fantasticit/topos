@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, writeFile, rm, access } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, writeFile, rm, access } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
@@ -58,6 +58,52 @@ describe('Git 隔离工作目录', () => {
         recursive: true,
         force: true,
       });
+    }
+  });
+});
+
+/**
+ * **一个还没有任何提交的仓库，隔离无从谈起——但它必须能跑。**
+ *
+ * 实测事故：用户在一个刚 `git init`、一次都没 commit 的工作区里 @ 了外部 Agent，
+ * 只说了一句「你好」，屏幕上回来的是
+ * `fatal: ambiguous argument 'HEAD': unknown revision or path not in the working tree`
+ * ——那是 `git rev-parse HEAD` 的原文，任务根本没起来。
+ *
+ * 这条路本来就有降级：**根本不是 Git 目录时不做隔离**（`prepare` 开头那次
+ * `--show-toplevel` 探测）。而"有 .git、零提交"比"没有 .git"更不该炸——两者手上都
+ * 没有一个可当基准的提交。让前者失败、后者照跑，是一条说不出理由的分界。
+ */
+describe('空仓库不做隔离，但要跑得起来', () => {
+  it('刚 init 还没提交时按非 Git 目录处理，不把 rev-parse 的原文抛给用户', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'topos-external-empty-'));
+    const trees = `${root}-trees`;
+    const supervisor = createNodeProcessSupervisor();
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: root, env: gitTestEnvironment(), windowsHide: true });
+    try {
+      git('init', '-b', 'main');
+      git('config', 'user.name', 'Topos');
+      git('config', 'user.email', '***@***');
+      await writeFile(path.join(root, 'note.txt'), '还没提交过\n');
+      const manager = createNodeWorkspaceManager({
+        root: trees,
+        docs: managerFixture().docs,
+        supervisor,
+        env: process.env as Record<string, string>,
+      });
+
+      const prepared = await manager.prepare('task-empty', root);
+
+      // 就在原地干活：没有基准可隔离，也就没有工作树、没有合入那一套。
+      expect(prepared.git).toBeUndefined();
+      expect(prepared.cwd).toBe(await realpath(root));
+      // 物化是空操作，不该因为没有工作树而抛。
+      await expect(manager.materialize(prepared)).resolves.not.toThrow();
+    } finally {
+      await supervisor.dispose();
+      await rm(root, { recursive: true, force: true });
+      await rm(trees, { recursive: true, force: true });
     }
   });
 });

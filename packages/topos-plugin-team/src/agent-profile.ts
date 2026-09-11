@@ -2,7 +2,15 @@ import { isSafePathSegment } from '@topos/core';
 
 import { AGENT_EFFORTS, effortsFor, type AgentEffort } from './agent-effort.js';
 
-export const LOCAL_AGENT_PROVIDERS = ['claude-code', 'codex'] as const;
+/**
+ * 本机命令行那几家。
+ *
+ * **这份表就是"支持哪几家"的唯一真相**：档案解析按它拒收（`runtimeOf`）、界面按它列
+ * 候选、执行体按它取 provider。加一家只改这一行是**故意**的——从前每加一家都要在
+ * 宿主里再写一份 argv 与一份流式读者，那两份现在都归 `@topos/plugin-external-agent`
+ * 管了（`member-external-delegate.ts` 的文件头写着为什么）。
+ */
+export const LOCAL_AGENT_PROVIDERS = ['claude-code', 'codex', 'gemini'] as const;
 export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number];
 
 export interface ToposAgentRuntime {

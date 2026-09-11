@@ -335,8 +335,39 @@ function ProcessDetail(props: { row: GuiRow }): ReactNode {
       data-md="true"
       data-selectable
     >
+      <RawOutputNote row={row} />
       <MarkdownBody text={body} live={live} />
     </div>
+  );
+}
+
+/**
+ * 这一块是**工具自己吐出来的原文**，不是产品在说话。
+ *
+ * 两件事一句话交代完：
+ *
+ *  1. **它为什么是英文。** 外部命令行（Claude Code / Codex / Gemini CLI）的回执是英文，
+ *     一个中文界面里冒出整句英文会被读成"界面坏了"。**不翻译、不改写**——改写外部程序
+ *     的输出会失真，正确做法是标明它的出处，与产品自己的措辞分开
+ *     （`rules/user-facing-copy.md` 管的是产品自己的字）。
+ *  2. **它被截掉了多少。** 截断本身留着（长回执确实要截），但**截了就得说**：
+ *     断在半句话上而一个字不交代，用户实测报的是「内容被截断了，导致看起来不对」。
+ */
+function RawOutputNote(props: { row: GuiRow }) {
+  const omitted = props.row.previewOmitted;
+  if (props.row.kind !== 'tool') {
+    return null;
+  }
+  return (
+    <p
+      className={styles.rawOutputNote}
+      data-process-raw-output="true"
+      {...(omitted === undefined ? {} : { 'data-output-omitted': String(omitted) })}
+    >
+      {omitted === undefined
+        ? '以下是工具的原始输出，按原文显示。'
+        : `以下是工具的原始输出，按原文显示；内容过长，已省略中间 ${String(omitted)} 个字符。`}
+    </p>
   );
 }
 

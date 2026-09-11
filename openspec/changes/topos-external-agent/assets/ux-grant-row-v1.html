@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>外部 Agent · 授权行重做 · S20 · v1</title>
+    <style>
+      /*
+       * 配色一律取自 packages/topos-app/src/shared/theme/tokens.css 的 token 名与取值。
+       * 下面两块是那份文件里亮 / 暗两档的逐字副本，只抄了本稿用得到的通道；
+       * 本文件不新写任何颜色字面量，实现时直接写 hsl(var(--token))。
+       */
+      :root {
+        --background: 0 0% 95%;
+        --foreground: 0 0% 12%;
+        --muted: 0 0% 90%;
+        --card: 0 0% 100%;
+        --border: 0 0% 92%;
+        --subtle: 0 0% 54%;
+        --danger: 4 74% 52%;
+        --tone-slate: 220 9% 42%;
+        --tone-blue: 213 85% 40%;
+        --tone-teal: 178 70% 30%;
+        --tone-amber: 32 90% 36%;
+        --tone-green: 152 65% 30%;
+        --radius-chip: 6px;
+        --radius-control: 8px;
+        --radius-card: 12px;
+        --radius-pill: 999px;
+        --card-padding: 16px;
+        --card-padding-compact: 12px;
+        --hover-bg: hsl(var(--foreground) / 0.04);
+        --active-bg: hsl(var(--foreground) / 0.11);
+        --shadow-sm: 0 1px 2px hsl(var(--foreground) / 0.06);
+        --shadow-md: 0 6px 16px hsl(var(--foreground) / 0.08), 0 2px 6px hsl(var(--foreground) / 0.05);
+        --focus-ring: 2px solid hsl(var(--tone-blue) / 0.6);
+        --font: ui-sans-serif, system-ui, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+        --fs-2xs: 0.8rem;
+        --fs-xs: 0.8667rem;
+        --fs-sm: 0.9333rem;
+        --fs-md: 1rem;
+        --fs-lg: 1.1333rem;
+        --fs-xl: 1.3333rem;
+        --fs-2xl: 1.6rem;
+      }
+      [data-scheme='dark'] {
+        --background: 0 0% 8%;
+        --foreground: 0 0% 96%;
+        --muted: 0 0% 14%;
+        --card: 0 0% 11%;
+        --border: 0 0% 18%;
+        --subtle: 0 0% 54%;
+        --danger: 4 80% 66%;
+        --tone-slate: 220 10% 65%;
+        --tone-blue: 213 90% 70%;
+        --tone-teal: 175 60% 55%;
+        --tone-amber: 38 92% 62%;
+        --tone-green: 150 55% 58%;
+        --hover-bg: hsl(0 0% 100% / 0.06);
+        --active-bg: hsl(0 0% 100% / 0.14);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: var(--font);
+        font-size: 14px;
+        line-height: 1.6;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+      }
+      main {
+        width: 1160px;
+        margin: 0 auto;
+        padding: 26px 20px 40px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: var(--fs-2xl);
+        font-weight: 600;
+      }
+      h2 {
+        margin: 30px 0 4px;
+        font-size: var(--fs-lg);
+        font-weight: 600;
+      }
+      h3 {
+        margin: 0 0 8px;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+      }
+      p.lead,
+      p.note {
+        margin: 0 0 14px;
+        color: hsl(var(--foreground) / 0.65);
+        font-size: var(--fs-xs);
+      }
+      .meta {
+        font-family: var(--font-mono);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.5);
+      }
+      .surface {
+        background: hsl(var(--background));
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        padding: 14px;
+      }
+
+      /* ---------- 输入框那一坞的示意外壳（只画到能定位这一行为止） ---------- */
+      .dock {
+        display: grid;
+        gap: 6px;
+      }
+      .composerBox {
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-sm);
+        overflow: hidden;
+      }
+      .editor {
+        padding: 12px 14px 10px;
+        color: hsl(var(--foreground) / 0.85);
+        font-size: var(--fs-sm);
+      }
+      .mention {
+        background: hsl(var(--tone-amber) / 0.18);
+        border-radius: var(--radius-chip);
+        padding: 1px 6px;
+      }
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 10px 8px;
+      }
+      .roundBtn {
+        width: 28px;
+        height: 28px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--foreground));
+        color: hsl(var(--card));
+        display: grid;
+        place-items: center;
+        font-size: var(--fs-2xs);
+      }
+      .ghostBtn {
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        padding: 3px 9px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.7);
+        background: hsl(var(--card));
+      }
+      .footerRow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border-top: 1px solid hsl(var(--border));
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 8px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--muted));
+        color: hsl(var(--foreground) / 0.8);
+        font-size: var(--fs-2xs);
+        white-space: nowrap;
+      }
+
+      /* ---------- 授权行本体 ---------- */
+      .grant {
+        border-top: 1px solid hsl(var(--border));
+        background: hsl(var(--tone-amber) / 0.06);
+      }
+      .grant[data-level='read-only'] {
+        background: hsl(var(--tone-slate) / 0.06);
+      }
+      .grant[data-level='workspace-write'] {
+        background: hsl(var(--tone-teal) / 0.06);
+      }
+      .grant[data-state='problem'] {
+        background: hsl(var(--danger) / 0.07);
+      }
+      .grantHead {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        width: 100%;
+        padding: 8px 10px;
+        text-align: left;
+        background: transparent;
+      }
+      .grantHead[data-open='true'] {
+        background: var(--hover-bg);
+      }
+      .mark {
+        flex: 0 0 auto;
+        margin-top: 1px;
+        color: hsl(var(--tone-amber));
+      }
+      .grant[data-level='read-only'] .mark {
+        color: hsl(var(--tone-slate));
+      }
+      .grant[data-level='workspace-write'] .mark {
+        color: hsl(var(--tone-teal));
+      }
+      .grant[data-state='problem'] .mark {
+        color: hsl(var(--danger));
+      }
+      .sentence {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.75);
+      }
+      .sentence strong {
+        font-weight: 600;
+        color: hsl(var(--foreground) / 0.92);
+      }
+      .scopeWord {
+        font-weight: 600;
+        color: hsl(var(--tone-amber));
+      }
+      .grant[data-level='read-only'] .scopeWord {
+        color: hsl(var(--tone-slate));
+      }
+      .grant[data-level='workspace-write'] .scopeWord {
+        color: hsl(var(--tone-teal));
+      }
+      .term {
+        display: inline-flex;
+        align-items: center;
+        margin-left: 6px;
+        padding: 0 6px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-pill);
+        color: hsl(var(--foreground) / 0.55);
+        font-size: var(--fs-2xs);
+        white-space: nowrap;
+      }
+      .disclose {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 7px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        background: hsl(var(--card));
+        color: hsl(var(--foreground) / 0.7);
+        font-size: var(--fs-2xs);
+        white-space: nowrap;
+      }
+      .caret {
+        display: inline-block;
+        transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+      }
+      .caret[data-turn='half'] {
+        transform: rotate(90deg);
+      }
+      .caret[data-turn='open'] {
+        transform: rotate(180deg);
+      }
+
+      /* 展开体：grid-template-rows 0fr → 1fr。三帧靠 data-phase 定住中间那一刻。 */
+      .grantBody {
+        display: grid;
+        grid-template-rows: 0fr;
+        transition: grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1);
+      }
+      .grantBody[data-phase='mid'] {
+        grid-template-rows: 0.55fr;
+      }
+      .grantBody[data-phase='open'] {
+        grid-template-rows: 1fr;
+      }
+      .grantBodyInner {
+        overflow: hidden;
+        opacity: 0;
+        transform: translateY(-4px);
+        transition: opacity 140ms linear 60ms, transform 140ms cubic-bezier(0.2, 0, 0, 1) 60ms;
+      }
+      .grantBody[data-phase='mid'] > .grantBodyInner {
+        opacity: 0.45;
+        transform: translateY(-2px);
+      }
+      .grantBody[data-phase='open'] > .grantBodyInner {
+        opacity: 1;
+        transform: none;
+      }
+      .facts {
+        display: grid;
+        gap: 10px;
+        padding: 2px 10px 10px 32px;
+      }
+      .fact {
+        display: grid;
+        grid-template-columns: 68px 1fr;
+        gap: 10px;
+        align-items: start;
+      }
+      .factKey {
+        color: hsl(var(--foreground) / 0.5);
+        font-size: var(--fs-2xs);
+      }
+      .factValue {
+        min-width: 0;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.85);
+      }
+      .factValue em {
+        display: block;
+        margin-top: 2px;
+        font-style: normal;
+        color: hsl(var(--foreground) / 0.55);
+      }
+      .path {
+        font-family: var(--font-mono);
+        word-break: break-all;
+      }
+      .valueRow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .grantFoot {
+        display: flex;
+        justify-content: flex-end;
+        padding: 0 10px 9px;
+      }
+      .fixedTag {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 6px;
+        border-radius: var(--radius-chip);
+        background: hsl(var(--muted));
+        color: hsl(var(--foreground) / 0.5);
+        font-size: var(--fs-2xs);
+      }
+
+      /* ---------- 版面 ---------- */
+      .frames {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        align-items: start;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        align-items: start;
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+        align-items: start;
+      }
+      .cap {
+        margin: 0 0 8px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.55);
+      }
+      .cap b {
+        color: hsl(var(--foreground) / 0.85);
+      }
+      .motion {
+        margin: 10px 0 0;
+        padding: 10px 12px;
+        border: 1px dashed hsl(var(--border));
+        border-radius: var(--radius-control);
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.62);
+      }
+      .motion b {
+        color: hsl(var(--foreground) / 0.85);
+      }
+      .arrowDown {
+        color: hsl(var(--tone-blue));
+        font-weight: 600;
+      }
+      .before {
+        border-color: hsl(var(--danger) / 0.4);
+      }
+      .badBox {
+        outline: 1px dashed hsl(var(--danger) / 0.6);
+        outline-offset: 1px;
+      }
+      ul.flaws {
+        margin: 8px 0 0;
+        padding-left: 18px;
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.62);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: var(--fs-2xs);
+      }
+      th,
+      td {
+        border: 1px solid hsl(var(--border));
+        padding: 6px 8px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: hsl(var(--muted));
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>外部 Agent · 输入框上方那条授权行</h1>
+      <p class="lead meta">
+        屏幕编号 S20 · v1 · 2026-09-10 · 状态：初稿（待确认） · 设计源：本文件（随仓版本管理） ·
+        图内路径与 Agent 名称为示意，不含真实凭据或私人路径
+      </p>
+
+      <!-- ============ 改前 ============ -->
+      <h2>改前：同一件事被拆成两行，最重的位置放着一句后果说明</h2>
+      <div class="surface before">
+        <div class="dock" style="max-width: 640px">
+          <div class="composerBox">
+            <div class="editor"><span class="mention">@Claude Code</span> 把登录流程的重试逻辑整理一遍</div>
+            <div class="toolbar"><span class="ghostBtn">＋</span><span class="roundBtn">↑</span></div>
+            <div class="footerRow">
+              <span class="pill badBox">🗀 custw ⌄</span>
+              <span style="font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.75)"
+                >发送即授权本次任务</span
+              >
+            </div>
+            <div class="footerRow" style="justify-content: flex-start">
+              <span style="font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.65)"
+                >发送给 Claude Code</span
+              >
+              <span class="pill badBox">🗀 custw</span>
+              <span style="margin-left: auto; color: hsl(var(--foreground) / 0.45)">⚙</span>
+            </div>
+          </div>
+        </div>
+        <ul class="flaws">
+          <li>同一个目录出现两次（可点的选择器 + 不可点的标签），读者以为有两个目录。</li>
+          <li>「发送即授权本次任务」是<b>后果说明</b>，却占着这一坞最重的位置；真正的主语在下一行、更轻。</li>
+          <li>授权对象、授权范围、授权时机分散在两行，读者要自己拼。</li>
+          <li>右下角那枚图标按钮没有标签。</li>
+          <li>一个字都没说：授权的是什么权限、能不能改、这次授权管多久。</li>
+        </ul>
+      </div>
+
+      <!-- ============ 三帧 ============ -->
+      <h2>改后 · 三帧：点击前 → 过渡中 → 详情展开</h2>
+      <p class="note">
+        触发动作：按下收起行右端的「查看并调整」（整行可聚焦，Enter / Space 等效）。运动方向一律<span
+          class="arrowDown"
+          >自上而下</span
+        >——详情从收起行的下沿长出，收起行本身位置不动，因此收回时视线回得去。
+      </p>
+      <div class="frames">
+        <!-- 帧 1 -->
+        <div class="surface">
+          <p class="cap"><b>帧 1 · 点击前（收起）</b><br />0 ms · 一行说清三件事</p>
+          <div class="composerBox">
+            <div class="editor"><span class="mention">@Claude Code</span> 把登录流程的重试逻辑整理一遍</div>
+            <div class="toolbar"><span class="ghostBtn">＋</span><span class="roundBtn">↑</span></div>
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="full">
+              <div class="grantHead">
+                <span class="mark">⛨</span>
+                <span class="sentence"
+                  >发送后立即授权 <strong>Claude Code</strong> 执行本次任务，范围为<span class="scopeWord"
+                    >不受限制</span
+                  >。<span class="term">仅本次任务</span></span
+                >
+                <span class="disclose">查看并调整 <span class="caret">⌄</span></span>
+              </div>
+              <div class="grantBody"><div class="grantBodyInner"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 帧 2 -->
+        <div class="surface">
+          <p class="cap"><b>帧 2 · 过渡中</b><br />约 90 ms · 详情长到 55%，内容半透明</p>
+          <div class="composerBox">
+            <div class="editor"><span class="mention">@Claude Code</span> 把登录流程的重试逻辑整理一遍</div>
+            <div class="toolbar"><span class="ghostBtn">＋</span><span class="roundBtn">↑</span></div>
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="full">
+              <div class="grantHead" data-open="true">
+                <span class="mark">⛨</span>
+                <span class="sentence"
+                  >发送后立即授权 <strong>Claude Code</strong> 执行本次任务，范围为<span class="scopeWord"
+                    >不受限制</span
+                  >。<span class="term">仅本次任务</span></span
+                >
+                <span class="disclose">收起 <span class="caret" data-turn="half">⌄</span></span>
+              </div>
+              <div class="grantBody" data-phase="mid">
+                <div class="grantBodyInner">
+                  <div class="facts">
+                    <div class="fact">
+                      <span class="factKey">权限范围</span>
+                      <span class="factValue"
+                        >不受限制
+                        <em>可以读写当前登录账户能访问的任何文件；目录不构成强制边界。</em></span
+                      >
+                    </div>
+                    <div class="fact">
+                      <span class="factKey">起始目录</span>
+                      <span class="factValue">
+                        <span class="valueRow"
+                          ><span class="path">/Users/topos/projects/custw</span
+                          ><span class="ghostBtn">更换目录</span></span
+                        >
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 帧 3 -->
+        <div class="surface">
+          <p class="cap"><b>帧 3 · 详情展开</b><br />200 ms · 可改的与不可改的分开</p>
+          <div class="composerBox">
+            <div class="editor"><span class="mention">@Claude Code</span> 把登录流程的重试逻辑整理一遍</div>
+            <div class="toolbar"><span class="ghostBtn">＋</span><span class="roundBtn">↑</span></div>
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="full">
+              <div class="grantHead" data-open="true">
+                <span class="mark">⛨</span>
+                <span class="sentence"
+                  >发送后立即授权 <strong>Claude Code</strong> 执行本次任务，范围为<span class="scopeWord"
+                    >不受限制</span
+                  >。<span class="term">仅本次任务</span></span
+                >
+                <span class="disclose">收起 <span class="caret" data-turn="open">⌄</span></span>
+              </div>
+              <div class="grantBody" data-phase="open">
+                <div class="grantBodyInner">
+                  <div class="facts">
+                    <div class="fact">
+                      <span class="factKey">权限范围</span>
+                      <span class="factValue"
+                        ><span class="valueRow"
+                          >不受限制<span class="fixedTag">⚿ 这条路径固定</span></span
+                        >
+                        <em
+                          >可以读写当前登录账户能访问的任何文件；目录不构成强制边界。若需要更小的范围，请把该
+                          Agent 配置为团队成员，并在成员配置中设定可访问范围。</em
+                        ></span
+                      >
+                    </div>
+                    <div class="fact">
+                      <span class="factKey">起始目录</span>
+                      <span class="factValue"
+                        ><span class="valueRow"
+                          ><span class="path">/Users/topos/projects/custw</span
+                          ><span class="ghostBtn">更换目录</span></span
+                        >
+                        <em>Git 项目在一份独立副本中开始执行，不改动您当前的未提交修改。</em></span
+                      >
+                    </div>
+                    <div class="fact">
+                      <span class="factKey">额外目录</span>
+                      <span class="factValue">无</span>
+                    </div>
+                    <div class="fact">
+                      <span class="factKey">有效期</span>
+                      <span class="factValue"
+                        >仅本次任务
+                        <em
+                          >更换 Agent、程序路径、模型或起始目录后需要重新授权；退出 Topos
+                          后失效。自动执行与其他 Agent 的委派不继承这次授权。</em
+                        ></span
+                      >
+                    </div>
+                  </div>
+                  <div class="grantFoot"><span class="ghostBtn">外部 Agent 设置</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="motion">
+        <b>运动参数。</b> 展开：详情容器 <b>grid-template-rows 0fr → 1fr，200 ms
+        cubic-bezier(.2,0,0,1)</b>，方向向下；详情正文 <b>opacity 0 → 1 + translateY −4px → 0，140 ms，延迟 60
+        ms</b>；折叠箭头 <b>rotate 0° → 180°，160 ms</b>；收起行底色 <b>120 ms 淡入 --hover-bg</b>。
+        收起：正文 <b>100 ms 淡出（无延迟）</b>后容器 <b>1fr → 0fr，160 ms</b> 反向收回同一条边。
+        <b>收起行与它上面的工作区那一格在展开前后位置不动</b>——长出来的高度全部加在下沿，输入框整坞随之上移，
+        转录区按坞高让位（既有 <code>use-dock-height</code> 那条路）。
+      </div>
+
+      <!-- ============ 减少动态效果 ============ -->
+      <h2>减少动态效果（prefers-reduced-motion: reduce）</h2>
+      <p class="note">
+        去掉高度过渡、位移与延迟，详情直接出现／直接消失。<b>保留三样静止即可辨的状态标记</b>：箭头方向、收起行底色、详情区与收起行之间那条分隔。
+        不用 0 ms 的 transition 假装还有过渡。取舍：这一屏本来就靠"长出来"表达位置关系，
+        撤掉运动后由<b>箭头方向 + 底色 + 分隔线</b>三重静态标记接住，读者仍然看得出详情属于上面那一行。
+      </p>
+      <div class="pair">
+        <div class="surface">
+          <p class="cap"><b>收起</b>（reduced-motion）</p>
+          <div class="composerBox">
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="full">
+              <div class="grantHead">
+                <span class="mark">⛨</span>
+                <span class="sentence"
+                  >发送后立即授权 <strong>Claude Code</strong> 执行本次任务，范围为<span class="scopeWord"
+                    >不受限制</span
+                  >。<span class="term">仅本次任务</span></span
+                >
+                <span class="disclose">查看并调整 <span class="caret">⌄</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="surface">
+          <p class="cap"><b>展开</b>（reduced-motion · 无过渡、无位移）</p>
+          <div class="composerBox">
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="full">
+              <div class="grantHead" data-open="true">
+                <span class="mark">⛨</span>
+                <span class="sentence"
+                  >发送后立即授权 <strong>Claude Code</strong> 执行本次任务，范围为<span class="scopeWord"
+                    >不受限制</span
+                  >。<span class="term">仅本次任务</span></span
+                >
+                <span class="disclose">收起 <span class="caret" data-turn="open">⌄</span></span>
+              </div>
+              <div class="grantBody" data-phase="open" style="transition: none">
+                <div class="grantBodyInner" style="transition: none; border-top: 1px solid hsl(var(--border))">
+                  <div class="facts">
+                    <div class="fact">
+                      <span class="factKey">权限范围</span>
+                      <span class="factValue">不受限制<em>可以读写当前登录账户能访问的任何文件。</em></span>
+                    </div>
+                    <div class="fact">
+                      <span class="factKey">起始目录</span>
+                      <span class="factValue"
+                        ><span class="valueRow"
+                          ><span class="path">/Users/topos/projects/custw</span
+                          ><span class="ghostBtn">更换目录</span></span
+                        ></span
+                      >
+                    </div>
+                    <div class="fact">
+                      <span class="factKey">有效期</span>
+                      <span class="factValue">仅本次任务</span>
+                    </div>
+                  </div>
+                  <div class="grantFoot"><span class="ghostBtn">外部 Agent 设置</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 状态补齐 ============ -->
+      <h2>状态补齐（收起态，一屏一句）</h2>
+      <p class="note">
+        收起行的那句话由三件事拼成：<b>发给谁</b>（Agent 名）、<b>能动哪儿</b>（范围词，必要时带额外目录条数）、<b>什么时候生效</b>（发送后立即，仅本次任务）。
+        <b>收起行一律不说路径</b>——范围才是"能动哪儿"的答案，而路径只在展开态出现一次。上方那一格因此独家承担目录的名字，
+        同一个名字不会在这一坞里出现第二遍。
+      </p>
+      <div class="states">
+        <div class="surface">
+          <p class="cap"><b>① 未指定起始目录</b> · 收起行与④逐字相同；差别只在展开态那一格</p>
+          <div class="composerBox">
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="full">
+              <div class="grantHead" data-open="true">
+                <span class="mark">⛨</span>
+                <span class="sentence"
+                  >发送后立即授权 <strong>Claude Code</strong> 执行本次任务，范围为<span class="scopeWord"
+                    >不受限制</span
+                  >。<span class="term">仅本次任务</span></span
+                >
+                <span class="disclose">收起 <span class="caret" data-turn="open">⌄</span></span>
+              </div>
+              <div class="grantBody" data-phase="open">
+                <div class="grantBodyInner">
+                  <div class="facts">
+                    <div class="fact">
+                      <span class="factKey">起始目录</span>
+                      <span class="factValue"
+                        ><span class="valueRow"
+                          >当前工作区目录<span class="ghostBtn">更换目录</span></span
+                        >
+                        <em>跟随上方选中的工作区，不在这句话里重复它的名字。</em></span
+                      >
+                    </div>
+                    <div class="fact">
+                      <span class="factKey">有效期</span>
+                      <span class="factValue">仅本次任务</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface">
+          <p class="cap"><b>② 只读</b> · 团队成员那条路径（Agent 名之外，范围词与色调都变）</p>
+          <div class="composerBox">
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="read-only">
+              <div class="grantHead">
+                <span class="mark">⛨</span>
+                <span class="sentence"
+                  >发送后立即授权 <strong>Codex</strong> 执行本次任务，范围为<span class="scopeWord"
+                    >只读</span
+                  >：只读取文件，不做任何修改。<span class="term">仅本次任务</span></span
+                >
+                <span class="disclose">查看并调整 <span class="caret">⌄</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface">
+          <p class="cap"><b>③ 可写工作目录</b></p>
+          <div class="composerBox">
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="workspace-write">
+              <div class="grantHead">
+                <span class="mark">⛨</span>
+                <span class="sentence"
+                  >发送后立即授权 <strong>Gemini CLI</strong> 执行本次任务，范围为<span class="scopeWord"
+                    >可修改工作目录</span
+                  >：在下列目录内读写，目录之外只读。<span class="term">仅本次任务</span></span
+                >
+                <span class="disclose">查看并调整 <span class="caret">⌄</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface">
+          <p class="cap"><b>④ 完全放开</b> · 通过 @ 直接指派时的固定档，也是这条路径的既有行为</p>
+          <div class="composerBox">
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="full">
+              <div class="grantHead">
+                <span class="mark">⛨</span>
+                <span class="sentence"
+                  >发送后立即授权 <strong>Claude Code</strong> 执行本次任务，范围为<span class="scopeWord"
+                    >不受限制</span
+                  >：可读写当前登录账户能访问的任何文件。<span class="term">仅本次任务</span></span
+                >
+                <span class="disclose">查看并调整 <span class="caret">⌄</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface">
+          <p class="cap"><b>⑤ 多个额外目录</b>（展开态；收起态只报个数，不把路径塞进那句话）</p>
+          <div class="composerBox">
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="workspace-write">
+              <div class="grantHead" data-open="true">
+                <span class="mark">⛨</span>
+                <span class="sentence"
+                  >发送后立即授权 <strong>Codex</strong> 执行本次任务，范围为<span class="scopeWord"
+                    >可修改工作目录</span
+                  >，另有 2 个额外目录。<span class="term">仅本次任务</span></span
+                >
+                <span class="disclose">收起 <span class="caret" data-turn="open">⌄</span></span>
+              </div>
+              <div class="grantBody" data-phase="open">
+                <div class="grantBodyInner">
+                  <div class="facts">
+                    <div class="fact">
+                      <span class="factKey">起始目录</span>
+                      <span class="factValue"
+                        ><span class="valueRow"
+                          ><span class="path">/Users/topos/projects/custw</span
+                          ><span class="ghostBtn">更换目录</span></span
+                        ></span
+                      >
+                    </div>
+                    <div class="fact">
+                      <span class="factKey">额外目录</span>
+                      <span class="factValue"
+                        ><span class="path">/Users/topos/projects/shared-assets</span><br /><span
+                          class="path"
+                          >/Users/topos/inbox</span
+                        >
+                        <em>这两处同样在可修改范围内。</em></span
+                      >
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface">
+          <p class="cap">
+            <b>⑥ 起始目录不存在或没有权限</b> · 这一格<b>不预先校验</b>；判定发生在执行侧，因此这一态由发送后的失败回执驱动
+          </p>
+          <div class="composerBox">
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="full" data-state="problem">
+              <div class="grantHead">
+                <span class="mark">⚠</span>
+                <span class="sentence"
+                  >上一次执行没有开始：起始目录不存在或当前账户没有访问权限。请更换起始目录后重新发送。<span
+                    class="term"
+                    >未授权任何操作</span
+                  ></span
+                >
+                <span class="disclose">查看并调整 <span class="caret">⌄</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="surface" style="grid-column: span 2">
+          <p class="cap"><b>⑦ 无法确认可用的 Agent</b> · 读不到外部 Agent 配置时，这一行说清下一步，且不谎称已经授权</p>
+          <div class="composerBox" style="max-width: 560px">
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="full" data-state="problem">
+              <div class="grantHead">
+                <span class="mark">⚠</span>
+                <span class="sentence"
+                  >当前无法读取外部 Agent 配置，尚未确定这次任务将由谁执行。请打开「外部 Agent
+                  设置」确认后重试。<span class="term">未授权任何操作</span></span
+                >
+                <span class="disclose">外部 Agent 设置</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 暗色 ============ -->
+      <h2>暗色档（同一份规则，只换 token 取值）</h2>
+      <div class="pair" data-scheme="dark" style="background: hsl(var(--background)); padding: 14px; border-radius: var(--radius-card)">
+        <div class="surface">
+          <p class="cap"><b>收起</b></p>
+          <div class="composerBox">
+            <div class="editor"><span class="mention">@Claude Code</span> 把登录流程的重试逻辑整理一遍</div>
+            <div class="toolbar"><span class="ghostBtn">＋</span><span class="roundBtn">↑</span></div>
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="full">
+              <div class="grantHead">
+                <span class="mark">⛨</span>
+                <span class="sentence"
+                  >发送后立即授权 <strong>Claude Code</strong> 执行本次任务，范围为<span class="scopeWord"
+                    >不受限制</span
+                  >。<span class="term">仅本次任务</span></span
+                >
+                <span class="disclose">查看并调整 <span class="caret">⌄</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="surface">
+          <p class="cap"><b>展开</b></p>
+          <div class="composerBox">
+            <div class="footerRow"><span class="pill">🗀 custw ⌄</span></div>
+            <div class="grant" data-level="full">
+              <div class="grantHead" data-open="true">
+                <span class="mark">⛨</span>
+                <span class="sentence"
+                  >发送后立即授权 <strong>Claude Code</strong> 执行本次任务，范围为<span class="scopeWord"
+                    >不受限制</span
+                  >。<span class="term">仅本次任务</span></span
+                >
+                <span class="disclose">收起 <span class="caret" data-turn="open">⌄</span></span>
+              </div>
+              <div class="grantBody" data-phase="open">
+                <div class="grantBodyInner">
+                  <div class="facts">
+                    <div class="fact">
+                      <span class="factKey">权限范围</span>
+                      <span class="factValue"
+                        ><span class="valueRow"
+                          >不受限制<span class="fixedTag">⚿ 这条路径固定</span></span
+                        >
+                        <em>可以读写当前登录账户能访问的任何文件；目录不构成强制边界。</em></span
+                      >
+                    </div>
+                    <div class="fact">
+                      <span class="factKey">起始目录</span>
+                      <span class="factValue"
+                        ><span class="valueRow"
+                          ><span class="path">/Users/topos/projects/custw</span
+                          ><span class="ghostBtn">更换目录</span></span
+                        ></span
+                      >
+                    </div>
+                    <div class="fact">
+                      <span class="factKey">有效期</span>
+                      <span class="factValue">仅本次任务</span>
+                    </div>
+                  </div>
+                  <div class="grantFoot"><span class="ghostBtn">外部 Agent 设置</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 验收映射 ============ -->
+      <h2>验收映射</h2>
+      <table>
+        <tr>
+          <th style="width: 120px">屏幕</th>
+          <th>行为场景</th>
+          <th style="width: 300px">判据（断结构，不断文案与颜色）</th>
+        </tr>
+        <tr>
+          <td>S20 帧 1 / 帧 3</td>
+          <td>@ 一位外部 Agent 后按下「查看并调整」，再按「收起」</td>
+          <td><code>data-external-grant-open</code> 在 false / true 之间来回；收起态详情不可聚焦</td>
+        </tr>
+        <tr>
+          <td>S20 ④</td>
+          <td>通过 @ 直接指派，未做任何配置</td>
+          <td>
+            <code>data-external-grant-level="full"</code> 且
+            <code>data-external-grant-extra-dirs="0"</code>——<b>默认边界不许被这次重做改动</b>
+          </td>
+        </tr>
+        <tr>
+          <td>S20 ②③⑤</td>
+          <td>范围为只读 / 可修改工作目录 / 带额外目录</td>
+          <td>同一个 <code>data-external-grant-level</code> 属性取到对应档；额外目录条数如实</td>
+        </tr>
+        <tr>
+          <td>S20 ①</td>
+          <td>未指定起始目录</td>
+          <td><code>data-external-grant-directory=""</code>，句中不出现第二个目录名</td>
+        </tr>
+        <tr>
+          <td>S20 ⑦</td>
+          <td>读不到外部 Agent 配置</td>
+          <td><code>data-external-grant-state="problem"</code>，且这一行不再声称"发送后即授权"</td>
+        </tr>
+        <tr>
+          <td>S20 帧 2 / 减少动态效果</td>
+          <td>系统开启「减少动态效果」</td>
+          <td>展开结果一致（结构相同），只有过渡被撤；由样式规则与人工检查保证，不写像素断言</td>
+        </tr>
+        <tr>
+          <td>全部</td>
+          <td>亮 / 暗、窄窗（≤ 430px）、长路径</td>
+          <td>句子换行不撑破输入框；路径单独成行可折断；颜色全部走 token，无字面量</td>
+        </tr>
+      </table>
+    </main>
+  </body>
+</html>

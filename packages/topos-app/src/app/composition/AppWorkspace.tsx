@@ -19,6 +19,7 @@ import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.j
 import { WorkspaceRoutes } from '@/app/composition/WorkspaceRoutes.js';
 import {
   composerPlacementOf,
+  shouldFollowSession,
   submitErrorOf,
   summonTaskHandlerOf,
   sidebarHandlers,
@@ -37,9 +38,7 @@ import { SubmitError } from '@/features/conversation/index.js';
 import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
 import { createSkillCatalogService } from '@/features/skill-catalog/data/index.js';
-import { createSkillAvatarSource } from '@/features/skill-catalog/data/index.js';
 import { createWorkspaceService } from '@/features/workspaces/data/index.js';
-import { createAvatarSource } from '@/platform/host/avatar-source.js';
 import { useCallback, useMemo, useReducer, useRef } from 'react';
 
 import { StartupCurtain } from '@/app/bootstrap/StartupCurtain.js';
@@ -127,10 +126,7 @@ export function AppWorkspace(props: AppProps) {
        * 是把它换了个方向（实测复现）。
        */
       const sessionId = action.envelope.sessionId;
-      const following =
-        currentRef.current === null ||
-        (routeRef.current === 'launchpad' && currentRef.current === sessionId);
-      if (following) {
+      if (shouldFollowSession(routeRef.current, currentRef.current, sessionId)) {
         dispatch({ type: 'select-session', sessionId });
       }
     }
@@ -326,6 +322,11 @@ export function AppWorkspace(props: AppProps) {
   });
   const library = live.connected ? live.library : (props.library ?? []);
   /*
+   * **没连上时说"一件都没少"**：那份 `props.library` 是外部灌进来的（用例、画廊），
+   * 它本来就没经过宿主的上限。凭空报一个截断数，屏幕上会出现一句谁也对不上的话。
+   */
+  const libraryOmitted = live.connected ? live.libraryOmitted : 0;
+  /*
    * 这里曾经再回落一次 `live.workspaces[0]`。**删掉了**：上面那条效应一落，
    * `state.workspaceId` 就是唯一真相，而两处各写一份"该开哪一个"的规则必然漂移
    * ——漂移的那一刻，屏幕上这一格与发给宿主的那个标识会指向不同的工作区。
@@ -396,6 +397,7 @@ export function AppWorkspace(props: AppProps) {
     handleModelAction,
     handleSaveName,
     handleRetrieve,
+    handleThumbnail,
   } = createWorkspaceCommands({
     bridge,
     state,
@@ -429,8 +431,6 @@ export function AppWorkspace(props: AppProps) {
     onNew: handleNew,
   });
 
-  const avatarSource = useMemo(() => createAvatarSource(bridge), [bridge]);
-  const skillAvatarSource = useMemo(() => createSkillAvatarSource(bridge), [bridge]);
   return (
     <McpSetupRequests port={mcp} enable={enableMcp}>
       <AppProviders
@@ -438,8 +438,8 @@ export function AppWorkspace(props: AppProps) {
         typeSize={state.typeSize}
         wallpaper={wallpaper}
         surface={surface}
-        avatarSource={avatarSource}
-        skillAvatarSource={skillAvatarSource}
+        bridge={bridge}
+        workspaceService={workspaceService}
         avatars={agentAvatars}
       >
         <NativeWindowControls />
@@ -544,11 +544,15 @@ export function AppWorkspace(props: AppProps) {
             transcript={transcript ?? emptyTranscript()}
             externalTasks={external.binding ? undefined : external.taskCards}
             externalTurnActions={external.turnActions}
+            externalExecution={external.execution}
             historicalDurations={historicalRuns.map((run) => run.durationMs)}
             historicalFinishedAts={historicalRuns.map((run) => run.finishedAt)}
             historicalRunIds={historicalRuns.map((run) => run.runId)}
             library={library}
+            libraryOmitted={libraryOmitted}
             board={live.board}
+            onRetrieve={handleRetrieve}
+            onThumbnail={handleThumbnail}
             {...subagentLogPortOf(bridge, state.workspaceId, state.currentSessionId)}
             workTree={workTree}
             summon={summon}
@@ -624,6 +628,7 @@ export function AppWorkspace(props: AppProps) {
                 onAddFilesToTask={libraryTaskHandler(bridge, workspaceId, dispatch, liveDispatch)}
                 externalAgents={external.port}
                 library={library}
+                libraryOmitted={libraryOmitted}
                 onRetrieve={handleRetrieve}
                 actions={actions}
                 workspaces={workspaces}

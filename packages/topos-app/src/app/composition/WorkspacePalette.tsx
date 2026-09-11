@@ -11,7 +11,11 @@ import {
 } from '@/features/command-palette/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import { asSessions } from '@/features/conversation/data/index.js';
-import { loadAllArtifacts, loadWorkspaceArtifacts } from '@/features/library/data/index.js';
+import {
+  LIBRARY_PAGE_LIMIT,
+  loadAllArtifacts,
+  loadWorkspaceArtifacts,
+} from '@/features/library/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
@@ -255,9 +259,10 @@ async function loadWider(bridge: HostBridge): Promise<{
 }> {
   const [listed, artifacts] = await Promise.all([
     bridge.call('session.list'),
-    loadAllArtifacts(bridge),
+    // 带上限：这一问跨所有工作区，实测有资料库是 61,162 条 / 40 MB。
+    loadAllArtifacts(bridge, { limit: LIBRARY_PAGE_LIMIT }),
   ]);
-  return { sessions: asSessions(listed), files: artifacts };
+  return { sessions: asSessions(listed), files: artifacts.rows };
 }
 
 /**

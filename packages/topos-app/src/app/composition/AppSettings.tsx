@@ -28,17 +28,12 @@ import { NATIVE_SKIN, type SkinManifest } from '../../shared/theme/skin.js';
 import nav from '../shell/nav-item.module.css';
 import styles from '@/app/composition/app-settings.module.css';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
-
-type SettingsPane =
-  | 'appearance'
-  | 'shortcuts'
-  | 'model'
-  | 'user'
-  | 'profile'
-  | 'archived'
-  | 'diagnostics'
-  | 'memory'
-  | 'security';
+import {
+  PANE_DESCRIPTIONS,
+  PANE_TITLES,
+  settingsNavOf,
+  type SettingsPane,
+} from '@/app/composition/settings-nav.js';
 
 /**
  * 诊断页那几格**可给可不给**的口子。
@@ -46,30 +41,6 @@ type SettingsPane =
  * 抽出来是行数与复杂度逼出来的（`AppSettings` 顶着圈复杂度上限），但它本来也该有
  * 个名字：这三条共用同一条规矩——**不给就不摆那一段**，而不是摆一个点了没反应的东西。
  */
-/** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
-const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
-  appearance: '外观',
-  shortcuts: '快捷键',
-  model: '模型',
-  user: '通用',
-  profile: '使用概览',
-  archived: '已归档任务',
-  diagnostics: '诊断',
-  memory: '记忆',
-  security: '安全中心',
-};
-
-const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
-  appearance: '主题、字体与界面密度',
-  shortcuts: '全局操作与输入方式',
-  model: '模型档案与默认模型',
-  user: '后台运行、通知与称呼',
-  profile: '本机任务与用量统计',
-  archived: '恢复已归档的任务，或彻底删除它的对话记录',
-  diagnostics: '环境、运行与故障检查',
-  memory: '长期记忆与工作偏好',
-  security: '审批规则、运行防护与审计日志',
-};
 
 function ShortcutPane(props: {
   pane: SettingsPane;
@@ -120,6 +91,48 @@ function availablePanes(props: {
       ? []
       : (['diagnostics'] as const)),
   ];
+}
+
+/**
+ * 左侧那一列。**分组与顺序都从 `SETTINGS_NAV` 来**，这里一条都不自己排。
+ *
+ * 每一格身上带着自己那一组的键（`data-settings-pane-group`）：没有它，"这一格归在
+ * 哪一组"这件事在结构上说不出来，只能去比组标题的文案——而文案改一个字就该照旧通过。
+ */
+function SettingsNav(props: {
+  readonly panes: readonly SettingsPane[];
+  readonly current: SettingsPane;
+  readonly onPick: (pane: SettingsPane) => void;
+}) {
+  return (
+    <>
+      {settingsNavOf(props.panes).map((group) => (
+        <Fragment key={group.id}>
+          <div className={styles.navGroup} data-settings-group={group.id}>
+            {group.title}
+          </div>
+          {group.panes.map((item) => (
+            <Button
+              key={item}
+              type="text"
+              block
+              className={nav.item ?? ''}
+              data-settings-pane={item}
+              data-settings-pane-group={group.id}
+              data-active={String(props.current === item)}
+              onClick={() => {
+                props.onPick(item);
+              }}
+            >
+              <span className={styles.navItem}>
+                <strong>{PANE_TITLES[item]}</strong>
+              </span>
+            </Button>
+          ))}
+        </Fragment>
+      ))}
+    </>
+  );
 }
 
 export function AppSettings(props: {
@@ -220,7 +233,7 @@ export function AppSettings(props: {
        *
        * `wrapProps` 落在铺满整个窗口的那一层（`.ant-modal-wrap`）上。这一屏打开时它
        * 盖住工作栏，而工作栏正是平时唯一的拖拽区——于是窗口一旦被拖出屏幕，用户
-       * 既移不回来也看不全。下面 `.navHead` 上那一处拖拽区解决不了这件事：它在弹窗
+       * 既移不回来也看不全。下面 `.navDrag` 上那一处拖拽区解决不了这件事：它在弹窗
        * 内部，弹窗跟着窗口一起出屏，够不着的东西不构成出路。
        *
        * `data-tauri-drag-region` **只对命中的那个元素本身生效**（论证见
@@ -236,32 +249,14 @@ export function AppSettings(props: {
        */}
       <div data-overlay="settings" className={styles.overlay}>
         <aside className={styles.nav}>
-          <div className={styles.navHead} data-tauri-drag-region>
-            设置
-          </div>
-          {panes.map((item) => (
-            <Fragment key={item}>
-              {item === 'security' ? (
-                <div className={styles.navGroup} data-settings-group="data-security">
-                  数据与安全
-                </div>
-              ) : null}
-              <Button
-                type="text"
-                block
-                className={nav.item ?? ''}
-                data-settings-pane={item}
-                data-active={String(pane === item)}
-                onClick={() => {
-                  setPane(item);
-                }}
-              >
-                <span className={styles.navItem}>
-                  <strong>{PANE_TITLES[item]}</strong>
-                </span>
-              </Button>
-            </Fragment>
-          ))}
+          {/*
+           * 这一条**不写字，只为拖拽而存在**（`.navDrag` 那段注释写着为什么不能整条
+           * 删掉）。从前它是一行「设置」——弹窗自己已经叫「设置」，左栏第一行再写一遍
+           * 是同一个词说两遍；而且它与下面那些组标题长得一模一样，读者会把它当成一个组
+           * 的名字，然后发现它下面直接跟着另一个组标题。
+           */}
+          <div className={styles.navDrag} data-tauri-drag-region />
+          <SettingsNav panes={panes} current={pane} onPick={setPane} />
         </aside>
         <section className={styles.body}>
           {/*

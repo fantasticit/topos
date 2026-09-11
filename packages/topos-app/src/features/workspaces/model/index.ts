@@ -1,4 +1,9 @@
 export {
+  NO_DIRECTORIES,
+  type BrowsedDirectory,
+  type DirectoryListing,
+} from '@/features/workspaces/model/directory-browse.js';
+export {
   NO_WORKSPACE_FILES,
   isReferenceableId,
   unreferenceableCount,
@@ -8,3 +13,4 @@ export {
   workspaceIdFromName,
   workspaceIdFromPath,
 } from '@/features/workspaces/model/workspace-id.js';
+export type { WorkspaceService } from '@/features/workspaces/model/workspaces-service.js';

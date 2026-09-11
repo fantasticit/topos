@@ -69,7 +69,18 @@ export type { PublishArtifactInput, SnapshotDeps } from './artifact/publish.js';
 export { snapshotArtifact } from './artifact/publish.js';
 
 export type { CollectOutputInput, CollectedArtifact } from './artifact/collect.js';
-export { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from './artifact/collect.js';
+export {
+  DEFAULT_OUTPUT_DIRNAME,
+  collectOutputDir,
+  type CollectOutcome,
+} from './artifact/collect.js';
+export {
+  COLLECT_IGNORED_DIRS,
+  COLLECT_IGNORED_NAMES,
+  COLLECT_ROUND_LIMIT,
+  collectLimitedMessageOf,
+  isIgnoredCollectPath,
+} from './artifact/collect-policy.js';
 export { DEFAULT_DRAFTS_DIRNAME } from './artifact/index.js';
 
 export type { AutoSupersedesInput } from './artifact/version.js';
@@ -139,6 +150,7 @@ export {
 
 export {
   ARTIFACT_COLLECT_FAILED_CODE,
+  ARTIFACT_COLLECT_LIMITED_CODE,
   ARTIFACT_CONFIG_KEY,
   ARTIFACT_PLUGIN_ID,
   ARTIFACT_PROMPTS_DIR,

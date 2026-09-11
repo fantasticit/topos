@@ -7,6 +7,8 @@ import {
   type ArchivedTaskRow,
 } from '@/features/archived/model/index.js';
 import styles from '@/features/archived/ui/archived-tasks.module.css';
+import { mentionPlainText } from '@/shared/lib/mention.js';
+import { MentionText } from '@/shared/ui/MentionText.js';
 
 /**
  * 归档时刻与创建时刻各写一句，**答不出就不写那一句**。
@@ -53,11 +55,24 @@ function ArchivedRow(props: {
 }) {
   const { row } = props;
   const shown = archivedTitleOf(row);
+  /*
+   * **标题里的引用画成芯片，与转录、输入区同一枚**（`MentionText` → `MentionChip`）。
+   * 直接摆 `shown.text` 的下场是用户在这一页读到 `@agent{claude|Claude Code}`
+   * ——内部记法当名词抛给用户，`rules/user-facing-copy.md` 禁令一。
+   *
+   * 这一行是单行截断的（`.name` 那三条 `overflow` / `text-overflow` / `white-space`），
+   * 芯片挤不下时由 `.name [data-mention-kind]` 那一格限宽、名字自己省略；**任何一档的
+   * 退化形态都是"少几个字"，不是"露出原文"**。
+   *
+   * 只吃字符串的那几个口子（两枚按钮的 `aria-label`）走 `mentionPlainText`：
+   * 读屏软件会把花括号一个字符一个字符念出来。
+   */
+  const spoken = mentionPlainText(shown.text);
   return (
     <div className={styles.row} data-testid={`archived-row-${row.sessionId}`}>
       <span className={styles.who}>
         <span className={styles.name} data-untitled={String(shown.untitled)}>
-          {shown.text}
+          <MentionText text={shown.text} />
         </span>
         <span className={styles.meta}>{metaOf(row)}</span>
       </span>
@@ -71,7 +86,7 @@ function ArchivedRow(props: {
           type="text"
           htmlType="button"
           className={styles.iconBtn ?? ''}
-          aria-label={`永久删除任务：${shown.text}`}
+          aria-label={`永久删除任务：${spoken}`}
           disabled={props.busy}
           icon={<Trash2 size={14} />}
           onClick={() => {
@@ -80,7 +95,7 @@ function ArchivedRow(props: {
         />
         <Button
           htmlType="button"
-          aria-label={`恢复任务：${shown.text}`}
+          aria-label={`恢复任务：${spoken}`}
           disabled={props.busy}
           icon={<RotateCcw size={14} />}
           onClick={() => {

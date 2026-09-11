@@ -1,0 +1,496 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>转录信息架构 v2</title>
+<link rel="stylesheet" href="tokens.css" />
+<style>
+  body {
+    margin: 0;
+    padding: 32px 40px 40px;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', system-ui, sans-serif;
+    font-size: var(--fs-sm);
+    line-height: 1.6;
+  }
+  h1 { margin: 0 0 4px; font-size: var(--fs-2xl); }
+  h2 {
+    margin: 40px 0 6px;
+    font-size: var(--fs-lg);
+    padding-bottom: 8px;
+    border-bottom: 1px solid hsl(var(--border));
+  }
+  .lead { max-width: 80ch; color: hsl(var(--foreground) / 0.62); margin: 0 0 8px; }
+  .note { max-width: 80ch; color: hsl(var(--foreground) / 0.55); font-size: var(--fs-xs); margin: 8px 0 14px; }
+  .note b { color: hsl(var(--foreground) / 0.85); }
+  .note code, .spec code {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    background: hsl(var(--muted));
+    padding: 0 4px;
+    border-radius: 4px;
+  }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .panel {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-panel);
+    padding: 18px 20px;
+  }
+  .panel > h3 {
+    margin: 0 0 14px;
+    font-size: var(--fs-xs);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: hsl(var(--foreground) / 0.45);
+  }
+  .bad > h3 { color: hsl(var(--danger)); }
+  .good > h3 { color: hsl(var(--tone-green)); }
+
+  /* ══ 一档：结论 ══ 满宽、最大字号、最松行高、上下留白 */
+  .say { font-size: var(--fs-base); line-height: 1.75; margin: 14px 0; }
+  .say p { margin: 0 0 10px; }
+  .say p:last-child { margin-bottom: 0; }
+
+  /* ══ 二档：动作 ══ 无边框、无图标、一条导轨、密排、低对比 */
+  .acts {
+    margin: 10px 0 10px 38px;
+    padding-left: 13px;
+    border-left: 2px solid hsl(var(--border));
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .act {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: var(--fs-2xs);
+    line-height: 1.5;
+    color: hsl(var(--foreground) / 0.45);
+    cursor: pointer;
+  }
+  .act:hover { color: hsl(var(--foreground) / 0.72); }
+  .act .k { flex: none; color: hsl(var(--foreground) / 0.62); }
+  .act .v {
+    font-family: var(--font-mono);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .act .v em { font-style: normal; color: hsl(var(--foreground) / 0.3); padding: 0 3px; }
+  .act[data-s='failed'] .k { color: hsl(var(--danger) / 0.85); }
+  .act[data-s='running'] .k { color: hsl(var(--tone-blue)); }
+  .act[data-s='running'] .v::after {
+    content: '···';
+    color: hsl(var(--tone-blue));
+    letter-spacing: 2px;
+  }
+
+  /* ══ 轮次头：无边框、无彩带、无内边距 ══ */
+  .turnhead { display: flex; align-items: flex-start; gap: 10px; margin-top: 18px; }
+  .face {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    border-radius: var(--radius-pill);
+    background: hsl(var(--muted));
+    font-size: 14px;
+  }
+  .metaCol { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .who { font-size: var(--fs-md); font-weight: 600; }
+  .where {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    color: hsl(var(--foreground) / 0.42);
+    white-space: nowrap;
+  }
+  .pill {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 8px;
+    border-radius: var(--radius-pill);
+    background: hsl(var(--tone, var(--tone-slate)) / 0.13);
+    color: hsl(var(--tone, var(--tone-slate)));
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+  }
+  .pill i { width: 5px; height: 5px; border-radius: 999px; background: currentColor; }
+  .pill[data-s='running'] { --tone: var(--tone-blue); }
+  .pill[data-s='done'] { --tone: var(--tone-green); }
+  .pill[data-s='failed'] { --tone: var(--danger); }
+  .pill[data-s='stopped'] { --tone: var(--tone-slate); }
+  .pill[data-s='queued'] { --tone: var(--tone-amber); }
+
+  .fail {
+    margin: 10px 0 0 38px;
+    padding: 9px 11px;
+    border-radius: var(--radius-control);
+    background: hsl(var(--danger) / 0.07);
+    font-size: var(--fs-sm);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 12px;
+    margin: 8px 0 0 38px;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-control);
+    background: hsl(var(--card));
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+  .skel { height: 9px; border-radius: 999px; background: hsl(var(--foreground) / 0.08); margin: 7px 0 0 38px; }
+
+  /* ══ 三档：证据 —— 点一条动作就地展开 ══ */
+  .drawer {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .drawer > div { overflow: hidden; }
+  .drawer[data-open='true'] { grid-template-rows: 1fr; }
+  .drawer[data-open='half'] { grid-template-rows: 0.4fr; }
+  .evi {
+    margin: 5px 0 7px;
+    padding: 9px 11px;
+    border-radius: var(--radius-control);
+    background: hsl(var(--muted) / 0.75);
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    line-height: 1.65;
+    color: hsl(var(--foreground) / 0.72);
+    white-space: pre-wrap;
+    opacity: 0;
+    transition: opacity 110ms linear 50ms;
+  }
+  .drawer[data-open='true'] .evi { opacity: 1; }
+  .drawer[data-open='half'] .evi { opacity: 0.5; }
+
+  /* 现状复刻 */
+  .oldrow { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: var(--fs-sm); }
+  .oldrow .ic { width: 18px; text-align: center; opacity: 0.7; }
+  .oldrow .cmd {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    color: hsl(var(--foreground) / 0.5);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 230px;
+  }
+  .oldcard { border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); padding: 10px 12px; margin: 6px 0; }
+  .dupe { outline: 2px solid hsl(var(--danger) / 0.5); outline-offset: 2px; border-radius: 6px; }
+
+  .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: start; }
+  .frame { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); padding: 14px 16px; }
+  .fno {
+    display: inline-flex;
+    gap: 6px;
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: hsl(var(--tone-blue));
+    margin-bottom: 10px;
+  }
+  .spec {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed hsl(var(--border));
+    font-size: var(--fs-2xs);
+    color: hsl(var(--foreground) / 0.55);
+    line-height: 1.7;
+  }
+  .spec b { color: hsl(var(--foreground) / 0.85); font-weight: 600; }
+  .statesGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 28px; }
+  .stateBox { padding: 10px 0 14px; border-bottom: 1px solid hsl(var(--border)); }
+  .ruler {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    gap: 4px 14px;
+    font-size: var(--fs-2xs);
+    align-items: baseline;
+  }
+  .ruler dt { color: hsl(var(--foreground) / 0.45); }
+  .ruler dd { margin: 0; }
+</style>
+
+<h1>转录信息架构 v2 —— 不折叠，靠密度分档</h1>
+<p class="lead">
+  v1 用折叠解决「过程行太多」。<b>那是误诊</b>：病灶不是"多"，是过程行与结论<b>一样重</b>。
+  折叠解决了多，代价是把可见性一起拿走——实时跑的时候看不见它在干什么，而那正是等待期间唯一
+  有价值的信息。v2 一条都不藏。
+</p>
+
+<h2>一、病灶回顾</h2>
+<div class="cols">
+  <div class="panel bad">
+    <h3>现状</h3>
+    <div class="oldrow"><span class="ic">▤</span><span>读取黑板</span><span class="ic">⌄</span></div>
+    <div class="oldrow">
+      <span class="ic">▹</span><span>执行命令</span>
+      <span class="cmd">cd /Users/zhaoxu/Documents/code/nslide &amp;&amp; echo "=== git status ===" &amp;&amp; git stat…</span><span class="ic">⌄</span>
+    </div>
+    <div class="oldrow"><span class="ic">✻</span><span>思考</span><span class="ic">⌄</span></div>
+    <p style="margin: 8px 0; font-size: var(--fs-base)"><b>第二轮一点产出都没有</b>——工作树逐字节相同，黑板空的。</p>
+    <div class="oldrow"><span class="ic">☑</span><span>任务列表</span><span class="cmd">在 Chromium 复现接缝</span><span style="color: hsl(var(--danger)); font-size: var(--fs-xs)">失败</span><span class="ic">⌄</span></div>
+    <div class="oldrow"><span class="ic">✻</span><span>思考</span><span class="ic">⌄</span></div>
+    <div class="oldrow"><span class="ic">☑</span><span>任务列表</span><span class="cmd">在 Chromium 复现接缝</span><span class="ic">⌄</span></div>
+    <div class="oldcard dupe" style="display: flex; align-items: center; gap: 8px">
+      <span class="face" style="font-size: 12px">◧</span><b>Claude Code</b>
+      <span style="color: hsl(var(--foreground) / 0.5); font-size: var(--fs-xs)">local-claude-code</span>
+      <span style="background: hsl(var(--muted)); border-radius: 6px; padding: 1px 6px; font-size: var(--fs-2xs)">本机 · Claude Code</span>
+      <span style="margin-left: auto; color: hsl(var(--danger)); font-size: var(--fs-xs)">失败 ›</span>
+    </div>
+    <div class="dupe" style="font-weight: 600; font-size: var(--fs-xs); color: hsl(var(--foreground) / 0.6); margin: 8px 0 2px">Claude Code</div>
+    <div class="oldcard dupe">
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px">
+        <span class="face" style="font-size: 12px">◧</span><b style="color: hsl(var(--tone-blue))">Claude Code</b>
+      </div>
+      <div style="font-size: var(--fs-xs); color: hsl(var(--foreground) / 0.7)">
+        （未正常收尾：成员执行时出错：Claude Code 没有交回结论。请确认它在本机可以正常启动并已完成登录，然后重新指派。。这一条工作项没有产出，可重新指派给该成员，或改交给另一位。）
+      </div>
+    </div>
+    <div class="oldrow"><span class="ic">☑</span><span>任务列表</span><span style="opacity: 0.6">1/1</span><span class="ic">⌄</span></div>
+  </div>
+  <div class="panel">
+    <h3>四处病灶</h3>
+    <p class="note" style="margin-top: 0">
+      <b>① 同一件事说三遍。</b>红框那三段是同一次外部执行。名字三次、品牌图标两次，全在 200 px 内。
+    </p>
+    <p class="note">
+      <b>② 过程与结论同权重。</b>每条过程都是「图标＋名字＋⌄」，字号与结论相当。
+      六条过程夹着两段结论，<b>结论没有任何视觉优先级</b>。
+    </p>
+    <p class="note"><b>③ 同一个任务列表连出三次</b>（带失败 / 不带 / 1&#47;1），读成"出了三遍"。</p>
+    <p class="note"><b>④ 命令原文占了标题位。</b>一行读不完的 shell 挂在标题上——读不完，又抢眼。</p>
+    <p class="note" style="color: hsl(var(--foreground) / 0.75)">
+      注意：这四条里<b>没有一条是"行数太多"</b>。四条全是<b>权重</b>与<b>重复</b>。
+      v1 的折叠因此打偏了。
+    </p>
+  </div>
+</div>
+
+<h2>二、改法：三档密度，一条不藏</h2>
+<div class="panel" style="max-width: 900px">
+  <h3>改后 · 同一段历史</h3>
+  <div class="acts">
+    <div class="act"><span class="k">读取黑板</span><span class="v">nslide · 4 条</span></div>
+    <div class="act">
+      <span class="k">执行命令</span>
+      <span class="v">git status --porcelain<em>·</em>git log -1<em>·</em>pnpm -C nslide test</span>
+    </div>
+    <div class="act"><span class="k">思考</span><span class="v">12 秒</span></div>
+  </div>
+  <div class="say">
+    <p><b>第二轮一点产出都没有</b>——工作树与我上次查看时逐字节相同，黑板空的，报告也没有。这次不是超时，是孤儿回收。</p>
+    <p>它已经连续两次没走完。我改变拆法：把"复现"和"修复"分开，先啃最短的那一格。</p>
+  </div>
+  <div class="acts">
+    <div class="act" data-s="failed"><span class="k">更新任务列表</span><span class="v">在 Chromium 复现接缝 · 失败</span></div>
+  </div>
+
+  <div class="turnhead">
+    <span class="face">◧</span>
+    <div class="metaCol">
+      <span class="who">Claude Code</span>
+      <span class="pill" data-s="failed"><i></i>执行失败</span>
+    </div>
+    <span class="where">/Users/zhaoxu/Documents/code/nslide</span>
+  </div>
+  <div class="fail">Claude Code 没有交回结论。请确认它在本机可以正常启动并已完成登录。</div>
+  <span class="btn">重新指派</span>
+
+  <div class="acts">
+    <div class="act"><span class="k">思考</span><span class="v">4 秒</span></div>
+    <div class="act"><span class="k">更新任务列表</span><span class="v">1&#47;1 完成</span></div>
+  </div>
+  <div class="say"><p>现在把新任务说明写进去。</p></div>
+</div>
+
+<p class="note">
+  <b>三个手段，都不隐藏内容：</b>
+</p>
+<dl class="ruler" style="max-width: 900px; margin: 0 0 14px">
+  <dt>动作降密度</dt>
+  <dd>字号 <code>--fs-2xs</code> 对结论的 <code>--fs-base</code>；对比度 0.45 对 1.0；行距 1px 对 10px。
+    <b>并且去掉每行的图标</b>——图标给每一行一个视觉锚点，六个锚点就是六次停顿；改成一条竖导轨串起来。</dd>
+  <dt>同类并行</dt>
+  <dd>相邻的同类动作并成<b>一行</b>：<code>执行命令 git status · git log · pnpm test</code>。
+    三行变一行，<b>每一条仍然看得见</b>。不同类型照旧分行。这解决"多"，不靠藏。</dd>
+  <dt>结论升重</dt>
+  <dd>满宽、<code>--fs-base</code>、行高 1.75、上下各 14 px 留白。<b>留白是最便宜也最有效的强调。</b></dd>
+</dl>
+<p class="note">
+  <b>轮次卡去掉了边框、彩带与内边距</b>（按你的裁决）。那"这是另一个进程在本机跑"靠什么说？
+  靠<b>品牌图标 + 名字 + 右侧那条路径</b>——与主 Agent 那一轮同构，因为它们本来就是同一件事：
+  <i>某个 agent 说了一段话</i>，区别只在于是谁、在哪儿。失败态的红底块是<b>块级底色</b>而不是卡片彩带，
+  它标的是那段错误文本本身。
+</p>
+<p class="note">
+  四处病灶的去处：<b>①</b> 一次外部执行只剩一组「图标+名字+胶囊+路径」，名字说一次；
+  <b>②</b> 靠密度而不是折叠拉开档次；<b>③</b> 同类并行把三次任务列表变动并成一行；
+  <b>④</b> 命令原文降到二档的等宽小字，读得到但不抢眼，完整原文在三档。
+  <b>错误文案</b>同时收成一句——原来那段是三处拼接出来的，还拼出了一个双句号。
+</p>
+
+<h2>三、Motion-Driven 用在真正需要它的地方：点一条动作，就地看证据</h2>
+<p class="note">
+  默认状态下<b>第三档根本不存在</b>，所以不构成"看不见"。它是<b>按需</b>的：想知道 <code>git status</code>
+  到底输出了什么，点那一行。折叠条不动、内容向下推开——收起时眼睛不需要重新找它。
+</p>
+<div class="frames">
+  <div class="frame">
+    <div class="fno">帧 1 · 点击前</div>
+    <div class="acts">
+      <div class="act"><span class="k">读取黑板</span><span class="v">nslide · 4 条</span></div>
+      <div class="act" style="color: hsl(var(--foreground) / 0.72)"><span class="k">执行命令</span><span class="v">git status --porcelain</span></div>
+      <div class="drawer" data-open="false"><div><div class="evi"></div></div></div>
+      <div class="act"><span class="k">思考</span><span class="v">12 秒</span></div>
+    </div>
+    <div class="spec">
+      <b>触发</b>：整条动作行可点（热区全宽，最小 22 px 高）。<br />
+      <b>态</b>：<code>aria-expanded="false"</code>；hover 时该行对比度 0.45 → 0.72，<b>没有箭头</b>——
+      二档已经很轻，再挂一枚箭头就把它拉回一档。
+    </div>
+  </div>
+  <div class="frame">
+    <div class="fno">帧 2 · 过渡中 ↓</div>
+    <div class="acts">
+      <div class="act"><span class="k">读取黑板</span><span class="v">nslide · 4 条</span></div>
+      <div class="act" style="color: hsl(var(--foreground) / 0.72)"><span class="k">执行命令</span><span class="v">git status --porcelain</span></div>
+      <div class="drawer" data-open="half"><div><div class="evi">On branch main
+nothing to commit, working tree clean</div></div></div>
+      <div class="act"><span class="k">思考</span><span class="v">12 秒</span></div>
+    </div>
+    <div class="spec">
+      <b>方向</b>：向下推开（<code>grid-template-rows 0fr → 1fr</code>）。<b>被点的那一行 y 不变</b>，
+      下面的行整体下移。<br />
+      <b>时长</b>：展开 <b>200 ms</b>，<code>cubic-bezier(.2,0,0,1)</code>（减速）。<br />
+      <b>内容淡入</b>：110 ms，延迟 50 ms —— 高度先动、字后到，避免文字被压扁。
+    </div>
+  </div>
+  <div class="frame">
+    <div class="fno">帧 3 · 展开</div>
+    <div class="acts">
+      <div class="act"><span class="k">读取黑板</span><span class="v">nslide · 4 条</span></div>
+      <div class="act" style="color: hsl(var(--foreground) / 0.72)"><span class="k">执行命令</span><span class="v">git status --porcelain</span></div>
+      <div class="drawer" data-open="true"><div><div class="evi">$ git status --porcelain
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+
+退出码 0 · 0.42 s</div></div></div>
+      <div class="act"><span class="k">思考</span><span class="v">12 秒</span></div>
+    </div>
+    <div class="spec">
+      <b>收起</b>：<b>150 ms</b>，<code>cubic-bezier(.4,0,1,1)</code>（加速）。离开比进入快，
+      这是让"收回哪儿去了"看得清的惯例。<br />
+      <b>位置关系</b>：被点那一行全程钉在原地，所以收起后视线不用重新定位。<br />
+      <b>同时只开一条</b>——开第二条时第一条自动收起，转录的滚动位置才不会被越推越远。
+    </div>
+  </div>
+</div>
+
+<h2>四、减少动态效果版（<code>prefers-reduced-motion: reduce</code>）</h2>
+<div class="cols">
+  <div class="panel">
+    <h3>点击前</h3>
+    <div class="acts">
+      <div class="act"><span class="k">执行命令</span><span class="v">git status --porcelain</span></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>展开</h3>
+    <div class="acts">
+      <div class="act" style="color: hsl(var(--foreground) / 0.82)"><span class="k">执行命令</span><span class="v">git status --porcelain</span></div>
+      <div class="drawer" data-open="true" style="transition: none">
+        <div><div class="evi" style="opacity: 1; transition: none; border-left: 2px solid hsl(var(--tone-blue))">$ git status --porcelain
+nothing to commit, working tree clean
+
+退出码 0 · 0.42 s</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="note">
+  三处取舍：<b>高度不补间</b>（直接切换，0 ms）；<b>内容不淡入</b>，直接可读；
+  <b>补一条左侧竖线</b>把证据块与它所属的那一行绑起来——动画本来承担的"这段是从那一行长出来的"，
+  在无动画时改由<b>静态的形状</b>说。开合仍然完全可辨：被展开的那一行对比度提到 0.82，证据块就在它正下方。
+</p>
+
+<h2>五、状态补齐（无边框、无彩带、无内边距）</h2>
+<div class="statesGrid">
+  <div class="stateBox">
+    <div class="turnhead" style="margin-top: 0">
+      <span class="face">◧</span>
+      <div class="metaCol"><span class="who">Claude Code</span><span class="pill" data-s="running"><i></i>执行中</span></div>
+      <span class="where">/Users/zhaoxu/…/nslide</span>
+    </div>
+    <div class="acts" style="margin-top: 8px">
+      <div class="act" data-s="running"><span class="k">执行命令</span><span class="v">pnpm -C nslide test </span></div>
+    </div>
+    <div class="skel" style="width: 62%"></div>
+  </div>
+
+  <div class="stateBox">
+    <div class="turnhead" style="margin-top: 0">
+      <span class="face">◧</span>
+      <div class="metaCol"><span class="who">Claude Code</span><span class="pill" data-s="done"><i></i>已完成</span></div>
+      <span class="where">/Users/zhaoxu/…/nslide</span>
+    </div>
+    <div class="say" style="margin: 8px 0 0 38px">接缝已在 Chromium 复现，根因是切片合成后那次 drawImage 的小数定位。</div>
+  </div>
+
+  <div class="stateBox">
+    <div class="turnhead" style="margin-top: 0">
+      <span class="face">◧</span>
+      <div class="metaCol"><span class="who">Claude Code</span><span class="pill" data-s="failed"><i></i>执行失败</span></div>
+      <span class="where">/Users/zhaoxu/…/nslide</span>
+    </div>
+    <div class="fail">Claude Code 没有交回结论。请确认它在本机可以正常启动并已完成登录。</div>
+    <span class="btn">重新指派</span>
+  </div>
+
+  <div class="stateBox">
+    <div class="turnhead" style="margin-top: 0">
+      <span class="face">◧</span>
+      <div class="metaCol"><span class="who">Claude Code</span><span class="pill" data-s="stopped"><i></i>已停止</span></div>
+      <span class="where">/Users/zhaoxu/…/nslide</span>
+    </div>
+    <div class="say" style="margin: 8px 0 0 38px; color: hsl(var(--foreground) / 0.65)">已停止，产出保留到停止那一刻。</div>
+  </div>
+
+  <div class="stateBox">
+    <div class="turnhead" style="margin-top: 0">
+      <span class="face">◧</span>
+      <div class="metaCol"><span class="who">Claude Code</span><span class="pill" data-s="queued"><i></i>排队中</span></div>
+      <span class="where">/Users/zhaoxu/…/nslide</span>
+    </div>
+    <div class="say" style="margin: 8px 0 0 38px; color: hsl(var(--foreground) / 0.65)">前面还有 1 项，开跑后这里会变成执行中。</div>
+  </div>
+
+  <div class="stateBox">
+    <div class="turnhead" style="margin-top: 0">
+      <span class="face">◧</span>
+      <div class="metaCol"><span class="who">Claude Code</span><span class="pill" data-s="done"><i></i>已完成</span></div>
+      <span class="where">/Users/zhaoxu/…/nslide</span>
+    </div>
+    <div class="say" style="margin: 8px 0 0 38px; color: hsl(var(--foreground) / 0.65)">这一轮没有调用任何工具，也没有改动文件。</div>
+    <p class="note" style="margin: 6px 0 0 38px; font-size: var(--fs-2xs)">
+      空动作：<b>不留空白，写出来。</b>「什么都没做」本身是信息，一段没有二档的轮次不该让人以为渲染丢了东西。
+    </p>
+  </div>
+</div>
+<p class="note" style="margin-top: 14px">
+  五种状态各有<b>两处</b>表达（去掉彩带之后）：<b>带圆点的胶囊</b>（形状＋文字＋色）与
+  <b>正文形态</b>（骨架 / 正文 / 红底错误块 / 灰字说明）。色盲与暗色下立得住的是形状与文字，
+  颜色只是第三重冗余——这一条不受去掉彩带影响。
+</p>

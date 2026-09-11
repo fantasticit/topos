@@ -1,5 +1,12 @@
-import { asLibrary } from '@/features/library/data/library-parse.js';
-import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import {
+  asLibrary,
+  asLibraryPage,
+  type LibraryPage,
+} from '@/features/library/data/library-parse.js';
+import {
+  type ArtifactThumbnail,
+  type LibraryRow,
+} from '@/platform/host/contracts/artifact-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 /**
@@ -12,16 +19,47 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
  */
 export async function loadAllArtifacts(
   bridge: HostBridge,
-  query?: { readonly kind?: string; readonly sessionId?: string },
-): Promise<LibraryRow[]> {
+  query?: ArtifactPageQuery,
+): Promise<LibraryPage> {
   const params = searchAllParamsOf(query);
   const raw = await (
     params === undefined
       ? bridge.call('library.search-all')
       : bridge.call('library.search-all', params)
   ).catch(() => []);
-  return asLibrary(raw);
+  return asLibraryPage(raw);
 }
+
+export interface ArtifactPageQuery {
+  readonly kind?: string;
+  readonly sessionId?: string;
+  /** 最多要多少行。**不给即不设上限**——那是老行为，而它正是白屏的来路。 */
+  readonly limit?: number;
+}
+
+/**
+ * **转录与输入区那一问要多少件。**
+ *
+ * 一轮最多画 10 行产物（`TURN_ARTIFACT_LIMIT`），超出的由折叠行代表；转录窗口本身
+ * 也只有 400 行。也就是说这一问真正用得上的是几十件，200 已经宽出一个量级。
+ *
+ * 上界是拿实测反推的：那条会话的 61,094 行是 38.5 MB，约 660 字节一行——200 行是
+ * 130 KB 上下，与它差两个半量级。再大的数字买不到任何屏幕上看得见的东西。
+ */
+export const SESSION_LIBRARY_LIMIT = 200;
+
+/**
+ * **「我的文件」那一页要多少件。**
+ *
+ * 比会话那一档大一个量级，因为这一页的**搜索是在已经拉回来的那份上做的**：
+ * 上限收得太紧，用户在搜索框里打字就搜不到自己两周前那份东西了。
+ *
+ * 2000 是按这一页自己的性能闸反推的：它一页画 50 行（`LIBRARY_PAGE_SIZE`，实测
+ * 3000 行渲染 1500 毫秒），2000 行是 40 页——翻得到头，而载荷约 1.3 MB，与那份
+ * 38.5 MB 差一个半量级。**它不是"用户总共能有多少文件"**，超出的部分由页顶那句
+ * 交代指路，不是悄悄没了。
+ */
+export const LIBRARY_PAGE_LIMIT = 2000;
 
 /**
  * 查询条件 → 线上参数。**一格都没有就一个参数都不带**（那是"全部"）。
@@ -31,17 +69,19 @@ export async function loadAllArtifacts(
  * 空串当没给——宿主的 `optionalString` 会把空串当成非法参数拒掉。
  */
 function searchAllParamsOf(
-  query: { readonly kind?: string; readonly sessionId?: string } | undefined,
+  query: ArtifactPageQuery | undefined,
 ): Record<string, unknown> | undefined {
   const kind = query?.kind === undefined || query.kind === '' ? undefined : query.kind;
   const sessionId =
     query?.sessionId === undefined || query.sessionId === '' ? undefined : query.sessionId;
-  if (kind === undefined && sessionId === undefined) {
+  const limit = query?.limit;
+  if (kind === undefined && sessionId === undefined && limit === undefined) {
     return undefined;
   }
   return {
     ...(kind === undefined ? {} : { kind }),
     ...(sessionId === undefined ? {} : { sessionId }),
+    ...(limit === undefined ? {} : { limit }),
   };
 }
 
@@ -60,6 +100,28 @@ export function retrievePayloadOf(
     bytes: item.bytes,
     ...(typeof item.name === 'string' ? { name: item.name } : {}),
   };
+}
+
+/**
+ * `library.thumbnail` 的答复。
+ *
+ * **认不出就当"这套装配没接"**，不当失败：老 sidecar 不认这条方法、或者答了一个
+ * 我们读不懂的形状——两者对界面的正确反应都是退回内嵌文件行，而不是给每一张图
+ * 摆一句"出错了"。真正的失败（内容已被清理一类）由调用会抛出去，那一条另有出路。
+ */
+export function thumbnailPayloadOf(value: unknown): ArtifactThumbnail {
+  if (typeof value !== 'object' || value === null) {
+    return { state: 'none' };
+  }
+  const item = value as { state?: unknown; mediaType?: unknown; bytes?: unknown };
+  if (
+    item.state === 'ready' &&
+    typeof item.mediaType === 'string' &&
+    typeof item.bytes === 'string'
+  ) {
+    return { state: 'ready', mediaType: item.mediaType, bytes: item.bytes };
+  }
+  return item.state === 'unavailable' ? { state: 'unavailable' } : { state: 'none' };
 }
 
 /**

@@ -25,7 +25,17 @@
   overflow: visible;
   background: hsl(var(--muted) / 0.32);
   border: 1px solid transparent;
-  border-radius: 24px;
+  /*
+   * **外壳圆角是一个变量，沿 DOM 传下去。**
+   *
+   * 输入框外壳 `overflow: visible`（浮层要能溢出），所以贴在最下沿的那些子元素得
+   * **自己收角**，否则底色会在左右两个下角外面各露出一块方角。而它们不一定是这一层
+   * 的直接子节点（授权行还隔着一层），`border-radius: inherit` 中途就断了——
+   * 实测过，那一版没生效。自定义属性会一路继承下去，跨 CSS 模块也认。
+   */
+  --composer-radius: 24px;
+
+  border-radius: var(--composer-radius);
   padding: 0;
   transition:
     border-color var(--motion),
@@ -45,7 +55,7 @@
 }
 
 :global(html[data-native-style='bubble']) .form {
-  border-radius: 22px;
+  --composer-radius: 22px;
 }
 
 :global(html[data-native-style='bubble']) .menu {

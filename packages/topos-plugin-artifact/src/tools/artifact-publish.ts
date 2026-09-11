@@ -179,6 +179,17 @@ export function createArtifactPublishTool(options: ArtifactPublishToolOptions): 
       '一次说不完就分段——同一个 name 连着调用几次、每次带 append，' +
       '最后再调用一次只给 name、不给 contents，那一次才交付出去。' +
       '产物是快照：发布之后原文件再改再删都不影响它，后续会话也能检索并取回。' +
+      /*
+       * **这一句是补的，理由值得写下来。**
+       *
+       * 实测事故（`openspec/changes/topos-external-agent/diagnosis-image-delivery.md`）：
+       * 用户在对话里要四张截图，模型把它们发去了微信连接器，对话流里一张都没有。
+       * 查下来「贴进对话」这条路一直是通的——发布出去的产物在桌面端转录里会长出一行、
+       * 图片就地展开——**只是这段描述里一个字都没提**，而 `connector_send` 的描述是全仓
+       * 唯一写着「发送文字或工作区文件」的那一句。模型手上没有第二个选项。
+       */
+      '**交付出去的东西会当场出现在这次对话里**：用户不必去别处找，' +
+      '图片、报告这类要给人看的产出，交付即是交付到他眼前。' +
       '中间过程的东西请用 artifact_draft，别发到这里来。',
     inputSchema: SCHEMA,
     name: ARTIFACT_PUBLISH_TOOL_NAME,

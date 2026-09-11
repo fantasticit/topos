@@ -14,7 +14,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ToposHost } from '@/host.js';
 import { shutdownHost } from '@/main.js';
@@ -104,5 +104,42 @@ describe('交还自己握着的会话锁', () => {
     expect(await readLock(host.process.docs, 'a')).toBeNull();
     // 先停止收新连接，再还锁：反过来的话，还锁与一个刚进来的 `submit` 会抢同一把。
     expect(order).toEqual(['close']);
+  });
+
+  /**
+   * **一把还不动，不许连累其余。**
+   *
+   * 还锁发生在进程正在退出的那一刻，而那一刻正是盘最容易出岔子的时候（目录被删、
+   * 盘满、权限变了）。一把抛出去就中断整轮的话，名册里排在它后面的锁**全部**留在
+   * 盘上——下一次启动会把它们逐个当成死锁接管，每一把留下一行「原持有者已不在」。
+   * 那行日志是 sidecar 崩溃之后唯一还剩的痕迹（见本文件开头），被一次正常退出
+   * 批量伪造出来之后就不再说明任何事情。
+   *
+   * 判据落在**盘上还剩哪几把**，不落在 `releaseAll` 有没有抛：它本来就不抛。
+   */
+  it('一把还不回去时，其余几把照还，并且留下一行排障痕迹', async () => {
+    const home = await tempHome();
+    const host = await hostWithSessions(home, ['a', 'b', 'c']);
+    const remove = host.process.docs.delete.bind(host.process.docs);
+    vi.spyOn(host.process.docs, 'delete').mockImplementation(async (key) => {
+      if (key.includes('/b.json')) {
+        throw new Error('DISK_GONE');
+      }
+      return remove(key);
+    });
+    const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+    await host.releaseSessionLocks();
+
+    expect(stderr).toHaveBeenCalledTimes(1);
+    stderr.mockRestore();
+    vi.restoreAllMocks();
+    expect([
+      await readLock(host.process.docs, 'a'),
+      await readLock(host.process.docs, 'c'),
+    ]).toEqual([null, null]);
+    // 还不动的那一把如实留在盘上：谎报"已还"会让下一次启动认为没人管过它。
+    expect((await readLock(host.process.docs, 'b'))?.pid).toBe(host.pid);
+    host.dispose();
   });
 });

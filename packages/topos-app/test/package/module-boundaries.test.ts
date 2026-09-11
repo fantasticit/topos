@@ -20,6 +20,19 @@ describe('客户端模块依赖边界', () => {
   it('纯模型不直接读取浏览器环境或操作 DOM', () => {
     expect(modelGlobalsOf(sources)).toEqual([]);
   });
+  /*
+   * **孤儿样式表。** CSS 模块的类名是 `styles.x` 这样取的：文件没人 import 时
+   * `styles` 里根本没有那个键，`className={undefined}` 一声不响地什么都不上。
+   * 真出现过——外部执行卡的边框、色轨与状态胶囊整份写进了一个零 import 的文件，
+   * 界面上一个像素都没变，而类型、构建、lint 全绿。
+   */
+  it('每一份 CSS 模块都有导入者', () => {
+    const imported = new Set(edges.filter((edge) => !edge.external).map((edge) => edge.to));
+    const orphans = [...sources.keys()]
+      .filter((file) => file.endsWith('.module.css') && !imported.has(file))
+      .sort();
+    expect(orphans).toEqual([]);
+  });
   it('包括类型边和 CSS 的静态图没有循环', () => {
     expect(cyclesOf(edges)).toEqual([]);
     expect(cyclesOf(edges.filter((edge) => !edge.typeOnly))).toEqual([]);

@@ -1,7 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Alert } from 'antd';
+import { ExternalDeliveredInput } from './ExternalDeliveredInput.js';
 import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
 import styles from './external-agent.module.css';
+
+/** 读取中与历史轮次两种缺内容的形态各说各的，别拿同一句话糊过去。 */
+function DeliveredBody(props: { error: string; input?: string | undefined; pending: boolean }) {
+  if (props.error !== '') {
+    return <Alert type="error" title={props.error} />;
+  }
+  if (props.input !== undefined) {
+    return <ExternalDeliveredInput text={props.input} />;
+  }
+  return <p>{props.pending ? '正在读取已记录内容…' : '该历史轮次尚无可读取的交付快照。'}</p>;
+}
 
 export function ExternalTurnInfo(props: {
   port: ExternalAgentPort;
@@ -38,19 +50,17 @@ export function ExternalTurnInfo(props: {
     };
   }, [props.port, props.sessionId, props.task.id, turnId, props.section]);
   if (props.section === 'input') {
+    /*
+     * **这一段是分层，不是转储。**
+     *
+     * 此前它把整份请求体原样贴出来：满屏 `\n` 与 `\"`，`"omittedMessages":0` 一类的
+     * JSON 骨架混在正文里，而最重要的那句本轮指令埋在末尾。拆开之后原始请求体没删，
+     * 收进「原始请求体」那个默认收起的折叠段——排障要的就是它。
+     */
     return (
-      <section className={styles.center}>
-        <h3>本轮指令</h3>
-        <p>{turn?.text ?? props.task.task}</p>
+      <section className={styles.center} data-external-delivered={props.task.id}>
         <h3>实际发送内容</h3>
-        {error ? (
-          <Alert type="error" title={error} />
-        ) : (
-          <pre className={styles.code}>
-            {input ?? (turn ? '正在读取已记录内容…' : '该历史轮次尚无可读取的交付快照。')}
-          </pre>
-        )}
-        <p>包含本轮指令与实际共享的对话历史；不包含外部程序未公开的内部上下文。</p>
+        <DeliveredBody error={error} input={input} pending={turn !== undefined} />
       </section>
     );
   }

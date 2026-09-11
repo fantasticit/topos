@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { pickFolderPath } from '@/platform/desktop/pick-folder.js';
+import { folderPickerOf, pickFolderPath } from '@/platform/desktop/pick-folder.js';
 
 afterEach(() => {
   delete window.__TOPOS_PICK_FOLDER;
@@ -43,5 +43,30 @@ describe('选本地文件夹', () => {
 
   it('没有桌面壳时不把浏览器目录 basename 冒充绝对路径', async () => {
     await expect(pickFolderPath(window)).resolves.toBeUndefined();
+  });
+});
+
+describe('原生优先，降级顶上', () => {
+  it('有原生选择器时用原生，那条降级路一次都不该被叫到', async () => {
+    const fallback = vi.fn(async () => '/来自降级路');
+    window.__TOPOS_PICK_FOLDER = async () => '/tmp/native';
+
+    const pick = folderPickerOf(window, fallback);
+
+    await expect(pick?.()).resolves.toBe('/tmp/native');
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
+  it('没有原生选择器时才走降级路', async () => {
+    const fallback = vi.fn(async () => '/来自降级路');
+
+    const pick = folderPickerOf(window, fallback);
+
+    await expect(pick?.()).resolves.toBe('/来自降级路');
+    expect(fallback).toHaveBeenCalledTimes(1);
+  });
+
+  it('两条都没有时给不出选择器——界面据此不摆那个按钮', () => {
+    expect(folderPickerOf(window, undefined)).toBeUndefined();
   });
 });

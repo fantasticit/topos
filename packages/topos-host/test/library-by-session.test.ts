@@ -34,7 +34,8 @@ async function searchAll(
     method: 'library.search-all',
     ...(params === undefined ? {} : { params }),
   });
-  return (response as { result: readonly { name: string }[] }).result;
+  // 这一档回的是**信封**（行 + 总数）：截断之后界面要说得出"其实有多少件"。
+  return (response as { result: { items: readonly { name: string }[] } }).result.items;
 }
 
 async function seed(host: Parameters<Parameters<typeof withHost>[0]>[0]): Promise<void> {

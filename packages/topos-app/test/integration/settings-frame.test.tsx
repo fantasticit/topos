@@ -61,6 +61,24 @@ function switchTo(pane: string): void {
   fireEvent.click(document.querySelector(`[data-settings-pane="${pane}"]`) as Element);
 }
 
+/** 这一格挂在哪个分组下。判据是分组的键，不是组标题的文案。 */
+function groupOf(pane: string): string | null | undefined {
+  return document
+    .querySelector(`[data-settings-pane="${pane}"]`)
+    ?.getAttribute('data-settings-pane-group');
+}
+
+/** 此刻摆出来的分组，按它们在导航里出现的先后，去重。 */
+function renderedGroups(): readonly (string | null)[] {
+  return [
+    ...new Set(
+      [...document.querySelectorAll('[data-settings-pane-group]')].map((one) =>
+        one.getAttribute('data-settings-pane-group'),
+      ),
+    ),
+  ];
+}
+
 describe('设置弹窗：头部钉住，内容自己滚', () => {
   it('遮罩覆盖应用工作栏时仍保留窗口拖拽区', () => {
     openSettings();
@@ -92,11 +110,63 @@ describe('设置弹窗：头部钉住，内容自己滚', () => {
       'appearance',
       'shortcuts',
       'model',
-      'profile',
       'memory',
+      'profile',
       'diagnostics',
     ]);
     expect(items.every((one) => one.querySelector('small') === null)).toBe(true);
+  });
+
+  it('左侧按分组摆，已归档任务自成一组、不与偏好项混在一起', () => {
+    render(
+      <AppSettings
+        scheme={initialState().scheme}
+        dispatch={() => undefined}
+        models={[]}
+        onSaveName={() => undefined}
+        onLoadStats={async () => ({}) as never}
+        onCheckDoctor={async () => ({}) as never}
+        onInspectRun={async () => ({}) as never}
+        memory={{} as never}
+        archived={{} as never}
+        security={{} as never}
+      />,
+    );
+
+    // 「已归档任务」是内容不是偏好项：它自己一组，与「通用」「外观」分得开。
+    expect(groupOf('archived')).toBe('archived');
+    expect(groupOf('user')).toBe(groupOf('appearance'));
+    expect(groupOf('archived')).not.toBe(groupOf('user'));
+    expect(groupOf('security')).toBe(groupOf('diagnostics'));
+    // 摆出来的每一组都恰好有一处组标题，且标题的先后与分组的先后一致。
+    expect(
+      [...document.querySelectorAll('[data-settings-group]')].map((one) =>
+        one.getAttribute('data-settings-group'),
+      ),
+    ).toEqual(renderedGroups());
+    // 「已归档」整组在最后：平时不去、要找东西才去的那一组，不该把配置项劈开。
+    expect(renderedGroups().at(-1)).toBe('archived');
+  });
+
+  it('左栏上写着字的只有组标题与每一格，最上面不再顶着第二个「设置」', () => {
+    openSettings();
+    const column = document.querySelector('[data-overlay="settings"] aside') as Element;
+    const labelled = [...column.children].filter(
+      (one) => (one.textContent ?? '').trim().length > 0,
+    );
+
+    /*
+     * 弹窗自己已经叫「设置」，左栏第一行再写一遍是同一个词说两遍——而且那一行与组标题
+     * 长得一模一样，读者会把它当成一个组的名字，然后发现它下面直接跟着另一个组标题。
+     * 判据落在结构上：**左栏上有字的东西只有两种**，组标题和每一格。
+     */
+    expect(labelled.length).toBeGreaterThan(0);
+    expect(
+      labelled.every(
+        (one) => one.hasAttribute('data-settings-group') || one.hasAttribute('data-settings-pane'),
+      ),
+    ).toBe(true);
+    expect(labelled[0]?.hasAttribute('data-settings-group')).toBe(true);
   });
 
   it('全部设置页都摆得出来——不然“切换时抖不抖”这个问题不成立', () => {

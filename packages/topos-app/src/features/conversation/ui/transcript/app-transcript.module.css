@@ -107,10 +107,42 @@
 
 .assistant {
   --assistant-content-inset: 0px;
+  /*
+   * **一级缩进的那个值，只写在这一处。**
+   *
+   * 它不是猜出来的 30-something：头像画布 28px（`.avatar`）+ 段头间距 10px（`.head`
+   * 的 `gap`）= 38px，也就是段头里名字的左边缘。成员段整段推这么多之后，**它的头像
+   * 正对团长的名字**——层级一眼看得出来，而不是"好像右边一点"。
+   *
+   * 四处对齐读同一个变量（`rules/ux-design-principles.md` §4.3）：改头像尺寸或段头
+   * 间距的人，改的是这里，不必去别处翻还有谁抄了一份。
+   */
+  --turn-nest-step: calc(28px + 10px);
 
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/*
+ * **成员段缩进一级：画出"是团长派出了这一位"。**
+ *
+ * 这层从属关系本来就是事实（团长派的活），画出来不需要发明任何东西。此前它只由那张
+ * 执行者卡的边界表达——边界说得出"这一段是另一个进程跑的"，说不出"谁派的"：直接 `@`
+ * 出来的那一位与成员长得一模一样，而前者是用户自己叫来的，根本不从属于任何人。
+ * 所以缩进**只给 `member`**，`external` 与团长自己都留在外层。
+ *
+ * **不用色带**（用户明确否过，`rules/ux-design-principles.md` §2.3 也写着）：语义色调
+ * 只给图标、标记与细边，且颜色在这一屏已经有主人——状态。同一个视觉通道同时表达身份
+ * 与状态，两件都读不准。缩进是纯几何，一点颜色都不花。
+ *
+ * **窄窗口按比例退让**：`min()` 的第二段把缩进压在整行宽度的一成以内。转录这一列会
+ * 因为右侧预览开合而变窄（`.transcriptLayout[data-preview-open]`），窗口宽度看不见这
+ * 件事，而百分比读的正是这一列自己的宽度。一成是"缩进不许吃掉正文"的上限：38px 正好
+ * 是 380px 内容宽的一成，比这更窄才开始退。
+ */
+.assistant[data-turn-owner='member'] {
+  margin-inline-start: min(var(--turn-nest-step), 10%);
 }
 
 .head {
@@ -186,8 +218,17 @@
   font-weight: 600;
 }
 
-.status {
-  min-height: 1em;
+/*
+ * **跑在谁身上**（`复核` 下面那行小小的 `Claude Code`）。
+ *
+ * 这个类此前叫 `.status`，摆的是主 Agent 那一行灰色状态字；状态合流之后那件事整个归了
+ * 状态胶囊，这一格改成了「成员名答团里的哪个位置、产品名答跑在谁身上」里的后者。
+ * **名字跟着职责走**，否则同一个段头上会有两个都叫 status 的东西。
+ *
+ * 一并去掉 `min-height: 1em`：它是给那行状态字留位置用的，而这是个行内元素——
+ * `min-height` 在行内非替换元素上本来就不生效，留着只会让人以为它管着什么。
+ */
+.via {
   font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.55);
 }
@@ -205,23 +246,6 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: hsl(var(--foreground) / 0.45);
-}
-
-/*
- * 相位着色：跑着的是蓝、等你拍板的是暖色、炸了的是红，收尾的留在灰里。
- * 「待确认」尤其要跳出来——那一刻整个会话卡在用户身上，而它此前和"已完成"同色。
- */
-.status[data-assistant-status='running'],
-.status[data-assistant-status='queued'] {
-  color: hsl(var(--tone-blue));
-}
-
-.status[data-assistant-status='needs-input'] {
-  color: hsl(var(--tone-amber));
-}
-
-.status[data-assistant-status='error'] {
-  color: hsl(var(--tone-rose));
 }
 
 .body {
@@ -509,4 +533,135 @@
   > :is(:global([data-process-open]), .noticeLine)
   + :is(:global([data-process-open]), .noticeLine) {
   margin-top: -8px;
+}
+
+/*
+ * **另一个进程跑出来的那一轮：一张有边界的卡。**（成员与直接 `@` 走同一层。）
+ *
+ * 它与主 Agent 那一轮此前走的是同一套「头像 + 名字 + 正文」，只有头像里那枚图标不同——
+ * 读下来像同一个人说了两段话，而第二段其实是**另一个进程在本机跑出来的**。
+ * 边界是这里唯一要说的事：把它整段圈起来，与周围那些没有边界的轮次从结构上分开。
+ * DESIGN.md 那条「一个元素只声明一次高度」——所以只有底色，没有阴影。
+ *
+ * **底色要自己收角、自己留出内边距。** 此前这一块只有 `background` 一条：底色于是从
+ * 正文左边缘一路平铺到列的右端，字贴着边、四角是直角——看起来不像一张卡，像渲染漏了
+ * 一层。补上圆角与内边距之后它才是"一张卡"，而这**一点颜色都没多花**（`--card` 本来
+ * 就在这儿），也**没有边框**：用户明确否过给轮次加边框那一档。
+ *
+ * **这一段此前住在同目录一个叫 `transcript.module.css` 的文件里，而全仓没有一个
+ * import 指向它**：`styles.externalTurn` 于是恒为 `undefined`，`className={undefined}`
+ * 一声不响地什么都不上，界面上一个像素都没变——类型、构建、lint 全绿。守门用例见
+ * `test/package/module-boundaries.test.ts` 的「每一份 CSS 模块都有导入者」。
+ */
+.externalTurn {
+  position: relative;
+  border-radius: var(--radius-card);
+  padding: var(--card-padding-compact) 14px;
+  background: hsl(var(--card));
+}
+
+/* 品牌标志用裸槽，不垫底色：与 `@` 菜单、Agent 列表、配置页同一条规矩。 */
+.externalAvatar {
+  background: transparent;
+}
+
+.externalAvatar img {
+  width: 20px;
+  height: 20px;
+}
+
+:global([data-scheme='dark']) .externalAvatar[data-provider='codex'] img {
+  filter: invert(1);
+}
+
+/*
+ * **在哪个目录里干的。** 它是路径，因此用等宽（DESIGN.md：等宽只给需要逐字符辨认的
+ * 内容）；靠右、降一档颜色——它是这张卡的出处，不与名字争。
+ */
+.externalWhere {
+  margin-top: 3px;
+  overflow: hidden;
+  max-width: 46%;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.45);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * **这一轮到哪一步了：一枚圆点 + 一句话的胶囊。**
+ *
+ * 它此前叫 `.externalState`，因为只有外部 Agent 那一轮摆得出状态；主 Agent 走的是另
+ * 一条路（一行灰字 + `data-assistant-status` 的相位着色）。`turnStateOf` 把两边合成一个
+ * 闭集之后，**这枚胶囊两边共用**——名字再说 external 就是在骗读代码的人：他会以为主
+ * Agent 那一支还在别处另有一套，然后去找那套不存在的东西。
+ *
+ * 名字取 `turnState` 而不是 `agentState` / `runState`：它答的是**这一轮**（一个段根）
+ * 此刻是什么状态，与段根上那个 `data-turn-state` 同一个词、同一个值——判据只有一处
+ * （`rules/ux-design-principles.md` §2.1），名字也只有一个。
+ *
+ * `.statusLine` 是列向 flex，默认 `stretch`——不按住就会被拉成整行宽的一条色带，
+ * 而语义色调那条裁决（`tokens.css`）说的是它们只给标记用、不做大面积底色。
+ */
+.turnState {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone, var(--tone-slate)) / 0.13);
+  color: hsl(var(--tone, var(--tone-slate)));
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+}
+
+.turnState i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+}
+
+/*
+ * **每一档的色住在这里，不由组件注入。**
+ *
+ * 上一轮这份样式表在避让清单上，八档色只能由 `AppTranscript.tsx` 用 `style` 把 token
+ * 引用注进 `--tone`。那是权宜之计：颜色属于样式表，token 引用也一样
+ * （`rules/frontend-theming.md` 方式 B——写成 `isDark ? a : b` 或内联注色都绕开了集中
+ * 定义）。
+ *
+ * **判据仍然只有一处**：色读的是段根算出来、写在胶囊上的那个 `data-turn-state`，
+ * 组件那边一个字都不再判。
+ *
+ * **穷举，不留暗档**（§2.1）：闭集里除 `settled` 之外的八档全在下面，一档不少。
+ * `settled` 整个不渲染这枚胶囊（理由见 `TURN_LABELS` 的注释），所以它不该有规则——
+ * 有了反而说明有人把"什么都不摆"写成了"摆一个灰的"。
+ * 用例：`test/features/conversation/ui/transcript/turn-state-style.test.ts`。
+ */
+.turnState[data-turn-state='thinking'],
+.turnState[data-turn-state='awaiting-subagent'],
+.turnState[data-turn-state='awaiting-member'],
+.turnState[data-turn-state='running'] {
+  --tone: var(--tone-blue);
+}
+
+/* 「待确认」要跳出来——那一刻整个会话卡在用户身上，而它此前和"已完成"同色。 */
+.turnState[data-turn-state='needs-input'] {
+  --tone: var(--tone-amber);
+}
+
+.turnState[data-turn-state='completed'] {
+  --tone: var(--tone-green);
+}
+
+.turnState[data-turn-state='failed'] {
+  --tone: var(--danger);
+}
+
+/* 已停止不是失败：它留在中性灰里，与上面那条红分得开。 */
+.turnState[data-turn-state='cancelled'] {
+  --tone: var(--tone-slate);
 }

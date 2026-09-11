@@ -20,9 +20,11 @@ import {
   type RunInterceptorContext,
 } from '@topos/core/extension';
 
-import { collectOutputDir } from './artifact/collect.js';
+import { collectOutputDir, type DigestCache } from './artifact/collect.js';
+import { COLLECT_ROUND_LIMIT, collectLimitedMessageOf } from './artifact/collect-policy.js';
 import {
   ARTIFACT_COLLECT_FAILED_CODE,
+  ARTIFACT_COLLECT_LIMITED_CODE,
   DEFAULT_OUTPUT_DIRNAME,
   announcedArtifacts,
   artifactConfigOf,
@@ -75,6 +77,18 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
   const dirname = artifacts.outputDir ?? DEFAULT_OUTPUT_DIRNAME;
   const dir = path.join(workspace.scope.root, dirname);
   const bus = workspace.process.registry.events;
+  /*
+   * **摘要缓存按运行持有。**
+   *
+   * 收录挂在每一个轮次末尾，而它整个在 `runTurn` 的关键路径上：交付目录里躺着多少字节，
+   * 每一轮收尾就要重读多少。实测事故是一个目录里躺进了整棵克隆的仓库，于是模型早已把话
+   * 说完、运行却几分钟收不了场——相位停在运行中，用户此后发的每一句都被判忙入队，
+   * 而队列泵只认排队中的会话，够不着它（`run-queue.ts` 的 `pumpQueuedSessions`）。
+   *
+   * 作用域是**这一次运行**：闭包随收录器一起被回收，不留一张跨运行只增不减的表。
+   * 判据是文件的尺寸与修改时刻，因此外部改动照样重收（见 `CollectedDigest`）。
+   */
+  const digests: DigestCache = new Map();
   return bus.use(AGENT_TURN_STOPPING, async (payload, next) => {
     /*
      * **只管自己那次运行的轮次终止**（与工作项注入、记忆注入同一条纪律）。
@@ -97,13 +111,33 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
     }
     await next();
     try {
-      await collectOutputDir({
+      const outcome = await collectOutputDir({
+        digests,
         // 收录到的每一件都要上线：宣告接在资料库的发布口上，两条产生路径共用。
         library: announcedArtifacts(run, config),
         fs: workspace.process.workspaceFs,
         dir,
         origin: { sessionId: payload.sessionId, runId: payload.runId },
       });
+      /*
+       * **收满即停要说出来。**
+       *
+       * 静默少收几份的形态是：用户在资料库里数不齐，只能以为那几份根本没生成，
+       * 而没有任何一处说得出为什么（`rules/user-facing-copy.md` 明令禁止）。
+       *
+       * **不做"一条会话只说一遍"的抑制。** 那道抑制被独立 review 挖出过三次错
+       * （按工作区记会让第二条会话一个字都看不到、按运行记等于没抑制、拿会话对象
+       * 当键在桌面端每轮都是新键——全文在 `topos-artifact-collect-guard` 的 D3b）。
+       * 而这条通知每一轮说的是**新的事实**（这一轮又剩下几份没收），本身不是重复。
+       */
+      if (outcome.skipped > 0) {
+        config.events?.({
+          type: 'notice',
+          level: 'warn',
+          code: ARTIFACT_COLLECT_LIMITED_CODE,
+          message: collectLimitedMessageOf(dirname, COLLECT_ROUND_LIMIT, outcome.skipped),
+        });
+      }
     } catch (error) {
       config.events?.({
         type: 'notice',

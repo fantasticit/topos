@@ -1,4 +1,4 @@
-import { mixedSupervisor } from '@test/external-conversation-fixture.js';
+import { mixedSupervisor, promptBody } from '@test/external-conversation-fixture.js';
 import { mkdtemp, rm, mkdir, realpath, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -237,8 +237,8 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
       'completed',
     );
     expect(fixture.prompts).toHaveLength(2);
-    expect(fixture.prompts[0]).toBe('首次执行');
-    const packet = JSON.parse(fixture.prompts[1]!.split('\n').slice(1).join('\n'));
+    expect(promptBody(fixture.prompts[0]!)).toBe('首次执行');
+    const packet = JSON.parse(promptBody(fixture.prompts[1]!).split('\n').slice(1).join('\n'));
     expect(packet.instruction).toBe('停止后继续');
     expect(packet.messages.at(-1).status).toBe('cancelled');
     expect(fixture.prompts[1]).not.toContain('取消前追加');

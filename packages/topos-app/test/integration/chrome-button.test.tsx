@@ -2,7 +2,8 @@
  * 交互控件用 antd。自定义样式一旦写 `border: 0` / `border: none`，
  * hover 的 `border:` shorthand 会把 1px 加回来，盒模型抖一下。
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,6 +31,19 @@ const CHROME_CSS = [
   'features/conversation/ui/requests/composer-answer.module.css',
 ];
 
+/*
+ * 这张表里的样式有一部分已经搬去 `@topos/ui`（本包只剩组件转出），按包内路径读会
+ * ENOENT——**而那是"守的那份文件不在这儿了"，不是"这条规矩不用守了"**。先找本包，
+ * 找不到就按包名解析到 `@topos/ui` 的同名文件，两边都由这一条守。
+ */
+function chromeCssPath(name: string): string {
+  const local = path.join(srcDir, name);
+  if (existsSync(local)) {
+    return local;
+  }
+  return createRequire(import.meta.url).resolve(`@topos/ui/${name}`);
+}
+
 function tsxFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -52,7 +66,7 @@ describe('antd 按钮 hover 不得改边框宽度', () => {
 
   it('套在 antd 按钮上的 chrome 样式不得写 border: 0 / none', () => {
     for (const name of CHROME_CSS) {
-      const css = readFileSync(path.join(srcDir, name), 'utf8');
+      const css = readFileSync(chromeCssPath(name), 'utf8');
       expect(/border:\s*(0|none)\b/.test(css), name).toBe(false);
     }
   });

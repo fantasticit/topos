@@ -104,6 +104,16 @@ export interface LiveState {
   readonly modelChannels: readonly ListedModelChannel[];
   readonly currentModelId: string | null;
   readonly library: readonly LibraryRow[];
+  /**
+   * 上一次列举时**宿主按上限没有回的件数**。0 即手上这份是全的。
+   *
+   * 存它而不是存总数：实时产出的产物会追加进 `library`（`withPublishedArtifact`），
+   * 存总数的话那一刻两个数字就对不上了，而"没回的有几件"不会因为新产出而改变。
+   *
+   * **界面必须把它说出来**（`TranscriptPane` 与 `LibraryPane` 的降级交代）：
+   * 静默少显示会让用户以为产物丢了。
+   */
+  readonly libraryOmitted: number;
   readonly skills: readonly ListedAsset[];
   readonly experts: readonly ListedAsset[];
   /** 这个工作区里登记的团队名。 */
@@ -199,6 +209,7 @@ export type LiveAction =
       readonly modelChannels?: readonly ListedModelChannel[];
       readonly currentModelId?: string | null;
       readonly library?: readonly LibraryRow[];
+      readonly libraryOmitted?: number;
       readonly skills?: readonly ListedAsset[];
       readonly experts?: readonly ListedAsset[];
       readonly teams?: readonly string[];
@@ -255,6 +266,7 @@ export function emptyLive(): LiveState {
     modelChannels: [],
     currentModelId: null,
     library: [],
+    libraryOmitted: 0,
     skills: [],
     experts: [],
     teams: [],

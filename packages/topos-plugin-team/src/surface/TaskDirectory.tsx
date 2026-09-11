@@ -9,6 +9,8 @@ import {
   type CollaborationTaskFilter,
 } from './collaboration-tasks.js';
 import styles from './collaboration-pane.module.css';
+import { MentionText } from '@topos/ui/shared/ui/MentionText.js';
+import { mentionPlainText } from '@topos/ui/shared/lib/mention.js';
 
 const STATUS_LABELS: Readonly<Record<SurfaceSession['phase'], string>> = {
   idle: '已结束',
@@ -105,17 +107,29 @@ export function TaskDirectory(props: {
       <div className={styles.taskRows}>
         {tasks.map((task) => {
           const title = task.title ?? task.assistantName ?? '尚未命名的任务';
+          // 提示气泡与读屏都要人话：`mentionPlainText` 把 `@expert{id|标签}` 收成标签本身。
+          const plain = mentionPlainText(title);
           return (
             <Tooltip title={title} placement="right" mouseEnterDelay={0.4} key={task.sessionId}>
               <button
                 type="button"
                 data-collaboration-task={task.sessionId}
                 data-phase={task.phase}
-                aria-label={title}
+                aria-label={plain}
                 onClick={() => props.onOpenSession?.(task.sessionId)}
               >
                 <span className={styles.taskStatus} aria-hidden="true" />
-                <strong>{title}</strong>
+                {/*
+                 * **标题里的引用要画成芯片，不是原文。**
+                 *
+                 * 任务标题取自用户说的第一句话，而那句话里往往带着 `@` 出来的执行 Agent。
+                 * 直接摆原文，用户在列表里读到的是 `@expert{local-claude-code}` 这种内部
+                 * 记法——`rules/user-facing-copy.md` 禁令一（内部标识不许当名词抛给用户）。
+                 * 主界面那份任务列表早就走 `MentionText`，这里是漏的第二处。
+                 */}
+                <strong>
+                  <MentionText text={title} />
+                </strong>
                 <small>{STATUS_LABELS[task.phase]}</small>
                 <time>{createdAtLabel(task.createdAt)}</time>
               </button>

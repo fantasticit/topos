@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { createExternalManager } from '@/task-manager.js';
 import { changeExternalQueue } from '@/task-queue.js';
 import type { ProviderTurn } from '@/ports.js';
-import { managerFixture } from '@test/manager-fixture.js';
+import { managerFixture, promptBody } from '@test/manager-fixture.js';
 
 it('宿主退出会取消尚未执行的指令，重启后不会恢复旧队列', async () => {
   const fixture = managerFixture();
@@ -41,7 +41,7 @@ it('立即执行只中断当前轮，保留并执行目标和其余队列', asyn
   const prompts: string[] = [];
   const adapter = {
     async run(turn: ProviderTurn) {
-      prompts.push(turn.prompt);
+      prompts.push(promptBody(turn.prompt));
       await turn.emit({ kind: 'session', sessionId: 'same' });
       if (prompts.length === 1) {
         await new Promise<void>((resolve) =>
@@ -99,7 +99,7 @@ it('运行中编辑与重排追加指令，下一轮使用修改后的文本并�
   const prompts: string[] = [];
   const adapter = {
     async run(turn: ProviderTurn) {
-      prompts.push(turn.prompt);
+      prompts.push(promptBody(turn.prompt));
       await turn.emit({ kind: 'session', sessionId: 'same-session' });
       if (prompts.length === 1) {
         await held;

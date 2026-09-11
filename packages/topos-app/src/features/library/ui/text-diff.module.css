@@ -1,0 +1,122 @@
+/*
+ * 逐行差异。颜色一律走 `tokens.css` 的 token，这里没有颜色字面量。
+ *
+ * **语义色只压很淡的一层底**：`tokens.css` 开头那条明写语义色"只给图标、标记与细边用，
+ * 不做大面积底色"。差异行的底是这条规矩的例外——一屏差异里"哪几行动过"必须一眼看见——
+ * 但压到 0.12 / 0.14，且**不靠颜色也读得出**：左边那一列的 `+ − ~` 是文字，色盲、
+ * 灰度打印、高对比模式下都还在。
+ */
+
+.diff {
+  display: block;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.65;
+}
+
+/* 长行在这里横向滚动，**不把外面那张卡和转录列推宽**。 */
+.body {
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  min-width: max-content;
+}
+
+.gutter {
+  flex: none;
+  width: 3.5em;
+  padding-inline: 6px;
+  text-align: end;
+  color: hsl(var(--subtle));
+  user-select: none;
+}
+
+.sign {
+  flex: none;
+  width: 1.6em;
+  text-align: center;
+  color: hsl(var(--subtle));
+  user-select: none;
+}
+
+.text {
+  flex: 1 1 auto;
+  padding-inline-end: 12px;
+  white-space: pre;
+  color: hsl(var(--foreground));
+}
+
+.row[data-diff-line='added'] {
+  background: hsl(var(--tone-green) / 0.12);
+}
+
+.row[data-diff-line='added'] .sign {
+  color: hsl(var(--tone-green));
+}
+
+.row[data-diff-line='removed'] {
+  background: hsl(var(--danger) / 0.12);
+}
+
+.row[data-diff-line='removed'] .sign {
+  color: hsl(var(--danger));
+}
+
+.row[data-diff-paired='true'] {
+  background: hsl(var(--tone-amber) / 0.14);
+}
+
+.row[data-diff-paired='true'] .sign {
+  color: hsl(var(--tone-amber));
+}
+
+.skipped {
+  display: block;
+  width: 100%;
+  padding: 2px 12px;
+  border-block: 1px solid hsl(var(--border));
+  background: hsl(var(--muted));
+  color: hsl(var(--subtle));
+  font-family: var(--font);
+  font-size: var(--fs-2xs);
+  text-align: start;
+}
+
+.summary {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 6px;
+  font-family: var(--font);
+  font-size: var(--fs-xs);
+  color: hsl(var(--subtle));
+}
+
+.added {
+  color: hsl(var(--tone-green));
+}
+
+.removed {
+  color: hsl(var(--danger));
+}
+
+.changed {
+  color: hsl(var(--tone-amber));
+}
+
+.notice {
+  margin: 0;
+  padding: var(--card-padding-compact);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  color: hsl(var(--subtle));
+  font-family: var(--font);
+  font-size: var(--fs-sm);
+  line-height: var(--leading-message);
+}

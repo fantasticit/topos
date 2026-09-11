@@ -35,3 +35,40 @@ it('区分加载与读取失败，重试后恢复外部候选', async () => {
   await waitFor(() => expect(result.current?.status).toBe('ready'));
   expect(result.current?.options.some((item) => item.id === 'codex')).toBe(true);
 });
+
+/**
+ * **这张表的顺序与每一项的身份。**
+ *
+ * 顺序不是排版偏好：内置那一位是缺省执行者、永远可用，把它压在几个外部命令行下面，
+ * 等于让"我就想让象外来干"这条最常走的路排在最后。
+ *
+ * `provider` 那一格是**给图标用的**。少了它，菜单里每一行只能挂同一枚通用终端图标
+ * ——四行一模一样的 `>_`，图标不承担任何区分（那正是这次要修的形态）。
+ */
+it('内置执行者排第一，外部各项带得出自己是哪一家', async () => {
+  const call = vi.fn().mockResolvedValue({
+    profiles: [
+      { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true },
+      { id: 'claude', name: 'Claude Code', provider: 'claude', command: 'claude', enabled: true },
+      { id: 'off', name: '停用的', provider: 'gemini', command: 'gemini', enabled: false },
+    ],
+  });
+  const port = createExternalAgentPort({ call } as unknown as HostBridge)!;
+  const { result } = renderHook(() =>
+    useExternalRecipients({
+      port,
+      workspaceId: 'workspace',
+      sessionId: 'parent',
+      tasks: [],
+      lastInput: { text: '' },
+      onConfigure: vi.fn(),
+    }),
+  );
+
+  await waitFor(() => expect(result.current?.status).toBe('ready'));
+
+  const options = result.current?.options ?? [];
+  expect(options[0]?.id).toBe('');
+  expect(options.map((item) => item.id)).toEqual(['', 'codex', 'claude']);
+  expect(options.map((item) => item.provider)).toEqual([undefined, 'codex', 'claude']);
+});

@@ -109,3 +109,21 @@ export function optionalStringArray(
   }
   return value;
 }
+
+/**
+ * 一个可选的**正整数**参数（份数、上限这一类）。
+ *
+ * **不收 0 与负数，也不收小数**：这几个值一律表达"要多少条"，而 `limit: 0` 与
+ * `limit: -1` 在检索层被 `Math.max(0, limit)` 悄悄塌成"一条都不要"——调用方拼错一个
+ * 参数，用户得到的是一页空白，且没有任何一处报错。
+ */
+export function optionalCount(params: Record<string, unknown>, field: string): number | undefined {
+  const value = params[field];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+    throw new HostError('INVALID_PARAMS', `${field} 必须是正整数。`, { rpcCode: -32602 });
+  }
+  return value;
+}

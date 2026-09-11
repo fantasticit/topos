@@ -35,9 +35,9 @@ export function useExternalRecipients(input: {
     }));
     void port
       .list()
-      .then((rows) => {
+      .then((catalog) => {
         if (current.current === request && fetchToken.current === token) {
-          setProfiles({ request, rows, status: 'ready' });
+          setProfiles({ request, rows: catalog.profiles, status: 'ready' });
         }
       })
       .catch(() => {
@@ -59,11 +59,17 @@ export function useExternalRecipients(input: {
   return {
     status: profiles?.request === request ? profiles.status : 'loading',
     initial,
+    /*
+     * **内置那一位排第一。**
+     *
+     * 它是缺省执行者、永远可用（不依赖本机装没装、登没登录），而"就让象外来干"是这张
+     * 表上最常走的一条路。压在几个外部命令行下面，等于让最常用的那一项排在最后。
+     */
     options: [
+      { id: '', label: BRAND_NAME, aliases: ['topos'] },
       ...rows
         .filter((profile) => profile.enabled && !/[{}|]/u.test(profile.id))
-        .map((profile) => ({ id: profile.id, label: profile.name })),
-      { id: '', label: BRAND_NAME, aliases: ['topos'] },
+        .map((profile) => ({ id: profile.id, label: profile.name, provider: profile.provider })),
     ],
     project:
       project?.request === request

@@ -31,8 +31,15 @@ function feed(frames: readonly ServerFrame[]): TranscriptState {
 
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
 
+/**
+ * 这一轮的状态。**读的是闭集里那个值，不是屏幕上那句话**——文案断言在本仓是机检拦下的
+ * （`topos/no-presentation-assertion`），而且它把用例绑在措辞上：改一个字就红，而红的
+ * 那一条什么毛病都没查出来。
+ */
 function statusOf(root: ParentNode): string | null {
-  return root.querySelector('[data-assistant-status]')?.textContent ?? null;
+  return (
+    root.querySelector('article[data-role="assistant"]')?.getAttribute('data-turn-state') ?? null
+  );
 }
 
 describe('子代理在跑时的那句话', () => {
@@ -44,7 +51,7 @@ describe('子代理在跑时的那句话', () => {
 
     const { container } = render(<TranscriptPane transcript={transcript} session={IDLE} />);
 
-    expect(statusOf(container)).not.toBe('已完成');
+    expect(statusOf(container)).not.toBe('settled');
   });
 
   it('报告回来了就照常收口', () => {
@@ -56,7 +63,7 @@ describe('子代理在跑时的那句话', () => {
 
     const { container } = render(<TranscriptPane transcript={transcript} session={IDLE} />);
 
-    expect(statusOf(container)).toBe('已完成');
+    expect(statusOf(container)).toBe('settled');
   });
 
   it('压根没派过子代理的会话不受影响', () => {
@@ -66,7 +73,7 @@ describe('子代理在跑时的那句话', () => {
 
     const { container } = render(<TranscriptPane transcript={transcript} session={IDLE} />);
 
-    expect(statusOf(container)).toBe('已完成');
+    expect(statusOf(container)).toBe('settled');
   });
 
   it('两个子代理只回来一个，仍然不算完', () => {
@@ -78,6 +85,6 @@ describe('子代理在跑时的那句话', () => {
 
     const { container } = render(<TranscriptPane transcript={transcript} session={IDLE} />);
 
-    expect(statusOf(container)).not.toBe('已完成');
+    expect(statusOf(container)).not.toBe('settled');
   });
 });

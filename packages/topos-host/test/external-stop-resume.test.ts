@@ -1,3 +1,4 @@
+import { promptBody } from '@test/external-conversation-fixture.js';
 import { mkdtemp, writeFile, rm, access } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -56,10 +57,11 @@ it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续�
       .toEqual({ status: 'completed', error: undefined });
     const task = (await runtime.manager.repository.list('external'))[0]!;
     const logs = await runtime.manager.options.journal.read(task);
-    expect(logs.filter((row) => row.event.kind === 'input').map((row) => row.event.text)).toEqual([
-      'first',
-      'continue',
-    ]);
+    expect(
+      logs
+        .filter((row) => row.event.kind === 'input')
+        .map((row) => promptBody(String(row.event.text))),
+    ).toEqual(['first', 'continue']);
     expect(task.providerSessionId).toBe('external-thread');
   } finally {
     await host.closeExternalAgents();

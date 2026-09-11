@@ -31,12 +31,14 @@ afterEach(() => {
 
 /** 扫一遍交付目录，返回收录到的第一件。 */
 async function collectOne(one: LibraryFixture) {
-  const [collected] = await collectOutputDir({
-    library: one.library,
-    fs: one.fs,
-    dir: path.join(one.root, DEFAULT_OUTPUT_DIRNAME),
-    origin: originOf(),
-  });
+  const [collected] = (
+    await collectOutputDir({
+      library: one.library,
+      fs: one.fs,
+      dir: path.join(one.root, DEFAULT_OUTPUT_DIRNAME),
+      origin: originOf(),
+    })
+  ).collected;
   return collected?.artifact;
 }
 

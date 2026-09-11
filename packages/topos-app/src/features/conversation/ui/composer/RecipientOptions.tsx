@@ -1,8 +1,53 @@
 import { Button } from 'antd';
-import { Terminal } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { BRAND_NAME } from '@/shared/lib/brand.js';
 import type { ComposerRecipient, ComposerRecipients } from '@/shared/lib/recipient.js';
 import { cx } from '@/shared/lib/cx.js';
+import { EXTERNAL_PROVIDER_ICONS } from '@/shared/ui/provider-brand-icons.js';
+import brandMark from '@/assets/xiangwai-white-background-mark.png';
 import styles from '@/shared/ui/picker.module.css';
+
+/**
+ * 一位执行者的**标识**。
+ *
+ * 从前这四行挂的是同一枚通用终端图标——`>_` 重复四遍，图标不承担任何区分，而这张表
+ * 恰恰是"选谁来干"，区分是它唯一的工作。
+ *
+ * **品牌标志用裸槽，不垫 tone 底色**：面板里那套 24px 图标槽的底色是给单色 lucide 图标
+ * 用的，而品牌标志自带颜色，再垫一层就是两层色抢同一处。槽的外框尺寸没变，因此行的
+ * 节奏与「文件」「专家」两组仍然对齐。这一条与外部 Agent 配置页的做法一致
+ * （那里的 `profileLogo` 同样是裸槽）。
+ *
+ * 图标资源与配置页共用一份（`provider-icons.ts`，来源与许可随应用分发），不另找一份
+ * ——两份不同来源的品牌图会在同一个界面里并排出现，而没有人说得清为什么。
+ */
+function RecipientLogo(props: { provider: ComposerRecipient['provider'] }) {
+  if (props.provider === undefined) {
+    return (
+      <span className={cx(styles.logo, styles.logoMark)}>
+        <img alt="" src={brandMark} draggable={false} />
+      </span>
+    );
+  }
+  return (
+    <span className={styles.logo} data-provider={props.provider}>
+      <img alt="" src={EXTERNAL_PROVIDER_ICONS[props.provider]} draggable={false} />
+    </span>
+  );
+}
+
+/**
+ * 「一行都不亮」的那个下标。
+ *
+ * 不用 `undefined`：`active` 是个下标，而下标的空值在这条链上一路要参与算术
+ * （`fileActive - recipients.length`），换成可空值会让每一个消费点都多一次判空。
+ */
+const NO_ACTIVE_ROW = -1;
+
+/** 内置那一位在右侧那一列说清自己是什么——它不依赖本机装没装，与外部几家不是一回事。 */
+function summaryOf(option: ComposerRecipient): string | undefined {
+  return option.id === '' ? '内置' : undefined;
+}
 
 export function RecipientOptions(props: {
   options: readonly ComposerRecipient[];
@@ -16,10 +61,10 @@ export function RecipientOptions(props: {
   }
   return (
     <div className={styles.section}>
-      <div className={styles.sectionLabel}>执行者</div>
+      <div className={styles.sectionLabel}>执行 Agent</div>
       {props.port.status === 'loading' ? (
         <div className={styles.notice} role="status">
-          正在读取执行者列表…
+          正在读取执行 Agent 列表…
         </div>
       ) : null}
       {props.port.status === 'failed' ? (
@@ -31,27 +76,54 @@ export function RecipientOptions(props: {
         </div>
       ) : null}
       {props.port.status === 'ready' && props.port.options.every((item) => item.id === '') ? (
-        <div className={styles.notice}>暂无启用的外部 Agent，请在插件中添加或启用。</div>
+        <div className={styles.notice}>
+          {`还没有配置外部 Agent。配置好 Claude Code、Codex 或 Gemini CLI 之后，它们会出现在这里；${BRAND_NAME}始终可选。`}
+        </div>
       ) : null}
-      {props.options.map((option, index) => (
-        <Button
-          key={option.id}
-          type="text"
-          htmlType="button"
-          role="option"
-          aria-selected={index === props.active}
-          data-recipient-id={option.id}
-          className={cx(styles.row, index === props.active && styles.rowActive)}
-          onMouseEnter={() => props.onHover(index)}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => props.onPick(option)}
-        >
-          <Terminal size={16} aria-hidden="true" />
-          <span>{option.label}</span>
-        </Button>
-      ))}
-      <Button type="text" htmlType="button" onClick={props.port.onConfigure}>
-        配置外部 Agent
+      {props.options.map((option, index) => {
+        const summary = summaryOf(option);
+        return (
+          <Button
+            key={option.id}
+            type="text"
+            htmlType="button"
+            role="option"
+            aria-selected={index === props.active}
+            data-recipient-id={option.id}
+            className={cx(styles.row, index === props.active && styles.rowActive)}
+            onMouseEnter={() => props.onHover(index)}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => props.onPick(option)}
+          >
+            <RecipientLogo provider={option.provider} />
+            <span className={styles.title}>{option.label}</span>
+            {summary === undefined ? null : <span className={styles.summary}>{summary}</span>}
+          </Button>
+        );
+      })}
+      <div className={styles.sectionRule} />
+      {/* 入口与列表同构：同一个图标列、同一条左边界。居中的裸按钮会读成"另一块东西"。 */}
+      <Button
+        type="text"
+        htmlType="button"
+        className={styles.linkRow ?? ''}
+        /*
+         * **指到这儿就把列表那条高亮撤下来。**
+         *
+         * 键盘高亮与鼠标指针是两套东西，却共用同一个下标。这个入口不在列表里、没有
+         * 自己的下标，于是鼠标移过来时最后停留过的那一行会一直亮着——用户看到的是
+         * 「我明明指着最底下那行，上面却有一条像是被 hover 了」。
+         *
+         * 撤成 `-1`：它不等于任何一行的下标，因此一行都不亮；而方向键走的是
+         * `stepActive`，它把值夹回 `[0, count-1]`，所以从这里按 ↓ 会回到第一行。
+         */
+        onMouseEnter={() => props.onHover(NO_ACTIVE_ROW)}
+        onClick={props.port.onConfigure}
+      >
+        <span className={cx(styles.logo, styles.logoPlus)}>
+          <Plus size={15} aria-hidden="true" />
+        </span>
+        <span>配置外部 Agent</span>
       </Button>
     </div>
   );

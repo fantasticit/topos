@@ -16,6 +16,8 @@ import {
   type ProviderPresentation,
 } from '@topos/plugin-external-agent';
 import { publishExternalFile } from './external-output-files.js';
+import { externalFileNoticeOf } from './external-file-notice.js';
+import type { ExternalFileProvenance } from './external-file-scope.js';
 
 interface TurnView {
   readonly task: ExternalTask;
@@ -46,7 +48,7 @@ export function createExternalPresentation(options: Options) {
     }
     return view;
   };
-  const { record, files, text } = presentationIo(options);
+  const { record, files, text, forget } = presentationIo(options);
   return {
     async observe(task: ExternalTask, event: TaskEvent) {
       if (task.delivery !== 'conversation') {
@@ -85,7 +87,7 @@ export function createExternalPresentation(options: Options) {
         }
         await record(task, projected.events);
         if (projected.files.length) {
-          await files(task, view.instruction, projected.files);
+          await files(task, view.instruction, projected.files, 'write');
         }
       }
       if (provider.kind === 'error') {
@@ -101,24 +103,8 @@ export function createExternalPresentation(options: Options) {
         return;
       }
       const view = viewOf(task);
-      const events = view.tools.finish(view.status);
-      for (const [id, body] of view.messages) {
-        if (!view.thoughts.has(id)) {
-          await files(task, view.instruction, externalFilePaths(body));
-        }
-        events.push(
-          externalMessageEvent(
-            id,
-            task.profile.name,
-            externalFileMessage(body),
-            true,
-            true,
-            view.status,
-            view.thoughts.has(id) ? 'thinking' : undefined,
-          ),
-        );
-      }
-      await record(task, events);
+      await record(task, await settledFrames(task, view, files));
+      forget(view.instruction);
       turns.delete(view.instruction);
     },
     /** 持久投递失败时仍收束实时内容；失败索引由原执行器记录。 */
@@ -129,6 +115,37 @@ export function createExternalPresentation(options: Options) {
     restoreFiles: (task: ExternalTask, records: readonly { event: TaskEvent }[]) =>
       restoreExternalPresentation(task, records, { ...options, record, files }),
   };
+}
+
+/**
+ * 一轮收场时该补的那几帧：收束还开着的工具调用，再把每条消息定稿。
+ *
+ * **正文里的文件链接在这里也要认领一遍**——流式那一路只在 `done` 那一帧扫过，而被中止
+ * 或没有 `done` 的消息走不到那儿。来源是模型正文，因此按 `mention` 那一档核（缺省即是）。
+ */
+async function settledFrames(
+  task: ExternalTask,
+  view: TurnView,
+  files: (task: ExternalTask, instruction: string, paths: readonly string[]) => Promise<boolean>,
+): Promise<AgentEvent[]> {
+  const events = view.tools.finish(view.status);
+  for (const [id, body] of view.messages) {
+    if (!view.thoughts.has(id)) {
+      await files(task, view.instruction, externalFilePaths(body));
+    }
+    events.push(
+      externalMessageEvent(
+        id,
+        task.profile.name,
+        externalFileMessage(body),
+        true,
+        true,
+        view.status,
+        view.thoughts.has(id) ? 'thinking' : undefined,
+      ),
+    );
+  }
+  return events;
 }
 
 function presentationIo(options: Options) {
@@ -153,12 +170,25 @@ function presentationIo(options: Options) {
       options.emit(task, event);
     }
   }
-  async function files(task: ExternalTask, instruction: string, paths: readonly string[]) {
+  /**
+   * 同一个文件失败过就不再重复播报。
+   *
+   * 一次真实执行里 8 个文件被写了 90 次，屏幕上于是排了 24 条一模一样的警告
+   * （实测数据在 `diagnosis-file-echo.md`）。**说一遍是交代，说二十四遍是噪音**，
+   * 而它们中间夹着的正是用户真正要读的那些回复。
+   */
+  const warned = new Map<string, Set<string>>();
+  async function files(
+    task: ExternalTask,
+    instruction: string,
+    paths: readonly string[],
+    provenance: ExternalFileProvenance = 'mention',
+  ) {
     let succeeded = true;
     const owner = await options.openSession(task.workspaceId, task.ownerSessionId);
     for (const file of new Set(paths)) {
       try {
-        const published = await publishExternalFile(owner, task, instruction, file);
+        const published = await publishExternalFile(owner, task, instruction, file, provenance);
         if (published) {
           await record(task, [
             published.event,
@@ -169,8 +199,14 @@ function presentationIo(options: Options) {
         }
       } catch (error) {
         succeeded = false;
+        const seen = warned.get(instruction) ?? new Set<string>();
+        warned.set(instruction, seen);
+        if (seen.has(file)) {
+          continue;
+        }
+        seen.add(file);
         await record(task, [
-          { type: 'notice', level: 'warn', message: `文件预览未生成：${String(error)}` },
+          { type: 'notice', level: 'warn', message: externalFileNoticeOf(file, error) },
         ]);
       }
     }
@@ -216,7 +252,7 @@ function presentationIo(options: Options) {
     }
   }
 
-  return { record, files, text };
+  return { record, files, text, forget: (instruction: string) => warned.delete(instruction) };
 }
 
 function emitFailedPresentation(

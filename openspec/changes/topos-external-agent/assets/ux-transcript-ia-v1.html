@@ -1,0 +1,542 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>转录信息架构 v1</title>
+<link rel="stylesheet" href="tokens.css" />
+<style>
+  body {
+    margin: 0;
+    padding: 32px 40px 56px;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', system-ui, sans-serif;
+    font-size: var(--fs-sm);
+    line-height: 1.6;
+  }
+  h1 {
+    margin: 0 0 4px;
+    font-size: var(--fs-2xl);
+  }
+  h2 {
+    margin: 44px 0 6px;
+    font-size: var(--fs-lg);
+    padding-bottom: 8px;
+    border-bottom: 1px solid hsl(var(--border));
+  }
+  .lead {
+    max-width: 78ch;
+    color: hsl(var(--foreground) / 0.62);
+    margin: 0 0 8px;
+  }
+  .note {
+    max-width: 78ch;
+    color: hsl(var(--foreground) / 0.55);
+    font-size: var(--fs-xs);
+    margin: 8px 0 16px;
+  }
+  .note b { color: hsl(var(--foreground) / 0.85); }
+  .cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  .panel {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-panel);
+    padding: 16px 18px;
+  }
+  .panel > h3 {
+    margin: 0 0 12px;
+    font-size: var(--fs-xs);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: hsl(var(--foreground) / 0.45);
+  }
+  .bad > h3 { color: hsl(var(--danger)); }
+  .good > h3 { color: hsl(var(--tone-green)); }
+
+  /* ---------- 转录的三档 ---------- */
+  .turn { display: flex; flex-direction: column; gap: 10px; }
+  .thead { display: flex; align-items: flex-start; gap: 10px; }
+  .face {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    border-radius: var(--radius-pill);
+    background: hsl(var(--muted));
+    font-size: 15px;
+  }
+  .who { font-size: var(--fs-md); font-weight: 600; }
+  .metaCol { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .where {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    color: hsl(var(--foreground) / 0.45);
+    white-space: nowrap;
+  }
+  .pill {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 8px;
+    border-radius: var(--radius-pill);
+    background: hsl(var(--tone, var(--tone-slate)) / 0.13);
+    color: hsl(var(--tone, var(--tone-slate)));
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+  }
+  .pill i { width: 5px; height: 5px; border-radius: 999px; background: currentColor; }
+  .pill[data-s='running'] { --tone: var(--tone-blue); }
+  .pill[data-s='done'] { --tone: var(--tone-green); }
+  .pill[data-s='failed'] { --tone: var(--danger); }
+  .pill[data-s='stopped'] { --tone: var(--tone-slate); }
+  .pill[data-s='queued'] { --tone: var(--tone-amber); }
+
+  /* 一档：结论 */
+  .say { font-size: var(--fs-base); line-height: 1.75; }
+  .say p { margin: 0 0 10px; }
+  .say p:last-child { margin-bottom: 0; }
+
+  /* 二档：动作 —— 缩进、降一档、串在一条导轨上 */
+  .acts {
+    margin-left: 38px;
+    padding-left: 14px;
+    border-left: 2px solid hsl(var(--border));
+  }
+  .actbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 30px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: hsl(var(--foreground) / 0.55);
+    font: inherit;
+    font-size: var(--fs-xs);
+    text-align: left;
+    cursor: pointer;
+  }
+  .actbar:hover { color: hsl(var(--foreground) / 0.8); }
+  .caret {
+    display: inline-block;
+    width: 10px;
+    color: hsl(var(--foreground) / 0.4);
+    transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .actbar[aria-expanded='true'] .caret { transform: rotate(90deg); }
+  .actcount { font-variant-numeric: tabular-nums; color: hsl(var(--foreground) / 0.75); font-weight: 600; }
+  .actnames { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .actlist { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 2px; }
+  .actrow {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: var(--fs-xs);
+    color: hsl(var(--foreground) / 0.6);
+  }
+  .actrow .k { color: hsl(var(--foreground) / 0.82); flex: none; }
+  .actrow .v {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    color: hsl(var(--foreground) / 0.42);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .actrow[data-s='failed'] .k { color: hsl(var(--danger)); }
+
+  /* 展开的运动：折叠条不动，内容向下推开 */
+  .drawer { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 220ms cubic-bezier(0.2, 0, 0, 1); }
+  .drawer > div { overflow: hidden; }
+  .drawer[data-open='true'] { grid-template-rows: 1fr; }
+  .drawer[data-open='half'] { grid-template-rows: 0.45fr; }
+  .drawer > div > * { opacity: 0; transition: opacity 120ms linear 60ms; }
+  .drawer[data-open='true'] > div > *, .drawer[data-open='half'] > div > * { opacity: 1; }
+  .drawer[data-open='half'] > div > * { opacity: 0.55; }
+
+  /* 现状（病灶）复刻 */
+  .oldrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    font-size: var(--fs-sm);
+  }
+  .oldrow .ic { width: 18px; text-align: center; opacity: 0.7; }
+  .oldrow .cmd {
+    font-family: var(--font-mono);
+    font-size: var(--fs-2xs);
+    color: hsl(var(--foreground) / 0.5);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 260px;
+  }
+  .oldcard {
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-card);
+    padding: 10px 12px;
+    margin: 6px 0;
+  }
+  .oldlabel { font-weight: 600; font-size: var(--fs-xs); color: hsl(var(--foreground) / 0.6); margin: 8px 0 2px; }
+  .dupe { outline: 2px solid hsl(var(--danger) / 0.5); outline-offset: 2px; border-radius: 6px; }
+
+  /* Motion 三帧 */
+  .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: start; }
+  .frame { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); padding: 14px 16px; }
+  .fno {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--fs-2xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: hsl(var(--tone-blue));
+    margin-bottom: 10px;
+  }
+  .spec {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed hsl(var(--border));
+    font-size: var(--fs-2xs);
+    color: hsl(var(--foreground) / 0.55);
+    line-height: 1.7;
+  }
+  .spec b { color: hsl(var(--foreground) / 0.85); font-weight: 600; }
+  .spec code {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    background: hsl(var(--muted));
+    padding: 0 4px;
+    border-radius: 4px;
+  }
+  .arrowdown { color: hsl(var(--tone-blue)); font-weight: 700; }
+
+  .statesGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .stateCard {
+    position: relative;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-card);
+    padding: 12px 14px 12px 16px;
+    overflow: hidden;
+  }
+  .stateCard::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: hsl(var(--tone, var(--tone-slate)));
+  }
+  .stateCard[data-s='running'] { --tone: var(--tone-blue); }
+  .stateCard[data-s='done'] { --tone: var(--tone-green); }
+  .stateCard[data-s='failed'] { --tone: var(--danger); }
+  .stateCard[data-s='stopped'] { --tone: var(--tone-slate); }
+  .stateCard[data-s='queued'] { --tone: var(--tone-amber); }
+  .fail {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius-control);
+    background: hsl(var(--danger) / 0.08);
+    font-size: var(--fs-xs);
+    color: hsl(var(--foreground) / 0.8);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 12px;
+    margin-top: 8px;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-control);
+    background: hsl(var(--card));
+    font-size: var(--fs-xs);
+    font-weight: 600;
+  }
+  .skel {
+    height: 9px;
+    border-radius: 999px;
+    background: hsl(var(--foreground) / 0.08);
+    margin: 6px 0;
+  }
+</style>
+
+<h1>转录信息架构 v1 —— 让重点重新浮上来</h1>
+<p class="lead">
+  用户原话：「整个对话信息渲染看起来很乱，我已经找不到重点了。」下面先复刻那一屏的形态，
+  指出四处具体病灶，再给出三档层级的改法、卡片展开的运动三帧、减少动态效果版，以及五种状态。
+</p>
+
+<h2>一、病灶：同一屏现在长什么样</h2>
+<div class="cols">
+  <div class="panel bad">
+    <h3>现状</h3>
+    <div class="oldrow"><span class="ic">▤</span><span>读取黑板</span><span class="ic">⌄</span></div>
+    <div class="oldrow">
+      <span class="ic">▹</span><span>执行命令</span>
+      <span class="cmd">cd /Users/zhaoxu/Documents/code/nslide &amp;&amp; echo "=== git status ===" &amp;&amp; git stat…</span>
+      <span class="ic">⌄</span>
+    </div>
+    <div class="oldrow"><span class="ic">✻</span><span>思考</span><span class="ic">⌄</span></div>
+    <p style="margin: 8px 0; font-size: var(--fs-base)">
+      <b>第二轮一点产出都没有</b>——工作树与我上次查看时逐字节相同，黑板空的，报告也没有。
+    </p>
+    <div class="oldrow"><span class="ic">☑</span><span>任务列表</span><span class="cmd">在 Chromium 复现接缝并修掉</span><span style="color: hsl(var(--danger)); font-size: var(--fs-xs)">失败</span><span class="ic">⌄</span></div>
+    <div class="oldrow"><span class="ic">✻</span><span>思考</span><span class="ic">⌄</span></div>
+    <div class="oldrow"><span class="ic">☑</span><span>任务列表</span><span class="cmd">在 Chromium 复现接缝并修掉</span><span class="ic">⌄</span></div>
+    <div class="oldcard dupe" style="display: flex; align-items: center; gap: 8px">
+      <span class="face" style="font-size: 13px">◧</span><b>Claude Code</b>
+      <span style="color: hsl(var(--foreground) / 0.5); font-size: var(--fs-xs)">local-claude-code</span>
+      <span style="background: hsl(var(--muted)); border-radius: 6px; padding: 1px 6px; font-size: var(--fs-2xs)">本机 · Claude Code</span>
+      <span style="margin-left: auto; color: hsl(var(--danger)); font-size: var(--fs-xs)">失败 ›</span>
+    </div>
+    <div class="oldlabel dupe">Claude Code</div>
+    <div class="oldcard dupe">
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px">
+        <span class="face" style="font-size: 13px">◧</span><b style="color: hsl(var(--tone-blue))">Claude Code</b>
+      </div>
+      <div style="font-size: var(--fs-xs); color: hsl(var(--foreground) / 0.7)">
+        （未正常收尾：成员执行时出错：Claude Code 没有交回结论。请确认它在本机可以正常启动并已完成登录，然后重新指派。。这一条工作项没有产出，可重新指派给该成员，或改交给另一位。）
+      </div>
+    </div>
+    <div class="oldrow"><span class="ic">☑</span><span>任务列表</span><span style="opacity: 0.6">1/1</span><span class="ic">⌄</span></div>
+  </div>
+
+  <div class="panel">
+    <h3>四处病灶</h3>
+    <p class="note" style="margin-top: 0">
+      <b>① 同一件事说三遍。</b>红框那三段是同一次外部执行：一行成员任务行、一个裸标题、一张卡。
+      名字出现三次、品牌图标两次，全在 200 px 之内。读者得先判断这是不是三件事。
+    </p>
+    <p class="note">
+      <b>② 过程与结论同权重。</b>读取黑板 / 执行命令 / 思考 / 任务列表——每条都是「图标＋名字＋⌄」，
+      字号与结论正文相当。一屏六条过程夹着两段结论，<b>结论没有任何视觉优先级</b>。
+      而人打开一个任务只问两件事：到哪一步了、结论是什么。
+    </p>
+    <p class="note">
+      <b>③ 同一个任务列表连出三次</b>（带失败 / 不带 / 1&#47;1）。底层是三个事件，屏幕上读成"出了三遍"。
+    </p>
+    <p class="note">
+      <b>④ 命令原文占了标题位。</b>一行读不完的 shell 挂在过程行的标题上——既读不完，又抢眼。
+    </p>
+  </div>
+</div>
+
+<h2>二、改法：三档层级，一档只回答一个问题</h2>
+<p class="note">
+  <b>结论层</b>回答「它说了什么」——满宽、正常字号、无边框，屏幕上最重的东西。
+  <b>动作层</b>回答「它做过什么」——缩进 38 px、降一档字号与颜色、串在一条竖导轨上，
+  <b>连续动作合成一条</b>（"6 步"），点开才逐条列。
+  <b>证据层</b>回答「凭什么」——命令原文、参数、日志，只在动作展开后出现，等宽小字。
+</p>
+
+<div class="panel" style="max-width: 860px">
+  <h3>改后</h3>
+  <div class="turn">
+    <div class="acts">
+      <button class="actbar" aria-expanded="false">
+        <span class="caret">▸</span><span class="actcount">6 步</span>
+        <span class="actnames">读取黑板 · 执行命令 · 思考 · 更新任务列表</span>
+      </button>
+    </div>
+    <div class="say">
+      <p><b>第二轮一点产出都没有</b>——工作树与我上次查看时逐字节相同，黑板空的，报告也没有。这次不是超时，是孤儿回收。</p>
+      <p>它已经连续两次没走完。我改变拆法：把"复现"和"修复"分开，先啃最短的那一格。</p>
+    </div>
+    <div class="stateCard" data-s="failed">
+      <div class="thead">
+        <span class="face">◧</span>
+        <div class="metaCol">
+          <span class="who">Claude Code</span>
+          <span class="pill" data-s="failed"><i></i>执行失败</span>
+        </div>
+        <span class="where">/Users/zhaoxu/Documents/code/nslide</span>
+      </div>
+      <div class="fail">Claude Code 没有交回结论。请确认它在本机可以正常启动并已完成登录。</div>
+      <span class="btn">重新指派</span>
+    </div>
+    <div class="acts">
+      <button class="actbar" aria-expanded="false">
+        <span class="caret">▸</span><span class="actcount">2 步</span>
+        <span class="actnames">思考 · 更新任务列表（1&#47;1）</span>
+      </button>
+    </div>
+    <div class="say"><p>现在把新任务说明写进去。</p></div>
+  </div>
+</div>
+<p class="note">
+  四处病灶各自的去处：<b>①</b> 一次外部执行只剩一张卡，名字说一次；
+  <b>②</b> 过程降到二档并成组，一屏只剩两条折叠条；
+  <b>③</b> 同一个任务列表的三次变动合进那条折叠条的计数里；
+  <b>④</b> 命令原文降到证据层，标题位留给「执行命令」这个动作本身。
+  <b>错误文案</b>同时收成一句——原来那段是三处拼接出来的，还拼出了一个双句号。
+</p>
+
+<h2>三、展开的运动：三帧</h2>
+<p class="note">
+  <b>折叠条本身在整个过程中一动不动</b>，内容从它下方向下推开。这是"返回时能看懂位置关系"的做法：
+  收起时内容缩回折叠条，而折叠条一直在原来那个 y 上，眼睛不需要重新找它。
+</p>
+<div class="frames">
+  <div class="frame">
+    <div class="fno">帧 1 · 点击前</div>
+    <div class="acts">
+      <button class="actbar" aria-expanded="false">
+        <span class="caret">▸</span><span class="actcount">6 步</span><span class="actnames">读取黑板 · 执行命令 · 思考</span>
+      </button>
+      <div class="drawer" data-open="false"><div><div class="actlist"></div></div></div>
+    </div>
+    <div class="spec">
+      <b>触发</b>：整条折叠条可点（热区 ≥ 30 px 高，全宽）。<br />
+      <b>状态</b>：<code>aria-expanded="false"</code>，箭头 <code>▸</code> 未旋转。
+    </div>
+  </div>
+
+  <div class="frame">
+    <div class="fno">帧 2 · 过渡中 <span class="arrowdown">↓</span></div>
+    <div class="acts">
+      <button class="actbar" aria-expanded="true">
+        <span class="caret">▸</span><span class="actcount">6 步</span><span class="actnames">读取黑板 · 执行命令 · 思考</span>
+      </button>
+      <div class="drawer" data-open="half">
+        <div>
+          <div class="actlist">
+            <div class="actrow"><span class="k">读取黑板</span><span class="v">nslide · 4 条</span></div>
+            <div class="actrow"><span class="k">执行命令</span><span class="v">git status --porcelain</span></div>
+            <div class="actrow"><span class="k">执行命令</span><span class="v">git log -1 --format=%H</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="spec">
+      <b>方向</b>：向下推开（<code>grid-template-rows 0fr → 1fr</code>），折叠条 y 不变。<br />
+      <b>时长</b>：展开 <b>220 ms</b>，缓动 <code>cubic-bezier(.2,0,0,1)</code>（减速）。<br />
+      <b>内容淡入</b>：120 ms，延迟 60 ms —— 高度先动，字后到，避免文字被压扁。<br />
+      <b>箭头</b>：同步旋转 90°，220 ms，与高度同一条曲线。
+    </div>
+  </div>
+
+  <div class="frame">
+    <div class="fno">帧 3 · 展开</div>
+    <div class="acts">
+      <button class="actbar" aria-expanded="true">
+        <span class="caret">▸</span><span class="actcount">6 步</span><span class="actnames">读取黑板 · 执行命令 · 思考</span>
+      </button>
+      <div class="drawer" data-open="true">
+        <div>
+          <div class="actlist">
+            <div class="actrow"><span class="k">读取黑板</span><span class="v">nslide · 4 条</span></div>
+            <div class="actrow"><span class="k">执行命令</span><span class="v">git status --porcelain</span></div>
+            <div class="actrow"><span class="k">执行命令</span><span class="v">git log -1 --format=%H</span></div>
+            <div class="actrow"><span class="k">思考</span><span class="v">12 秒</span></div>
+            <div class="actrow" data-s="failed"><span class="k">更新任务列表</span><span class="v">在 Chromium 复现接缝 · 失败</span></div>
+            <div class="actrow"><span class="k">更新任务列表</span><span class="v">1&#47;1</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="spec">
+      <b>收起</b>：<b>160 ms</b>，缓动 <code>cubic-bezier(.4,0,1,1)</code>（加速）—— 离开比进入快，
+      这是让"收回哪儿去了"看得清的惯例。<br />
+      <b>失败那一步</b>不靠颜色单独承担：名字本身变色 <i>并且</i> 值那一栏写出「失败」。
+    </div>
+  </div>
+</div>
+
+<h2>四、减少动态效果版（<code>prefers-reduced-motion: reduce</code>）</h2>
+<div class="cols">
+  <div class="panel">
+    <h3>折叠</h3>
+    <div class="acts">
+      <button class="actbar"><span class="caret" style="transition: none">▸</span><span class="actcount">6 步</span><span class="actnames">读取黑板 · 执行命令 · 思考</span></button>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>展开</h3>
+    <div class="acts">
+      <button class="actbar"><span class="caret" style="transition: none; transform: none">▾</span><span class="actcount">6 步</span><span class="actnames">读取黑板 · 执行命令 · 思考</span></button>
+      <div class="drawer" data-open="true" style="transition: none">
+        <div>
+          <div class="actlist" style="opacity: 1">
+            <div class="actrow"><span class="k">读取黑板</span><span class="v">nslide · 4 条</span></div>
+            <div class="actrow"><span class="k">执行命令</span><span class="v">git status --porcelain</span></div>
+            <div class="actrow" data-s="failed"><span class="k">更新任务列表</span><span class="v">在 Chromium 复现接缝 · 失败</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="note">
+  三处取舍：<b>高度不再补间</b>（直接切换，0 ms）；<b>箭头不旋转</b>，改成换字符 <code>▸</code> → <code>▾</code>——
+  旋转是运动，换形是状态；<b>内容不淡入</b>，直接可读。开合仍然完全可辨，
+  靠的是箭头形状与内容有无，而不是那段动画。
+</p>
+
+<h2>五、状态补齐</h2>
+<div class="statesGrid">
+  <div class="stateCard" data-s="running">
+    <div class="thead">
+      <span class="face">◧</span>
+      <div class="metaCol"><span class="who">Claude Code</span><span class="pill" data-s="running"><i></i>执行中</span></div>
+      <span class="where">/Users/zhaoxu/…/nslide</span>
+    </div>
+    <div class="skel" style="width: 74%"></div>
+    <div class="skel" style="width: 52%"></div>
+  </div>
+  <div class="stateCard" data-s="done">
+    <div class="thead">
+      <span class="face">◧</span>
+      <div class="metaCol"><span class="who">Claude Code</span><span class="pill" data-s="done"><i></i>已完成</span></div>
+      <span class="where">/Users/zhaoxu/…/nslide</span>
+    </div>
+    <div style="font-size: var(--fs-sm); margin-top: 6px">接缝已在 Chromium 复现，根因是切片合成后那次 <code>drawImage</code> 的小数定位。</div>
+  </div>
+  <div class="stateCard" data-s="failed">
+    <div class="thead">
+      <span class="face">◧</span>
+      <div class="metaCol"><span class="who">Claude Code</span><span class="pill" data-s="failed"><i></i>执行失败</span></div>
+      <span class="where">/Users/zhaoxu/…/nslide</span>
+    </div>
+    <div class="fail">Claude Code 没有交回结论。请确认它在本机可以正常启动并已完成登录。</div>
+    <span class="btn">重新指派</span>
+  </div>
+  <div class="stateCard" data-s="stopped">
+    <div class="thead">
+      <span class="face">◧</span>
+      <div class="metaCol"><span class="who">Claude Code</span><span class="pill" data-s="stopped"><i></i>已停止</span></div>
+      <span class="where">/Users/zhaoxu/…/nslide</span>
+    </div>
+    <div style="font-size: var(--fs-sm); margin-top: 6px; color: hsl(var(--foreground) / 0.65)">已停止，产出保留到停止那一刻。</div>
+  </div>
+  <div class="stateCard" data-s="queued">
+    <div class="thead">
+      <span class="face">◧</span>
+      <div class="metaCol"><span class="who">Claude Code</span><span class="pill" data-s="queued"><i></i>排队中</span></div>
+      <span class="where">/Users/zhaoxu/…/nslide</span>
+    </div>
+    <div style="font-size: var(--fs-sm); margin-top: 6px; color: hsl(var(--foreground) / 0.65)">前面还有 1 项，开跑后这里会变成执行中。</div>
+  </div>
+  <div class="stateCard" style="--tone: var(--tone-slate)">
+    <div class="acts" style="margin-left: 0; border-left-style: dashed">
+      <button class="actbar"><span class="caret">▸</span><span class="actcount">0 步</span><span class="actnames" style="opacity: 0.6">这一轮没有调用任何工具</span></button>
+    </div>
+    <div style="font-size: var(--fs-2xs); color: hsl(var(--foreground) / 0.45); margin-top: 6px">
+      空动作组：折叠条仍在，但不可展开——「什么都没做」本身是信息，不该悄悄消失成一段空白。
+    </div>
+  </div>
+</div>
+<p class="note">
+  五种状态各有三处表达，与既有裁决一致：<b>左边缘色轨</b>（一眼扫到）、
+  <b>带圆点的胶囊</b>（形状＋文字）、<b>正文形态</b>（骨架 / 正文 / 错误块 / 灰字说明）。
+  色盲与暗色下立得住的是后两者。
+</p>

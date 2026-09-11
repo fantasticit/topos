@@ -187,3 +187,72 @@ it.each(['connectionId', 'conversation', 'sender', 'group'] as const)(
     });
   },
 );
+
+/*
+ * **「当前会话是哪个目标」算得出来，就得交给模型。**
+ *
+ * 实测事故（`openspec/changes/topos-external-agent/diagnosis-image-delivery.md`）：可用目标里
+ * 有三个不透明的 hex id，其中两个 `conversation` 一模一样（同一个人、同一个连接，
+ * 换过一次工作区就多出一条历史绑定，而**没有任何一处会删旧的**）。模型只能猜，
+ * 而 `Binding.sessionId` 一直算得出来——只是被 `map` 掉了。
+ *
+ * 断的是**数据**不是文案：目标表里那一格 `current` 该是 true 的只有一个，就是当前会话那条。
+ */
+it('可用目标里标得出哪一个是当前会话', async () => {
+  await withHost(async (host) => {
+    await seedBinding(host);
+    await createConnectorStore(host.process.docs, host.userId).update((state) => {
+      state.bindings.push({ ...state.bindings[0]!, id: 'legacy', sessionId: 'old-session' });
+    });
+    const [send] = await connectorTools(
+      host,
+      'w1',
+      vi.fn() as InputResponder,
+      new AbortController().signal,
+      'connector-b1',
+    );
+
+    const listed = JSON.parse(/\[.*\]/su.exec(send?.description ?? '')?.[0] ?? '[]') as readonly {
+      id: string;
+      current?: boolean;
+    }[];
+    expect(listed.map((one) => one.id)).toEqual(['b1', 'legacy']);
+    expect(listed.filter((one) => one.current === true).map((one) => one.id)).toEqual(['b1']);
+  });
+});
+
+/*
+ * **五种失败不许塌成同一句话。**
+ *
+ * `catch {}` 把越界路径 / 文件不存在 / 超 100 MB / 连接器不支持该类型 / 写入失败全吞了，
+ * 回的是同一句「请确认文件位于当前工作区、大小不超过 100 MB，且连接器支持该文件类型」。
+ * 实测那一轮里模型因此定不了因，只能换个目标反复试——试出来的"通了"是运气，不是诊断。
+ *
+ * 这一条**不钉任何一个词**：只要求两种不同的失败给出两句不同的话。钉词的用例只会让
+ * 下一次改文案连带改用例，而"分得清"才是这里真正要守的东西。
+ */
+it('两种不同的附件失败给出两句不同的话', async () => {
+  await withHost(async (host) => {
+    await seedBinding(host);
+    const [send] = await connectorTools(
+      host,
+      'w1',
+      vi.fn() as InputResponder,
+      new AbortController().signal,
+      'connector-b1',
+    );
+
+    const missing = await send?.execute(
+      { target: 'b1', files: ['out/根本没有.png'] },
+      undefined as never,
+    );
+    const outside = await send?.execute(
+      { target: 'b1', files: ['../../越界.png'] },
+      undefined as never,
+    );
+
+    expect(missing).toMatchObject({ ok: false });
+    expect(outside).toMatchObject({ ok: false });
+    expect((outside as { output: string }).output).not.toBe((missing as { output: string }).output);
+  });
+});

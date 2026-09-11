@@ -22,6 +22,7 @@ type Candidate = Omit<LocalAgentCandidate, 'version'>;
 const CANDIDATES = [
   { provider: 'claude-code', command: 'claude', displayName: 'Claude Code' },
   { provider: 'codex', command: 'codex', displayName: 'Codex' },
+  { provider: 'gemini', command: 'gemini', displayName: 'Gemini CLI' },
 ] as const satisfies readonly Candidate[];
 
 async function candidatesOf(env: Readonly<Record<string, string>>): Promise<readonly Candidate[]> {
@@ -35,15 +36,32 @@ async function candidatesOf(env: Readonly<Record<string, string>>): Promise<read
         displayName: 'Claude Code',
       },
       { provider: 'codex', command: path.join(home, '.local/bin/codex'), displayName: 'Codex' },
+      {
+        provider: 'gemini',
+        command: path.join(home, '.local/bin/gemini'),
+        displayName: 'Gemini CLI',
+      },
     );
     try {
       const versions = await readdir(path.join(home, '.nvm/versions/node'));
+      /*
+       * nvm 装的那几家都在同一个 `bin` 下。**三家一起找**：只找 Claude Code 的话，
+       * 一个用 nvm 装了 Gemini CLI 的用户在界面上看到的是"没检测到"，而它就在那儿。
+       */
       extra.push(
-        ...versions.map((version) => ({
-          provider: 'claude-code' as const,
-          command: path.join(home, '.nvm/versions/node', version, 'bin/claude'),
-          displayName: 'Claude Code',
-        })),
+        ...versions.flatMap((version) =>
+          (
+            [
+              ['claude-code', 'claude', 'Claude Code'],
+              ['codex', 'codex', 'Codex'],
+              ['gemini', 'gemini', 'Gemini CLI'],
+            ] as const
+          ).map(([provider, binary, displayName]) => ({
+            provider,
+            command: path.join(home, '.nvm/versions/node', version, 'bin', binary),
+            displayName,
+          })),
+        ),
       );
     } catch {
       // 没有 nvm 是常态，继续检查其他候选位置。

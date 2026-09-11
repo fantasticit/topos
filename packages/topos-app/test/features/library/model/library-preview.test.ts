@@ -39,3 +39,32 @@ it('HTML 按媒体类型与后备文件名进入页面预览', () => {
   expect(previewModeOf('text/plain', 'page.html')).toBe('html');
   expect(previewModeOf('application/zip', 'page.html')).toBe('degraded');
 });
+
+/*
+ * **图片按扩展名也认得出来。**
+ *
+ * `filenameModeOf` 此前只认文本、Markdown 与 HTML 三类，图片一个扩展名都没有。后果不是
+ * "少一档预览"，而是**同一个文件在两个时刻长得不一样**：内嵌文件卡折叠时手上没有内容、
+ * 媒体类型是空串，于是一张 `page-99.png` 判成 `degraded`、图标画成问号；点开取回内容之后
+ * 才变成图片。收起来它也回不去——实测里"展开再收起，卡片不是原来的样子"就包含这一格。
+ *
+ * 只在**媒体类型说不出话**（空串或 `application/octet-stream`）时才按名字猜，这与既有的
+ * 文本那几档同一条规矩：媒体类型明确说了不是图片（`application/zip`）时，名字不许翻案。
+ */
+describe('媒体类型缺席时按扩展名认图片', () => {
+  it('常见图片扩展名判成 image', () => {
+    expect(previewModeOf('', 'out/page-99.png')).toBe('image');
+    expect(previewModeOf('', 'shot.JPEG')).toBe('image');
+    expect(previewModeOf('application/octet-stream', 'a/b/cover.webp')).toBe('image');
+    expect(previewModeOf('application/octet-stream', 'icon.svg')).toBe('image');
+  });
+
+  it('媒体类型明确不是图片时，扩展名不翻案', () => {
+    expect(previewModeOf('application/zip', 'archive.png')).toBe('degraded');
+  });
+
+  it('不是图片的扩展名照旧', () => {
+    expect(previewModeOf('', 'bundle.zip')).toBe('degraded');
+    expect(previewModeOf('', 'README.md')).toBe('markdown');
+  });
+});

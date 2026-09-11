@@ -257,3 +257,51 @@ describe('额外可访问目录', () => {
     ).toThrow(/内置运行时/);
   });
 });
+
+/**
+ * **支持哪几家由 `LOCAL_AGENT_PROVIDERS` 一处说了算。**
+ *
+ * 档案解析按它拒收：一个手改出来的档案写了别的名字，必须在存进来那一刻就被挡住，
+ * 而不是等派活时才在执行体里炸——那时用户已经建好团队、写好工作项了。
+ */
+describe('本机 Agent 的第三家', () => {
+  it('Gemini CLI 的档案解析得出来', () => {
+    const profile = parseAgentProfile(
+      JSON.stringify({
+        id: 'local-gemini',
+        displayName: 'Gemini CLI',
+        description: '本机 Gemini',
+        instructions: '按工作项执行',
+        expert: 'local-gemini',
+        tools: [],
+        writable: true,
+        runtime: { kind: 'local-cli', provider: 'gemini', command: '/opt/bin/gemini' },
+      }),
+      'local-gemini',
+    );
+
+    expect(profile.runtime).toEqual({
+      kind: 'local-cli',
+      provider: 'gemini',
+      command: '/opt/bin/gemini',
+    });
+  });
+
+  it('不在表上的那些照旧当场拒收', () => {
+    expect(() =>
+      parseAgentProfile(
+        JSON.stringify({
+          id: 'x',
+          displayName: 'x',
+          description: 'x',
+          instructions: 'x',
+          expert: 'x',
+          tools: [],
+          writable: true,
+          runtime: { kind: 'local-cli', provider: 'copilot', command: '/opt/bin/copilot' },
+        }),
+        'x',
+      ),
+    ).toThrow(/copilot/);
+  });
+});

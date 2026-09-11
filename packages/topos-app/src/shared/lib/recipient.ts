@@ -5,6 +5,13 @@ export interface ComposerRecipient {
   readonly label: string;
   readonly detail?: string;
   readonly aliases?: readonly string[];
+  /**
+   * 这一位是哪一家本机命令行。**给图标用的**，内置那一位不给。
+   *
+   * 少了它，菜单里每一行只能挂同一枚通用终端图标——四行一模一样的 `>_`，图标不承担
+   * 任何区分，而这张表恰恰是"选谁来干"，区分是它唯一的工作。
+   */
+  readonly provider?: 'codex' | 'claude' | 'gemini' | undefined;
 }
 export interface ComposerRecipients {
   readonly status?: 'loading' | 'ready' | 'failed';

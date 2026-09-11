@@ -1,7 +1,7 @@
 import type { SessionLog, Tool, ToolInputSchema } from '@topos/core';
 import type { AgentProfile } from './ports.js';
 import type { ExternalManager } from './task-manager.js';
-import type { AuthorizeTask } from './task-types.js';
+import type { AuthorizeTask, ExternalTask } from './task-types.js';
 import { errorText, record } from './providers/shared.js';
 import { requiredText } from './config.js';
 import { deliverExternalInbox } from './delivery.js';
@@ -107,6 +107,7 @@ async function execute(
   }
   const id = requiredText(input.task_id, '任务标识');
   const task = await manager.repository.get(id, ownerSessionId, options.workspaceId);
+  assertAddressable(task);
   if (action === 'send') {
     return manager.send(
       id,
@@ -131,4 +132,24 @@ async function execute(
     return result;
   }
   return { task, events: await manager.options.journal.read(task) };
+}
+
+/**
+ * **成员的执行体不由这张工具面管。**
+ *
+ * 团队成员的那次执行以派活方的会话为 `ownerSessionId` 派出，于是它在派活方自己的对话面上
+ * 与一条 `@` 出来的外部任务完全同形。而这张工具面的鉴权只问「是不是同一条会话」，
+ * 于是派活方能对自己刚派出去的人按下停止——实测两次：任务起跑 5 秒与 18 秒后，
+ * 模型把它当成一次「重复派发」清理掉了，成员那一侧收到的是「这一轮被中断」。
+ *
+ * 进程的主人只有一个（D5）：成员任务的主人是团队那边的名册票据。这里一律挡住，
+ * 读写不分——`inspect` 正是上一次取消的直接诱因，它返回的那张「无主任务」把模型引到了
+ * 取消上。要看它、要停它，走工作项那一面。
+ */
+function assertAddressable(task: ExternalTask): void {
+  if (task.origin === 'member') {
+    throw new Error(
+      '这条任务是团队成员正在执行的工作项，不能在这里查看或停止。请在工作项中查看该成员的进展，或在工作项上停止这一项。',
+    );
+  }
 }

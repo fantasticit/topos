@@ -8,3 +8,14 @@ export {
   fileVisualKindOf,
   type FileVisualKind,
 } from '@/features/library/model/library-hierarchy.js';
+export {
+  libraryIndexOf,
+  libraryItemOf,
+  type LibraryIndex,
+} from '@/features/library/model/library-index.js';
+export {
+  imageMediaTypeOf,
+  previewModeOf,
+  type PreviewMode,
+  type RetrievedPayload,
+} from '@/features/library/model/library-preview.js';

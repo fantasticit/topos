@@ -21,9 +21,9 @@ export function NewEngineSession(props: {
     let disposed = false;
     void props.port
       ?.list()
-      .then((items) => {
+      .then((catalog) => {
         if (!disposed) {
-          setProfiles(items.filter((item) => item.enabled));
+          setProfiles(catalog.profiles.filter((item) => item.enabled));
         }
       })
       .catch((failure: unknown) => {

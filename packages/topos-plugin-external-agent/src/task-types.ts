@@ -1,6 +1,6 @@
 import type { BlobRef, DocStore } from '@topos/core';
 import type { WorkStore } from '@topos/plugin-work';
-import type { AgentProfile, ProviderAdapter, ProviderEvent } from './ports.js';
+import type { AgentProfile, ExternalAccess, ProviderAdapter, ProviderEvent } from './ports.js';
 import type { ExecutionDirectory, WorkspaceManager } from './workspace.js';
 
 /** 仅停止当前轮以抢先执行队列，与取消整个任务分开。 */
@@ -30,7 +30,32 @@ export interface ExternalTurnSummary {
   readonly usage?: import('./ports.js').ProviderUsage;
   readonly finishedAt?: number;
 }
+/**
+ * **这条任务是谁派的。**
+ *
+ * 缺省（不写）是用户在对话里 `@` 出来的那一次；`'member'` 是团队成员的执行体——
+ * 团长派的活，跑在成员的名义下。
+ *
+ * 这一格只做**收窄**，不做放行：带着它的任务不进派活方的对话收件箱，也不接受按任务标识
+ * 发起的外部 Agent 工具动作（见 `tools.ts`）。少了它，成员任务在团长自己的对话面上与一条
+ * `@` 出来的任务完全同形，而团长手里正好有 `external_agent_cancel`——实测两次，
+ * 任务起跑 5 秒与 18 秒后被团长当成「重复派发」清理掉了。
+ * 原委见 `openspec/changes/topos-team-external-convergence/diagnosis-team-dispatch.md`。
+ */
+export type ExternalTaskOrigin = 'member';
 export interface ExternalTask {
+  readonly origin?: ExternalTaskOrigin;
+  /**
+   * **这条任务挂在哪位成员名下**（`origin === 'member'` 时才有）。
+   *
+   * 与 `profile.name` 是两个问题：那一格答"跑在谁身上"（`Claude Code` 这个产品），
+   * 这一格答"团里的哪个位置领的这件活"（`复核` / `勘察`）。合成一格，同一个产品上的
+   * 两位成员在屏幕上就是同一个人——而团队这一屏唯一要回答的问题就是"这一段属于谁"。
+   *
+   * **不带工作项标识**：那是写给模型看的不透明串，界面拿它没有用；成员名本身就是
+   * 用户在团队配置里读得懂的那个名字（`rules/user-facing-copy.md`）。
+   */
+  readonly member?: string;
   readonly settlements?: readonly {
     readonly instruction: TaskInstruction;
     readonly status: 'failed' | 'cancelled';
@@ -47,6 +72,11 @@ export interface ExternalTask {
   readonly task: string;
   readonly directory: ExecutionDirectory;
   readonly permission: 'unrestricted-task';
+  /**
+   * 见 {@link DispatchExternalTask.access}。**存在任务上而不是指令上**：档位是这次任务
+   * 的边界，追加的那一句用的是同一档——每条指令各带一份，等于让第二句话可以比第一句更宽。
+   */
+  readonly access?: ExternalAccess;
   readonly createdAt: number;
   readonly updatedAt: number;
   readonly revision: number;
@@ -109,7 +139,22 @@ export interface ExternalManagerOptions {
   ) => Promise<void>;
 }
 export interface DispatchExternalTask {
+  /** 见 {@link ExternalTaskOrigin}。缺省即「用户 @ 出来的那一次」。 */
+  readonly origin?: ExternalTaskOrigin;
+  /** 见 {@link ExternalTask.member}。只有成员派出的那条任务写它。 */
+  readonly member?: string;
   readonly delivery?: 'conversation';
+  /**
+   * 这一位在本机能做到什么份上（见 `ports.ts` 的 `ExternalAccess`）。
+   *
+   * **与 `permission` 是两件事**：那一格答"用户点没点过同意"（`unrestricted-task` 这条
+   * 既有的授权标记），这一格答"跑起来之后能做什么"。合成一格就表达不了团队那条路——
+   * 派活的是团长（一个模型），而成员的边界由用户事先在 Agent 档案里定死。
+   *
+   * **不给即最宽档**：`@` 出来的外部 Agent 那条路上用户刚刚亲手授权过那一次，
+   * 它此前就是这么跑的。
+   */
+  readonly access?: ExternalAccess;
   readonly inputId?: string;
   readonly ownerSessionId: string;
   readonly sessionId: string;

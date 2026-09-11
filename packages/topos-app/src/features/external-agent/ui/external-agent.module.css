@@ -286,9 +286,25 @@ dl.details {
   margin-top: 4px;
   color: hsl(var(--foreground) / 0.65);
   font-size: var(--fs-xs);
+  /*
+   * **这一行现在最多有三格**（状态 / 版本 / 检查于），卡片在窄栅格里只有三百来像素。
+   * 不许换行的话第三格会被挤成省略号——而它恰恰是这次要让用户看见的那一格。
+   * 行距用 `4px`，换行之后两行不至于粘在一起。
+   */
+  flex-wrap: wrap;
+  gap: 4px 7px;
 }
+/*
+ * 状态那一枚是 antd 的文本按钮（`type="text"`），不是手写 `<button>`——本仓的界面门禁
+ * 扫源码禁手写按钮（`chrome-button.test.tsx`），理由是 hover 时手写的那些会自己改边框
+ * 宽度，与全局按钮态对不上。
+ *
+ * 这里仍要压掉 antd 的内边距与最小高度：它是一行贴着版本号的状态文字，不是一枚控件。
+ */
 .healthButton {
   padding: 0;
+  height: auto;
+  min-width: 0;
   border: none;
   background: transparent;
   font: inherit;

@@ -98,7 +98,7 @@ export function LocalDiscoveryView(props: {
           <h3 className={styles.subhead}>可添加 · {items.length}</h3>
           {items.map((item) => (
             <div className={styles.runtimeRow} key={`${item.provider}-${item.command}`}>
-              <AgentBadge name={item.displayName} runtime="local-cli" />
+              <AgentBadge name={item.displayName} runtime="local-cli" provider={item.provider} />
               <div>
                 <strong>{item.displayName}</strong>
                 <span>

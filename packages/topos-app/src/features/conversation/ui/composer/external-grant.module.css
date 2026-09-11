@@ -1,0 +1,245 @@
+/*
+ * 输入框上方那条授权行。**颜色全部走 tokens.css 的 token**，一处字面量都没有，
+ * 亮 / 暗两档共用同一份规则（`--tone-*` 与 `--danger` 各自已经按两档调过一遍）。
+ *
+ * 底色按档位换：只读走中性、可修改工作目录走青、不受限制走琥珀、出问题走告警色。
+ * **只做很淡的一层底**（6%–7%），不是一块彩色面板：这一行就在输入框下沿，
+ * 一块饱和底会把它读成一条错误提示，而绝大多数时候它不是。
+ */
+.grant {
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--tone-amber) / 0.06);
+  /*
+   * **底色不许漫出外壳的圆角。** 这一行是输入框外壳的最后一个孩子，而外壳是圆角的；
+   * 自己不收角的话，那层淡底会在左右两个下角外面各露出一块方角。
+   *
+   * 取的是外壳自己传下来的 `--composer-radius`，不是再写一遍字面量：外壳换圆角
+   * 这一行自动跟上。**先前写的是 `border-radius: inherit`，实测没生效**——
+   * 这一行不是圆角那一层的直接子节点，中间还隔着一层，`inherit` 拿到的是 0。
+   */
+  border-end-start-radius: var(--composer-radius, 0);
+  border-end-end-radius: var(--composer-radius, 0);
+}
+
+.grant[data-external-grant-level='read-only'] {
+  background: hsl(var(--tone-slate) / 0.06);
+}
+
+.grant[data-external-grant-level='workspace-write'] {
+  background: hsl(var(--tone-teal) / 0.06);
+}
+
+.grant[data-external-grant-state='problem'] {
+  background: hsl(var(--danger) / 0.07);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.grant[data-external-grant-open='true'] .head {
+  background: var(--hover-bg);
+  transition: background var(--motion);
+}
+
+.mark {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: hsl(var(--tone-amber));
+  line-height: 1;
+}
+
+.grant[data-external-grant-level='read-only'] .mark {
+  color: hsl(var(--tone-slate));
+}
+
+.grant[data-external-grant-level='workspace-write'] .mark {
+  color: hsl(var(--tone-teal));
+}
+
+.grant[data-external-grant-state='problem'] .mark {
+  color: hsl(var(--danger));
+}
+
+/* 这一句是整格的主语：交给谁、什么范围、什么时候生效、管多久。 */
+.summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: hsl(var(--foreground) / 0.75);
+  font-size: var(--fs-2xs);
+}
+
+.summary strong {
+  color: hsl(var(--foreground) / 0.92);
+  font-weight: 600;
+}
+
+/* 范围那个词跟着档位换色，与左侧那枚标记同源——两处一起变才读得出"这是同一件事"。 */
+.scope {
+  color: hsl(var(--tone-amber));
+  font-style: normal;
+  font-weight: 600;
+}
+
+.grant[data-external-grant-level='read-only'] .scope {
+  color: hsl(var(--tone-slate));
+}
+
+.grant[data-external-grant-level='workspace-write'] .scope {
+  color: hsl(var(--tone-teal));
+}
+
+/* 「仅本次任务」这一枚是事实不是按钮：给它一圈细边，与旁边可点的东西分得开。 */
+.term {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-pill);
+  color: hsl(var(--foreground) / 0.55);
+  white-space: nowrap;
+}
+
+.disclose:global(.ant-btn) {
+  flex: 0 0 auto;
+  height: auto;
+  padding: 1px 7px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground) / 0.7);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
+
+.disclose:global(.ant-btn):hover {
+  background: var(--hover-bg);
+  color: hsl(var(--foreground) / 0.9);
+}
+
+.caret {
+  transition: transform var(--motion);
+}
+
+.grant[data-external-grant-open='true'] .caret {
+  transform: rotate(180deg);
+}
+
+/*
+ * 展开体。**高度靠 grid-template-rows 0fr → 1fr**，不靠 max-height 猜一个够大的数：
+ * 猜小了长内容被裁掉，猜大了收起那一下先空跑一段。方向一律向下——收起行本身位置不动，
+ * 因此收回时视线回得去。
+ */
+.body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.grant[data-external-grant-open='true'] .body {
+  grid-template-rows: 1fr;
+}
+
+.inner {
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 100ms linear,
+    transform 100ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.grant[data-external-grant-open='true'] .inner {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 140ms linear 60ms,
+    transform 140ms cubic-bezier(0.2, 0, 0, 1) 60ms;
+}
+
+.facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 2px 10px 10px 31px;
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: start;
+}
+
+.factTerm {
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-2xs);
+}
+
+.factValue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  margin: 0;
+  color: hsl(var(--foreground) / 0.85);
+  font-size: var(--fs-2xs);
+}
+
+.value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 说明单独占一行：它是上面那格的注解，与之并排会跟可点的控件争同一条基线。 */
+.hint {
+  flex: 1 0 100%;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.fixed {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground) / 0.5);
+}
+
+.path {
+  display: block;
+  flex: 1 0 100%;
+  font-family: var(--font-mono);
+  word-break: break-all;
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 10px 9px;
+}
+
+/*
+ * **减少动态效果：只停过渡，不改结果。** 展开后的结构与不减少时逐字相同；
+ * 位置关系改由三样静止即可辨的标记接住——箭头方向、收起行底色、这条分隔线。
+ * 不写 0ms 的 transition 假装还有过渡。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .inner,
+  .caret,
+  .grant[data-external-grant-open='true'] .head,
+  .grant[data-external-grant-open='true'] .inner {
+    transition: none;
+  }
+
+  .grant[data-external-grant-open='true'] .inner {
+    border-top: 1px solid hsl(var(--border));
+  }
+}

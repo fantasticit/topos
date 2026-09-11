@@ -1,7 +1,7 @@
-import type { AgentProfile } from '../agent-profile.js';
+import type { AgentProfile, LocalAgentProvider } from '../agent-profile.js';
 
 export interface LocalAgentView {
-  readonly provider: 'claude-code' | 'codex';
+  readonly provider: LocalAgentProvider;
   readonly command: string;
   readonly displayName: string;
   readonly version: string;

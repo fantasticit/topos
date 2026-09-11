@@ -14,18 +14,22 @@
  * 收录不是「把工作区所有文件都收进来」：只有**这个目录**里的东西才是交付物，
  * 临时脚本、依赖目录与日志留在工作区别处，一个都不进资料库。
  *
- * **这里曾经有过第三条：一道体量闸门（超过 200 份整批不收）。它被撤掉了**，裁决与代价
- * 写在 `openspec/changes/topos-artifact-collect-guard/design.md` 的 D1–D3b。撤的理由是它
- * 会把一次合法的大交付整批拒收，而用户拿不到任何东西；留下的代价也写在那里，一句话：
- * 交付目录里躺着什么，资料库和对象库就照单全收多大——**别在这里重新发明它**，要治先去
- * 读那份 change 的「已知口子」。
+ * **第三条曾经是「超过 200 份整批不收」，那一道已被撤销**（裁决在
+ * `openspec/changes/topos-artifact-collect-guard/design.md` 的 D1–D3b）：它会把一次合法的
+ * 大交付整批拒收，而用户拿不到任何东西。**不要把它重新发明回来。**
+ *
+ * 现在这里有的是**两道形态不同的护栏**（`collect-policy.ts`，裁决在
+ * `openspec/changes/topos-library-scale-guard/design.md`）：一份「根本不是交付物」的
+ * 忽略清单（判据是这个文件由谁写下，不是它多大、什么后缀），以及一条**收满即停**的
+ * 单轮上限——超限的用户拿到 `COLLECT_ROUND_LIMIT` 份加一条通知，而不是零份。
  */
 import path from 'node:path';
 
+import { COLLECT_ROUND_LIMIT, isIgnoredCollectPath } from './collect-policy.js';
 import { digestOf } from './digest.js';
 import type { ArtifactFs } from './ports.js';
 import type { PublishArtifactInput } from './publish.js';
-import { resolveAutoSupersedes } from './version.js';
+import { headsOf } from './version.js';
 import type { Artifact, ArtifactId, ArtifactOrigin } from './types.js';
 
 /**
@@ -61,12 +65,60 @@ export interface CollectOutputInput {
   /** 本次收录的溯源，`via` 由本模块填成 `output-dir`。 */
   readonly origin: Omit<ArtifactOrigin, 'via'>;
   readonly labels?: readonly string[] | undefined;
+  /**
+   * 跨轮次复用的摘要缓存，**由调用方持有**（见 {@link CollectedDigest}）。
+   *
+   * 不给即每一轮把整个交付目录重读一遍——那正是从前的行为，因此这一格缺席时
+   * 本模块逐字与改动前相同。
+   */
+  readonly digests?: DigestCache | undefined;
+  /**
+   * 单轮收录上限，缺省 {@link COLLECT_ROUND_LIMIT}。**可覆盖只为让用例说得清**——
+   * 用例要造 501 个文件才碰得到缺省值，而那测的是文件系统不是这里的判据。
+   */
+  readonly limit?: number | undefined;
 }
+
+/**
+ * 一个文件上一轮算出来的摘要，连同**当时**的尺寸与修改时刻。
+ *
+ * 判据是这两样而不是路径本身：内容真的变了，尺寸与时刻必变其一——同一毫秒内的改写由
+ * 尺寸兜住，尺寸不变的改写由时刻兜住。两样都没变时这一轮不必再读它的字节。
+ *
+ * **这不是「扫过一次就不管了」**：`touch` 一下会让时刻变、于是重读重算，而重算出来的
+ * 摘要与从前相同，「内容没变不产生新版本」那条照常成立。缓存省下的只有读盘与哈希。
+ */
+export interface CollectedDigest {
+  readonly bytes: number;
+  readonly modifiedAt: number;
+  readonly digest: string;
+}
+
+/**
+ * 摘要缓存的形状。**调用方持有**，因为它的作用域是「一次运行的多个轮次」，
+ * 而本模块每一轮被调用一次——存在模块里就成了一张只增不减、跨工作区共用的表。
+ */
+export type DigestCache = Map<string, CollectedDigest>;
 
 export interface CollectedArtifact {
   readonly artifact: Artifact;
   /** 是否串上了同会话同名的上一版。 */
   readonly supersededPrevious: boolean;
+}
+
+/**
+ * 一轮收录的结果。**「没收的有几份」必须交出去**，不能只回收到的那些：
+ * 调用方要据它发通知（`register.ts`），而静默少收正是本仓明令禁止的形态。
+ */
+export interface CollectOutcome {
+  readonly collected: readonly CollectedArtifact[];
+  /**
+   * 撞上单轮上限之后**没有收录**的候选文件数；没撞上即 0。
+   *
+   * 数的是"还剩几个没看"，不是"目录里有几个"：忽略规则挡掉的那些与早已收过的那些
+   * 都不在里面——把它们算进去，用户会照着一个虚高的数字去整理一个其实没问题的目录。
+   */
+  readonly skipped: number;
 }
 
 /** 名称即相对输出目录的路径，统一用 `/`：层级是有意义的，`report/2024/q1.csv` 不该被压平。 */
@@ -83,24 +135,41 @@ function nameOf(dir: string, file: string): string {
  * 名字不同但摘要相同也不收录：显式发布用人读的名字、目录收录再用文件名，会把
  * 同一份东西并排成两条。
  */
-export async function collectOutputDir(
-  input: CollectOutputInput,
-): Promise<readonly CollectedArtifact[]> {
-  const files = await input.fs.listFiles(input.dir);
+export async function collectOutputDir(input: CollectOutputInput): Promise<CollectOutcome> {
+  const listed = await input.fs.listFiles(input.dir);
+  /*
+   * **忽略规则在这里就把候选削掉**，而不是在循环里补一个 `continue`：削在前面，
+   * 「还剩几份没收」那个数字才不会把访达的 `.DS_Store` 与 `node_modules/` 里的
+   * 几万个文件算进去——那个数字是要给用户看的。判据本身写在 `collect-policy.ts`，
+   * 一处常量，不散成几个 if。
+   */
+  const files = listed.filter((file) => !isIgnoredCollectPath(nameOf(input.dir, file.path)));
   if (files.length === 0) {
-    return [];
+    return { collected: [], skipped: 0 };
   }
-  const existing = await input.library.search({ includeHistory: true, includeCleaned: true });
-  const known: Artifact[] = existing.map((entry) => entry.artifact);
-  const cleaned = new Set<ArtifactId>(
-    existing.filter((entry) => entry.status === 'cleaned').map((entry) => entry.artifact.id),
-  );
+  const known = await indexExisting(input.library, input.origin.sessionId);
 
+  const limit = input.limit ?? COLLECT_ROUND_LIMIT;
   const collected: CollectedArtifact[] = [];
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
+    /*
+     * **收满即停，并把剩下几份交出去。**
+     *
+     * 数的是**真的发布出去的份数**（`collected.length`），不是扫过几个：没变过的
+     * 文件在下面那一步就被判成"收过了"，一个安静躺着的大目录因此不会每轮都撞线。
+     *
+     * 这不是那道被撤销的「整批不收」闸门（design D1–D3b）：那一档超限的用户拿到
+     * **零份**，这一档拿到 `limit` 份，外加一条说得出下一步的通知。
+     */
+    if (collected.length >= limit) {
+      return { collected, skipped: files.length - index };
+    }
     const name = nameOf(input.dir, file.path);
-    const content = await input.fs.readBytes(file.path);
-    const digest = await digestOf(content);
+    /*
+     * **先拿摘要，字节能省则省。** 一个没动过的文件的摘要上一轮已经算过，而它接下来
+     * 多半只会被判成「收过了」then `continue`——那条路上一个字节都不必读。
+     */
+    const content = await cachedDigestOf(input, file);
     /*
      * **「这份内容收过没有」不问是谁收的。**
      *
@@ -114,7 +183,7 @@ export async function collectOutputDir(
      *
      * 内容寻址的库天然是工作区级的，因此这个问题也只能在工作区级上问。**会话是
      * 「这一版取代谁」的作用域，不是「这份东西存在没有」的作用域**——前一条留在
-     * `resolveAutoSupersedes` 里，一个字没动。
+     * `known.headOf` 里，判据一个字没动。
      *
      * **后来又有一次报告长得几乎一样，但不是同一件事**，别把两者混在一起：
      * 「任务 a 发起了多个子代理，这时候我发起了新的任务 b，任务 b 里显示了任务 a
@@ -123,26 +192,99 @@ export async function collectOutputDir(
      * `composition/agent.ts` 的 `attachOutputCollector`。本处这条判据一个字没动——
      * 往这里加会话判据只会把上面那个 bug 原样复活。
      */
-    const already =
-      known.find((artifact) => artifact.digest === digest && !cleaned.has(artifact.id)) !==
-      undefined;
-    if (already) {
+    if (known.hasDigest(content.digest)) {
       continue;
     }
-    const previousId = resolveAutoSupersedes({
-      artifacts: known,
-      name,
-      sessionId: input.origin.sessionId,
-    });
+    const previousId = known.headOf(name);
     const artifact = await input.library.publish({
-      content,
+      content: content.bytes ?? (await input.fs.readBytes(file.path)),
       name,
       origin: { ...input.origin, via: 'output-dir' },
       ...(input.labels === undefined ? {} : { labels: input.labels }),
       ...(previousId === undefined ? {} : { supersedes: previousId }),
     });
-    known.push(artifact);
+    known.add(artifact);
     collected.push({ artifact, supersededPrevious: previousId !== undefined });
   }
-  return collected;
+  return { collected, skipped: 0 };
+}
+
+/**
+ * 这个文件此刻的摘要，**能不读就不读**。
+ *
+ * 交出字节的那一半是可空的：命中缓存时手上只有摘要，而那一路上多半根本用不着字节
+ * （收过了就 `continue`）。真要发布时调用点再补一次读——命中缓存却仍要发布，
+ * 只发生在这份内容被清理过或从未入库的那几个文件上。
+ */
+async function cachedDigestOf(
+  input: CollectOutputInput,
+  file: { readonly path: string; readonly bytes: number; readonly modifiedAt: number },
+): Promise<{ readonly digest: string; readonly bytes?: Uint8Array | undefined }> {
+  const cached = input.digests?.get(file.path);
+  if (cached?.bytes === file.bytes && cached.modifiedAt === file.modifiedAt) {
+    return { digest: cached.digest };
+  }
+  const bytes = await input.fs.readBytes(file.path);
+  const digest = await digestOf(bytes);
+  input.digests?.set(file.path, { bytes: file.bytes, modifiedAt: file.modifiedAt, digest });
+  return { digest, bytes };
+}
+
+/**
+ * 库里已有的那些，**按这一趟真正要问的两个问题各建一张表**。
+ *
+ * 从前这两问都是在一个数组上线性找：「这份内容收过没有」是 `find`，「这一版取代谁」
+ * 每次还要先把全库跑一遍 `headsOf`。于是代价是 O(文件数 × 库条目数)——实测事故那次
+ * 是 74,349 × 61,134，一轮收尾在事件循环里空转好几分钟，而运行正卡在这一步收不了场。
+ *
+ * **两张表都是等价重构，判据一个字没改**：同摘要取先出现的那一条（`find` 的语义）、
+ * 同名同会话取最后创建的那一条（`resolveAutoSupersedes` 的语义，见那里的说明）。
+ */
+function indexExisting(
+  library: CollectorLibrary,
+  sessionId: string,
+): Promise<{
+  hasDigest(digest: string): boolean;
+  headOf(name: string): ArtifactId | undefined;
+  add(artifact: Artifact): void;
+}> {
+  return library
+    .search({ includeHistory: true, includeCleaned: true })
+    .then((existing) => buildIndex(existing, sessionId));
+}
+
+function buildIndex(
+  existing: readonly { readonly artifact: Artifact; readonly status: string }[],
+  sessionId: string,
+): {
+  hasDigest(digest: string): boolean;
+  headOf(name: string): ArtifactId | undefined;
+  add(artifact: Artifact): void;
+} {
+  const artifacts = existing.map((entry) => entry.artifact);
+  const cleaned = new Set<ArtifactId>(
+    existing.filter((entry) => entry.status === 'cleaned').map((entry) => entry.artifact.id),
+  );
+  const digests = new Set<string>();
+  for (const artifact of artifacts) {
+    if (!cleaned.has(artifact.id)) {
+      digests.add(artifact.digest);
+    }
+  }
+  // 同名同会话的链头：数组按创建顺序，后写的覆盖先写的，于是留下的正是「最后创建的那条」。
+  const heads = new Map<string, ArtifactId>();
+  for (const artifact of headsOf(artifacts)) {
+    if (artifact.origin.sessionId === sessionId) {
+      heads.set(artifact.name, artifact.id);
+    }
+  }
+  return {
+    hasDigest: (digest) => digests.has(digest),
+    headOf: (name) => heads.get(name),
+    add: (artifact): void => {
+      digests.add(artifact.digest);
+      // 新发布的这一条取代了同名那一条，它自己成为新的链头（它的会话就是本次会话）。
+      heads.set(artifact.name, artifact.id);
+    },
+  };
 }

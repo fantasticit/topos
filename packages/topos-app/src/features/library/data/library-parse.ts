@@ -1,6 +1,42 @@
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { asRows } from '@/shared/lib/parse-rows.js';
 
+/**
+ * 一页产物：**行 + 宿主按上限没回的件数**。
+ *
+ * 实测事故：一条会话下面躺着 61,094 件产物，`library.search-all { sessionId }` 答出
+ * 38.5 MB，整份进 webview、进 React 状态——打开那条会话就是白屏。上限因此在宿主
+ * 那一侧生效（`topos-host/src/library-rpc.ts` 的 `libraryPageOf`）。
+ *
+ * **没回的那几件必须有个落点**：截断之后界面要说得出「共 N 件，此处显示最近 M 件」。
+ * 少了它，降级就成了静默少显示，而用户会以为产物丢了。
+ */
+export interface LibraryPage {
+  readonly rows: LibraryRow[];
+  /** 宿主按上限**没有回**的件数。0 即这一份是全的。 */
+  readonly omitted: number;
+}
+
+/**
+ * 线上那份东西 → 一页产物。**两种形状都认**。
+ *
+ * 老版本 sidecar 回的是裸数组（那时还没有上限这回事），当成"全的"处理即可——
+ * 把它判成非法会让整页在一次版本错配上塌掉，而代价至多是没有那句降级交代。
+ */
+export function asLibraryPage(value: unknown): LibraryPage {
+  if (Array.isArray(value)) {
+    return { rows: asLibrary(value), omitted: 0 };
+  }
+  if (typeof value !== 'object' || value === null) {
+    return { rows: [], omitted: 0 };
+  }
+  const page = value as { items?: unknown; total?: unknown };
+  const rows = asLibrary(page.items);
+  const total = typeof page.total === 'number' ? page.total : rows.length;
+  // 夹到非负：总数比行数还小只可能是宿主答错了，而一个负数会在界面上印出来。
+  return { rows, omitted: Math.max(0, total - rows.length) };
+}
+
 export function asLibrary(value: unknown): LibraryRow[] {
   return asRows(value).flatMap((row) => {
     if (typeof row !== 'object' || row === null) {

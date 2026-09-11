@@ -1,3 +1,16 @@
+/*
+ * **整块协作面是一张内容面（`--card`），不是窗口底（`--background`）。**
+ *
+ * 它右边紧挨着的是应用的主导航，那一栏用的是窗口底色。两边都用同一档灰时，协作面看上去
+ * 像是主导航的延伸，而它其实是"打开的那件东西"。面内的分栏交给 1px 边框——
+ * DESIGN.md 那条「一层边界表达一层归属」。
+ *
+ * **容器查询的锚点也在这里。** 面内那些栏宽（导轨 210px、成员栏 270px）是按**这块面**
+ * 的宽度取舍的，而不是窗口宽度：窗口再宽，主导航与分区导航先各吃掉一截，剩给群聊的
+ * 可能只有一半。从前那几个断点问的是 `@media`（视口），于是一个 1200pt 的窗口不触发
+ * 任何断点，而群聊实际只分到 700pt——三栏 840px 的下限溢出去，右边那栏被
+ * `overflow: hidden` 齐刷刷切掉，用户看到的是"群成员那一列少了一半"。
+ */
 .workbench {
   display: grid;
   width: 100%;
@@ -7,6 +20,8 @@
   overflow: hidden;
   background: hsl(var(--card));
   color: hsl(var(--foreground));
+  container-type: inline-size;
+  container-name: collaboration;
 }
 
 .topbar {
@@ -15,7 +30,7 @@
   gap: 9px;
   padding: 0 18px;
   border-bottom: 1px solid hsl(var(--border));
-  background: hsl(var(--background));
+  background: hsl(var(--card));
   font-size: var(--fs-sm);
   -webkit-user-select: none;
   user-select: none;
@@ -52,7 +67,7 @@
   flex-direction: column;
   padding: 18px 10px 12px;
   border-right: 1px solid hsl(var(--border));
-  background: hsl(var(--background));
+  background: hsl(var(--card));
 }
 .sectionNav > header {
   padding: 0 8px 18px;
@@ -594,6 +609,11 @@
   gap: 0 !important;
   justify-content: flex-start;
 }
+/*
+ * 堆叠里相邻两枚靠这一圈与卡片同色的环分开。**品牌标志那一支也走 `.agentBadge`**
+ * （见文件末尾 `[data-face='brand']`），因此这一条对它同样生效——它曾经是另一个类，
+ * 结果就是这一排里唯独它没有环、比邻居宽 4px。
+ */
 .teamAvatars .agentBadge {
   border: 2px solid hsl(var(--card));
 }
@@ -755,7 +775,7 @@
   overflow: hidden;
   padding: 18px 10px 10px;
   border-right: 1px solid hsl(var(--border));
-  background: hsl(var(--background));
+  background: hsl(var(--card));
 }
 .groupRail header {
   padding: 0 6px 14px;
@@ -997,6 +1017,11 @@
 .memberDots {
   display: flex;
 }
+/*
+ * 群聊头顶那一排比目录里的小一档，并靠 -5px 相互压叠。**品牌标志那一支也走
+ * `.agentBadge`**（见文件末尾 `[data-face='brand']`），因此这一条对它同样生效——
+ * 它曾经是另一个类，结果就是这一排里它是 34px 的独立方块，邻居是 27px 的压叠环。
+ */
 .memberDots .agentBadge {
   width: 27px;
   height: 27px;
@@ -1189,7 +1214,7 @@
   min-height: 0;
   overflow: auto;
   border-left: 1px solid hsl(var(--border));
-  background: hsl(var(--background));
+  background: hsl(var(--card));
 }
 .roster > header {
   display: flex;
@@ -1257,7 +1282,7 @@
   margin: 0;
 }
 
-@media (max-width: 1180px) {
+@container collaboration (max-width: 1180px) {
   .groupChat {
     grid-template-columns: 190px minmax(360px, 1fr);
   }
@@ -1276,7 +1301,7 @@
   }
 }
 
-@media (max-width: 900px) {
+@container collaboration (max-width: 900px) {
   .workbenchBody {
     grid-template-columns: 72px minmax(0, 1fr);
   }
@@ -1382,7 +1407,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@container collaboration (max-width: 640px) {
   .topbar {
     padding-inline: 12px;
   }
@@ -1432,7 +1457,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-@media (max-width: 960px) {
+@container collaboration (max-width: 960px) {
   .overrideRow {
     grid-template-columns: 1fr;
   }
@@ -1449,4 +1474,48 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+
+/*
+ * **品牌标志那一支：只写它与内置那几位的差别，槽本身不再抄一遍。**
+ *
+ * 它此前是一个自成一格的 `.brandFace`，把 `.agentBadge` 的尺寸、圆角、居中抄了一份。
+ * 抄下来的那一刻是齐的，但槽的尺寸不止写在一处——头像成堆的两处还会改它
+ * （`.memberDots .agentBadge` 压到 27px、`.teamAvatars .agentBadge` 补一圈分隔环），
+ * 而那两条都按 `.agentBadge` 选。品牌那一枚于是一条都没吃到：群聊头顶那一排实测
+ * 34px 裸槽 vs 邻居 27px 带环槽，差 7px，还不参与 -5px 的相互压叠。
+ *
+ * 现在它就是 `.agentBadge`，`data-face="brand"` 只承载两处差别——底色与图形尺寸。
+ *
+ * **底色是中性灰而不是那九档 `tone-*`**：品牌标志自带颜色，再垫一层语义色就是两层色
+ * 抢同一处。中性灰不构成抢色，它只提供一个槽。**这一层底不能省**——它最初写成了裸槽，
+ * 实测当场露馅：堆叠里分开相邻两枚靠的正是底色，没有底的那两枚直接融进卡片白底，
+ * 用户看到的是「agent icon 背景掉了」。
+ */
+.agentBadge[data-face='brand'] {
+  background: hsl(var(--muted));
+}
+
+/*
+ * **按图形的墨迹外框对齐，不是按 svg 的框对齐。**
+ *
+ * 两种图形的 viewBox 都是 24，但画进去的东西差一圈：lucide 在 24 的格子里留一格留白、
+ * 描边再向外半格，实测墨迹外框是 **22/24**；品牌标志一律画满，墨迹外框就是 24/24。
+ * 于是把 `width/height` 都设成 18px 并不齐——canvas 逐像素量过：
+ *
+ *   lucide 18px  → 墨迹 16.50 × 16.50（sparkles）／16.50 × 13.50（bot）
+ *   品牌  18px   → 墨迹 18.00 × 18.00（codex）／18.00 × 11.25（claude）
+ *
+ * 换算过来是 18 × 22/24 = 16.5px，取整到 **16px**（整像素才有干净的栅格边，且这半个
+ * 像素的欠量正好把实心图形压轻一点——codex 那枚是一整块不透明的圆角方，墨迹面积
+ * 249px² 对 bot 的 81px²，面积是追不平的，能追平的只有外框）。
+ */
+.agentBadge[data-face='brand'] svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Codex 的标志是单色的，暗色下反相才看得见。与配置页、`@` 菜单同一条处理。 */
+:global([data-scheme='dark']) .agentBadge[data-face='brand'] [data-agent-product-icon='codex'] {
+  filter: invert(1);
 }

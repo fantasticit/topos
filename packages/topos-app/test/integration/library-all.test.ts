@@ -66,18 +66,18 @@ describe('跨工作空间的资料库', () => {
   it('每行带着出处——总览里同名文件得分得清', async () => {
     const bridge = fakeBridge([ROW, { ...ROW, id: 'a2', workspaceId: 'w2' }]);
 
-    const rows = await loadAllArtifacts(bridge);
+    const page = await loadAllArtifacts(bridge);
 
-    expect(rows.map((one) => one.workspaceId)).toEqual(['w1', 'w2']);
-    expect(rows.map((one) => one.runId)).toEqual(['r1', 'r1']);
+    expect(page.rows.map((one) => one.workspaceId)).toEqual(['w1', 'w2']);
+    expect(page.rows.map((one) => one.runId)).toEqual(['r1', 'r1']);
   });
 
   it('缺字段的行整条丢掉，不是拿默认值顶上——一条坏数据不该冒充一件产物', async () => {
     const bridge = fakeBridge([{ name: '没有 id' }, ROW]);
 
-    const rows = await loadAllArtifacts(bridge);
+    const page = await loadAllArtifacts(bridge);
 
-    expect(rows.map((one) => one.id)).toEqual(['a1']);
+    expect(page.rows.map((one) => one.id)).toEqual(['a1']);
   });
 
   it('hydrate 工作区不调用 library.search 覆盖总表', async () => {
@@ -108,6 +108,6 @@ describe('跨工作空间的资料库', () => {
       detach: vi.fn(),
     } as never as HostBridge;
 
-    await expect(loadAllArtifacts(bridge)).resolves.toEqual([]);
+    await expect(loadAllArtifacts(bridge)).resolves.toEqual({ rows: [], omitted: 0 });
   });
 });

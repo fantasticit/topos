@@ -418,7 +418,7 @@ describe('控制面响应解析', () => {
      * 残缺行整条丢掉、合法行原样留下——那件事发生在 `asLibrary` 里，与谁在什么时候
      * 调它无关。所以判据照旧，只是不再假装它发生在开场那几问里。
      */
-    expect((await loadAllArtifacts(host)).map((row) => row.status)).toEqual(['cleaned']);
+    expect((await loadAllArtifacts(host)).rows.map((row) => row.status)).toEqual(['cleaned']);
     const selected = await ensureWorkspace(host, 'w1', state.workspaces);
     const session = await startSession(host, selected.id);
     const models = modelListOf({ currentId: 'p1', profiles: [{ id: 'p1' }] });

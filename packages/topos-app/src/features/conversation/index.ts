@@ -6,6 +6,7 @@ export { type ComposerDockProps } from '@/features/conversation/ui/composer/Comp
 export { ComposerAnswer } from '@/features/conversation/ui/requests/ComposerAnswer.js';
 export { ComposerQueue } from '@/features/conversation/ui/queue/ComposerQueue.js';
 export { TranscriptPane } from '@/features/conversation/ui/transcript/AppTranscript.js';
+export type { ExternalExecutionLookup } from '@/features/conversation/ui/transcript/AppTranscript.js';
 export { ConversationSearch } from '@/features/conversation/ui/transcript/ConversationSearch.js';
 export { ScrollToLatest } from '@/features/conversation/ui/transcript/ScrollToLatest.js';
 export { composerFilesOf } from '@/features/conversation/model/composer/composer-files.js';
@@ -15,3 +16,12 @@ export {
 } from '@/features/conversation/ui/requests/RequestConfigurationProvider.js';
 
 export { RequestInteractionProvider } from '@/features/conversation/ui/requests/RequestInteractionProvider.js';
+
+/**
+ * 转录里那张缩略图的提供方口子。**由装配点接**，缺省一个都不接——
+ * 不接的结果是图片产物退回内嵌文件行（`preview.seam` 那条纪律的又一处落点）。
+ */
+export {
+  ThumbnailSourceProvider,
+  type ThumbnailSource,
+} from '@/features/conversation/ui/transcript/thumbnail-source.js';

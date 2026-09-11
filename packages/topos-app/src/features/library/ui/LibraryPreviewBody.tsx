@@ -1,18 +1,34 @@
+import { CodePreview } from './CodePreview.js';
 import { HtmlPreview } from './HtmlPreview.js';
-import { Empty, Typography } from 'antd';
+import { Empty } from 'antd';
 import { ZoomableImage } from '@/shared/ui/ZoomableImage.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
-import { decodePreviewText, bytesFromBase64, type PreviewMode } from '../model/library-preview.js';
+import {
+  bytesFromBase64,
+  decodePreviewText,
+  imageMediaTypeOf,
+  type PreviewMode,
+} from '../model/library-preview.js';
 import type { RetrievedPayload } from '../model/library-preview.js';
 import styles from './app-library.module.css';
 
-export function LibraryPreviewBody(props: { item: RetrievedPayload; mode: PreviewMode }) {
+export function LibraryPreviewBody(props: {
+  item: RetrievedPayload;
+  mode: PreviewMode;
+  /**
+   * 这件产物的名字。**取回来的那份未必带着它**（`RetrievedPayload.name` 是可缺省的），
+   * 而它是图片类型兜底的唯一依据，所以让调用方能单独给一份。
+   */
+  name?: string | undefined;
+}) {
   if (props.mode === 'image') {
+    /*
+     * **不照抄内容对自己类型的说法。** 对象库认不出来那一档会回 `application/octet-stream`，
+     * 原样拼进 `data:` URL 得到的是一张永远画不出来的图——而文件名早就说了它是什么。
+     */
+    const mediaType = imageMediaTypeOf(props.item.mediaType, props.name ?? props.item.name ?? '');
     return (
-      <ZoomableImage
-        alt="我的文件图片"
-        src={`data:${props.item.mediaType};base64,${props.item.bytes}`}
-      />
+      <ZoomableImage alt="我的文件图片" src={`data:${mediaType};base64,${props.item.bytes}`} />
     );
   }
   if (props.mode === 'html') {
@@ -42,9 +58,17 @@ export function LibraryPreviewBody(props: { item: RetrievedPayload; mode: Previe
   if (props.mode === 'text') {
     // 这张面板存在的唯一理由就是把内容读出来、抄出去；桌面壳整页禁选，得放开。
     return (
-      <Typography.Paragraph data-selectable>
-        <pre data-preview-text="true">{decodePreviewText(bytesFromBase64(props.item.bytes))}</pre>
-      </Typography.Paragraph>
+      /*
+       * `data-md` **必须在**：`markdown.css` 里代码块那一整组规则
+       * （`overflow-x: auto`、`max-width: 100%`、表格滚动壳）全部挂在 `[data-md]` 下。
+       * 少了它，一行长代码会按 min-content 撑开，把外面那张内嵌卡和整条转录列一起推宽。
+       */
+      <div data-preview-text="true" data-md="true" data-selectable>
+        <CodePreview
+          name={props.item.name ?? ''}
+          text={decodePreviewText(bytesFromBase64(props.item.bytes))}
+        />
+      </div>
     );
   }
   return (

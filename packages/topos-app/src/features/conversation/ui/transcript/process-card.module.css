@@ -379,3 +379,13 @@
     animation: none;
   }
 }
+
+/*
+ * 「以下是工具的原始输出」那一行。**压到最小最淡**：它是出处标注，不是内容——
+ * 与它下面那块英文原文抢注意力的话，这行注解本身就成了新的噪音。
+ */
+.rawOutputNote {
+  margin: 0 0 6px;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-2xs);
+}

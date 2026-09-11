@@ -60,9 +60,13 @@ it('编辑排队指令时显示并锁定原目录，保存后继续使用该目�
       }}
     />,
   );
-  const directory = (await screen.findByLabelText('外部任务执行目录')) as HTMLInputElement;
-  expect(directory.value).toBe('D:/original');
-  expect(directory.readOnly).toBe(true);
+  /*
+   * 锁定态现在是一枚**只读芯片**（从前是只读输入框）：屏幕上摆末端那个名字，完整路径
+   * 进 `title` 与这个数据属性。守的仍是同一条——正在改排队指令时，目录不许动。
+   */
+  const locked = await screen.findByTitle('D:/original');
+  expect(locked.getAttribute('data-directory-locked')).toBe('D:/original');
+  expect(document.querySelector('input[aria-label="外部任务执行目录"]')).toBeNull();
   await userEvent.click(document.querySelector('[data-composer-send="send"]')!);
   await waitFor(() => expect(onCommitEdit).toHaveBeenCalled());
   expect(onProjectChange).toHaveBeenCalledWith('D:/original');

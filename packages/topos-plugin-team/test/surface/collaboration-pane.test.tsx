@@ -306,9 +306,17 @@ describe('Agent 协作页面', () => {
     await user.click(option);
     await user.click(screen.getByRole('button', { name: '发起协作' }));
 
+    /*
+     * **专家提及带上名字**：`@expert{id|名字}` 与 `agent` / `file` 同一种写法。
+     *
+     * 从前 `expert` 这一种在序列化那一刻就把名字丢了（只写 `@expert{id}`），于是下游
+     * 任何一处想画成人读的芯片都无米可炊——归档列表、命令面板、资料库树上因此原样
+     * 吐出 `@expert{local-claude-code}` 这样的内部记法。名字必须在写进事件时就带上，
+     * 投影那一侧变不出它。
+     */
     expect(onSummonTask).toHaveBeenCalledWith(
       { kind: 'team', id: 'delivery' },
-      '@expert{developer}',
+      '@expert{developer|开发工程师}',
     );
   });
 

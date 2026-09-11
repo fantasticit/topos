@@ -1,0 +1,103 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.head strong {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.here {
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  padding: 6px 10px;
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground) / 0.86);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.list {
+  display: flex;
+  max-height: 42vh;
+  min-height: 120px;
+  flex-direction: column;
+  overflow-y: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  padding: 4px;
+}
+
+.row {
+  display: flex;
+  height: auto;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.row span {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: hsl(var(--tone-amber));
+}
+
+.notice {
+  margin: 0;
+  padding: 12px 10px;
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+/*
+ * 失败那一句压在 `--danger` 上。**它不常驻**（`DESIGN.md`：危险色只在失败与不可逆
+ * 操作上出现），而"读不出来"与"这个目录下没有子目录"必须一眼分得开——两句都画成
+ * 同一档灰的话，用户得逐字读完才知道自己看到的是不是一次失败。**颜色不是唯一区分**：
+ * 那一句本身就写着发生了什么、为什么、下一步做什么。
+ */
+.error {
+  color: hsl(var(--danger));
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

@@ -13,6 +13,10 @@ const EXTERNAL_UI_TESTS = [
   'test/features/external-agent/application/use-external-tasks.test.ts',
   'test/features/external-agent/ui/external-agent.test.tsx',
   'test/features/external-agent/ui/external-controls.test.tsx',
+  'test/features/external-agent/ui/execution-log-timeline.test.tsx',
+  'test/features/external-agent/model/execution-log.test.ts',
+  'test/features/external-agent/ui/delivered-input-view.test.tsx',
+  'test/features/external-agent/model/delivered-input.test.ts',
   'test/integration/external-engine-workflow.test.tsx',
   'test/package/module-boundaries.test.ts',
   'test/integration/overlay-wrappers.test.ts',
@@ -43,9 +47,23 @@ const EXTERNAL_UI_FILES = [
   'src/features/external-agent/data/port.ts',
   'src/features/external-agent/index.ts',
   'src/features/external-agent/model/types.ts',
-  'src/features/external-agent/model/provider-icons.ts',
+  // 从前叫 `features/external-agent/model/provider-icons.ts`，搬到了共享层。
+  // **它仍在 topos-app 内**（`packages/topos-app/src/shared/ui/`），本表映射得了——
+  // 这一项一度被误删，理由写的是"跨了包"，而那句话是错的：`ls` 一下就知道。
+  // 未映射的文件在 `affected-tests.mjs` 里的处置是**选零条用例**且不作声，
+  // 而这个文件被收件人菜单、转录与外部 Agent 中心三处 import。
+  'src/shared/ui/provider-brand-icons.ts',
   'src/features/external-agent/ui/ExternalAgentCenter.tsx',
   'src/features/external-agent/ui/ExternalComposer.tsx',
+  'src/features/external-agent/ui/ExecutionLogTimeline.tsx',
+  'src/features/external-agent/ui/ExecutionStepCard.tsx',
+  'src/features/external-agent/ui/execution-log.module.css',
+  'src/features/external-agent/model/execution-log.ts',
+  'src/features/external-agent/model/execution-log-observation.ts',
+  'src/features/external-agent/ui/ExecutionLogSummary.tsx',
+  'src/features/external-agent/ui/ExternalDeliveredInput.tsx',
+  'src/features/external-agent/ui/delivered-input.module.css',
+  'src/features/external-agent/model/delivered-input.ts',
   'src/features/external-agent/ui/ExternalTaskDetails.tsx',
   'src/features/external-agent/ui/ExternalTasks.tsx',
   'src/features/external-agent/ui/NewEngineSession.tsx',

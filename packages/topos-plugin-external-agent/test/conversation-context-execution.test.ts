@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { createExternalManager } from '@/task-manager.js';
 import type { ProviderTurn } from '@/ports.js';
-import { managerFixture } from '@test/manager-fixture.js';
+import { EXTERNAL_LANGUAGE_DIRECTIVE } from '@/conversation-context.js';
+import { managerFixture, promptBody } from '@test/manager-fixture.js';
 
 it('结果投递失败也结束实时回复并告知失败，不留下运行中消息', async () => {
   const fixture = managerFixture();
@@ -79,6 +80,11 @@ it('追加轮次执行前才读取共享历史，完整交付文本先记日志�
   const prompts: ProviderTurn[] = [];
   const adapter = {
     async run(turn: ProviderTurn) {
+      /*
+       * **这一条要断的是完整交付文本，不剥语言规矩**：用例名里那半句「完整交付文本
+       * 先记日志」守的正是「日志里那份与真正发出去的那份逐字相同」。剥掉后缀再比，
+       * 就等于允许日志少记一段——而那一段确实被发出去了。
+       */
       expect(fixture.events.filter((event) => event.kind === 'input').at(-1)?.text).toBe(
         turn.prompt,
       );
@@ -112,7 +118,13 @@ it('追加轮次执行前才读取共享历史，完整交付文本先记日志�
     expect(prompts).toHaveLength(1);
     finish();
     await manager.wait(task.id, 'owner');
-    expect(prompts.map((turn) => [turn.prompt, turn.sessionId])).toEqual([
+    /*
+     * **断的是正文那一段的开头，不是整串。** 每一轮末尾还跟着一句语言规矩
+     * （`EXTERNAL_LANGUAGE_DIRECTIVE`），那一条由本文件末尾那条用例单独守；
+     * 这一条守的是「追加轮次执行前才读共享历史」，把语言规矩再钉一遍只会让两条用例
+     * 在同一件事上互相绑死。
+     */
+    expect(prompts.map((turn) => [promptBody(turn.prompt), turn.sessionId])).toEqual([
       ['OLD_HISTORY:创建文件', undefined],
       ['PREVIOUS_TURN_RESULT:FOLLOW_UP', 'original-session'],
     ]);
@@ -143,7 +155,51 @@ it('自主委派不隐式共享父对话，拒绝授权不读取历史也不启�
     const delegated = await manager.dispatch(fixture.request, async () => true);
     await manager.wait(delegated.id, 'owner');
     expect(reads).toBe(0);
-    expect(fixture.prompts.map((turn) => turn.prompt)).toEqual([fixture.request.text]);
+    expect(fixture.prompts.map((turn) => promptBody(turn.prompt))).toEqual([fixture.request.text]);
+  } finally {
+    await manager.dispose();
+  }
+});
+
+/*
+ * **语言这条规矩要跟着任务一起过去。**
+ *
+ * `@topos/core` 的内置提示词节（`prompts/90-language.md`）写着「思考过程同样用这门
+ * 语言——它在界面上是露出来的，一段用户读不懂的推理和没有推理一样」。但那一节装配给
+ * 的是 core 自己那个 agent；**外部 Agent 走的是另一条路，整条路上一个字都没提过语言**。
+ * 实测形态：中文对话里，转录中那一行「思考」整段是英文。
+ *
+ * 通道选的是**轮次文本**而不是各家的系统提示词参数：`claude` 有
+ * `--append-system-prompt`（本机 `claude --help` 核过），但 Codex 走的是
+ * `thread/start` 这条 RPC、Gemini 的参数表里也没有对应项，而本仓对 Codex 的参数
+ * 只有二手证据（见 `providers/codex.ts` 的注释）。三家各配一套等于拿没核实过的参数
+ * 去赌，而轮次文本是三家都一定收得到的那一格。
+ */
+it('外部 Agent 的每一轮都带上语言规矩，有没有对话历史都带', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  fixture.connect(manager.executor);
+  try {
+    const conversation = await manager.dispatch(
+      { ...fixture.request, delivery: 'conversation' },
+      async () => true,
+    );
+    await manager.wait(conversation.id, 'owner');
+    /*
+     * **另一条分支是「不带 `delivery` 这一格」，不是别的值。** `DispatchExternalTask`
+     * 上它的类型就是 `'conversation' | undefined`——我先前在这里写了 `'inbox'`，
+     * `tsconfig.build.json` 不含测试树所以没照出来，是含测试树的那一次 `tsc` 抓到的。
+     *
+     * `fixture.request` 本来就不带这一格，所以直接用它——中间那版 `delete` 是空操作，
+     * 复审指出后去掉。
+     */
+    const direct = await manager.dispatch(fixture.request, async () => true);
+    await manager.wait(direct.id, 'owner');
+
+    expect(fixture.prompts.length).toBeGreaterThanOrEqual(2);
+    for (const turn of fixture.prompts) {
+      expect(turn.prompt).toContain(EXTERNAL_LANGUAGE_DIRECTIVE);
+    }
   } finally {
     await manager.dispose();
   }

@@ -28,13 +28,18 @@ export interface CommandContext {
   readonly scheme: 'light' | 'dark';
 }
 
-/** 主导航那五格，顺序与侧边栏一致（`PRIMARY_NAV` → `routeForNav`）。 */
+/**
+ * 主导航那五格，顺序与侧边栏一致（`PRIMARY_NAV` → `routeForNav`）。
+ *
+ * 这句话由 `palette-commands.test.ts` 逐条比对着守——此前它只是一句注释，侧边栏那张
+ * 表改过之后这里不会有任何东西报错。「工作区」没有自己的一格，排在最前。
+ */
 const DESTINATIONS: readonly { readonly route: PaletteDestination; readonly label: string }[] = [
   { route: 'workspaces', label: '工作区' },
   { route: 'assistants', label: '助理' },
+  { route: 'connectors', label: '插件' },
   { route: 'library', label: '我的文件' },
   { route: 'expert-skills', label: '专家与技能' },
-  { route: 'connectors', label: '插件' },
 ];
 
 export function paletteCommands(context: CommandContext): readonly PaletteItem[] {

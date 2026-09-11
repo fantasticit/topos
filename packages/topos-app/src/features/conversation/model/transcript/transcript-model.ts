@@ -18,6 +18,7 @@ import {
   isMutedNotice,
   noticeFields,
 } from '@/features/conversation/model/transcript/notice-fields.js';
+import { clampOutput } from '@/features/conversation/model/transcript/tool-output.js';
 import { toolInputFieldsOf } from '@/features/conversation/model/transcript/tool-input.js';
 import { applyForeign } from '@/features/conversation/model/transcript/transcript-foreign.js';
 import { applyMember } from '@/features/conversation/model/transcript/transcript-member.js';
@@ -248,10 +249,26 @@ function applyEvent(
     return applyWorkFocus(state, seq, seen, event);
   }
   if (event.type === 'artifact.superseded') {
+    /*
+     * **两行都要改，不是一行。**
+     *
+     * 被顶替的那一行标成旧版（`status`），顶替它的那一行记下它顶替了谁
+     * （`supersedes`）——后者决定折叠行上写「新增」还是「修改」，也是内嵌卡片能给出
+     * 「改前 / 改后」两版的唯一依据。少了它，一次内容替换在屏幕上与凭空多出一个文件
+     * 长得一模一样。
+     *
+     * 顺序上站得住：发布帧先于顶替帧落库（`external-presentation.ts` 的 `files()`
+     * 就是这么写的），所以这一刻两行都已在场。
+     */
     return {
-      rows: state.rows.map((row) =>
-        row.id === `artifact-${String(event.id)}` ? { ...row, status: 'superseded' } : row,
-      ),
+      rows: state.rows.map((row) => {
+        if (row.id === `artifact-${String(event.id)}`) {
+          return { ...row, status: 'superseded' };
+        }
+        return row.id === `artifact-${String(event.by)}`
+          ? { ...row, supersedes: String(event.id) }
+          : row;
+      }),
       lastSeq: seq,
       seen,
     };
@@ -473,6 +490,7 @@ function upsertTool(
    * 才有值——入参一次给全的工具，`bytes` 恒为 0（帧埋点实测）。
    */
   const pending = event.type === 'tool.pending';
+  const priorOmitted = index === -1 ? 0 : (rows[index]?.previewOmitted ?? 0);
   const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
   const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index], {
     /*
@@ -496,7 +514,7 @@ function upsertTool(
     seq,
     frozen: event.type === 'tool.finished',
     // 入参那一帧一个字都不写正文：它没有正文可写。
-    preview: pending ? existing : `${existing}${incoming}`.slice(0, 200),
+    ...clampOutput(pending ? existing : `${existing}${incoming}`, priorOmitted),
     /*
      * **砸了的调用要在行上说得出来。**
      *

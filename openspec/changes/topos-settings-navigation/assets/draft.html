@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>设置分组与主导航顺序 · 改前／改后</title>
+    <style>
+      :root {
+        --bg: #f6f6f5;
+        --card: #ffffff;
+        --nav-bg: #fafaf9;
+        --fg: #1c1b1a;
+        --muted: #78716c;
+        --border: #e7e5e4;
+        --active: #edeceb;
+        --accent: #b45309;
+        --bad: #b91c1c;
+        --good: #15803d;
+      }
+      body.dark {
+        --bg: #17171a;
+        --card: #1f1f23;
+        --nav-bg: #232327;
+        --fg: #ececee;
+        --muted: #a1a1a6;
+        --border: #33333a;
+        --active: #33333a;
+        --accent: #f59e0b;
+        --bad: #f87171;
+        --good: #4ade80;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 28px;
+        background: var(--bg);
+        color: var(--fg);
+        font: 14px/1.5 -apple-system, 'PingFang SC', 'Helvetica Neue', sans-serif;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 19px;
+      }
+      h2 {
+        margin: 30px 0 12px;
+        font-size: 15px;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 6px;
+      }
+      .pair {
+        display: flex;
+        gap: 22px;
+        align-items: flex-start;
+      }
+      .col {
+        flex: 1;
+        min-width: 0;
+      }
+      .tag {
+        display: inline-block;
+        margin-bottom: 8px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        border: 1px solid var(--border);
+      }
+      .tag.before {
+        color: var(--bad);
+      }
+      .tag.after {
+        color: var(--good);
+      }
+      .frame {
+        display: flex;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--card);
+        min-height: 340px;
+      }
+      .nav {
+        width: 210px;
+        flex: none;
+        padding: 14px 10px;
+        background: var(--nav-bg);
+        border-right: 1px solid var(--border);
+      }
+      .head {
+        padding: 2px 10px 10px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .group {
+        margin-top: 12px;
+        padding: 8px 10px 4px;
+        color: var(--muted);
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+      .drag {
+        height: 10px;
+      }
+      .drag + .group {
+        margin-top: 0;
+      }
+      .item {
+        padding: 7px 10px;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .item.on {
+        background: var(--active);
+      }
+      .item.flag {
+        color: var(--accent);
+      }
+      .body {
+        flex: 1;
+        padding: 16px 18px;
+      }
+      .body strong {
+        display: block;
+        font-size: 16px;
+      }
+      .body span {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .sheet {
+        margin-top: 14px;
+        height: 200px;
+        border: 1px dashed var(--border);
+        border-radius: 8px;
+      }
+      .side {
+        width: 240px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--nav-bg);
+        padding: 12px 10px;
+      }
+      .side .btn {
+        padding: 8px 10px;
+        border-radius: 7px;
+        background: var(--active);
+        font-weight: 700;
+        font-size: 12.5px;
+        margin-bottom: 8px;
+      }
+      .side .item {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .side .plugins {
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+      }
+      .dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        border: 1.5px solid var(--muted);
+        flex: none;
+      }
+      .note {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+      .note b {
+        color: var(--fg);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>设置分组与主导航顺序</h1>
+    <div class="meta">S1–S2 · v2 · 2026-09-10 · 初稿 · topos-settings-navigation</div>
+
+    <h2>S1 设置弹窗左侧：一条七项的长清单 → 四个分组，「已归档」在最后</h2>
+    <div class="pair">
+      <div class="col">
+        <div class="tag before">改前</div>
+        <div class="frame">
+          <div class="nav">
+            <div class="head">设置</div>
+            <div class="item">通用</div>
+            <div class="item on">外观</div>
+            <div class="item">快捷键</div>
+            <div class="item">模型</div>
+            <div class="item">使用概览</div>
+            <div class="item flag">已归档任务</div>
+            <div class="item">记忆</div>
+            <div class="group">数据与安全</div>
+            <div class="item">安全中心</div>
+            <div class="item">诊断</div>
+          </div>
+          <div class="body">
+            <strong>外观</strong>
+            <span>主题、字体与界面密度</span>
+            <div class="sheet"></div>
+          </div>
+        </div>
+        <div class="note">
+          只有第二组有标题；上面七项挤在一起。<b>「已归档任务」不是一项设置</b>——它是内容，却与「外观」「快捷键」并排。
+        </div>
+      </div>
+      <div class="col">
+        <div class="tag after">改后</div>
+        <div class="frame">
+          <div class="nav">
+            <div class="drag"></div>
+            <div class="group">偏好设置</div>
+            <div class="item">通用</div>
+            <div class="item on">外观</div>
+            <div class="item">快捷键</div>
+            <div class="group">模型与记忆</div>
+            <div class="item">模型</div>
+            <div class="item">记忆</div>
+            <div class="group">数据与安全</div>
+            <div class="item">使用概览</div>
+            <div class="item">安全中心</div>
+            <div class="item">诊断</div>
+            <div class="group">已归档</div>
+            <div class="item flag">已归档任务</div>
+          </div>
+          <div class="body">
+            <strong>外观</strong>
+            <span>主题、字体与界面密度</span>
+            <div class="sheet"></div>
+          </div>
+        </div>
+        <div class="note">
+          四组，每组都有标题；左栏最上面不再顶着第二个「设置」（弹窗自己就叫「设置」，且那行字与组标题同一副长相）。<b>「已归档」自成一组并排在最后</b>——四组里只有它是"平时不去、要找东西才去"的一组，夹在中间会把两组配置项劈开；将来的已归档会话、已归档文件进同一组。「使用概览」并入「数据与安全」，与审计、自检同属本机数据记录。
+        </div>
+      </div>
+    </div>
+
+    <h2>S2 主导航：「插件」从第四位移到「助理」之后</h2>
+    <div class="pair">
+      <div class="col">
+        <div class="tag before">改前</div>
+        <div class="side">
+          <div class="btn">＋ 新建任务</div>
+          <div class="item on"><span class="dot"></span>助理</div>
+          <div class="item"><span class="dot"></span>我的文件</div>
+          <div class="item"><span class="dot"></span>专家与技能</div>
+          <div class="item flag"><span class="dot"></span>插件</div>
+          <div class="plugins">
+            <div class="item"><span class="dot"></span>Agent 协作</div>
+            <div class="item"><span class="dot"></span>知识库</div>
+            <div class="item"><span class="dot"></span>定时任务</div>
+          </div>
+        </div>
+        <div class="note">要装一样能力，得先跨过两格资料。</div>
+      </div>
+      <div class="col">
+        <div class="tag after">改后</div>
+        <div class="side">
+          <div class="btn">＋ 新建任务</div>
+          <div class="item on"><span class="dot"></span>助理</div>
+          <div class="item flag"><span class="dot"></span>插件</div>
+          <div class="item"><span class="dot"></span>我的文件</div>
+          <div class="item"><span class="dot"></span>专家与技能</div>
+          <div class="plugins">
+            <div class="item"><span class="dot"></span>Agent 协作</div>
+            <div class="item"><span class="dot"></span>知识库</div>
+            <div class="item"><span class="dot"></span>定时任务</div>
+          </div>
+        </div>
+        <div class="note">
+          「助理」与「插件」相邻：<b>它此刻能做什么、还能再装上什么</b>。下方由插件贡献的入口一格未动。
+        </div>
+      </div>
+    </div>
+    <script>
+      if (new URLSearchParams(location.search).get('dark') === '1') {
+        document.body.classList.add('dark');
+      }
+    </script>
+  </body>
+</html>

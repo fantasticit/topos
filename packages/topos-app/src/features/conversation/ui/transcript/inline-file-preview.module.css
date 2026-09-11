@@ -1,0 +1,268 @@
+/*
+ * 对话流里的**内嵌文件卡**。
+ *
+ * 颜色一律走 `tokens.css` 的 token（`rules/frontend-theming.md`）；这里一个颜色字面量
+ * 都没有，亮暗两档由 token 自己切。
+ */
+
+/*
+ * 展开的时长与曲线**只写在这一处**。
+ *
+ * 不直接用 `--motion`（160ms）：这张卡展开的是一整块内容，160ms 快到看不出它是从
+ * 标题行长出来的；也不散写在各条规则里——散写必然有一处漏改 `prefers-reduced-motion`。
+ */
+.card {
+  position: relative;
+  /*
+   * **标题行那条带的高度。** 折叠图标、文件名、元信息与右上那枚放大按钮全靠它对齐——
+   * 一个说得出来的值，好过四处各猜一个偏移量。
+   */
+  --inline-head-band: 36px;
+  /*
+   * **每一层都要 `min-width: 0`。** flex / grid 子项的 `min-width` 缺省是 `auto`，
+   * 也就是"不许小于内容的最小宽度"——预览里一行不折行的长代码或一张宽表格于是把
+   * 整张卡、连同它所在的那一轮一起推宽。超长内容该做的是在卡内部横向滚动。
+   *
+   * **另一根轴上同一件事，修法不在样式里**：折叠只把高度归零，正文若留在 DOM 里，
+   * 一张 2342 像素宽的图照旧撑满这张卡的 max-content 宽度，而产物棚是
+   * `flex-wrap: wrap`，flex 基准取的正是那个宽度——收起来之后卡片独占一整行。
+   * 那一条由 `InlineFilePreview.tsx` 在折叠时**把正文摘下来**解决，不是靠再加一条
+   * 宽度规则；写在这里是因为下一个人多半会先来样式里找。
+   */
+  min-width: 0;
+  max-width: 100%;
+  --inline-expand-duration: 240ms;
+  --inline-expand-curve: cubic-bezier(0.2, 0, 0, 1);
+  --inline-fade-duration: 140ms;
+
+  display: block;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  overflow: hidden;
+}
+
+/*
+ * **标题行是不动的锚。** 展开只向下推，收起只向上收回到它——用户的视线不必重新找位置。
+ */
+.head {
+  display: flex;
+  align-items: center;
+  height: auto;
+  min-block-size: var(--inline-head-band);
+  padding: 8px var(--card-padding-compact);
+  color: hsl(var(--foreground));
+  text-align: start;
+}
+
+/*
+ * **行内容那一层是自己的（`data-inline-file-row`），不是 antd 的。**
+ *
+ * 这里此前写的是 `.head > span`，注释还把假设写在上面：「antd 把 children 包在一层
+ * span 里」。实测 DOM 证伪——antd Button 直接渲染 children，于是这条 `flex: 1 1 auto`
+ * 命中了 chevron / icon / name / meta **每一个**，四格等分整行。
+ */
+.row {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/*
+ * **放大那枚图标要与标题行对齐，而不是与卡片顶端对齐。**
+ *
+ * 它是 `.head` 的兄弟、绝对定位在 `.card` 上，此前用的是「距顶 6px」——那是**猜**出来的
+ * 一个数：标题行实际多高由字号与内边距共同决定，猜中一次也守不住下一次改字号。
+ * 改成钉在一条**说得出来的带**上（`--inline-head-band`，与 `.head` 的最小高度同一个值），
+ * 在带内居中；展开态标题行高度不变，因此两态对齐位置一致。
+ */
+.sideEntry {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 6px;
+  display: flex;
+  align-items: center;
+  block-size: var(--inline-head-band);
+  color: hsl(var(--subtle));
+}
+
+/*
+ * **那枚开合标记。**
+ *
+ * 这里此前有两条 `.chevron`：第二条只写着 `transform: rotate(90deg)`，**没有展开态那一层
+ * 前缀**，于是收起与展开两态都转了 90 度——用户实测「收起之后箭头没有变回去」说的就是它。
+ * 这张卡没有别的形状变化，标记两态一样等于用户看不出自己点没点动。
+ *
+ * 同一处还躺着一条与 `.sideEntry` 逐字相同的展开态副本，改不动任何东西，一并删掉：
+ * 留着它只会让下一个人以为展开态的那颗按钮另有讲究。
+ */
+.chevron {
+  display: inline-flex;
+  flex: none;
+  color: hsl(var(--subtle));
+  transition: transform 180ms var(--inline-expand-curve);
+}
+
+.card[data-inline-file-open='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+.chevronIcon {
+  display: inline-flex;
+}
+
+/* 换字形那一格只在减少动态效果那一档露面；缺省档由上面那条旋转表达开合。 */
+.chevronGlyph {
+  display: none;
+  line-height: 1;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: hsl(var(--tone, var(--subtle)));
+}
+
+.name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  margin-inline-end: 24px;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-xs);
+}
+
+.added {
+  color: hsl(var(--tone-green));
+}
+
+.removed {
+  color: hsl(var(--danger));
+}
+
+/*
+ * 高度用 `grid-template-rows: 0fr → 1fr` 补间：内容高度未知时它是唯一一条既能补间
+ * 又不写死像素的路（`max-height` 那条要猜一个上限，猜小了截断、猜大了曲线走样）。
+ */
+.body {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--inline-expand-duration) var(--inline-expand-curve);
+}
+
+.card[data-inline-file-open='true'] .body {
+  grid-template-rows: 1fr;
+}
+
+.bodyInner {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bodyContent {
+  min-width: 0;
+  max-height: 420px;
+  overflow: auto;
+  padding: var(--card-padding-compact);
+  border-top: 1px solid hsl(var(--border));
+  opacity: 0;
+  transition: opacity var(--inline-fade-duration) ease-out 60ms;
+}
+
+.card[data-inline-file-open='true'] .bodyContent {
+  opacity: 1;
+}
+
+.skeleton {
+  display: grid;
+  gap: 8px;
+  padding: var(--card-padding-compact);
+  border-top: 1px solid hsl(var(--border));
+}
+
+.skeletonBar {
+  height: 10px;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--muted));
+}
+
+.skeletonBar:nth-child(2) {
+  width: 72%;
+}
+
+.skeletonBar:nth-child(3) {
+  width: 48%;
+}
+
+.failure {
+  padding: var(--card-padding-compact);
+  border-top: 1px solid hsl(var(--border));
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+  line-height: var(--leading-message);
+}
+
+.versions {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.versionTab {
+  border-radius: var(--radius-pill);
+  color: hsl(var(--subtle));
+  font-size: var(--fs-xs);
+}
+
+.versionTab[aria-pressed='true'] {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+/*
+ * **减少动态效果那一档：位移与补间全部撤掉，位置关系改由结构表达。**
+ *
+ * 没有补间时"这块内容是从哪儿冒出来的"必须另有交代——雪佛龙直接换向、展开态给标题行
+ * 补一条左侧竖条、正文区自带上边框：三样都是静态的，不需要看见运动就读得出层级。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    --inline-expand-duration: 0.01ms;
+    --inline-fade-duration: 0.01ms;
+  }
+
+  /*
+   * **不转，换形。** 旋转是运动，换形是状态——这一档要的是后者。
+   * 两个字形由 JSX 按开合给出（`InlineFilePreview.tsx`），这里只负责让哪一格露面。
+   */
+  .chevron,
+  .card[data-inline-file-open='true'] .chevron {
+    transform: none;
+    transition: none;
+  }
+
+  .chevronIcon {
+    display: none;
+  }
+
+  .chevronGlyph {
+    display: inline-flex;
+  }
+
+  .card[data-inline-file-open='true'] .head {
+    box-shadow: inset 2px 0 0 0 hsl(var(--accent));
+  }
+}

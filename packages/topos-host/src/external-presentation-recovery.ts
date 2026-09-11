@@ -41,6 +41,7 @@ interface RecoveryPort {
     task: ExternalTask,
     instruction: string,
     files: readonly string[],
+    provenance?: 'write' | 'mention',
   ) => Promise<boolean>;
 }
 export async function restoreExternalPresentation(
@@ -100,7 +101,8 @@ export async function restoreExternalPresentation(
       );
       const files = projected.files;
       if (files.length) {
-        succeeded = (await port.files(task, event.instructionId ?? task.id, files)) && succeeded;
+        succeeded =
+          (await port.files(task, event.instructionId ?? task.id, files, 'write')) && succeeded;
       }
     }
   }

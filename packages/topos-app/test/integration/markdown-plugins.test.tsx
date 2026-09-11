@@ -14,6 +14,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const seen: Record<string, unknown>[] = [];
 
 vi.mock('streamdown', () => ({
+  /*
+   * `MarkdownBody` 把 Streamdown 自己那份默认 remark 表摊开再接两条自己的
+   * （理由见 `MarkdownBody.tsx`）。替身也得给出这个导出，否则模块一加载就炸——
+   * 它不需要是真的插件，这两条用例断的是"正文有没有交到渲染器手上"。
+   */
+  defaultRemarkPlugins: {},
   Streamdown: (props: Record<string, unknown>) => {
     seen.push(props);
     return <div data-fake-streamdown="true" />;

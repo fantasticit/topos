@@ -8,7 +8,8 @@ import { loadCapabilities } from '@/features/capabilities/data/index.js';
 import { startSession, submitTurn } from '@/features/conversation/data/index.js';
 import type { SubmitErrorProps } from '@/features/conversation/index.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
-import { retrievePayloadOf } from '@/features/library/data/index.js';
+import { retrievePayloadOf, thumbnailPayloadOf } from '@/features/library/data/index.js';
+import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
 import type { RetrievedPayload } from '@/features/library/index.js';
 import { modelListOf } from '@/features/models/data/index.js';
 import { type AssetKind } from '@/features/skill-catalog/model/index.js';
@@ -535,6 +536,40 @@ export async function retrieveArtifact(
   }
   const params = workspaceId === undefined ? { id } : { id, workspaceId };
   return retrievePayloadOf(await bridge.call('library.retrieve', params));
+}
+
+/**
+ * 新到的一帧要不要把画面跟过去。
+ *
+ * **从 `AppWorkspace` 里搬出来的判据**，两条各挡一次实测复现的劫持：流式输出期间
+ * 用户点进别的页面时不许被拽回对话页（`route-not-hijacked.test.tsx`），而"刚发完
+ * 一句话、画面转到对话里"要保留——后者只跟**当前这一条**，否则用户点新建回到起始页时，
+ * 上一条还在输出的会话每来一帧都把他拽回去。
+ */
+export function shouldFollowSession(
+  route: AppState['route'],
+  currentSessionId: string | null,
+  sessionId: string,
+): boolean {
+  return currentSessionId === null || (route === 'launchpad' && currentSessionId === sessionId);
+}
+
+/**
+ * 取一件产物的缩略图。**与取原件是两条路**：这一条回几十 KB，那一条回整份原件。
+ *
+ * 没有 bridge 时答"这套装配没接"，界面据此退回内嵌文件行——那不是故障，
+ * 而是同一条纪律的又一处落点（`preview.seam`：缺省一个都不接，不接是明确的降级）。
+ */
+export async function retrieveThumbnail(
+  bridge: HostBridge | undefined,
+  id: string,
+  workspaceId?: string | undefined,
+): Promise<ArtifactThumbnail> {
+  if (bridge === undefined) {
+    return { state: 'none' };
+  }
+  const params = workspaceId === undefined ? { id } : { id, workspaceId };
+  return thumbnailPayloadOf(await bridge.call('library.thumbnail', params));
 }
 
 export function composerPlacementOf(

@@ -57,6 +57,14 @@ export const ARTIFACT_PROMPT_FLAG = 'artifacts';
 /** 收录失败的留痕码。结构化，消费者据它分流，不必匹配文案。 */
 export const ARTIFACT_COLLECT_FAILED_CODE = 'topos.artifact.collect-failed';
 
+/**
+ * 撞上单轮收录上限的留痕码。
+ *
+ * **与「扫不动」分成两个码**：前者要用户去整理交付目录，后者要他去查磁盘与权限，
+ * 两件事该做的动作不同，界面不该被迫说一句两头都不像的话。
+ */
+export const ARTIFACT_COLLECT_LIMITED_CODE = 'topos.artifact.collect-limited';
+
 export interface ArtifactRuntimeConfig {
   /**
    * 资料库。不给即按标准落点自建（索引 `<ws>/library` 一条流，内容走进程级对象库）。

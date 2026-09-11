@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+  <head>
+    <meta charset="utf-8" />
+    <title>UX 初稿 v1（已确认 · 含实测修正）· Agent 产出的图片在对话流里长什么样</title>
+    <!--
+      **配色一律来自真实的 token 文件**，不在这份稿子里抄一份。
+      抄一份的形态是：换皮肤时稿子留在旧配色上，评审看到的和产品长得不一样。
+    -->
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 32px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        font-size: var(--fs-sm);
+        line-height: var(--leading-message);
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: var(--fs-2xl);
+      }
+      h2 {
+        margin: 40px 0 4px;
+        padding-top: 16px;
+        border-top: 1px solid hsl(var(--border));
+        font-size: var(--fs-lg);
+      }
+      h3 {
+        margin: 20px 0 8px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      p.lede {
+        max-width: 78ch;
+        margin: 0 0 8px;
+        color: hsl(var(--subtle));
+      }
+      .note {
+        max-width: 78ch;
+        margin: 8px 0 0;
+        padding-left: 10px;
+        border-left: 2px solid hsl(var(--tone-amber));
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+      .grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        align-items: flex-start;
+      }
+      .plate {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+      }
+      .plate > figcaption {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-2xs);
+      }
+      .surface {
+        width: 380px;
+        padding: 14px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+      }
+      .surface.wide {
+        width: 560px;
+      }
+
+      /* ── 转录行 ───────────────────────────────────────────── */
+      .speaker {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 8px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-2xs);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--tone-violet));
+      }
+      .body-text {
+        margin: 0 0 10px;
+        font-size: var(--fs-sm);
+      }
+
+      /* ── 图片产物：**缩略图直接可见**，这是这一稿的全部要点 ── */
+      .shots {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .shots[data-count='1'] {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .shot {
+        position: relative;
+        overflow: hidden;
+        aspect-ratio: 16 / 9;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--muted));
+        cursor: zoom-in;
+      }
+      .shot > svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .shot figcaption {
+        position: absolute;
+        inset-inline: 0;
+        inset-block-end: 0;
+        padding: 12px 8px 5px;
+        background: linear-gradient(
+          to top,
+          hsl(var(--image-viewer-background) / 0.72),
+          transparent
+        );
+        color: hsl(var(--image-viewer-foreground));
+        font-size: var(--fs-2xs);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      .shot .badge {
+        position: absolute;
+        inset-block-start: 6px;
+        inset-inline-end: 6px;
+        padding: 1px 6px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--image-viewer-background) / 0.62);
+        color: hsl(var(--image-viewer-foreground));
+        font-size: var(--fs-2xs);
+      }
+      .shot[data-state='stale'] > svg {
+        opacity: 0.45;
+        filter: saturate(0.35);
+      }
+      .shot[data-state='stale'] .badge {
+        background: hsl(var(--tone-amber));
+        color: hsl(var(--background));
+      }
+      .more {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        aspect-ratio: 16 / 9;
+        border: 1px dashed hsl(var(--border));
+        border-radius: var(--radius-card);
+        color: hsl(var(--subtle));
+        font-size: var(--fs-2xs);
+        text-align: center;
+        cursor: pointer;
+      }
+
+      /* ── 状态：骨架 / 太大 / 不支持 / 取不到 ──────────────── */
+      .skeleton {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 16 / 9;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: linear-gradient(
+          100deg,
+          hsl(var(--muted)) 30%,
+          hsl(var(--foreground) / 0.06) 50%,
+          hsl(var(--muted)) 70%
+        );
+        background-size: 300% 100%;
+        animation: shimmer 1.4s linear infinite;
+      }
+      @keyframes shimmer {
+        to {
+          background-position: -150% 0;
+        }
+      }
+      .placeholder {
+        display: grid;
+        gap: 4px;
+        place-content: center;
+        place-items: center;
+        aspect-ratio: 16 / 9;
+        padding: 8px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--muted));
+        color: hsl(var(--subtle));
+        font-size: var(--fs-2xs);
+        text-align: center;
+      }
+      .placeholder b {
+        color: hsl(var(--foreground));
+        font-size: var(--fs-xs);
+        font-weight: 600;
+      }
+      .filerow {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 10px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+        font-size: var(--fs-xs);
+      }
+      .filerow .grow {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .filerow .meta {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-2xs);
+      }
+      .failure {
+        margin: 8px 0 0;
+        padding: 10px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--muted));
+        color: hsl(var(--subtle));
+        font-size: var(--fs-2xs);
+      }
+
+      /* ── 三帧：点击前 / 过渡中 / 展开 ───────────────────────── */
+      .stage {
+        position: relative;
+        overflow: hidden;
+        width: 380px;
+        height: 250px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+      }
+      .stage .scrim {
+        position: absolute;
+        inset: 0;
+        background: hsl(var(--bg-mask, 0 0% 0% / 0.45));
+      }
+      .stage .tile {
+        position: absolute;
+        overflow: hidden;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--muted));
+      }
+      .stage .caption {
+        position: absolute;
+        inset-inline: 0;
+        inset-block-end: 0;
+        padding: 6px 10px;
+        color: hsl(var(--image-viewer-foreground));
+        font-size: var(--fs-2xs);
+      }
+      .arrow {
+        position: absolute;
+        color: hsl(var(--tone-amber));
+        font-size: var(--fs-2xs);
+        font-weight: 600;
+      }
+      .closebtn {
+        position: absolute;
+        inset-block-start: 8px;
+        inset-inline-end: 8px;
+        padding: 2px 8px;
+        border: 1px solid hsl(var(--image-viewer-foreground) / 0.35);
+        border-radius: var(--radius-pill);
+        color: hsl(var(--image-viewer-foreground));
+        font-size: var(--fs-2xs);
+      }
+      .spec {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 2px 12px;
+        max-width: 380px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-2xs);
+      }
+      .spec dt {
+        color: hsl(var(--foreground));
+        font-weight: 600;
+      }
+      .spec dd {
+        margin: 0;
+      }
+
+      table {
+        max-width: 96ch;
+        margin-top: 12px;
+        border-collapse: collapse;
+        font-size: var(--fs-xs);
+      }
+      th,
+      td {
+        padding: 6px 10px;
+        border: 1px solid hsl(var(--border));
+        text-align: start;
+        vertical-align: top;
+      }
+      th {
+        background: hsl(var(--muted));
+      }
+      code {
+        padding: 0 4px;
+        border-radius: var(--radius-chip);
+        background: hsl(var(--muted));
+        font-size: 0.95em;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Agent 产出的图片在对话流里长什么样</h1>
+    <p class="lede">
+      UX 初稿 v1 · <b>状态：已确认（2026-09-10）</b> · 对应
+      <code>openspec/changes/topos-external-agent/diagnosis-image-delivery.md</code> 的毛病二。
+      用户原话：「我想看图片，对话消息看不到」「我根本在对话历史预览不到文件」。
+    </p>
+    <p class="note">
+      <b>本文件在实现之后按 <code>rules/ux-design-principles.md</code> §6.3 改过两格</b>——
+      初稿与事实不符时以事实为准，不把错的东西实现出来。两处修正各自标着「实测修正」，
+      它们替代的是同一份文件 2026-09-10 04:46 的那一版：<br />
+      ① 状态⑤「已被后一版取代」原本画的是"被顶替的那一版降饱和留在原轮次"，
+      而转录<b>根本不留那一行</b>；<br />
+      ② 「<code>preview.seam</code> 全仓一个提供方都没有」这句话只对图片成立， PDF、Office
+      与文本摘录三个提供方一直都在。
+    </p>
+    <p class="note">
+      <b>这一稿只有一条主张：图片产物在转录里默认就是一张看得见的图，不是一行要点开的文件名。</b>
+      用户说的是「看图片」——让他先点一次才看得到，那一次点击就是设计的失败本身。
+      文本、代码、数据那些产物仍走既有的内嵌文件卡（折叠行），一个字不改。
+    </p>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <h2>一 · 静止态：转录里的图片产物</h2>
+    <p class="lede">
+      四张是现场的真实批次（<code>page-52 / page-99 / page-99-selected / page-100</code>，各 1.3–1.9
+      MB、2342×1318）。
+    </p>
+
+    <div class="grid">
+      <figure class="plate" style="margin: 0">
+        <div class="surface">
+          <div class="speaker"><span class="dot"></span><span>象外</span></div>
+          <p class="body-text">四张真机截图都在这儿。</p>
+          <div class="shots" data-count="4">
+            <figure class="shot" style="margin: 0">
+              <svg viewBox="0 0 160 90" role="img" aria-label="第 99 页缩略">
+                <rect width="160" height="90" fill="hsl(var(--muted))" />
+                <g fill="hsl(var(--tone-blue))" opacity="0.75">
+                  <path d="M18 30 L46 22 L46 68 L18 60 Z" />
+                  <path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" />
+                  <path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" />
+                  <path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
+                </g>
+              </svg>
+              <figcaption>page-99.png · 2342×1318</figcaption>
+            </figure>
+            <figure class="shot" style="margin: 0">
+              <svg viewBox="0 0 160 90" role="img" aria-label="第 52 页缩略">
+                <rect width="160" height="90" fill="hsl(var(--muted))" />
+                <g fill="hsl(var(--tone-teal))" opacity="0.75">
+                  <path d="M14 26 L70 34 L70 60 L14 66 Z" />
+                  <path d="M90 34 L146 26 L146 66 L90 60 Z" opacity="0.7" />
+                </g>
+              </svg>
+              <figcaption>page-52.png · 2342×1318</figcaption>
+            </figure>
+            <figure class="shot" style="margin: 0">
+              <svg viewBox="0 0 160 90" role="img" aria-label="第 99 页选中态缩略">
+                <rect width="160" height="90" fill="hsl(var(--muted))" />
+                <g fill="hsl(var(--tone-blue))" opacity="0.6">
+                  <path d="M18 30 L46 22 L46 68 L18 60 Z" />
+                  <path d="M52 24 L78 19 L78 71 L52 66 Z" />
+                </g>
+                <rect
+                  x="16"
+                  y="18"
+                  width="34"
+                  height="54"
+                  fill="none"
+                  stroke="hsl(var(--tone-rose))"
+                  stroke-width="1.5"
+                />
+              </svg>
+              <figcaption>page-99-selected.png · 2342×1318</figcaption>
+            </figure>
+            <figure class="shot" style="margin: 0">
+              <svg viewBox="0 0 160 90" role="img" aria-label="第 100 页缩略">
+                <rect width="160" height="90" fill="hsl(var(--muted))" />
+                <g fill="hsl(var(--tone-violet))" opacity="0.7">
+                  <path d="M80 70 L34 40 L44 32 L80 56 Z" />
+                  <path d="M80 70 L58 26 L70 22 L80 52 Z" opacity="0.8" />
+                  <path d="M80 70 L102 26 L90 22 L80 52 Z" opacity="0.6" />
+                  <path d="M80 70 L126 40 L116 32 L80 56 Z" opacity="0.45" />
+                </g>
+              </svg>
+              <figcaption>page-100.png · 2342×1318</figcaption>
+            </figure>
+          </div>
+        </div>
+        <figcaption>
+          四张 → 2×2 网格，每格 16:9 裁切（<code>object-fit: cover</code>），整块跟着转录列宽
+        </figcaption>
+      </figure>
+
+      <figure class="plate" style="margin: 0">
+        <div class="surface">
+          <div class="speaker"><span class="dot"></span><span>象外</span></div>
+          <p class="body-text">修复后的第 99 页。</p>
+          <div class="shots" data-count="1">
+            <figure class="shot" style="margin: 0">
+              <svg viewBox="0 0 320 90" role="img" aria-label="单张缩略">
+                <rect width="320" height="90" fill="hsl(var(--muted))" />
+                <g fill="hsl(var(--tone-blue))" opacity="0.75">
+                  <path d="M40 30 L96 22 L96 68 L40 60 Z" />
+                  <path d="M108 24 L164 19 L164 71 L108 66 Z" opacity="0.8" />
+                  <path d="M176 21 L228 18 L228 72 L176 69 Z" opacity="0.6" />
+                  <path d="M240 20 L286 19 L286 71 L240 70 Z" opacity="0.45" />
+                </g>
+              </svg>
+              <figcaption>page-99.png · 2342×1318 · 1.9 MB</figcaption>
+            </figure>
+          </div>
+        </div>
+        <figcaption>一张 → 独占一格，最大高度 220px；宽高比来自图本身，不裁</figcaption>
+      </figure>
+
+      <figure class="plate" style="margin: 0">
+        <div class="surface">
+          <div class="speaker"><span class="dot"></span><span>象外</span></div>
+          <p class="body-text">这一轮跑出七张对照图。</p>
+          <div class="shots" data-count="4">
+            <div class="shot">
+              <svg viewBox="0 0 160 90">
+                <rect width="160" height="90" fill="hsl(var(--muted))" />
+                <circle cx="80" cy="45" r="22" fill="hsl(var(--tone-cyan))" opacity="0.5" />
+              </svg>
+            </div>
+            <div class="shot">
+              <svg viewBox="0 0 160 90">
+                <rect width="160" height="90" fill="hsl(var(--muted))" />
+                <rect
+                  x="30"
+                  y="24"
+                  width="100"
+                  height="42"
+                  fill="hsl(var(--tone-green))"
+                  opacity="0.5"
+                />
+              </svg>
+            </div>
+            <div class="shot">
+              <svg viewBox="0 0 160 90">
+                <rect width="160" height="90" fill="hsl(var(--muted))" />
+                <path
+                  d="M20 70 L60 30 L100 55 L140 20"
+                  stroke="hsl(var(--tone-amber))"
+                  stroke-width="4"
+                  fill="none"
+                />
+              </svg>
+            </div>
+            <div class="more">另有 4 张图片未在此展示<br />在「我的文件」中查看</div>
+          </div>
+        </div>
+        <figcaption>
+          超过 <b>4</b> 张 → 画前 3 张 + 一格入口。上限与既有
+          <code>TURN_ARTIFACT_LIMIT</code> 是两件事：那一条数的是行，这一条数的是格
+        </figcaption>
+      </figure>
+    </div>
+
+    <p class="note">
+      <b>缩略图从哪儿来：<code>preview.seam</code>，不是转录自己去拉原图。</b>
+      <code>ArtifactPreviewInput</code> 早就有 <code>thumbnail</code> 与
+      <code>resource</code> 两格，
+      <code>artifact.published</code>
+      也早就能把它带上线。<b>【实测修正】</b>接缝上原本就有三个提供方 （<code>pdf-direct@1</code> /
+      <code>libreoffice-pdf@1</code> / 文本摘录），
+      <b>缺的只是认识图片的那一个</b>——初稿里「全仓一个提供方都没有」这句话说过头了。 转录直接拉 1.9
+      MB×4 的原图是明确不接受的形态（<code>use-session-library.ts</code> 记着那笔 13.4 MB 的账）。
+    </p>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <h2>二 · Motion-Driven：点开放大的三帧</h2>
+    <p class="lede">
+      触发动作：<b>点缩略图任意位置</b>（整格是热区，不另设按钮）。运动方向：<b>由缩略图原位向屏幕中心放大</b>——
+      放大的是它自己，不是另开一张新卡；返回时沿同一条路径缩回原格，位置关系因此不必靠记忆。
+    </p>
+
+    <div class="grid">
+      <figure class="plate" style="margin: 0">
+        <div class="stage">
+          <div class="tile" style="inset: 24px 200px 130px 24px">
+            <svg viewBox="0 0 160 90" style="width: 100%; height: 100%">
+              <rect width="160" height="90" fill="hsl(var(--muted))" />
+              <g fill="hsl(var(--tone-blue))" opacity="0.75">
+                <path d="M18 30 L46 22 L46 68 L18 60 Z" />
+                <path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" />
+                <path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" />
+                <path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
+              </g>
+            </svg>
+          </div>
+          <div class="tile" style="inset: 24px 24px 130px 200px; opacity: 0.5"></div>
+          <div class="tile" style="inset: 130px 200px 24px 24px; opacity: 0.5"></div>
+          <div class="tile" style="inset: 130px 24px 24px 200px; opacity: 0.5"></div>
+          <div class="arrow" style="inset-block-start: 60px; inset-inline-start: 66px">
+            ▲ 点这里
+          </div>
+        </div>
+        <figcaption>
+          <b>帧 1 · 点击前</b>——四格静止；指针落在任意一格上时该格轻微抬起（<code>scale 1.02</code
+          >，120ms）
+        </figcaption>
+      </figure>
+
+      <figure class="plate" style="margin: 0">
+        <div class="stage">
+          <div class="scrim" style="opacity: 0.55"></div>
+          <div class="tile" style="inset: 14px 108px 74px 14px; box-shadow: var(--shadow-md)">
+            <svg viewBox="0 0 160 90" style="width: 100%; height: 100%">
+              <rect width="160" height="90" fill="hsl(var(--muted))" />
+              <g fill="hsl(var(--tone-blue))" opacity="0.75">
+                <path d="M18 30 L46 22 L46 68 L18 60 Z" />
+                <path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" />
+                <path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" />
+                <path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
+              </g>
+            </svg>
+          </div>
+          <div class="arrow" style="inset-block-end: 46px; inset-inline-end: 92px">
+            ↗ 向中心放大
+          </div>
+        </div>
+        <figcaption>
+          <b>帧 2 · 过渡中（约 t=120ms）</b>——同一块内容在放大，遮罩同步淡入；其余三格留在原位不动
+        </figcaption>
+      </figure>
+
+      <figure class="plate" style="margin: 0">
+        <div class="stage">
+          <div class="scrim"></div>
+          <div class="tile" style="inset: 26px 20px 26px 20px; box-shadow: var(--shadow-lg)">
+            <svg viewBox="0 0 160 90" style="width: 100%; height: 100%">
+              <rect width="160" height="90" fill="hsl(var(--image-viewer-background))" />
+              <g fill="hsl(var(--tone-blue))" opacity="0.85">
+                <path d="M18 30 L46 22 L46 68 L18 60 Z" />
+                <path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" />
+                <path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" />
+                <path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
+              </g>
+            </svg>
+            <div class="caption">page-99.png · 2342×1318 · 1.9 MB · 第 2 / 4 张</div>
+          </div>
+          <div class="closebtn">Esc 关闭</div>
+          <div class="arrow" style="inset-block-end: 6px; inset-inline-start: 20px">
+            ← → 切上一张 / 下一张
+          </div>
+        </div>
+        <figcaption>
+          <b>帧 3 · 展开</b>——铺满可视区（留 24px 边），底部一行事实；<code>Esc</code> / 点遮罩 /
+          再点图都按同一条路径缩回原格
+        </figcaption>
+      </figure>
+    </div>
+
+    <h3>运动参数（只写在一处，与内嵌文件卡同一套曲线）</h3>
+    <dl class="spec">
+      <dt>放大</dt>
+      <dd>240ms <code>cubic-bezier(0.2, 0, 0, 1)</code>，位置与尺寸同时补间（FLIP）</dd>
+      <dt>遮罩</dt>
+      <dd>140ms <code>ease-out</code>，与放大同时起步、先到</dd>
+      <dt>底部事实行</dt>
+      <dd>延迟 80ms 后 120ms 淡入——先把图交出去，字随后到</dd>
+      <dt>缩回</dt>
+      <dd>200ms 同一曲线；比放大快，因为用户此刻已经知道要去哪儿</dd>
+      <dt>指针悬停</dt>
+      <dd>120ms <code>scale(1.02)</code>；触摸设备上不存在这一档</dd>
+    </dl>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <h2>三 · 减少动态效果（<code>prefers-reduced-motion: reduce</code>）</h2>
+    <p class="lede">
+      位移与补间全部撤掉。位置关系改由<b>结构</b>表达，而不是由用户看见运动去推断。
+    </p>
+    <div class="grid">
+      <figure class="plate" style="margin: 0">
+        <div class="stage">
+          <div class="scrim"></div>
+          <div
+            class="tile"
+            style="
+              inset: 26px 20px 26px 20px;
+              border: 2px solid hsl(var(--tone-amber));
+              box-shadow: none;
+            "
+          >
+            <svg viewBox="0 0 160 90" style="width: 100%; height: 100%">
+              <rect width="160" height="90" fill="hsl(var(--image-viewer-background))" />
+              <g fill="hsl(var(--tone-blue))" opacity="0.85">
+                <path d="M18 30 L46 22 L46 68 L18 60 Z" />
+                <path d="M52 24 L78 19 L78 71 L52 66 Z" opacity="0.8" />
+                <path d="M84 21 L108 18 L108 72 L84 69 Z" opacity="0.6" />
+                <path d="M114 20 L136 19 L136 71 L114 70 Z" opacity="0.45" />
+              </g>
+            </svg>
+            <div class="caption">page-99.png · 第 2 / 4 张 · 来自上方第 2 格</div>
+          </div>
+          <div class="closebtn">✕ 关闭并回到第 2 格</div>
+        </div>
+        <figcaption>
+          <b>无位移版</b>——遮罩与图直接出现（<code>0.01ms</code>）。三样静态标记补上层级：<br />
+          ① 琥珀色描边指明「这一张是被选中放大的那一格」；<br />
+          ② 底部事实行明说<b>来自第几格</b>；<br />
+          ③ 关闭按钮把去处写成字，不靠动画交代。
+        </figcaption>
+      </figure>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <h2>四 · 状态补齐</h2>
+    <div class="grid">
+      <figure class="plate" style="margin: 0">
+        <div class="surface" style="width: 260px">
+          <div class="skeleton"></div>
+        </div>
+        <figcaption><b>① 缩略生成中</b>——占住最终尺寸的骨架，不让行高跳动</figcaption>
+      </figure>
+
+      <figure class="plate" style="margin: 0">
+        <div class="surface" style="width: 260px">
+          <div class="placeholder">
+            <b>这张图超出预览尺寸</b>
+            <span>8000×6000 · 42 MB</span>
+            <span>点此在预览栏中打开原图</span>
+          </div>
+        </div>
+        <figcaption><b>② 图太大</b>——不画缩略，但说得出多大、下一步做什么</figcaption>
+      </figure>
+
+      <figure class="plate" style="margin: 0">
+        <div class="surface" style="width: 260px">
+          <div class="filerow">
+            <span aria-hidden="true">▤</span>
+            <span class="grow">diagram.psd</span>
+            <span class="meta">新增 · 18 MB</span>
+          </div>
+        </div>
+        <figcaption>
+          <b>③ 格式不支持</b>——<b>不进图片格，退回既有的内嵌文件卡</b>。
+          不画一个"打不开的图片框"：那是在承诺一件做不到的事
+        </figcaption>
+      </figure>
+
+      <figure class="plate" style="margin: 0">
+        <div class="surface" style="width: 260px">
+          <div class="placeholder">
+            <b>未取到这张图的内容</b>
+          </div>
+          <p class="failure">
+            未取到该文件的内容快照：它可能已被清理，或当前无法读取。请在「我的文件」中确认这份文件是否仍然可用，然后重试。
+          </p>
+        </div>
+        <figcaption>
+          <b>④ 取不到内容</b>——三段式（发生了什么 / 为什么 / 下一步），沿用内嵌文件卡那一句
+        </figcaption>
+      </figure>
+
+      <figure class="plate" style="margin: 0">
+        <div class="surface" style="width: 260px">
+          <figure class="shot" style="margin: 0">
+            <svg viewBox="0 0 160 90">
+              <rect width="160" height="90" fill="hsl(var(--muted))" />
+              <g fill="hsl(var(--tone-blue))">
+                <path d="M18 30 L46 22 L46 68 L18 60 Z" />
+                <path d="M52 24 L78 19 L78 71 L52 66 Z" />
+              </g>
+            </svg>
+            <span class="badge">修改</span>
+            <figcaption>page-99.png · 2342×1318</figcaption>
+          </figure>
+        </div>
+        <figcaption>
+          <b>⑤ 这一版顶替了上一版</b> <b>【实测修正，替代 04:46 那一版的「已被后一版取代」】</b
+          ><br />
+          初稿画的是另一头：被顶替的那一版降饱和留在原轮次。<b>转录不留它</b>——
+          <code>transcript-model.ts</code> 的 <code>rowHasSurface</code> 把
+          <code>status === 'superseded'</code> 的产物行整行滤掉（「一件事一张卡」是既有裁决），
+          资料库那一路也按同一个集合去重。所以屏幕上能标的只有<b>新的这一格</b>，
+          标的内容是「这是一次修改」，用词与内嵌文件卡的「新增 / 修改」同一套。<br />
+          缺省态（新增）<b>不摆标记</b>：缺省不需要标记。
+        </figcaption>
+      </figure>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════ -->
+    <h2>五 · 复用了什么，新写了什么</h2>
+    <table>
+      <tr>
+        <th>件</th>
+        <th>处置</th>
+        <th>理由</th>
+      </tr>
+      <tr>
+        <td><code>LibraryPreviewBody</code></td>
+        <td><b>复用</b>，放大态的正文就是它</td>
+        <td>它已经是「我的文件」那一份预览，图片走 <code>ZoomableImage</code>；再写一份必然分叉</td>
+      </tr>
+      <tr>
+        <td><code>InlineFilePreview</code></td>
+        <td><b>复用</b>，非图片产物一个字不改；图片产物不再走它</td>
+        <td>它的形态是「折叠行 + 点开展开」，与「默认就看得见」是两种东西，硬塞进去两边都别扭</td>
+      </tr>
+      <tr>
+        <td><code>ArtifactShelf</code></td>
+        <td><b>改</b>：按 <code>kind === 'image'</code> 分流到图片格</td>
+        <td>它已经是「这一轮的产物」那一层，分流的判断放这里，别处不必认识图片</td>
+      </tr>
+      <tr>
+        <td><code>preview.seam</code></td>
+        <td><b>新接一个认识图片的提供方</b>（桌面宿主，缺省装上）</td>
+        <td>
+          接缝与 <code>thumbnail</code> 那一格早就在，缺的只是认识图片的那个提供方；
+          没接的宿主（命令行）降级成 ③ 那一档
+        </td>
+      </tr>
+      <tr>
+        <td>放大查看器</td>
+        <td><b>新写</b>，但只写壳</td>
+        <td>
+          正文是 <code>LibraryPreviewBody</code>；壳负责 FLIP、遮罩、左右切换与 <code>Esc</code>
+        </td>
+      </tr>
+    </table>
+
+    <p class="note">
+      <b>没被采纳的两个更省事的做法，记在这里：</b>
+      ①「在内嵌文件卡里默认展开图片档」——一轮四张就是四次 1.9 MB 的取回，且展开态高度 420px×4
+      会把正文挤出屏幕； ②「点文件名打开右侧预览栏」——那正是今天的形态，用户的原话就是冲它来的。
+    </p>
+    <h2>六 · 亮 / 暗两档</h2>
+    <p class="lede">
+      整份稿子一个颜色字面量都没有，全部走 <code>tokens.css</code>。
+      <b>暗色档由 <code>:root[data-scheme='dark']</code> 切，只作用在根元素上</b>——
+      所以它没法在同一张图里并排画一块「暗色的局部」，那样画出来的是假的。 暗色档整页另出一张：<code
+        >ux-image-in-transcript-v1-dark.png</code
+      >
+      （同一份 HTML，打开时在地址后加 <code>#dark</code>）。
+    </p>
+    <script>
+      // 评审用：#dark 时整页切暗色档，好让两档各出一张真图，而不是在亮色页里画一块假的暗色。
+      if (location.hash === '#dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+    </script>
+  </body>
+</html>

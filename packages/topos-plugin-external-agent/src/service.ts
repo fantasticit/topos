@@ -15,7 +15,7 @@ import { createExternalManager } from './task-manager.js';
 import { createTaskJournal } from './task-journal.js';
 import { bindExternalSession } from './session-binding.js';
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
-import { deliverExternalInbox } from './delivery.js';
+import { deliverExternalInbox, deliversToOwnerInbox } from './delivery.js';
 import { conversationPrompt } from './conversation-context.js';
 
 export interface ExternalServiceOptions extends Omit<
@@ -181,7 +181,7 @@ async function deliverConversationResult(
   manager: ReturnType<typeof createExternalManager>,
   task: ExternalTask,
 ): Promise<void> {
-  if (task.delivery === 'conversation') {
+  if (task.delivery === 'conversation' && deliversToOwnerInbox(task)) {
     const owner = await options.openSession(task.workspaceId, task.ownerSessionId);
     await deliverExternalInbox(manager, owner.log, task.workspaceId);
   }

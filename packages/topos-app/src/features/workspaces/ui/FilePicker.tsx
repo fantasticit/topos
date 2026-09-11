@@ -24,6 +24,7 @@ import { cx } from '../../../shared/lib/cx.js';
 import type { ComposerFile, ComposerFileOrigin } from '../../../shared/lib/file-picker.js';
 import { useCeilingAwareHeight } from '../../../shared/lib/menu-float.js';
 import type { WorkspaceFilesStatus } from '../application/use-workspace-files.js';
+import { localAgentLabelOf, productProviderOf } from '@/shared/lib/local-agent-label.js';
 
 /** 工作区那一组此刻的处境。**不给即宿主没接这条能力**，那一组连同它的提示都不摆。 */
 export interface WorkspaceFilesHint {
@@ -176,21 +177,14 @@ export function FilePicker(props: {
 
 function runtimeLabel(execution: MemberExecutionRuntime | undefined): string {
   if (execution?.kind === 'local-cli') {
-    if (execution.provider === 'claude-code') {
-      return '本机 · Claude Code';
-    }
-    return execution.provider === 'codex' ? '本机 · Codex' : `本机 · ${execution.provider}`;
+    return `本机 · ${localAgentLabelOf(execution.provider)}`;
   }
   return execution?.kind === 'a2a' ? '远程服务' : `${BRAND_NAME}内置`;
 }
 
 function runtimeIcon(execution: MemberExecutionRuntime | undefined) {
-  return execution?.kind === 'local-cli' &&
-    (execution.provider === 'claude-code' || execution.provider === 'codex') ? (
-    <AgentProductIcon provider={execution.provider} />
-  ) : (
-    <Bot />
-  );
+  const provider = productProviderOf(execution);
+  return provider === undefined ? <Bot /> : <AgentProductIcon provider={provider} />;
 }
 
 function AgentSection(props: {

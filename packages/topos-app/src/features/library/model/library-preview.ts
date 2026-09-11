@@ -22,6 +22,42 @@ const TEXTUAL = new Set([
 
 const MARKDOWN_EXTENSIONS = new Set(['md', 'mdx', 'markdown', 'mdown', 'mkd']);
 
+/**
+ * 按扩展名认得出的图片。
+ *
+ * **它管的不只是"多一档预览"，更是"同一个文件两个时刻别长得不一样"**：内嵌文件卡折叠时
+ * 手上没有内容、媒体类型是空串，缺了这张表，一张 `page-99.png` 先画成问号图标，点开取回
+ * 内容才变成图片，收起来也回不去。名字是这件产物一开始就有的事实，图标该按它决定。
+ *
+ * 与文本那几档同一条规矩：**只在媒体类型说不出话时才用**（见 {@link previewModeOf} 末尾）。
+ */
+const IMAGE_EXTENSIONS = new Set([
+  'apng',
+  'avif',
+  'bmp',
+  'gif',
+  'ico',
+  'jpeg',
+  'jpg',
+  'png',
+  'svg',
+  'webp',
+]);
+
+/** 扩展名对应的图片媒体类型：取回的内容自称 `application/octet-stream` 时拿它兜底。 */
+const IMAGE_MEDIA_TYPES: Readonly<Record<string, string>> = {
+  apng: 'image/apng',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  gif: 'image/gif',
+  ico: 'image/x-icon',
+  jpeg: 'image/jpeg',
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  svg: 'image/svg+xml',
+  webp: 'image/webp',
+};
+
 const TEXT_EXTENSIONS = new Set([
   'astro',
   'bash',
@@ -120,6 +156,9 @@ function filenameModeOf(name: string): PreviewMode | undefined {
   if (MARKDOWN_EXTENSIONS.has(extension)) {
     return 'markdown';
   }
+  if (IMAGE_EXTENSIONS.has(extension)) {
+    return 'image';
+  }
   return TEXT_EXTENSIONS.has(extension) || TEXT_FILENAMES.has(leaf) ? 'text' : undefined;
 }
 
@@ -160,4 +199,20 @@ export function bytesFromBase64(value: string): Uint8Array {
     bytes[index] = binary.charCodeAt(index);
   }
   return bytes;
+}
+
+/**
+ * 画这张图该用哪个媒体类型。
+ *
+ * 取回的内容有时自称 `application/octet-stream`（对象库认不出来那一档）。预览正文把
+ * 媒体类型直接拼进 `data:` URL，照抄这个自称会得到一张**永远画不出来的图**——而文件名
+ * 明明已经说了它是什么。因此：内容自己说得清就听它的，说不清才按扩展名兜底；两边都
+ * 说不清时交回原值，由调用方按降级档处理。
+ */
+export function imageMediaTypeOf(mediaType: string, name: string): string {
+  const normalized = mediaType.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (normalized.startsWith('image/')) {
+    return mediaType;
+  }
+  return IMAGE_MEDIA_TYPES[extensionOf(name)] ?? mediaType;
 }

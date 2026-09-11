@@ -34,13 +34,31 @@ async function prepare(git: GitCommands, id: string, project: string): Promise<E
     return { project: normalized, cwd: normalized };
   }
   const repository = await realpath(probe.stdout.toString('utf8').trim());
+  /*
+   * **一个还没有任何提交的仓库，按非 Git 目录处理。**
+   *
+   * 隔离的基准是 HEAD，而这样的仓库根本没有 HEAD——`rev-parse HEAD` 会当场抛
+   * `fatal: ambiguous argument 'HEAD'`，那句话随后原样落到用户屏幕上（实测：在一个刚
+   * `git init` 的工作区里 @ 一位外部 Agent 说「你好」，回来的就是这一行）。
+   *
+   * 让它降级而不是失败，是因为**这条路本来就有这条降级**：上面那次 `--show-toplevel`
+   * 探测判出"不是 Git 目录"时就是这么走的。"有 .git、零提交"与"没有 .git"手上都没有
+   * 一个可当基准的提交，让前者失败、后者照跑，是一条说不出理由的分界。
+   *
+   * 代价如实记：这一档没有工作树、没有 diff、没有合入——与非 Git 目录逐字相同。
+   * 用户在那个目录里提交一次之后，下一个任务就回到隔离那条路上。
+   */
+  const headProbe = await git.raw(repository, ['rev-parse', '--verify', '--quiet', 'HEAD']);
+  if (headProbe.code !== 0) {
+    return { project: normalized, cwd: normalized };
+  }
   const common = await git.text(repository, [
     'rev-parse',
     '--path-format=absolute',
     '--git-common-dir',
   ]);
   const commonDir = await realpath(common);
-  const head = await git.text(repository, ['rev-parse', 'HEAD']);
+  const head = headProbe.stdout.toString('utf8').trim();
   const targetBranch = await git.branch(repository);
   const relativeProject = path.relative(repository, normalized);
   const worktree = path.resolve(git.options.root, digest(commonDir).slice(0, 20), id);

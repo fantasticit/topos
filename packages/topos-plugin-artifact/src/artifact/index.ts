@@ -55,8 +55,20 @@ export type { ArtifactBlobReader, ArtifactBlobWriter, ArtifactFs } from './ports
 export type { PublishArtifactInput, SnapshotDeps } from './publish.js';
 export { snapshotArtifact } from './publish.js';
 
-export type { CollectOutputInput, CollectedArtifact } from './collect.js';
-export { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from './collect.js';
+export type {
+  CollectOutputInput,
+  CollectedArtifact,
+  CollectedDigest,
+  DigestCache,
+} from './collect.js';
+export { DEFAULT_OUTPUT_DIRNAME, collectOutputDir, type CollectOutcome } from './collect.js';
+export {
+  COLLECT_IGNORED_DIRS,
+  COLLECT_IGNORED_NAMES,
+  COLLECT_ROUND_LIMIT,
+  collectLimitedMessageOf,
+  isIgnoredCollectPath,
+} from './collect-policy.js';
 
 /**
  * 草稿目录名。**家在 `@topos/core/protocol`**（三个目录名同住一处），这里只是转出来
