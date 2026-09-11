@@ -139,11 +139,19 @@ function dropEmptyCode(node: MarkdownNode): void {
  * `_` 与 `~` **留在表里**：它们既合法又常见（`~user`、`a_b`），照第一版那样截掉是
  * 制造新缺陷。
  *
+ * `|` `{` `}` **也留着**，理由同上而且更硬：Google Fonts 的
+ * `?family=Roboto|Open+Sans` 是它公开文档里的正式写法，`/v1/{id}/x` 是讲 REST 接口时的
+ * 默认笔法——两者都比"未编码的中文路径"常见得多。它们在 RFC 3986 里确实不合法，
+ * 但这张表要挡的是**中文正文**，不是替浏览器做地址校验。
+ *
+ * **`\\` 不在表里**：反斜杠在地址里罕见，而它是转义符，放行会让这张表的边界变得难说清。
+ * 真有那种地址会被截短，这是认领的代价。
+ *
  * **代价如实记**：一个真的带未编码中文路径的地址会被截短（`http://x/文档` → `http://x/`）。
- * 那种地址在 markdown 里本来就该写成 `<http://x/文档>` 或 `[标题](http://x/文档)`——
+ * 那种地址在 markdown 里本来就该写成 `<http://ip:port/文档>` 或 `[标题](http://x/文档)`——
  * 两种写法都不走自动链接这条路，**这条变换碰不到它们**。
  */
-const URL_SAFE = /[A-Za-z0-9\-._~:/?#[\]@!$&'()+,;=%]/u;
+const URL_SAFE = /[A-Za-z0-9\-._~:/?#[\]@!$&'()+,;=%|{}]/u;
 
 /**
  * **自动链接别把后面的正文吃进去。**
@@ -178,13 +186,52 @@ function stopAt(url: string): number {
   return -1;
 }
 
-/** 这个 `link` 是不是自动链接：文字与地址逐字相同。 */
+/**
+ * 这个 `link` 是不是**裸写在正文里的自动链接**。
+ *
+ * ## 判据是「源文本跨度 == 链接文字长度」，不是「文字与地址逐字相同」
+ *
+ * 后者是第一版用的，独立评审实测证伪了两处，两处都是真回归或真漏治：
+ *
+ *  - **`<http://x/文档>`** 在 mdast 里同样是「单个 text 子节点、值与 `url` 逐字相同」，
+ *    与 GFM 的裸地址**完全同形**——于是作者亲手用尖括号圈出来的地址照样被截。
+ *    而本变换的「已知代价」原本正是拿这种写法当逃生舱的，那句话因此是假的。
+ *  - **`www.<某站>——说明`** 反过来：GFM 会给它补上 `http://` 前缀，于是
+ *    文字与地址**不**相同，第一版的判据直接放行——用户报的那个缺陷换个前缀就原样复发。
+ *
+ * 跨度判据两边都盖得住（实测）：裸地址的源文本就是那串字，跨度与文字等长；尖括号那对
+ * 让跨度多 2；`[标题](地址)` 更长。`www.` 那类的跨度仍等于文字长度，因此**被正确纳入**。
+ */
 function autolinkTextOf(node: MarkdownNode): string | undefined {
   const only = node.children?.length === 1 ? node.children[0] : undefined;
   if (only?.type !== 'text' || typeof only.value !== 'string') {
     return undefined;
   }
-  return only.value === (node as { url?: string }).url ? only.value : undefined;
+  const span = spanOf(node);
+  return span !== undefined && span === only.value.length ? only.value : undefined;
+}
+
+/** 这个节点在原文里占了多少个字符。拿不到位置信息（手工构造的树）就答不出。 */
+function spanOf(node: MarkdownNode): number | undefined {
+  const position = (
+    node as { position?: { start?: { offset?: number }; end?: { offset?: number } } }
+  ).position;
+  const start = position?.start?.offset;
+  const end = position?.end?.offset;
+  return typeof start === 'number' && typeof end === 'number' ? end - start : undefined;
+}
+
+/**
+ * 地址里对应那段文字的前缀。
+ *
+ * `www.<某站>` 的地址是 `http://www.<某站>`——**截短文字之后地址要连着前缀一起重建**，
+ * 否则 `href` 会留着被截掉的那一截。对不上（不该发生）就整条不动，不去猜。
+ */
+function urlPrefixOf(url: string | undefined, text: string): string | undefined {
+  if (typeof url !== 'string' || !url.endsWith(text)) {
+    return undefined;
+  }
+  return url.slice(0, url.length - text.length);
 }
 
 function trimAutolinks(node: MarkdownNode): void {
@@ -205,8 +252,14 @@ function trimAutolinks(node: MarkdownNode): void {
       continue;
     }
     const link = child as MarkdownNode & { url?: string };
-    link.url = text.slice(0, at);
-    link.children = [{ type: 'text', value: text.slice(0, at) }];
+    const prefix = urlPrefixOf(link.url, text);
+    if (prefix === undefined) {
+      next.push(child);
+      continue;
+    }
+    const head = text.slice(0, at);
+    link.url = `${prefix}${head}`;
+    link.children = [{ type: 'text', value: head }];
     next.push(link);
     // 切下来的尾巴**一个字都不丢**：它变回正文，接在链接后面。
     next.push({ type: 'text', value: text.slice(at) });

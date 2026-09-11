@@ -67,7 +67,7 @@ describe('自动链接的边界', () => {
    * 它们的文字与地址本来就不同，这条变换连碰都不该碰——包括地址里真的有中文的那种。
    */
   it('显式链接不受影响，哪怕地址里有中文', async () => {
-    const view = await draw('见 [说明文档](http://example.internal/文档/入门)。');
+    const view = await draw('见 [说明文档](http://127.0.0.1:8080/文档/入门)。');
     const link = view.container.querySelector('a');
 
     /*
@@ -75,7 +75,7 @@ describe('自动链接的边界', () => {
      * `/%E6%96%87%E6%A1%A3/`），那是它一直以来的行为，与这条变换无关。
      * 这里要钉的是"一个字符都没被截掉"，不是"字节长什么样"。
      */
-    expect(decodeURI(link?.getAttribute('href') ?? '')).toBe('http://example.internal/文档/入门');
+    expect(decodeURI(link?.getAttribute('href') ?? '')).toBe('http://127.0.0.1:8080/文档/入门');
     expect(link?.textContent).toBe('说明文档');
   });
 
@@ -94,16 +94,65 @@ describe('自动链接的边界', () => {
   });
 
   /**
+   * **`www.` 开头那一类同样要治。**
+   *
+   * GFM 会给它补上 `http://` 前缀，于是「文字与地址逐字相同」这个第一版判据直接放行
+   * ——同一个缺陷换个前缀就原样复发（独立评审实测）。改成跨度判据之后它被正确纳入，
+   * 而 `href` 要**连着补上的前缀一起重建**，否则被截掉的那一截会留在地址里。
+   */
+  it('www 开头的自动链接也截得住，且前缀不丢', async () => {
+    const view = await draw('见 www.nslide-demo.internal/deck——这是地址。');
+    const link = view.container.querySelector('a');
+
+    expect(link?.getAttribute('href')).toBe('http://www.nslide-demo.internal/deck');
+    expect(link?.textContent).toBe('www.nslide-demo.internal/deck');
+    expect(view.container.textContent ?? '').toContain('——这是地址。');
+  });
+
+  /**
+   * **尖括号圈出来的地址一个字都不许动。**
+   *
+   * 作者亲手写了 `<>` 就是在说「这一整串都是地址」。第一版判据把它与裸地址混为一谈
+   * （在 mdast 里两者确实同形），于是连本变换自己在文档里指定的那条逃生舱都被截了。
+   */
+  it('尖括号自动链接原样保留，哪怕地址里有中文', async () => {
+    const view = await draw('见 <http://127.0.0.1:8080/文档/入门> 。');
+
+    expect(decodeURI(view.container.querySelector('a')?.getAttribute('href') ?? '')).toBe(
+      'http://127.0.0.1:8080/文档/入门',
+    );
+  });
+
+  /**
+   * **显式链接的文字与地址无关**——这一条此前零区分力：原来那条对照组的文字是
+   * 「说明文档」，第一个字符就越界，被 `at <= 0` 那条短路挡住了，于是把「只动自动链接」
+   * 的闸门整个拆掉它照样绿（独立评审实跑）。换成 ASCII 且含空格的文字才拦得住。
+   */
+  it('显式链接的文字不会被当成地址截断', async () => {
+    const view = await draw('见 [see the docs](http://127.0.0.1:8080/x)。');
+    const link = view.container.querySelector('a');
+
+    expect(link?.getAttribute('href')).toBe('http://127.0.0.1:8080/x');
+    expect(link?.textContent).toBe('see the docs');
+  });
+
+  /**
    * **对照组三：地址里合法且常见的那几个符号不许被当成边界。**
    *
    * `~` 与 `_` 在 RFC 3986 里是 unreserved 字符（`~user`、`a_b` 到处都是）。
    * 第一版把它们当作 markdown 强调符一起截掉了——那是拿一个缺陷换另一个。
    */
   it('地址里的 ~ 与 _ 原样保留', async () => {
-    const deep = 'http://example.internal/~user/a_b-c.d?q=1&r=2#top';
+    const deep = 'http://127.0.0.1:8080/~user/a_b-c.d?q=1&r=2#top&family=A|B&path=/v1/{id}';
     const view = await draw(`见 ${deep} 。`);
 
-    expect(view.container.querySelector('a')?.getAttribute('href')).toBe(deep);
+    /*
+     * **比解码之后的**：渲染那一层会把 `|` `{` `}` 百分号编码（`%7C` / `%7B` / `%7D`），
+     * 那是它一直以来的行为。这里钉的是「一个字符都没被截掉」，不是字节长什么样。
+     */
+    expect(decodeURIComponent(view.container.querySelector('a')?.getAttribute('href') ?? '')).toBe(
+      deep,
+    );
   });
 
   /** **对照组二：干净的自动链接原样保留**，不许被截短一个字符。 */
