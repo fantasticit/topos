@@ -101,8 +101,11 @@ function memberMetaOf(
 function anchorsOf(blocks: readonly TranscriptBlock[]): {
   names: ReadonlySet<string>;
   workItems: ReadonlySet<string>;
+  /** 名册上出现过不止一张卡的那几位。**他们的执行流一段都不吸**（见 `splitMemberTurns`）。 */
+  repeated: ReadonlySet<string>;
 } {
   const names = new Set<string>();
+  const repeated = new Set<string>();
   const workItems = new Set<string>();
   for (const block of blocks) {
     if (block.kind !== 'assistant') {
@@ -113,6 +116,9 @@ function anchorsOf(blocks: readonly TranscriptBlock[]): {
         continue;
       }
       if (row.name !== undefined && row.name !== '') {
+        if (names.has(row.name)) {
+          repeated.add(row.name);
+        }
         names.add(row.name);
       }
       const workItemId = workItemIdOfRow(row.id);
@@ -121,7 +127,7 @@ function anchorsOf(blocks: readonly TranscriptBlock[]): {
       }
     }
   }
-  return { names, workItems };
+  return { names, workItems, repeated };
 }
 
 /**
@@ -142,7 +148,24 @@ export function splitMemberTurns(
   const kept: TranscriptBlock[] = [];
   for (const block of blocks) {
     const meta = memberMetaOf(block, lookup);
-    if (meta === undefined || !anchored.names.has(meta.member) || block.kind !== 'assistant') {
+    /*
+     * **同一位成员在名册上有两张卡时，一段都不吸。**
+     *
+     * 吸附的键只有成员名——任务表答得出"这一段属于谁"，答不出"属于他领的哪一条工作项"
+     * （`ExternalTaskView` 上没有工作项标识）。于是一次会话里同一个人被派两拨时，
+     * 两张卡会各画一遍同一条流、还互相串台：那恰恰是这次改动要消灭的毛病本身
+     * （独立评审实测：`cards=2`、两张卡的导轨都是同一批行）。
+     *
+     * 分不出就**整体退回顶层自己画**（与 D14 同一条处置）：屏幕上仍然是一位成员一份
+     * 执行流，只是那一份不在卡里。宁可退回旧形态，也不能画错。
+     * 要让多拨也进卡，得让任务表带上工作项标识——记在 `tasks.md` 的已知口子里。
+     */
+    if (
+      meta === undefined ||
+      !anchored.names.has(meta.member) ||
+      anchored.repeated.has(meta.member) ||
+      block.kind !== 'assistant'
+    ) {
       kept.push(block);
       continue;
     }

@@ -312,6 +312,72 @@ describe('成员的执行流并进名册卡', () => {
     expect(card()?.querySelector('[data-roster-expert]')).toBeNull();
   });
 
+  /**
+   * **同一位成员被派两拨时，一段都不吸。**
+   *
+   * 吸附的键只有成员名，而任务表答不出"属于他领的哪一条工作项"。不设这道闸的话，
+   * 两张卡会各画一遍同一条执行流、还互相串台——那正是这次改动要消灭的毛病本身
+   * （独立评审实测到 `cards=2` 且两张卡的导轨是同一批行）。分不出就整体退回顶层。
+   */
+  it('同一位成员两张卡时退回顶层，不串台也不重复', () => {
+    const twice = applyFrame(
+      dispatched(),
+      frame('leader', 3, { ...STARTED, workItemId: 'wi-第二拨', task: '第二拨的活' }),
+    );
+
+    render(
+      <TranscriptPane
+        transcript={twice}
+        session={RUNNING}
+        externalExecution={lookup({ m1: { member: '复核' } })}
+      />,
+    );
+
+    expect(document.querySelectorAll('[data-member-name="复核"]')).toHaveLength(2);
+    // 两张卡都不带导轨——宁可退回旧形态，也不能把一条流画两遍。
+    expect(document.querySelectorAll('[data-member-trail-rows]')).toHaveLength(0);
+    // 而那一段没有丢：它回到了顶层自己画。
+    expect(memberTurnsOnTop()).toBe(1);
+  });
+
+  /**
+   * **成员产出的文件不许静默消失。**
+   *
+   * 产物行原本由段尾那个棚子画，而成员段被摘掉之后它不再成段；导轨这一路此前又把
+   * 产物行 `continue` 掉了——两条路都不画，屏幕上凭空少一批文件且没有一处报错
+   * （独立评审实测）。
+   */
+  it('成员产出的文件画在导轨里', () => {
+    const withFile = applyFrame(
+      dispatched(),
+      frame('m1', 3, {
+        type: 'artifact.published',
+        artifact: {
+          id: 'a-1',
+          name: 'PR294-事实清单.md',
+          kind: 'document',
+          mediaType: 'text/markdown',
+          bytes: 42,
+          digest: 'sha256-a-1',
+          createdAt: 1,
+          labels: [],
+          origin: { runId: 'm1' },
+          locator: 'blob://a-1',
+        },
+      }),
+    );
+
+    render(
+      <TranscriptPane
+        transcript={withFile}
+        session={RUNNING}
+        externalExecution={lookup({ m1: { member: '复核' } })}
+      />,
+    );
+
+    expect(card()?.textContent ?? '').toContain('PR294-事实清单.md');
+  });
+
   /** 屏幕上**一个工作项标识都不许有**——它是写给模型看的不透明串（§5.1）。 */
   it('合并之后屏幕上仍然没有工作项标识', () => {
     render(

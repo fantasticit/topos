@@ -30,7 +30,7 @@ import '@/shared/theme/tokens.css';
 import '@/shared/theme/antd-button.css';
 import '@/shared/ui/markdown.css';
 
-const PROJECT = '/Users/zhaoxu/Documents/code/nslide';
+const PROJECT = '/work/demo-repo';
 
 const ASSIGNMENT = [
   '查清 PR294 的事实面貌：要解决什么问题、改了什么、当前状态',

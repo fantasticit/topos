@@ -39,11 +39,17 @@ function blockOf(selector: string): string {
 }
 
 describe('成员卡的三档密度', () => {
-  /** 导轨整段降一档：压的是字号 token，不是某个写死的像素。 */
-  it('导轨压了字号档', () => {
+  /**
+   * 导轨整段**降**一档：压的是字号 token，不是某个写死的像素。
+   *
+   * **方向也要断**：只断"有一条 `--fs-x: var(--fs-y)`"的话，把它改成升档
+   * （`--fs-sm: var(--fs-base)`）照样绿（独立评审点名）。这里逐条钉住映射本身。
+   */
+  it('导轨把两档字号各降一级，方向不许反', () => {
     const trail = blockOf('.trail');
 
-    expect(trail).toMatch(/--fs-[a-z0-9]+:\s*var\(--fs-[a-z0-9]+\)/);
+    expect(trail).toMatch(/--fs-base:\s*var\(--fs-sm\)/);
+    expect(trail).toMatch(/--fs-sm:\s*var\(--fs-xs\)/);
   });
 
   /**

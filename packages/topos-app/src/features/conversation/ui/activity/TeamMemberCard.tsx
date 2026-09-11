@@ -22,7 +22,7 @@
  */
 import { Button } from 'antd';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { MemberTurn } from '@/features/conversation/model/transcript/member-turns.js';
 import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
@@ -276,10 +276,27 @@ export function TeamMemberCard(props: {
    * 收的是"它干了什么、得出了什么"，留的是"这是谁、他现在怎么样"（抬头那一行）。
    */
   const [collapsed, setCollapsed] = useState(false);
+  const trailRef = useRef<HTMLDivElement>(null);
   const reason = failureReasonOf(member);
   const trail = turn?.rows ?? [];
   const running = member.status === 'running';
   const body = bodyOf(member, trail.length);
+  /*
+   * **跑着的时候贴底跟随最新一条。**
+   *
+   * 导轨是卡内滚动的（42vh 封顶），不跟的话新到的行落在滚动框下沿之外——而"它此刻在
+   * 干什么"正是等待期间唯一有价值的信息（D11/D12 的立论）。合并之前那一段是顶层段、
+   * 跟着页面滚到底，合并之后这件事得自己做（D12 写了，此前没落地，独立评审点名）。
+   *
+   * **只在还在跑的时候跟**：收场之后用户要往回读，硬把他拽到底部是抢他的滚动条。
+   */
+  useEffect(() => {
+    const node = trailRef.current;
+    if (node === null || !running) {
+      return;
+    }
+    node.scrollTop = node.scrollHeight;
+  }, [running, trail.length]);
   return (
     <article
       className={styles.expert}
@@ -337,7 +354,11 @@ export function TeamMemberCard(props: {
             </p>
           )}
           {trail.length === 0 || props.renderTrail === undefined ? null : (
-            <div className={styles.trail} data-member-trail-rows={String(trail.length)}>
+            <div
+              ref={trailRef}
+              className={styles.trail}
+              data-member-trail-rows={String(trail.length)}
+            >
               {props.renderTrail(trail)}
             </div>
           )}

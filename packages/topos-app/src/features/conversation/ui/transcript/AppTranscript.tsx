@@ -746,6 +746,12 @@ interface SurfaceView {
   board: TeamBoardData;
   memberTurns?: ReadonlyMap<string, MemberTurn> | undefined;
   ownedWorkItems: ReadonlySet<string>;
+  /**
+   * 这一批行**没有段尾的产物棚**（名册卡里那条导轨就是）。
+   *
+   * 置起来之后产物行由导轨自己画——否则它们两条路都落不着，屏幕上凭空少一批文件。
+   */
+  shelfless?: boolean | undefined;
   onOpenLibrary?: (() => void) | undefined;
   onOpenArtifact?: ((id: string) => void) | undefined;
   subagentLog?: SubagentLogPort | undefined;
@@ -770,6 +776,19 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
     }
     const row = entry as GuiRow;
     if (row.kind === 'artifact') {
+      /*
+       * **产物行由段级的棚子画**（`AssistantTurn` 收集之后交给 `ArtifactShelf`），
+       * 所以这里跳过——**除非这一段根本不会成为一个段**。
+       *
+       * 成员的执行流被摘进名册卡之后正是这一档：它不再有段尾的棚子，而这里又跳过，
+       * 于是成员产出的每一个文件在屏幕上彻底消失，且没有任何一处报错
+       * （独立评审实测：同一份帧，走合并路径时文件名全 DOM 检索不到）。
+       * 那是 §5.2 点名的"静悄悄少显示"。
+       */
+      if (view.shelfless !== true) {
+        continue;
+      }
+      nodes.push(<AssistantBodyRow key={row.id} row={row} onOpenLibrary={view.onOpenLibrary} />);
       continue;
     }
     if (row.kind === 'request') {
@@ -807,7 +826,7 @@ function groupNode(rows: readonly GuiRow[], view: SurfaceView): ReactNode {
          *
          * 递归到自己是安全的：成员段里没有 `kind: 'member'` 的行——那是团长段才有的。
          */
-        renderTrail={(trail) => assistantSurface(trail, view)}
+        renderTrail={(trail) => assistantSurface(trail, { ...view, shelfless: true })}
       />
     );
   }

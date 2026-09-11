@@ -40,7 +40,20 @@ export type {
  * 那时它本来就是一句人话。
  */
 function topicLabelOf(topic: string, members: readonly TeamMemberRow[]): string {
-  return members.find((member) => member.workItemId === topic)?.member ?? topic;
+  const workItemId = workItemOfTopic(topic);
+  return members.find((member) => member.workItemId === workItemId)?.member ?? topic;
+}
+
+/**
+ * 主题里那条工作项的标识：**剥掉 `#` 之后的后缀**。
+ *
+ * 今天只有一种后缀（改派过的结论带 `#superseded`），但判据写成"剥掉 `#` 之后的"而不是
+ * "去掉这个特定后缀"——下一种后缀长出来时，这里不必跟着改，而漏改的后果是把一串
+ * 工作项标识摆到屏幕上。
+ */
+function workItemOfTopic(topic: string): string {
+  const at = topic.indexOf('#');
+  return at === -1 ? topic : topic.slice(0, at);
 }
 
 function EntryGroup(props: {
@@ -101,8 +114,9 @@ function EntryCard(props: { entry: BoardEntry; members: readonly TeamMemberRow[]
  * 所以反过来：成员自己的结论留在成员卡里那一份，这里只收**没有人认领的那些主题**
  * （团长自己起的、成员名对不上的）。**不是各删一半**——那样两边都残缺。
  *
- * 团长自己 `blackboard_write` 写下的那些仍然不在这里：它们在转录里有自己那一行工具卡，
- * 位置就是它发生的地方。
+ * **团长自己 `blackboard_write` 写下的那些现在恰恰是这里唯一会画的一类**——判据反过来
+ * 之后就是它们。（此处原本写着"仍然不在这里"，那是反转之前的事实，独立评审点名。）
+ * 它们在转录里另有一行工具卡，说的是"这一刻他写了一条"；这里说的是"板上现在有什么"。
  */
 function groupsOf(
   entries: readonly BoardEntry[],
@@ -116,7 +130,15 @@ function groupsOf(
     );
   const grouped = new Map<string, BoardEntry[]>();
   for (const entry of [...entries].sort((left, right) => left.seq - right.seq)) {
-    if (owned.has(entry.topic)) {
+    /*
+     * **比的是剥掉后缀之后的工作项标识。**
+     *
+     * 改派过的成员结论上板时主题是 `<工作项>#superseded`（`plugin-team` 的
+     * `SUPERSEDED_TOPIC_SUFFIX`）。照原样比的话它不在"有主"集合里，于是被判成无主、
+     * 画了出来，而 `topicLabelOf` 又解不出人名——屏幕上就是一串裸的工作项标识
+     * （独立评审实测到的正是这一幕）。§5.1 说那是一个字符都不许出现的东西。
+     */
+    if (owned.has(workItemOfTopic(entry.topic))) {
       continue;
     }
     const bucket = grouped.get(entry.topic);
