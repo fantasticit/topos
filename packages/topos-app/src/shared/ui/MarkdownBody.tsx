@@ -7,7 +7,11 @@ import 'streamdown/styles.css';
 import { useColorScheme } from '@/shared/theme/use-scheme.js';
 import { MarkdownImage } from './MarkdownImage.js';
 import { isFigureParagraph } from './markdown-figure.js';
-import { remarkAgentLineBreaks, remarkDropEmptyCode } from './markdown-remark.js';
+import {
+  remarkAgentLineBreaks,
+  remarkDropEmptyCode,
+  remarkTrimAutolinks,
+} from './markdown-remark.js';
 import {
   MarkdownLink,
   MentionInlineCode,
@@ -50,6 +54,11 @@ const REMARK_PLUGINS = [
   ...Object.values(defaultRemarkPlugins),
   remarkAgentLineBreaks,
   remarkDropEmptyCode,
+  /*
+   * **排在 `gfm` 后面**：它收拾的正是 `gfm` 自动链接留下的烂摊子（地址把后面的中文
+   * 正文一起吃了），跑在前面就什么都看不到——那时树上还没有 `link` 节点。
+   */
+  remarkTrimAutolinks,
 ];
 
 /** 与 `tokens.css` 同一个字体栈：图里的字和正文不该是两种字。 */
