@@ -61,3 +61,23 @@
 - [x] 移除完成版本比较的变异使 1 条回归变红；逐字节与 SHA-256 还原后，生命周期专项 7 条通过。
 
 逐条处理依据见 [review-revisions.md](review-revisions.md)。
+
+## 已知口子（2026-09-10 补记）
+
+- **命令类工具的「本次任务内不再询问这个工具」，在缺省的 `standard` 模式下取不到。**
+  「完全访问免人工审批」这条裁决落地后，`evaluateApprovalPolicy` 在
+  `sandboxMode === 'danger-full-access'` 就返回 `allow`，于是这一档候选在缺省模式下
+  再无出路：`process` 效果不进 `standardSensitive`，标准模式下根本不问人；而边界违规
+  那条路虽然会问，`validCandidates` 的 `singleUseOnly` 又会把非 `call` 范围的允许候选
+  全部剥掉。**实测只有 `strict` + 受限沙箱这一个组合还拿得到它。**
+
+  这不是要堵的缺陷——不问人的那些模式里本来就没有「别再问我」可给。记在这里是因为
+  `ApprovalMatcher` 的 `tool` 那一档的理由写的是「78% 的真实命令连 `command-pattern`
+  都推不出来，这是唯一的出路」，而那个出路现在只对 `strict` 开着。要不要让它在 standard
+  下也可达，是另一个决定。
+
+- **这条裁决改掉行为时，唯一守着旧行为的哨兵是 `test/loop/pipeline-tool-grant.test.ts`，
+  而它没登记在 `tools/approval-test-targets.mjs` 里**，于是 pre-push 没跑到它，红着进了
+  main（本仓没有 CI 门禁）。已把它补进 `pipeline.ts` / `approval-policy.ts` /
+  `approval-policy-gate.ts` 三格。同类事故的形状是「精确表命中即返回」，
+  `tools/affected-test-targets.mjs` 自己的注释早就警告过。

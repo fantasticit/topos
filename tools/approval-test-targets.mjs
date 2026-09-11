@@ -97,6 +97,7 @@ export const APPROVAL_TEST_TARGETS = [
       'test/loop/pipeline-command-pattern.test.ts',
       'test/loop/pipeline-search-deny.test.ts',
       'test/loop/pipeline-approval-errors.test.ts',
+      'test/loop/pipeline-tool-grant.test.ts',
     ],
   ],
   [
@@ -125,6 +126,7 @@ export const APPROVAL_TEST_TARGETS = [
       'test/security/search-deny-policy.test.ts',
       'test/security/command-pattern-policy.test.ts',
       'test/loop/pipeline-search-deny.test.ts',
+      'test/loop/pipeline-tool-grant.test.ts',
     ],
   ],
   [
@@ -133,6 +135,7 @@ export const APPROVAL_TEST_TARGETS = [
       'test/security/approval-policy-gate.test.ts',
       'test/security/command-pattern-policy.test.ts',
       'test/loop/pipeline-search-deny.test.ts',
+      'test/loop/pipeline-tool-grant.test.ts',
     ],
   ],
   ['packages/topos-core/src/security/approval-store.ts', ['test/security/approval-store.test.ts']],
