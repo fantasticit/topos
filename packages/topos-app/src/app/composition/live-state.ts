@@ -114,6 +114,20 @@ export interface LiveState {
    * 静默少显示会让用户以为产物丢了。
    */
   readonly libraryOmitted: number;
+  /**
+   * **此刻要在预览区里画的那个本机网页**（`topos-preview-open-url` D1）。
+   *
+   * `opened` 是**这是第几次打开**，不是时间戳：界面据它认出"这是一次新的打开"。
+   * 拿地址当判据不行——同一个地址被打开两次是常事（技能重跑一遍），而用户可能在中间
+   * 把那一格关掉了；按地址去重的话它再也不会回来。
+   *
+   * 不进历史：这条信封不是帧（理由写在契约那一档上），因此重开会话时这里是 `null`。
+   */
+  readonly pagePreview: {
+    readonly sessionId: string;
+    readonly url: string;
+    readonly opened: number;
+  } | null;
   readonly skills: readonly ListedAsset[];
   readonly experts: readonly ListedAsset[];
   /** 这个工作区里登记的团队名。 */
@@ -267,6 +281,7 @@ export function emptyLive(): LiveState {
     currentModelId: null,
     library: [],
     libraryOmitted: 0,
+    pagePreview: null,
     skills: [],
     experts: [],
     teams: [],
@@ -426,6 +441,16 @@ function isEndedPhase(phase: SessionPhase): boolean {
 }
 
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {
+  if (envelope.type === 'preview') {
+    return {
+      ...state,
+      pagePreview: {
+        sessionId: envelope.sessionId,
+        url: envelope.url,
+        opened: (state.pagePreview?.opened ?? 0) + 1,
+      },
+    };
+  }
   if (envelope.type === 'queue') {
     return applyQueueEnvelope(state, envelope.sessionId, envelope.items);
   }

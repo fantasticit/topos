@@ -1,4 +1,4 @@
-import { RequestInteractionProvider } from '@/features/conversation/index.js';
+import { PagePreviewPane, RequestInteractionProvider } from '@/features/conversation/index.js';
 import { headRequest, type RequestAnswer } from '@/features/conversation/model/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { Launchpad } from '@/app/composition/AppPanes.js';
@@ -70,9 +70,61 @@ interface ConversationWorkspaceProps {
   readonly queuedItems?: readonly QueuedItem[] | undefined;
   readonly view: Pick<
     ReturnType<typeof useWorkspaceNavigation>,
-    'visiblePreview' | 'pane' | 'setPane' | 'openTranscriptArtifact' | 'setTranscriptPreview'
+    | 'visiblePreview'
+    | 'visiblePage'
+    | 'dismissPagePreview'
+    | 'pane'
+    | 'setPane'
+    | 'openTranscriptArtifact'
+    | 'setTranscriptPreview'
   >;
+  /**
+   * 把一个地址交给系统浏览器。
+   *
+   * **不给不等于不摆那个按钮**：不给时那一格自己去问平台还有没有这条路
+   * （`PagePreviewPane` 里那段）。这一格留着是为了让用例把它换掉。
+   */
+  readonly onOpenExternally?: ((url: string) => void) | undefined;
 }
+/**
+ * 预览列。**同一时刻只立一格。**
+ *
+ * 网页排在前面：它是刚刚发生的一件事（技能要开网页、被接管），而文件预览是用户上一次
+ * 点开的东西。两个都画的话，用户得到的是「预览打开了两个」——`ux-design-principles`
+ * §4.1 点名过的那一幕。用户主动去开文件时那一格网页让位，判据在 `openArtifactRow` 里。
+ */
+function PreviewColumn(props: ConversationWorkspaceProps) {
+  const { view } = props;
+  if (view.visiblePage !== null) {
+    return (
+      <div className={styles.previewColumn}>
+        <PagePreviewPane
+          url={view.visiblePage.url}
+          opened={view.visiblePage.opened}
+          onClose={view.dismissPagePreview}
+          {...(props.onOpenExternally === undefined
+            ? {}
+            : { onOpenExternally: props.onOpenExternally })}
+        />
+      </div>
+    );
+  }
+  if (view.visiblePreview === null) {
+    return null;
+  }
+  const item = view.visiblePreview;
+  return (
+    <div className={styles.previewColumn}>
+      <PreviewOverlay
+        item={item}
+        metadata={props.library.find((row) => row.id === item.id)}
+        {...(props.actions === undefined ? {} : { onReveal: props.actions.revealArtifact })}
+        onClose={() => view.setTranscriptPreview(null)}
+      />
+    </div>
+  );
+}
+
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const { view } = props;
   /*
@@ -80,7 +132,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
    * 发送不产生转录行，而那正是这件事最常发生的时刻（`lastUserSignal` 的注释）。
    */
   const userSignal = lastUserSignal(props.transcript.rows, props.queuedItems ?? []);
-  const { visiblePreview } = view;
+  const { visiblePreview, visiblePage } = view;
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
   return (
@@ -101,7 +153,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
         ) : (
           <div
             className={styles.workArea}
-            data-transcript-preview-open={String(visiblePreview !== null)}
+            data-transcript-preview-open={String(visiblePreview !== null || visiblePage !== null)}
           >
             <div className={styles.conversationColumn}>
               <div className={styles.stage} data-scroll-stage="true">
@@ -199,18 +251,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
               </div>
               {props.composer}
             </div>
-            {visiblePreview === null ? null : (
-              <div className={styles.previewColumn}>
-                <PreviewOverlay
-                  item={visiblePreview}
-                  metadata={props.library.find((item) => item.id === visiblePreview.id)}
-                  {...(props.actions === undefined
-                    ? {}
-                    : { onReveal: props.actions.revealArtifact })}
-                  onClose={() => view.setTranscriptPreview(null)}
-                />
-              </div>
-            )}
+            <PreviewColumn {...props} />
           </div>
         )}
       </main>
