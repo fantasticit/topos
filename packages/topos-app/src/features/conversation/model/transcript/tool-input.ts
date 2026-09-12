@@ -18,6 +18,8 @@
  * 名字两样都在转录里（工作项有标题、子代理有专家名），摘要按标识回查即可；
  * **查不到就退回标识**，仍然是"认不出的不硬造"。
  */
+import { localPageOpen } from '@topos/core/protocol';
+
 import { expertIdentityOf } from '@/shared/lib/agent-identity.js';
 import { processState } from '@/shared/lib/process-names.js';
 
@@ -142,8 +144,8 @@ const SUMMARIES: Readonly<
   Read: (input) => textOf(input, 'path'),
   Write: (input) => textOf(input, 'path'),
   Edit: (input) => textOf(input, 'path'),
-  Bash: (input) => firstLine(textOf(input, 'command') ?? '') || undefined,
-  PowerShell: (input) => firstLine(textOf(input, 'command') ?? '') || undefined,
+  Bash: (input) => commandSummaryOf(input),
+  PowerShell: (input) => commandSummaryOf(input),
   Glob: (input) => joined(textOf(input, 'path'), textOf(input, 'pattern')),
   Grep: (input) => joined(textOf(input, 'path'), textOf(input, 'pattern')),
   Skill: (input) => textOf(input, 'name') ?? textOf(input, 'id'),
@@ -180,6 +182,24 @@ const SUMMARIES: Readonly<
   workflow_start: (input) => textOf(input, 'name') ?? textOf(input, 'id'),
   ask_user: (input) => firstLine(textOrFirstOf(input, 'prompt') ?? '') || undefined,
 };
+
+/**
+ * 一条命令的摘要。**被接管去开本机网页的那一条说人话，其余原样显示。**
+ *
+ * 那条命令根本没有执行（宿主把它换成了"网页已在预览区打开"这条结果），把
+ * `open http://127.0.0.1:56417/?doc=…` 原样摆在过程里，说的是一件没发生的事。
+ *
+ * **判据读的是协议层那一个**，与宿主决定"拦不拦"同源。界面自己再写一遍的话，两处迟早
+ * 对不上——对不上的形态是"这一行说已经在预览区打开了，而命令其实执行了、浏览器也弹出
+ * 来了"，反过来则是"宿主接管了、这一行却还在显示原始命令"。
+ *
+ * 地址原样带着：它是这一行**唯一**说得出的事实（页面标题跨源取不到，见 D8）。
+ */
+function commandSummaryOf(input: unknown): string | undefined {
+  const command = firstLine(textOf(input, 'command') ?? '');
+  const page = command === '' ? undefined : localPageOpen(command);
+  return page === undefined ? command || undefined : `在预览区打开了网页 ${page.url}`;
+}
 
 /**
  * 这次调用**对什么下手**，一行。给不出就 `undefined`——标题退回工具名那一档。
