@@ -1,7 +1,7 @@
 ---
 id: team
 order: 68
-when: team
+when: teamLeader
 ---
 
 ## 团队

@@ -87,6 +87,22 @@ describe('专家团包 → TeamConfig', () => {
     expect(config.charter).toBe(LEAD_BODY);
   });
 
+  it('成员只共享包级团队使命，不继承主理人正文里的调度手册', () => {
+    const config = teamFromExpertPackage(rosterOfText());
+
+    expect(config.memberCharter).toBe('产品战略团队：把一句模糊的诉求变成一份照着就能开工的规格');
+    expect(config.memberCharter).not.toContain('团队协作机制');
+  });
+
+  it('包没写共同使命时使用中性说明，不回退到主理人的角色描述', () => {
+    const config = teamFromExpertPackage(rosterOfText({ description: undefined }));
+
+    expect(config.memberCharter).toBe(
+      '你属于专家团 product-strategy-team。共同目标与验收标准以当前正式工作项为准。',
+    );
+    expect(config.memberCharter).not.toContain('product-director 的一句话');
+  });
+
   it('主理人的正文带着 ## 小节，而这正是 TEAM.md 装不下它的地方', () => {
     // 这条不是重复上一条：上一条钉的是"取的是正文"，这一条钉的是**为什么不能
     // 回落到 TEAM.md**——`splitSections` 见到不认识的 `## 标题` 当场抛。

@@ -21,6 +21,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { TEAM_ADMIN_TOOL_NAMES } from '@/admin-tools';
 import {
   EXTERNAL_HANDBACK_NOTE,
+  MEMBER_DISPATCH_NOTE,
   createMemberStarter,
   dependencyBriefing,
   isMemberSessionId,
@@ -281,6 +282,7 @@ describe('外部 Agent 成员的通信', () => {
     ).done;
 
     expect(received[0] ?? '').toContain(EXTERNAL_HANDBACK_NOTE);
+    expect(received[0] ?? '').toContain(MEMBER_DISPATCH_NOTE);
   });
 
   /*
@@ -313,6 +315,7 @@ describe('外部 Agent 成员的通信', () => {
       );
 
     expect(sent?.text ?? '').toContain('blackboard_read');
+    expect(sent?.text ?? '').toContain(MEMBER_DISPATCH_NOTE);
   });
 });
 

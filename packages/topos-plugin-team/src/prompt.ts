@@ -30,7 +30,9 @@ import type { TeamConfig, TeamMember } from './types.js';
  * 键写成**具名联合**而不是 `Record<string, string>`：`promptVarsOf` 要靠它做闭集的
  * 编译期穷举（少一个键、多一个键都编译不过），而一个开放的字符串键顶不住这件事。
  */
-export type TeamPromptVars = Readonly<Record<'teamName' | 'teamCharter' | 'teamMembers', string>>;
+export type TeamPromptVars = Readonly<
+  Record<'teamName' | 'teamCharter' | 'teamMemberCharter' | 'teamMembers', string>
+>;
 
 /**
  * **每位成员实际由谁在跑**，按稳定专家标识索引，值是一句给模型读的话
@@ -57,7 +59,12 @@ export type MemberRuntimeLabels = Readonly<Record<string, string>>;
  * 发给模型更糟），而 `vars` 是无条件传的。给空串即可——`35-team.md` 整节由
  * `when: team` 控制，没有团队时它压根不渲染，这几个值不会被任何人读到。
  */
-const EMPTY: TeamPromptVars = Object.freeze({ teamName: '', teamCharter: '', teamMembers: '' });
+const EMPTY: TeamPromptVars = Object.freeze({
+  teamName: '',
+  teamCharter: '',
+  teamMemberCharter: '',
+  teamMembers: '',
+});
 
 /**
  * 一个成员在名单里占的那一行。
@@ -89,6 +96,7 @@ export function teamPromptVars(
   return Object.freeze({
     teamName: config.name,
     teamCharter: config.charter.trim(),
+    teamMemberCharter: (config.memberCharter ?? config.charter).trim(),
     teamMembers: config.members.map((member) => memberLine(member, runtimes)).join('\n'),
   });
 }

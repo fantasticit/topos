@@ -54,7 +54,13 @@ import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
 import { authorize } from './authority.js';
 import { memberBoardBody, memberFailureReason } from './member-failure.js';
 import type { MemberRegistry } from './member-registry.js';
-import { blackboardFor, teamConfigOf, TEAM_CONFIG_KEY, type TeamRuntimeConfig } from './runtime.js';
+import {
+  blackboardFor,
+  teamConfigOf,
+  TEAM_CONFIG_KEY,
+  teamPromptFlags,
+  type TeamRuntimeConfig,
+} from './runtime.js';
 import { TEAM_TOOL_NAMES } from './tools.js';
 import { memberParamsOf, type TeamMember } from './types.js';
 
@@ -388,6 +394,7 @@ export function memberAgentConfig(
     ...expert.toolNames,
     ...MEMBER_ALWAYS_TOOL_NAMES.filter((name) => !expert.toolNames.includes(name)),
   ].filter((name) => !banned.has(name));
+  const extensions = memberExtensions(base, member.name);
   return {
     ...base,
     /*
@@ -437,6 +444,15 @@ export function memberAgentConfig(
      */
     expert: { toolNames: allowed },
     /*
+     * 宿主在团长装配时已经把提示词标志算进 `promptContext`，`...base` 会把那份结果原样
+     * 带下来。只换 `extensions` 不够：成员仍会按团长标志渲染 `68-team.md`。在身份换成
+     * member 的同一位置覆盖本包拥有的两枚互斥标志，其他插件的标志一字不动。
+     */
+    promptContext: {
+      ...base.promptContext,
+      flags: { ...base.promptContext?.flags, ...teamPromptFlags({ extensions }) },
+    },
+    /*
      * **运行时可写根一律清掉。**
      *
      * 它的来源是宿主给主 agent 开的那个口子（`run-driver.ts` 的
@@ -476,7 +492,7 @@ export function memberAgentConfig(
      *    说了别用"。本包为此依赖 `@topos/plugin-subagent`（依赖是单向的：
      *    子代理不认识团队），比让两个组合根各记得传一次要牢靠得多。
      */
-    extensions: memberExtensions(base, member.name),
+    extensions,
   };
 }
 
@@ -758,6 +774,16 @@ function taskOf(item: WorkItem): string {
 }
 
 /**
+ * 每条成员输入自带的来源凭据。系统提示词负责长期角色边界，这一句负责证明**眼前这条**
+ * 已经走过工作项派发。两者不能互相替代：只修提示词，成员仍看不到任务来源；只加这一句，
+ * 泄漏的主理人手册仍会诱导它寻找自己不该有的工具。
+ */
+export const MEMBER_DISPATCH_NOTE =
+  '[系统] 这是一条已经由团队主理人通过工作项系统正式派发给你的任务。' +
+  '你是执行成员，不负责创建、查询、更新或再次派发工作项；没有团队调度工具是正常的，' +
+  '不代表派发失败。只需完成任务，并在最终回复中交回结果。';
+
+/**
  * 「前置的结论在黑板上哪个主题」这句话。**纯机器指令，只进模型请求。**
  *
  * 黑板是纯拉取的：没有这一句，成员根本不知道前置的结论写在哪儿——它除团章与团长那段
@@ -792,7 +818,7 @@ export function dependencyBriefing(deps: readonly WorkId[]): string | undefined 
  */
 function startTextOf(item: WorkItem): string {
   const briefing = dependencyBriefing(item.dependsOn ?? []);
-  return briefing === undefined ? taskOf(item) : `${taskOf(item)}\n\n${briefing}`;
+  return [MEMBER_DISPATCH_NOTE, taskOf(item), briefing].filter(Boolean).join('\n\n');
 }
 
 /**
@@ -840,7 +866,13 @@ async function externalTextOf(
           '## 前置结论',
           ...posts.map((post) => `### ${post.by}（${post.topic}）\n\n${post.content}`),
         ];
-  return [taskOf(item), ...prior, '## 怎么把结论交回来', EXTERNAL_HANDBACK_NOTE].join('\n\n');
+  return [
+    MEMBER_DISPATCH_NOTE,
+    taskOf(item),
+    ...prior,
+    '## 怎么把结论交回来',
+    EXTERNAL_HANDBACK_NOTE,
+  ].join('\n\n');
 }
 
 /**

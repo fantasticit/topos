@@ -113,6 +113,34 @@ describe('带团队时，团章进系统提示词', () => {
     expect(readOnly).not.toContain('可写');
   });
 
+  it('成员收到成员契约和共享团章，不收到主理人的调度手册', async () => {
+    const prompt = await assembleWith(teamPromptVars(CONFIG), {
+      config: CONFIG,
+      actor: { team: CONFIG.name, role: 'member', member: '记录' },
+    });
+
+    expect(prompt.sections.map((section) => section.id)).toContain('team-member');
+    expect(prompt.sections.map((section) => section.id)).not.toContain('team');
+    expect(prompt.text).not.toContain('work_create');
+    expect(prompt.text).toContain('不能过且列出必须改的东西');
+    expect(prompt.text).toContain('blackboard_read');
+  });
+
+  it('专家团包可给成员安全团章，隔离主理人正文中的调度说明', async () => {
+    const packaged = {
+      ...CONFIG,
+      charter: `${CONFIG.charter}\n主理人使用 work_create 安排成员。`,
+      memberCharter: '共同目标：给出可验证的评审结论。',
+    };
+    const prompt = await assembleWith(teamPromptVars(packaged), {
+      config: packaged,
+      actor: { team: packaged.name, role: 'member', member: '记录' },
+    });
+
+    expect(prompt.text).toContain('共同目标：给出可验证的评审结论。');
+    expect(prompt.text).not.toContain('主理人使用 work_create');
+  });
+
   it('不带团队时那一节整个不出现，也不会因为缺变量而炸', async () => {
     const prompt = await assembleWith(teamPromptVars(undefined), undefined);
 

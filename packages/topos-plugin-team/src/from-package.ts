@@ -118,6 +118,16 @@ export function teamFromExpertPackage(roster: ExpertPackageRoster): TeamConfig {
      * 不必为团队另加一种事件（D4 那条裁决）。
      */
     charter: roster.lead.body,
+    /*
+     * 包里的 `charter` 是主理人整份正文，其中包含 work_create 等只属于主理人的调度
+     * 手册。成员仍需共享团队目标，但不能把那份角色手册也当成自己的职责。包清单的
+     * description 正是所有角色共享的团队使命；缺席时只给中性的团队归属与工作项约束，
+     * 不能退回主理人的一句职责说明——那一格同样可能写着调度职责。
+     * `TEAM.md` 来源没有这个覆盖值，成员仍会收到其完整团章。
+     */
+    memberCharter:
+      manifest.description ??
+      `你属于专家团 ${manifest.id}。共同目标与验收标准以当前正式工作项为准。`,
     leader: roster.lead.name,
     /*
      * **主理人的人名与职业也在清单里**（`members[]` 里 `role: lead` 那一行）。

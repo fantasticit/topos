@@ -234,13 +234,14 @@ describe('收尾：只给名字，把已经写完的那份交付出去', () => {
  *  2. **`append` 接在上一版后面**：第 N 轮发布了 `report.md`，第 N+1 轮模型改用三段
  *     `append` 重写它 → 盘上是「旧全文 + 新全文」，收尾把这一坨交付出去。
  *
- * 修法是让工具自己记住**本次运行里哪些名字已经开过头**。第一段 `append` 就是那个信号，
- * 而模型本来就必须做这一步——不新增任何仪式。
+ * 修法是让工具自己记住**本次运行里哪些名字已经写过**。通常第一段 `append` 就是那个信号；
+ * 若模型误把第一段直接发布，本轮的完整写入也要留下信号，让后续 `append` 能接回它。
  */
 describe('分段写有明确的开头，不靠"盘上有没有这个文件"猜', () => {
-  it('对一份已发布过的东西重新分段写：从头覆盖，不接在旧版后面', async () => {
+  it('本轮误把第一段先发布后，后续 append 仍接得回第一段', async () => {
     harness = makeHarness('append-over-published');
     await harness.publish.execute({ name: 'report.md', contents: '第一版全文' }, harness.ctx);
+    const first = (await harness.library.search())[0]?.artifact.id ?? '';
 
     await harness.publish.execute(
       { name: 'report.md', contents: '新版上半', append: true },
@@ -251,7 +252,19 @@ describe('分段写有明确的开头，不靠"盘上有没有这个文件"猜',
       harness.ctx,
     );
 
-    expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/report.md`)).toBe('新版上半新版下半');
+    expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/report.md`)).toBe(
+      '第一版全文新版上半新版下半',
+    );
+
+    await harness.publish.execute({ name: 'report.md' }, harness.ctx);
+    const [latest] = await harness.library.search();
+    expect(latest?.artifact.supersedes).toBe(first);
+    expect(
+      await harness.library.search({ includeHistory: true, includeCleaned: true }),
+    ).toHaveLength(2);
+    expect(new TextDecoder().decode(await harness.library.fetch(latest?.artifact.id ?? ''))).toBe(
+      '第一版全文新版上半新版下半',
+    );
   });
 
   /**
@@ -262,8 +275,13 @@ describe('分段写有明确的开头，不靠"盘上有没有这个文件"猜',
     harness = makeHarness('finalize-stale');
     await harness.publish.execute({ name: 'prd.md', contents: '上一轮的内容' }, harness.ctx);
     const before = await harness.library.search();
+    const nextRun = createArtifactPublishTool({
+      library: harness.library,
+      origin: { sessionId: 'sess-1', runId: 'run-2' },
+      dir: DEFAULT_OUTPUT_DIRNAME,
+    });
 
-    const result = await harness.publish.execute(
+    const result = await nextRun.execute(
       { name: 'prd.md', description: '这一轮的新版' },
       harness.ctx,
     );
@@ -305,8 +323,9 @@ describe('分段写有明确的开头，不靠"盘上有没有这个文件"猜',
   it('草稿那一路同样不接在上一轮后面', async () => {
     harness = makeHarness('draft-append-fresh');
     await harness.draft.execute({ name: 'log.txt', contents: '上一轮' }, harness.ctx);
+    const nextRun = createArtifactDraftTool({ dir: DEFAULT_DRAFTS_DIRNAME });
 
-    await harness.draft.execute({ name: 'log.txt', contents: '这一轮', append: true }, harness.ctx);
+    await nextRun.execute({ name: 'log.txt', contents: '这一轮', append: true }, harness.ctx);
 
     expect(harness.base.disk(`${DEFAULT_DRAFTS_DIRNAME}/log.txt`)).toBe('这一轮');
   });
@@ -370,16 +389,18 @@ describe('草稿也分得了段', () => {
   });
 });
 
-describe('不带 append 的老写法一个字都没变', () => {
-  it('覆盖写 + 进库，仍是一次调用的事', async () => {
+describe('同一轮同名再次发布不再静默覆盖', () => {
+  it('第二份不同内容缺少语义时拒绝，磁盘与资料库都保持第一份', async () => {
     harness = makeHarness('overwrite-intact');
     await harness.publish.execute({ name: 'a.txt', contents: '第一版' }, harness.ctx);
 
     const again = await harness.publish.execute({ name: 'a.txt', contents: '第二版' }, harness.ctx);
 
-    expect(again.ok).toBe(true);
-    expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/a.txt`)).toBe('第二版');
-    expect(await harness.library.search()).toHaveLength(2);
+    expect(again).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(again.output).toContain('append');
+    expect(again.output).toContain('supersedes');
+    expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/a.txt`)).toBe('第一版');
+    expect(await harness.library.search()).toHaveLength(1);
   });
 
   /**

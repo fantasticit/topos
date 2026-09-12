@@ -21,6 +21,7 @@ import type { Tool } from '@core/tools/types';
 
 import { TEAM_ADMIN_TOOL_NAMES } from '@/admin-tools';
 import { memberAgentConfig } from '@/member';
+import { TEAM_MEMBER_PROMPT_FLAG, TEAM_PROMPT_FLAG } from '@/runtime';
 import { TEAM_TOOL_NAMES } from '@/tools';
 import type { TeamConfig } from '@/types';
 
@@ -316,6 +317,25 @@ describe('成员装不上子代理工具面', () => {
     expect(Object.keys(derived.extensions ?? {})).not.toContain(SUBAGENT_CONFIG_KEY);
     // 别的键一个都不许连坐删掉——工作项、团队身份都还得在。
     expect(Object.keys(derived.extensions ?? {})).toContain(WORK_CONFIG_KEY);
+  });
+
+  it('成员配置把宿主预先算好的主理人提示词标志换成成员标志', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+    const leader = {
+      ...leaderConfig(),
+      promptContext: {
+        flags: { [TEAM_PROMPT_FLAG]: true, [TEAM_MEMBER_PROMPT_FLAG]: false, unrelated: true },
+      },
+    };
+    const { expert } = await expertOf(fixture);
+
+    const derived = memberAgentConfig(leader as never, TEAM.members[0] as never, expert, {});
+
+    expect(derived.promptContext?.flags).toMatchObject({
+      [TEAM_PROMPT_FLAG]: false,
+      [TEAM_MEMBER_PROMPT_FLAG]: true,
+      unrelated: true,
+    });
   });
 
   it('团长照常有——禁的是成员的扇出，不是子代理这件事本身', async () => {
