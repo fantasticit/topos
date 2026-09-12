@@ -58,6 +58,7 @@ describe('外部 CLI 安装目录探测', () => {
       '/home/topos/.bun/bin',
       '/usr/local/bin',
       '/opt/homebrew/bin',
+      ...(process.platform === 'darwin' ? ['/Applications/ChatGPT.app/Contents/Resources'] : []),
     ]);
   });
 

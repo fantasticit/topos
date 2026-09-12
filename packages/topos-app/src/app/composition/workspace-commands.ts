@@ -70,9 +70,8 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
       void loadWorkspaceScope(bridge, workspaceId, dispatchLive).catch(reportTo(dispatchLive));
     }
   };
-  const handleNew: () => void = () => {
-    void createLiveSession(bridge, state.workspaceId, workspaces, dispatch, dispatchLive);
-  };
+  const handleNew = () =>
+    createLiveSession(bridge, state.workspaceId, workspaces, dispatch, dispatchLive);
   const handleSend: (payload: ReturnType<typeof buildPayload>) => void = async (payload) => {
     onSend?.(payload);
     await sendLive(bridge, state, workspaces, payload, dispatch, dispatchLive);

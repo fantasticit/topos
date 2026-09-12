@@ -104,7 +104,8 @@ async function runCodex(
   const stderr = new TextDecoder();
   const child = await supervisor.launch({
     command: turn.profile.command,
-    args: ['app-server', '--listen', 'stdio://'],
+    // stdio 是 app-server 的跨版本缺省；不依赖较新版本才公开的 `--listen` 参数。
+    args: ['app-server'],
     cwd: turn.cwd,
     env: providerEnvironment(env),
     stdout(bytes) {

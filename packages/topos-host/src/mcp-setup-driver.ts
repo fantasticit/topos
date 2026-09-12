@@ -17,6 +17,53 @@ import type { RunSubmit } from './types.js';
 
 const activeSetups = new WeakMap<ToposHost, Set<() => void>>();
 
+function reviewedKey(workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>, sessionId: string) {
+  return join(workspace.scope.paths.sessions, sessionId, 'mcp-setup-reviewed.json');
+}
+
+/**
+ * MCP 配置提示是任务级入口，不是逐轮闸门。用户已经配置或明确跳过之后，同一任务后续
+ * 每轮都再问一次只会打断工作；标记落在会话目录，重启宿主后也仍然认得这次选择。
+ */
+async function mcpSetupReviewed(
+  workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>,
+  sessionId: string,
+): Promise<boolean> {
+  try {
+    const raw = await workspace.process.docs.read(reviewedKey(workspace, sessionId));
+    if (raw === null) {
+      return false;
+    }
+    const value = JSON.parse(raw) as { version?: unknown; reviewed?: unknown };
+    return value.version === 1 && value.reviewed === true;
+  } catch (error) {
+    process.stderr.write(`MCP 配置提示状态未能读取：${String(error)}\n`);
+    return false;
+  }
+}
+
+async function markMcpSetupReviewed(
+  workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>,
+  sessionId: string,
+): Promise<void> {
+  await workspace.process.docs.write(
+    reviewedKey(workspace, sessionId),
+    `${JSON.stringify({ version: 1, reviewed: true }, null, 2)}\n`,
+  );
+}
+
+/** 偏好写盘失败不影响当前轮继续；最坏只是下一轮再次询问。 */
+async function rememberMcpSetupReview(
+  workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>,
+  sessionId: string,
+): Promise<void> {
+  try {
+    await markMcpSetupReviewed(workspace, sessionId);
+  } catch (error) {
+    process.stderr.write(`MCP 配置提示状态未能保存：${String(error)}\n`);
+  }
+}
+
 /** 准备阶段尚无 RunContext，关闭宿主时由组合根显式收回等待。 */
 export function stopMcpSetups(host: ToposHost): void {
   for (const stop of activeSetups.get(host) ?? []) {
@@ -31,6 +78,9 @@ export async function deferMcpSetup(host: ToposHost, submit: RunSubmit): Promise
     return false;
   }
   const workspace = await host.workspaceOf(host.sessions.require(submit.sessionId).workspaceId);
+  if (await mcpSetupReviewed(workspace, submit.sessionId)) {
+    return false;
+  }
   const ref = await readSessionSummon(workspace, submit.sessionId, host.env);
   if (ref === undefined) {
     return false;
@@ -93,7 +143,9 @@ export async function deferMcpSetup(host: ToposHost, submit: RunSubmit): Promise
   };
   // 异步拥有整个等待周期：提交 RPC 立即结束，不会被用户填写配置的时间拖到超时。
   void waitForMcpServices(services, { probe, ask, signal: controller.signal })
-    .then(() => {
+    .then(async () => {
+      controller.signal.throwIfAborted();
+      await rememberMcpSetupReview(workspace, sessionId);
       controller.signal.throwIfAborted();
       host.sessions.requeueFront(sessionId, {
         ...submit,

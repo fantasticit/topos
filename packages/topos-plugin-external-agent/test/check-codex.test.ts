@@ -94,13 +94,20 @@ function accountReader(account: Record<string, unknown>): Scenario['respond'] {
  * 把「装了但没登录」判成「没装」，用户会去重装一个已经装好的程序。
  */
 describe('Codex 可用性检测', () => {
-  it('程序不提供 app-server --listen 时判为不兼容，且不去启动它', async () => {
-    const { fixture, result } = check({ help: { code: 0, stdout: '用法：codex app-server' } });
+  it('app-server 未公开可选 listen 参数时仍以默认 stdio 握手', async () => {
+    const { fixture, result } = check({
+      help: { code: 0, stdout: '用法：codex app-server' },
+      respond: accountReader({ account: { id: 'acc-1' } }),
+    });
 
-    expect((await result).state).toBe('incompatible');
-    // 只做了两次探测：取版本、问 app-server 帮助。没有第三次真正的启动。
-    expect(fixture.launches.map((launch) => launch.args[0])).toEqual(['--version', 'app-server']);
-    expect(fixture.appServerStops()).toBe(0);
+    expect((await result).state).toBe('ready');
+    expect(fixture.launches.map((launch) => launch.args[0])).toEqual([
+      '--version',
+      'app-server',
+      'app-server',
+    ]);
+    expect(fixture.launches.at(-1)?.args).toEqual(['app-server']);
+    expect(fixture.appServerStops()).toBe(1);
   });
 
   it('app-server 帮助本身执行失败时同样判为不兼容', async () => {
@@ -116,7 +123,7 @@ describe('Codex 可用性检测', () => {
     const availability = await result;
     expect(availability.state).toBe('ready');
     expect(availability.version).toBe('0.20.0');
-    expect(fixture.launches.at(-1)?.args).toEqual(['app-server', '--listen', 'stdio://']);
+    expect(fixture.launches.at(-1)?.args).toEqual(['app-server']);
     // 不收摊的话，每检测一次机器上就多一个常驻 app-server。
     expect(fixture.appServerStops()).toBe(1);
   });
