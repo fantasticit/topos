@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-01 技能要开网页时，网页在预览区里打开</title>
+  </head>
+  <body>
+    <main class="board">
+      <div class="kicker">TOPOS / UX-01 / v0.1 · 初稿 · 待确认 · 暗色 · 2026-09-11</div>
+      <h1>技能要开网页时，网页在预览区里打开</h1>
+      <p class="subtitle">
+        静态设计稿，不是实现截图；地址、页面内容与文件名均为示意。预览区里那一块只画网页的大致形状，不冒充任何真实页面。
+      </p>
+
+      <h2>S1 · 缺省态：拦下来，预览区自动打开，转录里留一行记录</h2>
+      <div class="workarea">
+        <div class="column">
+          <div class="turn">
+            <p class="prose">已经按你给的大纲生成了演示文稿，共 12 页。</p>
+            <div class="trail">
+              <div class="step">
+                <span class="what">读取文件</span><span class="addr">outline.md</span>
+              </div>
+              <div class="step">
+                <span class="what">生成演示文稿</span><span class="addr">12 页</span>
+              </div>
+              <div class="step">
+                <span class="what">在预览区打开了网页</span
+                ><span class="addr">127.0.0.1:56417</span
+                ><span class="act">在系统浏览器打开</span>
+              </div>
+            </div>
+            <p class="prose">右侧可以直接改文字和排版，改完点页面里的保存。</p>
+          </div>
+        </div>
+        <div class="column">
+          <section class="pane">
+            <header class="paneHead">
+              <div class="identity">
+                <strong>演示文稿在线编辑</strong>
+                <span class="meta">
+                  <span class="live">本机服务</span>
+                  <span class="addr">127.0.0.1:56417</span>
+                </span>
+              </div>
+              <div class="actions">
+                <span class="iconBtn" aria-label="重新加载"
+                  ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v5h-5" /></svg
+                ></span>
+                <span class="iconBtn" aria-label="在系统浏览器中打开"
+                  ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M15 3h6v6" /><path d="M10 14 21 3" /><path
+                      d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"
+                    /></svg
+                ></span>
+                <span class="iconBtn" aria-label="关闭预览"
+                  ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M18 6 6 18M6 6l12 12" /></svg
+                ></span>
+              </div>
+            </header>
+            <div class="paneBody">
+              <div class="siteMock">
+                <div class="siteBar"><span>第 3 页 / 共 12 页</span><span>已保存</span></div>
+                <div class="siteBody">
+                  <div class="slideList">
+                    <div class="slideThumb"></div>
+                    <div class="slideThumb"></div>
+                    <div class="slideThumb" data-current="true"></div>
+                    <div class="slideThumb"></div>
+                  </div>
+                  <div class="stage">
+                    <div class="bar title"></div>
+                    <div class="bar w70"></div>
+                    <div class="bar"></div>
+                    <div class="bar w45"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <h2>三件事各由一处表达</h2>
+      <div class="cards">
+        <div class="card">
+          <h3>转录里那一行说的是"发生过什么"</h3>
+          <p>
+            它落在动作层：缩进、降一档字号与对比度、串在同一条导轨上、不挂逐行图标。成功是缺省，因此不摆标记。
+          </p>
+          <p>
+            正文只有一句「在预览区打开了网页」加地址。原始命令属于证据层，点这一行才展开，缺省不占篇幅。
+          </p>
+        </div>
+        <div class="card">
+          <h3>预览区头部说的是"这是什么、还活着吗"</h3>
+          <ul>
+            <li>左侧：页面标题 + 地址（等宽，逐字符可辨）</li>
+            <li>「本机服务」一枚点 + 文字两重表达，不只靠颜色</li>
+            <li>右侧三个动作：重新加载 · 在系统浏览器中打开 · 关闭</li>
+            <li>图标按钮一律带 aria-label</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>不拦的那一档没有界面</h3>
+          <p>
+            只有 127.0.0.1 / localhost / [::1] 这一档会被接管。其它地址照旧交给系统浏览器，
+            屏幕上一个字都不多——那不是降级，是本来的行为。
+          </p>
+          <p>预览区里的网页可以跑脚本、可以提交表单，但不许跳转顶层窗口、不许开新窗口。</p>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
