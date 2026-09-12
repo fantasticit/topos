@@ -1,10 +1,11 @@
-import { resolveFromWorkspace, resolveRealPath } from '../scope/paths.js';
+import { resolveFromWorkspace, resolveRealPath, resolveWithinWorkspace } from '../scope/paths.js';
 import { approvalCommandDigest } from '../security/approval-policy-gate.js';
 
 import { runtimeScopeField } from './fs-scope.js';
 import { guardWritePath, type PathGuardOutcome } from './guard.js';
 import type { ApprovalMatcher } from '../protocol/requests.js';
 import {
+  fieldOf,
   stringField,
   type ShellDialect,
   type ToolContext,
@@ -89,10 +90,29 @@ export function commandSecurity(shell: ShellDialect): ToolSecurityDeclaration {
       if (command === undefined) {
         return undefined;
       }
+      const rawCwd = fieldOf(input, 'cwd');
+      if (rawCwd !== undefined && (typeof rawCwd !== 'string' || rawCwd.trim() === '')) {
+        return undefined;
+      }
+      const requestedCwd = typeof rawCwd === 'string' ? rawCwd : undefined;
+      let cwd: string;
+      try {
+        cwd =
+          requestedCwd === undefined && context.cwd === undefined
+            ? resolveRealPath(context.policy.workspaceRoot, context.resolver)
+            : resolveWithinWorkspace(
+                context.policy.workspaceRoot,
+                requestedCwd ?? context.cwd ?? '',
+                context.resolver,
+              );
+      } catch {
+        // 入参错误由工具本体返回结构化失败；审批层不应因目标算不出来而抛异常。
+        return undefined;
+      }
       return {
         kind: 'command',
         shell,
-        cwd: resolveRealPath(context.policy.workspaceRoot, context.resolver),
+        cwd,
         sandboxMode: context.policy.mode,
         commandHash: approvalCommandDigest(command),
       };

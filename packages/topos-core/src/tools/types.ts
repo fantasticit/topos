@@ -185,6 +185,13 @@ export type ToolProgressReporter = (text: string) => void;
 export interface ToolContext {
   /** 已经过 `resolveSandboxPolicy` 解析的策略；工作区根即边界判定的依据。 */
   readonly policy: SandboxExecutionPolicy;
+  /**
+   * 会话确定的默认工作目录，已保证落在工作区内且会话期间不可变。
+   *
+   * 命令工具可为**单个子进程**接受一个结构化 cwd 覆盖；覆盖不回写这里，
+   * 也不改变 `policy.workspaceRoot` 这条沙箱边界。旧调用方未提供时退回工作区根。
+   */
+  readonly cwd?: string | undefined;
   readonly resolver: PathResolver;
   readonly fs: WorkspaceFs;
   readonly blobs: BlobStore;

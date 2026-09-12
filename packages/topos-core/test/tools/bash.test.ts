@@ -75,6 +75,55 @@ describe('Bash 经沙箱接缝包装后启动', () => {
 
     expect(runner.requests[0]?.cwd).toBe(fixture.root);
   });
+
+  it('结构化 cwd 以工作区根为基准，不用把 cd 塞进命令字符串', async () => {
+    const runner = scriptedRunner();
+    const tool = createBashTool({
+      requiredEnforcement: 'full',
+      runner: runner.runner,
+      sandbox: recordingSandbox(),
+    });
+    const expected = fixture.file('packages/app/.keep', '');
+
+    await tool.execute({ command: 'pwd', cwd: 'packages/app' }, fixture.ctx);
+
+    expect(runner.requests[0]?.cwd).toBe(expected.replace(/[/\\][^/\\]+$/, ''));
+    expect(runner.requests[0]?.argv).toContain('pwd');
+    expect(runner.requests[0]?.argv).not.toContain(expect.stringContaining('cd '));
+    expect(
+      tool.security?.target?.({ command: 'pwd', cwd: 'packages/app' }, fixture.ctx),
+    ).toMatchObject({ kind: 'command', cwd: expected.replace(/[/\\][^/\\]+$/, '') });
+  });
+
+  it('省略 cwd 时使用会话的不可变默认目录', async () => {
+    const runner = scriptedRunner();
+    const tool = createBashTool({
+      requiredEnforcement: 'full',
+      runner: runner.runner,
+      sandbox: recordingSandbox(),
+    });
+    const file = fixture.file('packages/core/.keep', '');
+    const sessionCwd = file.replace(/[/\\][^/\\]+$/, '');
+
+    await tool.execute({ command: 'pwd' }, { ...fixture.ctx, cwd: sessionCwd });
+
+    expect(runner.requests[0]?.cwd).toBe(sessionCwd);
+  });
+
+  it('结构化 cwd 越出工作区时在进程启动前拒绝', async () => {
+    const runner = scriptedRunner();
+    const tool = createBashTool({
+      requiredEnforcement: 'full',
+      runner: runner.runner,
+      sandbox: recordingSandbox(),
+    });
+
+    const result = await tool.execute({ command: 'pwd', cwd: '..' }, fixture.ctx);
+
+    expect(result.code).toBe('path-outside-workspace');
+    expect(runner.requests).toEqual([]);
+    expect(tool.security?.target?.({ command: 'pwd', cwd: '..' }, fixture.ctx)).toBeUndefined();
+  });
 });
 
 describe('Bash 的结果必须带退出码', () => {

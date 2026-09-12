@@ -65,6 +65,25 @@ describe('Bash 起一条活过本轮的进程', () => {
     expect(runner.seen[0]?.argv).toContain('pnpm dev');
   });
 
+  it('后台与前台共用结构化 cwd 的解析结果', async () => {
+    const runner = pendingRunner();
+    const tool = createBashTool({
+      background: createBackgroundProcesses(),
+      requiredEnforcement: 'full',
+      runner: runner.runner,
+      sandbox: recordingSandbox(),
+    });
+    const file = fixture.file('apps/web/.keep', '');
+    const expected = file.replace(/[/\\][^/\\]+$/, '');
+
+    await tool.execute(
+      { command: 'pnpm dev', cwd: 'apps/web', runInBackground: true },
+      fixture.ctx,
+    );
+
+    expect(runner.seen[0]?.cwd).toBe(expected);
+  });
+
   it('沙箱不可用时后台这条路一样起不来，进程根本没被启动', async () => {
     const runner = pendingRunner();
     const tool = createBashTool({
