@@ -135,14 +135,20 @@ async function checkCodex(
   cwd: string,
 ): Promise<AgentAvailabilityState> {
   const help = await capture(supervisor, profile.command, ['app-server', '--help'], cwd, env);
-  if (help.code !== 0 || !help.stdout.toString('utf8').includes('--listen')) {
+  /*
+   * `app-server` 本身就是所需能力；`--listen` 是后来才公开的可选传输参数，早期版本默认
+   * stdio 却不在帮助里列它。把某个可选 flag 当版本门槛，会把实际可握手的 Codex 误报
+   * 成“不兼容”。真正的兼容性由下面那次 JSON-RPC 握手判断。
+   */
+  if (help.error !== undefined || help.code !== 0) {
     return 'incompatible';
   }
   const rpc = new JsonRpc(() => undefined);
   const parser = new JsonLines((event) => rpc.receive(event));
   const child = await supervisor.launch({
     command: profile.command,
-    args: ['app-server', '--listen', 'stdio://'],
+    // 新旧 Codex 都以 stdio 作为 app-server 缺省传输，不绑定某一版的可选 flag。
+    args: ['app-server'],
     cwd,
     env,
     stdout: (bytes) => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { writeSessionSummon } from '@/session-team.js';
 import { dispatchControl } from '@/control.js';
@@ -102,7 +102,7 @@ describe('服务配置接入真实运行队列', () => {
       { transport, maxConcurrentRuns: 1 },
     );
   }, 25000);
-  it('跳过继续原任务；停止后迟到的配置答复不能恢复', async () => {
+  it('跳过后同一任务不再提示，新任务仍按需提示；停止后迟到答复不能恢复', async () => {
     const { requests, transport } = transportOf();
     await withHost(
       async (host) => {
@@ -126,18 +126,27 @@ describe('服务配置接入真实运行队列', () => {
         await expect.poll(() => host.sessions.require('setup').phase).toBe('idle');
         expect(host.sessions.require('setup').activeInputId).toBeUndefined();
         await host.submit('setup', '停止这一项', 'workspace-write');
-        await expect.poll(() => host.requests.list('setup').length).toBe(1);
-        const id = host.requests.list('setup')[0]!.id;
-        host.interruptSession('setup');
-        await expect.poll(() => host.sessions.require('setup').phase).toBe('idle');
+        await expect.poll(() => requests.length, { timeout: 15000 }).toBe(2);
+        expect(host.requests.list('setup')).toHaveLength(0);
+
+        await host.createSession('setup-new', 'w1');
+        await writeSessionSummon(await host.workspaceOf('w1'), 'setup-new', {
+          kind: 'expert',
+          id: 'engineering-workflow-skills',
+        });
+        await host.submit('setup-new', '新任务仍需配置', 'workspace-write');
+        await expect.poll(() => host.requests.list('setup-new').length).toBe(1);
+        const id = host.requests.list('setup-new')[0]!.id;
+        host.interruptSession('setup-new');
+        await expect.poll(() => host.sessions.require('setup-new').phase).toBe('idle');
         expect(
-          host.answerRequest('setup', id, {
+          host.answerRequest('setup-new', id, {
             type: 'input',
             outcome: 'answered',
             choiceId: 'ready',
           }),
         ).toBe(false);
-        expect(requests).toHaveLength(1);
+        expect(requests).toHaveLength(2);
         expect(host.runBudget.active).toBe(0);
       },
       { transport, maxConcurrentRuns: 1 },
@@ -161,6 +170,60 @@ describe('服务配置接入真实运行队列', () => {
           }),
         ).toBe(false);
         expect(requests).toHaveLength(0);
+      },
+      { transport },
+    );
+  });
+  it('任务级标记写盘失败时仍继续当前原输入', async () => {
+    const { requests, transport } = transportOf();
+    await withHost(
+      async (host) => {
+        await prepare(host);
+        const write = host.process.docs.write.bind(host.process.docs);
+        vi.spyOn(host.process.docs, 'write').mockImplementation(async (key, content) => {
+          if (key.endsWith('mcp-setup-reviewed.json')) {
+            throw new Error('磁盘暂时不可写');
+          }
+          return write(key, content);
+        });
+        await host.submit('setup', '标记失败也要继续', 'workspace-write');
+        await expect.poll(() => host.requests.list('setup').length).toBe(1);
+        host.answerRequest('setup', host.requests.list('setup')[0]!.id, {
+          type: 'input',
+          outcome: 'answered',
+          choiceId: 'skip',
+        });
+
+        await expect.poll(() => requests.length, { timeout: 15000 }).toBe(1);
+        await expect.poll(() => host.sessions.require('setup').phase).toBe('idle');
+        expect(JSON.stringify(requests[0])).toContain('标记失败也要继续');
+      },
+      { transport },
+    );
+  });
+  it('任务级标记读取失败时按未处理继续提示，不吞掉当前输入', async () => {
+    const { requests, transport } = transportOf();
+    await withHost(
+      async (host) => {
+        await prepare(host);
+        const read = host.process.docs.read.bind(host.process.docs);
+        vi.spyOn(host.process.docs, 'read').mockImplementation(async (key) => {
+          if (key.endsWith('mcp-setup-reviewed.json')) {
+            throw new Error('存储暂时不可读');
+          }
+          return read(key);
+        });
+        await host.submit('setup', '读取标记失败也要继续', 'workspace-write');
+        await expect.poll(() => host.requests.list('setup').length).toBe(1);
+        host.answerRequest('setup', host.requests.list('setup')[0]!.id, {
+          type: 'input',
+          outcome: 'answered',
+          choiceId: 'skip',
+        });
+
+        await expect.poll(() => requests.length, { timeout: 15000 }).toBe(1);
+        await expect.poll(() => host.sessions.require('setup').phase).toBe('idle');
+        expect(JSON.stringify(requests[0])).toContain('读取标记失败也要继续');
       },
       { transport },
     );

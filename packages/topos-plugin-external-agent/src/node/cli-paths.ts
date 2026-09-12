@@ -59,6 +59,10 @@ export async function cliInstallDirectories(
       );
     }
     dirs.push('/usr/local/bin', '/opt/homebrew/bin');
+    if (process.platform === 'darwin' && path.parse(command).name.toLowerCase() === 'codex') {
+      // ChatGPT 桌面版随包分发 Codex；GUI 启动的宿主 PATH 通常看不到这一目录。
+      dirs.push('/Applications/ChatGPT.app/Contents/Resources');
+    }
   }
   return [...new Set(dirs)];
 }

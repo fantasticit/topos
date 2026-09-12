@@ -11,6 +11,19 @@ import type { AppAction, AppState } from './app-state.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import type { LiveAction } from './live-state.js';
 
+/** 新会话落位之后才预填 @；否则草稿会先被仍挂着的旧会话输入框消费。 */
+export async function prepareExternalTask(
+  onNativeNew: () => Promise<string | null>,
+  dispatch: (action: AppAction) => void,
+): Promise<boolean> {
+  const sessionId = await onNativeNew();
+  if (sessionId === null) {
+    return false;
+  }
+  dispatch({ type: 'compose-prompt', text: '@', keepRoute: true });
+  return true;
+}
+
 export function lastExternalInputOf(live: {
   lastUserSessionId?: string | undefined;
   lastUserText: string;
@@ -28,7 +41,7 @@ export function useExternalWorkflow(input: {
   capabilities: readonly { id: string; enabled: boolean }[];
   current: UiSession | undefined;
   sessions: readonly UiSession[];
-  onNativeNew: () => void;
+  onNativeNew: () => Promise<string | null>;
   lastInput: { sessionId?: string | undefined; text: string; project?: string | undefined };
   state: AppState;
   workspaces: readonly { id: string; name: string }[];
@@ -115,10 +128,9 @@ export function useExternalWorkflow(input: {
     start: input.onNativeNew,
     chooseExternal:
       port && enabled
-        ? () => {
+        ? async () => {
             setExternalEntry(true);
-            input.onNativeNew();
-            input.dispatch({ type: 'compose-prompt', text: '@', keepRoute: true });
+            await prepareExternalTask(input.onNativeNew, input.dispatch);
           }
         : undefined,
     dialog: null,

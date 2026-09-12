@@ -1,11 +1,39 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
-import { useExternalWorkflow } from '@/app/composition/use-external-workflow.js';
+import {
+  prepareExternalTask,
+  useExternalWorkflow,
+} from '@/app/composition/use-external-workflow.js';
 import { initialState } from '@/app/composition/app-state.js';
 import { sendLive } from '@/app/composition/app-flows.js';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+
+it('从入口新建外部任务时，等新会话落位后才把 @ 草稿交给输入框', async () => {
+  let finish!: (sessionId: string | null) => void;
+  const created = new Promise<string | null>((resolve) => {
+    finish = resolve;
+  });
+  const dispatch = vi.fn();
+  const preparing = prepareExternalTask(() => created, dispatch);
+
+  expect(dispatch).not.toHaveBeenCalled();
+  finish('new-session');
+  await expect(preparing).resolves.toBe(true);
+  expect(dispatch).toHaveBeenCalledWith({
+    type: 'compose-prompt',
+    text: '@',
+    keepRoute: true,
+  });
+});
+
+it('新会话创建失败时不把 @ 草稿误投到旧会话', async () => {
+  const dispatch = vi.fn();
+
+  await expect(prepareExternalTask(async () => null, dispatch)).resolves.toBe(false);
+  expect(dispatch).not.toHaveBeenCalled();
+});
 
 it('外部目录被宿主拒绝时，原正文和重试所需目录都保留', async () => {
   const bridge = {
@@ -73,7 +101,7 @@ it('从当前输入框选择外部执行者，无主模型也通过原会话提�
       workspaces,
       dispatch,
       dispatchLive,
-      onNativeNew: vi.fn(),
+      onNativeNew: vi.fn(async () => 'parent'),
       lastInput: { text: '' },
     });
     return (
