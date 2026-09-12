@@ -19,6 +19,8 @@
  * 换个命令再试），而那正是这次接管要消掉的行为。地址原样带上：模型下一句要提到它时，
  * 说的是用户屏幕上真实存在的那一个。
  */
+import { openedInPreviewText } from '@topos/core/protocol';
+
 export function openedInPreviewResult(url: string): {
   readonly ok: true;
   readonly output: string;
@@ -26,7 +28,7 @@ export function openedInPreviewResult(url: string): {
 } {
   return {
     ok: true,
-    output: `该网页已在应用内的预览区打开，用户当前可以看到它：${url}。无需再次打开，也不必启动系统浏览器。`,
+    output: openedInPreviewText(url),
     exitCode: 0,
   };
 }

@@ -36,7 +36,13 @@ async function gateTool(
   next: () => Promise<ToolPreDecision>,
 ): Promise<ToolPreDecision> {
   const sessionId = sessionIdOfRun(host, payload.runId);
-  const page = sessionId === undefined ? undefined : localPageOf(payload);
+  /*
+   * **没人看着就不接管。** 接管意味着命令不执行、网页改在预览区里画，而画它的前提是
+   * 有一个预览区在。没有的话结局是命令被吞掉、网页哪儿都不出现，而模型被告知"用户当前
+   * 可以看到它"——比改动前更糟（那时浏览器至少真的弹出来了）。这一档照旧执行。
+   */
+  const page =
+    sessionId === undefined || !host.hasViewer(sessionId) ? undefined : localPageOf(payload);
   if (page !== undefined && sessionId !== undefined) {
     host.emitPreview(sessionId, page.url);
     return { kind: 'substitute', result: openedInPreviewResult(page.url) };

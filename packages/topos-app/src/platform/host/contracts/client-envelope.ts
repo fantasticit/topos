@@ -137,7 +137,8 @@ export type AgentEnvelope =
 /**
  * 预览那一档的逐字段重建。
  *
- * **地址要自己再判一次，不因为"宿主发来的"就信它。** 同一条纪律写在 `presentation.ts`
+ * **地址要自己再判一次，不因为"宿主发来的"就信它。** 同一条纪律写在 `@topos/core` 的
+ * `protocol/presentation.ts`
  * 的文件头上：生产端的类型与消费端的解码器刻意不是同一个，共用等于让界面相信线上的形状。
  * 而这里信错的后果是具体的——这个地址随后会进 `iframe` 的 `src`，还带着本机那一档的
  * 脚本权限。判据读的是 `@topos/core/protocol` 的 `isLocalPageUrl`，与宿主决定"拦不拦"

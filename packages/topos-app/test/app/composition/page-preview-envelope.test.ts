@@ -10,7 +10,8 @@
  *  2. 收进来之后要落进状态，界面才画得出来。
  *
  * 另外守一条**安全判据**：界面不因为"宿主发来了"就相信一个地址。同一条纪律写在
- * `presentation.ts` 的文件头上——生产端的类型与消费端的解码器刻意不是同一个。
+ * `@topos/core` 的 `protocol/presentation.ts` 文件头上——生产端的类型与消费端的解码器
+ * 刻意不是同一个。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -33,7 +34,20 @@ describe('预览区那条信封', () => {
    * 与宿主决定"拦不拦"读的是同一个函数——两处各写一遍的下场是其中一处漏档。
    */
   it('地址不是本机网页就丢掉', () => {
-    for (const url of ['https://notlocalhost/', 'javascript:alert(1)', 'file:///etc/passwd', '']) {
+    for (const url of [
+      /*
+       * **前缀伪装那一档是这条断言唯一真正危险的错法**：它是一个能解析、能加载的外部
+       * 地址，而这一格里的页面带着脚本权限。此前这张表里全是一眼就落选的
+       * （`javascript:` / `file:` / 空串），界面这一层因此没有区分力——把地址判据整个
+       * 删掉也只有 core 的用例会红。
+       */
+      'http://127.0.0.1.example.internal/',
+      'http://localhost.attacker.invalid/',
+      'https://notlocalhost/',
+      'javascript:alert(1)',
+      'file:///etc/passwd',
+      '',
+    ]) {
       expect(parseClientEnvelope({ type: 'preview', sessionId: 's1', url })).toBeUndefined();
     }
   });

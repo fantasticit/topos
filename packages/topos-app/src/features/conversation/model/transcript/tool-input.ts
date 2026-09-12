@@ -18,7 +18,9 @@
  * 名字两样都在转录里（工作项有标题、子代理有专家名），摘要按标识回查即可；
  * **查不到就退回标识**，仍然是"认不出的不硬造"。
  */
-import { localPageOpen } from '@topos/core/protocol';
+import { localPageOpen, OPENED_IN_PREVIEW_MARK } from '@topos/core/protocol';
+
+import type { GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 
 import { expertIdentityOf } from '@/shared/lib/agent-identity.js';
 import { processState } from '@/shared/lib/process-names.js';
@@ -144,8 +146,8 @@ const SUMMARIES: Readonly<
   Read: (input) => textOf(input, 'path'),
   Write: (input) => textOf(input, 'path'),
   Edit: (input) => textOf(input, 'path'),
-  Bash: (input) => commandSummaryOf(input),
-  PowerShell: (input) => commandSummaryOf(input),
+  Bash: (input) => firstLine(textOf(input, 'command') ?? '') || undefined,
+  PowerShell: (input) => firstLine(textOf(input, 'command') ?? '') || undefined,
   Glob: (input) => joined(textOf(input, 'path'), textOf(input, 'pattern')),
   Grep: (input) => joined(textOf(input, 'path'), textOf(input, 'pattern')),
   Skill: (input) => textOf(input, 'name') ?? textOf(input, 'id'),
@@ -184,21 +186,31 @@ const SUMMARIES: Readonly<
 };
 
 /**
- * 一条命令的摘要。**被接管去开本机网页的那一条说人话，其余原样显示。**
+ * 被接管的那次打开，在过程里显示成一句人话；**没被接管的原样显示**。
  *
- * 那条命令根本没有执行（宿主把它换成了"网页已在预览区打开"这条结果），把
- * `open http://127.0.0.1:56417/?doc=…` 原样摆在过程里，说的是一件没发生的事。
+ * ## 判据是"接管有没有发生"，不是"这是不是那种命令"
  *
- * **判据读的是协议层那一个**，与宿主决定"拦不拦"同源。界面自己再写一遍的话，两处迟早
- * 对不上——对不上的形态是"这一行说已经在预览区打开了，而命令其实执行了、浏览器也弹出
- * 来了"，反过来则是"宿主接管了、这一行却还在显示原始命令"。
+ * 第一版只看命令文本，独立评审实测证伪：接管还有两个界面够不着的前提——这次运行得是
+ * 某条会话的当前运行，且得有客户端正看着那条会话（`tool-gate.ts`）。派生运行两条都不
+ * 满足，命令**真的执行了**、系统浏览器真的弹出来了，而那一行照样写着「已在预览区打开」。
+ * 那正是这次改动声称要消灭的形态，只不过是我们自己造出来的。
  *
- * 地址原样带着：它是这一行**唯一**说得出的事实（页面标题跨源取不到，见 D8）。
+ * 真相只在宿主那边，它留在替代结果的开头（`OPENED_IN_PREVIEW_MARK`，两端读同一份常量）。
+ * 判命令只能判出"该不该接管"，判不出"有没有接管"。
+ *
+ * 地址从命令里取（它是这一行唯一说得出的事实，页面标题跨源取不到，见 D8）。
+ * **取不到就原样显示，不硬造**：命令被截断时宁可摆原文，也不摆一句没有地址的空话。
  */
-function commandSummaryOf(input: unknown): string | undefined {
-  const command = firstLine(textOf(input, 'command') ?? '');
-  const page = command === '' ? undefined : localPageOpen(command);
-  return page === undefined ? command || undefined : `在预览区打开了网页 ${page.url}`;
+export function pageOpenedSummaryOf(
+  command: string,
+  output: string | undefined,
+): string | undefined {
+  const summary = firstLine(command) || undefined;
+  if (output === undefined || !output.startsWith(OPENED_IN_PREVIEW_MARK)) {
+    return summary;
+  }
+  const page = summary === undefined ? undefined : localPageOpen(summary);
+  return page === undefined ? summary : `在预览区打开了网页 ${page.url}`;
 }
 
 /**
@@ -258,4 +270,20 @@ export function toolInputFieldsOf(
     ...(summary === undefined ? {} : { summary }),
     ...(argsText === '' ? {} : { argsText }),
   };
+}
+
+/**
+ * 被宿主接管的那次网页打开，标题换成一句人话。
+ *
+ * **落在这里而不是入参那一层**：判据是"接管有没有发生"，而那件事只有结果说得出
+ * （`pageOpenedSummaryOf` 的文件头写着为什么不能只看命令）。入参那一帧还没有结果，
+ * 于是这一行先显示原始命令、结果一到再换——**那正是事实的顺序**：在结果回来之前，
+ * 本端确实不知道它有没有被接管。
+ */
+export function withPageOpenedSummary(row: GuiRow): GuiRow {
+  if (row.kind !== 'tool' || row.summary === undefined) {
+    return row;
+  }
+  const summary = pageOpenedSummaryOf(row.summary, row.preview);
+  return summary === row.summary ? row : { ...row, ...(summary === undefined ? {} : { summary }) };
 }

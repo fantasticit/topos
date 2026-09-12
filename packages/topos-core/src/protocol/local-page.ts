@@ -14,7 +14,8 @@
  * ## 界面为什么不能省掉这次判断
  *
  * 宿主只往里放本机地址，但**界面不该因此相信线上的形状**——同一条纪律写在
- * `presentation.ts` 的文件头上（生产端的类型与消费端的解码器刻意不是同一个）。
+ * `@topos/core` 的 `protocol/presentation.ts` 文件头上（**不是** app 里那个同名文件，
+ * 那一份讲的是别的事——这条引用此前写成裸文件名，独立评审按 app 那个查，自然查不到）（生产端的类型与消费端的解码器刻意不是同一个）。
  * 何况内容安全策略为将来放开了 `https:`，那时"谁能进 iframe"就只剩这一道判据。
  *
  * ## 连"这条命令是不是一次去开浏览器"也在这里
@@ -118,4 +119,22 @@ export function localPageOpen(command: string): LocalPageOpen | undefined {
   }
   const url = parts.slice(1).find((part) => isLocalPageUrl(part));
   return url === undefined ? undefined : { url };
+}
+
+/**
+ * **接管发生过**的印记。
+ *
+ * 它是替代结果正文的开头，宿主写、界面读。为什么需要这么一个东西：**"这是一条开本机
+ * 网页的命令"与"这次打开真的被接管了"是两件事**，而界面只看得见前者。接管还有两个
+ * 界面够不着的前提——这次运行得是某条会话的当前运行，且得有客户端正看着那条会话
+ * （`tool-gate.ts`）。少了这道印记，派生运行那一档会得到最坏的形态：命令**真的执行了**、
+ * 系统浏览器真的弹出来了，而转录里那一行写着「已在预览区打开」。
+ *
+ * 印记是常量而不是"再判一次命令"：判命令只能判出"该不该"，判不出"有没有"。
+ */
+export const OPENED_IN_PREVIEW_MARK = '该网页已在应用内的预览区打开';
+
+/** 接管之后换给模型的那句话。`OPENED_IN_PREVIEW_MARK` 打头，界面据它认出这件事发生过。 */
+export function openedInPreviewText(url: string): string {
+  return `${OPENED_IN_PREVIEW_MARK}，用户当前可以看到它：${url}。无需再次打开，也不必启动系统浏览器。`;
 }

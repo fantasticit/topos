@@ -73,7 +73,7 @@ import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { clearSessionArchived, markSessionArchived } from './archived-sessions.js';
 import { createSessionTable, USER_STOP_REASON } from './session-table.js';
-import { attachFrames, userTurnFrame } from './session-frames.js';
+import { attachFrames, hasAttachedViewer, userTurnFrame } from './session-frames.js';
 import {
   DEFAULT_MAX_CONCURRENT_RUNS,
   DEFAULT_MAX_SUBPROCESSES,
@@ -334,6 +334,11 @@ export class ToposHost {
    */
   emitPreview(sessionId: string, url: string): void {
     this.deliverScoped(sessionId, { type: 'preview', sessionId, url });
+  }
+
+  /** 此刻有没有客户端正看着这条会话。判据与理由见 `session-frames.ts` 的 `hasAttachedViewer`。 */
+  hasViewer(sessionId: string): boolean {
+    return hasAttachedViewer(this.attached, sessionId);
   }
 
   /**

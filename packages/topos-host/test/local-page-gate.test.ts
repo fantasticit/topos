@@ -15,7 +15,10 @@ import type { AgentEnvelope } from '@/types.js';
 const OPEN_LOCAL = 'open http://127.0.0.1:56417/?doc=demo';
 
 /** 起一条跑着的会话，订上它，把一次工具调用送进执行前那个拦截点。 */
-async function fireOpen(command: string, options?: { attach?: boolean; maxSubprocesses?: number }) {
+async function fireOpen(
+  command: string,
+  options?: { attach?: boolean; maxSubprocesses?: number; runId?: string; toolName?: string },
+) {
   return withHost(
     async (host) => {
       await provisionModel(host);
@@ -34,7 +37,11 @@ async function fireOpen(command: string, options?: { attach?: boolean; maxSubpro
       let ran = false;
       const decision = await host.process.registry.events.run(
         TOOLS_PRE_EXECUTE,
-        { runId: 'run-1', call: { callId: 'c1', name: 'Bash' }, input: { command } },
+        {
+          runId: options?.runId ?? 'run-1',
+          call: { callId: 'c1', name: options?.toolName ?? 'Bash' },
+          input: { command },
+        },
         async () => {
           ran = true;
           return { kind: 'proceed' as const };
@@ -86,6 +93,43 @@ describe('本机网页的打开被接管', () => {
 
     expect(decision.kind === 'substitute' && decision.result.ok).toBe(true);
     expect(seen.some((envelope) => envelope.type === 'preview')).toBe(true);
+  });
+
+  /**
+   * **没人看着这条会话就不接管。**
+   *
+   * 接管的意思是"命令不执行、网页改在预览区里画"，而画它的前提是有一个预览区在。
+   * 后台作业、定时任务起的会话、用户从没打开过的那条都落在这一档：照样接管的话，
+   * 命令被吞掉、网页哪儿都不出现，而模型收到的是「用户当前可以看到它」——一次没有
+   * 任何一处会报错的静默失败，且**比改动前更糟**（那时系统浏览器至少真的弹出来了）。
+   *
+   * 这条判据只有在没人订阅时才分得开：订着的时候两种写法给出同一个结果。
+   */
+  it('没有客户端订着这条会话时，命令照旧执行', async () => {
+    const { decision, ran, seen } = await fireOpen(OPEN_LOCAL, { attach: false });
+
+    expect([decision.kind, ran]).toEqual(['proceed', true]);
+    expect(seen.some((envelope) => envelope.type === 'preview')).toBe(false);
+  });
+
+  /**
+   * **派生运行（子代理、成员）不接管**：它们不在会话表里，也就没有一条会话的预览区
+   * 可以放它。那一档照旧执行——与改动前一样，而不是被吞掉。
+   */
+  it('派生运行照旧执行', async () => {
+    const { decision, ran } = await fireOpen(OPEN_LOCAL, { runId: 'derived-99' });
+
+    expect([decision.kind, ran]).toEqual(['proceed', true]);
+  });
+
+  /**
+   * **只认命令类工具。** 别的工具（比如写文件）入参里正好有一个本机地址时不该被接管——
+   * 那不是一次"去开网页"。变异检验实测：去掉这道判据，此前一条都不红。
+   */
+  it('不是命令类工具就不接管', async () => {
+    const { decision, ran } = await fireOpen(OPEN_LOCAL, { toolName: 'Write' });
+
+    expect([decision.kind, ran]).toEqual(['proceed', true]);
   });
 
   it('串联命令照旧执行', async () => {
