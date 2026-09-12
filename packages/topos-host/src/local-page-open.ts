@@ -86,3 +86,24 @@ export function localPageOpen(command: string): LocalPageOpen | undefined {
   const url = parts.slice(1).find((part) => isLocalPageUrl(part));
   return url === undefined ? undefined : { url };
 }
+
+/**
+ * 换给模型的那条结果（D3）。
+ *
+ * **说事实**：网页已经在预览区里、用户看得见、不必再开一次。
+ *
+ * 不谎称系统浏览器开了，也不报错——**报错会让模型换条路再开一遍**（再 `curl` 一次、
+ * 换个命令再试），而那正是这次接管要消掉的行为。地址原样带上：模型下一句要提到它时，
+ * 说的是用户屏幕上真实存在的那一个。
+ */
+export function openedInPreviewResult(url: string): {
+  readonly ok: true;
+  readonly output: string;
+  readonly exitCode: 0;
+} {
+  return {
+    ok: true,
+    output: `该网页已在应用内的预览区打开，用户当前可以看到它：${url}。无需再次打开，也不必启动系统浏览器。`,
+    exitCode: 0,
+  };
+}

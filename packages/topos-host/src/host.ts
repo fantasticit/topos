@@ -327,6 +327,16 @@ export class ToposHost {
   }
 
   /**
+   * **把一个本机网页交给界面的预览区**（`topos-preview-open-url` D1）。
+   *
+   * 只发给订过这条会话的客户端：地址属于这条会话。**不进内存帧表、不参与重放**——
+   * 理由写在 `types.ts` 的 `preview` 那一档上（重放会把早已不存在的本机服务挨个再弹一遍）。
+   */
+  emitPreview(sessionId: string, url: string): void {
+    this.deliverScoped(sessionId, { type: 'preview', sessionId, url });
+  }
+
+  /**
    * **这条会话此刻排着什么**，全量快照发给订着它的那些客户端。
    *
    * 走 {@link deliverScoped} 而不是 `broadcast`：队列项装的是用户原文（见 `types.ts`
