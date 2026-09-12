@@ -50,6 +50,48 @@ const SCHEMA: ToolInputSchema = {
   type: 'object',
 };
 
+/** 行尾只有这两种形态值得分辨；孤立的 `\r`（老 Mac）不在本仓的输入面上。 */
+type Eol = '\r\n' | '\n';
+
+/**
+ * 这份文件的行尾**是不是只有一种**。混着两种即 `undefined`。
+ *
+ * 判据是数出来的，不是看第一行：一份 CRLF 文件里混进一行 LF 是真实存在的形态
+ * （两个人用不同编辑器改过同一个文件），而那时 `\n` → `\r\n` 不再是双射——
+ * 归一会把 `oldText` 匹配到模型没看见的那一段上。**判不出就不归一**，
+ * 与本层别处同规矩。
+ *
+ * 一行都没有（整份文件不含换行）同样返回 `undefined`：那时无从判断，也无需归一
+ * ——不含换行的 `oldText` 精确匹配本来就成立。
+ */
+function soleEol(text: string): Eol | undefined {
+  let total = 0;
+  let crlf = 0;
+  for (let at = text.indexOf('\n'); at >= 0; at = text.indexOf('\n', at + 1)) {
+    total += 1;
+    if (at > 0 && text[at - 1] === '\r') {
+      crlf += 1;
+    }
+  }
+  if (total === 0) {
+    return undefined;
+  }
+  if (crlf === total) {
+    return '\r\n';
+  }
+  return crlf === 0 ? '\n' : undefined;
+}
+
+/** 把一段文本的行尾统一成 `eol`。两个方向都要有——模型两种都写得出来。 */
+function toEol(text: string, eol: Eol): string {
+  return eol === '\r\n' ? text.replaceAll(/\r?\n/gu, '\r\n') : text.replaceAll('\r\n', '\n');
+}
+
+/** 给人读的名字。回话里写 `\r\n` 只会让模型以为那是要它照抄的字面量。 */
+function eolName(eol: Eol): string {
+  return eol === '\r\n' ? 'CRLF' : 'LF';
+}
+
 function countOccurrences(haystack: string, needle: string): number {
   let count = 0;
   let from = 0;
@@ -61,6 +103,65 @@ function countOccurrences(haystack: string, needle: string): number {
     count += 1;
     from = at + needle.length;
   }
+}
+
+/** 一次定位的结果：**真正拿去替换的那个针**、命中几处、以及要不要说一句。 */
+interface Located {
+  readonly needle: string;
+  readonly matches: number;
+  /** 归一过才非空。空串拼进回话里不留痕迹，省掉调用点一个 `if`。 */
+  readonly alignedNote: string;
+}
+
+/**
+ * 找 `oldText`：**先逐字节精确找一遍**，一处都没有时才按文件的行尾对齐重试。
+ *
+ * 顺序是要害。反过来（先归一再找）会让一件今天成立的事悄悄改掉语义：一份 LF 文件里
+ * 精确匹配得上的 `oldText`，归一之后可能匹配到**另一个数量**的位置。先精确、
+ * 只在零匹配时回退，于是**精确匹配得上的每一次调用逐字与从前相同**——
+ * 这是本次改动承诺的全部范围，Unix 侧一个字节都没动。
+ */
+function locate(contents: string, oldText: string, eol: Eol | undefined): Located {
+  const exact = countOccurrences(contents, oldText);
+  if (exact > 0 || eol === undefined) {
+    return { needle: oldText, matches: exact, alignedNote: '' };
+  }
+  const aligned = toEol(oldText, eol);
+  if (aligned === oldText) {
+    return { needle: oldText, matches: 0, alignedNote: '' };
+  }
+  const matches = countOccurrences(contents, aligned);
+  return matches === 0
+    ? { needle: oldText, matches: 0, alignedNote: '' }
+    : {
+        needle: aligned,
+        matches,
+        alignedNote: `（oldText 的行尾已按该文件的 ${eolName(eol)} 对齐）`,
+      };
+}
+
+/**
+ * 零匹配那一刻，**关于行尾还能说的那一句**。
+ *
+ * 两种情形要分开说，因为模型的下一步完全不同：
+ *
+ *  - **混行尾**：工具没有归一，而且不会归一。它要么照抄候选片段（那里带着真实的
+ *    `\r`），要么把这个文件的行尾先理顺。只说"没找到"的话它只会把同一段再交一遍。
+ *  - **行尾一致但归一也没救回来**：那就是真的不在这个文件里，别让它继续往行尾上猜。
+ *
+ * 行尾无关的零匹配（`oldText` 根本不含换行）一个字都不说——那一句在那里是噪声。
+ */
+function eolHint(contents: string, oldText: string, eol: Eol | undefined): string {
+  if (!oldText.includes('\n')) {
+    return '';
+  }
+  if (eol === undefined) {
+    return contents.includes('\n')
+      ? '这个文件混着 CRLF 与 LF 两种行尾，因此没有替你按行尾对齐——那时对齐会匹配到另一处。' +
+          '请照抄下面的候选片段。'
+      : '';
+  }
+  return `已按该文件的 ${eolName(eol)} 行尾对齐后重试，仍然没有匹配——差的不是行尾。`;
 }
 
 function renderCandidates(candidates: readonly SnippetCandidate[]): string {
@@ -160,14 +261,30 @@ export function createEditTool(options: FsWriteOptions = {}): Tool {
         return toolFailure('read-failed', `读取失败：${messageOf(error)}`);
       }
 
-      const matches = countOccurrences(contents, parsed.oldText);
-      if (matches === 0) {
+      /*
+       * **行尾按这个文件的来**（`topos-windows-tool-stability` D1）。
+       *
+       * Windows 上落盘的文件行尾是 `\r\n`，而模型交上来的 `oldText` 几乎总是只带
+       * `\n`——它看到的那几行正是本仓自己剔过 `\r` 的（`search-fs.ts` 明写着
+       * 「那个 `\r` 进了模型上下文只会变成噪声」）。于是**任何跨行的编辑在 CRLF
+       * 文件上必然零匹配**，而报出去的只有一句"没找到"。两处口径不一致，不一致的
+       * 那一次不报错。
+       *
+       * 这**不是**文件头禁掉的那种空白归一：行尾之外的空白一个字都没松，
+       * 而在一份行尾一致的文件里 `\n` 与 `\r\n` 之间是双射——换过去之后匹配到
+       * 哪一段一个字都不会变。混行尾的文件不做（`soleEol` 返回 `undefined`）。
+       */
+      const eol = soleEol(contents);
+      const found = locate(contents, parsed.oldText, eol);
+      if (found.matches === 0) {
         const candidates = renderCandidates(findClosestSnippets(contents, parsed.oldText));
         return toolFailure(
           'no-match',
-          `oldText 在 ${guarded.path} 中没有出现（精确匹配，不做空白归一）。\n${candidates}`,
+          `oldText 在 ${guarded.path} 中没有出现（精确匹配，不做空白归一）。` +
+            `${eolHint(contents, parsed.oldText, eol)}\n${candidates}`,
         );
       }
+      const matches = found.matches;
       if (matches > 1 && !parsed.replaceAll) {
         return toolFailure(
           'multiple-matches',
@@ -189,9 +306,21 @@ export function createEditTool(options: FsWriteOptions = {}): Tool {
        * sed 与正则代码里到处都是），而后果是**静默写坏文件**：工具报成功，盘上的
        * 内容与模型给的不是一回事。传函数是唯一一处让 `newText` 恒为字面量的写法。
        */
+      /*
+       * **`newText` 无条件跟着文件的行尾走**，不管 `oldText` 有没有归一过。
+       *
+       * 往一份 CRLF 文件里插一段只带 `\n` 的正文，产出的是**混行尾**：用户的 diff
+       * 里整份文件都是改动，而下一次 `Edit` 连归一都不敢做了（`soleEol` 从此返回
+       * `undefined`），也就是说这一次编辑会把下一次编辑的退路一起堵掉。
+       *
+       * 这与 BOM 那一条是同一条纪律的两半：`Edit` 的语义是「改一处，其余一切照旧」，
+       * 而这个文件的行尾属于"其余一切"。`Write` 那一侧反过来（整份替换，不贴回
+       * 任何既有标记），理由写在 `store/text.ts` 的 `decodeText` 上。
+       */
+      const replacement = eol === undefined ? parsed.newText : toEol(parsed.newText, eol);
       const next = parsed.replaceAll
-        ? contents.split(parsed.oldText).join(parsed.newText)
-        : contents.replace(parsed.oldText, () => parsed.newText);
+        ? contents.split(found.needle).join(replacement)
+        : contents.replace(found.needle, () => replacement);
       try {
         // 原样贴回去：**编辑一行不该改掉这个文件的编码标记**。
         await context.fs.writeFile(guarded.path, bom + next);
@@ -200,7 +329,11 @@ export function createEditTool(options: FsWriteOptions = {}): Tool {
       }
 
       context.ledger.markRead(guarded.path);
-      return { ok: true, output: `已替换 ${matches} 处，文件：${guarded.path}。` };
+      return {
+        ok: true,
+        // **归一过就说出来**：那是工具替模型做的决定，静默做掉就是一次查不到的改写。
+        output: `已替换 ${matches} 处，文件：${guarded.path}。${found.alignedNote}`,
+      };
     },
   };
 }

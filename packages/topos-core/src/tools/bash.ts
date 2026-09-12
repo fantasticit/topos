@@ -26,6 +26,8 @@ import { classifyExecution } from '../exec/classify.js';
 import { isUnrestricted } from '../exec/policy.js';
 import type { ConfinedArgv, SandboxEnforcement, SandboxSeam } from '../exec/sandbox.js';
 import { assertConfinedPolicy, isSandboxError } from '../exec/sandbox.js';
+import { isScopeError } from '../scope/errors.js';
+import { resolveWithinWorkspace } from '../scope/paths.js';
 
 import type { BackgroundProcesses } from './background.js';
 import {
@@ -144,7 +146,9 @@ interface Dialect {
  * 让下一个 `JSON.parse` 在第一个字符上抛。
  *
  * `>` 与 `>>` 这两个重定向操作符**管不了**：5.1 上它们固定写 UTF-16LE，
- * `$PSDefaultParameterValues` 对它们不起作用。那一条只能靠工具描述里那句话。
+ * `$PSDefaultParameterValues` 对它们不起作用。那一条只能靠工具描述里那句话——
+ * **而那句话此前不在描述里**（`topos-windows-tool-stability` D2）：注释指着一条
+ * 并不存在的兜底，于是这个洞看上去有人守着、实际一个字都没说。已补。
  *
  * **在真 Windows 上没有验证过**（开发机是 macOS，跑不了 PowerShell）：机检只到
  * 「交给运行器的 argv 长这样」为止，「输出真的变成 UTF-8 了」仍是缺口。
@@ -171,8 +175,8 @@ const BASH: Dialect = {
  *  - 环境变量：`$VAR` 在 PowerShell 里是它自己的变量，读进程环境要 `$env:VAR`；
  *  - **每次调用是全新进程**：模型默认假设 `cd` 能跨调用保留，而这里不能——
  *    不写明的话它会先 `cd` 再在下一次调用里用相对路径，然后困惑于文件找不到。
- *    **换目录只能在同一条命令里做**（这个工具的入参只有 `command` 与 `timeoutMs`，
- *    没有 `path`——原来那句「传 path 参数」指着一个不存在的参数，照它写必然先错一次）。
+ *    现在用结构化 `cwd` 指定本次进程目录，不再让模型拼 `cd` 与分隔符；原描述曾让模型
+ *    「传 path 参数」，但 schema 里根本没有那个字段，照它写必然先错一次。
  *
  * 后三句是「怎么调」，来自一次真机实测的完整失败链（两个人各自耗尽预算）：
  *
@@ -185,10 +189,26 @@ const BASH: Dialect = {
  *  - **5.1 没有 `&&` / `||`**：管道链操作符是 PowerShell 7 才引入的，而 Windows 自带的
  *    是 5.1。这是模型从 Unix 侧带过来的最强习惯之一，实测里第一条命令就撞上了。
  *    光说"不支持"不够——不给替代写法，它的下一步是退回 `cmd /c`，而那条路上面刚堵掉。
+ *  - **别名不认 Unix 参数**：`ls` / `cat` / `cp` / `mv` / `rm` / `ps` 在 PowerShell 里
+ *    都是 cmdlet 的别名，于是 `ls -la` / `rm -rf` **解析得到命令、卡在参数上**，
+ *    报的是「找不到参数 'la'」而不是「命令不存在」——后者模型一眼就改道，前者它会
+ *    反复试同一个形状。而 `grep` / `sed` / `awk` / `head` / `tail` / `which` 压根不存在。
+ *    这一句同时把它推回本仓自己那几件工具（`Read` / `Grep` / `Glob`），那才是这台
+ *    机器上唯一跨平台一致的读与搜。
  *  - **写文件的编码**：三处实测的坑都发生在模型自己写脚本时，工具层拦不住，只能先说。
  *    `-Encoding ASCII` 把非 ASCII 换成 `?`（用户的 `.npmrc` 里中文路径就这么坏的，
  *    随后 npm 去 `mkdir '…\??\npm-cache'`）；Windows PowerShell 5.1 的
  *    `-Encoding UTF8` **带 BOM**，Python 的 `json` 当场报 `Unexpected UTF-8 BOM`。
+ *  - **`>` / `>>` 写 UTF-16LE**：这一条前奏里的 `$PSDefaultParameterValues` **够不着**
+ *    （它只作用于 cmdlet 的 `-Encoding` 参数，重定向操作符不走那条路），所以它是这
+ *    几句里唯一一条**只能靠说**的。`POWERSHELL_UTF8_PRELUDE` 的注释一直指着它，
+ *    而描述里此前没有这句话。
+ *  - **自动变量不是临时变量名**：PowerShell 的变量名不区分大小写，`$PID` / `$HOME` /
+ *    `$PWD` / `$args` / `$input` / `$Error` / `$Host` 都由运行时维护。把来自 shell、Python
+ *    或业务缩写的同名变量照搬过来，会覆盖会话状态或直接撞上只读变量。
+ *  - **复杂内容不穿三层引号栈**：本工具已经把正文放进 `-Command`；再内联 JSON 或多行
+ *    脚本，就要同时满足 PowerShell、外部程序与载荷自己的引号规则。模型手上已有
+ *    `Write` / `Edit`，先落文件、再传普通路径，边界更少且内容可回读。
  *
  * **代价要说清**：这几句每次请求都进上下文。它们只在 PowerShell 工具真被注册时
  * 存在——Unix 侧一个字节都不多，这正是选「按平台分叉的描述」而不是提示词的理由
@@ -199,14 +219,23 @@ const POWERSHELL: Dialect = {
   description:
     '在受限沙箱内执行一条 PowerShell 命令，返回退出码与两路输出。' +
     '路径用原生 Windows 形态（C:\\...），读环境变量用 $env:NAME。' +
-    '每次调用都是全新进程：cwd、变量、函数都不跨调用保留，要换目录就在同一条命令里 cd 之后接 ;。' +
+    '每次调用都是全新进程：变量、函数都不跨调用保留；要换工作目录请传 cwd 字段，不要在命令里拼 cd 与分隔符。' +
     '壳本身就是 PowerShell，不要再套 cmd /c 或 powershell -Command——多一层壳就多一层引号规则，含空格的路径正是从那里断的。' +
     'Windows PowerShell 5.1 没有 && 与 ||（管道链操作符是 PowerShell 7 才引入的）：' +
     '多条命令用 ; 串接，要「前一条成功才继续」就判 $LASTEXITCODE。' +
     'npm / npx 以及 node_modules\\.bin\\ 下的入口都是 .cmd 批处理，直接按名字调即可。' +
+    'ls / cat / cp / mv / rm / ps 只是 cmdlet 的别名，不认 Unix 参数——ls -la、rm -rf 都会报「找不到参数」，' +
+    '要写成 cmdlet 自己的参数（如 Remove-Item -Recurse -Force）；' +
+    'grep / sed / awk / head / tail / which 在这台机器上不存在，读文件与搜内容请用 Read、Grep、Glob 这几件工具。' +
     '写文件注意编码：-Encoding ASCII 会把中文等非 ASCII 字符变成 ?，' +
     'Windows PowerShell 5.1 的 -Encoding UTF8 会写 BOM（Python 的 json 会因此报错）；' +
-    '要无 BOM 的 UTF-8 就用 [IO.File]::WriteAllText(路径, 内容)。',
+    '要无 BOM 的 UTF-8 就用 [IO.File]::WriteAllText(路径, 内容)。' +
+    '重定向 > 和 >> 在 Windows PowerShell 5.1 上固定写 UTF-16LE（这一条连 $PSDefaultParameterValues 都改不掉），' +
+    '别拿它生成要交给别的程序读的文件。' +
+    '$PID / $HOME / $PWD / $args / $input / $Error / $Host 是 PowerShell 自动变量，变量名不区分大小写；' +
+    '不要拿它们作赋值目标，临时变量请使用含义明确的新名字。' +
+    '复杂 JSON 或多行脚本不要内联进 command 的引号栈；先用 Write / Edit 落成文件，' +
+    '再把路径作为普通参数传给外部程序。',
   commandHint: '要执行的 PowerShell 命令。每次调用是全新进程，状态不保留。',
   defaultShell: undefined,
   commandPrelude: POWERSHELL_UTF8_PRELUDE,
@@ -236,6 +265,10 @@ function schemaOf(dialect: Dialect, background: boolean): ToolInputSchema {
   return {
     properties: {
       command: { description: dialect.commandHint, type: 'string' },
+      cwd: {
+        description: '本次进程的工作目录。可传工作区内的相对路径或绝对路径；省略时取会话默认目录。',
+        type: 'string',
+      },
       timeoutMs: { description: '本次执行的墙钟上限，只能比工具配置更短。', type: 'integer' },
       ...(background
         ? { [BACKGROUND_FIELD]: { description: BACKGROUND_HINT, type: 'boolean' } }
@@ -576,6 +609,28 @@ function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
       if (command === undefined || command === '') {
         return toolFailure('invalid-input', 'command 必须是非空字符串。');
       }
+      const askedCwd = fieldOf(input, 'cwd');
+      if (askedCwd !== undefined && (typeof askedCwd !== 'string' || askedCwd.trim() === '')) {
+        return toolFailure('invalid-input', 'cwd 必须是非空字符串。');
+      }
+      let cwd: string;
+      const requestedCwd = typeof askedCwd === 'string' ? askedCwd : context.cwd;
+      try {
+        cwd =
+          requestedCwd === undefined
+            ? context.policy.workspaceRoot
+            : resolveWithinWorkspace(context.policy.workspaceRoot, requestedCwd, context.resolver);
+      } catch (error) {
+        if (!isScopeError(error)) {
+          throw error;
+        }
+        return toolFailure(
+          error.code === 'WORKSPACE_BOUNDARY_VIOLATION'
+            ? 'path-outside-workspace'
+            : 'invalid-input',
+          `cwd ${String(requestedCwd)} 无法作为工作目录：${error.message}进程一次都没起。`,
+        );
+      }
       const asked = fieldOf(input, 'timeoutMs');
       // 只能收紧不能放宽：本次调用的上限是模型给的，而模型不该能超过部署方的配置。
       const timeoutMs =
@@ -613,7 +668,7 @@ function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
         const started = background.start({
           command,
           runner: options.runner,
-          request: { argv: plan.argv, cwd: context.policy.workspaceRoot, env },
+          request: { argv: plan.argv, cwd, env },
         });
         return { ok: true, output: backgroundBodyOf(started.id, dialect) };
       }
@@ -626,7 +681,7 @@ function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
        */
       const observed = await options.runner.run({
         argv: plan.argv,
-        cwd: context.policy.workspaceRoot,
+        cwd,
         env,
         maxOutputBytes,
         timeoutMs,

@@ -50,6 +50,14 @@ function writeToolOf(suite: ReturnType<typeof createToolSuite>): Tool {
 }
 
 describe('工具面拿到的宿主事实与沙箱那条路同源', () => {
+  it('命令的默认 cwd 取会话作用域那一份，不在工具层重算', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+
+    const suite = suiteOf(fixture, 'workspace-write');
+
+    expect(suite.context.cwd).toBe(fixture.session.scope.cwd);
+  });
+
   it('临时区取的就是沙箱后端那一份，不是另算的一份', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
 

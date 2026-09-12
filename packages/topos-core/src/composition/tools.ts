@@ -458,6 +458,7 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
 
   const context: ToolContext = {
     policy,
+    cwd: session.scope.cwd,
     resolver: runtime.pathResolver,
     fs: runtime.workspaceFs,
     blobs: runtime.blobs,

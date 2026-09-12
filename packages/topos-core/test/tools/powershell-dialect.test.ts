@@ -69,6 +69,47 @@ describe('PowerShell 工具的描述要说清「怎么调」，不只是「在�
   });
 
   /**
+   * **别名不认 Unix 参数**，这是从 Unix 侧带过来的反射里最难自愈的一类：
+   * `ls` / `rm` / `cp` 在 PowerShell 里都**存在**（cmdlet 的别名），于是 `ls -la`
+   * 报的是「找不到参数 'la'」而不是「命令不存在」。前者读起来像是自己写错了一个
+   * 标志，模型会换着标志再试；后者它一眼就改道。
+   *
+   * 断的是"这句话在"，不是措辞：命中 `ls -la` 与 `rm -rf` 这两个**模型真会写出来的
+   * 形状**，比断某个动词稳得多。
+   */
+  it('说明 ls / rm 这些别名不认 Unix 参数', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toContain('ls -la');
+    expect(powerShell.description).toContain('rm -rf');
+  });
+
+  /**
+   * **`grep` / `sed` 这一类是真的不存在**，而模型手上有本仓自己的 `Grep` / `Glob`。
+   * 只说"没有"不够——不给替代，它的下一步是去装一个或者写一段 PowerShell 正则，
+   * 两条都比直接用工具贵。
+   */
+  it('说明 grep / sed 不存在，并指回本仓自己那几件工具', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toContain('grep');
+    expect(powerShell.description).toContain('Grep');
+  });
+
+  /**
+   * **`>` / `>>` 写 UTF-16LE**，而前奏里的 `$PSDefaultParameterValues` 够不着它
+   * （那一格只作用于 cmdlet 的 `-Encoding` 参数）。也就是说这是几条编码坑里唯一
+   * 一条**只能靠说**的——`POWERSHELL_UTF8_PRELUDE` 的注释一直写着"靠工具描述里那句
+   * 话"，而那句话此前不在描述里。这条用例就是那句话的锚。
+   */
+  it('说明重定向 > 写的是 UTF-16LE——前奏改不掉它', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toContain('UTF-16LE');
+    expect(powerShell.description).toContain('>');
+  });
+
+  /**
    * 三处实测的编码坑，都发生在**模型自己写脚本**的时候，工具层拦不住，只能先说：
    *  - `-Encoding ASCII` 把中文写成 `?`（用户的 `.npmrc` 就这么坏的）；
    *  - 5.1 的 `-Encoding UTF8` **带 BOM**，Python 的 `json` 当场报
@@ -83,15 +124,16 @@ describe('PowerShell 工具的描述要说清「怎么调」，不只是「在�
   });
 
   /**
-   * **原描述在这里是错的**：它让模型「传 path 参数」换目录，而这个工具的入参
-   * 只有 `command` 与 `timeoutMs`，压根没有 `path`。照它写必然失败一次。
+   * **原描述在这里是错的**：它让模型「传 path 参数」换目录，而 schema 里压根没有
+   * `path`。现在把这项高频状态下沉为真实的 `cwd` 字段，不再让模型拼 shell 语法。
    */
-  it('换目录的说法必须与真实入参一致——描述里不许出现工具没有的参数', () => {
+  it('换目录用结构化 cwd，不再让模型拼 cd 与分隔符', () => {
     const { powerShell } = dialectTools();
 
     const declared = Object.keys(powerShell.inputSchema.properties ?? {});
-    expect(declared).toEqual(['command', 'timeoutMs']);
-    expect(powerShell.description).not.toContain('path 参数');
+    expect(declared).toEqual(['command', 'cwd', 'timeoutMs']);
+    expect(JSON.stringify(powerShell.inputSchema.properties?.cwd)).toContain('工作区');
+    expect(powerShell.description).toContain('cwd');
   });
 
   /**
@@ -112,6 +154,32 @@ describe('PowerShell 工具的描述要说清「怎么调」，不只是「在�
     expect(powerShell.description).toContain('||');
     expect(powerShell.description).toContain('5.1');
     expect(powerShell.description).toContain('$LASTEXITCODE');
+  });
+
+  /**
+   * PowerShell 的自动变量由运行时维护，而且变量名不区分大小写。模型从 shell / Python
+   * 带过来的 `$PID = ...`、`$HOME = ...` 看起来只是普通赋值，实际会覆盖语义或当场报
+   * 「变量为只读或常量」。这类错误与业务命令无关，应该在方言门面一次讲清。
+   */
+  it('说明不要拿自动变量当普通变量赋值', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toContain('自动变量');
+    expect(powerShell.description).toContain('$PID');
+    expect(powerShell.description).toContain('$HOME');
+  });
+
+  /**
+   * `-Command` 已经是一层字符串边界；再把多行脚本或 JSON 内联进去，会叠加
+   * PowerShell、外部程序与 JSON 三套引号规则。工具本来就同时提供 Write / Edit，
+   * 复杂载荷应先落文件，再把路径作为普通参数传给外部程序。
+   */
+  it('说明复杂 JSON 与多行脚本不要塞进命令行引号栈', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toContain('JSON');
+    expect(powerShell.description).toContain('多行脚本');
+    expect(powerShell.description).toContain('Write');
   });
 
   it('Unix 那一支一个字都不多——坏的那个平台承担改动', () => {
