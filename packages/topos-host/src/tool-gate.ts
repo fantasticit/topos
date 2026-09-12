@@ -18,9 +18,7 @@ import { TOOLS_PRE_EXECUTE, type ToolPreDecision, type ToolPreExecutePayload } f
 
 import { PROCESS_TOOLS, quotaToolResult } from './budget.js';
 import type { ToposHost } from './host.js';
-import { localPageOpen } from '@topos/core/protocol';
-
-import { openedInPreviewResult } from './local-page-open.js';
+import { localPageOpen, openedInPreviewResult } from './local-page-open.js';
 import { decideWriteLock, pathOfInput } from './write-lock.js';
 
 /** 把两道闸挂到工具执行前的那个拦截点上。宿主构造时调一次。 */

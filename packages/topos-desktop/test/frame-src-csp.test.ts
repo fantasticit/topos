@@ -28,8 +28,12 @@ describe('内容安全策略里的框架来源', () => {
   });
 
   /**
-   * 既有那两处预览：HTML 预览用 `srcDoc`（算 `'self'`），我的文件里的 PDF 预览用
-   * `data:` 地址。**它们在这条策略出现之前是靠回落活着的**，漏写即当场变白屏。
+   * 既有那两处预览：HTML 预览用 `srcDoc`，我的文件里的 PDF 预览用 `data:` 地址。
+   *
+   * **两半的把握程度不一样，如实分开说。** `data:` 那一半确定：`frame-src` 一旦出现就
+   * 不再回落到 `default-src`，漏写即挡掉。`srcDoc` 那一半**没有在真 WebView 上验证过**
+   * ——srcdoc 帧的文档地址是 `about:srcdoc`，走的是 CSP 继承而不是 `frame-src` 匹配，
+   * 多半不受影响。写上 `'self'` 是个无害的超集，但这里不把它说成实测结论。
    */
   it('既有的两处预览不被这条策略弄坏', () => {
     expect(frameSrc).toContain("'self'");

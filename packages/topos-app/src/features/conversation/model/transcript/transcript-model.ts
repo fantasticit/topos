@@ -19,10 +19,7 @@ import {
   noticeFields,
 } from '@/features/conversation/model/transcript/notice-fields.js';
 import { clampOutput } from '@/features/conversation/model/transcript/tool-output.js';
-import {
-  toolInputFieldsOf,
-  withPageOpenedSummary,
-} from '@/features/conversation/model/transcript/tool-input.js';
+import { toolInputFieldsOf } from '@/features/conversation/model/transcript/tool-input.js';
 import { applyForeign } from '@/features/conversation/model/transcript/transcript-foreign.js';
 import { applyMember } from '@/features/conversation/model/transcript/transcript-member.js';
 import {
@@ -536,11 +533,10 @@ function upsertTool(
     detailKind: toolDetailKindOf(event.name),
     ...(typeof event.name === 'string' ? { name: event.name } : {}),
   };
-  const row = withPageOpenedSummary(next);
   if (index === -1) {
-    return { rows: insertRow(rows, row, runId), lastSeq: seq, seen };
+    return { rows: insertRow(rows, next, runId), lastSeq: seq, seen };
   }
-  rows[index] = { ...rows[index], ...row, frozen: rows[index]?.frozen === true || row.frozen };
+  rows[index] = { ...rows[index], ...next, frozen: rows[index]?.frozen === true || next.frozen };
   return { rows, lastSeq: seq, seen };
 }
 
