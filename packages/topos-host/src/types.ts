@@ -234,6 +234,24 @@ export type AgentEnvelope =
       readonly pending?: readonly { readonly id: string; readonly request: AgentRequest }[];
     }
   /**
+   * **这条会话里有一个本机网页要在预览区打开**（`topos-preview-open-url` D1）。
+   *
+   * 技能干完活会自己 `open http://127.0.0.1:…`，宿主把那次打开接管下来——命令不执行，
+   * 地址走这一条送到界面，由界面用 `iframe` 画出来。
+   *
+   * **它不是 `frame`**：帧是"这条会话里发生过的一件事"，要按序号去重、要能重放；而这
+   * 一条说的是"请把右边那格换成这一页"，是一次**此刻的界面动作**。做成帧的话，重开一条
+   * 老会话、历史一重放，当初那些网页会挨个再弹一遍——而它们指向的本机服务多半早就没了。
+   *
+   * **它按会话作用域投递**（`deliverScoped`，与 `queue` 同一条规矩，不是 `broadcast`）：
+   * 地址属于某一条会话，送到一个从没打开过这条会话的窗口没有任何道理。
+   *
+   * **代价如实说**：因此它不进历史。用户重开这条会话时，右边那格不会自己回来——
+   * 转录里那条命令记录还在（工具调用本身照常入日志），但"点一下重新打开"这件事
+   * 只在这条会话还开着的时候成立。
+   */
+  | { readonly type: 'preview'; readonly sessionId: string; readonly url: string }
+  /**
    * **这条会话此刻排着哪些还没执行的话**，全量快照。
    *
    * 它**按会话作用域投递**（与 `frame` 同一条规矩，不是 `broadcast`）：里面装的是

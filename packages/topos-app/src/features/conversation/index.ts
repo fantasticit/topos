@@ -25,3 +25,16 @@ export {
   ThumbnailSourceProvider,
   type ThumbnailSource,
 } from '@/features/conversation/ui/transcript/thumbnail-source.js';
+
+/**
+ * 预览区里那一格网页（`topos-preview-open-url`）。
+ *
+ * 技能要开本机网页时宿主把那次打开接管下来，地址送到这里由 `iframe` 画出来。
+ * 可见性判据与组件分开转出：装配点只用得上判据（它要决定这一列立哪一格），
+ * 而组件由工作区那一层挂。
+ */
+export { PagePreviewPane } from '@/features/conversation/ui/preview/PagePreviewPane.js';
+export {
+  visiblePagePreview,
+  type PagePreviewState,
+} from '@/features/conversation/ui/preview/visible-page-preview.js';

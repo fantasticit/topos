@@ -3,6 +3,7 @@ import { type AppAction } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import { useAppShortcuts } from '@/app/routing/use-app-shortcuts.js';
 import { latestArtifactOf, runInFlight } from '@/features/conversation/model/index.js';
+import { visiblePagePreview, type PagePreviewState } from '@/features/conversation/index.js';
 import { openLibraryRow, type RetrievedPayload } from '@/features/library/index.js';
 import {
   libraryIndexOf,
@@ -15,6 +16,8 @@ import { message } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 interface WorkspaceNavigationInput {
   library: readonly LibraryRow[];
+  /** 宿主接管下来的那个本机网页（`live-state.ts` 的 `pagePreview`）。 */
+  pagePreview?: PagePreviewState | null | undefined;
   onRetrieve: (
     id: string,
     workspaceId?: string,
@@ -36,6 +39,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     readonly sessionId: string | null;
     readonly item: RetrievedPayload & { id: string; name: string };
   } | null>(null);
+  const page = usePagePreview(props.pagePreview ?? null, state.currentSessionId, state.route);
   const [transcriptExplanation, setTranscriptExplanation] = useState<{
     readonly sessionId: string | null;
     readonly value: ArtifactExplanation;
@@ -58,6 +62,12 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
    */
   const openArtifactRow = (item: LibraryRow) => {
     const sessionId = state.currentSessionId;
+    /*
+     * **同一份位置同一时刻只立一格**（`ux-design-principles` §4.1）：用户主动去开一份
+     * 文件时，那一格网页让位。不这么做的话，网页那一格按优先级压着文件预览，
+     * 用户点了一下文件却什么都没发生。
+     */
+    page.dismiss();
     void openLibraryRow(
       item,
       {
@@ -129,6 +139,8 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     compactSidebarOpen,
     setCompactSidebarOpen,
     visiblePreview,
+    visiblePage: page.visible,
+    dismissPagePreview: page.dismiss,
     activeExplanation,
     sidebarCollapsed,
     sidebarState,
@@ -140,6 +152,25 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     setSearchOpen,
     setTranscriptPreview,
     setTranscriptExplanation,
+  };
+}
+
+/**
+ * 那一格网页此刻立不立，以及"用户把它关掉了"这件事。
+ *
+ * 单独一个钩子不是为了好看：`useWorkspaceNavigation` 顶着 `max-lines-per-function`
+ * 的 100 行硬顶，而这三行本来也自成一件事——它只认识一格网页与一条会话。
+ */
+function usePagePreview(page: PagePreviewState | null, sessionId: string | null, route: string) {
+  /**
+   * **用户关掉的是第几次打开。** 关掉之后它不能自己回来，但下一次打开要能立起来——
+   * 哪怕地址一模一样（技能重跑一遍是常事）。判据见 `visible-page-preview.ts`。
+   */
+  const [dismissed, setDismissed] = useState(0);
+  return {
+    visible: visiblePagePreview(page, dismissed, sessionId, route),
+    /** 把此刻这一格记为"已关掉"。用户点关闭、或者他自己去开一份文件时都走它。 */
+    dismiss: () => setDismissed(page?.opened ?? 0),
   };
 }
 

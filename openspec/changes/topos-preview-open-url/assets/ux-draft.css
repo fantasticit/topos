@@ -1,0 +1,404 @@
+@import '../../../../packages/topos-app/src/shared/theme/tokens.css';
+
+/* 静态 UX 画板：复用产品语义 token，零颜色字面量，不参与应用构建。 */
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: auto;
+  overflow: visible;
+}
+body {
+  margin: 0;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font:
+    var(--fs-md) / 1.6 'Microsoft YaHei',
+    var(--font);
+}
+.board {
+  width: 1320px;
+  padding: 32px;
+}
+.board.narrow {
+  width: 520px;
+}
+.kicker {
+  color: hsl(var(--tone-blue));
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+h1 {
+  margin: 8px 0;
+  font-size: var(--fs-2xl);
+  letter-spacing: -0.5px;
+}
+h2 {
+  margin: 28px 0 10px;
+  font-size: var(--fs-lg);
+}
+h3 {
+  margin: 0 0 8px;
+  font-size: var(--fs-md);
+}
+.subtitle,
+.note {
+  margin: 0 0 4px;
+  color: var(--conversation-secondary);
+  font-size: var(--fs-sm);
+}
+.path,
+.addr {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--fs-xs);
+}
+
+/* ── 工作区骨架：对话列 + 预览列 ───────────────────────────── */
+.workarea {
+  display: grid;
+  grid-template-columns: 1fr 560px;
+  gap: 16px;
+  align-items: start;
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--background));
+}
+.workarea.compact {
+  grid-template-columns: 1fr;
+}
+.column {
+  min-width: 0;
+}
+
+/* ── 转录：结论 / 动作 / 证据三档密度 ──────────────────────── */
+.turn {
+  padding: 12px 0;
+}
+.prose {
+  margin: 0 0 10px;
+  font-size: var(--fs-base);
+  line-height: 1.6;
+}
+.trail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 11px;
+  padding-left: 17px;
+  border-left: 1px solid hsl(var(--border));
+  color: var(--conversation-secondary);
+  font-size: var(--fs-sm);
+}
+.step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 0;
+}
+.step .what {
+  color: hsl(var(--foreground) / 0.86);
+}
+.step .addr {
+  color: var(--conversation-secondary);
+}
+.step .act {
+  color: hsl(var(--tone-blue));
+  font-size: var(--fs-xs);
+}
+.step[data-state='running'] .what::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone-blue));
+  vertical-align: middle;
+}
+.step[data-state='failed'] .what {
+  color: hsl(var(--tone-rose));
+}
+
+/* ── 预览面板 ──────────────────────────────────────────────── */
+.pane {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 420px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--card));
+}
+.pane.short {
+  height: 300px;
+}
+.paneHead {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.identity strong {
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--conversation-secondary);
+  font-size: var(--fs-xs);
+}
+.meta .live {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.meta .live::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone-green));
+}
+.actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--conversation-secondary);
+}
+.iconBtn svg {
+  width: 15px;
+  height: 15px;
+}
+.paneBody {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: hsl(var(--muted));
+}
+
+/*
+ * iframe 那一格的示意。**不画任何具体网页**——内容由网页自己决定，本端读不到，
+ * 也不该猜。斜纹底 + 一句说明，说的是"这里装的是网页自己的东西"。
+ */
+.siteMock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 20px;
+  background-image: repeating-linear-gradient(
+    45deg,
+    hsl(var(--foreground) / 0.045) 0 8px,
+    transparent 8px 16px
+  );
+  color: var(--conversation-secondary);
+  text-align: center;
+}
+.siteMock strong {
+  color: hsl(var(--foreground) / 0.72);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.siteMock span {
+  max-width: 300px;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.bar {
+  height: 9px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.18);
+}
+.bar.title {
+  width: 58%;
+  height: 15px;
+  background: hsl(var(--foreground) / 0.3);
+}
+.bar.w70 {
+  width: 70%;
+}
+.bar.w45 {
+  width: 45%;
+}
+
+/* 状态态：加载 / 失败 / 空 */
+.state {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+.state strong {
+  font-size: var(--fs-md);
+}
+.state p {
+  max-width: 360px;
+  margin: 0;
+  color: var(--conversation-secondary);
+  font-size: var(--fs-sm);
+}
+.state .row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 320px;
+}
+.btn {
+  padding: 5px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+}
+.btn.primary {
+  border-color: transparent;
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground, var(--card)));
+}
+.shape {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+}
+.shape[data-tone='rose'] {
+  color: hsl(var(--tone-rose));
+}
+.shape[data-tone='slate'] {
+  color: hsl(var(--tone-slate));
+}
+
+/* ── 说明板 ───────────────────────────────────────────────── */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.card {
+  padding: var(--card-padding);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+.card h3 {
+  font-size: var(--fs-sm);
+}
+.card p {
+  margin: 0 0 6px;
+  color: var(--conversation-secondary);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.card ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--conversation-secondary);
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+}
+.frames {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+.frame {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+.frame .tag {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--muted));
+  color: var(--conversation-secondary);
+  font-size: var(--fs-2xs);
+}
+.frame .spec {
+  color: var(--conversation-secondary);
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+}
+.miniArea {
+  display: grid;
+  gap: 6px;
+  height: 112px;
+  padding: 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-chip);
+  background: hsl(var(--background));
+}
+.miniArea[data-split='closed'] {
+  grid-template-columns: 1fr;
+}
+.miniArea[data-split='half'] {
+  grid-template-columns: 1fr 0.42fr;
+}
+.miniArea[data-split='open'] {
+  grid-template-columns: 1fr 0.85fr;
+}
+.miniCol {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--card));
+}
+.miniCol .bar {
+  height: 6px;
+}
+.miniPane {
+  border: 1px solid hsl(var(--tone-blue) / 0.45);
+  border-radius: var(--radius-chip);
+  background: hsl(var(--muted));
+}
+.miniPane[data-fade='in'] {
+  background: hsl(var(--muted) / 0.45);
+}

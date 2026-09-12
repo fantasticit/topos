@@ -142,3 +142,27 @@ function framesToSend(options: AttachFramesOptions): readonly unknown[] {
   );
   return [...otherRuns, ...result.frames];
 }
+
+/**
+ * **此刻有没有客户端正看着这条会话。**
+ *
+ * 接管一次网页打开之前必须问这一句（`tool-gate.ts`）：接管的意思是"命令不执行、网页改在
+ * 预览区里画"，而画它的前提是**有一个预览区在**。没人订着的时候（后台作业、定时任务起的
+ * 会话、用户从没打开过的那条）照样接管的话，结局是命令被吞掉、网页哪儿都不出现，而模型
+ * 收到的是"用户当前可以看到它"——一次没有任何一处会报错的静默失败，且**比改动前更糟**：
+ * 改动前系统浏览器至少真的弹出来了。
+ *
+ * 判的是 `attach` 过的那张表而不是"连着几个客户端"：带内容的信封本来就只发给订过这条
+ * 会话的连接（`deliverScoped`），连着不等于在看这一条。
+ */
+export function hasAttachedViewer(
+  attached: ReadonlyMap<unknown, ReadonlySet<string>>,
+  sessionId: string,
+): boolean {
+  for (const sessions of attached.values()) {
+    if (sessions.has(sessionId)) {
+      return true;
+    }
+  }
+  return false;
+}

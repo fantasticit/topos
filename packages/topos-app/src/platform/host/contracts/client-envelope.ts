@@ -19,6 +19,7 @@ import {
   type PendingRequest,
 } from '@/platform/host/contracts/pending-request.js';
 import { queueEnvelopeOf, type QueuedItem } from '@/platform/host/contracts/queued-item.js';
+import { isLocalPageUrl } from '@topos/core/protocol';
 
 export type SessionPhase = 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
 
@@ -120,7 +121,36 @@ export type AgentEnvelope =
    * 它今天只有一个来源——模型调了 `theme_apply` 并且用户点了头。收不到它的后果
    * 不是报错，是"模型说换好了、屏幕纹丝不动，重启才看得见"。
    */
-  | { readonly type: 'desktop'; readonly change: 'appearance' };
+  | { readonly type: 'desktop'; readonly change: 'appearance' }
+  /**
+   * **这条会话里有一个本机网页要在预览区打开**（`topos-preview-open-url` D1）。
+   *
+   * 技能干完活会自己开网页，宿主把那次打开接管下来——命令不执行，地址走这一条过来，
+   * 由预览区用 `iframe` 画出来。
+   *
+   * **它不是帧**：帧是"这条会话里发生过的一件事"，要按序号去重、要能重放；这一条说的
+   * 是"请把右边那格换成这一页"，是一次此刻的界面动作。做成帧的话，重开一条老会话、
+   * 历史一重放，当初那些网页会挨个再弹一遍，而它们指向的本机服务多半早就没了。
+   */
+  | { readonly type: 'preview'; readonly sessionId: string; readonly url: string };
+
+/**
+ * 预览那一档的逐字段重建。
+ *
+ * **地址要自己再判一次，不因为"宿主发来的"就信它。** 同一条纪律写在 `@topos/core` 的
+ * `protocol/presentation.ts`
+ * 的文件头上：生产端的类型与消费端的解码器刻意不是同一个，共用等于让界面相信线上的形状。
+ * 而这里信错的后果是具体的——这个地址随后会进 `iframe` 的 `src`，还带着本机那一档的
+ * 脚本权限。判据读的是 `@topos/core/protocol` 的 `isLocalPageUrl`，与宿主决定"拦不拦"
+ * 读的是同一个函数。
+ */
+function previewEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undefined {
+  const { sessionId, url } = body;
+  if (typeof sessionId !== 'string' || typeof url !== 'string' || !isLocalPageUrl(url)) {
+    return undefined;
+  }
+  return { type: 'preview', sessionId, url };
+}
 
 export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   if (typeof raw !== 'object' || raw === null) {
@@ -161,6 +191,9 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   }
   if (body.type === 'desktop' && body.change === 'appearance') {
     return { type: 'desktop', change: 'appearance' };
+  }
+  if (body.type === 'preview') {
+    return previewEnvelopeOf(body) ?? dropped(body.type);
   }
   /*
    * **认不出就丢掉，但留一行痕。**

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-03 窄窗口</title>
+  </head>
+  <body>
+    <main class="board narrow">
+      <div class="kicker">TOPOS / UX-03 / v0.2 · 初稿 · 方向已确认 · 2026-09-11</div>
+      <h1>窄窗口：预览区占满，转录退到它后面</h1>
+      <p class="subtitle">约 430px 可用宽度。并排会让两边都读不成，因此这一档只立一个。网页那一格里是什么由网页决定，本端不推测。</p>
+      <div class="workarea compact">
+        <div class="column">
+          <section class="pane short">
+            <header class="paneHead">
+              <div class="identity">
+                <strong class="addr">127.0.0.1:56417</strong>
+                <span class="meta">
+                  <span class="live">本机网页</span>
+                  <span>/editor?doc=…</span>
+                </span>
+              </div>
+              <div class="actions">
+                <span class="iconBtn" aria-label="重新加载"
+                  ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v5h-5" /></svg
+                ></span>
+                <span class="iconBtn" aria-label="在系统浏览器中打开"
+                  ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M15 3h6v6" /><path d="M10 14 21 3" /><path
+                      d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"
+                    /></svg
+                ></span>
+                <span class="iconBtn" aria-label="关闭预览"
+                  ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M18 6 6 18M6 6l12 12" /></svg
+                ></span>
+              </div>
+            </header>
+            <div class="paneBody">
+              <div class="siteMock">
+                <strong>网页自己的内容</strong>
+                <span
+                  >本端读不到它，也不猜它。这一格里是什么、长什么样，由那个网页决定。</span
+                >
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="column">
+          <div class="turn">
+            <p class="prose">已经按你给的大纲生成了演示文稿，共 12 页。</p>
+            <div class="trail">
+              <div class="step">
+                <span class="what">在预览区打开了网页</span
+                ><span class="addr">127.0.0.1:56417</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note" style="margin-top: 12px">
+        窄宽度下<strong>主机与端口整串留着</strong>，先省的是后面那段路径——地址是本端唯一说得出的事实，
+        把它省掉这一格就再也认不出自己指向哪里。三个图标动作不折进菜单：它们是这一格的全部出路。
+      </p>
+    </main>
+  </body>
+</html>

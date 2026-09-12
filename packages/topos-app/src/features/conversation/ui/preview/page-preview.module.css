@@ -1,0 +1,175 @@
+.pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--card));
+}
+
+.head {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.identity {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+/*
+ * **地址是这一格唯一的标识**，因此它占主角那一行的字重与字号。
+ * 页面标题不在这里——跨源 iframe 取不到它（`topos-preview-open-url` D8）。
+ */
+.host {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  color: var(--conversation-secondary);
+  font-size: var(--fs-xs);
+}
+
+.local {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+}
+
+/* 一枚点 + 一段文字：状态不许只靠颜色（`ux-design-principles` §2.2）。 */
+.local::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone-green));
+}
+
+/*
+ * **先截路径，主机与端口整串留着。** 地址是本端唯一说得出的事实，
+ * 省掉主机这一格就再也认不出自己指向哪里（spec 场景 9）。
+ */
+.path {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/*
+ * 加载与失败盖在正文之上：`iframe` 一旦挂上就不能因为状态变化被卸掉重建，
+ * 否则每次重画都是一次重新加载。
+ */
+.state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: hsl(var(--card));
+  text-align: center;
+}
+
+.state p {
+  max-width: 340px;
+  margin: 0;
+  color: var(--conversation-secondary);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.state .row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* 一条进度条，不画代表页面内容的骨架——那个网页长什么样本端并不知道。 */
+.progress {
+  width: min(280px, 70%);
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--muted));
+}
+
+.progress::after {
+  content: '';
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone-blue));
+  animation: slide 1.2s ease-in-out infinite;
+}
+
+@keyframes slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress::after {
+    width: 100%;
+    animation: none;
+  }
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  color: hsl(var(--tone-rose));
+}

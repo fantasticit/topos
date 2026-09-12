@@ -29,6 +29,7 @@ import { collaborationTaskHandlerOf } from '@/app/composition/collaboration-task
 import { settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
 import { useConnectorPort, useEnableMcp } from '@/app/composition/use-enable-mcp.js';
 import { WorkspaceOverlays } from '@/app/composition/WorkspaceOverlays.js';
+import { liveFallbacks } from '@/app/composition/live-fallbacks.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
 import { createWorkspaceCommands } from '@/app/composition/workspace-commands.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
@@ -225,7 +226,6 @@ export function AppWorkspace(props: AppProps) {
   const workTree = workTreeOf(live.workTrees, state.currentSessionId);
   const workspaces = live.connected ? live.workspaces : (props.workspaces ?? NO_WORKSPACES);
   const models = live.connected ? live.models : (props.models ?? []);
-  const modelChannels = live.connected ? live.modelChannels : [];
   const currentModelId = live.currentModelId ?? props.currentModelId ?? null;
   /*
    * **一打开就带着一个工作区**：上次选的那个，没有就第一个。
@@ -320,12 +320,8 @@ export function AppWorkspace(props: AppProps) {
     dispatchLive,
     onSummonInSession: summon.onSummonInSession,
   });
-  const library = live.connected ? live.library : (props.library ?? []);
-  /*
-   * **没连上时说"一件都没少"**：那份 `props.library` 是外部灌进来的（用例、画廊），
-   * 它本来就没经过宿主的上限。凭空报一个截断数，屏幕上会出现一句谁也对不上的话。
-   */
-  const libraryOmitted = live.connected ? live.libraryOmitted : 0;
+  // 通道没连上时这几样各自降级成什么，理由逐条写在 `live-fallbacks.ts`。
+  const { library, libraryOmitted, modelChannels, pagePreview } = liveFallbacks(live, props);
   /*
    * 这里曾经再回落一次 `live.workspaces[0]`。**删掉了**：上面那条效应一落，
    * `state.workspaceId` 就是唯一真相，而两处各写一份"该开哪一个"的规则必然漂移
@@ -422,6 +418,7 @@ export function AppWorkspace(props: AppProps) {
   });
   const navigation = useWorkspaceNavigation({
     library: library,
+    pagePreview,
     onRetrieve: handleRetrieve,
     actions: actions,
     onStop: handleStop,

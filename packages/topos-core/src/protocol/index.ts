@@ -21,3 +21,4 @@ export * from './subagent.js';
 export * from './member.js';
 export * from './summon.js';
 export * from './security.js';
+export * from './local-page.js';

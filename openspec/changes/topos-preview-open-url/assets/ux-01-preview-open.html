@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="ux-draft.css" />
+    <title>UX-01 技能要开网页时，网页在预览区里打开</title>
+  </head>
+  <body>
+    <main class="board">
+      <div class="kicker">TOPOS / UX-01 / v0.2 · 初稿 · 方向已确认 · 2026-09-11</div>
+      <h1>技能要开网页时，网页在预览区里打开</h1>
+      <p class="subtitle">
+        静态设计稿，不是实现截图；地址与文件名均为示意。预览区里那一格<strong>不画任何网页形状</strong>——那里装的是网页自己的东西，本端读不到，画出来的都是编的。
+      </p>
+
+      <h2>S1 · 缺省态：拦下来，预览区自动打开，转录里留一行记录</h2>
+      <div class="workarea">
+        <div class="column">
+          <div class="turn">
+            <p class="prose">已经按你给的大纲生成了演示文稿，共 12 页。</p>
+            <div class="trail">
+              <div class="step">
+                <span class="what">读取文件</span><span class="addr">outline.md</span>
+              </div>
+              <div class="step">
+                <span class="what">生成演示文稿</span><span class="addr">12 页</span>
+              </div>
+              <div class="step">
+                <span class="what">在预览区打开了网页</span
+                ><span class="addr">127.0.0.1:56417</span
+                ><span class="act">在系统浏览器打开</span>
+              </div>
+            </div>
+            <p class="prose">它给的在线编辑地址已经开在右侧，可以直接在那里继续。</p>
+          </div>
+        </div>
+        <div class="column">
+          <section class="pane">
+            <header class="paneHead">
+              <div class="identity">
+                <strong class="addr">127.0.0.1:56417</strong>
+                <span class="meta">
+                  <span class="live">本机网页</span>
+                  <span>/editor?doc=…</span>
+                </span>
+              </div>
+              <div class="actions">
+                <span class="iconBtn" aria-label="重新加载"
+                  ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M21 12a9 9 0 1 1-3-6.7" /><path d="M21 4v5h-5" /></svg
+                ></span>
+                <span class="iconBtn" aria-label="在系统浏览器中打开"
+                  ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M15 3h6v6" /><path d="M10 14 21 3" /><path
+                      d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"
+                    /></svg
+                ></span>
+                <span class="iconBtn" aria-label="关闭预览"
+                  ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M18 6 6 18M6 6l12 12" /></svg
+                ></span>
+              </div>
+            </header>
+            <div class="paneBody">
+              <div class="siteMock">
+                <strong>网页自己的内容</strong>
+                <span
+                  >本端读不到它，也不猜它。这一格里是什么、长什么样，由那个网页决定。</span
+                >
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <h2>三件事各由一处表达</h2>
+      <div class="cards">
+        <div class="card">
+          <h3>转录里那一行说的是"发生过什么"</h3>
+          <p>
+            它落在动作层：缩进、降一档字号与对比度、串在同一条导轨上、不挂逐行图标。成功是缺省，因此不摆标记。
+          </p>
+          <p>
+            正文只有一句「在预览区打开了网页」加地址。原始命令属于证据层，点这一行才展开，缺省不占篇幅。
+          </p>
+        </div>
+        <div class="card">
+          <h3>头部只说本端真知道的那几件事</h3>
+          <ul>
+            <li>主角是<strong>地址</strong>：等宽、逐字符可辨，这是本端唯一的事实</li>
+            <li><strong>不摆页面标题</strong>——跨源 iframe 的标题读不到，摆了就是编的</li>
+            <li>「本机网页」一枚点 + 文字两重表达，不只靠颜色</li>
+            <li>右侧三个动作：重新加载 · 在系统浏览器中打开 · 关闭，各带 aria-label</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>不拦的那一档没有界面</h3>
+          <p>
+            只有 127.0.0.1 / localhost / [::1] 这一档会被接管。其它地址照旧交给系统浏览器，
+            屏幕上一个字都不多——那不是降级，是本来的行为。
+          </p>
+          <p>预览区里的网页可以跑脚本、可以提交表单，但不许跳转顶层窗口、不许开新窗口。</p>
+          <p>
+            <strong>网页内容一概不推测</strong>：加载中不画假骨架，头部不摆猜出来的标题，
+            出错时不替网页解释它自己怎么了。
+          </p>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
