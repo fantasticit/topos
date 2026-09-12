@@ -201,52 +201,35 @@ h3 {
   background: hsl(var(--muted));
 }
 
-/* iframe 内容的示意：只画网页大致形状，不冒充真实页面 */
+/*
+ * iframe 那一格的示意。**不画任何具体网页**——内容由网页自己决定，本端读不到，
+ * 也不该猜。斜纹底 + 一句说明，说的是"这里装的是网页自己的东西"。
+ */
 .siteMock {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  background: hsl(var(--card));
-}
-.siteBar {
-  display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
-  padding: 8px 10px;
-  border-bottom: 1px solid hsl(var(--border));
-  color: var(--conversation-secondary);
-  font-size: var(--fs-xs);
-}
-.siteBody {
-  display: grid;
-  grid-template-columns: 118px 1fr;
-  flex: 1;
-  gap: 10px;
-  padding: 10px;
-}
-.slideList {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.slideThumb {
-  height: 58px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-chip);
-  background: hsl(var(--muted));
-}
-.slideThumb[data-current='true'] {
-  border-color: hsl(var(--tone-blue));
-}
-.stage {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   justify-content: center;
-  padding: 22px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-card);
-  background: hsl(var(--muted) / 0.5);
+  height: 100%;
+  padding: 20px;
+  background-image: repeating-linear-gradient(
+    45deg,
+    hsl(var(--foreground) / 0.045) 0 8px,
+    transparent 8px 16px
+  );
+  color: var(--conversation-secondary);
+  text-align: center;
+}
+.siteMock strong {
+  color: hsl(var(--foreground) / 0.72);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.siteMock span {
+  max-width: 300px;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
 }
 .bar {
   height: 9px;

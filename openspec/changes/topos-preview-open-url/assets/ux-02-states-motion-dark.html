@@ -8,9 +8,9 @@
   </head>
   <body>
     <main class="board">
-      <div class="kicker">TOPOS / UX-02 / v0.1 · 初稿 · 待确认 · 暗色 · 2026-09-11</div>
+      <div class="kicker">TOPOS / UX-02 / v0.2 · 初稿 · 方向已确认 · 暗色 · 2026-09-11</div>
       <h1>状态全集与三帧运动</h1>
-      <p class="subtitle">静态设计稿 · 待评审；每一档都画出来，不只画默认成功态。</p>
+      <p class="subtitle">静态设计稿；每一档都画出来，不只画默认成功态。本端读不到网页内容，因此没有一档去描述它。</p>
 
       <h2>S2 · 预览区的四档状态</h2>
       <div class="cards">
@@ -30,12 +30,11 @@
             </header>
             <div class="paneBody">
               <div class="state">
-                <div class="skeleton">
-                  <div class="bar title"></div>
-                  <div class="bar w70"></div>
-                  <div class="bar"></div>
-                </div>
-                <p>加载中。骨架占住最终版式的位置，不用转圈图标。</p>
+                <div class="skeleton"><div class="bar w70"></div></div>
+                <p>
+                  加载中。只有一条进度条，<strong>不画代表页面内容的骨架</strong>——
+                  那个网页长什么样本端并不知道，画出来的任何形状都是编的。
+                </p>
               </div>
             </div>
           </section>
@@ -44,7 +43,7 @@
           <section class="pane short" style="border: 0">
             <header class="paneHead">
               <div class="identity">
-                <strong>网页没有响应</strong>
+                <strong>网页没有加载出来</strong>
                 <span class="meta"><span class="addr">127.0.0.1:56417</span></span>
               </div>
               <div class="actions">
@@ -60,9 +59,10 @@
                   ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <path d="M12 8v5" /><path d="M12 16h.01" /></svg
                 ></span>
-                <strong>这个网页打不开</strong>
+                <strong>这个网页没有加载出来</strong>
                 <p>
-                  提供它的本机服务可能已经停了。可以让助理重新启动它，或者重新加载这一格试一次。
+                  本端只知道它超时未响应，不知道那边发生了什么。可以重新加载试一次，
+                  或者在系统浏览器里打开它——那边会给出网页自己的说法。
                 </p>
                 <div class="row">
                   <span class="btn primary">重新加载</span
@@ -96,6 +96,8 @@
       <p class="note" style="margin-top: 10px">
         第四档是 S1 的已加载态。四档之外没有暗档：地址不是本机时根本不进这条路，
         因此不存在"进了预览区又说不出为什么空着"的状态。
+        <strong>四档里没有一档替网页说话</strong>——本端知道的只有地址与"加载出来了没有"，
+        页面标题、页面内容、页面自己的报错都在跨源那一边，读不到，也不猜。
       </p>
 
       <h2>S3 · 三帧运动：预览区从右侧边长出来</h2>
