@@ -28,6 +28,7 @@ import {
   createAppendLedger,
   landOrReadArtifactFile,
   landingSchemaProperties,
+  readArtifactSource,
   sourcePathSchemaProperty,
   type ArtifactNaming,
 } from './artifact-write.js';
@@ -154,6 +155,106 @@ function namingNote(naming: ArtifactNaming, name: string): string {
   );
 }
 
+interface PublishedInRun {
+  readonly id: string;
+  readonly digest: string;
+  readonly name: string;
+}
+
+interface PublishAttempt {
+  readonly requestedName: string | undefined;
+  readonly explicitSupersedes: string | undefined;
+  readonly carriesContent: boolean;
+  readonly sourceContent?: Uint8Array | undefined;
+}
+
+/** 同一轮同名二次发布的歧义必须在写盘前拒绝，否则第一段会先被覆盖。 */
+async function publishAttemptOf(
+  input: unknown,
+  context: ToolContext,
+  published: ReadonlyMap<string, PublishedInRun>,
+): Promise<PublishAttempt | { readonly result: ToolResult }> {
+  const requestedName = stringField(input, 'name');
+  const explicitSupersedes = stringField(input, 'supersedes');
+  const rawContents = stringField(input, 'contents');
+  const source = stringField(input, 'path');
+  const carriesContent = rawContents !== undefined || source !== undefined;
+  const alreadyPublished = requestedName === undefined ? undefined : published.get(requestedName);
+  let sourceContent: Uint8Array | undefined;
+  if (alreadyPublished !== undefined && rawContents === undefined && source !== undefined) {
+    const read = await readArtifactSource(context, source);
+    if ('result' in read) {
+      return read;
+    }
+    sourceContent = read.content;
+  }
+  const repeatedContent =
+    rawContents === undefined ? sourceContent : new TextEncoder().encode(rawContents);
+  const repeatedDigest =
+    repeatedContent === undefined ? undefined : await digestOf(repeatedContent);
+  const ambiguous =
+    alreadyPublished !== undefined &&
+    carriesContent &&
+    fieldOf(input, 'append') !== true &&
+    explicitSupersedes === undefined &&
+    repeatedDigest !== alreadyPublished.digest;
+  if (!ambiguous || requestedName === undefined || alreadyPublished === undefined) {
+    return { requestedName, explicitSupersedes, carriesContent, sourceContent };
+  }
+  return {
+    result: toolFailure(
+      'invalid-input',
+      `${requestedName} 已在本次运行中交付过（资料库条目 ${alreadyPublished.id}）。` +
+        '本次没有覆盖磁盘，也没有新建资料库条目。' +
+        `如果这次给的是后续内容，请改用 name: ${alreadyPublished.name} 原样重试并加 append: true，` +
+        '写完后再只给同一个 name 收尾；' +
+        `如果这次给的是完整新版本，请原样重试并加 supersedes: ${alreadyPublished.id}。`,
+    ),
+  };
+}
+
+/**
+ * 发布调用必须覆盖完整的“判歧义 → 落盘 → 入库”事务。
+ *
+ * 这里刻意串行整件工具，而不按模型给的 name 分桶：`a\\b.md` 与 `a/b.md` 会归一成
+ * 同一个名字，无后缀名还可能在识别内容后补成另一个调用写下的名字。锁原始字符串会让
+ * 这两类别名绕过同名保护；落盘前再推导最终名又会重复一遍路径与格式判定。
+ */
+async function serialPublish<T>(
+  pending: Map<string, Promise<void>>,
+  action: () => Promise<T>,
+): Promise<T> {
+  const name = ARTIFACT_PUBLISH_TOOL_NAME;
+  const previous = pending.get(name) ?? Promise.resolve();
+  let release = (): void => undefined;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const queued = previous.catch(() => undefined).then(() => current);
+  pending.set(name, queued);
+  await previous.catch(() => undefined);
+  try {
+    return await action();
+  } finally {
+    release();
+    if (pending.get(name) === queued) {
+      pending.delete(name);
+    }
+  }
+}
+
+function rememberPublished(
+  published: Map<string, PublishedInRun>,
+  actualName: string,
+  requestedName: string | undefined,
+  record: PublishedInRun,
+): void {
+  published.set(actualName, record);
+  if (requestedName !== undefined) {
+    published.set(requestedName, record);
+  }
+}
+
 export interface ArtifactPublishToolOptions {
   readonly library: ArtifactLibrary;
   /** 本次运行的溯源。**由装配点注入**：工具不认识会话，也不该认识。 */
@@ -163,123 +264,148 @@ export interface ArtifactPublishToolOptions {
   readonly workItemId?: string | undefined;
 }
 
+const DESCRIPTION =
+  '交付一份成果：给名字，再告诉它内容从哪儿来，工具把内容写进工作区的交付目录、' +
+  '同时存进工作区资料库。你不需要知道那个目录在哪——落点由运行时决定，' +
+  '回话会告诉你它最终在哪儿。' +
+  '内容有三种来法：在你手上就用 contents；**已经是盘上一个文件就用 path**' +
+  '（命令跑出来的图表、上一步写下的稿子，不必读出来再发一遍）；' +
+  '一次说不完就分段——同一个 name 连着调用几次、每次带 append，' +
+  '最后再调用一次只给 name、不给 contents，那一次才交付出去。' +
+  '产物是快照：发布之后原文件再改再删都不影响它，后续会话也能检索并取回。' +
+  '**交付出去的东西会当场出现在这次对话里**：用户不必去别处找，' +
+  '图片、报告这类要给人看的产出，交付即是交付到他眼前。' +
+  '中间过程的东西请用 artifact_draft，别发到这里来。';
+
+/*
+ * `published` 记同一次运行已经发布过的名字。它不是资料库索引的替身，只守一种高风险
+ * 歧义：模型先把长文第一段当成完整成果发布，随后又用同名覆盖第二段。旧行为会同时覆盖
+ * 磁盘并生成第二条资料库记录，两份都不完整；这里必须在第二次写盘之前交还语义选择。
+ */
 export function createArtifactPublishTool(options: ArtifactPublishToolOptions): Tool {
   /*
    * **一次装配一张**：作用域天然就是"本次运行"，不需要谁去清空它。见 `AppendLedger`。
    * 与草稿那件工具**各记各的**——两者落在不同目录，同名不是同一份东西。
    */
   const appends = createAppendLedger();
+  const published = new Map<string, PublishedInRun>();
+  const pending = new Map<string, Promise<void>>();
   return {
-    description:
-      '交付一份成果：给名字，再告诉它内容从哪儿来，工具把内容写进工作区的交付目录、' +
-      '同时存进工作区资料库。你不需要知道那个目录在哪——落点由运行时决定，' +
-      '回话会告诉你它最终在哪儿。' +
-      '内容有三种来法：在你手上就用 contents；**已经是盘上一个文件就用 path**' +
-      '（命令跑出来的图表、上一步写下的稿子，不必读出来再发一遍）；' +
-      '一次说不完就分段——同一个 name 连着调用几次、每次带 append，' +
-      '最后再调用一次只给 name、不给 contents，那一次才交付出去。' +
-      '产物是快照：发布之后原文件再改再删都不影响它，后续会话也能检索并取回。' +
-      /*
-       * **这一句是补的，理由值得写下来。**
-       *
-       * 实测事故（`openspec/changes/topos-external-agent/diagnosis-image-delivery.md`）：
-       * 用户在对话里要四张截图，模型把它们发去了微信连接器，对话流里一张都没有。
-       * 查下来「贴进对话」这条路一直是通的——发布出去的产物在桌面端转录里会长出一行、
-       * 图片就地展开——**只是这段描述里一个字都没提**，而 `connector_send` 的描述是全仓
-       * 唯一写着「发送文字或工作区文件」的那一句。模型手上没有第二个选项。
-       */
-      '**交付出去的东西会当场出现在这次对话里**：用户不必去别处找，' +
-      '图片、报告这类要给人看的产出，交付即是交付到他眼前。' +
-      '中间过程的东西请用 artifact_draft，别发到这里来。',
+    description: DESCRIPTION,
     inputSchema: SCHEMA,
     name: ARTIFACT_PUBLISH_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
-      /*
-       * **先落盘，再进库。**
-       *
-       * 反过来的话，进库成功而落盘失败会留下一条"资料库里有、交付目录里没有"的产物——
-       * 而用户找东西是去目录里找的。这个顺序下最坏的情况是落了盘没进库，而那一种有
-       * 兜底网：轮次末的收录器会扫到它（只是丢掉描述与标签），且本次调用如实报了失败。
-       */
-      const landed = await landOrReadArtifactFile(context, options.dir, input, appends);
-      if (landed.kind === 'rejected') {
-        return landed.result;
-      }
-      const { at, name, content, naming } = landed.file;
-      if (landed.file.appended) {
-        return { ok: true, output: appendedText(at, landed.file.written, content.byteLength) };
-      }
-      const description = stringField(input, 'description');
-      const supersedes = stringField(input, 'supersedes');
-      const labels = labelsOf(input);
-
-      try {
+      return serialPublish(pending, async () => {
+        const attempt = await publishAttemptOf(input, context, published);
+        if ('result' in attempt) {
+          return attempt.result;
+        }
+        const { requestedName, explicitSupersedes, carriesContent, sourceContent } = attempt;
         /*
-         * **发之前先搜，由工具自己做。** 写成一句提示词的话，模型忘了就没了，
-         * 而且事后分不清是它没遵守还是机制坏了。这里查一遍是一次顺序读元数据，
-         * 与资料库每次查询都重放索引同一个量级。
+         * **先落盘，再进库。**
          *
-         * 显式给了 `supersedes` 时**不查**：那是一次显式的版本决定（新一环内容与
-         * 旧环相同也可能是刻意的，比如改的是描述与标签），替它跳过就是把决定吃掉。
+         * 反过来的话，进库成功而落盘失败会留下一条"资料库里有、交付目录里没有"的产物——
+         * 而用户找东西是去目录里找的。这个顺序下最坏的情况是落了盘没进库，而那一种有
+         * 兜底网：轮次末的收录器会扫到它（只是丢掉描述与标签），且本次调用如实报了失败。
          */
-        const known = await options.library.search({
-          includeHistory: true,
-          includeCleaned: false,
-        });
-        const duplicate =
-          supersedes === undefined ? duplicateOf(known, await digestOf(content)) : undefined;
-        if (duplicate !== undefined) {
+        const landed = await landOrReadArtifactFile(
+          context,
+          options.dir,
+          input,
+          appends,
+          sourceContent,
+        );
+        if (landed.kind === 'rejected') {
+          return landed.result;
+        }
+        const { at, name, content, naming } = landed.file;
+        if (landed.file.appended) {
+          return { ok: true, output: appendedText(at, landed.file.written, content.byteLength) };
+        }
+        const description = stringField(input, 'description');
+        const supersedes =
+          explicitSupersedes ??
+          (carriesContent
+            ? undefined
+            : (published.get(name) ?? published.get(requestedName ?? ''))?.id);
+        const labels = labelsOf(input);
+
+        try {
           /*
-           * **说出"跳过"**：那句话是事后能从会话日志里查到的证据，
-           * 也是模型判断该不该改名重发的唯一依据。
+           * **发之前先搜，由工具自己做。** 写成一句提示词的话，模型忘了就没了，
+           * 而且事后分不清是它没遵守还是机制坏了。这里查一遍是一次顺序读元数据，
+           * 与资料库每次查询都重放索引同一个量级。
            *
-           * 注意文件**照样已经落盘**了：内容逐字节相同，重写一遍是幂等的，而用户可能
-           * 早就把交付目录里那份删掉了——"库里有"不等于"他手上有"。
+           * 显式给了 `supersedes` 时**不查**：那是一次显式的版本决定（新一环内容与
+           * 旧环相同也可能是刻意的，比如改的是描述与标签），替它跳过就是把决定吃掉。
            */
+          const known = await options.library.search({
+            includeHistory: true,
+            includeCleaned: false,
+          });
+          const duplicate =
+            supersedes === undefined ? duplicateOf(known, await digestOf(content)) : undefined;
+          if (duplicate !== undefined) {
+            /*
+             * **说出"跳过"**：那句话是事后能从会话日志里查到的证据，
+             * 也是模型判断该不该改名重发的唯一依据。
+             *
+             * 注意文件**照样已经落盘**了：内容逐字节相同，重写一遍是幂等的，而用户可能
+             * 早就把交付目录里那份删掉了——"库里有"不等于"他手上有"。
+             */
+            const record = {
+              id: duplicate.artifact.id,
+              digest: duplicate.artifact.digest,
+              name,
+            };
+            rememberPublished(published, name, requestedName, record);
+            return {
+              ok: true,
+              output:
+                `已写入 ${at}；资料库跳过（已有相同产物）：${duplicate.artifact.id}` +
+                `（${duplicate.artifact.name}）的内容与本次逐字节相同，未新建条目。` +
+                '要发布的是新版本的话，先改内容；' +
+                `要声明取代关系的话，带上 supersedes=${duplicate.artifact.id} 再发一次。` +
+                `${namingNote(naming, name)}`,
+            };
+          }
+          const artifact = await options.library.publish({
+            content,
+            name,
+            origin: {
+              sessionId: options.origin.sessionId,
+              runId: options.origin.runId,
+              tool: ARTIFACT_PUBLISH_TOOL_NAME,
+              via: 'publish',
+              ...(options.workItemId === undefined ? {} : { workItemId: options.workItemId }),
+            },
+            ...(description === undefined ? {} : { description }),
+            ...(supersedes === undefined ? {} : { supersedes }),
+            ...(labels === undefined ? {} : { labels }),
+          });
+          const record = { id: artifact.id, digest: artifact.digest, name };
+          rememberPublished(published, name, requestedName, record);
+          const previous = supersedes === undefined ? sameNameHead(known, name) : undefined;
           return {
             ok: true,
             output:
-              `已写入 ${at}；资料库跳过（已有相同产物）：${duplicate.artifact.id}` +
-              `（${duplicate.artifact.name}）的内容与本次逐字节相同，未新建条目。` +
-              '要发布的是新版本的话，先改内容；' +
-              `要声明取代关系的话，带上 supersedes=${duplicate.artifact.id} 再发一次。` +
-              `${namingNote(naming, name)}`,
+              `已交付 ${at}（${artifact.bytes} 字节，${artifact.kind}），` +
+              `资料库条目 ${artifact.id}。` +
+              `${artifact.supersedes === undefined ? '' : `它取代了 ${artifact.supersedes}。`}` +
+              '内容已快照，后续对那个文件的修改不再影响资料库里这一份。' +
+              `${
+                previous === undefined
+                  ? ''
+                  : `注意：资料库里还有一个同名产物 ${previous.artifact.id}，两条会并排列出；` +
+                    '这一份若是它的新版本，请带 supersedes 重新发布。'
+              }${namingNote(naming, name)}`,
           };
+        } catch (error) {
+          // 产物层的错误（取代目标不存在、名称非法）是模型改得对的一类，如实回给它。
+          const code = isArtifactError(error) ? 'invalid-input' : 'read-failed';
+          return toolFailure(code, `已写入 ${at}，但存进资料库失败：${messageOf(error)}`);
         }
-        const artifact = await options.library.publish({
-          content,
-          name,
-          origin: {
-            sessionId: options.origin.sessionId,
-            runId: options.origin.runId,
-            tool: ARTIFACT_PUBLISH_TOOL_NAME,
-            via: 'publish',
-            ...(options.workItemId === undefined ? {} : { workItemId: options.workItemId }),
-          },
-          ...(description === undefined ? {} : { description }),
-          ...(supersedes === undefined ? {} : { supersedes }),
-          ...(labels === undefined ? {} : { labels }),
-        });
-        const previous = supersedes === undefined ? sameNameHead(known, name) : undefined;
-        return {
-          ok: true,
-          output:
-            `已交付 ${at}（${artifact.bytes} 字节，${artifact.kind}），` +
-            `资料库条目 ${artifact.id}。` +
-            `${artifact.supersedes === undefined ? '' : `它取代了 ${artifact.supersedes}。`}` +
-            '内容已快照，后续对那个文件的修改不再影响资料库里这一份。' +
-            `${
-              previous === undefined
-                ? ''
-                : `注意：资料库里还有一个同名产物 ${previous.artifact.id}，两条会并排列出；` +
-                  '这一份若是它的新版本，请带 supersedes 重新发布。'
-            }${namingNote(naming, name)}`,
-        };
-      } catch (error) {
-        // 产物层的错误（取代目标不存在、名称非法）是模型改得对的一类，如实回给它。
-        const code = isArtifactError(error) ? 'invalid-input' : 'read-failed';
-        return toolFailure(code, `已写入 ${at}，但存进资料库失败：${messageOf(error)}`);
-      }
+      });
     },
   };
 }

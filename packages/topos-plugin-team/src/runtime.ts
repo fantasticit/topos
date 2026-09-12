@@ -76,8 +76,11 @@ export const TEAM_CONFIG_KEY = 'topos.team';
 /** 「能不能召集和组建」。与上面那个**分开给**，理由见文件头。 */
 export const TEAM_ADMIN_CONFIG_KEY = 'topos.team.admin';
 
-/** 团队那一节提示词的装配标志名（`68-team.md` 的 `when`）。 */
-export const TEAM_PROMPT_FLAG = 'team';
+/** 主理人团队提示词的装配标志名（`68-team.md` 的 `when`）。 */
+export const TEAM_PROMPT_FLAG = 'teamLeader';
+
+/** 成员提示词的装配标志名（`69-team-member.md` 的 `when`）。 */
+export const TEAM_MEMBER_PROMPT_FLAG = 'teamMember';
 
 /** 管理面那一节提示词的装配标志名（`64-team-admin.md` 的 `when`）。 */
 export const TEAM_ADMIN_PROMPT_FLAG = 'teamAdmin';
@@ -811,10 +814,16 @@ export function teamPromptDir(): { readonly dir: string; readonly origin: Sectio
  */
 export function teamPromptFlags(config: TeamHostConfig): Readonly<Record<string, boolean>> {
   const team = teamConfigOf(config);
+  const member = team?.actor?.role === 'member';
   return {
-    [TEAM_PROMPT_FLAG]: team !== undefined,
-    [TEAM_ADMIN_PROMPT_FLAG]:
-      teamAdminConfigOf(config) !== undefined && team?.actor.role !== 'member',
+    /*
+     * 同一次运行只许进一份角色说明。旧实现只问「有没有团队」，于是成员也会收到整段
+     * 主理人调度手册；它看见 work_create、再看自己工具表里没有，便把一次已经成功的
+     * 派发误报成「没有经过正式流程」。角色是运行时事实，用互斥标志表达，不猜自然语言。
+     */
+    [TEAM_PROMPT_FLAG]: team !== undefined && !member,
+    [TEAM_MEMBER_PROMPT_FLAG]: team !== undefined && member,
+    [TEAM_ADMIN_PROMPT_FLAG]: teamAdminConfigOf(config) !== undefined && !member,
   };
 }
 

@@ -131,7 +131,7 @@ export function resolveArtifactTarget(
 }
 
 /**
- * **本次运行里，哪些名字已经开过头。**
+ * **本次运行里，哪些名字已经写过、哪些正在分段写。**
  *
  * 这张表承载的是"这是一次新的分段写入的开头"这个信号。没有它，工具只能去问盘上有没有
  * 那个文件——而那个问题答不了它真正想问的事，于是长出两个静默的误用形态（独立评审实测）：
@@ -141,7 +141,9 @@ export function resolveArtifactTarget(
  *  2. 收尾（只给名字）落在一份上一轮的文件上 → 把上一轮的产出当成这一次的交付出去，
  *     还带着这一次的描述与标签，`ok: true`，**没有任何一处会报错**。
  *
- * 第一段 `append` 就是那个信号，**模型本来就必须做这一步**——不新增任何仪式。
+ * 第一段 `append` 通常就是那个信号。还有一种恢复路径：模型误把长文第一段直接发布后，
+ * 下一次被发布工具要求明确选择语义；它改用 `append` 时必须接在**本轮刚写的**第一段后面，
+ * 不能把那一段再次清空。因此 `touched` 记本轮所有成功写入，`opened` 只记分段是否开始。
  *
  * **作用域是一次装配**：工具由 `createArtifact*Tool` 每次运行各造一份，因此"本次运行"
  * 这个范围是天然的，没有谁需要去清空它。
@@ -159,16 +161,26 @@ export function resolveArtifactTarget(
 export interface AppendLedger {
   /** 这个名字在本次运行里已经开过头了吗。 */
   opened(name: string): boolean;
+  /** 本次运行是否已经完整写过或追加过这个名字。 */
+  touched(name: string): boolean;
   /** 记下"这个名字从此刻起正在分段写"。 */
   open(name: string): void;
+  /** 记下一次成功的完整写入，后续 append 可以接在它后面。 */
+  touch(name: string): void;
 }
 
 export function createAppendLedger(): AppendLedger {
-  const names = new Set<string>();
+  const opened = new Set<string>();
+  const touched = new Set<string>();
   return {
-    opened: (name) => names.has(name),
+    opened: (name) => opened.has(name),
+    touched: (name) => touched.has(name),
     open: (name) => {
-      names.add(name);
+      opened.add(name);
+      touched.add(name);
+    },
+    touch: (name) => {
+      touched.add(name);
     },
   };
 }
@@ -176,8 +188,9 @@ export function createAppendLedger(): AppendLedger {
 /**
  * 追加时该接在什么后面。
  *
- * **本次运行还没开过头，就接在空的后面**——也就是覆盖。理由见 {@link AppendLedger}：
- * 那时盘上那份是上一轮的东西，把新内容接到它后面从来不是任何人要的结果。
+ * **本次运行还没写过，就接在空的后面**——也就是覆盖。理由见 {@link AppendLedger}：
+ * 那时盘上那份是上一轮的东西，把新内容接到它后面从来不是任何人要的结果。本轮已经
+ * 完整写过同名内容则相反：那可能是误把长文第一段先发布后的恢复，必须保留这一段。
  *
  * 开过头之后文件却不在，也当空的：那是本次运行自己刚写的东西被外面删了，重新写出来
  * 比报错有用。
@@ -277,9 +290,9 @@ export async function landArtifactFile(
   }
   const target = resolved.target;
   const appended = flag;
-  // **开头由这一刻决定，不看盘。** 见 `AppendLedger`：问盘只能答"有没有文件"，
-  // 答不了"这是不是本次运行的一次新分段写入"。
-  const fresh = appended && !ledger.opened(target.name);
+  // **开头由本轮账本决定，不看盘。** 见 `AppendLedger`：问盘只能答"有没有文件"，
+  // 答不了"它是不是本次运行刚写下的第一段"。
+  const fresh = appended && !ledger.touched(target.name);
   const chunk = new TextEncoder().encode(contents);
   /*
    * **读与写分开报。** 合在一个 `try` 里的时候，读失败会被报成
@@ -323,9 +336,11 @@ export async function landArtifactFile(
   }
   // 刚写出去的文件当然是"已经知道内容"的：登记它，后续 `Edit` / `Write` 覆盖不必再读一遍。
   context.ledger.markRead(landing.path);
-  // **写成功之后才记**：写失败的那一次没有开成头，下一次仍该从头来。
+  // **写成功之后才记**：写失败的那一次不算本轮内容，下一次仍该从头来。
   if (appended) {
     ledger.open(target.name);
+  } else {
+    ledger.touch(landing.name);
   }
   return {
     kind: 'landed',
@@ -367,7 +382,7 @@ export function sourcePathSchemaProperty(): ToolInputSchema['properties'] {
  * 读图那条路同一个函数）：只守写那一侧的话，`path` 就成了一条把工作区之外的文件读进
  * 资料库的路——而资料库会被检索、被取回、被展示给用户。
  */
-async function contentFromPath(
+export async function readArtifactSource(
   context: ToolContext,
   requested: string,
 ): Promise<{ readonly content: Uint8Array } | { readonly result: ToolResult }> {
@@ -406,8 +421,11 @@ async function landSourceFile(
   dir: string,
   target: ArtifactTarget,
   source: string,
+  ledger: AppendLedger,
+  preloaded?: Uint8Array,
 ): Promise<LandingOutcome> {
-  const taken = await contentFromPath(context, source);
+  const taken =
+    preloaded === undefined ? await readArtifactSource(context, source) : { content: preloaded };
   if ('result' in taken) {
     return { kind: 'rejected', result: taken.result };
   }
@@ -430,6 +448,7 @@ async function landSourceFile(
     };
   }
   context.ledger.markRead(landing.path);
+  ledger.touch(landing.name);
   return {
     kind: 'landed',
     file: {
@@ -578,6 +597,7 @@ export async function landOrReadArtifactFile(
   dir: string,
   input: unknown,
   ledger: AppendLedger,
+  preloadedSource?: Uint8Array,
 ): Promise<LandingOutcome> {
   const picked = sourceChoiceOf(input);
   if ('result' in picked) {
@@ -615,7 +635,7 @@ export async function landOrReadArtifactFile(
         ),
       };
     }
-    return landSourceFile(context, dir, target.target, source);
+    return landSourceFile(context, dir, target.target, source, ledger, preloadedSource);
   }
   if (raw !== undefined) {
     return landArtifactFile(context, dir, input, ledger);

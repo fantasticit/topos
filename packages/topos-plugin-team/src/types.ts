@@ -81,6 +81,14 @@ export interface TeamConfig {
    * 它写在配置里而不是运行时生成，因为"我们要达成什么"不该每轮都重新解释一遍。
    */
   readonly charter: string;
+  /**
+   * 成员实际共享的团章。缺省与 `charter` 相同；专家团包可用它把主理人正文里只属于
+   * 调度者的手册隔离掉，同时仍把团队目标与共同前提交给成员。
+   *
+   * 这不是第二份可编辑团章：`TEAM.md` 来源不会填写它。只有把“主理人正文”兼作团章的
+   * 包来源才需要显式给出成员安全的共享摘要。
+   */
+  readonly memberCharter?: string | undefined;
   readonly leader: ExpertName;
   /**
    * ── 主理人这一位的展示面 ─────────────────────────────────────────────
