@@ -199,6 +199,21 @@ it('HTML 固定宽页面适应侧栏宽度，并能切回原始尺寸', async ()
   }
 });
 
+it('对话信息流里的 HTML 展开后有可见视口，不会只剩预览控制条', async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  page.setDefaultTimeout(5000);
+  try {
+    await page.goto(`${baseUrl}test/rich-content.html?surface=inline-html`, { timeout: 15000 });
+    await page.locator('[data-artifact-card="inline-html"]').click();
+    const frame = page.locator('iframe[title="HTML 预览"]');
+    await frame.waitFor();
+    expect((await frame.boundingBox())?.height).toBeGreaterThanOrEqual(280);
+    await page.frameLocator('iframe[title="HTML 预览"]').locator('h1').waitFor();
+  } finally {
+    await page.close();
+  }
+});
+
 it('图片入场结束后有真实显示尺寸，窄窗口工具栏仍在视口内', async () => {
   const page = await browser.newPage({ viewport: { width: 360, height: 740 } });
   page.setDefaultTimeout(5000);

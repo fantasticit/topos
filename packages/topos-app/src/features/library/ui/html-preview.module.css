@@ -3,7 +3,8 @@
   flex-direction: column;
   gap: 10px;
   height: 100%;
-  min-height: 0;
+  /* 信息流卡片没有固定父高度；只写 100% 会让 iframe 随内容高度收缩成近乎 1px。 */
+  min-height: 320px;
 }
 .viewport {
   flex: 1;

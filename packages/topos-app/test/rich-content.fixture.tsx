@@ -8,6 +8,7 @@ import zhCN from 'antd/locale/zh_CN';
 import { buildWikiSnapshot } from '@topos/plugin-wiki/browser';
 import { WikiPane } from '@topos/plugin-wiki/surface/ui/WikiPane.js';
 import { LibraryPane } from '@/features/library/ui/AppLibrary';
+import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings';
 import { antdTheme } from '@/shared/theme/antd-theme';
 import '@/shared/theme/tokens.css';
@@ -142,8 +143,24 @@ createRoot(document.getElementById('root')!).render(
           }
         />
       ) : null}
+      {query.get('surface') === 'inline-html' ? (
+        <div style={{ width: 900 }}>
+          <InlineFilePreview
+            artifactId="inline-html"
+            name="preview.html"
+            bytes={1600}
+            onRetrieve={async () => ({
+              mediaType: 'text/html',
+              bytes: btoa(
+                '<!doctype html><html><body><main style="height:320px"><h1>Inline HTML preview</h1></main></body></html>',
+              ),
+            })}
+          />
+        </div>
+      ) : null}
       {query.get('surface') !== 'composer' &&
       query.get('surface') !== 'library' &&
+      query.get('surface') !== 'inline-html' &&
       query.get('surface') !== 'approval' ? (
         <WikiPane
           workspaceId="one"
