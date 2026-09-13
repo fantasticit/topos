@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+  <rect width="1440" height="900" fill="#111315"/>
+  <rect x="40" y="40" width="640" height="820" rx="28" fill="#f8f8f7"/>
+  <text x="360" y="280" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="34" font-weight="650" fill="#202124">今天想推进什么？</text>
+  <text x="360" y="322" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" fill="#858585">象外会结合当前工作区、文件与能力，持续完成这项工作</text>
+  <rect x="100" y="374" width="520" height="190" rx="22" fill="#fff" stroke="#dedede"/>
+  <text x="126" y="414" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" fill="#808080">输入任务描述；@ 引用文件，/ 调用技能与专家</text>
+  <circle cx="578" cy="520" r="22" fill="#202124"/>
+  <path d="M578 530V510m0 0-8 8m8-8 8 8" stroke="#fff" stroke-width="2.5" fill="none"/>
+  <text x="360" y="630" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#707070">整组内容在可用区域内垂直居中</text>
+
+  <rect x="720" y="40" width="680" height="820" rx="28" fill="#f8f8f7"/>
+  <text x="768" y="112" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="28" font-weight="650" fill="#202124">任务模板</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">
+    <rect x="768" y="150" width="104" height="44" rx="12" fill="#e9e9e7"/>
+    <text x="820" y="178" text-anchor="middle" fill="#202124">热门推荐</text>
+    <text x="910" y="178" fill="#777">金融投资</text>
+    <text x="1012" y="178" fill="#777">生活服务</text>
+    <text x="1114" y="178" fill="#777">学习办公</text>
+  </g>
+  <line x1="768" y1="212" x2="1350" y2="212" stroke="#e3e3e1"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif">
+    <g transform="translate(768 244)"><rect width="278" height="112" rx="16" fill="#fff" stroke="#dedede"/><text x="20" y="42" font-size="17" font-weight="600" fill="#222">每日简报</text><text x="20" y="72" font-size="14" fill="#777">汇总进展、待办与风险</text></g>
+    <g transform="translate(1072 244)"><rect width="278" height="112" rx="16" fill="#fff" stroke="#dedede"/><text x="20" y="42" font-size="17" font-weight="600" fill="#222">每周回顾</text><text x="20" y="72" font-size="14" fill="#777">复盘成果与下周重点</text></g>
+    <g transform="translate(768 380)"><rect width="278" height="112" rx="16" fill="#fff" stroke="#dedede"/><text x="20" y="42" font-size="17" font-weight="600" fill="#222">项目监控</text><text x="20" y="72" font-size="14" fill="#777">仅在有行动价值时提醒</text></g>
+    <g transform="translate(1072 380)"><rect width="278" height="112" rx="16" fill="#fff" stroke="#dedede"/><text x="20" y="42" font-size="17" font-weight="600" fill="#222">会议准备</text><text x="20" y="72" font-size="14" fill="#777">整理议程、材料与待确认项</text></g>
+    <g transform="translate(768 516)"><rect width="278" height="112" rx="16" fill="#fff" stroke="#dedede"/><text x="20" y="42" font-size="17" font-weight="600" fill="#222">文件整理建议</text><text x="20" y="72" font-size="14" fill="#777">只给建议，不自动删除</text></g>
+  </g>
+  <text x="768" y="700" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#707070">分类栏取消整条灰底；选中项使用轻量底色，模板按领域扩充。</text>
+  <text x="40" y="888" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#aaa">S-POLISH-01 · v1 · 2026-09-13 · 用户参考图已确认</text>
+</svg>
