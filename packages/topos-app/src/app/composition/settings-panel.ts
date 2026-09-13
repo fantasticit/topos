@@ -16,7 +16,7 @@ import type { AppSettings } from '@/app/composition/AppSettings.js';
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import type { SecurityPort } from '@/features/security/model/index.js';
 import type { ConnectorPort } from '@/features/connectors/model/index.js';
-import type { AssistantProfile } from '@/features/connectors/model/assistant-types.js';
+import type { AssistantProfile } from '@/features/connectors/index.js';
 
 /**
  * 设置弹窗要的那一整包入参。
@@ -141,6 +141,7 @@ export function openAssistantHandlerOf(
     dispatch({ type: 'workspace', workspaceId: assistant.workspaceId });
     dispatch({ type: 'sandbox', sandboxMode: assistant.sandboxMode });
     dispatch({ type: 'select-session', sessionId: assistant.sessionId });
+    dispatch({ type: 'close-settings' });
   };
 }
 

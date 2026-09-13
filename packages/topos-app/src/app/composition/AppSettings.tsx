@@ -14,7 +14,7 @@ import { type DoctorReport, type StatsOverview } from '@/features/diagnostics/mo
 import { MemoryCenter } from '@/features/memory/index.js';
 import { AssistantCenter } from '@/features/connectors/index.js';
 import type { ConnectorPort } from '@/features/connectors/model/index.js';
-import type { AssistantProfile } from '@/features/connectors/model/assistant-types.js';
+import type { AssistantProfile } from '@/features/connectors/index.js';
 import { type MemoryPort } from '@/features/memory/model/index.js';
 import { ModelCenter } from '@/features/models/index.js';
 import { AppShortcutSettings, GeneralCenter, ThemeCenter } from '@/features/preferences/index.js';

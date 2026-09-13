@@ -10,6 +10,13 @@ import { assistantChannelPort } from '@/features/connectors/model/assistant-chan
 import type { ConnectorPort } from '@/features/connectors/model/connector-port.js';
 import type { AssistantProfile } from '@/features/connectors/model/assistant-types.js';
 import { AppSettings } from '@/app/composition/AppSettings.js';
+import { openAssistantHandlerOf } from '@/app/composition/settings-panel.js';
+import {
+  initialState,
+  reduceApp,
+  type AppAction,
+  type AppState,
+} from '@/app/composition/app-state.js';
 
 afterEach(cleanup);
 
@@ -60,6 +67,41 @@ it('设置打开时助理是第一项，并直接展示助理管理', async () =
   expect(panes[0]?.getAttribute('data-settings-pane')).toBe('assistants');
   expect(panes[0]?.getAttribute('data-active')).toBe('true');
   expect(await screen.findByRole('button', { name: '打开对话' })).not.toBeNull();
+});
+
+it('宿主暂时只回空对象时助理设置保持空态，不拖垮整个设置', async () => {
+  const port = portOf();
+  vi.mocked(port.assistants!.load).mockResolvedValue({} as never);
+  render(<AssistantCenter port={port} onOpen={vi.fn()} />);
+
+  await waitFor(() => expect(document.querySelector('.ant-empty')).not.toBeNull());
+});
+
+it('从设置打开助理时一次完成工作区、权限、会话与浮层切换', () => {
+  let state: AppState = { ...initialState(), overlay: 'settings' };
+  const actions: AppAction[] = [];
+  const onWorkspace = vi.fn();
+  const dispatch = (action: AppAction) => {
+    actions.push(action);
+    state = reduceApp(state, action);
+  };
+
+  openAssistantHandlerOf(dispatch, onWorkspace)(profile);
+
+  expect(onWorkspace).toHaveBeenCalledWith('w');
+  expect(actions.map((action) => action.type)).toEqual([
+    'workspace',
+    'sandbox',
+    'select-session',
+    'close-settings',
+  ]);
+  expect(state).toMatchObject({
+    workspaceId: 'w',
+    sandboxMode: 'read-only',
+    currentSessionId: 'assistant-a',
+    route: 'transcript',
+    overlay: 'none',
+  });
 });
 
 it('助理入口打开持久会话，设置保存沿用版本和权限', async () => {

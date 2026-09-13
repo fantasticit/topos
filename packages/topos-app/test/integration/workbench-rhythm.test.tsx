@@ -45,6 +45,12 @@ describe('新建任务工作台', () => {
   });
 
   it('侧栏热区与液态玻璃交互态遵循桌面工作台基线', () => {
+    render(
+      <App
+        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
+        workspaces={[{ id: 'w1', name: 'Topos 研发' }]}
+      />,
+    );
     const source = (file: string): string =>
       readFileSync(
         path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/', file),
@@ -56,9 +62,11 @@ describe('新建任务工作台', () => {
     const layout = source('shared/ui/layout.module.css');
     const composer = source('features/conversation/ui/composer/app-composer.module.css');
 
-    expect(sidebar).toMatch(/\.workspaceRow\s*\{[^}]*height:\s*36px/su);
-    expect(sidebar).toMatch(/\.hoverRow\s*\{[^}]*min-height:\s*36px/su);
-    expect(sidebar).toMatch(/\.rowAction\s*\{[^}]*width:\s*36px[^}]*height:\s*36px/su);
+    expect(sidebar).toMatch(/\.workspaceRow\s*\{[^}]*height:\s*32px/su);
+    expect(sidebar).toMatch(/\.hoverRow\s*\{[^}]*height:\s*32px/su);
+    expect(sidebar).toMatch(/\.row\s*\{[^}]*height:\s*32px/su);
+    expect(sidebar).toMatch(/\.hoverRow\s*\{[^}]*min-height:\s*32px/su);
+    expect(sidebar).toMatch(/\.rowAction\s*\{[^}]*width:\s*32px[^}]*height:\s*32px/su);
     expect(nav).toMatch(
       /liquid-glass[^}]*\.item[^}]*:hover\s*\{[^}]*background:\s*var\(--hover-bg\)/su,
     );
@@ -74,5 +82,10 @@ describe('新建任务工作台', () => {
     );
     expect(nav).toMatch(/\.item\s*\{[^}]*min-height:\s*36px/su);
     expect(sidebar).toMatch(/\.nav\s*\{[^}]*gap:\s*0/su);
+    const newTask = document.querySelector('[data-nav="new"]');
+    const plugin = document.querySelector('[data-nav="catalog"]');
+    expect(newTask?.className).toBe(plugin?.className);
+    expect(newTask?.getAttribute('data-active')).toBe('true');
+    expect(sidebar).not.toContain('.composeBtn');
   });
 });

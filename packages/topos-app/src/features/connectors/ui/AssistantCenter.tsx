@@ -27,6 +27,8 @@ export function AssistantCenter({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [form] = Form.useForm();
+  const assistants = data?.assistants ?? [];
+  const assistantWorkspaces = data?.workspaces ?? [];
   const load = useCallback(async () => {
     const next = await port.assistants?.load();
     setData(next);
@@ -58,7 +60,7 @@ export function AssistantCenter({
     form.setFieldsValue(
       value === 'new'
         ? {
-            workspaceId: data?.workspaces[0]?.id,
+            workspaceId: assistantWorkspaces[0]?.id,
             sandboxMode: 'read-only',
             enabled: true,
           }
@@ -79,22 +81,22 @@ export function AssistantCenter({
         )}
         <Button
           icon={<Plus size={16} />}
-          disabled={port.assistants === undefined || !data?.workspaces.length}
+          disabled={port.assistants === undefined || assistantWorkspaces.length === 0}
           onClick={() => edit('new')}
         >
           新建助理
         </Button>
       </div>
       {error && <Alert type="error" showIcon title={error} />}
-      {data?.assistants.length === 0 && (
+      {data !== undefined && assistants.length === 0 && (
         <Empty
           description={
-            data.workspaces.length > 0
+            assistantWorkspaces.length > 0
               ? '创建助理并选择工作区后，即可绑定微信或飞书，在聊天中交办任务。'
               : '请先在工作区页面添加本地目录，再创建助理并绑定微信或飞书。'
           }
         >
-          {data.workspaces.length > 0 && (
+          {assistantWorkspaces.length > 0 && (
             <Button type="primary" onClick={() => edit('new', true)}>
               设置微信 / 飞书助理
             </Button>
@@ -102,7 +104,7 @@ export function AssistantCenter({
         </Empty>
       )}
       <div className={styles.grid}>
-        {data?.assistants.map((one) => (
+        {assistants.map((one) => (
           <article className={styles.card} key={one.id}>
             <div className={styles.cardHeading}>
               <Bot size={24} />
@@ -110,7 +112,7 @@ export function AssistantCenter({
               <Tag>{one.enabled ? '已启用' : '已停用'}</Tag>
             </div>
             <p>
-              {data.workspaces.find((workspace) => workspace.id === one.workspaceId)?.name ??
+              {assistantWorkspaces.find((workspace) => workspace.id === one.workspaceId)?.name ??
                 '工作区不可用'}
             </p>
             <Space wrap>
@@ -176,7 +178,7 @@ export function AssistantCenter({
           </Form.Item>
           <Form.Item name="workspaceId" label="工作区" rules={[{ required: true }]}>
             <Select
-              options={data?.workspaces.map((one) => ({ value: one.id, label: one.name })) ?? []}
+              options={assistantWorkspaces.map((one) => ({ value: one.id, label: one.name }))}
             />
           </Form.Item>
           <Form.Item name="sandboxMode" label="权限">
