@@ -25,6 +25,18 @@
   width: min(340px, calc(100% - 24px));
 }
 
+/*
+ * 液态玻璃只把整张选择器当作一个浮层；内部候选行不再各自描一圈边。
+ * 放在组件层是为了准确命中这个自定位面板，它不是 antd 的 dropdown DOM。
+ */
+:global(html[data-native-style='liquid-glass']) .panel {
+  border-color: transparent;
+  background: var(--glass-surface-strong);
+  box-shadow: var(--glass-float-shadow, var(--glass-shadow));
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+}
+
 /* 组头：`@` 面板得让用户看出「这是我放进去的」与「这是模型产出的」两组的区别。 */
 .sectionLabel {
   padding: 6px 10px 2px;

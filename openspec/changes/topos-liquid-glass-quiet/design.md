@@ -65,3 +65,18 @@
 主题级材质分层落在 `packages/topos-app/src/shared/theme/liquid-glass.css`；输入器的双层边界只能在
 其 CSS module 中准确消除，落在 `features/conversation/ui/composer/app-composer.module.css`。
 不通过全局 `!important` 压制业务样式，不改 DOM，不新增主题设置项。
+
+## 6. 实现验收
+
+实现使用 `assets/capture-implementation.mjs` 驱动 `packages/topos-app/app.html` 的真实 `App`、
+真实 CSS module 与真实 Ant Design 组件完成。脚本在截图前自动选中液态玻璃、打开选择器，并
+断言：页面无横向溢出，工作区、输入器、输入器正文、选择器的整圈边框均透明，输入器正文无
+第二层阴影，文本按钮无常驻边框和阴影。
+
+![实现验收：亮色](assets/implemented-light.png)
+
+![实现验收：暗色](assets/implemented-dark.png)
+
+与初稿的差异：初稿用 Agent 候选展示“无边列表”，整壳预览因后台服务正被桌面 App 占用，
+展示的是同一个 `picker.module.css` 承载的文件候选。两者共享外壳、候选行与键盘当前项样式，
+因此该截图仍能验证本次材质分层；业务数据和交互没有改动。

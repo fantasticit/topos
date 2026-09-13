@@ -47,9 +47,11 @@
 }
 
 :global(html[data-glass='on']) .form {
+  --composer-radius: var(--radius-panel);
+
   background: var(--glass-surface-strong);
-  border-color: var(--glass-edge-strong);
-  box-shadow: var(--glass-shadow);
+  border-color: transparent;
+  box-shadow: var(--glass-float-shadow, var(--glass-shadow));
   backdrop-filter: var(--glass-blur-strong);
   -webkit-backdrop-filter: var(--glass-blur-strong);
 }
@@ -102,7 +104,7 @@
 .body {
   padding: 14px var(--conversation-body-inset) 6px;
   border: 1px solid hsl(var(--border));
-  border-radius: 24px;
+  border-radius: var(--composer-radius);
   background: hsl(var(--card));
   box-shadow: 0 6px 18px hsl(var(--foreground) / 0.04);
 }
@@ -211,6 +213,7 @@
   max-width: 210px;
 }
 :global(html[data-glass='on']) .body {
-  background: var(--glass-surface-strong);
-  border-color: var(--glass-edge-strong);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }

@@ -356,3 +356,27 @@ describe('液态玻璃：边缘表达厚度', () => {
     });
   }
 });
+
+describe('液态玻璃：材质按空间层级分工', () => {
+  /**
+   * 强浮层必须有自己的一档高度，不能继续与普通卡片、输入和文本按钮共用
+   * `--glass-shadow`。这条只守「两种空间角色已拆开」，不钉阴影数值或像素。
+   */
+  it('浮层使用独立高度，且普通内容与控件不会拿到它', () => {
+    const floatShadow = cascadeWinner('--glass-float-shadow', GLASS, [])?.value ?? '';
+    expect(floatShadow, '浮层没有独立于普通内容面的高度').not.toBe('');
+
+    const elevated = PARSED.declarations.filter(
+      (declaration) =>
+        declaration.property === 'box-shadow' &&
+        declaration.value.includes('var(--glass-float-shadow)'),
+    );
+    expect(elevated.length, '没有任何浮层接入独立高度').toBeGreaterThan(0);
+
+    for (const declaration of elevated) {
+      expect(declaration.selector).not.toMatch(
+        /\.(?:ant-card|ant-input|ant-btn-text|ant-btn-icon-only)\b/,
+      );
+    }
+  });
+});

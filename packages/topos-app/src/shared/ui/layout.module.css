@@ -25,9 +25,13 @@
 
 :global(html[data-glass='on']) .root :global(.ant-layout-sider) {
   margin: 10px 8px 10px 10px;
+  border: 1px solid transparent;
   border-radius: var(--radius-panel);
   overflow: hidden;
-  background: transparent;
+  background: var(--glass-surface);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
 }
 
 /*
@@ -48,7 +52,7 @@
   margin: 10px 10px 10px 0;
   border-radius: var(--radius-panel);
   overflow: hidden;
-  border: 1px solid var(--glass-edge);
+  border: 1px solid transparent;
   background: var(--glass-surface);
   box-shadow: var(--glass-shadow);
   backdrop-filter: var(--glass-blur-strong);
