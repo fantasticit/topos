@@ -203,7 +203,7 @@ export interface AutomationPort extends AutomationSnapshot {
   /** 重新取一次。 */
   readonly onRefresh?: (() => void) | undefined;
   /** 新建一条。**编辑页那一侧接上之后才有**，见 `AutomationPane` 的注释。 */
-  readonly onNew?: (() => void) | undefined;
+  readonly onNew?: ((seed?: Partial<AutomationDraft>) => void) | undefined;
   /** 打开某一条来编辑。**它会去问宿主要完整的那一份**，不是拿列表这一份将就。 */
   readonly onEdit?: ((taskId: string) => void) | undefined;
   /** 删掉某一条。**确认由这一屏问**（不可撤销），这个口子被调用时就是真删。 */

@@ -26,8 +26,8 @@ export function AppShell(props: AppShellProps) {
           className={styles.responsiveSider}
           data-compact-viewport={String(props.compactViewport)}
           data-compact-sidebar-open={String(props.compactSidebarOpen)}
-          width={252}
-          collapsedWidth={68}
+          width={236}
+          collapsedWidth={64}
           collapsed={props.sidebarCollapsed}
           trigger={null}
         >

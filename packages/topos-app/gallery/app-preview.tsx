@@ -317,11 +317,19 @@ const SESSIONS: AppState['sessions'] = [
 ];
 
 function stateOf(): AppState {
+  const params = new URLSearchParams(location.search);
+  let route: AppState['route'] = 'transcript';
+  if (params.has('library')) {
+    route = 'library';
+  } else if (params.has('launchpad')) {
+    route = 'launchpad';
+  }
+
   return {
     ...initialState(),
-    route: new URLSearchParams(location.search).has('library') ? 'library' : 'transcript',
+    route,
     workspaceId: WORKSPACE,
-    currentSessionId: 's1',
+    currentSessionId: route === 'launchpad' ? null : 's1',
     sessions: SESSIONS,
   };
 }

@@ -12,7 +12,7 @@
   border-radius: var(--radius-control);
   padding: 6px 10px;
   font: inherit;
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   text-align: left;
   appearance: none;
   cursor: pointer;
@@ -45,7 +45,7 @@
 .item:global(.ant-btn):hover,
 .item:global(.ant-btn):active {
   justify-content: flex-start;
-  height: auto;
+  height: 36px;
   border-width: var(--ant-btn-border-width);
   border-style: var(--ant-btn-border-style);
 }
@@ -62,17 +62,39 @@
 
 /*
  * 液态玻璃已经由整块侧栏承担，导航项不再逐行套玻璃，否则会形成重复的边框网格。
- * 交互反馈改由文字明度与字重承担，盒模型始终不变。
+ * 交互反馈改由轻微表面明度与字重承担；hover / pressed / selected 逐档加深，
+ * 盒模型始终不变，也不重新引入描边。
  */
-:global(html[data-native-style='liquid-glass']) .item:global(.ant-btn),
-:global(html[data-native-style='liquid-glass']) .item:global(.ant-btn):hover,
-:global(html[data-native-style='liquid-glass']) .item:global(.ant-btn):active,
-:global(html[data-native-style='liquid-glass']) .item[data-active='true'] {
+:global(html[data-native-style='liquid-glass']) .item:global(.ant-btn) {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
 }
 
-:global(html[data-native-style='liquid-glass']) .item:hover {
-  color: hsl(var(--foreground) / 0.76);
+:global(html[data-native-style='liquid-glass']) .item:global(.ant-btn):not(:disabled):hover {
+  border-color: transparent;
+  background: var(--hover-bg);
+  color: hsl(var(--foreground));
+}
+
+:global(html[data-native-style='liquid-glass']) .item:global(.ant-btn):not(:disabled):active {
+  border-color: transparent;
+  background: hsl(var(--foreground) / 0.16);
+  color: hsl(var(--foreground));
+}
+
+:global(html[data-native-style='liquid-glass']) .item[data-active='true'] {
+  background: var(--active-bg);
+  color: hsl(var(--foreground));
+  font-weight: 500;
+}
+
+:global(html[data-native-style='liquid-glass'])
+  .item[data-active='true']:global(.ant-btn):not(:disabled):hover {
+  background: hsl(var(--foreground) / 0.14);
+}
+
+:global(html[data-native-style='liquid-glass'])
+  .item[data-active='true']:global(.ant-btn):not(:disabled):active {
+  background: hsl(var(--foreground) / 0.2);
 }

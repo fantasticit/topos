@@ -26,7 +26,7 @@ import {
   workspaceRevealProps,
 } from '@/app/composition/app-flows.js';
 import { collaborationTaskHandlerOf } from '@/app/composition/collaboration-task-flow.js';
-import { settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
+import { assistantSettingsOf, settingsPanelPropsOf } from '@/app/composition/settings-panel.js';
 import { useConnectorPort, useEnableMcp } from '@/app/composition/use-enable-mcp.js';
 import { WorkspaceOverlays } from '@/app/composition/WorkspaceOverlays.js';
 import { liveFallbacks } from '@/app/composition/live-fallbacks.js';
@@ -508,7 +508,7 @@ export function AppWorkspace(props: AppProps) {
                     onSaveKeepAwake: desktopPreferences.onSaveKeepAwake,
                     onSaveClientNotifications: desktopPreferences.onSaveClientNotifications,
                     onSaveComposerSendShortcut: composerShortcutSaver,
-                    actions: actions,
+                    ...assistantSettingsOf(connectors, dispatch, handleSelectWorkspace),
                     // 设置那几格要的端口与名册当一个整体递过去，逐条列举会让这份
                     // 调用参数随着新增一格就长一行，而这个文件贴着 500 行上限。
                     ...settingsPorts,

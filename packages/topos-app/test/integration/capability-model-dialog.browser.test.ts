@@ -40,6 +40,18 @@ async function openPage(): Promise<Page> {
   return page;
 }
 
+async function waitForDialogSettled(page: Page): Promise<void> {
+  // motion 的准备帧尚未登记动画，getAnimations() 的空数组不代表已结束。
+  await page.waitForFunction(() => {
+    const element = document.querySelector('[role="dialog"]');
+    return (
+      element !== null &&
+      !/-(appear|enter|leave)/.test(element.className) &&
+      getComputedStyle(element).transform === 'none'
+    );
+  });
+}
+
 describe('插件模型弹窗焦点', () => {
   it('取消后把键盘焦点还给配置入口', async () => {
     const page = await openPage();
@@ -60,6 +72,7 @@ describe('插件模型弹窗焦点', () => {
     const page = await openPage();
     try {
       await page.locator('[data-capability-model-config="image-understanding"]').click();
+      await waitForDialogSettled(page);
       const body = page.locator('.ant-modal-body');
       await body.evaluate((element) => {
         const filler = document.createElement('div');
@@ -101,15 +114,7 @@ it('插件弹窗在宽窄窗口居中显示', async () => {
       await page.locator('[data-capability-model-config="image-understanding"]').click();
       const dialog = page.getByRole('dialog');
       await dialog.waitFor();
-      // motion 的准备帧尚未登记动画，getAnimations() 的空数组不代表已结束。
-      await page.waitForFunction(() => {
-        const element = document.querySelector('[role="dialog"]');
-        return (
-          element !== null &&
-          !/-(appear|enter|leave)/.test(element.className) &&
-          getComputedStyle(element).transform === 'none'
-        );
-      });
+      await waitForDialogSettled(page);
       const box = await dialog.boundingBox();
       expect(box).not.toBeNull();
       expect(Math.abs(box!.x + box!.width / 2 - width / 2)).toBeLessThan(2);

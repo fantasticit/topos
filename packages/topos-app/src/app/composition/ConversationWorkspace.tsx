@@ -146,9 +146,11 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
         {props.header}
         {props.composerPlacement === 'launchpad' ? (
           <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
-            {props.error}
-            <Launchpad userName={props.userName} />
-            {props.composer}
+            <div className={styles.launchpadAxis} data-launchpad-axis="true">
+              <Launchpad userName={props.userName} />
+              {props.error}
+              {props.composer}
+            </div>
           </div>
         ) : (
           <div

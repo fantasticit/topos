@@ -12,6 +12,9 @@ import { DiagnosticsCenter, ProfileCenter } from '@/features/diagnostics/index.j
 import type { RunRecord } from '@/features/diagnostics/model/index.js';
 import { type DoctorReport, type StatsOverview } from '@/features/diagnostics/model/index.js';
 import { MemoryCenter } from '@/features/memory/index.js';
+import { AssistantCenter } from '@/features/connectors/index.js';
+import type { ConnectorPort } from '@/features/connectors/model/index.js';
+import type { AssistantProfile } from '@/features/connectors/index.js';
 import { type MemoryPort } from '@/features/memory/model/index.js';
 import { ModelCenter } from '@/features/models/index.js';
 import { AppShortcutSettings, GeneralCenter, ThemeCenter } from '@/features/preferences/index.js';
@@ -63,6 +66,7 @@ function ShortcutPane(props: {
 }
 
 function availablePanes(props: {
+  readonly assistants?: ConnectorPort | undefined;
   readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   readonly archived?: ArchivedPort | undefined;
   readonly onSaveName?: ((displayName: string) => void) | undefined;
@@ -74,6 +78,7 @@ function availablePanes(props: {
   readonly security?: SecurityPort | undefined;
 }): readonly SettingsPane[] {
   return [
+    ...(props.assistants?.assistants === undefined ? [] : (['assistants'] as const)),
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
     'appearance',
     'shortcuts',
@@ -136,7 +141,9 @@ function SettingsNav(props: {
 }
 
 export function AppSettings(props: {
-  initialPane?: 'appearance' | 'model';
+  initialPane?: 'assistants' | 'appearance' | 'model';
+  assistants?: ConnectorPort | undefined;
+  onOpenAssistant?: ((assistant: AssistantProfile) => void) | undefined;
   scheme: AppState['scheme'];
   font?: Appearance['font'];
   typeSize?: Appearance['typeSize'];
@@ -193,7 +200,11 @@ export function AppSettings(props: {
   sandboxMode?: AppState['sandboxMode'] | undefined;
 }) {
   const models = props.models ?? [];
-  const [pane, setPane] = useState<SettingsPane>(() => props.initialPane ?? 'appearance');
+  const [pane, setPane] = useState<SettingsPane>(
+    () =>
+      props.initialPane ??
+      (props.assistants?.assistants === undefined ? 'appearance' : 'assistants'),
+  );
   /*
    * **摆得出来的那几格**。少了这张表，导航按钮与右侧内容各判各的可用性，
    * 而判歪的那一次形态是：按钮在、点进去一片空白。
@@ -279,6 +290,7 @@ export function AppSettings(props: {
             />
           </header>
           <div className={styles.content} data-settings-scroll="true">
+            {assistantPane(pane, props, models)}
             {pane === 'appearance' ? (
               <ThemeCenter
                 scheme={props.scheme}
@@ -343,6 +355,28 @@ export function AppSettings(props: {
         </section>
       </div>
     </AppModal>
+  );
+}
+
+function assistantPane(
+  pane: SettingsPane,
+  props: Pick<Parameters<typeof AppSettings>[0], 'assistants' | 'onOpenAssistant'>,
+  models: readonly ListedModel[],
+) {
+  if (
+    pane !== 'assistants' ||
+    props.assistants?.assistants === undefined ||
+    props.onOpenAssistant === undefined
+  ) {
+    return null;
+  }
+  return (
+    <AssistantCenter
+      embedded
+      port={props.assistants}
+      models={models}
+      onOpen={props.onOpenAssistant}
+    />
   );
 }
 

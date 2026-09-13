@@ -45,7 +45,18 @@ function listableHost(flags: { listBroken: boolean }): ReturnType<typeof createF
   const original = host.call.bind(host);
   host.call = async (method, params) => {
     if (method === 'desktop.settings') {
-      return { appearance: { skinId: OCEAN.id, scheme: 'dark' } };
+      return { nameSkipped: true, appearance: { skinId: OCEAN.id, scheme: 'dark' } };
+    }
+    if (method === 'workspace.list') {
+      return [{ id: 'main', name: 'main' }];
+    }
+    if (method === 'model.list') {
+      return {
+        currentId: 'model',
+        profiles: [
+          { id: 'model', channelId: 'channel', remoteModelId: 'model', displayName: '模型' },
+        ],
+      };
     }
     if (method === 'desktop.skin.list') {
       if (flags.listBroken) {
@@ -92,7 +103,12 @@ describe('主题清单读不出来', () => {
   it('开局灌回时清单读失败：界面上出现错误出口，而不是一次无人接手的拒绝', async () => {
     const host = listableHost({ listBroken: true });
 
-    render(<App bridge={host} initial={{ ...initialState(), overlay: 'settings' }} />);
+    render(
+      <App
+        bridge={host}
+        initial={{ ...initialState(), overlay: 'settings', settingsPane: 'appearance' }}
+      />,
+    );
 
     await waitFor(() => {
       expect(document.querySelector('[data-host-error]')).not.toBeNull();
@@ -103,7 +119,12 @@ describe('主题清单读不出来', () => {
     const flags = { listBroken: false };
     const host = listableHost(flags);
 
-    render(<App bridge={host} initial={{ ...initialState(), overlay: 'settings' }} />);
+    render(
+      <App
+        bridge={host}
+        initial={{ ...initialState(), overlay: 'settings', settingsPane: 'appearance' }}
+      />,
+    );
     await waitFor(() => {
       expect(document.querySelectorAll('[data-skin-option]').length).toBeGreaterThanOrEqual(2);
     });

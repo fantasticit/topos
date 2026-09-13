@@ -106,10 +106,11 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-overlay="settings"]')).toBeNull();
   });
 
-  it('一级导航包含独立的专家与技能入口，插件紧跟助理', () => {
-    expect(PRIMARY_NAV).toEqual(['assistants', 'catalog', 'library', 'expert-skills']);
+  it('助理收入设置，一级导航中专家与技能紧跟插件', () => {
+    expect(PRIMARY_NAV).toEqual(['catalog', 'expert-skills', 'library']);
     // 相对位置单独钉一遍：整张表被重排时，上面那条只说"变了"，这条说得出"哪儿变了"。
-    expect(PRIMARY_NAV.indexOf('catalog')).toBe(PRIMARY_NAV.indexOf('assistants') + 1);
+    expect(PRIMARY_NAV.indexOf('expert-skills')).toBe(PRIMARY_NAV.indexOf('catalog') + 1);
+    expect((PRIMARY_NAV as readonly string[]).includes('assistants')).toBe(false);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistant')).toBe(false);
@@ -123,6 +124,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="expert-skills"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
+    expect(document.querySelector('[data-nav="assistants"]')).toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
     expect(document.querySelector('[data-nav="connectors"]')).toBeNull();

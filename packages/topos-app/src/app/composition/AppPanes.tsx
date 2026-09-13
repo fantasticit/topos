@@ -43,9 +43,11 @@ export function Launchpad(props: { userName?: string | undefined }) {
   return (
     <section data-view="launchpad" data-empty-thread="false" className={styles.launchpad}>
       <h1 className={styles.title} data-launchpad-greeting={name === '' ? 'none' : name}>
-        {name === '' ? '和 AI 一起推进工作' : `${name}，和 AI 一起推进工作`}
+        {name === '' ? '今天想推进什么？' : `${name}，今天想推进什么？`}
       </h1>
-      <p className={styles.hint}>{BRAND_NAME} 会结合工作区、文件与能力持续完成任务</p>
+      <p className={styles.hint} data-launchpad-description="true">
+        {BRAND_NAME} 会结合当前工作区、文件与能力，持续完成这项工作
+      </p>
     </section>
   );
 }

@@ -116,7 +116,7 @@ describe('停用时这一页说得出为什么', () => {
 
     expect([view.container.querySelector('[data-view="automation"]') === null, tabs]).toEqual([
       false,
-      ['automation-tasks', 'automation-runs'],
+      ['automation-tasks', 'automation-templates', 'automation-runs'],
     ]);
   });
 

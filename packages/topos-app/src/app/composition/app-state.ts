@@ -19,7 +19,7 @@ export interface AppState {
    * `Esc` 该退哪一层没有定论（命令面板自己的逐层退出裁决同一条理由）。
    */
   readonly overlay: 'none' | 'settings' | 'palette';
-  readonly settingsPane?: 'appearance' | 'model' | undefined;
+  readonly settingsPane?: 'assistants' | 'appearance' | 'model' | undefined;
   readonly route: MainRoute;
   readonly scheme: 'light' | 'dark';
   readonly font: Appearance['font'];
@@ -99,7 +99,7 @@ export function initialState(): AppState {
 
 export type AppAction =
   | PreferenceAction
-  | { readonly type: 'open-settings'; readonly pane?: 'appearance' | 'model' }
+  | { readonly type: 'open-settings'; readonly pane?: 'assistants' | 'appearance' | 'model' }
   | { readonly type: 'close-settings' }
   | { readonly type: 'open-palette' }
   | { readonly type: 'close-palette' }

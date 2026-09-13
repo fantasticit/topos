@@ -77,6 +77,87 @@
   color: hsl(var(--foreground) / 0.52);
 }
 
+.templateGallery {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-top: 12px;
+}
+
+.templateGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.templateCard {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  min-height: 92px;
+  padding: 18px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: hsl(var(--foreground));
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion),
+    background-color var(--motion);
+}
+
+.templateCard:hover {
+  border-color: hsl(var(--foreground) / 0.28);
+  background: var(--hover-bg);
+}
+
+.templateCard:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.templateCard:disabled {
+  cursor: not-allowed;
+  opacity: 0.46;
+}
+
+.templateIcon {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  background: hsl(var(--foreground) / 0.07);
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.templateCard > span:last-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.templateCard strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.templateCard small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 @media (max-width: 840px) {
   .listToolbar {
     align-items: stretch;

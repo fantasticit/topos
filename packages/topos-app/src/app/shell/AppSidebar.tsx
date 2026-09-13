@@ -2,7 +2,6 @@ import { Button, Popover } from 'antd';
 import type { ReactNode } from 'react';
 import {
   AlertCircle,
-  Bot,
   Check,
   ChevronDown,
   CircleCheck,
@@ -15,6 +14,7 @@ import {
   MessageCircleQuestion,
   PanelLeft,
   Plus,
+  SquarePen,
   Search,
   Settings,
 } from 'lucide-react';
@@ -44,14 +44,12 @@ import { SidebarTooltip } from './SidebarTooltip.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
   library: Library,
-  assistants: Bot,
   'expert-skills': ExpertIcon,
   catalog: LayoutGrid,
 };
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
   library: '我的文件',
-  assistants: '助理',
   'expert-skills': '专家与技能',
   catalog: '插件',
 };
@@ -196,22 +194,23 @@ export function AppSidebar(props: {
               )}
             </div>
           </div>
-          <div className={styles.compose}>
+          <div className={styles.nav}>
             <SidebarTooltip
               active={collapsed}
               title={`新建任务${newTaskShortcut === '' ? '' : `（${newTaskShortcut}）`}`}
             >
               <Button
-                type="primary"
+                type="text"
                 htmlType="button"
                 block={!collapsed}
-                className={styles.composeBtn ?? ''}
+                className={nav.item ?? ''}
                 data-nav="new"
+                data-active={String(state.route === 'launchpad')}
                 data-new-task="true"
                 data-icon="lucide"
                 aria-label="新建任务"
                 aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.newTask)}
-                icon={<Plus size={16} />}
+                icon={<SquarePen size={16} />}
                 onClick={() => {
                   props.onNew?.();
                   dispatch({ type: 'route', route: 'launchpad' });
@@ -220,8 +219,6 @@ export function AppSidebar(props: {
                 {collapsed ? undefined : '新建任务'}
               </Button>
             </SidebarTooltip>
-          </div>
-          <div className={styles.nav}>
             {PRIMARY_NAV.map((id) => (
               <NavButton
                 key={id}
