@@ -11,8 +11,8 @@
  *     那一档（`automation.list` 回执里的 `scheduler.state`），不是界面自己猜的。
  *  2. **空态与失败必须分得开**：读不出来时摆「还没有定时任务」，等于把一次故障画成
  *     一片正常的空白，而用户的下一步完全不同。
- *  3. **运行时自带零个模板**：参考实现那一排"每日新闻""睡前故事"是具体领域内容，
- *     撞本仓那条有多份用例守着的领域无关铁律。这一屏只有两个页签。
+ *  3. **模板只能是领域无关的编辑起点**：参考实现里的财经推送不适合硬编码进通用产品，
+ *     这里提供简报、回顾、监控与整理等通用骨架，并把草稿交回同一条编辑链路。
  *
  * 断言一律落在 `data-*` 与回调上，不断措辞（`topos/no-presentation-assertion`）。
  */
@@ -55,15 +55,45 @@ function running(patch: Partial<AutomationPort> = {}): AutomationPort {
   return port({ service: { state: 'running', detail: '后台服务运行正常。' }, ...patch });
 }
 
-describe('两个页签，一个不多', () => {
-  it('只有任务列表与运行记录——没有连接器那一栏，也没有模板区', () => {
+describe('我的任务、模板与运行记录', () => {
+  it('三个页签按创建路径优先、审计记录最后排列', () => {
     const view = render(<AutomationPane automation={running()} />);
 
     const tabs = [...view.container.querySelectorAll('[data-tab]')].map((one) =>
       one.getAttribute('data-tab'),
     );
 
-    expect(tabs).toEqual(['automation-tasks', 'automation-runs']);
+    expect(tabs).toEqual(['automation-tasks', 'automation-templates', 'automation-runs']);
+  });
+
+  it('手动添加与聊天创建是两条独立入口', async () => {
+    const user = userEvent.setup();
+    const onNew = vi.fn();
+    const onChatCreate = vi.fn();
+    const view = render(
+      <AutomationPane automation={running({ onNew })} editor={{ onChatCreate } as never} />,
+    );
+
+    await user.click(view.container.querySelector('[data-automation-new]') as Element);
+    await user.click(view.container.querySelector('[data-automation-chat-create]') as Element);
+
+    expect(onNew).toHaveBeenCalledWith();
+    expect(onChatCreate).toHaveBeenCalledWith();
+  });
+
+  it('从模板开始会把模板草稿交给同一条手动编辑链路', async () => {
+    const user = userEvent.setup();
+    const onNew = vi.fn();
+    const view = render(<AutomationPane automation={running({ onNew })} />);
+
+    await user.click(view.container.querySelector('[data-tab="automation-templates"]') as Element);
+    await user.click(
+      view.container.querySelector('[data-automation-template="daily-brief"]') as Element,
+    );
+
+    expect(onNew).toHaveBeenCalledWith(
+      expect.objectContaining({ name: expect.any(String), prompt: expect.any(String) }),
+    );
   });
 
   it('这一屏挂在自己的路由视图上，认得出来', () => {
@@ -169,14 +199,16 @@ describe('空态：一句说清下一步的话 + 新建入口', () => {
     expect(view.container.querySelector('[data-automation-empty="tasks"]')).not.toBeNull();
   });
 
-  it('空态里带着新建入口，点它就是新建', async () => {
+  it('空态里的快速模板也进入可编辑草稿，不直接保存', async () => {
     const user = userEvent.setup();
     const onNew = vi.fn();
     const view = render(<AutomationPane automation={running({ onNew })} />);
 
-    await user.click(view.container.querySelector('[data-automation-new]') as Element);
+    await user.click(
+      view.container.querySelector('[data-automation-template-quick="daily-brief"]') as Element,
+    );
 
-    expect(onNew.mock.calls).toEqual([[]]);
+    expect(onNew).toHaveBeenCalledWith(expect.objectContaining({ name: expect.any(String) }));
   });
 
   /**

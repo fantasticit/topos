@@ -1,10 +1,11 @@
 import { type ConnectorPort } from '@topos/ui/features/connectors/model/index.js';
 /* eslint-disable max-lines -- 列表、抽屉与运行记录共享同一自动化视图状态。 */
-import { Button, Card, Input, Select, Space, Switch, Tabs, Tooltip } from 'antd';
+import { Button, Card, Input, Segmented, Select, Space, Switch, Tabs, Tooltip } from 'antd';
 import {
   ArrowLeft,
   CalendarClock,
   History,
+  MessageCircle,
   Plus,
   RefreshCw,
   Search,
@@ -13,7 +14,7 @@ import {
 import { useEffect, useState } from 'react';
 import { AppDrawer } from '@topos/ui/shared/ui/AppOverlay.js';
 
-import { AUTOMATION_APPROVED_MODE_FIELD } from '../model/automation-draft.js';
+import { AUTOMATION_APPROVED_MODE_FIELD, type AutomationDraft } from '../model/automation-draft.js';
 import {
   approvedModeLabelOf,
   emptyAutomation,
@@ -40,9 +41,14 @@ import { type ListedWorkspace } from '@topos/ui/platform/host/contracts/workspac
 import { timeTextOf } from '@topos/ui/shared/lib/moment-text.js';
 import type { AutomationPort } from '../application/use-automation.js';
 import styles from './automation-pane.module.css';
+import {
+  AUTOMATION_TEMPLATE_CATEGORIES,
+  AUTOMATION_TEMPLATES,
+  type AutomationTemplateCategory,
+} from '../model/automation-templates.js';
 
 /**
- * 「定时任务」这一屏：**任务列表 · 运行记录**，两个页签，一个不多。
+ * 「定时任务」这一屏：**任务列表 · 模板 · 运行记录**。
  *
  * ## 这一屏唯一不能出错的事
  *
@@ -53,15 +59,14 @@ import styles from './automation-pane.module.css';
  * （`automation.*` 每一条回执都带着 `scheduler.state`），而缺省是「说不上来」而不是
  * 「在跑」——把不知道缺省成在跑，界面就会在什么都不知道时画出一屏"任务会按时执行"。
  *
- * ## 这一屏上没有的两样东西
+ * ## 模板只负责起稿
  *
- * - **没有模板区。** 参考实现那一排"每日新闻""睡前故事"全是具体领域内容，撞本仓那条
- *   有多份用例守着的领域无关铁律。模板做成可被贡献的资产是后续的事，**运行时自带零个**。
- * - **没有连接器那一栏。** 本仓没有这个概念，后端零命中。
+ * 模板保持领域中性，点击后只进入现有编辑链路，不会直接保存或启用。这样模板提供的是
+ * 可审阅的起点，不是一次隐含授权。
  *
- * ## 两个入口都常驻，但**建不出来时它是停用的**
+ * ## 创建入口常驻，但**建不出来时它是停用的**
  *
- * 「新建定时任务」与「刷新」都画在屏幕上、并在没有对应能力时置灰并说明原因，而不是
+ * 「手动添加」「对话创建」与「刷新」都画在屏幕上、并在没有对应能力时置灰，而不是
  * 整个不摆。这一条与本仓多数地方的「不给即不摆入口」相反，理由是这两处都被**别的文字
  * 指着**：空态那句话与读取失败那句话都以「点击『刷新』重试」「新建一条」收尾，而
  * `rules/user-facing-copy.md` 明写指路必须指到界面上真实存在的位置。按钮不在，那两句话
@@ -84,6 +89,7 @@ export interface AutomationEditorContext {
   readonly summons: readonly SummonCard[];
   readonly onConfigureModel: () => void;
   readonly onManageSkills: () => void;
+  readonly onChatCreate?: (() => void) | undefined;
 }
 
 export function AutomationPane(props: {
@@ -131,6 +137,16 @@ export function AutomationPane(props: {
           <Space size={8}>
             <NewAutomationButton {...(port.onNew === undefined ? {} : { onNew: port.onNew })} />
             <Button
+              type="primary"
+              size="small"
+              icon={<MessageCircle size={14} />}
+              data-automation-chat-create="true"
+              disabled={props.editor?.onChatCreate === undefined}
+              onClick={() => props.editor?.onChatCreate?.()}
+            >
+              对话创建
+            </Button>
+            <Button
               size="small"
               data-automation-refresh="true"
               disabled={port.onRefresh === undefined}
@@ -151,8 +167,13 @@ export function AutomationPane(props: {
         items={[
           {
             key: 'automation-tasks',
-            label: <span data-tab="automation-tasks">任务列表</span>,
+            label: <span data-tab="automation-tasks">我的任务</span>,
             children: <AutomationTaskList port={port} workspaces={workspaces} />,
+          },
+          {
+            key: 'automation-templates',
+            label: <span data-tab="automation-templates">任务模板</span>,
+            children: <AutomationTemplateGallery onUse={port.onNew} />,
           },
           {
             key: 'automation-runs',
@@ -378,7 +399,7 @@ function AutomationTaskList(props: {
     return <AutomationFailure error={port.error} />;
   }
   if (port.tasks.length === 0) {
-    return <AutomationEmptyTasks />;
+    return <AutomationEmptyTasks onUse={port.onNew} />;
   }
   return (
     <>
@@ -431,14 +452,12 @@ function AutomationTaskList(props: {
   );
 }
 
-/**
- * 「新建定时任务」这颗钮。**建不出来时它置灰、且当场说得出为什么**，不是整个不摆
- * ——空态那句话与列表都指着它，指到一个不存在的位置比指错更糟。
- */
-function NewAutomationButton(props: { readonly onNew?: (() => void) | undefined }) {
+/** 手动创建入口常驻；服务不可用时保留位置并明确置灰。 */
+function NewAutomationButton(props: {
+  readonly onNew?: ((seed?: Partial<AutomationDraft>) => void) | undefined;
+}) {
   return (
     <Button
-      type="primary"
       size="small"
       icon={<Plus size={14} />}
       data-automation-new="true"
@@ -452,25 +471,70 @@ function NewAutomationButton(props: { readonly onNew?: (() => void) | undefined 
         props.onNew?.();
       }}
     >
-      新建定时任务
+      手动添加
     </Button>
   );
 }
 
-/**
- * 空态：**一句说清下一步的话 + 新建入口**。
- *
- * 不摆我们自己编的领域卡片——那是别家产品的做法，且每一张都是具体领域内容。
- */
-function AutomationEmptyTasks() {
+/** 空态给出三份领域无关的快捷草稿，仍由用户在编辑器中确认后保存。 */
+function AutomationEmptyTasks(props: {
+  readonly onUse?: ((seed?: Partial<AutomationDraft>) => void) | undefined;
+}) {
   return (
     <div className={styles.empty} data-automation-empty="tasks">
       <span className={styles.emptyIcon} data-tone="slate" aria-hidden="true">
         <CalendarClock size={22} />
       </span>
-      <p className={styles.emptyText}>
-        尚未创建任何定时任务。点击右上角「新建定时任务」，指定运行时间与要执行的提示词。
-      </p>
+      <p className={styles.emptyText}>通过对话快速创建自动化，也可以从常用模板开始。</p>
+      <Space wrap size={8}>
+        {AUTOMATION_TEMPLATES.slice(0, 3).map((template) => (
+          <Button
+            key={template.id}
+            size="small"
+            data-automation-template-quick={template.id}
+            disabled={props.onUse === undefined}
+            onClick={() => props.onUse?.(template.draft)}
+          >
+            {template.name}
+          </Button>
+        ))}
+      </Space>
+    </div>
+  );
+}
+
+function AutomationTemplateGallery(props: {
+  readonly onUse?: ((seed?: Partial<AutomationDraft>) => void) | undefined;
+}) {
+  const [category, setCategory] = useState<AutomationTemplateCategory>('常用');
+  const templates = AUTOMATION_TEMPLATES.filter((template) => template.category === category);
+  return (
+    <div className={styles.templateGallery} data-automation-templates="true">
+      <Segmented
+        value={category}
+        options={[...AUTOMATION_TEMPLATE_CATEGORIES]}
+        onChange={(value) => setCategory(value as AutomationTemplateCategory)}
+      />
+      <div className={styles.templateGrid}>
+        {templates.map((template) => (
+          <button
+            key={template.id}
+            type="button"
+            className={styles.templateCard}
+            data-automation-template={template.id}
+            disabled={props.onUse === undefined}
+            onClick={() => props.onUse?.(template.draft)}
+          >
+            <span className={styles.templateIcon} aria-hidden="true">
+              <CalendarClock size={18} />
+            </span>
+            <span>
+              <strong>{template.name}</strong>
+              <small>{template.description}</small>
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

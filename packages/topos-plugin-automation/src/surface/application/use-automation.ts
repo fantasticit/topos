@@ -163,11 +163,11 @@ function useAutomationEditing(
 
   return {
     ...(actionError === '' ? {} : { actionError }),
-    onNew: () => {
+    onNew: (seed) => {
       setActionError('');
       setEditing({
         taskId: service.newTaskId(),
-        draft: emptyAutomationDraft(service.timeZone()),
+        draft: { ...emptyAutomationDraft(service.timeZone()), ...seed },
         existing: false,
         saved: false,
         receipt: null,
