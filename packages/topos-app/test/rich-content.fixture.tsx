@@ -152,7 +152,7 @@ createRoot(document.getElementById('root')!).render(
             onRetrieve={async () => ({
               mediaType: 'text/html',
               bytes: btoa(
-                '<!doctype html><html><body><main style="height:320px"><h1>Inline HTML preview</h1></main></body></html>',
+                '<!doctype html><html><head><style>body{margin:0;background:#e8e8e6}header{max-width:1320px;margin:0 auto;padding:44px 24px 10px}.wrap{max-width:1320px;margin:0 auto;padding:26px 24px 0}.slide{position:relative;width:1280px;height:720px;overflow:hidden;margin:0 0 26px;transform-origin:top left;scale:var(--s,1)}.canvas{position:absolute;inset:0}.title{position:absolute;left:72px;top:244px;width:900px;font-size:46px}</style></head><body><header>Fixed canvas report</header><div class="wrap"><figure class="slide" data-fixed-canvas><div class="canvas"><div class="title">Fixed-width industry report</div></div></figure></div></body></html>',
               ),
             })}
           />

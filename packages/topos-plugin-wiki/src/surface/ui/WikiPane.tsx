@@ -9,6 +9,14 @@ import { useWiki, type WikiPort } from '../application/use-wiki.js';
 import { WikiGraph } from './WikiGraph.js';
 import styles from './wiki-pane.module.css';
 
+const WIKI_GROUPS = [
+  { value: 'all', label: '全部' },
+  { value: 'pages', label: '知识' },
+  { value: 'sources', label: '资料' },
+] as const;
+
+type WikiGroup = (typeof WIKI_GROUPS)[number]['value'];
+
 export function WikiRoute(props: {
   service: WikiService | undefined;
   workspaceId: string;
@@ -31,7 +39,7 @@ export function WikiPane(props: {
   const [selected, setSelected] = useState('gen/index.md');
   const [history, setHistory] = useState<string[]>([]);
   const [query, setQuery] = useState('');
-  const [group, setGroup] = useState('all');
+  const [group, setGroup] = useState<WikiGroup>('all');
   const [mode, setMode] = useState('read');
   const [missing, setMissing] = useState('');
   const snapshot = props.port.snapshot;
@@ -114,15 +122,20 @@ export function WikiPane(props: {
               onChange={(event) => setQuery(event.target.value)}
               allowClear
             />
-            <Segmented
-              value={group}
-              onChange={setGroup}
-              options={[
-                { value: 'all', label: '全部' },
-                { value: 'pages', label: '知识' },
-                { value: 'sources', label: '资料' },
-              ]}
-            />
+            <div className={styles.groupTabs} role="tablist" aria-label="知识库内容类型">
+              {WIKI_GROUPS.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={group === item.value}
+                  className={styles.groupTab}
+                  onClick={() => setGroup(item.value)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
             <span className={styles.muted}>{pages.length} 个结果</span>
             <div className={styles.pageList}>
               {pages.slice(0, 150).map((item) => (
