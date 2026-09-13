@@ -24,7 +24,7 @@ function previewContent(content: string): string {
     },
   );
   const style =
-    '<style data-topos-preview="true">html,body{min-width:100%;min-height:100%;overflow-x:hidden;}canvas{display:block;max-width:100%;}</style>';
+    '<style data-topos-preview="true">html,body{width:max-content;min-width:100%;min-height:100%;overflow:visible;}canvas{display:block;max-width:100%;}</style>';
   return dimensions.includes('</head>')
     ? dimensions.replace('</head>', `${style}</head>`)
     : `${style}${dimensions}`;

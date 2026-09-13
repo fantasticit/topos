@@ -1,6 +1,6 @@
 import { type ConnectorPort } from '@topos/ui/features/connectors/model/index.js';
 /* eslint-disable max-lines -- 列表、抽屉与运行记录共享同一自动化视图状态。 */
-import { Button, Card, Input, Segmented, Select, Space, Switch, Tabs, Tooltip } from 'antd';
+import { Button, Card, Input, Select, Space, Switch, Tabs, Tooltip } from 'antd';
 import {
   ArrowLeft,
   CalendarClock,
@@ -61,8 +61,8 @@ import {
  *
  * ## 模板只负责起稿
  *
- * 模板保持领域中性，点击后只进入现有编辑链路，不会直接保存或启用。这样模板提供的是
- * 可审阅的起点，不是一次隐含授权。
+ * 模板覆盖常用、金融、生活与学习办公场景，点击后只进入现有编辑链路，不会直接保存
+ * 或启用。这样模板提供的是可审阅的起点，不是一次隐含授权。
  *
  * ## 创建入口常驻，但**建不出来时它是停用的**
  *
@@ -506,15 +506,25 @@ function AutomationEmptyTasks(props: {
 function AutomationTemplateGallery(props: {
   readonly onUse?: ((seed?: Partial<AutomationDraft>) => void) | undefined;
 }) {
-  const [category, setCategory] = useState<AutomationTemplateCategory>('常用');
+  const [category, setCategory] = useState<AutomationTemplateCategory>('热门推荐');
   const templates = AUTOMATION_TEMPLATES.filter((template) => template.category === category);
   return (
     <div className={styles.templateGallery} data-automation-templates="true">
-      <Segmented
-        value={category}
-        options={[...AUTOMATION_TEMPLATE_CATEGORIES]}
-        onChange={(value) => setCategory(value as AutomationTemplateCategory)}
-      />
+      <div className={styles.templateCategories} role="tablist" aria-label="模板分类">
+        {AUTOMATION_TEMPLATE_CATEGORIES.map((item) => (
+          <button
+            key={item}
+            type="button"
+            role="tab"
+            aria-selected={item === category}
+            className={styles.templateCategory}
+            data-automation-template-category={item}
+            onClick={() => setCategory(item)}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
       <div className={styles.templateGrid}>
         {templates.map((template) => (
           <button

@@ -16,7 +16,7 @@ import { ConnectorSetup } from './ConnectorSetup.js';
 import styles from './assistant-channels.module.css';
 
 const channelName = (definition: ConnectorDefinition) =>
-  ({ weixin: '微信助理', feishu: '飞书助理', wecom: '企业微信助理' })[definition.id] ??
+  ({ weixin: '微信助理', feishu: '飞书集成', wecom: '企业微信助理' })[definition.id] ??
   definition.name;
 
 /** 通道即助理；连接、对话和设置使用同一条导航路径。 */

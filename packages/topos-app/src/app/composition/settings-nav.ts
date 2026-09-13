@@ -45,7 +45,7 @@ export const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
 };
 
 export const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
-  assistants: '管理独立对话、工作区与远程消息通道',
+  assistants: '连接消息通道，在微信或飞书中交办任务',
   appearance: '主题、字体与界面密度',
   shortcuts: '全局操作与输入方式',
   model: '模型档案与默认模型',

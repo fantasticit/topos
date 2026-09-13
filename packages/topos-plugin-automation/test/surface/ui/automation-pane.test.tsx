@@ -11,8 +11,8 @@
  *     那一档（`automation.list` 回执里的 `scheduler.state`），不是界面自己猜的。
  *  2. **空态与失败必须分得开**：读不出来时摆「还没有定时任务」，等于把一次故障画成
  *     一片正常的空白，而用户的下一步完全不同。
- *  3. **模板只能是领域无关的编辑起点**：参考实现里的财经推送不适合硬编码进通用产品，
- *     这里提供简报、回顾、监控与整理等通用骨架，并把草稿交回同一条编辑链路。
+ *  3. **模板只能是可审阅的编辑起点**：不同领域的模板可以预填草稿，但不能跳过编辑
+ *     与确认直接保存或启用，草稿必须交回同一条编辑链路。
  *
  * 断言一律落在 `data-*` 与回调上，不断措辞（`topos/no-presentation-assertion`）。
  */
@@ -94,6 +94,21 @@ describe('我的任务、模板与运行记录', () => {
     expect(onNew).toHaveBeenCalledWith(
       expect.objectContaining({ name: expect.any(String), prompt: expect.any(String) }),
     );
+  });
+
+  it('模板提供四类轻量导航与足够多的可用起稿', async () => {
+    const user = userEvent.setup();
+    const view = render(<AutomationPane automation={running({ onNew: vi.fn() })} />);
+
+    await user.click(view.container.querySelector('[data-tab="automation-templates"]') as Element);
+
+    expect(view.container.querySelectorAll('[data-automation-template-category]')).toHaveLength(4);
+    expect(view.container.querySelectorAll('[data-automation-template]')).toHaveLength(5);
+    expect(
+      view.container
+        .querySelector('[data-automation-template-category="热门推荐"]')
+        ?.getAttribute('aria-selected'),
+    ).toBe('true');
   });
 
   it('这一屏挂在自己的路由视图上，认得出来', () => {

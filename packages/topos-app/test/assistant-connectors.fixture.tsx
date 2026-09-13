@@ -1,7 +1,7 @@
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { createRoot } from 'react-dom/client';
-import { AssistantCenter } from '@/features/connectors/ui/AssistantCenter';
+import { ChannelAssistants } from '@/features/connectors/ui/ChannelAssistants';
 import { ExternalConnectorCenter } from '@/features/connectors/ui/ExternalConnectorCenter';
 import type { ConnectorPort } from '@/features/connectors/model/connector-port';
 import { antdTheme } from '@/shared/theme/antd-theme';
@@ -92,7 +92,13 @@ createRoot(document.getElementById('root')!).render(
       {params.get('view') === 'connectors' ? (
         <ExternalConnectorCenter port={mcp} />
       ) : (
-        <AssistantCenter port={port} onOpen={() => undefined} />
+        <ChannelAssistants
+          port={port}
+          entering
+          sessionId=""
+          onOpen={() => undefined}
+          onWorkspaces={() => undefined}
+        />
       )}
     </main>
   </ConfigProvider>,

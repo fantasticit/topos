@@ -1,13 +1,3 @@
-.root {
-  display: grid;
-  gap: 12px;
-  color: hsl(var(--foreground));
-}
-.root h3 {
-  margin: 0 0 8px;
-  font-size: 1rem;
-}
-.root header p,
 .card > p,
 .note {
   color: hsl(var(--subtle));
@@ -33,7 +23,7 @@
 .heading h4 {
   margin: 0;
   flex: 1;
-  font-size: 1rem;
+  font-size: var(--fs-base);
   font-weight: 600;
 }
 .heading img {
@@ -84,23 +74,8 @@
   }
 }
 
-.settings {
-  display: grid;
-  gap: 12px;
-  color: hsl(var(--foreground));
-}
-.settings :global(.ant-form-item) {
-  margin-bottom: 12px;
-}
 .card {
   border: 1px solid hsl(var(--border));
-}
-.settings h3 {
-  margin: 0 0 12px;
-}
-.settings p {
-  color: hsl(var(--foreground) / 0.65);
-  line-height: 1.7;
 }
 .localEntry {
   display: flex;
@@ -109,12 +84,6 @@
   gap: 12px;
   padding: 0;
 }
-@media (max-width: 720px) {
-  .settings {
-    padding: 0;
-  }
-}
-
 .channelPage {
   display: grid;
   align-content: start;
