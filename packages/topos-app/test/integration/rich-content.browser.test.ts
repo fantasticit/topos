@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser } from 'playwright';
+import { chromium, type Browser, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
@@ -31,6 +31,33 @@ afterAll(async () => {
   await browser?.close();
   await server?.close();
 });
+
+async function resizeHtmlPreviewHeight(page: Page): Promise<void> {
+  await page.locator('[data-html-preview] iframe').evaluate((frame) => {
+    const viewport = frame.parentElement!.parentElement!;
+    viewport.style.minHeight = `${viewport.clientHeight + 80}px`;
+  });
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+}
+
+async function htmlPreviewFits(page: Page): Promise<boolean> {
+  return page.locator('iframe[title="HTML 预览"]').evaluate((element) => {
+    const frame = element as HTMLIFrameElement;
+    const fixed = frame.contentDocument?.querySelector<HTMLElement>('[data-fixed-canvas], article');
+    const viewport = frame.parentElement?.parentElement;
+    if (!fixed || !viewport) {
+      return false;
+    }
+    const visualWidth =
+      (fixed.offsetWidth * frame.getBoundingClientRect().width) / frame.clientWidth;
+    return visualWidth <= viewport.clientWidth + 1;
+  });
+}
 
 it('富内容在宽窄屏中单独滚动，图片实际加载并支持双击预览', async () => {
   for (const width of [1440, 640]) {
@@ -205,6 +232,8 @@ it('HTML 固定宽页面适应侧栏宽度，并能切回原始尺寸', async ()
         frame.parentElement!.parentElement!.clientWidth + 1
       );
     });
+    await resizeHtmlPreviewHeight(page);
+    expect(await htmlPreviewFits(page)).toBe(true);
     await page.getByText('原始尺寸', { exact: true }).click();
     expect(await frame.evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThanOrEqual(
       1280,
@@ -239,6 +268,8 @@ it('对话信息流里的 HTML 展开后有可见视口，不会只剩预览控�
         (canvas.offsetWidth * frame.getBoundingClientRect().width) / frame.clientWidth;
       return visualWidth <= viewport.clientWidth + 1;
     });
+    await resizeHtmlPreviewHeight(page);
+    expect(await htmlPreviewFits(page)).toBe(true);
   } finally {
     await page.close();
   }
