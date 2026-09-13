@@ -1,5 +1,6 @@
 .launchpad {
-  text-align: center;
+  width: 100%;
+  text-align: left;
 }
 
 .pluginPage {
@@ -35,9 +36,10 @@
 }
 
 .hint {
-  margin: 12px 0 0;
+  margin: 10px 0 0;
   color: hsl(var(--foreground) / 0.55);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-base);
+  line-height: 1.6;
 }
 
 .grid {

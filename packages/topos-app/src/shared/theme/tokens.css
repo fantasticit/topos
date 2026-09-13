@@ -11,6 +11,18 @@
   --brand: 0 0% 12%;
   --subtle: 0 0% 54%;
   /*
+   * 工作台三块表面。页面底、侧栏与输入区此前只借用 Layout / Card 的通用通道，
+   * 暗色算法会把侧栏压得比正文更黑，视觉上像内容区在侧栏上方发亮。这里按角色命名：
+   * 侧栏是稳定的导航架，正文是工作纸，输入区是工作纸上唯一有完整轮廓的操作面。
+   */
+  --workspace-surface: var(--card);
+  --sidebar-surface: var(--background);
+  --composer-surface: var(--card);
+  --composer-border: hsl(var(--foreground) / 0.1);
+  --composer-border-focus: hsl(var(--foreground) / 0.24);
+  --composer-shadow: var(--shadow-sm);
+  --composer-shadow-focus: var(--shadow-md);
+  /*
    * 告警色。**集中在这里**：它此前被两个 module.css 各抄一遍（连同各自的
    * 暗色覆盖），于是皮肤系统只换 --foreground / --card 这些通道时，那两处红
    * 原样不动；而改一处忘一处是迟早的事。
@@ -86,8 +98,8 @@
   --radius-pill: 999px;
 
   /* 页面、面板、卡片三档空间角色；高频工作面只从这三档组合。 */
-  --space-page-inline: clamp(24px, 3vw, 40px);
-  --space-page-block: clamp(24px, 3vw, 32px);
+  --space-page-inline: clamp(28px, 4vw, 56px);
+  --space-page-block: clamp(28px, 4vw, 48px);
   --space-panel: 24px;
   --space-card: 16px;
 
@@ -110,7 +122,7 @@
   --icon-glyph-md: 16px;
   --icon-glyph-lg: 20px;
   /* 对话正文与输入文字共享宽度和基线，图标以少量语义色混入中性灰。 */
-  --conversation-max-width: 880px;
+  --conversation-max-width: 920px;
   --conversation-body-inset: 14px;
   --conversation-editor-inset: 4px;
   --conversation-text-inset: calc(
@@ -310,6 +322,9 @@
   --border: 0 0% 18%;
   --brand: 0 0% 96%;
   --subtle: 0 0% 54%;
+  --workspace-surface: var(--background);
+  --sidebar-surface: var(--card);
+  --composer-surface: var(--card);
   --danger: 4 80% 66%;
   /* 暗色下同一档要提亮降饱和，否则深色图标糊在 11% 亮度的卡片底上。 */
   --tone-slate: 220 10% 65%;

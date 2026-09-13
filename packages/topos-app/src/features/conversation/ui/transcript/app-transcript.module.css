@@ -19,7 +19,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-page-block) var(--space-page-inline) 24px;
+  padding: var(--space-page-block) var(--space-page-inline) 32px;
 }
 
 .list {
@@ -30,7 +30,7 @@
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 36px;
 }
 
 .transcriptPreview {

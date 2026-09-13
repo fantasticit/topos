@@ -58,6 +58,18 @@
 
 ![S2 持续对话暗色初稿](./assets/workbench-conversation-dark.png)
 
+## 实现对照
+
+亮色实现：
+
+![起始工作台亮色实现](./assets/implementation-launchpad-light.png)
+
+暗色实现：
+
+![起始工作台暗色实现](./assets/implementation-launchpad-dark.png)
+
+实现保留了初稿的导航架、工作纸和单一输入工作台结构；没有引入初稿之外的推荐任务、模板或品牌资产。实机还覆盖了窄窗口自动收栏，确认 64px 图标栏不会挤压阅读轴。
+
 ## 交互约定
 
 - 入口：启动应用或点击“新建任务”进入 S1；选中历史任务进入 S2。

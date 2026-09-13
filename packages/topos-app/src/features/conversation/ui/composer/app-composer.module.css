@@ -2,8 +2,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  width: min(840px, 100%);
+  gap: 10px;
+  width: min(var(--conversation-max-width), 100%);
 }
 
 .launchpad {
@@ -23,7 +23,7 @@
   flex-direction: column;
   width: 100%;
   overflow: visible;
-  background: hsl(var(--muted) / 0.32);
+  background: transparent;
   border: 1px solid transparent;
   /*
    * **外壳圆角是一个变量，沿 DOM 传下去。**
@@ -103,10 +103,18 @@
 
 .body {
   padding: 14px var(--conversation-body-inset) 6px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--composer-border);
   border-radius: var(--composer-radius);
-  background: hsl(var(--card));
-  box-shadow: 0 6px 18px hsl(var(--foreground) / 0.04);
+  background: hsl(var(--composer-surface));
+  box-shadow: var(--composer-shadow);
+  transition:
+    border-color var(--motion),
+    box-shadow var(--motion);
+}
+
+.form:focus-within .body {
+  border-color: var(--composer-border-focus);
+  box-shadow: var(--composer-shadow-focus);
 }
 
 .field {

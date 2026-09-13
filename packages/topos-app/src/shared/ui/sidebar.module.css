@@ -9,7 +9,7 @@
 .sider {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   height: 100%;
   /*
    * **整栏不滚**，只有中间那一段滚（`.scroll`）。此前这里是 `overflow: auto`，
@@ -17,7 +17,8 @@
    * ——那几样是导航，滚走等于用户要先滚回去才能换个地方。
    */
   overflow: hidden;
-  padding: calc(20px + var(--titlebar-inset, 0px)) 10px 10px;
+  padding: calc(22px + var(--titlebar-inset, 0px)) 10px 10px;
+  background: hsl(var(--sidebar-surface));
 }
 
 :global(html[data-native-style='liquid-glass']) .sider {
@@ -47,11 +48,11 @@
   border-radius: inherit;
 }
 
-/* 折起来只有 72px 宽，而三颗灯正好铺满这 72px——安全区一样要留。 */
+/* 折起来只有 64px 宽，而三颗灯覆盖这一带——安全区一样要留。 */
 .sider[data-collapsed='true'] {
   align-items: center;
   gap: 8px;
-  padding: calc(20px + var(--titlebar-inset, 0px)) 0 10px;
+  padding: calc(22px + var(--titlebar-inset, 0px)) 0 10px;
 }
 
 .brandHeader {
@@ -104,8 +105,36 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 36px;
+  height: 40px;
   border-radius: var(--radius-control);
+  border-color: transparent;
+  background: var(--active-bg);
+  color: hsl(var(--foreground));
+  box-shadow: none;
+  font-weight: 600;
+}
+
+.composeBtn:global(.ant-btn):not(:disabled):hover {
+  border-color: transparent;
+  background: hsl(var(--foreground) / 0.16);
+  color: hsl(var(--foreground));
+}
+
+.composeBtn:global(.ant-btn):not(:disabled):active {
+  border-color: transparent;
+  background: hsl(var(--foreground) / 0.2);
+  color: hsl(var(--foreground));
+}
+
+:global(html[data-native-style='liquid-glass']) .composeBtn:global(.ant-btn-primary),
+:global(html[data-native-style='liquid-glass'])
+  .composeBtn:global(.ant-btn-primary):not(:disabled):hover,
+:global(html[data-native-style='liquid-glass'])
+  .composeBtn:global(.ant-btn-primary):not(:disabled):active {
+  border-color: transparent;
+  background: var(--active-bg);
+  color: hsl(var(--foreground));
+  box-shadow: none;
 }
 
 :global(html[data-native-style='bubble']) .composeBtn:global(.ant-btn) {
@@ -216,7 +245,7 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  height: 34px;
+  height: 36px;
   border-radius: var(--radius-control);
   transition: background-color var(--motion);
 }
@@ -233,7 +262,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  height: 34px;
+  height: 36px;
   padding-inline: 9px 4px;
   color: hsl(var(--foreground));
   font-weight: 550;
@@ -383,8 +412,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  height: 30px;
-  min-height: 30px;
+  height: 32px;
+  min-height: 32px;
   overflow: hidden;
 }
 
@@ -434,9 +463,9 @@
   gap: 8px;
   box-sizing: border-box;
   width: 100%;
-  height: 30px;
-  min-height: 30px;
-  max-height: 30px;
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
   margin: 0;
   border: 1px solid transparent;
   background: transparent;
@@ -456,9 +485,9 @@
 .row:global(.ant-btn):hover,
 .row:global(.ant-btn):active {
   justify-content: flex-start;
-  height: 30px;
-  min-height: 30px;
-  max-height: 30px;
+  height: 32px;
+  min-height: 32px;
+  max-height: 32px;
   border-width: var(--ant-btn-border-width);
   border-style: var(--ant-btn-border-style);
 }

@@ -9,6 +9,10 @@
   background: hsl(var(--background));
 }
 
+.root :global(.ant-layout-sider) {
+  background: hsl(var(--sidebar-surface));
+}
+
 :global(html[data-bg-image='on']) .root :global(.ant-layout),
 :global(html[data-bg-image='on']) .main {
   background: transparent;
@@ -125,7 +129,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: hsl(var(--card));
+  background: hsl(var(--workspace-surface));
 }
 
 .workArea {
@@ -171,7 +175,7 @@
 
 @media (max-width: 760px) {
   .frame {
-    padding-left: 68px;
+    padding-left: 64px;
   }
 
   .responsiveSider {
@@ -260,8 +264,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 26px;
+  justify-content: flex-start;
+  padding-top: clamp(72px, 14vh, 132px);
+}
+
+.launchpadAxis {
+  display: flex;
+  width: min(var(--conversation-max-width), 100%);
+  flex-direction: column;
+  gap: 32px;
 }
 
 /* 发不出去的那句话，摆在输入框上方——用户刚动作完，眼睛就在这儿。 */
@@ -276,9 +287,9 @@
  * 只约束这一档：对话中那一档（`.dockBottom`）不是 flex，错误卡本来就是全宽的块，
  * 在那里写死 720px 反而会让它凭空缩窄一块、还靠到左边去。
  *
- * 720 这个数与 `app-composer.module.css` 的 `.stack` 是同一个约定，改一处要连带
- * 改另一处——它们对齐的正是同一条边。
+ * 与输入区共用 `--conversation-max-width`，让标题、错误和输入始终落在同一条边；
+ * 另写一个宽度只会让三者下一次调整时再次漂移。
  */
 .dockCenter .submitError {
-  width: min(720px, 100%);
+  width: min(var(--conversation-max-width), 100%);
 }
