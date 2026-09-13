@@ -253,6 +253,11 @@
   gap: 7px;
   min-width: 0;
 }
+.statusTag {
+  width: max-content;
+  justify-self: start;
+  margin-inline-end: 0;
+}
 .agentName b {
   display: flex;
   min-width: 0;

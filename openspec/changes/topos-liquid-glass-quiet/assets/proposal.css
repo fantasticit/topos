@@ -1,0 +1,134 @@
+/* UX 初稿覆盖层：只在原型的 data-ux-proposal 下生效。 */
+:root[data-ux-proposal='quiet'][data-native-style='liquid-glass'] {
+  --glass-canvas: 230 20% 8%;
+  --glass-canvas-far: 244 18% 10%;
+  --glass-canvas-near: 220 18% 7%;
+  --glass-aurora: 252 34% 46%;
+  --glass-orbit: 202 28% 42%;
+  --glass-tint: 236 14% 15%;
+  --glass-surface: hsl(var(--glass-tint) / 0.64);
+  --glass-surface-soft: hsl(var(--glass-tint) / 0.34);
+  --glass-surface-strong: hsl(236 16% 12% / 0.88);
+  --glass-edge: hsl(230 24% 96% / 0.12);
+  --glass-highlight: hsl(0 0% 100% / 0.08);
+  --glass-shade: hsl(230 40% 2% / 0.32);
+  --glass-shadow:
+    0 20px 56px hsl(230 48% 2% / 0.38), inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 var(--glass-shade);
+  --glass-float-shadow:
+    0 18px 48px hsl(230 48% 2% / 0.48), inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 var(--glass-shade);
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-panel: 18px;
+  --radius-modal: 18px;
+  --hover-bg: hsl(0 0% 100% / 0.07);
+  --active-bg: hsl(var(--glass-accent) / 0.18);
+  background-image:
+    radial-gradient(circle at 78% 8%, hsl(var(--glass-aurora) / 0.1), transparent 32%),
+    radial-gradient(circle at 8% 94%, hsl(var(--glass-orbit) / 0.08), transparent 34%),
+    linear-gradient(
+      145deg,
+      hsl(var(--glass-canvas-far)),
+      hsl(var(--glass-canvas)) 58%,
+      hsl(var(--glass-canvas-near))
+    );
+}
+
+:root[data-ux-proposal='quiet'][data-native-style='liquid-glass'][data-scheme='light'] {
+  --glass-canvas: 230 20% 94%;
+  --glass-canvas-far: 245 28% 97%;
+  --glass-canvas-near: 218 18% 92%;
+  --glass-aurora: 252 38% 68%;
+  --glass-orbit: 202 30% 66%;
+  --glass-tint: 240 30% 99%;
+  --glass-surface: hsl(var(--glass-tint) / 0.74);
+  --glass-surface-soft: hsl(var(--glass-tint) / 0.48);
+  --glass-surface-strong: hsl(240 40% 99% / 0.9);
+  --glass-edge: hsl(230 24% 28% / 0.1);
+  --glass-highlight: hsl(0 0% 100% / 0.78);
+  --glass-shade: hsl(230 26% 36% / 0.08);
+  --glass-shadow:
+    0 18px 52px hsl(230 30% 34% / 0.12), inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 var(--glass-shade);
+  --glass-float-shadow:
+    0 18px 46px hsl(230 30% 28% / 0.18), inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 var(--glass-shade);
+}
+
+html[data-ux-proposal='quiet'] body::before,
+html[data-ux-proposal='quiet'] body::after {
+  opacity: 0.12;
+}
+
+html[data-ux-proposal='quiet'][data-scheme='light'] body::before,
+html[data-ux-proposal='quiet'][data-scheme='light'] body::after {
+  opacity: 0.08;
+}
+
+html[data-ux-proposal='quiet'] :where(.ant-layout-sider, main) {
+  border-color: transparent;
+  box-shadow: var(--glass-shadow);
+}
+
+html[data-ux-proposal='quiet'] .ant-card {
+  border-color: transparent;
+  background: var(--glass-surface-soft);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-ux-proposal='quiet']
+  :where(
+    .ant-modal-content,
+    .ant-drawer-content,
+    .ant-popover-inner,
+    .ant-dropdown-menu,
+    .ant-select-dropdown,
+    .ant-picker-dropdown .ant-picker-panel-container,
+    .pickerPanel
+  ) {
+  border-color: transparent;
+  background: var(--glass-surface-strong);
+  box-shadow: var(--glass-float-shadow);
+}
+
+html[data-ux-proposal='quiet']
+  :where(
+    .ant-input,
+    .ant-input-affix-wrapper,
+    .ant-select-selector,
+    .ant-picker,
+    .ant-segmented,
+    .ant-collapse,
+    .ant-table,
+    .ant-list-bordered
+  ) {
+  border-color: transparent;
+}
+
+html[data-ux-proposal='quiet'] :where(.ant-btn-text, .ant-btn-icon-only) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-ux-proposal='quiet'] :where(.ant-btn-text, .ant-btn-icon-only):hover {
+  background: var(--hover-bg);
+}
+
+html[data-ux-proposal='quiet'] [data-composer='true'] {
+  border-color: transparent;
+  box-shadow: var(--glass-float-shadow);
+}
+
+html[data-ux-proposal='quiet'] [data-composer-body='true'] {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-ux-proposal='quiet'] .pickerRow {
+  border-color: transparent;
+}

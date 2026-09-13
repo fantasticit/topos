@@ -689,6 +689,18 @@
   transition: opacity var(--motion);
 }
 
+.sider[data-collapsed='true'] .toggleFace {
+  width: 28px;
+  height: 28px;
+}
+
+/* 放大的是品牌标志；hover 后的展开符号仍与其他导航图标同级。 */
+.sider[data-collapsed='true'] .togglePanel {
+  inset: 5px;
+  width: 18px;
+  height: 18px;
+}
+
 .toggleMark {
   /*
    * **圆形，与左边那枚 lockup 同一套**（`brand-lockup.module.css` 的 `.mark`）。

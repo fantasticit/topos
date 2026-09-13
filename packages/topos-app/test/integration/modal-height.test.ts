@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
 const CSS = readFileSync(path.join(srcDir, 'shared/theme/tokens.css'), 'utf8');
+const MODAL_CSS = readFileSync(path.join(srcDir, 'shared/theme/antd-modal.css'), 'utf8');
 
 function blockOf(selector: string): string {
   const at = CSS.indexOf(selector);
@@ -43,5 +44,12 @@ describe('公共对话框的视口边界', () => {
     const chrome = blockOf(':where(.ant-modal-header)');
     expect(chrome).toMatch(/flex:\s*none/);
     expect(CSS).toContain(':where(.ant-modal-footer)');
+  });
+
+  it('滚动条贴弹窗外沿，正文仍保留右侧安全间距', () => {
+    const body = MODAL_CSS.match(/\.ant-modal-body\s*\{([^}]*)\}/u)?.[1] ?? '';
+
+    expect(body).toContain('margin-inline-end: calc(var(--modal-body-inline-end) * -1)');
+    expect(body).toMatch(/padding-inline-end:\s*var\(--modal-body-inline-end\)/u);
   });
 });

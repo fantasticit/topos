@@ -12,13 +12,13 @@
    * 于是亮色模式的背景是「左上近黑深紫 → 中间浅带 → 右下深紫」。
    * 三站一起变量化之后，换模式时每一站都跟着走。
    */
-  --glass-canvas: 262 24% 7%;
-  --glass-canvas-far: 250 26% 9%;
-  --glass-canvas-near: 272 24% 8%;
+  --glass-canvas: 230 20% 8%;
+  --glass-canvas-far: 244 18% 10%;
+  --glass-canvas-near: 220 18% 7%;
 
   /* 背景氛围。**只管背景**，压多低都不影响主操作——那是 `--glass-accent` 的事。 */
-  --glass-aurora: 258 38% 46%;
-  --glass-orbit: 218 34% 42%;
+  --glass-aurora: 252 34% 46%;
+  --glass-orbit: 202 28% 42%;
 
   /*
    * 主操作强调色。**与背景氛围拆开是必需的**：背景要弱、主操作要强，
@@ -54,34 +54,38 @@
   /* 按下去要与指向区分得开，再深一档。白字实测 8.00:1。 */
   --glass-accent-active: 258 66% 48%;
 
-  /* 表面。饱和度收到 16%，靠明度分层而不是靠色相。 */
-  --glass-tint: 258 16% 15%;
-  --glass-surface: hsl(var(--glass-tint) / 0.62);
-  --glass-surface-soft: hsl(var(--glass-tint) / 0.42);
-  --glass-surface-strong: hsl(258 18% 11% / 0.8);
-  --glass-edge: hsl(255 40% 92% / 0.15);
+  /* 表面回到蓝灰中性轴：色彩属于环境与状态，不属于每一张容器。 */
+  --glass-tint: 236 14% 15%;
+  --glass-surface: hsl(var(--glass-tint) / 0.64);
+  --glass-surface-soft: hsl(var(--glass-tint) / 0.34);
+  --glass-surface-strong: hsl(236 16% 12% / 0.88);
+  --glass-edge: hsl(230 24% 96% / 0.12);
   --glass-edge-strong: hsl(var(--glass-accent) / 0.55);
 
   /*
    * 边缘的**厚度**两条：顶部接住光，底部背光。
    * 只有顶光没有底暗时，一张卡片读起来是「描了边的矩形」而不是「一片玻璃」。
    */
-  --glass-highlight: hsl(0 0% 100% / 0.07);
-  --glass-shade: hsl(258 40% 3% / 0.45);
+  --glass-highlight: hsl(0 0% 100% / 0.08);
+  --glass-shade: hsl(230 40% 2% / 0.32);
 
   /* `saturate()` 收到 118%/126%：模糊是为了分层，不是为了增艳。 */
   --glass-blur: blur(24px) saturate(118%);
   --glass-blur-strong: blur(32px) saturate(126%);
   --glass-shadow:
-    0 24px 70px hsl(262 50% 2% / 0.5), inset 0 1px 0 var(--glass-highlight),
+    0 20px 56px hsl(230 48% 2% / 0.38), inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 var(--glass-shade);
+  /* 浮层比一级工作面更集中；普通内容面不接这档高度。 */
+  --glass-float-shadow:
+    0 18px 48px hsl(230 48% 2% / 0.48), inset 0 1px 0 var(--glass-highlight),
     inset 0 -1px 0 var(--glass-shade);
 
-  --radius-control: 12px;
-  --radius-card: 16px;
-  --radius-panel: 20px;
-  --radius-modal: 22px;
-  --hover-bg: hsl(0 0% 100% / 0.08);
-  --active-bg: hsl(var(--glass-accent) / 0.2);
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-panel: 18px;
+  --radius-modal: 18px;
+  --hover-bg: hsl(0 0% 100% / 0.07);
+  --active-bg: hsl(var(--glass-accent) / 0.18);
   --card-hover-border: hsl(var(--glass-accent) / 0.62);
   --focus-ring: 2px solid hsl(var(--glass-accent) / 0.75);
   --shadow-sm: 0 4px 14px hsl(270 60% 2% / 0.22);
@@ -90,8 +94,8 @@
 
   background-color: hsl(var(--glass-canvas));
   background-image:
-    radial-gradient(circle at 72% 16%, hsl(var(--glass-aurora) / 0.16), transparent 34%),
-    radial-gradient(circle at 14% 84%, hsl(var(--glass-orbit) / 0.13), transparent 38%),
+    radial-gradient(circle at 78% 8%, hsl(var(--glass-aurora) / 0.1), transparent 32%),
+    radial-gradient(circle at 8% 94%, hsl(var(--glass-orbit) / 0.08), transparent 34%),
     linear-gradient(
       145deg,
       hsl(var(--glass-canvas-far)),
@@ -106,26 +110,29 @@
    * 亮色面板与底几乎同色，「两块玻璃浮在渐变底上」整个看不出来，
    * 而那正是这个风格存在的理由。底压深、面板提亮，明度差才拉得开。
    */
-  --glass-canvas: 258 26% 88%;
-  --glass-canvas-far: 252 30% 92%;
-  --glass-canvas-near: 270 26% 85%;
-  --glass-aurora: 258 45% 62%;
-  --glass-orbit: 218 42% 58%;
+  --glass-canvas: 230 20% 94%;
+  --glass-canvas-far: 245 28% 97%;
+  --glass-canvas-near: 218 18% 92%;
+  --glass-aurora: 252 38% 68%;
+  --glass-orbit: 202 30% 66%;
   /* 亮色下白字要更深的底：这一档实测 7.28:1。 */
   --glass-accent: 258 58% 50%;
   /* 同样压暗 5 点、饱和提 4 点，白字实测 8.53:1。 */
   --glass-accent-hover: 258 62% 45%;
   /* 按下去那一档，白字实测 9.87:1。 */
   --glass-accent-active: 258 64% 40%;
-  --glass-tint: 264 30% 97%;
-  --glass-surface: hsl(var(--glass-tint) / 0.72);
-  --glass-surface-soft: hsl(var(--glass-tint) / 0.5);
-  --glass-surface-strong: hsl(268 40% 99% / 0.82);
-  --glass-edge: hsl(258 32% 32% / 0.14);
-  --glass-highlight: hsl(0 0% 100% / 0.66);
-  --glass-shade: hsl(258 30% 40% / 0.1);
+  --glass-tint: 240 30% 99%;
+  --glass-surface: hsl(var(--glass-tint) / 0.74);
+  --glass-surface-soft: hsl(var(--glass-tint) / 0.48);
+  --glass-surface-strong: hsl(240 40% 99% / 0.9);
+  --glass-edge: hsl(230 24% 28% / 0.1);
+  --glass-highlight: hsl(0 0% 100% / 0.78);
+  --glass-shade: hsl(230 26% 36% / 0.08);
   --glass-shadow:
-    0 24px 70px hsl(258 40% 32% / 0.14), inset 0 1px 0 var(--glass-highlight),
+    0 18px 52px hsl(230 30% 34% / 0.12), inset 0 1px 0 var(--glass-highlight),
+    inset 0 -1px 0 var(--glass-shade);
+  --glass-float-shadow:
+    0 18px 46px hsl(230 30% 28% / 0.18), inset 0 1px 0 var(--glass-highlight),
     inset 0 -1px 0 var(--glass-shade);
 }
 
@@ -149,7 +156,7 @@ html[data-native-style='liquid-glass'] body::after {
   content: '';
   pointer-events: none;
   filter: blur(90px);
-  opacity: 0.22;
+  opacity: 0.12;
 }
 
 html[data-native-style='liquid-glass'] body::before {
@@ -167,7 +174,7 @@ html[data-native-style='liquid-glass'] body::after {
 /* 亮色底上同样的光斑更抢眼，再压一档。 */
 html[data-native-style='liquid-glass'][data-scheme='light'] body::before,
 html[data-native-style='liquid-glass'][data-scheme='light'] body::after {
-  opacity: 0.2;
+  opacity: 0.08;
 }
 
 html[data-native-style='liquid-glass'] #root {
@@ -175,19 +182,27 @@ html[data-native-style='liquid-glass'] #root {
   z-index: 1;
 }
 
-/* 一级工作面：左右两列必须是同一种材料，只用透明度区分导航与内容。 */
+/* 一级工作面：一块玻璃只声明一次高度，不再用整圈描边叠宽阴影。 */
 html[data-native-style='liquid-glass'] :where(.ant-layout-sider, main) {
-  border: 1px solid var(--glass-edge);
+  border-color: transparent;
   background: var(--glass-surface);
   box-shadow: var(--glass-shadow);
   backdrop-filter: var(--glass-blur-strong);
   -webkit-backdrop-filter: var(--glass-blur-strong);
 }
 
-/* 二级承载面：卡片、输入和浮层共享边缘高光，不各自发明一种“玻璃”。 */
+/* 普通内容面留在工作区里，不冒充悬浮在窗口上方的另一块玻璃。 */
+html[data-native-style='liquid-glass'] .ant-card {
+  border-color: transparent;
+  background: var(--glass-surface-soft);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* 只有真正离开内容流的浮层使用强玻璃和独立高度。 */
 html[data-native-style='liquid-glass']
   :where(
-    .ant-card,
     .ant-modal-content,
     .ant-drawer-content,
     .ant-popover-inner,
@@ -195,9 +210,9 @@ html[data-native-style='liquid-glass']
     .ant-select-dropdown,
     .ant-picker-dropdown .ant-picker-panel-container
   ) {
-  border: 1px solid var(--glass-edge);
+  border-color: transparent;
   background: var(--glass-surface-strong);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--glass-float-shadow);
   backdrop-filter: var(--glass-blur-strong);
   -webkit-backdrop-filter: var(--glass-blur-strong);
 }
@@ -213,15 +228,23 @@ html[data-native-style='liquid-glass']
     .ant-table,
     .ant-list-bordered
   ) {
-  border-color: var(--glass-edge);
+  border-color: transparent;
   background: var(--glass-surface-soft);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
-html[data-native-style='liquid-glass'] :where(.ant-btn-default, .ant-btn-text) {
-  border-color: var(--glass-edge);
-  background: hsl(0 0% 100% / 0.035);
+/* 文本按钮与图标按钮靠内容、hover 与焦点表达可操作性，不常驻一圈玻璃边。 */
+html[data-native-style='liquid-glass'] :where(.ant-btn-text, .ant-btn-icon-only) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-native-style='liquid-glass']
+  :where(.ant-btn-text, .ant-btn-icon-only):not(:disabled):hover {
+  border-color: transparent;
+  background: var(--hover-bg);
 }
 
 /*

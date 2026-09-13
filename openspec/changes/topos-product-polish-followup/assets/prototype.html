@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Topos 产品界面一致性初稿</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light;
+        --bg: #f3f4f6;
+        --card: #fff;
+        --text: #202124;
+        --sub: #72757d;
+        --line: #e6e7ea;
+        --soft: #f5f6f7;
+        --green: #16794b;
+        --green-bg: #eaf6ef;
+        --shadow: 0 22px 60px rgba(20, 24, 32, 0.16);
+      }
+      html[data-scheme='dark'] {
+        color-scheme: dark;
+        --bg: #151618;
+        --card: #1d1f22;
+        --text: #f4f4f5;
+        --sub: #a4a7ad;
+        --line: #34373c;
+        --soft: #292c31;
+        --green: #70d5a2;
+        --green-bg: #173c2b;
+        --shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+      }
+      body {
+        margin: 0;
+        width: 1440px;
+        height: 900px;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+      }
+      .shell {
+        display: grid;
+        grid-template-columns: 76px 1fr;
+        height: 100%;
+      }
+      aside {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+        padding: 28px 12px;
+        border-right: 1px solid var(--line);
+        background: var(--card);
+      }
+      .logo {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #fff;
+        object-fit: cover;
+      }
+      .nav {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        color: var(--sub);
+      }
+      .nav.active {
+        background: var(--soft);
+        color: var(--text);
+      }
+      main {
+        padding: 42px 52px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 26px;
+      }
+      .lede {
+        margin-top: 6px;
+        color: var(--sub);
+      }
+      .board {
+        display: grid;
+        grid-template-columns: 1.2fr 0.8fr;
+        gap: 28px;
+        margin-top: 30px;
+      }
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--card);
+        overflow: hidden;
+      }
+      .panel h2 {
+        padding: 20px 22px 14px;
+        font-size: 16px;
+      }
+      .head,
+      .row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 120px 112px;
+        align-items: center;
+        gap: 16px;
+        padding: 11px 22px;
+      }
+      .head {
+        color: var(--sub);
+        font-size: 12px;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+      .row + .row {
+        border-top: 1px solid var(--line);
+      }
+      .identity {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+      }
+      .avatar {
+        display: grid;
+        place-items: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: var(--soft);
+        font-weight: 700;
+      }
+      .identity span {
+        display: block;
+        color: var(--sub);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tag {
+        justify-self: start;
+        display: inline-flex;
+        align-items: center;
+        width: max-content;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: var(--green-bg);
+        color: var(--green);
+        font-size: 12px;
+      }
+      button {
+        height: 32px;
+        padding: 0 13px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--text);
+        font: inherit;
+      }
+      button[disabled] {
+        color: var(--sub);
+        background: var(--soft);
+      }
+      .cap {
+        padding: 20px 22px 22px;
+      }
+      .cap-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .cap-title strong {
+        font-size: 17px;
+      }
+      .cap p {
+        margin-top: 18px;
+        color: var(--sub);
+      }
+      .modal {
+        position: absolute;
+        right: 52px;
+        bottom: 40px;
+        width: 560px;
+        height: 390px;
+        border-radius: 18px;
+        background: var(--card);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .modal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 68px;
+        padding: 0 24px;
+      }
+      .close {
+        border: 0;
+        padding: 0;
+        width: 34px;
+        font-size: 24px;
+        color: var(--sub);
+      }
+      .scroll {
+        height: 322px;
+        margin-right: 8px;
+        overflow-y: scroll;
+        padding: 0 16px 24px 24px;
+        scrollbar-width: thin;
+        scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent;
+      }
+      .scroll section {
+        padding: 16px 0 22px;
+        border-top: 1px solid var(--line);
+      }
+      .scroll p {
+        margin-top: 8px;
+        color: var(--sub);
+      }
+      .scroll::after {
+        content: '';
+        display: block;
+        height: 260px;
+      }
+      .note {
+        position: absolute;
+        left: 128px;
+        bottom: 48px;
+        max-width: 510px;
+        color: var(--sub);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside>
+        <img
+          class="logo"
+          src="../../../../packages/topos-app/src/assets/xiangwai-white-background-mark.png"
+          alt=""
+        />
+        <div class="nav active">＋</div>
+        <div class="nav">▦</div>
+        <div class="nav">◎</div>
+        <div class="nav">◫</div>
+        <div class="nav">⌁</div>
+      </aside>
+      <main>
+        <h1>Agent 与助理通道</h1>
+        <p class="lede">状态、动作和术语回到同一套产品语言。</p>
+        <div class="board">
+          <section class="panel">
+            <h2>发现本机 Agent</h2>
+            <div class="head"><span>Agent</span><span>状态</span><span>操作</span></div>
+            <div class="row">
+              <div class="identity">
+                <div class="avatar">C</div>
+                <div><strong>Claude Code</strong><span>/usr/local/bin/claude · 2.1.269</span></div>
+              </div>
+              <span class="tag">已验证</span><button>创建 Agent</button>
+            </div>
+            <div class="row">
+              <div class="identity">
+                <div class="avatar">◉</div>
+                <div><strong>Codex</strong><span>/usr/local/bin/codex · 0.154.0</span></div>
+              </div>
+              <span class="tag">已验证</span><button disabled>已添加</button>
+            </div>
+          </section>
+          <section class="panel cap">
+            <div class="cap-title"><strong>助理通道</strong><span class="tag">已启用</span></div>
+            <p>连接消息通道并管理跨端任务投递。</p>
+            <p>与 MCP 外部工具连接器分开命名，避免把消息入口误认为工具服务。</p>
+          </section>
+        </div>
+        <p class="note">
+          滚动轨道进入右侧边槽；正文保持原有阅读宽度，标题与关闭按钮固定且不再同轴拥挤。
+        </p>
+        <section class="modal">
+          <header class="modal-head">
+            <h2>专家团详情</h2>
+            <button class="close" aria-label="关闭">×</button>
+          </header>
+          <div class="scroll">
+            <section>
+              <strong>能力介绍</strong>
+              <p>成员围绕同一目标分工协作，过程与结果保留在当前任务中。</p>
+            </section>
+            <section>
+              <strong>擅长领域</strong>
+              <p>研究、规划、实现、复核与交付。</p>
+            </section>
+            <section>
+              <strong>团队成员</strong>
+              <p>主协调 Agent 与两位执行成员。</p>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

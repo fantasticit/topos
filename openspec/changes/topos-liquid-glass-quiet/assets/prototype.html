@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="zh-CN" data-native-style="liquid-glass" data-scheme="light" data-ux-proposal="quiet">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>液态玻璃降噪重设计 · UX 初稿</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <link
+      rel="stylesheet"
+      href="../../../../packages/topos-app/src/shared/theme/liquid-glass.css"
+    />
+    <link rel="stylesheet" href="proposal.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body,
+      #root {
+        width: 100%;
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        overflow: hidden;
+        font-family: var(--font);
+        color: hsl(var(--foreground));
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      #root {
+        display: flex;
+        padding: 12px;
+        gap: 10px;
+      }
+      .ant-layout-sider,
+      main {
+        border: 1px solid var(--glass-edge);
+        background: var(--glass-surface);
+        backdrop-filter: var(--glass-blur-strong);
+        -webkit-backdrop-filter: var(--glass-blur-strong);
+      }
+      .ant-layout-sider {
+        width: 276px;
+        flex: none;
+        border-radius: var(--radius-panel);
+        padding: 20px 14px 14px;
+        display: flex;
+        flex-direction: column;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 8px 18px;
+      }
+      .brand img {
+        width: 28px;
+        height: 28px;
+        border-radius: var(--radius-chip);
+      }
+      .brand strong {
+        display: block;
+        font-size: var(--fs-md);
+      }
+      .brand small {
+        display: block;
+        color: hsl(var(--subtle));
+      }
+      .newTask {
+        height: 42px;
+        border: 0;
+        border-radius: var(--radius-control);
+        background: hsl(var(--glass-accent));
+        color: hsl(var(--glass-accent-text));
+        font-weight: 600;
+      }
+      nav {
+        display: grid;
+        gap: 3px;
+        margin-top: 18px;
+      }
+      .navRow {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-height: 40px;
+        padding: 0 10px;
+        border-radius: var(--radius-control);
+      }
+      .navRow.current {
+        background: var(--active-bg);
+        font-weight: 600;
+      }
+      .navIcon {
+        width: 18px;
+        text-align: center;
+        color: hsl(var(--foreground) / 0.66);
+      }
+      .workspaceHead {
+        display: flex;
+        align-items: center;
+        margin: 26px 9px 8px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+      .workspaceRow {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 38px;
+        padding: 0 10px;
+        border-radius: var(--radius-control);
+        background: var(--hover-bg);
+      }
+      .count {
+        margin-left: auto;
+        min-width: 22px;
+        padding: 1px 6px;
+        border-radius: var(--radius-pill);
+        text-align: center;
+        background: hsl(var(--foreground) / 0.06);
+      }
+      .session {
+        padding: 8px 12px;
+        color: hsl(var(--foreground) / 0.72);
+      }
+      .session small {
+        float: right;
+        color: hsl(var(--subtle));
+      }
+      .settings {
+        margin-top: auto;
+        width: max-content;
+        padding: 7px 10px;
+      }
+      main {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        border-radius: var(--radius-panel);
+        overflow: hidden;
+      }
+      .transcript {
+        height: 100%;
+        padding: 32px clamp(32px, 8vw, 120px) 240px;
+      }
+      .message {
+        display: flex;
+        gap: 12px;
+        max-width: 820px;
+        margin-top: 150px;
+      }
+      .avatar {
+        width: 28px;
+        height: 28px;
+        flex: none;
+        border-radius: var(--radius-pill);
+        overflow: hidden;
+      }
+      .avatar img {
+        width: 100%;
+        height: 100%;
+      }
+      .message h2 {
+        margin: 2px 0 14px;
+        font-size: var(--fs-md);
+      }
+      .meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: hsl(var(--subtle));
+        margin-bottom: 12px;
+      }
+      .ant-card {
+        width: min(680px, 100%);
+        min-height: 130px;
+        border: 1px solid var(--glass-edge);
+        border-radius: var(--radius-card);
+        background: var(--glass-surface-strong);
+        box-shadow: var(--glass-shadow);
+        backdrop-filter: var(--glass-blur);
+      }
+      .cardLine {
+        height: 12px;
+        margin: 18px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--foreground) / 0.055);
+      }
+      .cardLine.short {
+        width: 46%;
+      }
+      .composerWrap {
+        position: absolute;
+        left: clamp(32px, 6vw, 94px);
+        right: clamp(32px, 6vw, 94px);
+        bottom: 24px;
+      }
+      .pickerPanel {
+        position: absolute;
+        left: 14px;
+        bottom: calc(100% + 10px);
+        width: 410px;
+        padding: 8px;
+        border: 1px solid var(--glass-edge);
+        border-radius: var(--radius-panel);
+        background: var(--glass-surface-strong);
+        box-shadow: var(--glass-shadow);
+        backdrop-filter: var(--glass-blur-strong);
+      }
+      .pickerLabel {
+        padding: 5px 10px 7px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+        font-weight: 600;
+      }
+      .pickerRow {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 44px;
+        padding: 6px 10px;
+        border: 1px solid var(--glass-edge);
+        border-radius: var(--radius-control);
+        background: transparent;
+        text-align: left;
+      }
+      .pickerRow + .pickerRow {
+        margin-top: 2px;
+      }
+      .pickerRow.active {
+        background: var(--active-bg);
+      }
+      .pickerLogo {
+        display: grid;
+        place-items: center;
+        width: 25px;
+        height: 25px;
+        border-radius: var(--radius-chip);
+        background: hsl(var(--foreground) / 0.06);
+      }
+      .pickerSummary {
+        margin-left: auto;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+      .pickerRule {
+        height: 1px;
+        margin: 7px 10px;
+        background: hsl(var(--border));
+      }
+      [data-composer='true'] {
+        border: 1px solid var(--glass-edge-strong);
+        border-radius: 22px;
+        background: var(--glass-surface-strong);
+        box-shadow: var(--glass-shadow);
+        overflow: hidden;
+        backdrop-filter: var(--glass-blur-strong);
+      }
+      [data-composer-body='true'] {
+        min-height: 124px;
+        padding: 18px 18px 10px;
+        border: 1px solid var(--glass-edge-strong);
+        border-radius: 22px;
+        background: var(--glass-surface-strong);
+        box-shadow: var(--shadow-md);
+      }
+      .editor {
+        min-height: 56px;
+        font-size: var(--fs-base);
+      }
+      .mention {
+        padding: 2px 7px;
+        border-radius: var(--radius-chip);
+        background: hsl(var(--tone-amber) / 0.12);
+      }
+      .toolbar {
+        display: flex;
+        align-items: center;
+        margin-top: 10px;
+      }
+      .ant-btn-text,
+      .ant-btn-icon-only {
+        border: 1px solid var(--glass-edge);
+        border-radius: var(--radius-control);
+        background: hsl(0 0% 100% / 0.035);
+      }
+      .ant-btn-icon-only {
+        width: 34px;
+        height: 34px;
+        margin-right: 6px;
+      }
+      .send {
+        margin-left: auto;
+        width: 38px;
+        height: 38px;
+        border: 0;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--glass-accent));
+        color: hsl(var(--glass-accent-text));
+      }
+      .grant {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-height: 34px;
+        padding: 5px 12px;
+        border-top: 1px solid hsl(var(--border));
+        background: hsl(var(--tone-amber) / 0.05);
+        color: hsl(var(--foreground) / 0.66);
+        font-size: var(--fs-xs);
+      }
+      .grant strong {
+        color: hsl(var(--foreground) / 0.88);
+      }
+      .grantAction {
+        margin-left: auto;
+        border: 0;
+        background: transparent;
+        color: hsl(var(--foreground) / 0.66);
+      }
+      .draftBadge {
+        position: fixed;
+        top: 22px;
+        right: 24px;
+        padding: 5px 9px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--card) / 0.7);
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <aside class="ant-layout-sider">
+        <div class="brand">
+          <img
+            src="../../../../packages/topos-app/src/assets/xiangwai-white-background-mark.png"
+            alt=""
+          />
+          <div><strong>象外</strong><small>万象之外，自有其序</small></div>
+        </div>
+        <button class="newTask">＋&nbsp; 新建任务</button>
+        <nav>
+          <div class="navRow"><span class="navIcon">◇</span>助理</div>
+          <div class="navRow"><span class="navIcon">▦</span>插件</div>
+          <div class="navRow"><span class="navIcon">▥</span>我的文件</div>
+          <div class="navRow"><span class="navIcon">◎</span>专家与技能</div>
+          <div class="navRow"><span class="navIcon">♧</span>Agent 协作</div>
+          <div class="navRow"><span class="navIcon">▤</span>知识库</div>
+          <div class="navRow"><span class="navIcon">◷</span>定时任务</div>
+        </nav>
+        <div class="workspaceHead">工作区（1）· 任务（1）</div>
+        <div class="workspaceRow">
+          <span>▱</span><strong>topos</strong><span class="count">1</span>
+        </div>
+        <div class="session">
+          <span class="mention">@Codex</span>&nbsp; 你好 <small>1 分钟前</small>
+        </div>
+        <button class="settings ant-btn-text">设置</button>
+      </aside>
+      <main>
+        <div class="transcript">
+          <div class="message">
+            <span class="avatar"
+              ><img
+                src="../../../../packages/topos-app/src/assets/xiangwai-white-background-mark.png"
+                alt=""
+            /></span>
+            <div style="flex: 1">
+              <h2>象外</h2>
+              <div class="meta">✓ <span>任务列表&nbsp; 1/1</span></div>
+              <div class="ant-card">
+                <div class="cardLine short"></div>
+                <div class="cardLine"></div>
+                <div class="cardLine" style="width: 68%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="composerWrap">
+          <div class="pickerPanel">
+            <div class="pickerLabel">执行 Agent</div>
+            <button class="pickerRow active ant-btn-text">
+              <span class="pickerLogo">◉</span><strong>象外</strong
+              ><span class="pickerSummary">内置</span>
+            </button>
+            <button class="pickerRow ant-btn-text">
+              <span class="pickerLogo">✦</span><strong>Gemini CLI</strong>
+            </button>
+            <button class="pickerRow ant-btn-text">
+              <span class="pickerLogo">C</span><strong>Claude Code</strong>
+            </button>
+            <button class="pickerRow ant-btn-text">
+              <span class="pickerLogo">◎</span><strong>Codex</strong>
+            </button>
+            <div class="pickerRule"></div>
+            <button class="pickerRow ant-btn-text">
+              <span class="pickerLogo">＋</span><span>配置外部 Agent</span>
+            </button>
+          </div>
+          <form data-composer="true">
+            <div data-composer-body="true">
+              <div class="editor"><span class="mention">@Codex</span>&nbsp; @</div>
+              <div class="toolbar">
+                <button class="ant-btn-icon-only">＋</button
+                ><button class="ant-btn-icon-only">⌕</button><button class="send">↑</button>
+              </div>
+            </div>
+            <div class="grant">
+              <span>♢</span
+              ><span
+                >发送后立即授权 <strong>Codex</strong> 执行本次任务，范围为<strong
+                  >不受限制</strong
+                ></span
+              ><button class="grantAction">查看并调整⌄</button>
+            </div>
+          </form>
+        </div>
+      </main>
+      <div class="draftBadge">UX 初稿 · 液态玻璃降噪</div>
+    </div>
+    <script>
+      const scheme = new URLSearchParams(location.search).get('scheme') || 'light';
+      document.documentElement.dataset.scheme = scheme;
+    </script>
+  </body>
+</html>

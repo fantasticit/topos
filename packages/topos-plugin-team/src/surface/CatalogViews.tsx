@@ -147,7 +147,9 @@ export function AgentCatalogView(props: {
             {runtimeText(row)}
           </span>
           <span>{row.description}</span>
-          <Tag color="success">可用</Tag>
+          <Tag className={styles.statusTag ?? ''} color="success">
+            可用
+          </Tag>
           {row.profile === undefined ? (
             <span />
           ) : (

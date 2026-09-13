@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentAvatarProvider } from '@topos/ui/agent.js';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { CollaborationPane } from '@/surface/CollaborationPane.js';
 import { agentIdentitiesOf } from '@/surface/entry.js';
@@ -33,6 +36,54 @@ describe('Agent 协作页面', () => {
     render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
 
     expect(screen.queryByRole('button', { name: '搜索协作内容' })).toBeNull();
+  });
+
+  it('可用状态使用紧凑 Tag，不被行内 span 布局拉伸', async () => {
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        agentIdentities={[{ id: 'member-a', displayName: '成员甲' }]}
+        teams={[]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Agent' }));
+    await screen.findByText('可用');
+    const sheet = readFileSync(
+      path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        '../../src/surface/collaboration-pane.module.css',
+      ),
+      'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+    const statusRule = sheet.match(/\.statusTag\s*\{([^}]*)\}/u)?.[1] ?? '';
+
+    expect(document.querySelector('.ant-tag')).not.toBeNull();
+    expect(statusRule).toMatch(/justify-self:\s*start/u);
+    expect(statusRule).toMatch(/width:\s*max-content/u);
+  });
+
+  it('本机 Agent 行的创建操作在亮色下不使用黑色主按钮', async () => {
+    const localService: CollaborationService = {
+      ...service,
+      discoverLocal: vi.fn(async () => [
+        {
+          provider: 'claude-code' as const,
+          command: 'claude',
+          displayName: 'Claude Code',
+          version: '2.1.266',
+        },
+      ]),
+    };
+    render(<CollaborationPane service={localService} workspaceId="w1" experts={[]} teams={[]} />);
+    await userEvent.click(screen.getByRole('button', { name: '本机发现' }));
+
+    expect(
+      (await screen.findByRole('button', { name: '创建 Agent' })).classList.contains(
+        'ant-btn-primary',
+      ),
+    ).toBe(false);
   });
 
   it('导航数量与 Agent 目录使用同一可展示集合', async () => {

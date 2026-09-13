@@ -132,11 +132,19 @@
 }
 
 .ant-modal-root .ant-modal-wrap .ant-modal.ant-modal > * > .ant-modal-body {
+  --modal-body-inline-end: var(--space-panel);
   flex: 1 1 auto;
   min-height: 0;
+  margin-inline-end: calc(var(--modal-body-inline-end) * -1);
+  padding-inline-end: var(--modal-body-inline-end);
   overflow-y: auto;
   /* 滚到尽头时不要把滚动继续传给背后的页面。 */
   overscroll-behavior: contain;
+}
+
+/* 容器与正文共用同一枚水平间距 token，小窗口也不会错位。 */
+.ant-modal-root .ant-modal-wrap .ant-modal.ant-modal > .ant-modal-container {
+  padding-inline: var(--space-panel);
 }
 
 /* 保持正文纯色：local/scroll 背景在 WebKit 的滚动条预留区会留下阴影残块。 */
