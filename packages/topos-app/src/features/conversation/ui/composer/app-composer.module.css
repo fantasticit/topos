@@ -186,17 +186,27 @@
     width: 100%;
     max-width: none;
   }
+
+  .footer {
+    flex: 1 1 auto;
+  }
 }
 
 .footer {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
+  min-width: 0;
+  width: auto;
   margin: 0;
-  padding: 3px 16px 4px;
+  padding: 0;
   background: transparent;
-  flex-wrap: wrap;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+}
+
+.footer > * {
+  min-width: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

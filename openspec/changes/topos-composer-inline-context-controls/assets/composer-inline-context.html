@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      document.documentElement.dataset.scheme = new URLSearchParams(location.search).get('scheme') || 'light';
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 40px; display: grid; gap: 32px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font-sans); }
+      .board { width: 920px; max-width: 100%; margin: auto; }
+      .label { margin: 0 0 12px; color: hsl(var(--muted-foreground)); font-size: 13px; }
+      .composer { border: 1px solid hsl(var(--border)); border-radius: 24px; padding: 20px 24px 14px; background: hsl(var(--card)); box-shadow: var(--shadow-sm); }
+      .placeholder { min-height: 112px; color: hsl(var(--muted-foreground)); font-size: 15px; }
+      .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .group { min-width: 0; display: flex; align-items: center; gap: 8px; }
+      button { height: 34px; border: 0; border-radius: var(--radius-control); padding: 0 10px; background: transparent; color: inherit; font: inherit; white-space: nowrap; }
+      button:hover { background: hsl(var(--muted)); }
+      .icon { width: 34px; padding: 0; font-size: 20px; }
+      .send { width: 36px; height: 36px; border-radius: 999px; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+      .context { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+      .narrow { width: 440px; }
+      .narrow .toolbar { align-items: flex-end; flex-wrap: wrap; }
+      .narrow .group { width: 100%; }
+      .narrow .submit { justify-content: flex-end; }
+      @media (max-width: 540px) { body { padding: 20px; } }
+    </style>
+  </head>
+  <body>
+    <section class="board">
+      <p class="label">标准宽度 · 工作区与权限紧接附件</p>
+      <div class="composer">
+        <div class="placeholder">输入任务描述；@ 引用文件，/ 调用技能与专家</div>
+        <div class="toolbar">
+          <div class="group">
+            <button class="icon" aria-label="添加">＋</button><button class="icon" aria-label="附件">⌕</button>
+            <button class="context">▱&nbsp; topos⌄</button><button>♢&nbsp; 完全访问⌄</button>
+          </div>
+          <div class="group submit"><button>deepseek-flash⌄</button><button class="send">↑</button></div>
+        </div>
+      </div>
+    </section>
+    <section class="board narrow">
+      <p class="label">窄宽度 · 两组在输入框内换行</p>
+      <div class="composer">
+        <div class="placeholder">继续描述任务…</div>
+        <div class="toolbar">
+          <div class="group">
+            <button class="icon">＋</button><button class="icon">⌕</button><button class="context">▱&nbsp; 很长的工作区名称⌄</button><button>♢&nbsp; 完全访问⌄</button>
+          </div>
+          <div class="group submit"><button>deepseek-flash⌄</button><button class="send">↑</button></div>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>

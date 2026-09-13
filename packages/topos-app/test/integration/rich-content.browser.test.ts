@@ -117,16 +117,32 @@ it('资料库操作垂直居中，双击图片打开预览，HTML 在 iframe 渲
   }
 });
 
-it('输入框配置位于主操作下方，附件菜单与发送在窄屏仍可用', async () => {
+it('工作区与权限在附件右侧的输入框操作栏内，窄屏仍可用', async () => {
   for (const width of [1000, 400]) {
     const page = await browser.newPage({ viewport: { width, height: 750 } });
     try {
       await page.goto(`${baseUrl}test/rich-content.html?surface=composer`, { timeout: 15000 });
       const send = page.locator('[data-composer-send="send"]');
       await send.waitFor();
-      const footer = await page.locator('[data-composer-footer]').boundingBox();
-      const button = await send.boundingBox();
-      expect(footer!.y).toBeGreaterThanOrEqual(button!.y + button!.height);
+      const left = page.locator('[data-composer-tools="left"]');
+      const footer = page.locator('[data-composer-footer]');
+      expect(await footer.isVisible()).toBe(true);
+      expect(await footer.evaluate((node) => node.parentElement?.dataset.composerTools)).toBe('left');
+      expect(
+        await left.evaluate((node) => {
+          const attachment = node.querySelector('[data-composer-attach]');
+          const context = node.querySelector('[data-composer-footer]');
+          if (attachment === null || context === null) {
+            return false;
+          }
+          return Boolean(
+            attachment.compareDocumentPosition(context) & Node.DOCUMENT_POSITION_FOLLOWING,
+          );
+        }),
+      ).toBe(true);
+      expect(await left.locator('[data-workspace-pick]').isVisible()).toBe(true);
+      expect(await left.locator('[data-permission-pick]').isVisible()).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect(await page.getByRole('button', { name: '上传附件', exact: true }).isVisible()).toBe(
         true,
       );

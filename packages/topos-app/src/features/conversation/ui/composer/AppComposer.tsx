@@ -891,15 +891,23 @@ export function AppComposer(props: {
                     onAttached={placeMention}
                   />
                 )}
+                <ComposerFooter
+                  external={recipient !== undefined}
+                  workspaceId={props.workspaceId}
+                  workspaces={workspaces}
+                  sandboxMode={props.sandboxMode}
+                  dispatch={props.dispatch}
+                  onSelectWorkspace={props.onSelectWorkspace}
+                  onCreateWorkspace={props.onCreateWorkspace}
+                  onRevealWorkspace={props.onRevealWorkspace}
+                />
                 {/*
                  * **紧挨着「+」**：那个按钮是"去召唤"，这枚芯片是"现在带着谁"，
                  * 一件事的两半。此前它自成一行夹在工具条与页脚之间，用户要在两处
                  * 各看一眼才知道这次运行是怎么配的。
                  *
-                 * 仍然**不进 `[data-composer-footer]`**：那一排两格是常驻的
-                 * （工作区、权限），而召唤只有一态才出现，混进去会让格数随会话变，
-                 * 而 `composer-team-removed.test.tsx` 把「恰好两格」钉成了规格。
-                 * 那条理由否掉的是页脚，不是工具条。
+                 * 召唤芯片不进 `[data-composer-footer]`：那一组只装常驻的工作区与权限，
+                 * 而召唤只有一态才出现。二者如今都在工具条左侧，但仍各守自己的语义组。
                  *
                  * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
                  */}
@@ -947,16 +955,6 @@ export function AppComposer(props: {
               </div>
             </div>
           </div>
-          <ComposerFooter
-            external={recipient !== undefined}
-            workspaceId={props.workspaceId}
-            workspaces={workspaces}
-            sandboxMode={props.sandboxMode}
-            dispatch={props.dispatch}
-            onSelectWorkspace={props.onSelectWorkspace}
-            onCreateWorkspace={props.onCreateWorkspace}
-            onRevealWorkspace={props.onRevealWorkspace}
-          />
           {/*
            * **这一条就是"这次要授权什么"的全部**：交给谁、什么范围、什么时候生效、
            * 管多久，一行说完；可改的那几格在展开态。它取代了从前散在两行的四样东西
@@ -1038,7 +1036,18 @@ function AnsweringComposer(props: {
               )}
             </div>
             <div className={styles.toolbar}>
-              <div className={styles.toolbarLeft} />
+              <div className={styles.toolbarLeft} data-composer-tools="left">
+                <ComposerFooter
+                  external={props.external}
+                  workspaceId={props.workspaceId}
+                  workspaces={props.workspaces}
+                  sandboxMode={props.sandboxMode}
+                  dispatch={props.dispatch}
+                  onSelectWorkspace={props.onSelectWorkspace}
+                  onCreateWorkspace={props.onCreateWorkspace}
+                  onRevealWorkspace={props.onRevealWorkspace}
+                />
+              </div>
               <div className={styles.toolbarRight}>
                 <NativeControls external={props.external === true}>
                   <ComposerModel
@@ -1064,16 +1073,6 @@ function AnsweringComposer(props: {
               </div>
             </div>
           </div>
-          <ComposerFooter
-            external={props.external}
-            workspaceId={props.workspaceId}
-            workspaces={props.workspaces}
-            sandboxMode={props.sandboxMode}
-            dispatch={props.dispatch}
-            onSelectWorkspace={props.onSelectWorkspace}
-            onCreateWorkspace={props.onCreateWorkspace}
-            onRevealWorkspace={props.onRevealWorkspace}
-          />
         </div>
       </form>
     </div>
