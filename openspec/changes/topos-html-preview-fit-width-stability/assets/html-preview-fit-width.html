@@ -6,27 +6,124 @@
     <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
     <title>HTML 预览适宽初稿</title>
     <style>
-      * { box-sizing: border-box; }
-      html, body { margin: 0; min-height: 100%; font-family: var(--font); }
-      body { background: hsl(var(--background)); color: hsl(var(--foreground)); padding: 40px; }
-      .title { margin: 0 0 8px; font-size: var(--fs-2xl); line-height: 1.4; }
-      .note { margin: 0 0 24px; color: hsl(var(--subtle)); font-size: var(--fs-sm); }
-      .layout { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 24px; }
-      .surface { min-width: 0; background: hsl(var(--card)); border-radius: var(--radius-panel); overflow: hidden; }
-      .head { padding: 16px; border-bottom: 1px solid hsl(var(--border)); font-weight: 600; }
-      .preview { padding: 16px; }
-      .switch { display: inline-flex; margin-bottom: 12px; border-radius: var(--radius-control); background: hsl(var(--muted)); padding: 2px; }
-      .switch span { padding: 5px 12px; border-radius: calc(var(--radius-control) - 2px); color: hsl(var(--subtle)); }
-      .switch .active { background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: var(--shadow-sm); }
-      .viewport { width: 100%; height: 460px; overflow: hidden; background: hsl(var(--muted)); }
-      .document { width: 100%; min-height: 100%; padding: 36px 40px; background: hsl(var(--card)); transform-origin: top left; }
-      .rule { width: 82px; height: 3px; background: hsl(var(--tone-rose)); margin-bottom: 34px; }
-      .document h2 { margin: 0 0 14px; font-size: var(--fs-3xl); line-height: 1.4; }
-      .document p { margin: 0 0 20px; color: hsl(var(--subtle)); font-size: var(--fs-base); line-height: 1.6; }
-      .band { height: 140px; margin-top: 34px; background: hsl(var(--muted)); }
-      .status { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: hsl(var(--tone-green)); font-size: var(--fs-sm); }
-      .status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-      @media (max-width: 820px) { body { padding: 24px; } .layout { grid-template-columns: 1fr; } }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        font-family: var(--font);
+      }
+      body {
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        padding: 40px;
+      }
+      .title {
+        margin: 0 0 8px;
+        font-size: var(--fs-2xl);
+        line-height: 1.4;
+      }
+      .note {
+        margin: 0 0 24px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-sm);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+        gap: 24px;
+      }
+      .surface {
+        min-width: 0;
+        background: hsl(var(--card));
+        border-radius: var(--radius-panel);
+        overflow: hidden;
+      }
+      .head {
+        padding: 16px;
+        border-bottom: 1px solid hsl(var(--border));
+        font-weight: 600;
+      }
+      .preview {
+        padding: 16px;
+      }
+      .switch {
+        display: inline-flex;
+        margin-bottom: 12px;
+        border-radius: var(--radius-control);
+        background: hsl(var(--muted));
+        padding: 2px;
+      }
+      .switch span {
+        padding: 5px 12px;
+        border-radius: calc(var(--radius-control) - 2px);
+        color: hsl(var(--subtle));
+      }
+      .switch .active {
+        background: hsl(var(--card));
+        color: hsl(var(--foreground));
+        box-shadow: var(--shadow-sm);
+      }
+      .viewport {
+        width: 100%;
+        height: 460px;
+        overflow: hidden;
+        background: hsl(var(--muted));
+      }
+      .document {
+        width: 100%;
+        min-height: 100%;
+        padding: 36px 40px;
+        background: hsl(var(--card));
+        transform-origin: top left;
+      }
+      .rule {
+        width: 82px;
+        height: 3px;
+        background: hsl(var(--tone-rose));
+        margin-bottom: 34px;
+      }
+      .document h2 {
+        margin: 0 0 14px;
+        font-size: var(--fs-3xl);
+        line-height: 1.4;
+      }
+      .document p {
+        margin: 0 0 20px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-base);
+        line-height: 1.6;
+      }
+      .band {
+        height: 140px;
+        margin-top: 34px;
+        background: hsl(var(--muted));
+      }
+      .status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+        color: hsl(var(--tone-green));
+        font-size: var(--fs-sm);
+      }
+      .status::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      @media (max-width: 820px) {
+        body {
+          padding: 24px;
+        }
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
     </style>
     <script>
       const scheme = new URLSearchParams(location.search).get('scheme');
@@ -43,8 +140,10 @@
           <div class="switch"><span class="active">适应宽度</span><span>原始尺寸</span></div>
           <div class="viewport">
             <article class="document">
-              <div class="rule"></div><h2>项目阶段复盘</h2>
-              <p>固定宽度报告按当前卡片宽度完整缩放，正文与图表不被裁切。</p><div class="band"></div>
+              <div class="rule"></div>
+              <h2>项目阶段复盘</h2>
+              <p>固定宽度报告按当前卡片宽度完整缩放，正文与图表不被裁切。</p>
+              <div class="band"></div>
             </article>
           </div>
           <div class="status">卡片尺寸变化后仍保持适宽</div>
@@ -56,8 +155,10 @@
           <div class="switch"><span class="active">适应宽度</span><span>原始尺寸</span></div>
           <div class="viewport">
             <article class="document">
-              <div class="rule"></div><h2>产业链结构分析</h2>
-              <p>面板宽度变化后重新测量；旧比例保留到新结果到达，避免内容跳大。</p><div class="band"></div>
+              <div class="rule"></div>
+              <h2>产业链结构分析</h2>
+              <p>面板宽度变化后重新测量；旧比例保留到新结果到达，避免内容跳大。</p>
+              <div class="band"></div>
             </article>
           </div>
           <div class="status">侧栏调整后仍完整可见</div>
