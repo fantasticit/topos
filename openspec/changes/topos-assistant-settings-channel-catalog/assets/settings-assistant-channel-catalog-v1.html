@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; font-family: var(--font); color: hsl(var(--foreground)); background: hsl(var(--background)); }
+      body { display: grid; place-items: center; min-height: 100vh; padding: var(--space-panel); }
+      .shell { display: grid; grid-template-columns: 220px 1fr; width: 1120px; height: 700px; overflow: hidden; border-radius: var(--radius-modal); background: hsl(var(--card)); box-shadow: var(--shadow-lg); }
+      nav { padding: var(--space-card); background: hsl(var(--background)); }
+      .drag { height: 32px; }
+      .group { margin: var(--space-card) 8px var(--card-content-gap); color: hsl(var(--subtle)); font-size: var(--fs-xs); }
+      .nav-item { min-height: 40px; display: flex; align-items: center; padding: 0 12px; border-radius: var(--radius-control); font-size: var(--fs-sm); }
+      .nav-item.active { background: var(--active-bg); font-weight: 600; }
+      main { min-width: 0; display: grid; grid-template-rows: auto 1fr; }
+      header { display: flex; align-items: center; justify-content: space-between; padding: 22px var(--space-panel) 18px; border-bottom: 1px solid hsl(var(--border)); }
+      header strong { display: block; font-size: var(--fs-xl); }
+      header span { display: block; margin-top: 4px; color: hsl(var(--subtle)); font-size: var(--fs-sm); }
+      .close { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: var(--radius-control); background: transparent; color: inherit; font-size: var(--fs-xl); }
+      .content { overflow: auto; padding: var(--space-panel); }
+      .intro { max-width: 70ch; margin: 0 0 var(--space-panel); color: hsl(var(--subtle)); line-height: 1.6; }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); overflow: hidden; }
+      article { min-height: 210px; padding: var(--space-card); }
+      article + article { border-left: 1px solid hsl(var(--border)); }
+      .title { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: var(--card-content-gap); }
+      .mark { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--radius-control); background: hsl(var(--muted)); font-weight: 700; }
+      h2 { margin: 0; font-size: var(--fs-lg); }
+      article p { min-height: 52px; margin: var(--card-section-gap) 0; color: hsl(var(--subtle)); line-height: 1.6; }
+      button { min-height: 36px; padding: 0 16px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-control); background: hsl(var(--card)); color: hsl(var(--foreground)); font: inherit; }
+      button.primary { border-color: hsl(var(--foreground)); background: hsl(var(--foreground)); color: hsl(var(--card)); }
+      .connected { display: flex; align-items: center; justify-content: space-between; gap: var(--card-content-gap); padding-top: var(--card-section-gap); border-top: 1px solid hsl(var(--border)); }
+      .controls { display: flex; align-items: center; gap: var(--card-content-gap); }
+      .switch { display: inline-flex; align-items: center; gap: 8px; color: hsl(var(--subtle)); }
+      .toggle { width: 34px; height: 20px; border-radius: var(--radius-pill); background: hsl(var(--foreground)); }
+      .note { margin-top: var(--space-panel); font-size: var(--fs-xs); color: hsl(var(--subtle)); }
+      .caption { position: fixed; inset: auto 24px 18px auto; color: hsl(var(--subtle)); font-size: var(--fs-2xs); }
+      @media (max-width: 820px) {
+        body { display: block; padding: 0; }
+        .shell { grid-template-columns: 1fr; width: 100%; height: 100vh; border-radius: 0; }
+        nav { display: none; }
+        .grid { grid-template-columns: 1fr; }
+        article + article { border-left: 0; border-top: 1px solid hsl(var(--border)); }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <nav>
+        <div class="drag"></div>
+        <div class="group">工作方式</div>
+        <div class="nav-item active">助理</div>
+        <div class="group">个性化</div>
+        <div class="nav-item">个人信息</div>
+        <div class="nav-item">外观</div>
+        <div class="nav-item">快捷键</div>
+        <div class="group">AI 与数据</div>
+        <div class="nav-item">模型</div>
+        <div class="nav-item">数据与安全</div>
+      </nav>
+      <main>
+        <header>
+          <div><strong>助理</strong><span>连接消息通道，在微信或飞书中交办任务</span></div>
+          <button class="close" aria-label="关闭">×</button>
+        </header>
+        <section class="content">
+          <p class="intro">选择一个消息通道即可开始使用。每个通道保留独立的持续对话，并沿用所选工作区、模型与执行权限。</p>
+          <div class="grid">
+            <article>
+              <div class="title"><div class="mark">微</div><h2>微信助理</h2><span></span></div>
+              <p>通过微信向助理发送任务，并将执行结果回复到绑定的本人账号。</p>
+              <div class="connected"><span>尚未连接</span><button class="primary">连接</button></div>
+            </article>
+            <article>
+              <div class="title"><div class="mark">飞</div><h2>飞书集成</h2><span></span></div>
+              <p>通过飞书机器人向助理发送任务，在私聊或提及机器人的群会话中接收回复。</p>
+              <div class="connected">
+                <span>已连接</span>
+                <div class="controls"><span class="switch">接收任务 <i class="toggle"></i></span><button>取消连接</button></div>
+              </div>
+            </article>
+          </div>
+          <p class="note">本机需保持运行并连接网络。通道的工作区、模型、权限与投递记录在当前页面直接管理。</p>
+        </section>
+      </main>
+    </div>
+    <div class="caption">S-AS-01 · v1 · 已确认 · 2026-09-13</div>
+  </body>
+</html>
