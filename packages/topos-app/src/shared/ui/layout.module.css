@@ -208,6 +208,13 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  /* Ant Layout.Sider 自带 200ms 宽度补间，不读取我们的 `--motion`。 */
+  .responsiveSider {
+    transition: none !important;
+  }
+}
+
 .dock {
   flex-shrink: 0;
   width: 100%;

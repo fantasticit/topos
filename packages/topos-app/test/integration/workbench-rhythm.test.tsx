@@ -53,6 +53,7 @@ describe('新建任务工作台', () => {
     const sidebar = source('shared/ui/sidebar.module.css');
     const nav = source('app/shell/nav-item.module.css');
     const tokens = source('shared/theme/tokens.css');
+    const layout = source('shared/ui/layout.module.css');
     const composer = source('features/conversation/ui/composer/app-composer.module.css');
 
     expect(sidebar).toMatch(/\.workspaceRow\s*\{[^}]*height:\s*40px/su);
@@ -68,5 +69,8 @@ describe('新建任务工作台', () => {
     expect(nav).toContain('var(--motion)');
     expect(sidebar).toContain('var(--motion)');
     expect(composer).toContain('var(--motion)');
+    expect(layout).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.responsiveSider\s*\{[^}]*transition:\s*none\s*!important/su,
+    );
   });
 });
