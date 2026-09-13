@@ -62,11 +62,15 @@ describe('沉浸式工作栏说得出当前状态', () => {
     expect(document.querySelector('[data-workbar-thread]')).toBeNull();
   });
 
-  it('对话页不写路由标题，其它页才标当前所在位置', () => {
+  it('对话与新建任务页不重复路由标题，管理页才标当前所在位置', () => {
     render(<AppWorkbar route="transcript" connected={true} />);
     expect(document.querySelector('[data-testid="workbar-title"]')).toBeNull();
 
-    for (const route of ['launchpad', 'library', 'connectors'] as const) {
+    cleanup();
+    render(<AppWorkbar route="launchpad" connected={true} />);
+    expect(document.querySelector('[data-testid="workbar-title"]')).toBeNull();
+
+    for (const route of ['library', 'connectors'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
       expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(route);
@@ -104,13 +108,15 @@ describe('只呈现有真实能力的信息', () => {
     Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
     window.__TAURI_INTERNALS__ = { invoke: async () => undefined };
 
-    for (const route of [
-      'launchpad',
-      'library',
-      'connectors',
-      'workflows',
-      'automation',
-    ] as const) {
+    render(<AppWorkbar route="launchpad" connected={true} />);
+    expect(screen.getByTestId('workbar').getAttribute('data-window-controls-layout')).toBe(
+      'balanced',
+    );
+    expect(
+      screen.getByTestId('workbar').querySelectorAll('[data-window-controls-balance]'),
+    ).toHaveLength(2);
+
+    for (const route of ['library', 'connectors', 'workflows', 'automation'] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
 

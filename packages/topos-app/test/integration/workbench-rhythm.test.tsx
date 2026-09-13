@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -35,7 +39,26 @@ describe('新建任务工作台', () => {
 
     const intro = document.querySelector('[data-view="launchpad"]');
     expect(intro?.querySelector('[data-launchpad-eyebrow]')).toBeNull();
+    expect(document.querySelector('[data-workbar-route="launchpad"]')).toBeNull();
     expect(intro?.querySelector('h1[data-launchpad-greeting]')).not.toBeNull();
     expect(intro?.querySelector('[data-launchpad-description]')).not.toBeNull();
+  });
+
+  it('侧栏热区与液态玻璃交互态遵循桌面工作台基线', () => {
+    const source = (file: string): string =>
+      readFileSync(
+        path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/', file),
+        'utf8',
+      ).replace(/\/\*[\s\S]*?\*\//gu, '');
+    const sidebar = source('shared/ui/sidebar.module.css');
+    const nav = source('app/shell/nav-item.module.css');
+
+    expect(sidebar).toMatch(/\.workspaceRow\s*\{[^}]*height:\s*40px/su);
+    expect(sidebar).toMatch(/\.hoverRow\s*\{[^}]*min-height:\s*40px/su);
+    expect(sidebar).toMatch(/\.rowAction\s*\{[^}]*width:\s*40px[^}]*height:\s*40px/su);
+    expect(nav).toMatch(
+      /liquid-glass[^}]*\.item[^}]*:hover\s*\{[^}]*background:\s*var\(--hover-bg\)/su,
+    );
+    expect(nav).toMatch(/liquid-glass[^}]*\.item[^}]*:active\s*\{[^}]*background:\s*hsl\(/su);
   });
 });

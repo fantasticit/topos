@@ -13,7 +13,6 @@ import styles from './app-workbar.module.css';
 
 /** 工作栏只呈现对当前工作有用的上下文。 */
 const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
-  launchpad: '新建任务',
   assistants: '助理',
   workspaces: '工作区',
   library: '我的文件',
