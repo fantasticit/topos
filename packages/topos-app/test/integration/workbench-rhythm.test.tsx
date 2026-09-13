@@ -52,6 +52,8 @@ describe('新建任务工作台', () => {
       ).replace(/\/\*[\s\S]*?\*\//gu, '');
     const sidebar = source('shared/ui/sidebar.module.css');
     const nav = source('app/shell/nav-item.module.css');
+    const tokens = source('shared/theme/tokens.css');
+    const composer = source('features/conversation/ui/composer/app-composer.module.css');
 
     expect(sidebar).toMatch(/\.workspaceRow\s*\{[^}]*height:\s*40px/su);
     expect(sidebar).toMatch(/\.hoverRow\s*\{[^}]*min-height:\s*40px/su);
@@ -60,5 +62,11 @@ describe('新建任务工作台', () => {
       /liquid-glass[^}]*\.item[^}]*:hover\s*\{[^}]*background:\s*var\(--hover-bg\)/su,
     );
     expect(nav).toMatch(/liquid-glass[^}]*\.item[^}]*:active\s*\{[^}]*background:\s*hsl\(/su);
+    expect(tokens).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*:root\s*\{[^}]*--motion:\s*0\.01ms/su,
+    );
+    expect(nav).toContain('var(--motion)');
+    expect(sidebar).toContain('var(--motion)');
+    expect(composer).toContain('var(--motion)');
   });
 });
