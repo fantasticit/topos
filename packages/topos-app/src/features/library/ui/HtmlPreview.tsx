@@ -68,8 +68,10 @@ export function HtmlPreview({ content }: { content: string }) {
       return;
     }
     const observer = new ResizeObserver(() => {
-      setSize({ width: element.clientWidth, height: element.clientHeight });
-      setDocumentWidth(0);
+      const next = { width: element.clientWidth, height: element.clientHeight };
+      setSize((current) =>
+        current.width === next.width && current.height === next.height ? current : next,
+      );
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -77,7 +79,7 @@ export function HtmlPreview({ content }: { content: string }) {
   useEffect(() => {
     const request = requestAnimationFrame(measure);
     return () => cancelAnimationFrame(request);
-  }, [size.width, content, measure]);
+  }, [size.width, size.height, content, measure]);
   useEffect(() => {
     setDocumentWidth(0);
     setFit(true);
