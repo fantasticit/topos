@@ -56,4 +56,9 @@ describe('能力块在界面上的名字', () => {
   it('认不出的标识原样显示，不吞掉那一行', () => {
     expect(capabilityBlockLabelOf('something-not-on-the-table')).toBe('something-not-on-the-table');
   });
+
+  it('消息投递能力叫助理通道，不与 MCP 连接器混同', () => {
+    expect(capabilityBlockLabelOf('connectors')).toBe('助理通道');
+    expect(capabilityBlockLabelOf('connectors')).not.toBe('连接器');
+  });
 });

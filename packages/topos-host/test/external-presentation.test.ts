@@ -277,3 +277,103 @@ it('仅启动身份后宿主中断，恢复也冻结初始空消息', async () =
     }),
   );
 });
+
+it('外部 Agent 上报的用量进入所属会话的模型与运行账本', async () => {
+  const f = fixture();
+  const presentation = createExternalPresentation(f.options);
+  await presentation.observe(f.task, {
+    kind: 'input',
+    at: 1_000,
+    instructionId: 'turn',
+    text: 'TASK',
+  });
+  await presentation.observe(f.task, {
+    kind: 'result',
+    at: 1_460,
+    instructionId: 'turn',
+    data: {
+      status: 'completed',
+      usage: {
+        inputTokens: 130,
+        outputTokens: 70,
+        cachedInputTokens: 20,
+        cacheWriteInputTokens: 10,
+      },
+    },
+  });
+  await presentation.complete(f.task);
+
+  expect(f.saved).toContainEqual({
+    type: 'run.model',
+    runId: 'turn',
+    model: 'Claude Code',
+    at: 1_000,
+  });
+  expect(f.saved).toContainEqual({
+    type: 'run.settled',
+    runId: 'turn',
+    status: 'ok',
+    steps: 1,
+    at: 1_460,
+    usage: {
+      inputTokens: 100,
+      outputTokens: 70,
+      cacheReadTokens: 20,
+      cacheWriteTokens: 10,
+      turns: 1,
+      wallMs: 460,
+    },
+  });
+});
+
+it('提供方没有上报用量时不伪造零消耗运行', async () => {
+  const f = fixture();
+  const presentation = createExternalPresentation(f.options);
+  await presentation.observe(f.task, { kind: 'input', at: 1, instructionId: 'turn', text: 'TASK' });
+  await presentation.observe(f.task, {
+    kind: 'result',
+    at: 2,
+    instructionId: 'turn',
+    data: { status: 'completed' },
+  });
+  await presentation.complete(f.task);
+
+  expect(f.saved.filter((event) => event.type === 'run.model')).toEqual([]);
+  expect(f.saved.filter((event) => event.type === 'run.settled')).toEqual([]);
+});
+
+it('记账日志临时不可写时不吞掉外部 Agent 的完成结局', async () => {
+  const f = fixture();
+  const presentation = createExternalPresentation({
+    ...f.options,
+    openSession: async () =>
+      ({
+        log: {
+          append: async () => Promise.reject(new Error('LEDGER_READ_ONLY')),
+        },
+      }) as unknown as SessionContext,
+  });
+  await presentation.observe(f.task, {
+    kind: 'result',
+    at: 2,
+    instructionId: 'turn',
+    data: {
+      status: 'completed',
+      usage: {
+        inputTokens: 10,
+        outputTokens: 2,
+        cachedInputTokens: 0,
+        cacheWriteInputTokens: 0,
+      },
+    },
+  });
+
+  await expect(presentation.complete(f.task)).resolves.toBeUndefined();
+  expect(f.emitted).toContainEqual(
+    expect.objectContaining({
+      type: 'notice',
+      level: 'warn',
+      message: expect.stringContaining('LEDGER_READ_ONLY'),
+    }),
+  );
+});

@@ -2,7 +2,7 @@ import { restoreExternalFileVersions } from './external-file-versions.js';
 import { artifactSupersededEvent } from '@topos/plugin-artifact';
 import { restoreExternalPresentation } from './external-presentation-recovery.js';
 import type { AgentEvent } from '@topos/core/protocol';
-import type { SessionContext } from '@topos/core';
+import type { SessionContext, SessionEvent } from '@topos/core';
 import {
   createProviderPresentation,
   providerThought,
@@ -13,6 +13,7 @@ import {
   type ExternalTask,
   type TaskEvent,
   type ProviderEvent,
+  type ProviderResult,
   type ProviderPresentation,
 } from '@topos/plugin-external-agent';
 import { publishExternalFile } from './external-output-files.js';
@@ -26,6 +27,9 @@ interface TurnView {
   readonly messages: Map<string, string>;
   readonly thoughts: Set<string>;
   status: 'completed' | 'failed' | 'cancelled';
+  startedAt?: number;
+  finishedAt?: number;
+  result?: ProviderResult;
 }
 interface Options {
   readonly openSession: (workspaceId: string, sessionId: string) => Promise<SessionContext>;
@@ -59,12 +63,15 @@ export function createExternalPresentation(options: Options) {
       }
       const view = viewOf(task, event.instructionId);
       if (event.kind === 'input') {
+        view.startedAt = event.at;
         await text(task, view, { kind: 'text', text: '', messageId: '__topos_state' });
         return;
       }
       if (event.kind === 'result') {
-        const result = event.data as { status?: TurnView['status'] };
+        const result = event.data as ProviderResult;
         view.status = result.status ?? 'failed';
+        view.result = result;
+        view.finishedAt = event.at;
         return;
       }
       const provider = event.data as ProviderEvent;
@@ -104,6 +111,18 @@ export function createExternalPresentation(options: Options) {
       }
       const view = viewOf(task);
       await record(task, await settledFrames(task, view, files));
+      try {
+        await recordAccounting(options, task, view);
+      } catch (error) {
+        options.emit(task, {
+          type: 'notice',
+          level: 'warn',
+          code: 'topos.external-agent.accounting-failed',
+          message: `外部 Agent 已完成，但本次用量未能写入会话账本：${
+            error instanceof Error ? error.message : String(error)
+          }。`,
+        });
+      }
       forget(view.instruction);
       turns.delete(view.instruction);
     },
@@ -115,6 +134,49 @@ export function createExternalPresentation(options: Options) {
     restoreFiles: (task: ExternalTask, records: readonly { event: TaskEvent }[]) =>
       restoreExternalPresentation(task, records, { ...options, record, files }),
   };
+}
+
+async function recordAccounting(options: Options, task: ExternalTask, view: TurnView) {
+  const reported = view.result?.usage;
+  if (!reported) {
+    return;
+  }
+  const startedAt = view.startedAt ?? task.current?.at ?? task.createdAt;
+  const finishedAt = view.finishedAt ?? task.updatedAt;
+  const model: SessionEvent = {
+    type: 'run.model',
+    runId: view.instruction,
+    model: task.profile.model ?? task.profile.name,
+    ...(task.profile.id ? { profileId: task.profile.id } : {}),
+    at: startedAt,
+  };
+  const settled: SessionEvent = {
+    type: 'run.settled',
+    runId: view.instruction,
+    status: accountingStatusOf(view.status),
+    usage: {
+      inputTokens: Math.max(
+        0,
+        reported.inputTokens - reported.cachedInputTokens - reported.cacheWriteInputTokens,
+      ),
+      outputTokens: reported.outputTokens,
+      cacheReadTokens: reported.cachedInputTokens,
+      cacheWriteTokens: reported.cacheWriteInputTokens,
+      turns: 1,
+      wallMs: Math.max(0, finishedAt - startedAt),
+    },
+    steps: 1,
+    at: finishedAt,
+  };
+  const owner = await options.openSession(task.workspaceId, task.ownerSessionId);
+  await owner.log.append([model, settled]);
+}
+
+function accountingStatusOf(status: TurnView['status']): 'ok' | 'error' | 'interrupted' {
+  if (status === 'completed') {
+    return 'ok';
+  }
+  return status === 'cancelled' ? 'interrupted' : 'error';
 }
 
 /**

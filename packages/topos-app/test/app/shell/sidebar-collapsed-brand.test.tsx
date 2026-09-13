@@ -108,6 +108,27 @@ describe('侧栏收起时的那枚按钮', () => {
     );
   });
 
+  it('收起后的产品标志与展开态 lockup 同尺寸', () => {
+    const read = (file: string): string =>
+      readFileSync(
+        path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src/shared/ui/', file),
+        'utf8',
+      ).replace(/\/\*[\s\S]*?\*\//g, '');
+    const valueOf = (sheet: string, selector: string, property: string): string | undefined =>
+      new RegExp(`${selector}[^\\{]*\\{[^}]*${property}:\\s*([^;}]+)`, 'u')
+        .exec(sheet)?.[1]
+        ?.trim();
+
+    const lockup = read('brand-lockup.module.css');
+    const sidebar = read('sidebar.module.css');
+    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'width')).toBe(
+      valueOf(lockup, '\\.mark', 'width'),
+    );
+    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'height')).toBe(
+      valueOf(lockup, '\\.mark', 'height'),
+    );
+  });
+
   /**
    * **产品标志是装饰，不进读屏。** 按钮自己已经有 `aria-label`（「展开侧边栏」），
    * 标志再报一次名字只会让读屏用户听到两遍，而其中一遍答不出"按下去会发生什么"。

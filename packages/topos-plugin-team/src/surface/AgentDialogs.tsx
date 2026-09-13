@@ -110,7 +110,6 @@ export function LocalDiscoveryView(props: {
                 已验证
               </span>
               <Button
-                type={added.has(item.provider) ? 'default' : 'primary'}
                 disabled={added.has(item.provider)}
                 loading={saving === item.provider}
                 onClick={() => void add(item)}

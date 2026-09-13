@@ -50,7 +50,7 @@ const REGISTER_LABELS: readonly (readonly [keyof PluginTrustRequest['registers']
   // 一节提示词**每一次请求都在里面**，比加一件工具危险得多，因此念的不止是名字。
   ['prompts', '提示词'],
   ['commands', '命令'],
-  ['connectors', '消息连接器'],
+  ['connectors', '助理通道'],
   ['mcpConnectors', '外部工具连接器'],
 ];
 

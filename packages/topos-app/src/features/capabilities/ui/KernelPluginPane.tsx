@@ -256,7 +256,7 @@ const REGISTER_LABELS: Readonly<Record<keyof KernelPluginRegisters, string>> = {
   ui: '界面代码',
   prompts: '提示词',
   commands: '命令',
-  connectors: '消息连接器',
+  connectors: '助理通道',
   mcpConnectors: '外部工具连接器',
 };
 
