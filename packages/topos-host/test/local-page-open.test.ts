@@ -21,6 +21,22 @@ describe('认得出去开本机网页的那条命令', () => {
     }
   });
 
+  it('打开器写成系统绝对路径时仍会接管', () => {
+    expect(localPageOpen('/usr/bin/open http://127.0.0.1:56417/')?.url).toBe(
+      'http://127.0.0.1:56417/',
+    );
+    expect(localPageOpen('/usr/bin/xdg-open http://localhost:8080/')?.url).toBe(
+      'http://localhost:8080/',
+    );
+  });
+
+  it('任意目录下的同名程序不冒充系统打开器', () => {
+    expect(localPageOpen('/tmp/open http://127.0.0.1:56417/')).toBeUndefined();
+    expect(localPageOpen('/opt/tools/xdg-open http://localhost:8080/')).toBeUndefined();
+    expect(localPageOpen('/usr/bin/XDG-OPEN http://localhost:8080/')).toBeUndefined();
+    expect(localPageOpen('\\usr\\bin\\open http://localhost:8080/')).toBeUndefined();
+  });
+
   it('三种本机主机都算本机', () => {
     for (const host of ['127.0.0.1', 'localhost', '[::1]']) {
       expect(localPageOpen(`open http://${host}:8080/x`)?.url).toBe(`http://${host}:8080/x`);

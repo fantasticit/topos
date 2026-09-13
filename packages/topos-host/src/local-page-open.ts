@@ -20,6 +20,9 @@ import { isLocalPageUrl } from '@topos/core/protocol';
 /** 平台的打开器。**只有这四个**——别的命令即便参数是个本机地址也不接管。 */
 const OPENERS = new Set(['open', 'xdg-open', 'start', 'start-process']);
 
+/** 只接受确认过的系统绝对路径；任意目录下的同名程序不能被当成平台打开器。 */
+const ABSOLUTE_OPENERS = new Set(['/usr/bin/open', '/usr/bin/xdg-open']);
+
 /**
  * 串联符号。出现任何一个就整条不接管。
  *
@@ -77,8 +80,16 @@ export function localPageOpen(command: string): LocalPageOpen | undefined {
     return undefined;
   }
   const parts = words(command);
-  const head = parts[0]?.toLowerCase();
-  if (head === undefined || !OPENERS.has(head)) {
+  const rawHead = parts[0];
+  if (rawHead === undefined) {
+    return undefined;
+  }
+  const normalizedHead = rawHead;
+  const isAbsolute = normalizedHead.includes('/');
+  if (
+    (isAbsolute && !ABSOLUTE_OPENERS.has(normalizedHead)) ||
+    (!isAbsolute && !OPENERS.has(normalizedHead.toLowerCase()))
+  ) {
     return undefined;
   }
   const url = parts.slice(1).find((part) => isLocalPageUrl(part));
