@@ -57,6 +57,7 @@ function composer() {
       dispatch={() => undefined}
       onSend={() => undefined}
       onStop={() => undefined}
+      onUpload={async (name) => ({ path: `uploads/${name}` })}
       onSelectWorkspace={() => undefined}
       onCreateWorkspace={() => undefined}
     />,
@@ -73,11 +74,17 @@ function composer() {
  * 改成"这一排恰好装着工作区与权限两格"之后它才有区分力：任何人往页脚加回一格
  * （无论那一格叫什么、带什么标记）都会红，那时得有人重新回答「这一格该不该在」。
  */
-describe('输入框底下那一排只装配工作区与权限', () => {
-  it('恰好两格，团队不在其中', () => {
+describe('输入框左侧操作组装配工作区与权限', () => {
+  it('紧接附件后，恰好两格且团队不在其中', () => {
     const view = composer();
+    const left = view.container.querySelector('[data-composer-tools="left"]');
+    const attachment = left?.querySelector('[data-composer-attach]');
     const footer = view.container.querySelector('[data-composer-footer]');
 
+    expect(left).not.toBeNull();
+    expect(attachment).not.toBeNull();
+    expect(footer?.parentElement).toBe(left);
+    expect(attachment?.compareDocumentPosition(footer!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(footer?.children.length).toBe(2);
     expect(footer?.querySelector('[data-workspace-pick]')).not.toBeNull();
     expect(footer?.querySelector('[data-permission-pick]')).not.toBeNull();
