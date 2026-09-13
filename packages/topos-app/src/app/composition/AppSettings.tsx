@@ -12,7 +12,7 @@ import { DiagnosticsCenter, ProfileCenter } from '@/features/diagnostics/index.j
 import type { RunRecord } from '@/features/diagnostics/model/index.js';
 import { type DoctorReport, type StatsOverview } from '@/features/diagnostics/model/index.js';
 import { MemoryCenter } from '@/features/memory/index.js';
-import { AssistantCenter } from '@/features/connectors/index.js';
+import { ChannelAssistants } from '@/features/connectors/index.js';
 import type { ConnectorPort } from '@/features/connectors/model/index.js';
 import type { AssistantProfile } from '@/features/connectors/index.js';
 import { type MemoryPort } from '@/features/memory/model/index.js';
@@ -360,7 +360,7 @@ export function AppSettings(props: {
 
 function assistantPane(
   pane: SettingsPane,
-  props: Pick<Parameters<typeof AppSettings>[0], 'assistants' | 'onOpenAssistant'>,
+  props: Pick<Parameters<typeof AppSettings>[0], 'assistants' | 'dispatch' | 'onOpenAssistant'>,
   models: readonly ListedModel[],
 ) {
   if (
@@ -371,11 +371,16 @@ function assistantPane(
     return null;
   }
   return (
-    <AssistantCenter
-      embedded
+    <ChannelAssistants
       port={props.assistants}
       models={models}
+      entering
+      sessionId=""
       onOpen={props.onOpenAssistant}
+      onWorkspaces={() => {
+        props.dispatch({ type: 'close-settings' });
+        props.dispatch({ type: 'route', route: 'launchpad' });
+      }}
     />
   );
 }

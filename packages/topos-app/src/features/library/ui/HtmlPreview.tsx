@@ -24,10 +24,29 @@ function previewContent(content: string): string {
     },
   );
   const style =
-    '<style data-topos-preview="true">html,body{min-width:100%;min-height:100%;overflow-x:hidden;}canvas{display:block;max-width:100%;}</style>';
+    '<style data-topos-preview="true">html,body{width:max-content;min-width:100%;min-height:100%;overflow:visible;}canvas{display:block;max-width:100%;}</style>';
   return dimensions.includes('</head>')
     ? dimensions.replace('</head>', `${style}</head>`)
     : `${style}${dimensions}`;
+}
+
+function layoutLeftOf(element: HTMLElement): number {
+  let left = 0;
+  let current: HTMLElement | null = element;
+  while (current !== null) {
+    left += current.offsetLeft;
+    current = current.offsetParent as HTMLElement | null;
+  }
+  return left;
+}
+
+/** 根节点在收缩 iframe 中可能不报告后代的固定画布；逐层取固有布局宽度避免误判为已适宽。 */
+export function intrinsicDocumentWidth(document: Document): number {
+  let width = Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0);
+  for (const element of document.body?.querySelectorAll<HTMLElement>('*') ?? []) {
+    width = Math.max(width, layoutLeftOf(element) + element.offsetWidth, element.scrollWidth);
+  }
+  return Math.ceil(width);
 }
 
 /** 脚本始终禁用；同源权限只用于宿主测量静态文档的布局宽度。 */
@@ -40,7 +59,7 @@ export function HtmlPreview({ content }: { content: string }) {
   const measure = useCallback(() => {
     const document = frame.current?.contentDocument;
     if (document?.body) {
-      setDocumentWidth(Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
+      setDocumentWidth(intrinsicDocumentWidth(document));
     }
   }, []);
   useEffect(() => {

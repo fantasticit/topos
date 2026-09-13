@@ -378,7 +378,12 @@ async function deleteAsset(
 ): Promise<boolean> {
   try {
     await removeAsset(bridge, kind, name, workspaceId);
-    dispatch({ type: 'hydrate', ...(await loadWorkspaceAssets(bridge, workspaceId)) });
+    /*
+     * 删除的结果是确定的，先只从当前目录移除这一项。文件监听器刷新期间，紧接着重读
+     * 三类目录可能短暂失败；`loadWorkspaceAssets` 会把失败降级成空表，若在这里整表
+     * hydrate，就会把毫不相关的技能一起清掉。后续正常的宿主刷新仍会带回完整目录。
+     */
+    dispatch({ type: 'asset-removed', kind, name });
     return true;
   } catch (error) {
     dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });

@@ -208,7 +208,21 @@ it('对话信息流里的 HTML 展开后有可见视口，不会只剩预览控�
     const frame = page.locator('iframe[title="HTML 预览"]');
     await frame.waitFor();
     expect((await frame.boundingBox())?.height).toBeGreaterThanOrEqual(280);
-    await page.frameLocator('iframe[title="HTML 预览"]').locator('h1').waitFor();
+    const fixedCanvas = page
+      .frameLocator('iframe[title="HTML 预览"]')
+      .locator('[data-fixed-canvas]');
+    await fixedCanvas.waitFor();
+    await page.waitForFunction(() => {
+      const frame = document.querySelector<HTMLIFrameElement>('iframe[title="HTML 预览"]');
+      const canvas = frame?.contentDocument?.querySelector<HTMLElement>('[data-fixed-canvas]');
+      const viewport = frame?.parentElement?.parentElement;
+      if (!frame || !canvas || !viewport) {
+        return false;
+      }
+      const visualWidth =
+        (canvas.offsetWidth * frame.getBoundingClientRect().width) / frame.clientWidth;
+      return visualWidth <= viewport.clientWidth + 1;
+    });
   } finally {
     await page.close();
   }

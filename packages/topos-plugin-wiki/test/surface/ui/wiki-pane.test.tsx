@@ -26,6 +26,20 @@ function setup(initialized = true) {
   return { ...view, onCompose, refresh };
 }
 describe('知识库阅读与接线', () => {
+  it('类型筛选使用轻量标签并按知识与资料切换结果', () => {
+    const { container } = setup();
+    const tabs = screen.getByRole('tablist', { name: '知识库内容类型' });
+    expect(tabs.querySelectorAll('[role="tab"]')).toHaveLength(3);
+    expect(screen.getByRole('tab', { name: '全部' }).getAttribute('aria-selected')).toBe('true');
+
+    fireEvent.click(screen.getByRole('tab', { name: '资料' }));
+    expect(screen.getByRole('tab', { name: '资料' }).getAttribute('aria-selected')).toBe('true');
+    expect(container.querySelectorAll('[data-wiki-page]')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('tab', { name: '知识' }));
+    expect(container.querySelectorAll('[data-wiki-page]')).toHaveLength(2);
+  });
+
   it('全文查找、切换页面和来源回跳使用实际文件路径', () => {
     const { container } = setup();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '内容关键词' } });

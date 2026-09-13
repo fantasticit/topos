@@ -80,6 +80,7 @@ describe('新建任务工作台', () => {
     expect(layout).toMatch(
       /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.responsiveSider\s*\{[^}]*transition:\s*none\s*!important/su,
     );
+    expect(layout).toMatch(/\.bodyCentered\s*\{[^}]*justify-content:\s*center/su);
     expect(nav).toMatch(/\.item\s*\{[^}]*min-height:\s*36px/su);
     expect(sidebar).toMatch(/\.nav\s*\{[^}]*gap:\s*0/su);
     const newTask = document.querySelector('[data-nav="new"]');

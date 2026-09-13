@@ -271,8 +271,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  padding-top: clamp(72px, 14vh, 132px);
+  justify-content: center;
+  padding-block: clamp(28px, 6vh, 64px);
 }
 
 .launchpadAxis {

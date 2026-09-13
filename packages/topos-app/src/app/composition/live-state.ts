@@ -236,6 +236,11 @@ export type LiveAction =
   | { readonly type: 'envelope'; readonly envelope: AgentEnvelope }
   | { readonly type: 'put-session'; readonly session: UiSession }
   | {
+      readonly type: 'asset-removed';
+      readonly kind: 'skill' | 'expert' | 'workflow';
+      readonly name: string;
+    }
+  | {
       readonly type: 'answered';
       readonly sessionId: string;
       readonly requestId: string;
@@ -354,6 +359,15 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
   }
   if (action.type === 'put-session') {
     return upsertSession(state, action.session);
+  }
+  if (action.type === 'asset-removed') {
+    if (action.kind === 'skill') {
+      return { ...state, skills: state.skills.filter((item) => item.name !== action.name) };
+    }
+    if (action.kind === 'expert') {
+      return { ...state, experts: state.experts.filter((item) => item.name !== action.name) };
+    }
+    return { ...state, workflows: state.workflows.filter((name) => name !== action.name) };
   }
   if (action.type === 'local-user') {
     return {

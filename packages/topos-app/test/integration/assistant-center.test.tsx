@@ -1,10 +1,8 @@
 import { connectorDefinitions } from '@/../test/connector-fixtures.js';
 import { ChannelAssistants } from '@/features/connectors/ui/ChannelAssistants.js';
-import { AssistantChannels } from '@/features/connectors/ui/AssistantChannels.js';
 import { ConnectorSetup } from '@/features/connectors/ui/ConnectorSetup.js';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { AssistantCenter } from '@/features/connectors/ui/AssistantCenter.js';
 import { ExternalConnectorCenter } from '@/features/connectors/ui/ExternalConnectorCenter.js';
 import { assistantChannelPort } from '@/features/connectors/model/assistant-channel-port.js';
 import type { ConnectorPort } from '@/features/connectors/model/connector-port.js';
@@ -57,8 +55,8 @@ function portOf(): ConnectorPort {
   };
 }
 
-it('设置打开时助理是第一项，并直接展示助理管理', async () => {
-  const port = portOf();
+it('设置打开时助理是第一项，并直接展示消息通道而不是独立助理', async () => {
+  const port = channelPort(false);
   render(
     <AppSettings scheme="light" dispatch={vi.fn()} assistants={port} onOpenAssistant={vi.fn()} />,
   );
@@ -66,15 +64,10 @@ it('设置打开时助理是第一项，并直接展示助理管理', async () =
   const panes = [...document.querySelectorAll('[data-settings-pane]')];
   expect(panes[0]?.getAttribute('data-settings-pane')).toBe('assistants');
   expect(panes[0]?.getAttribute('data-active')).toBe('true');
-  expect(await screen.findByRole('button', { name: '打开对话' })).not.toBeNull();
-});
-
-it('宿主暂时只回空对象时助理设置保持空态，不拖垮整个设置', async () => {
-  const port = portOf();
-  vi.mocked(port.assistants!.load).mockResolvedValue({} as never);
-  render(<AssistantCenter port={port} onOpen={vi.fn()} />);
-
-  await waitFor(() => expect(document.querySelector('.ant-empty')).not.toBeNull());
+  expect(await screen.findByText('微信助理')).not.toBeNull();
+  expect(await screen.findByRole('button', { name: /^连\s*接$/ })).not.toBeNull();
+  expect(screen.queryByRole('button', { name: '新建助理' })).toBeNull();
+  expect(screen.queryByRole('button', { name: '远程通道' })).toBeNull();
 });
 
 it('从设置打开助理时一次完成工作区、权限、会话与浮层切换', () => {
@@ -104,26 +97,6 @@ it('从设置打开助理时一次完成工作区、权限、会话与浮层切�
   });
 });
 
-it('助理入口打开持久会话，设置保存沿用版本和权限', async () => {
-  const port = portOf();
-  const open = vi.fn();
-  render(<AssistantCenter port={port} onOpen={open} />);
-  fireEvent.click(await screen.findByRole('button', { name: '打开对话' }));
-  await waitFor(() => expect(open).toHaveBeenCalledWith(profile));
-  fireEvent.click(screen.getByRole('button', { name: /^设\s*置$/ }));
-  fireEvent.change(await screen.findByLabelText('名称'), { target: { value: '新名称' } });
-  fireEvent.click(screen.getByRole('button', { name: /^保\s*存$/ }));
-  await waitFor(() =>
-    expect(port.assistants?.save).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'a',
-        revision: 1,
-        sandboxMode: 'read-only',
-        name: '新名称',
-      }),
-    ),
-  );
-});
 it('通道列表按助理隔离，配置不能扩大助理权限', async () => {
   const port = portOf();
   vi.mocked(port.load).mockResolvedValue({
@@ -185,60 +158,6 @@ it('飞书连接器入口直接启动用户授权，不写入应用凭据', asyn
   expect(port.configureManaged).not.toHaveBeenCalled();
 });
 
-it.each(['weixin', 'feishu'])(
-  '助理远程通道 %s 直接扫码，保存继承助理归属与权限',
-  async (provider) => {
-    const port = portOf();
-    vi.mocked(port.load).mockResolvedValue({
-      catalog: [
-        {
-          id: provider,
-          name: provider,
-          description: '远程任务',
-          auth: 'qr',
-          capabilities: {
-            receiveTasks: true,
-            reply: true,
-            sendProactive: 'supported',
-            groups: false,
-          },
-        },
-      ],
-      connections: [],
-      bindings: [],
-      deliveries: [],
-      workspaces: [{ id: 'w', name: '工作区' }],
-    });
-    vi.mocked(port.begin).mockResolvedValue({
-      id: 'qr-auth',
-      provider,
-      status: 'confirmed',
-      account: 'owner',
-      expiresAt: Date.now() + 600000,
-    });
-    vi.mocked(port.configure).mockResolvedValue({});
-    const view = render(<AssistantCenter port={port} onOpen={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: '远程通道' }));
-    fireEvent.click(await screen.findByRole('button', { name: /^连\s*接$/ }));
-    await waitFor(() => expect(port.begin).toHaveBeenCalledWith(provider, {}, undefined));
-    expect(port.configure).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole('button', { name: '保存连接' }));
-    await waitFor(() =>
-      expect(port.configure).toHaveBeenCalledWith(
-        'qr-auth',
-        expect.objectContaining({
-          assistantId: 'a',
-          workspaceId: 'w',
-          sandboxMode: 'read-only',
-          allowedSenders: ['owner'],
-        }),
-        undefined,
-      ),
-    );
-    view.unmount();
-  },
-);
-
 it('扫码重绑保留群白名单，成员仍固定为确认扫码者', async () => {
   const port = portOf();
   const connection = {
@@ -294,68 +213,6 @@ it('扫码重绑保留群白名单，成员仍固定为确认扫码者', async (
     ),
   );
 });
-it('助理通道仍可进入投递管理，恢复暂停的历史结果', async () => {
-  const port = portOf();
-  vi.mocked(port.retry).mockResolvedValue({});
-  vi.mocked(port.load).mockResolvedValue({
-    catalog: [],
-    workspaces: [{ id: 'w', name: '工作区' }],
-    bindings: [],
-    connections: [
-      {
-        id: 'c',
-        provider: 'feishu',
-        name: '飞书通道',
-        revision: 1,
-        workspaceId: 'w',
-        receive: true,
-        send: true,
-        sandboxMode: 'read-only',
-        allowedSenders: ['owner'],
-        allowedGroups: [],
-        health: 'ready',
-      },
-    ],
-    deliveries: [
-      {
-        id: 'd',
-        connectionId: 'c',
-        bindingId: 'b',
-        state: 'paused',
-        text: '结果',
-        acceptedParts: 0,
-        attempts: 0,
-        nextAttemptAt: 0,
-        createdAt: Date.now(),
-      },
-    ],
-  });
-  render(<AssistantChannels port={port} />);
-  fireEvent.click(await screen.findByRole('button', { name: '投递记录与高级设置' }));
-  fireEvent.click(await screen.findByRole('button', { name: /飞书通道/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /^重\s*试$/ }));
-  await waitFor(() => expect(port.retry).toHaveBeenCalledWith('d', undefined));
-});
-
-it('已有工作区可从空页面创建助理并直接进入通道配置', async () => {
-  const port = portOf();
-  vi.mocked(port.assistants!.load).mockResolvedValue({
-    assistants: [],
-    workspaces: [{ id: 'w', name: '工作区' }],
-  });
-  render(<AssistantCenter port={port} onOpen={vi.fn()} />);
-  fireEvent.click(await screen.findByRole('button', { name: '设置微信 / 飞书助理' }));
-  fireEvent.change(await screen.findByLabelText('名称'), { target: { value: '远程助理' } });
-  fireEvent.click(screen.getByRole('button', { name: /^保\s*存$/ }));
-  await waitFor(() =>
-    expect(port.assistants?.save).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceId: 'w', name: '远程助理', sandboxMode: 'read-only' }),
-    ),
-  );
-  await waitFor(() => expect(port.load).toHaveBeenCalled());
-  expect(port.begin).not.toHaveBeenCalled();
-});
-
 function channelPort(connected = false) {
   const port = portOf();
   port.assistants!.local = vi.fn();

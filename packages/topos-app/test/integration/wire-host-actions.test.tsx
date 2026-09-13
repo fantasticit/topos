@@ -260,6 +260,30 @@ describe('几组能力接到了宿主上', () => {
     });
   });
 
+  it('删除一个技能后即使重读短暂失败，其余技能也不会被整表清空', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const host = stub(createFakeHost(), {
+      'skill.list': [{ name: 'mapping', origin: 'user', removable: true }, { name: 'research' }],
+      'skill.remove': { name: 'mapping', origin: 'user', removed: true },
+    });
+    const call = host.call.bind(host);
+    let skillLists = 0;
+    host.call = async (method, params) => {
+      if (method === 'skill.list' && ++skillLists > 1) {
+        throw new Error('watcher is refreshing');
+      }
+      return call(method, params);
+    };
+    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
+    await waitUntil(() => document.querySelector('[data-asset-remove="mapping"]') !== null);
+
+    await user.click(document.querySelector('[data-asset-remove="mapping"]')!);
+    await user.click(document.querySelector('[data-asset-remove-confirm="mapping"]')!);
+    await waitUntil(() => document.querySelector('[data-asset-id="mapping"]') === null);
+
+    expect(document.querySelector('[data-asset-id="research"]')).not.toBeNull();
+  });
+
   it('确认删除第三方专家会问一句 summon.remove，并带专家类型', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const host = stub(createFakeHost(), {

@@ -1,6 +1,6 @@
 import type { AutomationDraft } from './automation-draft.js';
 
-export type AutomationTemplateCategory = '常用' | '工作' | '整理';
+export type AutomationTemplateCategory = '热门推荐' | '金融投资' | '生活服务' | '学习办公';
 
 export interface AutomationTemplate {
   readonly id: string;
@@ -10,12 +10,17 @@ export interface AutomationTemplate {
   readonly draft: Partial<AutomationDraft>;
 }
 
-export const AUTOMATION_TEMPLATE_CATEGORIES = ['常用', '工作', '整理'] as const;
+export const AUTOMATION_TEMPLATE_CATEGORIES = [
+  '热门推荐',
+  '金融投资',
+  '生活服务',
+  '学习办公',
+] as const;
 
 export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
   {
     id: 'daily-brief',
-    category: '常用',
+    category: '热门推荐',
     name: '每日简报',
     description: '每天汇总重要进展、待办与风险，生成一份可快速浏览的摘要。',
     draft: {
@@ -29,7 +34,7 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
   },
   {
     id: 'weekly-review',
-    category: '常用',
+    category: '热门推荐',
     name: '每周回顾',
     description: '整理本周完成事项、未决问题与下周重点。',
     draft: {
@@ -44,7 +49,7 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
   },
   {
     id: 'project-watch',
-    category: '工作',
+    category: '热门推荐',
     name: '项目监控',
     description: '定期检查项目进度、阻塞与需要跟进的变化。',
     draft: {
@@ -58,7 +63,7 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
   },
   {
     id: 'dependency-check',
-    category: '工作',
+    category: '学习办公',
     name: '依赖更新检查',
     description: '每周检查依赖更新与潜在兼容风险，不自动修改文件。',
     draft: {
@@ -73,7 +78,7 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
   },
   {
     id: 'file-tidy',
-    category: '整理',
+    category: '热门推荐',
     name: '文件整理建议',
     description: '定期找出重复、过期或命名混乱的文件，仅生成整理建议。',
     draft: {
@@ -88,7 +93,7 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
   },
   {
     id: 'knowledge-review',
-    category: '整理',
+    category: '热门推荐',
     name: '知识复盘',
     description: '从近期资料中提炼结论、待验证假设与后续问题。',
     draft: {
@@ -99,6 +104,182 @@ export const AUTOMATION_TEMPLATES: readonly AutomationTemplate[] = [
       weekday: 5,
       hour: '15',
       minute: '0',
+    },
+  },
+  {
+    id: 'a-share-watch',
+    category: '金融投资',
+    name: 'A 股市场晨报',
+    description: '开盘前整理公开市场动态、政策与公司公告，仅作信息汇总。',
+    draft: {
+      name: 'A 股市场晨报',
+      prompt:
+        '基于公开信息整理 A 股盘前市场动态、政策与公司公告，标明来源和时间。只做资讯汇总，不提供买卖、仓位或收益承诺。',
+      triggerKind: 'calendar',
+      calendarUnit: 'daily',
+      hour: '8',
+      minute: '30',
+    },
+  },
+  {
+    id: 'global-market-brief',
+    category: '金融投资',
+    name: '全球市场简报',
+    description: '汇总主要市场、宏观数据与财经日程的公开变化。',
+    draft: {
+      name: '全球市场简报',
+      prompt: '汇总过去一天全球主要市场、宏观数据和财经日程的公开变化，标明来源，只做资讯整理。',
+      triggerKind: 'calendar',
+      calendarUnit: 'daily',
+      hour: '7',
+      minute: '30',
+    },
+  },
+  {
+    id: 'portfolio-news',
+    category: '金融投资',
+    name: '关注公司动态',
+    description: '跟踪用户指定公司或行业的公告与重要新闻。',
+    draft: {
+      name: '关注公司动态',
+      prompt:
+        '跟踪我指定的公司与行业，整理新增公告、公开新闻和关键事件；注明来源，不给出交易建议。',
+      triggerKind: 'calendar',
+      calendarUnit: 'daily',
+      hour: '18',
+      minute: '0',
+    },
+  },
+  {
+    id: 'finance-calendar',
+    category: '金融投资',
+    name: '财经日程提醒',
+    description: '提前整理下一周期的重要数据发布、财报与政策日程。',
+    draft: {
+      name: '财经日程提醒',
+      prompt: '整理下一周公开的重要宏观数据发布、财报和政策日程，按日期排序并附来源。',
+      triggerKind: 'calendar',
+      calendarUnit: 'weekly',
+      weekday: 1,
+      hour: '8',
+      minute: '0',
+    },
+  },
+  {
+    id: 'weather-plan',
+    category: '生活服务',
+    name: '每日天气与出行',
+    description: '结合天气变化整理穿衣、通勤与户外活动提醒。',
+    draft: {
+      name: '每日天气与出行',
+      prompt: '汇总今天当地天气、温度变化和可能影响出行的情况，给出简短的穿衣与通勤提醒。',
+      triggerKind: 'calendar',
+      calendarUnit: 'daily',
+      hour: '7',
+      minute: '0',
+    },
+  },
+  {
+    id: 'family-reminder',
+    category: '生活服务',
+    name: '家庭联系提醒',
+    description: '定期提醒联系家人，并整理值得沟通的事项。',
+    draft: {
+      name: '家庭联系提醒',
+      prompt: '提醒我联系家人，并根据近期记录列出值得问候或确认的事项；不要自动发送消息。',
+      triggerKind: 'calendar',
+      calendarUnit: 'weekly',
+      weekday: 7,
+      hour: '10',
+      minute: '0',
+    },
+  },
+  {
+    id: 'weekly-menu',
+    category: '生活服务',
+    name: '一周餐食计划',
+    description: '按人数、偏好和已有食材生成可调整的一周菜单。',
+    draft: {
+      name: '一周餐食计划',
+      prompt: '根据我提供的人数、饮食偏好和已有食材，生成下一周餐食计划与采购清单。',
+      triggerKind: 'calendar',
+      calendarUnit: 'weekly',
+      weekday: 7,
+      hour: '16',
+      minute: '0',
+    },
+  },
+  {
+    id: 'reading-list',
+    category: '生活服务',
+    name: '每周书影音清单',
+    description: '从近期兴趣与记录中整理一份克制的休闲清单。',
+    draft: {
+      name: '每周书影音清单',
+      prompt: '结合我近期的兴趣与记录，整理少量书籍、电影或播客候选，说明推荐理由。',
+      triggerKind: 'calendar',
+      calendarUnit: 'weekly',
+      weekday: 5,
+      hour: '18',
+      minute: '0',
+    },
+  },
+  {
+    id: 'meeting-prep',
+    category: '学习办公',
+    name: '会议准备',
+    description: '会前整理议程、背景材料、待确认问题与决策点。',
+    draft: {
+      name: '会议准备',
+      prompt: '检查工作区中的会议材料，整理议程、背景、待确认问题和需要做出的决策。',
+      triggerKind: 'calendar',
+      calendarUnit: 'weekly',
+      weekday: 1,
+      hour: '9',
+      minute: '0',
+    },
+  },
+  {
+    id: 'work-daily',
+    category: '学习办公',
+    name: '工作日报草稿',
+    description: '根据当天记录整理进展、问题与下一步。',
+    draft: {
+      name: '工作日报草稿',
+      prompt: '根据今天的工作区记录整理日报草稿，包含进展、问题、风险和下一步。',
+      triggerKind: 'calendar',
+      calendarUnit: 'daily',
+      hour: '17',
+      minute: '30',
+    },
+  },
+  {
+    id: 'study-review',
+    category: '学习办公',
+    name: '学习复盘',
+    description: '提炼近期学习内容、薄弱点和下一阶段练习。',
+    draft: {
+      name: '学习复盘',
+      prompt: '复盘近期学习记录，提炼已掌握内容、薄弱点和下一阶段的练习安排。',
+      triggerKind: 'calendar',
+      calendarUnit: 'weekly',
+      weekday: 7,
+      hour: '20',
+      minute: '0',
+    },
+  },
+  {
+    id: 'inbox-triage',
+    category: '学习办公',
+    name: '待办整理',
+    description: '归并重复待办，标出期限、依赖和下一动作。',
+    draft: {
+      name: '待办整理',
+      prompt: '整理当前工作区的待办，合并重复项，标出期限、依赖、阻塞和明确的下一动作。',
+      triggerKind: 'calendar',
+      calendarUnit: 'daily',
+      hour: '9',
+      minute: '30',
     },
   },
 ];

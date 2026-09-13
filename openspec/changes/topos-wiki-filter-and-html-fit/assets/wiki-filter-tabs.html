@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <title>知识库类型筛选</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: var(--font-sans);
+      }
+      .panel {
+        width: min(520px, calc(100vw - 48px));
+        padding: 28px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-sm);
+      }
+      h1 {
+        margin: 0 0 20px;
+        font-size: var(--fs-lg);
+      }
+      .search {
+        height: 40px;
+        display: flex;
+        align-items: center;
+        padding: 0 14px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-control);
+        color: hsl(var(--foreground) / 0.42);
+      }
+      .tabs {
+        display: flex;
+        gap: 8px;
+        margin: 16px 0 18px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .tab {
+        flex: none;
+        min-height: 36px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: var(--radius-control);
+        background: transparent;
+        color: hsl(var(--foreground) / 0.56);
+        font: inherit;
+        font-size: var(--fs-sm);
+      }
+      .tab[aria-selected='true'] {
+        background: hsl(var(--foreground) / 0.07);
+        color: hsl(var(--foreground));
+        font-weight: 550;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 32px 1fr;
+        gap: 12px;
+        padding: 12px 0;
+        border-top: 1px solid hsl(var(--border));
+      }
+      .icon {
+        width: 32px;
+        height: 32px;
+        display: grid;
+        place-items: center;
+        border-radius: var(--radius-control);
+        background: hsl(var(--foreground) / 0.06);
+      }
+      .title {
+        font-size: var(--fs-sm);
+        font-weight: 550;
+      }
+      .meta {
+        margin-top: 4px;
+        color: hsl(var(--foreground) / 0.48);
+        font-size: var(--fs-xs);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <h1>知识库</h1>
+      <div class="search">搜索知识和资料</div>
+      <div class="tabs" role="tablist" aria-label="知识库内容类型">
+        <button class="tab" role="tab" aria-selected="true">全部</button>
+        <button class="tab" role="tab" aria-selected="false">知识</button>
+        <button class="tab" role="tab" aria-selected="false">资料</button>
+      </div>
+      <div class="row">
+        <div class="icon">知</div>
+        <div>
+          <div class="title">产品工作方法</div>
+          <div class="meta">知识 · 刚刚更新</div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="icon">资</div>
+        <div>
+          <div class="title">项目调研资料</div>
+          <div class="meta">资料 · 3 个来源</div>
+        </div>
+      </div>
+    </main>
+    <script>
+      document.documentElement.dataset.scheme =
+        new URLSearchParams(location.search).get('scheme') || 'light';
+    </script>
+  </body>
+</html>
