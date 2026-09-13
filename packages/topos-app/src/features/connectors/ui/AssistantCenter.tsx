@@ -12,10 +12,12 @@ export function AssistantCenter({
   port,
   onOpen,
   models = [],
+  embedded = false,
 }: {
   port: ConnectorPort;
   models?: readonly { id: string; displayName: string }[];
   onOpen: (assistant: AssistantProfile) => void;
+  embedded?: boolean;
 }) {
   const [data, setData] = useState<AssistantListing>();
   const [editing, setEditing] = useState<AssistantProfile | 'new'>();
@@ -67,10 +69,14 @@ export function AssistantCenter({
   return (
     <section className={styles.center}>
       <div className={styles.toolbar}>
-        <div>
-          <h2>助理</h2>
-          <p>保留独立对话和工作区设置，也可以通过远程消息通道交办任务。</p>
-        </div>
+        {embedded ? (
+          <span />
+        ) : (
+          <div>
+            <h2>助理</h2>
+            <p>保留独立对话和工作区设置，也可以通过远程消息通道交办任务。</p>
+          </div>
+        )}
         <Button
           icon={<Plus size={16} />}
           disabled={port.assistants === undefined || !data?.workspaces.length}

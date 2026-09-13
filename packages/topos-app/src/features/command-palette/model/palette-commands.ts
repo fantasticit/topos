@@ -11,7 +11,7 @@ import type {
  * 命令面板里那张命令表。
  *
  * **这里一条新能力都不造**（design.md D6）：三段拼起来——应用快捷键表
- * （`AppShortcuts` 的十一条）、主导航的五个去处、以及外观与设置里已经有的动作。
+ * （`AppShortcuts` 的十一条）、主导航的三个去处、以及外观与设置里已经有的动作。
  * 命令面板的价值是让已有能力**找得到**，不是趁机加功能；混进新能力之后，每加一条
  * 都要重新回答"它在别处有没有入口"。
  *
@@ -29,17 +29,16 @@ export interface CommandContext {
 }
 
 /**
- * 主导航那五格，顺序与侧边栏一致（`PRIMARY_NAV` → `routeForNav`）。
+ * 主导航那三格，顺序与侧边栏一致（`PRIMARY_NAV` → `routeForNav`）。
  *
  * 这句话由 `palette-commands.test.ts` 逐条比对着守——此前它只是一句注释，侧边栏那张
  * 表改过之后这里不会有任何东西报错。「工作区」没有自己的一格，排在最前。
  */
 const DESTINATIONS: readonly { readonly route: PaletteDestination; readonly label: string }[] = [
   { route: 'workspaces', label: '工作区' },
-  { route: 'assistants', label: '助理' },
   { route: 'connectors', label: '插件' },
-  { route: 'library', label: '我的文件' },
   { route: 'expert-skills', label: '专家与技能' },
+  { route: 'library', label: '我的文件' },
 ];
 
 export function paletteCommands(context: CommandContext): readonly PaletteItem[] {

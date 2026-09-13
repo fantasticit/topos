@@ -56,9 +56,9 @@ describe('新建任务工作台', () => {
     const layout = source('shared/ui/layout.module.css');
     const composer = source('features/conversation/ui/composer/app-composer.module.css');
 
-    expect(sidebar).toMatch(/\.workspaceRow\s*\{[^}]*height:\s*40px/su);
-    expect(sidebar).toMatch(/\.hoverRow\s*\{[^}]*min-height:\s*40px/su);
-    expect(sidebar).toMatch(/\.rowAction\s*\{[^}]*width:\s*40px[^}]*height:\s*40px/su);
+    expect(sidebar).toMatch(/\.workspaceRow\s*\{[^}]*height:\s*36px/su);
+    expect(sidebar).toMatch(/\.hoverRow\s*\{[^}]*min-height:\s*36px/su);
+    expect(sidebar).toMatch(/\.rowAction\s*\{[^}]*width:\s*36px[^}]*height:\s*36px/su);
     expect(nav).toMatch(
       /liquid-glass[^}]*\.item[^}]*:hover\s*\{[^}]*background:\s*var\(--hover-bg\)/su,
     );
@@ -72,5 +72,7 @@ describe('新建任务工作台', () => {
     expect(layout).toMatch(
       /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.responsiveSider\s*\{[^}]*transition:\s*none\s*!important/su,
     );
+    expect(nav).toMatch(/\.item\s*\{[^}]*min-height:\s*36px/su);
+    expect(sidebar).toMatch(/\.nav\s*\{[^}]*gap:\s*0/su);
   });
 });

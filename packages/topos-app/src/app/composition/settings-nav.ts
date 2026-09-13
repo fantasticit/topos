@@ -10,6 +10,7 @@
  */
 
 export type SettingsPane =
+  | 'assistants'
   | 'appearance'
   | 'shortcuts'
   | 'model'
@@ -20,7 +21,8 @@ export type SettingsPane =
   | 'memory'
   | 'security';
 
-export type SettingsGroupId = 'preferences' | 'model-memory' | 'archived' | 'data-security';
+export type SettingsGroupId =
+  'assistants' | 'preferences' | 'model-memory' | 'archived' | 'data-security';
 
 export interface SettingsNavGroup {
   readonly id: SettingsGroupId;
@@ -30,6 +32,7 @@ export interface SettingsNavGroup {
 
 /** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
 export const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
+  assistants: '助理',
   appearance: '外观',
   shortcuts: '快捷键',
   model: '模型',
@@ -42,6 +45,7 @@ export const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
 };
 
 export const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
+  assistants: '管理独立对话、工作区与远程消息通道',
   appearance: '主题、字体与界面密度',
   shortcuts: '全局操作与输入方式',
   model: '模型档案与默认模型',
@@ -54,20 +58,22 @@ export const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
 };
 
 /**
- * 四组，按它们在左侧从上到下的先后。
+ * 五组，按它们在左侧从上到下的先后。
  *
  * 分组的判据是**用户来这里要办的是哪一类事**，不是实现上谁挨着谁：
  *
+ * - **工作方式**：管理长期存在的助理及其对话与通道。
  * - **偏好设置**：改完立刻改变自己这台机器上的使用方式。
  * - **模型与记忆**：决定助理凭什么这样工作——用哪个模型、记住了什么。
  * - **数据与安全**：本机数据与运行的记录——用量、审批与审计、故障自检。
  * - **已归档**：从视野里收起来、但没有删掉的东西，来这里找回。
  *   目前只有任务一类；将来的已归档会话、已归档文件进同一组，不再各自另立一组。
  *
- * **「已归档」排在最后**：四组里只有它是"平时不去、要找东西才去"的一组，其余三组都是
+ * **「已归档」排在最后**：五组里只有它是"平时不去、要找东西才去"的一组，其余四组都是
  * 配置与记录。把它夹在中间，会把「模型与记忆」和「数据与安全」这两组配置项劈开。
  */
 export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
+  { id: 'assistants', title: '工作方式', panes: ['assistants'] },
   { id: 'preferences', title: '偏好设置', panes: ['user', 'appearance', 'shortcuts'] },
   { id: 'model-memory', title: '模型与记忆', panes: ['model', 'memory'] },
   { id: 'data-security', title: '数据与安全', panes: ['profile', 'security', 'diagnostics'] },

@@ -2,7 +2,6 @@ import { Button, Popover } from 'antd';
 import type { ReactNode } from 'react';
 import {
   AlertCircle,
-  Bot,
   Check,
   ChevronDown,
   CircleCheck,
@@ -44,14 +43,12 @@ import { SidebarTooltip } from './SidebarTooltip.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
   library: Library,
-  assistants: Bot,
   'expert-skills': ExpertIcon,
   catalog: LayoutGrid,
 };
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
   library: '我的文件',
-  assistants: '助理',
   'expert-skills': '专家与技能',
   catalog: '插件',
 };

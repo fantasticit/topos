@@ -9,6 +9,7 @@ import { ExternalConnectorCenter } from '@/features/connectors/ui/ExternalConnec
 import { assistantChannelPort } from '@/features/connectors/model/assistant-channel-port.js';
 import type { ConnectorPort } from '@/features/connectors/model/connector-port.js';
 import type { AssistantProfile } from '@/features/connectors/model/assistant-types.js';
+import { AppSettings } from '@/app/composition/AppSettings.js';
 
 afterEach(cleanup);
 
@@ -48,6 +49,19 @@ function portOf(): ConnectorPort {
     },
   };
 }
+
+it('设置打开时助理是第一项，并直接展示助理管理', async () => {
+  const port = portOf();
+  render(
+    <AppSettings scheme="light" dispatch={vi.fn()} assistants={port} onOpenAssistant={vi.fn()} />,
+  );
+
+  const panes = [...document.querySelectorAll('[data-settings-pane]')];
+  expect(panes[0]?.getAttribute('data-settings-pane')).toBe('assistants');
+  expect(panes[0]?.getAttribute('data-active')).toBe('true');
+  expect(await screen.findByRole('button', { name: '打开对话' })).not.toBeNull();
+});
+
 it('助理入口打开持久会话，设置保存沿用版本和权限', async () => {
   const port = portOf();
   const open = vi.fn();

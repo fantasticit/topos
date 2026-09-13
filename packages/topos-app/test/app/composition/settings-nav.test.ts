@@ -44,12 +44,19 @@ describe('设置弹窗的分组表', () => {
     expect(groupIdOf('diagnostics')).toBe('data-security');
   });
 
+  it('助理是设置里的第一项，不与通用偏好混在同一组', () => {
+    expect(SETTINGS_NAV[0]).toMatchObject({ id: 'assistants', panes: ['assistants'] });
+    expect(SETTINGS_NAV.flatMap((group) => [...group.panes])[0]).toBe('assistants');
+    expect(groupIdOf('assistants')).not.toBe(groupIdOf('user'));
+  });
+
   it('分组顺序固定，「已归档」整组排在最后', () => {
     /*
-     * **「已归档」放最后**：四组里只有它是"平时不去、要找东西才去"的一组，夹在中间
+     * **「已归档」放最后**：五组里只有它是"平时不去、要找东西才去"的一组，夹在中间
      * 会把「模型与记忆」与「数据与安全」这两组配置项劈开。
      */
     expect(SETTINGS_NAV.map((group) => group.id)).toEqual([
+      'assistants',
       'preferences',
       'model-memory',
       'data-security',
