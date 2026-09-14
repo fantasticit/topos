@@ -51,6 +51,16 @@ export const FAILURE_GUIDANCE_EVENT = 'topos.failure.guidance';
  */
 export const FAILURE_GUIDANCE_THRESHOLDS: readonly number[] = [0.5, 0.75];
 
+/**
+ * 哪一份预算在告急。
+ *
+ * 两份预算是两把尺子（`loop/failure.ts`），**告急时该做的事也不同**：
+ * `tool` 那份说"这条路走不通"，下一步是换路；`retryable` 那份说"这条路太慢"，
+ * 下一步是给更长的墙钟、换条更快的路、或者放到后台去跑。合成一句话，
+ * 对其中一半的情形就是错的建议。
+ */
+export type FailureBudgetKind = 'tool' | 'retryable';
+
 export interface FailureGuidancePayload extends Readonly<Record<string, unknown>> {
   /** 提醒正文。**进事件**，因此投影时逐字搬运即可（投影不得凭空拼接）。 */
   readonly text: string;
@@ -62,6 +72,8 @@ export interface FailureGuidancePayload extends Readonly<Record<string, unknown>
   readonly limit: number;
   /** 这是第几档（`FAILURE_GUIDANCE_THRESHOLDS` 的下标）。 */
   readonly level: number;
+  /** 逼近上限的是哪一份预算。 */
+  readonly budget: FailureBudgetKind;
 }
 
 export type FailureGuidanceEvent = Omit<ExtensionEvent, 'extType' | 'payload'> & {
@@ -74,6 +86,8 @@ export interface FailureGuidanceInput {
   readonly used: number;
   readonly limit: number;
   readonly level: number;
+  /** 逼近上限的是哪一份预算。两份告急时该做的事不同，正文据它换措辞。 */
+  readonly budget: FailureBudgetKind;
   /**
    * 最近几次失败的错误码，**从新到旧**。
    *
@@ -83,13 +97,19 @@ export interface FailureGuidanceInput {
   readonly recentCodes: readonly string[];
 }
 
-/** 一次运行里失败预算的现状。两档共用的抬头，措辞与终止消息同源。 */
+/** 两份预算各自的说法。**不合成一句**：告急之后该做的事本来就不同。 */
+const BUDGET_LABELS: Readonly<Record<FailureBudgetKind, string>> = {
+  tool: '工具失败预算（命令跑了但失败）',
+  retryable: '超时预算（命令跑了但没跑完）',
+};
+
+/** 一次运行里预算的现状。两档共用的抬头，措辞与终止消息同源。 */
 function statusLine(input: FailureGuidanceInput): string {
   const codes =
     input.recentCodes.length === 0
       ? ''
       : `最近几次失败的错误码依次是：${input.recentCodes.join('、')}。`;
-  return `本次运行的工具失败预算已用 ${input.used}/${input.limit}。${codes}`;
+  return `本次运行的${BUDGET_LABELS[input.budget]}已用 ${input.used}/${input.limit}。${codes}`;
 }
 
 /**
@@ -152,6 +172,7 @@ export function failureGuidanceEvent(
       used: input.used,
       limit: input.limit,
       level: input.level,
+      budget: input.budget,
     },
     ...(at === undefined ? {} : { at }),
   };

@@ -17,8 +17,12 @@
  * ## 这组用例真正的牙齿在后半段
  *
  * 前两条只证明这一格接上了。**后面那几条才是重点**：声明它换不到任何一条被拦下的路。
- * 启动失败、超时、只读拒绝各自都排在它之前返回，一个布尔洗不掉其中任何一个——
- * 否则模型就拿到了一把绕开只读刹车的钥匙。
+ * 启动失败、超时、只读拒绝、以及**可写运行里的沙箱拒绝**各自都排在它之前返回，
+ * 一个布尔洗不掉其中任何一个——否则模型就拿到了一把绕开沙箱刹车的钥匙。
+ *
+ * 最后那一条是独立评审逼出来的：`deniedByReadOnly` 是合取，可写运行里的拒绝此前
+ * 直落兜底的 `command-failed`，被这个声明整个吞掉（实测 `{ok:true}`）。原来的四条
+ * 用例全绿——它们只覆盖了合取成立的那一半。
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -110,6 +114,27 @@ describe('声明换不到任何一条被拦下的路', () => {
 
     expect(result.ok).toBe(false);
     expect(result.code).toBe('read-only-mode');
+  });
+
+  /*
+   * **这一条是独立评审逼出来的，而它当初真的漏了。**
+   *
+   * `deniedByReadOnly` 是**合取**：沙箱报 `denied` **且** 这次运行不许写。于是可写
+   * 运行里的拒绝（出网被拦、受限系统调用、越界写入）压根不走 `read-only-mode` 那一格
+   * ——它此前直落兜底的 `command-failed`，被这个声明整个吞掉，实测回的是 `{ok:true}`。
+   *
+   * 上面那条只读用例覆盖不到它：它测的是合取成立的那一半。两条都要有。
+   */
+  it('可写运行里被沙箱拦下时仍是 sandbox-denied，声明吞不掉它', async () => {
+    const tool = toolWith({ exitCode: 1, stderr: 'stub: denied\n' });
+
+    const result = await tool.execute(
+      { command: 'curl http://127.0.0.1:1/', expectNonZero: true },
+      fixture.ctx,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('sandbox-denied');
   });
 
   it('超时仍是 timeout——它自己有一份更宽的预算，不该被洗成成功', async () => {

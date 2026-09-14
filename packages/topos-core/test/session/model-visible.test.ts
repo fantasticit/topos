@@ -370,6 +370,7 @@ const SAMPLES: Readonly<Record<string, SessionEvent>> = {
       used: 6,
       limit: 12,
       level: 0,
+      budget: 'tool',
     },
   },
   'system.prompt': { type: 'system.prompt', text: '样本·系统提示词' },

@@ -13,7 +13,7 @@ import { DEFAULT_TOOL_NAMES } from '@/tools/index';
 import { ASK_TOOL_NAME } from '@/security/index';
 import type { Tool } from '@/tools/types';
 
-import { textStep, userInput } from '../loop/support';
+import { textStep, toolStep, userInput } from '../loop/support';
 import {
   fakeSandbox,
   makeAgentFixture,
@@ -257,3 +257,64 @@ function catchOf(fn: () => unknown): unknown {
     return error;
   }
 }
+
+/**
+ * **两份失败预算真的到得了循环。**
+ *
+ * 上面那条「每一个可选配置都真的被接到下游」里也写着 `maxToolFailures: 2`，但那次运行
+ * 一个工具都没失败——**摘掉 `composition/agent.ts` 里那一行透传，它照样全绿**
+ * （独立评审的变异实测：0 红）。断言"配置传进去了"和断言"配置起作用了"是两回事，
+ * 而这个包只有后者算数：宿主把预算调到 200，若中途被一层展开吃掉，现象是运行在第
+ * 12 次失败时停下，而没有任何一处报错。
+ *
+ * 判据落在**运行怎么收的场**：预算设成 1，第一次失败就该以预算耗尽终止。
+ */
+describe('组合根装配 agent：失败预算', () => {
+  /** 一个永远以指定失败码收场的宿主工具。 */
+  function failing(code: 'command-failed' | 'timeout'): Tool {
+    return {
+      name: 'HostTool',
+      description: '宿主自己的工具',
+      inputSchema: { type: 'object', properties: {} },
+      execute: async () => ({ ok: false, code, output: `失败（${code}）` }),
+    };
+  }
+
+  const CALLS_HOST_TOOL = [toolStep([{ callId: 'c1', name: 'HostTool' }])];
+
+  it('主预算传到了循环：设成 1 时第一次「命令跑了但失败」就终止', async () => {
+    fixture = await makeAgentFixture({ attempts: CALLS_HOST_TOOL });
+
+    const agent = fixture.agent({
+      extraTools: [failing('command-failed')],
+      maxTurns: 10,
+      maxToolFailures: 1,
+    });
+    const result = await agent.start({ input: userInput('跑一下') });
+
+    expect(result.status).toBe('error');
+    expect(result.error?.code).toBe('TOOL_FAILURE_BUDGET_EXHAUSTED');
+    // 库的缺省是 12：透传被吃掉的话这里会一路跑到轮数上限。
+    expect(result.steps).toBe(1);
+  });
+
+  /*
+   * **超时那一份单独钉一条**：它是这次新增的一格，而两格是各自独立透传的——
+   * 主预算那一行还在、超时那一行被吃掉，是一个完全说得通的半坏状态。
+   */
+  it('重试预算传到了循环：设成 1 时第一次超时就终止，且主预算再宽也拦不住', async () => {
+    fixture = await makeAgentFixture({ attempts: CALLS_HOST_TOOL });
+
+    const agent = fixture.agent({
+      extraTools: [failing('timeout')],
+      maxTurns: 10,
+      maxToolFailures: 500,
+      maxRetryableFailures: 1,
+    });
+    const result = await agent.start({ input: userInput('跑一下') });
+
+    expect(result.status).toBe('error');
+    expect(result.error?.code).toBe('TOOL_FAILURE_BUDGET_EXHAUSTED');
+    expect(result.steps).toBe(1);
+  });
+});

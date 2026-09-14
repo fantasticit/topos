@@ -108,6 +108,7 @@ export const TOOL_ERROR_LABELS: Readonly<Record<ToolErrorCode, string>> = {
   'read-only-mode': '本次运行为只读模式，禁止写入',
   'read-failed': '读取失败',
   'write-failed': '写入失败',
+  'sandbox-denied': '沙箱拦下了该命令的某个动作',
   'sandbox-unavailable': '本机无可用沙箱后端',
   'sandbox-mode-not-confinable': '当前为不受限模式，无法进入沙箱',
   'enforcement-insufficient': '沙箱约束强度不满足要求',

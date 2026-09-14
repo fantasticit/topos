@@ -15,7 +15,11 @@ import { isModelError, type ModelCallResult, type ModelDegradation } from '../mo
 import type { ModelRequest, SessionEvent, ToolCallRecord } from '../session/types.js';
 
 import { AGENT_REQUEST } from './events.js';
-import { FAILURE_GUIDANCE_THRESHOLDS, failureGuidanceEvent } from '../session/failure-guidance.js';
+import {
+  FAILURE_GUIDANCE_THRESHOLDS,
+  failureGuidanceEvent,
+  type FailureBudgetKind,
+} from '../session/failure-guidance.js';
 
 import {
   DEFAULT_MAX_RUN_FIXED_FAILURES,
@@ -213,6 +217,30 @@ function recentFailureCodes(state: RunState): readonly string[] {
 }
 
 /**
+ * **两份预算里压力更大的那一份。**
+ *
+ * 挑一份而不是只看主预算：一次纯超时的运行在主预算上永远是 0/N，而它照样会被
+ * 重试预算掐断——只盯主预算的话，那条路上的模型到死都收不到一个字的提醒，
+ * 而 D8 的整条论证就是"刹车必须对被它刹住的那一方可见"。
+ *
+ * 比的是**比例**，用交叉相乘而不是除法：上限理论上可以是 0（部署方把某一档关死），
+ * 那时除法会给出 `Infinity` 或 `NaN`，而交叉相乘照样给出确定的序。
+ */
+function pressureOf(state: RunState): {
+  readonly used: number;
+  readonly limit: number;
+  readonly budget: FailureBudgetKind;
+} {
+  const tool = { used: state.toolFailures, limit: state.maxToolFailures, budget: 'tool' } as const;
+  const retry = {
+    used: state.retryableFailures,
+    limit: state.maxRetryableFailures,
+    budget: 'retryable',
+  } as const;
+  return tool.used * retry.limit >= retry.used * tool.limit ? tool : retry;
+}
+
+/**
  * **失败压力过线时，把预算这件事告诉模型**（`session/failure-guidance.ts`）。
  *
  * 失败预算此前是一道对模型完全不透明的闸：它不知道有计数器在走，于是"换个写法再试
@@ -221,12 +249,16 @@ function recentFailureCodes(state: RunState): readonly string[] {
  *
  * 一步可能一次跨过多档（一步里并行调用全失败）。**推进到已跨过的最高档，只发那一档**：
  * 补发中间那几档等于让模型同时读到"停下来诊断"与"来不及了，交付吧"两条相反的指令。
+ *
+ * **两份预算共用同一个档位游标**：两档提醒说的是"停下来诊断"与"把东西交出去"，
+ * 与压力来自哪一份预算无关。各记各的游标会让同一句话在一次运行里发两遍。
  */
 async function guide(state: RunState): Promise<void> {
+  const pressure = pressureOf(state);
   let level = state.guidanceLevel;
   while (
     level < FAILURE_GUIDANCE_THRESHOLDS.length &&
-    state.toolFailures >= state.maxToolFailures * (FAILURE_GUIDANCE_THRESHOLDS[level] ?? 1)
+    pressure.used >= pressure.limit * (FAILURE_GUIDANCE_THRESHOLDS[level] ?? 1)
   ) {
     level += 1;
   }
@@ -237,8 +269,9 @@ async function guide(state: RunState): Promise<void> {
   await state.options.log.append([
     failureGuidanceEvent({
       runId: state.options.runId,
-      used: state.toolFailures,
-      limit: state.maxToolFailures,
+      used: pressure.used,
+      limit: pressure.limit,
+      budget: pressure.budget,
       level: level - 1,
       recentCodes: recentFailureCodes(state),
     }),

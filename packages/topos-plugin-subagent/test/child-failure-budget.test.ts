@@ -14,15 +14,20 @@
  *
  * 那条用例要证明的是"装配之后的请求里真有那一节"，因此判据必须落到会话日志上——
  * 中间有三处能把那一节弄没且都不报错。这里要证明的只有一件事：**一格配置没有在
- * `...base` 展开里被吃掉**。它到了 `AgentConfig` 之后的那一段，由
- * `@topos/core` 的 `test/composition/agent-assembly.test.ts` 与
- * `test/loop/triage.test.ts` 守着，本包不重复它。
+ * `...base` 展开里被吃掉**。
+ *
+ * 它到了 `AgentConfig` 之后的那一段由 `@topos/core` 的
+ * `test/composition/agent-assembly.test.ts` 的「组合根装配 agent：失败预算」一节接住
+ * （预算设成 1，第一次失败就该以预算耗尽终止）。**那一节是独立评审逼出来的**：
+ * 此前这句话指着一条并不存在的守卫——那个文件里只有一处 `maxToolFailures: 2`，
+ * 而那次运行一个工具都没失败，摘掉 core 里的透传它照样全绿。转嫁给一条不存在的
+ * 用例，比不转嫁更糟。
  */
 import { describe, expect, it } from 'vitest';
 
+import type { AgentConfig, ResolvedExpert } from '@topos/core';
+
 import { childAgentConfig } from '@/child';
-import type { ResolvedExpert } from '@/expert';
-import type { AgentConfig } from '@topos/core';
 
 const EXPERT = {
   name: 'researcher',

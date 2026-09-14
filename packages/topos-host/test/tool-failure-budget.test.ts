@@ -6,15 +6,23 @@
  * 没调它，后果是**一次 3000 轮的运行里只允许 12 次「命令真跑了但失败」**：
  * 编译报错、测试没过、路径试错、依赖装一半全记在这 12 次里。
  *
- * ## 为什么这里只扫源码，不跑行为
+ * ## 这里为什么不跑行为，以及它换来了什么
  *
- * 与命令行那一侧不同（那边有 `test/commands/tool-failure-budget.test.ts`，让模型
- * 连着失败十五次看它被不被掐断），桌面宿主的运行装配没有同等成本的行为夹具。
- * 退而求其次：**钉住那一格真的接上了**，以及两个数确实比库的缺省宽。
+ * 命令行那侧有行为夹具（`@topos/cli` 的 `test/commands/tool-failure-budget.test.ts`
+ * 让模型连着失败十五次，看它被不被掐断）；桌面宿主的运行装配没有同等成本的对应物。
  *
- * 这条用例的弱点如实写在这里——它证明不了"接上的那个值真的生效了"，
- * 只证明"装配点没有把它落下"。透传那一段由 `@topos/core` 的
- * `test/composition/agent-assembly.test.ts` 与 `test/loop/triage.test.ts` 守着。
+ * 退而求其次的判据分两层，**两层都是独立评审的变异逼出来的**：
+ *
+ *  1. **断 `RUN_BUDGETS` 这个对象本身**。第一版只对源码 grep 那串字面量，而它出现在
+ *     常量定义里、装配点写的是 `...RUN_BUDGETS`——把两份失败预算挪进一个没人用的
+ *     常量（字面量原样保留），1693 条全绿，桌面端的失败预算可以整根断掉而无人吭声。
+ *  2. **再断装配点确实展开了它**。只断对象不断展开，删掉 `...RUN_BUDGETS` 那一行
+ *     同样无人吭声。
+ *
+ * 剩下的缺口如实记：这两层合起来证明的是"装配点拿到了这三个数"，
+ * **证明不了它们在一次真实运行里生效**。那一段由 `@topos/core` 的
+ * `test/composition/agent-assembly.test.ts`（配置真的到得了循环，预算设成 1 就第一次
+ * 失败即终止）与 `test/loop/triage.test.ts`（循环按它记账）守着。
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -23,6 +31,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_MAX_RETRYABLE_FAILURES, DEFAULT_MAX_TOOL_FAILURES } from '@topos/core';
 
+import { RUN_BUDGETS } from '@/run-driver.js';
 import { DEFAULT_RETRYABLE_FAILURE_BUDGET, DEFAULT_TOOL_FAILURE_BUDGET } from '@/run-wiring.js';
 
 const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src');
@@ -47,11 +56,22 @@ describe('桌面宿主显式装配失败预算', () => {
     expect(DEFAULT_RETRYABLE_FAILURE_BUDGET).toBeLessThan(DEFAULT_TOOL_FAILURE_BUDGET);
   });
 
-  it('主运行的装配里那两格不是缺席', () => {
-    const driver = sourceOf('run-driver.ts');
+  /*
+   * **三格一起断，且断的是对象不是源码文本。**
+   *
+   * 少断哪一格，哪一格就能被悄悄挪走——这不是假设，是实测：第一版只 grep 源码，
+   * 把两份失败预算移出这个常量之后 1693 条一条没红。
+   */
+  it('主运行的三份预算齐全，一格都不缺', () => {
+    expect(RUN_BUDGETS).toEqual({
+      maxTurns: 3000,
+      maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET,
+      maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET,
+    });
+  });
 
-    expect(driver).toContain('maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET');
-    expect(driver).toContain('maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET');
+  it('而且装配点真的把它展开了进去', () => {
+    expect(sourceOf('run-driver.ts')).toContain('...RUN_BUDGETS');
   });
 
   /*

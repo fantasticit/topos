@@ -10,15 +10,14 @@
  *  2. 两档说的是**两件不同的事**，且同一档不重复发；
  *  3. 提醒的正文**逐字在事件里**——D3 那条机检在 `test/session/model-visible.test.ts`，
  *     这里只钉"它确实被生产出来了"。
+ *
+ * 正文本身说了什么（数字、两档的差别、越界）归 `test/session/failure-guidance.test.ts`
+ * ——被测的源文件在 `src/session/`，测试目录镜像 `src/`。
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { runAgentLoop } from '@/loop/run';
-import {
-  FAILURE_GUIDANCE_EVENT,
-  FAILURE_GUIDANCE_THRESHOLDS,
-  failureGuidanceEvent,
-} from '@/session/failure-guidance';
+import { FAILURE_GUIDANCE_EVENT } from '@/session/failure-guidance';
 import type { SessionEvent } from '@/session/types';
 
 import { failingTool, makeLoopFixture, toolStep, userInput, type LoopFixture } from './support';
@@ -37,6 +36,7 @@ interface GuidanceRecord {
   readonly used: number;
   readonly limit: number;
   readonly level: number;
+  readonly budget: string;
 }
 
 function guidanceOf(records: readonly SessionEvent[]): GuidanceRecord[] {
@@ -159,46 +159,66 @@ describe('失败预算过线时向模型注入自救提醒', () => {
   });
 });
 
-describe('提醒正文本身', () => {
-  it('两档的正文都写着已用多少、上限多少，且带上最近几次的错误码', () => {
-    const diagnose = failureGuidanceEvent({
-      runId: 'r',
-      used: 6,
-      limit: 12,
-      level: 0,
-      recentCodes: ['command-failed', 'timeout'],
-    });
-    const wrapUp = failureGuidanceEvent({
-      runId: 'r',
-      used: 9,
-      limit: 12,
-      level: 1,
-      recentCodes: [],
+describe('两份预算都会触发提醒', () => {
+  /*
+   * **这一条是独立评审逼出来的。**
+   *
+   * `guide()` 原本只读主预算，于是一次**纯超时**的运行在主预算上永远是 0/N，
+   * 到被重试预算掐断为止一个字的提醒都收不到——而 D8 的整条论证就是
+   * "刹车必须对被它刹住的那一方可见"。两把尺子，两把都要说话。
+   */
+  it('一次纯超时的运行同样收得到，且抬头说的是超时那一档', async () => {
+    fixture = await makeLoopFixture(ALWAYS_CALLS_PROBE);
+    const tool = failingTool('Probe', 'timeout');
+
+    await runAgentLoop({
+      runId: 'run-timeout-guide',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      tools: [tool],
+      toolContext: fixture.toolContext,
+      events: fixture.sink,
+      maxTurns: 20,
+      // 主预算宽到本次运行根本够不着，压力只可能来自超时那一份。
+      maxToolFailures: 500,
+      maxRetryableFailures: 8,
+      input: userInput('跑个慢命令'),
     });
 
-    expect(diagnose.payload.text).toContain('6/12');
-    expect(diagnose.payload.text).toContain('command-failed');
-    expect(wrapUp.payload.text).toContain('9/12');
-    // 没有码可报时那一句整段不出现，不编一句"错误码未知"。
-    expect(wrapUp.payload.text).not.toContain('错误码');
+    const guidance = guidanceOf(await fixture.records());
+
+    expect(guidance.map((item) => [item.level, item.used])).toEqual([
+      [0, 4],
+      [1, 6],
+    ]);
+    expect(new Set(guidance.map((item) => item.budget))).toEqual(new Set(['retryable']));
+    expect(new Set(guidance.map((item) => item.limit))).toEqual(new Set([8]));
   });
 
   /*
-   * 两档各说一件事：前一档要的是**先停下来查**，后一档要的是**把手里的东西交出去**。
-   * 断言落在"这两段文本必须不同"而不是具体措辞上——措辞会改，而"两档不是同一句话"
-   * 是这个设计的实质。
+   * **压力更大的那一份说话。** 两份都在走时，只盯其中一份会让另一份的告急被盖住。
    */
-  it('档位越界时退回最后一档，而不是给出空正文或抛错', () => {
-    const beyond = failureGuidanceEvent({
-      runId: 'r',
-      used: 99,
-      limit: 12,
-      level: FAILURE_GUIDANCE_THRESHOLDS.length + 5,
-      recentCodes: [],
+  it('两份都在走时，报的是比例更高的那一份', async () => {
+    fixture = await makeLoopFixture(ALWAYS_CALLS_PROBE);
+    const tool = failingTool('Probe', 'timeout');
+
+    await runAgentLoop({
+      runId: 'run-both',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      tools: [tool],
+      toolContext: fixture.toolContext,
+      events: fixture.sink,
+      maxTurns: 6,
+      maxToolFailures: 100,
+      maxRetryableFailures: 8,
+      input: userInput('跑个慢命令'),
     });
 
-    expect(beyond.payload.text.length).toBeGreaterThan(0);
-    // 已用超过上限时剩余次数不许变成负数。
-    expect(beyond.payload.text).toContain('剩余 0 次');
+    const first = guidanceOf(await fixture.records())[0];
+
+    expect(first?.budget).toBe('retryable');
   });
 });

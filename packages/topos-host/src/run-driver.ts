@@ -63,8 +63,17 @@ import { HOST_REQUIRED_ENFORCEMENT } from './types.js';
  *
  * 合成一个常量而不是在装配处摊开三行：那段装配已经贴着函数行数上限，而"某一格被
  * 落下"恰恰是这次改动之前的原样——轮数调到了 3000，失败预算三年没人动过。
+ *
+ * **导出是为了能被机检咬住。** 本包没有同等成本的行为夹具（另一个组合根有，那边是让
+ * 模型连着失败十五次看它被不被掐断），退而求其次的源码扫描只证明得了"这串字还在文件
+ * 里"——独立评审实测过：把两份失败预算从这个常量里挪进一个没人用的常量（字面量原样
+ * 保留），本包 1693 条全绿。导出之后 `test/tool-failure-budget.test.ts` 断的是这个
+ * 对象本身，那次变异当场红。
+ *
+ * 注释里**不写另一个组合根的包名**：`test/package/layer-boundaries.test.ts` 那道扫描
+ * 不区分 import 与注释，而它保守得有道理——两个组合根各自装配，互不引用。
  */
-const RUN_BUDGETS = {
+export const RUN_BUDGETS = {
   maxTurns: DEFAULT_TURN_BUDGET,
   maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET,
   maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET,

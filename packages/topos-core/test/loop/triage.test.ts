@@ -133,6 +133,24 @@ describe('loop/failure 四类分流表', () => {
     ).toBe('never-ran');
   });
 
+  /*
+   * **可写运行里的沙箱拒绝，退出码恰好是 126 时也不许变免费。**
+   *
+   * 这一条是独立评审逼出来的，而且上面那条覆盖不到它：`126`（"找到了但不可执行"）
+   * 正是 exec 被沙箱拦下时壳会给的码，而那次失败此前落的是兜底的 `command-failed`
+   * ——于是实测下来它被判成 `invalid-call`，一分钱不花。
+   *
+   * 修法不在这张表上，在**那次失败该叫什么**（`tools/types.ts` 的 `sandbox-denied`）：
+   * 兜底档下面不该藏着一件有确定归因的事。这里钉的是修完之后的结果。
+   */
+  it('可写运行里的沙箱拒绝带着 126 / 127 仍然计费', () => {
+    for (const exitCode of NOT_INVOCABLE_EXIT_CODES) {
+      expect(classifyToolFailure({ ok: false, code: 'sandbox-denied', exitCode, output: '' })).toBe(
+        'ran-and-failed',
+      );
+    }
+  });
+
   it('成功结果没有类别；没带码的失败落在「执行了但失败」——唯一对未知安全的一类', () => {
     expect(classifyToolFailure({ ok: true, output: '好' })).toBeUndefined();
     expect(classifyToolFailure({ ok: false, output: '不知道怎么了' })).toBe('ran-and-failed');

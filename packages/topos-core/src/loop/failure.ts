@@ -87,6 +87,14 @@ export const TOOL_FAILURE_CLASSIFICATION = {
    * 需要一个刹车。归进第一类正是"回给模型，但有刹车"。
    */
   'read-only-mode': 'ran-and-failed',
+  /*
+   * **可写运行里的沙箱拒绝，与只读那一档同一档处置。**
+   *
+   * 不归 `never-ran`：命令真的跑了，而且模型完全可以换一条不碰那个边界的路继续干活
+   * ——因为它伸手摸了一次被拦的动作就把整轮掐掉，惩罚远超过错。
+   * 不归 `invalid-call`：边界是这次运行的固定属性，改不对，重试收益恒为零。
+   */
+  'sandbox-denied': 'ran-and-failed',
   'read-failed': 'ran-and-failed',
   'write-failed': 'ran-and-failed',
   /*
