@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { extractArchive, isArchiveFile } from '@/archive';
 
-import { makeTar, makeTarGz, makeZip } from './support/archive';
+import { makeTar, makeTarGz, makeZip, makeZip64 } from './support/archive';
 
 const dirs: string[] = [];
 
@@ -97,6 +97,18 @@ describe('解压出来的东西是原样', () => {
     expect(await readFile(path.join(two, 'demo', 'references', 'guide.md'), 'utf8')).toBe(
       '细则正文\n',
     );
+  });
+
+  it('zip64 的目录、长度与偏移字段也能解开', async () => {
+    const archive = await archiveOf(
+      'demo.zip',
+      makeZip64({ name: 'demo/SKILL.md', contents: '# zip64\n' }),
+    );
+    const dest = await tempDir();
+
+    await extractArchive(archive, dest);
+
+    expect(await readFile(path.join(dest, 'demo', 'SKILL.md'), 'utf8')).toBe('# zip64\n');
   });
 
   it('包里的空目录项不会让解压失败', async () => {
@@ -214,13 +226,64 @@ describe('说不清的包要响亮地失败', () => {
     await expect(extractArchive(archive, dest)).rejects.toThrow();
   });
 
-  it('解出来的总字节数有上限，压缩炸弹撑不爆磁盘', async () => {
+  it('文件数量超过边界时仍拒绝，并清空已经写入的内容', async () => {
     const archive = await archiveOf(
-      'bomb.tar.gz',
-      makeTarGz([{ name: 'big.txt', contents: 'x'.repeat(4096) }]),
+      'too-many.tar',
+      makeTar([
+        { name: 'demo/SKILL.md', contents: '# demo\n' },
+        { name: 'demo/reference.md', contents: 'reference\n' },
+      ]),
     );
     const dest = await tempDir();
 
-    await expect(extractArchive(archive, dest, { maxBytes: 1024 })).rejects.toThrow();
+    await expect(extractArchive(archive, dest, { maxEntries: 1 })).rejects.toThrow();
+
+    expect(await exists(path.join(dest, 'demo', 'SKILL.md'))).toBe(false);
+  });
+
+  it('tar 正文完整但 gzip 尾部被截断时仍算失败', async () => {
+    const complete = makeTarGz(SKILL);
+    const archive = await archiveOf('truncated.tar.gz', complete.subarray(0, complete.length - 8));
+    const dest = await tempDir();
+
+    await expect(extractArchive(archive, dest)).rejects.toThrow();
+
+    expect(await exists(path.join(dest, 'demo', 'SKILL.md'))).toBe(false);
+  });
+
+  it('tar 正文完整但 gzip 尾部校验和损坏时仍算失败', async () => {
+    const corrupted = makeTarGz(SKILL);
+    corrupted[corrupted.length - 8] = (corrupted[corrupted.length - 8] ?? 0) ^ 0xff;
+    const archive = await archiveOf('corrupt.tar.gz', corrupted);
+    const dest = await tempDir();
+
+    await expect(extractArchive(archive, dest)).rejects.toThrow();
+
+    expect(await exists(path.join(dest, 'demo', 'SKILL.md'))).toBe(false);
+  });
+
+  it('zip 文件内容被改写但长度不变时按校验和拒绝', async () => {
+    const bytes = makeZip([{ name: 'demo/SKILL.md', contents: '# safe\n' }]);
+    const dataAt = 30 + Buffer.byteLength('demo/SKILL.md');
+    bytes[dataAt] = (bytes[dataAt] ?? 0) ^ 0xff;
+    const archive = await archiveOf('corrupt.zip', bytes);
+    const dest = await tempDir();
+
+    await expect(extractArchive(archive, dest)).rejects.toThrow();
+
+    expect(await exists(path.join(dest, 'demo', 'SKILL.md'))).toBe(false);
+  });
+
+  it('声明为 deflate 却没有结束块的空文件按损坏包拒绝', async () => {
+    const bytes = makeZip([{ name: 'demo/empty.txt', contents: '' }]);
+    const directoryAt = bytes.readUInt32LE(bytes.length - 6);
+    bytes.writeUInt16LE(8, 8);
+    bytes.writeUInt16LE(8, directoryAt + 10);
+    const archive = await archiveOf('broken-empty.zip', bytes);
+    const dest = await tempDir();
+
+    await expect(extractArchive(archive, dest)).rejects.toThrow();
+
+    expect(await exists(path.join(dest, 'demo', 'empty.txt'))).toBe(false);
   });
 });

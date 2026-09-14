@@ -132,3 +132,59 @@ export function makeZip(entries: readonly ArchiveEntry[], options: ZipOptions = 
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...locals, central, end]);
 }
+
+/** 造一份小内容的 zip64，用来覆盖 64 位目录、长度与偏移字段。 */
+export function makeZip64(entry: ArchiveEntry): Buffer {
+  const raw = Buffer.from(entry.contents ?? '', 'utf8');
+  const name = Buffer.from(entry.name, 'utf8');
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04_03_4b_50, 0);
+  local.writeUInt16LE(45, 4);
+  local.writeUInt32LE(crc32(raw), 14);
+  local.writeUInt32LE(raw.byteLength, 18);
+  local.writeUInt32LE(raw.byteLength, 22);
+  local.writeUInt16LE(name.byteLength, 26);
+
+  const extra = Buffer.alloc(28);
+  extra.writeUInt16LE(0x00_01, 0);
+  extra.writeUInt16LE(24, 2);
+  extra.writeBigUInt64LE(BigInt(raw.byteLength), 4);
+  extra.writeBigUInt64LE(BigInt(raw.byteLength), 12);
+  extra.writeBigUInt64LE(0n, 20);
+
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02_01_4b_50, 0);
+  central.writeUInt16LE(45, 4);
+  central.writeUInt16LE(45, 6);
+  central.writeUInt32LE(crc32(raw), 16);
+  central.writeUInt32LE(0xff_ff_ff_ff, 20);
+  central.writeUInt32LE(0xff_ff_ff_ff, 24);
+  central.writeUInt16LE(name.byteLength, 28);
+  central.writeUInt16LE(extra.byteLength, 30);
+  central.writeUInt32LE(0xff_ff_ff_ff, 42);
+  const centralOffset = local.byteLength + name.byteLength + raw.byteLength;
+  const centralBytes = Buffer.concat([central, name, extra]);
+
+  const zip64End = Buffer.alloc(56);
+  zip64End.writeUInt32LE(0x06_06_4b_50, 0);
+  zip64End.writeBigUInt64LE(44n, 4);
+  zip64End.writeUInt16LE(45, 12);
+  zip64End.writeUInt16LE(45, 14);
+  zip64End.writeBigUInt64LE(1n, 24);
+  zip64End.writeBigUInt64LE(1n, 32);
+  zip64End.writeBigUInt64LE(BigInt(centralBytes.byteLength), 40);
+  zip64End.writeBigUInt64LE(BigInt(centralOffset), 48);
+
+  const locator = Buffer.alloc(20);
+  locator.writeUInt32LE(0x07_06_4b_50, 0);
+  locator.writeBigUInt64LE(BigInt(centralOffset + centralBytes.byteLength), 8);
+  locator.writeUInt32LE(1, 16);
+
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06_05_4b_50, 0);
+  end.writeUInt16LE(0xff_ff, 8);
+  end.writeUInt16LE(0xff_ff, 10);
+  end.writeUInt32LE(0xff_ff_ff_ff, 12);
+  end.writeUInt32LE(0xff_ff_ff_ff, 16);
+  return Buffer.concat([local, name, raw, centralBytes, zip64End, locator, end]);
+}
