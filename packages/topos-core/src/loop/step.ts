@@ -167,16 +167,34 @@ async function triage(state: RunState, outcomes: readonly ToolCallOutcome[]): Pr
  * 两个计数器**不合并**：一条超时的命令与一条编译失败的命令在"重试价值"上差着一个
  * 数量级（`failure.ts` 那张分类表的表头），合并等于让前者按后者的松紧被刹住。
  */
+/**
+ * 两条终止消息的**读者是用户，不是模型**——这一点错过一次，值得写在这里。
+ *
+ * `state.failure.message` 一路进 `run.finished`，两个组合根都直接上屏（命令行的
+ * `translate.ts` → 渲染层，桌面端的通知字段作为 error 行进对话记录）。而它们此前写的是
+ * 「去读最后几次调用的输出」「把这一点作为结论说出来」——那是对**模型**说的话；
+ * 用户读到"把这一点作为结论说出来"只会困惑要说给谁。更糟的是超时那条一度把源文件名
+ * 和"模型侧""部署封的顶"一并吐了出来。
+ *
+ * 因此这两条按 `rules/user-facing-copy.md` 的三段式写：**发生了什么 · 为什么 ·
+ * 下一步做什么**，且第三段必须是用户此刻真能执行的动作。给模型的那一份在
+ * `session/failure-guidance.ts`，两者读者不同、措辞不共用。
+ *
+ * **同一层还有两条没改**：`TOOL_EXECUTION_IMPOSSIBLE` 与 `TOOL_FAILURE_DEAD_END`
+ * 的消息里带着调用标识与失败码，也没有一段用户能执行的下一步。它们是存量，
+ * 与失败预算这次的改动无关，**刻意不搭车改**（改文案要连同它的读者一起想清楚，
+ * 而那两条的触发场景与这两条不同）。记在这里，别以为这一层已经整体过了那条规则。
+ */
 function spendBudgets(state: RunState, outcomes: readonly ToolCallOutcome[]): boolean {
   state.toolFailures += outcomes.filter((outcome) => countsAgainstBudget(outcome.failure)).length;
   if (state.toolFailures >= state.maxToolFailures) {
     state.failure = {
       code: 'TOOL_FAILURE_BUDGET_EXHAUSTED',
       message:
-        `已累计 ${state.toolFailures} 次「执行了但失败」的工具调用，达到本次运行的上限 ` +
-        `${state.maxToolFailures}。继续重复同一条路的收益已经趋近于零。` +
-        '下一步不是再试一次：去读最后几次调用的输出，把那件事本身解决掉；' +
-        '若它是本次运行给不了的东西，把这一点作为结论说出来。',
+        `本次运行已中断：已有 ${state.toolFailures} 次工具调用执行后失败，` +
+        `达到本次运行的上限 ${state.maxToolFailures}。` +
+        '反复失败通常意味着所需的依赖尚未安装、权限不足，或目标文件与命令不存在。' +
+        '请在上方的执行记录中查看最近几次调用的输出以确认原因，修正后重新发起。',
       retryable: false,
     };
     return true;
@@ -189,12 +207,12 @@ function spendBudgets(state: RunState, outcomes: readonly ToolCallOutcome[]): bo
     state.failure = {
       code: 'TOOL_FAILURE_BUDGET_EXHAUSTED',
       message:
-        `已累计 ${state.retryableFailures} 次「跑了但没跑完」的工具调用（超时），` +
+        `本次运行已中断：已有 ${state.retryableFailures} 次工具调用执行超时，` +
         `达到本次运行的上限 ${state.maxRetryableFailures}。` +
-        '这一档单独计费，因为超时烧的是墙钟：继续原样重试只会把时间耗光。' +
-        '下一步是缩小这次要处理的范围、换一条更快的路，或者把本次运行的墙钟上限调宽' +
-        '——注意模型侧只能在部署封的顶以内放宽（与 `failure-guidance.ts` 那份提醒同一条口径：' +
-        '不推荐每个部署都给不了的动作）。',
+        '命令反复超过时间限制，通常是因为它们确实需要更长时间（例如安装依赖、编译），' +
+        '或者进程已经无响应。' +
+        '请在上方的执行记录中查看是哪些命令超时；缩小单次处理的范围后重新发起，' +
+        '或联系您的管理员调整命令执行的时间上限。',
       retryable: false,
     };
     return true;

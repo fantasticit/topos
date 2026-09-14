@@ -17,7 +17,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { runAgentLoop } from '@/loop/run';
-import { FAILURE_GUIDANCE_EVENT } from '@/session/failure-guidance';
+import { FAILURE_GUIDANCE_EVENT, FAILURE_GUIDANCE_THRESHOLDS } from '@/session/failure-guidance';
 import type { SessionEvent } from '@/session/types';
 
 import {
@@ -288,6 +288,104 @@ describe('两份预算各判各的档位', () => {
       ['retryable', 0, 4],
       ['retryable', 1, 6],
     ]);
+  });
+
+  /*
+   * **同一步两份同时首次过线时，两条都落，且顺序固定。**
+   *
+   * 这是"各判各的"最直接的后果，而它此前**一条用例都没有**——独立评审的变异
+   * （把 `budgetsOf` 的顺序颠倒）实测 0 红。三件事一起钉：两条都落、主预算那条在前、
+   * 一次运行的总量封顶在「档位数 × 预算份数」。
+   *
+   * 一步里并行两次调用、一次命令失败一次超时，两份的计数因此同步推进。
+   */
+  it('一步内两份同时过线就落两条，主预算那条在前', async () => {
+    fixture = await makeLoopFixture([
+      toolStep([
+        { callId: 'a', name: 'Bad' },
+        { callId: 'b', name: 'Slow' },
+      ]),
+    ]);
+    const bad = fakeTool({
+      name: 'Bad',
+      reply: { ok: false, code: 'command-failed', output: '失败' },
+    });
+    const slow = fakeTool({ name: 'Slow', reply: { ok: false, code: 'timeout', output: '超时' } });
+
+    await runAgentLoop({
+      runId: 'run-parallel',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      tools: [bad, slow],
+      toolContext: fixture.toolContext,
+      events: fixture.sink,
+      maxTurns: 20,
+      maxToolFailures: 4,
+      maxRetryableFailures: 4,
+      input: userInput('并行跑两件事'),
+    });
+
+    const guidance = guidanceOf(await fixture.records());
+
+    // 第 2 步两份同时到 2/4（过半），第 3 步同时到 3/4（过四分之三）。
+    expect(guidance.map((item) => [item.budget, item.level])).toEqual([
+      ['tool', 0],
+      ['retryable', 0],
+      ['tool', 1],
+      ['retryable', 1],
+    ]);
+    // 总量封顶：两档 × 两份，一条不多。
+    expect(guidance.length).toBe(FAILURE_GUIDANCE_THRESHOLDS.length * 2);
+  });
+
+  /*
+   * **提醒排在预算判定之后，撞满那一步不再发。**
+   *
+   * 运行那时已经停了，提醒模型永远读不到，发它只是往日志里多塞一段没有读者的文本。
+   * 这条规矩此前只写在注释里：独立评审把 `guide()` 挪到 `spendBudgets` 之前、
+   * 以及挪到它之后无条件执行，**两次变异都是 0 红**。
+   */
+  it('撞满预算的那一步不再落提醒', async () => {
+    fixture = await makeLoopFixture(ALWAYS_CALLS_PROBE);
+    const tool = failingTool('Probe', 'command-failed');
+
+    await runAgentLoop({
+      runId: 'run-exhausted',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      tools: [tool],
+      toolContext: fixture.toolContext,
+      events: fixture.sink,
+      maxTurns: 20,
+      maxToolFailures: 2,
+      input: userInput('跑个命令'),
+    });
+
+    const records = await fixture.records();
+
+    /*
+     * 预算是 2：第 1 次失败到 50%（第一档阈值），第 2 次撞满。
+     *
+     * **只断 `[level, used]` 分辨不出这件事**——把 `guide` 挪到判定之前，提醒会晚一步
+     * 发出，而它携带的 `used` 在触发那一刻仍是 1，两种顺序的载荷逐字相同。
+     * （独立评审正是这么指出来的，而我补的第一版用例又踩了同一个坑。）
+     *
+     * 有区分力的是**它在日志里的位置**：排在判定之后时，提醒落在第 1 步的工具结果与
+     * 第 2 步的工具结果**之间**；排在判定之前时，它会掉到第 2 步的工具结果后面。
+     */
+    const guidanceAt = records.findIndex(
+      (event) => event.type === 'extension' && event.extType === FAILURE_GUIDANCE_EVENT,
+    );
+    const resultsAt = records.flatMap((event, index) =>
+      event.type === 'tool.result' ? [index] : [],
+    );
+
+    expect(guidanceOf(records).map((item) => [item.level, item.used])).toEqual([[0, 1]]);
+    expect(resultsAt.length).toBe(2);
+    expect(guidanceAt).toBeGreaterThan(resultsAt[0] ?? -1);
+    expect(guidanceAt).toBeLessThan(resultsAt[1] ?? -1);
   });
 
   /*
