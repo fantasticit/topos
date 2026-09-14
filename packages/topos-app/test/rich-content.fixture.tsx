@@ -40,6 +40,26 @@ const snapshot = buildWikiSnapshot([
       ]
     : []),
 ]);
+/*
+ * 两份预览文档共用的图示。**里面那个 `<foreignObject>` 不是装饰**：量文档固有宽度要
+ * 逐元素取 `offset*`，而 `<svg>` 及其后代没有这一套（`offsetLeft` 与 `offsetParent`
+ * 都是 `undefined`），上溯若照着 `!== null` 往上走会抛 `TypeError`；`<foreignObject>`
+ * 里的 HTML 元素则自己有 `offsetLeft`、`offsetParent` 却是那个 `foreignObject`，
+ * 上溯若改成宽松判空就会多走一跳得到 `NaN`，不抛错但同样不缩放。两种失败形态各有
+ * 用例守着，删掉这一段两边都测不到。
+ */
+const markSvg =
+  '<svg class="mark" viewBox="0 0 96 96"><circle cx="48" cy="48" r="40" fill="#c7000b"/><foreignObject x="0" y="0" width="96" height="96"><div>label</div></foreignObject></svg>';
+/*
+ * 资料库预览用的文档。性质与下面那份报告同一套，另外保留 `h1` 与那段越权脚本——同一份
+ * 内容还承担着「HTML 在 iframe 渲染、脚本不得越权」那条用例的判据。
+ */
+const libraryDocument = `<!doctype html><html><head><style>body{margin:0;padding:0}h1{font-size:32px}article{width:1280px;height:720px;background:lightgray}.mark{display:block;width:96px;height:96px}</style></head><body><article><h1>HTML preview</h1><p>Rendered document</p>${markSvg}</article><script>parent.document.body.dataset.escaped="yes"</script></body></html>`;
+/*
+ * 内嵌预览用的固定版面报告：**固定宽 1280 的版面**（「适应宽度」量的就是它），加上
+ * 上面那个共用图示。两样都在，这份 fixture 才守得住那三个缺陷。
+ */
+const fixedCanvasReport = `<!doctype html><html><head><style>body{margin:0;background:#e8e8e6}header{max-width:1320px;margin:0 auto;padding:44px 24px 10px}.wrap{max-width:1320px;margin:0 auto;padding:26px 24px 0}.slide{position:relative;width:1280px;height:720px;overflow:hidden;margin:0 0 26px;transform-origin:top left;scale:var(--s,1)}.canvas{position:absolute;inset:0}.title{position:absolute;left:72px;top:244px;width:900px;font-size:46px}.mark{position:absolute;left:72px;top:96px;width:96px;height:96px}</style></head><body><header>Fixed canvas report</header><div class="wrap"><figure class="slide" data-fixed-canvas><div class="canvas">${markSvg}<div class="title">Fixed-width industry report</div></div></figure></div></body></html>`;
 const files: LibraryRow[] = ['picture.svg', 'page.html'].map((name, index) => ({
   id: String(index),
   name,
@@ -136,9 +156,7 @@ createRoot(document.getElementById('root')!).render(
               ? { mediaType: 'image/svg+xml', bytes: btoa(diagram) }
               : {
                   mediaType: 'text/html',
-                  bytes: btoa(
-                    '<!doctype html><html><head><style>body{margin:0;padding:0}h1{font-size:32px}article{width:1280px;height:720px;background:lightgray}</style></head><body><article><h1>HTML preview</h1><p>Rendered document</p></article><script>parent.document.body.dataset.escaped="yes"</script></body></html>',
-                  ),
+                  bytes: btoa(libraryDocument),
                 }
           }
         />
@@ -151,9 +169,7 @@ createRoot(document.getElementById('root')!).render(
             bytes={1600}
             onRetrieve={async () => ({
               mediaType: 'text/html',
-              bytes: btoa(
-                '<!doctype html><html><head><style>body{margin:0;background:#e8e8e6}header{max-width:1320px;margin:0 auto;padding:44px 24px 10px}.wrap{max-width:1320px;margin:0 auto;padding:26px 24px 0}.slide{position:relative;width:1280px;height:720px;overflow:hidden;margin:0 0 26px;transform-origin:top left;scale:var(--s,1)}.canvas{position:absolute;inset:0}.title{position:absolute;left:72px;top:244px;width:900px;font-size:46px}</style></head><body><header>Fixed canvas report</header><div class="wrap"><figure class="slide" data-fixed-canvas><div class="canvas"><div class="title">Fixed-width industry report</div></div></figure></div></body></html>',
-              ),
+              bytes: btoa(fixedCanvasReport),
             })}
           />
         </div>

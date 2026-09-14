@@ -82,3 +82,52 @@ it('HTML适宽后只有容器高度变化时继续保留固有宽度与缩放比
   expect(frame.style.width).toBe('1200px');
   expect(frame.style.transform).toBe('scale(0.5)');
 });
+
+it('HTML适宽测量遇到没有盒模型读数的元素时照常给出固定画布宽度', () => {
+  /*
+   * `<svg>`、`<math>` 及其后代不是 `HTMLElement`：`offsetLeft` 与 `offsetParent` 都是
+   * `undefined`。逐元素上溯若只判「不为空」，就会拿 `undefined` 当元素再走一跳，抛
+   * `TypeError` 把整次测量连同适应宽度一起废掉——模型产出的 HTML 报告里图示几乎都是 SVG。
+   */
+  const document = new DOMParser().parseFromString(
+    '<body><figure class="slide"></figure><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="40"></circle></svg></body>',
+    'text/html',
+  );
+  const slide = document.querySelector<HTMLElement>('.slide')!;
+  for (const element of [document.documentElement, document.body]) {
+    Object.defineProperty(element, 'scrollWidth', { configurable: true, value: 620 });
+  }
+  Object.defineProperty(slide, 'offsetWidth', { configurable: true, value: 1280 });
+  Object.defineProperty(slide, 'scrollWidth', { configurable: true, value: 1280 });
+
+  expect(intrinsicDocumentWidth(document)).toBe(1280);
+});
+
+it('HTML适宽测量在 foreignObject 那一跳上不产出 NaN', () => {
+  /*
+   * `<foreignObject>` 里的 HTML 元素自己有 `offsetLeft`，而它的 `offsetParent` 是那个
+   * `foreignObject`——一个 `SVGElement`。判据若只用在起点、上溯时放宽成「既不是 null
+   * 也不是 undefined」，就会往上多走一跳拿到 `undefined`，`left += undefined` 得到
+   * `NaN`，一路淌进 `scale` 变成被浏览器丢弃的样式声明：不抛错，但同样不缩放。
+   */
+  const document = new DOMParser().parseFromString(
+    '<body><figure class="slide"></figure><svg><foreignObject><div class="label"></div></foreignObject></svg></body>',
+    'text/html',
+  );
+  const slide = document.querySelector<HTMLElement>('.slide')!;
+  const label = document.querySelector<HTMLElement>('.label')!;
+  for (const element of [document.documentElement, document.body]) {
+    Object.defineProperty(element, 'scrollWidth', { configurable: true, value: 620 });
+  }
+  Object.defineProperty(slide, 'offsetWidth', { configurable: true, value: 1280 });
+  Object.defineProperty(slide, 'scrollWidth', { configurable: true, value: 1280 });
+  for (const [name, value] of [
+    ['offsetLeft', 0],
+    ['offsetWidth', 96],
+    ['offsetParent', document.querySelector('foreignObject')],
+  ] as const) {
+    Object.defineProperty(label, name, { configurable: true, value });
+  }
+
+  expect(intrinsicDocumentWidth(document)).toBe(1280);
+});

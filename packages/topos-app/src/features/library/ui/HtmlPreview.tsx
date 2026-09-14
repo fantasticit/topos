@@ -30,12 +30,31 @@ function previewContent(content: string): string {
     : `${style}${dimensions}`;
 }
 
+/**
+ * 这个东西有没有 `offset*` 那一套盒模型读数。
+ *
+ * **不能用 `instanceof HTMLElement` 判**：元素来自 iframe 那个 realm，父页面的构造函数
+ * 对它一律为假。鸭子判断同时挡掉了 `<svg>`、`<math>` 及其后代——它们不是 `HTMLElement`，
+ * `offsetLeft` 与 `offsetParent` 都是 `undefined`，上溯若照着 `!== null` 往上走，就会
+ * 撞进空引用抛 `TypeError`，整次测量连同适应宽度一起失效。
+ *
+ * **这条判据得用在每一跳上，不只是起点。** `<foreignObject>` 里的 HTML 元素自己有
+ * `offsetLeft`，可它的 `offsetParent` 是那个 `foreignObject`。把上溯改成宽松判空
+ * （「既不是 `null` 也不是 `undefined`」）是个看着很自然的修法，但它会往上多走一跳拿到
+ * `undefined`，`left += undefined` 得到 `NaN`——`NaN` 比抛错更难查：不抛异常，一路淌进
+ * `documentWidth` 与 `scale`，最后是一条被浏览器丢弃的 `transform: scale(NaN)`，屏幕上
+ * 同样不缩放。所以判的是「有没有读数」，不是「是不是空」。mermaid 默认用它画标签。
+ */
+function measured(node: unknown): node is HTMLElement {
+  return typeof (node as HTMLElement | undefined)?.offsetLeft === 'number';
+}
+
 function layoutLeftOf(element: HTMLElement): number {
   let left = 0;
-  let current: HTMLElement | null = element;
-  while (current !== null) {
+  let current: unknown = element;
+  while (measured(current)) {
     left += current.offsetLeft;
-    current = current.offsetParent as HTMLElement | null;
+    current = current.offsetParent;
   }
   return left;
 }
@@ -43,7 +62,10 @@ function layoutLeftOf(element: HTMLElement): number {
 /** 根节点在收缩 iframe 中可能不报告后代的固定画布；逐层取固有布局宽度避免误判为已适宽。 */
 export function intrinsicDocumentWidth(document: Document): number {
   let width = Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0);
-  for (const element of document.body?.querySelectorAll<HTMLElement>('*') ?? []) {
+  for (const element of document.body?.querySelectorAll('*') ?? []) {
+    if (!measured(element)) {
+      continue;
+    }
     width = Math.max(width, layoutLeftOf(element) + element.offsetWidth, element.scrollWidth);
   }
   return Math.ceil(width);
