@@ -154,7 +154,9 @@ it('工作区与权限在附件右侧的输入框操作栏内，窄屏仍可用'
       const left = page.locator('[data-composer-tools="left"]');
       const footer = page.locator('[data-composer-footer]');
       expect(await footer.isVisible()).toBe(true);
-      expect(await footer.evaluate((node) => node.parentElement?.dataset.composerTools)).toBe('left');
+      expect(await footer.evaluate((node) => node.parentElement?.dataset.composerTools)).toBe(
+        'left',
+      );
       expect(
         await left.evaluate((node) => {
           const attachment = node.querySelector('[data-composer-attach]');
@@ -169,7 +171,9 @@ it('工作区与权限在附件右侧的输入框操作栏内，窄屏仍可用'
       ).toBe(true);
       expect(await left.locator('[data-workspace-pick]').isVisible()).toBe(true);
       expect(await left.locator('[data-permission-pick]').isVisible()).toBe(true);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
       expect(await page.getByRole('button', { name: '上传附件', exact: true }).isVisible()).toBe(
         true,
       );
@@ -318,6 +322,70 @@ it('审批长内容独立滚动，展开详情后确认与拒绝仍可操作', a
       expect(confirm!.y + confirm!.height).toBeLessThan(700);
       await page.locator('[data-answer-reject]').click();
       expect(await page.locator('body').getAttribute('data-approval')).toBe('rejected');
+    } finally {
+      await page.close();
+    }
+  }
+});
+
+it('模型提问的长内容展开后自己滚动，输入框与提交按钮仍在视口内', async () => {
+  /*
+   * 两档各守一件事。**700 那档守「封顶的是整块」**——只封顶材料也能让内容滚起来，
+   * 却会让整块随材料一起长高，答题控件照旧被往外推；实测只封顶材料时整块 434px，
+   * 封顶整块是 350px。**260 那档守矮窗口**：只封顶材料要到这个高度才露馅（提交按钮
+   * 底边 282 > 260），400px 时两种写法都还过得去。
+   */
+  for (const height of [700, 260]) {
+    const page = await browser.newPage({ viewport: { width: 1000, height } });
+    page.setDefaultTimeout(5000);
+    try {
+      await page.goto(`${baseUrl}test/rich-content.html?surface=ask`, { timeout: 15000 });
+      const scroller = page.locator('[data-prompt-scroll]');
+      await scroller.waitFor();
+      /*
+       * **滚动壳不能把折叠顶掉。** 材料区能滚之后，六行钳制很容易被顺手删掉——那样
+       * 用户一眼看到的不再是摘要，而是一个要滚很久的小窗口。这里记下折叠态的内容高度，
+       * 展开之后再比一次。
+       */
+      const folded = await scroller.evaluate((node) => node.scrollHeight);
+      await page.getByRole('button', { name: '展开全文' }).click();
+      await expect
+        .poll(() => scroller.evaluate((node) => node.scrollHeight))
+        .toBeGreaterThan(folded * 2);
+      await expect
+        .poll(() =>
+          scroller.evaluate((node) => {
+            node.scrollTop = 200;
+            return node.scrollTop;
+          }),
+        )
+        .toBeGreaterThan(0);
+      const field = await page.locator('[data-answer-text]').boundingBox();
+      const submit = await page.locator('[data-answer-submit]').boundingBox();
+      expect(field!.y + field!.height).toBeLessThanOrEqual(height);
+      expect(submit!.y + submit!.height).toBeLessThanOrEqual(height);
+      const block = await page.locator('[data-composer-answer]').boundingBox();
+      expect(block!.height).toBeLessThanOrEqual(height / 2 + 1);
+      /*
+       * **提问区不许盖住下面的工具栏。** 材料有地板、答题那半截不收缩，两者相加可能
+       * 超过封顶；封顶的盒子若不自己兜住溢出，超出的部分会照旧画在盒子外面，压在工具栏
+       * 上——控件于是从「被顶出视口」变成「点不到」，用户一样答不了题。
+       *
+       * 判据用命中测试而不是坐标：被裁掉的元素坐标照旧存在，只有命中测试答得出「这个点
+       * 上的东西是谁」。
+       */
+      expect(
+        await page.evaluate(() => {
+          const tools = document
+            .querySelector('[data-composer-tools="left"]')!
+            .getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            tools.x + tools.width / 2,
+            tools.y + tools.height / 2,
+          );
+          return hit?.closest('[data-composer-answer]') === null;
+        }),
+      ).toBe(true);
     } finally {
       await page.close();
     }

@@ -167,6 +167,47 @@
   outline: none;
 }
 
+/*
+ * 自由文本那一档的壳。与 `.card` 同一套语汇、同一个上限：**整块**封顶，材料自己收缩
+ * 并滚动，答题那半截不收缩。封顶的是整块而不是材料，这条很要紧——给材料单独定一个
+ * `vh` 数等于手算「留多少给控件」，窗口一矮就算错，控件照样被挤出去。
+ */
+.freeform {
+  display: flex;
+  min-height: 0;
+  max-height: 50vh;
+  flex-direction: column;
+  gap: 8px;
+  /*
+   * **封顶的盒子自己得兜住溢出。** 材料有地板，答题那半截不收缩，两者相加可能超过这个
+   * 上限——窗口矮到四百像素以下就会。没有这一行，超出的部分照旧画在盒子外面：外面是
+   * 输入坞，`overflow` 是 `visible`，于是控件不再被顶出视口，而是压在工具栏上。
+   */
+  overflow-y: auto;
+}
+
+.freeform > * {
+  flex-shrink: 0;
+}
+
+/*
+ * 材料区。`min-height` 那一格是**地板不是高度**：窗口矮到三百来像素时，纯 `flex: 1`
+ * 会把它压到 0——正文连同「展开全文」按钮一起彻底看不见，用户面对一个空输入框，
+ * 不知道自己在确认什么。留两行的地板，宁可让外面那层滚，也不让问题从屏幕上消失。
+ */
+.freeformBody {
+  min-height: 3.4em;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.freeformBody:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
 /** **动作行永不收缩**：正文再长，提交与取消也得留在屏幕上。 */
 .cardFoot {
   display: flex;

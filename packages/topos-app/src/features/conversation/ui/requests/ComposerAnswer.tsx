@@ -229,8 +229,21 @@ function InputAnswer(props: {
   }
   const multiline = props.request.multiline === true;
   return (
-    <>
-      <RequestPrompt text={props.request.prompt} />
+    /*
+     * **材料让位，答题控件不让位。**
+     *
+     * 这一档从前直接返回一个 Fragment，没有任何高度上限与滚动容器：模型一次摊开十几页
+     * 大纲、用户点了「展开全文」之后，正文把输入框和提交按钮一起顶出视口，而且没有一处
+     * 能滚。选择题那一档不会，因为它外面是 `.card` + `.cardBody` 那套壳。
+     *
+     * 这里照搬同一套语汇，而不是给材料单独定一个 `vh` 数——那等于手算「留多少给控件」，
+     * 窗口一矮就算错。让材料 `flex: 1; min-height: 0` 自己收缩、答题那半截
+     * `flex-shrink: 0`，可用空间是多少都轮不到控件被挤出去。
+     */
+    <div className={styles.freeform}>
+      <div className={styles.freeformBody} data-prompt-scroll tabIndex={0} aria-label="提问内容">
+        <RequestPrompt text={props.request.prompt} />
+      </div>
       <Input.TextArea
         variant="borderless"
         className={styles.field ?? ''}
@@ -279,7 +292,7 @@ function InputAnswer(props: {
           取消
         </Button>
       </div>
-    </>
+    </div>
   );
 }
 

@@ -60,6 +60,35 @@ const libraryDocument = `<!doctype html><html><head><style>body{margin:0;padding
  * 上面那个共用图示。两样都在，这份 fixture 才守得住那三个缺陷。
  */
 const fixedCanvasReport = `<!doctype html><html><head><style>body{margin:0;background:#e8e8e6}header{max-width:1320px;margin:0 auto;padding:44px 24px 10px}.wrap{max-width:1320px;margin:0 auto;padding:26px 24px 0}.slide{position:relative;width:1280px;height:720px;overflow:hidden;margin:0 0 26px;transform-origin:top left;scale:var(--s,1)}.canvas{position:absolute;inset:0}.title{position:absolute;left:72px;top:244px;width:900px;font-size:46px}.mark{position:absolute;left:72px;top:96px;width:96px;height:96px}</style></head><body><header>Fixed canvas report</header><div class="wrap"><figure class="slide" data-fixed-canvas><div class="canvas">${markSvg}<div class="title">Fixed-width industry report</div></div></figure></div></body></html>`;
+/** 输入坞那两档（普通输入、提问）共用的模型表。 */
+const composerModels = [
+  {
+    id: 'main',
+    channelId: 'channel',
+    displayName: 'deepseek-v4-flash',
+    channelDisplayName: '示例渠道',
+    remoteModelId: 'model',
+    purpose: 'chat',
+    inputModalities: ['text'],
+    outputModalities: ['text'],
+    defaults: { purpose: 'chat' },
+    references: [],
+  },
+] as const;
+/*
+ * 模型问用户拿确认时的长提问。截图那一幕就是这个形状：十几页大纲一次摊开，用户点了
+ * 「展开全文」之后，整块把输入框和提交按钮一起顶出视口，而且**没有任何地方能滚**。
+ */
+const askPrompt = [
+  '按你选的 C 档（文化专题演讲），我拟了 16 页大纲。你过一遍，确认或告诉我要改哪几页——确认之前我不动手做页面。',
+  ...Array.from(
+    { length: 16 },
+    (_unused, index) =>
+      `${index + 1}. 标题：第 ${index + 1} 页的标题写在这里\n   内容：${'这一页要讲的内容说明。'.repeat(
+        4,
+      )}`,
+  ),
+].join('\n\n');
 const files: LibraryRow[] = ['picture.svg', 'page.html'].map((name, index) => ({
   id: String(index),
   name,
@@ -83,6 +112,31 @@ createRoot(document.getElementById('root')!).render(
         color: 'hsl(var(--foreground))',
       }}
     >
+      {query.get('surface') === 'ask' ? (
+        /*
+         * **接进真实输入坞，不要单独挂在空白页里。** 提问区下面还有工具栏，而输入坞的
+         * `overflow` 是 `visible`——单独挂着量不出「控件压在工具栏上」这一档失败，
+         * 只量得出「控件掉出视口」。两种失败用户都答不了题。
+         */
+        <AppComposer
+          placement="transcript"
+          workspaceId="one"
+          workspaces={[{ id: 'one', name: '示例工作区' }]}
+          sandboxMode={initialState().sandboxMode}
+          dispatch={() => undefined}
+          onUpload={async (name) => ({ path: `uploads/${name}` })}
+          onSend={() => undefined}
+          currentModelId="main"
+          models={composerModels}
+          pending={{
+            id: 'ask-fixture',
+            request: { type: 'input', prompt: askPrompt, multiline: true },
+          }}
+          onAnswer={() => {
+            document.body.dataset.answered = 'true';
+          }}
+        />
+      ) : null}
       {query.get('surface') === 'approval' ? (
         <ComposerAnswer
           pending={{
@@ -130,20 +184,7 @@ createRoot(document.getElementById('root')!).render(
             document.body.dataset.sent = 'true';
           }}
           currentModelId="main"
-          models={[
-            {
-              id: 'main',
-              channelId: 'channel',
-              displayName: 'deepseek-v4-flash',
-              channelDisplayName: '示例渠道',
-              remoteModelId: 'model',
-              purpose: 'chat',
-              inputModalities: ['text'],
-              outputModalities: ['text'],
-              defaults: { purpose: 'chat' },
-              references: [],
-            },
-          ]}
+          models={composerModels}
         />
       ) : null}
       {query.get('surface') === 'library' ? (
@@ -175,6 +216,7 @@ createRoot(document.getElementById('root')!).render(
         </div>
       ) : null}
       {query.get('surface') !== 'composer' &&
+      query.get('surface') !== 'ask' &&
       query.get('surface') !== 'library' &&
       query.get('surface') !== 'inline-html' &&
       query.get('surface') !== 'approval' ? (
