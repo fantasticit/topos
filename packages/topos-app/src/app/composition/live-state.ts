@@ -271,6 +271,17 @@ export type LiveAction =
       readonly thinkingValue?: string | undefined;
     };
 
+/** 当前会话存在时，把一次本机链接点击变成既有的网页预览信封。 */
+export function localPagePreviewOf(
+  sessionId: string | null,
+  dispatch: (action: LiveAction) => void,
+): ((url: string) => void) | undefined {
+  if (sessionId === null) {
+    return undefined;
+  }
+  return (url) => dispatch({ type: 'envelope', envelope: { type: 'preview', sessionId, url } });
+}
+
 export function emptyLive(): LiveState {
   return {
     keepAwake: false,

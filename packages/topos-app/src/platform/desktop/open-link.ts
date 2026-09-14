@@ -1,3 +1,5 @@
+import { isLocalPageUrl } from '@topos/core/protocol';
+
 /**
  * **把一个链接交给系统去打开。**
  *
@@ -75,4 +77,28 @@ export async function openExternalLink(globals: OpenLinkGlobals, url: string): P
     return true;
   }
   return true;
+}
+
+/**
+ * 桌面端链接的唯一分流点：本机网页留在应用里，其余地址交给系统。
+ *
+ * **先判桌面壳，再判本机地址。** 浏览器开发环境没有右侧原生预览接管契约，若先调用
+ * `previewLocal`，`MarkdownLink` 会阻止默认行为，却没有桌面壳替它兜底。
+ *
+ * `previewLocal` 缺席时（还没有当前会话）同样走系统打开器：一格网页必须属于某条会话，
+ * 不能为了“不外跳”而吞掉一次用户点击。
+ */
+export async function openDesktopLink(
+  globals: OpenLinkGlobals,
+  url: string,
+  previewLocal?: ((target: string) => void) | undefined,
+): Promise<boolean> {
+  if (desktopOpenerOf(globals) === undefined) {
+    return false;
+  }
+  if (previewLocal !== undefined && isLocalPageUrl(url)) {
+    previewLocal(url);
+    return true;
+  }
+  return openExternalLink(globals, url);
 }
