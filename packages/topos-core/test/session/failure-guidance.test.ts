@@ -62,17 +62,48 @@ describe('提醒正文', () => {
   });
 
   /*
-   * **两份预算告急时该做的事不同**（换路 vs 给更长的墙钟），因此正文不许是同一句话。
-   * 这一条是独立评审逼出来的：`guide()` 原本只盯主预算，一次纯超时的运行到死收不到
-   * 一个字——而那时就算收到了，说的也会是另一份预算的事。
+   * **两份预算给的是两套可执行建议，不只是换个名词。**
+   *
+   * 这一条被独立评审连着抓了两轮。第一轮：`guide()` 只盯主预算，一次纯超时的运行
+   * 到死收不到一个字。第二轮：改成两份都看了，但正文只换了抬头那个标签——而文档里
+   * 已经写着"两份的下一步不同（换路 vs 给更长的墙钟）"。**代码没兑现那句话**：
+   * 纯超时的运行收到的仍是"去读退出码与标准错误的原文"，而超时进程的退出码是 `null`、
+   * 标准错误常常整段是空的。
+   *
+   * 所以这里断的**不是"两段文本不同"**——那个断言换个标签就恒绿，正是它让上一轮
+   * 的超售看起来有人守着。断的是两套建议各自出现了对方没有的**具体动作**。
    */
-  it('两份预算的抬头不是同一句话', () => {
+  it('两份预算的第一档给的是两套不同的可执行建议', () => {
     const shared = { runId: 'r', used: 6, limit: 12, level: 0, recentCodes: [] } as const;
 
-    const tool = failureGuidanceEvent({ ...shared, budget: 'tool' });
-    const retryable = failureGuidanceEvent({ ...shared, budget: 'retryable' });
+    const tool = failureGuidanceEvent({ ...shared, budget: 'tool' }).payload.text;
+    const retryable = failureGuidanceEvent({ ...shared, budget: 'retryable' }).payload.text;
 
-    expect(tool.payload.text).not.toBe(retryable.payload.text);
+    // 超时那份必须说到墙钟与后台——那才是它真正的下一步。
+    expect(retryable).toContain('墙钟');
+    expect(retryable).toContain('后台');
+    // 而"去读标准错误的原文"对一个被墙钟收走的进程无效，不该出现在它那份里。
+    expect(retryable).not.toContain('标准错误');
+    expect(tool).toContain('标准错误');
+    expect(tool).not.toContain('墙钟');
+  });
+
+  /*
+   * 第二档两份的**要求**相同（把手里的东西交出去），但"再拖下去会怎样"不同：
+   * 一份烧模型调用，一份烧用户的墙钟。后者要说出口，否则读不出紧迫性来自哪里。
+   */
+  it('两份预算的第二档警告的是两件不同的代价', () => {
+    const shared = { runId: 'r', used: 9, limit: 12, level: 1, recentCodes: [] } as const;
+
+    const tool = failureGuidanceEvent({ ...shared, budget: 'tool' }).payload.text;
+    const retryable = failureGuidanceEvent({ ...shared, budget: 'retryable' }).payload.text;
+
+    expect(retryable).toContain('墙钟');
+    expect(tool).not.toContain('墙钟');
+    // 两档共同的那一半（把结论交出去）在两份里都还在。
+    for (const text of [tool, retryable]) {
+      expect(text).toContain('结论');
+    }
   });
 
   it('档位越界时退回最后一档，且剩余次数不会变成负数', () => {

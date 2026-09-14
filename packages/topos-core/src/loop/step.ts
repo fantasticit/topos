@@ -223,8 +223,10 @@ function recentFailureCodes(state: RunState): readonly string[] {
  * 重试预算掐断——只盯主预算的话，那条路上的模型到死都收不到一个字的提醒，
  * 而 D8 的整条论证就是"刹车必须对被它刹住的那一方可见"。
  *
- * 比的是**比例**，用交叉相乘而不是除法：上限理论上可以是 0（部署方把某一档关死），
- * 那时除法会给出 `Infinity` 或 `NaN`，而交叉相乘照样给出确定的序。
+ * 比的是**比例**，用交叉相乘而不是除法。**不是为了防除零**——`spendBudgets` 排在前面且
+ * `used >= limit` 即终止，因此走到这里时两个上限都 ≥ 1，除法在全部可达输入上都安全
+ * （第一版注释把这写成"防上限为 0"，那是一条到不了的路，独立评审点出来的）。
+ * 用它只是因为整数乘法不引入浮点误差，而这是一次要与阈值比大小的判断。
  */
 function pressureOf(state: RunState): {
   readonly used: number;
@@ -250,22 +252,23 @@ function pressureOf(state: RunState): {
  * 一步可能一次跨过多档（一步里并行调用全失败）。**推进到已跨过的最高档，只发那一档**：
  * 补发中间那几档等于让模型同时读到"停下来诊断"与"来不及了，交付吧"两条相反的指令。
  *
- * **两份预算共用同一个档位游标**：两档提醒说的是"停下来诊断"与"把东西交出去"，
- * 与压力来自哪一份预算无关。各记各的游标会让同一句话在一次运行里发两遍。
+ * **一步只发一条**，发压力最大那一份的。两份同时过线时另一份不会丢——它自己的游标
+ * 没动，下一步压力仍在就轮到它。
  */
 async function guide(state: RunState): Promise<void> {
   const pressure = pressureOf(state);
-  let level = state.guidanceLevel;
+  const sent = state.guidanceLevels[pressure.budget];
+  let level = sent;
   while (
     level < FAILURE_GUIDANCE_THRESHOLDS.length &&
     pressure.used >= pressure.limit * (FAILURE_GUIDANCE_THRESHOLDS[level] ?? 1)
   ) {
     level += 1;
   }
-  if (level === state.guidanceLevel) {
+  if (level === sent) {
     return;
   }
-  state.guidanceLevel = level;
+  state.guidanceLevels[pressure.budget] = level;
   await state.options.log.append([
     failureGuidanceEvent({
       runId: state.options.runId,

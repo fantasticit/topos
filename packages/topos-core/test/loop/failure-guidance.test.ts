@@ -20,7 +20,14 @@ import { runAgentLoop } from '@/loop/run';
 import { FAILURE_GUIDANCE_EVENT } from '@/session/failure-guidance';
 import type { SessionEvent } from '@/session/types';
 
-import { failingTool, makeLoopFixture, toolStep, userInput, type LoopFixture } from './support';
+import {
+  fakeTool,
+  failingTool,
+  makeLoopFixture,
+  toolStep,
+  userInput,
+  type LoopFixture,
+} from './support';
 
 let fixture: LoopFixture | undefined;
 
@@ -220,5 +227,56 @@ describe('两份预算都会触发提醒', () => {
     const first = guidanceOf(await fixture.records())[0];
 
     expect(first?.budget).toBe('retryable');
+  });
+});
+
+/**
+ * **两份预算各记各的档位游标。**
+ *
+ * 第一版共用一个，理由写着"两档说的是停下诊断与交付，与压力来自哪一份无关"。
+ * 提醒正文按预算分叉之后那句话当场失效——两份的诊断建议现在是两套不同的话，
+ * 而共用游标有一个实打实的后果：主预算先把游标推到底，之后超时预算涨到 87.5%，
+ * **一个字都发不出来**。那正是这一节当初要修的 bug 的镜像形态。
+ */
+describe('两份预算的档位互不吞没', () => {
+  it('主预算已经把自己那两档发完，超时预算后来告急照样发得出来', async () => {
+    fixture = await makeLoopFixture(ALWAYS_CALLS_PROBE);
+    /*
+     * 前 6 次「命令跑了但失败」把主预算推到 6/8（越过四分之三，那一份的两档发完），
+     * 随后一路超时。第 7 次超时时 7/8 的比例首次压过 6/8，轮到超时那份说话。
+     */
+    const tool = fakeTool({
+      name: 'Probe',
+      reply: (call) =>
+        call <= 6
+          ? { ok: false, code: 'command-failed', output: '失败' }
+          : { ok: false, code: 'timeout', output: '超时' },
+    });
+
+    await runAgentLoop({
+      runId: 'run-two-cursors',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      tools: [tool],
+      toolContext: fixture.toolContext,
+      events: fixture.sink,
+      maxTurns: 20,
+      maxToolFailures: 8,
+      maxRetryableFailures: 8,
+      input: userInput('跑一串命令'),
+    });
+
+    const guidance = guidanceOf(await fixture.records());
+
+    /*
+     * 共用一个游标的话，第三条根本不会出现：主预算已经把游标推到档位表末尾，
+     * 超时那份走到 `while` 之前就早退了。
+     */
+    expect(guidance.map((item) => [item.budget, item.level, item.used])).toEqual([
+      ['tool', 0, 4],
+      ['tool', 1, 6],
+      ['retryable', 1, 7],
+    ]);
   });
 });
