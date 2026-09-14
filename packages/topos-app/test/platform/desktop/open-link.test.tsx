@@ -28,6 +28,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   OPEN_EXTERNAL_COMMAND,
   desktopOpenerOf,
+  openDesktopLink,
   openExternalLink,
 } from '@/platform/desktop/open-link.js';
 import { MarkdownLink } from '@/shared/ui/MentionText.js';
@@ -64,6 +65,33 @@ describe('这一下交不交给壳，是同步判得出来的', () => {
 });
 
 describe('交给壳的那一下', () => {
+  it('本机网页交给应用内预览，不再调用系统打开器', async () => {
+    const invoke = vi.fn(async () => undefined);
+    const preview = vi.fn();
+    plantShell(invoke);
+
+    expect(await openDesktopLink(window, 'http://127.0.0.1:5173/report', preview)).toBe(true);
+    expect(preview).toHaveBeenCalledWith('http://127.0.0.1:5173/report');
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it('还没有当前会话时不吞本机链接，退回系统打开器', async () => {
+    const invoke = vi.fn(async () => undefined);
+    plantShell(invoke);
+
+    expect(await openDesktopLink(window, 'http://localhost:5173/report')).toBe(true);
+    expect(invoke).toHaveBeenCalledWith(OPEN_EXTERNAL_COMMAND, {
+      url: 'http://localhost:5173/report',
+    });
+  });
+
+  it('浏览器环境不接管本机链接，也不调用预览回调', async () => {
+    const preview = vi.fn();
+
+    expect(await openDesktopLink(window, 'http://127.0.0.1:5173/report', preview)).toBe(false);
+    expect(preview).not.toHaveBeenCalled();
+  });
+
   it('走的是 open_external，带上原样的地址', async () => {
     const invoke = vi.fn(async () => undefined);
     plantShell(invoke);

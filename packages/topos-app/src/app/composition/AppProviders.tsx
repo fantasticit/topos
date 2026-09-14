@@ -1,4 +1,4 @@
-import { desktopOpenerOf, openExternalLink } from '@/platform/desktop/open-link.js';
+import { desktopOpenerOf, openDesktopLink } from '@/platform/desktop/open-link.js';
 import { folderPickerOf } from '@/platform/desktop/pick-folder.js';
 import { createAvatarSource } from '@/platform/host/avatar-source.js';
 import type { AvatarRef } from '@/shared/lib/avatar-source.js';
@@ -33,6 +33,8 @@ export function AppProviders(props: {
   /** 目录浏览器要它（浏览器里那条降级选择路），没连上后台服务时是 `undefined`。 */
   readonly workspaceService: WorkspaceService | undefined;
   readonly avatars: ReadonlyMap<string, AvatarRef>;
+  /** 当前会话承接本机网页的右侧预览；没有会话时不接管，交回系统浏览器。 */
+  readonly onOpenLocalPage?: ((url: string) => void) | undefined;
   readonly children: ReactNode;
 }) {
   const bridge = props.bridge;
@@ -41,9 +43,9 @@ export function AppProviders(props: {
       desktopOpenerOf(window) === undefined
         ? undefined
         : (href: string) => {
-            void openExternalLink(window, href);
+            void openDesktopLink(window, href, props.onOpenLocalPage);
           },
-    [],
+    [props.onOpenLocalPage],
   );
   const avatarSource = useMemo(() => createAvatarSource(bridge), [bridge]);
   const skillAvatarSource = useMemo(() => createSkillAvatarSource(bridge), [bridge]);

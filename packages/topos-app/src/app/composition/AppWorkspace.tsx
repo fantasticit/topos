@@ -34,7 +34,7 @@ import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigati
 import { createWorkspaceCommands } from '@/app/composition/workspace-commands.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
-import { createConversationService } from '@/features/conversation/data/index.js';
+import { contextUsageLoader, createConversationService } from '@/features/conversation/data/index.js';
 import { SubmitError } from '@/features/conversation/index.js';
 import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
@@ -49,7 +49,7 @@ import {
   desktopPreferencePortsOf,
   useDesktopBackgroundSynchronization,
 } from '@/app/composition/desktop-preferences.js';
-import { emptyLive, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
+import { emptyLive, localPagePreviewOf, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
 import { subagentLogPortOf } from '@/app/composition/subagent-log.js';
 import { useHistoryRuns } from '@/app/composition/use-history-durations.js';
 import { useHostActions } from '@/app/composition/use-host-actions.js';
@@ -62,7 +62,6 @@ import {
   useSessionQueue,
   useTeamBoardRefresh,
 } from '@/features/conversation/application/index.js';
-import { contextUsageLoader } from '@/features/conversation/data/index.js';
 import { emptyTranscript, titledSessions } from '@/features/conversation/model/index.js';
 import { diagnosticsWithRuns } from '@/features/diagnostics/application/index.js';
 import { createMcpPort } from '@/features/mcp/data/index.js';
@@ -438,6 +437,7 @@ export function AppWorkspace(props: AppProps) {
         bridge={bridge}
         workspaceService={workspaceService}
         avatars={agentAvatars}
+        onOpenLocalPage={localPagePreviewOf(state.currentSessionId, liveDispatch)}
       >
         <NativeWindowControls />
         {starting ? <StartupCurtain /> : null}
