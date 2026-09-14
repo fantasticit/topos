@@ -532,3 +532,23 @@ describe('composer 自由回答快捷键', () => {
     expect(calls).toEqual([{ type: 'input', outcome: 'answered', value: '第一行\n第二行' }]);
   });
 });
+
+it('提问材料区键盘可达并有无障碍名称', () => {
+  /*
+   * WebKit 不把滚动容器自动放进 Tab 序，而桌面端正是 WKWebView——少了这一格，键盘
+   * 用户读不到被截掉的正文，而他正要照着这份材料作答。仓里命令区（`ComposerPermissionAnswer`）
+   * 是同一个写法。
+   */
+  render(
+    <ComposerAnswer
+      pending={{
+        id: 'ask',
+        request: { type: 'input', prompt: '请过一遍这份大纲', multiline: true },
+      }}
+      onAnswer={() => undefined}
+    />,
+  );
+  const scroller = document.querySelector<HTMLElement>('[data-prompt-scroll]')!;
+  expect(scroller.tabIndex).toBe(0);
+  expect(scroller.getAttribute('aria-label')).not.toBe(null);
+});
