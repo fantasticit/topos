@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>提问长材料的边界 · 修改前后对照</title>
+    <style>
+      :root {
+        --bg: #f6f6f4; --card: #ffffff; --ink: #1a1a1a; --muted: #6b6b6b;
+        --line: #e0e0dd; --accent: #1a1a1a; --bad: #b42318; --good: #2f6f3e; --shade: #f0f0ed;
+      }
+      [data-scheme='dark'] {
+        --bg: #141414; --card: #1c1c1c; --ink: #ededed; --muted: #9a9a9a;
+        --line: #2e2e2e; --accent: #ededed; --bad: #f97066; --good: #75c48c; --shade: #232323;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 28px; background: var(--bg); color: var(--ink);
+        font: 14px/1.55 'PingFang SC', 'Hiragino Sans GB', system-ui, sans-serif;
+      }
+      h1 { margin: 0 0 4px; font-size: 17px; }
+      .meta { margin: 0 0 22px; color: var(--muted); font-size: 12px; }
+      .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-bottom: 150px; }
+      .col > h2 { margin: 0 0 3px; font-size: 13px; }
+      .col > p { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
+      .tag { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 3px;
+             border: 1px solid currentColor; font-size: 11px; }
+      .bad { color: var(--bad); }
+      .good { color: var(--good); }
+      /* 窗口：视口边界画成实线，越出部分画在外面 */
+      .win { position: relative; height: 330px; border: 1px solid var(--ink); border-radius: 8px;
+             background: var(--card); overflow: visible; }
+      .winLabel { position: absolute; top: -9px; left: 12px; padding: 0 6px; background: var(--card);
+                  color: var(--muted); font-size: 11px; }
+      .stack { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex;
+               flex-direction: column; gap: 8px; }
+      .title { font-size: 14px; font-weight: 600; }
+      .lines { display: flex; flex-direction: column; gap: 6px; }
+      .line { height: 8px; border-radius: 2px; background: var(--shade); }
+      .line.w90 { width: 90%; } .line.w75 { width: 75%; } .line.w60 { width: 60%; }
+      .material { position: relative; border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+      .material.scrolls::after {
+        content: ''; position: absolute; top: 8px; right: 4px; width: 3px; height: 42px;
+        border-radius: 2px; background: var(--muted); opacity: 0.5;
+      }
+      .field { height: 46px; border: 1px solid var(--line); border-radius: 6px; }
+      .row { display: flex; gap: 8px; }
+      .btn { padding: 5px 14px; border-radius: 5px; border: 1px solid var(--accent);
+             background: var(--accent); color: var(--card); font-size: 12px; }
+      .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+      /* 修改前：整叠超出窗口，画到边界之外 */
+      .overflow { bottom: auto; top: 14px; }
+      .cut { position: absolute; left: 14px; right: 14px; top: 342px; display: flex;
+             flex-direction: column; gap: 8px; opacity: 0.4; }
+      .cutNote { margin-top: 6px; color: var(--bad); font-size: 11px; }
+      .note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+      .note b { color: var(--ink); font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <h1>提问长材料的边界 · 修改前后对照</h1>
+    <p class="meta">
+      S2 · v1 · 2026-09-14 · 状态：补录 UX 初稿（实现后补） · 代码基线 origin/main 5fa54b26 ·
+      设计源：本文件 · 自由文本那一档（ask_user 无选项），窗口高 400px、用户已点「展开全文」
+    </p>
+    <div class="pair">
+      <div class="col">
+        <h2><span class="tag bad">修改前</span>材料没有边界</h2>
+        <p>正文按内容全高铺开，把输入框与提交按钮一起顶出窗口；页面上没有一处可滚。</p>
+        <div class="win">
+          <span class="winLabel">窗口（高 400px）</span>
+          <div class="stack overflow">
+            <div class="title">请确认</div>
+            <div class="lines">
+              <div class="line"></div><div class="line w90"></div><div class="line"></div>
+              <div class="line w75"></div><div class="line"></div><div class="line w90"></div>
+              <div class="line"></div><div class="line w60"></div><div class="line"></div>
+              <div class="line w90"></div><div class="line"></div><div class="line w75"></div>
+              <div class="line"></div><div class="line w90"></div><div class="line"></div>
+            </div>
+          </div>
+          <div class="cut">
+            <div class="field"></div>
+            <div class="row"><span class="btn">提交</span><span class="btn ghost">取消</span></div>
+            <div class="cutNote">↑ 输入框与提交按钮落在窗口之外，且无法滚动到达</div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <h2><span class="tag good">修改后</span>材料让位，控件不让位</h2>
+        <p>整块封顶到窗口的一半；材料自己收缩并滚动，输入框与提交按钮始终在窗口内。</p>
+        <div class="win">
+          <span class="winLabel">窗口（高 400px）</span>
+          <div class="stack">
+            <div class="material scrolls">
+              <div class="title" style="margin-bottom: 8px">请确认</div>
+              <div class="lines">
+                <div class="line"></div><div class="line w90"></div><div class="line"></div>
+                <div class="line w75"></div><div class="line"></div><div class="line w90"></div>
+              </div>
+            </div>
+            <div class="field"></div>
+            <div class="row"><span class="btn">提交</span><span class="btn ghost">取消</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="note">
+      <b>状态与键盘：</b>材料区是一个可聚焦的滚动区（Tab 可达，带无障碍名称「提问内容」），
+      因为 WebKit 不把滚动容器自动放进 Tab 序，而桌面端正是 WebKit。
+      <b>折叠：</b>「展开全文」之前仍是六行预览，滚动壳不取代折叠。
+      <b>降级：</b>窗口再矮也先压缩材料，控件不参与收缩。
+    </p>
+  </body>
+</html>
