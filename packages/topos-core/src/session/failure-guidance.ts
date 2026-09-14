@@ -1,0 +1,178 @@
+/**
+ * **在撞满失败预算之前，把预算这件事告诉模型。**
+ *
+ * ## 缺陷：刹车对被刹的那一方不可见
+ *
+ * 失败预算（`loop/failure.ts`）是一道对模型完全不透明的闸。模型看到的只是一条条
+ * 工具错误，而"要不要换个写法再试一次"在它眼里永远划算——它不知道有个计数器在走，
+ * 也不知道自己离终止还有几步。于是这道闸只有一种响法：**急停**。运行在模型毫无准备
+ * 时被掐断，而此刻它往往一个结论都还没交出来。
+ *
+ * 实测事故的形态是这样的：一个只读运行里的模型为了把报告存进文件，用 shell 写、
+ * 换语言运行时的文件 API 写、再换第三种写法……反复十几次直到预算撞满。它每一步都
+ * 在"合理地换一条路"，而没有任何一处告诉过它这条路整体上已经不通了。
+ *
+ * ## 为什么不是"把上限调大就完了"
+ *
+ * 调大只是把急停推后。一个在原地打转的模型，给它二百次预算它就转二百次——而每一次
+ * 都是一次完整的模型请求。**要改的是行为，不是圈数。** 上限该调大（12 对一次 3000 轮
+ * 的运行确实太小），但那是另一件事：它解决"正常探索被误伤"，这里解决"打转不自知"。
+ *
+ * ## 为什么是两档，而不是一档或每次
+ *
+ * 两档各说一件事，一档说不完：
+ *
+ *  - **过半**那一档说的是「**停下来诊断**」。此刻还剩一半额度，够模型去做几次只读的
+ *    现场勘查（文件在不在、命令在不在 `PATH` 里、退出码和标准错误的原文是什么）。
+ *  - **四分之三**那一档说的是「**把手里的东西交出去**」。此刻已经来不及诊断了，
+ *    再试探几次就是终止，而终止时没有结论，之前烧掉的全部轮次就都白烧了。
+ *
+ * **不是每次失败都提醒**：一条长运行里那会变成几百段重复文本挂在上下文里，
+ * 既占 token，又会因为太频繁而被模型当成背景噪声——提醒的有效性和它的稀有度绑在一起。
+ *
+ * ## 它为什么不上屏
+ *
+ * 与语言提醒同一条规矩（`language-reminder.ts`）：这是**会话事件**，不是展示事件。
+ * 用户要看的是模型说的话，不是运行时对模型的碎碎念。
+ */
+import type { Projection } from './model-visible.js';
+import type { ExtensionEvent } from './types.js';
+
+/** 线上类型。**带 `topos.` 前缀**，与本仓其余扩展事件同一形态。 */
+export const FAILURE_GUIDANCE_EVENT = 'topos.failure.guidance';
+
+/**
+ * 触发档位：**已用预算占上限的比例**。
+ *
+ * 用比例不用绝对次数：上限本身是部署决定（库默认 12，宿主装配成两百上下），
+ * 写死"第 6 次时提醒"在前者刚好过半，在后者则是刚开始就喊——而那时它什么都不说明。
+ *
+ * 严格递增，且 `state.guidanceLevel` 就是这张表的下标。
+ */
+export const FAILURE_GUIDANCE_THRESHOLDS: readonly number[] = [0.5, 0.75];
+
+export interface FailureGuidancePayload extends Readonly<Record<string, unknown>> {
+  /** 提醒正文。**进事件**，因此投影时逐字搬运即可（投影不得凭空拼接）。 */
+  readonly text: string;
+  /** 这条提醒属于哪一次运行。 */
+  readonly runId: string;
+  /** 发这条提醒时已经用掉的失败预算。 */
+  readonly used: number;
+  /** 本次运行的失败预算上限。 */
+  readonly limit: number;
+  /** 这是第几档（`FAILURE_GUIDANCE_THRESHOLDS` 的下标）。 */
+  readonly level: number;
+}
+
+export type FailureGuidanceEvent = Omit<ExtensionEvent, 'extType' | 'payload'> & {
+  readonly extType: typeof FAILURE_GUIDANCE_EVENT;
+  readonly payload: FailureGuidancePayload;
+};
+
+export interface FailureGuidanceInput {
+  readonly runId: string;
+  readonly used: number;
+  readonly limit: number;
+  readonly level: number;
+  /**
+   * 最近几次失败的错误码，**从新到旧**。
+   *
+   * 带上它是因为"你失败了很多次"本身没有指向性，而"最近三次都是 `command-failed`"
+   * 直接就是诊断的起点。空表时那一句整段不出现——编一句"错误码未知"只是噪声。
+   */
+  readonly recentCodes: readonly string[];
+}
+
+/** 一次运行里失败预算的现状。两档共用的抬头，措辞与终止消息同源。 */
+function statusLine(input: FailureGuidanceInput): string {
+  const codes =
+    input.recentCodes.length === 0
+      ? ''
+      : `最近几次失败的错误码依次是：${input.recentCodes.join('、')}。`;
+  return `本次运行的工具失败预算已用 ${input.used}/${input.limit}。${codes}`;
+}
+
+/**
+ * 第一档：**停下来诊断**。
+ *
+ * 三句话按"先停、再查、再决定"排，顺序不能换——先给出诊断手段而不先说停，
+ * 模型会把勘查混在重试里继续试。
+ *
+ * **明令禁止"换个写法再试一次"**：那正是实测事故里烧掉全部预算的那个动作，
+ * 而它在每一步的局部看来都是合理的。
+ */
+function diagnoseText(input: FailureGuidanceInput): string {
+  return (
+    `${statusLine(input)}\n` +
+    '先停下重试。在发出下一次同类调用之前，说出这些失败的根因是什么。\n' +
+    '如果同一个目标你已经换过两种以上写法仍然失败，那就不是写法的问题——' +
+    '再换第三种写法只会得到同样的结果。改为用只读手段把现场查清楚：' +
+    '目标是否存在、命令是否可执行、退出码与标准错误的原文说了什么。\n' +
+    '若根因是本次运行给不了的东西（权限不足、依赖缺失、目标不存在），' +
+    '不要继续尝试——把它作为结论说出来，并指出需要什么才能继续。'
+  );
+}
+
+/**
+ * 第二档：**交付**。
+ *
+ * 此刻不再要求诊断——额度已经不够做一次完整的勘查了。这一档唯一的要求是把
+ * 已经查明的东西变成结论，否则运行会在没有任何产出的情况下终止，
+ * 而此前烧掉的全部轮次一并作废。
+ */
+function wrapUpText(input: FailureGuidanceInput): string {
+  const left = Math.max(input.limit - input.used, 0);
+  return (
+    `${statusLine(input)}剩余 ${left} 次。\n` +
+    '按同样的方式继续重试，本次运行很快会因失败预算耗尽而终止，' +
+    '而终止时你还没有交付任何结论——此前烧掉的轮次会一并作废。\n' +
+    '现在停止试探性调用，把已经查明的事实、失败的根因、以及继续下去需要什么，' +
+    '整理成结论交出去。确有把握能一次成功的收尾动作可以做，反复试探不行。'
+  );
+}
+
+/**
+ * 造一条可审计的提醒事件。**正文在这里生成并写进 payload**——模型看得见的每一个字
+ * 都在日志里，投影那边一个字都不拼。
+ *
+ * 超出档位表时退回最后一档：档位是调用方算出来的下标，越界该得到一条仍然说得通的
+ * 提醒，而不是一条空消息或一次抛错。
+ */
+export function failureGuidanceEvent(
+  input: FailureGuidanceInput,
+  at?: number,
+): FailureGuidanceEvent {
+  const text = input.level <= 0 ? diagnoseText(input) : wrapUpText(input);
+  return {
+    type: 'extension',
+    extType: FAILURE_GUIDANCE_EVENT,
+    payload: {
+      text,
+      runId: input.runId,
+      used: input.used,
+      limit: input.limit,
+      level: input.level,
+    },
+    ...(at === undefined ? {} : { at }),
+  };
+}
+
+/**
+ * 投影：追加一条 `user` 消息，正文逐字取自事件。
+ *
+ * **纯追加**，与语言提醒同一形态（命名槽的"删旧"是一次前缀改写，会被模型客户端的
+ * 缓存守卫当场打死，理由写在 `language-reminder.ts` 的文件头）。
+ */
+export function projectFailureGuidance(event: FailureGuidanceEvent): Projection {
+  return {
+    kind: 'message',
+    role: 'user',
+    content: [{ kind: 'text', text: event.payload.text }],
+  };
+}
+
+/*
+ * **登记发生在 `model-visible.ts` 里**，不在这里——理由与语言提醒那一条逐字相同：
+ * 在本文件末尾自注册的话，那条「每个注册进来的键都有样本」的机检扫不到它
+ * （用例的模块图里没有任何一处 import 本文件），断言会恒真地绿。
+ */

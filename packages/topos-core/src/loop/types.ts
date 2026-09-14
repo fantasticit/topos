@@ -246,6 +246,21 @@ export const DEFAULT_MAX_TURNS = 20;
  */
 export const DEFAULT_MAX_TOOL_FAILURES = 12;
 
+/**
+ * 缺省**重试预算**：只计 `ran-but-retryable`（今天只有墙钟超时一个码）。
+ *
+ * 与上面那份是两份独立的预算，不是一份的两种算法——两者刹车的松紧本来就该不同
+ * （理由在 `failure.ts` 那张分类表的表头）。
+ *
+ * 取 8 而不是跟着 12 走：这一档计的是**墙钟**。命令工具的缺省超时是两分钟，
+ * 8 次撞满即约十六分钟白等——作为"这条路是不是根本走不通"的判据已经足够，
+ * 再宽下去，用户看到的就是一次长久无声的运行。
+ *
+ * 与轮数预算同一条规矩：**库的缺省保守，部署自己调**。宿主要跑长任务就把它调大，
+ * 而那是部署决定，不该由库替所有嵌入方做。
+ */
+export const DEFAULT_MAX_RETRYABLE_FAILURES = 8;
+
 export interface LoopRunOptions {
   readonly runId: string;
   /** 会话日志。模型历史**只**从它投影，本层不接受外部传进来的消息数组。 */
@@ -265,6 +280,8 @@ export interface LoopRunOptions {
   readonly signal?: AbortSignal | undefined;
   readonly maxTurns?: number | undefined;
   readonly maxToolFailures?: number | undefined;
+  /** 「跑了但没跑完」那一档的预算（超时）。缺省 `DEFAULT_MAX_RETRYABLE_FAILURES`。 */
+  readonly maxRetryableFailures?: number | undefined;
   /** 缓存断点②的内容（技能清单一类**会话内不变**的元数据）。 */
   readonly metadata?: readonly string[] | undefined;
   readonly maxOutputTokens?: number | undefined;

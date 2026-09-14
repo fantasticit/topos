@@ -20,11 +20,13 @@ export type { ToolFailureClass, LoopErrorCode } from './failure.js';
 export {
   DEFAULT_MAX_RUN_FIXED_FAILURES,
   LOOP_ERROR_CODES,
+  NOT_INVOCABLE_EXIT_CODES,
   RUN_FIXED_FAILURE_CODES,
   TOOL_FAILURE_CLASSES,
   TOOL_FAILURE_CLASSIFICATION,
   classifyToolFailure,
   countsAgainstBudget,
+  countsAgainstRetryBudget,
   isFatalFailure,
   isRunFixedFailure,
 } from './failure.js';
@@ -69,6 +71,7 @@ export type {
   TurnRecord,
 } from './types.js';
 export {
+  DEFAULT_MAX_RETRYABLE_FAILURES,
   DEFAULT_MAX_TOOL_FAILURES,
   DEFAULT_MAX_TURNS,
   DEFAULT_TOOL_KINDS,

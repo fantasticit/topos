@@ -15,9 +15,12 @@ import { isModelError, type ModelCallResult, type ModelDegradation } from '../mo
 import type { ModelRequest, SessionEvent, ToolCallRecord } from '../session/types.js';
 
 import { AGENT_REQUEST } from './events.js';
+import { FAILURE_GUIDANCE_THRESHOLDS, failureGuidanceEvent } from '../session/failure-guidance.js';
+
 import {
   DEFAULT_MAX_RUN_FIXED_FAILURES,
   countsAgainstBudget,
+  countsAgainstRetryBudget,
   isFatalFailure,
   isRunFixedFailure,
 } from './failure.js';
@@ -142,18 +145,104 @@ async function triage(state: RunState, outcomes: readonly ToolCallOutcome[]): Pr
     return true;
   }
 
+  if (spendBudgets(state, outcomes)) {
+    return true;
+  }
+
+  /*
+   * **提醒排在预算判定之后**，不是之前：撞满时运行已经停了，那条提醒模型永远读不到，
+   * 发它只会往日志里多塞一段没有任何读者的文本。
+   */
+  await guide(state);
+  return false;
+}
+
+/**
+ * 两份预算各自记账，任一撞满即终止。
+ *
+ * 两个计数器**不合并**：一条超时的命令与一条编译失败的命令在"重试价值"上差着一个
+ * 数量级（`failure.ts` 那张分类表的表头），合并等于让前者按后者的松紧被刹住。
+ */
+function spendBudgets(state: RunState, outcomes: readonly ToolCallOutcome[]): boolean {
   state.toolFailures += outcomes.filter((outcome) => countsAgainstBudget(outcome.failure)).length;
   if (state.toolFailures >= state.maxToolFailures) {
     state.failure = {
       code: 'TOOL_FAILURE_BUDGET_EXHAUSTED',
       message:
         `已累计 ${state.toolFailures} 次「执行了但失败」的工具调用，达到本次运行的上限 ` +
-        `${state.maxToolFailures}。继续重复同一条路的收益已经趋近于零。`,
+        `${state.maxToolFailures}。继续重复同一条路的收益已经趋近于零。` +
+        '下一步不是再试一次：去读最后几次调用的输出，把那件事本身解决掉；' +
+        '若它是本次运行给不了的东西，把这一点作为结论说出来。',
+      retryable: false,
+    };
+    return true;
+  }
+
+  state.retryableFailures += outcomes.filter((outcome) =>
+    countsAgainstRetryBudget(outcome.failure),
+  ).length;
+  if (state.retryableFailures >= state.maxRetryableFailures) {
+    state.failure = {
+      code: 'TOOL_FAILURE_BUDGET_EXHAUSTED',
+      message:
+        `已累计 ${state.retryableFailures} 次「跑了但没跑完」的工具调用（超时），` +
+        `达到本次运行的上限 ${state.maxRetryableFailures}。` +
+        '这一档单独计费，因为超时烧的是墙钟：继续原样重试只会把时间耗光。' +
+        '下一步是给那条命令更长的墙钟、换一条更快的路，或者把它放到后台去跑。',
       retryable: false,
     };
     return true;
   }
   return false;
+}
+
+/**
+ * 最近几次失败的错误码，**从新到旧**。
+ *
+ * 三条：一条说不出"是不是同一堵墙"，多了则把提醒本身撑成一段要读的东西。
+ */
+function recentFailureCodes(state: RunState): readonly string[] {
+  const codes: string[] = [];
+  for (let i = state.toolOutcomes.length - 1; i >= 0 && codes.length < 3; i -= 1) {
+    const code = state.toolOutcomes[i]?.result.code;
+    if (code !== undefined) {
+      codes.push(code);
+    }
+  }
+  return codes;
+}
+
+/**
+ * **失败压力过线时，把预算这件事告诉模型**（`session/failure-guidance.ts`）。
+ *
+ * 失败预算此前是一道对模型完全不透明的闸：它不知道有计数器在走，于是"换个写法再试
+ * 一次"在每一步的局部看来都划算，直到运行被急停。这里把闸的位置说出来，让它有机会
+ * 自己改变行为——而不是多给它几十次原地打转的额度。
+ *
+ * 一步可能一次跨过多档（一步里并行调用全失败）。**推进到已跨过的最高档，只发那一档**：
+ * 补发中间那几档等于让模型同时读到"停下来诊断"与"来不及了，交付吧"两条相反的指令。
+ */
+async function guide(state: RunState): Promise<void> {
+  let level = state.guidanceLevel;
+  while (
+    level < FAILURE_GUIDANCE_THRESHOLDS.length &&
+    state.toolFailures >= state.maxToolFailures * (FAILURE_GUIDANCE_THRESHOLDS[level] ?? 1)
+  ) {
+    level += 1;
+  }
+  if (level === state.guidanceLevel) {
+    return;
+  }
+  state.guidanceLevel = level;
+  await state.options.log.append([
+    failureGuidanceEvent({
+      runId: state.options.runId,
+      used: state.toolFailures,
+      limit: state.maxToolFailures,
+      level: level - 1,
+      recentCodes: recentFailureCodes(state),
+    }),
+  ]);
 }
 
 /**

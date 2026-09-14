@@ -42,12 +42,33 @@ import { permissionFrameRequest } from './permission-frame.js';
 import { runApprovalPolicy } from './run-approval-policy.js';
 import { legacyMcpApprovalRules } from './security-migration.js';
 
-import { DEFAULT_TURN_BUDGET, runWiringOf } from './run-wiring.js';
+import {
+  DEFAULT_RETRYABLE_FAILURE_BUDGET,
+  DEFAULT_TOOL_FAILURE_BUDGET,
+  DEFAULT_TURN_BUDGET,
+  runWiringOf,
+} from './run-wiring.js';
 import { enabledCapabilitiesOf, hostToolsOf, readHostMcpConfig } from './run-host-tools.js';
 import { chatModelDefaultsOf } from './model-defaults.js';
 
 import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
 import { HOST_REQUIRED_ENFORCEMENT } from './types.js';
+
+/**
+ * 本宿主给一次运行定的**三份预算**。
+ *
+ * 三个数放在一起，因为它们回答的是同一个问题——「这次部署愿意让一次运行烧到什么程度」
+ * ——而 `@topos/core` 那三个库默认（20 / 12 / 8）刻意保守，理由是库不知道自己被装在
+ * 什么场景里。**命令行与桌面各自是那个部署方**，取值与论证写在 `run-wiring.ts` 上。
+ *
+ * 合成一个常量而不是在装配处摊开三行：那段装配已经贴着函数行数上限，而"某一格被
+ * 落下"恰恰是这次改动之前的原样——轮数调到了 3000，失败预算三年没人动过。
+ */
+const RUN_BUDGETS = {
+  maxTurns: DEFAULT_TURN_BUDGET,
+  maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET,
+  maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET,
+} as const;
 
 /**
  * 这次运行受不受 RPM 闸管。
@@ -728,7 +749,7 @@ const startRun: RunDriver = async (host, submit) => {
        * 各造一份就是 N × 额度，症状与压根没限流一模一样。
        */
       ...rateLimitConfigOf(parts.profile, parts.apiKey),
-      maxTurns: DEFAULT_TURN_BUDGET,
+      ...RUN_BUDGETS,
       modelName: parts.profile.remoteModelId,
       // 落进会话日志：重放时"当时用的是哪个档案"要答得出来。
       modelProfileId: parts.profile.id,

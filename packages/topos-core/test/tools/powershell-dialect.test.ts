@@ -131,7 +131,12 @@ describe('PowerShell 工具的描述要说清「怎么调」，不只是「在�
     const { powerShell } = dialectTools();
 
     const declared = Object.keys(powerShell.inputSchema.properties ?? {});
-    expect(declared).toEqual(['command', 'cwd', 'timeoutMs']);
+    /*
+     * **穷举，不是"包含"**：这条断言真正钉的是那个不存在的 `path` 字段没有回来。
+     * 加一格入参就红是它该有的反应——新入参是不是有意加的，要有人看一眼才算数。
+     * `expectNonZero` 是有意加的（`test/tools/expect-non-zero.test.ts`）。
+     */
+    expect(declared).toEqual(['command', 'cwd', 'timeoutMs', 'expectNonZero']);
     expect(JSON.stringify(powerShell.inputSchema.properties?.cwd)).toContain('工作区');
     expect(powerShell.description).toContain('cwd');
   });

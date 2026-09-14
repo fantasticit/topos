@@ -242,6 +242,39 @@ const POWERSHELL: Dialect = {
 };
 
 /**
+ * 「非零退出是预期内的」那个入参的说明。
+ *
+ * ## 为什么必须由模型声明，而不是由本工具猜
+ *
+ * 同一句 `python x.py` 可能是脚本崩了，也可能是它在**报告检查结果**——两者的退出码
+ * 一模一样，而"哪一种"只有发起调用的那一方知道。没有任何可靠的自动判据，所以这一格
+ * 只能是一句声明。
+ *
+ * ## 它修的是什么
+ *
+ * 一次实测事故里，压垮运行的最后一次失败是「质量检查脚本报告 footer 溢出」——
+ * **脚本成功地完成了它的工作**，以非零退出码报告"我发现了一个问题"。这是 linter、
+ * 测试运行器、`grep`（无匹配返回 1）的标准行为，而 agent 因为"发现了问题"被扣一次
+ * 失败预算。同类失败攒够十二次，运行终止。
+ *
+ * ## 描述里必须点名典型场景
+ *
+ * 这一格**靠模型记得用**，不点名等于没有。三个场景是实测里真正撞过的那三类，
+ * 有一条机检钉着它们不会在下次重写描述时被顺手删掉。
+ *
+ * ## 边界一个字都不放宽
+ *
+ * 它只作用于「命令真的跑起来了、且以非零退出结束」这一格。启动失败、沙箱运行器故障、
+ * 超时、只读拒绝**全部排在它之前返回**——声明这一格换不到任何一条被拦下的路。
+ */
+const EXPECT_NON_ZERO_HINT =
+  '声明这条命令的非零退出属于预期内的报告，而不是故障。' +
+  '适用于 linter、测试运行器、以及 grep 这类「没找到就返回 1」的命令：' +
+  '它们以非零退出告诉你检查结果，而不是说自己崩了。' +
+  '声明之后，非零退出不再被记作工具失败，退出码与两路输出照常如实返回。' +
+  '拿不准这条命令失败意味着什么时不要声明它——那会把真故障也读成正常结果。';
+
+/**
  * 后台那个入参的说明。**只在装了注册表时才出现在 schema 里**（`preview.seam` 那条
  * 样板：缺省一个都不接，不接的结果是明确的降级而不是错误）。
  *
@@ -270,6 +303,7 @@ function schemaOf(dialect: Dialect, background: boolean): ToolInputSchema {
         type: 'string',
       },
       timeoutMs: { description: '本次执行的墙钟上限，只能比工具配置更短。', type: 'integer' },
+      expectNonZero: { description: EXPECT_NON_ZERO_HINT, type: 'boolean' },
       ...(background
         ? { [BACKGROUND_FIELD]: { description: BACKGROUND_HINT, type: 'boolean' } }
         : {}),
@@ -513,6 +547,7 @@ function verdictCode(
   observed: ProcessRunResult,
   origin: ExecutionOrigin,
   policy: ToolContext['policy'],
+  expectNonZero: boolean,
 ): ToolErrorCode | undefined {
   if (observed.spawnError !== undefined) {
     return 'launch-failed';
@@ -533,7 +568,17 @@ function verdictCode(
    * 超时说的是"进程被我们收走了"，那是关于执行本身的事实，比"为什么被拦"更靠前；
    * 而 `command-failed` 是兜底档——只读那一档比它具体，具体的必须先说话。
    */
-  return deniedByReadOnly(observed, origin, policy) ? 'read-only-mode' : 'command-failed';
+  if (deniedByReadOnly(observed, origin, policy)) {
+    return 'read-only-mode';
+  }
+  /*
+   * **声明只在这最后一格生效**（见 `EXPECT_NON_ZERO_HINT`）。
+   *
+   * 位置就是它的全部安全性：上面每一档——启动失败、运行器故障、超时、只读拒绝——
+   * 都已经 return 掉了。把这一句提到它们前面，模型就能靠一个布尔把一次被沙箱拦下的
+   * 动作洗成"正常结果"，而那正是只读那道刹车要防的事。
+   */
+  return expectNonZero ? undefined : 'command-failed';
 }
 
 function bodyOf(
@@ -687,7 +732,12 @@ function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
         timeoutMs,
         ...(context.progress === undefined ? {} : { onOutput: context.progress }),
       });
-      const code = verdictCode(observed, plan.origin, context.policy);
+      const code = verdictCode(
+        observed,
+        plan.origin,
+        context.policy,
+        fieldOf(input, 'expectNonZero') === true,
+      );
       // 输出原样返回：截断是 `tools.post-execute` 上那条策略的事，工具不参与
       // （`context/spill-policy.ts`）。工具自己截一道，卸载策略就卸不干净。
       return {

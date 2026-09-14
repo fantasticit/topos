@@ -34,6 +34,11 @@
 import { createDisposer, type Disposer } from '../registry/disposer.js';
 
 import {
+  FAILURE_GUIDANCE_EVENT,
+  projectFailureGuidance,
+  type FailureGuidanceEvent,
+} from './failure-guidance.js';
+import {
   LANGUAGE_REMINDER_EVENT,
   projectLanguageReminder,
   type LanguageReminderEvent,
@@ -329,6 +334,11 @@ registerModelVisibleEvent<AssistantMessageEvent>('assistant.message', (event) =>
  * 只 import 类型与纯函数，不产生运行时环。
  */
 registerModelVisibleEvent<LanguageReminderEvent>(LANGUAGE_REMINDER_EVENT, projectLanguageReminder);
+
+/*
+ * **失败预算的自救提醒**。同上：正文与论证在 `failure-guidance.ts`，注册这一句留在这儿。
+ */
+registerModelVisibleEvent<FailureGuidanceEvent>(FAILURE_GUIDANCE_EVENT, projectFailureGuidance);
 
 registerModelVisibleEvent<ToolResultEvent>('tool.result', (event) =>
   message('tool', [

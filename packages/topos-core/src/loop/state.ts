@@ -13,6 +13,7 @@ import type { ToolSchema } from '../model/types.js';
 
 import type { LoopErrorCode } from './failure.js';
 import {
+  DEFAULT_MAX_RETRYABLE_FAILURES,
   DEFAULT_MAX_TOOL_FAILURES,
   DEFAULT_MAX_TURNS,
   defaultToolKind,
@@ -30,14 +31,25 @@ export interface RunState {
   readonly claim: ClaimSource;
   readonly maxTurns: number;
   readonly maxToolFailures: number;
+  readonly maxRetryableFailures: number;
   readonly toolSchemas: readonly ToolSchema[];
   readonly usage: Usage;
   readonly turns: TurnRecord[];
   readonly toolOutcomes: ToolCallOutcome[];
   /** 已发起的模型请求次数。它就是 `resolveRunStop` 的 `turnsUsed`。 */
   steps: number;
-  /** 已累计的 `ran-and-failed` 次数。另外两类**不进这个数**。 */
+  /** 已累计的 `ran-and-failed` 次数。另外三类**不进这个数**。 */
   toolFailures: number;
+  /** 已累计的 `ran-but-retryable` 次数（超时）。它有自己更宽的一份预算。 */
+  retryableFailures: number;
+  /**
+   * 失败压力的自救提醒**已经发到第几档**（`failure-guidance.ts` 的阈值表下标）。
+   *
+   * 记"发到第几档"而不是"发过几条"：阈值是单调递增的，而计数只增不减，
+   * 于是一个下标就说得清"哪几档已经喊过"。**跨轮次不复位**——同一次运行里
+   * 同一档喊两遍，第二遍只是噪声。
+   */
+  guidanceLevel: number;
   /**
    * 「运行固定属性」类失败码各自撞了几次（`failure.ts` 的 `RUN_FIXED_FAILURE_CODES`）。
    *
@@ -81,6 +93,7 @@ export function createRunState(options: LoopRunOptions): RunState {
     claim: options.claim ?? oneShotClaim(options.input ?? []),
     maxTurns: options.maxTurns ?? DEFAULT_MAX_TURNS,
     maxToolFailures: options.maxToolFailures ?? DEFAULT_MAX_TOOL_FAILURES,
+    maxRetryableFailures: options.maxRetryableFailures ?? DEFAULT_MAX_RETRYABLE_FAILURES,
     toolSchemas: (options.tools ?? []).map((tool) => ({
       name: tool.name,
       description: tool.description,
@@ -91,6 +104,8 @@ export function createRunState(options: LoopRunOptions): RunState {
     toolOutcomes: [],
     steps: 0,
     toolFailures: 0,
+    retryableFailures: 0,
+    guidanceLevel: 0,
     runFixedFailures: new Map<string, number>(),
     stopReason: undefined,
     rawStopReason: undefined,

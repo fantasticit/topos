@@ -66,6 +66,18 @@ export {
  */
 export type { ModelVisibleProjector, Projection } from './model-visible.js';
 /*
+ * 失败预算的自救提醒。同上：注册那一句在 `model-visible.ts`，不在这里。
+ */
+export {
+  FAILURE_GUIDANCE_EVENT,
+  FAILURE_GUIDANCE_THRESHOLDS,
+  failureGuidanceEvent,
+  projectFailureGuidance,
+  type FailureGuidanceEvent,
+  type FailureGuidanceInput,
+  type FailureGuidancePayload,
+} from './failure-guidance.js';
+/*
  * 语言提醒的事件与投影函数。**注册那一句不在这里**，在 `model-visible.ts` 与 core
  * 自带那四条并排——理由见 `language-reminder.ts` 末尾那段（分家会让跳闸用例扫不到它）。
  */

@@ -61,6 +61,9 @@ export interface SubagentSuiteConfig {
   /** 子代理的模型档位映射。不给即与父代理同一个模型。 */
   readonly modelOf?: ChildSessionStarterOptions['modelOf'] | undefined;
   readonly maxTurns?: number | undefined;
+  /** 子代理的失败预算与重试预算。不给即继承库的保守缺省（理由见 `child.ts` 那两格）。 */
+  readonly maxToolFailures?: number | undefined;
+  readonly maxRetryableFailures?: number | undefined;
   /**
    * 宿主的提问应答通道。**给了它，`subagent_start` 每一次派发之前都会问用户一句**
    * （展示专家名与任务说明全文）；**不给即这一档确认不存在**，行为与它落地之前一字不差。
@@ -226,6 +229,10 @@ export function createSubagentSuite(
   const starter = createChildSessionStarter(run, base, {
     ...(config.modelOf === undefined ? {} : { modelOf: config.modelOf }),
     ...(config.maxTurns === undefined ? {} : { maxTurns: config.maxTurns }),
+    ...(config.maxToolFailures === undefined ? {} : { maxToolFailures: config.maxToolFailures }),
+    ...(config.maxRetryableFailures === undefined
+      ? {}
+      : { maxRetryableFailures: config.maxRetryableFailures }),
     /*
      * **专家包的正文递到底**：少这一行，`childAgentConfig` 那个按名取的查表永远
      * 取到 `undefined`，而现象是「派出去的专家用的仍是宿主的人格」——零报错。

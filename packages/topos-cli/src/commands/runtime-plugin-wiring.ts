@@ -89,6 +89,10 @@ import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 import { automationSchedulerProbeFor } from './automation-scheduler.js';
 import { ENV_KEYS, capabilityEnabled, contextWindowOf, type EnvTable } from './config.js';
 import type { ExpertSuite } from './expert-team.js';
+import {
+  DEFAULT_RETRYABLE_FAILURE_BUDGET,
+  DEFAULT_TOOL_FAILURE_BUDGET,
+} from './runtime-options.js';
 
 /**
  * **这台宿主给产物那一块的配置，只此一份。**
@@ -426,6 +430,15 @@ export function pluginWiringOf(
             // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
             // 而父代理拿回的会是一份没做完却看着像结论的东西。
             maxTurns,
+            /*
+             * **失败预算同理，而且这里比父代理更要紧。**
+             *
+             * 实测事故的现场正是子代理：一个只读专家换了十几种写法去写文件，
+             * 第 12 次撞满库的缺省预算，一份已经做完的摘要当垃圾丢掉。父代理调大了
+             * 而这里不调，那次事故原样保留。
+             */
+            maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET,
+            maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET,
             /*
              * **派发之前问用户一句**（展示专家名与任务说明全文）。
              *
