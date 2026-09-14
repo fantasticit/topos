@@ -231,19 +231,32 @@ describe('两份预算都会触发提醒', () => {
 });
 
 /**
- * **两份预算各记各的档位游标。**
+ * **两份预算各判各的：一份的告急不许被另一份压着。**
  *
- * 第一版共用一个，理由写着"两档说的是停下诊断与交付，与压力来自哪一份无关"。
- * 提醒正文按预算分叉之后那句话当场失效——两份的诊断建议现在是两套不同的话，
- * 而共用游标有一个实打实的后果：主预算先把游标推到底，之后超时预算涨到 87.5%，
- * **一个字都发不出来**。那正是这一节当初要修的 bug 的镜像形态。
+ * 这条用例连着被两轮评审推着变强：
+ *
+ *  1. 第一版共用一个档位游标，理由写着"与压力来自哪一份无关"。正文按预算分叉之后
+ *     那句话失效，而共用的后果是：主预算先把游标推到底，之后超时预算涨到 87.5%
+ *     一个字也发不出来。
+ *  2. 改成各记各的游标、"发压力最大那一份"。独立评审用实验证伪了它，而且是在
+ *     **生产配置**下（200 / 24）：超时那份比主预算紧 8.3 倍，于是只要运行里有零星
+ *     超时，它的比例就长期更高、一直占着话筒，而真正会掐断运行的主预算**涨到
+ *     192/200（96%）从头到尾没被提过一个字**。两次的成因不同，症状同构：
+ *     一份预算的告急被结构性吞掉。
+ *
+ * 现在两份各判各的，没有"排第二"这回事。本用例用的序列在**两个旧实现下都会少发**：
+ * 共用游标下少最后两条，"发压力最大"下少 `retryable` 的第一条（它的比例始终没压过
+ * `tool` 的 6/8）。
  */
-describe('两份预算的档位互不吞没', () => {
-  it('主预算已经把自己那两档发完，超时预算后来告急照样发得出来', async () => {
+describe('两份预算各判各的档位', () => {
+  it('主预算发完自己那两档之后，超时预算照样按自己的比例发满两档', async () => {
     fixture = await makeLoopFixture(ALWAYS_CALLS_PROBE);
     /*
-     * 前 6 次「命令跑了但失败」把主预算推到 6/8（越过四分之三，那一份的两档发完），
-     * 随后一路超时。第 7 次超时时 7/8 的比例首次压过 6/8，轮到超时那份说话。
+     * 前 6 次「命令跑了但失败」把主预算推到 6/8（两档发完），随后一路超时：
+     * 超时那份在自己的 4/8 与 6/8 各发一条，第 8 次撞满终止。
+     *
+     * 关键在于**超时那份的比例从未压过 6/8**——"发压力最大那一份"的实现会把它
+     * 的第一条整个吞掉。
      */
     const tool = fakeTool({
       name: 'Probe',
@@ -269,14 +282,66 @@ describe('两份预算的档位互不吞没', () => {
 
     const guidance = guidanceOf(await fixture.records());
 
-    /*
-     * 共用一个游标的话，第三条根本不会出现：主预算已经把游标推到档位表末尾，
-     * 超时那份走到 `while` 之前就早退了。
-     */
     expect(guidance.map((item) => [item.budget, item.level, item.used])).toEqual([
       ['tool', 0, 4],
       ['tool', 1, 6],
-      ['retryable', 1, 7],
+      ['retryable', 0, 4],
+      ['retryable', 1, 6],
     ]);
+  });
+
+  /*
+   * **证据行按预算过滤。**
+   *
+   * 不过滤时实测落地过一段自相矛盾的上下文：抬头说超时、证据里三分之二是
+   * `command-failed`、正文断言"这条路没跑完"。矛盾是正文分叉之后才出现的——
+   * 分叉前正文不声称失败性质，错码只是噪声。
+   *
+   * **两类必须交替**，这是这条用例唯一有区分力的构造：第一版写成"先六次命令失败、
+   * 再一路超时"，提醒发出时最近三次恰好全是同类，**过不过滤结果一样**——
+   * 取消过滤的变异当场 0 红，而我以为它有牙。
+   */
+  it('提醒里的错误码只来自它自己那一份预算', async () => {
+    fixture = await makeLoopFixture(ALWAYS_CALLS_PROBE);
+    // 奇数次命令失败、偶数次超时：任何一条提醒发出时，最近三次都混着两类。
+    const tool = fakeTool({
+      name: 'Probe',
+      reply: (call) =>
+        call % 2 === 1
+          ? { ok: false, code: 'command-failed', output: '失败' }
+          : { ok: false, code: 'timeout', output: '超时' },
+    });
+
+    await runAgentLoop({
+      runId: 'run-codes',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      tools: [tool],
+      toolContext: fixture.toolContext,
+      events: fixture.sink,
+      maxTurns: 20,
+      maxToolFailures: 8,
+      maxRetryableFailures: 8,
+      input: userInput('跑一串命令'),
+    });
+
+    const guidance = guidanceOf(await fixture.records());
+    const byBudget = {
+      tool: guidance.filter((item) => item.budget === 'tool'),
+      retryable: guidance.filter((item) => item.budget === 'retryable'),
+    };
+
+    // 两份都发过，否则下面的循环是空头支票。
+    expect(byBudget.tool.length).toBeGreaterThan(0);
+    expect(byBudget.retryable.length).toBeGreaterThan(0);
+    for (const item of byBudget.tool) {
+      expect(item.text).toContain('command-failed');
+      expect(item.text).not.toContain('timeout');
+    }
+    for (const item of byBudget.retryable) {
+      expect(item.text).toContain('timeout');
+      expect(item.text).not.toContain('command-failed');
+    }
   });
 });

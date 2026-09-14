@@ -192,7 +192,9 @@ function spendBudgets(state: RunState, outcomes: readonly ToolCallOutcome[]): bo
         `已累计 ${state.retryableFailures} 次「跑了但没跑完」的工具调用（超时），` +
         `达到本次运行的上限 ${state.maxRetryableFailures}。` +
         '这一档单独计费，因为超时烧的是墙钟：继续原样重试只会把时间耗光。' +
-        '下一步是给那条命令更长的墙钟、换一条更快的路，或者把它放到后台去跑。',
+        '下一步是缩小这次要处理的范围、换一条更快的路，或者把本次运行的墙钟上限调宽' +
+        '——注意模型侧只能在部署封的顶以内放宽（与 `failure-guidance.ts` 那份提醒同一条口径：' +
+        '不推荐每个部署都给不了的动作）。',
       retryable: false,
     };
     return true;
@@ -201,45 +203,44 @@ function spendBudgets(state: RunState, outcomes: readonly ToolCallOutcome[]): bo
 }
 
 /**
- * 最近几次失败的错误码，**从新到旧**。
+ * 最近几次失败的错误码，**从新到旧**，且**只取记在这一份预算上的**。
+ *
+ * ## 为什么必须按预算过滤
+ *
+ * 不过滤时实测落地过这样一段（生产配置，八次命令失败混一次超时）：
+ *
+ * > 本次运行的**超时预算**已用 12/24。最近几次失败的错误码依次是：
+ * > timeout、**command-failed、command-failed**。……超时说的是这条路没跑完……
+ *
+ * 抬头说超时、证据里三分之二是命令失败、正文断言"这条路没跑完"——一段自相矛盾的
+ * 模型可见上下文。**矛盾是提醒正文分叉之后才出现的**：分叉之前正文不声称失败性质，
+ * 错码只是噪声；分叉之后正文明确说"超时说的是…"，错码就成了当场的反证。
  *
  * 三条：一条说不出"是不是同一堵墙"，多了则把提醒本身撑成一段要读的东西。
  */
-function recentFailureCodes(state: RunState): readonly string[] {
+function recentFailureCodes(state: RunState, budget: FailureBudgetKind): readonly string[] {
+  const counts = budget === 'tool' ? countsAgainstBudget : countsAgainstRetryBudget;
   const codes: string[] = [];
   for (let i = state.toolOutcomes.length - 1; i >= 0 && codes.length < 3; i -= 1) {
-    const code = state.toolOutcomes[i]?.result.code;
-    if (code !== undefined) {
+    const outcome = state.toolOutcomes[i];
+    const code = outcome?.result.code;
+    if (code !== undefined && counts(outcome?.failure)) {
       codes.push(code);
     }
   }
   return codes;
 }
 
-/**
- * **两份预算里压力更大的那一份。**
- *
- * 挑一份而不是只看主预算：一次纯超时的运行在主预算上永远是 0/N，而它照样会被
- * 重试预算掐断——只盯主预算的话，那条路上的模型到死都收不到一个字的提醒，
- * 而 D8 的整条论证就是"刹车必须对被它刹住的那一方可见"。
- *
- * 比的是**比例**，用交叉相乘而不是除法。**不是为了防除零**——`spendBudgets` 排在前面且
- * `used >= limit` 即终止，因此走到这里时两个上限都 ≥ 1，除法在全部可达输入上都安全
- * （第一版注释把这写成"防上限为 0"，那是一条到不了的路，独立评审点出来的）。
- * 用它只是因为整数乘法不引入浮点误差，而这是一次要与阈值比大小的判断。
- */
-function pressureOf(state: RunState): {
+/** 两份预算各自的现状。顺序固定，便于一步内两份都过线时的落盘顺序可预期。 */
+function budgetsOf(state: RunState): readonly {
   readonly used: number;
   readonly limit: number;
   readonly budget: FailureBudgetKind;
-} {
-  const tool = { used: state.toolFailures, limit: state.maxToolFailures, budget: 'tool' } as const;
-  const retry = {
-    used: state.retryableFailures,
-    limit: state.maxRetryableFailures,
-    budget: 'retryable',
-  } as const;
-  return tool.used * retry.limit >= retry.used * tool.limit ? tool : retry;
+}[] {
+  return [
+    { used: state.toolFailures, limit: state.maxToolFailures, budget: 'tool' },
+    { used: state.retryableFailures, limit: state.maxRetryableFailures, budget: 'retryable' },
+  ];
 }
 
 /**
@@ -249,36 +250,52 @@ function pressureOf(state: RunState): {
  * 一次"在每一步的局部看来都划算，直到运行被急停。这里把闸的位置说出来，让它有机会
  * 自己改变行为——而不是多给它几十次原地打转的额度。
  *
- * 一步可能一次跨过多档（一步里并行调用全失败）。**推进到已跨过的最高档，只发那一档**：
- * 补发中间那几档等于让模型同时读到"停下来诊断"与"来不及了，交付吧"两条相反的指令。
+ * ## 两份预算**各判各的**，不比谁压力大
  *
- * **一步只发一条**，发压力最大那一份的。两份同时过线时另一份不会丢——它自己的游标
- * 没动，下一步压力仍在就轮到它。
+ * 中间有一版是"挑压力最大的那一份发"，独立评审用实验证伪了它，而且是在**生产配置**
+ * 下（`200` / `24`，两个组合根共用）：超时那份比主预算紧 8.3 倍，于是只要运行里有
+ * 零星超时，它的比例就长期更高、一直占着话筒，而真正会掐断这次运行的主预算
+ * **涨到 192/200（96%）从头到尾没被提过一个字**。
+ *
+ * 当时那版的注释还写着"另一份不会丢，下一步压力仍在就轮到它"——轮到它的条件不是
+ * "压力仍在"而是"比例严格压过对方"，一份永远排第二的预算跨了两档也一个字发不出来。
+ * 那与共用游标那个 bug 成因不同、症状同构：**一份预算的告急被结构性吞掉**，
+ * 而 D8 的整条论证就是"刹车必须对被它刹住的那一方可见"。
+ *
+ * 各判各的之后就没有"排第二"这回事了。代价是一步内两份同时首次过线会落两条——
+ * 两条说的都是"停下来诊断"，只是针对不同的预算，不矛盾；且一次运行的总量仍封顶在
+ * **两档 × 两份 = 4 条**。
+ *
+ * ## 每一份内部仍然"只发已跨过的最高档"
+ *
+ * 一步可能一次跨过多档（一步里并行调用全失败）。补发中间那几档等于让模型同时读到
+ * "停下来诊断"与"来不及了，交付吧"两条**相反**的指令。
  */
 async function guide(state: RunState): Promise<void> {
-  const pressure = pressureOf(state);
-  const sent = state.guidanceLevels[pressure.budget];
-  let level = sent;
-  while (
-    level < FAILURE_GUIDANCE_THRESHOLDS.length &&
-    pressure.used >= pressure.limit * (FAILURE_GUIDANCE_THRESHOLDS[level] ?? 1)
-  ) {
-    level += 1;
+  for (const budget of budgetsOf(state)) {
+    const sent = state.guidanceLevels[budget.budget];
+    let level = sent;
+    while (
+      level < FAILURE_GUIDANCE_THRESHOLDS.length &&
+      budget.used >= budget.limit * (FAILURE_GUIDANCE_THRESHOLDS[level] ?? 1)
+    ) {
+      level += 1;
+    }
+    if (level === sent) {
+      continue;
+    }
+    state.guidanceLevels[budget.budget] = level;
+    await state.options.log.append([
+      failureGuidanceEvent({
+        runId: state.options.runId,
+        used: budget.used,
+        limit: budget.limit,
+        budget: budget.budget,
+        level: level - 1,
+        recentCodes: recentFailureCodes(state, budget.budget),
+      }),
+    ]);
   }
-  if (level === sent) {
-    return;
-  }
-  state.guidanceLevels[pressure.budget] = level;
-  await state.options.log.append([
-    failureGuidanceEvent({
-      runId: state.options.runId,
-      used: pressure.used,
-      limit: pressure.limit,
-      budget: pressure.budget,
-      level: level - 1,
-      recentCodes: recentFailureCodes(state),
-    }),
-  ]);
 }
 
 /**

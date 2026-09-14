@@ -64,45 +64,79 @@ describe('提醒正文', () => {
   /*
    * **两份预算给的是两套可执行建议，不只是换个名词。**
    *
-   * 这一条被独立评审连着抓了两轮。第一轮：`guide()` 只盯主预算，一次纯超时的运行
-   * 到死收不到一个字。第二轮：改成两份都看了，但正文只换了抬头那个标签——而文档里
-   * 已经写着"两份的下一步不同（换路 vs 给更长的墙钟）"。**代码没兑现那句话**：
-   * 纯超时的运行收到的仍是"去读退出码与标准错误的原文"，而超时进程的退出码是 `null`、
-   * 标准错误常常整段是空的。
+   * 这一条被独立评审连着抓了三轮，每一轮的教训不同：
    *
-   * 所以这里断的**不是"两段文本不同"**——那个断言换个标签就恒绿，正是它让上一轮
-   * 的超售看起来有人守着。断的是两套建议各自出现了对方没有的**具体动作**。
+   *  1. `guide()` 只盯主预算，一次纯超时的运行到死收不到一个字；
+   *  2. 改成两份都看了，但正文只换了抬头那个标签——而文档已经写着"两份的下一步不同"。
+   *     纯超时的运行收到的仍是"去读退出码与标准错误的原文"，而超时进程的退出码是
+   *     `null`、标准错误常常整段是空的；
+   *  3. 正文真分叉了，**但这组断言只钉住了四个词**——把两个槽整段掏空成
+   *     `{ tool: '标准错误。', retryable: '墙钟后台。' }`，全仓 3327 条一条不红。
+   *     断言"比 `not.toBe` 强 4 个 bit"，而提交信息把它说成守住了建议的实质。
+   *
+   * 所以下面钉的是**每一套里真正承载动作的那几个片段**，不是随便挑一个词。
+   * 判断标准：掏空任意一个槽必须红。
    */
-  it('两份预算的第一档给的是两套不同的可执行建议', () => {
+  it('主预算那套给的是「读报错、查现场、根因说不通就报结论」', () => {
     const shared = { runId: 'r', used: 6, limit: 12, level: 0, recentCodes: [] } as const;
 
-    const tool = failureGuidanceEvent({ ...shared, budget: 'tool' }).payload.text;
-    const retryable = failureGuidanceEvent({ ...shared, budget: 'retryable' }).payload.text;
+    const text = failureGuidanceEvent({ ...shared, budget: 'tool' }).payload.text;
 
-    // 超时那份必须说到墙钟与后台——那才是它真正的下一步。
-    expect(retryable).toContain('墙钟');
-    expect(retryable).toContain('后台');
-    // 而"去读标准错误的原文"对一个被墙钟收走的进程无效，不该出现在它那份里。
-    expect(retryable).not.toContain('标准错误');
-    expect(tool).toContain('标准错误');
-    expect(tool).not.toContain('墙钟');
+    for (const beat of ['换过两种以上写法', '标准错误', '权限不足']) {
+      expect(text).toContain(beat);
+    }
+    // 墙钟是超时那一档的事，混进来就说明两套又合流了。
+    expect(text).not.toContain('墙钟');
+  });
+
+  /*
+   * **超时那套只许推荐每个部署都给得了的动作。**
+   *
+   * 第一版分叉推荐了"给更长的墙钟"与"放到后台去跑"，下一轮评审逐条证伪：前者在默认
+   * 路径上是空操作（工具那一格是 `Math.min(模型给的, 部署封的顶)`，没自己调短过时
+   * 照做会被夹回原值、白等一个完整墙钟、再记一次超时）；后者那一格入参只在装配点接了
+   * 长驻进程注册表时才进 schema，而其中一个组合根没接，模型照着填会被静默忽略。
+   *
+   * 所以这里既钉"说了什么"，也钉**"不许再说什么"**——后者才是那次教训的落点。
+   */
+  it('超时那套给的是「判断为什么慢、缩小范围、换更快的路」，且不推荐给不了的动作', () => {
+    const shared = { runId: 'r', used: 6, limit: 12, level: 0, recentCodes: [] } as const;
+
+    const text = failureGuidanceEvent({ ...shared, budget: 'retryable' }).payload.text;
+
+    for (const beat of ['为什么慢', '缩小', '更快的路', '墙钟']) {
+      expect(text).toContain(beat);
+    }
+    // "去读标准错误的原文"对一个被墙钟收走的进程无效。
+    expect(text).not.toContain('标准错误');
+    // 后台那条整句删掉了：按能力有无分别措辞需要这一层认识装配，而它不认识。
+    expect(text).not.toContain('后台');
+    // 墙钟那句必须带着限定，否则又成了一条默认路径上的空操作。
+    expect(text).toContain('越不过');
   });
 
   /*
    * 第二档两份的**要求**相同（把手里的东西交出去），但"再拖下去会怎样"不同：
    * 一份烧模型调用，一份烧用户的墙钟。后者要说出口，否则读不出紧迫性来自哪里。
+   *
+   * 同样钉片段而不是钉"两段不同"——这一格此前整段掏空零红。
    */
-  it('两份预算的第二档警告的是两件不同的代价', () => {
+  it('两档的第二档警告的是两件不同的代价', () => {
     const shared = { runId: 'r', used: 9, limit: 12, level: 1, recentCodes: [] } as const;
 
     const tool = failureGuidanceEvent({ ...shared, budget: 'tool' }).payload.text;
     const retryable = failureGuidanceEvent({ ...shared, budget: 'retryable' }).payload.text;
 
-    expect(retryable).toContain('墙钟');
+    for (const beat of ['失败预算耗尽', '轮次']) {
+      expect(tool).toContain(beat);
+    }
+    for (const beat of ['超时预算耗尽', '墙钟', '等了很久']) {
+      expect(retryable).toContain(beat);
+    }
     expect(tool).not.toContain('墙钟');
     // 两档共同的那一半（把结论交出去）在两份里都还在。
     for (const text of [tool, retryable]) {
-      expect(text).toContain('结论');
+      expect(text).toContain('整理成结论交出去');
     }
   });
 
