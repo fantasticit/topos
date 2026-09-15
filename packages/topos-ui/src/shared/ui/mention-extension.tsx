@@ -3,8 +3,8 @@ import type { ReactNodeViewProps } from '@tiptap/react';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 
 import {
+  MENTION_TOKEN,
   mentionOfToken,
-  mentionTokenRegex,
   serializeMention,
   type Mention,
   type MentionKind,
@@ -81,7 +81,7 @@ export function createMentionExtension(options: { onOpenFile?: (id: string) => v
     addPasteRules() {
       return [
         nodePasteRule({
-          find: mentionTokenRegex(),
+          find: MENTION_TOKEN,
           type: this.type,
           getAttributes: (match) => {
             const mention = mentionOfToken(match[1], match[2]);

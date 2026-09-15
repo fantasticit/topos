@@ -15,6 +15,20 @@ import { recipientOf } from '@/shared/lib/recipient.js';
 import { filesFromClipboard, filesFromDrop } from '@/shared/lib/paste-files.js';
 import { createMentionExtension } from '@/shared/ui/mention-extension.js';
 
+/**
+ * 段与段之间用**一个**换行接起来。
+ *
+ * tiptap 的 `getText` 缺省拿 `\n\n` 接段落，而这里的文档构造（`composerDocument`）是
+ * 按单个 `\n` 把正文拆成段落的——两边不互逆，一段多行文本**每进出一次就多长一倍空行**。
+ * 粘贴走的正是这条路：ProseMirror 把纯文本按换行拆成多个段落，于是用户复制自己那条
+ * 三行的消息、粘回来再发，模型收到的是行行之间空一行的另一段话，而屏幕上看不出区别
+ * （气泡与输入框都是 `white-space: pre-wrap`）。
+ *
+ * 用户自己按 Shift+Enter 敲的换行是 `hardBreak`，它的 `renderText` 本来就吐一个 `\n`，
+ * 不受这一项影响。
+ */
+const BLOCK_SEPARATOR = '\n';
+
 export interface ComposerEditorHandle {
   setRecipient(mention?: Mention): void;
   focus(): void;
@@ -165,7 +179,7 @@ export function ComposerEditor(props: {
       },
     },
     onUpdate: ({ editor: current }) => {
-      props.onChange(current.getText());
+      props.onChange(current.getText({ blockSeparator: BLOCK_SEPARATOR }));
       props.onCursorText?.(
         current.state.doc.textBetween(0, current.state.selection.from, '\n', ' '),
       );
@@ -229,7 +243,7 @@ export function ComposerEditor(props: {
           editor.commands.focus('end');
         },
         serialized() {
-          return editor.getText();
+          return editor.getText({ blockSeparator: BLOCK_SEPARATOR });
         },
         clear() {
           editor.commands.clearContent();
@@ -251,7 +265,7 @@ export function ComposerEditor(props: {
     if (editor === null) {
       return;
     }
-    if (props.text === '' && editor.getText() !== '') {
+    if (props.text === '' && editor.getText({ blockSeparator: BLOCK_SEPARATOR }) !== '') {
       editor.commands.clearContent();
     }
   }, [editor, props.text]);

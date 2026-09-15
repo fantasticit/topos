@@ -65,8 +65,8 @@
 }
 
 /*
- * 用户这一轮的动作行：复制在左、时刻在右。尺寸与助手侧那一行同源（28px 命中框、
- * 4px 间距）——两侧各定一套的下场是同一个产品里两种复制手势。
+ * 用户这一轮的动作行：复制在左、时刻在右。命中框那一条**与助手侧同一条规则**
+ *（下面 `.actions > .ant-btn` 里并列写着）——各写一份的下场就是改了一侧、另一侧不动。
  */
 .userActions {
   display: flex;
@@ -75,19 +75,14 @@
   padding: 0 4px;
 }
 
+/* 这一格是辅助信息，安静地待着；悬停与键盘聚焦时才浮上来。 */
 .userActions > :global(.ant-btn) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0;
   color: hsl(var(--foreground) / 0.45);
 }
 
 .userActions > :global(.ant-btn):hover,
 .userActions > :global(.ant-btn):focus-visible {
+  background: hsl(var(--foreground) / 0.06);
   color: hsl(var(--foreground) / 0.75);
 }
 
@@ -316,7 +311,9 @@
   padding: 2px 4px 0 calc(var(--assistant-content-inset) + 2px);
 }
 
-.actions > :global(.ant-btn) {
+/* 两侧动作行的命中框只此一处：改这里，助手与用户两边一起动。 */
+.actions > :global(.ant-btn),
+.userActions > :global(.ant-btn) {
   display: inline-flex;
   align-items: center;
   justify-content: center;

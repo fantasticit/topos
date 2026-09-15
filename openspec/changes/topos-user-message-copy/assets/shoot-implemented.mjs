@@ -43,6 +43,24 @@ await section.locator('[data-copy-user-message][data-copied="true"]').first().wa
 await section.screenshot({
   path: fileURLToPath(new URL('implemented-light-copied.png', import.meta.url)),
 });
+
+/*
+ * **真剪贴板里到底是什么。** 截图只能证明按钮换了个图标；这一段读回系统剪贴板，
+ * 拿到的必须是输入框文法而不是芯片上的显示名——那正是这次改动的全部主张。
+ * 对不上就让脚本失败，别把一句没有证据的话留在 tasks.md 里。
+ */
+const second = section.locator('[data-copy-user-message]').nth(1);
+await second.click();
+await second.locator('xpath=self::*[@data-copied="true"]').waitFor();
+const copied = await page.evaluate(
+  // 这一句在浏览器里跑，`navigator` 是那边的全局。
+  /* eslint-disable-next-line no-undef */
+  () => navigator.clipboard.readText(),
+);
+if (!copied.includes('@file{') || !copied.includes('@expert{')) {
+  throw new Error(`剪贴板里不是输入框文法：${copied}`);
+}
+process.stdout.write(`剪贴板：${copied}\n`);
 await context.close();
 
 await browser.close();

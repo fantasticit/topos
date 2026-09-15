@@ -29,27 +29,40 @@ const COPIED_MS = 1600;
  * `navigator.clipboard` 整个不在，一个骗人的"已复制"比没有回响更糟。
  */
 export function UserMessageCopy(props: { text: string }): ReactNode {
-  const [copied, setCopied] = useState(false);
+  /*
+   * **每次复制都是一个新对象，不是一个布尔值。**
+   *
+   * 布尔值的写法在"连点两次"上是坏的：第二次写进去的 `true` 与当前值相等，React 直接
+   * 跳过重渲染，下面这个 effect 的依赖也就没变、不会重跑——于是第一次点击起的那个
+   * 1.6 秒定时器仍在走，用户第二次点完可能只看见对勾闪一下就没了。新对象每次都不等，
+   * 计时从第二次点击重新起算。
+   */
+  const [copy, setCopy] = useState<{ readonly ok: boolean }>({ ok: false });
   /*
    * 对勾自己会翻回去。同一句话会被复制第二次、第三次，而一颗永远停在对勾上的按钮
    * 答不出"这一次点到底生效了没有"。
    */
   useEffect(() => {
-    if (!copied) {
+    if (!copy.ok) {
       return undefined;
     }
-    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    const timer = setTimeout(() => setCopy({ ok: false }), COPIED_MS);
     return () => clearTimeout(timer);
-  }, [copied]);
+  }, [copy]);
   return (
     <Button
       type="text"
       data-copy-user-message="true"
-      data-copied={String(copied)}
-      aria-label="复制这条消息"
-      icon={copied ? <Check size={14} className={styles.copiedIcon} /> : <Copy size={14} />}
+      data-copied={String(copy.ok)}
+      /*
+       * 读屏用户得不到图标那一格，所以**成功与否写在名字里**：只换形状与颜色的话，
+       * 他按下去之后听到的和什么都没发生时一模一样，而这颗按钮的全部降级语义
+       *（写进去了才认）恰恰在那一格上。
+       */
+      aria-label={copy.ok ? '已复制这条消息' : '复制这条消息'}
+      icon={copy.ok ? <Check size={14} className={styles.copiedIcon} /> : <Copy size={14} />}
       onClick={() => {
-        void copyToClipboard(hydrateUserText(props.text)).then(setCopied);
+        void copyToClipboard(hydrateUserText(props.text)).then((ok) => setCopy({ ok }));
       }}
     />
   );

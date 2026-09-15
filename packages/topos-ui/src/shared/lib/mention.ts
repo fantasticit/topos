@@ -24,15 +24,16 @@ export type MentionSegment =
   | { readonly type: 'mention'; readonly mention: Mention };
 
 /**
- * 这套文法的正则，**每次现造一个**。
+ * 这套文法的正则，从种类表现算——**多一种引用时这里不必跟着改**。
  *
- * 带 `g` 的正则自带 `lastIndex`，而这一条要同时被投影、粘贴规则这些互不相识的调用方用；
- * 共用一个实例，其中一处的扫描进度就会串到另一处（此前靠每次手动清零 `lastIndex` 压着，
- * 那是把陷阱留在原地、要求所有人记得绕开）。
+ * 带 `g` 却可以共用一份：两个消费者（投影这边的 {@link parseMentions}、输入框那边的
+ * 粘贴规则）走的都是 `matchAll`，而 `matchAll` 按规范先克隆一份再扫，从不回写这一份的
+ * `lastIndex`。此前那行 `TOKEN.lastIndex = 0` 是纯防御，并非真的修过什么。
+ *
+ * **换成 `exec` 或 `test` 的人得回到这条注释**：那两个会读写 `lastIndex`，共用一份实例
+ * 时一处的扫描进度会串到另一处——届时请在那个调用点自己造一份，不要动这里。
  */
-export function mentionTokenRegex(): RegExp {
-  return new RegExp(`@(${MENTION_KINDS.join('|')})\\{([^}]*)\\}`, 'g');
-}
+export const MENTION_TOKEN = new RegExp(`@(${MENTION_KINDS.join('|')})\\{([^}]*)\\}`, 'g');
 
 export function sanitizeMentionPart(value: string): string {
   return value.replace(/[{}|]/g, '');
@@ -61,7 +62,7 @@ export function serializeMention(mention: Mention): string {
 
 export function parseMentions(text: string): readonly MentionSpan[] {
   const spans: MentionSpan[] = [];
-  for (const match of text.matchAll(mentionTokenRegex())) {
+  for (const match of text.matchAll(MENTION_TOKEN)) {
     const mention = mentionOfToken(match[1], match[2]);
     const start = match.index;
     if (mention === undefined || start === undefined) {

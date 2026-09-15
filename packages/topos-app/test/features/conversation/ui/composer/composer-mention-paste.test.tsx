@@ -112,6 +112,21 @@ describe('粘贴引用文本', () => {
     });
   });
 
+  it('多行消息往返一圈，换行不该翻倍', async () => {
+    const original = '@skill{research} 帮我做三件事：\n1. A\n2. B';
+    const { view, sent } = renderComposer();
+
+    pasteText(editorOf(view.container), original);
+    await waitFor(() => {
+      expect(view.container.querySelectorAll('[data-mention-kind]')).toHaveLength(1);
+    });
+    fireEvent.submit(view.container.querySelector('form')!);
+
+    await waitFor(() => {
+      expect(sent).toEqual([original]);
+    });
+  });
+
   it('没有引用的普通文本原样落进输入框', async () => {
     const { view, sent } = renderComposer();
 

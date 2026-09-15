@@ -449,6 +449,7 @@ function artifactRowsByBlockOf(
 
 function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string) => void }) {
   const row = props.row;
+  const text = row.text ?? row.preview ?? '';
   return (
     <article
       className={styles.userTurn}
@@ -464,7 +465,7 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
        */}
       <div className={styles.userBubble} data-selectable>
         <UserMessage
-          text={row.text ?? row.preview ?? ''}
+          text={text}
           {...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile })}
         />
       </div>
@@ -474,7 +475,11 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
        * 也够不到，而这颗按钮正是为"划选复制拿不到芯片"才存在的。
        */}
       <div className={styles.userActions} data-user-actions="true">
-        <UserMessageCopy text={row.text ?? row.preview ?? ''} />
+        {/*
+         * **一句话都没有就不摆这颗按钮。** 空气泡上点一下会把用户剪贴板里原有的东西
+         * 换成空串——那是净损失，而屏幕上只表现为一个对勾。
+         */}
+        {text.trim() === '' ? null : <UserMessageCopy text={text} />}
         {/*
          * **没记下时刻就整格不出现。** 历史会话里那句话确实没留下时刻（协议里没有
          * "用户消息"事件，日志里也不带 `at`），随手补一个"此刻"等于把今天说成当时，
