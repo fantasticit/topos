@@ -1,5 +1,13 @@
 # Antigravity CLI 接入
 
+## 图标补齐 v2 · 2026-09-15 · 实现前初稿
+
+用户指出没有品牌图标。根因是共享 EXTERNAL_PROVIDER_ICONS.antigravity 为 undefined，配置页回退通用图标，菜单裸 img 则缺少 src。v2 替代 v1 对通用图标的取舍，采用 Google [官方 Press Assets](https://antigravity.google/press) 的透明全彩 PNG，三处复用同一内嵌资源。保留原始配色及现有大小、布局、交互、alt 空字符串与名称标签，不添加远程加载或反色规则。
+
+![S4 品牌图标设计 v2](assets/icon-v2.png)
+
+可编辑源：[icon-v2.html](assets/icon-v2.html)。S4 覆盖配置页、@ 菜单和对话身份，亮暗主题及窄窗口按原控件布局验收。素材来源记录随应用分发。本图不是用户逐图确认。
+
 ## 设计 v1 · 2026-09-15 · 实现前初稿
 
 用户要求沿用 Codex、Claude Code 接入。复用外部代理插件、两组合根、任务与会话日志，新增 `antigravity` provider，实际命令 `agy`。不是模型 HTTP transport，也不把新 CLI 冒充 Gemini。
