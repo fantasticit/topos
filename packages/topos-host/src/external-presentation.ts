@@ -17,7 +17,11 @@ import {
   type ProviderPresentation,
 } from '@topos/plugin-external-agent';
 import { publishExternalFile } from './external-output-files.js';
-import { externalFileNoticeOf } from './external-file-notice.js';
+import {
+  EXTERNAL_FILE_NOTICE_CODE,
+  createFileNoticeGate,
+  externalFileNoticeOf,
+} from './external-file-notice.js';
 import type { ExternalFileProvenance } from './external-file-scope.js';
 
 interface TurnView {
@@ -210,7 +214,24 @@ async function settledFrames(
   return events;
 }
 
-function presentationIo(options: Options) {
+/**
+ * 预览没生成时那条提示。**带稳定 `code`**：界面与用例认它，不认措辞——文案随时可能
+ * 被润色，而按文案认的用例一次合法润色就会红（`CLAUDE.md`：测行为不测表现层）。
+ */
+function previewSkippedNotice(file: string, error: unknown): AgentEvent {
+  return {
+    type: 'notice',
+    level: 'warn',
+    code: EXTERNAL_FILE_NOTICE_CODE,
+    message: externalFileNoticeOf(file, error),
+  };
+}
+
+/**
+ * 记录 / 文件 / 文本三条出口。**导出只为机检**：`files` 的去重是一条纯内部纪律，
+ * 摘掉它整仓一条用例都不会红（实测），而它守的正是用户屏幕上那一串重复警告。
+ */
+export function presentationIo(options: Options) {
   async function record(task: ExternalTask, events: readonly AgentEvent[]) {
     if (!events.length) {
       return;
@@ -238,8 +259,12 @@ function presentationIo(options: Options) {
    * 一次真实执行里 8 个文件被写了 90 次，屏幕上于是排了 24 条一模一样的警告
    * （实测数据在 `diagnosis-file-echo.md`）。**说一遍是交代，说二十四遍是噪音**，
    * 而它们中间夹着的正是用户真正要读的那些回复。
+   *
+   * 说几遍的判据住在 `external-file-notice.ts`，一句话：轮次内一律一遍，
+   * **不重新做点什么就不会变的那一类按任务收口**，可重试原因每轮重来。
+   * 「不会变」的判据不是原因本身，而是「有没有证据表明情况变了」——完整论证在那边。
    */
-  const warned = new Map<string, Set<string>>();
+  const notices = createFileNoticeGate();
   async function files(
     task: ExternalTask,
     instruction: string,
@@ -252,6 +277,8 @@ function presentationIo(options: Options) {
       try {
         const published = await publishExternalFile(owner, task, instruction, file, provenance);
         if (published) {
+          // 这次成功了：清掉它攒下的静态记录，判据见 `createFileNoticeGate`。
+          notices.forgetFile(task.id, published.source, provenance);
           await record(task, [
             published.event,
             ...(published.supersedes
@@ -261,15 +288,10 @@ function presentationIo(options: Options) {
         }
       } catch (error) {
         succeeded = false;
-        const seen = warned.get(instruction) ?? new Set<string>();
-        warned.set(instruction, seen);
-        if (seen.has(file)) {
+        if (!notices.shouldWarn(task.id, instruction, file, error, provenance)) {
           continue;
         }
-        seen.add(file);
-        await record(task, [
-          { type: 'notice', level: 'warn', message: externalFileNoticeOf(file, error) },
-        ]);
+        await record(task, [previewSkippedNotice(file, error)]);
       }
     }
     return succeeded;
@@ -314,7 +336,7 @@ function presentationIo(options: Options) {
     }
   }
 
-  return { record, files, text, forget: (instruction: string) => warned.delete(instruction) };
+  return { record, files, text, forget: (instruction: string) => notices.forgetTurn(instruction) };
 }
 
 function emitFailedPresentation(
