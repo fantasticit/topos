@@ -88,10 +88,17 @@ const MOVED_TO_PLUGINS = [
  * `-team`——与 `compaction.summary` 走的是同一条路，因此它们都挪进了
  * `MOVED_TO_PLUGINS`。core 的注册快照里于是只剩循环自己会写的那四种。
  *
- * 留着这个常量是为了让下面那条"注册快照的全集"断言的形状不变：将来若有一种
- * 模型可见事件由**core 的别的层**生产（不是循环、也不外置），它写在这里。
+ * 留着这个常量是为了让下面那条"注册快照的全集"断言的形状不变：**core 自己生产、
+ * 却不在原始那四种之列**的模型可见事件写在这里。
+ *
+ * 今天有两条，生产它们的层并不相同——这一点刻意不再写进名字里：
+ *
+ *  - `topos.language.reminder` 由组合根的拦截器写（`composition/language-reminder.ts`）；
+ *  - `topos.failure.guidance` 由**循环层自己**写（`loop/step.ts`，失败预算过线时的自救
+ *    提醒）。它与 `STAGED_MODEL_VISIBLE` 那四种的区别不是"谁写的"，而是"本 change
+ *    当初规划了没有"——那四种是原始规划，这一条是后来补的。
  */
-const LANDED_LATER: readonly string[] = ['topos.language.reminder'];
+const LANDED_LATER: readonly string[] = ['topos.language.reminder', 'topos.failure.guidance'];
 
 /** 反过来说：本阶段的循环只会往日志里写这四种模型可见事件。 */
 const STAGED_MODEL_VISIBLE = ['system.prompt', 'user.message', 'assistant.message', 'tool.result'];

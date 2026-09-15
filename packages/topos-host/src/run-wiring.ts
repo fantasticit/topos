@@ -159,6 +159,43 @@ import type { WiringInput } from './run-wiring-types.js';
  */
 export const DEFAULT_TURN_BUDGET = 3000;
 
+/**
+ * 本宿主的缺省**失败预算**：只计「命令真跑了但失败」那一档。
+ *
+ * `@topos/core` 的 `DEFAULT_MAX_TOOL_FAILURES` 是 12，那是**库的**保守缺省，
+ * 不该动它——理由与轮数那一格逐字相同。但这个宿主只调了轮数没调它，后果是
+ * **一次 3000 轮的运行里只允许 12 次执行失败**：相当于要求模型 99.6% 的命令一次就对。
+ * 编译报错、测试没过、依赖装一半、路径试错都算在这 12 次里，一件要装依赖、试脚本、
+ * 跑质检的真活轻松撞满，而它每一步都在正常地探索。
+ *
+ * 取 200：与轮数预算的比是 1:15，也就是"平均每十五步允许一次执行失败"——真实的
+ * 探索远低于这个密度，而一条每步都失败的死循环会在 200 步内停下，只烧掉轮数预算的
+ * 十五分之一。
+ *
+ * **调大它不等于放任打转，但也别把话说满。** 抬到 200 之后，真正会响的是两样：
+ * 过线时给模型的自救提醒（`@topos/core` 的 `session/failure-guidance.ts`，过半与
+ * 四分之三各一条）与轮数预算本身。
+ *
+ * **死路刹车这里帮不上忙**——独立评审点出过这一条：`RUN_FIXED_FAILURE_CODES` 今天
+ * 只收 `read-only-mode` 一个码，而那张名单的注释明确把 `command-failed` 列为反例
+ * （"一条编译失败的命令改对之后就过了，重复不等于死路"）。所以一个在可写运行里
+ * 反复撞 `command-failed` 的模型，那道闸一次都不会响。
+ *
+ * 退出码分流（命令名写错不计费）同理：它减的是误伤，不是打转。
+ */
+export const DEFAULT_TOOL_FAILURE_BUDGET = 200;
+
+/**
+ * 本宿主的缺省**重试预算**：只计「跑了但没跑完」那一档，今天只有墙钟超时。
+ *
+ * 与上面那份分开，因为两者刹车的松紧本就不同（`@topos/core` 的 `loop/failure.ts`）：
+ * 一条超时的命令第二次可能就过了，而一条编译失败的命令原样再跑必然同样失败。
+ *
+ * 取 24 而不是跟着 200 走：**这一档计的是墙钟**。命令工具的缺省超时是两分钟，
+ * 24 次撞满即约四十八分钟白等——再宽下去，用户看到的就是一次长久无声的运行。
+ */
+export const DEFAULT_RETRYABLE_FAILURE_BUDGET = 24;
+
 /** 兼容既有导出；完整裁决随实现放在 `context-config.ts`。 */
 export { ASSUMED_CONTEXT_WINDOW, contextConfigOf } from './context-config.js';
 
@@ -569,6 +606,15 @@ function extensionsOf(
             // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
             // 而父代理拿回的会是一份没做完却看着像结论的东西。
             maxTurns: DEFAULT_TURN_BUDGET,
+            /*
+             * **失败预算同理，而且这里比父代理更要紧。**
+             *
+             * 实测事故的现场正是子代理：一个只读专家换了十几种写法去写文件，
+             * 第 12 次撞满库的缺省预算，一份已经做完的摘要当垃圾丢掉。父代理调大了
+             * 而这里不调，那次事故原样保留。
+             */
+            maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET,
+            maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET,
             /*
              * **派发之前问用户一句**（展示专家名与任务说明全文）。
              *

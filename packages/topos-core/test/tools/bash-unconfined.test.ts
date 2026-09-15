@@ -176,6 +176,13 @@ describe('完全访问放开的只有沙箱那一层', () => {
    * `deniedByReadOnly` 恒假，一次伪造的 `denied` 判决照样落回 `command-failed`。
    * 编造出来的那句话唯一的出口就是给模型的正文——有区分力的层就是它，不是错误码。
    * 而模型读到「沙箱拦下了你」会去换写法、去要权限，它真正该做的是读那条报错。
+   *
+   * **上面这段的后半句已经过期，留着是因为它记录了当初为什么要断正文。**
+   * `sandbox-denied` 落地之后（`tools/types.ts`），`deniedByReadOnly` 恒假不再等于
+   * "落回 `command-failed`"：可写档位里判出 `denied` 的话会落新那个码。于是下面
+   * 那句 `code` 断言**重新有了区分力**——它现在是「`UNCONFINED_ORIGIN` 的拒绝方言
+   * 是空表、因此不受限那条路判不出 denial」这个前提唯一的机检出口。
+   * 两条断言都得留：正文那条守"不编沙箱拦截"，`code` 那条守"不误判 denial"。
    */
   it('命令自己失败仍归 command-failed，且不对模型编一次并不存在的沙箱拦截', async () => {
     const runner = scriptedRunner({ exitCode: 1, stderr: 'stub: denied\n' });

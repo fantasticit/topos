@@ -145,6 +145,8 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly metadata?: readonly string[] | undefined;
   readonly maxTurns?: number | undefined;
   readonly maxToolFailures?: number | undefined;
+  /** 「跑了但没跑完」那一档（超时）的预算。与上面那份是两把尺子，松紧本就不同。 */
+  readonly maxRetryableFailures?: number | undefined;
   readonly maxOutputTokens?: number | undefined;
   readonly temperature?: number | undefined;
   readonly topP?: number | undefined;
@@ -504,6 +506,9 @@ function runLoop(
     ...(config.metadata === undefined ? {} : { metadata: config.metadata }),
     ...(config.maxTurns === undefined ? {} : { maxTurns: config.maxTurns }),
     ...(config.maxToolFailures === undefined ? {} : { maxToolFailures: config.maxToolFailures }),
+    ...(config.maxRetryableFailures === undefined
+      ? {}
+      : { maxRetryableFailures: config.maxRetryableFailures }),
     ...(config.maxOutputTokens === undefined ? {} : { maxOutputTokens: config.maxOutputTokens }),
     ...(config.temperature === undefined ? {} : { temperature: config.temperature }),
     ...(config.topP === undefined ? {} : { topP: config.topP }),

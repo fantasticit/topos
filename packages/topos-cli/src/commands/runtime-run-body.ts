@@ -30,6 +30,8 @@ import {
 import { capabilitiesOf } from './runtime-capabilities.js';
 import { capabilityEnabled, ENV_KEYS } from './config.js';
 import {
+  DEFAULT_RETRYABLE_FAILURE_BUDGET,
+  DEFAULT_TOOL_FAILURE_BUDGET,
   DEFAULT_TURN_BUDGET,
   type AgentRunOptions,
   type TurnRunOptions,
@@ -173,6 +175,9 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         // 有效，那是部署方要自己拍板的事）。它现在住在 `@topos/plugin-memory`，
         // 因此那一拨发生在 `pluginWiringOf` 里——三个键必须一处产出，见那边的注释。
         maxTurns: options.maxTurns ?? DEFAULT_TURN_BUDGET,
+        // 与轮数同一条规矩：库的缺省（12）是替所有嵌入方做的保守选择，部署自己调。
+        maxToolFailures: DEFAULT_TOOL_FAILURE_BUDGET,
+        maxRetryableFailures: DEFAULT_RETRYABLE_FAILURE_BUDGET,
         boundaryForTools: (tools) =>
           mcpBoundaryGuard(runMcp, tools, options.boundary, workspaceAllowedMcpServers),
         ...(options.now === undefined ? {} : { now: options.now }),

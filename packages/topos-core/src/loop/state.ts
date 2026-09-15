@@ -7,12 +7,14 @@
  */
 import { isModelError } from '../model/types.js';
 import { emptyUsage, type ToposError, type Usage } from '../protocol/events.js';
+import type { FailureBudgetKind } from '../session/failure-guidance.js';
 import { createModelRequestAssembler, type ModelRequestAssembler } from '../session/request.js';
 import type { SessionEvent } from '../session/types.js';
 import type { ToolSchema } from '../model/types.js';
 
 import type { LoopErrorCode } from './failure.js';
 import {
+  DEFAULT_MAX_RETRYABLE_FAILURES,
   DEFAULT_MAX_TOOL_FAILURES,
   DEFAULT_MAX_TURNS,
   defaultToolKind,
@@ -30,14 +32,32 @@ export interface RunState {
   readonly claim: ClaimSource;
   readonly maxTurns: number;
   readonly maxToolFailures: number;
+  readonly maxRetryableFailures: number;
   readonly toolSchemas: readonly ToolSchema[];
   readonly usage: Usage;
   readonly turns: TurnRecord[];
   readonly toolOutcomes: ToolCallOutcome[];
   /** 已发起的模型请求次数。它就是 `resolveRunStop` 的 `turnsUsed`。 */
   steps: number;
-  /** 已累计的 `ran-and-failed` 次数。另外两类**不进这个数**。 */
+  /** 已累计的 `ran-and-failed` 次数。另外三类**不进这个数**。 */
   toolFailures: number;
+  /** 已累计的 `ran-but-retryable` 次数（超时）。它有自己更宽的一份预算。 */
+  retryableFailures: number;
+  /**
+   * 自救提醒**已经发到第几档**，`failure-guidance.ts` 的阈值表下标，**两份预算各记各的**。
+   *
+   * 记"发到第几档"而不是"发过几条"：阈值单调递增而计数只增不减，一个下标就说得清
+   * "哪几档已经喊过"。**跨轮次不复位**——同一次运行里同一档喊两遍，第二遍只是噪声。
+   *
+   * ## 为什么不能共用一个游标
+   *
+   * 共用是第一版的写法，理由写着"两档说的是停下诊断与交付，与压力来自哪一份无关"。
+   * 那句话在提醒正文按预算分叉之后**当场失效**：两份的诊断建议现在是两套不同的话
+   * （一份让你去读 stderr，一份让你去调墙钟）。共用游标于是有一个实打实的后果——
+   * 主预算先爬到四分之三把游标推到底，之后超时预算从 0 涨到 99%，**一个字都发不出来**，
+   * 而那正是这一节要修的那个 bug 的镜像形态。
+   */
+  guidanceLevels: Record<FailureBudgetKind, number>;
   /**
    * 「运行固定属性」类失败码各自撞了几次（`failure.ts` 的 `RUN_FIXED_FAILURE_CODES`）。
    *
@@ -81,6 +101,7 @@ export function createRunState(options: LoopRunOptions): RunState {
     claim: options.claim ?? oneShotClaim(options.input ?? []),
     maxTurns: options.maxTurns ?? DEFAULT_MAX_TURNS,
     maxToolFailures: options.maxToolFailures ?? DEFAULT_MAX_TOOL_FAILURES,
+    maxRetryableFailures: options.maxRetryableFailures ?? DEFAULT_MAX_RETRYABLE_FAILURES,
     toolSchemas: (options.tools ?? []).map((tool) => ({
       name: tool.name,
       description: tool.description,
@@ -91,6 +112,8 @@ export function createRunState(options: LoopRunOptions): RunState {
     toolOutcomes: [],
     steps: 0,
     toolFailures: 0,
+    retryableFailures: 0,
+    guidanceLevels: { tool: 0, retryable: 0 },
     runFixedFailures: new Map<string, number>(),
     stopReason: undefined,
     rawStopReason: undefined,

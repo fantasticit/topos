@@ -16,8 +16,15 @@ import type { ModelRequest, SessionEvent, ToolCallRecord } from '../session/type
 
 import { AGENT_REQUEST } from './events.js';
 import {
+  FAILURE_GUIDANCE_THRESHOLDS,
+  failureGuidanceEvent,
+  type FailureBudgetKind,
+} from '../session/failure-guidance.js';
+
+import {
   DEFAULT_MAX_RUN_FIXED_FAILURES,
   countsAgainstBudget,
+  countsAgainstRetryBudget,
   isFatalFailure,
   isRunFixedFailure,
 } from './failure.js';
@@ -142,18 +149,191 @@ async function triage(state: RunState, outcomes: readonly ToolCallOutcome[]): Pr
     return true;
   }
 
+  if (spendBudgets(state, outcomes)) {
+    return true;
+  }
+
+  /*
+   * **提醒排在预算判定之后**，不是之前：撞满时运行已经停了，那条提醒模型永远读不到，
+   * 发它只会往日志里多塞一段没有任何读者的文本。
+   */
+  await guide(state);
+  return false;
+}
+
+/**
+ * 两份预算各自记账，任一撞满即终止。
+ *
+ * 两个计数器**不合并**：一条超时的命令与一条编译失败的命令在"重试价值"上差着一个
+ * 数量级（`failure.ts` 那张分类表的表头），合并等于让前者按后者的松紧被刹住。
+ *
+ * ## 两条终止消息的**读者是用户，不是模型**
+ *
+ * 这一点错过一次，值得写在这里。`state.failure.message` 一路进 `run.finished`，两个
+ * 组合根都直接上屏（命令行经视图层转成 detail，桌面端的通知字段作为 error 行进对话
+ * 记录）。而它们此前写的是
+ * 「去读最后几次调用的输出」「把这一点作为结论说出来」——那是对**模型**说的话；
+ * 用户读到"把这一点作为结论说出来"只会困惑要说给谁。更糟的是超时那条一度把源文件名
+ * 和"模型侧""部署封的顶"一并吐了出来。
+ *
+ * 因此这两条按 `rules/user-facing-copy.md` 的三段式写：**发生了什么 · 为什么 ·
+ * 下一步做什么**，且第三段必须是用户此刻真能执行的动作。给模型的那一份在
+ * `session/failure-guidance.ts`，两者读者不同、措辞不共用。
+ *
+ * **第三段只许写用户此刻真做得到的事。** 超时那条一度写着"或联系您的管理员调整命令
+ * 执行的时间上限"——**那个上限没有任何人调得了**：两个组合根都不给命令工具传
+ * `timeoutMs`，于是 `DEFAULT_TIMEOUT_MS` 既是默认值又是硬上限，没有配置键、没有环境
+ * 变量、没有命令行开关、也没有设置界面（这一点本 change 自己的 `specs/topos-tools`
+ * 就写着，而造那个旋钮的任务至今未做）。规则里点名的最糟形态正是"指向一个不存在的
+ * 动作"，而上一版**刚把同一个动作从写给模型的正文里删掉**，理由一字不差。
+ *
+ * **同一层还有两条没改**：`TOOL_EXECUTION_IMPOSSIBLE` 与 `TOOL_FAILURE_DEAD_END`
+ * 的消息里带着调用标识与失败码，也没有一段用户能执行的下一步。它们是存量，
+ * 与失败预算这次的改动无关，**刻意不搭车改**（改文案要连同它的读者一起想清楚，
+ * 而那两条的触发场景与这两条不同）。记在这里，别以为这一层已经整体过了那条规则。
+ */
+function spendBudgets(state: RunState, outcomes: readonly ToolCallOutcome[]): boolean {
   state.toolFailures += outcomes.filter((outcome) => countsAgainstBudget(outcome.failure)).length;
   if (state.toolFailures >= state.maxToolFailures) {
     state.failure = {
       code: 'TOOL_FAILURE_BUDGET_EXHAUSTED',
       message:
-        `已累计 ${state.toolFailures} 次「执行了但失败」的工具调用，达到本次运行的上限 ` +
-        `${state.maxToolFailures}。继续重复同一条路的收益已经趋近于零。`,
+        `本次运行已中断：已有 ${state.toolFailures} 次工具调用执行后失败，` +
+        `达到本次运行的上限 ${state.maxToolFailures}。` +
+        '反复失败通常意味着所需的依赖尚未安装、权限不足，或目标文件与命令不存在。' +
+        '请查看上方最近几次调用的输出以确认原因，修正后重新发起。',
+      retryable: false,
+    };
+    return true;
+  }
+
+  state.retryableFailures += outcomes.filter((outcome) =>
+    countsAgainstRetryBudget(outcome.failure),
+  ).length;
+  if (state.retryableFailures >= state.maxRetryableFailures) {
+    state.failure = {
+      code: 'TOOL_FAILURE_BUDGET_EXHAUSTED',
+      message:
+        `本次运行已中断：已有 ${state.retryableFailures} 次工具调用执行超时，` +
+        `达到本次运行的上限 ${state.maxRetryableFailures}。` +
+        '命令反复超过时间限制，通常是因为它们确实需要更长时间（例如安装依赖、编译），' +
+        '或者进程已经无响应。' +
+        '请查看上方的输出确认是哪些命令超时，缩小单次处理的范围后重新发起。',
       retryable: false,
     };
     return true;
   }
   return false;
+}
+
+/**
+ * 最近几次失败的错误码，**从新到旧**，且**只取记在这一份预算上的**。
+ *
+ * ## 为什么必须按预算过滤
+ *
+ * 不过滤时实测落地过这样一段（生产配置，八次命令失败混一次超时）：
+ *
+ * > 本次运行的**超时预算**已用 12/24。最近几次失败的错误码依次是：
+ * > timeout、**command-failed、command-failed**。……超时说的是这条路没跑完……
+ *
+ * 抬头说超时、证据里三分之二是命令失败、正文断言"这条路没跑完"——一段自相矛盾的
+ * 模型可见上下文。**矛盾是提醒正文分叉之后才出现的**：分叉之前正文不声称失败性质，
+ * 错码只是噪声；分叉之后正文明确说"超时说的是…"，错码就成了当场的反证。
+ *
+ * 三条：一条说不出"是不是同一堵墙"，多了则把提醒本身撑成一段要读的东西。
+ */
+function recentFailureCodes(state: RunState, budget: FailureBudgetKind): readonly string[] {
+  const counts = budget === 'tool' ? countsAgainstBudget : countsAgainstRetryBudget;
+  const codes: string[] = [];
+  for (let i = state.toolOutcomes.length - 1; i >= 0 && codes.length < 3; i -= 1) {
+    const outcome = state.toolOutcomes[i];
+    const code = outcome?.result.code;
+    if (code !== undefined && counts(outcome?.failure)) {
+      codes.push(code);
+    }
+  }
+  return codes;
+}
+
+/** 两份预算各自的现状。顺序固定，便于一步内两份都过线时的落盘顺序可预期。 */
+function budgetsOf(state: RunState): readonly {
+  readonly used: number;
+  readonly limit: number;
+  readonly budget: FailureBudgetKind;
+}[] {
+  return [
+    { used: state.toolFailures, limit: state.maxToolFailures, budget: 'tool' },
+    { used: state.retryableFailures, limit: state.maxRetryableFailures, budget: 'retryable' },
+  ];
+}
+
+/**
+ * **失败压力过线时，把预算这件事告诉模型**（`session/failure-guidance.ts`）。
+ *
+ * 失败预算此前是一道对模型完全不透明的闸：它不知道有计数器在走，于是"换个写法再试
+ * 一次"在每一步的局部看来都划算，直到运行被急停。这里把闸的位置说出来，让它有机会
+ * 自己改变行为——而不是多给它几十次原地打转的额度。
+ *
+ * ## 两份预算**各判各的**，不比谁压力大
+ *
+ * 中间有一版是"挑压力最大的那一份发"，它会把一整份预算吞掉：当时的注释写着
+ * "另一份不会丢，下一步压力仍在就轮到它"——而轮到它的条件不是"压力仍在"，
+ * 是"比例严格压过对方"，一份永远排第二的预算跨了两档也一个字发不出来。
+ *
+ * **在生产配置下实测**（`200` / `24`，两个组合根共用；每 N 次调用一次超时，跑满轮数）：
+ *
+ * | 超时密度 | 终局主预算 | 落地的提醒 |
+ * | --- | --- | --- |
+ * | 1/20 · 1/12 · 1/10 | 200/200（撞满） | 主预算两档都发了 |
+ * | 1/9 | 192/200 | 四条全发 |
+ * | 1/8 | 168/200 | 只有超时那份的两档 |
+ * | 1/7 | 144/200 | 只有超时那份的两档 |
+ *
+ * 也就是说**吞没的门槛在 1/8 上下**，不是"只要有零星超时"；上界由算术给死——
+ * 平局归主预算，而超时那份最多走到 23（24 即撞满），`23 × 200 = 4600`，
+ * 于是 `tool.used ≤ 191` 时才压得住它，**191/200（95.5%）是上界且可达**。
+ *
+ * 这段数字**自己错过一轮**：先前写的是"只要有零星超时……192/200（96%）从头到尾
+ * 没被提过一个字"，两句都假——1/9 及更稀疏时主预算两档一条不少，而 192 恰是平局
+ * 归主预算、**一定会说话**的那个值（`192 × 24 = 4608 > 4600`）。
+ *
+ * 与共用游标那个 bug 成因不同、症状同构：**一份预算的告急被结构性吞掉**，
+ * 而 D8 的整条论证就是"刹车必须对被它刹住的那一方可见"。
+ *
+ * 各判各的之后就没有"排第二"这回事了。代价是一步内两份同时首次过线会落两条——
+ * 两条说的都是"停下来诊断"，只是针对不同的预算，不矛盾；且一次运行的总量仍封顶在
+ * **两档 × 两份 = 4 条**。
+ *
+ * ## 每一份内部仍然"只发已跨过的最高档"
+ *
+ * 一步可能一次跨过多档（一步里并行调用全失败）。补发中间那几档等于让模型同时读到
+ * "停下来诊断"与"来不及了，交付吧"两条**相反**的指令。
+ */
+async function guide(state: RunState): Promise<void> {
+  for (const budget of budgetsOf(state)) {
+    const sent = state.guidanceLevels[budget.budget];
+    let level = sent;
+    while (
+      level < FAILURE_GUIDANCE_THRESHOLDS.length &&
+      budget.used >= budget.limit * (FAILURE_GUIDANCE_THRESHOLDS[level] ?? 1)
+    ) {
+      level += 1;
+    }
+    if (level === sent) {
+      continue;
+    }
+    state.guidanceLevels[budget.budget] = level;
+    await state.options.log.append([
+      failureGuidanceEvent({
+        runId: state.options.runId,
+        used: budget.used,
+        limit: budget.limit,
+        budget: budget.budget,
+        level: level - 1,
+        recentCodes: recentFailureCodes(state, budget.budget),
+      }),
+    ]);
+  }
 }
 
 /**

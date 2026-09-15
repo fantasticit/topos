@@ -322,6 +322,8 @@ describe('跳闸：模型可见事件的类型面与注册表不许脱节', () =
         'assistant.message',
         'system.prompt',
         'tool.result',
+        // 失败预算的自救提醒：core 自带的第六条（`session/failure-guidance.ts`）。
+        'topos.failure.guidance',
         // 语言提醒：core 自带的第五条（`session/language-reminder.ts`）。
         'topos.language.reminder',
         'user.message',
@@ -354,6 +356,22 @@ const SAMPLES: Readonly<Record<string, SessionEvent>> = {
     type: 'extension',
     extType: 'topos.language.reminder',
     payload: { text: '样本·语言提醒正文', runId: '样本运行号' },
+  },
+  /*
+   * 失败预算的自救提醒。正文整段进 payload，投影只搬 `text` 一个字段——D3 逐字比对
+   * 因此咬得住它：哪天有人把"提醒："之类的包裹文本挪到投影里拼，这条当场红。
+   */
+  'topos.failure.guidance': {
+    type: 'extension',
+    extType: 'topos.failure.guidance',
+    payload: {
+      text: '样本·失败预算提醒正文',
+      runId: '样本运行号',
+      used: 6,
+      limit: 12,
+      level: 0,
+      budget: 'tool',
+    },
   },
   'system.prompt': { type: 'system.prompt', text: '样本·系统提示词' },
   'user.message': {

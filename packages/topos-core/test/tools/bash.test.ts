@@ -270,7 +270,15 @@ describe('Bash 的超时与失败归因', () => {
     const result = await tool.execute({ command: 'touch /etc/hosts' }, fixture.ctx);
 
     expect(result.output).toContain('沙箱拦下');
-    expect(result.code).toBe('command-failed');
+    /*
+     * **从 `command-failed` 改成 `sandbox-denied`，这是收紧不是放宽。**
+     *
+     * 兜底档下面藏着一件有确定归因的事，实测出两个后果：一次带 `expectNonZero` 的
+     * 调用把它洗成了成功，退出码恰好是 126 时失败分流又把它判成完全不计费的
+     * `invalid-call`（`tools/types.ts` 那个码上写着完整论证）。这条用例原本的意图
+     * ——"被拦下来这件事说得出口"——一个字没变，变的是它现在有一个专属的码可断。
+     */
+    expect(result.code).toBe('sandbox-denied');
   });
 
   it('输出撞上字节上限时在正文里写明「以下只是前缀」', async () => {

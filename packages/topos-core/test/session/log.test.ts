@@ -174,6 +174,8 @@ describe('session/types 模型可见事件的登记', () => {
        */
       'system.prompt',
       'tool.result',
+      // 失败预算的自救提醒：core 自带的第六条（`session/failure-guidance.ts`）。
+      'topos.failure.guidance',
       // 语言提醒：core 自带的第五条，注册在 `session/model-visible.ts` 与另外四条并排。
       'topos.language.reminder',
       'user.message',

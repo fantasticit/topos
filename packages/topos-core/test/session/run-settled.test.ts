@@ -63,6 +63,7 @@ describe('run.settled 是记账事件', () => {
          */
         'system.prompt',
         'tool.result',
+        'topos.failure.guidance',
         'topos.language.reminder',
         'user.message',
       ].sort(),

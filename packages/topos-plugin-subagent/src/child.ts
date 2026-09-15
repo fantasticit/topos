@@ -82,6 +82,17 @@ export interface ChildSessionStarterOptions {
   /** 每个子代理的轮数预算。**默认比父代理紧**：跑飞的子代理最贵。 */
   readonly maxTurns?: number | undefined;
   /**
+   * 每个子代理的失败预算（「命令真跑了但失败」那一档）。
+   *
+   * **不给就继承 `@topos/core` 那个 12**，而那正是一次实测事故的现场：一个只读专家
+   * 被要求把报告存进文件，换了十几种写法都被拒，第 12 次撞满预算，一份读完全书的
+   * 摘要当垃圾丢掉。父代理的预算调大了而这里不调，等于那次事故原样保留——
+   * **最贵的那条路恰恰是子代理**，因为丢掉的是一整段已经做完的工作。
+   */
+  readonly maxToolFailures?: number | undefined;
+  /** 每个子代理的重试预算（超时那一档）。同上，不给就继承库的保守缺省。 */
+  readonly maxRetryableFailures?: number | undefined;
+  /**
    * **专家自己的那份正文**，按专家名索引（来自专家包的 `agents/<name>.md`）。
    *
    * 不给即行为一个字不变：`<ws>/experts/*.json` 手写的那些专家本来就没有正文，
@@ -258,6 +269,10 @@ export function childAgentConfig(
      * 于是这条禁令从"记得清掉"变成**结构上不可能发生**，也就不再需要本包认识团队。
      */
     ...(options.maxTurns === undefined ? {} : { maxTurns: options.maxTurns }),
+    ...(options.maxToolFailures === undefined ? {} : { maxToolFailures: options.maxToolFailures }),
+    ...(options.maxRetryableFailures === undefined
+      ? {}
+      : { maxRetryableFailures: options.maxRetryableFailures }),
     ...(options.events === undefined ? {} : { events: options.events }),
   };
 }

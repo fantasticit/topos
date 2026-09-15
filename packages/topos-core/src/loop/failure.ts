@@ -10,16 +10,32 @@
  * | 类别 | 例子 | 循环的处置 |
  * |---|---|---|
  * | `ran-and-failed` 命令执行了但失败 | 非零退出、编译报错、读写失败 | 结果回给模型，它换路走；**计入失败预算** |
+ * | `ran-but-retryable` 跑了，但没跑完 | 墙钟超时 | 结果回给模型；**计入另一份更宽的预算** |
  * | `never-ran` 命令从未执行 | 沙箱不可用、执行完整性不足、运行器没起来 | **终止运行**，重试无意义 |
- * | `invalid-call` 调用本身不合法 | 未读先写、零匹配、多匹配未声明 | 结果回给模型，**不计入失败预算** |
+ * | `invalid-call` 调用本身不合法 | 未读先写、零匹配、多匹配未声明、命令名不存在 | 结果回给模型，**不计入失败预算** |
  *
- * 第三类为什么不计预算：它是模型**能靠读结果自行改对**的一类错误，正是我们希望它
+ * 第四类为什么不计预算：它是模型**能靠读结果自行改对**的一类错误，正是我们希望它
  * 多试几次的地方。把它算进预算，等于因为模型认真按提示纠错而惩罚它。
  * 第一类反过来：命令真跑了还失败，重复同一条路的收益迅速趋近于零，需要一个刹车。
+ *
+ * ## 第二类是后加的，它修的是一次实测事故
+ *
+ * 超时此前与"编译报错"同档收费。两者的下一步完全不同：编译报错说的是"这条路走不通"，
+ * 而超时说的是"这条路没走完"——装依赖被墙钟收走、第二次走缓存就过了，是再常见不过的
+ * 轨迹。同档收费的后果是一次装依赖失败与一次真故障等价，而它们在**重试价值**上差着
+ * 一个数量级。另立一档、另给一份更宽的预算，两件事因此各自有刹车、且刹车松紧不同。
+ *
+ * **不把它归 `invalid-call`（不计费）**：超时真金白银烧墙钟（每次一个完整的 `timeoutMs`），
+ * 完全不计费等于允许模型用二十次两分钟的超时把一小时耗光而没有任何一处拦得住。
  */
 import type { ToolErrorCode, ToolResult } from '../tools/types.js';
 
-export const TOOL_FAILURE_CLASSES = ['ran-and-failed', 'never-ran', 'invalid-call'] as const;
+export const TOOL_FAILURE_CLASSES = [
+  'ran-and-failed',
+  'ran-but-retryable',
+  'never-ran',
+  'invalid-call',
+] as const;
 export type ToolFailureClass = (typeof TOOL_FAILURE_CLASSES)[number];
 
 /**
@@ -71,9 +87,34 @@ export const TOOL_FAILURE_CLASSIFICATION = {
    * 需要一个刹车。归进第一类正是"回给模型，但有刹车"。
    */
   'read-only-mode': 'ran-and-failed',
+  /*
+   * **可写运行里的沙箱拒绝，与只读那一档同一档处置。**
+   *
+   * 不归 `never-ran`：命令真的跑了，而且模型完全可以换一条不碰那个边界的路继续干活
+   * ——因为它伸手摸了一次被拦的动作就把整轮掐掉，惩罚远超过错。
+   *
+   * 不归 `invalid-call`：那一档不计费，前提是"模型读了结果就能改对"。被拦下的动作
+   * 改不改得对要看它想干什么，而这里判不出来——不计费等于放开一条可以无限撞的路。
+   *
+   * **也别把它加进 `RUN_FIXED_FAILURE_CODES`**（那张名单在本文件下方）。
+   * 这段注释此前写着"边界是这次运行的固定属性，改不对，重试收益恒为零"——那句话
+   * 逐字命中了那张名单的收录判据，独立评审指出：照它办的人会把这个码收进去，
+   * 而那意味着一次越界写入撞三次就终止整轮。**判据不成立**：`read-only-mode` 说的是
+   * "这次运行不许写"，换什么路径都一样；而 denial 拦的是**某个具体动作**
+   * （出网、某个系统调用、某个落点），换一条不碰它的路完全可能成。
+   */
+  'sandbox-denied': 'ran-and-failed',
   'read-failed': 'ran-and-failed',
   'write-failed': 'ran-and-failed',
-  timeout: 'ran-and-failed',
+  /*
+   * **跑了但没跑完，自成一档。** 它与下面那一格的区别是"重试价值"：一条超时的命令
+   * 第二次可能就过了（依赖装到一半被收走、第二次走缓存），而一条编译失败的命令
+   * 原样再跑一次必然同样失败。合档收费的后果是前者按后者的松紧被刹住。
+   *
+   * **仍然计费，只是计在另一份更宽的预算上**：超时烧的是墙钟，不计费等于给了一条
+   * 把一小时耗光而无人拦阻的路。
+   */
+  timeout: 'ran-but-retryable',
   'command-failed': 'ran-and-failed',
   'search-failed': 'ran-and-failed',
   'external-tool-failed': 'ran-and-failed',
@@ -81,18 +122,58 @@ export const TOOL_FAILURE_CLASSIFICATION = {
 } satisfies Readonly<Record<ToolErrorCode, ToolFailureClass>>;
 
 /**
+ * **命令压根调不起来**的两个退出码，取自 shell 的惯例：`127` = 命令不存在、
+ * `126` = 找到了但不可执行。
+ *
+ * ## 为什么要为这两个数破一次「查表」的整齐
+ *
+ * `command-failed` 这一格混着三种性质完全不同的东西：**把命令名写错了**（读了结果
+ * 就能改对）、**环境抖动**（重试大概率能成）、**真故障**（重试无意义）。三种全按第三种
+ * 收费，而第一种在性质上就是 `invalid-call` 的定义——"模型读了结果就能改对"。
+ * 一次把脚本名记错的调用与一次真故障等价扣费，是这一格最刺眼的一处误伤。
+ *
+ * 判据不需要猜：这两个数是 POSIX shell 写了几十年的约定，且**只在 `command-failed`
+ * 这一格生效**——别的失败码压根没有退出码这个概念。
+ *
+ * ## 已知口子
+ *
+ * **这两个数不是标准**。PowerShell 不保证同样的取值，Windows 上这条分流可能不生效。
+ * 那时退回现状（照旧计预算），不会比今天更糟——这条分流只做减法，不放宽任何边界。
+ */
+export const NOT_INVOCABLE_EXIT_CODES: readonly number[] = [127, 126];
+
+/**
  * 给一个失败结果定类。
  *
  * 成功的结果没有类别（返回 `undefined`）。**没带码的失败按 `ran-and-failed` 处理**：
  * 既不能当成"从未执行"（那会因为一个缺字段就终止整次运行），也不能当成"不合法调用"
  * （那会让它不计预算，从而真的可以无限重试）。归进第一类等于说"回给模型，但有刹车"，
- * 这是三者里唯一对未知情形安全的选择。
+ * 这是四者里唯一对未知情形安全的选择。
+ *
+ * **`command-failed` 多一道退出码细化**（见 `NOT_INVOCABLE_EXIT_CODES`）。这一处
+ * 刻意不写进 `TOOL_FAILURE_CLASSIFICATION`：那张表回答"这个**码**属于哪一类"，
+ * 是一张能被 `satisfies` 全覆盖检查的纯查表；而这里问的是"这一**次**失败属于哪一类"。
+ * 混进去会让那张表不再是常量，全覆盖那道编译期检查当场失去意义。
+ *
+ * 退出码判不出来（`undefined` / `null`，被信号杀死时就是 `null`）时**退回 `ran-and-failed`**
+ * ——不许因为判不出就不计费，那是把"不知道"读成了"没问题"。
  */
 export function classifyToolFailure(result: ToolResult): ToolFailureClass | undefined {
   if (result.ok) {
     return undefined;
   }
-  return result.code === undefined ? 'ran-and-failed' : TOOL_FAILURE_CLASSIFICATION[result.code];
+  if (result.code === undefined) {
+    return 'ran-and-failed';
+  }
+  if (result.code === 'command-failed' && isNotInvocable(result.exitCode)) {
+    return 'invalid-call';
+  }
+  return TOOL_FAILURE_CLASSIFICATION[result.code];
+}
+
+/** 退出码是不是「这条命令压根调不起来」。判不出来时一律为否（见上）。 */
+function isNotInvocable(exitCode: number | null | undefined): boolean {
+  return typeof exitCode === 'number' && NOT_INVOCABLE_EXIT_CODES.includes(exitCode);
 }
 
 /** 是否必须终止运行。**这一行就是 fail-closed 不退化成原地重试的地方。** */
@@ -103,6 +184,17 @@ export function isFatalFailure(failure: ToolFailureClass | undefined): boolean {
 /** 是否计入失败预算。 */
 export function countsAgainstBudget(failure: ToolFailureClass | undefined): boolean {
   return failure === 'ran-and-failed';
+}
+
+/**
+ * 是否计入**重试预算**——那份更宽的第二份预算，`ran-but-retryable` 独用。
+ *
+ * 与上一个函数**必须是两个谓词，不是一个带参数的**：两份预算各有自己的计数器与上限，
+ * 而"这次失败往哪个计数器上记"正是这两个谓词回答的问题。合成一个返回"记哪儿"的函数，
+ * 调用点就得再写一次分支，而分支写错不会有任何东西报错。
+ */
+export function countsAgainstRetryBudget(failure: ToolFailureClass | undefined): boolean {
+  return failure === 'ran-but-retryable';
 }
 
 /**

@@ -19,8 +19,9 @@
  *  > 沙箱自己报告的 `denied` 判决 **且** 这次运行的模式不允许写。
  *
  * 两者都不是猜出来的：前者来自后端声明的拒绝方言（`exec/classify.ts`），
- * 后者来自已解析的策略。合取之外一律不动——可写运行里同样一条 `denied` 仍是
- * `command-failed`，因为那时它真的可能是别的原因（网络、某个受限的系统调用）。
+ * 后者来自已解析的策略。合取之外一律不动——可写运行里同样一条 `denied` 归
+ * `sandbox-denied` 而不是只读那一档，因为那时它真的可能是别的原因
+ * （网络、某个受限的系统调用）。
  *
  * ## 已知边界，如实记
  *
@@ -106,16 +107,20 @@ describe('只读运行里 shell 被沙箱拦下', () => {
 
 describe('合取之外一律不动', () => {
   /**
-   * **可写运行里同样一条 `denied` 仍是 `command-failed`。**
+   * **可写运行里同样一条 `denied` 不许被说成只读。**
    *
    * 少了这一条，实现完全可以退化成"只要沙箱拦下就说只读"——而可写运行里被拦下的
    * 那些动作（出网、某个受限的系统调用）与只读毫无关系，那时说"这次运行是只读的"
    * 是一句假话，模型会照着它去要一个根本不需要的权限。
+   *
+   * **码从 `command-failed` 改成 `sandbox-denied`，这是收紧不是放宽**：本条要守的
+   * 「不说只读」一个字没变，而那次失败现在有一个属于自己的归因，不再躺在兜底档里
+   * 让 `expectNonZero` 和退出码细化各拿走一块（`tools/types.ts` 那个码上有全文）。
    */
-  it('可写运行里被沙箱拦下仍是 command-failed，不说只读', async () => {
+  it('可写运行里被沙箱拦下是 sandbox-denied，不说只读', async () => {
     const result = await toolWithDenial().execute({ command: 'curl 什么的' }, fixture.ctx);
 
-    expect(result.code).toBe('command-failed');
+    expect(result.code).toBe('sandbox-denied');
     expect(result.output).not.toContain('只读');
   });
 
