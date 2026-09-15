@@ -10,10 +10,12 @@
   - 复制改成显示名（`mentionPlainText`）→ 红 4 条。
   - 删掉 `addPasteRules` → 红 4 条。
   - `copyToClipboard` 的 `catch` 改成返回 `true`（谎报成功）→ 红 1 条。
-  - 段落分隔改回 `\n\n` → 红 1 条。
+  - 段落分隔改回 `\n\n` → 补上 `clipboardTextParser` 之后是**红 3 条**（当初只有一条
+    往返用例时红 1 条，这里记的是现在这份用例集的事实）。
   - 已复制状态退回布尔值 → 红 1 条。
   - 删掉 `clipboardTextParser` → 红 2 条。
   - 去掉复制的尝试序号 → 红 1 条。
+  - 去掉 `coreExtensionOptions.clipboardTextSerializer` → 红 1 条。
 - [x] 对照初稿验收：亮 / 暗 / 窄窗口 / 已复制四张实现截图（`assets/implemented-*.png`）。
       `assets/shoot-implemented.mjs` 末尾把剪贴板读回来**逐字比对**那一句，对不上就让脚本失败。
 
@@ -48,6 +50,16 @@
       脚本的剪贴板断言比声称的弱（只查两个子串）—— 两处都已订正。
 - [x] `tasks.md` 的嵌套条目被压成一行、渲染不出列表 —— 重排。
 
+## 第三轮独立 review 之后
+
+- [x] **接缝是四端不是三端**：tiptap 无条件挂着 `ClipboardTextSerializer`，缺省用两个换行
+      接段落。从输入框选中一段带空行的正文复制出去（粘到终端、别的 app、或纯文本粘贴），
+      每个空行都会膨胀。配上 `coreExtensionOptions.clipboardTextSerializer` 并补用例。
+- [x] 注释里三处说法订正：`Slice.maxOpen` 的开合度其实会被 ProseMirror 自己重算（不是
+      "选对了"）；`\r\n` 归一与插入点 marks 不继承这两处取舍此前没写出来；
+      `paragraph` 缺席时那个 `throw` 不可达，不按"防御"记账。
+- [x] 变异清单里「段落分隔改回 `\n\n` → 红 1 条」已过期（现在是红 3 条）—— 订正。
+
 ## 未决问题
 
 - 助手那一侧的复制按钮点完**没有任何回响**（`AppTranscript` 里直接 `writeText`，无状态）。
@@ -64,6 +76,13 @@
 - **外部粘进来的引用会隐去真实标识**：`@file{某个敏感路径|readme.md}` 粘进输入框后
   屏幕上只剩一枚名叫 `readme.md` 的芯片，发送前看不到真实标识。改动之前那是一行明文。
   要治得动 `MentionChip` 的显示规则（共享组件，需单独裁决），本 change 不动。
+- **同一条接缝在另外两个编辑器上仍是坏的，本 change 不动它们**（范围之外，且它们的
+  缺陷先于本 change 就在）：`AssetSourceEditor`（技能源码 / 专家 JSON）与
+  `MentionTextArea`（定时任务提示词、协作输入框）用的是与 `composerDocument` 逐字相同的
+  拆合规则，却都没有 `clipboardTextParser`，所以粘进去时空行照样被吞。
+  **`AssetSourceEditor` 那处更重**：它的头注释自己写着「YAML 头、缩进、空行都是正文的
+  一部分」，而把一份 SKILL.md 粘进去再保存，markdown 的段落结构会被静默改写后落盘。
+  修法与这里逐字相同（一条 `clipboardTextParser`），但那是另一件事、另一个 PR。
 - **正文中间的 `@agent{...}` 粘成芯片后，换收件人会把它一起删掉**：
   `replaceEditorRecipient` 删的是文档里**所有** `kind === 'agent'` 的节点。
   改动之前那串是纯文本、删不着。触发路径窄（要先粘一条带收件人的旧消息、再换收件人），

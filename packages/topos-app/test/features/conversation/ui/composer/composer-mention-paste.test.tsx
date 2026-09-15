@@ -50,6 +50,23 @@ function pasteText(target: Element, text: string): void {
   target.dispatchEvent(event);
 }
 
+/** 造一次 `copy`，把 ProseMirror 写进剪贴板的纯文本捞出来。 */
+function copyText(target: Element): string | undefined {
+  const written = new Map<string, string>();
+  const event = new Event('copy', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'clipboardData', {
+    value: {
+      clearData: () => written.clear(),
+      setData: (kind: string, value: string) => written.set(kind, value),
+      getData: (kind: string) => written.get(kind) ?? '',
+      files: [],
+      types: [],
+    },
+  });
+  target.dispatchEvent(event);
+  return written.get('text/plain');
+}
+
 function editorOf(container: HTMLElement): Element {
   const editor = container.querySelector('[data-composer-input]');
   expect(editor).not.toBeNull();
@@ -161,6 +178,28 @@ describe('粘贴引用文本', () => {
     await waitFor(() => {
       expect(sent).toEqual([original]);
     });
+  });
+
+  /**
+   * **从输入框复制出去的那一份也得对齐。**
+   *
+   * 这是同一条接缝的第四端：tiptap 的剪贴板序列化器缺省用两个换行接段落，不配的话
+   * 用户选中一段带空行的正文按 Cmd+C，出去的每个空行都会膨胀。同一个应用里再粘回来
+   * 走的是 HTML 那一路，所以这条从界面上完全看不出来——只有粘到终端、别的 app，
+   * 或者用纯文本粘贴时才现形。
+   */
+  it('从输入框复制出去的纯文本，空行不膨胀', async () => {
+    const original = '第一段\n\n第二段';
+    const { view } = renderComposer();
+    const editor = editorOf(view.container);
+
+    pasteText(editor, original);
+    await waitFor(() => {
+      expect(editor.textContent).toContain('第二段');
+    });
+    fireEvent.keyDown(editor, { key: 'a', ctrlKey: true });
+
+    expect(copyText(editor)).toBe(original);
   });
 
   it('没有引用的普通文本原样落进输入框', async () => {

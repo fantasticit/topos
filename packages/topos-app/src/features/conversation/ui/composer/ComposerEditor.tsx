@@ -108,6 +108,17 @@ export function ComposerEditor(props: {
   const editor = useEditor({
     immediatelyRender: false,
     content: composerDocument(props.text),
+    /*
+     * **从输入框复制出去的那一份也按单个换行接段。**
+     *
+     * 这是同一条接缝的第四端：tiptap 无条件挂着 `ClipboardTextSerializer`，它缺省用
+     * `\n\n`。不配的话，用户在输入框里选中一段带空行的正文按 Cmd+C，出去的每个空行
+     * 都会膨胀（段落分隔 `\n\n` 叠上空段落自己那一份），粘回来再复制一次继续翻倍。
+     * 同一个应用里普通粘贴走的是 HTML 那一路，所以这条从界面上完全看不出来。
+     */
+    coreExtensionOptions: {
+      clipboardTextSerializer: { blockSeparator: BLOCK_SEPARATOR },
+    },
     extensions: [
       StarterKit.configure({
         heading: false,
@@ -178,8 +189,19 @@ export function ComposerEditor(props: {
        * 空行就没了。接着它与 `BLOCK_SEPARATOR` 一合，出去的是结构被抹平的另一段话，
        * 而两侧都是 `white-space: pre-wrap`，屏幕上看不出区别。
        *
-       * 这一份保留空行（空段落），与 `composerDocument` 的拆法、与取文本时的合法三者
-       * 逐字互逆。**接缝要对齐就得两端都对**：只改合的那一端，损耗只是换了个方向。
+       * 这一份保留空行（空段落），与 `composerDocument` 的拆法、与取文本时的合法逐字互逆。
+       * **接缝有四端**：粘贴解析（这里）、文档构造、取文本、复制出去时的序列化
+       *（`coreExtensionOptions.clipboardTextSerializer`，见上）。只对齐其中一端时，
+       * 损耗不会消失，只会换个方向——这条是实测出来的，不是推演。
+       *
+       * 两处取舍写在这里，别当成没有代价：
+       * - `\r\n` 与单个 `\r` 归一成 `\n`（与 ProseMirror 自身一致）。
+       * - 插入点的 marks 不继承（默认那条路会用 `$context.marks()`）：光标停在加粗态时
+       *   粘进来的纯文本不再跟着加粗。发出去的字节不受影响，`getText` 本来就不带 marks。
+       *
+       * `Slice` 的 `openStart` / `openEnd` 给多少都一样：ProseMirror 拿到之后会用
+       * `Slice.maxOpen(normalizeSiblings(...))` 自己重算（`prosemirror-view` 的
+       * `parseFromClipboard`）。写成 `maxOpen` 只是照实表达意图。
        */
       clipboardTextParser(text, $context) {
         const { schema } = $context.doc.type;
