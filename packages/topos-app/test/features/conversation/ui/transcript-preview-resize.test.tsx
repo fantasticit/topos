@@ -245,6 +245,28 @@ describe('对话区与预览区的分隔条', () => {
   });
 
   /**
+   * **排几轨与摆不摆这根条，读的必须是同一个值。**
+   *
+   * 各判一次的下场在断点那一像素上：媒体查询读小数视口宽、`innerWidth` 取整，
+   * 760.5px 时 CSS 仍排三轨而 React 已经不摆条了——预览列会被自动放进那条 8px 轨，
+   * 整块预览压成八个像素宽。所以这里钉的是"属性与那根条同进同退"。
+   */
+  it('可调那一格与这根条同进同退', () => {
+    const view = render(<ConversationWorkspace {...workspaceProps(true)} />);
+    expect(workArea().getAttribute('data-transcript-preview-resizable')).toBe('true');
+    expect(handle()).not.toBeNull();
+
+    resizeWindow(700);
+    expect(workArea().getAttribute('data-transcript-preview-resizable')).toBe('false');
+    expect(handle()).toBeNull();
+
+    resizeWindow(1200);
+    view.rerender(<ConversationWorkspace {...workspaceProps(false)} />);
+    expect(workArea().getAttribute('data-transcript-preview-resizable')).toBe('false');
+    expect(handle()).toBeNull();
+  });
+
+  /**
    * **读屏的当前值要是面板此刻的实际宽度。**
    *
    * 打开预览时容器自己的尺寸一个像素都没变——只观察容器的话，观察器不响，这一格永远

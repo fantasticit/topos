@@ -39,10 +39,13 @@ export interface PaneResize {
   /**
    * 挂在容纳这两列的那个容器上：量可用宽度、接收 CSS 变量。
    *
-   * **是 callback ref，不是 `RefObject`。** 那个容器不一定常驻——对话区那一侧在起始页
-   * 与对话页之间整个换掉，用 `RefObject` 时 effect 的依赖不变、观察器仍盯着一个已经脱离
-   * 文档的旧节点，于是「窗口变窄就夹紧」这条在换过一次页之后永久失效，而屏幕上只表现为
-   * 某次拖宽之后对话列再也回不来。
+   * **是 callback ref，不是 `RefObject`**：容器换掉时 effect 要跟着重跑，观察器才会盯上
+   * 新节点（换会话就会换——`key={sessionId}`）。
+   *
+   * **如实说：只改这一处是杀不死的。** 面板是容器的后代，容器重挂必然带着面板重挂，
+   * 而下面那条 effect 也依赖面板节点——所以把这里退回 `RefObject` 行为不变（实测过）。
+   * 写成 callback ref 是为了让"容器换了要重新观察"这件事**写在依赖里**，不是因为另一种
+   * 写法会坏。
    */
   readonly contentRef: (node: HTMLDivElement | null) => void;
   /**
@@ -80,11 +83,13 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
    */
   const [measured, setMeasured] = useState<number | undefined>(undefined);
   /**
-   * 容器此刻多宽。**存成状态而不是每次现读**：上限是从它算出来的，而读屏那几个属性
-   * 在渲染期取值——只在别处变化时才重渲染的话，窗口变窄之后 `aria-valuemax` 会停在
-   * 旧数上，用户照着那个量程拖，中途就撞墙了。
+   * 容器此刻多宽。**它的唯一职责是"窗口变了，重渲染一次"**——上限本身是现读
+   * `content.clientWidth` 算的（见下），不从这一格取。
+   *
+   * 少了它，窗口变窄而当前宽度又没超新上限时没有任何状态变化，于是不重渲染，
+   * `aria-valuemax` 停在旧数上：用户照着那个量程拖，中途就撞墙。
    */
-  const [area, setArea] = useState<number | undefined>(undefined);
+  const [, setArea] = useState<number | undefined>(undefined);
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const startRef = useRef<{ pointerId: number; x: number; width: number } | null>(null);
   const contentRef = useCallback((node: HTMLDivElement | null) => setContent(node), []);
@@ -97,12 +102,10 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
           Math.min(options.max, available - options.otherMin - PANE_RESIZE_HANDLE_WIDTH),
         );
   /**
-   * 上限**现读**容器宽度，`area` 只负责"窗口变了得重渲染一次"。
-   *
-   * 反过来（拿状态当真相）会慢一拍：拖动那一刻容器早就量得到了，而状态要等观察器响过
-   * 才更新——用例里表现为第一次拖动直接顶到常量上限。
+   * 上限**现读**容器宽度。拿状态当真相会慢一拍：拖动那一刻容器早就量得到了，
+   * 而状态要等观察器响过才更新——用例里表现为第一次拖动直接顶到常量上限。
    */
-  const maximumWidth = (): number => boundedWidth(content?.clientWidth ?? area);
+  const maximumWidth = (): number => boundedWidth(content?.clientWidth);
   /** 此刻多宽：拖过就是拖出来的那个数，没拖过就量面板自己。 */
   const currentWidth = (): number => width ?? pane?.clientWidth ?? options.min;
   const resizeTo = (next: number): void => {
@@ -152,7 +155,8 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
       aria-valuemin={options.min}
       /* 报此刻**真能拖到**的上限，不是那个常量——常量对读屏是一句假话。 */
       aria-valuemax={maximumWidth()}
-      aria-valuenow={width ?? measured ?? pane?.clientWidth ?? options.min}
+      /* 与上面那条同一个道理：**现读排在状态前面**，状态只是"变了要重渲染"的信号。 */
+      aria-valuenow={width ?? pane?.clientWidth ?? measured ?? options.min}
       data-pane-resize="true"
       {...(options.hook === undefined ? {} : { [options.hook]: 'true' })}
       tabIndex={0}

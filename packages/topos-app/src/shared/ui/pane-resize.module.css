@@ -18,7 +18,8 @@
 .handle::before {
   position: absolute;
   inset-block: 0;
-  left: 3px;
+  /* 把这条 2px 的线在命中区里居中——**别写 3px**，那是从 8 推出来的第四个数。 */
+  left: calc((var(--pane-resize-handle-width) - 2px) / 2);
   width: 2px;
   background: transparent;
   content: '';

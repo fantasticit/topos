@@ -142,6 +142,11 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const { visiblePreview, visiblePage } = view;
   const previewOpen = visiblePreview !== null || visiblePage !== null;
   const compact = useCompactViewport();
+  /**
+   * 有没有第二列可分。**算一次、两处都用它**（栅格排几轨、摆不摆那根条）——
+   * 两处各写一遍同一个表达式，就是"判据有两份"那个毛病的下一次发作。
+   */
+  const resizable = previewOpen && !compact;
   const resize = useTranscriptPreviewResize();
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
@@ -174,7 +179,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
              * CSS 仍排三轨而 React 已经不摆条了，预览列会被自动放进那条 8px 轨里——
              * 整块预览压成八个像素宽。
              */
-            data-transcript-preview-resizable={String(previewOpen && !compact)}
+            data-transcript-preview-resizable={String(resizable)}
             style={resize.style}
           >
             <div className={styles.conversationColumn}>
@@ -281,7 +286,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
              * 只靠 CSS `display: none` 藏起来的话，「不渲染」就成了一句代码不兑现的话，
              * 而下一个人读注释会以为判据在这里。
              */}
-            {previewOpen && !compact ? resize.handle : null}
+            {resizable ? resize.handle : null}
             <PreviewColumn {...props} paneRef={resize.paneRef} />
           </div>
         )}

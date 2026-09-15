@@ -10,7 +10,9 @@
  * 无人值守复现不了。这一层取舍如实记在 `tasks.md`。
  */
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
@@ -73,6 +75,12 @@ const body = `
 const { chromium } = require(playwrightModule);
 const browser = await chromium.launch({ headless: true });
 
+/*
+ * **先落临时目录，自检过了再搬进 assets。** 直接写目的地的话，样式没生效那一次会先把
+ * 已提交的图覆盖成没有长相的版本，然后才抛错——失败一次就把验收资产改坏了（实测过）。
+ */
+const staging = mkdtempSync(path.join(tmpdir(), 'topos-shoot-'));
+
 async function shoot(name, options = {}) {
   const page = await browser.newPage({
     viewport: { width: options.width ?? 1100, height: 260 },
@@ -88,7 +96,12 @@ async function shoot(name, options = {}) {
   if (options.focus === true) {
     await page.focus('#handle');
   }
-  await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, import.meta.url)) });
+  /*
+   * **等那条线的过渡跑完再截。** 不等的话截到的是补间里的一帧：同一条命令连跑两次，
+   * 产物在那 4 列像素上差 3/255——图不可复现，而"逐字节不等"的自检照样放行。
+   */
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(staging, `${name}.png`) });
   await page.close();
 }
 
@@ -103,7 +116,13 @@ await shoot('implemented-dark-hover', { hover: true, dark: true });
  * 上一版正是在这里翻的车——`composes` 一上，注入的样式对骨架不再生效，五张图仍然拍得
  * 出来，只是全都没有长相；而两张逐字节相同的图当时没有任何一处说得出问题。
  */
-const bytesOf = (name) => readFileSync(new URL(`${name}.png`, import.meta.url));
+const shots = [
+  'implemented-idle',
+  'implemented-hover',
+  'implemented-focus',
+  'implemented-dark-hover',
+];
+const bytesOf = (name) => readFileSync(path.join(staging, `${name}.png`));
 if (bytesOf('implemented-idle').equals(bytesOf('implemented-hover'))) {
   throw new Error('静止与悬停两张图逐字节相同——注入的样式没有生效，这几张图不能当验收。');
 }
@@ -111,3 +130,10 @@ if (bytesOf('implemented-hover').equals(bytesOf('implemented-focus'))) {
   throw new Error('悬停与键盘聚焦两张图逐字节相同——焦点环没有生效。');
 }
 await browser.close();
+
+for (const name of shots) {
+  renameSync(
+    path.join(staging, `${name}.png`),
+    fileURLToPath(new URL(`${name}.png`, import.meta.url)),
+  );
+}

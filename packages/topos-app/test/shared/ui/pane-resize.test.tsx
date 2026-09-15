@@ -153,6 +153,27 @@ describe('可拖的分隔条', () => {
     expect(widthOf()).toBe('500px');
   });
 
+  /**
+   * **窗口变窄之后量程要跟着变**，哪怕当前宽度还没超过新上限。
+   *
+   * 这一档是唯一需要「容器宽度也进状态」的路径：面板没变、当前宽度也不必夹，于是没有
+   * 任何别的状态会变——不重渲染，`aria-valuemax` 就停在旧数上，读屏用户照着那个量程拖，
+   * 中途撞墙。
+   */
+  it('只有容器变窄时，量程也跟着收', () => {
+    render(<Fixture options={{ initial: 500 }} />);
+    measure({ area: 1200, pane: 500 });
+    act(() => notifyResize?.());
+    expect(bar().getAttribute('aria-valuemax')).toBe('792');
+
+    // 容器 1200 → 1000：当前宽度 500 仍在新上限 592 之内，一个像素都不用夹。
+    measure({ area: 1000, pane: 500 });
+    act(() => notifyResize?.());
+
+    expect(widthOf()).toBe('500px');
+    expect(bar().getAttribute('aria-valuemax')).toBe('592');
+  });
+
   it('读屏拿得到范围与当前值', () => {
     render(<Fixture options={{ initial: 500 }} />);
 
