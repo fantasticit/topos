@@ -2,72 +2,83 @@
 <html lang="zh-CN">
   <meta charset="utf-8" />
   <title>S1 授权条与输入框贴合</title>
+  <!--
+    配色全部取自产线 token，一个颜色字面量都没有（`rules/ux-design-principles.md` §6.2）。
+    暗色由渲染脚本往 `<html>` 上挂 `data-scheme="dark"` 得到——与产线同一个选择器。
+  -->
+  <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
   <style>
-    :root {
-      --background: 0 0% 95%;
-      --foreground: 0 0% 12%;
-      --card: 0 0% 100%;
-      --border: 0 0% 92%;
-      --tone-amber: 32 90% 36%;
-      --composer-border: hsl(var(--foreground) / 0.1);
-      --composer-radius: 24px;
-      --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.06), 0 2px 8px hsl(0 0% 0% / 0.04);
-      --inset: 18px;
-    }
     * {
       box-sizing: border-box;
     }
+    /* tokens.css 给应用壳锁了高度与滚动；这是一页长文档，放开它才截得全。 */
+    html,
+    body {
+      height: auto;
+      overflow: visible;
+    }
     body {
       margin: 0;
-      padding: 30px 36px 44px;
-      background: #f5f5f5;
-      color: #1f1f1f;
+      padding: 30px 34px 42px;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
       font: 14px/1.6 system-ui, -apple-system, 'PingFang SC', sans-serif;
     }
     h1 {
       margin: 0 0 4px;
       font-size: 20px;
     }
+    .meta,
+    .note {
+      color: hsl(var(--foreground) / 0.55);
+      font-size: 12px;
+    }
     .meta {
       margin: 0 0 22px;
-      color: #6b6b6b;
       font-size: 13px;
     }
     h2 {
       margin: 26px 0 10px;
       font-size: 14px;
-      color: #444;
       font-weight: 600;
+      color: hsl(var(--foreground) / 0.8);
     }
     .panel {
-      border: 1px solid #ddd;
+      margin-bottom: 18px;
+      border: 1px solid hsl(var(--border));
       border-radius: 14px;
       overflow: hidden;
-      background: #fff;
-      margin-bottom: 18px;
+      background: hsl(var(--card));
     }
     .cap {
       padding: 8px 12px;
-      border-bottom: 1px solid #eee;
-      background: #fafafa;
-      color: #555;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted));
+      color: hsl(var(--foreground) / 0.7);
       font-size: 12px;
     }
     .stage {
       padding: 22px 24px;
       background: hsl(var(--background));
     }
+    .note {
+      margin: 0;
+      padding: 10px 24px 16px;
+    }
 
-    /* ——— 输入框外壳（两栏共用） ——— */
+    /*
+     * 输入框那张卡。尺寸与圆角照产线取：`--composer-radius` 24px、
+     * `--conversation-body-inset` 14px、`.body` 的 padding 是 `14px <inset> 6px`。
+     */
     .form {
       position: relative;
     }
     .body {
-      padding: 14px var(--inset) 6px;
+      padding: 14px var(--conversation-body-inset) 6px;
       border: 1px solid var(--composer-border);
-      border-radius: var(--composer-radius);
-      background: hsl(var(--card));
-      box-shadow: var(--shadow-sm);
+      border-radius: 24px;
+      background: hsl(var(--composer-surface));
+      box-shadow: var(--composer-shadow);
     }
     .hint {
       color: hsl(var(--foreground) / 0.45);
@@ -83,7 +94,7 @@
       margin-left: auto;
       width: 30px;
       height: 30px;
-      border-radius: 999px;
+      border-radius: var(--radius-pill);
       background: hsl(var(--foreground));
     }
     .grant {
@@ -93,8 +104,10 @@
       padding: 8px 10px;
       border-top: 1px solid hsl(var(--border));
       background: hsl(var(--tone-amber) / 0.06);
-      font-size: 12px;
       color: hsl(var(--foreground) / 0.75);
+      font-size: 12px;
+      border-end-start-radius: 24px;
+      border-end-end-radius: 24px;
     }
     .grant b {
       color: hsl(var(--foreground) / 0.92);
@@ -107,62 +120,19 @@
       margin-left: auto;
       padding: 1px 7px;
       border: 1px solid hsl(var(--border));
-      border-radius: 8px;
+      border-radius: var(--radius-control);
       background: hsl(var(--card));
       white-space: nowrap;
     }
 
-    /* ——— 现状：授权条是外壳的兄弟，自己收下角 ——— */
-    .now .grant {
-      border-end-start-radius: var(--composer-radius);
-      border-end-end-radius: var(--composer-radius);
-    }
-
-    /* ——— 目标：授权条进到卡里，负边距铺满，接住卡的下两角 ——— */
+    /* 目标：授权条进到卡里，负外边距抵消卡的内边距，铺到卡的边界上。 */
     .fix .grant {
-      margin: 0 calc(-1 * var(--inset)) -6px;
-      border-end-start-radius: var(--composer-radius);
-      border-end-end-radius: var(--composer-radius);
-    }
-
-    .zoom {
-      display: flex;
-      gap: 26px;
-      align-items: flex-start;
-      padding: 18px 24px 24px;
-      background: hsl(var(--background));
-    }
-    .zoomBox {
-      width: 300px;
-    }
-    .zoomBox .lab {
-      margin: 8px 0 0;
-      color: #666;
-      font-size: 12px;
-    }
-    .crop {
-      width: 300px;
-      height: 92px;
-      overflow: hidden;
-      border: 1px dashed #ccc;
-      border-radius: 8px;
-      background: #fff;
-    }
-    .crop > div {
-      transform: scale(2.4);
-      transform-origin: 6px -46px;
-      width: 420px;
-    }
-    .note {
-      margin: 10px 0 0;
-      color: #6b6b6b;
-      font-size: 12px;
-      padding: 0 24px 16px;
+      margin: 0 calc(-1 * var(--conversation-body-inset)) -6px;
     }
     code {
       padding: 1px 5px;
       border-radius: 4px;
-      background: #f0f0f0;
+      background: hsl(var(--muted));
       font-size: 12px;
     }
   </style>
@@ -175,20 +145,29 @@
 
   <h2>A 现状：两张卡叠在一起，接缝处互相咬</h2>
   <div class="panel">
-    <div class="cap">A1 白卡四角全圆，授权条顶边平直——下沿那两个圆角悬在米色条上方</div>
+    <div class="cap">A1 白卡四角全圆、授权条顶边平直——下沿那两个圆角悬在米色条上方</div>
     <div class="stage now">
       <form class="form">
         <div class="body">
           <div class="hint">输入任务描述；@ 引用文件，/ 调用技能与专家</div>
-          <div class="toolbar"><span>＋</span><span>回形针</span><span>topos ⌄</span><span class="send"></span></div>
+          <div class="toolbar">
+            <span>＋</span><span>回形针</span><span>topos ⌄</span><span class="send"></span>
+          </div>
         </div>
         <div class="grant">
           <span>!</span>
-          <span>发送后立即授权 <b>Codex</b> 执行本次任务，范围为 <span class="scope">不受限制</span>：可以读写当前登录账户能访问的任何文件。</span>
+          <span
+            >发送后立即授权 <b>Codex</b> 执行本次任务，范围为
+            <span class="scope">不受限制</span>：可以读写当前登录账户能访问的任何文件。</span
+          >
           <span class="pill">查看并调整 ⌄</span>
         </div>
       </form>
     </div>
+    <p class="note">
+      米色条是卡的<b>兄弟</b>：它自己收下两角，但左右各有一条自己的描边，而白卡的下两个
+      圆角悬在它上方——两条边界在接缝处互相咬。
+    </p>
   </div>
 
   <h2>B 目标：一张卡的两段</h2>
@@ -198,10 +177,15 @@
       <form class="form">
         <div class="body">
           <div class="hint">输入任务描述；@ 引用文件，/ 调用技能与专家</div>
-          <div class="toolbar"><span>＋</span><span>回形针</span><span>topos ⌄</span><span class="send"></span></div>
+          <div class="toolbar">
+            <span>＋</span><span>回形针</span><span>topos ⌄</span><span class="send"></span>
+          </div>
           <div class="grant">
             <span>!</span>
-            <span>发送后立即授权 <b>Codex</b> 执行本次任务，范围为 <span class="scope">不受限制</span>：可以读写当前登录账户能访问的任何文件。</span>
+            <span
+              >发送后立即授权 <b>Codex</b> 执行本次任务，范围为
+              <span class="scope">不受限制</span>：可以读写当前登录账户能访问的任何文件。</span
+            >
             <span class="pill">查看并调整 ⌄</span>
           </div>
         </div>
@@ -209,22 +193,22 @@
     </div>
     <p class="note">
       <b>边框与阴影只剩一份</b>：授权条成了卡的最后一块，左右边界就是卡自己的边界，
-      不再有第二条描边；卡的下两角由授权条收（<code>--composer-radius</code>，与现在同一个变量）。
-      聚焦时那圈高亮也自然罩住整张卡，而不是只罩上半段。
+      不再有第二条描边；卡的下两角由它收（<code>--composer-radius</code>，与卡的上两角
+      同一个变量）。聚焦时那圈高亮也自然罩住整张卡，而不是只罩上半段。
     </p>
   </div>
 
   <h2>C 其余状态</h2>
   <div class="panel">
     <div class="cap">C1 这一条管到底，不另立规则</div>
-    <div class="stage" style="background: #fff">
+    <div class="stage">
       <p class="note" style="padding: 0">
-        <b>暗色</b>：边框与底色都走既有 token（<code>--composer-border</code>、
-        <code>--tone-amber</code> 的 6%），两档各自已经调过一遍，这次不碰。<br />
-        <b>聚焦态</b>：<code>.form:focus-within .body</code> 的高亮边框现在自然罩住整张卡
-        （含授权条），而不是只罩上半段。<br />
+        <b>暗色</b>：边框与底色都走既有 token，两档各自已经调过一遍，这次不碰——本页
+        暗色那一张是真的 <code>:root[data-scheme='dark']</code> 渲染。<br />
+        <b>聚焦态</b>：<code>.form:focus-within .body</code> 的高亮边框现在罩住整张卡。<br />
         <b>授权条展开</b>：展开体在卡内往下长，卡跟着变高，下两角仍由授权条收。<br />
-        <b>窄窗口</b>：文案回绕、「查看并调整」换行到第二行，边界不受影响。
+        <b>窄窗口</b>：正文回绕成多行；「查看并调整」<b>不换行</b>（`.head` 没有
+        <code>flex-wrap</code>，它始终钉在第一行右侧），边界不受影响。
       </p>
     </div>
   </div>

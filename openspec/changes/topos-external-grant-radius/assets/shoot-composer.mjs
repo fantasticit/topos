@@ -5,8 +5,16 @@
  * `AppComposer` 的真实 DOM 摆。照初稿重画一遍的图只能证明我会画图，证不了这两层
  * 到底贴不贴合——而「贴不贴合」正是这次要修的东西。
  *
- * 骨架跟着产线 DOM 走：`before-*.png` 是授权条还在卡外面时用这个脚本拍的，
- * `after-*.png` 是它进到卡里之后拍的。用法：`node shoot-composer.mjs <输出前缀>`。
+ * 骨架跟着产线 DOM 走，所以**这一版只拍得出 after**；`before-*.png` 是改动之前用当时那
+ * 一版骨架（授权条是 `.body` 的兄弟）拍的。要复现它，把骨架里的 `.grant` 挪回 `.body`
+ * 外面，并换上改动前那一版 `external-grant.module.css`。
+ *
+ * 用法：
+ *
+ * ```
+ * PLAYWRIGHT_MODULE="$PWD/node_modules/.pnpm/playwright@1.62.1/node_modules/playwright" \
+ *   node openspec/changes/topos-external-grant-radius/assets/shoot-composer.mjs after
+ * ```
  */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -59,6 +67,49 @@ const BODY = `
   </form>
 </div>`;
 
+/**
+ * **几何自检：授权条必须真的铺到卡的边界上。**
+ *
+ * 「它在卡里」与「它铺满卡」是两件独立的事，而用例只守得住前一半——把那行负外边距删掉，
+ * 三条结构用例一条都不红，屏幕上米色条却会缩成卡中间一块四角全圆的小方块（比改动前更难看）。
+ * 这里量真实布局：左右下三边贴在卡的边框内沿（1px 之内），下两角的圆角非零。
+ */
+async function assertFlush(page) {
+  const box = await page.evaluate(() => {
+    /* eslint-disable no-undef */
+    const card = document.querySelector('.body');
+    const grant = document.querySelector('.grant');
+    /* eslint-enable no-undef */
+    if (card === null || grant === null) {
+      return null;
+    }
+    const cardBox = card.getBoundingClientRect();
+    const grantBox = grant.getBoundingClientRect();
+    return {
+      left: grantBox.left - cardBox.left,
+      right: cardBox.right - grantBox.right,
+      bottom: cardBox.bottom - grantBox.bottom,
+      /* eslint-disable-next-line no-undef */
+      radius: Number.parseFloat(getComputedStyle(grant).borderEndStartRadius),
+    };
+  });
+  if (box === null) {
+    throw new Error('骨架里没有卡或授权条。');
+  }
+  for (const [edge, gap] of [
+    ['左', box.left],
+    ['右', box.right],
+    ['下', box.bottom],
+  ]) {
+    if (Math.abs(gap) > 1.5) {
+      throw new Error(`授权条没有铺到卡的${edge}边界：差 ${gap}px（应在 1px 边框之内）。`);
+    }
+  }
+  if (box.radius === 0) {
+    throw new Error('授权条没有收下圆角，卡的下两角会露出方角。');
+  }
+}
+
 const { chromium } = require(playwrightModule);
 const browser = await chromium.launch({ headless: true });
 
@@ -67,9 +118,15 @@ for (const scheme of ['light', 'dark']) {
     viewport: { width: 960, height: 210 },
     deviceScaleFactor: 3,
   });
+  /*
+   * **暗色走 `data-scheme`**，与产线 `tokens.css` 的 `:root[data-scheme='dark']` 同一个
+   * 选择器。此前写的是 `data-theme`——那个属性全仓没有任何规则认它，于是"暗色"那一轮
+   * 渲染的仍是亮色，两张图逐字节相同，而当时没有任何一处说得出问题。
+   */
   await page.setContent(
-    `<html data-theme="${scheme}"><style>${styles}${SKELETON}</style>${BODY}</html>`,
+    `<html data-scheme="${scheme}"><style>${styles}${SKELETON}</style>${BODY}</html>`,
   );
+  await assertFlush(page);
   await page.screenshot({
     path: fileURLToPath(new URL(`${prefix}-${scheme}.png`, import.meta.url)),
   });

@@ -3,7 +3,9 @@
 S1，2026-09-14，设计初稿，状态：初稿。设计源：[draft.html](assets/draft.html)（渲染脚本
 [render-ux.mjs](assets/render-ux.mjs)）。
 
-![S1 授权条与输入框贴合](assets/draft.png)
+![S1 授权条与输入框贴合 · 亮色](assets/draft-light.png)
+
+![S1 授权条与输入框贴合 · 暗色](assets/draft-dark.png)
 
 ## 现状：两张卡叠在一起
 
@@ -71,9 +73,26 @@ form.form                     圆角 24px、透明、overflow: visible
 
 ![改动后](assets/after-light.png)
 
-暗色两张在 `assets/before-dark.png` 与 `assets/after-dark.png`。
+暗色只有改动后那一张（`assets/after-dark.png`，真的 `:root[data-scheme='dark']` 渲染）。
+**改动前的暗色没有留图**：此前那张 `before-dark.png` 是假的——脚本用的是 `data-theme`，
+而产线的选择器是 `data-scheme`，于是"暗色"那一轮渲染的仍是亮色，两张图逐字节相同。
+假图已删，脚本已改；改动前那一版骨架与样式已经不在 HEAD 上，不去补拍一张。
 
 ### 与初稿的偏差
 
-没有。落点与 B1 逐字一致：授权条进到 `.body` 里、负外边距抵消卡的内边距、
-下两角仍取 `--composer-radius`。
+落点与 B1 逐字一致：授权条进到 `.body` 里、负外边距抵消卡的内边距、下两角仍取
+`--composer-radius`。两处订正：
+
+- 初稿最初写「窄窗口时『查看并调整』换行到第二行」——**实测不成立**：`.head` 没有
+  `flex-wrap`，那一格始终钉在第一行右侧（正文回绕成多行，边界不受影响）。初稿已改。
+- 初稿最初自己抄了一份 token（还把内边距抄成 18px，产线是 14px）、满页颜色字面量、
+  只有一张亮色图——违反 `ux-design-principles` §6.2。已重做：`<link>` 引真实 `tokens.css`，
+  零颜色字面量，亮暗各一张真图。
+
+### 1px 与玻璃档那两处，不修
+
+- 卡的**内**圆角是 23px（24 减去 1px 边框），而授权条取的是 24px：下两角理论上有一条
+  ≤1px 的缝。12 倍放大也看不出来（白与 6% 琥珀色差太小），写成 `calc(... - 1px)` 会让
+  玻璃档（无边框）反过来偏小 1px——两害相权，留着并记在这里。
+- 玻璃皮肤下 `.body` 的边框与底色被清空、玻璃面铺在 `.form` 上，授权条的内缩从 1px 变成
+  2px。同理，视觉上微不足道。
