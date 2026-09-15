@@ -221,8 +221,13 @@ const POWERSHELL: Dialect = {
     '路径用原生 Windows 形态（C:\\...），读环境变量用 $env:NAME。' +
     '每次调用都是全新进程：变量、函数都不跨调用保留；要换工作目录请传 cwd 字段，不要在命令里拼 cd 与分隔符。' +
     '壳本身就是 PowerShell，不要再套 cmd /c 或 powershell -Command——多一层壳就多一层引号规则，含空格的路径正是从那里断的。' +
-    'Windows PowerShell 5.1 没有 && 与 ||（管道链操作符是 PowerShell 7 才引入的）：' +
-    '多条命令用 ; 串接，要「前一条成功才继续」就判 $LASTEXITCODE。' +
+    'Windows PowerShell 5.1 没有 && 与 ||（管道链操作符是 PowerShell 7 才引入的）：多条命令用 ; 串接。' +
+    'cmdlet 不写 $LASTEXITCODE：它留着的是这条命令里上一个外部程序的退出码，没跑过外部程序时它根本不存在；' +
+    'cmdlet 的错误默认也不中断脚本，于是 A; B 里 A 失败而 B 成功时整条命令的退出码仍是 0' +
+    '（-Command 的退出码只看最后一条的 $?）——' +
+    '要判上一条是否成功用 $?，要让错误真的中断就加 -ErrorAction Stop。' +
+    '外部程序自己的退出码（pytest 的 5、linter 的 2 这种）经 -Command 一律被压成 1，' +
+    '要把它原样带出来就在命令末尾加 exit $LASTEXITCODE。' +
     'npm / npx 以及 node_modules\\.bin\\ 下的入口都是 .cmd 批处理，直接按名字调即可。' +
     'ls / cat / cp / mv / rm / ps 只是 cmdlet 的别名，不认 Unix 参数——ls -la、rm -rf 都会报「找不到参数」，' +
     '要写成 cmdlet 自己的参数（如 Remove-Item -Recurse -Force）；' +
@@ -234,6 +239,9 @@ const POWERSHELL: Dialect = {
     '别拿它生成要交给别的程序读的文件。' +
     '$PID / $HOME / $PWD / $args / $input / $Error / $Host 是 PowerShell 自动变量，变量名不区分大小写；' +
     '不要拿它们作赋值目标，临时变量请使用含义明确的新名字。' +
+    'ConvertTo-Json 缺省只序列化两层，更深的子树会变成 "System.Object[]" 这类类型名字符串' +
+    '（产出的仍是合法 JSON、不报错；5.1 上连警告都没有，7.1 起才会发一条 warning），' +
+    '要完整结构就显式传 -Depth。' +
     '复杂 JSON 或多行脚本不要内联进 command 的引号栈；先用 Write / Edit 落成文件，' +
     '再把路径作为普通参数传给外部程序。',
   commandHint: '要执行的 PowerShell 命令。每次调用是全新进程，状态不保留。',

@@ -187,6 +187,114 @@ describe('PowerShell 工具的描述要说清「怎么调」，不只是「在�
     expect(powerShell.description).toContain('Write');
   });
 
+  /**
+   * **cmdlet 失败不改退出码，这是几条里唯一一条会让模型以为自己成功了的。**
+   *
+   * 描述此前只说「要『前一条成功才继续』就判 $LASTEXITCODE」——那句话对 native
+   * 命令成立，对 cmdlet 是错的：`$LASTEXITCODE` 只被外部程序写，`Remove-Item`
+   * 失败时它纹丝不动，留着的是**上一条外部命令**的旧值（常常正好是 0）。
+   *
+   * 更贵的一层在工具边界上：PowerShell 的 cmdlet 错误默认是 non-terminating，
+   * 脚本照着往下跑，`-Command` 整条的退出码**仍然是 0**。于是工具报 exit 0、
+   * 模型读到 exit 0，而那件事根本没做成——失败在这里不是报错，是**静默成功**，
+   * 它比任何一条语法错误都贵，因为没有任何一处会红。
+   *
+   * 判据是 `$?`（上一条语句成功与否，cmdlet 与外部程序都写它）；要让错误真的中断，
+   * 是 `-ErrorAction Stop`。
+   *
+   * **为什么不在 `POWERSHELL_UTF8_PRELUDE` 里设 `$ErrorActionPreference='Stop'`**：
+   * 那会把一批今天能跑完的命令变成跑不完。受限沙箱下大量目录不可读，
+   * `Get-ChildItem -Recurse` 撞上第一个拒绝访问就会整条终止，而它今天是报错并继续
+   * 列举完的。前奏只许摆正编码这种**无歧义**的事，不许改模型命令的控制流。
+   */
+  it('说明 $LASTEXITCODE 管不了 cmdlet，判成功要用 $?', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toContain('$?');
+    expect(powerShell.description).toContain('-ErrorAction Stop');
+  });
+
+  /**
+   * **「静默成功」那句必须是条件式的。**
+   *
+   * 本条用例是人审拦下一句假话之后补的。这份描述的第一版写的是「cmdlet 的错误默认
+   * 不中断脚本，整条命令的退出码仍然是 0」——**后半句与官方文档直接冲突**：
+   * `about_Pwsh` 与 `about_PowerShell_exe` 的 `-Command` 一节都写着「The process exit
+   * code is determined by status of the last (executed) command within the input.
+   * The exit code is `0` when `$?` is `$true` or `1` when `$?` is `$false`」。
+   * 也就是说单条 `Remove-Item missing` 的退出码是 **1**，而单条正是绝大多数调用的形状。
+   *
+   * 真正存在「静默成功」的窗口只有一个：`A; B` 里 A 失败而 B 成功——退出码只看最后
+   * 那条。把它写成无条件的，等于每次请求都带着一句假话，而模型下次真收到 exit 1 时
+   * 会去别处找原因。
+   *
+   * **断的是条件本身那段结构，不是某个 token。** 本条的第一版断
+   * `toContain('只看最后一条')`——那钉的是括号里的补充说明，而它与「整条命令的退出码
+   * 仍然是 0」这句假话**完全可以共存**：把条件式退回无条件、括号留着，14 条用例全绿
+   * （复核实测）。反过来，只删掉那个括号、条件式完整保留是一次**正确**的改写，那一版
+   * 却报红。该红的绿、该绿的红，极性是反的。
+   *
+   * 换成正则钉「A; B …… B 成功时 …… 退出码仍是 0」这段连在一起的结构：它与任何无条件
+   * 表述都共存不了。四个变体验过极性（退回无条件 → 红；删括号的正确改写 → 绿）。
+   */
+  it('退出码那句是条件式的——只有「最后一条成功」时才是 0', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toMatch(/A; B[^。]*B 成功时[^。]*退出码仍是 0/u);
+  });
+
+  /**
+   * **非零里「哪一种非零」在 Windows 上会丢**，而本工具有一格入参
+   * （`expectNonZeroExit`）服务的正是拿退出码报告结果的那些程序。
+   *
+   * `about_PowerShell_exe` 与 `about_Pwsh` 的 `-Command` 一节：
+   *
+   * > If the last command is an external program or a PowerShell script that
+   * > explicitly sets an exit code other than `0` or `1`, that exit code is converted
+   * > to `1` for process exit code. … To preserve the specific exit code, add
+   * > `exit $LASTEXITCODE` to your command string or scriptblock.
+   *
+   * 也就是说经 `-Command` 跑 `pytest`（退出 5）、某个 linter（退出 2），模型看到的一律
+   * 是 1。非零仍是非零，但分不出是哪一种——而那正是这类程序**报告结果**的方式。
+   * 这是既有缺口，不是本次引入的；补进描述只要一句。
+   */
+  it('说明外部程序的退出码经 -Command 会被压成 1，要保留得 exit $LASTEXITCODE', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toMatch(/压成 1[^。]*exit \$LASTEXITCODE/u);
+  });
+
+  /**
+   * **`ConvertTo-Json` 缺省只序列化两层**，更深的整棵子树被替换成
+   * `"System.Object[]"` / `"System.Collections.Hashtable"` 这样的字符串。
+   *
+   * 这条之所以要单说，是因为产出的**仍然是一份合法 JSON**：`JSON.parse` 不报错、
+   * 下游程序照收，只是那几个字段的值成了类型名。5.1 上连一条 warning 都没有
+   * （7.x 才开始警告）。模型于是拿着一份"解析成功"的残缺数据往下走，
+   * 而错的地方离现场已经很远了。
+   *
+   * 断 `-Depth` 而不是断某句措辞：模型要写出去的就是这个标志。
+   */
+  it('说明 ConvertTo-Json 缺省只到两层，深层结构会被换成类型名', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toContain('ConvertTo-Json');
+    expect(powerShell.description).toContain('-Depth');
+    /*
+     * **版本差异不许省**。第一版写的是「不报错也不警告」，而文档写着「As of
+     * PowerShell 7.1, `ConvertTo-Json` emits a warning if the depth of the input
+     * object exceeds the depth specified」——偏偏 `node/agent-shell.ts` 的解析顺序
+     * 把 pwsh 7 排在 5.1 前面，也就是说那句无条件的话恰恰在**最可能命中的那个壳**上
+     * 不成立，而 warning 走 stderr、模型本来看得见。
+     */
+    /*
+     * 断 `toContain('7.1')` 是「换个 token 继续断字符串在不在」：把版本差异**写反**成
+     * 「5.1 与 7.1 都不会发警告」，那三个字符照样在场、用例照样绿（复核实测）。
+     * 钉「7.1 起（才）会」这段结构才排除得掉写反的那一版。
+     */
+    expect(powerShell.description).toMatch(/7\.1 起才?会/u);
+  });
+
   it('Unix 那一支一个字都不多——坏的那个平台承担改动', () => {
     const { bash } = dialectTools();
 
