@@ -142,8 +142,47 @@
   overflow: hidden;
 }
 
+/*
+ * **预览那一列的宽度是可拖的，但缺省仍是一半对一半。**
+ *
+ * `var(--transcript-preview-width, 1fr)` 的缺省值是 `1fr`——没拖过的会话与改动之前
+ * 逐字相同。拖过之后那个变量才有像素值，由 `useTranscriptPreviewResize` 下发到
+ * `.workArea` 上。对话列那 420px 的下限**不写在这里**：写成 `minmax(420px, 1fr)`
+ * 会在窄窗口下把整行撑出横向滚动，它是算「预览最多多宽」时扣掉的那一块。
+ */
 .workArea[data-transcript-preview-open='true'] {
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);
+  grid-template-columns: minmax(0, 1fr) 8px minmax(360px, var(--transcript-preview-width, 1fr));
+}
+
+/*
+ * 分隔条：**8px 的命中区，静止时不画线**——它不是一条装饰边，只有手放上去才现身。
+ * 与「我的文件」那根同一套尺寸与配色（`app-library.module.css`），因为它们是同一个手势。
+ */
+.previewResizeHandle {
+  position: relative;
+  z-index: 2;
+  min-height: 0;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.previewResizeHandle::before {
+  position: absolute;
+  inset-block: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  content: '';
+  transition: background var(--motion);
+}
+
+.previewResizeHandle:hover::before,
+.previewResizeHandle:focus-visible::before {
+  background: hsl(var(--tone-blue) / 0.65);
+}
+
+.previewResizeHandle:focus-visible {
+  outline: none;
 }
 
 .conversationColumn {
@@ -169,7 +208,7 @@
 
 @media (max-width: 1040px) {
   .workArea[data-transcript-preview-open='true'] {
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.85fr);
+    grid-template-columns: minmax(0, 1fr) 8px minmax(320px, var(--transcript-preview-width, 0.85fr));
   }
 }
 
@@ -194,6 +233,14 @@
 
   .workArea[data-transcript-preview-open='true'] {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /*
+   * 这一档预览盖住整屏，**没有两列可分**：分隔条连同它占的那一格一起消失，
+   * 而不是留一根拖不动的在那里。
+   */
+  .previewResizeHandle {
+    display: none;
   }
 
   .previewColumn {
