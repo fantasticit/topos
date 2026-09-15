@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>S1 用户消息复制入口</title>
+  <style>
+    :root {
+      --background: 0 0% 95%;
+      --foreground: 0 0% 12%;
+      --muted: 0 0% 90%;
+      --border: 0 0% 92%;
+      --card: 0 0% 100%;
+      --tone-amber: 32 90% 36%;
+      --mention-bg: hsl(var(--tone-amber) / 0.18);
+      --tone-emerald: 160 60% 32%;
+    }
+    .dark {
+      --background: 0 0% 8%;
+      --foreground: 0 0% 96%;
+      --muted: 0 0% 14%;
+      --border: 0 0% 18%;
+      --card: 0 0% 11%;
+      --tone-amber: 38 92% 62%;
+      --mention-bg: hsl(var(--tone-amber) / 0.14);
+      --tone-emerald: 152 55% 55%;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 32px 40px 40px;
+      background: #f5f5f5;
+      color: #1f1f1f;
+      font: 14px/1.6 system-ui, -apple-system, 'PingFang SC', sans-serif;
+    }
+    h1 {
+      margin: 0 0 4px;
+      font-size: 20px;
+    }
+    .meta {
+      margin: 0 0 24px;
+      color: #6b6b6b;
+      font-size: 13px;
+    }
+    h2 {
+      margin: 28px 0 10px;
+      font-size: 14px;
+      color: #444;
+      font-weight: 600;
+    }
+    .grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      align-items: flex-start;
+    }
+    .panel {
+      border: 1px solid #ddd;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #fff;
+      width: 420px;
+    }
+    .panel.narrow {
+      width: 300px;
+    }
+    .panel .cap {
+      padding: 8px 12px;
+      border-bottom: 1px solid #eee;
+      background: #fafafa;
+      color: #555;
+      font-size: 12px;
+    }
+    .stage {
+      padding: 18px 16px;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+    }
+
+    /* ——— 转录里的用户这一轮 ——— */
+    .userTurn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+    .userBubble {
+      max-width: 72%;
+      background: hsl(var(--muted));
+      color: hsl(var(--foreground));
+      border-radius: 16px;
+      padding: 10px 14px;
+      line-height: 1.7;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      background: var(--mention-bg);
+      color: hsl(var(--foreground));
+      padding: 1px 8px;
+      font-size: 13px;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+    /* 动作行：复制在左、时刻在右，整行右对齐，与助手侧动作行同构。 */
+    .userActions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 4px;
+    }
+    .iconBtn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: hsl(var(--foreground) / 0.45);
+      cursor: pointer;
+    }
+    .iconBtn.hover {
+      background: hsl(var(--foreground) / 0.06);
+      color: hsl(var(--foreground) / 0.75);
+    }
+    .iconBtn.done {
+      color: hsl(var(--tone-emerald));
+    }
+    .userAt {
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: hsl(var(--foreground) / 0.45);
+    }
+
+    /* ——— 输入框 ——— */
+    .composer {
+      border: 1px solid hsl(var(--border));
+      border-radius: 16px;
+      background: hsl(var(--card));
+      color: hsl(var(--foreground));
+      padding: 12px 14px;
+      line-height: 1.7;
+    }
+    .caret {
+      display: inline-block;
+      width: 1px;
+      height: 15px;
+      background: hsl(var(--foreground));
+      vertical-align: -2px;
+    }
+    .note {
+      margin: 6px 0 0;
+      color: #6b6b6b;
+      font-size: 12px;
+    }
+    .frames {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .frame {
+      border: 1px dashed #ccc;
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: center;
+      background: #fff;
+      min-width: 132px;
+    }
+    .frame .lab {
+      margin-top: 6px;
+      color: #666;
+      font-size: 12px;
+    }
+    .arrow {
+      color: #999;
+      font-size: 18px;
+    }
+    code {
+      background: #f0f0f0;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 12px;
+    }
+    .dark code {
+      background: hsl(var(--muted));
+    }
+  </style>
+
+  <h1>S1 用户消息复制入口（转录 · 用户这一轮）</h1>
+  <p class="meta">
+    2026-09-14 · 初稿 · 状态：初稿 · 设计源：本文件 ·
+    复制出的是输入框文法，粘回输入框即还原成芯片
+  </p>
+
+  <h2>A 亮色：默认 / 悬停 / 已复制（同一条消息的三种状态）</h2>
+  <div class="grid">
+    <div class="panel">
+      <div class="cap">A1 默认态：动作行常驻，复制在左、时刻在右</div>
+      <div class="stage">
+        <div class="userTurn">
+          <div class="userBubble">
+            <span class="chip">ai-nslide-skill</span> 不要查看工作区，不读历史，不读记忆，制作阿里发展脉络与未来展望ppt，供大众投资观看，12页
+          </div>
+          <div class="userActions">
+            <button class="iconBtn" aria-label="复制这条消息">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <time class="userAt">18:03:44</time>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="cap">A2 悬停 / 键盘聚焦：命中框 28px，底色 6%</div>
+      <div class="stage">
+        <div class="userTurn">
+          <div class="userBubble">
+            <span class="chip">ai-nslide-skill</span> 不要查看工作区，不读历史，不读记忆，制作阿里发展脉络与未来展望ppt，供大众投资观看，12页
+          </div>
+          <div class="userActions">
+            <button class="iconBtn hover" aria-label="复制这条消息">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <time class="userAt">18:03:44</time>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="cap">A3 已复制：图标换对勾，1.6s 后自行复原</div>
+      <div class="stage">
+        <div class="userTurn">
+          <div class="userBubble">
+            <span class="chip">ai-nslide-skill</span> 不要查看工作区，不读历史，不读记忆，制作阿里发展脉络与未来展望ppt，供大众投资观看，12页
+          </div>
+          <div class="userActions">
+            <button class="iconBtn done" aria-label="复制这条消息">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+            <time class="userAt">18:03:44</time>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="cap">A4 无时刻的历史消息：只剩复制，行不塌</div>
+      <div class="stage">
+        <div class="userTurn">
+          <div class="userBubble">
+            <span class="chip">research</span> 帮我把上周的结论整理成一页纸
+          </div>
+          <div class="userActions">
+            <button class="iconBtn" aria-label="复制这条消息">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>B 暗色与窄窗口</h2>
+  <div class="grid">
+    <div class="panel">
+      <div class="cap">B1 暗色：默认态</div>
+      <div class="stage dark">
+        <div class="userTurn">
+          <div class="userBubble">
+            <span class="chip">ai-nslide-skill</span> 制作阿里发展脉络与未来展望ppt，12页
+          </div>
+          <div class="userActions">
+            <button class="iconBtn" aria-label="复制这条消息">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <time class="userAt">18:03:44</time>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="cap">B2 暗色：已复制</div>
+      <div class="stage dark">
+        <div class="userTurn">
+          <div class="userBubble">
+            <span class="chip">ai-nslide-skill</span> 制作阿里发展脉络与未来展望ppt，12页
+          </div>
+          <div class="userActions">
+            <button class="iconBtn done" aria-label="复制这条消息">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+            <time class="userAt">18:03:44</time>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel narrow">
+      <div class="cap">B3 窄窗口 300px：气泡回绕，动作行不换行</div>
+      <div class="stage">
+        <div class="userTurn">
+          <div class="userBubble">
+            <span class="chip">notes.md</span> 按这份提纲扩写，保留原有小标题顺序
+          </div>
+          <div class="userActions">
+            <button class="iconBtn" aria-label="复制这条消息">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <time class="userAt">18:03:44</time>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>C 往返：剪贴板里是什么，粘回输入框是什么</h2>
+  <div class="grid">
+    <div class="panel">
+      <div class="cap">C1 剪贴板（text/plain）：输入框文法，不是屏幕上的人话</div>
+      <div class="stage">
+        <p style="margin: 0"><code>@skill{ai-nslide-skill} 不要查看工作区，不读历史，不读记忆，制作阿里发展脉络与未来展望ppt，供大众投资观看，12页</code></p>
+        <p class="note">文件是 <code>@file{uploads/notes.md|notes.md}</code>，专家是 <code>@expert{local-claude-code|Claude Code}</code>，收件人是 <code>@agent{…|…}</code>。老日志的 <code>/research 你好</code> 同样先归一成 <code>@skill{research} 你好</code> 再进剪贴板。</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="cap">C2 粘回输入框：芯片还原，不是一串花括号</div>
+      <div class="stage">
+        <div class="composer">
+          <span class="chip">ai-nslide-skill</span> 不要查看工作区，不读历史，不读记忆，制作阿里发展脉络与未来展望ppt，供大众投资观看，12页<span class="caret"></span>
+        </div>
+        <p class="note">从本产品之外粘进来的同一串文本，落点一样——文法只有一套，认它的地方就得认到底。</p>
+      </div>
+    </div>
+  </div>
+
+  <h2>D 运动三帧（点击 → 切换 → 复原）</h2>
+  <div class="grid">
+    <div class="panel" style="width: 862px">
+      <div class="cap">D1 只有图标这一格在动，行高与位置不变</div>
+      <div class="stage">
+        <div class="frames">
+          <div class="frame">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#666" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <div class="lab">第 1 帧 · 点击前</div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="frame">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7a7a7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"><path d="M20 6 9 17l-5-5"/></svg>
+            <div class="lab">第 2 帧 · 点击触发<br />对勾淡入 120ms ease-out</div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="frame">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="hsl(160 60% 32%)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            <div class="lab">第 3 帧 · 停留 1.6s 后<br />复原为第 1 帧（140ms）</div>
+          </div>
+          <div class="arrow">·</div>
+          <div class="frame">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="hsl(160 60% 32%)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            <div class="lab">减少动态效果版<br />两帧直接切换，无淡入</div>
+          </div>
+        </div>
+        <p class="note">
+          没有位移、没有尺寸变化——动的只有图标本身，因此一列消息里连点几条也不会把版面推来推去。
+          复制失败（webview 里没有剪贴板 API，或写入被拒）时停在第 1 帧：不摆那个对勾。
+        </p>
+      </div>
+    </div>
+  </div>
+</html>

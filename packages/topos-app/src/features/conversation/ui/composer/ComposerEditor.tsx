@@ -1,4 +1,5 @@
 import Placeholder from '@tiptap/extension-placeholder';
+import { Fragment, Slice } from '@tiptap/pm/model';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
@@ -14,6 +15,20 @@ import { replaceEditorRecipient, composerDocument } from './editor-recipient.js'
 import { recipientOf } from '@/shared/lib/recipient.js';
 import { filesFromClipboard, filesFromDrop } from '@/shared/lib/paste-files.js';
 import { createMentionExtension } from '@/shared/ui/mention-extension.js';
+
+/**
+ * 段与段之间用**一个**换行接起来。
+ *
+ * tiptap 的 `getText` 缺省拿 `\n\n` 接段落，而这里的文档构造（`composerDocument`）是
+ * 按单个 `\n` 把正文拆成段落的——两边不互逆，一段多行文本**每进出一次就多长一倍空行**。
+ * 粘贴走的正是这条路：ProseMirror 把纯文本按换行拆成多个段落，于是用户复制自己那条
+ * 三行的消息、粘回来再发，模型收到的是行行之间空一行的另一段话，而屏幕上看不出区别
+ * （气泡与输入框都是 `white-space: pre-wrap`）。
+ *
+ * 用户自己按 Shift+Enter 敲的换行是 `hardBreak`，它的 `renderText` 本来就吐一个 `\n`，
+ * 不受这一项影响。
+ */
+const BLOCK_SEPARATOR = '\n';
 
 export interface ComposerEditorHandle {
   setRecipient(mention?: Mention): void;
@@ -93,6 +108,17 @@ export function ComposerEditor(props: {
   const editor = useEditor({
     immediatelyRender: false,
     content: composerDocument(props.text),
+    /*
+     * **从输入框复制出去的那一份也按单个换行接段。**
+     *
+     * 这是同一条接缝的第四端：tiptap 无条件挂着 `ClipboardTextSerializer`，它缺省用
+     * `\n\n`。不配的话，用户在输入框里选中一段带空行的正文按 Cmd+C，出去的每个空行
+     * 都会膨胀（段落分隔 `\n\n` 叠上空段落自己那一份），粘回来再复制一次继续翻倍。
+     * 同一个应用里普通粘贴走的是 HTML 那一路，所以这条从界面上完全看不出来。
+     */
+    coreExtensionOptions: {
+      clipboardTextSerializer: { blockSeparator: BLOCK_SEPARATOR },
+    },
     extensions: [
       StarterKit.configure({
         heading: false,
@@ -156,6 +182,39 @@ export function ComposerEditor(props: {
         return takeFiles(picked, event, options.current.onFiles);
       },
       /*
+       * **粘进来的纯文本按单个换行拆段。**
+       *
+       * ProseMirror 自己那份解析器用的是 `text.split(/(?:\r\n?|\n)+/)`——**`+` 量词把
+       * 连续换行折成一次分割**，于是"段落之间空一行"这种最常见的 prompt 写法，一粘进来
+       * 空行就没了。接着它与 `BLOCK_SEPARATOR` 一合，出去的是结构被抹平的另一段话，
+       * 而两侧都是 `white-space: pre-wrap`，屏幕上看不出区别。
+       *
+       * 这一份保留空行（空段落），与 `composerDocument` 的拆法、与取文本时的合法逐字互逆。
+       * **接缝有四端**：粘贴解析（这里）、文档构造、取文本、复制出去时的序列化
+       *（`coreExtensionOptions.clipboardTextSerializer`，见上）。只对齐其中一端时，
+       * 损耗不会消失，只会换个方向——这条是实测出来的，不是推演。
+       *
+       * 两处取舍写在这里，别当成没有代价：
+       * - `\r\n` 与单个 `\r` 归一成 `\n`（与 ProseMirror 自身一致）。
+       * - 插入点的 marks 不继承（默认那条路会用 `$context.marks()`）：光标停在加粗态时
+       *   粘进来的纯文本不再跟着加粗。发出去的字节不受影响，`getText` 本来就不带 marks。
+       *
+       * `Slice` 的 `openStart` / `openEnd` 给多少都一样：ProseMirror 拿到之后会用
+       * `Slice.maxOpen(normalizeSiblings(...))` 自己重算（`prosemirror-view` 的
+       * `parseFromClipboard`）。写成 `maxOpen` 只是照实表达意图。
+       */
+      clipboardTextParser(text, $context) {
+        const { schema } = $context.doc.type;
+        const paragraph = schema.nodes.paragraph;
+        if (paragraph === undefined) {
+          throw new Error('编辑器未装配段落节点。');
+        }
+        const blocks = text
+          .split(/\r\n?|\n/)
+          .map((line) => paragraph.create(null, line === '' ? null : schema.text(line)));
+        return Slice.maxOpen(Fragment.fromArray(blocks));
+      },
+      /*
        * **拖文件进输入框。** 与粘贴共用同一条上传，只是挑选规则不看文本
        * （浏览器拖文件时会顺带给一个文件名文本，见 `filesFromDrop`）。
        */
@@ -165,7 +224,7 @@ export function ComposerEditor(props: {
       },
     },
     onUpdate: ({ editor: current }) => {
-      props.onChange(current.getText());
+      props.onChange(current.getText({ blockSeparator: BLOCK_SEPARATOR }));
       props.onCursorText?.(
         current.state.doc.textBetween(0, current.state.selection.from, '\n', ' '),
       );
@@ -229,7 +288,7 @@ export function ComposerEditor(props: {
           editor.commands.focus('end');
         },
         serialized() {
-          return editor.getText();
+          return editor.getText({ blockSeparator: BLOCK_SEPARATOR });
         },
         clear() {
           editor.commands.clearContent();
@@ -251,7 +310,7 @@ export function ComposerEditor(props: {
     if (editor === null) {
       return;
     }
-    if (props.text === '' && editor.getText() !== '') {
+    if (props.text === '' && editor.getText({ blockSeparator: BLOCK_SEPARATOR }) !== '') {
       editor.commands.clearContent();
     }
   }, [editor, props.text]);

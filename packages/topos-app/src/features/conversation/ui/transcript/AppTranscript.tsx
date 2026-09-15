@@ -79,6 +79,7 @@ import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.j
 import { TaskListCard } from '@/features/conversation/ui/transcript/TaskListCard.js';
 import { ArtifactRow, ArtifactShelf } from '@/features/conversation/ui/transcript/ArtifactShelf.js';
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
+import { UserMessageCopy } from '@/features/conversation/ui/transcript/UserMessageCopy.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 import {
   ExplainOverlay,
@@ -448,6 +449,7 @@ function artifactRowsByBlockOf(
 
 function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string) => void }) {
   const row = props.row;
+  const text = row.text ?? row.preview ?? '';
   return (
     <article
       className={styles.userTurn}
@@ -463,20 +465,32 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
        */}
       <div className={styles.userBubble} data-selectable>
         <UserMessage
-          text={row.text ?? row.preview ?? ''}
+          text={text}
           {...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile })}
         />
       </div>
       {/*
-       * **没记下时刻就整格不出现。** 历史会话里那句话确实没留下时刻（协议里没有
-       * "用户消息"事件，日志里也不带 `at`），随手补一个"此刻"等于把今天说成当时，
-       * 而屏幕上看不出区别。
+       * 动作行与助手那一侧同构：复制在左、时刻在右，整行右对齐。常驻而不是悬停才出现
+       * ——桌面壳把整页 `user-select: none`，hover-only 的控件在这里既不可发现、键盘
+       * 也够不到，而这颗按钮正是为"划选复制拿不到芯片"才存在的。
        */}
-      {row.at === undefined ? null : (
-        <time className={styles.userAt} data-user-at={String(row.at)}>
-          {timeTextOf(row.at, props.today)}
-        </time>
-      )}
+      <div className={styles.userActions} data-user-actions="true">
+        {/*
+         * **一句话都没有就不摆这颗按钮。** 空气泡上点一下会把用户剪贴板里原有的东西
+         * 换成空串——那是净损失，而屏幕上只表现为一个对勾。
+         */}
+        {text.trim() === '' ? null : <UserMessageCopy text={text} />}
+        {/*
+         * **没记下时刻就整格不出现。** 历史会话里那句话确实没留下时刻（协议里没有
+         * "用户消息"事件，日志里也不带 `at`），随手补一个"此刻"等于把今天说成当时，
+         * 而屏幕上看不出区别。
+         */}
+        {row.at === undefined ? null : (
+          <time className={styles.userAt} data-user-at={String(row.at)}>
+            {timeTextOf(row.at, props.today)}
+          </time>
+        )}
+      </div>
     </article>
   );
 }

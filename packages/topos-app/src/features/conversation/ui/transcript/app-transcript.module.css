@@ -65,10 +65,57 @@
 }
 
 /*
+ * 用户这一轮的动作行：复制在左、时刻在右。命中框那一条**与助手侧同一条规则**
+ *（下面 `.actions > .ant-btn` 里并列写着）——各写一份的下场就是改了一侧、另一侧不动。
+ */
+.userActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+/* 这一格是辅助信息，安静地待着；悬停与键盘聚焦时才浮上来。 */
+.userActions > :global(.ant-btn) {
+  color: hsl(var(--foreground) / 0.45);
+}
+
+.userActions > :global(.ant-btn):hover,
+.userActions > :global(.ant-btn):focus-visible {
+  background: hsl(var(--foreground) / 0.06);
+  color: hsl(var(--foreground) / 0.75);
+}
+
+/*
+ * 复制成功那一帧：**换的是形状**（复制图标 → 对勾），绿色只是第三重冗余——
+ * 只靠颜色的状态在暗色与色盲下立不住。
+ */
+/* 选择器要压过 antd 自己给按钮图标定的那条颜色——它插在 CSS module 之后。 */
+.userActions > :global(.ant-btn) .copiedIcon {
+  color: hsl(var(--tone-green));
+  animation: copiedIn 120ms ease-out;
+}
+
+@keyframes copiedIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .userActions > :global(.ant-btn) .copiedIcon {
+    animation: none;
+  }
+}
+
+/*
  * 时刻是**辅助信息**：它要读得到，但不该跟正文抢注意力。等宽数字免得同一列上下抖。
+ * 左右留白归动作行管，这里不再各留一份。
  */
 .userAt {
-  padding: 0 4px;
   font-size: var(--fs-2xs);
   font-variant-numeric: tabular-nums;
   color: hsl(var(--foreground) / 0.45);
@@ -264,7 +311,9 @@
   padding: 2px 4px 0 calc(var(--assistant-content-inset) + 2px);
 }
 
-.actions > :global(.ant-btn) {
+/* 两侧动作行的命中框只此一处：改这里，助手与用户两边一起动。 */
+.actions > :global(.ant-btn),
+.userActions > :global(.ant-btn) {
   display: inline-flex;
   align-items: center;
   justify-content: center;

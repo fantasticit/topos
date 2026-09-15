@@ -2,6 +2,7 @@ import { Button } from 'antd';
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 
+import { copyToClipboard } from '@/shared/lib/clipboard.js';
 import styles from './diagnostics-center.module.css';
 
 /**
@@ -50,23 +51,4 @@ const SHORT_ID_LENGTH = 8;
 
 function shortIdOf(runId: string): string {
   return runId.length <= SHORT_ID_LENGTH + 1 ? runId : `${runId.slice(0, SHORT_ID_LENGTH)}…`;
-}
-
-/**
- * 复制到剪贴板。
- *
- * **失败了就不摆那个对勾**：非安全上下文的 webview 里 `navigator.clipboard` 整个不在，
- * 而一个骗人的"已复制"会让用户带着空剪贴板去开工单。
- */
-async function copyToClipboard(text: string): Promise<boolean> {
-  const clipboard: Clipboard | undefined = navigator.clipboard;
-  if (clipboard === undefined) {
-    return false;
-  }
-  try {
-    await clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
 }
