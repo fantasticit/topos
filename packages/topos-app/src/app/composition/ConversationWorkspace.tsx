@@ -1,4 +1,8 @@
-import { PagePreviewPane, RequestInteractionProvider } from '@/features/conversation/index.js';
+import {
+  PagePreviewPane,
+  RequestInteractionProvider,
+  useTranscriptPreviewResize,
+} from '@/features/conversation/index.js';
 import { headRequest, type RequestAnswer } from '@/features/conversation/model/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { Launchpad } from '@/app/composition/AppPanes.js';
@@ -19,13 +23,14 @@ import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conver
 import type { SummonPort } from '@/features/skill-catalog/application/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { cx } from '@/shared/lib/cx.js';
+import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import styles from '@/shared/ui/layout.module.css';
 import type { WorkItemView } from '@topos/core/protocol';
 import type { ReactNode } from 'react';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
-interface ConversationWorkspaceProps {
+export interface ConversationWorkspaceProps {
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
   sendShortcut?: ComposerSendShortcut | undefined;
   composerPlacement: 'launchpad' | 'transcript' | 'hidden';
@@ -93,11 +98,13 @@ interface ConversationWorkspaceProps {
  * 点开的东西。两个都画的话，用户得到的是「预览打开了两个」——`ux-design-principles`
  * §4.1 点名过的那一幕。用户主动去开文件时那一格网页让位，判据在 `openArtifactRow` 里。
  */
-function PreviewColumn(props: ConversationWorkspaceProps) {
+function PreviewColumn(
+  props: ConversationWorkspaceProps & { paneRef: (node: HTMLDivElement | null) => void },
+) {
   const { view } = props;
   if (view.visiblePage !== null) {
     return (
-      <div className={styles.previewColumn}>
+      <div ref={props.paneRef} className={styles.previewColumn} data-preview-column="true">
         <PagePreviewPane
           url={view.visiblePage.url}
           opened={view.visiblePage.opened}
@@ -114,7 +121,7 @@ function PreviewColumn(props: ConversationWorkspaceProps) {
   }
   const item = view.visiblePreview;
   return (
-    <div className={styles.previewColumn}>
+    <div ref={props.paneRef} className={styles.previewColumn} data-preview-column="true">
       <PreviewOverlay
         item={item}
         metadata={props.library.find((row) => row.id === item.id)}
@@ -133,6 +140,14 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
    */
   const userSignal = lastUserSignal(props.transcript.rows, props.queuedItems ?? []);
   const { visiblePreview, visiblePage } = view;
+  const previewOpen = visiblePreview !== null || visiblePage !== null;
+  const compact = useCompactViewport();
+  /**
+   * 有没有第二列可分。**算一次、两处都用它**（栅格排几轨、摆不摆那根条）——
+   * 两处各写一遍同一个表达式，就是"判据有两份"那个毛病的下一次发作。
+   */
+  const resizable = previewOpen && !compact;
+  const resize = useTranscriptPreviewResize();
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
   return (
@@ -154,8 +169,18 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
           </div>
         ) : (
           <div
+            ref={resize.contentRef}
             className={styles.workArea}
-            data-transcript-preview-open={String(visiblePreview !== null || visiblePage !== null)}
+            data-work-area="true"
+            data-transcript-preview-open={String(previewOpen)}
+            /*
+             * **轨道数与「摆不摆这根条」读同一个值。** 各判一次的下场是边界那一像素上
+             * 两边不一致：媒体查询读的是小数视口宽度、`innerWidth` 是整数，760.5px 时
+             * CSS 仍排三轨而 React 已经不摆条了，预览列会被自动放进那条 8px 轨里——
+             * 整块预览压成八个像素宽。
+             */
+            data-transcript-preview-resizable={String(resizable)}
+            style={resize.style}
           >
             <div className={styles.conversationColumn}>
               <div className={styles.stage} data-scroll-stage="true">
@@ -253,7 +278,16 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
               </div>
               {props.composer}
             </div>
-            <PreviewColumn {...props} />
+            {/*
+             * **只有真的有两列时才摆这根条。** 窄窗口（≤760px）那一档预览是盖住整屏的
+             * 浮层，没有第二列可分——摆一根拖不动的比不摆更糟。
+             *
+             * 判据取 `useCompactViewport`，与样式表那条断点同源（`COMPACT_VIEWPORT_MAX`）：
+             * 只靠 CSS `display: none` 藏起来的话，「不渲染」就成了一句代码不兑现的话，
+             * 而下一个人读注释会以为判据在这里。
+             */}
+            {resizable ? resize.handle : null}
+            <PreviewColumn {...props} paneRef={resize.paneRef} />
           </div>
         )}
       </main>

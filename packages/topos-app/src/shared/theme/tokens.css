@@ -144,6 +144,13 @@
   --card-hover-border: hsl(var(--tone-blue) / 0.6);
 
   /* 焦点环走品牌蓝：灰环在灰底上等于没有，而键盘用户全靠它定位。 */
+  /*
+   * 可拖分隔条的命中区宽度。**三处 CSS 与一处 JS 读同一个数**
+   *（`use-pane-resize.tsx` 的 `PANE_RESIZE_HANDLE_WIDTH`，那边由用例钉住两者一致）：
+   * 它同时是栅格里那一轨的宽度与算"另一侧还剩多少"时扣掉的那一块，
+   * 各写一个的话夹紧会算错，而屏幕上只表现为拖到头时差几个像素。
+   */
+  --pane-resize-handle-width: 8px;
   --focus-ring: 2px solid hsl(var(--tone-blue) / 0.6);
   --focus-offset: 2px;
 

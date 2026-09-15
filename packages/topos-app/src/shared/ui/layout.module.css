@@ -142,8 +142,35 @@
   overflow: hidden;
 }
 
+/*
+ * **预览那一列的宽度是可拖的，但缺省仍是一半对一半。**
+ *
+ * `var(--transcript-preview-width, 1fr)` 的缺省值是 `1fr`——没拖过的会话与改动之前
+ * 逐字相同。拖过之后那个变量才有像素值，由 `useTranscriptPreviewResize` 下发到
+ * `.workArea` 上。对话列那 420px 的下限**不写在这里**：写成 `minmax(420px, 1fr)`
+ * 会在窄窗口下把整行撑出横向滚动，它是算「预览最多多宽」时扣掉的那一块。
+ */
 .workArea[data-transcript-preview-open='true'] {
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(360px, var(--transcript-preview-width, 1fr));
+}
+
+/*
+ * **有那根条时才排出它那一轨。** 判据来自 React（`data-transcript-preview-resizable`），
+ * 不是这里再写一次媒体查询：各判一次的话，断点那一像素上两边会不一致
+ *（媒体查询读小数视口宽、`innerWidth` 取整），预览列会被自动放进那条 8px 轨。
+ */
+.workArea[data-transcript-preview-resizable='true'] {
+  grid-template-columns:
+    minmax(0, 1fr) var(--pane-resize-handle-width)
+    minmax(360px, var(--transcript-preview-width, 1fr));
+}
+
+/*
+ * 分隔条的长相**整份取自 `pane-resize.module.css`**——「我的文件」那根用的是同一份。
+ * 这里一个属性都不补：补一条就是那份共用又裂成两份的开始（宽度由上面的栅格给）。
+ */
+.previewResizeHandle {
+  composes: handle from '@/shared/ui/pane-resize.module.css';
 }
 
 .conversationColumn {
@@ -168,8 +195,11 @@
 }
 
 @media (max-width: 1040px) {
-  .workArea[data-transcript-preview-open='true'] {
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.85fr);
+  /* 下限与 `useTranscriptPreviewResize` 里的 `PREVIEW_WIDTH_MIN` 同一个数，别各写一个。 */
+  .workArea[data-transcript-preview-resizable='true'] {
+    grid-template-columns:
+      minmax(0, 1fr) var(--pane-resize-handle-width)
+      minmax(360px, var(--transcript-preview-width, 0.85fr));
   }
 }
 

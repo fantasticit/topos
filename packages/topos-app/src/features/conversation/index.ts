@@ -38,3 +38,11 @@ export {
   visiblePagePreview,
   type PagePreviewState,
 } from '@/features/conversation/ui/preview/visible-page-preview.js';
+
+/**
+ * 对话区与预览区之间那根分隔条。
+ *
+ * 由工作区那一层挂（它才知道这两列此刻在不在），所以从这里转出去——
+ * `app/composition` 不直接伸手进本特性的私有文件。
+ */
+export { useTranscriptPreviewResize } from '@/features/conversation/ui/transcript-preview-resize.js';

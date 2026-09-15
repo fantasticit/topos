@@ -60,36 +60,18 @@
 }
 
 .content[data-preview-open='true'] {
-  grid-template-columns: minmax(0, 1fr) 8px minmax(300px, var(--library-preview-width, 384px));
+  grid-template-columns:
+    minmax(0, 1fr) var(--pane-resize-handle-width)
+    minmax(300px, var(--library-preview-width, 384px));
   gap: 0;
 }
 
+/* 长相整份取自 `pane-resize.module.css`；对话区那根用的是同一份。 */
 .previewResizeHandle {
-  position: relative;
-  z-index: 2;
-  width: 8px;
-  min-height: 0;
-  cursor: col-resize;
-  touch-action: none;
-}
+  composes: handle from '@/shared/ui/pane-resize.module.css';
 
-.previewResizeHandle::before {
-  position: absolute;
-  inset-block: 0;
-  left: 3px;
-  width: 2px;
-  background: transparent;
-  content: '';
-  transition: background var(--motion);
-}
-
-.previewResizeHandle:hover::before,
-.previewResizeHandle:focus-visible::before {
-  background: hsl(var(--tone-blue) / 0.65);
-}
-
-.previewResizeHandle:focus-visible {
-  outline: none;
+  /* 宽度与栅格里那一轨同源，别各写一个数。 */
+  width: var(--pane-resize-handle-width);
 }
 
 .table {
