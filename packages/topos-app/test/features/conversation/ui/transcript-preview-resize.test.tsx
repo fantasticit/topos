@@ -6,13 +6,15 @@
  *
  * 这一份守两条，缺一条都会绿着放过一个坏形态：
  *
- *  1. **没拖过时不下发宽度**——缺省列宽仍归样式表管。少了它，"加了个能拖的东西顺手
- *     把缺省布局也改了"照样绿。
+ *  1. **接上了没有**：预览开着时它在、≤760px 与预览关着时它不在、换过一次页之后夹紧
+ *     仍然管用。
  *  2. **拖与按键真的改那个变量，两端夹得住**。少了它，一根拖不动的分隔条也绿。
  *
- * 手势与夹紧的边角在 `test/shared/ui/pane-resize.test.tsx`（纯 hook，那里逐条量）。
+ * 「没拖过不下发宽度」那一条**这里守不住**（jsdom 没有布局，`clampWidth` 在
+ * `clientWidth === 0` 就提前返回了，把实现改坏也不红）——它由
+ * `test/shared/ui/pane-resize.test.tsx` 里那条量过尺寸的用例守着。手势与夹紧的边角同理。
  */
-import { cleanup, createEvent, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -22,10 +24,34 @@ import {
 
 const REAL_RESIZE_OBSERVER = globalThis.ResizeObserver;
 
+/**
+ * **每个观察器各记各的**：这一份要问的正是「换过一次容器之后，新那个有没有被观察」，
+ * 所以不能只留最后一次注册的回调——那样旧观察器还活着也看不出来。
+ */
+let observers: { readonly notify: () => void; target: Element | null }[] = [];
+
+function notifyResize(): void {
+  for (const observer of observers) {
+    if (observer.target?.isConnected === true) {
+      observer.notify();
+    }
+  }
+}
+
 beforeEach(() => {
+  observers = [];
   class Observer {
-    observe(): void {}
-    disconnect(): void {}
+    private readonly entry: { readonly notify: () => void; target: Element | null };
+    constructor(callback: ResizeObserverCallback) {
+      this.entry = { notify: () => callback([], this as unknown as ResizeObserver), target: null };
+      observers.push(this.entry);
+    }
+    observe(target: Element): void {
+      this.entry.target = target;
+    }
+    disconnect(): void {
+      this.entry.target = null;
+    }
   }
   globalThis.ResizeObserver = Observer as unknown as typeof ResizeObserver;
 });
@@ -105,6 +131,14 @@ function layout(options: { readonly area: number; readonly preview: number }): v
   Object.defineProperty(column, 'clientWidth', { configurable: true, value: options.preview });
 }
 
+/** jsdom 的 `window.innerWidth` 是可写的，改完派一次 resize 让 `useCompactViewport` 收到。 */
+function resizeWindow(width: number): void {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+}
+
 describe('对话区与预览区的分隔条', () => {
   it('预览关着时没有这根条', () => {
     render(<ConversationWorkspace {...workspaceProps(false)} />);
@@ -157,5 +191,46 @@ describe('对话区与预览区的分隔条', () => {
 
     // 1400 −（对话列下限 420）−（命中区 8）
     expect(widthVariable()).toBe('972px');
+  });
+
+  /**
+   * **窄窗口那一档没有两列可分。** 预览在 ≤760px 时是盖住整屏的浮层（既有行为），
+   * 这根条要整个不存在，而不是渲染出来再用 CSS 藏起来——藏起来的话，「不渲染」就成了
+   * 一句代码不兑现的话。
+   */
+  it('窗口 ≤760px 时这根条整个不渲染', () => {
+    resizeWindow(700);
+    render(<ConversationWorkspace {...workspaceProps(true)} />);
+
+    expect(handle()).toBeNull();
+
+    resizeWindow(1200);
+    expect(handle()).not.toBeNull();
+  });
+
+  /**
+   * **换过一次页之后，「窗口变窄就夹紧」还得管用。**
+   *
+   * 那个容器不常驻：起始页与对话页是结构不同的两棵树，React 会卸载一边挂载另一边。
+   * 观察器若只在首次挂载时建一次，回到对话页之后它仍盯着一个已经脱离文档的旧节点，
+   * 于是某次拖宽之后对话列再也回不来——而屏幕上只表现为"气泡被挤成一列竖字"。
+   */
+  it('从起始页回到对话页之后，窗口变窄仍会把宽度夹回来', () => {
+    const view = render(<ConversationWorkspace {...workspaceProps(true)} />);
+    layout({ area: 1400, preview: 500 });
+    drag(900, 300);
+    expect(widthVariable()).toBe('972px');
+
+    // 去起始页再回来：`.workArea` 整棵子树换掉一次。
+    view.rerender(
+      <ConversationWorkspace {...workspaceProps(true)} composerPlacement="launchpad" />,
+    );
+    view.rerender(<ConversationWorkspace {...workspaceProps(true)} />);
+
+    // 新容器窄得多：夹紧必须发生在新节点上。
+    Object.defineProperty(workArea(), 'clientWidth', { configurable: true, value: 900 });
+    act(() => notifyResize());
+
+    expect(widthVariable()).toBe('472px');
   });
 });

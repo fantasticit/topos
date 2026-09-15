@@ -155,34 +155,11 @@
 }
 
 /*
- * 分隔条：**8px 的命中区，静止时不画线**——它不是一条装饰边，只有手放上去才现身。
- * 与「我的文件」那根同一套尺寸与配色（`app-library.module.css`），因为它们是同一个手势。
+ * 分隔条的长相**整份取自 `pane-resize.module.css`**——「我的文件」那根用的是同一份。
+ * 这里一个属性都不补：补一条就是那份共用又裂成两份的开始（宽度由上面的栅格给）。
  */
 .previewResizeHandle {
-  position: relative;
-  z-index: 2;
-  min-height: 0;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-.previewResizeHandle::before {
-  position: absolute;
-  inset-block: 0;
-  left: 3px;
-  width: 2px;
-  background: transparent;
-  content: '';
-  transition: background var(--motion);
-}
-
-.previewResizeHandle:hover::before,
-.previewResizeHandle:focus-visible::before {
-  background: hsl(var(--tone-blue) / 0.65);
-}
-
-.previewResizeHandle:focus-visible {
-  outline: none;
+  composes: handle from '@/shared/ui/pane-resize.module.css';
 }
 
 .conversationColumn {

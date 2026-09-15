@@ -23,6 +23,7 @@ import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conver
 import type { SummonPort } from '@/features/skill-catalog/application/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { cx } from '@/shared/lib/cx.js';
+import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import styles from '@/shared/ui/layout.module.css';
 import type { WorkItemView } from '@topos/core/protocol';
 import type { ReactNode, RefObject } from 'react';
@@ -140,6 +141,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const userSignal = lastUserSignal(props.transcript.rows, props.queuedItems ?? []);
   const { visiblePreview, visiblePage } = view;
   const previewOpen = visiblePreview !== null || visiblePage !== null;
+  const compact = useCompactViewport();
   const resize = useTranscriptPreviewResize();
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
@@ -267,8 +269,12 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
             {/*
              * **只有真的有两列时才摆这根条。** 窄窗口（≤760px）那一档预览是盖住整屏的
              * 浮层，没有第二列可分——摆一根拖不动的比不摆更糟。
+             *
+             * 判据取 `useCompactViewport`，与样式表那条断点同源（`COMPACT_VIEWPORT_MAX`）：
+             * 只靠 CSS `display: none` 藏起来的话，「不渲染」就成了一句代码不兑现的话，
+             * 而下一个人读注释会以为判据在这里。
              */}
-            {previewOpen ? resize.handle : null}
+            {previewOpen && !compact ? resize.handle : null}
             <PreviewColumn {...props} paneRef={resize.paneRef} />
           </div>
         )}

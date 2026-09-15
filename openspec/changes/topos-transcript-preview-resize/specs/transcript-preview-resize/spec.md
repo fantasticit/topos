@@ -3,20 +3,25 @@
 2026-09-14，设计初稿，状态：初稿。设计源 [HTML](../../assets/draft.html)，完整交互约定见
 [design.md](../../design.md)。
 
-![S1 对话区与预览区的分隔条](../../assets/draft.png)
+![S1 对话区与预览区的分隔条 · 亮色](../../assets/draft-light.png)
+
+![S1 对话区与预览区的分隔条 · 暗色](../../assets/draft-dark.png)
 
 ## 入口与布局
 
 - 预览打开时，对话列与预览列之间有一根 8px 宽的分隔条；预览关闭时它不存在。
-- **没拖过时列宽与改动前逐字相同**（一半对一半）：缺省值不是一个像素数。
+- **没拖过时列宽仍由样式表说了算**（一半对一半）：缺省值不是一个像素数。
+  与改动前的差别只有那条 8px 命中区占的位——两列各少 4px。
 - 窗口 ≤760px 时预览是整屏浮层，**不渲染分隔条**。
 
 ## 手势
 
 - 指针按下后左右拖动改变预览宽度：往左变宽、往右变窄；松手即止，不吸附、不回弹。
 - 键盘：可 Tab 聚焦；`←` / `→` 各走 24px，`Home` 到最窄、`End` 到最宽。
-- 无障碍：`role="separator"`、`aria-orientation="vertical"`、
-  `aria-valuenow` / `aria-valuemin` / `aria-valuemax`、可读的 `aria-label`。
+- 无障碍：`role="separator"`、`aria-orientation="vertical"`、可读的 `aria-label`，
+  以及 `aria-valuenow` / `aria-valuemin` / `aria-valuemax`——**这三个任何时候都得有值**
+  （可聚焦的 separator 必需）：没拖过时当前值取面板此刻的实际宽度，
+  上限取**此刻真能拖到**的那个数，不是那个常量。
 
 ## 边界
 
@@ -33,13 +38,14 @@
 | 悬停 / 聚焦 | 2px 的线亮起         |
 | 拖动中      | 线保持亮起，列宽跟手 |
 
-- 线的出现 120ms `ease-out`；**列宽不做补间**（跟手，否则手感像拉橡皮筋）。
-- `prefers-reduced-motion` 下线直接出现。
+- 线的出现走 `--motion`（产线 `160ms ease`）；**列宽不做补间**（跟手，否则手感像拉橡皮筋）。
+- `prefers-reduced-motion` 那一档由 token 自己收敛，不另写规则。
 
 ## 一处实现，两处共用
 
-「我的文件」那根与这一根取同一份 hook。**不许各写一份**——各写一份的下场是改一处、
-另一处不动，两页的拖法慢慢分叉。
+「我的文件」那根与这一根取同一份 hook（`use-pane-resize.tsx`）**与同一份样式**
+（`pane-resize.module.css`，两处的类 `composes` 它）。**不许各写一份**——各写一份的下场是
+改一处、另一处不动，两页的拖法与长相慢慢分叉。
 
 ## 检查项
 

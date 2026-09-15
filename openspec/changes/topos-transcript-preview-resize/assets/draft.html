@@ -2,83 +2,80 @@
 <html lang="zh-CN">
   <meta charset="utf-8" />
   <title>S1 对话区与预览区的分隔条</title>
+  <!--
+    配色全部取自产线 token，一个颜色字面量都没有（`rules/ux-design-principles.md` §6.2）。
+    暗色那一档由渲染脚本往 `<html>` 上挂 `data-scheme="dark"` 得到——与产线同一个选择器，
+    不是在亮色页里画一块假的暗色区。
+  -->
+  <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+  <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/ui/pane-resize.module.css" />
   <style>
-    :root {
-      --background: 0 0% 95%;
-      --foreground: 0 0% 12%;
-      --muted: 0 0% 90%;
-      --border: 0 0% 92%;
-      --card: 0 0% 100%;
-      --tone-blue: 213 85% 40%;
-      --tone-amber: 32 90% 36%;
-      --mention-bg: hsl(var(--tone-amber) / 0.18);
-    }
-    .dark {
-      --background: 0 0% 8%;
-      --foreground: 0 0% 96%;
-      --muted: 0 0% 14%;
-      --border: 0 0% 18%;
-      --card: 0 0% 11%;
-      --tone-blue: 213 90% 70%;
-      --tone-amber: 38 92% 62%;
-      --mention-bg: hsl(var(--tone-amber) / 0.14);
-    }
     * {
       box-sizing: border-box;
     }
+    /* tokens.css 给应用壳锁了高度与滚动；这是一页长文档，放开它才截得全。 */
+    html,
+    body {
+      height: auto;
+      overflow: visible;
+    }
     body {
       margin: 0;
-      padding: 32px 40px 48px;
-      background: #f5f5f5;
-      color: #1f1f1f;
+      padding: 30px 34px 44px;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
       font: 14px/1.6 system-ui, -apple-system, 'PingFang SC', sans-serif;
     }
     h1 {
       margin: 0 0 4px;
       font-size: 20px;
     }
+    .meta,
+    .note,
+    .lab {
+      color: hsl(var(--foreground) / 0.55);
+      font-size: 12px;
+    }
     .meta {
-      margin: 0 0 24px;
-      color: #6b6b6b;
+      margin: 0 0 22px;
       font-size: 13px;
     }
     h2 {
-      margin: 30px 0 10px;
+      margin: 28px 0 10px;
       font-size: 14px;
-      color: #444;
       font-weight: 600;
+      color: hsl(var(--foreground) / 0.8);
     }
     .grid {
       display: flex;
       flex-wrap: wrap;
-      gap: 20px;
+      gap: 18px;
       align-items: flex-start;
     }
     .panel {
-      width: 560px;
-      border: 1px solid #ddd;
+      width: 520px;
+      border: 1px solid hsl(var(--border));
       border-radius: 14px;
       overflow: hidden;
-      background: #fff;
+      background: hsl(var(--card));
     }
     .panel.narrow {
-      width: 360px;
+      width: 340px;
     }
-    .panel .cap {
+    .cap {
       padding: 8px 12px;
-      border-bottom: 1px solid #eee;
-      background: #fafafa;
-      color: #555;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted));
+      color: hsl(var(--foreground) / 0.7);
       font-size: 12px;
     }
 
     /* ——— 工作区：对话列 | 分隔条 | 预览列 ——— */
     .workArea {
       display: grid;
-      height: 260px;
-      background: hsl(var(--background));
-      color: hsl(var(--foreground));
+      height: 230px;
       grid-template-columns: minmax(0, 1fr) 8px minmax(120px, var(--w, 1fr));
+      background: hsl(var(--background));
       overflow: hidden;
     }
     .conversation {
@@ -100,16 +97,16 @@
     .chip {
       display: inline-flex;
       padding: 0 7px;
-      border-radius: 999px;
+      border-radius: var(--radius-pill);
       background: var(--mention-bg);
       font-size: 12px;
     }
     .composer {
       margin-top: 8px;
       padding: 10px 12px;
-      border: 1px solid hsl(var(--border));
+      border: 1px solid var(--composer-border);
       border-radius: 14px;
-      background: hsl(var(--card));
+      background: hsl(var(--composer-surface));
       color: hsl(var(--foreground) / 0.45);
       font-size: 12px;
     }
@@ -122,74 +119,48 @@
     }
     .previewHead {
       display: flex;
-      align-items: center;
       justify-content: space-between;
       margin-bottom: 10px;
-      font-size: 12px;
       color: hsl(var(--foreground) / 0.6);
+      font-size: 12px;
     }
     .slide {
-      height: 54px;
+      height: 50px;
       margin-bottom: 8px;
       border: 1px solid hsl(var(--border));
       border-radius: 8px;
       background: hsl(var(--muted));
     }
 
-    /* ——— 分隔条本身 ——— */
-    .handle {
-      position: relative;
-      z-index: 2;
-      min-height: 0;
-      cursor: col-resize;
-      touch-action: none;
-    }
-    .handle::before {
-      position: absolute;
-      inset-block: 0;
-      left: 3px;
-      width: 2px;
-      background: transparent;
-      content: '';
-    }
-    .handle.hot::before {
+    /*
+     * 分隔条本身**整份取自产线的 `pane-resize.module.css`**（上面那条 link）。
+     * 初稿里只标出三种态：静止、指针落上去、键盘落上去。
+     */
+    .hot::before {
       background: hsl(var(--tone-blue) / 0.65);
     }
-    .handle.ring {
-      outline: 2px solid hsl(var(--tone-blue) / 0.9);
-      outline-offset: -1px;
-    }
-
-    .note {
-      margin: 8px 0 0;
-      color: #6b6b6b;
-      font-size: 12px;
-    }
-    code {
-      padding: 1px 5px;
-      border-radius: 4px;
-      background: #f0f0f0;
-      font-size: 12px;
+    .ring {
+      outline: var(--focus-ring);
+      outline-offset: calc(-1 * var(--focus-offset));
     }
     .frames {
       display: flex;
-      gap: 14px;
-      align-items: stretch;
+      gap: 12px;
       padding: 14px 12px;
     }
     .frame {
       flex: 1;
       padding: 10px;
-      border: 1px dashed #ccc;
+      border: 1px dashed hsl(var(--border));
       border-radius: 10px;
       text-align: center;
     }
     .rail {
-      height: 60px;
-      margin: 0 auto 8px;
-      width: 8px;
       position: relative;
-      background: repeating-linear-gradient(45deg, #f4f4f4 0 4px, #fff 4px 8px);
+      width: 8px;
+      height: 56px;
+      margin: 0 auto 8px;
+      background: hsl(var(--muted));
     }
     .rail i {
       position: absolute;
@@ -198,9 +169,18 @@
       width: 2px;
       display: block;
     }
-    .lab {
-      color: #666;
+    .on {
+      background: hsl(var(--tone-blue) / 0.65);
+    }
+    code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: hsl(var(--muted));
       font-size: 12px;
+    }
+    .note {
+      margin: 8px 0 0;
+      padding: 0 12px 12px;
     }
   </style>
 
@@ -213,7 +193,7 @@
   <h2>A 默认与拖动</h2>
   <div class="grid">
     <div class="panel">
-      <div class="cap">A1 默认：分隔条占 8px，静止时不画线——它不是一条装饰边</div>
+      <div class="cap">A1 默认：8px 命中区，静止不画线——它不是一条装饰边</div>
       <div class="workArea">
         <div class="conversation">
           <div class="bubble"><span class="chip">ai-nslide-skill</span> 做一份 12 页的材料</div>
@@ -228,12 +208,12 @@
       </div>
       <p class="note">
         列宽仍是 <code>minmax(0,1fr) 8px minmax(360px, var(--transcript-preview-width, 1fr))</code>：
-        <b>没拖过就还是现在这个一半对一半</b>，缺省布局一个像素不变。
+        <b>没拖过就还是一半对一半</b>；多出来的只有那 8px 命中区本身。
       </p>
     </div>
 
     <div class="panel">
-      <div class="cap">A2 悬停 / 拖动中：2px 的线亮起来，指针 col-resize</div>
+      <div class="cap">A2 指针落上去：2px 的线亮起，指针 col-resize</div>
       <div class="workArea" style="--w: 300px">
         <div class="conversation">
           <div class="bubble"><span class="chip">ai-nslide-skill</span> 做一份 12 页的材料</div>
@@ -250,7 +230,7 @@
     </div>
 
     <div class="panel">
-      <div class="cap">A3 键盘聚焦：Tab 能到，← → 各走 24px，Home / End 到两端</div>
+      <div class="cap">A3 键盘落上去：走集中的焦点环，← → 各 24px，Home / End 到两端</div>
       <div class="workArea" style="--w: 240px">
         <div class="conversation">
           <div class="bubble"><span class="chip">ai-nslide-skill</span> 做一份 12 页的材料</div>
@@ -263,7 +243,9 @@
         </div>
       </div>
       <p class="note">
-        <code>role="separator"</code> + <code>aria-valuenow/min/max</code>，与「我的文件」那根同一套。
+        焦点态与悬停态<b>不同形</b>：焦点走 <code>--focus-ring</code>，键盘用户靠它定位。
+        <code>role="separator"</code> + <code>aria-valuenow/min/max</code>，其中当前值与上限
+        都是算出来的实数。
       </p>
     </div>
 
@@ -282,32 +264,16 @@
         </div>
       </div>
       <p class="note">
-        <b>两边都有下限</b>：预览窄于 360px 就读不成文档，对话列窄于 420px 时气泡会被挤成
-        一列竖字。窗口拉窄导致算出来的上限小于当前宽度时，宽度跟着夹紧（`ResizeObserver`）。
+        <b>两边都有下限</b>：预览窄于 360px 读不成文档，对话列窄于 420px 时气泡会被挤成
+        一列竖字。窗口拉窄导致上限小于当前宽度时，宽度跟着夹紧（<code>ResizeObserver</code>）。
       </p>
     </div>
   </div>
 
-  <h2>B 暗色与窄窗口</h2>
+  <h2>B 窄窗口</h2>
   <div class="grid">
-    <div class="panel">
-      <div class="cap">B1 暗色：静止仍不画线，亮起来的是同一条蓝</div>
-      <div class="workArea dark" style="--w: 280px">
-        <div class="conversation">
-          <div class="bubble"><span class="chip">ai-nslide-skill</span> 做一份 12 页的材料</div>
-          <div class="composer">输入任务描述；@ 引用文件，/ 调用技能与专家</div>
-        </div>
-        <div class="handle hot" role="separator" aria-label="调整预览宽度"></div>
-        <div class="preview">
-          <div class="previewHead"><span>预览</span><span>×</span></div>
-          <div class="slide"></div>
-          <div class="slide"></div>
-        </div>
-      </div>
-    </div>
-
     <div class="panel narrow">
-      <div class="cap">B2 ≤760px：预览转为整屏浮层，分隔条不存在</div>
+      <div class="cap">B1 ≤760px：预览转为整屏浮层，这根条整个不渲染</div>
       <div class="workArea" style="grid-template-columns: minmax(0, 1fr)">
         <div class="preview" style="border-left: 0">
           <div class="previewHead"><span>预览</span><span>×</span></div>
@@ -317,37 +283,31 @@
         </div>
       </div>
       <p class="note">
-        这一档预览本来就盖住整屏（既有行为），<b>没有两列可分</b>——分隔条此时不渲染，
-        而不是渲染一根拖不动的。
+        这一档预览本来就盖住整屏（既有行为），<b>没有两列可分</b>——判据取
+        <code>useCompactViewport</code>，与样式表那条断点同源。
       </p>
     </div>
-  </div>
 
-  <h2>C 运动三帧</h2>
-  <div class="grid">
-    <div class="panel" style="width: 1140px">
-      <div class="cap">C1 只有那 2px 在变，列宽跟着指针实时走，没有补间</div>
+    <div class="panel">
+      <div class="cap">B2 运动三帧：只有那 2px 在变，列宽跟手、不做补间</div>
       <div class="frames">
         <div class="frame">
           <div class="rail"><i></i></div>
-          <div class="lab">第 1 帧 · 静止<br />线透明，只有 8px 命中区</div>
+          <div class="lab">第 1 帧 · 静止<br />线透明</div>
         </div>
         <div class="frame">
-          <div class="rail"><i style="background: hsl(213 85% 40% / 0.65)"></i></div>
-          <div class="lab">第 2 帧 · 悬停<br />线淡入 120ms ease-out</div>
+          <div class="rail"><i class="on"></i></div>
+          <div class="lab">第 2 帧 · 指针落上<br />线按 <code>--motion</code> 淡入</div>
         </div>
         <div class="frame">
-          <div class="rail"><i style="background: hsl(213 85% 40% / 0.65)"></i></div>
-          <div class="lab">第 3 帧 · 拖动中<br />列宽<b>不做补间</b>，跟手</div>
-        </div>
-        <div class="frame">
-          <div class="rail"><i style="background: hsl(213 85% 40% / 0.65)"></i></div>
-          <div class="lab">减少动态效果版<br />线直接出现，其余相同</div>
+          <div class="rail"><i class="on"></i></div>
+          <div class="lab">第 3 帧 · 拖动中<br />列宽<b>无过渡</b></div>
         </div>
       </div>
-      <p class="note" style="padding: 0 12px 12px">
-        <b>拖动中绝不能有过渡</b>：给列宽加 transition 会让面板追着指针慢一拍，手感像在拉橡皮筋。
-        这一条与「我的文件」那根一致——它也只在那 2px 上有过渡。
+      <p class="note">
+        <b>拖动中绝不能有过渡</b>：给列宽加 transition 会让面板追着指针慢一拍，
+        手感像在拉橡皮筋。线的淡入走 <code>--motion</code>，减少动态效果那一档由 token
+        自己收敛（<code>tokens.css</code> 里它变成 0.01ms），这里不另写规则。
       </p>
     </div>
   </div>

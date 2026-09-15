@@ -64,32 +64,12 @@
   gap: 0;
 }
 
+/* 长相整份取自 `pane-resize.module.css`；对话区那根用的是同一份。 */
 .previewResizeHandle {
-  position: relative;
-  z-index: 2;
+  composes: handle from '@/shared/ui/pane-resize.module.css';
+
+  /* 宽度归这一页的栅格管：上面 `.content` 那条把这一列写成 8px。 */
   width: 8px;
-  min-height: 0;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-.previewResizeHandle::before {
-  position: absolute;
-  inset-block: 0;
-  left: 3px;
-  width: 2px;
-  background: transparent;
-  content: '';
-  transition: background var(--motion);
-}
-
-.previewResizeHandle:hover::before,
-.previewResizeHandle:focus-visible::before {
-  background: hsl(var(--tone-blue) / 0.65);
-}
-
-.previewResizeHandle:focus-visible {
-  outline: none;
 }
 
 .table {

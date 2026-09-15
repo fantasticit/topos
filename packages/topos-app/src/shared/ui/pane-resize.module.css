@@ -1,0 +1,44 @@
+/*
+ * 一根可拖的竖分隔条**长什么样**。「我的文件」与对话区的那两个类都 `composes` 它。
+ *
+ * 手势在 `use-pane-resize.tsx`，长相在这里——两边都只此一份。各写一份的下场是改了线宽、
+ * 另一处不动，而屏幕上看不出它们本该是同一个手势（这句话原本只写在 JS 那一侧的注释里，
+ * 而 CSS 恰恰被抄了两遍）。
+ *
+ * **静止时不画线**：它不是一条装饰边，只有手放上去或键盘落上来才现身。
+ */
+.handle {
+  position: relative;
+  z-index: 2;
+  min-height: 0;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.handle::before {
+  position: absolute;
+  inset-block: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  content: '';
+  transition: background var(--motion);
+}
+
+.handle:hover::before {
+  background: hsl(var(--tone-blue) / 0.65);
+}
+
+/*
+ * **键盘落上来时走集中的那圈焦点环**，不是把 hover 那条线借过来用。
+ * 借过来的话，键盘用户与鼠标用户看到的是同一个画面，而他要的是"焦点在这儿"
+ * ——那正是 `--focus-ring` 存在的理由（`tokens.css` 上那句「键盘用户全靠它定位」）。
+ */
+.handle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-offset));
+}
+
+.handle:focus-visible::before {
+  background: hsl(var(--tone-blue) / 0.65);
+}

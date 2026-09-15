@@ -1,9 +1,10 @@
 /**
  * 实现验收图。
  *
- * **CSS 不重打一遍，从产线样式表里抠出来**（`layout.module.css` 的 `.workArea` 与
- * `.previewResizeHandle` 那几条），再套在一段与真实 DOM 同构的骨架上——照着初稿重画一遍
- * 的图只能证明我会画图，证明不了那几条规则真的长这样。
+ * **CSS 与 token 都不重打一遍**：`layout.module.css`、`pane-resize.module.css`、
+ * `tokens.css` 三份整个注入，套在与真实 DOM 同构的骨架上——照初稿重画的图只能证明我会
+ * 画图，证不了那几条规则真的长这样。上一版在这里手抄过一个 `--motion`，抄错的恰好就是
+ * spec 里唯一写错的那个参数，于是那张图验收的是脚本自己。
  *
  * 整屏组件渲染这一次做不到：那一屏要连上后台、要有真实产物才打得开预览，
  * 无人值守复现不了。这一层取舍如实记在 `tasks.md`。
@@ -18,10 +19,11 @@ if (playwrightModule === undefined) {
   throw new Error('请通过 PLAYWRIGHT_MODULE 指定 Playwright 模块目录。');
 }
 
-const source = readFileSync(
-  new URL('../../../../packages/topos-app/src/shared/ui/layout.module.css', import.meta.url),
-  'utf8',
-);
+const root = new URL('../../../../packages/topos-app/src/', import.meta.url);
+const source = [
+  readFileSync(new URL('shared/ui/layout.module.css', root), 'utf8'),
+  readFileSync(new URL('shared/ui/pane-resize.module.css', root), 'utf8'),
+].join('\n');
 
 /**
  * 整份样式表照单注入，只把 CSS Module 的 `:global(...)` 脱壳（浏览器不认那个语法）。
@@ -34,28 +36,21 @@ if (!css.includes('previewResizeHandle')) {
   throw new Error('产线样式表里没有那根分隔条的规则。');
 }
 
-const TOKENS = `
-:root {
-  --background: 0 0% 95%;
-  --foreground: 0 0% 12%;
-  --muted: 0 0% 90%;
-  --border: 0 0% 92%;
-  --card: 0 0% 100%;
-  --tone-blue: 213 85% 40%;
-  --motion: 120ms cubic-bezier(0.2, 0, 0, 1);
-}
-body { margin: 0; font: 13px/1.6 system-ui, 'PingFang SC', sans-serif; }
-.workArea {
-  position: relative;
-  display: grid;
-  height: 220px;
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
-  overflow: hidden;
-}
+/*
+ * **token 也不手抄。** 上一版在这里写死了一个 `--motion: 120ms ...`，而产线是
+ * `160ms ease`——于是那张"实现验收"图在动效这一条上验收的是脚本自己。整份 `tokens.css`
+ * 照单引进来，暗色由 `data-scheme` 切，与产线同一个选择器。
+ */
+const tokens = readFileSync(new URL('shared/theme/tokens.css', root), 'utf8');
+
+/** 骨架：只补真实 DOM 的排版关系，不碰任何颜色。 */
+const SKELETON = `
+html, body { height: auto; overflow: visible; }
+body { margin: 0; font: 13px/1.6 system-ui, 'PingFang SC', sans-serif; background: hsl(var(--background)); color: hsl(var(--foreground)); }
+.workArea { position: relative; display: grid; height: 220px; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
 .conversationColumn { display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; min-width: 0; }
 .bubble { align-self: flex-end; max-width: 72%; padding: 8px 12px; border-radius: 14px; background: hsl(var(--muted)); }
-.composer { margin-top: 10px; padding: 10px 12px; border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); color: hsl(var(--foreground) / 0.45); }
+.composer { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--composer-border); border-radius: 14px; background: hsl(var(--composer-surface)); color: hsl(var(--foreground) / 0.45); }
 .previewColumn { min-width: 0; padding: 12px; border-left: 1px solid hsl(var(--border)); background: hsl(var(--card)); overflow: hidden; }
 .slide { height: 48px; margin-bottom: 8px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--muted)); }
 `;
@@ -80,7 +75,7 @@ async function shoot(name, options = {}) {
     ...(options.dark === true ? { colorScheme: 'dark' } : {}),
   });
   await page.setContent(
-    `<style>${TOKENS}${options.dark === true ? ':root{--background:0 0% 8%;--foreground:0 0% 96%;--muted:0 0% 14%;--border:0 0% 18%;--card:0 0% 11%;--tone-blue:213 90% 70%;}' : ''}${css}</style>${body}`,
+    `<html${options.dark === true ? ' data-scheme="dark"' : ''}><style>${tokens}${SKELETON}${css}</style>${body}`,
   );
   if (options.hover === true) {
     await page.hover('#handle');

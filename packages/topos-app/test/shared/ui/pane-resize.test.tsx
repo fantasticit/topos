@@ -159,7 +159,32 @@ describe('可拖的分隔条', () => {
     expect(bar().getAttribute('role')).toBe('separator');
     expect(bar().getAttribute('aria-orientation')).toBe('vertical');
     expect(bar().getAttribute('aria-valuemin')).toBe('300');
-    expect(bar().getAttribute('aria-valuemax')).toBe('900');
     expect(bar().getAttribute('aria-valuenow')).toBe('500');
+  });
+
+  /**
+   * **没拖过也得有当前值。** `separator` 只要可聚焦，`aria-valuenow` 就是必需的；
+   * 缺席时读屏用户 Tab 到的是一个有量程、没有读数的控件。缺省宽度归样式表管这件事
+   * 不该传染到这里——那是"往 CSS 变量里写不写像素"的问题。
+   */
+  it('没给缺省宽度时，当前值取面板此刻的实际宽度', () => {
+    render(<Fixture />);
+    measure({ area: 1400, pane: 620 });
+    act(() => notifyResize?.());
+
+    expect(bar().getAttribute('aria-valuenow')).toBe('620');
+  });
+
+  /**
+   * **上限报的是此刻真能拖到的那个数**，不是那个常量：容器只有 1000px 时，
+   * 被调面板最宽 592（扣掉另一侧 400 与命中区 8），而常量是 900。
+   * 报常量对读屏是一句假话——他照着量程拖，到 592 就停住了。
+   */
+  it('上限报的是算出来的那个，不是常量', () => {
+    render(<Fixture options={{ initial: 500 }} />);
+    measure({ area: 1000, pane: 500 });
+    act(() => notifyResize?.());
+
+    expect(bar().getAttribute('aria-valuemax')).toBe('592');
   });
 });

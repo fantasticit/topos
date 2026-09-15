@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -16,7 +17,7 @@ const KEY_STEP = 24;
 export interface PaneResizeOptions {
   /** 宽度写进哪个 CSS 变量。调用方的样式表用 `var(...)` 读它。 */
   readonly variable: string;
-  /** 分隔条的类名，由调用方自己的样式表给——两处的排版上下文不同。 */
+  /** 分隔条的类名。两处的类都 `composes` 同一份（`pane-resize.module.css`）。 */
   readonly className: string;
   /** 读屏听到的那句话。 */
   readonly label: string;
@@ -36,16 +37,24 @@ export interface PaneResizeOptions {
 }
 
 export interface PaneResize {
-  /** 挂在容纳这两列的那个容器上：量可用宽度、接收 CSS 变量。 */
-  readonly contentRef: RefObject<HTMLDivElement | null>;
-  /** 挂在被调面板上。只在没有 `initial` 时用得着——拖动起点从它量。 */
+  /**
+   * 挂在容纳这两列的那个容器上：量可用宽度、接收 CSS 变量。
+   *
+   * **是 callback ref，不是 `RefObject`。** 那个容器不一定常驻——对话区那一侧在起始页
+   * 与对话页之间整个换掉，用 `RefObject` 时 effect 的依赖不变、观察器仍盯着一个已经脱离
+   * 文档的旧节点，于是「窗口变窄就夹紧」这条在换过一次页之后永久失效，而屏幕上只表现为
+   * 某次拖宽之后对话列再也回不来。
+   */
+  readonly contentRef: (node: HTMLDivElement | null) => void;
+  /** 挂在被调面板上。没给 `initial` 时，拖动起点与读屏的当前值都从它量。 */
   readonly paneRef: RefObject<HTMLDivElement | null>;
   readonly style: CSSProperties;
   readonly handle: ReactElement;
 }
 
 /**
- * 一根可拖的竖分隔条。**「我的文件」与对话区共用这一份。**
+ * 一根可拖的竖分隔条。**「我的文件」与对话区共用这一份**，样式也共用
+ * （`pane-resize.module.css`，两处的类 `composes` 它）。
  *
  * 各写一份是更小的改动，但那正是本仓反复出问题的形态：下一次只会改到其中一份，
  * 两处的拖法与键盘步进慢慢分叉，而屏幕上看不出它们本该是同一个手势。
@@ -58,11 +67,19 @@ export interface PaneResize {
  */
 export function usePaneResize(options: PaneResizeOptions): PaneResize {
   const [width, setWidth] = useState<number | undefined>(options.initial);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  /**
+   * 面板此刻实际多宽。
+   *
+   * 没拖过时 `width` 是空的（缺省布局归样式表管），但读屏仍然需要一个当前值：
+   * `separator` 只要可聚焦，`aria-valuenow` 就是必需的。这一格是那个值的来源。
+   */
+  const [measured, setMeasured] = useState<number | undefined>(undefined);
   const paneRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<{ pointerId: number; x: number; width: number } | null>(null);
+  const contentRef = useCallback((node: HTMLDivElement | null) => setContent(node), []);
   const maximumWidth = (): number => {
-    const available = contentRef.current?.clientWidth;
+    const available = content?.clientWidth;
     return available === undefined || available === 0
       ? options.max
       : Math.max(
@@ -76,11 +93,11 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
     setWidth(Math.max(options.min, Math.min(maximumWidth(), next)));
   };
   useEffect(() => {
-    const content = contentRef.current;
     if (content === null) {
       return;
     }
     const clampWidth = () => {
+      setMeasured(paneRef.current?.clientWidth);
       if (content.clientWidth === 0) {
         return;
       }
@@ -100,7 +117,7 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
     observer.observe(content);
     clampWidth();
     return () => observer.disconnect();
-  }, [options.min, options.max, options.otherMin]);
+  }, [content, options.min, options.max, options.otherMin]);
   const handle = (
     <div
       className={options.className}
@@ -108,12 +125,15 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
       aria-label={options.label}
       aria-orientation="vertical"
       aria-valuemin={options.min}
-      aria-valuemax={options.max}
-      {...(width === undefined ? {} : { 'aria-valuenow': width })}
+      /* 报此刻**真能拖到**的上限，不是那个常量——常量对读屏是一句假话。 */
+      aria-valuemax={maximumWidth()}
+      aria-valuenow={width ?? measured ?? options.min}
       data-pane-resize="true"
       {...(options.hook === undefined ? {} : { [options.hook]: 'true' })}
       tabIndex={0}
       onPointerDown={(event) => {
+        // 不拦的话这一拖会把两列的文字一起选中（`touch-action` 只挡触摸手势）。
+        event.preventDefault();
         startRef.current = { pointerId: event.pointerId, x: event.clientX, width: currentWidth() };
         event.currentTarget.setPointerCapture?.(event.pointerId);
       }}
