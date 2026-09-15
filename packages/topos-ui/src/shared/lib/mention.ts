@@ -23,7 +23,16 @@ export type MentionSegment =
   | { readonly type: 'text'; readonly text: string }
   | { readonly type: 'mention'; readonly mention: Mention };
 
-const TOKEN = /@(skill|expert|file|agent)\{([^}]*)\}/g;
+/**
+ * 这套文法的正则，**每次现造一个**。
+ *
+ * 带 `g` 的正则自带 `lastIndex`，而这一条要同时被投影、粘贴规则这些互不相识的调用方用；
+ * 共用一个实例，其中一处的扫描进度就会串到另一处（此前靠每次手动清零 `lastIndex` 压着，
+ * 那是把陷阱留在原地、要求所有人记得绕开）。
+ */
+export function mentionTokenRegex(): RegExp {
+  return new RegExp(`@(${MENTION_KINDS.join('|')})\\{([^}]*)\\}`, 'g');
+}
 
 export function sanitizeMentionPart(value: string): string {
   return value.replace(/[{}|]/g, '');
@@ -52,11 +61,8 @@ export function serializeMention(mention: Mention): string {
 
 export function parseMentions(text: string): readonly MentionSpan[] {
   const spans: MentionSpan[] = [];
-  TOKEN.lastIndex = 0;
-  for (const match of text.matchAll(TOKEN)) {
-    const kind = match[1] as MentionKind;
-    const body = match[2] ?? '';
-    const mention = mentionFromBody(kind, body);
+  for (const match of text.matchAll(mentionTokenRegex())) {
+    const mention = mentionOfToken(match[1], match[2]);
     const start = match.index;
     if (mention === undefined || start === undefined) {
       continue;
@@ -83,10 +89,27 @@ export function segmentsOf(text: string): readonly MentionSegment[] {
   return parts;
 }
 
-function mentionFromBody(kind: MentionKind, body: string): Mention | undefined {
-  if (body === '') {
+/**
+ * 一处命中的 `@kind{body}` 还原成引用本身。
+ *
+ * 两截都收 `string | undefined`，因为调用方拿到的是正则的捕获组——`RegExp` 的类型
+ * 不保证组一定在。认不出来就是 `undefined`：**宁可让这一段留在正文里**，也不要造一枚
+ * 指向空标识的芯片（那枚芯片屏幕上像模像样，点下去什么都没有）。
+ */
+export function mentionOfToken(
+  kind: string | undefined,
+  body: string | undefined,
+): Mention | undefined {
+  if (kind === undefined || body === undefined || body === '') {
     return undefined;
   }
+  if (!(MENTION_KINDS as readonly string[]).includes(kind)) {
+    return undefined;
+  }
+  return mentionFromBody(kind as MentionKind, body);
+}
+
+function mentionFromBody(kind: MentionKind, body: string): Mention | undefined {
   if (!LABELLED_KINDS.has(kind)) {
     return { kind, id: body, label: body };
   }

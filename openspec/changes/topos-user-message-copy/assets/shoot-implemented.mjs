@@ -1,0 +1,48 @@
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const playwrightModule = process.env.PLAYWRIGHT_MODULE;
+const base = process.env.GALLERY_URL;
+if (playwrightModule === undefined || base === undefined) {
+  throw new Error('请通过 PLAYWRIGHT_MODULE 与 GALLERY_URL 指定 Playwright 模块目录与画廊地址。');
+}
+const { chromium } = require(playwrightModule);
+const browser = await chromium.launch({ headless: true });
+
+for (const [scheme, width] of [
+  ['light', 1200],
+  ['dark', 1200],
+  ['light', 430],
+]) {
+  const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 2 });
+  await page.goto(`${base}/gallery.html`);
+  const section = page.locator(`#${scheme}-user`);
+  await section.waitFor();
+  await section.screenshot({
+    path: fileURLToPath(new URL(`implemented-${scheme}-${width}.png`, import.meta.url)),
+  });
+  await page.close();
+}
+
+/*
+ * 已复制那一帧：真点一下，不摆拍。浏览器不给剪贴板权限时按钮就该停在默认态，
+ * 那种情况下这张图会拍出"没有对勾"——那也是实情，不该靠 CSS 伪造一个绿对勾交差。
+ */
+const context = await browser.newContext({
+  viewport: { width: 1200, height: 900 },
+  deviceScaleFactor: 2,
+  permissions: ['clipboard-read', 'clipboard-write'],
+});
+const page = await context.newPage();
+await page.goto(`${base}/gallery.html`);
+const section = page.locator('#light-user');
+await section.waitFor();
+await section.locator('[data-copy-user-message]').first().click();
+await section.locator('[data-copy-user-message][data-copied="true"]').first().waitFor();
+await section.screenshot({
+  path: fileURLToPath(new URL('implemented-light-copied.png', import.meta.url)),
+});
+await context.close();
+
+await browser.close();
