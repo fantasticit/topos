@@ -228,13 +228,40 @@ describe('PowerShell 工具的描述要说清「怎么调」，不只是「在�
    * 那条。把它写成无条件的，等于每次请求都带着一句假话，而模型下次真收到 exit 1 时
    * 会去别处找原因。
    *
-   * 断「只看最后一条」这个**判据来源**，不是断措辞：它一旦消失，那句话就退回成了
-   * 无条件断言。删掉条件限定 → 本条红（变异验过）。
+   * **断的是条件本身那段结构，不是某个 token。** 本条的第一版断
+   * `toContain('只看最后一条')`——那钉的是括号里的补充说明，而它与「整条命令的退出码
+   * 仍然是 0」这句假话**完全可以共存**：把条件式退回无条件、括号留着，14 条用例全绿
+   * （复核实测）。反过来，只删掉那个括号、条件式完整保留是一次**正确**的改写，那一版
+   * 却报红。该红的绿、该绿的红，极性是反的。
+   *
+   * 换成正则钉「A; B …… B 成功时 …… 退出码仍是 0」这段连在一起的结构：它与任何无条件
+   * 表述都共存不了。四个变体验过极性（退回无条件 → 红；删括号的正确改写 → 绿）。
    */
   it('退出码那句是条件式的——只有「最后一条成功」时才是 0', () => {
     const { powerShell } = dialectTools();
 
-    expect(powerShell.description).toContain('只看最后一条');
+    expect(powerShell.description).toMatch(/A; B[^。]*B 成功时[^。]*退出码仍是 0/u);
+  });
+
+  /**
+   * **非零里「哪一种非零」在 Windows 上会丢**，而本工具有一格入参
+   * （`expectNonZeroExit`）服务的正是拿退出码报告结果的那些程序。
+   *
+   * `about_PowerShell_exe` 与 `about_Pwsh` 的 `-Command` 一节：
+   *
+   * > If the last command is an external program or a PowerShell script that
+   * > explicitly sets an exit code other than `0` or `1`, that exit code is converted
+   * > to `1` for process exit code. … To preserve the specific exit code, add
+   * > `exit $LASTEXITCODE` to your command string or scriptblock.
+   *
+   * 也就是说经 `-Command` 跑 `pytest`（退出 5）、某个 linter（退出 2），模型看到的一律
+   * 是 1。非零仍是非零，但分不出是哪一种——而那正是这类程序**报告结果**的方式。
+   * 这是既有缺口，不是本次引入的；补进描述只要一句。
+   */
+  it('说明外部程序的退出码经 -Command 会被压成 1，要保留得 exit $LASTEXITCODE', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toMatch(/压成 1[^。]*exit \$LASTEXITCODE/u);
   });
 
   /**
@@ -260,7 +287,12 @@ describe('PowerShell 工具的描述要说清「怎么调」，不只是「在�
      * 把 pwsh 7 排在 5.1 前面，也就是说那句无条件的话恰恰在**最可能命中的那个壳**上
      * 不成立，而 warning 走 stderr、模型本来看得见。
      */
-    expect(powerShell.description).toContain('7.1');
+    /*
+     * 断 `toContain('7.1')` 是「换个 token 继续断字符串在不在」：把版本差异**写反**成
+     * 「5.1 与 7.1 都不会发警告」，那三个字符照样在场、用例照样绿（复核实测）。
+     * 钉「7.1 起（才）会」这段结构才排除得掉写反的那一版。
+     */
+    expect(powerShell.description).toMatch(/7\.1 起才?会/u);
   });
 
   it('Unix 那一支一个字都不多——坏的那个平台承担改动', () => {

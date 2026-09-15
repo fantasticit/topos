@@ -226,6 +226,8 @@ const POWERSHELL: Dialect = {
     'cmdlet 的错误默认也不中断脚本，于是 A; B 里 A 失败而 B 成功时整条命令的退出码仍是 0' +
     '（-Command 的退出码只看最后一条的 $?）——' +
     '要判上一条是否成功用 $?，要让错误真的中断就加 -ErrorAction Stop。' +
+    '外部程序自己的退出码（pytest 的 5、linter 的 2 这种）经 -Command 一律被压成 1，' +
+    '要把它原样带出来就在命令末尾加 exit $LASTEXITCODE。' +
     'npm / npx 以及 node_modules\\.bin\\ 下的入口都是 .cmd 批处理，直接按名字调即可。' +
     'ls / cat / cp / mv / rm / ps 只是 cmdlet 的别名，不认 Unix 参数——ls -la、rm -rf 都会报「找不到参数」，' +
     '要写成 cmdlet 自己的参数（如 Remove-Item -Recurse -Force）；' +
