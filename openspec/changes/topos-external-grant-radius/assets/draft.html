@@ -65,6 +65,9 @@
       margin: 0;
       padding: 10px 24px 16px;
     }
+    .noPad {
+      padding: 0;
+    }
 
     /*
      * 输入框那张卡。尺寸与圆角照产线取：`--composer-radius` 24px、
@@ -146,7 +149,7 @@
   <h2>A 现状：两张卡叠在一起，接缝处互相咬</h2>
   <div class="panel">
     <div class="cap">A1 白卡四角全圆、授权条顶边平直——下沿那两个圆角悬在米色条上方</div>
-    <div class="stage now">
+    <div class="stage">
       <form class="form">
         <div class="body">
           <div class="hint">输入任务描述；@ 引用文件，/ 调用技能与专家</div>
@@ -165,8 +168,8 @@
       </form>
     </div>
     <p class="note">
-      米色条是卡的<b>兄弟</b>：它自己收下两角，但左右各有一条自己的描边，而白卡的下两个
-      圆角悬在它上方——两条边界在接缝处互相咬。
+      米色条是卡的<b>兄弟</b>：它自己收了下两角，但<b>没有左右描边、上两角是直角</b>——
+      卡的弧线内侧露出它的方角，而卡那一圈描边到它这里就断了，下半段裸着。
     </p>
   </div>
 
@@ -192,8 +195,8 @@
       </form>
     </div>
     <p class="note">
-      <b>边框与阴影只剩一份</b>：授权条成了卡的最后一块，左右边界就是卡自己的边界，
-      不再有第二条描边；卡的下两角由它收（<code>--composer-radius</code>，与卡的上两角
+      <b>那一圈描边一路到底</b>：授权条成了卡的最后一块，左右边界就是卡自己的边界，
+      描边与阴影只有一份；卡的下两角由它收（<code>--composer-radius</code>，与卡的上两角
       同一个变量）。聚焦时那圈高亮也自然罩住整张卡，而不是只罩上半段。
     </p>
   </div>
@@ -202,13 +205,13 @@
   <div class="panel">
     <div class="cap">C1 这一条管到底，不另立规则</div>
     <div class="stage">
-      <p class="note" style="padding: 0">
+      <p class="note noPad">
         <b>暗色</b>：边框与底色都走既有 token，两档各自已经调过一遍，这次不碰——本页
         暗色那一张是真的 <code>:root[data-scheme='dark']</code> 渲染。<br />
         <b>聚焦态</b>：<code>.form:focus-within .body</code> 的高亮边框现在罩住整张卡。<br />
         <b>授权条展开</b>：展开体在卡内往下长，卡跟着变高，下两角仍由授权条收。<br />
-        <b>窄窗口</b>：正文回绕成多行；「查看并调整」<b>不换行</b>（`.head` 没有
-        <code>flex-wrap</code>，它始终钉在第一行右侧），边界不受影响。
+        <b>窄窗口</b>：正文回绕成多行；「查看并调整」<b>不换行</b>（<code>.head</code>
+        没有 <code>flex-wrap</code>，它始终钉在第一行右侧），边界不受影响。
       </p>
     </div>
   </div>

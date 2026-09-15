@@ -961,9 +961,10 @@ export function AppComposer(props: {
              * 一枚没有标签的齿轮）。默认档位不在这里决定，见 `external-grant.ts`。
              *
              * **它在卡里，不在卡下面。** 摆成兄弟节点时这一格是叠在输入框下面的第二张卡：
-             * 白卡四角全圆、它顶边平直，接缝处两条边界互相咬（`topos-external-grant-radius`
-             * 的初稿把那一幕拍下来了）。进到卡里之后，左右边界就是卡自己的边界，
-             * 卡的下两角由它收。
+             * 卡有完整一圈描边与四角圆，而它**没有左右描边、上两角是直角**——
+             * 于是卡的弧线内侧露出它的方角，卡那圈描边到它这里断掉（`topos-external-grant-radius`
+             * 的初稿把那一幕拍下来了）。进到卡里之后，它的左右边界就是卡自己的边界，
+             * 卡的下两角由它收，那圈描边一路到底。
              */}
             <ExternalGrantRow recipients={props.recipients} label={recipient?.label} />
           </div>
