@@ -151,7 +151,18 @@
  * 会在窄窗口下把整行撑出横向滚动，它是算「预览最多多宽」时扣掉的那一块。
  */
 .workArea[data-transcript-preview-open='true'] {
-  grid-template-columns: minmax(0, 1fr) 8px minmax(360px, var(--transcript-preview-width, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(360px, var(--transcript-preview-width, 1fr));
+}
+
+/*
+ * **有那根条时才排出它那一轨。** 判据来自 React（`data-transcript-preview-resizable`），
+ * 不是这里再写一次媒体查询：各判一次的话，断点那一像素上两边会不一致
+ *（媒体查询读小数视口宽、`innerWidth` 取整），预览列会被自动放进那条 8px 轨。
+ */
+.workArea[data-transcript-preview-resizable='true'] {
+  grid-template-columns:
+    minmax(0, 1fr) var(--pane-resize-handle-width)
+    minmax(360px, var(--transcript-preview-width, 1fr));
 }
 
 /*
@@ -184,8 +195,11 @@
 }
 
 @media (max-width: 1040px) {
-  .workArea[data-transcript-preview-open='true'] {
-    grid-template-columns: minmax(0, 1fr) 8px minmax(320px, var(--transcript-preview-width, 0.85fr));
+  /* 下限与 `useTranscriptPreviewResize` 里的 `PREVIEW_WIDTH_MIN` 同一个数，别各写一个。 */
+  .workArea[data-transcript-preview-resizable='true'] {
+    grid-template-columns:
+      minmax(0, 1fr) var(--pane-resize-handle-width)
+      minmax(360px, var(--transcript-preview-width, 0.85fr));
   }
 }
 
@@ -210,14 +224,6 @@
 
   .workArea[data-transcript-preview-open='true'] {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /*
-   * 这一档预览盖住整屏，**没有两列可分**：分隔条连同它占的那一格一起消失，
-   * 而不是留一根拖不动的在那里。
-   */
-  .previewResizeHandle {
-    display: none;
   }
 
   .previewColumn {

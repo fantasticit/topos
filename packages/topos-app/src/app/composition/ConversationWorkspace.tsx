@@ -26,7 +26,7 @@ import { cx } from '@/shared/lib/cx.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import styles from '@/shared/ui/layout.module.css';
 import type { WorkItemView } from '@topos/core/protocol';
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode } from 'react';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
@@ -99,7 +99,7 @@ export interface ConversationWorkspaceProps {
  * §4.1 点名过的那一幕。用户主动去开文件时那一格网页让位，判据在 `openArtifactRow` 里。
  */
 function PreviewColumn(
-  props: ConversationWorkspaceProps & { paneRef: RefObject<HTMLDivElement | null> },
+  props: ConversationWorkspaceProps & { paneRef: (node: HTMLDivElement | null) => void },
 ) {
   const { view } = props;
   if (view.visiblePage !== null) {
@@ -168,6 +168,13 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
             className={styles.workArea}
             data-work-area="true"
             data-transcript-preview-open={String(previewOpen)}
+            /*
+             * **轨道数与「摆不摆这根条」读同一个值。** 各判一次的下场是边界那一像素上
+             * 两边不一致：媒体查询读的是小数视口宽度、`innerWidth` 是整数，760.5px 时
+             * CSS 仍排三轨而 React 已经不摆条了，预览列会被自动放进那条 8px 轨里——
+             * 整块预览压成八个像素宽。
+             */
+            data-transcript-preview-resizable={String(previewOpen && !compact)}
             style={resize.style}
           >
             <div className={styles.conversationColumn}>

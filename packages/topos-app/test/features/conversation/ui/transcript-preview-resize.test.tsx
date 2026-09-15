@@ -28,11 +28,17 @@ const REAL_RESIZE_OBSERVER = globalThis.ResizeObserver;
  * **每个观察器各记各的**：这一份要问的正是「换过一次容器之后，新那个有没有被观察」，
  * 所以不能只留最后一次注册的回调——那样旧观察器还活着也看不出来。
  */
-let observers: { readonly notify: () => void; target: Element | null }[] = [];
+let observers: { readonly notify: () => void; readonly targets: Element[] }[] = [];
 
-function notifyResize(): void {
+/**
+ * 通知**观察了这个目标**的那些观察器。
+ *
+ * 不按目标分发是不行的：那样"有没有观察面板自己"就测不出来——去掉 `observe(pane)` 之后
+ * 用例照样绿（第二轮 review 的变异实测）。真实浏览器里只有被观察的那个节点尺寸变了才会回调。
+ */
+function notifyResize(target: Element): void {
   for (const observer of observers) {
-    if (observer.target?.isConnected === true) {
+    if (observer.targets.includes(target) && target.isConnected) {
       observer.notify();
     }
   }
@@ -41,16 +47,16 @@ function notifyResize(): void {
 beforeEach(() => {
   observers = [];
   class Observer {
-    private readonly entry: { readonly notify: () => void; target: Element | null };
+    private readonly entry: { readonly notify: () => void; readonly targets: Element[] };
     constructor(callback: ResizeObserverCallback) {
-      this.entry = { notify: () => callback([], this as unknown as ResizeObserver), target: null };
+      this.entry = { notify: () => callback([], this as unknown as ResizeObserver), targets: [] };
       observers.push(this.entry);
     }
     observe(target: Element): void {
-      this.entry.target = target;
+      this.entry.targets.push(target);
     }
     disconnect(): void {
-      this.entry.target = null;
+      this.entry.targets.length = 0;
     }
   }
   globalThis.ResizeObserver = Observer as unknown as typeof ResizeObserver;
@@ -102,6 +108,9 @@ const handle = (): HTMLElement | null =>
 
 const workArea = (): HTMLElement =>
   document.querySelector<HTMLElement>('[data-work-area="true"]') as HTMLElement;
+
+const previewColumn = (): HTMLElement =>
+  document.querySelector<HTMLElement>('[data-preview-column="true"]') as HTMLElement;
 
 const widthVariable = (): string => workArea().style.getPropertyValue('--transcript-preview-width');
 
@@ -209,28 +218,44 @@ describe('对话区与预览区的分隔条', () => {
   });
 
   /**
-   * **换过一次页之后，「窗口变窄就夹紧」还得管用。**
+   * **容器换掉一次之后，「窗口变窄就夹紧」还得管用。**
    *
-   * 那个容器不常驻：起始页与对话页是结构不同的两棵树，React 会卸载一边挂载另一边。
-   * 观察器若只在首次挂载时建一次，回到对话页之后它仍盯着一个已经脱离文档的旧节点，
-   * 于是某次拖宽之后对话列再也回不来——而屏幕上只表现为"气泡被挤成一列竖字"。
+   * 观察器若只在首次挂载时建一次，换过之后它仍盯着一个已经脱离文档的旧节点，于是某次
+   * 拖宽之后对话列再也回不来——屏幕上只表现为"气泡被挤成一列竖字"，没有任何一处报错。
+   *
+   * **换会话**是真会重建那棵子树的路径（`key={sessionId}`）。此前这条用例走的是
+   * 起始页 ↔ 对话页，而那两个分支在同一位置、同为 `div`，React 复用同一个 DOM 节点，
+   * 缺陷根本不发生——用例于是绿得毫无道理（第二轮 review 用变异实测出来的）。
    */
-  it('从起始页回到对话页之后，窗口变窄仍会把宽度夹回来', () => {
+  it('换一个会话之后，窗口变窄仍会把宽度夹回来', () => {
     const view = render(<ConversationWorkspace {...workspaceProps(true)} />);
+    const first = workArea();
     layout({ area: 1400, preview: 500 });
     drag(900, 300);
     expect(widthVariable()).toBe('972px');
 
-    // 去起始页再回来：`.workArea` 整棵子树换掉一次。
-    view.rerender(
-      <ConversationWorkspace {...workspaceProps(true)} composerPlacement="launchpad" />,
-    );
-    view.rerender(<ConversationWorkspace {...workspaceProps(true)} />);
+    view.rerender(<ConversationWorkspace {...workspaceProps(true)} sessionId="s2" />);
+    // 先把「真的换了一棵树」钉死，否则下面那条夹紧断言测的是另一回事。
+    expect(workArea()).not.toBe(first);
 
-    // 新容器窄得多：夹紧必须发生在新节点上。
     Object.defineProperty(workArea(), 'clientWidth', { configurable: true, value: 900 });
-    act(() => notifyResize());
+    act(() => notifyResize(workArea()));
 
     expect(widthVariable()).toBe('472px');
+  });
+
+  /**
+   * **读屏的当前值要是面板此刻的实际宽度。**
+   *
+   * 打开预览时容器自己的尺寸一个像素都没变——只观察容器的话，观察器不响，这一格永远
+   * 停在下限上：屏幕上预览 690px 宽，读屏用户听到的是 360。
+   */
+  it('没拖过时，读屏当前值取预览列的实际宽度', () => {
+    render(<ConversationWorkspace {...workspaceProps(true)} />);
+    layout({ area: 1400, preview: 690 });
+    // 只有预览列自己的尺寸变了——容器一个像素都没动，这正是打开预览那一刻的实情。
+    act(() => notifyResize(previewColumn()));
+
+    expect(handle()?.getAttribute('aria-valuenow')).toBe('690');
   });
 });

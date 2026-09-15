@@ -5,7 +5,6 @@ import {
   useState,
   type CSSProperties,
   type ReactElement,
-  type RefObject,
 } from 'react';
 
 /** 命中区宽度。算「另一侧还剩多少」时要把它扣掉。 */
@@ -46,8 +45,13 @@ export interface PaneResize {
    * 某次拖宽之后对话列再也回不来。
    */
   readonly contentRef: (node: HTMLDivElement | null) => void;
-  /** 挂在被调面板上。没给 `initial` 时，拖动起点与读屏的当前值都从它量。 */
-  readonly paneRef: RefObject<HTMLDivElement | null>;
+  /**
+   * 挂在被调面板上。没给 `initial` 时，拖动起点与读屏的当前值都从它量。
+   *
+   * **也是 callback ref**：面板自己的宽度要被观察。只观察容器是不够的——打开预览时
+   * 容器的尺寸一个像素都没变，观察器不响，于是"读屏当前值"永远停在下限上。
+   */
+  readonly paneRef: (node: HTMLDivElement | null) => void;
   readonly style: CSSProperties;
   readonly handle: ReactElement;
 }
@@ -75,20 +79,32 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
    * `separator` 只要可聚焦，`aria-valuenow` 就是必需的。这一格是那个值的来源。
    */
   const [measured, setMeasured] = useState<number | undefined>(undefined);
-  const paneRef = useRef<HTMLDivElement>(null);
+  /**
+   * 容器此刻多宽。**存成状态而不是每次现读**：上限是从它算出来的，而读屏那几个属性
+   * 在渲染期取值——只在别处变化时才重渲染的话，窗口变窄之后 `aria-valuemax` 会停在
+   * 旧数上，用户照着那个量程拖，中途就撞墙了。
+   */
+  const [area, setArea] = useState<number | undefined>(undefined);
+  const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const startRef = useRef<{ pointerId: number; x: number; width: number } | null>(null);
   const contentRef = useCallback((node: HTMLDivElement | null) => setContent(node), []);
-  const maximumWidth = (): number => {
-    const available = content?.clientWidth;
-    return available === undefined || available === 0
+  const paneRef = useCallback((node: HTMLDivElement | null) => setPane(node), []);
+  const boundedWidth = (available: number | undefined): number =>
+    available === undefined || available === 0
       ? options.max
       : Math.max(
           options.min,
           Math.min(options.max, available - options.otherMin - PANE_RESIZE_HANDLE_WIDTH),
         );
-  };
+  /**
+   * 上限**现读**容器宽度，`area` 只负责"窗口变了得重渲染一次"。
+   *
+   * 反过来（拿状态当真相）会慢一拍：拖动那一刻容器早就量得到了，而状态要等观察器响过
+   * 才更新——用例里表现为第一次拖动直接顶到常量上限。
+   */
+  const maximumWidth = (): number => boundedWidth(content?.clientWidth ?? area);
   /** 此刻多宽：拖过就是拖出来的那个数，没拖过就量面板自己。 */
-  const currentWidth = (): number => width ?? paneRef.current?.clientWidth ?? options.min;
+  const currentWidth = (): number => width ?? pane?.clientWidth ?? options.min;
   const resizeTo = (next: number): void => {
     setWidth(Math.max(options.min, Math.min(maximumWidth(), next)));
   };
@@ -97,10 +113,15 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
       return;
     }
     const clampWidth = () => {
-      setMeasured(paneRef.current?.clientWidth);
+      setMeasured(pane?.clientWidth);
+      setArea(content.clientWidth);
       if (content.clientWidth === 0) {
         return;
       }
+      /*
+       * 这里就地算，不复用外面那个 `boundedWidth`：把它列进依赖会让 effect 每次渲染都
+       * 重建（它是渲染期新建的闭包），而这个 effect 干的事是"建一个观察器"。
+       */
       const maximum = Math.max(
         options.min,
         Math.min(options.max, content.clientWidth - options.otherMin - PANE_RESIZE_HANDLE_WIDTH),
@@ -115,9 +136,13 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
     };
     const observer = new ResizeObserver(clampWidth);
     observer.observe(content);
+    // **面板自己也要观察**：打开预览时容器尺寸不变，只盯容器的话这一格永远量不到。
+    if (pane !== null) {
+      observer.observe(pane);
+    }
     clampWidth();
     return () => observer.disconnect();
-  }, [content, options.min, options.max, options.otherMin]);
+  }, [content, pane, options.min, options.max, options.otherMin]);
   const handle = (
     <div
       className={options.className}
@@ -127,7 +152,7 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
       aria-valuemin={options.min}
       /* 报此刻**真能拖到**的上限，不是那个常量——常量对读屏是一句假话。 */
       aria-valuemax={maximumWidth()}
-      aria-valuenow={width ?? measured ?? options.min}
+      aria-valuenow={width ?? measured ?? pane?.clientWidth ?? options.min}
       data-pane-resize="true"
       {...(options.hook === undefined ? {} : { [options.hook]: 'true' })}
       tabIndex={0}

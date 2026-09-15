@@ -30,6 +30,11 @@ const source = [
  *
  * **不挑规则**：挑出来的那几条只能证明我挑对了，证不了它们在整份样式表里的实际效果
  * ——后面还有媒体查询会覆盖同一个属性。
+ *
+ * **`composes` 是构建期指令，浏览器会直接丢掉它。** 所以骨架里那个元素同时挂
+ * `previewResizeHandle` 与 `handle` 两个类——那正是 CSS Modules 构建之后的实际形态。
+ * 不这么做的话，重构成 `composes` 的那一刻这几张图会安静地失去全部长相（实测过：
+ * 悬停与静止两张图逐字节相同，而当时没有任何一处报错）。
  */
 const css = source.replace(/:global\(([^)]*)\)/g, '$1');
 if (!css.includes('previewResizeHandle')) {
@@ -56,12 +61,12 @@ body { margin: 0; font: 13px/1.6 system-ui, 'PingFang SC', sans-serif; backgroun
 `;
 
 const body = `
-<div class="workArea" data-transcript-preview-open="true" id="area">
+<div class="workArea" data-transcript-preview-open="true" data-transcript-preview-resizable="true" id="area">
   <div class="conversationColumn">
     <div class="bubble">做一份 12 页的材料</div>
     <div class="composer">输入任务描述；@ 引用文件，/ 调用技能与专家</div>
   </div>
-  <div class="previewResizeHandle" id="handle" role="separator" aria-label="调整预览宽度" tabindex="0"></div>
+  <div class="previewResizeHandle handle" id="handle" role="separator" aria-label="调整预览宽度" tabindex="0"></div>
   <div class="previewColumn"><div class="slide"></div><div class="slide"></div></div>
 </div>`;
 
@@ -91,6 +96,18 @@ await shoot('implemented-idle');
 await shoot('implemented-hover', { hover: true });
 await shoot('implemented-focus', { focus: true });
 await shoot('implemented-dark-hover', { hover: true, dark: true });
-// ≤760px：预览是整屏浮层，这根条整个不该出现。
-await shoot('implemented-narrow', { width: 700 });
+
+/*
+ * **自检：静止与悬停必须长得不一样。**
+ *
+ * 上一版正是在这里翻的车——`composes` 一上，注入的样式对骨架不再生效，五张图仍然拍得
+ * 出来，只是全都没有长相；而两张逐字节相同的图当时没有任何一处说得出问题。
+ */
+const bytesOf = (name) => readFileSync(new URL(`${name}.png`, import.meta.url));
+if (bytesOf('implemented-idle').equals(bytesOf('implemented-hover'))) {
+  throw new Error('静止与悬停两张图逐字节相同——注入的样式没有生效，这几张图不能当验收。');
+}
+if (bytesOf('implemented-hover').equals(bytesOf('implemented-focus'))) {
+  throw new Error('悬停与键盘聚焦两张图逐字节相同——焦点环没有生效。');
+}
 await browser.close();

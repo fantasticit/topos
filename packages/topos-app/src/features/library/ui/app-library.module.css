@@ -60,7 +60,9 @@
 }
 
 .content[data-preview-open='true'] {
-  grid-template-columns: minmax(0, 1fr) 8px minmax(300px, var(--library-preview-width, 384px));
+  grid-template-columns:
+    minmax(0, 1fr) var(--pane-resize-handle-width)
+    minmax(300px, var(--library-preview-width, 384px));
   gap: 0;
 }
 
@@ -68,8 +70,8 @@
 .previewResizeHandle {
   composes: handle from '@/shared/ui/pane-resize.module.css';
 
-  /* 宽度归这一页的栅格管：上面 `.content` 那条把这一列写成 8px。 */
-  width: 8px;
+  /* 宽度与栅格里那一轨同源，别各写一个数。 */
+  width: var(--pane-resize-handle-width);
 }
 
 .table {
