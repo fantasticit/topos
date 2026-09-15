@@ -790,7 +790,7 @@ export function AppComposer(props: {
         }}
       >
         <div data-glass-layer="content">
-          <div className={styles.body}>
+          <div className={styles.body} data-composer-body="true">
             {atListing ? (
               <FilePicker
                 agents={teamAgents}
@@ -954,14 +954,20 @@ export function AppComposer(props: {
                 />
               </div>
             </div>
+            {/*
+             * **这一条就是"这次要授权什么"的全部**：交给谁、什么范围、什么时候生效、
+             * 管多久，一行说完；可改的那几格在展开态。它取代了从前散在两行的四样东西
+             * （页脚那句「发送即授权本次任务」、「发送给 X」、一枚同名的目录标签、
+             * 一枚没有标签的齿轮）。默认档位不在这里决定，见 `external-grant.ts`。
+             *
+             * **它在卡里，不在卡下面。** 摆成兄弟节点时这一格是叠在输入框下面的第二张卡：
+             * 卡有完整一圈描边与四角圆，而它**没有左右描边、上两角是直角**——
+             * 于是卡的弧线内侧露出它的方角，卡那圈描边到它这里断掉（`topos-external-grant-radius`
+             * 的初稿把那一幕拍下来了）。进到卡里之后，它的左右边界就是卡自己的边界，
+             * 卡的下两角由它收，那圈描边一路到底。
+             */}
+            <ExternalGrantRow recipients={props.recipients} label={recipient?.label} />
           </div>
-          {/*
-           * **这一条就是"这次要授权什么"的全部**：交给谁、什么范围、什么时候生效、
-           * 管多久，一行说完；可改的那几格在展开态。它取代了从前散在两行的四样东西
-           * （页脚那句「发送即授权本次任务」、「发送给 X」、一枚同名的目录标签、
-           * 一枚没有标签的齿轮）。默认档位不在这里决定，见 `external-grant.ts`。
-           */}
-          <ExternalGrantRow recipients={props.recipients} label={recipient?.label} />
         </div>
       </form>
     </div>

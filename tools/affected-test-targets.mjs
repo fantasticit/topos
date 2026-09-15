@@ -757,6 +757,24 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
       'test/features/conversation/ui/composer/context-usage-popover.test.tsx',
     ],
   ],
+  /*
+   * 授权条那份样式：颜色全走 `--tone-*`（琥珀 / 中性 / 青 / 告警各一档），所以拼错变量名
+   * 这件事同样只有 `tone-tokens-defined` 挡得住；另外三份是这一行自己的行为用例
+   *（组件、接线、以及"它是卡的孩子不是兄弟"那条结构用例）。
+   *
+   * **「铺满卡的边界」不在这张清单上**：那一条 jsdom 量不了，由
+   * `openspec/changes/topos-external-grant-radius/assets/shoot-composer.mjs` 的几何自检守，
+   * 而那道自检不在任何门禁上（本仓没有 CI）。如实记在那个 change 的已知口子里。
+   */
+  [
+    'packages/topos-app/src/features/conversation/ui/composer/external-grant.module.css',
+    [
+      'test/shared/theme/tone-tokens-defined.test.ts',
+      'test/features/conversation/ui/composer/external-grant-row.test.tsx',
+      'test/features/conversation/ui/composer/external-grant-wire.test.tsx',
+      'test/features/conversation/ui/composer/external-grant-card.test.tsx',
+    ],
+  ],
   [
     'packages/topos-app/src/shared/theme/tokens.css',
     ['test/shared/theme/tone-tokens-defined.test.ts', 'test/shared/theme/theme-tokens.test.ts'],
