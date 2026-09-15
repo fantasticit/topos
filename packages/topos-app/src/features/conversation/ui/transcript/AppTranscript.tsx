@@ -24,7 +24,7 @@ import { cx } from '@/shared/lib/cx.js';
  */
 export type ExternalExecutionLookup = (instructionId: string) =>
   | {
-      readonly provider?: 'codex' | 'claude' | 'gemini';
+      readonly provider?: 'codex' | 'claude' | 'gemini' | 'antigravity';
       readonly project?: string;
       /**
        * **这一段挂在哪位成员名下**（团队派活那条路才有）。
@@ -503,7 +503,7 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
  */
 function TurnFace(props: {
   speaker: string | undefined;
-  provider: 'codex' | 'claude' | 'gemini' | undefined;
+  provider: 'codex' | 'claude' | 'gemini' | 'antigravity' | undefined;
 }) {
   if (props.speaker === undefined) {
     return <img src={brandMark} alt="" draggable={false} />;
@@ -532,7 +532,7 @@ function TurnHead(props: {
   state: TurnState;
   speaker: string | undefined;
   member: string | undefined;
-  provider: 'codex' | 'claude' | 'gemini' | undefined;
+  provider: 'codex' | 'claude' | 'gemini' | 'antigravity' | undefined;
   project: string | undefined;
 }) {
   const { owner, state, speaker, member, provider, project } = props;

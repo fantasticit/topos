@@ -28,7 +28,7 @@ export interface ProcessSupervisor {
   dispose(): Promise<void>;
 }
 
-export type ExternalProvider = 'codex' | 'claude' | 'gemini';
+export type ExternalProvider = 'codex' | 'claude' | 'gemini' | 'antigravity';
 export interface AgentProfile {
   readonly id: string;
   readonly name: string;

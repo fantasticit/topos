@@ -28,6 +28,7 @@ export async function checkExternalProfile(
       codex: 'https://developers.openai.com/codex/cli',
       claude: 'https://code.claude.com/docs/en/setup',
       gemini: 'https://geminicli.com/docs/get-started/authentication/',
+      antigravity: 'https://antigravity.google/docs/cli/install/',
     }[profile.provider],
   };
   const env = providerEnvironment(environment);
@@ -61,7 +62,12 @@ export async function checkExternalProfile(
     };
   }
   try {
-    const checks = { codex: checkCodex, claude: checkClaude, gemini: checkGemini };
+    const checks = {
+      codex: checkCodex,
+      claude: checkClaude,
+      gemini: checkGemini,
+      antigravity: checkAntigravity,
+    };
     const state = await checks[profile.provider](profile, supervisor, env, cwd);
     return { ...base, version, ...(typeof state === 'string' ? { state } : state) };
   } catch (error) {
@@ -196,4 +202,37 @@ async function checkGemini(
     )
     ? 'auth-unknown'
     : 'incompatible';
+}
+
+async function checkAntigravity(
+  profile: AgentProfile,
+  supervisor: ProcessSupervisor,
+  env: Readonly<Record<string, string>>,
+  cwd: string,
+): Promise<Pick<AgentAvailability, 'state' | 'detail'>> {
+  const result = await capture(supervisor, profile.command, ['--help'], cwd, env);
+  const help = result.stdout.toString('utf8') + result.stderr.toString('utf8');
+  const compatible =
+    result.error === undefined &&
+    result.code === 0 &&
+    [
+      '--input-format',
+      '--output-format',
+      '--conversation',
+      '--dangerously-skip-permissions',
+      '--add-dir',
+      '--model',
+      '--effort',
+    ].every((flag) => help.includes(flag));
+  return compatible
+    ? {
+        state: 'auth-unknown',
+        detail: '程序支持所需接口。请在本机运行 agy 完成登录，再发送任务验证连接。',
+      }
+    : {
+        state: 'incompatible',
+        detail:
+          result.error ??
+          '程序未提供所需接口。请安装或更新 Antigravity CLI，并将程序路径设为 agy。',
+      };
 }

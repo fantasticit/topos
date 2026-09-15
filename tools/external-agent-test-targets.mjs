@@ -15,6 +15,7 @@ const EXTERNAL_UI_TESTS = [
   'test/features/external-agent/ui/external-controls.test.tsx',
   'test/features/external-agent/ui/execution-log-timeline.test.tsx',
   'test/features/external-agent/model/execution-log.test.ts',
+  'test/features/external-agent/model/execution-log-observation.test.ts',
   'test/features/external-agent/ui/delivered-input-view.test.tsx',
   'test/features/external-agent/model/delivered-input.test.ts',
   'test/integration/external-engine-workflow.test.tsx',

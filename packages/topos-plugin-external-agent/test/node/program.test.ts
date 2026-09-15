@@ -4,6 +4,24 @@ import os from 'node:os';
 import { expect, it } from 'vitest';
 import { resolveProgram } from '@/node/program.js';
 
+it('PATH 未更新时发现 Antigravity 官方安装位置', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-agy-path-'));
+  try {
+    const bin =
+      process.platform === 'win32'
+        ? path.join(root, 'agy', 'bin')
+        : path.join(root, '.local', 'bin');
+    await mkdir(bin, { recursive: true });
+    const executable = path.join(bin, process.platform === 'win32' ? 'agy.exe' : 'agy');
+    await writeFile(executable, 'CLI', { mode: 0o755 });
+    expect(
+      await resolveProgram('agy', { PATH: '', HOME: root, USERPROFILE: root, LOCALAPPDATA: root }),
+    ).toBe(executable);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it('PATH 尚未更新时仍发现当前用户的 Claude 原生安装，不搜索工作目录', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-discovery-'));
   try {

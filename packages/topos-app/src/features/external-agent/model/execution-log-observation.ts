@@ -48,7 +48,43 @@ export function interpretObservation(
   if (provider === 'gemini') {
     return geminiObservation(value);
   }
+  if (provider === 'antigravity') {
+    return antigravityObservation(value);
+  }
   return claudeObservation(value);
+}
+
+function antigravityObservation(
+  value: Readonly<Record<string, unknown>>,
+): readonly ObservationAction[] {
+  const step = record(value.step_update);
+  if (
+    value.event !== 'step_update' ||
+    step.step_type !== 'tool' ||
+    !Number.isSafeInteger(step.step_index)
+  ) {
+    return NONE;
+  }
+  const tool = record(step.tool_info);
+  const callId = `agy-${String(step.step_index)}`;
+  const actions: ObservationAction[] = [
+    {
+      type: 'tool-start',
+      callId,
+      name: String(tool.name ?? step.tool_name ?? '外部工具'),
+      input: record(tool.parameters),
+    },
+  ];
+  if (step.state === 'DONE' || step.state === 'ERROR') {
+    actions.push({
+      type: 'tool-end',
+      callId,
+      failed: step.state === 'ERROR' || (tool.error !== undefined && tool.error !== null),
+      text:
+        typeof tool.output === 'string' ? tool.output : String(record(tool.error).message ?? ''),
+    });
+  }
+  return actions;
 }
 
 function claudeObservation(value: Readonly<Record<string, unknown>>): readonly ObservationAction[] {
