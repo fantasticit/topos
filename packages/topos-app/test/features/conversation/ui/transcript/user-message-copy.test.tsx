@@ -242,6 +242,38 @@ describe('复制用户消息', () => {
     expect(copyButton().getAttribute('data-copied')).toBe('false');
   });
 
+  /**
+   * **谁先决议不由点击顺序说了算。**
+   *
+   * 写剪贴板是个 promise。先点那一次若后决议，它的结果会盖掉后点那一次——屏幕上
+   * 表现为"刚点完的这一下没生效"。这里让第二次先成功、第一次后失败，那次迟到的失败
+   * 必须被丢掉。
+   */
+  it('两次点击乱序决议时只认最后一次', async () => {
+    const settle: Array<(ok: boolean) => void> = [];
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: () =>
+          new Promise<void>((resolve, reject) => {
+            settle.push((ok) => (ok ? resolve() : reject(new Error('拒绝写入剪贴板'))));
+          }),
+      },
+      configurable: true,
+    });
+    render(<TranscriptPane transcript={userTranscript('你好')} session={undefined} />);
+
+    fireEvent.click(copyButton());
+    fireEvent.click(copyButton());
+    settle[1]?.(true);
+    await elapse(0);
+    expect(copyButton().getAttribute('data-copied')).toBe('true');
+
+    settle[0]?.(false);
+    await elapse(0);
+
+    expect(copyButton().getAttribute('data-copied')).toBe('true');
+  });
+
   /** 历史会话没有时刻（协议里没有"用户消息"事件），那一行不能因此整格消失。 */
   it('没有时刻的历史消息照样复制得走', async () => {
     const clipboard = stubClipboard();

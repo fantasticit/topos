@@ -1,6 +1,6 @@
 import { Button } from 'antd';
 import { Check, Copy } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { hydrateUserText } from '@/features/conversation/ui/transcript/UserMessage.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
@@ -38,6 +38,7 @@ export function UserMessageCopy(props: { text: string }): ReactNode {
    * 计时从第二次点击重新起算。
    */
   const [copy, setCopy] = useState<{ readonly ok: boolean }>({ ok: false });
+  const attempts = useRef(0);
   /*
    * 对勾自己会翻回去。同一句话会被复制第二次、第三次，而一颗永远停在对勾上的按钮
    * 答不出"这一次点到底生效了没有"。
@@ -62,7 +63,18 @@ export function UserMessageCopy(props: { text: string }): ReactNode {
       aria-label={copy.ok ? '已复制这条消息' : '复制这条消息'}
       icon={copy.ok ? <Check size={14} className={styles.copiedIcon} /> : <Copy size={14} />}
       onClick={() => {
-        void copyToClipboard(hydrateUserText(props.text)).then((ok) => setCopy({ ok }));
+        /*
+         * **只认最后一次点击的结果。** 写剪贴板是个 promise，连点两次时谁先决议由平台
+         * 说了算；不记这个序号的话，先点那一次的结果后到就会盖掉后点那一次——屏幕上
+         * 表现为"刚点完的这一下没生效"，而两次点的是同一颗按钮、同一段话。
+         */
+        attempts.current += 1;
+        const attempt = attempts.current;
+        void copyToClipboard(hydrateUserText(props.text)).then((ok) => {
+          if (attempts.current === attempt) {
+            setCopy({ ok });
+          }
+        });
       }}
     />
   );

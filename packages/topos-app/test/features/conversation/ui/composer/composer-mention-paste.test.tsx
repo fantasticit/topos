@@ -127,6 +127,42 @@ describe('粘贴引用文本', () => {
     });
   });
 
+  /**
+   * **段落之间那个空行是内容的一部分。**
+   *
+   * 写 prompt 的人普遍用空行分段；把它压掉之后模型收到的是结构被抹平的另一段话，
+   * 而屏幕上两侧都是 `white-space: pre-wrap`，看不出区别。
+   */
+  it('带空行的两段式消息往返一圈，空行还在', async () => {
+    const original = '第一段\n\n第二段';
+    const { view, sent } = renderComposer();
+
+    pasteText(editorOf(view.container), original);
+    await waitFor(() => {
+      expect(editorOf(view.container).textContent).toContain('第二段');
+    });
+    fireEvent.submit(view.container.querySelector('form')!);
+
+    await waitFor(() => {
+      expect(sent).toEqual([original]);
+    });
+  });
+
+  it('连着三个换行也不多不少', async () => {
+    const original = 'A\n\n\nB';
+    const { view, sent } = renderComposer();
+
+    pasteText(editorOf(view.container), original);
+    await waitFor(() => {
+      expect(editorOf(view.container).textContent).toContain('B');
+    });
+    fireEvent.submit(view.container.querySelector('form')!);
+
+    await waitFor(() => {
+      expect(sent).toEqual([original]);
+    });
+  });
+
   it('没有引用的普通文本原样落进输入框', async () => {
     const { view, sent } = renderComposer();
 

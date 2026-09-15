@@ -1,4 +1,5 @@
 import Placeholder from '@tiptap/extension-placeholder';
+import { Fragment, Slice } from '@tiptap/pm/model';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
@@ -168,6 +169,28 @@ export function ComposerEditor(props: {
       handlePaste(_view, event) {
         const picked = filesFromClipboard(event.clipboardData ?? {}, Date.now());
         return takeFiles(picked, event, options.current.onFiles);
+      },
+      /*
+       * **粘进来的纯文本按单个换行拆段。**
+       *
+       * ProseMirror 自己那份解析器用的是 `text.split(/(?:\r\n?|\n)+/)`——**`+` 量词把
+       * 连续换行折成一次分割**，于是"段落之间空一行"这种最常见的 prompt 写法，一粘进来
+       * 空行就没了。接着它与 `BLOCK_SEPARATOR` 一合，出去的是结构被抹平的另一段话，
+       * 而两侧都是 `white-space: pre-wrap`，屏幕上看不出区别。
+       *
+       * 这一份保留空行（空段落），与 `composerDocument` 的拆法、与取文本时的合法三者
+       * 逐字互逆。**接缝要对齐就得两端都对**：只改合的那一端，损耗只是换了个方向。
+       */
+      clipboardTextParser(text, $context) {
+        const { schema } = $context.doc.type;
+        const paragraph = schema.nodes.paragraph;
+        if (paragraph === undefined) {
+          throw new Error('编辑器未装配段落节点。');
+        }
+        const blocks = text
+          .split(/\r\n?|\n/)
+          .map((line) => paragraph.create(null, line === '' ? null : schema.text(line)));
+        return Slice.maxOpen(Fragment.fromArray(blocks));
       },
       /*
        * **拖文件进输入框。** 与粘贴共用同一条上传，只是挑选规则不看文本

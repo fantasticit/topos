@@ -57,8 +57,10 @@ const copied = await page.evaluate(
   /* eslint-disable-next-line no-undef */
   () => navigator.clipboard.readText(),
 );
-if (!copied.includes('@file{') || !copied.includes('@expert{')) {
-  throw new Error(`剪贴板里不是输入框文法：${copied}`);
+const expected =
+  '@file{art-1|review-transcript.md} 第三节那条裁决还成立吗？顺便听听 @expert{code-reviewer} 的意见。';
+if (copied !== expected) {
+  throw new Error(`剪贴板里不是那一句：${copied}`);
 }
 process.stdout.write(`剪贴板：${copied}\n`);
 await context.close();
