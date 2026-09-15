@@ -276,16 +276,33 @@ Bash」。根因是第 4 节的改名——**凡是把工具名当数据用的�
   事件都没有**。第 9.6 节把「怎么调」放进描述，等于往这个未记录的通道里又加了几百
   字节——**这条缺口不是本次引入的，但本次把它变重了**。要还，得加一条记工具表指纹
   （名字 + 描述 + schema）的事件，与 `recordSystemPrompt` 同形。
-- **描述里新补的两条同样没在真 Windows 上验过**（2026-09-15 记）。`$LASTEXITCODE`
-  只被外部程序写、cmdlet 的 non-terminating 错误不改 `-Command` 的退出码，以及
-  `ConvertTo-Json` 缺省 `-Depth 2` 会把深层子树换成类型名字符串——两条都是从
-  PowerShell 的公开语义推出来的，**开发机是 macOS，一条都没有跑过**。
-  前者若成立，它描述的是本仓最贵的一种失败：工具报 exit 0、模型读到 exit 0，
-  而那件事根本没做成（**静默成功**，没有任何一处会红）。真机上要验的是两件事：
-  `Remove-Item` 失败时 `powershell.exe -Command` 的退出码到底是不是 0，
-  以及 `$LASTEXITCODE` 在那之后是不是还留着上一条外部命令的旧值。
-  同一条纪律下的既有缺口见本节「`env` 那条接线没有机检」与「PowerShell 退出码
-  与强杀语义未验证」——这三条是同一类欠账，全部等一台真 Windows。
+- **描述里新补的两条已按官方文档核过，第一版曾写错两句**（2026-09-15 记）。
+  留档是因为错的那两句差点随 PR 进产线，而它们会**进每一次模型请求**：
+
+  1. 第一版写「cmdlet 的错误默认不中断脚本，整条命令的退出码仍然是 0」。
+     **错**。`about_Pwsh` 与 `about_PowerShell_exe` 的 `-Command` 一节都写着
+     「The process exit code is determined by status of the last (executed) command
+     within the input. The exit code is `0` when `$?` is `$true` or `1` when `$?` is
+     `$false`」——单条 `Remove-Item missing` 的退出码是 **1**，而单条正是绝大多数调用
+     的形状。真正的「静默成功」窗口只有 `A; B` 里 A 失败而 B 成功这一种。已改成条件式。
+  2. 第一版写 `ConvertTo-Json` 深度超限「不报错也不警告」。**在首选的那个壳上错**：
+     文档写着「As of PowerShell 7.1, `ConvertTo-Json` emits a warning if the depth of
+     the input object exceeds the depth specified」，而 `node/agent-shell.ts` 的解析
+     顺序把 pwsh 7 排在 5.1 前面。已改成「5.1 上连警告都没有，7.1 起才会发一条」。
+
+  **教训是可操作的**：这两条都不需要一台真 Windows，Microsoft Learn 上直接查得到。
+  「开发机跑不了 PowerShell」是本节其它几条欠账的理由，**不是这一类的理由**——
+  凡是公开文档答得出的，写进描述之前就该去对一手资料，而不是从语义推。
+  仍然只能等真机的是**行为**那一类（退出码在本仓 runner 下的实际取值、强杀语义、
+  编码是否真的变成 UTF-8），见本节「PowerShell 退出码与强杀语义未验证」。
+
+- **残缺入参的连续失败没有刹车**（2026-09-15 记）。`loop/pipeline.ts` 的
+  `malformedInput` 归「调用本身不合法」，**刻意不计失败预算**——理由是模型能靠读结果
+  自行改对。本次把回话从「请完整重发一遍」改成了「换个更小的调用」，但**如果模型不照
+  做**，这一类仍然可以无限重复到「最大轮数」而没有任何一处拦得住。要还，得给这一类
+  加一个独立的计数（比如同一个工具连续 N 次残缺入参就升级处置），那会动 `design D3`
+  四个分类各自的计费语义，是一次独立裁决。
+
 - **npm 在受限模式下装不了东西**：默认 cache 在 `%LOCALAPPDATA%\npm-cache`，
   两种受限模式都不给那棵树写授权，于是 `npm install` 必然 `EPERM`。唯一确定可写的
   两处是**工作区**与 **runner 开的那个私有临时子目录**，而后者的路径在构造环境表时

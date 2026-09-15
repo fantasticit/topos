@@ -215,6 +215,29 @@ describe('PowerShell 工具的描述要说清「怎么调」，不只是「在�
   });
 
   /**
+   * **「静默成功」那句必须是条件式的。**
+   *
+   * 本条用例是人审拦下一句假话之后补的。这份描述的第一版写的是「cmdlet 的错误默认
+   * 不中断脚本，整条命令的退出码仍然是 0」——**后半句与官方文档直接冲突**：
+   * `about_Pwsh` 与 `about_PowerShell_exe` 的 `-Command` 一节都写着「The process exit
+   * code is determined by status of the last (executed) command within the input.
+   * The exit code is `0` when `$?` is `$true` or `1` when `$?` is `$false`」。
+   * 也就是说单条 `Remove-Item missing` 的退出码是 **1**，而单条正是绝大多数调用的形状。
+   *
+   * 真正存在「静默成功」的窗口只有一个：`A; B` 里 A 失败而 B 成功——退出码只看最后
+   * 那条。把它写成无条件的，等于每次请求都带着一句假话，而模型下次真收到 exit 1 时
+   * 会去别处找原因。
+   *
+   * 断「只看最后一条」这个**判据来源**，不是断措辞：它一旦消失，那句话就退回成了
+   * 无条件断言。删掉条件限定 → 本条红（变异验过）。
+   */
+  it('退出码那句是条件式的——只有「最后一条成功」时才是 0', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toContain('只看最后一条');
+  });
+
+  /**
    * **`ConvertTo-Json` 缺省只序列化两层**，更深的整棵子树被替换成
    * `"System.Object[]"` / `"System.Collections.Hashtable"` 这样的字符串。
    *
@@ -230,6 +253,14 @@ describe('PowerShell 工具的描述要说清「怎么调」，不只是「在�
 
     expect(powerShell.description).toContain('ConvertTo-Json');
     expect(powerShell.description).toContain('-Depth');
+    /*
+     * **版本差异不许省**。第一版写的是「不报错也不警告」，而文档写着「As of
+     * PowerShell 7.1, `ConvertTo-Json` emits a warning if the depth of the input
+     * object exceeds the depth specified」——偏偏 `node/agent-shell.ts` 的解析顺序
+     * 把 pwsh 7 排在 5.1 前面，也就是说那句无条件的话恰恰在**最可能命中的那个壳**上
+     * 不成立，而 warning 走 stderr、模型本来看得见。
+     */
+    expect(powerShell.description).toContain('7.1');
   });
 
   it('Unix 那一支一个字都不多——坏的那个平台承担改动', () => {
