@@ -26,3 +26,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Antigravity 全彩图标：Google 官方 Press Assets，2026-09-15 获取。
+https://antigravity.google/press
+https://antigravity.google/assets/image/brand/antigravity-icon__full-color.png
+图形保持原样，仅编码为内嵌 PNG 用于标识提供方。Google 保留其品牌与商标权；此素材不适用上面的 Lobe Icons MIT 声明。

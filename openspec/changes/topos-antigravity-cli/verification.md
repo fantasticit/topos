@@ -30,3 +30,14 @@
 设计提交先于界面代码；真实组件亮暗截图已归档，430px 无横向溢出。既有用户配置通过恢复按钮加入 Antigravity，旧 Gemini 配置及任务身份保留。
 
 本次支持外部任务 @ 与 Topos CLI，不扩展团队本机提供方目录。适配器拒绝不能强制映射的受限 access；不把 plan 提示词模式当只读沙箱。默认采用 CLI 自己的模型设置与请求时限。
+
+## 图标补齐 v2
+
+根因为共享表中的 antigravity 资源为空。采用官方原始 PNG（540 × 540，71,914 字节），仅做 Base64 编码，未重绘或改变配色。资源说明随应用分发。配置、菜单、对话三个消费者共用。
+
+先运行新增用例确认失败，补资源后图标、配置页、收件人流程共 10 条通过；恢复空资源变异使新增用例失败，逐字节恢复并核对 SHA-256 后重新通过。ESLint 与 Prettier 通过。运行中的网页资源已更新。
+
+真实浏览器：1100px 亮色与 430px 暗色均完成 PNG decode，naturalWidth/naturalHeight 为 540，src 为内嵌 data URI，无横向溢出。
+
+![v2 亮色实现](assets/icon-implementation-light-v2.png)
+![v2 暗色实现](assets/icon-implementation-dark-v2.png)
