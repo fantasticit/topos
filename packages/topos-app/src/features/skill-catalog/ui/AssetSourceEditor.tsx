@@ -2,6 +2,11 @@ import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useRef } from 'react';
 
+import {
+  PLAIN_TEXT_BLOCK_SEPARATOR,
+  plainTextClipboard,
+} from '@topos/ui/shared/ui/plain-text-clipboard.js';
+
 import styles from './asset-source-editor.module.css';
 
 /**
@@ -40,14 +45,21 @@ export function AssetSourceEditor(props: {
       }),
     ],
     content: sourceDocOf(props.text),
+    /*
+     * 粘进来按单个换行拆段、复制出去按单个换行合段。**这一处最要紧**：这上面的
+     * YAML 头、缩进、空行都是正文的一部分，而 ProseMirror 缺省的纯文本粘贴会把连续
+     * 换行折成一次分割——把一份 SKILL.md 粘进来再保存，段落结构就这么落盘了。
+     */
+    coreExtensionOptions: plainTextClipboard.coreExtensionOptions,
     editorProps: {
+      ...plainTextClipboard.editorProps,
       attributes: {
         class: styles.surface ?? '',
         'data-asset-body': 'true',
       },
     },
     onUpdate: ({ editor: current }) => {
-      onChange.current(current.getText({ blockSeparator: '\n' }));
+      onChange.current(current.getText({ blockSeparator: PLAIN_TEXT_BLOCK_SEPARATOR }));
     },
     onCreate: ({ editor: current }) => {
       if (!props.readOnly) {
@@ -59,7 +71,7 @@ export function AssetSourceEditor(props: {
     if (editor === null) {
       return;
     }
-    const current = editor.getText({ blockSeparator: '\n' });
+    const current = editor.getText({ blockSeparator: PLAIN_TEXT_BLOCK_SEPARATOR });
     if (current === props.text) {
       return;
     }

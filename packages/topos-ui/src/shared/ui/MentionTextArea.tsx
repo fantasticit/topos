@@ -4,6 +4,7 @@ import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 
 import { segmentsOf, type Mention } from '../lib/mention.js';
 import { createMentionExtension } from './mention-extension.js';
+import { PLAIN_TEXT_BLOCK_SEPARATOR, plainTextClipboard } from './plain-text-clipboard.js';
 import styles from './mention-text-area.module.css';
 
 /**
@@ -91,7 +92,10 @@ export function MentionTextArea(props: {
       createMentionExtension(),
     ],
     content: promptDocOf(props.text),
+    // 粘进来按单个换行拆段、复制出去按单个换行合段（`plainTextClipboard` 的注释说明为什么）。
+    coreExtensionOptions: plainTextClipboard.coreExtensionOptions,
     editorProps: {
+      ...plainTextClipboard.editorProps,
       attributes: {
         class: styles.surface ?? '',
         role: 'textbox',
@@ -105,7 +109,7 @@ export function MentionTextArea(props: {
     },
     onUpdate: ({ editor: current }) => {
       echoes.current += 1;
-      onChange.current(current.getText({ blockSeparator: '\n' }));
+      onChange.current(current.getText({ blockSeparator: PLAIN_TEXT_BLOCK_SEPARATOR }));
     },
   });
 
@@ -153,7 +157,7 @@ export function MentionTextArea(props: {
     if (editor === null) {
       return;
     }
-    if (editor.getText({ blockSeparator: '\n' }) === props.text) {
+    if (editor.getText({ blockSeparator: PLAIN_TEXT_BLOCK_SEPARATOR }) === props.text) {
       echoes.current = 0;
       return;
     }
