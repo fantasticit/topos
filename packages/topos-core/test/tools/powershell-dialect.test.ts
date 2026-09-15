@@ -187,6 +187,51 @@ describe('PowerShell 工具的描述要说清「怎么调」，不只是「在�
     expect(powerShell.description).toContain('Write');
   });
 
+  /**
+   * **cmdlet 失败不改退出码，这是几条里唯一一条会让模型以为自己成功了的。**
+   *
+   * 描述此前只说「要『前一条成功才继续』就判 $LASTEXITCODE」——那句话对 native
+   * 命令成立，对 cmdlet 是错的：`$LASTEXITCODE` 只被外部程序写，`Remove-Item`
+   * 失败时它纹丝不动，留着的是**上一条外部命令**的旧值（常常正好是 0）。
+   *
+   * 更贵的一层在工具边界上：PowerShell 的 cmdlet 错误默认是 non-terminating，
+   * 脚本照着往下跑，`-Command` 整条的退出码**仍然是 0**。于是工具报 exit 0、
+   * 模型读到 exit 0，而那件事根本没做成——失败在这里不是报错，是**静默成功**，
+   * 它比任何一条语法错误都贵，因为没有任何一处会红。
+   *
+   * 判据是 `$?`（上一条语句成功与否，cmdlet 与外部程序都写它）；要让错误真的中断，
+   * 是 `-ErrorAction Stop`。
+   *
+   * **为什么不在 `POWERSHELL_UTF8_PRELUDE` 里设 `$ErrorActionPreference='Stop'`**：
+   * 那会把一批今天能跑完的命令变成跑不完。受限沙箱下大量目录不可读，
+   * `Get-ChildItem -Recurse` 撞上第一个拒绝访问就会整条终止，而它今天是报错并继续
+   * 列举完的。前奏只许摆正编码这种**无歧义**的事，不许改模型命令的控制流。
+   */
+  it('说明 $LASTEXITCODE 管不了 cmdlet，判成功要用 $?', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toContain('$?');
+    expect(powerShell.description).toContain('-ErrorAction Stop');
+  });
+
+  /**
+   * **`ConvertTo-Json` 缺省只序列化两层**，更深的整棵子树被替换成
+   * `"System.Object[]"` / `"System.Collections.Hashtable"` 这样的字符串。
+   *
+   * 这条之所以要单说，是因为产出的**仍然是一份合法 JSON**：`JSON.parse` 不报错、
+   * 下游程序照收，只是那几个字段的值成了类型名。5.1 上连一条 warning 都没有
+   * （7.x 才开始警告）。模型于是拿着一份"解析成功"的残缺数据往下走，
+   * 而错的地方离现场已经很远了。
+   *
+   * 断 `-Depth` 而不是断某句措辞：模型要写出去的就是这个标志。
+   */
+  it('说明 ConvertTo-Json 缺省只到两层，深层结构会被换成类型名', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toContain('ConvertTo-Json');
+    expect(powerShell.description).toContain('-Depth');
+  });
+
   it('Unix 那一支一个字都不多——坏的那个平台承担改动', () => {
     const { bash } = dialectTools();
 
