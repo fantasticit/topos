@@ -6,17 +6,22 @@
  * **只做很淡的一层底**（6%–7%），不是一块彩色面板：这一行就在输入框下沿，
  * 一块饱和底会把它读成一条错误提示，而绝大多数时候它不是。
  */
+/*
+ * 输入框那张卡的**最后一段**——不是叠在卡下面的第二张卡。
+ *
+ * 摆成卡的兄弟节点时，白卡四角全圆、这一条顶边平直，接缝处两条边界互相咬：
+ * 白卡的下两个圆角悬在它上方，而它左右还另有一条描边。现在它在卡里，
+ * 用负外边距抵消卡的内边距（`.body` 的 `padding: 14px var(--conversation-body-inset) 6px`）
+ * 铺到卡的边界上，于是**整块区域只剩一条描边、一层阴影**。
+ *
+ * 下两角仍由它自己收：取外壳传下来的 `--composer-radius`，不写字面量——外壳换圆角
+ * 这一行自动跟上。**`border-radius: inherit` 没用**，它不是圆角那一层的直接子节点，
+ * `inherit` 拿到的是 0（实测过）。
+ */
 .grant {
+  margin: 0 calc(-1 * var(--conversation-body-inset)) -6px;
   border-top: 1px solid hsl(var(--border));
   background: hsl(var(--tone-amber) / 0.06);
-  /*
-   * **底色不许漫出外壳的圆角。** 这一行是输入框外壳的最后一个孩子，而外壳是圆角的；
-   * 自己不收角的话，那层淡底会在左右两个下角外面各露出一块方角。
-   *
-   * 取的是外壳自己传下来的 `--composer-radius`，不是再写一遍字面量：外壳换圆角
-   * 这一行自动跟上。**先前写的是 `border-radius: inherit`，实测没生效**——
-   * 这一行不是圆角那一层的直接子节点，中间还隔着一层，`inherit` 拿到的是 0。
-   */
   border-end-start-radius: var(--composer-radius, 0);
   border-end-end-radius: var(--composer-radius, 0);
 }
