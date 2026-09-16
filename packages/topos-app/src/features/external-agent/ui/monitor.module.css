@@ -1,0 +1,86 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid hsl(var(--border));
+  min-width: 0;
+}
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 100px;
+  max-width: 35%;
+  overflow-wrap: anywhere;
+}
+.identity span,
+.muted {
+  color: hsl(var(--foreground) / 0.65);
+  font-size: var(--fs-sm);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(0, 2fr);
+  gap: 10px;
+  margin: 0;
+}
+.metrics dt {
+  color: hsl(var(--foreground) / 0.65);
+}
+.metrics dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.history {
+  margin: 0;
+  padding-left: 20px;
+}
+.history li {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.participant {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(150px, 1.5fr) auto;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid hsl(var(--border));
+  align-items: center;
+}
+.participantIdentity,
+.participantFacts {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .participant {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+@media (max-width: 600px) {
+  .row {
+    flex-wrap: wrap;
+  }
+  .identity {
+    max-width: 100%;
+    width: 100%;
+  }
+}

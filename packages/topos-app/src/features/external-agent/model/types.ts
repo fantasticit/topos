@@ -40,10 +40,23 @@ export interface ExternalCheck extends Availability {
  * 而不是把结论塞进档案对象。
  */
 export interface ExternalAgentCatalog {
+  readonly incrementalContext?: boolean;
+  readonly continuation?: import('./monitor.js').ContextPolicy;
   readonly profiles: readonly ExternalProfile[];
   readonly checks: readonly ExternalCheck[];
 }
 export interface ExternalTurnView {
+  readonly observation?: import('./monitor.js').ExternalObservation;
+  readonly summaryId?: string;
+  readonly delivery?: { readonly status: string };
+  readonly contextPacket?: {
+    readonly mode: string;
+    readonly messageIds: readonly string[];
+    readonly completeIds: readonly string[];
+    readonly omittedIds: readonly string[];
+    readonly omittedCount?: number;
+    readonly truncatedIds: readonly string[];
+  };
   readonly id: string;
   readonly text: string;
   readonly at: number;
@@ -57,6 +70,25 @@ export interface ExternalTurnView {
   };
 }
 export interface ExternalTaskView {
+  readonly observation?: import('./monitor.js').ExternalObservation;
+  readonly lastInstruction?: { readonly id: string; readonly text: string; readonly at: number };
+  readonly deliveryBlocked?: boolean;
+  readonly handoffsPaused?: boolean;
+  readonly continuationPaused?: boolean;
+  readonly handoffs?: readonly {
+    readonly id: string;
+    readonly status: string;
+    readonly error?: string;
+    readonly targets: readonly string[];
+  }[];
+  readonly continuations?: readonly {
+    readonly id: string;
+    readonly at: number;
+    readonly status: string;
+    readonly sourceGeneration: number;
+    readonly error?: string;
+    readonly usage?: ExternalTurnView['usage'];
+  }[];
   /**
    * **这条任务挂在哪位成员名下**（团队派活那条路才有；`@` 出来的那次缺席）。
    *
@@ -119,6 +151,18 @@ export interface ExternalDiff {
   }[];
 }
 export interface ExternalAgentPort {
+  setIncrementalContext?(enabled: boolean): Promise<void>;
+  readonly scopeId?: string;
+  connected?(): boolean;
+  inspect?(sessionId: string, taskId: string): Promise<ExternalTaskView>;
+  monitor?(
+    query?: import('./monitor.js').MonitorQuery,
+  ): Promise<import('./monitor.js').MonitorSnapshot>;
+  watchWorkspace?(changed: () => void, disconnected: () => void): () => void;
+  setContextPolicy?(policy: import('./monitor.js').ContextPolicy): Promise<void>;
+  pauseHandoffs?(sessionId: string, taskId: string, paused: boolean): Promise<void>;
+  pauseContinuation?(sessionId: string, taskId: string, paused: boolean): Promise<void>;
+  resumePending?(sessionId: string, taskId: string, instructionId: string): Promise<void>;
   watch?(sessionId: string, changed: () => void): () => void;
   input?(sessionId: string, taskId: string, instructionId: string): Promise<string>;
   list(): Promise<ExternalAgentCatalog>;

@@ -23,6 +23,9 @@ it('只在源轮次结算后执行已授权目标，发布和交接的重试均�
         const handoff = { requestId: 'handoff-1', targets: ['claude'], text: '复核结论' };
         const accepted = await handler('agent_handoff', handoff);
         expect(await handler('agent_handoff', handoff)).toEqual(accepted);
+        await expect(
+          handler('agent_handoff', { ...handoff, requestId: 'second-handoff' }),
+        ).rejects.toThrow();
         expect(calls).toEqual(['claude', 'codex']);
       }
       await turn.emit({ kind: 'text', text: '已完成' });

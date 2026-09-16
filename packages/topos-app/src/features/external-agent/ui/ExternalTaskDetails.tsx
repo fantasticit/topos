@@ -1,5 +1,8 @@
 import { ExecutionLogTimeline } from './ExecutionLogTimeline.js';
 import { ExternalTurnInfo } from './ExternalTurnInfo.js';
+import { ExternalContext } from './ExternalContext.js';
+import { useInspectedTask } from '../model/use-inspected-task.js';
+import { retryTextOf, retryDisabled } from '../model/task-view.js';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Tabs } from 'antd';
 import { AppDrawer as Drawer } from '@/shared/ui/AppOverlay.js';
@@ -19,7 +22,7 @@ const FILE_STATES: Readonly<Record<string, string>> = {
 };
 
 export function ExternalTaskDetails(props: {
-  initialTab?: 'input' | 'usage';
+  initialTab?: 'input' | 'usage' | 'context';
   instructionId?: string | undefined;
   port: ExternalAgentPort;
   task: ExternalTaskView;
@@ -43,7 +46,8 @@ export function ExternalTaskDetails(props: {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const { port, sessionId, task } = props;
+  const { port, sessionId } = props;
+  const { task, refresh: refreshTask } = useInspectedTask(port, sessionId, props.task);
   const active = ['running', 'queued', 'awaiting-authorization'].includes(task.status);
   /*
    * **失败的原因取任务上那一份**（`task.error`），不取本地那次操作的报错：后者说的是
@@ -51,7 +55,7 @@ export function ExternalTaskDetails(props: {
    */
   const failure = task.status === 'failed' ? (task.error ?? '执行未完成。') : undefined;
   /** 重试发的是**这一轮那句原话**——它在轮次上，不在任务标题上。 */
-  const retryText = task.turns?.at(-1)?.text ?? task.task;
+  const retryText = retryTextOf(task);
   useEffect(() => {
     let disposed = false;
     if (tab !== 'logs') {
@@ -122,7 +126,7 @@ export function ExternalTaskDetails(props: {
               <Button
                 type="primary"
                 data-external-retry={task.id}
-                disabled={props.onRetry === undefined}
+                disabled={retryDisabled(props.onRetry, task, port)}
                 onClick={() => props.onRetry?.(retryText)}
               >
                 重试这一轮
@@ -137,6 +141,7 @@ export function ExternalTaskDetails(props: {
           items={[
             { key: 'input', label: '发送内容' },
             { key: 'usage', label: '用量' },
+            { key: 'context', label: '上下文' },
             { key: 'logs', label: '执行日志' },
             ...(task.directory.git ? [{ key: 'files', label: '文件差异' }] : []),
           ]}
@@ -148,6 +153,15 @@ export function ExternalTaskDetails(props: {
           instructionId={props.instructionId}
           section={tab}
         />
+        {tab === 'context' ? (
+          <ExternalContext
+            port={port}
+            sessionId={sessionId}
+            task={task}
+            refresh={refreshTask}
+            onInput={() => setTab('input')}
+          />
+        ) : null}
 
         {/*
          * **执行日志是一条时间线，不是一份原始记录的转储。**

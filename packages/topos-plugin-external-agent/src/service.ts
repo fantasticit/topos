@@ -17,7 +17,7 @@ import { handoffController } from './handoff-control.js';
 import { continuationPreparation } from './continuation.js';
 import { createTaskJournal } from './task-journal.js';
 import { bindExternalSession } from './session-binding.js';
-import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
+import { EXTERNAL_AGENT_NAMESPACE, readExternalConfig } from './config.js';
 import { deliverExternalInbox, deliversToOwnerInbox } from './delivery.js';
 import { buildContextPacket } from './context-packet.js';
 import { readConversation, type ConversationReadRequest } from './conversation-read.js';
@@ -28,6 +28,7 @@ export interface ExternalServiceOptions extends Omit<
 > {
   readonly bridgeFactory?: import('./message-tools.js').MessageBridgeFactory;
   readonly authorizeHandoff?: import('./task-types.js').AuthorizeTask;
+  readonly publishedMessage?: import('./conversation-messaging.js').MessagingOptions['published'];
   readonly context: ProcessContext;
   readonly openSession: (workspaceId: string, sessionId: string) => Promise<SessionContext>;
   readonly emitWork: (task: ExternalTask) => AgentEventSink;
@@ -117,13 +118,7 @@ export function createExternalService(options: ExternalServiceOptions) {
       return store;
     },
   });
-  const messaging = options.bridgeFactory
-    ? conversationMessaging(manager, {
-        factory: options.bridgeFactory,
-        openSession: options.openSession,
-        ...(options.authorizeHandoff ? { authorize: options.authorizeHandoff } : {}),
-      })
-    : undefined;
+  const messaging = createMessaging(manager, options);
   return {
     manager,
     readConversation: conversationReader(options, manager),
@@ -165,13 +160,29 @@ function conversationReader(
   };
 }
 
+function createMessaging(manager: ExternalManager, options: ExternalServiceOptions) {
+  if (!options.bridgeFactory) {
+    return undefined;
+  }
+  return conversationMessaging(manager, {
+    factory: options.bridgeFactory,
+    openSession: options.openSession,
+    published: options.publishedMessage,
+    ...(options.authorizeHandoff ? { authorize: options.authorizeHandoff } : {}),
+  });
+}
+
 function conversationPacket(
   options: ExternalServiceOptions,
 ): NonNullable<ExternalManagerOptions['contextPacket']> {
   return async (task, text, continuity) => {
     const owner = await options.openSession(task.workspaceId, task.ownerSessionId);
+    const config = await readExternalConfig(options.context.docs);
     const safeContinuity =
-      task.contextDelivery?.providerSessionId === task.providerSessionId ? continuity : 'unknown';
+      config.incrementalContext !== false &&
+      task.contextDelivery?.providerSessionId === task.providerSessionId
+        ? continuity
+        : 'unknown';
     return buildContextPacket(
       await owner.log.records(),
       text,

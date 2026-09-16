@@ -466,6 +466,9 @@ function isEndedPhase(phase: SessionPhase): boolean {
 }
 
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {
+  if (envelope.type === 'external-monitor') {
+    return state;
+  }
   if (envelope.type === 'preview') {
     return {
       ...state,

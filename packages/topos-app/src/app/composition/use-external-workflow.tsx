@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   createExternalAgentPort,
   useExternalTasks,
@@ -50,10 +50,15 @@ export function useExternalWorkflow(input: {
 }) {
   const enabled = input.capabilities.some((item) => item.id === 'external-agent' && item.enabled);
   const available = input.capabilities.some((item) => item.id === 'external-agent');
-  const port = useMemo(
+  const onlinePort = useMemo(
     () => createExternalAgentPort(input.bridge, input.state.workspaceId),
     [input.bridge, input.state.workspaceId],
   );
+  const retained = useRef(onlinePort);
+  if (onlinePort || retained.current?.scopeId !== input.state.workspaceId) {
+    retained.current = onlinePort;
+  }
+  const port = onlinePort ?? retained.current;
   const [externalEntry, setExternalEntry] = useState(false);
   const details = useExternalTasks(enabled ? port : undefined, input.state.currentSessionId);
   const recipients = useExternalRecipients({
@@ -111,11 +116,11 @@ export function useExternalWorkflow(input: {
       ) : null;
     },
     taskCards:
-      port && input.state.currentSessionId ? (
+      port && input.state.workspaceId ? (
         <ExternalTasks
           port={port}
-          tasks={details.tasks.filter((task) => task.delivery !== 'conversation')}
-          sessionId={input.state.currentSessionId}
+          tasks={details.tasks}
+          sessionId={input.state.currentSessionId ?? ''}
           onOpen={(sessionId) => input.dispatch({ type: 'select-session', sessionId })}
           onConfigure={() => input.dispatch({ type: 'route', route: 'external-agents' })}
         />

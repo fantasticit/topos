@@ -6,6 +6,7 @@ import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { mixedSupervisor } from '@test/external-conversation-fixture.js';
 import { pollExternal } from '@test/external-poll.js';
 import { disposeTestHost, tempHome } from '@test/support.js';
+import type { AgentEnvelope } from '@/types.js';
 
 it('正式 @ 入口把轮次桥接交给外部进程，发布的消息只进入所属对话', async () => {
   const home = await tempHome();
@@ -53,10 +54,14 @@ it('正式 @ 入口把轮次桥接交给外部进程，发布的消息只进入�
     },
   };
   const host = new ToposHost({ home, homedir: home, externalSupervisor: supervisor });
+  const envelopes: AgentEnvelope[] = [];
+  const listener = (event: AgentEnvelope) => envelopes.push(event);
+  host.onEnvelope(listener);
   try {
     await host.createWorkspace('workspace', '工作空间');
     host.selectWorkspace('workspace');
     await host.createSession('owner', 'workspace');
+    host.attach(listener, 'owner');
     await host.submit('owner', '@agent{codex} 发布结论', 'read-only');
     await pollExternal(() => published).toBe(true);
     const runtime = externalRuntimeFor(host);
@@ -71,6 +76,14 @@ it('正式 @ 入口把轮次桥接交给外部进程，发布的消息只进入�
           value.type === 'extension' &&
           value.extType === 'topos.external-agent.message' &&
           value.payload.text === 'PUBLIC_RESULT',
+      ),
+    ).toBe(true);
+    expect(
+      envelopes.some(
+        (event) =>
+          event.type === 'frame' &&
+          event.sessionId === 'owner' &&
+          JSON.stringify(event.frame).includes('PUBLIC_RESULT'),
       ),
     ).toBe(true);
   } finally {

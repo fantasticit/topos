@@ -6,6 +6,7 @@ import { continuationPolicyOf, type ContinuationPolicy } from './continuation-po
 
 export const EXTERNAL_AGENT_NAMESPACE = 'topos.external-agent';
 export interface ExternalAgentConfig {
+  readonly incrementalContext?: boolean;
   readonly continuation?: ContinuationPolicy;
   readonly version: 1;
   readonly profiles: readonly AgentProfile[];
@@ -66,6 +67,9 @@ export function externalConfigOf(
     version: 1,
     profiles,
     checks: checksOf(value.checks, profiles),
+    ...(typeof value.incrementalContext === 'boolean'
+      ? { incrementalContext: value.incrementalContext }
+      : {}),
     ...(value.continuation === undefined
       ? {}
       : { continuation: continuationPolicyOf(value.continuation) }),
@@ -78,6 +82,13 @@ export function updateContinuationPolicy(docs: DocStore, raw: unknown) {
   }
   const continuation = continuationPolicyOf(raw);
   return updateExternalConfig(docs, (config) => ({ ...config, continuation }));
+}
+
+export function updateIncrementalContext(docs: DocStore, enabled: unknown) {
+  if (typeof enabled !== 'boolean') {
+    throw new Error('请指定是否启用增量上下文。');
+  }
+  return updateExternalConfig(docs, (config) => ({ ...config, incrementalContext: enabled }));
 }
 
 /**

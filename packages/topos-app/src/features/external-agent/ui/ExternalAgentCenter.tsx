@@ -15,12 +15,17 @@ import {
   type Availability,
 } from '../model/types.js';
 import styles from './external-agent.module.css';
+import { ContextPolicyForm } from './ContextPolicyForm.js';
+import { IncrementalContextSetting } from './IncrementalContextSetting.js';
+import type { ContextPolicy } from '../model/monitor.js';
 
 export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
   const [profiles, setProfiles] = useState<readonly ExternalProfile[]>([]);
   const [checks, setChecks] = useState<readonly ExternalCheck[]>([]);
   const [error, setError] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [policy, setPolicy] = useState<ContextPolicy>();
+  const [incremental, setIncremental] = useState<boolean>();
   useEffect(() => {
     let disposed = false;
     void props.port
@@ -29,6 +34,8 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
         if (!disposed) {
           setProfiles(catalog.profiles);
           setChecks(catalog.checks);
+          setPolicy(catalog.continuation);
+          setIncremental(catalog.incrementalContext);
         }
       })
       .catch((failure: unknown) => {
@@ -78,6 +85,10 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
         </Popover>
       </header>
       {error ? <Alert type="error" title={error} /> : null}
+      {policy ? <ContextPolicyForm policy={policy} port={props.port} /> : null}
+      {incremental === undefined ? null : (
+        <IncrementalContextSetting enabled={incremental} port={props.port} />
+      )}
       <div className={styles.grid}>
         {profiles.map((profile) => (
           <ProfileCard

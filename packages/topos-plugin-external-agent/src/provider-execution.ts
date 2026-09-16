@@ -33,6 +33,7 @@ export async function executeProvider(
       cwd: task.directory.cwd,
       prompt,
       preparePrompt,
+      canRebuildContext: task.delivery === 'conversation' && options.contextPacket !== undefined,
       signal,
       emit,
       ...(task.providerSessionId === undefined ? {} : { sessionId: task.providerSessionId }),

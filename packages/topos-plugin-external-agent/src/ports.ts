@@ -84,6 +84,8 @@ export type ProviderEvent =
   | { readonly kind: 'terminal'; readonly status: 'completed' | 'failed' | 'cancelled' };
 
 export interface ProviderTurn {
+  /** 调用方确认能从持久记录重建上下文时，才允许恢复失败后新建会话。 */
+  readonly canRebuildContext?: boolean;
   readonly purpose?: 'summary' | 'summary-repair';
   readonly bridge?: import('./message-tools.js').MessageBridge;
   /** 在同一执行连接内检查恢复状态后才装配本轮上下文。 */

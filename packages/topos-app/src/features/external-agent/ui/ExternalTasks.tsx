@@ -7,6 +7,8 @@ import {
   type ExternalTaskView,
 } from '../model/types.js';
 import { ExternalTaskDetails } from './ExternalTaskDetails.js';
+import { WorkspaceMonitor } from './WorkspaceMonitor.js';
+import { ParticipantRow } from './ParticipantRow.js';
 import styles from './external-agent.module.css';
 
 export function ExternalTasks(props: {
@@ -17,26 +19,28 @@ export function ExternalTasks(props: {
   onConfigure?: (() => void) | undefined;
 }) {
   const [selected, setSelected] = useState<string>();
+  const [overview, setOverview] = useState(false);
   const task = props.tasks.find((item) => item.id === selected);
-  if (props.tasks.length === 0) {
+  if (props.tasks.length === 0 && !props.port.scopeId) {
     return null;
   }
   return (
     <section className={styles.tasks} aria-label="外部任务">
+      {props.port.scopeId ? (
+        <Button type="text" size="small" onClick={() => setOverview(true)}>
+          工作区运行总览
+        </Button>
+      ) : null}
+      {props.port.connected?.() === false ? <p>连接已断开，显示最后收到的状态。</p> : null}
       {props.tasks.map((item) =>
         item.delivery === 'conversation' ? (
-          <div key={item.id} className={styles.inlineTask} data-external-task={item.id}>
-            <Button
-              type="text"
-              size="small"
-              onClick={() => setSelected(item.id)}
-              aria-label={`查看 ${item.profile.name} 执行详情`}
-            >
-              {item.profile.name} · 执行记录与差异
-            </Button>
-            {item.queue.length > 0 ? (
-              <span className={styles.taskMeta}>排队 {item.queue.length}</span>
-            ) : null}
+          <div key={item.id}>
+            <ParticipantRow
+              task={item}
+              port={props.port}
+              sessionId={props.sessionId}
+              onDetails={() => setSelected(item.id)}
+            />
             {item.status === 'failed' && props.onConfigure ? (
               <Button
                 type="text"
@@ -96,6 +100,13 @@ export function ExternalTasks(props: {
           sessionId={props.sessionId}
           task={task}
           onClose={() => setSelected(undefined)}
+        />
+      ) : null}
+      {overview ? (
+        <WorkspaceMonitor
+          port={props.port}
+          onOpen={props.onOpen}
+          onClose={() => setOverview(false)}
         />
       ) : null}
     </section>

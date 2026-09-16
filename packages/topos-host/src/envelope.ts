@@ -7,6 +7,15 @@ import {
 
 import type { AgentEnvelope, SessionPhase } from './types.js';
 
+export function broadcastEnvelope(
+  listeners: Iterable<(envelope: AgentEnvelope) => void>,
+  envelope: AgentEnvelope,
+): void {
+  for (const listener of listeners) {
+    deliverEnvelope(listener, envelope);
+  }
+}
+
 export function parseEnvelope(raw: unknown): AgentEnvelope {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new Error('信封必须是对象。');

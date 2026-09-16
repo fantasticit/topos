@@ -6,6 +6,8 @@ import { openSessionContext, type AgentEvent, type SessionContext } from '@topos
 import { createServerJournal, type ServerJournal } from '@topos/core/protocol';
 import {
   createExternalService,
+  createExternalMonitor,
+  externalMessageEvent,
   createExternalRecovery,
   cleanupExternalResources,
   disposeExternalPool,
@@ -177,6 +179,11 @@ function createRuntime(host: ToposHost) {
    * `supervisor.dispose()` 收得干净——各造一份的话，成员起的那些进程没有任何人认得。
    */
   const adapters = adaptersOf(supervisor, env);
+  const monitor = createExternalMonitor(
+    host.lifecycleId,
+    (workspaceId) => service.manager.repository.list(undefined, workspaceId),
+    (workspaceId, version) => host.emitExternalMonitor(workspaceId, version),
+  );
   const presentation = createExternalPresentation({
     openSession,
     emit: (task, event) => emitConversationFrame(host, task, event),
@@ -196,6 +203,7 @@ function createRuntime(host: ToposHost) {
     adapters,
     bridgeFactory: (handler) => openConfiguredMessageBridge(handler, env),
     authorizeHandoff: handoffAuthorizer(host),
+    publishedMessage: publishedMessageEmitter(host),
     openSession,
     observeExecution: presentation.observe,
     resultReady: presentation.complete,
@@ -209,6 +217,7 @@ function createRuntime(host: ToposHost) {
       return (event) => host.emitFrame(task.ownerSessionId, target.event(event));
     },
     notify: (task, event) => {
+      monitor.record(task);
       if (
         task.delivery === 'conversation' &&
         (event?.kind === 'error' || event?.kind === 'terminal')
@@ -226,6 +235,7 @@ function createRuntime(host: ToposHost) {
   let closing: Promise<void> | undefined;
   return {
     ...service,
+    monitor,
     adapters,
     memberTaskRunner: memberTaskRunnerOf(service.manager),
     openSession,
@@ -238,15 +248,7 @@ function createRuntime(host: ToposHost) {
       profiles,
       createConversationChild,
     ),
-    async list() {
-      const config = await readExternalConfig(host.process.docs);
-      return Promise.all(
-        config.profiles.map(async (profile) => ({
-          ...profile,
-          availability: await checkExternalProfile(profile, supervisor, env, host.process.home),
-        })),
-      );
-    },
+    list: () => listCheckedProfiles(host, supervisor, env),
     async check(profileId: string) {
       const profile = await externalProfile(host, profileId);
       return checkExternalProfile(profile, supervisor, env, host.process.home);
@@ -265,6 +267,29 @@ function createRuntime(host: ToposHost) {
       return closing;
     },
   };
+}
+
+function publishedMessageEmitter(host: ToposHost) {
+  return (task: ExternalTask, message: { id: string; text: string }) =>
+    emitConversationFrame(
+      host,
+      task,
+      externalMessageEvent(message.id, task.profile.name, message.text, true, true),
+    );
+}
+
+async function listCheckedProfiles(
+  host: ToposHost,
+  supervisor: ReturnType<typeof createNodeProcessSupervisor>,
+  env: Record<string, string>,
+) {
+  const config = await readExternalConfig(host.process.docs);
+  return Promise.all(
+    config.profiles.map(async (profile) => ({
+      ...profile,
+      availability: await checkExternalProfile(profile, supervisor, env, host.process.home),
+    })),
+  );
 }
 
 async function externalProfile(host: ToposHost, profileId: string) {

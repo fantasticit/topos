@@ -10,6 +10,12 @@ export function projectConversationTextReplay(
   event: Extract<SessionEvent, { type: 'extension' }>,
   messageId: string,
 ): AgentEvent[] | undefined {
+  if (event.extType === 'topos.external-agent.message' && typeof event.payload.text === 'string') {
+    return [
+      { type: 'message.delta', messageId, channel: 'answer', text: event.payload.text },
+      { type: 'message.end', messageId, channel: 'answer' },
+    ];
+  }
   if (
     event.extType !== EXTERNAL_RESULT_EVENT ||
     event.payload.delivery !== 'conversation' ||
@@ -27,6 +33,20 @@ export function projectConversationReplay(
   event: Extract<SessionEvent, { type: 'extension' }>,
   messageId: string,
 ) {
+  if (event.extType === 'topos.external-agent.message' && typeof event.payload.text === 'string') {
+    return [
+      externalReplayFrame(
+        externalMessageEvent(
+          typeof event.payload.key === 'string' ? event.payload.key : messageId,
+          typeof event.payload.author === 'string' ? event.payload.author : '外部 Agent',
+          event.payload.text,
+          true,
+          true,
+        ),
+        typeof event.payload.instructionId === 'string' ? event.payload.instructionId : undefined,
+      ),
+    ];
+  }
   if (
     event.extType === 'topos.external-agent.frame' &&
     typeof event.payload.event === 'object' &&

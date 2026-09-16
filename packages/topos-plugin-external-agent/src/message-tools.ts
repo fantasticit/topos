@@ -36,6 +36,28 @@ export const MESSAGE_TOOLS = [
         targets: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string' } },
         parallel: { type: 'boolean' },
         expected: { type: 'string' },
+        dependencies: {
+          type: 'array',
+          maxItems: 8,
+          items: { type: 'string' },
+          description: '当前对话中已完成的依赖任务标识；未完成依赖会拒绝交接。',
+        },
+        messages: {
+          type: 'array',
+          maxItems: 32,
+          items: { type: 'string' },
+          description: 'conversation_read 返回的公开消息标识。',
+        },
+        files: {
+          type: 'array',
+          maxItems: 16,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['path'],
+            properties: { path: { type: 'string' }, revision: { type: 'string' } },
+          },
+        },
       },
     },
   },

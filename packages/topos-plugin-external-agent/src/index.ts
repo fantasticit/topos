@@ -74,3 +74,9 @@ export {
   type ContinuationPolicy,
 } from './continuation-policy.js';
 export type { ContinuationRecord } from './continuation-types.js';
+export {
+  createExternalMonitor,
+  type MonitorSnapshot,
+  type MonitorQuery,
+  type ExternalMonitorItem,
+} from './monitor.js';

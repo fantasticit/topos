@@ -1,4 +1,6 @@
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { monitorPort } from './monitor-port.js';
+import type { ContextPolicy } from '../model/monitor.js';
 import type {
   ExternalAgentPort,
   ExternalAgentCatalog,
@@ -21,11 +23,16 @@ export function createExternalAgentPort(
   const call = bridge.call.bind(bridge);
   const scope = workspaceId === undefined || workspaceId === '' ? {} : { workspaceId };
   return {
+    ...monitorPort(bridge, workspaceId),
     ...(bridge.subscribe === undefined
       ? {}
       : {
           watch(sessionId: string, changed: () => void) {
             return bridge.subscribe((envelope) => {
+              if (envelope.type === 'external-monitor' && envelope.workspaceId === workspaceId) {
+                changed();
+                return;
+              }
               if (!('sessionId' in envelope) || envelope.sessionId !== sessionId) {
                 return;
               }
@@ -41,20 +48,7 @@ export function createExternalAgentPort(
             });
           },
         }),
-    async list(): Promise<ExternalAgentCatalog> {
-      const result = (await call('external-agent.list')) as {
-        profiles?: unknown;
-        checks?: unknown;
-      };
-      if (!Array.isArray(result?.profiles)) {
-        throw new Error('外部 Agent 配置响应无效，请检查后台服务版本后重试。');
-      }
-      return {
-        profiles: result.profiles as ExternalProfile[],
-        // 旧版宿主不回这一格。**当成"还没查过"，不当成错误**：档案本身是好的。
-        checks: Array.isArray(result.checks) ? (result.checks as ExternalCheck[]) : [],
-      };
-    },
+    list: () => readCatalog(call),
     async upsert(profile) {
       await call('external-agent.upsert', { profile });
     },
@@ -109,5 +103,25 @@ export function createExternalAgentPort(
     async cancel(sessionId, taskId) {
       await call('external-agent.cancel', { ...scope, sessionId, taskId });
     },
+  };
+}
+
+async function readCatalog(call: HostBridge['call']): Promise<ExternalAgentCatalog> {
+  const result = (await call('external-agent.list')) as {
+    profiles?: unknown;
+    checks?: unknown;
+    continuation?: ContextPolicy;
+    incrementalContext?: boolean;
+  };
+  if (!Array.isArray(result?.profiles)) {
+    throw new Error('外部 Agent 配置响应无效，请检查后台服务版本后重试。');
+  }
+  return {
+    profiles: result.profiles as ExternalProfile[],
+    checks: Array.isArray(result.checks) ? (result.checks as ExternalCheck[]) : [],
+    ...(result.continuation ? { continuation: result.continuation } : {}),
+    ...(typeof result.incrementalContext === 'boolean'
+      ? { incrementalContext: result.incrementalContext }
+      : {}),
   };
 }

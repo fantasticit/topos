@@ -8,6 +8,7 @@ import type {
 } from '../ports.js';
 import { CodexEvents } from './codex-events.js';
 import { JsonRpc } from './json-rpc.js';
+import { prepareCodexSession } from './codex-session.js';
 import { errorText, EventDelivery, providerEnvironment, record } from './shared.js';
 
 export function createCodexAdapter(
@@ -56,7 +57,7 @@ function codexWritableRoots(access: ExternalAccess | undefined): {
   return { config: { sandbox_workspace_write: { writable_roots: [...roots] } } };
 }
 
-async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn): Promise<string> {
+async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn) {
   await rpc.request('initialize', {
     clientInfo: { name: 'topos', title: 'Topos', version: '0.0.1' },
     capabilities: { experimentalApi: false },
@@ -78,27 +79,23 @@ async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn)
     ...codexWritableRoots(turn.access),
     ...(turn.profile.model === undefined ? {} : { model: turn.profile.model }),
   };
-  const response = await rpc.request(
-    turn.sessionId === undefined ? 'thread/start' : 'thread/resume',
-    {
-      ...common,
-      ...(summaryConfig ? { config: summaryConfig } : {}),
-      ...(turn.bridge
-        ? {
-            config: {
-              ...record(common.config),
-              'mcp_servers.topos_conversation': {
-                url: turn.bridge.url,
-                bearer_token_env_var: 'TOPOS_BRIDGE_TOKEN',
-              },
+  const { response, continuity } = await prepareCodexSession(rpc, turn, {
+    ...common,
+    ...(summaryConfig ? { config: summaryConfig } : {}),
+    ...(turn.bridge
+      ? {
+          config: {
+            ...record(common.config),
+            'mcp_servers.topos_conversation': {
+              url: turn.bridge.url,
+              bearer_token_env_var: 'TOPOS_BRIDGE_TOKEN',
             },
-          }
-        : {}),
-      ...(turn.sessionId === undefined ? {} : { threadId: turn.sessionId }),
-    },
-  );
+          },
+        }
+      : {}),
+  });
   const id = record(response.thread).id;
-  if (typeof id !== 'string' || (turn.sessionId !== undefined && id !== turn.sessionId)) {
+  if (typeof id !== 'string') {
     throw new Error('外部程序返回了无效或不匹配的线程标识。');
   }
   events.threadId = id;
@@ -109,7 +106,7 @@ async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn)
     });
   }
   await turn.emit({ kind: 'session', sessionId: id });
-  return id;
+  return { id, continuity };
 }
 
 /** 先读服务器名再逐个停用，避免只读文件沙箱之外仍有可写远程工具。 */
@@ -122,7 +119,8 @@ async function summaryConfigOf(rpc: JsonRpc): Promise<Record<string, unknown>> {
   const config: Record<string, unknown> = {
     web_search: 'disabled',
     'apps._default.enabled': false,
-    'mcp_servers.topos_conversation.enabled': false,
+    // CLI 即使禁用也校验传输定义；不能凭空构造只有 enabled 的服务器。
+    'mcp_servers.topos_conversation': { enabled: false, url: 'http://127.0.0.1:1/mcp' },
   };
   for (const name of Object.keys(servers)) {
     if (!/^[a-zA-Z0-9_-]+$/u.test(name)) {
@@ -254,10 +252,10 @@ async function modelEffort(
 }
 
 async function startTurn(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn): Promise<void> {
-  const id = await initialize(rpc, events, turn);
+  const { id, continuity } = await initialize(rpc, events, turn);
   const prompt = turn.preparePrompt
     ? await turn.preparePrompt({
-        continuity: turn.sessionId === undefined ? 'fresh' : 'resumed',
+        continuity,
         sessionId: id,
       })
     : turn.prompt;
