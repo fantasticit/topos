@@ -1,7 +1,7 @@
 import { ExecutionLogTimeline } from './ExecutionLogTimeline.js';
 import { ExternalTurnInfo } from './ExternalTurnInfo.js';
 import { ExternalContext } from './ExternalContext.js';
-import { useInspectedTask } from '../model/use-inspected-task.js';
+import { useInspectedTask } from '../application/use-inspected-task.js';
 import { retryTextOf, retryDisabled } from '../model/task-view.js';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Tabs } from 'antd';

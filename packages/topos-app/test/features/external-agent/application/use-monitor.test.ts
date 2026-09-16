@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useMonitor } from '@/features/external-agent/model/use-monitor.js';
+import { useMonitor } from '@/features/external-agent/application/use-monitor.js';
 import type { ExternalAgentPort } from '@/features/external-agent/model/types.js';
 import type { MonitorItem, MonitorSnapshot } from '@/features/external-agent/model/monitor.js';
 afterEach(cleanup);

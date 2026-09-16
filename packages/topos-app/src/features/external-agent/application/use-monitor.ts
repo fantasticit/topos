@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ExternalAgentPort } from './types.js';
+import type { ExternalAgentPort } from '../model/types.js';
 import {
   mergeMonitorItems,
   type MonitorItem,
   type MonitorSnapshot,
   type MonitorQuery,
-} from './monitor.js';
+} from '../model/monitor.js';
 
 export function useMonitor(port: ExternalAgentPort) {
   const [items, setItems] = useState<readonly MonitorItem[]>([]);

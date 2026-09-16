@@ -9,7 +9,7 @@ import {
   modelLabel,
   type MonitorItem,
 } from '../model/monitor.js';
-import { useMonitor } from '../model/use-monitor.js';
+import { useMonitor } from '../application/use-monitor.js';
 import { ContextReading } from './ContextReading.js';
 import { ExternalTaskDetails } from './ExternalTaskDetails.js';
 import styles from './monitor.module.css';

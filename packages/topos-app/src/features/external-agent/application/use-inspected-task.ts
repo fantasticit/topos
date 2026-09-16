@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ExternalAgentPort, ExternalTaskView } from './types.js';
+import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
 
 export function useInspectedTask(
   port: ExternalAgentPort,
