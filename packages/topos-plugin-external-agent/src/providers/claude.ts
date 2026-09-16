@@ -211,7 +211,7 @@ export function createClaudeAdapter(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
 ): ProviderAdapter {
-  return { run: (turn) => runClaude(supervisor, env, turn) };
+  return { preparesSession: true, run: (turn) => runClaude(supervisor, env, turn) };
 }
 
 async function runClaude(
@@ -262,7 +262,10 @@ async function runClaude(
     if (turn.signal.aborted) {
       await child.stop();
     } else {
-      await child.write(turn.prompt);
+      const prompt = turn.preparePrompt
+        ? await turn.preparePrompt({ continuity: turn.sessionId ? 'unknown' : 'fresh' })
+        : turn.prompt;
+      await child.write(prompt);
       child.end();
     }
     exit = await child.exited;

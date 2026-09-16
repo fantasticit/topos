@@ -14,7 +14,7 @@ export function createCodexAdapter(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
 ): ProviderAdapter {
-  return { run: (turn) => runCodex(supervisor, env, turn) };
+  return { preparesSession: true, run: (turn) => runCodex(supervisor, env, turn) };
 }
 
 /**
@@ -202,12 +202,18 @@ async function modelEffort(
 
 async function startTurn(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn): Promise<void> {
   const id = await initialize(rpc, events, turn);
+  const prompt = turn.preparePrompt
+    ? await turn.preparePrompt({
+        continuity: turn.sessionId === undefined ? 'fresh' : 'resumed',
+        sessionId: id,
+      })
+    : turn.prompt;
   // **档案上写了就用档案的**：那是用户自己选的；没写才回退到这个模型的默认推理档。
   const effort = turn.profile.effort ?? (await modelEffort(rpc, turn.profile.model));
   events.start();
   const response = await rpc.request('turn/start', {
     threadId: id,
-    input: [{ type: 'text', text: turn.prompt }],
+    input: [{ type: 'text', text: prompt }],
     ...(effort === undefined ? {} : { effort }),
   });
   const turnId = record(response.turn).id;

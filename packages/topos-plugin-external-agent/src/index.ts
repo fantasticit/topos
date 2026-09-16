@@ -56,3 +56,12 @@ export type {
   ExecutionPhase,
 } from './observation.js';
 export { PROVIDER_CAPABILITIES, type ProviderCapabilities } from './provider-capabilities.js';
+export {
+  buildContextPacket,
+  type ContextPacket,
+  type ContextDeliveryState,
+  type SessionContinuity,
+} from './context-packet.js';
+export { readConversation, type ConversationReadRequest } from './conversation-read.js';
+export type { DeliveryReceipt } from './task-input.js';
+export { resumeExternalDelivery } from './delivery-resolution.js';

@@ -1,4 +1,10 @@
-import { EXTERNAL_LANGUAGE_DIRECTIVE } from './conversation-context.js';
+import {
+  prepareInstruction,
+  acknowledgeProviderEvent,
+  deliveryReceipt,
+  settledTurn,
+} from './task-input.js';
+import type { SessionContinuity } from './context-packet.js';
 import { workspacePrefix, scopeKey } from './scope.js';
 import { deliversToOwnerInbox } from './delivery.js';
 import type { ProviderEvent, ProviderResult } from './ports.js';
@@ -54,6 +60,7 @@ export async function executeInstruction(
       data: event,
     });
     current = await observe(current, event);
+    current = await acknowledgeProviderEvent(context, current, event, instructionId);
     if (event.kind === 'session') {
       current = await repository.patch(taskId, { providerSessionId: event.sessionId });
     }
@@ -86,17 +93,19 @@ export async function executeInstruction(
        * 这条 RPC、Gemini 的参数表里也没有对应项，而本仓对 Codex 的参数只有二手证据。
        * 轮次文本是三家都一定收得到的那一格。
        */
-      const body =
-        current.delivery === 'conversation' && options.conversationPrompt !== undefined
-          ? await options.conversationPrompt(current, instruction.text)
-          : instruction.text;
-      const prompt = `${body}\n\n${EXTERNAL_LANGUAGE_DIRECTIVE}`;
-      current = await recordInput(context, current, instruction, prompt);
+      const adapter = options.adapters[current.profile.provider];
+      const preparePrompt = async ({ continuity }: { continuity: SessionContinuity }) => {
+        const prepared = await prepareInstruction(context, current, instruction, continuity);
+        current = prepared.task;
+        return prepared.prompt;
+      };
+      const prompt = adapter.preparesSession ? '' : await preparePrompt({ continuity: 'unknown' });
       await options.audit(current, 'external-agent.start', 'succeeded');
-      return options.adapters[current.profile.provider].run({
+      return adapter.run({
         profile: current.profile,
         cwd: current.directory.cwd,
         prompt,
+        preparePrompt,
         ...(current.providerSessionId === undefined
           ? {}
           : { sessionId: current.providerSessionId }),
@@ -122,9 +131,8 @@ export async function executeInstruction(
   if (result.error !== undefined && result.error !== reportedError) {
     await emit({ kind: 'error', message: result.error });
   }
-  const terminal: ProviderEvent = { kind: 'terminal', status: result.status };
   if (!terminalRecorded) {
-    await emit(terminal);
+    await emit({ kind: 'terminal', status: result.status });
   }
   const text =
     output.join('') + (outputLength >= 1024 * 1024 ? '\n输出过长，完整内容见任务日志。' : '');
@@ -233,17 +241,16 @@ async function finish(
           : {}),
         result: blob,
         turns: (latest.turns ?? []).map((turn) =>
-          turn.id === instruction.id
-            ? {
-                ...turn,
-                status: result.status,
-                finishedAt: Date.now(),
-                ...(result.usage ? { usage: result.usage } : {}),
-                ...(latest.observation ? { observation: latest.observation } : {}),
-              }
-            : turn,
+          turn.id === instruction.id ? settledTurn(turn, result, latest) : turn,
         ),
         status: settledTaskStatus(latest, result, continueQueue),
+        deliveryBlocked:
+          (result.status === 'failed' &&
+            latest.turns?.some(
+              (turn) =>
+                turn.id === instruction.id && deliveryReceipt(turn, result).status === 'uncertain',
+            )) ??
+          false,
         ...(result.error === undefined ? {} : { error: result.error }),
         ...(result.sessionId === undefined ? {} : { providerSessionId: result.sessionId }),
         updatedAt: Date.now(),
@@ -268,6 +275,15 @@ function settledTaskStatus(
 ): ExternalTask['status'] {
   if (task.status === 'interrupted') {
     return 'interrupted';
+  }
+  if (
+    result.status === 'failed' &&
+    task.turns?.some(
+      (turn) =>
+        turn.id === task.current?.id && deliveryReceipt(turn, result).status === 'uncertain',
+    )
+  ) {
+    return 'failed';
   }
   if (task.queue.length > 0 && (result.status !== 'cancelled' || continueQueue)) {
     return 'queued';
@@ -316,36 +332,4 @@ async function claimInstruction(
     );
   });
   return claimed ? current : undefined;
-}
-
-async function recordInput(
-  context: TaskExecutionContext,
-  task: ExternalTask,
-  instruction: TaskInstruction,
-  prompt: string,
-): Promise<ExternalTask> {
-  const { options, repository } = context;
-  // 在任何 CLI 输入写入之前记下完整文本。
-  await options.journal.append(task, {
-    kind: 'input',
-    at: Date.now(),
-    instructionId: instruction.id,
-    text: prompt,
-  });
-  const input = await options.journal.result(prompt);
-  return repository.patch(task.id, {
-    observation: {
-      version: (task.observation?.version ?? 0) + 1,
-      generation: 0,
-      instructionId: instruction.id,
-      phase: 'starting',
-      health: 'unknown',
-      lastActivityAt: Date.now(),
-      sent: { characters: prompt.length, bytes: Buffer.byteLength(prompt, 'utf8') },
-    },
-    turns: [
-      ...(task.turns ?? []),
-      { id: instruction.id, text: instruction.text, at: Date.now(), input, status: 'running' },
-    ],
-  });
 }
