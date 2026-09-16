@@ -84,6 +84,7 @@ export type ProviderEvent =
   | { readonly kind: 'terminal'; readonly status: 'completed' | 'failed' | 'cancelled' };
 
 export interface ProviderTurn {
+  readonly bridge?: import('./message-tools.js').MessageBridge;
   /** 在同一执行连接内检查恢复状态后才装配本轮上下文。 */
   readonly preparePrompt?: (session: {
     readonly continuity: import('./context-packet.js').SessionContinuity;

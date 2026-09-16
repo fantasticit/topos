@@ -191,6 +191,9 @@ function claudeArgs(turn: ProviderTurn): string[] {
   if (turn.sessionId !== undefined) {
     args.push('--resume', turn.sessionId);
   }
+  if (turn.bridge?.claudeConfigPath) {
+    args.push('--mcp-config', turn.bridge.claudeConfigPath);
+  }
   if (turn.profile.model !== undefined) {
     args.push('--model', turn.profile.model);
   }

@@ -68,7 +68,12 @@ async function runGemini(
     command: turn.profile.command,
     args,
     cwd: turn.cwd,
-    env: providerEnvironment(env),
+    env: {
+      ...providerEnvironment(env),
+      ...(turn.bridge?.geminiSettingsPath
+        ? { GEMINI_CLI_SYSTEM_DEFAULTS_PATH: turn.bridge.geminiSettingsPath }
+        : {}),
+    },
     stdout(bytes) {
       if (parseError) {
         return;

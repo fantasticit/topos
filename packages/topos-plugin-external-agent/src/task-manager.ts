@@ -8,10 +8,12 @@ import type {
   DispatchExternalTask,
   ExternalManagerOptions,
   ExternalTask,
+  TaskInstruction,
 } from './task-types.js';
 import { applyWork, createInstructionWork } from './task-work.js';
 import { executeInstruction } from './task-execution.js';
 import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
+import { recoverHandoffs } from './handoff-recovery.js';
 import {
   failInstruction,
   interruptOwnedTasks,
@@ -108,6 +110,7 @@ export class ExternalManager {
           text,
           at,
           ...(request.inputId === undefined ? {} : { inputId: request.inputId }),
+          ...(request.chain === undefined ? {} : { chain: request.chain }),
         },
       ],
     };
@@ -183,6 +186,10 @@ export class ExternalManager {
     }
   }
 
+  public isExecuting(id: string): boolean {
+    return this.active.has(id) || this.starting.has(id) || this.scheduled.has(id);
+  }
+
   public async next(task: ExternalTask): Promise<void> {
     const instruction = task.queue.find((entry) => entry.id !== this.editing.get(task.id));
     if (
@@ -249,6 +256,7 @@ export class ExternalManager {
     authorize: AuthorizeTask,
     inputId?: string,
     workspaceId?: string,
+    chain?: TaskInstruction['chain'],
   ): Promise<ExternalTask> {
     let task = await this.repository.get(id, owner, workspaceId);
     this.assertOwner(task);
@@ -261,6 +269,7 @@ export class ExternalManager {
       task = await this.repository.get(id, owner, workspaceId);
     }
     const instruction = {
+      ...(chain === undefined ? {} : { chain }),
       ...(inputId === undefined ? {} : { inputId }),
       id: randomUUID(),
       workId: randomUUID(),
@@ -469,6 +478,7 @@ export class ExternalManager {
       '上次执行已中断。原会话与工作目录已保留；请重新授权并提交后续指令。',
     );
     await reconcileTerminalWork(this.repository, this.options);
+    await recoverHandoffs(this.repository, this.options.lifecycleId, this.options.ownerAlive);
   }
 }
 

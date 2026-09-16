@@ -35,6 +35,9 @@ export function projectExternalResult(event: ExtensionEvent): Projection {
 }
 
 export function registerExternalProjection(): void {
+  if (!modelVisibleKeys().includes('topos.external-agent.message')) {
+    registerModelVisibleEvent('topos.external-agent.message', projectExternalResult);
+  }
   if (!modelVisibleKeys().includes(EXTERNAL_RESULT_EVENT)) {
     registerModelVisibleEvent(EXTERNAL_RESULT_EVENT, projectExternalResult);
   }

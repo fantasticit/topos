@@ -15,6 +15,7 @@ export type ExternalTaskStatus =
   | 'cancelled'
   | 'interrupted';
 export interface TaskInstruction {
+  readonly chain?: { readonly rootId: string; readonly depth: number };
   readonly inputId?: string;
   readonly id: string;
   readonly text: string;
@@ -47,6 +48,8 @@ export interface ExternalTurnSummary {
  */
 export type ExternalTaskOrigin = 'member';
 export interface ExternalTask {
+  readonly handoffs?: readonly import('./conversation-messaging.js').HandoffReceipt[];
+  readonly handoffsPaused?: boolean;
   readonly deliveryBlocked?: boolean;
   readonly contextDelivery?: import('./context-packet.js').ContextDeliveryState;
   readonly observation?: import('./observation.js').ExternalAgentObservation;
@@ -122,6 +125,12 @@ export interface TaskAuthorization {
 }
 export type AuthorizeTask = (request: TaskAuthorization) => Promise<boolean>;
 export interface ExternalManagerOptions {
+  readonly openBridge?: (
+    task: ExternalTask,
+    instruction: TaskInstruction,
+    signal: AbortSignal,
+  ) => Promise<import('./message-tools.js').MessageBridge | undefined>;
+  readonly afterInstruction?: (task: ExternalTask, instruction: TaskInstruction) => Promise<void>;
   readonly userId: string;
   readonly docs: DocStore;
   readonly journal: TaskJournal;
@@ -150,6 +159,7 @@ export interface ExternalManagerOptions {
   ) => Promise<void>;
 }
 export interface DispatchExternalTask {
+  readonly chain?: TaskInstruction['chain'];
   /** 见 {@link ExternalTaskOrigin}。缺省即「用户 @ 出来的那一次」。 */
   readonly origin?: ExternalTaskOrigin;
   /** 见 {@link ExternalTask.member}。只有成员派出的那条任务写它。 */

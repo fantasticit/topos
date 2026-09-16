@@ -77,6 +77,17 @@ async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn)
     turn.sessionId === undefined ? 'thread/start' : 'thread/resume',
     {
       ...common,
+      ...(turn.bridge
+        ? {
+            config: {
+              ...record(common.config),
+              'mcp_servers.topos_conversation': {
+                url: turn.bridge.url,
+                bearer_token_env_var: 'TOPOS_BRIDGE_TOKEN',
+              },
+            },
+          }
+        : {}),
       ...(turn.sessionId === undefined ? {} : { threadId: turn.sessionId }),
     },
   );
@@ -107,7 +118,10 @@ async function runCodex(
     // stdio 是 app-server 的跨版本缺省；不依赖较新版本才公开的 `--listen` 参数。
     args: ['app-server'],
     cwd: turn.cwd,
-    env: providerEnvironment(env),
+    env: {
+      ...providerEnvironment(env),
+      ...(turn.bridge ? { TOPOS_BRIDGE_TOKEN: turn.bridge.token } : {}),
+    },
     stdout(bytes) {
       try {
         parser.push(bytes);

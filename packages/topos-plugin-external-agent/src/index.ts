@@ -65,3 +65,5 @@ export {
 export { readConversation, type ConversationReadRequest } from './conversation-read.js';
 export type { DeliveryReceipt } from './task-input.js';
 export { resumeExternalDelivery } from './delivery-resolution.js';
+export type { AuthorizeTask } from './task-types.js';
+export { waitExternalConversation } from './conversation-wait.js';

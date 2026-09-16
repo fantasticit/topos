@@ -24,6 +24,7 @@ export function parseAgentAddress(text: string): AgentAddress | undefined {
 }
 
 export interface ConversationCommand {
+  readonly chain?: import('./task-types.js').TaskInstruction['chain'];
   readonly ownerSessionId: string;
   readonly workspaceId: string;
   readonly agent: string;
@@ -101,6 +102,7 @@ async function submitConversation(
       authorize,
       request.inputId,
       request.workspaceId,
+      request.chain,
     );
   }
   return manager.dispatch(
@@ -112,6 +114,7 @@ async function submitConversation(
       project: request.project,
       text: request.text,
       delivery: 'conversation',
+      ...(request.chain === undefined ? {} : { chain: request.chain }),
       ...(request.inputId === undefined ? {} : { inputId: request.inputId }),
     },
     authorize,
