@@ -6,6 +6,9 @@
  * 原名去搜，编出来的名字连查都没法查。
  */
 const TOOL_LABELS: Readonly<Record<string, string>> = {
+  conversation_read: '读取对话',
+  agent_post_message: '发布消息',
+  agent_handoff: '交接任务',
   external_agent_list: '查看外部 Agent',
   external_agent_dispatch: '委派外部任务',
   external_agent_send: '追加外部指令',
