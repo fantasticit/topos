@@ -179,6 +179,9 @@ export function memberIdentityOf(member: string, expert: string): AgentIdentity 
 
 /** 这些工具是**同一件事**的不同动作，必须共用一个身份。 */
 const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
+  conversation_read: { tone: 'violet', icon: 'messages-square' },
+  agent_post_message: { tone: 'violet', icon: 'messages-square' },
+  agent_handoff: { tone: 'violet', icon: 'messages-square' },
   external_agent_list: { tone: 'violet', icon: 'bot' },
   external_agent_dispatch: { tone: 'violet', icon: 'bot' },
   external_agent_send: { tone: 'violet', icon: 'messages-square' },
