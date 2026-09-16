@@ -50,3 +50,9 @@ export {
   cleanupExternalResources,
   disposeExternalPool,
 } from './runtime-lifecycle.js';
+export type {
+  ExternalAgentObservation,
+  ContextMeasurement,
+  ExecutionPhase,
+} from './observation.js';
+export { PROVIDER_CAPABILITIES, type ProviderCapabilities } from './provider-capabilities.js';

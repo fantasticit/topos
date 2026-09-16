@@ -8,6 +8,7 @@ import type {
   TaskInstruction,
 } from './task-types.js';
 import { record } from './providers/shared.js';
+import { reconcileTaskObservation } from './observation.js';
 
 class MissingTaskError extends Error {}
 
@@ -132,6 +133,7 @@ export class TaskRepository {
   }
   public async save(task: ExternalTask, event: TaskEvent): Promise<ExternalTask> {
     this.assertScope(task);
+    task = reconcileTaskObservation(task);
     await this.options.journal.append(
       task,
       event.kind === 'state' ? { ...event, data: task } : event,

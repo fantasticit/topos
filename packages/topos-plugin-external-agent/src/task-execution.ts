@@ -8,6 +8,7 @@ import { settleInstruction } from './task-work.js';
 import { errorText } from './providers/shared.js';
 import { cancelBeforeStart, settlePending } from './task-lifecycle.js';
 import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
+import { createTaskObservation } from './task-observation.js';
 
 export interface TaskExecutionContext {
   readonly options: ExternalManagerOptions;
@@ -44,6 +45,7 @@ export async function executeInstruction(
   let outputLength = 0;
   let reportedError: string | undefined;
   let terminalRecorded = false;
+  const observe = createTaskObservation(repository, instructionId);
   const emit = async (event: ProviderEvent) => {
     await options.journal.append(current, {
       kind: 'provider',
@@ -51,6 +53,7 @@ export async function executeInstruction(
       instructionId,
       data: event,
     });
+    current = await observe(current, event);
     if (event.kind === 'session') {
       current = await repository.patch(taskId, { providerSessionId: event.sessionId });
     }
@@ -109,6 +112,8 @@ export async function executeInstruction(
     });
   } catch (error) {
     result = { status: signal.aborted ? 'cancelled' : 'failed', error: errorText(error) };
+  } finally {
+    await observe.dispose();
   }
   if (signal.aborted) {
     result = { ...result, status: 'cancelled' };
@@ -234,6 +239,7 @@ async function finish(
                 status: result.status,
                 finishedAt: Date.now(),
                 ...(result.usage ? { usage: result.usage } : {}),
+                ...(latest.observation ? { observation: latest.observation } : {}),
               }
             : turn,
         ),
@@ -320,6 +326,15 @@ async function recordInput(
   });
   const input = await options.journal.result(prompt);
   return repository.patch(task.id, {
+    observation: {
+      version: (task.observation?.version ?? 0) + 1,
+      generation: 0,
+      instructionId: instruction.id,
+      phase: 'starting',
+      health: 'unknown',
+      lastActivityAt: Date.now(),
+      sent: { characters: prompt.length, bytes: Buffer.byteLength(prompt, 'utf8') },
+    },
     turns: [
       ...(task.turns ?? []),
       { id: instruction.id, text: instruction.text, at: Date.now(), input, status: 'running' },

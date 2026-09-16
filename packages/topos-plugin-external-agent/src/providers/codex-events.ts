@@ -76,6 +76,9 @@ export class CodexEvents {
     if (this.settled) {
       return false;
     }
+    if (!this.accepting && method === 'thread/tokenUsage/updated') {
+      return false;
+    }
     if (!this.accepting && (method.startsWith('turn/') || method.startsWith('item/'))) {
       return false;
     }

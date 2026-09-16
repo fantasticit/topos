@@ -1,0 +1,64 @@
+import { expect, it, vi } from 'vitest';
+import { createExternalManager } from '@/task-manager.js';
+import { managerFixture } from '@test/manager-fixture.js';
+import { failInstruction } from '@/task-lifecycle.js';
+import { createTaskObservation } from '@/task-observation.js';
+
+it('实际执行在任务与轮次上持久保存观测，发送字节与真实输入一致', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  fixture.connect(manager.executor);
+  try {
+    const task = await manager.dispatch(fixture.request, async () => true);
+    const done = await manager.wait(task.id, 'owner');
+    expect(done.observation?.phase).toBe('completed');
+    expect(done.observation?.sent?.bytes).toBe(Buffer.byteLength(fixture.prompts[0]!.prompt));
+    expect(done.turns?.at(-1)?.observation).toEqual(done.observation);
+    expect(done.observation?.contextUsed).toBeUndefined();
+  } finally {
+    await manager.dispose();
+  }
+});
+
+it('同阶段最后一次用量在节流窗口结束后保存，无需等待下一条事件', async () => {
+  vi.useFakeTimers();
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const task = await manager.dispatch(fixture.request, async () => true);
+  const observe = createTaskObservation(manager.repository, 'a');
+  try {
+    const running = await observe(task, { kind: 'text', text: 'working' });
+    await observe(running, {
+      kind: 'observation',
+      data: {
+        method: 'thread/tokenUsage/updated',
+        params: { tokenUsage: { last: { inputTokens: 200 } } },
+      },
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await manager.repository.get(task.id)).observation?.latestInput?.value).toBe(200);
+  } finally {
+    vi.useRealTimers();
+    await manager.dispose();
+  }
+});
+
+it('执行器之外失败结算也关闭观测状态，不留下已失败但仍连接的实例', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const task = await manager.dispatch(fixture.request, async () => true);
+  await manager.repository.patch(task.id, {
+    observation: {
+      version: 1,
+      generation: 0,
+      instructionId: 'a',
+      phase: 'tool',
+      health: 'connected',
+      lastActivityAt: 1,
+    },
+  });
+  await failInstruction(manager.repository, fixture.options, task.id, new Error('STORAGE_FAILED'));
+  const failed = await manager.repository.get(task.id);
+  expect(failed.observation).toMatchObject({ phase: 'failed', health: 'disconnected' });
+  await manager.dispose();
+});
