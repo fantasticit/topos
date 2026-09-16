@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>外部 Agent 运行监控 · 设计初稿</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f2f2f2;
+      --card: #fff;
+      --fg: #202020;
+      --muted: #65666b;
+      --line: #e5e5e5;
+      --notice: #9a631f;
+      --blue: #2365a3;
+    }
+    body.dark {
+      color-scheme: dark;
+      --bg: #141414;
+      --card: #1c1c1c;
+      --fg: #f2f2f2;
+      --muted: #aaaab0;
+      --line: #393939;
+      --notice: #d6ad79;
+      --blue: #98bfe4;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 36px;
+      background: var(--bg);
+      color: var(--fg);
+      font:
+        14px/1.6 'Segoe UI',
+        'Microsoft YaHei',
+        sans-serif;
+    }
+    main {
+      max-width: 1140px;
+      margin: auto;
+    }
+    h1 {
+      font-size: 27px;
+      letter-spacing: -0.6px;
+      font-weight: 600;
+      margin: 0;
+    }
+    h2 {
+      font-size: 18px;
+      font-weight: 600;
+      margin: 0;
+    }
+    h3 {
+      font-size: 14px;
+      margin: 0;
+    }
+    p {
+      margin: 6px 0;
+    }
+    .caption,
+    .muted {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin: 24px 0 16px;
+    }
+    .section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .rows {
+      display: grid;
+      gap: 0;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1.6fr auto;
+      gap: 18px;
+      padding: 16px 0;
+      border-top: 1px solid var(--line);
+      align-items: center;
+    }
+    .row:first-child {
+      border-top: 0;
+    }
+    .name {
+      font-weight: 600;
+    }
+    .phase {
+      color: var(--blue);
+    }
+    button {
+      font: inherit;
+      color: var(--fg);
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .link {
+      border: none;
+      color: var(--blue);
+      padding-left: 0;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 24px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      padding: 22px 0;
+    }
+    .metric strong {
+      display: block;
+      font-size: 22px;
+      font-weight: 500;
+      line-height: 1.8;
+      font-variant-numeric: tabular-nums;
+    }
+    .tabs {
+      display: flex;
+      gap: 24px;
+      border-bottom: 1px solid var(--line);
+      margin-top: 16px;
+    }
+    .tab {
+      padding: 8px 0;
+    }
+    .selected {
+      border-bottom: 2px solid var(--fg);
+    }
+    .timeline {
+      border-left: 1px solid var(--line);
+      padding-left: 18px;
+      margin: 20px 4px;
+    }
+    .timeline p {
+      margin: 14px 0;
+    }
+    .notice {
+      border-left: 3px solid var(--notice);
+      padding: 10px 14px;
+      background: var(--bg);
+      margin: 18px 0;
+    }
+    .filters {
+      display: flex;
+      gap: 8px;
+      margin: 18px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      padding: 12px 8px;
+    }
+    th {
+      font-weight: 400;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .tablewrap {
+      overflow: auto;
+    }
+    .small {
+      font-size: 12px;
+    }
+    .design-note {
+      margin: 22px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .stats {
+      display: flex;
+      gap: 24px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    @media (max-width: 650px) {
+      body {
+        padding: 16px;
+      }
+      .section {
+        padding: 16px;
+      }
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .head {
+        align-items: flex-start;
+      }
+      .row {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .row .actions {
+        grid-column: 1/-1;
+      }
+      .metrics {
+        gap: 10px;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      .stats {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .filters {
+        flex-wrap: wrap;
+      }
+    }
+  </style>
+  <main>
+    <p class="caption">象外 · 当前工作区 / 外部执行</p>
+    <h1>交接可追踪，执行有依据</h1>
+    <p class="muted">UX-01–03 · v1 · 2026-09-16 · 设计初稿；下列数值为界面示例，不代表真实任务。</p>
+    <div class="head">
+      <h2>UX-01　当前对话参与者</h2>
+      <button>当前工作区执行概览</button>
+    </div>
+    <section class="section rows">
+      <div class="row">
+        <div>
+          <div class="name">Codex</div>
+          <div class="muted">使用 CLI 模型配置</div>
+        </div>
+        <div class="phase">
+          执行工具
+          <div class="muted">最后活动：2 秒前</div>
+        </div>
+        <div>
+          最近模型输入　12,480 tokens
+          <div class="muted">运行时报告 · 上下文占用未提供</div>
+        </div>
+        <div class="actions"><button>详情</button><button>停止</button></div>
+      </div>
+      <div class="row">
+        <div>
+          <div class="name">Claude Code</div>
+          <div class="muted">复核当前修改</div>
+        </div>
+        <div>
+          排队中
+          <div class="muted">等待上一位完成 · 1 条</div>
+        </div>
+        <div>
+          尚未发送本轮内容
+          <div class="muted">窗口容量未提供</div>
+        </div>
+        <div class="actions"><button>详情</button><button>暂停交接</button></div>
+      </div>
+      <div class="row">
+        <div>
+          <div class="name">Gemini</div>
+          <div class="muted">整理交付说明</div>
+        </div>
+        <div>
+          已完成
+          <div class="muted">最后活动：1 分钟前</div>
+        </div>
+        <div>
+          本轮发送　3.2 KB
+          <div class="muted">上下文占用未提供</div>
+        </div>
+        <div class="actions"><button>详情</button></div>
+      </div>
+    </section>
+    <div class="layout">
+      <section class="section">
+        <h2>UX-02　执行详情 / 上下文</h2>
+        <div class="tabs">
+          <span class="tab">发送内容</span><span class="tab selected">上下文</span
+          ><span class="tab">用量</span><span class="tab">执行日志</span>
+        </div>
+        <div class="metrics">
+          <div class="metric">
+            <span class="muted">最近模型输入</span><strong>12,480</strong
+            ><span class="muted">tokens · 运行时报告 · 2 秒前</span>
+          </div>
+          <div class="metric">
+            <span class="muted">上下文占用</span><strong>未提供</strong
+            ><span class="muted">不以累计用量推算</span>
+          </div>
+          <div class="metric">
+            <span class="muted">本轮发送</span><strong>3.2 KB</strong
+            ><span class="muted">已记录完整输入</span>
+          </div>
+          <div class="metric">
+            <span class="muted">窗口容量</span><strong>64,000</strong
+            ><span class="muted">tokens · 运行时报告</span>
+          </div>
+        </div>
+        <div class="stats">
+          <span>增量传递</span><span>新增 4 条</span><span>省略 2 条</span><span>截断 0 条</span>
+        </div>
+        <button class="link">查看实际发送内容</button>
+        <div class="timeline">
+          <p>16:20　生成交接摘要 <span class="muted">独立记录用量</span></p>
+          <p>16:21　恢复执行 <span class="muted">会话第 2 代</span></p>
+        </div>
+      </section>
+      <section class="section">
+        <h2>关键异常状态</h2>
+        <div class="notice">
+          <h3>上次指令的执行结果尚未确认</h3>
+          <p class="muted">后续指令已暂停。请先检查执行日志与文件变化。</p>
+          <div class="actions"><button>查看记录</button><button>确认后继续队列</button></div>
+        </div>
+        <div class="notice">
+          <h3>摘要未能生成，已使用已有记录恢复</h3>
+          <p class="muted">最近有效摘要与公开原文已保留。省略内容可按消息位置补读。</p>
+        </div>
+        <div class="notice">
+          <h3>连接已断开，当前显示最后一次记录</h3>
+          <p class="muted">最后更新：16:20:03。恢复连接后重新同步状态。</p>
+        </div>
+        <p class="muted">
+          没有百分比依据时不显示占用进度条；长时间无输出仅显示时长，不自动判定卡死。
+        </p>
+      </section>
+    </div>
+    <section class="section">
+      <div class="head" style="margin-top: 0">
+        <div>
+          <h2>UX-03　当前工作区执行概览</h2>
+          <p class="muted">按执行实例展示，同名 Agent 在不同对话中分别记录。</p>
+        </div>
+        <button>刷新</button>
+      </div>
+      <div class="filters">
+        <button>全部</button><button>运行中</button><button>待处理</button><button>异常</button
+        ><button>已完成</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Agent / 对话</th>
+              <th>状态</th>
+              <th>上下文信息</th>
+              <th>累计用量</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <b>Codex</b>
+                <div class="muted">消息投递改进</div>
+              </td>
+              <td>执行工具</td>
+              <td>最近输入 12,480 tokens</td>
+              <td>83,120 tokens</td>
+              <td><button>打开对话</button></td>
+            </tr>
+            <tr>
+              <td>
+                <b>Codex</b>
+                <div class="muted">接口回归检查</div>
+              </td>
+              <td>等待确认</td>
+              <td>数据未提供</td>
+              <td>17,820 tokens</td>
+              <td><button>查看详情</button></td>
+            </tr>
+            <tr>
+              <td>
+                <b>Claude Code</b>
+                <div class="muted">消息投递改进</div>
+              </td>
+              <td>排队中</td>
+              <td>尚无本轮读数</td>
+              <td>尚未报告</td>
+              <td><button>打开对话</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="design-note">
+        空态：当前工作区尚无外部执行记录。加载失败保留上次快照并给出重试；切换工作区立即清空旧作用域数据。
+      </p>
+    </section>
+  </main>
+  <script>
+    if (location.search.includes('dark')) document.body.classList.add('dark');
+  </script>
+</html>
