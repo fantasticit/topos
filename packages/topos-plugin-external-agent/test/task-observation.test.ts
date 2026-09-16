@@ -62,3 +62,24 @@ it('执行器之外失败结算也关闭观测状态，不留下已失败但仍�
   expect(failed.observation).toMatchObject({ phase: 'failed', health: 'disconnected' });
   await manager.dispose();
 });
+
+it('下一轮启动失败不能把上一轮已完成的观测改成失败', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  fixture.connect(manager.executor);
+  try {
+    const task = await manager.dispatch(fixture.request, async () => true);
+    const first = await manager.wait(task.id, 'owner');
+    vi.spyOn(fixture.options.workspace, 'materialize').mockRejectedValueOnce(
+      new Error('MISSING_DIRECTORY'),
+    );
+    await manager.send(task.id, 'owner', '第二轮', async () => true);
+    const second = await manager.wait(task.id, 'owner');
+    expect(second.status).toBe('failed');
+    expect(second.turns?.[0]?.observation).toEqual(first.turns?.[0]?.observation);
+    expect(second.observation?.instructionId).not.toBe(first.observation?.instructionId);
+    expect(second.observation?.phase).toBe('failed');
+  } finally {
+    await manager.dispose();
+  }
+});
