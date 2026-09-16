@@ -2,6 +2,12 @@
 
 第三阶段，依赖增量投递 PR #152。沿用现有任务、工作项、会话日志，不另起调度系统。
 
+## 工具行补充设计
+
+UX-H1，v1，2026-09-16，初稿。源为 tool-label-design.mjs；只为新工具补现有工具行的中文标签、图标与色调，详见 specs/message-tools/spec.md。本设计提交先于对应的界面映射实现。
+
+![消息工具行初稿](tool-label-design.png)
+
 ## 传输与身份
 
 每轮建立仅监听 127.0.0.1 的 Streamable HTTP MCP 地址，随机 Bearer 凭据随轮次撤销。拒绝浏览器 Origin；请求正文限 128 KiB。工具仅含 conversation_read、agent_post_message、agent_handoff，参数不能声明发送者或切换工作区／会话。服务端按任务及当前轮次检查身份。
