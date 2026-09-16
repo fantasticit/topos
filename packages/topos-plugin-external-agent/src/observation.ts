@@ -5,8 +5,12 @@ import type { ExternalTask } from './task-types.js';
 /** 宿主恢复、取消和存储失败也必须与执行器终态得到相同的观测结局。 */
 export function reconcileTaskObservation(task: ExternalTask): ExternalTask {
   const observation = task.observation;
+  const historical = task.turns?.find((turn) => turn.id === observation?.instructionId);
   if (
     !observation ||
+    (historical?.finishedAt !== undefined &&
+      historical.status === observation.phase &&
+      observation.health === 'disconnected') ||
     !['completed', 'failed', 'cancelled', 'interrupted'].includes(task.status) ||
     (observation.phase === task.status && observation.health === 'disconnected')
   ) {

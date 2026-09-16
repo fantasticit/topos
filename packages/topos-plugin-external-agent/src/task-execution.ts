@@ -297,6 +297,14 @@ async function claimInstruction(
       {
         ...latest,
         status: 'running',
+        observation: {
+          version: (latest.observation?.version ?? 0) + 1,
+          instructionId: instruction.id,
+          generation: latest.observation?.generation ?? 0,
+          phase: 'preparing',
+          health: 'unknown',
+          lastActivityAt: Date.now(),
+        },
         current: instruction,
         queue: latest.queue.filter((entry) => entry.id !== instruction.id),
         ownerPid: options.pid,
