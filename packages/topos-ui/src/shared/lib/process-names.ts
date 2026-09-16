@@ -110,7 +110,17 @@ export function mcpToolLabelOf(name: string): string | undefined {
 }
 
 export function toolLabelOf(name: string): string {
-  return labelIn(TOOL_LABELS, name) ?? mcpToolLabelOf(name) ?? name;
+  return labelIn(TOOL_LABELS, messageToolNameOf(name)) ?? mcpToolLabelOf(name) ?? name;
+}
+
+/** 只归一化平台专用桥接命名空间，不把第三方同名工具当作平台操作。 */
+export function messageToolNameOf(name: string): string {
+  const prefix = 'mcp__topos_conversation__';
+  if (!name.startsWith(prefix)) {
+    return name;
+  }
+  const tool = name.slice(prefix.length);
+  return ['conversation_read', 'agent_post_message', 'agent_handoff'].includes(tool) ? tool : name;
 }
 
 // Windows 上命令工具叫 `PowerShell`（`topos-windows-runnable` D-W1）：
