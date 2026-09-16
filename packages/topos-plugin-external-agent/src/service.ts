@@ -14,6 +14,7 @@ import type { ExternalManagerOptions, ExternalTask, TaskEvent, TaskJournal } fro
 import { createExternalManager, type ExternalManager } from './task-manager.js';
 import { conversationMessaging } from './conversation-messaging.js';
 import { handoffController } from './handoff-control.js';
+import { continuationPreparation } from './continuation.js';
 import { createTaskJournal } from './task-journal.js';
 import { bindExternalSession } from './session-binding.js';
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
@@ -46,6 +47,8 @@ export function createExternalService(options: ExternalServiceOptions) {
     docs: options.context.docs,
     presentationRecorded: options.observeExecution !== undefined,
     ...messagingPorts(() => messaging),
+    beforeInstruction: (task, instruction, signal) =>
+      continuationPreparation(manager, options.openSession)(task, instruction, signal),
     contextPacket: conversationPacket(options),
     repairWork: (task) => bareWork(options, coordinators, task),
     resultReady: (task) => deliverConversationResult(options, manager, task),

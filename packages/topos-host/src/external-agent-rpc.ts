@@ -6,6 +6,7 @@ import {
   removeExternalProfile,
   recordExternalCheck,
   resumeExternalDelivery,
+  updateContinuationPolicy,
   type ExternalSessionSelection,
 } from '@topos/plugin-external-agent';
 import type { ToposHost } from './host.js';
@@ -28,6 +29,8 @@ export const EXTERNAL_AGENT_METHODS = [
   'external-agent.read-conversation',
   'external-agent.resume-pending',
   'external-agent.handoffs-pause',
+  'external-agent.context-policy',
+  'external-agent.continuation-pause',
 ] as const;
 
 export function externalSelectionOf(value: unknown): ExternalSessionSelection | undefined {
@@ -46,14 +49,15 @@ export async function handleExternalAgent(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
-  if (method === 'external-agent.list') {
-    return readExternalConfig(host.process.docs);
-  }
-  if (method === 'external-agent.upsert') {
-    return upsertExternalProfile(host.process.docs, params.profile);
-  }
-  if (method === 'external-agent.remove') {
-    return removeExternalProfile(host.process.docs, requiredString(params, 'id'));
+  if (
+    [
+      'external-agent.list',
+      'external-agent.upsert',
+      'external-agent.remove',
+      'external-agent.context-policy',
+    ].includes(method)
+  ) {
+    return catalogAction(host, method, params);
   }
   if (method === 'external-agent.binding') {
     return (
@@ -102,6 +106,7 @@ export async function handleExternalAgent(
       'external-agent.resume-pending',
       'external-agent.read-conversation',
       'external-agent.handoffs-pause',
+      'external-agent.continuation-pause',
     ].includes(method)
   ) {
     return deliveryAction(runtime, method, params, id, owner, scope.workspaceId);
@@ -152,6 +157,12 @@ async function deliveryAction(
   owner: string,
   workspaceId: string,
 ) {
+  if (method === 'external-agent.continuation-pause') {
+    if (typeof params.paused !== 'boolean') {
+      throw new Error('请指定是否暂停自动续接。');
+    }
+    return runtime.manager.repository.patch(id, { continuationPaused: params.paused });
+  }
   if (method === 'external-agent.handoffs-pause') {
     if (typeof params.paused !== 'boolean') {
       throw new Error('请指定是否暂停自动交接。');
@@ -177,4 +188,17 @@ async function deliveryAction(
     ...(typeof params.afterId === 'string' ? { afterId: params.afterId } : {}),
     ...(typeof params.offset === 'number' ? { offset: params.offset } : {}),
   });
+}
+
+function catalogAction(host: ToposHost, method: string, params: Record<string, unknown>) {
+  if (method === 'external-agent.list') {
+    return readExternalConfig(host.process.docs);
+  }
+  if (method === 'external-agent.upsert') {
+    return upsertExternalProfile(host.process.docs, params.profile);
+  }
+  if (method === 'external-agent.context-policy') {
+    return updateContinuationPolicy(host.process.docs, params.policy);
+  }
+  return removeExternalProfile(host.process.docs, requiredString(params, 'id'));
 }

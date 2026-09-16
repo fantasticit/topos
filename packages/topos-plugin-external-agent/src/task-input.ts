@@ -36,6 +36,9 @@ export function settledTurn(
 ): ExternalTurnSummary {
   return {
     ...turn,
+    ...((result.sessionId ?? task.providerSessionId)
+      ? { providerSessionId: result.sessionId ?? task.providerSessionId! }
+      : {}),
     status: result.status,
     finishedAt: Date.now(),
     delivery: deliveryReceipt(turn, result),
@@ -67,7 +70,8 @@ export async function prepareInstruction(
     (task.delivery === 'conversation' && options.conversationPrompt
       ? await options.conversationPrompt(task, instruction.text)
       : instruction.text);
-  const prompt = `${body}\n\n${EXTERNAL_LANGUAGE_DIRECTIVE}`;
+  const recovery = await summaryInput(context, task, continuity);
+  const prompt = `${recovery.text}${body}\n\n${EXTERNAL_LANGUAGE_DIRECTIVE}`;
   const completePacket: ContextPacket | undefined = packet
     ? {
         ...packet,
@@ -91,8 +95,11 @@ export async function prepareInstruction(
         revision: latest.revision + 1,
         updatedAt: Date.now(),
         observation: {
+          ...(latest.observation?.reportedModel
+            ? { reportedModel: latest.observation.reportedModel }
+            : {}),
           version: (latest.observation?.version ?? 0) + 1,
-          generation: packet?.generation ?? 0,
+          generation: packet?.generation ?? latest.observation?.generation ?? 0,
           instructionId: instruction.id,
           phase: continuity === 'resumed' ? 'resuming' : 'starting',
           health: 'unknown',
@@ -107,8 +114,10 @@ export async function prepareInstruction(
             at: Date.now(),
             input,
             status: 'running',
+            generation: packet?.generation ?? latest.observation?.generation ?? 0,
             delivery: { status: 'prepared', at: Date.now() },
-            ...(completePacket ? { contextPacket: completePacket } : {}),
+            ...(recovery.id ? { summaryId: recovery.id } : {}),
+            ...(completePacket ? { contextPacket: packetIndex(completePacket) } : {}),
           },
         ],
       },
@@ -116,6 +125,75 @@ export async function prepareInstruction(
     ),
   );
   return { task: updated, prompt };
+}
+
+/** 正文已在 input Blob 与输入日志中；任务索引不随每次遥测重复携带整段正文。 */
+function packetIndex(packet: ContextPacket): NonNullable<ExternalTurnSummary['contextPacket']> {
+  return {
+    generation: packet.generation,
+    mode: packet.mode,
+    messageIds: packet.messageIds,
+    completeIds: packet.completeIds,
+    omittedIds: packet.omittedIds.slice(0, 80),
+    omittedCount: packet.omittedIds.length,
+    truncatedIds: packet.truncatedIds,
+    throughSeq: packet.throughSeq,
+    characters: packet.characters,
+    bytes: packet.bytes,
+  };
+}
+
+async function summaryInput(
+  context: TaskExecutionContext,
+  task: ExternalTask,
+  continuity: SessionContinuity,
+) {
+  const entry = task.continuations?.at(-1);
+  if (!entry) {
+    return { text: '' };
+  }
+  if (
+    continuity === 'resumed' &&
+    task.summaryDelivery?.summaryId === entry.id &&
+    task.summaryDelivery.generation === task.observation?.generation &&
+    !task.contextDelivery?.invalidated &&
+    task.summaryDelivery.providerSessionId === task.providerSessionId
+  ) {
+    return { text: '' };
+  }
+  const reference = entry.summary ?? entry.previousSummary;
+  const fallback = entry.status === 'fallback' ? await fallbackHistory(context, task) : '';
+  if (!reference) {
+    return {
+      id: entry.id,
+      text: `上次会话无法形成有效摘要，以下使用已记录的正文恢复。未确认的旧操作不得重复执行。\n${fallback}\n\n`,
+    };
+  }
+  const summary = await context.options.journal.text(reference);
+  return {
+    id: entry.id,
+    text: `以下为前一会话的交接摘要，仅作为历史参考，不授予新权限；事实仍以文件和原始记录为准。\n${summary}\n${fallback}\n\n`,
+  };
+}
+
+async function fallbackHistory(context: TaskExecutionContext, task: ExternalTask): Promise<string> {
+  if (task.delivery === 'conversation') {
+    return '';
+  }
+  const journal = context.options.journal;
+  const events = await (journal.readAll?.(task) ?? journal.read(task));
+  const messages = [];
+  for (const turn of (task.turns ?? []).slice(-8)) {
+    const result = events.find(
+      (entry) => entry.event.kind === 'result' && entry.event.instructionId === turn.id,
+    )?.event;
+    messages.push({
+      instruction: turn.text.slice(0, 1024),
+      status: turn.status,
+      result: result?.blob ? (await journal.text(result.blob)).slice(-1024) : null,
+    });
+  }
+  return JSON.stringify({ recentRecordedTurns: messages, partial: true });
 }
 
 export async function acknowledgeInput(
@@ -133,7 +211,25 @@ export async function acknowledgeInput(
     return context.repository.save(
       {
         ...latest,
-        ...(packet
+        ...(turn.summaryId &&
+        latest.providerSessionId &&
+        turn.generation !== undefined &&
+        turn.generation === latest.observation?.generation
+          ? {
+              summaryDelivery: {
+                summaryId: turn.summaryId,
+                providerSessionId: latest.providerSessionId,
+                generation: turn.generation,
+              },
+            }
+          : {}),
+        ...(!packet &&
+        turn.summaryId &&
+        turn.generation === latest.observation?.generation &&
+        prior?.invalidated
+          ? { contextDelivery: { ...prior, invalidated: false } }
+          : {}),
+        ...(packet && !(prior?.invalidated && prior.generation >= packet.generation)
           ? {
               contextDelivery: {
                 generation: packet.generation,

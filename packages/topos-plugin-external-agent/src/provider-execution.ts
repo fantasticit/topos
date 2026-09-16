@@ -14,6 +14,9 @@ export async function executeProvider(
   emit: (event: ProviderEvent) => Promise<void>,
 ): Promise<ProviderResult> {
   const { options } = context;
+  if (options.beforeInstruction) {
+    update(await options.beforeInstruction(getTask(), instruction, signal));
+  }
   const task = getTask();
   const bridge = await options.openBridge?.(task, instruction, signal);
   try {

@@ -14,7 +14,11 @@ export function createCodexAdapter(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
 ): ProviderAdapter {
-  return { preparesSession: true, run: (turn) => runCodex(supervisor, env, turn) };
+  return {
+    preparesSession: true,
+    summaryIsolation: 'read-only',
+    run: (turn) => runCodex(supervisor, env, turn),
+  };
 }
 
 /**
@@ -58,6 +62,7 @@ async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn)
     capabilities: { experimentalApi: false },
   });
   await rpc.notification('initialized');
+  const summaryConfig = turn.purpose ? await summaryConfigOf(rpc) : undefined;
   const common = {
     cwd: turn.cwd,
     approvalPolicy: 'never',
@@ -69,7 +74,7 @@ async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn)
      * **如实记一笔：这三个字面量是二手证据。** 本机没装 Codex，核对的是官方文档；
      * `danger-full-access` 那一个是本插件原本就在用的，另外两个装上之后应当再核一次。
      */
-    sandbox: codexSandbox(turn.access),
+    sandbox: turn.purpose ? 'read-only' : codexSandbox(turn.access),
     ...codexWritableRoots(turn.access),
     ...(turn.profile.model === undefined ? {} : { model: turn.profile.model }),
   };
@@ -77,6 +82,7 @@ async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn)
     turn.sessionId === undefined ? 'thread/start' : 'thread/resume',
     {
       ...common,
+      ...(summaryConfig ? { config: summaryConfig } : {}),
       ...(turn.bridge
         ? {
             config: {
@@ -96,8 +102,41 @@ async function initialize(rpc: JsonRpc, events: CodexEvents, turn: ProviderTurn)
     throw new Error('外部程序返回了无效或不匹配的线程标识。');
   }
   events.threadId = id;
+  if (typeof response.model === 'string') {
+    await turn.emit({
+      kind: 'observation',
+      data: { type: 'provider-model', model: response.model },
+    });
+  }
   await turn.emit({ kind: 'session', sessionId: id });
   return id;
+}
+
+/** 先读服务器名再逐个停用，避免只读文件沙箱之外仍有可写远程工具。 */
+async function summaryConfigOf(rpc: JsonRpc): Promise<Record<string, unknown>> {
+  const response = await rpc.request('config/read', { includeLayers: false });
+  if (!response.config || typeof response.config !== 'object' || Array.isArray(response.config)) {
+    throw new Error('摘要无法确认工具配置，已停止摘要。');
+  }
+  const servers = record(record(response.config).mcp_servers);
+  const config: Record<string, unknown> = {
+    web_search: 'disabled',
+    'apps._default.enabled': false,
+    'mcp_servers.topos_conversation.enabled': false,
+  };
+  for (const name of Object.keys(servers)) {
+    if (!/^[a-zA-Z0-9_-]+$/u.test(name)) {
+      throw new Error('无法安全隔离摘要工具配置。');
+    }
+    config[`mcp_servers.${name}.enabled`] = false;
+  }
+  for (const name of Object.keys(record(record(response.config).apps))) {
+    if (!/^[a-zA-Z0-9_-]+$/u.test(name)) {
+      throw new Error('无法安全隔离摘要应用配置。');
+    }
+    config[`apps.${name}.enabled`] = false;
+  }
+  return config;
 }
 
 async function runCodex(

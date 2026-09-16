@@ -170,7 +170,7 @@ function claudeArgs(turn: ProviderTurn): string[] {
     '--include-partial-messages',
     '--verbose',
     '--permission-mode',
-    claudePermission(turn.access),
+    turn.purpose ? 'dontAsk' : claudePermission(turn.access),
     /*
      * **「会弹窗的一律自动拒绝」。** `claude --help` 原话：`none` —— *nobody:
      * anything that would prompt is denied automatically; the permission mode
@@ -194,6 +194,9 @@ function claudeArgs(turn: ProviderTurn): string[] {
   if (turn.bridge?.claudeConfigPath) {
     args.push('--mcp-config', turn.bridge.claudeConfigPath);
   }
+  if (turn.purpose) {
+    args.push('--tools', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}');
+  }
   if (turn.profile.model !== undefined) {
     args.push('--model', turn.profile.model);
   }
@@ -214,7 +217,11 @@ export function createClaudeAdapter(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
 ): ProviderAdapter {
-  return { preparesSession: true, run: (turn) => runClaude(supervisor, env, turn) };
+  return {
+    preparesSession: true,
+    summaryIsolation: 'no-tools',
+    run: (turn) => runClaude(supervisor, env, turn),
+  };
 }
 
 async function runClaude(

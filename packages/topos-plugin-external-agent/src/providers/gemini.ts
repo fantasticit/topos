@@ -1,4 +1,5 @@
 import { JsonLines } from '../json-lines.js';
+import { randomUUID } from 'node:crypto';
 import type {
   DuplexProcess,
   ExternalAccess,
@@ -33,7 +34,11 @@ export function createGeminiAdapter(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
 ): ProviderAdapter {
-  return { preparesSession: true, run: (turn) => runGemini(supervisor, env, turn) };
+  return {
+    preparesSession: true,
+    summaryIsolation: 'read-only',
+    run: (turn) => runGemini(supervisor, env, turn),
+  };
 }
 async function runGemini(
   supervisor: ProcessSupervisor,
@@ -50,20 +55,7 @@ async function runGemini(
   let parseError: string | undefined;
   let diagnostics = '';
   const running: { child?: DuplexProcess } = {};
-  const args = [
-    '--output-format',
-    'stream-json',
-    '--approval-mode',
-    geminiApproval(turn.access),
-    '--skip-trust',
-    ...(turn.access?.extraDirs ?? []).flatMap((dir) => ['--include-directories', dir]),
-  ];
-  if (turn.sessionId) {
-    args.push('--resume', turn.sessionId);
-  }
-  if (turn.profile.model) {
-    args.push('--model', turn.profile.model);
-  }
+  const args = geminiArgs(turn);
   const child = await supervisor.launch({
     command: turn.profile.command,
     args,
@@ -162,4 +154,25 @@ function geminiResult(
     ...(events.usage ? { usage: events.usage } : {}),
     ...(error ? { error } : {}),
   };
+}
+
+function geminiArgs(turn: ProviderTurn): string[] {
+  const args = [
+    '--output-format',
+    'stream-json',
+    '--approval-mode',
+    turn.purpose ? 'plan' : geminiApproval(turn.access),
+    '--skip-trust',
+    ...(turn.access?.extraDirs ?? []).flatMap((dir) => ['--include-directories', dir]),
+  ];
+  if (turn.sessionId) {
+    args.push('--resume', turn.sessionId);
+  }
+  if (turn.profile.model) {
+    args.push('--model', turn.profile.model);
+  }
+  if (turn.purpose) {
+    args.push('--allowed-mcp-server-names', `__topos_summary_${randomUUID()}`);
+  }
+  return args;
 }

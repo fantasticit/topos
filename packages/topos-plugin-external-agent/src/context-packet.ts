@@ -3,6 +3,7 @@ import { CONVERSATION_CONTEXT_INSTRUCTION, visibleMessages } from './conversatio
 
 export type SessionContinuity = 'fresh' | 'resumed' | 'unknown';
 export interface ContextDeliveryState {
+  readonly invalidated?: boolean;
   readonly generation: number;
   readonly delivered: readonly string[];
   readonly throughSeq: number;
@@ -44,7 +45,7 @@ export function buildContextPacket(
   continuity: SessionContinuity,
   limit = 32 * 1024,
 ): ContextPacket {
-  const incremental = continuity === 'resumed' && state !== undefined;
+  const incremental = continuity === 'resumed' && state !== undefined && !state.invalidated;
   const generation = incremental ? state.generation : (state?.generation ?? 0) + 1;
   const delivered = new Set(incremental ? state.delivered : []);
   const all = conversationMessages(records);

@@ -23,7 +23,12 @@ export interface TaskInstruction {
   readonly at: number;
 }
 export interface ExternalTurnSummary {
-  readonly contextPacket?: import('./context-packet.js').ContextPacket;
+  readonly generation?: number;
+  readonly providerSessionId?: string;
+  readonly summaryId?: string;
+  readonly contextPacket?: Omit<import('./context-packet.js').ContextPacket, 'prompt'> & {
+    readonly omittedCount?: number;
+  };
   readonly delivery?: import('./task-input.js').DeliveryReceipt;
   readonly observation?: import('./observation.js').ExternalAgentObservation;
   readonly id: string;
@@ -48,6 +53,14 @@ export interface ExternalTurnSummary {
  */
 export type ExternalTaskOrigin = 'member';
 export interface ExternalTask {
+  readonly lastInstruction?: Pick<TaskInstruction, 'id' | 'text' | 'at'>;
+  readonly summaryDelivery?: {
+    readonly summaryId: string;
+    readonly providerSessionId: string;
+    readonly generation: number;
+  };
+  readonly continuations?: readonly import('./continuation-types.js').ContinuationRecord[];
+  readonly continuationPaused?: boolean;
   readonly handoffs?: readonly import('./conversation-messaging.js').HandoffReceipt[];
   readonly handoffsPaused?: boolean;
   readonly deliveryBlocked?: boolean;
@@ -101,7 +114,7 @@ export interface ExternalTask {
 }
 export interface TaskEvent {
   readonly kind:
-    'input' | 'submitted' | 'provider' | 'state' | 'authorization' | 'result' | 'merge';
+    'input' | 'submitted' | 'provider' | 'state' | 'authorization' | 'result' | 'merge' | 'summary';
   readonly storageFormat?: 'json-event';
   readonly inputId?: string;
   readonly at: number;
@@ -125,6 +138,11 @@ export interface TaskAuthorization {
 }
 export type AuthorizeTask = (request: TaskAuthorization) => Promise<boolean>;
 export interface ExternalManagerOptions {
+  readonly beforeInstruction?: (
+    task: ExternalTask,
+    instruction: TaskInstruction,
+    signal: AbortSignal,
+  ) => Promise<ExternalTask>;
   readonly openBridge?: (
     task: ExternalTask,
     instruction: TaskInstruction,

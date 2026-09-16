@@ -10,6 +10,7 @@ import { errorText } from './providers/shared.js';
 import { cancelBeforeStart, settlePending } from './task-lifecycle.js';
 import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
 import { createTaskObservation } from './task-observation.js';
+import { invalidateNativeContinuity } from './native-continuity.js';
 
 export interface TaskExecutionContext {
   readonly options: ExternalManagerOptions;
@@ -54,6 +55,7 @@ export async function executeInstruction(
       instructionId,
       data: event,
     });
+    current = await invalidateNativeContinuity(repository, current, event);
     current = await observe(current, event);
     current = await acknowledgeProviderEvent(context, current, event, instructionId);
     if (event.kind === 'session') {
@@ -294,6 +296,7 @@ async function claimInstruction(
           lastActivityAt: Date.now(),
         },
         current: instruction,
+        lastInstruction: { id: instruction.id, text: instruction.text, at: instruction.at },
         queue: latest.queue.filter((entry) => entry.id !== instruction.id),
         ownerPid: options.pid,
         lifecycleId: options.lifecycleId,

@@ -67,3 +67,10 @@ export type { DeliveryReceipt } from './task-input.js';
 export { resumeExternalDelivery } from './delivery-resolution.js';
 export type { AuthorizeTask } from './task-types.js';
 export { waitExternalConversation } from './conversation-wait.js';
+export { updateContinuationPolicy } from './config.js';
+export {
+  DEFAULT_CONTINUATION_POLICY,
+  continuationPolicyOf,
+  type ContinuationPolicy,
+} from './continuation-policy.js';
+export type { ContinuationRecord } from './continuation-types.js';

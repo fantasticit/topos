@@ -2,9 +2,11 @@ import { mutateSystemConfig, readSystemConfig, type DocStore } from '@topos/core
 import type { AgentProfile } from './ports.js';
 import type { AgentAvailability, AgentAvailabilityState } from './check.js';
 import { record } from './providers/shared.js';
+import { continuationPolicyOf, type ContinuationPolicy } from './continuation-policy.js';
 
 export const EXTERNAL_AGENT_NAMESPACE = 'topos.external-agent';
 export interface ExternalAgentConfig {
+  readonly continuation?: ContinuationPolicy;
   readonly version: 1;
   readonly profiles: readonly AgentProfile[];
   /**
@@ -60,7 +62,22 @@ export function externalConfigOf(
   if (new Set(profiles.map((profile) => profile.id)).size !== profiles.length) {
     throw new Error('外部 Agent 档案标识不得重复。');
   }
-  return { version: 1, profiles, checks: checksOf(value.checks, profiles) };
+  return {
+    version: 1,
+    profiles,
+    checks: checksOf(value.checks, profiles),
+    ...(value.continuation === undefined
+      ? {}
+      : { continuation: continuationPolicyOf(value.continuation) }),
+  };
+}
+
+export function updateContinuationPolicy(docs: DocStore, raw: unknown) {
+  if (raw === undefined) {
+    throw new Error('请提供完整的自动续接策略。');
+  }
+  const continuation = continuationPolicyOf(raw);
+  return updateExternalConfig(docs, (config) => ({ ...config, continuation }));
 }
 
 /**

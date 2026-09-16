@@ -137,6 +137,9 @@ function providerObservation(
   raw: Record<string, unknown>,
   input: ObservationInput,
 ): Partial<ExternalAgentObservation> {
+  if (raw.type === 'provider-model' && typeof raw.model === 'string') {
+    return { reportedModel: raw.model };
+  }
   if (input.provider === 'codex') {
     return codexObservation(raw, input);
   }
