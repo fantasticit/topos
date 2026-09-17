@@ -100,7 +100,7 @@
  */
 .root :global(.ant-layout-sider)::after {
   position: absolute;
-  top: var(--titlebar-inset, 0px);
+  top: 0;
   right: 0;
   bottom: 0;
   z-index: 1;
@@ -108,6 +108,24 @@
   background: hsl(var(--border));
   content: '';
   pointer-events: none;
+}
+
+/*
+ * **只有收起时才让开窗口控件那一行。**
+ *
+ * 上面那条当初是为了治「侧栏收起时右边框横穿红绿灯」，做法是整条从 `--titlebar-inset`
+ * 起画。**那一刀切多了**：让开的理由只在收起态成立——收起态侧栏右沿在 x≈64，而绿灯占
+ * x ∈ [54, 66]，两者必然相交；展开态右沿在 x≈236，离红绿灯一百多像素，没有任何要让的
+ * 东西。于是展开态白白在顶上缺了 28px，用户报的「展开的时候右边框没有到顶」就是它。
+ *
+ * `.ant-layout-sider-collapsed` 是 antd 自己在收起时加的类（实测：展开
+ * `ant-layout-sider ant-layout-sider-dark`，收起多一个 `-collapsed`）。
+ *
+ * **必须排在上面那条之后**：两条同为 (0,2,0)，同权重后者胜。这一支里同一个失败模式
+ * 已经出现过五次，这里是明知故犯地依赖源序，所以写出来。
+ */
+.root :global(.ant-layout-sider-collapsed)::after {
+  top: var(--titlebar-inset, 0px);
 }
 
 /*

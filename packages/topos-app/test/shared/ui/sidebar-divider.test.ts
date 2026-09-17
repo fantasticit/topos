@@ -68,36 +68,47 @@ describe('侧栏与读区之间那条分隔线', () => {
   });
 
   /**
-   * **起点必须引用标题栏安全区那个变量。**
+   * **让开窗口控件那一行的，只有收起态；展开态到顶。**
    *
-   * 抄一个 `28px` 过来是等价的写法但不是等价的东西：那个值由
-   * `window-chrome.ts` 按平台决定，浏览器 / Windows / Linux 上是 0。写死常数会让
+   * 让开的理由是几何的，而几何**只在收起态成立**：收起态侧栏右沿在 x≈64，而 macOS 的
+   * 绿灯占 x ∈ [54, 66]，两者必然相交；展开态右沿在 x≈236，离红绿灯一百多像素。
+   * 两态共用一个起点的代价是展开时白白在顶上缺 28px——用户报的正是这个。
+   *
+   * 收起那一条**必须引用那个变量**，抄一个 `28px` 过来是等价的写法但不是等价的东西：
+   * 它由 `window-chrome.ts` 按平台决定，浏览器 / Windows / Linux 上是 0，写死常数会让
    * 那三处凭空少掉一截线，而没有任何一处说得出为什么。
    *
-   * 变异：把 `top: var(--titlebar-inset, 0px)` 改成 `top: 28px`，这一条红。
+   * 实测（把 `--titlebar-inset` 置成桌面端那一档的 28px）：展开 `top: 0px`、右沿 236；
+   * 收起 `top: 28px`、右沿 64。
    */
-  it('线从标题栏安全区的下沿起画', () => {
-    const top = onSider((one) => one.selector.endsWith('::after') && one.property === 'top');
+  it('展开态从顶上起画，收起态让开标题栏安全区', () => {
+    const tops = onSider((one) => one.selector.endsWith('::after') && one.property === 'top');
+    const byState = Object.fromEntries(
+      tops.map((one) => [one.selector.includes('-collapsed') ? '收起' : '展开', one.value.trim()]),
+    );
 
-    expect(top).toHaveLength(1);
-    expect(top[0]?.value).toContain('var(--titlebar-inset');
+    expect(byState['展开']).toBe('0');
+    expect(byState['收起']).toContain('var(--titlebar-inset');
   });
 
   /**
-   * **收起与展开共用同一条规则。**
+   * **分叉只许分在起点上，线本身仍然只有一处声明。**
    *
-   * 两态只差侧栏宽度，线贴的都是同一条右边缘。给收起态单开一条，日后改线宽 / 线色
-   * 只会有人想起其中一条，而漂移的形态是「展开时一条淡线、收起时一条深线」
+   * 这一条此前写的是「只许有一条规则」，理由是防线宽 / 线色在两态之间漂移——日后改一处
+   * 只会有人想起其中一条，屏幕上就成了「展开时一条淡线、收起时一条深线」
    *（`rules/ux-design-principles.md` §2.1：状态判据只能有一处）。
    *
-   * 变异：给 `.root .ant-layout-sider[data-collapsed='true']::after` 另写一条 `top`，
-   * 上面那条「只有一条」立刻红；在这里也能看见分隔线的声明散到了两个选择器上。
+   * **那条约束当初是对的，但它管得太宽**：它顺带禁掉了「让开红绿灯只在收起态成立」
+   * 这件必须做的事。所以换成更精确的一条——收起那条规则**只许声明 `top`**，线宽、
+   * 线色、层级、位置全部留在基础规则里。旧断言防的那个漂移仍然防得住。
+   *
+   * 变异：给收起那条加一行 `background` 或 `width`，这一条立刻红。
    */
-  it('分隔线只有一处声明，不按收起态分叉', () => {
-    const selectors = new Set(
-      onSider((one) => one.selector.endsWith('::after')).map((one) => one.selector),
+  it('收起态那条只改起点，不碰线本身', () => {
+    const collapsed = onSider(
+      (one) => one.selector.endsWith('::after') && one.selector.includes('-collapsed'),
     );
 
-    expect([...selectors]).toStrictEqual(['.root .ant-layout-sider::after']);
+    expect(collapsed.map((one) => one.property)).toStrictEqual(['top']);
   });
 });

@@ -135,7 +135,7 @@
   display: flex;
   align-items: center;
   font-size: var(--fs-xs);
-  color: hsl(var(--foreground) / 0.55);
+  color: var(--sidebar-text-dim);
   padding: 8px 12px 4px;
 }
 
@@ -275,7 +275,7 @@
   padding-inline: 6px;
   border-radius: var(--radius-pill);
   background: hsl(var(--foreground) / 0.08);
-  color: hsl(var(--foreground) / 0.52);
+  color: var(--sidebar-text-dim);
   font-size: var(--fs-xs);
   line-height: 20px;
   text-align: center;
@@ -288,7 +288,7 @@
   height: 32px;
   padding: 0;
   opacity: 0;
-  color: hsl(var(--foreground) / 0.58);
+  color: var(--sidebar-text-dim);
 }
 
 .workspaceRow:hover .workspaceAction,
@@ -374,7 +374,7 @@
 
 .searchEmpty {
   padding: 14px 12px;
-  color: hsl(var(--foreground) / 0.48);
+  color: var(--sidebar-text-dim);
   font-size: var(--fs-xs);
   line-height: 1.6;
   text-align: center;
@@ -420,7 +420,7 @@
   background: transparent;
   opacity: 0;
   pointer-events: none;
-  color: hsl(var(--foreground) / 0.55);
+  color: var(--sidebar-text-dim);
   appearance: none;
   cursor: pointer;
 }
@@ -518,7 +518,7 @@
 
 .rowTime {
   flex: none;
-  color: hsl(var(--foreground) / 0.42);
+  color: var(--sidebar-text-dim);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -535,7 +535,7 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  color: hsl(var(--foreground) / 0.45);
+  color: var(--sidebar-text-dim);
 }
 
 .status[data-status='running'],
@@ -590,7 +590,7 @@
   padding: 0;
   border-radius: var(--radius-chip);
   background: transparent;
-  color: hsl(var(--foreground) / 0.45);
+  color: var(--sidebar-text-dim);
   appearance: none;
   cursor: pointer;
 }
