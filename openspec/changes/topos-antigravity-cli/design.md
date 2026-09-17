@@ -1,5 +1,13 @@
 # Antigravity CLI 接入
 
+## 摘要修复 v3 · 2026-09-17 · 实现前初稿
+
+针对 PR 独立评审 P2：将 Antigravity 命令、读写及搜索工具映射到现有通用工具名称与摘要字段。命令取 CommandLine，写入/编辑取 TargetFile，读取取 AbsolutePath；不依赖 JSON 键顺序，缺失目标时不以正文或目录兜底。原始观察保持不变，投影保留原始参数用于证据。插件投影与前端日志解析分别解释协议，避免前端依赖 Node 插件。
+
+![S5 摘要设计 v3](assets/summary-v3.png)
+
+源：[summary-v3.html](assets/summary-v3.html)。仅改变既有动作行的名称和摘要选择，不新增组件、折叠层级、状态标记或动效。亮暗主题、窄窗口、长目标、缺失目标、键盘与展开行为沿用现有控件。此为初稿，未声称用户逐图确认。
+
 ## 图标补齐 v2 · 2026-09-15 · 实现前初稿
 
 用户指出没有品牌图标。根因是共享 EXTERNAL_PROVIDER_ICONS.antigravity 为 undefined，配置页回退通用图标，菜单裸 img 则缺少 src。v2 替代 v1 对通用图标的取舍，采用 Google [官方 Press Assets](https://antigravity.google/press) 的透明全彩 PNG，三处复用同一内嵌资源。保留原始配色及现有大小、布局、交互、alt 空字符串与名称标签，不添加远程加载或反色规则。
