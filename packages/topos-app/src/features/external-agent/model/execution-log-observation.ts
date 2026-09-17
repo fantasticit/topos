@@ -1,3 +1,4 @@
+import { antigravityTool } from './antigravity-tool.js';
 /**
  * **把三家命令行各自的原生事件流翻成同一组「工具调用」动作。**
  *
@@ -67,12 +68,16 @@ function antigravityObservation(
   }
   const tool = record(step.tool_info);
   const callId = `agy-${String(step.step_index)}`;
+  const display = antigravityTool(
+    String(tool.name ?? step.tool_name ?? '外部工具'),
+    record(tool.parameters),
+  );
   const actions: ObservationAction[] = [
     {
       type: 'tool-start',
       callId,
-      name: String(tool.name ?? step.tool_name ?? '外部工具'),
-      input: record(tool.parameters),
+      name: display.name,
+      input: display.input,
     },
   ];
   if (step.state === 'DONE' || step.state === 'ERROR') {

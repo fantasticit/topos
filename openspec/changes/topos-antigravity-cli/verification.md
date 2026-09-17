@@ -41,3 +41,16 @@
 
 ![v2 亮色实现](assets/icon-implementation-light-v2.png)
 ![v2 暗色实现](assets/icon-implementation-dark-v2.png)
+
+## 摘要修复 v3
+
+原评审问题：原生工具名与参数直接进入通用摘要，导致正文或目录被选成标题。两处协议解释现映射到 Bash/Read/Write/Edit/Grep/Glob，提供 command/path/file_path/pattern 等语义字段。原始参数位于 providerInput，原始观察不变；缺少目标不拿正文兜底。
+
+初始 app 7 条、插件 4 条用例全部失败后实施；修复后全部通过，再补 4 条搜索工具覆盖。已有执行详情、转录及工具过程回归通过。
+
+变异：把 CommandLine 映射成 Cwd；app 2 条失败，插件 1 条失败。两份文件逐字节还原，SHA-256 均为 9a13a8fb1faf22a211916b03f7bfa38d11b18e5a907e765d16a30fc1eaf81e39。
+
+独立复审测试 61 条及 20 种映射矩阵通过（后续补充的 4 条搜索用例不计入该次数字）。浏览器使用真实 ProcessCard、ExecutionLogTimeline 组件，显示 src/answer.ts 与 pnpm test，1000px 亮色及 430px 暗色均无页面异常、无横向溢出；临时预览夹具已清理。没有更改已存储投影帧或执行权限。
+
+![v3 亮色实现](assets/summary-implementation-light-v3.png)
+![v3 暗色实现](assets/summary-implementation-dark-v3.png)

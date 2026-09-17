@@ -1,3 +1,4 @@
+import { antigravityTool } from './providers/antigravity-tool.js';
 import type { AgentEvent, ToolKind, ToolStatus } from '@topos/core/protocol';
 import type { ExternalProvider } from './ports.js';
 import { record } from './providers/shared.js';
@@ -177,7 +178,8 @@ function antigravityObservation(
     list_dir: 'search',
   };
   const kind: ToolKind = write ? 'write' : (kinds[name] ?? 'other');
-  events.push(...state.start(id, name, kind, input, paths));
+  const display = antigravityTool(name, input);
+  events.push(...state.start(id, display.name, kind, display.input, paths));
   if (step.state === 'DONE' || step.state === 'ERROR') {
     const text =
       typeof tool.output === 'string' ? tool.output : String(record(tool.error).message ?? '');

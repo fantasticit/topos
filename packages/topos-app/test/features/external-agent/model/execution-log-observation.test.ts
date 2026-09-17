@@ -20,8 +20,8 @@ it.each([false, true])('Antigravity 工具结果映射到日志闭环，失败�
     {
       type: 'tool-start',
       callId: 'agy-3',
-      name: 'run_command',
-      input: { CommandLine: 'git status' },
+      name: 'Bash',
+      input: { command: 'git status', providerInput: { CommandLine: 'git status' } },
     },
     { type: 'tool-end', callId: 'agy-3', failed, text: 'OUTPUT' },
   ]);
