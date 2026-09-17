@@ -79,15 +79,15 @@ function saturation(rgb) {
 }
 
 /** 照抄 `skin.ts::skinToChannels`。改了那边，这里要跟着改。 */
-function toposChannels({ surface, accent, secondary, text, appearance }) {
+function toposChannels({ surface, accent, accentAlt, secondary, text, appearance }) {
   return {
     background: mix(surface, [0, 0, 0], appearance === 'light' ? 0.06 : 0.22),
     card: surface,
     muted: mix(surface, secondary, 0.16),
-    border: mix(surface, accent, 0.32),
+    border: mix(surface, text, 0.14),
     subtle: mix(surface, text, 0.62),
     accent,
-    brand: accent, // 两个 role 一个值——本 change 要解决的就是它
+    brand: accentAlt ?? accent, // 不给第二强调色时退回主色，也就是改动之前的行为
   };
 }
 
@@ -101,6 +101,7 @@ function downcast(theme) {
     surface: panel[3] < 1 ? over(panel, background) : panel.slice(0, 3),
     background: background.slice(0, 3),
     accent: parse(colors.accent).slice(0, 3),
+    accentAlt: colors.accentAlt === undefined ? undefined : parse(colors.accentAlt).slice(0, 3),
     secondary: parse(colors.secondary).slice(0, 3),
     text: parse(colors.text).slice(0, 3),
     muted: parse(colors.muted).slice(0, 3),
@@ -152,7 +153,7 @@ line('');
 line('三、派生公式对不对得上作者手定的值');
 for (const [name, derived, authored] of [
   ['background = mix(surface, 黑, 6%/22%)', (r) => r.channels.background, (r) => r.cast.background],
-  ['border     = mix(surface, accent, 32%)', (r) => r.channels.border, (r) => r.cast.line],
+  ['border     = mix(surface, text, 14%)  ', (r) => r.channels.border, (r) => r.cast.line],
   ['subtle     = mix(surface, text, 62%)  ', (r) => r.channels.subtle, (r) => r.cast.muted],
 ]) {
   const gaps = rows.map((r) => distance(derived(r), authored(r)));
@@ -167,7 +168,7 @@ const bluntlyWrong = rows.filter(
 ).length;
 line(`  其中 background 混黑方向与作者相反的：${String(bluntlyWrong)}/50`);
 line('');
-line('四、border 混 32% 主色，是不是系统性偏彩');
+line('四、border 还掺不掺得出一条彩色分割线');
 const satGaps = rows.map((r) => saturation(r.channels.border) - saturation(r.cast.line));
 line(
   `  派生边框明显更彩（饱和度高出 0.05 以上）：${String(satGaps.filter((gap) => gap > 0.05).length)}/50`,

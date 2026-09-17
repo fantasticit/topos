@@ -57,11 +57,84 @@ describe('四色映射到语义面', () => {
     expect(channels.card).not.toBe(channels.background);
     expect(channels.brand).toBe(channels.accent);
     const shifted = skinToChannels({ ...colors, accent: '#FF4D4F', secondary: '#13C2C2' }, 'dark');
-    expect(shifted.border).not.toBe(channels.border);
     expect(shifted.muted).not.toBe(channels.muted);
     expect(shifted.border).not.toBe(shifted.card);
     expect(surface.subtle).not.toBe(surface.foreground);
     expect(surface.subtle).not.toBe(surface.card);
+  });
+});
+
+/**
+ * **分割线由表面色混文字色得到，不混主色。**
+ *
+ * 旧公式 `mix(surface, accent, 0.32)` 给每一条分割线掺 32% 主色：压测的 50 份外部主题
+ * 里 36 份的派生边框饱和度明显高于作者手定的 `line`（饱和度差中位 +0.215），而 32 份的
+ * 作者把 `line` 定成了近中性——**绝对多数真实主题作者不要彩色分割线，而那条公式让他们
+ * 没得选**。
+ *
+ * 新公式跟着主题的明暗走而不跟着色相走，与 `surfaceFromSkin` 里 `fill` / `fillHover`
+ * 已经在用的那条同源。混比由压测定（`assets/audit-palettes.mjs`）：0.14 让派生值与作者
+ * 手定的 `line` 的中位差落到 13.8，也就是「肉眼几乎分不出」那一档（< 25），而旧公式是
+ * 41.3。**钉的是这一档，不是这个数**——换一批对照向量会得到略微不同的最优值。
+ */
+describe('分割线派生公式', () => {
+  /*
+   * 三组固定输入取自 `assets/reference-palettes.json` 的三份，`surface` 取各自的
+   * `panel`（这三份都是不透明的，降到本仓四通道时不必合成）：
+   *
+   *  - `chainsaw-man-1`：主色是高饱和的红（`#e41111`），作者的 `line` 是近中性的 `#413d3d`
+   *    ——旧公式在这一份上最刺眼；
+   *  - `lol`：同一档形态的暗色主题，主色 `#ca4142`；
+   *  - `doraemon-sunset-vacant-lot`：亮色那一档，主色 `#B65F3B`。
+   */
+  it('暗色高饱和主题：边框落回近中性，与作者手定的那一条几乎重合', () => {
+    const channels = skinToChannels(
+      { accent: '#E41111', secondary: '#D72F2F', surface: '#201B1B', text: '#F2EEEE' },
+      'dark',
+    );
+
+    // 作者手定的 line 是 #413D3D，也就是 `0 4% 25%`——派生值与它只差两个亮度百分点。
+    expect(channels.border).toBe('0 4% 23%');
+  });
+
+  it('同一档的另一份暗色主题', () => {
+    const channels = skinToChannels(
+      { accent: '#CA4142', secondary: '#CB8AB1', surface: '#1E1C1D', text: '#F1EFEF' },
+      'dark',
+    );
+
+    expect(channels.border).toBe('334 2% 23%');
+  });
+
+  it('亮色那一档', () => {
+    const channels = skinToChannels(
+      { accent: '#B65F3B', secondary: '#6F6674', surface: '#FFF7ED', text: '#4A3432' },
+      'light',
+    );
+
+    expect(channels.border).toBe('28 27% 86%');
+  });
+
+  it('边框跟着文字色走，不跟着主色走——这是本次改公式的全部要点', () => {
+    const base = { accent: '#E41111', secondary: '#D72F2F', surface: '#201B1B', text: '#F2EEEE' };
+    const channels = skinToChannels(base, 'dark');
+
+    // 主色换成一个完全不同的色相，边框一个字都不动。
+    expect(skinToChannels({ ...base, accent: '#13C2C2' }, 'dark').border).toBe(channels.border);
+    // 文字色换了，边框跟着走。
+    expect(skinToChannels({ ...base, text: '#EEF2FF' }, 'dark').border).not.toBe(channels.border);
+  });
+
+  it('高饱和主色的主题不再掺出一条彩色分割线', () => {
+    const saturation = (channel: string): number => Number(/ (\d+)%/.exec(channel)?.[1] ?? '0');
+    const channels = skinToChannels(
+      { accent: '#E41111', secondary: '#D72F2F', surface: '#201B1B', text: '#F2EEEE' },
+      'dark',
+    );
+
+    // 作者手定的 #413D3D 饱和度是 4%。压测里 32/50 的作者把 line 定成饱和度 < 0.15 的近中性。
+    expect(saturation(channels.border)).toBeLessThan(15);
+    expect(saturation(channels.accent)).toBeGreaterThan(80);
   });
 });
 

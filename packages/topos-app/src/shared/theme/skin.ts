@@ -190,7 +190,20 @@ export function skinToChannels(
     muted: rgbToChannel(mixRgb(surface, secondary, 0.16)),
     accent: rgbToChannel(accent),
     card: rgbToChannel(surface),
-    border: rgbToChannel(mixRgb(surface, accent, 0.32)),
+    /*
+     * **分割线由表面色混文字色得到，不混主色。**
+     *
+     * 从前这里掺 32% 主色，于是一套主色是橙红的主题，界面上每一条分隔线都泛橙。
+     * 压测 50 份外部主题：36 份的派生边框饱和度明显高于作者手定的那条线（饱和度差
+     * 中位 +0.215），而 32 份的作者本来就把它定成近中性——**绝对多数真实主题作者
+     * 不要彩色分割线，而那条公式让他们没得选**。这不是精度问题，是方向问题。
+     *
+     * 改成跟着明暗走而不跟着色相走，与下面 `fill` / `fillHover` 那条同源——那里的
+     * 顾虑（「皮肤的主色是从图里提出来的，派生出来的浅色调可能是任意深浅」）在这一处
+     * 同样成立，只是当初漏了。0.14 由压测定：派生值与作者手定的 `line` 的中位差从
+     * 41.3 降到 13.8，落进「肉眼几乎分不出」那一档。
+     */
+    border: rgbToChannel(mixRgb(surface, text, 0.14)),
     brand: rgbToChannel(brand),
     subtle: rgbToChannel(mixRgb(surface, text, 0.62)),
   };
