@@ -167,3 +167,64 @@ it('锚点在普通页面里时，层级与从前一样落在页面那一档', a
    */
   expect(Number(host.style.zIndex)).toBe(20);
 });
+
+/**
+ * **下限那一条是承重的，不是防御性写法。**
+ *
+ * 输入坞自己带 `z-index: var(--z-raised)`（10，`layout.module.css`），而六个菜单消费者里
+ * 有四个住在坞里。少了 `Math.max(…, floor)`，它们会算成 11——掉到 `.previewColumn`（20）
+ * 与 `.responsiveSider`（21）底下，于是 760px 以下开着预览时那些菜单整个被盖住，
+ * 与用户报的那次现象一模一样。
+ *
+ * 上一版只有「弹窗 → 1001」一条，它杀得死 `found + 1` 却**杀不死下限**（去掉 clamp
+ * 照样绿）。这一条专治那半边。
+ */
+it('锚点在比页面那一档更低的层里时，浮层不跟着掉下去', async () => {
+  const anchor = createRef<HTMLDivElement>();
+  render(
+    // 10 是输入坞那一档（`--z-raised`）。
+    <div style={{ zIndex: 10, position: 'relative' }}>
+      <div ref={anchor}>
+        <DocumentOverlay anchor={anchor}>
+          <button data-in-dock />
+        </DocumentOverlay>
+      </div>
+    </div>,
+  );
+
+  await waitFor(() => {
+    expect(document.querySelector('[data-document-overlay]')).not.toBeNull();
+  });
+  const host = document.querySelector('[data-document-overlay]') as HTMLElement;
+
+  expect(Number(host.style.zIndex)).toBe(20);
+});
+
+/**
+ * **取的是整条链上最大的那个，不是第一个命中的。**
+ *
+ * 第一版写的是「第一个」，而那条判据依赖一个随时会被无意推翻的不变量：锚点到弹窗之间
+ * 恰好没人写过 `z-index`。这里造的正是它翻车的那一刻——弹窗（1000）里再套一层
+ * `z-index: 1` 的包装。按「第一个」算出的是 2、被下限抬成 20，浮层重新掉回弹窗底下。
+ */
+it('链上有更低的层级挡在前面时，仍按最高的那一层算', async () => {
+  const anchor = createRef<HTMLDivElement>();
+  render(
+    <div style={{ zIndex: 1000, position: 'fixed' }}>
+      <div style={{ zIndex: 1, position: 'relative' }}>
+        <div ref={anchor}>
+          <DocumentOverlay anchor={anchor}>
+            <button data-nested />
+          </DocumentOverlay>
+        </div>
+      </div>
+    </div>,
+  );
+
+  await waitFor(() => {
+    expect(document.querySelector('[data-document-overlay]')).not.toBeNull();
+  });
+  const host = document.querySelector('[data-document-overlay]') as HTMLElement;
+
+  expect(Number(host.style.zIndex)).toBe(1001);
+});

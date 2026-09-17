@@ -1305,8 +1305,26 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
  * 就是这个结果），透明区域直接露出黑色——一个纯装饰的特性换来一条"起来是黑屏"的
  * 失败路径。
  *
- * 一并撤掉的还有 `tauri.conf.json` 里的 `windowEffects` 与 `transparent`，
- * 以及 `Cargo.toml` 的 `window-vibrancy` 依赖。
+ * 一并撤掉的还有 `tauri.conf.json` 里的 `windowEffects` 与 `transparent`、
+ * `Cargo.toml` 的 `window-vibrancy` 依赖，以及 tauri 的 `macos-private-api` feature
+ * 与配置里的 `macOSPrivateApi`。
+ *
+ * ## `macos-private-api` 管的不止透明窗口——**它还管 HTML5 全屏**
+ *
+ * 这一条差点被写成「唯一理由是 transparent」。查证下来是两件事：tauri 自己的 feature
+ * 文档写的是「transparent window functionality **and the `fullScreenEnabled` preference
+ * setting to `true`**」，而 `tauri-runtime-wry` 把它展开成 `wry/fullscreen` 与
+ * `wry/transparent` 两个开关；`wry` 的 `fullscreen` 门后就是给 WKWebView 设那个私有
+ * KVC 键 `fullScreenEnabled`——**没有它，页面里的 `requestFullscreen()` 在 macOS 上
+ * 静默不工作**。
+ *
+ * 那为什么还是删得掉：桌面壳的「全屏」走的是 Rust 这边的 `toggle_fullscreen`
+ * （原生 `NSWindow` 全屏，不经这个开关），`requestFullscreen()` 只是浏览器侧的兜底；
+ * 而本仓界面里没有 `<video>` / `<audio>`，三处 `<iframe>` 也都没有 `allow="fullscreen"`。
+ * **今天零影响。**
+ *
+ * **将来要加一块带全屏按钮的预览（视频、PDF、白板）时，先把这个 feature 加回来**，
+ * 否则 macOS 上那颗按钮会安静地什么都不做，而仓里没有第二处说得出为什么。
  */
 
 pub fn run() {

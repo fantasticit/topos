@@ -18,20 +18,31 @@ import { useOverlayPresence } from './use-overlay-presence.js';
  *
  * ## 判据：比锚点所在的那一层高一档
  *
- * 从锚点往上找第一个有数值 `z-index` 的祖先——那就是「它属于哪一层」——再加一。
+ * 从锚点往上把整条链上的数值 `z-index` 都看一遍，取**最大的那个**再加一。
  * 这样对话框（1000 → 1001）、抽屉、命令面板、以及将来任何一种容器都自动成立，
  * 不必在这里维护一张跟着 antd 版本漂移的常数表。
  *
+ * **为什么是最大值而不是第一个命中的。** 第一版写的是「第一个」，今天也对——因为从
+ * 定时任务那个锚点到 `.ant-modal-wrap` 之间恰好一条数值层级都没有。但那是**运气，
+ * 不是判据**：任何人给弹窗内任意一层包裹元素加一条 `z-index: 1`，遍历就会停在那儿、
+ * 算出 2、再被下限抬到 20，于是「点了模型没反应」原样回来，而用例全绿。多走完一条链
+ * 的代价是几十次 `getComputedStyle`（只在浮层挂载那一下），换掉的是一个随时会被
+ * 无意推翻的不变量。
+ *
  * 下限仍是页面那一档：锚点在普通页面里时（一路上没有任何数值层级）结果与从前逐字相同。
+ * 它不是防御性写法而是**承重的**——输入坞自己带 `z-index: var(--z-raised)`（10），
+ * 少了这条下限，坞里的菜单会算成 11，掉到 `.previewColumn`（20）与 `.responsiveSider`
+ * （21）底下：760px 以下开着预览时，那些菜单直接被盖住。
  */
 function layerOf(anchor: HTMLElement, floor: number): number {
+  let highest = floor;
   for (let node: HTMLElement | null = anchor; node !== null; node = node.parentElement) {
     const found = Number.parseInt(getComputedStyle(node).zIndex, 10);
     if (Number.isFinite(found)) {
-      return Math.max(found + 1, floor);
+      highest = Math.max(highest, found + 1);
     }
   }
-  return floor;
+  return highest;
 }
 
 /** 页面内那一档（`--z-overlay`）。读不出来时退回它的字面值，不让浮层掉到 0。 */

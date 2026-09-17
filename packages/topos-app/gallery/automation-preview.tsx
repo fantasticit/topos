@@ -7,6 +7,7 @@ import {
   emptyAutomationDraft,
   type AutomationDraft,
 } from '@topos/plugin-automation/surface/model/automation-draft.js';
+import { type SummonCard } from '@topos/ui/features/skill-catalog/model/index.js';
 import { antdTheme } from '@/shared/theme/antd-theme';
 import 'antd/dist/reset.css';
 import '@/shared/theme/tokens.css';
@@ -73,8 +74,26 @@ const SKILLS = [
   { kind: 'skill' as const, id: 'summarize', workspaceId: 'research', summary: '把长文压成要点' },
 ];
 
-const SUMMONS = [
-  { id: 'analyst', kind: 'expert' as const, name: '分析员', summary: '读数、比对、给判断' },
+/*
+ * **按 `SummonCard` 的真实形状写，不要 `as never` 压过去。**
+ *
+ * 第一版写的是 `{ id, kind, name, summary }`——那四个键里有两个 `SummonCard` 根本没有，
+ * 必填的 `lead` / `members` / `skills` / `source` 一个没给，全靠一个 `as never` 压住类型。
+ * 屏幕上的后果是选择器里显示 **`analyst`** 这个裸内部标识加一行空副标题
+ * （`summonLinesOf` 取的是 `displayName ?? id`）——而这一页存在的意义就是肉眼验收，
+ * 拿一个显示错的夹具去验收等于没验。
+ */
+const SUMMONS: readonly SummonCard[] = [
+  {
+    kind: 'expert',
+    id: 'analyst',
+    lead: 'analyst',
+    members: ['analyst'],
+    skills: [],
+    source: 'package',
+    displayName: '分析员',
+    profession: '读数、比对、给判断',
+  },
 ];
 
 const EMPTY_PORT = {
@@ -132,7 +151,7 @@ function Preview() {
               workspaces: WORKSPACES,
               models: MODELS as never,
               skills: SKILLS,
-              summons: SUMMONS as never,
+              summons: SUMMONS,
               onConfigureModel: () => undefined,
               onManageSkills: () => undefined,
             }}
@@ -144,7 +163,7 @@ function Preview() {
             workspaces={WORKSPACES}
             models={MODELS as never}
             skills={SKILLS}
-            summons={SUMMONS as never}
+            summons={SUMMONS}
             timeZones={['Asia/Shanghai', 'America/Los_Angeles', 'UTC']}
             onChange={setDraft}
             onSubmit={() => undefined}

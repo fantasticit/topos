@@ -166,6 +166,18 @@ describe('光束的动，钉在样式源文件上', () => {
     expect(readers.every((one) => one.includes('0deg'))).toBe(true);
   });
 
+  it('透明度那三处也带 fallback', () => {
+    /*
+     * **角度带了不等于都带了。** 「糊掉整张卡」是两件事一起造成的：mask 作废（角度）
+     * 让遮罩没了，`opacity` 作废（透明度）让它从 0.42 跳回 1。上一版只钉了角度，
+     * 删掉任何一处 `, 1` 用例照绿，而那一半正是"不打折地铺满"的来源。
+     */
+    const opacities = [...css.matchAll(/var\(--beam-opacity[^)]*\)/gu)].map((one) => one[0]);
+
+    expect(opacities.length).toBe(3);
+    expect(opacities.every((one) => one.includes(', 1'))).toBe(true);
+  });
+
   it('减少动态效果那一档把角度钉死，而不是让它接着转', () => {
     const query = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
 

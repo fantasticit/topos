@@ -107,6 +107,12 @@
   inset-block-end: 20px;
   border-radius: var(--radius-pill);
   background: hsl(var(--image-viewer-foreground) / 0.12);
+  /*
+   * **两套都要写。** 无前缀的 `backdrop-filter` 在 WKWebView 上要到 Safari 18 才认，
+   * 而桌面壳在 macOS 上跑的就是它——只写一条的话，恰恰在这份注释论证要照顾的那批引擎上
+   * 磨砂不生效，工具条直接读成图的一部分。
+   */
+  -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   inset-inline-start: 50%;
   transform: translateX(-50%);
