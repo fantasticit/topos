@@ -64,12 +64,22 @@
  * 裁剪层，**头与正文之间那 12px 也长在这里**。
  *
  * 它从前是 `.history[open] .head` 上的一条 `margin-bottom`，于是展开的一瞬间这 12px
- * 直接蹦出来，而正文自己在慢慢长开——同一个动作两种节奏。挪进裁剪层之后它跟着
- * 高度一起走，收起时也被一并裁掉。
+ * 直接蹦出来，而正文自己在慢慢长开——同一个动作两种节奏。挪进来之后它跟着高度一起走。
+ *
+ * **但不能写成这一层自己的 `padding-top`**：`overflow: hidden` 裁的是内容，裁不掉这一层
+ * 自己的内边距。收起时外面那格 `grid-template-rows: 0fr` 把行压到 0，而这 12px 照旧
+ * 撑在那儿——折叠标题的上下留白因此差 12px（实测上 13 / 下 25，`desktop-ux.browser`
+ * 那条「上下留白相等」当场红）。
+ *
+ * 所以挪到**被裁的那一侧**：给里面的正文一条 `margin-top`。0fr 时整块被裁掉，它跟着没；
+ * 展开时它与正文同一条曲线长出来，原来那个「两种节奏」的毛病也仍然治着。
  */
 .historyInner {
   overflow: hidden;
-  padding-top: 12px;
+}
+
+.historyInner > * {
+  margin-top: 12px;
 }
 .body {
   margin-left: calc(var(--icon-inline-box) + 8px);

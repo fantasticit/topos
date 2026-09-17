@@ -43,7 +43,7 @@ it('窄窗口中展开原文、单选后提交，历史不重复作答', async (
     expect(await page.locator('[data-request]').getAttribute('data-request-status')).toBe(
       'answered',
     );
-    await page.locator('[data-request] > .ant-card-body > details > summary').click();
+    await page.locator('[data-request] [data-request-disclosure]').click();
     expect(await page.locator('[data-request-answer]').isVisible()).toBe(true);
   } finally {
     await page.close();
@@ -77,10 +77,22 @@ it('提问和审批位于输入区，通道回答后恢复输入并收起历史'
       const bounds = await page.locator('[data-composer-answer]').boundingBox();
       expect(bounds!.x).toBeGreaterThanOrEqual(0);
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(430);
-      await page.locator('[data-request] summary').first().click();
+      await page.locator('[data-request] [data-request-disclosure]').first().click();
       await page.locator('[data-remote-answer]').click();
       await page.locator('[data-composer-answer]').waitFor({ state: 'detached' });
-      expect(await page.locator('[data-request] details').getAttribute('open')).toBeNull();
+      /*
+       * 收起是**正文量不出高度**，不只是那个开合标记翻了面。标记与 `aria-expanded`
+       * 同出一处 state，断它等于把 state 抄一遍；断正文能连带守住折叠那套 CSS
+       * （`grid-template-rows: 0fr` + `overflow: hidden`）真的把内容裁掉了。
+       * 收起带 200ms 过渡，所以用 `waitFor` 等它落地，不是当场量。
+       */
+      await page.locator('[data-request] [data-request-body]').first().waitFor({ state: 'hidden' });
+      expect(
+        await page
+          .locator('[data-request] [data-request-open]')
+          .first()
+          .getAttribute('data-request-open'),
+      ).toBe('false');
     }
   } finally {
     await page.close();

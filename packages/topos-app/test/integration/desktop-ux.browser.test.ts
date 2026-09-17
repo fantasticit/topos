@@ -93,7 +93,7 @@ it('长命令待审批、提交及展开历史均不超出转录列', async () =
     await p.locator('[data-answer-confirm]').click();
     await p.locator('[data-composer-answer]').waitFor({ state: 'detached' });
     await checkBounds();
-    await p.locator('[data-request] > .ant-card-body > details > summary').click();
+    await p.locator('[data-request] [data-request-disclosure]').click();
     await checkBounds();
   } finally {
     await p.close();
