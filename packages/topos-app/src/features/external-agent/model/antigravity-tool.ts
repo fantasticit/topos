@@ -1,3 +1,4 @@
+// command-tool-name: 非数据用法 — 仅输出展示层规范名称；实际 shell 由 Antigravity 执行，不选择本机命令工具。
 /** 原生观察保持不变；通用投影只把语义字段用于摘要，原始参数放在证据对象内。 */
 const TOOLS: Readonly<Record<string, readonly [string, string, readonly string[]]>> = {
   run_command: ['Bash', 'CommandLine', ['command']],
