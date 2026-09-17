@@ -4,6 +4,7 @@ import { createConversationSubmitter } from './conversation.js';
 import { readConversation } from './conversation-read.js';
 import { readExternalConfig, requiredText } from './config.js';
 import { scopeKey, workspacePrefix } from './scope.js';
+import { TaskAdmissionDenied, type TaskAdmissionGuard } from './task-repository.js';
 import { handoffReferences, type HandoffReferences } from './handoff-references.js';
 import type { ExternalManager } from './task-manager.js';
 import type { AuthorizeTask, ExternalTask, TaskInstruction } from './task-types.js';
@@ -292,9 +293,7 @@ async function drainHandoffs(
   const latest = await manager.repository.get(task.id);
   if (
     latest.turns?.find((turn) => turn.id === instruction.id)?.status !== 'completed' ||
-    latest.deliveryBlocked ||
-    latest.handoffsPaused ||
-    (!explicitResume && (latest.status === 'cancelled' || latest.status === 'interrupted'))
+    !handoffEligible(latest, latest.cancellationVersion, explicitResume)
   ) {
     return;
   }
@@ -337,6 +336,7 @@ async function drainHandoffs(
             ownerSessionId: task.ownerSessionId,
             workspaceId: task.workspaceId,
             agent: target,
+            admission: handoffAdmission(task.id, latest.cancellationVersion, explicitResume),
             project: task.directory.project,
             inputId: entry.id,
             chain: { rootId: entry.rootId, depth: entry.depth },
@@ -388,9 +388,33 @@ async function handoffAllowed(
   explicitResume: boolean,
 ) {
   const latest = await manager.repository.get(task.id);
+  return handoffEligible(latest, version, explicitResume);
+}
+
+function handoffEligible(
+  latest: ExternalTask,
+  version: number | undefined,
+  explicitResume: boolean,
+) {
   return (
     !latest.handoffsPaused &&
+    !latest.deliveryBlocked &&
     latest.cancellationVersion === version &&
     (explicitResume || (latest.status !== 'cancelled' && latest.status !== 'interrupted'))
   );
+}
+
+function handoffAdmission(
+  sourceId: string,
+  version: number | undefined,
+  explicitResume: boolean,
+): TaskAdmissionGuard {
+  return {
+    sourceId,
+    assert(source) {
+      if (!handoffEligible(source, version, explicitResume)) {
+        throw new TaskAdmissionDenied('交接已暂停或取消，剩余目标未执行。');
+      }
+    },
+  };
 }

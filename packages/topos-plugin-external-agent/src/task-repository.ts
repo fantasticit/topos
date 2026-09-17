@@ -12,6 +12,13 @@ import { reconcileTaskObservation } from './observation.js';
 
 class MissingTaskError extends Error {}
 
+/** 运行时入队条件，与可缓存的执行授权分开；不进入持久化任务。 */
+export interface TaskAdmissionGuard {
+  readonly sourceId: string;
+  assert(source: ExternalTask): void;
+}
+export class TaskAdmissionDenied extends Error {}
+
 function validTaskId(value: unknown): value is string {
   return typeof value === 'string' && /^[a-zA-Z0-9-]+$/u.test(value);
 }
@@ -145,9 +152,21 @@ export class TaskRepository {
   public async mutate(
     id: string,
     update: (task: ExternalTask) => Promise<ExternalTask>,
+    admission?: TaskAdmissionGuard,
   ): Promise<ExternalTask> {
     // 锁内只读取追加日志中的最新事实，不递归认领同一文档锁。
-    return this.exclusive(id, async () => update((await this.load(id)).task));
+    const ids = [...new Set([id, ...(admission ? [admission.sourceId] : [])])].sort();
+    const locked = async (index: number): Promise<ExternalTask> => {
+      const next = ids[index];
+      if (next !== undefined) {
+        return this.exclusive(next, () => locked(index + 1));
+      }
+      if (admission) {
+        admission.assert((await this.load(admission.sourceId)).task);
+      }
+      return update((await this.load(id)).task);
+    };
+    return locked(0);
   }
   public async patch(id: string, patch: Partial<ExternalTask>): Promise<ExternalTask> {
     return this.mutate(id, async (task) => {
