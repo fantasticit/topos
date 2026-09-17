@@ -29,13 +29,17 @@
  * 负责把引用从草稿里择出来，并且把「你不该自己拼 data URL」这句话说清楚。
  */
 import type { StoredSkin } from './store.js';
-import { pickThemeExtras, themeExtrasProblem } from './schema.js';
+import {
+  REQUIRED_CHANNELS,
+  paletteExtrasProblem,
+  pickPaletteExtras,
+  pickThemeExtras,
+  themeExtrasProblem,
+} from './schema.js';
 
 /** 与 `store.ts` 同一条：主题标识要当目录名用。 */
 const THEME_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const HEX = /^#[0-9A-Fa-f]{6}$/;
-
-const CHANNELS = ['accent', 'secondary', 'surface', 'text'] as const;
 
 /**
  * 文字与底色的最低对比度：**WCAG AA 正文档（4.5:1）**。
@@ -78,7 +82,7 @@ function colorsOf(value: unknown): {
   readonly problem?: string;
 } {
   const palette: Record<string, string> = {};
-  for (const channel of CHANNELS) {
+  for (const channel of REQUIRED_CHANNELS) {
     const raw = fieldOf(value, channel);
     if (typeof raw !== 'string' || raw.trim() === '') {
       return {
@@ -92,12 +96,21 @@ function colorsOf(value: unknown): {
     }
     palette[channel] = raw.trim().toUpperCase();
   }
+  /*
+   * 可选通道走同一份判定（`schema.ts`），只是这一层**返回**而不是抛：模型收到的
+   * 必须是「哪一项不对」，否则它只会把四个色值挨个换一遍再试。
+   */
+  const channels = paletteExtrasProblem(value);
+  if (channels !== undefined) {
+    return { problem: channels };
+  }
   return {
     colors: {
       accent: palette.accent as string,
       secondary: palette.secondary as string,
       surface: palette.surface as string,
       text: palette.text as string,
+      ...pickPaletteExtras(value),
     },
   };
 }

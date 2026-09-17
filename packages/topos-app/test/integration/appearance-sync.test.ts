@@ -108,6 +108,42 @@ describe('从宿主灌回外观', () => {
     });
     expect([state.skin.id, state.scheme, state.typeSize]).toEqual(['user-aa', 'dark', 12]);
   });
+
+  it('色板上的第二强调色过得了这条 RPC——挑字段的那一手漏一项，通道就到不了界面', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'desktop.settings') {
+        return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
+      }
+      if (method === 'desktop.skin.list') {
+        return [
+          {
+            schemaVersion: 1,
+            id: 'user-aa',
+            name: '我的主题',
+            origin: 'user',
+            appearance: 'dark',
+            hero: null,
+            colors: {
+              accent: '#E0B458',
+              accentAlt: '#FF4D4F',
+              secondary: '#7A86D8',
+              surface: '#171A2E',
+              text: '#F0E6C8',
+            },
+          },
+        ];
+      }
+      return original(method, params);
+    };
+    let state = initialState();
+    await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+
+    expect(state.skin.colors.accentAlt).toBe('#FF4D4F');
+  });
 });
 
 describe('把外观推回宿主', () => {

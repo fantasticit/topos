@@ -1,5 +1,5 @@
 /**
- * 主题清单的 **schema**：今天那十个字段，加上本轮补的四组。
+ * 主题清单的 **schema**：今天那十个字段，加上本轮补的四组，再加色板上那个可选通道。
  *
  * ## 为什么校验集中在这一个模块
  *
@@ -20,6 +20,9 @@
  * | `typeScale` | 字号今天是全局偏好、不随主题走。**那个正交是刻意的**（换主题不带走用户调过的字号），所以这一条是**可选覆盖**：给了就在用户那个数上乘一下，不给一个字不动 |
  * | `radius` | 六个 `--radius-*` 全写死在 `tokens.css`，主题碰不到 |
  * | `tones` | 主题今天只喂得动 8 个 CSS 通道，其余几十个（`--danger`、9 个 `--tone-*`）全写死 |
+ *
+ * 色板那一侧后补的 `accentAlt` 走同一条落法（见 {@link OPTIONAL_CHANNELS}）：**可选，
+ * 不给就退回今天的派生结果**，因此同样不动版本号。
  *
  * **不抬 `schemaVersion`**：四组全是可选的加法，旧清单一个字不改照样读得出来，
  * 而抬版本会让所有已经躺在用户盘上的 `theme.json` 当场变成「未来版本」被拒收。
@@ -83,6 +86,33 @@ export const TONE_KEYS = [
   'indigo',
   'danger',
 ] as const;
+
+/**
+ * 色板上**必填**的那四个通道。
+ *
+ * 导出是为了让 `check.ts` 用同一张表逐项点名——它从前自己抄了一份，而一张抄来的
+ * 名单不会跟着这里一起改。
+ */
+export const REQUIRED_CHANNELS = ['accent', 'secondary', 'surface', 'text'] as const;
+
+/**
+ * 色板上**可选**的那些通道。
+ *
+ * `accentAlt` 是**第二强调色**。界面那一侧 `accent` 与 `brand` 本来就是两个独立的
+ * role（内置材质给的是不同值），但用户主题走到 `skinToChannels` 时两格填的是同一个
+ * 颜色——**两个 token 的位置，一个颜色可填**。压测的 50 份外部主题里，50 份的作者
+ * 都另挑了一个第二强调色（与主色的中位距离 65.8），没有一个认为它可以等于主色。
+ *
+ * **可选，不给就退回今天的行为**（`brand` 仍等于 `accent`）：与 `ThemeExtras` 那四组
+ * 同一条落法，也与 `preview.seam` 那条纪律同源——缺省一个都不接，不接的结果是明确的
+ * 降级而不是错误。
+ */
+export const OPTIONAL_CHANNELS = ['accentAlt'] as const;
+
+export type OptionalChannel = (typeof OPTIONAL_CHANNELS)[number];
+
+/** 色板上可选通道的那一半。**缺省一律不出现这个键**，理由同 `pickThemeExtras`。 */
+export type PaletteExtras = Partial<Record<OptionalChannel, string>>;
 
 export type RadiusKey = (typeof RADIUS_KEYS)[number];
 export type ToneKey = (typeof TONE_KEYS)[number];
@@ -193,6 +223,50 @@ export function toneProblem(value: unknown): string | undefined {
     }
   }
   return undefined;
+}
+
+/**
+ * 色板上可选通道的判定。**必填那四个不在这里**：它们缺一个就不是一份色板，
+ * 而这一层答的是「多给的那些收不收」。
+ *
+ * **闭集，不认识的通道报错而不是安静忽略**：安静忽略的现象是「我明明填了它没生效」，
+ * 而主题作者会把值改来改去试到放弃——那正是 `check.ts` 逐项点名要消灭的那种沉默。
+ * 拼错一个字母（`accentalt`）与填了一个本仓还没有的通道（`panelAlt`）在这里是同一件事：
+ * 两者都会被点名，而不是当作没写。
+ */
+export function paletteExtrasProblem(value: unknown): string | undefined {
+  const entries = entriesOf(value, 'colors');
+  if (typeof entries === 'string') {
+    return entries;
+  }
+  const known = [...REQUIRED_CHANNELS, ...OPTIONAL_CHANNELS] as readonly string[];
+  for (const [key, raw] of entries) {
+    if (!known.includes(key)) {
+      return `colors 里没有 ${key} 这一项，认得的是：${known.join(' / ')}。`;
+    }
+    if ((OPTIONAL_CHANNELS as readonly string[]).includes(key) && !HEX.test(String(raw))) {
+      return `colors.${key} 不是六位十六进制颜色（收到 ${String(raw)}），要写成 #RRGGBB。`;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * 把可选通道从一份色板里挑干净（已经过了 `paletteExtrasProblem`）。
+ *
+ * **大写归一**，与 `store.ts` 对必填那四个的处置逐字相同：同一个色值两种拼法在盘上
+ * 要是同一份，否则「这套主题变了没有」这个判断会在大小写上翻车。
+ */
+export function pickPaletteExtras(value: unknown): PaletteExtras {
+  const row = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  const out: Record<string, string> = {};
+  for (const key of OPTIONAL_CHANNELS) {
+    const raw = row[key];
+    if (typeof raw === 'string') {
+      out[key] = raw.toUpperCase();
+    }
+  }
+  return out as PaletteExtras;
 }
 
 function entriesOf(value: unknown, field: string): readonly [string, unknown][] | string {

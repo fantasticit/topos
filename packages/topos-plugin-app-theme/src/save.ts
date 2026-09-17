@@ -41,9 +41,10 @@ import { failure } from './tools.js';
  */
 const COLOR_SCHEMA = {
   type: 'object',
-  description: '四个色值，都写成 #RRGGBB。',
+  description: '色值都写成 #RRGGBB。前四个必填，accentAlt 可选。',
   properties: {
-    accent: { type: 'string', description: '主色：按钮、链接、选中态。' },
+    accent: { type: 'string', description: '主色：按钮与选中态。' },
+    accentAlt: { type: 'string', description: '第二强调色：链接与主操作。不给即同主色。' },
     secondary: { type: 'string', description: '辅色：次级强调。' },
     surface: { type: 'string', description: '卡片与面板的底色。' },
     text: { type: 'string', description: '正文色。与 surface 对比度不足 4.5:1 会被拒。' },

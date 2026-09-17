@@ -21,7 +21,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { pickThemeExtras, themeExtrasProblem, type ThemeExtras } from './schema.js';
+import {
+  paletteExtrasProblem,
+  pickPaletteExtras,
+  pickThemeExtras,
+  themeExtrasProblem,
+  type PaletteExtras,
+  type ThemeExtras,
+} from './schema.js';
 
 const OWNER_ONLY = 0o600;
 const THEME_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -51,7 +58,8 @@ export const DESKTOP_DIRNAME = 'desktop';
  */
 export const MAX_HERO_BYTES = 6 * 1024 * 1024;
 
-export interface StoredSkinColors {
+/** 四个必填通道，加上可选的那些（`accentAlt`）。可选那半边缺省即**不出现这个键**。 */
+export interface StoredSkinColors extends PaletteExtras {
   readonly accent: string;
   readonly secondary: string;
   readonly surface: string;
@@ -258,6 +266,14 @@ function validateStoredSkin(value: unknown): StoredSkin {
   if (extras !== undefined) {
     throw new Error(extras);
   }
+  /*
+   * **可选通道与必填那四个同一道闸**，判定同样只有 `schema.ts` 那一份。这里抛，
+   * `check.ts` 那一层把同一句话返给模型——两层各自决定怎么交出去，判定不各写一遍。
+   */
+  const channels = paletteExtrasProblem(colors);
+  if (channels !== undefined) {
+    throw new Error(channels);
+  }
   const palette = colors as Record<string, unknown>;
   return {
     schemaVersion: 1,
@@ -271,6 +287,7 @@ function validateStoredSkin(value: unknown): StoredSkin {
       secondary: hexOf(palette.secondary),
       surface: hexOf(palette.surface),
       text: hexOf(palette.text),
+      ...pickPaletteExtras(palette),
     },
     ...pickThemeExtras(input),
   };

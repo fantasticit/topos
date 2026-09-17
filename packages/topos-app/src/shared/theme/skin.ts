@@ -2,6 +2,14 @@ import { THEME_ROLES, type ColorScheme, type Surface, type ThemeRole } from './t
 
 export interface SkinColors {
   readonly accent: string;
+  /**
+   * **第二强调色，可选。**
+   *
+   * `accent` 与 `brand` 是两个独立的 role（内置材质给的是不同值），而用户主题此前
+   * 两格填的是同一个颜色——两个 token 的位置，一个颜色可填。不给时照旧退回 `accent`，
+   * 也就是今天的行为。
+   */
+  readonly accentAlt?: string | undefined;
   readonly secondary: string;
   readonly surface: string;
   readonly text: string;
@@ -171,6 +179,11 @@ export function skinToChannels(
   const secondary = parseHex(colors.secondary);
   const text = parseHex(colors.text);
   const background = mixRgb(surface, [0, 0, 0], appearance === 'light' ? 0.06 : 0.22);
+  /*
+   * **`brand` 吃第二强调色**：主色给按钮与选中态，品牌色给 antd 的 `colorPrimary` /
+   * `colorLink`（`antd-theme.ts`）。主题没给第二强调色时退回主色，与今天逐位相同。
+   */
+  const brand = colors.accentAlt === undefined ? accent : parseHex(colors.accentAlt);
   return {
     background: rgbToChannel(background),
     foreground: rgbToChannel(text),
@@ -178,7 +191,7 @@ export function skinToChannels(
     accent: rgbToChannel(accent),
     card: rgbToChannel(surface),
     border: rgbToChannel(mixRgb(surface, accent, 0.32)),
-    brand: rgbToChannel(accent),
+    brand: rgbToChannel(brand),
     subtle: rgbToChannel(mixRgb(surface, text, 0.62)),
   };
 }

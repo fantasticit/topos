@@ -9,6 +9,7 @@ import {
   snapTypeSize,
 } from '@/shared/theme/appearance.js';
 import { NATIVE_SKIN, nativeSkinOf, userSkinOf } from '@/shared/theme/skin.js';
+import { THEME_ROLES } from '@/shared/theme/theme.js';
 
 const pictured = userSkinOf('data:image/png;base64,aa', {
   appearance: 'dark',
@@ -41,15 +42,23 @@ describe('外观应用到根节点', () => {
     expect(root.dataset.skin).toBe(pictured.id);
     // 图落在普通属性上，不经自定义属性——理由见下面「壁纸走哪条属性」那一组。
     expect(root.style.backgroundImage).toContain('data:image/png;base64,aa');
-    expect(root.style.getPropertyValue('--foreground')).not.toBe('');
-    expect(root.style.getPropertyValue('--subtle')).not.toBe('');
+    /*
+     * **按闭集逐条断，不点名其中几条**：点名的那份名单不会跟着 `THEME_ROLES` 一起改。
+     * 实测过一次——挑 `--foreground` 与 `--subtle` 两条时，「换回内置材质不撤 `--brand`」
+     * 这个变异一条用例都杀不掉，而那正是这一组存在的理由（内联样式压过一切，留着的
+     * 那一条会让 `tokens.css` 里的缺省永远轮不到生效，且没有任何一处报错）。
+     */
+    for (const property of [...THEME_ROLES.map((role) => `--${role}`), '--subtle']) {
+      expect(root.style.getPropertyValue(property)).not.toBe('');
+    }
     applyAppearance(root, DEFAULT_APPEARANCE, 'light');
     expect(root.dataset.bgImage).toBe('off');
     expect(root.dataset.bgMask).toBe('off');
     expect(root.dataset.skin).toBe(NATIVE_SKIN.id);
     expect(root.style.backgroundImage).toBe('');
-    expect(root.style.getPropertyValue('--foreground')).toBe('');
-    expect(root.style.getPropertyValue('--subtle')).toBe('');
+    for (const property of [...THEME_ROLES.map((role) => `--${role}`), '--subtle']) {
+      expect(root.style.getPropertyValue(property)).toBe('');
+    }
   });
 
   it('原生纸张风格不挂壁纸，但会写下色板通道', () => {

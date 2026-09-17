@@ -9,15 +9,26 @@ import { describe, expect, it } from 'vitest';
 
 import {
   MAX_FONT_STACK,
+  OPTIONAL_CHANNELS,
   RADIUS_KEYS,
+  REQUIRED_CHANNELS,
   TONE_KEYS,
   TYPE_SCALE_MAX,
   TYPE_SCALE_MIN,
   fontStackProblem,
+  paletteExtrasProblem,
+  pickPaletteExtras,
   radiusProblem,
   toneProblem,
   typeScaleProblem,
 } from '@/schema.js';
+
+const PALETTE = {
+  accent: '#24C9D7',
+  secondary: '#7A86D8',
+  surface: '#171A2E',
+  text: '#F0E6C8',
+};
 
 describe('字体栈', () => {
   it('普通字体栈过', () => {
@@ -109,5 +120,34 @@ describe('语义色调', () => {
 
   it('不认识的色调名被拒', () => {
     expect(toneProblem({ magenta: '#FF00FF' })).toContain('magenta');
+  });
+});
+
+describe('色板上的可选通道', () => {
+  it('必填四个、可选那些，各自是一张闭集', () => {
+    expect([...REQUIRED_CHANNELS]).toEqual(['accent', 'secondary', 'surface', 'text']);
+    expect([...OPTIONAL_CHANNELS]).toEqual(['accentAlt']);
+  });
+
+  it('一个都不给的色板照过——四通道的旧清单一个字不改还是合法的', () => {
+    expect(paletteExtrasProblem(PALETTE)).toBeUndefined();
+    expect(pickPaletteExtras(PALETTE)).toEqual({});
+  });
+
+  it('六位十六进制过，别的形状被点名', () => {
+    expect(paletteExtrasProblem({ ...PALETTE, accentAlt: '#FF4D4F' })).toBeUndefined();
+    expect(paletteExtrasProblem({ ...PALETTE, accentAlt: '#FFF' })).toContain('colors.accentAlt');
+    expect(paletteExtrasProblem({ ...PALETTE, accentAlt: 'red' })).toContain('colors.accentAlt');
+  });
+
+  it('不认识的通道被拒，而不是安静忽略——安静忽略的现象是「我明明填了它没生效」', () => {
+    expect(paletteExtrasProblem({ ...PALETTE, accentalt: '#FF4D4F' })).toContain('accentalt');
+    expect(paletteExtrasProblem({ ...PALETTE, panelAlt: '#FF4D4F' })).toContain('panelAlt');
+  });
+
+  it('挑出来的只有认得的那些，且大写归一——同一个色值两种拼法在盘上要是同一份', () => {
+    expect(pickPaletteExtras({ ...PALETTE, accentAlt: '#ff4d4f' })).toEqual({
+      accentAlt: '#FF4D4F',
+    });
   });
 });

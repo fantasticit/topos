@@ -119,6 +119,43 @@ describe('四组新字段的往返', () => {
   });
 });
 
+describe('色板上的可选通道', () => {
+  it('第二强调色写下去读回来一字不差', () => {
+    const home = newHome();
+    writeUserSkin(home, { ...BASE, colors: { ...BASE.colors, accentAlt: '#FF4D4F' } });
+
+    expect(readUserSkin(home, BASE.id)?.colors.accentAlt).toBe('#FF4D4F');
+  });
+
+  it('不给就不出现这个键——界面据此分辨「主题给了」与「主题没给」', () => {
+    const home = newHome();
+    writeUserSkin(home, BASE);
+
+    expect(Object.keys(readUserSkin(home, BASE.id)?.colors ?? {}).sort()).toEqual([
+      'accent',
+      'secondary',
+      'surface',
+      'text',
+    ]);
+  });
+
+  it('盘上那份手改坏了第二强调色就整份读不出来，理由带着通道名', () => {
+    const home = newHome();
+    writeUserSkin(home, BASE);
+    const file = path.join(themesRoot(home), BASE.id, 'theme.json');
+    const body = JSON.parse(fs.readFileSync(file, 'utf8')) as { colors: Record<string, string> };
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ ...body, colors: { ...body.colors, accentAlt: 'red' } }),
+    );
+
+    const reasons: string[] = [];
+
+    expect(readUserSkin(home, BASE.id, (_id, reason) => reasons.push(reason))).toBeUndefined();
+    expect(reasons.join()).toContain('colors.accentAlt');
+  });
+});
+
 describe('壁纸', () => {
   it('data URL 落成一个真的文件，读回来还是 data URL', () => {
     const home = newHome();

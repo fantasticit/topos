@@ -4,6 +4,7 @@ import {
   NATIVE_SKIN,
   NATIVE_STYLES,
   extractPalette,
+  hexToChannel,
   nativeSkinOf,
   skinToChannels,
   surfaceFromSkin,
@@ -61,6 +62,39 @@ describe('四色映射到语义面', () => {
     expect(shifted.border).not.toBe(shifted.card);
     expect(surface.subtle).not.toBe(surface.foreground);
     expect(surface.subtle).not.toBe(surface.card);
+  });
+});
+
+describe('第二强调色', () => {
+  const BASE = {
+    accent: '#E0B458',
+    secondary: '#7A86D8',
+    surface: '#171A2E',
+    text: '#F0E6C8',
+  };
+
+  it('不给时 brand 仍然等于 accent——四通道的旧主题一个像素都不动', () => {
+    const channels = skinToChannels(BASE, 'dark');
+
+    expect(channels.brand).toBe(channels.accent);
+  });
+
+  it('给了就是 brand 自己那一格：两个 role 不再被迫共用一个颜色', () => {
+    const channels = skinToChannels({ ...BASE, accentAlt: '#FF4D4F' }, 'dark');
+
+    expect(channels.brand).not.toBe(channels.accent);
+    expect(channels.brand).toBe(hexToChannel('#FF4D4F'));
+    // 只动 brand：accent 那一格照旧是主色，别的通道一个都不跟着走。
+    expect(channels.accent).toBe(hexToChannel(BASE.accent));
+    const plain = skinToChannels(BASE, 'dark');
+    expect(channels.border).toBe(plain.border);
+    expect(channels.muted).toBe(plain.muted);
+  });
+
+  it('antd 的主色与链接色跟着走：这一条是这个通道唯一的落点', () => {
+    const surface = surfaceFromSkin({ ...BASE, accentAlt: '#FF4D4F' }, 'dark');
+
+    expect(surface.brand).toBe(`hsl(${hexToChannel('#FF4D4F')})`);
   });
 });
 

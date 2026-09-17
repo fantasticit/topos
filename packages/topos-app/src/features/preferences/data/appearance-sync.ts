@@ -189,6 +189,9 @@ function asSkin(value: unknown): SkinManifest | undefined {
       secondary: palette.secondary,
       surface: palette.surface,
       text: palette.text,
+      // 可选通道**逐项挑，坏的一项当没给**——与下面那四组同一条：一个填错的第二
+      // 强调色让整套主题不显示，比让它落回主色坏得多。
+      ...(typeof palette.accentAlt === 'string' ? { accentAlt: palette.accentAlt } : {}),
     },
     ...asExtras(row),
   };
