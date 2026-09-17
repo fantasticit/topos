@@ -192,3 +192,70 @@ describe('原生皮肤', () => {
     expect(nativeSkinOf('missing')).toBeUndefined();
   });
 });
+
+/**
+ * **半透明面板：通道串自己带上透明度。**
+ *
+ * 面板色收得下 alpha 之后，这条路上有两种表达法，两种都有代价：
+ *
+ *  1. **继续输出三通道，另开一个 `--card-alpha`**——那么 82 处 `hsl(var(--card))` 一处
+ *     都不会变透，要逐个改成 `hsl(var(--card) / var(--card-alpha))`，而这 82 处里绝大
+ *     多数**不是**面板（终端底、芯片、骨架屏……）。改完之前这个通道一个像素都不影响
+ *     界面，也就是本仓最恨的那个形态：有实现、有用例、有导出、零调用者。
+ *  2. **通道串自己带上 alpha**（选的这条）——82 处一处不改就都跟着透了，代价是
+ *     `hsl(var(--card) / 0.9)` 那种写法会变成 `hsl(H S% L% / A / 0.9)`，**整条声明作废**，
+ *     而作废的现象是那块颜色回到继承值，不是报错。全仓这样的写法只有 3 处，且
+ *     grep 得干净——已经换成 `color-mix`，那个写法与面板自己的 alpha 叠得起来。
+ *
+ * 只有 `card` 带 alpha。**兜底那一层必须是实色**：它正是插件那侧对比度门槛合成到的
+ * 底色，也是壁纸之下最后一层。分割线同理——1px 的发丝线再透一次就没了。
+ */
+describe('半透明面板', () => {
+  const BASE = {
+    accent: '#B65F3B',
+    secondary: '#6F6674',
+    surface: '#F5F0EA',
+    text: '#7A6257',
+  };
+
+  it('不透明面板一个字节都不动——八位写法里 alpha 满格时与六位逐位相同', () => {
+    expect(skinToChannels({ ...BASE, surface: '#F5F0EAFF' }, 'dark')).toEqual(
+      skinToChannels(BASE, 'dark'),
+    );
+  });
+
+  it('面板那一格带上透明度，写成通道串后面的斜杠段', () => {
+    const channels = skinToChannels({ ...BASE, surface: '#F5F0EAD1' }, 'dark');
+
+    expect(channels.card).toBe(`${hexToChannel('#F5F0EA')} / 0.82`);
+  });
+
+  it('只有面板那一格带斜杠：兜底、分割线与文字都必须是实色', () => {
+    const channels = skinToChannels({ ...BASE, surface: '#F5F0EAD1' }, 'dark');
+    const withAlpha = THEME_ROLES.filter((role) => channels[role].includes('/'));
+
+    expect(withAlpha).toEqual(['card']);
+    expect(channels.subtle).not.toContain('/');
+  });
+
+  /**
+   * 派生通道吃的是**合成之后那层底**，不是面板的原色。半透明面板上的一条分割线，
+   * 眼睛看到的是它压在合成底色上的样子——按原色派生会得到一条与周围对不上的线。
+   */
+  it('分割线与弱底跟着合成之后那层底走，而不是面板的原色', () => {
+    const frosted = skinToChannels({ ...BASE, surface: '#F5F0EAD1' }, 'dark');
+    const solid = skinToChannels(BASE, 'dark');
+
+    expect(frosted.border).not.toBe(solid.border);
+    expect(frosted.muted).not.toBe(solid.muted);
+    // 兜底那一层由面板原色派生，与透明度无关——它是被合成上去的那个东西。
+    expect(frosted.background).toBe(solid.background);
+  });
+
+  it('antd 那一侧也拿得到带透明度的面板色，而不是当场抛一句 invalid hex', () => {
+    const surface = surfaceFromSkin({ ...BASE, surface: '#F5F0EAD1' }, 'dark');
+
+    expect(surface.card).toBe(`hsl(${hexToChannel('#F5F0EA')} / 0.82)`);
+    expect(surface.border.startsWith('hsl(')).toBe(true);
+  });
+});

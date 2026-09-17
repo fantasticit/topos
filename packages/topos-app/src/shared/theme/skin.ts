@@ -128,6 +128,8 @@ export function nativeStyleKey(skin: SkinManifest): string {
 
 const FALLBACK_ACCENT: readonly [number, number, number] = [36, 201, 215];
 const HEX = /^#[0-9A-F]{6}$/i;
+/** 面板色**只此一个通道**收得下透明度，末两位是 alpha（判定在 `@topos/plugin-app-theme`）。 */
+const HEX_ALPHA = /^#[0-9A-F]{8}$/i;
 
 type Rgb = readonly [number, number, number];
 
@@ -170,15 +172,40 @@ export function hexToChannel(hex: string): string {
   return rgbToChannel(parseHex(hex));
 }
 
+/**
+ * **半透明面板在这条路上怎么表达。**
+ *
+ * 这几个 token 存的是 HSL **通道**而不是完整颜色，因为组件写的是
+ * `hsl(var(--card) / 0.14)` 那种形式。面板色收得下 alpha 之后，有两种落法：
+ *
+ *  1. 继续输出三通道、另开一个 `--card-alpha`——那么 82 处 `hsl(var(--card))` 一处都不会
+ *     变透，要逐个改成 `hsl(var(--card) / var(--card-alpha))`，而这 82 处里绝大多数**不是**
+ *     面板（终端底、芯片、骨架屏……），改完之前这个通道一个像素都不影响界面；
+ *  2. **通道串自己带上 alpha**（选的这条）——82 处一处不改就都跟着透了。
+ *
+ * 代价是 `hsl(var(--card) / 0.9)` 会变成 `hsl(H S% L% / A / 0.9)`，**整条声明作废**，
+ * 而作废的现象是那块颜色回到继承值、不是报错。全仓这样的写法只有 3 处（两处在
+ * `ui-material.css`、一处在 `layout.module.css`），已经换成 `color-mix`——那个写法与
+ * 面板自己的 alpha 叠得起来，而且再加新的消费点时不会重新踩上。
+ *
+ * **只有 `card` 带 alpha。** 兜底那一层必须是实色：它正是对比度门槛合成到的底色，
+ * 也是壁纸之下最后一层。分割线同理——1px 的发丝线再透一次就没了。
+ */
 export function skinToChannels(
   colors: SkinColors,
   appearance: ColorScheme,
 ): Record<ThemeRole, string> & { readonly subtle: string } {
-  const surface = parseHex(colors.surface);
+  const [panel, alpha] = parseSurface(colors.surface);
   const accent = parseHex(colors.accent);
   const secondary = parseHex(colors.secondary);
   const text = parseHex(colors.text);
-  const background = mixRgb(surface, [0, 0, 0], appearance === 'light' ? 0.06 : 0.22);
+  const background = mixRgb(panel, [0, 0, 0], appearance === 'light' ? 0.06 : 0.22);
+  /*
+   * 派生通道吃的是**合成之后那层底**：半透明面板上的一条分割线，眼睛看到的是它压在
+   * 合成底色上的样子，按面板原色派生会得到一条与周围对不上的线。alpha 满格时这一步
+   * 是恒等的，于是今天每一份不透明主题的八个通道逐位不变。
+   */
+  const surface = alpha >= 1 ? panel : overRgb(panel, background, alpha);
   /*
    * **`brand` 吃第二强调色**：主色给按钮与选中态，品牌色给 antd 的 `colorPrimary` /
    * `colorLink`（`antd-theme.ts`）。主题没给第二强调色时退回主色，与今天逐位相同。
@@ -189,7 +216,7 @@ export function skinToChannels(
     foreground: rgbToChannel(text),
     muted: rgbToChannel(mixRgb(surface, secondary, 0.16)),
     accent: rgbToChannel(accent),
-    card: rgbToChannel(surface),
+    card: alphaChannel(rgbToChannel(panel), alpha),
     /*
      * **分割线由表面色混文字色得到，不混主色。**
      *
@@ -214,15 +241,22 @@ export function surfaceFromSkin(colors: SkinColors, appearance: ColorScheme): Su
   const roles = Object.fromEntries(
     THEME_ROLES.map((role) => [role, `hsl(${channels[role]})`]),
   ) as Record<ThemeRole, string>;
+  const [panel, alpha] = parseSurface(colors.surface);
+  const background = mixRgb(panel, [0, 0, 0], appearance === 'light' ? 0.06 : 0.22);
+  const surface = alpha >= 1 ? panel : overRgb(panel, background, alpha);
+  const text = parseHex(colors.text);
   return {
     ...roles,
     subtle: `hsl(${channels.subtle})`,
     /*
      * 弱底由**表面色混文字色**得到，而不是让组件库从主色派生：皮肤的主色是从图里
      * 提出来的，派生出来的"浅色调"可能是任意深浅——选中项因此可能变成深底配深字。
+     *
+     * 混的是**合成之后那层底**而不是面板原色，理由同 `skinToChannels`：弱底是压在
+     * 面板上的一块实底，它要与眼睛看到的面板对得上。
      */
-    fill: `hsl(${rgbToChannel(mixRgb(parseHex(colors.surface), parseHex(colors.text), 0.08))})`,
-    fillHover: `hsl(${rgbToChannel(mixRgb(parseHex(colors.surface), parseHex(colors.text), 0.14))})`,
+    fill: `hsl(${rgbToChannel(mixRgb(surface, text, 0.08))})`,
+    fillHover: `hsl(${rgbToChannel(mixRgb(surface, text, 0.14))})`,
   };
 }
 
@@ -293,6 +327,39 @@ function hexOf(rgb: Rgb): string {
     )
     .join('')
     .toUpperCase()}`;
+}
+
+/**
+ * 面板色。**六位与八位都收**，八位的末两位是 alpha——判定在
+ * `@topos/plugin-app-theme` 那一侧，本函数只负责读得出来。
+ */
+function parseSurface(hex: string): readonly [Rgb, number] {
+  if (HEX_ALPHA.test(hex)) {
+    const value = Number.parseInt(hex.slice(1, 7), 16);
+    const rgb: Rgb = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+    return [rgb, Number.parseInt(hex.slice(7), 16) / 255];
+  }
+  return [parseHex(hex), 1];
+}
+
+/** 把半透明色合成到兜底色上。**alpha 满格时逐字节等于前景色本身**。 */
+function overRgb(front: Rgb, back: Rgb, alpha: number): Rgb {
+  return [
+    front[0] * alpha + back[0] * (1 - alpha),
+    front[1] * alpha + back[1] * (1 - alpha),
+    front[2] * alpha + back[2] * (1 - alpha),
+  ];
+}
+
+/**
+ * 给一条通道串挂上透明度。**满格时一个字符都不加**——不透明主题写出来的那八条
+ * 自定义属性要与改动之前逐字节相同，`hsl(var(--card) / 0.14)` 那类写法才不会变形。
+ *
+ * 三位小数：`#…D1` 的 alpha 是 209/255 = 0.8196…，原样写进 CSS 是一串噪音，
+ * 而这道精度远细于任何肉眼能分辨的透明度差。
+ */
+function alphaChannel(channel: string, alpha: number): string {
+  return alpha >= 1 ? channel : `${channel} / ${String(Number(alpha.toFixed(3)))}`;
 }
 
 function parseHex(hex: string): Rgb {

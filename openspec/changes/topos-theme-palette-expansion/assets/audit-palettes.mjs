@@ -78,14 +78,29 @@ function saturation(rgb) {
   return light > 0.5 ? (max - min) / (510 - max - min) : (max - min) / (max + min);
 }
 
-/** 照抄 `skin.ts::skinToChannels`。改了那边，这里要跟着改。 */
-function toposChannels({ surface, accent, accentAlt, secondary, text, appearance }) {
+/**
+ * 照抄 `skin.ts::skinToChannels`。改了那边，这里要跟着改。
+ *
+ * **面板色带 alpha 时，派生通道吃的是合成之后那层底**，而兜底色自己仍由面板的原色派生
+ * ——它是被合成上去的那个东西。alpha 满格时合成是恒等的，于是不透明主题一个通道都不动。
+ */
+function toposChannels({
+  surface,
+  surfaceAlpha = 1,
+  accent,
+  accentAlt,
+  secondary,
+  text,
+  appearance,
+}) {
+  const background = mix(surface, [0, 0, 0], appearance === 'light' ? 0.06 : 0.22);
+  const base = surfaceAlpha >= 1 ? surface : over([...surface, surfaceAlpha], background);
   return {
-    background: mix(surface, [0, 0, 0], appearance === 'light' ? 0.06 : 0.22),
-    card: surface,
-    muted: mix(surface, secondary, 0.16),
-    border: mix(surface, text, 0.14),
-    subtle: mix(surface, text, 0.62),
+    background,
+    card: base,
+    muted: mix(base, secondary, 0.16),
+    border: mix(base, text, 0.14),
+    subtle: mix(base, text, 0.62),
     accent,
     brand: accentAlt ?? accent, // 不给第二强调色时退回主色，也就是改动之前的行为
   };
@@ -98,7 +113,14 @@ function downcast(theme) {
   const panel = parse(colors.panel);
   const line = parse(colors.line);
   return {
-    surface: panel[3] < 1 ? over(panel, background) : panel.slice(0, 3),
+    /*
+     * **面板色原样带下来，合成交给 `toposChannels`。** 从前这里先把面板压到作者声明的
+     * `background` 上再交出去——那是本仓收不下 alpha 的年代的权宜。现在面板收得下
+     * 透明度，而本仓的兜底色是**从面板派生的**（作者声明的那一条没有对应通道），
+     * 所以合成的底跟着实现走，不跟着作者的清单走。
+     */
+    surface: panel.slice(0, 3),
+    surfaceAlpha: panel[3],
     background: background.slice(0, 3),
     accent: parse(colors.accent).slice(0, 3),
     accentAlt: colors.accentAlt === undefined ? undefined : parse(colors.accentAlt).slice(0, 3),
@@ -131,8 +153,10 @@ line('');
 line('一、本仓收不下的表达');
 const alphaPanel = themes.filter((t) => !HEX6.test(t.colors.panel)).length;
 const alphaLine = themes.filter((t) => !HEX6.test(t.colors.line)).length;
-line(`  半透明 panel            ${String(alphaPanel)}/50   schema 只认 #RRGGBB，拒收`);
-line(`  半透明 line             ${String(alphaLine)}/50   同上`);
+line(
+  `  半透明 panel            ${String(alphaPanel)}/50   已收（#RRGGBBAA / rgba()），门槛按合成后算`,
+);
+line(`  半透明 line             ${String(alphaLine)}/50   本仓没有 line 这个通道，border 是派生的`);
 line(
   `  appearance = auto       ${String(themes.filter((t) => t.appearance === 'auto').length)}/50   check.ts 只收 light|dark`,
 );
@@ -181,9 +205,22 @@ line(
 );
 line('');
 line('五、对比度门槛（MIN_TEXT_CONTRAST = 4.5）拦下几个');
-const ratios = rows.map((r) => contrastRatio(r.cast.text, r.cast.surface));
+/* 判据：把面板按它自己的 alpha 合成到派生兜底色上，再拿合成结果去比。 */
+const ratios = rows.map((r) => contrastRatio(r.cast.text, r.channels.card));
 line(`  低于 4.5:1 的：${String(ratios.filter((ratio) => ratio < 4.5).length)}/50`);
 line(`  中位 ${median(ratios).toFixed(2)}:1   最低 ${Math.min(...ratios).toFixed(2)}:1`);
+/*
+ * **把 alpha 一路推到 0 的最坏情况。** 本仓的兜底色由面板混黑得到，所以它与面板永远
+ * 是同一个明暗极性——推到 0 最多把面板压暗 6%（亮）或 22%（暗）。这一行答的是
+ * 「新判据在现有向量集上拦不拦得下东西」。
+ */
+const worst = rows.map((r) =>
+  contrastRatio(r.cast.text, over([...r.cast.surface, 0], r.channels.background)),
+);
+line(
+  `  把 alpha 推到 0 之后低于 4.5:1 的：${String(worst.filter((ratio) => ratio < 4.5).length)}/50`,
+);
+line(`  最坏那一份 ${Math.min(...worst).toFixed(2)}:1`);
 line('');
 line('六、壁纸构图，本仓一个字段都没有');
 const art = themes.map((t) => t.art);

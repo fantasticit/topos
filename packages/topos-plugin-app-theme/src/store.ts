@@ -22,17 +22,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
-  paletteExtrasProblem,
-  pickPaletteExtras,
+  paletteProblem,
+  pickPalette,
   pickThemeExtras,
   themeExtrasProblem,
-  type PaletteExtras,
+  type Palette,
   type ThemeExtras,
 } from './schema.js';
 
 const OWNER_ONLY = 0o600;
 const THEME_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const HEX = /^#[0-9A-F]{6}$/i;
 
 /**
  * 主题目录的名字。**与宿主的 `DESKTOP_CONFIG_DIRNAME` 是同一个字面量**，而两处各写
@@ -58,13 +57,13 @@ export const DESKTOP_DIRNAME = 'desktop';
  */
 export const MAX_HERO_BYTES = 6 * 1024 * 1024;
 
-/** 四个必填通道，加上可选的那些（`accentAlt`）。可选那半边缺省即**不出现这个键**。 */
-export interface StoredSkinColors extends PaletteExtras {
-  readonly accent: string;
-  readonly secondary: string;
-  readonly surface: string;
-  readonly text: string;
-}
+/**
+ * 四个必填通道，加上可选的那些（`accentAlt`）。可选那半边缺省即**不出现这个键**。
+ *
+ * 形状由 `schema.ts` 说了算：判定、归一与类型是同一份，这里只是给它一个本层的名字
+ * （线上那几条 RPC 与界面整套状态都叫 `skin`，见下面 {@link StoredSkin}）。
+ */
+export type StoredSkinColors = Palette;
 
 /**
  * 一份主题清单。
@@ -267,14 +266,17 @@ function validateStoredSkin(value: unknown): StoredSkin {
     throw new Error(extras);
   }
   /*
-   * **可选通道与必填那四个同一道闸**，判定同样只有 `schema.ts` 那一份。这里抛，
-   * `check.ts` 那一层把同一句话返给模型——两层各自决定怎么交出去，判定不各写一遍。
+   * **整份色板一道闸**，判定只有 `schema.ts` 那一份。这里抛，`check.ts` 那一层把
+   * 同一句话返给模型——两层各自决定怎么交出去，判定不各写一遍。
+   *
+   * 必填那四个此前在本文件里另有一条 `HEX`，与 `check.ts` 那一条各写一遍。放开面板色
+   * 的透明度时那个欠账会当场变成 bug：漏改一处的现象不是报错，是「界面存得进、模型
+   * 存不进」，而两条路都不会红。
    */
-  const channels = paletteExtrasProblem(colors);
+  const channels = paletteProblem(colors);
   if (channels !== undefined) {
     throw new Error(channels);
   }
-  const palette = colors as Record<string, unknown>;
   return {
     schemaVersion: 1,
     id: input.id,
@@ -282,22 +284,9 @@ function validateStoredSkin(value: unknown): StoredSkin {
     origin: 'user',
     appearance: input.appearance,
     hero: typeof input.hero === 'string' ? input.hero : null,
-    colors: {
-      accent: hexOf(palette.accent),
-      secondary: hexOf(palette.secondary),
-      surface: hexOf(palette.surface),
-      text: hexOf(palette.text),
-      ...pickPaletteExtras(palette),
-    },
+    colors: pickPalette(colors),
     ...pickThemeExtras(input),
   };
-}
-
-function hexOf(value: unknown): string {
-  if (typeof value !== 'string' || !HEX.test(value)) {
-    throw new Error('invalid hex');
-  }
-  return value.toUpperCase();
 }
 
 function extOfDataUrl(url: string): string {

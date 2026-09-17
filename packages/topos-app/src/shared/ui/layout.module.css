@@ -210,8 +210,18 @@
   height: calc(var(--dock-height, 168px) + 28px);
   content: '';
   pointer-events: none;
-  /* 保留滚动边缘溶解，但让输入区仍能采样背后的正文，而非一整块白纸。 */
-  background: linear-gradient(to bottom, hsl(var(--card) / 0) 0%, hsl(var(--card) / 0.3) 100%);
+  /*
+   * 保留滚动边缘溶解，但让输入区仍能采样背后的正文，而非一整块白纸。
+   *
+   * 写 `color-mix` 而不是 `hsl(var(--card) / 0.3)`：面板色收得下透明度之后通道串自己
+   * 可能带一段 alpha，再叠一个斜杠会让整条声明作废，而作废的现象是这层溶解消失、
+   * 不报错（同一条理由见 `shared/theme/ui-material.css`）。
+   */
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, hsl(var(--card)) 30%, transparent) 100%
+  );
 }
 
 .frame {

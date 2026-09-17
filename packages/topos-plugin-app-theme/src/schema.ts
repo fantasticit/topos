@@ -27,7 +27,13 @@
  * **不抬 `schemaVersion`**：四组全是可选的加法，旧清单一个字不改照样读得出来，
  * 而抬版本会让所有已经躺在用户盘上的 `theme.json` 当场变成「未来版本」被拒收。
  * 协议 v1 那条「加东西只准抬次版本」说的是同一件事。
+ *
+ * ## 颜色本身的判定不在这里
+ *
+ * 那一份在 `color.ts`：认得几种写法、哪个通道收得下透明度、落盘规范成什么样，是同一
+ * 件事的三个面。本模块只答「这张表上该有哪些键、缺一个算不算错」。
  */
+import { ALPHA_CHANNELS, colorProblem, normalizeColor } from './color.js';
 
 /**
  * 一条字体栈的字符上限。
@@ -111,6 +117,14 @@ export const OPTIONAL_CHANNELS = ['accentAlt'] as const;
 
 export type OptionalChannel = (typeof OPTIONAL_CHANNELS)[number];
 
+/** 一份色板：必填那四个，加上可选的那些。 */
+export interface Palette extends PaletteExtras {
+  readonly accent: string;
+  readonly secondary: string;
+  readonly surface: string;
+  readonly text: string;
+}
+
 /** 色板上可选通道的那一半。**缺省一律不出现这个键**，理由同 `pickThemeExtras`。 */
 export type PaletteExtras = Partial<Record<OptionalChannel, string>>;
 
@@ -133,8 +147,6 @@ export interface ThemeExtras {
   readonly radius?: ThemeRadius | undefined;
   readonly tones?: ThemeTones | undefined;
 }
-
-const HEX = /^#[0-9A-Fa-f]{6}$/;
 
 /**
  * 字体栈里**绝对不许出现**的字符。
@@ -218,8 +230,9 @@ export function toneProblem(value: unknown): string | undefined {
     if (!(TONE_KEYS as readonly string[]).includes(key)) {
       return `tones 里没有 ${key} 这一档，认得的是：${TONE_KEYS.join(' / ')}。`;
     }
-    if (typeof raw !== 'string' || !HEX.test(raw)) {
-      return `tones.${key} 不是六位十六进制颜色（收到 ${String(raw)}），要写成 #RRGGBB。`;
+    const problem = colorProblem(`tones.${key}`, raw, false);
+    if (problem !== undefined) {
+      return problem;
     }
   }
   return undefined;
@@ -244,18 +257,63 @@ export function paletteExtrasProblem(value: unknown): string | undefined {
     if (!known.includes(key)) {
       return `colors 里没有 ${key} 这一项，认得的是：${known.join(' / ')}。`;
     }
-    if ((OPTIONAL_CHANNELS as readonly string[]).includes(key) && !HEX.test(String(raw))) {
-      return `colors.${key} 不是六位十六进制颜色（收到 ${String(raw)}），要写成 #RRGGBB。`;
+    if ((OPTIONAL_CHANNELS as readonly string[]).includes(key)) {
+      const problem = colorProblem(`colors.${key}`, raw, false);
+      if (problem !== undefined) {
+        return problem;
+      }
     }
   }
   return undefined;
 }
 
 /**
+ * 一整份色板收不收：必填那四个加上可选的那些。
+ *
+ * **此前这一半是两份**——`check.ts` 一条 `HEX`、`store.ts` 另一条，两条一样时谁也
+ * 发现不了。收成一份是放开透明度逼出来的：漏改一处的现象不是报错，是「界面存得进、
+ * 模型存不进」，或者反过来，而两条路都不会红。
+ *
+ * **一次只报第一个坏的**（与下面 `themeExtrasProblem` 同一条理由）：一口气报四条，
+ * 模型多半只改第一条然后重试，剩下三条在下一轮原样回来，而它分不清「改了没生效」
+ * 与「还有别的没改」。
+ */
+export function paletteProblem(value: unknown): string | undefined {
+  const row = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  for (const channel of REQUIRED_CHANNELS) {
+    const raw = row[channel];
+    if (typeof raw !== 'string' || raw.trim() === '') {
+      return `colors.${channel} 缺失：四个通道（${REQUIRED_CHANNELS.join(' / ')}）都要给。`;
+    }
+    const problem = colorProblem(
+      `colors.${channel}`,
+      raw.trim(),
+      (ALPHA_CHANNELS as readonly string[]).includes(channel),
+    );
+    if (problem !== undefined) {
+      return problem;
+    }
+  }
+  return paletteExtrasProblem(value);
+}
+
+/** 把一整份色板挑干净并归一（已经过了 {@link paletteProblem}）。 */
+export function pickPalette(value: unknown): Palette {
+  const row = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  return {
+    accent: normalizeColor(String(row.accent).trim()),
+    secondary: normalizeColor(String(row.secondary).trim()),
+    surface: normalizeColor(String(row.surface).trim()),
+    text: normalizeColor(String(row.text).trim()),
+    ...pickPaletteExtras(row),
+  };
+}
+
+/**
  * 把可选通道从一份色板里挑干净（已经过了 `paletteExtrasProblem`）。
  *
- * **大写归一**，与 `store.ts` 对必填那四个的处置逐字相同：同一个色值两种拼法在盘上
- * 要是同一份，否则「这套主题变了没有」这个判断会在大小写上翻车。
+ * **写法归一**，与必填那四个的处置逐字相同：同一个色值两种写法在盘上要是同一份，
+ * 否则「这套主题变了没有」这个判断会在大小写或语法上翻车。
  */
 export function pickPaletteExtras(value: unknown): PaletteExtras {
   const row = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
@@ -263,7 +321,7 @@ export function pickPaletteExtras(value: unknown): PaletteExtras {
   for (const key of OPTIONAL_CHANNELS) {
     const raw = row[key];
     if (typeof raw === 'string') {
-      out[key] = raw.toUpperCase();
+      out[key] = normalizeColor(raw.trim());
     }
   }
   return out as PaletteExtras;

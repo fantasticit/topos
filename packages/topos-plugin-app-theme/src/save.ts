@@ -46,7 +46,17 @@ const COLOR_SCHEMA = {
     accent: { type: 'string', description: '主色：按钮与选中态。' },
     accentAlt: { type: 'string', description: '第二强调色：链接与主操作。不给即同主色。' },
     secondary: { type: 'string', description: '辅色：次级强调。' },
-    surface: { type: 'string', description: '卡片与面板的底色。' },
+    /*
+     * **只有这一格说得出「还可以带透明度」**：面板底下是壁纸，别的通道底下没有东西
+     * 可透。说清写法（两种都收）与后果（门槛按合成之后那层底算），否则模型会先试一次
+     * `rgba()` 被拒，再把四个色值挨个换一遍——那是四轮白跑的请求。
+     */
+    surface: {
+      type: 'string',
+      description:
+        '卡片与面板的底色。有壁纸时可以带透明度让壁纸透出来，写成 #RRGGBBAA 或 rgba(r, g, b, a)；' +
+        '此时对比度按面板合成到界面兜底色之后的那层底算，不按壁纸算。',
+    },
     text: { type: 'string', description: '正文色。与 surface 对比度不足 4.5:1 会被拒。' },
   },
   required: ['accent', 'secondary', 'surface', 'text'],

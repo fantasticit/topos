@@ -4,12 +4,15 @@
  * ## 为什么单独一层，而不是复用 `store.ts` 里那个校验
  *
  * 那一个是**写盘前的最后一道守卫**，服务的是客户端——客户端发来的东西已经过了一遍
- * 界面，它只需要知道「合不合法」，抛一句 `invalid hex` 就够了。这一层服务的是模型：
- * 拒绝要说清**是哪一项**不对，否则它只会把四个色值挨个换一遍再试，每一次都是一轮
- * 白跑的请求，而用户看到的是 agent 卡在原地反复保存。
+ * 界面，它只需要知道「合不合法」，抛一句就够了。这一层服务的是模型：拒绝要说清
+ * **是哪一项**不对，否则它只会把四个色值挨个换一遍再试，每一次都是一轮白跑的请求，
+ * 而用户看到的是 agent 卡在原地反复保存。
  *
  * 两层都留着：本层过了之后仍然走 `writeUserSkin`，写盘的规矩只有一份实现。
- * 而**判定只有一份**（`schema.ts`），两层各自决定怎么把它交出去。
+ * 而**判定只有一份**（结构在 `schema.ts`、颜色在 `color.ts`），两层各自决定怎么把它
+ * 交出去——这一层返回一句话，那一层抛。必填那四个色值此前是个例外：两边各有一条
+ * `HEX`。面板色放开透明度时把它收上来了，因为漏改一处的现象不是报错，是「界面存
+ * 得进、模型存不进」，而两条路都不会红。
  *
  * ## 为什么要算对比度
  *
@@ -28,18 +31,18 @@
  * 引用那个落点。取字节的那一手由组合根交进来（`tools.ts` 的 `hero` 端口），本层只
  * 负责把引用从草稿里择出来，并且把「你不该自己拼 data URL」这句话说清楚。
  */
+import { compositeOver, contrastRatio, rgbaOf } from './color.js';
+import { paletteProblem, pickPalette, pickThemeExtras, themeExtrasProblem } from './schema.js';
 import type { StoredSkin } from './store.js';
-import {
-  REQUIRED_CHANNELS,
-  paletteExtrasProblem,
-  pickPaletteExtras,
-  pickThemeExtras,
-  themeExtrasProblem,
-} from './schema.js';
+
+/*
+ * **对比度这件事的入口仍然在本层。** 算法搬去了 `color.ts`（那里还住着解析与合成，
+ * 三件是一件事），但「拿谁跟谁比、比多少算过」是本层的判断，所以调用方照旧从这里拿。
+ */
+export { contrastRatio } from './color.js';
 
 /** 与 `store.ts` 同一条：主题标识要当目录名用。 */
 const THEME_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const HEX = /^#[0-9A-Fa-f]{6}$/;
 
 /**
  * 文字与底色的最低对比度：**WCAG AA 正文档（4.5:1）**。
@@ -74,45 +77,15 @@ function fieldOf(input: unknown, name: string): unknown {
 }
 
 /**
- * 四个色值。**一次只报第一个坏的**：一口气报四条，模型多半只改第一条然后重试，
- * 而剩下三条会在下一轮原样回来——分不清「改了没生效」与「还有别的没改」。
+ * 整份色板。判定只有 `schema.ts` 那一份，这一层**返回**而不是抛：模型收到的必须是
+ * 「哪一项不对」，否则它只会把四个色值挨个换一遍再试，每一次都是一轮白跑的请求。
  */
 function colorsOf(value: unknown): {
   readonly colors?: StoredSkin['colors'];
   readonly problem?: string;
 } {
-  const palette: Record<string, string> = {};
-  for (const channel of REQUIRED_CHANNELS) {
-    const raw = fieldOf(value, channel);
-    if (typeof raw !== 'string' || raw.trim() === '') {
-      return {
-        problem: `colors.${channel} 缺失：四个通道（accent / secondary / surface / text）都要给。`,
-      };
-    }
-    if (!HEX.test(raw.trim())) {
-      return {
-        problem: `colors.${channel} 不是六位十六进制颜色（收到 ${raw.trim()}），要写成 #RRGGBB。`,
-      };
-    }
-    palette[channel] = raw.trim().toUpperCase();
-  }
-  /*
-   * 可选通道走同一份判定（`schema.ts`），只是这一层**返回**而不是抛：模型收到的
-   * 必须是「哪一项不对」，否则它只会把四个色值挨个换一遍再试。
-   */
-  const channels = paletteExtrasProblem(value);
-  if (channels !== undefined) {
-    return { problem: channels };
-  }
-  return {
-    colors: {
-      accent: palette.accent as string,
-      secondary: palette.secondary as string,
-      surface: palette.surface as string,
-      text: palette.text as string,
-      ...pickPaletteExtras(value),
-    },
-  };
+  const problem = paletteProblem(value);
+  return problem === undefined ? { colors: pickPalette(value) } : { problem };
 }
 
 /**
@@ -164,7 +137,7 @@ export function checkThemeDraft(input: unknown): ThemeCheck {
   if (palette.colors === undefined) {
     return { ok: false, problem: palette.problem as string };
   }
-  const rest = restProblemOf(input, palette.colors);
+  const rest = restProblemOf(input, palette.colors, appearance);
   if (rest !== undefined) {
     return { ok: false, problem: rest };
   }
@@ -187,14 +160,15 @@ export function checkThemeDraft(input: unknown): ThemeCheck {
 }
 
 /** 对比度与四组新字段。抽出来是行数逼的，但顺序有意义：先答「能不能看」。 */
-function restProblemOf(input: unknown, colors: StoredSkin['colors']): string | undefined {
-  const ratio = contrastRatio(colors.text, colors.surface);
+function restProblemOf(
+  input: unknown,
+  colors: StoredSkin['colors'],
+  appearance: 'light' | 'dark',
+): string | undefined {
+  const under = compositeOver(colors.surface, backdropOf(colors.surface, appearance));
+  const ratio = contrastRatio(colors.text, under);
   if (ratio < MIN_TEXT_CONTRAST) {
-    return (
-      `colors.text 与 colors.surface 的对比度只有 ${ratio.toFixed(1)}:1，` +
-      `低于 ${String(MIN_TEXT_CONTRAST)}:1。这样的主题一旦生效，用户连改回来的入口都看不见——` +
-      '把文字调深或把底色调浅再试。'
-    );
+    return contrastProblem(ratio, colors.surface, under);
   }
   const extras = themeExtrasProblem(input);
   if (extras !== undefined) {
@@ -204,27 +178,38 @@ function restProblemOf(input: unknown, colors: StoredSkin['colors']): string | u
 }
 
 /**
- * 两个颜色的对比度（WCAG 2.x 定义）。
+ * **面板之下那层兜底色。** 照抄界面那一侧的派生公式
+ * （`packages/topos-app/src/shared/theme/skin.ts` 的 `skinToChannels`：
+ * `mix(surface, 黑, 亮 6% / 暗 22%)`）——**改了那边要改这里**，否则这道门槛算的是
+ * 一层界面上并不存在的底色。
  *
- * 与顺序无关——谁深谁浅由公式自己分辨，调用方不必先排序。
+ * 照抄而不是 import：界面包跑在 webview 里，与本包之间只有一条 JSON-RPC，
+ * 而 ESLint 明令禁止让它依赖一个 Node 包。
+ *
+ * **壁纸不参与**：它是一张任意的图，算不出一个数来，而要求主题作者为任意壁纸保证
+ * 对比度是做不到的事。按兜底色算是个**偏严**的近似——壁纸比兜底亮时，真实底色比
+ * 算出来的亮，门槛比实际更严而不是更松。
  */
-export function contrastRatio(left: string, right: string): number {
-  const one = relativeLuminance(left);
-  const two = relativeLuminance(right);
-  const light = Math.max(one, two);
-  const dark = Math.min(one, two);
-  return (light + 0.05) / (dark + 0.05);
+function backdropOf(surface: string, appearance: 'light' | 'dark'): string {
+  const [red, green, blue] = rgbaOf(surface);
+  const keep = appearance === 'light' ? 1 - 0.06 : 1 - 0.22;
+  const byte = (value: number): string =>
+    Math.round(value * keep)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${byte(red)}${byte(green)}${byte(blue)}`.toUpperCase();
 }
 
-function relativeLuminance(hex: string): number {
-  const value = Number.parseInt(hex.slice(1), 16);
-  const red = channelLuminance((value >> 16) & 255);
-  const green = channelLuminance((value >> 8) & 255);
-  const blue = channelLuminance(value & 255);
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-}
-
-function channelLuminance(byte: number): number {
-  const ratio = byte / 255;
-  return ratio <= 0.03928 ? ratio / 12.92 : ((ratio + 0.055) / 1.055) ** 2.4;
+/**
+ * 拒绝理由按三段式给：发生了什么 · 为什么 · 下一步。
+ *
+ * 半透明那一档要**多说一句「不是壁纸」**：不说的话，作者看到「对比度不够」第一反应
+ * 是去换一张壁纸，而换多少张都不会让这个数动一下。
+ */
+function contrastProblem(ratio: number, surface: string, under: string): string {
+  const frosted = rgbaOf(surface)[3] < 1;
+  const why = frosted
+    ? `面板是半透明的，算的是它合成到界面兜底色之后的那层底（${under}），不是壁纸——壁纸是一张任意的图，算不出一个数。把面板调实一档，或者把文字调深再试。`
+    : '这样的主题一旦生效，用户连改回来的入口都看不见。把文字调深或把底色调浅再试。';
+  return `colors.text 与 colors.surface 的对比度只有 ${ratio.toFixed(1)}:1，低于 ${String(MIN_TEXT_CONTRAST)}:1。${why}`;
 }
