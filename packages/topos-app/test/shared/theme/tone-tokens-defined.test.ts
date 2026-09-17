@@ -59,10 +59,26 @@ function textOf(file: string): string {
  *
  * 后两类在样式表里找不到声明，但它们**确实存在**；漏掉会把这份审计变成噪音。
  */
+/**
+ * **注释不算 CSS，两个方向都得剥掉它。**
+ *
+ * 这份审计此前扫的是原始文本，于是注释里提到的 token 两头都会被算数：
+ *
+ *  - 被当成**引用**——一段解释「这里原先写的是 `hsl(var(--x))`」的注释会把已经删掉的
+ *    `--x` 报成缺失（这条是可见的假红，删 `--sidebar-surface` 时当场撞上）；
+ *  - 被当成**定义**——这一头更危险：一个只出现在注释里的 `--x: …` 会让真正的引用变成
+ *    假绿，而假绿没有任何人会发现。
+ *
+ * 所以剥一次，两个函数都用它。
+ */
+function withoutComments(text: string): string {
+  return text.replace(/\/\*[\s\S]*?\*\//gu, '');
+}
+
 function definedColorVars(): ReadonlySet<string> {
   const found = new Set<string>();
   for (const file of cssFiles()) {
-    for (const match of textOf(file).matchAll(/(--[a-z][\w-]*)\s*:/g)) {
+    for (const match of withoutComments(textOf(file)).matchAll(/(--[a-z][\w-]*)\s*:/g)) {
       found.add(match[1] as string);
     }
   }
@@ -79,7 +95,9 @@ function definedColorVars(): ReadonlySet<string> {
 function referencedColorVars(): readonly { readonly file: string; readonly name: string }[] {
   const out: { file: string; name: string }[] = [];
   for (const file of cssFiles()) {
-    for (const match of textOf(file).matchAll(/(?:hsla?|rgba?)\(\s*var\(\s*(--[a-z][\w-]*)/g)) {
+    for (const match of withoutComments(textOf(file)).matchAll(
+      /(?:hsla?|rgba?)\(\s*var\(\s*(--[a-z][\w-]*)/g,
+    )) {
       out.push({ file: path.basename(file), name: match[1] as string });
     }
   }

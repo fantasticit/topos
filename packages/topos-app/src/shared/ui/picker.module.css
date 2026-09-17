@@ -9,10 +9,9 @@
   max-height: min(360px, 50vh);
   overflow: auto;
   /*
-   * 这张选择面板是 UI 层的浮层，接材质；内部候选行不再各自描一圈边。
+   * 这张选择面板是 UI 层的浮层，走浮层那一档表面；内部候选行不再各自描一圈边。
    * 放在组件层是为了准确命中这个自定位面板，它不是 antd 的 dropdown DOM。
-   * **一个元素只声明一次高度**：边界由这一圈 border 画，折射带里不再含描边
-   *（理由见 `tokens.css` 的 `--material-lensing`）。
+   * **一个元素只声明一次高度**：边界由这一圈 border 画，不再另外叠一层内描边。
    */
   border: 1px solid var(--material-edge);
   border-radius: var(--radius-panel);

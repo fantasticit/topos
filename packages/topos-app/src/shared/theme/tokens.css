@@ -34,7 +34,6 @@
    * 侧栏是稳定的导航架，正文是工作纸，输入区是工作纸上唯一有完整轮廓的操作面。
    */
   --workspace-surface: var(--card);
-  --sidebar-surface: var(--background);
   --composer-surface: var(--card);
   --composer-border: hsl(var(--foreground) / 0.1);
   --composer-border-focus: hsl(var(--foreground) / 0.24);
@@ -229,7 +228,12 @@
    *     逐值相同，等于看不见。antd 自己的提示条本来是深底浅字、不带边，**它是这一屏
    *     唯一刻意反色的浮层**，不该跟着别的浮层走同一套表面。
    *  3. `backdrop-filter` 在这个壳里本来就代价高而收益低：webview 里每一层都要额外
-   *     合成一遍背后内容，而侧栏与浮层背后多半是纯色，糊出来看不出差别。
+   *     合成一遍背后内容，**而侧栏与浮层背后多半是纯色，糊出来看不出差别**。
+   *
+   * 第 3 条那句「背后多半是纯色」同时划出了它的例外，写清楚免得被当成一条全局禁令：
+   * **背后真的是一张图时它就付得起**。全仓现在只剩一处——图片灯箱的工具条
+   * （`image-lightbox.module.css`），它浮在用户正在看的那张图上。那里删掉磨砂，
+   * 工具条会直接读成图的一部分。
    *
    * 留下来的三样是**真·表面**，与材质无关：底、边、影。名字保留是因为六处模块样式
    * 引着它们（命令面板、输入坞、回到最新、选择器、侧栏、弹窗），改名会把这次「删掉
@@ -520,7 +524,6 @@
    * 侧栏那一侧由材质自己给表面（`layout.module.css`），这里不再派它一档实色。
    */
   --workspace-surface: var(--card);
-  --sidebar-surface: var(--card);
   --composer-surface: var(--card);
   --danger: 4 80% 66%;
   /* 暗色下同一档要提亮降饱和，否则深色图标糊在 11% 亮度的卡片底上。 */
@@ -703,31 +706,6 @@ html[data-bg-image='on'] body,
 html[data-bg-image='on'] #root {
   background-color: transparent;
 }
-
-/*
- * **在桌面壳里，这三层同样要让开——让位给系统材质。**
- *
- * 这是「液态玻璃看不出效果」的根因：`backdrop-filter` 模糊的是元素背后那一层，
- * 而那一层此前是一块不透明的纯色——**模糊一块纯色，得到的还是同一块纯色**。
- * 折射带、三档厚度、明暗翻转全都算得没错，只是没有任何东西可以折射。
- *
- * 窗口那一侧已经开了 `windowEffects`（macOS 的 `underWindowBackground`、
- * Windows 的 Mica），透出的是桌面墙纸；这三层不让开的话，那层材质一个像素都露不出来
- * ——和壁纸那一条是同一个道理，只是来源从用户的图换成了系统。
- *
- * **判据用 `data-titlebar='overlay'`**：那是 `window-chrome.ts` 按 `isTauriRuntime`
- * 写下的结论。浏览器里窗口不可能透明，底色必须留着，否则页面透到浏览器白底上。
- */
-html[data-titlebar='overlay'],
-html[data-titlebar='overlay'] body,
-html[data-titlebar='overlay'] #root {
-  background-color: transparent;
-}
-
-/*
- * 窗口底那层折射源画在 `.ant-layout` 上（`layout.module.css`），不画在这三层：
- * 它要跟着工作区布局走，而这三层是整页的底，壁纸功能也在用它们。
- */
 
 html[data-bg-mask='on']::before {
   content: '';

@@ -52,8 +52,7 @@
         "frame-ancestors": ["'none'"],
         "form-action": ["'none'"]
       }
-    },
-    "macOSPrivateApi": true
+    }
   },
   "bundle": {
     "active": true,

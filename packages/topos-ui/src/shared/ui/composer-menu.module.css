@@ -57,8 +57,6 @@
   border-radius: var(--radius-panel);
   background: var(--material-background);
   box-shadow: var(--material-shadow);
-  -webkit-backdrop-filter: var(--material-filter);
-  backdrop-filter: var(--material-filter);
   transform-origin: bottom left;
   /* 进退场统一由 DocumentOverlay 的最外层承载，不在材质层叠加动画。 */
   padding: 10px;

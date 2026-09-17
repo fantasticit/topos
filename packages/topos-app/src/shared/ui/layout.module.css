@@ -10,43 +10,20 @@
 }
 
 /*
- * **在桌面壳里，窗口底交给系统材质。**
+ * **侧栏与正文区共用同一张纸**——这一条是实际出厂的行为，不是设计意图。
  *
- * 这是「液态玻璃看不出效果」的根因所在：侧栏与浮层的 `backdrop-filter` 模糊的是
- * 它们背后那一层，而那一层此前是一块**不透明的纯色**——模糊一块纯色，得到的还是
- * 同一块纯色。整套材质在数学上等于零，无论折射带、三档厚度调得多准。
+ * 这里原先压着一条 `.root .ant-layout-sider { background: hsl(var(--sidebar-surface)) }`，
+ * 它与下面那条「侧栏属于 UI 层」**选择器逐字相同、同为 (0,2,0)**，而那一条排在后面
+ * ——**同权重后者胜，这一条一个像素都没生效过**。`--sidebar-surface` 的唯一消费者就是
+ * 它，于是那个 token 连同「亮色档侧栏走浅灰、与正文的白分开」这条裁决，从来没上过屏。
  *
- * 苹果那一侧的做法是窗口本身半透明，侧栏透出的是**桌面墙纸**（27 系列 SOTU 的原话是
- * 侧栏「仍折射 App 内容与墙纸」）。所以窗口底在壳里让位给 `windowEffects`
- * （macOS 的 `underWindowBackground` / Windows 的 Mica），材质这才有东西可折射。
+ * 撤掉死规则时**没有改出厂外观**：亮色档侧栏照旧取 `--card`（白），与正文同色。
+ * 「亮色档侧栏要不要比正文暗一档」是一个**还没被拍板的设计问题**，留给它自己的改动，
+ * 不在一次「删掉一层视觉效果」里顺手改掉——那会让这次改动的外观差异说不清楚。
  *
- * **判据用 `data-titlebar='overlay'`**：那是 `window-chrome.ts` 按 `isTauriRuntime`
- * 写下的结论，只有真在壳里才是 overlay。浏览器里开着 dev server 时窗口不可能透明，
- * 底色必须留着——否则页面会透到浏览器的白底上，比不做还糟。
+ * 它上面原先还有 35 行注释，讲的是窗口底怎么交给系统材质、怎么自己造一个折射源给玻璃
+ * 用——那一整套已经撤掉，注释跟着走。
  */
-/*
- * **窗口底给玻璃一个可折射的对象。**
- *
- * 先试过让它彻底透明、把这件事交给系统材质（`apply_vibrancy` + webview 透明，
- * 两个调用都回 `Ok`）。结果是侧栏显示为 72% 白压在**黑**上的那种浅灰——
- * `NSVisualEffectView` 铺上了却没露出来，多半被 Tauri 的 webview 层级挡着。
- * 界面这一侧是干净的（实测侧栏 `rgba(255,255,255,0.72)`、窗口底 `rgba(0,0,0,0)`），
- * 挡路的在 native 那一层，而那一层暂时打不通。
- *
- * 所以自己造一个折射源：**两团极淡的中性明度梯度**。它不是装饰——
- * 玻璃的全部可见性都来自「背后有东西可以被弯折」，背后是一块均匀纯色时，
- * 折射带、三档厚度、明暗翻转调得再准也读不出来（模糊一块纯色还是同一块纯色）。
- *
- * **中性且极淡**：色相从 `--foreground` 派生（跟着亮暗档走，不自己挑颜色），
- * 浓度 5% 与 3.5%——单看窗口底几乎察觉不到，压在半透明的侧栏下却足以让边缘
- * 显出明暗差。彩色光斑是上一版液态玻璃皮肤被否掉的那条路，这里不走回去。
- *
- * 系统材质那一侧的配置留着：哪天 Tauri 或 macOS 把层级修好，它自己就会透出来，
- * 而这层梯度极淡，届时也不会打架。
- */
-.root :global(.ant-layout-sider) {
-  background: hsl(var(--sidebar-surface));
-}
 
 :global(html[data-bg-image='on']) .root :global(.ant-layout) {
   background: transparent;
@@ -70,10 +47,6 @@
 :global(html[data-bg-image='on']) .main,
 :global(html[data-bg-image='on']) .root :global(.ant-layout-sider) {
   background: hsl(var(--background) / 0.4);
-}
-
-.main {
-  background: transparent;
 }
 
 /*
@@ -234,11 +207,6 @@
   background: linear-gradient(to bottom, hsl(var(--card) / 0) 0%, hsl(var(--card) / 0.3) 100%);
 }
 
-:global(html[data-native-style='bubble']) .root :global(.ant-layout) {
-  gap: 0;
-  padding: 0;
-}
-
 .frame {
   position: relative;
   height: 100%;
@@ -365,10 +333,6 @@
     z-index: var(--z-overlay);
     border-left: 0;
   }
-
-  .dockBottom {
-    padding: 8px var(--space-page-inline) 12px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -407,6 +371,21 @@
   padding: 8px var(--space-page-inline) 20px;
   /* 对话中：坞浮在正文之上，阴影加浓才分得开。 */
   --material-shadow-context: var(--material-shadow-over-content);
+}
+
+/*
+ * 窄窗口下沿收一档。
+ *
+ * **这条规则的位置是它唯一生效的条件。** 它原先写在上面那个
+ * `@media (max-width: 760px)` 块里、而那个块排在基础规则**前面**——媒体查询不加权重，
+ * 两条同为 (0,1,0)，同权重后者胜，于是它一次都没生效过。这是同一个失败模式在这一支里
+ * 的第五例（前四例：受触发光的 position、暗色侧栏的投影、壁纸那一档的底色、
+ * 提示条的表面），所以单独摆在这儿、紧跟着它要覆盖的那一条。
+ */
+@media (max-width: 760px) {
+  .dockBottom {
+    padding: 8px var(--space-page-inline) 12px;
+  }
 }
 
 .stage {

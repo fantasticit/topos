@@ -150,11 +150,20 @@ describe('光束的动，钉在样式源文件上', () => {
     expect(/--beam-angle:\s*360deg/u.test(block)).toBe(true);
   });
 
-  it('三层都跟着同一个角度走', () => {
-    const readers = [...css.matchAll(/conic-gradient\(\s*from var\(--beam-angle\)/gu)].length;
+  it('三层都跟着同一个角度走，且每一处都带 fallback', () => {
+    const readers = [...css.matchAll(/conic-gradient\(\s*from var\(--beam-angle[^)]*\)/gu)].map(
+      (one) => one[0],
+    );
 
     // 亮线 1（底）+ 亮线的 mask 2（标准与 -webkit 各一）+ 内壁的 mask 2 + 外溢 1。
-    expect(readers).toBe(6);
+    expect(readers.length).toBe(6);
+    /*
+     * **fallback 不是防御性写法，它决定不认 `@property` 的引擎上画出什么。**
+     * 少了它，`.beamInner` 的 mask 与 opacity 一起作废，而它的九块彩色光斑本身
+     * 不含 `var()`、照样有效——于是满卡铺开、盖住正文。有 `@property` 时这个
+     * fallback 永远用不上，所以它不影响正常那一档的任何一帧。
+     */
+    expect(readers.every((one) => one.includes('0deg'))).toBe(true);
   });
 
   it('减少动态效果那一档把角度钉死，而不是让它接着转', () => {

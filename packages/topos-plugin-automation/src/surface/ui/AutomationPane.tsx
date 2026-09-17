@@ -417,7 +417,7 @@ function AutomationKeepAwakeRow(props: { readonly keepAwake?: AutomationKeepAwak
           aria-label={KEEP_AWAKE_TITLE}
           title={
             keepAwake.onChange === undefined
-              ? '尚未连接到后台服务，暂时改不了这一项。'
+              ? '尚未连接到后台服务，暂时无法修改这一项。'
               : KEEP_AWAKE_DETAIL
           }
           onChange={(enabled) => {

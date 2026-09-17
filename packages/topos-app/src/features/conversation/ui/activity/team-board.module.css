@@ -345,8 +345,29 @@
  * `conic-gradient(from <angle>, …)` 的起始角是一个**自定义属性**，而自定义属性默认
  * 不可动画（它在 CSS 里就是一段文本）。`@property` 把 `--beam-angle` 注册成
  * `<angle>` 类型之后，它才有了「两个角度之间怎么算中间值」这件事，`@keyframes`
- * 于是插得动。少了那两行 `@property`，动画不报错，只是每一帧都跳到终值——屏幕上
- * 是一束**不动**的光，而不是任何一种报错。前两版没走这条路，也就没碰到这件事。
+ * 于是插得动。前两版没走这条路，也就没碰到这件事。
+ *
+ * ## 引擎不认 `@property` 时会怎样——**不写 fallback 是糊掉整张卡，不是「光不动」**
+ *
+ * 这里原先写着「少了 `@property` 只是每帧跳到终值，屏幕上是一束不动的光」。**那句是
+ * 错的**，而且错得危险。不认 `@property` 时这两个属性是 guaranteed-invalid，`var()`
+ * 没有 fallback 就让整条声明 invalid at computed-value time、落回初始值——而三层各自
+ * 的下场并不一样：
+ *
+ *  - `.beamRing` / `.beamBloom`：`background` 本身含 `var()`，一起作废 → 透明，看不见。
+ *  - **`.beamInner` 是坏的那个**：它的 `background` 是九条纯 `radial-gradient`，**不含
+ *    任何 `var()`、完全有效**；而 `mask-image` 含角度 → 作废成 `none`，`opacity` 的
+ *    `calc()` 含 `--beam-opacity` → 作废成 `1`。于是九块 45% 的彩色光斑**满卡、无遮罩、
+ *    不打折**地铺开。`.expert` 与 `.beam` 都不成层叠上下文（有 `position`、没有
+ *    `z-index`），所以它的 `z-index: 1` 直接参与外层上下文，盖在卡内文字之上——
+ *    **整张卡被糊掉**。
+ *
+ * 命中的是 WebKitGTK < 2.40（Linux AppImage）与 macOS 13.3 以下的 WKWebView；
+ * Windows 的 WebView2 是 Chromium，不受影响。
+ *
+ * 所以每一处都带 fallback（`var(--beam-angle, 0deg)` / `var(--beam-opacity, 1)`）：
+ * **有 `@property` 时它们永远用不上，行为逐字不变**；没有时才退化成这段注释当初承诺的
+ * 那一束不动的光。
  *
  * ## 三层，各答一件事
  *
@@ -474,7 +495,7 @@
   border-radius: inherit;
   background:
     conic-gradient(
-      from var(--beam-angle),
+      from var(--beam-angle, 0deg),
       transparent 0%,
       transparent 54%,
       hsl(0 0% 100% / 0.1) 57%,
@@ -498,7 +519,7 @@
     radial-gradient(ellipse 14.4% 48px at 100% 27.1%, hsl(var(--beam-4)), transparent);
   -webkit-mask:
     conic-gradient(
-      from var(--beam-angle),
+      from var(--beam-angle, 0deg),
       transparent 0%,
       transparent 30%,
       hsl(0 0% 100% / 0.1) 36%,
@@ -515,7 +536,7 @@
   -webkit-mask-composite: source-in, xor;
   mask:
     conic-gradient(
-      from var(--beam-angle),
+      from var(--beam-angle, 0deg),
       transparent 0%,
       transparent 30%,
       hsl(0 0% 100% / 0.1) 36%,
@@ -530,7 +551,7 @@
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
   mask-composite: intersect, exclude;
-  opacity: calc(var(--beam-opacity) * 0.26 * var(--beam-strength));
+  opacity: calc(var(--beam-opacity, 1) * 0.26 * var(--beam-strength));
   animation: beam-hue 12s ease-in-out infinite;
 }
 
@@ -562,7 +583,7 @@
   box-shadow: inset 0 0 9px 1px hsl(0 0% 100% / 0.27);
   -webkit-mask-image:
     conic-gradient(
-      from var(--beam-angle),
+      from var(--beam-angle, 0deg),
       transparent 0%,
       transparent 30%,
       hsl(0 0% 100% / 0.1) 36%,
@@ -579,7 +600,7 @@
   -webkit-mask-composite: source-in, source-over;
   mask-image:
     conic-gradient(
-      from var(--beam-angle),
+      from var(--beam-angle, 0deg),
       transparent 0%,
       transparent 30%,
       hsl(0 0% 100% / 0.1) 36%,
@@ -594,7 +615,7 @@
     linear-gradient(#fff, transparent 28px, transparent calc(100% - 28px), #fff),
     linear-gradient(to right, #fff, transparent 28px, transparent calc(100% - 28px), #fff);
   mask-composite: intersect, add;
-  opacity: calc(var(--beam-opacity) * 0.42 * var(--beam-strength));
+  opacity: calc(var(--beam-opacity, 1) * 0.42 * var(--beam-strength));
   animation: beam-hue 12s ease-in-out infinite;
 }
 
@@ -611,7 +632,7 @@
   padding: 1px;
   border-radius: inherit;
   background: conic-gradient(
-    from var(--beam-angle),
+    from var(--beam-angle, 0deg),
     transparent 0%,
     transparent 58%,
     hsl(0 0% 100% / 0.03) 62%,
@@ -636,7 +657,7 @@
   mask-composite: exclude;
   filter: blur(var(--beam-bloom-blur)) brightness(var(--beam-brightness))
     saturate(var(--beam-saturate));
-  opacity: calc(var(--beam-opacity) * 0.24 * var(--beam-strength));
+  opacity: calc(var(--beam-opacity, 1) * 0.24 * var(--beam-strength));
 }
 
 /*
@@ -677,6 +698,43 @@
   .beamInner {
     opacity: calc(0.3 * var(--beam-strength));
   }
+}
+
+/*
+ * **应用内那个「始终减少动效」也要落到这里**，媒体查询接不住它。
+ *
+ * 设置里的「动效 · 始终减少」写的是 `html[data-motion='reduce']`，它**不会**让
+ * `prefers-reduced-motion` 匹配（那个媒体查询只认系统偏好）。全局那一条降级是
+ * `animation-duration: 0.01ms`，对普通动画够用，对这一束光不够——它会把光扔进
+ * 上面那段注释亲口写下的失败态：
+ *
+ *  - `beam-spin` 0.01ms 跑完一次且没有 `fill`，`--beam-angle` 退回 `initial-value`
+ *    的 0deg，而 220deg 是**特意挑的**（左上角，四个角里唯一不与右上状态徽标、
+ *    左上头像打架的那一段）；
+ *  - 透明度系数留在 0.26 / 0.42——那是按"一闪而过"定的，常驻地画会淡到看不出。
+ *
+ * 所以两个判据都要给。**不合并成一条选择器列表**：媒体查询与属性选择器写不进同一个
+ * 前奏，重复的是四条声明，而合并的代价是其中一档静默失效。
+ */
+:global(html[data-motion='reduce']) .beam {
+  --beam-angle: 220deg;
+  --beam-opacity: 1;
+
+  animation: none;
+}
+
+:global(html[data-motion='reduce']) .beamRing,
+:global(html[data-motion='reduce']) .beamInner,
+:global(html[data-motion='reduce']) .beamBloom {
+  animation: none;
+}
+
+:global(html[data-motion='reduce']) .beamRing {
+  opacity: calc(0.5 * var(--beam-strength));
+}
+
+:global(html[data-motion='reduce']) .beamInner {
+  opacity: calc(0.3 * var(--beam-strength));
 }
 
 /*

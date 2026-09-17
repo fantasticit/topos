@@ -3,6 +3,46 @@ import { createPortal } from 'react-dom';
 import { registerDismissBranch } from '../lib/use-dismiss.js';
 import { useOverlayPresence } from './use-overlay-presence.js';
 
+/**
+ * 浮层该画在第几层。
+ *
+ * ## 为什么不能是一个常数
+ *
+ * 这个浮层 portal 到 `document.body`，于是它在层叠里的对手**不是页面内容，而是别的
+ * portal**——antd 的对话框、抽屉、以及它自己的下拉。此前这里写死 `var(--z-overlay)`
+ * （20），那是**页面内**那一档的值；只要锚点被摆进一个 antd 弹窗（实测 `.ant-modal-wrap`
+ * 在 1000，而 antd 自己的下拉在弹窗里会抬到 1250），这个浮层就整个画在弹窗底下。
+ *
+ * 屏幕上的现象是「点了模型没反应」——面板其实挂上了，实测 280×156、坐标也对，就是被
+ * 盖住。定时任务的编辑页从整屏改成浮窗的那一刻，这一条才第一次暴露出来。
+ *
+ * ## 判据：比锚点所在的那一层高一档
+ *
+ * 从锚点往上找第一个有数值 `z-index` 的祖先——那就是「它属于哪一层」——再加一。
+ * 这样对话框（1000 → 1001）、抽屉、命令面板、以及将来任何一种容器都自动成立，
+ * 不必在这里维护一张跟着 antd 版本漂移的常数表。
+ *
+ * 下限仍是页面那一档：锚点在普通页面里时（一路上没有任何数值层级）结果与从前逐字相同。
+ */
+function layerOf(anchor: HTMLElement, floor: number): number {
+  for (let node: HTMLElement | null = anchor; node !== null; node = node.parentElement) {
+    const found = Number.parseInt(getComputedStyle(node).zIndex, 10);
+    if (Number.isFinite(found)) {
+      return Math.max(found + 1, floor);
+    }
+  }
+  return floor;
+}
+
+/** 页面内那一档（`--z-overlay`）。读不出来时退回它的字面值，不让浮层掉到 0。 */
+function pageLayer(anchor: HTMLElement): number {
+  const raw = getComputedStyle(anchor.ownerDocument.documentElement).getPropertyValue(
+    '--z-overlay',
+  );
+  const parsed = Number.parseInt(raw.trim(), 10);
+  return Number.isFinite(parsed) ? parsed : 20;
+}
+
 /*
  * 浮层一律挂到文档顶层。
  *
@@ -28,15 +68,18 @@ export function DocumentOverlay(props: {
   }
   const [container, setContainer] = useState<HTMLDivElement>();
   /*
-   * **这里试过换成 `useLayoutEffect`，失败了，记下来免得再试。**
+   * **用 `useEffect` 而不是 `useLayoutEffect`。**
    *
-   * 动机是想把「容器还没建好」那一帧也抹掉（`useEffect` 在浏览器绘制之后才跑）。
-   * 结果是跨文档那一档整个不工作——原生子文档那条路的容器要 `await environment.mount()`
-   * 才拿得到，把宿主副作用提前到提交阶段之后，`document-overlay.test.tsx` 里那三条
-   * 跨 iframe 的用例全红（浮层再也没落进子文档）。
+   * 当初试过换成后者，动机是想把「容器还没建好」那一帧也抹掉（`useEffect` 在浏览器
+   * 绘制之后才跑）。那次失败的具体理由**已经不成立了**：它挂在跨文档那条路上——
+   * 子文档的容器要 `await` 才拿得到，提交阶段拿不到——而那条路连同原生浮层一起撤了。
    *
-   * 所以保留 `useEffect`：浮层比从前晚一帧出现，但**出现时已经在对的位置**。
-   * 那一帧的代价远小于它要治的病（见下面 render 那段注释）。
+   * 现在保留 `useEffect` 的理由只剩一条，但它自己就够：`setContainer` 会触发第二次
+   * 渲染，放在 `useLayoutEffect` 里就是**同步的连续两次布局**，而这个组件挂在每一次
+   * 菜单打开上。换过去之前请先量，别只凭「少一帧」就动。
+   *
+   * 那一帧本身不刺眼：容器没建好时内容以 `hidden` 进 DOM（见下面 render 那段注释），
+   * 查得到、点得着，只是不画出来。
    */
   useEffect(() => {
     const anchor = props.anchor.current;
@@ -60,7 +103,7 @@ export function DocumentOverlay(props: {
       Object.assign(host.style, {
         position: 'fixed',
         pointerEvents: 'none',
-        zIndex: 'var(--z-overlay)',
+        zIndex: String(layerOf(anchor, pageLayer(anchor))),
       });
       const update = () => {
         const rect = anchor.getBoundingClientRect();

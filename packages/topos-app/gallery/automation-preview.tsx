@@ -61,6 +61,22 @@ function initialDraft(): AutomationDraft {
   };
 }
 
+/*
+ * **技能与专家两格得给点东西。**
+ *
+ * 这两格此前是空表，于是它们在这一页上**永远不弹**——而"弹不出来"正是这一页最该验的
+ * 那一类缺陷（模型那一格就是这么漏过去的：编辑页改成浮窗之后面板被弹窗盖住，而这页
+ * 从没点开过它）。空表不是"没数据"，是这一页在这两格上等于没有验收能力。
+ */
+const SKILLS = [
+  { kind: 'skill' as const, id: 'research', workspaceId: 'research', summary: '查资料并给结论' },
+  { kind: 'skill' as const, id: 'summarize', workspaceId: 'research', summary: '把长文压成要点' },
+];
+
+const SUMMONS = [
+  { id: 'analyst', kind: 'expert' as const, name: '分析员', summary: '读数、比对、给判断' },
+];
+
 const EMPTY_PORT = {
   tasks: [],
   runs: [],
@@ -115,8 +131,8 @@ function Preview() {
             editor={{
               workspaces: WORKSPACES,
               models: MODELS as never,
-              skills: [],
-              summons: [],
+              skills: SKILLS,
+              summons: SUMMONS as never,
               onConfigureModel: () => undefined,
               onManageSkills: () => undefined,
             }}
@@ -127,8 +143,8 @@ function Preview() {
             value={draft}
             workspaces={WORKSPACES}
             models={MODELS as never}
-            skills={[]}
-            summons={[]}
+            skills={SKILLS}
+            summons={SUMMONS as never}
             timeZones={['Asia/Shanghai', 'America/Los_Angeles', 'UTC']}
             onChange={setDraft}
             onSubmit={() => undefined}

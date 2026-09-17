@@ -46,14 +46,6 @@
   background: transparent;
 }
 
-:global(html[data-native-style='bubble']) .form {
-  --composer-radius: 22px;
-}
-
-:global(html[data-native-style='bubble']) .menu {
-  border-color: transparent;
-}
-
 .menu {
   position: relative;
   z-index: var(--z-overlay);

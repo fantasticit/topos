@@ -207,7 +207,6 @@ export function AppSidebar(props: {
                 data-nav="new"
                 data-active={String(state.route === 'launchpad')}
                 data-new-task="true"
-                data-icon="lucide"
                 aria-label="新建任务"
                 aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.newTask)}
                 icon={
@@ -308,7 +307,6 @@ export function AppSidebar(props: {
                   htmlType="button"
                   className={styles.navBtn ?? ''}
                   data-collapsed-tasks="true"
-                  data-icon="lucide"
                   aria-label="任务列表"
                   icon={<ListChecks size={16} />}
                 />
@@ -547,7 +545,6 @@ function NavButton(props: {
         block={!props.collapsed}
         className={nav.item ?? ''}
         data-nav={props.id}
-        data-icon="lucide"
         data-active={String(props.active)}
         aria-label={label}
         icon={<Icon size={16} />}

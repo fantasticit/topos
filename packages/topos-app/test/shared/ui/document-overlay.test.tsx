@@ -1,12 +1,20 @@
 import { createRef } from 'react';
 import { createPortal } from 'react-dom';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
 import { useDismiss } from '@topos/ui/shared/lib/use-dismiss.js';
 
 afterEach(() => {
+  /*
+   * **每条用例之间要卸干净。** 这一份测的东西挂在 `document.body` 上（浮层 portal 到
+   * 那儿），不卸载的话上一条留下的宿主还在，下一条 `querySelector` 取到的是**上一条的
+   * 那个**——层级那两条就是这么互相污染的（页面那一档读出了弹窗那一档的 1001）。
+   * 这个包没开 `globals`，`@testing-library/react` 的自动清理因此不生效，要自己调。
+   */
+  cleanup();
   document.querySelectorAll('iframe').forEach((node) => node.remove());
+  document.querySelectorAll('[data-document-overlay]').forEach((node) => node.remove());
 });
 
 /**
@@ -97,4 +105,65 @@ it('普通文档菜单脱离输入区，同时保留菜单点击与外部关闭�
   expect(dismiss).toHaveBeenCalledTimes(1);
   view.unmount();
   expect(host?.isConnected).toBe(false);
+});
+
+/**
+ * **浮层要比它的锚点所在那一层高一档。**
+ *
+ * 这个浮层 portal 到 `document.body`，于是它在层叠里的对手**不是页面内容，而是别的
+ * portal**：antd 的对话框、抽屉、以及 antd 自己的下拉。此前它写死 `var(--z-overlay)`
+ * （20），那是「页面内」那一档的值——只要锚点被摆进一个 antd 弹窗，浮层就整个画在
+ * 弹窗底下。
+ *
+ * 用户报的是「定时任务手动添加的弹窗里，点击模型，弹不出来」。真浏览器实测：面板
+ * **确实挂上了**（280×156，坐标也对），只是 `z-index: 20` 压在 `.ant-modal-wrap` 的
+ * 1000 底下；同一页 antd 自己的下拉在弹窗里是 1250。定时任务编辑页从整屏改成浮窗的
+ * 那一刻，这一条才第一次暴露。
+ *
+ * 判据取**相对值**而不是某个常数：从锚点往上找第一个有数值层级的祖先，加一。这样
+ * 对话框、抽屉、命令面板、以及将来任何一种容器都自动成立，不必在这里维护一张跟着
+ * antd 版本漂移的常数表。
+ */
+it('锚点在弹窗那一层时，浮层抬到弹窗之上', async () => {
+  const anchor = createRef<HTMLDivElement>();
+  render(
+    // 1000 是 antd 6 给 `.ant-modal-wrap` 的层级（真浏览器实测）。
+    <div style={{ zIndex: 1000, position: 'fixed' }}>
+      <div ref={anchor}>
+        <DocumentOverlay anchor={anchor}>
+          <button data-in-modal />
+        </DocumentOverlay>
+      </div>
+    </div>,
+  );
+
+  await waitFor(() => {
+    expect(document.querySelector('[data-document-overlay]')).not.toBeNull();
+  });
+  const host = document.querySelector('[data-document-overlay]') as HTMLElement;
+
+  expect(Number(host.style.zIndex)).toBe(1001);
+});
+
+it('锚点在普通页面里时，层级与从前一样落在页面那一档', async () => {
+  const anchor = createRef<HTMLDivElement>();
+  render(
+    <div ref={anchor}>
+      <DocumentOverlay anchor={anchor}>
+        <button data-in-page />
+      </DocumentOverlay>
+    </div>,
+  );
+
+  await waitFor(() => {
+    expect(document.querySelector('[data-document-overlay]')).not.toBeNull();
+  });
+  const host = document.querySelector('[data-document-overlay]') as HTMLElement;
+
+  /*
+   * 一路上没有任何数值层级，于是落到页面那一档。jsdom 解析不出 `--z-overlay`，
+   * 走的是兜底值——**兜底值必须与 `tokens.css` 里那个数一致**，两处漂开的后果是
+   * 浏览器里一档、用例里另一档，而用例照样全绿。
+   */
+  expect(Number(host.style.zIndex)).toBe(20);
 });
