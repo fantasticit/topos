@@ -17,7 +17,14 @@ import type { Tool, ToolContext, ToolResult } from '@topos/core';
 import { guardWriteMode } from '@topos/core/tool-guard';
 
 import { checkThemeDraft } from './check.js';
-import { MAX_RADIUS, RADIUS_KEYS, TONE_KEYS, TYPE_SCALE_MAX, TYPE_SCALE_MIN } from './schema.js';
+import {
+  MAX_RADIUS,
+  RADIUS_KEYS,
+  SAFE_AREAS,
+  TONE_KEYS,
+  TYPE_SCALE_MAX,
+  TYPE_SCALE_MIN,
+} from './schema.js';
 import {
   THEME_APPLY_TOOL_NAME,
   THEME_LIST_TOOL_NAME,
@@ -95,6 +102,18 @@ const SCHEMA = {
       type: 'string',
       description:
         '壁纸：工作区内那张图的路径。**不要塞 data URL 或 base64**——那会原样进会话日志。',
+    },
+    /*
+     * **不说的话模型不知道有这几个字段**，而一个模型看不见的字段与没有这个字段是
+     * 同一件事。留「怎么调」、撤「怎么审美」这条裁字判据照旧：说清两个轴的量纲、
+     * 缺省是什么、`left` 让的是哪一条，不讲「好构图应该把主体放在三分线上」。
+     */
+    heroComposition: {
+      type: 'object',
+      description:
+        '壁纸构图，只在给了 hero 时有意义。focusX / focusY 是主体在这张图上的位置（0 到 1，' +
+        '不给即正中，也就是今天的行为）：窗口被拉窄时先裁的是离焦点远的那一边。' +
+        `safeArea 写 ${SAFE_AREAS.join(' 或 ')}，left 把焦点让到侧栏右边那一块里。`,
     },
   },
   required: ['id', 'name', 'appearance', 'colors'],

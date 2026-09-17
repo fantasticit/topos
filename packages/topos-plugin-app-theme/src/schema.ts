@@ -128,6 +128,40 @@ export interface Palette extends PaletteExtras {
 /** 色板上可选通道的那一半。**缺省一律不出现这个键**，理由同 `pickThemeExtras`。 */
 export type PaletteExtras = Partial<Record<OptionalChannel, string>>;
 
+/**
+ * 壁纸安全区的档位。
+ *
+ * **只有 `left` 一档要让**，因为这扇窗上只有左边压着一条侧栏。收成一个枚举而不是
+ * 一个布尔，是给「哪天右边也长出一条」留的位置——那一天加的是一个档，不是把
+ * `safeAreaLeft: true` 再复制一个 `safeAreaRight`。
+ */
+export const SAFE_AREAS = ['none', 'left'] as const;
+
+export type SafeArea = (typeof SAFE_AREAS)[number];
+
+/**
+ * 壁纸构图：主体在图上的哪一点，以及要不要把那一点让开侧栏。
+ *
+ * **它是 `hero` 的邻居而不是它的子字段**。裁决原文写的是 `hero.focusX`，但本仓的
+ * `hero` 从头到尾是一个**字符串**——线上是工作区里那张图的路径、盘上是
+ * `hero.png` 这个文件名、界面里是一段 data URL。一个字符串挂不下三个数，
+ * 而把它改成「字符串或对象」会让三条路各自多一次形状判断。
+ *
+ * **落到屏幕上是 `background-position`**：壁纸由 `applyAppearance` 直接设在根元素的
+ * `background-image` 上，不是一个 `<img>`，所以不是 `object-position`。
+ *
+ * 两个轴各自可缺省，缺的那个按正中算——也就是今天那条写死的
+ * `background-position: center`。
+ */
+export interface HeroComposition {
+  readonly focusX?: number | undefined;
+  readonly focusY?: number | undefined;
+  readonly safeArea?: SafeArea | undefined;
+}
+
+/** 构图上认得的那几个键。闭集，理由同 {@link paletteExtrasProblem}。 */
+const COMPOSITION_KEYS = ['focusX', 'focusY', 'safeArea'] as const;
+
 export type RadiusKey = (typeof RADIUS_KEYS)[number];
 export type ToneKey = (typeof TONE_KEYS)[number];
 
@@ -140,12 +174,13 @@ export interface ThemeFonts {
 export type ThemeRadius = Partial<Record<RadiusKey, number>>;
 export type ThemeTones = Partial<Record<ToneKey, string>>;
 
-/** 本轮补的四组。**全都可选**，一条不给就是今天的行为。 */
+/** 本轮补的这几组。**全都可选**，一条不给就是今天的行为。 */
 export interface ThemeExtras {
   readonly fonts?: ThemeFonts | undefined;
   readonly typeScale?: number | undefined;
   readonly radius?: ThemeRadius | undefined;
   readonly tones?: ThemeTones | undefined;
+  readonly heroComposition?: HeroComposition | undefined;
 }
 
 /**
@@ -233,6 +268,42 @@ export function toneProblem(value: unknown): string | undefined {
     const problem = colorProblem(`tones.${key}`, raw, false);
     if (problem !== undefined) {
       return problem;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * 壁纸构图。**两个轴各自落在 0~1 的闭区间里**，两端都算数：0 与 1 是「主体贴着
+ * 这条边」，是一份正经的构图，不是越界。
+ *
+ * **越界报错而不是夹到边上**：夹了之后作者看到的是「我填的 1.4 变成了 1」，
+ * 而没有任何一处说得出为什么——与 `radius` 那条闭集同一个理由。
+ *
+ * **非有限数尤其要挡在这里**：这个数要乘进界面那条 `calc(var(--hero-focus-x) * 100%)`，
+ * 一个 `NaN` 让整条 `background-position` 当场作废，而 CSS 不会报错——现象是壁纸
+ * 跳回左上角，没有一个字。
+ */
+export function heroCompositionProblem(value: unknown): string | undefined {
+  const entries = entriesOf(value, 'heroComposition');
+  if (typeof entries === 'string') {
+    return entries;
+  }
+  for (const [key, raw] of entries) {
+    if (!(COMPOSITION_KEYS as readonly string[]).includes(key)) {
+      return `heroComposition 里没有 ${key} 这一项，认得的是：${COMPOSITION_KEYS.join(' / ')}。`;
+    }
+    if (key === 'safeArea') {
+      if (!(SAFE_AREAS as readonly string[]).includes(raw as string)) {
+        return `heroComposition.safeArea 只能是 ${SAFE_AREAS.join(' 或 ')}（收到 ${String(raw)}）。`;
+      }
+      continue;
+    }
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0 || raw > 1) {
+      return (
+        `heroComposition.${key} 必须是 0 到 1 之间的数（收到 ${String(raw)}）：` +
+        '它是主体在这张图上的位置，0 是左/上边，1 是右/下边。'
+      );
     }
   }
   return undefined;
@@ -360,7 +431,15 @@ export function themeExtrasProblem(input: unknown): string | undefined {
       return problem;
     }
   }
-  return row.tones === undefined ? undefined : toneProblem(row.tones);
+  if (row.tones !== undefined) {
+    const problem = toneProblem(row.tones);
+    if (problem !== undefined) {
+      return problem;
+    }
+  }
+  return row.heroComposition === undefined
+    ? undefined
+    : heroCompositionProblem(row.heroComposition);
 }
 
 function fontsProblem(value: unknown): string | undefined {
@@ -392,6 +471,9 @@ export function pickThemeExtras(input: unknown): ThemeExtras {
     ...(typeof row.typeScale === 'number' ? { typeScale: row.typeScale } : {}),
     ...(row.radius === undefined ? {} : { radius: pickTable(row.radius, RADIUS_KEYS) }),
     ...(row.tones === undefined ? {} : { tones: pickTable(row.tones, TONE_KEYS) }),
+    ...(row.heroComposition === undefined
+      ? {}
+      : { heroComposition: pickTable(row.heroComposition, COMPOSITION_KEYS) }),
   };
 }
 

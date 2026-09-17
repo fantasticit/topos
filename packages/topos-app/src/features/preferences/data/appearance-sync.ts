@@ -4,7 +4,11 @@ import type {
   StoredAppearance,
 } from '@/features/preferences/model/preferences-state.js';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
-import { nativeSkinOf, type SkinManifest } from '../../../shared/theme/skin.js';
+import {
+  nativeSkinOf,
+  type SkinComposition,
+  type SkinManifest,
+} from '../../../shared/theme/skin.js';
 import type { ComposerSendShortcut } from '../model/composer-shortcut.js';
 
 let composerShortcutHydrationRequestId = 0;
@@ -232,7 +236,37 @@ function asExtras(row: Record<string, unknown>): Partial<SkinManifest> {
     ...(asTable(row.tones, 'string') === undefined
       ? {}
       : { tones: asTable(row.tones, 'string') as Readonly<Record<string, string>> }),
+    ...(asComposition(row.heroComposition) === undefined
+      ? {}
+      : { heroComposition: asComposition(row.heroComposition) }),
   };
+}
+
+/**
+ * 壁纸构图。**逐项挑，坏的一项当没给**，理由同上：一个填错的焦点让整套主题不显示，
+ * 比让那一格落回正中坏得多。
+ *
+ * **这里只答「是不是那个类型」**，与上面那四组同一条：越界（`focusX: 9`）由宿主与插件
+ * 那一层判（`heroCompositionProblem`），在这里再写一遍就是同一件事两份实现然后漂移。
+ *
+ * **`NaN` 是例外，必须挡在这里**：它过得了 `typeof`，却不是一个「越界的值」——
+ * 它会让整条 `background-position` 当场作废，而 CSS 不报错，现象是壁纸跳回左上角。
+ */
+function asComposition(value: unknown): SkinComposition | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const row = value as Record<string, unknown>;
+  const axis = (key: 'focusX' | 'focusY'): Partial<SkinComposition> => {
+    const raw = row[key];
+    return typeof raw === 'number' && Number.isFinite(raw) ? { [key]: raw } : {};
+  };
+  const picked: SkinComposition = {
+    ...axis('focusX'),
+    ...axis('focusY'),
+    ...(row.safeArea === 'none' || row.safeArea === 'left' ? { safeArea: row.safeArea } : {}),
+  };
+  return Object.keys(picked).length === 0 ? undefined : picked;
 }
 
 function asTable(value: unknown, kind: 'number' | 'string'): Record<string, unknown> | undefined {

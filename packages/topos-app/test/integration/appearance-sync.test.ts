@@ -144,6 +144,120 @@ describe('从宿主灌回外观', () => {
 
     expect(state.skin.colors.accentAlt).toBe('#FF4D4F');
   });
+
+  it('壁纸构图过得了这条 RPC——挑字段的那一手漏一项，通道就到不了界面', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'desktop.settings') {
+        return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
+      }
+      if (method === 'desktop.skin.list') {
+        return [
+          {
+            schemaVersion: 1,
+            id: 'user-aa',
+            name: '我的主题',
+            origin: 'user',
+            appearance: 'dark',
+            hero: 'data:image/png;base64,aa',
+            colors: {
+              accent: '#E0B458',
+              secondary: '#7A86D8',
+              surface: '#171A2E',
+              text: '#F0E6C8',
+            },
+            heroComposition: { focusX: 0.14, focusY: 0.46, safeArea: 'left' },
+          },
+        ];
+      }
+      return original(method, params);
+    };
+    let state = initialState();
+    await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+
+    expect(state.skin.heroComposition).toEqual({ focusX: 0.14, focusY: 0.46, safeArea: 'left' });
+  });
+
+  it('构图里坏掉的一项当没给，而不是让整套主题不显示', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'desktop.settings') {
+        return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
+      }
+      if (method === 'desktop.skin.list') {
+        return [
+          {
+            schemaVersion: 1,
+            id: 'user-aa',
+            name: '我的主题',
+            origin: 'user',
+            appearance: 'dark',
+            hero: 'data:image/png;base64,aa',
+            colors: {
+              accent: '#E0B458',
+              secondary: '#7A86D8',
+              surface: '#171A2E',
+              text: '#F0E6C8',
+            },
+            heroComposition: { focusX: '0.14', focusY: 0.46, safeArea: 'right', extra: 1 },
+          },
+        ];
+      }
+      return original(method, params);
+    };
+    let state = initialState();
+    await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+
+    expect(state.skin.id).toBe('user-aa');
+    expect(state.skin.heroComposition).toEqual({ focusY: 0.46 });
+  });
+
+  /**
+   * **`NaN` 过得了 `typeof`，却不是一个「越界的值」**：它会让整条
+   * `background-position` 当场作废，而 CSS 不报错——现象是壁纸跳回左上角。
+   * 越界那一档不在这里判（那是宿主与插件那一层的事），这一条判的是「进不进得了那条 calc」。
+   */
+  it('NaN 当没给——它过得了 typeof，却会让整条 background-position 作废', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'desktop.settings') {
+        return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
+      }
+      if (method === 'desktop.skin.list') {
+        return [
+          {
+            schemaVersion: 1,
+            id: 'user-aa',
+            name: '我的主题',
+            origin: 'user',
+            appearance: 'dark',
+            hero: 'data:image/png;base64,aa',
+            colors: {
+              accent: '#E0B458',
+              secondary: '#7A86D8',
+              surface: '#171A2E',
+              text: '#F0E6C8',
+            },
+            heroComposition: { focusX: Number.NaN, focusY: 0.46 },
+          },
+        ];
+      }
+      return original(method, params);
+    };
+    let state = initialState();
+    await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+
+    expect(state.skin.heroComposition).toEqual({ focusY: 0.46 });
+  });
 });
 
 describe('把外观推回宿主', () => {

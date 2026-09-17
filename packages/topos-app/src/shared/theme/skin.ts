@@ -15,6 +15,22 @@ export interface SkinColors {
   readonly text: string;
 }
 
+/**
+ * 壁纸构图：主体在图上的哪一点，要不要把那一点让开侧栏。
+ *
+ * **它是 `hero` 的邻居而不是它的子字段**——`hero` 在这一侧是一段 data URL，
+ * 一个字符串挂不下三个数。落到屏幕上是根元素的 `background-position`
+ * （`appearance.ts` 写属性、`tokens.css` 写式子），不是 `object-position`：
+ * 壁纸不是一个 `<img>`。
+ *
+ * 两个轴各自可缺省，缺的那个按正中算——也就是今天那条写死的 `center`。
+ */
+export interface SkinComposition {
+  readonly focusX?: number | undefined;
+  readonly focusY?: number | undefined;
+  readonly safeArea?: 'none' | 'left' | undefined;
+}
+
 /** 主题自带的字体栈。**各自可缺省**：只想换等宽字体的主题不必把正文字体也抄一遍。 */
 export interface SkinFonts {
   readonly sans?: string | undefined;
@@ -45,6 +61,7 @@ export interface SkinManifest {
   readonly typeScale?: number | undefined;
   readonly radius?: Readonly<Record<string, number>> | undefined;
   readonly tones?: Readonly<Record<string, string>> | undefined;
+  readonly heroComposition?: SkinComposition | undefined;
 }
 
 function idFromHero(hero: string): string {

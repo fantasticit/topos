@@ -269,3 +269,39 @@ describe('不透明主题的回归', () => {
     }
   });
 });
+
+/**
+ * **壁纸构图跟着草稿走同一条路。**
+ *
+ * `hero` 本身是三态（没给 / 一条引用 / 不能收），构图是它的邻居而不是它的子字段——
+ * `hero` 在清单上是一个字符串（线上是路径、盘上是文件名、界面里是 data URL），
+ * 挂不下一个对象。所以焦点与安全区落在 `heroComposition` 这一项上。
+ */
+describe('壁纸构图', () => {
+  it('给了构图就原样留在清单上——模型说的焦点要一路通到界面', () => {
+    const checked = checkThemeDraft({
+      ...GOOD,
+      heroComposition: { focusX: 0.14, focusY: 0.46, safeArea: 'left' },
+    });
+
+    expect(checked.ok).toBe(true);
+    expect(checked.ok && checked.theme.heroComposition).toEqual({
+      focusX: 0.14,
+      focusY: 0.46,
+      safeArea: 'left',
+    });
+  });
+
+  it('坏构图当场点名是哪一项，而不是把整份主题拒成一句「非法」', () => {
+    const checked = checkThemeDraft({ ...GOOD, heroComposition: { focusX: 1.4 } });
+
+    expect(checked.ok).toBe(false);
+    expect(!checked.ok && checked.problem).toContain('focusX');
+  });
+
+  it('不给构图时清单上压根没有这个键——缺省就是今天那条写死的正中', () => {
+    const checked = checkThemeDraft(GOOD);
+
+    expect(checked.ok && 'heroComposition' in checked.theme).toBe(false);
+  });
+});

@@ -12,13 +12,17 @@ import {
   OPTIONAL_CHANNELS,
   RADIUS_KEYS,
   REQUIRED_CHANNELS,
+  SAFE_AREAS,
   TONE_KEYS,
   TYPE_SCALE_MAX,
   TYPE_SCALE_MIN,
   fontStackProblem,
+  heroCompositionProblem,
   paletteExtrasProblem,
   pickPaletteExtras,
+  pickThemeExtras,
   radiusProblem,
+  themeExtrasProblem,
   toneProblem,
   typeScaleProblem,
 } from '@/schema.js';
@@ -149,5 +153,63 @@ describe('色板上的可选通道', () => {
     expect(pickPaletteExtras({ ...PALETTE, accentAlt: '#ff4d4f' })).toEqual({
       accentAlt: '#FF4D4F',
     });
+  });
+});
+
+/**
+ * **壁纸构图**：焦点落在图的哪一点，以及要不要把它让开侧栏那一条。
+ *
+ * 这一组判的是「这张表上该有哪些键、值落不落在闸内」。**落到屏幕上是
+ * `background-position`**（壁纸是根元素的 `background-image`，不是一个 `<img>`，
+ * 所以不是 `object-position`），那一半由 `@topos/app` 自己的用例守。
+ */
+describe('壁纸构图', () => {
+  it('两档安全区，一个不多一个不少', () => {
+    expect([...SAFE_AREAS]).toEqual(['none', 'left']);
+  });
+
+  it('0 到 1 的焦点过，两端都算在内——0 与 1 是「贴着这条边」，不是越界', () => {
+    expect(heroCompositionProblem({ focusX: 0, focusY: 1 })).toBeUndefined();
+    expect(
+      heroCompositionProblem({ focusX: 0.22, focusY: 0.17, safeArea: 'none' }),
+    ).toBeUndefined();
+  });
+
+  it('越界的焦点被点名，而不是夹到边上——夹了之后作者看到的是「我填的数没生效」', () => {
+    expect(heroCompositionProblem({ focusX: -0.01 })).toContain('focusX');
+    expect(heroCompositionProblem({ focusY: 1.01 })).toContain('focusY');
+  });
+
+  it('非有限数与字符串被拒——它要乘进一条 calc，一个 NaN 会让整条声明作废且不报错', () => {
+    expect(heroCompositionProblem({ focusX: Number.NaN })).toContain('focusX');
+    expect(heroCompositionProblem({ focusY: '0.5' })).toContain('focusY');
+  });
+
+  it('不认识的安全区档被拒，而不是当作 none', () => {
+    expect(heroCompositionProblem({ safeArea: 'left' })).toBeUndefined();
+    expect(heroCompositionProblem({ safeArea: 'right' })).toContain('safeArea');
+  });
+
+  it('不认识的键被拒——安静忽略的现象是「我明明填了它没生效」', () => {
+    expect(heroCompositionProblem({ focusZ: 0.5 })).toContain('focusZ');
+    expect(heroCompositionProblem({ safearea: 'left' })).toContain('safearea');
+  });
+
+  it('构图与四组新字段走同一条路：给了就挑出来，不给就不出现这个键', () => {
+    expect(pickThemeExtras({ heroComposition: { focusX: 0.22, safeArea: 'left' } })).toEqual({
+      heroComposition: { focusX: 0.22, safeArea: 'left' },
+    });
+    expect(pickThemeExtras({})).toEqual({});
+  });
+
+  it('挑的时候只留认得的那几个键', () => {
+    expect(pickThemeExtras({ heroComposition: { focusY: 0.46, focusZ: 3 } })).toEqual({
+      heroComposition: { focusY: 0.46 },
+    });
+  });
+
+  it('坏构图由 themeExtrasProblem 一起拦下——store 与 check 共用的就是这一份', () => {
+    expect(themeExtrasProblem({ heroComposition: { focusX: 2 } })).toContain('focusX');
+    expect(themeExtrasProblem({ heroComposition: 'center' })).toContain('heroComposition');
   });
 });
