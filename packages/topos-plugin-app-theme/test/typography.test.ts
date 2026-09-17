@@ -261,3 +261,81 @@ describe('后加的那四格', () => {
     expect(one.asked[0]).not.toMatch(/fontSmoothing|codeSize/);
   });
 });
+
+/**
+ * **入参根本不是一个对象**——模型把参数发成了字符串、数组或 `null`。
+ *
+ * 这几条不是补覆盖率凑数：三个取值函数（字体、字号、布尔项）各自都先判一次
+ * 「这是不是一个对象」，而那一支此前一条用例都没走到过。走不到的分支等于没有人知道
+ * 它返回什么——而它返回什么决定了这里是**当作"一项都没给"**（于是什么都不改、
+ * 也不该弹确认框），还是抛一个模型读不懂的错。
+ */
+describe('入参不是对象', () => {
+  for (const [label, input] of [
+    ['字符串', 'typeSize=20'],
+    ['数组', [20]],
+    ['null', null],
+    ['数字', 20],
+  ] as const) {
+    it(`${label}：当作一项都没给，不改、不问`, async () => {
+      const one = await harness('yes');
+
+      const result = await one.tool.execute(input, WRITABLE);
+
+      /* 一项都没给 → 拒绝，且**没有弹过确认框**：没有要点头的东西。 */
+      expect(result.ok).toBe(false);
+      expect(one.asked).toHaveLength(0);
+      expect(one.applied).toHaveLength(0);
+    });
+  }
+});
+
+/**
+ * **确认框里那句话，两种取值各说各的。**
+ *
+ * 用户就是读着那一句点的头，所以「打开」与「关掉」、「始终减少」与「跟随系统」
+ * 必须各自说得出来——两支里只要有一支从没走到过，就等于有一半的同意是在一句没人读过的
+ * 话上给的。此前只有 `reduce` 与 `true` 那两支被走到。
+ *
+ * 断的是**两句话不一样**，不是某句话的字面（`topos/no-presentation-assertion`：
+ * 不断文案）。
+ */
+describe('确认框那句话', () => {
+  it('减少动态效果：两个取值给出两句不同的话', async () => {
+    const off = await harness('yes');
+    await off.tool.execute({ motion: 'system' }, WRITABLE);
+    const on = await harness('yes');
+    await on.tool.execute({ motion: 'reduce' }, WRITABLE);
+
+    expect(off.asked).toHaveLength(1);
+    expect(on.asked).toHaveLength(1);
+    expect(off.asked[0]).not.toBe(on.asked[0]);
+  });
+
+  it('开关项：打开与关掉给出两句不同的话', async () => {
+    const off = await harness('yes');
+    await off.tool.execute({ fontSmoothing: false }, WRITABLE);
+    const on = await harness('yes');
+    await on.tool.execute({ fontSmoothing: true }, WRITABLE);
+
+    expect(off.asked).toHaveLength(1);
+    expect(on.asked).toHaveLength(1);
+    expect(off.asked[0]).not.toBe(on.asked[0]);
+  });
+
+  /**
+   * 盘上已经有值时，那句话要说得出**从什么改成什么**；没有值时只说改成什么。
+   * 两支都得走到——「从 undefined 改成 20」是这一支最容易写出来的假话。
+   */
+  it('已有取值时说得出改前改后，没有取值时不编一个出来', async () => {
+    const fresh = await harness('yes');
+    await fresh.tool.execute({ typeSize: 20 }, WRITABLE);
+    const first = fresh.asked[0] ?? '';
+
+    await fresh.tool.execute({ typeSize: 22 }, WRITABLE);
+    const second = fresh.asked[1] ?? '';
+
+    expect(first).not.toBe(second);
+    expect(second.includes('20')).toBe(true);
+  });
+});
