@@ -125,15 +125,25 @@ function definedColorVars(): ReadonlySet<string> {
  * 一类），不认所有 `var()`：尺度、时长、圆角那些不归这份审计管，收进来只会让它变噪音。
  */
 const COLOR_PROPERTIES =
-  '(?:color|background|background-color|border-color|border-[a-z]+-color|outline-color|fill|stroke|text-decoration-color|caret-color)';
+  '(?:color|background|background-color|border-color|border(?:-[a-z]+)*-color|outline|outline-color|box-shadow|text-shadow|fill|stroke|text-decoration-color|caret-color|accent-color)';
 
 function referencedColorVars(): readonly { readonly file: string; readonly name: string }[] {
   const out: { file: string; name: string }[] = [];
   const wrapped = /(?:hsla?|rgba?)\(\s*var\(\s*(--[a-z][\w-]*)/g;
   const bare = new RegExp(`${COLOR_PROPERTIES}\\s*:\\s*var\\(\\s*(--[a-z][\\w-]*)`, 'g');
+  /*
+   * **第三种形态：一个 token 的定义引用另一个 token**（`--tone: var(--tone-indigo)`、
+   * `--composer-shadow: var(--shadow-sm)`）。
+   *
+   * 不收它的话，`tokens.css` 里那族 `[data-tone='…'] { --tone: var(--tone-…) }` 映射
+   * **一条都不在审计里**——实测把其中一个改成 `var(--tone-indgo)`（少一个 `i`），
+   * 这份审计两条全绿。而这份审计的文件头写着，它就是为 `--tone-purple` 拼错而生的：
+   * 同一个拼错换一个位置就抓不到。
+   */
+  const chained = /^\s*--[a-z][\w-]*\s*:\s*var\(\s*(--[a-z][\w-]*)/gm;
   for (const file of cssFiles()) {
     const text = withoutComments(textOf(file));
-    for (const pattern of [wrapped, bare]) {
+    for (const pattern of [wrapped, bare, chained]) {
       for (const match of text.matchAll(pattern)) {
         out.push({ file: path.basename(file), name: match[1] as string });
       }

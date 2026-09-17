@@ -98,6 +98,13 @@ describe('侧栏与读区之间那条分隔线', () => {
     expect([expanded.length, collapsed.length]).toStrictEqual([1, 1]);
     expect(expanded[0]?.value.trim()).toBe('0');
     expect(collapsed[0]?.value).toContain('var(--titlebar-inset');
+    /*
+     * **属性的取值也要钉住，不能只钉属性名。** CSS 这边写 `[data-collapsed='yes']`、
+     * 而 `AppShell` 那边渲染出 `"true"`，收起态规则就整个不匹配、红绿灯下那条线原样
+     * 回来——实测那种状态下这三条与渲染那条**全部绿**。判据横跨样式表与组件两层，
+     * 两层各钉自己那一半时，接缝上是没人守的。
+     */
+    expect(collapsed[0]?.selector).toContain("[data-collapsed='true']");
   });
 
   /**
@@ -120,11 +127,31 @@ describe('侧栏与读区之间那条分隔线', () => {
    * 变异：给收起那条加一行 `background` / `width`，或给任何一档另写一条带 `background`
    * 的 `::after`，这一条立刻红。
    */
-  it('线本身只在基础规则上声明，分叉只许分在起点', () => {
+  it('画线的规则块总共只有两个，线本身只在基础那一块里', () => {
+    /*
+     * **数规则块，不数选择器字符串。**
+     *
+     * 这一条此前写成对 `selector` 去重后比对。那样写**逐字相同的第二条规则整个隐形**
+     * ——而这份文件出过的事故正是这个形态（`workspace-backdrop.test.ts` 里记着：
+     * 同一份文件后面还有一条选择器逐字相同的 `.root .ant-layout-sider { background }`，
+     * 同权重后者胜，前一条一个像素没上过屏）。实测漏掉的形态有四种：同选择器第二块、
+     * 包在 `@media` 里的、包在 `@layer` 里的、以及并进选择器组的。
+     *
+     * 改成从源文本数**块**：画这条线的 `::after` 规则块必须正好两个——基础那一块与
+     * 收起那一块，多一块就是分叉。
+     */
+    const blocks = [...SHEET.replace(/\/\*[\s\S]*?\*\//gu, '').matchAll(/([^{}]*::after)\s*\{/gu)]
+      .map((one) => (one[1] ?? '').replace(/:global\(([^)]*)\)/gu, '$1').trim())
+      .filter((one) => SIDERS.some((name) => one.includes(name)));
+
+    expect(blocks).toStrictEqual([
+      '.root .ant-layout-sider::after',
+      ".root .responsiveSider[data-collapsed='true']::after",
+    ]);
+
+    /* 线本身那几条声明仍然只许落在基础那一块上。 */
     const notTop = onSider((one) => one.selector.endsWith('::after') && one.property !== 'top');
 
-    expect([...new Set(notTop.map((one) => one.selector))]).toStrictEqual([
-      '.root .ant-layout-sider::after',
-    ]);
+    expect(notTop.every((one) => one.selector === '.root .ant-layout-sider::after')).toBe(true);
   });
 });
