@@ -44,6 +44,19 @@ it('窄窗口中展开原文、单选后提交，历史不重复作答', async (
       'answered',
     );
     await page.locator('[data-request] [data-request-disclosure]').click();
+    /*
+     * 断**正文那一格自己量得出高度**，不是断里面某个后代"可见"。
+     *
+     * Playwright 的可见性判据是「自己有非空盒子且非 `visibility: hidden`」，
+     * **不看祖先的 `overflow` 裁剪**。收起时 `.historyInner` 高 0 且 `overflow:
+     * hidden`，里面的 `[data-request-answer]` 仍有非零盒子——于是 `isVisible()`
+     * 恒为真，点不点那个按钮都成立。实测：把 `setExpanded(!expanded)` 改成
+     * `setExpanded(expanded)`（按钮完全失灵），浏览器用例 28/28 全绿。
+     *
+     * 换成正文那一格之后同一变异红。它是 `grid-template-rows` 压到 0 的那一格，
+     * 自己的盒子跟着归零，与「收起」那半的 hidden 断言正好对称。
+     */
+    await page.locator('[data-request] [data-request-body]').waitFor({ state: 'visible' });
     expect(await page.locator('[data-request-answer]').isVisible()).toBe(true);
   } finally {
     await page.close();

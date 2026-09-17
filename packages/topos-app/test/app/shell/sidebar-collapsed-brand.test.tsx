@@ -169,7 +169,15 @@ describe('侧栏收起时的那枚按钮', () => {
       draw(collapsed);
       const sider = document.querySelector('[data-collapsed]');
 
+      /*
+       * **两个类名必须在同一个节点上**：CSS 那条 (0,3,1) 的规则写的是
+       * `.root .responsiveSider[data-collapsed='true']::after`，靠的就是
+       * `.responsiveSider` 与 antd 的 `.ant-layout-sider` 落在同一个 `<aside>` 上。
+       * antd 哪天把外层包一层、把 `className` 挪走，规则静默失配，而只断
+       * `responsiveSider` 的话这条用例照绿。
+       */
       expect(sider?.className).toContain('responsiveSider');
+      expect(sider?.className).toContain('ant-layout-sider');
       expect(sider?.getAttribute('data-collapsed')).toBe(String(collapsed));
     }
   });

@@ -140,8 +140,20 @@ describe('侧栏与读区之间那条分隔线', () => {
      * 改成从源文本数**块**：画这条线的 `::after` 规则块必须正好两个——基础那一块与
      * 收起那一块，多一块就是分叉。
      */
-    const blocks = [...SHEET.replace(/\/\*[\s\S]*?\*\//gu, '').matchAll(/([^{}]*::after)\s*\{/gu)]
-      .map((one) => (one[1] ?? '').replace(/:global\(([^)]*)\)/gu, '$1').trim())
+    /*
+     * **先把 `:global(...)` 的壳整份剥掉，再数块。**
+     *
+     * 从前是数完块、再对捕获到的选择器剥壳。那样写漏掉的是伪元素**写在括号内侧**
+     * 的拼法：`.root :global(.ant-layout-sider::after) { … }` 与本文件现用的
+     * `.root :global(.ant-layout-sider)::after { … }` 产出的 CSS 完全等价，但
+     * `::after` 与 `{` 之间多了一个 `)`，上面那条正则匹配不上，整块从计数里消失。
+     * 而剥壳后它与基础规则逐字相同，「线只在基础那一块」那半也照样通过——于是
+     * **最容易出现的那种同选择器重复，这条用例整个是瞎的**（实测：追加一块
+     * `.root :global(.ant-layout-sider::after) { background; width }`，3/3 全绿）。
+     */
+    const unwrapped = SHEET.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/:global\(([^)]*)\)/gu, '$1');
+    const blocks = [...unwrapped.matchAll(/([^{}]*::after)\s*\{/gu)]
+      .map((one) => (one[1] ?? '').trim())
       .filter((one) => SIDERS.some((name) => one.includes(name)));
 
     expect(blocks).toStrictEqual([

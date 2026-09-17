@@ -51,14 +51,22 @@ describe('指向不存在页面的链接', () => {
     expect(dead).toBeDefined();
     fireEvent.click(dead as Element);
 
-    await waitFor(() => {
-      expect(container.textContent).toContain('还没建出来的一页');
-    });
     /*
-     * 提示是**新出现的**，不是正文里那条链接本身——链接一直都在，
-     * 只断"页面上有这几个字"会把它自己算进去。
+     * 断的是**提示自己带的那个目标标识**，不是整页的文字。
+     *
+     * 原先写的是 `container.textContent` 含目标名——而那几个字由正文里那条链接
+     * 自己提供，链接一直都在，提示说不说得出目标它都成立。实测：把提示里的目标
+     * 去掉（写成定长文字），或把上报的目标换成一个固定串，三条用例全绿。
      */
-    expect(container.querySelector('[role="alert"], .ant-alert')).not.toBeNull();
+    await waitFor(() => {
+      expect(container.querySelector('[data-wiki-missing]')).not.toBeNull();
+    });
+    expect(container.querySelector('[data-wiki-missing]')?.getAttribute('data-wiki-missing')).toBe(
+      '还没建出来的一页',
+    );
+    expect(container.querySelector('[data-wiki-missing]')?.textContent).toContain(
+      '还没建出来的一页',
+    );
   });
 
   it('关掉之后就不再挂着', async () => {

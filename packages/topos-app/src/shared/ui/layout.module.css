@@ -122,7 +122,8 @@
  * 不读 antd 的 `.ant-layout-sider-collapsed`**：后者是它在 `Sider.js` 里拼的内部类名，
  * 换一次前缀就静默失效，而读样式表文本的用例察觉不到。
  *
- * 带上 `.responsiveSider` 之后这一条是 (0,3,0)，**压得过上面那条 (0,2,0)，不再依赖源序**
+ * 带上 `.responsiveSider` 之后这一条是 (0,3,1)，**压得过上面那条 (0,2,1)，不再依赖源序**
+ * （伪元素算一个 type selector，所以第三位是 1 不是 0；两边都带 `::after`，差的仍是类那一位）
  * ——这一支里同权重后者胜的坑已经踩过五次，能不靠源序就不靠。
  */
 .root .responsiveSider[data-collapsed='true']::after {

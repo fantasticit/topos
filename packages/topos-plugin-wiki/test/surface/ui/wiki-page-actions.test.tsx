@@ -65,13 +65,32 @@ describe('复制这一页', () => {
    * `navigator.clipboard` 整个是 `undefined`；这一处旁边就是下载按钮，
    * 而一枚图标按钮上摆不下一句解释。
    */
-  it('剪贴板整个不在时不抛错', () => {
+  it('剪贴板整个不在时不抛错，也不留下没人接的 rejection', async () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
-    const { container } = setup();
+    /*
+     * **`not.toThrow()` 对这条路没有意义**：点击处理器把那个 async 调用 `void` 掉了，
+     * async 函数永远不会同步抛，于是无论实现对不对这句都成立。实测：把
+     * `copyToClipboard` 里的 `?.` 与 `.catch` 一起去掉，这一条照样绿——真正让整轮
+     * 退出码变 1 的是 vitest 对未处理 rejection 的策略，不是这句断言。
+     *
+     * 改成守「有没有 rejection 逃出去」。它要在微任务之后的一轮才上报到 process 上，
+     * 所以这里让出一个宏任务——是刻意制造交错，不是睡固定时长。
+     */
+    const escaped: unknown[] = [];
+    const watch = (reason: unknown) => escaped.push(reason);
+    process.on('unhandledRejection', watch);
+    try {
+      const { container } = setup();
 
-    expect(() => {
       fireEvent.click(container.querySelector('[data-wiki-copy]') as Element);
-    }).not.toThrow();
+      await new Promise((resolve) => {
+        setImmediate(resolve);
+      });
+
+      expect(escaped).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', watch);
+    }
   });
 
   it('剪贴板写失败（没授权）时也吞掉', async () => {

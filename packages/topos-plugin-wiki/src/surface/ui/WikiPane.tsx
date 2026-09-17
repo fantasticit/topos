@@ -386,6 +386,7 @@ export function WikiPane(props: {
             {missing === '' ? null : (
               <Alert
                 type="warning"
+                data-wiki-missing={missing}
                 title={`尚未找到链接目标：${missing}`}
                 closable
                 onClose={() => setMissing('')}

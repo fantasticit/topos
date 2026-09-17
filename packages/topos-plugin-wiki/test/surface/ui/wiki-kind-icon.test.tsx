@@ -50,18 +50,29 @@ function draw(files: readonly { path: string; text: string }[]) {
 
 describe('每一行左边那枚图标', () => {
   it('知识库自己的三种结构各有各的图标，且都不同于普通页面', () => {
+    /*
+     * **三条路径都得照分类判据写准**：约定文件在库根上（`SCHEMA.md`），目录与整理
+     * 记录在 `gen/` 下。取样写成 `gen/SCHEMA.md` 的话它落回普通页面，与下面那一页
+     * 同图标——而原先那条 `> 1` 的断言看不出这件事，于是约定那一枚从来没被测过。
+     */
     const icons = draw([
       { path: 'gen/index.md', text: '# 目录' },
-      { path: 'gen/SCHEMA.md', text: '# 约定' },
+      { path: 'SCHEMA.md', text: '# 约定' },
       { path: 'gen/log.md', text: '# 整理记录' },
       { path: 'gen/alpha.md', text: '# 普通一页' },
     ]);
 
     const shown = [...icons.values()].filter((one) => one !== '');
 
-    expect(shown.length).toBeGreaterThanOrEqual(2);
-    /* 至少两种结构被区分开了——全落到同一枚图标是这一串判断整条失效的形态。 */
-    expect(new Set(shown).size).toBeGreaterThan(1);
+    /*
+     * **四个各不相同**，不是"至少有两种"。
+     *
+     * 原先写的是 `>= 2` 与 `> 1`，那表达不了用例名说的「三种各有各的」：实测把
+     * 整理记录与约定两种都改成返回目录那一枚（三种结构塌成一枚），5/5 全绿。
+     * 隔壁按扩展名分的那条写的就是 `toBe(4)`，这里与它对齐。
+     */
+    expect(shown).toHaveLength(4);
+    expect(new Set(shown).size).toBe(4);
   });
 
   it('按扩展名分：网页 / 演示 / PDF / 文档 各一枚，互不相同', () => {
