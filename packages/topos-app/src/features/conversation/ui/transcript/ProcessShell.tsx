@@ -1,5 +1,5 @@
 import { Tag, Typography } from 'antd';
-import { ChevronDown } from 'lucide-react';
+import { CaretDown } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 
 import styles from '@/features/conversation/ui/transcript/process-card.module.css';
@@ -111,7 +111,7 @@ export function ProcessShell(props: {
       </Typography.Text>
     );
   const chevron = expandable ? (
-    <ChevronDown size={14} className={cx(styles.chevron, open ? styles.chevronOpen : undefined)} />
+    <CaretDown size={14} className={cx(styles.chevron, open ? styles.chevronOpen : undefined)} />
   ) : null;
   return (
     <div className={styles.card} data-process-open={String(open)} {...props.attrs}>

@@ -102,6 +102,15 @@
 ## 已知欠账
 
 - **没有 CI 门禁**。`.github/workflows/` 下只有一条桌面端发版流水线（`desktop-release.yml`），它不跑 typecheck / test / lint。所有质量门禁都是本地钩子，一个 `--no-verify` 就能绕过。这是明知的欠账，不是可以默认的假设。
+- **本机的 macOS SDK 比链接器新，冷编译必炸**。`/Library/Developer/CommandLineTools/SDKs/MacOSX27.0.sdk`
+  里的 `.tbd` 声明了 `arm64e.x1`，而本机 `ld-1267`（2026-06 构建）不认这个架构，于是
+  Foundation / AppKit / libSystem / libiconv 全部 `tapi error: malformed file`。它不是偶发：
+  凡是要链接的地方都会撞上——`pnpm --filter topos-desktop dev`、`cargo build`，以及
+  `topos-desktop` 那两条用 `rustc` 现编原生代码的用例（`window-rescue.test.ts` /
+  `native-glass-protocol.test.ts`）。
+  **绕法**：`SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk`（那一份的
+  `.tbd` 只有 `x86_64` 与 `arm64e`，链接器认）。这是环境欠账不是代码欠账，所以没有写进
+  任何脚本——写进去会把一台机器的临时状况固化成全项目的配置。
 - 其余口子逐条记在各 `openspec/changes/topos-*/tasks.md` 的「已知口子」小节里（写锁没有调用者、插件出网后端不存在、附件不回收等）。
 
 ## 规则（唯一真相来源）

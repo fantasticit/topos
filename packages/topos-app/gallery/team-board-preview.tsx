@@ -29,6 +29,14 @@ import 'antd/dist/reset.css';
 import '@/shared/theme/tokens.css';
 import '@/shared/theme/antd-button.css';
 import '@/shared/ui/markdown.css';
+/*
+ * **`ui-material.css` 必须引**（与 `automation-preview.tsx` 同一条理由）。
+ *
+ * 它只由 `src/main.tsx` 引，于是不引它的预览页**量到的样式与真实应用不一样**——
+ * 而这一页存在的全部意义就是"真的画成了什么样"。少引一份样式表，它就只是在骗自己。
+ * 这一页此前就漏了它，光晕与折叠这两件事都在这页上验，验错了不会有任何一处报错。
+ */
+import '@/shared/theme/ui-material.css';
 
 const PROJECT = '/work/demo-repo';
 

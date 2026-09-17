@@ -2,7 +2,7 @@ import { ExternalConnectorCenter } from '@/features/connectors/index.js';
 import { type ConnectorPort } from '@/features/connectors/model/index.js';
 import type { SummonRef } from '@topos/core/protocol';
 import { Button, Tabs } from 'antd';
-import { Blocks, Bot, Link2, Plug, Puzzle, UsersRound } from 'lucide-react';
+import { Link, Plug, PuzzlePiece, Robot, UsersThree } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { PLUGIN_DEV_SKILL } from '@/features/capabilities/data/index.js';
@@ -272,7 +272,7 @@ export function ConnectorsPane(props: {
                   key: 'skills',
                   label: (
                     <span className={styles.tabLabel} data-tab="skills">
-                      <Puzzle size={14} />
+                      <PuzzlePiece size={14} />
                       技能
                     </span>
                   ),
@@ -311,7 +311,7 @@ export function ConnectorsPane(props: {
                       data-tab="plugins"
                       data-audit-before-enable="true"
                     >
-                      <Blocks size={14} />
+                      <PuzzlePiece size={14} />
                       插件
                     </span>
                   ),
@@ -362,7 +362,7 @@ export function ConnectorsPane(props: {
                   key: 'external-agents',
                   label: (
                     <span className={styles.tabLabel} data-tab="external-agents">
-                      <Bot size={14} />
+                      <Robot size={14} />
                       外部 Agent
                     </span>
                   ),
@@ -376,7 +376,7 @@ export function ConnectorsPane(props: {
                   key: 'connectors',
                   label: (
                     <span className={styles.tabLabel} data-tab="connectors">
-                      <Link2 size={14} />
+                      <Link size={14} />
                       连接器
                     </span>
                   ),
@@ -413,7 +413,7 @@ export function ConnectorsPane(props: {
                   key: 'teams',
                   label: (
                     <span className={styles.tabLabel} data-tab="teams">
-                      <UsersRound size={14} />
+                      <UsersThree size={14} />
                       团队
                     </span>
                   ),
@@ -560,11 +560,11 @@ function summonTabs(
   const buckets: readonly {
     key: string;
     label: string;
-    Icon: typeof Bot;
+    Icon: typeof Robot;
     cards: readonly SummonCard[];
   }[] = [
-    { key: 'summon-experts', label: '专家', Icon: Bot, cards: summon.experts },
-    { key: 'summon-teams', label: '专家团', Icon: UsersRound, cards: summon.teams },
+    { key: 'summon-experts', label: '专家', Icon: Robot, cards: summon.experts },
+    { key: 'summon-teams', label: '专家团', Icon: UsersThree, cards: summon.teams },
   ];
   return buckets
     .filter((bucket) => bucket.cards.length > 0)

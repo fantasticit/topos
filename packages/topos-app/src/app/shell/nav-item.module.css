@@ -8,7 +8,21 @@
   min-height: 36px;
   margin: 0;
   background: transparent;
-  color: hsl(var(--foreground));
+  /*
+   * **未选中的行整体轻一档**（图标与文字一起），选中与指向时回到前景色。
+   *
+   * 27 系列把「侧栏图标恢复上色」写进了更新清单，用的是 App 的强调色。这里照搬不成立：
+   * 本产品的强调色是中性，而下面那条裁决又明令导航不上彩色——照搬只会得到一列
+   * 和文字同色的图标，等于什么也没做。取它的**意图**：图标要参与「这一行是不是当前」。
+   *
+   * **不要改成 `.item svg { color }`**——试过，不生效。规则确实进了样式表、选择器也确实
+   * 匹配（实测 `svg.matches()` 返回真），但 antd 运行时注入的规则在静态样式表**之后**
+   * 进场，同特异性下它赢。往上堆特异性是跟框架打架，它下次调一版又得再堆一层。
+   * 走行自身的 `color` 这条路是通的，svg 靠 `currentColor` 跟着走。
+   *
+   * 0.72 那一档：文字对比仍在 4.5:1 以上，图标远高于非文本要求的 3:1。
+   */
+  color: hsl(var(--foreground) / 0.72);
   border-radius: var(--radius-control);
   padding: 6px 10px;
   font: inherit;
@@ -36,6 +50,26 @@
   font-weight: 500;
 }
 
+/*
+ * **指针停在当前项上时，选中态不能消失。**
+ *
+ * 实测：把鼠标放在当前这一项上，底色从选中那一档退回更浅的 hover 灰——屏幕上
+ * 「我在哪一页」这条信息在指针底下没了。选中与 hover 是两件事，后者不该覆盖前者；
+ * 当两者同时成立时，正确的表达是**再深一档**，不是退回去。
+ *
+ * 选择器抄的是同文件 `sidebar.module.css` 里那一条既有写法：antd 的
+ * `.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover` 是 (0,4,0)，
+ * 光写 `.item[data-active='true']:hover`（0,3,0）压不住它。
+ */
+:global(
+    .ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover
+  ).item[data-active='true'],
+.item[data-active='true']:hover,
+.item[data-active='true']:focus-visible {
+  background: hsl(var(--foreground) / 0.16);
+  color: hsl(var(--foreground));
+}
+
 .item:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -58,43 +92,4 @@
   min-width: 40px;
   height: 40px;
   padding: 0;
-}
-
-/*
- * 液态玻璃已经由整块侧栏承担，导航项不再逐行套玻璃，否则会形成重复的边框网格。
- * 交互反馈改由轻微表面明度与字重承担；hover / pressed / selected 逐档加深，
- * 盒模型始终不变，也不重新引入描边。
- */
-:global(html[data-native-style='liquid-glass']) .item:global(.ant-btn) {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-
-:global(html[data-native-style='liquid-glass']) .item:global(.ant-btn):not(:disabled):hover {
-  border-color: transparent;
-  background: var(--hover-bg);
-  color: hsl(var(--foreground));
-}
-
-:global(html[data-native-style='liquid-glass']) .item:global(.ant-btn):not(:disabled):active {
-  border-color: transparent;
-  background: hsl(var(--foreground) / 0.16);
-  color: hsl(var(--foreground));
-}
-
-:global(html[data-native-style='liquid-glass']) .item[data-active='true'] {
-  background: var(--active-bg);
-  color: hsl(var(--foreground));
-  font-weight: 500;
-}
-
-:global(html[data-native-style='liquid-glass'])
-  .item[data-active='true']:global(.ant-btn):not(:disabled):hover {
-  background: hsl(var(--foreground) / 0.14);
-}
-
-:global(html[data-native-style='liquid-glass'])
-  .item[data-active='true']:global(.ant-btn):not(:disabled):active {
-  background: hsl(var(--foreground) / 0.2);
 }

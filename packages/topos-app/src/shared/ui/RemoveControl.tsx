@@ -1,5 +1,5 @@
 import { Button, Popover } from 'antd';
-import { Trash2 } from 'lucide-react';
+import { Trash } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { usePointerModality } from '../lib/use-pointer-modality.js';
@@ -136,7 +136,7 @@ export function RemoveControl(props: {
           aria-label={`删除${props.label}`}
           aria-expanded={confirming}
           aria-haspopup="dialog"
-          icon={<Trash2 size={15} />}
+          icon={<Trash size={15} />}
           {...attributes.trigger}
           onClick={() => {
             setFailed(false);

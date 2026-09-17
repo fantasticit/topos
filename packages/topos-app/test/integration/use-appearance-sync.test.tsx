@@ -8,6 +8,7 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import { useEffect, useReducer, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { appearanceSnapshotOf } from '@/app/composition/use-workspace-appearance.js';
 import { initialState, reduceApp } from '@/app/composition/app-state.js';
 import { useAppearanceSync } from '@/features/preferences/application/use-appearance-sync.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
@@ -28,6 +29,12 @@ afterEach(() => {
   cleanup();
 });
 
+/*
+ * 外观快照走 `appearanceSnapshotOf`，**不在用例里手抄一份字段清单**：手抄的那一份
+ * 每加一格外观就要跟着改一次，而漏改不会红在"少记了一格"上，只会红在类型上——
+ * 换句话说它守不住自己想守的东西。用与生产同一个函数，用例才真的在问"推上去的是
+ * 界面此刻的外观"。
+ */
 describe('外观同步不得用缺省盖掉已存皮肤', () => {
   it('宿主刚连上、灌回还没回来时，不准把原生写回去', async () => {
     let release!: () => void;
@@ -54,7 +61,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
       const [state, dispatch] = useReducer(reduceApp, initialState());
       useAppearanceSync(
         useMemo(() => createPreferenceService(bridge), [bridge]),
-        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
+        appearanceSnapshotOf(state),
         dispatch,
       );
       useEffect(() => {
@@ -98,7 +105,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
       const [state, dispatch] = useReducer(reduceApp, initialState());
       useAppearanceSync(
         useMemo(() => createPreferenceService(bridge), [bridge]),
-        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
+        appearanceSnapshotOf(state),
         dispatch,
       );
       useEffect(() => {
@@ -132,7 +139,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
       };
       useAppearanceSync(
         useMemo(() => createPreferenceService(bridge), [bridge]),
-        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
+        appearanceSnapshotOf(state),
         dispatch,
       );
       useEffect(() => {

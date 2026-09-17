@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 
 import { initialState, reduceApp } from '@/app/composition/app-state.js';
-import { pullAppearance, pushAppearance } from '@/features/preferences/data/appearance-sync.js';
+import {
+  adoptAppearance,
+  pullAppearance,
+  pushAppearance,
+} from '@/features/preferences/data/appearance-sync.js';
 import { createFakeHost } from '../fake-host.js';
 
 describe('从宿主灌回外观', () => {
@@ -119,6 +124,7 @@ describe('把外观推回宿主', () => {
 
     await expect(
       pushAppearance(host, {
+        ...DEFAULT_APPEARANCE,
         scheme: 'dark',
         font: 'system-ui',
         typeSize: 15,
@@ -141,5 +147,70 @@ describe('把外观推回宿主', () => {
     expect(host.calls.filter((entry) => entry.method === 'desktop.remember-appearance')).toEqual(
       [],
     );
+  });
+});
+
+/**
+ * **模型改完排版，屏幕要当场变。**
+ *
+ * 这条路是 `theme_typography` → 宿主写盘 → 宿主播 `appearance` → 界面 `adoptAppearance`。
+ * 它此前只把皮肤与明暗派发下去，排版那几格一律丢掉——盘上记住了、广播也收到了，
+ * 而屏幕纹丝不动，要等下一次冷启动才跟上。插件那一侧的注释把这条广播称作
+ * 「界面当场跟着变的唯一出口」，它当时只兑现了一半。
+ */
+describe('宿主推送的外观', () => {
+  function hostWith(appearance: Record<string, unknown>) {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'desktop.settings') {
+        return { appearance };
+      }
+      if (method === 'desktop.skin.list') {
+        return [];
+      }
+      return original(method, params);
+    };
+    return host;
+  }
+
+  it('模型改过的排版当场落到界面状态上，不必等重启', async () => {
+    const host = hostWith({
+      font: 'Inter, system-ui, sans-serif',
+      typeSize: 18,
+      monoFont: 'Fira Code, monospace',
+      codeSize: 15,
+      motion: 'reduce',
+      fontSmoothing: false,
+    });
+    let state = initialState();
+
+    await adoptAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+
+    expect([
+      state.font,
+      state.typeSize,
+      state.monoFont,
+      state.codeSize,
+      state.motion,
+      state.fontSmoothing,
+    ]).toEqual(['Inter, system-ui, sans-serif', 18, 'Fira Code, monospace', 15, 'reduce', false]);
+  });
+
+  /** 只改了一格的推送不该把其余几格连坐回缺省——盘上那份本来就是合并写的。 */
+  it('推送里缺席的那几格原样留着', async () => {
+    let state = reduceApp(initialState(), {
+      type: 'appearance',
+      appearance: { typeSize: 20, motion: 'reduce' },
+    });
+    const host = hostWith({ codeSize: 16 });
+
+    await adoptAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+
+    expect([state.codeSize, state.typeSize, state.motion]).toEqual([16, 20, 'reduce']);
   });
 });

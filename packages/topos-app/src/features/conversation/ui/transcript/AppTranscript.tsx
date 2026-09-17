@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
-import { Alert, Button } from 'antd';
-import { Copy, TriangleAlert, Terminal } from 'lucide-react';
+import { Alert } from 'antd';
+import { Terminal, Warning } from '@phosphor-icons/react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
@@ -79,6 +79,7 @@ import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.j
 import { TaskListCard } from '@/features/conversation/ui/transcript/TaskListCard.js';
 import { ArtifactRow, ArtifactShelf } from '@/features/conversation/ui/transcript/ArtifactShelf.js';
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
+import { MessageCopyButton } from '@/features/conversation/ui/transcript/MessageCopyButton.js';
 import { UserMessageCopy } from '@/features/conversation/ui/transcript/UserMessageCopy.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 import {
@@ -708,14 +709,11 @@ function AssistantTurn(props: {
       {copyId === undefined && durationMs === undefined && finishedAt === undefined ? null : (
         <div className={styles.actions} data-row-actions="true">
           {copyId === undefined ? null : (
-            <Button
-              type="text"
-              data-copy-row={copyId}
-              aria-label="复制"
-              icon={<Copy size={14} />}
-              onClick={() => {
-                void navigator.clipboard?.writeText(text);
-              }}
+            <MessageCopyButton
+              text={text}
+              label="复制这条回复"
+              copiedLabel="已复制这条回复"
+              marker={{ 'data-copy-row': copyId }}
             />
           )}
           {props.rows.some((row) => row.speaker)
@@ -955,7 +953,7 @@ function NoticeRow(props: { row: GuiRow }) {
   return (
     <div className={styles.noticeLine} {...attrs}>
       <span className={styles.noticeIcon} aria-hidden="true">
-        <TriangleAlert size={13} />
+        <Warning size={13} />
       </span>
       <span className={styles.noticeText}>
         {text}

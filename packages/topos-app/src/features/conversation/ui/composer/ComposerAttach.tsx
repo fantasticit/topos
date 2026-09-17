@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { Paperclip } from 'lucide-react';
+import { Paperclip } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 
 import {

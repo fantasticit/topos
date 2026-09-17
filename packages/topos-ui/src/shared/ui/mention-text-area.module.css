@@ -43,13 +43,25 @@
   margin: 0;
 }
 
-.placeholder {
-  position: absolute;
-  z-index: 1;
-  top: 6px;
-  left: 12px;
-  max-width: calc(100% - 24px);
+/*
+ * **占位语是空段落上的装饰，不是摞在上面的一层。**
+ *
+ * `@tiptap/extension-placeholder` 把文案落在空段落的 `data-placeholder` 上，这一条
+ * 把它画成 `::before`。`float: left; height: 0` 是这套写法的关键：那一行照旧由真正的
+ * 空段落定高，占位语不占高度，**光标因此画在它前面**——不靠任何一条 `z-index`。
+ *
+ * 此前这一格的占位语是组件渲染的一个绝对定位 `<span>`，摞在可编辑层上，空态点进去
+ * 光标被它整个盖住（`MentionTextArea.tsx` 里那段注释记着这笔账）。
+ *
+ * `white-space: pre-line`：定时任务那一栏的占位语是一段带空行的骨架（目标 / 背景 /
+ * 步骤），换行是它的内容而不是排版意外。
+ */
+.surface :global(p.is-editor-empty:first-child)::before {
+  content: attr(data-placeholder);
+  float: left;
+  width: 100%;
+  height: 0;
   color: hsl(var(--foreground) / 0.45);
-  line-height: 1.5;
+  white-space: pre-line;
   pointer-events: none;
 }

@@ -8,5 +8,11 @@ export interface WikiHost {
       path: string,
       confirmed: unknown,
     ): Promise<void>;
+    renameWorkspaceFile(
+      root: string,
+      directory: string,
+      path: string,
+      name: string,
+    ): Promise<string>;
   };
 }

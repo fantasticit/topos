@@ -96,7 +96,21 @@ const ALLOW = [
   '@topos/plugin-team',
   'antd',
   'dayjs',
-  'lucide-react',
+  /*
+   * 图标：**Phosphor 是唯一一套，lucide 已下线。**
+   *
+   * 换掉 lucide 的理由不是长相，是**结构**：Phosphor 有六档字重与 `fill` 变体，
+   * 而 lucide 是固定描边的几何图形。苹果在侧栏与标签栏用 `.fill` 表达选中——
+   * 那是「状态不只靠颜色」的标准做法，用加重描边近似的话，「更粗」与「字重更重」
+   * 在视觉上是同一个信号，区分度弱得多。
+   *
+   * 迁移覆盖 5 个包、111 个文件、135 个图标，映射逐条对着 Phosphor 的真实导出核过。
+   * **两套并存过一小段**（只在导航层试点），那不是终态，现在全仓只剩这一套。
+   *
+   * `@topos/experts` 不在迁移范围内：那是照抄进来的第三方资产。
+   */
+  '@phosphor-icons/react',
+
   'react',
   'react-dom',
   'streamdown',

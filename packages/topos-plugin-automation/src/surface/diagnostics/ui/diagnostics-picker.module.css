@@ -88,6 +88,7 @@
 }
 
 .row {
+  transition: background-color var(--motion);
   display: flex;
   padding: var(--card-content-gap);
   border-radius: var(--radius-chip);

@@ -1,5 +1,5 @@
 import { Button, Card, Tooltip } from 'antd';
-import { Blocks, Lock, Settings2 } from 'lucide-react';
+import { Lock, PuzzlePiece, Sliders } from '@phosphor-icons/react';
 import { useRef, useState, type RefObject } from 'react';
 
 import { capabilityBlockLabelOf } from '@/features/capabilities/model/capability-label.js';
@@ -59,7 +59,7 @@ export function CapabilityPane(props: {
        */}
       <header className={styles.groupHead}>
         <span className={styles.groupIcon} aria-hidden="true">
-          <Blocks size={14} />
+          <PuzzlePiece size={14} />
         </span>
         <span className={styles.groupTitle} data-capability-group-title="true">
           内置插件
@@ -277,7 +277,7 @@ function CapabilityModelSummary(props: {
       <Button
         ref={props.triggerRef}
         size="small"
-        icon={<Settings2 size={14} />}
+        icon={<Sliders size={14} />}
         data-capability-model-config={props.block.id}
         onClick={props.onOpen}
       >

@@ -64,19 +64,6 @@ describe('外观应用到根节点', () => {
     ]);
     expect(root.style.getPropertyValue('--foreground')).not.toBe('');
   });
-
-  it('液态玻璃会开启材质布局，切回其他风格时不残留', () => {
-    const liquidGlass = nativeSkinOf('native-liquid-glass');
-    const paper = nativeSkinOf('native-paper');
-    expect([liquidGlass, paper]).not.toContain(undefined);
-    const root = document.createElement('div');
-
-    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: liquidGlass! }, 'dark');
-    expect([root.dataset.nativeStyle, root.dataset.glass]).toEqual(['liquid-glass', 'on']);
-
-    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: paper! }, 'light');
-    expect([root.dataset.nativeStyle, root.dataset.glass]).toEqual(['paper', undefined]);
-  });
 });
 
 describe('读上传的背景图', () => {

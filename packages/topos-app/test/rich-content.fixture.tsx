@@ -20,13 +20,34 @@ const scheme = query.get('scheme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset.scheme = scheme;
 const diagram = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="260"><rect width="720" height="260" fill="white"/><rect x="50" y="65" width="240" height="130" rx="8" fill="#e7eef7"/><rect x="430" y="65" width="240" height="130" rx="8" fill="#e7eef7"/><path d="M290 130H430" stroke="#536a85" stroke-width="3"/><text x="100" y="140" font-size="24">Input</text><text x="480" y="140" font-size="24">Output</text></svg>`;
 const image = `data:image/svg+xml;base64,${btoa(diagram)}`;
+/**
+ * 一张**一定比正文列宽**的表。
+ *
+ * 判据是"表自己横向滚，而不是把整篇正文推宽"，而那要求这张表真的装不下。此前它是
+ * 四列、靠两段不折行的行内代码撑出宽度——而知识库的正文列在本轮改宽之后，那点宽度
+ * 塞得进去了，于是那条断言开始报「0 不大于 0」：**不是行为坏了，是这张表不够宽了**。
+ * 现在用六列不折行的长代码把宽度钉死，两档窗口宽度下都溢出。
+ */
+const wideTable = [
+  '| 包 | 说明 | 依赖 | 入口 | 产物 | 状态 |',
+  '| --- | --- | --- | --- | --- | --- |',
+  [
+    '',
+    '`@scope/very-long-package-name`',
+    '较长说明'.repeat(20),
+    '`@scope/dependency-with-long-name`',
+    '`packages/very-long-entry-point/index.ts`',
+    '`dist/very-long-artifact-bundle.js`',
+    'available',
+    '',
+  ].join(' | '),
+].join('\n');
+
 const markdown =
   `# 富内容阅读\n\n\`\`\`ts\nimport { Service, type Context } from "framework";\n` +
   `const value = "${'long-code-'.repeat(
     35,
-  )}";\nconsole.log(value);\n\`\`\`\n\n| 包 | 说明 | 依赖 | 状态 |\n| --- | --- | --- | --- |\n| \`@scope/very-long-package-name\` | ${'较长说明'.repeat(
-    20,
-  )} | \`@scope/dependency-with-long-name\` | available |\n\n![流程图](${
+  )}";\nconsole.log(value);\n\`\`\`\n\n${wideTable}\n\n![流程图](${
     location.origin
   }/test/wiki-image.svg)\n\n![本地图片](../raw/local.svg)`;
 const snapshot = buildWikiSnapshot([

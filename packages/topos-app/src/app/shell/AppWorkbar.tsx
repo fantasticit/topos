@@ -1,6 +1,10 @@
-import { PLUGIN_SURFACES, pluginSurfaceLayout } from '../routing/plugin-surfaces.js';
+import {
+  PLUGIN_SURFACES,
+  pluginSurfaceFlush,
+  pluginSurfaceLayout,
+} from '../routing/plugin-surfaces.js';
 import type { ReactNode } from 'react';
-import { WifiOff } from 'lucide-react';
+import { WifiSlash } from '@phosphor-icons/react';
 
 import {
   isTauriRuntime,
@@ -70,6 +74,7 @@ export function AppWorkbar(props: {
         className={styles.content}
         data-workbar-content
         data-workbar-content-layout={hasRouteTitle ? 'pane' : 'conversation'}
+        data-workbar-content-flush={pluginSurfaceFlush(props.route) ? 'true' : undefined}
         data-tauri-drag-region
       >
         <div className={styles.lead} data-tauri-drag-region>
@@ -92,7 +97,7 @@ export function AppWorkbar(props: {
               className={styles.status}
               title="未连接到后台服务"
             >
-              <WifiOff size={13} />
+              <WifiSlash size={13} />
               未连接
             </span>
           )}

@@ -1,5 +1,5 @@
 import { Button, Popover, Radio, Space } from 'antd';
-import { ChevronDown } from 'lucide-react';
+import { CaretDown } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { platformModifierLabel } from '@/features/preferences/index.js';
@@ -42,7 +42,7 @@ export function ComposerShortcutPicker(props: {
         data-composer-shortcut="true"
         aria-label={`发送方式：${shortcutLabel(props.shortcut)}`}
         title={`发送方式：${shortcutLabel(props.shortcut)}`}
-        icon={<ChevronDown size={11} />}
+        icon={<CaretDown size={11} />}
       />
     </Popover>
   );

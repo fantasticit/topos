@@ -1,5 +1,5 @@
 import { Alert, Button, Space, Tag, Tooltip } from 'antd';
-import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Copy, Pencil, Plus, Trash } from '@phosphor-icons/react';
 
 import {
   type ListedModel,
@@ -113,7 +113,7 @@ export function ChannelActions(props: {
         <Button
           aria-label="删除渠道"
           className={styles.dangerAction ?? ''}
-          icon={<Trash2 size={14} />}
+          icon={<Trash size={14} />}
           disabled={props.disabled}
           onClick={action(props.onRemove)}
         />
@@ -138,9 +138,20 @@ export function ProfileList(props: {
   return (
     <div className={styles.list}>
       {props.models.map((model) => (
+        /*
+         * **这一批行是等宿主答完才出现的**：`models` 来自实时状态，连上之前整个是空的
+         * （`live-fallbacks.ts` 在未连接时直接给空数组），渠道折叠面板的正文又是首次
+         * 展开才挂载——也就是说每一行的第一次上屏都是"这里多了东西"，不是重画。
+         * 样式与错峰在 `ui-material.css`，这里只标记。
+         *
+         * **不会被重放刷成噪音**：行按 `model.id` 复用节点，改一个配置、设一次默认
+         * 模型都只更新既有节点；真正重放的只有新增的那一行，以及折叠面板被收起再展开
+         * （那一次内容确实是重新出现的）。
+         */
         <article
           key={model.id}
           className={styles.item}
+          data-enter="true"
           data-model-profile={model.id}
           data-model-current={String(props.currentModelId === model.id)}
         >
@@ -192,7 +203,7 @@ export function ProfileList(props: {
               <Button
                 aria-label="删除配置"
                 className={styles.dangerAction ?? ''}
-                icon={<Trash2 size={14} />}
+                icon={<Trash size={14} />}
                 onClick={() => props.onRemove(model)}
               />
             </Tooltip>

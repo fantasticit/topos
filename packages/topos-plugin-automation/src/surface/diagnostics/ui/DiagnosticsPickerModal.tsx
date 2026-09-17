@@ -1,5 +1,5 @@
 import { Button, Checkbox, Input } from 'antd';
-import { Search, X } from 'lucide-react';
+import { MagnifyingGlass, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 
@@ -133,7 +133,7 @@ export function DiagnosticsPickerModal(props: {
               size="small"
               allowClear
               value={needle}
-              prefix={<Search size={13} />}
+              prefix={<MagnifyingGlass size={13} />}
               placeholder="按名称或内容筛选"
               aria-label="筛选可导出的内容"
               data-diagnostics-picker-filter=""

@@ -1,11 +1,12 @@
 import { Button } from 'antd';
-import { Check, ChevronDown, Pencil } from 'lucide-react';
+import { CaretDown, Check, Pencil } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { type ListedModel } from '../../../platform/host/contracts/model-listings.js';
 import styles from '../../../shared/ui/composer-menu.module.css';
 import { cx } from '../../../shared/lib/cx.js';
 import { useDismiss } from '../../../shared/lib/use-dismiss.js';
+import { DocumentOverlay } from '../../../shared/ui/DocumentOverlay.js';
 import { compatibleChatModels } from '../model/model-compatibility.js';
 
 /**
@@ -48,6 +49,14 @@ export function ComposerModel(props: {
    * 缺省仍是不传——输入框工具条那两个调用点一个像素都不变。
    */
   maxHeight?: number | undefined;
+  /**
+   * 一个都没选中时按钮上写什么。**不给即什么都不写**。
+   *
+   * 输入框工具条那一侧永远有一个当前模型，因此这一格在那里从来不会空；而定时任务
+   * 编辑页的缺省就是「不指定，交给宿主用它的默认档案」——空着的后果是工具行上挂着
+   * 一颗只有箭头的钮，用户认不出它是什么。缺省仍是不传，主界面一个像素都不变。
+   */
+  placeholder?: string | undefined;
   onSelect: (profileId: string) => void;
   onConfigure: () => void;
 }) {
@@ -72,10 +81,10 @@ export function ComposerModel(props: {
           setOpen((value) => !value);
         }}
       >
-        <span className={styles.label}>{current?.displayName ?? ''}</span>
-        <ChevronDown size={14} />
+        <span className={styles.label}>{current?.displayName ?? props.placeholder ?? ''}</span>
+        <CaretDown size={14} />
       </Button>
-      {open ? (
+      <DocumentOverlay anchor={root} open={open}>
         <div
           className={cx(
             styles.panel,
@@ -134,7 +143,7 @@ export function ComposerModel(props: {
             </Button>
           </div>
         </div>
-      ) : null}
+      </DocumentOverlay>
     </div>
   );
 }

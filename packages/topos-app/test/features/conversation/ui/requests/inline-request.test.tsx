@@ -124,9 +124,20 @@ it('外部回答移出待决名单后输入区和记录均不再提供作答控�
   );
   const view = render(content(false));
   expect(document.querySelectorAll('[data-composer-answer]')).toHaveLength(1);
-  fireEvent.click(document.querySelector('[data-request] summary')!);
-  expect(document.querySelector('[data-request] details')?.hasAttribute('open')).toBe(true);
+  /*
+   * 卡片不再是原生 `<details>`（换掉的理由见 `RequestCard.tsx`），判据因此从
+   * `[open]` 挪到 `aria-expanded`——那才是这一版对读屏软件说"开着还是合着"的地方，
+   * 而且正文收起时还得连着 `inert` 一起翻，光看一个属性钉不住"真的收回去了"。
+   */
+  fireEvent.click(document.querySelector('[data-request-disclosure]')!);
+  expect(document.querySelector('[data-request-disclosure]')?.getAttribute('aria-expanded')).toBe(
+    'true',
+  );
+  expect(document.querySelector('[data-request-body]')?.hasAttribute('inert')).toBe(false);
   view.rerender(content(true));
   expect(document.querySelector('[data-composer-answer]')).toBeNull();
-  expect(document.querySelector('[data-request] details')?.hasAttribute('open')).toBe(false);
+  expect(document.querySelector('[data-request-disclosure]')?.getAttribute('aria-expanded')).toBe(
+    'false',
+  );
+  expect(document.querySelector('[data-request-body]')?.hasAttribute('inert')).toBe(true);
 });

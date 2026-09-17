@@ -82,30 +82,11 @@ function nativeStyleOf(
 }
 
 export const NATIVE_SKIN: SkinManifest = nativeStyleOf('native', '清晰', {
-  accent: '#1F1F1F',
-  secondary: '#8A8A8A',
+  accent: '#1B1B1F',
+  secondary: '#6E6E78',
   surface: '#FFFFFF',
-  text: '#1F1F1F',
+  text: '#1B1B1F',
 });
-
-export const LIQUID_GLASS_SKIN: SkinManifest = nativeStyleOf(
-  'native-liquid-glass',
-  '液态玻璃',
-  {
-    accent: '#C084FC',
-    secondary: '#818CF8',
-    surface: '#181122',
-    text: '#F8F4FF',
-  },
-  'dark',
-);
-
-const LIQUID_GLASS_LIGHT_COLORS: SkinColors = {
-  accent: '#7C3AED',
-  secondary: '#4F63D9',
-  surface: '#F3EDF8',
-  text: '#23172E',
-};
 
 export const NATIVE_STYLES: readonly SkinManifest[] = [
   NATIVE_SKIN,
@@ -127,7 +108,6 @@ export const NATIVE_STYLES: readonly SkinManifest[] = [
     surface: '#F1F5F9',
     text: '#0F172A',
   }),
-  LIQUID_GLASS_SKIN,
 ];
 
 export function nativeSkinOf(id: string): SkinManifest | undefined {
@@ -136,19 +116,6 @@ export function nativeSkinOf(id: string): SkinManifest | undefined {
 
 export function nativeStyleKey(skin: SkinManifest): string {
   return skin.id === 'native' ? 'clear' : skin.id.replace(/^native-/, '');
-}
-
-/**
- * 内置材质在不同颜色模式下的真实色板。
- *
- * 液态玻璃是当前唯一同时提供亮、暗两套表面的内置材质。不能只在 CSS 里换玻璃底：
- * Ant Design 与正文颜色都从这份色板派生，底变亮而这里仍返回暗色版就会得到白字白底。
- */
-export function skinColorsForScheme(skin: SkinManifest, scheme: ColorScheme): SkinColors {
-  if (skin.id === LIQUID_GLASS_SKIN.id && scheme === 'light') {
-    return LIQUID_GLASS_LIGHT_COLORS;
-  }
-  return skin.colors;
 }
 
 const FALLBACK_ACCENT: readonly [number, number, number] = [36, 201, 215];

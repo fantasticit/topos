@@ -348,7 +348,12 @@ describe('信息架构', () => {
     render(<App />);
     await user.click(document.querySelector('[data-open-settings]')!);
     const before = document.querySelector('[data-scheme]')?.getAttribute('data-scheme');
-    await user.click(document.querySelector('[data-scheme-toggle]')!);
+    /*
+     * 外观页此前是一颗「切到暗色」的按钮，现在是**浅色 / 深色两张预览卡**，点哪张就是哪档。
+     * 断言跟着挪到那张卡上——问的仍是同一件事（换档之后对比角色还在），而且比从前更准：
+     * 「点一下就翻面」的按钮换成了直接指定，用例不再依赖当前处在哪一档。
+     */
+    await user.click(document.querySelector('[data-scheme-option="dark"]')!);
     const after = document.querySelector('[data-scheme]')?.getAttribute('data-scheme');
     expect([
       before,
@@ -1318,22 +1323,36 @@ describe('壳布局', () => {
     await user.click(document.querySelector('[data-permission-menu]')!);
     expect(document.querySelector('[data-permission-menu]')).not.toBeNull();
     await user.click(document.body);
-    expect(document.querySelector('[data-permission-menu]')).toBeNull();
+    /*
+     * **「关掉」现在等于「退场动画跑完」。** 浮层走 `use-overlay-presence`：点外面的
+     * 那一刻它立刻不可交互（`inert` + `aria-hidden`），节点要到退场结束才卸载。
+     * 下面四处一律用 `waitFor` **轮询**那个条件——不是睡固定时长，断言也没放宽：
+     * 每一张菜单仍必须从文档里消失。
+     */
+    await waitFor(() => {
+      expect(document.querySelector('[data-permission-menu]')).toBeNull();
+    });
 
     await user.click(document.querySelector('[data-workspace-pick]')!);
     expect(document.querySelector('[data-workspace-menu]')).not.toBeNull();
     await user.click(document.body);
-    expect(document.querySelector('[data-workspace-menu]')).toBeNull();
+    await waitFor(() => {
+      expect(document.querySelector('[data-workspace-menu]')).toBeNull();
+    });
 
     await user.click(document.querySelector('[data-composer-model]')!);
     expect(document.querySelector('[data-model-menu]')).not.toBeNull();
     await user.click(document.body);
-    expect(document.querySelector('[data-model-menu]')).toBeNull();
+    await waitFor(() => {
+      expect(document.querySelector('[data-model-menu]')).toBeNull();
+    });
 
     await user.click(document.querySelector('[data-skill-toggle]')!);
     expect(document.querySelector('[data-plus-menu]')).not.toBeNull();
     await user.click(document.body);
-    expect(document.querySelector('[data-plus-menu]')).toBeNull();
+    await waitFor(() => {
+      expect(document.querySelector('[data-plus-menu]')).toBeNull();
+    });
   });
 
   it('输入 @ 列出对话文件而不是专家目录', async () => {

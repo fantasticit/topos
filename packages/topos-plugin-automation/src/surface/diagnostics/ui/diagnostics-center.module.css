@@ -231,6 +231,9 @@
  * 写 `border: 0` 的话 antd 6 会在 hover 时用 shorthand 把 1px 加回来，盒模型抖一下。
  */
 .disclosure {
+  transition:
+    background-color var(--motion),
+    color var(--motion);
   align-self: flex-start;
   margin: 0;
   padding: 2px 8px;
@@ -292,6 +295,9 @@
  * 屏幕上只留前 8 位，完整值在 `title` 与剪贴板里（`RunIdChip.tsx`）。
  */
 .idChip {
+  transition:
+    background-color var(--motion),
+    color var(--motion);
   flex: 0 0 auto;
   margin: 0;
   padding: 2px 8px;
@@ -393,6 +399,7 @@
 }
 
 .call {
+  transition: background-color var(--motion);
   display: flex;
   align-items: center;
   gap: 8px;

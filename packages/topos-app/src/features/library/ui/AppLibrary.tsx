@@ -2,7 +2,14 @@ import { LibraryTruncationNotice } from './LibraryTruncationNotice.js';
 import { useLibrarySelection } from './use-library-selection.js';
 import { LibraryPreviewBody } from './LibraryPreviewBody.js';
 import { Button, Typography, Input, Select, Table } from 'antd';
-import { Download, ExternalLink, FileSearch, Filter, Search, X } from 'lucide-react';
+import {
+  ArrowSquareOut,
+  DownloadSimple,
+  FileMagnifyingGlass,
+  FunnelSimple,
+  MagnifyingGlass,
+  X,
+} from '@phosphor-icons/react';
 import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
@@ -177,6 +184,23 @@ export function LibraryPane(props: {
     onKindChange?.('');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 见上：只认"有没有"，不认身份
   }, [canAsk]);
+  /*
+   * **进场转场打在整块上，不是逐行。**
+   *
+   * *为什么这一块算「等后台答完才出现」*：进页时 `items` 是空的，这一格画的是一张空表；
+   * 上面那个 `useEffect` 问出去的 `onKindChange('')` 回来之后，表格才第一次有内容。
+   *
+   * *为什么不逐行*：行由 antd 生成，目录节点与文件节点走的是 `onRow` 的两条不同分支，
+   * 逐行打标记的结果是「有的行淡入、有的不淡」的半截效果；而这一页一屏五十行
+   * （`LIBRARY_PAGE_SIZE`），逐行错峰只会让一张密集表格看起来在抖。
+   *
+   * *为什么要那个 `key`*：搜索、翻页、折树每变一次都会换掉 `hierarchyKey`，表格整棵
+   * 重挂——标记若常驻，用户每敲一个字符就重放一遍淡入，那是噪音不是反馈。这里的
+   * `key` 只在「空 → 有」这一次翻面，所以淡入只在首批文件落地时放一次。切类型会重新
+   * 问一次宿主，只有在「这一类一件都没有」与「有内容」之间来回时才会再放一次——
+   * 那一次屏幕上换的确实是新的一批。
+   */
+  const loaded = items.length > 0;
   return (
     <section data-view="library" className={styles.page}>
       {/*
@@ -191,7 +215,7 @@ export function LibraryPane(props: {
       />
       <header className={styles.toolbar}>
         <div className={styles.kindFilter} data-library-kind-filter="true">
-          <Filter size={15} aria-hidden />
+          <FunnelSimple size={15} aria-hidden />
           <Select
             value={kind === '' ? 'all' : kind}
             style={{ minWidth: 160 }}
@@ -210,7 +234,7 @@ export function LibraryPane(props: {
         <div className={styles.search}>
           <Input
             allowClear
-            prefix={<Search size={14} />}
+            prefix={<MagnifyingGlass size={14} />}
             data-library-search="true"
             value={query}
             placeholder="搜索文件名称"
@@ -232,7 +256,9 @@ export function LibraryPane(props: {
         style={previewResize.style}
       >
         <div
+          key={loaded ? 'loaded' : 'pending'}
           className={styles.table}
+          data-enter={loaded ? 'true' : undefined}
           data-library-name="true"
           data-library-kind="true"
           data-library-time="true"
@@ -263,7 +289,7 @@ export function LibraryPane(props: {
             locale={{
               emptyText: (
                 <div className={styles.tableEmpty}>
-                  <FileSearch size={24} aria-hidden />
+                  <FileMagnifyingGlass size={24} aria-hidden />
                   <strong>
                     {items.length === 0 ? '我的文件中还没有文件' : '没有符合条件的文件'}
                   </strong>
@@ -472,7 +498,7 @@ export function PreviewOverlay(props: {
               size="small"
               aria-label="下载文件"
               title="下载文件"
-              icon={<Download size={15} />}
+              icon={<DownloadSimple size={15} />}
               href={`data:${props.item.mediaType};base64,${props.item.bytes}`}
               download={props.item.name.split(/[\\/]/u).at(-1)}
             />
@@ -483,7 +509,7 @@ export function PreviewOverlay(props: {
               size="small"
               aria-label="打开文件位置"
               title="在文件管理器中打开"
-              icon={<ExternalLink size={15} />}
+              icon={<ArrowSquareOut size={15} />}
               onClick={() => void props.onReveal?.(props.item.id)}
             />
           )}

@@ -2,7 +2,7 @@ import { type GuiRow } from '@/features/conversation/model/transcript/transcript
 import styles from '@/features/conversation/ui/transcript/conversation-search.module.css';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { Input } from 'antd';
-import { Search } from 'lucide-react';
+import { MagnifyingGlass } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 export function ConversationSearch(props: { rows: readonly GuiRow[]; onClose: () => void }) {
@@ -18,7 +18,7 @@ export function ConversationSearch(props: { rows: readonly GuiRow[]; onClose: ()
         autoFocus
         aria-label="搜索当前对话"
         placeholder="搜索消息与活动记录"
-        prefix={<Search size={16} />}
+        prefix={<MagnifyingGlass size={16} />}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         allowClear

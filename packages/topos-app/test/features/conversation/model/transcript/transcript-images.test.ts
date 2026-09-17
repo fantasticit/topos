@@ -1,16 +1,15 @@
 /**
- * 产物棚里**哪些行该当成图**，以及一批图该摆几格。
+ * 产物棚里**哪些行该当成图**。
  *
  * 判据只有名字：折叠态手上没有内容、媒体类型是空串，而名字是这件产物一开始就有的
- * 事实（与内嵌文件卡那一档同一条规矩）。摆几格是纯算术，单独测在这里，好让组件那一层
- * 只管画。
+ * 事实（与内嵌文件卡那一档同一条规矩）。
+ *
+ * 「一批图该摆几格」此前也测在这里，现在**没有这个问题了**：一轮产出几张就摆几张，
+ * 轨两端各有一颗翻页钮，没滚到的那些不去取。上限连同它那两条用例一起退役。
  */
 import { describe, expect, it } from 'vitest';
 
 import {
-  IMAGE_TILE_KEPT,
-  IMAGE_TILE_LIMIT,
-  imageTilesOf,
   isImageArtifactRow,
   splitImageArtifacts,
 } from '@/features/conversation/model/transcript/transcript-images.js';
@@ -53,25 +52,5 @@ describe('转录里的图片产物', () => {
 
     expect(split.images.map((each) => each.id)).toEqual(['1', '3', '5']);
     expect(split.others.map((each) => each.id)).toEqual(['2', '4']);
-  });
-
-  it('不超过上限时全部摆出来，没有被省略的', () => {
-    const images = Array.from({ length: IMAGE_TILE_LIMIT }, (_, index) =>
-      row(String(index), `${String(index)}.png`),
-    );
-
-    expect(imageTilesOf(images)).toEqual({ tiles: images, hidden: 0 });
-  });
-
-  it('超过上限时留前几张，其余的份数如实说出来', () => {
-    const images = Array.from({ length: 14 }, (_, index) =>
-      row(String(index), `${String(index)}.png`),
-    );
-
-    const tiles = imageTilesOf(images);
-
-    expect(tiles.tiles.map((each) => each.id)).toEqual(['0', '1', '2']);
-    expect(tiles.tiles).toHaveLength(IMAGE_TILE_KEPT);
-    expect(tiles.hidden).toBe(14 - IMAGE_TILE_KEPT);
   });
 });

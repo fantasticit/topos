@@ -6,7 +6,7 @@ import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
 import { activePluginSurfaces } from '@/app/routing/plugin-surfaces.js';
 import { composeSkillTask, composeTask } from '@/app/composition/compose-task.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
-import { useWorkspaceAppearance } from './use-workspace-appearance.js';
+import { appearanceSnapshotOf, useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
 import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
@@ -34,7 +34,10 @@ import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigati
 import { createWorkspaceCommands } from '@/app/composition/workspace-commands.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
-import { contextUsageLoader, createConversationService } from '@/features/conversation/data/index.js';
+import {
+  contextUsageLoader,
+  createConversationService,
+} from '@/features/conversation/data/index.js';
 import { SubmitError } from '@/features/conversation/index.js';
 import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
@@ -49,7 +52,12 @@ import {
   desktopPreferencePortsOf,
   useDesktopBackgroundSynchronization,
 } from '@/app/composition/desktop-preferences.js';
-import { emptyLive, localPagePreviewOf, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
+import {
+  emptyLive,
+  localPagePreviewOf,
+  reduceLive,
+  type LiveAction,
+} from '@/app/composition/live-state.js';
 import { subagentLogPortOf } from '@/app/composition/subagent-log.js';
 import { useHistoryRuns } from '@/app/composition/use-history-durations.js';
 import { useHostActions } from '@/app/composition/use-host-actions.js';
@@ -177,17 +185,7 @@ export function AppWorkspace(props: AppProps) {
       message: `外观同步失败：${error instanceof Error ? error.message : String(error)}`,
     });
   }, []);
-  useAppearanceSync(
-    preferenceService,
-    {
-      scheme: state.scheme,
-      font: state.font,
-      typeSize: state.typeSize,
-      skin: state.skin,
-    },
-    dispatch,
-    appearanceFailed,
-  );
+  useAppearanceSync(preferenceService, appearanceSnapshotOf(state), dispatch, appearanceFailed);
   const { wallpaper, surface } = useWorkspaceAppearance(state);
   const sessions = titledSessions(
     live.connected ? live.sessions : state.sessions,
@@ -630,6 +628,8 @@ export function AppWorkspace(props: AppProps) {
                 actions={actions}
                 workspaces={workspaces}
                 onSelectWorkspace={handleSelectWorkspace}
+                keepAwake={live.keepAwake}
+                onSaveKeepAwake={desktopPreferences.onSaveKeepAwake}
                 skills={live.skills}
                 experts={live.experts}
                 capabilities={live.capabilities}

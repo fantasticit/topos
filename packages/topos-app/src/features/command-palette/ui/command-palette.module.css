@@ -6,7 +6,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--z-overlay);
-  background: hsl(var(--bg-mask));
+  background: transparent;
   display: flex;
   justify-content: center;
   /*
@@ -17,15 +17,39 @@
   padding: 16px;
 }
 
+/* 独立蒙层采样背景，不能让它成为面板的 backdrop-filter 祖先。 */
+.mask::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--modal-mask-background);
+  pointer-events: none;
+  animation: overlay-mask-enter var(--overlay-enter-duration) var(--overlay-enter-ease) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mask::before {
+    animation: none;
+  }
+}
+
+.mask[data-closing='true'] {
+  pointer-events: none;
+}
+.mask[data-closing='true']::before {
+  animation: overlay-mask-exit var(--overlay-exit-duration) var(--overlay-exit-ease) both;
+}
+
 .panel {
   width: min(720px, 100%);
   max-height: 76vh;
   display: flex;
   flex-direction: column;
-  background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
+  background: var(--material-thick-background);
+  border: 1px solid var(--material-edge);
   border-radius: var(--radius-modal);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--material-thick-shadow);
   overflow: hidden;
 }
 
@@ -63,6 +87,7 @@
 }
 
 .close {
+  transition: background-color var(--motion);
   background: transparent;
   color: hsl(var(--subtle));
   width: 28px;
@@ -101,6 +126,13 @@
   cursor: pointer;
   color: hsl(var(--foreground) / 0.72);
   background: hsl(var(--foreground) / 0.05);
+  /*
+   * 选中那一档（`[data-on='true']`）把底与字一起翻过来，两者同时过渡才读得出这是同一次切换。
+   * 字重也变，但**字重不进过渡**——补间出来的是一串虚字，而且会让这一条横向抖。
+   */
+  transition:
+    background-color var(--motion),
+    color var(--motion);
 }
 
 .chip[data-on='true'],
@@ -149,6 +181,7 @@
 }
 
 .row {
+  transition: background-color var(--motion);
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -187,7 +220,7 @@
 .badge {
   width: 26px;
   height: 26px;
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   display: grid;
   place-items: center;
   flex: none;

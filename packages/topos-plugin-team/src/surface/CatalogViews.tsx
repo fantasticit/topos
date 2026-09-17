@@ -1,5 +1,5 @@
 import { Button, Dropdown, Modal, Tag, Tooltip } from 'antd';
-import { Cloud, MoreHorizontal, Pencil, Plus, ScanLine, Terminal, Trash2 } from 'lucide-react';
+import { Cloud, DotsThree, Pencil, Plus, Scan, Terminal, Trash } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import type { AgentProfile } from '../agent-profile.js';
@@ -86,7 +86,7 @@ export function AgentCatalogView(props: {
           <p>创建可复用的工作角色，并为每个角色选择本机或远程运行环境。</p>
         </div>
         <div className={styles.actions}>
-          <Button icon={<ScanLine size={14} />} onClick={props.onLocal}>
+          <Button icon={<Scan size={14} />} onClick={props.onLocal}>
             扫描本机
           </Button>
           <Button onClick={props.onRemote}>连接远程</Button>
@@ -163,7 +163,7 @@ export function AgentCatalogView(props: {
                     key: 'delete',
                     label: '删除 Agent',
                     danger: true,
-                    icon: <Trash2 size={14} />,
+                    icon: <Trash size={14} />,
                   },
                 ],
                 onClick: ({ key }) => {
@@ -178,7 +178,7 @@ export function AgentCatalogView(props: {
               <Button
                 type="text"
                 aria-label={`${row.name} 更多操作`}
-                icon={<MoreHorizontal size={15} />}
+                icon={<DotsThree size={15} />}
               />
             </Dropdown>
           )}
@@ -314,7 +314,7 @@ export function TeamCatalogView(props: {
                       key: 'delete',
                       label: '删除小队',
                       danger: true,
-                      icon: <Trash2 size={14} />,
+                      icon: <Trash size={14} />,
                     },
                   ],
                   onClick: ({ key }) => {
@@ -329,7 +329,7 @@ export function TeamCatalogView(props: {
                 <Button
                   type="text"
                   aria-label={`${team.displayName ?? team.id} 更多操作`}
-                  icon={<MoreHorizontal size={15} />}
+                  icon={<DotsThree size={15} />}
                 />
               </Dropdown>
             ) : null}

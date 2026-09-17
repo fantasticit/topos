@@ -1,5 +1,5 @@
 import { Card } from 'antd';
-import { UsersRound } from 'lucide-react';
+import { UsersThree } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
@@ -71,7 +71,7 @@ export function TeamCatalog(props: {
               })}
         >
           <span className={styles.skillIcon} data-tone={toneOfName(name)} aria-hidden>
-            <UsersRound size={16} />
+            <UsersThree size={16} />
           </span>
           <span className={styles.assetName}>{name}</span>
         </Card>

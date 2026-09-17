@@ -1,13 +1,13 @@
 import { Button } from 'antd';
 import {
-  ChevronRight,
-  CircleCheck,
-  CircleHelp,
-  CircleSlash,
-  CircleX,
-  TriangleAlert,
-} from 'lucide-react';
-import { useState } from 'react';
+  CaretRight,
+  CheckCircle,
+  Prohibit,
+  Question,
+  Warning,
+  XCircle,
+} from '@phosphor-icons/react';
+import { useId, useState } from 'react';
 
 import type { SessionReplayRun } from '@topos/core/observability';
 import type { RunStatus } from '@topos/core/protocol';
@@ -51,6 +51,19 @@ export function ReplayRunCard(props: {
 }) {
   const run = props.run;
   const [open, setOpen] = useState(props.defaultOpen);
+  /*
+   * **点开过一次就一直挂着。**
+   *
+   * 高度过渡要求条目在收合两个状态里都在场——收起那一帧内容若先消失，
+   * `grid-template-rows` 就没有中间态可插值，收回去那一下会直接蹦掉。
+   * 但也不能一进场就把每一次运行的条目全渲染出来：一条聊了两小时的会话有几十次
+   * 运行，那是几千行 DOM，而用户九成九只点开一两次（这份文件开头那条裁决）。
+   * 折中是**懒挂载、不卸载**：没点过的那几次一行都不渲染，点过的留着，
+   * 于是第二次起的收合两个方向都走得完，第一次展开也照样过渡——容器本身一直在，
+   * 变的只是它自己的 `grid-template-rows`。
+   */
+  const [mounted, setMounted] = useState(props.defaultOpen);
+  const entriesId = useId();
   const tokens = replayTokenTotalOf(run);
   const advice = replayRunAdviceOf(run, props.sandboxRemedy);
   return (
@@ -69,9 +82,11 @@ export function ReplayRunCard(props: {
           size="small"
           className={styles.runToggle ?? ''}
           aria-expanded={open}
+          aria-controls={entriesId}
           data-replay-run-toggle={String(props.index)}
-          icon={<ChevronRight className={styles.chevron} size={13} />}
+          icon={<CaretRight className={styles.chevron} size={13} />}
           onClick={() => {
+            setMounted(true);
             setOpen(!open);
           }}
         >
@@ -115,22 +130,33 @@ export function ReplayRunCard(props: {
           data-run-warning={warning.issue}
         >
           {/* 说法取自 inspect 那张登记表，一个字都不新写；标识原样摆，它是跳回现场的线索。 */}
-          <TriangleAlert size={12} aria-hidden="true" /> 日志第 {warning.seq} 条：
+          <Warning size={12} aria-hidden="true" /> 日志第 {warning.seq} 条：
           {RUN_INSPECT_ISSUE_LABELS[warning.issue]}
           {warning.otherRunId === undefined ? '' : `（与之交叠的是 ${warning.otherRunId}）`}。
         </p>
       ))}
-      {open ? (
-        <div className={styles.entries}>
-          {run.entries.length === 0 ? (
-            <p className={styles.empty}>该区间没有记录。</p>
-          ) : (
-            run.entries.map((entry) => (
-              <ReplayEntryRow key={`${entry.kind}-${entry.seq}`} entry={entry} />
-            ))
-          )}
-        </div>
-      ) : null}
+      {/*
+       * **`inert` 而不是 `hidden`**：`hidden` 等价 `display: none`，高度一下归零，
+       * 过渡当场作废；`inert` 只把这一段从读屏与 Tab 序列里摘掉，盒子还在。
+       */}
+      <div
+        id={entriesId}
+        className={styles.entriesBody}
+        data-replay-entries=""
+        {...(open ? {} : { inert: true })}
+      >
+        {mounted ? (
+          <div className={styles.entries}>
+            {run.entries.length === 0 ? (
+              <p className={styles.empty}>该区间没有记录。</p>
+            ) : (
+              run.entries.map((entry) => (
+                <ReplayEntryRow key={`${entry.kind}-${entry.seq}`} entry={entry} />
+              ))
+            )}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -150,13 +176,13 @@ function Metric(props: { name: string; value: number; suffix: string }) {
 /** 终态各一个形状。**「还没收场」是第三态**，与「收场了但失败了」不是一回事。 */
 function statusIconOf(status: RunStatus | undefined) {
   if (status === undefined) {
-    return <CircleHelp size={13} aria-hidden="true" />;
+    return <Question size={13} aria-hidden="true" />;
   }
   if (status === 'ok') {
-    return <CircleCheck size={13} aria-hidden="true" />;
+    return <CheckCircle size={13} aria-hidden="true" />;
   }
   if (status === 'interrupted') {
-    return <CircleSlash size={13} aria-hidden="true" />;
+    return <Prohibit size={13} aria-hidden="true" />;
   }
-  return <CircleX size={13} aria-hidden="true" />;
+  return <XCircle size={13} aria-hidden="true" />;
 }

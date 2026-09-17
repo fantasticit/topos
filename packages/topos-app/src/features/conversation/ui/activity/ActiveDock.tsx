@@ -1,6 +1,6 @@
 import { conversationWorkTreeOf } from '@/features/conversation/model/activity/conversation-work-tree.js';
 import { Button } from 'antd';
-import { ChevronRight, ListChecks } from 'lucide-react';
+import { CaretRight, ListChecks } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -432,7 +432,7 @@ function GenericDock(props: { rows: readonly GuiRow[]; tree?: readonly WorkItemV
               className={styles.collapseButton ?? ''}
               data-active-dock-collapse=""
               aria-label={`收起${DOCK_PANEL_NAME}`}
-              icon={<ChevronRight size={14} />}
+              icon={<CaretRight size={14} />}
               onClick={() => {
                 if (narrow) {
                   setExpanded(false);

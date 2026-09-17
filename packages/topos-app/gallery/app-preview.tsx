@@ -9,12 +9,13 @@ import {
 import { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
 import { type LaunchpadAsset } from '@/features/skill-catalog/model/launchpad-asset.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import '@/shared/theme/antd-button.css';
 import '@/shared/theme/antd-modal.css';
 import '@/shared/theme/tokens.css';
-import '@/shared/theme/liquid-glass.css';
+import '@/shared/theme/ui-material.css';
 import '@/shared/theme/native-chrome.css';
 import '@/shared/ui/markdown.css';
 import type { ServerFrame } from '@topos/core/protocol';
@@ -29,6 +30,9 @@ import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
  * 不连宿主：`App` 在没有 `bridge` 时就只用传进来的这些 props——测试早就这么用了。
  */
 const WORKSPACE = 'ws-demo';
+
+/** `?team=1`：这一段带着一个团，右侧换成团队活动面板。 */
+const TEAM_MODE = new URLSearchParams(location.search).get('team') === '1';
 
 function frame(seq: number, event: Record<string, unknown>): ServerFrame {
   return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event } as never;
@@ -73,6 +77,49 @@ function transcript(): TranscriptState {
       ],
     }),
     frame(8, { type: 'message.delta', text: '\n\n结论在上面那张表里。', channel: 'answer' }),
+  ];
+  return frames.reduce(applyFrame, emptyTranscript());
+}
+
+/**
+ * **一段带着团队的转录**（`?team=1`）。
+ *
+ * 这一档存在的理由只有一条：团队活动面板**没有别的地方能量**。它是绝对定位在
+ * `.stage` 上的一层，宽高、折叠、徽章展开全部由那条真实的容器链决定——照着它复刻一个
+ * 壳子出来量，量到的是复刻件的毛病。这一页跑的是真的 `App`，那条链因此是真的。
+ */
+const TEAM_ID = 'research-team';
+
+const TEAM_LISTING = {
+  id: TEAM_ID,
+  lead: 'chief-editor',
+  displayName: 'A股研究团队',
+  members: [
+    { id: 'chief-editor', name: '古见远', profession: '主理人', role: 'leader' },
+    { id: 'macro', name: '洪远见', profession: '宏观策略师', role: 'member' },
+    { id: 'market', name: '潘明哲', profession: '市场解读师', role: 'member' },
+    { id: 'single', name: '颜一深', profession: '个股研究员', role: 'member' },
+    { id: 'quant', name: '曾数理', profession: '量化研究员', role: 'member' },
+    { id: 'risk', name: '钟守正', profession: '风险审查员', role: 'member' },
+    { id: 'writer', name: '苏落笔', profession: '研报撰稿人', role: 'member' },
+  ],
+  skills: [],
+  source: 'team-md',
+};
+
+function teamTranscript(): TranscriptState {
+  const frames: readonly ServerFrame[] = [
+    frame(1, { type: 'message.delta', text: MARKDOWN_BODY.slice(0, 900), channel: 'answer' }),
+    frame(2, {
+      type: 'work.delta',
+      reset: true,
+      added: [
+        { id: 't1', title: '梳理本周宏观数据', status: 'done', assignee: { ref: 'macro' } },
+        { id: 't2', title: '解读今日盘面', status: 'in_progress', assignee: { ref: 'market' } },
+        { id: 't3', title: '筛选重点个股', status: 'todo', assignee: { ref: 'single' } },
+      ],
+    }),
+    frame(3, { type: 'message.delta', text: '\n\n上面三项已经分派下去。', channel: 'answer' }),
   ];
   return frames.reduce(applyFrame, emptyTranscript());
 }
@@ -172,10 +219,25 @@ function previewBridge() {
      * **两条产物方法答的形状不一样**，见 `hereRows`：拿同一份常量答两条，这一页就演不出
      * 界面"给单空间那档的行盖出处"那一步，还会让一件文件在两份清单里长得不一样。
      */
+    /*
+     * **插件页此前在这一页上是一张空表。** 不答 `capability.list` 的后果不是"少一块
+     * 数据"，而是整屏只剩一个标题与一行说明——那一页的所有取舍（卡片的底、网格的
+     * 疏密、开关那一排）在验收台上一个都看不见，只能回到真机截图去判。
+     * 卡片是这一页的主体，主体演不出来的验收台不算验收台。
+     */
+    'capability.list': CAPABILITIES,
     'session.list': SESSIONS,
     'session.list-all': SESSIONS,
     'library.search': hereRows(),
     'library.search-all': LIBRARY,
+    /* `?team=1` 才把这一段说成"带着团队"，别的档照旧走通用活动面板。 */
+    'summon.list': { experts: [], teams: [TEAM_LISTING] },
+    'summon.current': TEAM_MODE ? { summoned: { kind: 'team', id: TEAM_ID } } : { summoned: null },
+    'team.blackboard.read': {
+      topics: ['t2'],
+      cursor: {},
+      entries: [{ seq: 1, by: 'market', topic: 't2', content: '盘面摘要', at: 1 }],
+    },
   };
   return {
     call: async (method: string) => answers[method],
@@ -196,6 +258,54 @@ function hereRows(): readonly LibraryRow[] {
     ({ workspaceId: _workspaceId, ...rest }) => rest,
   );
 }
+
+/*
+ * 喂给插件页的那张表。**四种状态各来一行**，因为这一页要验的正是它们长得分不分得开：
+ * 普通可拨的、被地基带着关的（`blockedBy`）、钉死的（`pinned`）、开着但还差配置的
+ * （`needsConfig` + `models`）。全给成"已启用、可停用"那一种，卡片上那一排就永远
+ * 只演得出一个形态。
+ */
+const CAPABILITIES: readonly CapabilityRow[] = [
+  { id: 'work', packageName: '@topos/plugin-work', enabled: true, selfEnabled: true },
+  { id: 'subagent', packageName: '@topos/plugin-subagent', enabled: true, selfEnabled: true },
+  { id: 'team', packageName: '@topos/plugin-team', enabled: true, selfEnabled: true },
+  { id: 'workflow', packageName: '@topos/plugin-workflow', enabled: true, selfEnabled: true },
+  {
+    id: 'memory',
+    packageName: '@topos/plugin-memory',
+    enabled: true,
+    selfEnabled: true,
+    pinned: '桌面客户端的核心能力之一：停用后，模型将无法记住此前对话中确认过的事实。',
+  },
+  { id: 'context', packageName: '@topos/plugin-context', enabled: true, selfEnabled: true },
+  { id: 'artifact', packageName: '@topos/plugin-artifact', enabled: true, selfEnabled: true },
+  { id: 'skill', packageName: '@topos/plugin-skill', enabled: true, selfEnabled: true },
+  { id: 'wiki', packageName: '@topos/plugin-wiki', enabled: true, selfEnabled: true },
+  {
+    id: 'image-understanding',
+    packageName: '@topos/plugin-image-understanding',
+    enabled: true,
+    selfEnabled: true,
+    needsConfig: '尚未指定可读图的模型，因此看图工具暂不在模型手里。',
+    models: [
+      {
+        key: 'vision',
+        label: '读图模型',
+        hint: '需要支持图像输入',
+        requirements: { anyOf: [{ purpose: 'chat', inputModalities: ['image'] }] },
+        profileId: null,
+      },
+    ],
+  },
+  { id: 'mcp', packageName: '@topos/plugin-mcp', enabled: true, selfEnabled: true },
+  {
+    id: 'app-theme',
+    packageName: '@topos/plugin-app-theme',
+    enabled: false,
+    selfEnabled: true,
+    blockedBy: 'artifact',
+  },
+];
 
 const LIBRARY: readonly LibraryRow[] = [
   {
@@ -323,6 +433,9 @@ function stateOf(): AppState {
     route = 'library';
   } else if (params.has('launchpad')) {
     route = 'launchpad';
+  } else if (params.get('route') !== null) {
+    // `?route=` 直接指一屏：管理页与插件页都靠它，不必为每一屏各加一个开关参数。
+    route = params.get('route') as AppState['route'];
   }
 
   return {
@@ -332,6 +445,16 @@ function stateOf(): AppState {
     currentSessionId: route === 'launchpad' ? null : 's1',
     sessions: SESSIONS,
   };
+}
+
+/** 这一页演哪一段：带团队的、长对话的、还是那段卡片全家福。 */
+function previewTranscript(): TranscriptState {
+  if (TEAM_MODE) {
+    return teamTranscript();
+  }
+  return new URLSearchParams(location.search).has('conversation')
+    ? conversationPreview()
+    : transcript();
 }
 
 const root = document.getElementById('root');
@@ -348,11 +471,7 @@ if (root !== null) {
       models={MODELS}
       currentModelId="sonnet"
       library={LIBRARY}
-      transcript={
-        new URLSearchParams(location.search).has('conversation')
-          ? conversationPreview()
-          : transcript()
-      }
+      transcript={previewTranscript()}
     />,
   );
 }

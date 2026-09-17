@@ -30,8 +30,29 @@
  * 页面标题与正文共用同一条左边界。`.bar` 与 `.content` 从前各加一层水平内边距，
  * 标题因此比工作区、资料库、插件和定时任务的正文统一向右缩进一截。
  */
+/*
+ * **标题带的高度只由一处决定，中间不再叠第三段留白。**
+ *
+ * 实测（1440×900、亮色、知识库）：标题下沿在 54，而这一屏第一个控件的上沿在 87
+ * ——中间 33px 是三段各不相干的留白叠出来的：`.content` 的 `min-height: 42px`
+ * 比标题本身（22.4px × 1.25 = 28px）高出的 7px、`.bar` 的 6px 下内边距、
+ * 再加 `layout.module.css` 里 `.body` 的 20px 上内边距。三段谁都不大，叠起来就是
+ * 用户报的「标题上下留白太多，整块顶部很松」。
+ *
+ * 对照「Agent 协作」（`layout: 'workbench'`，宿主这条栏整个不画）：它自己那条
+ * `.topbar` 一共 52px，内容紧跟其后，中间没有第二段留白。这里照同一条办：
+ * **标题带只有「上内边距 + 标题本身」两段，下内边距归零、槽高不再高出标题**，
+ * 于是标题与内容之间只剩 `layout.module.css` 里 `.body` 的那 20px——判据只有一处。
+ * 改后实测：标题带 54px（原 67），首个控件上沿 74（原 87），净空 20（原 33）。
+ *
+ * **26px 不许随手改小。** 它钉的是侧栏品牌那一行：实测折栏按钮上沿在 26
+ *（`sidebar.module.css` 的 `calc(22px + var(--titlebar-inset, 0px))` 加上按钮在
+ * 品牌行里那一格的让位），页面标题与它共用同一条上边界。先试过收到 14px，
+ * 结果标题比侧栏那一行高出 10px——一屏之内两条本该对齐的上边界错开，比原来那点
+ * 多余留白更显眼。安全区仍要加：macOS 壳里红绿灯就落在这一带。
+ */
 .bar[data-workbar-layout='pane'] {
-  padding-block: calc(19px + var(--titlebar-inset, 0px)) 6px;
+  padding-block: calc(26px + var(--titlebar-inset, 0px)) 0;
   padding-inline: 0;
 }
 
@@ -51,7 +72,21 @@
 
 .content[data-workbar-content-layout='pane'] {
   grid-template-columns: minmax(0, 1fr);
+  /*
+   * 独立页面这一档只装一行标题，**高度就由标题自己给**（`--fs-2xl` × 1.25 = 28px）。
+   * 基础规则那个 42px 的槽高是对话那一档的——三个槽要摆得下缩略标题与状态条；
+   * 套到这一档上，标题上下会各多出 7px 谁也没设计过的空当。
+   */
+  min-height: 0;
   padding-inline: var(--space-page-inline);
+}
+
+/*
+ * 贴边那一档：标题不吃页边距，改吃页面自己那一档内边距（`--space-pane-inline`）。
+ * 两处必须是同一个数——标题与它下面那一栏内容落在同一条线上，是这一档唯一的要求。
+ */
+.content[data-workbar-content-flush='true'] {
+  padding-inline: var(--space-pane-inline);
 }
 
 .lead {

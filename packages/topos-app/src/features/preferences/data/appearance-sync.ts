@@ -1,6 +1,7 @@
 import type {
   AppearanceSnapshot,
   PreferenceAction,
+  StoredAppearance,
 } from '@/features/preferences/model/preferences-state.js';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
 import { nativeSkinOf, type SkinManifest } from '../../../shared/theme/skin.js';
@@ -79,6 +80,27 @@ export async function adoptAppearance(
   if (settings.scheme !== undefined) {
     dispatch({ type: 'scheme', scheme: settings.scheme });
   }
+  /*
+   * **排版那几格也要落下去。**
+   *
+   * 这里此前只派发皮肤与明暗，于是模型调用 `theme_typography` 之后：盘上记住了、
+   * 宿主播了这一条、界面重读了配置——**而屏幕纹丝不动**，要等下一次冷启动
+   *（`pullAppearance` 那条路才会灌回排版）。插件那一侧的注释写着这条广播是
+   * 「界面当场跟着变的唯一出口」，它当时只兑现了一半。
+   *
+   * 走 `appearance` 动作（用户在设置里拨一下是同一条路），字段缺席即不动那一格。
+   */
+  const typography = {
+    ...(settings.font === undefined ? {} : { font: settings.font }),
+    ...(settings.typeSize === undefined ? {} : { typeSize: settings.typeSize }),
+    ...(settings.monoFont === undefined ? {} : { monoFont: settings.monoFont }),
+    ...(settings.codeSize === undefined ? {} : { codeSize: settings.codeSize }),
+    ...(settings.motion === undefined ? {} : { motion: settings.motion }),
+    ...(settings.fontSmoothing === undefined ? {} : { fontSmoothing: settings.fontSmoothing }),
+  };
+  if (Object.keys(typography).length > 0) {
+    dispatch({ type: 'appearance', appearance: typography });
+  }
   return { listed: skins.map((entry) => entry.id) };
 }
 
@@ -91,15 +113,14 @@ export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapsh
     font: state.font,
     typeSize: state.typeSize,
     skinId: state.skin.id,
+    monoFont: state.monoFont,
+    codeSize: state.codeSize,
+    motion: state.motion,
+    fontSmoothing: state.fontSmoothing,
   });
 }
 
-function asSettings(value: unknown): {
-  scheme?: AppearanceSnapshot['scheme'];
-  font?: string;
-  typeSize?: number;
-  skinId?: string;
-} {
+function asSettings(value: unknown): StoredAppearance {
   if (typeof value !== 'object' || value === null) {
     return {};
   }
@@ -113,6 +134,10 @@ function asSettings(value: unknown): {
     ...(typeof row.font === 'string' ? { font: row.font } : {}),
     ...(typeof row.typeSize === 'number' ? { typeSize: row.typeSize } : {}),
     ...(typeof row.skinId === 'string' ? { skinId: row.skinId } : {}),
+    ...(typeof row.monoFont === 'string' ? { monoFont: row.monoFont } : {}),
+    ...(typeof row.codeSize === 'number' ? { codeSize: row.codeSize } : {}),
+    ...(row.motion === 'system' || row.motion === 'reduce' ? { motion: row.motion } : {}),
+    ...(typeof row.fontSmoothing === 'boolean' ? { fontSmoothing: row.fontSmoothing } : {}),
   };
 }
 

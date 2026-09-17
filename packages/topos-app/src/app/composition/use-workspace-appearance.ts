@@ -1,23 +1,54 @@
 import { useEffect } from 'react';
 import type { AppState } from './app-state.js';
 import { applyAppearance } from '@/shared/theme/appearance.js';
-import { NATIVE_SKIN, skinColorsForScheme, surfaceFromSkin } from '@/shared/theme/skin.js';
-import { surfaceOf } from '@/shared/theme/theme.js';
+import type { Appearance } from '@/shared/theme/appearance-types.js';
+import { NATIVE_SKIN, surfaceFromSkin } from '@/shared/theme/skin.js';
+import { surfaceOf, type ColorScheme } from '@/shared/theme/theme.js';
+
+/**
+ * 从界面状态里摘出**外观那一整份**（含 `scheme`）。
+ *
+ * 两个调用点：落地到根元素（本文件）与推给宿主记住（`AppWorkspace.tsx`）。
+ * 各写一遍的下场是新增一格时只改一处——屏幕上变了、盘上没记住，或者反过来。
+ *
+ * 返回类型**不写 `AppearanceSnapshot`**：那个名字住在 `features/preferences/model` 里，
+ * 而这一层够不着别的功能模块的私有文件（`module-boundaries` 那条门禁拦着）。
+ * 结构完全一样，写成 `Appearance & { scheme }` 即可，两边仍然对得上。
+ */
+export function appearanceSnapshotOf(
+  state: AppState,
+): Appearance & { readonly scheme: ColorScheme } {
+  return {
+    scheme: state.scheme,
+    font: state.font,
+    typeSize: state.typeSize,
+    skin: state.skin,
+    monoFont: state.monoFont,
+    codeSize: state.codeSize,
+    motion: state.motion,
+    fontSmoothing: state.fontSmoothing,
+  };
+}
 
 export function useWorkspaceAppearance(state: AppState) {
+  /*
+   * **依赖逐格列**，不是列 `state`。`applyAppearance` 会重写一整套自定义属性，
+   * 而 `state` 每来一帧消息就是一个新对象——列 `state` 等于每次打字都重刷一遍主题。
+   */
+  const { scheme, font, typeSize, skin, monoFont, codeSize, motion, fontSmoothing } = state;
   useEffect(() => {
     const root = document.documentElement;
-    root.dataset.scheme = state.scheme;
+    root.dataset.scheme = scheme;
     applyAppearance(
       root,
-      { font: state.font, typeSize: state.typeSize, skin: state.skin },
-      state.scheme,
+      { font, typeSize, skin, monoFont, codeSize, motion, fontSmoothing },
+      scheme,
     );
-  }, [state.scheme, state.font, state.typeSize, state.skin]);
+  }, [scheme, font, typeSize, skin, monoFont, codeSize, motion, fontSmoothing]);
   const wallpaper = state.skin.origin === 'user' && Boolean(state.skin.hero);
   const surface =
     state.skin.origin === 'native' && state.skin.id === NATIVE_SKIN.id
       ? surfaceOf(state.scheme)
-      : surfaceFromSkin(skinColorsForScheme(state.skin, state.scheme), state.scheme);
+      : surfaceFromSkin(state.skin.colors, state.scheme);
   return { wallpaper, surface };
 }

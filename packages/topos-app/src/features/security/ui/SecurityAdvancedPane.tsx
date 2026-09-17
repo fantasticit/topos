@@ -1,5 +1,5 @@
 import { Alert, Button, DatePicker, Switch } from 'antd';
-import { Download, FolderOpen, Trash2 } from 'lucide-react';
+import { DownloadSimple, FolderOpen, Trash } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 import dayjs from 'dayjs';
 
@@ -103,7 +103,7 @@ export function SecurityAdvancedPane(props: {
         </header>
         <div className={styles.actions}>
           <Button
-            icon={<Download size={14} />}
+            icon={<DownloadSimple size={14} />}
             disabled={busy}
             data-export-jsonl
             onClick={() => setConfirmExport(true)}
@@ -113,7 +113,7 @@ export function SecurityAdvancedPane(props: {
           <Button
             disabled={busy}
             data-export-csv
-            icon={<Download size={14} />}
+            icon={<DownloadSimple size={14} />}
             onClick={() => void exportAudit('csv')}
           >
             导出 CSV 摘要
@@ -170,7 +170,7 @@ export function SecurityAdvancedPane(props: {
           </label>
           <Button
             danger
-            icon={<Trash2 size={14} />}
+            icon={<Trash size={14} />}
             disabled={
               busy || fromDay === '' || toDay === '' || fromDay > toDay || toDay > lastCompleteDay
             }

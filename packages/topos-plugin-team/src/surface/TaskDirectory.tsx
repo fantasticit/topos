@@ -1,4 +1,4 @@
-import { Search } from 'lucide-react';
+import { MagnifyingGlass } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import type { SurfaceSession } from '@topos/ui/surface.js';
 import { Tooltip } from 'antd';
@@ -95,7 +95,7 @@ export function TaskDirectory(props: {
         />
       </div>
       <label className={styles.taskSearch}>
-        <Search size={13} aria-hidden="true" />
+        <MagnifyingGlass size={13} aria-hidden="true" />
         <input
           type="search"
           aria-label="搜索协作任务"

@@ -18,11 +18,8 @@
    */
   overflow: hidden;
   padding: calc(22px + var(--titlebar-inset, 0px)) 10px 10px;
-  background: hsl(var(--sidebar-surface));
-}
-
-:global(html[data-native-style='liquid-glass']) .sider {
-  background: linear-gradient(180deg, var(--glass-highlight), transparent 28%);
+  /* 材质由外层 ant-layout-sider 唯一承载，内部不能再铺实底遮挡。 */
+  background: transparent;
 }
 
 /*
@@ -62,11 +59,33 @@
   width: 100%;
 }
 
+/*
+ * **品牌那一块要肯收缩，否则它把工具按钮挤出侧栏。**
+ *
+ * 实测：侧栏右边缘在 246，而工具区右边缘在 251——溢出 5px，正好被侧栏的
+ * `overflow: hidden` 连同圆角一起裁掉，屏幕上表现为搜索按钮的 hover 底被垂直切断。
+ *
+ * 根因是品牌那一块按内容宽度占位、一点都不让；工具区 `flex: none` 不收缩，
+ * 于是超出的部分全落在它身上。让品牌块收缩即可——它内部的文字早就备好了
+ * `min-width: 0`，空间不够时自己省略。
+ *
+ * 触发它的是把按钮间距从 2px 提到 6px（那 4px 正是压垮的部分），
+ * 但间距不是错的那一方：2px 下两块 hover 底会连成一片。
+ */
+.brandHeader > :first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/*
+ * 相邻图标按钮之间要留得开：2px 的间距下两块 hover 底会连成一片，
+ * 读起来是一颗宽按钮而不是两颗。
+ */
 .tools {
   display: flex;
   flex: none;
   margin-left: auto;
-  gap: 2px;
+  gap: 4px;
 }
 
 .sider[data-collapsed='true'] .tools {
@@ -116,7 +135,7 @@
   display: flex;
   align-items: center;
   font-size: var(--fs-xs);
-  color: hsl(var(--foreground) / 0.55);
+  color: var(--sidebar-text-dim);
   padding: 8px 12px 4px;
 }
 
@@ -256,7 +275,7 @@
   padding-inline: 6px;
   border-radius: var(--radius-pill);
   background: hsl(var(--foreground) / 0.08);
-  color: hsl(var(--foreground) / 0.52);
+  color: var(--sidebar-text-dim);
   font-size: var(--fs-xs);
   line-height: 20px;
   text-align: center;
@@ -269,7 +288,7 @@
   height: 32px;
   padding: 0;
   opacity: 0;
-  color: hsl(var(--foreground) / 0.58);
+  color: var(--sidebar-text-dim);
 }
 
 .workspaceRow:hover .workspaceAction,
@@ -313,10 +332,18 @@
   gap: 2px;
 }
 
+/*
+ * 选中那一档变的是底色与文字色（下一条 `[data-active='true']`）。**过渡挂在按钮自己这条
+ * 基础规则上，不挂 `.taskFilters`**——那一层什么都不变，给它加过渡只是给祖先加一条没用的。
+ * 走 `--motion` 这一档：换筛选是就地换选中项，不是展开一块新内容。
+ */
 .taskFilters :global(.ant-btn) {
   justify-content: flex-start;
   gap: 8px;
   text-align: left;
+  transition:
+    background-color var(--motion),
+    color var(--motion);
 }
 
 .taskFilters :global(.ant-btn[data-active='true']) {
@@ -347,7 +374,7 @@
 
 .searchEmpty {
   padding: 14px 12px;
-  color: hsl(var(--foreground) / 0.48);
+  color: var(--sidebar-text-dim);
   font-size: var(--fs-xs);
   line-height: 1.6;
   text-align: center;
@@ -363,6 +390,7 @@
  * "我在做的事"与"我在哪个工作区"的清单。
  */
 .hoverRow {
+  transition: opacity var(--motion);
   position: relative;
   display: flex;
   align-items: center;
@@ -372,6 +400,9 @@
 }
 
 .rowAction {
+  transition:
+    background-color var(--motion),
+    color var(--motion);
   position: absolute;
   right: 0;
   z-index: 1;
@@ -389,7 +420,7 @@
   background: transparent;
   opacity: 0;
   pointer-events: none;
-  color: hsl(var(--foreground) / 0.55);
+  color: var(--sidebar-text-dim);
   appearance: none;
   cursor: pointer;
 }
@@ -487,7 +518,7 @@
 
 .rowTime {
   flex: none;
-  color: hsl(var(--foreground) / 0.42);
+  color: var(--sidebar-text-dim);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -504,7 +535,7 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  color: hsl(var(--foreground) / 0.45);
+  color: var(--sidebar-text-dim);
 }
 
 .status[data-status='running'],
@@ -545,6 +576,9 @@
  * 常亮会跟段标题抢注意力。
  */
 .sectionAction {
+  transition:
+    background-color var(--motion),
+    color var(--motion);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -556,7 +590,7 @@
   padding: 0;
   border-radius: var(--radius-chip);
   background: transparent;
-  color: hsl(var(--foreground) / 0.45);
+  color: var(--sidebar-text-dim);
   appearance: none;
   cursor: pointer;
 }
@@ -588,51 +622,6 @@
   width: 260px;
   max-height: 60vh;
   overflow-y: auto;
-}
-
-/*
- * 侧栏本身已经是一整块玻璃。任务标题、筛选入口与任务行只保留内容层级，避免每一行
- * 再画一块玻璃造成“表格套表格”的噪声。当前任务仍由字重表达，键盘焦点仍走 focus ring。
- */
-:global(html[data-native-style='liquid-glass'])
-  :is(.sectionToggle, .sectionAction, .row):global(.ant-btn),
-:global(html[data-native-style='liquid-glass'])
-  :is(.sectionToggle, .sectionAction, .row):global(.ant-btn):hover,
-:global(html[data-native-style='liquid-glass'])
-  :is(.sectionToggle, .sectionAction, .row):global(.ant-btn):active,
-:global(html[data-native-style='liquid-glass']) .row[data-current='true'] {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-
-:global(html[data-native-style='liquid-glass']) .row:hover {
-  color: hsl(var(--foreground) / 0.76);
-}
-
-:global(html[data-native-style='liquid-glass']) .tools :global(.ant-btn),
-:global(html[data-native-style='liquid-glass']) .tools :global(.ant-btn):hover,
-:global(html[data-native-style='liquid-glass']) .tools :global(.ant-btn):active {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-
-:global(html[data-native-style='liquid-glass']) .tools :global(.ant-btn):hover {
-  color: hsl(var(--foreground) / 0.76);
-}
-
-:global(html[data-native-style='liquid-glass']) .taskFilters :global(.ant-btn),
-:global(html[data-native-style='liquid-glass']) .taskFilters :global(.ant-btn):hover,
-:global(html[data-native-style='liquid-glass']) .taskFilters :global(.ant-btn):active,
-:global(html[data-native-style='liquid-glass']) .taskFilters :global(.ant-btn[data-active='true']) {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-
-:global(html[data-native-style='liquid-glass']) .taskFilters :global(.ant-btn):hover {
-  color: hsl(var(--foreground) / 0.76);
 }
 
 .pluginNav {
