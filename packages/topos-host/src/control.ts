@@ -691,18 +691,29 @@ function inputOutcomeOf(
   return value;
 }
 
+/**
+ * 外观补丁。**逐项挑、坏的一项当没给**：对面是界面，可能是旧版（少几格）或新版
+ * （多几格），整块 `as` 会让一个坏字段把整次记忆作废。字符串那几格走 `optionalString`
+ * ——它对**非空**有要求，而"把字体设成空串"确实该被挡住，不该落成空的 `font-family`。
+ */
 function appearancePatchOf(params: Record<string, unknown>): DesktopAppearance {
-  const typeSize = typeof params.typeSize === 'number' ? params.typeSize : undefined;
+  const text = (key: 'font' | 'skinId' | 'monoFont'): Record<string, string> => {
+    const value = optionalString(params, key);
+    return value === undefined ? {} : { [key]: value };
+  };
+  const number = (key: 'typeSize' | 'codeSize'): Record<string, number> =>
+    typeof params[key] === 'number' ? { [key]: params[key] } : {};
   const scheme = params.scheme === 'light' || params.scheme === 'dark' ? params.scheme : undefined;
+  const motion = params.motion;
   return {
     ...(scheme === undefined ? {} : { scheme }),
-    ...(optionalString(params, 'font') === undefined
-      ? {}
-      : { font: optionalString(params, 'font') }),
-    ...(typeSize === undefined ? {} : { typeSize }),
-    ...(optionalString(params, 'skinId') === undefined
-      ? {}
-      : { skinId: optionalString(params, 'skinId') }),
+    ...(motion === 'system' || motion === 'reduce' ? { motion } : {}),
+    ...text('font'),
+    ...text('skinId'),
+    ...text('monoFont'),
+    ...number('typeSize'),
+    ...number('codeSize'),
+    ...(typeof params.fontSmoothing === 'boolean' ? { fontSmoothing: params.fontSmoothing } : {}),
   };
 }
 

@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { ChevronDown, ChevronUp, Shield, ShieldAlert } from 'lucide-react';
+import { CaretDown, CaretUp, Shield, ShieldWarning } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import type { ComposerState } from '@/features/conversation/model/composer/composer-state.js';
@@ -7,6 +7,7 @@ import { cx } from '@/shared/lib/cx.js';
 import { sandboxModeLabelOf } from '@/shared/lib/sandbox-labels.js';
 import { SANDBOX_CHOICES, type SandboxChoice } from '@/shared/lib/slash.js';
 import { useDismiss } from '@/shared/lib/use-dismiss.js';
+import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
 import styles from '@/shared/ui/composer-menu.module.css';
 
 /**
@@ -34,8 +35,8 @@ export function ComposerPermission(props: {
     props.onChange(mode);
     close();
   };
-  const Chevron = open ? ChevronUp : ChevronDown;
-  const Badge = props.sandboxMode === UNRESTRICTED ? ShieldAlert : Shield;
+  const Chevron = open ? CaretUp : CaretDown;
+  const Badge = props.sandboxMode === UNRESTRICTED ? ShieldWarning : Shield;
   return (
     <div className={styles.wrap} ref={root}>
       <Button
@@ -56,7 +57,7 @@ export function ComposerPermission(props: {
         <span className={styles.label}>{sandboxModeLabelOf(props.sandboxMode)}</span>
         <Chevron size={14} />
       </Button>
-      {open ? (
+      <DocumentOverlay anchor={root} open={open}>
         <div className={styles.panel} data-permission-menu="true">
           <p className={styles.note}>{noteOf(arming)}</p>
           <div className={styles.actions}>
@@ -99,7 +100,7 @@ export function ComposerPermission(props: {
             </Button>
           )}
         </div>
-      ) : null}
+      </DocumentOverlay>
     </div>
   );
 }

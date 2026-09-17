@@ -1,0 +1,100 @@
+import { createRef } from 'react';
+import { createPortal } from 'react-dom';
+import { fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
+import { useDismiss } from '@topos/ui/shared/lib/use-dismiss.js';
+
+afterEach(() => {
+  document.querySelectorAll('iframe').forEach((node) => node.remove());
+});
+
+/**
+ * **锚点不在主文档里就什么都不挂。**
+ *
+ * 这里此前有两条用例守着另一条路：浮层可以经 `NativeOverlayContext` 挂进一个独立的
+ * 浮层子文档（输入区被搬进原生 `NSVisualEffectView` 子视图的那一档），位置再按
+ * `data-native-glass-x/y` 补偿。那一整套系统材质已经撤掉——提供 context 的
+ * `NativeGlassSurface` 没了，写 `data-native-glass` 的地方也没了，那条路连一个提供方
+ * 都不剩，两条用例守的是一件不再发生的事。
+ *
+ * 留下来的是**这条路撤掉之后剩下的那条契约**：跨文档的锚点不再有人接管，于是明确地
+ * 什么都不挂——而不是悄悄挂到主文档上去（那样浮层会飘在一个与触发器毫无关系的位置）。
+ */
+it('锚点在另一个文档里时不挂浮层', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  const foreign = frame.contentDocument as Document;
+  const host = foreign.createElement('div');
+  foreign.body.append(host);
+  const anchor = createRef<HTMLDivElement>();
+
+  render(
+    createPortal(
+      <div ref={anchor}>
+        <DocumentOverlay anchor={anchor}>
+          <button data-foreign-overlay />
+        </DocumentOverlay>
+      </div>,
+      host,
+    ),
+  );
+  await waitFor(() => {
+    expect(anchor.current).not.toBeNull();
+  });
+
+  expect(document.querySelector('[data-document-overlay]')).toBeNull();
+});
+
+it('自定义菜单先关闭交互，动画结束才回收，再开保持可操作', () => {
+  const anchor = createRef<HTMLDivElement>();
+  const action = vi.fn();
+  const content = (open: boolean) => (
+    <div ref={anchor}>
+      <DocumentOverlay anchor={anchor} open={open}>
+        <button data-motion-action="true" onClick={action} />
+      </DocumentOverlay>
+    </div>
+  );
+  const view = render(content(true));
+  const button = document.querySelector('[data-motion-action]')!;
+  view.rerender(content(false));
+  expect(button.isConnected).toBe(true);
+  expect(button.closest('[inert]')).not.toBeNull();
+  view.rerender(content(true));
+  fireEvent.click(document.querySelector('[data-motion-action]')!);
+  expect(action).toHaveBeenCalledTimes(1);
+  view.rerender(content(false));
+  fireEvent.animationEnd(document.querySelector('[data-motion-action]')!);
+  expect(document.querySelector('[data-motion-action]')).toBeNull();
+  view.unmount();
+});
+
+it('普通文档菜单脱离输入区，同时保留菜单点击与外部关闭，卸载移除浮层', () => {
+  const dismiss = vi.fn(),
+    callback = vi.fn();
+  function Menu() {
+    const root = useDismiss(true, dismiss);
+    return (
+      <div ref={root} data-overlay-origin="true">
+        <DocumentOverlay anchor={root}>
+          <button data-overlay-action="true" onClick={callback} />
+        </DocumentOverlay>
+      </div>
+    );
+  }
+  const view = render(<Menu />);
+  const origin = view.container.querySelector('[data-overlay-origin]')!;
+  const action = document.querySelector('[data-overlay-action]')!;
+  expect(origin.contains(action)).toBe(false);
+  const host = action.closest('[data-document-overlay]');
+  expect(host?.parentElement).toBe(document.body);
+  fireEvent.pointerDown(action);
+  fireEvent.click(action);
+  expect(callback).toHaveBeenCalledTimes(1);
+  expect(dismiss).not.toHaveBeenCalled();
+  fireEvent.pointerDown(document.body);
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  view.unmount();
+  expect(host?.isConnected).toBe(false);
+});

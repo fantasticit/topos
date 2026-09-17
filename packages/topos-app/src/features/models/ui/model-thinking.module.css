@@ -46,18 +46,62 @@
   padding-top: 29px;
 }
 
-.mapping summary {
+/*
+ * 触发器是一枚 antd 按钮，不是 `<summary>`（换掉原生 details 的理由见
+ * `ModelThinkingFields.tsx`）。这里只把 antd 的默认外观压回原样，**边框宽度不碰**
+ * （`antd-button.css` 那条裁决）。
+ */
+.mappingSummary:global(.ant-btn) {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
+  width: 100%;
+  height: auto;
   min-height: 32px;
-  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
   color: hsl(var(--subtle));
-  list-style: none;
+  font: inherit;
+  text-align: start;
 }
 
-.mapping[open] summary svg {
+/*
+ * **hover 的底色交给 antd 的 text 按钮自己管**，这里一个字都不写：antd 6 那条
+ * hover 规则挂在 `.ant-btn:not(:disabled):not(.ant-btn-disabled):hover` 上，
+ * 权重比模块类高，压得住它的只有 `!important`——为一点外观偏好动那个，代价不值。
+ * 而且这一行本来就可点，有一层悬停反馈并不是坏事。
+ */
+
+.mappingSummary:global(.ant-btn):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* 箭头只在这枚按钮里转；过渡挂在 `.advancedCaret` 上（与「高级设置」同一枚样式）。 */
+.mapping[data-thinking-mapping='true'] .mappingSummary svg {
   transform: rotate(90deg);
+}
+
+/*
+ * 正文的高度靠 `grid-template-rows: 0fr → 1fr`，不靠 `max-height` 猜一个够大的数：
+ * 猜小了内容被裁、猜大了收起时先空跑一段。
+ */
+.mappingBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.mapping[data-thinking-mapping='true'] .mappingBody {
+  grid-template-rows: 1fr;
+}
+
+/* 裁剪层。Select 的聚焦表达是 inset 阴影，不会被这圈裁剪切掉。 */
+.mappingInner {
+  overflow: hidden;
 }
 
 .mapping :global(.ant-form-item) {
@@ -81,5 +125,15 @@
   .choices > :global(.ant-checkbox-wrapper),
   .customOption {
     min-height: 44px;
+  }
+}
+
+/*
+ * **减少动态效果：只停过渡，不改结果。** 展开后的结构逐字相同，开合仍由箭头方向
+ * 与正文在不在场读得出来。不写 0ms 的 transition 假装还有过渡。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .mappingBody {
+    transition: none;
   }
 }

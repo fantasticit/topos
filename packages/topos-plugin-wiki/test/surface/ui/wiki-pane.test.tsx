@@ -48,6 +48,12 @@ describe('知识库阅读与接线', () => {
     expect(container.querySelector('[aria-current="page"]')?.getAttribute('data-wiki-page')).toBe(
       'gen/alpha.md',
     );
+    /*
+     * 关系线索现在收在工具行那枚按钮的下拉里（理由见 `wiki-pane.module.css` 的
+     * `.relationsPanel`：它占过宽度也占过高度，用户两次都报"内容被挤"）。
+     * 先把它打开再断言——**元素与行为一个字没变，只是隔了一次点击**。
+     */
+    fireEvent.click(container.querySelector('[data-wiki-relations]')!);
     const sourceButton = screen.getByRole('button', { name: '原文' });
     fireEvent.click(sourceButton);
     expect(container.querySelector('article')?.textContent).toBe('原文');
@@ -132,6 +138,8 @@ it('纯文本来源保留原始换行、缩进和代码字符，不套用 Markdo
 it('阅读历史返回原页，整理与提问沿用当前页面', () => {
   const { container, onCompose } = setup();
   fireEvent.click(container.querySelector('article a')!);
+  // 同上：关系线索在下拉里，先打开。
+  fireEvent.click(container.querySelector('[data-wiki-relations]')!);
   fireEvent.click(screen.getByRole('button', { name: '围绕此页提问' }));
   expect(onCompose.mock.calls[0]?.[0]).toContain('wiki/gen/alpha.md');
   fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
@@ -161,4 +169,46 @@ it('删除当前文件后清理导航历史', async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   fireEvent.click(screen.getByRole('button', { name: '返回上一页' }));
   expect(screen.getByRole('button', { name: '返回上一页' }).hasAttribute('disabled')).toBe(true);
+});
+
+it('重命名当前文件后选中项跟到新路径，不改名不提交', async () => {
+  const rename = vi.fn().mockResolvedValue('gen/beta.md');
+  const pane = (value: typeof snapshot) => (
+    <WikiPane
+      workspaceId="one"
+      workspaces={[]}
+      onWorkspace={vi.fn()}
+      onCompose={vi.fn()}
+      port={{
+        snapshot: value,
+        loading: false,
+        error: undefined,
+        refresh: vi.fn(),
+        remove: vi.fn(),
+        rename,
+      }}
+    />
+  );
+  const { container, rerender } = render(pane(snapshot));
+  fireEvent.click(container.querySelector('article a')!);
+  fireEvent.click(screen.getByRole('button', { name: '文件操作：gen/alpha.md' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: '重命名' }));
+  const field = await screen.findByRole('textbox', { name: '新的文件名' });
+  // 名字没动时不该有提交这一步：**改名是一次修改，不是一次确认**。
+  expect(screen.getByRole('button', { name: /^保\s*存$/ }).hasAttribute('disabled')).toBe(true);
+  fireEvent.change(field, { target: { value: 'beta.md' } });
+  fireEvent.click(screen.getByRole('button', { name: /^保\s*存$/ }));
+  await waitFor(() => expect(rename).toHaveBeenCalledWith('gen/alpha.md', 'beta.md'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  rerender(
+    pane(
+      buildWikiSnapshot([
+        { path: 'gen/index.md', text: '# 目录\n[[alpha]]' },
+        { path: 'gen/beta.md', text: '# Alpha' },
+      ]),
+    ),
+  );
+  expect(container.querySelector('[aria-current="page"]')?.getAttribute('data-wiki-page')).toBe(
+    'gen/beta.md',
+  );
 });

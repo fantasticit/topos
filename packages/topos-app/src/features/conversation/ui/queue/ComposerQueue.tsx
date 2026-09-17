@@ -16,7 +16,7 @@ import { type ComposerQueueProps } from '@/features/conversation/model/queue/com
  * 两枚常驻按钮。编辑同样不在这里另造一个纯文本输入框，而是把整项交回主编辑器。
  */
 import { Button } from 'antd';
-import { CornerDownRight, GripVertical, Pencil, Trash2 } from 'lucide-react';
+import { ArrowElbowDownRight, DotsSixVertical, Pencil, Trash } from '@phosphor-icons/react';
 import {
   useState,
   type DragEvent,
@@ -125,7 +125,7 @@ function QueueRow(props: QueueRowProps): ReactElement {
       onDrop={props.onDrop}
       onKeyDown={(event) => handleRowKey(event, props)}
     >
-      <GripVertical className={styles.queueIcon ?? ''} size={16} aria-hidden="true" />
+      <DotsSixVertical className={styles.queueIcon ?? ''} size={16} aria-hidden="true" />
       <span className={styles.text} data-selectable>
         <MentionText text={props.item.text} />
       </span>
@@ -137,13 +137,13 @@ function QueueRow(props: QueueRowProps): ReactElement {
           title="立即执行：将中止当前运行，优先处理此项"
           onClick={props.onPromote}
         >
-          <CornerDownRight size={15} aria-hidden="true" />
+          <ArrowElbowDownRight size={15} aria-hidden="true" />
         </RowButton>
         <RowButton name="edit" label="编辑此项" onClick={props.onEdit}>
           <Pencil size={15} aria-hidden="true" />
         </RowButton>
         <RowButton name="remove" label="撤下此项" onClick={props.onRemove}>
-          <Trash2 size={15} aria-hidden="true" />
+          <Trash size={15} aria-hidden="true" />
         </RowButton>
       </span>
     </li>

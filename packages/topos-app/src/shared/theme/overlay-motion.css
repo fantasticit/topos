@@ -1,0 +1,121 @@
+/* 只在浮层定位容器承载动效；玻璃背景、模糊与子菜单项保持静态。 */
+:root {
+  --overlay-enter-duration: 220ms;
+  --overlay-exit-duration: 160ms;
+  --overlay-enter-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --overlay-exit-ease: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/*
+ * **动画挂在浮层「里面那一层」，不挂在 antd 用来定位的外层上。**
+ *
+ * 用户报过两次「弹窗出现后再挪一下位置」。实测下来不是定位算错，是**量错了**：
+ * rc-align 在元素正被 `scale(0.985)` 的时候量它的包围盒（宽 140 而不是 142），
+ * 据此写下一个 `left`；动画结束、`transform` 归零之后它按真实尺寸又对齐一次——
+ *
+ *   动画中  `.ant-dropdown  left: 196.426px  transform: matrix(0.9969…)`
+ *   结束后  `.ant-dropdown  left: 193px      transform: none`
+ *
+ * 横向硬跳 3.4px，而且是**不连续**的一跳，所以看起来像"先出现再挪位置"。
+ *
+ * `> *` 之后外层再也不带 `transform`，rc-align 量到的始终是真实尺寸，那一跳消失。
+ * 变换本身仍在（现在作用于里面那块可见的面板），进场观感一个字没改。
+ */
+:root:root
+  :is(
+    .ant-modal,
+    .ant-dropdown,
+    .ant-popover,
+    .ant-tooltip,
+    .ant-select-dropdown,
+    .ant-picker-dropdown,
+    .ant-cascader-dropdown,
+    .ant-image-preview
+  ):is([class*='-enter'], [class*='-appear'])
+  > *,
+:root [data-overlay-motion] > * {
+  animation: overlay-enter var(--overlay-enter-duration) var(--overlay-enter-ease) both;
+}
+
+/* 退场同理：外层留给定位，变换只作用在里面那一层。 */
+:root:root
+  :is(
+    .ant-modal,
+    .ant-dropdown,
+    .ant-popover,
+    .ant-tooltip,
+    .ant-select-dropdown,
+    .ant-picker-dropdown,
+    .ant-cascader-dropdown,
+    .ant-image-preview
+  )[class*='-leave']
+  > *,
+:root [data-overlay-motion][data-closing='true'] > * {
+  animation: overlay-exit var(--overlay-exit-duration) var(--overlay-exit-ease) both;
+  pointer-events: none;
+}
+
+:root .ant-modal-mask:is([class*='-enter'], [class*='-appear']) {
+  animation: overlay-mask-enter var(--overlay-enter-duration) var(--overlay-enter-ease) both;
+}
+:root .ant-modal-mask[class*='-leave'] {
+  animation: overlay-mask-exit var(--overlay-exit-duration) var(--overlay-exit-ease) both;
+}
+
+:root .ant-drawer-content-wrapper {
+  transition-duration: var(--overlay-exit-duration);
+  transition-timing-function: var(--overlay-exit-ease);
+}
+:root .ant-drawer-open .ant-drawer-content-wrapper {
+  transition-duration: var(--overlay-enter-duration);
+  transition-timing-function: var(--overlay-enter-ease);
+}
+
+@keyframes overlay-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes overlay-exit {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+}
+@keyframes overlay-mask-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes overlay-mask-exit {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root [data-overlay-motion] > *,
+  :root
+    :is(
+      .ant-modal,
+      .ant-modal-mask,
+      .ant-dropdown,
+      .ant-popover,
+      .ant-tooltip,
+      .ant-select-dropdown,
+      .ant-picker-dropdown,
+      .ant-cascader-dropdown,
+      .ant-image-preview
+    ) {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

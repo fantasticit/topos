@@ -7,10 +7,10 @@
   flex-direction: column;
   width: min(360px, 100%);
   max-height: min(420px, 70vh);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--material-edge);
   border-radius: var(--radius-panel);
-  background: hsl(var(--card));
-  box-shadow: var(--shadow-lg);
+  background: var(--material-background);
+  box-shadow: var(--material-shadow);
   padding: 10px;
 }
 

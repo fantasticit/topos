@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { Archive } from 'lucide-react';
+import { Archive } from '@phosphor-icons/react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
 import { MentionText } from '../../../shared/ui/MentionText.js';

@@ -1,5 +1,5 @@
 import { FeishuIcon } from './FeishuIcon.js';
-import { MessageCircle } from 'lucide-react';
+import { ChatCircle } from '@phosphor-icons/react';
 
 /** 只渲染内嵌图标，避免向外部图像服务器泄露访问信息。 */
 export function ProviderIcon(props: {
@@ -22,6 +22,6 @@ export function ProviderIcon(props: {
       style={{ flexShrink: 0 }}
     />
   ) : (
-    <MessageCircle size={props.size} style={{ flexShrink: 0 }} />
+    <ChatCircle size={props.size} style={{ flexShrink: 0 }} />
   );
 }

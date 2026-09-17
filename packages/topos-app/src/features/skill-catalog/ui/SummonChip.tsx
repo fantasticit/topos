@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { cx } from '../../../shared/lib/cx.js';
 import { useDismiss } from '../../../shared/lib/use-dismiss.js';
+import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
 import { AgentAvatar } from '../../../shared/ui/AgentAvatar.js';
 import type { SummonPort } from '../application/use-summon.js';
 import {
@@ -92,7 +93,7 @@ export function SummonChip(props: { summon: SummonPort }) {
           />
           <span className={styles.chipLabel}>{labelOf(card, summoned)}</span>
         </Button>
-        {open ? (
+        <DocumentOverlay anchor={root} open={open}>
           <div className={cx(styles.chipPanel)} data-summon-panel="true">
             <SummonPicker
               cards={cards}
@@ -113,7 +114,7 @@ export function SummonChip(props: { summon: SummonPort }) {
                   })}
             />
           </div>
-        ) : null}
+        </DocumentOverlay>
       </div>
     </div>
   );

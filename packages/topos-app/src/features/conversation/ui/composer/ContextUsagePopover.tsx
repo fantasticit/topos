@@ -1,5 +1,5 @@
 import { Button, Popover, Spin } from 'antd';
-import { X } from 'lucide-react';
+import { X } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type {

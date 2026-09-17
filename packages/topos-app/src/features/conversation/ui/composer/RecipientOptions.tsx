@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { Plus } from 'lucide-react';
+import { Plus } from '@phosphor-icons/react';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import type { ComposerRecipient, ComposerRecipients } from '@/shared/lib/recipient.js';
 import { cx } from '@/shared/lib/cx.js';
@@ -13,7 +13,7 @@ import styles from '@/shared/ui/picker.module.css';
  * 从前这四行挂的是同一枚通用终端图标——`>_` 重复四遍，图标不承担任何区分，而这张表
  * 恰恰是"选谁来干"，区分是它唯一的工作。
  *
- * **品牌标志用裸槽，不垫 tone 底色**：面板里那套 24px 图标槽的底色是给单色 lucide 图标
+ * **品牌标志用裸槽，不垫 tone 底色**：面板里那套 24px 图标槽的底色是给单色图标
  * 用的，而品牌标志自带颜色，再垫一层就是两层色抢同一处。槽的外框尺寸没变，因此行的
  * 节奏与「文件」「专家」两组仍然对齐。这一条与外部 Agent 配置页的做法一致
  * （那里的 `profileLogo` 同样是裸槽）。

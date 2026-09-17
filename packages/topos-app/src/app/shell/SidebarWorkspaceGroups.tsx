@@ -1,5 +1,5 @@
 import { Button, Dropdown, Input } from 'antd';
-import { Folder, FolderOpen, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { DotsThree, Folder, FolderOpen, Pencil, Plus, Trash } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { SidebarSessionRow } from '@/features/conversation/index.js';
@@ -111,7 +111,7 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
                       className={styles.workspaceAction ?? ''}
                       data-sidebar-workspace-menu={workspace.id}
                       aria-label="更多工作区操作"
-                      icon={<MoreHorizontal size={14} />}
+                      icon={<DotsThree size={14} />}
                     />
                   </Dropdown>
                 ) : null}
@@ -279,7 +279,7 @@ function workspaceMenuItems(props: WorkspaceGroupsProps) {
             key: 'remove',
             label: <span data-workspace-action="remove">从列表中移除</span>,
             danger: true,
-            icon: <Trash2 size={14} />,
+            icon: <Trash size={14} />,
           },
         ]),
   ];

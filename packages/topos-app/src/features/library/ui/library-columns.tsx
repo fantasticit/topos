@@ -1,21 +1,20 @@
 import { Button, type TableColumnsType, Tooltip } from 'antd';
 import {
   File,
-  FileArchive,
-  FileCode2,
+  FileCode,
   FileImage,
-  FileJson2,
-  FileSpreadsheet,
   FileText,
+  FileXls,
+  FileZip,
   Folder,
   Presentation,
-  Sparkles,
-} from 'lucide-react';
+  Sparkle,
+} from '@phosphor-icons/react';
 
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { humanBytes } from '@/shared/lib/human-bytes.js';
 import { mentionPlainText } from '@/shared/lib/mention.js';
-import { DeleteFileButton } from '@/shared/ui/DeleteFileButton.js';
+import { FileActionsButton } from '@/shared/ui/FileActionsButton.js';
 import { MentionText } from '@/shared/ui/MentionText.js';
 import { fileVisualKindOf } from '../model/library-hierarchy.js';
 import {
@@ -105,7 +104,7 @@ export function columnsWith(
             {onDelete === undefined ||
             item.canDeleteFile === false ||
             item.workspaceId === undefined ? null : (
-              <DeleteFileButton
+              <FileActionsButton
                 name={item.name}
                 workspace={item.workspaceId}
                 keepsSnapshot
@@ -160,7 +159,7 @@ function LibraryNodeIcon(props: { readonly item: LibraryTreeNode }) {
     return <Folder size={16} aria-hidden />;
   }
   if (props.item.nodeType === 'task') {
-    return <Sparkles size={15} aria-hidden />;
+    return <Sparkle size={15} aria-hidden />;
   }
   if (isDirectoryNode(props.item)) {
     return <Folder size={14} aria-hidden />;
@@ -168,12 +167,12 @@ function LibraryNodeIcon(props: { readonly item: LibraryTreeNode }) {
   const kind = fileVisualKindOf(props.item.name);
   const Icon = {
     document: FileText,
-    code: FileCode2,
-    spreadsheet: FileSpreadsheet,
+    code: FileCode,
+    spreadsheet: FileXls,
     presentation: Presentation,
     image: FileImage,
-    archive: FileArchive,
-    data: FileJson2,
+    archive: FileZip,
+    data: FileCode,
     file: File,
   }[kind];
   return <Icon size={15} aria-hidden data-file-icon={kind} className={styles.fileIcon ?? ''} />;

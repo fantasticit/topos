@@ -1,6 +1,6 @@
 import { normalizedBaseUrl } from '@/features/models/model/model-channel-url.js';
 import { Alert, Button, Collapse, Form, Input, Select } from 'antd';
-import { Plus } from 'lucide-react';
+import { Plus } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import { AppModal, confirmOverlay } from '../../../shared/ui/AppOverlay.js';
 

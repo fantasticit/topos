@@ -5,10 +5,17 @@
   z-index: 2;
 }
 
+/*
+ * 露出与收起改的是**这一枚自己的 opacity**，而状态写在祖先卡片上（下面那组
+ * `[data-*-card]:hover` / `:focus-within`）——过渡因此挂在这条基础规则上，
+ * 与 `external-grant.module.css` 的 `.caret` 是同一形态。
+ * 走 `--motion` 这一档：它跟着指针进出卡片，再慢就成了拖影。
+ */
 .trigger:global(.ant-btn) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: opacity var(--motion);
 }
 
 /*
@@ -75,4 +82,14 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/*
+ * 减少动态效果：**只停过渡，不改结果**。该露出的仍然露出、该收起的仍然收起，
+ * 只是不补间；删除入口的可见性判据一个字都没动。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .trigger:global(.ant-btn) {
+    transition: none;
+  }
 }

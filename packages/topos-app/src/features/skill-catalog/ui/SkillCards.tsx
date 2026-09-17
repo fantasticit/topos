@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { Plus } from 'lucide-react';
+import { Plus } from '@phosphor-icons/react';
 
 import type { ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { EmptyState } from '@/shared/ui/EmptyState.js';
@@ -49,6 +49,13 @@ function SkillCard({ item, onOpen, onUse, onRemove }: SkillCardsProps & { item: 
         type="text"
         htmlType="button"
         className={styles.detail ?? ''}
+        /*
+         * **这颗按钮是整张卡，不是一颗按钮。** 标记给 `ui-material.css`：
+         * 文本按钮那一档 hover 弱底不许落在它身上，否则指针扫过时整张卡变灰
+         * （`rules/ux-design-principles.md` §2.3 与 `tokens.css` 的 `--card-hover-border`）。
+         * 可点反馈由外层 `article` 的描边与投影表达。
+         */
+        data-card-surface="true"
         data-skill-detail={item.name}
         data-has-use={onUse !== undefined}
         aria-label={`查看${label}`}

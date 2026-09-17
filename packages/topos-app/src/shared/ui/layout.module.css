@@ -9,61 +9,176 @@
   background: hsl(var(--background));
 }
 
+/*
+ * **在桌面壳里，窗口底交给系统材质。**
+ *
+ * 这是「液态玻璃看不出效果」的根因所在：侧栏与浮层的 `backdrop-filter` 模糊的是
+ * 它们背后那一层，而那一层此前是一块**不透明的纯色**——模糊一块纯色，得到的还是
+ * 同一块纯色。整套材质在数学上等于零，无论折射带、三档厚度调得多准。
+ *
+ * 苹果那一侧的做法是窗口本身半透明，侧栏透出的是**桌面墙纸**（27 系列 SOTU 的原话是
+ * 侧栏「仍折射 App 内容与墙纸」）。所以窗口底在壳里让位给 `windowEffects`
+ * （macOS 的 `underWindowBackground` / Windows 的 Mica），材质这才有东西可折射。
+ *
+ * **判据用 `data-titlebar='overlay'`**：那是 `window-chrome.ts` 按 `isTauriRuntime`
+ * 写下的结论，只有真在壳里才是 overlay。浏览器里开着 dev server 时窗口不可能透明，
+ * 底色必须留着——否则页面会透到浏览器的白底上，比不做还糟。
+ */
+/*
+ * **窗口底给玻璃一个可折射的对象。**
+ *
+ * 先试过让它彻底透明、把这件事交给系统材质（`apply_vibrancy` + webview 透明，
+ * 两个调用都回 `Ok`）。结果是侧栏显示为 72% 白压在**黑**上的那种浅灰——
+ * `NSVisualEffectView` 铺上了却没露出来，多半被 Tauri 的 webview 层级挡着。
+ * 界面这一侧是干净的（实测侧栏 `rgba(255,255,255,0.72)`、窗口底 `rgba(0,0,0,0)`），
+ * 挡路的在 native 那一层，而那一层暂时打不通。
+ *
+ * 所以自己造一个折射源：**两团极淡的中性明度梯度**。它不是装饰——
+ * 玻璃的全部可见性都来自「背后有东西可以被弯折」，背后是一块均匀纯色时，
+ * 折射带、三档厚度、明暗翻转调得再准也读不出来（模糊一块纯色还是同一块纯色）。
+ *
+ * **中性且极淡**：色相从 `--foreground` 派生（跟着亮暗档走，不自己挑颜色），
+ * 浓度 5% 与 3.5%——单看窗口底几乎察觉不到，压在半透明的侧栏下却足以让边缘
+ * 显出明暗差。彩色光斑是上一版液态玻璃皮肤被否掉的那条路，这里不走回去。
+ *
+ * 系统材质那一侧的配置留着：哪天 Tauri 或 macOS 把层级修好，它自己就会透出来，
+ * 而这层梯度极淡，届时也不会打架。
+ */
 .root :global(.ant-layout-sider) {
   background: hsl(var(--sidebar-surface));
 }
 
-:global(html[data-bg-image='on']) .root :global(.ant-layout),
-:global(html[data-bg-image='on']) .main {
+:global(html[data-bg-image='on']) .root :global(.ant-layout) {
   background: transparent;
 }
 
+/*
+ * **壁纸那一档：读区与侧栏同一层薄纱，不是一层不透明的纸，也不是彻底透明。**
+ *
+ * 这一条从前写的是 `transparent`，而它**从来没被看见过**——它的后代 `.body` 自己
+ * 刷了一层不透明的 `--workspace-surface` 压在上面（见下面 `.body` 那段注释里的实测）。
+ * 拆掉那一层之后这条才第一次生效，于是要重新回答"读区该透多少"这个问题。
+ *
+ * 答案取侧栏那一档同一个值：正文是要读的，整屏壁纸直接顶在字后面读不动
+ *（实测把读区放成全透明，一张高饱和壁纸下正文与壁纸绞在一起）。而侧栏已经给出了
+ * 这个产品对"壁纸透多少"的既有答案，读区照抄它——**一扇窗上只该有一种薄纱**，
+ * 两边各调一个浓度，分隔线两侧就会一深一浅。
+ *
+ * 卡片、面板、弹层不在此列：它们各自的底由自己画（`panes.module.css` 的 `.card`），
+ * 该实的仍然实。
+ */
+:global(html[data-bg-image='on']) .main,
 :global(html[data-bg-image='on']) .root :global(.ant-layout-sider) {
   background: hsl(var(--background) / 0.4);
 }
 
-:global(html[data-glass='on']) .root :global(.ant-layout),
-:global(html[data-glass='on']) .main {
+.main {
   background: transparent;
 }
 
-:global(html[data-glass='on']) .root :global(.ant-layout-sider) {
-  margin: 10px 8px 10px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-panel);
+/*
+ * **侧栏属于 UI 层，而且延展到窗口边缘。**
+ *
+ * 26 系列把侧栏做成 inset（带外边距的浮起面板），**27 系列改回延展到边**：
+ * 「Sidebars expand to the edges on Mac and iPad, providing clearer structure
+ * while still refracting content from your app and the wallpaper.」
+ *
+ * 照着 26 系列给外边距的代价是实测出来的：侧栏整体被推下去，而红绿灯仍在窗口角上，
+ * 两者之间空出一大块——屏幕上就是「三个按钮位置不对」。贴边之后红绿灯落回侧栏顶部
+ * 那条安全区里（`--titlebar-inset`），与品牌区重新对上。
+ *
+ * 材质不变：它折射的是窗口底下那层系统材质与墙纸，不是靠外边距露出来的窗口底。
+ */
+/*
+ * **材料这一侧，此前只铺了一半。**
+ *
+ * 侧栏一直只有 `--material-surface` + 模糊：一层半透明的白压在灰底上，算出来就是
+ * 一块均匀的浅灰——屏幕上读到的是「一块灰板」，不是一块材料。少掉的是
+ * `--material-lensing`：那一串 inset 才是苹果材质**看得见**的部分——贴边 0.5px 的暗
+ * 轮廓、顶边一条亮高光、上下内侧各一道明暗过渡。材料与色块的区别全在这几条边上，
+ * 不在中间那一大片。它在 `tokens.css` 里定义了六轮，却从没铺到本产品最大的一块材料上。
+ *
+ * 顶部那道线性渐变是同一件事的另一半：真材料的光是**从上方来的**，所以顶边最亮、
+ * 往下迅速收掉。没有它，lensing 的顶边高光会孤零零悬在一块平色上。
+ *
+ * 这些都替代不了系统材质（`NSVisualEffectView` 在 Tauri 的层级里透不出来，那一条
+ * 记在上面）。它是在**拿不到真材料时**能做到的最接近的一档，不是同一个东西。
+ */
+.root :global(.ant-layout-sider) {
+  border: 0;
   overflow: hidden;
-  background: var(--glass-surface);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur-strong);
-  -webkit-backdrop-filter: var(--glass-blur-strong);
+  background: var(--material-background);
+  box-shadow: 14px 0 32px -24px hsl(var(--foreground) / 0.42);
 }
 
 /*
- * **读区与侧栏是同一族：两块浮在同一片底上的面板。**
+ * **分隔线从标题栏下沿起画，不穿过窗口控件那一行。**
  *
- * 此前侧栏是"带留白的圆角面板"、读区是"齐着窗口边贴满的一整块"——并排放着的是
- * 两种不同的东西，用户读到的是"左右像两个割裂的模块"（原话）。这条缝不是颜色的问题：
- * 底纹与材料调到两边同色之后它依然在，因为**形状**还在说它们不是一类。
+ * 用户原话：「侧边栏收起时，它的右边框从窗口最顶上一路画下来，横穿红绿灯按钮。」
  *
- * 于是读区跟着侧栏的那一组数走：同样的外边距（左侧为 0，与侧栏之间那 8px 由侧栏给）、
- * 同样的圆角。`overflow: hidden` 是必须的——工作栏在读区**内部**，不裁的话它的表面
- * 会顶出圆角之外。
+ * 实测（Chrome 1280×800，把 `--titlebar-inset` 置成桌面端那一档的 28px）：
  *
- * 只在开玻璃时这么做：不开玻璃的主题没有可露出的底，四周留白只会变成四条灰边。
+ *   - 收起态侧栏 x ∈ [0, 64]，`border-right` 占 x ∈ [63, 64]
+ *   - 展开态侧栏 x ∈ [0, 236]，`border-right` 占 x ∈ [235, 236]
+ *   - 两态的边框都从 y=0 画到 y=800（整高）
+ *
+ * macOS 标准窗口的三颗灯圆心在 x = 20 / 40 / 60、半径 6，于是绿灯占 x ∈ [54, 66]、
+ * y ∈ [8, 20]。**收起态那条边框正落在绿灯的右半边上，两者必然相交**；展开态那条远在
+ * 红绿灯右边，所以只有收起时看得见——这也是它一直没被发现的原因。
+ *
+ * 治法不是「收起时不画」：访达、邮件、系统设置的侧栏分隔线**一律从工具栏下沿起画**，
+ * 窗口控件那一行上没有任何竖线。所以两态共用同一条规矩，判据只有一处
+ *（`rules/ux-design-principles.md` §2.1）。
+ *
+ * **换成伪元素是因为 `border` 画不了一段**：它要么整条边都在、要么整条边都不在，
+ * 没有「从 y=28 开始」这种形态。伪元素从 `--titlebar-inset` 起算，于是同一条声明在
+ * macOS 壳里让开 28px、在 Windows / Linux / 浏览器里（那里它是 0）仍然满高——
+ * 那几处的窗口控件不在这个位置，没有要让的东西。
+ *
+ * 线宽写 1px 而不是 `--hairline` 一类：这一条与改动前逐字同宽同色，
+ * **这次改的只有它从哪儿起画**，不顺手动别的。
  */
-:global(html[data-glass='on']) .main {
-  position: relative;
-  margin: 10px 10px 10px 0;
-  border-radius: var(--radius-panel);
-  overflow: hidden;
-  border: 1px solid transparent;
-  background: var(--glass-surface);
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur-strong);
-  -webkit-backdrop-filter: var(--glass-blur-strong);
+.root :global(.ant-layout-sider)::after {
+  position: absolute;
+  top: var(--titlebar-inset, 0px);
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 1px;
+  background: hsl(var(--border));
+  content: '';
+  pointer-events: none;
 }
 
-:global(html[data-glass='on']) .dockBottom {
+/*
+ * 侧栏的投影**亮暗共用一条**，这里不再单开一档。
+ *
+ * 这一处此前压着一条只给暗色档的 `box-shadow: var(--material-lensing)`——那是材质的
+ * 折射带，材质撤掉之后它指向一个不存在的 token，整条规则于是只剩一个作用：**把上面
+ * 那条基础规则的投影顶掉**，暗色档侧栏因此一点投影都没有。
+ *
+ * 顺带记下它当初是怎么坏的：它与 `html[data-bg-image='on']` 那条**同为 (0,3,1)**，
+ * 只因排得更靠后就把壁纸那一档顶掉了。实测（1440×900，`data-bg-image='on'`）亮色档
+ * 侧栏是 `rgba(241, 241, 243, 0.4)`（壁纸透得出来），暗色档却是 `rgb(26, 26, 30)`
+ * ——完全不透明。**同权重的两条规则谁在后面谁赢**，这是本轮第三次栽在这件事上。
+ */
+
+/*
+ * **读区同样贴满，它是内容层。**
+ *
+ * 侧栏与读区之间只有一条分隔线，不再各自浮成一块圆角面板——那是 26 系列的形态，
+ * 27 系列两边都延展到边缘。分隔线交给侧栏那条 `::after`：**一条缝只画一次**。
+ *
+ * 读区**不接材质**：形状与侧栏同族，材料与它分家。把工作面也做成玻璃，
+ * 正文就会和控件争夺同一种视觉语言，两层模型随之作废。
+ */
+.main {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+}
+
+.dockBottom {
   position: absolute;
   right: 0;
   bottom: 0;
@@ -72,7 +187,7 @@
   pointer-events: none;
 }
 
-:global(html[data-glass='on']) .dockBottom > * {
+.dockBottom > * {
   pointer-events: auto;
 }
 
@@ -88,8 +203,35 @@
  * 钉住这条留白必须引用变量，免得哪天又退回成一个常数。
  * 额外的 24px 是内容与坞之间的呼吸，不是余量——余量是那条变量的事。
  */
-:global(html[data-glass='on']) [data-main='transcript'] .body {
+[data-main='transcript'] .body {
   padding-bottom: calc(var(--dock-height, 168px) + 24px);
+}
+
+/*
+ * **滚动边缘效果**：内容滚到输入坞下方时溶解进背景，让坞始终读得清。
+ *
+ * 用覆盖层而不是 `mask-image`：遮罩会裁掉整个滚动容器的合成结果，转录里那些
+ * 钉住的行（sticky 的日期分隔与工具行）会跟着被裁；覆盖层只叠一层渐变，
+ * 钉住的东西照常工作。`pointer-events: none` 保证它不吃点击。
+ *
+ * **它不是装饰**：不遮挡、不压暗，只说明 UI 与内容的交界在哪儿。所以高度跟着坞走，
+ * 坞不在场（起始页、工作台）时这条规则压根不适用——它只挂在转录这一档上。
+ */
+[data-main='transcript'] .stage::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  /*
+   * 压在内容之上、浮层控件之下。写 `--z-raised` 会连「回到最新」那颗按钮一起盖住
+   * ——那颗按钮正是要浮在这层溶解之上的东西。
+   */
+  z-index: 1;
+  height: calc(var(--dock-height, 168px) + 28px);
+  content: '';
+  pointer-events: none;
+  /* 保留滚动边缘溶解，但让输入区仍能采样背后的正文，而非一整块白纸。 */
+  background: linear-gradient(to bottom, hsl(var(--card) / 0) 0%, hsl(var(--card) / 0.3) 100%);
 }
 
 :global(html[data-native-style='bubble']) .root :global(.ant-layout) {
@@ -104,14 +246,13 @@
 }
 
 .compactScrim {
+  transition: background-color var(--motion);
   position: absolute;
   inset: 0;
   z-index: var(--z-overlay);
   margin: 0;
   padding: 0;
   background: hsl(var(--background) / 0.56);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   cursor: pointer;
   width: auto;
   height: auto;
@@ -190,7 +331,7 @@
 
 .previewColumn > aside {
   height: 100%;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 0;
 }
 
@@ -212,14 +353,6 @@
     position: absolute !important;
     inset: 0 auto 0 0;
     z-index: calc(var(--z-overlay) + 1);
-  }
-
-  :global(html[data-glass='on']) .root :global(.ant-layout-sider).responsiveSider {
-    margin: 6px;
-  }
-
-  :global(html[data-glass='on']) .main {
-    margin: 6px 6px 6px 0;
   }
 
   .workArea[data-transcript-preview-open='true'] {
@@ -266,10 +399,14 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* 起始页：坞坐在空白上，阴影收着来。 */
+  --material-shadow-context: var(--material-shadow);
 }
 
 .dockBottom {
   padding: 8px var(--space-page-inline) 20px;
+  /* 对话中：坞浮在正文之上，阴影加浓才分得开。 */
+  --material-shadow-context: var(--material-shadow-over-content);
 }
 
 .stage {
@@ -280,11 +417,55 @@
   flex-direction: column;
 }
 
+/*
+ * **整扇窗是一张纸，不是一张纸上再铺一块灰板。**
+ *
+ * 这里试过给管理页换灰底、让白卡片靠明度差浮起来——**那是错的**，而且错在一个
+ * 比"好不好看"更硬的地方：标题栏是白的、正文区是灰的，两者之间横着一条谁也没
+ * 设计过的分界线，窗口从一张连续的纸被切成了上下两块。苹果的设置窗、访达、邮件
+ * 都不是这样：**主栏自始至终是同一张纸**，分层由卡片自己的投影负责，不由换底色负责。
+ *
+ * 所以这一条现在只做一件事：给所有档位同一张白纸。卡片怎么浮，见 `panes.module.css`
+ * 的 `.card`（`--shadow-card`）。
+ *
+ * 下沿留 12px 而不是 24px：这一档是可滚动区，底部空白由最后一行卡片之外的滚动余量
+ * 接住；再垫一大截等于滚到底之后还有一段什么都没有的空当。
+ */
 .body {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: var(--space-page-block) var(--space-page-inline) 24px;
+  /*
+   * **上沿只留一口气，不留一整块空白。**
+   *
+   * 这一档此前用的是 `--space-page-block`（最宽处 48px），而**它上面已经有工作栏了**
+   * ——工作栏自带上内边距、整条独占一带，标题就摆在里面。两段叠起来是
+   * 「标题 → 58px 什么都没有 → 内容」，屏幕上读成窗口上半截是空的，整扇窗重心塌到下面。
+   *
+   * 20px 是「标题与它管辖的内容之间」那一档间距，不是「页面的上边距」——页面的上边距
+   * 由工作栏负责。左右仍走 `--space-page-inline`：那是阅读区的栏宽，与纵向是两件事。
+   */
+  padding: 20px var(--space-page-inline) 12px;
+
+  /*
+ * **这一层不刷底色**——纸是 `.main` 那一张，它只是纸上的滚动区。
+ *
+ * 此前这里写着 `background: hsl(var(--workspace-surface))`，与它的祖先 `.main`
+ * 逐字相同。平时看不出来（两块同色叠一起还是同一块色），**用户设了桌面背景图时就
+ * 露馅**：`html[data-bg-image='on']` 那条把 `.ant-layout` 与 `.main` 都放成透明，
+ * 让壁纸透上来，却够不着这一层——它不在那条选择器里。
+ *
+ * 实测（1440×900、暗色、定时任务、`data-bg-image='on'`）从正文区往上逐层量
+ * `background-color`：`.body` = `rgb(26, 26, 30)`（不透明），而它上面的 `.stage`、
+ * `.conversationColumn`、`.workArea`、`.main`、两层 `.ant-layout`、`.root`、
+ * `#root`、`body` **全是 `rgba(0, 0, 0, 0)`**，壁纸画在 `html` 上。也就是说，
+ * 整条链上只有这一层挡着——侧栏能透、正文区不能，用户报的就是这一下。
+ *
+ * 修法不是再补一条 `[data-bg-image='on']` 的例外（那只会让「别处也要记得加一条」
+ * 这类错误再来一次），而是把这层多余的底色去掉：**底色只由 `.main` 画一次**，
+ * 而 `.main` 已经带着壁纸那一档的让位规则。卡片、面板那些该有底的东西各画各的
+ * （`panes.module.css` 的 `.card`），不受影响。
+ */
 }
 
 .bodyTranscript {
@@ -295,6 +476,17 @@
 .bodyWorkbench {
   padding: 0;
   overflow: hidden;
+}
+
+/*
+ * **贴边那一档**（页面自己声明，见 `SurfaceDefinition.flush`）。
+ *
+ * 只收横向那两段：`--space-page-inline` 是给正文阅读留的栏宽，而自带分栏的工作台
+ * 外面再套一圈就是"框里又一个框"——分隔线两头悬空，阅读区反倒更窄。内边距由页面
+ * 自己出。纵向那一口气留着：标题与它管辖的内容之间本来就该有一段距离。
+ */
+.bodyFlush {
+  padding-inline: 0;
 }
 
 .bodyCentered {

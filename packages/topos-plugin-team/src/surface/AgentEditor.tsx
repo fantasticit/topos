@@ -8,7 +8,7 @@
  * 「列表里有没有本机 Codex」这条性质因此断言得到，不必先渲染一个表单。
  */
 import { Alert, Button, Input, Select } from 'antd';
-import { FolderOpen, Terminal } from 'lucide-react';
+import { FolderOpen, Terminal } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { effortsFor, type AgentEffort } from '../agent-effort.js';

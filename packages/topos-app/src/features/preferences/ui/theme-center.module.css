@@ -18,39 +18,6 @@
   color: hsl(var(--foreground) / 0.56);
 }
 
-.hero {
-  position: relative;
-  min-height: 140px;
-  overflow: hidden;
-  border: 1px solid hsl(var(--border));
-  border-radius: 12px;
-  /*
-   * 图由 `ThemeCenter` 的 `previewStyle` 内联设上来（普通属性，不经自定义属性——
-   * 理由见 `tokens.css` 的 `html`）。这里只留底色与铺法：没有壁纸的皮肤就是一块纯色。
-   */
-  background-color: hsl(var(--muted));
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
-}
-
-.heroMeta {
-  position: absolute;
-  inset: auto 0 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  background: hsl(var(--background) / 0.82);
-  color: hsl(var(--foreground));
-}
-
-.heroName {
-  font-size: var(--fs-md);
-  font-weight: 600;
-}
-
 .swatches {
   display: flex;
   gap: 6px;
@@ -73,7 +40,7 @@
 /*
  * **两种卡片的外框也必须是同一套**：同样的边、同样的圆角、同样的底、同样不留内边距。
  *
- * 此前 `.pick` 自己写了 `border: 1px` 与 `border-radius: 12px`，而 `.nativeCard` 只改了
+ * 此前 `.pick` 自己写了 `border: 1px` 与 `border-radius: var(--radius-card)`，而 `.nativeCard` 只改了
  * 边色、圆角跟着 antd 默认——同一排卡片圆角不一样、盒模型也差一档。加上页脚形状本来
  * 就不同，整排卡片没有两张是一样高的。
  */
@@ -128,6 +95,7 @@
 }
 
 .styleDot {
+  transition: box-shadow var(--motion);
   box-sizing: border-box;
   flex: 0 0 16px;
   width: 16px;
@@ -257,7 +225,7 @@
   /* 地板，不是高度：整排卡片都很矮时它保证这一格还点得到。 */
   min-height: 124px;
   border: 1px dashed hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: hsl(var(--card));
   color: hsl(var(--foreground) / 0.72);
   cursor: pointer;
@@ -270,132 +238,246 @@
   background: hsl(var(--muted));
 }
 
-.row {
+/*
+ * ── 主题预览卡 ───────────────────────────────────────────────────────
+ *
+ * 一张卡 = 一个**缩略窗口**：左边一条侧栏、右边顶栏加一块内容。两档之间真正的差别是
+ * 「侧栏比正文深一档」这种**层与层的关系**，一块纯色说不出这件事，所以画结构而不是
+ * 摆色板。配色写死在这里而不是走 token：这两张卡要同时呈现**两档**，而 token 在任一
+ * 时刻只解析成其中一档——用 token 画出来的两张卡会一模一样。
+ */
+/*
+ * 列宽**给上限**（`minmax(180px, 264px)`）而不是 `1fr`：只有两张卡时 `1fr` 会把它们
+ * 各拉到七百多像素宽，缩略窗口变成两条横幅，预览里那点结构全被拉散了。
+ * 缩略图要保持接近真实窗口的长宽比才读得出"这是一扇窗"。
+ */
+.schemeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 264px));
+  gap: 12px;
+}
+
+/*
+ * **名字在卡片外面，不在卡片里。**
+ *
+ * 摆进卡片里要给它一条底色，而那条底色只能是 `--card`（当前那一档的白或黑）——于是
+ * 深色预览的下面压着一条白带，浅色预览下面压着一条白带，两张卡看起来像同一档。
+ * 挪到外面之后，卡片里只有预览，名字落在页面底上，两张卡的**内容**才真的只剩配色之分。
+ */
+.schemeCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/*
+ * 可点的是预览那一块。antd 的按钮自带固定控件高度与内边距，这里全部让位——
+ * 它在这一处只承担「可点、有焦点环、有按下反馈」，外形由里面那张缩略图说了算。
+ * 边框写 `1px solid transparent` 而不是 `0`：本仓的规矩（hover 的 `border` 简写会把
+ * 1px 加回来，盒模型抖一下）。
+ */
+.schemePick:global(.ant-btn),
+.schemePick:global(.ant-btn):hover,
+.schemePick:global(.ant-btn):active {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  background: transparent;
+  text-align: left;
+}
+
+.schemePick:hover .schemePreview {
+  border-color: hsl(var(--foreground) / 0.3);
+}
+
+.schemePick:global(.ant-btn):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/*
+ * 选中那一档：描边换色，再**往外**加一圈（`0 0 0 2px` 的外投影，不是改 `border-width`）。
+ * 改边宽会让预览区域跟着缩 1px，一排卡里选中的那张比别的矮一点点；画在外面则整张卡
+ * 的盒子一个像素都不动。
+ */
+.schemePick[data-active='true'] .schemePreview {
+  border-color: hsl(var(--foreground) / 0.65);
+  box-shadow: 0 0 0 2px hsl(var(--foreground) / 0.18);
+}
+
+.schemePreview {
+  display: flex;
+  height: 132px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  transition:
+    border-color var(--motion),
+    box-shadow var(--motion);
+}
+
+.schemeSide {
+  flex: 0 0 34%;
+}
+
+.schemeBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.schemeBar {
+  height: 8px;
+  width: 62%;
+  border-radius: 999px;
+}
+
+.schemeCardlet {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  border-radius: 8px;
+}
+
+.schemeCardlet i {
+  height: 6px;
+  border-radius: 999px;
+}
+
+.schemeCardlet i:nth-child(1) {
+  width: 70%;
+}
+
+.schemeCardlet i:nth-child(2) {
+  width: 90%;
+}
+
+.schemeCardlet i:nth-child(3) {
+  width: 52%;
+}
+
+/* 浅色：纸是白的，侧栏灰一档，卡片夹在两者之间。 */
+.schemePreview[data-scheme-preview='light'] {
+  background: #ffffff;
+}
+
+.schemePreview[data-scheme-preview='light'] .schemeSide {
+  background: #f1f1f3;
+}
+
+.schemePreview[data-scheme-preview='light'] .schemeBar,
+.schemePreview[data-scheme-preview='light'] .schemeCardlet i {
+  background: #d8d8dd;
+}
+
+.schemePreview[data-scheme-preview='light'] .schemeCardlet {
+  background: #f7f7f8;
+}
+
+/* 深色：纸是 11% 的黑，侧栏更黑，卡片比纸**亮**一档——方向与浅色相反。 */
+.schemePreview[data-scheme-preview='dark'] {
+  background: #1b1b1f;
+}
+
+.schemePreview[data-scheme-preview='dark'] .schemeSide {
+  background: #101012;
+}
+
+.schemePreview[data-scheme-preview='dark'] .schemeBar,
+.schemePreview[data-scheme-preview='dark'] .schemeCardlet i {
+  background: #4a4a52;
+}
+
+.schemePreview[data-scheme-preview='dark'] .schemeCardlet {
+  background: #26262c;
+}
+
+.schemeName {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+/*
+ * ── 行式设置面板 ─────────────────────────────────────────────────────
+ *
+ * 一行 = 左边「这是什么」（标签 + 一句说明），右边「现在是什么」（控件）。
+ * 行与行之间一条细线，整组包在一个圆角面板里——macOS 设置窗一直的形态，也是这一页
+ * 此前最缺的：`Form layout="vertical"` 把标签摆在控件上方，两个设置就占满一屏，
+ * 而且标签与值离得越远越难一眼对上。
+ */
+.panel {
+  container-type: inline-size;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  overflow: hidden;
+}
+
+.field {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 44px;
-  padding: 12px 14px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 12px;
-  background: hsl(var(--card));
+  min-height: 52px;
+  padding: 10px 14px;
 }
 
-.rowTitle {
-  font-size: var(--fs-md);
-  font-weight: 600;
+/* 分隔线只画在行与行之间：首尾那两条会与面板自己的边重成两条。 */
+.field + .field {
+  border-top: 1px solid hsl(var(--border));
 }
 
-.rowHint {
-  margin: 4px 0 0;
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  color: hsl(var(--foreground) / 0.56);
+.fieldText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.type {
-  margin: 0;
-}
-
-.sizeCard {
-  padding: var(--card-padding-compact) var(--card-padding) 6px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-card);
-  background: hsl(var(--card));
-}
-
-.sizeTitle {
+.fieldLabel {
   font-size: var(--fs-sm);
   font-weight: 600;
 }
 
-.sizeRule {
-  height: 1px;
-  margin: 12px calc(var(--card-padding) * -1) 18px;
-  background: hsl(var(--border));
-}
-
-.sizeSlider {
-  margin: 0 8px 8px;
-}
-
-.sizeSlider:global(.ant-slider-horizontal) {
-  height: 14px;
-  padding-block: 0;
-  overflow: visible;
-}
-
-.sizeSlider :global(.ant-slider-rail),
-.sizeSlider :global(.ant-slider-track),
-.sizeSlider :global(.ant-slider-tracks) {
-  top: 6px;
-  height: 2px;
-  background: hsl(var(--foreground) / 0.16);
-}
-
-.sizeSlider :global(.ant-slider-step) {
-  top: 6px;
-  height: 2px;
-}
-
-.sizeSlider :global(.ant-slider-dot) {
-  width: 1px;
-  height: 10px;
-  inset-block-start: -4px;
-  border: 0;
-  border-radius: 0;
-  background: hsl(var(--foreground) / 0.28);
-}
-
-.sizeSlider :global(.ant-slider-dot-active) {
-  border-color: transparent;
-  background: hsl(var(--foreground) / 0.28);
-}
-
-.sizeSlider:global(.ant-slider-horizontal) :global(.ant-slider-handle) {
-  width: 14px;
-  height: 14px;
-  inset-block-start: 0;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-
-.sizeSlider :global(.ant-slider-handle)::before {
-  display: none;
-}
-
-.sizeSlider:global(.ant-slider) :global(.ant-slider-handle)::after,
-.sizeSlider:global(.ant-slider) :global(.ant-slider-handle:hover)::after,
-.sizeSlider:global(.ant-slider) :global(.ant-slider-handle:active)::after,
-.sizeSlider:global(.ant-slider) :global(.ant-slider-handle:focus)::after {
-  width: 14px;
-  height: 14px;
-  inset-inline-start: 0;
-  inset-block-start: 0;
-  border-radius: 50%;
-  background: hsl(var(--foreground));
-  box-shadow: none;
-  outline: none;
-}
-
-.sizeSlider :global(.ant-slider-mark) {
-  top: 18px;
-}
-
-.sizeSlider :global(.ant-slider-mark-text) {
-  color: hsl(var(--foreground) / 0.56);
-}
-
-.sizeMark,
-.sizeTick {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 32px;
-  min-height: 28px;
+.fieldHint {
   font-size: var(--fs-xs);
-  color: hsl(var(--foreground) / 0.56);
-  cursor: pointer;
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+/* 右侧控件给上限而不是固定宽：窄窗口下它先缩，标签那一侧不会被挤到换行。 */
+.fieldInput {
+  max-width: 320px;
+  flex: 0 1 320px;
+}
+
+.fieldSelect {
+  flex: 0 0 auto;
+  min-width: 132px;
+}
+
+/* 窄到一行放不下两栏时改成上下两段——硬挤的下场是说明被压成四五行。 */
+@container (max-width: 520px) {
+  .field {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .fieldInput {
+    max-width: none;
+    flex: 1 1 auto;
+    width: 100%;
+  }
 }

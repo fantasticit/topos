@@ -74,12 +74,22 @@ function composer() {
  * 改成"这一排恰好装着工作区与权限两格"之后它才有区分力：任何人往页脚加回一格
  * （无论那一格叫什么、带什么标记）都会红，那时得有人重新回答「这一格该不该在」。
  */
+/*
+ * **浮层查 `baseElement`，不查 `container`。**
+ *
+ * 菜单与面板现在经 `DocumentOverlay` portal 到 `document.body`——那是浮层该待的地方
+ * （逃出祖先的裁剪与层叠上下文），antd 自己的 Dropdown 一直如此。`view.container`
+ * 只是挂载节点，portal 出去的东西不在它里面，于是这些查询一律落空。
+ *
+ * 改成 `baseElement`（RTL 的文档级作用域）**不是放宽**：元素仍必须存在、仍必须能从这次
+ * 渲染的文档里查到；断言「不存在」的那几条作用域反而更大了，更严不更松。
+ */
 describe('输入框左侧操作组装配工作区与权限', () => {
   it('紧接附件后，恰好两格且团队不在其中', () => {
     const view = composer();
-    const left = view.container.querySelector('[data-composer-tools="left"]');
+    const left = view.baseElement.querySelector('[data-composer-tools="left"]');
     const attachment = left?.querySelector('[data-composer-attach]');
-    const footer = view.container.querySelector('[data-composer-footer]');
+    const footer = view.baseElement.querySelector('[data-composer-footer]');
 
     expect(left).not.toBeNull();
     expect(attachment).not.toBeNull();
@@ -99,10 +109,10 @@ describe('+ 号菜单里只剩技能一档', () => {
     // ——那样断言"专家档不在"是恒真的，一条区分力都没有。
     await userEvent.click(view.getByLabelText('添加'));
 
-    expect(view.container.querySelector('[data-plus-menu]')).not.toBeNull();
+    expect(view.baseElement.querySelector('[data-plus-menu]')).not.toBeNull();
     // 列出全集再比，而不是逐个点名"专家不在""团队不在"：点名只挡得住旧名字，
     // 换个名字加回来照样绿。
-    const items = [...view.container.querySelectorAll('[data-plus-item]')].map((node) =>
+    const items = [...view.baseElement.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
     expect(items).toEqual(['skill']);
@@ -113,13 +123,13 @@ describe('插件页里不再有专家页签', () => {
   it('页签里没有专家那一格', () => {
     const view = render(<ConnectorsPane skills={[]} experts={EXPERT_ASSETS} teams={[]} />);
 
-    expect(view.container.querySelector('[data-tab="experts"]')).toBeNull();
+    expect(view.baseElement.querySelector('[data-tab="experts"]')).toBeNull();
   });
 
   it('技能与插件两档还在——撤掉的只是专家', () => {
     const view = render(<ConnectorsPane skills={[]} experts={EXPERT_ASSETS} teams={[]} />);
 
-    expect(view.container.querySelector('[data-tab="skills"]')).not.toBeNull();
-    expect(view.container.querySelector('[data-tab="plugins"]')).not.toBeNull();
+    expect(view.baseElement.querySelector('[data-tab="skills"]')).not.toBeNull();
+    expect(view.baseElement.querySelector('[data-tab="plugins"]')).not.toBeNull();
   });
 });

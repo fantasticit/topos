@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { Download, FolderOpen } from 'lucide-react';
+import { DownloadSimple, FolderOpen } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { cx } from '@topos/ui/shared/lib/cx.js';
@@ -113,7 +113,7 @@ export function DiagnosticsExportSection(props: {
       <div>
         <Button
           size="small"
-          icon={<Download size={13} />}
+          icon={<DownloadSimple size={13} />}
           loading={busy}
           aria-describedby={NOTICE_ID}
           data-diagnostics-export=""

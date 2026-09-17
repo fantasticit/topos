@@ -218,12 +218,11 @@ dl.details {
   justify-content: space-between;
   gap: 16px;
 }
-.centerHeading h2 {
-  font-size: var(--fs-xl);
-  font-weight: 600;
-}
+/*
+ * 这一栏里已经没有标题了（页签上那一个就是标题，正文不再重复）。
+ * 剩下的只有那句说明，它上面没有东西，因此也不需要那 4px 的让位。
+ */
 .centerHeading p {
-  margin-top: 4px;
   font-size: var(--fs-sm);
 }
 .profileCard {

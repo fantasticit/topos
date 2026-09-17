@@ -3,6 +3,7 @@
 }
 
 .pill {
+  transition: background-color var(--motion);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -52,10 +53,14 @@
   flex-direction: column;
   width: min(280px, 70vw);
   max-height: min(360px, 50vh);
-  border: 1px solid hsl(var(--border));
-  border-radius: 16px;
-  background: hsl(var(--card));
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--material-edge);
+  border-radius: var(--radius-panel);
+  background: var(--material-background);
+  box-shadow: var(--material-shadow);
+  -webkit-backdrop-filter: var(--material-filter);
+  backdrop-filter: var(--material-filter);
+  transform-origin: bottom left;
+  /* 进退场统一由 DocumentOverlay 的最外层承载，不在材质层叠加动画。 */
   padding: 10px;
 }
 
@@ -76,6 +81,7 @@
 .fromBelow {
   top: calc(100% + 8px);
   bottom: auto;
+  transform-origin: top left;
 }
 
 .search {
@@ -99,6 +105,9 @@
 }
 
 .row {
+  transition:
+    background-color var(--motion),
+    box-shadow var(--motion);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -107,7 +116,7 @@
   text-align: left;
   padding: 8px;
   min-height: 40px;
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   cursor: pointer;
   color: inherit;
   font: inherit;
@@ -196,6 +205,7 @@
  * 要么让菜单变瘦，因此两处各写各的**尺寸**，而"悬停才现身"这条行为是一样的。
  */
 .hoverRow {
+  transition: opacity var(--motion);
   position: relative;
   display: flex;
   align-items: center;

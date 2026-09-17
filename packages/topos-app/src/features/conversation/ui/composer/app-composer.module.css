@@ -43,17 +43,7 @@
 }
 
 :global(html[data-bg-image='on']) .form {
-  background: hsl(var(--card) / 0.86);
-}
-
-:global(html[data-glass='on']) .form {
-  --composer-radius: var(--radius-panel);
-
-  background: var(--glass-surface-strong);
-  border-color: transparent;
-  box-shadow: var(--glass-float-shadow, var(--glass-shadow));
-  backdrop-filter: var(--glass-blur-strong);
-  -webkit-backdrop-filter: var(--glass-blur-strong);
+  background: transparent;
 }
 
 :global(html[data-native-style='bubble']) .form {
@@ -71,11 +61,11 @@
   flex-direction: column;
   gap: 8px;
   margin-bottom: 8px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--material-edge);
   border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--material-shadow);
   padding: 8px;
-  background: hsl(var(--card));
+  background: var(--material-background);
 }
 
 .menu button {
@@ -101,17 +91,39 @@
   outline-offset: var(--focus-offset);
 }
 
+/*
+ * **输入坞是 UI 层**：它贴底浮在转录之上，所以接材质而不是实底——
+ * 内容从它下面滚过时，材质负责把两层分开，同时让人看得见底下还有东西。
+ *
+ * 一个元素只声明一次高度：材质自带内描边（顶部高光 + 暗边）与投影，
+ * 这里不再叠一圈 1px 外框，聚焦时改用强调色的环来表达「这里在收字」。
+ */
 .body {
+  position: relative;
+  z-index: 0;
   padding: 14px var(--conversation-body-inset) 6px;
-  border: 1px solid var(--composer-border);
+  /* 边界由这一圈画，折射带里不再含描边——否则与外投影之间夹出第二条边。 */
+  border: 1px solid var(--material-edge);
   border-radius: var(--composer-radius);
-  background: hsl(var(--composer-surface));
-  box-shadow: var(--composer-shadow);
+  background: transparent;
+  box-shadow: var(--material-shadow-context, var(--material-shadow));
   transition:
-    border-color var(--motion),
-    box-shadow var(--motion);
+    box-shadow var(--motion),
+    background var(--motion);
 }
 
+/* 背景层与菜单是兄弟合成层，避免祖先的 backdrop-filter 截断菜单的背景采样。 */
+.body::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--material-background);
+  pointer-events: none;
+}
+
+/* 输入区沿用主题的中性聚焦表达，不把整块玻璃染成强调色。 */
 .form:focus-within .body {
   border-color: var(--composer-border-focus);
   box-shadow: var(--composer-shadow-focus);
@@ -229,9 +241,4 @@
 }
 .form [data-composer-model='true'] {
   max-width: 210px;
-}
-:global(html[data-glass='on']) .body {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
 }

@@ -1,5 +1,5 @@
 import { Button, Checkbox, Form, Input, Select } from 'antd';
-import { ChevronRight, Pencil, Plus, X } from 'lucide-react';
+import { CaretRight, Pencil, Plus, X } from '@phosphor-icons/react';
 import { useId, useState } from 'react';
 import { thinkingLabel, thinkingOptions, type ThinkingConfig } from '@topos/core/thinking';
 
@@ -205,6 +205,8 @@ function ThinkingMapping({
   onChange: Props['onChange'];
 }) {
   const id = useId();
+  /* 缺省收起：多数用户不需要改映射，摊开只会把这一段的重心从「默认选项」挪走。 */
+  const [open, setOpen] = useState(false);
   const options =
     value.kind === 'toggle'
       ? [
@@ -220,21 +222,47 @@ function ThinkingMapping({
           },
         ];
   return (
-    <details className={thinkingStyles.mapping}>
-      <summary>
-        <ChevronRight size={14} className={styles.advancedCaret ?? ''} />
+    /*
+     * 原生 `<details>` 换成受控结构，理由与「高级设置」那一处逐字相同：原生 details
+     * 的高度没法只靠 CSS 过渡（`::details-content` 太新，WKWebView 上不能依赖），
+     * 于是箭头在转、正文在跳。换掉之后 summary 白送的那几样逐条补回来——真 `<button>`
+     * 天生响应回车与空格，`aria-controls` 指向正文容器，收起时正文挂 `inert`
+     * （`hidden` 会把高度直接抹掉，过渡当场作废；`inert` 只摘读屏与 Tab，盒子还在）。
+     */
+    <section className={thinkingStyles.mapping} data-thinking-mapping={String(open)}>
+      {/* 用 antd `Button` 而不是手写原生按钮——理由与全仓那条规矩见 `chrome-button` 用例。 */}
+      <Button
+        type="text"
+        className={thinkingStyles.mappingSummary ?? ''}
+        data-thinking-mapping-toggle="true"
+        aria-expanded={open}
+        aria-controls={`${id}-mapping`}
+        icon={<CaretRight size={14} className={styles.advancedCaret ?? ''} aria-hidden="true" />}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
         参数映射
-      </summary>
-      <Form.Item label="请求参数" htmlFor={id} extra="请按当前模型端点的接口定义选择。">
-        <Select
-          id={id}
-          value={value.mapping}
-          options={options}
-          onChange={(mapping: typeof value.mapping) =>
-            onChange({ ...value, mapping } as ThinkingConfig)
-          }
-        />
-      </Form.Item>
-    </details>
+      </Button>
+      <div
+        id={`${id}-mapping`}
+        className={thinkingStyles.mappingBody}
+        data-thinking-mapping-body="true"
+        {...(open ? {} : { inert: true })}
+      >
+        <div className={thinkingStyles.mappingInner}>
+          <Form.Item label="请求参数" htmlFor={id} extra="请按当前模型端点的接口定义选择。">
+            <Select
+              id={id}
+              value={value.mapping}
+              options={options}
+              onChange={(mapping: typeof value.mapping) =>
+                onChange({ ...value, mapping } as ThinkingConfig)
+              }
+            />
+          </Form.Item>
+        </div>
+      </div>
+    </section>
   );
 }

@@ -24,6 +24,10 @@ export interface AppState {
   readonly scheme: 'light' | 'dark';
   readonly font: Appearance['font'];
   readonly typeSize: Appearance['typeSize'];
+  readonly monoFont: Appearance['monoFont'];
+  readonly codeSize: Appearance['codeSize'];
+  readonly motion: Appearance['motion'];
+  readonly fontSmoothing: Appearance['fontSmoothing'];
   readonly skin: SkinManifest;
   readonly skins: readonly SkinManifest[];
   readonly sessions: readonly UiSession[];
@@ -72,6 +76,10 @@ export function initialState(): AppState {
     scheme: 'light',
     font: DEFAULT_APPEARANCE.font,
     typeSize: DEFAULT_APPEARANCE.typeSize,
+    monoFont: DEFAULT_APPEARANCE.monoFont,
+    codeSize: DEFAULT_APPEARANCE.codeSize,
+    motion: DEFAULT_APPEARANCE.motion,
+    fontSmoothing: DEFAULT_APPEARANCE.fontSmoothing,
     skin: NATIVE_SKIN,
     skins: [],
     sessions: [],
@@ -354,6 +362,10 @@ function patchAppearance(state: AppState, appearance: Partial<Appearance>): AppS
     ...state,
     ...(appearance.font === undefined ? {} : { font: appearance.font }),
     ...(appearance.typeSize === undefined ? {} : { typeSize: appearance.typeSize }),
+    ...(appearance.monoFont === undefined ? {} : { monoFont: appearance.monoFont }),
+    ...(appearance.codeSize === undefined ? {} : { codeSize: appearance.codeSize }),
+    ...(appearance.motion === undefined ? {} : { motion: appearance.motion }),
+    ...(appearance.fontSmoothing === undefined ? {} : { fontSmoothing: appearance.fontSmoothing }),
     ...(appearance.skin === undefined ? {} : { skin: appearance.skin }),
   };
 }
@@ -389,6 +401,10 @@ function hydrateAppearance(
     scheme: appearance.scheme ?? state.scheme,
     font: appearance.font ?? state.font,
     typeSize: appearance.typeSize ?? state.typeSize,
+    monoFont: appearance.monoFont ?? state.monoFont,
+    codeSize: appearance.codeSize ?? state.codeSize,
+    motion: appearance.motion ?? state.motion,
+    fontSmoothing: appearance.fontSmoothing ?? state.fontSmoothing,
   };
 }
 

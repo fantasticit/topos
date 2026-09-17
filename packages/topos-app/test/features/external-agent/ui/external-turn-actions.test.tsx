@@ -161,8 +161,21 @@ it('已有用量按输入向上、输出向下呈现', () => {
   expect(usage.textContent).toContain('1.0k');
   expect(usage.textContent).toContain('20');
   expect(usage.querySelectorAll('svg')).toHaveLength(2);
-  expect(usage.querySelectorAll('svg')[0]?.getAttribute('class')).toContain('arrow-up');
-  expect(usage.querySelectorAll('svg')[1]?.getAttribute('class')).toContain('arrow-down');
+  /*
+   * 守的是**哪一格是输入、哪一格是输出**，以及两格各自带着自己的图标。
+   *
+   * 原先按图标的 class 认方向（`lucide-arrow-up`）——那是图标库生成的，换库当场全断，
+   * 而且认的是表现层。改看组件自己标的 `data-usage`：它由这一行的语义决定，
+   * 换几次图标库都成立。
+   */
+  const [first, second] = [...usage.querySelectorAll('[data-usage]')];
+  expect([first?.getAttribute('data-usage'), second?.getAttribute('data-usage')]).toEqual([
+    'input',
+    'output',
+  ]);
+  expect(first?.textContent).toContain('1.0k');
+  expect(second?.textContent).toContain('20');
+  expect([first?.querySelector('svg'), second?.querySelector('svg')]).not.toContain(null);
 });
 
 /*

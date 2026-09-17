@@ -1,6 +1,14 @@
 /* eslint-disable max-lines -- 记忆编辑、提案与历史记录共享同一快照事务。 */
 import { Alert, Button, Input, Popconfirm, Spin, Switch, Tag } from 'antd';
-import { ChevronDown, ChevronUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  ArrowsClockwise,
+  CaretDown,
+  CaretUp,
+  ClockCounterClockwise,
+  Pencil,
+  Plus,
+  Trash,
+} from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
@@ -91,7 +99,7 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
         showIcon
         data-memory-error="true"
         message={error}
-        action={<Button icon={<RefreshCw size={14} />} onClick={() => void load()} />}
+        action={<Button icon={<ArrowsClockwise size={14} />} onClick={() => void load()} />}
       />
     );
   }
@@ -280,7 +288,7 @@ function MemoryCard(props: {
             type="text"
             size="small"
             aria-label="查看修订历史"
-            icon={<History size={15} />}
+            icon={<ClockCounterClockwise size={15} />}
             onClick={() => void props.onHistory(record)}
           />
           <Button
@@ -296,7 +304,7 @@ function MemoryCard(props: {
             description="删除会生成一份可审计修订，但该记录将不再参与召回。"
             onConfirm={() => props.onRemove(record)}
           >
-            <Button type="text" size="small" aria-label="删除记忆" icon={<Trash2 size={15} />} />
+            <Button type="text" size="small" aria-label="删除记忆" icon={<Trash size={15} />} />
           </Popconfirm>
         </div>
       </div>
@@ -315,7 +323,7 @@ function MemoryCard(props: {
           className={styles.expand ?? ''}
           data-memory-expand={record.id}
           aria-expanded={expanded}
-          icon={expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          icon={expanded ? <CaretUp size={14} /> : <CaretDown size={14} />}
           onClick={() => setExpanded((current) => !current)}
         >
           {expanded ? '收起内容' : '展开全部'}

@@ -19,6 +19,7 @@ const FILE_STATES: Readonly<Record<string, string>> = {
 };
 
 export function ExternalTaskDetails(props: {
+  open?: boolean;
   initialTab?: 'input' | 'usage';
   instructionId?: string | undefined;
   port: ExternalAgentPort;
@@ -54,7 +55,7 @@ export function ExternalTaskDetails(props: {
   const retryText = task.turns?.at(-1)?.text ?? task.task;
   useEffect(() => {
     let disposed = false;
-    if (tab !== 'logs') {
+    if (tab !== 'logs' || props.open === false) {
       return;
     }
     void port
@@ -72,7 +73,7 @@ export function ExternalTaskDetails(props: {
     return () => {
       disposed = true;
     };
-  }, [port, sessionId, task.id, tab]);
+  }, [port, sessionId, task.id, tab, props.open]);
   const perform = async (action: () => Promise<void>) => {
     setBusy(true);
     setError('');
@@ -93,7 +94,7 @@ export function ExternalTaskDetails(props: {
     });
   return (
     <Drawer
-      open
+      open={props.open ?? true}
       title={`${task.profile.name} · ${TASK_STATUS_LABELS[task.status] ?? task.status}`}
       size="large"
       styles={{ wrapper: { maxWidth: '100vw' } }}

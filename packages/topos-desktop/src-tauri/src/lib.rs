@@ -1291,6 +1291,24 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
   Ok(())
 }
 
+/*
+ * **窗口不再铺系统材质，也不再透明。**
+ *
+ * 这里原先有一个 `apply_window_material`：用 `window-vibrancy` 直接给 `NSWindow` 铺一层
+ * `NSVisualEffectView`（`UnderWindowBackground`），再把 webview 的背景设成透明，好让
+ * 界面里侧栏与浮层的 `backdrop-filter` **有东西可折射**——不然模糊一块不透明纯色，
+ * 得到的还是同一块纯色，整套玻璃在数学上等于零。
+ *
+ * 界面那一侧的液态玻璃已经整套撤掉（`ui-material.css` / `tokens.css`），**它要折射的
+ * 东西没有了，铺给它看的那一层也就没有存在的理由**。留着的代价不是零：窗口得开
+ * `transparent: true`，而透明窗口一旦材质没铺上（这台机器上用 `windowEffects` 配置层
+ * 就是这个结果），透明区域直接露出黑色——一个纯装饰的特性换来一条"起来是黑屏"的
+ * 失败路径。
+ *
+ * 一并撤掉的还有 `tauri.conf.json` 里的 `windowEffects` 与 `transparent`，
+ * 以及 `Cargo.toml` 的 `window-vibrancy` 依赖。
+ */
+
 pub fn run() {
   tauri::Builder::default()
     /*

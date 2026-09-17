@@ -33,7 +33,10 @@ function overlayIsActive(target: EventTarget | null): boolean {
   if (openOverlayCount() > 0) {
     return true;
   }
-  return target instanceof Element && target.closest(OVERLAY) !== null;
+  return isElement(target) && target.closest(OVERLAY) !== null;
+}
+function isElement(target: EventTarget | null): target is Element {
+  return target !== null && 'nodeType' in target && target.nodeType === 1;
 }
 
 /**
@@ -51,8 +54,7 @@ function yieldsToTextField(binding: string, target: EventTarget | null): boolean
     return false;
   }
   return (
-    target instanceof Element &&
-    target.closest('input,textarea,select,[contenteditable="true"]') !== null
+    isElement(target) && target.closest('input,textarea,select,[contenteditable="true"]') !== null
   );
 }
 

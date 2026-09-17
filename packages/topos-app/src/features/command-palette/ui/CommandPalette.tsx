@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { CornerDownLeft, Folder, Search, X } from 'lucide-react';
+import { ArrowElbowDownLeft, Folder, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -8,6 +8,7 @@ import type { AppShortcuts } from '@/features/preferences/model/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { mentionPlainText } from '@/shared/lib/mention.js';
 import { useOpenOverlay } from '@/shared/ui/overlay-registry.js';
+import { useOverlayPresence } from '@/shared/ui/use-overlay-presence.js';
 
 import { paletteCommands } from '../model/palette-commands.js';
 import { escapeStep, flattenItems } from '../model/palette-nav.js';
@@ -61,6 +62,7 @@ export interface CommandPaletteProps {
  * dispatch 或宿主调用。这一层只负责"选中哪一行、按下去算数不算数"。
  */
 export function CommandPalette(props: CommandPaletteProps) {
+  const presence = useOverlayPresence(props.open);
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<PaletteScope>('all');
   /**
@@ -188,7 +190,7 @@ export function CommandPalette(props: CommandPaletteProps) {
     document.getElementById(rowDomId(activeId))?.scrollIntoView?.({ block: 'nearest' });
   }, [activeId]);
 
-  if (!props.open) {
+  if (!presence.present) {
     return null;
   }
 
@@ -330,7 +332,21 @@ export function CommandPalette(props: CommandPaletteProps) {
    * 被侧栏挤出去一截，右边直接裁掉（实测截到过一次）。
    */
   return createPortal(
-    <div className={styles.mask} onMouseDown={close}>
+    <div
+      className={styles.mask}
+      data-closing={String(!props.open)}
+      aria-hidden={!props.open}
+      inert={!props.open}
+      onAnimationEnd={(event) => {
+        if (
+          event.target === event.currentTarget ||
+          (event.target as Element).parentElement === event.currentTarget
+        ) {
+          presence.completeExit();
+        }
+      }}
+      onMouseDown={close}
+    >
       <div
         className={styles.panel}
         role="dialog"
@@ -340,7 +356,7 @@ export function CommandPalette(props: CommandPaletteProps) {
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className={styles.query}>
-          <Search size={18} />
+          <MagnifyingGlass size={18} />
           <input
             ref={field}
             className={styles.field}
@@ -426,7 +442,7 @@ export function CommandPalette(props: CommandPaletteProps) {
               <span className={styles.key}>↓</span>选择
             </span>
             <span className={styles.footerItem}>
-              <CornerDownLeft size={12} />
+              <ArrowElbowDownLeft size={12} />
               打开
             </span>
             <span className={styles.footerItem}>

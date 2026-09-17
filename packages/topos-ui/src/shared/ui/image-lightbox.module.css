@@ -1,0 +1,162 @@
+/*
+ * 放大查看一张图。**一个颜色字面量都没有**：底与前景走
+ * `--image-viewer-background` / `--image-viewer-foreground` 两枚 token，
+ * 亮暗两档由根元素上的表切换，本文件不认识"暗色"这件事。
+ */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 24px 88px;
+  background: hsl(var(--image-viewer-background) / 0.94);
+  animation: overlay-mask-enter var(--overlay-enter-duration) var(--overlay-enter-ease) both;
+}
+
+.overlay[data-closing='true'] {
+  animation: overlay-mask-exit var(--overlay-exit-duration) var(--overlay-exit-ease) both;
+  pointer-events: none;
+}
+
+.overlay[data-closing='true'] .viewer {
+  animation: overlay-exit var(--overlay-exit-duration) var(--overlay-exit-ease) both;
+}
+
+/*
+ * 图片本身。**它只管自己**——标题栏与工具条是它的兄弟，不是它的子节点，
+ * 因此下面那段 FLIP 变换一个像素都碰不到它们。
+ */
+.viewer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  transform-origin: top left;
+  transition: transform var(--overlay-enter-duration) var(--overlay-enter-ease);
+  animation: overlay-mask-enter var(--overlay-enter-duration) var(--overlay-enter-ease) both;
+}
+
+.viewerImage {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  /* 放大之后靠滚动看局部；变形本身要跟手，所以过渡短。 */
+  transition: transform 160ms var(--overlay-enter-ease);
+}
+
+/*
+ * ── 两条独立的横条 ───────────────────────────────────────────
+ *
+ * **钉在浮层上，不贴着图片。** 贴着图片的那条带子有两个毛病：位置随图片的宽高变
+ * （布局不稳），半透明压在图片上时深浅随图变（颜色不稳）。钉在浮层上之后，
+ * 换哪一张图它们都在同一个地方、同一个底色。
+ */
+.bar,
+.toolbar {
+  position: fixed;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: hsl(var(--image-viewer-foreground));
+}
+
+/*
+ * 标题栏**不自带底色**：浮层本身已经是一层近乎不透明的深色，再压一条带子上去只是
+ * 在同一个底上再画一个底。它与工具条的差别是有意的——工具条会压到图片上方一点点
+ * （图可以顶到浮层的内边距边缘），而标题那一行永远落在空处。
+ */
+.bar {
+  inset-block-start: 14px;
+  inset-inline: 20px;
+  gap: 12px;
+  max-width: calc(100vw - 40px);
+  font-size: var(--fs-xs);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  flex: none;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 工具条是一颗浮在最上面的药丸，参照系统相册那一档：圆角、半透明、背后磨砂。 */
+.toolbar {
+  inset-block-end: 20px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--image-viewer-foreground) / 0.12);
+  backdrop-filter: blur(12px);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 4px 8px;
+}
+
+/*
+ * 条上的每一颗钮。**走 antd 的按钮**（本仓不许手写 `<button>`），因此这里把它的
+ * 底色与前景改成这一层自己的通道——两条横条本身已经是深色，按钮不能再自带一层亮底。
+ */
+.chrome:global(.ant-btn) {
+  min-width: 32px;
+  height: 32px;
+  padding-inline: 8px;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--image-viewer-foreground));
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.chrome:global(.ant-btn:not(:disabled):not(.ant-btn-disabled):hover),
+.chrome:global(.ant-btn:not(:disabled):not(.ant-btn-disabled):active) {
+  background: hsl(var(--image-viewer-foreground) / 0.16);
+  color: hsl(var(--image-viewer-foreground));
+}
+
+.chrome:global(.ant-btn:disabled),
+.chrome:global(.ant-btn.ant-btn-disabled) {
+  background: transparent;
+  color: hsl(var(--image-viewer-foreground) / 0.32);
+}
+
+.chrome:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/*
+ * **减少动态效果那一档：撤掉补间与位移。**
+ *
+ * 不写 `transition: 0ms` 假装还有过渡。开合仍然看得出来——浮层整块底色、标题栏里
+ * 写着第几张、关闭钮带着 `Esc`，三样在两档里都在。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .viewer,
+  .viewerImage {
+    transition: none;
+  }
+
+  .overlay,
+  .overlay[data-closing='true'],
+  .overlay[data-closing='true'] .viewer,
+  .viewer {
+    animation: none;
+  }
+}

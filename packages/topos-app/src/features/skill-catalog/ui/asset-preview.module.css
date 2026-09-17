@@ -4,7 +4,7 @@
   overflow: auto;
   padding: 16px 18px 20px;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: hsl(var(--card));
 }
 
@@ -21,7 +21,7 @@
   justify-content: center;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: hsl(var(--tone) / 0.16);
   color: hsl(var(--tone));
   flex-shrink: 0;
@@ -91,7 +91,7 @@
   gap: 12px;
   align-items: baseline;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   background: hsl(var(--muted) / 0.55);
 }
 

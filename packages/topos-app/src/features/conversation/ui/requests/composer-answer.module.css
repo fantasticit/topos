@@ -63,27 +63,42 @@
   font-size: var(--fs-xs);
 }
 
-.pagerStep,
-.close {
+/*
+ * 翻页那两枚键。**这一组曾经整组是死样式**：CSS 在这儿写着 22px 方框 + 芯片圆角，
+ * 而 `ComposerChoiceCard.tsx` 渲染的是两枚没挂任何类的裸 `<Button type="text">`，
+ * 屏幕上是 antd 的缺省尺寸（32px 见方）。**它不是"写多了一份样式"，是 Wire 没做完**
+ * ——实现、样式、用例都在，就是没有一处把它们接起来（`rules/tdd-workflow.md` 记着
+ * 本仓出现过的同一形态）。现在接上了。
+ *
+ * 同组还有过 `.close`、`.choices`、`.other` / `.otherField` / `.otherIcon` 五个类，
+ * 全仓零消费者且找不到对应的界面，**一并删掉**：留着只会让下一个人以为那些东西还在。
+ */
+.pagerStep {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 22px;
   height: 22px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: transparent;
   color: inherit;
   cursor: pointer;
+  /* 变的只有底色（hover）与整体不透明度（禁用），过渡就只列这两项。 */
+  transition:
+    background-color var(--motion),
+    opacity var(--motion);
 }
 
-.pagerStep:hover:not(:disabled),
-.close:hover {
+.pagerStep:hover:not(:disabled) {
   background: var(--hover-bg);
 }
 
-.pagerStep:global(.ant-btn),
-.close:global(.ant-btn) {
+/*
+ * antd 给按钮定了 `height` 与 `min-width`，特异性比上面那条类规则高，
+ * 不在这里把三个尺寸一起钉住的话，方框会被拉回 32px。
+ */
+.pagerStep:global(.ant-btn) {
   width: 22px;
   min-width: 22px;
   height: 22px;
@@ -95,13 +110,10 @@
   opacity: 0.4;
 }
 
+/* 「3/7」这种计数：等宽数字，翻页时左右不抖。 */
 .pagerAt {
   padding: 0 2px;
   font-variant-numeric: tabular-nums;
-}
-
-.close {
-  margin-left: 4px;
 }
 
 .options {
@@ -138,33 +150,6 @@
   -webkit-line-clamp: 6;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-.other {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 10px;
-}
-
-.otherIcon {
-  flex-shrink: 0;
-  color: hsl(var(--subtle));
-}
-
-.otherField {
-  flex: 1;
-  min-width: 0;
-  min-height: 28px;
-  padding: 4px 0;
-  background: transparent;
-  color: hsl(var(--foreground));
-  font: inherit;
-  resize: none;
-}
-
-.otherField:focus {
-  outline: none;
 }
 
 /*
@@ -216,7 +201,6 @@
   gap: 8px;
 }
 
-.choices,
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -231,7 +215,7 @@
   min-height: 40px;
   padding: 8px 10px;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: hsl(var(--card));
   color: hsl(var(--foreground));
   font: inherit;

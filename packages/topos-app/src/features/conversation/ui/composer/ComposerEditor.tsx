@@ -253,6 +253,8 @@ export function ComposerEditor(props: {
   // 报一次，而外面那边正是靠它决定"要不要插一枚芯片"。
   useEffect(() => {
     if (editor !== null) {
+      // 同源 native portal 会让 EditorContent 进入另一份文档，重算 ProseMirror 的选择区根。
+      editor.view.updateRoot();
       readyRef.current?.();
     }
   }, [editor]);

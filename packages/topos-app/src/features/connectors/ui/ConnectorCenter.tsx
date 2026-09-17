@@ -6,7 +6,7 @@ import {
   type ConnectorListing,
 } from '@/features/connectors/model/connector-types.js';
 import { Alert, Button, Empty, Input, Popconfirm, Select, Spin, Switch, Tag } from 'antd';
-import { ArrowUpRight, Link2, Plus, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, ArrowsClockwise, Link, Plus } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 import { connectorCardAction, connectorNeedsAttention } from '../model/connector-center-state.js';
@@ -94,7 +94,7 @@ export function ConnectorCenter(props: {
     <section className={styles.center} data-connector-center>
       <div className={styles.toolbar}>
         <Input
-          prefix={<Link2 size={16} />}
+          prefix={<Link size={16} />}
           aria-label="搜索远程通道"
           placeholder="搜索远程通道"
           value={query}
@@ -103,7 +103,7 @@ export function ConnectorCenter(props: {
         />
         <Button
           onClick={() => void load()}
-          icon={<RefreshCw size={15} />}
+          icon={<ArrowsClockwise size={15} />}
           aria-label="刷新连接器"
         />
         {props.onCustom === undefined ? null : (
@@ -133,6 +133,12 @@ export function ConnectorCenter(props: {
               type="text"
               key={definition.id}
               className={styles.card ?? ''}
+              /*
+               * **这颗按钮是整张卡。** 标记给 `ui-material.css`：文本按钮那一档
+               * hover 弱底不许落在它身上，否则指针扫过时整张卡变灰。
+               * 可点反馈走描边与投影（上面 `.card:hover`）。
+               */
+              data-card-surface="true"
               onClick={() => {
                 setSelected(definition);
                 setDraftConnectionId(connections[0]?.id);

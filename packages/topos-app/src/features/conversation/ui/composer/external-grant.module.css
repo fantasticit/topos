@@ -119,6 +119,10 @@
   color: hsl(var(--foreground) / 0.7);
   font-size: var(--fs-2xs);
   white-space: nowrap;
+  /* hover 变的是底色与文字色（下一条），只过渡这两项；与上面 `.head` 那条同一档时长。 */
+  transition:
+    background-color var(--motion),
+    color var(--motion);
 }
 
 .disclose:global(.ant-btn):hover {
@@ -126,6 +130,11 @@
   color: hsl(var(--foreground) / 0.9);
 }
 
+/*
+ * 箭头随展开旋转。**过渡写在这里，状态写在祖先上**——
+ * `.grant[data-external-grant-open='true'] .caret` 才是那条状态规则。
+ * 批量补过渡的脚本按「类名紧跟状态修饰符」判定时会漏掉这种形态，别再被摘掉。
+ */
 .caret {
   transition: transform var(--motion);
 }

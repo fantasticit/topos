@@ -1,5 +1,5 @@
 import { Alert, Button, Space, Spin } from 'antd';
-import { Plus, RefreshCw, Upload } from 'lucide-react';
+import { ArrowsClockwise, Plus, UploadSimple } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { type McpPort } from '@/features/mcp/model/mcp-port.js';
@@ -244,13 +244,13 @@ function McpServerList(props: {
         <Space wrap>
           <Button
             data-mcp-refresh="true"
-            icon={<RefreshCw size={14} />}
+            icon={<ArrowsClockwise size={14} />}
             loading={props.refreshing}
             onClick={props.onRefresh}
           >
             刷新
           </Button>
-          <Button data-mcp-import="true" icon={<Upload size={14} />} onClick={props.onImport}>
+          <Button data-mcp-import="true" icon={<UploadSimple size={14} />} onClick={props.onImport}>
             导入配置
           </Button>
           <Button
