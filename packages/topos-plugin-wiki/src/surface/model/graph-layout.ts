@@ -52,12 +52,26 @@ function seed(count: number, width: number, height: number): Frame {
 }
 
 /**
+ * 定长数组的一次读。
+ *
+ * **它存在的唯一理由是类型，不是防御。** `noUncheckedIndexedAccess` 把 `Float64Array`
+ * 的下标读标成 `number | undefined`，于是每个读点都得挂一个 `?? 0`。而这份文件里每个
+ * 循环都以数组自己的 `length` 为界，越界**在构造上不可能**——那些 `?? 0` 一条都走不到，
+ * 却让覆盖率尺子报出十六条永远测不了的分支（实测分支覆盖 58%，缺的绝大多数是它们）。
+ *
+ * 收成一处：走不到的分支从十六条变成一条，而且那一条在这儿有名字、有理由。
+ */
+function cell(list: Float64Array, index: number): number {
+  return list[index] ?? 0;
+}
+
+/**
  * 两点之间的方向与距离。**重合时给一个确定的小偏移**——除以 0 会把整张图变成 `NaN`，
  * 而偏移量由序号算出来，仍然不掷随机数。
  */
 function offsetOf(frame: Frame, a: number, b: number): readonly [number, number, number] {
-  const x = (frame.xs[a] ?? 0) - (frame.xs[b] ?? 0);
-  const y = (frame.ys[a] ?? 0) - (frame.ys[b] ?? 0);
+  const x = cell(frame.xs, a) - cell(frame.xs, b);
+  const y = cell(frame.ys, a) - cell(frame.ys, b);
   const distance = Math.hypot(x, y);
   if (distance > 0.01) {
     return [x, y, distance];
@@ -71,10 +85,10 @@ function repel(frame: Frame, k: number, dx: Float64Array, dy: Float64Array): voi
     for (let b = a + 1; b < dx.length; b += 1) {
       const [x, y, distance] = offsetOf(frame, a, b);
       const push = (k * k) / distance / distance;
-      dx[a] = (dx[a] ?? 0) + x * push;
-      dy[a] = (dy[a] ?? 0) + y * push;
-      dx[b] = (dx[b] ?? 0) - x * push;
-      dy[b] = (dy[b] ?? 0) - y * push;
+      dx[a] = cell(dx, a) + x * push;
+      dy[a] = cell(dy, a) + y * push;
+      dx[b] = cell(dx, b) - x * push;
+      dy[b] = cell(dy, b) - y * push;
     }
   }
 }
@@ -89,25 +103,25 @@ function attract(
   for (const [a, b] of edges) {
     const [x, y, distance] = offsetOf(frame, a, b);
     const pull = distance / k;
-    dx[a] = (dx[a] ?? 0) - x * pull;
-    dy[a] = (dy[a] ?? 0) - y * pull;
-    dx[b] = (dx[b] ?? 0) + x * pull;
-    dy[b] = (dy[b] ?? 0) + y * pull;
+    dx[a] = cell(dx, a) - x * pull;
+    dy[a] = cell(dy, a) - y * pull;
+    dx[b] = cell(dx, b) + x * pull;
+    dy[b] = cell(dy, b) + y * pull;
   }
 }
 
 /** 按这一轮的温度限位移动，并夹回画布内。 */
 function settle(frame: Frame, dx: Float64Array, dy: Float64Array, heat: number): void {
   for (let at = 0; at < dx.length; at += 1) {
-    const step = Math.hypot(dx[at] ?? 0, dy[at] ?? 0);
+    const step = Math.hypot(cell(dx, at), cell(dy, at));
     const scale = step > heat ? heat / step : 1;
     frame.xs[at] = Math.min(
       frame.width - MARGIN,
-      Math.max(MARGIN, (frame.xs[at] ?? 0) + (dx[at] ?? 0) * scale),
+      Math.max(MARGIN, cell(frame.xs, at) + cell(dx, at) * scale),
     );
     frame.ys[at] = Math.min(
       frame.height - MARGIN,
-      Math.max(MARGIN, (frame.ys[at] ?? 0) + (dy[at] ?? 0) * scale),
+      Math.max(MARGIN, cell(frame.ys, at) + cell(dy, at) * scale),
     );
   }
 }
@@ -132,8 +146,8 @@ function fit(frame: Frame): void {
   );
   const factor = Number.isFinite(scale) ? scale : 1;
   for (let at = 0; at < frame.xs.length; at += 1) {
-    frame.xs[at] = frame.width / 2 + ((frame.xs[at] ?? 0) - (minX + maxX) / 2) * factor;
-    frame.ys[at] = frame.height / 2 + ((frame.ys[at] ?? 0) - (minY + maxY) / 2) * factor;
+    frame.xs[at] = frame.width / 2 + (cell(frame.xs, at) - (minX + maxX) / 2) * factor;
+    frame.ys[at] = frame.height / 2 + (cell(frame.ys, at) - (minY + maxY) / 2) * factor;
   }
 }
 
@@ -174,5 +188,5 @@ export function layoutGraph(
     settle(frame, dx, dy, (Math.min(width, height) / 6) * (1 - step / ITERATIONS));
   }
   fit(frame);
-  return new Map(paths.map((path, at) => [path, { x: frame.xs[at] ?? 0, y: frame.ys[at] ?? 0 }]));
+  return new Map(paths.map((path, at) => [path, { x: cell(frame.xs, at), y: cell(frame.ys, at) }]));
 }
