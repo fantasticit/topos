@@ -60,12 +60,14 @@
  * 两者之间空出一大块——屏幕上就是「三个按钮位置不对」。贴边之后红绿灯落回侧栏顶部
  * 那条安全区里（`--titlebar-inset`），与品牌区重新对上。
  *
- * 底色不变：贴边与否跟表面怎么画是两件事。
+ * 底色由 `--sidebar-surface` 给：亮色档比正文暗一档（浅灰对白），暗色档与正文同色。
+ * **全仓只有这一处消费者**，而它就是层叠里赢的那一条——上一版那个 token 挂在一条
+ * 排在前面、选择器逐字相同的死规则上，从来没上过屏。
  */
 .root :global(.ant-layout-sider) {
   border: 0;
   overflow: hidden;
-  background: var(--material-background);
+  background: hsl(var(--sidebar-surface));
   box-shadow: 14px 0 32px -24px hsl(var(--foreground) / 0.42);
 }
 

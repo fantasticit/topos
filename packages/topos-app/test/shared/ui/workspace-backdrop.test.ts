@@ -116,4 +116,26 @@ describe('壁纸档下的窗口底', () => {
     expect(sider?.selector).not.toContain("[data-bg-image='on']");
     expect(sider?.selector).toBe('.root .ant-layout-sider');
   });
+
+  /**
+   * **侧栏底色那个 token 必须挂在层叠里赢的那条规则上。**
+   *
+   * 这一条守的是一次真实的失败：`--sidebar-surface` 当初挂在
+   * `.root .ant-layout-sider { background: hsl(var(--sidebar-surface)) }` 上，而同一份文件
+   * 后面还有一条**选择器逐字相同**的 `.root .ant-layout-sider { background: … }`。两条同为
+   * (0,2,0)，同权重后者胜——于是那个 token 连同「亮色档侧栏比正文暗一档」这条设计决定，
+   * **一个像素都没上过屏**，而且没有任何一处会报错：token 定义在、规则在、grep 搜得到。
+   *
+   * 所以判据不能是「文件里写了这个 token」，必须是「**赢的那条引用了它**」——
+   * 与这份文件其余几条一样，用 `css-cascade.ts` 真算一遍层叠。
+   *
+   * 变异：把赢的那条改回 `var(--material-background)`，这条立刻红。
+   */
+  it('没有壁纸时，侧栏的底来自 --sidebar-surface', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const sider = settles('.ant-layout-sider', 'background', { 'data-scheme': scheme });
+
+      expect(sider?.value).toContain('--sidebar-surface');
+    }
+  });
 });

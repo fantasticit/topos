@@ -34,6 +34,20 @@
    * 侧栏是稳定的导航架，正文是工作纸，输入区是工作纸上唯一有完整轮廓的操作面。
    */
   --workspace-surface: var(--card);
+  /*
+   * **侧栏比正文暗一档**（用户拍板）。
+   *
+   * 亮色档取 `--background`（浅灰），正文取 `--card`（白）——导航架与工作纸因此是两张
+   * 不同的纸，不靠一条边框来分。暗色档两者同取 `--card`：那一档的底本来就够深，
+   * 再压一级会读成「侧栏塌下去了」。
+   *
+   * **这个 token 曾经存在过，而且一个像素都没生效过**：它当初挂在一条与「侧栏属于
+   * UI 层」那条选择器逐字相同、却排在前面的规则上，同权重后者胜。撤销液态玻璃时那条
+   * 死规则连同 token 一起删了、外观一像素没动，把「要不要暗一档」留成一个独立的决定；
+   * 现在决定是「要」，于是它回来——**这次直接写在那条真正生效的规则上**，全仓只有一处
+   * 消费者，而 `workspace-backdrop.test.ts` 钉着「赢的那条必须引用它」。
+   */
+  --sidebar-surface: var(--background);
   --composer-surface: var(--card);
   --composer-border: hsl(var(--foreground) / 0.1);
   --composer-border-focus: hsl(var(--foreground) / 0.24);
@@ -524,6 +538,8 @@
    * 侧栏那一侧由材质自己给表面（`layout.module.css`），这里不再派它一档实色。
    */
   --workspace-surface: var(--card);
+  /* 暗色档侧栏与正文同一张纸：这一档的底已经够深，再压一级会读成「侧栏塌下去了」。 */
+  --sidebar-surface: var(--card);
   --composer-surface: var(--card);
   --danger: 4 80% 66%;
   /* 暗色下同一档要提亮降饱和，否则深色图标糊在 11% 亮度的卡片底上。 */
