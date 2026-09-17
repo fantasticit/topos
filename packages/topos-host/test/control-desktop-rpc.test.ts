@@ -199,6 +199,34 @@ describe('桌面状态经控制面写下去', () => {
       expect('error' in again ? again.error : null).toBeNull();
     });
   });
+
+  /*
+   * **色板上的可选通道也要原样带过去，理由与上面那条排版四组逐字相同。**
+   *
+   * `storedSkinOf` 挑 `colors` 时只点名了必填那四个，于是界面最自然的那条路
+   * ——「列出来、改两笔、再存回去」（`pushAppearance` 就是
+   * `desktop.skin.save({ ...state.skin })`）——会把模型刚配好的第二强调色抹掉：
+   * 用户只是在设置里动了一下字号，盘上却不留痕迹，界面上也没有一个字。
+   *
+   * 排版那四组早就被 `pickThemeExtras` 防住了，而色板这一侧的可选通道是后补的，
+   * 它住在 `colors` 这个子对象里，没被那条防线盖到。**同一个陷阱的第二个入口。**
+   */
+  it('色板上的可选通道存得回去——动一下字号不该把第二强调色抹掉', async () => {
+    await withHost(async (host) => {
+      const withAlt = { ...SKIN, colors: { ...SKIN.colors, accentAlt: '#7A5CFF' } };
+      await call(host, 'desktop.skin.save', withAlt);
+      const listed = await call(host, 'desktop.skin.list');
+      const roundTrip = ('result' in listed ? (listed.result as Record<string, unknown>[]) : [])[0];
+
+      expect((roundTrip?.colors as Record<string, unknown>)?.accentAlt).toBe('#7A5CFF');
+
+      // 再存一轮：这一条断了的现象是"存过一次还在，存第二次没了"。
+      await call(host, 'desktop.skin.save', roundTrip);
+      const again = await call(host, 'desktop.skin.list');
+      const second = ('result' in again ? (again.result as Record<string, unknown>[]) : [])[0];
+      expect((second?.colors as Record<string, unknown>)?.accentAlt).toBe('#7A5CFF');
+    });
+  });
 });
 
 describe('工作区与上传经控制面', () => {

@@ -74,6 +74,7 @@ export {
   TYPE_SCALE_MIN,
   fontStackProblem,
   heroCompositionProblem,
+  pickPaletteExtras,
   pickThemeExtras,
   radiusProblem,
   themeExtrasProblem,
