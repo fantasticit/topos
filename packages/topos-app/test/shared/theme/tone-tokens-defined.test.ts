@@ -75,6 +75,19 @@ function withoutComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//gu, '');
 }
 
+/**
+ * **第四类：由别的库在运行时写成行内样式的色值变量。**
+ *
+ * Shiki 高亮一次出两套色，写成每个 token 元素自己的 `--sdm-c`（亮）与 `--shiki-dark`
+ * （暗）；`markdown.css` 把它们接到 `color` 上。它们**按定义就不会出现在任何样式表里**，
+ * 与上面那两类（主题角色、主题包写入）是同一种情形——不收进来，这份审计会把一件正确的
+ * 事报成缺失，而那正是它开头那段警告的「变成噪音」。
+ *
+ * **它们仍然受这份审计保护**：名字拼错、或者哪天 Shiki 改了变量名，`markdown.css`
+ * 那一侧仍然会被报出来，因为报的是「引用了一个没人定义的名字」。
+ */
+const RUNTIME_COLOR_VARS = ['--sdm-c', '--shiki-dark'];
+
 function definedColorVars(): ReadonlySet<string> {
   const found = new Set<string>();
   for (const file of cssFiles()) {
@@ -88,17 +101,42 @@ function definedColorVars(): ReadonlySet<string> {
   for (const property of THEME_TOKEN_PROPERTIES) {
     found.add(property);
   }
+  for (const runtime of RUNTIME_COLOR_VARS) {
+    found.add(runtime);
+  }
   return found;
 }
 
-/** 被 `hsl()` / `rgb()` 包着引用的那些，带上出处——报错时要说得出是哪个文件。 */
+/**
+ * 颜色变量的引用，带上出处——报错时要说得出是哪个文件。
+ *
+ * **两种形态都要认，只认第一种曾经漏掉一个承重 token。**
+ *
+ *  1. `color: hsl(var(--x))` —— 变量存的是 `H S% L%` 三元组，包在 `hsl()` 里用；
+ *  2. `color: var(--x)` —— 变量本身就是一个完整颜色（`--sidebar-text-dim`、
+ *     `--composer-border` 一类）。
+ *
+ * 此前只认第一种。后果是**第二种形态的 token 删掉之后没有任何一处会红**：实测把
+ * `--sidebar-text-dim` 的亮暗两档定义整个删掉，全包 3430 条用例全绿，而八处
+ * `color: var(--sidebar-text-dim)` 会整条声明作废、静默回落到继承值——「侧栏次要文字
+ * 过 AA」那件事一个像素都不剩。对照：删 `--sidebar-surface`（走第一种形态）当场红。
+ *
+ * 第二种只认**颜色属性**（`color` / `background` / `border-color` / `fill` / `stroke`
+ * 一类），不认所有 `var()`：尺度、时长、圆角那些不归这份审计管，收进来只会让它变噪音。
+ */
+const COLOR_PROPERTIES =
+  '(?:color|background|background-color|border-color|border-[a-z]+-color|outline-color|fill|stroke|text-decoration-color|caret-color)';
+
 function referencedColorVars(): readonly { readonly file: string; readonly name: string }[] {
   const out: { file: string; name: string }[] = [];
+  const wrapped = /(?:hsla?|rgba?)\(\s*var\(\s*(--[a-z][\w-]*)/g;
+  const bare = new RegExp(`${COLOR_PROPERTIES}\\s*:\\s*var\\(\\s*(--[a-z][\\w-]*)`, 'g');
   for (const file of cssFiles()) {
-    for (const match of withoutComments(textOf(file)).matchAll(
-      /(?:hsla?|rgba?)\(\s*var\(\s*(--[a-z][\w-]*)/g,
-    )) {
-      out.push({ file: path.basename(file), name: match[1] as string });
+    const text = withoutComments(textOf(file));
+    for (const pattern of [wrapped, bare]) {
+      for (const match of text.matchAll(pattern)) {
+        out.push({ file: path.basename(file), name: match[1] as string });
+      }
     }
   }
   return out;

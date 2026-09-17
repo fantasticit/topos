@@ -43,10 +43,17 @@ const SHEET = readFileSync(
 /** CSS 模块的 `:global(...)` 只是个作用域标记，对选择器的形状不贡献任何东西。 */
 const PARSED = parseCss(SHEET.replace(/:global\(([^)]*)\)/gu, '$1'));
 
-const SIDER = '.ant-layout-sider';
+/*
+ * 侧栏那一层在样式表里有两个名字：antd 的 `.ant-layout-sider`（基础规则挂在它上面），
+ * 与本仓自己的 `.responsiveSider`（收起态那条挂在它上面，因为它还要带 `data-collapsed`）。
+ * **两个都要认**，只认一个的后果是另一条规则整个逃出这份审计。
+ */
+const SIDERS = ['.ant-layout-sider', '.responsiveSider'];
 
 function onSider(predicate: (one: CssDeclaration) => boolean): readonly CssDeclaration[] {
-  return PARSED.declarations.filter((one) => one.selector.includes(SIDER) && predicate(one));
+  return PARSED.declarations.filter(
+    (one) => SIDERS.some((name) => one.selector.includes(name)) && predicate(one),
+  );
 }
 
 describe('侧栏与读区之间那条分隔线', () => {
@@ -83,32 +90,41 @@ describe('侧栏与读区之间那条分隔线', () => {
    */
   it('展开态从顶上起画，收起态让开标题栏安全区', () => {
     const tops = onSider((one) => one.selector.endsWith('::after') && one.property === 'top');
-    const byState = Object.fromEntries(
-      tops.map((one) => [one.selector.includes('-collapsed') ? '收起' : '展开', one.value.trim()]),
-    );
+    const collapsed = tops.filter((one) => one.selector.includes('data-collapsed'));
+    const expanded = tops.filter((one) => !one.selector.includes('data-collapsed'));
 
-    expect(byState['展开']).toBe('0');
-    expect(byState['收起']).toContain('var(--titlebar-inset');
+    /* **两态各只许有一条**：`Object.fromEntries` 那种写法会让重复的键静默取最后一条，
+       于是「同一态被声明了两次」这件事悄悄溜过去。 */
+    expect([expanded.length, collapsed.length]).toStrictEqual([1, 1]);
+    expect(expanded[0]?.value.trim()).toBe('0');
+    expect(collapsed[0]?.value).toContain('var(--titlebar-inset');
   });
 
   /**
-   * **分叉只许分在起点上，线本身仍然只有一处声明。**
+   * **线本身只许在基础规则上声明；`top` 是唯一允许分叉的属性。**
    *
-   * 这一条此前写的是「只许有一条规则」，理由是防线宽 / 线色在两态之间漂移——日后改一处
-   * 只会有人想起其中一条，屏幕上就成了「展开时一条淡线、收起时一条深线」
+   * 这一条此前写的是「`::after` 只许有一条规则」，理由是防线宽 / 线色漂移——日后改一处
+   * 只会有人想起其中一条，屏幕上就成了「这一态一条淡线、那一态一条深线」
    *（`rules/ux-design-principles.md` §2.1：状态判据只能有一处）。
    *
-   * **那条约束当初是对的，但它管得太宽**：它顺带禁掉了「让开红绿灯只在收起态成立」
-   * 这件必须做的事。所以换成更精确的一条——收起那条规则**只许声明 `top`**，线宽、
-   * 线色、层级、位置全部留在基础规则里。旧断言防的那个漂移仍然防得住。
+   * 那条约束管得太宽，它顺带禁掉了「让开红绿灯只在收起态成立」这件必须做的事。
+   * **但第一次放宽放过头了**：改成「收起那条只许声明 `top`」之后，只有收起/展开这一根轴
+   * 还设防，别的轴整个漏掉——实测加一条
+   * `html[data-scheme='dark'] .root .ant-layout-sider::after { background: … }`，那一版
+   * 三条全绿放行，而旧版双红。**而这份文件的病史里，被暗色档规则同权重顶掉的侧栏声明
+   * 已经发生过两次**（`--material-lensing` 那条投影、壁纸那一档的底色），不是假想威胁。
    *
-   * 变异：给收起那条加一行 `background` 或 `width`，这一条立刻红。
+   * 所以判据换成按**属性**切，不按选择器切：除 `top` 之外的任何声明，都必须落在唯一那条
+   * 基础规则上。覆盖面回到旧版，而豁口正好只开在需要的那一处。
+   *
+   * 变异：给收起那条加一行 `background` / `width`，或给任何一档另写一条带 `background`
+   * 的 `::after`，这一条立刻红。
    */
-  it('收起态那条只改起点，不碰线本身', () => {
-    const collapsed = onSider(
-      (one) => one.selector.endsWith('::after') && one.selector.includes('-collapsed'),
-    );
+  it('线本身只在基础规则上声明，分叉只许分在起点', () => {
+    const notTop = onSider((one) => one.selector.endsWith('::after') && one.property !== 'top');
 
-    expect(collapsed.map((one) => one.property)).toStrictEqual(['top']);
+    expect([...new Set(notTop.map((one) => one.selector))]).toStrictEqual([
+      '.root .ant-layout-sider::after',
+    ]);
   });
 });

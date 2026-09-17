@@ -118,13 +118,14 @@
  * x ∈ [54, 66]，两者必然相交；展开态右沿在 x≈236，离红绿灯一百多像素，没有任何要让的
  * 东西。于是展开态白白在顶上缺了 28px，用户报的「展开的时候右边框没有到顶」就是它。
  *
- * `.ant-layout-sider-collapsed` 是 antd 自己在收起时加的类（实测：展开
- * `ant-layout-sider ant-layout-sider-dark`，收起多一个 `-collapsed`）。
+ * **判据用我们自己的 `data-collapsed`（`AppShell.tsx` 透传给 `Layout.Sider`），
+ * 不读 antd 的 `.ant-layout-sider-collapsed`**：后者是它在 `Sider.js` 里拼的内部类名，
+ * 换一次前缀就静默失效，而读样式表文本的用例察觉不到。
  *
- * **必须排在上面那条之后**：两条同为 (0,2,0)，同权重后者胜。这一支里同一个失败模式
- * 已经出现过五次，这里是明知故犯地依赖源序，所以写出来。
+ * 带上 `.responsiveSider` 之后这一条是 (0,3,0)，**压得过上面那条 (0,2,0)，不再依赖源序**
+ * ——这一支里同权重后者胜的坑已经踩过五次，能不靠源序就不靠。
  */
-.root :global(.ant-layout-sider-collapsed)::after {
+.root .responsiveSider[data-collapsed='true']::after {
   top: var(--titlebar-inset, 0px);
 }
 

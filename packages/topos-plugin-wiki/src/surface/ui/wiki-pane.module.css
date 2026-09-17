@@ -336,6 +336,7 @@
   stroke-width: 3px;
   paint-order: stroke;
   pointer-events: none;
+  -webkit-user-select: none;
   user-select: none;
 }
 .graph g[role='button'] {

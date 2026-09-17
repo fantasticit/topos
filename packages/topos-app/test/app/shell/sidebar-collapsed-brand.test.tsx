@@ -148,4 +148,29 @@ describe('侧栏收起时的那枚按钮', () => {
 
     expect(toggleOf()?.getAttribute('aria-label')).toBe('收起侧边栏');
   });
+
+  /**
+   * **那条分隔线的判据，真的挂在渲染出来的那个节点上。**
+   *
+   * `layout.module.css` 用 `.responsiveSider[data-collapsed='true']::after` 决定收起时
+   * 让开窗口控件那一行（红绿灯）。这个判据横跨两层：样式表写选择器、`AppShell` 写属性。
+   * **两份读样式表文本的用例（`sidebar-divider` / `workspace-backdrop`）都看不见第二层**
+   * ——属性没透传、或者透传成了别的名字，那条线就原样横穿红绿灯，而它们仍然全绿。
+   *
+   * 这一条只补那半边：渲染一次，确认属性确实落在那个带 `.responsiveSider` 的节点上，
+   * 并且**两态的取值不同**（只断"属性在"的话，写死 `data-collapsed="true"` 也能骗过去）。
+   *
+   * 它守不住的：线在屏幕上到底避开没避开红绿灯。那由实机像素说，`sidebar-divider`
+   * 开头那段记着实测数。
+   */
+  it('收起态这个判据挂在真实渲染出来的侧栏节点上', () => {
+    for (const collapsed of [true, false]) {
+      cleanup();
+      draw(collapsed);
+      const sider = document.querySelector('[data-collapsed]');
+
+      expect(sider?.className).toContain('responsiveSider');
+      expect(sider?.getAttribute('data-collapsed')).toBe(String(collapsed));
+    }
+  });
 });
