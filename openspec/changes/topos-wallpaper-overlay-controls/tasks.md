@@ -42,9 +42,9 @@
       **越界照收**（判越界的是宿主那一侧，这里再写一遍就是两份实现然后漂移）；
       **`NaN` 与认不出写法的颜色当没给**——那一道守的是「这一层不许炸」，
       判据用的是 `isChannelHex`，与 `hexToChannel` 同一条正则。
-- [x] Red → Green：`snapshotKey` 拼进 `heroComposition`。
-      **Red 是真的**：三条「只改壁纸叠加也要记到盘上」全红（`expected 0 to be greater
-    than 0`）——同一套皮肤 id 不变，那次改动被当成重复跳过。
+- [x] Red → Green：`snapshotKey` 拼进 `heroComposition`。**Red 是真的**：三条
+      「只改壁纸叠加也要记到盘上」全红在 `expected 0 to be greater than 0`——
+      同一套皮肤 id 不变，那次改动被当成重复跳过。
 
 ## 4. 落地与界面（`@topos/app`）
 
