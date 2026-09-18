@@ -72,6 +72,13 @@ export function nativeWindowsTestPlansForChanges(
   portableManifestOnly?: boolean,
 ): TestPlan[];
 export function pnpmArgsForPlan(plan: TestPlan): string[];
+export function pnpmBatchesForPlan(plan: TestPlan, platform?: string): string[][];
+export function runPlan(
+  plan: TestPlan,
+  repoRoot: string,
+  invoke?: (root: string, args: string[], stdio: string) => { status: number | null },
+  platform?: string,
+): void;
 export function loadWorkspacePackages(repoRoot: string): WorkspacePackage[];
 export function changedFilesForPush(
   updates: readonly PushUpdate[],
