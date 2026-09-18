@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
+import { applyAppearance, DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import type { SkinManifest } from '@/shared/theme/skin.js';
 import { applyThemeTokens } from '@/shared/theme/theme-tokens.js';
 
@@ -451,5 +451,136 @@ describe('色调写法认不出的那一格当没给', () => {
     expect(() => {
       applyThemeTokens(root, skin, DEFAULT_APPEARANCE);
     }).not.toThrow();
+  });
+});
+
+/**
+ * **必填那四个色：认不出写法的整套主题不显示，而不是「当没给」。**
+ *
+ * 与色调、构图那几组**刻意不是同一种处置**。那几格是可选的，有明确的降级——丢掉
+ * 一格，界面落回缺省，用户看到的是一套少了点缀的主题。`accent` / `secondary` /
+ * `surface` / `text` 没有可落回的缺省：它们是 `skinToChannels` 的全部输入，缺一个
+ * 就什么都算不出。所以这里只有一种诚实的结果——这一套读不出来，不进清单。
+ *
+ * **`accentAlt` 走另一种**：它本来就是可选的，`skinToChannels` 对它明写着「没给就
+ * 退回主色」，那是一条真实存在的降级。
+ *
+ * **面板色比其余几个宽一档**：`parseSurface` 六位之外还收八位（末两位是 alpha），
+ * 其余三个只收六位。判据与解析共用一份（`isSurfaceHex` / `isChannelHex`），不在
+ * 这一侧另抄一条会漂移的正则。
+ *
+ * **这一组的皮肤都带壁纸，这是必需的**：`applyAppearance` 对不带壁纸的皮肤走
+ * `clearChannels` 提前返回，根本到不了 `skinToChannels`——用 `hero: null` 的话
+ * 「不抛」那几条断言全是空的。
+ */
+describe('必填色的写法', () => {
+  const GOOD = {
+    accent: '#E0B458',
+    secondary: '#7A86D8',
+    surface: '#171A2E',
+    text: '#F0E6C8',
+  };
+
+  function rowOf(id: string, colors: Record<string, unknown>): Record<string, unknown> {
+    return {
+      schemaVersion: 1,
+      id,
+      name: `主题 ${id}`,
+      origin: 'user',
+      appearance: 'dark',
+      hero: 'data:image/png;base64,aa',
+      colors,
+    };
+  }
+
+  async function listOf(rows: readonly Record<string, unknown>[]): Promise<{
+    readonly listed: readonly string[];
+    readonly skins: readonly SkinManifest[];
+  }> {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'desktop.settings') {
+        return { appearance: { scheme: 'dark' } };
+      }
+      if (method === 'desktop.skin.list') {
+        return rows;
+      }
+      return original(method, params);
+    };
+    let state = initialState();
+    const result = await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+    return { listed: result.listed, skins: state.skins };
+  }
+
+  it('四个色写法都认得出时照常进清单', async () => {
+    const { listed } = await listOf([rowOf('user-aa', GOOD)]);
+
+    expect(listed).toEqual(['user-aa']);
+  });
+
+  it.each([
+    ['accent', 'rebeccapurple'],
+    ['secondary', '#7A6'],
+    ['surface', 'rgba(23, 26, 46, 0.8)'],
+    ['text', '#F0E6C8FF'],
+  ])('%s 写法认不出时整套主题不进清单', async (key, bad) => {
+    const { listed } = await listOf([rowOf('user-aa', { ...GOOD, [key]: bad })]);
+
+    expect(listed).toEqual([]);
+  });
+
+  /**
+   * **面板色收八位**，这一条防的是这道过滤把带透明度的面板色一起误杀——本分支刚给
+   * 它放开的正是这一档。上一条 `it.each` 里 `text` 同样写成八位却被挡在外面，两条
+   * 合起来钉住「宽的只有面板色这一格」。
+   */
+  it('面板色的八位带透明度写法照常进清单，且落色板不抛', async () => {
+    const { listed, skins } = await listOf([rowOf('user-aa', { ...GOOD, surface: '#171A2ECC' })]);
+    const root = document.createElement('html');
+
+    expect(listed).toEqual(['user-aa']);
+    expect(() => {
+      applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: skins[0] as SkinManifest });
+    }).not.toThrow();
+  });
+
+  /**
+   * 这一条才是这道判定存在的理由，而且**它不是空断言**：坏的那一套今天进得了清单，
+   * 落色板时 `skinToChannels` → `parseHex` 当场抛，而调它的 effect 没有 try/catch。
+   * 一张坏主题炸掉的不是它自己，是整棵渲染树。
+   */
+  it('清单里混着一套坏的：坏的被丢，好的照常，逐套落色板都不抛', async () => {
+    const { listed, skins } = await listOf([
+      rowOf('user-bad', { ...GOOD, accent: 'rebeccapurple' }),
+      rowOf('user-ok', GOOD),
+    ]);
+    const root = document.createElement('html');
+
+    expect(listed).toEqual(['user-ok']);
+    for (const skin of skins) {
+      expect(() => {
+        applyAppearance(root, { ...DEFAULT_APPEARANCE, skin });
+      }, skin.id).not.toThrow();
+    }
+  });
+
+  it('accentAlt 写法认不出时当没给，整套主题照常进清单且落色板不抛', async () => {
+    const { listed, skins } = await listOf([rowOf('user-aa', { ...GOOD, accentAlt: '#7A6' })]);
+    const root = document.createElement('html');
+
+    expect(listed).toEqual(['user-aa']);
+    expect(skins[0]?.colors.accentAlt).toBeUndefined();
+    expect(() => {
+      applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: skins[0] as SkinManifest });
+    }).not.toThrow();
+  });
+
+  it('accentAlt 写法认得出时原样留着', async () => {
+    const { skins } = await listOf([rowOf('user-aa', { ...GOOD, accentAlt: '#7A86D8' })]);
+
+    expect(skins[0]?.colors.accentAlt).toBe('#7A86D8');
   });
 });

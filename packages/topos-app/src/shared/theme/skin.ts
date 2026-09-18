@@ -201,6 +201,16 @@ export function isChannelHex(value: string): boolean {
 }
 
 /**
+ * **`skinToChannels` 收不收这一个面板色写法。**
+ *
+ * 面板色比其余三个宽一档：`parseSurface` 六位之外还收八位（末两位是 alpha）。这里
+ * 复述的是它那两个分支，用的是同两条常量——照它的实际判据走，不另立一条。
+ */
+export function isSurfaceHex(value: string): boolean {
+  return HEX_ALPHA.test(value) || HEX.test(value);
+}
+
+/**
  * **半透明面板在这条路上怎么表达。**
  *
  * 这几个 token 存的是 HSL **通道**而不是完整颜色，因为组件写的是

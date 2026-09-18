@@ -6,6 +6,7 @@ import type {
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
 import {
   isChannelHex,
+  isSurfaceHex,
   nativeSkinOf,
   type SkinComposition,
   type SkinManifest,
@@ -175,10 +176,10 @@ function asSkin(value: unknown): SkinManifest | undefined {
     typeof row.id !== 'string' ||
     typeof row.name !== 'string' ||
     (row.appearance !== 'light' && row.appearance !== 'dark') ||
-    typeof palette.accent !== 'string' ||
-    typeof palette.secondary !== 'string' ||
-    typeof palette.surface !== 'string' ||
-    typeof palette.text !== 'string'
+    !isColor(palette.accent) ||
+    !isColor(palette.secondary) ||
+    !isPanelColor(palette.surface) ||
+    !isColor(palette.text)
   ) {
     return undefined;
   }
@@ -195,11 +196,31 @@ function asSkin(value: unknown): SkinManifest | undefined {
       surface: palette.surface,
       text: palette.text,
       // 可选通道**逐项挑，坏的一项当没给**——与下面那四组同一条：一个填错的第二
-      // 强调色让整套主题不显示，比让它落回主色坏得多。
-      ...(typeof palette.accentAlt === 'string' ? { accentAlt: palette.accentAlt } : {}),
+      // 强调色让整套主题不显示，比让它落回主色坏得多。写法同样要认得出，理由与
+      // 必填那四个一样（都进 `parseHex`），只是处置反过来：这一格有缺省可落。
+      ...(isColor(palette.accentAlt) ? { accentAlt: palette.accentAlt } : {}),
     },
     ...asExtras(row),
   };
+}
+
+/**
+ * **必填那四个色：写法认不出的整套主题不显示，不走「当没给」。**
+ *
+ * 与本文件里其余几处刻意不同形。可选的那些（色调、构图、`accentAlt`）都有明确的
+ * 降级——丢掉一格，界面落回缺省。这四个没有可落回的缺省：它们是 `skinToChannels`
+ * 的全部输入，缺一个就什么都算不出，于是唯一诚实的结果是这一套读不出来。
+ *
+ * 判据与解析共用一份（`isChannelHex` / `isSurfaceHex`），理由见那两个函数：写成
+ * 两份的话，某天放宽了一侧，另一侧会在「问过说行」之后照样抛。
+ */
+function isColor(value: unknown): value is string {
+  return typeof value === 'string' && isChannelHex(value);
+}
+
+/** 面板色宽一档：六位之外还收八位（末两位是 alpha），判据在 `isSurfaceHex`。 */
+function isPanelColor(value: unknown): value is string {
+  return typeof value === 'string' && isSurfaceHex(value);
 }
 
 /**
