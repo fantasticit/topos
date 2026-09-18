@@ -12,6 +12,7 @@ import { handleConnector, CONNECTOR_METHODS } from './connectors/rpc.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
 
 import { ASSET_METHODS, handleAsset } from './asset-rpc.js';
+import { storedSkinOf } from './control-skin-params.js';
 import { failWorkspace, HostError, isHostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import {
@@ -56,7 +57,6 @@ import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-
 import type { DesktopAppearance } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { contextUsage } from './context-usage-rpc.js';
-import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
 import { handleTeam } from './team-rpc.js';
 import { AGENT_METHODS, handleAgent } from './agent-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
@@ -191,7 +191,7 @@ const METHODS: Record<string, MethodHandler> = {
     writeBool(host.process.home, 'keepAwake', requiredBoolean(params, 'enabled')),
   'desktop.remember-client-notifications': (host, params) =>
     writeBool(host.process.home, 'clientNotifications', requiredBoolean(params, 'enabled')),
-  'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(params)),
+  'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(host.process.home, params)),
   'desktop.skin.list': (host) => host.listSkins(),
   'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
@@ -716,44 +716,6 @@ function appearancePatchOf(params: Record<string, unknown>): DesktopAppearance {
     ...(typeof params.fontSmoothing === 'boolean' ? { fontSmoothing: params.fontSmoothing } : {}),
   };
 }
-
-function storedSkinOf(params: Record<string, unknown>): StoredSkin {
-  const colors = asRecord(params.colors, 'colors');
-  return {
-    schemaVersion: 1,
-    id: requiredString(params, 'id'),
-    name: requiredString(params, 'name'),
-    origin: 'user',
-    appearance: params.appearance === 'dark' ? 'dark' : 'light',
-    /*
-     * **`null` 是「没有壁纸」，不是非法参数。**
-     *
-     * `desktop.skin.list` 回的就是这个形状（`readUserSkin` 把没有壁纸的那份读成
-     * `hero: null`），而客户端最自然的一条路正是「列出来、改两笔、再存回去」。
-     * 从前这里只写 `optionalString(...) ?? null`——那句 `?? null` 永远轮不到执行，
-     * 因为 `optionalString` 撞上 `null` 先抛了：一份合法的皮肤原样存回去会被拒，
-     * 而用户看到的只是「存不下去」。
-     */
-    hero: params.hero === null ? null : (optionalString(params, 'hero') ?? null),
-    colors: {
-      accent: requiredString(colors, 'accent'),
-      secondary: requiredString(colors, 'secondary'),
-      surface: requiredString(colors, 'surface'),
-      text: requiredString(colors, 'text'),
-    },
-    /*
-     * **排版与色调那四组要原样带过去。**
-     *
-     * 界面最自然的一条路是「列出来、改两笔、再存回去」（`pushAppearance` 就是
-     * `desktop.skin.save({ ...state.skin })`）。这里挑不干净的话，用户在设置里动一下
-     * 字号，模型刚给这套主题配的等宽字体就被那次保存悄悄抹掉了——盘上不留痕迹，
-     * 界面上也没有一个字。挑的规矩由插件那一份（`pickThemeExtras`）说了算，
-     * 值合不合规随后由 `writeUserSkin` 判，这里不重写一遍。
-     */
-    ...pickThemeExtras(params),
-  };
-}
-
 function failure(id: string | number | null, error: unknown): JsonRpcResponse {
   if (isHostError(error)) {
     return rpcFailure(id, error.rpcCode, error.message, { ...error.details, code: error.code });

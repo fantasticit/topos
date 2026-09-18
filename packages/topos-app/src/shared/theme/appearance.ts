@@ -6,6 +6,7 @@ import {
   skinToChannels,
   userSkinOf,
   type PixelBuffer,
+  type SkinComposition,
   type SkinManifest,
 } from './skin.js';
 import { applyThemeTokens } from './theme-tokens.js';
@@ -92,6 +93,7 @@ export function applyAppearance(
     root.dataset.bgImage = 'off';
     root.dataset.bgMask = 'off';
     root.style.removeProperty('background-image');
+    clearHeroComposition(root);
     if (appearance.skin.origin === 'native' && appearance.skin.id !== NATIVE_SKIN.id) {
       root.dataset.nativeStyle = nativeStyleKey(appearance.skin);
       writeChannels(root, appearance.skin.colors, scheme);
@@ -117,7 +119,47 @@ export function applyAppearance(
    * （WebKit，没有）；而换一张小图两边都好，所以它只挑大图。
    */
   root.style.setProperty('background-image', `url(${JSON.stringify(hero)})`);
+  writeHeroComposition(root, appearance.skin.heroComposition);
   writeChannels(root, appearance.skin.colors, scheme);
+}
+
+/**
+ * 焦点缺省落在正中——与 `tokens.css` 里那条写死的 `background-position: center`
+ * 同一个点。只给了一个轴的主题，另一个轴按它补上。
+ */
+const HERO_FOCUS_CENTER = 0.5;
+
+/**
+ * 把构图写到根节点上。**位置走自定义属性，图不走**：位置是一个几十字节的百分比串，
+ * 离 Chromium 那条 2 MiB 硬上限差着六个数量级（图为什么不能走，见上面那段）。
+ *
+ * **两个轴总是一起写**：只写一格的话，另一格那条 `calc(var(--hero-focus-y) * 100%)`
+ * 引用不到值，整条 `background-position` 当场作废而 CSS 不报错——现象是壁纸跳回左上角。
+ */
+function writeHeroComposition(root: HTMLElement, composition: SkinComposition | undefined): void {
+  if (composition === undefined) {
+    clearHeroComposition(root);
+    return;
+  }
+  root.dataset.heroFocus = 'on';
+  root.style.setProperty('--hero-focus-x', String(composition.focusX ?? HERO_FOCUS_CENTER));
+  root.style.setProperty('--hero-focus-y', String(composition.focusY ?? HERO_FOCUS_CENTER));
+  if (composition.safeArea === 'left') {
+    root.dataset.heroSafeArea = 'left';
+    return;
+  }
+  delete root.dataset.heroSafeArea;
+}
+
+/**
+ * **给了就写、没给就撤。** 本仓在这条上栽过：内联样式压过一切，上一套主题留下的那
+ * 几格会让样式表里的缺省永远轮不到生效，而没有任何一处报错。
+ */
+function clearHeroComposition(root: HTMLElement): void {
+  delete root.dataset.heroFocus;
+  delete root.dataset.heroSafeArea;
+  root.style.removeProperty('--hero-focus-x');
+  root.style.removeProperty('--hero-focus-y');
 }
 
 function writeChannels(

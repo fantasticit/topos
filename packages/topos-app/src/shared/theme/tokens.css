@@ -49,6 +49,13 @@
    */
   --sidebar-surface: var(--background);
   /*
+   * **展开态侧栏有多宽。** 唯一的消费者是壁纸的左侧安全区那条 `calc()`（下面「壁纸
+   * 怎么铺」一节）——窗口里那条侧栏自己的宽度由 `AppShell` 的 `SIDEBAR_WIDTH` 给，
+   * antd 的 `Sider` 收的是一个数不是一条 CSS 声明。两处必须是同一个数，
+   * 有用例钉着（`hero-composition.test.ts`）。
+   */
+  --sidebar-w: 236px;
+  /*
    * **侧栏里那些次要文字的颜色。**
    *
    * 侧栏比正文暗一档之后，同一个透明度压出来的对比度跟着掉——用户报的「侧边文字在
@@ -762,6 +769,60 @@ html {
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+}
+
+/*
+ * **焦点：主题说得出主体在这张图的哪一点。**
+ *
+ * 上面那条 `center` 是写死的焦点。窗口从 16:9 拉成竖窄条是常态，而 `cover` 只会把
+ * 两侧裁掉——主体不在正中的主题，第一个被裁的就是它。`background-position` 的百分比
+ * 是**对齐**语义（偏移 = 盒长 − 图长，再乘这个比例），所以这条式子的结果是
+ * **主体最终落在窗口宽度的 `focusX` 处，与图被放大了多少无关**。
+ *
+ * **搬的是位置，不是图**：位置是一个几十字节的百分比串，离 Chromium 自定义属性那条
+ * 2 MiB 硬上限差着六个数量级；图仍旧由 `applyAppearance` 直设，理由见上一段。
+ *
+ * **不给构图的主题一个属性都不会被写下去**，于是它走的仍然是上面那条 `center`——
+ * 本次改动对既有主题逐位无影响，`hero-composition.test.ts` 钉着这一条。
+ */
+html[data-hero-focus='on'] {
+  background-position: calc(var(--hero-focus-x) * 100%) calc(var(--hero-focus-y) * 100%);
+}
+
+/*
+ * **安全区：把水平参考系从整扇窗换成侧栏右边那一块。**
+ *
+ * 加一个长度，就是在对齐之后再平移一段，于是焦点落到 `侧栏宽 + (窗宽 − 侧栏宽) × focusX`。
+ *
+ * **它保证的是焦点落在侧栏之外，不是整块主体不被遮挡**：清单里没有「主体多大」这一项，
+ * `focusX` 很小时主体左半边仍会压着侧栏一点。要彻底避开得再收一个半径字段——
+ * 一个字段换一档边缘情形，不收（design 决定五）。
+ *
+ * **收起态与紧凑窗口按展开态的宽度让**：那两档侧栏更窄或压根不占位，于是这里让多了。
+ * 让多了的结果是焦点更靠右一点，仍在侧栏之外；按当下宽度算则要把侧栏状态一路捅到
+ * 根元素上，而那是布局的事，不该由壁纸拖着走。
+ */
+html[data-hero-focus='on'][data-hero-safe-area='left'] {
+  background-position: calc(
+      var(--hero-focus-x) * 100% + var(--sidebar-w) * (1 - var(--hero-focus-x))
+    )
+    calc(var(--hero-focus-y) * 100%);
+}
+
+/*
+ * **让开侧栏是靠平移，而平移会在最左边留一条露底的窄带。**
+ *
+ * 窗口比图还扁时 `cover` 没有水平余量（图宽正好等于窗宽），平移多少就露多少。这条带子
+ * 宽 `(窗宽 − 图宽) × focusX + 侧栏宽 × (1 − focusX)`，前一项恒不为正，所以**它永远不宽于
+ * 侧栏本身**，落在侧栏自己的宽度之内。这不是可以消掉的缺陷：没有余量时，任何把焦点
+ * 右推的做法都要从左边借这段距离。
+ *
+ * 但侧栏在壁纸那一档只刷了一层薄纱（`layout.module.css`），带子会透出来。补一层
+ * `--background` 垫底，露出来的就是主题自己的底色，而不是画布白——**图盖住的地方
+ * 这一层看不见**，所以它只在真的露了底时才有意义。
+ */
+html[data-bg-image='on'][data-hero-safe-area='left'] {
+  background-color: hsl(var(--background));
 }
 
 /*

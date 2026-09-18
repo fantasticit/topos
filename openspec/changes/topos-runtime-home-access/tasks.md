@@ -27,5 +27,5 @@
 - **沙箱档位在落盘的会话事件里一个字都没有**（review 补记，这是与 `PLUGIN_UNCONFINED` 真正不同级的地方）。危险档的两条 notice 只进帧流，`journalOf` 不写 `EventStore`，**重启后一条都不剩**；而 `RunStartedEvent` 只有 `runId` / `sessionId`，`grep 'sandboxMode|deploymentMode' src/session/ src/loop/run.ts` 零命中。
   对照：插件的启用集合是 DocStore 里的具名文档，「用户明知本机拦不住仍启用了它」这件事是**落盘的**；危险档没有任何对应物。于是「昨天那次删库是不是在无沙箱下跑的」这个问题，会话日志答不出来。要真正补上得给 `run.started` 抬一个次版本字段。
 - **RPC 边界不保证「用户当场表态」**（review 补记）。界面的二次确认是**可用性控件，不是安全控件**：`session.submit` 的 RPC 直接收 `sandboxMode`，任何连上来的客户端都能直接给危险档。RPC 边界靠的是 token。`types.ts` 那段注释现在写的是「它只能是此刻这个人为这一次提交做的决定」——那句话对界面成立，对 RPC 不成立。
-- **落盘后的坏主题不再复查。** 对比度门槛只在 `theme_save` 把关；用户手写的、或旧版本存下的低对比度主题，`theme_apply` 照切不误。
+- **落盘后的坏主题不再复查。** 对比度门槛在两条写入路径上把关（`theme_save` 与 `desktop.skin.save`）；用户手写的、或旧版本存下的低对比度主题，`theme_apply` 照切不误。
 - **没有 CI。** 以上全部门禁都是本地钩子，一个 `--no-verify` 就能绕过。

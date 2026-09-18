@@ -2,9 +2,34 @@ import { THEME_ROLES, type ColorScheme, type Surface, type ThemeRole } from './t
 
 export interface SkinColors {
   readonly accent: string;
+  /**
+   * **第二强调色，可选。**
+   *
+   * `accent` 与 `brand` 是两个独立的 role，**但那个位置从来没被填过第二个值**——
+   * 内置材质与用户主题两格填的都是同一个颜色。（这里一度写成「内置材质给的是不同值」，
+   * 那是把「亮档 vs 暗档」读成了「accent vs brand」；两档内部两者一直相等。）
+   * 不给时照旧退回 `accent`，也就是今天的行为。
+   */
+  readonly accentAlt?: string | undefined;
   readonly secondary: string;
   readonly surface: string;
   readonly text: string;
+}
+
+/**
+ * 壁纸构图：主体在图上的哪一点，要不要把那一点让开侧栏。
+ *
+ * **它是 `hero` 的邻居而不是它的子字段**——`hero` 在这一侧是一段 data URL，
+ * 一个字符串挂不下三个数。落到屏幕上是根元素的 `background-position`
+ * （`appearance.ts` 写属性、`tokens.css` 写式子），不是 `object-position`：
+ * 壁纸不是一个 `<img>`。
+ *
+ * 两个轴各自可缺省，缺的那个按正中算——也就是今天那条写死的 `center`。
+ */
+export interface SkinComposition {
+  readonly focusX?: number | undefined;
+  readonly focusY?: number | undefined;
+  readonly safeArea?: 'none' | 'left' | undefined;
 }
 
 /** 主题自带的字体栈。**各自可缺省**：只想换等宽字体的主题不必把正文字体也抄一遍。 */
@@ -37,6 +62,7 @@ export interface SkinManifest {
   readonly typeScale?: number | undefined;
   readonly radius?: Readonly<Record<string, number>> | undefined;
   readonly tones?: Readonly<Record<string, string>> | undefined;
+  readonly heroComposition?: SkinComposition | undefined;
 }
 
 function idFromHero(hero: string): string {
@@ -120,6 +146,8 @@ export function nativeStyleKey(skin: SkinManifest): string {
 
 const FALLBACK_ACCENT: readonly [number, number, number] = [36, 201, 215];
 const HEX = /^#[0-9A-F]{6}$/i;
+/** 面板色**只此一个通道**收得下透明度，末两位是 alpha（判定在 `@topos/plugin-app-theme`）。 */
+const HEX_ALPHA = /^#[0-9A-F]{8}$/i;
 
 type Rgb = readonly [number, number, number];
 
@@ -162,23 +190,104 @@ export function hexToChannel(hex: string): string {
   return rgbToChannel(parseHex(hex));
 }
 
+/**
+ * **`hexToChannel` 收不收这一个写法**——想在它抛之前先问一句的调用方用这个。
+ *
+ * 与 `parseHex` 共用同一条 `HEX`，不在别处重抄：判据写成两份的话，某天放宽了一侧，
+ * 另一侧就会在「问过说行」之后照样抛，而没有任何东西会红。
+ */
+export function isChannelHex(value: string): boolean {
+  return HEX.test(value);
+}
+
+/**
+ * **`skinToChannels` 收不收这一个面板色写法。**
+ *
+ * 面板色比其余三个宽一档：`parseSurface` 六位之外还收八位（末两位是 alpha）。这里
+ * 复述的是它那两个分支，用的是同两条常量——照它的实际判据走，不另立一条。
+ */
+export function isSurfaceHex(value: string): boolean {
+  return HEX_ALPHA.test(value) || HEX.test(value);
+}
+
+/**
+ * **半透明面板在这条路上怎么表达。**
+ *
+ * 这几个 token 存的是 HSL **通道**而不是完整颜色，因为组件写的是
+ * `hsl(var(--card) / 0.14)` 那种形式。面板色收得下 alpha 之后，有两种落法：
+ *
+ *  1. 继续输出三通道、另开一个 `--card-alpha`——那么全仓每一处 `hsl(var(--card))` 都不会
+ *     变透，要逐个改成 `hsl(var(--card) / var(--card-alpha))`，而它们里绝大多数**不是**
+ *     面板（终端底、芯片、骨架屏……），改完之前这个通道一个像素都不影响界面；
+ *  2. **通道串自己带上 alpha**（选的这条）——全仓一处不改就都跟着透了。
+ *
+ * 代价是 `hsl(var(--card) / 0.9)` 会变成 `hsl(H S% L% / A / 0.9)`，**整条声明作废**，
+ * 而作废的现象是那块颜色回到继承值、不是报错。全仓这样的写法只有 3 处（两处在
+ * `ui-material.css`、一处在 `layout.module.css`），已经换成 `color-mix`——那个写法与
+ * 面板自己的 alpha 叠得起来，而且再加新的消费点时不会重新踩上。
+ *
+ * **只有 `card` 带 alpha。** 兜底那一层必须是实色：它正是对比度门槛合成到的底色，
+ * 也是壁纸之下最后一层。分割线同理——1px 的发丝线再透一次就没了。
+ */
 export function skinToChannels(
   colors: SkinColors,
   appearance: ColorScheme,
 ): Record<ThemeRole, string> & { readonly subtle: string } {
-  const surface = parseHex(colors.surface);
+  const [panel, alpha] = parseSurface(colors.surface);
   const accent = parseHex(colors.accent);
   const secondary = parseHex(colors.secondary);
   const text = parseHex(colors.text);
-  const background = mixRgb(surface, [0, 0, 0], appearance === 'light' ? 0.06 : 0.22);
+  const background = mixRgb(panel, [0, 0, 0], appearance === 'light' ? 0.06 : 0.22);
+  /*
+   * 派生通道吃的是**合成之后那层底**：半透明面板上的一条分割线，眼睛看到的是它压在
+   * 合成底色上的样子，按面板原色派生会得到一条与周围对不上的线。alpha 满格时这一步
+   * 是恒等的，于是今天每一份不透明主题的八个通道逐位不变。
+   */
+  const surface = alpha >= 1 ? panel : overRgb(panel, background, alpha);
+  /*
+   * **`brand` 吃第二强调色**，而 `brand` 正是 antd 的 `colorPrimary` / `colorLink` 与主按钮
+   * 实际用的那个（`antd-theme.ts`）。
+   *
+   * **所以「主色给按钮与选中态」是错的**，这里原先就是这么写的：给了第二强调色之后，
+   * 按钮与链接用的是**它**，而 `accent` 在界面上几乎没有落点了（一条 `inset 2px` 描边，外加
+   * automation 插件面上一处边框色）。
+   *
+   * **选中态两个都不沾边**，而且它不止一路。按落点记，别按组件类别记：
+   *
+   *  - **本仓自己画的行** → `--active-bg`。注意它**两档取值不同**：亮档是
+   *    `foreground` 11% 叠加，暗档是**硬编码的白** 14%，不吃 `foreground`
+   *    （`tokens.css` 里那两条）。所以自定义主题的正文色影响不了暗档的选中底。
+   *  - **antd 的 `controlItemBgActive` / `optionSelectedBg` / `colorPrimaryBg`** → `fill`。
+   *  - **antd 的 `Menu` 与 `Segmented` 的 `itemSelectedBg`** → `muted`（沾的是 `secondary`）。
+   *
+   * **这里不写「共几处」**：那种数字注定过期，而且这一条已经因此错过两次——两次都是
+   * 只数了 `topos-app`、漏掉同样吃这份 `tokens.css` 的插件面。要数就当场
+   * `grep -rn "var(--active-bg)"`。
+   *
+   * 主题没给第二强调色时退回主色，与今天逐位相同。
+   */
+  const brand = colors.accentAlt === undefined ? accent : parseHex(colors.accentAlt);
   return {
     background: rgbToChannel(background),
     foreground: rgbToChannel(text),
     muted: rgbToChannel(mixRgb(surface, secondary, 0.16)),
     accent: rgbToChannel(accent),
-    card: rgbToChannel(surface),
-    border: rgbToChannel(mixRgb(surface, accent, 0.32)),
-    brand: rgbToChannel(accent),
+    card: alphaChannel(rgbToChannel(panel), alpha),
+    /*
+     * **分割线由表面色混文字色得到，不混主色。**
+     *
+     * 从前这里掺 32% 主色，于是一套主色是橙红的主题，界面上每一条分隔线都泛橙。
+     * 压测 50 份外部主题：36 份的派生边框饱和度明显高于作者手定的那条线（饱和度差
+     * 中位 +0.215），而 32 份的作者本来就把它定成近中性——**绝对多数真实主题作者
+     * 不要彩色分割线，而那条公式让他们没得选**。这不是精度问题，是方向问题。
+     *
+     * 改成跟着明暗走而不跟着色相走，与下面 `fill` / `fillHover` 那条同源——那里的
+     * 顾虑（「皮肤的主色是从图里提出来的，派生出来的浅色调可能是任意深浅」）在这一处
+     * 同样成立，只是当初漏了。0.14 由压测定：派生值与作者手定的 `line` 的中位差从
+     * 41.3 降到 13.8，落进「肉眼几乎分不出」那一档。
+     */
+    border: rgbToChannel(mixRgb(surface, text, 0.14)),
+    brand: rgbToChannel(brand),
     subtle: rgbToChannel(mixRgb(surface, text, 0.62)),
   };
 }
@@ -188,15 +297,22 @@ export function surfaceFromSkin(colors: SkinColors, appearance: ColorScheme): Su
   const roles = Object.fromEntries(
     THEME_ROLES.map((role) => [role, `hsl(${channels[role]})`]),
   ) as Record<ThemeRole, string>;
+  const [panel, alpha] = parseSurface(colors.surface);
+  const background = mixRgb(panel, [0, 0, 0], appearance === 'light' ? 0.06 : 0.22);
+  const surface = alpha >= 1 ? panel : overRgb(panel, background, alpha);
+  const text = parseHex(colors.text);
   return {
     ...roles,
     subtle: `hsl(${channels.subtle})`,
     /*
      * 弱底由**表面色混文字色**得到，而不是让组件库从主色派生：皮肤的主色是从图里
      * 提出来的，派生出来的"浅色调"可能是任意深浅——选中项因此可能变成深底配深字。
+     *
+     * 混的是**合成之后那层底**而不是面板原色，理由同 `skinToChannels`：弱底是压在
+     * 面板上的一块实底，它要与眼睛看到的面板对得上。
      */
-    fill: `hsl(${rgbToChannel(mixRgb(parseHex(colors.surface), parseHex(colors.text), 0.08))})`,
-    fillHover: `hsl(${rgbToChannel(mixRgb(parseHex(colors.surface), parseHex(colors.text), 0.14))})`,
+    fill: `hsl(${rgbToChannel(mixRgb(surface, text, 0.08))})`,
+    fillHover: `hsl(${rgbToChannel(mixRgb(surface, text, 0.14))})`,
   };
 }
 
@@ -267,6 +383,39 @@ function hexOf(rgb: Rgb): string {
     )
     .join('')
     .toUpperCase()}`;
+}
+
+/**
+ * 面板色。**六位与八位都收**，八位的末两位是 alpha——判定在
+ * `@topos/plugin-app-theme` 那一侧，本函数只负责读得出来。
+ */
+function parseSurface(hex: string): readonly [Rgb, number] {
+  if (HEX_ALPHA.test(hex)) {
+    const value = Number.parseInt(hex.slice(1, 7), 16);
+    const rgb: Rgb = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+    return [rgb, Number.parseInt(hex.slice(7), 16) / 255];
+  }
+  return [parseHex(hex), 1];
+}
+
+/** 把半透明色合成到兜底色上。**alpha 满格时逐字节等于前景色本身**。 */
+function overRgb(front: Rgb, back: Rgb, alpha: number): Rgb {
+  return [
+    front[0] * alpha + back[0] * (1 - alpha),
+    front[1] * alpha + back[1] * (1 - alpha),
+    front[2] * alpha + back[2] * (1 - alpha),
+  ];
+}
+
+/**
+ * 给一条通道串挂上透明度。**满格时一个字符都不加**——不透明主题写出来的那八条
+ * 自定义属性要与改动之前逐字节相同，`hsl(var(--card) / 0.14)` 那类写法才不会变形。
+ *
+ * 三位小数：`#…D1` 的 alpha 是 209/255 = 0.8196…，原样写进 CSS 是一串噪音，
+ * 而这道精度远细于任何肉眼能分辨的透明度差。
+ */
+function alphaChannel(channel: string, alpha: number): string {
+  return alpha >= 1 ? channel : `${channel} / ${String(Number(alpha.toFixed(3)))}`;
 }
 
 function parseHex(hex: string): Rgb {
