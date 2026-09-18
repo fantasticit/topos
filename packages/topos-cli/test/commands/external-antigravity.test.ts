@@ -16,6 +16,19 @@ it('CLI无主模型运行Antigravity并从保存的绑定恢复，不重复创�
       if (options.command !== 'agy') {
         return native.launch(options);
       }
+      if (options.args[0] === '--help') {
+        options.stdout(
+          Buffer.from(
+            '--input-format --output-format --conversation --dangerously-skip-permissions --add-dir --model --effort',
+          ),
+        );
+        return {
+          exited: Promise.resolve({ code: 0 }),
+          write: async () => {},
+          end() {},
+          stop: async () => {},
+        };
+      }
       launches.push([...options.args]);
       let finish!: (exit: { code: number }) => void;
       const emit = (value: unknown) => options.stdout(Buffer.from(`${JSON.stringify(value)}\n`));
