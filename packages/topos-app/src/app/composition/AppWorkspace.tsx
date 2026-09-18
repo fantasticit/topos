@@ -55,6 +55,7 @@ import {
   useComposeHandlers,
   useDiagnosticsWithRuns,
   useHistoricalColumns,
+  useInputHistory,
   useLaunchpadAssets,
   useLocalPagePreview,
   useRetrievalPorts,
@@ -407,6 +408,7 @@ export function AppWorkspace(props: AppProps) {
   const historicalColumns = useHistoricalColumns(historicalRuns);
   const subagentLog = useSubagentLogPort(bridge, state.workspaceId, state.currentSessionId);
   const onOpenLocalPage = useLocalPagePreview(state.currentSessionId, liveDispatch);
+  const inputHistory = useInputHistory((transcript ?? emptyTranscript()).rows);
   const composeHandlers = useComposeHandlers(
     bridge,
     workspaceId,
@@ -578,6 +580,7 @@ export function AppWorkspace(props: AppProps) {
             }
             composer={
               <AppComposerDock
+                inputHistory={inputHistory}
                 externalBinding={external.binding}
                 recipients={external.recipients}
                 externalTasks={external.binding ? external.taskCards : undefined}

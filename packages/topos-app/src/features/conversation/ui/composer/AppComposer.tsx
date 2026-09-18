@@ -276,6 +276,8 @@ function activeFileNeedle(cursorText: string, dismissedAt: string | undefined) {
 }
 
 export function AppComposer(props: {
+  /** 这条会话里用户说过的话；原样交给编辑器，上下键翻（`composer-history.ts`）。 */
+  history?: readonly string[] | undefined;
   recipients?: ComposerRecipients | undefined;
   thinkingControl?: import('react').ReactNode;
   thinkingValue?: string | undefined;
@@ -837,6 +839,7 @@ export function AppComposer(props: {
                 <ComposerEditor
                   ref={editorRef}
                   text={draft}
+                  history={props.history}
                   placeholder={composerPlaceholder(teamAgents.length > 0)}
                   onChange={(text) => {
                     initializedRecipient.current = true;

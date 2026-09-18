@@ -44,6 +44,8 @@ export interface ComposerDockProps {
   readonly recipients?: import('@/shared/lib/recipient.js').ComposerRecipients | undefined;
   readonly beforeComposer?: import('react').ReactNode;
   readonly thinking: { value: string | undefined; onChange: (value: string | undefined) => void };
+  /** 这条会话里用户说过的话，输入框里按上下键翻（`inputHistoryOf`）。 */
+  readonly inputHistory?: readonly string[] | undefined;
   readonly state: ComposerState;
   readonly dispatch: (action: ComposerAction) => void;
   readonly placement: 'launchpad' | 'transcript' | 'hidden';
@@ -153,6 +155,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
       {props.queue === undefined ? null : <ComposerQueue {...props.queue} />}
       <AppComposer
         key={composerKey}
+        history={props.inputHistory}
         recipients={queuedRecipientsOf(props)}
         workspaceId={state.workspaceId}
         sandboxMode={state.sandboxMode}
