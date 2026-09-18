@@ -551,6 +551,49 @@
   color: hsl(var(--tone-rose));
 }
 
+/*
+ * **只有"进行中"那一档转。**
+ *
+ * 这一枚此前是静止的，而它用的字形是 `CircleNotch`——一个缺了口的圆。静止时那个缺口
+ * 不表达任何东西：转录里那份任务清单卡用的是**同一个字形**且一直在转
+ * （`process-card.module.css` 的 `.spin`），于是同一个图形在同一个产品里说了两句话。
+ *
+ * **动效只表达状态，不做装饰**：排队中、待确认、失败三档一律不动。前两档等的是别人
+ * （调度器、用户），失败是终态；让它们也转，屏幕上就再也读不出"哪几条真的在跑"。
+ *
+ * 参数与转录里那一处逐字相同（1.2s 线性无限循环）：**同一件事只允许有一套参数**，
+ * 两处各定一套的结果是同一屏上两枚转速不同的圈。
+ *
+ * Motion 三帧：① 起点＝静止的缺口圆；② 匀速整圈旋转，顺时针，线性无缓动——它表达的是
+ * "一直在进行"，不是一次有始有终的过渡；③ 状态一落到别的档，字形当场换掉（空闲则整枚
+ * 不画），不留残余转动。
+ */
+.status[data-status='running'] svg {
+  animation: sidebar-status-spin 1.2s linear infinite;
+}
+
+@keyframes sidebar-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/*
+ * **减少动态效果版：撤掉旋转，状态一档不丢。**
+ *
+ * 「旋转是运动，换形是状态」（`rules/ux-design-principles.md` §3.3）——这一屏撤得起，
+ * 是因为四档本来就各有自己的**字形**（缺口圆 / 时钟 / 对话气泡 / 圆圈叹号）与自己的
+ * 色调，两者都不依赖动效。所以这里不必再补一个替代记号：撤掉之后能读到的东西与撤掉
+ * 之前逐档相同，只是少了"它正在转"这一层强调。
+ *
+ * 不写 `animation-duration: 0.01ms` 那种"假装还有动画"的写法。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .status[data-status='running'] svg {
+    animation: none;
+  }
+}
+
 .row:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
