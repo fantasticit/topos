@@ -22,25 +22,12 @@ import { createFakeHost } from '../fake-host.js';
 
 afterEach(cleanup);
 
-/**
- * **轮询的截止时间要自己给。**
- *
- * `waitFor` 的缺省截止是 1 秒，而这一条要先把整个 `App` 渲染出来再去找输入坞里的
- * 那颗按钮——满负载下（本仓全量是四个 worker 并行）一秒不够，实测红过一次。
- * 这不是「睡够 N 毫秒再断言」：它仍然是一有就走，只是把截止线放到了负载下也够用的
- * 位置。红了就是真的有问题，才是门禁该有的样子。
- */
-const DEADLINE = 8_000;
-
 async function find(selector: string): Promise<HTMLElement> {
-  return await waitFor(
-    () => {
-      const found = document.querySelector<HTMLElement>(selector);
-      expect(found, selector).not.toBeNull();
-      return found as HTMLElement;
-    },
-    { timeout: DEADLINE },
-  );
+  return await waitFor(() => {
+    const found = document.querySelector<HTMLElement>(selector);
+    expect(found, selector).not.toBeNull();
+    return found as HTMLElement;
+  });
 }
 
 it('从模型选择器里点「配置自定义模型」，设置停在模型那一页', async () => {
