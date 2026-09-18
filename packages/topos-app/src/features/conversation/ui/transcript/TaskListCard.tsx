@@ -1,5 +1,5 @@
 import { Flex, Tag, Tooltip, Typography } from 'antd';
-import { Check, CircleAlert, Loader, TriangleAlert } from 'lucide-react';
+import { Check, CircleNotch, Warning, WarningCircle } from '@phosphor-icons/react';
 
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
 import { workTitleOf } from '@/features/conversation/model/transcript/transcript-work.js';
@@ -58,7 +58,11 @@ export function TaskListCard(props: { rows: readonly GuiRow[] }) {
 }
 
 function TaskListIcon(props: { running: boolean }) {
-  return props.running ? <Loader size={14} className={styles.spin ?? ''} /> : <Check size={14} />;
+  return props.running ? (
+    <CircleNotch size={14} className={styles.spin ?? ''} />
+  ) : (
+    <Check size={14} />
+  );
 }
 
 /*
@@ -114,12 +118,12 @@ function blockedLabelOf(rows: readonly GuiRow[], row: GuiRow): string | undefine
  */
 function TaskMark(props: { status: string | undefined; done: boolean }) {
   if (props.status === 'blocked') {
-    return <TriangleAlert size={13} />;
+    return <Warning size={13} />;
   }
   if (props.status === 'failed') {
-    return <CircleAlert size={13} />;
+    return <WarningCircle size={13} />;
   }
-  return props.done ? <Check size={13} /> : <Loader size={13} className={styles.spin ?? ''} />;
+  return props.done ? <Check size={13} /> : <CircleNotch size={13} className={styles.spin ?? ''} />;
 }
 
 function TaskItem(props: { row: GuiRow; rows: readonly GuiRow[] }) {

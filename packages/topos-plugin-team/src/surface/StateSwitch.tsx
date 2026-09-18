@@ -1,5 +1,5 @@
 import { Switch } from 'antd';
-import { Check, X } from 'lucide-react';
+import { Check, X } from '@phosphor-icons/react';
 
 import styles from './collaboration-pane.module.css';
 

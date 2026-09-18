@@ -73,6 +73,31 @@ describe('四组新字段逐项点名', () => {
   });
 });
 
+describe('色板上的可选通道', () => {
+  it('不认识的通道说得出是哪一个，而不是笼统一句「色板非法」', () => {
+    expect(problemOf({ ...DRAFT, colors: { ...DRAFT.colors, panelAlt: '#223344' } })).toContain(
+      'panelAlt',
+    );
+  });
+
+  it('第二强调色不合规时点名 colors.accentAlt，而不是让模型把四个色值挨个换一遍', () => {
+    expect(problemOf({ ...DRAFT, colors: { ...DRAFT.colors, accentAlt: '#FFF' } })).toContain(
+      'colors.accentAlt',
+    );
+  });
+
+  it('给了就原样落进待写的那份清单；不给就不出现这个键', () => {
+    const dressed = checkThemeDraft({
+      ...DRAFT,
+      colors: { ...DRAFT.colors, accentAlt: '#ff4d4f' },
+    });
+
+    expect(dressed.ok && dressed.theme.colors.accentAlt).toBe('#FF4D4F');
+    const bare = checkThemeDraft(DRAFT);
+    expect(bare.ok && 'accentAlt' in bare.theme.colors).toBe(false);
+  });
+});
+
 describe('壁纸：模型给的是一条引用，不是几 MB 的 base64', () => {
   it('给了引用就把它单独交出来，而清单里的 hero 仍是空的——图还没取到手', () => {
     const checked = checkThemeDraft({ ...DRAFT, hero: 'out/ocean.png' });

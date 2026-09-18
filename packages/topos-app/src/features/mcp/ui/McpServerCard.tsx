@@ -1,5 +1,5 @@
 import { Alert, Button, Popover, Tag } from 'antd';
-import { Eye, MoreHorizontal, Pencil, Power, PowerOff, Trash2, Wrench } from 'lucide-react';
+import { DotsThree, Eye, Pencil, Power, Trash, Wrench } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import { confirmOverlay } from '../../../shared/ui/AppOverlay.js';
 
@@ -76,9 +76,19 @@ export function McpServerCard(props: {
     });
   };
   const headingId = `mcp-server-${props.server.id}`;
+  /*
+   * **这一批卡是等宿主答完才出现的**：`McpCenter` 首次挂载时 `loading` 为真，屏幕上
+   * 只有一个转圈，`port.load()` 回来之后这些卡才第一次进 DOM——正是「详情出现的那
+   * 一刻」。`data-enter` 的样式与 `:nth-child` 错峰住在 `ui-material.css`，这里只标记。
+   *
+   * **刷新不会重放**：刷新走的是 `load()` 的非 initial 那一档（只掀 `refreshing`），
+   * 列表一直挂着，卡片按 `server.id` 复用同一个 DOM 节点；CSS 动画只在节点插入时
+   * 放一次，所以重放的只有真正新增的那一张。
+   */
   return (
     <article
       className={styles.card}
+      data-enter="true"
       aria-labelledby={headingId}
       data-mcp-server={props.server.id}
       data-mcp-busy={busy ? 'true' : 'false'}
@@ -147,7 +157,7 @@ export function McpServerCard(props: {
           aria-label={`${props.server.enabled ? '停用' : '测试并启用'}服务「${props.server.name}」`}
           loading={busy}
           disabled={busy}
-          icon={props.server.enabled ? <PowerOff size={14} /> : <Power size={14} />}
+          icon={props.server.enabled ? <Power size={14} /> : <Power size={14} />}
           onClick={setEnabled}
         >
           {props.server.enabled ? '停用' : '测试并启用'}
@@ -183,7 +193,7 @@ export function McpServerCard(props: {
                 danger
                 data-mcp-remove={props.server.id}
                 aria-label={`删除服务「${props.server.name}」`}
-                icon={<Trash2 size={14} />}
+                icon={<Trash size={14} />}
                 onClick={() => {
                   setMoreOpen(false);
                   remove();
@@ -201,7 +211,7 @@ export function McpServerCard(props: {
             aria-expanded={moreOpen}
             aria-haspopup="menu"
             disabled={busy}
-            icon={<MoreHorizontal size={16} />}
+            icon={<DotsThree size={16} />}
           />
         </Popover>
       </div>

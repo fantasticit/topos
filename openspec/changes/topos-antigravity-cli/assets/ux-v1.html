@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><title>Antigravity CLI 接入 · UX 初稿 v1</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f2f2f2;
+      --fg: #1f1f1f;
+      --card: #fff;
+      --line: #dedede;
+      --muted: #666;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #141414;
+        --fg: #f5f5f5;
+        --card: #1c1c1c;
+        --line: #444;
+        --muted: #aaa;
+      }
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 32px;
+      font: 15px/1.6 system-ui;
+      background: var(--bg);
+      color: var(--fg);
+    }
+    main {
+      max-width: 960px;
+      margin: auto;
+    }
+    h1 {
+      font-size: 24px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    p {
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 24px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    label {
+      display: block;
+      margin-top: 16px;
+    }
+    input {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--fg);
+    }
+    footer {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+    button {
+      padding: 7px 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--fg);
+    }
+    .note {
+      margin: 24px 0;
+    }
+    .row {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    code {
+      font: 14px monospace;
+    }
+  </style>
+  <main>
+    <h1>外部 Agent · 接入 Antigravity CLI</h1>
+    <p>UX 初稿 v1 · 2026-09-15 · 局部变更示意，沿用现有页面和状态控件</p>
+    <div class="grid">
+      <section class="card">
+        <h2>S1 · 现有入口</h2>
+        <p>Codex / Claude Code / Gemini CLI</p>
+        <label>恢复档案</label><button>恢复 Gemini CLI 档案</button>
+        <p>既有档案与历史任务继续保留。</p>
+      </section>
+      <section class="card">
+        <h2>S2 · Antigravity CLI</h2>
+        <p>尚未检查 · 已启用</p>
+        <label>程序路径<input value="agy" /></label
+        ><label>模型<input placeholder="跟随 CLI 默认" /></label>
+        <footer>
+          <button>更多操作</button><button>检查状态</button><button disabled>保存</button>
+        </footer>
+      </section>
+    </div>
+    <section class="note">
+      <h2>S3 · 对话与状态</h2>
+      <div class="row">@ 选择 Agent：Codex / Claude Code / Antigravity CLI</div>
+      <div class="row">检查中 → 待验证：在本机运行 agy 完成登录。</div>
+      <div class="row">未安装 / 版本不兼容 → 更多操作 → 安装与登录。</div>
+      <div class="row">输入任务 → 发送 → 流式回复、工具记录、生成文件 → 完成 / 失败 / 取消。</div>
+      <div class="row">
+        取消沿用停止按钮；再次发送恢复同一会话。移除配置沿用确认弹窗，取消返回。
+      </div>
+    </section>
+    <p>
+      旧配置通过「恢复 Antigravity CLI
+      档案」加入。亮暗主题、窄窗口换行、长路径输入、键盘与焦点均沿用现有控件。品牌图缺省使用现有通用图标。
+    </p>
+  </main>
+</html>

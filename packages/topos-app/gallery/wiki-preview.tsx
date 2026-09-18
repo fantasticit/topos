@@ -57,7 +57,15 @@ function Preview() {
           workspaces={[{ id: 'research', name: '研究工作区' }]}
           onWorkspace={() => undefined}
           onCompose={setPrompt}
-          port={{ snapshot, loading: false, error: undefined, refresh: () => undefined }}
+          port={{
+            snapshot,
+            loading: false,
+            error: undefined,
+            refresh: () => undefined,
+            // 预览里这两条只做样子：真实实现在宿主那一侧，这里只为把「更多」菜单画出来。
+            remove: async () => undefined,
+            rename: async (path, name) => [...path.split('/').slice(0, -1), name].join('/'),
+          }}
         />
         {prompt === '' ? null : <pre>{prompt}</pre>}
       </div>

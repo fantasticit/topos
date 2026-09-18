@@ -20,15 +20,16 @@
     "lint": "eslint src --ext .ts,.tsx --max-warnings=0"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "@tiptap/core": "^3.30.1",
+    "@tiptap/extension-placeholder": "^3.30.1",
     "@tiptap/pm": "^3.30.1",
     "@tiptap/react": "^3.30.1",
     "@tiptap/starter-kit": "^3.30.1",
+    "@topos/core": "workspace:*",
     "antd": "^6.6.0",
-    "lucide-react": "^0.511.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "@topos/core": "workspace:*"
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "vitest": "^2.1.2",

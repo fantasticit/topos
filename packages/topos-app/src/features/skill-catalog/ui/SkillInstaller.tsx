@@ -1,6 +1,6 @@
 import { ARCHIVE_SUFFIXES } from '@topos/core/protocol';
 import { Alert, Button, Checkbox } from 'antd';
-import { FolderOpen, Upload } from 'lucide-react';
+import { FolderOpen, UploadSimple } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
@@ -184,7 +184,7 @@ export function SkillInstaller(props: {
           <Button
             htmlType="button"
             data-skill-pick-archive="true"
-            icon={<Upload size={15} />}
+            icon={<UploadSimple size={15} />}
             onClick={() => {
               void takeArchive();
             }}

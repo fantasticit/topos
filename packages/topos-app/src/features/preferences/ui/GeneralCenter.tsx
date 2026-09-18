@@ -1,5 +1,5 @@
 import { Alert, Button, Switch, Tag } from 'antd';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from '@phosphor-icons/react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import {
@@ -10,6 +10,7 @@ import {
   type DesktopSystemState,
 } from '../../../platform/desktop/desktop-system.js';
 import { BRAND_NAME } from '../../../shared/lib/brand.js';
+import { KEEP_AWAKE_DETAIL, KEEP_AWAKE_TITLE } from '@topos/ui/shared/lib/keep-awake-copy.js';
 import { UserCenter } from './UserCenter.js';
 import styles from './general-center.module.css';
 
@@ -134,8 +135,8 @@ export function GeneralCenter(props: GeneralCenterProps) {
         <h3 className={styles.heading}>后台运行</h3>
         <div className={styles.group}>
           <SettingRow
-            title="允许锁屏运行"
-            description="锁屏后保持设备唤醒，确保远程任务与连接器继续运行。显示器仍可关闭。"
+            title={KEEP_AWAKE_TITLE}
+            description={KEEP_AWAKE_DETAIL}
             control={
               <Switch
                 checked={props.keepAwake}

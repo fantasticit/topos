@@ -93,7 +93,12 @@ it('长命令待审批、提交及展开历史均不超出转录列', async () =
     await p.locator('[data-answer-confirm]').click();
     await p.locator('[data-composer-answer]').waitFor({ state: 'detached' });
     await checkBounds();
-    await p.locator('[data-request] > .ant-card-body > details > summary').click();
+    await p.locator('[data-request] [data-request-disclosure]').click();
+    /*
+     * 先确认它**真的展开了**再量边界——不然展开失灵时这一次量的是收起态那张卡片，
+     * 而用例名写的是「展开历史均不超出转录列」。
+     */
+    await p.locator('[data-request] [data-request-body]').waitFor({ state: 'visible' });
     await checkBounds();
   } finally {
     await p.close();

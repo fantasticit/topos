@@ -20,7 +20,7 @@ it('宿主退出会取消尚未执行的指令，重启后不会恢复旧队列'
   };
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: adapter, claude: adapter, gemini: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
   });
   fixture.connect(manager.executor);
   const task = await manager.dispatch(fixture.request, async () => true);
@@ -54,7 +54,7 @@ it('立即执行只中断当前轮，保留并执行目标和其余队列', asyn
   };
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: adapter, claude: adapter, gemini: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
   });
   fixture.connect(manager.executor);
   const first = await manager.dispatch(fixture.request, async () => true);
@@ -109,7 +109,7 @@ it('运行中编辑与重排追加指令，下一轮使用修改后的文本并�
   };
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: adapter, claude: adapter, gemini: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
   });
   fixture.connect(manager.executor);
   const task = await manager.dispatch(fixture.request, async () => true);

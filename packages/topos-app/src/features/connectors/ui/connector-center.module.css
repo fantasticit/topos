@@ -22,7 +22,12 @@
   height: auto;
   width: 100%;
   overflow: hidden;
-  background: hsl(var(--card));
+  /*
+   * 这张卡的静止底色。**`ui-material.css` 那条卡片例外要读它**，
+   * 好让 hover 时底色一个字节都不动——只有写在这一个变量里，两处才不会各写一份。
+   */
+  --card-surface-bg: hsl(var(--card));
+  background: var(--card-surface-bg);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
   padding: 24px;
@@ -31,18 +36,40 @@
   font: inherit;
   color: inherit;
   cursor: pointer;
+  /* hover 只动描边与投影，底色不参与——因此也不必再过渡 background。 */
   transition:
     border-color 160ms ease-out,
-    background 160ms ease-out;
+    box-shadow 160ms ease-out;
 }
-.card:hover {
-  border-color: hsl(var(--foreground) / 0.35);
+/*
+ * **可点的那一路是一颗被撑成卡片的 antd 文本按钮**（`ConnectorCenter`），
+ * 而它的描边有两条规则压在上面，实测量过：
+ *
+ *  - 静止：`ui-material.css` 的 `:root .ant-btn-text { border-color: transparent }`（0-2-0）
+ *    压过上面 `.card` 的 `border: 1px solid hsl(var(--border))`（0-1-0）；
+ *  - hover：antd 自己的
+ *    `:where(…).ant-btn:not(:disabled):not(.ant-btn-disabled):hover { border: … }`
+ *    是整条 shorthand，0-4-0，压过任何裸 `.card:hover`。
+ *
+ * 结果是这张卡**一圈边都没有**，可点的唯一提示就是那层灰底——而那层灰底正是要去掉的。
+ * 所以这里把两态都按到 0-3-0 / 0-5-0，两条都真正落地，hover 与目录页其余卡片同一套
+ * 语言：**换描边 + 垫一层最轻的投影，底色不动**（`tokens.css` 的 `--card-hover-border`
+ * 那段裁决，`panes.module.css` 是样板）。
+ */
+:global(:root) .card:global(.ant-btn) {
+  border-color: hsl(var(--border));
 }
+:global(:root) .card:global(.ant-btn):not(:disabled):hover {
+  border-color: var(--card-hover-border);
+  box-shadow: var(--shadow-sm);
+}
+/*
+ * 另一路（`ExternalConnectorCenter`）是个点不动的 `div`：它拿不到上面那两条
+ * （选择器要求 `.ant-btn`），因此静止边就是 `.card` 自己那一圈，hover 什么都不变——
+ * 不必再写一条"把 hover 改回去"的规则，那条规则本来就无事可做。
+ */
 .connectorCard {
   cursor: default;
-}
-.connectorCard:hover {
-  border-color: hsl(var(--border));
 }
 .card:focus-visible,
 .instance:focus-visible,

@@ -84,6 +84,30 @@ function sumOf(
   return nodes.reduce((total, node) => combine(total, node[field] || 0), 0);
 }
 
+/**
+ * **一行文件在这张表里的键。**
+ *
+ * 表格的 `rowKey` 取的是 `treeKey`（下面 `prefixTree` 现造的那个），而"选中了哪几行"
+ * 记的也只能是这些键——**两处必须由同一个函数产出**。此前选中态记的是 `row.id`，
+ * 与表格的键空间完全不相交：勾一下 `onChange` 收到 `file:<空间>:<任务>:<id>`，
+ * 回头 `selectedRowKeys` 却按 `row.id` 去比，算出来永远是空数组，
+ * 于是勾选框当场弹回未选、「已选」一直写着 0。
+ *
+ * 键里必须带上工作区与任务：同一份 `id` 可以同时挂在两个分组下（`buildLibraryHierarchy`
+ * 先按空间、再按任务分组），只用 `id` 会让两行绑成一行。
+ */
+export function libraryRowKeyOf(row: LibraryRow): string {
+  return fileKeyOf(
+    row.workspaceId ?? UNASSIGNED_WORKSPACE,
+    row.sessionId || UNASSIGNED_TASK,
+    row.id,
+  );
+}
+
+function fileKeyOf(workspaceId: string, sessionId: string, id: string): string {
+  return `file:${workspaceId}:${sessionId}:${id}`;
+}
+
 function prefixTree(
   nodes: readonly LibraryTreeNode[],
   workspaceId: string,
@@ -91,7 +115,10 @@ function prefixTree(
 ): readonly LibraryTreeNode[] {
   return nodes.map((node) => ({
     ...node,
-    treeKey: `${node.children === undefined ? 'file' : 'dir'}:${workspaceId}:${sessionId}:${node.id.replace(/^dir:/u, '')}`,
+    treeKey:
+      node.children === undefined
+        ? fileKeyOf(workspaceId, sessionId, node.id)
+        : `dir:${workspaceId}:${sessionId}:${node.id.replace(/^dir:/u, '')}`,
     ...(node.children === undefined
       ? {}
       : { id: `dir:${workspaceId}:${sessionId}:${node.id.replace(/^dir:/u, '')}` }),

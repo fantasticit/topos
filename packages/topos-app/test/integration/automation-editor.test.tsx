@@ -269,6 +269,8 @@ describe('校验是即时的：存储层拒的每一条，这里都当场说', (
   it('生效区间起点晚于终点时当场报出来', () => {
     mount({});
 
+    // 「始终生效」是缺省，两格日期要先把那个开关拨开才出现。
+    fireEvent.click(pick('[data-automation-range-switch]'));
     pickDate('[data-automation-from]', '2026-03-02');
     pickDate('[data-automation-until]', '2026-03-01');
 
@@ -294,6 +296,48 @@ describe('校验是即时的：存储层拒的每一条，这里都当场说', (
     mount({ initial: filledDraft({ timeZone: 'Asia/Shangzhou' }) });
 
     expect(issueFields()).toContain('timeZone');
+  });
+
+  /**
+   * **一张刚打开的空表不先红着脸骂人。**
+   *
+   * 此前新建一条任务，名称与提示词两格在用户敲下第一个字之前就各挂着一条红字——那不是
+   * 校验，是噪音：它在用户还没走到那一格时就已经出现，于是他学会了无视红字，而真正该
+   * 看的那一条也一起被无视掉。压住的**只有"必填留空"这一类**；越界、认不出、被改坏的
+   * 那几类照旧当场报（同一个 describe 里其余几条用例守着）。
+   *
+   * 保存仍然拦着：判据是真实的那份问题清单，不是屏幕上现在显示了几条。
+   */
+  it('空表不先报必填，碰过那一格之后才报，而保存始终拦着', async () => {
+    const user = userEvent.setup();
+    mount({ initial: emptyAutomationDraft(SHANGHAI) });
+
+    expect(issueFields()).toEqual([]);
+    expect((pick('[data-automation-save]') as HTMLButtonElement).disabled).toBe(true);
+
+    await user.click(pick('[data-automation-name]'));
+    await user.keyboard('晨报');
+    await user.keyboard('{Control>}a{/Control}{Backspace}');
+
+    await waitFor(() => {
+      expect(issueFields()).toEqual(['name']);
+    });
+  });
+
+  /**
+   * 生效区间那个开关关掉时**把两端清空**——那正是"不设区间"的意思。留着旧值的话，
+   * 屏幕上写着「始终生效」，而落盘那份文档里躺着一段区间。
+   */
+  it('关掉生效区间开关会清掉两端的日期', () => {
+    const view = mount({
+      initial: filledDraft({ fromDate: '2026-03-01', untilDate: '2026-03-09' }),
+    });
+
+    fireEvent.click(pick('[data-automation-range-switch]'));
+
+    expect(view.latest()?.fromDate).toBe('');
+    expect(view.latest()?.untilDate).toBe('');
+    expect(document.querySelector('[data-automation-from]')).toBeNull();
   });
 
   /** 挑得出毛病就不交出去：让宿主替界面做输入校验，用户看到的是一条来自远处的错。 */

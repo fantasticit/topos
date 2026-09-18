@@ -28,6 +28,14 @@ export interface DesktopAppearance {
   readonly font?: string | undefined;
   readonly typeSize?: number | undefined;
   readonly skinId?: string | undefined;
+  /** 等宽字体。界面那一侧用户挑得动，主题给的只是缺省。 */
+  readonly monoFont?: string | undefined;
+  /** 代码块与差异视图的基准字号，与界面字号分开记。 */
+  readonly codeSize?: number | undefined;
+  /** 减少动态效果：跟随系统，或用户要求一律减少。 */
+  readonly motion?: 'system' | 'reduce' | undefined;
+  /** 字体平滑（macOS 原生抗锯齿）。 */
+  readonly fontSmoothing?: boolean | undefined;
 }
 
 export type DesktopComposerSendShortcut = 'enter' | 'modifier-enter';

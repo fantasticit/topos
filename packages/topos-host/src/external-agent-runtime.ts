@@ -14,6 +14,7 @@ import {
   createCodexAdapter,
   createClaudeAdapter,
   createGeminiAdapter,
+  createAntigravityAdapter,
   createDirectSubmitter,
   createConversationSubmitter,
   checkExternalProfile,
@@ -76,6 +77,7 @@ function adaptersOf(
     codex: createCodexAdapter(supervisor, env),
     claude: createClaudeAdapter(supervisor, env),
     gemini: createGeminiAdapter(supervisor, env),
+    antigravity: createAntigravityAdapter(supervisor, env),
   };
 }
 

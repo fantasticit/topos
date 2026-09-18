@@ -46,6 +46,11 @@ const CLIPPING = new Set(['auto', 'scroll', 'hidden', 'clip', 'overlay']);
  * 全部算成负数——那不是保守，是把答案换成了另一个错的答案。
  */
 function clipBoxOf(el: HTMLElement): { top: number; bottom: number } {
+  /*
+   * 这里此前有一条给"原生浮层文档"的捷径：那一档里菜单住在一个独立子文档里，裁剪框
+   * 不是任何一个祖先，而是整块子视图在主窗口里的位置（按 `data-native-glass-y` 补偿）。
+   * 系统材质那一整套已经撤掉，子文档不再存在，那条分支永远走不到，一并删掉。
+   */
   for (let node = el.parentElement; node !== null; node = node.parentElement) {
     const style = getComputedStyle(node);
     if (CLIPPING.has(style.overflowX) || CLIPPING.has(style.overflowY)) {

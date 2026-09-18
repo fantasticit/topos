@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>S1-B · 半透明面板与对比度判据</title>
+  <!--
+    屏幕 S1-B · v1 · 2026-09-17 · 状态：初稿 · 设计源：本文件
+    对应 design.md「决定三、面板色收透明度（`line` 不在此列）」。
+
+    页面外壳的配色全部取自 `packages/topos-app/src/shared/theme/tokens.css`，零颜色字面量。
+    被对照的那两组面板色是**数据**：一组逐字取自 `assets/reference-palettes.json`
+    的 `blue-flame-singularity`，一组是构造用例（页内标明了它不是向量集里的主题，
+    以及为什么必须构造）。
+
+    壁纸是本文件自己用 SVG 渐变画的，没有引用任何第三方图片。
+  -->
+  <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      height: auto;
+      overflow: visible;
+    }
+    body {
+      margin: 0;
+      padding: 30px 32px 40px;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font: var(--type-size) / 1.6 var(--font);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: var(--fs-2xl);
+      font-weight: 600;
+    }
+    .meta {
+      margin: 0 0 4px;
+      color: hsl(var(--foreground) / 0.62);
+      font-size: var(--fs-sm);
+    }
+    .lede {
+      max-width: 1020px;
+      margin: 14px 0 24px;
+      color: hsl(var(--foreground) / 0.78);
+      font-size: var(--fs-sm);
+    }
+    code {
+      font-family: var(--font-mono);
+      font-size: var(--code-size);
+    }
+
+    .case {
+      margin: 0 0 26px;
+      padding: 18px;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-panel);
+      background: hsl(var(--card));
+    }
+    .caseHead {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 10px 16px;
+      margin: 0 0 4px;
+    }
+    .caseHead h2 {
+      margin: 0;
+      font-size: var(--fs-lg);
+      font-weight: 600;
+    }
+    .caseHead .slug {
+      color: hsl(var(--foreground) / 0.62);
+      font-family: var(--font-mono);
+      font-size: var(--code-size);
+    }
+    .caseWhy {
+      max-width: 1020px;
+      margin: 0 0 16px;
+      color: hsl(var(--foreground) / 0.72);
+      font-size: var(--fs-xs);
+    }
+
+    .cells {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .cell {
+      width: 420px;
+    }
+    .cellCap {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin: 0 0 8px;
+      font-size: var(--fs-xs);
+      color: hsl(var(--foreground) / 0.72);
+    }
+    .cellCap b {
+      color: hsl(var(--foreground));
+      font-weight: 600;
+    }
+
+    /* ——— 壁纸 + 面板 ——— */
+    .stage {
+      position: relative;
+      overflow: hidden;
+      height: 246px;
+      padding: 18px;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-card);
+      background-size: cover;
+      background-position: center;
+    }
+    /*
+     * 判定被拒的那一格：**描边换成虚线、角上挂一枚叉、再补一条斜纹带**。
+     * 色只是第三重冗余（`rules/ux-design-principles.md` §2.2）——去掉颜色之后，
+     * 形状与文字仍然分得出这一格是被拒的那一格。
+     */
+    .stage[data-verdict='reject'] {
+      border: 2px dashed hsl(var(--tone-rose));
+    }
+    .panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      height: 100%;
+      padding: 14px 16px;
+      border: 1px solid var(--panel-line);
+      border-radius: var(--radius-card);
+      background: var(--panel-fill);
+      color: var(--panel-text);
+    }
+    .panel h3 {
+      margin: 0;
+      font-size: var(--fs-sm);
+      font-weight: 600;
+    }
+    .panel p {
+      margin: 0;
+      font-size: var(--fs-xs);
+      line-height: 1.7;
+    }
+    .panel .sep {
+      height: 1px;
+      background: var(--panel-line);
+    }
+    .panel .stamp {
+      margin-top: auto;
+      font-size: var(--fs-2xs);
+      opacity: 0.8;
+    }
+
+    /*
+     * **门槛看到的那一格**：把壁纸拿掉，只留「panel 合成到 background 之后」的那层底，
+     * 正文照原样压上去——这就是 `check.ts` 真正在算的那两个颜色。画出来是因为
+     * 屏幕上的读数是一个比值，而比值说不出「读不读得出来」。
+     */
+    .worst {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0 0;
+      padding: 10px 12px;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-control);
+      background: var(--worst-fill);
+      color: var(--worst-text);
+      font-size: var(--fs-2xs);
+    }
+    .worst .tag {
+      flex: none;
+      padding: 1px 6px;
+      border: 1px solid currentcolor;
+      border-radius: var(--radius-pill);
+      font-size: 10px;
+      opacity: 0.75;
+    }
+
+    /* ——— 一格的读数 ——— */
+    .readout {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      margin: 10px 0 0;
+      padding: 10px 12px;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-control);
+      font-size: var(--fs-2xs);
+    }
+    .readout div {
+      display: flex;
+      gap: 6px;
+    }
+    .readout .k {
+      color: hsl(var(--foreground) / 0.62);
+    }
+    .readout .v {
+      font-family: var(--font-mono);
+      font-size: var(--code-size);
+    }
+    .verdict {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+    .verdict .glyph {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border: 1px solid currentcolor;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      line-height: 1;
+    }
+    .verdict[data-verdict='reject'] {
+      color: hsl(var(--tone-rose));
+    }
+    .verdict[data-verdict='reject'] .glyph {
+      border-radius: 3px;
+    }
+
+    /* ——— 合成栈说明 ——— */
+    .stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: stretch;
+      margin: 16px 0 0;
+    }
+    .layer {
+      flex: 1 1 180px;
+      padding: 10px 12px;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-control);
+      font-size: var(--fs-2xs);
+    }
+    .layer[data-counts='false'] {
+      border-style: dashed;
+      color: hsl(var(--foreground) / 0.6);
+    }
+    .layer b {
+      display: block;
+      margin-bottom: 2px;
+      font-size: var(--fs-xs);
+      color: hsl(var(--foreground));
+    }
+    .layer[data-counts='false'] b {
+      color: hsl(var(--foreground) / 0.7);
+    }
+
+    .ramp {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 16px 0 0;
+    }
+    .step {
+      min-width: 118px;
+      padding: 8px 10px;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-control);
+      font-size: var(--fs-2xs);
+    }
+    .step[data-verdict='reject'] {
+      border-style: dashed;
+    }
+    .step .sw {
+      height: 22px;
+      margin-bottom: 6px;
+      border: 1px solid hsl(var(--foreground) / 0.2);
+      border-radius: 4px;
+    }
+    .step .num {
+      font-family: var(--font-mono);
+      font-size: var(--code-size);
+    }
+
+    .foot {
+      max-width: 1020px;
+      margin: 26px 0 0;
+      padding-top: 16px;
+      border-top: 1px solid hsl(var(--border));
+      color: hsl(var(--foreground) / 0.72);
+      font-size: var(--fs-xs);
+    }
+    .foot h3 {
+      margin: 0 0 6px;
+      font-size: var(--fs-sm);
+      font-weight: 600;
+      color: hsl(var(--foreground));
+    }
+    .foot ul {
+      margin: 0 0 14px;
+      padding-left: 18px;
+    }
+  </style>
+
+  <body>
+    <h1>面板透出壁纸，门槛跟着换算法</h1>
+    <p class="meta">屏幕 S1-B · v1 · 2026-09-17 · 状态：初稿 · design.md 决定三</p>
+    <p class="lede">
+      今天 <code>panel</code> 只收 <code>#RRGGBB</code>，面板必然不透明——于是壁纸只能从面板之间的缝里露一点，
+      而支持壁纸的方式变成了让面板把壁纸盖死。放开 alpha 之后，正文底下的真实颜色是那张图；
+      图是任意的，算不出一个数。所以门槛按<b>最坏情况</b>算：把半透明的
+      <code>panel</code> 合成到主题自己声明的 <code>background</code> 上，拿合成结果去和
+      <code>text</code> 比对比度。<b>壁纸不参与计算</b>，兜底色的存在本身就是这条门槛的落点。
+    </p>
+
+    <div id="stage"></div>
+
+    <div class="foot">
+      <h3>状态与判定</h3>
+      <ul>
+        <li>
+          判定只有两档：<b>通过</b>与<b>拒绝</b>，判据是同一个数（合成底色与 <code>text</code>
+          的对比度 ≥ 4.5:1）。这张图把两档都摆出来是因为它在说明门槛落在哪儿；
+          <b>产品界面上只在被拒时出提示</b>，通过是缺省，缺省不摆标记。
+        </li>
+        <li>
+          被拒那一格的判据有三重：虚线描边（形状）、「拒绝」二字与具体比值（文字）、
+          <code>--tone-rose</code>（颜色）。去掉颜色仍然分得出来。
+        </li>
+        <li>
+          拒绝理由要按三段式给：<b>发生了什么</b>（面板透到这个程度，正文只剩 2.99:1）·
+          <b>为什么</b>（算的是面板合成到兜底底色之后的那层底，不是壁纸）·
+          <b>下一步</b>（把面板调实一档，或把正文调深）。
+        </li>
+      </ul>
+      <h3>动效</h3>
+      <ul>
+        <li>
+          本条不引入补间。alpha 与对比度都是保存主题那一刻算完的静态结果，
+          <code>prefers-reduced-motion</code> 下没有区别——故不画三帧。
+        </li>
+      </ul>
+    </div>
+
+    <script>
+      /*
+       * 合成与对比度**照抄** `packages/topos-plugin-app-theme/src/check.ts`
+       * （`contrastRatio` / `relativeLuminance`，WCAG 2.x）与
+       * `audit-palettes.mjs` 的 `over`。改了那边要改这里。
+       */
+      const MIN_TEXT_CONTRAST = 4.5;
+
+      function over(front, back, alpha) {
+        return [0, 1, 2].map((i) => front[i] * alpha + back[i] * (1 - alpha));
+      }
+
+      function hexOf(rgb) {
+        return `#${rgb
+          .map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0'))
+          .join('')
+          .toUpperCase()}`;
+      }
+
+      function parseHex(hex) {
+        const value = Number.parseInt(hex.slice(1), 16);
+        return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+      }
+
+      function channelLuminance(byte) {
+        const ratio = byte / 255;
+        return ratio <= 0.03928 ? ratio / 12.92 : ((ratio + 0.055) / 1.055) ** 2.4;
+      }
+
+      function relativeLuminance(rgb) {
+        return (
+          0.2126 * channelLuminance(rgb[0]) +
+          0.7152 * channelLuminance(rgb[1]) +
+          0.0722 * channelLuminance(rgb[2])
+        );
+      }
+
+      function contrastRatio(left, right) {
+        const one = relativeLuminance(left);
+        const two = relativeLuminance(right);
+        return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
+      }
+
+      function rgba(rgb, alpha) {
+        return `rgba(${rgb.map((v) => String(Math.round(v))).join(', ')}, ${String(alpha)})`;
+      }
+
+      /**
+       * 壁纸：本文件自己画的抽象图形，**没有引用任何第三方图片**。
+       * 主体是那枚实心圆——图上一眼看得出它在不在、被没被裁掉。
+       */
+      function heroUrl(tone) {
+        const svg = [
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">',
+          '<defs>',
+          `<linearGradient id="a" x1="0" y1="0" x2="1" y2="1">`,
+          `<stop offset="0" stop-color="hsl(${String(tone)} 62% 22%)"/>`,
+          `<stop offset="1" stop-color="hsl(${String((tone + 58) % 360)} 58% 46%)"/>`,
+          '</linearGradient>',
+          '<radialGradient id="b" cx="0.5" cy="0.45" r="0.6">',
+          `<stop offset="0" stop-color="hsl(${String((tone + 28) % 360)} 92% 72%)"/>`,
+          `<stop offset="1" stop-color="hsl(${String((tone + 28) % 360)} 86% 46%)"/>`,
+          '</radialGradient>',
+          '</defs>',
+          '<rect width="1600" height="900" fill="url(#a)"/>',
+          `<path d="M0 640 C 360 520 520 760 900 660 C 1200 580 1420 700 1600 640 L1600 900 L0 900Z" fill="hsl(${String((tone + 300) % 360)} 55% 30%)" opacity="0.72"/>`,
+          `<path d="M0 760 C 420 700 700 840 1040 780 C 1320 730 1480 810 1600 770 L1600 900 L0 900Z" fill="hsl(${String((tone + 330) % 360)} 60% 20%)" opacity="0.8"/>`,
+          '<g opacity="0.5">',
+          `<circle cx="1320" cy="180" r="120" fill="none" stroke="hsl(${String((tone + 40) % 360)} 90% 78%)" stroke-width="10"/>`,
+          `<circle cx="240" cy="220" r="72" fill="none" stroke="hsl(${String((tone + 40) % 360)} 90% 78%)" stroke-width="8"/>`,
+          '</g>',
+          '<circle cx="800" cy="400" r="190" fill="url(#b)"/>',
+          '</svg>',
+        ].join('');
+        return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+      }
+
+      function verdictNode(ratio) {
+        const ok = ratio >= MIN_TEXT_CONTRAST;
+        const node = document.createElement('span');
+        node.className = 'verdict';
+        node.dataset.verdict = ok ? 'pass' : 'reject';
+        const glyph = document.createElement('span');
+        glyph.className = 'glyph';
+        glyph.textContent = ok ? '✓' : '✕';
+        const text = document.createElement('span');
+        text.textContent = `${ok ? '通过' : '拒绝'} · ${ratio.toFixed(2)}:1`;
+        node.append(glyph, text);
+        return node;
+      }
+
+      function readoutNode(pairs, ratio) {
+        const wrap = document.createElement('div');
+        wrap.className = 'readout';
+        for (const [key, value] of pairs) {
+          const row = document.createElement('div');
+          const k = document.createElement('span');
+          k.className = 'k';
+          k.textContent = key;
+          const v = document.createElement('span');
+          v.className = 'v';
+          v.textContent = value;
+          row.append(k, v);
+          wrap.append(row);
+        }
+        const row = document.createElement('div');
+        row.append(verdictNode(ratio));
+        wrap.append(row);
+        return wrap;
+      }
+
+      function cellNode(spec, theme) {
+        const panelRgb = parseHex(theme.panel);
+        const backRgb = parseHex(theme.background);
+        const textRgb = parseHex(theme.text);
+        const composed = over(panelRgb, backRgb, spec.alpha);
+        const ratio = contrastRatio(textRgb, composed);
+
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+
+        const cap = document.createElement('div');
+        cap.className = 'cellCap';
+        const label = document.createElement('b');
+        label.textContent = spec.label;
+        const note = document.createElement('span');
+        note.textContent = spec.note;
+        cap.append(label, note);
+
+        const stage = document.createElement('div');
+        stage.className = 'stage';
+        stage.style.backgroundImage = heroUrl(theme.tone);
+        if (ratio < MIN_TEXT_CONTRAST) {
+          stage.dataset.verdict = 'reject';
+        }
+
+        const panel = document.createElement('div');
+        panel.className = 'panel';
+        panel.style.setProperty('--panel-fill', rgba(panelRgb, spec.alpha));
+        panel.style.setProperty('--panel-text', theme.text);
+        panel.style.setProperty('--panel-line', rgba(parseHex(theme.line), spec.lineAlpha));
+        const head = document.createElement('h3');
+        head.textContent = '本周进展';
+        const sep = document.createElement('div');
+        sep.className = 'sep';
+        const body = document.createElement('p');
+        body.textContent =
+          '灰度名单已经确认，回滚预案在周四前给出。发布窗口定在周五晚上八点，期间只保留值班通道。';
+        const body2 = document.createElement('p');
+        body2.textContent = '需要你确认的是第三条：端到端用例还差两个场景没有覆盖。';
+        const foot = document.createElement('div');
+        foot.className = 'stamp';
+        foot.textContent = '更新于 今天 14:20';
+        panel.append(head, sep, body, body2, foot);
+        stage.append(panel);
+
+        const worst = document.createElement('div');
+        worst.className = 'worst';
+        worst.style.setProperty('--worst-fill', hexOf(composed));
+        worst.style.setProperty('--worst-text', theme.text);
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = '门槛看到的';
+        const worstText = document.createElement('span');
+        worstText.textContent = '端到端用例还差两个场景没有覆盖。';
+        worst.append(tag, worstText);
+
+        cell.append(
+          cap,
+          stage,
+          worst,
+          readoutNode(
+            [
+              ['面板透明度', spec.alpha.toFixed(2)],
+              ['合成到兜底底色后', hexOf(composed)],
+            ],
+            ratio,
+          ),
+        );
+        return cell;
+      }
+
+      function stackNode() {
+        const wrap = document.createElement('div');
+        wrap.className = 'stack';
+        const layers = [
+          ['壁纸', '任意一张图。算不出一个数，所以不参与计算。', 'false'],
+          ['兜底底色 background', '主题自己声明的。它是这条门槛的落点。', 'true'],
+          ['面板 panel（带 alpha）', '合成到兜底底色上，得到正文真正踩着的那层底。', 'true'],
+          ['正文 text', '拿它和上面那层合成结果比，要 ≥ 4.5:1。', 'true'],
+        ];
+        for (const [title, desc, counts] of layers) {
+          const node = document.createElement('div');
+          node.className = 'layer';
+          node.dataset.counts = counts;
+          const b = document.createElement('b');
+          b.textContent = counts === 'true' ? title : `${title}（不参与计算）`;
+          const p = document.createElement('span');
+          p.textContent = desc;
+          node.append(b, p);
+          wrap.append(node);
+        }
+        return wrap;
+      }
+
+      function rampNode(theme, alphas) {
+        const wrap = document.createElement('div');
+        wrap.className = 'ramp';
+        const panelRgb = parseHex(theme.panel);
+        const backRgb = parseHex(theme.background);
+        const textRgb = parseHex(theme.text);
+        for (const alpha of alphas) {
+          const composed = over(panelRgb, backRgb, alpha);
+          const ratio = contrastRatio(textRgb, composed);
+          const step = document.createElement('div');
+          step.className = 'step';
+          if (ratio < MIN_TEXT_CONTRAST) {
+            step.dataset.verdict = 'reject';
+          }
+          const sw = document.createElement('div');
+          sw.className = 'sw';
+          sw.style.background = hexOf(composed);
+          const num = document.createElement('div');
+          num.className = 'num';
+          num.textContent = `α ${alpha.toFixed(2)} · ${ratio.toFixed(2)}:1`;
+          const verdict = document.createElement('div');
+          verdict.textContent = ratio >= MIN_TEXT_CONTRAST ? '通过' : '拒绝';
+          step.append(sw, num, verdict);
+          wrap.append(step);
+        }
+        return wrap;
+      }
+
+      function sectionNode(spec) {
+        const section = document.createElement('section');
+        section.className = 'case';
+        const head = document.createElement('div');
+        head.className = 'caseHead';
+        const h2 = document.createElement('h2');
+        h2.textContent = spec.title;
+        const slug = document.createElement('span');
+        slug.className = 'slug';
+        slug.textContent = spec.source;
+        head.append(h2, slug);
+        const why = document.createElement('p');
+        why.className = 'caseWhy';
+        why.textContent = spec.why;
+        const cells = document.createElement('div');
+        cells.className = 'cells';
+        for (const cell of spec.cells) {
+          cells.append(cellNode(cell, spec.theme));
+        }
+        section.append(head, why, cells);
+        if (spec.stack === true) {
+          section.append(stackNode());
+        }
+        if (spec.ramp !== undefined) {
+          section.append(rampNode(spec.theme, spec.ramp));
+        }
+        return section;
+      }
+
+      const SECTIONS = [
+        {
+          title: '壁纸从面板底下透出来',
+          source: '对照向量 blue-flame-singularity · 暗色',
+          why:
+            '色值逐字取自对照向量：panel rgba(7, 13, 29, 0.80)、background #050711、text #EDF6FF。' +
+            '左边是今天能表达的全部——alpha 被 schema 挡在门外，面板必然不透明，那张壁纸只在面板之外露一圈。' +
+            '右边是作者自己写的 0.80。两档都远在门槛之上，所以放开 alpha 不会让这份主题变得不可读。',
+          theme: {
+            panel: '#070d1d',
+            background: '#050711',
+            text: '#edf6ff',
+            line: '#91c9ff',
+            tone: 212,
+          },
+          cells: [
+            { label: '今天', note: 'schema 只收 #RRGGBB，等于 α = 1.00', alpha: 1, lineAlpha: 0.27 },
+            {
+              label: '改后',
+              note: '作者写的 rgba(7, 13, 29, 0.80)',
+              alpha: 0.8,
+              lineAlpha: 0.27,
+            },
+          ],
+          stack: true,
+        },
+        {
+          title: '门槛落在哪儿：透过头的面板必须被拒',
+          source: '构造用例 · 不是对照向量里的主题',
+          why:
+            '这一格必须构造，而这件事本身是个结论：50 份对照向量里那 10 份半透明面板主题，' +
+            '把 alpha 一路推到 0 也不会被这条门槛拒——它们的 panel 与 background 是同一个明暗极性，' +
+            '合成结果始终落在同一档明度上。真正会出事的是另一种写法：浅色磨砂面板压在深色兜底上。' +
+            '这里用 codex-1 的面板与正文色（#F5F0EA / #3E2A24）配上 wallhaven-jew8oq 的兜底色（#131313），' +
+            '透明度一路降下去，合成底色就朝兜底色塌，正文跟着糊掉。',
+          theme: {
+            panel: '#f5f0ea',
+            background: '#131313',
+            text: '#3e2a24',
+            line: '#3e2a24',
+            tone: 24,
+          },
+          cells: [
+            { label: '今天', note: '不透明，α = 1.00', alpha: 1, lineAlpha: 0.24 },
+            { label: '改后 · 通过', note: '磨砂一档，α = 0.82', alpha: 0.82, lineAlpha: 0.24 },
+            { label: '改后 · 过头', note: '透到 α = 0.45，正文读不出来', alpha: 0.45, lineAlpha: 0.24 },
+          ],
+          ramp: [1, 0.82, 0.7, 0.6, 0.55, 0.45],
+        },
+      ];
+
+      const root = document.getElementById('stage');
+      for (const spec of SECTIONS) {
+        root.append(sectionNode(spec));
+      }
+    </script>
+  </body>
+</html>

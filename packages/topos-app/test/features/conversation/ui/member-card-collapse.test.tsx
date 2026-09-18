@@ -61,6 +61,15 @@ function toggle(container: HTMLElement): void {
   fireEvent.click(cardOf(container)?.querySelector('[data-member-toggle]') as HTMLElement);
 }
 
+function head(container: HTMLElement): HTMLElement {
+  return cardOf(container)?.querySelector('[data-member-meta]') as HTMLElement;
+}
+
+/** 名字那一格：**行的正中段**，离行尾那枚箭头最远的一块可见文字。 */
+function name(container: HTMLElement): HTMLElement {
+  return cardOf(container)?.querySelector('[data-roster-name]') as HTMLElement;
+}
+
 describe('成员卡的折叠', () => {
   it('缺省是展开的——收起来是用户的动作，不是替他做的决定', () => {
     const { container } = render(<TranscriptPane transcript={settled()} session={IDLE} />);
@@ -96,6 +105,64 @@ describe('成员卡的折叠', () => {
 
     expect(cardOf(container)?.getAttribute('data-member-collapsed')).toBe('false');
     expect(cardOf(container)?.querySelector('[data-member-details]')).not.toBeNull();
+    expect(cardOf(container)?.querySelector('[data-member-body]')).not.toBeNull();
+  });
+
+  /**
+   * **点标题行就翻转**——用户报的"点了展不开"钉在这一条上。
+   *
+   * 此前 `onClick` 只挂在行尾那枚 22px 的箭头上，其余部分是死文字；而屏幕上看起来
+   * 可点的是整行（转录里每一张过程卡的标题行都是整行开关）。实测点在名字那一格：
+   * `data-member-collapsed` 由 `false` 到 `false`，一次都没翻。
+   *
+   * **判据刻意落在名字那一格上，不落在 `[data-member-toggle]` 上**：上面那三条走的
+   * 就是 `[data-member-toggle]`，而它们在带 bug 的那一版里全绿——它们守的是箭头，
+   * 用户点的是行。
+   */
+  it('点标题行中段的名字就翻转，正文跟着回来', () => {
+    const { container } = render(<TranscriptPane transcript={settled()} session={IDLE} />);
+    expect(head(container).getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.click(name(container));
+
+    expect(cardOf(container)?.getAttribute('data-member-collapsed')).toBe('true');
+    expect(head(container).getAttribute('aria-expanded')).toBe('false');
+    expect(cardOf(container)?.querySelector('[data-member-details]')).toBeNull();
+
+    fireEvent.click(name(container));
+
+    expect(cardOf(container)?.getAttribute('data-member-collapsed')).toBe('false');
+    expect(head(container).getAttribute('aria-expanded')).toBe('true');
+    expect(cardOf(container)?.querySelector('[data-member-body]')).not.toBeNull();
+  });
+
+  /**
+   * **可点的那个东西只有一个，就是整行。**
+   *
+   * 行尾那枚箭头退成纯图形之后，若哪天有人"顺手"把它改回一个按钮，就又会出现
+   * 两个嵌套的点击区（外层翻一次、内层再翻一次，点箭头等于没动）。这一条守的是
+   * 那一类错误，不是那一次的排版。
+   */
+  it('整行是唯一那个开关：行尾的箭头不是第二个控件', () => {
+    const { container } = render(<TranscriptPane transcript={settled()} session={IDLE} />);
+    const card = cardOf(container);
+
+    expect(card?.querySelectorAll('[data-member-toggle]').length).toBe(1);
+    expect(head(container).getAttribute('data-member-toggle')).toBe('');
+    expect(head(container).getAttribute('role')).toBe('button');
+    expect(head(container).tabIndex).toBe(0);
+    expect(card?.querySelectorAll('[data-member-meta] button').length).toBe(0);
+  });
+
+  /** 整行是开关，键盘就得够得着：聚焦之后回车与空格都翻转。 */
+  it('回车与空格同样翻转', () => {
+    const { container } = render(<TranscriptPane transcript={settled()} session={IDLE} />);
+
+    fireEvent.keyDown(head(container), { key: 'Enter' });
+    expect(cardOf(container)?.getAttribute('data-member-collapsed')).toBe('true');
+
+    fireEvent.keyDown(head(container), { key: ' ' });
+    expect(cardOf(container)?.getAttribute('data-member-collapsed')).toBe('false');
     expect(cardOf(container)?.querySelector('[data-member-body]')).not.toBeNull();
   });
 

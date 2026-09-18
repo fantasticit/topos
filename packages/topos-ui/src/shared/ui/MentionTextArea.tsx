@@ -1,3 +1,4 @@
+import Placeholder from '@tiptap/extension-placeholder';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
@@ -71,6 +72,12 @@ export function MentionTextArea(props: {
   onChange.current = props.onChange;
   const onKey = useRef(props.onKey);
   onKey.current = props.onKey;
+  /*
+   * 扩展只在建编辑器那一下装一次，而占位语是 props。读 ref 而不是闭包捕获，
+   * 否则换了文案要重建整个编辑器——用户手上那份草稿会跟着没。
+   */
+  const placeholder = useRef(props.placeholder);
+  placeholder.current = props.placeholder;
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -88,6 +95,25 @@ export function MentionTextArea(props: {
         listItem: false,
         horizontalRule: false,
         link: false,
+      }),
+      /*
+       * **占位语归 ProseMirror 画，不许再拿一层浮层盖上去。**
+       *
+       * 此前这一格的占位语是组件自己渲染的一个 `position: absolute; z-index: 1` 的
+       * `<span>`，摞在可编辑层上面。它有一个不是"样式没调好"级别的后果：**光标被盖住**。
+       * 光标由浏览器画在可编辑元素自己那一层，而那个浮层在它上面；两者原先错开 1px
+       * （占位语 `left: 12px`、正文 `padding-left: 11px`），缝里还能漏出一条，等到
+       * 定时任务那一栏把内边距收成 0、占位语也挪到 `left: 0`，两层**逐像素重合**，
+       * 空态下点进去那根光标整个消失——用户报过三次。
+       *
+       * 给可编辑层也抬一档 `z-index` 能让它赢，但那是在**用层叠顺序去修一个本来就不该
+       * 存在的遮挡**：占位语从来不是"另一块内容"，它是这一格空着时的样子。Tiptap 自己
+       * 的 `Placeholder` 把它画成空段落上的 `::before` 装饰，和正文在同一层、同一个
+       * 盒子里，`pointer-events: none`、`height: 0`，光标画在它前面是排版的自然结果，
+       * 不靠任何一条 `z-index`。对话框那一侧（`ComposerEditor`）一直走的就是这一份。
+       */
+      Placeholder.configure({
+        placeholder: () => placeholder.current ?? '',
       }),
       createMentionExtension(),
     ],
@@ -168,13 +194,18 @@ export function MentionTextArea(props: {
     editor.commands.setContent(promptDocOf(props.text), { emitUpdate: false });
   }, [editor, props.text]);
 
+  /*
+   * 占位语换了文案时踢一次空事务，让 `Placeholder` 重算装饰。
+   * **不重建编辑器**——重建会把用户手上那份草稿一起丢掉（`ComposerEditor` 同一条）。
+   */
+  useEffect(() => {
+    if (editor !== null) {
+      editor.view.dispatch(editor.state.tr);
+    }
+  }, [editor, props.placeholder]);
+
   return (
-    <div className={styles.host}>
-      {props.text === '' && props.placeholder !== undefined ? (
-        <span className={styles.placeholder} aria-hidden="true">
-          {props.placeholder}
-        </span>
-      ) : null}
+    <div className={styles.host} data-mention-host="">
       <EditorContent editor={editor} />
     </div>
   );

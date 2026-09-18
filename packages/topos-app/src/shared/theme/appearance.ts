@@ -3,20 +3,45 @@ import {
   NATIVE_SKIN,
   extractPalette,
   nativeStyleKey,
-  skinColorsForScheme,
   skinToChannels,
   userSkinOf,
   type PixelBuffer,
+  type SkinComposition,
   type SkinManifest,
 } from './skin.js';
 import { applyThemeTokens } from './theme-tokens.js';
 import { THEME_ROLES, type ColorScheme } from './theme.js';
 
+/**
+ * 内置等宽字体栈。**必须与 `tokens.css` 的 `--font-mono` 逐字相同**——
+ * 判「用户挑过没有」用的就是"它还等不等于这一串"，与正文字体那条同一个套路
+ *（`theme-tokens.ts` 的 `DEFAULT_SANS`），有用例钉着两者一致。
+ */
+export const DEFAULT_MONO = "ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace";
+
 export const DEFAULT_APPEARANCE: Appearance = {
   font: 'ui-sans-serif, system-ui, sans-serif',
   typeSize: 14,
   skin: NATIVE_SKIN,
+  monoFont: DEFAULT_MONO,
+  codeSize: 13,
+  motion: 'system',
+  fontSmoothing: true,
 };
+
+/** 代码字号的上下限。比界面字号窄——代码再小就不是"紧凑"而是读不了。 */
+const CODE_SIZE_MIN = 10;
+const CODE_SIZE_MAX = 20;
+export const CODE_SIZE_STEPS = [11, 12, 13, 14, 15, 16] as const;
+
+export function snapCodeSize(value: number): number {
+  const clamped = Number.isNaN(value)
+    ? DEFAULT_APPEARANCE.codeSize
+    : Math.min(CODE_SIZE_MAX, Math.max(CODE_SIZE_MIN, Math.round(value)));
+  return CODE_SIZE_STEPS.reduce((best, step) =>
+    Math.abs(step - clamped) < Math.abs(best - clamped) ? step : best,
+  );
+}
 
 const SIZE_MIN = 10;
 const SIZE_MAX = 32;
@@ -45,11 +70,14 @@ export function applyAppearance(
   root.dataset.font = appearance.font;
   root.dataset.size = String(appearance.typeSize);
   root.dataset.skin = appearance.skin.id;
-  if (nativeStyleKey(appearance.skin) === 'liquid-glass') {
-    root.dataset.glass = 'on';
-  } else {
-    delete root.dataset.glass;
-  }
+  /*
+   * 这三格**只落在根元素的 data 上**，样式那一侧按属性选择器接住
+   *（`tokens.css` 的「用户偏好」一节）。不走内联自定义属性是因为它们要么是开关、
+   * 要么要在 `@media` 里与系统设置合并——两者都不是一个值能表达的。
+   */
+  root.dataset.motion = appearance.motion;
+  root.dataset.fontSmoothing = appearance.fontSmoothing ? 'on' : 'off';
+  root.style.setProperty('--code-size', `${String(snapCodeSize(appearance.codeSize))}px`);
   /*
    * **字体、字号、圆角、语义色调走同一处**（`theme-tokens.ts`）。
    *
@@ -65,9 +93,10 @@ export function applyAppearance(
     root.dataset.bgImage = 'off';
     root.dataset.bgMask = 'off';
     root.style.removeProperty('background-image');
+    clearHeroComposition(root);
     if (appearance.skin.origin === 'native' && appearance.skin.id !== NATIVE_SKIN.id) {
       root.dataset.nativeStyle = nativeStyleKey(appearance.skin);
-      writeChannels(root, skinColorsForScheme(appearance.skin, scheme), scheme);
+      writeChannels(root, appearance.skin.colors, scheme);
       return;
     }
     delete root.dataset.nativeStyle;
@@ -90,7 +119,47 @@ export function applyAppearance(
    * （WebKit，没有）；而换一张小图两边都好，所以它只挑大图。
    */
   root.style.setProperty('background-image', `url(${JSON.stringify(hero)})`);
-  writeChannels(root, skinColorsForScheme(appearance.skin, scheme), scheme);
+  writeHeroComposition(root, appearance.skin.heroComposition);
+  writeChannels(root, appearance.skin.colors, scheme);
+}
+
+/**
+ * 焦点缺省落在正中——与 `tokens.css` 里那条写死的 `background-position: center`
+ * 同一个点。只给了一个轴的主题，另一个轴按它补上。
+ */
+const HERO_FOCUS_CENTER = 0.5;
+
+/**
+ * 把构图写到根节点上。**位置走自定义属性，图不走**：位置是一个几十字节的百分比串，
+ * 离 Chromium 那条 2 MiB 硬上限差着六个数量级（图为什么不能走，见上面那段）。
+ *
+ * **两个轴总是一起写**：只写一格的话，另一格那条 `calc(var(--hero-focus-y) * 100%)`
+ * 引用不到值，整条 `background-position` 当场作废而 CSS 不报错——现象是壁纸跳回左上角。
+ */
+function writeHeroComposition(root: HTMLElement, composition: SkinComposition | undefined): void {
+  if (composition === undefined) {
+    clearHeroComposition(root);
+    return;
+  }
+  root.dataset.heroFocus = 'on';
+  root.style.setProperty('--hero-focus-x', String(composition.focusX ?? HERO_FOCUS_CENTER));
+  root.style.setProperty('--hero-focus-y', String(composition.focusY ?? HERO_FOCUS_CENTER));
+  if (composition.safeArea === 'left') {
+    root.dataset.heroSafeArea = 'left';
+    return;
+  }
+  delete root.dataset.heroSafeArea;
+}
+
+/**
+ * **给了就写、没给就撤。** 本仓在这条上栽过：内联样式压过一切，上一套主题留下的那
+ * 几格会让样式表里的缺省永远轮不到生效，而没有任何一处报错。
+ */
+function clearHeroComposition(root: HTMLElement): void {
+  delete root.dataset.heroFocus;
+  delete root.dataset.heroSafeArea;
+  root.style.removeProperty('--hero-focus-x');
+  root.style.removeProperty('--hero-focus-y');
 }
 
 function writeChannels(

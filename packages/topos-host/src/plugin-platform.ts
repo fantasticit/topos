@@ -2,7 +2,7 @@ import { indexSessions, collectSessions } from './diagnostics/sessions.js';
 import { listAllSessionEntries, firstUserTextOf, isDerivedSessionId } from './session-logs.js';
 import { doctorCheck } from './doctor-check.js';
 import { readHealth, daemonHeartbeatPath } from './health/index.js';
-import { deleteWorkspaceFile } from './file-deletion.js';
+import { deleteWorkspaceFile, renameWorkspaceFile } from './file-mutations.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import { connectorManagerFor } from './connectors/wiring.js';
 import type { ToposHost } from './host.js';
@@ -55,6 +55,7 @@ export function createPluginPlatform(host: ToposHost) {
         readHealth({ path: daemonHeartbeatPath(host.process.home), nowEpochMs: at }),
     },
     deleteWorkspaceFile,
+    renameWorkspaceFile,
     isCapabilityEnabled: async (id: string) =>
       !(await readDisabledCapabilities(host.process.docs)).has(id),
     selectSummon: (workspace: string, session: string, summon: SummonRef) =>

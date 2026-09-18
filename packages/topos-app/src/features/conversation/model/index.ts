@@ -34,7 +34,10 @@ export {
   seenKeyOf,
   visibleRows,
 } from '@/features/conversation/model/transcript/transcript-model.js';
-export { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
+export {
+  type FoldBatch,
+  type TranscriptState,
+} from '@/features/conversation/model/transcript/transcript-types.js';
 export {
   lastUserRowId,
   lastUserSignal,
@@ -44,3 +47,4 @@ export {
   sessionDateTime,
 } from '@/features/conversation/model/session-time.js';
 export { SESSION_PHASE_LABELS } from '@/features/conversation/model/session-phase.js';
+export { inputHistoryOf } from '@/features/conversation/model/composer/input-history.js';

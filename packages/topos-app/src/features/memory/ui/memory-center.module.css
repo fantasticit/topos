@@ -168,7 +168,7 @@
 .empty {
   padding: 18px;
   border: 1px dashed hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: hsl(var(--muted) / 0.35);
   color: hsl(var(--foreground) / 0.56);
   text-align: center;

@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { X } from 'lucide-react';
+import { X } from '@phosphor-icons/react';
 import { Fragment, useState, type ReactNode } from 'react';
 import type { SecurityPort } from '@/features/security/model/index.js';
 import { SecurityCenter } from '@/features/security/index.js';
@@ -26,6 +26,7 @@ import {
 } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { type Appearance } from '@/shared/theme/appearance-types.js';
+import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
 import { NATIVE_SKIN, type SkinManifest } from '../../shared/theme/skin.js';
 import nav from '../shell/nav-item.module.css';
@@ -140,6 +141,31 @@ function SettingsNav(props: {
   );
 }
 
+/**
+ * 外观那几格的缺省兜底。**抽成函数而不是在 JSX 里逐个 `??`**：那六个空值合并
+ * 每一个都算一条分支，六条一加，`AppSettings` 的圈复杂度就顶破上限（实测 32 > 30）。
+ *
+ * 兜底本身是必要的：这几格在 `AppState` 上是必填的，但这个组件在用例里会被单独渲染、
+ * 只喂它关心的那几格。
+ */
+function appearanceFallbacks(props: {
+  font?: Appearance['font'];
+  typeSize?: Appearance['typeSize'];
+  monoFont?: Appearance['monoFont'];
+  codeSize?: Appearance['codeSize'];
+  motion?: Appearance['motion'];
+  fontSmoothing?: Appearance['fontSmoothing'];
+}): Omit<Appearance, 'skin'> {
+  return {
+    font: props.font ?? DEFAULT_APPEARANCE.font,
+    typeSize: props.typeSize ?? DEFAULT_APPEARANCE.typeSize,
+    monoFont: props.monoFont ?? DEFAULT_APPEARANCE.monoFont,
+    codeSize: props.codeSize ?? DEFAULT_APPEARANCE.codeSize,
+    motion: props.motion ?? DEFAULT_APPEARANCE.motion,
+    fontSmoothing: props.fontSmoothing ?? DEFAULT_APPEARANCE.fontSmoothing,
+  };
+}
+
 export function AppSettings(props: {
   initialPane?: 'assistants' | 'appearance' | 'model';
   assistants?: ConnectorPort | undefined;
@@ -147,6 +173,10 @@ export function AppSettings(props: {
   scheme: AppState['scheme'];
   font?: Appearance['font'];
   typeSize?: Appearance['typeSize'];
+  monoFont?: Appearance['monoFont'];
+  codeSize?: Appearance['codeSize'];
+  motion?: Appearance['motion'];
+  fontSmoothing?: Appearance['fontSmoothing'];
   skin?: SkinManifest;
   skins?: readonly SkinManifest[];
   dispatch: (action: AppAction) => void;
@@ -294,8 +324,7 @@ export function AppSettings(props: {
             {pane === 'appearance' ? (
               <ThemeCenter
                 scheme={props.scheme}
-                font={props.font ?? 'ui-sans-serif, system-ui, sans-serif'}
-                typeSize={props.typeSize ?? 15}
+                {...appearanceFallbacks(props)}
                 skin={props.skin ?? NATIVE_SKIN}
                 skins={props.skins ?? []}
                 dispatch={props.dispatch}

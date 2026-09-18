@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react';
+import { Warning } from '@phosphor-icons/react';
 
 import { RUN_INSPECT_ISSUE_LABELS } from '../model/run-inspect-labels.js';
 import type { RunInspectView } from '../model/run-inspect-view.js';
@@ -76,7 +76,7 @@ export function RunDetailCard(props: { view: RunInspectView }) {
            * 是跳回现场的线索，不是给人读的词：`otherRunId` 是撞上的那次运行，
            * `sessionId` 是那份缺记账的子会话（现场在另一份日志里，父日志里找不到）。
            */}
-          <TriangleAlert size={13} /> 日志第 {warning.seq} 条：
+          <Warning size={13} /> 日志第 {warning.seq} 条：
           {RUN_INSPECT_ISSUE_LABELS[warning.issue]}
           {warning.otherRunId === undefined ? '' : `（与之交叠的是 ${warning.otherRunId}）`}
           {warning.sessionId === undefined ? '' : `（对应日志为 ${warning.sessionId}）`}。

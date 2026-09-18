@@ -1,4 +1,4 @@
-import { deleteWorkspaceFile } from './file-deletion.js';
+import { deleteWorkspaceFile } from './file-mutations.js';
 import path from 'node:path';
 import { DEFAULT_OUTPUT_DIRNAME } from '@topos/core';
 import type { BlobStore, PreviewSeam, WorkspaceContext } from '@topos/core';

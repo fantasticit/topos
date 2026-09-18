@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { Minus, Square, X } from 'lucide-react';
+import { Minus, Square, X } from '@phosphor-icons/react';
 import { createPortal } from 'react-dom';
 
 import {

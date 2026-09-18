@@ -132,7 +132,7 @@ export function managerFixture() {
         throw new Error('本用例不合入');
       },
     },
-    adapters: { codex: adapter, claude: adapter, gemini: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
     async work() {
       return wired;
     },

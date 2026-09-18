@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Dropdown, Input, Popover, Switch, Tooltip } from 'antd';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
-import { Check, ExternalLink, Info, MoreHorizontal, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  ArrowSquareOut,
+  ArrowsClockwise,
+  Check,
+  DotsThree,
+  Info,
+  Trash,
+} from '@phosphor-icons/react';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { ProviderIcon } from '@/shared/ui/ProviderIcon.js';
 import { EXTERNAL_PROVIDER_ICONS } from '@/shared/ui/provider-brand-icons.js';
@@ -43,8 +50,13 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
   return (
     <section className={styles.center}>
       <header className={styles.centerHeading}>
+        {/*
+         * **这里不再重复一遍标题。** 这一屏只从「插件 → 外部 Agent」那个页签进得来，
+         * 页签上已经写着同一个名字；正文顶上再摆一个 h2 是同一份内容在同一时刻
+         * 出现两次（`rules/ux-design-principles.md` §4.1）。
+         * 可访问名由页签面板承担，这里只留那句说明。
+         */}
         <div>
-          <h2>外部 Agent</h2>
           <p>在对话中 @ 选择 Agent，使用本机登录配置。</p>
         </div>
         <Popover
@@ -93,7 +105,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
         <p>暂无外部 Agent 档案。可恢复内置档案后指定程序路径。</p>
       ) : null}
       <div className={styles.actions}>
-        {(['codex', 'claude', 'gemini'] as const)
+        {(['codex', 'claude', 'antigravity', 'gemini'] as const)
           .filter((provider) => !profiles.some((item) => item.id === provider))
           .map((provider) => (
             <Button
@@ -103,7 +115,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
                   id: provider,
                   provider,
                   name: EXTERNAL_PROVIDER_NAMES[provider],
-                  command: provider,
+                  command: provider === 'antigravity' ? 'agy' : provider,
                   enabled: true,
                 };
                 void props.port
@@ -230,7 +242,7 @@ function ProfileCard(props: {
             items: [
               {
                 key: 'guide',
-                icon: <ExternalLink size={14} />,
+                icon: <ArrowSquareOut size={14} />,
                 label: (
                   <a href={guide} target="_blank" rel="noreferrer">
                     安装与登录
@@ -240,7 +252,7 @@ function ProfileCard(props: {
               { type: 'divider' },
               {
                 key: 'remove',
-                icon: <Trash2 size={14} />,
+                icon: <Trash size={14} />,
                 label: '移除配置',
                 onClick: () => setConfirmRemove(true),
               },
@@ -252,7 +264,7 @@ function ProfileCard(props: {
             className={styles.iconButton ?? ''}
             disabled={busy}
             aria-label={`${profile.name} 更多操作`}
-            icon={<MoreHorizontal size={16} />}
+            icon={<DotsThree size={16} />}
           />
         </Dropdown>
         <Tooltip title="保存并检查状态">
@@ -262,7 +274,7 @@ function ProfileCard(props: {
             aria-label={`检查 ${profile.name} 状态`}
             loading={operation === 'check'}
             disabled={busy || !profile.command.trim()}
-            icon={<RefreshCw size={16} />}
+            icon={<ArrowsClockwise size={16} />}
             onClick={() =>
               void perform('check', async () => {
                 await save();

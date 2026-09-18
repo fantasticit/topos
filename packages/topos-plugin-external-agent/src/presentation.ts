@@ -1,3 +1,4 @@
+import { antigravityTool } from './providers/antigravity-tool.js';
 import type { AgentEvent, ToolKind, ToolStatus } from '@topos/core/protocol';
 import type { ExternalProvider } from './ports.js';
 import { record } from './providers/shared.js';
@@ -134,10 +135,62 @@ export function createProviderPresentation(
       if (provider === 'gemini') {
         return geminiObservation(record(data), state);
       }
+      if (provider === 'antigravity') {
+        return antigravityObservation(record(data), state);
+      }
       return claude(record(data));
     },
     finish: (status) => finishActivities(turn, tools, pending, end, status),
   };
+}
+
+function antigravityObservation(
+  value: Record<string, unknown>,
+  state: ReturnType<typeof createToolState>,
+) {
+  const events: AgentEvent[] = [];
+  const files: string[] = [];
+  const step = record(value.step_update);
+  if (
+    value.event !== 'step_update' ||
+    step.step_type !== 'tool' ||
+    !Number.isSafeInteger(step.step_index)
+  ) {
+    return { events, files };
+  }
+  const tool = record(step.tool_info);
+  const name = String(tool.name ?? step.tool_name ?? '外部工具');
+  const id = `agy-${String(step.step_index)}`;
+  if (state.tools.get(id)?.done) {
+    return { events, files };
+  }
+  const input = record(tool.parameters);
+  const write = ['write_to_file', 'replace_file_content', 'multi_replace_file_content'].includes(
+    name,
+  );
+  const paths = write && typeof input.TargetFile === 'string' ? [input.TargetFile] : [];
+  const kinds: Readonly<Record<string, ToolKind>> = {
+    run_command: 'exec',
+    view_file: 'read',
+    grep_search: 'search',
+    code_search: 'search',
+    find_by_name: 'search',
+    list_dir: 'search',
+  };
+  const kind: ToolKind = write ? 'write' : (kinds[name] ?? 'other');
+  const display = antigravityTool(name, input);
+  events.push(...state.start(id, display.name, kind, display.input, paths));
+  if (step.state === 'DONE' || step.state === 'ERROR') {
+    const text =
+      typeof tool.output === 'string' ? tool.output : String(record(tool.error).message ?? '');
+    events.push(...state.progress(id, text));
+    const ok = step.state === 'DONE' && (tool.error === undefined || tool.error === null);
+    events.push(...state.end(id, ok ? 'ok' : 'error'));
+    if (ok) {
+      files.push(...paths);
+    }
+  }
+  return { events, files };
 }
 
 function codexActivity(item: Record<string, unknown>) {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, Tag } from 'antd';
-import { ArrowLeft, Settings2, BookOpen, Video, FileText, Plug } from 'lucide-react';
+import { ArrowLeft, BookOpen, FileText, Plug, Sliders, VideoCamera } from '@phosphor-icons/react';
 import type { McpPort, McpConnectorDefinition } from '@/features/mcp/model/index.js';
 import { McpCenter } from '@/features/mcp/index.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
@@ -8,7 +8,7 @@ import { McpConnectorSetup } from './McpConnectorSetup.js';
 import styles from './connector-center.module.css';
 const icons: Record<string, typeof Plug> = {
   'book-open': BookOpen,
-  video: Video,
+  video: VideoCamera,
   'file-text': FileText,
 };
 const CREDENTIALS_FORM_ID = 'external-connector-credentials';
@@ -82,7 +82,7 @@ export function ExternalConnectorCenter({ port }: { port: McpPort }) {
         <div>
           <p>连接外部应用，在不同对话中读取资料、创建内容和执行操作。</p>
         </div>
-        <Button icon={<Settings2 size={16} />} onClick={() => setManaging(true)}>
+        <Button icon={<Sliders size={16} />} onClick={() => setManaging(true)}>
           管理连接与自定义接入
         </Button>
       </div>

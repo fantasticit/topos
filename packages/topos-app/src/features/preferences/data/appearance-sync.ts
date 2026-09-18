@@ -1,9 +1,16 @@
 import type {
   AppearanceSnapshot,
   PreferenceAction,
+  StoredAppearance,
 } from '@/features/preferences/model/preferences-state.js';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
-import { nativeSkinOf, type SkinManifest } from '../../../shared/theme/skin.js';
+import {
+  isChannelHex,
+  isSurfaceHex,
+  nativeSkinOf,
+  type SkinComposition,
+  type SkinManifest,
+} from '../../../shared/theme/skin.js';
 import type { ComposerSendShortcut } from '../model/composer-shortcut.js';
 
 let composerShortcutHydrationRequestId = 0;
@@ -27,11 +34,13 @@ export async function pullAppearance(
   composerShortcutHydrationRequestId += 1;
   const requestId = composerShortcutHydrationRequestId;
   dispatch({ type: 'begin-composer-send-shortcut-hydration', requestId });
+  // 两次读盘互不依赖，同时发出去；设置先回来就先把快捷键落地，不等皮肤清单。
+  const listing = settled(bridge.call('desktop.skin.list'));
   const stored = await bridge.call('desktop.settings');
   const composerSendShortcut = composerSendShortcutOf(stored);
   dispatch({ type: 'hydrate-composer-send-shortcut', requestId, shortcut: composerSendShortcut });
   const settings = asSettings(stored);
-  const skins = asSkins(await bridge.call('desktop.skin.list'));
+  const skins = asSkins(await listing);
   dispatch({ type: 'hydrate-appearance', skins, appearance: settings });
   return { listed: skins.map((skin) => skin.id) };
 }
@@ -52,10 +61,11 @@ export async function adoptAppearance(
   bridge: HostBridge,
   dispatch: (action: PreferenceAction) => void,
 ): Promise<{ listed: readonly string[] }> {
+  const listing = settled(bridge.call('desktop.skin.list'));
   const settings = asSettings(await bridge.call('desktop.settings'));
   // 读不出来就抛，理由见 `pullAppearance`。这一条比那一条更要紧：推送**没有第二次
   // 机会**（`pullAppearance` 至少还会随重连再灌一遍），静默清空之后就那样了。
-  const skins = asSkins(await bridge.call('desktop.skin.list'));
+  const skins = asSkins(await listing);
   /*
    * **先把清单本身重读一遍。**
    *
@@ -79,6 +89,27 @@ export async function adoptAppearance(
   if (settings.scheme !== undefined) {
     dispatch({ type: 'scheme', scheme: settings.scheme });
   }
+  /*
+   * **排版那几格也要落下去。**
+   *
+   * 这里此前只派发皮肤与明暗，于是模型调用 `theme_typography` 之后：盘上记住了、
+   * 宿主播了这一条、界面重读了配置——**而屏幕纹丝不动**，要等下一次冷启动
+   *（`pullAppearance` 那条路才会灌回排版）。插件那一侧的注释写着这条广播是
+   * 「界面当场跟着变的唯一出口」，它当时只兑现了一半。
+   *
+   * 走 `appearance` 动作（用户在设置里拨一下是同一条路），字段缺席即不动那一格。
+   */
+  const typography = {
+    ...(settings.font === undefined ? {} : { font: settings.font }),
+    ...(settings.typeSize === undefined ? {} : { typeSize: settings.typeSize }),
+    ...(settings.monoFont === undefined ? {} : { monoFont: settings.monoFont }),
+    ...(settings.codeSize === undefined ? {} : { codeSize: settings.codeSize }),
+    ...(settings.motion === undefined ? {} : { motion: settings.motion }),
+    ...(settings.fontSmoothing === undefined ? {} : { fontSmoothing: settings.fontSmoothing }),
+  };
+  if (Object.keys(typography).length > 0) {
+    dispatch({ type: 'appearance', appearance: typography });
+  }
   return { listed: skins.map((entry) => entry.id) };
 }
 
@@ -91,15 +122,14 @@ export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapsh
     font: state.font,
     typeSize: state.typeSize,
     skinId: state.skin.id,
+    monoFont: state.monoFont,
+    codeSize: state.codeSize,
+    motion: state.motion,
+    fontSmoothing: state.fontSmoothing,
   });
 }
 
-function asSettings(value: unknown): {
-  scheme?: AppearanceSnapshot['scheme'];
-  font?: string;
-  typeSize?: number;
-  skinId?: string;
-} {
+function asSettings(value: unknown): StoredAppearance {
   if (typeof value !== 'object' || value === null) {
     return {};
   }
@@ -113,6 +143,10 @@ function asSettings(value: unknown): {
     ...(typeof row.font === 'string' ? { font: row.font } : {}),
     ...(typeof row.typeSize === 'number' ? { typeSize: row.typeSize } : {}),
     ...(typeof row.skinId === 'string' ? { skinId: row.skinId } : {}),
+    ...(typeof row.monoFont === 'string' ? { monoFont: row.monoFont } : {}),
+    ...(typeof row.codeSize === 'number' ? { codeSize: row.codeSize } : {}),
+    ...(row.motion === 'system' || row.motion === 'reduce' ? { motion: row.motion } : {}),
+    ...(typeof row.fontSmoothing === 'boolean' ? { fontSmoothing: row.fontSmoothing } : {}),
   };
 }
 
@@ -145,10 +179,10 @@ function asSkin(value: unknown): SkinManifest | undefined {
     typeof row.id !== 'string' ||
     typeof row.name !== 'string' ||
     (row.appearance !== 'light' && row.appearance !== 'dark') ||
-    typeof palette.accent !== 'string' ||
-    typeof palette.secondary !== 'string' ||
-    typeof palette.surface !== 'string' ||
-    typeof palette.text !== 'string'
+    !isColor(palette.accent) ||
+    !isColor(palette.secondary) ||
+    !isPanelColor(palette.surface) ||
+    !isColor(palette.text)
   ) {
     return undefined;
   }
@@ -164,9 +198,32 @@ function asSkin(value: unknown): SkinManifest | undefined {
       secondary: palette.secondary,
       surface: palette.surface,
       text: palette.text,
+      // 可选通道**逐项挑，坏的一项当没给**——与下面那四组同一条：一个填错的第二
+      // 强调色让整套主题不显示，比让它落回主色坏得多。写法同样要认得出，理由与
+      // 必填那四个一样（都进 `parseHex`），只是处置反过来：这一格有缺省可落。
+      ...(isColor(palette.accentAlt) ? { accentAlt: palette.accentAlt } : {}),
     },
     ...asExtras(row),
   };
+}
+
+/**
+ * **必填那四个色：写法认不出的整套主题不显示，不走「当没给」。**
+ *
+ * 与本文件里其余几处刻意不同形。可选的那些（色调、构图、`accentAlt`）都有明确的
+ * 降级——丢掉一格，界面落回缺省。这四个没有可落回的缺省：它们是 `skinToChannels`
+ * 的全部输入，缺一个就什么都算不出，于是唯一诚实的结果是这一套读不出来。
+ *
+ * 判据与解析共用一份（`isChannelHex` / `isSurfaceHex`），理由见那两个函数：写成
+ * 两份的话，某天放宽了一侧，另一侧会在「问过说行」之后照样抛。
+ */
+function isColor(value: unknown): value is string {
+  return typeof value === 'string' && isChannelHex(value);
+}
+
+/** 面板色宽一档：六位之外还收八位（末两位是 alpha），判据在 `isSurfaceHex`。 */
+function isPanelColor(value: unknown): value is string {
+  return typeof value === 'string' && isSurfaceHex(value);
 }
 
 /**
@@ -179,8 +236,15 @@ function asSkin(value: unknown): SkinManifest | undefined {
  *
  * **值本身不在这里校验**（分号、越界、非整数那些）：那是宿主与插件那一层的事，
  * 而在这里再写一遍就是同一件事两份实现然后漂移。这里只答「是不是那个类型」。
+ *
+ * **色调是唯一的例外，而例外的理由不是「值合不合规」**：那几个字符串下游会直接进
+ * `hexToChannel`，认不出的写法当场 `throw`，而调它的 `applyThemeTokens` 由
+ * `use-workspace-appearance.ts` 的 effect 无保护地调起——一格颜色写错炸掉的是整棵
+ * 渲染树。这一道守的是**这一层不许炸**，与 `asComposition` 挡 `NaN` 是同一类，
+ * 判据本身仍旧问的是 `hexToChannel`（`isChannelHex`），没有第二份实现。
  */
 function asExtras(row: Record<string, unknown>): Partial<SkinManifest> {
+  const tones = asTable(row.tones, 'string', (entry) => isChannelHex(entry as string));
   const fonts = row.fonts;
   const picked =
     typeof fonts === 'object' && fonts !== null
@@ -201,21 +265,66 @@ function asExtras(row: Record<string, unknown>): Partial<SkinManifest> {
     ...(asTable(row.radius, 'number') === undefined
       ? {}
       : { radius: asTable(row.radius, 'number') as Readonly<Record<string, number>> }),
-    ...(asTable(row.tones, 'string') === undefined
+    ...(tones === undefined ? {} : { tones: tones as Readonly<Record<string, string>> }),
+    ...(asComposition(row.heroComposition) === undefined
       ? {}
-      : { tones: asTable(row.tones, 'string') as Readonly<Record<string, string>> }),
+      : { heroComposition: asComposition(row.heroComposition) }),
   };
 }
 
-function asTable(value: unknown, kind: 'number' | 'string'): Record<string, unknown> | undefined {
+/**
+ * 壁纸构图。**逐项挑，坏的一项当没给**，理由同上：一个填错的焦点让整套主题不显示，
+ * 比让那一格落回正中坏得多。
+ *
+ * **这里只答「是不是那个类型」**，与上面那四组同一条：越界（`focusX: 9`）由宿主与插件
+ * 那一层判（`heroCompositionProblem`），在这里再写一遍就是同一件事两份实现然后漂移。
+ *
+ * **`NaN` 是例外，必须挡在这里**：它过得了 `typeof`，却不是一个「越界的值」——
+ * 挡它的理由**不是**「整条声明会作废」——实测 Chromium 与 WebKit，`calc(NaN * 100%)`
+ * 的计算值是 `0%`，声明照常生效、另一个轴也还活着。理由是**焦点会无声地落到边上**，
+ * 而作者填的是别的数。
+ */
+function asComposition(value: unknown): SkinComposition | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const row = value as Record<string, unknown>;
+  const axis = (key: 'focusX' | 'focusY'): Partial<SkinComposition> => {
+    const raw = row[key];
+    return typeof raw === 'number' && Number.isFinite(raw) ? { [key]: raw } : {};
+  };
+  const picked: SkinComposition = {
+    ...axis('focusX'),
+    ...axis('focusY'),
+    ...(row.safeArea === 'none' || row.safeArea === 'left' ? { safeArea: row.safeArea } : {}),
+  };
+  return Object.keys(picked).length === 0 ? undefined : picked;
+}
+
+/** `accepts` 是类型之外再加的一道；不给就只按类型挑。 */
+function asTable(
+  value: unknown,
+  kind: 'number' | 'string',
+  accepts: (entry: unknown) => boolean = () => true,
+): Record<string, unknown> | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined;
   }
   const out: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof entry === kind) {
+    if (typeof entry === kind && accepts(entry)) {
       out[key] = entry;
     }
   }
   return Object.keys(out).length === 0 ? undefined : out;
+}
+
+/**
+ * 先发出去、稍后再等的那一次请求。**先挂一个空的 `catch`**：前一个 `await` 抛了的话，
+ * 这一个就再没人等，它的失败会变成一条未处理的拒绝。挂上之后再 `await` 它，失败照样
+ * 原样抛给等它的人。
+ */
+function settled<T>(pending: Promise<T>): Promise<T> {
+  pending.catch(() => undefined);
+  return pending;
 }

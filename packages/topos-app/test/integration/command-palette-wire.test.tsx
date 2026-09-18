@@ -118,6 +118,7 @@ it('面板里选中一条任务并回车，应用真的切到那条任务上', a
   fireEvent.keyDown(input, { key: 'Enter' });
 
   // 面板收起来了，且这一下真的把"当前任务"设上了——再唤起一次，归档命令不再是禁用的。
+  fireEvent.animationEnd(document.querySelector('[data-palette]') as HTMLElement);
   expect(document.querySelector('[data-palette]')).toBeNull();
   fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
   const again = document.querySelector('[data-palette-input]') as HTMLInputElement;
@@ -328,6 +329,7 @@ it('面板关掉之后，同一个 ⌘B 又管用了', () => {
 
   fireEvent.keyDown(window, { code: 'KeyK', ctrlKey: true });
   fireEvent.keyDown(document.querySelector('[data-palette-input]') as Element, { key: 'Escape' });
+  fireEvent.animationEnd(document.querySelector('[data-palette]') as HTMLElement);
   expect(document.querySelector('[data-palette]')).toBeNull();
 
   fireEvent.keyDown(window, { code: 'KeyB', ctrlKey: true });

@@ -1,11 +1,20 @@
+/*
+ * **它要落在输入坞上方，而坞是浮层。**
+ *
+ * 坞脱离了普通流（两层模型：它属于 UI 层，浮在转录之上），转录区因此撑满整个读区，
+ * 贴着底排的这颗按钮会正好被坞盖掉一半——实测就是半个圆露在坞下面。
+ *
+ * 让位多少由坞自己量（`use-dock-height.ts` 把实测高度发布成 `--dock-height`），
+ * 与转录正文那条 `padding-bottom` 同源；写死常数只会追着布局跑。
+ */
 .jump {
   position: absolute;
   left: 50%;
-  bottom: 12px;
+  bottom: calc(var(--dock-height, 168px) + 12px);
   z-index: var(--z-raised);
   transform: translateX(-50%);
   color: hsl(var(--foreground) / 0.7);
-  background: hsl(var(--card));
-  border-color: hsl(var(--brand) / 0.45);
-  box-shadow: var(--shadow-md);
+  background: var(--material-background);
+  border-color: var(--material-edge);
+  box-shadow: var(--material-shadow);
 }

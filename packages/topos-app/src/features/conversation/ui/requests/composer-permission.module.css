@@ -48,11 +48,13 @@
   white-space: pre;
   overflow-wrap: normal;
   font: var(--fs-xs)/1.5 var(--font-mono);
+  -webkit-user-select: text;
   user-select: text;
 }
 .target {
   margin: 6px 0;
   overflow-wrap: anywhere;
+  -webkit-user-select: text;
   user-select: text;
 }
 .hint {
@@ -84,6 +86,7 @@
 }
 .details pre {
   overflow: auto;
+  -webkit-user-select: text;
   user-select: text;
 }
 .foot {

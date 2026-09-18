@@ -101,7 +101,13 @@ describe('提问卡片答完之后', () => {
       '东',
     );
     expect(card?.querySelectorAll('[data-request-choice]')).toHaveLength(0);
-    expect(card?.querySelectorAll('button')).toHaveLength(0);
+    /*
+     * 卡片上现在有一枚展开正文的键（原生 `<summary>` 换成了真按钮），
+     * 所以「不再有可点的选项」不能再按「一个 button 都没有」来断——那是把断言
+     * 挂在了展开这件事上。判据挪到有区分力的那一层：**除了展开键之外，一个可点的
+     * 东西都不许有**，任何一枚选项键回到这张卡上都会当场红。
+     */
+    expect(card?.querySelectorAll('button:not([data-request-disclosure])')).toHaveLength(0);
   });
 
   it('老的裸状态串照读，只是没有答案值', () => {
@@ -195,7 +201,10 @@ describe('转录请求卡片', () => {
       document.querySelector('[data-request="ap1"]')?.getAttribute('data-request-status'),
     ).toBe('pending');
     expect(document.querySelector('[data-approval-allow]')).toBeNull();
-    expect(document.querySelector('[data-request="ap1"] button')).toBeNull();
+    // 同上：展开键不算「允许键」，判据是除它以外一个可点的东西都没有。
+    expect(
+      document.querySelector('[data-request="ap1"] button:not([data-request-disclosure])'),
+    ).toBeNull();
   });
 
   it('有 callId 的 permission 保留关联但按事件时序呈现', () => {

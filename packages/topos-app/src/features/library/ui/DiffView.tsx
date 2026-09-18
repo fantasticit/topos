@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { textDiff, type DiffLine, type TextDiff } from '@/features/library/model/text-diff.js';
 import styles from '@/features/library/ui/text-diff.module.css';
 
@@ -55,7 +56,12 @@ function noticeOf(diff: TextDiff, textual: boolean, lines: number | undefined): 
   return diff.status === 'identical' ? '两个版本的内容完全一致，没有差异。' : undefined;
 }
 
-export function DiffView(props: { before: string; after: string; textual: boolean }) {
+/** **`memo` 过**：逐行差异最坏要填 400 万格，而展开的文件卡随根组件每帧重渲。 */
+export const DiffView = memo(function DiffView(props: {
+  before: string;
+  after: string;
+  textual: boolean;
+}) {
   const diff = props.textual
     ? textDiff(props.before, props.after)
     : { status: 'identical' as const };
@@ -109,4 +115,4 @@ export function DiffView(props: { before: string; after: string; textual: boolea
       </div>
     </div>
   );
-}
+});

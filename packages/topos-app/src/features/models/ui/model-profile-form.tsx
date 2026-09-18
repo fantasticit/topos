@@ -1,6 +1,6 @@
 import { Alert, Button, Checkbox, Form, Input, InputNumber, Select } from 'antd';
-import { ChevronRight, RotateCcw } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { ArrowCounterClockwise, CaretRight } from '@phosphor-icons/react';
+import { useId, useState, type ReactNode } from 'react';
 import { validateThinking, type ThinkingConfig } from '@topos/core/thinking';
 import { ModelThinkingFields } from './ModelThinkingFields.js';
 
@@ -160,6 +160,8 @@ export function ProfileFields(props: {
 }) {
   const formId = useId();
   const idOf = (field: string) => `${formId}-${field}`;
+  /* 高级设置进场就是摊开的——原生 details 那一版写的也是 `open`，这里只是把它接到 state 上。 */
+  const [advancedOpen, setAdvancedOpen] = useState(true);
   const set = <K extends keyof ProfileDraft>(key: K, value: ProfileDraft[K]) => {
     props.onChange({ ...props.value, [key]: value });
   };
@@ -254,17 +256,39 @@ export function ProfileFields(props: {
         </FormSection>
       )}
 
-      <details className={styles.advancedSettings} open>
-        <summary>
-          {/*
-           * 折叠指示器用真实图标，不用 CSS 伪元素拼。
-           *
-           * 伪元素那一版试过三种写法（字符旋转、负外边距、绝对定位），每一种都在
-           * "标题对齐"与"箭头看得见"之间二选一：挂到左缘外面就落在内容区之外渲染不出来，
-           * 留在流里又把标题推离下方字段的那条竖线。真实元素没有这个两难——它正常占位，
-           * 而下方内容用等量的左内边距跟上，折叠区内部因此对齐，图标也始终在。
-           */}
-          <ChevronRight size={14} className={styles.advancedCaret ?? ''} aria-hidden="true" />
+      {/*
+       * 折叠区从原生 `<details>` / `<summary>` 换成受控结构。
+       *
+       * 原生 details 的高度没法只靠 CSS 过渡：`::details-content` 太新，本仓要跑的
+       * WKWebView 上不能依赖。于是从前是**箭头在转、正文在跳**——同一个动作一半有过渡
+       * 一半没有，比两边都没有更糟。
+       *
+       * 换掉之后原生 details 白送的那几样逐条补回来，少一样都是退化：触发器是真
+       * `<button>`（回车与空格天生都能开合），带 `aria-expanded` 与指向正文容器的
+       * `aria-controls`，收起时正文挂 `inert` ——读屏与 Tab 都进不去。
+       */}
+      <section className={styles.advancedSettings} data-model-advanced={String(advancedOpen)}>
+        {/*
+         * 用 antd `Button` 而不是手写原生按钮——全仓那条规矩由 `chrome-button` 用例守着
+         * （手写的 `<button>` 接不上 hover 时的边框宽度约定）。它照样渲染成真按钮，
+         * 回车与空格因此天生都能开合。
+         *
+         * 折叠指示器用真实图标，不用 CSS 伪元素拼：伪元素那一版试过三种写法（字符旋转、
+         * 负外边距、绝对定位），每一种都在"标题对齐"与"箭头看得见"之间二选一——挂到左缘
+         * 外面就落在内容区之外渲染不出来，留在流里又把标题推离下方字段的那条竖线。
+         * 真实元素没有这个两难：它正常占位，而下方内容用等量的左内边距跟上。
+         */}
+        <Button
+          type="text"
+          className={styles.advancedSummary ?? ''}
+          data-model-advanced-toggle="true"
+          aria-expanded={advancedOpen}
+          aria-controls={idOf('advanced')}
+          icon={<CaretRight size={14} className={styles.advancedCaret ?? ''} aria-hidden="true" />}
+          onClick={() => {
+            setAdvancedOpen(!advancedOpen);
+          }}
+        >
           {/*
            * 两段文字包成一组，图标与**这一组**对齐，而不是与整行对齐。
            *
@@ -277,62 +301,77 @@ export function ProfileFields(props: {
             <span>高级设置</span>
             <span>未填写的参数由模型服务决定</span>
           </span>
-        </summary>
-        <div className={styles.advancedContent}>
-          <div className={styles.advancedHeading}>
-            <div>
-              <h4>生成参数</h4>
-              <p>控制模型输出；留空时使用服务端默认值。</p>
+        </Button>
+        {/*
+         * **收起时用 `inert` 而不是 `hidden`。** `hidden` 等价于 `display: none`，
+         * 那一下高度直接归零，`grid-template-rows` 没有中间态可插值，过渡当场作废；
+         * `inert` 把这一整块从读屏与 Tab 序列里摘掉，却把盒子留在布局里，收合两个方向
+         * 因此都走得完。视觉上由内层的 `overflow: hidden` 裁干净。
+         */}
+        <div
+          id={idOf('advanced')}
+          className={styles.advancedBody}
+          data-model-advanced-body="true"
+          {...(advancedOpen ? {} : { inert: true })}
+        >
+          <div className={styles.advancedContent}>
+            <div className={styles.advancedHeading}>
+              <div>
+                <h4>生成参数</h4>
+                <p>控制模型输出；留空时使用服务端默认值。</p>
+              </div>
+              <Button
+                type="text"
+                size="small"
+                icon={<ArrowCounterClockwise size={14} />}
+                data-model-clear-defaults="true"
+                disabled={!hasCustomDefaults(defaults)}
+                onClick={() => set('defaults', { purpose: props.value.purpose })}
+              >
+                清除自定义值
+              </Button>
             </div>
-            <Button
-              type="text"
-              size="small"
-              icon={<RotateCcw size={14} />}
-              data-model-clear-defaults="true"
-              disabled={!hasCustomDefaults(defaults)}
-              onClick={() => set('defaults', { purpose: props.value.purpose })}
-            >
-              清除自定义值
-            </Button>
-          </div>
-          <div className={styles.parameterGrid}>
-            <PurposeDefaults idPrefix={formId} value={props.value} onChange={setDefault} />
-          </div>
-          <div className={styles.advancedDivider} />
-          <div className={styles.advancedHeading}>
-            <div>
-              <h4>服务限制</h4>
-              <p>用于容量校验和请求频率控制。</p>
+            <div className={styles.parameterGrid}>
+              <PurposeDefaults idPrefix={formId} value={props.value} onChange={setDefault} />
             </div>
-          </div>
-          <div className={styles.limitGrid}>
-            <Form.Item label="上下文窗口" htmlFor={idOf('context-window')}>
-              <InputNumber
-                id={idOf('context-window')}
-                data-model-context-window="true"
-                min={1}
-                precision={0}
-                suffix="token"
-                value={props.value.contextWindow ?? null}
-                onChange={(value) =>
-                  set('contextWindow', typeof value === 'number' ? value : undefined)
-                }
-              />
-            </Form.Item>
-            <Form.Item label="每分钟请求上限" htmlFor={idOf('rpm-limit')}>
-              <InputNumber
-                id={idOf('rpm-limit')}
-                data-model-rpm-limit="true"
-                min={1}
-                precision={0}
-                suffix="次/分钟"
-                value={props.value.rpmLimit ?? null}
-                onChange={(value) => set('rpmLimit', typeof value === 'number' ? value : undefined)}
-              />
-            </Form.Item>
+            <div className={styles.advancedDivider} />
+            <div className={styles.advancedHeading}>
+              <div>
+                <h4>服务限制</h4>
+                <p>用于容量校验和请求频率控制。</p>
+              </div>
+            </div>
+            <div className={styles.limitGrid}>
+              <Form.Item label="上下文窗口" htmlFor={idOf('context-window')}>
+                <InputNumber
+                  id={idOf('context-window')}
+                  data-model-context-window="true"
+                  min={1}
+                  precision={0}
+                  suffix="token"
+                  value={props.value.contextWindow ?? null}
+                  onChange={(value) =>
+                    set('contextWindow', typeof value === 'number' ? value : undefined)
+                  }
+                />
+              </Form.Item>
+              <Form.Item label="每分钟请求上限" htmlFor={idOf('rpm-limit')}>
+                <InputNumber
+                  id={idOf('rpm-limit')}
+                  data-model-rpm-limit="true"
+                  min={1}
+                  precision={0}
+                  suffix="次/分钟"
+                  value={props.value.rpmLimit ?? null}
+                  onChange={(value) =>
+                    set('rpmLimit', typeof value === 'number' ? value : undefined)
+                  }
+                />
+              </Form.Item>
+            </div>
           </div>
         </div>
-      </details>
+      </section>
     </Form>
   );
 }

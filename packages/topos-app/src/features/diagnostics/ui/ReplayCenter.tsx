@@ -1,5 +1,6 @@
 import { Button } from 'antd';
-import { useState } from 'react';
+import { memo, useState } from 'react';
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 
 import type { SessionReplay } from '@topos/core/observability';
 
@@ -50,7 +51,7 @@ export function ReplayCenter(props: {
   /** 回放过的会话叫什么。**只记问出来的**，没问过的一律留空。 */
   const [titles, setTitles] = useState<Readonly<Record<string, string>>>({});
 
-  const pick = (sessionId: string): void => {
+  const pick = useStableCallback((sessionId: string): void => {
     setPicked(sessionId);
     setReplay(null);
     setError('');
@@ -70,7 +71,7 @@ export function ReplayCenter(props: {
         setLoading(false);
       },
     );
-  };
+  });
 
   return (
     <>
@@ -89,9 +90,7 @@ export function ReplayCenter(props: {
                 sessionId={session.sessionId}
                 title={titles[session.sessionId] ?? ''}
                 active={session.sessionId === picked}
-                onPick={() => {
-                  pick(session.sessionId);
-                }}
+                onPick={pick}
               />
             ))}
           </div>
@@ -156,11 +155,15 @@ function ReplayBody(props: { replay: SessionReplay; sandboxRemedy: string }) {
  * 标识只摆前 8 位：全长等宽摆出来，一排芯片就只剩十六进制。**完整值在 `title` 里**
  * ——与运行标识那枚芯片同一条（`RunIdChip.tsx`）。
  */
-function SessionChip(props: {
+/**
+ * `memo` 过：这一排是**全部**会话各一枚（可能上千），设置浮层开着时随根组件每帧重渲。
+ * 点下去交回会话标识，处理器由上层钉住身份，这一枚才只在自己那格变了时重画。
+ */
+const SessionChip = memo(function SessionChip(props: {
   sessionId: string;
   title: string;
   active: boolean;
-  onPick: () => void;
+  onPick: (sessionId: string) => void;
 }) {
   return (
     <Button
@@ -172,7 +175,7 @@ function SessionChip(props: {
       data-replay-session={props.sessionId}
       data-active={String(props.active)}
       data-title={props.title}
-      onClick={props.onPick}
+      onClick={() => props.onPick(props.sessionId)}
     >
       <span className={styles.sessionId}>{props.sessionId.slice(0, 8)}</span>
       {/*
@@ -188,4 +191,4 @@ function SessionChip(props: {
       )}
     </Button>
   );
-}
+});

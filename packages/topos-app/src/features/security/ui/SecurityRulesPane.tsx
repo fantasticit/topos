@@ -1,5 +1,5 @@
 import { Alert, Button, Popconfirm, Select, Switch, Tag } from 'antd';
-import { Copy, Globe2, Trash2 } from 'lucide-react';
+import { Copy, GlobeHemisphereWest, Trash } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 
 import type { ApprovalRule } from '@topos/core/protocol';
@@ -198,7 +198,7 @@ export function SecurityRulesPane(props: {
               {rule.scope === 'workspace' ? (
                 <Button
                   size="small"
-                  icon={<Globe2 size={14} />}
+                  icon={<GlobeHemisphereWest size={14} />}
                   data-promote-rule={rule.id}
                   disabled={busy}
                   onClick={() => duplicate(rule, 'user')}
@@ -220,7 +220,7 @@ export function SecurityRulesPane(props: {
                   <Button
                     danger
                     size="small"
-                    icon={<Trash2 size={14} />}
+                    icon={<Trash size={14} />}
                     data-rule-remove={rule.id}
                     disabled={busy}
                   >

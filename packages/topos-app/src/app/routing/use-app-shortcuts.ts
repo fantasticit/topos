@@ -2,7 +2,7 @@ import { shortcutMatches, type AppShortcuts } from '@/features/preferences/model
 import { byRecency } from '@/shared/lib/recency.js';
 import { openOverlayCount } from '@/shared/ui/overlay-registry.js';
 import { message } from 'antd';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   registerWindowShortcut,
   toggleFullscreen,
@@ -33,7 +33,10 @@ function overlayIsActive(target: EventTarget | null): boolean {
   if (openOverlayCount() > 0) {
     return true;
   }
-  return target instanceof Element && target.closest(OVERLAY) !== null;
+  return isElement(target) && target.closest(OVERLAY) !== null;
+}
+function isElement(target: EventTarget | null): target is Element {
+  return target !== null && 'nodeType' in target && target.nodeType === 1;
 }
 
 /**
@@ -51,8 +54,7 @@ function yieldsToTextField(binding: string, target: EventTarget | null): boolean
     return false;
   }
   return (
-    target instanceof Element &&
-    target.closest('input,textarea,select,[contenteditable="true"]') !== null
+    isElement(target) && target.closest('input,textarea,select,[contenteditable="true"]') !== null
   );
 }
 
@@ -66,79 +68,94 @@ export function useAppShortcuts(props: {
   onStop: () => void;
   busy: boolean;
 }) {
-  const { state, dispatch } = props;
+  const { state } = props;
   useEffect(() => {
     void registerWindowShortcut(state.appShortcuts.toggleWindow).catch((error: Error) => {
       void message.error(error.message);
     });
   }, [state.appShortcuts.toggleWindow]);
+  /*
+   * **监听只装一次，按下去时再读最新那一份入参。** 入参在根组件每一帧都是新对象
+   * （界面状态、导航），列进依赖的话流式输出期间每一帧都要拆一次、再装一次。
+   */
+  const latest = useRef(props);
+  useLayoutEffect(() => {
+    latest.current = props;
+  });
   useEffect(() => {
-    const actions: Partial<Record<keyof AppShortcuts, () => void>> = {
-      toggleSidebar: props.toggleSidebar,
-      newTask: () => {
-        props.onNew();
-        dispatch({ type: 'route', route: 'launchpad' });
-      },
-      openSettings: () => dispatch({ type: 'open-settings' }),
-      /*
-       * 面板打开之后这一层就不再管它了：`state.overlay !== 'none'` 会让这里整个早退，
-       * 于是"再按一次关掉"由面板自己处理（它认得同一份绑定）。
-       */
-      openCommandPalette: () => dispatch({ type: 'open-palette' }),
-      findConversation: props.onFind,
-      previousTask: () => select(-1),
-      nextTask: () => select(1),
-      toggleArtifacts: props.onArtifacts,
-      focusComposer: () =>
-        document.querySelector<HTMLElement>('[data-composer] [contenteditable="true"]')?.focus(),
-      stopGeneration: () => {
-        if (props.busy) {
-          props.onStop();
-        }
-      },
-      toggleFullscreen: () => {
-        void toggleFullscreen().catch(() => {
-          void message.error('无法切换全屏，请使用窗口菜单重试。');
-        });
-      },
-    };
-    const select = (delta: number) => {
-      const sessionId = adjacentSessionId(state, delta);
-      if (sessionId !== undefined) {
-        dispatch({ type: 'select-session', sessionId });
-      }
-    };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.repeat ||
-        event.isComposing ||
-        state.overlay !== 'none' ||
-        overlayIsActive(event.target)
-      ) {
-        return;
-      }
-      if (resizeType(event, state, dispatch)) {
-        return;
-      }
-      const field = (Object.keys(actions) as (keyof AppShortcuts)[]).find((id) =>
-        shortcutMatches(state.appShortcuts[id], event),
-      );
-      if (field === undefined) {
-        return;
-      }
-      if (
-        field === 'stopGeneration' &&
-        (!props.busy || yieldsToTextField(state.appShortcuts.stopGeneration, event.target))
-      ) {
-        return;
-      }
-      event.preventDefault();
-      actions[field]?.();
+      handleShortcut(event, latest.current);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [props, state, dispatch]);
+  }, []);
+}
+
+type ShortcutProps = Parameters<typeof useAppShortcuts>[0];
+
+function handleShortcut(event: KeyboardEvent, props: ShortcutProps): void {
+  const { state, dispatch } = props;
+  const actions: Partial<Record<keyof AppShortcuts, () => void>> = {
+    toggleSidebar: props.toggleSidebar,
+    newTask: () => {
+      props.onNew();
+      dispatch({ type: 'route', route: 'launchpad' });
+    },
+    openSettings: () => dispatch({ type: 'open-settings' }),
+    /*
+     * 面板打开之后这一层就不再管它了：`state.overlay !== 'none'` 会让这里整个早退，
+     * 于是"再按一次关掉"由面板自己处理（它认得同一份绑定）。
+     */
+    openCommandPalette: () => dispatch({ type: 'open-palette' }),
+    findConversation: props.onFind,
+    previousTask: () => select(-1),
+    nextTask: () => select(1),
+    toggleArtifacts: props.onArtifacts,
+    focusComposer: () =>
+      document.querySelector<HTMLElement>('[data-composer] [contenteditable="true"]')?.focus(),
+    stopGeneration: () => {
+      if (props.busy) {
+        props.onStop();
+      }
+    },
+    toggleFullscreen: () => {
+      void toggleFullscreen().catch(() => {
+        void message.error('无法切换全屏，请使用窗口菜单重试。');
+      });
+    },
+  };
+  const select = (delta: number) => {
+    const sessionId = adjacentSessionId(state, delta);
+    if (sessionId !== undefined) {
+      dispatch({ type: 'select-session', sessionId });
+    }
+  };
+  if (
+    event.defaultPrevented ||
+    event.repeat ||
+    event.isComposing ||
+    state.overlay !== 'none' ||
+    overlayIsActive(event.target)
+  ) {
+    return;
+  }
+  if (resizeType(event, state, dispatch)) {
+    return;
+  }
+  const field = (Object.keys(actions) as (keyof AppShortcuts)[]).find((id) =>
+    shortcutMatches(state.appShortcuts[id], event),
+  );
+  if (field === undefined) {
+    return;
+  }
+  if (
+    field === 'stopGeneration' &&
+    (!props.busy || yieldsToTextField(state.appShortcuts.stopGeneration, event.target))
+  ) {
+    return;
+  }
+  event.preventDefault();
+  actions[field]?.();
 }
 
 /**

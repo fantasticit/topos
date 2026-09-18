@@ -6,43 +6,259 @@
  * 在暗色档下是"看得见但读不清"，而那种缺陷不会有人报障。
  */
 
+/*
+ * **一个有头有脚的框**：标题栏、两栏正文、页脚。
+ *
+ * 它此前是一根 900px 宽的单列，实测 1902px 高——保存钮在一屏半以下，而屏幕右边
+ * 空着四百多像素。两栏之后整张表落回一屏，且一格都没有被折叠掉。
+ */
 .editor {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  max-width: 900px;
-}
-
-.sectionCard {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding: var(--space-panel);
+  overflow: hidden;
+  max-width: 1180px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
   background: hsl(var(--card));
 }
 
-.sectionHead {
-  padding-bottom: 14px;
+/*
+ * 抬头与页脚**不许被压缩**。
+ *
+ * 这张表摆在浮窗里时高度是封顶的，而 flex 的缺省是所有子项一起让步：少了这两条
+ * `flex-shrink: 0`，屏幕矮一点时被切掉的是页脚那两行字——而那两行里一行是保存钮，
+ * 另一行是"保存了会发生什么"。该滚的是中间那两栏正文，不是这两头。
+ */
+.head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 22px 16px;
   border-bottom: 1px solid hsl(var(--border));
 }
 
-.sectionHead h2,
-.sectionHead p {
+.headSay {
+  flex: 1;
+  min-width: 0;
+}
+
+.headSay h2,
+.headSay p {
   margin: 0;
 }
 
-.sectionHead h2 {
+.headSay h2 {
   font-size: var(--fs-md);
   font-weight: 650;
 }
 
-.sectionHead p {
+.headSay p {
   margin-top: 5px;
   color: hsl(var(--foreground) / 0.54);
   font-size: var(--fs-xs);
   line-height: 1.55;
+}
+
+/*
+ * 两栏。**分界是一条竖线，不是两张卡片**：它们是同一份东西的正文与属性，
+ * 中间摆一道缝会把它们读成两件不相干的事。
+ */
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  align-items: stretch;
+  /*
+   * 这张表摆在浮窗里时高度是封顶的（`automation-pane.module.css`），**超出的那一截
+   * 由这一格自己滚**：标题栏与页脚因此留在原地，保存钮永远在屏幕上。
+   * `min-height: 0` 是 flex 子项肯收缩的前提，少了它这一格会照内容撑开、封顶失效。
+   */
+  min-height: 0;
+  overflow: auto;
+}
+
+/* 左栏：像一份文稿。大字标题、无边框正文、工具收在底下一行。 */
+.compose {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 20px 22px 14px;
+  border-right: 1px solid hsl(var(--border));
+}
+
+.title {
+  padding-inline: 0;
+  font-size: var(--fs-xl, 22px);
+  font-weight: 620;
+  line-height: 1.35;
+}
+
+/*
+ * **名称这一格聚焦时也不描边**，与底下那格提示词同一条理由（见 `.prompt` 那一段）。
+ *
+ * antd 6 给无边框输入框留了一圈焦点环：
+ * `.ant-input-borderless:focus-visible { outline: <线宽> <线型> <活动边框色>;
+ * outline-offset: -1px }`（真浏览器实测，亮色档下是 1px 实线）。那圈环是按"表单里的
+ * 一格输入框"画的，而这一格是这份文稿的**大标题**——一行 22px 的字外面套一圈细框，
+ * 读起来像这一格出了错，而不是"光标在这里"。
+ *
+ * **焦点本身没丢。** 这里撤的只有 `outline`：`caret-color` 一个字没动，光标照旧在
+ * 里面闪；而这一栏里能接收输入的只有标题与正文两处、各占一整行，不存在"焦点跑到
+ * 哪儿去了"这个问题。
+ *
+ * ## 要压住的是两条，不是一条
+ *
+ *  1. antd 那条 `:where(...).ant-input-borderless:focus-visible`——`:where()` 不计权重，
+ *     于是它是 **(0,2,0)**。
+ *  2. 宿主 `ui-material.css` 那条 `:root .ant-input:focus`，铺的是一圈 2px 的内描边
+ *     （`inset 0 0 0 2px hsl(var(--tone-blue)/0.55)`）。`:root` + `.ant-input` + `:focus`
+ *     三个，是 **(0,3,0)**。**用户截图里那圈蓝框是它**，不是第一条。
+ *
+ * `.compose .title:focus` 也是 (0,3,0)——**与第二条打平**。打平时谁生效取决于两份样式表
+ * 注入的先后，而宿主那份赢了，于是那圈蓝框照旧在。带上 `:root` 抬到 **(0,4,0)** 才是
+ * 确定压得过的那一档（与本文件 `.float > :first-child` 是同一类问题）。
+ *
+ * 这件事当初没被发现，是因为量它的那个预览页**没有引 `ui-material.css`**（那份只由
+ * `src/main.tsx` 引），于是预览里一片干净、应用里照旧有框。本会话为同一个原因栽了两次，
+ * 预览页那一侧已经补上了。
+ *
+ * `box-shadow: none` 因此**不是防御性写法**，它压的正是第二条那圈内描边。
+ */
+:root .compose .title:focus,
+:root .compose .title:focus-visible,
+:root .compose .title:focus-within {
+  outline: none;
+  box-shadow: none;
+}
+
+/*
+ * 提示词那一格铺满剩下的高度。
+ *
+ * `MentionTextArea` 自带一个像 antd 输入框的外壳（边框、圆角、6.5em 起 19em 封顶）。
+ * 在这一栏里它不是"表单里的一格"而是这份文稿的正文，因此把那身外壳脱掉、让它长到
+ * 这一栏的底：属性选择器不带哈希，所以套在 `.prompt` 里限定作用域。
+ */
+.prompt {
+  display: flex;
+  flex: 1;
+  min-height: 220px;
+  flex-direction: column;
+}
+
+.prompt > div {
+  flex: 1;
+  min-height: 0;
+}
+
+.prompt [data-automation-prompt] {
+  min-height: 100%;
+  max-height: none;
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+}
+
+/*
+ * **这一格聚焦时不描边。**
+ *
+ * `MentionTextArea` 自带一圈焦点环，那是按"表单里的一格输入框"画的——而在这一栏里
+ * 它是这份文稿的正文，铺满整个左栏：一圈蓝框圈住半屏空白，读起来像是出了错。
+ * 焦点本身仍然说得出来：光标在里面闪，而这一格占满整栏，不存在"焦点跑到哪儿了"
+ * 这个问题（它旁边没有第二个能接收输入的东西）。
+ */
+.prompt [data-automation-prompt]:focus-visible {
+  outline: none;
+}
+
+/*
+ * 占位语这一栏**不需要任何一条特例**，这段注释记的是它当初为什么需要。
+ *
+ * 曾经这里压着三条（`top: 0` / `left: 0` / `white-space: pre-line`）加上面一条
+ * `z-index: 1`，四条合起来在修同一件事：`MentionTextArea` 那时把占位语渲染成一个
+ * `position: absolute; z-index: 1` 的浮层，摞在可编辑层上面。这一栏把内边距收成 0
+ * 之后两层逐像素重合（实测都在 x=47），空态点进去那根光标整个被「#」盖住。
+ *
+ * 现在占位语由 `@tiptap/extension-placeholder` 画在空段落的 `::before` 上，和正文
+ * 同层同盒、`height: 0`，换行也由那一条统一的 `white-space: pre-line` 管着
+ * （`mention-text-area.module.css`）。**遮挡这件事不再存在**，所以这里一条都不留：
+ * 留着的那几条看上去无害，实际会让下一个人以为浮层还在。
+ */
+
+/* 底下那一行工具：工作区、模型、技能、专家。 */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.workspace {
+  min-width: 160px;
+}
+
+/* 右栏：几块并列的决定，每块一个标题。它自己滚，左边那份正文不跟着动。 */
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  /*
+   * **右栏自己滚，左边那份正文不跟着动。** 68vh 是按"整个框在 900px 的窗口里装得下"
+   * 取的：实测框高 887px、右栏可见 612px / 内容 1172px。此前整张表 1902px 高，
+   * 滚的是整页——保存钮在一屏半以下。
+   */
+  max-height: 68vh;
+  min-width: 0;
+  /* 滚动条出现时不许把内容挤一下。 */
+  scrollbar-gutter: stable;
+  padding: 20px 22px;
+}
+
+.railBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.railTitle {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+/* 一行开关：名字与说明在左，开关在右，两者同处一行才对得上。 */
+.switchRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.switchSay {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* 窄窗口下两栏摞起来，右栏不再自己滚——整页滚就够了。 */
+@media (max-width: 1080px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compose {
+    border-right: 0;
+    border-bottom: 1px solid hsl(var(--border));
+  }
+
+  .rail {
+    overflow-y: visible;
+    max-height: none;
+  }
 }
 
 .section {
@@ -60,17 +276,62 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  margin: 14px 22px 0;
   padding: 12px 14px;
   border: 1px solid hsl(var(--tone) / 0.35);
   border-radius: var(--radius-control);
   background: hsl(var(--tone) / 0.07);
 }
 
+/* 标题与收起的出口同处一行：叉靠右，标题占满剩下的宽度。 */
+.lifecycleHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .lifecycleTitle {
+  flex: 1;
   margin: 0;
+  min-width: 0;
   font-size: var(--fs-sm);
   font-weight: 600;
   color: hsl(var(--foreground) / 0.9);
+}
+
+/*
+ * 收起之后原地留下的那一行。
+ *
+ * **它刻意不带琥珀底。** 那块底色说的是"这里有一件会改变你预期的事，现在就读"；
+ * 而用户已经读过并收起了它，此刻这一行要回答的只剩"刚才那段话去哪儿了"。留着底色
+ * 等于把同一条警示摆两遍，只是矮了一点（`rules/ux-design-principles.md` §1.3：
+ * 一个字段在多数情况下取同一个值时，它就不再携带信息）。
+ *
+ * 左右外边距与展开那一档逐字相同（14px 22px 0），因此收起时那一行落在原来那块的
+ * 左上角——**锚点不动**，眼睛不需要重新找它（§3.2）。
+ */
+/*
+ * **选择器带上 `:global(.ant-btn)` 是为了选得赢。** 这一行是 antd 的文字按钮，
+ * 它自己的基样式是 (0,1,0)，与光写 `.lifecycleSummary` 打平——打平时谁生效取决于
+ * 两份样式表注入的先后，而 antd 那份是运行时注入的（同文件 `.title` 那一段写了
+ * 同一件事）。**hover 那一档刻意不覆盖**：文字按钮的悬停底与悬停字色由主题
+ * Provider 给，照 `rules/frontend-theming.md` 的方式 A，这里不插手。
+ */
+.lifecycleSummary:global(.ant-btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 22px 0;
+  align-self: flex-start;
+  padding-inline: 6px;
+  border-radius: var(--radius-chip);
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-xs);
+}
+
+.lifecycleSummary:global(.ant-btn):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .lifecycleText {
@@ -245,11 +506,12 @@
 
 .footer {
   display: flex;
+  flex-shrink: 0;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
-  padding: 18px 0 4px;
+  padding: 14px 22px;
   border-top: 1px solid hsl(var(--border));
 }
 
@@ -290,4 +552,21 @@
   line-height: 1.5;
   color: hsl(var(--danger));
   overflow-wrap: anywhere;
+}
+
+/* 一排五档。窄一点的字号让「按间隔」这一档也塞得进右栏那 400px。 */
+.frequency {
+  font-size: var(--fs-xs);
+}
+
+/* 时:分。两个数字摆在一个冒号两边，读起来就是钟面上的那个时刻。 */
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.clockPart {
+  width: 68px;
+  text-align: center;
 }

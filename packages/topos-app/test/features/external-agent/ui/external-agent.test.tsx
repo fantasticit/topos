@@ -118,3 +118,22 @@ it('键盘可展开说明与状态详情，Escape关闭并保留焦点', async (
     expect(document.activeElement).toBe(button);
   }
 });
+
+it('已有配置可添加Antigravity档案并选择，模型沿用CLI配置', async () => {
+  const { port, call } = fixture();
+  const view = render(<ExternalAgentCenter port={port} />);
+  await userEvent.click(await screen.findByRole('button', { name: '恢复 Antigravity CLI 档案' }));
+  await waitFor(() =>
+    expect(call).toHaveBeenCalledWith('external-agent.upsert', {
+      profile: {
+        id: 'antigravity',
+        provider: 'antigravity',
+        name: 'Antigravity CLI',
+        command: 'agy',
+        enabled: true,
+      },
+    }),
+  );
+  expect(screen.getByLabelText('Antigravity CLI 模型')).toHaveProperty('value', '');
+  view.unmount();
+});
