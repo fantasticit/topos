@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isSkillAsset } from './lint-scope.mjs';
+import { isGeneratedSkillEntry, isSkillAsset } from './lint-scope.mjs';
 
 describe('内置技能资产不进 lint', () => {
   test('技能目录下的脚本被排除——它是随正文发出去的资产，不是本仓源码', () => {
@@ -51,5 +51,20 @@ describe('照抄进来的项目级技能树同样不进 lint', () => {
   test('生成出来的发现入口是本仓产物，照常进 lint', () => {
     expect(isSkillAsset('.claude/skills/impeccable/SKILL.md')).toBe(false);
     expect(isSkillAsset('.claude/skills/vercel-react-best-practices/SKILL.md')).toBe(false);
+  });
+});
+
+describe('生成的技能发现入口不交给格式化器改写', () => {
+  test('.claude/skills/<名>/SKILL.md 是生成器的独占产物', () => {
+    expect(isGeneratedSkillEntry('.claude/skills/impeccable/SKILL.md')).toBe(true);
+    expect(
+      isGeneratedSkillEntry('/Users/x/topos/.claude/skills/vercel-react-best-practices/SKILL.md'),
+    ).toBe(true);
+  });
+
+  test('入口目录外的文件与正文目录照常格式化', () => {
+    expect(isGeneratedSkillEntry('.claude/skills/README.md')).toBe(false);
+    expect(isGeneratedSkillEntry('.agents/skills/impeccable/SKILL.md')).toBe(false);
+    expect(isGeneratedSkillEntry('.claude/settings.json')).toBe(false);
   });
 });

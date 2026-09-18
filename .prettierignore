@@ -5,3 +5,6 @@ eval/fixtures/c07-fix-json/broken.json
 # `tools/lint-scope.mjs` 的 isSkillAsset（显式路径不读本文件）。
 .agents/skills/impeccable/
 .agents/skills/vercel-react-best-practices/
+
+# tools/project-skills.mjs 生成的发现入口，逐字节由 skills:check 校验。
+.claude/skills/*/SKILL.md
