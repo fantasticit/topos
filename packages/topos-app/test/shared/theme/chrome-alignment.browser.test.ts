@@ -1,5 +1,5 @@
 /**
- * **一件只有真引擎说得清的事**：层叠。
+ * **两件只有真引擎说得清的事**：层叠与对齐。
  *
  * 这几条全部由用户从截图上报，而这一轮已经有五次「描述对、根因错」——所以这份用例
  * 不读源码猜，它把整壳验收台（`app.html`，跑的是真的 `App`）拉起来，用
@@ -10,6 +10,9 @@
  *     实测不是：`.ant-tooltip` 挂在 `document.body` 上、z-index 1070，而灯箱浮层
  *     也挂在 body 上、z-index 1200 且底色 0.94 不透明——提示条整条画在那层黑底
  *     **下面**。判据因此是"画在浮层之上"，不是"不被工具条盖住"。
+ *  2. **产物卡右侧那枚图标偏上 5.5 像素。** 它是绝对定位在卡片上、靠自己的高度
+ *     在"标题带"里居中的，而它的高度赢不过 `:root .ant-btn-sm`——声明 36px、
+ *     实得 28px。判据是两个中线的差。
  *
  * 跑法：`pnpm --filter @topos/app test:browser`。
  */
@@ -62,6 +65,20 @@ async function openShell(): Promise<Page> {
   return page;
 }
 
+interface Frame {
+  readonly left: number;
+  readonly right: number;
+  readonly width: number;
+  readonly centreY: number;
+}
+
+async function frameOf(page: Page, selector: string): Promise<Frame> {
+  return page.$eval(selector, (el) => {
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, width: r.width, centreY: r.top + r.height / 2 };
+  });
+}
+
 describe('浮层与分栏的几何', () => {
   /*
    * ── 一、图片灯箱里的提示条画在浮层之上 ───────────────────────────────
@@ -107,6 +124,21 @@ describe('浮层与分栏的几何', () => {
       return layerOf(tip) > layerOf(overlay) ? 'above' : 'below';
     });
     expect(order).toBe('above');
+    await page.close();
+  }, 180_000);
+
+  /*
+   * ── 二、产物卡右侧那枚图标与标题行同一条中线 ──────────────────────────
+   *
+   * 判的是**中线之差**而不是某个位置：卡片的标题带高度由字号与内边距共同决定，
+   * 钉住一个绝对坐标等于把字号一起冻住。1 像素的容差留给亚像素取整。
+   */
+  it('产物卡右侧那枚图标与标题行在同一条中线上', async () => {
+    const page = await openShell();
+    await page.locator('[data-inline-file-zoom]').first().waitFor();
+    const row = await frameOf(page, '[data-inline-file-row]');
+    const side = await frameOf(page, '[data-inline-file-zoom]');
+    expect(Math.abs(side.centreY - row.centreY)).toBeLessThanOrEqual(1);
     await page.close();
   }, 180_000);
 });
