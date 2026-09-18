@@ -1,9 +1,8 @@
 import { memo } from 'react';
-import { CodePreview } from './CodePreview.js';
 import { HtmlPreview } from './HtmlPreview.js';
+import { LibraryTextPreview } from './LibraryTextPreview.js';
 import { Empty } from 'antd';
 import { ZoomableImage } from '@/shared/ui/ZoomableImage.js';
-import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 import {
   bytesFromBase64,
   decodePreviewText,
@@ -61,7 +60,11 @@ export const LibraryPreviewBody = memo(function LibraryPreviewBody(props: {
         data-md="true"
         data-selectable
       >
-        <MarkdownBody text={decodePreviewText(bytesFromBase64(props.item.bytes))} live={false} />
+        <LibraryTextPreview
+          name={props.name ?? props.item.name ?? ''}
+          bytes={props.item.bytes}
+          variant="markdown"
+        />
       </div>
     );
   }
@@ -74,19 +77,15 @@ export const LibraryPreviewBody = memo(function LibraryPreviewBody(props: {
        * 少了它，一行长代码会按 min-content 撑开，把外面那张内嵌卡和整条转录列一起推宽。
        */
       <div data-preview-text="true" data-md="true" data-selectable>
-        <CodePreview
-          name={props.item.name ?? ''}
-          text={decodePreviewText(bytesFromBase64(props.item.bytes))}
+        <LibraryTextPreview
+          name={props.name ?? props.item.name ?? ''}
+          bytes={props.item.bytes}
+          variant="code"
         />
       </div>
     );
   }
-  return (
-    <UnsupportedPreview
-      mediaType={props.item.mediaType}
-      name={props.name ?? props.item.name ?? ''}
-    />
-  );
+  return <UnsupportedPreview name={props.name ?? props.item.name ?? ''} />;
 });
 
 /**
@@ -103,7 +102,7 @@ export const LibraryPreviewBody = memo(function LibraryPreviewBody(props: {
  * 「下载文件」，而对话流里的内嵌文件卡上没有（它先要展开到侧栏）。指名一个在其中一处
  * 并不存在的控件，比不指更糟。
  */
-function UnsupportedPreview(props: { mediaType: string; name: string }) {
+function UnsupportedPreview(props: { name: string }) {
   const format = extensionOf(props.name).toUpperCase();
   return (
     <div
