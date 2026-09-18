@@ -31,7 +31,7 @@ const service: CollaborationService = {
   removeTeam: vi.fn(async () => undefined),
 };
 
-describe('Agent 协作页面', () => {
+describe('智能体页面', () => {
   it('顶栏不展示没有行为实现的搜索操作', () => {
     render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
 

@@ -66,7 +66,7 @@ export function externalFileNoticeOf(file: string, error: unknown): string {
   if (error instanceof ExternalFileOutOfScopeError) {
     return (
       `未生成「${leaf}」的预览：该文件不在您为这位 Agent 授权的可访问目录范围内。` +
-      '如需在对话中预览它，请打开「Agent 协作」页，在这位 Agent 的档案里把它所在的目录' +
+      '如需在对话中预览它，请打开「智能体」页，在这位 Agent 的档案里把它所在的目录' +
       '填进「额外可访问目录」，然后重新执行本次任务。'
     );
   }
