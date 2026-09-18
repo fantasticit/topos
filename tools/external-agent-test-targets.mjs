@@ -10,6 +10,7 @@ const EXTERNAL_UI_TESTS = [
   'test/features/conversation/ui/composer/queued-recipient.test.tsx',
   'test/features/conversation/model/transcript/external-message.test.ts',
   'test/features/external-agent/application/use-external-recipients.test.ts',
+  'test/features/external-agent/model/availability.test.ts',
   'test/features/external-agent/application/use-external-tasks.test.ts',
   'test/features/external-agent/ui/external-agent.test.tsx',
   'test/features/external-agent/ui/external-controls.test.tsx',
@@ -49,6 +50,7 @@ const EXTERNAL_UI_FILES = [
   'src/features/external-agent/data/port.ts',
   'src/features/external-agent/index.ts',
   'src/features/external-agent/model/types.ts',
+  'src/features/external-agent/model/availability.ts',
   // 从前叫 `features/external-agent/model/provider-icons.ts`，搬到了共享层。
   // **它仍在 topos-app 内**（`packages/topos-app/src/shared/ui/`），本表映射得了——
   // 这一项一度被误删，理由写的是"跨了包"，而那句话是错的：`ls` 一下就知道。

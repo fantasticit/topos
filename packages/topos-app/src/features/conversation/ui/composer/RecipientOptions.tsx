@@ -46,7 +46,7 @@ const NO_ACTIVE_ROW = -1;
 
 /** 内置那一位在右侧那一列说清自己是什么——它不依赖本机装没装，与外部几家不是一回事。 */
 function summaryOf(option: ComposerRecipient): string | undefined {
-  return option.id === '' ? '内置' : undefined;
+  return option.id === '' ? '内置' : option.unavailableReason;
 }
 
 export function RecipientOptions(props: {
@@ -88,6 +88,13 @@ export function RecipientOptions(props: {
             type="text"
             htmlType="button"
             role="option"
+            disabled={option.unavailableReason !== undefined}
+            aria-disabled={option.unavailableReason !== undefined}
+            title={
+              option.unavailableReason === undefined
+                ? undefined
+                : `${option.label}${option.unavailableReason}。请在外部 Agent 配置中处理后重新检查。`
+            }
             aria-selected={index === props.active}
             data-recipient-id={option.id}
             className={cx(styles.row, index === props.active && styles.rowActive)}

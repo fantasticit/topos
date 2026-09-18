@@ -138,6 +138,7 @@ export function profileOf(raw: unknown): AgentProfile {
   const name = requiredText(value.name, '显示名称');
   const command = requiredText(value.command, '程序路径');
   const model = value.model === undefined ? undefined : requiredText(value.model, '模型');
+  const effort = value.effort === undefined ? undefined : requiredText(value.effort, '思考强度');
   return {
     id: value.id,
     provider: value.provider,
@@ -145,6 +146,7 @@ export function profileOf(raw: unknown): AgentProfile {
     name,
     command,
     ...(model === undefined ? {} : { model }),
+    ...(effort === undefined ? {} : { effort }),
   };
 }
 
@@ -189,15 +191,20 @@ export async function upsertExternalProfile(
      * 也没法说明这个程序的情况——留着它，界面会拿旧程序的「可用」去描述新路径。
      * 只改显示名或启停不算：那两件事动不了"能不能跑"。
      */
-    checks: commandChanged(config.profiles, profile)
+    checks: executionChanged(config.profiles, profile)
       ? config.checks.filter((check) => check.profileId !== profile.id)
       : config.checks,
   }));
 }
 
-function commandChanged(profiles: readonly AgentProfile[], profile: AgentProfile): boolean {
+function executionChanged(profiles: readonly AgentProfile[], profile: AgentProfile): boolean {
   const previous = profiles.find((item) => item.id === profile.id);
-  return previous === undefined || previous.command !== profile.command;
+  return (
+    previous === undefined ||
+    ['command', 'provider', 'model', 'effort'].some(
+      (key) => previous[key as keyof AgentProfile] !== profile[key as keyof AgentProfile],
+    )
+  );
 }
 
 /** 记下一次检查的结论。同一个档案是**替换**：两条互相矛盾的结论说不清哪条作数。 */

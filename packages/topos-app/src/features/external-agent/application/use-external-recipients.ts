@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { recipientOf, type ComposerRecipients } from '@/shared/lib/recipient.js';
-import type { ExternalAgentPort, ExternalProfile, ExternalTaskView } from '../model/types.js';
+import type {
+  ExternalAgentPort,
+  ExternalProfile,
+  ExternalTaskView,
+  ExternalCheck,
+} from '../model/types.js';
+import { unavailableReason } from '../model/availability.js';
 
 export function useExternalRecipients(input: {
   port: ExternalAgentPort | undefined;
@@ -20,6 +26,7 @@ export function useExternalRecipients(input: {
   const [profiles, setProfiles] = useState<{
     request: typeof request;
     rows: readonly ExternalProfile[];
+    checks: readonly ExternalCheck[];
     status: 'loading' | 'ready' | 'failed';
   }>();
   const [project, setProject] = useState<{ request: typeof request; value: string }>();
@@ -31,18 +38,19 @@ export function useExternalRecipients(input: {
     setProfiles((previous) => ({
       request,
       rows: previous?.request === request ? previous.rows : [],
+      checks: previous?.request === request ? previous.checks : [],
       status: 'loading',
     }));
     void port
       .list()
       .then((catalog) => {
         if (current.current === request && fetchToken.current === token) {
-          setProfiles({ request, rows: catalog.profiles, status: 'ready' });
+          setProfiles({ request, rows: catalog.profiles, checks: catalog.checks, status: 'ready' });
         }
       })
       .catch(() => {
         if (current.current === request && fetchToken.current === token) {
-          setProfiles({ request, rows: [], status: 'failed' });
+          setProfiles({ request, rows: [], checks: [], status: 'failed' });
         }
       });
   }, [port, request]);
@@ -69,7 +77,14 @@ export function useExternalRecipients(input: {
       { id: '', label: BRAND_NAME, aliases: ['topos'] },
       ...rows
         .filter((profile) => profile.enabled && !/[{}|]/u.test(profile.id))
-        .map((profile) => ({ id: profile.id, label: profile.name, provider: profile.provider })),
+        .map((profile) => ({
+          id: profile.id,
+          label: profile.name,
+          provider: profile.provider,
+          unavailableReason: unavailableReason(
+            profiles?.checks.find((check) => check.profileId === profile.id),
+          ),
+        })),
     ],
     project:
       project?.request === request

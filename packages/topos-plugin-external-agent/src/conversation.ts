@@ -121,7 +121,14 @@ async function submitConversation(
 function profileKey(profile: AgentProfile): string {
   return createHash('sha256')
     .update(
-      JSON.stringify([profile.id, profile.provider, profile.command, profile.model, profile.name]),
+      JSON.stringify([
+        profile.id,
+        profile.provider,
+        profile.command,
+        profile.model,
+        profile.name,
+        profile.effort,
+      ]),
     )
     .digest('hex');
 }

@@ -3,7 +3,13 @@ import { Alert, Button, Input } from 'antd';
 import { AppModal as Modal } from '@/shared/ui/AppOverlay.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import { canPickFolderPath, pickFolderPath } from '@/platform/desktop/pick-folder.js';
-import type { ExternalAgentPort, ExternalProfile, ExternalSelection } from '../model/types.js';
+import type {
+  ExternalAgentPort,
+  ExternalProfile,
+  ExternalSelection,
+  ExternalCheck,
+} from '../model/types.js';
+import { unavailableReason } from '../model/availability.js';
 import styles from './external-agent.module.css';
 
 export function NewEngineSession(props: {
@@ -12,6 +18,7 @@ export function NewEngineSession(props: {
   onCreate: (engine: ExternalSelection | undefined, text: string) => Promise<void>;
 }) {
   const [profiles, setProfiles] = useState<readonly ExternalProfile[]>([]);
+  const [checks, setChecks] = useState<readonly ExternalCheck[]>([]);
   const [agent, setAgent] = useState('topos');
   const [project, setProject] = useState('');
   const [text, setText] = useState('');
@@ -24,6 +31,7 @@ export function NewEngineSession(props: {
       .then((catalog) => {
         if (!disposed) {
           setProfiles(catalog.profiles.filter((item) => item.enabled));
+          setChecks(catalog.checks);
         }
       })
       .catch((failure: unknown) => {
@@ -36,6 +44,11 @@ export function NewEngineSession(props: {
     };
   }, [props.port]);
   const create = async () => {
+    const reason = unavailableReason(checks.find((check) => check.profileId === agent));
+    if (agent !== 'topos' && reason !== undefined) {
+      setError(`所选程序${reason}。请在外部 Agent 配置中处理后重新检查。`);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -67,11 +80,17 @@ export function NewEngineSession(props: {
             onChange={(event) => setAgent(event.target.value)}
           >
             <option value="topos">{BRAND_NAME}</option>
-            {profiles.map((profile) => (
-              <option key={profile.id} value={profile.id}>
-                {profile.name}
-              </option>
-            ))}
+            {profiles.map((profile) => {
+              const reason = unavailableReason(
+                checks.find((check) => check.profileId === profile.id),
+              );
+              return (
+                <option key={profile.id} value={profile.id} disabled={reason !== undefined}>
+                  {profile.name}
+                  {reason === undefined ? '' : ` · ${reason}`}
+                </option>
+              );
+            })}
           </select>
         </label>
         {agent === 'topos' ? (

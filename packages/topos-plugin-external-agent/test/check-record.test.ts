@@ -47,6 +47,20 @@ function memoryDocs(): DocStore {
 }
 
 const CHECKED_AT = 1_760_000_000_000;
+it.each(['provider', 'model', 'effort'] as const)('修改 %s 后旧兼容结论失效', async (key) => {
+  const docs = memoryDocs();
+  const profile = {
+    id: 'claude',
+    name: 'Claude Code',
+    provider: 'claude',
+    command: 'claude',
+    enabled: true,
+  };
+  await upsertExternalProfile(docs, profile);
+  await recordExternalCheck(docs, availability());
+  await upsertExternalProfile(docs, { ...profile, [key]: key === 'provider' ? 'codex' : 'high' });
+  expect((await readExternalConfig(docs)).checks).toEqual([]);
+});
 function availability(overrides: Partial<AgentAvailability> = {}): AgentAvailability {
   return {
     profileId: 'claude',

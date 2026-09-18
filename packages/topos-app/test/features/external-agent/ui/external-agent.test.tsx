@@ -8,6 +8,26 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 afterEach(cleanup);
 
+it('独立会话不可提交已检测不兼容的引擎，但可返回内置引擎', async () => {
+  const call = vi.fn().mockResolvedValue({
+    profiles: [profile],
+    checks: [{ profileId: 'codex', state: 'incompatible' }],
+  });
+  const port = createExternalAgentPort({ call } as unknown as HostBridge)!;
+  const create = vi.fn(async () => {});
+  render(<NewEngineSession port={port} onCreate={create} onCancel={() => {}} />);
+  const option = await screen.findByRole('option', { name: /Codex/u });
+  expect(option).toHaveProperty('disabled', true);
+  // 模拟已有选中值或脚本输入，提交端也必须拒绝，不能只依赖原生选项禁用。
+  fireEvent.change(screen.getByLabelText('执行引擎'), { target: { value: 'codex' } });
+  fireEvent.change(screen.getByLabelText('项目目录'), { target: { value: 'D:/project' } });
+  await userEvent.click(screen.getByRole('button', { name: '创建会话' }));
+  expect(create).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('执行引擎'), { target: { value: 'topos' } });
+  await userEvent.click(screen.getByRole('button', { name: '创建会话' }));
+  expect(create).toHaveBeenCalledWith(undefined, '');
+});
+
 const profile = { id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true };
 function fixture() {
   const call = vi.fn(async (method: string) =>

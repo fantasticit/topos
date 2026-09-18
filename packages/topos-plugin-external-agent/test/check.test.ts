@@ -63,7 +63,9 @@ it.each([
   supervisor.launch = async (options) => {
     const auth = options.args[0] === 'auth';
     const info =
-      options.args[0] === '--version' ? '2.1.263' : '--include-partial-messages --resume';
+      options.args[0] === '--version'
+        ? '2.1.263'
+        : '--print --output-format --verbose --permission-mode --permission-prompts --include-partial-messages --resume';
     options.stdout(new TextEncoder().encode(auth ? output : info));
     return {
       exited: Promise.resolve({ code: auth ? code : 0 }),

@@ -1,4 +1,5 @@
 import { JsonLines } from '../json-lines.js';
+import { failureDetail } from './provider-error.js';
 import type {
   DuplexProcess,
   ProcessExit,
@@ -123,7 +124,11 @@ function antigravityResult(
     status = 'completed';
   }
   if (status === 'failed') {
-    error ??= diagnostics.trim() || `Antigravity 未返回成功终态（退出码 ${String(exit.code)}）。`;
+    error = failureDetail(
+      error,
+      diagnostics,
+      `Antigravity 未返回成功终态（退出码 ${String(exit.code)}）。`,
+    );
   }
   return {
     status,
@@ -133,7 +138,7 @@ function antigravityResult(
   };
 }
 
-function antigravityArguments(turn: ProviderTurn): string[] {
+export function antigravityArguments(turn: ProviderTurn): string[] {
   const args = [
     '--input-format',
     'stream-json',
