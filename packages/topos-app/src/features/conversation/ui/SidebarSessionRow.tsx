@@ -25,11 +25,18 @@ export const SidebarSessionRow = memo(function SidebarSessionRow(props: {
   current: boolean;
   onSelect: (session: UiSession) => void;
   onArchive?: ((sessionId: string) => void) | undefined;
+  /** 「现在」。由侧栏每分钟换一次（`useMinuteNow`），行才会自己把「N 分钟前」往前走。 */
+  now?: number | undefined;
 }) {
   const { session, onSelect } = props;
   return (
     <div className={styles.hoverRow} data-has-row-action={String(props.onArchive !== undefined)}>
-      <SessionButton session={session} current={props.current} onClick={() => onSelect(session)} />
+      <SessionButton
+        session={session}
+        current={props.current}
+        now={props.now}
+        onClick={() => onSelect(session)}
+      />
       {props.onArchive === undefined ? null : (
         <Button
           type="text"
@@ -49,7 +56,12 @@ export const SidebarSessionRow = memo(function SidebarSessionRow(props: {
   );
 });
 
-function SessionButton(props: { session: UiSession; current: boolean; onClick: () => void }) {
+function SessionButton(props: {
+  session: UiSession;
+  current: boolean;
+  now?: number | undefined;
+  onClick: () => void;
+}) {
   const createdAt = props.session.createdAt;
   return (
     <Button
@@ -76,7 +88,7 @@ function SessionButton(props: { session: UiSession; current: boolean; onClick: (
           dateTime={new Date(createdAt).toISOString()}
           title={`创建于 ${sessionDateTime(createdAt)}`}
         >
-          {relativeSessionTime(createdAt)}
+          {relativeSessionTime(createdAt, props.now)}
         </time>
       )}
     </Button>

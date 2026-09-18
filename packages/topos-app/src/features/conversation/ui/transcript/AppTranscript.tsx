@@ -110,41 +110,15 @@ import { durationTextOf, timeTextOf } from '@/shared/lib/moment-text.js';
 const TRANSCRIPT_WINDOW = 400;
 
 /**
- * 这几个入参是**只在点击时调用的事件回调**：`TranscriptPaneView` 里已经把它们钉住、
- * 点击时取最新那一份，所以比较时只看「给没给」。其余入参一律按身份比较——渲染期要调的
- * 函数（`externalTurnActions`、`externalExecution`）身份一变，界面就得跟着变。
+ * 转录。**`memo` 过、按身份比较每一个入参**：界面状态挂在根组件一个 reducer 上，任何
+ * 一条会话的任何一帧都让整棵树重渲，而这里是全应用最重的一块。
+ *
+ * **事件回调也按身份比，不许只看「给没给」。** 那样比的话，只有回调换了身份的那次
+ * 上游渲染会被挡掉，转录手里留着旧闭包：「打开文件」捕获着预览列当时的状态，网页预览
+ * 推来之后再点文件，按旧状态去关网页那一格，关不掉（`transcript-stale-handler.test.tsx`）。
+ * 让 memo 生效的办法是上游把回调钉住身份（`ConversationWorkspace` 里的 `useStableCallback`）。
  */
-const EVENT_PROPS: ReadonlySet<string> = new Set([
-  'onOpenLibrary',
-  'onOpenFile',
-  'onCloseSidePreview',
-  'onRetrieve',
-  'onExplain',
-]);
-
-function samePaneProps(
-  previous: Readonly<Record<string, unknown>>,
-  next: Readonly<Record<string, unknown>>,
-): boolean {
-  const keys = new Set([...Object.keys(previous), ...Object.keys(next)]);
-  for (const key of keys) {
-    const before = previous[key];
-    const after = next[key];
-    const same = EVENT_PROPS.has(key)
-      ? (before === undefined) === (after === undefined)
-      : Object.is(before, after);
-    if (!same) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/**
- * 转录。**`memo` 过**：界面状态挂在根组件一个 reducer 上，任何一条会话的任何一帧都让
- * 整棵树重渲，而这里是全应用最重的一块。比较规则见 `samePaneProps`。
- */
-export const TranscriptPane = memo(TranscriptPaneView, samePaneProps);
+export const TranscriptPane = memo(TranscriptPaneView);
 
 /**
  * **已经翻篇的那一轮**的相位。
@@ -1114,6 +1088,8 @@ function AssistantText(props: { row: GuiRow; replying: boolean }) {
       data-md="true"
       data-selectable
       data-stream={live ? 'live' : 'static'}
+      // 上色推迟到整轮收场（见上）。机检钩子：判据落在这一层，不必等高亮真的发生。
+      data-md-highlight={streaming ? 'deferred' : 'ready'}
     >
       <MarkdownBody text={row.text ?? ''} live={streaming} animating={live && Boolean(row.text)} />
     </div>

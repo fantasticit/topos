@@ -14,7 +14,7 @@ import type { MermaidConfig } from 'mermaid';
  * 初始化挪到了第一次画图时——原插件在 `getMermaid(config)` 那一刻就初始化，而那时
  * 手上还没有 mermaid。
  *
- * **这个对象要当模块常量用**（`MarkdownBody` 的 `STATIC_PLUGINS`）：Streamdown 的 memo
+ * **这个对象要当模块常量用**（`MarkdownBody` 的 `STATIC_PLUGINS_LIGHT` / `_DARK`）：Streamdown 的 memo
  * 按引用比较 `plugins`。
  */
 const DEFAULTS: MermaidConfig = {

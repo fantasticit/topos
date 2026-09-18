@@ -16,10 +16,11 @@
  *
  * ## 判据
  *
- * 数 `@streamdown/code` 的 `highlight` 调了几次，数代码块元素被卸载了几次。与颜色、
+ * 上不上色看正文容器上的判定（`data-md-highlight`），收场后真的上了色看
+ * `@streamdown/code` 的 `highlight` 有没有被调，重挂看代码块元素被卸载了几次。与颜色、
  * 与墙钟都无关。
  */
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { UiSession } from '@/features/conversation/model/session.js';
@@ -103,11 +104,24 @@ function pane(rows: readonly GuiRow[], phase: UiSession['phase']) {
   );
 }
 
-it('前一段已定稿、这一轮还在进行：代码块不高亮', async () => {
-  render(pane([USER, FIRST, TOOL, second('接下来')], 'running'));
-  await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
-  expect(document.querySelector('[data-streamdown="code-block"]')).not.toBeNull();
-  expect(highlights.count).toBe(0);
+/*
+ * 判据落在「决定上不上色」那一层（`data-md-highlight`），不数真插件的调用：高亮要等
+ * 代码块进视野、插件分包加载完才真正发起，发生在断言之后，数调用次数恒为 0、没有
+ * 区分力（独立审查做变异时，把这项修复整个删掉它照样绿）。
+ */
+/** 助手正文各段的上色判定，按出现顺序。 */
+function decisions(): readonly (string | null)[] {
+  return [...document.querySelectorAll('[data-md-highlight]')].map((node) =>
+    node.getAttribute('data-md-highlight'),
+  );
+}
+
+it('前一段已定稿、这一轮还在进行：代码块推迟上色', () => {
+  const view = render(pane([USER, FIRST, TOOL, second('接下来')], 'running'));
+  expect(decisions()).toEqual(['deferred', 'deferred']);
+  // 同一套装置在收场之后确实会放行——否则上面那条断言说明不了任何事。
+  view.rerender(pane([USER, FIRST, TOOL, { ...second('接下来。'), frozen: true }], 'idle'));
+  expect(decisions()).toEqual(['ready', 'ready']);
 });
 
 it('这一轮收场之后，代码块才上色', async () => {

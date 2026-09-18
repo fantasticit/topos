@@ -21,7 +21,7 @@ import { bundledLanguagesInfo } from 'shiki/langs';
  * 上色第一次调用时答「还没好」（`null`，原接口本来就允许），加载完交给真插件，结果经
  * 回调送回——与原插件在缓存未命中时的行为一致。
  *
- * **这个对象要当模块常量用**（`MarkdownBody` 的 `STATIC_PLUGINS`）：Streamdown 的 memo
+ * **这个对象要当模块常量用**（`MarkdownBody` 的 `STATIC_PLUGINS_LIGHT` / `_DARK`）：Streamdown 的 memo
  * 按引用比较 `plugins`。
  */
 const ALIASES: ReadonlyMap<string, string> = new Map(

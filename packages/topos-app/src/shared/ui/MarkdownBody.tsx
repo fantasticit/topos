@@ -51,7 +51,13 @@ const MERMAID_PLUGIN = createLazyMermaidPlugin();
  */
 const SHIKI_THEMES: ['github-light', 'github-dark'] = ['github-light', 'github-dark'];
 const LIVE_PLUGINS = {};
-const STATIC_PLUGINS = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
+/*
+ * **定稿的插件表按深浅色各一份。** 两份装的是同一组插件实例，身份各自稳定；Streamdown
+ * 的比较器不看 `mermaid` 配置，只看 `plugins` 的身份——只留一份的话，切换深浅色时它
+ * 跳过重渲，已经画出来的图停在旧主题（`markdown-mermaid-scheme.test.tsx`）。
+ */
+const STATIC_PLUGINS_LIGHT = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
+const STATIC_PLUGINS_DARK = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
 
 /**
  * **默认那两条要自己带上。**
@@ -108,6 +114,7 @@ export function MarkdownBody(props: {
   plainEmailLinks?: boolean;
 }): ReactNode {
   const dark = useColorScheme() === 'dark';
+  const staticPlugins = dark ? STATIC_PLUGINS_DARK : STATIC_PLUGINS_LIGHT;
   return (
     <Streamdown
       className="markdown-flow"
@@ -159,7 +166,7 @@ export function MarkdownBody(props: {
        * 半截的，`suppressErrorRendering` 把失败吞掉，屏幕上就是一张图反复出现又
        * 消失。一次完整渲染的代价也远大于一次高亮。定稿之前先让用户看着源码长出来。
        */
-      plugins={props.live ? LIVE_PLUGINS : STATIC_PLUGINS}
+      plugins={props.live ? LIVE_PLUGINS : staticPlugins}
       shikiTheme={SHIKI_THEMES}
       mermaid={{
         config: {

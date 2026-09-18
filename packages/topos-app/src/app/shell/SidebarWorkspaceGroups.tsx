@@ -7,6 +7,7 @@ import type { UiSession } from '@/features/conversation/model/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
+import { useMinuteNow } from '@/shared/lib/use-minute-now.js';
 import { messageOf } from '@/shared/lib/report-error.js';
 import styles from '@/shared/ui/sidebar.module.css';
 
@@ -43,6 +44,7 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
    * `memo` 白做。身份在这里钉住，行为仍取最新一次（理由见 `SidebarSessionRow`）。
    */
   const onSelectSession = useStableCallback(props.onSelectSession);
+  const now = useMinuteNow();
   const archiveSession = useStableCallback((sessionId: string) =>
     props.onArchiveSession?.(sessionId),
   );
@@ -134,6 +136,7 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
                       session={session}
                       current={session.sessionId === props.currentSessionId}
                       onSelect={onSelectSession}
+                      now={now}
                       onArchive={onArchiveSession}
                     />
                   ))}
