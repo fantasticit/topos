@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { type SkinComposition } from '@/shared/theme/skin.js';
 import {
@@ -69,23 +69,31 @@ export function useLiveOverlay(
     seen.current = key;
     setDraft(outside);
   }
-  const paint = (next: OverlayDraft): void => {
+  const paint = (next: OverlayDraft, tuning: boolean): void => {
     setDraft(next);
     applyOverlay(document.documentElement, next, scheme);
+    markTuning(tuning);
   };
+  /* 拖到一半把设置关掉、或换了张皮肤把这一节撤掉，标记不许留在根上。 */
+  useEffect(
+    () => () => {
+      markTuning(false);
+    },
+    [],
+  );
   return {
     value: resolveOverlay(draft, scheme),
     touched: Object.keys(draft).length > 0,
     preview: (patch) => {
-      paint({ ...draft, ...patch });
+      paint({ ...draft, ...patch }, true);
     },
     settle: (patch) => {
       const next = { ...draft, ...patch };
-      paint(next);
+      paint(next, false);
       commit(compositionWith(composition, next));
     },
     reset: () => {
-      paint({});
+      paint({}, false);
       commit(compositionWith(composition, {}));
     },
   };
@@ -120,4 +128,22 @@ function compositionWith(
     ...overlay,
   };
   return Object.keys(merged).length === 0 ? undefined : merged;
+}
+
+/**
+ * **调这三格的时候，设置浮层要让开。**
+ *
+ * 它是一张居中的大面，把身后的工作区挡掉大半，而这三格改的正是身后那一片——
+ * 不让开就等于「调着一样东西却看不见它」。
+ *
+ * 标记挂在根节点上，怎么让开由样式说了算（`theme-center.module.css`）。
+ * **这里只说「现在正在调」这一件事**：淡到多少、要不要动画、减少动态效果时怎么退化，
+ * 都是那一侧的决定，摊到两处就会出现"标记在、但没人让"或者反过来。
+ */
+function markTuning(on: boolean): void {
+  if (on) {
+    document.documentElement.dataset.overlayTuning = 'on';
+    return;
+  }
+  delete document.documentElement.dataset.overlayTuning;
 }

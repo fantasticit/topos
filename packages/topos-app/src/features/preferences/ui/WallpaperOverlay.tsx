@@ -46,10 +46,7 @@ export function WallpaperOverlaySection(props: {
       <h3 className={styles.heading}>壁纸叠加</h3>
       <div className={styles.panel}>
         <div className={styles.field} data-overlay-mask-color="true">
-          <Label
-            name="遮罩颜色"
-            hint="压在壁纸上的那一层的颜色。浅色壁纸配深色遮罩，深色壁纸配浅色遮罩。"
-          />
+          <Label name="遮罩颜色" hint="叠加在壁纸之上的遮罩色。" />
           {/*
            * **不开透明度那一档**（`disabledAlpha`）：浓度另有一行，两处都能调同一件事
            * 的话，屏幕上那一层到底多实就没有一处说得清了。取色器交出的八位写法也过不了
@@ -72,7 +69,7 @@ export function WallpaperOverlaySection(props: {
         <OpacityField
           marker="data-overlay-mask-opacity"
           name="遮罩不透明度"
-          hint="这一层压得越实，壁纸越淡，正文越清晰。"
+          hint="遮罩层的不透明度。"
           field="maskOpacity"
           value={overlay.value.maskOpacity}
           preview={overlay.preview}
@@ -81,18 +78,21 @@ export function WallpaperOverlaySection(props: {
         <OpacityField
           marker="data-overlay-panel-opacity"
           name="面板不透明度"
-          hint="工作区里的面板压得越实，透出的壁纸越少，正文越清晰。"
+          hint="工作区面板的不透明度。"
           field="panelOpacity"
           value={overlay.value.panelOpacity}
           preview={overlay.preview}
           settle={overlay.settle}
         />
+        {/*
+         * **「恢复默认」不再自带一行标题。** 那一行此前是「标签：恢复默认 / 按钮：
+         * 恢复默认」，同一句话在同一行里出现两次——`rules/ux-design-principles.md`
+         * 的「同一份内容同一时刻只出现一次」。留下的那句是事实（存在哪儿），
+         * 不是对按钮的解释。
+         */}
         {overlay.touched ? (
-          <div className={styles.field}>
-            <Label
-              name="恢复默认"
-              hint="这三项随当前壁纸一起保存。恢复默认后，这张壁纸重新使用系统推荐的一档。"
-            />
+          <div className={styles.field} data-overlay-foot="true">
+            <span className={styles.fieldHint}>设置随当前壁纸保存。</span>
             <Button data-overlay-reset="true" onClick={overlay.reset}>
               恢复默认
             </Button>

@@ -9,6 +9,7 @@ afterEach(() => {
   cleanup();
   document.documentElement.style.removeProperty('--bg-mask');
   document.documentElement.style.removeProperty('--surface-veil-opacity');
+  delete document.documentElement.dataset.overlayTuning;
 });
 
 /**
@@ -140,5 +141,66 @@ describe('壁纸叠加的实时预览', () => {
     view.rerender({ composition: { maskOpacity: 0.9 } });
 
     expect(view.result.current.value.maskOpacity).toBe(0.9);
+  });
+});
+
+/**
+ * **调这三格的时候，设置浮层要让开。**
+ *
+ * 它是一张居中的大面，把身后的工作区挡掉大半——而这三格改的正是身后那一片。
+ * 用户报的是「看不到效果」。
+ *
+ * 判据落在**根节点上那个标记在不在**，不落在浮层被画成什么样：淡到多少是样式的事，
+ * 而「现在正在调、请让开」是一个状态，它只该有一处说了算。
+ */
+describe('调参期间让开', () => {
+  const tuning = () => document.documentElement.dataset.overlayTuning;
+
+  it('预览期间挂上标记', () => {
+    const { view } = hook();
+
+    act(() => {
+      view.result.current.preview({ maskOpacity: 0.3 });
+    });
+
+    expect(tuning()).toBe('on');
+  });
+
+  it('松手之后撤掉', () => {
+    const { view } = hook();
+
+    act(() => {
+      view.result.current.preview({ maskOpacity: 0.3 });
+    });
+    act(() => {
+      view.result.current.settle({ maskOpacity: 0.3 });
+    });
+
+    expect(tuning()).toBeUndefined();
+  });
+
+  it('恢复默认之后也撤掉', () => {
+    const { view } = hook();
+
+    act(() => {
+      view.result.current.preview({ maskOpacity: 0.3 });
+    });
+    act(() => {
+      view.result.current.reset();
+    });
+
+    expect(tuning()).toBeUndefined();
+  });
+
+  /* 拖到一半把设置关掉（或换了张皮肤把这一节撤掉），标记不许留在根上。 */
+  it('这一节被撤掉时也撤掉', () => {
+    const { view } = hook();
+
+    act(() => {
+      view.result.current.preview({ maskOpacity: 0.3 });
+    });
+    view.unmount();
+
+    expect(tuning()).toBeUndefined();
   });
 });
