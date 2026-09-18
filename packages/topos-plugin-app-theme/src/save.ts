@@ -50,8 +50,20 @@ const COLOR_SCHEMA = {
   type: 'object',
   description: '色值都写成 #RRGGBB。前四个必填，accentAlt 可选。',
   properties: {
-    accent: { type: 'string', description: '主色：按钮与选中态。' },
-    accentAlt: { type: 'string', description: '第二强调色：链接与主操作。不给即同主色。' },
+    /*
+     * **这两句必须照落点写，不能照直觉写。** 按钮与链接吃的是 `brand`，而 `brand` 取的是
+     * `accentAlt ?? accent`——也就是说给了第二强调色之后，`accent` 在界面上只剩一条
+     * `inset 2px` 描边（全仓 1 处消费者）。选中态两个都不归，它走 `mix(surface, text)`。
+     *
+     * 初稿这里写的是「accent：按钮与选中态」「accentAlt：链接与主操作」，两句都不对。
+     * 照那个描述，模型把 accent 设成橙、accentAlt 设成蓝，会得到一整屏蓝，
+     * 而没有任何一处说得出为什么。独立评审点出来的。
+     */
+    accent: { type: 'string', description: '主色。不给 accentAlt 时，按钮与链接也用它。' },
+    accentAlt: {
+      type: 'string',
+      description: '第二强调色：给了它，按钮与链接就用它；不给则退回主色。',
+    },
     secondary: { type: 'string', description: '辅色：次级强调。' },
     /*
      * **只有这一格说得出「还可以带透明度」**：面板底下是壁纸，别的通道底下没有东西

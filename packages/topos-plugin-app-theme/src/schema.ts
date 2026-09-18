@@ -286,9 +286,16 @@ export function toneProblem(value: unknown): string | undefined {
  * **越界报错而不是夹到边上**：夹了之后作者看到的是「我填的 1.4 变成了 1」，
  * 而没有任何一处说得出为什么——与 `radius` 那条闭集同一个理由。
  *
- * **非有限数尤其要挡在这里**：这个数要乘进界面那条 `calc(var(--hero-focus-x) * 100%)`，
- * 一个 `NaN` 让整条 `background-position` 当场作废，而 CSS 不会报错——现象是壁纸
- * 跳回左上角，没有一个字。
+ * **非有限数尤其要挡在这里**：这个数要乘进界面那条 `calc(var(--hero-focus-x) * 100%)`。
+ *
+ * **理由改过一次，原先那句是错的。** 这里曾写「一个 `NaN` 让整条 `background-position`
+ * 当场作废」——实测两个引擎（Chromium 与 WebKit，也就是 Windows 的 WebView2 与 macOS 的
+ * WKWebView）都不是：CSS Values 4 把 `NaN` 定义成一个常量，顶层计算产生 NaN 时**计算值
+ * 取零**，于是 `calc(NaN * 100%)` 算出来是 `0%`，声明照常生效。
+ *
+ * 挡它仍然对，但理由是**「0% 不是作者想要的构图」而不是「整条会炸」**：焦点会无声地
+ * 跑到最左上角，而作者填的是别的数。两者现象相近、严重程度差得远，写错了会让下一个人
+ * 按错误的优先级处置它。
  */
 export function heroCompositionProblem(value: unknown): string | undefined {
   const entries = entriesOf(value, 'heroComposition');
