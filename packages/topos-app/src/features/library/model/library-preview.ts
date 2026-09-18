@@ -141,7 +141,8 @@ const TEXT_FILENAMES = new Set([
   'rakefile',
 ]);
 
-function extensionOf(name: string): string {
+/** 名字最后一段的扩展名，小写、不含点；没有即空串。 */
+export function extensionOf(name: string): string {
   const leaf = name.replaceAll('\\', '/').split('/').pop()?.toLowerCase() ?? '';
   const dot = leaf.lastIndexOf('.');
   return dot <= 0 ? '' : leaf.slice(dot + 1);

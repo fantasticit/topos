@@ -7,6 +7,7 @@ import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 import {
   bytesFromBase64,
   decodePreviewText,
+  extensionOf,
   imageMediaTypeOf,
   type PreviewMode,
 } from '../model/library-preview.js';
@@ -81,8 +82,45 @@ export const LibraryPreviewBody = memo(function LibraryPreviewBody(props: {
     );
   }
   return (
-    <div data-preview-degraded="true">
-      <Empty />
-    </div>
+    <UnsupportedPreview
+      mediaType={props.item.mediaType}
+      name={props.name ?? props.item.name ?? ''}
+    />
   );
 });
+
+/**
+ * **认不出来的那一档，屏幕上得说得出话。**
+ *
+ * 这里从前画的是一个裸 `<Empty />`——中文语言包下就是四个字「暂无数据」，而这四个字在
+ * 这里是错的：资料是有的，下载按钮就挂在同一张面板的标题栏上，只是这种格式画不出来。
+ * 用户读完既不知道发生了什么，也不知道下一步该做什么，于是「打不开」与「不支持」在他
+ * 眼里成了同一件事——用户报障的原话正是「预览不支持」。
+ *
+ * 三段齐全（`rules/user-facing-copy.md`）：是什么格式、为什么画不出来、下一步做什么。
+ *
+ * **下一步不点名某一个按钮。** 这份正文两处在用：「我的文件」右侧那张面板的标题栏上有
+ * 「下载文件」，而对话流里的内嵌文件卡上没有（它先要展开到侧栏）。指名一个在其中一处
+ * 并不存在的控件，比不指更糟。
+ */
+function UnsupportedPreview(props: { mediaType: string; name: string }) {
+  const format = extensionOf(props.name).toUpperCase();
+  return (
+    <div
+      data-preview-degraded="true"
+      {...(format === '' ? {} : { 'data-preview-unsupported-format': format.toLowerCase() })}
+    >
+      <Empty
+        description={
+          <>
+            <span>
+              {format === '' ? '这种格式的文件无法在此预览。' : `${format} 文件无法在此预览。`}
+            </span>
+            <br />
+            <span data-preview-next-step="true">请将它下载到本地，用相应的应用打开。</span>
+          </>
+        }
+      />
+    </div>
+  );
+}
