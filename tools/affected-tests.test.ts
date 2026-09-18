@@ -452,6 +452,20 @@ describe('推送涉及的测试范围', () => {
     ).toThrow('没有同行为用例');
   });
 
+  test('团队协作界面改动在 Windows 登记实际渲染调用者', () => {
+    expect(
+      nativeWindowsTestPlansForChanges(
+        ['packages/topos-plugin-team/src/surface/CollaborationPane.tsx'],
+        ['@topos/plugin-team'],
+        repositoryWorkspaces(),
+      ),
+    ).toContainEqual({
+      script: 'test:files',
+      packages: ['@topos/plugin-team'],
+      tests: ['test/surface/collaboration-pane.test.tsx'],
+    });
+  });
+
   test('无法归属的工作区路径按包删除或重命名处理并保守全量', () => {
     expect(
       affectedWorkspaceNames(
