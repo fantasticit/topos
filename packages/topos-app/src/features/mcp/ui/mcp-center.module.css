@@ -72,6 +72,16 @@
   max-width: 960px;
 }
 
+/*
+ * **服务卡是内容层，壁纸档下不自己刷底**（理由与判据见
+ * `test/shared/theme/wallpaper-surfaces.test.ts`）。量过一遍：卡片元素自己是
+ * `rgb(26, 26, 30)`，`.list` 往上到 `body` 全是 `rgba(0, 0, 0, 0)`——这里同样只有
+ * 这一条规则挡着，组件库一层都没画。
+ *
+ * **只换这一张**：下面编辑页与详情页那几块面（`.formSection` / `.detailPanel` /
+ * `.toolCard` / `.advanced`）用户这一轮没点名，本轮不动，免得与正在改这一带的另一份
+ * 改动撞在一起。
+ */
 .card {
   display: flex;
   flex-direction: column;
@@ -79,7 +89,7 @@
   padding: var(--card-padding);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-content);
   transition: border-color var(--motion);
 }
 
