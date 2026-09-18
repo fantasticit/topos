@@ -26,8 +26,15 @@
   /*
    * 这张卡的静止底色。**`ui-material.css` 那条卡片例外要读它**，
    * 好让 hover 时底色一个字节都不动——只有写在这一个变量里，两处才不会各写一份。
+   *
+   * **壁纸档让路**（`--surface-content` 在那一档是 `transparent`，底由
+   * `layout.module.css` 的 `.main` 画一次）。这张卡是内容层：量过一遍，卡片元素
+   * 自己是 `rgb(26, 26, 30)`，`.grid` 往上到 `body` 全是 `rgba(0, 0, 0, 0)`。
+   *
+   * 让位写在这一格而不是下面那行 `background` 上，是因为 hover 那条例外读的正是
+   * 这一格——写在 `background` 上的话，指针一扫过卡片底色会跳回实色。
    */
-  --card-surface-bg: hsl(var(--card));
+  --card-surface-bg: var(--surface-content);
   background: var(--card-surface-bg);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);

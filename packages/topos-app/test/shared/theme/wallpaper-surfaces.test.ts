@@ -298,15 +298,18 @@ describe('壁纸档下的内容层', () => {
   /**
    * **插件页那三个页签的卡片同样是内容层。**
    *
-   * 用户第二轮点名的第一处：外部 Agent 那三张 CLI 卡。**不是组件库画的底**
-   *（量过：卡片元素自己那条模块规则就是唯一一层，祖先链上从 `.grid` 到 `body`
-   * 全是 `rgba(0, 0, 0, 0)`），所以判据落在模块样式上。
+   * 用户第二轮点名的那几处都**不是组件库画的底**（逐个量过：卡片元素自己那条模块
+   * 规则就是唯一一层，祖先链上从 `.grid` 到 `body` 全是 `rgba(0, 0, 0, 0)`），
+   * 所以判据落在模块样式上。
    *
-   * 写成一张表是因为**每份样式的落点形状不一样**，另外两处进来时要逐份指名。
+   * **每份样式的落点形状不一样，所以逐份指名**：外部 Agent 直接写在 `background`
+   * 上，连接器隔着 `--card-surface-bg` 一跳（`ui-material.css` 那条 hover 例外也读
+   * 它）。照抄一种形状会漏掉另一种。
    */
   it('插件页那几张卡片在壁纸档不挡光，没有壁纸时仍是实色', () => {
     const cards: readonly (readonly [string, string, string])[] = [
       ['features/external-agent/ui/external-agent.module.css', '.card', 'background'],
+      ['features/connectors/ui/connector-center.module.css', '.card', '--card-surface-bg'],
     ];
 
     for (const [relative, selector, property] of cards) {
