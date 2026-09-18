@@ -153,10 +153,16 @@ export function ComposerEditor(props: {
         if (event.isComposing || event.keyCode === 229) {
           return false;
         }
+        /*
+         * 上下键的先后：没在翻历史时菜单优先（菜单开着时方向键是在菜单里挑）；正在翻
+         * 历史时历史优先——翻出来的那句可能自己弹出了候选菜单，让菜单接走就卡住了。
+         */
+        if (recall.browsing() && recall.onArrow(event)) {
+          return true;
+        }
         if (options.current.onKey?.(event) === true) {
           return true;
         }
-        // 候选菜单没接走的上下键，才轮到历史（菜单开着时方向键是在菜单里挑）。
         if (recall.onArrow(event)) {
           return true;
         }
