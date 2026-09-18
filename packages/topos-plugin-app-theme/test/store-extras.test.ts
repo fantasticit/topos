@@ -108,6 +108,28 @@ describe('四组新字段的往返', () => {
     expect(reasons.join()).toContain('fonts.mono');
   });
 
+  /**
+   * **盘上那份的色调必须是六位十六进制**，而不是作者当初写的那一种。
+   *
+   * 这一条守的不是整洁，是界面活不活得下来：`theme.json` 里的色调值一路原样喂进
+   * `@topos/app` 的 `hexToChannel`，那一层只认六位、认不出直接抛，而调用链
+   * （`use-workspace-appearance.ts` 的 effect）上没有 try/catch——一个
+   * `rgb(255, 0, 0)` 落到盘上，等于一套存得下、应用时整棵渲染树炸掉的主题。
+   */
+  it('色调落盘一律归一成六位十六进制——盘上不该出现 rgb() 或八位', () => {
+    const home = newHome();
+    writeUserSkin(home, {
+      ...BASE,
+      tones: { danger: 'rgb(255, 0, 0)', blue: '#0000ffff', rose: '#ff3355' },
+    });
+
+    const body = JSON.parse(
+      fs.readFileSync(path.join(themesRoot(home), BASE.id, 'theme.json'), 'utf8'),
+    ) as Record<string, unknown>;
+
+    expect(body.tones).toEqual({ blue: '#0000FF', rose: '#FF3355', danger: '#FF0000' });
+  });
+
   it('schemaVersion 不动：四组全是可选加法，旧清单照样读得出来', () => {
     const home = newHome();
     writeUserSkin(home, { ...BASE, typeScale: 1.2 });

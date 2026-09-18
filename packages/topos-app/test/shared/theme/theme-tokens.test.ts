@@ -79,6 +79,47 @@ describe('主题给了这几组', () => {
   });
 });
 
+/**
+ * **界面这一侧认得的色调写法只有一种：六位十六进制。**
+ *
+ * 盘上那份 `theme.json` 的色调值一路原样走到这里（`writeTones` → `hexToChannel` →
+ * `parseHex`），而 `parseHex` 认不出就直接抛，本模块的调用链
+ * （`applyAppearance` ← `use-workspace-appearance.ts` 的 effect）上**一个 try/catch
+ * 都没有**——换一套主题因此不是「有一格颜色不对」，是整棵渲染树当场炸掉。
+ *
+ * 所以「盘上一律是六位」不是那一侧的整洁问题，是这一侧的存活条件。主题 schema
+ * （`@topos/plugin-app-theme`）收得下 `rgb()` 与八位两种写法，落盘前把它们归一成
+ * 六位，这一组用例钉的就是那条归一**必须存在**：没有它，下面这两种写法会原样
+ * 走到这里。
+ */
+describe('色调的跨层约定：盘上那一份必须是六位十六进制', () => {
+  it('归一之后的六位值喂进来不抛，且算出的通道与写法无关', () => {
+    const html = root();
+
+    applyThemeTokens(
+      html,
+      { ...DRESSED, tones: { blue: '#0000FF', danger: '#FF0000' } },
+      DEFAULT_APPEARANCE,
+    );
+
+    expect(html.style.getPropertyValue('--tone-blue')).toBe('240 100% 50%');
+    expect(html.style.getPropertyValue('--danger')).toBe('0 100% 50%');
+  });
+
+  it('没归一的那两种写法走到这里是抛，不是一格颜色不对', () => {
+    expect(() => {
+      applyThemeTokens(
+        root(),
+        { ...DRESSED, tones: { danger: 'rgb(255, 0, 0)' } },
+        DEFAULT_APPEARANCE,
+      );
+    }).toThrow();
+    expect(() => {
+      applyThemeTokens(root(), { ...DRESSED, tones: { blue: '#0000FFFF' } }, DEFAULT_APPEARANCE);
+    }).toThrow();
+  });
+});
+
 describe('主题没给这几组', () => {
   it('内置样式一个 token 都不写，全部落回 tokens.css 里的缺省', () => {
     const html = root();

@@ -255,7 +255,13 @@ export function radiusProblem(value: unknown): string | undefined {
   return undefined;
 }
 
-/** 语义色调表。六位十六进制，档位闭集。 */
+/**
+ * 语义色调表。档位闭集，**不收透明度**——色调底下是面板，透出来的是一层说不清的
+ * 混色，而只有面板底下是壁纸（见 `color.ts` 的 `ALPHA_CHANNELS`）。
+ *
+ * 写法上认得 `colorProblem` 那四种，但**落盘一律是六位**（见 {@link pickTones}）：
+ * 收得宽、存得窄，界面那一侧才只需要认一种。
+ */
 export function toneProblem(value: unknown): string | undefined {
   const entries = entriesOf(value, 'tones');
   if (typeof entries === 'string') {
@@ -398,6 +404,31 @@ export function pickPaletteExtras(value: unknown): PaletteExtras {
   return out as PaletteExtras;
 }
 
+/**
+ * 把色调表挑干净并**归一**（已经过了 {@link toneProblem}）。
+ *
+ * **不能用 `pickTable`**：那一个被 `radius` 与 `heroComposition` 共用，而那两组不是
+ * 颜色。归一的理由与 {@link pickPaletteExtras} 逐字相同——同一个色值两种写法在盘上
+ * 要是同一份，否则「这套主题变了没有」这个判断会在大小写或语法上翻车。
+ *
+ * 色调这一格还多守一条**跨层的**，而且它比整洁贵得多：盘上那个值一路原样走到界面的
+ * `hexToChannel`，那一层**只认六位、认不出直接抛**，而 `applyThemeTokens` 的调用链上
+ * 一个 `try/catch` 都没有。不归一的话，`toneProblem` 收得下的写法（`rgb()` 与满格
+ * 透明度的八位）比界面认得的多，而多出来的那些不是「一格颜色不对」，是**存得进、
+ * 应用时整棵渲染树炸掉**——那一刻用户手里是一套删不掉也躲不开的白屏主题。
+ */
+function pickTones(value: unknown): ThemeTones {
+  const row = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  const out: Record<string, string> = {};
+  for (const key of TONE_KEYS) {
+    const raw = row[key];
+    if (typeof raw === 'string') {
+      out[key] = normalizeColor(raw.trim());
+    }
+  }
+  return out as ThemeTones;
+}
+
 function entriesOf(value: unknown, field: string): readonly [string, unknown][] | string {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return `${field} 必须是一个对象。`;
@@ -470,7 +501,7 @@ export function pickThemeExtras(input: unknown): ThemeExtras {
     ...(fonts === undefined ? {} : { fonts }),
     ...(typeof row.typeScale === 'number' ? { typeScale: row.typeScale } : {}),
     ...(row.radius === undefined ? {} : { radius: pickTable(row.radius, RADIUS_KEYS) }),
-    ...(row.tones === undefined ? {} : { tones: pickTable(row.tones, TONE_KEYS) }),
+    ...(row.tones === undefined ? {} : { tones: pickTones(row.tones) }),
     ...(row.heroComposition === undefined
       ? {}
       : { heroComposition: pickTable(row.heroComposition, COMPOSITION_KEYS) }),

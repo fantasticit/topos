@@ -125,6 +125,34 @@ describe('语义色调', () => {
   it('不认识的色调名被拒', () => {
     expect(toneProblem({ magenta: '#FF00FF' })).toContain('magenta');
   });
+
+  /**
+   * **落盘一律是六位十六进制**，与可选通道那半边（`pickPaletteExtras`）逐字同一条：
+   * 同一个色值两种写法在盘上要是同一份，否则「这套主题变了没有」这个判断会在大小写
+   * 或语法上翻车。
+   *
+   * 色调这一格还多守一条**跨层的**：界面那一侧的 `hexToChannel` 只认六位，认不出直接
+   * 抛，而 `applyThemeTokens` 那条调用链上没有 try/catch——一个原样落盘的
+   * `rgb(255, 0, 0)` 不是一格颜色不对，是整棵渲染树当场炸掉。
+   */
+  it('写法归一：rgb() 与满格透明度的八位都落成六位', () => {
+    expect(pickThemeExtras({ tones: { danger: 'rgb(255, 0, 0)' } })).toEqual({
+      tones: { danger: '#FF0000' },
+    });
+    expect(pickThemeExtras({ tones: { blue: '#0000ffff' } })).toEqual({
+      tones: { blue: '#0000FF' },
+    });
+    // 大小写也归一——`#ff0000` 与 `#FF0000` 在盘上是同一份。
+    expect(pickThemeExtras({ tones: { rose: '#ff3355' } })).toEqual({
+      tones: { rose: '#FF3355' },
+    });
+  });
+
+  /** **色调不开透明度**：alpha 只对面板色开，别的通道底下没有东西可透。 */
+  it('带透明度的色调仍然被拒——两种写法都是', () => {
+    expect(toneProblem({ danger: '#FF000080' })).toContain('tones.danger');
+    expect(toneProblem({ blue: 'rgba(0, 0, 255, 0.5)' })).toContain('tones.blue');
+  });
 });
 
 describe('色板上的可选通道', () => {
