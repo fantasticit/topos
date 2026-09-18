@@ -7,7 +7,7 @@ import {
   FileText,
   Sidebar,
 } from '@phosphor-icons/react';
-import { type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 
 import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
 import {
@@ -119,6 +119,9 @@ export function InlineFilePreview(props: {
   const open = phase === 'expanded' || phase === 'failed';
   /** 「差异」那一档只有在真有前一版时才存在——新增的文件没有可比的对象。 */
   const diffing = previous !== null && tab === 'diff';
+  // 解码按内容记住：这张卡随根组件每帧重渲，而内容一次加载整体替换。
+  const beforeText = useMemo(() => (diffing ? textOf(previous) : ''), [diffing, previous]);
+  const afterText = useMemo(() => (diffing ? textOf(payload) : ''), [diffing, payload]);
   return (
     <div
       className={styles.card ?? ''}
@@ -226,7 +229,7 @@ export function InlineFilePreview(props: {
               <>
                 {previous === null ? null : <TabRow active={tab} onPick={view.setTab} />}
                 {diffing ? (
-                  <DiffView before={textOf(previous)} after={textOf(payload)} textual={textual} />
+                  <DiffView before={beforeText} after={afterText} textual={textual} />
                 ) : null}
                 {diffing || shown === null ? null : (
                   <LibraryPreviewBody item={shown} mode={mode} name={props.name} />

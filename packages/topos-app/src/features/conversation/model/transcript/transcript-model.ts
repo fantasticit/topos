@@ -2,7 +2,6 @@ import {
   type FrameContext,
   type GuiRow,
   type GuiRowKind,
-  type TranscriptBlock,
   type TranscriptState,
 } from '@/features/conversation/model/transcript/transcript-types.js';
 import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
@@ -719,30 +718,4 @@ function rowHasSurface(row: GuiRow): boolean {
   return (row.preview ?? row.text ?? '').trim() !== '';
 }
 
-export function groupTurns(rows: readonly GuiRow[]): readonly TranscriptBlock[] {
-  const blocks: TranscriptBlock[] = [];
-  const speakers = new Map(
-    rows.flatMap((row) => (row.runId && row.speaker ? [[row.runId, row.speaker] as const] : [])),
-  );
-  for (const original of rows) {
-    const speaker =
-      original.speaker ??
-      (original.kind !== 'text' && original.runId ? speakers.get(original.runId) : undefined);
-    const row = speaker === undefined ? original : { ...original, speaker };
-    if (row.role === 'user') {
-      blocks.push({ kind: 'user', row });
-      continue;
-    }
-    const last = blocks[blocks.length - 1];
-    if (
-      last?.kind === 'assistant' &&
-      last.rows[0]?.speaker === row.speaker &&
-      (row.speaker === undefined || last.rows[0]?.runId === row.runId)
-    ) {
-      blocks[blocks.length - 1] = { kind: 'assistant', rows: [...last.rows, row] };
-    } else {
-      blocks.push({ kind: 'assistant', rows: [row] });
-    }
-  }
-  return blocks;
-}
+export { groupTurns } from '@/features/conversation/model/transcript/transcript-turns.js';

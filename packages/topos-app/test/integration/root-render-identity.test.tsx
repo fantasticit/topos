@@ -13,7 +13,21 @@ import { applyEnvelope, emptyLive, upsertSession } from '@/app/composition/live-
 import { titledSessions } from '@/features/conversation/model/session-title.js';
 import { createFakeHost } from '../fake-host.js';
 
-const referenceFiles = vi.hoisted(() => ({ count: 0 }));
+const referenceFiles = vi.hoisted(() => ({ count: 0, composer: 0 }));
+
+vi.mock('@/features/conversation/model/composer/composer-files.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('@/features/conversation/model/composer/composer-files.js')
+    >();
+  return {
+    ...actual,
+    composerFilesOf: (...args: Parameters<typeof actual.composerFilesOf>) => {
+      referenceFiles.composer += 1;
+      return actual.composerFilesOf(...args);
+    },
+  };
+});
 
 vi.mock('@/app/composition/surface-reference-files.js', async (importOriginal) => {
   const actual =
@@ -88,10 +102,13 @@ it('插件页的文件候选不随每一帧重算——三页各算一遍更是�
     host.emit({ type: 'frame', sessionId: 's9', frame: delta(1) } as never);
   });
   referenceFiles.count = 0;
+  referenceFiles.composer = 0;
   for (let seq = 2; seq <= 6; seq += 1) {
     act(() => {
       host.emit({ type: 'frame', sessionId: 's9', frame: delta(seq) } as never);
     });
   }
   expect(referenceFiles.count).toBe(0);
+  // 输入区那一份候选同理：它随根组件每帧重渲，文件与产物表都没变。
+  expect(referenceFiles.composer).toBe(0);
 });

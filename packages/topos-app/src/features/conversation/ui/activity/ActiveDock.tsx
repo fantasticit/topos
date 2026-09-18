@@ -1,7 +1,7 @@
 import { conversationWorkTreeOf } from '@/features/conversation/model/activity/conversation-work-tree.js';
 import { Button } from 'antd';
 import { CaretRight, ListChecks } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   activeDockViewOf,
@@ -371,7 +371,9 @@ function DockProgressBar(props: { done: number; total: number }) {
  * 判形态的壳（见 {@link ActiveDock}），以及断点与导航两件事搬去了 `dock-shell.ts`。
  */
 function GenericDock(props: { rows: readonly GuiRow[]; tree?: readonly WorkItemView[] }) {
-  const view = activeDockViewOf(props.rows, props.tree ?? []);
+  // 两遍都是对全部行的派生，按输入记住：面板随根组件每帧重渲，而行在别的会话来帧时不变。
+  const tree = props.tree ?? NO_TREE;
+  const view = useMemo(() => activeDockViewOf(props.rows, tree), [props.rows, tree]);
   const items = view.items;
   const narrow = useIsNarrowViewport(NARROW_BREAKPOINT_PX);
   const [expanded, setExpanded] = useExpandedDockState(items);
@@ -486,6 +488,8 @@ function summonedTeamOf(summon: SummonPort | undefined): SummonCard | undefined 
  * 它没有理由知道"活动面板有两种"。判据挪到调用点的话，将来多一种形态就要同时改
  * 两个文件，而漏改的那一处不报错——它只是永远走通用那条路。
  */
+const NO_TREE: readonly WorkItemView[] = [];
+
 export function ActiveDock(props: {
   rows: readonly GuiRow[];
   tree?: readonly WorkItemView[];
@@ -494,7 +498,8 @@ export function ActiveDock(props: {
   /** 黑板：未读数由它与游标算出来（`unreadCountOf`），面板不重算一遍。 */
   board?: TeamBoardData | undefined;
 }) {
-  const tree = conversationWorkTreeOf(props.rows, props.tree ?? []);
+  const given = props.tree ?? NO_TREE;
+  const tree = useMemo(() => conversationWorkTreeOf(props.rows, given), [props.rows, given]);
   const team = summonedTeamOf(props.summon);
   if (team !== undefined) {
     return (

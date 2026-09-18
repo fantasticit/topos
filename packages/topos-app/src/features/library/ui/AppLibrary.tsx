@@ -470,6 +470,11 @@ export function PreviewOverlay(props: {
   onClose: () => void;
 }) {
   const mode = previewModeOf(props.item.mediaType, props.item.name);
+  // 整份文件拼成的 data URL，按内容记住：这一栏随对话页每帧重渲。
+  const download = useMemo(
+    () => `data:${props.item.mediaType};base64,${props.item.bytes}`,
+    [props.item.mediaType, props.item.bytes],
+  );
   return (
     <aside
       className={styles.previewPane}
@@ -499,7 +504,7 @@ export function PreviewOverlay(props: {
               aria-label="下载文件"
               title="下载文件"
               icon={<DownloadSimple size={15} />}
-              href={`data:${props.item.mediaType};base64,${props.item.bytes}`}
+              href={download}
               download={props.item.name.split(/[\\/]/u).at(-1)}
             />
           ) : null}

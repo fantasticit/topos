@@ -1,7 +1,8 @@
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert } from 'antd';
 import { Terminal, Warning } from '@phosphor-icons/react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
 import { noticeToneOf } from '@/shared/lib/agent-identity.js';
@@ -109,6 +110,43 @@ import { durationTextOf, timeTextOf } from '@/shared/lib/moment-text.js';
 const TRANSCRIPT_WINDOW = 400;
 
 /**
+ * 这几个入参是**只在点击时调用的事件回调**：`TranscriptPaneView` 里已经把它们钉住、
+ * 点击时取最新那一份，所以比较时只看「给没给」。其余入参一律按身份比较——渲染期要调的
+ * 函数（`externalTurnActions`、`externalExecution`）身份一变，界面就得跟着变。
+ */
+const EVENT_PROPS: ReadonlySet<string> = new Set([
+  'onOpenLibrary',
+  'onOpenFile',
+  'onCloseSidePreview',
+  'onRetrieve',
+  'onExplain',
+]);
+
+function samePaneProps(
+  previous: Readonly<Record<string, unknown>>,
+  next: Readonly<Record<string, unknown>>,
+): boolean {
+  const keys = new Set([...Object.keys(previous), ...Object.keys(next)]);
+  for (const key of keys) {
+    const before = previous[key];
+    const after = next[key];
+    const same = EVENT_PROPS.has(key)
+      ? (before === undefined) === (after === undefined)
+      : Object.is(before, after);
+    if (!same) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * 转录。**`memo` 过**：界面状态挂在根组件一个 reducer 上，任何一条会话的任何一帧都让
+ * 整棵树重渲，而这里是全应用最重的一块。比较规则见 `samePaneProps`。
+ */
+export const TranscriptPane = memo(TranscriptPaneView, samePaneProps);
+
+/**
  * **已经翻篇的那一轮**的相位。
  *
  * 会话相位（`UiSession.phase`）是**会话级**的一个值：它说的是"此刻那一次运行到哪一步
@@ -136,7 +174,7 @@ const TRANSCRIPT_WINDOW = 400;
  */
 const SETTLED: UiSession['phase'] = 'idle';
 
-export function TranscriptPane(props: {
+function TranscriptPaneView(props: {
   footer?: import('react').ReactNode;
   externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   externalExecution?: ExternalExecutionLookup | undefined;
@@ -197,60 +235,30 @@ export function TranscriptPane(props: {
    * 这一路挂在"点开转录里的一行"上，每点一次扫一遍是它本来就不该有的形状。
    */
   const libraryIndex = useMemo(() => libraryIndexOf(props.library ?? []), [props.library]);
-  const onOpenFile = mentionFileOpener(props, libraryIndex, setPreview, setExplained);
+  /*
+   * **事件回调在这里钉住身份。** 上游每次渲染都现造它们，而下面的用户消息、过程卡都是
+   * `memo` 过的；这几样只在点击时调用，取最新那一份即可（`useStableCallback`）。
+   * 「给没给」本身仍然要跟着入参走——界面据它决定摆不摆那个入口。
+   */
+  const openFileNow = mentionFileOpener(props, libraryIndex, setPreview, setExplained);
+  const stableOpenFile = useStableCallback((id: string) => openFileNow?.(id));
+  const onOpenFile = openFileNow === undefined ? undefined : stableOpenFile;
+  const stableOpenLibrary = useStableCallback(() => props.onOpenLibrary?.());
+  const onOpenLibrary = props.onOpenLibrary === undefined ? undefined : stableOpenLibrary;
+  const stableRetrieve = useStableCallback((id: string) =>
+    props.onRetrieve === undefined ? Promise.resolve(undefined) : props.onRetrieve(id),
+  );
+  const onRetrieve = props.onRetrieve === undefined ? undefined : stableRetrieve;
   /*
    * **此刻真正立着的那份预览是谁。** 宿主给了 `onOpenFile` 时立起来的是工作区级那份
    * （`props.sidePreviewId`），没给时才是本地这份。内嵌卡的互斥要盯的是**立着的那一份**——
    * 盯错了状态的下场是判据恒假、互斥一次都不触发，而组件孤立态的用例照样全绿。
    */
   const sidePreviewId = props.sidePreviewId ?? preview?.id;
-  const closeSidePreview = () => {
+  const closeSidePreview = useStableCallback(() => {
     props.onCloseSidePreview?.();
     setPreview(null);
-  };
-  /*
-   * **先过滤，再取末尾那一窗。**
-   *
-   * 从前是 `visibleRows(rows, 0, 50)`：窗口钉在开头，且截断发生在过滤之前。
-   * 后果是超过五十行的对话里模型后面说的每个字都不显示（而 `ScrollToLatest`
-   * 还在跟着 `lastSeq` 往下滚一片空白），被过滤掉的行还白占额度。
-   */
-  /*
-   * **产物折叠必须发生在这里，不能等到棚里再折。**
-   *
-   * 窗口只有 `TRANSCRIPT_WINDOW` 行，产物行与正文行共用它：一轮灌进上千件产物时，
-   * 正文在进棚之前就已经被 `windowRows` 丢掉了。实测原话「在工作区随便放个文件，
-   * 对话内容就展示错乱了」说的正是这一段。
-   */
-  const surfaceAll = surfaceRows(props.transcript.rows);
-  const collapsed = collapseTurnArtifacts(surfaceAll);
-  const surface = collapsed.rows;
-  const surfaceBlocks = groupTurns(surface);
-  const durationByRowId = durationRowsOf(surfaceBlocks, props.historicalDurations ?? []);
-  const finishedAtByRowId = assistantValuesByRowIdOf(
-    surfaceBlocks,
-    props.historicalFinishedAts ?? [],
-  );
-  const visible = new Set(windowRows(surface, TRANSCRIPT_WINDOW).map((row) => row.id));
-  const pendingHead = props.session?.pendingRequests[0]?.id;
-  const rows = surface.filter((row) => visible.has(row.id) || row.id === pendingHead);
-  /*
-   * 资料库那一路的去重集合：**这一轮已经在屏幕上有交代的那些产物**——画出来的那几行，
-   * 加上被那条折叠行代表的那一批。三个时刻各对应一个踩过的坑，全文在 `dedupeIdsByRunOf`。
-   */
-  const dedupeIdsByRun = dedupeIdsByRunOf(rows, collapsed.folded);
-  /*
-   * **成员的执行段不作为顶层段渲染**（D10）：它并进名册里那一位自己的卡，
-   * 一位成员在一屏里只画一次。吸附不到落点的那些原样留在这里（D14）。
-   */
-  const split = splitMemberTurns(groupTurns(rows), props.externalExecution);
-  const blocks = split.blocks;
-  const phase = props.session?.phase ?? SETTLED;
-  const superseded = new Set(
-    props.transcript.rows
-      .filter((row) => row.kind === 'artifact' && row.status === 'superseded')
-      .map((row) => row.id),
-  );
+  });
   /*
    * **这一遍是整份产物表上的线性扫描**，因此按"表 + 会话"记忆一次：会话没换、表没换
    * 时不必每次重画都重算。上限落地之后表已经小了，但这一句本来就不该跟着每一帧走。
@@ -259,15 +267,40 @@ export function TranscriptPane(props: {
     () => sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null),
     [props.library, props.session?.sessionId],
   );
-  const artifacts = sessionArtifacts.filter((item) => !superseded.has(`artifact-${item.id}`));
-  const artifactRowsByBlock = artifactRowsByBlockOf(
-    surfaceBlocks,
-    props.historicalRunIds ?? [],
-    artifacts,
-    dedupeIdsByRun,
+  const pendingRequests = props.session?.pendingRequests;
+  const pendingHead = pendingRequests?.[0]?.id;
+  /*
+   * **整条派生链按它真正的输入记住。** 它是对全部行的十来遍遍历；输入没变（别的会话来帧、
+   * 本地预览开关）就不必重走。当前会话每来一个 delta 行数组都会换，那时照常重算。
+   */
+  const layout = useMemo(
+    () =>
+      transcriptLayoutOf({
+        rows: props.transcript.rows,
+        durations: props.historicalDurations ?? NO_VALUES,
+        finishedAts: props.historicalFinishedAts ?? NO_VALUES,
+        runIds: props.historicalRunIds ?? NO_VALUES,
+        pendingHead,
+        externalExecution: props.externalExecution,
+        sessionArtifacts,
+      }),
+    [
+      props.transcript.rows,
+      props.historicalDurations,
+      props.historicalFinishedAts,
+      props.historicalRunIds,
+      pendingHead,
+      props.externalExecution,
+      sessionArtifacts,
+    ],
   );
-  const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
-  const outcomes = props.session?.requestOutcomes ?? {};
+  const { blocks, split, durationByRowId, finishedAtByRowId, artifactRowsByBlock } = layout;
+  const phase = props.session?.phase ?? SETTLED;
+  const pendingIds = useMemo(
+    () => pendingRequests?.map((item) => item.id) ?? NO_VALUES,
+    [pendingRequests],
+  );
+  const outcomes = props.session?.requestOutcomes ?? NO_OUTCOMES;
   return (
     <section
       data-view="transcript"
@@ -317,13 +350,13 @@ export function TranscriptPane(props: {
                 phase={index === blocks.length - 1 ? phase : SETTLED}
                 pendingIds={pendingIds}
                 outcomes={outcomes}
-                board={props.board ?? emptyBoard()}
+                board={props.board ?? NO_BOARD}
                 {...(historicalDurationMs === undefined ? {} : { historicalDurationMs })}
                 {...(historicalFinishedAt === undefined ? {} : { historicalFinishedAt })}
                 historicalArtifacts={artifactRowsByBlock.get(block.rows[0]?.id ?? '') ?? []}
-                onOpenLibrary={props.onOpenLibrary}
+                onOpenLibrary={onOpenLibrary}
                 {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
-                {...(props.onRetrieve === undefined ? {} : { onRetrieve: props.onRetrieve })}
+                {...(onRetrieve === undefined ? {} : { onRetrieve })}
                 {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
                 onCloseSidePreview={closeSidePreview}
                 {...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog })}
@@ -352,6 +385,68 @@ export function TranscriptPane(props: {
       )}
     </section>
   );
+}
+
+const NO_VALUES: readonly never[] = [];
+const NO_OUTCOMES: NonNullable<UiSession['requestOutcomes']> = {};
+const NO_BOARD = emptyBoard();
+
+/** 转录从行到块的那条派生链。纯函数，由 `TranscriptPaneView` 按输入记忆。 */
+function transcriptLayoutOf(input: {
+  rows: TranscriptState['rows'];
+  durations: readonly (number | undefined)[];
+  finishedAts: readonly (number | undefined)[];
+  runIds: readonly (string | undefined)[];
+  pendingHead: string | undefined;
+  externalExecution: ExternalExecutionLookup | undefined;
+  sessionArtifacts: readonly LibraryRow[];
+}) {
+  /*
+   * **先过滤，再取末尾那一窗。**
+   *
+   * 从前是 `visibleRows(rows, 0, 50)`：窗口钉在开头，且截断发生在过滤之前。
+   * 后果是超过五十行的对话里模型后面说的每个字都不显示（而 `ScrollToLatest`
+   * 还在跟着 `lastSeq` 往下滚一片空白），被过滤掉的行还白占额度。
+   */
+  /*
+   * **产物折叠必须发生在这里，不能等到棚里再折。**
+   *
+   * 窗口只有 `TRANSCRIPT_WINDOW` 行，产物行与正文行共用它：一轮灌进上千件产物时，
+   * 正文在进棚之前就已经被 `windowRows` 丢掉了。实测原话「在工作区随便放个文件，
+   * 对话内容就展示错乱了」说的正是这一段。
+   */
+  const surfaceAll = surfaceRows(input.rows);
+  const collapsed = collapseTurnArtifacts(surfaceAll);
+  const surface = collapsed.rows;
+  const surfaceBlocks = groupTurns(surface);
+  const durationByRowId = durationRowsOf(surfaceBlocks, input.durations);
+  const finishedAtByRowId = assistantValuesByRowIdOf(surfaceBlocks, input.finishedAts);
+  const visible = new Set(windowRows(surface, TRANSCRIPT_WINDOW).map((row) => row.id));
+  const rows = surface.filter((row) => visible.has(row.id) || row.id === input.pendingHead);
+  /*
+   * 资料库那一路的去重集合：**这一轮已经在屏幕上有交代的那些产物**——画出来的那几行，
+   * 加上被那条折叠行代表的那一批。三个时刻各对应一个踩过的坑，全文在 `dedupeIdsByRunOf`。
+   */
+  const dedupeIdsByRun = dedupeIdsByRunOf(rows, collapsed.folded);
+  /*
+   * **成员的执行段不作为顶层段渲染**（D10）：它并进名册里那一位自己的卡，
+   * 一位成员在一屏里只画一次。吸附不到落点的那些原样留在这里（D14）。
+   */
+  const split = splitMemberTurns(groupTurns(rows), input.externalExecution);
+  const blocks = split.blocks;
+  const superseded = new Set(
+    input.rows
+      .filter((row) => row.kind === 'artifact' && row.status === 'superseded')
+      .map((row) => row.id),
+  );
+  const artifacts = input.sessionArtifacts.filter((item) => !superseded.has(`artifact-${item.id}`));
+  const artifactRowsByBlock = artifactRowsByBlockOf(
+    surfaceBlocks,
+    input.runIds,
+    artifacts,
+    dedupeIdsByRun,
+  );
+  return { blocks, split, durationByRowId, finishedAtByRowId, artifactRowsByBlock };
 }
 
 function durationRowsOf(
@@ -448,7 +543,12 @@ function artifactRowsByBlockOf(
   return byBlock;
 }
 
-function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string) => void }) {
+/** `memo` 过：行对象在 reducer 里只在自己变了时才换，打开文件的口子在上层钉住了身份。 */
+const UserTurn = memo(function UserTurn(props: {
+  row: GuiRow;
+  today: number;
+  onOpenFile?: (id: string) => void;
+}) {
   const row = props.row;
   const text = row.text ?? row.preview ?? '';
   return (
@@ -494,7 +594,7 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
       </div>
     </article>
   );
-}
+});
 
 /**
  * 这一轮的**脸**。
@@ -621,7 +721,7 @@ function AssistantTurn(props: {
   subagentLog?: SubagentLogPort | undefined;
 }) {
   const textRows = props.rows.filter((row) => row.kind === 'text');
-  const text = textRows.map((row) => row.text ?? '').join('\n');
+  const text = () => textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
   const state = turnStateOf(props.rows, props.phase);
   const settlementRow = props.rows.find((row) => row.durationMs !== undefined);
@@ -871,7 +971,11 @@ const REPLYING_STATES: ReadonlySet<TurnState> = new Set([
   'running',
 ]);
 
-function AssistantBodyRow(props: {
+/**
+ * `memo` 过：一行过程卡里是 antd 的标签、按钮与头像，历史里每一张都随每一帧重画是
+ * 白做。行对象只在它自己变了时才换（reducer 只替换被改的那一行），其余入参都已身份稳定。
+ */
+const AssistantBodyRow = memo(function AssistantBodyRow(props: {
   row: GuiRow;
   replying?: boolean | undefined;
   children?: ReactNode;
@@ -920,7 +1024,7 @@ function AssistantBodyRow(props: {
    * 也就是说"忘了加一档"是常态而不是意外。退回提示行至少让那一行说得出自己是什么。
    */
   return <NoticeRow row={props.row} />;
-}
+});
 
 /**
  * 一条提示或一次报错。

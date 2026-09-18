@@ -36,7 +36,11 @@ export const COPIED_MS = 1600;
  * 去粘贴，而屏幕上没有任何一处说得出为什么。
  */
 export function MessageCopyButton(props: {
-  readonly text: string;
+  /**
+   * 要复制的正文。**可以给一个函数，点下去时才取**：助手那一侧要把整轮的几段正文拼起来，
+   * 而这颗按钮随每一帧重渲——只为一次可能永远不会发生的点击，每帧拼一遍全文是白做。
+   */
+  readonly text: string | (() => string);
   readonly label: string;
   readonly copiedLabel: string;
   /** 这一侧自己的钉子（`data-copy-row` / `data-copy-user-message`），原样铺到按钮上。 */
@@ -79,11 +83,13 @@ export function MessageCopyButton(props: {
          */
         attempts.current += 1;
         const attempt = attempts.current;
-        void copyToClipboard(props.text).then((ok) => {
-          if (attempts.current === attempt) {
-            setCopy({ ok });
-          }
-        });
+        void copyToClipboard(typeof props.text === 'function' ? props.text() : props.text).then(
+          (ok) => {
+            if (attempts.current === attempt) {
+              setCopy({ ok });
+            }
+          },
+        );
       }}
     />
   );

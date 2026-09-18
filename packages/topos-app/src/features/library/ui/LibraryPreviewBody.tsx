@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { CodePreview } from './CodePreview.js';
 import { HtmlPreview } from './HtmlPreview.js';
 import { Empty } from 'antd';
@@ -12,7 +13,12 @@ import {
 import type { RetrievedPayload } from '../model/library-preview.js';
 import styles from './app-library.module.css';
 
-export function LibraryPreviewBody(props: {
+/**
+ * **`memo` 过**：它挂在右侧预览栏与转录里展开的文件卡上，两处都随根组件每帧重渲，
+ * 而这里每渲染一次就要把整份文件从 base64 解一遍。取回来的那份内容一次加载整体替换、
+ * 身份稳定，按入参比较就够了。
+ */
+export const LibraryPreviewBody = memo(function LibraryPreviewBody(props: {
   item: RetrievedPayload;
   mode: PreviewMode;
   /**
@@ -79,4 +85,4 @@ export function LibraryPreviewBody(props: {
       <Empty />
     </div>
   );
-}
+});
