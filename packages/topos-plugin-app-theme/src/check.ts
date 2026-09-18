@@ -38,7 +38,14 @@
  * 负责把引用从草稿里择出来，并且把「你不该自己拼 data URL」这句话说清楚。
  */
 import { compositeOver, contrastRatio, rgbaOf } from './color.js';
-import { paletteProblem, pickPalette, pickThemeExtras, themeExtrasProblem } from './schema.js';
+import {
+  OPTIONAL_CHANNELS,
+  REQUIRED_CHANNELS,
+  paletteProblem,
+  pickPalette,
+  pickThemeExtras,
+  themeExtrasProblem,
+} from './schema.js';
 import type { StoredSkin } from './store.js';
 
 /*
@@ -75,6 +82,15 @@ export type ThemeCheck =
     }
   | { readonly ok: false; readonly problem: string };
 
+/**
+ * 盘上同 id 的那一份主题，**懒取**。
+ *
+ * 是一个函数而不是一份现成的值：判定这一层不认识文件系统（它要能在没有盘的地方跑），
+ * 而调用方也不该为每一次保存都白读一遍盘。由谁去读、读不读得到，都是调用方的事——
+ * 不给即当作盘上没有，判定退回它今天的样子。见 {@link unchangedFrom}。
+ */
+export type StoredSkinLookup = () => StoredSkin | undefined;
+
 function fieldOf(input: unknown, name: string): unknown {
   if (typeof input !== 'object' || input === null) {
     return undefined;
@@ -108,7 +124,7 @@ function fieldOf(input: unknown, name: string): unknown {
  * 百分之百失败。所以壁纸由各自那一层判，见 {@link heroRefOf} 与 `store.ts` 的
  * `heroBytesOf`。
  */
-export function skinDraftProblem(input: unknown): string | undefined {
+export function skinDraftProblem(input: unknown, stored?: StoredSkinLookup): string | undefined {
   const id = fieldOf(input, 'id');
   if (typeof id !== 'string' || !THEME_ID.test(id)) {
     return `id 只能是小写字母、数字与连字符（如 ocean-night）：它要当目录名用。收到 ${String(id)}。`;
@@ -123,7 +139,7 @@ export function skinDraftProblem(input: unknown): string | undefined {
   }
   const colors = fieldOf(input, 'colors');
   const palette = paletteProblem(colors);
-  return palette ?? restProblemOf(input, pickPalette(colors), appearance);
+  return palette ?? restProblemOf(input, pickPalette(colors), appearance, stored);
 }
 
 /**
@@ -202,13 +218,56 @@ function restProblemOf(
   input: unknown,
   colors: StoredSkin['colors'],
   appearance: 'light' | 'dark',
+  stored?: StoredSkinLookup,
 ): string | undefined {
   const under = compositeOver(colors.surface, backdropOf(colors.surface, appearance));
   const ratio = contrastRatio(colors.text, under);
-  if (ratio < MIN_TEXT_CONTRAST) {
+  if (ratio < MIN_TEXT_CONTRAST && !unchangedFrom(colors, appearance, stored)) {
     return contrastProblem(ratio, colors.surface, under);
   }
   return themeExtrasProblem(input);
+}
+
+/**
+ * 这一次写入交出去的，是不是**盘上那一份原封不动的色板**。
+ *
+ * ## 为什么门槛要放它过去
+ *
+ * 读盘那条路刻意没有对比度门槛（`readUserSkin` 与 `writeUserSkin` 共用的结构校验里
+ * 没有它，见 `control-skin-params.ts` 的第二条理由）：加上去的后果是用户用了半年的
+ * 主题从选择器里凭空消失。于是盘上可以躺着一份过不了门槛的主题——用户在文件管理器
+ * 里拷一份第三方主题进去就是一条现成的路。
+ *
+ * 那一份列得出来、却存不回去的话，坏掉的不是「这套主题存不下」这么一件事：界面推送
+ * 外观是先存主题、后存字号明暗（`appearance-sync.ts` 的 `pushAppearance`），前一条抛了
+ * 后一条根本不发。用户此刻改的是字号，那次改动一个字都不落盘，而报出来的错在讲对比度。
+ *
+ * 门槛守的是「**一套新色板进来**」，不是「这份主题此刻长什么样」。原样搬回去的那一份
+ * 没有引入任何新东西，拦它换不来任何可读性——只换来一个坏掉的设置面板。
+ *
+ * ## 明暗也要一致，不只是色板
+ *
+ * 底色是按 `appearance` 派生的（见 {@link backdropOf}），同一份色板换一档明暗算出来
+ * 就是另一个数。只比色板的话，「把亮档那份改声明成暗档」会被当成没变过而放行，
+ * 而那确实是一套没人审过的新组合。
+ */
+function unchangedFrom(
+  colors: StoredSkin['colors'],
+  appearance: 'light' | 'dark',
+  stored?: StoredSkinLookup,
+): boolean {
+  /*
+   * **取盘上那一份是懒的**：这个调用要读文件、还要把壁纸的字节读成 base64，而每一次
+   * 外观推送（用户拖一下字号滑块就是一次）都会走到本层。只有门槛真的要开火时才值得
+   * 付这份代价——放行的那条路上它一次都不发生。
+   */
+  const known = stored?.();
+  if (known === undefined || known.appearance !== appearance) {
+    return false;
+  }
+  return [...REQUIRED_CHANNELS, ...OPTIONAL_CHANNELS].every(
+    (channel) => known.colors[channel] === colors[channel],
+  );
 }
 
 /**

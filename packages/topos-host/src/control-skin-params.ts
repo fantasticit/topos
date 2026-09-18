@@ -4,8 +4,8 @@
  * ## 为什么它从 `control.ts` 里搬了出来
  *
  * 那份文件是方法表，卡在 `max-lines` 的上限上，而这段映射既不派发也不认识宿主——
- * 它是一个纯函数，唯一的工作是**先判再挑**。两件事的规矩都由插件那一份说了算
- * （`skinDraftProblem` 判、`pickThemeExtras` / `pickPaletteExtras` 挑），
+ * 它认得的只有数据根那一个字符串，唯一的工作是**先判再挑**。两件事的规矩都由插件
+ * 那一份说了算（`skinDraftProblem` 判、`pickThemeExtras` / `pickPaletteExtras` 挑），
  * **这里一条都不重写**：同一条判定两份实现，迟早漂移成两个答案。
  *
  * ## 「先判」是补上的，从前只有「挑」
@@ -34,6 +34,18 @@
  * 一条**依赖调用顺序**的纪律，所以判定就写在本函数第一行，`storedSkinOf` 的调用方
  * 绕不开它。
  *
+ * ## 「把已有的那份原样搬回去」不算一次写入
+ *
+ * 对比度只上写入这一条路，代价是它会拦下一种本不该拦的东西：**盘上已经躺着的那份
+ * 主题原样存回去**。读盘那条路没有门槛（理由见上一条第 2 点），所以低对比度的主题
+ * 可以合法地在盘上、在选择器里；而界面推送外观是先存主题、后存字号明暗
+ * （`appearance-sync.ts` 的 `pushAppearance`），前一条抛了后一条根本不发——用户改的
+ * 是字号，一个字都没落盘，报出来的错在讲对比度。
+ *
+ * 所以这里把「盘上那一份」交给判定，由它放行逐位相同的那次写入（`unchangedFrom`）。
+ * **排除掉的两种**：把门槛整个撤回去（它拦住新的坏主题正是它的价值），
+ * 以及改 `pushAppearance` 的收发顺序（那是把症状挪个地方，不是修）。
+ *
  * **颜色那个例外仍在**：颜色那几格是「挑的同时归一」的，而归一认不出写法就**抛**——
  * 拿到的是 `invalid color xxx` 这句开发者消息，而不是那句点名的中文。归一必须与挑同时
  * 做（挑完再归一就多一趟遍历，且中间那份没归一的值有机会被别处读走），所以它是设计
@@ -42,6 +54,7 @@
 import {
   pickPaletteExtras,
   pickThemeExtras,
+  readUserSkin,
   skinDraftProblem,
   type StoredSkin,
 } from '@topos/plugin-app-theme';
@@ -49,13 +62,19 @@ import {
 import { HostError } from './errors.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
 
-export function storedSkinOf(params: Record<string, unknown>): StoredSkin {
+export function storedSkinOf(home: string, params: Record<string, unknown>): StoredSkin {
   /*
    * **判定在挑之前，理由见文件头。** 走 `INVALID_PARAMS`（-32602）而不是那条兜底的
    * -32000：客户端发来的东西不合规就是参数错。那句中文由插件写好、点得出是哪一项，
    * 宿主只负责把它转成一条 RPC 失败，不改写也不补充。
+   *
+   * 第二个入参是**盘上同 id 的那一份**，交的是取它的办法而不是它本身：判定只在门槛
+   * 要开火时才会去取，见文件头「原样搬回去」那一节。`id` 不是字符串时给一个取不到
+   * 任何东西的标识——那种入参判定的第一行就拒了，这个分支走不到落盘。
    */
-  const problem = skinDraftProblem(params);
+  const problem = skinDraftProblem(params, () =>
+    readUserSkin(home, typeof params.id === 'string' ? params.id : ''),
+  );
   if (problem !== undefined) {
     throw new HostError('INVALID_PARAMS', problem, { rpcCode: -32602 });
   }

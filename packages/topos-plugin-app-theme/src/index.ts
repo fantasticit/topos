@@ -108,6 +108,7 @@ export {
   checkThemeDraft,
   contrastRatio,
   skinDraftProblem,
+  type StoredSkinLookup,
   type ThemeCheck,
 } from './check.js';
 

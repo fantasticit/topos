@@ -9,10 +9,10 @@
  * 判据因此一律落在**派发之后能观察到的事实**上（配置文件里的值、盘上的文件、
  * 下一次查询的返回），不是「返回里有 result 字段」——后者连方法接错了都发现不了。
  */
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { skinDraftProblem } from '@topos/plugin-app-theme';
+import { skinDraftProblem, themesRoot } from '@topos/plugin-app-theme';
 import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
@@ -369,6 +369,98 @@ describe('桌面状态经控制面写下去', () => {
         'appearance',
       );
     });
+  });
+});
+
+/**
+ * **门槛守的是「写进来一套新色板」，不是「这份主题此刻长什么样」。**
+ *
+ * 读盘那条路刻意没有对比度门槛（`readUserSkin` 与 `writeUserSkin` 共用的结构校验里
+ * 没有它），为的是不让用户手里那些老主题从选择器里凭空消失。于是盘上完全可以躺着
+ * 一份低对比度的主题——用户在文件管理器里拷一份第三方主题进去就是一条现成的路，
+ * `adoptAppearance` 自己的注释也写着这条。
+ *
+ * 那份主题列得出来，却存不回去的话，坏掉的不止是「这套主题存不下」：界面推送外观
+ * 是 `desktop.skin.save` 在前、`desktop.remember-appearance` 在后（`appearance-sync.ts`
+ * 的 `pushAppearance`），前一条抛了后一条根本不发。用户此刻改的是字号、明暗或字体，
+ * 那次改动一个字都不落盘，而报出来的错在讲对比度——**只要这套主题还选着，整个外观
+ * 设置面板就是坏的**。
+ */
+describe('盘上已经躺着的那份主题，原样存回去要存得下', () => {
+  const DIM = {
+    schemaVersion: 1,
+    id: 'dim-legacy',
+    name: '手拷进来的那套',
+    origin: 'user',
+    appearance: 'light',
+    hero: null,
+    // 正文几乎与底色同色：这套色板过不了门槛，而它已经在盘上了。
+    colors: { accent: '#123456', secondary: '#223344', surface: '#FFFFFF', text: '#F8F8F8' },
+  };
+
+  async function seedDim(home: string): Promise<void> {
+    const dir = path.join(themesRoot(home), DIM.id);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, 'theme.json'), `${JSON.stringify(DIM, null, 2)}\n`, 'utf8');
+  }
+
+  async function listSkins(host: Parameters<typeof dispatchControl>[0]) {
+    const listed = await call(host, 'desktop.skin.list');
+    return 'result' in listed ? (listed.result as Record<string, unknown>[]) : [];
+  }
+
+  it('列得出来的那一份原样发回去要放行', async () => {
+    await withHost(
+      async (host) => {
+        const rows = await listSkins(host);
+        // 先证明它真的列得出来：列不出来的话下面那句放行是在验一件不存在的事。
+        expect(rows.map((one) => one.id)).toEqual(['dim-legacy']);
+
+        const again = await call(host, 'desktop.skin.save', rows[0]);
+
+        expect('error' in again ? (again.error as { message: string }).message : null).toBeNull();
+      },
+      { seed: seedDim },
+    );
+  });
+
+  it('同一套主题被改坏一格颜色，照旧拦下', async () => {
+    await withHost(
+      async (host) => {
+        const rows = await listSkins(host);
+        const edited = {
+          ...rows[0],
+          colors: { ...(rows[0]?.colors as Record<string, unknown>), text: '#FAFAFA' },
+        };
+
+        const saved = await call(host, 'desktop.skin.save', edited);
+
+        expect('error' in saved).toBe(true);
+        expect('error' in saved ? (saved.error as { message: string }).message : '').toContain(
+          '4.5',
+        );
+      },
+      { seed: seedDim },
+    );
+  });
+
+  it('放行只认那份主题自己，别的标识照旧拦下', async () => {
+    await withHost(
+      async (host) => {
+        // 盘上那份低对比度主题不该给同样色板的**新**主题发通行证。
+        const saved = await call(host, 'desktop.skin.save', {
+          ...SKIN,
+          appearance: 'light',
+          colors: { ...SKIN.colors, surface: '#FFFFFF', text: '#F8F8F8' },
+        });
+
+        expect('error' in saved).toBe(true);
+        expect('error' in saved ? (saved.error as { message: string }).message : '').toContain(
+          '4.5',
+        );
+      },
+      { seed: seedDim },
+    );
   });
 });
 

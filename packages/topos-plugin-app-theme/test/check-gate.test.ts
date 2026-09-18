@@ -12,6 +12,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { checkThemeDraft, skinDraftProblem } from '@/check.js';
+import type { StoredSkin } from '@/store.js';
 
 const GOOD = {
   schemaVersion: 1,
@@ -97,5 +98,62 @@ describe('壁纸那一条**不**在共用判定里', () => {
 
     expect(draft.ok).toBe(false);
     expect(draft.ok ? '' : draft.problem).toContain('data URL');
+  });
+});
+
+/**
+ * **门槛拦的是「一套新色板进来」，不是「这份主题此刻长什么样」。**
+ *
+ * 读盘那条路刻意没有对比度门槛，为的是不让盘上的老主题从选择器里凭空消失。于是盘上
+ * 可以合法地躺着一份过不了门槛的主题（用户手拷一份第三方主题进去就是一条现成的路），
+ * 而它一旦列得出来却存不回去，界面那条「列出来 → 改两笔 → 存回去」就断了——断掉的
+ * 不止这套主题：推送外观是先存主题、后存字号明暗，前一条抛了后一条根本不发。
+ *
+ * 所以判定收一个**取盘上那一份的办法**，逐位相同就放行。下面这几条钉的是这道豁免
+ * **只**开在那一个口子上，别的一律照拦。
+ */
+describe('把盘上已有的那份原样搬回去', () => {
+  const DIM = {
+    ...GOOD,
+    appearance: 'light',
+    colors: { ...GOOD.colors, surface: '#FFFFFF', text: '#F8F8F8' },
+  };
+  const onDisk = DIM as unknown as StoredSkin;
+
+  it('没有盘上那一份时照旧拒——这是门槛的本职', () => {
+    expect(skinDraftProblem(DIM)).toContain('4.5');
+    expect(skinDraftProblem(DIM, () => undefined)).toContain('4.5');
+  });
+
+  it('逐位相同的那一份放行', () => {
+    expect(skinDraftProblem(DIM, () => onDisk)).toBeUndefined();
+  });
+
+  it('色板动了一格就不再是同一份，照旧拒', () => {
+    const edited = { ...DIM, colors: { ...DIM.colors, text: '#FAFAFA' } };
+
+    expect(skinDraftProblem(edited, () => onDisk)).toContain('4.5');
+  });
+
+  /*
+   * 底色是按明暗派生的，同一份色板换一档明暗算出来是另一个数——只比色板的话，
+   * 「把亮档那份改声明成暗档」会被当成没变过而放行，那确实是一套没人审过的新组合。
+   */
+  it('色板没动但明暗换了一档，照旧拒', () => {
+    expect(skinDraftProblem({ ...DIM, appearance: 'dark' }, () => onDisk)).toContain('4.5');
+  });
+
+  /*
+   * **豁免只免对比度那一条。** 放宽成「原样搬回去就整份不判」的话，盘上那份主题会变成
+   * 一张通行证：带着它的 id 与色板，别的字段可以随便写。
+   */
+  it('色板逐位相同，别的字段写坏了照旧被点名', () => {
+    const problem = skinDraftProblem({ ...DIM, tones: { blue: '#01020380' } }, () => onDisk);
+
+    expect(problem).toContain('tones.blue');
+  });
+
+  it('模型那条路不认识盘，它照旧只看这一份草稿', () => {
+    expect(checkThemeDraft(DIM).ok).toBe(false);
   });
 });

@@ -191,7 +191,7 @@ const METHODS: Record<string, MethodHandler> = {
     writeBool(host.process.home, 'keepAwake', requiredBoolean(params, 'enabled')),
   'desktop.remember-client-notifications': (host, params) =>
     writeBool(host.process.home, 'clientNotifications', requiredBoolean(params, 'enabled')),
-  'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(params)),
+  'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(host.process.home, params)),
   'desktop.skin.list': (host) => host.listSkins(),
   'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
