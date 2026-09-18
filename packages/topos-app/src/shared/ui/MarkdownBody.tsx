@@ -39,6 +39,17 @@ import {
  */
 const CODE_PLUGIN = createCodePlugin({ themes: ['github-light', 'github-dark'] });
 const MERMAID_PLUGIN = createMermaidPlugin();
+/*
+ * **传给 `Streamdown` 的非原始值钉成模块常量。**
+ *
+ * 它的 `memo` 比较器按**引用**比 `shikiTheme` 与 `plugins`。在 JSX 里现写字面量，
+ * 那道 memo 就永远不命中：流式输出每来一个 delta，转录里每一条历史回复都整段重新
+ * 解析一遍。实测 60 轮的会话每个 delta 重渲 66ms，两处都钉住之后 9ms（只钉一处
+ * 仍是 65ms）。用例在 `test/shared/ui/markdown-rerender.test.tsx`。
+ */
+const SHIKI_THEMES: ['github-light', 'github-dark'] = ['github-light', 'github-dark'];
+const LIVE_PLUGINS = {};
+const STATIC_PLUGINS = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
 
 /**
  * **默认那两条要自己带上。**
@@ -135,8 +146,8 @@ export function MarkdownBody(props: {
        * 半截的，`suppressErrorRendering` 把失败吞掉，屏幕上就是一张图反复出现又
        * 消失。一次完整渲染的代价也远大于一次高亮。定稿之前先让用户看着源码长出来。
        */
-      plugins={props.live ? {} : { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN }}
-      shikiTheme={['github-light', 'github-dark']}
+      plugins={props.live ? LIVE_PLUGINS : STATIC_PLUGINS}
+      shikiTheme={SHIKI_THEMES}
       mermaid={{
         config: {
           theme: dark ? 'dark' : 'default',
