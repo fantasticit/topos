@@ -24,6 +24,8 @@ import type { WorkspaceService } from '@/features/workspaces/model/index.js';
  * 顶到单文件行数上限——把"哪个源接哪个 provider"放在装配 provider 的地方，比在
  * 一个七百行的组件里造好再传一格更说得通。
  */
+const BUTTON_CONFIG = { autoInsertSpace: false } as const;
+
 export function AppProviders(props: {
   readonly scheme: 'light' | 'dark';
   readonly typeSize: number;
@@ -60,13 +62,18 @@ export function AppProviders(props: {
    * 对话框摆在 `ConfigProvider` 之内：它要跟着当前主题与中文语言包走。
    */
   const { pick, browser } = useFolderBrowser(props.workspaceService);
+  /*
+   * **`ConfigProvider` 的每一格都要身份稳定。** 它按浅比较判断配置变没变：现算的
+   * `theme`、现写的 `button` 字面量会让根组件每收一帧，全应用每一个 antd 组件的上下文
+   * 都失效，`memo` 过的子树也拦不住，cssinjs 还要把 token 重算一遍。
+   */
+  const theme = useMemo(
+    () => antdTheme(props.scheme, props.typeSize, props.wallpaper, props.surface),
+    [props.scheme, props.typeSize, props.wallpaper, props.surface],
+  );
   return (
     <ExternalLinkProvider open={openLink}>
-      <ConfigProvider
-        locale={zhCN}
-        theme={antdTheme(props.scheme, props.typeSize, props.wallpaper, props.surface)}
-        button={{ autoInsertSpace: false }}
-      >
+      <ConfigProvider locale={zhCN} theme={theme} button={BUTTON_CONFIG}>
         <FolderPickerProvider pick={folderPickerOf(window, pick)}>
           <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
             <SkillAvatarProvider source={skillAvatarSource}>{props.children}</SkillAvatarProvider>

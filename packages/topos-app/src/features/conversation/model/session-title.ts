@@ -60,12 +60,31 @@ export function sessionTitleOf(
   return preview;
 }
 
+/*
+ * **同一条任务、同一个标题，派生出来的就是同一个对象。**
+ *
+ * 这一步在根组件的每一次渲染里跑，而根组件每收一帧就渲染一次。每次现造
+ * `{ ...session, preview }` 的话，侧栏那几行的 `memo` 永远不命中——展开「查看更多」
+ * 后每一帧都要重画全部任务行（实测 1000 条时每帧 119ms）。按输入对象记一份，输入没换
+ * 且标题没变就交回上一次那份；输入对象被丢掉，这一格跟着被回收。
+ */
+const TITLED = new WeakMap<UiSession, UiSession>();
+
 export function titledSessions(
   sessions: readonly UiSession[],
   transcripts: Readonly<Record<string, TranscriptState>>,
 ): readonly UiSession[] {
   return sessions.map((session) => {
     const preview = sessionTitleOf(session, transcripts[session.sessionId]);
-    return preview === session.preview ? session : { ...session, preview };
+    if (preview === session.preview) {
+      return session;
+    }
+    const cached = TITLED.get(session);
+    if (cached?.preview === preview) {
+      return cached;
+    }
+    const titled = { ...session, preview };
+    TITLED.set(session, titled);
+    return titled;
   });
 }

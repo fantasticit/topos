@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { AppState } from './app-state.js';
 import { applyAppearance } from '@/shared/theme/appearance.js';
 import type { Appearance } from '@/shared/theme/appearance-types.js';
@@ -46,9 +46,16 @@ export function useWorkspaceAppearance(state: AppState) {
     );
   }, [scheme, font, typeSize, skin, monoFont, codeSize, motion, fontSmoothing]);
   const wallpaper = state.skin.origin === 'user' && Boolean(state.skin.hero);
-  const surface =
-    state.skin.origin === 'native' && state.skin.id === NATIVE_SKIN.id
-      ? surfaceOf(state.scheme)
-      : surfaceFromSkin(state.skin.colors, state.scheme);
+  /*
+   * **记住，别每次渲染现算。** 它会一路进到 antd 的 `ConfigProvider`（`AppProviders`），
+   * 身份一变全应用的 antd 组件就全部重渲——而根组件每收一帧就渲染一次。
+   */
+  const surface = useMemo(
+    () =>
+      skin.origin === 'native' && skin.id === NATIVE_SKIN.id
+        ? surfaceOf(scheme)
+        : surfaceFromSkin(skin.colors, scheme),
+    [skin, scheme],
+  );
   return { wallpaper, surface };
 }

@@ -1,5 +1,6 @@
 import { Button } from 'antd';
 import { Archive } from '@phosphor-icons/react';
+import { memo } from 'react';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
 import { MentionText } from '../../../shared/ui/MentionText.js';
@@ -11,15 +12,24 @@ import {
   sessionDateTime,
 } from '@/features/conversation/model/session-time.js';
 
-export function SidebarSessionRow(props: {
+/**
+ * **`memo` 过，且处理器收的是任务本身而不是闭包。**
+ *
+ * 界面状态挂在根部一个 reducer 上，任何一条会话的任何一帧都会让侧栏重渲。行组件不
+ * memo、或每行拿一个现造的 `() => onSelect(session)`，展开「查看更多」后每一帧都要把
+ * 全部任务行重画一遍——实测 1000 条任务时每帧 119ms。上游要交**身份稳定**的处理器
+ * （`useStableCallback`），这一行才只在自己那条任务变了时重画。
+ */
+export const SidebarSessionRow = memo(function SidebarSessionRow(props: {
   session: UiSession;
   current: boolean;
-  onClick: () => void;
+  onSelect: (session: UiSession) => void;
   onArchive?: ((sessionId: string) => void) | undefined;
 }) {
+  const { session, onSelect } = props;
   return (
     <div className={styles.hoverRow} data-has-row-action={String(props.onArchive !== undefined)}>
-      <SessionButton session={props.session} current={props.current} onClick={props.onClick} />
+      <SessionButton session={session} current={props.current} onClick={() => onSelect(session)} />
       {props.onArchive === undefined ? null : (
         <Button
           type="text"
@@ -37,7 +47,7 @@ export function SidebarSessionRow(props: {
       )}
     </div>
   );
-}
+});
 
 function SessionButton(props: { session: UiSession; current: boolean; onClick: () => void }) {
   const createdAt = props.session.createdAt;

@@ -6,6 +6,7 @@ import { SidebarSessionRow } from '@/features/conversation/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import { messageOf } from '@/shared/lib/report-error.js';
 import styles from '@/shared/ui/sidebar.module.css';
 
@@ -37,6 +38,15 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
   const [draftName, setDraftName] = useState('');
   const [pending, setPending] = useState<'rename' | 'remove' | null>(null);
   const [dialogError, setDialogError] = useState('');
+  /*
+   * 两个处理器上游每次渲染都现造（闭包里带着当次的状态），直接往下传会让每一行的
+   * `memo` 白做。身份在这里钉住，行为仍取最新一次（理由见 `SidebarSessionRow`）。
+   */
+  const onSelectSession = useStableCallback(props.onSelectSession);
+  const archiveSession = useStableCallback((sessionId: string) =>
+    props.onArchiveSession?.(sessionId),
+  );
+  const onArchiveSession = props.onArchiveSession === undefined ? undefined : archiveSession;
   const groups = workspaceGroupsOf(props.workspaces, props.sessions).filter(
     (group) => !props.hideEmpty || group.sessions.length > 0,
   );
@@ -123,8 +133,8 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
                       key={session.sessionId}
                       session={session}
                       current={session.sessionId === props.currentSessionId}
-                      onClick={() => props.onSelectSession(session)}
-                      onArchive={props.onArchiveSession}
+                      onSelect={onSelectSession}
+                      onArchive={onArchiveSession}
                     />
                   ))}
                 </div>
