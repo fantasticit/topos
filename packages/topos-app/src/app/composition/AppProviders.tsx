@@ -67,6 +67,8 @@ export function AppProviders(props: {
    * `theme`、现写的 `button` 字面量会让根组件每收一帧，全应用每一个 antd 组件的上下文
    * 都失效，`memo` 过的子树也拦不住，cssinjs 还要把 token 重算一遍。
    */
+  // 桌面壳里它每次都包一个新闭包；作为上下文的值往下传，身份就得钉住。
+  const folderPicker = useMemo(() => folderPickerOf(window, pick), [pick]);
   const theme = useMemo(
     () => antdTheme(props.scheme, props.typeSize, props.wallpaper, props.surface),
     [props.scheme, props.typeSize, props.wallpaper, props.surface],
@@ -74,7 +76,7 @@ export function AppProviders(props: {
   return (
     <ExternalLinkProvider open={openLink}>
       <ConfigProvider locale={zhCN} theme={theme} button={BUTTON_CONFIG}>
-        <FolderPickerProvider pick={folderPickerOf(window, pick)}>
+        <FolderPickerProvider pick={folderPicker}>
           <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
             <SkillAvatarProvider source={skillAvatarSource}>{props.children}</SkillAvatarProvider>
           </AgentAvatarProvider>

@@ -47,8 +47,8 @@ export function sessionTitleOf(
   if (listed !== '') {
     return listed;
   }
-  const users = (transcript?.rows ?? []).filter((row) => row.role === 'user');
-  const first = users.at(0);
+  // 只要第一句用户话：找到就停，不为它把整份转录过滤一遍（这一步每帧跑）。
+  const first = (transcript?.rows ?? []).find((row) => row.role === 'user');
   const fromUser = (first?.text ?? first?.preview ?? '').trim();
   if (fromUser !== '') {
     return fromUser;
@@ -70,21 +70,42 @@ export function sessionTitleOf(
  */
 const TITLED = new WeakMap<UiSession, UiSession>();
 
+const LAST_TITLED = new WeakMap<readonly UiSession[], readonly UiSession[]>();
+
 export function titledSessions(
   sessions: readonly UiSession[],
   transcripts: Readonly<Record<string, TranscriptState>>,
 ): readonly UiSession[] {
-  return sessions.map((session) => {
-    const preview = sessionTitleOf(session, transcripts[session.sessionId]);
-    if (preview === session.preview) {
-      return session;
-    }
-    const cached = TITLED.get(session);
-    if (cached?.preview === preview) {
-      return cached;
-    }
-    const titled = { ...session, preview };
-    TITLED.set(session, titled);
-    return titled;
-  });
+  const titled = sessions.map((session) => titledOf(session, transcripts));
+  /*
+   * **每一条都没变，就交回上一份数组。** 元素的身份上面已经钉住了，数组也得钉：侧栏
+   * 按它排序、通知效应按它重跑，每帧一份新数组就是每帧白做一遍。
+   */
+  const last = LAST_TITLED.get(sessions);
+  if (
+    last !== undefined &&
+    last.length === titled.length &&
+    last.every((item, index) => item === titled[index])
+  ) {
+    return last;
+  }
+  LAST_TITLED.set(sessions, titled);
+  return titled;
+}
+
+function titledOf(
+  session: UiSession,
+  transcripts: Readonly<Record<string, TranscriptState>>,
+): UiSession {
+  const preview = sessionTitleOf(session, transcripts[session.sessionId]);
+  if (preview === session.preview) {
+    return session;
+  }
+  const cached = TITLED.get(session);
+  if (cached?.preview === preview) {
+    return cached;
+  }
+  const titled = { ...session, preview };
+  TITLED.set(session, titled);
+  return titled;
 }

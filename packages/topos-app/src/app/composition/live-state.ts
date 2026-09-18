@@ -644,7 +644,11 @@ function applyOneFrame(
      * 而对不上的形态是诊断页里有一次运行、转录里没有（或者反过来）。
      */
     runs: appendRun(state.runs, sessionId, frame),
-    sessions: state.sessions.map((session) => mergeRequest(session, sessionId, pending)),
+    // 绝大多数帧不带请求：那时清单一条都没变，别让它换身份（侧栏与通知都按它记忆）。
+    sessions:
+      pending === undefined
+        ? state.sessions
+        : state.sessions.map((session) => mergeRequest(session, sessionId, pending)),
   };
 }
 

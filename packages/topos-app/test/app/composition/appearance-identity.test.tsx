@@ -20,6 +20,7 @@ import { afterEach, expect, it } from 'vitest';
 import { AppProviders } from '@/app/composition/AppProviders.js';
 import { initialState, type AppState } from '@/app/composition/app-state.js';
 import { useWorkspaceAppearance } from '@/app/composition/use-workspace-appearance.js';
+import { useFolderPicker } from '@/shared/ui/FolderPickerProvider.js';
 
 afterEach(cleanup);
 
@@ -66,6 +67,46 @@ it('外观没变时，antd 配置的消费者不随父组件重渲', () => {
   act(() => bump());
   act(() => bump());
   expect(consumerRenders).toBe(0);
+});
+
+it('桌面壳里，选目录的上下文不随父组件重渲换身份', () => {
+  const globals = window as unknown as { __TOPOS_PICK_FOLDER?: unknown };
+  globals.__TOPOS_PICK_FOLDER = async () => undefined;
+  const surface = initialSurface();
+  let consumerRenders = 0;
+  const Consumer = memo(function Consumer() {
+    useFolderPicker();
+    consumerRenders += 1;
+    return null;
+  });
+  let bump = (): void => undefined;
+  function Parent() {
+    const [tick, setTick] = useState(0);
+    bump = () => setTick((value) => value + 1);
+    return (
+      <AppProviders
+        scheme="light"
+        typeSize={14}
+        wallpaper={false}
+        surface={surface}
+        bridge={undefined}
+        workspaceService={undefined}
+        avatars={EMPTY_AVATARS}
+      >
+        <div data-tick={tick}>
+          <Consumer />
+        </div>
+      </AppProviders>
+    );
+  }
+  try {
+    render(<Parent />);
+    consumerRenders = 0;
+    act(() => bump());
+    expect(consumerRenders).toBe(0);
+  } finally {
+    delete globals.__TOPOS_PICK_FOLDER;
+  }
 });
 
 const EMPTY_AVATARS = new Map();
