@@ -39,7 +39,6 @@
  */
 import { compositeOver, contrastRatio, rgbaOf } from './color.js';
 import {
-  OPTIONAL_CHANNELS,
   REQUIRED_CHANNELS,
   paletteProblem,
   pickPalette,
@@ -248,7 +247,9 @@ function restProblemOf(
  * ## 明暗也要一致，不只是色板
  *
  * 底色是按 `appearance` 派生的（见 {@link backdropOf}），同一份色板换一档明暗算出来
- * 就是另一个数。只比色板的话，「把亮档那份改声明成暗档」会被当成没变过而放行，
+ * 就是另一个数——**但这只在面板半透明时成立**：不透明时合成是恒等的，兜底色根本不参与，
+ * 同一份色板两档算出来逐位相同（实测 `#FFFFFF` / `#F8F8F8` 两档都是 1.06:1）。
+ * 这一条仍然要留，因为半透明那半是真的；只比色板的话，「把亮档那份改声明成暗档」会被当成没变过而放行，
  * 而那确实是一套没人审过的新组合。
  */
 function unchangedFrom(
@@ -258,16 +259,28 @@ function unchangedFrom(
 ): boolean {
   /*
    * **取盘上那一份是懒的**：这个调用要读文件、还要把壁纸的字节读成 base64，而每一次
-   * 外观推送（用户拖一下字号滑块就是一次）都会走到本层。只有门槛真的要开火时才值得
-   * 付这份代价——放行的那条路上它一次都不发生。
+   * 外观推送（用户拖一下字号滑块就是一次）都会走到本层。所以只在门槛真的要开火时才
+   * 付这份代价——**门槛不开火的那条路上它一次都不发生**。
+   *
+   * 反过来说：**豁免真正生效的那条路每次都读盘**（实测两次读、把 6 MiB 上限内的壁纸
+   * 读成 base64，同步、在宿主的事件循环上，而外观推送没有节流）。也就是说这份代价
+   * 落在「盘上躺着一份低对比度主题」的那批用户身上，量级是每次推送零点几毫秒。
+   * 记在这里，免得下一个人以为懒回调等于不读盘。
    */
   const known = stored?.();
   if (known === undefined || known.appearance !== appearance) {
     return false;
   }
-  return [...REQUIRED_CHANNELS, ...OPTIONAL_CHANNELS].every(
-    (channel) => known.colors[channel] === colors[channel],
-  );
+  /*
+   * **只比色板，不比 `accentAlt`。** 判据是「门槛读得到的那部分变没变」，而门槛只看
+   * `surface` 与 `text`——第二强调色对它没有任何输入。把可选通道也纳进来，效果是
+   * 给一份盘上的低对比度主题**加一个完全合法的 `accentAlt`** 会被拒，而报出来的是
+   * 「对比度只有 1.1:1」这句与用户刚做的事毫无关系的话。
+   *
+   * 纳进来也换不到安全性：它是一次变异检验抓出来的——把可选通道从这张表里去掉，
+   * 全包一条用例都不红。
+   */
+  return REQUIRED_CHANNELS.every((channel) => known.colors[channel] === colors[channel]);
 }
 
 /**

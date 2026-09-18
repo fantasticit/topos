@@ -136,11 +136,44 @@ describe('把盘上已有的那份原样搬回去', () => {
   });
 
   /*
-   * 底色是按明暗派生的，同一份色板换一档明暗算出来是另一个数——只比色板的话，
+   * **加一个合法的第二强调色，不算「色板变了」。**
+   *
+   * 门槛只读 `surface` 与 `text`，`accentAlt` 对它没有任何输入。此前这里连可选通道一起
+   * 逐位比，于是给一份盘上的低对比度主题加一个完全合法的 `accentAlt` 会被拒，
+   * 而报出来的是「对比度只有 1.1:1」——一句与用户刚做的事毫无关系的话。
+   *
+   * 这条用例就是为杀死那个形状加的：把可选通道放回比较表里，它必红。
+   */
+  it('加一个合法的第二强调色仍然放行——门槛读不到它', () => {
+    const stored = { ...DIM, colors: { ...DIM.colors } };
+    const draft = {
+      ...DIM,
+      colors: { ...DIM.colors, accentAlt: '#7A86D8' },
+    };
+    expect(skinDraftProblem(draft, () => stored as never)).toBeUndefined();
+  });
+
+  /*
+   * 底色是按明暗派生的，同一份色板换一档明暗算出来是另一个数。**这只在面板半透明时
+   * 成立**，所以这条用例用的是半透明的那一份：不透明时合成恒等、兜底色不参与，两档
+   * 逐位相同（`#FFFFFF` / `#F8F8F8` 两档都是 1.06:1），拿它来验这条会「断言对、
+   * 理由错」——门槛被短路是因为 `unchangedFrom` 返回 true，不是因为数变了。只比色板的话，
    * 「把亮档那份改声明成暗档」会被当成没变过而放行，那确实是一套没人审过的新组合。
    */
-  it('色板没动但明暗换了一档，照旧拒', () => {
-    expect(skinDraftProblem({ ...DIM, appearance: 'dark' }, () => onDisk)).toContain('4.5');
+  const FROSTED_DIM = {
+    ...GOOD,
+    appearance: 'light',
+    colors: { ...GOOD.colors, surface: '#FFFFFF80', text: '#9A9A9A' },
+  };
+  const frostedOnDisk = FROSTED_DIM as unknown as StoredSkin;
+
+  it('色板没动但明暗换了一档，照旧拒——半透明时那真是另一个数', () => {
+    // 先钉住前提：这一份在原档下确实是放行的，否则下面那条拒绝证明不了是明暗造成的。
+    expect(skinDraftProblem(FROSTED_DIM, () => frostedOnDisk)).toBeUndefined();
+
+    expect(skinDraftProblem({ ...FROSTED_DIM, appearance: 'dark' }, () => frostedOnDisk)).toContain(
+      '4.5',
+    );
   });
 
   /*
