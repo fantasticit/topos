@@ -31,6 +31,9 @@ export function memorySourceLabelOf(source: EditableMemoryRecord['source']): str
   return source === 'user' ? '用户维护' : '候选审核通过';
 }
 
+/** 建一次反复用：每条记忆都要调它，现建一个格式器要二十来微秒。 */
+const MEMORY_MOMENT = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
+
 export function memoryMomentOf(at: number): string {
-  return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+  return MEMORY_MOMENT.format(at);
 }

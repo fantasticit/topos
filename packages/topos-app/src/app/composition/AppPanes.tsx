@@ -3,7 +3,7 @@ import { type ConnectorPort } from '@/features/connectors/model/index.js';
 import type { SummonRef } from '@topos/core/protocol';
 import { Button, Tabs } from 'antd';
 import { Link, Plug, PuzzlePiece, Robot, UsersThree } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { PLUGIN_DEV_SKILL } from '@/features/capabilities/data/index.js';
 import { CapabilityPane, KernelPluginPane } from '@/features/capabilities/index.js';
@@ -50,6 +50,43 @@ export function Launchpad(props: { userName?: string | undefined }) {
       </p>
     </section>
   );
+}
+
+const NO_ASSETS: readonly ListedAsset[] = [];
+
+/**
+ * 技能页的筛选与目录条目，**按输入记住**：这几页挂在根组件下，后台任务流式输出时每一帧
+ * 都随之重渲，而数百个条目每个都要比三个字段。
+ */
+function useListedCatalog(
+  allSkills: readonly ListedAsset[] | undefined,
+  allExperts: readonly ListedAsset[] | undefined,
+  origin: 'all' | 'builtin' | 'user' | 'workspace',
+  query: string,
+) {
+  const skills = useMemo(
+    () => (allSkills ?? NO_ASSETS).filter((skill) => originMatches(skill, origin)),
+    [allSkills, origin],
+  );
+  const experts = allExperts ?? NO_ASSETS;
+  const listed = useMemo(
+    () => catalogItemsOf(experts, skills, [], query),
+    [experts, skills, query],
+  );
+  return { skills, listed };
+}
+
+function originMatches(
+  skill: ListedAsset,
+  origin: 'all' | 'builtin' | 'user' | 'workspace',
+): boolean {
+  if (origin === 'all') {
+    return true;
+  }
+  if (origin === 'builtin') {
+    return skill.origin === undefined;
+  }
+  return skill.origin === origin;
 }
 
 // eslint-disable-next-line complexity -- 插件页按能力来源渐进展示，可选端口均需独立降级。
@@ -195,16 +232,7 @@ export function ConnectorsPane(props: {
   const editable = props.onReadAsset !== undefined;
   const onOpen = editable ? { onOpen: openAsset } : {};
   const teams = props.teams ?? [];
-  const skills = (props.skills ?? []).filter((skill) => {
-    if (origin === 'all') {
-      return true;
-    }
-    if (origin === 'builtin') {
-      return skill.origin === undefined;
-    }
-    return skill.origin === origin;
-  });
-  const listed = catalogItemsOf(props.experts ?? [], skills, [], query);
+  const { listed } = useListedCatalog(props.skills, props.experts, origin, query);
   useCatalogRefresh(props.summon?.onOpen, props.dormantSkills?.onOpen);
   const expertTab = summonTabKeyOf(props.summon);
   const refreshPluginCatalogs = (): void => {

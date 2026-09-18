@@ -28,6 +28,7 @@ import {
 } from '../model/library-hierarchy.js';
 import styles from './app-library.module.css';
 import { columnsWith, formatLibraryTime, KIND_LABELS } from './library-columns.js';
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import { useLibraryPreviewResize } from './library-preview-resize.js';
 
 const KINDS = ['document', 'image', 'archive', 'data', 'code', 'report', 'other'] as const;
@@ -89,8 +90,16 @@ export function LibraryPane(props: {
 }) {
   const [deletedFiles, setDeletedFiles] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setDeletedFiles(new Set()), [props.items]);
-  const items = (props.items ?? EMPTY_LIBRARY).filter(
-    (item) => !deletedFiles.has(`${item.workspaceId}\0${item.name}`),
+  /*
+   * 下面这一串（筛选、分页、折树、列定义）都按输入记住。这一页挂在根组件下，后台任务
+   * 流式输出时每一帧都随之重渲；从前这里现过滤出一个新数组，筛选那层记忆因此每帧失效。
+   */
+  const items = useMemo(
+    () =>
+      (props.items ?? EMPTY_LIBRARY).filter(
+        (item) => !deletedFiles.has(`${item.workspaceId}\0${item.name}`),
+      ),
+    [props.items, deletedFiles],
   );
   const [kind, setKind] = useState('');
   const [query, setQuery] = useState('');
@@ -119,7 +128,10 @@ export function LibraryPane(props: {
    * 而页码写着几百页——用户实测反馈过这一幕。真要消掉它，得让"折完之后的行数"
    * 成为分页单位**同时**给任务的子节点也分页，那是另一次改动。
    */
-  const paged = visible.slice((page - 1) * LIBRARY_PAGE_SIZE, page * LIBRARY_PAGE_SIZE);
+  const paged = useMemo(
+    () => visible.slice((page - 1) * LIBRARY_PAGE_SIZE, page * LIBRARY_PAGE_SIZE),
+    [visible, page],
+  );
   const hierarchy = useMemo(
     () => buildLibraryHierarchy(paged, props.workspaces ?? [], props.sessions ?? []),
     [paged, props.workspaces, props.sessions],
@@ -139,7 +151,7 @@ export function LibraryPane(props: {
       setPage(lastPage);
     }
   }, [page, visible.length]);
-  const removeFile = async (selected: LibraryRow) => {
+  const removeFile = useStableCallback(async (selected: LibraryRow) => {
     // 树节点只保留文件名；删除后的列表与预览必须按原始完整路径同步。
     const item =
       props.items?.find(
@@ -157,7 +169,14 @@ export function LibraryPane(props: {
         ? null
         : current,
     );
-  };
+  });
+  const onReveal = props.onReveal;
+  const deletable = props.onDelete !== undefined;
+  const columns = useMemo(
+    () => columnsWith(onReveal, deletable ? removeFile : undefined),
+    [onReveal, deletable, removeFile],
+  );
+  const dataSource = useMemo(() => [...hierarchy], [hierarchy]);
   const selection = useLibrarySelection(
     visible,
     props.onDelete === undefined ? undefined : removeFile,
@@ -318,11 +337,8 @@ export function LibraryPane(props: {
               !isDirectoryNode(item) && item.id === preview?.id ? (styles.selectedRow ?? '') : ''
             }
             scroll={{ x: 626 }}
-            columns={columnsWith(
-              props.onReveal,
-              props.onDelete === undefined ? undefined : removeFile,
-            )}
-            dataSource={[...hierarchy]}
+            columns={columns}
+            dataSource={dataSource}
             onRow={(item) =>
               // 目录行没有内容可预览：点它只该展开，不该弹一个空预览。
               isDirectoryNode(item)
@@ -559,6 +575,8 @@ export function filterLibrary(
       mentionPlainText(session.preview ?? '').toLowerCase(),
     ]),
   );
+  // 工作区名同理建一张表：原来每一行都 `find` 一遍全部工作区。
+  const workspaceNames = new Map(workspaces.map((workspace) => [workspace.id, workspace.name]));
   /*
    * **折叠接在这条唯一的漏斗上**：所有进表格的行都过它。接在渲染处的话，
    * 将来多一个入口（导出、统计）就会各自看到不同的行数。
@@ -567,7 +585,8 @@ export function filterLibrary(
     if (kind !== '' && item.kind !== kind) {
       return false;
     }
-    const workspaceName = workspaces.find((workspace) => workspace.id === item.workspaceId)?.name;
+    const workspaceName =
+      item.workspaceId === undefined ? undefined : workspaceNames.get(item.workspaceId);
     const taskName = spokenTaskNames.get(item.sessionId);
     return (
       needle === '' ||

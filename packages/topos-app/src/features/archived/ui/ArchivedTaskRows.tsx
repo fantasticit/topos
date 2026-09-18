@@ -29,22 +29,25 @@ function metaOf(row: ArchivedTaskRow): string {
   return parts.join(' · ');
 }
 
+/*
+ * 格式器建一次反复用：每一行要调两次，而设置浮层开着时整页随根组件每帧重渲——现建一个
+ * 格式器要二十来微秒，一千条归档就是每帧四十毫秒。
+ */
+const DATE_TIME = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const DATE = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+
 function dateTimeOf(value: number): string {
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(value));
+  return DATE_TIME.format(new Date(value));
 }
 
 function dateOf(value: number): string {
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date(value));
+  return DATE.format(new Date(value));
 }
 
 function ArchivedRow(props: {

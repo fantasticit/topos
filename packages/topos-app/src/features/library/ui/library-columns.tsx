@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Button, type TableColumnsType, Tooltip } from 'antd';
 import {
   File,
@@ -130,8 +131,14 @@ export function columnsWith(
  *
  * `data-library-row-name` **仍是原文**：它是这一行的身份（选中、断言、去重都靠它），
  * 不上屏、也不进读屏。
+ *
+ * **`memo` 过**：表格随页面重渲时每一格都会重画，而这一格要解析一遍引用、挂一个提示
+ * 气泡。节点来自按页记住的那棵树，身份稳定。
  */
-function LibraryNodeName(props: { readonly value: string; readonly item: LibraryTreeNode }) {
+const LibraryNodeName = memo(function LibraryNodeName(props: {
+  readonly value: string;
+  readonly item: LibraryTreeNode;
+}) {
   const { item, value } = props;
   const spoken = mentionPlainText(value);
   return (
@@ -152,7 +159,7 @@ function LibraryNodeName(props: { readonly value: string; readonly item: Library
       {item.delivered === false ? <span className={styles.gone}>交付目录中已不存在</span> : null}
     </span>
   );
-}
+});
 
 function LibraryNodeIcon(props: { readonly item: LibraryTreeNode }) {
   if (props.item.nodeType === 'workspace') {
@@ -178,8 +185,9 @@ function LibraryNodeIcon(props: { readonly item: LibraryTreeNode }) {
   return <Icon size={15} aria-hidden data-file-icon={kind} className={styles.fileIcon ?? ''} />;
 }
 
+/** 建一次反复用：现建一个格式器要二十来微秒，而表格里每一行、每一次重画都要调它。 */
+const LIBRARY_TIME = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' });
+
 export function formatLibraryTime(value: number): string {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' }).format(
-    new Date(value),
-  );
+  return LIBRARY_TIME.format(new Date(value));
 }
