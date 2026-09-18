@@ -24,17 +24,9 @@ import {
   type LibraryTreeNode,
 } from '../model/library-tree.js';
 import styles from './app-library.module.css';
+import { formatLibraryTime, KIND_LABELS } from './library-labels.js';
 
-export const KIND_LABELS: Readonly<Record<string, string>> = {
-  directory: '文件夹',
-  document: '文档',
-  image: '图片',
-  archive: '压缩包',
-  data: '数据',
-  code: '代码',
-  report: '报告',
-  other: '其他',
-};
+export { formatLibraryTime, KIND_LABELS };
 
 const LIBRARY_COLUMNS: TableColumnsType<LibraryTreeNode> = [
   {
@@ -183,11 +175,4 @@ function LibraryNodeIcon(props: { readonly item: LibraryTreeNode }) {
     file: File,
   }[kind];
   return <Icon size={15} aria-hidden data-file-icon={kind} className={styles.fileIcon ?? ''} />;
-}
-
-/** 建一次反复用：现建一个格式器要二十来微秒，而表格里每一行、每一次重画都要调它。 */
-const LIBRARY_TIME = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' });
-
-export function formatLibraryTime(value: number): string {
-  return LIBRARY_TIME.format(new Date(value));
 }

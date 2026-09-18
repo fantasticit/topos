@@ -1,5 +1,4 @@
 import { libraryTaskHandler } from '@/app/composition/compose-library-task.js';
-import { AutomationDiagnostics } from '@topos/plugin-automation/surface/diagnostics/entry.js';
 import { WorkspaceHeader } from './AssistantWorkbar.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
@@ -13,7 +12,7 @@ import { transcriptOf, workTreeOf } from '@/app/composition/conversation-selecti
 
 import { type AppProps } from '@/app/app-props.js';
 import { AppProviders } from '@/app/composition/AppProviders.js';
-import { AppSettings } from '@/app/composition/AppSettings.js';
+import { LazyAppSettings, LazyAutomationDiagnostics } from '@/app/composition/lazy-overlays.js';
 import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.js';
 import { WorkspaceRoutes } from '@/app/composition/WorkspaceRoutes.js';
 import {
@@ -504,10 +503,10 @@ export function AppWorkspace(props: AppProps) {
             <>
               {external.dialog}
               {state.overlay === 'settings' ? (
-                <AppSettings
+                <LazyAppSettings
                   {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
                     diagnostics: diagnostics,
-                    diagnosticsExtensions: <AutomationDiagnostics bridge={bridge} />,
+                    diagnosticsExtensions: <LazyAutomationDiagnostics bridge={bridge} />,
                     models: models,
                     modelChannels: modelChannels,
                     currentModelId: currentModelId,

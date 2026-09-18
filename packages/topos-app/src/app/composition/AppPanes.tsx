@@ -31,26 +31,7 @@ import { type AssetKind } from '@/features/skill-catalog/model/index.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
-import { BRAND_NAME } from '../../shared/lib/brand.js';
 import styles from '../../shared/ui/panes.module.css';
-
-/**
- * 起始页。**填过称呼就用它打招呼**——引导页问的那一句，用户在这里第一次看到回报；
- * 没填过（或跳过了）就退回产品名，不编一个"朋友""亲"出来。
- */
-export function Launchpad(props: { userName?: string | undefined }) {
-  const name = (props.userName ?? '').trim();
-  return (
-    <section data-view="launchpad" data-empty-thread="false" className={styles.launchpad}>
-      <h1 className={styles.title} data-launchpad-greeting={name === '' ? 'none' : name}>
-        {name === '' ? '今天想推进什么？' : `${name}，今天想推进什么？`}
-      </h1>
-      <p className={styles.hint} data-launchpad-description="true">
-        {BRAND_NAME} 会结合当前工作区、文件与能力，持续完成这项工作
-      </p>
-    </section>
-  );
-}
 
 const NO_ASSETS: readonly ListedAsset[] = [];
 

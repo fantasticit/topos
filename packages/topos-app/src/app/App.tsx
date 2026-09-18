@@ -7,9 +7,11 @@ import '@/shared/theme/antd-message.css';
 import '@/shared/theme/antd-modal.css';
 import type { AppProps } from './app-props.js';
 import { AppWorkspace } from './composition/AppWorkspace.js';
+import { useIdlePreload } from './composition/idle-preload.js';
 export function App(props: AppProps) {
   useWindowChrome();
   usePointerModality();
+  useIdlePreload();
   /*
    * **图标的全局默认走图标库自己的通道。**
    *

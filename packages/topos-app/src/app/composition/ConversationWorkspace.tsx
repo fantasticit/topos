@@ -5,7 +5,7 @@ import {
 } from '@/features/conversation/index.js';
 import { headRequest, type RequestAnswer } from '@/features/conversation/model/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
-import { Launchpad } from '@/app/composition/AppPanes.js';
+import { Launchpad } from '@/app/composition/Launchpad.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';

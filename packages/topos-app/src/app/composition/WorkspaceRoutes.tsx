@@ -3,7 +3,6 @@ import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { AssistantWorkbar } from './AssistantWorkbar.js';
 import type { ExternalAgentPort } from '@/features/external-agent/index.js';
-import { ConnectorsPane } from '@/app/composition/AppPanes.js';
 import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
@@ -13,7 +12,8 @@ import {
   type PluginCommandListing,
 } from '@/features/capabilities/model/index.js';
 import { type ConnectorPort } from '@/features/connectors/model/index.js';
-import { LibraryPane } from '@/features/library/index.js';
+import { LazyConnectorsPane } from '@/app/composition/lazy-routes.js';
+import { LazyLibraryPane } from '@/features/library/index.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
 import type { DormantSkillsPort, SummonPort } from '@/features/skill-catalog/application/index.js';
 import { type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
@@ -93,7 +93,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
         />
       )}
       {state.route === 'library' ? (
-        <LibraryPane
+        <LazyLibraryPane
           items={props.library}
           omitted={props.libraryOmitted}
           workspaces={props.workspaces}
@@ -104,7 +104,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
         />
       ) : null}
       {pluginPage || state.route === 'expert-skills' || state.route === 'workflows' ? (
-        <ConnectorsPane
+        <LazyConnectorsPane
           externalAgents={props.externalAgents}
           key={pluginPage ? state.route : 'experts'}
           page={pluginPage ? 'plugins' : 'experts'}

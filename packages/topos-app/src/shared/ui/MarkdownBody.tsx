@@ -1,11 +1,11 @@
-import { createCodePlugin } from '@streamdown/code';
-import { createMermaidPlugin } from '@streamdown/mermaid';
 import type { ReactNode } from 'react';
 import { Streamdown, defaultRemarkPlugins } from 'streamdown';
 import 'streamdown/styles.css';
 
 import { useColorScheme } from '@/shared/theme/use-scheme.js';
 import { MarkdownImage } from './MarkdownImage.js';
+import { createLazyCodePlugin } from './lazy-code-plugin.js';
+import { createLazyMermaidPlugin } from './lazy-mermaid-plugin.js';
 import { isFigureParagraph } from './markdown-figure.js';
 import {
   remarkAgentLineBreaks,
@@ -37,8 +37,10 @@ import {
  * 插件实例**建在模块级**：它们内部各自缓存高亮器与 mermaid 实例，每次渲染重建一个
  * 等于把缓存扔掉，一屏十几个代码块就会重复初始化十几次。
  */
-const CODE_PLUGIN = createCodePlugin({ themes: ['github-light', 'github-dark'] });
-const MERMAID_PLUGIN = createMermaidPlugin();
+// 高亮插件用自己那一份：shiki 核心上色时才加载，理由在 `lazy-code-plugin.ts`。
+const CODE_PLUGIN = createLazyCodePlugin({ themes: ['github-light', 'github-dark'] });
+// 图表插件用自己那一份：mermaid 本体画图时才加载，理由在 `lazy-mermaid-plugin.ts`。
+const MERMAID_PLUGIN = createLazyMermaidPlugin();
 /*
  * **传给 `Streamdown` 的非原始值钉成模块常量。**
  *
