@@ -144,13 +144,27 @@ describe('把盘上已有的那份原样搬回去', () => {
    *
    * 这条用例就是为杀死那个形状加的：把可选通道放回比较表里，它必红。
    */
+  /*
+   * **门槛读不到的通道，改了都不算「色板变了」。**
+   *
+   * `accent` / `secondary` 与 `accentAlt` 一样，对这道门槛一个字都不贡献——它只看
+   * `surface` 与 `text`。此前这张比较表是必填四色，于是同一个错位形状（做了件与
+   * 可读性无关的事、收到一句讲对比度的话）在 `accent` 与 `secondary` 上仍然成立，
+   * 只有 `accentAlt` 被修掉了。这两条用例把判据钉在门槛真正的输入上。
+   */
+  it.each([
+    ['accent', '#2D6CDF'],
+    ['secondary', '#8A7FB5'],
+  ])('改一格门槛读不到的 %s 仍然放行', (channel, value) => {
+    const draft = { ...DIM, colors: { ...DIM.colors, [channel]: value } };
+
+    expect(skinDraftProblem(draft, () => onDisk)).toBeUndefined();
+  });
+
   it('加一个合法的第二强调色仍然放行——门槛读不到它', () => {
-    const stored = { ...DIM, colors: { ...DIM.colors } };
-    const draft = {
-      ...DIM,
-      colors: { ...DIM.colors, accentAlt: '#7A86D8' },
-    };
-    expect(skinDraftProblem(draft, () => stored as never)).toBeUndefined();
+    const draft = { ...DIM, colors: { ...DIM.colors, accentAlt: '#7A86D8' } };
+
+    expect(skinDraftProblem(draft, () => onDisk)).toBeUndefined();
   });
 
   /*

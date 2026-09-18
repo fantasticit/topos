@@ -38,13 +38,7 @@
  * 负责把引用从草稿里择出来，并且把「你不该自己拼 data URL」这句话说清楚。
  */
 import { compositeOver, contrastRatio, rgbaOf } from './color.js';
-import {
-  REQUIRED_CHANNELS,
-  paletteProblem,
-  pickPalette,
-  pickThemeExtras,
-  themeExtrasProblem,
-} from './schema.js';
+import { paletteProblem, pickPalette, pickThemeExtras, themeExtrasProblem } from './schema.js';
 import type { StoredSkin } from './store.js';
 
 /*
@@ -252,6 +246,12 @@ function restProblemOf(
  * 这一条仍然要留，因为半透明那半是真的；只比色板的话，「把亮档那份改声明成暗档」会被当成没变过而放行，
  * 而那确实是一套没人审过的新组合。
  */
+/**
+ * 对比度门槛读得到的那几格。**与 `contrastProblem` 的入参一一对应**——那里取的是
+ * `colors.surface` 与 `colors.text`，多一格少一格两处一起改。
+ */
+const GATE_INPUT_CHANNELS = ['surface', 'text'] as const;
+
 function unchangedFrom(
   colors: StoredSkin['colors'],
   appearance: 'light' | 'dark',
@@ -272,15 +272,21 @@ function unchangedFrom(
     return false;
   }
   /*
-   * **只比色板，不比 `accentAlt`。** 判据是「门槛读得到的那部分变没变」，而门槛只看
-   * `surface` 与 `text`——第二强调色对它没有任何输入。把可选通道也纳进来，效果是
-   * 给一份盘上的低对比度主题**加一个完全合法的 `accentAlt`** 会被拒，而报出来的是
-   * 「对比度只有 1.1:1」这句与用户刚做的事毫无关系的话。
+   * **判据就是门槛自己的输入：`surface` 与 `text`**（外加上面那道 `appearance`）。
    *
-   * 纳进来也换不到安全性：它是一次变异检验抓出来的——把可选通道从这张表里去掉，
-   * 全包一条用例都不红。
+   * 别的通道改了不算「色板变了」，因为它们对这道门槛一个字都不贡献——`accent` /
+   * `secondary` / `accentAlt` 改成什么，算出来的对比度逐位不变。把它们纳进比较表，
+   * 唯一的效果是：用户做了一件与可读性毫无关系的事（比如挑了个新的第二强调色），
+   * 却收到一句「对比度只有 1.1:1」。
+   *
+   * **这个放宽引入不了新的对比度状态**：凡是走豁免过的写入，它的 `surface` / `text` /
+   * `appearance` 与盘上那份逐位相同，因此门槛算出来的也是同一个数——盘上那份当初
+   * 怎么进来的，这次就还是那个状态，不会更差。
+   *
+   * 收窄过一次没收干净：上一版把可选通道摘了出去、必填四色还留着，于是同一个错位
+   * 形状在 `accent` 与 `secondary` 上仍然成立。这里一次收到底。
    */
-  return REQUIRED_CHANNELS.every((channel) => known.colors[channel] === colors[channel]);
+  return GATE_INPUT_CHANNELS.every((channel) => known.colors[channel] === colors[channel]);
 }
 
 /**
