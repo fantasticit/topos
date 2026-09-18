@@ -17,6 +17,7 @@ import {
   type LibraryTask,
 } from '../model/library-hierarchy.js';
 import styles from './app-library.module.css';
+import { useResizableLibraryColumns } from './library-column-resize.js';
 import { columnsWith, KIND_LABELS } from './library-columns.js';
 import { ExplainOverlay, openLibraryRow, PreviewOverlay } from './LibraryOverlays.js';
 
@@ -176,9 +177,11 @@ export function LibraryPane(props: {
   });
   const onReveal = props.onReveal;
   const deletable = props.onDelete !== undefined;
-  const columns = useMemo(
-    () => columnsWith(onReveal, deletable ? removeFile : undefined),
-    [onReveal, deletable, removeFile],
+  const columns = useResizableLibraryColumns(
+    useMemo(
+      () => columnsWith(onReveal, deletable ? removeFile : undefined),
+      [onReveal, deletable, removeFile],
+    ),
   );
   const dataSource = useMemo(() => [...hierarchy], [hierarchy]);
   const selection = useLibrarySelection(

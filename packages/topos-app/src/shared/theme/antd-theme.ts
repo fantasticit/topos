@@ -176,6 +176,25 @@ function componentTokens(
     Tag: {
       borderRadiusSM: 8,
     },
+    /*
+     * **表格贴着窗口走，表头那两个角是方的。**
+     *
+     * 外框与外圆角早就去掉了（`app-library.module.css` 上那段论证：列表该像访达、
+     * 邮件那样贴着窗口，一条 hairline 分行，没有包裹感）。剩下表头两个圆角的后果
+     * 比全都圆更糟——左右两边是直的，唯独顶上两个角是圆的，像一张没对齐的贴纸。
+     *
+     * **改在这一格，不在样式表里逐条盖。** antd 把这个 token 派生成 `tableRadius`，
+     * 再铺进七八条规则（`.ant-table`、裸 `table`、`.ant-table-header`、
+     * `.ant-table-container`、表头首尾两个 `th`……）。追着它盖是漏定了的：本仓上一版
+     * 盖了前两条，漏掉的 `table` 与 `.ant-table-header` 就是用户还看得见那两个圆角的
+     * 原因。这一格改掉，那七八条一起变成 0。
+     *
+     * **只动表格这一格**：`borderRadiusLG` 是整套浮层的大圆角，拍平它会波及
+     * Modal / Dropdown / Card / Popover。
+     */
+    Table: {
+      headerBorderRadius: 0,
+    },
     Segmented: {
       itemSelectedBg: surface.muted,
       itemSelectedColor: surface.foreground,

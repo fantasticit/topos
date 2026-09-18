@@ -19,6 +19,7 @@ import { mentionPlainText } from '@/shared/lib/mention.js';
 import { FileActionsButton } from '@/shared/ui/FileActionsButton.js';
 import { MentionText } from '@/shared/ui/MentionText.js';
 import { fileVisualKindOf } from '../model/library-hierarchy.js';
+import { NAME_COLUMN_WIDTH } from './library-column-resize.js';
 import {
   isDirectoryNode,
   isLibraryGroupNode,
@@ -35,7 +36,7 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryTreeNode> = [
     dataIndex: 'name',
     key: 'name',
     ellipsis: true,
-    width: 210,
+    width: NAME_COLUMN_WIDTH,
     render: (value: string, item: LibraryTreeNode) => <LibraryNodeName value={value} item={item} />,
   },
   {

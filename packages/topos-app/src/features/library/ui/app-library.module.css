@@ -93,25 +93,33 @@
 }
 
 /*
- * **表头那两个角也要方的。**
+ * **表头里那根列宽拖条。**
  *
- * 外框圆角去掉之后还剩一处：antd 自己把 `borderRadiusLG` 画在 `.ant-table-container`
- * 与表头首尾两个 `th` 上（实测 `.ant-table` 的 `border-radius` 是 `18px 18px 0 0`）。
- * 剩这一处的后果比全都圆更糟——表格左右两边是直的，唯独顶上两个角是圆的，
- * 看起来像一张没对齐的贴纸。
+ * 长相与面板那根同源（`composes` 同一份），只有两处不同，都是"它长在表头里"带来的：
+ * 命中区骑在列的右边界上（各占一半，否则手感偏向一侧），高度撑满表头那一行。
  *
- * 三条都要写：容器那条管外圈，两个 `th` 那条管表头自己的裁切，少一条就会在
- * 某个列宽下重新露出弧线。
+ * antd 的表头单元格自带 `position: relative`（它的列分隔线就画在那上面），所以这里
+ * 不必再声明一次定位上下文。
  */
-.table :global(.ant-table-container),
-.table :global(.ant-table) {
-  border-radius: 0;
+.columnResizeHandle {
+  composes: handle from '@/shared/ui/pane-resize.module.css';
+
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  /* 骑在边界上：命中区一半在本列、一半在下一列。 */
+  right: calc(var(--pane-resize-handle-width) / -2);
+  width: var(--pane-resize-handle-width);
 }
 
-.table :global(.ant-table-thead > tr > th:first-child),
-.table :global(.ant-table-thead > tr > th:last-child) {
-  border-start-start-radius: 0;
-  border-start-end-radius: 0;
+/*
+ * 表头一格的内容。**要它是为了给上面那根拖条一个可依附的行内盒**，顺带让标题
+ * 自己在被压窄时省略，而不是把拖条挤出格子。
+ */
+.headCell {
+  display: flex;
+  min-width: 0;
+  align-items: center;
 }
 
 /*
@@ -132,6 +140,36 @@
 :global(html[data-bg-image='on']) .table :global(.ant-table-thead > tr > th) {
   background: var(--surface-content);
 }
+
+.headLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * **量宽度那一行里的那份拷贝不算数。**
+ *
+ * rc-table 为了量出"这一列的自然宽度"，会把每个列标题**原样再渲染一遍**放进一个
+ * 零高度的 `tr.ant-table-measure-row` 里（`Body/MeasureRow.js`）。那一行它自己挂了
+ * `aria-hidden`，读屏不会念到；但里面那根拖条仍然可聚焦——Tab 走到表头之后会凭空
+ * 多出四次停顿，而屏幕上什么都看不到。
+ *
+ * `display: none` 把它同时从 Tab 序与命中区里摘掉。**只能在这里治**：那一行由
+ * rc-table 生成，组件那一侧分辨不出自己是哪一份拷贝。
+ */
+.table :global(.ant-table-measure-row) .columnResizeHandle {
+  display: none;
+}
+
+/*
+ * **表头那两个角的圆角不在这里治。**
+ *
+ * 这里原本有两条盖 `.ant-table-container` / `.ant-table` / 两个 `th` 的规则。它们盖漏了
+ * ——antd 把那一档圆角铺在七八条规则上（还包括裸 `table` 与 `.ant-table-header`），
+ * 在样式表里追着它逐条盖是漏定了的。现在改在源头：`antd-theme.ts` 的
+ * `Table.headerBorderRadius`，那七八条一起归零。
+ */
 
 .tableEmpty {
   display: flex;
