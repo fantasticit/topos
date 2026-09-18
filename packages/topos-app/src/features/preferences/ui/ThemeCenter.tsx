@@ -435,9 +435,22 @@ function NativeStyleSwitch(props: {
   );
 }
 
+/*
+ * **每套皮肤只拼一次。** 用户上传的主图是整张图片的 data URL（几 MB），设置浮层开着时
+ * 这一页随根组件每帧重渲，每张卡每帧都拼一遍那串字符串、再交给样式系统比对。皮肤对象
+ * 在清单里身份稳定，按它记住；清单一换，旧的这一格跟着回收。
+ */
+const PREVIEW_STYLES = new WeakMap<SkinManifest, CSSProperties>();
+
 function previewStyle(skin: SkinManifest): CSSProperties | undefined {
   if (skin.hero === null) {
     return undefined;
   }
-  return { backgroundImage: `url("${skin.hero}")` };
+  const cached = PREVIEW_STYLES.get(skin);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const style = { backgroundImage: `url("${skin.hero}")` };
+  PREVIEW_STYLES.set(skin, style);
+  return style;
 }

@@ -5,7 +5,7 @@ import {
 } from '@/features/conversation/index.js';
 import { headRequest, type RequestAnswer } from '@/features/conversation/model/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
-import { Launchpad } from '@/app/composition/AppPanes.js';
+import { Launchpad } from '@/app/composition/Launchpad.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';
@@ -27,6 +27,7 @@ import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import styles from '@/shared/ui/layout.module.css';
 import type { WorkItemView } from '@topos/core/protocol';
 import type { ReactNode } from 'react';
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
@@ -140,6 +141,14 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
    */
   const userSignal = lastUserSignal(props.transcript.rows, props.queuedItems ?? []);
   const { visiblePreview, visiblePage } = view;
+  /*
+   * 交给转录的事件回调在这里钉住身份：转录是 `memo` 过、按身份比较入参的，而这几样在
+   * 上游每次渲染都现造。本组件每帧都渲染，钉住的回调因此始终指向最新那一份逻辑——
+   * 「打开文件」捕获着预览列此刻的状态，拿旧的那份会关不掉网页那一格。
+   */
+  const openTranscriptArtifact = useStableCallback(view.openTranscriptArtifact);
+  const openLibrary = useStableCallback(() => props.onOpenLibrary());
+  const closeTranscriptPreview = useStableCallback(() => view.setTranscriptPreview(null));
   const previewOpen = visiblePreview !== null || visiblePage !== null;
   const compact = useCompactViewport();
   /**
@@ -227,12 +236,10 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                         libraryOmitted={props.libraryOmitted}
                         board={props.board}
                         scrollPaneRef={view.setPane}
-                        onOpenLibrary={() => {
-                          props.onOpenLibrary();
-                        }}
-                        onOpenFile={view.openTranscriptArtifact}
+                        onOpenLibrary={openLibrary}
+                        onOpenFile={openTranscriptArtifact}
                         {...(visiblePreview === null ? {} : { sidePreviewId: visiblePreview.id })}
-                        onCloseSidePreview={() => view.setTranscriptPreview(null)}
+                        onCloseSidePreview={closeTranscriptPreview}
                         {...(props.onRetrieve === undefined
                           ? {}
                           : { onRetrieve: props.onRetrieve })}

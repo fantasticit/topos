@@ -24,7 +24,7 @@
  * 主判据是**等价性**：一批帧折出来的状态，与同样这批帧逐条折出来的状态一模一样。
  * 它挡得住"批量那条路自己另写了一套折叠"这种回归，而断言某几行文字在不在挡不住。
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ServerFrame } from '@topos/core/protocol';
 
@@ -135,5 +135,63 @@ describe('一整段历史装在一条信封里', () => {
 
   it('帧列表不是数组就整条丢掉，不让它半截走下去', () => {
     expect(parseClientEnvelope({ type: 'frames', sessionId: 's1', frames: 'x' })).toBeUndefined();
+  });
+});
+
+/*
+ * **一整段历史要一遍折完，不能每帧把去重集合整份抄一遍。**
+ *
+ * 用户原话：「当一个任务对话历史较多时，会严重卡顿。」打开一条长会话时这一批帧在
+ * 一次 reducer 调用里折完；从前每一帧都 `new Set(state.seen)`，N 帧就是 O(N²)——
+ * 实测 11800 帧折 432ms、17700 帧折 976ms，且翻倍即 ×4。
+ *
+ * 判据数的是 `Set.prototype.add`：按规范 `new Set(iterable)` 对每个元素调一次它，
+ * 所以整份抄一遍会直接反映在次数上。与墙钟无关。
+ */
+describe('一批帧的折叠代价', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function longHistory(count: number): ServerFrame[] {
+    return Array.from({ length: count }, (_, index) =>
+      eventFrame(index + 1, {
+        type: 'message.delta',
+        channel: 'answer',
+        text: 'x',
+        messageId: 'm1',
+      }),
+    );
+  }
+
+  it('去重集合的写入次数随帧数线性增长', () => {
+    const frames = longHistory(2000);
+    const add = vi.spyOn(Set.prototype, 'add');
+    inOneGo(frames);
+    expect(add.mock.calls.length).toBeLessThan(frames.length * 10);
+  });
+
+  it('不改动折叠之前那一份状态', () => {
+    const before = seeded();
+    const seenBefore = [...(before.transcripts.s1?.seen ?? [])];
+    applyEnvelope(before, {
+      type: 'frames',
+      sessionId: 's1',
+      frames: longHistory(50),
+      replay: true,
+    });
+    expect([...(before.transcripts.s1?.seen ?? [])]).toEqual(seenBefore);
+  });
+
+  it('接着一批折过的状态再折，也不改动上一份', () => {
+    const first = inOneGo(longHistory(50));
+    const seenBefore = [...(first.transcripts.s1?.seen ?? [])];
+    applyEnvelope(first, {
+      type: 'frames',
+      sessionId: 's1',
+      frames: longHistory(80).slice(50),
+      replay: true,
+    });
+    expect([...(first.transcripts.s1?.seen ?? [])]).toEqual(seenBefore);
   });
 });

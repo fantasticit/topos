@@ -9,6 +9,7 @@ import {
   pullAppearance,
   pushAppearance,
 } from '@/features/preferences/data/appearance-sync.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { createFakeHost } from '../fake-host.js';
 
 describe('从宿主灌回外观', () => {
@@ -583,4 +584,35 @@ describe('必填色的写法', () => {
 
     expect(skins[0]?.colors.accentAlt).toBe('#7A86D8');
   });
+});
+
+/*
+ * **两次读盘同时发出去。** 设置与皮肤清单互不依赖；串着等的话，启动时外观要多等一个
+ * 往返才落地。设置先回来时照常先把发送快捷键落地，不等皮肤清单。
+ */
+describe('读盘并发', () => {
+  it.each(['pullAppearance', 'adoptAppearance'] as const)(
+    '%s 在设置还没答回时就已经去问皮肤清单',
+    async (name) => {
+      const asked: string[] = [];
+      let answerSettings = (_value: unknown): void => undefined;
+      const bridge = {
+        call: (method: string) => {
+          asked.push(method);
+          if (method === 'desktop.settings') {
+            return new Promise((resolve) => {
+              answerSettings = resolve;
+            });
+          }
+          return Promise.resolve([]);
+        },
+      } as unknown as HostBridge;
+      const sync = await import('@/features/preferences/data/appearance-sync.js');
+      const done = sync[name](bridge, () => undefined);
+      await Promise.resolve();
+      expect([...asked].sort()).toEqual(['desktop.settings', 'desktop.skin.list']);
+      answerSettings({});
+      await done;
+    },
+  );
 });

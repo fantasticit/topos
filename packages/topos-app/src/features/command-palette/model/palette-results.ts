@@ -134,6 +134,30 @@ export function paletteCounts(input: PaletteInput): Readonly<Record<PaletteScope
  *
  * 已经扩大过就不再给——一条按下去什么都不变的行比没有更糟。
  */
+/**
+ * 面板一次渲染要的三份派生。**计数只在有关键词时才算**：没有关键词时界面一个数都不摆
+ * （`CommandPalette` 的结果数与各档数字），而算它要把任务与文件整套再过一遍。
+ */
+export function paletteViewOf(input: PaletteInput): {
+  readonly groups: readonly PaletteGroup[];
+  readonly extras: readonly PaletteItem[];
+  readonly counts: Readonly<Record<PaletteScope, number>>;
+} {
+  return {
+    groups: paletteGroups(input),
+    extras: paletteExtras(input),
+    counts: needleOf(input) === '' ? NO_COUNTS : paletteCounts(input),
+  };
+}
+
+const NO_COUNTS: Readonly<Record<PaletteScope, number>> = {
+  all: 0,
+  task: 0,
+  command: 0,
+  file: 0,
+  workspace: 0,
+};
+
 export function paletteExtras(input: PaletteInput): readonly PaletteItem[] {
   if (needleOf(input) === '' || input.allWorkspaces) {
     return [];
@@ -180,7 +204,9 @@ function taskItems(input: PaletteInput): readonly PaletteItem[] {
    */
   const matched = input.sessions.filter(
     (session) =>
-      inScope(input, session.workspaceId) && matches(mentionPlainText(titleOf(session)), needle),
+      inScope(input, session.workspaceId) &&
+      // 没有关键词时不解析标题：`matches` 的实参会先求值，而这一步逐条跑正则。
+      (needle === '' || matches(mentionPlainText(titleOf(session)), needle)),
   );
   return byRecency(matched).map((session) => ({
     id: `task:${session.sessionId}`,
@@ -245,6 +271,11 @@ function fileItems(input: PaletteInput): readonly PaletteItem[] {
 
 function workspaceItems(input: PaletteInput): readonly PaletteItem[] {
   const needle = needleOf(input);
+  // 每个工作区的任务数一次遍历数完，不为每个工作区把全部任务再筛一遍。
+  const taskCounts = new Map<string, number>();
+  for (const session of input.sessions) {
+    taskCounts.set(session.workspaceId, (taskCounts.get(session.workspaceId) ?? 0) + 1);
+  }
   return input.workspaces
     .filter((one) => matches(one.name, needle))
     .map((one) => ({
@@ -252,7 +283,7 @@ function workspaceItems(input: PaletteInput): readonly PaletteItem[] {
       kind: 'workspace' as const,
       title: one.name,
       action: { type: 'select-workspace' as const, workspaceId: one.id },
-      meta: `${input.sessions.filter((session) => session.workspaceId === one.id).length} 项任务`,
+      meta: `${String(taskCounts.get(one.id) ?? 0)} 项任务`,
       ...(one.id === input.workspaceId ? { subtitle: '当前工作区' } : {}),
     }));
 }

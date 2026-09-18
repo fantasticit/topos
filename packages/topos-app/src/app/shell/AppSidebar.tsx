@@ -18,7 +18,7 @@ import {
   SquaresFour,
   WarningCircle,
 } from '@phosphor-icons/react';
-import { useState, type ComponentType } from 'react';
+import { useMemo, useState, type ComponentType } from 'react';
 
 import { type AppAction, type AppState } from '@/app/composition/app-state.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
@@ -99,8 +99,11 @@ export function AppSidebar(props: {
    * 搜的是任务、命令、我的文件与工作区，且不受列表截断影响。两个入口并存时，用户在窄的
    * 那个里搜不到东西，不会想到还有宽的那个。
    */
-  const matched = state.sessions.filter(
-    (session) => phaseFilter === 'all' || session.phase === phaseFilter,
+  // 筛选与排序按清单记住：侧栏随根组件每帧重渲，而清单在绝大多数帧上不换身份。
+  const matched = useMemo(
+    () =>
+      state.sessions.filter((session) => phaseFilter === 'all' || session.phase === phaseFilter),
+    [state.sessions, phaseFilter],
   );
   /*
    * **新的排最上面，而且截断要留新的那一头。**
@@ -113,7 +116,7 @@ export function AppSidebar(props: {
    * ——那时协议不带时间，而"内存里的按创建先后、盘上恢复的按 id 字典序"这种
    * 上游顺序一旦被全量重列（归档就会），刚建的任务就掉到了最下面。
    */
-  const newestFirst = byRecency(matched);
+  const newestFirst = useMemo(() => byRecency(matched), [matched]);
   const sessions = showAllSessions ? newestFirst : newestFirst.slice(0, SESSION_LIST_LIMIT);
   return (
     <>

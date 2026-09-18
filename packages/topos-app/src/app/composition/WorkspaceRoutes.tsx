@@ -1,8 +1,8 @@
+import { useMemo } from 'react';
 import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { AssistantWorkbar } from './AssistantWorkbar.js';
 import type { ExternalAgentPort } from '@/features/external-agent/index.js';
-import { ConnectorsPane } from '@/app/composition/AppPanes.js';
 import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
@@ -12,7 +12,8 @@ import {
   type PluginCommandListing,
 } from '@/features/capabilities/model/index.js';
 import { type ConnectorPort } from '@/features/connectors/model/index.js';
-import { LibraryPane } from '@/features/library/index.js';
+import { LazyConnectorsPane } from '@/app/composition/lazy-routes.js';
+import { LazyLibraryPane } from '@/features/library/index.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
 import type { DormantSkillsPort, SummonPort } from '@/features/skill-catalog/application/index.js';
 import { type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
@@ -78,6 +79,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
    */
   const provided = useFolderPicker();
   const pickFolder = provided ?? folderPickerOf(window, undefined);
+  const shared = useSurfaceShared(props);
   const pluginPage = state.route === 'connectors' || state.route === 'external-agents';
   return (
     <>
@@ -91,7 +93,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
         />
       )}
       {state.route === 'library' ? (
-        <LibraryPane
+        <LazyLibraryPane
           items={props.library}
           omitted={props.libraryOmitted}
           workspaces={props.workspaces}
@@ -102,7 +104,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
         />
       ) : null}
       {pluginPage || state.route === 'expert-skills' || state.route === 'workflows' ? (
-        <ConnectorsPane
+        <LazyConnectorsPane
           externalAgents={props.externalAgents}
           key={pluginPage ? state.route : 'experts'}
           page={pluginPage ? 'plugins' : 'experts'}
@@ -157,14 +159,10 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             workspaces: props.workspaces,
             models: props.models,
             assets: props.assets,
-            summons: [...(props.summon?.experts ?? []), ...(props.summon?.teams ?? [])],
+            summons: shared.summons,
             connectors: props.connectors,
             capabilities: props.capabilities,
-            sessions: state.sessions.map((session) =>
-              session.sessionId === state.currentSessionId && props.summon?.summoned != null
-                ? { ...session, summon: props.summon.summoned }
-                : session,
-            ),
+            sessions: shared.sessions,
             ...(state.currentSessionId === null
               ? {}
               : { currentSessionId: state.currentSessionId }),
@@ -173,11 +171,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             ...(props.onSaveKeepAwake === undefined
               ? {}
               : { onSaveKeepAwake: props.onSaveKeepAwake }),
-            ...surfaceReferenceFilesOf({
-              workspaceFiles: props.workspaceFiles,
-              library: props.library,
-              sessionId: state.currentSessionId,
-            }),
+            ...shared.referenceFiles,
             onWorkspace: (workspaceId) => {
               props.onSelectWorkspace(workspaceId);
               dispatch({ type: 'route', route: id });
@@ -197,4 +191,39 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
       ))}
     </>
   );
+}
+
+/**
+ * 三个插件页共用的那几样，**算一次、按真正的依赖记住**。
+ *
+ * 它们从前写在 `PLUGIN_SURFACES.map` 的循环体里：根组件每收一帧，文件候选（每个文件跑
+ * 一遍正则）、会话清单、专家与团队列表就各算三遍，而三页里通常只有一页在前台、
+ * 另外两页第一行就 `return null`。
+ */
+function useSurfaceShared(props: WorkspaceRoutesProps) {
+  const { state, summon } = props;
+  const summons = useMemo(
+    () => [...(summon?.experts ?? []), ...(summon?.teams ?? [])],
+    [summon?.experts, summon?.teams],
+  );
+  const summoned = summon?.summoned;
+  const sessions = useMemo(
+    () =>
+      state.sessions.map((session) =>
+        session.sessionId === state.currentSessionId && summoned != null
+          ? { ...session, summon: summoned }
+          : session,
+      ),
+    [state.sessions, state.currentSessionId, summoned],
+  );
+  const referenceFiles = useMemo(
+    () =>
+      surfaceReferenceFilesOf({
+        workspaceFiles: props.workspaceFiles,
+        library: props.library,
+        sessionId: state.currentSessionId,
+      }),
+    [props.workspaceFiles, props.library, state.currentSessionId],
+  );
+  return { summons, sessions, referenceFiles };
 }

@@ -34,11 +34,13 @@ export async function pullAppearance(
   composerShortcutHydrationRequestId += 1;
   const requestId = composerShortcutHydrationRequestId;
   dispatch({ type: 'begin-composer-send-shortcut-hydration', requestId });
+  // 两次读盘互不依赖，同时发出去；设置先回来就先把快捷键落地，不等皮肤清单。
+  const listing = settled(bridge.call('desktop.skin.list'));
   const stored = await bridge.call('desktop.settings');
   const composerSendShortcut = composerSendShortcutOf(stored);
   dispatch({ type: 'hydrate-composer-send-shortcut', requestId, shortcut: composerSendShortcut });
   const settings = asSettings(stored);
-  const skins = asSkins(await bridge.call('desktop.skin.list'));
+  const skins = asSkins(await listing);
   dispatch({ type: 'hydrate-appearance', skins, appearance: settings });
   return { listed: skins.map((skin) => skin.id) };
 }
@@ -59,10 +61,11 @@ export async function adoptAppearance(
   bridge: HostBridge,
   dispatch: (action: PreferenceAction) => void,
 ): Promise<{ listed: readonly string[] }> {
+  const listing = settled(bridge.call('desktop.skin.list'));
   const settings = asSettings(await bridge.call('desktop.settings'));
   // 读不出来就抛，理由见 `pullAppearance`。这一条比那一条更要紧：推送**没有第二次
   // 机会**（`pullAppearance` 至少还会随重连再灌一遍），静默清空之后就那样了。
-  const skins = asSkins(await bridge.call('desktop.skin.list'));
+  const skins = asSkins(await listing);
   /*
    * **先把清单本身重读一遍。**
    *
@@ -314,4 +317,14 @@ function asTable(
     }
   }
   return Object.keys(out).length === 0 ? undefined : out;
+}
+
+/**
+ * 先发出去、稍后再等的那一次请求。**先挂一个空的 `catch`**：前一个 `await` 抛了的话，
+ * 这一个就再没人等，它的失败会变成一条未处理的拒绝。挂上之后再 `await` 它，失败照样
+ * 原样抛给等它的人。
+ */
+function settled<T>(pending: Promise<T>): Promise<T> {
+  pending.catch(() => undefined);
+  return pending;
 }

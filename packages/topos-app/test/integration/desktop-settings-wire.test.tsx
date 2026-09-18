@@ -52,12 +52,8 @@ describe('桌面偏好接线', () => {
     const calls: Call[] = [];
     renderApp(calls);
 
-    await userEvent.click(
-      await waitFor(() => document.querySelector('[data-settings-pane="user"]') as HTMLElement),
-    );
-    const keepAwake = await waitFor(
-      () => document.querySelector('[data-keep-awake]') as HTMLElement,
-    );
+    await userEvent.click(await waitFor(() => present('[data-settings-pane="user"]')));
+    const keepAwake = await waitFor(() => present('[data-keep-awake]'));
     const clientNotifications = document.querySelector(
       '[data-client-notifications]',
     ) as HTMLElement;
@@ -97,12 +93,8 @@ describe('桌面偏好接线', () => {
     window.__TAURI_INTERNALS__ = { invoke };
     renderApp(calls);
 
-    await userEvent.click(
-      await waitFor(() => document.querySelector('[data-settings-pane="user"]') as HTMLElement),
-    );
-    await userEvent.click(
-      await waitFor(() => document.querySelector('[data-keep-awake]') as HTMLElement),
-    );
+    await userEvent.click(await waitFor(() => present('[data-settings-pane="user"]')));
+    await userEvent.click(await waitFor(() => present('[data-keep-awake]')));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith('set_keep_awake', { enabled: true }));
     expect(calls).not.toContainEqual({
       method: 'desktop.remember-background',
@@ -127,12 +119,8 @@ describe('桌面偏好接线', () => {
     window.__TAURI_INTERNALS__ = { invoke };
     renderApp(calls);
 
-    await userEvent.click(
-      await waitFor(() => document.querySelector('[data-settings-pane="user"]') as HTMLElement),
-    );
-    await userEvent.click(
-      await waitFor(() => document.querySelector('[data-keep-awake]') as HTMLElement),
-    );
+    await userEvent.click(await waitFor(() => present('[data-settings-pane="user"]')));
+    await userEvent.click(await waitFor(() => present('[data-keep-awake]')));
     await waitFor(() => {
       expect(calls).toContainEqual({
         method: 'desktop.remember-background',
@@ -167,3 +155,15 @@ describe('桌面偏好接线', () => {
     });
   });
 });
+
+/**
+ * 找到才返回，找不到就抛——`waitFor` 只有在回调抛错时才会接着等。直接返回
+ * `querySelector` 的结果时，元素还没出现就会拿着 `null` 立刻返回。
+ */
+function present(selector: string): HTMLElement {
+  const found = document.querySelector<HTMLElement>(selector);
+  if (found === null) {
+    throw new Error(`还没有出现：${selector}`);
+  }
+  return found;
+}

@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
+import { useStableArray } from '@/shared/lib/use-stable-array.js';
 
 import {
   unreadCountOf,
@@ -187,8 +188,16 @@ export function TeamBoard(props: {
   /** 导轨那一批行怎么画。**由转录递进来**，两边一套画法（见 `AppTranscript` 的 `groupNode`）。 */
   renderTrail?: ((rows: readonly GuiRow[]) => ReactNode) | undefined;
 }) {
-  const members = membersOf(props.rows);
-  const groups = groupsOf(props.board.entries, members, props.ownedWorkItems);
+  /*
+   * **按内容记住，不按数组身份。** 转录每帧重新分块，交进来的行数组每帧都是新造的，
+   * 哪怕里面一行都没变；历史里每一块黑板因此每帧都把整块留言重排一遍。
+   */
+  const rows = useStableArray(props.rows);
+  const members = useMemo(() => membersOf(rows), [rows]);
+  const groups = useMemo(
+    () => groupsOf(props.board.entries, members, props.ownedWorkItems),
+    [props.board.entries, members, props.ownedWorkItems],
+  );
   const shown = groups.flatMap(([, entries]) => entries);
   /*
    * **未读，不是累计条数**（`topos-team-orchestration` D3）。累计条数说"这队人一共交了

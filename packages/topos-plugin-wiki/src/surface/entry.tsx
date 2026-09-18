@@ -21,13 +21,7 @@ function WikiSurface({ active, context }: SurfaceProps) {
     />
   );
 }
-/*
- * **贴边**：这一屏是一张自带分栏的工作台（目录树 / 分隔线 / 阅读区各有各的内边距），
- * 外面再套一圈页边距就成了"框里又一个框"——分隔线两头悬空，阅读区反倒更窄。
- * 内边距由 `wiki-pane.module.css` 自己出。
- */
 export const wikiSurface: SurfaceDefinition = {
   ...WIKI_SURFACE,
-  flush: true,
   Component: WikiSurface,
 };

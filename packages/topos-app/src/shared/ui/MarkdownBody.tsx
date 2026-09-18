@@ -1,11 +1,11 @@
-import { createCodePlugin } from '@streamdown/code';
-import { createMermaidPlugin } from '@streamdown/mermaid';
 import type { ReactNode } from 'react';
 import { Streamdown, defaultRemarkPlugins } from 'streamdown';
 import 'streamdown/styles.css';
 
 import { useColorScheme } from '@/shared/theme/use-scheme.js';
 import { MarkdownImage } from './MarkdownImage.js';
+import { createLazyCodePlugin } from './lazy-code-plugin.js';
+import { createLazyMermaidPlugin } from './lazy-mermaid-plugin.js';
 import { isFigureParagraph } from './markdown-figure.js';
 import {
   remarkAgentLineBreaks,
@@ -37,8 +37,27 @@ import {
  * 插件实例**建在模块级**：它们内部各自缓存高亮器与 mermaid 实例，每次渲染重建一个
  * 等于把缓存扔掉，一屏十几个代码块就会重复初始化十几次。
  */
-const CODE_PLUGIN = createCodePlugin({ themes: ['github-light', 'github-dark'] });
-const MERMAID_PLUGIN = createMermaidPlugin();
+// 高亮插件用自己那一份：shiki 核心上色时才加载，理由在 `lazy-code-plugin.ts`。
+const CODE_PLUGIN = createLazyCodePlugin({ themes: ['github-light', 'github-dark'] });
+// 图表插件用自己那一份：mermaid 本体画图时才加载，理由在 `lazy-mermaid-plugin.ts`。
+const MERMAID_PLUGIN = createLazyMermaidPlugin();
+/*
+ * **传给 `Streamdown` 的非原始值钉成模块常量。**
+ *
+ * 它的 `memo` 比较器按**引用**比 `shikiTheme` 与 `plugins`。在 JSX 里现写字面量，
+ * 那道 memo 就永远不命中：流式输出每来一个 delta，转录里每一条历史回复都整段重新
+ * 解析一遍。实测 60 轮的会话每个 delta 重渲 66ms，两处都钉住之后 9ms（只钉一处
+ * 仍是 65ms）。用例在 `test/shared/ui/markdown-rerender.test.tsx`。
+ */
+const SHIKI_THEMES: ['github-light', 'github-dark'] = ['github-light', 'github-dark'];
+const LIVE_PLUGINS = {};
+/*
+ * **定稿的插件表按深浅色各一份。** 两份装的是同一组插件实例，身份各自稳定；Streamdown
+ * 的比较器不看 `mermaid` 配置，只看 `plugins` 的身份——只留一份的话，切换深浅色时它
+ * 跳过重渲，已经画出来的图停在旧主题（`markdown-mermaid-scheme.test.tsx`）。
+ */
+const STATIC_PLUGINS_LIGHT = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
+const STATIC_PLUGINS_DARK = { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN };
 
 /**
  * **默认那两条要自己带上。**
@@ -64,6 +83,30 @@ const REMARK_PLUGINS = [
 /** 与 `tokens.css` 同一个字体栈：图里的字和正文不该是两种字。 */
 const DIAGRAM_FONT = 'var(--font), ui-sans-serif, system-ui, sans-serif';
 
+/*
+ * **组件表同样钉成模块常量**，而且这一条比上面那几格更要紧。
+ *
+ * Streamdown 每次拿到新的组件表，都会给 `code` 现包一层新组件（它要把 `inlineCode`
+ * 分流出去）。组件类型一换，React 就把代码块整块卸载重挂——流式中那一段每来一个
+ * delta，里面已经写完的代码块就闪一次（实测 4 个 delta 4 次）。用户原话：「模型还在
+ * 回复消息的时候 codeblock……会闪烁。」
+ */
+const COMPONENTS = {
+  p: MarkdownParagraph,
+  li: MentionListItem,
+  inlineCode: MentionInlineCode,
+  /*
+   * **链接必须自己接管。** Streamdown 默认把它渲染成一个带 Tailwind 类的
+   * `<button>`——本仓没有 Tailwind，那串类不生效；而按钮的点击会
+   * `window.open(url, '_blank')`，在桌面壳里就是弹出一个新窗口。
+   * 语义也一并丢了（右键没有「复制链接地址」）。理由全文在 `MarkdownLink` 上。
+   */
+  a: MarkdownLink,
+  /* 图片也必须自己接管：那层壳固定带一颗下载按钮，理由全文在 `MarkdownImage` 上。 */
+  img: MarkdownImage,
+};
+const PLAIN_EMAIL_COMPONENTS = { ...COMPONENTS, a: PlainEmailLink };
+
 export function MarkdownBody(props: {
   text: string;
   live: boolean;
@@ -71,6 +114,7 @@ export function MarkdownBody(props: {
   plainEmailLinks?: boolean;
 }): ReactNode {
   const dark = useColorScheme() === 'dark';
+  const staticPlugins = dark ? STATIC_PLUGINS_DARK : STATIC_PLUGINS_LIGHT;
   return (
     <Streamdown
       className="markdown-flow"
@@ -101,20 +145,7 @@ export function MarkdownBody(props: {
       lineNumbers={false}
       /* 两条变换各自的理由写在 `markdown-remark.ts` 上，都是冲着"外部程序写的正文"去的。 */
       remarkPlugins={REMARK_PLUGINS}
-      components={{
-        p: MarkdownParagraph,
-        li: MentionListItem,
-        inlineCode: MentionInlineCode,
-        /*
-         * **链接必须自己接管。** Streamdown 默认把它渲染成一个带 Tailwind 类的
-         * `<button>`——本仓没有 Tailwind，那串类不生效；而按钮的点击会
-         * `window.open(url, '_blank')`，在桌面壳里就是弹出一个新窗口。
-         * 语义也一并丢了（右键没有「复制链接地址」）。理由全文在 `MarkdownLink` 上。
-         */
-        a: props.plainEmailLinks ? PlainEmailLink : MarkdownLink,
-        /* 图片也必须自己接管：那层壳固定带一颗下载按钮，理由全文在 `MarkdownImage` 上。 */
-        img: MarkdownImage,
-      }}
+      components={props.plainEmailLinks ? PLAIN_EMAIL_COMPONENTS : COMPONENTS}
       /*
        * **流式期间不挂高亮，定稿之后才挂。**
        *
@@ -135,8 +166,8 @@ export function MarkdownBody(props: {
        * 半截的，`suppressErrorRendering` 把失败吞掉，屏幕上就是一张图反复出现又
        * 消失。一次完整渲染的代价也远大于一次高亮。定稿之前先让用户看着源码长出来。
        */
-      plugins={props.live ? {} : { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN }}
-      shikiTheme={['github-light', 'github-dark']}
+      plugins={props.live ? LIVE_PLUGINS : staticPlugins}
+      shikiTheme={SHIKI_THEMES}
       mermaid={{
         config: {
           theme: dark ? 'dark' : 'default',

@@ -3,7 +3,7 @@ import { type ConnectorPort } from '@/features/connectors/model/index.js';
 import type { SummonRef } from '@topos/core/protocol';
 import { Button, Tabs } from 'antd';
 import { Link, Plug, PuzzlePiece, Robot, UsersThree } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { PLUGIN_DEV_SKILL } from '@/features/capabilities/data/index.js';
 import { CapabilityPane, KernelPluginPane } from '@/features/capabilities/index.js';
@@ -31,25 +31,43 @@ import { type AssetKind } from '@/features/skill-catalog/model/index.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
-import { BRAND_NAME } from '../../shared/lib/brand.js';
 import styles from '../../shared/ui/panes.module.css';
 
+const NO_ASSETS: readonly ListedAsset[] = [];
+
 /**
- * 起始页。**填过称呼就用它打招呼**——引导页问的那一句，用户在这里第一次看到回报；
- * 没填过（或跳过了）就退回产品名，不编一个"朋友""亲"出来。
+ * 技能页的筛选与目录条目，**按输入记住**：这几页挂在根组件下，后台任务流式输出时每一帧
+ * 都随之重渲，而数百个条目每个都要比三个字段。
  */
-export function Launchpad(props: { userName?: string | undefined }) {
-  const name = (props.userName ?? '').trim();
-  return (
-    <section data-view="launchpad" data-empty-thread="false" className={styles.launchpad}>
-      <h1 className={styles.title} data-launchpad-greeting={name === '' ? 'none' : name}>
-        {name === '' ? '今天想推进什么？' : `${name}，今天想推进什么？`}
-      </h1>
-      <p className={styles.hint} data-launchpad-description="true">
-        {BRAND_NAME} 会结合当前工作区、文件与能力，持续完成这项工作
-      </p>
-    </section>
+function useListedCatalog(
+  allSkills: readonly ListedAsset[] | undefined,
+  allExperts: readonly ListedAsset[] | undefined,
+  origin: 'all' | 'builtin' | 'user' | 'workspace',
+  query: string,
+) {
+  const skills = useMemo(
+    () => (allSkills ?? NO_ASSETS).filter((skill) => originMatches(skill, origin)),
+    [allSkills, origin],
   );
+  const experts = allExperts ?? NO_ASSETS;
+  const listed = useMemo(
+    () => catalogItemsOf(experts, skills, [], query),
+    [experts, skills, query],
+  );
+  return { skills, listed };
+}
+
+function originMatches(
+  skill: ListedAsset,
+  origin: 'all' | 'builtin' | 'user' | 'workspace',
+): boolean {
+  if (origin === 'all') {
+    return true;
+  }
+  if (origin === 'builtin') {
+    return skill.origin === undefined;
+  }
+  return skill.origin === origin;
 }
 
 // eslint-disable-next-line complexity -- 插件页按能力来源渐进展示，可选端口均需独立降级。
@@ -195,16 +213,7 @@ export function ConnectorsPane(props: {
   const editable = props.onReadAsset !== undefined;
   const onOpen = editable ? { onOpen: openAsset } : {};
   const teams = props.teams ?? [];
-  const skills = (props.skills ?? []).filter((skill) => {
-    if (origin === 'all') {
-      return true;
-    }
-    if (origin === 'builtin') {
-      return skill.origin === undefined;
-    }
-    return skill.origin === origin;
-  });
-  const listed = catalogItemsOf(props.experts ?? [], skills, [], query);
+  const { listed } = useListedCatalog(props.skills, props.experts, origin, query);
   useCatalogRefresh(props.summon?.onOpen, props.dormantSkills?.onOpen);
   const expertTab = summonTabKeyOf(props.summon);
   const refreshPluginCatalogs = (): void => {

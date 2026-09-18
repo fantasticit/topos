@@ -47,8 +47,8 @@ export function ChannelAssistants({
   const generation = useRef(0);
   const load = useCallback(async () => {
     const current = ++generation.current;
-    const channels = await port.load();
-    const listing = await port.assistants?.load();
+    // 两份清单互不依赖，同时问。这一格常驻在对话页上，每切一次会话都会重问一遍。
+    const [channels, listing] = await Promise.all([port.load(), port.assistants?.load()]);
     if (current === generation.current) {
       setData(channels);
       setProfiles(listing?.assistants ?? []);

@@ -1,6 +1,6 @@
 import { Button } from 'antd';
 import { ArrowElbowDownLeft, Folder, MagnifyingGlass, X } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { UiSession } from '@/features/conversation/model/index.js';
@@ -12,13 +12,7 @@ import { useOverlayPresence } from '@/shared/ui/use-overlay-presence.js';
 
 import { paletteCommands } from '../model/palette-commands.js';
 import { escapeStep, flattenItems } from '../model/palette-nav.js';
-import {
-  paletteCounts,
-  paletteExtras,
-  paletteGroups,
-  type PaletteFile,
-  type PaletteInput,
-} from '../model/palette-results.js';
+import { paletteViewOf, type PaletteFile, type PaletteInput } from '../model/palette-results.js';
 import { rowActions } from '../model/palette-row-actions.js';
 import type { PaletteAction, PaletteItem, PaletteScope } from '../model/palette-types.js';
 import styles from './command-palette.module.css';
@@ -61,6 +55,12 @@ export interface CommandPaletteProps {
  * **面板自己不做任何一件事**：每一行的 `PaletteAction` 交给组合根去翻译成既有的
  * dispatch 或宿主调用。这一层只负责"选中哪一行、按下去算数不算数"。
  */
+const CLOSED_VIEW: ReturnType<typeof paletteViewOf> = {
+  groups: [],
+  extras: [],
+  counts: { all: 0, task: 0, command: 0, file: 0, workspace: 0 },
+};
+
 export function CommandPalette(props: CommandPaletteProps) {
   const presence = useOverlayPresence(props.open);
   const [query, setQuery] = useState('');
@@ -94,25 +94,44 @@ export function CommandPalette(props: CommandPaletteProps) {
   // "现在"在面板打开时钉一次：每次重渲染都读钟的话，列表里的相对时间会在滚动中途翻篇。
   const [now, setNow] = useState(() => Date.now());
 
-  const commands = paletteCommands({
-    shortcuts: props.shortcuts,
-    busy: props.busy,
-    currentSessionId: props.currentSessionId,
-    scheme: props.scheme,
-  });
-  const input: PaletteInput = {
+  /*
+   * **关着时什么都不算，开着时按输入记住。** 面板常驻挂载在根组件下、随每一帧重渲，而
+   * 这里的派生是对全部任务与文件的几遍遍历（解析标题、排序、按工作区计数）。它从前排在
+   * 下面那句「关着就不画」之前，于是关着的面板每帧照样全算一遍。
+   */
+  const present = presence.present;
+  const { shortcuts, busy, currentSessionId, scheme, workspaceId, sessions, workspaces, files } =
+    props;
+  const { groups, extras, counts } = useMemo(() => {
+    if (!present) {
+      return CLOSED_VIEW;
+    }
+    const commands = paletteCommands({ shortcuts, busy, currentSessionId, scheme });
+    const input: PaletteInput = {
+      query,
+      scope,
+      workspaceId,
+      allWorkspaces: wide,
+      sessions,
+      workspaces,
+      files,
+      commands,
+    };
+    return paletteViewOf(input);
+  }, [
+    present,
+    shortcuts,
+    busy,
+    currentSessionId,
+    scheme,
     query,
     scope,
-    workspaceId: props.workspaceId,
-    allWorkspaces: wide,
-    sessions: props.sessions,
-    workspaces: props.workspaces,
-    files: props.files,
-    commands,
-  };
-  const groups = paletteGroups(input);
-  const extras = paletteExtras(input);
-  const counts = paletteCounts(input);
+    workspaceId,
+    wide,
+    sessions,
+    workspaces,
+    files,
+  ]);
   /*
    * **"一条都没找到"不等于结果为空**：命令组里永远还有一条"以这句话开始新任务"。
    * 只剩它的时候才是空态——那时它与扩大范围一起挪到吸底区，上面换成一段说明

@@ -1,25 +1,15 @@
 import { LibraryTruncationNotice } from './LibraryTruncationNotice.js';
 import { useLibrarySelection } from './use-library-selection.js';
-import { LibraryPreviewBody } from './LibraryPreviewBody.js';
-import { Button, Typography, Input, Select, Table } from 'antd';
-import {
-  ArrowSquareOut,
-  DownloadSimple,
-  FileMagnifyingGlass,
-  FunnelSimple,
-  MagnifyingGlass,
-  X,
-} from '@phosphor-icons/react';
+import { Input, Select, Table } from 'antd';
+import { FileMagnifyingGlass, FunnelSimple, MagnifyingGlass } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
-import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
-import { humanBytes } from '../../../shared/lib/human-bytes.js';
 import { mentionPlainText } from '@/shared/lib/mention.js';
 import { foldLibraryDuplicates } from '../model/library-dedupe.js';
 import type { ArtifactExplanation } from '../model/library-explain.js';
-import { previewModeOf, type RetrievedPayload } from '../model/library-preview.js';
+import { type RetrievedPayload } from '../model/library-preview.js';
 import { isDirectoryNode, type LibraryTreeNode } from '../model/library-tree.js';
 import {
   buildLibraryHierarchy,
@@ -27,7 +17,11 @@ import {
   type LibraryTask,
 } from '../model/library-hierarchy.js';
 import styles from './app-library.module.css';
-import { columnsWith, formatLibraryTime, KIND_LABELS } from './library-columns.js';
+import { columnsWith, KIND_LABELS } from './library-columns.js';
+import { ExplainOverlay, openLibraryRow, PreviewOverlay } from './LibraryOverlays.js';
+
+export { ExplainOverlay, openLibraryRow, PreviewOverlay };
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import { useLibraryPreviewResize } from './library-preview-resize.js';
 
 const KINDS = ['document', 'image', 'archive', 'data', 'code', 'report', 'other'] as const;
@@ -89,8 +83,16 @@ export function LibraryPane(props: {
 }) {
   const [deletedFiles, setDeletedFiles] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setDeletedFiles(new Set()), [props.items]);
-  const items = (props.items ?? EMPTY_LIBRARY).filter(
-    (item) => !deletedFiles.has(`${item.workspaceId}\0${item.name}`),
+  /*
+   * 下面这一串（筛选、分页、折树、列定义）都按输入记住。这一页挂在根组件下，后台任务
+   * 流式输出时每一帧都随之重渲；从前这里现过滤出一个新数组，筛选那层记忆因此每帧失效。
+   */
+  const items = useMemo(
+    () =>
+      (props.items ?? EMPTY_LIBRARY).filter(
+        (item) => !deletedFiles.has(`${item.workspaceId}\0${item.name}`),
+      ),
+    [props.items, deletedFiles],
   );
   const [kind, setKind] = useState('');
   const [query, setQuery] = useState('');
@@ -119,7 +121,10 @@ export function LibraryPane(props: {
    * 而页码写着几百页——用户实测反馈过这一幕。真要消掉它，得让"折完之后的行数"
    * 成为分页单位**同时**给任务的子节点也分页，那是另一次改动。
    */
-  const paged = visible.slice((page - 1) * LIBRARY_PAGE_SIZE, page * LIBRARY_PAGE_SIZE);
+  const paged = useMemo(
+    () => visible.slice((page - 1) * LIBRARY_PAGE_SIZE, page * LIBRARY_PAGE_SIZE),
+    [visible, page],
+  );
   const hierarchy = useMemo(
     () => buildLibraryHierarchy(paged, props.workspaces ?? [], props.sessions ?? []),
     [paged, props.workspaces, props.sessions],
@@ -139,7 +144,7 @@ export function LibraryPane(props: {
       setPage(lastPage);
     }
   }, [page, visible.length]);
-  const removeFile = async (selected: LibraryRow) => {
+  const removeFile = useStableCallback(async (selected: LibraryRow) => {
     // 树节点只保留文件名；删除后的列表与预览必须按原始完整路径同步。
     const item =
       props.items?.find(
@@ -157,7 +162,14 @@ export function LibraryPane(props: {
         ? null
         : current,
     );
-  };
+  });
+  const onReveal = props.onReveal;
+  const deletable = props.onDelete !== undefined;
+  const columns = useMemo(
+    () => columnsWith(onReveal, deletable ? removeFile : undefined),
+    [onReveal, deletable, removeFile],
+  );
+  const dataSource = useMemo(() => [...hierarchy], [hierarchy]);
   const selection = useLibrarySelection(
     visible,
     props.onDelete === undefined ? undefined : removeFile,
@@ -318,11 +330,8 @@ export function LibraryPane(props: {
               !isDirectoryNode(item) && item.id === preview?.id ? (styles.selectedRow ?? '') : ''
             }
             scroll={{ x: 626 }}
-            columns={columnsWith(
-              props.onReveal,
-              props.onDelete === undefined ? undefined : removeFile,
-            )}
-            dataSource={[...hierarchy]}
+            columns={columns}
+            dataSource={dataSource}
             onRow={(item) =>
               // 目录行没有内容可预览：点它只该展开，不该弹一个空预览。
               isDirectoryNode(item)
@@ -401,134 +410,6 @@ function libraryRowProps(item: LibraryRow, onOpen: () => void): LibraryRowDom {
   };
 }
 
-/**
- * 点开一行。
- *
- * **已清理的仍然不去取回**——取不回来的东西不该发起取回，那一路只会换来一个错误码。
- * 它改为去问一句解释：墓碑是一条信息（"过期清理了"），不是一条错误。
- *
- * **可用的那一行取回落空时也退回去问解释**：列表是一份快照，列完之后它可能刚好被
- * 清理掉。此时静默什么都不做，就又回到了原来那个哑巴状态。
- */
-export async function openLibraryRow(
-  item: LibraryRow,
-  handlers: {
-    onRetrieve?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
-    onExplain?: ((id: string) => Promise<ArtifactExplanation | undefined>) | undefined;
-  },
-  setPreview: (value: (RetrievedPayload & { id: string; name: string }) | null) => void,
-  setExplained: (value: ArtifactExplanation | null) => void,
-): Promise<void> {
-  if (item.status !== 'cleaned') {
-    const payload = await handlers.onRetrieve?.(item.id);
-    if (payload !== undefined) {
-      setPreview({ ...payload, id: item.id, name: payload.name ?? item.name });
-      return;
-    }
-  }
-  const explained = await handlers.onExplain?.(item.id);
-  // 宿主给不出解释时不弹一个空壳浮层：一个什么都不说的弹窗比不弹更糟。
-  if (explained !== undefined) {
-    setExplained(explained);
-  }
-}
-
-/**
- * 一份产物的结局。三种结局在 `data-explain-kind` 上分得开——它们的后续处置完全不同：
- * 可用的能取回，已清理的只剩元数据，不存在的说明标识本身就错了。
- */
-export function ExplainOverlay(props: { explained: ArtifactExplanation; onClose: () => void }) {
-  return (
-    <AppModal
-      open
-      centered
-      footer={null}
-      width={560}
-      closeIcon={
-        <span data-close-explain="true">
-          <X size={16} />
-        </span>
-      }
-      title={props.explained.name ?? props.explained.id}
-      onCancel={props.onClose}
-    >
-      <div
-        data-explain-overlay="true"
-        data-explain-id={props.explained.id}
-        data-explain-kind={props.explained.kind}
-      >
-        <Typography.Paragraph>{props.explained.text}</Typography.Paragraph>
-      </div>
-    </AppModal>
-  );
-}
-
-export function PreviewOverlay(props: {
-  item: RetrievedPayload & { id: string; name: string };
-  metadata?: LibraryRow | undefined;
-  onReveal?: ((id: string) => Promise<void>) | undefined;
-  onClose: () => void;
-}) {
-  const mode = previewModeOf(props.item.mediaType, props.item.name);
-  return (
-    <aside
-      className={styles.previewPane}
-      data-preview-overlay="true"
-      data-preview-mode={mode}
-      data-preview-id={props.item.id}
-    >
-      <header className={styles.previewHead}>
-        <div className={styles.previewIdentity}>
-          <strong title={props.item.name}>{props.item.name}</strong>
-          <span className={styles.previewMeta}>
-            <span>可用</span>
-            {props.metadata === undefined ? null : (
-              <>
-                <span>{KIND_LABELS[props.metadata.kind] ?? props.metadata.kind}</span>
-                <span>{humanBytes(String(props.metadata.bytes))}</span>
-                <span>{formatLibraryTime(props.metadata.createdAt)}</span>
-              </>
-            )}
-          </span>
-        </div>
-        <div className={styles.previewActions}>
-          {props.metadata === undefined || props.metadata.mediaType === props.item.mediaType ? (
-            <Button
-              type="text"
-              size="small"
-              aria-label="下载文件"
-              title="下载文件"
-              icon={<DownloadSimple size={15} />}
-              href={`data:${props.item.mediaType};base64,${props.item.bytes}`}
-              download={props.item.name.split(/[\\/]/u).at(-1)}
-            />
-          ) : null}
-          {props.onReveal === undefined ? null : (
-            <Button
-              type="text"
-              size="small"
-              aria-label="打开文件位置"
-              title="在文件管理器中打开"
-              icon={<ArrowSquareOut size={15} />}
-              onClick={() => void props.onReveal?.(props.item.id)}
-            />
-          )}
-          <Button
-            type="text"
-            aria-label="关闭预览"
-            data-close-preview="true"
-            icon={<X size={16} />}
-            onClick={props.onClose}
-          />
-        </div>
-      </header>
-      <div className={styles.previewBody}>
-        <LibraryPreviewBody item={props.item} mode={mode} />
-      </div>
-    </aside>
-  );
-}
-
 export function filterLibrary(
   items: readonly LibraryRow[],
   kind: string,
@@ -554,6 +435,8 @@ export function filterLibrary(
       mentionPlainText(session.preview ?? '').toLowerCase(),
     ]),
   );
+  // 工作区名同理建一张表：原来每一行都 `find` 一遍全部工作区。
+  const workspaceNames = new Map(workspaces.map((workspace) => [workspace.id, workspace.name]));
   /*
    * **折叠接在这条唯一的漏斗上**：所有进表格的行都过它。接在渲染处的话，
    * 将来多一个入口（导出、统计）就会各自看到不同的行数。
@@ -562,7 +445,8 @@ export function filterLibrary(
     if (kind !== '' && item.kind !== kind) {
       return false;
     }
-    const workspaceName = workspaces.find((workspace) => workspace.id === item.workspaceId)?.name;
+    const workspaceName =
+      item.workspaceId === undefined ? undefined : workspaceNames.get(item.workspaceId);
     const taskName = spokenTaskNames.get(item.sessionId);
     return (
       needle === '' ||

@@ -111,6 +111,16 @@ const ALLOW = [
    */
   '@phosphor-icons/react',
 
+  /*
+   * `mermaid` / `shiki`：**两份插件接口由本包自己实现**（`shared/ui/lazy-mermaid-plugin.ts`、
+   * `lazy-code-plugin.ts`），好让 mermaid 与 shiki 核心画图 / 上色时才加载。原插件包在
+   * 文件开头静态引入它们，于是一共约 820 KB（未压缩）进了首屏主包，而多数会话用不上。
+   * 版本对齐原插件包已经解析的那一份，没有多装任何东西——pnpm 的严格 `node_modules`
+   * 下不抬成直接依赖就 `import` 不到。
+   */
+  'mermaid',
+  'shiki',
+
   'react',
   'react-dom',
   'streamdown',
@@ -232,6 +242,12 @@ describe('依赖与层边界', () => {
       // 协作页入口的模块图只有 React、UI 组件与宿主 RPC 契约，不引入 `./node`。
       '@topos/plugin-team/surface/entry.js',
       '@topos/plugin-wiki/browser',
+      /*
+       * 插件页的**元数据**（名字、图标、布局）取这两个 `browser` 出口：文件里一个 import
+       * 都没有，是纯常量。页面组件本身按需加载（`app/routing/plugin-surfaces.ts`）。
+       */
+      '@topos/plugin-team/browser',
+      '@topos/plugin-automation/browser',
       '@topos/plugin-wiki/surface/entry.js',
       '@topos/plugin-automation/surface/entry.js',
       '@topos/plugin-automation/surface/diagnostics/entry.js',

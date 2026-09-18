@@ -98,7 +98,8 @@ describe('信息架构', () => {
       />,
     );
     await user.click(document.querySelector('[data-open-settings]')!);
-    expect(document.querySelector('[data-overlay="settings"]')).not.toBeNull();
+    // 设置页按需加载（`lazy-overlays.tsx`），打开之后要等它加载完。
+    await waitFor(() => expect(document.querySelector('[data-overlay="settings"]')).not.toBeNull());
     await user.click(document.querySelector('[data-close-settings]')!);
     expect(document.querySelector('[data-session-id]')?.getAttribute('data-session-id')).toBe(
       'sess-a',
@@ -195,7 +196,10 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-skill-menu] [data-asset-id="alpha"]')).toBeNull();
     expect(document.querySelector('[data-skill-menu] [data-asset-id="beta"]')).not.toBeNull();
     await user.click(document.querySelector('[data-skill-manage]')!);
-    expect(document.querySelector('[data-view="expert-skills"]')).not.toBeNull();
+    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
+    await waitFor(() =>
+      expect(document.querySelector('[data-view="expert-skills"]')).not.toBeNull(),
+    );
   });
 
   it('输入卡内可选模型，配置自定义模型打开设置', async () => {
@@ -856,7 +860,7 @@ describe('输入条、斜杠与审批', () => {
 });
 
 describe('资料库与连接器', () => {
-  it('资料库列表能区分已清理与可用，已清理不可取回', () => {
+  it('资料库列表能区分已清理与可用，已清理不可取回', async () => {
     render(
       <App
         initial={{ ...initialState(), route: 'library' }}
@@ -878,6 +882,8 @@ describe('资料库与连接器', () => {
         ]}
       />,
     );
+    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
+    await waitFor(() => expect(document.querySelector('[data-library-id="gone"]')).not.toBeNull());
     expect(document.querySelector('[data-library-id="gone"]')?.getAttribute('data-retrieve')).toBe(
       'blocked',
     );
@@ -919,8 +925,9 @@ describe('资料库与连接器', () => {
         ]}
       />,
     );
+    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
+    await waitFor(() => expect(document.querySelector('[data-library-id="a"]')).not.toBeNull());
     expect(document.querySelector('[data-library-group]')).toBeNull();
-    expect(document.querySelector('[data-library-id="a"]')).not.toBeNull();
     expect(document.querySelector('[data-library-id="b"]')).not.toBeNull();
     await pickLibraryKind(user, 'image');
     expect(document.querySelector('[data-library-id="a"]')).not.toBeNull();
@@ -947,6 +954,8 @@ describe('资料库与连接器', () => {
         }}
       />,
     );
+    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
+    await waitFor(() => expect(document.querySelector('[data-library-id="gone"]')).not.toBeNull());
     await user.click(document.querySelector('[data-library-id="gone"]')!);
     expect(retrieved).toEqual([]);
     expect(document.querySelector('[data-preview-overlay]')).toBeNull();

@@ -8,7 +8,7 @@ import { thinkingSelectionError } from '@/features/conversation/model/composer/t
  * **位置在这里决定，不在调用方**：`hidden` 时整坞不渲染，那正是失败提示要换个地方
  * 摆的判据（滚动区顶部），两处若各判一次，迟早出现"提示摆了两份"或"一份都没有"。
  */
-import { useRef, type ReactElement } from 'react';
+import { useMemo, useRef, type ReactElement } from 'react';
 
 import { useDockHeight } from '@/features/conversation/application/activity/use-dock-height.js';
 import type { SessionQueuePort } from '@/features/conversation/application/queue/use-session-queue.js';
@@ -110,6 +110,24 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
   const { state, placement } = props;
   const composerKey = useComposerScopeKey(state.workspaceId, state.currentSessionId);
   /*
+   * `@` 的候选按输入记住：每个工作区文件都要跑一遍正则，而输入区随根组件每帧重渲，
+   * 文件与产物表在绝大多数帧上都没变。
+   */
+  const workspaceFileRows = (props.workspaceFiles ?? NO_WORKSPACE_FILES).files;
+  const files = useMemo(
+    () =>
+      composerFilesOf({
+        workspaceFiles: workspaceFileRows,
+        library: props.library,
+        sessionId: state.currentSessionId,
+      }),
+    [workspaceFileRows, props.library, state.currentSessionId],
+  );
+  const unreferenceable = useMemo(
+    () => unreferenceableCount(workspaceFileRows),
+    [workspaceFileRows],
+  );
+  /*
    * **贴底那一档要把自己的高度报出去**，滚动区按它让位（理由全文在 `use-dock-height.ts`）。
    * 钩子必须无条件调用，因此排在下面那个提前返回之前——居中与不在场两档传 `false`，
    * 它们不盖任何东西。
@@ -161,11 +179,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
          * 一份都挑不到。合并规则与"为什么工作区文件不许过那道门"在
          * `workspace-files.ts` 的文件头上。
          */
-        files={composerFilesOf({
-          workspaceFiles: (props.workspaceFiles ?? NO_WORKSPACE_FILES).files,
-          library: props.library,
-          sessionId: state.currentSessionId,
-        })}
+        files={files}
         {...(props.workspaceFiles === undefined
           ? {}
           : {
@@ -174,7 +188,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
                 truncated: props.workspaceFiles.truncated,
                 // 上面那次 `composerFilesOf` 把这几份滤掉了，这里数的是同一批
                 // （同一个判据函数），好让提示条说得出"少了几份、为什么"。
-                unreferenceable: unreferenceableCount(props.workspaceFiles.files),
+                unreferenceable,
               },
               // **传的是那个稳定的回调本身**，不是整个 port：port 每次状态更新都换身份，
               // 而输入框那侧拿它当依赖去决定"要不要再问一次"。
