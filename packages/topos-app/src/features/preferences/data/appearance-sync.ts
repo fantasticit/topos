@@ -5,6 +5,7 @@ import type {
 } from '@/features/preferences/model/preferences-state.js';
 import type { HostBridge } from '../../../platform/host/host-bridge.js';
 import {
+  isChannelHex,
   nativeSkinOf,
   type SkinComposition,
   type SkinManifest,
@@ -211,8 +212,15 @@ function asSkin(value: unknown): SkinManifest | undefined {
  *
  * **值本身不在这里校验**（分号、越界、非整数那些）：那是宿主与插件那一层的事，
  * 而在这里再写一遍就是同一件事两份实现然后漂移。这里只答「是不是那个类型」。
+ *
+ * **色调是唯一的例外，而例外的理由不是「值合不合规」**：那几个字符串下游会直接进
+ * `hexToChannel`，认不出的写法当场 `throw`，而调它的 `applyThemeTokens` 由
+ * `use-workspace-appearance.ts` 的 effect 无保护地调起——一格颜色写错炸掉的是整棵
+ * 渲染树。这一道守的是**这一层不许炸**，与 `asComposition` 挡 `NaN` 是同一类，
+ * 判据本身仍旧问的是 `hexToChannel`（`isChannelHex`），没有第二份实现。
  */
 function asExtras(row: Record<string, unknown>): Partial<SkinManifest> {
+  const tones = asTable(row.tones, 'string', (entry) => isChannelHex(entry as string));
   const fonts = row.fonts;
   const picked =
     typeof fonts === 'object' && fonts !== null
@@ -233,9 +241,7 @@ function asExtras(row: Record<string, unknown>): Partial<SkinManifest> {
     ...(asTable(row.radius, 'number') === undefined
       ? {}
       : { radius: asTable(row.radius, 'number') as Readonly<Record<string, number>> }),
-    ...(asTable(row.tones, 'string') === undefined
-      ? {}
-      : { tones: asTable(row.tones, 'string') as Readonly<Record<string, string>> }),
+    ...(tones === undefined ? {} : { tones: tones as Readonly<Record<string, string>> }),
     ...(asComposition(row.heroComposition) === undefined
       ? {}
       : { heroComposition: asComposition(row.heroComposition) }),
@@ -271,13 +277,18 @@ function asComposition(value: unknown): SkinComposition | undefined {
   return Object.keys(picked).length === 0 ? undefined : picked;
 }
 
-function asTable(value: unknown, kind: 'number' | 'string'): Record<string, unknown> | undefined {
+/** `accepts` 是类型之外再加的一道；不给就只按类型挑。 */
+function asTable(
+  value: unknown,
+  kind: 'number' | 'string',
+  accepts: (entry: unknown) => boolean = () => true,
+): Record<string, unknown> | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined;
   }
   const out: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof entry === kind) {
+    if (typeof entry === kind && accepts(entry)) {
       out[key] = entry;
     }
   }

@@ -191,6 +191,16 @@ export function hexToChannel(hex: string): string {
 }
 
 /**
+ * **`hexToChannel` 收不收这一个写法**——想在它抛之前先问一句的调用方用这个。
+ *
+ * 与 `parseHex` 共用同一条 `HEX`，不在别处重抄：判据写成两份的话，某天放宽了一侧，
+ * 另一侧就会在「问过说行」之后照样抛，而没有任何东西会红。
+ */
+export function isChannelHex(value: string): boolean {
+  return HEX.test(value);
+}
+
+/**
  * **半透明面板在这条路上怎么表达。**
  *
  * 这几个 token 存的是 HSL **通道**而不是完整颜色，因为组件写的是

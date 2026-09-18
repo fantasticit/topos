@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
+import type { SkinManifest } from '@/shared/theme/skin.js';
+import { applyThemeTokens } from '@/shared/theme/theme-tokens.js';
 
 import { initialState, reduceApp } from '@/app/composition/app-state.js';
 import {
@@ -362,5 +364,92 @@ describe('宿主推送的外观', () => {
     });
 
     expect([state.codeSize, state.typeSize, state.motion]).toEqual([16, 20, 'reduce']);
+  });
+});
+
+/**
+ * **色调那一格：界面这一层守的不是「值合不合规」，是「这一层不许炸」。**
+ *
+ * `asExtras` 对色调只问 `typeof === 'string'`，而这几个值下游会一路走到
+ * `hexToChannel` → `parseHex`，认不出就 **`throw`**；调这一条的 `applyThemeTokens`
+ * 由 `use-workspace-appearance.ts` 的 effect 无保护地调起，一格颜色写错就炸掉整棵
+ * 渲染树。
+ *
+ * 这与 `asExtras` 自己写着的「值本身不在这里校验」并不冲突：越界、分号、写错的
+ * 字号那些仍旧归宿主与插件判，这里判的是**进不进得了那个会抛的函数**——与 `NaN`
+ * 那一条同类。今天宿主两侧都做了归一，所以不会出事；而同一个注释里已经写明，
+ * 界面这一层不该建立在「上游一定校验过」之上。
+ */
+describe('色调写法认不出的那一格当没给', () => {
+  async function skinWith(tones: Record<string, unknown>): Promise<SkinManifest> {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'desktop.settings') {
+        return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
+      }
+      if (method === 'desktop.skin.list') {
+        return [
+          {
+            schemaVersion: 1,
+            id: 'user-aa',
+            name: '我的主题',
+            origin: 'user',
+            appearance: 'dark',
+            hero: null,
+            colors: {
+              accent: '#E0B458',
+              secondary: '#7A86D8',
+              surface: '#171A2E',
+              text: '#F0E6C8',
+            },
+            tones,
+          },
+        ];
+      }
+      return original(method, params);
+    };
+    let state = initialState();
+    await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+    return state.skin;
+  }
+
+  it('三位缩写、带透明度的八位、关键字、多余空白都当没给，好的那几格照常', async () => {
+    const skin = await skinWith({
+      blue: '#1B6FE0',
+      violet: '#7A6',
+      teal: '#11AABBCC',
+      amber: 'rebeccapurple',
+      green: ' #2E8B57 ',
+      rose: '#12G456',
+    });
+
+    expect(skin.id).toBe('user-aa');
+    expect(skin.tones).toEqual({ blue: '#1B6FE0' });
+  });
+
+  it('整张色调表全不合写法时，这一格当没给而不是留个空表', async () => {
+    const skin = await skinWith({ blue: 'rebeccapurple', violet: '#7A6' });
+
+    expect(skin.tones).toBeUndefined();
+  });
+
+  /**
+   * 这一条才是这道过滤存在的理由：`applyThemeTokens` 认不出写法就抛，而调它的那个
+   * effect 没有 try/catch——不拦在这里，一格颜色写错就是整棵树白屏。
+   *
+   * **坏值特意取三位缩写与带 alpha 的八位**，不取 `rebeccapurple` 那种一眼不像的：
+   * 真正会被人写出来的是前两种，而一道只认得「开不开头带井号」的过滤拦得住后者、
+   * 拦不住前者——断言得落在分得开这两档的地方。
+   */
+  it('近似写法进来之后，落 token 这一步不抛', async () => {
+    const skin = await skinWith({ blue: '#1B6FE0', violet: '#7A6', teal: '#11AABBCC' });
+    const root = document.createElement('html');
+
+    expect(() => {
+      applyThemeTokens(root, skin, DEFAULT_APPEARANCE);
+    }).not.toThrow();
   });
 });
