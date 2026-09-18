@@ -18,7 +18,7 @@
  * 与运行时"不给 access 即最宽档"逐字对齐，由 `external-grant.test.ts` 守着。
  */
 import { Button } from 'antd';
-import { ChevronDown, Settings2, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { CaretDown, ShieldWarning, Sliders, Warning } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import {
@@ -63,7 +63,7 @@ export function ExternalGrantRow(props: ExternalGrantRowProps) {
     >
       <div className={styles.head}>
         <span className={styles.mark} aria-hidden="true">
-          {problem ? <TriangleAlert size={13} /> : <ShieldAlert size={13} />}
+          {problem ? <Warning size={13} /> : <ShieldWarning size={13} />}
         </span>
         <span className={styles.summary} data-external-grant-summary="true">
           {problem ? <ProblemSentence /> : <GrantSentence agent={props.label} grant={grant} />}
@@ -81,7 +81,7 @@ export function ExternalGrantRow(props: ExternalGrantRowProps) {
             onClick={() => setOpen((value) => !value)}
           >
             <span>{open ? '收起' : '查看并调整'}</span>
-            <ChevronDown size={13} aria-hidden="true" className={styles.caret} />
+            <CaretDown size={13} aria-hidden="true" className={styles.caret} />
           </Button>
         )}
       </div>
@@ -132,7 +132,7 @@ function ConfigureButton(props: { onClick: () => void }) {
       size="small"
       className={styles.disclose ?? ''}
       data-external-grant-configure="true"
-      icon={<Settings2 size={13} aria-hidden="true" />}
+      icon={<Sliders size={13} aria-hidden="true" />}
       onClick={props.onClick}
     >
       外部 Agent 设置

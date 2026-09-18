@@ -1,5 +1,12 @@
 import { Button, Input } from 'antd';
-import { ChevronDown, ChevronUp, Folder, FolderOpen, Plus, Search } from 'lucide-react';
+import {
+  CaretDown,
+  CaretUp,
+  Folder,
+  FolderOpen,
+  MagnifyingGlass,
+  Plus,
+} from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
@@ -7,6 +14,7 @@ import { workspaceIdFromPath } from '@/features/workspaces/model/index.js';
 import { pickFolderPath } from '@/platform/desktop/pick-folder.js';
 import { useFolderPicker } from '@/shared/ui/FolderPickerProvider.js';
 import { useDismiss } from '@/shared/lib/use-dismiss.js';
+import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
 import styles from '@/shared/ui/composer-menu.module.css';
 
 export function ComposerWorkspace(props: {
@@ -35,7 +43,7 @@ export function ComposerWorkspace(props: {
     props.workspaces.find((item) => item.id === props.workspaceId) ??
     (props.workspaceId === '' ? undefined : { id: props.workspaceId, name: props.workspaceId });
   const visible = matchingWorkspaces(props.workspaces, query, current);
-  const Chevron = open ? ChevronUp : ChevronDown;
+  const Chevron = open ? CaretUp : CaretDown;
   return (
     <div className={styles.wrap} ref={root}>
       <Button
@@ -53,11 +61,11 @@ export function ComposerWorkspace(props: {
         <span className={styles.label}>{current?.name ?? ''}</span>
         <Chevron size={14} />
       </Button>
-      {open ? (
+      <DocumentOverlay anchor={root} open={open}>
         <div className={styles.panel} data-workspace-menu="true">
           <Input
             className={styles.search ?? ''}
-            prefix={<Search size={14} />}
+            prefix={<MagnifyingGlass size={14} />}
             value={query}
             data-workspace-search="true"
             onChange={(event) => {
@@ -139,7 +147,7 @@ export function ComposerWorkspace(props: {
             </div>
           )}
         </div>
-      ) : null}
+      </DocumentOverlay>
       {props.onCreate === undefined ? null : (
         <CreateWorkspaceModal
           open={creating}

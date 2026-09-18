@@ -1,5 +1,5 @@
 /**
- * 主题清单的 **schema**：今天那十个字段，加上本轮补的四组。
+ * 主题清单的 **schema**：今天那十个字段，加上本轮补的四组，再加色板上那个可选通道。
  *
  * ## 为什么校验集中在这一个模块
  *
@@ -21,10 +21,19 @@
  * | `radius` | 六个 `--radius-*` 全写死在 `tokens.css`，主题碰不到 |
  * | `tones` | 主题今天只喂得动 8 个 CSS 通道，其余几十个（`--danger`、9 个 `--tone-*`）全写死 |
  *
+ * 色板那一侧后补的 `accentAlt` 走同一条落法（见 {@link OPTIONAL_CHANNELS}）：**可选，
+ * 不给就退回今天的派生结果**，因此同样不动版本号。
+ *
  * **不抬 `schemaVersion`**：四组全是可选的加法，旧清单一个字不改照样读得出来，
  * 而抬版本会让所有已经躺在用户盘上的 `theme.json` 当场变成「未来版本」被拒收。
  * 协议 v1 那条「加东西只准抬次版本」说的是同一件事。
+ *
+ * ## 颜色本身的判定不在这里
+ *
+ * 那一份在 `color.ts`：认得几种写法、哪个通道收得下透明度、落盘规范成什么样，是同一
+ * 件事的三个面。本模块只答「这张表上该有哪些键、缺一个算不算错」。
  */
+import { ALPHA_CHANNELS, colorProblem, normalizeColor } from './color.js';
 
 /**
  * 一条字体栈的字符上限。
@@ -84,6 +93,76 @@ export const TONE_KEYS = [
   'danger',
 ] as const;
 
+/**
+ * 色板上**必填**的那四个通道。
+ *
+ * 导出是为了让 `check.ts` 用同一张表逐项点名——它从前自己抄了一份，而一张抄来的
+ * 名单不会跟着这里一起改。
+ */
+export const REQUIRED_CHANNELS = ['accent', 'secondary', 'surface', 'text'] as const;
+
+/**
+ * 色板上**可选**的那些通道。
+ *
+ * `accentAlt` 是**第二强调色**。界面那一侧 `accent` 与 `brand` 本来就是两个独立的
+ * role，**但那个位置从来没被填过第二个值**——内置材质与用户主题两格填的都是同一个
+ * 颜色。（这里一度写成「内置材质给的是不同值」，那是把「亮档 vs 暗档」读成了
+ * 「accent vs brand」。）**两个 token 的位置，一个颜色可填**。压测的 50 份外部主题里，50 份的作者
+ * 都另挑了一个第二强调色（与主色的中位距离 65.8），没有一个认为它可以等于主色。
+ *
+ * **可选，不给就退回今天的行为**（`brand` 仍等于 `accent`）：与 `ThemeExtras` 那四组
+ * 同一条落法，也与 `preview.seam` 那条纪律同源——缺省一个都不接，不接的结果是明确的
+ * 降级而不是错误。
+ */
+export const OPTIONAL_CHANNELS = ['accentAlt'] as const;
+
+export type OptionalChannel = (typeof OPTIONAL_CHANNELS)[number];
+
+/** 一份色板：必填那四个，加上可选的那些。 */
+export interface Palette extends PaletteExtras {
+  readonly accent: string;
+  readonly secondary: string;
+  readonly surface: string;
+  readonly text: string;
+}
+
+/** 色板上可选通道的那一半。**缺省一律不出现这个键**，理由同 `pickThemeExtras`。 */
+export type PaletteExtras = Partial<Record<OptionalChannel, string>>;
+
+/**
+ * 壁纸安全区的档位。
+ *
+ * **只有 `left` 一档要让**，因为这扇窗上只有左边压着一条侧栏。收成一个枚举而不是
+ * 一个布尔，是给「哪天右边也长出一条」留的位置——那一天加的是一个档，不是把
+ * `safeAreaLeft: true` 再复制一个 `safeAreaRight`。
+ */
+export const SAFE_AREAS = ['none', 'left'] as const;
+
+export type SafeArea = (typeof SAFE_AREAS)[number];
+
+/**
+ * 壁纸构图：主体在图上的哪一点，以及要不要把那一点让开侧栏。
+ *
+ * **它是 `hero` 的邻居而不是它的子字段**。裁决原文写的是 `hero.focusX`，但本仓的
+ * `hero` 从头到尾是一个**字符串**——线上是工作区里那张图的路径、盘上是
+ * `hero.png` 这个文件名、界面里是一段 data URL。一个字符串挂不下三个数，
+ * 而把它改成「字符串或对象」会让三条路各自多一次形状判断。
+ *
+ * **落到屏幕上是 `background-position`**：壁纸由 `applyAppearance` 直接设在根元素的
+ * `background-image` 上，不是一个 `<img>`，所以不是 `object-position`。
+ *
+ * 两个轴各自可缺省，缺的那个按正中算——也就是今天那条写死的
+ * `background-position: center`。
+ */
+export interface HeroComposition {
+  readonly focusX?: number | undefined;
+  readonly focusY?: number | undefined;
+  readonly safeArea?: SafeArea | undefined;
+}
+
+/** 构图上认得的那几个键。闭集，理由同 {@link paletteExtrasProblem}。 */
+const COMPOSITION_KEYS = ['focusX', 'focusY', 'safeArea'] as const;
+
 export type RadiusKey = (typeof RADIUS_KEYS)[number];
 export type ToneKey = (typeof TONE_KEYS)[number];
 
@@ -96,15 +175,14 @@ export interface ThemeFonts {
 export type ThemeRadius = Partial<Record<RadiusKey, number>>;
 export type ThemeTones = Partial<Record<ToneKey, string>>;
 
-/** 本轮补的四组。**全都可选**，一条不给就是今天的行为。 */
+/** 本轮补的这几组。**全都可选**，一条不给就是今天的行为。 */
 export interface ThemeExtras {
   readonly fonts?: ThemeFonts | undefined;
   readonly typeScale?: number | undefined;
   readonly radius?: ThemeRadius | undefined;
   readonly tones?: ThemeTones | undefined;
+  readonly heroComposition?: HeroComposition | undefined;
 }
-
-const HEX = /^#[0-9A-Fa-f]{6}$/;
 
 /**
  * 字体栈里**绝对不许出现**的字符。
@@ -178,7 +256,13 @@ export function radiusProblem(value: unknown): string | undefined {
   return undefined;
 }
 
-/** 语义色调表。六位十六进制，档位闭集。 */
+/**
+ * 语义色调表。档位闭集，**不收透明度**——色调底下是面板，透出来的是一层说不清的
+ * 混色，而只有面板底下是壁纸（见 `color.ts` 的 `ALPHA_CHANNELS`）。
+ *
+ * 写法上认得 `colorProblem` 那四种，但**落盘一律是六位**（见 {@link pickTones}）：
+ * 收得宽、存得窄，界面那一侧才只需要认一种。
+ */
 export function toneProblem(value: unknown): string | undefined {
   const entries = entriesOf(value, 'tones');
   if (typeof entries === 'string') {
@@ -188,11 +272,190 @@ export function toneProblem(value: unknown): string | undefined {
     if (!(TONE_KEYS as readonly string[]).includes(key)) {
       return `tones 里没有 ${key} 这一档，认得的是：${TONE_KEYS.join(' / ')}。`;
     }
-    if (typeof raw !== 'string' || !HEX.test(raw)) {
-      return `tones.${key} 不是六位十六进制颜色（收到 ${String(raw)}），要写成 #RRGGBB。`;
+    const problem = colorProblem(`tones.${key}`, raw, false);
+    if (problem !== undefined) {
+      return problem;
     }
   }
   return undefined;
+}
+
+/**
+ * 壁纸构图。**两个轴各自落在 0~1 的闭区间里**，两端都算数：0 与 1 是「主体贴着
+ * 这条边」，是一份正经的构图，不是越界。
+ *
+ * **越界报错而不是夹到边上**：夹了之后作者看到的是「我填的 1.4 变成了 1」，
+ * 而没有任何一处说得出为什么——与 `radius` 那条闭集同一个理由。
+ *
+ * **非有限数尤其要挡在这里**：这个数要乘进界面那条 `calc(var(--hero-focus-x) * 100%)`。
+ *
+ * **理由改过一次，原先那句是错的。** 这里曾写「一个 `NaN` 让整条 `background-position`
+ * 当场作废」——实测两个引擎（Chromium 与 WebKit，也就是 Windows 的 WebView2 与 macOS 的
+ * WKWebView）都不是：CSS Values 4 把 `NaN` 定义成一个常量，顶层计算产生 NaN 时**计算值
+ * 取零**，于是 `calc(NaN * 100%)` 算出来是 `0%`，声明照常生效。
+ *
+ * 挡它仍然对，但理由是**「0% 不是作者想要的构图」而不是「整条会炸」**：焦点会无声地
+ * 跑到最左上角，而作者填的是别的数。两者现象相近、严重程度差得远，写错了会让下一个人
+ * 按错误的优先级处置它。
+ */
+export function heroCompositionProblem(value: unknown): string | undefined {
+  const entries = entriesOf(value, 'heroComposition');
+  if (typeof entries === 'string') {
+    return entries;
+  }
+  for (const [key, raw] of entries) {
+    if (!(COMPOSITION_KEYS as readonly string[]).includes(key)) {
+      return `heroComposition 里没有 ${key} 这一项，认得的是：${COMPOSITION_KEYS.join(' / ')}。`;
+    }
+    if (key === 'safeArea') {
+      if (!(SAFE_AREAS as readonly string[]).includes(raw as string)) {
+        return `heroComposition.safeArea 只能是 ${SAFE_AREAS.join(' 或 ')}（收到 ${String(raw)}）。`;
+      }
+      continue;
+    }
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0 || raw > 1) {
+      return (
+        `heroComposition.${key} 必须是 0 到 1 之间的数（收到 ${String(raw)}）：` +
+        '它是主体在这张图上的位置，0 是左/上边，1 是右/下边。'
+      );
+    }
+  }
+  return undefined;
+}
+
+/**
+ * 色板上可选通道的判定。**必填那四个不在这里**：它们缺一个就不是一份色板，
+ * 而这一层答的是「多给的那些收不收」。
+ *
+ * **闭集，不认识的通道报错而不是安静忽略**：安静忽略的现象是「我明明填了它没生效」，
+ * 而主题作者会把值改来改去试到放弃——那正是 `check.ts` 逐项点名要消灭的那种沉默。
+ * 拼错一个字母（`accentalt`）与填了一个本仓还没有的通道（`panelAlt`）在这里是同一件事：
+ * 两者都会被点名，而不是当作没写。
+ */
+export function paletteExtrasProblem(value: unknown): string | undefined {
+  const entries = entriesOf(value, 'colors');
+  if (typeof entries === 'string') {
+    return entries;
+  }
+  const known = [...REQUIRED_CHANNELS, ...OPTIONAL_CHANNELS] as readonly string[];
+  for (const [key, raw] of entries) {
+    if (!known.includes(key)) {
+      return `colors 里没有 ${key} 这一项，认得的是：${known.join(' / ')}。`;
+    }
+    if ((OPTIONAL_CHANNELS as readonly string[]).includes(key)) {
+      const problem = colorProblem(`colors.${key}`, raw, false);
+      if (problem !== undefined) {
+        return problem;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * 一整份色板收不收：必填那四个加上可选的那些。
+ *
+ * **此前这一半是两份**——`check.ts` 一条 `HEX`、`store.ts` 另一条，两条一样时谁也
+ * 发现不了。收成一份是放开透明度逼出来的：漏改一处的现象不是报错，是「界面存得进、
+ * 模型存不进」，或者反过来，而两条路都不会红。
+ *
+ * **一次只报第一个坏的**（与下面 `themeExtrasProblem` 同一条理由）：一口气报四条，
+ * 模型多半只改第一条然后重试，剩下三条在下一轮原样回来，而它分不清「改了没生效」
+ * 与「还有别的没改」。
+ */
+export function paletteProblem(value: unknown): string | undefined {
+  const row = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  for (const channel of REQUIRED_CHANNELS) {
+    const raw = row[channel];
+    if (typeof raw !== 'string' || raw.trim() === '') {
+      return `colors.${channel} 缺失：四个通道（${REQUIRED_CHANNELS.join(' / ')}）都要给。`;
+    }
+    const problem = colorProblem(
+      `colors.${channel}`,
+      raw.trim(),
+      (ALPHA_CHANNELS as readonly string[]).includes(channel),
+    );
+    if (problem !== undefined) {
+      return problem;
+    }
+  }
+  return paletteExtrasProblem(value);
+}
+
+/** 把一整份色板挑干净并归一（已经过了 {@link paletteProblem}）。 */
+export function pickPalette(value: unknown): Palette {
+  const row = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  return {
+    accent: normalizeColor(String(row.accent).trim()),
+    secondary: normalizeColor(String(row.secondary).trim()),
+    surface: normalizeColor(String(row.surface).trim()),
+    text: normalizeColor(String(row.text).trim()),
+    ...pickPaletteExtras(row),
+  };
+}
+
+/**
+ * 把可选通道从一份色板里挑干净（已经过了 `paletteExtrasProblem`）。
+ *
+ * **写法归一**，与必填那四个的处置逐字相同：同一个色值两种写法在盘上要是同一份，
+ * 否则「这套主题变了没有」这个判断会在大小写或语法上翻车。
+ */
+export function pickPaletteExtras(value: unknown): PaletteExtras {
+  const row = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  const out: Record<string, string> = {};
+  for (const key of OPTIONAL_CHANNELS) {
+    const raw = row[key];
+    if (typeof raw === 'string') {
+      out[key] = normalizeColor(raw.trim());
+    }
+  }
+  return out as PaletteExtras;
+}
+
+/**
+ * 把色调表挑干净并**归一**（已经过了 {@link toneProblem}）。
+ *
+ * **不能用 `pickTable`**：那一个被 `radius` 与 `heroComposition` 共用，而那两组不是
+ * 颜色。归一的理由与 {@link pickPaletteExtras} 逐字相同——同一个色值两种写法在盘上
+ * 要是同一份，否则「这套主题变了没有」这个判断会在大小写或语法上翻车。
+ *
+ * 色调这一格还多守一条**跨层的**，而且它比整洁贵得多：盘上那个值一路原样走到界面的
+ * `hexToChannel`，那一层**只认六位、认不出直接抛**，而 `applyThemeTokens` 的调用链上
+ * 一个 `try/catch` 都没有。不归一的话，`toneProblem` 收得下的写法（`rgb()` 与满格
+ * 透明度的八位）比界面认得的多，而多出来的那些不是「一格颜色不对」，是**存得进、
+ * 应用时整棵渲染树炸掉**——那一刻用户手里是一套删不掉也躲不开的白屏主题。
+ */
+function pickTones(value: unknown): ThemeTones {
+  const row = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  const out: Record<string, string> = {};
+  for (const key of TONE_KEYS) {
+    const raw = row[key];
+    if (typeof raw === 'string') {
+      /*
+       * **只归一，不筛——这里曾经加过一道闸，那是个回归，撤了。**
+       *
+       * 那道闸是「归一后不是六位就不收」，想让本函数自己兑现「落盘一律六位」。
+       * 实测打脸：桌面那条保存 RPC 当时是**先挑后判**的，带透明度的色调在挑的时候就被
+       * 丢掉，`writeUserSkin` 再校验时它已经不在输入里，于是 `toneProblem` 那句写得很好
+       * 的中文拒绝（「不收透明度……把透明度去掉，写成 #RRGGBB」）**永远不会出现**——
+       * 用户看到的是保存成功，盘上少一档色调，没有任何一处说得出为什么。
+       *
+       * **那条路今天改成先判再挑了**（宿主的 `storedSkinOf` 第一行调
+       * `skinDraftProblem`），但这道闸仍然不该加回来：筛与判是两件事，本函数只管归一，
+       * 而「这个值收不收」的答案只许有 `toneProblem` 一处。
+       *
+       * **静默丢比拒绝坏得多**，而这正是本文件自己立过的禁令（见
+       * {@link heroCompositionProblem} 的「越界报错而不是夹到边上」）。所以八位原样
+       * 交出去，让校验那一层去拒。
+       *
+       * 于是「落盘一律六位」是一条**依赖调用顺序**的不变量：每条路径都跑了
+       * `toneProblem`。写在这里是为了让下一个加调用点的人知道这件事，
+       * 而不是假装函数自足。
+       */
+      out[key] = normalizeColor(raw.trim());
+    }
+  }
+  return out as ThemeTones;
 }
 
 function entriesOf(value: unknown, field: string): readonly [string, unknown][] | string {
@@ -228,7 +491,15 @@ export function themeExtrasProblem(input: unknown): string | undefined {
       return problem;
     }
   }
-  return row.tones === undefined ? undefined : toneProblem(row.tones);
+  if (row.tones !== undefined) {
+    const problem = toneProblem(row.tones);
+    if (problem !== undefined) {
+      return problem;
+    }
+  }
+  return row.heroComposition === undefined
+    ? undefined
+    : heroCompositionProblem(row.heroComposition);
 }
 
 function fontsProblem(value: unknown): string | undefined {
@@ -259,7 +530,10 @@ export function pickThemeExtras(input: unknown): ThemeExtras {
     ...(fonts === undefined ? {} : { fonts }),
     ...(typeof row.typeScale === 'number' ? { typeScale: row.typeScale } : {}),
     ...(row.radius === undefined ? {} : { radius: pickTable(row.radius, RADIUS_KEYS) }),
-    ...(row.tones === undefined ? {} : { tones: pickTable(row.tones, TONE_KEYS) }),
+    ...(row.tones === undefined ? {} : { tones: pickTones(row.tones) }),
+    ...(row.heroComposition === undefined
+      ? {}
+      : { heroComposition: pickTable(row.heroComposition, COMPOSITION_KEYS) }),
   };
 }
 

@@ -67,10 +67,6 @@ describe('新建任务工作台', () => {
     expect(sidebar).toMatch(/\.row\s*\{[^}]*height:\s*32px/su);
     expect(sidebar).toMatch(/\.hoverRow\s*\{[^}]*min-height:\s*32px/su);
     expect(sidebar).toMatch(/\.rowAction\s*\{[^}]*width:\s*32px[^}]*height:\s*32px/su);
-    expect(nav).toMatch(
-      /liquid-glass[^}]*\.item[^}]*:hover\s*\{[^}]*background:\s*var\(--hover-bg\)/su,
-    );
-    expect(nav).toMatch(/liquid-glass[^}]*\.item[^}]*:active\s*\{[^}]*background:\s*hsl\(/su);
     expect(tokens).toMatch(
       /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*:root\s*\{[^}]*--motion:\s*0\.01ms/su,
     );

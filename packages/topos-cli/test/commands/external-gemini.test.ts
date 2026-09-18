@@ -1,3 +1,4 @@
+import { externalAgentCommand } from '@/commands/external-agent.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,6 +44,20 @@ it('CLI无主模型运行Gemini并从保存的绑定恢复，不重复创建CLI�
         throw new Error('不能依赖主模型');
       },
     };
+    await externalAgentCommand(
+      {
+        kind: 'external-agent',
+        action: 'upsert',
+        profile: {
+          id: 'gemini',
+          name: 'Gemini CLI',
+          provider: 'gemini',
+          command: 'gemini',
+          enabled: true,
+        },
+      },
+      deps,
+    );
     for (const extra of [['--agent', 'gemini', '--project', home], []]) {
       const args = parseArgs([
         'run',

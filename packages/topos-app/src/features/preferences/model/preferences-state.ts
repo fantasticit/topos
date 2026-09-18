@@ -7,6 +7,24 @@ export interface AppearanceSnapshot extends Appearance {
   readonly scheme: 'light' | 'dark';
 }
 
+/**
+ * 盘上记着的那一份外观。**每一格都是可缺的**——老版本写下的配置里没有新加的格子，
+ * 缺了就落回 `DEFAULT_APPEARANCE`，而不是让整份灌回作废。
+ *
+ * 与 `Appearance` 的差别只有两处：这里存的是 `skinId` 而不是整份皮肤（皮肤另有一条
+ * `desktop.skin.list`），以及多一个 `scheme`（那一格不属于 `Appearance`）。
+ */
+export interface StoredAppearance {
+  readonly scheme?: AppearanceSnapshot['scheme'];
+  readonly font?: string;
+  readonly typeSize?: number;
+  readonly skinId?: string;
+  readonly monoFont?: string;
+  readonly codeSize?: number;
+  readonly motion?: Appearance['motion'];
+  readonly fontSmoothing?: boolean;
+}
+
 export type PreferenceAction =
   | { readonly type: 'scheme'; readonly scheme: AppearanceSnapshot['scheme'] }
   | { readonly type: 'appearance'; readonly appearance: Partial<Appearance> }
@@ -16,12 +34,7 @@ export type PreferenceAction =
   | {
       readonly type: 'hydrate-appearance';
       readonly skins: readonly SkinManifest[];
-      readonly appearance?: {
-        readonly scheme?: AppearanceSnapshot['scheme'];
-        readonly font?: string;
-        readonly typeSize?: number;
-        readonly skinId?: string;
-      };
+      readonly appearance?: StoredAppearance;
     }
   | { readonly type: 'app-shortcuts'; readonly shortcuts: AppShortcuts }
   | {

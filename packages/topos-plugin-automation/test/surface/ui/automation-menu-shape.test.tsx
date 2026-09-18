@@ -215,7 +215,12 @@ describe('量出来的高度真的收进了面板', () => {
     const anchor = pane.querySelector('[data-automation-model]') as HTMLElement;
     fireEvent.pointerDown(pane.querySelector('[data-composer-model]')!);
     fireEvent.click(pane.querySelector('[data-composer-model]')!);
-    const panel = pane.querySelector('[data-model-menu]') as HTMLElement;
+    /*
+     * **模型面板 portal 到了 body，不在 `pane` 里面。** 浮层改走 `DocumentOverlay`
+     * 之后这一查必然落空（返回 null，读 `.style` 当场炸）。查 `document` 不是放宽：
+     * 面板仍必须存在、仍必须带着量出来的那个高度。
+     */
+    const panel = document.querySelector('[data-model-menu]') as HTMLElement;
 
     expect(panel.style.maxHeight).toBe(`${menuFloatOf(anchor).maxHeight}px`);
   });
@@ -235,9 +240,9 @@ describe('量出来的高度真的收进了面板', () => {
     );
     fireEvent.click(view.container.querySelector('[data-composer-model]')!);
 
-    expect((view.container.querySelector('[data-model-menu]') as HTMLElement).style.maxHeight).toBe(
-      '',
-    );
+    expect(
+      (view.baseElement.querySelector('[data-model-menu]') as HTMLElement).style.maxHeight,
+    ).toBe('');
   });
 });
 
@@ -279,9 +284,15 @@ describe('两条 CSS 声明还在', () => {
   });
 });
 
-/** 面板那一层的 class，用来比"这两次渲染的定位是不是同一种"。 */
-function panelClassOf(container: HTMLElement): string {
-  return container.querySelector('[data-model-menu]')?.className ?? '';
+/**
+ * 面板那一层的 class，用来比"这两次渲染的定位是不是同一种"。
+ *
+ * **查的是 `baseElement`（文档级）而不是挂载节点**：面板 portal 到了 body，查挂载节点
+ * 会对三档一律返回空串——于是三个空串塞进 `Set` 只剩一个元素，用例红在
+ * 「expected 1 to be 3」，而它想问的「三档定位是不是真不一样」根本没被问到。
+ */
+function panelClassOf(scope: HTMLElement): string {
+  return scope.querySelector('[data-model-menu]')?.className ?? '';
 }
 
 function model(placement?: 'up-end' | 'up-start' | 'down-start') {
@@ -295,7 +306,7 @@ function model(placement?: 'up-end' | 'up-start' | 'down-start') {
     />,
   );
   fireEvent.click(view.container.querySelector('[data-composer-model]')!);
-  return panelClassOf(view.container);
+  return panelClassOf(view.baseElement);
 }
 
 describe('ComposerModel 的位置参数', () => {

@@ -32,22 +32,22 @@ const FILL: Record<ColorScheme, { fill: string; fillHover: string }> = {
 /** 与 `tokens.css` 同一套 HSL 通道；antd 需要可解析色，不能写 `var(--*)`。 */
 const CHANNEL: Record<ColorScheme, Record<ThemeRole, string>> = {
   light: {
-    background: '0 0% 95%',
-    foreground: '0 0% 12%',
-    muted: '0 0% 90%',
-    accent: '0 0% 12%',
+    background: '240 6% 95%',
+    foreground: '240 6% 11%',
+    muted: '240 6% 91%',
+    accent: '240 6% 11%',
     card: '0 0% 100%',
-    border: '0 0% 92%',
-    brand: '0 0% 12%',
+    border: '240 6% 88%',
+    brand: '240 6% 11%',
   },
   dark: {
-    background: '0 0% 8%',
-    foreground: '0 0% 96%',
-    muted: '0 0% 14%',
-    accent: '0 0% 96%',
-    card: '0 0% 11%',
-    border: '0 0% 18%',
-    brand: '0 0% 96%',
+    background: '0 0% 0%',
+    foreground: '240 6% 96%',
+    muted: '240 6% 15%',
+    accent: '240 6% 96%',
+    card: '240 6% 11%',
+    border: '240 6% 20%',
+    brand: '240 6% 96%',
   },
 };
 

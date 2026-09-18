@@ -1,9 +1,19 @@
 /** 浏览器可用的知识库契约与派生索引；Markdown 文件始终是真相来源。 */
+/*
+ * 页面的元数据住在这里、不住在页面入口里：桌面端侧栏与布局要同步读它，而页面组件本身
+ * 是按需加载的（`@topos/app` 的 `plugin-surfaces.ts`）。
+ */
 export const WIKI_SURFACE = {
   id: 'wiki',
   capabilityId: 'wiki',
   title: '知识库',
   icon: 'book-open',
+  /*
+   * **贴边**：这一屏是一张自带分栏的工作台（目录树 / 分隔线 / 阅读区各有各的内边距），
+   * 外面再套一圈页边距就成了"框里又一个框"——分隔线两头悬空，阅读区反倒更窄。
+   * 内边距由 `wiki-pane.module.css` 自己出。
+   */
+  flush: true,
 } as const;
 
 export interface WikiFile {

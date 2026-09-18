@@ -5,10 +5,11 @@ import { message } from 'antd';
 import { afterEach, expect, it, vi } from 'vitest';
 
 afterEach(cleanup);
-it('设置快捷键连接到真实设置窗口', () => {
+it('设置快捷键连接到真实设置窗口', async () => {
   render(<App initial={initialState()} />);
   fireEvent.keyDown(window, { key: ',', code: 'Comma', ctrlKey: true });
-  expect(document.querySelector('[data-overlay="settings"]')).not.toBeNull();
+  // 设置页按需加载（`lazy-overlays.tsx`），打开之后要等它加载完。
+  await waitFor(() => expect(document.querySelector('[data-overlay="settings"]')).not.toBeNull());
 });
 
 it.each(['queued', 'needs-input'] as const)('任务处于 %s 时输入框外也可以停止', async (phase) => {

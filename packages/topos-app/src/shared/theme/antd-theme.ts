@@ -47,9 +47,17 @@ export function antdTheme(
        * 它们的圆角此前全是 antd 缺省的 8px，而自绘的浮层写着 12–14px——同一屏上两种
        * 圆角语言，看起来像两个产品拼起来的。三档与 `tokens.css` 的 `--radius-*` 对齐。
        */
-      borderRadius: 8,
-      borderRadiusLG: 14,
-      borderRadiusSM: 6,
+      borderRadius: 10,
+      borderRadiusLG: 18,
+      borderRadiusSM: 8,
+      /*
+       * **控件高度五档**，与 `tokens.css` 的 `--control-h-*` 同源：
+       * HIG 的 Mini / Small / Medium / Large / X-Large。antd 只认三档，
+       * 另外两档由 `ui-material.css` 按 `data-size` 补。
+       */
+      controlHeightSM: 28,
+      controlHeight: 32,
+      controlHeightLG: 40,
       /*
        * 浮层的投影。暗色下要更狠：黑底上的黑影等于没有投影，而没有投影的浮层会和
        * 底下的内容糊成一片（`boxShadowSecondary` 是 Modal / Drawer 那一档用的）。
@@ -60,6 +68,11 @@ export function antdTheme(
         : '0 18px 48px rgba(0, 0, 0, 0.14), 0 4px 12px rgba(0, 0, 0, 0.06)',
       fontFamily: 'var(--font), ui-sans-serif, system-ui, sans-serif',
       fontSize: typeSize,
+      motionDurationFast: '0.16s',
+      motionDurationMid: '0.22s',
+      motionDurationSlow: '0.22s',
+      motionEaseOut: 'cubic-bezier(0.16, 1, 0.3, 1)',
+      motionEaseInOut: 'cubic-bezier(0.4, 0, 1, 1)',
     },
     components: componentTokens(surface, layoutBg, bodyBg),
   };
@@ -114,24 +127,38 @@ function componentTokens(
       headerBg: surface.card,
       footerBg: surface.card,
       // 对话框比其余浮层再大一档圆角：它是这一刻唯一在前台的东西。
-      borderRadiusLG: 18,
+      borderRadiusLG: 20,
     },
     Dropdown: {
       colorBgElevated: surface.card,
-      borderRadiusLG: 12,
+      borderRadiusLG: 14,
     },
     Card: {
-      borderRadiusLG: 12,
+      borderRadiusLG: 14,
     },
     Popover: {
       colorBgElevated: surface.card,
-      borderRadiusLG: 12,
+      borderRadiusLG: 14,
     },
     Tooltip: {
-      borderRadius: 8,
+      borderRadius: 10,
+      /*
+       * **底色与文字交还给 antd**（只改圆角）。
+       *
+       * 这里此前压着 `colorBgSpotlight: surface.card` 与
+       * `colorTextLightSolid: surface.foreground`，理由是"提示框采用普通实色表面"
+       * ——那是当初把整套浮层改成实色时顺手改的，而**提示条不属于那一类**。
+       *
+       * 后果实测：亮色档底 `rgb(255,255,255)`、字 `rgb(26,26,30)`，提示条成了一张
+       * 小白卡片；暗色档底 `rgb(26,26,30)`，与页面背景逐值相同，等于看不见。
+       *
+       * 提示条是这一屏**唯一刻意反色**的浮层：它靠与底下界面相反的明度把自己拔出来，
+       * 而不是靠一圈边与一层影。把它归进"和别的浮层同一种表面"，就是把它唯一的分离
+       * 手段拿走。`colorBgSpotlight` 是 antd 专门为它留的那一格，让那一格自己说话。
+       */
     },
     Tag: {
-      borderRadiusSM: 6,
+      borderRadiusSM: 8,
     },
     Segmented: {
       itemSelectedBg: surface.muted,

@@ -231,6 +231,9 @@
  * 写 `border: 0` 的话 antd 6 会在 hover 时用 shorthand 把 1px 加回来，盒模型抖一下。
  */
 .disclosure {
+  transition:
+    background-color var(--motion),
+    color var(--motion);
   align-self: flex-start;
   margin: 0;
   padding: 2px 8px;
@@ -261,8 +264,25 @@
   transform: rotate(90deg);
 }
 
+/*
+ * 各次记录那一段。**高度靠 `grid-template-rows: 0fr → 1fr`**，不靠 `max-height`
+ * 猜一个够大的数：猜小了记录多时被裁掉，猜大了收起那一下先空跑一段。方向一律向下
+ * ——那枚展开键本身位置不动，收回时视线回得去。
+ */
+.occurrenceBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.group[data-occurrences-open='true'] .occurrenceBody {
+  grid-template-rows: 1fr;
+}
+
+/* 裁剪层：0fr 那一格把它压成 0 高，这一圈负责把内容收干净。 */
 .occurrences {
   display: flex;
+  overflow: hidden;
   flex-direction: column;
   border-top: 1px solid hsl(var(--foreground) / 0.1);
 }
@@ -292,6 +312,9 @@
  * 屏幕上只留前 8 位，完整值在 `title` 与剪贴板里（`RunIdChip.tsx`）。
  */
 .idChip {
+  transition:
+    background-color var(--motion),
+    color var(--motion);
   flex: 0 0 auto;
   margin: 0;
   padding: 2px 8px;
@@ -393,6 +416,7 @@
 }
 
 .call {
+  transition: background-color var(--motion);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -440,4 +464,18 @@
   color: hsl(var(--danger));
   font-size: var(--fs-sm);
   line-height: 1.6;
+}
+
+/*
+ * **减少动态效果：只停过渡，不改结果。** 展开后的结构与不减少时逐字相同；
+ * 「这一组是开是合」仍由箭头方向、那枚键上的文字与记录在不在场读得出来。
+ * 不写 0ms 的 transition 假装还有过渡。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .occurrenceBody,
+  .chevron,
+  .disclosure,
+  .row {
+    transition: none;
+  }
 }

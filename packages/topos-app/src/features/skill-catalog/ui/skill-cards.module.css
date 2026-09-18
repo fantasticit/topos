@@ -8,7 +8,7 @@
   position: relative;
   min-width: 0;
   border: 1px solid hsl(var(--border));
-  border-radius: 16px;
+  border-radius: var(--radius-panel);
   background: hsl(var(--card));
   transition:
     border-color var(--motion),
@@ -34,7 +34,9 @@
   padding: 22px;
   border: var(--ant-btn-border-width) var(--ant-btn-border-style) transparent;
   border-radius: inherit;
-  background: transparent;
+  /* 底色在外层 `.card` 上，这一层自己是透明的；hover 时也维持这个值（见文件末尾那段）。 */
+  --card-surface-bg: transparent;
+  background: var(--card-surface-bg);
   color: hsl(var(--foreground));
   text-align: left;
   font: inherit;
@@ -125,6 +127,8 @@
   background: hsl(var(--foreground) / 0.045);
   color: hsl(var(--foreground));
   cursor: pointer;
+  /* hover 只加深底色（下面 `.use:hover`），因此只过渡 background-color；就地反馈走 --motion。 */
+  transition: background-color var(--motion);
 }
 
 .use:hover {
@@ -145,8 +149,19 @@
   }
 }
 
+/*
+ * **这里不写 `background`。**
+ *
+ * 曾经写过，而且一个像素都没生效：这条选择器是 0-4-0，`ui-material.css` 那条
+ * `:root .ant-btn-text:not(:disabled):not(.ant-btn-disabled):hover` 也是 0-4-0，
+ * 平手时后进场的赢——实测 hover 之后这颗按钮的 `backgroundColor` 仍是
+ * `rgba(26, 26, 30, 0.04)`，整张卡照样变灰。**一条永远赢不了的规则比没有更糟**，
+ * 它让人以为这件事已经有人在守。
+ *
+ * 现在由 `.detail` 上的 `data-card-surface` 标记 + `ui-material.css` 那条 0-6-0
+ * 的例外接管，静止态的底色从下面的 `--card-surface-bg` 取。
+ */
 .detail:global(.ant-btn):not(:disabled):hover,
 .detail:global(.ant-btn):not(:disabled):active {
-  background: transparent;
   color: hsl(var(--foreground));
 }

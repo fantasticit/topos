@@ -17,6 +17,7 @@ import type { InputResponder, Tool, ToolContext } from '@topos/core';
 
 import {
   APP_THEME_CHOICES,
+  CODE_SIZE_MAX,
   THEME_TYPOGRAPHY_TOOL_NAME,
   TYPE_SIZE_MAX,
   TYPE_SIZE_MIN,
@@ -175,5 +176,166 @@ describe('改不动的那几种', () => {
     expect(result.ok).toBe(false);
     expect(one.asked).toEqual([]);
     expect(readAppearance(one.home)).toEqual({});
+  });
+});
+
+/**
+ * 界面「外观」页后来长出四格（等宽字体、代码字号、减少动态效果、字体平滑）。
+ * **模型改得动它们，否则用户嘴上说的那半个界面模型碰不到**——而这几格恰恰是
+ * 「代码有点小」「动画太多了」这类最常被说出口的诉求。
+ */
+describe('后加的那四格', () => {
+  it('四格一起给，一起落盘', async () => {
+    const one = await harness('yes');
+
+    const result = await one.tool.execute(
+      {
+        monoFont: 'Fira Code, monospace',
+        codeSize: 15,
+        motion: 'reduce',
+        fontSmoothing: false,
+      },
+      WRITABLE,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(readAppearance(one.home)).toEqual({
+      monoFont: 'Fira Code, monospace',
+      codeSize: 15,
+      motion: 'reduce',
+      fontSmoothing: false,
+    });
+  });
+
+  /** 代码字号与正文字号是两格：改一格不该动另一格，否则「代码小一点」会把整屏缩掉。 */
+  it('代码字号不碰正文字号', async () => {
+    const one = await harness('yes');
+    await one.tool.execute({ typeSize: 18 }, WRITABLE);
+
+    await one.tool.execute({ codeSize: 11 }, WRITABLE);
+
+    expect(readAppearance(one.home)).toEqual({ typeSize: 18, codeSize: 11 });
+  });
+
+  /** 越界是**拒绝不是夹紧**，与正文字号同一条：夹紧之后模型会以为自己设成了那个数。 */
+  it('代码字号越界当场拒绝，且一个字都不落盘', async () => {
+    const one = await harness('yes');
+
+    const result = await one.tool.execute({ codeSize: CODE_SIZE_MAX + 1 }, WRITABLE);
+
+    expect(result.ok).toBe(false);
+    expect(readAppearance(one.home)).toEqual({});
+  });
+
+  it('认不出来的 motion 取值当场拒绝', async () => {
+    const one = await harness('yes');
+
+    const result = await one.tool.execute({ motion: 'always' }, WRITABLE);
+
+    expect(result.ok).toBe(false);
+    expect(readAppearance(one.home)).toEqual({});
+  });
+
+  /**
+   * **一项坏就整次拒绝**，不做"能改几格算几格"：部分落盘之后模型收到的是一次失败，
+   * 而盘上已经变了——它下一轮会按"没改成"去重试，把用户的界面改两遍。
+   */
+  it('一项坏掉时，同一次调用里好的那几项也不落盘', async () => {
+    const one = await harness('yes');
+
+    const result = await one.tool.execute(
+      { monoFont: 'Fira Code, monospace', codeSize: 999 },
+      WRITABLE,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(readAppearance(one.home)).toEqual({});
+  });
+
+  /** 问用户那句话里**不许出现字段名**（`rules/user-facing-copy.md`）。 */
+  it('问句里说的是人话，不是字段名', async () => {
+    const one = await harness('yes');
+
+    await one.tool.execute({ fontSmoothing: false, codeSize: 12 }, WRITABLE);
+
+    expect(one.asked[0]).not.toMatch(/fontSmoothing|codeSize/);
+  });
+});
+
+/**
+ * **入参根本不是一个对象**——模型把参数发成了字符串、数组或 `null`。
+ *
+ * 这几条不是补覆盖率凑数：三个取值函数（字体、字号、布尔项）各自都先判一次
+ * 「这是不是一个对象」，而那一支此前一条用例都没走到过。走不到的分支等于没有人知道
+ * 它返回什么——而它返回什么决定了这里是**当作"一项都没给"**（于是什么都不改、
+ * 也不该弹确认框），还是抛一个模型读不懂的错。
+ */
+describe('入参不是对象', () => {
+  for (const [label, input] of [
+    ['字符串', 'typeSize=20'],
+    ['数组', [20]],
+    ['null', null],
+    ['数字', 20],
+  ] as const) {
+    it(`${label}：当作一项都没给，不改、不问`, async () => {
+      const one = await harness('yes');
+
+      const result = await one.tool.execute(input, WRITABLE);
+
+      /* 一项都没给 → 拒绝，且**没有弹过确认框**：没有要点头的东西。 */
+      expect(result.ok).toBe(false);
+      expect(one.asked).toHaveLength(0);
+      expect(one.applied).toHaveLength(0);
+    });
+  }
+});
+
+/**
+ * **确认框里那句话，两种取值各说各的。**
+ *
+ * 用户就是读着那一句点的头，所以「打开」与「关掉」、「始终减少」与「跟随系统」
+ * 必须各自说得出来——两支里只要有一支从没走到过，就等于有一半的同意是在一句没人读过的
+ * 话上给的。此前只有 `reduce` 与 `true` 那两支被走到。
+ *
+ * 断的是**两句话不一样**，不是某句话的字面（`topos/no-presentation-assertion`：
+ * 不断文案）。
+ */
+describe('确认框那句话', () => {
+  it('减少动态效果：两个取值给出两句不同的话', async () => {
+    const off = await harness('yes');
+    await off.tool.execute({ motion: 'system' }, WRITABLE);
+    const on = await harness('yes');
+    await on.tool.execute({ motion: 'reduce' }, WRITABLE);
+
+    expect(off.asked).toHaveLength(1);
+    expect(on.asked).toHaveLength(1);
+    expect(off.asked[0]).not.toBe(on.asked[0]);
+  });
+
+  it('开关项：打开与关掉给出两句不同的话', async () => {
+    const off = await harness('yes');
+    await off.tool.execute({ fontSmoothing: false }, WRITABLE);
+    const on = await harness('yes');
+    await on.tool.execute({ fontSmoothing: true }, WRITABLE);
+
+    expect(off.asked).toHaveLength(1);
+    expect(on.asked).toHaveLength(1);
+    expect(off.asked[0]).not.toBe(on.asked[0]);
+  });
+
+  /**
+   * 盘上已经有值时，那句话要说得出**从什么改成什么**；没有值时只说改成什么。
+   * 两支都得走到——「从 undefined 改成 20」是这一支最容易写出来的假话。
+   */
+  it('已有取值时说得出改前改后，没有取值时不编一个出来', async () => {
+    const fresh = await harness('yes');
+    await fresh.tool.execute({ typeSize: 20 }, WRITABLE);
+    const first = fresh.asked[0] ?? '';
+
+    await fresh.tool.execute({ typeSize: 22 }, WRITABLE);
+    const second = fresh.asked[1] ?? '';
+
+    expect(first).not.toBe(second);
+    expect(second.includes('20')).toBe(true);
   });
 });

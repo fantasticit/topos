@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button, Input } from 'antd';
-import { Search, Settings2 } from 'lucide-react';
+import { MagnifyingGlass, Sliders } from '@phosphor-icons/react';
 
 import { matchingSkills, type LaunchpadAsset } from '../model/launchpad-asset.js';
 import {
@@ -34,7 +34,7 @@ export function SkillPicker(props: {
     >
       <Input
         className={styles.search ?? ''}
-        prefix={<Search size={14} />}
+        prefix={<MagnifyingGlass size={14} />}
         value={props.query}
         data-skill-search="true"
         onChange={(event) => {
@@ -85,7 +85,7 @@ export function SkillPicker(props: {
           type="text"
           htmlType="button"
           data-skill-manage="true"
-          icon={<Settings2 size={14} />}
+          icon={<Sliders size={14} />}
           onClick={props.onManage}
         >
           管理技能

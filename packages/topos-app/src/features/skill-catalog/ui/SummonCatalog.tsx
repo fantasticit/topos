@@ -1,6 +1,6 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Button, Card } from 'antd';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { BRAND_NAME } from '../../../shared/lib/brand.js';
@@ -55,14 +55,17 @@ export function SummonCatalogPane(props: {
 }) {
   const [category, setCategory] = useState<string>(ALL);
   const [openId, setOpenId] = useState<string | null>(null);
-  const categories = categoriesOf(props.cards);
+  // 分类与筛选按输入记住：目录页随根组件每帧重渲，而卡片可能上百张。
+  const categories = useMemo(() => categoriesOf(props.cards), [props.cards]);
   /*
    * **选中的那一档消失了就退回「全部」**，不是留在一个空网格上：目录会随装了什么包
    * 而变，而"我明明选了设计那一档，现在一张卡都没有"读不出是筛没了还是包没了。
    */
   const active = categories.some((one) => one.id === category) ? category : ALL;
-  const scoped = active === ALL ? props.cards : cardsInCategory(props.cards, active);
-  const visible = scoped.filter((one) => summonMatches(one, props.query));
+  const visible = useMemo(() => {
+    const scoped = active === ALL ? props.cards : cardsInCategory(props.cards, active);
+    return scoped.filter((one) => summonMatches(one, props.query));
+  }, [active, props.cards, props.query]);
   const open = visible.find((one) => one.id === openId);
   return (
     <div className={styles.catalog}>

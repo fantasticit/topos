@@ -1,5 +1,5 @@
 import { Button, Card, Input, Select } from 'antd';
-import { Search, Wrench } from 'lucide-react';
+import { MagnifyingGlass, Wrench } from '@phosphor-icons/react';
 import type { KeyboardEvent } from 'react';
 
 import { type AssetKind } from '@/features/skill-catalog/model/asset-types.js';
@@ -76,7 +76,7 @@ export function CatalogTools(props: {
         <div className={styles.toolsSearch}>
           <Input
             allowClear
-            prefix={<Search size={14} />}
+            prefix={<MagnifyingGlass size={14} />}
             placeholder={props.tab === 'skills' ? '搜索技能' : '搜索专家'}
             aria-label={props.tab === 'skills' ? '搜索技能' : '搜索专家'}
             data-asset-search="true"

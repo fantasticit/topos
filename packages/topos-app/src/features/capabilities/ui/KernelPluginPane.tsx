@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { ShieldAlert } from 'lucide-react';
+import { ShieldWarning } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -144,7 +144,7 @@ export function KernelPluginPane(props: {
     <section className={styles.wrap} data-kernel-plugins="true">
       <header className={styles.groupHead}>
         <span className={styles.groupIcon} aria-hidden="true">
-          <ShieldAlert size={14} />
+          <ShieldWarning size={14} />
         </span>
         <span className={styles.groupTitle}>内核级插件</span>
         <span className={styles.groupHint}>

@@ -6,6 +6,7 @@
  */
 import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { useState } from 'react';
 
 import { usePaneResize, type PaneResizeOptions } from '@/shared/ui/use-pane-resize.js';
 
@@ -207,5 +208,42 @@ describe('可拖的分隔条', () => {
     act(() => notifyResize?.());
 
     expect(bar().getAttribute('aria-valuemax')).toBe('592');
+  });
+});
+
+/*
+ * **渲染期不读布局。** 对话区那一份挂在每帧都重渲的树上：渲染里读 `clientWidth`，只要
+ * 上一帧的提交改过 DOM，就会逼浏览器当场把整条转录排一遍版。读屏要的两个数取观察器
+ * 已经量好的那一份；拖动那一刻照旧现读（那是"慢一拍"真正要防的地方）。
+ */
+describe('渲染期不读布局', () => {
+  it('父组件重渲时一次都不读容器与面板的宽度', () => {
+    let reads = 0;
+    let rerenderFixture = (): void => undefined;
+    function Parent() {
+      const [tick, setTick] = useState(0);
+      rerenderFixture = () => setTick((value) => value + 1);
+      return (
+        <div data-tick={tick}>
+          <Fixture />
+        </div>
+      );
+    }
+    render(<Parent />);
+    for (const node of [content(), screen.getByTestId('pane')]) {
+      Object.defineProperty(node, 'clientWidth', {
+        configurable: true,
+        get: () => {
+          reads += 1;
+          return 1200;
+        },
+      });
+    }
+    act(() => notifyResize?.());
+    reads = 0;
+    act(() => rerenderFixture());
+    act(() => rerenderFixture());
+    expect(reads).toBe(0);
+    expect(bar().getAttribute('aria-valuemax')).toBe('792');
   });
 });

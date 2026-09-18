@@ -257,7 +257,7 @@ describe('铺出来的包树', () => {
    * 的用例守着——**判据从一个写死的路径换成了一条从依赖表推出来的规则，更硬不是更松**。
    */
   it('后台服务不携带浏览器依赖，文件数和体积保持在分发预算内', () => {
-    for (const name of ['antd', 'streamdown', 'lucide-react']) {
+    for (const name of ['antd', 'streamdown', '@phosphor-icons/react']) {
       expect(existsSync(path.join(staged, 'node_modules', name))).toBe(false);
     }
     const files = readdirSync(staged, { recursive: true, withFileTypes: true }).filter((entry) =>

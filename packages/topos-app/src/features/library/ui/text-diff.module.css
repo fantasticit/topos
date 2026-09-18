@@ -35,6 +35,7 @@
   padding-inline: 6px;
   text-align: end;
   color: hsl(var(--subtle));
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -43,6 +44,7 @@
   width: 1.6em;
   text-align: center;
   color: hsl(var(--subtle));
+  -webkit-user-select: none;
   user-select: none;
 }
 

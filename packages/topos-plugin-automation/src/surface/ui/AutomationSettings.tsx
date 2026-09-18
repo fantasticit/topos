@@ -1,0 +1,285 @@
+import { ConnectorDeliveryField } from '@topos/ui/features/connectors/index.js';
+import { type ConnectorPort } from '@topos/ui/features/connectors/model/index.js';
+import { Input, Radio, Select, Switch } from 'antd';
+import { useState } from 'react';
+
+import { cx } from '@topos/ui/shared/lib/cx.js';
+import {
+  AUTOMATION_APPROVED_MODE_FIELD,
+  AUTOMATION_APPROVED_MODE_OPTIONS,
+  type AutomationDraft,
+  type AutomationIssue,
+  type AutomationIssueField,
+} from '../model/automation-draft.js';
+import { defaultTimeZones } from '../model/automation-time.js';
+import { AutomationDate, AutomationField, AutomationIssueText } from './AutomationField.js';
+import { AutomationSchedule } from './AutomationSchedule.js';
+import styles from './automation-editor.module.css';
+
+type Patch = (next: Partial<AutomationDraft>) => void;
+type IssueOf = (field: AutomationIssueField) => AutomationIssue | undefined;
+
+/**
+ * 编辑页右边那一栏：**这条任务什么时候跑、能做什么**。
+ *
+ * 分成几块，每块一个标题——它们是并列的决定，不是一串表单行。左边那一栏是正文，
+ * 这里是正文的属性；两栏并排之后这张表从一屏半压回一屏，而**一格都没有被折叠掉**。
+ */
+export function AutomationSettings(props: {
+  value: AutomationDraft;
+  connectors?: ConnectorPort | undefined;
+  timeZones?: readonly string[] | undefined;
+  issueOf: IssueOf;
+  patch: Patch;
+}) {
+  const { value, issueOf, patch } = props;
+  return (
+    <div className={cx(styles.rail)}>
+      <RailBlock title="计划时间">
+        <AutomationSchedule value={value} issueOf={issueOf} onPatch={patch} />
+        <TimeZoneField
+          value={value}
+          zones={props.timeZones}
+          issue={issueOf('timeZone')}
+          patch={patch}
+        />
+        <EffectiveRangeField value={value} issueOf={issueOf} patch={patch} />
+      </RailBlock>
+
+      <RailBlock title={AUTOMATION_APPROVED_MODE_FIELD}>
+        <ApprovedModeField value={value} issue={issueOf('approvedMode')} patch={patch} />
+      </RailBlock>
+
+      <RailBlock title="运行">
+        <SwitchRow
+          label="启用"
+          hint="停用后这条定时任务的配置会完整保留，但不会进入执行计划。您也可以在「定时任务」列表中随时启用或停用它。"
+          field="enabled"
+          hook="data-automation-enabled-switch"
+          checked={value.enabled}
+          onChange={(enabled) => {
+            patch({ enabled });
+          }}
+        />
+        <AutomationField
+          label="宽限窗（秒）"
+          hint="后台服务在计划时刻之后的这段时间内启动，本次仍会执行；超出则记为已跳过，不会补执行。"
+          issue={issueOf('graceSeconds')}
+        >
+          <Input
+            data-automation-grace="true"
+            aria-label="宽限窗（秒）"
+            className={cx(styles.narrow)}
+            value={value.graceSeconds}
+            onChange={(event) => {
+              patch({ graceSeconds: event.currentTarget.value });
+            }}
+          />
+        </AutomationField>
+        <ConnectorDeliveryField
+          port={props.connectors}
+          workspaceId={value.workspaceId}
+          value={value.deliveryTarget}
+          onChange={(deliveryTarget) => patch({ deliveryTarget })}
+        />
+      </RailBlock>
+    </div>
+  );
+}
+
+function RailBlock(props: { title: string; children: React.ReactNode }) {
+  return (
+    <section className={cx(styles.railBlock)}>
+      <h3 className={cx(styles.railTitle)}>{props.title}</h3>
+      {props.children}
+    </section>
+  );
+}
+
+/**
+ * 一行开关：名字在左、一句话在下、开关在右。
+ *
+ * 开关这一类控件的标题与说明**必须与开关同处一行**，否则用户要在两个方向上找对应关系。
+ */
+function SwitchRow(props: {
+  label: string;
+  hint: string;
+  field: string;
+  hook: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <div className={cx(styles.switchRow)} data-automation-field={props.field}>
+      <div className={cx(styles.switchSay)}>
+        <span className={cx(styles.label)}>{props.label}</span>
+        <span className={cx(styles.hint)}>{props.hint}</span>
+      </div>
+      <Switch
+        {...{ [props.hook]: 'true' }}
+        aria-label={props.label}
+        checked={props.checked}
+        onChange={props.onChange}
+      />
+    </div>
+  );
+}
+
+/**
+ * 预批准档。
+ *
+ * 每一档都带着**它允许这条任务在无人看管时做什么**那一句——一个档位名解决不了这个问题，
+ * 而这一格是用户唯一一次判断"让它自己跑到哪一步"的机会。
+ */
+function ApprovedModeField(props: {
+  value: AutomationDraft;
+  issue: AutomationIssue | undefined;
+  patch: Patch;
+}) {
+  return (
+    <>
+      <p className={cx(styles.hint)}>
+        定时任务在无人看管时运行，无法在运行过程中向您请求授权。此处选定的范围就是它运行时的上限；需要完整系统权限的操作只能由您在提交某一次运行时当场选择，不能预先批准。
+      </p>
+      <Radio.Group
+        value={props.value.approvedMode}
+        onChange={(event) => {
+          props.patch({ approvedMode: String(event.target.value) });
+        }}
+      >
+        <div className={cx(styles.modes)}>
+          {AUTOMATION_APPROVED_MODE_OPTIONS.map((option) => (
+            <div
+              key={option.value}
+              className={cx(
+                styles.mode,
+                props.value.approvedMode === option.value && styles.modeCurrent,
+              )}
+              data-automation-mode-option={option.value}
+            >
+              <Radio value={option.value}>{option.label}</Radio>
+              <p className={cx(styles.modeDetail)} data-automation-mode-detail="true">
+                {option.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+      </Radio.Group>
+      <AutomationIssueText issue={props.issue} />
+    </>
+  );
+}
+
+/**
+ * 生效日期区间。
+ *
+ * ## 为什么前面有一个开关
+ *
+ * 「始终生效」是绝大多数任务的答案，而它此前要靠**两格空日期**表达——一个用户读不出
+ * 结论的形态（两格空的日历，谁知道是"没设"还是"忘了设"）。开关把那个结论摆到明处：
+ * 关着就是始终生效，打开才有区间要填。关上时把两端清空，因为那正是"不设区间"的意思。
+ *
+ * **开关的初值由值决定**：一份已经带着区间的任务打开时它是开的，包括那个区间被手工
+ * 改坏的情形——否则那条反馈会指着一格屏幕上根本不存在的控件。
+ *
+ * ## 它交出来的是**日历上的一天**，不是一个时刻
+ *
+ * 换算只经 `pickerDateOf` / `pickedDateTextOf` 这一对（民用字段进、民用字段出，
+ * 一次都不碰 epoch）。这一格与「时区」那一格因此互不相干：日子由用户在这里指，
+ * 那一天按哪里的钟点开始由 `task.timeZone` 说了算。
+ */
+function EffectiveRangeField(props: { value: AutomationDraft; issueOf: IssueOf; patch: Patch }) {
+  const { value, issueOf, patch } = props;
+  const [ranged, setRanged] = useState(value.fromDate !== '' || value.untilDate !== '');
+  const open = ranged || value.fromDate !== '' || value.untilDate !== '';
+  return (
+    <div className={cx(styles.section)}>
+      <SwitchRow
+        label="设置生效区间"
+        hint="关闭表示这条任务始终生效；打开后可以指定它从哪天开始、到哪天为止。"
+        field="effective-range"
+        hook="data-automation-range-switch"
+        checked={open}
+        onChange={(next) => {
+          setRanged(next);
+          if (!next) {
+            patch({ fromDate: '', untilDate: '' });
+          }
+        }}
+      />
+      {!open ? null : (
+        <>
+          <div className={cx(styles.row)}>
+            <AutomationField
+              label="生效日期"
+              optional
+              issue={issueOf('fromDate')}
+              className={cx(styles.rowItem)}
+            >
+              <AutomationDate
+                hook="data-automation-from"
+                label="生效日期"
+                value={value.fromDate}
+                onPick={(next) => {
+                  patch({ fromDate: next });
+                }}
+              />
+            </AutomationField>
+            <AutomationField
+              label="结束日期"
+              optional
+              issue={issueOf('untilDate')}
+              className={cx(styles.rowItem)}
+            >
+              <AutomationDate
+                hook="data-automation-until"
+                label="结束日期"
+                value={value.untilDate}
+                onPick={(next) => {
+                  patch({ untilDate: next });
+                }}
+              />
+            </AutomationField>
+          </div>
+          <AutomationIssueText issue={issueOf('effectiveRange')} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 时区。
+ *
+ * **草稿里那个值即便不在表上也要摆得出来**：一份手工改过的任务文档可能带着一个
+ * 拼错的时区名，而这一格正是让用户看见并改掉它的地方——从表里消失只会让那份文档
+ * 在每次保存时被悄悄换成另一个时区。
+ */
+function TimeZoneField(props: {
+  value: AutomationDraft;
+  zones: readonly string[] | undefined;
+  issue: AutomationIssue | undefined;
+  patch: Patch;
+}) {
+  const known = props.zones ?? defaultTimeZones();
+  const current = props.value.timeZone;
+  const zones = current === '' || known.includes(current) ? known : [current, ...known];
+  return (
+    <AutomationField
+      label="时区"
+      hint="周期与单次两档的时刻都按这个时区解释，与运行这条任务的机器所在时区无关。"
+      issue={props.issue}
+    >
+      <Select
+        data-automation-timezone="true"
+        showSearch
+        placeholder="选择一个时区"
+        value={current === '' ? undefined : current}
+        options={zones.map((zone) => ({ value: zone, label: zone }))}
+        onChange={(next: string | undefined) => {
+          props.patch({ timeZone: next ?? '' });
+        }}
+      />
+    </AutomationField>
+  );
+}

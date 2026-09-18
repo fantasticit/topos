@@ -205,7 +205,10 @@ describe('界面接线宿主', () => {
     expect(document.querySelector('[data-answer-allow]')).not.toBeNull();
     release();
     await waitUntil(() => document.querySelector('[data-answer-allow]') === null);
-    expect(document.querySelector('[data-request="apx"] button')).toBeNull();
+    // 展开正文那枚键不算作答控件：判据是除它以外转录里一个可点的东西都没有。
+    expect(
+      document.querySelector('[data-request="apx"] button:not([data-request-disclosure])'),
+    ).toBeNull();
   });
 
   it('选完之后转录里的提问卡片写上用户选了什么', async () => {

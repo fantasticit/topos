@@ -96,7 +96,31 @@ const ALLOW = [
   '@topos/plugin-team',
   'antd',
   'dayjs',
-  'lucide-react',
+  /*
+   * 图标：**Phosphor 是唯一一套，lucide 已下线。**
+   *
+   * 换掉 lucide 的理由不是长相，是**结构**：Phosphor 有六档字重与 `fill` 变体，
+   * 而 lucide 是固定描边的几何图形。苹果在侧栏与标签栏用 `.fill` 表达选中——
+   * 那是「状态不只靠颜色」的标准做法，用加重描边近似的话，「更粗」与「字重更重」
+   * 在视觉上是同一个信号，区分度弱得多。
+   *
+   * 迁移覆盖 5 个包、111 个文件、135 个图标，映射逐条对着 Phosphor 的真实导出核过。
+   * **两套并存过一小段**（只在导航层试点），那不是终态，现在全仓只剩这一套。
+   *
+   * `@topos/experts` 不在迁移范围内：那是照抄进来的第三方资产。
+   */
+  '@phosphor-icons/react',
+
+  /*
+   * `mermaid` / `shiki`：**两份插件接口由本包自己实现**（`shared/ui/lazy-mermaid-plugin.ts`、
+   * `lazy-code-plugin.ts`），好让 mermaid 与 shiki 核心画图 / 上色时才加载。原插件包在
+   * 文件开头静态引入它们，于是一共约 820 KB（未压缩）进了首屏主包，而多数会话用不上。
+   * 版本对齐原插件包已经解析的那一份，没有多装任何东西——pnpm 的严格 `node_modules`
+   * 下不抬成直接依赖就 `import` 不到。
+   */
+  'mermaid',
+  'shiki',
+
   'react',
   'react-dom',
   'streamdown',
@@ -218,6 +242,12 @@ describe('依赖与层边界', () => {
       // 协作页入口的模块图只有 React、UI 组件与宿主 RPC 契约，不引入 `./node`。
       '@topos/plugin-team/surface/entry.js',
       '@topos/plugin-wiki/browser',
+      /*
+       * 插件页的**元数据**（名字、图标、布局）取这两个 `browser` 出口：文件里一个 import
+       * 都没有，是纯常量。页面组件本身按需加载（`app/routing/plugin-surfaces.ts`）。
+       */
+      '@topos/plugin-team/browser',
+      '@topos/plugin-automation/browser',
       '@topos/plugin-wiki/surface/entry.js',
       '@topos/plugin-automation/surface/entry.js',
       '@topos/plugin-automation/surface/diagnostics/entry.js',

@@ -1,5 +1,5 @@
 import { Button, Input } from 'antd';
-import { ArrowRight, Bot, Check, Cpu, FolderOpen } from 'lucide-react';
+import { ArrowRight, Check, Cpu, FolderOpen, Robot } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { ModelCenter } from '@/features/models/index.js';
@@ -105,7 +105,7 @@ const TONES: Readonly<Record<OnboardingStep, string>> = {
 
 function StepIcon(props: { step: OnboardingStep }) {
   if (props.step === 'name') {
-    return <Bot size={20} />;
+    return <Robot size={20} />;
   }
   if (props.step === 'workspace') {
     return <FolderOpen size={20} />;

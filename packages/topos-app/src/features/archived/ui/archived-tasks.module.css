@@ -61,6 +61,7 @@
 }
 
 .row {
+  transition: background-color var(--motion);
   display: flex;
   align-items: center;
   gap: 14px;
@@ -182,6 +183,7 @@
  * 比不改还差——是这枚按钮所有状态里最糟的一档。
  */
 .undo {
+  transition: color var(--motion);
   color: hsl(var(--tone-blue));
 }
 

@@ -1,5 +1,5 @@
 import { Button, Input } from 'antd';
-import { FolderOpen, X } from 'lucide-react';
+import { FolderOpen, X } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 

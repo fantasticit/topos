@@ -17,7 +17,7 @@
  * 文案也据此写：说的是"没有加载出来"，不是"那个服务停了"。
  */
 import { Button } from 'antd';
-import { ExternalLink, RotateCw, TriangleAlert, X } from 'lucide-react';
+import { ArrowClockwise, ArrowSquareOut, Warning, X } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { desktopOpenerOf, openExternalLink } from '@/platform/desktop/open-link.js';
@@ -115,7 +115,7 @@ export function PagePreviewPane(props: {
             size="small"
             aria-label="重新加载网页"
             title="重新加载"
-            icon={<RotateCw size={15} />}
+            icon={<ArrowClockwise size={15} />}
             onClick={() => setAttempt((value) => value + 1)}
           />
           {externalOpener === undefined ? null : (
@@ -124,7 +124,7 @@ export function PagePreviewPane(props: {
               size="small"
               aria-label="在系统浏览器中打开"
               title="在系统浏览器中打开"
-              icon={<ExternalLink size={15} />}
+              icon={<ArrowSquareOut size={15} />}
               onClick={() => externalOpener(url)}
             />
           )}
@@ -160,7 +160,7 @@ export function PagePreviewPane(props: {
         {state === 'failed' ? (
           <div className={styles.state} data-page-failed="true">
             <span className={styles.mark}>
-              <TriangleAlert size={16} aria-hidden />
+              <Warning size={16} aria-hidden />
             </span>
             <strong>这个网页没有加载出来</strong>
             <p>

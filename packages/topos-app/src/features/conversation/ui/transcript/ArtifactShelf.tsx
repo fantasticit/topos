@@ -1,4 +1,4 @@
-import { FileText } from 'lucide-react';
+import { FileText } from '@phosphor-icons/react';
 
 import { isArtifactOverflowRow } from '@/features/conversation/model/transcript/transcript-artifacts.js';
 import { splitImageArtifacts } from '@/features/conversation/model/transcript/transcript-images.js';
@@ -36,7 +36,6 @@ export function ArtifactShelf(props: {
       {split.images.length === 0 ? null : (
         <ImageArtifactGrid
           rows={split.images}
-          onOpenLibrary={props.onOpenLibrary}
           onOpenArtifact={props.onOpenArtifact}
           onRetrieve={props.onRetrieve}
           sidePreviewId={props.sidePreviewId}

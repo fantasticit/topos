@@ -1,0 +1,12 @@
+/* 正文里的一张图。点它就进放大层，所以指针要说出这件事。 */
+.image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  cursor: zoom-in;
+}
+
+.image:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

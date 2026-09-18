@@ -70,11 +70,18 @@ interface Painted {
 function paint(
   frames: readonly ServerFrame[],
   thumbnail: (id: string) => Promise<ArtifactThumbnail> = async () => READY,
-  extra: { onOpenArtifact?: (id: string) => void; sidePreviewId?: string } = {},
+  extra: {
+    onOpenArtifact?: (id: string) => void;
+    sidePreviewId?: string;
+    /** 取原件那条路。缺省答一份图片——那正是"缩不出来就顶上"的常态。 */
+    retrieve?: () => Promise<{ mediaType: string; bytes: string } | undefined>;
+  } = {},
 ): Painted {
   const state = fold(frames);
   const source = vi.fn(thumbnail);
-  const retrieve = vi.fn(async () => ({ mediaType: 'image/png', bytes: 'BBBB' }));
+  const retrieve = vi.fn(
+    extra.retrieve ?? (async () => ({ mediaType: 'image/png', bytes: 'BBBB' })),
+  );
   render(
     <ThumbnailSourceProvider source={source}>
       <TranscriptPane
@@ -117,8 +124,14 @@ describe('对话流里的图片产物', () => {
     expect(painted.source).toHaveBeenCalledTimes(4);
   });
 
-  it('超过上限时留前三格 + 一格入口，省掉的份数如实说出来且点得进去', async () => {
-    const openLibrary = vi.fn();
+  /**
+   * **这一轮产出几张就摆几张，一张都不藏。**
+   *
+   * 此前这里是"留前三格 + 一格『另有 6 张，去我的文件看』"。那个上限买到的是一行
+   * 固定高度，代价是用户要去另一个地方才看得到自己这一轮的产出——而那正是这一块
+   * 当初存在的理由。现在是一整轨，两端各一颗翻页钮。
+   */
+  it('一轮里的图全部摆进轨里，没有一格是入口', async () => {
     const state = fold(
       Array.from({ length: 9 }, (_, index) =>
         published(index + 1, `a${String(index)}`, `${String(index)}.png`),
@@ -126,18 +139,61 @@ describe('对话流里的图片产物', () => {
     );
     render(
       <ThumbnailSourceProvider source={async () => READY}>
-        <TranscriptPane transcript={state} session={undefined} onOpenLibrary={openLibrary} />
+        <TranscriptPane transcript={state} session={undefined} onOpenLibrary={vi.fn()} />
       </ThumbnailSourceProvider>,
     );
 
     await waitFor(() => {
-      expect(tiles()).toHaveLength(3);
+      expect(tiles()).toHaveLength(9);
     });
-    const overflow = document.querySelector('[data-image-grid-overflow]');
-    expect(overflow?.getAttribute('data-image-grid-overflow')).toBe('6');
+    expect(document.querySelector('[data-image-grid-overflow]')).toBeNull();
+  });
 
-    fireEvent.click(overflow!);
-    expect(openLibrary).toHaveBeenCalledTimes(1);
+  /**
+   * **没滚到的那些不去取。**
+   *
+   * 一轮可以产出几十张图，而轨上同时看得见的只有三四张。全都摆出来**不等于**全都
+   * 下载下来——判据落在"宿主那条取缩略图的方法被调了几次"上，而不是屏幕上画了什么。
+   *
+   * jsdom 里没有 `IntersectionObserver`，那一档的约定是恒为可见（见 `use-on-screen.ts`）；
+   * 所以这里现造一个：只报头两格可见，其余不报。
+   */
+  it('只为看得见的那几格去取缩略图', async () => {
+    const seen = new Set<Element>();
+    class Observer {
+      constructor(
+        private readonly notify: (entries: { target: Element; isIntersecting: boolean }[]) => void,
+      ) {}
+      observe(node: Element) {
+        this.notify([
+          { target: node, isIntersecting: seen.size < 2 && seen.add(node) !== undefined },
+        ]);
+      }
+      disconnect() {}
+      unobserve() {}
+    }
+    const original = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = Observer as never;
+    try {
+      const source = vi.fn(async () => READY);
+      const state = fold(
+        Array.from({ length: 9 }, (_, index) =>
+          published(index + 1, `a${String(index)}`, `${String(index)}.png`),
+        ),
+      );
+      render(
+        <ThumbnailSourceProvider source={source}>
+          <TranscriptPane transcript={state} session={undefined} onOpenLibrary={vi.fn()} />
+        </ThumbnailSourceProvider>,
+      );
+
+      await waitFor(() => {
+        expect(tiles()).toHaveLength(9);
+      });
+      expect(source).toHaveBeenCalledTimes(2);
+    } finally {
+      globalThis.IntersectionObserver = original;
+    }
   });
 
   it('**认不出的格式退回文件行**，不画一个打不开的图片框', async () => {
@@ -174,10 +230,16 @@ describe('对话流里的图片产物', () => {
     expect(document.querySelector('[data-image-tile-placeholder]')).toBeNull();
   });
 
-  it('宿主答"这一张出不来"时给占位，并指到一个真能点的地方', async () => {
+  /**
+   * **占位那一档的判据变了**：宿主缩不出来已经不够，还要连原件这条退路也走不通
+   *（见下面「宿主答不出缩略图时」那一组）。这里让取件返回一份非图片来把退路堵死，
+   * 问的仍是同一件事——真到了摆占位的那一刻，那个按钮指得到一个能点的地方。
+   */
+  it('连原件都顶不上时给占位，并指到一个真能点的地方', async () => {
     const open = vi.fn();
     paint([published(1, 'a1', 'huge.png')], async () => ({ state: 'unavailable' }), {
       onOpenArtifact: open,
+      retrieve: async () => ({ mediaType: 'application/octet-stream', bytes: 'BBBB' }),
     });
 
     await waitFor(() => {
@@ -203,10 +265,14 @@ describe('对话流里的图片产物', () => {
     expect(document.querySelector('[data-image-tile-placeholder]')).not.toBeNull();
   });
 
-  it('取件抛错时落到"未取到内容"那一档，不当成没有缩略图能力', async () => {
-    paint([published(1, 'a1', 'page-99.png')], async () => {
-      throw new Error('未知方法 library.thumbnail');
-    });
+  it('取件抛错、且原件也顶不上时落到"未取到内容"那一档，不当成没有缩略图能力', async () => {
+    paint(
+      [published(1, 'a1', 'page-99.png')],
+      async () => {
+        throw new Error('未知方法 library.thumbnail');
+      },
+      { retrieve: async () => undefined },
+    );
 
     await waitFor(() => {
       expect(stateOf('a1')).toBe('failed');
@@ -354,5 +420,72 @@ describe('放大查看', () => {
     fireEvent.click(document.querySelector('[data-image-tile-open="a1"]')!);
 
     expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * **宿主缩不出来，不等于用户看不到图。**
+ *
+ * 宿主那一侧只解得了 PNG，且超过 256 KiB 才走重编码（`image-preview.ts` 自己写着：
+ * JPEG 的 DCT 解码不是几十行能写对的东西）。用户报的现象就是这个：一屏 JPEG 全是
+ * 「无法生成这张图的缩略图」。而 webview 本来就会解 JPEG——预览栏走的就是这条路。
+ */
+describe('宿主答不出缩略图时', () => {
+  function bigFrame(seq: number, id: string, bytes: number) {
+    return frame(seq, {
+      type: 'artifact.published',
+      artifact: {
+        id,
+        name: `${id}.jpg`,
+        kind: 'image',
+        mediaType: 'image/jpeg',
+        bytes,
+        digest: `sha256-${id}`,
+        createdAt: 1,
+        labels: [],
+        origin: { runId: 'r1' },
+        locator: `blob://${id}`,
+      },
+    });
+  }
+
+  it('缩不出来就取原件顶上，屏幕上仍是一张图', async () => {
+    const painted = paint([published(1, 'a1', 'theme/ba-jun-tu.jpg')], async () => ({
+      state: 'unavailable',
+    }));
+
+    await waitFor(() => {
+      expect(stateOf('a1')).toBe('ready');
+    });
+    expect(tile('a1')?.querySelector('img')?.getAttribute('src')).toBe(
+      'data:image/png;base64,BBBB',
+    );
+    expect(painted.retrieve).toHaveBeenCalledWith('a1');
+  });
+
+  /** 取件口本身抛错（老宿主不认识那条方法）时也走同一条退路。 */
+  it('取缩略图那条路整个失败，照样退回原件', async () => {
+    paint([published(1, 'a1', 'theme/ba-jun-tu.jpg')], async () => {
+      throw new Error('未知方法');
+    });
+
+    await waitFor(() => {
+      expect(stateOf('a1')).toBe('ready');
+    });
+  });
+
+  /**
+   * **退路有封顶**：一张几十兆的原图搬进 webview 只会把整条对话卡住，
+   * 那一档仍旧摆占位——说得出多大、指得出下一步。
+   */
+  it('原件太大时不搬，仍旧是占位', async () => {
+    const painted = paint([bigFrame(1, 'a1', 40 * 1024 * 1024)], async () => ({
+      state: 'unavailable',
+    }));
+
+    await waitFor(() => {
+      expect(stateOf('a1')).toBe('unavailable');
+    });
+    expect(painted.retrieve).not.toHaveBeenCalled();
   });
 });

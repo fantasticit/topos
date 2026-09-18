@@ -1,5 +1,5 @@
 import { Alert, Button, Checkbox, Collapse, Input, Radio, Select, Space, Tag } from 'antd';
-import { Plus, RefreshCw, Search } from 'lucide-react';
+import { ArrowsClockwise, MagnifyingGlass, Plus } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
@@ -151,7 +151,7 @@ export function ModelCatalogPicker(props: {
             <Button
               size="small"
               loading={props.catalogLoading}
-              icon={<RefreshCw size={14} />}
+              icon={<ArrowsClockwise size={14} />}
               onClick={props.onRetry}
             >
               重新同步
@@ -161,7 +161,7 @@ export function ModelCatalogPicker(props: {
       )}
       <div className={styles.catalogTools}>
         <Input
-          prefix={<Search size={14} />}
+          prefix={<MagnifyingGlass size={14} />}
           value={query}
           placeholder="搜索远端模型标识"
           onChange={(event) => setQuery(event.target.value)}

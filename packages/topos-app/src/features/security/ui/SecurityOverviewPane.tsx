@@ -1,5 +1,5 @@
 import { Alert, Button, Select, Tag } from 'antd';
-import { Boxes, ExternalLink, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { ArrowSquareOut, ShieldCheck, ShieldWarning, Stack } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import type { ApprovalMode } from '@topos/core/protocol';
@@ -47,7 +47,7 @@ export function SecurityOverviewPane(props: {
         />
       ) : null}
       <section className={styles.hero}>
-        <div className={styles.heroIcon}>{fullAccess ? <ShieldAlert /> : <ShieldCheck />}</div>
+        <div className={styles.heroIcon}>{fullAccess ? <ShieldWarning /> : <ShieldCheck />}</div>
         <div
           className={styles.heroCopy}
           data-approval-mode
@@ -95,7 +95,7 @@ export function SecurityOverviewPane(props: {
       <section className={styles.card}>
         <header className={styles.cardHeader}>
           <div>
-            <Boxes size={18} />
+            <Stack size={18} />
             <strong>内核插件信任</strong>
           </div>
           <Tag>独立治理</Tag>
@@ -103,7 +103,7 @@ export function SecurityOverviewPane(props: {
         <p>
           插件代码信任与工具调用授权保持独立；安全中心统一展示审计，不会把代码信任转换成长期调用规则。
         </p>
-        <Button icon={<ExternalLink size={14} />} onClick={props.onOpenPlugins}>
+        <Button icon={<ArrowSquareOut size={14} />} onClick={props.onOpenPlugins}>
           打开插件配置
         </Button>
       </section>

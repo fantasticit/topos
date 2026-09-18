@@ -32,6 +32,16 @@ import { SANDBOX_CHOICES } from '@/shared/lib/slash.js';
 
 afterEach(cleanup);
 
+/*
+ * **浮层查 `baseElement`，不查 `container`。**
+ *
+ * 菜单与面板现在经 `DocumentOverlay` portal 到 `document.body`——那是浮层该待的地方
+ * （逃出祖先的裁剪与层叠上下文），antd 自己的 Dropdown 一直如此。`view.container`
+ * 只是挂载节点，portal 出去的东西不在它里面，于是这些查询一律落空。
+ *
+ * 改成 `baseElement`（RTL 的文档级作用域）**不是放宽**：元素仍必须存在、仍必须能从这次
+ * 渲染的文档里查到；断言「不存在」的那几条作用域反而更大了，更严不更松。
+ */
 describe('执行权限的档位名只有一份', () => {
   /** 编辑页那组单选（`AUTOMATION_APPROVED_MODE_OPTIONS`）与列表卡片（`approvedModeLabelOf`）。 */
   it('定时任务的编辑页与列表卡片读的是同一个名字', () => {
@@ -56,9 +66,9 @@ describe('执行权限的档位名只有一份', () => {
    */
   it('盾牌菜单画出来的那几个词就是那张表里的词', () => {
     const view = render(<ComposerPermission sandboxMode="workspace-write" onChange={vi.fn()} />);
-    fireEvent.click(view.container.querySelector('[data-permission-pick]')!);
+    fireEvent.click(view.baseElement.querySelector('[data-permission-pick]')!);
 
-    const painted = [...view.container.querySelectorAll('[data-sandbox-option]')].map(
+    const painted = [...view.baseElement.querySelectorAll('[data-sandbox-option]')].map(
       (node) => node.textContent ?? '',
     );
     expect(painted).toEqual(SANDBOX_CHOICES.map((mode) => SANDBOX_MODE_LABELS[mode]));

@@ -1,21 +1,21 @@
+import { memo } from 'react';
 import { Button, type TableColumnsType, Tooltip } from 'antd';
 import {
   File,
-  FileArchive,
-  FileCode2,
+  FileCode,
   FileImage,
-  FileJson2,
-  FileSpreadsheet,
   FileText,
+  FileXls,
+  FileZip,
   Folder,
   Presentation,
-  Sparkles,
-} from 'lucide-react';
+  Sparkle,
+} from '@phosphor-icons/react';
 
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { humanBytes } from '@/shared/lib/human-bytes.js';
 import { mentionPlainText } from '@/shared/lib/mention.js';
-import { DeleteFileButton } from '@/shared/ui/DeleteFileButton.js';
+import { FileActionsButton } from '@/shared/ui/FileActionsButton.js';
 import { MentionText } from '@/shared/ui/MentionText.js';
 import { fileVisualKindOf } from '../model/library-hierarchy.js';
 import {
@@ -24,17 +24,9 @@ import {
   type LibraryTreeNode,
 } from '../model/library-tree.js';
 import styles from './app-library.module.css';
+import { formatLibraryTime, KIND_LABELS } from './library-labels.js';
 
-export const KIND_LABELS: Readonly<Record<string, string>> = {
-  directory: '文件夹',
-  document: '文档',
-  image: '图片',
-  archive: '压缩包',
-  data: '数据',
-  code: '代码',
-  report: '报告',
-  other: '其他',
-};
+export { formatLibraryTime, KIND_LABELS };
 
 const LIBRARY_COLUMNS: TableColumnsType<LibraryTreeNode> = [
   {
@@ -105,7 +97,7 @@ export function columnsWith(
             {onDelete === undefined ||
             item.canDeleteFile === false ||
             item.workspaceId === undefined ? null : (
-              <DeleteFileButton
+              <FileActionsButton
                 name={item.name}
                 workspace={item.workspaceId}
                 keepsSnapshot
@@ -131,8 +123,14 @@ export function columnsWith(
  *
  * `data-library-row-name` **仍是原文**：它是这一行的身份（选中、断言、去重都靠它），
  * 不上屏、也不进读屏。
+ *
+ * **`memo` 过**：表格随页面重渲时每一格都会重画，而这一格要解析一遍引用、挂一个提示
+ * 气泡。节点来自按页记住的那棵树，身份稳定。
  */
-function LibraryNodeName(props: { readonly value: string; readonly item: LibraryTreeNode }) {
+const LibraryNodeName = memo(function LibraryNodeName(props: {
+  readonly value: string;
+  readonly item: LibraryTreeNode;
+}) {
   const { item, value } = props;
   const spoken = mentionPlainText(value);
   return (
@@ -153,14 +151,14 @@ function LibraryNodeName(props: { readonly value: string; readonly item: Library
       {item.delivered === false ? <span className={styles.gone}>交付目录中已不存在</span> : null}
     </span>
   );
-}
+});
 
 function LibraryNodeIcon(props: { readonly item: LibraryTreeNode }) {
   if (props.item.nodeType === 'workspace') {
     return <Folder size={16} aria-hidden />;
   }
   if (props.item.nodeType === 'task') {
-    return <Sparkles size={15} aria-hidden />;
+    return <Sparkle size={15} aria-hidden />;
   }
   if (isDirectoryNode(props.item)) {
     return <Folder size={14} aria-hidden />;
@@ -168,19 +166,13 @@ function LibraryNodeIcon(props: { readonly item: LibraryTreeNode }) {
   const kind = fileVisualKindOf(props.item.name);
   const Icon = {
     document: FileText,
-    code: FileCode2,
-    spreadsheet: FileSpreadsheet,
+    code: FileCode,
+    spreadsheet: FileXls,
     presentation: Presentation,
     image: FileImage,
-    archive: FileArchive,
-    data: FileJson2,
+    archive: FileZip,
+    data: FileCode,
     file: File,
   }[kind];
   return <Icon size={15} aria-hidden data-file-icon={kind} className={styles.fileIcon ?? ''} />;
-}
-
-export function formatLibraryTime(value: number): string {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' }).format(
-    new Date(value),
-  );
 }

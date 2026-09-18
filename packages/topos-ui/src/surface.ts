@@ -48,6 +48,15 @@ export interface SurfaceContext {
   readonly composerSendShortcut?: ComposerSendShortcut | undefined;
   readonly onOpenReferenceFiles?: (() => void) | undefined;
   /**
+   * 「允许锁屏运行」此刻开着吗，以及怎么改它。**同一个偏好，与设置里那一行同一处真相**
+   * （文案在 `shared/lib/keep-awake-copy.ts`，两个入口共用一份）。
+   *
+   * **不给写入口即这一格只读**：命令行与还没连上宿主的桌面端都落在那一档，而那时摆一个
+   * 拨不动的开关仍然说得出「现在是开是关」，比整个不摆更有用。
+   */
+  readonly keepAwake?: boolean | undefined;
+  readonly onSaveKeepAwake?: ((enabled: boolean) => Promise<void>) | undefined;
+  /**
    * 用系统目录选择器选一个**本机绝对路径**。宿主给不出时**不给这一格**——
    * 浏览器的 `showDirectoryPicker` 只拿得到目录名，交上来的会是 `project` 而不是
    * `/Users/me/project`，那比没有更糟。界面据它决定摆不摆那个按钮。
@@ -73,5 +82,16 @@ export interface SurfaceDefinition {
   readonly icon: string;
   /** `workbench` 页面自带顶部定位与二级导航，不再套普通管理页标题和内边距。 */
   readonly layout?: 'page' | 'workbench' | undefined;
+  /**
+   * **贴边**：宿主不再给这一屏左右两侧的页边距，由页面自己出内边距。
+   *
+   * 那圈页边距（`--space-page-inline`，最宽 56px）是给**正文阅读**留的栏宽。一屏若是
+   * 自带分栏的工作台——分隔线、目录树、阅读区各有各的内边距——外面再套一圈，
+   * 得到的是"框里又一个框"：分隔线两头悬空，而阅读区反倒更窄。
+   *
+   * 它与 `layout: 'workbench'` 是两件事：那一档连顶上那条工作栏一起撤掉；
+   * 这一档只收横向那两段内边距，标题仍由工作栏出，并跟着一起贴边，两者保持对齐。
+   */
+  readonly flush?: boolean | undefined;
   readonly Component: ComponentType<SurfaceProps>;
 }

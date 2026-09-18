@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>象外 · HIG 材质增强 V2</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1440px;
+        height: 900px;
+        margin: 0;
+        overflow: hidden;
+        background: hsl(var(--foreground));
+        color: hsl(var(--foreground));
+        font-family: var(--font);
+      }
+
+      body {
+        padding: 28px;
+      }
+
+      .window {
+        position: relative;
+        display: grid;
+        grid-template-columns: 300px minmax(0, 1fr);
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        border-radius: 28px;
+        background:
+          radial-gradient(110% 86% at 2% 0%, hsl(var(--foreground) / 0.14), transparent 52%),
+          radial-gradient(100% 92% at 96% 100%, hsl(var(--tone-blue) / 0.055), transparent 58%),
+          linear-gradient(145deg, hsl(var(--card)), hsl(var(--background)) 58%, hsl(var(--muted)));
+        box-shadow:
+          0 44px 100px hsl(var(--foreground) / 0.34),
+          0 10px 28px hsl(var(--foreground) / 0.18);
+      }
+
+      .sidebar {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        padding: 44px 18px 18px;
+        background:
+          linear-gradient(180deg, hsl(var(--card) / 0.72), hsl(var(--card) / 0.18) 28%, transparent 58%),
+          linear-gradient(90deg, hsl(var(--card) / 0.34), transparent 48%),
+          hsl(var(--card) / 0.58);
+        backdrop-filter: blur(30px) saturate(170%);
+        box-shadow:
+          inset -0.5px 0 0 hsl(var(--foreground) / 0.2),
+          inset 1px 0 0 hsl(var(--card) / 0.9),
+          inset 0 1px 0 hsl(var(--card) / 0.96),
+          14px 0 38px -26px hsl(var(--foreground) / 0.38);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 12px 28px;
+      }
+
+      .brand img {
+        width: 34px;
+        height: 34px;
+        border-radius: var(--radius-pill);
+        box-shadow:
+          0 1px 2px hsl(var(--foreground) / 0.12),
+          0 8px 18px hsl(var(--foreground) / 0.08);
+      }
+
+      .brandText strong,
+      .brandText span {
+        display: block;
+      }
+
+      .brandText strong {
+        font-size: var(--fs-lg);
+        font-weight: var(--weight-title);
+        letter-spacing: -0.02em;
+      }
+
+      .brandText span {
+        margin-top: 2px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+
+      .nav {
+        display: grid;
+        gap: 4px;
+      }
+
+      .navItem,
+      .workspace,
+      .task {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+      }
+
+      .navItem {
+        height: 42px;
+        gap: 12px;
+        padding: 0 12px;
+        border-radius: var(--radius-control);
+        font-size: var(--fs-md);
+      }
+
+      .icon {
+        display: grid;
+        width: 22px;
+        height: 22px;
+        flex: none;
+        place-items: center;
+        border: 1px solid hsl(var(--foreground) / 0.42);
+        border-radius: 7px;
+        color: hsl(var(--foreground) / 0.62);
+        font-size: var(--fs-xs);
+      }
+
+      .icon::before {
+        width: 8px;
+        height: 8px;
+        border: 1px solid currentColor;
+        border-radius: 3px;
+        content: '';
+      }
+
+      .sectionTitle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 28px;
+        padding: 0 12px 10px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-sm);
+      }
+
+      .workspace {
+        height: 44px;
+        gap: 10px;
+        padding: 0 12px;
+        border-radius: var(--radius-control);
+        background: hsl(var(--foreground) / 0.08);
+        font-weight: 620;
+        box-shadow: inset 0 1px 0 hsl(var(--card) / 0.48);
+      }
+
+      .count {
+        margin-left: auto;
+        padding: 2px 8px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--card) / 0.56);
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+
+      .tasks {
+        display: grid;
+        gap: 2px;
+        padding: 5px 0 0 34px;
+      }
+
+      .task {
+        height: 36px;
+        gap: 9px;
+        padding: 0 10px;
+        border-radius: var(--radius-chip);
+        font-size: var(--fs-sm);
+      }
+
+      .task.current {
+        background: hsl(var(--card) / 0.62);
+        box-shadow:
+          inset 0 1px 0 hsl(var(--card) / 0.78),
+          0 8px 22px -18px hsl(var(--foreground) / 0.45);
+      }
+
+      .statusDot {
+        width: 8px;
+        height: 8px;
+        flex: none;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--tone-blue));
+        box-shadow: 0 0 0 4px hsl(var(--tone-blue) / 0.1);
+      }
+
+      .ellipsis {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .date {
+        margin-left: auto;
+        color: hsl(var(--subtle));
+        font-variant-numeric: tabular-nums;
+      }
+
+      .settings {
+        margin-top: auto;
+        padding: 16px 12px 4px;
+        border-top: 1px solid hsl(var(--foreground) / 0.1);
+        font-size: var(--fs-sm);
+      }
+
+      .main {
+        position: relative;
+        overflow: hidden;
+        background: hsl(var(--card) / 0.94);
+        box-shadow: inset 1px 0 0 hsl(var(--card) / 0.8);
+      }
+
+      .content {
+        width: min(820px, calc(100% - 128px));
+        margin: 0 auto;
+        padding: 72px 0 230px;
+      }
+
+      .eyeline {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-sm);
+        text-align: center;
+      }
+
+      .agent {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 56px;
+      }
+
+      .agent img {
+        width: 30px;
+        height: 30px;
+        border-radius: var(--radius-pill);
+      }
+
+      .agent strong {
+        font-weight: var(--weight-title);
+      }
+
+      .badge {
+        padding: 3px 9px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--tone-blue) / 0.12);
+        color: hsl(var(--tone-blue));
+        font-size: var(--fs-xs);
+        font-weight: 620;
+      }
+
+      .copy {
+        margin-top: 24px;
+        font-size: var(--fs-md);
+        line-height: 1.7;
+      }
+
+      .copy h2 {
+        margin: 24px 0 10px;
+        font-size: var(--fs-xl);
+        letter-spacing: -0.02em;
+      }
+
+      .copy ol {
+        margin: 0;
+        padding-left: 24px;
+      }
+
+      .copy li {
+        margin: 8px 0;
+      }
+
+      code {
+        padding: 3px 7px;
+        border-radius: var(--radius-chip);
+        background: hsl(var(--muted));
+        font-family: var(--font-mono);
+        font-size: var(--fs-sm);
+      }
+
+      .table {
+        margin-top: 24px;
+        overflow: hidden;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+      }
+
+      .tableRow {
+        display: grid;
+        grid-template-columns: 1fr 1.2fr 0.9fr;
+        padding: 12px 16px;
+        border-top: 1px solid hsl(var(--border));
+      }
+
+      .tableRow:first-child {
+        border-top: 0;
+        background: hsl(var(--muted) / 0.54);
+        font-weight: 620;
+      }
+
+      .activity {
+        position: absolute;
+        top: 56px;
+        right: 34px;
+        z-index: 4;
+        width: 272px;
+        padding: 16px;
+        border-radius: var(--radius-panel);
+        background:
+          linear-gradient(155deg, hsl(var(--card) / 0.9), hsl(var(--card) / 0.42) 48%, transparent),
+          hsl(var(--card) / 0.68);
+        backdrop-filter: blur(30px) saturate(175%);
+        box-shadow:
+          inset 0 0 0 0.5px hsl(var(--foreground) / 0.16),
+          inset 0 1px 0 hsl(var(--card) / 0.98),
+          inset 0 -1px 0 hsl(var(--foreground) / 0.08),
+          0 24px 58px hsl(var(--foreground) / 0.17),
+          0 4px 14px hsl(var(--foreground) / 0.1);
+      }
+
+      .activityHeader {
+        padding: 2px 4px 12px;
+        border-bottom: 1px solid hsl(var(--foreground) / 0.1);
+        font-size: var(--fs-sm);
+        font-weight: 620;
+      }
+
+      .activityItem {
+        margin-top: 10px;
+        padding: 11px 12px;
+        border-radius: var(--radius-card);
+        background: hsl(var(--card) / 0.44);
+        box-shadow: inset 0 0 0 0.5px hsl(var(--foreground) / 0.11);
+        font-size: var(--fs-sm);
+      }
+
+      .activityItem span {
+        display: block;
+        margin-top: 3px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-xs);
+      }
+
+      .dockFade {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 300px;
+        height: 220px;
+        background: linear-gradient(to bottom, transparent, hsl(var(--card) / 0.86) 68%);
+        pointer-events: none;
+      }
+
+      .composer {
+        position: absolute;
+        right: 104px;
+        bottom: 30px;
+        left: 404px;
+        z-index: 3;
+        min-height: 142px;
+        padding: 20px;
+        border-radius: 26px;
+        background:
+          linear-gradient(165deg, hsl(var(--card) / 0.94), hsl(var(--card) / 0.34) 52%, transparent),
+          hsl(var(--card) / 0.62);
+        backdrop-filter: blur(32px) saturate(175%);
+        box-shadow:
+          inset 0 0 0 0.5px hsl(var(--foreground) / 0.18),
+          inset 0 1px 0 hsl(var(--card) / 0.98),
+          inset 0 -1px 0 hsl(var(--foreground) / 0.08),
+          0 28px 64px hsl(var(--foreground) / 0.16),
+          0 4px 16px hsl(var(--foreground) / 0.08);
+      }
+
+      .placeholder {
+        color: hsl(var(--subtle));
+        font-size: var(--fs-md);
+      }
+
+      .composerBar {
+        position: absolute;
+        right: 18px;
+        bottom: 16px;
+        left: 18px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        color: hsl(var(--subtle));
+        font-size: var(--fs-sm);
+      }
+
+      .send {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        margin-left: auto;
+        place-items: center;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--accent));
+        color: hsl(var(--card));
+        box-shadow:
+          inset 0 1px 0 hsl(var(--card) / 0.22),
+          0 8px 18px hsl(var(--foreground) / 0.18);
+      }
+
+      .draftTag {
+        position: absolute;
+        top: 18px;
+        right: 18px;
+        z-index: 5;
+        padding: 7px 11px;
+        border-radius: var(--radius-pill);
+        background: hsl(var(--foreground) / 0.78);
+        color: hsl(var(--card));
+        font-size: var(--fs-xs);
+        backdrop-filter: blur(16px);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="window">
+      <aside class="sidebar">
+        <div class="brand">
+          <img src="../../../../packages/topos-app/src/assets/xiangwai-white-background-mark.png" alt="" />
+          <div class="brandText"><strong>象外</strong><span>万象之外，自有其序</span></div>
+        </div>
+        <nav class="nav">
+          <div class="navItem"><span class="icon"></span><span>新建任务</span></div>
+          <div class="navItem"><span class="icon"></span><span>插件</span></div>
+          <div class="navItem"><span class="icon"></span><span>专家与技能</span></div>
+          <div class="navItem"><span class="icon"></span><span>我的文件</span></div>
+        </nav>
+        <div class="sectionTitle"><span>工作区 (2) · 任务 (5)</span><span>新增</span></div>
+        <div class="workspace"><span>Topos 研发</span><span class="count">4</span></div>
+        <div class="tasks">
+          <div class="task current"><span class="statusDot"></span><span class="ellipsis">把卡片过一遍，重点看空态</span><span class="date">9/7</span></div>
+          <div class="task"><span class="ellipsis">要不要删 workflow</span><span class="date">9/7</span></div>
+          <div class="task"><span class="ellipsis">Windows 上命令工具</span><span class="date">9/5</span></div>
+        </div>
+        <div class="sectionTitle"><span>产品资料</span><span class="count">1</span></div>
+        <div class="task"><span class="ellipsis">整理竞品资料与季度计划</span><span class="date">8/31</span></div>
+        <div class="settings">设置</div>
+      </aside>
+
+      <main class="main">
+        <div class="draftTag">UX 初稿 · V2 · 材质增强</div>
+        <section class="content">
+          <div class="eyeline">把卡片过一遍，重点看空态</div>
+          <div class="agent">
+            <img src="../../../../packages/topos-app/src/assets/xiangwai-white-background-mark.png" alt="" />
+            <strong>象外</strong>
+            <span class="badge">子代理运行中</span>
+          </div>
+          <div class="copy">
+            <p>我把转录渲染层过了一遍，三处与设计文档对不上。</p>
+            <h2>结论</h2>
+            <ol>
+              <li><code>workflow</code> 这一类行没有产生点。</li>
+              <li>工具行不带状态，于是运行中只对任务项生效。</li>
+              <li>提示合并只发生在连续的同行之间。</li>
+            </ol>
+            <div class="table">
+              <div class="tableRow"><span>行类型</span><span>产生点</span><span>渲染</span></div>
+              <div class="tableRow"><span><code>tool</code></span><span>upsertTool</span><span>ProcessCard</span></div>
+              <div class="tableRow"><span><code>subagent</code></span><span>applySubagent</span><span>ProcessCard</span></div>
+              <div class="tableRow"><span><code>workflow</code></span><span>无</span><span>ProcessCard</span></div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="activity">
+          <div class="activityHeader">当前活动</div>
+          <div class="activityItem"><strong>课题研究员</strong><span>子代理 · 运行中</span></div>
+          <div class="activityItem"><strong>把九类行的渲染路径列出来</strong><span>工作项 · 运行中</span></div>
+          <div class="activityItem"><strong>夜里跑一遍完整验证</strong><span>后台作业</span></div>
+        </aside>
+
+        <div class="dockFade"></div>
+        <section class="composer">
+          <div class="placeholder">输入任务描述；@ 引用文件，/ 调用技能与专家</div>
+          <div class="composerBar">
+            <span>添加</span><span>附件</span><span>Topos 研发</span><span>完全访问</span>
+            <span class="send" aria-label="发送">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path d="M8 12V4M5 7l3-3 3 3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" />
+              </svg>
+            </span>
+          </div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

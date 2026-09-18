@@ -103,7 +103,7 @@ it('Provider主动中断也撤下并结算追加指令，不留下取消任务�
   });
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: { run }, claude: { run }, gemini: { run } },
+    adapters: { codex: { run }, claude: { run }, gemini: { run }, antigravity: { run } },
   });
   fixture.connect(manager.executor);
   const first = await manager.dispatch(fixture.request, async () => true);
@@ -128,7 +128,7 @@ it('Provider主动取消不依赖执行注册表的取消回调来清理队列',
     {
       options: {
         ...fixture.options,
-        adapters: { codex: adapter, claude: adapter, gemini: adapter },
+        adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
       },
       repository: manager.repository,
       authorized: () => true,

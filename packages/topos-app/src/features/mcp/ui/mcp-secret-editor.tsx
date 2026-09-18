@@ -1,6 +1,6 @@
 import { type McpSecretDraft } from '@/features/mcp/model/mcp-secret-draft.js';
 import { Button, Input, Select, Tag } from 'antd';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash } from '@phosphor-icons/react';
 import { useRef } from 'react';
 
 import styles from './mcp-center.module.css';
@@ -69,7 +69,7 @@ export function McpSecretEditor(props: {
           ) : (
             <Button
               aria-label={`移除新凭据字段${draft.name === '' ? '' : `「${draft.name}」`}`}
-              icon={<Trash2 size={14} />}
+              icon={<Trash size={14} />}
               onClick={() => props.onChange(props.drafts.filter((item) => item.id !== draft.id))}
             />
           )}

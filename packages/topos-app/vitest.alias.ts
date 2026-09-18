@@ -100,6 +100,8 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
    * 等于给它铺一条跑得通的路。挡它的是 `test/package/dependency-audit.test.ts` 里
    * 那张按 import 说明符逐个比对的表。
    */
+  // 插件页的元数据出口（纯常量），`plugin-surfaces.ts` 同步读它。
+  '@topos/plugin-team/browser': path.resolve(here, '../topos-plugin-team/src/browser.ts'),
   '@topos/plugin-team/surface': path.resolve(here, '../topos-plugin-team/src/surface'),
   '@topos/plugin-team/cursor': path.resolve(here, '../topos-plugin-team/src/blackboard-cursor.ts'),
   /*

@@ -10,6 +10,13 @@ export interface ProviderCapabilities {
 }
 
 export const PROVIDER_CAPABILITIES: Readonly<Record<ExternalProvider, ProviderCapabilities>> = {
+  antigravity: {
+    transport: 'stream-json',
+    resumeEvidence: 'response',
+    latestInput: 'unavailable',
+    contextUsed: 'unavailable',
+    capacity: 'unavailable',
+  },
   codex: {
     transport: 'json-rpc',
     resumeEvidence: 'handshake',

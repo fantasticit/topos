@@ -1,6 +1,6 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Button, Input } from 'antd';
-import { Search, X } from 'lucide-react';
+import { MagnifyingGlass, X } from '@phosphor-icons/react';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { cx } from '../../../shared/lib/cx.js';
@@ -57,7 +57,7 @@ export function SummonPicker(props: {
     >
       <Input
         className={styles.search ?? ''}
-        prefix={<Search size={14} />}
+        prefix={<MagnifyingGlass size={14} />}
         value={props.query}
         data-summon-search="true"
         onChange={(event) => {

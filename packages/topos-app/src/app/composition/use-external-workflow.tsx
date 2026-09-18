@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   createExternalAgentPort,
   useExternalTasks,
@@ -64,27 +64,25 @@ export function useExternalWorkflow(input: {
     lastInput: input.lastInput,
     onConfigure: () => input.dispatch({ type: 'route', route: 'external-agents' }),
   });
-  return {
-    port: available ? port : undefined,
-    recipients,
-    ...details,
-    binding:
-      details.binding ??
-      (input.current?.engine
-        ? { ...input.current.engine, sessionId: input.current.sessionId }
-        : null),
-    /*
-     * **这一轮是谁、在哪儿干的。** 键与 `turnActions` 是同一个（本轮指令的标识），
-     * 因此两处查的必然是同一个任务——各写一份查法的下场是其中一处认错任务，而屏幕上
-     * 会显示成"这一段是另一位干的"。
-     *
-     * 查不到就交 `undefined`：历史回放、宿主还没答上来都会走到这一档，界面据此少摆
-     * 一格而不是编一个目录。
-     */
-    execution: (instructionId: string) => {
-      const task = details.tasks.find((item) =>
-        item.turns?.some((turn) => turn.id === instructionId),
-      );
+  /*
+   * **下面三样是渲染期要调的，身份只随任务表变。** 它们一路交给转录（`TranscriptPane`
+   * 是 `memo` 过的）：每次渲染现造的话，任何一条会话的任何一帧都会让当前那份转录整个
+   * 重算重画。不能像事件回调那样套一层"取最新"的 ref——任务表变了，界面得跟着变。
+   */
+  const sessionId = input.state.currentSessionId;
+  const dispatch = input.dispatch;
+  const tasks = details.tasks;
+  /*
+   * **这一轮是谁、在哪儿干的。** 键与 `turnActions` 是同一个（本轮指令的标识），
+   * 因此两处查的必然是同一个任务——各写一份查法的下场是其中一处认错任务，而屏幕上
+   * 会显示成"这一段是另一位干的"。
+   *
+   * 查不到就交 `undefined`：历史回放、宿主还没答上来都会走到这一档，界面据此少摆
+   * 一格而不是编一个目录。
+   */
+  const execution = useCallback(
+    (instructionId: string) => {
+      const task = tasks.find((item) => item.turns?.some((turn) => turn.id === instructionId));
       /*
        * **成员名只在成员派出来的那条任务上有。** 缺席即「这是用户亲手 @ 出来的那一次」，
        * 转录据此把这一段判成 `external` 而不是 `member`——不编一个名字。
@@ -97,29 +95,47 @@ export function useExternalWorkflow(input: {
             ...(task.member === undefined ? {} : { member: task.member }),
           };
     },
-    turnActions: (instructionId: string) => {
-      const task = details.tasks.find((item) =>
-        item.turns?.some((turn) => turn.id === instructionId),
-      );
-      return task && port && input.state.currentSessionId ? (
+    [tasks],
+  );
+  const turnActions = useCallback(
+    (instructionId: string) => {
+      const task = tasks.find((item) => item.turns?.some((turn) => turn.id === instructionId));
+      return task && port && sessionId ? (
         <ExternalTurnActions
           port={port}
           task={task}
-          sessionId={input.state.currentSessionId}
+          sessionId={sessionId}
           instructionId={instructionId}
         />
       ) : null;
     },
-    taskCards:
-      port && input.state.currentSessionId ? (
+    [tasks, port, sessionId],
+  );
+  const taskCards = useMemo(
+    () =>
+      port && sessionId ? (
         <ExternalTasks
           port={port}
-          tasks={details.tasks.filter((task) => task.delivery !== 'conversation')}
-          sessionId={input.state.currentSessionId}
-          onOpen={(sessionId) => input.dispatch({ type: 'select-session', sessionId })}
-          onConfigure={() => input.dispatch({ type: 'route', route: 'external-agents' })}
+          tasks={tasks.filter((task) => task.delivery !== 'conversation')}
+          sessionId={sessionId}
+          onOpen={(next) => dispatch({ type: 'select-session', sessionId: next })}
+          onConfigure={() => dispatch({ type: 'route', route: 'external-agents' })}
         />
       ) : null,
+    [port, sessionId, tasks, dispatch],
+  );
+  return {
+    port: available ? port : undefined,
+    recipients,
+    ...details,
+    binding:
+      details.binding ??
+      (input.current?.engine
+        ? { ...input.current.engine, sessionId: input.current.sessionId }
+        : null),
+    execution,
+    turnActions,
+    taskCards,
     externalEntry:
       externalEntry ||
       input.sessions.some(

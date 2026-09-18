@@ -5,6 +5,7 @@ import { openHostBridge, type HostBridge } from '../../platform/host/host-bridge
 import { discoverHostEndpoint } from '../../platform/host/host-endpoint.js';
 import { watchHostBridge } from '../../platform/host/host-watch.js';
 import { bootstrapHost } from '../composition/host-commands.js';
+import { dispatchEnvelope } from './envelope-priority.js';
 import type { LiveAction } from '../composition/live-state.js';
 
 export function useHostRuntime(
@@ -31,7 +32,7 @@ export function useHostRuntime(
     if (injected !== undefined) {
       setBridge(injected);
       const stop = injected.subscribe((envelope) => {
-        liveDispatch({ type: 'envelope', envelope });
+        dispatchEnvelope(envelope, liveDispatch);
       });
       void bootstrapHost(injected, liveDispatch).catch((error: unknown) => {
         liveDispatch({
@@ -64,7 +65,7 @@ export function useHostRuntime(
           return;
         }
         next.subscribe((envelope) => {
-          liveDispatch({ type: 'envelope', envelope });
+          dispatchEnvelope(envelope, liveDispatch);
         });
         void bootstrapHost(next, liveDispatch).catch((error: unknown) => {
           liveDispatch({

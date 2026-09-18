@@ -5,6 +5,7 @@ import {
 /* eslint-disable max-lines -- 输入、待答与装配状态需保持同一组件文件，后续单独拆分。 */
 import { DEFAULT_APP_SHORTCUTS, shortcutMatches } from '@/features/preferences/model/index.js';
 import { Alert } from 'antd';
+import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
 import { useEffect, useRef, useState } from 'react';
 
 import { uploadAsMention } from '@/features/conversation/application/composer/attachment-upload.js';
@@ -275,6 +276,8 @@ function activeFileNeedle(cursorText: string, dismissedAt: string | undefined) {
 }
 
 export function AppComposer(props: {
+  /** 这条会话里用户说过的话；原样交给编辑器，上下键翻（`composer-history.ts`）。 */
+  history?: readonly string[] | undefined;
   recipients?: ComposerRecipients | undefined;
   thinkingControl?: import('react').ReactNode;
   thinkingValue?: string | undefined;
@@ -711,266 +714,271 @@ export function AppComposer(props: {
     return true;
   };
   return (
-    <div
-      className={cx(
-        styles.stack,
-        props.placement === 'launchpad' ? styles.launchpad : styles.transcript,
-      )}
-    >
-      <form
-        ref={formRef}
-        className={styles.form}
-        // 有草稿时圆钮是发送钮，停止快捷键是这时的停止入口（见 `stopOnShortcut`）。
-        onKeyDown={(event) => {
-          stopOnShortcut(
-            event,
-            props.busy === true,
-            props.stopShortcut ?? DEFAULT_APP_SHORTCUTS.stopGeneration,
-            props.onStop,
-          );
-        }}
-        data-composer="true"
-        data-glass-overflow="visible"
-        onSubmit={(event) => {
-          event.preventDefault();
-          /*
-           * **在跑的时候，手上有草稿就发出去**（那一句进队列），空着才是中断。
-           *
-           * `run-phase.ts` 当年把"忙态下圆钮 = 发送"判成缺陷，两条顾虑是：圆钮从
-           * 转圈变回箭头会让人以为任务做完了；按下去只会**静默**排进队列。手上有
-           * 草稿时两条都不成立——屏幕上有字，而排进去这件事现在有排队条说得出口。
-           * 所以这是把那条裁决收窄到它真正管的那一档（空输入框），不是推翻它。
-           */
-          if (stopsInsteadOfSends) {
-            props.onStop?.();
-            return;
-          }
-          const form = event.currentTarget;
-          const fromEditor = editorRef.current?.serialized() ?? '';
-          const fromForm = String(new FormData(form).get('text') ?? '');
-          const text = fromEditor.trim() === '' ? fromForm : fromEditor;
-          if (recipientBody(text).trim() === '') {
-            return;
-          }
-          /*
-           * **命令在这一句里被拦下。** 这是全包唯一的落点，理由见 `commands` 那一栏。
-           *
-           * 认不出来的斜杠输入照原样往下走——静默吞掉一句刚敲完的话是这里最坏的
-           * 处置（`repl/commands.ts` 那条铁律的第二半）。
-           */
-          const submission = slashSubmissionOf(text, commands);
-          if (submission.on === 'insert') {
-            /*
-             * **填进去就完了：不发送、不清空。** 草稿不在这里另写一遍——`setText`
-             * 走编辑器自己的 `onUpdate` 回灌 `draft`（与 `pendingPrompt` 那条同一条
-             * 实测结论）。
-             */
-            editorRef.current?.setText(submission.text);
-            return;
-          }
-          if (blocked !== undefined) {
-            return;
-          }
-          props.onSend?.(
-            buildPayload({
-              workspaceId: props.workspaceId,
-              sandboxMode: props.sandboxMode,
-              text: submission.text,
-              ...(recipient === undefined ? {} : { externalProject: props.recipients?.project }),
-              ...modelChoice(props.currentModelId),
-              ...(props.thinkingValue === undefined ? {} : { thinkingValue: props.thinkingValue }),
-            }),
-          );
-          if (recipient === undefined) {
-            editorRef.current?.clear();
-          } else {
-            editorRef.current?.setText(`${serializeMention(recipient)} `);
-          }
-          setDraft(editorRef.current?.serialized() ?? '');
-        }}
+    <>
+      <div
+        className={cx(
+          styles.stack,
+          props.placement === 'launchpad' ? styles.launchpad : styles.transcript,
+        )}
       >
-        <div data-glass-layer="content">
-          <div className={styles.body} data-composer-body="true">
-            {atListing ? (
-              <FilePicker
-                agents={teamAgents}
-                compact={props.recipients !== undefined}
-                files={files}
-                active={fileActive - recipients.length}
-                hideEmpty={recipients.length > 0}
-                leading={
-                  <RecipientOptions
-                    port={props.recipients}
-                    options={recipients}
-                    active={fileActive}
-                    onHover={setFileActive}
-                    onPick={pickRecipient}
-                  />
-                }
-                canUpload={props.onUpload !== undefined}
-                {...workspaceFilesProps(props.workspaceFiles)}
-                onPickAgent={pickAgent}
-                onHover={(index) => setFileActive(index + recipients.length)}
-                onPick={pickFile}
-              />
-            ) : null}
-            {listing ? (
-              <SlashPicker
-                items={picks}
-                active={slashActive}
-                onHover={setSlashActive}
-                onPick={pickSlash}
-              />
-            ) : null}
-            <SendRefusal message={blocked} />
-            <AttachRefusal
-              message={attachRefusal}
-              onDismiss={() => {
-                setAttachRefusal('');
-              }}
-            />
-            <div className={styles.field}>
-              <ComposerEditor
-                ref={editorRef}
-                text={draft}
-                placeholder={composerPlaceholder(teamAgents.length > 0)}
-                onChange={(text) => {
-                  initializedRecipient.current = true;
-                  setDraft(text);
-                  setCursorText(text);
-                }}
-                onCursorText={setCursorText}
-                onReady={() => {
-                  setEditorReady(true);
-                }}
-                {...(props.onUpload === undefined ? {} : { onFiles: takePastedFiles })}
-                submitOnEnter={!listing && !atListing && !plusOpen}
-                sendShortcut={composerSendShortcut}
-                onKey={(event) =>
-                  handleFileKey(event) ||
-                  handleSlashKey(event, listing, picks, slashActive, setSlashActive, pickSlash)
-                }
-                onSubmit={() => {
-                  formRef.current?.requestSubmit();
-                }}
-              />
-            </div>
-            <div className={styles.toolbar}>
-              <div className={styles.toolbarLeft} data-composer-tools="left">
-                <ComposerPlus
-                  renderAttachment={(close) =>
-                    props.onUpload === undefined ? null : (
-                      <ComposerAttach
-                        menu
-                        upload={props.onUpload}
-                        uploadPath={props.onUploadPath}
-                        onRefused={setAttachRefusal}
-                        onAttached={(mention) => {
-                          placeMention(mention);
-                          close();
-                        }}
-                      />
-                    )
+        <form
+          ref={formRef}
+          className={styles.form}
+          // 有草稿时圆钮是发送钮，停止快捷键是这时的停止入口（见 `stopOnShortcut`）。
+          onKeyDown={(event) => {
+            stopOnShortcut(
+              event,
+              props.busy === true,
+              props.stopShortcut ?? DEFAULT_APP_SHORTCUTS.stopGeneration,
+              props.onStop,
+            );
+          }}
+          data-composer="true"
+          data-glass-overflow="visible"
+          onSubmit={(event) => {
+            event.preventDefault();
+            /*
+             * **在跑的时候，手上有草稿就发出去**（那一句进队列），空着才是中断。
+             *
+             * `run-phase.ts` 当年把"忙态下圆钮 = 发送"判成缺陷，两条顾虑是：圆钮从
+             * 转圈变回箭头会让人以为任务做完了；按下去只会**静默**排进队列。手上有
+             * 草稿时两条都不成立——屏幕上有字，而排进去这件事现在有排队条说得出口。
+             * 所以这是把那条裁决收窄到它真正管的那一档（空输入框），不是推翻它。
+             */
+            if (stopsInsteadOfSends) {
+              props.onStop?.();
+              return;
+            }
+            const form = event.currentTarget;
+            const fromEditor = editorRef.current?.serialized() ?? '';
+            const fromForm = String(new FormData(form).get('text') ?? '');
+            const text = fromEditor.trim() === '' ? fromForm : fromEditor;
+            if (recipientBody(text).trim() === '') {
+              return;
+            }
+            /*
+             * **命令在这一句里被拦下。** 这是全包唯一的落点，理由见 `commands` 那一栏。
+             *
+             * 认不出来的斜杠输入照原样往下走——静默吞掉一句刚敲完的话是这里最坏的
+             * 处置（`repl/commands.ts` 那条铁律的第二半）。
+             */
+            const submission = slashSubmissionOf(text, commands);
+            if (submission.on === 'insert') {
+              /*
+               * **填进去就完了：不发送、不清空。** 草稿不在这里另写一遍——`setText`
+               * 走编辑器自己的 `onUpdate` 回灌 `draft`（与 `pendingPrompt` 那条同一条
+               * 实测结论）。
+               */
+              editorRef.current?.setText(submission.text);
+              return;
+            }
+            if (blocked !== undefined) {
+              return;
+            }
+            props.onSend?.(
+              buildPayload({
+                workspaceId: props.workspaceId,
+                sandboxMode: props.sandboxMode,
+                text: submission.text,
+                ...(recipient === undefined ? {} : { externalProject: props.recipients?.project }),
+                ...modelChoice(props.currentModelId),
+                ...(props.thinkingValue === undefined
+                  ? {}
+                  : { thinkingValue: props.thinkingValue }),
+              }),
+            );
+            if (recipient === undefined) {
+              editorRef.current?.clear();
+            } else {
+              editorRef.current?.setText(`${serializeMention(recipient)} `);
+            }
+            setDraft(editorRef.current?.serialized() ?? '');
+          }}
+        >
+          <div data-glass-layer="content">
+            <div className={styles.body} data-composer-body="true">
+              <DocumentOverlay anchor={formRef} open={atListing}>
+                <FilePicker
+                  agents={teamAgents}
+                  compact={props.recipients !== undefined}
+                  files={files}
+                  active={fileActive - recipients.length}
+                  hideEmpty={recipients.length > 0}
+                  leading={
+                    <RecipientOptions
+                      port={props.recipients}
+                      options={recipients}
+                      active={fileActive}
+                      onHover={setFileActive}
+                      onPick={pickRecipient}
+                    />
                   }
-                  assets={props.assets ?? []}
-                  {...(props.summon === undefined ? {} : { summon: props.summon })}
-                  onPickSkill={(id) => {
-                    placeMention({ kind: 'skill', id, label: id });
-                  }}
-                  onManageSkills={() => {
-                    setPlusOpen(false);
-                    props.dispatch({ type: 'route', route: 'expert-skills' });
-                  }}
-                  onOpenChange={setPlusOpen}
+                  canUpload={props.onUpload !== undefined}
+                  {...workspaceFilesProps(props.workspaceFiles)}
+                  onPickAgent={pickAgent}
+                  onHover={(index) => setFileActive(index + recipients.length)}
+                  onPick={pickFile}
                 />
-                {props.onUpload === undefined ? null : (
-                  <ComposerAttach
-                    upload={props.onUpload}
-                    uploadPath={props.onUploadPath}
-                    onRefused={setAttachRefusal}
-                    onAttached={placeMention}
-                  />
-                )}
-                <ComposerFooter
-                  external={recipient !== undefined}
-                  workspaceId={props.workspaceId}
-                  workspaces={workspaces}
-                  sandboxMode={props.sandboxMode}
-                  dispatch={props.dispatch}
-                  onSelectWorkspace={props.onSelectWorkspace}
-                  onCreateWorkspace={props.onCreateWorkspace}
-                  onRevealWorkspace={props.onRevealWorkspace}
+              </DocumentOverlay>
+              <DocumentOverlay anchor={formRef} open={listing}>
+                <SlashPicker
+                  items={picks}
+                  active={slashActive}
+                  onHover={setSlashActive}
+                  onPick={pickSlash}
                 />
-                {/*
-                 * **紧挨着「+」**：那个按钮是"去召唤"，这枚芯片是"现在带着谁"，
-                 * 一件事的两半。此前它自成一行夹在工具条与页脚之间，用户要在两处
-                 * 各看一眼才知道这次运行是怎么配的。
-                 *
-                 * 召唤芯片不进 `[data-composer-footer]`：那一组只装常驻的工作区与权限，
-                 * 而召唤只有一态才出现。二者如今都在工具条左侧，但仍各守自己的语义组。
-                 *
-                 * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
-                 */}
-                {props.summon === undefined ? null : <SummonChip summon={props.summon} />}
-              </div>
-              <div className={styles.toolbarRight}>
-                {/* `revision` 的类型显式收 `undefined`（缺席即"没有重算信号"），
-                    因此这里直接传——条件展开只会给这个函数再添一分圈复杂度。 */}
-                <NativeControls external={recipient !== undefined}>
-                  <ContextUsagePopover
-                    load={props.onLoadContextUsage}
-                    revision={props.contextUsageRevision}
-                  />
-                  <ComposerModel
-                    models={props.models ?? []}
-                    currentModelId={props.currentModelId ?? null}
-                    onSelect={(profileId) => {
-                      props.onSelectModel?.(profileId);
-                    }}
-                    onConfigure={() => {
-                      props.dispatch({ type: 'open-settings' });
-                    }}
-                  />
-                  {props.thinkingControl}
-                </NativeControls>
-                <SendButton
-                  /*
-                   * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
-                   * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
-                   */
-                  busy={stopsInsteadOfSends}
-                  disabled={sendDisabled(stopsInsteadOfSends, blocked)}
+              </DocumentOverlay>
+              <SendRefusal message={blocked} />
+              <AttachRefusal
+                message={attachRefusal}
+                onDismiss={() => {
+                  setAttachRefusal('');
+                }}
+              />
+              <div className={styles.field}>
+                <ComposerEditor
+                  ref={editorRef}
+                  text={draft}
+                  history={props.history}
+                  placeholder={composerPlaceholder(teamAgents.length > 0)}
+                  onChange={(text) => {
+                    initializedRecipient.current = true;
+                    setDraft(text);
+                    setCursorText(text);
+                  }}
+                  onCursorText={setCursorText}
+                  onReady={() => {
+                    setEditorReady(true);
+                  }}
+                  {...(props.onUpload === undefined ? {} : { onFiles: takePastedFiles })}
+                  submitOnEnter={!listing && !atListing && !plusOpen}
                   sendShortcut={composerSendShortcut}
-                  onStop={() => {
-                    props.onStop?.();
-                  }}
-                  onSend={() => {
+                  onKey={(event) =>
+                    handleFileKey(event) ||
+                    handleSlashKey(event, listing, picks, slashActive, setSlashActive, pickSlash)
+                  }
+                  onSubmit={() => {
                     formRef.current?.requestSubmit();
                   }}
                 />
-                <OptionalShortcutPicker
-                  shortcut={composerSendShortcut}
-                  onChange={props.onComposerSendShortcutChange}
-                />
               </div>
+              <div className={styles.toolbar}>
+                <div className={styles.toolbarLeft} data-composer-tools="left">
+                  <ComposerPlus
+                    renderAttachment={(close) =>
+                      props.onUpload === undefined ? null : (
+                        <ComposerAttach
+                          menu
+                          upload={props.onUpload}
+                          uploadPath={props.onUploadPath}
+                          onRefused={setAttachRefusal}
+                          onAttached={(mention) => {
+                            placeMention(mention);
+                            close();
+                          }}
+                        />
+                      )
+                    }
+                    assets={props.assets ?? []}
+                    {...(props.summon === undefined ? {} : { summon: props.summon })}
+                    onPickSkill={(id) => {
+                      placeMention({ kind: 'skill', id, label: id });
+                    }}
+                    onManageSkills={() => {
+                      setPlusOpen(false);
+                      props.dispatch({ type: 'route', route: 'expert-skills' });
+                    }}
+                    onOpenChange={setPlusOpen}
+                  />
+                  {props.onUpload === undefined ? null : (
+                    <ComposerAttach
+                      upload={props.onUpload}
+                      uploadPath={props.onUploadPath}
+                      onRefused={setAttachRefusal}
+                      onAttached={placeMention}
+                    />
+                  )}
+                  <ComposerFooter
+                    external={recipient !== undefined}
+                    workspaceId={props.workspaceId}
+                    workspaces={workspaces}
+                    sandboxMode={props.sandboxMode}
+                    dispatch={props.dispatch}
+                    onSelectWorkspace={props.onSelectWorkspace}
+                    onCreateWorkspace={props.onCreateWorkspace}
+                    onRevealWorkspace={props.onRevealWorkspace}
+                  />
+                  {/*
+                   * **紧挨着「+」**：那个按钮是"去召唤"，这枚芯片是"现在带着谁"，
+                   * 一件事的两半。此前它自成一行夹在工具条与页脚之间，用户要在两处
+                   * 各看一眼才知道这次运行是怎么配的。
+                   *
+                   * 召唤芯片不进 `[data-composer-footer]`：那一组只装常驻的工作区与权限，
+                   * 而召唤只有一态才出现。二者如今都在工具条左侧，但仍各守自己的语义组。
+                   *
+                   * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
+                   */}
+                  {props.summon === undefined ? null : <SummonChip summon={props.summon} />}
+                </div>
+                <div className={styles.toolbarRight}>
+                  {/* `revision` 的类型显式收 `undefined`（缺席即"没有重算信号"），
+                    因此这里直接传——条件展开只会给这个函数再添一分圈复杂度。 */}
+                  <NativeControls external={recipient !== undefined}>
+                    <ContextUsagePopover
+                      load={props.onLoadContextUsage}
+                      revision={props.contextUsageRevision}
+                    />
+                    <ComposerModel
+                      models={props.models ?? []}
+                      currentModelId={props.currentModelId ?? null}
+                      onSelect={(profileId) => {
+                        props.onSelectModel?.(profileId);
+                      }}
+                      onConfigure={() => {
+                        props.dispatch({ type: 'open-settings' });
+                      }}
+                    />
+                    {props.thinkingControl}
+                  </NativeControls>
+                  <SendButton
+                    /*
+                     * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
+                     * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
+                     */
+                    busy={stopsInsteadOfSends}
+                    disabled={sendDisabled(stopsInsteadOfSends, blocked)}
+                    sendShortcut={composerSendShortcut}
+                    onStop={() => {
+                      props.onStop?.();
+                    }}
+                    onSend={() => {
+                      formRef.current?.requestSubmit();
+                    }}
+                  />
+                  <OptionalShortcutPicker
+                    shortcut={composerSendShortcut}
+                    onChange={props.onComposerSendShortcutChange}
+                  />
+                </div>
+              </div>
+              {/*
+               * **这一条就是"这次要授权什么"的全部**：交给谁、什么范围、什么时候生效、
+               * 管多久，一行说完；可改的那几格在展开态。它取代了从前散在两行的四样东西
+               * （页脚那句「发送即授权本次任务」、「发送给 X」、一枚同名的目录标签、
+               * 一枚没有标签的齿轮）。默认档位不在这里决定，见 `external-grant.ts`。
+               *
+               * **它在卡里，不在卡下面。** 摆成兄弟节点时这一格是叠在输入框下面的第二张卡：
+               * 卡有完整一圈描边与四角圆，而它**没有左右描边、上两角是直角**——
+               * 于是卡的弧线内侧露出它的方角，卡那圈描边到它这里断掉（`topos-external-grant-radius`
+               * 的初稿把那一幕拍下来了）。进到卡里之后，它的左右边界就是卡自己的边界，
+               * 卡的下两角由它收，那圈描边一路到底。
+               */}
+              <ExternalGrantRow recipients={props.recipients} label={recipient?.label} />
             </div>
-            {/*
-             * **这一条就是"这次要授权什么"的全部**：交给谁、什么范围、什么时候生效、
-             * 管多久，一行说完；可改的那几格在展开态。它取代了从前散在两行的四样东西
-             * （页脚那句「发送即授权本次任务」、「发送给 X」、一枚同名的目录标签、
-             * 一枚没有标签的齿轮）。默认档位不在这里决定，见 `external-grant.ts`。
-             *
-             * **它在卡里，不在卡下面。** 摆成兄弟节点时这一格是叠在输入框下面的第二张卡：
-             * 卡有完整一圈描边与四角圆，而它**没有左右描边、上两角是直角**——
-             * 于是卡的弧线内侧露出它的方角，卡那圈描边到它这里断掉（`topos-external-grant-radius`
-             * 的初稿把那一幕拍下来了）。进到卡里之后，它的左右边界就是卡自己的边界，
-             * 卡的下两角由它收，那圈描边一路到底。
-             */}
-            <ExternalGrantRow recipients={props.recipients} label={recipient?.label} />
           </div>
-        </div>
-      </form>
-    </div>
+        </form>
+      </div>
+    </>
   );
 }
 

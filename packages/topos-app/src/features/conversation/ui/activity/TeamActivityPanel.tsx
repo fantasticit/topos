@@ -28,7 +28,7 @@
  *  2. **成员卡上没有那枚三点图标**，同一条理由：它背后没有菜单。
  */
 import { Button } from 'antd';
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Users } from 'lucide-react';
+import { ArrowsInLineVertical, CaretRight, CaretUpDown, Users } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
 import {
@@ -193,7 +193,7 @@ function TeamPanelHead(props: {
           className={styles.iconButton ?? ''}
           data-team-sections=""
           aria-label={props.sectionsOpen ? '折叠全部分区' : '展开全部分区'}
-          icon={props.sectionsOpen ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
+          icon={props.sectionsOpen ? <ArrowsInLineVertical size={14} /> : <CaretUpDown size={14} />}
           onClick={props.onToggleSections}
         />
         <Button
@@ -202,7 +202,7 @@ function TeamPanelHead(props: {
           className={styles.iconButton ?? ''}
           data-team-collapse=""
           aria-label={`收起${PANEL_NAME}`}
-          icon={<ChevronRight size={14} />}
+          icon={<CaretRight size={14} />}
           onClick={props.onCollapse}
         />
       </span>

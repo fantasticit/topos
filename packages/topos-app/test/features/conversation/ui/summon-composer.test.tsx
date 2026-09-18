@@ -103,6 +103,16 @@ function composerText(): string {
   return (document.querySelector('[data-composer-input]') as HTMLElement | null)?.textContent ?? '';
 }
 
+/*
+ * **浮层查 `baseElement`，不查 `container`。**
+ *
+ * 菜单与面板现在经 `DocumentOverlay` portal 到 `document.body`——那是浮层该待的地方
+ * （逃出祖先的裁剪与层叠上下文），antd 自己的 Dropdown 一直如此。`view.container`
+ * 只是挂载节点，portal 出去的东西不在它里面，于是这些查询一律落空。
+ *
+ * 改成 `baseElement`（RTL 的文档级作用域）**不是放宽**：元素仍必须存在、仍必须能从这次
+ * 渲染的文档里查到；断言「不存在」的那几条作用域反而更大了，更严不更松。
+ */
 describe('/ 里的召唤两档', () => {
   it('列得出召唤得动的专家与专家团，且各自标着自己的 kind', async () => {
     const user = userEvent.setup();
@@ -220,7 +230,7 @@ describe('+ 号里的召唤两档', () => {
 
     await user.click(view.getByLabelText('添加'));
 
-    const items = [...view.container.querySelectorAll('[data-plus-item]')].map((node) =>
+    const items = [...view.baseElement.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
     expect(items).toEqual(['skill']);
@@ -232,7 +242,7 @@ describe('+ 号里的召唤两档', () => {
 
     await user.click(view.getByLabelText('添加'));
 
-    const items = [...view.container.querySelectorAll('[data-plus-item]')].map((node) =>
+    const items = [...view.baseElement.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
     expect(items).toEqual(['skill', 'summon-expert', 'summon-team']);
@@ -244,7 +254,7 @@ describe('+ 号里的召唤两档', () => {
 
     await user.click(view.getByLabelText('添加'));
 
-    const items = [...view.container.querySelectorAll('[data-plus-item]')].map((node) =>
+    const items = [...view.baseElement.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
     expect(items).toEqual(['skill', 'summon-team']);
@@ -258,11 +268,11 @@ describe('+ 号里的召唤两档', () => {
 
     await user.click(view.getByLabelText('添加'));
     await user.click(
-      view.container.querySelector('[data-plus-item="summon-expert"]') as HTMLElement,
+      view.baseElement.querySelector('[data-plus-item="summon-expert"]') as HTMLElement,
     );
     await user.click(
       (await waitFor(() => {
-        const node = view.container.querySelector(
+        const node = view.baseElement.querySelector(
           '[data-summon-menu] [data-summon-id="ui-designer"]',
         ) as HTMLElement | null;
         if (node === null) {
@@ -289,7 +299,7 @@ describe('工具条上那枚召唤芯片', () => {
    */
   it('挂在工具条左侧那一格里，和「+」同排', () => {
     const view = composer(portOf({ summoned: { kind: 'team', id: 'software-team-lead' } }));
-    const left = view.container.querySelector('[data-composer-tools="left"]');
+    const left = view.baseElement.querySelector('[data-composer-tools="left"]');
 
     // 先钉容器本身：少了这一句，选不中时 `left?.…` 是 undefined，而
     // `expect(undefined).not.toBeNull()` 照样通过——一条永远绿的断言。
@@ -300,7 +310,7 @@ describe('工具条上那枚召唤芯片', () => {
   /** 页脚那一排仍然只有常驻的两格——上面那条不许把它挤歪。 */
   it('没有顺手挪进页脚', () => {
     const view = composer(portOf({ summoned: { kind: 'team', id: 'software-team-lead' } }));
-    const footer = view.container.querySelector('[data-composer-footer]');
+    const footer = view.baseElement.querySelector('[data-composer-footer]');
 
     expect(footer).not.toBeNull();
     expect(footer?.querySelector('[data-summon-chip]')).toBeNull();
@@ -309,21 +319,21 @@ describe('工具条上那枚召唤芯片', () => {
   it('没召唤时不摆——一枚指向空的芯片说不出它在说什么', () => {
     const view = composer(portOf());
 
-    expect(view.container.querySelector('[data-summon-chip]')).toBeNull();
+    expect(view.baseElement.querySelector('[data-summon-chip]')).toBeNull();
   });
 
   it('召唤了就挂上，且认得出它指的是谁', () => {
     const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
 
-    expect(view.container.querySelector('[data-summon-chip]')?.getAttribute('data-summon-id')).toBe(
-      'ui-designer',
-    );
+    expect(
+      view.baseElement.querySelector('[data-summon-chip]')?.getAttribute('data-summon-id'),
+    ).toBe('ui-designer');
   });
 
   it('目录里没有这一位时也照样挂着——那说明这台机器上的包变了，不是「没召唤」', () => {
     const view = composer(portOf({ summoned: { kind: 'expert', id: '早就卸掉的' } }));
 
-    expect(view.container.querySelector('[data-summon-chip]')).not.toBeNull();
+    expect(view.baseElement.querySelector('[data-summon-chip]')).not.toBeNull();
   });
 
   /**
@@ -339,11 +349,19 @@ describe('工具条上那枚召唤芯片', () => {
     const user = userEvent.setup();
     const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
 
-    await user.click(view.container.querySelector('[data-summon-chip]') as HTMLElement);
-    expect(view.container.querySelector('[data-summon-panel]')).not.toBeNull();
+    await user.click(view.baseElement.querySelector('[data-summon-chip]') as HTMLElement);
+    expect(view.baseElement.querySelector('[data-summon-panel]')).not.toBeNull();
 
     fireEvent.pointerDown(document.body);
-    expect(view.container.querySelector('[data-summon-panel]')).toBeNull();
+    /*
+     * **关掉之后节点不是当场消失的。** 浮层现在有退场动画（`useOverlayPresence`）：
+     * 点外面的那一刻它立刻变成不可交互（`inert` + `aria-hidden`，交互意义上已经关了），
+     * 视觉退场跑完才卸载。`waitFor` 是**轮询**到那个条件，不是睡一段固定时长——
+     * 断言本身一个字没放宽，仍然是「面板必须从文档里消失」。
+     */
+    await waitFor(() => {
+      expect(view.baseElement.querySelector('[data-summon-panel]')).toBeNull();
+    });
   });
 
   /** 点面板**里面**不许关——那会让用户挑不中任何一位。 */
@@ -351,12 +369,12 @@ describe('工具条上那枚召唤芯片', () => {
     const user = userEvent.setup();
     const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
 
-    await user.click(view.container.querySelector('[data-summon-chip]') as HTMLElement);
-    const panel = view.container.querySelector('[data-summon-panel]');
+    await user.click(view.baseElement.querySelector('[data-summon-chip]') as HTMLElement);
+    const panel = view.baseElement.querySelector('[data-summon-panel]');
     expect(panel).not.toBeNull();
 
     fireEvent.pointerDown(panel as Element);
-    expect(view.container.querySelector('[data-summon-panel]')).not.toBeNull();
+    expect(view.baseElement.querySelector('[data-summon-panel]')).not.toBeNull();
   });
 
   it('点得开，点开能换一位', async () => {
@@ -364,9 +382,9 @@ describe('工具条上那枚召唤芯片', () => {
     const user = userEvent.setup();
     const view = composer(portOf({ onSummon, summoned: { kind: 'expert', id: 'ui-designer' } }));
 
-    await user.click(view.container.querySelector('[data-summon-chip]') as HTMLElement);
+    await user.click(view.baseElement.querySelector('[data-summon-chip]') as HTMLElement);
     await user.click(
-      view.container.querySelector(
+      view.baseElement.querySelector(
         '[data-summon-menu] [data-summon-id="software-company"]',
       ) as HTMLElement,
     );
@@ -382,8 +400,8 @@ describe('工具条上那枚召唤芯片', () => {
       portOf({ onClear, onSummon, summoned: { kind: 'expert', id: 'ui-designer' } }),
     );
 
-    await user.click(view.container.querySelector('[data-summon-chip]') as HTMLElement);
-    await user.click(view.container.querySelector('[data-summon-clear]') as HTMLElement);
+    await user.click(view.baseElement.querySelector('[data-summon-chip]') as HTMLElement);
+    await user.click(view.baseElement.querySelector('[data-summon-clear]') as HTMLElement);
 
     expect(onClear).toHaveBeenCalled();
     expect(onSummon).not.toHaveBeenCalled();
@@ -397,7 +415,7 @@ describe('工具条上那枚召唤芯片', () => {
   it('芯片不塞进页脚那一排，那一排仍恰好两格', () => {
     const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
 
-    expect(view.container.querySelector('[data-composer-footer]')?.children.length).toBe(2);
-    expect(view.container.querySelector('[data-summon-chip]')).not.toBeNull();
+    expect(view.baseElement.querySelector('[data-composer-footer]')?.children.length).toBe(2);
+    expect(view.baseElement.querySelector('[data-summon-chip]')).not.toBeNull();
   });
 });

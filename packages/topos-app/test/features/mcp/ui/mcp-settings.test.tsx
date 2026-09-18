@@ -242,7 +242,8 @@ describe('MCP 插件页', () => {
         }),
     );
 
-    await user.click(document.querySelector('.lucide-refresh-cw')!.closest('button')!);
+    // 按语义标记定位，不按图标的 class：后者随图标库走，换一次库就全断。
+    await user.click(document.querySelector('[data-mcp-refresh="true"]') as Element);
     expect(document.querySelector('[data-mcp-server="remote"]')).not.toBeNull();
     expect(document.querySelector('[data-mcp-loading="true"]')).toBeNull();
     release?.();
