@@ -25,11 +25,19 @@ export interface SkinColors {
  * 壁纸不是一个 `<img>`。
  *
  * 两个轴各自可缺省，缺的那个按正中算——也就是今天那条写死的 `center`。
+ *
+ * **后三格不是构图而是叠加**（压在壁纸上的遮罩、工作区面板那层薄纱）。住在同一张表上
+ * 是因为它们与焦点同一个量纲：**都是这张图自己的合成参数**。用户原话「不同的图片要
+ * 不同颜色的 mask 和不透明度」——换一张壁纸该跟着换一套，做成一格全局设置的话，
+ * 上一张调好的那一套没有任何地方记着。落法与缺省见 `wallpaper-overlay.ts`。
  */
 export interface SkinComposition {
   readonly focusX?: number | undefined;
   readonly focusY?: number | undefined;
   readonly safeArea?: 'none' | 'left' | undefined;
+  readonly maskColor?: string | undefined;
+  readonly maskOpacity?: number | undefined;
+  readonly panelOpacity?: number | undefined;
 }
 
 /** 主题自带的字体栈。**各自可缺省**：只想换等宽字体的主题不必把正文字体也抄一遍。 */

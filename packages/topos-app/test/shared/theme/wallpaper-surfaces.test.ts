@@ -28,6 +28,17 @@
  *
  * 取 0.52——边界，不是保守值：用户要的是看得见壁纸。
  *
+ * ## 这三个数可调之后，这份用例守的是什么
+ *
+ * 遮罩的颜色与浓度、面板那层薄纱的浓度现在是用户调得动的（「外观 → 壁纸叠加」）。
+ * **可调不等于这里可以放宽**：下面每一条守的仍然是**缺省**那一档，一个数都没动。
+ * 用户自己把它拉过界是他的选择，而且他是实时看着调的；**没设过的人看到的必须与
+ * 今天逐位相同**，那正是这份用例的职责，也是唯一诚实的划法。
+ *
+ * 缺省从此有两份写法：样式表里那一份与 `wallpaper-overlay.ts` 里给界面用的那一份
+ * （滑块要有初值、「恢复默认」要回到哪儿）。两份就会漂，所以本文件最后一条与
+ * `wallpaper-overlay.test.ts` 第一节各从一头对账。
+ *
  * **守不住什么**：这是合成算术，不是渲染。透出来好不好看由实机截图说
  *（同一条坦白 `test/css-cascade.ts` 开头也写过）。
  */
@@ -38,6 +49,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { antdTheme } from '@/shared/theme/antd-theme.js';
+import { hexToChannel } from '@/shared/theme/skin.js';
+import { DEFAULT_OVERLAY } from '@/shared/theme/wallpaper-overlay.js';
 
 import { parseCss, winnerOf, type CssDeclaration } from '../../css-cascade.js';
 import {
@@ -97,22 +110,37 @@ function opacityOf(value: string): number {
 }
 
 /**
- * 同上，但**先把整条 `var()` 转接一路查到底**。
+ * 同上，但**先把 `var()` 一路展开到底**。
  *
- * 不查会漏掉最要命的那一种改法：把浮层那一格改写成 `var(--surface-content)`——
- * 字面值里既没有 `transparent` 也没有 `color-mix`，只看字面的判据会当它还是实色，
- * 而屏幕上它已经跟着透了。变异检验就是这么发现这条判据不够用的。
+ * 两种转接都要展开，各有一条来历——
+ *
+ *  1. **整条就是一个 `var()`**：把浮层那一格改写成 `var(--surface-content)`，字面值里
+ *     既没有 `transparent` 也没有 `color-mix`，只看字面的判据会当它还是实色，而屏幕上
+ *     它已经跟着透了。变异检验就是这么发现这条判据不够用的。
+ *  2. **式子里嵌着一个 `var()`**：薄纱那一档的浓度现在是一格单独的 token
+ *     （`--surface-veil-opacity`，用户在「外观 → 壁纸叠加」里改得动），式子写成
+ *     `color-mix(…, hsl(var(--card)) var(--surface-veil-opacity), transparent)`。
+ *     不展开的话 `opacityOf` 匹配不到百分比，直接回落成「实色」——**本文件下半段
+ *     那两条对比度判据会拿着 1.0 去算，全绿，而屏幕上是 0.52**。这不是假设：
+ *     改成这个形状之后，十五条里只有一条红了。
  */
 function surfaceOpacityOf(property: string, attributes: Readonly<Record<string, string>>): number {
-  let value = tokenOf(property, attributes);
-  for (let hop = 0; hop < 8; hop += 1) {
-    const reference = /^var\(\s*(--[\w-]+)\s*\)$/u.exec(value.trim());
-    if (reference === null) {
-      return opacityOf(value);
-    }
-    value = tokenOf(reference[1] ?? '', attributes);
+  return opacityOf(expandVars(tokenOf(property, attributes), attributes));
+}
+
+/** 把值里的每一个 `var(--x)` 换成它在这组根属性下的声明，直到不再有转接。 */
+function expandVars(value: string, attributes: Readonly<Record<string, string>>): string {
+  let current = value;
+  for (let hop = 0; hop < 8 && current.includes('var('); hop += 1) {
+    current = current.replace(/var\(\s*(--[\w-]+)\s*\)/gu, (whole, name: string) => {
+      const candidates = TOKENS.declarations.filter(
+        (one: CssDeclaration) =>
+          one.property === name && one.media.length === 0 && rootHolds(one.selector, attributes),
+      );
+      return winnerOf(candidates, TOKENS.layers)?.value ?? whole;
+    });
   }
-  throw new Error(`${property} 的 var() 转接绕不出来`);
+  return current;
 }
 
 /**
@@ -437,6 +465,35 @@ describe('壁纸档下的文字对比度', () => {
           );
         }
       }
+    }
+  });
+
+  /**
+   * **可调之后这几条判据守的仍然是缺省，而缺省一格没动。**
+   *
+   * 上面两条算出来的每一个数，都建立在「薄纱 52%、遮罩亮 46% 暗 52%」之上。那三个数
+   * 现在是用户拨得动的，于是「这几条到底在守哪一档」必须由一条用例说出来，
+   * 而不是靠读者去猜。
+   *
+   * 顺带钉住**界面那一份缺省与样式表这一份是同一个数**：滑块的初值与「恢复默认」
+   * 读的是 `DEFAULT_OVERLAY`，漂了的话用户一按「恢复默认」拿到的不是今天这一档。
+   *
+   * 变异：把 `--surface-veil-opacity` 改成 51%，这一条红（上面那条第 2 判据也红）。
+   */
+  it('这几条守的是缺省那一档，而界面用的缺省与样式表逐位相同', () => {
+    expect(OPACITY).toBe(DEFAULT_OVERLAY.light.panelOpacity);
+    expect(surfaceOpacityOf('--surface-veil', { 'data-scheme': 'dark' })).toBe(
+      DEFAULT_OVERLAY.dark.panelOpacity,
+    );
+
+    for (const scheme of SCHEMES) {
+      const attributes = scheme === 'dark' ? { 'data-scheme': 'dark' } : {};
+      const mask = tokenOf('--bg-mask', attributes);
+
+      expect(Number(/\/\s*([\d.]+)/u.exec(mask)?.[1] ?? Number.NaN)).toBe(
+        DEFAULT_OVERLAY[scheme].maskOpacity,
+      );
+      expect(rgbOf(mask)).toEqual(rgbOf(`hsl(${hexToChannel(DEFAULT_OVERLAY[scheme].maskColor)})`));
     }
   });
 

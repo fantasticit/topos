@@ -106,8 +106,15 @@
    * 写 `color-mix` 而不是 `hsl(var(--card) / 52%)`：面板色收得下用户主题给的 alpha，
    * 通道串自己会带上一格，再套一层会拼出 `hsl(H S% L% / A / 52%)`，**整条声明作废**
    * 而且不报错（`skin.ts` 里那段裁决）。
+   *
+   * **浓度单独一格（`--surface-veil-opacity`），式子仍旧只有这一条。** 用户可以在
+   * 「外观 → 壁纸叠加」里改这一档（原话：「你在外观里加个设置 mask 和不透明度的控件，
+   * 我来实时调整」），改的办法是把那一格写到根节点的内联样式上。把整条式子搬去界面
+   * 拼的话，`color-mix` 就有了两份，而写错成 `hsl(var(--card) / N%)` 的那一份会整条
+   * 作废且不报错——正是上一段刚讲过的那个坑。上面那个 52% 是**缺省**，一格没动。
    */
-  --surface-veil: color-mix(in srgb, hsl(var(--card)) 52%, transparent);
+  --surface-veil-opacity: 52%;
+  --surface-veil: color-mix(in srgb, hsl(var(--card)) var(--surface-veil-opacity), transparent);
   /*
    * **侧栏里那些次要文字的颜色。**
    *
