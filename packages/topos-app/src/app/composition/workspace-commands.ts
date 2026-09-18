@@ -1,6 +1,5 @@
 import {
   answerOk,
-  createLiveSession,
   offlineMessageOf,
   retrieveArtifact,
   retrieveThumbnail,
@@ -27,6 +26,7 @@ export { useAppAssetCatalogRefresh } from '@/app/composition/use-app-asset-catal
 import { reportTo } from '@/shared/lib/report-error.js';
 import type { buildPayload } from '@/shared/lib/slash.js';
 import type { AppAction } from './app-state.js';
+import { openNewTask } from './new-task.js';
 interface WorkspaceCommandInput {
   readonly bridge: HostBridge | undefined;
   readonly state: AppState;
@@ -73,7 +73,7 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
     }
   };
   const handleNew = () =>
-    createLiveSession(bridge, state.workspaceId, workspaces, dispatch, dispatchLive);
+    openNewTask(state.sessions, bridge, state.workspaceId, workspaces, dispatch, dispatchLive);
   const handleSend: (payload: ReturnType<typeof buildPayload>) => void = async (payload) => {
     onSend?.(payload);
     await sendLive(bridge, state, workspaces, payload, dispatch, dispatchLive);
@@ -135,7 +135,7 @@ function createWorkspaceManagement(input: WorkspaceCommandInput) {
   return {
     onNewInWorkspace: (workspaceId: string) => {
       dispatch({ type: 'workspace', workspaceId });
-      void createLiveSession(bridge, workspaceId, workspaces, dispatch, dispatchLive);
+      return openNewTask(state.sessions, bridge, workspaceId, workspaces, dispatch, dispatchLive);
     },
     onRenameWorkspace: async (workspaceId: string, name: string) => {
       try {

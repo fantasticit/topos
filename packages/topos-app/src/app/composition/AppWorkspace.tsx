@@ -396,7 +396,7 @@ export function AppWorkspace(props: AppProps) {
     handleSaveName,
   } = createWorkspaceCommands({
     bridge,
-    state,
+    state: { ...state, sessions: live.connected ? live.sessions : state.sessions },
     current,
     workspaces: live.workspaces,
     dispatch,

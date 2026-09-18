@@ -20,6 +20,7 @@ const EXTERNAL_UI_TESTS = [
   'test/features/external-agent/ui/delivered-input-view.test.tsx',
   'test/features/external-agent/model/delivered-input.test.ts',
   'test/integration/external-engine-workflow.test.tsx',
+  'test/app/composition/new-task-wire.test.tsx',
   'test/package/module-boundaries.test.ts',
   'test/integration/overlay-wrappers.test.ts',
   'test/shared/theme/tone-tokens-defined.test.ts',
