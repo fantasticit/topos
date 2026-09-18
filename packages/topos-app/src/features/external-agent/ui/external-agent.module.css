@@ -37,6 +37,20 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 16px;
 }
+/*
+ * **这三张 CLI 卡是内容层，壁纸档下不自己刷底。**
+ *
+ * 逐层量过（1280×900、暗色、`data-bg-image='on'`）：卡片元素自己是
+ * `rgb(26, 26, 30)`，而它上面的 `.grid`、`.center`、`#root`、`body` **全是
+ * `rgba(0, 0, 0, 0)`**——组件库在这里一层都没画，整条链上只有这一条规则挡着。
+ * 用户看到的「不透明深色块、壁纸只在缝里露出来」就是它。
+ *
+ * 换成 `--surface-content`：壁纸档是 `transparent`（底由 `layout.module.css`
+ * 的 `.main` 画一次），没有壁纸时逐字节仍是 `hsl(var(--card))`。
+ *
+ * **卡片里的两个输入框不跟着走**：那是「井」，底走 antd 的 `colorBgContainer`
+ * ——那一格在全局仍是实色，这里一个字都碰不到它。
+ */
 .card {
   display: flex;
   flex-direction: column;
@@ -44,7 +58,7 @@
   padding: var(--card-padding);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-content);
   min-width: 0;
 }
 .actions {

@@ -115,6 +115,64 @@ function surfaceOpacityOf(property: string, attributes: Readonly<Record<string, 
   throw new Error(`${property} 的 var() 转接绕不出来`);
 }
 
+/**
+ * 模块样式里那些自定义属性的落点，例如 `--card-surface-bg`。
+ *
+ * **不收集它们的话，连接器那张卡会被判成"根本没有底"**：它的底隔着一跳写在这个变量上
+ *（`ui-material.css` 那条 hover 例外也读它，两处才不会各抄一份卡片底色），
+ * 而 `background` 那一行的字面值只是 `var(--card-surface-bg)`。
+ */
+function localVariables(declarations: readonly CssDeclaration[]): ReadonlyMap<string, string> {
+  const locals = new Map<string, string>();
+  for (const one of declarations) {
+    if (one.property.startsWith('--')) {
+      locals.set(one.property, one.value);
+    }
+  }
+  return locals;
+}
+
+/**
+ * 一条模块样式里的背景值在给定根属性下**挡掉多少光**，`var()` 一路查到底：
+ * 下一跳先在本表的自定义属性里找，找不到再去 `tokens.css`。
+ *
+ * **只看字面值的判据在这里不够用**——改完之后三张卡的 `background` 都是
+ * `var(--surface-content)`，字面上既没有 `transparent` 也没有 `color-mix`，
+ * 一个只认字面的判据会当它们还是实色，而屏幕上它们已经让开了。上一轮
+ * `surfaceOpacityOf` 就是被变异检验逼出来的，这里是同一条路往模块样式延一段。
+ */
+function moduleOpacityOf(
+  value: string,
+  locals: ReadonlyMap<string, string>,
+  attributes: Readonly<Record<string, string>>,
+): number {
+  let current = value;
+  for (let hop = 0; hop < 8; hop += 1) {
+    const reference = /^var\(\s*(--[\w-]+)\s*\)$/u.exec(current.trim());
+    if (reference === null) {
+      return opacityOf(current);
+    }
+    const name = reference[1] ?? '';
+    current = locals.get(name) ?? tokenOf(name, attributes);
+  }
+  throw new Error(`${value} 的 var() 转接绕不出来`);
+}
+
+/** 某份模块样式里，某个选择器上某个属性最终由哪一条声明给出。 */
+function ruleOf(relative: string, selector: string, property: string): string {
+  const parsed = parseCss(sheet(relative));
+  const winner = winnerOf(
+    parsed.declarations.filter(
+      (one) => one.selector === selector && one.property === property && one.media.length === 0,
+    ),
+    parsed.layers,
+  );
+  if (winner === undefined) {
+    throw new Error(`${relative} 里 ${selector} 没有 ${property}`);
+  }
+  return winner.value;
+}
+
 const SCHEMES = ['light', 'dark'] as const;
 const PAPERS: Readonly<Record<'black' | 'white', Rgb>> = {
   black: [0, 0, 0],
@@ -235,6 +293,52 @@ describe('壁纸档下的内容层', () => {
 
     expect(wallpaper.some((one) => one.endsWith('.ant-table'))).toBe(true);
     expect(wallpaper.some((one) => one.includes('.ant-table-thead'))).toBe(true);
+  });
+
+  /**
+   * **插件页那三个页签的卡片同样是内容层。**
+   *
+   * 用户第二轮点名的第一处：外部 Agent 那三张 CLI 卡。**不是组件库画的底**
+   *（量过：卡片元素自己那条模块规则就是唯一一层，祖先链上从 `.grid` 到 `body`
+   * 全是 `rgba(0, 0, 0, 0)`），所以判据落在模块样式上。
+   *
+   * 写成一张表是因为**每份样式的落点形状不一样**，另外两处进来时要逐份指名。
+   */
+  it('插件页那几张卡片在壁纸档不挡光，没有壁纸时仍是实色', () => {
+    const cards: readonly (readonly [string, string, string])[] = [
+      ['features/external-agent/ui/external-agent.module.css', '.card', 'background'],
+    ];
+
+    for (const [relative, selector, property] of cards) {
+      const locals = localVariables(parseCss(sheet(relative)).declarations);
+      const value = ruleOf(relative, selector, property);
+
+      expect(moduleOpacityOf(value, locals, { 'data-bg-image': 'on' })).toBe(0);
+      expect(moduleOpacityOf(value, locals, {})).toBe(1);
+    }
+  });
+
+  /**
+   * **卡片里的那些"井"不跟着透。**
+   *
+   * 输入框、下拉框底下压着的不是壁纸而是卡片自己让出去的那片空，透了就没有井沿了
+   * ——用户看到的是一排只剩一圈描边的空框。这条裁决上一轮定在 `.composer`
+   * 与 `.taskSearch` 上，这里照同一条走。
+   *
+   * 它同时是**这份改动唯一的护栏**：外部 Agent 那份样式里有三处 `hsl(var(--card))`，
+   * 一次 sed 全替会把选择框与输入坞一起掀掉，而屏幕上不会有任何东西报错。
+   */
+  it('外部 Agent 那一页里的输入井在壁纸档仍是实色', () => {
+    const relative = 'features/external-agent/ui/external-agent.module.css';
+    const locals = localVariables(parseCss(sheet(relative)).declarations);
+
+    for (const selector of ['.center select', '.composer']) {
+      expect(
+        moduleOpacityOf(ruleOf(relative, selector, 'background'), locals, {
+          'data-bg-image': 'on',
+        }),
+      ).toBe(1);
+    }
   });
 
   /**
