@@ -8,6 +8,8 @@ import { subagentLogPortOf } from '@/app/composition/subagent-log.js';
 import { diagnosticsWithRuns } from '@/features/diagnostics/application/index.js';
 import type { DiagnosticsPort, RunLedger } from '@/features/diagnostics/model/index.js';
 import { assetsOf } from '@/features/skill-catalog/data/index.js';
+import { inputHistoryOf, type TranscriptState } from '@/features/conversation/model/index.js';
+import { useStableArray } from '@/shared/lib/use-stable-array.js';
 import type { ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
@@ -106,4 +108,14 @@ export function useComposeHandlers(
     }),
     [bridge, workspaceId, workspaces, dispatch, liveDispatch],
   );
+}
+
+/**
+ * 输入框上下键翻的那份历史：当前会话里用户说过的话（`inputHistoryOf`）。
+ *
+ * **内容没变就交回同一份数组。** 转录的行在流式输出时每个 delta 都换，而编辑器在历史
+ * 换身份时会把「浏览到第几条」清零——不稳住的话，模型一边输出，用户就一边翻不上去。
+ */
+export function useInputHistory(rows: TranscriptState['rows']): readonly string[] {
+  return useStableArray(useMemo(() => inputHistoryOf(rows), [rows]));
 }

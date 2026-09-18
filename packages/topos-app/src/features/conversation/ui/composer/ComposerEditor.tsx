@@ -1,7 +1,15 @@
 import Placeholder from '@tiptap/extension-placeholder';
 import { EditorContent, useEditor, type Editor, type EditorOptions } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 
 import styles from '@/features/conversation/ui/composer/composer-editor.module.css';
 import {
@@ -14,6 +22,7 @@ import { replaceEditorRecipient, composerDocument } from './editor-recipient.js'
 import { recipientOf } from '@/shared/lib/recipient.js';
 import { filesFromClipboard, filesFromDrop } from '@/shared/lib/paste-files.js';
 import { createMentionExtension } from '@/shared/ui/mention-extension.js';
+import { useInputHistoryRecall } from './composer-history.js';
 import {
   PLAIN_TEXT_BLOCK_SEPARATOR,
   plainTextClipboard,
@@ -74,6 +83,11 @@ export function ComposerEditor(props: {
    * 回形针」同一条纪律：拦下一次粘贴却什么都不做，比不拦更糟（用户会以为粘上了）。
    */
   onFiles?: (files: readonly File[]) => void;
+  /**
+   * 这条会话里用户说过的话，按时间先后（`inputHistoryOf`）。给了就能用上下键翻，
+   * 规则见 `composer-history.ts`。
+   */
+  history?: readonly string[] | undefined;
   ref?: Ref<ComposerEditorHandle | null>;
 }) {
   const placeholderRef = useRef(props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用技能与专家');
@@ -102,6 +116,8 @@ export function ComposerEditor(props: {
    * 变的只有读屏标签；`content` 只在创建时用得上（之后换正文走 `setText`）。
    */
   const [initialContent] = useState(() => composerDocument(props.text));
+  const editorRef = useRef<Editor | null>(null);
+  const recall = useInputHistoryRecall(props.history, editorRef);
   const extensions = useMemo(
     () => [
       StarterKit.configure({
@@ -137,7 +153,17 @@ export function ComposerEditor(props: {
         if (event.isComposing || event.keyCode === 229) {
           return false;
         }
+        /*
+         * 上下键的先后：没在翻历史时菜单优先（菜单开着时方向键是在菜单里挑）；正在翻
+         * 历史时历史优先——翻出来的那句可能自己弹出了候选菜单，让菜单接走就卡住了。
+         */
+        if (recall.browsing() && recall.onArrow(event)) {
+          return true;
+        }
         if (options.current.onKey?.(event) === true) {
+          return true;
+        }
+        if (recall.onArrow(event)) {
           return true;
         }
         /*
@@ -179,7 +205,7 @@ export function ComposerEditor(props: {
         return takeFiles(picked, event, options.current.onFiles);
       },
     }),
-    [ariaLabel],
+    [ariaLabel, recall],
   );
   const editor = useEditor({
     immediatelyRender: false,
@@ -192,6 +218,7 @@ export function ComposerEditor(props: {
     extensions,
     editorProps,
     onUpdate: ({ editor: current }) => {
+      recall.noteUpdate();
       props.onChange(current.getText({ blockSeparator: PLAIN_TEXT_BLOCK_SEPARATOR }));
       props.onCursorText?.(
         current.state.doc.textBetween(0, current.state.selection.from, '\n', ' '),
@@ -203,6 +230,9 @@ export function ComposerEditor(props: {
       );
     },
   });
+  useLayoutEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   /*
    * 显式给出类型参数。`props.ref` 是 `Ref<ComposerEditorHandle | null>`，而推断
