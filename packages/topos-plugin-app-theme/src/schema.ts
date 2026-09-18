@@ -153,15 +153,49 @@ export type SafeArea = (typeof SAFE_AREAS)[number];
  *
  * 两个轴各自可缺省，缺的那个按正中算——也就是今天那条写死的
  * `background-position: center`。
+ *
+ * **后三格不是构图而是叠加**（遮罩与面板那两层），住在同一张表上是因为它们与焦点
+ * 同一个量纲：**都是这张图自己的合成参数**。用户原话是「不同的图片要不同颜色的
+ * mask 和不透明度」——换一张壁纸该跟着换一套，所以它们不是一格全局设置，
+ * 也就没有理由另起一张表。
+ *
+ * 三格各自可缺省，缺的那格落回界面样式表里那一档（`tokens.css`：遮罩亮 白 46% /
+ * 暗 黑 52%，面板 52%）。
  */
 export interface HeroComposition {
   readonly focusX?: number | undefined;
   readonly focusY?: number | undefined;
   readonly safeArea?: SafeArea | undefined;
+  /** 压在壁纸上那一层的颜色，`#RRGGBB`。**不带透明度**，浓度由 `maskOpacity` 说了算。 */
+  readonly maskColor?: string | undefined;
+  /** 那一层压得多实，0 到 1。越大壁纸越淡。 */
+  readonly maskOpacity?: number | undefined;
+  /** 工作区里的面板压得多实，0 到 1。越大壁纸透出得越少。 */
+  readonly panelOpacity?: number | undefined;
 }
 
 /** 构图上认得的那几个键。闭集，理由同 {@link paletteExtrasProblem}。 */
-const COMPOSITION_KEYS = ['focusX', 'focusY', 'safeArea'] as const;
+const COMPOSITION_KEYS = [
+  'focusX',
+  'focusY',
+  'safeArea',
+  'maskColor',
+  'maskOpacity',
+  'panelOpacity',
+] as const;
+
+/**
+ * 落在 0 到 1 闭区间里的那几格，以及越界时那句话的后半段。
+ *
+ * **每一格各说各的**：焦点是位置，叠加那两格是浓度。一句笼统的「必须是 0 到 1」会让
+ * 作者知道自己错了却不知道这一格到底是什么，而这份判定的全部价值就是点名。
+ */
+const UNIT_NOTES: Readonly<Record<string, string>> = {
+  focusX: '它是主体在这张图上的位置，0 是左/上边，1 是右/下边。',
+  focusY: '它是主体在这张图上的位置，0 是左/上边，1 是右/下边。',
+  maskOpacity: '它是压在壁纸上那一层有多实，0 是不压，1 是把壁纸整个盖住。',
+  panelOpacity: '它是工作区里的面板有多实，0 是完全让开壁纸，1 是把壁纸整个盖住。',
+};
 
 export type RadiusKey = (typeof RADIUS_KEYS)[number];
 export type ToneKey = (typeof TONE_KEYS)[number];
@@ -297,6 +331,14 @@ export function toneProblem(value: unknown): string | undefined {
  * 挡它仍然对，但理由是**「0% 不是作者想要的构图」而不是「整条会炸」**：焦点会无声地
  * 跑到最左上角，而作者填的是别的数。两者现象相近、严重程度差得远，写错了会让下一个人
  * 按错误的优先级处置它。
+ *
+ * **叠加那三格走同两道闸，一条判定都不新写**：两个浓度与焦点是同一道 0~1，
+ * 遮罩颜色交给 {@link colorProblem}（与四个色值、语义色调同一份）。本包吃过
+ * 「同一件事两份判定」的亏——必填四色曾经 `check.ts` 与 `store.ts` 各一条正则，
+ * 放开透明度那一轮当场变成「界面存得进、模型存不进」，而两条路都不会红。
+ *
+ * **遮罩颜色不收透明度**（`allowAlpha` 传 `false`）：浓度另有 `maskOpacity` 那一格，
+ * 两处都能调同一件事的话，屏幕上那一层到底多实就没有一处说得清了。
  */
 export function heroCompositionProblem(value: unknown): string | undefined {
   const entries = entriesOf(value, 'heroComposition');
@@ -307,18 +349,26 @@ export function heroCompositionProblem(value: unknown): string | undefined {
     if (!(COMPOSITION_KEYS as readonly string[]).includes(key)) {
       return `heroComposition 里没有 ${key} 这一项，认得的是：${COMPOSITION_KEYS.join(' / ')}。`;
     }
-    if (key === 'safeArea') {
-      if (!(SAFE_AREAS as readonly string[]).includes(raw as string)) {
-        return `heroComposition.safeArea 只能是 ${SAFE_AREAS.join(' 或 ')}（收到 ${String(raw)}）。`;
-      }
-      continue;
+    const problem = compositionEntryProblem(key, raw);
+    if (problem !== undefined) {
+      return problem;
     }
-    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0 || raw > 1) {
-      return (
-        `heroComposition.${key} 必须是 0 到 1 之间的数（收到 ${String(raw)}）：` +
-        '它是主体在这张图上的位置，0 是左/上边，1 是右/下边。'
-      );
-    }
+  }
+  return undefined;
+}
+
+/** 一格构图的判定。键已经过了闭集那一关，这里只答「这个值收不收」。 */
+function compositionEntryProblem(key: string, raw: unknown): string | undefined {
+  if (key === 'safeArea') {
+    return (SAFE_AREAS as readonly string[]).includes(raw as string)
+      ? undefined
+      : `heroComposition.safeArea 只能是 ${SAFE_AREAS.join(' 或 ')}（收到 ${String(raw)}）。`;
+  }
+  if (key === 'maskColor') {
+    return colorProblem('heroComposition.maskColor', raw, false);
+  }
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0 || raw > 1) {
+    return `heroComposition.${key} 必须是 0 到 1 之间的数（收到 ${String(raw)}）：${UNIT_NOTES[key] ?? ''}`;
   }
   return undefined;
 }
@@ -533,7 +583,7 @@ export function pickThemeExtras(input: unknown): ThemeExtras {
     ...(row.tones === undefined ? {} : { tones: pickTones(row.tones) }),
     ...(row.heroComposition === undefined
       ? {}
-      : { heroComposition: pickTable(row.heroComposition, COMPOSITION_KEYS) }),
+      : { heroComposition: pickComposition(row.heroComposition) }),
   };
 }
 
@@ -547,6 +597,25 @@ function pickFonts(value: unknown): ThemeFonts | undefined {
     ...(typeof row.mono === 'string' ? { mono: row.mono } : {}),
   };
   return Object.keys(fonts).length === 0 ? undefined : fonts;
+}
+
+/**
+ * 把构图挑干净并**把遮罩颜色归一**（已经过了 {@link heroCompositionProblem}）。
+ *
+ * **不能直接用 `pickTable`**：那一个原样搬值，而 `maskColor` 与语义色调同一条——
+ * 盘上那个值一路原样走到界面的 `hexToChannel`，那一层**只认六位**。不归一的话，
+ * `colorProblem` 收得下的写法（`rgb()`、大小写混写）比界面认得的多，而多出来的那些
+ * 在界面上是**静默落回缺省**：用户填了一个颜色、屏幕上是另一个，没有任何一处说得出
+ * 为什么。归一之后 `colorProblem` 的「不收透明度」那一关保证它一定是六位。
+ *
+ * 焦点与安全区仍旧原样搬——它们不是颜色。
+ */
+function pickComposition(value: unknown): HeroComposition {
+  const picked = pickTable(value, COMPOSITION_KEYS) as Record<string, unknown>;
+  const mask = picked.maskColor;
+  return (
+    typeof mask === 'string' ? { ...picked, maskColor: normalizeColor(mask.trim()) } : picked
+  ) as HeroComposition;
 }
 
 function pickTable<K extends string>(
