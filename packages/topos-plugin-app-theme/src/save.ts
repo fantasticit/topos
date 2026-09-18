@@ -53,7 +53,7 @@ const COLOR_SCHEMA = {
     /*
      * **这两句必须照落点写，不能照直觉写。** 按钮与链接吃的是 `brand`，而 `brand` 取的是
      * `accentAlt ?? accent`——也就是说给了第二强调色之后，`accent` 在界面上只剩一条
-     * `inset 2px` 描边。选中态两个都不归——本仓自己的行走 `--active-bg`，
+     * `inset 2px` 描边，外加 automation 插件面上一处边框色。选中态两个都不归——本仓自己的行走 `--active-bg`，
      * antd 的 `controlItemBgActive` / `optionSelectedBg` 走 `fill`，
      * `Menu` 与 `Segmented` 的 `itemSelectedBg` 走 `muted`。
      *

@@ -5,9 +5,10 @@ export interface SkinColors {
   /**
    * **第二强调色，可选。**
    *
-   * `accent` 与 `brand` 是两个独立的 role（内置材质给的是不同值），而用户主题此前
-   * 两格填的是同一个颜色——两个 token 的位置，一个颜色可填。不给时照旧退回 `accent`，
-   * 也就是今天的行为。
+   * `accent` 与 `brand` 是两个独立的 role，**但那个位置从来没被填过第二个值**——
+   * 内置材质与用户主题两格填的都是同一个颜色。（这里一度写成「内置材质给的是不同值」，
+   * 那是把「亮档 vs 暗档」读成了「accent vs brand」；两档内部两者一直相等。）
+   * 不给时照旧退回 `accent`，也就是今天的行为。
    */
   readonly accentAlt?: string | undefined;
   readonly secondary: string;
@@ -195,10 +196,10 @@ export function hexToChannel(hex: string): string {
  * 这几个 token 存的是 HSL **通道**而不是完整颜色，因为组件写的是
  * `hsl(var(--card) / 0.14)` 那种形式。面板色收得下 alpha 之后，有两种落法：
  *
- *  1. 继续输出三通道、另开一个 `--card-alpha`——那么 82 处 `hsl(var(--card))` 一处都不会
- *     变透，要逐个改成 `hsl(var(--card) / var(--card-alpha))`，而这 82 处里绝大多数**不是**
+ *  1. 继续输出三通道、另开一个 `--card-alpha`——那么全仓每一处 `hsl(var(--card))` 都不会
+ *     变透，要逐个改成 `hsl(var(--card) / var(--card-alpha))`，而它们里绝大多数**不是**
  *     面板（终端底、芯片、骨架屏……），改完之前这个通道一个像素都不影响界面；
- *  2. **通道串自己带上 alpha**（选的这条）——82 处一处不改就都跟着透了。
+ *  2. **通道串自己带上 alpha**（选的这条）——全仓一处不改就都跟着透了。
  *
  * 代价是 `hsl(var(--card) / 0.9)` 会变成 `hsl(H S% L% / A / 0.9)`，**整条声明作废**，
  * 而作废的现象是那块颜色回到继承值、不是报错。全仓这样的写法只有 3 处（两处在
@@ -228,8 +229,8 @@ export function skinToChannels(
    * 实际用的那个（`antd-theme.ts`）。
    *
    * **所以「主色给按钮与选中态」是错的**，这里原先就是这么写的：给了第二强调色之后，
-   * 按钮与链接用的是**它**，而 `accent` 在界面上只剩一条 `inset 2px` 描边（全仓 1 处
-   * 消费者）。
+   * 按钮与链接用的是**它**，而 `accent` 在界面上几乎没有落点了（一条 `inset 2px` 描边，外加
+   * automation 插件面上一处边框色）。
    *
    * **选中态两个都不沾边**，而且它不止一路。按落点记，别按组件类别记：
    *

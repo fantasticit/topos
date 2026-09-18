@@ -3,7 +3,7 @@
 ## 背景
 
 桌面端的主题（`@topos/plugin-app-theme`）收**四个颜色通道**——`accent` / `secondary` /
-`surface` / `text`（`check.ts` 的 `CHANNELS`），界面用的八个 CSS 通道由它们**派生**
+`surface` / `text`（`schema.ts` 的 `REQUIRED_CHANNELS`），界面用的八个 CSS 通道由它们**派生**
 （`packages/topos-app/src/shared/theme/skin.ts` 的 `skinToChannels`）。这套模型从来没有
 被真实主题压过：内置那五套材质是同一批人按同一个审美定的，四个色够用，是因为它们本来
 就是照着这四个色设计的。
@@ -49,7 +49,7 @@
   没有一条结论依赖精确阈值。
 - **不做 `appearance: 'auto'` 与双色板**。初稿计划做，开工核对基线时发现支撑它的代码
   论据已被上游删除（液态玻璃整套撤掉），且它是本轮数据最弱的一条——理由见 design 决定四。
-- **不做 `panelAlt`**。实现时把 `--muted` 的 62 处消费点数了一遍，没有一处是二级面板；
+- **不做 `panelAlt`**。实现时把 `--muted` 的全部消费点数了一遍，没有一处是二级面板；
   本仓真正的第二张面是侧栏，而「侧栏由哪个通道喂」是一次新的裁决，要先补 UX 初稿。
 - 不扩到那套十通道模型的全部。`highlight` 与 `muted` 本仓有对应物（见 design），
   `secondary` 的语义也不一致，照搬会得到两套词汇。
