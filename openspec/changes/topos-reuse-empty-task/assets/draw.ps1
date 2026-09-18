@@ -1,0 +1,26 @@
+Add-Type -AssemblyName System.Drawing
+$bitmap = [System.Drawing.Bitmap]::new(1120, 480)
+$g = [System.Drawing.Graphics]::FromImage($bitmap)
+$g.Clear([System.Drawing.Color]::FromArgb(248,248,250))
+$font = [System.Drawing.Font]::new('Microsoft YaHei', 17)
+$small = [System.Drawing.Font]::new('Microsoft YaHei', 12)
+$ink = [System.Drawing.Brushes]::Black
+$g.DrawString('新建任务 · 复用未发送会话', $font, $ink, 30, 22)
+$g.DrawString('S1 点击前', $font, $ink, 30, 80)
+$g.DrawString('S2 点击后', $font, $ink, 590, 80)
+foreach ($x in @(30,590)) {
+  $g.DrawRectangle([System.Drawing.Pens]::Gray, $x, 125, 500, 230)
+  $g.DrawString('＋ 新建任务', $small, $ink, ($x+15), 145)
+  $g.DrawString('工作区 A', $small, $ink, ($x+15), 190)
+  $g.DrawString('新建任务', $small, $ink, ($x+30), 230)
+  $g.DrawString('已有对话', $small, $ink, ($x+30), 280)
+}
+$g.DrawRectangle([System.Drawing.Pens]::Black, 52, 273, 150, 32)
+$g.DrawRectangle([System.Drawing.Pens]::Black, 612, 223, 150, 32)
+$g.DrawString('正在查看已有对话', $small, $ink, 240, 225)
+$g.DrawString('继续输入任务内容', $small, $ink, 800, 225)
+$g.DrawString('不新增列表项；保留目标会话草稿。无可复用会话时创建一条。', $small, $ink, 30, 385)
+$g.DrawString('连续点击合并为一次；只复用同一工作区的普通空闲会话。', $small, $ink, 30, 420)
+$bitmap.Save((Join-Path $PSScriptRoot 'navigation.png'))
+$g.Dispose()
+$bitmap.Dispose()
