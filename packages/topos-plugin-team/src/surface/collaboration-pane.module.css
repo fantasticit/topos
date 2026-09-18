@@ -1,5 +1,10 @@
 /*
- * **整块协作面是一张内容面（`--card`），不是窗口底（`--background`）。**
+ * **整块协作面是一张内容面（`--surface-content`），不是窗口底（`--background`）。**
+ *
+ * **用户设了图片主题时这几张面让开**，底由工作纸画一次（那一格的裁决写在 `tokens.css`
+ * 的 `--surface-content`）。此前它们各刷一层不透明的 `--card`，把整块面盖得严严实实，
+ * 用户报的「agent 协作中心整体都看不到壁纸」就是这个。**输入面、引用浮层与搜索框不在
+ * 此列**：中间那个是浮层，另外两个是"井"，让了不会露出壁纸，只会露出它们底下的字。
  *
  * 它右边紧挨着的是应用的主导航，那一栏用的是窗口底色。两边都用同一档灰时，协作面看上去
  * 像是主导航的延伸，而它其实是"打开的那件东西"。面内的分栏交给 1px 边框——
@@ -18,7 +23,7 @@
   min-height: 0;
   grid-template-rows: 52px minmax(0, 1fr);
   overflow: hidden;
-  background: hsl(var(--card));
+  background: var(--surface-content);
   color: hsl(var(--foreground));
   container-type: inline-size;
   container-name: collaboration;
@@ -30,7 +35,7 @@
   gap: 9px;
   padding: 0 18px;
   border-bottom: 1px solid hsl(var(--border));
-  background: hsl(var(--card));
+  background: var(--surface-content);
   font-size: var(--fs-sm);
   -webkit-user-select: none;
   user-select: none;
@@ -77,7 +82,7 @@
   flex-direction: column;
   padding: 18px 10px 12px;
   border-right: 1px solid hsl(var(--border));
-  background: hsl(var(--card));
+  background: var(--surface-content);
 }
 .sectionNav > header {
   padding: 0 8px 18px;
@@ -805,7 +810,7 @@
   overflow: hidden;
   padding: 18px 10px 10px;
   border-right: 1px solid hsl(var(--border));
-  background: hsl(var(--card));
+  background: var(--surface-content);
 }
 .groupRail header {
   padding: 0 6px 14px;
@@ -1254,7 +1259,7 @@
   min-height: 0;
   overflow: auto;
   border-left: 1px solid hsl(var(--border));
-  background: hsl(var(--card));
+  background: var(--surface-content);
 }
 .roster > header {
   display: flex;

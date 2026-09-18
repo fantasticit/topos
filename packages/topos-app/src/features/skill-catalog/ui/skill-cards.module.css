@@ -9,7 +9,7 @@
   min-width: 0;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);
-  background: hsl(var(--card));
+  background: var(--surface-content);
   transition:
     border-color var(--motion),
     box-shadow var(--motion);

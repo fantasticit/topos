@@ -1,0 +1,334 @@
+/**
+ * **用户设了图片主题之后，内容层要让壁纸透出来；浮层不让。**
+ *
+ * 用户原话：「定时任务的我的任务卡片、agent 协作中心、我的文件的表格、专家与技能的
+ * 卡片、插件页的卡片——背景写死了，壁纸透不出来」「我要透，再加一定透明度」。
+ *
+ * ## 为什么只有内容层该让
+ *
+ * `DESIGN.md` 把界面分成**内容层**（工作面：卡片、表格、面板）与 **UI 层**（浮层：
+ * 模态、下拉、气泡、命令面板、输入坞）。内容层底下压着的是壁纸，让路才看得见它；
+ * 浮层底下压着的是**正文**，透了不会露出壁纸，只会把两段字叠在一起。
+ *
+ * ## 那个浓度是怎么定的
+ *
+ * 壁纸是任意一张图，所以两端都要算：**纯黑**与**纯白**各一次。它上面先压着一层遮罩
+ * （`--bg-mask`，亮档白 46%、暗档黑 52%），所以面底下不是"任意一张图"，而是被压过
+ * 一半、色域已经收窄的那张。链条是：壁纸 → 遮罩 → 工作纸那层薄纱 → 文字。
+ *
+ * 两条判据，取更严的那条：
+ *
+ *  1. **正文不低于 AA（4.5:1）**——实算下界只有 0.09（亮）/ 0.11（暗），因为遮罩
+ *     已经把两端拉到中间灰了。**这一条根本不是瓶颈**，照它取边界会得到一块"没有面"
+ *     的屏幕，正文以下每一档都会塌到 2.x。
+ *  2. **壁纸档不得比这一版的读区更淡**——读区此前刷的是 `--background` 的 40%，
+ *     而它不透明时该是 `--card`：暗色档那两者差着一整级（纯黑 vs 11% 灰），
+ *     亮壁纸下读区因此被顶到中灰，用户报的「对话区文字太浅」就是它。
+ *     这一条的下界是 0.515，由**暗色档 + 纯白壁纸**给出。
+ *
+ * 取 0.52——边界，不是保守值：用户要的是看得见壁纸。
+ *
+ * **守不住什么**：这是合成算术，不是渲染。透出来好不好看由实机截图说
+ *（同一条坦白 `test/css-cascade.ts` 开头也写过）。
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { antdTheme } from '@/shared/theme/antd-theme.js';
+
+import { parseCss, winnerOf, type CssDeclaration } from '../../css-cascade.js';
+import {
+  MIN_TEXT_CONTRAST,
+  compositeOver,
+  contrastOfRgb,
+  rgbOf,
+  type Rgb,
+} from './contrast-support.js';
+
+const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src');
+
+function sheet(relative: string): string {
+  // CSS 模块的 `:global(...)` 只是个作用域标记，对层叠与选择器形状都不贡献什么。
+  return readFileSync(path.join(SRC, relative), 'utf8').replace(/:global\(([^)]*)\)/gu, '$1');
+}
+
+const TOKENS = parseCss(sheet('shared/theme/tokens.css'));
+
+/** 选择器里挂在根节点上的那些条件，在给定的根属性下成不成立。 */
+function rootHolds(selector: string, attributes: Readonly<Record<string, string>>): boolean {
+  if (!/^(?::root|html)/u.test(selector) || selector.includes(' ')) {
+    return false;
+  }
+  return [...selector.matchAll(/\[([\w-]+)='([^']*)'\]/gu)].every(
+    (pair) => attributes[pair[1] ?? ''] === pair[2],
+  );
+}
+
+/** 给定一组根属性，某个 token 最终由哪一条声明给出。 */
+function tokenOf(property: string, attributes: Readonly<Record<string, string>>): string {
+  const candidates = TOKENS.declarations.filter(
+    (one: CssDeclaration) =>
+      one.property === property && one.media.length === 0 && rootHolds(one.selector, attributes),
+  );
+  const winner = winnerOf(candidates, TOKENS.layers);
+  if (winner === undefined) {
+    throw new Error(`${property} 在 ${JSON.stringify(attributes)} 下没有任何声明`);
+  }
+  return winner.value;
+}
+
+/**
+ * 一条背景声明**挡掉多少光**：`transparent` 是 0，实色是 1，
+ * `color-mix(… N%, transparent)` 是 N/100。
+ *
+ * 写 `color-mix` 而不是 `hsl(var(--card) / N)` 是有来历的：面板色收得下用户主题给的
+ * alpha，通道串自己会带上一格，再套一层 `/ N` 会拼出 `hsl(H S% L% / A / N)`，
+ * **整条声明作废**而且不报错（`skin.ts` 里那段裁决）。
+ */
+function opacityOf(value: string): number {
+  if (value.trim() === 'transparent') {
+    return 0;
+  }
+  const mixed = /color-mix\(\s*in srgb\s*,[^,]*?([\d.]+)%\s*,\s*transparent\s*\)/u.exec(value);
+  return mixed === null ? 1 : Number(mixed[1]) / 100;
+}
+
+/**
+ * 同上，但**先把整条 `var()` 转接一路查到底**。
+ *
+ * 不查会漏掉最要命的那一种改法：把浮层那一格改写成 `var(--surface-content)`——
+ * 字面值里既没有 `transparent` 也没有 `color-mix`，只看字面的判据会当它还是实色，
+ * 而屏幕上它已经跟着透了。变异检验就是这么发现这条判据不够用的。
+ */
+function surfaceOpacityOf(property: string, attributes: Readonly<Record<string, string>>): number {
+  let value = tokenOf(property, attributes);
+  for (let hop = 0; hop < 8; hop += 1) {
+    const reference = /^var\(\s*(--[\w-]+)\s*\)$/u.exec(value.trim());
+    if (reference === null) {
+      return opacityOf(value);
+    }
+    value = tokenOf(reference[1] ?? '', attributes);
+  }
+  throw new Error(`${property} 的 var() 转接绕不出来`);
+}
+
+const SCHEMES = ['light', 'dark'] as const;
+const PAPERS: Readonly<Record<'black' | 'white', Rgb>> = {
+  black: [0, 0, 0],
+  white: [255, 255, 255],
+};
+
+/** 正文以下那几档次要文字的透明度，取自各模块样式里实际用着的取值范围。 */
+const TEXT_TIERS = [1, 0.72, 0.62, 0.55, 0.5, 0.45, 0.28] as const;
+
+/**
+ * 改动之前读区那层薄纱：`--background` 的 40%。**它是第 2 条判据的对照组**，
+ * 所以写在这里而不是从样式表里读——样式表里已经没有它了。
+ */
+const PREVIOUS_VEIL = 0.4;
+
+/**
+ * **"不得更差"这句照字面取会无解**，所以判据分两半：
+ *
+ *  - 对照组**读不动**（低于 AA）的格子必须**真的变好**；
+ *  - 对照组读得动的，改动后仍要读得动。
+ *
+ * 无解在哪：暗色档配纯黑壁纸时，对照组那层底合成出来就是纯黑，浅色文字压在上面本来
+ * 就顶到天（19:1）——换成任何别的底都必然掉一点，而它掉到的仍是 17:1。把那一格算成
+ * 回归，等于禁止任何改动；把它放宽成"只要还过 AA"，判据才落在真正会伤到人的地方。
+ */
+function expectNotWorse(after: number, baseline: number): void {
+  if (baseline < MIN_TEXT_CONTRAST) {
+    expect(after).toBeGreaterThan(baseline);
+    return;
+  }
+  expect(after).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+}
+
+interface Stack {
+  readonly veil: Rgb;
+  readonly text: (tier: number) => Rgb;
+}
+
+/** 壁纸 → 遮罩 → 薄纱，算出文字实际压在哪个实色上。 */
+function stackOf(
+  scheme: (typeof SCHEMES)[number],
+  paper: keyof typeof PAPERS,
+  opacity: number,
+  base?: string,
+): Stack {
+  const attributes = scheme === 'dark' ? { 'data-scheme': 'dark' } : {};
+  const mask = tokenOf('--bg-mask', attributes);
+  const maskAlpha = Number(/\/\s*([\d.]+)/u.exec(mask)?.[1] ?? '1');
+  const masked = compositeOver(rgbOf(mask), maskAlpha, PAPERS[paper]);
+  const veil = compositeOver(rgbOf(tokenOf(base ?? '--card', attributes)), opacity, masked);
+  const foreground = rgbOf(tokenOf('--foreground', attributes));
+  return { veil, text: (tier) => compositeOver(foreground, tier, veil) };
+}
+
+describe('壁纸档下的内容层', () => {
+  /**
+   * **内容层的面在壁纸档不再自己刷一层不透光的底。**
+   *
+   * 底只由工作纸画一次（`layout.module.css` 的 `.main`），面各自让开——这是本仓治
+   * 「壁纸透不出来」的既有解法（`.body` 那段注释），不是再补一条例外。
+   */
+  it('内容层的面在壁纸档不挡光，没有壁纸时仍是实色', () => {
+    expect(surfaceOpacityOf('--surface-content', { 'data-bg-image': 'on' })).toBe(0);
+    expect(surfaceOpacityOf('--surface-content', {})).toBe(1);
+  });
+
+  /**
+   * **浮层不跟着透。** 它底下压的是正文不是壁纸，透了不会露出壁纸，只会把两段字
+   * 叠在一起。
+   *
+   * 变异：把 `--material-background` 一起改成 `--surface-content`，这一条红。
+   */
+  it('浮层的底在壁纸档仍是全不透明', () => {
+    for (const material of [
+      '--material-background',
+      '--material-thin-background',
+      '--material-thick-background',
+    ]) {
+      expect(surfaceOpacityOf(material, { 'data-bg-image': 'on' })).toBe(1);
+    }
+  });
+
+  /**
+   * **用户点名那五处里有两处是组件库画的底**：定时任务的任务卡与插件页的卡片都走
+   * antd `Card`，读的是 `colorBgContainer`。而模态、下拉、气泡读的是
+   * `colorBgElevated`——两个通道正好分在两层上，所以这一刀切得下去。
+   *
+   * **`Table` 不在这里**：它那几档派生底是 antd 压在容器色上算出来的实色，容器色一透，
+   * 算式把它当纯黑，表头会变成一条黑带（截图里抓到的）。那一处的让位落在样式表上。
+   */
+  it('组件库把卡片容器让给壁纸，浮层容器不让', () => {
+    const withPaper = antdTheme('light', 14, true);
+    const withoutPaper = antdTheme('light', 14, false);
+
+    expect(withPaper.components?.Card?.colorBgContainer).toBe('transparent');
+    expect(withPaper.token?.colorBgElevated).toBe(withoutPaper.token?.colorBgElevated);
+    expect(withoutPaper.components?.Card?.colorBgContainer).toBe(withoutPaper.token?.colorBgBase);
+    expect(withPaper.components?.Table?.colorBgContainer).toBeUndefined();
+  });
+
+  /**
+   * **表格那一处让位落在表体与表头两个落点上，而且只在壁纸档。**
+   *
+   * 少一个落点，用户看到的仍是一张贴在壁纸上的白表；写成不分档的话，没有壁纸时表头
+   * 会丢掉组件库给它的那点灰。
+   *
+   * 变异：删掉 `.ant-table-thead > tr > th` 那个落点，这一条红。
+   */
+  it('我的文件那张表在壁纸档把组件库刷的两层底一起让开', () => {
+    const wallpaper = parseCss(sheet('features/library/ui/app-library.module.css'))
+      .declarations.filter(
+        (one) =>
+          one.property === 'background' &&
+          one.selector.includes("[data-bg-image='on']") &&
+          one.value === 'var(--surface-content)',
+      )
+      .map((one) => one.selector);
+
+    expect(wallpaper.some((one) => one.endsWith('.ant-table'))).toBe(true);
+    expect(wallpaper.some((one) => one.includes('.ant-table-thead'))).toBe(true);
+  });
+
+  /**
+   * **底由工作纸画一次，而且画的就是算出来的那一档。**
+   *
+   * 这一条守的是 token 与它唯一的消费者之间那一跳：浓度算得再对，`.main` 那条规则
+   * 只要还写着自己那份字面值，屏幕上就是另一个数——而不会有任何东西报错。
+   *
+   * 变异：把那条规则写回 `hsl(var(--background) / 0.4)`，这一条红。
+   */
+  it('壁纸档下工作纸那层薄纱读的就是算出来的那一档', () => {
+    const wallpaper = parseCss(sheet('shared/ui/layout.module.css')).declarations.filter(
+      (one) =>
+        one.property === 'background' &&
+        one.selector.includes("[data-bg-image='on']") &&
+        one.selector.endsWith('.main'),
+    );
+
+    expect(wallpaper).toHaveLength(1);
+    expect(wallpaper[0]?.value).toBe('var(--surface-veil)');
+  });
+
+  /**
+   * **接上了没有。** 用户点名的四份模块样式里，那几张面必须读同一个 token；
+   * 哪一份漏掉，那一页的壁纸就还是透不出来——而屏幕上不会有任何东西报错。
+   */
+  it('用户点名的那几张面都读同一个 token，不再各写一份实色', () => {
+    for (const relative of [
+      'features/library/ui/app-library.module.css',
+      'features/skill-catalog/ui/skill-cards.module.css',
+      'features/skill-catalog/ui/asset-preview.module.css',
+    ]) {
+      const declarations = parseCss(sheet(relative)).declarations;
+      // `var(--card)` 这一个 token，不是任何以它开头的名字：`--card-surface-bg`
+      // 是卡片内部那颗按钮自己的槽，与面板色无关。
+      const opaque = declarations.filter(
+        (one) => one.property === 'background' && one.value.includes('var(--card)'),
+      );
+
+      expect(opaque).toHaveLength(0);
+      expect(
+        declarations.filter((one) => one.value.includes('var(--surface-content)')).length,
+      ).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('壁纸档下的文字对比度', () => {
+  const OPACITY = surfaceOpacityOf('--surface-veil', {});
+
+  /**
+   * 第 1 条判据。壁纸是任意一张图，两端都算：纯黑与纯白。**遮罩已经把两端拉向中间**，
+   * 所以这一条在很低的浓度上就满足了——它是地板，不是选值的依据。
+   */
+  it('亮暗两档、壁纸最黑与最白两端，正文都不低于 AA', () => {
+    for (const scheme of SCHEMES) {
+      for (const paper of ['black', 'white'] as const) {
+        const stack = stackOf(scheme, paper, OPACITY);
+
+        expect(contrastOfRgb(stack.text(1), stack.veil)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+      }
+    }
+  });
+
+  /**
+   * 第 2 条判据，也是真正定下浓度的那条。对照组是改动前读区那层薄纱
+   *（`--background` 的 40%）。
+   *
+   * **判据分两半，因为"不得更差"这句照字面取会无解**：暗色档配纯黑壁纸时，改动前那层
+   * 纱合成出来就是纯黑，浅色文字压在上面本来就顶到天（19:1）——换成任何别的底都必然
+   * 掉一点，而它掉到的是 17:1。所以：
+   *
+   *  - 改动前**读不动**的格子（低于 AA）必须**真的变好**；
+   *  - 改动前读得动的，改动后仍要读得动。
+   *
+   * 最严的是**暗色档 + 纯白壁纸**那一列：`--background` 在那一档是纯黑而 `--card` 是
+   * 11% 灰，换了底色就得把浓度补回来，否则读区比改动前更淡——那正是用户报的第二件事。
+   * 下界 0.515。
+   *
+   * 变异：把浓度调到 0.51，这一条红。
+   */
+  it('改动前读不动的地方都变好，读得动的仍读得动', () => {
+    for (const scheme of SCHEMES) {
+      for (const paper of ['black', 'white'] as const) {
+        const now = stackOf(scheme, paper, OPACITY);
+        const before = stackOf(scheme, paper, PREVIOUS_VEIL, '--background');
+
+        for (const tier of TEXT_TIERS) {
+          expectNotWorse(
+            contrastOfRgb(now.text(tier), now.veil),
+            contrastOfRgb(before.text(tier), before.veil),
+          );
+        }
+      }
+    }
+  });
+});

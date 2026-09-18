@@ -41,12 +41,19 @@
  * 这个产品对"壁纸透多少"的既有答案，读区照抄它——**一扇窗上只该有一种薄纱**，
  * 两边各调一个浓度，分隔线两侧就会一深一浅。
  *
- * 卡片、面板、弹层不在此列：它们各自的底由自己画（`panes.module.css` 的 `.card`），
- * 该实的仍然实。
+ * **这层纱换了底色，也重新定了浓度**（`--surface-veil`）。换底色是因为它取的
+ * `--background` 根本不是它不透明时的那个色：读区不透明时刷的是 `--workspace-surface`
+ * （也就是 `--card`），而暗色档 `--background` 是纯黑、`--card` 是 11% 灰，差着一整级。
+ * 亮壁纸下读区因此被顶到中灰，用户报的「对话区文字太浅」就是它。浓度怎么算的
+ * 写在 `tokens.css` 那一格上。
+ *
+ * **内容层的面此后不再各刷各的**：它们读 `--surface-content`，壁纸档下是透明的，
+ * 底由这一层画一次。浮层（弹窗、下拉、命令面板、输入坞）不在此列，那一档走
+ * `--material-*`，该实的仍然实。
  */
 :global(html[data-bg-image='on']) .main,
 :global(html[data-bg-image='on']) .root :global(.ant-layout-sider) {
-  background: hsl(var(--background) / 0.4);
+  background: var(--surface-veil);
 }
 
 /*
