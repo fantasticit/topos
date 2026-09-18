@@ -1,5 +1,5 @@
 import { Button, Typography } from 'antd';
-import { ArrowSquareOut, DownloadSimple, X } from '@phosphor-icons/react';
+import { DownloadSimple, FolderOpen, X } from '@phosphor-icons/react';
 import { useMemo } from 'react';
 
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
@@ -146,7 +146,12 @@ export function PreviewOverlay(props: {
               size="small"
               aria-label="打开文件位置"
               title="在文件管理器中打开"
-              icon={<ArrowSquareOut size={15} />}
+              /*
+               * **与表格行末那枚同一个图标。** `ArrowSquareOut` 在这个界面里已经有
+               * 固定含义了（去浏览器、去另一个页面打开），拿它表示"在文件管理器里
+               * 定位这个文件"会让同一枚图形在一屏里说两件事。
+               */
+              icon={<FolderOpen size={15} />}
               onClick={() => void props.onReveal?.(props.item.id, props.metadata?.workspaceId)}
             />
           )}

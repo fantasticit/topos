@@ -8,6 +8,7 @@ import {
   FileXls,
   FileZip,
   Folder,
+  FolderOpen,
   Presentation,
   Sparkle,
 } from '@phosphor-icons/react';
@@ -77,23 +78,40 @@ export function columnsWith(
     {
       title: '',
       key: 'reveal',
-      width: 130,
+      // 两枚图标按钮的宽度。文字按钮时代这里是 130，那多出来的四十来像素是给「打开位置」那四个字留的。
+      width: 92,
       render: (_value: unknown, item: LibraryTreeNode) =>
         isLibraryGroupNode(item) || isDirectoryNode(item) ? null : (
           <span className={styles.rowActions}>
             {onReveal === undefined ? null : (
-              <Button
-                type="link"
-                size="small"
-                data-library-reveal={item.id}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  // 出处随行走：这一页列着所有工作区的产物，宿主按它取工作区。
-                  void onReveal(item.id, item.workspaceId);
-                }}
-              >
-                打开位置
-              </Button>
+              /*
+               * **图标，不是文字按钮。**
+               *
+               * 一行里前四格是数据，第五格若再摆一句文字，它会和文件名争同一档权重
+               * ——一屏五十行就是五十个多余的锚点（`ux-design-principles` §1.1）。
+               *
+               * **图标挑的是「打开所在文件夹」那一枚**（`FolderOpen`），不是泛指
+               * "往外打开"的那一枚：这个动作的结果是系统文件管理器里选中这个文件，
+               * 不是在别的应用里打开它。
+               *
+               * **名字与提示都要有**：读屏听不见形状，认不出这枚图标的人也猜不出它
+               * 做什么。名字挂在按钮自己身上（挂到里面的 `svg` 上，焦点落在按钮时
+               * 仍然只报"按钮"）。
+               */
+              <Tooltip title="在文件管理器中打开" placement="top">
+                <Button
+                  type="text"
+                  size="small"
+                  aria-label="打开文件位置"
+                  icon={<FolderOpen size={15} />}
+                  data-library-reveal={item.id}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    // 出处随行走：这一页列着所有工作区的产物，宿主按它取工作区。
+                    void onReveal(item.id, item.workspaceId);
+                  }}
+                />
+              </Tooltip>
             )}
             {onDelete === undefined ||
             item.canDeleteFile === false ||
