@@ -431,16 +431,23 @@ function pickTones(value: unknown): ThemeTones {
     const raw = row[key];
     if (typeof raw === 'string') {
       /*
-       * **六位这条不变量由本函数自己兑现，不赖调用方先跑校验。**
-       * `normalizeColor` 对带透明度的值会给出八位，而 `--tone-*` 那一侧只认六位。
-       * 今天每条路径都是先判后挑（`toneProblem` 会先拒掉 alpha），所以这一笔在
-       * 当下永远不生效；但 `storedSkinOf` 已经是「先挑后判」的形状了——把保证挂在
-       * 调用顺序上，下一个加调用点的人就会踩。
+       * **只归一，不筛——这里曾经加过一道闸，那是个回归，撤了。**
+       *
+       * 那道闸是「归一后不是六位就不收」，想让本函数自己兑现「落盘一律六位」。
+       * 实测打脸：`storedSkinOf` 是**先挑后判**的，带透明度的色调在挑的时候就被丢掉，
+       * `writeUserSkin` 再校验时它已经不在输入里，于是 `toneProblem` 那句写得很好的
+       * 中文拒绝（「不收透明度……把透明度去掉，写成 #RRGGBB」）**永远不会出现**——
+       * 用户看到的是保存成功，盘上少一档色调，没有任何一处说得出为什么。
+       *
+       * **静默丢比拒绝坏得多**，而这正是本文件自己立过的禁令（见
+       * {@link heroCompositionProblem} 的「越界报错而不是夹到边上」）。所以八位原样
+       * 交出去，让校验那一层去拒。
+       *
+       * 于是「落盘一律六位」是一条**依赖调用顺序**的不变量：每条路径都跑了
+       * `toneProblem`。写在这里是为了让下一个加调用点的人知道这件事，
+       * 而不是假装函数自足。
        */
-      const normalized = normalizeColor(raw.trim());
-      if (normalized.length === 7) {
-        out[key] = normalized;
-      }
+      out[key] = normalizeColor(raw.trim());
     }
   }
   return out as ThemeTones;
