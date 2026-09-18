@@ -2,6 +2,33 @@ import { describe, expect, it } from 'vitest';
 import { checkExternalProfile } from '@/check.js';
 import { fakeProcess } from '@test/fake-process.js';
 
+it.each([true, false])('Antigravity 检查帮助参数，不把兼容性当成已登录：%s', async (compatible) => {
+  const calls: readonly string[][] = [];
+  const supervisor = fakeProcess(() => {});
+  supervisor.launch = async (options) => {
+    (calls as string[][]).push([...options.args]);
+    const help = compatible
+      ? '--input-format --output-format --conversation --dangerously-skip-permissions --add-dir --model --effort'
+      : '--version --help';
+    options.stderr(Buffer.from(options.args[0] === '--help' ? help : ''));
+    options.stdout(Buffer.from(options.args[0] === '--version' ? '1.2.3' : ''));
+    return {
+      exited: Promise.resolve({ code: 0 }),
+      write: async () => {},
+      end() {},
+      stop: async () => {},
+    };
+  };
+  const result = await checkExternalProfile(
+    { id: 'ag', provider: 'antigravity', name: 'AG', command: 'agy', enabled: true },
+    supervisor,
+    {},
+    process.cwd(),
+  );
+  expect(result.state).toBe(compatible ? 'auth-unknown' : 'incompatible');
+  expect(calls).toEqual([['--version'], ['--help']]);
+});
+
 describe('外部 Agent 可用性', () => {
   it('程序不存在时仅返回检测状态，不破坏宿主启动', async () => {
     const supervisor = fakeProcess(() => {});

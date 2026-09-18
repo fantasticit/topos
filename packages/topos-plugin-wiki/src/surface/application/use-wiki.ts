@@ -8,6 +8,8 @@ export interface WikiPort {
   readonly loading: boolean;
   readonly error: string | undefined;
   readonly remove?: ((path: string) => Promise<void>) | undefined;
+  /** 改名后的**新路径**由宿主给，不由界面拼——嵌套目录那一档两边算法容易分岔。 */
+  readonly rename?: ((path: string, name: string) => Promise<string>) | undefined;
   readonly refresh: () => void;
 }
 
@@ -75,6 +77,17 @@ export function useWiki(service: WikiService | undefined, workspaceId: string): 
             if (currentWorkspace.current === workspaceId) {
               refresh();
             }
+          },
+        }),
+    ...(service?.rename === undefined
+      ? {}
+      : {
+          rename: async (path: string, name: string) => {
+            const next = await service.rename?.(workspaceId, path, name);
+            if (currentWorkspace.current === workspaceId) {
+              refresh();
+            }
+            return next ?? path;
           },
         }),
     snapshot: state.workspaceId === workspaceId ? state.snapshot : undefined,

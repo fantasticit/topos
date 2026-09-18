@@ -193,3 +193,32 @@ it('档位之间的旧字号放大时走到下一个更大的档位', () => {
   fireEvent.keyDown(window, { code: 'Equal', ctrlKey: true });
   expect(dispatch).toHaveBeenCalledWith({ type: 'appearance', appearance: { typeSize: 14 } });
 });
+
+/*
+ * **全局按键监听只装一次。** 它的入参（界面状态、导航那一份）在根组件每一帧都是新对象；
+ * 列进依赖的话，流式输出期间每一帧都要拆一次、再装一次。只装一次还得保证按下去用的
+ * 是**最新**那一份状态——冻住闭包的后果是快捷键按着挂载那一刻的会话清单走。
+ */
+it('监听只装一次，按键仍按最新一次渲染的状态处理', () => {
+  const add = vi.spyOn(window, 'addEventListener');
+  const onNew = vi.fn();
+  const base = {
+    dispatch: vi.fn(),
+    toggleSidebar: vi.fn(),
+    onFind: vi.fn(),
+    onArtifacts: vi.fn(),
+    onStop: vi.fn(),
+    busy: false,
+  };
+  const { rerender } = renderHook(
+    (props: Parameters<typeof useAppShortcuts>[0]) => useAppShortcuts(props),
+    { initialProps: { ...base, state: { ...initialState() }, onNew: vi.fn() } },
+  );
+  rerender({ ...base, state: { ...initialState() }, onNew: vi.fn() });
+  rerender({ ...base, state: { ...initialState() }, onNew });
+  expect(add.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(1);
+  // 缺省绑定是 `modifier|KeyN`；jsdom 里的平台不是 macOS，修饰键因此是 Ctrl。
+  fireEvent.keyDown(window, { code: 'KeyN', ctrlKey: true });
+  expect(onNew).toHaveBeenCalledTimes(1);
+  add.mockRestore();
+});

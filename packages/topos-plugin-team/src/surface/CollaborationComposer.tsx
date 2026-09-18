@@ -1,4 +1,4 @@
-import { FileText, Folder } from 'lucide-react';
+import { FileText, Folder } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MentionTextArea, type Mention, type MentionTextAreaHandle } from '@topos/ui/composer.js';
 import { AgentAvatar } from '@topos/ui/agent.js';

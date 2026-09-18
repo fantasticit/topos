@@ -1,32 +1,32 @@
 import {
   Archive,
-  Bot,
-  ChevronLeft,
-  ChevronRight,
-  CircleAlert,
+  ArrowElbowDownLeft,
+  ArrowsOut,
+  Books,
+  CaretLeft,
+  CaretRight,
+  ChatCircleDots,
+  ChatText,
+  CircleNotch,
   Clock,
-  CornerDownLeft,
   FileText,
   Folder,
+  GearSix,
   Globe,
-  LayoutGrid,
-  Library,
-  Loader,
-  Maximize,
-  MessageCircleQuestion,
-  MessageSquare,
+  MagnifyingGlass,
   Moon,
-  PanelLeft,
-  PanelRight,
   Plus,
-  Search,
-  Settings,
-  Sparkles,
+  Robot,
+  Sidebar,
+  SidebarSimple,
+  Sparkle,
   Square,
-  Type,
+  SquaresFour,
+  TextAa,
+  WarningCircle,
   X,
-  type LucideIcon,
-} from 'lucide-react';
+  type Icon,
+} from '@phosphor-icons/react';
 import { Button } from 'antd';
 import type { ReactNode } from 'react';
 
@@ -43,19 +43,19 @@ export function rowDomId(id: string): string {
   return `palette-row-${id.replaceAll(/[^\w-]/g, '_')}`;
 }
 
-const KIND_ICONS: Readonly<Record<PaletteItem['kind'], LucideIcon>> = {
-  task: MessageSquare,
-  command: Settings,
+const KIND_ICONS: Readonly<Record<PaletteItem['kind'], Icon>> = {
+  task: ChatText,
+  command: GearSix,
   file: FileText,
   workspace: Folder,
   extra: Globe,
 };
 
-const PHASE_ICONS: Readonly<Record<string, LucideIcon>> = {
-  'needs-input': MessageCircleQuestion,
-  error: CircleAlert,
+const PHASE_ICONS: Readonly<Record<string, Icon>> = {
+  'needs-input': ChatCircleDots,
+  error: WarningCircle,
   queued: Clock,
-  running: Loader,
+  running: CircleNotch,
 };
 
 const KIND_TONES: Readonly<Record<PaletteItem['kind'], string>> = {
@@ -72,34 +72,34 @@ const KIND_TONES: Readonly<Record<PaletteItem['kind'], string>> = {
  * 十几条命令共用一枚齿轮时，列表读起来是一片相同的灰点——用户只能靠读字找行，
  * 而图标本该替他先筛一遍。
  */
-const ACTION_ICONS: Partial<Record<PaletteAction['type'], LucideIcon>> = {
+const ACTION_ICONS: Partial<Record<PaletteAction['type'], Icon>> = {
   'new-task': Plus,
   'new-task-with': Plus,
   noop: X,
-  'open-session': MessageSquare,
+  'open-session': ChatText,
   'select-workspace': Folder,
   'reveal-workspace': Folder,
   'open-file': FileText,
   'reveal-file': Folder,
-  'open-settings': Settings,
-  'toggle-sidebar': PanelLeft,
-  'toggle-artifacts': PanelRight,
+  'open-settings': GearSix,
+  'toggle-sidebar': SidebarSimple,
+  'toggle-artifacts': Sidebar,
   'toggle-scheme': Moon,
-  'toggle-fullscreen': Maximize,
-  'focus-composer': Type,
+  'toggle-fullscreen': ArrowsOut,
+  'focus-composer': TextAa,
   'stop-generation': Square,
-  'previous-task': ChevronLeft,
-  'next-task': ChevronRight,
+  'previous-task': CaretLeft,
+  'next-task': CaretRight,
   'expand-scope': Globe,
   'set-scope': Folder,
 };
 
-const ROUTE_ICONS: Readonly<Record<string, LucideIcon>> = {
+const ROUTE_ICONS: Readonly<Record<string, Icon>> = {
   workspaces: Folder,
-  assistants: Bot,
-  library: Library,
-  'expert-skills': Sparkles,
-  connectors: LayoutGrid,
+  assistants: Robot,
+  library: Books,
+  'expert-skills': Sparkle,
+  connectors: SquaresFour,
 };
 
 const ROUTE_TONES: Readonly<Record<string, string>> = {
@@ -110,7 +110,7 @@ const ROUTE_TONES: Readonly<Record<string, string>> = {
   connectors: 'slate',
 };
 
-function iconOf(item: PaletteItem): LucideIcon {
+function iconOf(item: PaletteItem): Icon {
   if (item.danger === true) {
     return Archive;
   }
@@ -270,7 +270,7 @@ export function PaletteRow(props: {
          * 由这一行的动作决定"，不是"这几个字长这样"（`topos/no-presentation-assertion`）。
          */
         <span className={styles.enter} data-palette-enter={item.action.type}>
-          <CornerDownLeft size={12} />
+          <ArrowElbowDownLeft size={12} />
           {props.hint === true && ENTER_LABELS[item.action.type] !== undefined
             ? ENTER_LABELS[item.action.type]
             : null}
@@ -319,9 +319,9 @@ export function PaletteGroups(props: {
 /** 空态、失败与破坏性确认共用的那一块说明。**三段式的第三段由调用方摆成可执行的行。** */
 function noticeIcon(kind: 'empty' | 'error' | 'confirm') {
   if (kind === 'error') {
-    return <CircleAlert size={14} />;
+    return <WarningCircle size={14} />;
   }
-  return kind === 'confirm' ? <Archive size={14} /> : <Search size={14} />;
+  return kind === 'confirm' ? <Archive size={14} /> : <MagnifyingGlass size={14} />;
 }
 
 export function PaletteNotice(props: {

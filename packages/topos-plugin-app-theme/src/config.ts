@@ -59,6 +59,15 @@ export interface AppearanceSettings {
   readonly font?: string | undefined;
   readonly typeSize?: number | undefined;
   readonly skinId?: string | undefined;
+  /**
+   * 后加的四格，与界面「外观」页那几行一一对应。**必须与宿主的 `DesktopAppearance`
+   * 保持同形**：这个接口是那份配置的子集，少一格就意味着模型改完之后读不回来，
+   * 于是它会以为没生效、再改一遍。
+   */
+  readonly monoFont?: string | undefined;
+  readonly codeSize?: number | undefined;
+  readonly motion?: 'system' | 'reduce' | undefined;
+  readonly fontSmoothing?: boolean | undefined;
 }
 
 /**
@@ -100,6 +109,13 @@ export type HeroSource = (ref: string) => Promise<HeroImage | undefined>;
  */
 export const TYPE_SIZE_MIN = 10;
 export const TYPE_SIZE_MAX = 32;
+
+/**
+ * 代码字号的上下限。**比正文那一档窄**：代码再小就不是"紧凑"而是读不了，
+ * 而它又不该大到把代码块撑成正文。与界面那一侧的 `CODE_SIZE_STEPS` 同一区间。
+ */
+export const CODE_SIZE_MIN = 10;
+export const CODE_SIZE_MAX = 20;
 
 /**
  * 本包的装配开关。**给一份即装上**，四件工具一起在。

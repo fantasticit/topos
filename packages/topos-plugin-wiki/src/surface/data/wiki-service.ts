@@ -11,6 +11,9 @@ export function createWikiService(bridge: HostBridge | undefined): WikiService |
         remove: async (workspaceId, path) => {
           await bridge.call('wiki.delete', { workspaceId, path, confirmed: true });
         },
+        rename: async (workspaceId, path, name) =>
+          ((await bridge.call('wiki.rename', { workspaceId, path, name })) as { path: string })
+            .path,
         snapshot: async (workspaceId) =>
           (await bridge.call('wiki.snapshot', { workspaceId })) as WikiSnapshot,
       };

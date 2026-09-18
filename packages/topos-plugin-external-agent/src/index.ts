@@ -74,3 +74,5 @@ export {
   type ContinuationPolicy,
 } from './continuation-policy.js';
 export type { ContinuationRecord } from './continuation-types.js';
+
+export { createAntigravityAdapter } from './providers/antigravity.js';

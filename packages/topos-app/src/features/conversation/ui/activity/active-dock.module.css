@@ -47,7 +47,22 @@
    * `min(…)` 那一半保留：它是窄容器下不溢出的保护，与那次抬宽是两件事。
    */
   width: min(284px, calc(100% - 32px));
-  max-height: calc(100% - 32px);
+  /*
+   * **下沿要在输入坞上面，不是在 `.stage` 的底上。**
+   *
+   * `.stage` 的下沿就是窗口下沿，而输入坞是**浮在它上面**的一层绝对定位
+   * （`layout.module.css` 的 `.dockBottom`）。按 `100% - 32px` 封顶，面板会一路长到
+   * 坞底下去：屏幕上是坞压着面板的下半截，面板还从坞下面再露出两行——用户报的就是
+   * 这个（「团队卡片超出 chat 了」）。
+   *
+   * 坞高是变的（附件、报错条、多行输入都会把它顶高），所以不写常数，读坞自己量出来
+   * 发布的那一格（`use-dock-height.ts` 的 `--dock-height`）。**这是这一屏的第三处引用**
+   * ——滚动区的下内边距、「回到最新」那颗钮，都读的同一格。兜底 168px 也与那两处同值，
+   * 它只管观察器还没跑第一轮的那一帧。
+   *
+   * 减数：上沿 16px + 坞高 + 坞与面板之间 12px。
+   */
+  max-height: calc(100% - 28px - var(--dock-height, 168px));
   padding: 12px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);
@@ -144,6 +159,7 @@
  * 模型抖 1px。这里只覆盖尺寸，边框宽度交给 `antd-button.css`。
  */
 .collapseButton {
+  transition: background-color var(--motion);
   flex-shrink: 0;
   width: 22px;
   height: 22px;
@@ -192,6 +208,7 @@
  * 保持透明，避免只把卡片上半截染成一块灰底。
  */
 .rowButton {
+  transition: background-color var(--motion);
   display: flex;
   align-items: flex-start;
   gap: 10px;

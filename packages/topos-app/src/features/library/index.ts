@@ -1,10 +1,14 @@
+/*
+ * 浮层与「点开一行」住在自己的文件里，**不经 `AppLibrary.tsx` 转出**：对话页首屏就要
+ * 它们，而整张表格页是按路由懒加载的（`WorkspaceRoutes.tsx`）。
+ */
 export {
   ExplainOverlay,
-  LibraryPane,
   PreviewOverlay,
   openLibraryRow,
-  type RetrievedPayload,
-} from '@/features/library/ui/AppLibrary.js';
+} from '@/features/library/ui/LibraryOverlays.js';
+export { type RetrievedPayload } from '@/features/library/model/library-preview.js';
+export { LazyLibraryPane, preloadLibraryPage } from '@/features/library/ui/LazyLibraryPane.js';
 /**
  * 「我的文件」那一片的预览正文**是全应用唯一一份**。
  *

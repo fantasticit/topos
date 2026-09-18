@@ -2,7 +2,7 @@ import { assistantChannelPort } from '../model/assistant-channel-port.js';
 import { ChannelPreferences } from './ChannelPreferences.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Empty, Spin } from 'antd';
-import { Settings2 } from 'lucide-react';
+import { Sliders } from '@phosphor-icons/react';
 import type { AssistantProfile } from '../model/assistant-types.js';
 import type { ConnectorPort } from '../model/connector-port.js';
 import type {
@@ -47,8 +47,8 @@ export function ChannelAssistants({
   const generation = useRef(0);
   const load = useCallback(async () => {
     const current = ++generation.current;
-    const channels = await port.load();
-    const listing = await port.assistants?.load();
+    // 两份清单互不依赖，同时问。这一格常驻在对话页上，每切一次会话都会重问一遍。
+    const [channels, listing] = await Promise.all([port.load(), port.assistants?.load()]);
     if (current === generation.current) {
       setData(channels);
       setProfiles(listing?.assistants ?? []);
@@ -176,7 +176,7 @@ export function ChannelAssistants({
           <span>{current?.name}</span>
           <Button
             type="text"
-            icon={<Settings2 size={16} />}
+            icon={<Sliders size={16} />}
             onClick={() => setManagingId(current?.id)}
           >
             助理设置

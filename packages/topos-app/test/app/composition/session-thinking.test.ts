@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { useSessionThinking } from '@/app/composition/use-session-thinking.js';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readThinkingChoice, saveThinkingChoice } from '@/platform/browser/session-thinking.js';
 
 beforeEach(() => sessionStorage.clear());
@@ -34,4 +34,14 @@ describe('会话思考选择', () => {
     expect(result.current.value).toBeUndefined();
     expect(readThinkingChoice('w1', null, 'a')).toBeUndefined();
   });
+});
+
+it('同一个键，重渲时不再读存储——这一格挂在每帧都重渲的输入区上', () => {
+  const read = vi.spyOn(Storage.prototype, 'getItem');
+  const { rerender } = renderHook(() => useSessionThinking('w1', 's1', 'm1'));
+  const after = read.mock.calls.length;
+  rerender();
+  rerender();
+  expect(read.mock.calls.length).toBe(after);
+  read.mockRestore();
 });

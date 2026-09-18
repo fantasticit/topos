@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { CodePreview } from './CodePreview.js';
 import { HtmlPreview } from './HtmlPreview.js';
 import { Empty } from 'antd';
@@ -12,7 +13,12 @@ import {
 import type { RetrievedPayload } from '../model/library-preview.js';
 import styles from './app-library.module.css';
 
-export function LibraryPreviewBody(props: {
+/**
+ * **`memo` 过**：它挂在右侧预览栏与转录里展开的文件卡上，两处都随根组件每帧重渲，
+ * 而这里每渲染一次就要把整份文件从 base64 解一遍。取回来的那份内容一次加载整体替换、
+ * 身份稳定，按入参比较就够了。
+ */
+export const LibraryPreviewBody = memo(function LibraryPreviewBody(props: {
   item: RetrievedPayload;
   mode: PreviewMode;
   /**
@@ -26,10 +32,13 @@ export function LibraryPreviewBody(props: {
      * **不照抄内容对自己类型的说法。** 对象库认不出来那一档会回 `application/octet-stream`，
      * 原样拼进 `data:` URL 得到的是一张永远画不出来的图——而文件名早就说了它是什么。
      */
-    const mediaType = imageMediaTypeOf(props.item.mediaType, props.name ?? props.item.name ?? '');
-    return (
-      <ZoomableImage alt="我的文件图片" src={`data:${mediaType};base64,${props.item.bytes}`} />
-    );
+    const name = props.name ?? props.item.name ?? '';
+    const mediaType = imageMediaTypeOf(props.item.mediaType, name);
+    /*
+     * **`alt` 给的是文件名，不是「我的文件图片」。** 点开之后那串字就是放大层标题栏上
+     * 写的东西——一整屏只写着"我的文件图片"，用户认不出自己打开的是哪一份。
+     */
+    return <ZoomableImage alt={name} src={`data:${mediaType};base64,${props.item.bytes}`} />;
   }
   if (props.mode === 'html') {
     return <HtmlPreview content={decodePreviewText(bytesFromBase64(props.item.bytes))} />;
@@ -76,4 +85,4 @@ export function LibraryPreviewBody(props: {
       <Empty />
     </div>
   );
-}
+});

@@ -254,3 +254,38 @@ describe('列举', () => {
     expect(readUserSkins(home).map((one) => one.id)).toEqual(['good-one']);
   });
 });
+
+describe('壁纸构图落盘', () => {
+  it('写进去读回来构图还在——它与壁纸分两项，图没变构图也改得动', async () => {
+    const home = await tempHome();
+
+    writeUserSkin(
+      home,
+      skin({ heroComposition: { focusX: 0.14, focusY: 0.46, safeArea: 'left' } }),
+    );
+
+    expect(readUserSkin(home, 'midnight-blue')?.heroComposition).toEqual({
+      focusX: 0.14,
+      focusY: 0.46,
+      safeArea: 'left',
+    });
+  });
+
+  it('手写一份越界构图的清单读不出来：这个目录是用户可写的，当敌意输入处理', async () => {
+    const home = await tempHome();
+    writeUserSkin(home, skin());
+    const file = path.join(themesRoot(home), 'midnight-blue', 'theme.json');
+    const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ ...manifest, heroComposition: { focusX: 9 } }, null, 2),
+      'utf8',
+    );
+
+    const rejections: string[] = [];
+    const loaded = readUserSkin(home, 'midnight-blue', (_id, reason) => rejections.push(reason));
+
+    expect(loaded).toBeUndefined();
+    expect(rejections.join('\n')).toContain('focusX');
+  });
+});

@@ -48,7 +48,7 @@ it('Codex 摘要强制只读并关闭配置中现有 MCP 与应用，不继承�
     sandbox: 'read-only',
     config: {
       'mcp_servers.remote_write.enabled': false,
-      'mcp_servers.topos_conversation.enabled': false,
+      'mcp_servers.topos_conversation': { enabled: false, url: 'http://127.0.0.1:1/mcp' },
       'apps.remote_app.enabled': false,
     },
   });

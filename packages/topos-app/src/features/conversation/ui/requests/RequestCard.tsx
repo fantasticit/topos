@@ -1,7 +1,7 @@
 import { approvalViolationTarget } from '@/features/conversation/model/requests/approval-presentation.js';
-import { Card, Space, Tag, Typography } from 'antd';
-import { CircleCheck, CircleSlash, MessageCircleQuestion, ShieldAlert } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Button, Card, Space, Tag, Typography } from 'antd';
+import { ChatCircleDots, CheckCircle, Prohibit, ShieldWarning } from '@phosphor-icons/react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { RequestPrompt } from '@/features/conversation/ui/requests/RequestPrompt.js';
 
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
@@ -12,6 +12,7 @@ import { toolLabelOf } from '@/shared/lib/process-names.js';
 /** 对话记录保留请求详情，作答表单由聊天输入区承载。 */
 export function RequestCard(props: { row: GuiRow }) {
   const [expanded, setExpanded] = useState(false);
+  const bodyId = useId();
   const type = props.row.requestType ?? 'unknown';
   const status = props.row.status;
   /*
@@ -47,10 +48,27 @@ export function RequestCard(props: { row: GuiRow }) {
       {...(status === undefined ? {} : { 'data-request-status': status })}
       {...(choices.length === 0 ? {} : { 'data-request-choices': choices.join(',') })}
     >
-      <details open={expanded} className={styles.history}>
-        <summary
-          onClick={(event) => {
-            event.preventDefault();
+      {/*
+       * 原生 `<details>` / `<summary>` 换成受控结构。
+       *
+       * 原生 details 的高度没法只靠 CSS 过渡（`::details-content` 太新，本仓要跑的
+       * WKWebView 上不能依赖），于是从前是**箭头那一档在动、正文在跳**。换掉之后
+       * summary 白送的那几样逐条补回来：触发器是真 `<button>`（回车与空格天生都能
+       * 开合），带 `aria-expanded` 与指向正文容器的 `aria-controls`；收起时正文挂
+       * `inert`，读屏与 Tab 都进不去。
+       *
+       * **`inert` 而不是 `hidden`**：`hidden` 等价 `display: none`，高度一下归零，
+       * `grid-template-rows` 没有中间态可插值，过渡当场作废。
+       */}
+      <div className={styles.history} data-request-open={String(expanded)}>
+        {/* 用 antd `Button` 而不是手写原生按钮——理由与全仓那条规矩见 `chrome-button` 用例。 */}
+        <Button
+          type="text"
+          className={styles.historySummary ?? ''}
+          data-request-disclosure="true"
+          aria-expanded={expanded}
+          aria-controls={bodyId}
+          onClick={() => {
             setExpanded(!expanded);
           }}
         >
@@ -60,9 +78,18 @@ export function RequestCard(props: { row: GuiRow }) {
             pending={pending}
             approvalScope={props.row.approvalScope}
           />
-        </summary>
-        <RequestBody row={props.row} />
-      </details>
+        </Button>
+        <div
+          id={bodyId}
+          className={styles.historyBody}
+          data-request-body="true"
+          {...(expanded ? {} : { inert: true })}
+        >
+          <div className={styles.historyInner}>
+            <RequestBody row={props.row} />
+          </div>
+        </div>
+      </div>
     </Card>
   );
 }
@@ -82,7 +109,8 @@ function RequestHead(props: {
 }) {
   const pending = props.pending;
   return (
-    <div className={styles.head} data-request-head={pending ? 'pending' : 'settled'}>
+    /* 用 `span` 不用 `div`：这一行现在长在触发器按钮里，而按钮只收 phrasing content。 */
+    <span className={styles.head} data-request-head={pending ? 'pending' : 'settled'}>
       <span className={styles.headIcon} aria-hidden="true">
         <RequestIcon type={props.type} status={props.status} />
       </span>
@@ -97,22 +125,18 @@ function RequestHead(props: {
       (props.status === 'answered' || props.status === 'rejected') ? (
         <span className={styles.headHint}>已提交选择；实际裁决与执行结果见工具记录。</span>
       ) : null}
-    </div>
+    </span>
   );
 }
 
 function RequestIcon(props: { type: string; status: string | undefined }): ReactNode {
   if (props.status === 'answered') {
-    return <CircleCheck size={14} />;
+    return <CheckCircle size={14} />;
   }
   if (props.status === 'rejected' || props.status === 'cancelled') {
-    return <CircleSlash size={14} />;
+    return <Prohibit size={14} />;
   }
-  return props.type === 'permission' ? (
-    <ShieldAlert size={14} />
-  ) : (
-    <MessageCircleQuestion size={14} />
-  );
+  return props.type === 'permission' ? <ShieldWarning size={14} /> : <ChatCircleDots size={14} />;
 }
 
 function headTitle(

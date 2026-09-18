@@ -15,6 +15,7 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import { useEffect, useReducer, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { appearanceSnapshotOf } from '@/app/composition/use-workspace-appearance.js';
 import { initialState, reduceApp } from '@/app/composition/app-state.js';
 import { useAppearanceSync } from '@/features/preferences/application/use-appearance-sync.js';
 import { parseClientEnvelope } from '@/platform/host/contracts/client-envelope.js';
@@ -72,7 +73,7 @@ function Harness({ host }: { host: HostBridge }) {
   const [state, dispatch] = useReducer(reduceApp, initialState());
   useAppearanceSync(
     useMemo(() => createPreferenceService(bridge), [bridge]),
-    { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
+    appearanceSnapshotOf(state),
     dispatch,
   );
   useEffect(() => {
@@ -85,6 +86,12 @@ function shown(attribute: string): string | null | undefined {
   return document.querySelector(`[data-skin]`)?.getAttribute(attribute);
 }
 
+/*
+ * 外观快照走 `appearanceSnapshotOf`，**不在用例里手抄一份字段清单**：手抄的那一份
+ * 每加一格外观就要跟着改一次，而漏改不会红在"少记了一格"上，只会红在类型上——
+ * 换句话说它守不住自己想守的东西。用与生产同一个函数，用例才真的在问"推上去的是
+ * 界面此刻的外观"。
+ */
 describe('宿主推来的外观变更', () => {
   it('模型换了主题之后，界面当场跟着换——哪怕此刻用着的是一套用户皮肤', async () => {
     const current: { skinId?: string; scheme?: string } = { skinId: OCEAN.id, scheme: 'dark' };

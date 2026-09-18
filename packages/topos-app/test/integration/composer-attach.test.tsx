@@ -329,8 +329,17 @@ describe('芯片上的名字跟着落盘名走', () => {
 
 it('附件入口收拢到添加菜单，打开菜单后仍可选择文件', () => {
   render(composer({ onUpload: async () => ({ path: 'uploads/a.txt' }) }));
-  const button = document.querySelector('[data-composer-attach]') as HTMLElement;
-  expect(button.closest('[hidden]')).not.toBeNull();
+  /*
+   * **菜单关着时，菜单里那一份整个不在文档里。**
+   *
+   * 这里原先断的是「第一个 `[data-composer-attach]` 有个带 `hidden` 的祖先」——那是
+   * 当时的实现形态：整张飞出面板一直渲染着、靠 `hidden` 藏起来，所以文档里第一个
+   * 附件入口是菜单里那一份。浮层改走 `DocumentOverlay` 之后关着时**不渲染**，
+   * 于是文档里第一个变成了工具条上那一份，而它本来就不该是藏着的。
+   *
+   * 断言跟着挪到直接说这件事的那一层，而且更严：不是「藏着」，是「不存在」。
+   */
+  expect(document.querySelector('[data-plus-menu] [data-composer-attach]')).toBeNull();
   fireEvent.click(document.querySelector('[data-skill-toggle]')!);
   expect(document.querySelector('[data-plus-menu] [data-composer-attach]')).not.toBeNull();
 });

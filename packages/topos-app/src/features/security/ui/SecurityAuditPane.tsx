@@ -1,5 +1,5 @@
 import { Alert, Button, DatePicker, Input, Select } from 'antd';
-import { ChevronLeft, ChevronRight, FileJson2, ListPlus } from 'lucide-react';
+import { CaretLeft, CaretRight, FileCode, ListPlus } from '@phosphor-icons/react';
 import { useState } from 'react';
 import type { Dayjs } from 'dayjs';
 
@@ -228,7 +228,7 @@ export function SecurityAuditPane(props: {
       <SecurityAuditList items={props.page.items} onOpen={open} />
       <div className={styles.pagination}>
         <Button
-          icon={<ChevronLeft size={14} />}
+          icon={<CaretLeft size={14} />}
           disabled={props.page.page <= 1}
           onClick={() => void props.onLoad(queryOf(props.page.page - 1))}
         >
@@ -236,7 +236,7 @@ export function SecurityAuditPane(props: {
         </Button>
         <span>第 {props.page.page} 页</span>
         <Button
-          icon={<ChevronRight size={14} />}
+          icon={<CaretRight size={14} />}
           disabled={props.page.page * props.page.pageSize >= props.page.total}
           onClick={() => void props.onLoad(queryOf(props.page.page + 1))}
         >
@@ -301,7 +301,7 @@ export function SecurityAuditPane(props: {
               </p>
             ) : null}
             <Button
-              icon={<FileJson2 size={14} />}
+              icon={<FileCode size={14} />}
               data-reveal-audit-raw
               onClick={() => setRawVisible((value) => !value)}
             >

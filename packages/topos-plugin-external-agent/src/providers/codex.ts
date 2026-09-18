@@ -122,7 +122,8 @@ async function summaryConfigOf(rpc: JsonRpc): Promise<Record<string, unknown>> {
   const config: Record<string, unknown> = {
     web_search: 'disabled',
     'apps._default.enabled': false,
-    'mcp_servers.topos_conversation.enabled': false,
+    // CLI 即使禁用也校验传输定义；不能凭空构造只有 enabled 的服务器。
+    'mcp_servers.topos_conversation': { enabled: false, url: 'http://127.0.0.1:1/mcp' },
   };
   for (const name of Object.keys(servers)) {
     if (!/^[a-zA-Z0-9_-]+$/u.test(name)) {

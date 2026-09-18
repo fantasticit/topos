@@ -8,6 +8,7 @@ import type { ColorScheme } from '@/shared/theme/theme.js';
 import '@/shared/theme/antd-button.css';
 import '@/shared/theme/antd-modal.css';
 import '@/shared/theme/tokens.css';
+import '@/shared/theme/ui-material.css';
 import '@/shared/ui/markdown.css';
 import 'antd/dist/reset.css';
 import './gallery.css';

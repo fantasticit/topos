@@ -1,5 +1,5 @@
 import { Button, Select, Tooltip } from 'antd';
-import { Bot, ChevronRight, Folder, ListTree, MessageSquare, Sparkles } from 'lucide-react';
+import { CaretRight, ChatText, Folder, Robot, Sparkle, TreeStructure } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 import type { ComposerSendShortcut } from '@topos/ui/composer-shortcut.js';
@@ -114,7 +114,7 @@ export function GroupChatView(props: {
       </aside>
       {team === undefined ? (
         <div className={styles.noTeam}>
-          <Bot size={30} />
+          <Robot size={30} />
           <h2>先组建一支 Agent 小队</h2>
           <p>确定协调者与执行成员后，即可在群聊中通过 @ 指派任务。</p>
           <Button type="primary" onClick={props.onOpenTeams}>
@@ -133,7 +133,7 @@ export function GroupChatView(props: {
                   aria-expanded={directoryOpen}
                   onClick={() => setDirectoryOpen(true)}
                 >
-                  <ListTree size={17} />
+                  <TreeStructure size={17} />
                 </button>
               </Tooltip>
               <div>
@@ -165,14 +165,14 @@ export function GroupChatView(props: {
               </div>
               <div className={styles.workflowPreview}>
                 <div>
-                  <Sparkles size={15} />
+                  <Sparkle size={15} />
                   <strong>任务将按消息内容编排</strong>
                 </div>
                 <div className={styles.workflowSteps}>
                   <span>理解目标</span>
-                  <ChevronRight size={14} />
+                  <CaretRight size={14} />
                   <span>创建工作项</span>
-                  <ChevronRight size={14} />
+                  <CaretRight size={14} />
                   <span>成员执行与评审</span>
                 </div>
               </div>
@@ -230,7 +230,7 @@ export function GroupChatView(props: {
                 <span>{workspaceName}</span>
               </div>
               <div>
-                <MessageSquare size={14} />
+                <ChatText size={14} />
                 <span>消息、工作项与运行记录关联保存</span>
               </div>
             </div>

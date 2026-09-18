@@ -1,0 +1,490 @@
+@import './overlay-motion.css';
+
+/*
+ * UI 层材质与控件阶梯。
+ *
+ * `tokens.css` 管语义色与尺度，这一份管**材质落到哪些表面**，以及控件的五档几何。
+ *
+ * ## 边界：只有 UI 层接材质
+ *
+ * 界面分两层。**UI 层**——浮层、菜单、气泡、提示、命令面板与导航架——浮在内容之上
+ * 提供结构；**内容层**是安静的工作面。把工作面也做成材质，两者就会争夺同一种视觉
+ * 语言，层级随之作废。所以这份文件里出现的选择器全部属于 UI 层，卡片、列表、表格、
+ * 转录正文一个都不在。
+ *
+ * ## 特异性：为什么不写 `:where()`
+ *
+ * antd 6 经 `@ant-design/cssinjs` 注入的规则形如 `:where(.css-hash).ant-dropdown-menu`
+ * ——`:where()` 记 0，类名记一档，合计 **0-1-0**。静态样式表若也写成 0-1-0，同级之下
+ * 谁后进谁赢，而运行时注入**总在**静态 CSS 之后，于是一条都赢不了。
+ * 这里统一用 `:root` 前缀取到 **0-2-0**，稳定压过。
+ */
+
+/* ── 浮层：菜单、下拉、气泡、提示 ─────────────────────────────────────── */
+
+:root .ant-dropdown-menu,
+:root .ant-select-dropdown,
+:root .ant-popover-inner,
+:root .ant-cascader-dropdown .ant-cascader-menus,
+:root .ant-picker-dropdown .ant-picker-panel-container,
+:root .ant-color-picker-inner-content {
+  /*
+   * **玻璃的那条边界就是这一圈 border，不在 inset 里。**
+   *
+   * 折射带原先自带 `inset 0 0 0 0.5px`，而 **inset 投影画在 border 内侧**——于是从外
+   * 往里排成「外投影 → 1px 边框 → 0.5px 描边」，两条线中间夹一道缝，屏幕上读成
+   * **两层边框**（8x 放大实测可见，去掉 `box-shadow` 后两条一起消失，证到是同一处）。
+   *
+   * 边框本身删不掉：本仓禁止 `border: 0`，antd 的 hover 简写会把 1px 加回来。
+   * 所以让这一圈本来就在的边框去当那条边界，位置正好落在元素外沿，与外投影贴在一起。
+   */
+  border: 1px solid var(--material-edge);
+  background: var(--material-background);
+  box-shadow: var(--material-shadow);
+}
+
+/*
+ * **浮层之上的东西不再是玻璃。** 菜单项、选项行这些坐在材质上的元素用填充与
+ * 透明度表达状态，读起来像材质的一部分的薄覆层——玻璃叠玻璃会立刻把层级搅浑。
+ */
+:root .ant-dropdown-menu-item,
+:root .ant-select-item {
+  border-radius: var(--radius-chip);
+}
+
+/*
+ * 对话框是这一刻唯一在前台的东西：材质更厚（尺寸越大材质越"厚"），
+ * 配合遮罩的压暗层把注意力圈在这一件事上。
+ */
+:root .ant-modal-content,
+:root .ant-drawer-content {
+  border: 1px solid var(--material-edge);
+  background: var(--material-thick-background);
+  box-shadow: var(--material-thick-shadow);
+}
+
+/*
+ * **打断主流程的任务才压暗。**
+ *
+ * 官方把这两种情形分开写了：任务打断主流程时，材质**配一层压暗**把注意力聚过来，
+ * 让这一页读成一个明确、有目的的空间；任务与主流程**并行**时，材质自己做分隔就够，
+ * 压暗反而把「你还在原来那件事里」这个事实抹掉。
+ *
+ * 落到这个界面上：对话框是打断（要做完才能回去），抽屉是并行（边看边改）。
+ * 遮罩都保留一点环境色而不是纯黑——弹出的一瞬间整套材质突然变成中性黑，
+ * 会读成"换了个界面"，而它其实只是浮起来一层。
+ */
+:root .ant-modal-mask {
+  background: var(--modal-mask-background);
+}
+
+/* 并行那一档：只留一层极薄的压暗把底下的内容推远，不遮断它。 */
+:root .ant-drawer-mask {
+  background: hsl(var(--background) / 0.18);
+}
+
+/*
+ * ── 滚动边缘效果（第二处：弹窗与管理页的滚动区） ──────────────────────
+ *
+ * 转录那一处要贴着输入坞的实测高度走，只能用覆盖层；**这里不一样**：滚动区的上下
+ * 就是它自己的边，用 `background-attachment` 的 local/scroll 配对就能让阴影
+ * 「滚到头自动消失」——纯 CSS，零监听，也不会像遮罩那样裁掉钉住的表头。
+ *
+ * 四层的分工：前两层跟着内容滚（local），是"遮住阴影的白布"；后两层钉在容器上
+ * （scroll），是阴影本身。内容滚到顶时白布正好盖住上面那道阴影，于是它自己消失。
+ *
+ * **它不是分隔线**：滚到头就没有，而分隔线在任何时候都说同一句话。
+ */
+:root .ant-modal-body,
+:root .ant-drawer-body {
+  /*
+   * **面板色这一格写 `color-mix` 而不是 `hsl(var(--card) / N)`。** 面板色收得下透明度
+   * 之后，通道串自己可能带一段 alpha（`skin.ts`），再叠一个斜杠会拼出
+   * `hsl(H S% L% / A / 0.9)`——整条声明作废，而作废的现象是这层溶解直接消失，不报错。
+   * `color-mix` 是**乘**在面板自己的透明度上，半透明主题下这层溶解仍然成立。
+   */
+  background:
+    linear-gradient(color-mix(in srgb, hsl(var(--card)) 90%, transparent) 30%, transparent) top /
+      100% 28px no-repeat local,
+    linear-gradient(transparent, color-mix(in srgb, hsl(var(--card)) 90%, transparent) 70%) bottom /
+      100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, hsl(var(--foreground) / 0.12), transparent) top / 100%
+      12px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, hsl(var(--foreground) / 0.12), transparent) bottom /
+      100% 12px no-repeat scroll;
+}
+
+/*
+ * **提示条不跟着浮层走同一套表面。**
+ *
+ * 这里原先给它铺了一层"最薄的玻璃"：`--material-edge` 描边 + `--material-thin-background`
+ * 底 + `--material-thin-shadow`。后果实测得出来——亮色档它成了底色 `rgb(255,255,255)`、
+ * 字 `rgb(26,26,30)`、外带 1px 边的一张**小白卡片**；暗色档底色 `rgb(26,26,30)`，与页面
+ * 背景逐值相同，**等于看不见**。
+ *
+ * 根子上这是一次分类错误：提示条是这一屏**唯一刻意反色**的浮层（antd 缺省深底浅字），
+ * 它靠反色把自己从底下的界面里拔出来，而不是靠一圈边与一层影。把它归进"浮层表面"
+ * 那一类，就是把它唯一的分离手段拿走，再补两样补不回来的东西。
+ *
+ * 所以这一条现在什么都不做，整个交还给 antd 的主题（`antd-theme.ts` 那一份）。
+ */
+
+/*
+ * ── 材质化进出 ────────────────────────────────────────────────────────
+ *
+ * CSS 降级材质保持固定模糊，动画只补间透明度与几何位置，不模拟动态光学折射。
+ * antd Modal 使用自己的外层动画，自定义命令面板只运行这一套，避免叠加。
+ */
+
+/*
+ * **materialize 只给对话框，不给下拉与气泡。**
+ *
+ * 这条动画原先挂在所有浮层上，结果是**下拉一打开就闪一下**（用户实测）：
+ * antd 自己已经在**外层容器**上跑一套 zoom 动画，内层再跑一套自己的，两套各自
+ * 从不同的起点插值同一帧画面——闪烁就是这么来的，而且关掉再开还会重来一次。
+ *
+ * 对话框那一档没有这个冲突（它的外层动的是遮罩与位移，内容面本身不缩放），
+ * 所以留着。下拉、选择器、气泡、提示条交还给 antd：**一套动画好过两套打架**，
+ * 哪怕它不是「调制光的弯折程度」那种理想写法。
+ *
+ * `transform-origin: inherit` 仍然全都给：它不是动画，是**空间因果**——
+ * antd 已经把原点算好写在外层（它知道浮层挂在触发元素的哪一侧），内层继承一下，
+ * 缩放就从触发它的那个东西处发生，而不是从自己的正中央。
+ */
+:root .ant-dropdown-menu,
+:root .ant-select-dropdown,
+:root .ant-popover-inner,
+:root .ant-tooltip-inner,
+:root .ant-modal-content {
+  transform-origin: inherit;
+}
+
+:root [data-palette] {
+  animation: overlay-enter var(--overlay-enter-duration) var(--overlay-enter-ease) both;
+}
+
+/* antd Modal 外层已有入场，不再在内容层叠加动画。 */
+:root [data-closing='true'] [data-palette] {
+  animation: overlay-exit var(--overlay-exit-duration) var(--overlay-exit-ease) both;
+}
+
+/*
+ * ── 受触发光（已撤）─────────────────────────────────────────────────
+ *
+ * 这里曾经有一层"按下时材质从内部亮起来、光从指针落点蔓延开"的效果：一个
+ * `pointerdown` 委托（`material-glow.ts`）把落点写成百分比，CSS 用一个白色径向渐变的
+ * `::after` 画出来，另外给按钮加一档 `scale(0.97)` 的形变。
+ *
+ * **撤掉它的直接理由是那层玻璃一起撤了**——光是"材质从内部亮起来"，而材质没有了，
+ * 一层白色径向渐变就只是贴在按钮上的一块亮斑，没有任何东西在解释它为什么亮。
+ *
+ * **但它自己也有一笔账，记在这儿免得下次重来**：那层光需要宿主是定位元素，于是配了
+ * 一条 `:root [data-glow] { position: relative }`。这条选择器是 (0,2,0)，**压得过
+ * CSS Module 里任何一条单类名选择器 (0,1,0)**，于是每个自带 `position: absolute` 的
+ * 控件在被按下的那一瞬间都会被改成 `relative`、当场掉回文档流：`pointerdown` 时它
+ * 跳走，`pointerup` 落在别的元素上，浏览器按「按下与抬起不在同一个元素」把 `click`
+ * 重定向到共同祖先——**那个按钮点不动**，而控制台一声不吭。团队活动那枚徽章实测按下
+ * 前在 (1388, 74)，按下时跳到 (222, 881)。
+ *
+ * 教训与这层光本身无关：**全局属性选择器一旦碰 `position` / `display` 这类布局属性，
+ * 它的权重就足以改掉任何一个组件的排版**，而那种改动没有任何一处会报错。
+ */
+
+/*
+ * ── 卡片：白底 + 一圈描边 ─────────────────────────────────────────────
+ *
+ * 这一处试过三版，三版都记在这里，免得再试第四遍：
+ *
+ * 1. **管理页铺灰底、卡片留白**——标题栏白、正文区灰，窗口被横切成上下两块。
+ * 2. **纸留白、卡片加投影**——「浮」是 UI 层的说法（两层模型：UI 层是材料，内容层
+ *    是纸）。一屏之内侧栏是平的、卡片是浮的，两层在说同一种语言。
+ * 3. **卡片做成纸上凹下去的一块**——分层是干净了，但一页十几块灰面压在白纸上，
+ *    读起来是一张打了底纹的表，卡片本身反而退成了背景。
+ *
+ * 落点是第四版，也是最朴素的一版：**白底，一圈描边，没了。** 描边不是"把同一件事
+ * 说两遍"——在这一页上它是**唯一**说这件事的人，卡片与纸同色，边界只剩它能画。
+ * 前面三版的共同毛病是都想让卡片"自己显出来"，而这一页要显出来的是**卡片里的内容**。
+ *
+ * 所以这里不再覆盖 antd 的缺省底与边（那正是要的），只留 hover 那一档：
+ * 见 `panes.module.css` 的 `.card:hover`。
+ */
+
+/*
+ * ── 内容进入 ──────────────────────────────────────────────────────────
+ *
+ * **三态里的第三态：详情出现的那一刻。**
+ *
+ * 点击有了反馈（光 + 形变），浮层有了 materialize，但**内容自己出现时是硬切的**——
+ * 列表、卡片、空态一律凭空跳出来。苹果那一侧内容是「浮上来」的：极短的位移加淡入，
+ * 短到不会让人等，却足以让眼睛跟得上「这里多了东西」。
+ *
+ * CSS animation 在元素插入 DOM 时自动播放一次，**不需要 key、不需要 JS**：
+ * 列表重排时新项自己会播，旧项不会重播。
+ *
+ * 位移只给 4px：再多就成了「飞进来」，那是幻灯片的语言，不是工作台的。
+ */
+@keyframes topos-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/*
+ * 挂在**新出现的内容**上，不是所有元素上：全局给所有容器加动画，每次重渲都会像在闪。
+ *
+ * 两个钩子：`data-enter` 是显式标注的那一类（空态一类的单个元素）；
+ * `data-connector-card` 是仓库里**本来就有**的卡片语义标记，一条选择器覆盖
+ * 能力面板、内核插件、技能卡、专家团目录、资产目录五个面——**零组件改动**。
+ */
+[data-enter],
+[data-connector-card] {
+  animation: topos-enter var(--motion-emphasis) var(--ease-out) both;
+}
+
+/*
+ * **错峰用 `:nth-child`，不用组件传序号。**
+ *
+ * 一开始是让卡片组件把 index 传进 `data-enter-index`——那要改每一个列表组件，
+ * 而这件事 CSS 自己就知道：卡片在网格里排第几，选择器数得出来。
+ *
+ * **只错前六张**：再往后人眼已经跟不上单张，而每张都排队会让长列表的最后一张
+ * 等上好几秒才出现——那不是浮现，是加载慢。
+ */
+[data-enter]:nth-child(2),
+[data-connector-card]:nth-child(2) {
+  animation-delay: 30ms;
+}
+
+[data-enter]:nth-child(3),
+[data-connector-card]:nth-child(3) {
+  animation-delay: 60ms;
+}
+
+[data-enter]:nth-child(4),
+[data-connector-card]:nth-child(4) {
+  animation-delay: 90ms;
+}
+
+[data-enter]:nth-child(5),
+[data-connector-card]:nth-child(5) {
+  animation-delay: 120ms;
+}
+
+[data-enter]:nth-child(6),
+[data-connector-card]:nth-child(6) {
+  animation-delay: 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-enter],
+  [data-connector-card] {
+    animation: none;
+  }
+}
+
+/* ── 控件阶梯：胶囊只给大号 ───────────────────────────────────────────── */
+
+/*
+ * HIG 的形状规则：**胶囊几何天然支持同心**，所以系统里到处是它——但在高密度的
+ * 桌面环境里，胶囊只留给突出操作。Mini / Small / Medium 继续用圆角矩形，
+ * 它们要挤进检查器、工具条和列表行。
+ */
+:root .ant-btn {
+  border-radius: var(--radius-control);
+}
+
+:root .ant-btn-sm {
+  height: var(--control-h-sm);
+  border-radius: var(--radius-chip);
+}
+
+:root .ant-btn-lg {
+  height: var(--control-h-lg);
+  border-radius: var(--radius-pill);
+}
+
+/*
+ * **X-Large**：空态与引导页里唯一的那颗按钮。antd 只有三档，这一档由 `data-size`
+ * 显式标注，不靠尺寸猜——猜的结果是同一个页面里两颗按钮一高一矮。
+ */
+:root .ant-btn[data-size='xlarge'] {
+  height: var(--control-h-xl);
+  padding-inline: 26px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-base);
+}
+
+/* 分段控件与开关：胶囊的镜像比例是这两个控件的固有形状。 */
+:root .ant-segmented,
+:root .ant-segmented .ant-segmented-item {
+  border-radius: var(--radius-pill);
+}
+
+:root .ant-tag {
+  border-radius: var(--radius-chip);
+}
+
+/*
+ * **图标按钮的命中区不在这里放大。**
+ *
+ * 这里原先写了 `min-width/min-height: var(--hit-pointer)`，把所有图标按钮撑到 32px。
+ * 后果是密集区域当场挤坏：侧栏顶部那两颗按钮的 hover 底贴到了栏边，
+ * 「工作区 · 任务」那一行的折叠箭头与加号 hover 时底色连成一块，读成了一颗按钮。
+ *
+ * 而且它与本仓自己写下的原则相反——**可视高度可以更小，命中区靠内边距补足**。
+ * 直接放大可视尺寸是最省事也最错的做法：它改的是布局，不是命中区。
+ *
+ * 触摸那一档由 `tokens.css` 的 `pointer: coarse` 块接管（44px，那里放大是对的：
+ * 手指没有像素级精度）；指针设备沿用各处控件本来的尺寸。
+ */
+
+/*
+ * **清掉次要按钮上残留的装饰。** 新材质下强调来自布局与分组，不来自描边：
+ * 文本按钮与图标按钮靠内容、hover 与焦点表达可操作性，不常驻一圈边。
+ */
+/*
+ * **不要在这里写 `background: transparent`。**
+ *
+ * antd 的文本按钮静止态本来就是透明底，这条是多余的；而它的特异性（0-2-0）压得过
+ * 各处用 `[data-active]` 表达的选中态，于是设置页左栏的当前项底色被整片抹掉——
+ * 一列导航看不出自己在哪一页。清装饰只清描边与投影就够。
+ */
+:root .ant-btn-text,
+:root .ant-btn-icon-only.ant-btn-text {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+:root .ant-btn-text:not(:disabled):not(.ant-btn-disabled):hover {
+  background: var(--hover-bg);
+}
+
+/*
+ * **被撑成一整张卡的文本按钮不吃上面那一档弱底。**
+ *
+ * 目录页上有两处把 antd 文本按钮整个撑成卡片（技能卡的正文、连接器卡）：图的是
+ * 「整张卡都能点」连带键盘语义与读屏名字，而不是要一颗按钮的长相。上面那条 hover 底
+ * 一压下来，指针扫过时整张卡连标题带描述一起蒙一层灰——`tokens.css` 的
+ * `--card-hover-border` 那段裁决说的正是这件事：**目录卡片统一用外轮廓表达 hover，
+ * 不改卡片底色**；整卡变灰会同时压低标题、描述与图标的对比度。
+ *
+ * **为什么不在各自的模块样式里写一句 `background` 了事**：模块里那两条最高只到
+ * 0-2-0（`.detail:global(.ant-btn)`）与 0-1-0（`.card`），压不过上面这条 0-4-0——
+ * 实测 hover 后 `backgroundColor` 仍是 `--hover-bg`，写了等于没写。就着同一条规则
+ * 多要一格属性选择器（0-6-0），胜负与两张样式表谁先进场无关。
+ *
+ * **静止态那个底色由卡片自己说**：连接器卡是不透明的 `hsl(var(--card))`，技能卡是
+ * 透明（底在外层 `article` 上）。各自把值写进 `--card-surface-bg`，这里只负责
+ * 「hover 不要动它」，避免在这里再抄一份卡片底色——抄一份迟早对不上。
+ */
+:root .ant-btn-text[data-card-surface]:not(:disabled):not(.ant-btn-disabled):hover,
+:root .ant-btn-text[data-card-surface]:not(:disabled):not(.ant-btn-disabled):active {
+  background: var(--card-surface-bg, transparent);
+}
+
+/*
+ * **主操作是一屏里唯一有实心底的元素**，底色接 `--brand`（前景那一档）。
+ * 交互三态交给 antd 按主色派生——中性底上它算得对，自己再覆一层只会多一处要维护的分叉。
+ */
+
+/*
+ * 键盘焦点在任何控件上都是同一个环，且不只靠颜色——它有自己的偏移与宽度。
+ *
+ * **外环只给周围有空间的控件**：按钮、开关、分段器。
+ */
+:root .ant-btn:focus-visible,
+:root .ant-switch:focus-visible,
+:root .ant-segmented-item-input:focus-visible + .ant-segmented-item-label {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/*
+ * **输入类控件用内环，不用外环。**
+ *
+ * 外环向外扩 `2px 偏移 + 2px 宽`，而输入框通常横跨整个容器宽度、紧贴内边距——
+ * 那 4px 没有地方去，被容器的 `overflow: hidden` 裁成半截（用户实测：焦点环右侧
+ * 被卡片边缘切断）。
+ *
+ * 不能简单地把外环删掉了事：本仓刻意把 antd 自己的聚焦表达压平了
+ * （`antd-theme.ts` 里 `activeBorderColor: surface.border`、`activeShadow: 'none'`），
+ * 删掉之后输入框聚焦就**完全没有视觉反馈**——那比溢出更糟。
+ *
+ * 所以换成内描边：同样的颜色与宽度，长在控件里面，既不溢出也不与 antd 的边框打架。
+ */
+:root .ant-input:focus,
+:root .ant-input:focus-visible,
+:root .ant-input-affix-wrapper-focused,
+:root .ant-input-outlined:focus,
+:root .ant-input-outlined:focus-within,
+:root .ant-select-focused .ant-select-selector,
+:root .ant-picker-focused {
+  outline: none;
+  box-shadow: inset 0 0 0 2px hsl(var(--tone-blue) / 0.55);
+}
+
+/*
+ * ── 滚动边缘效果住在哪儿 ──────────────────────────────────────────────
+ *
+ * **不在这份文件里。** 它要贴着具体那一层浮层的高度走，而那个高度是各处自己量的
+ * （转录那一档由 `use-dock-height.ts` 发布成 `--dock-height`），一个通用工具类给不出。
+ * 真实实现在 `shared/ui/layout.module.css` 的 `[data-main='transcript'] .stage::after`。
+ *
+ * 那里也记着为什么用覆盖层而不是 `mask-image`：遮罩会把滚动容器里钉住的行一起裁掉。
+ * 需要第二处时照那条写，别在这里立一个没有消费者的抽象。
+ */
+
+/*
+ * ── 图标的权重不在 CSS 里 ─────────────────────────────────────────────
+ *
+ * 这里曾经写过两条 `stroke-width` 规则，用来把 lucide 的 2px 均匀描边收到与正文同权。
+ * **换成 Phosphor 之后它们是死代码**：Phosphor 的图标是 fill-based（`fill` + path），
+ * 压根没有 stroke 可调，规则匹配得到也改不动任何像素。
+ *
+ * 新的做法在 `App.tsx`：`IconContext.Provider` 给出全局默认（weight 与 size），
+ * 这是这套图标库自己的通道。选中态的 `fill` 变体由各处显式传 `weight`——
+ * 它是一次渲染决定，CSS 表达不了。
+ */
+
+/* ── 排版：标题更粗、更紧、左对齐 ─────────────────────────────────────── */
+
+/*
+ * **更粗、更紧、左对齐**——HIG 那条是三件一起的。只收字距而不加字重，
+ * 标题会显得细而紧，读起来是「压扁了」而不是「有分量」。
+ */
+:root h1,
+:root h2,
+:root h3,
+:root .ant-modal-title,
+:root .ant-drawer-title {
+  font-weight: var(--weight-title);
+  letter-spacing: var(--tracking-title);
+}
+
+/* 页面级大标题再重一档：它是这一屏的入口，不与区块标题同权。 */
+:root h1 {
+  font-weight: var(--weight-display);
+}
+
+/*
+ * **弹窗正文左对齐。** HIG 把这一条写进了排版基线：弹窗与引导页尤其不许居中排正文，
+ * 居中的多行文字每行起点都在变，读起来要反复找行首。
+ */
+:root .ant-modal-confirm-body,
+:root .ant-modal-confirm .ant-modal-confirm-content {
+  text-align: start;
+}
+
+/* ── 动效：尊重系统偏好 ───────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  :root .ant-modal,
+  :root [data-palette],
+  :root .ant-drawer-content,
+  :root .ant-dropdown-menu,
+  :root .ant-select-dropdown {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

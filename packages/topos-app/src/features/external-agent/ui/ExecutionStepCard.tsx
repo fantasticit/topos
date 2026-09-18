@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { Button } from 'antd';
-import { AlertTriangle, ChevronRight, CircleDashed, Loader } from 'lucide-react';
+import { CaretRight, CircleDashed, CircleNotch, Warning } from '@phosphor-icons/react';
 
 import { cx } from '@/shared/lib/cx.js';
 import type { ExecutionStep } from '../model/execution-log.js';
@@ -50,7 +50,7 @@ export function ExecutionStepCard(props: {
          * 现在这一层是自己的，样式不再依赖别人的内部 DOM。
          */}
         <span className={styles.row} data-step-row>
-          <ChevronRight className={styles.chev} size={12} aria-hidden />
+          <CaretRight className={styles.chev} size={12} aria-hidden />
           <span className={styles.index} data-step-index>
             {String(step.index).padStart(2, '0')}
           </span>
@@ -95,10 +95,10 @@ export function ExecutionStepCard(props: {
 /** 状态各带一枚图形：颜色不是唯一区分手段（`packages/topos-app/DESIGN.md`）。 */
 function StepMark(props: { outcome: ExecutionStep['outcome'] }) {
   if (props.outcome === 'error') {
-    return <AlertTriangle size={11} aria-hidden />;
+    return <Warning size={11} aria-hidden />;
   }
   if (props.outcome === 'running') {
-    return <Loader size={11} aria-hidden />;
+    return <CircleNotch size={11} aria-hidden />;
   }
   return <CircleDashed size={11} aria-hidden />;
 }

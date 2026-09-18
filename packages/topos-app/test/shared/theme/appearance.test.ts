@@ -9,6 +9,7 @@ import {
   snapTypeSize,
 } from '@/shared/theme/appearance.js';
 import { NATIVE_SKIN, nativeSkinOf, userSkinOf } from '@/shared/theme/skin.js';
+import { THEME_ROLES } from '@/shared/theme/theme.js';
 
 const pictured = userSkinOf('data:image/png;base64,aa', {
   appearance: 'dark',
@@ -41,15 +42,23 @@ describe('外观应用到根节点', () => {
     expect(root.dataset.skin).toBe(pictured.id);
     // 图落在普通属性上，不经自定义属性——理由见下面「壁纸走哪条属性」那一组。
     expect(root.style.backgroundImage).toContain('data:image/png;base64,aa');
-    expect(root.style.getPropertyValue('--foreground')).not.toBe('');
-    expect(root.style.getPropertyValue('--subtle')).not.toBe('');
+    /*
+     * **按闭集逐条断，不点名其中几条**：点名的那份名单不会跟着 `THEME_ROLES` 一起改。
+     * 实测过一次——挑 `--foreground` 与 `--subtle` 两条时，「换回内置材质不撤 `--brand`」
+     * 这个变异一条用例都杀不掉，而那正是这一组存在的理由（内联样式压过一切，留着的
+     * 那一条会让 `tokens.css` 里的缺省永远轮不到生效，且没有任何一处报错）。
+     */
+    for (const property of [...THEME_ROLES.map((role) => `--${role}`), '--subtle']) {
+      expect(root.style.getPropertyValue(property)).not.toBe('');
+    }
     applyAppearance(root, DEFAULT_APPEARANCE, 'light');
     expect(root.dataset.bgImage).toBe('off');
     expect(root.dataset.bgMask).toBe('off');
     expect(root.dataset.skin).toBe(NATIVE_SKIN.id);
     expect(root.style.backgroundImage).toBe('');
-    expect(root.style.getPropertyValue('--foreground')).toBe('');
-    expect(root.style.getPropertyValue('--subtle')).toBe('');
+    for (const property of [...THEME_ROLES.map((role) => `--${role}`), '--subtle']) {
+      expect(root.style.getPropertyValue(property)).toBe('');
+    }
   });
 
   it('原生纸张风格不挂壁纸，但会写下色板通道', () => {
@@ -64,18 +73,99 @@ describe('外观应用到根节点', () => {
     ]);
     expect(root.style.getPropertyValue('--foreground')).not.toBe('');
   });
+});
 
-  it('液态玻璃会开启材质布局，切回其他风格时不残留', () => {
-    const liquidGlass = nativeSkinOf('native-liquid-glass');
-    const paper = nativeSkinOf('native-paper');
-    expect([liquidGlass, paper]).not.toContain(undefined);
+/**
+ * **构图落到根节点上的那一半。**
+ *
+ * 位置走自定义属性（几十字节，离 Chromium 那条 2 MiB 硬上限差着六个数量级），
+ * 图仍旧直设 `background-image`。样式表那一半、以及焦点最终落在窗口第几像素，
+ * 由 `hero-composition.test.ts` 守。
+ */
+describe('壁纸构图写到根节点上', () => {
+  const composed = {
+    ...pictured,
+    heroComposition: { focusX: 0.14, focusY: 0.46, safeArea: 'left' as const },
+  };
+
+  it('给了构图就挂上标记并写下两个轴', () => {
     const root = document.createElement('div');
 
-    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: liquidGlass! }, 'dark');
-    expect([root.dataset.nativeStyle, root.dataset.glass]).toEqual(['liquid-glass', 'on']);
+    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: composed }, 'dark');
 
-    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: paper! }, 'light');
-    expect([root.dataset.nativeStyle, root.dataset.glass]).toEqual(['paper', undefined]);
+    expect([root.dataset.heroFocus, root.dataset.heroSafeArea]).toEqual(['on', 'left']);
+    expect([
+      root.style.getPropertyValue('--hero-focus-x'),
+      root.style.getPropertyValue('--hero-focus-y'),
+    ]).toEqual(['0.14', '0.46']);
+    // 图仍旧直设，不跟着位置一起搬进自定义属性。
+    expect(root.style.backgroundImage).toContain('data:image/png;base64,aa');
+  });
+
+  /**
+   * **两个轴各补各的**。只钉其中一格的话，另一格漏掉那个兜底一条用例都不会红——
+   * 而漏掉的后果是那条 `calc(var(--hero-focus-x) * 100%)` 引用不到值，整条
+   * `background-position` 当场作废，CSS 不报错，壁纸跳回左上角。
+   */
+  it('缺一个轴就按正中补上——不补的话那条 calc 整条作废，而 CSS 不报错', () => {
+    const onlyX = document.createElement('div');
+    applyAppearance(
+      onlyX,
+      { ...DEFAULT_APPEARANCE, skin: { ...pictured, heroComposition: { focusX: 0.2 } } },
+      'dark',
+    );
+
+    expect([
+      onlyX.style.getPropertyValue('--hero-focus-x'),
+      onlyX.style.getPropertyValue('--hero-focus-y'),
+    ]).toEqual(['0.2', '0.5']);
+    expect(onlyX.dataset.heroSafeArea).toBeUndefined();
+
+    const onlyY = document.createElement('div');
+    applyAppearance(
+      onlyY,
+      { ...DEFAULT_APPEARANCE, skin: { ...pictured, heroComposition: { focusY: 0.3 } } },
+      'dark',
+    );
+
+    expect([
+      onlyY.style.getPropertyValue('--hero-focus-x'),
+      onlyY.style.getPropertyValue('--hero-focus-y'),
+    ]).toEqual(['0.5', '0.3']);
+  });
+
+  /**
+   * **缺省必须与今天逐位相同。** 一个属性都不写、一个标记都不挂，于是样式表里那条
+   * 写死的 `background-position: center` 仍然是最终生效的那一条。
+   */
+  it('不给构图的主题一个属性都不写——缺省就是今天那条 center', () => {
+    const root = document.createElement('div');
+
+    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: pictured }, 'dark');
+
+    expect([root.dataset.heroFocus, root.dataset.heroSafeArea]).toEqual([undefined, undefined]);
+    expect([
+      root.style.getPropertyValue('--hero-focus-x'),
+      root.style.getPropertyValue('--hero-focus-y'),
+    ]).toEqual(['', '']);
+  });
+
+  /**
+   * **给了就写、没给就撤**——本仓在这条上栽过：内联样式压过一切，上一套留下的那几格
+   * 会让样式表里的缺省永远轮不到生效，而没有任何一处报错。
+   */
+  it('换成一套不带构图的主题时撤干净，换回内置材质也一样', () => {
+    const root = document.createElement('div');
+    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: composed }, 'dark');
+
+    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: pictured }, 'dark');
+    expect([root.dataset.heroFocus, root.dataset.heroSafeArea]).toEqual([undefined, undefined]);
+    expect(root.style.getPropertyValue('--hero-focus-x')).toBe('');
+
+    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: composed }, 'dark');
+    applyAppearance(root, DEFAULT_APPEARANCE, 'light');
+    expect([root.dataset.heroFocus, root.dataset.heroSafeArea]).toEqual([undefined, undefined]);
+    expect(root.style.getPropertyValue('--hero-focus-y')).toBe('');
   });
 });
 

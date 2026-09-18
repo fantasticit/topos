@@ -4,10 +4,11 @@ import { useMemo } from 'react';
  * 桌面宿主是后连上的。灌回完成前进去 `remember-appearance`，会把缺省「原生」
  * 写回盘上——刷新之后壁纸就像没存过。
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { useEffect, useReducer, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { appearanceSnapshotOf } from '@/app/composition/use-workspace-appearance.js';
 import { initialState, reduceApp } from '@/app/composition/app-state.js';
 import { useAppearanceSync } from '@/features/preferences/application/use-appearance-sync.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
@@ -28,6 +29,12 @@ afterEach(() => {
   cleanup();
 });
 
+/*
+ * 外观快照走 `appearanceSnapshotOf`，**不在用例里手抄一份字段清单**：手抄的那一份
+ * 每加一格外观就要跟着改一次，而漏改不会红在"少记了一格"上，只会红在类型上——
+ * 换句话说它守不住自己想守的东西。用与生产同一个函数，用例才真的在问"推上去的是
+ * 界面此刻的外观"。
+ */
 describe('外观同步不得用缺省盖掉已存皮肤', () => {
   it('宿主刚连上、灌回还没回来时，不准把原生写回去', async () => {
     let release!: () => void;
@@ -54,7 +61,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
       const [state, dispatch] = useReducer(reduceApp, initialState());
       useAppearanceSync(
         useMemo(() => createPreferenceService(bridge), [bridge]),
-        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
+        appearanceSnapshotOf(state),
         dispatch,
       );
       useEffect(() => {
@@ -98,7 +105,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
       const [state, dispatch] = useReducer(reduceApp, initialState());
       useAppearanceSync(
         useMemo(() => createPreferenceService(bridge), [bridge]),
-        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
+        appearanceSnapshotOf(state),
         dispatch,
       );
       useEffect(() => {
@@ -132,7 +139,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
       };
       useAppearanceSync(
         useMemo(() => createPreferenceService(bridge), [bridge]),
-        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
+        appearanceSnapshotOf(state),
         dispatch,
       );
       useEffect(() => {
@@ -154,5 +161,55 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
     });
     const saved = host.calls.find((entry) => entry.method === 'desktop.skin.save');
     expect(saved?.params?.id).toBe(pictured.id);
+  });
+});
+
+/*
+ * **外观的每一格改了都要记到盘上。** 推送前有一道「和上次推的一样就不推」的闸，从前那把
+ * 键只拼了配色、字体、字号与皮肤：只改等宽字体、代码字号、动效或字体平滑时键不变，
+ * 屏幕上立刻生效、盘上一个字都没记，重启就回去了——而没有任何一处报错。
+ */
+describe('只改一格也要记到盘上', () => {
+  it.each([
+    ['monoFont', { monoFont: 'JetBrains Mono' }],
+    ['codeSize', { codeSize: 15 }],
+    ['motion', { motion: 'reduced' }],
+    ['fontSmoothing', { fontSmoothing: false }],
+  ] as const)('%s', async (field, patch) => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'desktop.settings') {
+        host.calls.push({ method });
+        return { appearance: {} };
+      }
+      if (method === 'desktop.skin.list') {
+        host.calls.push({ method });
+        return [];
+      }
+      return original(method, params);
+    };
+    let dispatchApp: (action: Parameters<typeof reduceApp>[1]) => void = () => undefined;
+    function Harness() {
+      const [state, dispatch] = useReducer(reduceApp, initialState());
+      dispatchApp = dispatch;
+      useAppearanceSync(
+        useMemo(() => createPreferenceService(host), []),
+        appearanceSnapshotOf(state),
+        dispatch,
+      );
+      return null;
+    }
+    render(<Harness />);
+    const remembered = () =>
+      host.calls.filter((entry) => entry.method === 'desktop.remember-appearance');
+    await waitFor(() =>
+      expect(host.calls.some((c) => c.method === 'desktop.skin.list')).toBe(true),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const before = remembered().length;
+    act(() => dispatchApp({ type: 'appearance', appearance: patch as never }));
+    await waitFor(() => expect(remembered().length).toBeGreaterThan(before));
+    expect(remembered().at(-1)?.params?.[field]).toEqual(Object.values(patch)[0]);
   });
 });

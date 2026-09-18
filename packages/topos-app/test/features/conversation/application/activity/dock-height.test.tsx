@@ -144,3 +144,35 @@ describe('滚动区真的按这个变量让位', () => {
     expect(/padding-bottom:\s*\d+px\s*;/.test(body)).toBe(false);
   });
 });
+
+/**
+ * **浮在转录上的那两块面板也要给坞让位。**
+ *
+ * 活动面板（通用那一份与团队那一份）是绝对定位在 `.stage` 上的一层，而 `.stage` 的
+ * 下沿就是窗口下沿——输入坞是**浮在它上面**的另一层绝对定位。两份面板原先都按
+ * `max-height: calc(100% - 32px)` 封顶，于是它们一路长到坞底下去：屏幕上是坞压着面板的
+ * 下半截，面板还从坞下面再露出两行。用户报的就是这个（「团队卡片超出 chat 了」）。
+ *
+ * 实测（1280×720，团队面板、七位成员）：修复前面板下沿 704、坞上沿 544，压进去 160px；
+ * 修复后面板下沿 532，与坞之间留 12px。
+ *
+ * 坞高是变的（附件、报错条、多行输入都会顶高它），所以这一条钉的是**"必须引用那格
+ * 变量"**，而不是某个具体数字——与上面滚动区那一条同一个判据。
+ */
+describe('浮在转录上的面板也按这个变量让位', () => {
+  const panels = [
+    'features/conversation/ui/activity/active-dock.module.css',
+    'features/conversation/ui/activity/team-activity.module.css',
+  ];
+
+  for (const file of panels) {
+    it(`${file} 的面板高度上限引用 --dock-height`, () => {
+      const css = readFileSync(path.join(srcDir, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const rules = [...css.matchAll(/max-height:([^;]*);/g)].map((one) => one[1] ?? '');
+
+      expect(rules.some((one) => one.includes(`var(${DOCK_HEIGHT_VAR}`))).toBe(true);
+      // 只减一个常数的那一版必须消失，否则它会安静地把面板压进坞底下。
+      expect(rules.some((one) => /^\s*calc\(100% - \d+px\)\s*$/.test(one))).toBe(false);
+    });
+  }
+});

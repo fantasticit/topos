@@ -166,7 +166,7 @@ describe('从空态建出一条，列表上真的多出一条', () => {
       trigger: { kind: 'calendar', cadence: { unit: 'daily' }, at: { hour: 9, minute: 0 } },
     });
 
-    await user.click(pick('[data-automation-back]'));
+    await user.click(pick('[data-automation-close]'));
     await waitFor(() => {
       expect(pick(`[data-automation-task="${taskId}"]`)).not.toBeNull();
     });

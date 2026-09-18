@@ -39,7 +39,17 @@
 .topbar span {
   color: hsl(var(--foreground) / 0.55);
 }
+/*
+ * 这一列裸 `<button>` 是全仓少见的真·硬切：`.ant-btn` 自带的 `transition: all` 兜不到
+ * 它们（本包不在 `chrome-button.test.tsx` 那条「禁止手写 button」的审计范围内，
+ * 界面里确实有十几处手写按钮）。按类名归属的扫描器一条都报不出来——状态写在
+ * **无类名的后代**上，要按「规则」扫才看得见。
+ *
+ * 一律只列状态下真变的那几项：`font-weight` 与 `padding` 即便在 `[data-active]` 下
+ * 变了也不进过渡（字重补间会让文字在半途糊成一团，内边距是布局、一动整列就抖）。
+ */
 .topbar button {
+  transition: background-color var(--motion);
   display: grid;
   width: 32px;
   height: 32px;
@@ -89,6 +99,10 @@
 }
 .sectionNav nav button,
 .settingsButton {
+  /* hover 与选中各改底色与字色；同规则里 `[data-active]` 的 `font-weight` 不进过渡。 */
+  transition:
+    background-color var(--motion),
+    color var(--motion);
   display: flex;
   width: 100%;
   height: 38px;
@@ -102,7 +116,8 @@
   font: inherit;
   text-align: left;
 }
-.sectionNav nav button:hover {
+.sectionNav nav button:hover,
+.settingsButton:not(:disabled):hover {
   background: var(--hover-bg);
   color: hsl(var(--foreground));
 }
@@ -127,7 +142,16 @@
   margin-top: auto;
   border-top: 1px solid hsl(var(--border));
   border-radius: 0;
+}
+.settingsButton:not(:disabled) {
+  cursor: pointer;
+}
+.settingsButton:disabled {
   opacity: 0.58;
+}
+.settingsButton:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .content {
@@ -551,6 +575,7 @@
   display: grid;
 }
 .teamRow {
+  transition: background-color var(--motion);
   display: grid;
   min-height: 78px;
   grid-template-columns: minmax(0, 1fr) 36px;
@@ -805,6 +830,10 @@
   overflow: auto;
 }
 .groupRail nav button {
+  /* `[data-active]` 还改 `font-weight` 与 `padding`，两者都不进过渡（理由同 `.topbar button`）。 */
+  transition:
+    background-color var(--motion),
+    color var(--motion);
   display: flex;
   width: 100%;
   min-width: 0;
@@ -874,6 +903,9 @@
   padding: 0 1px 8px;
 }
 .taskFilters button {
+  transition:
+    background-color var(--motion),
+    color var(--motion);
   min-width: 0;
   height: 28px;
   padding: 0 5px;
@@ -929,7 +961,9 @@
   flex: 1;
   overflow: auto;
 }
+/* 一屏几十行，hover 只动底色；过渡窄到一项，滚动时不会因为补间掉帧。 */
 .taskRows > button {
+  transition: background-color var(--motion);
   display: grid;
   width: 100%;
   min-width: 0;
@@ -1134,6 +1168,7 @@
   font-weight: 600;
 }
 .referenceSection button {
+  transition: background-color var(--motion);
   display: grid;
   min-height: 42px;
   grid-template-columns: 24px minmax(0, 1fr) minmax(0, auto);
@@ -1371,6 +1406,15 @@
     border-radius: var(--radius-control);
     background: transparent;
     color: hsl(var(--foreground) / 0.68);
+    /*
+     * hover 改的只有这颗按钮自己的底色与图标色，所以过渡也只列这两个属性；时长走
+     * 全局 --motion（160ms），与同一块面里其它导航控件的响应节奏保持一档。过渡写在
+     * 这里而不是上面那条 display: none 的基础规则上——那一档容器宽度下它根本不显示，
+     * 而同一条规则里的 .directoryBackdrop 没有任何悬停态。
+     */
+    transition:
+      background-color var(--motion),
+      color var(--motion);
   }
   .directoryToggle:hover {
     background: var(--hover-bg);

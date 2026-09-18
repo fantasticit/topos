@@ -24,7 +24,7 @@ it('恢复确认后使用持久投递集合，完整发送内容先于外部执�
   };
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: adapter, claude: adapter, gemini: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
     async contextPacket(task, text, continuity) {
       return buildContextPacket(
         [{ seq: 1, value: { type: 'user.message', text: 'HISTORY' } }],
@@ -68,7 +68,7 @@ it('重启保留不确定任务的待执行队列，明确恢复只执行剩余�
   };
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: adapter, claude: adapter, gemini: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
   });
   fixture.connect(manager.executor);
   const task = await manager.dispatch(fixture.request, async () => true);
@@ -118,7 +118,7 @@ it('请求已发出但没有接收证据时暂停追加指令，不在未知结�
   };
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: adapter, claude: adapter, gemini: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
   });
   fixture.connect(manager.executor);
   try {

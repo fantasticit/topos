@@ -2,17 +2,17 @@ import { type ConnectorPort } from '@topos/ui/features/connectors/model/index.js
 /* eslint-disable max-lines -- 列表、抽屉与运行记录共享同一自动化视图状态。 */
 import { Button, Card, Input, Select, Space, Switch, Tabs, Tooltip } from 'antd';
 import {
-  ArrowLeft,
-  CalendarClock,
-  History,
-  MessageCircle,
+  ArrowsClockwise,
+  ChatCircle,
+  ClockCountdown,
+  ClockCounterClockwise,
+  Info,
+  MagnifyingGlass,
   Plus,
-  RefreshCw,
-  Search,
-  TriangleAlert,
-} from 'lucide-react';
+  Warning,
+} from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
-import { AppDrawer } from '@topos/ui/shared/ui/AppOverlay.js';
+import { AppDrawer, AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 
 import { AUTOMATION_APPROVED_MODE_FIELD, type AutomationDraft } from '../model/automation-draft.js';
 import {
@@ -38,6 +38,7 @@ import type { SummonCard } from '@topos/ui/features/skill-catalog/model/index.js
 import { type LaunchpadAsset } from '@topos/ui/features/skill-catalog/model/index.js';
 import { type ListedModel } from '@topos/ui/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@topos/ui/platform/host/contracts/workspace-listings.js';
+import { KEEP_AWAKE_DETAIL, KEEP_AWAKE_TITLE } from '@topos/ui/shared/lib/keep-awake-copy.js';
 import { timeTextOf } from '@topos/ui/shared/lib/moment-text.js';
 import type { AutomationPort } from '../application/use-automation.js';
 import styles from './automation-pane.module.css';
@@ -92,9 +93,24 @@ export interface AutomationEditorContext {
   readonly onChatCreate?: (() => void) | undefined;
 }
 
+/**
+ * 「允许锁屏运行」这一格。**与设置 → 通用 → 后台运行里那一行是同一个偏好**，
+ * 文案共用一份（`@topos/ui` 的 `keep-awake-copy.ts`）。
+ *
+ * 它摆在这一屏，是因为这一屏是它唯一真正要紧的地方：定时任务在计划时刻到点时执行，
+ * 而设备睡着了就没有那一刻——用户在别处读到这条设置时想不到它与这些任务有关系。
+ *
+ * **不给写入口即只读**：那时开关拨不动，但「现在是开是关」仍然说得出来。
+ */
+export interface AutomationKeepAwake {
+  readonly enabled: boolean;
+  readonly onChange?: ((enabled: boolean) => Promise<void>) | undefined;
+}
+
 export function AutomationPane(props: {
   readonly automation?: AutomationPort | undefined;
   readonly editor?: AutomationEditorContext | undefined;
+  readonly keepAwake?: AutomationKeepAwake | undefined;
 }) {
   // **不给也画得出来**：那时是一屏「说不上来」，与没连上宿主时看到的完全一样。
   const port: AutomationPort = props.automation ?? emptyAutomation();
@@ -105,31 +121,52 @@ export function AutomationPane(props: {
    * 那时至少还是一条线索，而编一个名字出来不是。
    */
   const workspaces = props.editor?.workspaces ?? [];
-  if (editing !== undefined && props.editor !== undefined) {
-    return (
-      <section data-view="automation" className={styles.pane}>
-        {/* **编辑期间这一格照旧摆着**：它说的是这些任务此刻会不会被执行，而那正是
-            用户最需要知道、也最容易被一屏漂亮的表单盖过去的事。 */}
-        <AutomationCapabilityNotice disabled={port.capabilityDisabled === true} />
-        <AutomationServiceNotice service={port.service} />
-        {/*
-         * **保存的成败不在这里画。** 那一段从前也摆在这个位置，而编辑页那张表实测
-         * 1504px 高、保存钮在最底下——用户按下去的那一刻，这里在屏幕外一千多像素处。
-         * 回执要与它回执的那个动作在同一屏上，因此它跟着按钮走（`EditorFooter`）。
-         */}
+  /*
+   * **编辑那张表是一层浮窗，不是另一屏**（用户拍板）。
+   *
+   * 它此前把整个 `AutomationPane` 换掉：进编辑 = 列表消失。代价有两处，都不是审美问题。
+   * 其一，**用户丢掉了上下文**——他多半是照着列表里某一条在改另一条（同一个时段是不是
+   * 已经有任务了、上一条的提示词是怎么写的），而那份参照在按下「新建」的一瞬间没了。
+   * 其二，**退出这件事变得含糊**：一屏换一屏之后，界面上没有任何一处还在说"你刚才在
+   * 哪儿"，于是页脚那颗「取消」要同时承担"放弃这次编辑"与"回到列表"两件事。
+   *
+   * 浮窗把这两件事一起解掉：底下那张列表还在（看得见、但按不动），关掉浮窗就是回去。
+   * **编辑页自己一个字都没改**——它本来就自带标题栏与页脚，是一张长得就像对话框的表。
+   */
+  const editingModal =
+    editing === undefined || props.editor === undefined ? null : (
+      <AppModal
+        open
+        /* 标题、关闭钮与页脚全归编辑页自己，弹窗只出一个壳，否则屏幕上会有两套。 */
+        title={null}
+        footer={null}
+        closable={false}
+        width={1180}
+        className={styles.editorModal ?? ''}
+        /* 遮罩与 Esc 都不关：这张表里有用户已经打进去的字，一次误触不该让它消失。 */
+        maskClosable={false}
+        keyboard={false}
+        onCancel={editing.onClose}
+        destroyOnHidden
+      >
         <AutomationEditorScreen
           editing={editing}
           context={props.editor}
           actionError={port.actionError ?? ''}
         />
-      </section>
+      </AppModal>
     );
-  }
   return (
     <section data-view="automation" className={styles.pane} style={{ marginTop: -12 }}>
       <AutomationCapabilityNotice disabled={port.capabilityDisabled === true} />
       <AutomationServiceNotice service={port.service} />
-      <AutomationActionFailure message={port.actionError ?? ''} />
+      {/*
+       * **编辑期间这一条不在这里出。** 保存的成败要与保存钮在同一屏上，而那颗钮在
+       * 浮窗的页脚里（`EditorFooter` 收着同一个 `actionError`）；两处都画，用户会看到
+       * 同一件事说两遍，其中一遍还在他按不到的那一层底下。
+       */}
+      <AutomationActionFailure message={editing === undefined ? (port.actionError ?? '') : ''} />
+      {editingModal}
       <Tabs
         className={styles.tabs ?? ''}
         defaultActiveKey="automation-tasks"
@@ -139,7 +176,7 @@ export function AutomationPane(props: {
             <Button
               type="primary"
               size="small"
-              icon={<MessageCircle size={14} />}
+              icon={<ChatCircle size={14} />}
               data-automation-chat-create="true"
               disabled={props.editor?.onChatCreate === undefined}
               onClick={() => props.editor?.onChatCreate?.()}
@@ -155,7 +192,7 @@ export function AutomationPane(props: {
                   ? '尚未连接到后台服务，暂时无法重新读取。'
                   : '重新读取定时任务与运行记录'
               }
-              icon={<RefreshCw size={13} />}
+              icon={<ArrowsClockwise size={13} />}
               onClick={() => {
                 port.onRefresh?.();
               }}
@@ -168,7 +205,12 @@ export function AutomationPane(props: {
           {
             key: 'automation-tasks',
             label: <span data-tab="automation-tasks">我的任务</span>,
-            children: <AutomationTaskList port={port} workspaces={workspaces} />,
+            children: (
+              <>
+                <AutomationKeepAwakeRow keepAwake={props.keepAwake} />
+                <AutomationTaskList port={port} workspaces={workspaces} />
+              </>
+            ),
           },
           {
             key: 'automation-templates',
@@ -197,6 +239,7 @@ export function AutomationRoute(props: {
   readonly route: string;
   readonly automation?: AutomationPort | undefined;
   readonly editor?: AutomationEditorContext | undefined;
+  readonly keepAwake?: AutomationKeepAwake | undefined;
 }) {
   if (props.route !== 'automation') {
     return null;
@@ -205,6 +248,7 @@ export function AutomationRoute(props: {
     <AutomationPane
       {...(props.automation === undefined ? {} : { automation: props.automation })}
       {...(props.editor === undefined ? {} : { editor: props.editor })}
+      {...(props.keepAwake === undefined ? {} : { keepAwake: props.keepAwake })}
     />
   );
 }
@@ -228,18 +272,6 @@ function AutomationEditorScreen(props: {
   const { editing, context } = props;
   return (
     <div data-automation-editor-screen={editing.existing ? 'edit' : 'new'}>
-      {/* 间距归这一格，不归按钮：`<Button>` 自带的外边距是 0，摞在表单上面就贴住了。 */}
-      <div className={styles.editorBack}>
-        <Button
-          type="text"
-          size="small"
-          data-automation-back="true"
-          icon={<ArrowLeft size={14} />}
-          onClick={editing.onClose}
-        >
-          返回定时任务列表
-        </Button>
-      </div>
       {/*
        * **成败两句话都交给编辑页的页脚**，它们在那里紧挨着保存钮。这一层只负责把
        * "上一次那下成没成"这两个事实递进去——判断它们的人在 `useAutomation` 里，
@@ -247,6 +279,8 @@ function AutomationEditorScreen(props: {
        */}
       <AutomationEditor
         value={editing.draft}
+        existing={editing.existing}
+        onCancel={editing.onClose}
         workspaces={context.workspaces}
         connectors={context.connectors}
         models={context.models}
@@ -323,7 +357,7 @@ function AutomationCapabilityNotice(props: { readonly disabled: boolean }) {
   return (
     <div className={styles.notice} data-automation-capability="disabled" role="status">
       <span className={styles.noticeIcon} data-tone="amber" aria-hidden="true">
-        <TriangleAlert size={15} />
+        <Warning size={15} />
       </span>
       <p className={styles.noticeDetail}>
         「定时任务」当前已停用，下面这些任务都不会被执行。停用期间不会产生任何触发，
@@ -348,6 +382,58 @@ function AutomationCapabilityNotice(props: { readonly disabled: boolean }) {
  * 唯一一处例外是宿主一个字都没给（`unknown`：没问到、或报了一档我们不认识的），
  * 那时屏幕上不能是一片空白——空白等于默认它在跑。
  */
+/**
+ * 我的任务页顶上那一条。
+ *
+ * 一句话说清这一屏做什么，底下是那个会改变"任务到底跑不跑得成"的开关。它与顶上
+ * `AutomationServiceNotice` 不重复：那一格说的是**后台服务此刻在不在**（一件事实），
+ * 这一格说的是**设备睡着时还要不要撑住**（一个选择）。
+ *
+ * **拿不到这一格就整条不摆。** 命令行与还没接上宿主的装配都落在那一档；摆一条说着
+ * "可以阻止休眠"、而实际上什么都改不了的提示，是承诺一件做不到的事。
+ */
+function AutomationKeepAwakeRow(props: { readonly keepAwake?: AutomationKeepAwake | undefined }) {
+  const [saving, setSaving] = useState(false);
+  const keepAwake = props.keepAwake;
+  if (keepAwake === undefined) {
+    return null;
+  }
+  return (
+    <div className={styles.awake} data-automation-keep-awake-row="true">
+      <p className={styles.awakeLead}>按计划自动运行任务，每一次的结果都记在「运行记录」里。</p>
+      <div className={styles.awakeBand} data-tone="blue">
+        <span className={styles.awakeIcon} aria-hidden="true">
+          <Info size={15} />
+        </span>
+        <p className={styles.awakeDetail}>
+          <strong>{KEEP_AWAKE_TITLE}</strong>
+          <span>{KEEP_AWAKE_DETAIL}</span>
+        </p>
+        <Switch
+          checked={keepAwake.enabled}
+          loading={saving}
+          disabled={keepAwake.onChange === undefined}
+          data-automation-keep-awake="true"
+          aria-label={KEEP_AWAKE_TITLE}
+          title={
+            keepAwake.onChange === undefined
+              ? '尚未连接到后台服务，暂时无法修改这一项。'
+              : KEEP_AWAKE_DETAIL
+          }
+          onChange={(enabled) => {
+            const write = keepAwake.onChange;
+            if (write === undefined) {
+              return;
+            }
+            setSaving(true);
+            void write(enabled).finally(() => setSaving(false));
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function AutomationServiceNotice(props: { readonly service: AutomationService }) {
   const { service } = props;
   if (service.state === 'running') {
@@ -356,7 +442,7 @@ function AutomationServiceNotice(props: { readonly service: AutomationService })
   return (
     <div className={styles.notice} data-automation-service={service.state} role="status">
       <span className={styles.noticeIcon} data-tone="amber" aria-hidden="true">
-        <TriangleAlert size={15} />
+        <Warning size={15} />
       </span>
       <p className={styles.noticeDetail} data-automation-service-detail="true">
         {service.detail === '' ? SERVICE_UNKNOWN : service.detail}
@@ -407,7 +493,7 @@ function AutomationTaskList(props: {
         <div className={styles.listFilters}>
           <Input
             allowClear
-            prefix={<Search size={14} />}
+            prefix={<MagnifyingGlass size={14} />}
             placeholder="搜索定时任务"
             aria-label="搜索定时任务"
             value={query}
@@ -483,7 +569,7 @@ function AutomationEmptyTasks(props: {
   return (
     <div className={styles.empty} data-automation-empty="tasks">
       <span className={styles.emptyIcon} data-tone="slate" aria-hidden="true">
-        <CalendarClock size={22} />
+        <ClockCountdown size={22} />
       </span>
       <p className={styles.emptyText}>通过对话快速创建自动化，也可以从常用模板开始。</p>
       <Space wrap size={8}>
@@ -536,7 +622,7 @@ function AutomationTemplateGallery(props: {
             onClick={() => props.onUse?.(template.draft)}
           >
             <span className={styles.templateIcon} aria-hidden="true">
-              <CalendarClock size={18} />
+              <ClockCountdown size={18} />
             </span>
             <span>
               <strong>{template.name}</strong>
@@ -580,7 +666,7 @@ function AutomationTaskCard(props: {
     >
       <header className={styles.cardHead}>
         <span className={styles.cardIcon} data-tone="indigo" aria-hidden="true">
-          <CalendarClock size={16} />
+          <ClockCountdown size={16} />
         </span>
         <Tooltip title={task.name} placement="topLeft" mouseEnterDelay={0.35}>
           <span
@@ -630,7 +716,7 @@ function AutomationTaskCard(props: {
         <Button
           type="text"
           size="small"
-          icon={<History size={14} />}
+          icon={<ClockCounterClockwise size={14} />}
           data-automation-details={task.taskId}
           onClick={props.onOpenDetails}
         >
@@ -673,7 +759,7 @@ function AutomationTaskDrawer(props: {
         <div className={styles.drawerBody}>
           <header className={styles.drawerHead}>
             <span className={styles.cardIcon} data-tone="indigo" aria-hidden="true">
-              <CalendarClock size={16} />
+              <ClockCountdown size={16} />
             </span>
             <div className={styles.drawerTitle}>
               <strong>{props.task.name}</strong>

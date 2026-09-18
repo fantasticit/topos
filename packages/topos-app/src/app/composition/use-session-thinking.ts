@@ -1,4 +1,4 @@
-import { useReducer } from 'react';
+import { useMemo, useReducer } from 'react';
 import {
   readThinkingChoice,
   saveThinkingChoice,
@@ -14,10 +14,13 @@ export function useSessionThinking(workspaceId: string, sessionId: string | null
     {},
   );
   const key = thinkingChoiceKey(workspaceId, sessionId, modelId);
+  // 存储按键读一次：这一格挂在输入区上，而输入区随根组件每帧重渲。
+  const stored = useMemo(
+    () => readThinkingChoice(workspaceId, sessionId, modelId),
+    [workspaceId, sessionId, modelId],
+  );
   return {
-    value: Object.hasOwn(local, key)
-      ? local[key]
-      : readThinkingChoice(workspaceId, sessionId, modelId),
+    value: Object.hasOwn(local, key) ? local[key] : stored,
     onChange: (value: string | undefined) => {
       saveThinkingChoice(workspaceId, sessionId, modelId, value);
       setLocal({ key, value });

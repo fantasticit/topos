@@ -5,6 +5,7 @@
  */
 .chip,
 .chipButton {
+  transition: background-color var(--motion);
   display: inline-flex;
   align-items: center;
   gap: 5px;

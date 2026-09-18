@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>S1-A · border 派生公式前后对照</title>
+  <!--
+    屏幕 S1-A · v1 · 2026-09-17 · 状态：初稿 · 设计源：本文件
+    对应 design.md「决定二、`border` 不再混主色」。
+
+    页面自身的外壳（标题、说明、卡片边框、次要文字）一个颜色字面量都没有，全部取自
+    `packages/topos-app/src/shared/theme/tokens.css`；亮/暗两档由渲染脚本往 `<html>`
+    上挂 `data-scheme` 得到，与产线同一个选择器（`rules/ux-design-principles.md` §6.2）。
+
+    **被对照的那四套色板是数据，不是装饰**：逐字取自
+    `assets/reference-palettes.json`，下面的 `channelsOf` 是照抄
+    `packages/topos-app/src/shared/theme/skin.ts::skinToChannels` 的——与
+    `audit-palettes.mjs` 同一条纪律：改了那边，这里要跟着改，否则这张图画的是旧公式。
+
+    为什么亮/暗两张图换的是**两批主题**而不是同一批换个渲染：主题清单自带
+    `appearance`，一份亮色主题没有暗色形态。所以亮色那张取两份亮色主题、暗色那张取
+    两份暗色主题，页面外壳跟着切到同一档。
+  -->
+  <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    /* tokens.css 给应用壳锁了高度与滚动；这是一页长文档，放开它才截得全。 */
+    html,
+    body {
+      height: auto;
+      overflow: visible;
+    }
+    body {
+      margin: 0;
+      padding: 30px 32px 40px;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font: var(--type-size) / 1.6 var(--font);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: var(--fs-2xl);
+      font-weight: 600;
+    }
+    .meta {
+      margin: 0 0 4px;
+      color: hsl(var(--foreground) / 0.62);
+      font-size: var(--fs-sm);
+    }
+    .lede {
+      max-width: 1000px;
+      margin: 14px 0 26px;
+      color: hsl(var(--foreground) / 0.78);
+      font-size: var(--fs-sm);
+    }
+    .lede code,
+    .swatch code,
+    .foot code {
+      font-family: var(--font-mono);
+      font-size: var(--code-size);
+    }
+
+    /* ——— 一个主题一节 ——— */
+    .case {
+      margin: 0 0 30px;
+      padding: 18px 18px 16px;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-panel);
+      background: hsl(var(--card));
+    }
+    .caseHead {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 10px 16px;
+      margin: 0 0 4px;
+    }
+    .caseHead h2 {
+      margin: 0;
+      font-size: var(--fs-lg);
+      font-weight: 600;
+    }
+    .caseHead .slug {
+      font-family: var(--font-mono);
+      font-size: var(--code-size);
+      color: hsl(var(--foreground) / 0.62);
+    }
+    .caseWhy {
+      margin: 0 0 16px;
+      color: hsl(var(--foreground) / 0.7);
+      font-size: var(--fs-xs);
+    }
+    .pair {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .col {
+      width: 640px;
+    }
+    .colCap {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin: 0 0 8px;
+      font-size: var(--fs-xs);
+      color: hsl(var(--foreground) / 0.72);
+    }
+    .colCap b {
+      font-weight: 600;
+      color: hsl(var(--foreground));
+    }
+    .colCap .formula {
+      font-family: var(--font-mono);
+      font-size: var(--code-size);
+      color: hsl(var(--foreground) / 0.62);
+    }
+
+    /* ——— 模拟窗口：侧栏 + 列表 + 卡片 + 分隔线 + 输入框 ——— */
+    .win {
+      display: grid;
+      grid-template-columns: 236px minmax(0, 1fr);
+      height: 470px;
+      overflow: hidden;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-card);
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-size: var(--fs-xs);
+    }
+    /*
+     * 侧栏右边那条线在产线上是伪元素而不是 `border-right`（`layout.module.css`
+     * 记着理由：border 画不了一段）。这里照同一个做法，底色也用同一个 token。
+     */
+    .side {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px 10px 10px;
+      background: var(--sidebar-surface);
+    }
+    .side::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: 1px;
+      background: hsl(var(--border));
+    }
+    .brandRow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 6px;
+      font-size: var(--fs-sm);
+      font-weight: 600;
+    }
+    .mark {
+      width: 18px;
+      height: 18px;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-chip);
+      background: hsl(var(--muted));
+    }
+    .search {
+      padding: 6px 10px;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-control);
+      color: hsl(var(--foreground) / 0.5);
+    }
+    .groupTitle {
+      padding: 0 8px;
+      color: hsl(var(--foreground) / 0.62);
+      font-size: var(--fs-2xs);
+    }
+    .nav {
+      display: flex;
+      flex-direction: column;
+    }
+    .navItem {
+      padding: 7px 8px;
+      border-radius: var(--radius-chip);
+      color: hsl(var(--foreground) / 0.86);
+    }
+    .navItem[data-current='true'] {
+      background: var(--active-bg);
+    }
+    .sideFoot {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid hsl(var(--border));
+      color: hsl(var(--foreground) / 0.7);
+    }
+
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: hsl(var(--card));
+    }
+    .topbar {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .topbar .h {
+      font-size: var(--fs-sm);
+      font-weight: 600;
+    }
+    .topbar .crumb {
+      color: hsl(var(--foreground) / 0.6);
+      font-size: var(--fs-2xs);
+    }
+    .content {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+      padding: 14px 16px;
+      background: hsl(var(--background));
+    }
+    .card {
+      overflow: hidden;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-card);
+      background: hsl(var(--card));
+    }
+    .cardHead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--muted));
+      font-weight: 600;
+    }
+    .cardHead span {
+      color: hsl(var(--foreground) / 0.62);
+      font-weight: 400;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+    }
+    .row + .row {
+      border-top: 1px solid hsl(var(--border));
+    }
+    .row .dim {
+      color: hsl(var(--foreground) / 0.6);
+    }
+    .composer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px 14px;
+      border-top: 1px solid hsl(var(--border));
+    }
+    .input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-control);
+      background: hsl(var(--card));
+      color: hsl(var(--foreground) / 0.5);
+    }
+    .send {
+      padding: 8px 16px;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-control);
+      background: hsl(var(--brand));
+      color: hsl(var(--card));
+    }
+
+    /* ——— 三格色样：作者手定的 line 是基准 ——— */
+    .swatch {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 14px 0 0;
+    }
+    .chip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius-control);
+      font-size: var(--fs-2xs);
+    }
+    .chip[data-base='true'] {
+      border-style: dashed;
+    }
+    .chip .box {
+      width: 30px;
+      height: 30px;
+      border: 1px solid hsl(var(--foreground) / 0.25);
+      border-radius: var(--radius-chip);
+    }
+    .chip .name {
+      font-weight: 600;
+    }
+    .chip .num {
+      color: hsl(var(--foreground) / 0.66);
+      font-family: var(--font-mono);
+      font-size: var(--code-size);
+    }
+
+    .foot {
+      max-width: 1000px;
+      margin: 26px 0 0;
+      padding-top: 16px;
+      border-top: 1px solid hsl(var(--border));
+      color: hsl(var(--foreground) / 0.72);
+      font-size: var(--fs-xs);
+    }
+    .foot h3 {
+      margin: 0 0 6px;
+      font-size: var(--fs-sm);
+      font-weight: 600;
+      color: hsl(var(--foreground));
+    }
+    .foot ul {
+      margin: 0 0 14px;
+      padding-left: 18px;
+    }
+  </style>
+
+  <body>
+    <h1>分割线不再混主色</h1>
+    <p class="meta">屏幕 S1-A · v1 · 2026-09-17 · 状态：初稿 · design.md 决定二</p>
+    <p class="meta" id="schemeLine"></p>
+    <p class="lede">
+      同一套骨架、同一份主题色板，左右只差一条派生公式：左边是今天的
+      <code>border = mix(surface, accent, 0.32)</code>，右边是改后的
+      <code>border = mix(surface, text, 0.14)</code>。骨架里每一条线都读同一个
+      <code>--border</code>——侧栏边界、导航行分隔、卡片描边、表头下沿、列表行线、输入框与按钮描边。
+      界面 CSS 里引用 <code>var(--border)</code> 的地方共 144 处，所以这一条公式是整扇窗的观感，
+      不是某一个组件的细节。每节最下面三格给出作者手定的 <code>line</code>（基准，虚线框）与两版派生值，
+      带十六进制与饱和度——<b>判据写成数字，不靠看颜色</b>。
+    </p>
+
+    <div id="stage"></div>
+
+    <div class="foot">
+      <h3>验收映射</h3>
+      <ul>
+        <li>亮色档取两份亮色主题、暗色档取两份暗色主题，各出一张真图（不在亮色页里画假的暗色区）。</li>
+        <li>
+          高饱和那一档看「新派生值的饱和度是否回到作者手定值的量级」；中性那一档看「改动有没有把本来就对的那一档改坏」。
+        </li>
+        <li>窄窗口不影响本条：分割线颜色与窗口尺寸无关，窄窗口的验收在屏幕 S1-C。</li>
+      </ul>
+      <h3>动效</h3>
+      <ul>
+        <li>
+          本条不引入任何补间。换主题时 <code>--border</code> 由 <code>applyAppearance</code>
+          一次写完、整屏同一帧生效，<code>prefers-reduced-motion</code> 下没有区别——故不画三帧。
+        </li>
+      </ul>
+    </div>
+
+    <template id="shell">
+      <div class="win">
+        <div class="side">
+          <div class="brandRow"><span class="mark"></span><span>工作台</span></div>
+          <div class="search">搜索</div>
+          <div class="nav">
+            <div class="navItem">概览</div>
+            <div class="navItem" data-current="true">会话</div>
+            <div class="navItem">资料库</div>
+          </div>
+          <div class="groupTitle">最近</div>
+          <div class="nav">
+            <div class="navItem">季度复盘</div>
+            <div class="navItem">上线检查</div>
+            <div class="navItem">接口梳理</div>
+          </div>
+          <div class="sideFoot"><div class="navItem">设置</div></div>
+        </div>
+        <div class="main">
+          <div class="topbar"><span class="h">上线检查</span><span class="crumb">工作区 · 平台组</span></div>
+          <div class="content">
+            <div class="card">
+              <div class="cardHead">待办事项<span>4 项</span></div>
+              <div class="row"><span>补齐回归用例</span><span class="dim">今天</span></div>
+              <div class="row"><span>确认灰度名单</span><span class="dim">明天</span></div>
+              <div class="row"><span>准备回滚预案</span><span class="dim">周四</span></div>
+              <div class="row"><span>发布说明定稿</span><span class="dim">周五</span></div>
+            </div>
+            <div class="card">
+              <div class="cardHead">本次变更<span>3 项</span></div>
+              <div class="row"><span>影响范围</span><span class="dim">平台组 · 3 个工作区</span></div>
+              <div class="row"><span>负责人</span><span class="dim">林雨</span></div>
+              <div class="row"><span>计划窗口</span><span class="dim">周五 20:00</span></div>
+            </div>
+          </div>
+          <div class="composer"><div class="input">写点什么</div><div class="send">发送</div></div>
+        </div>
+      </div>
+    </template>
+
+    <script>
+      /*
+       * 下面这几行派生公式是**照抄**
+       * `packages/topos-app/src/shared/theme/skin.ts::skinToChannels` 的，与
+       * `audit-palettes.mjs` 同一条纪律：初稿要能脱离构建单开一个文件看，而那边是 TS。
+       * **改了那边就要改这里**，否则这张图画的是一份对着旧公式的对照。
+       */
+      const OLD_BORDER = 0.32;
+      const NEW_BORDER = 0.14;
+
+      /* 四份色板逐字取自 `assets/reference-palettes.json`，只抄了本图用得上的字段。 */
+      const CASES = {
+        light: [
+          {
+            slug: '1746665972728',
+            title: '高饱和暖色主色',
+            why: '主色 #EF4D25，饱和度 0.86；作者把 line 定成近中性的 #D4D3D3（饱和度 0.011）——他明确不要彩色分割线。',
+            appearance: 'light',
+            line: '#d4d3d3',
+            colors: {
+              accent: '#ef4d25',
+              secondary: '#ae7d21',
+              surface: '#fefefe',
+              text: '#1e1b1a',
+            },
+          },
+          {
+            slug: 'codex-1',
+            title: '中性主色',
+            why: '主色 #9A756A，饱和度 0.19；这一档用来验「改动有没有把本来就对的那一批改坏」。',
+            appearance: 'light',
+            line: '#D4C4B8',
+            colors: {
+              accent: '#9A756A',
+              secondary: '#A88377',
+              surface: '#F5F0EA',
+              text: '#3E2A24',
+            },
+          },
+        ],
+        dark: [
+          {
+            slug: 'chainsaw-man-1',
+            title: '高饱和暖色主色',
+            why: '主色 #E41111，饱和度 0.86，色相 0；作者的 line 是 #413D3D（饱和度 0.032）。tasks.md 的 S1 点名的就是这一档色相。',
+            appearance: 'dark',
+            line: '#413d3d',
+            colors: {
+              accent: '#e41111',
+              secondary: '#d72f2f',
+              surface: '#201b1b',
+              text: '#f2eeee',
+            },
+          },
+          {
+            slug: 'yaochao-shouxiu-yuling',
+            title: '中性向主色',
+            why: '主色 #4D769C，饱和度 0.34——暗色那一批里除去一份 panel 为纯黑的离群主题之后的最低档。作者的 line 是 #3E3F40（饱和度 0.016）。',
+            appearance: 'dark',
+            line: '#3e3f40',
+            colors: {
+              accent: '#4d769c',
+              secondary: '#567693',
+              surface: '#1c1d1e',
+              text: '#eff0f1',
+            },
+          },
+        ],
+      };
+
+      function parseHex(hex) {
+        const value = Number.parseInt(hex.slice(1), 16);
+        return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+      }
+
+      function mix(left, right, amount) {
+        return [0, 1, 2].map((i) => left[i] + (right[i] - left[i]) * amount);
+      }
+
+      function hexOf(rgb) {
+        return `#${rgb
+          .map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0'))
+          .join('')
+          .toUpperCase()}`;
+      }
+
+      function hueTurns(r, g, b, max, delta) {
+        if (max === r) {
+          return (g - b) / delta + (g < b ? 6 : 0);
+        }
+        if (max === g) {
+          return (b - r) / delta + 2;
+        }
+        return (r - g) / delta + 4;
+      }
+
+      function rgbToChannel(rgb) {
+        const [red, green, blue] = rgb.map((v) => v / 255);
+        const max = Math.max(red, green, blue);
+        const min = Math.min(red, green, blue);
+        const light = (max + min) / 2;
+        if (max === min) {
+          return `0 0% ${String(Math.round(light * 100))}%`;
+        }
+        const delta = max - min;
+        const sat = light > 0.5 ? delta / (2 - max - min) : delta / (max + min);
+        const hue = hueTurns(red, green, blue, max, delta);
+        return `${String(Math.round((hue / 6) * 360))} ${String(Math.round(sat * 100))}% ${String(Math.round(light * 100))}%`;
+      }
+
+      /** 与压测脚本同一个饱和度定义（HSL 的 S），好让图上的数与 audit 输出对得上。 */
+      function satOf(rgb) {
+        const max = Math.max(...rgb);
+        const min = Math.min(...rgb);
+        if (max === min) {
+          return 0;
+        }
+        const light = (max + min) / 2 / 255;
+        return light > 0.5 ? (max - min) / (510 - max - min) : (max - min) / (max + min);
+      }
+
+      function channelsOf(colors, appearance, borderAmount) {
+        const surface = parseHex(colors.surface);
+        const accent = parseHex(colors.accent);
+        const secondary = parseHex(colors.secondary);
+        const text = parseHex(colors.text);
+        const border =
+          borderAmount === OLD_BORDER
+            ? mix(surface, accent, OLD_BORDER)
+            : mix(surface, text, NEW_BORDER);
+        return {
+          background: mix(surface, [0, 0, 0], appearance === 'light' ? 0.06 : 0.22),
+          foreground: text,
+          muted: mix(surface, secondary, 0.16),
+          accent,
+          card: surface,
+          border,
+          /*
+           * `brand` 在这里等于 `accent`——本图那四份色板只抄了四个通道，没给
+           * `accentAlt`，而 `skinToChannels` 在没给时正是退回 `accent`。
+           * 图上唯一吃 `brand` 的是那颗「发送」按钮，它不是本图的题目。
+           */
+          brand: accent,
+          subtle: mix(surface, text, 0.62),
+        };
+      }
+
+      function paintWindow(node, theme, borderAmount) {
+        const channels = channelsOf(theme.colors, theme.appearance, borderAmount);
+        for (const [role, rgb] of Object.entries(channels)) {
+          node.style.setProperty(`--${role}`, rgbToChannel(rgb));
+        }
+        /*
+         * 侧栏比正文暗一档：亮色取 `--background`、暗色取 `--card`。产线上这条住在
+         * `tokens.css` 的 `:root` 与 `:root[data-scheme='dark']` 两处，而自定义属性
+         * 在**声明它的那个元素**上就把 `var()` 解析掉了——所以这里必须按档位显式写，
+         * 不能指望继承下来的那一份跟着窗口内的 `--background` 走。
+         */
+        node.style.setProperty(
+          '--sidebar-surface',
+          `hsl(${rgbToChannel(theme.appearance === 'light' ? channels.background : channels.card)})`,
+        );
+        return channels;
+      }
+
+      function chip(name, rgb, base) {
+        const wrap = document.createElement('div');
+        wrap.className = 'chip';
+        if (base) {
+          wrap.dataset.base = 'true';
+        }
+        const box = document.createElement('div');
+        box.className = 'box';
+        box.style.background = hexOf(rgb);
+        const label = document.createElement('div');
+        const title = document.createElement('div');
+        title.className = 'name';
+        title.textContent = name;
+        const num = document.createElement('div');
+        num.className = 'num';
+        num.textContent = `${hexOf(rgb)} · 饱和度 ${satOf(rgb).toFixed(3)}`;
+        label.append(title, num);
+        wrap.append(box, label);
+        return wrap;
+      }
+
+      function renderCase(theme) {
+        const section = document.createElement('section');
+        section.className = 'case';
+
+        const head = document.createElement('div');
+        head.className = 'caseHead';
+        const title = document.createElement('h2');
+        title.textContent = theme.title;
+        const slug = document.createElement('span');
+        slug.className = 'slug';
+        slug.textContent = `对照向量 ${theme.slug} · ${theme.appearance === 'light' ? '亮色' : '暗色'}`;
+        head.append(title, slug);
+
+        const why = document.createElement('p');
+        why.className = 'caseWhy';
+        why.textContent = theme.why;
+
+        const pair = document.createElement('div');
+        pair.className = 'pair';
+        const shell = document.getElementById('shell');
+        const columns = [
+          ['今天', 'mix(surface, accent, 0.32)', OLD_BORDER],
+          ['改后', 'mix(surface, text, 0.14)', NEW_BORDER],
+        ];
+        const derived = [];
+        for (const [label, formula, amount] of columns) {
+          const col = document.createElement('div');
+          col.className = 'col';
+          const cap = document.createElement('div');
+          cap.className = 'colCap';
+          const strong = document.createElement('b');
+          strong.textContent = label;
+          const code = document.createElement('span');
+          code.className = 'formula';
+          code.textContent = formula;
+          cap.append(strong, code);
+          const win = shell.content.firstElementChild.cloneNode(true);
+          derived.push(paintWindow(win, theme, amount).border);
+          col.append(cap, win);
+          pair.append(col);
+        }
+
+        const swatch = document.createElement('div');
+        swatch.className = 'swatch';
+        swatch.append(
+          chip('作者手定的分割线（基准）', parseHex(theme.line), true),
+          chip('今天派生出来的分割线', derived[0], false),
+          chip('改后派生出来的分割线', derived[1], false),
+        );
+
+        section.append(head, why, pair, swatch);
+        return section;
+      }
+
+      /*
+       * 档位由 URL 片段决定（`border-formula.html#dark`），脚本随即把它写回
+       * `<html data-scheme>`——与产线同一个选择器。走片段而不是让渲染脚本事后改属性：
+       * 事后改只改得动 CSS，改不动已经跑完的这段渲染；而且这样直接双击打开也看得到两档。
+       */
+      const scheme = window.location.hash === '#dark' ? 'dark' : 'light';
+      document.documentElement.dataset.scheme = scheme;
+      document.getElementById('schemeLine').textContent =
+        scheme === 'dark'
+          ? '本页：暗色档，取对照向量里两份暗色主题'
+          : '本页：亮色档，取对照向量里两份亮色主题';
+      const stage = document.getElementById('stage');
+      for (const theme of CASES[scheme]) {
+        stage.append(renderCase(theme));
+      }
+    </script>
+  </body>
+</html>

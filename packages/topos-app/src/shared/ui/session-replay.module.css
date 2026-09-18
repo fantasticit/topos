@@ -116,6 +116,7 @@
  * 写 `border: 0` 的话 antd 6 会在 hover 时用 shorthand 把 1px 加回来，盒模型抖一下。
  */
 .runToggle {
+  transition: background-color var(--motion);
   flex: 1;
   min-width: 0;
   justify-content: flex-start;
@@ -198,8 +199,25 @@
  * 条目那一列。左边那条轨是**层级的唯一视觉依据**：没有它，条目与工具调用会读成
  * 同一层的两串东西，而"哪次调用是哪句话引出来的"正是这一页存在的理由。
  */
+/*
+ * 条目那一段的高度靠 `grid-template-rows: 0fr → 1fr`，不靠 `max-height` 猜一个够大的
+ * 数：一次运行的条目从三条到三百条都有，猜小了被裁掉、猜大了收起那一下先空跑一段。
+ * 方向一律向下——那枚展开键本身位置不动，收回时视线回得去。
+ */
+.entriesBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.run[data-open='true'] .entriesBody {
+  grid-template-rows: 1fr;
+}
+
+/* 裁剪层：0fr 那一格把它压成 0 高，这一圈负责把内容收干净。 */
 .entries {
   display: flex;
+  overflow: hidden;
   flex-direction: column;
   gap: 2px;
   margin-left: 6px;
@@ -316,9 +334,17 @@
   color: hsl(var(--danger));
 }
 
-/** 展开入参。全页最轻的控件：多数时候没人需要看那一坨 JSON。 */
+/**
+ * 展开入参。全页最轻的控件：多数时候没人需要看那一坨 JSON。
+ *
+ * 底色与文字色都随 hover 换，**因此这两样都得有过渡**——这里从前一条都没有，
+ * 于是同一排里 `.runToggle` 的底色是渐变的、这两枚是硬切的。
+ */
 .inputToggle,
 .bodyToggle {
+  transition:
+    background-color var(--motion),
+    color var(--motion);
   align-self: flex-start;
   margin: 0;
   padding: 0 6px;
@@ -393,4 +419,20 @@
   margin: 0;
   font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.44);
+}
+
+/*
+ * **减少动态效果：只停过渡，不改结果。** 展开后的结构与不减少时逐字相同；
+ * 「这一次运行是开是合」仍由箭头方向与条目在不在场读得出来，
+ * 悬停的反馈也仍在，只是不再渐变。不写 0ms 的 transition 假装还有过渡。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .entriesBody,
+  .chevron,
+  .session,
+  .runToggle,
+  .inputToggle,
+  .bodyToggle {
+    transition: none;
+  }
 }

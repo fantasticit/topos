@@ -8,7 +8,7 @@
  * （专家 / 插件那两处仍只收受限的两档）、选中要显式确认、每次运行留痕
  * （宿主那侧的 `RUN_UNCONFINED`）。
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -78,10 +78,16 @@ describe('完全访问这一档', () => {
     await user.click(document.querySelector('[data-permission-pick]')!);
     await user.click(document.querySelector('[data-sandbox-option="danger-full-access"]')!);
     await user.click(document.querySelector('[data-sandbox-confirm]')!);
-    expect([picked, document.querySelector('[data-permission-menu]')]).toEqual([
-      ['danger-full-access'],
-      null,
-    ]);
+    expect(picked).toEqual(['danger-full-access']);
+    /*
+     * **菜单关掉之后节点不是当场消失的。** 浮层现在有退场动画
+     *（`use-overlay-presence.ts`）：确认的那一刻它立刻变成不可交互（`inert` +
+     * `aria-hidden`），视觉退场跑完才卸载。`waitFor` 轮询到那个条件，不是睡一段固定
+     * 时长；断言本身没放宽，仍然是「这张菜单必须从文档里消失」。
+     */
+    await waitFor(() => {
+      expect(document.querySelector('[data-permission-menu]')).toBeNull();
+    });
   });
 
   it('确认摆出来之后改挑受限档，走的是那一档而不是危险档', async () => {

@@ -32,7 +32,7 @@ export function mixedSupervisor(
   const supervisor: ProcessSupervisor = {
     dispose: () => native.dispose(),
     async launch(options) {
-      if (!['codex', 'claude', 'gemini'].includes(options.command)) {
+      if (!['codex', 'claude', 'gemini', 'agy'].includes(options.command)) {
         return native.launch(options);
       }
       starts.push(options.command);
@@ -43,6 +43,45 @@ export function mixedSupervisor(
           finish = resolve;
         }),
         async write(text) {
+          if (options.command === 'agy') {
+            prompts.push((JSON.parse(text) as { message: { content: string } }).message.content);
+            output({ event: 'init', conversation_id: 'antigravity-original' });
+            if (fileOutput) {
+              const file = path.join(options.cwd, fileOutput.name);
+              await writeFile(file, fileOutput.content);
+              output({
+                event: 'step_update',
+                step_update: {
+                  conversation_id: 'antigravity-original',
+                  step_index: 1,
+                  state: 'DONE',
+                  step_type: 'tool',
+                  tool_name: 'write_to_file',
+                  tool_info: {
+                    name: 'write_to_file',
+                    parameters: { TargetFile: file },
+                    output: 'WRITTEN',
+                  },
+                },
+              });
+            }
+            output({
+              event: 'step_update',
+              step_update: {
+                conversation_id: 'antigravity-original',
+                step_index: 2,
+                state: 'DONE',
+                step_type: 'agent_response',
+                text_delta: 'ANTIGRAVITY_REPLY',
+                usage: { input_tokens: 100, output_tokens: 9, cache_read_tokens: 50 },
+              },
+            });
+            output({
+              event: 'result',
+              result: { conversation_id: 'antigravity-original', status: 'SUCCESS' },
+            });
+            return;
+          }
           if (options.command === 'gemini') {
             prompts.push(text);
             output({ type: 'init', session_id: 'gemini-original', model: 'gemini-test' });

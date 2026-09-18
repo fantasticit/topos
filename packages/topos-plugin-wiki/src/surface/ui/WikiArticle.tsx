@@ -19,6 +19,21 @@ const REHYPE_PLUGINS = Object.entries(defaultRehypePlugins)
   .filter(([name]) => name !== 'harden')
   .map(([, plugin]) => plugin);
 
+/**
+ * 把链接里的 percent 编码还原成人读得懂的样子，给提示用。
+ *
+ * Markdown 渲染出来的 `href` 是编码过的（`[[还没建出来的一页]]` 变成
+ * `%E8%BF%98...`），直接拿去拼提示，用户看到的就是一串百分号。解不开时
+ * 原样退回——提示里出现原始 href 也比抛错强。
+ */
+function readable(href: string): string {
+  try {
+    return decodeURIComponent(href);
+  } catch {
+    return href;
+  }
+}
+
 export function WikiArticle(props: {
   image?: ((path: string) => Promise<string>) | undefined;
   page: WikiPage;
@@ -50,7 +65,7 @@ export function WikiArticle(props: {
   const openLocal = (href: string) => {
     const target = resolveWikiLink(href, props.page.path, paths);
     if (target === null) {
-      props.onMissing(href);
+      props.onMissing(readable(href));
     } else {
       props.onSelect(target + (href.includes('#') ? href.slice(href.indexOf('#')) : ''));
     }

@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { CircleCheck, CircleDashed, CircleX } from 'lucide-react';
+import { CheckCircle, CircleDashed, XCircle } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 
 import type { ReplayEntry, ReplayToolCall } from '@topos/core/observability';
@@ -217,5 +217,5 @@ function outcomeIconOf(outcome: ReplayToolCall['outcome']) {
   if (outcome === undefined) {
     return <CircleDashed size={13} />;
   }
-  return outcome === 'ok' ? <CircleCheck size={13} /> : <CircleX size={13} />;
+  return outcome === 'ok' ? <CheckCircle size={13} /> : <XCircle size={13} />;
 }

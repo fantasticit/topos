@@ -10,7 +10,7 @@ import { requiredString } from '@topos/core/plugin-control';
 
 import type { WikiHost } from './control-context.js';
 
-export const WIKI_METHODS = ['wiki.snapshot', 'wiki.delete', 'wiki.image'] as const;
+export const WIKI_METHODS = ['wiki.snapshot', 'wiki.delete', 'wiki.image', 'wiki.rename'] as const;
 const MAX_FILES = 1000;
 const MAX_BYTES = 8 * 1024 * 1024;
 
@@ -81,7 +81,7 @@ export async function handleWiki(
   host: WikiHost,
   method: string,
   params: Record<string, unknown>,
-): Promise<WikiSnapshot | { deleted: true } | string> {
+): Promise<WikiSnapshot | { deleted: true } | { path: string } | string> {
   if (!(await host.platform.isCapabilityEnabled('wiki'))) {
     throw new HostError('WIKI_DISABLED', '知识库插件已停用。请在插件页启用后重试。');
   }
@@ -97,6 +97,16 @@ export async function handleWiki(
       params.confirmed,
     );
     return { deleted: true };
+  }
+  if (method === 'wiki.rename') {
+    return {
+      path: await host.platform.renameWorkspaceFile(
+        workspace.scope.root,
+        'wiki',
+        requiredString(params, 'path'),
+        requiredString(params, 'name'),
+      ),
+    };
   }
   return readWikiSnapshot(workspace.scope.root);
 }

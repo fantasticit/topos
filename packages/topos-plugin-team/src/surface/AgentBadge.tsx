@@ -1,4 +1,4 @@
-import { Bot, Cloud, Sparkles, Terminal } from 'lucide-react';
+import { Cloud, Robot, Sparkle, Terminal } from '@phosphor-icons/react';
 import { AgentAvatar } from '@topos/ui/agent.js';
 import type { LocalAgentProvider } from '../agent-profile.js';
 
@@ -39,7 +39,7 @@ function runtimeIconOf(runtime?: string) {
   if (runtime === 'local-cli') {
     return Terminal;
   }
-  return Bot;
+  return Robot;
 }
 
 /**
@@ -91,7 +91,7 @@ export function AgentBadge(props: {
   }
   return (
     <span className={styles.agentBadge} data-tone={tone} aria-hidden="true">
-      {tone === 'lead' ? <Sparkles size={15} /> : initialsOf(props.name)}
+      {tone === 'lead' ? <Sparkle size={15} /> : initialsOf(props.name)}
     </span>
   );
 }

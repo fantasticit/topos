@@ -1,5 +1,5 @@
 import { Alert, Button, Input, Select } from 'antd';
-import { ArrowRight, GripVertical, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, DotsSixVertical, Plus, Trash } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 
 import { AgentFace } from './AgentBadge.js';
@@ -186,7 +186,7 @@ export function TeamBuilder(props: {
           <div className={styles.memberRows}>
             {selectedAgents.map((agent) => (
               <div className={styles.memberRow} key={agent.id}>
-                <GripVertical size={15} aria-hidden="true" />
+                <DotsSixVertical size={15} aria-hidden="true" />
                 <AgentFace
                   id={agent.id}
                   name={agent.name}
@@ -201,7 +201,7 @@ export function TeamBuilder(props: {
                 <Button
                   type="text"
                   aria-label={`移除 ${agent.name}`}
-                  icon={<Trash2 size={14} />}
+                  icon={<Trash size={14} />}
                   disabled={agent.id === leader}
                   onClick={() => remove(agent.id)}
                 />

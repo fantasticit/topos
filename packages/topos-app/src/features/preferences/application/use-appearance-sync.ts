@@ -6,8 +6,23 @@ import type {
   PreferenceAction,
 } from '@/features/preferences/model/preferences-state.js';
 
+/**
+ * 「和上次推的一样」的判据。**`pushAppearance` 往盘上写的每一格都得在这里**：少一格，
+ * 只改那一格时键不变、推送被当成重复跳过——屏幕上立刻生效，盘上一个字都没记，重启就
+ * 回去了（等宽字体、代码字号、动效、字体平滑四格从前就是这样丢的）。皮肤只取 id：
+ * 用户皮肤带着整张图的 data URL，拼进键里就是每次比较都搬几 MB。
+ */
 function snapshotKey(state: AppearanceSnapshot): string {
-  return `${state.scheme}\0${state.font}\0${state.typeSize}\0${state.skin.id}`;
+  return [
+    state.scheme,
+    state.font,
+    state.typeSize,
+    state.skin.id,
+    state.monoFont,
+    state.codeSize,
+    state.motion,
+    state.fontSmoothing,
+  ].join('\0');
 }
 
 export function useAppearanceSync(

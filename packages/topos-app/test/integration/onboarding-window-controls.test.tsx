@@ -1,5 +1,5 @@
 /** Windows 无系统标题栏时，窗控必须脱离所有业务浮层并始终可用。 */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -33,7 +33,8 @@ describe('Windows 原生窗口动作', () => {
     };
 
     const view = render(<App initial={{ ...initialState(), overlay: 'settings' }} />);
-    expect(document.querySelector('[data-overlay="settings"]')).not.toBeNull();
+    // 设置页按需加载（`lazy-overlays.tsx`），要等它加载完。
+    await waitFor(() => expect(document.querySelector('[data-overlay="settings"]')).not.toBeNull());
     const layer = document.querySelector('[data-native-window-controls]');
     const controls = Array.from(
       layer?.querySelectorAll<HTMLElement>('[data-window-control]') ?? [],

@@ -81,10 +81,30 @@ fn enable_autostart_transaction(
   Ok(())
 }
 
+/// 这个进程有没有 bundle identifier。
+///
+/// `UNUserNotificationCenter` 要求调用方跑在正规的 `.app` 里：没有 bundle identifier 时，
+/// `currentNotificationCenter` 抛 `NSException`——而 Rust **不捕获 ObjC 异常**，
+/// 整个进程当场终止。`tauri dev` 跑的正是裸二进制，于是开发模式下窗口一起来就崩，
+/// 崩在一条与通知毫无关系的启动查询上（`desktop_system_state`）。
+///
+/// 所以查询之前先问这一句：问不到 identifier 就当作「这个环境没有通知能力」，
+/// 走 `Unavailable` 那一档——那是这个枚举本来就有的降级值。
+#[cfg(target_os = "macos")]
+fn has_bundle_identifier() -> bool {
+  use objc2_foundation::NSBundle;
+
+  NSBundle::mainBundle().bundleIdentifier().is_some()
+}
+
 #[cfg(target_os = "macos")]
 pub(super) async fn notification_permission() -> Result<NotificationPermission, String> {
   use block2::RcBlock;
   use objc2_user_notifications::{UNAuthorizationStatus, UNUserNotificationCenter};
+
+  if !has_bundle_identifier() {
+    return Ok(NotificationPermission::Unavailable);
+  }
 
   let (sender, receiver) = tokio::sync::oneshot::channel();
   {
@@ -125,6 +145,11 @@ pub(super) async fn notification_permission() -> Result<NotificationPermission, 
 pub(super) async fn request_notification_permission() -> Result<NotificationPermission, String> {
   use block2::RcBlock;
   use objc2_user_notifications::{UNAuthorizationOptions, UNUserNotificationCenter};
+
+  // 与查询那条同一个前提：没有 bundle identifier 时申请授权同样会抛 NSException。
+  if !has_bundle_identifier() {
+    return Ok(NotificationPermission::Unavailable);
+  }
 
   let (sender, receiver) = tokio::sync::oneshot::channel();
   {

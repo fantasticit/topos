@@ -59,7 +59,7 @@ async function htmlPreviewFits(page: Page): Promise<boolean> {
   });
 }
 
-it('富内容在宽窄屏中单独滚动，图片实际加载并支持双击预览', async () => {
+it('富内容在宽窄屏中单独滚动，图片实际加载并支持点击预览', async () => {
   for (const width of [1440, 640]) {
     const page = await browser.newPage({ viewport: { width, height: 950 } });
     page.setDefaultTimeout(5000);
@@ -102,11 +102,11 @@ it('富内容在宽窄屏中单独滚动，图片实际加载并支持双击预�
             (img) => img.complete && img.naturalWidth > 0,
           ),
       );
-      await images.first().dblclick();
-      await page.locator('.ant-image-preview').waitFor();
-      await page.locator('.ant-image-preview').focus();
+      await images.first().click();
+      await page.locator('[data-image-lightbox]').waitFor();
+      await page.locator('[data-image-lightbox]').focus();
       await page.keyboard.press('Escape');
-      await page.locator('.ant-image-preview').waitFor({ state: 'hidden' });
+      await page.locator('[data-image-lightbox]').waitFor({ state: 'detached' });
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
       ).toBeLessThanOrEqual(1);
@@ -116,7 +116,7 @@ it('富内容在宽窄屏中单独滚动，图片实际加载并支持双击预�
   }
 });
 
-it('资料库操作垂直居中，双击图片打开预览，HTML 在 iframe 渲染', async () => {
+it('资料库操作垂直居中，点击图片打开预览，HTML 在 iframe 渲染', async () => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
   page.setDefaultTimeout(5000);
   try {
@@ -127,11 +127,11 @@ it('资料库操作垂直居中，双击图片打开预览，HTML 在 iframe 渲
     const more = await page.getByRole('button', { name: '文件操作：picture.svg' }).boundingBox();
     expect(Math.abs(first!.y + first!.height / 2 - more!.y - more!.height / 2)).toBeLessThan(1);
     await page.locator('[data-library-id="0"]').click();
-    await page.locator('[data-preview-overlay] img').dblclick();
-    await page.locator('.ant-image-preview').waitFor();
-    await page.locator('.ant-image-preview').focus();
+    await page.locator('[data-preview-overlay] img').click();
+    await page.locator('[data-image-lightbox]').waitFor();
+    await page.locator('[data-image-lightbox]').focus();
     await page.keyboard.press('Escape');
-    await page.locator('.ant-image-preview').waitFor({ state: 'hidden' });
+    await page.locator('[data-image-lightbox]').waitFor({ state: 'detached' });
     await page.locator('[data-library-id="1"]').click();
     const frame = page.frameLocator('iframe[title="HTML 预览"]');
     await frame.locator('h1').waitFor();
@@ -285,21 +285,21 @@ it('图片入场结束后有真实显示尺寸，窄窗口工具栏仍在视口�
   try {
     await page.goto(`${baseUrl}test/rich-content.html?surface=library`, { timeout: 15000 });
     await page.locator('[data-library-id="0"]').click();
-    await page.locator('[data-preview-overlay] img').dblclick();
+    await page.locator('[data-preview-overlay] img').click();
     await page.waitForFunction(
       () =>
-        (document.querySelector('.ant-image-preview-img')?.getBoundingClientRect().width ?? 0) >=
-        300,
+        (document.querySelector('[data-image-lightbox-source]')?.getBoundingClientRect().width ??
+          0) >= 300,
     );
-    const image = await page.locator('.ant-image-preview-img').boundingBox();
-    const actions = await page.locator('.ant-image-preview-actions').boundingBox();
+    const image = await page.locator('[data-image-lightbox-source]').boundingBox();
+    const actions = await page.locator('[data-image-lightbox-toolbar]').boundingBox();
     expect(image!.height).toBeGreaterThan(50);
     expect(image!.x).toBeGreaterThanOrEqual(0);
     expect(image!.x + image!.width).toBeLessThanOrEqual(361);
     expect(actions!.x).toBeGreaterThanOrEqual(0);
     expect(actions!.x + actions!.width).toBeLessThanOrEqual(361);
-    await page.locator('.ant-image-preview-close').click();
-    await page.locator('.ant-image-preview').waitFor({ state: 'hidden' });
+    await page.locator('[data-image-lightbox-close]').click();
+    await page.locator('[data-image-lightbox]').waitFor({ state: 'detached' });
   } finally {
     await page.close();
   }

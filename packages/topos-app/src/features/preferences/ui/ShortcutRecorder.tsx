@@ -5,7 +5,7 @@ import {
 import { conflictingCommand } from '@/features/preferences/model/shortcut-commands.js';
 import { shortcutLabel } from '@/features/preferences/ui/shortcut-label.js';
 import { Button } from 'antd';
-import { Trash2 } from 'lucide-react';
+import { Trash } from '@phosphor-icons/react';
 import { useState, type KeyboardEvent } from 'react';
 import { nativeShortcutInvoke } from '../../../platform/desktop/native-shortcuts.js';
 import styles from './app-shortcut-settings.module.css';
@@ -107,7 +107,7 @@ export function ShortcutRecorder(props: {
         type="text"
         disabled={value === 'none' || saving || unavailable}
         aria-label={`清除${command.label}快捷键`}
-        icon={<Trash2 size={16} />}
+        icon={<Trash size={16} />}
         onClick={() => void save('none')}
       />
     </div>

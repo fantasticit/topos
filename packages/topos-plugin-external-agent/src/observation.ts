@@ -146,6 +146,10 @@ function providerObservation(
   if (input.provider === 'claude') {
     return claudeObservation(raw, input);
   }
+  // AGY 是独立协议；步骤/整轮计费不等于单次模型输入，也不解析 Gemini 字段。
+  if (input.provider === 'antigravity') {
+    return {};
+  }
   // Gemini result.stats 是整轮用量，不能冒充最后一次模型输入。
   return {
     ...(raw.type === 'tool_use' ? { phase: 'tool' as const } : {}),

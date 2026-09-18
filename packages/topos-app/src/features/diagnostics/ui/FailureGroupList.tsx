@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { ChevronRight, CircleSlash, CircleX } from 'lucide-react';
+import { CaretRight, Prohibit, XCircle } from '@phosphor-icons/react';
 import { useId, useState } from 'react';
 
 import type { FailureGroup } from '../model/failure-groups.js';
@@ -71,17 +71,27 @@ function FailureGroupCard(props: {
   const [open, setOpen] = useState(count === 1);
   const listId = useId();
   const interrupted = group.advice?.cause === 'interrupted';
+  /*
+   * **这一批卡是等后台答完才出现的**：台账里的一条记录要等 `run.finished` 那一帧到了
+   * 才够得上"失败"（`run-ledger.ts`：没收场的一律不算），所以一张卡上屏的时刻就是
+   * 宿主把那次运行的终态送到的时刻。样式与 `:nth-child` 错峰在 `ui-material.css`。
+   *
+   * **重新检测不会重放**：那颗钮只重跑环境自检，动不了这一列；分组本身按 `group.key`
+   * 复用节点，同一个错误码再炸一次只是把「N 次」加一，卡片不重挂。
+   */
   return (
     <div
       className={styles.group}
+      data-enter="true"
       data-failure-group=""
       data-cause={group.advice?.cause ?? ''}
       data-error-code={group.errorCode ?? ''}
       data-count={String(count)}
+      data-occurrences-open={String(open)}
     >
       <div className={styles.groupHead}>
         <span className={styles.groupIcon} aria-hidden="true">
-          {interrupted ? <CircleSlash size={15} /> : <CircleX size={15} />}
+          {interrupted ? <Prohibit size={15} /> : <XCircle size={15} />}
         </span>
         <div className={styles.groupTitleBox}>
           <div className={styles.groupTitleRow}>
@@ -121,19 +131,35 @@ function FailureGroupCard(props: {
         className={styles.disclosure ?? ''}
         aria-expanded={open}
         /*
-         * **收起时不给 `aria-controls`**：那一段是条件渲染的，指向一个不存在的 id
-         * 会让读屏软件报一条悬空引用，而屏幕上什么都看不出来。
+         * `aria-controls` 现在**一直给**：那一段不再是条件渲染的（高度过渡要它在场，
+         * 见下面那条注释），因此指向的 id 任何时候都存在，不会留下悬空引用。
          */
-        {...(open ? { 'aria-controls': listId } : {})}
-        icon={<ChevronRight className={styles.chevron} size={13} />}
+        aria-controls={listId}
+        icon={<CaretRight className={styles.chevron} size={13} />}
         onClick={() => {
           setOpen(!open);
         }}
       >
         {open ? '收起各次记录' : `展开这 ${count} 次的标识与时刻`}
       </Button>
-      {open ? (
-        <div id={listId} className={styles.occurrences}>
+      {/*
+       * 各次记录**一直在场**，收起时靠 `grid-template-rows: 0fr` 压到 0 高。
+       *
+       * 从前它是条件渲染的，于是展开那一下箭头在转、这一段直接蹦出来——同一个动作
+       * 一半有过渡一半没有。要让收合两个方向都走得完，这一段就必须在两个状态里都在，
+       * 否则收起的那一帧内容先消失，高度没有中间态可插值。
+       *
+       * 代价是这几行 DOM 常驻：一组失败记录至多几条，摊得起。**`inert` 而不是
+       * `hidden`**——`hidden` 等价 `display: none`，高度一下归零，过渡当场作废；
+       * `inert` 只把它从读屏与 Tab 序列里摘掉，盒子还在。
+       */}
+      <div
+        id={listId}
+        className={styles.occurrenceBody}
+        data-failure-occurrences=""
+        {...(open ? {} : { inert: true })}
+      >
+        <div className={styles.occurrences}>
           {group.runs.map((run) => (
             <OccurrenceRow
               key={`${run.sessionId}:${run.runId}`}
@@ -145,7 +171,7 @@ function FailureGroupCard(props: {
             />
           ))}
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }
