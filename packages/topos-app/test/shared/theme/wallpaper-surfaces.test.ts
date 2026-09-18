@@ -331,4 +331,57 @@ describe('壁纸档下的文字对比度', () => {
       }
     }
   });
+
+  /**
+   * **对话区那一档次要文字压在它真正的底上。**
+   *
+   * 用户原话：「对话区文字太浅、看不清。」这一档此前是
+   * `color-mix(in srgb, hsl(var(--foreground)) 64%, hsl(var(--card)))`——它把底色
+   * **写死成面板色**，而壁纸档下面板色底下是那层薄纱与壁纸，`--card` 那张不透明的纸
+   * 一个像素都不在。于是：亮色档它朝白色调，真实的底却是中灰，文字与底一起往中间靠，
+   * 两边挤在一处。
+   *
+   * 换成前景带透明度之后，合成的对象由浏览器在渲染时决定，也就是**屏幕上真正在它
+   * 下面的那一层**；底真的是 `--card` 时两种写法逐位相同（`a×前景 + (1−a)×底`），
+   * 所以缺省主题下这一格一个像素不动。
+   *
+   * 变异：把底色写回 `hsl(var(--card))`，这一条红。
+   */
+  it('对话区的次要文字不把底色写死成面板色', () => {
+    const declaration = tokenOf('--conversation-secondary', {});
+    const tier = Number(/--foreground\)\s*\/\s*([\d.]+)/u.exec(declaration)?.[1] ?? Number.NaN);
+
+    expect(declaration).not.toContain('var(--card)');
+    expect(tier).toBeGreaterThan(0);
+    expect(tier).toBeLessThan(1);
+
+    /** 改动前那条 `color-mix` 算出来的实色：朝一张并不在场的纸调。 */
+    const assumedOn = (scheme: (typeof SCHEMES)[number]): Rgb => {
+      const attributes = scheme === 'dark' ? { 'data-scheme': 'dark' } : {};
+      return compositeOver(
+        rgbOf(tokenOf('--foreground', attributes)),
+        tier,
+        rgbOf(tokenOf('--card', attributes)),
+      );
+    };
+
+    for (const scheme of SCHEMES) {
+      for (const paper of ['black', 'white'] as const) {
+        const stack = stackOf(scheme, paper, OPACITY);
+
+        expectNotWorse(
+          contrastOfRgb(stack.text(tier), stack.veil),
+          contrastOfRgb(assumedOn(scheme), stack.veil),
+        );
+      }
+    }
+
+    // **两种写法在亮色档配纯白壁纸时恰好相等**：那一格的薄纱合成出来就是 `--card`
+    // 本身，混色写法猜对了底。真正分得出高下的是深色壁纸那一格——用户看见的也是它。
+    const worst = stackOf('light', 'black', OPACITY);
+
+    expect(contrastOfRgb(worst.text(tier), worst.veil)).toBeGreaterThan(
+      contrastOfRgb(assumedOn('light'), worst.veil),
+    );
+  });
 });

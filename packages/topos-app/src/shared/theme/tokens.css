@@ -409,7 +409,18 @@
     1px + var(--conversation-body-inset) + var(--conversation-editor-inset)
   );
   --conversation-icon-chroma: 45%;
-  --conversation-secondary: color-mix(in srgb, hsl(var(--foreground)) 64%, hsl(var(--card)));
+  /*
+   * **对话区那一档次要文字。写成前景带透明度，不写成"前景混面板色"。**
+   *
+   * 两种写法在底真的是 `--card` 时逐位相同（都是 `0.64×前景 + 0.36×底`），所以缺省
+   * 主题下这一格一个像素不动。**区别只在底不是 `--card` 的时候**——而用户设了图片主题
+   * 之后正是这种时候：那一档面板色底下是薄纱与壁纸，`--card` 那张不透明的纸一个像素
+   * 都不在场。混色写法仍朝着它调，于是亮色档文字朝白色调、真实的底却是中灰，
+   * 两边一起往中间挤。用户报的「对话区文字太浅、看不清」就是它。
+   *
+   * 带透明度的写法把合成交给渲染时决定，压的永远是**屏幕上真正在它下面的那一层**。
+   */
+  --conversation-secondary: hsl(var(--foreground) / 0.64);
   --icon-inline-box: 22px;
   --icon-card-box: 32px;
 
