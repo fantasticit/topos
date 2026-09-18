@@ -196,6 +196,43 @@
   padding: 16px 20px;
   flex-wrap: wrap;
 }
+
+/*
+ * **工具行上这几颗图标按钮（复制 / 下载 / 关系）按下去要有反应。**
+ *
+ * 用户报的是「没有交互态」。真引擎量下来不是全无：悬停有一层 4% 的底，
+ * 而**按住鼠标之后每一项计算值与悬停态逐值相同**——antd 的文本按钮档只声明了
+ * `--ant-btn-bg-color-hover`，按下那一格是空的，`:active` 整条无效回落到悬停的结果。
+ * 于是「指上去」与「按下去」在屏幕上是同一个样子，按钮像是没被按到。
+ *
+ * **判据刻意不止一个颜色**：工作台那条要求写着「状态不能只靠颜色表达」
+ * （`openspec/changes/topos-workbench-rhythm/specs/workbench-visual-rhythm/spec.md`），
+ * 而静止 → 悬停这一步本来就只差一个 `background-color`。所以按下态在加深底色之外
+ * 再往下沉 1px：**位移读得出来，与色觉无关**。1px 的量与发送键
+ * （`@topos/ui` 的 `composer-send-button.module.css`）同一套语言，不另起一种。
+ *
+ * `transform` 只在按住的那一瞬生效、只作用在按钮自己身上，不改变它的排版；
+ * 过渡走 `--motion`，而那个 token 在「减少动态效果」下会被压到 0.01ms，
+ * 位移本身是状态不是动画，关掉动效之后仍然读得出来。
+ *
+ * **选择器为什么这么长**：antd 那两条记 (0,4,0)、宿主全局那条
+ * （`:root .ant-btn-text:not(:disabled):not(.ant-btn-disabled):hover`）记 (0,5,0)，
+ * 短写法压不过它们——本文件 `.pageList` 那一段记着同一课，当时的现象是
+ * 「写了等于没写」。这里凑到 (0,6,0)，胜负与两张样式表谁先进场无关。
+ */
+.readerTools :global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled)):hover {
+  background: var(--hover-bg);
+}
+.readerTools :global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled)):active {
+  background: var(--active-bg);
+  transform: translateY(1px);
+}
+.readerTools :global(.ant-btn.ant-btn-variant-text:not(:disabled)) {
+  transition:
+    background-color var(--motion),
+    transform var(--motion);
+}
+
 .path {
   margin-right: auto;
   overflow-wrap: anywhere;
