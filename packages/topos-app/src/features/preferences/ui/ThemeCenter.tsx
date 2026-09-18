@@ -19,6 +19,7 @@ import {
 } from '../../../shared/theme/skin.js';
 import { type ColorScheme } from '../../../shared/theme/theme.js';
 import { useCommittedText } from './use-committed-text.js';
+import { WallpaperOverlaySection } from './WallpaperOverlay.js';
 import styles from './theme-center.module.css';
 
 /**
@@ -71,6 +72,11 @@ export function ThemeCenter(props: {
           <UploadCard scheme={props.scheme} dispatch={props.dispatch} />
         </div>
       </section>
+      {/*
+       * **壁纸叠加排在样式与偏好之间**：它调的是刚在上面那一格挑好的那张壁纸，
+       * 紧挨着它才说得清「这一节管的是哪一张图」。没有壁纸时整节不出现。
+       */}
+      <WallpaperOverlaySection skin={props.skin} scheme={props.scheme} dispatch={props.dispatch} />
       <TypeSection
         font={props.font}
         typeSize={props.typeSize}
