@@ -45,7 +45,10 @@
   border-radius: inherit;
 }
 
-/* 折起来只有 64px 宽，而三颗灯覆盖这一带——安全区一样要留。 */
+/*
+ * 折起来只剩窄窄一条（宽度按平台走，macOS 那一档要盖住红绿灯，见
+ * `window-chrome.ts`），而三颗灯正覆盖这一带——顶上的安全区一样要留。
+ */
 .sider[data-collapsed='true'] {
   align-items: center;
   gap: 8px;
