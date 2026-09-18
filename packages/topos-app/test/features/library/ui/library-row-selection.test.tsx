@@ -51,9 +51,9 @@ it('点一行的勾选框即选中该行，已选数跟着走，提交给下游�
   render(<LibraryPane items={items} onAddToTask={add} />);
   expect(selectedCount()).toBe('0');
 
-  // 第三行（`第三份.md`）：既不是第一行，也不在目录里——选错了这一条会当场看出来。
-  const boxes = fileCheckboxes();
-  const third = boxes[boxes.length - 1]!;
+  // 按文件身份定位，不假设不同系统中文排序后的最后一行都是这份文件。
+  const row = screen.getByRole('row', { name: /第三份\.md/u });
+  const third = within(row).getByRole('checkbox') as HTMLInputElement;
   await user.click(third);
   expect(third.checked).toBe(true);
   expect(selectedCount()).toBe('1');
