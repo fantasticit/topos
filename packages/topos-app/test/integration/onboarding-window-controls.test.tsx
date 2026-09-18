@@ -53,7 +53,15 @@ describe('Windows 原生窗口动作', () => {
       await user.click(control);
     }
     expect(calls).toContainEqual(['set_window_shortcut', { binding: 'alt|shift|KeyW' }]);
-    expect(calls.filter(([command]) => command.startsWith('plugin:window|'))).toEqual([
+    /*
+     * 只看**动作**。中间那颗要知道此刻该画「最大化」还是「向下还原」，会向当前窗口
+     * 问一次 `is_maximized`——那是读，不是点下去做了什么，混进这条序列只会让它
+     * 守不住自己要守的东西。
+     */
+    const actions = calls.filter(
+      ([command]) => command.startsWith('plugin:window|') && !command.endsWith('|is_maximized'),
+    );
+    expect(actions).toEqual([
       ['plugin:window|minimize', { label: 'main' }],
       ['plugin:window|toggle_maximize', { label: 'main' }],
       ['plugin:window|close', { label: 'main' }],
