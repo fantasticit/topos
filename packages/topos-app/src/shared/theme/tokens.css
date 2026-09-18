@@ -492,6 +492,21 @@
   --motion-emphasis: 320ms var(--ease-out);
   --z-raised: 10;
   --z-overlay: 20;
+  /*
+   * **图片灯箱自己那一层。**
+   *
+   * 它比上面两格高出一大截，不是因为"更重要"，而是因为**它要盖住 antd 的整段浮层**：
+   * 对话框 1000、气泡 1030、下拉 1050、提示条 1070 全部挂在 `document.body` 上、与
+   * 灯箱平级，而灯箱的底是 0.94 不透明的深色——压不过那一段，一张开着的下拉就会从
+   * 黑底里透出来。
+   *
+   * 这一格此前是写在 `image-lightbox.module.css` 里的裸数字 `1200`，于是「它与 antd
+   * 那一段是什么关系」没有任何一处说得出来。**而那正是提示条被压住的成因**：工具条上
+   * 的提示条是 1070，整条画在这层黑底**下面**（实测，不是被工具条盖住）。修法不是把
+   * 这个数改小——改小就换成下拉透出来——而是让灯箱里召出来的浮层挂进灯箱自己那棵树，
+   * 见 `ImageLightbox.tsx` 的 `getPopupContainer`。
+   */
+  --z-image-viewer: 1200;
   /* 系统标题栏关闭后，这是退出窗口的唯一鼠标入口，必须高于所有业务浮层。 */
   --z-window-controls: 2147483647;
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', ui-sans-serif, system-ui, sans-serif;
