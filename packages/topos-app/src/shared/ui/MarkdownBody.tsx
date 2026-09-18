@@ -75,6 +75,30 @@ const REMARK_PLUGINS = [
 /** 与 `tokens.css` 同一个字体栈：图里的字和正文不该是两种字。 */
 const DIAGRAM_FONT = 'var(--font), ui-sans-serif, system-ui, sans-serif';
 
+/*
+ * **组件表同样钉成模块常量**，而且这一条比上面那几格更要紧。
+ *
+ * Streamdown 每次拿到新的组件表，都会给 `code` 现包一层新组件（它要把 `inlineCode`
+ * 分流出去）。组件类型一换，React 就把代码块整块卸载重挂——流式中那一段每来一个
+ * delta，里面已经写完的代码块就闪一次（实测 4 个 delta 4 次）。用户原话：「模型还在
+ * 回复消息的时候 codeblock……会闪烁。」
+ */
+const COMPONENTS = {
+  p: MarkdownParagraph,
+  li: MentionListItem,
+  inlineCode: MentionInlineCode,
+  /*
+   * **链接必须自己接管。** Streamdown 默认把它渲染成一个带 Tailwind 类的
+   * `<button>`——本仓没有 Tailwind，那串类不生效；而按钮的点击会
+   * `window.open(url, '_blank')`，在桌面壳里就是弹出一个新窗口。
+   * 语义也一并丢了（右键没有「复制链接地址」）。理由全文在 `MarkdownLink` 上。
+   */
+  a: MarkdownLink,
+  /* 图片也必须自己接管：那层壳固定带一颗下载按钮，理由全文在 `MarkdownImage` 上。 */
+  img: MarkdownImage,
+};
+const PLAIN_EMAIL_COMPONENTS = { ...COMPONENTS, a: PlainEmailLink };
+
 export function MarkdownBody(props: {
   text: string;
   live: boolean;
@@ -112,20 +136,7 @@ export function MarkdownBody(props: {
       lineNumbers={false}
       /* 两条变换各自的理由写在 `markdown-remark.ts` 上，都是冲着"外部程序写的正文"去的。 */
       remarkPlugins={REMARK_PLUGINS}
-      components={{
-        p: MarkdownParagraph,
-        li: MentionListItem,
-        inlineCode: MentionInlineCode,
-        /*
-         * **链接必须自己接管。** Streamdown 默认把它渲染成一个带 Tailwind 类的
-         * `<button>`——本仓没有 Tailwind，那串类不生效；而按钮的点击会
-         * `window.open(url, '_blank')`，在桌面壳里就是弹出一个新窗口。
-         * 语义也一并丢了（右键没有「复制链接地址」）。理由全文在 `MarkdownLink` 上。
-         */
-        a: props.plainEmailLinks ? PlainEmailLink : MarkdownLink,
-        /* 图片也必须自己接管：那层壳固定带一颗下载按钮，理由全文在 `MarkdownImage` 上。 */
-        img: MarkdownImage,
-      }}
+      components={props.plainEmailLinks ? PLAIN_EMAIL_COMPONENTS : COMPONENTS}
       /*
        * **流式期间不挂高亮，定稿之后才挂。**
        *

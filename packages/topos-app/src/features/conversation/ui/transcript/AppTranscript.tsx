@@ -669,6 +669,7 @@ function AssistantTurn(props: {
       />
       <div className={styles.body} data-assistant-body="true">
         {assistantSurface(props.rows, {
+          replying: REPLYING_STATES.has(state),
           pendingIds: props.pendingIds,
           outcomes: props.outcomes ?? {},
           board: props.board,
@@ -753,6 +754,8 @@ function AssistantTurn(props: {
  * `assistantSurface` 得到（见那里的说明）。
  */
 interface SurfaceView {
+  /** 这一轮还没收场（理由见 `REPLYING_STATES`）。 */
+  replying: boolean;
   pendingIds: readonly string[];
   outcomes: NonNullable<UiSession['requestOutcomes']>;
   board: TeamBoardData;
@@ -811,6 +814,7 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
       <AssistantBodyRow
         key={row.id}
         row={row}
+        replying={view.replying}
         onOpenLibrary={view.onOpenLibrary}
         subagentLog={view.subagentLog}
       ></AssistantBodyRow>,
@@ -852,14 +856,30 @@ function groupNode(rows: readonly GuiRow[], view: SurfaceView): ReactNode {
  */
 const PROCESS_KINDS = new Set(['think', 'tool', 'subagent', 'workflow']);
 
+/**
+ * **这一轮还没收场**的那几种状态。
+ *
+ * 等人确认、等子代理、等成员回来都算：它们回来之后模型还要接着说。在这几档之间来回
+ * 切的时候，这个判断保持不变——判据要是在它们之间翻转，已定稿的那几段就会在「上色」与
+ * 「不上色」之间来回跳，那正是要修的闪烁。
+ */
+const REPLYING_STATES: ReadonlySet<TurnState> = new Set([
+  'thinking',
+  'awaiting-subagent',
+  'awaiting-member',
+  'needs-input',
+  'running',
+]);
+
 function AssistantBodyRow(props: {
   row: GuiRow;
+  replying?: boolean | undefined;
   children?: ReactNode;
   onOpenLibrary?: (() => void) | undefined;
   subagentLog?: SubagentLogPort | undefined;
 }) {
   if (props.row.kind === 'text') {
-    return <AssistantText row={props.row} />;
+    return <AssistantText row={props.row} replying={props.replying === true} />;
   }
   if (PROCESS_KINDS.has(props.row.kind)) {
     return (
@@ -966,9 +986,19 @@ function NoticeRow(props: { row: GuiRow }) {
   );
 }
 
-function AssistantText(props: { row: GuiRow }) {
+function AssistantText(props: { row: GuiRow; replying: boolean }) {
   const row = props.row;
   const live = !row.frozen;
+  /*
+   * **上色等整轮收场，不等这一段定稿。**
+   *
+   * 一轮回复里正文常被工具调用切成几段。按段判的话，前一段一收到 `message.end` 就从
+   * 流式切到静态：整块代码卸载重挂，先以纯文本出现、一拍之后再上色——而模型此刻还在
+   * 往下说。用户原话：「模型还在回复消息的时候 codeblock 不要高亮，否则会闪烁。」
+   * 整轮收场时各段一起上色一次，跳在用户本来就在等的那个节点上（`MarkdownBody` 上
+   * 那条裁决说的正是这个节点）。光标只跟着真正还在写的那一段。
+   */
+  const streaming = live || props.replying;
   return (
     <div
       className={styles.md}
@@ -981,7 +1011,7 @@ function AssistantText(props: { row: GuiRow }) {
       data-selectable
       data-stream={live ? 'live' : 'static'}
     >
-      <MarkdownBody text={row.text ?? ''} live={live} animating={live && Boolean(row.text)} />
+      <MarkdownBody text={row.text ?? ''} live={streaming} animating={live && Boolean(row.text)} />
     </div>
   );
 }
