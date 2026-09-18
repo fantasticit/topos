@@ -74,8 +74,20 @@ function literalOf(token: string): Linear {
   return { ...ZERO, n: Number(token) };
 }
 
+/**
+ * **数字里的指数部分必须跟着数字一起切下来。**
+ *
+ * 不认它的话，`5e-7` 会被切成 `5` `-` `7`——一条形状完好的减法，于是这个求值器抛
+ * 「位置里剩了一个无单位的数」，读起来像是 CSS 不收科学计数法。CSS 收：`<number>`
+ * 的文法本来就含可选的指数部分，实测 Chromium 与 WebKit 两个引擎，
+ * `calc(5e-7 * 100%)` 与 `calc(0.0000005 * 100%)` 的计算值逐位相同。
+ *
+ * 这条路径不是假想的：`appearance.ts` 用 `String(...)` 写 `--hero-focus-x`，而 `String`
+ * 对绝对值小于 `1e-6` 的数就吐科学计数法。预言机认不出的后果不是漏报，是**倒过来
+ * 报一个不存在的产品缺陷**。
+ */
 function tokenize(text: string): readonly string[] {
-  return text.match(/calc|[0-9]*\.?[0-9]+(?:%|px)?|[+\-*/()]/gu) ?? [];
+  return text.match(/calc|[0-9]*\.?[0-9]+(?:[eE][+-]?[0-9]+)?(?:%|px)?|[+\-*/()]/gu) ?? [];
 }
 
 class Reader {
