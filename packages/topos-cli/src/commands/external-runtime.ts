@@ -17,6 +17,7 @@ import {
   createCodexAdapter,
   createClaudeAdapter,
   createGeminiAdapter,
+  createAntigravityAdapter,
   readExternalConfig,
   checkExternalProfile,
   type ProcessSupervisor,
@@ -61,6 +62,7 @@ export function createCliExternalRuntime(
       codex: createCodexAdapter(supervisor, cleanEnv),
       claude: createClaudeAdapter(supervisor, cleanEnv),
       gemini: createGeminiAdapter(supervisor, cleanEnv),
+      antigravity: createAntigravityAdapter(supervisor, cleanEnv),
     },
     openSession: open,
     emitWork: (task) => (event) =>

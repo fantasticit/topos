@@ -8,7 +8,7 @@ export async function cliInstallDirectories(
   command: string,
   env: Readonly<Record<string, string>>,
 ): Promise<string[]> {
-  if (!['codex', 'claude', 'gemini'].includes(path.parse(command).name.toLowerCase())) {
+  if (!['codex', 'claude', 'gemini', 'agy'].includes(path.parse(command).name.toLowerCase())) {
     return [];
   }
   const home = value(env, process.platform === 'win32' ? 'USERPROFILE' : 'HOME');
@@ -29,6 +29,9 @@ export async function cliInstallDirectories(
   add(home, '.volta', 'bin');
   add(home, '.bun', 'bin');
   if (process.platform === 'win32') {
+    if (path.parse(command).name.toLowerCase() === 'agy') {
+      add(local, 'agy', 'bin');
+    }
     add(roaming, 'npm');
     add(local, 'pnpm');
     add(local, 'Volta', 'bin');

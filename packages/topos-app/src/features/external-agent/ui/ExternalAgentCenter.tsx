@@ -105,7 +105,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
         <p>暂无外部 Agent 档案。可恢复内置档案后指定程序路径。</p>
       ) : null}
       <div className={styles.actions}>
-        {(['codex', 'claude', 'gemini'] as const)
+        {(['codex', 'claude', 'antigravity', 'gemini'] as const)
           .filter((provider) => !profiles.some((item) => item.id === provider))
           .map((provider) => (
             <Button
@@ -115,7 +115,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
                   id: provider,
                   provider,
                   name: EXTERNAL_PROVIDER_NAMES[provider],
-                  command: provider,
+                  command: provider === 'antigravity' ? 'agy' : provider,
                   enabled: true,
                 };
                 void props.port

@@ -75,7 +75,7 @@ describe('外部任务授权', () => {
     };
     const manager = createExternalManager({
       ...fixture.options,
-      adapters: { codex: adapter, claude: adapter, gemini: adapter },
+      adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
     });
     fixture.connect(manager.executor);
     const task = await manager.dispatch(fixture.request, async () => true);
@@ -109,7 +109,7 @@ it('结果存储故障会结算当前项与追加队列，不继续执行', asyn
   });
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: { run }, claude: { run }, gemini: { run } },
+    adapters: { codex: { run }, claude: { run }, gemini: { run }, antigravity: { run } },
   });
   fixture.connect(manager.executor);
   const task = await manager.dispatch(fixture.request, async () => true);

@@ -50,3 +50,5 @@ export {
   cleanupExternalResources,
   disposeExternalPool,
 } from './runtime-lifecycle.js';
+
+export { createAntigravityAdapter } from './providers/antigravity.js';
