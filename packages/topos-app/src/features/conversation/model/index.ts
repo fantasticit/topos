@@ -34,7 +34,10 @@ export {
   seenKeyOf,
   visibleRows,
 } from '@/features/conversation/model/transcript/transcript-model.js';
-export { type TranscriptState } from '@/features/conversation/model/transcript/transcript-types.js';
+export {
+  type FoldBatch,
+  type TranscriptState,
+} from '@/features/conversation/model/transcript/transcript-types.js';
 export {
   lastUserRowId,
   lastUserSignal,

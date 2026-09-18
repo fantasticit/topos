@@ -33,6 +33,7 @@ import {
   withoutTaskRowOf,
   workTitleOf,
 } from '@/features/conversation/model/transcript/transcript-work.js';
+import { seenWith } from '@/features/conversation/model/transcript/fold-batch.js';
 import { toolDetailKindOf } from '@/shared/lib/process-names.js';
 import { toolOutcomeFields } from '@/features/conversation/model/transcript/transcript-tool-outcome.js';
 
@@ -90,7 +91,7 @@ export function applyFrameWith(
   if (state.seen.has(key)) {
     return state;
   }
-  const seen = new Set(state.seen).add(key);
+  const seen = seenWith(state.seen, key, context.batch);
   if (frame.kind === 'request') {
     return {
       lastSeq: frame.seq,
