@@ -71,8 +71,8 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
     void openLibraryRow(
       item,
       {
-        // 行自己知道它在哪个工作区；别处的文件靠这一格才取得到内容。
-        onRetrieve: (id) => props.onRetrieve(id, item.workspaceId),
+        // 出处由 `openLibraryRow` 从行上取了交出去，这里不再各补一遍。
+        onRetrieve: props.onRetrieve,
         ...(props.actions === undefined ? {} : { onExplain: props.actions.explainArtifact }),
       },
       (value) => setTranscriptPreview(value === null ? null : { sessionId, item: value }),

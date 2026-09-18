@@ -37,7 +37,14 @@ interface WorkspaceRoutesProps {
   library: readonly LibraryRow[];
   /** 宿主按上限没有回的件数。「我的文件」页顶那句降级交代靠它。 */
   libraryOmitted: number;
-  onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
+  /**
+   * 取一件产物的内容。**第二格是出处，必填**：「我的文件」那一页是跨工作区的，
+   * 这一格少一环，宿主就拿当前工作区去查别处的 id。
+   */
+  onRetrieve: (
+    id: string,
+    workspaceId: string | undefined,
+  ) => Promise<{ mediaType: string; bytes: string } | undefined>;
   actions?: HostActions | undefined;
   workspaces: readonly ListedWorkspace[];
   onSelectWorkspace: (workspaceId: string) => void;

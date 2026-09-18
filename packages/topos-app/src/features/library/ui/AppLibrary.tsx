@@ -54,14 +54,23 @@ export function LibraryPane(props: {
   items?: readonly LibraryRow[];
   workspaces?: readonly ListedWorkspace[];
   sessions?: readonly LibraryTask[];
-  onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
+  /**
+   * 取一件产物的内容。**第二格是它的出处，必填**——「我的文件」列的是所有工作区里的
+   * 产物，而宿主按这一格取工作区（缺了就落到当前选中的那个，别处那几行于是取不到）。
+   */
+  onRetrieve?: (
+    id: string,
+    workspaceId: string | undefined,
+  ) => Promise<RetrievedPayload | undefined>;
   /**
    * 问一句"这份产物怎么了"。
    *
    * **点一个已清理的产物此前什么都不发生**：我的文件列着墓碑（元数据还在、内容没了），
    * 而界面对此一个字都说不出来。这一路正是为回答它写的。
    */
-  onExplain?: ((id: string) => Promise<ArtifactExplanation | undefined>) | undefined;
+  onExplain?:
+    | ((id: string, workspaceId: string | undefined) => Promise<ArtifactExplanation | undefined>)
+    | undefined;
   /**
    * 切类型时问宿主。**不给就只在本地滤**：无宿主的用例仍能收窄已灌进页的那份表。
    */
@@ -78,8 +87,10 @@ export function LibraryPane(props: {
    *
    * **不给即不摆按钮**：摆了就是邀请一次不会发生的交互。路径由宿主自己算——
    * 界面只说得出「哪一件产物」，说不出它在盘上的哪里，那也不该由它说。
+   *
+   * **出处这一格必填**：这一页是跨工作区的，宿主按它取工作区。
    */
-  onReveal?: ((id: string) => Promise<void>) | undefined;
+  onReveal?: ((id: string, workspaceId: string | undefined) => Promise<void>) | undefined;
 }) {
   const [deletedFiles, setDeletedFiles] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setDeletedFiles(new Set()), [props.items]);

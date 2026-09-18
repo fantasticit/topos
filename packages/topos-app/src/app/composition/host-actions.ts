@@ -54,16 +54,32 @@ import type { LiveAction } from './live-state.js';
  * 之前，于是界面上出现 A 的正文配 B 的名字。
  */
 export interface HostActions {
-  explainArtifact(id: string): Promise<ArtifactExplanation | undefined>;
+  /**
+   * 问一句"这份产物怎么了"。
+   *
+   * **出处这一格必填**（可以是 `undefined`，但必须显式交出来）：与 `revealArtifact`
+   * 同一条理由——它同样按 `workspaceId` 取工作区。做成可选参数的那一版，调用方漏传时
+   * 编译器一声不吭，而屏幕上是"点了没反应"。
+   */
+  explainArtifact(
+    id: string,
+    workspaceId: string | undefined,
+  ): Promise<ArtifactExplanation | undefined>;
   /** 在系统文件管理器里打开这件产物所在的位置。 */
   deleteArtifactFile(id: string, workspaceId: string): Promise<void>;
   /**
    * 在系统文件管理器里打开这件产物所在的位置。
    *
-   * **`workspaceId` 要传**：宿主按它取工作区（不传就落到当前选中的那个），而命令面板
-   * 搜得到别处的文件——不传的话宿主拿当前工作区去查别处的 id，只会答"查不到"。
+   * **出处这一格必填**，哪怕值是 `undefined`。宿主按它取工作区，不传就落到当前选中的
+   * 那一个（`topos-host/src/library-control.ts`），而「我的文件」是跨工作区的一页——
+   * 拿当前工作区去查别处的 id 只会答"查不到"，界面上则是"点了没反应"。
+   *
+   * 这里原本写的是 `workspaceId?: string`。**那个问号正是这个缺陷能存在的原因**：
+   * 表格那一路只传了 id，编译器一个字都没说。必填之后，每一个调用点都被逼着交代
+   * 它知不知道出处；确实不知道的（单工作区那一档的行不带这个字段）显式交 `undefined`，
+   * 由下面的实现落回当前工作区——那是一次有据可查的降级，不是一次遗漏。
    */
-  revealArtifact(id: string, workspaceId?: string): Promise<void>;
+  revealArtifact(id: string, workspaceId: string | undefined): Promise<void>;
   /**
    * 在系统文件管理器里打开一个工作区的文件夹。
    *
@@ -132,7 +148,7 @@ export function createHostActions(
   dispatch: (action: LiveAction) => void,
 ): HostActions {
   return {
-    explainArtifact: (id) => explainArtifact(bridge, id, workspaceId),
+    explainArtifact: (id, from) => explainArtifact(bridge, id, from ?? workspaceId),
     deleteArtifactFile: (id, targetWorkspaceId) =>
       deleteArtifactFile(bridge, id, targetWorkspaceId),
     revealArtifact: (id, from) => revealArtifact(bridge, id, from ?? workspaceId),

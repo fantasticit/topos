@@ -66,7 +66,7 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryTreeNode> = [
 ];
 
 export function columnsWith(
-  onReveal: ((id: string) => Promise<void>) | undefined,
+  onReveal: ((id: string, workspaceId: string | undefined) => Promise<void>) | undefined,
   onDelete: ((item: LibraryRow) => Promise<void>) | undefined,
 ): TableColumnsType<LibraryTreeNode> {
   if (onReveal === undefined && onDelete === undefined) {
@@ -88,7 +88,8 @@ export function columnsWith(
                 data-library-reveal={item.id}
                 onClick={(event) => {
                   event.stopPropagation();
-                  void onReveal(item.id);
+                  // 出处随行走：这一页列着所有工作区的产物，宿主按它取工作区。
+                  void onReveal(item.id, item.workspaceId);
                 }}
               >
                 打开位置

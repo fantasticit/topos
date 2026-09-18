@@ -61,14 +61,28 @@ describe('把宿主能力接到当前工作区上', () => {
     ]);
   });
 
-  it('问产物详情时带上当前工作区', async () => {
+  it('问产物详情时，行上说不出出处才落到当前工作区', async () => {
     const bridge = fakeBridge({
       'library.explain': { lookup: { kind: 'missing', id: 'a1' }, explanation: '没有。' },
     });
 
-    await createHostActions(bridge, 'w1', () => undefined).explainArtifact('a1');
+    await createHostActions(bridge, 'w1', () => undefined).explainArtifact('a1', undefined);
 
     expect(bridge.calls[0]?.params).toEqual({ id: 'a1', workspaceId: 'w1' });
+  });
+
+  /*
+   * **别处那一件按它自己的出处问。** 落到当前工作区的那一档是降级，不是缺省：
+   * 拿 `w1` 的资料库去查 `w2` 的产物标识只会答"查不到"，而界面上表现为点了没反应。
+   */
+  it('产物来自别的工作区时，按它自己的出处问，不按当前这个', async () => {
+    const bridge = fakeBridge({
+      'library.explain': { lookup: { kind: 'missing', id: 'a1' }, explanation: '没有。' },
+    });
+
+    await createHostActions(bridge, 'w1', () => undefined).explainArtifact('a1', 'w2');
+
+    expect(bridge.calls[0]?.params).toEqual({ id: 'a1', workspaceId: 'w2' });
   });
 
   it('读资产正文时带上当前工作区', async () => {
