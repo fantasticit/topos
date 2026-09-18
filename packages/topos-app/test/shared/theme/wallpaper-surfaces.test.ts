@@ -207,9 +207,6 @@ const PAPERS: Readonly<Record<'black' | 'white', Rgb>> = {
   white: [255, 255, 255],
 };
 
-/** 正文以下那几档次要文字的透明度，取自各模块样式里实际用着的取值范围。 */
-const TEXT_TIERS = [1, 0.72, 0.62, 0.55, 0.5, 0.45, 0.28] as const;
-
 /**
  * 改动之前读区那层薄纱：`--background` 的 40%。**它是第 2 条判据的对照组**，
  * 所以写在这里而不是从样式表里读——样式表里已经没有它了。
@@ -239,6 +236,21 @@ interface Stack {
   readonly text: (tier: number) => Rgb;
 }
 
+/**
+ * 薄纱压的是哪一档底色——**从样式表里读，不在这里写第二份**。
+ *
+ * 这一格栽过：用例把它写死成 `--card`，而 `--surface-veil` 后来改读
+ * `--background`，于是这里算的是一摞**屏幕上不存在的**颜色，两边却都绿着。
+ */
+function veilBaseToken(): string {
+  const declared = tokenOf('--surface-veil', {});
+  const named = /hsl\(\s*var\(\s*(--[\w-]+)\s*\)\s*\)/u.exec(declared)?.[1];
+  if (named === undefined) {
+    throw new Error(`认不出薄纱压的是哪一格：${declared}`);
+  }
+  return named;
+}
+
 /** 壁纸 → 遮罩 → 薄纱，算出文字实际压在哪个实色上。 */
 function stackOf(
   scheme: (typeof SCHEMES)[number],
@@ -250,7 +262,7 @@ function stackOf(
   const mask = tokenOf('--bg-mask', attributes);
   const maskAlpha = Number(/\/\s*([\d.]+)/u.exec(mask)?.[1] ?? '1');
   const masked = compositeOver(rgbOf(mask), maskAlpha, PAPERS[paper]);
-  const veil = compositeOver(rgbOf(tokenOf(base ?? '--card', attributes)), opacity, masked);
+  const veil = compositeOver(rgbOf(tokenOf(base ?? veilBaseToken(), attributes)), opacity, masked);
   const foreground = rgbOf(tokenOf('--foreground', attributes));
   return { veil, text: (tier) => compositeOver(foreground, tier, veil) };
 }
@@ -436,36 +448,24 @@ describe('壁纸档下的文字对比度', () => {
   });
 
   /**
-   * 第 2 条判据，也是真正定下浓度的那条。对照组是改动前读区那层薄纱
-   *（`--background` 的 40%）。
+   * 第 2 条判据：**缺省那一档与这一批改动之前逐位相同。**
    *
-   * **判据分两半，因为"不得更差"这句照字面取会无解**：暗色档配纯黑壁纸时，改动前那层
-   * 纱合成出来就是纯黑，浅色文字压在上面本来就顶到天（19:1）——换成任何别的底都必然
-   * 掉一点，而它掉到的是 17:1。所以：
+   * 这一条本来写的是「改动前读不动的地方都变好」——那时读区那层纱被换成了
+   * `--card` 的 52%，判据自然是「新的不得比旧的差」。**用户看过实机之后要求退回旧的
+   * 那一档**，于是那条判据的前提没有了：没有新旧可比，缺省就是旧的。
    *
-   *  - 改动前**读不动**的格子（低于 AA）必须**真的变好**；
-   *  - 改动前读得动的，改动后仍要读得动。
+   * 换成这一条之后它守的是另一件更要紧的事：**这一格不许再被谁顺手挪动**。
+   * 浓度与底色两样都钉住——只钉浓度的话，把底色从 `--background` 换回 `--card`
+   * 仍旧算「40%」，而屏幕上差着一整级明度。
    *
-   * 最严的是**暗色档 + 纯白壁纸**那一列：`--background` 在那一档是纯黑而 `--card` 是
-   * 11% 灰，换了底色就得把浓度补回来，否则读区比改动前更淡——那正是用户报的第二件事。
-   * 下界 0.515。
-   *
-   * 变异：把浓度调到 0.51，这一条红。
+   * **AA 那条线仍由第 1 条守着**（正文四格全过）。正文以下那几档在亮色档配深壁纸时
+   * 低于 AA，**那是这一批改动之前就有的状态**，不是这次退回引入的；它的账记在
+   * `rules/ux-design-principles.md` §1.1「动作层降一档对比度」那条既有裁决上。
+   * 用户现在可以在「外观 → 壁纸叠加」里自己把这一档抬上去。
    */
-  it('改动前读不动的地方都变好，读得动的仍读得动', () => {
-    for (const scheme of SCHEMES) {
-      for (const paper of ['black', 'white'] as const) {
-        const now = stackOf(scheme, paper, OPACITY);
-        const before = stackOf(scheme, paper, PREVIOUS_VEIL, '--background');
-
-        for (const tier of TEXT_TIERS) {
-          expectNotWorse(
-            contrastOfRgb(now.text(tier), now.veil),
-            contrastOfRgb(before.text(tier), before.veil),
-          );
-        }
-      }
-    }
+  it('薄纱缺省与这批改动之前逐位相同：同一档浓度、同一格底色', () => {
+    expect(OPACITY).toBe(PREVIOUS_VEIL);
+    expect(veilBaseToken()).toBe('--background');
   });
 
   /**

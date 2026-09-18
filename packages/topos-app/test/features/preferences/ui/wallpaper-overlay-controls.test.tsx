@@ -69,6 +69,15 @@ function rootMask(): string {
   return document.documentElement.style.getPropertyValue('--bg-mask');
 }
 
+/**
+ * 滑块按**百分点**走：实现拿到的是整数百分比，除以 100 才成为存下去的那个数。
+ * 期望值也照这条路算——写成 `0.4 + 0.01` 的话，JS 给的是 0.41000000000000003，
+ * 而屏幕上和盘上都是 0.41，用例会红在一个不存在的差上。
+ */
+function stepped(base: number, steps: number): number {
+  return (base * 100 + steps) / 100;
+}
+
 describe('壁纸叠加那一节', () => {
   /**
    * **没有设置图片主题时整节不出现。** 摆一个点了没反应的控件是本仓明令的坏法：
@@ -146,7 +155,7 @@ describe('壁纸叠加那一节', () => {
     const pushed = skinPushes(dispatch);
     expect(pushed).toHaveLength(1);
     expect(pushed[0]?.skin?.heroComposition).toEqual({
-      maskOpacity: DEFAULT_OVERLAY.dark.maskOpacity + 0.03,
+      maskOpacity: stepped(DEFAULT_OVERLAY.dark.maskOpacity, 3),
     });
   });
 
@@ -162,7 +171,7 @@ describe('壁纸叠加那一节', () => {
     fireEvent.keyUp(handle, { keyCode: ARROW_RIGHT });
 
     expect(skinPushes(dispatch)[0]?.skin?.heroComposition).toEqual({
-      panelOpacity: DEFAULT_OVERLAY.dark.panelOpacity + 0.01,
+      panelOpacity: stepped(DEFAULT_OVERLAY.dark.panelOpacity, 1),
     });
   });
 

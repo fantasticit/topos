@@ -41,8 +41,8 @@ export interface WallpaperOverlay {
  * 是同一个数。
  */
 export const DEFAULT_OVERLAY: Readonly<Record<ColorScheme, WallpaperOverlay>> = {
-  light: { maskColor: '#FFFFFF', maskOpacity: 0.46, panelOpacity: 0.52 },
-  dark: { maskColor: '#000000', maskOpacity: 0.52, panelOpacity: 0.52 },
+  light: { maskColor: '#FFFFFF', maskOpacity: 0.46, panelOpacity: 0.4 },
+  dark: { maskColor: '#000000', maskOpacity: 0.52, panelOpacity: 0.4 },
 };
 
 /** 要写到根节点上的那两格。值是 `undefined` 即**撤掉这一格**，让样式表接管。 */

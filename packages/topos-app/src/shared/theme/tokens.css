@@ -113,8 +113,12 @@
    * 拼的话，`color-mix` 就有了两份，而写错成 `hsl(var(--card) / N%)` 的那一份会整条
    * 作废且不报错——正是上一段刚讲过的那个坑。上面那个 52% 是**缺省**，一格没动。
    */
-  --surface-veil-opacity: 52%;
-  --surface-veil: color-mix(in srgb, hsl(var(--card)) var(--surface-veil-opacity), transparent);
+  --surface-veil-opacity: 40%;
+  --surface-veil: color-mix(
+    in srgb,
+    hsl(var(--background)) var(--surface-veil-opacity),
+    transparent
+  );
   /*
    * **侧栏里那些次要文字的颜色。**
    *

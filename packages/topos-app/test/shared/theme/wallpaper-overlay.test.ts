@@ -85,8 +85,11 @@ describe('壁纸叠加的缺省与样式表逐位对账', () => {
    * 变异：把 `--surface-veil` 写回字面 `52%`，这一条红。
    */
   it('薄纱那条 color-mix 只写在样式表里，且读的就是这一格', () => {
-    expect(declared('--surface-veil')[0]).toBe(
-      'color-mix(in srgb, hsl(var(--card)) var(--surface-veil-opacity), transparent)',
+    /* 归一空白再比：这条式子够长，格式化器换不换行不该让判据碎掉。 */
+    const declaration = (declared('--surface-veil')[0] ?? '').replace(/\s+/gu, ' ');
+
+    expect(declaration).toBe(
+      'color-mix( in srgb, hsl(var(--background)) var(--surface-veil-opacity), transparent )',
     );
   });
 });
