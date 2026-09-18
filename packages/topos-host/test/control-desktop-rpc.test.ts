@@ -227,6 +227,34 @@ describe('桌面状态经控制面写下去', () => {
       expect((second?.colors as Record<string, unknown>)?.accentAlt).toBe('#7A5CFF');
     });
   });
+
+  /*
+   * **坏色调要被**拒绝**，不能被静默丢掉。** 这条守的是 `storedSkinOf` 那条路上一个
+   * 真出现过的回归：`pickTones` 一度加了道「归一后不是六位就不收」的闸，想让它自己
+   * 兑现「落盘一律六位」。而这条路是**先挑后判**的——带透明度的色调在挑的时候就没了，
+   * `writeUserSkin` 再校验时它已经不在输入里，于是那句点名的中文拒绝永远不出现：
+   * 用户看到保存成功，盘上少一档色调，没有任何一处说得出为什么。
+   *
+   * 那道闸当时是**零覆盖**加上去、又零覆盖撤下来的，两次都没有一条用例红。这一条就是
+   * 补上的那个守卫：把闸加回去，它必红。
+   *
+   * **只断言 message 点到了是哪一档**，不钉整句文案——文案会改，「说得出是哪个通道」
+   * 才是这里要守的东西。
+   */
+  it('带透明度的色调要被拒绝并点名，不能静默丢掉那一档', async () => {
+    await withHost(async (host) => {
+      const bad = { ...SKIN, tones: { blue: '#01020380', rose: '#AABBCC' } };
+      const saved = await call(host, 'desktop.skin.save', bad);
+
+      expect('error' in saved).toBe(true);
+      const message = 'error' in saved ? (saved.error as { message: string }).message : '';
+      expect(message).toContain('tones.blue');
+
+      // 拒绝要彻底：盘上不该留下一份「少了一档色调」的主题。
+      const listed = await call(host, 'desktop.skin.list');
+      expect('result' in listed ? (listed.result as unknown[]).length : -1).toBe(0);
+    });
+  });
 });
 
 describe('工作区与上传经控制面', () => {

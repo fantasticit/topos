@@ -231,9 +231,17 @@ export function skinToChannels(
    * 按钮与链接用的是**它**，而 `accent` 在界面上只剩一条 `inset 2px` 描边（全仓 1 处
    * 消费者）。
    *
-   * **选中态两个都不沾边**，但也不是一处：本仓自己的行走 `--active-bg`
-   * （`foreground` 11% 叠加，8 处 CSS 消费者），antd 的选项与控件走下面那个 `fill`，
-   * 菜单走 `muted`（那一条沾的是 `secondary`）。
+   * **选中态两个都不沾边**，而且它不止一路。按落点记，别按组件类别记：
+   *
+   *  - **本仓自己画的行** → `--active-bg`。注意它**两档取值不同**：亮档是
+   *    `foreground` 11% 叠加，暗档是**硬编码的白** 14%，不吃 `foreground`
+   *    （`tokens.css` 里那两条）。所以自定义主题的正文色影响不了暗档的选中底。
+   *  - **antd 的 `controlItemBgActive` / `optionSelectedBg` / `colorPrimaryBg`** → `fill`。
+   *  - **antd 的 `Menu` 与 `Segmented` 的 `itemSelectedBg`** → `muted`（沾的是 `secondary`）。
+   *
+   * **这里不写「共几处」**：那种数字注定过期，而且这一条已经因此错过两次——两次都是
+   * 只数了 `topos-app`、漏掉同样吃这份 `tokens.css` 的插件面。要数就当场
+   * `grep -rn "var(--active-bg)"`。
    *
    * 主题没给第二强调色时退回主色，与今天逐位相同。
    */

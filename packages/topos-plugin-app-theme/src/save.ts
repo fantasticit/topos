@@ -53,8 +53,9 @@ const COLOR_SCHEMA = {
     /*
      * **这两句必须照落点写，不能照直觉写。** 按钮与链接吃的是 `brand`，而 `brand` 取的是
      * `accentAlt ?? accent`——也就是说给了第二强调色之后，`accent` 在界面上只剩一条
-     * `inset 2px` 描边（全仓 1 处消费者）。选中态两个都不归——本仓自己的行走
-     * `--active-bg`，antd 的选项走 `fill`、菜单走 `muted`。
+     * `inset 2px` 描边。选中态两个都不归——本仓自己的行走 `--active-bg`，
+     * antd 的 `controlItemBgActive` / `optionSelectedBg` 走 `fill`，
+     * `Menu` 与 `Segmented` 的 `itemSelectedBg` 走 `muted`。
      *
      * 初稿这里写的是「accent：按钮与选中态」「accentAlt：链接与主操作」，两句都不对。
      * 照那个描述，模型把 accent 设成橙、accentAlt 设成蓝，会得到一整屏蓝，
