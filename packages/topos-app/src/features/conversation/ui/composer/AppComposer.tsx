@@ -935,7 +935,7 @@ export function AppComposer(props: {
                         props.onSelectModel?.(profileId);
                       }}
                       onConfigure={() => {
-                        props.dispatch({ type: 'open-settings' });
+                        props.dispatch({ type: 'open-settings', pane: 'model' });
                       }}
                     />
                     {props.thinkingControl}
@@ -1071,7 +1071,7 @@ function AnsweringComposer(props: {
                       props.onSelectModel?.(profileId);
                     }}
                     onConfigure={() => {
-                      props.dispatch({ type: 'open-settings' });
+                      props.dispatch({ type: 'open-settings', pane: 'model' });
                     }}
                   />
                   {/*

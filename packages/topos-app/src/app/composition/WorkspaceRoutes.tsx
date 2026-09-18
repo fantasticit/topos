@@ -184,7 +184,8 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
               dispatch({ type: 'route', route: id });
             },
             onCompose: props.onCompose,
-            onConfigureModel: () => dispatch({ type: 'open-settings' }),
+            /* 「配置自定义模型」要落在模型那一页上，不是设置的缺省页。 */
+            onConfigureModel: () => dispatch({ type: 'open-settings', pane: 'model' }),
             onManagePlugins: () => dispatch({ type: 'route', route: 'connectors' }),
             onManageSkills: () => dispatch({ type: 'route', route: 'expert-skills' }),
             ...(pickFolder === undefined ? {} : { onPickFolder: pickFolder }),
