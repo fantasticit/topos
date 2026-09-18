@@ -166,11 +166,30 @@ describe('正文字体：用户调过的那一档压过主题', () => {
     expect(html.style.getPropertyValue('--font')).toBe('Inter, system-ui, sans-serif');
   });
 
-  it('用户自己挑过字体时，主题碰不动它——设置里那一格是他看得见的东西', () => {
+  /*
+   * **这条断言曾经把一个 bug 钉成了规格。**
+   *
+   * 它此前断言 `--font` 是空——用例名说的是「主题碰不动它」，而空的实际后果是
+   * **用户挑的那一档也没被写下去**：`THEME_TOKEN_PROPERTIES` 每次先撤 `--font`，
+   * 撤完没人再写，于是回落到 `tokens.css` 的缺省。设置里那一格因此完全不起作用，
+   * 与用例名承诺的恰好相反。
+   *
+   * 等宽字体那一半从一开始就是对的（`monoChosen` 时把用户那一档写下去），
+   * 而同一个函数的正文字体这一半漏了——两者的注释还写着「逐字相同」。
+   */
+  it('用户自己挑过字体时，写下去的就是他挑的那一档', () => {
     const html = root();
 
     applyThemeTokens(html, DRESSED, { ...DEFAULT_APPEARANCE, font: 'Georgia, serif' });
 
-    expect(html.style.getPropertyValue('--font')).toBe('');
+    expect(html.style.getPropertyValue('--font')).toBe('Georgia, serif');
+  });
+
+  it('用户挑过字体时主题的 sans 不生效——优先级仍然是用户压过主题', () => {
+    const html = root();
+
+    applyThemeTokens(html, DRESSED, { ...DEFAULT_APPEARANCE, font: 'Georgia, serif' });
+
+    expect(html.style.getPropertyValue('--font')).not.toBe(DRESSED.fonts?.sans);
   });
 });

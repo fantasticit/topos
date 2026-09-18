@@ -118,7 +118,21 @@ function writeFonts(root: HTMLElement, skin: SkinManifest, appearance: Appearanc
    * 主题盖过去——**这是一个已知的、说得出口的边界**，而它的代价只是一次字体不同；
    * 反过来（主题永远盖过用户）的代价是设置里那一格看起来坏了。
    */
-  const chosen = appearance.font !== DEFAULT_SANS;
+  const chosen = appearance.font !== DEFAULT_SANS && appearance.font !== '';
+  /*
+   * **挑过就把它写下去——这一支曾经漏掉，于是设置里那一格完全不起作用。**
+   *
+   * 上面等宽字体那一半一直是对的（`monoChosen` 时写 `appearance.monoFont`），
+   * 正文这一半却只拿 `chosen` 去挡主题、没有人再写。而 {@link THEME_TOKEN_PROPERTIES}
+   * 每次调用先撤 `--font`，撤完没人写 ⇒ 回落到 `tokens.css` 的缺省：用户在设置里换
+   * 什么字体都看不出变化，而同一屏的等宽字体换得动。
+   *
+   * 两处的注释当时都写着「优先级与正文字体逐字相同」——**说的相同，做的不同**，
+   * 这一条就是把做的那一半补齐。
+   */
+  if (chosen) {
+    root.style.setProperty('--font', appearance.font);
+  }
   if (sans !== undefined && sans !== '' && !chosen) {
     root.style.setProperty('--font', sans);
   }
