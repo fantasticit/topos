@@ -103,7 +103,13 @@ export {
   type StoredSkinColors,
 } from './store.js';
 
-export { MIN_TEXT_CONTRAST, checkThemeDraft, contrastRatio, type ThemeCheck } from './check.js';
+export {
+  MIN_TEXT_CONTRAST,
+  checkThemeDraft,
+  contrastRatio,
+  skinDraftProblem,
+  type ThemeCheck,
+} from './check.js';
 
 export { createAppThemeTools } from './tools.js';
 

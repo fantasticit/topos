@@ -231,12 +231,15 @@ describe('桌面状态经控制面写下去', () => {
   /*
    * **坏色调要被**拒绝**，不能被静默丢掉。** 这条守的是 `storedSkinOf` 那条路上一个
    * 真出现过的回归：`pickTones` 一度加了道「归一后不是六位就不收」的闸，想让它自己
-   * 兑现「落盘一律六位」。而这条路是**先挑后判**的——带透明度的色调在挑的时候就没了，
+   * 兑现「落盘一律六位」。那条路当时是**先挑后判**的——带透明度的色调在挑的时候就没了，
    * `writeUserSkin` 再校验时它已经不在输入里，于是那句点名的中文拒绝永远不出现：
    * 用户看到保存成功，盘上少一档色调，没有任何一处说得出为什么。
    *
    * 那道闸当时是**零覆盖**加上去、又零覆盖撤下来的，两次都没有一条用例红。这一条就是
    * 补上的那个守卫：把闸加回去，它必红。
+   *
+   * **那条路现在是先判再挑**（见下面那组），所以这一条今天是在守判定本身还在不在，
+   * 而不再是在守「透明度这个值恰好挺过了挑」这份运气。
    *
    * **只断言 message 点到了是哪一档**，不钉整句文案——文案会改，「说得出是哪个通道」
    * 才是这里要守的东西。
@@ -253,6 +256,107 @@ describe('桌面状态经控制面写下去', () => {
       // 拒绝要彻底：盘上不该留下一份「少了一档色调」的主题。
       const listed = await call(host, 'desktop.skin.list');
       expect('result' in listed ? (listed.result as unknown[]).length : -1).toBe(0);
+    });
+  });
+
+  /*
+   * **同一份坏输入，模型那条路与这条 RPC 必须给同一个答案。**
+   *
+   * 上面那条只守住了色调一格，而它能绿是因为透明度那个值恰好挺过了「挑」这一步、
+   * 撑到 `writeUserSkin` 才被判。**别的坏输入没有这个运气**：闭集外的色板通道、
+   * 拼错一个字母的可选通道、构图里不认得的那一项——它们在挑的时候就没了，于是
+   * `writeUserSkin` 拿到的是一份干净清单，保存成功，坏键静默消失。用户与模型
+   * 看到的都是「存下了」，而盘上那份主题不是他写的那一份。
+   *
+   * 对比度那一档更彻底：那道闸此前**根本不在这条路上**，只有模型过得到它。
+   *
+   * 逐条只断言「点到了哪一项」，不钉整句文案——文案会改，「说得出是哪一项不对」
+   * 才是这里要守的。
+   */
+  const REFUSED = [
+    {
+      what: '闭集外的色板通道',
+      params: { ...SKIN, colors: { ...SKIN.colors, panelAlt: '#123456' } },
+      named: 'panelAlt',
+    },
+    {
+      what: '拼错一个字母的可选通道',
+      params: { ...SKIN, colors: { ...SKIN.colors, accentalt: '#123456' } },
+      named: 'accentalt',
+    },
+    {
+      what: '构图里不认得的那一项',
+      params: { ...SKIN, heroComposition: { focusZ: 0.5 } },
+      named: 'focusZ',
+    },
+    {
+      what: '色调表上不认得的那一档',
+      params: { ...SKIN, tones: { bogus: '#AABBCC' } },
+      named: 'bogus',
+    },
+    {
+      what: '看不清的正文',
+      params: {
+        ...SKIN,
+        appearance: 'light',
+        colors: { ...SKIN.colors, surface: '#FFFFFF', text: '#F8F8F8' },
+      },
+      named: '4.5',
+    },
+  ] as const;
+
+  for (const row of REFUSED) {
+    it(`${row.what}要被拒绝并点名，不能静默丢掉`, async () => {
+      await withHost(async (host) => {
+        const saved = await call(host, 'desktop.skin.save', row.params);
+
+        expect('error' in saved).toBe(true);
+        expect('error' in saved ? (saved.error as { message: string }).message : '').toContain(
+          row.named,
+        );
+
+        // 拒绝要彻底：盘上不该留下一份「少了一项」的主题。
+        const listed = await call(host, 'desktop.skin.list');
+        expect('result' in listed ? (listed.result as unknown[]).length : -1).toBe(0);
+      });
+    });
+  }
+
+  /*
+   * **壁纸是两条路唯一不共用的判定，而这条路收 data URL。**
+   *
+   * 模型那条路把 data URL 拒得很硬（几 MB base64 原样进会话日志）。这条路相反：
+   * 用户上传的图由 webview 读成 base64，除此之外它**没有别的形态可送**（webview
+   * 读不了磁盘上的图）。把那条规矩并进共用判定，界面上「上传一张壁纸」会百分之百
+   * 失败——而在补这条之前，整个宿主包里没有一条用例会为此变红（实测：并进去之后
+   * 只有插件那一侧红了一条）。
+   */
+  it('上传来的壁纸是一段 data URL，这条路必须收', async () => {
+    await withHost(async (host) => {
+      const png = 'data:image/png;base64,iVBORw0KGgo=';
+      const saved = await call(host, 'desktop.skin.save', { ...SKIN, hero: png });
+
+      expect('error' in saved ? (saved.error as { message: string }).message : null).toBeNull();
+      const listed = await call(host, 'desktop.skin.list');
+      const stored = ('result' in listed ? (listed.result as Record<string, unknown>[]) : [])[0];
+      // 落盘的是那张图的字节，读回来仍是一段 data URL——壁纸真的存下了，不只是没报错。
+      expect(String(stored?.hero ?? '')).toContain('base64,');
+    });
+  });
+
+  /*
+   * **明暗这一格从前是被悄悄改掉的，不是被拒的。** `storedSkinOf` 写的是
+   * `params.appearance === 'dark' ? 'dark' : 'light'`——客户端发来一个拼错的
+   * `'Dark'`，落盘的是一套亮色主题，而没有任何一处说得出为什么。
+   */
+  it('明暗填错时要被拒，而不是悄悄当成亮色存下去', async () => {
+    await withHost(async (host) => {
+      const saved = await call(host, 'desktop.skin.save', { ...SKIN, appearance: 'Dark' });
+
+      expect('error' in saved).toBe(true);
+      expect('error' in saved ? (saved.error as { message: string }).message : '').toContain(
+        'appearance',
+      );
     });
   });
 });

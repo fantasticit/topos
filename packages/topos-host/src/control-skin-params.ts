@@ -4,27 +4,68 @@
  * ## 为什么它从 `control.ts` 里搬了出来
  *
  * 那份文件是方法表，卡在 `max-lines` 的上限上，而这段映射既不派发也不认识宿主——
- * 它是一个纯函数，唯一的工作是**逐项挑**。挑的规矩由插件那一份说了算
- * （`pickThemeExtras` / `pickPaletteExtras`），越界与缺项随后由 `writeUserSkin` 判，
+ * 它是一个纯函数，唯一的工作是**先判再挑**。两件事的规矩都由插件那一份说了算
+ * （`skinDraftProblem` 判、`pickThemeExtras` / `pickPaletteExtras` 挑），
  * **这里一条都不重写**：同一条判定两份实现，迟早漂移成两个答案。
  *
- * **一个例外要说在前面**：颜色那几格是「挑的同时归一」的，而归一认不出写法就**抛**——
- * 也就是说坏色值在这里就炸，拿到的是 `invalid color xxx` 这句开发者消息，而不是
- * `writeUserSkin` 那句点名的中文。归一必须与挑同时做（挑完再归一就多一趟遍历，
- * 且中间那份没归一的值有机会被别处读走），所以这个例外是设计使然，不是疏漏。
- * 今天走不到：界面只转发盘上已校验的值。
+ * ## 「先判」是补上的，从前只有「挑」
+ *
+ * 此前这里手工枚举必填四通道 + 两个 `pick`，挑完才交给 `writeUserSkin` 去校验。
+ * 那个顺序有一个安静的后果：**闭集外的键在「挑」那一步就没了**，`writeUserSkin`
+ * 拿到的是一份干净清单，于是它一句话都说不出——保存成功，键静默消失。实测四种
+ * （`colors.panelAlt`、拼错的 `colors.accentalt`、`heroComposition.focusZ`、
+ * `tones.bogus`）在模型那条路上全部被点名拒绝，在这条路上全部悄悄落盘成半份主题。
+ * 对比度那道闸更彻底：它只住在 `check.ts`，这条路从来没有过它。
+ *
+ * ## 为什么是「判定前置」，不是「让写盘那层拿到原始入参」
+ *
+ * 排除掉的那一种是：这里不判，把 `params` 原样交给 `writeUserSkin`，由它一并判。
+ * 它坏在两处——
+ *
+ *  1. **`writeUserSkin` 的入参会从一份清单退化成一袋 JSON。** 它今天的签名是
+ *     `StoredSkin`，而它有别的调用方（`tools.ts` 的 `theme_save` 交的是
+ *     `checkThemeDraft` 产出的清单）。为一条 RPC 把它放宽成 `unknown`，等于让所有
+ *     调用方都失去类型这一层，换来的只是少写一行调用。
+ *  2. **它判不了对比度。** 那道闸只能守写入，不能守读出：盘上已经躺着的主题若被同一
+ *     道闸拦下，用户会发现自己用了半年的主题从选择器里凭空消失。而 `writeUserSkin`
+ *     与 `readUserSkin` 共用 `validateStoredSkin`——加在那里就是两条路一起收紧。
+ *
+ * 判定前置没有这两样：清单仍是清单，对比度只上写入这一条路。代价是「先判再挑」成了
+ * 一条**依赖调用顺序**的纪律，所以判定就写在本函数第一行，`storedSkinOf` 的调用方
+ * 绕不开它。
+ *
+ * **颜色那个例外仍在**：颜色那几格是「挑的同时归一」的，而归一认不出写法就**抛**——
+ * 拿到的是 `invalid color xxx` 这句开发者消息，而不是那句点名的中文。归一必须与挑同时
+ * 做（挑完再归一就多一趟遍历，且中间那份没归一的值有机会被别处读走），所以它是设计
+ * 使然。今天更走不到了：归一之前判定已经把认不出的写法拒了。
  */
-import { pickPaletteExtras, pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
+import {
+  pickPaletteExtras,
+  pickThemeExtras,
+  skinDraftProblem,
+  type StoredSkin,
+} from '@topos/plugin-app-theme';
 
+import { HostError } from './errors.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
 
 export function storedSkinOf(params: Record<string, unknown>): StoredSkin {
+  /*
+   * **判定在挑之前，理由见文件头。** 走 `INVALID_PARAMS`（-32602）而不是那条兜底的
+   * -32000：客户端发来的东西不合规就是参数错。那句中文由插件写好、点得出是哪一项，
+   * 宿主只负责把它转成一条 RPC 失败，不改写也不补充。
+   */
+  const problem = skinDraftProblem(params);
+  if (problem !== undefined) {
+    throw new HostError('INVALID_PARAMS', problem, { rpcCode: -32602 });
+  }
   const colors = asRecord(params.colors, 'colors');
   return {
     schemaVersion: 1,
     id: requiredString(params, 'id'),
     name: requiredString(params, 'name'),
     origin: 'user',
+    // 判定刚过，这一格只可能是这两个值；三元只是把它收回类型里，不再是一次静默兜底。
     appearance: params.appearance === 'dark' ? 'dark' : 'light',
     /*
      * **`null` 是「没有壁纸」，不是非法参数。**
@@ -34,6 +75,9 @@ export function storedSkinOf(params: Record<string, unknown>): StoredSkin {
      * 从前这里只写 `optionalString(...) ?? null`——那句 `?? null` 永远轮不到执行，
      * 因为 `optionalString` 撞上 `null` 先抛了：一份合法的皮肤原样存回去会被拒，
      * 而用户看到的只是「存不下去」。
+     *
+     * **壁纸这一项不在共用判定里**，那是故意的：模型那条路不收 data URL，而这条路送
+     * 的正是一段 data URL——用户传的图由 webview 读成 base64，它没有别的形态可送。
      */
     hero: params.hero === null ? null : (optionalString(params, 'hero') ?? null),
     colors: {
@@ -56,7 +100,7 @@ export function storedSkinOf(params: Record<string, unknown>): StoredSkin {
      * `desktop.skin.save({ ...state.skin })`）。这里挑不干净的话，用户在设置里动一下
      * 字号，模型刚给这套主题配的等宽字体就被那次保存悄悄抹掉了——盘上不留痕迹，
      * 界面上也没有一个字。挑的规矩由插件那一份（`pickThemeExtras`）说了算，
-     * 值合不合规随后由 `writeUserSkin` 判，这里不重写一遍。
+     * 值合不合规上面那道判定已经答过，这里不重写一遍。
      */
     ...pickThemeExtras(params),
   };

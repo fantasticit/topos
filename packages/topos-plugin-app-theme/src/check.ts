@@ -14,6 +14,12 @@
  * `HEX`。面板色放开透明度时把它收上来了，因为漏改一处的现象不是报错，是「界面存
  * 得进、模型存不进」，而两条路都不会红。
  *
+ * ## 桌面那条 RPC 也吃本层，不只是模型
+ *
+ * `desktop.skin.save` 从前**够不到这一层**，它自己先挑后判，于是闭集外的键静默消失、
+ * 对比度那道闸压根不在那条路上。收口在 {@link skinDraftProblem}——本层唯一对外的那份
+ * 判定，宿主只负责调它并把那句中文转成一条 RPC 失败。
+ *
  * ## 为什么要算对比度
  *
  * 结构合法不代表能用。四个色值都是正经十六进制、明暗也填对了，白底配上近白的文字
@@ -77,15 +83,47 @@ function fieldOf(input: unknown, name: string): unknown {
 }
 
 /**
- * 整份色板。判定只有 `schema.ts` 那一份，这一层**返回**而不是抛：模型收到的必须是
- * 「哪一项不对」，否则它只会把四个色值挨个换一遍再试，每一次都是一轮白跑的请求。
+ * 一份**还没落盘的主题**能不能收：标识、名字、明暗、整份色板、对比度，加上那几组
+ * 可选字段。**返回一句点名的中文，不抛**。
+ *
+ * ## 它为什么是导出的
+ *
+ * 因为判定有**两个**调用方，而此前只有一个走得到它：
+ *
+ *  - 模型那条路（{@link checkThemeDraft}）——本层从头就服务它；
+ *  - 桌面客户端那条 RPC（`desktop.skin.save` → 宿主的 `storedSkinOf`）——它从前是
+ *    **先挑后判**：手工枚举必填四通道、`pickPaletteExtras`、`pickThemeExtras`，挑完
+ *    才交给 `writeUserSkin` 去校验。于是闭集外的键在「挑」那一步就没了，`writeUserSkin`
+ *    拿到的是一份干净清单：**保存成功，坏键静默消失**。对比度那道闸更彻底，它压根
+ *    不在那条路上。
+ *
+ * 同一份坏输入在一条路上被点名拒绝、在另一条路上悄悄变成半份主题，而**两条路都不会
+ * 红**——这正是本文件头上那条「判定只有一份」要防的东西，只是此前它只管住了半边。
+ *
+ * ## `hero` 不在这里，那是故意的
+ *
+ * 两条路对壁纸的规矩**必须不同**：模型不许塞 data URL（几 MB base64 原样进会话日志），
+ * 而桌面客户端送的正是一段 data URL——用户传的图由 webview 读成 base64，除此之外它
+ * 没有别的形态可送（webview 读不了磁盘上的图）。合进来等于让界面上「上传一张壁纸」
+ * 百分之百失败。所以壁纸由各自那一层判，见 {@link heroRefOf} 与 `store.ts` 的
+ * `heroBytesOf`。
  */
-function colorsOf(value: unknown): {
-  readonly colors?: StoredSkin['colors'];
-  readonly problem?: string;
-} {
-  const problem = paletteProblem(value);
-  return problem === undefined ? { colors: pickPalette(value) } : { problem };
+export function skinDraftProblem(input: unknown): string | undefined {
+  const id = fieldOf(input, 'id');
+  if (typeof id !== 'string' || !THEME_ID.test(id)) {
+    return `id 只能是小写字母、数字与连字符（如 ocean-night）：它要当目录名用。收到 ${String(id)}。`;
+  }
+  const name = fieldOf(input, 'name');
+  if (typeof name !== 'string' || name.trim() === '') {
+    return 'name 不能为空：主题选择器里会显示它，空的就是一条无名的行。';
+  }
+  const appearance = fieldOf(input, 'appearance');
+  if (appearance !== 'light' && appearance !== 'dark') {
+    return `appearance 只能是 light 或 dark，收到 ${String(appearance)}。`;
+  }
+  const colors = fieldOf(input, 'colors');
+  const palette = paletteProblem(colors);
+  return palette ?? restProblemOf(input, pickPalette(colors), appearance);
 }
 
 /**
@@ -118,48 +156,48 @@ function heroRefOf(value: unknown): { readonly ref?: string; readonly problem?: 
  * （`tools/types.ts` 顶上那条第 1 款）。
  */
 export function checkThemeDraft(input: unknown): ThemeCheck {
-  const id = fieldOf(input, 'id');
-  if (typeof id !== 'string' || !THEME_ID.test(id)) {
-    return {
-      ok: false,
-      problem: `id 只能是小写字母、数字与连字符（如 ocean-night）：它要当目录名用。收到 ${String(id)}。`,
-    };
-  }
-  const name = fieldOf(input, 'name');
-  if (typeof name !== 'string' || name.trim() === '') {
-    return { ok: false, problem: 'name 不能为空：主题选择器里会显示它，空的就是一条无名的行。' };
-  }
-  const appearance = fieldOf(input, 'appearance');
-  if (appearance !== 'light' && appearance !== 'dark') {
-    return { ok: false, problem: `appearance 只能是 light 或 dark，收到 ${String(appearance)}。` };
-  }
-  const palette = colorsOf(fieldOf(input, 'colors'));
-  if (palette.colors === undefined) {
-    return { ok: false, problem: palette.problem as string };
-  }
-  const rest = restProblemOf(input, palette.colors, appearance);
-  if (rest !== undefined) {
-    return { ok: false, problem: rest };
+  const problem = skinDraftProblem(input);
+  if (problem !== undefined) {
+    return { ok: false, problem };
   }
   const hero = heroRefOf(fieldOf(input, 'hero'));
+  if (hero.problem !== undefined) {
+    return { ok: false, problem: hero.problem };
+  }
+  /*
+   * **判定刚刚过了，所以这三项就是它说的那个样子。** 断言一次而不是把
+   * `typeof` 再写一遍：写一遍就是第二份判定，而两份判定迟早给出两个答案——那正是
+   * {@link skinDraftProblem} 存在的理由。
+   */
+  const row = input as {
+    readonly id: string;
+    readonly name: string;
+    readonly appearance: 'light' | 'dark';
+    readonly colors: unknown;
+  };
   return {
     ok: true,
     theme: {
       schemaVersion: 1,
-      id,
-      name: name.trim(),
+      id: row.id,
+      name: row.name.trim(),
       origin: 'user',
-      appearance,
+      appearance: row.appearance,
       // 清单里的 `hero` 到这一刻必然是空的：图还没取到手（见文件头）。
       hero: null,
-      colors: palette.colors,
+      colors: pickPalette(row.colors),
       ...pickThemeExtras(input),
     },
     ...(hero.ref === undefined ? {} : { heroRef: hero.ref }),
   };
 }
 
-/** 对比度与四组新字段。抽出来是行数逼的，但顺序有意义：先答「能不能看」。 */
+/**
+ * 对比度与那几组可选字段。抽出来是行数逼的，但顺序有意义：先答「能不能看」。
+ *
+ * **壁纸那一项从这里搬走了**：它是两条路唯一不共用的判定（见
+ * {@link skinDraftProblem} 的第二节），留在这里会跟着共用判定一起走上桌面那条 RPC。
+ */
 function restProblemOf(
   input: unknown,
   colors: StoredSkin['colors'],
@@ -170,11 +208,7 @@ function restProblemOf(
   if (ratio < MIN_TEXT_CONTRAST) {
     return contrastProblem(ratio, colors.surface, under);
   }
-  const extras = themeExtrasProblem(input);
-  if (extras !== undefined) {
-    return extras;
-  }
-  return heroRefOf(fieldOf(input, 'hero')).problem;
+  return themeExtrasProblem(input);
 }
 
 /**
