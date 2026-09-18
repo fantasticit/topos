@@ -1,5 +1,5 @@
 /**
- * **两件只有真引擎说得清的事**：层叠与对齐。
+ * **三件只有真引擎说得清的事**：层叠、对齐与分栏。
  *
  * 这几条全部由用户从截图上报，而这一轮已经有五次「描述对、根因错」——所以这份用例
  * 不读源码猜，它把整壳验收台（`app.html`，跑的是真的 `App`）拉起来，用
@@ -13,6 +13,8 @@
  *  2. **产物卡右侧那枚图标偏上 5.5 像素。** 它是绝对定位在卡片上、靠自己的高度
  *     在"标题带"里居中的，而它的高度赢不过 `:root .ant-btn-sm`——声明 36px、
  *     实得 28px。判据是两个中线的差。
+ *  3. **开了侧边预览，输入坞仍是整窗宽。** 坞是 `position: absolute`，而它所在的
+ *     对话列是 `static`，于是定位锚点落在整块工作区上，横穿到预览列底下。
  *
  * 跑法：`pnpm --filter @topos/app test:browser`。
  */
@@ -139,6 +141,48 @@ describe('浮层与分栏的几何', () => {
     const row = await frameOf(page, '[data-inline-file-row]');
     const side = await frameOf(page, '[data-inline-file-zoom]');
     expect(Math.abs(side.centreY - row.centreY)).toBeLessThanOrEqual(1);
+    await page.close();
+  }, 180_000);
+
+  /*
+   * ── 三、输入坞只占对话列 ─────────────────────────────────────────────
+   *
+   * **判据跟着对话列那一轨走，不跟着任何一个像素数走**：预览列的宽度是可拖的
+   * （`use-pane-resize.tsx`），写死一个数在拖动的第一帧就错了。所以这里既比"坞与
+   * 对话列同宽"，也在**拖过之后再比一次**——后者才分得出"跟手"与"恰好一开始对上"。
+   */
+  it('开了侧边预览，输入坞只占对话列，而且跟着分隔条走', async () => {
+    const page = await openShell();
+    await page.locator('[data-artifact-open]').first().click();
+    await page.locator('[data-preview-column]').waitFor();
+    await page.waitForFunction(
+      () => (document.querySelector('[data-preview-column]')?.clientWidth ?? 0) > 100,
+    );
+
+    const column = await frameOf(page, '[data-work-area] > div:first-child');
+    const dock = await frameOf(page, '[data-composer-dock]');
+    const preview = await frameOf(page, '[data-preview-column]');
+    expect(Math.abs(dock.width - column.width)).toBeLessThanOrEqual(1);
+    expect(dock.right).toBeLessThanOrEqual(preview.left + 1);
+
+    const handle = await page.locator('[data-pane-resize]').boundingBox();
+    if (handle !== null) {
+      await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(handle.x + handle.width / 2 - 120, handle.y + handle.height / 2, {
+        steps: 8,
+      });
+      await page.mouse.up();
+      await page.waitForFunction(
+        (before: number) =>
+          Math.abs((document.querySelector('[data-work-area] > div')?.clientWidth ?? 0) - before) >
+          40,
+        column.width,
+      );
+      const widened = await frameOf(page, '[data-work-area] > div:first-child');
+      const moved = await frameOf(page, '[data-composer-dock]');
+      expect(Math.abs(moved.width - widened.width)).toBeLessThanOrEqual(1);
+    }
     await page.close();
   }, 180_000);
 });

@@ -317,7 +317,22 @@
   composes: handle from '@/shared/ui/pane-resize.module.css';
 }
 
+/*
+ * 对话那一列。
+ *
+ * **`position: relative` 是这一条里唯一在做事的一句，别当样板删掉。**
+ *
+ * 贴底的输入坞（`.dockBottom`）是 `position: absolute; inset: auto 0 0 0`，它的定位
+ * 锚点取最近的**已定位**祖先。这一列此前是 `static`，于是锚点一路向上落到
+ * `.workArea`——那是整块两栏栅格。后果：开出侧边预览之后坞仍然是整窗宽，横穿到预览列
+ * 底下，把它下半截挡住（实测 1440 宽窗口下坞 1204px、对话列 598px）。
+ *
+ * 钉在这一列上之后，坞的宽度**自动跟着那一轨走**，而那一轨的宽度正是可拖的
+ * `--transcript-preview-width`（`use-pane-resize.tsx` 下发）——不必在任何地方再写一个
+ * 宽度，也就不存在"拖的时候对不上"。
+ */
 .conversationColumn {
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 0;
