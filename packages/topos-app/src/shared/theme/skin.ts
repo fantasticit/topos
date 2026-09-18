@@ -224,8 +224,14 @@ export function skinToChannels(
    */
   const surface = alpha >= 1 ? panel : overRgb(panel, background, alpha);
   /*
-   * **`brand` 吃第二强调色**：主色给按钮与选中态，品牌色给 antd 的 `colorPrimary` /
-   * `colorLink`（`antd-theme.ts`）。主题没给第二强调色时退回主色，与今天逐位相同。
+   * **`brand` 吃第二强调色**，而 `brand` 正是 antd 的 `colorPrimary` / `colorLink` 与主按钮
+   * 实际用的那个（`antd-theme.ts`）。
+   *
+   * **所以「主色给按钮与选中态」是错的**，这里原先就是这么写的：给了第二强调色之后，
+   * 按钮与链接用的是**它**，而 `accent` 在界面上只剩一条 `inset 2px` 描边（全仓 1 处
+   * 消费者）。选中态两个都不沾边——它走下面那个 `fill`（`mix(surface, text, 0.08)`）。
+   *
+   * 主题没给第二强调色时退回主色，与今天逐位相同。
    */
   const brand = colors.accentAlt === undefined ? accent : parseHex(colors.accentAlt);
   return {

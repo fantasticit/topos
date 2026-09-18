@@ -48,7 +48,7 @@ import { failure } from './tools.js';
  */
 const COLOR_SCHEMA = {
   type: 'object',
-  description: '色值都写成 #RRGGBB。前四个必填，accentAlt 可选。',
+  description: '色值都写成 #RRGGBB。accent / secondary / surface / text 必填，accentAlt 可选。',
   properties: {
     /*
      * **这两句必须照落点写，不能照直觉写。** 按钮与链接吃的是 `brand`，而 `brand` 取的是

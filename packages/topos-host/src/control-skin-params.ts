@@ -5,8 +5,14 @@
  *
  * 那份文件是方法表，卡在 `max-lines` 的上限上，而这段映射既不派发也不认识宿主——
  * 它是一个纯函数，唯一的工作是**逐项挑**。挑的规矩由插件那一份说了算
- * （`pickThemeExtras` / `pickPaletteExtras`），值合不合规随后由 `writeUserSkin` 判，
+ * （`pickThemeExtras` / `pickPaletteExtras`），越界与缺项随后由 `writeUserSkin` 判，
  * **这里一条都不重写**：同一条判定两份实现，迟早漂移成两个答案。
+ *
+ * **一个例外要说在前面**：颜色那几格是「挑的同时归一」的，而归一认不出写法就**抛**——
+ * 也就是说坏色值在这里就炸，拿到的是 `invalid color xxx` 这句开发者消息，而不是
+ * `writeUserSkin` 那句点名的中文。归一必须与挑同时做（挑完再归一就多一趟遍历，
+ * 且中间那份没归一的值有机会被别处读走），所以这个例外是设计使然，不是疏漏。
+ * 今天走不到：界面只转发盘上已校验的值。
  */
 import { pickPaletteExtras, pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
 

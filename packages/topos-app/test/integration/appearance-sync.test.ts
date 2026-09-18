@@ -219,11 +219,11 @@ describe('从宿主灌回外观', () => {
   });
 
   /**
-   * **`NaN` 过得了 `typeof`，却不是一个「越界的值」**：它会让整条
-   * `background-position` 当场作废，而 CSS 不报错——现象是壁纸跳回左上角。
+   * **`NaN` 过得了 `typeof`，却不是一个「越界的值」**：实测两个引擎，
+   * `calc(NaN * 100%)` 算出来是 `0%`——声明不作废，但焦点无声地落到了边上。
    * 越界那一档不在这里判（那是宿主与插件那一层的事），这一条判的是「进不进得了那条 calc」。
    */
-  it('NaN 当没给——它过得了 typeof，却会让整条 background-position 作废', async () => {
+  it('NaN 当没给——它过得了 typeof，却会让焦点无声地落到边上', async () => {
     const host = createFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {

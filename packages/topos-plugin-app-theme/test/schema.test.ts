@@ -208,7 +208,7 @@ describe('壁纸构图', () => {
     expect(heroCompositionProblem({ focusY: 1.01 })).toContain('focusY');
   });
 
-  it('非有限数与字符串被拒——它要乘进一条 calc，一个 NaN 会让整条声明作废且不报错', () => {
+  it('非有限数与字符串被拒——它要乘进一条 calc，一个 NaN 会让焦点无声地落到 0%', () => {
     expect(heroCompositionProblem({ focusX: Number.NaN })).toContain('focusX');
     expect(heroCompositionProblem({ focusY: '0.5' })).toContain('focusY');
   });

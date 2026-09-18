@@ -250,7 +250,9 @@ function asExtras(row: Record<string, unknown>): Partial<SkinManifest> {
  * 那一层判（`heroCompositionProblem`），在这里再写一遍就是同一件事两份实现然后漂移。
  *
  * **`NaN` 是例外，必须挡在这里**：它过得了 `typeof`，却不是一个「越界的值」——
- * 它会让整条 `background-position` 当场作废，而 CSS 不报错，现象是壁纸跳回左上角。
+ * 挡它的理由**不是**「整条声明会作废」——实测 Chromium 与 WebKit，`calc(NaN * 100%)`
+ * 的计算值是 `0%`，声明照常生效、另一个轴也还活着。理由是**焦点会无声地落到边上**，
+ * 而作者填的是别的数。
  */
 function asComposition(value: unknown): SkinComposition | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {

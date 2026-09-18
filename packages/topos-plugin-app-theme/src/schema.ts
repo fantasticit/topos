@@ -430,7 +430,17 @@ function pickTones(value: unknown): ThemeTones {
   for (const key of TONE_KEYS) {
     const raw = row[key];
     if (typeof raw === 'string') {
-      out[key] = normalizeColor(raw.trim());
+      /*
+       * **六位这条不变量由本函数自己兑现，不赖调用方先跑校验。**
+       * `normalizeColor` 对带透明度的值会给出八位，而 `--tone-*` 那一侧只认六位。
+       * 今天每条路径都是先判后挑（`toneProblem` 会先拒掉 alpha），所以这一笔在
+       * 当下永远不生效；但 `storedSkinOf` 已经是「先挑后判」的形状了——把保证挂在
+       * 调用顺序上，下一个加调用点的人就会踩。
+       */
+      const normalized = normalizeColor(raw.trim());
+      if (normalized.length === 7) {
+        out[key] = normalized;
+      }
     }
   }
   return out as ThemeTones;
