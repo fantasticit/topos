@@ -36,6 +36,10 @@ describe('照抄进来的项目级技能树同样不进 lint', () => {
     expect(isSkillAsset('.agents/skills/impeccable/scripts/live-browser.js')).toBe(true);
     expect(isSkillAsset('.agents/skills/impeccable/reference/polish.md')).toBe(true);
     expect(isSkillAsset('/Users/x/topos/.agents/skills/impeccable/SKILL.md')).toBe(true);
+    expect(isSkillAsset('.agents/skills/vercel-react-best-practices/rules/rerender-memo.md')).toBe(
+      true,
+    );
+    expect(isSkillAsset('.agents/skills/vercel-react-best-practices/AGENTS.md')).toBe(true);
   });
 
   test('本仓自己写的项目级技能照常进 lint', () => {
@@ -46,5 +50,6 @@ describe('照抄进来的项目级技能树同样不进 lint', () => {
 
   test('生成出来的发现入口是本仓产物，照常进 lint', () => {
     expect(isSkillAsset('.claude/skills/impeccable/SKILL.md')).toBe(false);
+    expect(isSkillAsset('.claude/skills/vercel-react-best-practices/SKILL.md')).toBe(false);
   });
 });

@@ -16,7 +16,7 @@
  * `.claude/skills/` 下的同名目录不在此列——那是 `tools/project-skills.mjs` 生成的
  * 薄入口，本仓产物，照常受规则约束。
  */
-const VENDORED_PROJECT_SKILLS = ['impeccable'];
+const VENDORED_PROJECT_SKILLS = ['impeccable', 'vercel-react-best-practices'];
 
 const VENDORED_PROJECT_SKILL_PATH = new RegExp(
   `(?:^|/)\\.agents/skills/(?:${VENDORED_PROJECT_SKILLS.join('|')})/`,
