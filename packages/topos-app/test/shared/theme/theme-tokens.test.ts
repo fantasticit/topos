@@ -185,6 +185,56 @@ describe('正文字体：用户调过的那一档压过主题', () => {
     expect(html.style.getPropertyValue('--font')).toBe('Georgia, serif');
   });
 
+  /*
+   * **写下去了不等于用得上。**
+   *
+   * 上面那一条只判「`--font` 里是那串字」，而用户报的第二次是：本机装着
+   * `OPPO Sans 4.0` 这个家族，填进去之后整个界面纹丝不动。因为 `4.0` 以数字开头、
+   * 不是合法的 CSS 标识符，**整条 `font-family` 当场作废**并静默回落到 UA 字体——
+   * token 写得好好的，屏幕上一个像素没动，也没有任何一处报错。
+   *
+   * 所以这一条的判官是**浏览器收不收**（jsdom 的 cssstyle 按 CSS 语法校验
+   * `font-family`，不合法的整条丢掉、读回来是空串），不是「串长什么样」。
+   */
+  it('写下去的那一串，浏览器真的收得下', () => {
+    const html = root();
+
+    applyThemeTokens(html, NATIVE_SKIN, { ...DEFAULT_APPEARANCE, font: 'OPPO Sans 4.0' });
+
+    const probe = document.createElement('div');
+    probe.style.fontFamily = html.style.getPropertyValue('--font');
+    expect(probe.style.fontFamily).not.toBe('');
+  });
+
+  /*
+   * 下面两条是变异检验逼出来的：四个写入点当初只有正文那一个被证明接上了，把等宽
+   * 那一个和主题那一条的拼装摘掉，用例一条都不红——**接了线没人证明，等于没接**。
+   */
+  it('等宽那一格也收得下', () => {
+    const html = root();
+
+    applyThemeTokens(html, NATIVE_SKIN, { ...DEFAULT_APPEARANCE, monoFont: 'OPPO Sans 4.0' });
+
+    const probe = document.createElement('div');
+    probe.style.fontFamily = html.style.getPropertyValue('--font-mono');
+    expect(probe.style.fontFamily).not.toBe('');
+  });
+
+  /* 主题包是第三方给的，它那份字体栈同样可能带着一个不合法的家族名。 */
+  it('主题自己给的字体栈也要过这一道', () => {
+    const html = root();
+    const odd: SkinManifest = { ...DRESSED, fonts: { sans: 'Some Face 4.0', mono: 'Mono 2.0' } };
+
+    applyThemeTokens(html, odd, DEFAULT_APPEARANCE);
+
+    const sans = document.createElement('div');
+    sans.style.fontFamily = html.style.getPropertyValue('--font');
+    const mono = document.createElement('div');
+    mono.style.fontFamily = html.style.getPropertyValue('--font-mono');
+    expect(sans.style.fontFamily).not.toBe('');
+    expect(mono.style.fontFamily).not.toBe('');
+  });
+
   it('用户挑过字体时主题的 sans 不生效——优先级仍然是用户压过主题', () => {
     const html = root();
 

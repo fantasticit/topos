@@ -1,4 +1,5 @@
 import { type Appearance } from '@/shared/theme/appearance-types.js';
+import { cssFontStack } from './font-stack.js';
 import { hexToChannel, type SkinManifest } from './skin.js';
 
 /**
@@ -96,6 +97,13 @@ export function applyThemeTokens(
   writeTones(root, skin);
 }
 
+/**
+ * 四个写入点**都要过 {@link cssFontStack}**。
+ *
+ * 用户填的与主题给的都是自由文本，而一个不合法的家族名（`OPPO Sans 4.0` 里的
+ * `4.0` 以数字开头）会让**整条 `font-family` 当场作废**并静默回落到 UA 字体——
+ * 界面上看起来就是「设了字体一点反应都没有」，而没有任何一处报错。
+ */
 function writeFonts(root: HTMLElement, skin: SkinManifest, appearance: Appearance): void {
   /*
    * 等宽字体的优先级与正文字体**逐字相同**：用户挑过就听用户的，没挑过才让主题给。
@@ -103,11 +111,11 @@ function writeFonts(root: HTMLElement, skin: SkinManifest, appearance: Appearanc
    */
   const monoChosen = appearance.monoFont !== DEFAULT_MONO && appearance.monoFont !== '';
   if (monoChosen) {
-    root.style.setProperty('--font-mono', appearance.monoFont);
+    root.style.setProperty('--font-mono', cssFontStack(appearance.monoFont));
   }
   const mono = skin.fonts?.mono;
   if (mono !== undefined && mono !== '' && !monoChosen) {
-    root.style.setProperty('--font-mono', mono);
+    root.style.setProperty('--font-mono', cssFontStack(mono));
   }
   const sans = skin.fonts?.sans;
   /*
@@ -131,10 +139,10 @@ function writeFonts(root: HTMLElement, skin: SkinManifest, appearance: Appearanc
    * 这一条就是把做的那一半补齐。
    */
   if (chosen) {
-    root.style.setProperty('--font', appearance.font);
+    root.style.setProperty('--font', cssFontStack(appearance.font));
   }
   if (sans !== undefined && sans !== '' && !chosen) {
-    root.style.setProperty('--font', sans);
+    root.style.setProperty('--font', cssFontStack(sans));
   }
 }
 
