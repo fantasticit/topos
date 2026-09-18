@@ -14,12 +14,20 @@
 }
 
 /*
- * 折叠头：整条可点。只挂一个按钮，点标题和点箭头是同一件事。
+ * 折叠头：整条可点。只挂一个可点元素，点标题和点箭头是同一件事。
  *
- * 本体是 antd 的 `Button type="text"`——边框、hover、focus 环、圆角都由主题
- * Provider 管，这里**只调版式**：`inline-flex` 而非撑满行宽（箭头要紧跟在文字
- * 后面，不是被推到行尾），高度放开（按钮的固定控件高度会把一行标题压扁）。
+ * **它不是 antd 按钮，是 `<div role="button" tabIndex={0}>`**（`ProcessShell.tsx:119`）。
+ * 这里原本写着「本体是 antd 的 `Button type="text"`，边框、hover、focus 环、圆角都由
+ * 主题 Provider 管」——**那句话是假的**，而且代价不止是读错一行注释：跟着它来的人
+ * 会以为 antd 那套交互态自动生效，于是这颗控件成了全仓少见的**真·硬切**（antd 的
+ * 按钮基础样式带 `transition: all`，把它兜住了，而这一颗没有任何东西兜）。
  *
+ * 不用 `<button>` 是因为本仓禁止手写（`chrome-button.test.tsx` 有门禁）；不用 antd
+ * `Button` 则是这一条的历史选择——它要装下图标、标题、摘要、标记、状态五格，
+ * 按钮的固定控件高度会把一行标题压扁。键盘那一半由 `onKeyDown` 自己补
+ *（回车与空格，见 `ProcessShell.tsx:128`），**改这里之前先确认那一段还在**。
+ *
+ * 版式：`inline-flex` 而非撑满行宽（箭头要紧跟在文字后面，不是被推到行尾）。
  * 颜色走次要文字：工具调用是过程，不是正文。用正文色会把「已读取文件」抬到
  * 和模型回复同一层级，一屏十几条就把答复压没了。
  */
@@ -38,6 +46,8 @@
   line-height: 1.5;
   text-align: left;
   color: var(--conversation-secondary);
+  /* 指上去时文字从次要色提到正文色（下面 `[data-process-toggle]:hover`），变的只有 color。 */
+  transition: color var(--motion);
 }
 
 .head[data-process-toggle] {
@@ -164,7 +174,7 @@
   overflow-x: auto;
   padding: 10px 12px;
   border: 1px solid hsl(var(--foreground) / 0.07);
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   background: hsl(var(--muted));
   white-space: pre-wrap;
   font-family: var(--font-mono);
@@ -176,7 +186,7 @@
 .detailBody[data-process-detail='prose'] {
   padding: 12px 14px;
   border: 1px solid hsl(var(--foreground) / 0.08);
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   background: hsl(var(--muted) / 0.45);
   white-space: pre-wrap;
   line-height: 1.65;
@@ -191,7 +201,7 @@
 .detailBody[data-process-detail='reason'] {
   padding: 8px 10px;
   border: 1px solid hsl(var(--foreground) / 0.12);
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: hsl(var(--muted));
   white-space: pre-wrap;
 }
@@ -220,6 +230,11 @@
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--conversation-secondary);
+  /*
+   * hover 只变文字色（下面 `.open:hover`）。写明这一项，顺带把 antd 给 `.ant-btn` 的
+   * `transition: all` 收窄掉——那一条会把内边距与行高也卷进来。
+   */
+  transition: color var(--motion);
 }
 
 .open :global(.ant-btn-icon) {
@@ -256,7 +271,7 @@
   gap: 8px;
   padding: 5px 8px;
   border-left: 2px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   font-size: var(--fs-sm);
   line-height: 1.5;
   transition:

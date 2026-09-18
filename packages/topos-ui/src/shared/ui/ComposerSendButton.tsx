@@ -1,5 +1,5 @@
 import { Button, Tooltip } from 'antd';
-import { ArrowUp, Loader } from 'lucide-react';
+import { ArrowUp, CircleNotch } from '@phosphor-icons/react';
 
 import {
   DEFAULT_COMPOSER_SEND_SHORTCUT,
@@ -31,7 +31,11 @@ export function ComposerSendButton(props: {
         aria-keyshortcuts={props.busy ? undefined : shortcutAriaKeys(shortcut)}
         disabled={props.disabled ?? false}
         icon={
-          props.busy ? <Loader size={16} className={styles.spin ?? ''} /> : <ArrowUp size={16} />
+          props.busy ? (
+            <CircleNotch size={16} className={styles.spin ?? ''} />
+          ) : (
+            <ArrowUp size={16} />
+          )
         }
         onClick={props.busy ? props.onStop : props.onSend}
       />

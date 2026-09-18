@@ -1,5 +1,5 @@
 import { Alert, Button, Input, Select, Spin } from 'antd';
-import { Check, Cloud, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowsClockwise, Check, Cloud, ShieldCheck } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
 import type { AgentProfile, LocalAgentProvider } from '../agent-profile.js';
@@ -74,7 +74,7 @@ export function LocalDiscoveryView(props: {
           <h2>发现本机 Agent</h2>
           <p>只读取可执行文件位置和版本；接入后默认允许其在当前工作区完成开发任务。</p>
         </div>
-        <Button icon={<RefreshCw size={14} />} onClick={() => void scan()}>
+        <Button icon={<ArrowsClockwise size={14} />} onClick={() => void scan()}>
           重新扫描
         </Button>
       </header>

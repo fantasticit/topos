@@ -1,5 +1,5 @@
 import { Alert, Button, Spin } from 'antd';
-import { FileClock, ListChecks, Settings2, ShieldCheck } from 'lucide-react';
+import { FileText, ListChecks, ShieldCheck, Sliders } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { ApprovalRule, SecurityAuditPage, SecurityAuditQuery } from '@topos/core/protocol';
@@ -19,8 +19,8 @@ const EMPTY_AUDIT: SecurityAuditPage = { items: [], total: 0, page: 1, pageSize:
 const TABS = [
   { id: 'overview', label: '概览', icon: ShieldCheck },
   { id: 'rules', label: '审批规则', icon: ListChecks },
-  { id: 'audit', label: '审计日志', icon: FileClock },
-  { id: 'advanced', label: '高级设置', icon: Settings2 },
+  { id: 'audit', label: '审计日志', icon: FileText },
+  { id: 'advanced', label: '高级设置', icon: Sliders },
 ] as const;
 
 export function SecurityCenter(props: {

@@ -1,7 +1,15 @@
 import Placeholder from '@tiptap/extension-placeholder';
-import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import { EditorContent, useEditor, type Editor, type EditorOptions } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 
 import styles from '@/features/conversation/ui/composer/composer-editor.module.css';
 import {
@@ -14,6 +22,7 @@ import { replaceEditorRecipient, composerDocument } from './editor-recipient.js'
 import { recipientOf } from '@/shared/lib/recipient.js';
 import { filesFromClipboard, filesFromDrop } from '@/shared/lib/paste-files.js';
 import { createMentionExtension } from '@/shared/ui/mention-extension.js';
+import { useInputHistoryRecall } from './composer-history.js';
 import {
   PLAIN_TEXT_BLOCK_SEPARATOR,
   plainTextClipboard,
@@ -74,6 +83,11 @@ export function ComposerEditor(props: {
    * 回形针」同一条纪律：拦下一次粘贴却什么都不做，比不拦更糟（用户会以为粘上了）。
    */
   onFiles?: (files: readonly File[]) => void;
+  /**
+   * 这条会话里用户说过的话，按时间先后（`inputHistoryOf`）。给了就能用上下键翻，
+   * 规则见 `composer-history.ts`。
+   */
+  history?: readonly string[] | undefined;
   ref?: Ref<ComposerEditorHandle | null>;
 }) {
   const placeholderRef = useRef(props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用技能与专家');
@@ -94,15 +108,18 @@ export function ComposerEditor(props: {
     submitOnEnter: props.submitOnEnter !== false,
     sendShortcut: props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT,
   };
-  const editor = useEditor({
-    immediatelyRender: false,
-    content: composerDocument(props.text),
-    /*
-     * 粘进来怎么拆、复制出去怎么合，两端都取 `plainTextClipboard` 那一份——技能源码面
-     * 与提示词格用的是同一条规则，各写一份的下场是改一处、另外两处继续吞空行。
-     */
-    coreExtensionOptions: plainTextClipboard.coreExtensionOptions,
-    extensions: [
+  /*
+   * **交给 `useEditor` 的配置身份要稳定。** 它每次提交都按引用比较 `content`、
+   * `extensions` 的每一项与 `editorProps`，不相等就 `setOptions`——重建十几个扩展、
+   * 让 ProseMirror 做一轮视图更新。输入框随根组件每帧重渲，这三样现造的话，边看
+   * 输出边打字时每一帧都在和按键抢主线程。回调都经 `options` 这个 ref 转发，真正会
+   * 变的只有读屏标签；`content` 只在创建时用得上（之后换正文走 `setText`）。
+   */
+  const [initialContent] = useState(() => composerDocument(props.text));
+  const editorRef = useRef<Editor | null>(null);
+  const recall = useInputHistoryRecall(props.history, editorRef);
+  const extensions = useMemo(
+    () => [
       StarterKit.configure({
         heading: false,
         blockquote: false,
@@ -118,21 +135,35 @@ export function ComposerEditor(props: {
       }),
       createMentionExtension(),
     ],
-    editorProps: {
+    [],
+  );
+  const ariaLabel = props.ariaLabel;
+  const editorProps = useMemo<EditorOptions['editorProps']>(
+    () => ({
       ...plainTextClipboard.editorProps,
       attributes: {
         class: styles.editor ?? '',
         'data-composer-input': 'true',
         role: 'textbox',
         'aria-multiline': 'true',
-        ...(props.ariaLabel === undefined ? {} : { 'aria-label': props.ariaLabel }),
+        ...(ariaLabel === undefined ? {} : { 'aria-label': ariaLabel }),
       },
       handleKeyDown(_view, event) {
         // 输入法确认候选词必须先交回编辑器；补全菜单同样不能抢走这次 Enter。
         if (event.isComposing || event.keyCode === 229) {
           return false;
         }
+        /*
+         * 上下键的先后：没在翻历史时菜单优先（菜单开着时方向键是在菜单里挑）；正在翻
+         * 历史时历史优先——翻出来的那句可能自己弹出了候选菜单，让菜单接走就卡住了。
+         */
+        if (recall.browsing() && recall.onArrow(event)) {
+          return true;
+        }
         if (options.current.onKey?.(event) === true) {
+          return true;
+        }
+        if (recall.onArrow(event)) {
           return true;
         }
         /*
@@ -173,8 +204,21 @@ export function ComposerEditor(props: {
         const picked = filesFromDrop(event.dataTransfer ?? {}, Date.now());
         return takeFiles(picked, event, options.current.onFiles);
       },
-    },
+    }),
+    [ariaLabel, recall],
+  );
+  const editor = useEditor({
+    immediatelyRender: false,
+    content: initialContent,
+    /*
+     * 粘进来怎么拆、复制出去怎么合，两端都取 `plainTextClipboard` 那一份——技能源码面
+     * 与提示词格用的是同一条规则，各写一份的下场是改一处、另外两处继续吞空行。
+     */
+    coreExtensionOptions: plainTextClipboard.coreExtensionOptions,
+    extensions,
+    editorProps,
     onUpdate: ({ editor: current }) => {
+      recall.noteUpdate();
       props.onChange(current.getText({ blockSeparator: PLAIN_TEXT_BLOCK_SEPARATOR }));
       props.onCursorText?.(
         current.state.doc.textBetween(0, current.state.selection.from, '\n', ' '),
@@ -186,6 +230,9 @@ export function ComposerEditor(props: {
       );
     },
   });
+  useLayoutEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   /*
    * 显式给出类型参数。`props.ref` 是 `Ref<ComposerEditorHandle | null>`，而推断
@@ -253,6 +300,8 @@ export function ComposerEditor(props: {
   // 报一次，而外面那边正是靠它决定"要不要插一枚芯片"。
   useEffect(() => {
     if (editor !== null) {
+      // 同源 native portal 会让 EditorContent 进入另一份文档，重算 ProseMirror 的选择区根。
+      editor.view.updateRoot();
       readyRef.current?.();
     }
   }, [editor]);

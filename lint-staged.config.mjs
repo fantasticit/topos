@@ -1,6 +1,6 @@
 import { lstatSync } from 'node:fs';
 
-import { isSkillAsset } from './tools/lint-scope.mjs';
+import { isGeneratedSkillEntry, isSkillAsset } from './tools/lint-scope.mjs';
 
 /**
  * lint-staged 配置。
@@ -21,9 +21,14 @@ const dropSymlinks = (files) =>
 const dropVendored = (files) =>
   dropSymlinks(files).filter((f) => !f.includes('/node_modules/') && !isSkillAsset(f));
 
-/** 评测夹具里故意损坏的文件，prettier 解析不了；显式路径也不会走 .prettierignore。 */
+/**
+ * 评测夹具里故意损坏的文件，prettier 解析不了；显式路径也不会走 .prettierignore。
+ * 生成的技能入口也在此剔除：它的唯一写者是 `skills:sync`，格式化会让 `skills:check` 永远不过。
+ */
 const dropUnformattable = (files) =>
-  dropVendored(files).filter((f) => !f.endsWith('/eval/fixtures/c07-fix-json/broken.json'));
+  dropVendored(files).filter(
+    (f) => !f.endsWith('/eval/fixtures/c07-fix-json/broken.json') && !isGeneratedSkillEntry(f),
+  );
 
 const BATCH = 40;
 

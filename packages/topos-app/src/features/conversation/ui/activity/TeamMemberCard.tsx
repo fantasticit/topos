@@ -21,7 +21,7 @@
  * 那一段逐像素相同。两边各画一套的下场就是这次要修的毛病本身。
  */
 import { Button } from 'antd';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { CaretDown, CaretRight } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { MemberTurn } from '@/features/conversation/model/transcript/member-turns.js';
@@ -186,7 +186,7 @@ function Assignment(props: { assignment: string; id: string }) {
              * 后者照样读得出（§3.3）。
              */
             <span className={styles.taskCaret ?? ''} aria-hidden="true">
-              {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+              {open ? <CaretDown size={13} /> : <CaretRight size={13} />}
             </span>
           ) : null}
           <span className={styles.taskText ?? ''}>{headline}</span>
@@ -202,7 +202,25 @@ function Assignment(props: { assignment: string; id: string }) {
   );
 }
 
-/** 抬头那一行：**定高、永不收缩**，卡片再怎么滚它都在。 */
+/**
+ * 抬头那一行：**定高、永不收缩**，卡片再怎么滚它都在。**整行就是折叠开关。**
+ *
+ * ## 为什么是整行，而不是行尾那一枚箭头
+ *
+ * 此前 `onClick` 只挂在行尾那枚 22px 的图标按钮上，其余部分是一段死的文字。实测
+ * （Playwright 点在名字那一格上）：`data-member-collapsed` 由 `false` 到 `false`，
+ * 一次都没翻。用户报的"点了展不开"就是这一格——**箭头本身一直是好的**，亮暗两档、
+ * 引不引 `ui-material.css` 都翻得动，问题在于屏幕上看起来可点的是整行。
+ *
+ * 而这不是"多一个点击区域更方便"的锦上添花：转录里其余每一张可折叠的卡
+ * （`ProcessShell.tsx` 的 `.head`）**都是整行 `role="button"`**，行尾同样摆一枚
+ * 箭头。同一条转录里同一类东西两套交互，用户按先学会的那一套去点，什么都不会发生
+ * （`rules/ux-design-principles.md` §4.2）。所以这里照 `ProcessShell` 抄：整行
+ * `role="button"` + `tabIndex` + `aria-expanded` + Enter / 空格。
+ *
+ * 箭头随之退成**纯图形**（`aria-hidden`）：它不再是自己一个控件，只是把开合状态画出来
+ * ——而且是**换字形不旋转**（§3.3：旋转是运动，换形是状态）。
+ */
 function MemberHead(props: {
   member: TeamMemberRow;
   project: string | undefined;
@@ -212,7 +230,21 @@ function MemberHead(props: {
   const { member } = props;
   const role = roleAsideOf(member);
   return (
-    <p className={styles.meta} data-member-meta="">
+    <div
+      role="button"
+      tabIndex={0}
+      className={styles.meta}
+      data-member-meta=""
+      data-member-toggle=""
+      aria-expanded={!props.collapsed}
+      onClick={props.onToggle}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          props.onToggle();
+        }
+      }}
+    >
       <span className={styles.expertFace} aria-hidden="true">
         <AgentAvatar
           agent={member.expert}
@@ -250,17 +282,10 @@ function MemberHead(props: {
           <bdi>{props.project}</bdi>
         </span>
       )}
-      <Button
-        type="text"
-        size="small"
-        className={styles.collapseToggle ?? ''}
-        data-member-toggle=""
-        aria-expanded={!props.collapsed}
-        aria-label={props.collapsed ? '展开这位成员的执行过程' : '收起这位成员的执行过程'}
-        icon={props.collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-        onClick={props.onToggle}
-      />
-    </p>
+      <span className={styles.collapseToggle} aria-hidden="true">
+        {props.collapsed ? <CaretRight size={14} /> : <CaretDown size={14} />}
+      </span>
+    </div>
   );
 }
 
@@ -321,13 +346,22 @@ export function TeamMemberCard(props: {
       data-fail-reason={member.reason}
     >
       {/*
-       * **还在跑的那位：一条彩带绕着边框走。** 尺寸与圆角走 CSS（`.flow rect`），
-       * 这里只放结构；为什么是 SVG 的 dash 而不是转一个 conic 渐变，见那一段。
+       * **还在跑的那位：一束光绕着卡边转。**
+       *
+       * 三层各答一件事，所以是三个节点而不是一个：`.beamRing` 是绕着卡边转的那道
+       * 1px 亮线（"它在动"），`.beamInner` 是光扫过时卡内壁的辉映，`.beamBloom` 是
+       * 亮线外溢的那点雾。几何、配色、周期与"不喜欢动效的人看到什么"全在 CSS 里
+       * （`.beam` 那一段），这里只放结构。
+       *
+       * 属性名仍是 `data-member-flow`：它钉的是**"这一张还在跑"这个记号在不在**，
+       * 与这层记号长什么样无关——换一次画法就换一次钩子名，用例守的东西会跟着漂。
        */}
       {running ? (
-        <svg className={styles.flow} data-member-flow="" aria-hidden="true">
-          <rect pathLength={100} />
-        </svg>
+        <span className={styles.beam} data-member-flow="" aria-hidden="true">
+          <span className={styles.beamRing} />
+          <span className={styles.beamInner} />
+          <span className={styles.beamBloom} />
+        </span>
       ) : null}
       <MemberHead
         member={member}

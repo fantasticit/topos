@@ -232,7 +232,8 @@ describe('几组能力接到了宿主上', () => {
       'skill.read': { name: 'research', body: '# 技能' },
     });
     render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
-    await user.click(screen.getByRole('tab', { name: '技能' }));
+    // 这一页按路由懒加载（`lazy-routes.tsx`），先等它出现。
+    await user.click(await screen.findByRole('tab', { name: '技能' }));
     await waitUntil(() => document.querySelector('[data-skill-detail="research"]') !== null);
 
     await user.click(document.querySelector('[data-skill-detail="research"]')!);
@@ -364,7 +365,8 @@ describe('几组能力接到了宿主上', () => {
       'skill.write': { name: 'research' },
     });
     render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
-    await user.click(screen.getByRole('tab', { name: '技能' }));
+    // 这一页按路由懒加载（`lazy-routes.tsx`），先等它出现。
+    await user.click(await screen.findByRole('tab', { name: '技能' }));
     await waitUntil(() => document.querySelector('[data-skill-detail="research"]') !== null);
 
     await user.click(document.querySelector('[data-skill-detail="research"]')!);

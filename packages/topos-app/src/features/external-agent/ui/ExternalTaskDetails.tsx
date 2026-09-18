@@ -23,6 +23,7 @@ const FILE_STATES: Readonly<Record<string, string>> = {
 
 export function ExternalTaskDetails(props: {
   initialTab?: 'input' | 'usage' | 'context';
+  open?: boolean;
   instructionId?: string | undefined;
   port: ExternalAgentPort;
   task: ExternalTaskView;
@@ -47,7 +48,12 @@ export function ExternalTaskDetails(props: {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const { port, sessionId } = props;
-  const { task, refresh: refreshTask } = useInspectedTask(port, sessionId, props.task);
+  const { task, refresh: refreshTask } = useInspectedTask(
+    port,
+    sessionId,
+    props.task,
+    props.open !== false,
+  );
   const active = ['running', 'queued', 'awaiting-authorization'].includes(task.status);
   /*
    * **失败的原因取任务上那一份**（`task.error`），不取本地那次操作的报错：后者说的是
@@ -58,7 +64,7 @@ export function ExternalTaskDetails(props: {
   const retryText = retryTextOf(task);
   useEffect(() => {
     let disposed = false;
-    if (tab !== 'logs') {
+    if (tab !== 'logs' || props.open === false) {
       return;
     }
     void port
@@ -76,7 +82,7 @@ export function ExternalTaskDetails(props: {
     return () => {
       disposed = true;
     };
-  }, [port, sessionId, task.id, tab]);
+  }, [port, sessionId, task.id, tab, props.open]);
   const perform = async (action: () => Promise<void>) => {
     setBusy(true);
     setError('');
@@ -97,10 +103,16 @@ export function ExternalTaskDetails(props: {
     });
   return (
     <Drawer
-      open
+      open={props.open ?? true}
       title={`${task.profile.name} · ${TASK_STATUS_LABELS[task.status] ?? task.status}`}
       size="large"
       styles={{ wrapper: { maxWidth: '100vw' } }}
+      /*
+       * 关上就卸载。任务卡片那一排随根组件每帧重渲，而底层抽屉关着时默认不销毁内容：
+       * 开过一次之后，这几页（轮次、最多三十张步骤卡）在关着的状态下照样每帧重画。
+       * 代价是再打开时日志页的滚动位置不再保留——它本来就会随新日志往下走。
+       */
+      destroyOnHidden
 
       onClose={props.onClose}
     >

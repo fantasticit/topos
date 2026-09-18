@@ -80,3 +80,5 @@ export {
   type MonitorQuery,
   type ExternalMonitorItem,
 } from './monitor.js';
+
+export { createAntigravityAdapter } from './providers/antigravity.js';

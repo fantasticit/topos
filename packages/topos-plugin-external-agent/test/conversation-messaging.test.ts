@@ -7,6 +7,37 @@ import type { MessageToolHandler } from '@/message-tools.js';
 import type { ProviderTurn } from '@/ports.js';
 import { managerFixture } from '@test/manager-fixture.js';
 
+it('Antigravity 未验证消息工具接入，不创建无法注入的桥接服务', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const factory = vi.fn(async () => ({
+    url: 'http://127.0.0.1:3000/mcp',
+    token: 'test',
+    async close() {},
+  }));
+  const messaging = conversationMessaging(manager, {
+    factory,
+    async openSession() {
+      throw new Error('不应读取会话');
+    },
+  });
+  try {
+    const profile = (await readExternalConfig(fixture.docs)).profiles.find(
+      (item) => item.provider === 'antigravity',
+    )!;
+    const task = await manager.dispatch(
+      { ...fixture.request, profile, delivery: 'conversation' },
+      async () => true,
+    );
+    expect(
+      await messaging.open(task, task.queue[0]!, new AbortController().signal),
+    ).toBeUndefined();
+    expect(factory).not.toHaveBeenCalled();
+  } finally {
+    await manager.dispose();
+  }
+});
+
 it('只在源轮次结算后执行已授权目标，发布和交接的重试均不重复', async () => {
   const fixture = managerFixture();
   const messages: SessionEvent[] = [];
@@ -34,7 +65,7 @@ it('只在源轮次结算后执行已授权目标，发布和交接的重试均�
   };
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: adapter, claude: adapter, gemini: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
     openBridge: (task, instruction, signal) => messaging.open(task, instruction, signal),
     afterInstruction: (task, instruction) => messaging.drain(task, instruction),
   });

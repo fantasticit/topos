@@ -1,5 +1,5 @@
 import { Alert, Button, Checkbox, Input, Select, Space } from 'antd';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {

@@ -98,3 +98,27 @@ it('删除 RPC 绑定明确工作区，未确认不改文件，删除后快照�
     ).toBe('two');
   });
 });
+
+it('改名 RPC 回新的相对路径，快照随之更新，越界名称不落盘', async () => {
+  await withHost(async (host) => {
+    await openWorkspace(host, 'one');
+    const workspace = await host.workspaceOf('one');
+    await mkdir(path.join(workspace.scope.root, 'wiki/gen'), { recursive: true });
+    await writeFile(path.join(workspace.scope.root, 'wiki/gen/alpha.md'), '# Alpha');
+    const call = (name: string) =>
+      dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 9,
+        method: 'wiki.rename',
+        params: { workspaceId: 'one', path: 'gen/alpha.md', name },
+      });
+    expect(await call('../escaped.md')).toHaveProperty('error');
+    expect(JSON.parse(JSON.stringify(await call('beta.md')))).toHaveProperty(
+      'result.path',
+      'gen/beta.md',
+    );
+    expect((await readWikiSnapshot(workspace.scope.root)).pages).toMatchObject([
+      { path: 'gen/beta.md' },
+    ]);
+  });
+});

@@ -269,18 +269,6 @@
   }
 }
 
-/*
- * 编辑页顶上那颗「返回定时任务列表」。
- *
- * 它此前装在一个**没有任何样式的裸 `div`** 里，于是紧贴着下面表单的第一格——
- * 那一格是「名称」的标题与输入框，两者读起来像同一块东西。这一条与 `.facts`
- * 的下边距是同一个毛病的两处：`<Button>` 与 `<Card>` 自带的外边距是 0，
- * 谁把它们摞起来谁就得自己说清楚间距。
- */
-.editorBack {
-  margin-bottom: 16px;
-}
-
 .card {
   height: 100%;
 }
@@ -676,4 +664,99 @@
   min-width: 0;
   color: hsl(var(--foreground) / 0.6);
   overflow-wrap: anywhere;
+}
+
+/*
+ * ── 我的任务页顶上那一条 ─────────────────────────────────────
+ *
+ * 一句话说清这一屏做什么，底下是那个会改变「任务到底跑不跑得成」的开关。
+ * 走 `--tone-blue` 那条通道：它既不是告警也不是失败，是一件**用户可以决定**的事，
+ * 而那正是与上方琥珀色那条（后台服务在不在，一件事实）要分开的地方。
+ */
+.awake {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.awakeLead {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.awakeBand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone) / 0.08);
+}
+
+.awakeIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  color: hsl(var(--tone));
+}
+
+/*
+ * 标题与说明同处一行：这一条本来就该一眼读完。窄窗口下让它折行，
+ * 而不是把说明省略成一截读不出意思的话。
+ */
+.awakeDetail {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 0;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: hsl(var(--foreground) / 0.82);
+}
+
+.awakeDetail strong {
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+/*
+ * 编辑那张表摆进浮窗时的外壳。
+ *
+ * **外壳只许有一层。** 编辑页自己带边、带圆角、带底色（它本来是整屏上的一张卡），
+ * 而 antd 的浮窗面板也带同样三样——两层叠起来的样子是圆角处一道错位的内描边。这里让
+ * 浮窗当外壳、编辑页把自己那一层脱掉，而不是反过来：浮窗那一层还带着阴影与出入场动画，
+ * 脱掉它等于把一层浮窗画成贴在屏幕上的一块白板。
+ *
+ * **高度不由这里定。** antd 在居中档下已经给浮窗封了顶（实测 `max-height: 100vh - 48px`
+ * 落在 `.ant-modal` 上）。这里要做的只是**把那个高度传下去**：中间每一层都得是能收缩的
+ * flex 列，否则封顶停在最外层，里面那张一千五百多像素高的表照旧撑出去、被圆角裁掉一截
+ * ——第一版就是这么坏的，页脚那两行字（含保存钮）被切在屏幕外。
+ *
+ * 类名是 antd 6 的：面板叫 `.ant-modal-container`、正文叫 `.ant-modal-body`。
+ * **antd 5 的 `.ant-modal-content` 在这个版本里不存在**，照着旧文档写的那条规则不报错，
+ * 只是永远不命中。
+ */
+.editorModal :global(.ant-modal-container) {
+  overflow: hidden;
+  padding: 0;
+  border-radius: var(--radius-card);
+}
+
+.editorModal :global(.ant-modal-body),
+.editorModal [data-automation-editor-screen] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.editorModal [data-automation-editor='true'] {
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
 }

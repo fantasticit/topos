@@ -1,6 +1,6 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Button } from 'antd';
-import { Bot, ChevronRight, Plus, Sparkles, UsersRound } from 'lucide-react';
+import { CaretRight, Plus, Robot, Sparkle, UsersThree } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 
 import styles from '@/features/conversation/ui/composer/composer-plus.module.css';
@@ -10,6 +10,7 @@ import type { SummonCard } from '@/features/skill-catalog/model/index.js';
 import { listedSkills, type LaunchpadAsset } from '@/features/skill-catalog/model/index.js';
 import { cx } from '@/shared/lib/cx.js';
 import { useDismiss } from '@/shared/lib/use-dismiss.js';
+import { DocumentOverlay } from '@topos/ui/shared/ui/DocumentOverlay.js';
 import menu from '@/shared/ui/composer-menu.module.css';
 
 /**
@@ -36,8 +37,8 @@ type PlusPane = 'root' | 'skill' | 'summon-expert' | 'summon-team';
 
 /** 召唤那两档各自的样子。**一张表，两处（档位按钮与二级面板）读同一份。** */
 const SUMMON_PANES = [
-  { pane: 'summon-expert' as const, label: '专家', icon: Bot },
-  { pane: 'summon-team' as const, label: '专家团', icon: UsersRound },
+  { pane: 'summon-expert' as const, label: '专家', icon: Robot },
+  { pane: 'summon-team' as const, label: '专家团', icon: UsersThree },
 ];
 
 /**
@@ -97,77 +98,79 @@ export function ComposerPlus(props: {
           setQuery('');
         }}
       />
-      <div className={styles.flyout} hidden={pane === null}>
-        <div
-          className={cx(menu.panel, styles.categories)}
-          data-plus-menu={pane === null ? undefined : 'true'}
-        >
-          {props.renderAttachment?.(() => setOpen(null))}
-          {pane === null ? null : (
-            <>
-              <PlusEntry
-                pane="skill"
-                label="技能"
-                icon={Sparkles}
-                active={pane === 'skill'}
-                onOpen={(next) => {
-                  setPane(next);
-                  props.onOpenChange?.(true);
-                }}
-              />
-              {SUMMON_PANES.filter((entry) => cardsOf(entry.pane).length > 0).map((entry) => (
+      <DocumentOverlay anchor={root} open={pane !== null}>
+        <div className={styles.flyout}>
+          <div
+            className={cx(menu.panel, styles.categories)}
+            data-plus-menu={pane === null ? undefined : 'true'}
+          >
+            {props.renderAttachment?.(() => setOpen(null))}
+            {pane === null ? null : (
+              <>
                 <PlusEntry
-                  key={entry.pane}
-                  pane={entry.pane}
-                  label={entry.label}
-                  icon={entry.icon}
-                  active={pane === entry.pane}
+                  pane="skill"
+                  label="技能"
+                  icon={Sparkle}
+                  active={pane === 'skill'}
                   onOpen={(next) => {
                     setPane(next);
                     props.onOpenChange?.(true);
                   }}
                 />
-              ))}
-            </>
-          )}
+                {SUMMON_PANES.filter((entry) => cardsOf(entry.pane).length > 0).map((entry) => (
+                  <PlusEntry
+                    key={entry.pane}
+                    pane={entry.pane}
+                    label={entry.label}
+                    icon={entry.icon}
+                    active={pane === entry.pane}
+                    onOpen={(next) => {
+                      setPane(next);
+                      props.onOpenChange?.(true);
+                    }}
+                  />
+                ))}
+              </>
+            )}
+          </div>
+          {pane === 'skill' ? (
+            <SkillPicker
+              skills={skills}
+              query={query}
+              nested
+              onQuery={setQuery}
+              onPick={(id) => {
+                props.onPickSkill(id);
+                setOpen(null);
+                setQuery('');
+              }}
+              onManage={() => {
+                setOpen(null);
+                props.onManageSkills();
+              }}
+            />
+          ) : null}
+          {pane === 'summon-expert' || pane === 'summon-team' ? (
+            <SummonPicker
+              cards={cardsOf(pane)}
+              summoned={props.summon?.summoned ?? null}
+              query={query}
+              nested
+              onQuery={setQuery}
+              onPick={takeSummon}
+              {...(props.summon?.onClear === undefined
+                ? {}
+                : {
+                    onClear: () => {
+                      props.summon?.onClear?.();
+                      setOpen(null);
+                      setQuery('');
+                    },
+                  })}
+            />
+          ) : null}
         </div>
-        {pane === 'skill' ? (
-          <SkillPicker
-            skills={skills}
-            query={query}
-            nested
-            onQuery={setQuery}
-            onPick={(id) => {
-              props.onPickSkill(id);
-              setOpen(null);
-              setQuery('');
-            }}
-            onManage={() => {
-              setOpen(null);
-              props.onManageSkills();
-            }}
-          />
-        ) : null}
-        {pane === 'summon-expert' || pane === 'summon-team' ? (
-          <SummonPicker
-            cards={cardsOf(pane)}
-            summoned={props.summon?.summoned ?? null}
-            query={query}
-            nested
-            onQuery={setQuery}
-            onPick={takeSummon}
-            {...(props.summon?.onClear === undefined
-              ? {}
-              : {
-                  onClear: () => {
-                    props.summon?.onClear?.();
-                    setOpen(null);
-                    setQuery('');
-                  },
-                })}
-          />
-        ) : null}
-      </div>
+      </DocumentOverlay>
     </div>
   );
 }
@@ -175,7 +178,7 @@ export function ComposerPlus(props: {
 function PlusEntry(props: {
   pane: PlusPane;
   label: string;
-  icon: typeof Sparkles;
+  icon: typeof Sparkle;
   active: boolean;
   onOpen: (pane: PlusPane) => void;
 }) {
@@ -192,7 +195,7 @@ function PlusEntry(props: {
     >
       <Icon size={16} />
       <span className={menu.name}>{props.label}</span>
-      <ChevronRight size={14} className={menu.trail ?? ''} />
+      <CaretRight size={14} className={menu.trail ?? ''} />
     </Button>
   );
 }

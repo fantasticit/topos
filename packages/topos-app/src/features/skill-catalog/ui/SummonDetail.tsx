@@ -1,6 +1,6 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Button } from 'antd';
-import { Sparkles } from 'lucide-react';
+import { Sparkle } from '@phosphor-icons/react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
@@ -145,7 +145,7 @@ export function SummonDetail(props: {
               type="primary"
               htmlType="button"
               className={styles.summonBtn ?? ''}
-              icon={<Sparkles size={14} />}
+              icon={<Sparkle size={14} />}
               data-summon-do={card.id}
               onClick={() => {
                 summon(prompts[0] ?? '');

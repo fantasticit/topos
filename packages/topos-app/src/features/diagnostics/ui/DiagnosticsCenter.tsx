@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { CircleCheck, CircleHelp, CircleX, RefreshCw } from 'lucide-react';
+import { ArrowsClockwise, CheckCircle, Question, XCircle } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
@@ -84,7 +84,7 @@ export function DiagnosticsCenter(props: {
           </h3>
           <Button
             size="small"
-            icon={<RefreshCw size={13} />}
+            icon={<ArrowsClockwise size={13} />}
             loading={checking}
             data-doctor-recheck=""
             onClick={() => {
@@ -206,9 +206,9 @@ function ProbeRow(props: { name: string; title: string; ok: boolean | undefined;
 
 function probeIconOf(ok: boolean | undefined) {
   if (ok === undefined) {
-    return <CircleHelp size={15} />;
+    return <Question size={15} />;
   }
-  return ok ? <CircleCheck size={15} /> : <CircleX size={15} />;
+  return ok ? <CheckCircle size={15} /> : <XCircle size={15} />;
 }
 
 function endpointDetailOf(report: DoctorReport): string {

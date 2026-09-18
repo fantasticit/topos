@@ -1,5 +1,5 @@
 import { message } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
@@ -115,18 +115,33 @@ export function WorkspacePalette(props: {
     };
   }, [open, bridge, state.workspaceId]);
 
-  const sessions = mergeById(props.sessions, wider.sessions, (one) => one.sessionId);
-  const rows = mergeById(
-    mergeById(props.library, workspaceFiles, (one) => one.id),
-    wider.files,
-    (one) => one.id,
+  /*
+   * 两份合并按来源记住：面板随根组件每帧重渲，而文件表可能上万行——每帧合并一遍、再各
+   * 映射一遍，面板里那层记忆也跟着每帧失效。
+   */
+  const sessions = useMemo(
+    () => mergeById(props.sessions, wider.sessions, (one) => one.sessionId),
+    [props.sessions, wider.sessions],
   );
-  const files: readonly PaletteFile[] = rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    at: row.createdAt,
-    ...(row.workspaceId === undefined ? {} : { workspaceId: row.workspaceId }),
-  }));
+  const rows = useMemo(
+    () =>
+      mergeById(
+        mergeById(props.library, workspaceFiles, (one) => one.id),
+        wider.files,
+        (one) => one.id,
+      ),
+    [props.library, workspaceFiles, wider.files],
+  );
+  const files: readonly PaletteFile[] = useMemo(
+    () =>
+      rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        at: row.createdAt,
+        ...(row.workspaceId === undefined ? {} : { workspaceId: row.workspaceId }),
+      })),
+    [rows],
+  );
 
   const run = (action: PaletteAction) => {
     if (action.type === 'noop') {

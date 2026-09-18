@@ -247,3 +247,11 @@ describe('外部 Agent 参数解析：旗标格式', () => {
     );
   });
 });
+
+it('Antigravity 提供方使用 agy 命令而非 IDE 启动器', () => {
+  expect(parseExternalArgs(['upsert', 'ag', '--provider', 'antigravity'])).toMatchObject({
+    kind: 'external-agent',
+    action: 'upsert',
+    profile: { provider: 'antigravity', command: 'agy' },
+  });
+});

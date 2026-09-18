@@ -139,6 +139,14 @@ function listTool(config: AppThemeConfig): Tool {
           ...(current.scheme === undefined ? {} : { scheme: current.scheme }),
           ...(current.font === undefined ? {} : { font: current.font }),
           ...(current.typeSize === undefined ? {} : { typeSize: current.typeSize }),
+          /*
+           * **后加的四格也要报。** 与下面那条主题字段同一个理由：模型改完之后
+           * 在这里看不见自己改过什么，就会再改一遍，然后以为没生效。
+           */
+          ...(current.monoFont === undefined ? {} : { monoFont: current.monoFont }),
+          ...(current.codeSize === undefined ? {} : { codeSize: current.codeSize }),
+          ...(current.motion === undefined ? {} : { motion: current.motion }),
+          ...(current.fontSmoothing === undefined ? {} : { fontSmoothing: current.fontSmoothing }),
         },
         themes: themes.map((skin) => ({
           id: skin.id,

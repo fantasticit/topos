@@ -89,12 +89,12 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "@topos/core": "workspace:*",
-    "proper-lockfile": "4.1.2",
     "@topos/ui": "workspace:*",
     "antd": "^6.6.0",
     "dayjs": "^1.11.11",
-    "lucide-react": "^0.511.0",
+    "proper-lockfile": "4.1.2",
     "react": "19.2.8"
   },
   "devDependencies": {

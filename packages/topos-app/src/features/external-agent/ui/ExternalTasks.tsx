@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Badge, Button } from 'antd';
-import { Terminal } from 'lucide-react';
+import { Terminal } from '@phosphor-icons/react';
 import {
   TASK_STATUS_LABELS,
   type ExternalAgentPort,
@@ -13,6 +13,7 @@ import styles from './external-agent.module.css';
 
 export function ExternalTasks(props: {
   port: ExternalAgentPort;
+  connected?: boolean;
   tasks: readonly ExternalTaskView[];
   sessionId: string;
   onOpen: (sessionId: string) => void;
@@ -20,6 +21,7 @@ export function ExternalTasks(props: {
 }) {
   const [selected, setSelected] = useState<string>();
   const [overview, setOverview] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const task = props.tasks.find((item) => item.id === selected);
   if (props.tasks.length === 0 && !props.port.scopeId) {
     return null;
@@ -31,7 +33,9 @@ export function ExternalTasks(props: {
           工作区运行总览
         </Button>
       ) : null}
-      {props.port.connected?.() === false ? <p>连接已断开，显示最后收到的状态。</p> : null}
+      {(props.connected ?? props.port.connected?.()) === false ? (
+        <p>连接已断开，显示最后收到的状态。</p>
+      ) : null}
       {props.tasks.map((item) =>
         item.delivery === 'conversation' ? (
           <div key={item.id}>
@@ -39,7 +43,10 @@ export function ExternalTasks(props: {
               task={item}
               port={props.port}
               sessionId={props.sessionId}
-              onDetails={() => setSelected(item.id)}
+              onDetails={() => {
+                setSelected(item.id);
+                setDetailsOpen(true);
+              }}
             />
             {item.status === 'failed' && props.onConfigure ? (
               <Button
@@ -81,7 +88,10 @@ export function ExternalTasks(props: {
                 size="small"
                 type="text"
                 aria-label={`查看 ${item.profile.name} 执行详情`}
-                onClick={() => setSelected(item.id)}
+                onClick={() => {
+                  setSelected(item.id);
+                  setDetailsOpen(true);
+                }}
               >
                 执行详情
               </Button>
@@ -96,10 +106,12 @@ export function ExternalTasks(props: {
       )}
       {task ? (
         <ExternalTaskDetails
+          key={task.id}
+          open={detailsOpen}
           port={props.port}
           sessionId={props.sessionId}
           task={task}
-          onClose={() => setSelected(undefined)}
+          onClose={() => setDetailsOpen(false)}
         />
       ) : null}
       {overview ? (

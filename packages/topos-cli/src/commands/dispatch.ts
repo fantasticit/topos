@@ -69,7 +69,7 @@ export const USAGE = `topos ${CLI_VERSION}
     --authorize-external-task   只授权本次明确提供的外部任务；非交互调用必须显式提供。
                                 外部程序完全访问，内部工具不逐项审批，工作树不是强制沙箱。
   topos external-agent list|tasks
-  topos external-agent upsert <档案> --provider codex|claude|gemini
+  topos external-agent upsert <档案> --provider codex|claude|gemini|antigravity
     --name <名称> --command <程序> --model <模型> --enabled true|false
   topos external-agent check|remove <档案>
   topos external-agent inspect|logs|diff|cancel <任务> --session <会话>

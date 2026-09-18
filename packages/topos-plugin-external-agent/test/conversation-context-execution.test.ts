@@ -97,7 +97,7 @@ it('追加轮次执行前才读取共享历史，完整交付文本先记日志�
   };
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: adapter, claude: adapter, gemini: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
     async conversationPrompt(task, text) {
       expect([task.workspaceId, task.ownerSessionId]).toEqual(['workspace', 'owner']);
       return `${history}:${text}`;

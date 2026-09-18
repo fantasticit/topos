@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { createExternalManager } from '@/task-manager.js';
 import { conversationMessaging, type HandoffReceipt } from '@/conversation-messaging.js';
-import { readExternalConfig } from '@/config.js';
+import { readExternalConfig, upsertExternalProfile } from '@/config.js';
 import { managerFixture } from '@test/manager-fixture.js';
 import { handoffController } from '@/handoff-control.js';
 import { settleInstruction } from '@/task-work.js';
@@ -135,6 +135,13 @@ it('等待对话互斥期间的暂停在实际入队时生效', async () => {
 
 it('新目标批准后源暂停也不能创建可执行工作项或留下待执行队列', async () => {
   const f = await fixture();
+  await upsertExternalProfile(f.base.docs, {
+    id: 'gemini',
+    name: 'Gemini CLI',
+    provider: 'gemini',
+    command: 'gemini',
+    enabled: true,
+  });
   f.authorize.mockResolvedValue(true);
   const source = await f.manager.repository.patch(f.source.id, {
     handoffs: f.source.handoffs!.map((entry) => ({ ...entry, targets: ['gemini'] })),

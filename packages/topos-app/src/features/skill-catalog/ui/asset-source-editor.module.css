@@ -3,7 +3,7 @@
   max-height: min(70vh, 640px);
   overflow: auto;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: hsl(var(--card));
 }
 

@@ -1,5 +1,29 @@
 import { expect, it } from 'vitest';
 import { observeProviderEvent } from '@/observation.js';
+import { PROVIDER_CAPABILITIES } from '@/provider-capabilities.js';
+
+it('Antigravity 单独声明协议能力，不把整轮用量或未知字段当作窗口观测', () => {
+  expect(PROVIDER_CAPABILITIES).toHaveProperty('antigravity');
+  const observed = observeProviderEvent(undefined, {
+    provider: 'antigravity',
+    instructionId: 'a',
+    generation: 1,
+    at: 10,
+    event: {
+      kind: 'observation',
+      data: {
+        event: 'result',
+        result: { usage: { input_tokens: 9000 } },
+        type: 'init',
+        model: 'untrusted-shape',
+      },
+    },
+  });
+  expect(observed.latestInput).toBeUndefined();
+  expect(observed.contextUsed).toBeUndefined();
+  expect(observed.capacity).toBeUndefined();
+  expect(observed.reportedModel).toBeUndefined();
+});
 
 it('Codex 累计用量不能冒充上下文，最近输入与窗口容量分别保存', () => {
   const observed = observeProviderEvent(undefined, {

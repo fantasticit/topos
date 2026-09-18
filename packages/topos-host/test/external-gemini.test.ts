@@ -1,3 +1,4 @@
+import { handleExternalAgent } from '@/external-agent-rpc.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -16,6 +17,15 @@ it('无主模型时在当前对话@Gemini、跨Agent共享历史、恢复同一C
   });
   const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
   try {
+    await handleExternalAgent(host, 'external-agent.upsert', {
+      profile: {
+        id: 'gemini',
+        name: 'Gemini CLI',
+        provider: 'gemini',
+        command: 'gemini',
+        enabled: true,
+      },
+    });
     await host.createWorkspace('workspace');
     await host.createSession('parent', 'workspace');
     for (const [agent, text] of [

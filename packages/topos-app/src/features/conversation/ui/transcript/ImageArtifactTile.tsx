@@ -13,7 +13,7 @@
  * 按钮里**——按钮套按钮是无效的 HTML，浏览器会把它拆开，而拆法各家不同。
  */
 import { Button } from 'antd';
-import { type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview.js';
 import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
@@ -23,6 +23,7 @@ import {
   type ThumbnailView,
 } from '@/features/conversation/ui/transcript/thumbnail-source.js';
 import type { RetrievedPayload } from '@/features/library/index.js';
+import { useOnScreen } from '@/shared/lib/use-on-screen.js';
 import styles from '@/features/conversation/ui/transcript/image-artifacts.module.css';
 
 export interface ImageTileProps {
@@ -140,9 +141,26 @@ function TileBody(props: ImageTileProps & { view: ThumbnailView }) {
 }
 
 export function ImageArtifactTile(props: ImageTileProps) {
-  const view = useArtifactThumbnail(props.artifactId);
+  /*
+   * **滚到眼前才去取。** 一轮可以产出几十张图，而轨上同时看得见的只有三四张；
+   * 全部一起取买到的是一次几十兆的解码与传输，而用户一张都没看。没滚到的那些停在
+   * 骨架上——它占住最终尺寸，所以往回滚也不会有行高跳动。
+   */
+  const tile = useRef<HTMLElement | null>(null);
+  const onScreen = useOnScreen(tile);
+  /*
+   * 退路那两样一起交进去：宿主缩不出来时用原件顶上（理由见 `thumbnail-source.tsx`）。
+   * `bytes` 是产物自己报的大小，用来给那条退路封顶——**不解开这张图**，而解不开
+   * 正是走到这一档的原因。
+   */
+  const view = useArtifactThumbnail(props.artifactId, {
+    retrieve: props.onRetrieve,
+    bytes: props.bytes,
+    enabled: onScreen,
+  });
   return (
     <figure
+      ref={tile}
       className={styles.tile ?? ''}
       data-image-tile={props.artifactId}
       data-image-tile-name={props.name}

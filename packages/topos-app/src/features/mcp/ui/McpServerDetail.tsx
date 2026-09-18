@@ -1,5 +1,5 @@
 import { Alert, Button, Descriptions, Empty, Space, Tag } from 'antd';
-import { ArrowLeft, Pencil, RefreshCw, Wrench } from 'lucide-react';
+import { ArrowLeft, ArrowsClockwise, Pencil, Wrench } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
@@ -30,7 +30,7 @@ export function McpServerDetail(props: {
         actions={
           <Space wrap>
             <Button
-              icon={<RefreshCw size={14} />}
+              icon={<ArrowsClockwise size={14} />}
               loading={testAction.busy}
               disabled={testAction.busy}
               data-mcp-detail-test={props.server.id}
@@ -126,7 +126,7 @@ export function McpToolCatalog(props: {
         backDisabled={testAction.busy}
         actions={
           <Button
-            icon={<RefreshCw size={14} />}
+            icon={<ArrowsClockwise size={14} />}
             loading={testAction.busy}
             disabled={testAction.busy}
             data-mcp-tools-retest={props.server.id}

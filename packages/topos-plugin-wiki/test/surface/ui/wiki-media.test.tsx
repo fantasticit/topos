@@ -108,6 +108,97 @@ it('文章区分图片、二进制与纯文本并解析站内链接和锚点', a
     expect(view.container.querySelector('article')).not.toBeNull();
   }
 });
+/**
+ * jsdom 里造一次**带坐标的**指针事件。
+ *
+ * 两处都绕不开：`window.PointerEvent` 在 jsdom 里不存在，于是 `fireEvent.pointerDown`
+ * 造出来的事件**没有 `clientX`**（位移全成 `NaN`）；而 `getBoundingClientRect` 恒为
+ * 高度 0，画布的像素↔单位换算会当场判定「量不出来」而整体不响应。
+ */
+function pointer(target: Element, type: string, x: number, y: number): void {
+  const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+  Object.defineProperty(event, 'pointerId', { value: 1 });
+  act(() => {
+    target.dispatchEvent(event);
+  });
+}
+
+function stubCanvasBox() {
+  const box = {
+    left: 0,
+    top: 0,
+    width: 760,
+    height: 520,
+    right: 760,
+    bottom: 520,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  } as DOMRect;
+  return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(box);
+}
+
+const graphSnapshot = buildWikiSnapshot([
+  { path: 'gen/a.md', text: '# A\n[[b]]' },
+  { path: 'gen/b.md', text: '# B' },
+]);
+
+function transformOf(container: HTMLElement): string {
+  return container.querySelector('[data-wiki-canvas] > g')?.getAttribute('transform') ?? '';
+}
+
+it('关系图可平移、缩放并复位；拖动画布不当成一次选择', () => {
+  const box = stubCanvasBox();
+  try {
+    const onSelect = vi.fn();
+    const { container } = render(
+      <WikiGraph snapshot={graphSnapshot} selected="gen/a.md" onSelect={onSelect} />,
+    );
+    const canvas = container.querySelector('[data-wiki-canvas]')!;
+    const rest = transformOf(container);
+    pointer(canvas, 'pointerdown', 100, 100);
+    pointer(canvas, 'pointermove', 160, 130);
+    pointer(canvas, 'pointerup', 160, 130);
+    const panned = transformOf(container);
+    expect(panned).not.toBe(rest);
+    fireEvent.click(screen.getByRole('button', { name: '放大' }));
+    const zoomedIn = transformOf(container);
+    expect(zoomedIn).not.toBe(panned);
+    fireEvent.click(screen.getByRole('button', { name: '缩小' }));
+    expect(transformOf(container)).not.toBe(zoomedIn);
+    fireEvent.click(screen.getByRole('button', { name: '复位' }));
+    expect(transformOf(container)).toBe(rest);
+    expect(onSelect).not.toHaveBeenCalled();
+  } finally {
+    box.mockRestore();
+  }
+});
+
+it('拖动节点改变它的位置，且这一下不算打开页面', () => {
+  const box = stubCanvasBox();
+  try {
+    const onSelect = vi.fn();
+    const { container } = render(
+      <WikiGraph snapshot={graphSnapshot} selected="gen/a.md" onSelect={onSelect} />,
+    );
+    const canvas = container.querySelector('[data-wiki-canvas]')!;
+    const nodeOf = () => container.querySelector('[data-wiki-node="gen/b.md"]')!;
+    const before = nodeOf().getAttribute('transform');
+    pointer(nodeOf(), 'pointerdown', 200, 200);
+    pointer(canvas, 'pointermove', 260, 240);
+    pointer(canvas, 'pointerup', 260, 240);
+    expect(nodeOf().getAttribute('transform')).not.toBe(before);
+    fireEvent.click(nodeOf());
+    expect(onSelect).not.toHaveBeenCalled();
+    pointer(nodeOf(), 'pointerdown', 260, 240);
+    pointer(canvas, 'pointerup', 260, 240);
+    fireEvent.click(nodeOf());
+    expect(onSelect).toHaveBeenCalledWith('gen/b.md');
+  } finally {
+    box.mockRestore();
+  }
+});
+
 it('关系图支持键盘和鼠标跳转', () => {
   const snapshot = buildWikiSnapshot([
     { path: 'gen/a.md', text: '# A\n[[b]]' },

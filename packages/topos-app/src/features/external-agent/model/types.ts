@@ -1,7 +1,7 @@
 export interface ExternalProfile {
   readonly id: string;
   readonly name: string;
-  readonly provider: 'codex' | 'claude' | 'gemini';
+  readonly provider: 'codex' | 'claude' | 'gemini' | 'antigravity';
   readonly command: string;
   readonly enabled: boolean;
   readonly model?: string;
@@ -202,9 +202,11 @@ export const EXTERNAL_PROVIDER_NAMES = {
   codex: 'Codex',
   claude: 'Claude Code',
   gemini: 'Gemini CLI',
+  antigravity: 'Antigravity CLI',
 } as const;
 export const EXTERNAL_PROVIDER_GUIDES = {
   codex: 'https://developers.openai.com/codex/cli',
   claude: 'https://code.claude.com/docs/en/quickstart',
   gemini: 'https://geminicli.com/docs/get-started/authentication/',
+  antigravity: 'https://antigravity.google/docs/cli/install/',
 } as const;

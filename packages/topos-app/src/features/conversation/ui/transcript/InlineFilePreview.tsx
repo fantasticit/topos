@@ -1,13 +1,13 @@
 import { Button } from 'antd';
 import {
-  ChevronRight,
-  FileCode2,
+  CaretRight,
+  FileCode,
+  FileDashed,
   FileImage,
-  FileQuestion,
   FileText,
-  PanelRight,
-} from 'lucide-react';
-import { type ReactNode } from 'react';
+  Sidebar,
+} from '@phosphor-icons/react';
+import { useMemo, type ReactNode } from 'react';
 
 import { formatBytes } from '@/features/conversation/model/transcript/transcript-model.js';
 import {
@@ -45,10 +45,10 @@ function iconOf(mode: PreviewMode): ReactNode {
     return <FileImage size={14} />;
   }
   if (mode === 'text') {
-    return <FileCode2 size={14} />;
+    return <FileCode size={14} />;
   }
   if (mode === 'degraded') {
-    return <FileQuestion size={14} />;
+    return <FileDashed size={14} />;
   }
   return <FileText size={14} />;
 }
@@ -119,6 +119,9 @@ export function InlineFilePreview(props: {
   const open = phase === 'expanded' || phase === 'failed';
   /** 「差异」那一档只有在真有前一版时才存在——新增的文件没有可比的对象。 */
   const diffing = previous !== null && tab === 'diff';
+  // 解码按内容记住：这张卡随根组件每帧重渲，而内容一次加载整体替换。
+  const beforeText = useMemo(() => (diffing ? textOf(previous) : ''), [diffing, previous]);
+  const afterText = useMemo(() => (diffing ? textOf(payload) : ''), [diffing, payload]);
   return (
     <div
       className={styles.card ?? ''}
@@ -168,7 +171,7 @@ export function InlineFilePreview(props: {
              * `data-inline-file-chevron` 判据，用例不必去读样式表。
              */}
             <span className={styles.chevronIcon}>
-              <ChevronRight size={14} />
+              <CaretRight size={14} />
             </span>
             <span className={styles.chevronGlyph}>{open ? '\u25BE' : '\u25B8'}</span>
           </span>
@@ -190,7 +193,7 @@ export function InlineFilePreview(props: {
           title="在右侧预览栏中放大查看"
           data-artifact-open={props.artifactId}
           data-inline-file-zoom={props.artifactId}
-          icon={<PanelRight size={14} />}
+          icon={<Sidebar size={14} />}
           onClick={view.openSide}
         />
       )}
@@ -226,7 +229,7 @@ export function InlineFilePreview(props: {
               <>
                 {previous === null ? null : <TabRow active={tab} onPick={view.setTab} />}
                 {diffing ? (
-                  <DiffView before={textOf(previous)} after={textOf(payload)} textual={textual} />
+                  <DiffView before={beforeText} after={afterText} textual={textual} />
                 ) : null}
                 {diffing || shown === null ? null : (
                   <LibraryPreviewBody item={shown} mode={mode} name={props.name} />

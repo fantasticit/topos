@@ -1,24 +1,24 @@
 import { Button, Popover } from 'antd';
 import type { ReactNode } from 'react';
 import {
-  AlertCircle,
+  Books,
+  CaretDown,
+  ChatCircleDots,
   Check,
-  ChevronDown,
-  CircleCheck,
+  CheckCircle,
+  CircleNotch,
   Clock,
-  LayoutGrid,
-  Library,
-  ListFilter,
-  ListTodo,
-  Loader,
-  MessageCircleQuestion,
-  PanelLeft,
+  FunnelSimple,
+  GearSix,
+  ListChecks,
+  MagnifyingGlass,
+  NotePencil,
   Plus,
-  SquarePen,
-  Search,
-  Settings,
-} from 'lucide-react';
-import { useState, type ComponentType } from 'react';
+  SidebarSimple,
+  SquaresFour,
+  WarningCircle,
+} from '@phosphor-icons/react';
+import { useMemo, useState, type ComponentType } from 'react';
 
 import { type AppAction, type AppState } from '@/app/composition/app-state.js';
 import { type UiSession } from '@/features/conversation/model/index.js';
@@ -43,9 +43,9 @@ import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 import { SidebarTooltip } from './SidebarTooltip.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
-  library: Library,
+  library: Books,
   'expert-skills': ExpertIcon,
-  catalog: LayoutGrid,
+  catalog: SquaresFour,
 };
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
@@ -99,8 +99,11 @@ export function AppSidebar(props: {
    * 搜的是任务、命令、我的文件与工作区，且不受列表截断影响。两个入口并存时，用户在窄的
    * 那个里搜不到东西，不会想到还有宽的那个。
    */
-  const matched = state.sessions.filter(
-    (session) => phaseFilter === 'all' || session.phase === phaseFilter,
+  // 筛选与排序按清单记住：侧栏随根组件每帧重渲，而清单在绝大多数帧上不换身份。
+  const matched = useMemo(
+    () =>
+      state.sessions.filter((session) => phaseFilter === 'all' || session.phase === phaseFilter),
+    [state.sessions, phaseFilter],
   );
   /*
    * **新的排最上面，而且截断要留新的那一头。**
@@ -113,7 +116,7 @@ export function AppSidebar(props: {
    * ——那时协议不带时间，而"内存里的按创建先后、盘上恢复的按 id 字典序"这种
    * 上游顺序一旦被全量重列（归档就会），刚建的任务就掉到了最下面。
    */
-  const newestFirst = byRecency(matched);
+  const newestFirst = useMemo(() => byRecency(matched), [matched]);
   const sessions = showAllSessions ? newestFirst : newestFirst.slice(0, SESSION_LIST_LIMIT);
   return (
     <>
@@ -165,7 +168,7 @@ export function AppSidebar(props: {
                         aria-hidden="true"
                         draggable={false}
                       />
-                      <PanelLeft
+                      <SidebarSimple
                         className={styles.togglePanel}
                         data-toggle-layer="panel"
                         size={16}
@@ -188,7 +191,7 @@ export function AppSidebar(props: {
                   aria-label="搜索任务、文件与命令"
                   aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.openCommandPalette)}
                   title={`搜索任务、文件与命令${paletteShortcut === '' ? '' : `（${paletteShortcut}）`}`}
-                  icon={<Search size={16} />}
+                  icon={<MagnifyingGlass size={16} />}
                   onClick={() => dispatch({ type: 'open-palette' })}
                 />
               )}
@@ -207,10 +210,11 @@ export function AppSidebar(props: {
                 data-nav="new"
                 data-active={String(state.route === 'launchpad')}
                 data-new-task="true"
-                data-icon="lucide"
                 aria-label="新建任务"
                 aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.newTask)}
-                icon={<SquarePen size={16} />}
+                icon={
+                  <NotePencil size={16} weight={state.route === 'launchpad' ? 'fill' : 'regular'} />
+                }
                 onClick={() => {
                   props.onNew?.();
                   dispatch({ type: 'route', route: 'launchpad' });
@@ -306,9 +310,8 @@ export function AppSidebar(props: {
                   htmlType="button"
                   className={styles.navBtn ?? ''}
                   data-collapsed-tasks="true"
-                  data-icon="lucide"
                   aria-label="任务列表"
-                  icon={<ListTodo size={16} />}
+                  icon={<ListChecks size={16} />}
                 />
               </Popover>
             ) : null}
@@ -340,7 +343,7 @@ export function AppSidebar(props: {
                         工作区 ({props.workspaces.length}) · 任务 ({matched.length}
                         {phaseFilter === 'all' ? '' : `/${String(state.sessions.length)}`})
                       </span>
-                      <ChevronDown
+                      <CaretDown
                         size={14}
                         className={tasksCollapsed ? styles.sectionChevronCollapsed : undefined}
                       />
@@ -389,7 +392,7 @@ export function AppSidebar(props: {
                         title="筛选任务状态"
                         data-session-filter-toggle="true"
                         data-filter-active={String(phaseFilter !== 'all')}
-                        icon={<ListFilter size={14} />}
+                        icon={<FunnelSimple size={14} />}
                       />
                     </Popover>
                   </div>
@@ -440,7 +443,9 @@ export function AppSidebar(props: {
                 type="text"
                 data-open-settings="true"
                 aria-label="设置"
-                icon={<Settings size={16} />}
+                icon={
+                  <GearSix size={16} weight={state.route === 'settings' ? 'fill' : 'regular'} />
+                }
                 onClick={() => {
                   dispatch({ type: 'open-settings' });
                 }}
@@ -543,7 +548,6 @@ function NavButton(props: {
         block={!props.collapsed}
         className={nav.item ?? ''}
         data-nav={props.id}
-        data-icon="lucide"
         data-active={String(props.active)}
         aria-label={label}
         icon={<Icon size={16} />}
@@ -561,12 +565,12 @@ const SESSION_FILTERS: readonly {
   Icon: ComponentType<{ size?: number }>;
   tone: 'slate' | 'blue' | 'amber' | 'rose' | 'green';
 }[] = [
-  { value: 'all', label: '全部状态', Icon: ListFilter, tone: 'slate' },
-  { value: 'running', label: '进行中', Icon: Loader, tone: 'blue' },
+  { value: 'all', label: '全部状态', Icon: FunnelSimple, tone: 'slate' },
+  { value: 'running', label: '进行中', Icon: CircleNotch, tone: 'blue' },
   { value: 'queued', label: '排队中', Icon: Clock, tone: 'blue' },
-  { value: 'needs-input', label: '待确认', Icon: MessageCircleQuestion, tone: 'amber' },
-  { value: 'error', label: '失败', Icon: AlertCircle, tone: 'rose' },
-  { value: 'idle', label: '可继续', Icon: CircleCheck, tone: 'green' },
+  { value: 'needs-input', label: '待确认', Icon: ChatCircleDots, tone: 'amber' },
+  { value: 'error', label: '失败', Icon: WarningCircle, tone: 'rose' },
+  { value: 'idle', label: '可继续', Icon: CheckCircle, tone: 'green' },
 ];
 
 /**

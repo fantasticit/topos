@@ -10,7 +10,7 @@
   margin: 0 auto 6px;
   padding: 8px;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: hsl(var(--card));
 }
 
@@ -42,17 +42,18 @@
 }
 
 .list::-webkit-scrollbar-thumb {
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: hsl(var(--subtle));
 }
 
 .row {
+  transition: background-color var(--motion);
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 36px;
   padding: 5px 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
   cursor: grab;
 }
 
@@ -98,11 +99,14 @@
 }
 
 .action {
+  transition:
+    color var(--motion),
+    border-color var(--motion);
   width: 22px;
   height: 22px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   background: transparent;
   color: hsl(var(--subtle));
   line-height: 1;

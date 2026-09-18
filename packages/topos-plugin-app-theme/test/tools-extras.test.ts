@@ -176,6 +176,28 @@ describe('theme_save', () => {
     expect(readUserSkin(one.home, DRAFT.id)?.radius).toEqual({ card: 4 });
   });
 
+  it('壁纸构图跟着一起落盘，并且说进了入参模式——不说的话模型不知道有这几个字段', async () => {
+    const one = harness();
+
+    await call(one, THEME_SAVE_TOOL_NAME, {
+      ...DRAFT,
+      heroComposition: { focusX: 0.22, focusY: 0.17 },
+    });
+
+    expect(readUserSkin(one.home, DRAFT.id)?.heroComposition).toEqual({
+      focusX: 0.22,
+      focusY: 0.17,
+    });
+    /*
+     * **接线的另一半在工具定义里**：本仓出过「有实现、有用例、有导出、全仓零调用者」。
+     * 一个模型看不见的字段，与没有这个字段是同一件事。
+     */
+    const described = JSON.stringify(one.tools[THEME_SAVE_TOOL_NAME]?.inputSchema);
+    expect(described).toContain('heroComposition');
+    expect(described).toContain('focusX');
+    expect(described).toContain('safeArea');
+  });
+
   it('对比度不够的主题写不下去，且说得出低到多少', async () => {
     const one = harness();
 

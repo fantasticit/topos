@@ -50,7 +50,7 @@ it('安全边界由原 Agent 只读总结，新轮恢复摘要但不复用旧原
   };
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: adapter, claude: adapter, gemini: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
     beforeInstruction: (task, instruction, signal) =>
       continuationPreparation(
         manager,

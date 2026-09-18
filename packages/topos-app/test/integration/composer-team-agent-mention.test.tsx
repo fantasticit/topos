@@ -58,6 +58,16 @@ function composer(onSend = vi.fn()) {
   };
 }
 
+/*
+ * **浮层查 `baseElement`，不查 `container`。**
+ *
+ * 菜单与面板现在经 `DocumentOverlay` portal 到 `document.body`——那是浮层该待的地方
+ * （逃出祖先的裁剪与层叠上下文），antd 自己的 Dropdown 一直如此。`view.container`
+ * 只是挂载节点，portal 出去的东西不在它里面，于是这些查询一律落空。
+ *
+ * 改成 `baseElement`（RTL 的文档级作用域）**不是放宽**：元素仍必须存在、仍必须能从这次
+ * 渲染的文档里查到；断言「不存在」的那几条作用域反而更大了，更严不更松。
+ */
 describe('任务内继续点名当前小队成员', () => {
   it.each([
     [0, 'agent', 'codex'],
@@ -82,44 +92,44 @@ describe('任务内继续点名当前小队成员', () => {
         }}
       />,
     );
-    await userEvent.click(view.container.querySelector('[data-composer-input]')!);
+    await userEvent.click(view.baseElement.querySelector('[data-composer-input]')!);
     await userEvent.keyboard(`@${'{ArrowDown}'.repeat(Number(steps))}{Enter}`);
     await waitFor(() => {
       expect(
-        view.container.querySelector(`[data-mention-kind="${kind}"][data-mention-id="${id}"]`),
+        view.baseElement.querySelector(`[data-mention-kind="${kind}"][data-mention-id="${id}"]`),
       ).not.toBeNull();
     });
   });
 
   it('输入 @ 后列出执行成员、中文名与已配置的本机运行环境，不把协调者列为执行成员', async () => {
     const { view } = composer();
-    const input = view.container.querySelector('[data-composer-input]') as HTMLElement;
+    const input = view.baseElement.querySelector('[data-composer-input]') as HTMLElement;
     input.focus();
     await userEvent.keyboard('@');
 
-    const developer = view.container.querySelector('[data-agent-id="slide-developer"]');
+    const developer = view.baseElement.querySelector('[data-agent-id="slide-developer"]');
     expect(developer?.getAttribute('data-agent-display-name')).toBe('幻灯片开发');
     expect(developer?.getAttribute('data-execution-provider')).toBe('claude-code');
     expect(developer?.querySelector('[data-agent-product-icon="claude-code"]')).not.toBeNull();
-    expect(view.container.querySelector('[data-agent-id="slide-reviewer"]')).not.toBeNull();
-    expect(view.container.querySelector('[data-agent-id="topos-coordinator"]')).toBeNull();
+    expect(view.baseElement.querySelector('[data-agent-id="slide-reviewer"]')).not.toBeNull();
+    expect(view.baseElement.querySelector('[data-agent-id="topos-coordinator"]')).toBeNull();
   });
 
   it('选择成员后插入现有 expert 提及并随本轮消息发送', async () => {
     const { view, onSend } = composer();
-    const input = view.container.querySelector('[data-composer-input]') as HTMLElement;
+    const input = view.baseElement.querySelector('[data-composer-input]') as HTMLElement;
     input.focus();
     await userEvent.keyboard('@');
-    await userEvent.click(view.container.querySelector('[data-agent-id="slide-developer"]')!);
+    await userEvent.click(view.baseElement.querySelector('[data-agent-id="slide-developer"]')!);
 
     await waitFor(() => {
       expect(
-        view.container.querySelector(
+        view.baseElement.querySelector(
           '[data-mention-kind="expert"][data-mention-id="slide-developer"]',
         ),
       ).not.toBeNull();
     });
-    await userEvent.click(view.container.querySelector('[data-composer-send="send"]')!);
+    await userEvent.click(view.baseElement.querySelector('[data-composer-send="send"]')!);
     /*
      * **标识与名字一起写出去。** 只写标识的话，名字在序列化那一步就没了：之后任何一处
      * 想把它画回芯片、或收成人话（归档列表、命令面板、读屏），拿到的都只有

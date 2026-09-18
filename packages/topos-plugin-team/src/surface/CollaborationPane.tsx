@@ -1,5 +1,5 @@
 import { Alert, Tooltip } from 'antd';
-import { Bot, Cloud, MessageSquare, Settings, Terminal, UsersRound } from 'lucide-react';
+import { ChatText, Cloud, GearSix, Robot, Terminal, UsersThree } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 import type { ComposerSendShortcut } from '@topos/ui/composer-shortcut.js';
@@ -50,7 +50,7 @@ const COORDINATOR: CollaborationExpert = {
 
 function NavButton(props: {
   readonly active: boolean;
-  readonly icon: typeof Bot;
+  readonly icon: typeof Robot;
   readonly label: string;
   readonly count?: number | undefined;
   readonly onClick: () => void;
@@ -219,20 +219,20 @@ export function CollaborationPane(props: {
           <nav aria-label="协作中心">
             <NavButton
               active={navView === 'chat'}
-              icon={MessageSquare}
+              icon={ChatText}
               label="项目群聊"
               onClick={() => setView('chat')}
             />
             <NavButton
               active={navView === 'agents'}
-              icon={Bot}
+              icon={Robot}
               label="Agent"
               count={catalogAgentCount}
               onClick={() => setView('agents')}
             />
             <NavButton
               active={navView === 'teams'}
-              icon={UsersRound}
+              icon={UsersThree}
               label="Agent 小队"
               count={teams.length}
               onClick={() => setView('teams')}
@@ -259,7 +259,7 @@ export function CollaborationPane(props: {
             disabled={props.onSettings === undefined}
             onClick={props.onSettings}
           >
-            <Settings size={15} />
+            <GearSix size={15} />
             协作设置
           </button>
         </aside>

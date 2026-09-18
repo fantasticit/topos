@@ -1,8 +1,48 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { createAntigravityAdapter } from '@/providers/antigravity.js';
+import { readExternalConfig } from '@/config.js';
 import { generateSummary, SummaryFailure } from '@/continuation-summary.js';
 import { createExternalManager } from '@/task-manager.js';
 import type { ProviderTurn } from '@/ports.js';
 import { managerFixture } from '@test/manager-fixture.js';
+
+it('Antigravity 没有摘要隔离能力时拒绝摘要请求，不启动无限制进程', async () => {
+  const fixture = managerFixture();
+  const launch = vi.fn(async () => {
+    throw new Error('不得启动进程');
+  });
+  const adapter = createAntigravityAdapter({ launch, async dispose() {} }, {});
+  const manager = createExternalManager({
+    ...fixture.options,
+    adapters: { ...fixture.options.adapters, antigravity: adapter },
+  });
+  const profile = (await readExternalConfig(fixture.docs)).profiles.find(
+    (item) => item.provider === 'antigravity',
+  )!;
+  const task = await manager.dispatch({ ...fixture.request, profile }, async () => true);
+  try {
+    await expect(
+      generateSummary(
+        manager,
+        task,
+        {
+          id: 'summary',
+          at: 1,
+          sourceSessionId: 'native',
+          sourceGeneration: 0,
+          completedTurns: 12,
+          coveredThroughSeq: 0,
+          status: 'summarizing',
+          reason: 'periodic',
+        },
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow();
+    expect(launch).not.toHaveBeenCalled();
+  } finally {
+    await manager.dispose();
+  }
+});
 
 it('格式修复最多一次，失败仍保留两次摘要的用量', async () => {
   const fixture = managerFixture();
@@ -20,7 +60,7 @@ it('格式修复最多一次，失败仍保留两次摘要的用量', async () =
   };
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: adapter, claude: adapter, gemini: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
   });
   const task = await manager.dispatch(fixture.request, async () => true);
   try {
@@ -60,7 +100,7 @@ it('摘要进程输出部分正文后抛错，部分输出与失败事实仍然�
   };
   const manager = createExternalManager({
     ...fixture.options,
-    adapters: { codex: adapter, claude: adapter, gemini: adapter },
+    adapters: { codex: adapter, claude: adapter, gemini: adapter, antigravity: adapter },
   });
   const task = await manager.dispatch(fixture.request, async () => true);
   try {

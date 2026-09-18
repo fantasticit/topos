@@ -64,6 +64,7 @@
  * 与能力块那张中性卡摆在同一页时，边框是唯一能在一眼之内把两者分开的东西。
  */
 .card {
+  transition: opacity var(--motion);
   display: flex;
   flex-direction: column;
   gap: var(--card-section-gap);

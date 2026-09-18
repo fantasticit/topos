@@ -6,6 +6,7 @@ const require = createRequire(
 const { chromium } = require('playwright');
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 const results = [];
+const prefix = process.argv[2] === 'integration' ? 'integration' : 'implementation';
 for (const [name, view, scheme, width, offline] of [
   ['participants-light', '', 'light', 1200, false],
   ['participants-dark', '', 'dark', 1200, false],
@@ -24,7 +25,7 @@ for (const [name, view, scheme, width, offline] of [
   await page.getByRole('button').first().waitFor();
   await page.evaluate(() => globalThis.document.fonts.ready);
   await page.screenshot({
-    path: fileURLToPath(new URL(`implementation-${name}.png`, import.meta.url)),
+    path: fileURLToPath(new URL(`${prefix}-${name}.png`, import.meta.url)),
     fullPage: true,
     animations: 'disabled',
   });

@@ -147,6 +147,8 @@ describe('从插件页点到输入框（整条链）', () => {
     render(<App initial={{ ...initialState(), route: 'connectors' }} />);
 
     // 插件档不是缺省档，先切过去——那也是用户真实的路径。
+    // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
+    await vi.waitFor(() => expect(document.querySelector('[data-tab="plugins"]')).not.toBeNull());
     await user.click(document.querySelector('[data-tab="plugins"]')!);
     await user.click(document.querySelector('[data-plugin-develop="true"]')!);
 

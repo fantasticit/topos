@@ -131,3 +131,29 @@ describe('转录只剩后半段时', () => {
     expect(sessionTitleOf(session('s1'), userTurns('刚发出去的第一句'))).toBe('刚发出去的第一句');
   });
 });
+
+/*
+ * **同一条任务、同一个标题，就得是同一个对象。**
+ *
+ * 侧栏的任务行是 `memo` 过的，靠的是 `session` 的身份。这一步每次渲染都现造一份
+ * `{ ...session, preview }` 的话，任何一条会话的任何一帧都会让全部任务行重画——
+ * 那正是「任务较多时整个 app 页面也卡」的一半根因（另一半见 `SidebarSessionRow`）。
+ */
+describe('派生结果的身份', () => {
+  it('输入与标题都没变时，两次调用给出同一个对象', () => {
+    const sessions = [session('s1'), session('s2', '整理周报')];
+    const transcripts = { s1: userTurns('帮我改个 bug') };
+    const first = titledSessions(sessions, transcripts);
+    const second = titledSessions(sessions, { s1: userTurns('帮我改个 bug') });
+    expect(second[0]).toBe(first[0]);
+    expect(second[1]).toBe(first[1]);
+  });
+
+  it('标题变了就给新对象，界面才看得到变化', () => {
+    const sessions = [session('s1')];
+    const first = titledSessions(sessions, {});
+    const second = titledSessions(sessions, { s1: userTurns('帮我改个 bug') });
+    expect(second[0]).not.toBe(first[0]);
+    expect(second[0]?.preview).toBe('帮我改个 bug');
+  });
+});

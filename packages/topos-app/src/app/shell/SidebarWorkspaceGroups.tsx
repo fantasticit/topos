@@ -1,11 +1,13 @@
 import { Button, Dropdown, Input } from 'antd';
-import { Folder, FolderOpen, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { DotsThree, Folder, FolderOpen, Pencil, Plus, Trash } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { SidebarSessionRow } from '@/features/conversation/index.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
+import { useMinuteNow } from '@/shared/lib/use-minute-now.js';
 import { messageOf } from '@/shared/lib/report-error.js';
 import styles from '@/shared/ui/sidebar.module.css';
 
@@ -37,6 +39,16 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
   const [draftName, setDraftName] = useState('');
   const [pending, setPending] = useState<'rename' | 'remove' | null>(null);
   const [dialogError, setDialogError] = useState('');
+  /*
+   * 两个处理器上游每次渲染都现造（闭包里带着当次的状态），直接往下传会让每一行的
+   * `memo` 白做。身份在这里钉住，行为仍取最新一次（理由见 `SidebarSessionRow`）。
+   */
+  const onSelectSession = useStableCallback(props.onSelectSession);
+  const now = useMinuteNow();
+  const archiveSession = useStableCallback((sessionId: string) =>
+    props.onArchiveSession?.(sessionId),
+  );
+  const onArchiveSession = props.onArchiveSession === undefined ? undefined : archiveSession;
   const groups = workspaceGroupsOf(props.workspaces, props.sessions).filter(
     (group) => !props.hideEmpty || group.sessions.length > 0,
   );
@@ -111,7 +123,7 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
                       className={styles.workspaceAction ?? ''}
                       data-sidebar-workspace-menu={workspace.id}
                       aria-label="更多工作区操作"
-                      icon={<MoreHorizontal size={14} />}
+                      icon={<DotsThree size={14} />}
                     />
                   </Dropdown>
                 ) : null}
@@ -123,8 +135,9 @@ export function SidebarWorkspaceGroups(props: WorkspaceGroupsProps) {
                       key={session.sessionId}
                       session={session}
                       current={session.sessionId === props.currentSessionId}
-                      onClick={() => props.onSelectSession(session)}
-                      onArchive={props.onArchiveSession}
+                      onSelect={onSelectSession}
+                      now={now}
+                      onArchive={onArchiveSession}
                     />
                   ))}
                 </div>
@@ -279,7 +292,7 @@ function workspaceMenuItems(props: WorkspaceGroupsProps) {
             key: 'remove',
             label: <span data-workspace-action="remove">从列表中移除</span>,
             danger: true,
-            icon: <Trash2 size={14} />,
+            icon: <Trash size={14} />,
           },
         ]),
   ];

@@ -1,5 +1,5 @@
 import { Button, Input } from 'antd';
-import { Folder } from 'lucide-react';
+import { Folder } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { canPickFolderPath, pickFolderPath } from '@/platform/desktop/pick-folder.js';
 import { pathTail } from '@/features/conversation/model/composer/external-grant.js';

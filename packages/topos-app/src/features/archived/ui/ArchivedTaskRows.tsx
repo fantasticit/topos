@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { Folder, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowCounterClockwise, Folder, Trash } from '@phosphor-icons/react';
 
 import {
   archivedTitleOf,
@@ -29,22 +29,25 @@ function metaOf(row: ArchivedTaskRow): string {
   return parts.join(' · ');
 }
 
+/*
+ * 格式器建一次反复用：每一行要调两次，而设置浮层开着时整页随根组件每帧重渲——现建一个
+ * 格式器要二十来微秒，一千条归档就是每帧四十毫秒。
+ */
+const DATE_TIME = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+const DATE = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+
 function dateTimeOf(value: number): string {
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(value));
+  return DATE_TIME.format(new Date(value));
 }
 
 function dateOf(value: number): string {
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date(value));
+  return DATE.format(new Date(value));
 }
 
 function ArchivedRow(props: {
@@ -68,8 +71,18 @@ function ArchivedRow(props: {
    * 读屏软件会把花括号一个字符一个字符念出来。
    */
   const spoken = mentionPlainText(shown.text);
+  /*
+   * **这一批行是等宿主答完才出现的**：`ArchivedTasksPane` 在 `loading` 为真时画的是
+   * 骨架，`port.list()` 回来之后这些行才第一次进 DOM。样式与 `:nth-child` 错峰住在
+   * `ui-material.css`，这里只标记。
+   *
+   * **搜索与行内动作都不会重放**：搜索只在本地滤 `page.tasks`，留下的行按 `sessionId`
+   * 复用同一个节点；恢复 / 删除之后那次重取走的是 `silent` 那一档（不掀骨架），列表
+   * 一直挂着。真正重放的只有两种情形——切换范围（中间隔着骨架，那是新的一批）和清空
+   * 一次无匹配的搜索（列表确实是重新出现的）。
+   */
   return (
-    <div className={styles.row} data-testid={`archived-row-${row.sessionId}`}>
+    <div className={styles.row} data-enter="true" data-testid={`archived-row-${row.sessionId}`}>
       <span className={styles.who}>
         <span className={styles.name} data-untitled={String(shown.untitled)}>
           <MentionText text={shown.text} />
@@ -88,7 +101,7 @@ function ArchivedRow(props: {
           className={styles.iconBtn ?? ''}
           aria-label={`永久删除任务：${spoken}`}
           disabled={props.busy}
-          icon={<Trash2 size={14} />}
+          icon={<Trash size={14} />}
           onClick={() => {
             props.onRemove(row);
           }}
@@ -97,7 +110,7 @@ function ArchivedRow(props: {
           htmlType="button"
           aria-label={`恢复任务：${spoken}`}
           disabled={props.busy}
-          icon={<RotateCcw size={14} />}
+          icon={<ArrowCounterClockwise size={14} />}
           onClick={() => {
             props.onRestore(row);
           }}

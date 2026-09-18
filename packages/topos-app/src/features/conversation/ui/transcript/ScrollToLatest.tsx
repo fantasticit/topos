@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { ChevronDown } from 'lucide-react';
+import { CaretDown } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -65,7 +65,7 @@ export function ScrollToLatest(props: {
       className={styles.jump ?? ''}
       data-scroll-latest="true"
       aria-label="滚动到最新"
-      icon={<ChevronDown size={16} />}
+      icon={<CaretDown size={16} />}
       onClick={() => {
         pinToBottom(pane);
         pinnedRef.current = true;

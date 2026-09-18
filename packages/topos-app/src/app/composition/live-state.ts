@@ -7,6 +7,7 @@ import {
   frameRunIdOf,
   seenKeyOf,
   withoutRequest,
+  type FoldBatch,
   type QueueSnapshots,
   type RequestOutcomeEntry,
   type RequestOutcomeStatus,
@@ -567,8 +568,11 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
    * `attach` 补发内存帧不打），把整档当成"历史"会让还等着人答的请求帧被丢掉。
    */
   if (envelope.type === 'frames') {
+    // 一批一份去重集合，批内只抄一次（理由在 `FoldBatch` 上）。
+    const batch: FoldBatch = {};
     return envelope.frames.reduce<LiveState>(
-      (next, frame) => applyOneFrame(next, envelope.sessionId, frame, envelope.replay === true),
+      (next, frame) =>
+        applyOneFrame(next, envelope.sessionId, frame, envelope.replay === true, batch),
       state,
     );
   }
@@ -581,6 +585,7 @@ function applyOneFrame(
   sessionId: string,
   raw: unknown,
   replay: boolean,
+  batch?: FoldBatch,
 ): LiveState {
   const frame = serverFrameOf(raw);
   if (frame === undefined) {
@@ -601,7 +606,10 @@ function applyOneFrame(
    * （`history-replay.ts`），帧头的 `ts` 是此刻、收场那一帧的 `wallMs` 写死 0。
    * 不告诉投影层这一点，昨天那段对话下面会写着「0 毫秒」，而屏幕上毫无破绽。
    */
-  const nextTranscript = applyFrameWith(current, frame, { replay });
+  const nextTranscript = applyFrameWith(current, frame, {
+    replay,
+    ...(batch === undefined ? {} : { batch }),
+  });
   /*
    * **工作区从会话上取，不用"此刻打开的是哪个"。**
    *
@@ -639,7 +647,11 @@ function applyOneFrame(
      * 而对不上的形态是诊断页里有一次运行、转录里没有（或者反过来）。
      */
     runs: appendRun(state.runs, sessionId, frame),
-    sessions: state.sessions.map((session) => mergeRequest(session, sessionId, pending)),
+    // 绝大多数帧不带请求：那时清单一条都没变，别让它换身份（侧栏与通知都按它记忆）。
+    sessions:
+      pending === undefined
+        ? state.sessions
+        : state.sessions.map((session) => mergeRequest(session, sessionId, pending)),
   };
 }
 

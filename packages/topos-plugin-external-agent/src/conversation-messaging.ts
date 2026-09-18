@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { PROVIDER_CAPABILITIES } from './provider-capabilities.js';
 import type { SessionContext } from '@topos/core';
 import { createConversationSubmitter } from './conversation.js';
 import { readConversation } from './conversation-read.js';
@@ -45,6 +46,7 @@ export function conversationMessaging(manager: ExternalManager, options: Messagi
   return {
     async open(task: ExternalTask, instruction: TaskInstruction, signal: AbortSignal) {
       if (
+        !PROVIDER_CAPABILITIES[task.profile.provider].messageBridge ||
         task.origin === 'member' ||
         (task.delivery !== 'conversation' && task.ownerSessionId !== task.sessionId)
       ) {
