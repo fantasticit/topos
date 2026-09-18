@@ -17,7 +17,14 @@ import type { Tool, ToolContext, ToolResult } from '@topos/core';
 import { guardWriteMode } from '@topos/core/tool-guard';
 
 import { checkThemeDraft } from './check.js';
-import { MAX_RADIUS, RADIUS_KEYS, TONE_KEYS, TYPE_SCALE_MAX, TYPE_SCALE_MIN } from './schema.js';
+import {
+  MAX_RADIUS,
+  RADIUS_KEYS,
+  SAFE_AREAS,
+  TONE_KEYS,
+  TYPE_SCALE_MAX,
+  TYPE_SCALE_MIN,
+} from './schema.js';
 import {
   THEME_APPLY_TOOL_NAME,
   THEME_LIST_TOOL_NAME,
@@ -41,11 +48,36 @@ import { failure } from './tools.js';
  */
 const COLOR_SCHEMA = {
   type: 'object',
-  description: '四个色值，都写成 #RRGGBB。',
+  description: '色值都写成 #RRGGBB。accent / secondary / surface / text 必填，accentAlt 可选。',
   properties: {
-    accent: { type: 'string', description: '主色：按钮、链接、选中态。' },
+    /*
+     * **这两句必须照落点写，不能照直觉写。** 按钮与链接吃的是 `brand`，而 `brand` 取的是
+     * `accentAlt ?? accent`——也就是说给了第二强调色之后，`accent` 在界面上只剩一条
+     * `inset 2px` 描边，外加 automation 插件面上一处边框色。选中态两个都不归——本仓自己的行走 `--active-bg`，
+     * antd 的 `controlItemBgActive` / `optionSelectedBg` 走 `fill`，
+     * `Menu` 与 `Segmented` 的 `itemSelectedBg` 走 `muted`。
+     *
+     * 初稿这里写的是「accent：按钮与选中态」「accentAlt：链接与主操作」，两句都不对。
+     * 照那个描述，模型把 accent 设成橙、accentAlt 设成蓝，会得到一整屏蓝，
+     * 而没有任何一处说得出为什么。独立评审点出来的。
+     */
+    accent: { type: 'string', description: '主色。不给 accentAlt 时，按钮与链接也用它。' },
+    accentAlt: {
+      type: 'string',
+      description: '第二强调色：给了它，按钮与链接就用它；不给则退回主色。',
+    },
     secondary: { type: 'string', description: '辅色：次级强调。' },
-    surface: { type: 'string', description: '卡片与面板的底色。' },
+    /*
+     * **只有这一格说得出「还可以带透明度」**：面板底下是壁纸，别的通道底下没有东西
+     * 可透。说清写法（两种都收）与后果（门槛按合成之后那层底算），否则模型会先试一次
+     * `rgba()` 被拒，再把四个色值挨个换一遍——那是四轮白跑的请求。
+     */
+    surface: {
+      type: 'string',
+      description:
+        '卡片与面板的底色。有壁纸时可以带透明度让壁纸透出来，写成 #RRGGBBAA 或 rgba(r, g, b, a)；' +
+        '此时对比度按面板合成到界面兜底色之后的那层底算，不按壁纸算。',
+    },
     text: { type: 'string', description: '正文色。与 surface 对比度不足 4.5:1 会被拒。' },
   },
   required: ['accent', 'secondary', 'surface', 'text'],
@@ -84,6 +116,18 @@ const SCHEMA = {
       type: 'string',
       description:
         '壁纸：工作区内那张图的路径。**不要塞 data URL 或 base64**——那会原样进会话日志。',
+    },
+    /*
+     * **不说的话模型不知道有这几个字段**，而一个模型看不见的字段与没有这个字段是
+     * 同一件事。留「怎么调」、撤「怎么审美」这条裁字判据照旧：说清两个轴的量纲、
+     * 缺省是什么、`left` 让的是哪一条，不讲「好构图应该把主体放在三分线上」。
+     */
+    heroComposition: {
+      type: 'object',
+      description:
+        '壁纸构图，只在给了 hero 时有意义。focusX / focusY 是主体在这张图上的位置（0 到 1，' +
+        '不给即正中，也就是今天的行为）：窗口被拉窄时先裁的是离焦点远的那一边。' +
+        `safeArea 写 ${SAFE_AREAS.join(' 或 ')}，left 把焦点让到侧栏右边那一块里。`,
     },
   },
   required: ['id', 'name', 'appearance', 'colors'],

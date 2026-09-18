@@ -2,23 +2,34 @@ import { type GuiRow } from '@/features/conversation/model/transcript/transcript
 import styles from '@/features/conversation/ui/transcript/conversation-search.module.css';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { Input } from 'antd';
-import { Search } from 'lucide-react';
-import { useState } from 'react';
+import { MagnifyingGlass } from '@phosphor-icons/react';
+import { useDeferredValue, useMemo, useState } from 'react';
+
+const NO_MATCHES: readonly GuiRow[] = [];
 
 export function ConversationSearch(props: { rows: readonly GuiRow[]; onClose: () => void }) {
   const [query, setQuery] = useState('');
-  const needle = query.trim().toLocaleLowerCase();
-  const matches =
-    needle === ''
-      ? []
-      : props.rows.filter((row) => searchableText(row).toLocaleLowerCase().includes(needle));
+  /*
+   * **关键词让一拍，结果按输入记住。** 这个浮层开着时对话页仍在随每一帧重渲，而每一次
+   * 都要把全部行转小写再扫一遍；打字时也是每敲一个字扫一遍。`useDeferredValue` 让输入框
+   * 先跟手，扫描排在后面。
+   */
+  const deferred = useDeferredValue(query);
+  const needle = useMemo(() => deferred.trim().toLocaleLowerCase(), [deferred]);
+  const matches = useMemo(
+    () =>
+      needle === ''
+        ? NO_MATCHES
+        : props.rows.filter((row) => searchableText(row).toLocaleLowerCase().includes(needle)),
+    [props.rows, needle],
+  );
   return (
     <AppModal open centered title="对话内搜索" footer={null} onCancel={props.onClose} width={680}>
       <Input
         autoFocus
         aria-label="搜索当前对话"
         placeholder="搜索消息与活动记录"
-        prefix={<Search size={16} />}
+        prefix={<MagnifyingGlass size={16} />}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         allowClear

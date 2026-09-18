@@ -152,7 +152,7 @@
   min-height: 44px;
   padding: 14px 16px;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: hsl(var(--muted));
 }
 
@@ -185,7 +185,7 @@
   min-height: 160px;
   padding: 24px;
   border: 1px dashed hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   text-align: center;
 }
 
@@ -358,6 +358,7 @@
  * 图标动作：平时压成次要灰，hover 才显色。它们是次要动作——常亮会跟名字抢注意力。
  */
 .iconAction {
+  transition: color var(--motion);
   color: hsl(var(--foreground) / 0.45);
 }
 

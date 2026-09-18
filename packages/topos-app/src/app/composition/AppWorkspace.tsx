@@ -1,12 +1,10 @@
 import { libraryTaskHandler } from '@/app/composition/compose-library-task.js';
-import { AutomationDiagnostics } from '@topos/plugin-automation/surface/diagnostics/entry.js';
 import { WorkspaceHeader } from './AssistantWorkbar.js';
 import { AppComposerDock } from './AppComposerDock.js';
 import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
 import { activePluginSurfaces } from '@/app/routing/plugin-surfaces.js';
-import { composeSkillTask, composeTask } from '@/app/composition/compose-task.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
-import { useWorkspaceAppearance } from './use-workspace-appearance.js';
+import { appearanceSnapshotOf, useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
 import { McpSetupRequests } from '@/app/composition/McpSetupRequests.js';
 import { composerShortcutSaverOf } from '@/app/composition/composer-shortcut-saver.js';
@@ -14,7 +12,7 @@ import { transcriptOf, workTreeOf } from '@/app/composition/conversation-selecti
 
 import { type AppProps } from '@/app/app-props.js';
 import { AppProviders } from '@/app/composition/AppProviders.js';
-import { AppSettings } from '@/app/composition/AppSettings.js';
+import { LazyAppSettings, LazyAutomationDiagnostics } from '@/app/composition/lazy-overlays.js';
 import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.js';
 import { WorkspaceRoutes } from '@/app/composition/WorkspaceRoutes.js';
 import {
@@ -34,7 +32,10 @@ import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigati
 import { createWorkspaceCommands } from '@/app/composition/workspace-commands.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
-import { contextUsageLoader, createConversationService } from '@/features/conversation/data/index.js';
+import {
+  contextUsageLoader,
+  createConversationService,
+} from '@/features/conversation/data/index.js';
 import { SubmitError } from '@/features/conversation/index.js';
 import { createDiagnosticsPort } from '@/features/diagnostics/data/index.js';
 import { createPreferenceService } from '@/features/preferences/data/index.js';
@@ -49,8 +50,17 @@ import {
   desktopPreferencePortsOf,
   useDesktopBackgroundSynchronization,
 } from '@/app/composition/desktop-preferences.js';
-import { emptyLive, localPagePreviewOf, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
-import { subagentLogPortOf } from '@/app/composition/subagent-log.js';
+import { emptyLive, reduceLive, type LiveAction } from '@/app/composition/live-state.js';
+import {
+  useComposeHandlers,
+  useDiagnosticsWithRuns,
+  useHistoricalColumns,
+  useInputHistory,
+  useLaunchpadAssets,
+  useLocalPagePreview,
+  useRetrievalPorts,
+  useSubagentLogPort,
+} from '@/app/composition/use-root-derivations.js';
 import { useHistoryRuns } from '@/app/composition/use-history-durations.js';
 import { useHostActions } from '@/app/composition/use-host-actions.js';
 import { useSessionNotifications } from '@/app/composition/use-notify.js';
@@ -63,7 +73,6 @@ import {
   useTeamBoardRefresh,
 } from '@/features/conversation/application/index.js';
 import { emptyTranscript, titledSessions } from '@/features/conversation/model/index.js';
-import { diagnosticsWithRuns } from '@/features/diagnostics/application/index.js';
 import { createMcpPort } from '@/features/mcp/data/index.js';
 import { useSettingsPorts } from '@/app/composition/use-settings-ports.js';
 import { useAppearanceSync } from '@/features/preferences/application/index.js';
@@ -72,7 +81,6 @@ import {
   useSummon,
   useTeamPicker,
 } from '@/features/skill-catalog/application/index.js';
-import { assetsOf } from '@/features/skill-catalog/data/index.js';
 import { avatarsByAgentOf } from '@/features/skill-catalog/model/index.js';
 import { useWorkspaceFiles } from '@/features/workspaces/application/index.js';
 import { canControlDesktopSystem } from '@/platform/desktop/desktop-system.js';
@@ -94,9 +102,14 @@ const STARTUP_CURTAIN_DELAY_MS = 200;
  */
 const NO_WORKSPACES = [] as const;
 
+function initialStateOr(initial: AppProps['initial']) {
+  return initial ?? initialState();
+}
+
 export function AppWorkspace(props: AppProps) {
-  const [state, dispatch] = useReducer(reduceApp, props.initial ?? initialState());
-  const [live, dispatchLive] = useReducer(reduceLive, emptyLive());
+  // 初始值走惰性那一档：写成实参的话它每帧都求值一遍（含一次存储读取），再被丢掉。
+  const [state, dispatch] = useReducer(reduceApp, props.initial, initialStateOr);
+  const [live, dispatchLive] = useReducer(reduceLive, undefined, emptyLive);
   const currentRef = useRef(state.currentSessionId);
   currentRef.current = state.currentSessionId;
   const routeRef = useRef(state.route);
@@ -177,17 +190,7 @@ export function AppWorkspace(props: AppProps) {
       message: `外观同步失败：${error instanceof Error ? error.message : String(error)}`,
     });
   }, []);
-  useAppearanceSync(
-    preferenceService,
-    {
-      scheme: state.scheme,
-      font: state.font,
-      typeSize: state.typeSize,
-      skin: state.skin,
-    },
-    dispatch,
-    appearanceFailed,
-  );
+  useAppearanceSync(preferenceService, appearanceSnapshotOf(state), dispatch, appearanceFailed);
   const { wallpaper, surface } = useWorkspaceAppearance(state);
   const sessions = titledSessions(
     live.connected ? live.sessions : state.sessions,
@@ -343,7 +346,7 @@ export function AppWorkspace(props: AppProps) {
    * 工作区，而这三样跨全部工作区，一个都没打开时它们照样答得出话——而那正是最
    * 需要自检的时候（见 `use-observability.ts`）。
    */
-  const diagnostics = diagnosticsWithRuns(
+  const diagnostics = useDiagnosticsWithRuns(
     useMemo(() => createDiagnosticsPort(bridge, workspaceId), [bridge, workspaceId]),
     live.runs,
   );
@@ -354,9 +357,8 @@ export function AppWorkspace(props: AppProps) {
 
   const connectors = useConnectorPort(bridge);
 
-  const assets = live.connected
-    ? assetsOf(live.skills, live.experts, workspaceId)
-    : (props.assets ?? []);
+  const liveAssets = useLaunchpadAssets(live.skills, live.experts, workspaceId);
+  const assets = live.connected ? liveAssets : (props.assets ?? []);
   const composerPlacement = composerPlacementOf(state.route);
   /*
    * 黑板跟着**这条会话召唤的那个团**走，不是工作区登记的第一个——两者不一样的时候，
@@ -391,8 +393,6 @@ export function AppWorkspace(props: AppProps) {
     handleAnswer,
     handleModelAction,
     handleSaveName,
-    handleRetrieve,
-    handleThumbnail,
   } = createWorkspaceCommands({
     bridge,
     state,
@@ -403,6 +403,19 @@ export function AppWorkspace(props: AppProps) {
     onSend: props.onSend,
     onRetrieve: props.onRetrieve,
   });
+  // 身份稳定的那几样派生值，理由在 `use-root-derivations.ts`。
+  const { handleRetrieve, handleThumbnail } = useRetrievalPorts(bridge, props.onRetrieve);
+  const historicalColumns = useHistoricalColumns(historicalRuns);
+  const subagentLog = useSubagentLogPort(bridge, state.workspaceId, state.currentSessionId);
+  const onOpenLocalPage = useLocalPagePreview(state.currentSessionId, liveDispatch);
+  const inputHistory = useInputHistory((transcript ?? emptyTranscript()).rows);
+  const composeHandlers = useComposeHandlers(
+    bridge,
+    workspaceId,
+    workspaces,
+    dispatch,
+    liveDispatch,
+  );
   const { start: handleNew, ...external } = useExternalWorkflow({
     lastInput: lastExternalInputOf(live),
     bridge,
@@ -437,7 +450,7 @@ export function AppWorkspace(props: AppProps) {
         bridge={bridge}
         workspaceService={workspaceService}
         avatars={agentAvatars}
-        onOpenLocalPage={localPagePreviewOf(state.currentSessionId, liveDispatch)}
+        onOpenLocalPage={onOpenLocalPage}
       >
         <NativeWindowControls />
         {starting ? <StartupCurtain /> : null}
@@ -492,10 +505,10 @@ export function AppWorkspace(props: AppProps) {
             <>
               {external.dialog}
               {state.overlay === 'settings' ? (
-                <AppSettings
+                <LazyAppSettings
                   {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
                     diagnostics: diagnostics,
-                    diagnosticsExtensions: <AutomationDiagnostics bridge={bridge} />,
+                    diagnosticsExtensions: <LazyAutomationDiagnostics bridge={bridge} />,
                     models: models,
                     modelChannels: modelChannels,
                     currentModelId: currentModelId,
@@ -542,15 +555,13 @@ export function AppWorkspace(props: AppProps) {
             externalTasks={external.binding ? undefined : external.taskCards}
             externalTurnActions={external.turnActions}
             externalExecution={external.execution}
-            historicalDurations={historicalRuns.map((run) => run.durationMs)}
-            historicalFinishedAts={historicalRuns.map((run) => run.finishedAt)}
-            historicalRunIds={historicalRuns.map((run) => run.runId)}
+            {...historicalColumns}
             library={library}
             libraryOmitted={libraryOmitted}
             board={live.board}
             onRetrieve={handleRetrieve}
             onThumbnail={handleThumbnail}
-            {...subagentLogPortOf(bridge, state.workspaceId, state.currentSessionId)}
+            {...subagentLog}
             workTree={workTree}
             summon={summon}
             actions={actions}
@@ -569,6 +580,7 @@ export function AppWorkspace(props: AppProps) {
             }
             composer={
               <AppComposerDock
+                inputHistory={inputHistory}
                 externalBinding={external.binding}
                 recipients={external.recipients}
                 externalTasks={external.binding ? external.taskCards : undefined}
@@ -630,6 +642,8 @@ export function AppWorkspace(props: AppProps) {
                 actions={actions}
                 workspaces={workspaces}
                 onSelectWorkspace={handleSelectWorkspace}
+                keepAwake={live.keepAwake}
+                onSaveKeepAwake={desktopPreferences.onSaveKeepAwake}
                 skills={live.skills}
                 experts={live.experts}
                 capabilities={live.capabilities}
@@ -648,19 +662,7 @@ export function AppWorkspace(props: AppProps) {
                 workspaceFiles={workspaceFiles}
                 state={{ ...state, sessions }}
                 bridge={bridge}
-                onCompose={(text) =>
-                  void composeTask(text, bridge, workspaceId, workspaces, dispatch, liveDispatch)
-                }
-                onUseSkill={(skill) => {
-                  void composeSkillTask(
-                    skill,
-                    bridge,
-                    workspaceId,
-                    workspaces,
-                    dispatch,
-                    liveDispatch,
-                  );
-                }}
+                {...composeHandlers}
               />
             }
           />

@@ -1,5 +1,5 @@
 import { Button, Dropdown } from 'antd';
-import { Check, ChevronDown } from 'lucide-react';
+import { CaretDown, Check } from '@phosphor-icons/react';
 import { thinkingLabel, thinkingOptions, type ThinkingConfig } from '@topos/core/thinking';
 
 import styles from '@/shared/ui/composer-menu.module.css';
@@ -76,7 +76,7 @@ export function ComposerThinking(props: {
             ? currentLabel.replace('思考', '')
             : currentLabel}
         </span>
-        <ChevronDown size={14} />
+        <CaretDown size={14} />
       </Button>
     </Dropdown>
   );

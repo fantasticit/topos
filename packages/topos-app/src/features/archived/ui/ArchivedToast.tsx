@@ -1,5 +1,5 @@
 import { Button, message } from 'antd';
-import { Archive } from 'lucide-react';
+import { Archive } from '@phosphor-icons/react';
 
 import styles from '@/features/archived/ui/archived-tasks.module.css';
 

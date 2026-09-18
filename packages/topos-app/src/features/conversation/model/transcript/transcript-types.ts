@@ -261,6 +261,22 @@ export interface FrameContext {
   readonly replay?: boolean;
   /** 发送端为这帧记下的时刻；回放帧不能把它当原事实时刻。 */
   readonly frameAt?: number;
+  /** 这一帧属于一整批里的哪一次折叠（见 `FoldBatch`）。单帧投递不带它。 */
+  readonly batch?: FoldBatch;
+}
+
+/**
+ * **一整批帧在一次 reducer 调用里折完时，那一份去重集合。**
+ *
+ * 逐帧折叠要保持不可变，于是每帧都得把 `seen` 整份抄一遍——一批 N 帧就是 O(N²)，
+ * 打开一条长会话时实测 17700 帧折 976ms。批内第一帧抄一次，此后就在**这一次调用
+ * 自己造出来的**那份上原地追加：批外的任何一份状态都碰不到它，严格模式下 reducer
+ * 被重复调用时，每一次也各有各的一份。
+ *
+ * 由调用方在一批开始时新建一个空的交进来，一批用一个，不许跨批复用。
+ */
+export interface FoldBatch {
+  seen?: Set<string>;
 }
 
 export type TranscriptBlock =

@@ -20,6 +20,29 @@
   gap: 1px;
 }
 
+/*
+ * **放不下时副标题整行让位，而不是截成半句。**
+ *
+ * 236px 的侧栏本来就装不下「标志 + 品牌名 + 副标题 + 两颗工具按钮」，总得牺牲一样。
+ * 原先牺牲的是按钮——它们被挤出容器、hover 底被侧栏的圆角裁断（用户报的那个）。
+ * 改成品牌块收缩之后，轮到副标题被 `text-overflow` 截成「万象之外，自…」。
+ * 半句品牌文案比没有更糟：它看起来像渲染坏了，而不是像一个设计决定。
+ *
+ * **容器要挂在 `.lockup` 上，不能挂在 `.words` 上。** 试过后者：`container-type:
+ * inline-size` 带来 size containment，内容不再参与 inline 方向的尺寸计算，
+ * 而 `.words` 是个 flex 子项——于是它当场坍缩，连品牌名一起消失。
+ * `.lockup` 这一层由外面的 `flex: 1 1 auto` 撑着，不吃这个亏。
+ */
+.lockup {
+  container-type: inline-size;
+}
+
+@container (max-width: 152px) {
+  .tagline {
+    display: none;
+  }
+}
+
 .wordmark {
   overflow: hidden;
   font-size: var(--fs-md);

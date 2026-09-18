@@ -36,7 +36,7 @@
  */
 import { AppModal } from '@/shared/ui/AppOverlay.js';
 import { Button } from 'antd';
-import { ScrollText } from 'lucide-react';
+import { Scroll } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import type { SessionReplay } from '@topos/core/observability';
@@ -91,7 +91,7 @@ export function SubagentLogEntry(props: { row: GuiRow; port: SubagentLogPort }) 
         className={`${styles.head} ${styles.open}`}
         icon={
           <span className={styles.icon} aria-hidden="true">
-            <ScrollText />
+            <Scroll />
           </span>
         }
         data-subagent-log={sessionId}

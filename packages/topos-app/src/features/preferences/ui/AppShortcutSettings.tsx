@@ -1,5 +1,5 @@
 import { Button, Input, Select } from 'antd';
-import { Search } from 'lucide-react';
+import { MagnifyingGlass } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import {
@@ -75,7 +75,7 @@ export function AppShortcutSettings(props: {
         <Input
           aria-label="搜索快捷键"
           placeholder="搜索快捷键"
-          prefix={<Search size={16} />}
+          prefix={<MagnifyingGlass size={16} />}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           allowClear

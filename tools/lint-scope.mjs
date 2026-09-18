@@ -16,7 +16,7 @@
  * `.claude/skills/` 下的同名目录不在此列——那是 `tools/project-skills.mjs` 生成的
  * 薄入口，本仓产物，照常受规则约束。
  */
-const VENDORED_PROJECT_SKILLS = ['impeccable'];
+const VENDORED_PROJECT_SKILLS = ['impeccable', 'vercel-react-best-practices'];
 
 const VENDORED_PROJECT_SKILL_PATH = new RegExp(
   `(?:^|/)\\.agents/skills/(?:${VENDORED_PROJECT_SKILLS.join('|')})/`,
@@ -54,4 +54,18 @@ export function isSkillAsset(file) {
     /(?:^|\/)packages\/topos-experts\/assets\//.test(file) ||
     VENDORED_PROJECT_SKILL_PATH.test(file)
   );
+}
+
+/**
+ * 是不是 `tools/project-skills.mjs` 生成的 Claude 发现入口。
+ *
+ * 入口的 frontmatter 是从正文**逐字节**抄过去的，`skills:check` 也逐字节比对；格式化器
+ * 若把上游的 `"1.0.0"` 改成 `'1.0.0'`，入口就永远「未同步」。它仍受 lint 约束（不属于
+ * `isSkillAsset`），只是不许格式化器改写——唯一写者是生成器。
+ *
+ * @param {string} file 仓库相对路径或绝对路径
+ * @returns {boolean}
+ */
+export function isGeneratedSkillEntry(file) {
+  return /(?:^|\/)\.claude\/skills\/[^/]+\/SKILL\.md$/.test(file);
 }

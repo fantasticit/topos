@@ -21,4 +21,7 @@ function WikiSurface({ active, context }: SurfaceProps) {
     />
   );
 }
-export const wikiSurface: SurfaceDefinition = { ...WIKI_SURFACE, Component: WikiSurface };
+export const wikiSurface: SurfaceDefinition = {
+  ...WIKI_SURFACE,
+  Component: WikiSurface,
+};

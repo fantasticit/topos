@@ -1,5 +1,5 @@
 import { Button, Checkbox, Input, Radio } from 'antd';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { CaretLeft, CaretRight } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import { answerEnterIntent } from '@/features/conversation/model/requests/composer-answer-key.js';
 import type { AnswerAction } from '@/features/conversation/model/requests/pending-request.js';
@@ -117,23 +117,30 @@ export function ComposerChoiceCard(props: {
           data-answer-page-index={String(page + 1)}
           data-answer-page-count={String(pages)}
         >
+          {/*
+           * 这三格的样式此前一格都没接上（`composer-answer.module.css` 里那段注释
+           * 记着为什么）：两枚键渲染成 antd 缺省的 32px 方框，计数那一格不是等宽数字，
+           * 翻到两位数时左右会抖。
+           */}
           <Button
+            className={styles.pagerStep ?? ''}
             type="text"
             data-answer-page="prev"
             aria-label="上一页"
             disabled={page === 0}
-            icon={<ChevronLeft size={14} />}
+            icon={<CaretLeft size={14} />}
             onClick={() => setPage(page - 1)}
           />
-          <span>
+          <span className={styles.pagerAt}>
             {page + 1}/{pages}
           </span>
           <Button
+            className={styles.pagerStep ?? ''}
             type="text"
             data-answer-page="next"
             aria-label="下一页"
             disabled={page >= pages - 1}
-            icon={<ChevronRight size={14} />}
+            icon={<CaretRight size={14} />}
             onClick={() => setPage(page + 1)}
           />
         </div>

@@ -68,16 +68,21 @@ export {
   MAX_FONT_STACK,
   MAX_RADIUS,
   RADIUS_KEYS,
+  SAFE_AREAS,
   TONE_KEYS,
   TYPE_SCALE_MAX,
   TYPE_SCALE_MIN,
   fontStackProblem,
+  heroCompositionProblem,
+  pickPaletteExtras,
   pickThemeExtras,
   radiusProblem,
   themeExtrasProblem,
   toneProblem,
   typeScaleProblem,
+  type HeroComposition,
   type RadiusKey,
+  type SafeArea,
   type ThemeExtras,
   type ThemeFonts,
   type ThemeRadius,
@@ -98,7 +103,14 @@ export {
   type StoredSkinColors,
 } from './store.js';
 
-export { MIN_TEXT_CONTRAST, checkThemeDraft, contrastRatio, type ThemeCheck } from './check.js';
+export {
+  MIN_TEXT_CONTRAST,
+  checkThemeDraft,
+  contrastRatio,
+  skinDraftProblem,
+  type StoredSkinLookup,
+  type ThemeCheck,
+} from './check.js';
 
 export { createAppThemeTools } from './tools.js';
 

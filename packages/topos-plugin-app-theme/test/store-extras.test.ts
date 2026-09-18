@@ -108,6 +108,28 @@ describe('四组新字段的往返', () => {
     expect(reasons.join()).toContain('fonts.mono');
   });
 
+  /**
+   * **盘上那份的色调必须是六位十六进制**，而不是作者当初写的那一种。
+   *
+   * 这一条守的不是整洁，是界面活不活得下来：`theme.json` 里的色调值一路原样喂进
+   * `@topos/app` 的 `hexToChannel`，那一层只认六位、认不出直接抛，而调用链
+   * （`use-workspace-appearance.ts` 的 effect）上没有 try/catch——一个
+   * `rgb(255, 0, 0)` 落到盘上，等于一套存得下、应用时整棵渲染树炸掉的主题。
+   */
+  it('色调落盘一律归一成六位十六进制——盘上不该出现 rgb() 或八位', () => {
+    const home = newHome();
+    writeUserSkin(home, {
+      ...BASE,
+      tones: { danger: 'rgb(255, 0, 0)', blue: '#0000ffff', rose: '#ff3355' },
+    });
+
+    const body = JSON.parse(
+      fs.readFileSync(path.join(themesRoot(home), BASE.id, 'theme.json'), 'utf8'),
+    ) as Record<string, unknown>;
+
+    expect(body.tones).toEqual({ blue: '#0000FF', rose: '#FF3355', danger: '#FF0000' });
+  });
+
   it('schemaVersion 不动：四组全是可选加法，旧清单照样读得出来', () => {
     const home = newHome();
     writeUserSkin(home, { ...BASE, typeScale: 1.2 });
@@ -116,6 +138,43 @@ describe('四组新字段的往返', () => {
     ) as Record<string, unknown>;
 
     expect(body.schemaVersion).toBe(1);
+  });
+});
+
+describe('色板上的可选通道', () => {
+  it('第二强调色写下去读回来一字不差', () => {
+    const home = newHome();
+    writeUserSkin(home, { ...BASE, colors: { ...BASE.colors, accentAlt: '#FF4D4F' } });
+
+    expect(readUserSkin(home, BASE.id)?.colors.accentAlt).toBe('#FF4D4F');
+  });
+
+  it('不给就不出现这个键——界面据此分辨「主题给了」与「主题没给」', () => {
+    const home = newHome();
+    writeUserSkin(home, BASE);
+
+    expect(Object.keys(readUserSkin(home, BASE.id)?.colors ?? {}).sort()).toEqual([
+      'accent',
+      'secondary',
+      'surface',
+      'text',
+    ]);
+  });
+
+  it('盘上那份手改坏了第二强调色就整份读不出来，理由带着通道名', () => {
+    const home = newHome();
+    writeUserSkin(home, BASE);
+    const file = path.join(themesRoot(home), BASE.id, 'theme.json');
+    const body = JSON.parse(fs.readFileSync(file, 'utf8')) as { colors: Record<string, string> };
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ ...body, colors: { ...body.colors, accentAlt: 'red' } }),
+    );
+
+    const reasons: string[] = [];
+
+    expect(readUserSkin(home, BASE.id, (_id, reason) => reasons.push(reason))).toBeUndefined();
+    expect(reasons.join()).toContain('colors.accentAlt');
   });
 });
 

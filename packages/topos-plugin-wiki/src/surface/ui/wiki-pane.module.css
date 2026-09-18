@@ -5,20 +5,45 @@
   height: 100%;
   color: hsl(var(--foreground));
 }
+/*
+ * ── 这一屏自己出内边距 ───────────────────────────────────────
+ *
+ * 宿主不再给它左右页边距（`SurfaceDefinition.flush`）：那圈页边距是给正文阅读留的
+ * 栏宽，而这一屏是一张自带分栏的工作台——外面再套一圈就成了"框里又一个框"，
+ * 分隔线两头悬空，阅读区反倒更窄。
+ *
+ * `--space-pane-inline` 是这一档的内边距，**工作栏上那个标题吃的是同一个数**：
+ * 标题与它下面这一栏内容落在同一条线上，是这一档唯一的要求。
+ */
 .toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 0 16px;
+  padding: 0 var(--space-pane-inline) 16px;
   flex-wrap: wrap;
 }
 .workspace {
   min-width: 160px;
   margin-right: auto;
 }
+/*
+ * **两栏，不是三栏。**
+ *
+ * 此前右边还挂着一条 210px 的「页面关系」常驻栏。它的内容（来源、引用、链接到）
+ * 是**读完这一页之后**才用得上的东西，而常驻一栏的代价是正文永远只剩中间那点宽度——
+ * 一页知识读起来像在一条缝里。关系挪到正文下方（`.relations`），读到底自然遇到，
+ * 没读完也不占地方。
+ *
+ * 左栏净宽 216px：要装下展开箭头、类型图标、标题与删除钮。再宽就是拿正文的宽度去换
+ * 一列标题——而这一页的主体是读。
+ *
+ * **写成 `216px + 内边距`，不写死一个数**：这一屏改成贴边之后，左栏自己多了一段
+ * 左内边距（此前那一段由宿主的页边距顶着）。直接沿用旧的 232px 会让净宽缩到 196px
+ * ——实测「全部 / 知识 / 资料」那排页签被切掉最后一个字，文件名也多截掉两个字。
+ */
 .layout {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 210px;
+  grid-template-columns: calc(216px + var(--space-pane-inline) + 16px) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   border-top: 1px solid hsl(var(--border));
@@ -28,7 +53,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px 16px 16px 0;
+  padding: 16px 16px 16px var(--space-pane-inline);
   min-width: 0;
   border-right: 1px solid hsl(var(--border));
 }
@@ -77,8 +102,13 @@
   flex: 1;
   min-height: 0;
 }
+/*
+ * 一行：**图标 + 标题**。`gap` 给在这里而不是图标上——图标那一侧只管画，
+ * 行距是行自己的事。
+ */
 .pageList [data-wiki-page] {
   align-items: center;
+  gap: 8px;
   height: 36px;
   display: flex;
   width: 100%;
@@ -91,9 +121,44 @@
   border-radius: var(--radius-control);
   cursor: pointer;
 }
+/*
+ * **这两条不是漏写过渡，是故意压平。**
+ *
+ * `[data-wiki-page]` 是 `.pageEntry` 那一行**里面**的 antd 文本按钮，而「这一行被指到了
+ * 没有」由外面那层 `.pageEntry` 用底色说（它自己带过渡）。内层按钮若照 antd 的缺省再画
+ * 一次 hover 底，同一次悬停会叠出两块深浅不同的灰，行的边界看起来比实际窄一圈。
+ *
+ * 所以取值与基础态逐字相同是**结论**不是疏漏：状态判据只有一处，在外层。
+ * 按「规则」扫过渡缺口的脚本会把这几条报成硬切——它判不出「取值没变」，别照着改。
+ *
+ * **前两条的长选择器不是摆设**：antd 的
+ * `.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover` 记 (0,4,0)，
+ * 而 `.pageList [data-wiki-page]:hover` 只有 (0,3,0)——光写短的那条压不住它，
+ * 屏幕上仍是两块深浅不同的灰叠在一起（实测过，用户报过一次）。
+ */
+.pageList
+  :global(
+    .ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover
+  )[data-wiki-page],
+.pageList
+  :global(
+    .ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):active
+  )[data-wiki-page],
 .pageList [data-wiki-page]:hover,
 .pageList [data-wiki-page][aria-current='page'] {
   background: transparent;
+}
+
+/*
+ * **目录行与文件行共用同一套底色**，都由外层那一行说。
+ *
+ * 目录行没有外层，所以它自己就是那一行：hover 与展开态画在它身上；文件行的按钮永远
+ * 压平，底色交给 `.pageEntry`。不这么分的话，同一列里两种行的悬停一深一浅——
+ * 用户报的「hover 样式不对，要整体一致」就是这个。
+ */
+.folderRow:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover),
+.folderRow:global(.ant-btn):hover {
+  background: var(--hover-bg);
 }
 .pageList [data-wiki-page][aria-current='page'] > span {
   font-weight: 600;
@@ -135,6 +200,15 @@
   margin-right: auto;
   overflow-wrap: anywhere;
 }
+/*
+ * **正文左对齐，不再居中。**
+ *
+ * 此前是 `max-width: 75ch; margin: 0 auto`。三栏时读区本来就窄，居不居中看不出来；
+ * 改成两栏之后读区一下宽了两百多像素，正文被推到中间——而它上面的工具行、
+ * 下面的关系段都是从左边起的，**同一列里三条左边界对不上**，看起来像加载错位。
+ *
+ * 栏宽仍然封顶（长行读起来累），只是靠左：一列里所有东西共用同一条左边界。
+ */
 .article {
   flex: 1;
   min-height: 0;
@@ -143,12 +217,25 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
-  padding: 12px 32px 48px;
-  max-width: 75ch;
-  margin: 0 auto;
+  padding: 4px 24px 48px;
   overflow-wrap: anywhere;
   font-size: var(--fs-md);
   line-height: 1.75;
+}
+
+/*
+ * 长行封顶落在正文块上，而不是那个滚动容器上——否则滚动条也跟着被推到中间。
+ *
+ * **表格与代码块不在此列**：它们的宽度由内容定，硬按 75ch 裁会把右边几列切掉
+ *（用户报过一次：那张情景表被截在窗口边上）。它们各自有横向滚动，铺满可用宽度即可。
+ */
+.article > * {
+  max-width: 78ch;
+}
+
+.article > :is(table, pre, figure),
+.article :global(.ant-table-wrapper) {
+  max-width: none;
 }
 .article h1 {
   font-size: var(--fs-2xl);
@@ -164,33 +251,6 @@
 .article pre {
   overflow-x: auto;
 }
-.relations {
-  min-height: 0;
-  overflow-y: auto;
-  border-left: 1px solid hsl(var(--border));
-  padding: 16px;
-  min-width: 0;
-}
-.relations h3 {
-  font-size: var(--fs-sm);
-  margin: 8px 0 12px;
-}
-.relations h3:not(:first-child) {
-  margin-top: 28px;
-}
-.relations p {
-  color: hsl(var(--tone-slate));
-  font-size: var(--fs-sm);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.relations :global(.ant-btn) {
-  max-width: 100%;
-  height: auto;
-  white-space: normal;
-  text-align: left;
-  justify-content: flex-start;
-}
 .empty {
   margin: auto;
   max-width: 460px;
@@ -204,8 +264,21 @@
   color: hsl(var(--tone-slate));
   line-height: 1.7;
 }
+/*
+ * 关系图占满整个阅读区，**自己不滚**。
+ *
+ * 此前它是「工具行 + 画布 + 一整排页面按钮」竖着堆下去，那排按钮把内容顶出容器
+ * 底边（页面一多就是一整屏按钮）。而那排按钮本来就是重复的——左栏的目录树列的是
+ * 同一批页面，图上的节点自己就是可聚焦的按钮。删掉它，溢出也就不存在了
+ * （`rules/ux-design-principles.md`：同一份内容同一时刻只出现一次）。
+ */
 .graph {
-  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 12px 16px 16px;
+  gap: 8px;
 }
 .graphTools {
   display: flex;
@@ -214,35 +287,71 @@
   align-items: center;
   font-size: var(--fs-sm);
 }
-.graph svg {
+.graphSpacer {
+  flex: 1;
+}
+.graphCanvas {
+  flex: 1;
+  min-height: 260px;
   width: 100%;
-  min-height: 300px;
+  /* 拖动就是平移，所以指针要说出这件事；按下去时变成「正在抓」。 */
+  cursor: grab;
+  touch-action: none;
 }
+.graphCanvas:active {
+  cursor: grabbing;
+}
+/*
+ * 连线要**看得见**：非文字控件的对比度下限是 3:1（WCAG 1.4.11），而线本身就是这张
+ * 图要传达的那件事。此前那一版是 0.16 的灰，在亮色底上几乎读不出来。
+ */
 .edge {
-  stroke: hsl(var(--tone-slate));
-  stroke-width: 1.5;
+  stroke: hsl(var(--foreground) / 0.32);
+  stroke-width: 1.1;
 }
+/*
+ * 节点是**中性色**，不是蓝色。
+ *
+ * 强调色在这个产品里恒为黑/白（`tokens.css` 里 `--accent` 上那段注释），一处标蓝
+ * 就等于在图上凭空造出一个「重要」的语义，而那不是节点想说的事。当前页面靠**更大
+ * 更实**与外圈那道环说，不靠色相——`rules/ux-design-principles.md` 第 2 条。
+ */
 .node {
-  fill: hsl(var(--tone-blue));
+  fill: hsl(var(--foreground) / 0.55);
 }
+.nodeCurrent {
+  fill: hsl(var(--foreground));
+  stroke: hsl(var(--background));
+  stroke-width: 2.5;
+  paint-order: stroke;
+}
+/*
+ * 标签压在连线上就读不出来了。描一圈与底色同色的边、并让描边先画，等于给每个标题
+ * 垫了一块正好贴合字形的底——比画一个矩形底牌干净，也不会把线遮成一段一段。
+ */
 .graph text {
   fill: hsl(var(--foreground));
   font-size: var(--fs-xs);
+  stroke: hsl(var(--background));
+  stroke-width: 3px;
+  paint-order: stroke;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .graph g[role='button'] {
   cursor: pointer;
 }
-.graphLinks {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
+.graph g[role='button'][aria-current='page'] text {
+  font-weight: 600;
 }
 @media (max-width: 1180px) {
   .navigation {
     grid-row: 1 / 3;
   }
   .layout {
-    grid-template-columns: 190px minmax(0, 1fr);
+    /* 窄档同样按净宽写，理由与宽档那条一样：内边距不许从内容里扣。 */
+    grid-template-columns: calc(174px + var(--space-pane-inline) + 16px) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
   }
   .relations {
@@ -318,6 +427,9 @@
 }
 
 .pageEntry {
+  transition:
+    background-color var(--motion),
+    color var(--motion);
   display: flex;
   align-items: center;
   min-width: 0;
@@ -351,4 +463,189 @@
 .pageEntry > [data-wiki-page] {
   flex: 1;
   min-width: 0;
+}
+
+/*
+ * ── 添加知识 ─────────────────────────────────────────────────────────
+ *
+ * 整宽、描边、不填色：它是这一页的**主动作**，但知识库的主体是读，不是写——
+ * 填成实心会让它在一列安静的标题旁边喊得太响。与搜索框同宽同圆角，两者读成一组。
+ */
+.add:global(.ant-btn),
+.add:global(.ant-btn):hover,
+.add:global(.ant-btn):active {
+  width: 100%;
+  height: 38px;
+  justify-content: center;
+}
+
+/*
+ * 列表行前面那枚类型图标。**不参与收缩**：标题长了该省略的是标题，
+ * 而图标一旦被压扁就不再认得出是什么类型。
+ */
+.rowIcon {
+  flex: 0 0 auto;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.pageList [data-wiki-page][aria-current='page'] .rowIcon {
+  color: hsl(var(--foreground) / 0.85);
+}
+
+/*
+ * ── 页面关系（工具行里的下拉） ───────────────────────────────────────
+ *
+ * 这一块搬过两次，两次都记在这里：
+ *
+ * 1. **右侧常驻栏**——正文永远只剩中间那点宽度。
+ * 2. **正文末尾一段**——不占宽度了，改占**高度**：三组线索加一枚按钮吃掉了下半屏，
+ *    用户报的「内容区域被挤压太多了」就是这一下。
+ *
+ * 落点是**收进工具行的一枚按钮**：它是"读完之后想追下去"才用得着的东西，
+ * 不该在读的时候一直摆在眼前。按钮排在复制之前——它与阅读是同一件事的延伸，
+ * 而复制、下载是把这一页带走。
+ */
+.relationsPanel {
+  min-width: 280px;
+  max-width: 420px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--material-edge);
+  border-radius: var(--radius-panel);
+  /*
+   * **实底，不用材质那一档半透明。**
+   *
+   * 先写的是 `var(--material-background)`，实测解析成 `rgba(255,255,255,0.56)` ——
+   * 于是它背后左右两栏之间那条分隔线**从面板里透了出来**，屏幕上是一条贯穿整个下拉的
+   * 竖线（用户报的就是这个）。材质那一档是给大面积表面用的，它假设背后是墙纸与内容，
+   * 而不是一条 1px 的分隔线；小面板压在正文上，要的是读得清，不是透得出。
+   */
+  background: hsl(var(--card));
+  box-shadow: var(--material-shadow);
+}
+
+.relations {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+/* 一组：标题在上，线索在下。分组由 DOM 表达（见 `WikiPane.tsx` 的注释）。 */
+.relationGroup {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.relations h3 {
+  margin: 0 0 4px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: hsl(var(--foreground) / 0.5);
+}
+
+.relations p {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.45);
+}
+
+.relations :global(.ant-btn) {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  padding: 3px 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+}
+
+/*
+ * 「围绕此页提问」是**动作**不是线索，得长得像个按钮。
+ *
+ * 这里踩过一次：上面那条给链接用的规则（`display: block; text-align: left;
+ * padding: 3px 0`）也命中了它，我又在这一条上叠了 `border-top` 与 `padding-top`——
+ * 结果是一个 32px 高的盒子里，字靠左、还被上内边距压到下半截。**要居中就得把那三样
+ * 逐个收回来**，只加一句 `text-align: center` 是不够的。
+ *
+ * 分隔线也从它身上挪走了：边框画在按钮自己的盒子上，就要与它的内边距抢那几像素，
+ * 而把 `border-top` 单独归零会让它变成一个**顶上开口**的三边框。
+ * 改由上面最后一组的下边框来画（`.relationGroup:last-of-type`）。
+ */
+.relations > :global(.ant-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  text-align: center;
+}
+
+.relationGroup:last-of-type {
+  padding-bottom: 12px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+/*
+ * ── 左栏目录树 ───────────────────────────────────────────────────────
+ *
+ * 只有两层，所以缩进也只有一档：文件行往右让出箭头那一格的宽度，
+ * 一眼看得出"这几行属于上面那个目录"。再深的层级不画——知识库的布局是约定好的。
+ */
+.folder {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 2px;
+}
+
+.folderRow:global(.ant-btn),
+.folderRow:global(.ant-btn):hover,
+.folderRow:global(.ant-btn):active {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  color: hsl(var(--foreground) / 0.62);
+  font-size: var(--fs-xs);
+  text-align: left;
+}
+
+/* 箭头随展开旋转。过渡写在箭头自己身上，状态写在祖先按钮上。 */
+.caret {
+  flex: 0 0 auto;
+  transition: transform var(--motion);
+}
+
+.folderRow[aria-expanded='true'] .caret {
+  transform: rotate(90deg);
+}
+
+/* 计数靠右：它是这一组有多少页，不是名字的一部分。 */
+.folderCount {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.38);
+}
+
+/* 文件行让出箭头那一格，缩进就是层级本身。 */
+.folder .pageEntry {
+  padding-left: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    transition: none;
+  }
 }

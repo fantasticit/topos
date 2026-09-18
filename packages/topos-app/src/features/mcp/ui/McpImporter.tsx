@@ -1,5 +1,5 @@
 import { Alert, Button, Checkbox, Input, Space } from 'antd';
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { type McpPort } from '@/features/mcp/model/mcp-port.js';
@@ -115,7 +115,7 @@ export function McpImporter(props: {
         ) : (
           <section className={styles.formSection} data-mcp-import-review-result="true">
             <div className={styles.reviewHead}>
-              <CheckCircle2 size={18} aria-hidden />
+              <CheckCircle size={18} aria-hidden />
               <div>
                 <h3>已识别 {review.items.length} 个服务</h3>
                 <p>新导入或替换的服务均保持停用，连接测试通过后才能启用。</p>

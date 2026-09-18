@@ -8,24 +8,104 @@
  * 展开减速、收起加速且更快、内容延迟入场。
  */
 
+/*
+ * ── 图片画廊 ─────────────────────────────────────────────────
+ *
+ * **一条横向滚动的轨，不是两列栅格。**
+ *
+ * 换掉栅格的理由是它与内容对不上：一轮里出几张图是模型决定的，而 2×N 的栅格把
+ * 第三张挤到下一行、第五张再下一行——四张图就吃掉转录里将近一屏，而那一屏里
+ * 真正要读的是模型说了什么。横向轨把"这一轮产出了一组图"压成**一行**，
+ * 要看哪张往右拨，要细看点开放大。
+ *
+ * `scroll-snap` 用 `proximity` 不用 `mandatory`：轨里最后可能是一枚「还有 N 张」的
+ * 按钮，宽度与图片格不同，强制吸附会在它身上停得很别扭。
+ */
+/*
+ * 轨的壳。**两颗翻页钮压在轨的两端上**，所以这一层要有定位上下文。
+ *
+ * 钮是压上去而不是排在两侧：排在两侧要从轨的宽度里各扣走 32px，而窄窗口下那 64px
+ * 正好是少看半张图。压上去的代价是最边上那张被遮掉一角——而那一角正是"这一头还有"
+ * 这件事本身，遮住的部分就是钮要告诉你的东西。
+ */
+.rail {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/*
+ * 轨两端那一颗。圆、白底、投影——它浮在图上面，必须自带一个读得出的底，
+ * 否则压到一张浅色图上就只剩一个看不见的箭头。
+ */
+.railStep:global(.ant-btn) {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 50%;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-pill);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: var(--shadow-md);
+}
+
+.railStep:global(.ant-btn:not(:disabled):not(.ant-btn-disabled):hover) {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+
+.railStep[data-image-rail-step='start'] {
+  inset-inline-start: 6px;
+}
+
+.railStep[data-image-rail-step='end'] {
+  inset-inline-end: 6px;
+}
+
 .grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
   gap: 8px;
   width: 100%;
   margin-block: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  /*
+   * 轨两侧留一点内边距再用负外边距抵消：图片格的焦点环与 hover 抬升画在格子外面，
+   * 不留这一点会被 `overflow` 裁掉半圈。
+   */
+  padding-inline: 2px;
+  margin-inline: -2px;
+  scrollbar-width: thin;
 }
 
-/* 一张独占一格：宽高比来自图本身，不裁。 */
+/* 一张的时候不成轨：它就该占满这一行，横向滚动没有意义。 */
 .grid[data-image-grid-count='1'] {
-  grid-template-columns: minmax(0, 1fr);
+  display: block;
 }
 
+/*
+ * 轨里的一格：**定宽**。用 `flex: 0 0` 而不是让它按内容伸缩——图片的固有宽度各不
+ * 相同，按内容排出来的是一条参差不齐的轨，而一条轨最要紧的就是节奏一致。
+ */
 .tile {
   position: relative;
   display: block;
   margin: 0;
+  flex: 0 0 236px;
   min-width: 0;
+  scroll-snap-align: start;
+}
+
+/* 独张那一档退回块级：`display: block` 的轨里不需要 flex 那套尺寸。 */
+.grid[data-image-grid-count='1'] .tile {
+  flex: none;
 }
 
 /*
@@ -33,7 +113,8 @@
  * 否则两条文件行挤在半宽里，名字全被省略号吃掉。
  */
 .tile[data-image-tile-state='none'] {
-  grid-column: 1 / -1;
+  /* 退回内嵌文件行的那一档是整行的东西，不进轨的节奏：让它占满可用宽度。 */
+  flex: 1 1 100%;
 }
 
 /*
@@ -174,127 +255,13 @@
   font-size: var(--fs-2xs);
 }
 
-/* 另有几张：与格子同高，虚线边表示"这不是一张图，是个入口"。 */
-.more {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9;
-  padding: 8px;
-  white-space: normal;
-  border: 1px dashed hsl(var(--border));
-  border-radius: var(--radius-card);
-  background: transparent;
-  color: hsl(var(--subtle));
-  font-size: var(--fs-2xs);
-  text-align: center;
-  cursor: pointer;
-}
-
-/* ── 放大查看 ─────────────────────────────────────────────── */
-
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: hsl(var(--bg-mask));
-  animation: image-viewer-scrim 140ms ease-out;
-}
-
-@keyframes image-viewer-scrim {
-  from {
-    opacity: 0;
-  }
-}
-
-.viewer {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: var(--radius-panel);
-  background: hsl(var(--image-viewer-background));
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-  transform-origin: top left;
-  transition: transform 240ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-.viewerImage {
-  display: block;
-  max-width: 100%;
-  max-height: calc(100vh - 120px);
-  object-fit: contain;
-}
-
-/* 事实行：**先把图交出去，字随后到**（延迟 80ms 后 120ms 淡入）。 */
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  padding: 8px 12px;
-  color: hsl(var(--image-viewer-foreground));
-  font-size: var(--fs-2xs);
-  animation: image-viewer-facts 120ms ease-out 80ms both;
-}
-
-@keyframes image-viewer-facts {
-  from {
-    opacity: 0;
-  }
-}
-
-.close {
-  position: absolute;
-  inset-block-start: 8px;
-  inset-inline-end: 8px;
-  z-index: 1;
-  height: auto;
-  padding: 2px 10px;
-  border: 1px solid hsl(var(--image-viewer-foreground) / 0.35);
-  border-radius: var(--radius-pill);
-  background: hsl(var(--image-viewer-background) / 0.62);
-  color: hsl(var(--image-viewer-foreground));
-  font-size: var(--fs-2xs);
-  cursor: pointer;
-}
-
-.step {
-  height: auto;
-  padding: 2px 10px;
-  border: 1px solid hsl(var(--image-viewer-foreground) / 0.35);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: hsl(var(--image-viewer-foreground));
-  font-size: var(--fs-2xs);
-  cursor: pointer;
-}
-
 /*
- * **减少动态效果那一档：撤掉补间与位移，位置关系改由静态形状表达。**
+ * **减少动态效果那一档：撤掉补间与位移。**
  *
- * 不写 `transition: 0ms` 假装还有过渡（§3.3）。开合仍然看得出来，靠的是三样静态标记：
- * 琥珀色描边指明"这一张是被放大的那一格"、事实行明说来自第几格、关闭按钮把去处
- * 写成字——后两样两档都在，因为它们在有动画的那一档也一样有用。
+ * 不写 `transition: 0ms` 假装还有过渡（§3.3）。这一轨在那一档里仍然读得出来：
+ * 格子之间有边框、当前那一格有焦点环、翻页钮照旧在两端。
  */
 @media (prefers-reduced-motion: reduce) {
-  .viewer {
-    transition: none;
-    border: 2px solid hsl(var(--tone-amber));
-  }
-
-  .overlay,
-  .facts {
-    animation: none;
-  }
-
   .hit {
     transition: none;
   }

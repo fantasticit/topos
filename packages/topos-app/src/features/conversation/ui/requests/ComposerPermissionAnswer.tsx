@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Button, Select } from 'antd';
-import { ShieldAlert } from 'lucide-react';
+import { ShieldWarning } from '@phosphor-icons/react';
 import type { PermissionRequest } from '@topos/core/protocol';
 import type { AnswerAction } from '@/features/conversation/model/requests/pending-request.js';
 import {
@@ -48,7 +48,7 @@ export function ComposerPermissionAnswer(props: {
     <section className={styles.panel} data-permission-panel>
       <header className={styles.head} data-permission-header>
         <strong>
-          <ShieldAlert size={16} aria-hidden /> 权限审批
+          <ShieldWarning size={16} aria-hidden /> 权限审批
           {request.toolName ? ` · ${request.toolName}` : ''}
         </strong>
         <span>{approvalModeLabel(request.approvalMode)}</span>

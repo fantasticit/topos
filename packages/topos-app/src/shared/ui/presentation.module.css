@@ -59,6 +59,7 @@
 
 /* 条目行与任务清单那一行同一套版式：标记留给状态词，标题占满，标签与状态跟在后面。 */
 .item {
+  transition: background-color var(--motion);
   display: flex;
   align-items: center;
   gap: 8px;

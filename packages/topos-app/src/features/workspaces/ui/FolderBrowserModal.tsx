@@ -10,7 +10,7 @@
  * 截断与隐藏目录同理：少列了几行就说出口（`rules/user-facing-copy.md`）。
  */
 import { Button } from 'antd';
-import { ChevronUp, Folder, X } from 'lucide-react';
+import { CaretUp, Folder, X } from '@phosphor-icons/react';
 
 import { cx } from '@/shared/lib/cx.js';
 import { AppModal } from '@/shared/ui/AppOverlay.js';
@@ -44,7 +44,7 @@ export function FolderBrowserModal(props: { readonly browser: FolderBrowserPort 
           <Button
             data-folder-up="true"
             aria-label="上一级"
-            icon={<ChevronUp size={14} />}
+            icon={<CaretUp size={14} />}
             disabled={listing.parent === null}
             onClick={browser.onUp}
           >

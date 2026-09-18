@@ -1,5 +1,5 @@
 import { Alert, Button, Input, Select, Skeleton } from 'antd';
-import { Archive, SearchX, Trash2 } from 'lucide-react';
+import { Archive, MagnifyingGlassMinus, Trash } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -273,7 +273,7 @@ export function ArchivedTasksPane(props: {
             danger
             htmlType="button"
             loading={purging}
-            icon={<Trash2 size={14} />}
+            icon={<Trash size={14} />}
             onClick={purge}
           >
             全部删除
@@ -363,7 +363,7 @@ function ArchivedList(props: {
     return (
       <div data-testid="archived-no-match">
         <EmptyState
-          icon={<SearchX size={18} />}
+          icon={<MagnifyingGlassMinus size={18} />}
           title="没有找到匹配的已归档任务"
           description="试试其他关键词，或切换到全部工作区继续查找。"
           action={

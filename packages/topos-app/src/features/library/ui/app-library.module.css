@@ -74,13 +74,44 @@
   width: var(--pane-resize-handle-width);
 }
 
+/*
+ * **文件表是内容，不是一个控件。**
+ *
+ * 这里原先给整张表包了一圈 `--border` 加 18px 圆角。那一圈把「一份份文件」变成了
+ * 「一块叫做文件列表的部件」——访达、邮件、备忘录的列表都**贴着窗口**，行与行之间
+ * 一条 hairline，没有外框也没有外圆角。框住它的代价是双重的：注意力被拉到轮廓上，
+ * 而且表越长、那个圆角离内容越远，最后只剩下一个包裹感。
+ *
+ * 顶部留一条分隔线把表头与上面的筛选行分开——**一条缝只画一次**，左右和下面不画。
+ */
 .table {
   min-height: 0;
   min-width: 0;
   overflow: auto;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-panel);
+  border-top: 1px solid hsl(var(--border));
   background: hsl(var(--card));
+}
+
+/*
+ * **表头那两个角也要方的。**
+ *
+ * 外框圆角去掉之后还剩一处：antd 自己把 `borderRadiusLG` 画在 `.ant-table-container`
+ * 与表头首尾两个 `th` 上（实测 `.ant-table` 的 `border-radius` 是 `18px 18px 0 0`）。
+ * 剩这一处的后果比全都圆更糟——表格左右两边是直的，唯独顶上两个角是圆的，
+ * 看起来像一张没对齐的贴纸。
+ *
+ * 三条都要写：容器那条管外圈，两个 `th` 那条管表头自己的裁切，少一条就会在
+ * 某个列宽下重新露出弧线。
+ */
+.table :global(.ant-table-container),
+.table :global(.ant-table) {
+  border-radius: 0;
+}
+
+.table :global(.ant-table-thead > tr > th:first-child),
+.table :global(.ant-table-thead > tr > th:last-child) {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
 }
 
 .tableEmpty {
@@ -326,6 +357,16 @@
 
 .table :global(tr[data-library-id]) {
   cursor: pointer;
+}
+
+/*
+ * **过渡挂在 `td` 上，不是 `tr` 上。**
+ *
+ * 这里原先写在 `tr` 的基础规则里，而 hover 与选中改的都是 `td` 的底色——
+ * 过渡与被过渡的属性不在同一个元素上，那一行等于没写，行悬停是硬切。
+ * 按类名归属的扫描器看不见这一类（状态的主语是无类名的 `td`），要按「规则」扫。
+ */
+.table :global(tr[data-library-id] > td) {
   transition: background-color var(--motion);
 }
 

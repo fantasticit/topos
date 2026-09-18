@@ -395,6 +395,45 @@ describe('读不出来是一种处境，不是一片空白', () => {
     );
   });
 
+  /**
+   * **「允许锁屏运行」摆在我的任务页顶上，而且真的接到那个偏好上。**
+   *
+   * 它与设置 → 通用 → 后台运行里那一行是同一个开关：定时任务在计划时刻到点时执行，
+   * 而设备睡着了就没有那一刻——用户在设置里读到那条时想不到它与这些任务有关系。
+   */
+  it('给了这一格就摆出来，拨动把新值交出去', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn(async () => undefined);
+    const view = render(
+      <AutomationPane automation={running()} keepAwake={{ enabled: false, onChange }} />,
+    );
+
+    const toggle = view.container.querySelector('[data-automation-keep-awake]') as Element;
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    await user.click(toggle);
+
+    expect(onChange.mock.calls).toEqual([[true]]);
+  });
+
+  /** 改不了的时候仍然说得出「现在是开是关」——拨不动，但不是一片空白。 */
+  it('没有写入口时这一格只读，整条仍然摆着', () => {
+    const view = render(<AutomationPane automation={running()} keepAwake={{ enabled: true }} />);
+
+    const toggle = view.container.querySelector('[data-automation-keep-awake]') as Element;
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle.hasAttribute('disabled')).toBe(true);
+  });
+
+  /**
+   * **拿不到这一格就整条不摆。** 命令行与还没接上宿主的装配都落在那一档；摆一条
+   * 说着"可以阻止休眠"、实际什么都改不了的提示，是承诺一件做不到的事。
+   */
+  it('压根没给这一格时，那一条不出现', () => {
+    const view = render(<AutomationPane automation={running()} />);
+
+    expect(view.container.querySelector('[data-automation-keep-awake-row]')).toBeNull();
+  });
+
   it('给了重取的口子就摆一个，点它重取', async () => {
     const user = userEvent.setup();
     const onRefresh = vi.fn();

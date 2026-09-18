@@ -97,8 +97,16 @@ export function applyThemeTokens(
 }
 
 function writeFonts(root: HTMLElement, skin: SkinManifest, appearance: Appearance): void {
+  /*
+   * 等宽字体的优先级与正文字体**逐字相同**：用户挑过就听用户的，没挑过才让主题给。
+   * 判据同样是「它还等不等于内置缺省」（理由见下面正文那一段）。
+   */
+  const monoChosen = appearance.monoFont !== DEFAULT_MONO && appearance.monoFont !== '';
+  if (monoChosen) {
+    root.style.setProperty('--font-mono', appearance.monoFont);
+  }
   const mono = skin.fonts?.mono;
-  if (mono !== undefined && mono !== '') {
+  if (mono !== undefined && mono !== '' && !monoChosen) {
     root.style.setProperty('--font-mono', mono);
   }
   const sans = skin.fonts?.sans;
@@ -122,6 +130,9 @@ function writeFonts(root: HTMLElement, skin: SkinManifest, appearance: Appearanc
  * 两个方向都连上就是一个循环。有用例钉着两者一致。
  */
 const DEFAULT_SANS = 'ui-sans-serif, system-ui, sans-serif';
+
+/** 与 `appearance.ts` 的 `DEFAULT_MONO` 逐字相同，同一条循环引用的理由。 */
+const DEFAULT_MONO = "ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace";
 
 function sizeOf(skin: SkinManifest, appearance: Appearance): number {
   const scale = typeof skin.typeScale === 'number' ? skin.typeScale : 1;

@@ -101,8 +101,13 @@ function upsertArgs(
   take: (flag: string, fallback?: string) => string | undefined,
 ): ExternalArgs {
   const provider = take('--provider');
-  if (provider !== 'codex' && provider !== 'claude' && provider !== 'gemini') {
-    throw new Error('--provider 只接受 codex、claude 或 gemini。');
+  if (
+    provider !== 'codex' &&
+    provider !== 'claude' &&
+    provider !== 'gemini' &&
+    provider !== 'antigravity'
+  ) {
+    throw new Error('--provider 只接受 codex、claude、gemini 或 antigravity。');
   }
   const enabled = take('--enabled', 'true');
   if (enabled !== 'true' && enabled !== 'false') {
@@ -116,7 +121,7 @@ function upsertArgs(
       id,
       provider,
       name: take('--name', id)!,
-      command: take('--command', provider)!,
+      command: take('--command', provider === 'antigravity' ? 'agy' : provider)!,
       enabled: enabled === 'true',
       ...(model === undefined || model === '' ? {} : { model }),
     },

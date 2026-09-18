@@ -1,7 +1,8 @@
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
-import { Alert, Button } from 'antd';
-import { Copy, TriangleAlert, Terminal } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Alert } from 'antd';
+import { Terminal, Warning } from '@phosphor-icons/react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
+import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
 import { noticeToneOf } from '@/shared/lib/agent-identity.js';
@@ -24,7 +25,7 @@ import { cx } from '@/shared/lib/cx.js';
  */
 export type ExternalExecutionLookup = (instructionId: string) =>
   | {
-      readonly provider?: 'codex' | 'claude' | 'gemini';
+      readonly provider?: 'codex' | 'claude' | 'gemini' | 'antigravity';
       readonly project?: string;
       /**
        * **这一段挂在哪位成员名下**（团队派活那条路才有）。
@@ -79,6 +80,7 @@ import { ProcessCard } from '@/features/conversation/ui/transcript/ProcessCard.j
 import { TaskListCard } from '@/features/conversation/ui/transcript/TaskListCard.js';
 import { ArtifactRow, ArtifactShelf } from '@/features/conversation/ui/transcript/ArtifactShelf.js';
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
+import { MessageCopyButton } from '@/features/conversation/ui/transcript/MessageCopyButton.js';
 import { UserMessageCopy } from '@/features/conversation/ui/transcript/UserMessageCopy.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 import {
@@ -108,6 +110,17 @@ import { durationTextOf, timeTextOf } from '@/shared/lib/moment-text.js';
 const TRANSCRIPT_WINDOW = 400;
 
 /**
+ * 转录。**`memo` 过、按身份比较每一个入参**：界面状态挂在根组件一个 reducer 上，任何
+ * 一条会话的任何一帧都让整棵树重渲，而这里是全应用最重的一块。
+ *
+ * **事件回调也按身份比，不许只看「给没给」。** 那样比的话，只有回调换了身份的那次
+ * 上游渲染会被挡掉，转录手里留着旧闭包：「打开文件」捕获着预览列当时的状态，网页预览
+ * 推来之后再点文件，按旧状态去关网页那一格，关不掉（`transcript-stale-handler.test.tsx`）。
+ * 让 memo 生效的办法是上游把回调钉住身份（`ConversationWorkspace` 里的 `useStableCallback`）。
+ */
+export const TranscriptPane = memo(TranscriptPaneView);
+
+/**
  * **已经翻篇的那一轮**的相位。
  *
  * 会话相位（`UiSession.phase`）是**会话级**的一个值：它说的是"此刻那一次运行到哪一步
@@ -135,7 +148,7 @@ const TRANSCRIPT_WINDOW = 400;
  */
 const SETTLED: UiSession['phase'] = 'idle';
 
-export function TranscriptPane(props: {
+function TranscriptPaneView(props: {
   footer?: import('react').ReactNode;
   externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   externalExecution?: ExternalExecutionLookup | undefined;
@@ -196,60 +209,30 @@ export function TranscriptPane(props: {
    * 这一路挂在"点开转录里的一行"上，每点一次扫一遍是它本来就不该有的形状。
    */
   const libraryIndex = useMemo(() => libraryIndexOf(props.library ?? []), [props.library]);
-  const onOpenFile = mentionFileOpener(props, libraryIndex, setPreview, setExplained);
+  /*
+   * **事件回调在这里钉住身份。** 上游每次渲染都现造它们，而下面的用户消息、过程卡都是
+   * `memo` 过的；这几样只在点击时调用，取最新那一份即可（`useStableCallback`）。
+   * 「给没给」本身仍然要跟着入参走——界面据它决定摆不摆那个入口。
+   */
+  const openFileNow = mentionFileOpener(props, libraryIndex, setPreview, setExplained);
+  const stableOpenFile = useStableCallback((id: string) => openFileNow?.(id));
+  const onOpenFile = openFileNow === undefined ? undefined : stableOpenFile;
+  const stableOpenLibrary = useStableCallback(() => props.onOpenLibrary?.());
+  const onOpenLibrary = props.onOpenLibrary === undefined ? undefined : stableOpenLibrary;
+  const stableRetrieve = useStableCallback((id: string) =>
+    props.onRetrieve === undefined ? Promise.resolve(undefined) : props.onRetrieve(id),
+  );
+  const onRetrieve = props.onRetrieve === undefined ? undefined : stableRetrieve;
   /*
    * **此刻真正立着的那份预览是谁。** 宿主给了 `onOpenFile` 时立起来的是工作区级那份
    * （`props.sidePreviewId`），没给时才是本地这份。内嵌卡的互斥要盯的是**立着的那一份**——
    * 盯错了状态的下场是判据恒假、互斥一次都不触发，而组件孤立态的用例照样全绿。
    */
   const sidePreviewId = props.sidePreviewId ?? preview?.id;
-  const closeSidePreview = () => {
+  const closeSidePreview = useStableCallback(() => {
     props.onCloseSidePreview?.();
     setPreview(null);
-  };
-  /*
-   * **先过滤，再取末尾那一窗。**
-   *
-   * 从前是 `visibleRows(rows, 0, 50)`：窗口钉在开头，且截断发生在过滤之前。
-   * 后果是超过五十行的对话里模型后面说的每个字都不显示（而 `ScrollToLatest`
-   * 还在跟着 `lastSeq` 往下滚一片空白），被过滤掉的行还白占额度。
-   */
-  /*
-   * **产物折叠必须发生在这里，不能等到棚里再折。**
-   *
-   * 窗口只有 `TRANSCRIPT_WINDOW` 行，产物行与正文行共用它：一轮灌进上千件产物时，
-   * 正文在进棚之前就已经被 `windowRows` 丢掉了。实测原话「在工作区随便放个文件，
-   * 对话内容就展示错乱了」说的正是这一段。
-   */
-  const surfaceAll = surfaceRows(props.transcript.rows);
-  const collapsed = collapseTurnArtifacts(surfaceAll);
-  const surface = collapsed.rows;
-  const surfaceBlocks = groupTurns(surface);
-  const durationByRowId = durationRowsOf(surfaceBlocks, props.historicalDurations ?? []);
-  const finishedAtByRowId = assistantValuesByRowIdOf(
-    surfaceBlocks,
-    props.historicalFinishedAts ?? [],
-  );
-  const visible = new Set(windowRows(surface, TRANSCRIPT_WINDOW).map((row) => row.id));
-  const pendingHead = props.session?.pendingRequests[0]?.id;
-  const rows = surface.filter((row) => visible.has(row.id) || row.id === pendingHead);
-  /*
-   * 资料库那一路的去重集合：**这一轮已经在屏幕上有交代的那些产物**——画出来的那几行，
-   * 加上被那条折叠行代表的那一批。三个时刻各对应一个踩过的坑，全文在 `dedupeIdsByRunOf`。
-   */
-  const dedupeIdsByRun = dedupeIdsByRunOf(rows, collapsed.folded);
-  /*
-   * **成员的执行段不作为顶层段渲染**（D10）：它并进名册里那一位自己的卡，
-   * 一位成员在一屏里只画一次。吸附不到落点的那些原样留在这里（D14）。
-   */
-  const split = splitMemberTurns(groupTurns(rows), props.externalExecution);
-  const blocks = split.blocks;
-  const phase = props.session?.phase ?? SETTLED;
-  const superseded = new Set(
-    props.transcript.rows
-      .filter((row) => row.kind === 'artifact' && row.status === 'superseded')
-      .map((row) => row.id),
-  );
+  });
   /*
    * **这一遍是整份产物表上的线性扫描**，因此按"表 + 会话"记忆一次：会话没换、表没换
    * 时不必每次重画都重算。上限落地之后表已经小了，但这一句本来就不该跟着每一帧走。
@@ -258,15 +241,40 @@ export function TranscriptPane(props: {
     () => sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null),
     [props.library, props.session?.sessionId],
   );
-  const artifacts = sessionArtifacts.filter((item) => !superseded.has(`artifact-${item.id}`));
-  const artifactRowsByBlock = artifactRowsByBlockOf(
-    surfaceBlocks,
-    props.historicalRunIds ?? [],
-    artifacts,
-    dedupeIdsByRun,
+  const pendingRequests = props.session?.pendingRequests;
+  const pendingHead = pendingRequests?.[0]?.id;
+  /*
+   * **整条派生链按它真正的输入记住。** 它是对全部行的十来遍遍历；输入没变（别的会话来帧、
+   * 本地预览开关）就不必重走。当前会话每来一个 delta 行数组都会换，那时照常重算。
+   */
+  const layout = useMemo(
+    () =>
+      transcriptLayoutOf({
+        rows: props.transcript.rows,
+        durations: props.historicalDurations ?? NO_VALUES,
+        finishedAts: props.historicalFinishedAts ?? NO_VALUES,
+        runIds: props.historicalRunIds ?? NO_VALUES,
+        pendingHead,
+        externalExecution: props.externalExecution,
+        sessionArtifacts,
+      }),
+    [
+      props.transcript.rows,
+      props.historicalDurations,
+      props.historicalFinishedAts,
+      props.historicalRunIds,
+      pendingHead,
+      props.externalExecution,
+      sessionArtifacts,
+    ],
   );
-  const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
-  const outcomes = props.session?.requestOutcomes ?? {};
+  const { blocks, split, durationByRowId, finishedAtByRowId, artifactRowsByBlock } = layout;
+  const phase = props.session?.phase ?? SETTLED;
+  const pendingIds = useMemo(
+    () => pendingRequests?.map((item) => item.id) ?? NO_VALUES,
+    [pendingRequests],
+  );
+  const outcomes = props.session?.requestOutcomes ?? NO_OUTCOMES;
   return (
     <section
       data-view="transcript"
@@ -316,13 +324,13 @@ export function TranscriptPane(props: {
                 phase={index === blocks.length - 1 ? phase : SETTLED}
                 pendingIds={pendingIds}
                 outcomes={outcomes}
-                board={props.board ?? emptyBoard()}
+                board={props.board ?? NO_BOARD}
                 {...(historicalDurationMs === undefined ? {} : { historicalDurationMs })}
                 {...(historicalFinishedAt === undefined ? {} : { historicalFinishedAt })}
                 historicalArtifacts={artifactRowsByBlock.get(block.rows[0]?.id ?? '') ?? []}
-                onOpenLibrary={props.onOpenLibrary}
+                onOpenLibrary={onOpenLibrary}
                 {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
-                {...(props.onRetrieve === undefined ? {} : { onRetrieve: props.onRetrieve })}
+                {...(onRetrieve === undefined ? {} : { onRetrieve })}
                 {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
                 onCloseSidePreview={closeSidePreview}
                 {...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog })}
@@ -351,6 +359,68 @@ export function TranscriptPane(props: {
       )}
     </section>
   );
+}
+
+const NO_VALUES: readonly never[] = [];
+const NO_OUTCOMES: NonNullable<UiSession['requestOutcomes']> = {};
+const NO_BOARD = emptyBoard();
+
+/** 转录从行到块的那条派生链。纯函数，由 `TranscriptPaneView` 按输入记忆。 */
+function transcriptLayoutOf(input: {
+  rows: TranscriptState['rows'];
+  durations: readonly (number | undefined)[];
+  finishedAts: readonly (number | undefined)[];
+  runIds: readonly (string | undefined)[];
+  pendingHead: string | undefined;
+  externalExecution: ExternalExecutionLookup | undefined;
+  sessionArtifacts: readonly LibraryRow[];
+}) {
+  /*
+   * **先过滤，再取末尾那一窗。**
+   *
+   * 从前是 `visibleRows(rows, 0, 50)`：窗口钉在开头，且截断发生在过滤之前。
+   * 后果是超过五十行的对话里模型后面说的每个字都不显示（而 `ScrollToLatest`
+   * 还在跟着 `lastSeq` 往下滚一片空白），被过滤掉的行还白占额度。
+   */
+  /*
+   * **产物折叠必须发生在这里，不能等到棚里再折。**
+   *
+   * 窗口只有 `TRANSCRIPT_WINDOW` 行，产物行与正文行共用它：一轮灌进上千件产物时，
+   * 正文在进棚之前就已经被 `windowRows` 丢掉了。实测原话「在工作区随便放个文件，
+   * 对话内容就展示错乱了」说的正是这一段。
+   */
+  const surfaceAll = surfaceRows(input.rows);
+  const collapsed = collapseTurnArtifacts(surfaceAll);
+  const surface = collapsed.rows;
+  const surfaceBlocks = groupTurns(surface);
+  const durationByRowId = durationRowsOf(surfaceBlocks, input.durations);
+  const finishedAtByRowId = assistantValuesByRowIdOf(surfaceBlocks, input.finishedAts);
+  const visible = new Set(windowRows(surface, TRANSCRIPT_WINDOW).map((row) => row.id));
+  const rows = surface.filter((row) => visible.has(row.id) || row.id === input.pendingHead);
+  /*
+   * 资料库那一路的去重集合：**这一轮已经在屏幕上有交代的那些产物**——画出来的那几行，
+   * 加上被那条折叠行代表的那一批。三个时刻各对应一个踩过的坑，全文在 `dedupeIdsByRunOf`。
+   */
+  const dedupeIdsByRun = dedupeIdsByRunOf(rows, collapsed.folded);
+  /*
+   * **成员的执行段不作为顶层段渲染**（D10）：它并进名册里那一位自己的卡，
+   * 一位成员在一屏里只画一次。吸附不到落点的那些原样留在这里（D14）。
+   */
+  const split = splitMemberTurns(groupTurns(rows), input.externalExecution);
+  const blocks = split.blocks;
+  const superseded = new Set(
+    input.rows
+      .filter((row) => row.kind === 'artifact' && row.status === 'superseded')
+      .map((row) => row.id),
+  );
+  const artifacts = input.sessionArtifacts.filter((item) => !superseded.has(`artifact-${item.id}`));
+  const artifactRowsByBlock = artifactRowsByBlockOf(
+    surfaceBlocks,
+    input.runIds,
+    artifacts,
+    dedupeIdsByRun,
+  );
+  return { blocks, split, durationByRowId, finishedAtByRowId, artifactRowsByBlock };
 }
 
 function durationRowsOf(
@@ -447,7 +517,12 @@ function artifactRowsByBlockOf(
   return byBlock;
 }
 
-function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string) => void }) {
+/** `memo` 过：行对象在 reducer 里只在自己变了时才换，打开文件的口子在上层钉住了身份。 */
+const UserTurn = memo(function UserTurn(props: {
+  row: GuiRow;
+  today: number;
+  onOpenFile?: (id: string) => void;
+}) {
   const row = props.row;
   const text = row.text ?? row.preview ?? '';
   return (
@@ -493,7 +568,7 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
       </div>
     </article>
   );
-}
+});
 
 /**
  * 这一轮的**脸**。
@@ -503,7 +578,7 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
  */
 function TurnFace(props: {
   speaker: string | undefined;
-  provider: 'codex' | 'claude' | 'gemini' | undefined;
+  provider: 'codex' | 'claude' | 'gemini' | 'antigravity' | undefined;
 }) {
   if (props.speaker === undefined) {
     return <img src={brandMark} alt="" draggable={false} />;
@@ -532,7 +607,7 @@ function TurnHead(props: {
   state: TurnState;
   speaker: string | undefined;
   member: string | undefined;
-  provider: 'codex' | 'claude' | 'gemini' | undefined;
+  provider: 'codex' | 'claude' | 'gemini' | 'antigravity' | undefined;
   project: string | undefined;
 }) {
   const { owner, state, speaker, member, provider, project } = props;
@@ -620,7 +695,7 @@ function AssistantTurn(props: {
   subagentLog?: SubagentLogPort | undefined;
 }) {
   const textRows = props.rows.filter((row) => row.kind === 'text');
-  const text = textRows.map((row) => row.text ?? '').join('\n');
+  const text = () => textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
   const state = turnStateOf(props.rows, props.phase);
   const settlementRow = props.rows.find((row) => row.durationMs !== undefined);
@@ -668,6 +743,7 @@ function AssistantTurn(props: {
       />
       <div className={styles.body} data-assistant-body="true">
         {assistantSurface(props.rows, {
+          replying: REPLYING_STATES.has(state),
           pendingIds: props.pendingIds,
           outcomes: props.outcomes ?? {},
           board: props.board,
@@ -708,14 +784,11 @@ function AssistantTurn(props: {
       {copyId === undefined && durationMs === undefined && finishedAt === undefined ? null : (
         <div className={styles.actions} data-row-actions="true">
           {copyId === undefined ? null : (
-            <Button
-              type="text"
-              data-copy-row={copyId}
-              aria-label="复制"
-              icon={<Copy size={14} />}
-              onClick={() => {
-                void navigator.clipboard?.writeText(text);
-              }}
+            <MessageCopyButton
+              text={text}
+              label="复制这条回复"
+              copiedLabel="已复制这条回复"
+              marker={{ 'data-copy-row': copyId }}
             />
           )}
           {props.rows.some((row) => row.speaker)
@@ -755,6 +828,8 @@ function AssistantTurn(props: {
  * `assistantSurface` 得到（见那里的说明）。
  */
 interface SurfaceView {
+  /** 这一轮还没收场（理由见 `REPLYING_STATES`）。 */
+  replying: boolean;
   pendingIds: readonly string[];
   outcomes: NonNullable<UiSession['requestOutcomes']>;
   board: TeamBoardData;
@@ -813,6 +888,7 @@ function assistantSurface(rows: readonly GuiRow[], view: SurfaceView): readonly 
       <AssistantBodyRow
         key={row.id}
         row={row}
+        replying={view.replying}
         onOpenLibrary={view.onOpenLibrary}
         subagentLog={view.subagentLog}
       ></AssistantBodyRow>,
@@ -854,14 +930,34 @@ function groupNode(rows: readonly GuiRow[], view: SurfaceView): ReactNode {
  */
 const PROCESS_KINDS = new Set(['think', 'tool', 'subagent', 'workflow']);
 
-function AssistantBodyRow(props: {
+/**
+ * **这一轮还没收场**的那几种状态。
+ *
+ * 等人确认、等子代理、等成员回来都算：它们回来之后模型还要接着说。在这几档之间来回
+ * 切的时候，这个判断保持不变——判据要是在它们之间翻转，已定稿的那几段就会在「上色」与
+ * 「不上色」之间来回跳，那正是要修的闪烁。
+ */
+const REPLYING_STATES: ReadonlySet<TurnState> = new Set([
+  'thinking',
+  'awaiting-subagent',
+  'awaiting-member',
+  'needs-input',
+  'running',
+]);
+
+/**
+ * `memo` 过：一行过程卡里是 antd 的标签、按钮与头像，历史里每一张都随每一帧重画是
+ * 白做。行对象只在它自己变了时才换（reducer 只替换被改的那一行），其余入参都已身份稳定。
+ */
+const AssistantBodyRow = memo(function AssistantBodyRow(props: {
   row: GuiRow;
+  replying?: boolean | undefined;
   children?: ReactNode;
   onOpenLibrary?: (() => void) | undefined;
   subagentLog?: SubagentLogPort | undefined;
 }) {
   if (props.row.kind === 'text') {
-    return <AssistantText row={props.row} />;
+    return <AssistantText row={props.row} replying={props.replying === true} />;
   }
   if (PROCESS_KINDS.has(props.row.kind)) {
     return (
@@ -902,7 +998,7 @@ function AssistantBodyRow(props: {
    * 也就是说"忘了加一档"是常态而不是意外。退回提示行至少让那一行说得出自己是什么。
    */
   return <NoticeRow row={props.row} />;
-}
+});
 
 /**
  * 一条提示或一次报错。
@@ -955,7 +1051,7 @@ function NoticeRow(props: { row: GuiRow }) {
   return (
     <div className={styles.noticeLine} {...attrs}>
       <span className={styles.noticeIcon} aria-hidden="true">
-        <TriangleAlert size={13} />
+        <Warning size={13} />
       </span>
       <span className={styles.noticeText}>
         {text}
@@ -968,9 +1064,19 @@ function NoticeRow(props: { row: GuiRow }) {
   );
 }
 
-function AssistantText(props: { row: GuiRow }) {
+function AssistantText(props: { row: GuiRow; replying: boolean }) {
   const row = props.row;
   const live = !row.frozen;
+  /*
+   * **上色等整轮收场，不等这一段定稿。**
+   *
+   * 一轮回复里正文常被工具调用切成几段。按段判的话，前一段一收到 `message.end` 就从
+   * 流式切到静态：整块代码卸载重挂，先以纯文本出现、一拍之后再上色——而模型此刻还在
+   * 往下说。用户原话：「模型还在回复消息的时候 codeblock 不要高亮，否则会闪烁。」
+   * 整轮收场时各段一起上色一次，跳在用户本来就在等的那个节点上（`MarkdownBody` 上
+   * 那条裁决说的正是这个节点）。光标只跟着真正还在写的那一段。
+   */
+  const streaming = live || props.replying;
   return (
     <div
       className={styles.md}
@@ -982,8 +1088,10 @@ function AssistantText(props: { row: GuiRow }) {
       data-md="true"
       data-selectable
       data-stream={live ? 'live' : 'static'}
+      // 上色推迟到整轮收场（见上）。机检钩子：判据落在这一层，不必等高亮真的发生。
+      data-md-highlight={streaming ? 'deferred' : 'ready'}
     >
-      <MarkdownBody text={row.text ?? ''} live={live} animating={live && Boolean(row.text)} />
+      <MarkdownBody text={row.text ?? ''} live={streaming} animating={live && Boolean(row.text)} />
     </div>
   );
 }

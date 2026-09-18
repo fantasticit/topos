@@ -14,9 +14,11 @@
  * 命令行那一侧压根没有这一层界面；桌面端在宿主还没起来时也拿不到。两种情形下
  * 图片产物**退回既有的内嵌文件行**——那仍然是一个能用的入口，不是一张打不开的图。
  */
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { ArtifactThumbnail } from '@/platform/host/contracts/artifact-listings.js';
+// 走功能模块的公开门面，不摸它的私有文件——`module-boundaries` 那条门禁拦着。
+import type { RetrievedPayload } from '@/features/library/index.js';
 
 export type ThumbnailSource = (id: string) => Promise<ArtifactThumbnail>;
 
@@ -54,24 +56,83 @@ export interface ThumbnailView {
 const NONE: ThumbnailView = { phase: 'none' };
 
 /**
+ * 宿主答不出缩略图时，**最大到多少还愿意直接搬原图**。
+ *
+ * 8 MiB 是这么定的：这条退路只在一格 350 像素见方的位置上用，而 webview 自己解码
+ * 再由 CSS 缩下去；一屏十来张、每张一兆上下都在预算里，而一张几十兆的原图搬进来
+ * 只会把整条对话卡住——那一档仍旧摆占位，说得出多大、指得出下一步。
+ */
+export const THUMBNAIL_FALLBACK_MAX_BYTES = 8 * 1024 * 1024;
+
+/**
  * 取这一件产物的缩略图。
  *
  * **没有提供方时同步落到 `none`**，不发请求、不闪一下骨架：那一档的答案在渲染之前
  * 就已经知道了，让它先转一圈骨架再退回文件行是白闪一次。
+ *
+ * ## 宿主答不出时退回原图
+ *
+ * 宿主那一侧只解得了 PNG（`image-preview.ts` 写着：JPEG 的 DCT 解码不是几十行能写对
+ * 的东西，而引一棵原生依赖会把交叉编译打成"装得上、起不来"的包），且超过 256 KiB
+ * 才走重编码——于是**一张 700 KB 的 JPEG 必然答不出**，屏幕上一排全是占位。
+ *
+ * 而这件事在 webview 里根本不是问题：浏览器引擎自己解 JPEG / WebP / AVIF / GIF，
+ * 预览栏走的就是这条路。所以这里补一条退路：宿主说"缩不出来"时，**把原件取回来当
+ * 缩略图用**，交给浏览器去解、交给 CSS 去缩。
+ *
+ * 它不是"绕过宿主"：宿主那一档仍然是首选（真缩过的图只有几十 KB，省的是传输与内存），
+ * 这一条只在首选答不出时兜底，且有 {@link THUMBNAIL_FALLBACK_MAX_BYTES} 封顶。
  */
-export function useArtifactThumbnail(id: string): ThumbnailView {
+export function useArtifactThumbnail(
+  id: string,
+  fallback?: {
+    readonly retrieve?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
+    readonly bytes?: number | undefined;
+    /**
+     * 现在就取吗。**缺省取**；给 `false` 的意思是"这一格还没滚到眼前"。
+     *
+     * 那一档停在 `pending`——也就是那块占住最终尺寸的骨架，行高因此不跳，
+     * 而它与"正在取"在屏幕上是同一个样子，这正确：对用户来说两者没有区别。
+     */
+    readonly enabled?: boolean | undefined;
+  },
+): ThumbnailView {
   const source = useThumbnailSource();
+  const enabled = fallback?.enabled ?? true;
   const [view, setView] = useState<ThumbnailView>(
     source === undefined ? NONE : { phase: 'pending' },
   );
+  /*
+   * 退路那两样**走 ref，不进依赖表**。`onRetrieve` 是上层每次渲染新建的闭包，
+   * 放进依赖表等于每渲染一次就重取一遍缩略图——而它要取的是同一件东西。
+   * ref 让效应只由 `id` 与提供方决定，取的时候再读当下那一份。
+   */
+  const escape = useRef(fallback);
+  escape.current = fallback;
 
   useEffect(() => {
     if (source === undefined) {
       setView(NONE);
       return;
     }
+    if (!enabled) {
+      return;
+    }
     let live = true;
     setView({ phase: 'pending' });
+    /** 宿主缩不出来时的那一步：取原件，够小就当缩略图使。 */
+    const tryOriginal = async (): Promise<boolean> => {
+      const { retrieve, bytes } = escape.current ?? {};
+      if (retrieve === undefined || (bytes !== undefined && bytes > THUMBNAIL_FALLBACK_MAX_BYTES)) {
+        return false;
+      }
+      const payload = await retrieve(id).catch(() => undefined);
+      if (!live || payload === undefined || !payload.mediaType.startsWith('image/')) {
+        return false;
+      }
+      setView({ phase: 'ready', src: `data:${payload.mediaType};base64,${payload.bytes}` });
+      return true;
+    };
     source(id).then(
       (result) => {
         if (!live) {
@@ -81,7 +142,15 @@ export function useArtifactThumbnail(id: string): ThumbnailView {
           setView({ phase: 'ready', src: `data:${result.mediaType};base64,${result.bytes}` });
           return;
         }
-        setView({ phase: result.state === 'none' ? 'none' : 'unavailable' });
+        if (result.state === 'none') {
+          setView(NONE);
+          return;
+        }
+        void tryOriginal().then((ok) => {
+          if (live && !ok) {
+            setView({ phase: 'unavailable' });
+          }
+        });
       },
       () => {
         /*
@@ -92,15 +161,20 @@ export function useArtifactThumbnail(id: string): ThumbnailView {
          * （`未知方法 library.thumbnail`），而内部标识任何情况下都不许露给用户。
          * 所以这一档只说那句三段式的通用话，真正的原因由展开原件那一路去说。
          */
-        if (live) {
-          setView({ phase: 'failed' });
+        if (!live) {
+          return;
         }
+        void tryOriginal().then((ok) => {
+          if (live && !ok) {
+            setView({ phase: 'failed' });
+          }
+        });
       },
     );
     return () => {
       live = false;
     };
-  }, [id, source]);
+  }, [id, source, enabled]);
 
   return view;
 }

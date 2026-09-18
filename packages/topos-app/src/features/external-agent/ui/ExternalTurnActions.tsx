@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Tooltip } from 'antd';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp } from '@phosphor-icons/react';
 import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
 import { ExternalTaskDetails } from './ExternalTaskDetails.js';
 import styles from './external-agent.module.css';
@@ -40,11 +40,16 @@ export function ExternalTurnActions(props: {
             data-turn-usage={props.instructionId}
             onClick={() => setOpen(true)}
           >
-            <span>
+            {/*
+             * `data-usage` 标出这两格分别是输入还是输出。**不靠图标的 class 认**——
+             * 那是图标库自己生成的，换一次库就全断（换 Phosphor 时正是这么断的），
+             * 而"输入向上、输出向下"是这一行要守的语义，不该挂在表现层上。
+             */}
+            <span data-usage="input">
               <ArrowUp size={13} aria-hidden="true" />
               {compactTokens(turn.usage.inputTokens)}
             </span>
-            <span>
+            <span data-usage="output">
               <ArrowDown size={13} aria-hidden="true" />
               {compactTokens(turn.usage.outputTokens)}
             </span>
@@ -83,9 +88,12 @@ export function ExternalTurnActions(props: {
           {isActiveTask(props.task) ? '统计中' : '—'}
         </Button>
       )}
-      {open ? (
-        <ExternalTaskDetails {...props} initialTab="usage" onClose={() => setOpen(false)} />
-      ) : null}
+      <ExternalTaskDetails
+        {...props}
+        open={open}
+        initialTab="usage"
+        onClose={() => setOpen(false)}
+      />
     </span>
   );
 }

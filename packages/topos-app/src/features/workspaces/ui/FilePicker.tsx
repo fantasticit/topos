@@ -10,7 +10,7 @@
  * 截断同理：列不全就说出口（`rules/user-facing-copy.md`）。
  */
 import { Button } from 'antd';
-import { Bot, FileSearch, FileText, FolderOpen } from 'lucide-react';
+import { FileMagnifyingGlass, FileText, FolderOpen, Robot } from '@phosphor-icons/react';
 import { useEffect } from 'react';
 
 import { revealInView } from '@/features/skill-catalog/index.js';
@@ -184,7 +184,7 @@ function runtimeLabel(execution: MemberExecutionRuntime | undefined): string {
 
 function runtimeIcon(execution: MemberExecutionRuntime | undefined) {
   const provider = productProviderOf(execution);
-  return provider === undefined ? <Bot /> : <AgentProductIcon provider={provider} />;
+  return provider === undefined ? <Robot /> : <AgentProductIcon provider={provider} />;
 }
 
 function AgentSection(props: {
@@ -298,7 +298,7 @@ function EmptyFiles(props: { canUpload: boolean }) {
   return (
     <div className={styles.pickerEmpty} data-file-picker-empty="true">
       <span className={styles.emptyIcon} data-tone="slate" aria-hidden="true">
-        <FileSearch size={16} />
+        <FileMagnifyingGlass size={16} />
       </span>
       <strong>没有匹配的文件</strong>
       <span>

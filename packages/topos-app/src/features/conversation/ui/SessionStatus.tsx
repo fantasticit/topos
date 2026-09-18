@@ -1,6 +1,6 @@
 import { SESSION_PHASE_LABELS } from '@/features/conversation/model/session-phase.js';
 import { type UiSession } from '@/features/conversation/model/session.js';
-import { AlertCircle, Clock, Loader, MessageCircleQuestion } from 'lucide-react';
+import { ChatCircleDots, CircleNotch, Clock, WarningCircle } from '@phosphor-icons/react';
 import type { ComponentType } from 'react';
 import styles from '../../../shared/ui/sidebar.module.css';
 
@@ -9,10 +9,10 @@ const STATUS_ICONS: Record<
   Exclude<UiSession['phase'], 'idle'>,
   ComponentType<{ size?: number }>
 > = {
-  'needs-input': MessageCircleQuestion,
-  error: AlertCircle,
+  'needs-input': ChatCircleDots,
+  error: WarningCircle,
   queued: Clock,
-  running: Loader,
+  running: CircleNotch,
 };
 
 export function SessionStatus(props: { session: UiSession }) {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Badge, Button } from 'antd';
-import { Terminal } from 'lucide-react';
+import { Terminal } from '@phosphor-icons/react';
 import {
   TASK_STATUS_LABELS,
   type ExternalAgentPort,
@@ -17,6 +17,7 @@ export function ExternalTasks(props: {
   onConfigure?: (() => void) | undefined;
 }) {
   const [selected, setSelected] = useState<string>();
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const task = props.tasks.find((item) => item.id === selected);
   if (props.tasks.length === 0) {
     return null;
@@ -29,7 +30,10 @@ export function ExternalTasks(props: {
             <Button
               type="text"
               size="small"
-              onClick={() => setSelected(item.id)}
+              onClick={() => {
+                setSelected(item.id);
+                setDetailsOpen(true);
+              }}
               aria-label={`查看 ${item.profile.name} 执行详情`}
             >
               {item.profile.name} · 执行记录与差异
@@ -77,7 +81,10 @@ export function ExternalTasks(props: {
                 size="small"
                 type="text"
                 aria-label={`查看 ${item.profile.name} 执行详情`}
-                onClick={() => setSelected(item.id)}
+                onClick={() => {
+                  setSelected(item.id);
+                  setDetailsOpen(true);
+                }}
               >
                 执行详情
               </Button>
@@ -92,10 +99,12 @@ export function ExternalTasks(props: {
       )}
       {task ? (
         <ExternalTaskDetails
+          key={task.id}
+          open={detailsOpen}
           port={props.port}
           sessionId={props.sessionId}
           task={task}
-          onClose={() => setSelected(undefined)}
+          onClose={() => setDetailsOpen(false)}
         />
       ) : null}
     </section>
