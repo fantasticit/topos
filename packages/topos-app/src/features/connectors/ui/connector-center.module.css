@@ -1,6 +1,7 @@
+/* 纵向节奏与另外三个页签同档（见 `external-agent.module.css` 那条）。值不变，换成 token。 */
 .center {
   display: grid;
-  gap: 24px;
+  gap: var(--space-panel);
   color: hsl(var(--foreground));
 }
 .toolbar {
@@ -141,7 +142,14 @@
   display: grid;
   gap: 10px;
 }
-.instances h3 {
+/*
+ * **两组组头共用同一条规则。** 这一档下面本来就有「我的连接」，上面那批卡片却没有
+ * 对照的组头——于是它读起来像「整档只有一批东西，外加一个莫名其妙的小标题」。
+ * 补上之后两组对称，也与插件那一档的两层结构（面板说明 → 分组）对得上。
+ * 分成两份规则的话，下次调字号必然改一处忘一处。
+ */
+.instances h3,
+.sectionTitle {
   font-size: 0.9375rem;
   margin: 12px 0 4px;
 }

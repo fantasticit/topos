@@ -26,8 +26,13 @@
   gap: 16px;
 }
 
+/*
+ * 说明行到内容的距离与另外三个页签同档（见 `external-agent.module.css` 那条）。
+ * 这里保留 `margin-bottom` 而不是改成容器 `gap`：`.center` 的直接子元素不止这一组，
+ * 换机制要连它们一起重排，超出「把留白对齐」这件事。
+ */
 .toolbar {
-  margin-bottom: 18px;
+  margin-bottom: var(--space-panel);
 }
 
 .toolbar h2,

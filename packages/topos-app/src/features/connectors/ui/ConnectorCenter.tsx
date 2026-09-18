@@ -122,6 +122,7 @@ export function ConnectorCenter(props: {
         />
       )}
       {data === undefined && error === '' ? <Spin /> : null}
+      {catalog.length > 0 ? <h3 className={styles.sectionTitle}>可接入的应用</h3> : null}
       <div className={styles.grid}>
         {catalog.map((definition) => {
           const connections =
