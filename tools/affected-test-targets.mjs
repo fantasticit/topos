@@ -124,6 +124,11 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  * 会红——这比再加一条容易被忘记同步的守卫用例可靠。
  */
 export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
+  // 此用例直接渲染团队协作入口，覆盖目录、编辑与协作操作，不用无关包测试替代。
+  [
+    'packages/topos-plugin-team/src/surface/CollaborationPane.tsx',
+    ['test/surface/collaboration-pane.test.tsx'],
+  ],
   [
     'packages/topos-app/src/app/composition/compose-library-task.ts',
     [
