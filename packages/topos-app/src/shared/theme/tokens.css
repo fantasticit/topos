@@ -678,8 +678,11 @@
   --sidebar-surface: var(--card);
   /* 暗色档的投影墨色是纯黑，与 `--shadow-*` 那道阶梯同源；浓度跟着它的 lg 档走。 */
   --sidebar-edge-shadow: 14px 0 32px -24px hsl(0 0% 0% / 0.62);
-  /* 暗色档的底够深，0.52 已经过 AA（实测 5.13）；再抬会把次要文字顶成正文。 */
-  --sidebar-text-dim: hsl(var(--foreground) / 0.52);
+  /*
+   * 暗色档按选中行那种最坏的底反推；0.52 在那里只有 4.07，0.58 才跨过 AA。
+   * 缺省底更深不是放宽理由：同一枚次要文字会落在缺省、悬停、选中与徽章四种底上。
+   */
+  --sidebar-text-dim: hsl(var(--foreground) / 0.58);
   --composer-surface: var(--card);
   --danger: 4 80% 66%;
   /* 暗色下同一档要提亮降饱和，否则深色图标糊在 11% 亮度的卡片底上。 */

@@ -17,6 +17,9 @@ export const MIN_TEXT_CONTRAST = 4.5;
 /** 一个实色的三通道，落在 0~255。**不取整**：中间结果取整会在多层合成里攒出偏差。 */
 export type Rgb = readonly [number, number, number];
 
+/** 归一化到 0~1 的三通道；结构同 `Rgb`，量纲不同。 */
+export type Channels = readonly [number, number, number];
+
 /**
  * `hsl(H S% L%)` 或裸通道 `H S% L%` → sRGB 三通道。
  *
@@ -51,12 +54,26 @@ export function rgbOf(css: string): Rgb {
   ];
 }
 
+/** 色值转成 0~1 三通道，供透明文字在多种底色上的合成测试使用。 */
+export function channelsOf(css: string): Channels {
+  const rgb = rgbOf(css);
+  return [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255];
+}
+
 /** 相对亮度（WCAG 定义）。 */
 export function luminanceOfRgb(rgb: Rgb): number {
   const linear = rgb.map((byte) => {
     const value = byte / 255;
     return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   });
+  return 0.2126 * (linear[0] ?? 0) + 0.7152 * (linear[1] ?? 0) + 0.0722 * (linear[2] ?? 0);
+}
+
+/** 已归一化三通道的相对亮度。 */
+export function luminanceOfChannels(rgb: Channels): number {
+  const linear = rgb.map((value) =>
+    value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
+  );
   return 0.2126 * (linear[0] ?? 0) + 0.7152 * (linear[1] ?? 0) + 0.0722 * (linear[2] ?? 0);
 }
 
@@ -69,6 +86,13 @@ export function luminanceOf(css: string): number {
 export function contrastOfRgb(one: Rgb, other: Rgb): number {
   const first = luminanceOfRgb(one);
   const second = luminanceOfRgb(other);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+/** 两组归一化通道的对比度。 */
+export function contrastOfChannels(one: Channels, other: Channels): number {
+  const first = luminanceOfChannels(one);
+  const second = luminanceOfChannels(other);
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
