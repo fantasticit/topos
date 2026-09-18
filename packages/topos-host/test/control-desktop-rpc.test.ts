@@ -12,6 +12,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { skinDraftProblem } from '@topos/plugin-app-theme';
 import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
@@ -311,9 +312,19 @@ describe('桌面状态经控制面写下去', () => {
         const saved = await call(host, 'desktop.skin.save', row.params);
 
         expect('error' in saved).toBe(true);
-        expect('error' in saved ? (saved.error as { message: string }).message : '').toContain(
-          row.named,
-        );
+        const message = 'error' in saved ? (saved.error as { message: string }).message : '';
+        expect(message).toContain(row.named);
+        /*
+         * **逐字相等，不是「包含」。**
+         *
+         * 「两条路交出去的是同一句拒绝」这条主张此前没有一条用例守得住宿主这一侧：
+         * 插件那边比的是 `checkThemeDraft` 与 `skinDraftProblem`，而前者的实现就是
+         * 直接转发后者——那个比较近乎恒真。于是宿主在这一句上加个前缀、改个措辞、
+         * 或者干脆换成自己写的一句笼统的话，两个包的用例全绿。
+         *
+         * 判据只能落在**跨包**的这一句上：模型那条路说什么，这条 RPC 就说什么。
+         */
+        expect(message).toBe(skinDraftProblem(row.params));
 
         // 拒绝要彻底：盘上不该留下一份「少了一项」的主题。
         const listed = await call(host, 'desktop.skin.list');
