@@ -1,5 +1,5 @@
 /**
- * **三件只有真引擎说得清的事**：层叠、对齐与分栏。
+ * **四件只有真引擎说得清的事**：层叠、对齐、分栏，以及一个从未上过屏的选择器。
  *
  * 这几条全部由用户从截图上报，而这一轮已经有五次「描述对、根因错」——所以这份用例
  * 不读源码猜，它把整壳验收台（`app.html`，跑的是真的 `App`）拉起来，用
@@ -15,6 +15,13 @@
  *     实得 28px。判据是两个中线的差。
  *  3. **开了侧边预览，输入坞仍是整窗宽。** 坞是 `position: absolute`，而它所在的
  *     对话列是 `static`，于是定位锚点落在整块工作区上，横穿到预览列底下。
+ *  4. **两个气泡没有描边与投影。** antd 6 的气泡里没有 `.ant-popover-inner` 这个
+ *     节点（真实节点叫 `-container`），而本仓的浮层档选择器写的正是前者——
+ *     一条从未匹配过任何东西的规则。
+ *
+ *
+ * **一个色值字面量都不写**：第 4 条拿同一档里已经对的那个（模型面板）当基准逐格比对，
+ * 断言的是"两者相同"，而不是"等于某个颜色"。
  *
  * 跑法：`pnpm --filter @topos/app test:browser`。
  */
@@ -78,6 +85,20 @@ async function frameOf(page: Page, selector: string): Promise<Frame> {
   return page.$eval(selector, (el) => {
     const r = el.getBoundingClientRect();
     return { left: r.left, right: r.right, width: r.width, centreY: r.top + r.height / 2 };
+  });
+}
+
+/** 一格表面：边、影、圆角、底。**只用来两两比较，不与任何字面量比。** */
+async function surfaceOf(page: Page, selector: string) {
+  return page.$eval(selector, (el) => {
+    const s = getComputedStyle(el);
+    return {
+      borderWidth: s.borderTopWidth,
+      borderStyle: s.borderTopStyle,
+      borderColor: s.borderTopColor,
+      shadow: s.boxShadow,
+      background: s.backgroundColor,
+    };
   });
 }
 
@@ -182,6 +203,50 @@ describe('浮层与分栏的几何', () => {
       const widened = await frameOf(page, '[data-work-area] > div:first-child');
       const moved = await frameOf(page, '[data-composer-dock]');
       expect(Math.abs(moved.width - widened.width)).toBeLessThanOrEqual(1);
+    }
+    await page.close();
+  }, 180_000);
+
+  /*
+   * ── 四、两个气泡与模型面板同一档表面 ─────────────────────────────────
+   *
+   * 基准取模型面板（用户点名"这个是对的"），逐格比对边与影。**不比圆角**：
+   * 那一格是 `antd-theme.ts` 里按组件族各自定的（下拉与气泡同为一档，模型面板走
+   * `--radius-panel`），属于已归档的取舍，不是这次要治的不一致。
+   */
+  it('上下文用量与发送方式两个气泡，边与影跟模型面板同一档', async () => {
+    const page = await openShell();
+    await page.locator('[data-composer-model]').click();
+    await page.locator('[data-model-menu]').waitFor();
+    const reference = await surfaceOf(page, '[data-model-menu]');
+    await page.locator('[data-composer-model]').click();
+    await page.waitForFunction(() => document.querySelector('[data-model-menu]') === null);
+
+    /*
+     * **只量此刻露着的那一个。** antd 关掉气泡只是给根节点加一格 `-hidden` 并不卸载，
+     * 于是第二轮时页面上有两张面——不筛掉上一张，量到的是一个已经不在屏幕上的东西。
+     */
+    const shown = '.ant-popover:not(.ant-popover-hidden)';
+    for (const trigger of ['[data-context-usage-trigger]', '[data-composer-shortcut]']) {
+      await page.locator(trigger).click();
+      await page.locator(`${shown} .ant-popover-container`).waitFor();
+      const surface = await surfaceOf(page, `${shown} .ant-popover-container`);
+      expect(surface.borderWidth).toBe(reference.borderWidth);
+      expect(surface.borderStyle).toBe(reference.borderStyle);
+      expect(surface.borderColor).toBe(reference.borderColor);
+      expect(surface.shadow).toBe(reference.shadow);
+      expect(surface.background).toBe(reference.background);
+      /*
+       * antd 自己那三层 `drop-shadow` 挂在气泡的根上。留着它，屏幕上就是两层影
+       * 叠在一起——**一个浮层只投一次影**，所以这一格必须被撤掉。
+       */
+      const rootFilter = await page.$eval(shown, (el) => getComputedStyle(el).filter);
+      expect(rootFilter).toBe('none');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(
+        (selector: string) => document.querySelector(selector) === null,
+        shown,
+      );
     }
     await page.close();
   }, 180_000);

@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { parseCss, winnerOf, type CssDeclaration } from '../../css-cascade.js';
+import { parseCss, specificityOf, winnerOf, type CssDeclaration } from '../../css-cascade.js';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src');
 
@@ -171,6 +171,51 @@ describe('浮层的投影与描边按层级归档', () => {
    * 全仓扫一遍：`--shadow-*` 的定义本身住在 `tokens.css`，那份文件按亮暗两档各写一次
    * 墨色，是这条规矩的**出处**而不是违例，所以排除它。
    */
+  /*
+   * ── 四、气泡那张面：选择器得指着真节点，且压得过 antd ────────────────
+   *
+   * 这一条是上一轮那两桩"写着但从没上过屏"的第三桩。浮层档原先把气泡写成
+   * `.ant-popover-inner`，而 **antd 6 的气泡里没有这个节点**——真正那张面叫
+   * `.ant-popover-container`（`antd/es/popover/style/index.js` 第 60 行），`-inner`
+   * 只出现在预设色那一支，本仓一处都没用。实测计算值：`border-top-width: 0px`、
+   * `box-shadow: none`，一圈边一层影都没有。
+   *
+   * 两条判据分开写，因为它们坏的方式不一样：一条是**指错了节点**（怎么写都不生效），
+   * 一条是**特异度不够**（今天恰好看不出来，明天 antd 给那张面加一条边就当场失效）。
+   */
+  it('气泡的表面不再指着 antd 6 里不存在的 .ant-popover-inner', () => {
+    const offenders = cssFilesUnder(SRC)
+      .flatMap((file) =>
+        parseCss(sheet(file))
+          .declarations.filter((decl) => decl.selector.includes('ant-popover-inner'))
+          .map((decl) => `${path.relative(SRC, file)} ${decl.selector}`),
+      )
+      /* 同一条规则里的每个属性各算一次，名单上只要出处。 */
+      .filter((one, at, all) => all.indexOf(one) === at);
+    expect(offenders).toEqual([]);
+  });
+
+  it('气泡表面那条规则的特异度，严格高于 antd 自己那条', () => {
+    /*
+     * antd 注入时的形态：`:where(.css-hash)` 记 0，两个类名合计 (0,2,0)。
+     * 抄自 `antd/es/popover/style/index.js`（`componentCls` + `-container`）。
+     */
+    const theirs = specificityOf(':where(.css-hash).ant-popover .ant-popover-container');
+    const ours = parseCss(sheet(path.join(SRC, 'shared/theme/ui-material.css')))
+      .declarations.filter(
+        (decl) => decl.selector.includes('ant-popover-container') && decl.property === 'box-shadow',
+      )
+      .map((decl) => specificityOf(decl.selector));
+    expect(ours.length).toBeGreaterThan(0);
+    for (const mine of ours) {
+      /*
+       * 只比类名那一档就够：三条都没有 id，元素那一档都是 0。**平手不算赢**——
+       * antd 的规则是运行时注入的，永远排在静态样式表后面，同权重下它胜。
+       */
+      expect(mine[1]).toBeGreaterThan(theirs[1]);
+    }
+  });
+
   it('模块样式表里的投射投影，墨色一律走阶梯 token，不写 var(--foreground)', () => {
     const offenders = cssFilesUnder(SRC)
       .filter((file) => !file.endsWith(path.join('shared', 'theme', 'tokens.css')))
