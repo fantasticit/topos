@@ -49,6 +49,21 @@
    */
   --sidebar-surface: var(--background);
   /*
+   * **侧栏右缘那道方向性投影。唯一的消费者是 `layout.module.css`。**
+   *
+   * 它不能用 `--shadow-*` 那道阶梯：那三档是四向均匀铺开的，而这里要的是"光从侧栏
+   * 打向工作纸"——偏移 14px、扩散 −24px，只在右边留一条窄边。
+   *
+   * 但**墨色必须跟着档位翻**，这正是它此前写坏的地方：原先直接写
+   * `hsl(var(--foreground) / 0.42)`，而前景色在暗色档是近白（`240 6% 96%`），
+   * 于是那条"投影"在暗色档实测成了 `rgba(244, 244, 245, 0.42)`——一圈沿着侧栏右沿
+   * 的**白光**。`--shadow-*` 自己是按亮暗两档各写一次墨色才躲开这个坑的，手写的这条
+   * 没有。两档各写一次墨色的形态、以及"亮档淡、暗档狠"（黑底上的黑影等于没有影）
+   * 这个浓度比例，都逐字照 `--shadow-*` 那道阶梯来：亮档仍旧跟着前景走，
+   * 暗档换成纯黑。**亮档的像素与改前逐位相同**，改的只是暗档那一边。
+   */
+  --sidebar-edge-shadow: 14px 0 32px -24px hsl(var(--foreground) / 0.42);
+  /*
    * **展开态侧栏有多宽。** 唯一的消费者是壁纸的左侧安全区那条 `calc()`（下面「壁纸
    * 怎么铺」一节）——窗口里那条侧栏自己的宽度由 `AppShell` 的 `SIDEBAR_WIDTH` 给，
    * antd 的 `Sider` 收的是一个数不是一条 CSS 声明。两处必须是同一个数，
@@ -354,6 +369,18 @@
   --material-edge: hsl(var(--border));
   --material-background: hsl(var(--card));
   --material-shadow: var(--shadow-lg);
+  /*
+   * **最薄的那一档＝抬起的控件**，不是"最薄的玻璃"。
+   *
+   * 这一格此前唯一的消费者是提示条（tooltip），而提示条被判成分类错误、整个交还给
+   * antd 之后（上面那段），它就成了一格**零消费者的定义**——三档阶梯只剩两档有人站，
+   * 而剩下那两档还同值（`--material-shadow` 与 `--material-thick-shadow` 都是
+   * `--shadow-lg`）。一道假的阶梯比没有阶梯更糟：它让人以为这里已经分好了档。
+   *
+   * 现在它归**抬起的控件**：浮在转录之上那几枚小药丸（「回到最新」、活跃条目徽章、
+   * 团队活动徽章）。它们浮起的高度与一整张对话框差着一档——36px 的药丸顶着
+   * `--shadow-lg` 那种 48px 模糊，读起来像一块脱了框的面，而不是一颗抬起来的钮。
+   */
   --material-thin-background: hsl(var(--card));
   --material-thin-shadow: var(--shadow-md);
   --material-thick-background: hsl(var(--card));
@@ -649,6 +676,8 @@
   --workspace-surface: var(--card);
   /* 暗色档侧栏与正文同一张纸：这一档的底已经够深，再压一级会读成「侧栏塌下去了」。 */
   --sidebar-surface: var(--card);
+  /* 暗色档的投影墨色是纯黑，与 `--shadow-*` 那道阶梯同源；浓度跟着它的 lg 档走。 */
+  --sidebar-edge-shadow: 14px 0 32px -24px hsl(0 0% 0% / 0.62);
   /* 暗色档的底够深，0.52 已经过 AA（实测 5.13）；再抬会把次要文字顶成正文。 */
   --sidebar-text-dim: hsl(var(--foreground) / 0.52);
   --composer-surface: var(--card);

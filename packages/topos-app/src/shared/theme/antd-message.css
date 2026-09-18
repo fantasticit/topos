@@ -14,8 +14,20 @@
  * 那是 antd 5 的名字，v6 里那一层叫 `.ant-message-notice-title`，写成前者一次都匹配
  * 不上，而提示条看起来"仍然正常"（它本来就是白的），错得毫无征兆。
  */
+/*
+ * **提示条是浮层，就得拿浮层那一档的整套表面：底、边、影三样一起。**
+ *
+ * 此前这里只给了底与影，一条边都没有——实测 `border-top-width: 0px`，而同一档的下拉、
+ * 气泡、命令面板都带 1px 边。平底界面上"最重的那档投影"还兜得住边界；用户设了图片
+ * 主题之后兜不住了：底下压着的是一张花图，投影糊进背景，剩下的边界只有字的轮廓。
+ *
+ * 值本身与原来逐位相同（`--material-background` 就是 `hsl(var(--card))`、
+ * `--material-shadow` 就是 `--shadow-lg`），改的是**归档方式**：这三格从此跟着浮层
+ * 那一档走，下次调浮层不会再漏掉这一处。
+ */
 .ant-message .ant-message-list-content .ant-message-notice.ant-message-notice {
-  background: hsl(var(--card));
+  border: 1px solid var(--material-edge);
+  background: var(--material-background);
   color: hsl(var(--foreground));
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--material-shadow);
 }

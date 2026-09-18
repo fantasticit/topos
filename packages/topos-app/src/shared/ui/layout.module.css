@@ -75,7 +75,8 @@
   border: 0;
   overflow: hidden;
   background: hsl(var(--sidebar-surface));
-  box-shadow: 14px 0 32px -24px hsl(var(--foreground) / 0.42);
+  /* 墨色必须按亮暗两档翻，不能直接写前景色——理由与两档取值见 `tokens.css` 那一格。 */
+  box-shadow: var(--sidebar-edge-shadow);
 }
 
 /*

@@ -1,0 +1,189 @@
+/**
+ * **浮层的投影与描边按「层级」归档，不按组件归档。**
+ *
+ * 用户原话：「不同弹窗/浮层用的投影与描边对不齐——有的有边没影、有的影子浓度不同、
+ * 有的在壁纸档下边缘糊掉。」
+ *
+ * 实测下来，屏幕上真正对不齐的是这三件事（都用 `getComputedStyle` 量过，不是读源码猜的）：
+ *
+ *  1. **提示条（`message`）有一档最重的投影，却一条边都没有**：实测
+ *     `border-top-width: 0px`，而同一档的下拉、气泡、命令面板都带 1px 边。壁纸档下
+ *     它压在一张花图上，投影糊进背景，边界只剩"字的轮廓"。
+ *  2. **三枚"抬起的控件"（两枚活跃徽章 + 回到最新）声明了投影，但一条都没上过屏。**
+ *     它们是 antd 的 `Button`，而 antd 6 把 `box-shadow: var(--ant-btn-shadow)` 写在
+ *     `.ant-btn.ant-btn-variant-outlined`（0-2-0）上，运行时注入又总在静态样式表之后
+ *     ——CSS Module 里的单类名（0-1-0）连平手都算不上。实测三枚的计算值都是
+ *     `rgba(26, 26, 30, 0.02) 0px 0px 0px 0px`，也就是**没有投影**。
+ *     （那格变量是 antd 的 `defaultShadow`，本仓把 `controlOutlineWidth` 设成 0，
+ *     于是它塌成了 `0 0 0 0`。）
+ *  3. **投影的墨色不许写成 `var(--foreground)`。** 前景色在暗色档是近白
+ *     （`240 6% 96%`），于是那条投影在暗色档变成一圈**白光**。`--shadow-sm/md/lg`
+ *     自己按档位重定义过墨色（暗档是纯黑），手写的那几条没有。实测侧栏右缘在暗色档
+ *     是 `rgba(244, 244, 245, 0.42) 14px 0px 32px -24px`。
+ *
+ * **不在这份审计里的（是刻意的层级差，不是不一致）**：
+ *
+ *  - 提示条（`tooltip`）**反色**，整个交还给 antd 的主题——它靠反色把自己拔出来，
+ *    不靠边与影（裁决写在 `ui-material.css` 那一段）。
+ *  - 对话框遮罩 0.44 与抽屉遮罩 0.18 的差（打断主流程 vs 与主流程并行）。
+ *  - 内容层卡片的 `--shadow-sm`：那是内容层，不归这套。
+ *  - `0 0 0 Npx` 形态与 `inset` 形态：那是**描边环**与内描边，不是投影。
+ *
+ * **它守得住什么**：源码里写下的形态与层叠的胜负。**守不住什么**：渲染。
+ * 三枚控件"到底看不看得见影子"由实机截图说（同一条坦白 `test/css-cascade.ts` 也写过）。
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { parseCss, winnerOf, type CssDeclaration } from '../../css-cascade.js';
+
+const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src');
+
+/** `:global(...)` 只是个作用域标记，对层叠与选择器形状都不贡献什么。 */
+function sheet(absolute: string): string {
+  return readFileSync(absolute, 'utf8').replace(/:global\(([^)]*)\)/gu, '$1');
+}
+
+function cssFilesUnder(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      return cssFilesUnder(full);
+    }
+    return entry.name.endsWith('.css') ? [full] : [];
+  });
+}
+
+/**
+ * 一条 `box-shadow` 是不是**投射的影子**。
+ *
+ * 判据只有一条：非 `inset`，且有模糊半径。`0 0 0 1px` 那种是描边环——它画的是边界，
+ * 墨色本来就该跟着前景走；`inset` 是内描边或被遮罩罩住的光束（团队看板那一处）。
+ * 把这两类一起扫进来会得到一份全是误报的名单。
+ */
+function isCastShadow(value: string): boolean {
+  if (value.includes('inset')) {
+    return false;
+  }
+  /*
+   * **先把函数整块抹掉再拆逗号**：`hsl(var(--foreground) / 0.1)` 自己不含逗号，但
+   * `rgba(0, 0, 0, .4)` 含——不抹掉的话一层会被拆成四层，模糊半径整个错位。
+   * 逐层往里剥，直到没有括号为止（`hsl(var(…))` 是两层）。
+   */
+  let flat = value;
+  while (/\([^()]*\)/u.test(flat)) {
+    flat = flat.replace(/[\w-]*\([^()]*\)/gu, 'C');
+  }
+  return flat.split(',').some((layer) => {
+    const numbers = layer.match(/-?\d*\.?\d+/gu) ?? [];
+    // 语法是 `<x> <y> <blur>? <spread>? <color>?`：第三个数就是模糊半径。
+    return numbers.length >= 3 && Number(numbers[2]) !== 0;
+  });
+}
+
+describe('浮层的投影与描边按层级归档', () => {
+  /*
+   * ── 一、提示条：有影就必须有边 ──────────────────────────────────────
+   *
+   * 断言的是"同一档的三样一起给"，不是某个具体色值——色值属于表现层。
+   */
+  it('提示条与浮层同档：底、边、影三样一起给', () => {
+    const declarations = parseCss(sheet(path.join(SRC, 'shared/theme/antd-message.css')))
+      .declarations.filter((one) => one.selector.includes('ant-message-notice'))
+      .map((one) => one.property);
+    expect(declarations).toContain('background');
+    expect(declarations).toContain('box-shadow');
+    // 这一条是红的那条：提示条此前只有底与影，一条边都没有。
+    expect(declarations).toContain('border');
+  });
+
+  /*
+   * ── 二、抬起的控件：投影必须赢过 antd ────────────────────────────────
+   *
+   * 这三处都是 antd 的 `Button`。把 antd 真正注入的那两条**照抄进来一起算层叠**
+   * （源序在后，与运行时一致），看最后谁给出 `box-shadow`。照抄的出处：
+   * `antd/es/button/style/variant.js` 第 36 行与第 91 行。
+   */
+  const RAISED = [
+    { file: 'features/conversation/ui/activity/active-dock.module.css', klass: 'badge' },
+    { file: 'features/conversation/ui/activity/team-activity.module.css', klass: 'badge' },
+    { file: 'features/conversation/ui/transcript/scroll-to-latest.module.css', klass: 'jump' },
+  ] as const;
+
+  const ANTD_BUTTON = `
+    .ant-btn { --ant-btn-shadow: none; }
+    .ant-btn.ant-btn-color-default { --ant-btn-shadow: var(--ant-default-shadow); }
+    .ant-btn.ant-btn-variant-outlined { box-shadow: var(--ant-btn-shadow); }
+  `;
+
+  for (const one of RAISED) {
+    it(`${one.klass}（${path.basename(one.file)}）的投影压得过 antd 的按钮样式`, () => {
+      const parsed = parseCss(`${sheet(path.join(SRC, one.file))}\n${ANTD_BUTTON}`);
+      /*
+       * 这枚控件同时挂着 `.<klass>`、`.ant-btn`、`.ant-btn-color-default`、
+       * `.ant-btn-variant-outlined` 四个类（实测 classList），所以凡是只由这四个类
+       * 组成的单段选择器都命中。
+       */
+      const worn = new Set([
+        one.klass,
+        'ant-btn',
+        'ant-btn-color-default',
+        'ant-btn-variant-outlined',
+      ]);
+      const matches = (selector: string): boolean => {
+        const classes = selector.match(/\.[\w-]+/gu);
+        return (
+          classes !== null &&
+          selector.replace(/\.[\w-]+/gu, '') === '' &&
+          classes.every((piece) => worn.has(piece.slice(1)))
+        );
+      };
+      const pick = (property: string): CssDeclaration | undefined =>
+        winnerOf(
+          parsed.declarations.filter(
+            (decl) =>
+              decl.property === property && decl.media.length === 0 && matches(decl.selector),
+          ),
+          parsed.layers,
+        );
+
+      /*
+       * **往里解一层变量**：antd 自己写的是 `box-shadow: var(--ant-btn-shadow)`，
+       * 真正的值在那格变量上——覆盖它才是 antd 的扩展点（改属性要抬到 0-3-0 才压得过，
+       * 而且会把 hover / active 一起接管）。`css-cascade.ts` 明写了 `var()` 只解一层，
+       * 这里正好一层。
+       */
+      const direct = pick('box-shadow') ?? pick('--ant-btn-shadow');
+      const indirect = /^var\((--[\w-]+)\)$/u.exec(direct?.value ?? '')?.[1];
+      const shadow = indirect === undefined ? direct : (pick(indirect) ?? direct);
+      expect(shadow).toBeDefined();
+      // 赢的那条必须是本仓写的（走 `--material-*` 那道阶梯），不是 antd 的缺省。
+      expect(shadow?.value).toMatch(/--material-/u);
+    });
+  }
+
+  /*
+   * ── 三、投影的墨色不许跟着前景走 ─────────────────────────────────────
+   *
+   * 全仓扫一遍：`--shadow-*` 的定义本身住在 `tokens.css`，那份文件按亮暗两档各写一次
+   * 墨色，是这条规矩的**出处**而不是违例，所以排除它。
+   */
+  it('模块样式表里的投射投影，墨色一律走阶梯 token，不写 var(--foreground)', () => {
+    const offenders = cssFilesUnder(SRC)
+      .filter((file) => !file.endsWith(path.join('shared', 'theme', 'tokens.css')))
+      .flatMap((file) =>
+        parseCss(sheet(file))
+          .declarations.filter(
+            (decl) =>
+              decl.property === 'box-shadow' &&
+              decl.value.includes('var(--foreground)') &&
+              isCastShadow(decl.value),
+          )
+          .map((decl) => `${path.relative(SRC, file)} ${decl.selector}`),
+      );
+    expect(offenders).toEqual([]);
+  });
+});
