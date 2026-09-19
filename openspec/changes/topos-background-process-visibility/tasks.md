@@ -33,23 +33,36 @@
 
 ## 3. 措辞与模型层
 
-- [ ] `@topos/ui` 的 `process-names.ts` 补后台进程状态那张表与查表函数。
-- [ ] `@topos/app` 的 `model/activity/background-processes.ts`：纯函数派生
-      （排序、终态钳制、计数）。
-- [ ] `@topos/app` 的 `data/activity/background-commands.ts`：两条 RPC。
+- [x] `@topos/ui` 的 `process-names.ts` 补 `BACKGROUND_STATUS_LABELS` 与
+      `backgroundStatusLabelOf`（4 条用例）。
+- [x] `model/activity/background-processes.ts`：纯函数派生 + `BackgroundProcessPort`
+      这个口子的类型（13 条用例）。**类型住在 `model/`**：`ui/` 拿不到 `data/`、
+      `application/` 拿不到 `data/` 与 `platform/`，而三层都要说得出"那一节收的是什么"。
+- [x] `data/activity/background-commands.ts`：两条 RPC + 过闸（8 条用例）。
+      两条同时接进 `ConversationService`（`model/` 出契约、`data/` 出实现）。
 
 ## 4. 界面
 
-- [ ] `ui/activity/BackgroundProcessList.tsx` + 样式。
-- [ ] `application/activity/use-background-processes.ts`：按可见性与"还有没有在跑的"
-      决定要不要轮询。
-- [ ] **Wire**：`ConversationWorkspace.tsx` 传下去，`GenericDock` 与 `TeamActivityPanel`
-      各挂一处。Wire 未完成不算完成。
+- [x] `ui/activity/BackgroundProcessList.tsx` + `background-processes.module.css`
+      （16 条用例）。
+- [x] `application/activity/use-background-processes.ts`：脉冲 + 只在有东西跑时轮询
+      （13 条用例）。
+- [x] **Wire**：`ConversationWorkspace.tsx` 取数并递给 `ActiveDock`，`GenericDock` 与
+      `TeamActivityPanel` 各挂同一个组件（5 + 4 条用例，含一条整条链的集成用例）。
 
 ## 5. 验证
 
-- [ ] 变异检验：逐条改坏实现、记录红了几条、`shasum` 核对逐字节还原。
-- [ ] `pnpm --filter @topos/{app,core,host} test`、两处 typecheck、eslint、prettier。
+- [x] 变异检验：49 处，各改坏一次、`shasum` 核对逐字节还原。**一处杀不死并因此改了
+      实现**（M48）：取数那一层原来用一个 `alive` 布尔挡"落在后面的答复"，而 effect
+      每次重跑都会把它置回真——它只挡得住卸载，挡不住**切会话**。改成轮次号，并补了
+      一条有区分力的用例（「切会话之后，上一条会话那次还在飞的答复不许落到屏幕上」）。
+- [x] `pnpm --filter @topos/{app,core,host,ui} test`、两处 typecheck、eslint、prettier。
+
+## 与初稿的出入
+
+四处，逐条写在 `design.md` 的「实现与初稿 / 本文件早先版本的出入」一节：运行时长改用
+既有的 `durationTextOf`、终态那一行不摆时刻（注册表没记收场时刻）、轮询的判据从"面板
+可见"改成"还有没有在跑的"、徽章那个数把在跑的后台进程算进去。
 
 ## 已知口子
 
@@ -57,7 +70,8 @@
   进程会在屏幕上多活几秒。
 - **终态会堆积**：会话级注册表本身不回收已收场的条目——那是 `background.ts` 的既有
   形状，本次不动。面板只摆最近 3 条并如实说省了多少。
-- **轮询只在面板展开时走**，收成徽章时停；因此徽章上不带后台进程的计数。
+- **拉不到时停在最后知道的那一份上**，且不另报一句：断线这件事外壳已经有一处在说。
+  代价是宿主一直不答复时它就一直停在那儿。
 - **重开会话之后，转录里那几张卡片的正文仍然是空的**：`replay.ts` 只投影失败的工具
   输出，成功的一个字都不投影（`tool.progress` 不是持久事实）。这一条对**所有**工具
   都成立，不是后台这一类特有的；治它要抬协议次版本并把每一个工具的全文推上日志，
