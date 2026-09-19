@@ -296,6 +296,46 @@ describe('壁纸档下的内容层', () => {
   });
 
   /**
+   * **转录里外部 Agent 那一轮的卡也是内容层。**
+   *
+   * 用户原话：图片主题下，对话区里外部 Agent 那一轮（品牌标志 + 路径 + 状态胶囊 +
+   * 若干执行命令行）**整张卡是一块不透明的深色，壁纸透不上来**。它是这一批「内容层
+   * 让路」里漏掉的一处：转录正文本身早就不刷底了，只有这一张卡自己画了一层。
+   *
+   * 判据落在 `moduleOpacityOf` 而不是字面值上：改完之后这一格写的是
+   * `var(--surface-content)`，字面上既没有 `transparent` 也没有 `color-mix`，
+   * 只认字面的判据会当它还是实色——本文件上方那两段注释记着这条教训。
+   */
+  it('转录里外部 Agent 那一轮的卡在壁纸档不挡光，没有壁纸时仍是实色', () => {
+    const relative = 'features/conversation/ui/transcript/app-transcript.module.css';
+    const locals = localVariables(parseCss(sheet(relative)).declarations);
+    const value = ruleOf(relative, '.externalTurn', 'background');
+
+    expect(moduleOpacityOf(value, locals, { 'data-bg-image': 'on' })).toBe(0);
+    expect(moduleOpacityOf(value, locals, {})).toBe(1);
+  });
+
+  /**
+   * **同一份样式里那枚身份徽章不跟着透**——它不是「面」，是一张图的衬底。
+   *
+   * `.avatar` 是段头那枚 28×28 的圆槽，里面压着品牌标志（`object-fit: cover`）。
+   * 它与紧挨着的 `.externalAvatar`（「品牌标志用裸槽，不垫底色」）是**一对**裁决：
+   * 外部那一档故意不垫，主代理这一档故意垫。让它跟着透，标志就直接压在任意一张壁纸上，
+   * 而那张图没有描边，最亮与最暗两端都会糊。
+   *
+   * 它同时是这份改动**唯一的护栏**：这份样式里有四处 `hsl(var(--card))`，
+   * 一次 sed 全替会把这枚衬底一起掀掉，而屏幕上不会有任何东西报错。
+   */
+  it('转录段头那枚身份徽章的衬底在壁纸档仍是实色', () => {
+    const relative = 'features/conversation/ui/transcript/app-transcript.module.css';
+    const locals = localVariables(parseCss(sheet(relative)).declarations);
+    const value = ruleOf(relative, '.avatar', 'background');
+
+    expect(moduleOpacityOf(value, locals, { 'data-bg-image': 'on' })).toBe(1);
+    expect(moduleOpacityOf(value, locals, {})).toBe(1);
+  });
+
+  /**
    * **底由工作纸画一次，而且画的就是算出来的那一档。**
    *
    * 这一条守的是 token 与它唯一的消费者之间那一跳：浓度算得再对，`.main` 那条规则

@@ -608,12 +608,22 @@
  * import 指向它**：`styles.externalTurn` 于是恒为 `undefined`，`className={undefined}`
  * 一声不响地什么都不上，界面上一个像素都没变——类型、构建、lint 全绿。守门用例见
  * `test/package/module-boundaries.test.ts` 的「每一份 CSS 模块都有导入者」。
+ *
+ * **底色读 `--surface-content`，不是 `--card`。** 这一张卡是内容层：壁纸档下它底下
+ * 压着的是壁纸，自己刷一层不透光的面板色，屏幕上就是用户报的那块「整张卡是一块不透明
+ * 的深色，壁纸透不上来」。换成那一格 token 之后，壁纸档它让开（底由工作纸画一次，
+ * `layout.module.css` 的 `.main`），**没有壁纸时它逐字节仍是 `hsl(var(--card))`**
+ * ——上面那段「一点颜色都没多花」因此一个字都不用改。
+ *
+ * **要带透明度一律走 `color-mix`，不许写 `hsl(var(--card) / N%)`**：面板色的通道串
+ * 收得下用户主题给的 alpha，再套一层 `/ N` 会拼成四段，整条声明**作废且不报错**
+ *（裁决见 `shared/theme/skin.ts`）。这里不需要——`--surface-content` 已经是算好的那一格。
  */
 .externalTurn {
   position: relative;
   border-radius: var(--radius-card);
   padding: var(--card-padding-compact) 14px;
-  background: hsl(var(--card));
+  background: var(--surface-content);
 }
 
 /* 品牌标志用裸槽，不垫底色：与 `@` 菜单、Agent 列表、配置页同一条规矩。 */
