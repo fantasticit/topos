@@ -80,25 +80,40 @@ describe('页签', () => {
   it('不给召唤能力时那两个页签一个都不冒出来——上一轮那条裁决在这个世界里一个字没变', () => {
     const view = render(<ConnectorsPane skills={[]} experts={[]} teams={[]} />);
 
-    expect(tabsOf(view.container)).toEqual(['skills', 'plugins']);
+    expect(tabsOf(view.container)).toEqual(['plugins', 'skills']);
   });
 
-  it('给了召唤能力时多出专家与专家团两档，技能与插件仍在', () => {
+  it('给了召唤能力时多出 Agent 与 Agent 小队两档，技能与插件仍在', () => {
     const view = render(<ConnectorsPane skills={[]} teams={[]} summon={portOf()} />);
 
-    expect(tabsOf(view.container)).toEqual(['skills', 'plugins', 'summon-experts', 'summon-teams']);
+    expect(tabsOf(view.container)).toEqual(['plugins', 'skills', 'summon-experts', 'summon-teams']);
   });
 
-  it('专家与技能独立页只呈现技能、专家与专家团', () => {
+  /**
+   * **技能那一档摆在「插件」页上**（`topos-agent-ia` 第 2 步）。
+   *
+   * 它从前只在「专家与技能」那一页上，而那一页整个要撤。断言落在页签清单上，
+   * 不落在标签上写的字——`no-presentation-assertion` 不许断言文案。
+   *
+   * **顺序也钉住**：插件在前、技能在后（屏 UX-01）。两档换了位置不是小事，
+   * 用户对一级页签的记忆是位置不是名字。
+   */
+  it('插件页摆得出技能那一档，且插件排在它前面', () => {
+    const view = render(<ConnectorsPane page="plugins" skills={[]} experts={[]} teams={[]} />);
+
+    expect(tabsOf(view.container)).toEqual(['plugins', 'skills']);
+  });
+
+  it('Agent 与技能独立页只呈现技能、Agent 与 Agent 小队', () => {
     const view = render(<ConnectorsPane page="experts" skills={[]} teams={[]} summon={portOf()} />);
 
     expect(tabsOf(view.container)).toEqual(['skills', 'summon-experts', 'summon-teams']);
   });
 
-  it('一位专家都装不到时那一档不出现——摆一个点进去是空的页签比不摆更糟', () => {
+  it('一位 Agent 都装不到时那一档不出现——摆一个点进去是空的页签比不摆更糟', () => {
     const view = render(<ConnectorsPane skills={[]} teams={[]} summon={portOf({ experts: [] })} />);
 
-    expect(tabsOf(view.container)).toEqual(['skills', 'plugins', 'summon-teams']);
+    expect(tabsOf(view.container)).toEqual(['plugins', 'skills', 'summon-teams']);
   });
 
   /**
@@ -431,7 +446,7 @@ describe('详情弹窗', () => {
     expect(document.querySelector('[data-summon-do]')).toBeNull();
   });
 
-  it('专家团列得出成员，且主理人标得出来', async () => {
+  it('Agent 小队列得出成员，且主理人标得出来', async () => {
     await openDetail(portOf(), 'Agent 小队', 'software-company');
 
     const members = [...document.querySelectorAll('[data-summon-member]')].map((node) =>

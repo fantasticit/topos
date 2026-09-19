@@ -1132,7 +1132,11 @@ describe('壳布局', () => {
         ?.closest('[role="tab"]')
         ?.getAttribute('aria-selected'),
     ).toBe('true');
-    expect(document.querySelector('[data-tab="skills"]')).toBeNull();
+    /*
+     * **技能那一档现在两页都在**（`topos-agent-ia` 第 2 步），所以这里不再断言它
+     * 在插件页上缺席——那条断言守的是上一版的信息架构。这条用例守的是另一件事：
+     * 切过去之后**选中的是这一页自己的那一档**，而不是上一页留下的那个键。
+     */
   });
 
   it('设置浮层左栏可切到模型页，关后会话仍在', async () => {

@@ -274,41 +274,6 @@ export function ConnectorsPane(props: {
           />
         }
         items={[
-          ...(page === 'plugins'
-            ? []
-            : [
-                {
-                  key: 'skills',
-                  label: (
-                    <span className={styles.tabLabel} data-tab="skills">
-                      <PuzzlePiece size={14} />
-                      技能
-                    </span>
-                  ),
-                  children: (
-                    <>
-                      <DormantSkillsNote
-                        dormant={props.dormantSkills}
-                        {...(expertTab === undefined
-                          ? {}
-                          : {
-                              onOpenExperts: () => {
-                                setTab(expertTab);
-                              },
-                            })}
-                      />
-                      <SkillCatalog
-                        onUse={props.onUseSkill}
-                        items={listed.skills}
-                        {...onOpen}
-                        {...(props.onRemoveAsset === undefined
-                          ? {}
-                          : { onRemove: props.onRemoveAsset })}
-                      />
-                    </>
-                  ),
-                },
-              ]),
           ...(page === 'experts'
             ? []
             : [
@@ -364,6 +329,35 @@ export function ConnectorsPane(props: {
                   ),
                 },
               ]),
+          {
+            key: 'skills',
+            label: (
+              <span className={styles.tabLabel} data-tab="skills">
+                <PuzzlePiece size={14} />
+                技能
+              </span>
+            ),
+            children: (
+              <>
+                <DormantSkillsNote
+                  dormant={props.dormantSkills}
+                  {...(expertTab === undefined
+                    ? {}
+                    : {
+                        onOpenExperts: () => {
+                          setTab(expertTab);
+                        },
+                      })}
+                />
+                <SkillCatalog
+                  onUse={props.onUseSkill}
+                  items={listed.skills}
+                  {...onOpen}
+                  {...(props.onRemoveAsset === undefined ? {} : { onRemove: props.onRemoveAsset })}
+                />
+              </>
+            ),
+          },
           ...(page === 'experts' || props.externalAgents === undefined
             ? []
             : [
