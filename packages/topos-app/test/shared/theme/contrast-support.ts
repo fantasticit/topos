@@ -14,6 +14,14 @@
 /** WCAG AA 正文档。按钮上的字是正文级，用这一档而不是大字号的 3:1。 */
 export const MIN_TEXT_CONTRAST = 4.5;
 
+/**
+ * WCAG 2.1 SC 1.4.11 非文本内容那一档。
+ *
+ * 用在**不承载文字、但必须被看见**的图形上：状态描边、控件边界、图标本身。
+ * 与上面那一档放在同一处，理由同这份文件开头——同一条线两处实现，改一处忘一处。
+ */
+export const MIN_NONTEXT_CONTRAST = 3;
+
 /** 一个实色的三通道，落在 0~255。**不取整**：中间结果取整会在多层合成里攒出偏差。 */
 export type Rgb = readonly [number, number, number];
 
