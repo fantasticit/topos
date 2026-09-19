@@ -1,0 +1,144 @@
+# 设计：Agent 信息架构重排
+
+## UX 初稿
+
+**版本 v1 · 2026-09-18 · 状态：初稿（待确认）· 设计源：`assets/src/build.mjs`（随仓，可重跑）**
+
+五屏，亮／暗各一份。重跑方式：`node assets/src/build.mjs` 后用 Chrome headless 截图
+（命令记在 `tasks.md`）。
+
+### 屏 UX-01　插件页：技能迁入、外部 Agent 迁出
+
+![UX-01 亮](assets/ux-01-plugins-tabs.png)
+![UX-01 暗](assets/ux-01-plugins-tabs-dark.png)
+
+### 屏 UX-02　智能体页：Agent / Agent 小队 / 外部 Agent
+
+![UX-02 亮](assets/ux-02-agents-page.png)
+![UX-02 暗](assets/ux-02-agents-page-dark.png)
+
+### 屏 UX-03　Agent 小队列表：可编辑与不可编辑
+
+![UX-03 亮](assets/ux-03-team-cards.png)
+![UX-03 暗](assets/ux-03-team-cards-dark.png)
+
+### 屏 UX-04　组建 / 编辑 Agent 小队表单
+
+![UX-04 亮](assets/ux-04-team-editor.png)
+![UX-04 暗](assets/ux-04-team-editor-dark.png)
+
+### 屏 UX-05　一级导航改动前后
+
+![UX-05 亮](assets/ux-05-sidebar.png)
+![UX-05 暗](assets/ux-05-sidebar-dark.png)
+
+### 交互约定
+
+| 项          | 约定                                                                   |
+| ----------- | ---------------------------------------------------------------------- |
+| 入口        | 「插件」「智能体」两个一级导航；「专家与技能」入口消失                 |
+| 旧路由      | `expert-skills` / `workflows` 不留死链，改落「插件」页                 |
+| 主动作      | 智能体页两个主按钮：「添加 Agent」「组建 Agent 小队」                  |
+| 取消 / 返回 | 小队表单左上角「‹ Agent 小队」与「取消」两条路都退回列表，不落盘       |
+| 空态        | 一个 Agent／一个小队都没有时只摆一句话加主按钮，不摆「0 项」           |
+| 破坏性      | 删除 Agent／删除小队各一个确认框，写清「既有任务和会话记录不会被删除」 |
+| 禁用        | 随应用提供的小队不摆「⋯」；内置 Agent 不摆「⋯」                        |
+| 主题        | 颜色全部走 token，亮／暗各出一版初稿                                   |
+
+## D1　只改面向用户的文字，不改内部标识
+
+**裁决：事件与召唤文法里的 `expert` / `team` 一个字不动。**
+
+理由不是省事：那两个标识进了会话日志（`summon.select` 落的是
+`{ kind: 'expert' | 'team', id }`），而协议 v1 已冻结、主版本拒收。把标识改成
+`agent`，历史会话重放会在逃生舱之外直接失配。**用户看到的一律是「Agent」，
+代码里仍然是 `expert`。**
+
+`rules/user-facing-copy.md` 的术语表同步登记这两行。
+
+## D2　改名靠机检守，不靠人眼
+
+改名本身写不出红用例：`topos/no-presentation-assertion` 禁止断言文案。
+**所以守的是源码，不是渲染结果**——一条扫描式用例，用 TypeScript 的 AST
+取出**字符串字面量与 JSX 文本节点**，其中含「专家」即失败。
+
+**取 AST 而不是正则**，是为了把注释排除在外：这个仓库的注释里「专家」出现几百次，
+它们讲的是内部概念，一个字都不该动。
+
+**扫描范围是三处界面源码，各自绑在自己那个包的目录常量上**（跨包读别人的目录常量
+违反包边界）：
+
+| 包                   | 扫描根         | 用例                                          |
+| -------------------- | -------------- | --------------------------------------------- |
+| `@topos/app`         | `src/`         | `test/package/user-facing-agent-copy.test.ts` |
+| `@topos/ui`          | `src/`         | `test/package/user-facing-agent-copy.test.ts` |
+| `@topos/plugin-team` | `src/surface/` | `test/surface/user-facing-agent-copy.test.ts` |
+
+**`@topos/experts` 一条都不扫**：那个包是照抄进来的第三方素材（里面有大量演示文稿
+领域的正文），CLAUDE.md 明写它不是运行时。
+
+**`@topos/plugin-team` 只扫 `src/surface/`**：包根下的 `admin-tools.ts` /
+`from-package.ts` / `parse.ts` / `serialize.ts` 里的「专家」是**模型面**——工具描述、
+`TEAM.md` 的语法错误提示，读者是模型不是用户，而且后两个文件正被另一条分支改着。
+
+## D3　三种「队」合一：区分与可编辑性
+
+合并之后，「Agent 小队」列表同时容纳两支来源：
+
+| 来源       | 判据                                                      | 列表上的标记   | 可编辑         |
+| ---------- | --------------------------------------------------------- | -------------- | -------------- |
+| 工作区自建 | `SummonCard.source === 'team-md'` 且 `removable === true` | 「工作区」     | ✅ 编辑 / 删除 |
+| 随应用提供 | `SummonCard.source === 'package'`                         | 「随应用提供」 | ❌ 不摆「⋯」   |
+
+**判据只有一处**（`CollaborationTeam.removable`），并且**不只靠颜色**：一处是文字标记，
+一处是操作入口在不在场（`rules/ux-design-principles.md` §2）。
+
+为什么不给 `package` 那一支摆编辑：它的正文住在专家包里，**没有、也不该有一份
+`TEAM.md` 形态的原文**（`team-rpc.ts` 的 `readTeam` 注释记着这件事），而宿主的
+`team.save` 只写 `<ws>/teams/<name>/TEAM.md`。给它摆一个编辑按钮，点下去要么失败、
+要么静默地在工作区里造出一个同名影子——两种都比不摆更糟。
+
+**工作区登记的那一份（`teams?: readonly string[]` / `TeamCatalog`）整个删掉。**
+它只参与「这一档出不出现」的判断、从没画出过内容，而它列的目录名正是
+`summon.teams` 里 `source === 'team-md'` 那一支的 id——合并后它是同一批东西的
+一份更差的副本。
+
+## D4　「项目群聊」删除，它的功能由「Agent 小队」承载
+
+用户裁决：项目群聊无用。删掉之后，**小队卡片的主动作从「打开群聊」改成
+「开一个新任务并带上这个小队」**（`onSummonTask({ kind: 'team', id })`）——
+那正是群聊唯一真正落地的那条路（它的发送键最终也是交给新任务）。
+
+随之下线的还有群聊自己那一套输入区：`GroupChatView` / `CollaborationComposer` /
+`TaskDirectory` / `collaboration-tasks.ts`，以及只被它们消费的
+`SurfaceContext.referenceFiles` / `referenceFilesHint` / `onOpenReferenceFiles` /
+`composerSendShortcut` 与 app 那侧的 `surface-reference-files.ts`。
+**删之前逐条证明零消费者**（证明写在 `tasks.md`）。
+
+## D5　「外部 Agent」怎么跨包摆进智能体页
+
+「智能体」页整屏由 `@topos/plugin-team` 拥有，而「外部 Agent」那套配置面
+（`ExternalAgentCenter`）住在 `@topos/app` 里——**插件不许反向引用宿主**。
+
+因此走 `preview.seam` 那条样板：**在 `@topos/ui` 的 `SurfaceContext` 上留一个位置，
+提供方由宿主传，缺省一个都不接，不接的结果是明确的降级而不是错误。**
+
+```ts
+/** 「外部 Agent」那一档的配置面。**不给即这一档只剩「远程连接」**。 */
+readonly externalAgentsSlot?: ReactNode | undefined;
+```
+
+命令行宿主不传它，桌面宿主传 `<ExternalAgentCenter port={...} />`。
+
+## D6　「试试这样问我」留口子，不动文法
+
+`TEAM.md` 的 `TEAM_FRONTMATTER_KEYS` 是闭集，今天没有 `quickPrompts`，
+而另一条分支（`feat/team-quick-prompts`）正在加。
+
+本 change **只在表单里留出那一格的位置**，用一条 `TODO` 标出来并在 `tasks.md` 里
+记为「等 `feat/team-quick-prompts` 合入后接上」。**不自己去动文法**——
+两边同时改同一个闭集必然撞车，而撞车的代价是一份写得出、读不回的配置。
+
+「能力介绍」（`displayDescription`）与「擅长领域」（`tags`）**不需要动文法**：
+这两个键早就在闭集里，`serialize.ts` 也早就写得出去；缺的只是表单上那两格，
+以及 `TeamDraft` 上那两栏。
