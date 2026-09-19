@@ -37,6 +37,19 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  /*
+   * **节头与上方导航之间只留一笔。**
+   *
+   * 量出来的两笔（Chrome 1280×700）：`.sider` 的 16px 列间距把这一格整个推下去，
+   * 节头自己又带 8px 上内边距——从最后一个导航项的下沿到节头那行字，实测 24px，
+   * 比侧栏里任何一处节间距都宽（导航项之间 4px、节与节 12px）。用户原话是
+   * 「距离上方过远，留白过多」。
+   *
+   * **并掉的是容器那一笔，不是节头那一笔**：节头的上内边距吸顶之后就是那条不透明
+   * 色带自己的呼吸区，去掉的话滚上来的任务行会贴着字。所以这里按节头那一笔往回收，
+   * 合计仍是侧栏自己的 16px 节奏，而不是 24px。
+   */
+  margin-top: calc(-1 * var(--sidebar-head-pad));
 }
 
 .glass {
@@ -134,12 +147,52 @@
   gap: 2px;
 }
 
+/*
+ * 节头自己那一笔上内边距。**滚动区的负外边距引用的就是它**——两处必须是同一个数，
+ * 分成两个字面量的话，改了一处就又回到"两笔叠加"那个样子。
+ */
+.sider {
+  --sidebar-head-pad: 8px;
+}
+
+/*
+ * 上内边距走变量，**并且带一个同值的兜底**：这一类还用在折栏时那张任务浮层里
+ * （`SidebarTaskLabel` 的空态），而浮层渲染在 `.sider` 之外的传送门里——变量在
+ * 那边取不到值，整条 `padding` 会**当场作废且不报错**，现象是那行字贴着浮层边。
+ */
 .sectionTitle {
   display: flex;
   align-items: center;
   font-size: var(--fs-xs);
   color: var(--sidebar-text-dim);
-  padding: 8px 12px 4px;
+  padding: var(--sidebar-head-pad, 8px) 12px 4px;
+}
+
+/*
+ * ── 节头吸顶 ─────────────────────────────────────────────────────────
+ *
+ * **只有滚动区里那一行吸顶**，浮层里那份同类不受影响（选择器带 `.section >`）。
+ *
+ * 这一行带着展开/收起、新建工作区、筛选三个控件；任务一多它跟着列表滚出视野，
+ * 那三样就得先滚回去才够得着——列表越长越够不着，正好与"需要它"的时候相反。
+ * 用户报的原话是「另外没有固定住」。
+ *
+ * `position: sticky` 能生效是因为祖先链上干净：`.scroll` 是唯一的滚动容器，
+ * 往上一路到 `body` 没有 `transform` / `filter` / `contain`——那三样都会把 sticky
+ * 的包含块换掉，而 CSS 不会为此报任何错。**这件事只有真引擎答得出**，因此由一份
+ * 浏览器用例钉着（`test/app/shell/sidebar-section-head.browser.test.ts`）。
+ *
+ * **底必须是不透明的**，否则滚上来的任务行从字底下透出来。取 `--sidebar-surface`
+ * ——侧栏自己那张纸的颜色（`layout.module.css` 里唯一的消费者用的就是它）。
+ * 壁纸档下侧栏刷的是半透明的 `--surface-veil`，而这一行**刻意不跟着透**：
+ * 它是浮在内容之上的那层壳，不是让路的内容层。取那层纱的不透明版，色相同源，
+ * 看起来仍是同一张纸，只是实一档。
+ */
+.section > .sectionTitle {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: hsl(var(--sidebar-surface));
 }
 
 .sectionTitle > span:first-child {
