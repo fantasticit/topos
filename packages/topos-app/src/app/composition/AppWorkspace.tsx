@@ -560,6 +560,7 @@ export function AppWorkspace(props: AppProps) {
             library={library}
             libraryOmitted={libraryOmitted}
             board={live.board}
+            conversationService={conversationService}
             onRetrieve={handleRetrieve}
             onThumbnail={handleThumbnail}
             {...subagentLog}

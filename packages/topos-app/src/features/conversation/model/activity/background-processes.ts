@@ -74,6 +74,20 @@ export interface BackgroundProcessView {
 }
 
 /**
+ * 这一节对外的那个口子：**摆什么 + 怎么停**。
+ *
+ * 类型住在 `model/` 而不是 `application/`，是分层逼出来的、也是对的：`ui/` 按边界
+ * 拿不到 `data/`，`application/` 拿不到 `data/` 与 `platform/`，而这三层都要说得出
+ * 「那一节收的是什么」。放在最底下那一层，三处读的是同一份定义
+ * （`test/package/module-boundaries.test.ts` 守着这条边）。
+ */
+export interface BackgroundProcessPort {
+  readonly view: BackgroundProcessView;
+  /** 停一条。**失败原样抛**——界面靠它决定摆不摆那条三段式的话。 */
+  stop(processId: string): Promise<void>;
+}
+
+/**
  * 终态最多摆几条。**一处说了算**，用例与实现读同一个常量——写死一个 3 在用例里，
  * 改这个数时用例会红在一个与行为无关的地方。
  *

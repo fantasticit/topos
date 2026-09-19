@@ -16,7 +16,12 @@ import {
   TranscriptPane,
   type ExternalExecutionLookup,
 } from '@/features/conversation/index.js';
-import type { SubagentLogPort, TeamBoardData } from '@/features/conversation/model/index.js';
+import { useBackgroundProcesses } from '@/features/conversation/application/index.js';
+import type {
+  ConversationService,
+  SubagentLogPort,
+  TeamBoardData,
+} from '@/features/conversation/model/index.js';
 import { type TranscriptState } from '@/features/conversation/model/index.js';
 import { PreviewOverlay } from '@/features/library/index.js';
 import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conversation/index.js';
@@ -45,6 +50,12 @@ export interface ConversationWorkspaceProps {
   /** 宿主按上限没有回的件数。转录顶上那句降级交代靠它。 */
   libraryOmitted: number;
   board: TeamBoardData;
+  /**
+   * 会话那一族的宿主口子。这里只用它取后台进程那一节的内容与「停止」。
+   * **没连上时是 `undefined`**，那一节因此整个不存在——接不上的结果是明确的少一块，
+   * 不是一个点了没反应的按钮（`preview.seam` 那条样板）。
+   */
+  conversationService?: ConversationService | undefined;
   subagentLog?: SubagentLogPort | undefined;
   workTree?: readonly WorkItemView[] | undefined;
   summon?: SummonPort | undefined;
@@ -140,6 +151,18 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
    * 发送不产生转录行，而那正是这件事最常发生的时刻（`lastUserSignal` 的注释）。
    */
   const userSignal = lastUserSignal(props.transcript.rows, props.queuedItems ?? []);
+  /*
+   * **后台进程那一节的取数**。放在这里而不是面板里，是因为面板是纯派生的
+   * （`active-dock.ts` 的纪律①：不新起 store、不另订阅一遍帧），而这一块要问宿主。
+   *
+   * `transcript.lastSeq` 当脉冲：一条后台进程只可能由一次工具调用起起来，而那必然
+   * 产生帧；进程**退出**不产生任何帧，那一半由 hook 自己的轮询兜住（见它的文件头）。
+   */
+  const background = useBackgroundProcesses(
+    props.conversationService,
+    props.sessionId,
+    props.transcript.lastSeq,
+  );
   const { visiblePreview, visiblePage } = view;
   /*
    * 交给转录的事件回调在这里钉住身份：转录是 `memo` 过、按身份比较入参的，而这几样在
@@ -280,6 +303,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                        */
                       {...(props.summon === undefined ? {} : { summon: props.summon })}
                       board={props.board}
+                      background={background}
                     />
                   </>
                 ) : null}
