@@ -1,5 +1,5 @@
 import { createLiveSession } from '@/app/composition/app-flows.js';
-import type { UiSession } from '@/features/conversation/model/session.js';
+import type { UiSession } from '@/features/conversation/model/index.js';
 
 type CreateArgs = Parameters<typeof createLiveSession>;
 const pending = new WeakMap<CreateArgs[4], Map<string, Promise<string | null>>>();
