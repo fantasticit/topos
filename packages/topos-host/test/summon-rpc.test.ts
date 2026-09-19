@@ -42,6 +42,25 @@ const TEAM_MD = [
   '',
 ].join('\n');
 
+/** 同一支队伍，另外写了「试试这样问我」那几句。 */
+const GUIDED_TEAM_MD = [
+  '---',
+  'name: guided',
+  'description: 带引导语的评审团',
+  'leader: planner',
+  'quickPrompts: 帮我评审这次变更, 看看有没有阻断项',
+  '---',
+  '',
+  '## 团章',
+  '',
+  '把变更评审到可以合并。',
+  '',
+  '## 成员',
+  '',
+  '- 审阅: reviewer',
+  '',
+].join('\n');
+
 async function writeTeam(workspace: WorkspaceContext, name: string, body: string): Promise<void> {
   await workspace.process.docs.write(path.join(workspace.scope.paths.teams, name, 'TEAM.md'), body);
 }
@@ -110,6 +129,33 @@ describe('控制面：召唤', () => {
       expect(teams).toEqual(expect.arrayContaining(['product-strategy-team', 'review']));
       // 一个包只能出现在它自己那一栏里——摆错栏的话用户点进去看到的是另一种东西。
       expect(experts).not.toContain('product-strategy-team');
+    });
+  });
+
+  /**
+   * **「试试这样问我」从 `TEAM.md` 一路走到了 `summon.list`。**
+   *
+   * 这一栏此前只有专家那一路给得出，团队那一路恒是空表——于是同一张目录页上
+   * 专家卡有开场白、团队卡永远没有，而没有任何一处说得出为什么。判据落在
+   * **作者写下的那两句本身**：只断言"不是空表"的话，一个把它填成别人那几句的
+   * 实现照样能过。
+   */
+  it('TEAM.md 里写的 quickPrompts 原样出现在 summon.list 的团队条目上', async () => {
+    await withSession(async (host, workspace) => {
+      await writeTeam(workspace, 'guided', GUIDED_TEAM_MD);
+
+      const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));
+      const teams = listed.teams as { id: string; quickPrompts: readonly string[] }[];
+
+      expect(teams.find((one) => one.id === 'guided')?.quickPrompts).toEqual([
+        '帮我评审这次变更',
+        '看看有没有阻断项',
+      ]);
+      /*
+       * **没写的那支仍是空表**（不是 `undefined`）：`SummonListing.quickPrompts`
+       * 恒是表这条约定一个字没改，界面按长度决定画不画那一节。
+       */
+      expect(teams.find((one) => one.id === 'review')?.quickPrompts).toEqual([]);
     });
   });
 

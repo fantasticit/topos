@@ -391,12 +391,17 @@ async function teamMdListings(workspace: WorkspaceContext): Promise<readonly Sum
           description: config?.description,
           displayName: config?.displayName,
           /*
-           * **`TEAM.md` 那一路没有职业、也没有「试试这样问我」这两栏**，于是那两栏
-           * 缺席、开场白是空表。这是一次明确的降级，不是缺陷：给 `TeamConfig` 补两栏
-           * 它今天表达不出来的东西，才会让"这个团的职业写在哪"有两个答案。
+           * **`TEAM.md` 那一路仍然没有「职业」这一栏**，于是它缺席。这是一次明确的
+           * 降级，不是缺陷：给 `TeamConfig` 补一栏它今天表达不出来的东西，才会让
+           * "这个团的职业写在哪"有两个答案。
+           *
+           * **「试试这样问我」现在这一路给得出**（`TEAM.md` frontmatter 的
+           * `quickPrompts`，与 `tags` 同形）：它是团队作者自己写的引导语，
+           * 没写就是空表，与包那一路走同一个 `displayOf`。
            */
           displayDescription: config?.displayDescription,
           tags: config?.tags,
+          quickPrompts: config?.quickPrompts,
           category: config?.category,
         }),
         members: membersOf(config, undefined, executionByExpert, true),
