@@ -1,6 +1,7 @@
-import { Button, message } from 'antd';
+import { Button } from 'antd';
 import { Archive } from '@phosphor-icons/react';
 
+import { appMessage } from '@/shared/ui/app-statics.js';
 import styles from '@/features/archived/ui/archived-tasks.module.css';
 
 /**
@@ -35,10 +36,16 @@ export function ArchivedToast(props: {
   );
 }
 
-/** 弹一次上面那条提示。停留六秒：够读完一句话并按下撤销，又不至于压着界面不走。 */
+/**
+ * 弹一次上面那条提示。停留六秒：够读完一句话并按下撤销，又不至于压着界面不走。
+ *
+ * 走 `appMessage()` 而不是 antd 的静态 `message`：静态那棵树不在 `ConfigProvider`
+ * 之下，暗色档下拿不到当前主题（论证在 `@topos/ui` 的 `app-statics.tsx`）。
+ */
 export function notifyArchived(onUndo: () => void): void {
+  const api = appMessage();
   const key = `archived-${String(Date.now())}`;
-  void message.open({
+  void api.open({
     key,
     icon: null,
     duration: 6,
@@ -46,7 +53,7 @@ export function notifyArchived(onUndo: () => void): void {
       <ArchivedToast
         onUndo={onUndo}
         onClose={() => {
-          message.destroy(key);
+          api.destroy(key);
         }}
       />
     ),

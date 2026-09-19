@@ -12,8 +12,11 @@ import {
 } from '@/features/library/model/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
-import { message } from 'antd';
+import { appMessage } from '@/shared/ui/app-statics.js';
 import { useEffect, useMemo, useState } from 'react';
+/** 按键已经被 preventDefault 吃掉，没有产物时不出声就等于快捷键坏了。 */
+const NO_ARTIFACT_NOTICE = '还没有可查看的产物文件。任务生成文件后，用这个快捷键即可在此打开。';
+
 interface WorkspaceNavigationInput {
   library: readonly LibraryRow[];
   /** 宿主接管下来的那个本机网页（`live-state.ts` 的 `pagePreview`）。 */
@@ -116,8 +119,7 @@ export function useWorkspaceNavigation(props: WorkspaceNavigationInput) {
       }
       const artifact = latestArtifactOf(props.library, state.currentSessionId);
       if (artifact === undefined) {
-        // 按键已经被 preventDefault 吃掉，这里不出声就等于快捷键坏了。
-        void message.info('还没有可查看的产物文件。任务生成文件后，用这个快捷键即可在此打开。');
+        void appMessage().info(NO_ARTIFACT_NOTICE);
         return;
       }
       openTranscriptArtifact(artifact.id);
