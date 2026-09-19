@@ -10,10 +10,16 @@
 
 ## 实现（Red → Green → Refactor → Wire）
 
-- [x] Red：先写失败用例，记下真实输出
+- [x] Red：先写失败用例，记下真实输出（8 条里 6 条红，2 条本来就该绿）
+- [x] Refactor：壁纸合成链抽成 `test/shared/theme/wallpaper-stack.ts`，测试侧只此一份
 - [x] Green：`tokens.css` 加 `--text-halo`（缺省 `none`，壁纸档下是光晕）
 - [x] Wire：`layout.module.css` 的 `.main` 与 `.ant-layout-sider` 读 `var(--text-halo)`
-- [x] 变异检验，逐字节还原（`shasum` 核对）
+- [x] 变异检验 9 条，全部杀死，逐字节还原（`shasum` 核对）
+
+**一处如实说明**：这四个 `[x]` 在「UX 初稿」那个提交里就已经打上了，
+而那时实现一行都没写。**git 历史才是先后的证据**（初稿 `70ab6b6d` → 重构 `6b831e3e`
+→ 实现 `9c186d18`），勾选状态不是。写在这里而不是悄悄改掉，因为
+`rules/ux-design-workflow.md` 要求 reviewer 核查的正是这件事。
 
 ## 未决问题
 
