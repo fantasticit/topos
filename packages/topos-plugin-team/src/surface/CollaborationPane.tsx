@@ -58,7 +58,8 @@ export interface CollaborationAgentIdentity {
   readonly displayName: string;
 }
 
-type CollaborationView = 'agents' | 'teams' | 'local' | 'external' | 'custom' | 'team-builder';
+type CollaborationView =
+  'catalog' | 'agents' | 'teams' | 'local' | 'external' | 'custom' | 'team-builder';
 
 const COORDINATOR: CollaborationExpert = {
   id: 'topos-coordinator',
@@ -129,7 +130,7 @@ export function CollaborationPane(props: {
    */
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }) {
-  const [view, setView] = useState<CollaborationView>('agents');
+  const [view, setView] = useState<CollaborationView>('catalog');
   const [profiles, setProfiles] = useState<readonly AgentProfile[]>([]);
   const [editingAgent, setEditingAgent] = useState<AgentProfile>();
   const [editingTeam, setEditingTeam] = useState<TeamDraft>();
@@ -254,13 +255,20 @@ export function CollaborationPane(props: {
             <h1>协作中心</h1>
             <p>管理 Agent、组建小队并协同工作</p>
           </header>
+          {/*
+           * **上面这一组是「有什么可用」，下面那一组是「它跑在哪」。**
+           *
+           * 「Agent」这一档此前分两节：上半是装进来的成品包，下半是本工作区自配的角色。
+           * 两类东西同名同屏，靠两个小标题分——要读完才分得清。现在按**用户来这里要办
+           * 什么**切开：挑一位现成的来用，与照看运行环境，是两件事。
+           */}
           <nav aria-label="协作中心">
             <NavButton
-              active={navView === 'agents'}
+              active={navView === 'catalog'}
               icon={Robot}
               label="Agent"
               count={catalogAgentCount}
-              onClick={() => setView('agents')}
+              onClick={() => setView('catalog')}
             />
             <NavButton
               active={navView === 'teams'}
@@ -269,6 +277,9 @@ export function CollaborationPane(props: {
               count={teams.length}
               onClick={() => setView('teams')}
             />
+          </nav>
+          <div className={styles.navLabel}>运行环境</div>
+          <nav aria-label="运行环境">
             {/*
              * **「远程连接」并进这一档**：用户要办的是同一件事——把一个不在
              * Topos 里跑的 Agent 接进来。本机命令行与远程 A2A 只是两条接法，
@@ -280,9 +291,16 @@ export function CollaborationPane(props: {
               label="外部 Agent"
               onClick={() => setView('external')}
             />
-          </nav>
-          <div className={styles.navLabel}>运行环境</div>
-          <nav aria-label="运行环境">
+            {/*
+             * 本工作区自配的那些角色归这里：那张表的主干就是「运行环境」一列
+             * （本机某个版本 / 内置），它说的正是**这个角色跑在哪**。
+             */}
+            <NavButton
+              active={navView === 'agents'}
+              icon={Robot}
+              label="管理 Agent"
+              onClick={() => setView('agents')}
+            />
             <NavButton
               active={navView === 'local'}
               icon={Terminal}
@@ -304,13 +322,22 @@ export function CollaborationPane(props: {
           {error === '' ? null : (
             <Alert className={styles.pageAlert ?? ''} type="error" showIcon message={error} />
           )}
-          {view === 'agents' ? props.agentCatalog : null}
+          {/*
+           * **宿主递进来的这块也要一个壳。** 它原本住在一个自带内边距的页面里，
+           * 搬到这一屏之后曾经裸插在 `.content` 里，卡片四边直接顶到面板边缘。
+           * 壳与这一屏自有的视图取同一个类，留白只有一处定义。
+           */}
+          {view === 'catalog' ? (
+            <section className={styles.view} data-collaboration-view="catalog">
+              {props.agentCatalog}
+            </section>
+          ) : null}
           {view === 'agents' ? (
             <AgentCatalogView
               profiles={profiles}
               /*
-               * **目录这一节只列本工作区自己配的那些，外加主协调 Agent。**
-               * 装进来的 Agent 包由上面那一节列（`agentCatalog`）——同一位在一屏上
+               * **这一档只列本工作区自己配的那些，外加主协调 Agent。**
+               * 装进来的 Agent 包在「Agent」那一档（`agentCatalog`）——同一位在一屏上
                * 出现两次，用户读不出那是同一位还是两位。
                */
               experts={[COORDINATOR]}
@@ -364,7 +391,10 @@ export function CollaborationPane(props: {
             />
           ) : null}
           {view === 'external' ? (
-            <div className={styles.externalView} data-collaboration-view="external">
+            <div
+              className={`${styles.view} ${styles.externalView}`}
+              data-collaboration-view="external"
+            >
               {/*
                * **宿主那份配置面排在前面**：它管的是已经装在这台机器上的命令行
                * Agent（Claude Code / Codex 一类），那是用户来这一档最常办的事；

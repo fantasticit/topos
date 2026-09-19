@@ -48,7 +48,7 @@ describe('智能体页面', () => {
         teams={[]}
       />,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Agent' }));
+    await userEvent.click(screen.getByRole('button', { name: '管理 Agent' }));
     await screen.findByText('可用');
     const sheet = readFileSync(
       path.resolve(
@@ -144,13 +144,20 @@ describe('智能体页面', () => {
    *
    * 断言落在可访问名与顺序上，不落在标签写的字上：用户对一级导航的记忆是位置。
    */
-  it('二级导航只剩 Agent / Agent 小队 / 外部 Agent 三项', () => {
+  /**
+   * **两组各钉各的**：上面一组回答「有什么可用」，下面一组回答「它跑在哪」。
+   * 合成一张表会让"某一项挪到另一组"这种改动悄悄通过。
+   */
+  it('二级导航分两组：可用的那几档与运行环境那几档', () => {
     render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
 
-    const nav = screen.getByRole('navigation', { name: '协作中心' });
-    expect(
-      [...nav.querySelectorAll('button')].map((node) => node.getAttribute('aria-label')),
-    ).toEqual(['Agent', 'Agent 小队', '外部 Agent']);
+    const labelsOf = (name: string) =>
+      [...screen.getByRole('navigation', { name }).querySelectorAll('button')].map((node) =>
+        node.getAttribute('aria-label'),
+      );
+
+    expect(labelsOf('协作中心')).toEqual(['Agent', 'Agent 小队']);
+    expect(labelsOf('运行环境')).toEqual(['外部 Agent', '管理 Agent', '本机发现']);
     expect(screen.queryByRole('button', { name: '项目群聊' })).toBeNull();
   });
 
@@ -199,7 +206,7 @@ describe('智能体页面', () => {
     await user.hover(screen.getByRole('button', { name: 'Agent 小队' }));
     expect(await screen.findByRole('tooltip', { name: 'Agent 小队' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+    fireEvent.click(screen.getByRole('button', { name: '管理 Agent' }));
     expect(screen.getByRole('heading', { name: 'Agent' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '扫描本机' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '添加 Agent' })).toBeTruthy();
@@ -315,7 +322,7 @@ describe('智能体页面', () => {
     );
 
     await waitFor(() => expect(catalogService.listAgents).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+    fireEvent.click(screen.getByRole('button', { name: '管理 Agent' }));
     await waitFor(() =>
       expect(document.querySelector('[data-agent-product-icon="claude-code"]')).not.toBeNull(),
     );
@@ -431,7 +438,7 @@ describe('智能体页面', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Agent' }));
+    await user.click(screen.getByRole('button', { name: '管理 Agent' }));
     expect(screen.queryByRole('button', { name: '内置评审 更多操作' })).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Claude Code 更多操作' }));
     await user.click(await screen.findByRole('menuitem', { name: '编辑 Agent' }));
@@ -508,7 +515,7 @@ describe('智能体页面', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Agent' }));
+    await user.click(screen.getByRole('button', { name: '管理 Agent' }));
     await user.click(await screen.findByRole('button', { name: 'Claude Code 更多操作' }));
     await user.click(await screen.findByRole('menuitem', { name: '删除 Agent' }));
     await user.click(screen.getByRole('button', { name: '确认删除' }));
@@ -1071,7 +1078,7 @@ describe('按运行时创建 Agent（UX-21）', () => {
 
   async function openEditor(target: CollaborationService) {
     render(<CollaborationPane service={target} workspaceId="w1" experts={[]} teams={[]} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Agent' }));
+    await userEvent.click(await screen.findByRole('button', { name: '管理 Agent' }));
     await userEvent.click(await screen.findByRole('button', { name: /添加 Agent/ }));
     await screen.findByRole('combobox', { name: '运行时' });
   }
@@ -1179,7 +1186,7 @@ describe('Agent 工作目录（UX-22）', () => {
 
   async function openEditor(target: CollaborationService) {
     render(<CollaborationPane service={target} workspaceId="w1" experts={[]} teams={[]} />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Agent' }));
+    await userEvent.click(await screen.findByRole('button', { name: '管理 Agent' }));
     await userEvent.click(await screen.findByRole('button', { name: /添加 Agent/ }));
     await screen.findByRole('combobox', { name: '运行时' });
   }
@@ -1316,7 +1323,7 @@ describe('工作目录用系统选择器选', () => {
         {...(pickFolder === undefined ? {} : { onPickFolder: pickFolder })}
       />,
     );
-    await userEvent.click(await screen.findByRole('button', { name: 'Agent' }));
+    await userEvent.click(await screen.findByRole('button', { name: '管理 Agent' }));
     await userEvent.click(await screen.findByRole('button', { name: /添加 Agent/ }));
     await screen.findByRole('combobox', { name: '运行时' });
     await userEvent.click(screen.getByRole('combobox', { name: '运行时' }));
@@ -1367,5 +1374,111 @@ describe('工作目录用系统选择器选', () => {
     await openEditor();
 
     expect(screen.queryByRole('button', { name: '选择工作目录' })).toBeNull();
+  });
+});
+
+/**
+ * **宿主递进来的那两块也归这一屏的版式管。**
+ *
+ * 「Agent 包目录」与「外部 Agent 配置面」住在宿主那一侧（端口在那儿），经
+ * `agentCatalog` / `externalAgents` 两个位置插进来。它们原本各自住在一个自带内边距的
+ * 页面里，搬到这一屏之后是**裸插进 `.content` 的**——四边一点留白都没有，卡片直接顶到
+ * 面板边缘。用户报的两处「没有边距」是同一个根因。
+ *
+ * 判据不落在「内边距是多少」上，而落在**「它与这一屏自有的视图是不是同一种壳」**：
+ * 数值可以改，"外来的那块与自家的那块版式不同"不可以。
+ */
+describe('宿主递进来的两块内容', () => {
+  /**
+   * 拿这一屏**自有**视图的壳当尺子：它身上那个类正是给内边距的那一个
+   * （`.view`）。判「外来那块的壳带不带同一个类」，而不是判「内边距是多少」——
+   * 数值以后可以调，"外来的与自家的版式不同"不可以。
+   */
+  function ownViewClass(): string {
+    /* 参照物单独取一次并当场卸掉：落地档是「Agent」，`teams` 那个视图不在场。 */
+    const probe = render(
+      <CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Agent 小队' }));
+    const own = document.querySelector('[data-collaboration-view="teams"]');
+    const token = own?.className.split(/\s+/u).find((one) => one !== '');
+    probe.unmount();
+    if (token === undefined) {
+      throw new Error('找不到可对照的自有视图');
+    }
+    return token;
+  }
+
+  function shellClassesOf(node: Element | null): readonly string[] {
+    const shell = node?.closest('[data-collaboration-view]');
+    return shell === null || shell === undefined ? [] : [...shell.classList];
+  }
+
+  it('Agent 包目录与这一屏自有的视图共用同一种壳', () => {
+    const reference = ownViewClass();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        agentCatalog={<div data-testid="catalog-slot" />}
+      />,
+    );
+
+    expect(shellClassesOf(screen.getByTestId('catalog-slot'))).toContain(reference);
+  });
+
+  it('外部 Agent 配置面也共用同一种壳', async () => {
+    const reference = ownViewClass();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        externalAgents={<div data-testid="external-slot" />}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /外部 Agent/ }));
+
+    expect(shellClassesOf(screen.getByTestId('external-slot'))).toContain(reference);
+  });
+});
+
+/**
+ * **「本工作区的 Agent」列表收进「运行环境」那一组。**
+ *
+ * 用户原话：「这个应该收到 运行环境下 管理 Agent」。理由在屏幕上看得见——那张表的
+ * 主干是「运行环境」一列（本机 2.1.269 / codex-cli / Topos 内置），它说的就是
+ * 「这个角色跑在哪」；而「Agent」那一档摆的是装进来的成品包。两类东西同名同屏，
+ * 上一版靠两个小标题分，仍然要读完才分得清。
+ */
+describe('Agent 那一档与运行环境那一组', () => {
+  it('「Agent」那一档只摆装进来的目录，不再摆本工作区的 Agent 列表', () => {
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        agentCatalog={<div data-testid="catalog-slot" />}
+      />,
+    );
+
+    expect(screen.getByTestId('catalog-slot')).not.toBeNull();
+    expect(document.querySelector('[data-collaboration-view="agents"]')).toBeNull();
+  });
+
+  it('「管理 Agent」在运行环境那一组里，点开才是本工作区的 Agent 列表', async () => {
+    render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
+
+    const entry = screen.getByRole('button', { name: /管理 Agent/ });
+    expect(entry.closest('nav')?.getAttribute('aria-label')).toBe('运行环境');
+
+    await userEvent.click(entry);
+
+    expect(document.querySelector('[data-collaboration-view="agents"]')).not.toBeNull();
   });
 });

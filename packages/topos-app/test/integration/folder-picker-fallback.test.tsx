@@ -181,7 +181,7 @@ it('浏览器里没有原生选择器，Agent 表单上的工作目录仍然点�
     />,
   );
 
-  await user.click(await screen.findByRole('button', { name: 'Agent' }));
+  await user.click(await screen.findByRole('button', { name: '管理 Agent' }));
   await user.click(await screen.findByRole('button', { name: /添加 Agent/ }));
   await user.click(await screen.findByRole('combobox', { name: '运行时' }));
   await waitFor(() =>
