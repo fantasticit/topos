@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>后台进程可见性 · UX 初稿 v1</title>
+    <!--
+      配色一律引真实的 tokens.css，零颜色字面量（rules/ux-design-principles.md §6.2）。
+      暗色档由 `:root[data-scheme='dark']` 驱动，渲染时用两份 HTML 各出一张真图。
+    -->
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 28px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: system-ui, -apple-system, 'PingFang SC', sans-serif;
+        font-size: var(--fs-sm);
+      }
+      h1 {
+        font-size: var(--fs-xl);
+        margin: 0 0 4px;
+      }
+      .meta {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.6);
+        margin-bottom: 24px;
+      }
+      h2 {
+        font-size: var(--fs-md);
+        margin: 28px 0 4px;
+      }
+      .note {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.62);
+        margin: 0 0 12px;
+        max-width: 760px;
+        line-height: 1.6;
+      }
+      .row {
+        display: flex;
+        gap: 20px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      .frameLabel {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.55);
+        margin-bottom: 6px;
+      }
+
+      /* ---- 活动面板外壳（照 active-dock.module.css 的形状简化） ---- */
+      .panel {
+        width: 284px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-sm);
+      }
+      .panelTitle {
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        color: hsl(var(--foreground) / 0.72);
+      }
+      .panelHeadRow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .existing {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .card {
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .cardHead {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        justify-content: space-between;
+      }
+      .cardTitle {
+        font-size: var(--fs-xs);
+        line-height: 1.45;
+      }
+      .cardMeta {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.55);
+      }
+      .tag {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        height: var(--card-tag-height);
+        padding: 0 var(--card-tag-padding);
+        border-radius: var(--radius-pill);
+        font-size: var(--fs-2xs);
+        background: hsl(var(--tone) / 0.12);
+        color: hsl(var(--tone));
+      }
+
+      /* ---- 后台进程那一节（本次新增） ---- */
+      .bgSection {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-top: 10px;
+        border-top: 1px solid hsl(var(--border));
+      }
+      .bgHead {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .bgCount {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.55);
+      }
+      .proc {
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      /* 终态那一档降一档对比度（§1.4 引用降一档 / §1.3 缺省态不摆标记）。 */
+      .proc[data-settled='true'] {
+        opacity: 0.66;
+      }
+      .procTop {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      /*
+       * 状态三重表达（§2.2）：形状（实心 / 空心圆）+ 文字（状态词）+ 颜色（--tone）。
+       * 只靠颜色的版本在暗色与色盲下立不住。
+       */
+      .dot {
+        flex-shrink: 0;
+        width: 8px;
+        height: 8px;
+        margin-top: 5px;
+        border-radius: var(--radius-pill);
+        border: 1.5px solid hsl(var(--tone));
+      }
+      .dot[data-filled='true'] {
+        background: hsl(var(--tone));
+      }
+      /* 命令原样显示，等宽字体，至多两行。这正是用户要看的东西。 */
+      .cmd {
+        min-width: 0;
+        flex: 1;
+        font-family: var(--font-mono);
+        font-size: var(--fs-2xs);
+        line-height: 1.5;
+        word-break: break-all;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .procFoot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .procState {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--tone));
+      }
+      .procWhen {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.5);
+      }
+      .stopBtn {
+        flex-shrink: 0;
+        height: var(--control-h-mini);
+        padding: 0 10px;
+        border-radius: var(--radius-pill);
+        border: 1px solid hsl(var(--border));
+        background: transparent;
+        color: hsl(var(--foreground) / 0.7);
+        font-size: var(--fs-2xs);
+        cursor: pointer;
+      }
+      .stopBtn:hover {
+        border-color: hsl(var(--danger) / 0.5);
+        color: hsl(var(--danger));
+      }
+      .more {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.5);
+      }
+      /* 确认气泡：就地长出，锚点（那一行）不动（§3.2）。 */
+      .confirm {
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-md);
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: var(--fs-2xs);
+        line-height: 1.6;
+      }
+      .confirmActions {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+      }
+      .btnGhost,
+      .btnDanger {
+        height: var(--control-h-sm);
+        padding: 0 12px;
+        border-radius: var(--radius-control);
+        font-size: var(--fs-2xs);
+        cursor: pointer;
+      }
+      .btnGhost {
+        border: 1px solid hsl(var(--border));
+        background: transparent;
+        color: hsl(var(--foreground) / 0.75);
+      }
+      .btnDanger {
+        border: 1px solid hsl(var(--danger));
+        background: hsl(var(--danger) / 0.12);
+        color: hsl(var(--danger));
+      }
+      /* 失败提示：三段式，不用括号降级唯一的产出（§5.3）。 */
+      .failure {
+        border: 1px solid hsl(var(--tone) / 0.4);
+        background: hsl(var(--tone) / 0.1);
+        border-radius: var(--radius-card);
+        padding: 8px 10px;
+        font-size: var(--fs-2xs);
+        line-height: 1.7;
+        color: hsl(var(--foreground) / 0.82);
+      }
+      .failure em {
+        display: block;
+        font-style: normal;
+        font-family: var(--font-mono);
+        color: hsl(var(--foreground) / 0.62);
+        margin: 4px 0;
+      }
+      /* 转录里那张工具卡（屏 3）。 */
+      .toolCard {
+        width: 560px;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .toolHead {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: var(--fs-xs);
+      }
+      .toolDetail {
+        font-family: var(--font-mono);
+        font-size: var(--fs-2xs);
+        line-height: 1.6;
+        white-space: pre-wrap;
+        background: hsl(var(--muted) / 0.6);
+        border-radius: var(--radius-chip);
+        padding: 8px 10px;
+        color: hsl(var(--foreground) / 0.8);
+      }
+      .rawNote {
+        font-size: var(--fs-2xs);
+        color: hsl(var(--foreground) / 0.5);
+      }
+      .strike {
+        text-decoration: line-through;
+        opacity: 0.5;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>后台进程：看得见、停得掉</h1>
+    <p class="meta">
+      change：topos-background-process-visibility · 版本 v1 · 状态：初稿 · 日期 2026-09-18 ·
+      设计源：本文件（HTML，随仓）
+    </p>
+
+    <h2>屏 1 — 通用活动面板：新增「后台进程」一节</h2>
+    <p class="note">
+      入口：对话右侧的活动面板（既有）。这一节钉在面板最下方，与上面那列未完成条目之间隔一条分隔线。
+      节头右侧的数字只数<strong>运行中</strong>的那几条——它回答的是「现在有几个进程在占着这台机器」。
+      终态的条目降一档对比度、不摆停止按钮，且最多摆 3 条，其余用一行「另有 N
+      条已结束」如实说出省了多少（§5.2）。
+      一条后台进程都没有时整节不渲染；面板本身没有其它未完成条目、却有后台进程时，面板只渲染这一节。
+    </p>
+    <div class="row">
+      <div>
+        <div class="frameLabel">屏 1-A：通用形态，两条运行中 + 一条已结束</div>
+        <div class="panel">
+          <div class="panelHeadRow"><span class="panelTitle">当前活动</span></div>
+          <div class="existing">
+            <div class="card" data-tone="green">
+              <div class="cardHead">
+                <span class="cardTitle">整理接口文档并产出对照表</span>
+                <span class="tag">运行中</span>
+              </div>
+              <span class="cardMeta">工作项</span>
+            </div>
+          </div>
+          <div class="bgSection">
+            <div class="bgHead">
+              <span class="panelTitle">后台进程</span>
+              <span class="bgCount">2 个运行中</span>
+            </div>
+            <div class="proc" data-tone="green">
+              <div class="procTop">
+                <span class="dot" data-filled="true"></span>
+                <span class="cmd">pnpm --filter @topos/app dev --host 127.0.0.1 --port 5173</span>
+              </div>
+              <div class="procFoot">
+                <span><span class="procState">运行中</span></span>
+                <span class="procWhen">已运行 42 分钟</span>
+                <button class="stopBtn">停止</button>
+              </div>
+            </div>
+            <div class="proc" data-tone="green">
+              <div class="procTop">
+                <span class="dot" data-filled="true"></span>
+                <span class="cmd">npx playwright install chromium</span>
+              </div>
+              <div class="procFoot">
+                <span><span class="procState">运行中</span></span>
+                <span class="procWhen">已运行 3 小时</span>
+                <button class="stopBtn">停止</button>
+              </div>
+            </div>
+            <div class="proc" data-tone="slate" data-settled="true">
+              <div class="procTop">
+                <span class="dot"></span>
+                <span class="cmd">python -m http.server 8000</span>
+              </div>
+              <div class="procFoot">
+                <span><span class="procState">已结束</span> · 退出码 0</span>
+                <span class="procWhen">11 分钟前</span>
+              </div>
+            </div>
+            <span class="more">另有 2 条已结束</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="frameLabel">屏 1-B：团队形态，同一节挂在团队活动面板底部</div>
+        <div class="panel">
+          <div class="panelHeadRow"><span class="panelTitle">团队活动</span></div>
+          <div class="existing">
+            <div class="card" data-tone="violet">
+              <div class="cardHead">
+                <span class="cardTitle">接口评审组 · 成员 3 · 已交付 2/5</span>
+                <span class="tag">进行中</span>
+              </div>
+              <span class="cardMeta">总进度</span>
+            </div>
+          </div>
+          <div class="bgSection">
+            <div class="bgHead">
+              <span class="panelTitle">后台进程</span>
+              <span class="bgCount">1 个运行中</span>
+            </div>
+            <div class="proc" data-tone="green">
+              <div class="procTop">
+                <span class="dot" data-filled="true"></span>
+                <span class="cmd">pnpm --filter @topos/app dev --host 127.0.0.1 --port 5173</span>
+              </div>
+              <div class="procFoot">
+                <span><span class="procState">运行中</span></span>
+                <span class="procWhen">已运行 42 分钟</span>
+                <button class="stopBtn">停止</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="frameLabel">屏 1-C：只有后台进程、没有未完成条目</div>
+        <div class="panel">
+          <div class="panelHeadRow"><span class="panelTitle">当前活动</span></div>
+          <div class="bgSection" style="border-top: 0; padding-top: 0">
+            <div class="bgHead">
+              <span class="panelTitle">后台进程</span>
+              <span class="bgCount">1 个运行中</span>
+            </div>
+            <div class="proc" data-tone="green">
+              <div class="procTop">
+                <span class="dot" data-filled="true"></span>
+                <span class="cmd">pnpm --filter @topos/app dev</span>
+              </div>
+              <div class="procFoot">
+                <span><span class="procState">运行中</span></span>
+                <span class="procWhen">已运行 42 分钟</span>
+                <button class="stopBtn">停止</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2>屏 2 — 停止：三帧 + 失败路径</h2>
+    <p class="note">
+      触发：点那一行的「停止」。方向：确认气泡从按钮上沿向下长出 200 ms，`cubic-bezier(.2,0,0,1)`；
+      取消收起 160 ms，`cubic-bezier(.4,0,1,1)`。<strong>锚点不动</strong>——被点的那一行全程钉在原地，
+      结果原地改写成「已停止」，列表不重排。减少动态效果版：撤掉补间与位移，气泡直接出现／消失，
+      状态圆点由实心改空心（换形，不是转圈变慢）。
+      <br />
+      停止没有撤销路径（进程杀掉就没了），所以确认必须是显式的一步，且确认句要说清代价。
+    </p>
+    <div class="row">
+      <div>
+        <div class="frameLabel">帧 1 — 点击前</div>
+        <div class="panel" style="width: 284px">
+          <div class="proc" data-tone="green">
+            <div class="procTop">
+              <span class="dot" data-filled="true"></span>
+              <span class="cmd">npx playwright install chromium</span>
+            </div>
+            <div class="procFoot">
+              <span><span class="procState">运行中</span></span>
+              <span class="procWhen">已运行 3 小时</span>
+              <button class="stopBtn">停止</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="frameLabel">帧 2 — 确认（就地长出）</div>
+        <div class="panel" style="width: 284px">
+          <div class="proc" data-tone="green">
+            <div class="procTop">
+              <span class="dot" data-filled="true"></span>
+              <span class="cmd">npx playwright install chromium</span>
+            </div>
+            <div class="procFoot">
+              <span><span class="procState">运行中</span></span>
+              <span class="procWhen">已运行 3 小时</span>
+              <button class="stopBtn">停止</button>
+            </div>
+          </div>
+          <div class="confirm">
+            停止这个后台进程？它与它派生出的子进程会被立即终止，未写完的输出会丢失，且无法恢复。
+            <div class="confirmActions">
+              <button class="btnGhost">取消</button>
+              <button class="btnDanger">停止</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="frameLabel">帧 3 — 成功：原地改写，按钮撤掉</div>
+        <div class="panel" style="width: 284px">
+          <div class="proc" data-tone="slate" data-settled="true">
+            <div class="procTop">
+              <span class="dot"></span>
+              <span class="cmd">npx playwright install chromium</span>
+            </div>
+            <div class="procFoot">
+              <span><span class="procState">已停止</span></span>
+              <span class="procWhen">刚刚</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="frameLabel">帧 3' — 失败：三段式</div>
+        <div class="panel" style="width: 284px">
+          <div class="proc" data-tone="green">
+            <div class="procTop">
+              <span class="dot" data-filled="true"></span>
+              <span class="cmd">npx playwright install chromium</span>
+            </div>
+            <div class="procFoot">
+              <span><span class="procState">运行中</span></span>
+              <span class="procWhen">已运行 3 小时</span>
+              <button class="stopBtn">停止</button>
+            </div>
+          </div>
+          <div class="failure" data-tone="amber">
+            未能停止这个后台进程。后台服务没有答复本次请求：
+            <em>WebSocket is not open</em>
+            请再点一次「停止」；若仍未成功，可在「设置 → 诊断」中查看后台服务状态。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2>屏 3 — 转录里那张「查看后台进程」卡片</h2>
+    <p class="note">
+      现状（左）：展开之后只有入参，看不到这个进程在跑什么。根因不是投影把命令丢了，而是
+      <strong>工具结果从来不进帧流</strong>——`tool.finished` 按定义不带输出，唯一的输出通道
+      `tool.progress` 全仓只有前台命令工具在发。
+      改法（右）：让这两个工具与后台启动那一次，把<strong>已经要返回给模型的那段正文原样</strong>
+      发一份到同一条通道。发出去的字符串与返回给模型的 `output` 是同一个值，不是投影时拼的。
+      这一区照既有规矩标明「原始输出」，进程标识出现在原文里不改写（外部程序的原文不翻译、不改写）。
+    </p>
+    <div class="row">
+      <div>
+        <div class="frameLabel">现状</div>
+        <div class="toolCard">
+          <div class="toolHead" data-tone="violet">
+            <span class="tag">查看后台进程</span>
+          </div>
+          <div class="toolDetail">{ "id": "bg_2" }</div>
+        </div>
+      </div>
+      <div>
+        <div class="frameLabel">改后</div>
+        <div class="toolCard">
+          <div class="toolHead" data-tone="violet">
+            <span class="tag">查看后台进程</span>
+          </div>
+          <div class="rawNote">以下是工具的原始输出，按原文显示。</div>
+          <div class="toolDetail">
+bg_2：运行中；命令 npx playwright install chromium
+--- 自上次读取以来没有新输出 ---</div>
+        </div>
+      </div>
+    </div>
+
+    <h2>状态全集与它们各自的样子</h2>
+    <p class="note">
+      判据只有一处：注册表给出的 `status`。圆点形状、状态词、色调读同一个值，不许任何一处另判一遍（§2.1）。
+    </p>
+    <div class="row">
+      <div class="panel" style="width: 300px">
+        <div class="proc" data-tone="green">
+          <div class="procTop">
+            <span class="dot" data-filled="true"></span><span class="cmd">运行中 — 实心点，可停止</span>
+          </div>
+        </div>
+        <div class="proc" data-tone="slate" data-settled="true">
+          <div class="procTop">
+            <span class="dot"></span><span class="cmd">已结束 — 空心点，附退出码</span>
+          </div>
+        </div>
+        <div class="proc" data-tone="slate" data-settled="true">
+          <div class="procTop">
+            <span class="dot"></span><span class="cmd">已停止 — 空心点，用户停的或会话归档收走的</span>
+          </div>
+        </div>
+        <div class="proc" data-tone="rose" data-settled="true">
+          <div class="procTop">
+            <span class="dot"></span><span class="cmd">执行出错 — 空心点，附原因原文</span>
+          </div>
+        </div>
+        <div class="proc" data-tone="slate">
+          <div class="procTop">
+            <span class="cmd">空态：一条都没有 → 整节不渲染，不摆「暂无」</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
