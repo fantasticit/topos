@@ -9,7 +9,8 @@
         "dragDropEnabled": false,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "decorations": false
+        "decorations": false,
+        "backgroundColor": "#F1F1F3"
       }
     ]
   }
