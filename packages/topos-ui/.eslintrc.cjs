@@ -1,3 +1,17 @@
+/**
+ * `@topos/ui` 的 ESLint 配置。
+ *
+ * **antd 的静态 `message` / `notification` / `Modal.confirm` 不许再出现在业务代码里。**
+ * 它们各自起一棵独立的 React 树，拿不到 `ConfigProvider` 的主题——暗色档下弹出来的是
+ * 一份浅色默认值（实测与论证在 `src/shared/ui/app-statics.tsx`）。正门是 `appMessage()`
+ * / `appModal()` / `appNotification()`。这条规矩此前只写在注释里，而注释拦不住下一个
+ * 调用点。
+ */
+const STATIC_ANTD =
+  '别用 antd 的静态 message / notification：它们在 ConfigProvider 之外，拿不到当前主题。改用 appMessage() / appNotification()（shared/ui/app-statics.tsx）。';
+const STATIC_MODAL =
+  '别用 Modal 的静态方法：它在 ConfigProvider 之外，拿不到当前主题。确认框走 confirmOverlay()，其余走 appModal()。';
+
 module.exports = {
   root: true,
   extends: ['../../.eslintrc.base.cjs'],
@@ -8,4 +22,30 @@ module.exports = {
       { patterns: ['@topos/app*', '@topos/host*', '@topos/cli*', 'node:*'] },
     ],
   },
+  overrides: [
+    {
+      files: ['src/**/*.{ts,tsx}'],
+      // 退化那一路住在这里，它必须拿得到静态方法本身。
+      excludedFiles: ['src/shared/ui/app-statics.tsx'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            patterns: ['@topos/app*', '@topos/host*', '@topos/cli*', 'node:*'],
+            paths: [
+              { name: 'antd', importNames: ['message', 'notification'], message: STATIC_ANTD },
+            ],
+          },
+        ],
+        'no-restricted-syntax': [
+          'error',
+          {
+            selector:
+              "CallExpression > MemberExpression[object.name='Modal'][property.name=/^(confirm|info|success|error|warning)$/]",
+            message: STATIC_MODAL,
+          },
+        ],
+      },
+    },
+  ],
 };
