@@ -9,7 +9,7 @@
  * 底由工作纸画一次。浓度与对比度的数钉在 `@topos/app` 的 `wallpaper-surfaces.test.ts`，
  * 这里守的是**这块面接上了没有**，以及**哪几处刻意没接**。
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +25,15 @@ const SHEET = readFileSync(
 ).replace(/\/\*[\s\S]*?\*\//gu, '');
 
 /** 某个类选择器那一块里 `background` 最终写的是什么。 */
+/** 真正 import 某份样式的那几个文件的正文。**不扫全仓**：别的包里的 `styles.x` 指的是别的样式。 */
+function importersOf(sheet: string): readonly string[] {
+  const surface = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/surface');
+  return readdirSync(surface)
+    .filter((name) => name.endsWith('.ts') || name.endsWith('.tsx'))
+    .map((name) => readFileSync(path.join(surface, name), 'utf8'))
+    .filter((text) => text.includes(sheet));
+}
+
 function backgroundOf(className: string): string | undefined {
   const block = new RegExp(`(?:^|[,}])\\s*\\.${className}\\s*\\{([^}]*)\\}`, 'u').exec(SHEET);
   return /background:\s*([^;]+);/u.exec(block?.[1] ?? '')?.[1]?.trim();
@@ -32,25 +41,44 @@ function backgroundOf(className: string): string | undefined {
 
 describe('协作面在壁纸档的让位', () => {
   /**
-   * 整块面、顶栏、分区导轨、群组导轨、成员栏——这五张是**内容面**，底下压着的是壁纸。
+   * 整块面、顶栏、分区导轨——**这一屏上还活着的内容面就这三张**，底下压着的是壁纸。
    * 少接一处，那一栏就会在壁纸上留一条不透明的白带，而不会有任何东西报错。
+   *
+   * ## 为什么从五张变成三张
+   *
+   * 原来还点着 `groupRail` 与 `roster`，以及下面那条原本点着 `referencePicker` /
+   * `composer` / `taskSearch`。**那五个类都属于「项目群聊」，而那一块已经整块下线**
+   * ——规则还留在样式表里，所以这两条一直是绿的，**断言的却是一段不再上屏的代码**。
+   * 清掉死规则时它们才现形。
+   *
+   * 这不是放宽：活着的那三张一个没少，而「井仍是实色」那一条**今天没有对象可守**
+   * ——这一屏上已经没有井了。等哪天真再长出一个，连同断言一起补，而不是现在
+   * 留一条指着空气的用例。
    */
-  it('五张内容面都读同一个 token', () => {
-    for (const surface of ['workbench', 'topbar', 'sectionNav', 'groupRail', 'roster']) {
+  it('活着的内容面都读同一个 token', () => {
+    for (const surface of ['workbench', 'topbar', 'sectionNav']) {
       expect(backgroundOf(surface)).toBe('var(--surface-content)');
     }
   });
 
   /**
-   * **让位只给内容层。** 引用选择器是浮层（它自己带 `z-index` 与投影），输入面与搜索框
-   * 是"井"——三者底下压着的都是这块面上的字，不是壁纸。跟着透的结果不是露出壁纸，
-   * 是两段字叠在一起。
+   * **这一屏不许再长出没人引的类。** 上面那两条曾经守着五个死类而毫无察觉，
+   * 根因是样式表里留着规则、没有任何一处 `styles.X` 读它——机器从不报错，
+   * 而读代码的人会去维护它、去"修"永远不生效的东西。
    *
-   * 变异：把 `.referencePicker` 一并改成 `var(--surface-content)`，这一条红。
+   * 判据用的是**真导入者**：只数真正 import 这份样式的那几个文件里的 `styles.X`，
+   * 不能扫全仓——别的包里的 `styles.composer` 指的是它自己那份样式，
+   * 把它算进来会让这条守卫永远绿（这个坑我踩过一次，第一遍算出 31，真值是 33）。
    */
-  it('浮层与输入井仍是实色', () => {
-    for (const solid of ['referencePicker', 'composer', 'taskSearch']) {
-      expect(backgroundOf(solid)).toBe('hsl(var(--card))');
+  it('样式表里没有无人引用的类', () => {
+    const scoped = SHEET.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/:global\([^)]*\)/gu, '');
+    const defined = new Set([...scoped.matchAll(/\.([A-Za-z][A-Za-z0-9_]*)/gu)].map((m) => m[1]));
+    const used = new Set<string>();
+    for (const file of importersOf('collaboration-pane.module.css')) {
+      for (const hit of file.matchAll(/styles\.([A-Za-z][A-Za-z0-9_]*)/gu)) {
+        used.add(hit[1] as string);
+      }
     }
+    expect([...defined].filter((name) => !used.has(name))).toEqual([]);
   });
 });

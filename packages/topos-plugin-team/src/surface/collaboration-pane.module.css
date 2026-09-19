@@ -53,6 +53,7 @@
  * 一律只列状态下真变的那几项：`font-weight` 与 `padding` 即便在 `[data-active]` 下
  * 变了也不进过渡（字重补间会让文字在半途糊成一团，内边距是布局、一动整列就抖）。
  */
+
 .topbar button {
   transition: background-color var(--motion);
   display: grid;
@@ -65,6 +66,7 @@
   background: transparent;
   color: hsl(var(--foreground) / 0.68);
 }
+
 .topbar button:hover {
   background: var(--hover-bg);
 }
@@ -84,24 +86,29 @@
   border-right: 1px solid hsl(var(--border));
   background: var(--surface-content);
 }
+
 .sectionNav > header {
   padding: 0 8px 18px;
 }
+
 .sectionNav h1 {
   margin: 0;
   font-size: var(--fs-lg);
   letter-spacing: -0.02em;
 }
+
 .sectionNav header p {
   margin: 5px 0 0;
   color: hsl(var(--foreground) / 0.56);
   font-size: var(--fs-xs);
   line-height: 1.5;
 }
+
 .sectionNav nav {
   display: grid;
   gap: 3px;
 }
+
 .sectionNav nav button,
 .settingsButton {
   /* hover 与选中各改底色与字色；同规则里 `[data-active]` 的 `font-weight` 不进过渡。 */
@@ -121,39 +128,47 @@
   font: inherit;
   text-align: left;
 }
+
 .sectionNav nav button:hover,
 .settingsButton:not(:disabled):hover {
   background: var(--hover-bg);
   color: hsl(var(--foreground));
 }
+
 .sectionNav nav button[data-active='true'] {
   background: var(--active-bg);
   color: hsl(var(--foreground));
   font-weight: 650;
 }
+
 .sectionNav nav button em {
   margin-left: auto;
   color: hsl(var(--foreground) / 0.45);
   font-size: var(--fs-xs);
   font-style: normal;
 }
+
 .navLabel {
   margin: 18px 10px 7px;
   color: hsl(var(--foreground) / 0.42);
   font-size: var(--fs-xs);
   font-weight: 650;
 }
+
 .settingsButton {
   margin-top: auto;
   border-top: 1px solid hsl(var(--border));
   border-radius: 0;
 }
+
 .settingsButton:not(:disabled) {
   cursor: pointer;
 }
+
 .settingsButton:disabled {
   opacity: 0.58;
 }
+
 .settingsButton:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -165,6 +180,7 @@
   min-height: 0;
   overflow: auto;
 }
+
 .pageAlert {
   position: absolute;
   z-index: var(--z-raised);
@@ -172,10 +188,12 @@
   right: 24px;
   left: 24px;
 }
+
 .view {
   min-height: 100%;
   padding: 28px 34px;
 }
+
 .pageHead {
   display: flex;
   min-height: 72px;
@@ -185,21 +203,25 @@
   margin-bottom: 18px;
   border-bottom: 1px solid hsl(var(--border));
 }
+
 .pageHead h2 {
   margin: 0;
   font-size: var(--fs-2xl);
   letter-spacing: -0.025em;
 }
+
 .pageHead p {
   max-width: 72ch;
   margin: 7px 0 0;
   color: hsl(var(--foreground) / 0.58);
   font-size: var(--fs-sm);
 }
+
 .actions {
   display: flex;
   gap: 8px;
 }
+
 .backButton {
   margin: -10px 0 8px -5px;
   padding: 3px 5px;
@@ -216,6 +238,7 @@
   align-items: center;
   column-gap: 12px;
 }
+
 .tableHead {
   min-height: 38px;
   padding: 0 11px;
@@ -224,6 +247,7 @@
   font-size: var(--fs-xs);
   font-weight: 650;
 }
+
 .agentRow {
   min-height: 68px;
   padding: 7px 11px;
@@ -231,12 +255,14 @@
   color: hsl(var(--foreground) / 0.64);
   font-size: var(--fs-xs);
 }
+
 .agentRow > span {
   display: flex;
   align-items: center;
   gap: 7px;
   min-width: 0;
 }
+
 .statusTag {
   width: max-content;
   justify-self: start;
@@ -249,6 +275,7 @@
  *
  * 颜色一律走 token；它是一枚**次要**标记，明度压在标题之下，不与主操作争。
  */
+
 .originTag {
   width: max-content;
   margin-inline-end: 0;
@@ -258,6 +285,7 @@
   font-size: 11px;
   line-height: 18px;
 }
+
 .agentName b {
   display: flex;
   min-width: 0;
@@ -265,6 +293,7 @@
   gap: 3px;
   color: hsl(var(--foreground));
 }
+
 .agentName small {
   color: hsl(var(--foreground) / 0.46);
   font-weight: 400;
@@ -285,21 +314,25 @@
   font-size: 10px;
   font-weight: 750;
 }
+
 .agentBadge[data-tone='lead'],
 .runtimeIcon[data-tone='lead'] {
   background: hsl(var(--tone-slate) / 0.22);
   color: hsl(var(--foreground));
 }
+
 .agentBadge[data-tone='claude'],
 .runtimeIcon[data-tone='claude'] {
   background: hsl(var(--tone-amber) / 0.23);
   color: hsl(var(--tone-amber));
 }
+
 .agentBadge[data-tone='codex'],
 .runtimeIcon[data-tone='codex'] {
   background: hsl(var(--tone-teal) / 0.22);
   color: hsl(var(--tone-teal));
 }
+
 .agentBadge[data-tone='remote'],
 .runtimeIcon[data-tone='remote'] {
   background: hsl(var(--tone-indigo) / 0.22);
@@ -310,6 +343,7 @@
   margin: 22px 0 8px;
   font-size: var(--fs-sm);
 }
+
 .safetyNote {
   display: flex;
   align-items: center;
@@ -321,9 +355,11 @@
   color: hsl(var(--foreground) / 0.58);
   font-size: var(--fs-xs);
 }
+
 .safetyNote strong {
   color: hsl(var(--foreground));
 }
+
 .empty {
   display: grid;
   min-height: 180px;
@@ -331,7 +367,6 @@
   color: hsl(var(--foreground) / 0.48);
   text-align: center;
 }
-
 /*
  * **两张「建一个东西」的表单共用的那一档版式**（`topos-agent-runtime` D6）：
  * 创建 / 编辑 Agent 与组建 Agent 小队。左列一列到底装表单并自己滚，右列装辅助面板。
@@ -340,6 +375,7 @@
  * 它不被解析），于是「两处共用同一档版式」这条性质断言不到。两个组件各自**并写两个类**
  * ——这一枚出共通的那几条，各自那一枚只出自己那点差异。
  */
+
 .builderGrid {
   display: grid;
   min-height: 0;
@@ -347,6 +383,7 @@
   gap: 24px;
 }
 /* 同理，两张表单的外壳也共用一枚：整屏高、自己不滚，滚的是列。 */
+
 .builderView {
   display: flex;
   height: 100%;
@@ -355,29 +392,35 @@
   flex-direction: column;
   overflow: hidden;
 }
+
 .builderView .pageHead {
   flex: 0 0 auto;
 }
+
 .remoteGrid {
   display: grid;
   grid-template-columns: minmax(360px, 1fr) minmax(260px, 0.72fr);
   gap: 34px;
 }
+
 .editorGrid {
   grid-template-columns: minmax(360px, 1fr) minmax(260px, 0.72fr);
 }
 /* 左列自己滚，与小队表单那一侧（`.teamInfo`）同一形态。 */
+
 .editorGrid .formColumn {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 24px;
 }
+
 .formColumn {
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
+
 .formColumn label,
 .permissionPanel > label,
 .teamInfo label {
@@ -388,21 +431,25 @@
   font-size: var(--fs-xs);
   font-weight: 650;
 }
+
 .formColumn small {
   color: hsl(var(--foreground) / 0.48);
   font-weight: 400;
 }
+
 .formActions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
 }
+
 .checkPanel,
 .permissionPanel {
   padding-left: 28px;
   border-left: 1px solid hsl(var(--border));
 }
+
 .checkPanel h3,
 .permissionPanel h3,
 .teamInfo h3,
@@ -411,6 +458,7 @@
   margin: 0;
   font-size: var(--fs-md);
 }
+
 .checkPanel > p,
 .permissionPanel > p,
 .sectionTitle p {
@@ -419,12 +467,14 @@
   font-size: var(--fs-xs);
   line-height: 1.55;
 }
+
 .checkStep {
   display: grid;
   grid-template-columns: 28px 1fr;
   gap: 10px;
   min-height: 62px;
 }
+
 .checkStep > span {
   display: grid;
   width: 24px;
@@ -435,19 +485,23 @@
   color: hsl(var(--foreground) / 0.5);
   font-size: var(--fs-xs);
 }
+
 .checkStep[data-done='true'] > span {
   border-color: hsl(var(--tone-green) / 0.45);
   background: hsl(var(--tone-green) / 0.15);
   color: hsl(var(--tone-green));
 }
+
 .checkStep div {
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
+
 .checkStep small {
   color: hsl(var(--foreground) / 0.48);
 }
+
 .remoteCard {
   display: flex;
   gap: 10px;
@@ -457,23 +511,27 @@
   border-radius: var(--radius-card);
   background: hsl(var(--tone-green) / 0.07);
 }
+
 .remoteCard div {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: 3px;
 }
+
 .remoteCard span {
   overflow: hidden;
   color: hsl(var(--foreground) / 0.52);
   font-size: var(--fs-xs);
   text-overflow: ellipsis;
 }
+
 .permissionPanel {
   display: flex;
   flex-direction: column;
   gap: 0;
 }
+
 .switchRow {
   display: flex;
   min-height: 66px;
@@ -482,15 +540,18 @@
   gap: 20px;
   border-bottom: 1px solid hsl(var(--border));
 }
+
 .switchRow div {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
+
 .switchRow span {
   color: hsl(var(--foreground) / 0.48);
   font-size: var(--fs-xs);
 }
+
 .stateSwitch {
   display: inline-flex;
   min-width: 112px;
@@ -499,23 +560,28 @@
   gap: 9px;
   white-space: nowrap;
 }
+
 .stateSwitch > span {
   min-width: 42px;
   color: hsl(var(--foreground) / 0.62);
   font-weight: 650;
 }
+
 .stateSwitch[data-state='on'] > span {
   color: hsl(var(--tone-green));
 }
+
 .stateSwitchControl[data-state='on'],
 .stateSwitchControl[data-state='on']:hover {
   background: hsl(var(--tone-green)) !important;
 }
+
 .stateSwitch :global(.ant-switch-inner-checked),
 .stateSwitch :global(.ant-switch-inner-unchecked) {
   display: inline-flex;
   align-items: center;
 }
+
 .permissionPanel > label {
   margin-top: 22px;
 }
@@ -523,6 +589,7 @@
 .teamList {
   display: grid;
 }
+
 .teamRow {
   transition: background-color var(--motion);
   display: grid;
@@ -537,9 +604,11 @@
   font: inherit;
   text-align: left;
 }
+
 .teamRow:hover {
   background: var(--hover-bg);
 }
+
 .teamOpen {
   display: grid;
   width: 100%;
@@ -555,9 +624,11 @@
   font: inherit;
   text-align: left;
 }
+
 .teamSummary {
   min-width: 0;
 }
+
 .teamHeading {
   display: grid;
   min-width: 0;
@@ -565,6 +636,7 @@
   align-items: center;
   gap: 12px;
 }
+
 .teamHeading strong,
 .teamHeading > span,
 .teamDescription {
@@ -572,15 +644,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .teamHeading > span,
 .teamDescription {
   color: hsl(var(--foreground) / 0.52);
   font-size: var(--fs-xs);
 }
+
 .teamDescription {
   display: block;
   margin-top: 4px;
 }
+
 .teamAvatars {
   display: flex !important;
   flex-direction: row !important;
@@ -593,18 +668,22 @@
  * （见文件末尾 `[data-face='brand']`），因此这一条对它同样生效——它曾经是另一个类，
  * 结果就是这一排里唯独它没有环、比邻居宽 4px。
  */
+
 .teamAvatars .agentBadge {
   border: 2px solid hsl(var(--card));
 }
+
 .teamAvatarItem,
 .teamAvatarOverflow {
   display: inline-flex;
   flex: 0 0 auto;
   margin-left: -6px;
 }
+
 .teamAvatarItem:first-child {
   margin-left: 0;
 }
+
 .teamAvatarOverflow {
   width: 34px;
   height: 34px;
@@ -617,19 +696,21 @@
   font-size: 10px !important;
   font-weight: 750;
 }
-
 /*
  * **两栏，不是三栏**（`topos-agent-squad-ux` UX-03）。三列等分时左列塞着七格表单被
  * 挤成窄条，右列一张短名单占着整列高度、越往下越空。现在左列一列到底装表单，
  * 右列上下两块装「小队成员」与「可添加的 Agent」。
  */
+
 .teamBuilderGrid {
   grid-template-columns: minmax(320px, 1.05fr) minmax(320px, 1.15fr);
   grid-template-rows: minmax(0, 1.4fr) minmax(180px, 1fr);
 }
+
 .teamBuilderGrid .teamInfo {
   grid-row: 1 / -1;
 }
+
 .teamInfo {
   display: flex;
   min-height: 0;
@@ -640,12 +721,14 @@
   padding-right: 24px;
   border-right: 1px solid hsl(var(--border));
 }
+
 .memberEditor {
   display: flex;
   min-width: 0;
   min-height: 0;
   flex-direction: column;
 }
+
 .memberRows {
   min-height: 0;
   flex: 1;
@@ -653,6 +736,7 @@
   overscroll-behavior: contain;
   border-top: 1px solid hsl(var(--border));
 }
+
 .memberRow {
   display: grid;
   min-height: 68px;
@@ -661,20 +745,24 @@
   gap: 10px;
   border-bottom: 1px solid hsl(var(--border));
 }
+
 .memberRow > svg {
   color: hsl(var(--foreground) / 0.3);
 }
+
 .memberRow > div {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: 3px;
 }
+
 .memberRow div span,
 .roleLabel {
   color: hsl(var(--foreground) / 0.5);
   font-size: var(--fs-xs);
 }
+
 .flowHint {
   display: flex;
   align-items: center;
@@ -688,6 +776,7 @@
   font-size: var(--fs-xs);
 }
 /* 右列的下半块：与上半块之间用一条横线分，不再靠左边那条竖线（它归左右两列）。 */
+
 .availableAgents {
   display: flex;
   min-height: 0;
@@ -695,20 +784,24 @@
   padding: 22px 0 0;
   border-top: 1px solid hsl(var(--border));
 }
+
 .availableAgents h3 {
   flex: 0 0 auto;
   margin-bottom: 14px;
 }
+
 .availableRows {
   min-height: 0;
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
 .availableRows:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
+
 .availableRow {
   display: grid;
   min-height: 60px;
@@ -717,571 +810,29 @@
   gap: 9px;
   border-bottom: 1px solid hsl(var(--border));
 }
+
 .availableRow > div {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: 3px;
 }
+
 .availableRow span,
 .muted {
   color: hsl(var(--foreground) / 0.48);
   font-size: var(--fs-xs);
 }
 
-.groupChat {
-  position: relative;
-  display: grid;
-  height: 100%;
-  min-height: 0;
-  grid-template-columns: 210px minmax(360px, 1fr) 270px;
-  overflow: hidden;
-}
-.directoryBackdrop,
-.directoryToggle {
-  display: none;
-}
-.groupRail {
-  display: flex;
-  min-width: 0;
-  min-height: 0;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 18px 10px 10px;
-  border-right: 1px solid hsl(var(--border));
-  background: var(--surface-content);
-}
-.groupRail header {
-  padding: 0 6px 14px;
-}
-.groupRail h2 {
-  margin: 0;
-  font-size: var(--fs-lg);
-}
-.groupRail header p {
-  margin: 5px 0 0;
-  color: hsl(var(--foreground) / 0.52);
-  font-size: var(--fs-xs);
-}
-.groupRail nav {
-  display: grid;
-  min-width: 0;
-  gap: 3px;
-}
-.groupRail > nav {
-  max-height: 190px;
-  flex: 0 1 auto;
-  overflow: auto;
-}
-.groupRail nav button {
-  /* `[data-active]` 还改 `font-weight` 与 `padding`，两者都不进过渡（理由同 `.topbar button`）。 */
-  transition:
-    background-color var(--motion),
-    color var(--motion);
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  height: 48px;
-  align-items: center;
-  gap: 9px;
-  padding: 0 10px;
-  box-sizing: border-box;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: hsl(var(--foreground) / 0.68);
-  font: inherit;
-  text-align: left;
-}
-.teamDirectoryAvatar {
-  display: inline-flex;
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border-radius: var(--radius-control);
-  background: hsl(var(--tone-slate) / 0.18);
-}
-.teamDirectoryName {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.groupRail nav button[data-active='true'] {
-  background: var(--active-bg);
-  color: hsl(var(--foreground));
-  font-weight: 650;
-}
-.railLabel {
-  margin: 18px 9px 7px;
-  color: hsl(var(--foreground) / 0.42);
-  font-size: var(--fs-xs);
-  font-weight: 650;
-}
-.topicHint {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  color: hsl(var(--foreground) / 0.48);
-  font-size: var(--fs-xs);
-}
-.railFooter {
-  margin-top: auto;
-  justify-content: flex-start;
-}
-.taskDirectory {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-}
-.taskFilters {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
-  padding: 0 1px 8px;
-}
-.taskFilters button {
-  transition:
-    background-color var(--motion),
-    color var(--motion);
-  min-width: 0;
-  height: 28px;
-  padding: 0 5px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: hsl(var(--foreground) / 0.5);
-  font: inherit;
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
-.taskFilters button:hover,
-.taskFilters button[data-active='true'] {
-  background: var(--active-bg);
-  color: hsl(var(--foreground));
-}
-.taskFilters button span {
-  margin-left: 2px;
-  font-variant-numeric: tabular-nums;
-}
-.taskSearch {
-  display: flex;
-  height: 34px;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 7px;
-  margin: 0 1px 7px;
-  padding: 0 9px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-control);
-  background: hsl(var(--card));
-  color: hsl(var(--foreground) / 0.46);
-}
-.taskSearch:focus-within {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-.taskSearch input {
-  min-width: 0;
-  flex: 1;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: hsl(var(--foreground));
-  font: inherit;
-  font-size: var(--fs-xs);
-}
-.taskSearch input::placeholder {
-  color: hsl(var(--foreground) / 0.42);
-}
-.taskRows {
-  min-height: 0;
-  flex: 1;
-  overflow: auto;
-}
-/* 一屏几十行，hover 只动底色；过渡窄到一项，滚动时不会因为补间掉帧。 */
-.taskRows > button {
-  transition: background-color var(--motion);
-  display: grid;
-  width: 100%;
-  min-width: 0;
-  min-height: 58px;
-  grid-template-columns: 9px minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  align-items: center;
-  gap: 4px 8px;
-  padding: 9px 10px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: hsl(var(--foreground));
-  font: inherit;
-  text-align: left;
-}
-.taskRows > button:hover {
-  background: var(--hover-bg);
-}
-.taskRows > button:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-.taskRows strong {
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--fs-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.taskRows small,
-.taskRows time {
-  color: hsl(var(--foreground) / 0.48);
-  font-size: 10px;
-}
-.taskRows small {
-  grid-column: 2;
-}
-.taskRows time {
-  grid-column: 3;
-  grid-row: 2;
-  font-variant-numeric: tabular-nums;
-}
-.taskStatus {
-  grid-row: 1 / span 2;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: hsl(var(--tone-slate));
-}
-.taskRows > button[data-phase='running'] .taskStatus,
-.taskRows > button[data-phase='queued'] .taskStatus {
-  background: hsl(var(--tone-blue));
-}
-.taskRows > button[data-phase='needs-input'] .taskStatus {
-  background: hsl(var(--tone-amber));
-}
-.taskRows > button[data-phase='error'] .taskStatus {
-  background: hsl(var(--tone-rose));
-}
-.taskEmpty {
-  padding: 16px 10px;
-  color: hsl(var(--foreground) / 0.48);
-  font-size: var(--fs-xs);
-  line-height: 1.55;
-}
-.threadColumn {
-  display: grid;
-  min-width: 0;
-  min-height: 0;
-  grid-template-rows: 62px minmax(0, 1fr) auto;
-}
-.threadHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 18px;
-  border-bottom: 1px solid hsl(var(--border));
-}
-.threadHead > div:first-child {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.threadHead span {
-  color: hsl(var(--foreground) / 0.5);
-  font-size: var(--fs-xs);
-}
-.memberDots {
-  display: flex;
-}
-/*
- * 群聊头顶那一排比目录里的小一档，并靠 -5px 相互压叠。**品牌标志那一支也走
- * `.agentBadge`**（见文件末尾 `[data-face='brand']`），因此这一条对它同样生效——
- * 它曾经是另一个类，结果就是这一排里它是 34px 的独立方块，邻居是 27px 的压叠环。
- */
-.memberDots .agentBadge {
-  width: 27px;
-  height: 27px;
-  margin-left: -5px;
-  border: 2px solid hsl(var(--card));
-  font-size: 8px;
-}
-.threadStage {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-  justify-content: center;
-  gap: 18px;
-  overflow: auto;
-  padding: 28px 34px;
-}
-.coordinatorMessage {
-  display: flex;
-  max-width: 650px;
-  gap: 12px;
-}
-.coordinatorMessage > div {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.coordinatorMessage p {
-  margin: 0;
-  color: hsl(var(--foreground) / 0.6);
-  line-height: 1.65;
-}
-.workflowPreview {
-  max-width: 650px;
-  margin-left: 46px;
-  padding: 14px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-card);
-  background: hsl(var(--background));
-}
-.workflowPreview > div:first-child,
-.workflowSteps {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.workflowSteps {
-  margin-top: 14px;
-  color: hsl(var(--foreground) / 0.52);
-  font-size: var(--fs-xs);
-}
-.workflowSteps span {
-  flex: 1;
-  padding: 9px;
-  border-radius: var(--radius-control);
-  background: hsl(var(--muted));
-  text-align: center;
-}
-.composer {
-  position: relative;
-  margin: 0 18px 18px;
-  padding: 10px 12px 11px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-card);
-  background: hsl(var(--card));
-  box-shadow: var(--shadow-sm);
-}
-.composer:focus-within {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-.composer :global([data-collaboration-composer]) {
-  min-height: 88px;
-  max-height: 220px;
-  padding: 6px 2px;
-  border: 0;
-  background: transparent;
-}
-.composer :global([data-collaboration-composer]):focus-visible {
-  outline: 0;
-}
-.referencePicker {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  left: 0;
-  z-index: var(--z-overlay);
-  display: flex;
-  max-height: min(360px, 48vh);
-  flex-direction: column;
-  overflow: auto;
-  padding: 6px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-panel);
-  background: hsl(var(--card));
-  box-shadow: var(--shadow-lg);
-}
-.referenceSection {
-  display: flex;
-  flex-direction: column;
-}
-.referenceSection > span {
-  padding: 7px 10px 3px;
-  color: hsl(var(--foreground) / 0.52);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-.referenceSection button {
-  transition: background-color var(--motion);
-  display: grid;
-  min-height: 42px;
-  grid-template-columns: 24px minmax(0, 1fr) minmax(0, auto);
-  align-items: center;
-  gap: 9px;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: hsl(var(--foreground));
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.referenceSection button:hover,
-.referenceSection button[data-active='true'] {
-  background: var(--active-bg);
-}
-.referenceSection button:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-.referenceSection button svg {
-  color: hsl(var(--foreground) / 0.56);
-}
-.referenceAvatar {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  overflow: hidden;
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: hsl(var(--muted));
-  color: hsl(var(--foreground) / 0.62);
-}
-.referenceSection button strong {
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--fs-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.referenceSection button small {
-  max-width: 260px;
-  overflow: hidden;
-  color: hsl(var(--foreground) / 0.48);
-  font-size: var(--fs-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.referenceEmpty {
-  padding: 28px 14px;
-  color: hsl(var(--foreground) / 0.52);
-  font-size: var(--fs-sm);
-  text-align: center;
-}
-
-.referenceNotice {
-  padding: 8px 12px;
-  color: hsl(var(--foreground) / 0.64);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  background: hsl(var(--muted) / 0.58);
-  border-bottom: 1px solid hsl(var(--border));
-}
-.sendRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-top: 9px;
-  padding-top: 9px;
-  border-top: 1px solid hsl(var(--border));
-}
-.sendRow > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: hsl(var(--foreground) / 0.48);
-  font-size: var(--fs-xs);
-}
-.roster {
-  min-height: 0;
-  overflow: auto;
-  border-left: 1px solid hsl(var(--border));
-  background: var(--surface-content);
-}
-.roster > header {
-  display: flex;
-  height: 62px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 14px;
-  border-bottom: 1px solid hsl(var(--border));
-}
-.roster h3 {
-  margin: 0;
-  font-size: var(--fs-sm);
-}
-.roster header button {
-  border: 0;
-  background: transparent;
-  color: hsl(var(--tone-blue));
-  font: inherit;
-  font-size: var(--fs-xs);
-}
-.rosterMember {
-  display: grid;
-  min-height: 65px;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 14px;
-  border-bottom: 1px solid hsl(var(--border));
-}
-.rosterMember > div {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-}
-.rosterMember span,
-.rosterMember em {
-  color: hsl(var(--foreground) / 0.48);
-  font-size: var(--fs-xs);
-  font-style: normal;
-}
-.rosterContext {
-  padding: 18px 14px;
-}
-.rosterContext > div {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 14px;
-  color: hsl(var(--foreground) / 0.52);
-  font-size: var(--fs-xs);
-}
-.noTeam {
-  display: flex;
-  grid-column: 2 / -1;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 10px;
-  color: hsl(var(--foreground) / 0.55);
-  text-align: center;
-}
-.noTeam h2,
-.noTeam p {
-  margin: 0;
-}
-
-@container collaboration (max-width: 1180px) {
-  .groupChat {
-    grid-template-columns: 190px minmax(360px, 1fr);
-  }
-  .roster {
-    display: none;
-  }
-}
-
 @container collaboration (max-width: 900px) {
   .workbenchBody {
     grid-template-columns: 72px minmax(0, 1fr);
   }
+
   .sectionNav {
     padding-inline: 8px;
   }
+
   .sectionNav > header,
   .sectionNav nav button span,
   .sectionNav nav button em,
@@ -1289,97 +840,49 @@
   .settingsButton {
     display: none;
   }
+
   .sectionNav nav button {
     justify-content: center;
     padding: 0;
   }
+
   .sectionNav nav + .navLabel + nav {
     margin-top: 18px;
   }
-  .groupChat {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .groupRail {
-    position: absolute;
-    z-index: 4;
-    inset: 0 auto 0 0;
-    width: 210px;
-    border-right: 1px solid hsl(var(--border));
-    box-shadow: var(--shadow-lg);
-    pointer-events: none;
-    transform: translateX(-100%);
-    visibility: hidden;
-    transition:
-      transform 160ms ease,
-      visibility 0s linear 160ms;
-  }
-  .groupRail[data-open='true'] {
-    pointer-events: auto;
-    transform: translateX(0);
-    visibility: visible;
-    transition-delay: 0s;
-  }
-  .directoryBackdrop[data-open='true'] {
-    position: absolute;
-    z-index: 3;
-    inset: 0;
-    display: block;
-    width: 100%;
-    border: 0;
-    background: hsl(var(--background) / 0.58);
-  }
-  .directoryToggle {
-    display: inline-flex;
-    width: 32px;
-    height: 32px;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-control);
-    background: transparent;
-    color: hsl(var(--foreground) / 0.68);
-    /*
-     * hover 改的只有这颗按钮自己的底色与图标色，所以过渡也只列这两个属性；时长走
-     * 全局 --motion（160ms），与同一块面里其它导航控件的响应节奏保持一档。过渡写在
-     * 这里而不是上面那条 display: none 的基础规则上——那一档容器宽度下它根本不显示，
-     * 而同一条规则里的 .directoryBackdrop 没有任何悬停态。
-     */
-    transition:
-      background-color var(--motion),
-      color var(--motion);
-  }
-  .directoryToggle:hover {
-    background: var(--hover-bg);
-    color: hsl(var(--foreground));
-  }
+
   .agentGrid {
     grid-template-columns: minmax(180px, 1fr) minmax(130px, 0.7fr) 82px 36px;
   }
+
   .agentGrid > :nth-child(3) {
     display: none;
   }
+
   .remoteGrid,
   .editorGrid {
     grid-template-columns: minmax(0, 1fr);
   }
+
   .teamBuilderGrid {
     display: block;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+
   .teamBuilderGrid .memberEditor,
   .teamBuilderGrid .availableAgents {
     margin-top: 24px;
   }
+
   .teamBuilderGrid .availableAgents {
     height: clamp(260px, 48vh, 360px);
   }
+
   .teamBuilderGrid .teamInfo,
   .teamBuilderGrid .memberRows {
     overflow: visible;
   }
+
   .checkPanel,
   .permissionPanel,
   .teamInfo {
@@ -1394,55 +897,53 @@
   .topbar {
     padding-inline: 12px;
   }
+
   .view {
     padding: 20px 16px;
   }
+
   .pageHead {
     flex-direction: column;
   }
+
   .actions {
     flex-wrap: wrap;
   }
+
   .agentGrid {
     grid-template-columns: minmax(160px, 1fr) 78px 32px;
   }
+
   .agentGrid > :nth-child(2),
   .tableHead {
     display: none;
   }
-  .threadStage {
-    padding: 22px 16px;
-  }
-  .composer {
-    margin-inline: 10px;
-  }
-  .sendRow {
-    align-items: stretch;
-    flex-direction: column;
-  }
+
   .memberRow {
     grid-template-columns: 14px 34px minmax(0, 1fr) 32px;
   }
+
   .memberRow > :nth-child(4) {
     display: none;
   }
 }
-
 /* 模型与思考等级并排：它们是同一件事（覆盖运行时默认值）的两半，拆成上下两行会让
    「跟着上面那个运行时走」这层从属关系在视觉上断掉。窄窗口下改为纵向。 */
+
 .overrideRow {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+
 @container collaboration (max-width: 960px) {
   .overrideRow {
     grid-template-columns: 1fr;
   }
 }
-
 /* 目录选择按钮住在输入框的 addon 里：它是这一格的附属动作，不是一个独立按钮。
    尺寸跟着行高走，不额外撑高那一行。 */
+
 .pickDirButton {
   display: inline-flex;
   align-items: center;
@@ -1453,7 +954,6 @@
   color: inherit;
   cursor: pointer;
 }
-
 /*
  * **品牌标志那一支：只写它与内置那几位的差别，槽本身不再抄一遍。**
  *
@@ -1470,10 +970,10 @@
  * 实测当场露馅：堆叠里分开相邻两枚靠的正是底色，没有底的那两枚直接融进卡片白底，
  * 用户看到的是「agent icon 背景掉了」。
  */
+
 .agentBadge[data-face='brand'] {
   background: hsl(var(--muted));
 }
-
 /*
  * **按图形的墨迹外框对齐，不是按 svg 的框对齐。**
  *
@@ -1488,39 +988,36 @@
  * 像素的欠量正好把实心图形压轻一点——codex 那枚是一整块不透明的圆角方，墨迹面积
  * 249px² 对 bot 的 81px²，面积是追不平的，能追平的只有外框）。
  */
+
 .agentBadge[data-face='brand'] svg {
   width: 16px;
   height: 16px;
 }
-
 /* Codex 的标志是单色的，暗色下反相才看得见。与配置页、`@` 菜单同一条处理。 */
+
 :global([data-scheme='dark']) .agentBadge[data-face='brand'] [data-agent-product-icon='codex'] {
   filter: invert(1);
 }
-
-/*
- * 「外部 Agent」那一档：宿主递进来的配置面排在上面，「接入远程 Agent」排在下面。
- * 两块各自带边距，这里只负责把它们竖着排开并留一段间距。
- */
 /*
  * **内边距不写在这里**：这一档的壳并着写 `view` 与这一个类
  * （`CollaborationPane.tsx`，与 `.builderView` 同一形态），留白只由 `.view` 定义一处。
  * 不用 `composes` 是因为用例环境不处理它——样式表里合成了，测试侧看到的仍是一个裸类名，
  * 「外来那块与自家那块版式不同」这件事就没人守得住。
  */
+
 .externalView {
   display: flex;
   min-height: 0;
   flex-direction: column;
   gap: 18px;
 }
-
 /*
  * **接入远程那张表搬进弹窗之后自己出留白**（`topos-agent-squad-ux` UX-05）。
  *
  * 它从前住在 `.view` 里，那一层给的是整屏的分节间距；弹窗正文已经有自己的内边距，
  * 再套一层会在标题与第一格之间开出一道空沟。这里只留纵向节奏与那一句引导文案。
  */
+
 .remoteForm {
   display: flex;
   flex-direction: column;
@@ -1533,21 +1030,21 @@
   font-size: var(--fs-xs);
   line-height: 1.55;
 }
-
 /* 弹窗里那张表的「连接检查」不再靠整屏宽度撑开，每一步收紧一档。 */
+
 .remoteForm .checkStep {
   min-height: 54px;
 }
-
 /*
  * 「目录展示」那个小标题与上面那一格之间要一道呼吸：它起的是分节的作用，
  * 而分节紧贴着上一格的输入框时读起来像那一格的说明。
  */
+
 .teamInfoSection {
   margin-top: 6px;
 }
-
 /* 「试试这样问我」：一条一行，行内是输入框加一枚删除，末尾一枚「添加一条」。 */
+
 .promptField {
   display: flex;
   flex-direction: column;
