@@ -69,6 +69,7 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
       {...(context.agentCatalogSlot === undefined
         ? {}
         : { agentCatalog: context.agentCatalogSlot })}
+      {...(context.teamCatalogSlot === undefined ? {} : { teamCatalog: context.teamCatalogSlot })}
       {...(context.onSubmitCollaboration === undefined
         ? {}
         : { onSummonTask: context.onSubmitCollaboration })}

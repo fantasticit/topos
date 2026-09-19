@@ -145,7 +145,22 @@ it('点一张小队卡就建一条新会话，并把这一队召上去', async (
   );
 
   await user.click(await screen.findByRole('button', { name: 'Agent 小队' }));
-  await user.click(await screen.findByRole('button', { name: '交付小队' }));
+  /*
+   * **那一档现在是卡片网格 + 点开的详情弹窗**（`topos-agent-squad-ux` UX-01 / UX-02），
+   * 与「Agent」那一档同一套：点卡看能力介绍与「试试这样问我」，召唤落在弹窗底部
+   * 那条通栏上。这一条钉的仍是同一段线——宿主那份目录真的摆进了那一屏，且点下去
+   * 真的开会话、真的召唤。
+   */
+  await user.click(
+    await waitFor(() => {
+      const card = document.querySelector('[data-summon-card="delivery"]');
+      if (card === null) {
+        throw new Error('那一档里没有这支小队的卡');
+      }
+      return card as HTMLElement;
+    }),
+  );
+  await user.click(document.querySelector('[data-summon-do="delivery"]') as HTMLElement);
 
   await waitFor(() =>
     expect(bridge.calls.some((entry) => entry.method === 'summon.select')).toBe(true),
@@ -227,10 +242,12 @@ it('宿主那块外部 Agent 配置面真的摆进了「智能体 → 外部 Age
       .closest('[data-collaboration-view]')
       ?.getAttribute('data-collaboration-view'),
   ).toBe('external');
-  // 同一档里仍有接入远程那条路：两块并成一档，不是把其中一块顶掉。
-  expect(screen.getByRole('heading', { name: '接入远程 Agent' }).textContent).toBe(
-    '接入远程 Agent',
-  );
+  /*
+   * 同一档里仍有接入远程那条路：两块并成一档，不是把其中一块顶掉。它现在收在标题头
+   * 右边那枚按钮打开的弹窗里（`topos-agent-squad-ux` UX-04），铺开会把这一档的主线
+   * ——照看已经装好的命令行 Agent——挤到下半屏。
+   */
+  expect(screen.getByRole('button', { name: '接入远程' })).not.toBeNull();
 });
 
 /*

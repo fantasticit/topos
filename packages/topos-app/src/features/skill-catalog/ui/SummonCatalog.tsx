@@ -1,5 +1,6 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Button, Card } from 'antd';
+import { PencilSimple } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
@@ -52,6 +53,19 @@ export function SummonCatalogPane(props: {
    */
   onSummon?: ((ref: SummonRef, prompt: string) => void) | undefined;
   onRemove?: ((ref: SummonRef) => Promise<boolean | void>) | undefined;
+  /**
+   * 这张卡能不能在调用方那儿改，**以及点了之后做什么——判据与动作是同一格**
+   * （`@topos/ui` 的 `TeamCatalogSlotProps.editActionOf`，那儿写着为什么不拆成两格）。
+   * **给不出即那张卡上不摆编辑入口。**
+   */
+  editActionOf?: ((card: SummonCard) => (() => void) | undefined) | undefined;
+  /**
+   * 一张卡都没有时那句空态说什么。**缺省那一份说的是 Agent**，而这份目录也摆 Agent
+   * 小队——两档共用一份实现，空态却只能说一档的事，另一档的用户读完不知道下一步该做
+   * 什么（他要的是「组建一支」，不是「安装 Agent 包」）。
+   */
+  emptyTitle?: string | undefined;
+  emptyDescription?: string | undefined;
 }) {
   const [category, setCategory] = useState<string>(ALL);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -86,10 +100,15 @@ export function SummonCatalogPane(props: {
       {visible.length === 0 ? (
         <div data-summon-empty="true">
           <EmptyState
-            title={props.query.trim() === '' ? '还没有可用的 Agent' : '没有匹配的 Agent'}
+            title={
+              props.query.trim() === ''
+                ? (props.emptyTitle ?? '还没有可用的 Agent')
+                : '没有匹配的 Agent'
+            }
             description={
               props.query.trim() === ''
-                ? '安装 Agent 包后，可在这里查看 Agent 与 Agent 小队的能力说明。'
+                ? (props.emptyDescription ??
+                  '安装 Agent 包后，可在这里查看 Agent 与 Agent 小队的能力说明。')
                 : '请调整搜索词，或切换到其他分类后重试。'
             }
           />
@@ -104,6 +123,9 @@ export function SummonCatalogPane(props: {
                 setOpenId(card.id);
               }}
               {...(props.onRemove === undefined ? {} : { onRemove: props.onRemove })}
+              {...(props.editActionOf?.(card) === undefined
+                ? {}
+                : { onEdit: props.editActionOf(card) as () => void })}
             />
           ))}
         </div>
@@ -167,6 +189,8 @@ function SummonCardTile(props: {
   card: SummonCard;
   onOpen: () => void;
   onRemove?: ((ref: SummonRef) => Promise<boolean | void>) | undefined;
+  /** 改这一张。**不给即不摆那一枚**——编辑不动的东西摆一枚笔，点下去必然落空。 */
+  onEdit?: (() => void) | undefined;
 }) {
   const { card } = props;
   const tone = toneOfName(card.id);
@@ -201,6 +225,34 @@ function SummonCardTile(props: {
         props.onOpen();
       }}
     >
+      {props.onEdit === undefined ? null : (
+        /*
+         * **编辑排在删除左边**：破坏性的那一枚留在最外侧。整张卡是可点的
+         * （`role="button"`），因此这一枚必须拦住冒泡——不拦的话点一下编辑会同时
+         * 开出详情弹窗，而编辑表单在它后面。
+         */
+        <span
+          className={styles.cardEdit}
+          data-with-remove={String(card.removable === true && props.onRemove !== undefined)}
+          onClick={(event) => {
+            event.stopPropagation();
+          }}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+          }}
+        >
+          <Button
+            type="text"
+            size="small"
+            htmlType="button"
+            className={styles.cardEditBtn ?? ''}
+            aria-label={`编辑 Agent 小队 ${card.displayName ?? card.id}`}
+            data-summon-edit={card.id}
+            icon={<PencilSimple size={15} />}
+            onClick={props.onEdit}
+          />
+        </span>
+      )}
       {card.removable === true && props.onRemove !== undefined ? (
         <RemoveControl
           id={card.id}

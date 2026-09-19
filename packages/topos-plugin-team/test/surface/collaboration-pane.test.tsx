@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentAvatarProvider } from '@topos/ui/agent.js';
+import type { TeamCatalogSlotProps } from '@topos/ui/surface.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1783,5 +1784,142 @@ describe('组建 Agent 小队：示例问题可增删多条', () => {
         expect.objectContaining({ quickPrompts: ['帮我复核这次发布'] }),
       ),
     );
+  });
+});
+
+/**
+ * **小队目录改用「Agent」那一档同一套：卡片网格 + 点开的弹窗**
+ * （`topos-agent-squad-ux` UX-01 / UX-02）。
+ *
+ * 用户原话：「agent 小队 应该用原来的专家团 ux 设计，也是类似专家的弹窗」。
+ *
+ * 那套呈现住在宿主那一侧（它读 `summon.list`），而这一屏是插件的——插件不许反向
+ * 引用宿主。于是走 `preview.seam` 那条样板：这里只留一个位置，**缺省一个都不接，
+ * 不接是明确的降级而不是错误**（退回既有的一行一条列表）。
+ *
+ * 这一格**是渲染函数不是 `ReactNode`**：编辑动作住在插件里（读回原配置 → 组建表单），
+ * 「目录该刷新了」也只有插件知道，而 `ReactNode` 是一次求值的结果，递不回这两样。
+ */
+describe('Agent 小队目录：宿主递进来的那块', () => {
+  const DELIVERY = {
+    id: 'delivery',
+    displayName: '交付小队',
+    members: ['developer'],
+    source: 'team-md' as const,
+    removable: true as const,
+  };
+
+  it('宿主给了位置就摆它，那一行一条的列表不再出现', async () => {
+    const user = userEvent.setup();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[DELIVERY]}
+        teamCatalog={() => <div data-testid="team-grid" />}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+
+    expect(screen.getByTestId('team-grid')).not.toBeNull();
+    expect(document.querySelector('[data-team-row="heading"]')).toBeNull();
+    // 「组建 Agent 小队」不随目录一起外置：宿主那块目录不认得这一屏的组建表单。
+    expect(screen.getByRole('button', { name: '组建 Agent 小队' })).not.toBeNull();
+  });
+
+  it('宿主不给时退回既有列表，不是一片空白也不是一处错误', async () => {
+    const user = userEvent.setup();
+    render(
+      <CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[DELIVERY]} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+
+    expect(document.querySelector('[data-team-row="heading"]')).not.toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('编辑动作只发给工作区自己那几支，随应用提供的那几支一个都不给', async () => {
+    const user = userEvent.setup();
+    let slot: TeamCatalogSlotProps | undefined;
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[DELIVERY]}
+        teamCatalog={(props) => {
+          slot = props;
+          return <div data-testid="team-grid" />;
+        }}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+
+    const own = slot?.editActionOf?.({ id: 'delivery', source: 'team-md', removable: true });
+    const packaged = slot?.editActionOf?.({ id: 'bundled', source: 'package', removable: true });
+
+    // 包里没有、也不该有一份 TEAM.md，而 team.save 只写 <ws>/teams/。
+    expect(packaged).toBeUndefined();
+    expect(typeof own).toBe('function');
+  });
+
+  it('那个编辑动作点下去是读回原配置再进编辑表单', async () => {
+    const user = userEvent.setup();
+    let slot: TeamCatalogSlotProps | undefined;
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[DELIVERY]}
+        teamCatalog={(props) => {
+          slot = props;
+          return <div data-testid="team-grid" />;
+        }}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+
+    slot?.editActionOf?.({ id: 'delivery', source: 'team-md', removable: true })?.();
+
+    await waitFor(() => expect(service.readTeam).toHaveBeenCalledWith('w1', 'delivery'));
+    expect(await screen.findByRole('heading', { name: '编辑 Agent 小队' })).toBeTruthy();
+  });
+
+  /**
+   * **在这一屏上存了一支之后，那块目录要重新取一次**。
+   *
+   * 宿主那份 `summon.list` 没有推送。不给这一格的话，用户刚建完一支小队、回到目录里
+   * 找不到它，而屏幕上没有任何一处说得出为什么。
+   */
+  it('存了一支新小队之后 revision 变了', async () => {
+    const user = userEvent.setup();
+    const saveTeam = vi.fn(async () => undefined);
+    const seen: number[] = [];
+    render(
+      <CollaborationPane
+        service={{ ...service, saveTeam }}
+        workspaceId="w1"
+        experts={[{ id: 'developer', displayName: '开发工程师' }]}
+        teams={[]}
+        teamCatalog={(props) => {
+          seen.push(props.revision);
+          return <div data-testid="team-grid" />;
+        }}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+    const before = seen.at(-1);
+
+    await user.click(screen.getByRole('button', { name: '组建 Agent 小队' }));
+    await user.type(screen.getByRole('textbox', { name: '名称' }), '交付小队');
+    await user.type(screen.getByRole('textbox', { name: '协作目标' }), '开发与评审');
+    await user.click(screen.getByRole('button', { name: '创建小队' }));
+
+    await waitFor(() => expect(saveTeam).toHaveBeenCalled());
+    await waitFor(() => expect(seen.at(-1)).not.toBe(before));
   });
 });

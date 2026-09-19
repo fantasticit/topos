@@ -3,6 +3,7 @@ import { Cloud, GearSix, Plus, Robot, Terminal, UsersThree } from '@phosphor-ico
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 import type { AvatarRef } from '@topos/ui/agent.js';
+import type { TeamCatalogEntry, TeamCatalogSlot } from '@topos/ui/surface.js';
 
 import type { AgentProfile } from '../agent-profile.js';
 import { AgentCatalogView, TeamCatalogView } from './CatalogViews.js';
@@ -37,13 +38,19 @@ export interface CollaborationTeam {
 }
 
 /**
- * 这一队能不能在这儿改。**判据只有一处，界面上两处读它**：那枚来源标记，
- * 与那个「⋯」摆不摆。
+ * 这一队能不能在这儿改。**判据只有一处，界面上三处读它**：那枚来源标记、
+ * 那个「⋯」摆不摆，以及卡片网格那一档上那枚编辑摆不摆。
  *
- * 分成两处渲染、一处判定，是因为「不只靠颜色」这条要求的正是同一件事说两遍——
+ * 分成几处渲染、一处判定，是因为「不只靠颜色」这条要求的正是同一件事说两遍——
  * 一遍是文字，一遍是操作入口在不在场（`rules/ux-design-principles.md` §2）。
+ *
+ * **入参放宽成结构类型**：宿主那张卡（`TeamCatalogEntry`）与这一屏自己的
+ * `CollaborationTeam` 都只需摆得出那两栏，判定仍只有这一处。
  */
-export function teamEditable(team: CollaborationTeam): boolean {
+export function teamEditable(team: {
+  readonly removable?: true | undefined;
+  readonly source?: 'package' | 'team-md' | undefined;
+}): boolean {
   return team.removable === true && team.source !== 'package';
 }
 
@@ -118,6 +125,14 @@ export function CollaborationPane(props: {
    * **不给即那一节整个不出现。**
    */
   readonly agentCatalog?: ReactNode | undefined;
+  /**
+   * **已安装的 Agent 小队目录**（卡片网格 + 点开的详情弹窗），同样由宿主渲染。
+   *
+   * 与上面那一格的区别只有一处：**这一格是渲染函数**，因为编辑动作与「目录该刷新了」
+   * 这两件事只有这一屏知道，而 `ReactNode` 递不回去（`@topos/ui` 的 `TeamCatalogSlot`
+   * 上写着整段理由）。**不给即退回下面那一行一条的列表**，不是一片空白也不是错误。
+   */
+  readonly teamCatalog?: TeamCatalogSlot | undefined;
   readonly onSettings?: (() => void) | undefined;
   /** 系统目录选择器；宿主给不出时界面不摆那个按钮（见 `SurfaceContext.onPickFolder`）。 */
   readonly onPickFolder?: (() => Promise<string | undefined>) | undefined;
@@ -139,6 +154,11 @@ export function CollaborationPane(props: {
   const [removedTeams, setRemovedTeams] = useState<ReadonlySet<string>>(new Set());
   /** 「接入远程」那张表开着没有。**只有开与关两态**，那次检查的状态住在表自己那儿。 */
   const [remote, setRemote] = useState(false);
+  /**
+   * 这一屏上改过几次小队。**它只是一个「变了」的信号**，不是计数指标——宿主那块目录
+   * 据它重新取一次清单（宿主那份 `summon.list` 没有推送）。
+   */
+  const [revision, setRevision] = useState(0);
   const load = useCallback(async () => {
     setError('');
     try {
@@ -214,24 +234,36 @@ export function CollaborationPane(props: {
       return next;
     });
     setEditingTeam(undefined);
+    setRevision((current) => current + 1);
     setView('teams');
   };
-  const editTeam = async (team: CollaborationTeam) => {
+  const editTeam = async (id: string) => {
     setError('');
     try {
-      setEditingTeam(await props.service.readTeam(props.workspaceId, team.id));
+      setEditingTeam(await props.service.readTeam(props.workspaceId, id));
       setView('team-builder');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
       throw reason;
     }
   };
+  /*
+   * **判据与动作合在一格递给宿主**（`TeamCatalogSlotProps.editActionOf`）：
+   * 给得出函数即那张卡上摆编辑，给不出即不摆。判定仍只有 `teamEditable` 那一处。
+   */
+  const editActionOf = (team: TeamCatalogEntry): (() => void) | undefined =>
+    teamEditable(team)
+      ? () => {
+          void editTeam(team.id).catch(() => undefined);
+        }
+      : undefined;
   const removeTeam = async (team: CollaborationTeam) => {
     setError('');
     try {
       await props.service.removeTeam(props.workspaceId, team.id);
       setDraftTeams((current) => current.filter((item) => item.id !== team.id));
       setRemovedTeams((current) => new Set(current).add(team.id));
+      setRevision((current) => current + 1);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
       throw reason;
@@ -369,6 +401,9 @@ export function CollaborationPane(props: {
             <TeamCatalogView
               teams={teams}
               agents={agents}
+              {...(props.teamCatalog === undefined
+                ? {}
+                : { catalog: props.teamCatalog({ editActionOf, revision }) })}
               onCreate={() => {
                 setEditingTeam(undefined);
                 setView('team-builder');
@@ -380,7 +415,7 @@ export function CollaborationPane(props: {
                       props.onSummonTask?.({ kind: 'team', id: team.id }, '');
                     },
                   })}
-              onEdit={editTeam}
+              onEdit={(team) => editTeam(team.id)}
               onDelete={removeTeam}
             />
           ) : null}

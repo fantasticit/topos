@@ -4,7 +4,7 @@ import { AGENT_COLLABORATION_SURFACE } from '@topos/plugin-team/browser';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { AssistantWorkbar } from './AssistantWorkbar.js';
 import { ExternalAgentCenter, type ExternalAgentPort } from '@/features/external-agent/index.js';
-import { SummonCatalogPane } from '@/features/skill-catalog/index.js';
+import { SummonCatalogPane, TeamCatalogSlot } from '@/features/skill-catalog/index.js';
 import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
@@ -25,6 +25,7 @@ import { type CapabilityRow } from '@/platform/host/contracts/capability-listing
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
+import type { TeamCatalogSlotProps } from '@topos/ui/surface.js';
 
 import { folderPickerOf } from '@/platform/desktop/pick-folder.js';
 import { useFolderPicker } from '@/shared/ui/FolderPickerProvider.js';
@@ -116,6 +117,45 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
       ),
     [props.summon, props.onSummonTask, props.actions],
   );
+  /*
+   * **小队那一档的目录也由这一层渲染**（`topos-agent-squad-ux` UX-01）。
+   *
+   * 与上面那一格的区别只有一处：**这一格是渲染函数**。编辑动作住在那一屏里
+   * （读回原配置 → 组建表单），「目录该刷新了」也只有那一屏知道，而 `ReactNode`
+   * 是一次求值的结果，递不回这两样（整段理由在 `@topos/ui` 的 `TeamCatalogSlot`）。
+   *
+   * **装不到 `summon` 端口时整格不给**，那一屏退回一行一条的列表——不是一片空白。
+   * 这里**不按「一支都没有」再收一道**：收了的话，用户建出第一支小队时那一屏还停在
+   * 列表形态，此后才换成卡片，同一个位置前后两种样子。
+   */
+  const teamCatalogSlot = useMemo(() => {
+    const summon = props.summon;
+    if (summon === undefined) {
+      return undefined;
+    }
+    const onSummon = props.onSummonTask;
+    const onRemove = props.actions?.removeSummon;
+    // 函数声明会被提升，TS 不肯把上面那次收窄带进去；先把要用的两样取出来。
+    const teams = summon.teams;
+    const onRefresh = summon.onOpen;
+    /*
+     * 这是一个**渲染函数**，不是一个组件：它由那一屏在自己的渲染里调用一次，
+     * 拿回一段界面。写成具名函数好让 lint 不把它误当成组件。
+     */
+    function renderTeamCatalog(slot: TeamCatalogSlotProps) {
+      return (
+        <TeamCatalogSlot
+          cards={teams}
+          revision={slot.revision}
+          {...(onRefresh === undefined ? {} : { onRefresh })}
+          {...(slot.editActionOf === undefined ? {} : { editActionOf: slot.editActionOf })}
+          {...(onSummon === undefined ? {} : { onSummon })}
+          {...(onRemove === undefined ? {} : { onRemove })}
+        />
+      );
+    }
+    return renderTeamCatalog;
+  }, [props.summon, props.onSummonTask, props.actions]);
   const externalAgentsSlot = useMemo(
     () =>
       props.externalAgents === undefined ? undefined : (
@@ -227,6 +267,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             sessions: shared.sessions,
             ...(externalAgentsSlot === undefined ? {} : { externalAgentsSlot }),
             ...(agentCatalogSlot === undefined ? {} : { agentCatalogSlot }),
+            ...(teamCatalogSlot === undefined ? {} : { teamCatalogSlot }),
             ...(state.currentSessionId === null
               ? {}
               : { currentSessionId: state.currentSessionId }),

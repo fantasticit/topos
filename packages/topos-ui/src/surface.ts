@@ -20,6 +20,39 @@ export interface SurfaceSession {
   readonly createdAt?: number | undefined;
   readonly summon?: SummonRef | undefined;
 }
+/**
+ * 小队目录里的一支，**只摆「能不能在这儿改」用得上的那几栏**。
+ *
+ * 写成结构类型而不是直接用 `SummonCard`：判这件事只用得上三栏，而页面那一侧
+ * （`@topos/plugin-team`）手里的也正是这三栏。要一整张卡的话，页面就得为了判一个
+ * 布尔值去认识宿主那份清单的全部形状。
+ */
+export interface TeamCatalogEntry {
+  readonly id: string;
+  readonly source: 'package' | 'team-md';
+  readonly removable?: true | undefined;
+}
+
+export interface TeamCatalogSlotProps {
+  /**
+   * 这一支能不能在这儿改，**以及点了之后做什么——判据与动作是同一格**。
+   *
+   * 拆成「一个谓词 + 一个回调」的话，「能不能编辑」就会有两处各答一次：一处在页面
+   * （`teamEditable`），一处在宿主渲染卡片时。两处迟早漂走，而漂走的表现是卡上摆着
+   * 一枚点下去必然失败的笔。合成一格之后宿主只问「这张卡有没有编辑动作」。
+   *
+   * **不给即一张卡都不摆编辑入口。**
+   */
+  readonly editActionOf?: ((team: TeamCatalogEntry) => (() => void) | undefined) | undefined;
+  /**
+   * 页面在这一屏上改过几次小队。**变了就该重新取一次目录**——宿主那份清单没有推送，
+   * 不看这一格的话，用户刚建完一支小队、回到目录里找不到它。
+   */
+  readonly revision: number;
+}
+
+export type TeamCatalogSlot = (props: TeamCatalogSlotProps) => ReactNode;
+
 /** 页面只接收平台能力，不认识宿主状态或路由实现。 */
 export interface SurfaceContext {
   readonly bridge: HostBridge | undefined;
@@ -47,6 +80,19 @@ export interface SurfaceContext {
    * 页面上仍有「本工作区的 Agent」一节——不是一片空白，也不是一处错误。
    */
   readonly agentCatalogSlot?: ReactNode | undefined;
+  /**
+   * **已安装的 Agent 小队目录**，与上面那一格同源同样式（卡片网格 + 详情弹窗）。
+   *
+   * **它是一个渲染函数，不是一个 `ReactNode`**，而那正是它与 `agentCatalogSlot` 的
+   * 全部区别：Agent 那一档上宿主要的东西宿主自己全有（卡、召唤、删除），小队这一档
+   * 多两件只有页面知道的——**编辑动作住在页面里**（读回原配置 → 组建表单），
+   * **「目录该刷新了」也只有页面知道**（刚在那一屏上存了一支）。`ReactNode` 是一次
+   * 求值的结果，递不回这两样。
+   *
+   * **不给即那一屏退回一行一条的列表**（`preview.seam` 那条样板：缺省一个都不接，
+   * 不接是明确的降级而不是错误）。命令行宿主本来就没有 `summon.list`。
+   */
+  readonly teamCatalogSlot?: TeamCatalogSlot | undefined;
   /**
    * 「允许锁屏运行」此刻开着吗，以及怎么改它。**同一个偏好，与设置里那一行同一处真相**
    * （文案在 `shared/lib/keep-awake-copy.ts`，两个入口共用一份）。

@@ -490,3 +490,50 @@ describe('详情弹窗', () => {
     expect(document.querySelector('[data-summon-roster]')).toBeNull();
   });
 });
+
+/**
+ * **可编辑的那几支小队在卡上有编辑入口**（`topos-agent-squad-ux` UX-01 / D2 / D3）。
+ *
+ * 判据与动作合在一格递进来（`editActionOf`）：**给得出函数即摆，给不出即不摆**。
+ * 拆成「谓词 + 回调」的话，「能不能编辑」会有两处各答一次，而漂走的表现是卡上摆着
+ * 一枚点下去必然失败的笔。
+ *
+ * 编辑跟着删除走、摆在卡右上角同一排：两者是同一类「管理这张卡」的动作，分在两个
+ * 层级上会让用户在弹窗里找删除、在卡上找编辑。
+ */
+describe('小队卡片上的编辑入口', () => {
+  const OWN = { ...COMPANY, id: 'delivery', source: 'team-md' as const, removable: true as const };
+  const PACKAGED = { ...COMPANY, id: 'bundled', source: 'package' as const };
+
+  function editActionOf(card: { id: string }) {
+    return card.id === 'delivery' ? () => undefined : undefined;
+  }
+
+  it('给得出动作的那张卡有编辑入口，给不出的没有', () => {
+    render(<SummonCatalogPane cards={[OWN, PACKAGED]} query="" editActionOf={editActionOf} />);
+
+    expect(document.querySelector('[data-summon-edit="delivery"]')).not.toBeNull();
+    expect(document.querySelector('[data-summon-edit="bundled"]')).toBeNull();
+  });
+
+  it('不给这一格时一张卡都不摆编辑入口', () => {
+    render(<SummonCatalogPane cards={[OWN, PACKAGED]} query="" />);
+
+    expect(document.querySelector('[data-summon-edit]')).toBeNull();
+  });
+
+  /**
+   * **点编辑不连带开详情。** 卡片整体是可点的（`role="button"`），编辑那一枚落在它
+   * 里面；不拦冒泡的话，用户点一下编辑会同时开出详情弹窗，而编辑表单在它后面。
+   */
+  it('点编辑只进编辑，不同时开出详情弹窗', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const edit = vi.fn();
+    render(<SummonCatalogPane cards={[OWN]} query="" editActionOf={() => edit} />);
+
+    await user.click(document.querySelector('[data-summon-edit="delivery"]') as HTMLElement);
+
+    expect(edit).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-summon-detail]')).toBeNull();
+  });
+});

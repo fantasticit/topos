@@ -482,3 +482,64 @@
     box-shadow: none;
   }
 }
+
+/*
+ * **卡上的编辑入口**（`topos-agent-squad-ux` UX-01 / D2）。
+ *
+ * 与删除那一枚同一排、排在它左边——破坏性的那一枚留在最外侧。露出与收起跟着
+ * `remove-control.module.css` 那一套走：精细指针设备上等用户明确关注卡片再露出，
+ * 触屏常显。
+ */
+.cardEdit {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+}
+
+.cardEdit[data-with-remove='true'] {
+  right: 42px;
+}
+
+.cardEditBtn:global(.ant-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity var(--motion);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardEditBtn:global(.ant-btn) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :global([data-summon-card]:hover) .cardEditBtn:global(.ant-btn),
+  :global([data-summon-card]:focus-within) .cardEditBtn:global(.ant-btn) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .cardEditBtn:global(.ant-btn) {
+    opacity: 1;
+    pointer-events: auto;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+:global(:root[data-input-pointer='coarse']) .cardEditBtn:global(.ant-btn) {
+  opacity: 1;
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+}
+
+/* 减少动态效果：**只停过渡，不改结果**——该露出的仍然露出，只是不补间。 */
+@media (prefers-reduced-motion: reduce) {
+  .cardEditBtn:global(.ant-btn) {
+    transition: none;
+  }
+}
