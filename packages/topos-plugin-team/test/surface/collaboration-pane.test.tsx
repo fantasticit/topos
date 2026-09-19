@@ -1923,3 +1923,35 @@ describe('Agent 小队目录：宿主递进来的那块', () => {
     await waitFor(() => expect(seen.at(-1)).not.toBe(before));
   });
 });
+
+/**
+ * **「Agent」那一档也要有标题与一句说明**（用户点名照「Agent 小队」那一档办）。
+ *
+ * 它此前只是把宿主递进来的那份目录裸摆出来：一屏卡片，没有一句话说这是什么、
+ * 与隔壁「管理 Agent」有什么不同。而这一屏上「Agent」这个词出现在两处
+ * （装进来的成品包 / 本工作区自配的角色），没有标题时它们只能靠用户自己猜。
+ *
+ * 判据落在**结构**上：这一档有没有与自有视图同一形态的标题头（`h2` + 一句 `p`），
+ * 不判那句话写了什么——文案机检不许断言。
+ */
+it('「Agent」那一档有标题与说明，与「Agent 小队」同一形态', () => {
+  render(
+    <CollaborationPane
+      service={service}
+      workspaceId="w1"
+      experts={[]}
+      teams={[]}
+      agentCatalog={<div data-testid="catalog-slot" />}
+    />,
+  );
+
+  const shell = screen.getByTestId('catalog-slot').closest('[data-collaboration-view="catalog"]');
+  const head = shell?.querySelector('header');
+  /*
+   * 三处都要判在不在场：`?.textContent` 在元素缺席时给的是 `undefined`，
+   * 而 `expect(undefined).not.toBe('')` 恒真——那样的断言在改动前就是绿的。
+   */
+  expect(head).toBeInstanceOf(HTMLElement);
+  expect((head?.querySelector('h2')?.textContent ?? '').trim().length).toBeGreaterThan(0);
+  expect((head?.querySelector('p')?.textContent ?? '').trim().length).toBeGreaterThan(0);
+});

@@ -363,6 +363,19 @@ export function CollaborationPane(props: {
            */}
           {view === 'catalog' ? (
             <section className={styles.view} data-collaboration-view="catalog">
+              {/*
+               * **标题头由这一屏出，不由宿主那块目录出。**
+               *
+               * 「Agent」这个词在这一屏上落在两处：这一档是装进来的成品包，
+               * 「管理 Agent」那一档是本工作区自配的角色。没有这一句时两者只能靠
+               * 用户自己猜——而宿主那块目录是通用的，它不知道自己此刻被摆在哪一档下面。
+               */}
+              <header className={styles.pageHead}>
+                <div>
+                  <h2>Agent</h2>
+                  <p>随应用与插件提供的现成 Agent，点开可查看能力并直接开一件任务。</p>
+                </div>
+              </header>
               {props.agentCatalog}
             </section>
           ) : null}
