@@ -86,11 +86,23 @@ it('节头与上方导航之间只剩一笔间距，和侧栏自己那一档一�
   try {
     const measured = await page.evaluate(() => {
       const sider = document.querySelector('[data-sidebar]') as HTMLElement;
-      const navs = [...document.querySelectorAll('[data-sidebar] [data-nav-route]')];
-      const last = navs[navs.length - 1] as HTMLElement;
+      /*
+       * **两种导航项都要取**：内置那几项挂 `data-nav`，插件那几项挂 `data-nav-route`。
+       * 只取后者时，插件导航还没灌回的那一刻集合是空的，`navs[len-1]` 成了 `undefined`，
+       * 于是这条用例抛 `TypeError` 而不是给出一句看得懂的失败——真红会被误读成负载假红。
+       */
+      const navs = [
+        ...document.querySelectorAll('[data-sidebar] [data-nav], [data-sidebar] [data-nav-route]'),
+      ];
+      const last = navs.at(-1);
       const head = document
         .querySelector('[data-task-section-toggle]')
-        ?.closest('[data-task-section-head]') as HTMLElement;
+        ?.closest('[data-task-section-head]');
+      if (!(last instanceof HTMLElement) || !(head instanceof HTMLElement)) {
+        throw new Error(
+          `量不到：导航项 ${String(navs.length)} 个，节头 ${head === null ? '缺席' : '在场'}`,
+        );
+      }
       const headStyle = getComputedStyle(head);
       const textTop = head.getBoundingClientRect().top + Number.parseFloat(headStyle.paddingTop);
       return {
