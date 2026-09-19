@@ -82,7 +82,13 @@ async function readCells(
 const MESSAGE_CELLS = [
   ['提示条底色', '.ant-message-notice', 'background-color'],
   ['提示条边色', '.ant-message-notice', 'border-top-color'],
-  ['提示条正文色', '.ant-message-notice', 'color'],
+  ['提示条外层色', '.ant-message-notice', 'color'],
+  /*
+   * **正文要读里面那一层，不是外层。** 外层那格由本仓的 CSS 直接写着，读它等于读自己
+   * 刚写下的值；真正上屏的文字挂在 `.ant-message-notice-title` 上，而 antd 给那一层
+   * 显式设了 `color`——继承在它面前不作数。改前的实测形态就是外层白、里层黑。
+   */
+  ['提示条正文色', '.ant-message-notice .ant-message-notice-title', 'color'],
   ['撤销按钮字色', '.ant-message-notice [data-archived-toast] .ant-btn', 'color'],
   /*
    * **这一格才是有区分力的那一格。**
