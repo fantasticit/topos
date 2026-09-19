@@ -582,6 +582,114 @@ describe('智能体页面', () => {
     );
   });
 
+  /**
+   * **展示面那三格真的写进配置，也真的回填**（`topos-agent-ia` 第 5 步）。
+   *
+   * 「能力介绍」「擅长领域」「试试这样问我」决定这个小队在目录卡片与召唤选择器里
+   * 怎么被读到（`SummonCard.displayDescription` / `tags` / `quickPrompts`）。
+   * 它们是 `TEAM.md` frontmatter 里早就认得的键，缺的一直是表单上这三格——
+   * **不写进 `TeamDraft` 的话，表单填了也只是停在界面上**，保存下去一个字都不带。
+   *
+   * 断言落在「保存时发出去的那份配置」与「点开编辑时控件里的值」两头，
+   * 不落在控件长什么样。
+   */
+  it('能力介绍、擅长领域与「试试这样问我」写得进配置，也回填得回来', async () => {
+    const user = userEvent.setup();
+    const saveTeam = vi.fn(async () => undefined);
+    const readTeam = vi.fn(async () => ({
+      name: 'delivery',
+      displayName: '交付小队',
+      description: '开发与评审',
+      charter: '开发与评审',
+      displayDescription: '上线前把关改动范围',
+      tags: ['发布', '复核'],
+      quickPrompts: ['帮我复核这次发布'],
+      leader: 'topos-coordinator',
+      members: [{ name: '开发工程师', expert: 'developer', writable: true }],
+    }));
+    render(
+      <CollaborationPane
+        service={{ ...service, readTeam, saveTeam }}
+        workspaceId="w1"
+        experts={[{ id: 'developer', displayName: '开发工程师' }]}
+        teams={[
+          {
+            id: 'delivery',
+            displayName: '交付小队',
+            members: ['developer'],
+            source: 'team-md',
+            removable: true,
+          },
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+    await user.click(screen.getByRole('button', { name: '交付小队 更多操作' }));
+    await user.click(await screen.findByRole('menuitem', { name: '编辑小队' }));
+    await screen.findByRole('heading', { name: '编辑 Agent 小队' });
+
+    // 三格都回填了：少一格的现象是用户点开编辑、保存，那一格被悄悄抹掉。
+    expect((screen.getByRole('textbox', { name: '能力介绍' }) as HTMLTextAreaElement).value).toBe(
+      '上线前把关改动范围',
+    );
+    // 两个标签格回填的是「已选中的那几枚」，按它们各自的可访问标题定位。
+    expect(screen.getByTitle('发布')).toBeTruthy();
+    expect(screen.getByTitle('复核')).toBeTruthy();
+    expect(screen.getByTitle('帮我复核这次发布')).toBeTruthy();
+
+    const blurb = screen.getByRole('textbox', { name: '能力介绍' });
+    await user.clear(blurb);
+    await user.type(blurb, '上线前把关改动范围与回归面');
+    await user.click(screen.getByRole('button', { name: '保存更改' }));
+
+    await waitFor(() =>
+      expect(saveTeam).toHaveBeenCalledWith(
+        'w1',
+        expect.objectContaining({
+          name: 'delivery',
+          displayDescription: '上线前把关改动范围与回归面',
+          tags: ['发布', '复核'],
+          quickPrompts: ['帮我复核这次发布'],
+        }),
+      ),
+    );
+  });
+
+  /**
+   * **一格都没填时那三栏不写出去。**
+   *
+   * `TEAM.md` 那一侧「缺席即缺席」：空表与没写不是一回事（`types.ts` 上
+   * `quickPrompts` 那条注释）。表单交一份空表上去，写回盘上就多出三行空的，
+   * 而它们此后每一次往返都在。
+   */
+  it('展示面那三格没填时，发出去的配置里就没有这三栏', async () => {
+    const user = userEvent.setup();
+    const saveTeam = vi.fn(async () => undefined);
+    render(
+      <CollaborationPane
+        service={{ ...service, saveTeam }}
+        workspaceId="w1"
+        experts={[{ id: 'developer', displayName: '开发工程师' }]}
+        teams={[]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+    await user.click(screen.getByRole('button', { name: '组建 Agent 小队' }));
+    await user.type(screen.getByRole('textbox', { name: '名称' }), '交付小队');
+    await user.type(screen.getByRole('textbox', { name: '协作目标' }), '开发与评审');
+    await user.click(screen.getByRole('button', { name: '创建小队' }));
+
+    await waitFor(() => expect(saveTeam).toHaveBeenCalled());
+    const [, draft] = (saveTeam.mock.calls as unknown as [string, Record<string, unknown>][]).at(
+      0,
+    ) as [string, Record<string, unknown>];
+    expect('displayDescription' in draft).toBe(false);
+    expect('tags' in draft).toBe(false);
+    expect('quickPrompts' in draft).toBe(false);
+  });
+
   /*
    * **随应用提供的小队不摆删除入口。** 那半的闸是 `team.removable === true`，而此前
    * 每一条用例传的都是 `removable: true`——闸整个拆掉也没有一条会红。内置 Agent 那半

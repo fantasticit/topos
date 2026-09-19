@@ -130,18 +130,23 @@ readonly externalAgentsSlot?: ReactNode | undefined;
 
 命令行宿主不传它，桌面宿主传 `<ExternalAgentCenter port={...} />`。
 
-## D6　「试试这样问我」留口子，不动文法
+## D6　三格展示面都落地，文法一个字不改
 
-`TEAM.md` 的 `TEAM_FRONTMATTER_KEYS` 是闭集，今天没有 `quickPrompts`，
-而另一条分支（`feat/team-quick-prompts`）正在加。
+「能力介绍」（`displayDescription`）与「擅长领域」（`tags`）本来就在
+`TEAM_FRONTMATTER_KEYS` 这个闭集里，`serialize.ts` 也早就写得出去；缺的只是表单上
+那两格，以及 `TeamDraft` 上那两栏。
 
-本 change **只在表单里留出那一格的位置**，用一条 `TODO` 标出来并在 `tasks.md` 里
-记为「等 `feat/team-quick-prompts` 合入后接上」。**不自己去动文法**——
-两边同时改同一个闭集必然撞车，而撞车的代价是一份写得出、读不回的配置。
+「试试这样问我」（`quickPrompts`）原计划只留位置——那一格当时还不在闭集里。
+实现期间 `feat/team-quick-prompts` 合入了验收分支（`640819b4` / `503b9481`：闭集加
+一格、往返逐字节无损、缺席即缺席、一路通到 `SummonCard.quickPrompts`），于是这条
+change **把它一并接上**，表单里三格齐全。
 
-「能力介绍」（`displayDescription`）与「擅长领域」（`tags`）**不需要动文法**：
-这两个键早就在闭集里，`serialize.ts` 也早就写得出去；缺的只是表单上那两格，
-以及 `TeamDraft` 上那两栏。
+**本 change 一个字都没动文法那一侧**（`grammar.ts` / `parse.ts` / `serialize.ts` /
+`types.ts` / `host/summon.ts`）：那是另一条分支刚写完并验过的，这边只消费。
+
+**一格都没填就整栏不写**：`TEAM.md` 那一侧空表与没写不是一回事
+（`types.ts` 上 `quickPrompts` 的注释）。交一份空表上去，写回盘上就多出几行空的，
+而它们此后每一次往返都在。
 
 ## D7　召唤目录也得搬，否则它随「Agent 与技能」页一起消失
 

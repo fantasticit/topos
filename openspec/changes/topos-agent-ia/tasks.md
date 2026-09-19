@@ -21,41 +21,44 @@ node openspec/changes/topos-agent-ia/assets/src/build.mjs
 
 ## 1. 改名（面向用户的「专家」→「Agent」、「专家团」→「Agent 小队」）
 
-- [ ] 三条扫描式守卫用例（各绑自己那个包的目录常量，见 design.md D2）。
-- [ ] `@topos/app` / `@topos/ui` 的界面文案逐处改名。
-- [ ] `rules/user-facing-copy.md` 术语表补两行。
+- [x] 三条扫描式守卫用例（各绑自己那个包的目录常量，见 design.md D2）。
+- [x] `@topos/app` / `@topos/ui` 的界面文案逐处改名（33 + 6 处）。
+- [x] `rules/user-facing-copy.md` 术语表补三行，并如实登记这一行有机检、其余没有。
 
 ## 2. 技能进插件页
 
-- [ ] `AppPanes.tsx` 的 `page === 'plugins'` 分叉：技能那一档进插件页。
+- [x] `AppPanes.tsx` 的 `page === 'plugins'` 分叉：技能那一档进插件页，插件排在它前面。
 
 ## 3. 三种队合一
 
-- [ ] 「Agent 小队」列表同时容纳 `summon.teams` 两支与工作区登记的那一份。
-- [ ] 删「团队」页签与 `TeamCatalog`（**先证明零消费者**）。
+- [x] 「Agent 小队」列表同时容纳 `summon.teams` 两支，各自标出来源（`teamEditable`）。
+- [x] 删「团队」页签与 `TeamCatalog`，以及它独占的 `listTeams` / `readTeamCharter` /
+      `HostActions.readTeam` / `live.teams`（零消费者的证明写在提交信息里）。
 
 ## 4. 页面重组
 
-- [ ] 「外部 Agent」经 `SurfaceContext.externalAgentsSlot` 迁入智能体页。
-- [ ] 「远程连接」并入「外部 Agent」。
-- [ ] 删「项目群聊」（**先证明零消费者**）。
-- [ ] 「专家与技能」一级导航入口消失；旧路由落到插件页。
+- [x] 「外部 Agent」经 `SurfaceContext.externalAgentsSlot` 迁入智能体页。
+- [x] 「远程连接」并入「外部 Agent」。
+- [x] 召唤目录经 `SurfaceContext.agentCatalogSlot` 迁入智能体页（见 design.md D7）。
+- [x] 删「项目群聊」及其独占的四个文件与四格上下文（零消费者的证明写在提交信息里）。
+- [x] 「Agent 与技能」一级导航入口消失；旧路由落到插件页的技能档（design.md D8）。
 
 ## 5. 补能力
 
-- [ ] 智能体页「组建 Agent 小队」按钮（复用 `TeamBuilder`）。
-- [ ] Agent 卡片编辑入口（复用 `AgentEditor`）。
-- [ ] 小队表单加「能力介绍」（`displayDescription`）与「擅长领域」（`tags`）。
+- [x] 智能体页「组建 Agent 小队」按钮（`TeamCatalogView` 本来就有，现在它是唯一入口）。
+- [x] Agent 卡片编辑入口（`AgentCatalogView` 本来就有，现在它是唯一入口）。
+- [x] 小队表单加「能力介绍」（`displayDescription`）、「擅长领域」（`tags`）与
+      「试试这样问我」（`quickPrompts`）三格，并钉住「一格都没填就整栏不写」。
 
 ## 已知口子
 
-1. **「试试这样问我」那一格只留了位置，没落地。** `TEAM.md` 的
-   `TEAM_FRONTMATTER_KEYS` 是闭集，今天没有 `quickPrompts`，
-   `feat/team-quick-prompts` 那条分支正在加。**等它合入后接上**：
-   表单里那一格已经画好并用 `TODO` 标着，接上要做的是
-   ① `TeamDraft` 加一栏 `quickPrompts`；② 表单那一格从占位换成可编辑的标签输入；
-   ③ 序列化那侧由那条分支负责，本 change 不碰。
+1. **`team_create` 那条工具写不出展示面字段**（`displayName` / `displayDescription` /
+   `tags` / `quickPrompts` 一个都没有）。于是模型建的小队没有展示面，只有界面建的有。
+   **这是既有的不对称，不是本 change 引入的**，也不在本 change 的范围里。
 2. **`@topos/cli` 与 `@topos/core` 里的「专家」字样没改。** 那是另一个宿主的界面
    与模型面的措辞（工具描述、`TEAM.md` 的语法错误提示），范围与判据都与桌面端
    那三页不同。守卫用例也因此不扫它们。
 3. **`@topos/experts` 一个字没改，也一条都不扫。** 照抄进来的第三方素材。
+4. **`TeamDisplay`（`plugin-team/display.ts`）没有 `tags` / `quickPrompts` 这两栏**，
+   宿主取它们走的是直读。要在小队详情里摆开场白，照 `tags` 那条路走，别去扩
+   `teamDisplayOf`——那会造出零消费者字段。

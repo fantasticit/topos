@@ -73,6 +73,14 @@ export function TeamBuilder(props: {
   const initialLeader = initial?.leader ?? coordinators[0]?.id ?? '';
   const [displayName, setDisplayName] = useState(initial?.displayName ?? '');
   const [goal, setGoal] = useState(initial?.charter ?? initial?.description ?? '');
+  /*
+   * **展示面那三格**（`topos-agent-ia` 第 5 步）。它们决定这个小队在目录卡片与召唤
+   * 选择器里怎么被读到，与「协作目标」是两件事：那一格是团章（共享真相，成员照它干活），
+   * 这三格是给要不要带上它的人读的。
+   */
+  const [blurb, setBlurb] = useState(initial?.displayDescription ?? '');
+  const [tags, setTags] = useState<readonly string[]>(initial?.tags ?? []);
+  const [prompts, setPrompts] = useState<readonly string[]>(initial?.quickPrompts ?? []);
   const [leader, setLeader] = useState(initialLeader);
   const [selected, setSelected] = useState<readonly string[]>([
     ...new Set([
@@ -115,6 +123,14 @@ export function TeamBuilder(props: {
         displayName: displayName.trim(),
         description: goal.trim(),
         charter: goal.trim(),
+        /*
+         * **一格都没填就整栏不写**：`TEAM.md` 那一侧空表与没写不是一回事
+         * （`types.ts` 上 `quickPrompts` 的注释）。交一份空表上去，写回盘上就多出
+         * 几行空的，而它们此后每一次往返都在。
+         */
+        ...(blurb.trim() === '' ? {} : { displayDescription: blurb.trim() }),
+        ...(tags.length === 0 ? {} : { tags: [...tags] }),
+        ...(prompts.length === 0 ? {} : { quickPrompts: [...prompts] }),
         leader,
         members: selectedAgents
           .filter((agent) => agent.id !== leader)
@@ -159,9 +175,44 @@ export function TeamBuilder(props: {
           <label>
             协作目标
             <Input.TextArea
-              rows={5}
+              rows={4}
               value={goal}
               onChange={(event) => setGoal(event.target.value)}
+            />
+          </label>
+          <label>
+            能力介绍
+            <Input.TextArea
+              rows={3}
+              value={blurb}
+              onChange={(event) => setBlurb(event.target.value)}
+            />
+          </label>
+          {/*
+           * **两格都是自由标签**：没有一张写死的候选表——一张写死的表在第 15 个
+           * 领域出现时不会报错，只会让用户把它归进一个不对的档
+           * （`summon-catalog.ts` 上同一条）。输入后回车即成一枚。
+           */}
+          <label>
+            擅长领域
+            <Select
+              mode="tags"
+              aria-label="擅长领域"
+              value={[...tags]}
+              onChange={setTags}
+              open={false}
+              suffixIcon={null}
+            />
+          </label>
+          <label>
+            试试这样问我
+            <Select
+              mode="tags"
+              aria-label="试试这样问我"
+              value={[...prompts]}
+              onChange={setPrompts}
+              open={false}
+              suffixIcon={null}
             />
           </label>
           <label>

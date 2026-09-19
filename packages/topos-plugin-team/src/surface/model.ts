@@ -12,6 +12,21 @@ export interface TeamDraft {
   readonly displayName: string;
   readonly description: string;
   readonly charter: string;
+  /**
+   * **展示面那三栏**（`topos-agent-ia` 第 5 步）。它们决定这个小队在目录卡片与召唤
+   * 选择器里怎么被读到，`TEAM.md` 的 frontmatter 早就认得这三个键。
+   *
+   * **可选，而且缺席就是缺席**：`TEAM.md` 那一侧空表与没写不是一回事
+   * （`types.ts` 上 `quickPrompts` 的注释）。交一份空表上去，写回盘上就多出几行空的，
+   * 而它们此后每一次往返都在。
+   *
+   *  - `displayDescription`——给人读的那一句（模型面那一句是 `description`，不动）；
+   *  - `tags`——擅长领域；
+   *  - `quickPrompts`——「试试这样问我」。
+   */
+  readonly displayDescription?: string | undefined;
+  readonly tags?: readonly string[] | undefined;
+  readonly quickPrompts?: readonly string[] | undefined;
   readonly leader: string;
   readonly members: readonly {
     readonly name: string;

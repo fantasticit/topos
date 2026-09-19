@@ -58,7 +58,9 @@
 
 - 表单里有「能力介绍」与「擅长领域」两格，填了之后随 `team.save` 落进
   `TEAM.md` 的 `displayDescription` 与 `tags`。
-- 「试试这样问我」那一格**本轮只留位置**，不发保存请求（见 design.md D6）。
+- 「试试这样问我」那一格与上面两格同样落地，写进 `TEAM.md` 的 `quickPrompts`。
+- **一格都没填就整栏不写**：发出去的配置里没有 `displayDescription` / `tags` /
+  `quickPrompts` 这几栏，不是几张空表。
 - 名称、协作目标、主协调 Agent 三项缺一不保存，就地说清缺什么。
 
 ### 一级导航（屏 UX-05）
@@ -69,7 +71,8 @@
 ## 不变的部分
 
 - `summon.select` / `team.save` / `team.read` / `summon.remove` 四条 RPC 的形状一个字不改。
-- `TEAM.md` 的文法（`TEAM_FRONTMATTER_KEYS` 等闭集）一个键不加。
+- `TEAM.md` 的文法（`TEAM_FRONTMATTER_KEYS` 等闭集）本 change 一个键不加，
+  一个字不改——`quickPrompts` 那一格由 `feat/team-quick-prompts` 加，这边只消费。
 - 颜色一律走既有 token，亮 / 暗两档都不新增色值。
 
 ## 检查项
