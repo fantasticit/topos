@@ -90,14 +90,25 @@ describe('浮层的投影与描边按层级归档', () => {
    *
    * 断言的是"同一档的三样一起给"，不是某个具体色值——色值属于表现层。
    */
-  it('提示条与浮层同档：底、边、影三样一起给', () => {
+  it('提示条与浮层同档：边与影由这一档给，底不在这里写', () => {
     const declarations = parseCss(sheet(path.join(SRC, 'shared/theme/antd-message.css')))
       .declarations.filter((one) => one.selector.includes('ant-message-notice'))
       .map((one) => one.property);
-    expect(declarations).toContain('background');
     expect(declarations).toContain('box-shadow');
-    // 这一条是红的那条：提示条此前只有底与影，一条边都没有。
+    // 这一条当初是红的那条：提示条此前只有底与影，一条边都没有。
     expect(declarations).toContain('border');
+    /*
+     * **底这一格从此归主题算法，不归这份样式表。**
+     *
+     * 提示条原先走 antd 的静态方法，那棵树在 `ConfigProvider` 之外，底色只能由 CSS
+     * 补。现在它由挂在 `ConfigProvider` 之内的 `<App>` holder 渲染（`app-statics.tsx`），
+     * `colorBgElevated` 本来就是 `surface.card`——在真浏览器里量过，把那一行去掉，
+     * 亮暗两档的 `background-color` 逐位不变。再写回来就是把一格实色钉死在主题之外：
+     * 用户换配色时它不跟着走，而没有任何一处说得出为什么。
+     *
+     * 「底到底对不对」由 `antd-static-theme.browser.test.ts` 量着，不由这里的形态守。
+     */
+    expect(declarations).not.toContain('background');
   });
 
   /*
