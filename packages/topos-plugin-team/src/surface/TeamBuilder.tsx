@@ -228,7 +228,7 @@ export function TeamBuilder(props: {
 
   return (
     <section
-      className={`${styles.view} ${styles.teamBuilderView}`}
+      className={`${styles.view} ${styles.builderView}`}
       data-collaboration-view="team-builder"
     >
       <header className={styles.pageHead}>
@@ -247,7 +247,12 @@ export function TeamBuilder(props: {
         </div>
       </header>
       {error === '' ? null : <Alert type="error" showIcon message={error} />}
-      <div className={styles.teamBuilderGrid}>
+      {/*
+       * **并写两个类**（`topos-agent-runtime` D6）：一枚是两张表单共用的那一档版式，
+       * 一枚是这张表自己的列与行。不用 `composes`——它在用例环境里不被解析，
+       * 「两张表单版式各写一套」这件事就没人守得住。
+       */}
+      <div className={`${styles.builderGrid} ${styles.teamBuilderGrid}`} data-builder-grid="team">
         {/*
          * **两块而不是一长条**（`topos-agent-squad-ux` UX-03）：上半是这支小队是什么、
          * 在哪儿干活、能不能写文件；下半那三格决定它在目录卡片与召唤选择器里怎么被读到

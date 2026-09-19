@@ -350,7 +350,6 @@ it('宿主能选目录时，Agent 表单上的目录选择按钮真的出现', a
     />,
   );
 
-  await user.click(await screen.findByRole('button', { name: '管理 Agent' }));
   await user.click(await screen.findByRole('button', { name: /添加 Agent/ }));
   await user.click(await screen.findByRole('combobox', { name: '运行时' }));
   await waitFor(() =>
@@ -451,7 +450,6 @@ it('运行时那一档配的程序路径与模型，创建 Agent 时落进档案
     />,
   );
 
-  await user.click(await screen.findByRole('button', { name: '管理 Agent' }));
   await user.click(await screen.findByRole('button', { name: /添加 Agent/ }));
   await user.click(await screen.findByRole('combobox', { name: '运行时' }));
   await waitFor(() =>

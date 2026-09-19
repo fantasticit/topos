@@ -199,7 +199,7 @@ export function AgentEditorView(props: {
     }
   };
   return (
-    <section className={styles.view} data-collaboration-view="custom">
+    <section className={`${styles.view} ${styles.builderView}`} data-collaboration-view="custom">
       <header className={styles.pageHead}>
         <div>
           <h2>{initial === undefined ? '自定义 Agent' : '编辑 Agent'}</h2>
@@ -213,7 +213,8 @@ export function AgentEditorView(props: {
         </div>
       </header>
       {error === '' ? null : <Alert type="error" showIcon message={error} />}
-      <div className={styles.editorGrid}>
+      {/* 并写两个类，与组建小队那张表同一档版式（`topos-agent-runtime` D6）。 */}
+      <div className={`${styles.builderGrid} ${styles.editorGrid}`} data-builder-grid="agent">
         <div className={styles.formColumn}>
           <label>
             显示名称

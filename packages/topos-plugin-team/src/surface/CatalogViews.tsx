@@ -6,11 +6,7 @@ import type { AgentProfile } from '../agent-profile.js';
 import { AgentBadge, AgentFace } from './AgentBadge.js';
 import type { LocalAgentProvider } from '../agent-profile.js';
 import { AgentAvatar } from '@topos/ui/agent.js';
-import {
-  teamEditable,
-  type CollaborationExpert,
-  type CollaborationTeam,
-} from './CollaborationPane.js';
+import { teamEditable, type CollaborationTeam } from './CollaborationPane.js';
 import type { AgentChoice } from './TeamBuilder.js';
 import styles from './collaboration-pane.module.css';
 
@@ -46,69 +42,38 @@ function teamRuntimeText(runtime?: string): string {
   return 'Topos 内置';
 }
 
+/**
+ * **Agent 页下面那一节：本工作区自己创建的 Agent**（`topos-agent-runtime` D5）。
+ *
+ * 它此前是一整页（「管理 Agent」那一档），自带标题头与「添加 Agent」。现在标题头与
+ * 那枚按钮都归 Agent 页一处出——同一份内容同一时刻只出现一次，而那一页上还有一节
+ * 成品包，两个「添加 Agent」会让用户猜它们各添到哪儿去。
+ *
+ * **只列本工作区自己配的那些**：装进来的 Agent 包在上面那一节（`agentCatalog`），
+ * 同一位在一屏上出现两次，用户读不出那是同一位还是两位。
+ */
 export function AgentCatalogView(props: {
   readonly profiles: readonly AgentProfile[];
-  readonly experts: readonly CollaborationExpert[];
-  readonly onRemote: () => void;
-  readonly onCustom: () => void;
   readonly onEdit: (profile: AgentProfile) => void;
   readonly onDelete: (profile: AgentProfile) => Promise<void>;
 }) {
   const [deleting, setDeleting] = useState<AgentProfile>();
   const [busy, setBusy] = useState(false);
-  const rows: readonly AgentRow[] = [
-    ...props.profiles.map((profile) => ({
-      id: profile.id,
-      avatarId: profile.expert,
-      name: profile.displayName,
-      description: profile.description,
-      runtime: profile.runtime.kind,
-      ...(profile.runtime.kind === 'local-cli' ? { provider: profile.runtime.provider } : {}),
-      ...(profile.runtime.kind === 'local-cli' && profile.runtime.version !== undefined
-        ? { version: profile.runtime.version }
-        : {}),
-      builtin: false,
-      profile,
-    })),
-    ...props.experts.map((expert) => ({
-      id: expert.id,
-      avatarId: expert.id,
-      name: expert.displayName ?? expert.id,
-      description: expert.description ?? 'Topos 内置 Agent',
-      runtime: 'topos' as const,
-      builtin: true,
-    })),
-  ];
-  const localCount = rows.filter((row) => row.runtime === 'local-cli').length;
-  const remoteCount = rows.filter((row) => row.runtime === 'a2a').length;
+  const rows: readonly AgentRow[] = props.profiles.map((profile) => ({
+    id: profile.id,
+    avatarId: profile.expert,
+    name: profile.displayName,
+    description: profile.description,
+    runtime: profile.runtime.kind,
+    ...(profile.runtime.kind === 'local-cli' ? { provider: profile.runtime.provider } : {}),
+    ...(profile.runtime.kind === 'local-cli' && profile.runtime.version !== undefined
+      ? { version: profile.runtime.version }
+      : {}),
+    builtin: false,
+    profile,
+  }));
   return (
-    <section className={styles.view} data-collaboration-view="agents">
-      <header className={styles.pageHead}>
-        <div>
-          <h2>Agent</h2>
-          <p>创建可复用的工作角色，并为每个角色选择本机或远程运行环境。</p>
-        </div>
-        <div className={styles.actions}>
-          <Button onClick={props.onRemote}>连接远程</Button>
-          <Button type="primary" icon={<Plus size={14} />} onClick={props.onCustom}>
-            添加 Agent
-          </Button>
-        </div>
-      </header>
-      <div className={styles.stats}>
-        <span>
-          <strong>{rows.length}</strong>全部 Agent
-        </span>
-        <span>
-          <strong>{rows.length}</strong>当前可用
-        </span>
-        <span>
-          <strong>{localCount}</strong>本机运行
-        </span>
-        <span>
-          <strong>{remoteCount}</strong>远程服务
-        </span>
-      </div>
+    <div data-collaboration-view="agents">
       <div className={`${styles.agentGrid} ${styles.tableHead}`}>
         <span>Agent</span>
         <span>运行环境</span>
@@ -131,7 +96,7 @@ export function AgentCatalogView(props: {
             />
             <b>
               {row.name}
-              <small>{row.builtin ? '内置 Agent' : '自定义 Agent'}</small>
+              <small>本工作区</small>
             </b>
           </span>
           <span>
@@ -177,7 +142,9 @@ export function AgentCatalogView(props: {
         </div>
       ))}
       {rows.length === 0 ? (
-        <div className={styles.empty}>还没有 Agent。先配置一个 Agent 运行时，再添加 Agent。</div>
+        <div className={styles.empty}>
+          这个工作区还没有自建 Agent。先配置一个 Agent 运行时，再添加 Agent。
+        </div>
       ) : null}
       <Modal
         title={`删除 ${deleting?.displayName ?? 'Agent'}？`}
@@ -202,9 +169,9 @@ export function AgentCatalogView(props: {
           }
         }}
       >
-        <p>将移除该工作区中的角色与运行环境绑定。既有任务和会话记录不会被删除。</p>
+        <p>将移除该工作区中的角色与运行时绑定。既有任务和会话记录不会被删除。</p>
       </Modal>
-    </section>
+    </div>
   );
 }
 

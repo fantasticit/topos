@@ -41,14 +41,27 @@ describe('智能体页面', () => {
   it('可用状态使用紧凑 Tag，不被行内 span 布局拉伸', async () => {
     render(
       <CollaborationPane
-        service={service}
+        service={{
+          ...service,
+          listAgents: vi.fn(async () => [
+            {
+              id: 'reviewer',
+              expert: 'reviewer',
+              displayName: '代码评审员',
+              description: '复核改动',
+              instructions: '只报阻断问题',
+              tools: [],
+              writable: true,
+              runtime: { kind: 'topos' as const },
+            },
+          ]),
+        }}
         workspaceId="w1"
         experts={[]}
         agentIdentities={[{ id: 'member-a', displayName: '成员甲' }]}
         teams={[]}
       />,
     );
-    await userEvent.click(screen.getByRole('button', { name: '管理 Agent' }));
     await screen.findByText('可用');
     const sheet = readFileSync(
       path.resolve(
@@ -138,7 +151,7 @@ describe('智能体页面', () => {
       );
 
     expect(labelsOf('协作中心')).toEqual(['Agent', 'Agent 小队']);
-    expect(labelsOf('运行环境')).toEqual(['Agent 运行时', '管理 Agent']);
+    expect(labelsOf('运行环境')).toEqual(['Agent 运行时']);
     expect(screen.queryByRole('button', { name: '项目群聊' })).toBeNull();
   });
 
@@ -188,7 +201,6 @@ describe('智能体页面', () => {
     await user.hover(screen.getByRole('button', { name: 'Agent 小队' }));
     expect(await screen.findByRole('tooltip', { name: 'Agent 小队' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: '管理 Agent' }));
     expect(screen.getByRole('heading', { name: 'Agent' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '添加 Agent' })).toBeTruthy();
 
@@ -304,7 +316,6 @@ describe('智能体页面', () => {
     );
 
     await waitFor(() => expect(catalogService.listAgents).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: '管理 Agent' }));
     await waitFor(() =>
       expect(document.querySelector('[data-agent-product-icon="claude"]')).not.toBeNull(),
     );
@@ -420,7 +431,6 @@ describe('智能体页面', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: '管理 Agent' }));
     expect(screen.queryByRole('button', { name: '内置评审 更多操作' })).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Claude Code 更多操作' }));
     await user.click(await screen.findByRole('menuitem', { name: '编辑 Agent' }));
@@ -489,7 +499,6 @@ describe('智能体页面', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: '管理 Agent' }));
     await user.click(await screen.findByRole('button', { name: 'Claude Code 更多操作' }));
     await user.click(await screen.findByRole('menuitem', { name: '删除 Agent' }));
     await user.click(screen.getByRole('button', { name: '确认删除' }));
@@ -1027,7 +1036,6 @@ describe('按运行时创建 Agent（UX-21）', () => {
         runtimes={runtimes}
       />,
     );
-    await userEvent.click(await screen.findByRole('button', { name: '管理 Agent' }));
     await userEvent.click(await screen.findByRole('button', { name: /添加 Agent/ }));
     await screen.findByRole('combobox', { name: '运行时' });
   }
@@ -1172,7 +1180,6 @@ describe('Agent 工作目录（UX-22）', () => {
         runtimes={RUNTIMES}
       />,
     );
-    await userEvent.click(await screen.findByRole('button', { name: '管理 Agent' }));
     await userEvent.click(await screen.findByRole('button', { name: /添加 Agent/ }));
     await screen.findByRole('combobox', { name: '运行时' });
   }
@@ -1304,7 +1311,6 @@ describe('工作目录用系统选择器选', () => {
         {...(pickFolder === undefined ? {} : { onPickFolder: pickFolder })}
       />,
     );
-    await userEvent.click(await screen.findByRole('button', { name: '管理 Agent' }));
     await userEvent.click(await screen.findByRole('button', { name: /添加 Agent/ }));
     await screen.findByRole('combobox', { name: '运行时' });
     await userEvent.click(screen.getByRole('combobox', { name: '运行时' }));
@@ -1425,42 +1431,6 @@ describe('宿主递进来的两块内容', () => {
     await userEvent.click(screen.getByRole('button', { name: /Agent 运行时/ }));
 
     expect(shellClassesOf(screen.getByTestId('external-slot'))).toContain(reference);
-  });
-});
-
-/**
- * **「本工作区的 Agent」列表收进「运行环境」那一组。**
- *
- * 用户原话：「这个应该收到 运行环境下 管理 Agent」。理由在屏幕上看得见——那张表的
- * 主干是「运行环境」一列（本机 2.1.269 / codex-cli / Topos 内置），它说的就是
- * 「这个角色跑在哪」；而「Agent」那一档摆的是装进来的成品包。两类东西同名同屏，
- * 上一版靠两个小标题分，仍然要读完才分得清。
- */
-describe('Agent 那一档与运行环境那一组', () => {
-  it('「Agent」那一档只摆装进来的目录，不再摆本工作区的 Agent 列表', () => {
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[]}
-        agentCatalog={<div data-testid="catalog-slot" />}
-      />,
-    );
-
-    expect(screen.getByTestId('catalog-slot')).not.toBeNull();
-    expect(document.querySelector('[data-collaboration-view="agents"]')).toBeNull();
-  });
-
-  it('「管理 Agent」在运行环境那一组里，点开才是本工作区的 Agent 列表', async () => {
-    render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
-
-    const entry = screen.getByRole('button', { name: /管理 Agent/ });
-    expect(entry.closest('nav')?.getAttribute('aria-label')).toBe('运行环境');
-
-    await userEvent.click(entry);
-
-    expect(document.querySelector('[data-collaboration-view="agents"]')).not.toBeNull();
   });
 });
 
@@ -1895,8 +1865,8 @@ describe('Agent 小队目录：宿主递进来的那块', () => {
  * **「Agent」那一档也要有标题与一句说明**（用户点名照「Agent 小队」那一档办）。
  *
  * 它此前只是把宿主递进来的那份目录裸摆出来：一屏卡片，没有一句话说这是什么、
- * 与隔壁「管理 Agent」有什么不同。而这一屏上「Agent」这个词出现在两处
- * （装进来的成品包 / 本工作区自配的角色），没有标题时它们只能靠用户自己猜。
+ * 与下面那一节有什么不同。而这一页上「Agent」这个词落在两节上
+ * （装进来的成品包 / 本工作区自建的角色），没有标题时它们只能靠用户自己猜。
  *
  * 判据落在**结构**上：这一档有没有与自有视图同一形态的标题头（`h2` + 一句 `p`），
  * 不判那句话写了什么——文案机检不许断言。
@@ -1921,4 +1891,139 @@ it('「Agent」那一档有标题与说明，与「Agent 小队」同一形态',
   expect(head).toBeInstanceOf(HTMLElement);
   expect((head?.querySelector('h2')?.textContent ?? '').trim().length).toBeGreaterThan(0);
   expect((head?.querySelector('p')?.textContent ?? '').trim().length).toBeGreaterThan(0);
+});
+
+/**
+ * **Agent 页同时装成品包与本工作区自建的 Agent**（`topos-agent-runtime` D5）。
+ *
+ * 这是一次**有意的反转**：上一轮刚把「本工作区的 Agent」那份列表从这一页收进
+ * 「管理 Agent」那一档，本轮把它收回来。理由写在 `design.md` D5——把自建 Agent 收进
+ * 「运行环境」那一组，等于说「一个 Agent 是一种运行环境」，而它不是：运行环境是
+ * Claude Code / Codex 这些**进程**，一个 Agent 是**角色**，角色挑一个运行环境来跑。
+ *
+ * **两者靠操作入口在不在场分**，不靠颜色（`rules/ux-design-principles.md` §2）：
+ * 成品包的正文住在包里、`agent.save` 只写 `<ws>/agents/`，改不动也删不掉。
+ */
+describe('Agent 页：成品包与本工作区两节', () => {
+  const workspaceAgent = {
+    id: 'reviewer',
+    expert: 'reviewer',
+    displayName: '代码评审员',
+    description: '复核改动',
+    instructions: '只报阻断问题',
+    tools: [],
+    writable: true,
+    runtime: { kind: 'local-cli' as const, provider: 'codex' as const, command: '/opt/bin/codex' },
+  };
+  const withAgent: CollaborationService = {
+    ...service,
+    listAgents: vi.fn(async () => [workspaceAgent]),
+  };
+
+  it('运行环境那一组只剩「Agent 运行时」一格', () => {
+    render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
+
+    const labels = [
+      ...screen.getByRole('navigation', { name: '运行环境' }).querySelectorAll('button'),
+    ].map((node) => node.getAttribute('aria-label'));
+
+    expect(labels).toEqual(['Agent 运行时']);
+  });
+
+  it('两节同屏：上节是宿主递来的成品包，下节是本工作区自建的', async () => {
+    render(
+      <CollaborationPane
+        service={withAgent}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        agentCatalog={<p data-testid="agent-catalog">成品包</p>}
+      />,
+    );
+
+    expect(screen.getByTestId('agent-catalog')).toBeInstanceOf(HTMLElement);
+    await waitFor(() =>
+      expect(document.querySelector('[data-agent-catalog-id="reviewer"]')).toBeInstanceOf(
+        HTMLElement,
+      ),
+    );
+    expect(document.querySelector('[data-agent-section="package"]')).toBeInstanceOf(HTMLElement);
+    expect(document.querySelector('[data-agent-section="workspace"]')).toBeInstanceOf(HTMLElement);
+  });
+
+  /** **不给即上节整个不出现**，下节与「添加 Agent」照常在，不是一片空白。 */
+  it('宿主不给成品包目录时，上节整个不出现', async () => {
+    render(<CollaborationPane service={withAgent} workspaceId="w1" experts={[]} teams={[]} />);
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-agent-catalog-id="reviewer"]')).toBeInstanceOf(
+        HTMLElement,
+      ),
+    );
+    expect(document.querySelector('[data-agent-section="package"]')).toBeNull();
+    expect(screen.getByRole('button', { name: /添加 Agent/ })).toBeInstanceOf(HTMLElement);
+  });
+
+  it('「添加 Agent」就在 Agent 页的标题头上，点开是创建表单', async () => {
+    const user = userEvent.setup();
+    render(<CollaborationPane service={withAgent} workspaceId="w1" experts={[]} teams={[]} />);
+
+    await user.click(await screen.findByRole('button', { name: /添加 Agent/ }));
+
+    expect(await screen.findByRole('combobox', { name: '运行时' })).toBeInstanceOf(HTMLElement);
+  });
+
+  /**
+   * **取消之后回到 Agent 页，不落在一片空白上。**
+   * 「管理 Agent」那一档撤了，从前那条回去的路指向的是一个不存在的视图。
+   */
+  it('表单取消之后回到 Agent 页', async () => {
+    const user = userEvent.setup();
+    render(<CollaborationPane service={withAgent} workspaceId="w1" experts={[]} teams={[]} />);
+
+    await user.click(await screen.findByRole('button', { name: /添加 Agent/ }));
+    // antd 会在两个汉字之间插一个空格，可访问名是「取 消」。
+    await user.click(screen.getByRole('button', { name: /取\s*消/ }));
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-collaboration-view="catalog"]')).toBeInstanceOf(
+        HTMLElement,
+      ),
+    );
+  });
+});
+
+/**
+ * **两张表单共用同一档两栏版式**（`topos-agent-runtime` D6）。
+ *
+ * **CSS Module 的 `composes` 在用例环境里看不见**（vitest 只发桩类名，`composes` 不被
+ * 解析），因此守这条的办法是**并写两个类**：一枚共用的版式类，加各自那点差异。
+ * 判据落在「两个栅格元素身上有且只有一枚共同的类」——类名叫什么可以改，
+ * 「两张表单版式各写一套」不可以。
+ */
+describe('两张表单的版式', () => {
+  function gridTokensOf(selector: string): ReadonlySet<string> {
+    const grid = document.querySelector(selector);
+    if (!(grid instanceof HTMLElement)) {
+      throw new Error(`找不到栅格：${selector}`);
+    }
+    return new Set([...grid.classList]);
+  }
+
+  it('Agent 表单与组建小队表单身上带着同一枚版式类', async () => {
+    const user = userEvent.setup();
+    const probe = render(
+      <CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />,
+    );
+    await user.click(await screen.findByRole('button', { name: /添加 Agent/ }));
+    const agent = gridTokensOf('[data-builder-grid="agent"]');
+    probe.unmount();
+
+    render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+    await user.click(screen.getByRole('button', { name: '组建 Agent 小队' }));
+    const team = gridTokensOf('[data-builder-grid="team"]');
+
+    expect([...agent].filter((one) => team.has(one))).toHaveLength(1);
+  });
 });

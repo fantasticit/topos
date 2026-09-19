@@ -65,7 +65,7 @@ export interface CollaborationAgentIdentity {
   readonly displayName: string;
 }
 
-type CollaborationView = 'catalog' | 'agents' | 'teams' | 'external' | 'custom' | 'team-builder';
+type CollaborationView = 'catalog' | 'teams' | 'external' | 'custom' | 'team-builder';
 
 const COORDINATOR: CollaborationExpert = {
   id: 'topos-coordinator',
@@ -281,7 +281,7 @@ export function CollaborationPane(props: {
   };
   let navView: CollaborationView = view;
   if (view === 'custom') {
-    navView = 'agents';
+    navView = 'catalog';
   } else if (view === 'team-builder') {
     navView = 'teams';
   }
@@ -341,16 +341,6 @@ export function CollaborationPane(props: {
               label="Agent 运行时"
               onClick={() => setView('external')}
             />
-            {/*
-             * 本工作区自配的那些角色归这里：那张表的主干就是「运行环境」一列
-             * （本机某个版本 / 内置），它说的正是**这个角色跑在哪**。
-             */}
-            <NavButton
-              active={navView === 'agents'}
-              icon={Robot}
-              label="管理 Agent"
-              onClick={() => setView('agents')}
-            />
           </nav>
           <button
             className={styles.settingsButton}
@@ -374,50 +364,66 @@ export function CollaborationPane(props: {
           {view === 'catalog' ? (
             <section className={styles.view} data-collaboration-view="catalog">
               {/*
-               * **标题头由这一屏出，不由宿主那块目录出。**
+               * **这一页同时装两类 Agent，分成两节**（`topos-agent-runtime` D5）。
                *
-               * 「Agent」这个词在这一屏上落在两处：这一档是装进来的成品包，
-               * 「管理 Agent」那一档是本工作区自配的角色。没有这一句时两者只能靠
-               * 用户自己猜——而宿主那块目录是通用的，它不知道自己此刻被摆在哪一档下面。
+               * 这是一次有意的反转：上一轮刚把下面那份列表收进「管理 Agent」那一档，
+               * 本轮收回来。把自建 Agent 归进「运行环境」那一组，等于说「一个 Agent
+               * 是一种运行环境」——它不是。运行环境是 Claude Code / Codex 这些**进程**，
+               * 一个 Agent 是**角色**，角色挑一个运行环境来跑。
+               *
+               * **两者靠操作入口在不在场分**，不靠颜色：成品包的正文住在包里，
+               * `agent.save` 只写 `<ws>/agents/`，改不动也删不掉，那一节卡上因此不摆
+               * 编辑与删除。**标题头与「添加 Agent」只有一处**，造出来的东西永远落在
+               * 下面那一节。
                */}
               <header className={styles.pageHead}>
                 <div>
                   <h2>Agent</h2>
-                  <p>随应用与插件提供的现成 Agent，点开可查看能力并直接开一件任务。</p>
+                  <p>随应用提供的现成 Agent，以及这个工作区自己创建的 Agent。</p>
                 </div>
+                <Button
+                  type="primary"
+                  icon={<Plus size={14} />}
+                  onClick={() => {
+                    setEditingAgent(undefined);
+                    setView('custom');
+                  }}
+                >
+                  添加 Agent
+                </Button>
               </header>
-              {props.agentCatalog}
+              {/* **宿主不给即上节整个不出现**，下节与「添加 Agent」照常在。 */}
+              {props.agentCatalog === undefined ? null : (
+                <section data-agent-section="package">
+                  <h3 className={styles.subhead}>
+                    随应用提供<small>点开可查看能力并直接开一件任务</small>
+                  </h3>
+                  {props.agentCatalog}
+                </section>
+              )}
+              <section data-agent-section="workspace">
+                <h3 className={styles.subhead}>
+                  本工作区<small>可改运行时与权限，可删除</small>
+                </h3>
+                <AgentCatalogView
+                  profiles={profiles}
+                  onEdit={(profile) => {
+                    setEditingAgent(profile);
+                    setView('custom');
+                  }}
+                  onDelete={async (profile) => {
+                    setError('');
+                    try {
+                      await props.service.removeAgent(props.workspaceId, profile.id);
+                      await load();
+                    } catch (reason) {
+                      setError(reason instanceof Error ? reason.message : String(reason));
+                      throw reason;
+                    }
+                  }}
+                />
+              </section>
             </section>
-          ) : null}
-          {view === 'agents' ? (
-            <AgentCatalogView
-              profiles={profiles}
-              /*
-               * **这一档只列本工作区自己配的那些，外加主协调 Agent。**
-               * 装进来的 Agent 包在「Agent」那一档（`agentCatalog`）——同一位在一屏上
-               * 出现两次，用户读不出那是同一位还是两位。
-               */
-              experts={[COORDINATOR]}
-              onRemote={() => setView('external')}
-              onCustom={() => {
-                setEditingAgent(undefined);
-                setView('custom');
-              }}
-              onEdit={(profile) => {
-                setEditingAgent(profile);
-                setView('custom');
-              }}
-              onDelete={async (profile) => {
-                setError('');
-                try {
-                  await props.service.removeAgent(props.workspaceId, profile.id);
-                  await load();
-                } catch (reason) {
-                  setError(reason instanceof Error ? reason.message : String(reason));
-                  throw reason;
-                }
-              }}
-            />
           ) : null}
           {view === 'teams' ? (
             <TeamCatalogView
@@ -472,13 +478,13 @@ export function CollaborationPane(props: {
                 service={props.service}
                 onClose={() => setRemote(false)}
                 /*
-                 * 存成功之后**落到「管理 Agent」那一档**：新接进来的这一位就列在那儿。
+                 * 存成功之后**落到 Agent 页**：新接进来的这一位就列在「本工作区」那一节。
                  * 停在原地的话，用户看着弹窗关掉，而屏幕上没有一处说得出它去了哪。
                  */
                 onSaved={() => {
                   setRemote(false);
                   void load();
-                  setView('agents');
+                  setView('catalog');
                 }}
               />
             </div>
@@ -493,7 +499,7 @@ export function CollaborationPane(props: {
               {...(props.runtimes === undefined ? {} : { runtimes: props.runtimes })}
               {...(props.onPickFolder === undefined ? {} : { onPickFolder: props.onPickFolder })}
               onSaved={() => void load()}
-              onDone={() => setView('agents')}
+              onDone={() => setView('catalog')}
             />
           ) : null}
           {view === 'team-builder' ? (

@@ -210,51 +210,6 @@
   font-size: var(--fs-xs);
 }
 
-.discoveryNotice {
-  display: flex;
-  width: 100%;
-  min-height: 58px;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 15px;
-  border: 1px solid hsl(var(--tone-blue) / 0.32);
-  border-radius: var(--radius-card);
-  background: hsl(var(--tone-blue) / 0.08);
-  color: hsl(var(--foreground));
-  font: inherit;
-  text-align: left;
-}
-.discoveryNotice div {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-}
-.discoveryNotice div span {
-  color: hsl(var(--foreground) / 0.58);
-  font-size: var(--fs-xs);
-}
-.discoveryNotice > span {
-  color: hsl(var(--tone-blue));
-  font-size: var(--fs-xs);
-}
-.stats {
-  display: flex;
-  min-height: 74px;
-  align-items: center;
-  gap: 30px;
-  color: hsl(var(--foreground) / 0.56);
-  font-size: var(--fs-xs);
-}
-.stats span {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-}
-.stats strong {
-  color: hsl(var(--foreground));
-  font-size: var(--fs-xl);
-}
 .agentGrid {
   display: grid;
   grid-template-columns: minmax(210px, 1.25fr) minmax(150px, 0.8fr) minmax(180px, 1fr) 82px 36px;
@@ -351,71 +306,9 @@
   color: hsl(var(--tone-indigo));
 }
 
-.loading {
-  display: flex;
-  min-height: 280px;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: hsl(var(--foreground) / 0.55);
-}
-.scanSummary {
-  display: flex;
-  min-height: 60px;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid hsl(var(--border));
-}
-.scanSummary > span {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: hsl(var(--tone-green) / 0.18);
-  color: hsl(var(--tone-green));
-}
-.scanSummary div {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.scanSummary small,
-.runtimeRow span {
-  color: hsl(var(--foreground) / 0.5);
-}
 .subhead {
   margin: 22px 0 8px;
   font-size: var(--fs-sm);
-}
-.runtimeRow {
-  display: grid;
-  min-height: 64px;
-  grid-template-columns: 36px minmax(0, 1fr) 100px auto;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border-bottom: 1px solid hsl(var(--border));
-}
-.runtimeRow > div {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-}
-.runtimeRow > div span {
-  overflow: hidden;
-  font-size: var(--fs-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.verified {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: hsl(var(--tone-green)) !important;
-  font-size: var(--fs-xs);
 }
 .safetyNote {
   display: flex;
@@ -439,11 +332,46 @@
   text-align: center;
 }
 
-.remoteGrid,
-.editorGrid {
+/*
+ * **两张「建一个东西」的表单共用的那一档版式**（`topos-agent-runtime` D6）：
+ * 创建 / 编辑 Agent 与组建 Agent 小队。左列一列到底装表单并自己滚，右列装辅助面板。
+ *
+ * **不用 `composes`**：CSS Module 的 `composes` 在用例环境里看不见（vitest 只发桩类名，
+ * 它不被解析），于是「两处共用同一档版式」这条性质断言不到。两个组件各自**并写两个类**
+ * ——这一枚出共通的那几条，各自那一枚只出自己那点差异。
+ */
+.builderGrid {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  gap: 24px;
+}
+/* 同理，两张表单的外壳也共用一枚：整屏高、自己不滚，滚的是列。 */
+.builderView {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  flex-direction: column;
+  overflow: hidden;
+}
+.builderView .pageHead {
+  flex: 0 0 auto;
+}
+.remoteGrid {
   display: grid;
   grid-template-columns: minmax(360px, 1fr) minmax(260px, 0.72fr);
   gap: 34px;
+}
+.editorGrid {
+  grid-template-columns: minmax(360px, 1fr) minmax(260px, 0.72fr);
+}
+/* 左列自己滚，与小队表单那一侧（`.teamInfo`）同一形态。 */
+.editorGrid .formColumn {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 24px;
 }
 .formColumn {
   display: flex;
@@ -696,26 +624,11 @@
  * 右列上下两块装「小队成员」与「可添加的 Agent」。
  */
 .teamBuilderGrid {
-  display: grid;
-  min-height: 0;
-  flex: 1;
   grid-template-columns: minmax(320px, 1.05fr) minmax(320px, 1.15fr);
   grid-template-rows: minmax(0, 1.4fr) minmax(180px, 1fr);
-  gap: 24px;
 }
 .teamBuilderGrid .teamInfo {
   grid-row: 1 / -1;
-}
-.teamBuilderView {
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  box-sizing: border-box;
-  flex-direction: column;
-  overflow: hidden;
-}
-.teamBuilderView .pageHead {
-  flex: 0 0 auto;
 }
 .teamInfo {
   display: flex;
@@ -1490,11 +1403,6 @@
   .actions {
     flex-wrap: wrap;
   }
-  .stats {
-    flex-wrap: wrap;
-    gap: 14px 22px;
-    padding-block: 14px;
-  }
   .agentGrid {
     grid-template-columns: minmax(160px, 1fr) 78px 32px;
   }
@@ -1596,7 +1504,7 @@
  */
 /*
  * **内边距不写在这里**：这一档的壳并着写 `view` 与这一个类
- * （`CollaborationPane.tsx`，与 `.teamBuilderView` 同一形态），留白只由 `.view` 定义一处。
+ * （`CollaborationPane.tsx`，与 `.builderView` 同一形态），留白只由 `.view` 定义一处。
  * 不用 `composes` 是因为用例环境不处理它——样式表里合成了，测试侧看到的仍是一个裸类名，
  * 「外来那块与自家那块版式不同」这件事就没人守得住。
  */
