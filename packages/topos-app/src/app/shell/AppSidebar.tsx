@@ -39,6 +39,7 @@ import {
   type PrimaryNavId,
 } from '../routing/nav.js';
 import nav from './nav-item.module.css';
+import { TaskCountsLabel, TaskListEmpty } from './SidebarTaskLabel.js';
 import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 import { SidebarTooltip } from './SidebarTooltip.js';
 
@@ -56,6 +57,13 @@ const NAV_LABELS: Record<PrimaryNavId, string> = {
 
 export function AppSidebar(props: {
   readonly additionalNav?: readonly { id: MainRoute; title: string; icon: ReactNode }[];
+  /**
+   * **宿主首轮拉取还没回话。**
+   *
+   * 不给即当作已经回过话了（用例与预览页那些直接渲染侧栏的调用点走的就是这一档）。
+   * 它唯一的作用是让「工作区 · 任务」那一行别把"还没问过"写成"一个都没有"。
+   */
+  readonly loading?: boolean;
   readonly state: AppState;
   readonly dispatch: (action: AppAction) => void;
   readonly workspaces: readonly ListedWorkspace[];
@@ -89,6 +97,7 @@ export function AppSidebar(props: {
   const [phaseFilter, setPhaseFilter] = useState<'all' | UiSession['phase']>('all');
   const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
   const collapsed = state.sidebarCollapsed;
+  const loading = props.loading === true;
   const sidebarShortcut = shortcutLabel(state.appShortcuts.toggleSidebar);
   const newTaskShortcut = shortcutLabel(state.appShortcuts.newTask);
   const paletteShortcut = shortcutLabel(state.appShortcuts.openCommandPalette);
@@ -285,8 +294,8 @@ export function AppSidebar(props: {
                 onOpenChange={setCollapsedTasksOpen}
                 content={
                   <div className={styles.collapsedTasks} data-collapsed-task-list="true">
-                    {hasNoWorkspaceContent(sessions, props.workspaces) ? (
-                      <div className={styles.sectionTitle}>还没有任务</div>
+                    {loading || hasNoWorkspaceContent(sessions, props.workspaces) ? (
+                      <TaskListEmpty loading={loading} />
                     ) : (
                       <SidebarWorkspaceGroups
                         workspaces={props.workspaces}
@@ -330,19 +339,28 @@ export function AppSidebar(props: {
             {collapsed ? null : (
               <>
                 <section className={styles.section}>
-                  <div className={styles.sectionTitle}>
+                  {/*
+                   * **节头吸在滚动区顶上**（样式在 `.sectionTitle`）：它带着展开/收起、
+                   * 新建工作区、筛选三个控件，滚走等于这三样要先滚回去才够得着。
+                   */}
+                  <div className={styles.sectionTitle} data-task-section-head="true">
                     <Button
                       type="text"
                       htmlType="button"
                       className={styles.sectionToggle ?? ''}
                       data-task-section-toggle="true"
+                      data-loading={String(loading)}
                       aria-expanded={!tasksCollapsed}
+                      aria-busy={loading}
                       onClick={() => setTasksCollapsed((current) => !current)}
                     >
-                      <span>
-                        工作区 ({props.workspaces.length}) · 任务 ({matched.length}
-                        {phaseFilter === 'all' ? '' : `/${String(state.sessions.length)}`})
-                      </span>
+                      {/* 「还没问过」与「问过了确实是空」为什么必须分开，见 `SidebarTaskLabel`。 */}
+                      <TaskCountsLabel
+                        loading={loading}
+                        workspaces={props.workspaces.length}
+                        matched={matched.length}
+                        total={phaseFilter === 'all' ? undefined : state.sessions.length}
+                      />
                       <CaretDown
                         size={14}
                         className={tasksCollapsed ? styles.sectionChevronCollapsed : undefined}

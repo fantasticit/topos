@@ -1,8 +1,7 @@
 import { libraryTaskHandler } from '@/app/composition/compose-library-task.js';
 import { WorkspaceHeader } from './AssistantWorkbar.js';
 import { AppComposerDock } from './AppComposerDock.js';
-import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
-import { activePluginSurfaces } from '@/app/routing/plugin-surfaces.js';
+import { usePluginNav } from '@/app/bootstrap/use-plugin-nav.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
 import { appearanceSnapshotOf, useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
@@ -193,6 +192,7 @@ export function AppWorkspace(props: AppProps) {
   }, []);
   useAppearanceSync(preferenceService, appearanceSnapshotOf(state), dispatch, appearanceFailed);
   const { wallpaper, surface } = useWorkspaceAppearance(state);
+  const pluginNav = usePluginNav(live.capabilities, live.bootstrapped, state.scheme);
   const sessions = titledSessions(
     live.connected ? live.sessions : state.sessions,
     live.transcripts,
@@ -478,11 +478,8 @@ export function AppWorkspace(props: AppProps) {
           onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
           sidebar={
             <AppSidebar
-              additionalNav={activePluginSurfaces(live.capabilities).map(({ id, title, icon }) => ({
-                id,
-                title,
-                icon: <PluginSurfaceIcon name={icon} />,
-              }))}
+              additionalNav={pluginNav}
+              loading={!live.bootstrapped}
               state={navigation.sidebarState}
               dispatch={dispatch}
               workspaces={workspaces}
