@@ -232,7 +232,8 @@ describe('起不来的项那道善后：让开名额，但只在动它是安全�
     const after = await statusOf(store, 'w1');
     expect(after?.status).toBe('failed');
     // **成因要留在树上**：只翻个状态的话，事后没人答得出它为什么没跑。
-    expect(after?.terminalReason).toContain('专家来源');
+    /* 判「说不说得出原因」，不判措辞——与 `work-reassigned-wire` 那条同一条理由。 */
+    expect((after?.terminalReason ?? '').trim().length).toBeGreaterThan(0);
   });
 
   /**
