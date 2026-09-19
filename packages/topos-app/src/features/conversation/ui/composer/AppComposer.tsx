@@ -258,8 +258,8 @@ function pickerMentionOf(
 
 function composerPlaceholder(hasTeamAgents: boolean): string {
   return hasTeamAgents
-    ? '输入任务描述；@ 引用 Agent 或文件，/ 调用技能与专家'
-    : '输入任务描述；@ 引用文件，/ 调用技能与专家';
+    ? '输入任务描述；@ 引用小队成员或文件，/ 调用技能与 Agent'
+    : '输入任务描述；@ 引用文件，/ 调用技能与 Agent';
 }
 
 function SendRefusal({ message }: { message: string | undefined }) {

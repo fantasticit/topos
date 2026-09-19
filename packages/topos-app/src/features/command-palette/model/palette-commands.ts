@@ -37,7 +37,7 @@ export interface CommandContext {
 const DESTINATIONS: readonly { readonly route: PaletteDestination; readonly label: string }[] = [
   { route: 'workspaces', label: '工作区' },
   { route: 'connectors', label: '插件' },
-  { route: 'expert-skills', label: '专家与技能' },
+  { route: 'expert-skills', label: 'Agent 与技能' },
   { route: 'library', label: '我的文件' },
 ];
 

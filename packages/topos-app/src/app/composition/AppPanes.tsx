@@ -541,7 +541,7 @@ function DormantSkillsNote(props: {
   }
   return (
     <div className={styles.dormantSkills} data-dormant-skills={String(count)}>
-      <span>另有 {count} 个技能由已安装的专家提供，召唤该专家后即可在对话中使用。</span>
+      <span>另有 {count} 个技能由已安装的 Agent 提供，召唤该 Agent 后即可在对话中使用。</span>
       {props.onOpenExperts === undefined ? null : (
         <Button
           type="link"
@@ -549,7 +549,7 @@ function DormantSkillsNote(props: {
           data-dormant-skills-open="true"
           onClick={props.onOpenExperts}
         >
-          查看专家
+          查看 Agent
         </Button>
       )}
     </div>
@@ -572,8 +572,8 @@ function summonTabs(
     Icon: typeof Robot;
     cards: readonly SummonCard[];
   }[] = [
-    { key: 'summon-experts', label: '专家', Icon: Robot, cards: summon.experts },
-    { key: 'summon-teams', label: '专家团', Icon: UsersThree, cards: summon.teams },
+    { key: 'summon-experts', label: 'Agent', Icon: Robot, cards: summon.experts },
+    { key: 'summon-teams', label: 'Agent 小队', Icon: UsersThree, cards: summon.teams },
   ];
   return buckets
     .filter((bucket) => bucket.cards.length > 0)

@@ -86,10 +86,10 @@ export function SummonCatalogPane(props: {
       {visible.length === 0 ? (
         <div data-summon-empty="true">
           <EmptyState
-            title={props.query.trim() === '' ? '还没有可用的专家' : '没有匹配的专家'}
+            title={props.query.trim() === '' ? '还没有可用的 Agent' : '没有匹配的 Agent'}
             description={
               props.query.trim() === ''
-                ? '安装专家包后，可在这里查看专家与专家团的能力说明。'
+                ? '安装 Agent 包后，可在这里查看 Agent 与 Agent 小队的能力说明。'
                 : '请调整搜索词，或切换到其他分类后重试。'
             }
           />
@@ -204,12 +204,12 @@ function SummonCardTile(props: {
       {card.removable === true && props.onRemove !== undefined ? (
         <RemoveControl
           id={card.id}
-          label={`${card.kind === 'expert' ? '专家' : '专家团'} ${card.id}`}
+          label={`${card.kind === 'expert' ? 'Agent' : 'Agent 小队'} ${card.id}`}
           scope="summon"
           message={
             card.source === 'package'
-              ? `删除后将卸载提供该内容的整个插件；同一插件提供的工具、命令、其他专家与专家团也会一并移除。已经载入的代码需要重新启动 ${BRAND_NAME} 才能彻底清除。`
-              : '删除后将从当前工作区移除这个专家团及其团章。此操作不会删除历史会话记录。'
+              ? `删除后将卸载提供该内容的整个插件；同一插件提供的工具、命令、其他 Agent 与 Agent 小队也会一并移除。已经载入的代码需要重新启动 ${BRAND_NAME} 才能彻底清除。`
+              : '删除后将从当前工作区移除这个 Agent 小队及其团章。此操作不会删除历史会话记录。'
           }
           onConfirm={() =>
             props.onRemove?.({ kind: card.kind, id: card.id }) ?? Promise.resolve(false)

@@ -77,8 +77,8 @@ export function CatalogTools(props: {
           <Input
             allowClear
             prefix={<MagnifyingGlass size={14} />}
-            placeholder={props.tab === 'skills' ? '搜索技能' : '搜索专家'}
-            aria-label={props.tab === 'skills' ? '搜索技能' : '搜索专家'}
+            placeholder={props.tab === 'skills' ? '搜索技能' : '搜索 Agent'}
+            aria-label={props.tab === 'skills' ? '搜索技能' : '搜索 Agent'}
             data-asset-search="true"
             value={props.query}
             onChange={(event) => {
@@ -153,7 +153,11 @@ function AssetGrid(props: {
   onRemove?: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined;
 }) {
   if (props.items.length === 0) {
-    const labels: Record<AssetKind, string> = { skill: '技能', expert: '专家', workflow: '工作流' };
+    const labels: Record<AssetKind, string> = {
+      skill: '技能',
+      expert: 'Agent',
+      workflow: '工作流',
+    };
     const label = labels[props.kind];
     return (
       <div data-testid="asset-empty" data-asset-empty={props.kind}>

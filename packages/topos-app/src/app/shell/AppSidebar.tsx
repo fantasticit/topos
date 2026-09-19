@@ -51,7 +51,7 @@ const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
   library: '我的文件',
-  'expert-skills': '专家与技能',
+  'expert-skills': 'Agent 与技能',
   catalog: '插件',
 };
 

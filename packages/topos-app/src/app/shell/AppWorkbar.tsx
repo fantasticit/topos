@@ -20,10 +20,10 @@ const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   assistants: '助理',
   workspaces: '工作区',
   library: '我的文件',
-  'expert-skills': '专家与技能',
+  'expert-skills': 'Agent 与技能',
   connectors: '插件',
   'external-agents': '外部 Agent',
-  workflows: '专家与技能',
+  workflows: 'Agent 与技能',
 };
 
 /**

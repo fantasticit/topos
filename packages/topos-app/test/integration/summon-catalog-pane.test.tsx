@@ -123,7 +123,7 @@ describe('卡片', () => {
   async function openExperts(port: SummonPort = portOf()) {
     const user = userEvent.setup();
     const view = render(<ConnectorsPane skills={[]} teams={[]} summon={port} />);
-    await user.click(view.getByText('专家'));
+    await user.click(view.getByText('Agent'));
     return { user, view };
   }
 
@@ -140,7 +140,7 @@ describe('卡片', () => {
         onRemoveSummon={onRemoveSummon}
       />,
     );
-    await user.click(view.getByText('专家'));
+    await user.click(view.getByText('Agent'));
 
     expect(document.querySelector('[data-summon-remove="builtin-designer"]')).toBeNull();
     await user.click(document.querySelector('[data-summon-remove="ui-designer"]') as HTMLElement);
@@ -270,7 +270,7 @@ describe('分类页签从数据派生', () => {
     const view = render(
       <ConnectorsPane skills={[]} teams={[]} summon={portOf({ experts: cards })} />,
     );
-    await user.click(view.getByText('专家'));
+    await user.click(view.getByText('Agent'));
     await waitFor(() => {
       if (view.container.querySelector('[data-summon-category]') === null) {
         throw new Error('分类还没渲染');
@@ -312,7 +312,7 @@ describe('分类页签从数据派生', () => {
         summon={portOf({ experts: [{ ...DESIGNER, category: undefined }] })}
       />,
     );
-    await user.click(view.getByText('专家'));
+    await user.click(view.getByText('Agent'));
 
     await waitFor(() => {
       expect(view.container.querySelector('[data-summon-card]')).not.toBeNull();
@@ -356,7 +356,7 @@ describe('详情弹窗', () => {
    */
   it('底部那条通栏点下去＝召唤他并带上 quickPrompts 第一条，且弹窗关掉', async () => {
     const onSummonTask = vi.fn();
-    const { user } = await openDetail(portOf(), '专家', 'ui-designer', onSummonTask);
+    const { user } = await openDetail(portOf(), 'Agent', 'ui-designer', onSummonTask);
 
     await user.click(document.querySelector('[data-summon-do]') as HTMLElement);
 
@@ -378,7 +378,7 @@ describe('详情弹窗', () => {
     const mute: SummonCard = { ...DESIGNER, quickPrompts: undefined };
     const { user } = await openDetail(
       portOf({ experts: [mute] }),
-      '专家',
+      'Agent',
       'ui-designer',
       onSummonTask,
     );
@@ -390,7 +390,7 @@ describe('详情弹窗', () => {
 
   it('「试试这样问我」点一下：同一次动作，只是换了这一句开场白', async () => {
     const onSummonTask = vi.fn();
-    const { user } = await openDetail(portOf(), '专家', 'ui-designer', onSummonTask);
+    const { user } = await openDetail(portOf(), 'Agent', 'ui-designer', onSummonTask);
 
     await user.click(
       (await waitFor(() => {
@@ -411,7 +411,7 @@ describe('详情弹窗', () => {
   it('不给召唤能力时那条通栏与「试试这样问我」都不摆——点了没反应比不摆更糟', async () => {
     const user = userEvent.setup();
     const view = render(<ConnectorsPane skills={[]} teams={[]} summon={portOf()} />);
-    await user.click(view.getByText('专家'));
+    await user.click(view.getByText('Agent'));
     await user.click(
       (await waitFor(() => {
         const node = view.container.querySelector('[data-summon-card="ui-designer"]');
@@ -432,7 +432,7 @@ describe('详情弹窗', () => {
   });
 
   it('专家团列得出成员，且主理人标得出来', async () => {
-    await openDetail(portOf(), '专家团', 'software-company');
+    await openDetail(portOf(), 'Agent 小队', 'software-company');
 
     const members = [...document.querySelectorAll('[data-summon-member]')].map((node) =>
       node.getAttribute('data-summon-member'),
@@ -462,7 +462,7 @@ describe('详情弹窗', () => {
         'data-analyst': { displayName: 'data-analyst', profession: 'data-analyst', role: 'leader' },
       },
     };
-    await openDetail(portOf({ teams: [flat] }), '专家团', 'software-company');
+    await openDetail(portOf({ teams: [flat] }), 'Agent 小队', 'software-company');
 
     const row = document.querySelector('[data-summon-member="data-analyst"]');
     expect(row).not.toBeNull();
@@ -470,7 +470,7 @@ describe('详情弹窗', () => {
   });
 
   it('单专家没有成员名单那一节——一位专家没有成员，摆一张空名单是编出来的', async () => {
-    await openDetail(portOf(), '专家', 'ui-designer');
+    await openDetail(portOf(), 'Agent', 'ui-designer');
 
     expect(document.querySelector('[data-summon-roster]')).toBeNull();
   });

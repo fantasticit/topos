@@ -24,6 +24,23 @@ module.exports = {
   },
   overrides: [
     {
+      /*
+       * **用例可以引 node 内建。** `node:*` 那道闸守的是**发出去的产物**——这个包跑在
+       * webview 里，`node:fs` 进了 bundle 就是一次运行时崩溃。用例不进产物，而
+       * 扫描式守卫（`test/package/user-facing-agent-copy.test.ts`）要读盘才做得了事。
+       *
+       * **只放开 `node:*` 这一条**，跨包那三个前缀照样拦着：用例引 `@topos/app`
+       * 会让这个包的测试面建立在它的消费者上，而那是反过来的。
+       */
+      files: ['test/**/*.{ts,tsx}'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          { patterns: ['@topos/app*', '@topos/host*', '@topos/cli*'] },
+        ],
+      },
+    },
+    {
       files: ['src/**/*.{ts,tsx}'],
       // 退化那一路住在这里，它必须拿得到静态方法本身。
       excludedFiles: ['src/shared/ui/app-statics.tsx'],
