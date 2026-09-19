@@ -96,7 +96,7 @@ async function removeSummon(
   if (listing === undefined || listing.removable !== true) {
     throw new HostError(
       'SUMMON_NOT_REMOVABLE',
-      `无法删除${kind === 'expert' ? '专家' : '专家团'} ${id}。它可能已被移除，或属于随应用提供的内置资产。请返回目录刷新后，只删除自行安装或创建的内容。`,
+      `无法删除${kind === 'expert' ? 'Agent' : 'Agent 小队'} ${id}。它可能已被移除，或属于随应用提供的内置资产。请返回目录刷新后，只删除自行安装或创建的内容。`,
     );
   }
   if (listing.source === 'package') {

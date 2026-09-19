@@ -543,7 +543,7 @@ export async function assertSummonCapable(
    */
   throw new HostError(
     'SUMMON_NEEDS_CAPABILITY',
-    '专家团需要「团队」与「工作项」两项能力才能协同工作，当前「团队」未启用。' +
+    'Agent 小队需要「团队」与「工作项」两项能力才能协同工作，当前「团队」未启用。' +
       '未启用时召唤只会得到主理人一人独立完成全部工作。' +
       '请打开「插件」页的「插件」页签，在「能力」一组中启用「团队」后重试。',
   );
@@ -560,7 +560,7 @@ export async function assertSummonable(
     return;
   }
   const available = bucket.map((one) => one.id);
-  const what = ref.kind === 'expert' ? '专家' : '专家团';
+  const what = ref.kind === 'expert' ? 'Agent' : 'Agent 小队';
   /*
    * 三段式（`rules/user-facing-copy.md`）：没有这个 → 为什么 → 下一步。
    * 第三段两种情形指向不同的位置，因为用户此刻该做的事本来就不同：一个都没装的

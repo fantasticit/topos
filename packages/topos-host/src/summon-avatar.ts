@@ -66,7 +66,7 @@ export async function readSummonAvatar(
   const packages = await kernelExpertPackagesOf(host);
   const found = packages.find((one) => one.manifest.id === id);
   if (found === undefined) {
-    throw new HostError('SUMMON_NOT_FOUND', `没有装着名为 ${id} 的专家包。`);
+    throw new HostError('SUMMON_NOT_FOUND', `没有装着名为 ${id} 的 Agent 包。`);
   }
   const segments = relative.split('/').filter((one) => one !== '' && one !== '.');
   if (segments.length === 0 || segments.some((one) => !isSafePathSegment(one))) {
