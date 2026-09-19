@@ -9,11 +9,22 @@
  * `--card`），一个字面量都不写——档位由 `data-tone` 从元素上给。
  */
 
+/*
+ * **页签线到正文那一笔与正文自己的间距同名**（`--space-tab-body`）。
+ *
+ * 此前这一档没有给 `.ant-tabs-nav` 定过 `margin-bottom`，吃的是 antd 缺省；
+ * 而正文这一层是 12px。于是同一个产品里，这一页的「线到内容」与插件那一页
+ * 不是一个数，用户两次点名的正是它。规则见 `rules/ux-design-principles.md`。
+ */
 .pane {
   display: flex;
   min-height: 100%;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-tab-body);
+}
+
+.tabs :global(.ant-tabs-nav) {
+  margin-bottom: var(--space-tab-body);
 }
 
 /*

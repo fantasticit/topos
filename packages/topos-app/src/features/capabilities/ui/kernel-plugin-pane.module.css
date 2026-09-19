@@ -12,7 +12,8 @@
 .wrap {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  /* 组头到卡片，与隔壁那一组同一笔——同一页上两组不该各有各的节奏。 */
+  gap: var(--space-tab-body);
   margin-bottom: 20px;
 }
 

@@ -16,8 +16,14 @@
   flex: 1;
 }
 
+/*
+ * **页签线到正文那一笔，与正文里第一段间距同名**（`--space-tab-body`）。
+ * 此前是 14px，而下面分组的组头到卡片是 12px、卡片之间是 16px——三段各写各的，
+ * 屏幕上读成「组头贴着线、又浮在卡片上方」。规则见
+ * `rules/ux-design-principles.md`，由 `test/package/tab-body-rhythm.test.ts` 守着。
+ */
 .pluginTabs :global(.ant-tabs-nav) {
-  margin-bottom: 14px;
+  margin-bottom: var(--space-tab-body);
 }
 
 .tabLabel {
