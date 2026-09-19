@@ -38,17 +38,6 @@ export async function loadWorkspaceAssets(
   };
 }
 
-export async function listTeams(
-  bridge: HostBridge,
-  scope: { workspaceId: string },
-): Promise<string[]> {
-  try {
-    return asTeamNames(await bridge.call('team.list', scope));
-  } catch {
-    return [];
-  }
-}
-
 /**
  * **选得动的团队，每次打开都重新取。**
  *
@@ -85,24 +74,6 @@ export async function listTeamOptions(
     };
   };
   return [...own.map((id) => choiceOf(id, false)), ...builtin.map((id) => choiceOf(id, true))];
-}
-
-/**
- * 一份团章的原文。
- *
- * **读不到给 `undefined`，不给空串**：空串会被上游当成"这个团队的团章是空的"，
- * 于是弹出一个空面板，而用户分不出是团章真的空着还是根本没读到。
- */
-export async function readTeamCharter(
-  bridge: HostBridge,
-  name: string,
-  workspaceId: string,
-): Promise<string | undefined> {
-  const raw = await bridge
-    .call('team.read', { name, ...(workspaceId === '' ? {} : { workspaceId }) })
-    .catch(() => undefined);
-  const body = (raw as { body?: unknown } | undefined)?.body;
-  return typeof body === 'string' ? body : undefined;
 }
 
 /**

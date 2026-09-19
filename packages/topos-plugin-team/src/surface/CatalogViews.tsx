@@ -6,7 +6,11 @@ import type { AgentProfile } from '../agent-profile.js';
 import { AgentBadge, AgentFace } from './AgentBadge.js';
 import type { LocalAgentProvider } from '../agent-profile.js';
 import { AgentAvatar } from '@topos/ui/agent.js';
-import type { CollaborationExpert, CollaborationTeam } from './CollaborationPane.js';
+import {
+  teamEditable,
+  type CollaborationExpert,
+  type CollaborationTeam,
+} from './CollaborationPane.js';
 import type { AgentChoice } from './TeamBuilder.js';
 import styles from './collaboration-pane.module.css';
 
@@ -253,6 +257,17 @@ export function TeamCatalogView(props: {
               <div className={styles.teamSummary}>
                 <div className={styles.teamHeading} data-team-row="heading">
                   <strong>{team.displayName ?? team.id}</strong>
+                  {/*
+                   * **来源标记**：一个列表里装着两支来源，而区别不能只靠那个「⋯」
+                   * 在不在场（`rules/ux-design-principles.md` §2）。判据与「⋯」同一个
+                   * （`teamEditable`），因此两处不会各自漂走。
+                   */}
+                  <Tag
+                    className={styles.originTag ?? ''}
+                    data-team-origin={teamEditable(team) ? 'workspace' : 'package'}
+                  >
+                    {teamEditable(team) ? '工作区' : '随应用提供'}
+                  </Tag>
                   <span data-team-member-count>{team.members.length + 1} 名成员</span>
                   <div className={styles.teamAvatars} data-team-avatar-stack>
                     <Tooltip title="主协调 Agent · Topos 内置" mouseEnterDelay={0}>
@@ -303,7 +318,7 @@ export function TeamCatalogView(props: {
                 </span>
               </div>
             </button>
-            {team.removable === true ? (
+            {teamEditable(team) ? (
               <Dropdown
                 trigger={['click']}
                 menu={{

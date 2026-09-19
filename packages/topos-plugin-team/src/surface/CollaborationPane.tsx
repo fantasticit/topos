@@ -26,6 +26,32 @@ export interface CollaborationTeam {
   readonly members: readonly string[];
   readonly avatar?: AvatarRef | undefined;
   readonly removable?: true | undefined;
+  /**
+   * 这一支从哪儿来。**它与 `removable` 是两个问题**：
+   *
+   *  - `package`——随 Agent 包一起装进来的。它的正文住在包里，**没有、也不该有一份
+   *    `TEAM.md` 形态的原文**（`team-rpc.ts` 的 `readTeam` 注释），而宿主的 `team.save`
+   *    只写 `<ws>/teams/`。给它摆编辑，点下去要么失败、要么在工作区里造出一个同名影子；
+   *  - `team-md`——这个工作区自己写的那一份，编辑与删除都落得下去。
+   *
+   * 包那一支的 `removable` 说的是**卸载提供它的那个插件**，与"改改成员名单"完全不是
+   * 一件事，措辞与后果也不一样。因此「能不能编辑」看的是这一格，不是 `removable`。
+   *
+   * **缺席当作 `team-md`**：这个字段是后加的，不给的调用方（用例与嵌入场景）
+   * 行为与从前逐字相同。
+   */
+  readonly source?: 'package' | 'team-md' | undefined;
+}
+
+/**
+ * 这一队能不能在这儿改。**判据只有一处，界面上两处读它**：那枚来源标记，
+ * 与那个「⋯」摆不摆。
+ *
+ * 分成两处渲染、一处判定，是因为「不只靠颜色」这条要求的正是同一件事说两遍——
+ * 一遍是文字，一遍是操作入口在不在场（`rules/ux-design-principles.md` §2）。
+ */
+export function teamEditable(team: CollaborationTeam): boolean {
+  return team.removable === true && team.source !== 'package';
 }
 
 export interface CollaborationExpert {

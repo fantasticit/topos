@@ -9,7 +9,6 @@ export { SkillPicker } from '@/features/skill-catalog/ui/SkillPicker.js';
 export { SummonCatalogPane } from '@/features/skill-catalog/ui/SummonCatalog.js';
 export { SummonChip } from '@/features/skill-catalog/ui/SummonChip.js';
 export { SummonPicker } from '@/features/skill-catalog/ui/SummonPicker.js';
-export { TeamCatalog } from '@/features/skill-catalog/ui/TeamCatalog.js';
 
 export { handleSlashKey, revealInView } from './ui/slash-keyboard.js';
 

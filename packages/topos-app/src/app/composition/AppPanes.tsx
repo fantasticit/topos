@@ -23,7 +23,6 @@ import {
   SkillCatalog,
   SkillInstaller,
   SummonCatalogPane,
-  TeamCatalog,
   catalogItemsOf,
 } from '@/features/skill-catalog/index.js';
 import type { InstallSkill, SummonCard } from '@/features/skill-catalog/model/index.js';
@@ -113,24 +112,12 @@ export function ConnectorsPane(props: {
   onRevokeKernelPlugin?: ((id: string) => Promise<KernelPluginRevocation | undefined>) | undefined;
   onRemoveKernelPlugin?: ((id: string) => Promise<KernelPluginRemoval | undefined>) | undefined;
   /**
-   * 这个工作区里**登记了哪些团队**。它是一份静态目录，与黑板无关——黑板是会话级的
-   * 运行时产物，长在对话流里（`TeamBoard.tsx`）。两者此前混在这一档里，而 `teams`
-   * 只参与"这一档出不出现"的判断、从没被画出来：登记了团队的用户点进去是一片空白。
-   */
-  teams?: readonly string[];
-  /**
    * 取一份资产的正文。**不给即点不开**——没有这个能力就别让卡片装成可点。
    */
   onReadAsset?: ((kind: AssetKind, name: string) => Promise<string | undefined>) | undefined;
   onWriteAsset?: ((kind: AssetKind, name: string, body: string) => void) | undefined;
   /** 删除可写来源中的资产。内置资产不会带删除标记，因此不会出现入口。 */
   onRemoveAsset?: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined;
-  /**
-   * 取一份团章。**与 `onReadAsset` 分开**：团队不是可编辑资产（宿主没有
-   * `team.write`），走同一条路就得给它配一个"保存到当前工作区"的按钮——
-   * 而那个按钮点下去必然失败。
-   */
-  onReadTeam?: ((name: string) => Promise<string | undefined>) | undefined;
   /** 拨一个能力块。**不给即整组只读**——摆一个点了没反应的开关比不摆更糟。 */
   onSetCapabilityEnabled?: ((id: string, enabled: boolean) => void) | undefined;
   /**
@@ -212,7 +199,6 @@ export function ConnectorsPane(props: {
   };
   const editable = props.onReadAsset !== undefined;
   const onOpen = editable ? { onOpen: openAsset } : {};
-  const teams = props.teams ?? [];
   const { listed } = useListedCatalog(props.skills, props.experts, origin, query);
   useCatalogRefresh(props.summon?.onOpen, props.dormantSkills?.onOpen);
   const expertTab = summonTabKeyOf(props.summon);
@@ -397,12 +383,6 @@ export function ConnectorsPane(props: {
                 },
               ]),
           /*
-           * **只看这个工作区登记了什么。** 这一档是目录，判据就是目录里有没有东西。
-           * 此前它还认"有没有人在跑"，于是一个没登记任何团队的会话会撑出一档
-           * ——而那一档里摆的是运行时看板，与它旁边三档（技能、专家、插件）
-           * 是两种东西。人在哪现在写在对话流里（`TeamBoard.tsx`）。
-           */
-          /*
            * **召唤那两档由数据点亮**：一位都装不到时不摆一个点进去是空的页签。
            * 抽成一个函数是因为两档只差三个字，写两遍必然有一处漏改（`+` 号那一档
            * 上一轮就是这么散掉的）。
@@ -410,25 +390,6 @@ export function ConnectorsPane(props: {
           ...(page === 'plugins'
             ? []
             : summonTabs(props.summon, query, props.onSummonTask, removeSummon)),
-          ...(page !== 'plugins' && teams.length > 0
-            ? [
-                {
-                  key: 'teams',
-                  label: (
-                    <span className={styles.tabLabel} data-tab="teams">
-                      <UsersThree size={14} />
-                      团队
-                    </span>
-                  ),
-                  children: (
-                    <TeamCatalog
-                      teams={teams}
-                      {...(props.onReadTeam === undefined ? {} : { onReadTeam: props.onReadTeam })}
-                    />
-                  ),
-                },
-              ]
-            : []),
         ]}
       />
       {editing === null ? null : (

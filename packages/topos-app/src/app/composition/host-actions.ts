@@ -32,7 +32,6 @@ import {
   installSkillFromFolder,
   loadWorkspaceAssets,
   readAsset,
-  readTeamCharter,
   removeAsset,
   writeAsset,
 } from '@/features/skill-catalog/data/index.js';
@@ -128,11 +127,6 @@ export interface HostActions {
   readAsset(kind: AssetKind, name: string): Promise<string | undefined>;
   removeAsset(kind: AssetKind, name: string): Promise<boolean>;
   removeSummon(ref: SummonRef): Promise<boolean>;
-  /**
-   * 取一份团章。**与 `readAsset` 分开**：团队不是可编辑资产（宿主没有 `team.write`），
-   * 混进 `AssetKind` 就得给它配一个必然失败的保存按钮。
-   */
-  readTeam(name: string): Promise<string | undefined>;
   writeAsset(kind: AssetKind, name: string, body: string): Promise<boolean>;
   /**
    * 装一份技能：上传压缩包，或指定本机一个已有目录。回装上了哪几个。
@@ -167,7 +161,6 @@ export function createHostActions(
     readAsset: (kind, name) => readAsset(bridge, kind, name, workspaceId),
     removeAsset: (kind, name) => deleteAsset(bridge, kind, name, workspaceId, dispatch),
     removeSummon: (ref) => deleteSummonEntry(bridge, ref, workspaceId, dispatch),
-    readTeam: (name) => readTeamCharter(bridge, name, workspaceId),
     writeAsset: (kind, name, body) => saveAsset(bridge, kind, name, body, workspaceId, dispatch),
     installSkill: (request) => runInstall(bridge, request, workspaceId, dispatch),
   };

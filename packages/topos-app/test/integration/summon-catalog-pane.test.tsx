@@ -78,13 +78,13 @@ function tabsOf(container: HTMLElement): (string | null)[] {
 
 describe('页签', () => {
   it('不给召唤能力时那两个页签一个都不冒出来——上一轮那条裁决在这个世界里一个字没变', () => {
-    const view = render(<ConnectorsPane skills={[]} experts={[]} teams={[]} />);
+    const view = render(<ConnectorsPane skills={[]} experts={[]} />);
 
     expect(tabsOf(view.container)).toEqual(['plugins', 'skills']);
   });
 
   it('给了召唤能力时多出 Agent 与 Agent 小队两档，技能与插件仍在', () => {
-    const view = render(<ConnectorsPane skills={[]} teams={[]} summon={portOf()} />);
+    const view = render(<ConnectorsPane skills={[]} summon={portOf()} />);
 
     expect(tabsOf(view.container)).toEqual(['plugins', 'skills', 'summon-experts', 'summon-teams']);
   });
@@ -99,19 +99,19 @@ describe('页签', () => {
    * 用户对一级页签的记忆是位置不是名字。
    */
   it('插件页摆得出技能那一档，且插件排在它前面', () => {
-    const view = render(<ConnectorsPane page="plugins" skills={[]} experts={[]} teams={[]} />);
+    const view = render(<ConnectorsPane page="plugins" skills={[]} experts={[]} />);
 
     expect(tabsOf(view.container)).toEqual(['plugins', 'skills']);
   });
 
   it('Agent 与技能独立页只呈现技能、Agent 与 Agent 小队', () => {
-    const view = render(<ConnectorsPane page="experts" skills={[]} teams={[]} summon={portOf()} />);
+    const view = render(<ConnectorsPane page="experts" skills={[]} summon={portOf()} />);
 
     expect(tabsOf(view.container)).toEqual(['skills', 'summon-experts', 'summon-teams']);
   });
 
   it('一位 Agent 都装不到时那一档不出现——摆一个点进去是空的页签比不摆更糟', () => {
-    const view = render(<ConnectorsPane skills={[]} teams={[]} summon={portOf({ experts: [] })} />);
+    const view = render(<ConnectorsPane skills={[]} summon={portOf({ experts: [] })} />);
 
     expect(tabsOf(view.container)).toEqual(['plugins', 'skills', 'summon-teams']);
   });
@@ -128,7 +128,7 @@ describe('页签', () => {
    */
   it('目录页一露面就重新取一次目录——不然刚装上的专家包要敲一下 / 才出现', () => {
     const onOpen = vi.fn();
-    render(<ConnectorsPane skills={[]} teams={[]} summon={portOf({ onOpen })} />);
+    render(<ConnectorsPane skills={[]} summon={portOf({ onOpen })} />);
 
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
@@ -137,7 +137,7 @@ describe('页签', () => {
 describe('卡片', () => {
   async function openExperts(port: SummonPort = portOf()) {
     const user = userEvent.setup();
-    const view = render(<ConnectorsPane skills={[]} teams={[]} summon={port} />);
+    const view = render(<ConnectorsPane skills={[]} summon={port} />);
     await user.click(view.getByText('Agent'));
     return { user, view };
   }
@@ -150,7 +150,6 @@ describe('卡片', () => {
     const view = render(
       <ConnectorsPane
         skills={[]}
-        teams={[]}
         summon={portOf({ experts: [removable, builtin] })}
         onRemoveSummon={onRemoveSummon}
       />,
@@ -282,9 +281,7 @@ describe('分类页签从数据派生', () => {
 
   async function openWith(cards: readonly SummonCard[]) {
     const user = userEvent.setup();
-    const view = render(
-      <ConnectorsPane skills={[]} teams={[]} summon={portOf({ experts: cards })} />,
-    );
+    const view = render(<ConnectorsPane skills={[]} summon={portOf({ experts: cards })} />);
     await user.click(view.getByText('Agent'));
     await waitFor(() => {
       if (view.container.querySelector('[data-summon-category]') === null) {
@@ -323,7 +320,6 @@ describe('分类页签从数据派生', () => {
     const view = render(
       <ConnectorsPane
         skills={[]}
-        teams={[]}
         summon={portOf({ experts: [{ ...DESIGNER, category: undefined }] })}
       />,
     );
@@ -344,9 +340,7 @@ describe('详情弹窗', () => {
     onSummonTask: (ref: SummonRef, prompt: string) => void = () => undefined,
   ) {
     const user = userEvent.setup();
-    const view = render(
-      <ConnectorsPane skills={[]} teams={[]} summon={port} onSummonTask={onSummonTask} />,
-    );
+    const view = render(<ConnectorsPane skills={[]} summon={port} onSummonTask={onSummonTask} />);
     await user.click(view.getByText(tab));
     const card = await waitFor(() => {
       const node = view.container.querySelector(`[data-summon-card="${id}"]`);
@@ -425,7 +419,7 @@ describe('详情弹窗', () => {
 
   it('不给召唤能力时那条通栏与「试试这样问我」都不摆——点了没反应比不摆更糟', async () => {
     const user = userEvent.setup();
-    const view = render(<ConnectorsPane skills={[]} teams={[]} summon={portOf()} />);
+    const view = render(<ConnectorsPane skills={[]} summon={portOf()} />);
     await user.click(view.getByText('Agent'));
     await user.click(
       (await waitFor(() => {

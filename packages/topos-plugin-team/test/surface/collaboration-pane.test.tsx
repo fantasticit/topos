@@ -786,6 +786,89 @@ describe('智能体页面', () => {
     );
   });
 
+  /**
+   * **一个列表装两支来源**（`topos-agent-ia` D3）。
+   *
+   * 合并之后「Agent 小队」同时列着随应用提供的（`source: 'package'`）与工作区自己
+   * 写的（`source: 'team-md'`）。两支的区别**不能只靠有没有那个「⋯」**——一处是
+   * 标记、一处是操作入口在不在场（`rules/ux-design-principles.md` §2）。
+   *
+   * 断言落在 `data-team-origin` 上而不是标记上写的字：`no-presentation-assertion`
+   * 不许断言文案，而"这一行被判成哪一支"正是要钉住的那件事。
+   */
+  it('随应用提供的小队与工作区小队各自标出来源', async () => {
+    const user = userEvent.setup();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[
+          {
+            id: 'builtin',
+            displayName: '随应用提供的小队',
+            members: [],
+            source: 'package',
+            removable: true,
+          },
+          {
+            id: 'delivery',
+            displayName: '交付小队',
+            members: [],
+            source: 'team-md',
+            removable: true,
+          },
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+
+    const origins = [...document.querySelectorAll('[data-team-origin]')].map((node) =>
+      node.getAttribute('data-team-origin'),
+    );
+    expect(origins).toEqual(['package', 'workspace']);
+  });
+
+  /**
+   * **随应用提供的那一支连「⋯」都不摆，哪怕宿主说它可以被删掉。**
+   *
+   * `removable` 与「编辑得了吗」是两个问题：包那一支的 `removable` 说的是"卸载提供它
+   * 的那个插件"，而它的正文住在包里、没有一份 `TEAM.md`（`team-rpc.ts` 的 `readTeam`
+   * 注释记着这件事）。摆一个点下去必然落空的编辑，比不摆更糟。
+   */
+  it('随应用提供的小队即便可卸载也不摆更多操作', async () => {
+    const user = userEvent.setup();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[
+          {
+            id: 'builtin',
+            displayName: '随应用提供的小队',
+            members: [],
+            source: 'package',
+            removable: true,
+          },
+          {
+            id: 'delivery',
+            displayName: '交付小队',
+            members: [],
+            source: 'team-md',
+            removable: true,
+          },
+        ]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+
+    expect(screen.queryByRole('button', { name: '随应用提供的小队 更多操作' })).toBeNull();
+    expect(await screen.findByRole('button', { name: '交付小队 更多操作' })).toBeTruthy();
+  });
+
   it('随应用提供的小队一个更多操作都没有', async () => {
     const user = userEvent.setup();
     render(

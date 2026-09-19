@@ -412,7 +412,6 @@ export function connectorHandlers(actions: HostActions | undefined) {
     onWriteAsset: (kind: AssetKind, name: string, body: string) => {
       void actions.writeAsset(kind, name, body);
     },
-    onReadTeam: actions.readTeam,
     onApproveKernelPlugin: (id: string, digest: string) => {
       void actions.approveKernelPlugin(id, digest);
     },

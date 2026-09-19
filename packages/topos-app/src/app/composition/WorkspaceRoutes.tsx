@@ -64,7 +64,6 @@ interface WorkspaceRoutesProps {
   mcp?: McpPort | undefined;
   connectors?: ConnectorPort | undefined;
   dispatch: (action: AppAction) => void;
-  teams: readonly string[];
   summon?: SummonPort | undefined;
   dormantSkills?: DormantSkillsPort | undefined;
   onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
@@ -140,7 +139,6 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             props.dispatch({ type: 'compose-prompt', text });
             dispatch({ type: 'route', route: 'launchpad' });
           }}
-          teams={props.teams}
           {...(props.summon === undefined ? {} : { summon: props.summon })}
           {...(props.dormantSkills === undefined ? {} : { dormantSkills: props.dormantSkills })}
           {...(props.onSummonTask === undefined ? {} : { onSummonTask: props.onSummonTask })}

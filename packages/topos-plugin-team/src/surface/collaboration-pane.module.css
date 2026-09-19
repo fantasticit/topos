@@ -287,6 +287,22 @@
   justify-self: start;
   margin-inline-end: 0;
 }
+/*
+ * 小队那一行的来源标记。**与 `.statusTag` 分开**：那一枚说的是"这个 Agent 现在
+ * 能不能用"（一种状态），这一枚说的是"它从哪儿来"（一种来源），两者同时出现在
+ * 屏幕上时用同一套样式会读成同一类信息。
+ *
+ * 颜色一律走 token；它是一枚**次要**标记，明度压在标题之下，不与主操作争。
+ */
+.originTag {
+  width: max-content;
+  margin-inline-end: 0;
+  border-color: hsl(var(--border));
+  background: transparent;
+  color: hsl(var(--foreground) / 0.56);
+  font-size: 11px;
+  line-height: 18px;
+}
 .agentName b {
   display: flex;
   min-width: 0;

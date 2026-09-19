@@ -55,6 +55,7 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
         .map((item) => ({
           id: item.id,
           members: item.members.map((member) => item.people?.[member]?.expert ?? member),
+          source: item.source,
           ...(item.avatar === undefined ? {} : { avatar: { id: item.id, path: item.avatar } }),
           ...(item.removable === true ? { removable: true as const } : {}),
           ...(item.displayName === undefined ? {} : { displayName: item.displayName }),

@@ -652,7 +652,6 @@ export function AppWorkspace(props: AppProps) {
                 mcp={mcp}
                 connectors={connectors}
                 dispatch={dispatch}
-                teams={live.teams}
                 summon={summon}
                 dormantSkills={dormantSkills}
                 onSummonTask={summonTask}

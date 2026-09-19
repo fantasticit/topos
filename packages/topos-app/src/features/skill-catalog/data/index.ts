@@ -7,9 +7,7 @@ export {
 export {
   installSkillArchive,
   installSkillFromFolder,
-  listTeams,
   loadWorkspaceAssets,
-  readTeamCharter,
 } from '@/features/skill-catalog/data/catalog-commands.js';
 export { createSkillCatalogService } from '@/features/skill-catalog/data/skill-catalog-service.js';
 export { removeSummon } from '@/features/skill-catalog/data/summon-commands.js';
