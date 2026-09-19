@@ -11,12 +11,9 @@
  */
 import type { AgentRuntimeOption } from '@topos/ui/surface.js';
 
-import {
-  LOCAL_AGENT_PROVIDERS,
-  type AgentProfile,
-  type AgentRuntime,
-  type LocalAgentProvider,
-} from '../agent-profile.js';
+import type { AgentProfile, AgentRuntime } from '../agent-profile.js';
+/* 取的是**值**，所以引叶子那一份——`agent-profile.ts` 那条链通到 `node:path`。 */
+import { LOCAL_AGENT_PROVIDERS, type LocalAgentProvider } from '../local-agent-providers.js';
 
 export const TOPOS_RUNTIME: AgentRuntime = { kind: 'topos' };
 

@@ -3,23 +3,13 @@ import { isSafePathSegment } from '@topos/core';
 import { AGENT_EFFORTS, effortsFor, type AgentEffort } from './agent-effort.js';
 
 /**
- * 本机命令行那几家。
- *
- * **这份表就是"支持哪几家"的唯一真相**：档案解析按它拒收（`runtimeOf`）、界面按它列
- * 候选、执行体按它取 provider。加一家只改这一行是**故意**的——从前每加一家都要在
- * 宿主里再写一份 argv 与一份流式读者，那两份现在都归 `@topos/plugin-external-agent`
- * 管了（`member-external-delegate.ts` 的文件头写着为什么）。
- *
- * **名字与 `@topos/plugin-external-agent` 那一侧逐字相同**（`topos-agent-runtime` D1）。
- * 此前这里写的是 `claude-code`（产品名），那边写的是 `claude`（厂商名），宿主里为此
- * 养着一张映射表；而 `antigravity` 只有那边有。同一个东西两个名字、且一边多一家，
- * 结果是"支持哪几家"有两个答案，用户在运行时那一档配好的东西这边认不出来。
- *
- * **不 import 对方的类型来对表**：那会把 `team → external-agent` 这条横向依赖引进来，
- * 而 CLAUDE.md 只认三条，它不在其中。两份字面量各写各的，由用例钉住它们相等。
+ * 本机命令行那几家。**定义搬去了 `local-agent-providers.ts`**：它要进浏览器包，
+ * 而这个文件顶上引着 `@topos/core`（那条链通到 `node:path`）。这里原样转出，
+ * 既有引用一个字都不用改。
  */
-export const LOCAL_AGENT_PROVIDERS = ['claude', 'codex', 'gemini', 'antigravity'] as const;
-export type LocalAgentProvider = (typeof LOCAL_AGENT_PROVIDERS)[number];
+export { LOCAL_AGENT_PROVIDERS, type LocalAgentProvider } from './local-agent-providers.js';
+/* 这个文件自己也按它拒收（`runtimeOf`），所以转出之外还要取进来。 */
+import { LOCAL_AGENT_PROVIDERS, type LocalAgentProvider } from './local-agent-providers.js';
 
 export interface ToposAgentRuntime {
   readonly kind: 'topos';
