@@ -1,15 +1,16 @@
 /**
  * **创建与编辑一个 Agent 的表单。**
  *
- * 从 `AgentDialogs.tsx` 分出来，是行数逼出来的（`max-lines`）：那个文件同时装着本机发现、
- * 远程连接与这张表单，而这张表单是三者里唯一会继续长的——运行时、覆盖项、权限各占一块。
+ * 从 `AgentDialogs.tsx` 分出来，是行数逼出来的（`max-lines`）：那个文件同时装着远程连接
+ * 与这张表单，而这张表单是两者里唯一会继续长的——运行时、覆盖项、权限各占一块。
  *
  * 运行时那张表与它的说明在 `agent-runtime-choices.ts`：它们是纯函数，
- * 「列表里有没有本机 Codex」这条性质因此断言得到，不必先渲染一个表单。
+ * 「表里有没有那个新路径」这条性质因此断言得到，不必先渲染一个表单。
  */
 import { Alert, Button, Input, Select } from 'antd';
 import { FolderOpen, Terminal } from '@phosphor-icons/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import type { AgentRuntimeOption } from '@topos/ui/surface.js';
 
 import { effortsFor, type AgentEffort } from '../agent-effort.js';
 import type { AgentAccess, AgentProfile } from '../agent-profile.js';
@@ -20,7 +21,7 @@ import {
   TOPOS_RUNTIME,
 } from './agent-runtime-choices.js';
 import { idOf } from './agent-form.js';
-import type { CollaborationService, LocalAgentView } from './model.js';
+import type { CollaborationService } from './model.js';
 import { StateSwitch } from './StateSwitch.js';
 import styles from './collaboration-pane.module.css';
 
@@ -98,6 +99,16 @@ export function AgentEditorView(props: {
   readonly initialProfile?: AgentProfile | undefined;
   readonly workspaceName: string;
   readonly profiles: readonly AgentProfile[];
+  /**
+   * **可选的运行时**，由宿主从「Agent 运行时」那一档读来（`topos-agent-runtime` D3）。
+   *
+   * 此前这一组是这一屏自己扫一遍本机扫出来的，于是用户在那一页配好的程序路径与模型，
+   * 到了这里一个字都用不上：两边各扫一次、各存一份，而屏幕上没有一处说得出哪份作数。
+   *
+   * **不给即这一组为空**：内置与远程照常可选，保存不被挡住；那一行说明会指向
+   * 运行时那一档。这是明确的降级，不是错误。
+   */
+  readonly runtimes?: readonly AgentRuntimeOption[] | undefined;
   readonly workspaceId: string;
   readonly service: CollaborationService;
   readonly onPickFolder?: (() => Promise<string | undefined>) | undefined;
@@ -105,45 +116,22 @@ export function AgentEditorView(props: {
   readonly onDone: () => void;
 }) {
   const initial = props.initialProfile;
-  const [locals, setLocals] = useState<readonly LocalAgentView[]>([]);
-  const [scanning, setScanning] = useState(true);
-  /*
-   * **本机那一组是扫出来的，不是从已有档案里借的。**
-   *
-   * 此前这张表列的是**别的 Agent 档案**，用户挑一个再借走它的 `runtime`。于是
-   * 「我要一个跑在本机 Codex 上的评审员」只有在已经存在一个 Codex 档案时才做得到，
-   * 而那个档案是本机发现流程的副产品——运行时因此不是一个选择，是一个副作用。
-   *
-   * 扫描失败只影响这一组：内置与远程照常可选，保存不被挡住（UX-21 的空态约定）。
-   */
-  useEffect(() => {
-    let alive = true;
-    void props.service
-      .discoverLocal(props.workspaceId)
-      .then((found) => {
-        if (alive) {
-          setLocals(found);
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (alive) {
-          setScanning(false);
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, [props.service, props.workspaceId]);
+  const runtimes = props.runtimes ?? [];
   const runtimeChoices = useMemo(
-    () => runtimeChoicesOf(locals, props.profiles),
-    [locals, props.profiles],
+    () => runtimeChoicesOf(runtimes, props.profiles),
+    [runtimes, props.profiles],
   );
   const [name, setName] = useState(initial?.displayName ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [instructions, setInstructions] = useState(initial?.instructions ?? '');
   const [runtimeKey, setRuntimeKey] = useState(runtimeKeyOf(initial?.runtime));
-  const [model, setModel] = useState(initial?.model ?? '');
+  /**
+   * **`undefined` 是「这一格还没被动过」，不是「空」。**
+   *
+   * 没动过时显示的是所选运行时在那一档上配的模型——用户在那一页已经答过一遍这个问题。
+   * 一旦他自己改了（哪怕改成空串），这一格就归他，换运行时也不再被覆盖。
+   */
+  const [model, setModel] = useState<string | undefined>(initial?.model);
   const [workdir, setWorkdir] = useState(initial?.workdir ?? '');
   const [extraDirs, setExtraDirs] = useState((initial?.extraDirs ?? []).join('\n'));
   const [access, setAccess] = useState<AgentAccess>(initial?.access ?? 'workspace');
@@ -155,10 +143,9 @@ export function AgentEditorView(props: {
     }
   };
   const [effort, setEffort] = useState<AgentEffort | ''>(initial?.effort ?? '');
-  const runtime =
-    runtimeChoices.find((choice) => choice.key === runtimeKey)?.runtime ??
-    initial?.runtime ??
-    TOPOS_RUNTIME;
+  const choice = runtimeChoices.find((one) => one.key === runtimeKey);
+  const runtime = choice?.runtime ?? initial?.runtime ?? TOPOS_RUNTIME;
+  const modelValue = model ?? choice?.model ?? '';
   const efforts = effortsFor(runtime);
   const overridable = runtime.kind === 'local-cli';
   /*
@@ -199,7 +186,7 @@ export function AgentEditorView(props: {
         tools,
         writable: write,
         ...(overridable
-          ? overridesOf({ model, effort: currentEffort, workdir, extraDirs, access })
+          ? overridesOf({ model: modelValue, effort: currentEffort, workdir, extraDirs, access })
           : {}),
         runtime,
       });
@@ -249,14 +236,10 @@ export function AgentEditorView(props: {
             <Select
               aria-label="运行时"
               value={runtimeKey}
-              loading={scanning}
-              options={runtimeChoices.map((choice) => ({
-                label: choice.label,
-                value: choice.key,
-              }))}
+              options={runtimeChoices.map((one) => ({ label: one.label, value: one.key }))}
               onChange={setRuntimeKey}
             />
-            <small>{runtimeHintOf(runtime, scanning, locals.length)}</small>
+            <small>{runtimeHintOf(runtime, runtimes.length)}</small>
           </label>
           <label>
             工作目录
@@ -332,7 +315,7 @@ export function AgentEditorView(props: {
               <Input
                 aria-label="模型"
                 disabled={!overridable}
-                value={shown(overridable, model)}
+                value={shown(overridable, modelValue)}
                 placeholder={shown(overridable, '默认（跟随运行时）', '跟随工作区模型配置')}
                 onChange={(event) => setModel(event.target.value)}
               />

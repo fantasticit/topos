@@ -1,11 +1,4 @@
-import type { AgentProfile, LocalAgentProvider } from '../agent-profile.js';
-
-export interface LocalAgentView {
-  readonly provider: LocalAgentProvider;
-  readonly command: string;
-  readonly displayName: string;
-  readonly version: string;
-}
+import type { AgentProfile } from '../agent-profile.js';
 
 export interface TeamDraft {
   readonly name: string;
@@ -39,7 +32,6 @@ export interface CollaborationService {
   listAgents(workspaceId: string): Promise<readonly AgentProfile[]>;
   saveAgent(workspaceId: string, profile: AgentProfile): Promise<void>;
   removeAgent(workspaceId: string, id: string): Promise<void>;
-  discoverLocal(workspaceId: string): Promise<readonly LocalAgentView[]>;
   probeRemote(
     workspaceId: string,
     agentCardUrl: string,

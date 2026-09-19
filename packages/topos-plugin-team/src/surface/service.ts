@@ -1,7 +1,7 @@
 import type { HostBridge } from '@topos/ui/rpc.js';
 
 import type { AgentProfile } from '../agent-profile.js';
-import type { CollaborationService, LocalAgentView, TeamDraft } from './model.js';
+import type { CollaborationService, TeamDraft } from './model.js';
 
 function recordOf(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
@@ -28,10 +28,6 @@ export function createCollaborationService(bridge: HostBridge | undefined): Coll
     },
     async removeAgent(workspaceId, id) {
       await call('agent.remove', { workspaceId, id });
-    },
-    async discoverLocal(workspaceId) {
-      const candidates = recordOf(await call('agent.local.discover', { workspaceId })).candidates;
-      return Array.isArray(candidates) ? (candidates as LocalAgentView[]) : [];
     },
     async probeRemote(workspaceId, agentCardUrl, bearerTokenEnv) {
       return recordOf(

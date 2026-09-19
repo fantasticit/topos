@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentAvatarProvider } from '@topos/ui/agent.js';
-import type { TeamCatalogSlotProps } from '@topos/ui/surface.js';
+import type { AgentRuntimeOption, TeamCatalogSlotProps } from '@topos/ui/surface.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,6 @@ const service: CollaborationService = {
   listAgents: vi.fn(async () => []),
   saveAgent: vi.fn(async () => undefined),
   removeAgent: vi.fn(async () => undefined),
-  discoverLocal: vi.fn(async () => []),
   probeRemote: vi.fn(async () => ({ name: 'Remote', endpoint: 'https://127.0.0.1/a2a' })),
   saveTeam: vi.fn(async () => undefined),
   readTeam: vi.fn(async (_, name) => ({
@@ -980,19 +979,9 @@ describe('智能体页面', () => {
 });
 
 describe('按运行时创建 Agent（UX-21）', () => {
-  const LOCAL = [
-    {
-      provider: 'claude' as const,
-      command: '/opt/bin/claude',
-      displayName: 'Claude Code',
-      version: '2.1.266',
-    },
-    {
-      provider: 'codex' as const,
-      command: '/opt/bin/codex',
-      displayName: 'Codex',
-      version: '0.5.3',
-    },
+  const RUNTIMES = [
+    { id: 'claude', name: 'Claude Code', provider: 'claude', command: '/opt/bin/claude' },
+    { id: 'codex', name: 'Codex', provider: 'codex', command: '/opt/bin/codex' },
   ];
 
   /**
@@ -1025,8 +1014,19 @@ describe('按运行时创建 Agent（UX-21）', () => {
     return options.map((one) => one.textContent ?? '');
   }
 
-  async function openEditor(target: CollaborationService) {
-    render(<CollaborationPane service={target} workspaceId="w1" experts={[]} teams={[]} />);
+  async function openEditor(
+    target: CollaborationService,
+    runtimes: readonly AgentRuntimeOption[] = RUNTIMES,
+  ) {
+    render(
+      <CollaborationPane
+        service={target}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        runtimes={runtimes}
+      />,
+    );
     await userEvent.click(await screen.findByRole('button', { name: '管理 Agent' }));
     await userEvent.click(await screen.findByRole('button', { name: /添加 Agent/ }));
     await screen.findByRole('combobox', { name: '运行时' });
@@ -1041,28 +1041,63 @@ describe('按运行时创建 Agent（UX-21）', () => {
   const discovered: CollaborationService = {
     ...service,
     listAgents: vi.fn(async () => []),
-    discoverLocal: vi.fn(async () => LOCAL),
   };
 
   /*
-   * **现状是：只能从"已有的另一个 Agent 档案"里借运行方式。**
-   * 于是「我要一个跑在本机 Codex 上的评审员」这件事，只有在已经存在一个 Codex 档案时
-   * 才做得到——而那个档案是本机发现流程的副产品。这条用例钉住"不依赖已有档案"。
+   * **运行时直接可选，不依赖工作区里已有的 Agent 档案。**
+   * 此前这张表列的是别的 Agent 档案，用户挑一个再借走它的 `runtime`；于是
+   * 「我要一个跑在 Codex 上的评审员」只有在已经存在一个 Codex 档案时才做得到。
    */
-  it('本机扫描到的运行时直接可选，工作区一个 Agent 档案都没有也一样', async () => {
+  it('那一档配着的运行时直接可选，工作区一个 Agent 档案都没有也一样', async () => {
     await openEditor(discovered);
 
     expect(labelsOf(await optionsOf('运行时'))).toEqual([
       'Topos 内置运行时',
-      '本机 Claude Code · 2.1.266',
-      '本机 Codex · 0.5.3',
+      'Claude Code · /opt/bin/claude',
+      'Codex · /opt/bin/codex',
     ]);
   });
 
-  it('一个本机命令行都没扫到时，内置运行时仍在列表里', async () => {
-    await openEditor({ ...service, discoverLocal: vi.fn(async () => []) });
+  it('一个运行时都没配时，内置运行时仍在列表里', async () => {
+    await openEditor(discovered, []);
 
     expect(labelsOf(await optionsOf('运行时'))).toEqual(['Topos 内置运行时']);
+  });
+
+  /**
+   * **这是整件事的实质：那一页配的东西，创建 Agent 时真的生效。**
+   *
+   * 用户在「Agent 运行时」那一档把 Codex 的程序路径改成另一个，创建 Agent 时选中它
+   * 并保存，落进档案的就该是新的那个。从前这张表来自这一屏自己那次本机扫描，
+   * 那一页改了什么它一概不知道——那一页配的路径与模型，这边一个字都用不上。
+   */
+  it('那一页改了程序路径与模型，保存进档案的就是新的那个', async () => {
+    const saveAgent = vi.fn(async () => undefined);
+    await openEditor({ ...discovered, saveAgent }, [
+      {
+        id: 'codex',
+        name: 'Codex',
+        provider: 'codex',
+        command: '/opt/homebrew/bin/codex',
+        model: 'gpt-6-astra',
+      },
+    ]);
+
+    await choose('运行时', /Codex/);
+    await fillIdentity();
+    await userEvent.click(screen.getByRole('button', { name: '保存 Agent' }));
+
+    await waitFor(() => {
+      expect(saveAgent).toHaveBeenCalled();
+    });
+    expect((saveAgent.mock.calls as unknown as unknown[][])[0]?.[1]).toMatchObject({
+      model: 'gpt-6-astra',
+      runtime: {
+        kind: 'local-cli',
+        provider: 'codex',
+        command: '/opt/homebrew/bin/codex',
+      },
+    });
   });
 
   /*
@@ -1079,7 +1114,7 @@ describe('按运行时创建 Agent（UX-21）', () => {
     const saveAgent = vi.fn(async () => undefined);
     await openEditor({ ...discovered, saveAgent });
 
-    await choose('运行时', /本机 Codex/);
+    await choose('运行时', /Codex/);
     await fillIdentity();
     await userEvent.type(screen.getByRole('textbox', { name: '模型' }), 'gpt-5-codex');
     await choose('思考等级', /^high$/);
@@ -1103,9 +1138,9 @@ describe('按运行时创建 Agent（UX-21）', () => {
     const saveAgent = vi.fn(async () => undefined);
     await openEditor({ ...discovered, saveAgent });
 
-    await choose('运行时', /本机 Claude Code/);
+    await choose('运行时', /Claude Code/);
     await choose('思考等级', /^max$/);
-    await choose('运行时', /本机 Codex/);
+    await choose('运行时', /Codex/);
     await fillIdentity();
     await userEvent.click(screen.getByRole('button', { name: '保存 Agent' }));
 
@@ -1119,22 +1154,24 @@ describe('按运行时创建 Agent（UX-21）', () => {
 });
 
 describe('Agent 工作目录（UX-22）', () => {
-  const LOCAL = [
-    {
-      provider: 'claude' as const,
-      command: '/opt/bin/claude',
-      displayName: 'Claude Code',
-      version: '2.1.266',
-    },
+  const RUNTIMES: readonly AgentRuntimeOption[] = [
+    { id: 'claude', name: 'Claude Code', provider: 'claude', command: '/opt/bin/claude' },
   ];
   const discovered: CollaborationService = {
     ...service,
     listAgents: vi.fn(async () => []),
-    discoverLocal: vi.fn(async () => LOCAL),
   };
 
   async function openEditor(target: CollaborationService) {
-    render(<CollaborationPane service={target} workspaceId="w1" experts={[]} teams={[]} />);
+    render(
+      <CollaborationPane
+        service={target}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        runtimes={RUNTIMES}
+      />,
+    );
     await userEvent.click(await screen.findByRole('button', { name: '管理 Agent' }));
     await userEvent.click(await screen.findByRole('button', { name: /添加 Agent/ }));
     await screen.findByRole('combobox', { name: '运行时' });
@@ -1149,7 +1186,7 @@ describe('Agent 工作目录（UX-22）', () => {
     });
     const option = [
       ...document.querySelectorAll<HTMLElement>('.ant-select-item-option-content'),
-    ].find((one) => /本机 Claude Code/.test(one.textContent ?? ''));
+    ].find((one) => /Claude Code/.test(one.textContent ?? ''));
     await userEvent.click(option as HTMLElement);
   }
 
@@ -1252,14 +1289,6 @@ describe('工作目录用系统选择器选', () => {
   const discovered: CollaborationService = {
     ...service,
     listAgents: vi.fn(async () => []),
-    discoverLocal: vi.fn(async () => [
-      {
-        provider: 'claude' as const,
-        command: '/opt/bin/claude',
-        displayName: 'Claude Code',
-        version: '2.1.266',
-      },
-    ]),
   };
 
   async function openEditor(pickFolder?: () => Promise<string | undefined>) {
@@ -1269,6 +1298,9 @@ describe('工作目录用系统选择器选', () => {
         workspaceId="w1"
         experts={[]}
         teams={[]}
+        runtimes={[
+          { id: 'claude', name: 'Claude Code', provider: 'claude', command: '/opt/bin/claude' },
+        ]}
         {...(pickFolder === undefined ? {} : { onPickFolder: pickFolder })}
       />,
     );
@@ -1283,7 +1315,7 @@ describe('工作目录用系统选择器选', () => {
     });
     const option = [
       ...document.querySelectorAll<HTMLElement>('.ant-select-item-option-content'),
-    ].find((one) => /本机 Claude Code/.test(one.textContent ?? ''));
+    ].find((one) => /Claude Code/.test(one.textContent ?? ''));
     await userEvent.click(option as HTMLElement);
   }
 

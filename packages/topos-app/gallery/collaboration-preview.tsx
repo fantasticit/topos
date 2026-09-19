@@ -29,22 +29,6 @@ const service: CollaborationService = {
   ],
   saveAgent: async () => undefined,
   removeAgent: async () => undefined,
-  // 本机扫描的桩：**要有内容**，否则运行时那张表在预览里永远只有内置一条，
-  // 而「按运行时创建 Agent」这件事恰恰要看那张表长什么样。
-  discoverLocal: async () => [
-    {
-      provider: 'claude' as const,
-      command: '/opt/homebrew/bin/claude',
-      displayName: 'Claude Code',
-      version: '2.1.266',
-    },
-    {
-      provider: 'codex' as const,
-      command: '/opt/homebrew/bin/codex',
-      displayName: 'Codex',
-      version: '0.5.3',
-    },
-  ],
   probeRemote: async () => ({ name: 'Remote', endpoint: 'https://127.0.0.1/a2a' }),
   saveTeam: async () => undefined,
   readTeam: async (_, name) => ({
@@ -66,6 +50,26 @@ if (root !== null) {
         <CollaborationPane
           service={service}
           workspaceId="Topos"
+          /*
+           * 运行时那张表的桩：**要有内容**，否则「按运行时创建 Agent」在预览里永远只
+           * 看得到内置一条，而那件事恰恰要看那张表长什么样。真实数据由宿主从
+           * 「Agent 运行时」那一档读来（`topos-agent-runtime` D3）。
+           */
+          runtimes={[
+            {
+              id: 'claude',
+              name: 'Claude Code',
+              provider: 'claude',
+              command: '/opt/homebrew/bin/claude',
+            },
+            {
+              id: 'codex',
+              name: 'Codex',
+              provider: 'codex',
+              command: '/opt/homebrew/bin/codex',
+              model: 'gpt-6-astra',
+            },
+          ]}
           experts={[
             { id: 'reviewer', displayName: 'Codex 评审', description: '检查边界与回归风险' },
             { id: 'qa', displayName: '测试 Agent', description: '验证行为与覆盖范围' },

@@ -2,11 +2,21 @@
  * **创建 Agent 时那张运行时表**，以及它下面那行说明。
  *
  * 从 `AgentDialogs.tsx` 分出来，是行数逼出来的（`max-lines`）；而分得开正说明它们
- * 是纯函数——同样的扫描结果与档案永远算出同一张表，"列表里有没有本机 Codex"
- * 这条性质因此断言得到，不必先渲染一个表单。
+ * 是纯函数——同样的配置与档案永远算出同一张表，「表里有没有那个新路径」这条性质
+ * 因此断言得到，不必先渲染一个表单。
+ *
+ * **本机那几项来自「Agent 运行时」那一档的配置**（`topos-agent-runtime` D3），
+ * 由宿主经 `SurfaceContext.agentRuntimes` 递进来。从前它们是这一屏自己扫一遍本机扫出
+ * 来的，于是用户在那一页配好的程序路径与模型，创建 Agent 时一个字都用不上。
  */
-import type { AgentProfile, AgentRuntime } from '../agent-profile.js';
-import type { LocalAgentView } from './model.js';
+import type { AgentRuntimeOption } from '@topos/ui/surface.js';
+
+import {
+  LOCAL_AGENT_PROVIDERS,
+  type AgentProfile,
+  type AgentRuntime,
+  type LocalAgentProvider,
+} from '../agent-profile.js';
 
 export const TOPOS_RUNTIME: AgentRuntime = { kind: 'topos' };
 
@@ -14,6 +24,13 @@ export interface RuntimeChoice {
   readonly key: string;
   readonly label: string;
   readonly runtime: AgentRuntime;
+  /**
+   * 这个运行时在那一档上配的模型。**没配就没有这个键。**
+   *
+   * 它是创建 Agent 时模型那一格的缺省值：用户在运行时那一页已经答过一遍「这个运行时
+   * 用哪个模型」，表单再问一遍是同一个问题问两次，而两个答案还会各自漂。
+   */
+  readonly model?: string | undefined;
 }
 
 /**
@@ -29,22 +46,30 @@ export function runtimeKeyOf(runtime: AgentRuntime | undefined): string {
     : `local:${runtime.provider}:${runtime.command}`;
 }
 
-function localLabelOf(item: LocalAgentView): string {
-  return `本机 ${item.displayName} · ${item.version}`;
+/**
+ * **认不出的那一家不进表。**
+ *
+ * 递进来那一格的 `provider` 刻意是开放字符串（词表的主人是插件这一侧），一个比界面新
+ * 的宿主送得来这里还不认识的一家。收下它的话，用户选得中、保存时才在
+ * `parseAgentProfile` 里炸——而那时他已经把整张表填完了。
+ */
+function localProviderOf(provider: string): LocalAgentProvider | undefined {
+  return (LOCAL_AGENT_PROVIDERS as readonly string[]).includes(provider)
+    ? (provider as LocalAgentProvider)
+    : undefined;
 }
 
 /**
- * 运行时那张表：**内置一条 + 本机扫到的每一个 + 已保存档案里出现过的每一个远程**。
+ * 运行时那张表：**内置一条 + 那一档配着的每一个 + 已保存档案里出现过的每一个远程**。
  *
- * 远程仍然从既有档案里取，理由与本机不同：一个远程服务要先经「连接远程」那条流程
- * 探测并保存才存在，本仓没有第二处记着它的地址。本机则相反——命令行装没装在机器上，
- * 只有扫描说了算。
+ * 远程仍从既有档案里取，理由与本机不同：一个远程服务要先经「接入远程」那条流程探测并
+ * 保存才存在，本仓没有第二处记着它的地址。
  *
- * **内置永远在第一位且永远在**：它不依赖任何外部条件，扫描失败或一个 CLI 都没有时，
- * 这张表也不该空到让人保存不了 Agent。
+ * **内置永远在第一位且永远在**：它不依赖任何外部条件，宿主给不出那一格或一个运行时都
+ * 没配时，这张表也不该空到让人保存不了 Agent。
  */
 export function runtimeChoicesOf(
-  locals: readonly LocalAgentView[],
+  runtimes: readonly AgentRuntimeOption[],
   profiles: readonly AgentProfile[],
 ): readonly RuntimeChoice[] {
   const remotes = new Map<string, RuntimeChoice>();
@@ -59,32 +84,39 @@ export function runtimeChoicesOf(
   }
   return [
     { key: 'topos', label: 'Topos 内置运行时', runtime: TOPOS_RUNTIME },
-    ...locals.map((item) => ({
-      key: runtimeKeyOf({ kind: 'local-cli', provider: item.provider, command: item.command }),
-      label: localLabelOf(item),
-      runtime: {
-        kind: 'local-cli' as const,
-        provider: item.provider,
-        command: item.command,
-        version: item.version,
-      },
-    })),
+    ...runtimes.flatMap((option): readonly RuntimeChoice[] => {
+      const provider = localProviderOf(option.provider);
+      if (provider === undefined) {
+        return [];
+      }
+      const runtime = { kind: 'local-cli' as const, provider, command: option.command };
+      return [
+        {
+          key: runtimeKeyOf(runtime),
+          label: `${option.name} · ${option.command}`,
+          runtime,
+          ...(option.model === undefined ? {} : { model: option.model }),
+        },
+      ];
+    }),
     ...remotes.values(),
   ];
 }
 
-/** 运行时那一行下面的说明。**空态与加载态各说各的**，不合并成一句「暂无」。 */
-export function runtimeHintOf(runtime: AgentRuntime, scanning: boolean, found: number): string {
+/**
+ * 运行时那一行下面的说明。
+ *
+ * **一个都没配时必须指出去哪儿配**（`rules/user-facing-copy.md` 的判据：读完知不知道
+ * 下一步该做什么）。只说一句「暂无」，用户读完仍然停在原地。
+ */
+export function runtimeHintOf(runtime: AgentRuntime, configured: number): string {
   if (runtime.kind === 'a2a') {
     return '任务通过 A2A 接口交给远程服务执行。';
   }
   if (runtime.kind === 'local-cli') {
-    return '任务交给本机命令行执行，它带自己的工具与登录状态。';
+    return '任务交给这个运行时执行，它带自己的工具与登录状态。';
   }
-  if (scanning) {
-    return '正在扫描本机命令行 Agent；内置运行时随时可用。';
-  }
-  return found === 0
-    ? '未在本机发现 Claude Code、Codex 或 Gemini CLI。安装并登录后重新打开本页即可选择它们。'
+  return configured === 0
+    ? '还没有可用的 Agent 运行时。在「Agent 运行时」那一档配置程序路径后，这里就能选到它。'
     : '与主对话共用同一份工作区模型配置。';
 }

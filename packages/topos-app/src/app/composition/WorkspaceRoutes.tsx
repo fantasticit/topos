@@ -3,7 +3,11 @@ import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import { AGENT_COLLABORATION_SURFACE } from '@topos/plugin-team/browser';
 import type { HostBridge } from '@topos/ui/rpc.js';
 import { AssistantWorkbar } from './AssistantWorkbar.js';
-import { ExternalAgentCenter, type ExternalAgentPort } from '@/features/external-agent/index.js';
+import {
+  ExternalAgentCenter,
+  useAgentRuntimes,
+  type ExternalAgentPort,
+} from '@/features/external-agent/index.js';
 import { SummonCatalogPane, TeamCatalogSlot } from '@/features/skill-catalog/index.js';
 import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
@@ -156,6 +160,15 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
     }
     return renderTeamCatalog;
   }, [props.summon, props.onSummonTask, props.actions]);
+  /*
+   * **「哪些运行时可用」也由这一层读，然后交给那一屏**（`topos-agent-runtime` D3）。
+   *
+   * 唯一真相是「Agent 运行时」那一档的配置（`external-agent.list`），而那套端口住在
+   * 宿主这一侧；那一屏是 `@topos/plugin-team` 的，插件不许引 `plugin-external-agent`
+   * （CLAUDE.md 只认三条横向依赖，`team → external-agent` 不在其中）。
+   * **两个插件的组合就发生在这一行**，不发生在插件之间。
+   */
+  const agentRuntimes = useAgentRuntimes(props.externalAgents);
   const externalAgentsSlot = useMemo(
     () =>
       props.externalAgents === undefined ? undefined : (
@@ -268,6 +281,7 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             ...(externalAgentsSlot === undefined ? {} : { externalAgentsSlot }),
             ...(agentCatalogSlot === undefined ? {} : { agentCatalogSlot }),
             ...(teamCatalogSlot === undefined ? {} : { teamCatalogSlot }),
+            ...(agentRuntimes === undefined ? {} : { agentRuntimes }),
             ...(state.currentSessionId === null
               ? {}
               : { currentSessionId: state.currentSessionId }),

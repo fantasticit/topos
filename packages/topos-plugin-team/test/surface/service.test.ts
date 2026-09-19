@@ -19,12 +19,11 @@ function serviceWith(reply: unknown = {}) {
 
 describe('协作服务的 RPC 接线', () => {
   it('每个动作发出去的方法名与参数形状', async () => {
-    const { service, call } = serviceWith({ profiles: [], candidates: [], config: { name: 't' } });
+    const { service, call } = serviceWith({ profiles: [], config: { name: 't' } });
 
     await service.listAgents('w1');
     await service.saveAgent('w1', { id: 'a1' } as never);
     await service.removeAgent('w1', 'a1');
-    await service.discoverLocal('w1');
     await service.saveTeam('w1', { name: 'delivery' } as never);
     await service.readTeam('w1', 'delivery');
     await service.removeTeam('w1', 'delivery');
@@ -33,7 +32,6 @@ describe('协作服务的 RPC 接线', () => {
       ['agent.list', { workspaceId: 'w1' }],
       ['agent.save', { workspaceId: 'w1', profile: { id: 'a1' } }],
       ['agent.remove', { workspaceId: 'w1', id: 'a1' }],
-      ['agent.local.discover', { workspaceId: 'w1' }],
       ['team.save', { workspaceId: 'w1', config: { name: 'delivery' } }],
       ['team.read', { workspaceId: 'w1', name: 'delivery' }],
       // 删小队走的是通用的召唤物移除口，带 `kind`——不是 `team.remove`。
@@ -62,13 +60,10 @@ describe('协作服务的 RPC 接线', () => {
    * 宿主回的东西**不一定是这个形状**（旧版本、错误响应、逃生舱）。
    * 拿它当数组用会在界面里炸成一句 `map of undefined`，而那句话对用户毫无意义。
    */
-  it.each([
-    ['列 Agent', (s: ReturnType<typeof createCollaborationService>) => s.listAgents('w1')],
-    ['扫描本机', (s: ReturnType<typeof createCollaborationService>) => s.discoverLocal('w1')],
-  ])('%s 时，回来的东西形状不对就当作空', async (_label, act) => {
-    const { service } = serviceWith({ profiles: '不是数组', candidates: null });
+  it('列 Agent 时，回来的东西形状不对就当作空', async () => {
+    const { service } = serviceWith({ profiles: '不是数组' });
 
-    await expect(act(service)).resolves.toEqual([]);
+    await expect(service.listAgents('w1')).resolves.toEqual([]);
   });
 
   /*
@@ -91,7 +86,6 @@ describe('协作服务的 RPC 接线', () => {
       () => service.listAgents('w1'),
       () => service.saveAgent('w1', { id: 'a1' } as never),
       () => service.removeAgent('w1', 'a1'),
-      () => service.discoverLocal('w1'),
       () => service.probeRemote('w1', 'https://127.0.0.1/a2a'),
       () => service.saveTeam('w1', { name: 'delivery' } as never),
       () => service.readTeam('w1', 'delivery'),

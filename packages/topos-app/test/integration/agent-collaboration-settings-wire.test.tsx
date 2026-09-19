@@ -309,18 +309,32 @@ it('宿主能选目录时，Agent 表单上的目录选择按钮真的出现', a
           requires: [],
           packageName: '@topos/plugin-team',
         },
+        /*
+         * **运行时那一档的能力块要在场**：创建 Agent 时那张运行时表读的就是它那份配置
+         * （`topos-agent-runtime` D3）。少了它，`external.port` 是 `undefined`，
+         * 那张表只剩内置一条——而那正是"这台机器上一个运行时都没配"的样子。
+         */
+        {
+          id: 'external-agent',
+          enabled: true,
+          selfEnabled: true,
+          requires: [],
+          packageName: '@topos/app',
+        },
       ];
     }
-    if (method === 'agent.local.discover') {
+    if (method === 'external-agent.list') {
       return {
-        candidates: [
+        profiles: [
           {
+            id: 'claude',
+            name: 'Claude Code',
             provider: 'claude',
             command: '/opt/bin/claude',
-            displayName: 'Claude Code',
-            version: '2.1.266',
+            enabled: true,
           },
         ],
+        checks: [],
       };
     }
     return call(method, params);
@@ -344,7 +358,7 @@ it('宿主能选目录时，Agent 表单上的目录选择按钮真的出现', a
   );
   const option = [
     ...document.querySelectorAll<HTMLElement>('.ant-select-item-option-content'),
-  ].find((one) => /本机 Claude Code/.test(one.textContent ?? ''));
+  ].find((one) => /Claude Code/.test(one.textContent ?? ''));
   await user.click(option as HTMLElement);
   await user.click(await screen.findByRole('button', { name: '选择工作目录' }));
 
@@ -355,4 +369,107 @@ it('宿主能选目录时，Agent 表单上的目录选择按钮真的出现', a
     ),
   );
   delete (window as unknown as { __TOPOS_PICK_FOLDER?: unknown }).__TOPOS_PICK_FOLDER;
+});
+
+/**
+ * **Wire 未完成不算完成：用户在「Agent 运行时」那一档配的程序路径与模型，创建 Agent
+ * 时真的生效。**
+ *
+ * 这是 `topos-agent-runtime` 整件事的实质。从前那张运行时表来自「智能体」页自己扫的
+ * 一遍本机（`agent.local.discover`），那一页配了什么它一概不知道——两边各扫一次、
+ * 各存一份，而屏幕上没有一处说得出哪份作数。
+ *
+ * **两头都要真**：中间那一段（`external-agent.list` → `agentRuntimeOptionsOf` →
+ * `SurfaceContext.agentRuntimes` → 那张表）任何一环断掉，现象都是"表里只剩内置一条"，
+ * 而那与"这台机器上一个运行时都没配"在屏幕上完全同形。因此判据落在**落进档案的那个
+ * `command` 与 `model`**，不落在"表里有几项"。
+ */
+it('运行时那一档配的程序路径与模型，创建 Agent 时落进档案', async () => {
+  const bridge = createFakeHost();
+  const call = bridge.call.bind(bridge);
+  const saved: Record<string, unknown>[] = [];
+  bridge.call = async (method, params) => {
+    if (method === 'workspace.list') {
+      return [{ id: 'main', name: 'main' }];
+    }
+    if (method === 'desktop.settings') {
+      return { nameSkipped: true, workspaceId: 'main' };
+    }
+    if (method === 'capability.list') {
+      return [
+        {
+          id: 'team',
+          enabled: true,
+          selfEnabled: true,
+          requires: [],
+          packageName: '@topos/plugin-team',
+        },
+        /*
+         * **运行时那一档的能力块要在场**：创建 Agent 时那张运行时表读的就是它那份配置
+         * （`topos-agent-runtime` D3）。少了它，`external.port` 是 `undefined`，
+         * 那张表只剩内置一条——而那正是"这台机器上一个运行时都没配"的样子。
+         */
+        {
+          id: 'external-agent',
+          enabled: true,
+          selfEnabled: true,
+          requires: [],
+          packageName: '@topos/app',
+        },
+      ];
+    }
+    if (method === 'external-agent.list') {
+      return {
+        profiles: [
+          {
+            id: 'codex',
+            name: 'Codex',
+            provider: 'codex',
+            // 用户在那一页把路径改到了另一个版本，并给它配了模型。
+            command: '/opt/homebrew/bin/codex',
+            enabled: true,
+            model: 'gpt-6-astra',
+          },
+        ],
+        checks: [],
+      };
+    }
+    if (method === 'agent.list') {
+      return { profiles: [] };
+    }
+    if (method === 'agent.save') {
+      saved.push(params as Record<string, unknown>);
+      return { id: 'reviewer' };
+    }
+    return call(method, params);
+  };
+  const user = userEvent.setup();
+  render(
+    <App
+      bridge={bridge}
+      initial={{ ...initialState(), workspaceId: 'main', route: 'agent-collaboration' }}
+    />,
+  );
+
+  await user.click(await screen.findByRole('button', { name: '管理 Agent' }));
+  await user.click(await screen.findByRole('button', { name: /添加 Agent/ }));
+  await user.click(await screen.findByRole('combobox', { name: '运行时' }));
+  await waitFor(() =>
+    expect(document.querySelectorAll('.ant-select-item-option-content').length).toBeGreaterThan(0),
+  );
+  const codex = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option-content')].find(
+    (one) => /Codex/.test(one.textContent ?? ''),
+  );
+  expect(codex).toBeInstanceOf(HTMLElement);
+  await user.click(codex as HTMLElement);
+  await user.type(screen.getByRole('textbox', { name: '显示名称' }), '评审');
+  await user.type(screen.getByRole('textbox', { name: '主要职责' }), '复核改动');
+  await user.type(screen.getByRole('textbox', { name: '行为指令' }), '只报阻断问题');
+  await user.click(screen.getByRole('button', { name: '保存 Agent' }));
+
+  await waitFor(() => expect(saved).toHaveLength(1));
+  expect(saved[0]?.profile).toMatchObject({
+    model: 'gpt-6-astra',
+    runtime: { kind: 'local-cli', provider: 'codex', command: '/opt/homebrew/bin/codex' },
+  });
 });

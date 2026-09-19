@@ -152,18 +152,28 @@ function collaborationHost() {
           requires: [],
           packageName: '@topos/plugin-team',
         },
+        // 运行时表读的是它那份配置（`topos-agent-runtime` D3），少了它那张表只剩内置。
+        {
+          id: 'external-agent',
+          enabled: true,
+          selfEnabled: true,
+          requires: [],
+          packageName: '@topos/app',
+        },
       ];
     }
-    if (method === 'agent.local.discover') {
+    if (method === 'external-agent.list') {
       return {
-        candidates: [
+        profiles: [
           {
+            id: 'claude',
+            name: 'Claude Code',
             provider: 'claude',
             command: '/opt/bin/claude',
-            displayName: 'Claude Code',
-            version: '2.1.266',
+            enabled: true,
           },
         ],
+        checks: [],
       };
     }
     return call(method, params);
@@ -189,7 +199,7 @@ it('浏览器里没有原生选择器，Agent 表单上的工作目录仍然点�
   );
   const option = [
     ...document.querySelectorAll<HTMLElement>('.ant-select-item-option-content'),
-  ].find((one) => /本机 Claude Code/.test(one.textContent ?? ''));
+  ].find((one) => /Claude Code/.test(one.textContent ?? ''));
   await user.click(option as HTMLElement);
 
   await user.click(await screen.findByRole('button', { name: '选择工作目录' }));

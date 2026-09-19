@@ -3,7 +3,7 @@ import { Cloud, GearSix, Plus, Robot, UsersThree } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 import type { AvatarRef } from '@topos/ui/agent.js';
-import type { TeamCatalogEntry, TeamCatalogSlot } from '@topos/ui/surface.js';
+import type { AgentRuntimeOption, TeamCatalogEntry, TeamCatalogSlot } from '@topos/ui/surface.js';
 
 import type { AgentProfile } from '../agent-profile.js';
 import { AgentCatalogView, TeamCatalogView } from './CatalogViews.js';
@@ -132,6 +132,17 @@ export function CollaborationPane(props: {
    * 上写着整段理由）。**不给即退回下面那一行一条的列表**，不是一片空白也不是错误。
    */
   readonly teamCatalog?: TeamCatalogSlot | undefined;
+  /**
+   * **可以跑任务的运行时有哪些**，同样由宿主递进来（`topos-agent-runtime` D3）。
+   *
+   * 唯一真相是「Agent 运行时」那一档的配置，而那份配置住在
+   * `@topos/plugin-external-agent` 里——这一屏不许引它（CLAUDE.md 只认三条横向依赖，
+   * `team → external-agent` 不在其中）。**两个插件的组合发生在组合根**，这里只留位置。
+   *
+   * **不给即那张运行时表只剩内置加已存档案里的远程**，表单上那行说明会指向运行时
+   * 那一档。明确的降级，不是错误——命令行宿主本来就没有这套端口。
+   */
+  readonly runtimes?: readonly AgentRuntimeOption[] | undefined;
   readonly onSettings?: (() => void) | undefined;
   /** 系统目录选择器；宿主给不出时界面不摆那个按钮（见 `SurfaceContext.onPickFolder`）。 */
   readonly onPickFolder?: (() => Promise<string | undefined>) | undefined;
@@ -479,6 +490,7 @@ export function CollaborationPane(props: {
               profiles={profiles}
               workspaceId={props.workspaceId}
               service={props.service}
+              {...(props.runtimes === undefined ? {} : { runtimes: props.runtimes })}
               {...(props.onPickFolder === undefined ? {} : { onPickFolder: props.onPickFolder })}
               onSaved={() => void load()}
               onDone={() => setView('agents')}

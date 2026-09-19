@@ -3,25 +3,26 @@ import path from 'node:path';
 
 import { parseExpertConfig } from '@topos/core';
 import { parseAgentProfile, type AgentProfile } from '@topos/plugin-team';
-import {
-  createNodeAgentProfileSource,
-  discoverLocalAgents,
-  probeA2aAgent,
-} from '@topos/plugin-team/node';
+import { createNodeAgentProfileSource, probeA2aAgent } from '@topos/plugin-team/node';
 
 import { writeExpert } from './assets.js';
-import { definedEnvironment } from './agent-delegate.js';
 import { BRAND_NAME } from './brand.js';
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
 import { teamSourceOf } from './team-source.js';
 
+/*
+ * **`agent.local.discover` 已退役**（`topos-agent-runtime` D4）。
+ *
+ * 它扫一遍本机、填「创建 Agent」那张运行时表。「哪些运行时可用」从此只有一个主人：
+ * `external-agent.list` 读出来的那份配置。留着两处扫描，用户在运行时那一档改了
+ * Codex 的路径之后，表里会同时站着两条都叫「本机 Codex」的记录。
+ */
 export const AGENT_METHODS = [
   'agent.list',
   'agent.save',
   'agent.remove',
-  'agent.local.discover',
   'agent.remote.probe',
 ] as const;
 
@@ -191,15 +192,6 @@ export async function handleAgent(
   }
   if (method === 'agent.remove') {
     return removeAgent(workspace, params);
-  }
-  if (method === 'agent.local.discover') {
-    return {
-      candidates: await discoverLocalAgents({
-        runner: host.process.runner,
-        cwd: workspace.scope.root,
-        env: definedEnvironment(host.env),
-      }),
-    };
   }
   return probeRemote(host, params);
 }

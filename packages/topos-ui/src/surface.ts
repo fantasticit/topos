@@ -53,6 +53,32 @@ export interface TeamCatalogSlotProps {
 
 export type TeamCatalogSlot = (props: TeamCatalogSlotProps) => ReactNode;
 
+/**
+ * **一个可以跑任务的运行时**，由宿主从「Agent 运行时」那一档的配置里读出来。
+ *
+ * 创建 Agent 时那张运行时表直接吃它（`topos-agent-runtime` D3）。从前那张表是
+ * 「智能体」页自己扫一遍本机扫出来的，于是用户在运行时那一档配好的程序路径与模型，
+ * 创建 Agent 时**用不上**——两边各扫一次、各存一份，而屏幕上没有一处说得出哪份作数。
+ *
+ * **写成结构类型，只摆列一张候选表用得上的那几栏**（与 `TeamCatalogEntry` 同一形态）：
+ * 页面不必为此去认识 `@topos/plugin-external-agent` 的全部形状，那会把一条 CLAUDE.md
+ * 不认的横向依赖引进来。**组合是组合根的事**——填这一格的是宿主。
+ *
+ * `provider` 刻意是开放的字符串：**词表的主人是插件那一侧**，一个比界面新的宿主可以
+ * 送来这里还不认识的一家，由页面按自己那份 `LOCAL_AGENT_PROVIDERS` 决定收不收。
+ */
+export interface AgentRuntimeOption {
+  /** 运行时档案的标识（`topos.external-agent` 那份配置里的 `id`）。 */
+  readonly id: string;
+  /** 给人读的名字，例如「Claude Code」。 */
+  readonly name: string;
+  readonly provider: string;
+  /** 程序路径或命令名。**它就是那一档里用户填的那一格**，改了这里当场跟着变。 */
+  readonly command: string;
+  /** 那一档上配的模型。**没配就不给这个键**，界面据此决定要不要预填。 */
+  readonly model?: string | undefined;
+}
+
 /** 页面只接收平台能力，不认识宿主状态或路由实现。 */
 export interface SurfaceContext {
   readonly bridge: HostBridge | undefined;
@@ -93,6 +119,19 @@ export interface SurfaceContext {
    * 不接是明确的降级而不是错误）。命令行宿主本来就没有 `summon.list`。
    */
   readonly teamCatalogSlot?: TeamCatalogSlot | undefined;
+  /**
+   * **可以跑任务的运行时有哪些**，同样由宿主递进来（`topos-agent-runtime` D3）。
+   *
+   * 唯一真相是「Agent 运行时」那一档的配置，而那份配置住在
+   * `@topos/plugin-external-agent` 里——页面不许引它（CLAUDE.md 只认三条横向依赖，
+   * `team → external-agent` 不在其中）。于是照 `preview.seam` 那条样板办：留一个位置，
+   * 提供方由宿主传。
+   *
+   * **缺省一个都不接**：不给时那张运行时表只剩「Topos 内置」加已存档案里的远程，
+   * 界面上那行说明会指向运行时那一档。**这是明确的降级，不是错误**——命令行宿主
+   * 本来就没有这套端口。
+   */
+  readonly agentRuntimes?: readonly AgentRuntimeOption[] | undefined;
   /**
    * 「允许锁屏运行」此刻开着吗，以及怎么改它。**同一个偏好，与设置里那一行同一处真相**
    * （文案在 `shared/lib/keep-awake-copy.ts`，两个入口共用一份）。
