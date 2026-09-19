@@ -690,12 +690,21 @@
   font-weight: 750;
 }
 
+/*
+ * **两栏，不是三栏**（`topos-agent-squad-ux` UX-03）。三列等分时左列塞着七格表单被
+ * 挤成窄条，右列一张短名单占着整列高度、越往下越空。现在左列一列到底装表单，
+ * 右列上下两块装「小队成员」与「可添加的 Agent」。
+ */
 .teamBuilderGrid {
   display: grid;
   min-height: 0;
   flex: 1;
-  grid-template-columns: minmax(220px, 0.78fr) minmax(390px, 1.45fr) minmax(210px, 0.72fr);
+  grid-template-columns: minmax(320px, 1.05fr) minmax(320px, 1.15fr);
+  grid-template-rows: minmax(0, 1.4fr) minmax(180px, 1fr);
   gap: 24px;
+}
+.teamBuilderGrid .teamInfo {
+  grid-row: 1 / -1;
 }
 .teamBuilderView {
   display: flex;
@@ -765,12 +774,13 @@
   color: hsl(var(--foreground) / 0.6);
   font-size: var(--fs-xs);
 }
+/* 右列的下半块：与上半块之间用一条横线分，不再靠左边那条竖线（它归左右两列）。 */
 .availableAgents {
   display: flex;
   min-height: 0;
   flex-direction: column;
-  padding-left: 22px;
-  border-left: 1px solid hsl(var(--border));
+  padding: 22px 0 0;
+  border-top: 1px solid hsl(var(--border));
 }
 .availableAgents h3 {
   flex: 0 0 auto;
@@ -1350,16 +1360,6 @@
   .roster {
     display: none;
   }
-  .teamBuilderGrid {
-    grid-template-columns: minmax(220px, 0.8fr) minmax(380px, 1.4fr);
-    grid-template-rows: minmax(0, 1fr) minmax(180px, 0.55fr);
-  }
-  .availableAgents {
-    grid-column: 1 / -1;
-    padding: 22px 0 0;
-    border-top: 1px solid hsl(var(--border));
-    border-left: 0;
-  }
 }
 
 @container collaboration (max-width: 900px) {
@@ -1629,4 +1629,38 @@
 /* 弹窗里那张表的「连接检查」不再靠整屏宽度撑开，每一步收紧一档。 */
 .remoteForm .checkStep {
   min-height: 54px;
+}
+
+/*
+ * 「目录展示」那个小标题与上面那一格之间要一道呼吸：它起的是分节的作用，
+ * 而分节紧贴着上一格的输入框时读起来像那一格的说明。
+ */
+.teamInfoSection {
+  margin-top: 6px;
+}
+
+/* 「试试这样问我」：一条一行，行内是输入框加一枚删除，末尾一枚「添加一条」。 */
+.promptField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: hsl(var(--foreground) / 0.78);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+}
+
+.promptRows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  font-weight: 400;
+}
+
+.promptRow {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 6px;
 }

@@ -33,6 +33,77 @@ function teamIdOf(name: string): string {
   return `team-${Math.abs(hash).toString(36)}`;
 }
 
+/**
+ * 表上那几条示例问题各自的一行。**键不是下标**：下标当键的话，删掉第一行之后
+ * React 会把第二行的 DOM 当成第一行复用，光标与输入法组合串位；这里的键在
+ * 「添加一条」时发一次，此后跟着那一行走。
+ */
+interface PromptRow {
+  readonly key: string;
+  readonly text: string;
+}
+
+let promptSeq = 0;
+
+function promptRowsOf(texts: readonly string[]): readonly PromptRow[] {
+  return texts.map((text) => ({ key: `prompt-${(promptSeq += 1)}`, text }));
+}
+
+/**
+ * 「试试这样问我」那一格（`topos-agent-squad-ux` UX-03）。
+ *
+ * **它不是标签输入**：那几句是句子——带逗号、带问号、十几二十个字。标签控件把回车
+ * 当分隔符、把长句挤成一枚挤扁的 chip，而用户要的是「一条一行，看得清、删得掉」。
+ * 隔壁「擅长领域」仍是标签：短词、可枚举，那一格标签是对的。
+ *
+ * **这里不过滤空行**：空与不空要到保存那一刻才判（`TEAM.md` 那一侧「空表与没写不是
+ * 一回事」）。边打字边把空行抽走的话，用户点完「添加一条」还没来得及打字，那一行就
+ * 没了。
+ */
+function PromptRows(props: {
+  readonly rows: readonly PromptRow[];
+  readonly onChange: (rows: readonly PromptRow[]) => void;
+}) {
+  return (
+    <div className={styles.promptRows}>
+      {props.rows.map((row, index) => (
+        <div className={styles.promptRow} data-team-prompt-row={index + 1} key={row.key}>
+          <Input
+            aria-label={`第 ${index + 1} 条示例问题`}
+            value={row.text}
+            placeholder="写一句用户可能会问的话"
+            onChange={(event) => {
+              props.onChange(
+                props.rows.map((one) =>
+                  one.key === row.key ? { key: one.key, text: event.target.value } : one,
+                ),
+              );
+            }}
+          />
+          <Button
+            type="text"
+            aria-label={`删除第 ${index + 1} 条示例问题`}
+            icon={<Trash size={14} />}
+            onClick={() => {
+              props.onChange(props.rows.filter((one) => one.key !== row.key));
+            }}
+          />
+        </div>
+      ))}
+      <Button
+        type="dashed"
+        aria-label="添加一条示例问题"
+        icon={<Plus size={14} />}
+        onClick={() => {
+          props.onChange([...props.rows, ...promptRowsOf([''])]);
+        }}
+      >
+        添加一条
+      </Button>
+    </div>
+  );
+}
+
 function MemberRoleControl(props: {
   readonly agent: AgentChoice;
   readonly leader: string;
@@ -80,7 +151,9 @@ export function TeamBuilder(props: {
    */
   const [blurb, setBlurb] = useState(initial?.displayDescription ?? '');
   const [tags, setTags] = useState<readonly string[]>(initial?.tags ?? []);
-  const [prompts, setPrompts] = useState<readonly string[]>(initial?.quickPrompts ?? []);
+  const [prompts, setPrompts] = useState<readonly PromptRow[]>(() =>
+    promptRowsOf(initial?.quickPrompts ?? []),
+  );
   const [leader, setLeader] = useState(initialLeader);
   const [selected, setSelected] = useState<readonly string[]>([
     ...new Set([
@@ -117,6 +190,15 @@ export function TeamBuilder(props: {
     }
     setSaving(true);
     setError('');
+    /*
+     * **两级闸**（`topos-agent-squad-ux` D4）：先逐行 `trim` 把空行滤掉——多行输入
+     * 天生会留下空行（点了「添加一条」没写、或把一条清空了没删），原样交上去，
+     * 写回盘上就多出几行空的，而它们此后每一次往返都在；滤完一条不剩时**整栏缺席**
+     * 而不是交一份空表，`TEAM.md` 那一侧空表与没写不是一回事。
+     */
+    const quickPrompts = prompts.flatMap((row) =>
+      row.text.trim() === '' ? [] : [row.text.trim()],
+    );
     try {
       await props.onSave({
         name: initial?.name ?? teamIdOf(displayName),
@@ -130,7 +212,7 @@ export function TeamBuilder(props: {
          */
         ...(blurb.trim() === '' ? {} : { displayDescription: blurb.trim() }),
         ...(tags.length === 0 ? {} : { tags: [...tags] }),
-        ...(prompts.length === 0 ? {} : { quickPrompts: [...prompts] }),
+        ...(quickPrompts.length === 0 ? {} : { quickPrompts }),
         leader,
         members: selectedAgents
           .filter((agent) => agent.id !== leader)
@@ -166,8 +248,14 @@ export function TeamBuilder(props: {
       </header>
       {error === '' ? null : <Alert type="error" showIcon message={error} />}
       <div className={styles.teamBuilderGrid}>
+        {/*
+         * **两块而不是一长条**（`topos-agent-squad-ux` UX-03）：上半是这支小队是什么、
+         * 在哪儿干活、能不能写文件；下半那三格决定它在目录卡片与召唤选择器里怎么被读到
+         * （`SummonCard.displayDescription` / `tags` / `quickPrompts`）。七格连着排下来时，
+         * 「协作目标」与「能力介绍」看上去是同一件事问了两遍。
+         */}
         <div className={styles.teamInfo}>
-          <h3>小队信息</h3>
+          <h3>基本信息</h3>
           <label>
             名称
             <Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
@@ -180,6 +268,18 @@ export function TeamBuilder(props: {
               onChange={(event) => setGoal(event.target.value)}
             />
           </label>
+          <label>
+            默认工作区
+            <Input value={props.workspaceName} disabled />
+          </label>
+          <div className={styles.switchRow}>
+            <div>
+              <strong>允许执行成员修改文件</strong>
+              <span>每次调度都会在工作项留下记录</span>
+            </div>
+            <StateSwitch label="允许执行成员修改文件" checked={writable} onChange={setWritable} />
+          </div>
+          <h3 className={styles.teamInfoSection}>目录展示</h3>
           <label>
             能力介绍
             <Input.TextArea
@@ -204,27 +304,9 @@ export function TeamBuilder(props: {
               suffixIcon={null}
             />
           </label>
-          <label>
-            试试这样问我
-            <Select
-              mode="tags"
-              aria-label="试试这样问我"
-              value={[...prompts]}
-              onChange={setPrompts}
-              open={false}
-              suffixIcon={null}
-            />
-          </label>
-          <label>
-            默认工作区
-            <Input value={props.workspaceName} disabled />
-          </label>
-          <div className={styles.switchRow}>
-            <div>
-              <strong>允许执行成员修改文件</strong>
-              <span>每次调度都会在工作项留下记录</span>
-            </div>
-            <StateSwitch label="允许执行成员修改文件" checked={writable} onChange={setWritable} />
+          <div className={styles.promptField}>
+            <span>试试这样问我</span>
+            <PromptRows rows={prompts} onChange={setPrompts} />
           </div>
         </div>
         <div className={styles.memberEditor}>

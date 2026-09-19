@@ -647,10 +647,16 @@ describe('智能体页面', () => {
     expect((screen.getByRole('textbox', { name: '能力介绍' }) as HTMLTextAreaElement).value).toBe(
       '上线前把关改动范围',
     );
-    // 两个标签格回填的是「已选中的那几枚」，按它们各自的可访问标题定位。
+    // 「擅长领域」仍是标签格，回填的是已选中的那几枚，按各自的可访问标题定位。
     expect(screen.getByTitle('发布')).toBeTruthy();
     expect(screen.getByTitle('复核')).toBeTruthy();
-    expect(screen.getByTitle('帮我复核这次发布')).toBeTruthy();
+    /*
+     * 「试试这样问我」已经是多行输入（`topos-agent-squad-ux` UX-03）：那几句是句子
+     * 不是标签，回填成一行一个输入框。增删与空行那几条另有一组用例。
+     */
+    expect(
+      (screen.getByRole('textbox', { name: '第 1 条示例问题' }) as HTMLInputElement).value,
+    ).toBe('帮我复核这次发布');
 
     const blurb = screen.getByRole('textbox', { name: '能力介绍' });
     await user.clear(blurb);
@@ -1620,5 +1626,162 @@ describe('接入远程 Agent 走弹窗', () => {
     expect(
       (within(again).getByRole('textbox', { name: 'Agent Card 地址' }) as HTMLInputElement).value,
     ).toBe('');
+  });
+});
+
+/**
+ * **「试试这样问我」是多行输入，不是标签**（`topos-agent-squad-ux` UX-03）。
+ *
+ * 用户原话：「【试试这样问我】应该是可以多个输入，可以删除条目」。那几句是**句子**
+ * 不是标签——带逗号、带问号、十几二十个字；标签控件把回车当分隔符、把长句挤成一枚
+ * 挤扁的 chip。**「擅长领域」仍是标签**：短词、可枚举，那一格标签是对的。
+ */
+describe('组建 Agent 小队：示例问题可增删多条', () => {
+  async function openBuilder(
+    user: ReturnType<typeof userEvent.setup>,
+    saveTeam: CollaborationService['saveTeam'],
+  ) {
+    render(
+      <CollaborationPane
+        service={{ ...service, saveTeam }}
+        workspaceId="w1"
+        experts={[{ id: 'developer', displayName: '开发工程师' }]}
+        teams={[]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+    await user.click(screen.getByRole('button', { name: '组建 Agent 小队' }));
+    await user.type(screen.getByRole('textbox', { name: '名称' }), '交付小队');
+    await user.type(screen.getByRole('textbox', { name: '协作目标' }), '开发与评审');
+  }
+
+  function promptBoxes(): readonly HTMLInputElement[] {
+    return [...document.querySelectorAll<HTMLInputElement>('[data-team-prompt-row] input')];
+  }
+
+  it('「添加一条」多出一行，删除只拿掉那一行', async () => {
+    const user = userEvent.setup();
+    const saveTeam = vi.fn(async () => undefined);
+    await openBuilder(user, saveTeam);
+
+    await user.click(screen.getByRole('button', { name: '添加一条示例问题' }));
+    await user.click(screen.getByRole('button', { name: '添加一条示例问题' }));
+    expect(promptBoxes()).toHaveLength(2);
+
+    await user.type(promptBoxes()[0] as HTMLInputElement, '帮我复核这次发布的改动范围');
+    await user.type(promptBoxes()[1] as HTMLInputElement, '这次上线有哪些回归面？');
+    await user.click(screen.getByRole('button', { name: '删除第 1 条示例问题' }));
+
+    // 删的是第一行，第二行那句话一个字不动地留下来——两行共用一个下标会把它一起带走。
+    expect(promptBoxes()).toHaveLength(1);
+    expect((promptBoxes()[0] as HTMLInputElement).value).toBe('这次上线有哪些回归面？');
+  });
+
+  /**
+   * **删掉一行之后，别人那一行的光标不许跟着搬家。**
+   *
+   * 这一条是「行的身份是什么」的判据。拿下标当 React key 时，删掉第一行会让 React
+   * 把第二行的数据塞进第一行那个 DOM 节点里、再把第二个节点拆掉——用户正在第二行
+   * 打字的话，光标连同输入法的候选一起没了，而屏幕上那句话还在。
+   *
+   * 用 `fireEvent` 不用 `userEvent`：后者点按钮时会先把焦点搬到按钮上，那正是这一条
+   * 要观察的东西。
+   */
+  it('删掉一行之后，正在编辑的那一行仍握着光标', async () => {
+    const user = userEvent.setup();
+    const saveTeam = vi.fn(async () => undefined);
+    await openBuilder(user, saveTeam);
+
+    await user.click(screen.getByRole('button', { name: '添加一条示例问题' }));
+    await user.click(screen.getByRole('button', { name: '添加一条示例问题' }));
+    await user.type(promptBoxes()[0] as HTMLInputElement, '第一句');
+    const second = promptBoxes()[1] as HTMLInputElement;
+    await user.type(second, '第二句');
+    expect(document.activeElement).toBe(second);
+
+    fireEvent.click(screen.getByRole('button', { name: '删除第 1 条示例问题' }));
+
+    expect(promptBoxes()).toHaveLength(1);
+    expect(document.activeElement).toBe(promptBoxes()[0]);
+    expect((promptBoxes()[0] as HTMLInputElement).value).toBe('第二句');
+  });
+
+  it('空行不进盘，非空的那几条按顺序进', async () => {
+    const user = userEvent.setup();
+    const saveTeam = vi.fn(async () => undefined);
+    await openBuilder(user, saveTeam);
+
+    await user.click(screen.getByRole('button', { name: '添加一条示例问题' }));
+    await user.click(screen.getByRole('button', { name: '添加一条示例问题' }));
+    await user.click(screen.getByRole('button', { name: '添加一条示例问题' }));
+    await user.type(promptBoxes()[0] as HTMLInputElement, '帮我复核这次发布');
+    // 第二行留空，第三行只打空格——两种都不该进盘。
+    await user.type(promptBoxes()[2] as HTMLInputElement, '   ');
+    await user.click(screen.getByRole('button', { name: '创建小队' }));
+
+    await waitFor(() => expect(saveTeam).toHaveBeenCalled());
+    expect(saveTeam).toHaveBeenCalledWith(
+      'w1',
+      expect.objectContaining({ quickPrompts: ['帮我复核这次发布'] }),
+    );
+  });
+
+  it('全是空行时整栏缺席，不是一份空表', async () => {
+    const user = userEvent.setup();
+    const saveTeam = vi.fn(async () => undefined);
+    await openBuilder(user, saveTeam);
+
+    await user.click(screen.getByRole('button', { name: '添加一条示例问题' }));
+    await user.click(screen.getByRole('button', { name: '添加一条示例问题' }));
+    await user.click(screen.getByRole('button', { name: '创建小队' }));
+
+    await waitFor(() => expect(saveTeam).toHaveBeenCalled());
+    const [, draft] = (saveTeam.mock.calls as unknown as [string, Record<string, unknown>][]).at(
+      0,
+    ) as [string, Record<string, unknown>];
+    // 空表与没写不是一回事：交一份空数组上去，盘上会多出一个空的 quickPrompts 栏。
+    expect('quickPrompts' in draft).toBe(false);
+  });
+
+  it('编辑时每一条各占一行，改完原样存回去', async () => {
+    const user = userEvent.setup();
+    const saveTeam = vi.fn(async () => undefined);
+    const readTeam = vi.fn(async () => ({
+      name: 'delivery',
+      displayName: '交付小队',
+      description: '开发与评审',
+      charter: '开发与评审',
+      quickPrompts: ['帮我复核这次发布', '这次上线有哪些回归面？'],
+      leader: 'topos-coordinator',
+      members: [],
+    }));
+    render(
+      <CollaborationPane
+        service={{ ...service, readTeam, saveTeam }}
+        workspaceId="w1"
+        experts={[{ id: 'developer', displayName: '开发工程师' }]}
+        teams={[{ id: 'delivery', displayName: '交付小队', members: [], removable: true }]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
+    await user.click(screen.getByRole('button', { name: '交付小队 更多操作' }));
+    await user.click(await screen.findByRole('menuitem', { name: '编辑小队' }));
+    await screen.findByRole('heading', { name: '编辑 Agent 小队' });
+
+    expect(promptBoxes().map((box) => box.value)).toEqual([
+      '帮我复核这次发布',
+      '这次上线有哪些回归面？',
+    ]);
+
+    await user.click(screen.getByRole('button', { name: '删除第 2 条示例问题' }));
+    await user.click(screen.getByRole('button', { name: '保存更改' }));
+
+    await waitFor(() =>
+      expect(saveTeam).toHaveBeenCalledWith(
+        'w1',
+        expect.objectContaining({ quickPrompts: ['帮我复核这次发布'] }),
+      ),
+    );
   });
 });
