@@ -1,5 +1,5 @@
 import { Alert, Button, Tooltip } from 'antd';
-import { Cloud, GearSix, Plus, Robot, Terminal, UsersThree } from '@phosphor-icons/react';
+import { Cloud, GearSix, Plus, Robot, UsersThree } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 import type { AvatarRef } from '@topos/ui/agent.js';
@@ -7,7 +7,7 @@ import type { TeamCatalogEntry, TeamCatalogSlot } from '@topos/ui/surface.js';
 
 import type { AgentProfile } from '../agent-profile.js';
 import { AgentCatalogView, TeamCatalogView } from './CatalogViews.js';
-import { LocalDiscoveryView, RemoteAgentDialog } from './AgentDialogs.js';
+import { RemoteAgentDialog } from './AgentDialogs.js';
 import { AgentEditorView } from './AgentEditor.js';
 import type { CollaborationService, TeamDraft } from './model.js';
 import { TeamBuilder, type AgentChoice } from './TeamBuilder.js';
@@ -65,8 +65,7 @@ export interface CollaborationAgentIdentity {
   readonly displayName: string;
 }
 
-type CollaborationView =
-  'catalog' | 'agents' | 'teams' | 'local' | 'external' | 'custom' | 'team-builder';
+type CollaborationView = 'catalog' | 'agents' | 'teams' | 'external' | 'custom' | 'team-builder';
 
 const COORDINATOR: CollaborationExpert = {
   id: 'topos-coordinator',
@@ -315,14 +314,20 @@ export function CollaborationPane(props: {
           <div className={styles.navLabel}>运行环境</div>
           <nav aria-label="运行环境">
             {/*
-             * **「远程连接」并进这一档**：用户要办的是同一件事——把一个不在
-             * Topos 里跑的 Agent 接进来。本机命令行与远程 A2A 只是两条接法，
-             * 分成两格会让人以为它们是两类东西。
+             * **这一组从此只有一格**（`topos-agent-runtime` D3 / D4）。
+             *
+             * 「远程连接」并进来，是因为用户要办的是同一件事——把一个不在 Topos 里跑的
+             * Agent 接进来；本机命令行与远程 A2A 只是两条接法。
+             *
+             * 「本机发现」撤掉，是因为「哪些运行时可用」从此只有一个主人：这一档里那份
+             * 配置。留着一次自己的扫描，用户在这儿把 Codex 的路径改到另一个版本之后，
+             * 列表里会同时站着两条都叫「本机 Codex」的记录，而屏幕上没有一处说得出
+             * 哪条作数。
              */}
             <NavButton
               active={navView === 'external'}
               icon={Cloud}
-              label="外部 Agent"
+              label="Agent 运行时"
               onClick={() => setView('external')}
             />
             {/*
@@ -334,12 +339,6 @@ export function CollaborationPane(props: {
               icon={Robot}
               label="管理 Agent"
               onClick={() => setView('agents')}
-            />
-            <NavButton
-              active={navView === 'local'}
-              icon={Terminal}
-              label="本机发现"
-              onClick={() => setView('local')}
             />
           </nav>
           <button
@@ -388,7 +387,6 @@ export function CollaborationPane(props: {
                * 出现两次，用户读不出那是同一位还是两位。
                */
               experts={[COORDINATOR]}
-              onLocal={() => setView('local')}
               onRemote={() => setView('external')}
               onCustom={() => {
                 setEditingAgent(undefined);
@@ -432,14 +430,6 @@ export function CollaborationPane(props: {
               onDelete={removeTeam}
             />
           ) : null}
-          {view === 'local' ? (
-            <LocalDiscoveryView
-              workspaceId={props.workspaceId}
-              service={props.service}
-              profiles={profiles}
-              onSaved={() => void load()}
-            />
-          ) : null}
           {view === 'external' ? (
             <div
               className={`${styles.view} ${styles.externalView}`}
@@ -454,8 +444,11 @@ export function CollaborationPane(props: {
                */}
               <header className={styles.pageHead}>
                 <div>
-                  <h2>外部 Agent</h2>
-                  <p>照看已装在本机的命令行 Agent，或接入一个远程 A2A 服务。</p>
+                  <h2>Agent 运行时</h2>
+                  <p>
+                    配置可执行任务的运行时。配好之后可以在对话里直接 @ 它，也可以基于它创建自己的
+                    Agent。
+                  </p>
                 </div>
                 <Button type="primary" icon={<Plus size={14} />} onClick={() => setRemote(true)}>
                   接入远程

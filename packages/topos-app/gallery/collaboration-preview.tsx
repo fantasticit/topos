@@ -21,7 +21,7 @@ const service: CollaborationService = {
       writable: true,
       runtime: {
         kind: 'local-cli',
-        provider: 'claude-code',
+        provider: 'claude',
         command: 'claude',
         version: '2.1.263',
       },
@@ -33,7 +33,7 @@ const service: CollaborationService = {
   // 而「按运行时创建 Agent」这件事恰恰要看那张表长什么样。
   discoverLocal: async () => [
     {
-      provider: 'claude-code' as const,
+      provider: 'claude' as const,
       command: '/opt/homebrew/bin/claude',
       displayName: 'Claude Code',
       version: '2.1.266',

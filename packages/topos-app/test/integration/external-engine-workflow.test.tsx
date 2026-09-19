@@ -122,8 +122,8 @@ it('从当前输入框选择外部执行者，无主模型也通过原会话提�
   await waitFor(() => expect(document.querySelector('[data-composer-input]')).not.toBeNull());
   await user.click(document.querySelector('[data-composer-input]')!);
   await user.keyboard('@');
-  await user.click(screen.getByRole('button', { name: '配置外部 Agent' }));
-  // 「外部 Agent」那一档搬进了「智能体」页（`topos-agent-ia` 第 4 步）。
+  await user.click(screen.getByRole('button', { name: '配置 Agent 运行时' }));
+  // 「Agent 运行时」那一档搬进了「智能体」页（`topos-agent-ia` 第 4 步）。
   expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'agent-collaboration' });
   await user.click(await screen.findByRole('option', { name: /Codex/u }));
   /*

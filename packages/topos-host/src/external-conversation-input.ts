@@ -30,7 +30,7 @@ export async function prepareConversationInput(
     (item) => item.id === address.agent && item.enabled,
   );
   if (profile === undefined) {
-    throw new Error('外部 Agent 不存在或已停用，请检查插件配置。');
+    throw new Error('Agent 运行时不存在或已停用，请检查插件配置。');
   }
   const runtime = externalRuntimeFor(host);
   await runtime.ready;

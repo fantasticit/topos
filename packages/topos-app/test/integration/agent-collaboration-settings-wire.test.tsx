@@ -174,14 +174,14 @@ it('点一张小队卡就建一条新会话，并把这一队召上去', async (
 });
 
 /**
- * **Wire 未完成不算完成：宿主那块「外部 Agent」配置面真的摆进了「智能体」页。**
+ * **Wire 未完成不算完成：宿主那块「Agent 运行时」配置面真的摆进了「智能体」页。**
  *
  * 它住在宿主这一侧（`external-agent.*` 端口在那儿），而那一屏是 `@topos/plugin-team`
  * 的——中间靠 `SurfaceContext.externalAgentsSlot` 这个位置接上（`topos-agent-ia` D5）。
  * 摘掉那一行的现象是「那一档只剩『接入远程 Agent』」，而那与「宿主没给这个能力」
  * 在屏幕上完全同形——插件那一侧的用例照样全绿。这条断的就是那一段线。
  */
-it('宿主那块外部 Agent 配置面真的摆进了「智能体 → 外部 Agent」', async () => {
+it('宿主那块 Agent 运行时配置面真的摆进了「智能体 → Agent 运行时」', async () => {
   const bridge = createFakeHost();
   const call = bridge.call.bind(bridge);
   /*
@@ -231,14 +231,14 @@ it('宿主那块外部 Agent 配置面真的摆进了「智能体 → 外部 Age
     />,
   );
 
-  await user.click(await screen.findByRole('button', { name: '外部 Agent' }));
+  await user.click(await screen.findByRole('button', { name: 'Agent 运行时' }));
 
   // 宿主那块配置面在场（它自己那条说明按钮），且同一档里仍有接入远程那条路。
-  await screen.findByRole('button', { name: '外部 Agent 使用说明' });
+  await screen.findByRole('button', { name: 'Agent 运行时使用说明' });
   expect(methods).toContain('external-agent.list');
   expect(
     screen
-      .getByRole('button', { name: '外部 Agent 使用说明' })
+      .getByRole('button', { name: 'Agent 运行时使用说明' })
       .closest('[data-collaboration-view]')
       ?.getAttribute('data-collaboration-view'),
   ).toBe('external');

@@ -122,7 +122,7 @@ export function createExternalPresentation(options: Options) {
           type: 'notice',
           level: 'warn',
           code: 'topos.external-agent.accounting-failed',
-          message: `外部 Agent 已完成，但本次用量未能写入会话账本：${
+          message: `Agent 运行时已完成，但本次用量未能写入会话账本：${
             error instanceof Error ? error.message : String(error)
           }。`,
         });

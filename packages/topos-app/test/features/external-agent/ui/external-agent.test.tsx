@@ -108,7 +108,7 @@ it('更多菜单的移除必须确认，取消不删除配置', async () => {
 it('键盘可展开说明与状态详情，Escape关闭并保留焦点', async () => {
   const { port } = fixture();
   render(<ExternalAgentCenter port={port} />);
-  for (const name of ['外部 Agent 使用说明', 'Codex 状态详情']) {
+  for (const name of ['Agent 运行时使用说明', 'Codex 状态详情']) {
     const button = await screen.findByRole('button', { name });
     button.focus();
     await userEvent.keyboard('{Enter}');

@@ -42,7 +42,7 @@ export async function tryExternalRun(
     !capabilityEnabled(deps.env, ENV_KEYS.work) ||
     !capabilityEnabled(deps.env, ENV_KEYS.externalAgent)
   ) {
-    deps.io.err('外部 Agent 或其依赖能力已停用。请启用后重试。');
+    deps.io.err('Agent 运行时或其依赖能力已停用。请启用后重试。');
     return EXIT_CODES.USAGE;
   }
   const prompt = await promptTextOf(args, deps);

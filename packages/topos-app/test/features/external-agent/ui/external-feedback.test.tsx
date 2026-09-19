@@ -15,12 +15,12 @@ const profile = {
 };
 
 /**
- * **这块配置面现在挂在「智能体 → 外部 Agent」那一档里**（`topos-agent-ia` 第 4 步），
+ * **这块配置面现在挂在「智能体 → Agent 运行时」那一档里**（`topos-agent-ia` 第 4 步），
  * 不再是「插件」页的一个页签。它由宿主渲染、经 `SurfaceContext.externalAgentsSlot`
  * 交给那一屏摆位置，因此这里直接渲染它本身——套一层已经不摆它的页面只会把这条
  * 用例钉在一个不存在的位置上。
  */
-it('外部 Agent 配置面可保存程序与模型', async () => {
+it('Agent 运行时配置面可保存程序与模型', async () => {
   const port = {
     // `list` 一次交出档案与上一次的检查结论两样；这条用例不关心结论，给一张空表。
     list: vi.fn(async () => ({ profiles: [profile], checks: [] })),

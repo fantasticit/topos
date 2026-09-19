@@ -1,5 +1,5 @@
 import { Button, Dropdown, Modal, Tag, Tooltip } from 'antd';
-import { Cloud, DotsThree, Pencil, Plus, Scan, Terminal, Trash } from '@phosphor-icons/react';
+import { Cloud, DotsThree, Pencil, Plus, Terminal, Trash } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 
 import type { AgentProfile } from '../agent-profile.js';
@@ -49,7 +49,6 @@ function teamRuntimeText(runtime?: string): string {
 export function AgentCatalogView(props: {
   readonly profiles: readonly AgentProfile[];
   readonly experts: readonly CollaborationExpert[];
-  readonly onLocal: () => void;
   readonly onRemote: () => void;
   readonly onCustom: () => void;
   readonly onEdit: (profile: AgentProfile) => void;
@@ -90,23 +89,12 @@ export function AgentCatalogView(props: {
           <p>创建可复用的工作角色，并为每个角色选择本机或远程运行环境。</p>
         </div>
         <div className={styles.actions}>
-          <Button icon={<Scan size={14} />} onClick={props.onLocal}>
-            扫描本机
-          </Button>
           <Button onClick={props.onRemote}>连接远程</Button>
           <Button type="primary" icon={<Plus size={14} />} onClick={props.onCustom}>
             添加 Agent
           </Button>
         </div>
       </header>
-      <button type="button" className={styles.discoveryNotice} onClick={props.onLocal}>
-        <Terminal size={16} />
-        <div>
-          <strong>发现并接入本机 Agent</strong>
-          <span>扫描 Claude Code 与 Codex CLI，确认后再创建工作角色。</span>
-        </div>
-        <span>查看扫描结果</span>
-      </button>
       <div className={styles.stats}>
         <span>
           <strong>{rows.length}</strong>全部 Agent
@@ -189,7 +177,7 @@ export function AgentCatalogView(props: {
         </div>
       ))}
       {rows.length === 0 ? (
-        <div className={styles.empty}>还没有 Agent。扫描本机或添加一个自定义 Agent。</div>
+        <div className={styles.empty}>还没有 Agent。先配置一个 Agent 运行时，再添加 Agent。</div>
       ) : null}
       <Modal
         title={`删除 ${deleting?.displayName ?? 'Agent'}？`}

@@ -41,7 +41,7 @@ export function createDirectSubmitter(
             (item) => item.id === binding.agent && item.enabled,
           );
           if (profile === undefined) {
-            throw new Error('会话绑定的外部 Agent 不存在或已停用。');
+            throw new Error('会话绑定的 Agent 运行时不存在或已停用。');
           }
           const task = await manager.dispatch(
             {

@@ -65,28 +65,6 @@ describe('智能体页面', () => {
     expect(statusRule).toMatch(/width:\s*max-content/u);
   });
 
-  it('本机 Agent 行的创建操作在亮色下不使用黑色主按钮', async () => {
-    const localService: CollaborationService = {
-      ...service,
-      discoverLocal: vi.fn(async () => [
-        {
-          provider: 'claude' as const,
-          command: 'claude',
-          displayName: 'Claude Code',
-          version: '2.1.266',
-        },
-      ]),
-    };
-    render(<CollaborationPane service={localService} workspaceId="w1" experts={[]} teams={[]} />);
-    await userEvent.click(screen.getByRole('button', { name: '本机发现' }));
-
-    expect(
-      (await screen.findByRole('button', { name: '创建 Agent' })).classList.contains(
-        'ant-btn-primary',
-      ),
-    ).toBe(false);
-  });
-
   it('导航数量与 Agent 目录使用同一可展示集合', async () => {
     const catalogService: CollaborationService = {
       ...service,
@@ -141,7 +119,10 @@ describe('智能体页面', () => {
    * **二级导航只剩三项**（`topos-agent-ia` 第 4 步，屏 UX-02）。
    *
    * 「项目群聊」整档撤掉——它的功能由「Agent 小队」承载（点一张小队卡就是开一件
-   * 新任务并带上它）；「远程连接」并进「外部 Agent」，不再单占一格。
+   * 新任务并带上它）；「远程连接」并进「Agent 运行时」，不再单占一格。
+   *
+   * 「本机发现」也撤掉了（`topos-agent-runtime` D4）：「哪些运行时可用」从此只有
+   * 「Agent 运行时」那一档说了算，两处各扫一遍会得出两张互相矛盾的表。
    *
    * 断言落在可访问名与顺序上，不落在标签写的字上：用户对一级导航的记忆是位置。
    */
@@ -158,18 +139,18 @@ describe('智能体页面', () => {
       );
 
     expect(labelsOf('协作中心')).toEqual(['Agent', 'Agent 小队']);
-    expect(labelsOf('运行环境')).toEqual(['外部 Agent', '管理 Agent', '本机发现']);
+    expect(labelsOf('运行环境')).toEqual(['Agent 运行时', '管理 Agent']);
     expect(screen.queryByRole('button', { name: '项目群聊' })).toBeNull();
   });
 
   /**
-   * **外部 Agent 那一档的配置面由宿主递进来。**
+   * **「Agent 运行时」那一档的配置面由宿主递进来。**
    *
    * 它住在 `@topos/app`（`external.*` 那套端口在那儿），而这一屏是插件的——插件不许
    * 反向引用宿主。于是走 `preview.seam` 那条样板：留一个位置，提供方由宿主传，
    * **不接的结果是明确的降级而不是错误**：那一档只剩「远程连接」，仍然做得成事。
    */
-  it('宿主给的外部 Agent 配置面摆在那一档里，不给即那一档只剩接入远程', () => {
+  it('宿主给的Agent 运行时配置面摆在那一档里，不给即那一档只剩接入远程', () => {
     const view = render(
       <CollaborationPane
         service={service}
@@ -180,13 +161,13 @@ describe('智能体页面', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '外部 Agent' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Agent 运行时' }));
     expect(screen.getByTestId('external-center')).not.toBeNull();
     expect(screen.getByRole('button', { name: '接入远程' })).not.toBeNull();
 
     view.unmount();
     render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: '外部 Agent' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Agent 运行时' }));
     expect(screen.queryByTestId('external-center')).toBeNull();
     // 宿主不给那一块时这一档仍做得成事：接入远程那条路还在，不是一处错误。
     expect(screen.getByRole('button', { name: '接入远程' })).not.toBeNull();
@@ -210,16 +191,10 @@ describe('智能体页面', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '管理 Agent' }));
     expect(screen.getByRole('heading', { name: 'Agent' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '扫描本机' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '添加 Agent' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: '本机发现' }));
-    expect(screen.getByRole('heading', { name: '发现本机 Agent' })).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() => expect(service.discoverLocal).toHaveBeenCalledWith('w1'));
-
-    fireEvent.click(screen.getByRole('button', { name: '外部 Agent' }));
-    expect(screen.getByRole('heading', { name: '外部 Agent' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Agent 运行时' }));
+    expect(screen.getByRole('heading', { name: 'Agent 运行时' })).toBeTruthy();
     /*
      * **接入远程是这一屏上唯一一个弹窗**（`topos-agent-squad-ux` UX-04）：它是一次性
      * 动作，铺开会把这一档的主线——照看已经装好的命令行 Agent——挤到下半屏。
@@ -486,14 +461,6 @@ describe('智能体页面', () => {
         },
       ]),
     ).toEqual([{ id: 'developer', displayName: '开发工程师' }]);
-  });
-
-  it('本机没有可接入 CLI 时结束加载并给出空态', async () => {
-    render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
-
-    fireEvent.click(screen.getByRole('button', { name: '本机发现' }));
-
-    await waitFor(() => expect(screen.getByText('未发现 Claude Code 或 Codex CLI')).toBeTruthy());
   });
 
   it('工作区 Agent 的更多操作可以确认删除并刷新目录', async () => {
@@ -893,38 +860,6 @@ describe('智能体页面', () => {
 
     await waitFor(() => expect(removeTeam).toHaveBeenCalledWith('w1', 'delivery'));
     expect(screen.queryByRole('button', { name: '交付小队' })).toBeNull();
-  });
-
-  it('新接入的本机开发 Agent 默认允许修改工作区', async () => {
-    const user = userEvent.setup();
-    const saveAgent = vi.fn<CollaborationService['saveAgent']>(async () => undefined);
-    const localService: CollaborationService = {
-      ...service,
-      saveAgent,
-      discoverLocal: vi.fn(async () => [
-        {
-          provider: 'claude' as const,
-          command: 'claude',
-          displayName: 'Claude Code',
-          version: '2.1.266',
-        },
-      ]),
-    };
-    render(<CollaborationPane service={localService} workspaceId="w1" experts={[]} teams={[]} />);
-
-    await user.click(screen.getByRole('button', { name: '本机发现' }));
-    await user.click(await screen.findByRole('button', { name: '创建 Agent' }));
-
-    await waitFor(() =>
-      expect(saveAgent).toHaveBeenCalledWith(
-        'w1',
-        expect.objectContaining({
-          id: 'local-claude',
-          tools: expect.arrayContaining(['Read', 'Write', 'Edit', 'Bash']),
-        }),
-      ),
-    );
-    expect(saveAgent.mock.calls[0]?.[1].tools).not.toContain('apply_patch');
   });
 
   it('小队组建页仅让候选 Agent 行进入独立滚动区', async () => {
@@ -1394,7 +1329,7 @@ describe('工作目录用系统选择器选', () => {
 /**
  * **宿主递进来的那两块也归这一屏的版式管。**
  *
- * 「Agent 包目录」与「外部 Agent 配置面」住在宿主那一侧（端口在那儿），经
+ * 「Agent 包目录」与「Agent 运行时配置面」住在宿主那一侧（端口在那儿），经
  * `agentCatalog` / `externalAgents` 两个位置插进来。它们原本各自住在一个自带内边距的
  * 页面里，搬到这一屏之后是**裸插进 `.content` 的**——四边一点留白都没有，卡片直接顶到
  * 面板边缘。用户报的两处「没有边距」是同一个根因。
@@ -1443,7 +1378,7 @@ describe('宿主递进来的两块内容', () => {
     expect(shellClassesOf(screen.getByTestId('catalog-slot'))).toContain(reference);
   });
 
-  it('外部 Agent 配置面也共用同一种壳', async () => {
+  it('Agent 运行时配置面也共用同一种壳', async () => {
     const reference = ownViewClass();
     render(
       <CollaborationPane
@@ -1455,7 +1390,7 @@ describe('宿主递进来的两块内容', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: /外部 Agent/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Agent 运行时/ }));
 
     expect(shellClassesOf(screen.getByTestId('external-slot'))).toContain(reference);
   });
@@ -1520,7 +1455,7 @@ describe('接入远程 Agent 走弹窗', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: '外部 Agent' }));
+    await user.click(screen.getByRole('button', { name: 'Agent 运行时' }));
     expect(screen.getByTestId('external-center')).not.toBeNull();
     expect(document.querySelector('[data-collaboration-view="remote"]')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -1545,7 +1480,7 @@ describe('接入远程 Agent 走弹窗', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: '外部 Agent' }));
+    await user.click(screen.getByRole('button', { name: 'Agent 运行时' }));
     await user.click(screen.getByRole('button', { name: '接入远程' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog.querySelectorAll('[data-remote-check-step]')).toHaveLength(4);
@@ -1566,7 +1501,7 @@ describe('接入远程 Agent 走弹窗', () => {
     const user = userEvent.setup();
     render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
 
-    await user.click(screen.getByRole('button', { name: '外部 Agent' }));
+    await user.click(screen.getByRole('button', { name: 'Agent 运行时' }));
     await user.click(screen.getByRole('button', { name: '接入远程' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(
@@ -1605,7 +1540,7 @@ describe('接入远程 Agent 走弹窗', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: '外部 Agent' }));
+    await user.click(screen.getByRole('button', { name: 'Agent 运行时' }));
     await user.click(screen.getByRole('button', { name: '接入远程' }));
     const first = await screen.findByRole('dialog');
     await user.type(

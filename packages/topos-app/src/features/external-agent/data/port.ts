@@ -47,7 +47,7 @@ export function createExternalAgentPort(
         checks?: unknown;
       };
       if (!Array.isArray(result?.profiles)) {
-        throw new Error('外部 Agent 配置响应无效，请检查后台服务版本后重试。');
+        throw new Error('Agent 运行时配置响应无效，请检查后台服务版本后重试。');
       }
       return {
         profiles: result.profiles as ExternalProfile[],

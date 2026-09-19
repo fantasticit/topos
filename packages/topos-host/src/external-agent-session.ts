@@ -38,13 +38,13 @@ export async function configureExternalSession(
     return;
   }
   if (!(await enabledCapabilitiesOf(host)).has('external-agent')) {
-    throw new Error('外部 Agent 插件已停用。');
+    throw new Error('Agent 运行时插件已停用。');
   }
   const profile = (await readExternalConfig(host.process.docs)).profiles.find(
     (item) => item.id === selection.agent && item.enabled,
   );
   if (profile === undefined) {
-    throw new Error('外部 Agent 档案不存在或已停用。');
+    throw new Error('Agent 运行时档案不存在或已停用。');
   }
   const project = await realpath(selection.project);
   if (!(await stat(project)).isDirectory()) {
@@ -156,7 +156,7 @@ export async function routeExternalInput(
   const execute = async () => {
     await sessionStops.get(sessionId);
     if (!(await enabledCapabilitiesOf(host)).has('external-agent')) {
-      throw new Error('外部 Agent 插件已停用。');
+      throw new Error('Agent 运行时插件已停用。');
     }
     await runtime.submit(
       sessionId,

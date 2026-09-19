@@ -73,7 +73,7 @@ export class ExternalManager {
       throw new Error('外部任务管理器已关闭。');
     }
     if (!request.profile.enabled) {
-      throw new Error('指定的外部 Agent 已停用。');
+      throw new Error('指定的 Agent 运行时已停用。');
     }
     const text = requiredText(request.text, '任务内容');
     const id = randomUUID();

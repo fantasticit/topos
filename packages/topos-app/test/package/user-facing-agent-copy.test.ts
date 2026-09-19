@@ -26,6 +26,9 @@ const srcRoot = path.join(packageRoot, 'src');
 /** 旧称呼。新的是「Agent」与「Agent 小队」。 */
 const RETIRED = '专家';
 
+/** 「外部 Agent」的新叫法是「Agent 运行时」（`topos-agent-runtime` D7）。 */
+const RETIRED_EXTERNAL = '外部 Agent';
+
 function filesUnder(dir: string): readonly string[] {
   return readdirSync(dir).flatMap((entry) => {
     const full = path.join(dir, entry);
@@ -79,6 +82,31 @@ describe('面向用户的称呼', () => {
       }
       return userFacingTextsOf(file, text)
         .filter((hit) => hit.text.includes(RETIRED))
+        .map((hit) => `${path.relative(packageRoot, file)}:${hit.line}: ${hit.text}`);
+    });
+    expect(offenders).toEqual([]);
+  });
+});
+
+/**
+ * **「外部 Agent」这个叫法也退役了**（`topos-agent-runtime` D7）。
+ *
+ * 那一档现在叫「Agent 运行时」：它提供的两件事是「直接 @ 它跑一件任务」与「基于它
+ * 创建 Agent」，而「外部」说的是实现在哪儿——那是我们的事，不是用户要理解的事。
+ *
+ * **内部标识 `external` 一个字节不动**：`external-agent.*` 那套 RPC、
+ * `topos.external-agent` 配置命名空间、能力块 id 都进了会话日志，协议 v1 已冻结。
+ * 这条只扫用户读得到的那一份文本，因此它们不受影响。
+ */
+describe('「Agent 运行时」这个叫法', () => {
+  it('src/ 的字符串与 JSX 文本里没有「外部 Agent」', () => {
+    const offenders = filesUnder(srcRoot).flatMap((file) => {
+      const text = readFileSync(file, 'utf8');
+      if (!text.includes(RETIRED_EXTERNAL)) {
+        return [];
+      }
+      return userFacingTextsOf(file, text)
+        .filter((hit) => hit.text.includes(RETIRED_EXTERNAL))
         .map((hit) => `${path.relative(packageRoot, file)}:${hit.line}: ${hit.text}`);
     });
     expect(offenders).toEqual([]);
