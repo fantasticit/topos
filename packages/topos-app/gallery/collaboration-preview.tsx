@@ -78,26 +78,6 @@ if (root !== null) {
               members: ['Claude Code', 'Codex', '测试 Agent'],
             },
           ]}
-          sessions={[
-            {
-              sessionId: 'launch-review',
-              workspaceId: 'Topos',
-              phase: 'needs-input',
-              title: '登录模块开发与评审',
-              preview: '等待确认代码评审结果',
-              createdAt: Date.now() - 86_400_000,
-              summon: { kind: 'team', id: 'delivery' },
-            },
-            {
-              sessionId: 'runtime-boundary',
-              workspaceId: 'Topos',
-              phase: 'running',
-              title: '运行时边界梳理',
-              createdAt: Date.now(),
-              summon: { kind: 'team', id: 'delivery' },
-            },
-          ]}
-          onOpenSession={() => undefined}
           onSummonTask={() => undefined}
         />
       </main>
