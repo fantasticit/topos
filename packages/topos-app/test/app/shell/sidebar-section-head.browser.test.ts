@@ -1,11 +1,34 @@
 /**
- * **「工作区 · 任务」那一行：离上面多远，以及滚起来之后还在不在。**
+ * **「工作区 · 任务」那一行：离上面多远、滚起来之后还在不在、以及它画不画自己的底。**
  *
- * 两条都只有真引擎答得出——`position: sticky` 会被祖先链上任意一个 `transform` /
- * `filter` / `contain` 悄悄废掉，而留白是两笔外边距叠出来的，jsdom 两样都不算。
+ * 四条都只有真引擎答得出：留白是两笔外边距叠出来的，"滚起来之后还在不在"要真的滚，
+ * "任务行有没有从字底下穿出来"是一次命中测试——jsdom 没有布局，三样都不算。
  *
- * **不写死像素**：留白那条拿它与侧栏自己的列间距对比（同一档才算收拢），吸顶那条
- * 拿节头与滚动区顶沿对比。数会变，这两条关系不变。
+ * ## 这里原本钉着 `position: sticky`，现在不钉了
+ *
+ * 上一版把这一行做成滚动区里的吸顶节头，于是有两条附带的判据：一条量它与滚动区顶沿
+ * 的距离（吸住了没有），一条量它的底是不是不透明（否则滚上来的任务行从字底下透出来）。
+ * 那两条**随设计一起作废**：
+ *
+ *  - 吸顶那条当初的存在理由是「祖先链上任意一个 `transform` / `filter` / `contain`
+ *    都会悄悄换掉 sticky 的包含块，而 CSS 不报任何错」。**这一行已经不在滚动区里了**，
+ *    它根本不参与 sticky，那个静默失效的口子不复存在——没有东西可钉。
+ *  - 不透明那条是**间接判据**：它想说的其实是"任务行不许盖住这一行"，却只量了底色。
+ *    而那块不透明的底正是用户报的第二个毛病——壁纸档下侧栏整片透着壁纸，唯独这一行
+ *    是一块灰。
+ *
+ * 换上来的两条**收紧了**，不是放宽：
+ *
+ *  1. 直接量**真正要的那件事**——滚到底之后，这一行所在的那块地方仍然只有它自己
+ *     （命中测试）。旧判据放得过去的情况它放不过去：底色不透明但层叠顺序反了、
+ *     或者行真的压上来了，旧判据一样全绿。
+ *  2. 这一行**不画自己的底**，普通档与壁纸档都不画。旧判据在这里要的是反面。
+ *
+ * 加上「滚动时它在屏幕上一格不动」，三条合起来仍然把用户要的那件事钉死：
+ * 它任何时候都在视野里，它不自带一块与周围不同的底，任务行盖不到它。
+ *
+ * **不写死像素**：留白那条拿它与侧栏自己的列间距对比（同一档才算收拢），
+ * 不动那条拿滚动前后自己比。数会变，这些关系不变。
  *
  * 跑法：`pnpm --filter @topos/app test:browser`。
  */
@@ -81,57 +104,80 @@ it('节头与上方导航之间只剩一笔间距，和侧栏自己那一档一�
   }
 }, 60_000);
 
-it('任务列表滚下去之后，节头仍然贴在滚动区顶上', async () => {
+/** 用户原话「另外没有固定住」——他要的就是这一条。 */
+it('任务列表滚下去之后，节头在屏幕上一格没动', async () => {
   const page = await openSidebar();
   try {
-    const before = await page.evaluate(() => {
+    const moved = await page.evaluate(() => {
       const scroll = document.querySelector('[data-sidebar-scroll]') as HTMLElement;
       const head = document.querySelector('[data-task-section-head]') as HTMLElement;
-      return head.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
-    });
-    expect(before).toBeCloseTo(0, 0);
-    const after = await page.evaluate(() => {
-      const scroll = document.querySelector('[data-sidebar-scroll]') as HTMLElement;
+      const before = head.getBoundingClientRect();
       scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight;
-      const head = document.querySelector('[data-task-section-head]') as HTMLElement;
+      const after = head.getBoundingClientRect();
       return {
-        offset: head.getBoundingClientRect().top - scroll.getBoundingClientRect().top,
         scrolled: scroll.scrollTop,
+        top: after.top - before.top,
+        bottom: after.bottom - before.bottom,
       };
     });
-    expect(after.scrolled).toBeGreaterThan(0);
-    expect(after.offset).toBeCloseTo(0, 0);
+    expect(moved.scrolled).toBeGreaterThan(0);
+    expect(moved.top).toBeCloseTo(0, 0);
+    expect(moved.bottom).toBeCloseTo(0, 0);
   } finally {
     await page.close();
   }
 }, 60_000);
 
-it('吸顶那一行的底是不透明的，下面的任务行透不出来', async () => {
+/**
+ * **滚上来的任务行盖不到这一行。**
+ *
+ * 量的是命中测试，不是底色：底色只是上一版拿来挡住行的手段，而要守的事情是
+ * "这块地方仍然只有它自己"。左中右三点各打一次——只打正中的话，一条只盖住半边的行
+ * 会溜过去。
+ */
+it('滚到底之后，节头那块地方仍然只有它自己', async () => {
   const page = await openSidebar();
   try {
-    const alpha = await page.evaluate(() => {
+    const foreign = await page.evaluate(() => {
+      const scroll = document.querySelector('[data-sidebar-scroll]') as HTMLElement;
       const head = document.querySelector('[data-task-section-head]') as HTMLElement;
-      const color = getComputedStyle(head).backgroundColor;
-      const parts = /rgba?\(([^)]+)\)/.exec(color)?.[1]?.split(',') ?? [];
-      return parts.length < 4 ? 1 : Number.parseFloat(parts[3] ?? '1');
+      scroll.scrollTop = scroll.scrollHeight - scroll.clientHeight;
+      const box = head.getBoundingClientRect();
+      const y = box.top + box.height / 2;
+      return [0.1, 0.5, 0.9]
+        .map((ratio) => document.elementFromPoint(box.left + box.width * ratio, y))
+        .filter((hit) => hit === null || !head.contains(hit)).length;
     });
-    expect(alpha).toBe(1);
+    expect(foreign).toBe(0);
   } finally {
     await page.close();
   }
 }, 60_000);
 
-it('壁纸档下那一行照样不透明——内容层让路的那条规则不该漏到它身上', async () => {
+/**
+ * **这一行不画自己的底。**
+ *
+ * 壁纸档下侧栏刷的是半透明的 `--surface-veil`，整片透着壁纸；这一行自己再刷一层
+ * 就是用户截图里那块灰。普通档也一并钉住——那一档侧栏刷的正是这一行此前取的那格
+ * 颜色，所以"不画"与"画上去"在屏幕上逐字节相同，没有任何理由留着它。
+ */
+it('节头不画自己的底，普通档与壁纸档都不画', async () => {
   const page = await openSidebar();
   try {
-    const alpha = await page.evaluate(() => {
+    const alphas = await page.evaluate(() => {
+      const head = document.querySelector('[data-task-section-head]') as HTMLElement;
+      const alphaOf = (): number => {
+        const color = getComputedStyle(head).backgroundColor;
+        const parts = /rgba?\(([^)]+)\)/.exec(color)?.[1]?.split(',') ?? [];
+        return parts.length < 4 ? 1 : Number.parseFloat(parts[3] ?? '1');
+      };
+      delete document.documentElement.dataset.bgImage;
+      const plain = alphaOf();
       document.documentElement.dataset.bgImage = 'on';
-      const head = document.querySelector('[data-task-section-head]') as HTMLElement;
-      const color = getComputedStyle(head).backgroundColor;
-      const parts = /rgba?\(([^)]+)\)/.exec(color)?.[1]?.split(',') ?? [];
-      return parts.length < 4 ? 1 : Number.parseFloat(parts[3] ?? '1');
+      return { plain, wallpaper: alphaOf() };
     });
-    expect(alpha).toBe(1);
+    expect(alphas.plain).toBe(0);
+    expect(alphas.wallpaper).toBe(0);
   } finally {
     await page.close();
   }

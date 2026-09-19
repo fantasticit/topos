@@ -323,94 +323,93 @@ export function AppSidebar(props: {
             ) : null}
           </div>
           {/*
-           * **只有这一段滚。**
+           * **任务这一节：节头一行 + 一个只装列表的滚动区。**
            *
            * 此前 `.sider` 自己 `overflow: auto`，任务一多整栏跟着滚——折栏、搜索、
            * 「新建任务」、我的文件、插件、以及底部的「设置」全都滚出视野。那几样是导航，
-           * 滚走等于用户要先滚回去才能换个地方。
-           *
-           * 折起来时里面什么都不渲染，但这一层**照样在**：它是 `flex: 1` 的那一格，
-           * 页脚靠它被推到底（`margin-top: auto` 在没有可伸缩兄弟时会失效）。
+           * 滚走等于用户要先滚回去才能换个地方。所以只有里面那一层滚。
            */}
-          <div className={styles.scroll} data-sidebar-scroll="true">
+          <section className={styles.section}>
             {collapsed ? null : (
               <>
-                <section className={styles.section}>
-                  {/*
-                   * **节头吸在滚动区顶上**（样式在 `.sectionTitle`）：它带着展开/收起、
-                   * 新建工作区、筛选三个控件，滚走等于这三样要先滚回去才够得着。
-                   */}
-                  <div className={styles.sectionTitle} data-task-section-head="true">
+                {/*
+                 * **节头在滚动区之外**，所以它既不用吸顶也不用画底（理由见
+                 * `sidebar.module.css` 那一段）：它带着展开/收起、新建工作区、筛选
+                 * 三个控件，滚走等于这三样要先滚回去才够得着。
+                 */}
+                <div className={styles.sectionTitle} data-task-section-head="true">
+                  <Button
+                    type="text"
+                    htmlType="button"
+                    className={styles.sectionToggle ?? ''}
+                    data-task-section-toggle="true"
+                    data-loading={String(loading)}
+                    aria-expanded={!tasksCollapsed}
+                    aria-busy={loading}
+                    onClick={() => setTasksCollapsed((current) => !current)}
+                  >
+                    {/* 「还没问过」与「问过了确实是空」为什么必须分开，见 `SidebarTaskLabel`。 */}
+                    <TaskCountsLabel
+                      loading={loading}
+                      workspaces={props.workspaces.length}
+                      matched={matched.length}
+                      total={phaseFilter === 'all' ? undefined : state.sessions.length}
+                    />
+                    <CaretDown
+                      size={14}
+                      className={tasksCollapsed ? styles.sectionChevronCollapsed : undefined}
+                    />
+                  </Button>
+                  <WorkspaceCreateButton
+                    enabled={props.onCreateWorkspace !== undefined}
+                    onClick={() => setCreateWorkspaceOpen(true)}
+                  />
+                  <Popover
+                    placement="bottomLeft"
+                    trigger="click"
+                    content={
+                      <div className={styles.taskFilters} data-task-filters="true">
+                        {SESSION_FILTERS.map((filter) => {
+                          const Icon = filter.Icon;
+                          const active = phaseFilter === filter.value;
+                          return (
+                            <Button
+                              key={filter.value}
+                              type="text"
+                              size="small"
+                              block
+                              icon={<Icon size={14} />}
+                              data-task-filter={filter.value}
+                              data-active={String(active)}
+                              data-tone={filter.tone}
+                              aria-pressed={active}
+                              onClick={() => {
+                                setPhaseFilter(filter.value);
+                                setShowAllSessions(false);
+                              }}
+                            >
+                              <span className={styles.filterLabel}>{filter.label}</span>
+                              {active ? <Check className={styles.filterCheck} size={14} /> : null}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    }
+                  >
                     <Button
                       type="text"
-                      htmlType="button"
-                      className={styles.sectionToggle ?? ''}
-                      data-task-section-toggle="true"
-                      data-loading={String(loading)}
-                      aria-expanded={!tasksCollapsed}
-                      aria-busy={loading}
-                      onClick={() => setTasksCollapsed((current) => !current)}
-                    >
-                      {/* 「还没问过」与「问过了确实是空」为什么必须分开，见 `SidebarTaskLabel`。 */}
-                      <TaskCountsLabel
-                        loading={loading}
-                        workspaces={props.workspaces.length}
-                        matched={matched.length}
-                        total={phaseFilter === 'all' ? undefined : state.sessions.length}
-                      />
-                      <CaretDown
-                        size={14}
-                        className={tasksCollapsed ? styles.sectionChevronCollapsed : undefined}
-                      />
-                    </Button>
-                    <WorkspaceCreateButton
-                      enabled={props.onCreateWorkspace !== undefined}
-                      onClick={() => setCreateWorkspaceOpen(true)}
+                      size="small"
+                      className={styles.sectionAction ?? ''}
+                      aria-label="筛选任务状态"
+                      title="筛选任务状态"
+                      data-session-filter-toggle="true"
+                      data-filter-active={String(phaseFilter !== 'all')}
+                      icon={<FunnelSimple size={14} />}
                     />
-                    <Popover
-                      placement="bottomLeft"
-                      trigger="click"
-                      content={
-                        <div className={styles.taskFilters} data-task-filters="true">
-                          {SESSION_FILTERS.map((filter) => {
-                            const Icon = filter.Icon;
-                            const active = phaseFilter === filter.value;
-                            return (
-                              <Button
-                                key={filter.value}
-                                type="text"
-                                size="small"
-                                block
-                                icon={<Icon size={14} />}
-                                data-task-filter={filter.value}
-                                data-active={String(active)}
-                                data-tone={filter.tone}
-                                aria-pressed={active}
-                                onClick={() => {
-                                  setPhaseFilter(filter.value);
-                                  setShowAllSessions(false);
-                                }}
-                              >
-                                <span className={styles.filterLabel}>{filter.label}</span>
-                                {active ? <Check className={styles.filterCheck} size={14} /> : null}
-                              </Button>
-                            );
-                          })}
-                        </div>
-                      }
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        className={styles.sectionAction ?? ''}
-                        aria-label="筛选任务状态"
-                        title="筛选任务状态"
-                        data-session-filter-toggle="true"
-                        data-filter-active={String(phaseFilter !== 'all')}
-                        icon={<FunnelSimple size={14} />}
-                      />
-                    </Popover>
-                  </div>
+                  </Popover>
+                </div>
+                {/* **只有这一层滚**，节头在它外面，所以行盖不到节头。 */}
+                <div className={styles.scroll} data-sidebar-scroll="true">
                   {tasksCollapsed ? null : (
                     <div className={styles.taskSectionBody}>
                       {phaseFilter !== 'all' && sessions.length === 0 ? (
@@ -448,10 +447,10 @@ export function AppSidebar(props: {
                       ) : null}
                     </div>
                   )}
-                </section>
+                </div>
               </>
             )}
-          </div>
+          </section>
           <div className={styles.footer}>
             <SidebarTooltip active={collapsed} title="设置">
               <Button
