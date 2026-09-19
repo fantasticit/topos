@@ -1,6 +1,7 @@
 import { Alert, Button, Input, Select, Spin } from 'antd';
 import { ArrowsClockwise, Check, Cloud, ShieldCheck } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
+import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 
 import type { AgentProfile, LocalAgentProvider } from '../agent-profile.js';
 import { AgentBadge } from './AgentBadge.js';
@@ -142,11 +143,52 @@ function checkStepDescription(done: boolean, index: number): string {
   return index === 0 ? '等待测试连接' : '等待上一步完成';
 }
 
-export function RemoteAgentView(props: {
+/**
+ * **接入远程 Agent：外壳是弹窗，正文是下面那张表**（`topos-agent-squad-ux` UX-05）。
+ *
+ * 从前这张表整块铺在「外部 Agent」那一档里，排在宿主递进来的命令行配置面后面。
+ * 那一档的主线是照看已经装在这台机器上的 Agent，而接一个新的远程服务是一次性动作——
+ * 铺开占了半屏，还把主线挤到了下半屏。
+ *
+ * **`destroyOnHidden` 是这里唯一 load-bearing 的那一格**：关掉即把正文整个卸掉，
+ * 那次还在飞的 `probeRemote` 结果因此无人接收，下次打开从第一步开始（裁决与理由在
+ * `design.md` D5）。少了它，rc-dialog 会把上一次的面板原样留在离场动画里——那次检查的
+ * 结论连同它对应的旧地址一起留在屏幕上，而用户可能正是因为地址填错了才关掉的。
+ *
+ * 外壳用仓里既有的 `AppModal`，不新造一种浮层——「此刻有没有浮层开着」那本账靠它记。
+ */
+export function RemoteAgentDialog(props: {
+  readonly open: boolean;
   readonly workspaceId: string;
   readonly service: CollaborationService;
   readonly onSaved: () => void;
-  readonly onDone: () => void;
+  readonly onClose: () => void;
+}) {
+  return (
+    <AppModal
+      open={props.open}
+      width={760}
+      footer={null}
+      title="接入远程 Agent"
+      destroyOnHidden
+      onCancel={props.onClose}
+    >
+      <RemoteAgentForm
+        workspaceId={props.workspaceId}
+        service={props.service}
+        onSaved={props.onSaved}
+        onCancel={props.onClose}
+      />
+    </AppModal>
+  );
+}
+
+function RemoteAgentForm(props: {
+  readonly workspaceId: string;
+  readonly service: CollaborationService;
+  /** 存成功了。**关弹窗与刷新目录归调用方**，这张表只管填与验。 */
+  readonly onSaved: () => void;
+  readonly onCancel: () => void;
 }) {
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
@@ -198,7 +240,6 @@ export function RemoteAgentView(props: {
         },
       });
       props.onSaved();
-      props.onDone();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -206,13 +247,12 @@ export function RemoteAgentView(props: {
     }
   };
   return (
-    <section className={styles.view} data-collaboration-view="remote">
-      <header className={styles.pageHead}>
-        <div>
-          <h2>接入远程 Agent</h2>
-          <p>连接已有 A2A 服务，验证身份与能力后保存为可指派成员。</p>
-        </div>
-      </header>
+    <section
+      className={styles.remoteForm}
+      data-collaboration-view="remote"
+      data-testid="remote-agent-form"
+    >
+      <p className={styles.remoteLead}>连接已有 A2A 服务，验证身份与能力后保存为可指派成员。</p>
       {error === '' ? null : <Alert type="error" showIcon message={error} />}
       <div className={styles.remoteGrid}>
         <div className={styles.formColumn}>
@@ -246,7 +286,7 @@ export function RemoteAgentView(props: {
             <small>仅保存环境变量名，令牌值不会进入工作区或会话日志。</small>
           </label>
           <div className={styles.formActions}>
-            <Button onClick={props.onDone}>取消</Button>
+            <Button onClick={props.onCancel}>取消</Button>
             {card === undefined ? (
               <Button type="primary" loading={busy} onClick={() => void verify()}>
                 测试连接
@@ -264,7 +304,16 @@ export function RemoteAgentView(props: {
           {['网络可达', '身份验证', '读取能力', '创建 Agent'].map((step, index) => {
             const done = card !== undefined && index < 3;
             return (
-              <div className={styles.checkStep} data-done={String(done)} key={step}>
+              /*
+               * **四步各挂一个结构化标识**：这四步与它们的完成判据是这条路上的全部
+               * 状态机，搬进弹窗时一步都不许丢。用例据这两格判，不去读那四句文案。
+               */
+              <div
+                className={styles.checkStep}
+                data-remote-check-step={index + 1}
+                data-done={String(done)}
+                key={step}
+              >
                 <span>{done ? <Check size={14} /> : index + 1}</span>
                 <div>
                   <strong>{step}</strong>

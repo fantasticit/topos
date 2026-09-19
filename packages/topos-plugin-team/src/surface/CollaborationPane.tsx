@@ -1,12 +1,12 @@
-import { Alert, Tooltip } from 'antd';
-import { Cloud, GearSix, Robot, Terminal, UsersThree } from '@phosphor-icons/react';
+import { Alert, Button, Tooltip } from 'antd';
+import { Cloud, GearSix, Plus, Robot, Terminal, UsersThree } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 import type { AvatarRef } from '@topos/ui/agent.js';
 
 import type { AgentProfile } from '../agent-profile.js';
 import { AgentCatalogView, TeamCatalogView } from './CatalogViews.js';
-import { LocalDiscoveryView, RemoteAgentView } from './AgentDialogs.js';
+import { LocalDiscoveryView, RemoteAgentDialog } from './AgentDialogs.js';
 import { AgentEditorView } from './AgentEditor.js';
 import type { CollaborationService, TeamDraft } from './model.js';
 import { TeamBuilder, type AgentChoice } from './TeamBuilder.js';
@@ -137,6 +137,8 @@ export function CollaborationPane(props: {
   const [error, setError] = useState('');
   const [draftTeams, setDraftTeams] = useState<readonly CollaborationTeam[]>([]);
   const [removedTeams, setRemovedTeams] = useState<ReadonlySet<string>>(new Set());
+  /** 「接入远程」那张表开着没有。**只有开与关两态**，那次检查的状态住在表自己那儿。 */
+  const [remote, setRemote] = useState(false);
   const load = useCallback(async () => {
     setError('');
     try {
@@ -396,17 +398,36 @@ export function CollaborationPane(props: {
               data-collaboration-view="external"
             >
               {/*
-               * **宿主那份配置面排在前面**：它管的是已经装在这台机器上的命令行
-               * Agent（Claude Code / Codex 一类），那是用户来这一档最常办的事；
-               * 接一个新的远程服务排在它后面。**不给即整块不出现**，不摆一句
-               * 「暂无」——那一档仍有下面这条路，不是一处缺陷。
+               * **这一档的正文只剩宿主那份配置面**：它管的是已经装在这台机器上的
+               * 命令行 Agent（Claude Code / Codex 一类），那是用户来这一档最常办的事。
+               * 接一个新的远程服务是一次性动作，收进标题头右边那枚按钮打开的弹窗
+               * （`topos-agent-squad-ux` UX-04）。**宿主不给即正文整块不出现**，
+               * 不摆一句「暂无」——那一档仍有接入远程这条路，不是一处缺陷。
                */}
+              <header className={styles.pageHead}>
+                <div>
+                  <h2>外部 Agent</h2>
+                  <p>照看已装在本机的命令行 Agent，或接入一个远程 A2A 服务。</p>
+                </div>
+                <Button type="primary" icon={<Plus size={14} />} onClick={() => setRemote(true)}>
+                  接入远程
+                </Button>
+              </header>
               {props.externalAgents}
-              <RemoteAgentView
+              <RemoteAgentDialog
+                open={remote}
                 workspaceId={props.workspaceId}
                 service={props.service}
-                onSaved={() => void load()}
-                onDone={() => setView('agents')}
+                onClose={() => setRemote(false)}
+                /*
+                 * 存成功之后**落到「管理 Agent」那一档**：新接进来的这一位就列在那儿。
+                 * 停在原地的话，用户看着弹窗关掉，而屏幕上没有一处说得出它去了哪。
+                 */
+                onSaved={() => {
+                  setRemote(false);
+                  void load();
+                  setView('agents');
+                }}
               />
             </div>
           ) : null}

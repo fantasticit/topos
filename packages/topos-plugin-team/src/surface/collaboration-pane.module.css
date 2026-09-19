@@ -1606,3 +1606,27 @@
   flex-direction: column;
   gap: 18px;
 }
+
+/*
+ * **接入远程那张表搬进弹窗之后自己出留白**（`topos-agent-squad-ux` UX-05）。
+ *
+ * 它从前住在 `.view` 里，那一层给的是整屏的分节间距；弹窗正文已经有自己的内边距，
+ * 再套一层会在标题与第一格之间开出一道空沟。这里只留纵向节奏与那一句引导文案。
+ */
+.remoteForm {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.remoteLead {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.52);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+
+/* 弹窗里那张表的「连接检查」不再靠整屏宽度撑开，每一步收紧一档。 */
+.remoteForm .checkStep {
+  min-height: 54px;
+}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentAvatarProvider } from '@topos/ui/agent.js';
@@ -168,7 +168,7 @@ describe('智能体页面', () => {
    * 反向引用宿主。于是走 `preview.seam` 那条样板：留一个位置，提供方由宿主传，
    * **不接的结果是明确的降级而不是错误**：那一档只剩「远程连接」，仍然做得成事。
    */
-  it('宿主给的外部 Agent 配置面摆在那一档里，不给即那一档只剩远程连接', () => {
+  it('宿主给的外部 Agent 配置面摆在那一档里，不给即那一档只剩接入远程', () => {
     const view = render(
       <CollaborationPane
         service={service}
@@ -180,14 +180,15 @@ describe('智能体页面', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: '外部 Agent' }));
-    expect(screen.getByTestId('external-center')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: '接入远程 Agent' })).toBeTruthy();
+    expect(screen.getByTestId('external-center')).not.toBeNull();
+    expect(screen.getByRole('button', { name: '接入远程' })).not.toBeNull();
 
     view.unmount();
     render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
     fireEvent.click(screen.getByRole('button', { name: '外部 Agent' }));
     expect(screen.queryByTestId('external-center')).toBeNull();
-    expect(screen.getByRole('heading', { name: '接入远程 Agent' })).toBeTruthy();
+    // 宿主不给那一块时这一档仍做得成事：接入远程那条路还在，不是一处错误。
+    expect(screen.getByRole('button', { name: '接入远程' })).not.toBeNull();
   });
 
   it('用协作中心二级导航承载各个独立流程，而不是压成页签与弹窗', async () => {
@@ -217,8 +218,14 @@ describe('智能体页面', () => {
     await waitFor(() => expect(service.discoverLocal).toHaveBeenCalledWith('w1'));
 
     fireEvent.click(screen.getByRole('button', { name: '外部 Agent' }));
-    expect(screen.getByRole('heading', { name: '接入远程 Agent' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '外部 Agent' })).toBeTruthy();
+    /*
+     * **接入远程是这一屏上唯一一个弹窗**（`topos-agent-squad-ux` UX-04）：它是一次性
+     * 动作，铺开会把这一档的主线——照看已经装好的命令行 Agent——挤到下半屏。
+     * 其余各档仍由二级导航承载，不压成页签。
+     */
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: '接入远程' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Agent 小队' }));
     fireEvent.click(screen.getByRole('button', { name: '组建 Agent 小队' }));
@@ -1480,5 +1487,138 @@ describe('Agent 那一档与运行环境那一组', () => {
     await userEvent.click(entry);
 
     expect(document.querySelector('[data-collaboration-view="agents"]')).not.toBeNull();
+  });
+});
+
+/**
+ * **接入远程收进弹窗**（`topos-agent-squad-ux` UX-04 / UX-05）。
+ *
+ * 用户原话：「这里应该是……在外部 agent 加一个【接入远程】按钮，点击后弹窗接入远程」。
+ * 那一档的主线是照看已经装在这台机器上的命令行 Agent；接一个新的远程服务是一次性动作，
+ * 铺开占了半屏。
+ *
+ * 断言落在**结构与状态**上：那张表在不在场、四步在不在弹窗里、失败原因回没回到弹窗里、
+ * 关掉再打开时那四步回没回到起点。
+ */
+describe('接入远程 Agent 走弹窗', () => {
+  it('那一档缺省只剩配置面，点「接入远程」才开出那张表', async () => {
+    const user = userEvent.setup();
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        externalAgents={<div data-testid="external-center" />}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '外部 Agent' }));
+    expect(screen.getByTestId('external-center')).not.toBeNull();
+    expect(document.querySelector('[data-collaboration-view="remote"]')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: '接入远程' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('remote-agent-form')).not.toBeNull();
+  });
+
+  it('连接检查四步与失败路径一步不丢，失败时已填内容还在', async () => {
+    const user = userEvent.setup();
+    const probeRemote = vi.fn(async () => {
+      throw new Error('远程服务返回 401');
+    });
+    render(
+      <CollaborationPane
+        service={{ ...service, probeRemote }}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '外部 Agent' }));
+    await user.click(screen.getByRole('button', { name: '接入远程' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.querySelectorAll('[data-remote-check-step]')).toHaveLength(4);
+
+    const url = within(dialog).getByRole('textbox', { name: 'Agent Card 地址' });
+    await user.type(url, 'https://127.0.0.1:8443/card.json');
+    await user.click(within(dialog).getByRole('button', { name: '测试连接' }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole('alert').textContent).toContain('远程服务返回 401');
+    });
+    // 一步都没通过：失败之后四步不许有任何一步偷偷变成已完成。
+    expect(dialog.querySelectorAll('[data-remote-check-step][data-done="true"]')).toHaveLength(0);
+    expect((url as HTMLInputElement).value).toBe('https://127.0.0.1:8443/card.json');
+  });
+
+  it('读到 Agent Card 之后前三步通过，主动作变成保存', async () => {
+    const user = userEvent.setup();
+    render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
+
+    await user.click(screen.getByRole('button', { name: '外部 Agent' }));
+    await user.click(screen.getByRole('button', { name: '接入远程' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Agent Card 地址' }),
+      'https://127.0.0.1:8443/card.json',
+    );
+    await user.click(within(dialog).getByRole('button', { name: '测试连接' }));
+
+    await waitFor(() => {
+      expect(dialog.querySelectorAll('[data-remote-check-step][data-done="true"]')).toHaveLength(3);
+    });
+    expect(within(dialog).getByRole('button', { name: '保存 Agent' })).not.toBeNull();
+  });
+
+  /**
+   * **关掉弹窗时正在飞的那次检查：取消，不留**（design D5）。
+   *
+   * 留着的话，用户重开看到的是一次他已经放弃的检查的结果，而第三步「读取能力」的结论
+   * 对应的是上一个地址——他可能正是因为地址填错了才关掉的。
+   */
+  it('关闭弹窗即作废正在飞的那次检查，再打开时四步回到起点', async () => {
+    const user = userEvent.setup();
+    let settle: ((card: { name: string; endpoint: string }) => void) | undefined;
+    const probeRemote = vi.fn(
+      async () =>
+        await new Promise<{ name: string; endpoint: string }>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    render(
+      <CollaborationPane
+        service={{ ...service, probeRemote }}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '外部 Agent' }));
+    await user.click(screen.getByRole('button', { name: '接入远程' }));
+    const first = await screen.findByRole('dialog');
+    await user.type(
+      within(first).getByRole('textbox', { name: 'Agent Card 地址' }),
+      'https://127.0.0.1:8443/card.json',
+    );
+    await user.click(within(first).getByRole('button', { name: '测试连接' }));
+    await waitFor(() => expect(probeRemote).toHaveBeenCalled());
+
+    // antd 会在两字按钮中间插一个空格（「取 消」），因此按正则匹配。
+    await user.click(within(first).getByRole('button', { name: /取\s*消/u }));
+    await waitFor(() => expect(screen.queryByTestId('remote-agent-form')).toBeNull());
+    settle?.({ name: 'Remote', endpoint: 'https://127.0.0.1:8443/a2a' });
+
+    await user.click(screen.getByRole('button', { name: '接入远程' }));
+    const again = await screen.findByTestId('remote-agent-form');
+
+    expect(again.querySelectorAll('[data-remote-check-step][data-done="true"]')).toHaveLength(0);
+    expect(
+      (within(again).getByRole('textbox', { name: 'Agent Card 地址' }) as HTMLInputElement).value,
+    ).toBe('');
   });
 });
