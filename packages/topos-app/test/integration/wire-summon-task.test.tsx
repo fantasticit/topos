@@ -61,6 +61,16 @@ const OLD_SESSION = 'session-already-open';
 function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost {
   const answers: Record<string, unknown> = {
     'workspace.list': [{ id: 'main', name: 'main' }],
+    /* 目录搬到了「智能体」页，而那一屏由 `team` 这块能力点亮（`topos-agent-ia` 第 4 步）。 */
+    'capability.list': [
+      {
+        id: 'team',
+        enabled: true,
+        selfEnabled: true,
+        requires: [],
+        packageName: '@topos/plugin-team',
+      },
+    ],
     'session.list': [{ sessionId: OLD_SESSION, workspaceId: 'main', phase: 'idle' }],
     'summon.list': { experts: [DESIGNER], teams: [] },
     'summon.current': { summoned: null },
@@ -87,8 +97,6 @@ async function openSummonButton(
   user: ReturnType<typeof userEvent.setup>,
   id = 'ui-designer',
 ): Promise<void> {
-  await waitUntil(() => document.querySelector('[data-node-key="summon-experts"]') !== null);
-  await user.click(document.querySelector('[data-node-key="summon-experts"]')!);
   await waitUntil(() => document.querySelector(`[data-summon-card="${id}"]`) !== null);
   await user.click(document.querySelector(`[data-summon-card="${id}"]`)!);
   await waitUntil(() => document.querySelector(`[data-summon-do="${id}"]`) !== null);
@@ -98,7 +106,7 @@ function mount(host: FakeHost) {
   return render(
     <App
       bridge={host}
-      initial={{ ...initialState(), route: 'expert-skills', currentSessionId: OLD_SESSION }}
+      initial={{ ...initialState(), route: 'agent-collaboration', currentSessionId: OLD_SESSION }}
     />,
   );
 }

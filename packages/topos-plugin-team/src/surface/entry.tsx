@@ -61,15 +61,14 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
           ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
           ...(descriptionOf(item) === undefined ? {} : { description: descriptionOf(item) }),
         }))}
-      referenceFiles={context.referenceFiles ?? []}
-      referenceFilesHint={context.referenceFilesHint}
-      composerSendShortcut={context.composerSendShortcut}
-      onOpenFiles={context.onOpenReferenceFiles}
       onSettings={context.onManagePlugins}
       {...(context.onPickFolder === undefined ? {} : { onPickFolder: context.onPickFolder })}
-      sessions={context.sessions ?? []}
-      currentSessionId={context.currentSessionId}
-      onOpenSession={context.onOpenSession}
+      {...(context.externalAgentsSlot === undefined
+        ? {}
+        : { externalAgents: context.externalAgentsSlot })}
+      {...(context.agentCatalogSlot === undefined
+        ? {}
+        : { agentCatalog: context.agentCatalogSlot })}
       {...(context.onSubmitCollaboration === undefined
         ? {}
         : { onSummonTask: context.onSubmitCollaboration })}

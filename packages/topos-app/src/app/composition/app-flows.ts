@@ -422,7 +422,6 @@ export function connectorHandlers(actions: HostActions | undefined) {
     onRevokeKernelPlugin: actions.revokeKernelPlugin,
     onRemoveKernelPlugin: actions.removeKernelPlugin,
     onRemoveAsset: actions.removeAsset,
-    onRemoveSummon: actions.removeSummon,
     onSetCapabilityEnabled: (id: string, enabled: boolean) => {
       void actions.setCapabilityEnabled(id, enabled);
     },

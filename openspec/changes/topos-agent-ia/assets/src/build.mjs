@@ -67,14 +67,21 @@ const agentsPane = `<div class="frame" style="display:flex">
   ])}
 </div>
 <div style="flex:1;padding:14px">
-  <div class="head"><div><h2>Agent</h2><p>创建可复用的工作角色，并为每个角色选择本机或远程运行环境。</p></div>
+  <p class="caption">已安装的 Agent <span class="pill new">自「专家与技能」页迁入</span></p>
+  <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
+    <div class="card"><b>像素君</b><small>界面设计师 · 帮你把想法画成界面<br><span class="tag">设计</span><span class="tag">原型</span></small></div>
+    <div class="card"><b>数析师</b><small>数据分析师 · 把表格读成结论<br><span class="tag">分析</span></small></div>
+    <div class="card"><b>校稿君</b><small>文字校对 · 逐句核事实与口径<br><span class="tag">写作</span></small></div>
+  </div>
+  <div class="head"><div><h2>本工作区的 Agent</h2><p>创建可复用的工作角色，并为每个角色选择本机或远程运行环境。</p></div>
   <div class="acts"><span class="btn">扫描本机</span><span class="btn pri">添加 Agent</span></div></div>
   <div class="teamrow"><span class="av"></span><div class="txt"><strong>主协调 Agent</strong>
     <div class="sub">Topos 内置 · 任务拆解、调度与汇总</div></div><span class="pill">内置 Agent</span></div>
   <div class="teamrow"><span class="av"></span><div class="txt"><strong>代码复核</strong>
     <div class="sub">本机 · Claude Code · 只读复核改动</div></div><span class="pill">自定义 Agent</span>
     <span class="more" title="编辑 Agent / 删除 Agent">⋯</span></div>
-  <p class="note">卡片右端的「⋯」是编辑入口（编辑 Agent / 删除 Agent）；内置 Agent 不可编辑，因此不摆这一枚。</p>
+  <p class="note">上下两节是两类东西：上面是装进来的成品（点一张卡即开一件新任务，带能力介绍、擅长领域与「试试这样问我」），
+  下面是这个工作区自己配的角色（可改运行环境、可删）。卡片右端的「⋯」是编辑入口；内置 Agent 不可编辑，因此不摆这一枚。</p>
 </div></div>`;
 
 const ux02 = `<p class="caption">屏 UX-02：「智能体」页三块内容与两个主按钮（改后）。划掉的两项是本次移除或并入的。</p>${agentsPane}`;

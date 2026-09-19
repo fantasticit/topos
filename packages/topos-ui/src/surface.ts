@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { HostBridge } from './rpc.js';
 import type { ListedWorkspace } from './platform/host/contracts/workspace-listings.js';
 import type { ListedModel } from './platform/host/contracts/model-listings.js';
@@ -6,20 +6,9 @@ import type { LaunchpadAsset } from './features/skill-catalog/model/launchpad-as
 import type { SummonCard } from './features/skill-catalog/model/summon-catalog.js';
 import type { ConnectorPort } from './features/connectors/model/index.js';
 import type { SummonRef } from '@topos/core/protocol';
-import type { ComposerSendShortcut } from './composer-shortcut.js';
 export interface CapabilityRow {
   readonly id: string;
   readonly enabled: boolean;
-}
-export interface SurfaceReferenceFile {
-  readonly id: string;
-  readonly name: string;
-  readonly origin: 'workspace' | 'session';
-}
-export interface SurfaceReferenceFilesHint {
-  readonly status: 'loading' | 'ready' | 'failed';
-  readonly truncated: boolean;
-  readonly unreferenceable: number;
 }
 export interface SurfaceSession {
   readonly sessionId: string;
@@ -41,12 +30,23 @@ export interface SurfaceContext {
   readonly summons: readonly SummonCard[];
   readonly connectors: ConnectorPort | undefined;
   readonly capabilities: readonly CapabilityRow[];
-  readonly referenceFiles?: readonly SurfaceReferenceFile[] | undefined;
-  readonly referenceFilesHint?: SurfaceReferenceFilesHint | undefined;
   readonly sessions?: readonly SurfaceSession[] | undefined;
   readonly currentSessionId?: string | undefined;
-  readonly composerSendShortcut?: ComposerSendShortcut | undefined;
-  readonly onOpenReferenceFiles?: (() => void) | undefined;
+  /**
+   * **一块由宿主渲染、由页面摆位置的配置面。**
+   *
+   * 今天唯一的消费者是「智能体」页的「外部 Agent」那一档：那套配置面住在宿主里
+   * （`external.*` 端口在那儿），而页面是插件的——插件不许反向引用宿主。样板取自
+   * `preview.seam`：**缺省一个都不接**，不接的结果是页面上明确的降级，不是错误。
+   */
+  readonly externalAgentsSlot?: ReactNode | undefined;
+  /**
+   * **已安装的 Agent 目录**（召唤得动的那些），同样由宿主渲染。
+   *
+   * 它读的是 `summon.list`，而那套端口住在宿主这一侧。**不给即那一节整个不出现**，
+   * 页面上仍有「本工作区的 Agent」一节——不是一片空白，也不是一处错误。
+   */
+  readonly agentCatalogSlot?: ReactNode | undefined;
   /**
    * 「允许锁屏运行」此刻开着吗，以及怎么改它。**同一个偏好，与设置里那一行同一处真相**
    * （文案在 `shared/lib/keep-awake-copy.ts`，两个入口共用一份）。

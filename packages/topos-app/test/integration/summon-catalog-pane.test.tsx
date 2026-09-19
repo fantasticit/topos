@@ -23,6 +23,7 @@ import type { SummonRef } from '@topos/core/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectorsPane } from '@/app/composition/AppPanes.js';
+import { SummonCatalogPane } from '@/features/skill-catalog/index.js';
 import type { SummonPort } from '@/features/skill-catalog/application/use-summon.js';
 import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
 
@@ -76,17 +77,48 @@ function tabsOf(container: HTMLElement): (string | null)[] {
   return [...container.querySelectorAll('[data-tab]')].map((node) => node.getAttribute('data-tab'));
 }
 
+/**
+ * **目录本身现在直接渲染，不再套一层页面。**
+ *
+ * 它从前是「插件」页上的两个页签；`topos-agent-ia` 第 4 步之后由宿主渲染、经
+ * `SurfaceContext.agentCatalogSlot` 交给「智能体 → Agent」那一屏摆位置。套一层
+ * 已经不摆它的页面，只会把这些用例钉在一个不存在的位置上。
+ */
+function renderCatalog(
+  port: SummonPort,
+  kind: 'expert' | 'team' = 'expert',
+  handlers: {
+    onSummon?: (ref: SummonRef, prompt: string) => void;
+    onRemove?: (ref: SummonRef) => Promise<boolean | void>;
+  } = {},
+) {
+  return render(
+    <SummonCatalogPane
+      cards={kind === 'expert' ? port.experts : port.teams}
+      query=""
+      {...(handlers.onSummon === undefined ? {} : { onSummon: handlers.onSummon })}
+      {...(handlers.onRemove === undefined ? {} : { onRemove: handlers.onRemove })}
+    />,
+  );
+}
+
 describe('页签', () => {
-  it('不给召唤能力时那两个页签一个都不冒出来——上一轮那条裁决在这个世界里一个字没变', () => {
+  it('不给召唤能力时页签就是插件与技能两档', () => {
     const view = render(<ConnectorsPane skills={[]} experts={[]} />);
 
     expect(tabsOf(view.container)).toEqual(['plugins', 'skills']);
   });
 
-  it('给了召唤能力时多出 Agent 与 Agent 小队两档，技能与插件仍在', () => {
+  /**
+   * **召唤那两档搬走了**（`topos-agent-ia` 第 4 步）：已安装的 Agent 落
+   * 「智能体 → Agent」，已安装的小队落「智能体 → Agent 小队」。这一页现在只回答
+   * 「装了什么扩展能力」，不再同时回答「我有哪些 Agent」——同一个名字在两页上各
+   * 出现一次，用户得先猜去哪一页。
+   */
+  it('装得到 Agent 也不在插件页上多出页签——那两档已经搬到「智能体」页', () => {
     const view = render(<ConnectorsPane skills={[]} summon={portOf()} />);
 
-    expect(tabsOf(view.container)).toEqual(['plugins', 'skills', 'summon-experts', 'summon-teams']);
+    expect(tabsOf(view.container)).toEqual(['plugins', 'skills']);
   });
 
   /**
@@ -102,18 +134,6 @@ describe('页签', () => {
     const view = render(<ConnectorsPane page="plugins" skills={[]} experts={[]} />);
 
     expect(tabsOf(view.container)).toEqual(['plugins', 'skills']);
-  });
-
-  it('Agent 与技能独立页只呈现技能、Agent 与 Agent 小队', () => {
-    const view = render(<ConnectorsPane page="experts" skills={[]} summon={portOf()} />);
-
-    expect(tabsOf(view.container)).toEqual(['skills', 'summon-experts', 'summon-teams']);
-  });
-
-  it('一位 Agent 都装不到时那一档不出现——摆一个点进去是空的页签比不摆更糟', () => {
-    const view = render(<ConnectorsPane skills={[]} summon={portOf({ experts: [] })} />);
-
-    expect(tabsOf(view.container)).toEqual(['plugins', 'skills', 'summon-teams']);
   });
 
   /**
@@ -137,8 +157,7 @@ describe('页签', () => {
 describe('卡片', () => {
   async function openExperts(port: SummonPort = portOf()) {
     const user = userEvent.setup();
-    const view = render(<ConnectorsPane skills={[]} summon={port} />);
-    await user.click(view.getByText('Agent'));
+    const view = renderCatalog(port);
     return { user, view };
   }
 
@@ -147,14 +166,9 @@ describe('卡片', () => {
     const onRemoveSummon = vi.fn(async () => true);
     const removable = { ...DESIGNER, removable: true as const, providerId: 'designer-plugin' };
     const builtin = { ...DESIGNER, id: 'builtin-designer' };
-    const view = render(
-      <ConnectorsPane
-        skills={[]}
-        summon={portOf({ experts: [removable, builtin] })}
-        onRemoveSummon={onRemoveSummon}
-      />,
-    );
-    await user.click(view.getByText('Agent'));
+    renderCatalog(portOf({ experts: [removable, builtin] }), 'expert', {
+      onRemove: onRemoveSummon,
+    });
 
     expect(document.querySelector('[data-summon-remove="builtin-designer"]')).toBeNull();
     await user.click(document.querySelector('[data-summon-remove="ui-designer"]') as HTMLElement);
@@ -281,8 +295,7 @@ describe('分类页签从数据派生', () => {
 
   async function openWith(cards: readonly SummonCard[]) {
     const user = userEvent.setup();
-    const view = render(<ConnectorsPane skills={[]} summon={portOf({ experts: cards })} />);
-    await user.click(view.getByText('Agent'));
+    const view = renderCatalog(portOf({ experts: cards }));
     await waitFor(() => {
       if (view.container.querySelector('[data-summon-category]') === null) {
         throw new Error('分类还没渲染');
@@ -316,14 +329,7 @@ describe('分类页签从数据派生', () => {
   });
 
   it('一个分类都没有时不摆分类那一排——一排只有「全部」的页签是噪音', async () => {
-    const user = userEvent.setup();
-    const view = render(
-      <ConnectorsPane
-        skills={[]}
-        summon={portOf({ experts: [{ ...DESIGNER, category: undefined }] })}
-      />,
-    );
-    await user.click(view.getByText('Agent'));
+    const view = renderCatalog(portOf({ experts: [{ ...DESIGNER, category: undefined }] }));
 
     await waitFor(() => {
       expect(view.container.querySelector('[data-summon-card]')).not.toBeNull();
@@ -340,8 +346,9 @@ describe('详情弹窗', () => {
     onSummonTask: (ref: SummonRef, prompt: string) => void = () => undefined,
   ) {
     const user = userEvent.setup();
-    const view = render(<ConnectorsPane skills={[]} summon={port} onSummonTask={onSummonTask} />);
-    await user.click(view.getByText(tab));
+    const view = renderCatalog(port, tab === 'Agent' ? 'expert' : 'team', {
+      onSummon: onSummonTask,
+    });
     const card = await waitFor(() => {
       const node = view.container.querySelector(`[data-summon-card="${id}"]`);
       if (node === null) {
@@ -419,8 +426,7 @@ describe('详情弹窗', () => {
 
   it('不给召唤能力时那条通栏与「试试这样问我」都不摆——点了没反应比不摆更糟', async () => {
     const user = userEvent.setup();
-    const view = render(<ConnectorsPane skills={[]} summon={portOf()} />);
-    await user.click(view.getByText('Agent'));
+    const view = renderCatalog(portOf());
     await user.click(
       (await waitFor(() => {
         const node = view.container.querySelector('[data-summon-card="ui-designer"]');

@@ -224,7 +224,14 @@ export function TeamCatalogView(props: {
   readonly teams: readonly CollaborationTeam[];
   readonly agents: readonly AgentChoice[];
   readonly onCreate: () => void;
-  readonly onOpenChat: (team: CollaborationTeam) => void;
+  /**
+   * **开一件新任务并带上这一队。** 小队行的主动作。
+   *
+   * 「项目群聊」撤掉之后，「把一队人用起来」这件事落在这里（`topos-agent-ia` D4）。
+   * **不给即那一下禁用**：宿主没有这条路时，摆一个点了没反应的行比摆一个明说
+   * 点不了的行更糟。
+   */
+  readonly onStart?: ((team: CollaborationTeam) => void) | undefined;
   readonly onEdit: (team: CollaborationTeam) => Promise<void>;
   readonly onDelete: (team: CollaborationTeam) => Promise<void>;
 }) {
@@ -236,7 +243,7 @@ export function TeamCatalogView(props: {
       <header className={styles.pageHead}>
         <div>
           <h2>Agent 小队</h2>
-          <p>把可复用的 Agent 组成固定团队，并指定唯一的主协调 Agent。</p>
+          <p>把可复用的 Agent 组成固定小队，并指定唯一的主协调 Agent。</p>
         </div>
         <Button type="primary" icon={<Plus size={14} />} onClick={props.onCreate}>
           组建 Agent 小队
@@ -249,14 +256,22 @@ export function TeamCatalogView(props: {
               type="button"
               className={styles.teamOpen}
               aria-label={team.displayName ?? team.id}
-              onClick={() => props.onOpenChat(team)}
+              disabled={props.onStart === undefined}
+              onClick={() => props.onStart?.(team)}
             >
               <span className={styles.teamIcon}>
                 <AgentAvatar avatar={team.avatar} icon="users-round" fill />
               </span>
               <div className={styles.teamSummary}>
                 <div className={styles.teamHeading} data-team-row="heading">
-                  <strong>{team.displayName ?? team.id}</strong>
+                  {/*
+                   * **名字截断了就给全名。** 这一行要同时摆下名字、来源、人数与头像
+                   * 串，长名字必然被截；悬停给全名是这一档唯一说得出完整名字的地方
+                   * （从前那一份在「项目群聊」的小队入口上，那一屏撤了）。
+                   */}
+                  <Tooltip title={team.displayName ?? team.id} mouseEnterDelay={0}>
+                    <strong data-team-name="true">{team.displayName ?? team.id}</strong>
+                  </Tooltip>
                   {/*
                    * **来源标记**：一个列表里装着两支来源，而区别不能只靠那个「⋯」
                    * 在不在场（`rules/ux-design-principles.md` §2）。判据与「⋯」同一个
@@ -352,7 +367,7 @@ export function TeamCatalogView(props: {
         ))}
       </div>
       {props.teams.length === 0 ? (
-        <div className={styles.empty}>还没有 Agent 小队。组建后即可创建项目群聊。</div>
+        <div className={styles.empty}>还没有 Agent 小队。组建后即可在任务中召集它。</div>
       ) : null}
       <Modal
         title={`删除 ${deleting?.displayName ?? 'Agent 小队'}？`}

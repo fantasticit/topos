@@ -1,8 +1,7 @@
 import { ExternalConnectorCenter } from '@/features/connectors/index.js';
 import { type ConnectorPort } from '@/features/connectors/model/index.js';
-import type { SummonRef } from '@topos/core/protocol';
 import { Button, Tabs } from 'antd';
-import { Link, Plug, PuzzlePiece, Robot, UsersThree } from '@phosphor-icons/react';
+import { Link, Plug, PuzzlePiece } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { PLUGIN_DEV_SKILL } from '@/features/capabilities/data/index.js';
@@ -14,7 +13,6 @@ import {
   type RejectedSlashCommand,
 } from '@/features/capabilities/model/index.js';
 import { McpCenter } from '@/features/mcp/index.js';
-import { ExternalAgentCenter, type ExternalAgentPort } from '@/features/external-agent/index.js';
 import { type McpPort } from '@/features/mcp/model/index.js';
 import type { DormantSkillsPort, SummonPort } from '@/features/skill-catalog/application/index.js';
 import {
@@ -22,10 +20,9 @@ import {
   CatalogTools,
   SkillCatalog,
   SkillInstaller,
-  SummonCatalogPane,
   catalogItemsOf,
 } from '@/features/skill-catalog/index.js';
-import type { InstallSkill, SummonCard } from '@/features/skill-catalog/model/index.js';
+import type { InstallSkill } from '@/features/skill-catalog/model/index.js';
 import { type AssetKind } from '@/features/skill-catalog/model/index.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import { type CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
@@ -132,9 +129,16 @@ export function ConnectorsPane(props: {
   onDevelopPlugin?: ((skill: string) => void) | undefined;
   /** 将技能加入新任务的输入框，不自动发送。 */
   onUseSkill?: ((skill: string) => void) | undefined;
+  /**
+   * 「另有 N 个技能由已安装的 Agent 提供」那一句旁边那个跳转：**去「智能体」页**。
+   *
+   * 从前它跳的是这一页上的「Agent」页签，而那一档已经搬到「智能体」页去了
+   * （`topos-agent-ia` 第 4 步）。**不给即那句话仍在、只是不摆跳转**——这一层不知道
+   * 路由在哪，也不该知道。
+   */
+  onOpenAgents?: (() => void) | undefined;
   /** 用户级 MCP 服务。外部能力与技能、插件在同一管理入口并列呈现。 */
   mcp?: McpPort | undefined;
-  externalAgents?: ExternalAgentPort | undefined;
   connectors?: ConnectorPort | undefined;
   onConnectorDraft?: ((text: string, workspaceId: string) => void) | undefined;
   /**
@@ -168,19 +172,13 @@ export function ConnectorsPane(props: {
    */
   dormantSkills?: DormantSkillsPort | undefined;
   /**
-   * 从目录页召唤一位：**开一个新任务**，把他召到那一个上，并把开场白（第二个入参）
-   * 填进输入框。
+   * 从别处路由进来时停在哪一档。
    *
-   * **与 `summon.onSummon` 是两条路，刻意不共用**：那一条是"这一次运行带谁"，
-   * 落在**当前**会话上，`/`、`+`、芯片三处用的都是它——用户在那三处正打着字，
-   * 顺手给他新建一个任务会把草稿丢掉。目录页那一下不一样，他要的是"从这一位开始
-   * 一件新的事"。**不给即目录页里那条召唤通栏不摆**（详情仍看得），不退回另一条。
+   * **「外部 Agent」那一档已经不在这一页上**：它搬去了「智能体」页，与「接入远程
+   * Agent」并成一档（`topos-agent-ia` 第 4 步）——用户要办的是同一件事，分在两页里
+   * 他要先猜去哪一页。
    */
-  onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
-  /** 删除第三方专家/专家团，或当前工作区创建的专家团。 */
-  onRemoveSummon?: ((ref: SummonRef) => Promise<boolean | void>) | undefined;
-  /** 从工作流路由进来时停在技能档——流程与专家两个页签都已撤（专家不再由用户手工挑）。 */
-  defaultTab?: 'skills' | 'plugins' | 'mcp' | 'connectors' | 'external-agents';
+  defaultTab?: 'skills' | 'plugins' | 'mcp' | 'connectors';
   /** 主页面拆分后的展示范围；省略时保留完整目录，供嵌入场景兼容。 */
   page?: 'all' | 'plugins' | 'experts';
 }) {
@@ -201,21 +199,10 @@ export function ConnectorsPane(props: {
   const onOpen = editable ? { onOpen: openAsset } : {};
   const { listed } = useListedCatalog(props.skills, props.experts, origin, query);
   useCatalogRefresh(props.summon?.onOpen, props.dormantSkills?.onOpen);
-  const expertTab = summonTabKeyOf(props.summon);
   const refreshPluginCatalogs = (): void => {
     props.summon?.onOpen?.();
     props.dormantSkills?.onOpen?.();
   };
-  const removeSummon =
-    props.onRemoveSummon === undefined
-      ? undefined
-      : async (ref: SummonRef): Promise<boolean | void> => {
-          const removed = await props.onRemoveSummon?.(ref);
-          if (removed === true) {
-            refreshPluginCatalogs();
-          }
-          return removed;
-        };
   const removeKernelPlugin =
     props.onRemoveKernelPlugin === undefined
       ? undefined
@@ -327,13 +314,9 @@ export function ConnectorsPane(props: {
               <>
                 <DormantSkillsNote
                   dormant={props.dormantSkills}
-                  {...(expertTab === undefined
+                  {...(props.onOpenAgents === undefined
                     ? {}
-                    : {
-                        onOpenExperts: () => {
-                          setTab(expertTab);
-                        },
-                      })}
+                    : { onOpenAgents: props.onOpenAgents })}
                 />
                 <SkillCatalog
                   onUse={props.onUseSkill}
@@ -344,20 +327,6 @@ export function ConnectorsPane(props: {
               </>
             ),
           },
-          ...(page === 'experts' || props.externalAgents === undefined
-            ? []
-            : [
-                {
-                  key: 'external-agents',
-                  label: (
-                    <span className={styles.tabLabel} data-tab="external-agents">
-                      <Robot size={14} />
-                      外部 Agent
-                    </span>
-                  ),
-                  children: <ExternalAgentCenter port={props.externalAgents} />,
-                },
-              ]),
           ...(page === 'experts' || props.mcp === undefined
             ? []
             : [
@@ -383,13 +352,10 @@ export function ConnectorsPane(props: {
                 },
               ]),
           /*
-           * **召唤那两档由数据点亮**：一位都装不到时不摆一个点进去是空的页签。
-           * 抽成一个函数是因为两档只差三个字，写两遍必然有一处漏改（`+` 号那一档
-           * 上一轮就是这么散掉的）。
+           * **召唤那两档搬走了**（`topos-agent-ia` 第 4 步）：已安装的 Agent 落
+           * 「智能体 → Agent」，已安装的小队落「智能体 → Agent 小队」。这一页现在
+           * 只回答「装了什么扩展能力」，不再同时回答「我有哪些 Agent」。
            */
-          ...(page === 'plugins'
-            ? []
-            : summonTabs(props.summon, query, props.onSummonTask, removeSummon)),
         ]}
       />
       {editing === null ? null : (
@@ -461,23 +427,6 @@ function useCatalogRefresh(
 }
 
 /**
- * 「另有 N 个技能……」那一句该跳到哪一档。
- *
- * **专家优先，没有专家档就落到专家团那一档**：自带技能既可能来自单专家包、也可能
- * 来自专家团包，而只装了团的机器上「专家」那一档根本不存在——写死跳它就是一个
- * 点了没反应的按钮。两档都没有时给 `undefined`，那句话仍在，只是不摆跳转。
- */
-function summonTabKeyOf(summon: SummonPort | undefined): string | undefined {
-  if (summon === undefined) {
-    return undefined;
-  }
-  if (summon.experts.length > 0) {
-    return 'summon-experts';
-  }
-  return summon.teams.length > 0 ? 'summon-teams' : undefined;
-}
-
-/**
  * **「另有 N 个技能随已装专家提供」**（`topos-expert-market` 第 5 步的做完判据）。
  *
  * 自带技能跟着主人走之后，用户装了一批专家包、技能页上一份都不出现，而那是一片
@@ -488,7 +437,7 @@ function summonTabKeyOf(summon: SummonPort | undefined): string | undefined {
  */
 function DormantSkillsNote(props: {
   dormant?: DormantSkillsPort | undefined;
-  onOpenExperts?: (() => void) | undefined;
+  onOpenAgents?: (() => void) | undefined;
 }) {
   const count = props.dormant?.count ?? 0;
   if (count === 0) {
@@ -497,61 +446,18 @@ function DormantSkillsNote(props: {
   return (
     <div className={styles.dormantSkills} data-dormant-skills={String(count)}>
       <span>另有 {count} 个技能由已安装的 Agent 提供，召唤该 Agent 后即可在对话中使用。</span>
-      {props.onOpenExperts === undefined ? null : (
+      {props.onOpenAgents === undefined ? null : (
         <Button
           type="link"
           size="small"
           data-dormant-skills-open="true"
-          onClick={props.onOpenExperts}
+          onClick={props.onOpenAgents}
         >
           查看 Agent
         </Button>
       )}
     </div>
   );
-}
-
-/** 召唤那两档：专家、专家团。**一位都装不到的那一档整个不出现。** */
-function summonTabs(
-  summon: SummonPort | undefined,
-  query: string,
-  onSummonTask: ((ref: SummonRef, prompt: string) => void) | undefined,
-  onRemoveSummon: ((ref: SummonRef) => Promise<boolean | void>) | undefined,
-) {
-  if (summon === undefined) {
-    return [];
-  }
-  const buckets: readonly {
-    key: string;
-    label: string;
-    Icon: typeof Robot;
-    cards: readonly SummonCard[];
-  }[] = [
-    { key: 'summon-experts', label: 'Agent', Icon: Robot, cards: summon.experts },
-    { key: 'summon-teams', label: 'Agent 小队', Icon: UsersThree, cards: summon.teams },
-  ];
-  return buckets
-    .filter((bucket) => bucket.cards.length > 0)
-    .map((bucket) => {
-      const Icon = bucket.Icon;
-      return {
-        key: bucket.key,
-        label: (
-          <span className={styles.tabLabel} data-tab={bucket.key}>
-            <Icon size={14} />
-            {bucket.label}
-          </span>
-        ),
-        children: (
-          <SummonCatalogPane
-            cards={bucket.cards}
-            query={query}
-            {...(onSummonTask === undefined ? {} : { onSummon: onSummonTask })}
-            {...(onRemoveSummon === undefined ? {} : { onRemove: onRemoveSummon })}
-          />
-        ),
-      };
-    });
 }
 
 /**

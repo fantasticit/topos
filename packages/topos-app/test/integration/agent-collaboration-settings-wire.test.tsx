@@ -80,103 +80,16 @@ it('协作设置进入插件管理页', async () => {
   );
 });
 
-it('协作任务目录点击后打开原会话', async () => {
-  const bridge = createFakeHost();
-  const call = bridge.call.bind(bridge);
-  bridge.call = async (method, params) => {
-    if (method === 'workspace.list') {
-      return [{ id: 'main', name: 'main' }];
-    }
-    if (method === 'desktop.settings') {
-      return { nameSkipped: true, workspaceId: 'main' };
-    }
-    if (method === 'capability.list') {
-      return [
-        {
-          id: 'team',
-          enabled: true,
-          selfEnabled: true,
-          requires: [],
-          packageName: '@topos/plugin-team',
-        },
-      ];
-    }
-    if (method === 'session.list') {
-      return [
-        {
-          sessionId: 'team-task',
-          workspaceId: 'main',
-          phase: 'running',
-          title: '产品发布演示',
-          summon: { kind: 'team', id: 'delivery' },
-        },
-      ];
-    }
-    if (method === 'summon.list') {
-      return {
-        experts: [],
-        teams: [
-          {
-            kind: 'team',
-            id: 'first',
-            lead: 'coordinator',
-            displayName: '第一小队',
-            members: ['planner'],
-            people: { planner: { displayName: '规划 Agent', role: 'member' } },
-            skills: [],
-            source: 'workspace',
-          },
-          {
-            kind: 'team',
-            id: 'delivery',
-            lead: 'coordinator',
-            displayName: '交付小队',
-            members: ['developer'],
-            people: { developer: { displayName: '开发工程师', role: 'member' } },
-            skills: [],
-            source: 'workspace',
-          },
-        ],
-      };
-    }
-    if (method === 'summon.current') {
-      return { summoned: null };
-    }
-    if (method === 'agent.list') {
-      return { profiles: [] };
-    }
-    return call(method, params);
-  };
-  const user = userEvent.setup();
-  render(
-    <App
-      bridge={bridge}
-      initial={{
-        ...initialState(),
-        workspaceId: 'main',
-        currentSessionId: 'team-task',
-        route: 'agent-collaboration',
-      }}
-    />,
-  );
-
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: '交付小队' }).getAttribute('data-active')).toBe(
-      'true',
-    ),
-  );
-  const task = await waitFor(() => {
-    const row = document.querySelector('[data-collaboration-task="team-task"]');
-    expect(row).not.toBeNull();
-    return row!;
-  });
-  await user.click(task);
-
-  await waitFor(() => expect(bridge.attached).toContain('team-task'));
-  expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('transcript');
-});
-
-it('项目群聊一次提交就创建任务、召集小队并发送首条消息', async () => {
+/**
+ * **Wire 未完成不算完成：点一张小队卡，真的去建了一条会话并把这一队召上去。**
+ *
+ * 「项目群聊」撤掉之后，「把一队人用起来」这件事落在小队卡的主动作上
+ * （`topos-agent-ia` D4）。中间断掉的现象是"点了没反应"，而那与"这个能力没做"
+ * 在屏幕上不可分辨——正是本仓栽过的那个形态。
+ *
+ * 断的是三段线的顺序：**先建会话、再落召唤**，且落的是新建的那一条。
+ */
+it('点一张小队卡就建一条新会话，并把这一队召上去', async () => {
   const bridge = createFakeHost();
   const call = bridge.call.bind(bridge);
   bridge.call = async (method, params) => {
@@ -209,7 +122,8 @@ it('项目群聊一次提交就创建任务、召集小队并发送首条消息'
             members: ['developer'],
             people: { developer: { displayName: '开发工程师', role: 'member' } },
             skills: [],
-            source: 'workspace',
+            source: 'team-md',
+            removable: true,
           },
         ],
       };
@@ -230,22 +144,93 @@ it('项目群聊一次提交就创建任务、召集小队并发送首条消息'
     />,
   );
 
-  const editor = await screen.findByRole('textbox', { name: '协作任务' });
-  await user.click(editor);
-  await user.keyboard('实现登录模块');
-  await user.click(screen.getByRole('button', { name: '发起协作' }));
+  await user.click(await screen.findByRole('button', { name: 'Agent 小队' }));
+  await user.click(await screen.findByRole('button', { name: '交付小队' }));
 
   await waitFor(() =>
-    expect(bridge.calls.some((entry) => entry.method === 'session.submit')).toBe(true),
+    expect(bridge.calls.some((entry) => entry.method === 'summon.select')).toBe(true),
   );
   const methods = bridge.calls.map((entry) => entry.method);
   const createdAt = methods.indexOf('session.create');
   const summonedAt = methods.indexOf('summon.select');
-  const submittedAt = methods.indexOf('session.submit');
   expect(createdAt).toBeGreaterThanOrEqual(0);
   expect(summonedAt).toBeGreaterThan(createdAt);
-  expect(submittedAt).toBeGreaterThan(summonedAt);
-  expect(bridge.calls[submittedAt]?.params?.text).toBe('实现登录模块');
+  expect(bridge.calls[summonedAt]?.params).toMatchObject({ kind: 'team', id: 'delivery' });
+});
+
+/**
+ * **Wire 未完成不算完成：宿主那块「外部 Agent」配置面真的摆进了「智能体」页。**
+ *
+ * 它住在宿主这一侧（`external-agent.*` 端口在那儿），而那一屏是 `@topos/plugin-team`
+ * 的——中间靠 `SurfaceContext.externalAgentsSlot` 这个位置接上（`topos-agent-ia` D5）。
+ * 摘掉那一行的现象是「那一档只剩『接入远程 Agent』」，而那与「宿主没给这个能力」
+ * 在屏幕上完全同形——插件那一侧的用例照样全绿。这条断的就是那一段线。
+ */
+it('宿主那块外部 Agent 配置面真的摆进了「智能体 → 外部 Agent」', async () => {
+  const bridge = createFakeHost();
+  const call = bridge.call.bind(bridge);
+  /*
+   * **自己记一遍方法名。** `bridge.calls` 是在 `createFakeHost` 的 `call` 里记的，
+   * 而下面这些分支在它之前就返回了——被截住的那几条不会进那份清单。
+   */
+  const methods: string[] = [];
+  bridge.call = async (method, params) => {
+    methods.push(method);
+    if (method === 'workspace.list') {
+      return [{ id: 'main', name: 'main' }];
+    }
+    if (method === 'desktop.settings') {
+      return { nameSkipped: true, workspaceId: 'main' };
+    }
+    if (method === 'capability.list') {
+      return [
+        {
+          id: 'team',
+          enabled: true,
+          selfEnabled: true,
+          requires: [],
+          packageName: '@topos/plugin-team',
+        },
+        {
+          id: 'external-agent',
+          enabled: true,
+          selfEnabled: true,
+          requires: [],
+          packageName: '@topos/app',
+        },
+      ];
+    }
+    if (method === 'external-agent.list') {
+      return { profiles: [], checks: [] };
+    }
+    if (method === 'agent.list') {
+      return { profiles: [] };
+    }
+    return call(method, params);
+  };
+  const user = userEvent.setup();
+  render(
+    <App
+      bridge={bridge}
+      initial={{ ...initialState(), workspaceId: 'main', route: 'agent-collaboration' }}
+    />,
+  );
+
+  await user.click(await screen.findByRole('button', { name: '外部 Agent' }));
+
+  // 宿主那块配置面在场（它自己那条说明按钮），且同一档里仍有接入远程那条路。
+  await screen.findByRole('button', { name: '外部 Agent 使用说明' });
+  expect(methods).toContain('external-agent.list');
+  expect(
+    screen
+      .getByRole('button', { name: '外部 Agent 使用说明' })
+      .closest('[data-collaboration-view]')
+      ?.getAttribute('data-collaboration-view'),
+  ).toBe('external');
+  // 同一档里仍有接入远程那条路：两块并成一档，不是把其中一块顶掉。
+  expect(screen.getByRole('heading', { name: '接入远程 Agent' }).textContent).toBe(
+    '接入远程 Agent',
+  );
 });
 
 /*

@@ -142,3 +142,30 @@ readonly externalAgentsSlot?: ReactNode | undefined;
 「能力介绍」（`displayDescription`）与「擅长领域」（`tags`）**不需要动文法**：
 这两个键早就在闭集里，`serialize.ts` 也早就写得出去；缺的只是表单上那两格，
 以及 `TeamDraft` 上那两栏。
+
+## D7　召唤目录也得搬，否则它随「Agent 与技能」页一起消失
+
+实现第 4 步时撞到的：那一页撤掉之后，**「Agent」与「Agent 小队」两个召唤页签
+没有任何一页还摆它们**——而 `topos-expert-market` D5 写着「**模型召唤不了自己**，
+这是用户唯一够得着 Agent 包的地方，不摆等于那批资产不可达」。
+
+裁决：**那份目录走同一条位置（slot），落到「智能体 → Agent」那一屏上。**
+
+- `SurfaceContext.agentCatalogSlot`：宿主渲染 `SummonCatalogPane`（它读 `summon.list`），
+  页面摆位置。与 `externalAgentsSlot` 同一条样板、同一条降级规则。
+- 那一屏的「Agent」档因此分两节：**已安装的 Agent**（成品：能力介绍、擅长领域、
+  「试试这样问我」，点一张卡就开一件新任务）与**本工作区的 Agent**（自己配的角色，
+  可改运行环境、可删）。
+- **不许一位出现两次**：`CollaborationPane` 因此只把主协调 Agent 交给下面那一节
+  （`experts={[COORDINATOR]}`），召唤得动的那些只由上面那一节列。
+  它们仍然整份进组队候选（`agents`），那是另一件事。
+- 已安装的**小队**不另开一节：它们本来就在「Agent 小队」那一档里（D3 的合并）。
+
+## D8　「管理技能」不能落在一页能力开关上
+
+「插件」页缺省停在「插件」档（从一级导航点进来要看的是能力与授权）。而输入框里
+那条「管理技能」、以及两个旧路由（`expert-skills` / `workflows`，它们从前指的是
+「Agent 与技能」页、缺省也是技能档）要的是另一档。
+
+于是多一个路由 `skills`：**同一页，只是停在技能那一档**。不这么分的话，
+「管理技能」点下去落在一页开关上——用户读完仍然不知道技能在哪。

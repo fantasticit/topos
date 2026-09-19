@@ -123,7 +123,8 @@ it('从当前输入框选择外部执行者，无主模型也通过原会话提�
   await user.click(document.querySelector('[data-composer-input]')!);
   await user.keyboard('@');
   await user.click(screen.getByRole('button', { name: '配置外部 Agent' }));
-  expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'external-agents' });
+  // 「外部 Agent」那一档搬进了「智能体」页（`topos-agent-ia` 第 4 步）。
+  expect(dispatch).toHaveBeenCalledWith({ type: 'route', route: 'agent-collaboration' });
   await user.click(await screen.findByRole('option', { name: /Codex/u }));
   /*
    * **等这枚芯片真的落进编辑器、且焦点回到输入框，再开始打字。**

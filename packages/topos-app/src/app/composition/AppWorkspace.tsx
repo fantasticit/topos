@@ -657,7 +657,6 @@ export function AppWorkspace(props: AppProps) {
                 onSummonTask={summonTask}
                 onSubmitCollaboration={collaborationTask}
                 assets={assets}
-                workspaceFiles={workspaceFiles}
                 state={{ ...state, sessions }}
                 bridge={bridge}
                 {...composeHandlers}

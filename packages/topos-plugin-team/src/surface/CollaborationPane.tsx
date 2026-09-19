@@ -1,20 +1,13 @@
 import { Alert, Tooltip } from 'antd';
-import { ChatText, Cloud, GearSix, Robot, Terminal, UsersThree } from '@phosphor-icons/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Cloud, GearSix, Robot, Terminal, UsersThree } from '@phosphor-icons/react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
-import type { ComposerSendShortcut } from '@topos/ui/composer-shortcut.js';
 import type { AvatarRef } from '@topos/ui/agent.js';
-import type { SurfaceSession } from '@topos/ui/surface.js';
 
 import type { AgentProfile } from '../agent-profile.js';
 import { AgentCatalogView, TeamCatalogView } from './CatalogViews.js';
-import type {
-  CollaborationReferenceFile,
-  CollaborationReferenceFilesHint,
-} from './CollaborationComposer.js';
 import { LocalDiscoveryView, RemoteAgentView } from './AgentDialogs.js';
 import { AgentEditorView } from './AgentEditor.js';
-import { GroupChatView } from './GroupChatView.js';
 import type { CollaborationService, TeamDraft } from './model.js';
 import { TeamBuilder, type AgentChoice } from './TeamBuilder.js';
 import styles from './collaboration-pane.module.css';
@@ -65,8 +58,7 @@ export interface CollaborationAgentIdentity {
   readonly displayName: string;
 }
 
-type CollaborationView =
-  'chat' | 'agents' | 'teams' | 'local' | 'remote' | 'custom' | 'team-builder';
+type CollaborationView = 'agents' | 'teams' | 'local' | 'external' | 'custom' | 'team-builder';
 
 const COORDINATOR: CollaborationExpert = {
   id: 'topos-coordinator',
@@ -107,19 +99,37 @@ export function CollaborationPane(props: {
   readonly experts: readonly CollaborationExpert[];
   readonly agentIdentities?: readonly CollaborationAgentIdentity[] | undefined;
   readonly teams: readonly CollaborationTeam[];
-  readonly referenceFiles?: readonly CollaborationReferenceFile[] | undefined;
-  readonly referenceFilesHint?: CollaborationReferenceFilesHint | undefined;
-  readonly composerSendShortcut?: ComposerSendShortcut | undefined;
-  readonly onOpenFiles?: (() => void) | undefined;
+  /**
+   * 「外部 Agent」那一档的配置面，**由宿主递进来**。
+   *
+   * 它住在宿主那一侧（`external.*` 那套端口在那儿），而这一屏是插件的——插件不许
+   * 反向引用宿主。于是照 `preview.seam` 那条样板办：这里只留一个位置，**缺省一个
+   * 都不接**，不接的结果是明确的降级而不是错误——那一档仍有「接入远程 Agent」，
+   * 照样做得成事。命令行宿主本来就不该有这一格。
+   */
+  readonly externalAgents?: ReactNode | undefined;
+  /**
+   * **已安装的 Agent 目录**（召唤得动的那些），同样由宿主递进来。
+   *
+   * 与下面那份「本工作区的 Agent」**是两类东西，因此是两节而不是一张表**：
+   * 一类是装进来的成品（有能力介绍、擅长领域与「试试这样问我」，点一下就开一件
+   * 新任务），一类是这个工作区自己配的角色（可改运行环境、可删）。
+   * **不给即那一节整个不出现。**
+   */
+  readonly agentCatalog?: ReactNode | undefined;
   readonly onSettings?: (() => void) | undefined;
   /** 系统目录选择器；宿主给不出时界面不摆那个按钮（见 `SurfaceContext.onPickFolder`）。 */
   readonly onPickFolder?: (() => Promise<string | undefined>) | undefined;
+  /**
+   * **开一件新任务并带上这一位 / 这一队。**
+   *
+   * 小队卡的主动作走的就是它（`topos-agent-ia` D4）：「项目群聊」撤掉之后，
+   * 「把一队人用起来」这件事落在这里。**不给即那个主动作禁用**——宿主没有这条路时
+   * 摆一个点了没反应的行，比摆一个明说点不了的行更糟。
+   */
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
-  readonly sessions?: readonly SurfaceSession[] | undefined;
-  readonly currentSessionId?: string | undefined;
-  readonly onOpenSession?: ((sessionId: string) => void) | undefined;
 }) {
-  const [view, setView] = useState<CollaborationView>('chat');
+  const [view, setView] = useState<CollaborationView>('agents');
   const [profiles, setProfiles] = useState<readonly AgentProfile[]>([]);
   const [editingAgent, setEditingAgent] = useState<AgentProfile>();
   const [editingTeam, setEditingTeam] = useState<TeamDraft>();
@@ -190,6 +200,8 @@ export function CollaborationPane(props: {
         displayName: draft.displayName,
         description: draft.description,
         members: draft.members.map((member) => member.expert),
+        // 刚落进 `<ws>/teams/`：它就是工作区自己那一份，编辑与删除都落得下去。
+        source: 'team-md',
         removable: true,
       },
     ]);
@@ -244,12 +256,6 @@ export function CollaborationPane(props: {
           </header>
           <nav aria-label="协作中心">
             <NavButton
-              active={navView === 'chat'}
-              icon={ChatText}
-              label="项目群聊"
-              onClick={() => setView('chat')}
-            />
-            <NavButton
               active={navView === 'agents'}
               icon={Robot}
               label="Agent"
@@ -263,6 +269,17 @@ export function CollaborationPane(props: {
               count={teams.length}
               onClick={() => setView('teams')}
             />
+            {/*
+             * **「远程连接」并进这一档**：用户要办的是同一件事——把一个不在
+             * Topos 里跑的 Agent 接进来。本机命令行与远程 A2A 只是两条接法，
+             * 分成两格会让人以为它们是两类东西。
+             */}
+            <NavButton
+              active={navView === 'external'}
+              icon={Cloud}
+              label="外部 Agent"
+              onClick={() => setView('external')}
+            />
           </nav>
           <div className={styles.navLabel}>运行环境</div>
           <nav aria-label="运行环境">
@@ -271,12 +288,6 @@ export function CollaborationPane(props: {
               icon={Terminal}
               label="本机发现"
               onClick={() => setView('local')}
-            />
-            <NavButton
-              active={navView === 'remote'}
-              icon={Cloud}
-              label="远程连接"
-              onClick={() => setView('remote')}
             />
           </nav>
           <button
@@ -293,30 +304,18 @@ export function CollaborationPane(props: {
           {error === '' ? null : (
             <Alert className={styles.pageAlert ?? ''} type="error" showIcon message={error} />
           )}
-          {view === 'chat' ? (
-            <GroupChatView
-              agents={agents}
-              teams={teams}
-              workspaceId={props.workspaceId}
-              workspaces={workspaces}
-              onWorkspace={props.onWorkspace}
-              onOpenTeams={() => setView('teams')}
-              referenceFiles={props.referenceFiles ?? []}
-              referenceFilesHint={props.referenceFilesHint}
-              composerSendShortcut={props.composerSendShortcut}
-              onOpenFiles={props.onOpenFiles}
-              onSummonTask={props.onSummonTask}
-              sessions={props.sessions ?? []}
-              currentSessionId={props.currentSessionId}
-              onOpenSession={props.onOpenSession}
-            />
-          ) : null}
+          {view === 'agents' ? props.agentCatalog : null}
           {view === 'agents' ? (
             <AgentCatalogView
               profiles={profiles}
-              experts={builtins}
+              /*
+               * **目录这一节只列本工作区自己配的那些，外加主协调 Agent。**
+               * 装进来的 Agent 包由上面那一节列（`agentCatalog`）——同一位在一屏上
+               * 出现两次，用户读不出那是同一位还是两位。
+               */
+              experts={[COORDINATOR]}
               onLocal={() => setView('local')}
-              onRemote={() => setView('remote')}
+              onRemote={() => setView('external')}
               onCustom={() => {
                 setEditingAgent(undefined);
                 setView('custom');
@@ -345,7 +344,13 @@ export function CollaborationPane(props: {
                 setEditingTeam(undefined);
                 setView('team-builder');
               }}
-              onOpenChat={() => setView('chat')}
+              {...(props.onSummonTask === undefined
+                ? {}
+                : {
+                    onStart: (team: CollaborationTeam) => {
+                      props.onSummonTask?.({ kind: 'team', id: team.id }, '');
+                    },
+                  })}
               onEdit={editTeam}
               onDelete={removeTeam}
             />
@@ -358,13 +363,22 @@ export function CollaborationPane(props: {
               onSaved={() => void load()}
             />
           ) : null}
-          {view === 'remote' ? (
-            <RemoteAgentView
-              workspaceId={props.workspaceId}
-              service={props.service}
-              onSaved={() => void load()}
-              onDone={() => setView('agents')}
-            />
+          {view === 'external' ? (
+            <div className={styles.externalView} data-collaboration-view="external">
+              {/*
+               * **宿主那份配置面排在前面**：它管的是已经装在这台机器上的命令行
+               * Agent（Claude Code / Codex 一类），那是用户来这一档最常办的事；
+               * 接一个新的远程服务排在它后面。**不给即整块不出现**，不摆一句
+               * 「暂无」——那一档仍有下面这条路，不是一处缺陷。
+               */}
+              {props.externalAgents}
+              <RemoteAgentView
+                workspaceId={props.workspaceId}
+                service={props.service}
+                onSaved={() => void load()}
+                onDone={() => setView('agents')}
+              />
+            </div>
           ) : null}
           {view === 'custom' ? (
             <AgentEditorView

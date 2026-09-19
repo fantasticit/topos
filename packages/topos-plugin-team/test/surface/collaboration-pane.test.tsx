@@ -136,7 +136,54 @@ describe('智能体页面', () => {
     expect(onSettings).toHaveBeenCalledOnce();
   });
 
-  it('用协作中心二级导航承载六个独立流程，而不是压成页签与弹窗', async () => {
+  /**
+   * **二级导航只剩三项**（`topos-agent-ia` 第 4 步，屏 UX-02）。
+   *
+   * 「项目群聊」整档撤掉——它的功能由「Agent 小队」承载（点一张小队卡就是开一件
+   * 新任务并带上它）；「远程连接」并进「外部 Agent」，不再单占一格。
+   *
+   * 断言落在可访问名与顺序上，不落在标签写的字上：用户对一级导航的记忆是位置。
+   */
+  it('二级导航只剩 Agent / Agent 小队 / 外部 Agent 三项', () => {
+    render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
+
+    const nav = screen.getByRole('navigation', { name: '协作中心' });
+    expect(
+      [...nav.querySelectorAll('button')].map((node) => node.getAttribute('aria-label')),
+    ).toEqual(['Agent', 'Agent 小队', '外部 Agent']);
+    expect(screen.queryByRole('button', { name: '项目群聊' })).toBeNull();
+  });
+
+  /**
+   * **外部 Agent 那一档的配置面由宿主递进来。**
+   *
+   * 它住在 `@topos/app`（`external.*` 那套端口在那儿），而这一屏是插件的——插件不许
+   * 反向引用宿主。于是走 `preview.seam` 那条样板：留一个位置，提供方由宿主传，
+   * **不接的结果是明确的降级而不是错误**：那一档只剩「远程连接」，仍然做得成事。
+   */
+  it('宿主给的外部 Agent 配置面摆在那一档里，不给即那一档只剩远程连接', () => {
+    const view = render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        externalAgents={<p data-testid="external-center">外部档案</p>}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '外部 Agent' }));
+    expect(screen.getByTestId('external-center')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '接入远程 Agent' })).toBeTruthy();
+
+    view.unmount();
+    render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: '外部 Agent' }));
+    expect(screen.queryByTestId('external-center')).toBeNull();
+    expect(screen.getByRole('heading', { name: '接入远程 Agent' })).toBeTruthy();
+  });
+
+  it('用协作中心二级导航承载各个独立流程，而不是压成页签与弹窗', async () => {
     const user = userEvent.setup();
     render(
       <CollaborationPane
@@ -149,8 +196,8 @@ describe('智能体页面', () => {
 
     expect(screen.getByRole('heading', { name: '协作中心' })).toBeTruthy();
     expect(screen.getByRole('navigation', { name: '协作中心' })).toBeTruthy();
-    await user.hover(screen.getByRole('button', { name: '项目群聊' }));
-    expect(await screen.findByRole('tooltip', { name: '项目群聊' })).toBeTruthy();
+    await user.hover(screen.getByRole('button', { name: 'Agent 小队' }));
+    expect(await screen.findByRole('tooltip', { name: 'Agent 小队' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
     expect(screen.getByRole('heading', { name: 'Agent' })).toBeTruthy();
@@ -162,7 +209,7 @@ describe('智能体页面', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(service.discoverLocal).toHaveBeenCalledWith('w1'));
 
-    fireEvent.click(screen.getByRole('button', { name: '远程连接' }));
+    fireEvent.click(screen.getByRole('button', { name: '外部 Agent' }));
     expect(screen.getByRole('heading', { name: '接入远程 Agent' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -170,72 +217,6 @@ describe('智能体页面', () => {
     fireEvent.click(screen.getByRole('button', { name: '组建 Agent 小队' }));
     expect(screen.getByRole('heading', { name: '组建 Agent 小队' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('把带稳定 Agent 提及的群聊输入连同选中小队交给新任务', async () => {
-    const user = userEvent.setup();
-    const onSummonTask = vi.fn();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
-        onSummonTask={onSummonTask}
-      />,
-    );
-
-    const editor = screen.getByRole('textbox', { name: '协作任务' });
-    await user.click(editor);
-    await user.keyboard('@');
-    await user.click(
-      document.querySelector(
-        '[data-reference-kind="agent"][data-reference-id="developer"]',
-      ) as HTMLElement,
-    );
-    expect(document.activeElement).toBe(editor);
-    await user.keyboard('实现登录模块');
-    await user.click(screen.getByRole('button', { name: '发起协作' }));
-
-    expect(onSummonTask).toHaveBeenCalledWith(
-      { kind: 'team', id: 'delivery' },
-      '@expert{developer} 实现登录模块',
-    );
-  });
-
-  it('同一个 @ 候选面板同时提供小队 Agent 与原有文件引用', async () => {
-    const user = userEvent.setup();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
-        referenceFiles={[
-          { id: 'uploads/plan.md', name: 'plan.md', origin: 'workspace' },
-          { id: 'artifact-1', name: 'review.md', origin: 'session' },
-        ]}
-      />,
-    );
-
-    await user.click(screen.getByRole('textbox', { name: '协作任务' }));
-    await user.keyboard('@');
-
-    const picker = screen.getByRole('listbox', { name: '引用 Agent 或文件' });
-    expect(
-      picker.querySelector('[data-reference-kind="agent"][data-reference-id="developer"]'),
-    ).not.toBeNull();
-    expect(
-      picker.querySelector(
-        '[data-reference-kind="agent"][data-reference-id="developer"] [data-agent-avatar="icon"]',
-      ),
-    ).not.toBeNull();
-    expect(
-      picker.querySelector('[data-reference-kind="file"][data-reference-id="uploads/plan.md"]'),
-    ).not.toBeNull();
-    expect(
-      picker.querySelector('[data-reference-kind="file"][data-reference-id="artifact-1"]'),
-    ).not.toBeNull();
   });
 
   it('小队目录展示已有头像，长名称入口悬停时提供完整名称', async () => {
@@ -257,148 +238,19 @@ describe('智能体页面', () => {
               avatar: { id: 'stock-research', path: 'avatars/team.png' },
             },
           ]}
+          onSummonTask={vi.fn()}
         />
       </AgentAvatarProvider>,
     );
 
+    await user.click(screen.getByRole('button', { name: 'Agent 小队' }));
     const row = screen.getByRole('button', { name: longName });
     await waitFor(() => expect(row.querySelector('[data-agent-avatar="image"]')).not.toBeNull());
-    await user.hover(row);
+    await user.hover(row.querySelector('[data-team-name]') as Element);
     expect(await screen.findByRole('tooltip', { name: longName })).toBeTruthy();
   });
 
-  it('选择文件后保留稳定文件引用，并在首次打开候选时读取工作区文件', async () => {
-    const user = userEvent.setup();
-    const onOpenFiles = vi.fn();
-    const onSummonTask = vi.fn();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
-        referenceFiles={[{ id: 'uploads/plan.md', name: 'plan.md', origin: 'workspace' }]}
-        onOpenFiles={onOpenFiles}
-        onSummonTask={onSummonTask}
-      />,
-    );
-
-    const editor = screen.getByRole('textbox', { name: '协作任务' });
-    await user.click(editor);
-    await user.keyboard('@plan');
-    expect(onOpenFiles).toHaveBeenCalledTimes(1);
-    await user.click(
-      document.querySelector(
-        '[data-reference-kind="file"][data-reference-id="uploads/plan.md"]',
-      ) as HTMLElement,
-    );
-    expect(
-      editor.querySelector('[data-mention-kind="file"][data-mention-id="uploads/plan.md"]'),
-    ).not.toBeNull();
-    await user.click(screen.getByRole('button', { name: '发起协作' }));
-
-    expect(onSummonTask).toHaveBeenCalledWith(
-      { kind: 'team', id: 'delivery' },
-      '@file{uploads/plan.md|plan.md}',
-    );
-  });
-
-  it('可用键盘在 Agent 与文件之间选择，并显示文件读取状态', async () => {
-    const user = userEvent.setup();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
-        referenceFiles={[{ id: 'uploads/plan.md', name: 'plan.md', origin: 'workspace' }]}
-        referenceFilesHint={{ status: 'loading', truncated: false, unreferenceable: 0 }}
-      />,
-    );
-
-    const editor = screen.getByRole('textbox', { name: '协作任务' });
-    await user.click(editor);
-    await user.keyboard('@');
-    expect(document.querySelector('[data-reference-notice="loading"]')).not.toBeNull();
-    await user.keyboard('{ArrowDown}{Enter}');
-
-    expect(
-      editor.querySelector('[data-mention-kind="file"][data-mention-id="uploads/plan.md"]'),
-    ).not.toBeNull();
-  });
-
-  it('沿用 Chat 的头像与中文名，但提交时仍使用稳定 Agent 标识', async () => {
-    const user = userEvent.setup();
-    const onSummonTask = vi.fn();
-    render(
-      <AgentAvatarProvider
-        avatars={new Map([['developer', { id: 'team-package', path: 'avatars/developer.png' }]])}
-        source={{ read: vi.fn(async () => ({ mediaType: 'image/png', bytes: 'AQ==' })) }}
-      >
-        <CollaborationPane
-          service={service}
-          workspaceId="w1"
-          experts={[]}
-          agentIdentities={[{ id: 'developer', displayName: '开发工程师' }]}
-          teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
-          onSummonTask={onSummonTask}
-        />
-      </AgentAvatarProvider>,
-    );
-
-    const editor = screen.getByRole('textbox', { name: '协作任务' });
-    await user.click(editor);
-    await user.keyboard('@');
-    const option = document.querySelector(
-      '[data-reference-kind="agent"][data-reference-id="developer"]',
-    ) as HTMLElement;
-    expect(option.querySelector('[data-agent-display-name="开发工程师"]')).not.toBeNull();
-    await waitFor(() => expect(option.querySelector('[data-agent-avatar="image"]')).not.toBeNull());
-    await user.click(option);
-    await user.click(screen.getByRole('button', { name: '发起协作' }));
-
-    /*
-     * **专家提及带上名字**：`@expert{id|名字}` 与 `agent` / `file` 同一种写法。
-     *
-     * 从前 `expert` 这一种在序列化那一刻就把名字丢了（只写 `@expert{id}`），于是下游
-     * 任何一处想画成人读的芯片都无米可炊——归档列表、命令面板、资料库树上因此原样
-     * 吐出 `@expert{local-claude-code}` 这样的内部记法。名字必须在写进事件时就带上，
-     * 投影那一侧变不出它。
-     */
-    expect(onSummonTask).toHaveBeenCalledWith(
-      { kind: 'team', id: 'delivery' },
-      '@expert{developer|开发工程师}',
-    );
-  });
-
-  it('沿用任务 Chat 的发送快捷键，并在输入法合成与换行时不误发', async () => {
-    const user = userEvent.setup();
-    const onSummonTask = vi.fn();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
-        composerSendShortcut="enter"
-        onSummonTask={onSummonTask}
-      />,
-    );
-
-    const editor = screen.getByRole('textbox', { name: '协作任务' });
-    await user.click(editor);
-    await user.keyboard('检查交付结果');
-    fireEvent.keyDown(editor, { key: 'Enter', keyCode: 229, isComposing: true });
-    fireEvent.keyDown(editor, { key: 'Enter', shiftKey: true });
-    expect(onSummonTask).not.toHaveBeenCalled();
-
-    fireEvent.keyDown(editor, { key: 'Enter' });
-    expect(onSummonTask).toHaveBeenCalledWith({ kind: 'team', id: 'delivery' }, '检查交付结果');
-    expect(document.querySelector('[data-composer-send="send"]')).not.toBeNull();
-  });
-
   it('Agent 目录优先展示资产头像，并为 Claude Code 与 Codex 提供产品图标兜底', async () => {
-    const user = userEvent.setup();
     const catalogService: CollaborationService = {
       ...service,
       listAgents: vi.fn(async () => [
@@ -426,6 +278,20 @@ describe('智能体页面', () => {
           writable: true,
           runtime: { kind: 'local-cli' as const, provider: 'codex' as const, command: 'codex' },
         },
+        {
+          /*
+           * **头像来自资产的那一位。** 它的 `expert` 是头像表的键，而这一行在
+           * 目录里按 `id` 定位——两者刻意不同名，好让"拿错了哪一个当键"露出来。
+           */
+          id: 'asset-agent',
+          displayName: '资产 Agent',
+          description: '带头像的工作角色',
+          instructions: '按工作项执行',
+          expert: 'asset-expert',
+          tools: [],
+          writable: true,
+          runtime: { kind: 'topos' as const },
+        },
       ]),
     };
     render(
@@ -436,7 +302,7 @@ describe('智能体页面', () => {
         <CollaborationPane
           service={catalogService}
           workspaceId="w1"
-          experts={[{ id: 'asset-expert', displayName: '资产专家' }]}
+          experts={[]}
           teams={[
             {
               id: 'delivery',
@@ -456,20 +322,9 @@ describe('智能体页面', () => {
     expect(document.querySelector('[data-agent-product-icon="codex"]')).not.toBeNull();
     await waitFor(() =>
       expect(
-        document.querySelector(
-          '[data-agent-catalog-id="asset-expert"] [data-agent-avatar="image"]',
-        ),
+        document.querySelector('[data-agent-catalog-id="asset-agent"] [data-agent-avatar="image"]'),
       ).not.toBeNull(),
     );
-
-    fireEvent.click(screen.getByRole('button', { name: '项目群聊' }));
-    await user.click(screen.getByRole('textbox', { name: '协作任务' }));
-    await user.keyboard('@');
-    expect(
-      document.querySelector(
-        '[data-reference-id="claude-developer"] [data-agent-product-icon="claude-code"]',
-      ),
-    ).not.toBeNull();
   });
 
   it('小队目录使用成员身份头像并将未展示成员收进数量提示', async () => {
@@ -1057,133 +912,6 @@ describe('智能体页面', () => {
       ),
     ).not.toBeNull();
     expect(available.querySelectorAll('[data-agent-product-icon]')).toHaveLength(2);
-  });
-});
-
-describe('协作任务目录', () => {
-  const tasks = [
-    {
-      sessionId: 'running-task',
-      workspaceId: 'w1',
-      phase: 'running' as const,
-      title: 'PPTX 训练可行性分析',
-      createdAt: 300,
-      summon: { kind: 'team' as const, id: 'delivery' },
-    },
-    {
-      sessionId: 'review-task',
-      workspaceId: 'w1',
-      phase: 'needs-input' as const,
-      title: '登录模块开发与评审',
-      preview: '等待确认评审结果',
-      createdAt: 200,
-      summon: { kind: 'team' as const, id: 'delivery' },
-    },
-    {
-      sessionId: 'other-team-task',
-      workspaceId: 'w1',
-      phase: 'running' as const,
-      title: '另一支小队的任务',
-      createdAt: 100,
-      summon: { kind: 'team' as const, id: 'other' },
-    },
-  ];
-
-  it('只列出当前小队的原任务，并按真实会话阶段筛选', async () => {
-    const user = userEvent.setup();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
-        sessions={tasks}
-      />,
-    );
-
-    expect(document.querySelector('[data-collaboration-task="running-task"]')).not.toBeNull();
-    expect(document.querySelector('[data-collaboration-task="review-task"]')).not.toBeNull();
-    expect(document.querySelector('[data-collaboration-task="other-team-task"]')).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: '只看执行中的任务' }));
-    expect(document.querySelector('[data-collaboration-task="running-task"]')).not.toBeNull();
-    expect(document.querySelector('[data-collaboration-task="review-task"]')).toBeNull();
-  });
-
-  it('重新进入时选中当前任务实际召集的小队', () => {
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[
-          { id: 'first', displayName: '第一小队', members: ['developer'] },
-          { id: 'delivery', displayName: '交付小队', members: ['reviewer'] },
-        ]}
-        sessions={tasks}
-        currentSessionId="running-task"
-      />,
-    );
-
-    expect(screen.getByRole('button', { name: '交付小队' }).getAttribute('data-active')).toBe(
-      'true',
-    );
-    expect(document.querySelector('[data-collaboration-task="running-task"]')).not.toBeNull();
-  });
-
-  it('搜索标题与摘要，不把未匹配任务留在目录中', async () => {
-    const user = userEvent.setup();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
-        sessions={tasks}
-      />,
-    );
-
-    await user.type(screen.getByRole('searchbox', { name: '搜索协作任务' }), '评审结果');
-    expect(document.querySelector('[data-collaboration-task="running-task"]')).toBeNull();
-    expect(document.querySelector('[data-collaboration-task="review-task"]')).not.toBeNull();
-  });
-
-  it('点击目录条目打开原任务会话', async () => {
-    const user = userEvent.setup();
-    const onOpenSession = vi.fn();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
-        sessions={tasks}
-        onOpenSession={onOpenSession}
-      />,
-    );
-
-    await user.click(document.querySelector('[data-collaboration-task="running-task"]')!);
-    expect(onOpenSession).toHaveBeenCalledWith('running-task');
-  });
-
-  it('窄窗口任务目录保留可访问的打开与关闭状态', async () => {
-    const user = userEvent.setup();
-    render(
-      <CollaborationPane
-        service={service}
-        workspaceId="w1"
-        experts={[]}
-        teams={[{ id: 'delivery', displayName: '交付小队', members: ['developer'] }]}
-        sessions={tasks}
-      />,
-    );
-
-    const trigger = screen.getByRole('button', { name: '打开任务目录' });
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    await user.click(trigger);
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    await user.click(screen.getByRole('button', { name: '关闭任务目录' }));
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 });
 

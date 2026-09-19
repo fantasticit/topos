@@ -20,10 +20,11 @@ const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   assistants: '助理',
   workspaces: '工作区',
   library: '我的文件',
-  'expert-skills': 'Agent 与技能',
   connectors: '插件',
-  'external-agents': '外部 Agent',
-  workflows: 'Agent 与技能',
+  /* 同一页，只是停在技能那一档；外加两个落到这一页的旧路由。 */
+  skills: '插件',
+  'expert-skills': '插件',
+  workflows: '插件',
 };
 
 /**

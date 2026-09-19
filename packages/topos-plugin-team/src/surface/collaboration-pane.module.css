@@ -1589,3 +1589,14 @@
 :global([data-scheme='dark']) .agentBadge[data-face='brand'] [data-agent-product-icon='codex'] {
   filter: invert(1);
 }
+
+/*
+ * 「外部 Agent」那一档：宿主递进来的配置面排在上面，「接入远程 Agent」排在下面。
+ * 两块各自带边距，这里只负责把它们竖着排开并留一段间距。
+ */
+.externalView {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 18px;
+}
