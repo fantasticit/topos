@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>团队看板成员卡「进行中」记号 · 初稿对照</title>
+<style>
+:root {
+  --background: 240 6% 95%;
+  --foreground: 240 6% 11%;
+  --card: 0 0% 100%;
+  --border: 240 6% 88%;
+  --subtle: 240 4% 46%;
+  --tone-blue: 211 100% 44%;
+  --tone: 262 60% 48%;
+  --radius-card: 14px;
+  --beam-1: 345 100% 60%;
+  --beam-2: 22 100% 58%;
+  --beam-3: 319 86% 57%;
+  --beam-4: 282 87% 55%;
+  --beam-5: 250 100% 64%;
+  --beam-6: 212 100% 58%;
+  --beam-7: 132 60% 49%;
+  --beam-8: 174 72% 42%;
+  --beam-brightness: 1.3;
+  --beam-saturate: 1.2;
+  --beam-strength: 1;
+  --beam-bloom-blur: 8px;
+}
+html[data-theme='dark'] {
+  --background: 0 0% 0%;
+  --foreground: 240 6% 96%;
+  --card: 240 6% 11%;
+  --border: 240 6% 20%;
+  --subtle: 240 5% 62%;
+  --tone-blue: 211 100% 64%;
+  --tone: 262 75% 72%;
+  --beam-brightness: 1.55;
+  --beam-saturate: 1.45;
+  --beam-bloom-blur: 12px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 28px 32px 36px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font: 14px/1.6 -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+h1 { margin: 0 0 4px; font-size: 20px; }
+.lede { margin: 0 0 22px; color: hsl(var(--subtle)); font-size: 13px; max-width: 1100px; }
+.opt { margin-bottom: 26px; }
+.opt > h2 { margin: 0 0 2px; font-size: 15px; }
+.opt > p { margin: 0 0 10px; color: hsl(var(--subtle)); font-size: 12.5px; max-width: 1180px; }
+.frames { display: flex; gap: 16px; align-items: flex-start; }
+.frame { width: 500px; }
+.frame > .cap {
+  margin-bottom: 6px; font-size: 11.5px; color: hsl(var(--subtle));
+  display: flex; justify-content: space-between;
+}
+/* ---------- 成员卡本体（照 team-board.module.css 的几何） ---------- */
+.expert {
+  position: relative; display: flex; flex-direction: column; gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+.meta { display: flex; align-items: center; gap: 8px; font-size: 12.1px; color: hsl(var(--subtle)); }
+.face {
+  width: 24px; height: 24px; border-radius: 8px; flex: none;
+  background: hsl(var(--tone) / 0.14); color: hsl(var(--tone));
+  display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600;
+}
+.name { font-weight: 600; color: hsl(var(--tone)); }
+.role { color: hsl(var(--subtle)); }
+.rt { padding: 1px 7px; border-radius: 999px; background: hsl(var(--foreground) / 0.045); font-size: 11px; color: hsl(var(--foreground) / 0.55); }
+.tag {
+  margin-left: auto; padding: 1px 8px; border-radius: 999px; font-size: 11px; white-space: nowrap;
+  background: hsl(var(--tone-blue) / 0.14); color: hsl(var(--tone-blue));
+}
+.tag::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 999px; background: currentcolor; vertical-align: 1px; }
+.tag.done { background: hsl(var(--foreground) / 0.06); color: hsl(var(--foreground) / 0.6); }
+.where { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: hsl(var(--foreground) / 0.45); }
+.caret { color: hsl(var(--foreground) / 0.5); }
+.task { font-size: 13.1px; color: hsl(var(--foreground) / 0.82); display: flex; gap: 5px; }
+.trail { margin: 6px 0 0; padding-left: 10px; border-left: 1px solid hsl(var(--border)); color: hsl(var(--foreground) / 0.78); font-size: 12.1px; }
+.trail div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- A：现状，四层彩虹光束（逐值照抄现行实现） ---------- */
+.beamA { position: absolute; inset: -1px; border-radius: var(--radius-card); overflow: hidden; pointer-events: none; }
+.beamA .ring, .beamA .inner, .beamA .bloom { position: absolute; inset: 0; border-radius: inherit; }
+.beamA .ring {
+  z-index: 2; padding: 1px;
+  background:
+    conic-gradient(from var(--a, 0deg), transparent 0%, transparent 54%,
+      hsl(0 0% 100% / 0.1) 57%, hsl(0 0% 100% / 0.3) 60%, hsl(0 0% 100% / 0.6) 63%,
+      hsl(0 0% 100% / 0.75) 66%, hsl(0 0% 100% / 0.6) 69%, hsl(0 0% 100% / 0.3) 72%,
+      hsl(0 0% 100% / 0.1) 75%, transparent 78%, transparent 100%),
+    radial-gradient(ellipse 19.4% 40px at 33% -7.4%, hsl(var(--beam-1)), transparent),
+    radial-gradient(ellipse 16.7% 35px at 12% -5%, hsl(var(--beam-6)), transparent),
+    radial-gradient(ellipse 11.1% 70px at 2.1% 68.3%, hsl(var(--beam-7)), transparent),
+    radial-gradient(ellipse 5.6% 35px at 2.1% 68.3%, hsl(var(--beam-8)), transparent),
+    radial-gradient(ellipse 50% 32px at 74.4% 100%, hsl(var(--beam-5)), transparent),
+    radial-gradient(ellipse 23.6% 26px at 55% 100%, hsl(var(--beam-6)), transparent),
+    radial-gradient(ellipse 20.6% 32px at 93.9% 0%, hsl(var(--beam-2)), transparent),
+    radial-gradient(ellipse 7.2% 42px at 100% 27.1%, hsl(var(--beam-3)), transparent),
+    radial-gradient(ellipse 14.4% 48px at 100% 27.1%, hsl(var(--beam-4)), transparent);
+  mask:
+    conic-gradient(from var(--a, 0deg), transparent 0%, transparent 30%,
+      hsl(0 0% 100% / 0.1) 36%, hsl(0 0% 100% / 0.35) 44%, hsl(0 0% 100%) 52%,
+      hsl(0 0% 100%) 80%, hsl(0 0% 100% / 0.35) 86%, hsl(0 0% 100% / 0.1) 92%,
+      transparent 95%, transparent 100%),
+    linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: intersect, exclude;
+  opacity: calc(0.26 * var(--beam-strength));
+  filter: hue-rotate(var(--h, 0deg)) brightness(var(--beam-brightness)) saturate(var(--beam-saturate));
+}
+.beamA .inner {
+  z-index: 1;
+  background:
+    radial-gradient(ellipse 17.5% 36px at 33% -7.4%, hsl(var(--beam-1) / 0.45), transparent),
+    radial-gradient(ellipse 15% 32px at 12% -5%, hsl(var(--beam-6) / 0.45), transparent),
+    radial-gradient(ellipse 10% 63px at 2.1% 68.3%, hsl(var(--beam-7) / 0.45), transparent),
+    radial-gradient(ellipse 5% 32px at 2.1% 68.3%, hsl(var(--beam-8) / 0.45), transparent),
+    radial-gradient(ellipse 45% 29px at 74.4% 100%, hsl(var(--beam-5) / 0.45), transparent),
+    radial-gradient(ellipse 21.4% 23px at 55% 100%, hsl(var(--beam-6) / 0.45), transparent),
+    radial-gradient(ellipse 18.6% 29px at 93.9% 0%, hsl(var(--beam-2) / 0.45), transparent),
+    radial-gradient(ellipse 6.4% 38px at 100% 27.1%, hsl(var(--beam-3) / 0.45), transparent),
+    radial-gradient(ellipse 13.1% 43px at 100% 27.1%, hsl(var(--beam-4) / 0.45), transparent);
+  box-shadow: inset 0 0 9px 1px hsl(0 0% 100% / 0.27);
+  mask-image:
+    conic-gradient(from var(--a, 0deg), transparent 0%, transparent 30%,
+      hsl(0 0% 100% / 0.1) 36%, hsl(0 0% 100% / 0.35) 44%, hsl(0 0% 100%) 52%,
+      hsl(0 0% 100%) 80%, hsl(0 0% 100% / 0.35) 86%, hsl(0 0% 100% / 0.1) 92%,
+      transparent 95%, transparent 100%),
+    linear-gradient(#fff, transparent 28px, transparent calc(100% - 28px), #fff),
+    linear-gradient(to right, #fff, transparent 28px, transparent calc(100% - 28px), #fff);
+  mask-composite: intersect, add;
+  opacity: calc(0.42 * var(--beam-strength));
+  filter: hue-rotate(var(--h, 0deg)) brightness(var(--beam-brightness)) saturate(var(--beam-saturate));
+}
+.beamA .bloom {
+  z-index: 3; padding: 1px;
+  background: conic-gradient(from var(--a, 0deg), transparent 0%, transparent 58%,
+    hsl(0 0% 100% / 0.03) 62%, hsl(0 0% 100% / 0.08) 65%, hsl(0 0% 100% / 0.2) 67%,
+    hsl(0 0% 100% / 0.45) 69%, hsl(0 0% 100% / 0.85) 70%, hsl(0 0% 100% / 0.85) 70.5%,
+    hsl(0 0% 100% / 0.45) 71.5%, hsl(0 0% 100% / 0.2) 73%, hsl(0 0% 100% / 0.08) 75%,
+    hsl(0 0% 100% / 0.03) 78%, transparent 82%);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  filter: blur(var(--beam-bloom-blur)) brightness(var(--beam-brightness)) saturate(var(--beam-saturate));
+  opacity: calc(0.24 * var(--beam-strength));
+}
+
+/* ---------- B：推荐，单层「进行中」弧线 ---------- */
+.beamB {
+  position: absolute; inset: -1px; padding: 1px; border-radius: var(--radius-card); pointer-events: none;
+  background-image:
+    conic-gradient(from var(--a, 0deg),
+      hsl(var(--tone-blue)) 0deg,
+      hsl(var(--tone-blue) / 0.8) 26deg,
+      hsl(var(--tone-blue) / 0.3) 72deg,
+      hsl(var(--tone-blue) / 0) 130deg,
+      hsl(var(--tone-blue) / 0) 360deg),
+    linear-gradient(hsl(var(--tone-blue) / 0.3) 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+.beamB.still { background-image: linear-gradient(hsl(var(--tone-blue) / 0.55) 0 0); }
+
+/* ---------- C：本版，锐利的单层进行中指示（无任何模糊） ---------- */
+.beamC {
+  position: absolute; inset: -1px; padding: 2px; border-radius: var(--radius-card); pointer-events: none;
+  --beam-tint: hsl(var(--tone-blue) / 0.65);
+  background-image:
+    conic-gradient(from var(--a, 0deg),
+      hsl(var(--tone-blue)) 0deg,
+      hsl(var(--tone-blue)) 34deg,
+      hsl(var(--tone-blue) / 0) 58deg,
+      hsl(var(--tone-blue) / 0) 360deg),
+    linear-gradient(var(--beam-tint) 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+.beamC.still { background-image: linear-gradient(var(--beam-tint) 0 0); }
+
+/* ---------- E：转动的真元素 + 环形抠法（无 @property）；发光紧贴亮头 ---------- */
+.beamE { position: absolute; inset: -1px; border-radius: var(--radius-card); pointer-events: none; --beam-tint: hsl(var(--tone-blue) / 0.65); }
+.beamE .edge, .beamE .glow {
+  position: absolute; inset: 0; overflow: hidden; border-radius: inherit;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+.beamE .edge { padding: 2px; background-image: linear-gradient(var(--beam-tint) 0 0); }
+.beamE .glow { padding: 5px; }
+.beamE .edge::after, .beamE .glow::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 200%; aspect-ratio: 1;
+  translate: -50% -50%;
+  rotate: var(--phase, 0deg);
+  background: conic-gradient(
+    hsl(var(--tone-blue)) 0deg,
+    hsl(var(--tone-blue)) 34deg,
+    hsl(var(--tone-blue) / 0) 58deg,
+    hsl(var(--tone-blue) / 0) 360deg);
+}
+.beamE .glow::after { filter: blur(3px); opacity: 0.45; }
+.beamE.still .edge::after, .beamE.still .glow::after { display: none; }
+</style>
+</head>
+<body>
+<h1>团队看板 · 成员卡「进行中」记号　初稿对照</h1>
+<p class="lede">
+记号绑的状态：<code>member.status === 'running'</code>（<code>TeamMemberCard.tsx</code>，非 running 一张都不挂）。
+所以它表达的是状态、不是装饰；问题在于<strong>它拿什么表达</strong>。下面三档从左到右是同一张卡的三帧（相位 0° / 120° / 240°），最右一列是「减少动态效果」那一档。<strong>本轮要定的是 E 的两档：发光关 / 发光开。</strong>
+</p>
+
+<section class="opt">
+  <h2>A · 现状：四层彩虹光束（九色光斑 + 1.96s 绕圈 + 12s 色相漂移 + 8px 白雾）</h2>
+  <p>颜色不在语义轴上——本仓「进行中」是 <code>--tone-blue</code>，这里是红橙粉紫蓝绿青一圈；白雾 <code>blur(8px)</code> 正是 <code>topos-hig-global-ux</code> 整套撤掉的那层受触发光材质；brightness/saturate 被人为拉高，使内容层上最抢眼的一处成了这圈光。</p>
+  <div class="frames" id="rowA"></div>
+</section>
+
+<section class="opt">
+  <h2>C · 上一版（conic + <code>@property</code> 插值角度）：锐利的单层指示（2px 实边 + 一段硬边亮头沿边走，2.4s 一圈，零模糊）</h2>
+  <p>用户指认的元凶是白雾——<strong>光斑大是糊出来的</strong>，不是「有光」本身。所以这一档把 <code>blur</code> / 外溢 / 内壁辉映全部撤掉，改用<strong>边界清晰的 2px 描边</strong>：整圈 <code>--tone-blue</code> 实底（alpha 0.65，Chromium 逐像素量过：底环对卡片底 <strong>亮 3.16:1 / 暗 3.84:1</strong>，过 WCAG 1.4.11 非文本 3:1；亮头对底环 <strong>1.55 / 1.67</strong>，看得出那一段在走），叠一段 alpha 拉满的硬边亮头沿边走。<strong>减少动态效果那一档只撤掉亮头、留下那圈 2px 实边</strong>。</p>
+  <div class="frames" id="rowC2"></div>
+</section>
+
+<section class="opt">
+  <h2>E-关 · 本版技法：转的是一个真元素，不再有 <code>@property</code>（发光关）</h2>
+  <p>与 C 逐像素几乎同一幅画面（底环对卡片底 亮 3.16 / 暗 3.84，亮头对底环 1.55 / 1.68，与 C 逐个相同）——<strong>换的是引擎，不是观感</strong>。照用户给的那段 CSS：一个 200% 的方块绕中心转，环形抠法把它裁成卡边上的一条 2px 亮弧。<strong>角度不再是插值出来的自定义属性，于是「<code>@property</code> 失效 → mask 作废 → 彩斑盖住正文」那条路从根上不存在</strong>。渐变里不写裸 <code>transparent</code>，一律 <code>hsl(var(--tone-blue) / 0)</code>，尾端不压暗边。</p>
+  <div class="frames" id="rowE"></div>
+</section>
+
+<section class="opt">
+  <h2>E-开 · 同一版，边缘叠一层紧贴亮头的发光</h2>
+  <p>多一层同样绕圈的楔形，<code>blur(3px)</code>，抠在一条 5px 的贴边带里——<strong>只有亮头那一段发光，底环不发光，也不往卡外溢</strong>。它与 <code>topos-hig-global-ux</code> 当初撤掉的那层雾差在三处：半径 8px→3px、附着对象是"亮头"而不是整张卡的外圈、且被一条贴边带关住不外溢。</p>
+  <div class="frames" id="rowEg"></div>
+</section>
+
+<section class="opt">
+  <h2>D · 去掉：不画环，「进行中」只由抬头那枚胶囊说</h2>
+  <p>依据是 §1.3「一个字段在多数行里取同一个值时就不再携带信息」——一次派活常常三位同时跑，三张卡都亮。代价：扫一眼名册时，「谁还在跑」退回到逐张读右上角那枚胶囊。</p>
+  <div class="frames" id="rowD"></div>
+</section>
+
+<script>
+const CARD = (running, beam, angle, hue) => `
+<article class="expert">
+  ${beam === 'A' ? `<span class="beamA" style="--a:${angle}deg"><span class="inner" style="--a:${angle}deg;--h:${hue}deg"></span><span class="ring" style="--a:${angle}deg;--h:${hue}deg"></span><span class="bloom" style="--a:${angle}deg"></span></span>` : ''}
+  ${beam === 'B' ? `<span class="beamB" style="--a:${angle}deg"></span>` : ''}
+  ${beam === 'Bstill' ? `<span class="beamB still"></span>` : ''}
+  ${beam === 'C' ? `<span class="beamC" style="--a:${angle}deg"></span>` : ''}
+  ${beam === 'Cstill' ? `<span class="beamC still"></span>` : ''}
+  ${beam === 'E' ? `<span class="beamE" style="--phase:${angle}deg"><span class="edge"></span></span>` : ''}
+  ${beam === 'Eg' ? `<span class="beamE" style="--phase:${angle}deg"><span class="glow"></span><span class="edge"></span></span>` : ''}
+  ${beam === 'Estill' ? `<span class="beamE still"><span class="edge"></span></span>` : ''}
+  <div class="meta">
+    <span class="face">复</span>
+    <span class="name">复核</span>
+    <span class="role">事实核查员</span>
+    <span class="rt">本机 · Codex</span>
+    <span class="tag${running ? '' : ' done'}">${running ? '运行中' : '已完成'}</span>
+    <span class="where">…/code/topos</span>
+    <span class="caret">▾</span>
+  </div>
+  <div class="task"><span class="caret">▸</span><span>从代码侧定位导入导出问题的根因与修复面</span></div>
+  <div class="trail">
+    <div>先把导入与导出共用的那份模型摸清楚</div>
+    <div>执行命令 rg -n 'slideLayout' packages/</div>
+    <div>读取 packages/topos-app/src/features/…/team-board.module.css</div>
+  </div>
+</article>`;
+
+const caps = ['帧 1 · 0°', '帧 2 · 120°（约 0.65s 后）', '帧 3 · 240°（约 1.3s 后）', '减少动态效果'];
+function row(id, render) {
+  document.getElementById(id).innerHTML = caps
+    .map((cap, i) => `<div class="frame"><div class="cap"><span>${cap}</span></div>${render(i)}</div>`)
+    .join('');
+}
+row('rowA', (i) => CARD(true, 'A', [0, 120, 240, 220][i], [-30, 12, 30, 0][i]));
+row('rowC2', (i) => CARD(true, i === 3 ? 'Cstill' : 'C', [0, 120, 240, 0][i]));
+row('rowE', (i) => CARD(true, i === 3 ? 'Estill' : 'E', [0, 120, 240, 0][i]));
+row('rowEg', (i) => CARD(true, i === 3 ? 'Estill' : 'Eg', [0, 120, 240, 0][i]));
+document.getElementById('rowD').innerHTML =
+  `<div class="frame"><div class="cap"><span>任何时刻（这张卡不动，减少动态效果那一档与它逐像素相同）</span></div>${CARD(true, '', 0)}</div>` +
+  `<div class="frame"><div class="cap"><span>对照：同一名册里已经收尾的那张</span></div>${CARD(false, '', 0)}</div>`;
+</script>
+</body>
+</html>
