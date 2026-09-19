@@ -2,7 +2,11 @@ import { Cloud, Robot, Sparkle, Terminal } from '@phosphor-icons/react';
 import { AgentAvatar } from '@topos/ui/agent.js';
 import type { LocalAgentProvider } from '../agent-profile.js';
 
-import { AgentProductIcon } from './AgentProductIcon.js';
+import {
+  agentProductProviderOf,
+  AgentProductIcon,
+  type AgentProductProvider,
+} from './AgentProductIcon.js';
 import styles from './collaboration-pane.module.css';
 
 export type AgentTone = 'lead' | 'claude' | 'codex' | 'remote' | 'default';
@@ -63,12 +67,23 @@ function runtimeIconOf(runtime?: string) {
  * 只能有一个，后来的人再加一处堆叠上下文时也不会漏掉品牌那一支——漏不掉，因为没有
  * 第二个类可漏。
  */
-function BrandFace(props: { readonly provider: LocalAgentProvider }) {
+function BrandFace(props: { readonly provider: AgentProductProvider }) {
   return (
     <span className={styles.agentBadge} data-face="brand" aria-hidden="true">
       <AgentProductIcon provider={props.provider} />
     </span>
   );
+}
+
+/**
+ * 这一位画不画得出品牌标志。
+ *
+ * **受支持的运行时有四家，有标志的只有三家**：Antigravity CLI 的标志本仓没有可分发的
+ * 资源。没有标志的那一家落回下面那枚按名字取色的槽——那本来就是"没有公认的脸"时的
+ * 形态，而不是一处缺陷。拿别家的标志去顶才是缺陷：用户会当场认错产品。
+ */
+function brandOf(provider: LocalAgentProvider | undefined): AgentProductProvider | undefined {
+  return provider === undefined ? undefined : agentProductProviderOf(provider);
 }
 
 export function AgentBadge(props: {
@@ -78,8 +93,9 @@ export function AgentBadge(props: {
   readonly provider?: LocalAgentProvider | undefined;
 }) {
   const tone = toneOf(props.name, props.runtime);
-  if (props.provider !== undefined) {
-    return <BrandFace provider={props.provider} />;
+  const brand = brandOf(props.provider);
+  if (brand !== undefined) {
+    return <BrandFace provider={brand} />;
   }
   if (props.icon) {
     const Icon = runtimeIconOf(props.runtime);
@@ -112,8 +128,9 @@ export function AgentFace(props: {
    * 生成头像是给**没有品牌**的那些角色用的（用户自建的专家、内置协调者）：它们本来就
    * 没有一张公认的脸，一张稳定的生成头像比一枚通用图标好认。
    */
-  if (props.provider !== undefined) {
-    return <BrandFace provider={props.provider} />;
+  const brand = brandOf(props.provider);
+  if (brand !== undefined) {
+    return <BrandFace provider={brand} />;
   }
   return (
     <span className={styles.agentBadge} data-tone={toneOf(props.name, props.runtime)} aria-hidden>

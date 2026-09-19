@@ -70,7 +70,7 @@ describe('智能体页面', () => {
       ...service,
       discoverLocal: vi.fn(async () => [
         {
-          provider: 'claude-code' as const,
+          provider: 'claude' as const,
           command: 'claude',
           displayName: 'Claude Code',
           version: '2.1.266',
@@ -279,7 +279,7 @@ describe('智能体页面', () => {
           writable: true,
           runtime: {
             kind: 'local-cli' as const,
-            provider: 'claude-code' as const,
+            provider: 'claude' as const,
             command: 'claude',
           },
         },
@@ -332,7 +332,7 @@ describe('智能体页面', () => {
     await waitFor(() => expect(catalogService.listAgents).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: '管理 Agent' }));
     await waitFor(() =>
-      expect(document.querySelector('[data-agent-product-icon="claude-code"]')).not.toBeNull(),
+      expect(document.querySelector('[data-agent-product-icon="claude"]')).not.toBeNull(),
     );
     expect(document.querySelector('[data-agent-product-icon="codex"]')).not.toBeNull();
     await waitFor(() =>
@@ -357,7 +357,7 @@ describe('智能体页面', () => {
           writable: true,
           runtime: {
             kind: 'local-cli' as const,
-            provider: 'claude-code' as const,
+            provider: 'claude' as const,
             command: 'claude',
           },
         },
@@ -431,7 +431,7 @@ describe('智能体页面', () => {
           writable: true,
           runtime: {
             kind: 'local-cli' as const,
-            provider: 'claude-code' as const,
+            provider: 'claude' as const,
             command: 'claude',
           },
         },
@@ -510,7 +510,7 @@ describe('智能体页面', () => {
           instructions: '完成开发。',
           tools: [],
           writable: true,
-          runtime: { kind: 'local-cli', provider: 'claude-code', command: 'claude' },
+          runtime: { kind: 'local-cli', provider: 'claude', command: 'claude' },
         },
       ])
       .mockResolvedValue([]);
@@ -903,7 +903,7 @@ describe('智能体页面', () => {
       saveAgent,
       discoverLocal: vi.fn(async () => [
         {
-          provider: 'claude-code' as const,
+          provider: 'claude' as const,
           command: 'claude',
           displayName: 'Claude Code',
           version: '2.1.266',
@@ -919,7 +919,7 @@ describe('智能体页面', () => {
       expect(saveAgent).toHaveBeenCalledWith(
         'w1',
         expect.objectContaining({
-          id: 'local-claude-code',
+          id: 'local-claude',
           tools: expect.arrayContaining(['Read', 'Write', 'Edit', 'Bash']),
         }),
       ),
@@ -999,7 +999,7 @@ describe('智能体页面', () => {
           writable: true,
           runtime: {
             kind: 'local-cli' as const,
-            provider: 'claude-code' as const,
+            provider: 'claude' as const,
             command: 'claude',
           },
         },
@@ -1037,7 +1037,7 @@ describe('智能体页面', () => {
     const available = screen.getByRole('region', { name: '可添加的 Agent 列表' });
     expect(
       available.querySelector(
-        '[data-agent-product-icon="claude-code"], [data-agent-product-icon="codex"]',
+        '[data-agent-product-icon="claude"], [data-agent-product-icon="codex"]',
       ),
     ).not.toBeNull();
     expect(available.querySelectorAll('[data-agent-product-icon]')).toHaveLength(2);
@@ -1047,7 +1047,7 @@ describe('智能体页面', () => {
 describe('按运行时创建 Agent（UX-21）', () => {
   const LOCAL = [
     {
-      provider: 'claude-code' as const,
+      provider: 'claude' as const,
       command: '/opt/bin/claude',
       displayName: 'Claude Code',
       version: '2.1.266',
@@ -1186,7 +1186,7 @@ describe('按运行时创建 Agent（UX-21）', () => {
 describe('Agent 工作目录（UX-22）', () => {
   const LOCAL = [
     {
-      provider: 'claude-code' as const,
+      provider: 'claude' as const,
       command: '/opt/bin/claude',
       displayName: 'Claude Code',
       version: '2.1.266',
@@ -1319,7 +1319,7 @@ describe('工作目录用系统选择器选', () => {
     listAgents: vi.fn(async () => []),
     discoverLocal: vi.fn(async () => [
       {
-        provider: 'claude-code' as const,
+        provider: 'claude' as const,
         command: '/opt/bin/claude',
         displayName: 'Claude Code',
         version: '2.1.266',

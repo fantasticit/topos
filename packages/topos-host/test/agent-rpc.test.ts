@@ -72,7 +72,7 @@ describe('Agent 管理控制面', () => {
             writable: true,
             runtime: {
               kind: 'local-cli',
-              provider: 'claude-code',
+              provider: 'claude',
               command: 'claude',
             },
           },
@@ -339,7 +339,7 @@ describe('工作目录在保存时校验', () => {
     tools: [],
     writable: true,
     workdir,
-    runtime: { kind: 'local-cli', provider: 'claude-code', command: 'claude' },
+    runtime: { kind: 'local-cli', provider: 'claude', command: 'claude' },
   });
 
   /*

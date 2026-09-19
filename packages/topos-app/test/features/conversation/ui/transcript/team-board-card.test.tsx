@@ -316,7 +316,7 @@ describe('留言区只画还没有别处说过的那些（D13）', () => {
       workItemId: LAN_WORK,
       expert: 'local-claude-code',
       task: '说明自己的身份',
-      execution: { kind: 'local-cli', provider: 'claude-code' },
+      execution: { kind: 'local-cli', provider: 'claude' },
     });
     render(
       <TranscriptPane
@@ -329,12 +329,10 @@ describe('留言区只画还没有别处说过的那些（D13）', () => {
     );
 
     expect(
-      document.querySelector('[data-member-roster] [data-agent-product-icon="claude-code"]'),
+      document.querySelector('[data-member-roster] [data-agent-product-icon="claude"]'),
     ).not.toBeNull();
     expect(
-      document.querySelector(
-        '[data-entry-by="Claude Code"] [data-agent-product-icon="claude-code"]',
-      ),
+      document.querySelector('[data-entry-by="Claude Code"] [data-agent-product-icon="claude"]'),
     ).not.toBeNull();
   });
 

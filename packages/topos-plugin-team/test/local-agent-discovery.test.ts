@@ -31,7 +31,7 @@ describe('发现本机 Agent', () => {
     expect(await discoverLocalAgents({ runner, cwd: '/workspace', env: { PATH: '/bin' } })).toEqual(
       [
         {
-          provider: 'claude-code',
+          provider: 'claude',
           command: 'claude',
           displayName: 'Claude Code',
           version: '2.1.263 (Claude Code)',

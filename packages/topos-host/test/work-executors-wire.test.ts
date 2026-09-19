@@ -107,7 +107,7 @@ const LOCAL_AGENT = JSON.stringify({
   tools: [],
   writable: true,
   workdir: '/opt/code/project',
-  runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
+  runtime: { kind: 'local-cli', provider: 'claude', command: '/opt/bin/claude' },
 });
 
 const LOCAL_EXPERT = JSON.stringify({

@@ -170,7 +170,7 @@ describe('控制面：召唤', () => {
           instructions: '逐项核对',
           expert: 'reviewer',
           tools: [],
-          runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
+          runtime: { kind: 'local-cli', provider: 'claude', command: '/opt/bin/claude' },
         }),
       );
       const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));
@@ -180,7 +180,7 @@ describe('控制面：召唤', () => {
       const member = team?.members.find((one) => one.id === '审阅');
 
       expect(member?.expert).toBe('reviewer');
-      expect(member?.execution).toEqual({ kind: 'local-cli', provider: 'claude-code' });
+      expect(member?.execution).toEqual({ kind: 'local-cli', provider: 'claude' });
       expect(JSON.stringify(member)).not.toContain('/opt/bin/claude');
     });
   });

@@ -11,16 +11,17 @@
  * 还不认识的一家。报它自己的名字比报「未知」有用——用户至少认得出那是什么。
  */
 import type { MemberExecutionRuntime } from '@topos/core/protocol';
-import type { AgentProductProvider } from '@topos/ui/shared/ui/AgentProductIcon.js';
+import {
+  agentProductProviderOf,
+  type AgentProductProvider,
+} from '@topos/ui/shared/ui/AgentProductIcon.js';
 
 const LOCAL_AGENT_LABELS: Readonly<Record<string, string>> = {
-  'claude-code': 'Claude Code',
+  claude: 'Claude Code',
   codex: 'Codex',
   gemini: 'Gemini CLI',
+  antigravity: 'Antigravity CLI',
 };
-
-/** 有品牌图标的那几家。**判据与标签表分开**：将来可能先支持一家、再补它的图标。 */
-const ICON_PROVIDERS: readonly AgentProductProvider[] = ['claude-code', 'codex', 'gemini'];
 
 export function localAgentLabelOf(provider: string): string {
   return LOCAL_AGENT_LABELS[provider] ?? provider;
@@ -33,6 +34,5 @@ export function productProviderOf(
   if (execution?.kind !== 'local-cli') {
     return undefined;
   }
-  const provider = execution.provider as AgentProductProvider;
-  return ICON_PROVIDERS.includes(provider) ? provider : undefined;
+  return agentProductProviderOf(execution.provider);
 }

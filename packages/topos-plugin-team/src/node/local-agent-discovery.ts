@@ -20,7 +20,7 @@ export interface LocalAgentDiscoveryOptions {
 type Candidate = Omit<LocalAgentCandidate, 'version'>;
 
 const CANDIDATES = [
-  { provider: 'claude-code', command: 'claude', displayName: 'Claude Code' },
+  { provider: 'claude', command: 'claude', displayName: 'Claude Code' },
   { provider: 'codex', command: 'codex', displayName: 'Codex' },
   { provider: 'gemini', command: 'gemini', displayName: 'Gemini CLI' },
 ] as const satisfies readonly Candidate[];
@@ -31,7 +31,7 @@ async function candidatesOf(env: Readonly<Record<string, string>>): Promise<read
   if (home !== undefined) {
     extra.push(
       {
-        provider: 'claude-code',
+        provider: 'claude',
         command: path.join(home, '.local/bin/claude'),
         displayName: 'Claude Code',
       },
@@ -52,7 +52,7 @@ async function candidatesOf(env: Readonly<Record<string, string>>): Promise<read
         ...versions.flatMap((version) =>
           (
             [
-              ['claude-code', 'claude', 'Claude Code'],
+              ['claude', 'claude', 'Claude Code'],
               ['codex', 'codex', 'Codex'],
               ['gemini', 'gemini', 'Gemini CLI'],
             ] as const

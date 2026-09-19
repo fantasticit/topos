@@ -315,7 +315,7 @@ it('宿主能选目录时，Agent 表单上的目录选择按钮真的出现', a
       return {
         candidates: [
           {
-            provider: 'claude-code',
+            provider: 'claude',
             command: '/opt/bin/claude',
             displayName: 'Claude Code',
             version: '2.1.266',

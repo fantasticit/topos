@@ -15,11 +15,11 @@ describe('外部 Agent 执行适配', () => {
         writable: true,
         runtime: {
           kind: 'local-cli',
-          provider: 'claude-code',
+          provider: 'claude',
           command: '/secret/location/claude',
         },
       }),
-    ).toEqual({ kind: 'local-cli', provider: 'claude-code' });
+    ).toEqual({ kind: 'local-cli', provider: 'claude' });
   });
 
   it('A2A 先发现接口，再以 message/send 发送任务', async () => {
@@ -102,7 +102,7 @@ describe('本机 Agent 的执行体接线', () => {
     expert: 'local-claude-code',
     tools: [],
     writable: true,
-    runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
+    runtime: { kind: 'local-cli', provider: 'claude', command: '/opt/bin/claude' },
   } as never;
 
   it('接上执行通道，并把运行身份绑在同一个可调用体上', async () => {
@@ -115,7 +115,7 @@ describe('本机 Agent 的执行体接线', () => {
       fetcher: vi.fn(),
     });
 
-    expect(delegate?.execution).toEqual({ kind: 'local-cli', provider: 'claude-code' });
+    expect(delegate?.execution).toEqual({ kind: 'local-cli', provider: 'claude' });
     await expect(
       delegate?.({
         task: 't',
@@ -178,7 +178,7 @@ describe('成员运行方式的那一句', () => {
   });
 
   it.each([
-    ['claude-code', '本机 Claude Code'],
+    ['claude', '本机 Claude Code'],
     ['codex', '本机 Codex'],
   ])('本机 %s 报出产品名，且不带命令路径', (provider, expected) => {
     const label = memberRuntimeLabelOf(
@@ -194,7 +194,7 @@ describe('成员运行方式的那一句', () => {
       memberRuntimeLabelOf(
         profileWith({
           workdir: '/opt/code/project',
-          runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
+          runtime: { kind: 'local-cli', provider: 'claude', command: '/opt/bin/claude' },
         }),
       ),
     ).toBe('本机 Claude Code · /opt/code/project');

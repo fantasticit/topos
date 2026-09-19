@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseAgentProfile, serializeAgentProfile } from '@/agent-profile.js';
+import {
+  LOCAL_AGENT_PROVIDERS,
+  parseAgentProfile,
+  serializeAgentProfile,
+} from '@/agent-profile.js';
 
 describe('Agent 档案', () => {
   it('往返保留角色说明与本机运行方式', () => {
@@ -14,7 +18,7 @@ describe('Agent 档案', () => {
         tools: ['Read', 'Bash'],
         runtime: {
           kind: 'local-cli',
-          provider: 'claude-code',
+          provider: 'claude',
           command: '/opt/bin/claude',
           version: '2.1.0',
         },
@@ -114,7 +118,7 @@ describe('工作目录', () => {
     tools: [],
     writable: true,
   };
-  const local = { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' };
+  const local = { kind: 'local-cli', provider: 'claude', command: '/opt/bin/claude' };
 
   it('绝对路径往返保留', () => {
     const profile = parseAgentProfile(
@@ -166,7 +170,7 @@ describe('本机执行档位', () => {
     tools: [],
     writable: true,
   };
-  const local = { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' };
+  const local = { kind: 'local-cli', provider: 'claude', command: '/opt/bin/claude' };
 
   it('往返保留', () => {
     const profile = parseAgentProfile(
@@ -218,7 +222,7 @@ describe('额外可访问目录', () => {
     tools: [],
     writable: true,
   };
-  const local = { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' };
+  const local = { kind: 'local-cli', provider: 'claude', command: '/opt/bin/claude' };
 
   it('多个绝对路径往返保留', () => {
     const profile = parseAgentProfile(
@@ -303,5 +307,61 @@ describe('本机 Agent 的第三家', () => {
         'x',
       ),
     ).toThrow(/copilot/);
+  });
+});
+
+/**
+ * **词表与「Agent 运行时」那一档逐字相同**（`topos-agent-runtime` D1 / D2）。
+ *
+ * 从前这里写的是 `claude-code`（产品名），而执行的那一侧（`@topos/plugin-external-agent`）
+ * 写的是 `claude`（厂商名），宿主里为此养着一张映射表；`antigravity` 则只有执行那一侧有。
+ * 同一个东西两个名字、且一边多一家，结果是「支持哪几家」有两个答案。
+ *
+ * **不跨包 import 去对表**：那会把 `team → external-agent` 这条横向依赖引进来，而
+ * CLAUDE.md 只认三条，它不在其中。这里钉死字面量，两边一起改才过得去。
+ */
+describe('本机运行时词表', () => {
+  it('四家，与外部 Agent 那一侧同名', () => {
+    expect([...LOCAL_AGENT_PROVIDERS]).toEqual(['claude', 'codex', 'gemini', 'antigravity']);
+  });
+
+  it.each(['claude', 'codex', 'gemini', 'antigravity'])('%s 的档案解析得出来', (provider) => {
+    const profile = parseAgentProfile(
+      JSON.stringify({
+        id: 'runner',
+        displayName: '执行者',
+        description: '按工作项执行',
+        instructions: '按工作项执行',
+        expert: 'runner',
+        tools: [],
+        writable: true,
+        runtime: { kind: 'local-cli', provider, command: `/opt/bin/${provider}` },
+      }),
+      'runner',
+    );
+
+    expect(profile.runtime).toEqual({
+      kind: 'local-cli',
+      provider,
+      command: `/opt/bin/${provider}`,
+    });
+  });
+
+  it('旧名 claude-code 不再受支持，且不悄悄迁移', () => {
+    expect(() =>
+      parseAgentProfile(
+        JSON.stringify({
+          id: 'runner',
+          displayName: '执行者',
+          description: '按工作项执行',
+          instructions: '按工作项执行',
+          expert: 'runner',
+          tools: [],
+          writable: true,
+          runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
+        }),
+        'runner',
+      ),
+    ).toThrow(/claude-code/);
   });
 });

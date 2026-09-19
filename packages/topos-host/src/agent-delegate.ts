@@ -38,9 +38,10 @@ export function definedEnvironment(
  */
 /** 本机 Agent 的两家，各自的**显示名**。命令路径与地址不进这里，它们是敏感部署细节。 */
 const LOCAL_LABELS = {
-  'claude-code': 'Claude Code',
+  claude: 'Claude Code',
   codex: 'Codex',
   gemini: 'Gemini CLI',
+  antigravity: 'Antigravity CLI',
 } as const;
 
 export function memberExecutionOf(profile: AgentProfile): MemberExecutionRuntime {

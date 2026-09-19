@@ -158,7 +158,7 @@ function collaborationHost() {
       return {
         candidates: [
           {
-            provider: 'claude-code',
+            provider: 'claude',
             command: '/opt/bin/claude',
             displayName: 'Claude Code',
             version: '2.1.266',

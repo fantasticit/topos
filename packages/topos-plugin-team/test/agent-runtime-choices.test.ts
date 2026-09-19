@@ -19,7 +19,7 @@ import type { LocalAgentView } from '@/surface/model.js';
 
 const locals: readonly LocalAgentView[] = [
   {
-    provider: 'claude-code',
+    provider: 'claude',
     command: '/opt/bin/claude',
     displayName: 'Claude Code',
     version: '2.1',
