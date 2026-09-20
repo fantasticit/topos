@@ -417,3 +417,38 @@ describe('summonedPackageOf：kind 与包的声明必须一致', () => {
     expect(summonedPackageOf(packages, { kind: 'team', id: 'solo-expert' })).toBeUndefined();
   });
 });
+
+/**
+ * **一份读不动的档案不许把召唤目录整个拖下水。**
+ *
+ * 这条路是用户第一眼看到的：`/` 目录在输入框一打开就取。真实现场里 `agents/` 下留着
+ * 一份 `provider: "claude-code"` 的旧名档案（撤掉的「本机发现」当初写下的），
+ * 解析拒收它之后这一抛原样上屏——**输入框顶上一条红，而不是某个设置页里的红**。
+ *
+ * 判的是**目录照常取得出来且其余条目还在**。这条与 `agent-rpc` 那一侧同形但不可
+ * 互相替代：变异检验当场量过，把接缝的兜底拿掉时 `summon-rpc` 全绿——这条路当时
+ * 一个字都没被守着。
+ */
+it('存量旧名档案读不动时，召唤目录照常取得出来', async () => {
+  await withSession(async (host, workspace) => {
+    await workspace.process.docs.write(
+      path.join(workspace.scope.paths.dir, 'agents', 'local-claude-code.json'),
+      JSON.stringify({
+        id: 'local-claude-code',
+        displayName: 'Claude Code',
+        description: '旧名档案',
+        instructions: '照常执行。',
+        expert: 'local-claude-code',
+        tools: [],
+        runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
+      }),
+    );
+
+    const reply = await call(host, 'summon.list', { workspaceId: 'w1' });
+
+    expect('error' in reply, JSON.stringify((reply as { error?: unknown }).error)).toBe(false);
+    const listed = resultOf(reply);
+    /* 目录本身仍有内容——空表也"没抛"，那样这条就白守了。 */
+    expect((listed.teams as readonly unknown[]).length).toBeGreaterThan(0);
+  });
+});

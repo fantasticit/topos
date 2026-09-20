@@ -301,9 +301,8 @@ async function executionByExpertOf(
   const source = createNodeAgentProfileSource({
     dir: path.join(workspace.scope.paths.dir, 'agents'),
   });
-  const profiles = (
-    await Promise.all((await source.list()).map(async (id) => source.load(id)))
-  ).filter((one): one is AgentProfile => one !== null);
+  /* 读不动的那些当它不在：一份旧名档案不许让整个召唤目录取不出来。 */
+  const profiles = await source.listProfiles();
   const byExpert = new Map<string, MemberExecutionRuntime>();
   // 与 `work-runtime.ts` 同序：没有同名档案时，取排序后第一份匹配专家的档案。
   for (const profile of profiles) {

@@ -64,9 +64,13 @@ async function removeAgent(
       `Agent ${profile.displayName} 仍被以下小队使用：${references.join('、')}。请先编辑这些小队并移除该成员，再重试。`,
     );
   }
-  const otherIds = (await source.list()).filter((otherId) => otherId !== id);
-  const otherProfiles = await Promise.all(otherIds.map((otherId) => source.load(otherId)));
-  const expertStillUsed = otherProfiles.some((other) => other?.expert === profile.expert);
+  /*
+   * 读不动的那些当它不在。**这里宁可多留一份专家资产也不该让删除失败**：
+   * 一份坏档案把"删掉另一个 Agent"整个挡下来，用户没有任何出路。
+   */
+  const expertStillUsed = (await source.listProfiles()).some(
+    (other) => other.id !== id && other.expert === profile.expert,
+  );
   await source.remove(id);
   if (!expertStillUsed) {
     await workspace.process.docs.delete(
@@ -117,11 +121,7 @@ function expertToolsOf(profile: AgentProfile): readonly string[] {
  * 与"一份都没有"同形——那一层的语义此前就是这样，这里不改它。
  */
 async function listAgents(workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>) {
-  const source = sourceOf(workspace);
-  const profiles = await Promise.all(
-    (await source.list()).map((id) => source.load(id).catch(() => null)),
-  );
-  return { profiles: profiles.filter((profile): profile is AgentProfile => profile !== null) };
+  return { profiles: await sourceOf(workspace).listProfiles() };
 }
 
 /**

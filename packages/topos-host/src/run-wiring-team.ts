@@ -90,10 +90,9 @@ async function memberRuntimesOf(
   });
   const wanted = new Set(config.members.map((member) => member.expert));
   const labels: Record<string, string> = {};
-  for (const id of await source.list()) {
-    const profile = await source.load(id).catch(() => null);
-    const label = profile === null ? undefined : memberRuntimeLabelOf(profile);
-    if (profile !== null && label !== undefined && wanted.has(profile.expert)) {
+  for (const profile of await source.listProfiles()) {
+    const label = memberRuntimeLabelOf(profile);
+    if (label !== undefined && wanted.has(profile.expert)) {
       labels[profile.expert] = label;
     }
   }
