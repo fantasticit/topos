@@ -36,8 +36,14 @@ export function definedEnvironment(
  * Agent 配置 → 可以写进会话事件的最小运行身份。
  * 命令路径、远程地址与凭据都属于敏感部署细节，不进入协议。
  */
-/** 本机 Agent 的两家，各自的**显示名**。命令路径与地址不进这里，它们是敏感部署细节。 */
-const LOCAL_LABELS = {
+/**
+ * 本机 Agent 那几家，各自的**显示名**。命令路径与地址不进这里，它们是敏感部署细节。
+ *
+ * **转出去是因为召唤那条路也要说出这个名字**（`summon-external-runtime.ts` 的拒绝
+ * 三段式要点名"它指定的运行时是哪一家"）。各写一份的后果是同一家在两句话里两个名字，
+ * 而用户没有任何办法知道说的是同一个东西。
+ */
+export const LOCAL_AGENT_LABELS = {
   claude: 'Claude Code',
   codex: 'Codex',
   gemini: 'Gemini CLI',
@@ -70,7 +76,7 @@ export function memberRuntimeLabelOf(profile: AgentProfile): string | undefined 
   if (profile.runtime.kind !== 'local-cli') {
     return undefined;
   }
-  const product = `本机 ${LOCAL_LABELS[profile.runtime.provider]}`;
+  const product = `本机 ${LOCAL_AGENT_LABELS[profile.runtime.provider]}`;
   /*
    * **工作目录也要说出来。** 团长写工作项细节时要给出必读文件的路径，而那些路径的基准
    * 是成员那一侧的起点，不是工作区根。不告诉它这一条，它写出来的清单成员一个都打不开
@@ -98,7 +104,7 @@ function localDelegate(options: MemberDelegateOptions): MemberDelegate {
      * **不静默降级。** 少了执行通道就是这台机器上派不动这一位，而一个"什么都不做的
      * 执行体"会让工作项以一份空结论收场——那比明说更难查。
      */
-    throw new Error(`本机 ${LOCAL_LABELS[runtime.provider]} 的执行通道不可用，无法派活。`);
+    throw new Error(`本机 ${LOCAL_AGENT_LABELS[runtime.provider]} 的执行通道不可用，无法派活。`);
   }
   const delegate = externalMemberDelegate({
     runTask: options.runTask,

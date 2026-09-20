@@ -8,6 +8,7 @@ import { connectorManagerFor } from './connectors/wiring.js';
 import type { ToposHost } from './host.js';
 import type { SummonRef } from '@topos/core/protocol';
 import { assertSummonable, applySummon } from './summon.js';
+import { assertSummonRuntime } from './summon-external-runtime.js';
 import { inputResult } from './connectors/dispatch.js';
 import { readSessionLog } from './session-logs.js';
 export async function selectSessionSummon(
@@ -18,7 +19,8 @@ export async function selectSessionSummon(
 ): Promise<void> {
   const workspace = await host.workspaceOf(workspaceId);
   await assertSummonable(host, workspace, summon);
-  await applySummon(workspace, sessionId, summon);
+  await assertSummonRuntime(host, workspace, summon);
+  await applySummon(host, workspace, sessionId, summon);
 }
 export async function sessionInputOutcome(
   host: ToposHost,

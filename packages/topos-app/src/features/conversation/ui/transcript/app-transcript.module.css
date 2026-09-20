@@ -374,12 +374,24 @@
   background: hsl(var(--muted));
 }
 
+/*
+ * **单列栈：图在上，附件在下。** 此前是一条会折行的横向流，于是图片网格与文件行
+ * 挤在同一行——两张图旁边吊着一个文件，而它们不是同一类东西。
+ */
 .artifactShelf {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-card);
+  padding: 2px 0;
+}
+
+/* 附件这一批自己仍旧并排折行，理由写在 `ArtifactShelf.tsx` 那一段注释里。 */
+.artifactFiles {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 18px;
-  padding: 2px 0;
 }
 
 /* 产物是正文流的直接延续，不另造标题、分隔线或额外水平层级。 */

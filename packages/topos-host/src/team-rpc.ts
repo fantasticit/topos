@@ -185,6 +185,7 @@ async function selectTeam(
    * 是这个字段只有一个位置。
    */
   await applySummon(
+    host,
     workspace,
     sessionId,
     name === undefined ? undefined : { kind: 'team', id: name },

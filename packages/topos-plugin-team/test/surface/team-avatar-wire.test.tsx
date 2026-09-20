@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { CollaborationPane } from '@/surface/CollaborationPane.js';
 import type { CollaborationService } from '@/surface/model.js';
+import { paneTab } from '../support/pane-tabs';
 
 afterEach(cleanup);
 
@@ -48,7 +49,7 @@ it('组建小队那张表接得到头像上传口', async () => {
   );
 
   /* 小队目录 → 组建：走用户真走的那条路，而不是伸手去拨内部状态。 */
-  await user.click(await screen.findByRole('button', { name: 'Agent 小队' }));
+  await user.click(paneTab('teams'));
   await user.click(await screen.findByRole('button', { name: /组建 Agent 小队/u }));
 
   const builder = await waitFor(() => {

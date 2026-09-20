@@ -24,6 +24,11 @@ import { HostError } from './errors.js';
 import type { WiringInput } from './run-wiring-types.js';
 import { readSessionSummon } from './session-team.js';
 import { summonedPackageOf } from './summon.js';
+import {
+  externalRuntimeProfileOf,
+  runtimeNotRoutedCopy,
+  summonRuntimeMessage,
+} from './summon-external-runtime.js';
 import { teamNotFoundMessage, teamSourceOf } from './team-source.js';
 
 /** 这次会话召唤了谁，以及它带来的人格。 */
@@ -51,9 +56,11 @@ function profileDirOf(workspace: WiringInput['workspace']): string {
  * - `description` / `tools` ← 档案上的同名两格（前者是**模型面**那句，不是卡片上那句）。
  * - `body` ← `instructions`。**这就是它的系统提示词**，`parseAgentProfile` 保证它非空。
  *
- * **外部运行方式（本机命令行 / 远程服务）的档案也照拼。** 目录那一侧不按运行方式
- * 分栏，列得出就得召唤得下去；这一段对话跑的是内置运行时，它手上唯一能用的东西
- * 就是这份正文。按运行方式拒掉的话，"列得出、召唤不下去"这个洞原样换个位置再来一遍。
+ * **外部运行方式（本机命令行 / 远程服务）的档案走不到这里。** `topos-agent-identity`
+ * 的 D10 原本让它也照拼人格，代价是"只有 `instructions` 当人格用、运行方式本身不生效"
+ * ——那条裁决已被推翻（`summon-external-runtime.ts` 的文件头写着为什么）。它现在在
+ * 召唤那一刻就绑到那个运行时上，每一句都由 `routeExternalInput` 接管；走到本函数
+ * 只说明**没绑上**，那时抛错，不拼一份会让主模型顶着它人设说话的人格。
  */
 function personaOfProfile(dir: string, profile: AgentProfile): AgentDefinition {
   return {
@@ -153,6 +160,19 @@ export async function summonOf(
   const profile = await summonedProfileOf(input.workspace, ref.id);
   if (profile === undefined) {
     throw new HostError('SUMMON_NOT_FOUND', summonNotFoundMessage(ref.id));
+  }
+  const external = externalRuntimeProfileOf(profile);
+  if (external !== undefined) {
+    /*
+     * **不静默退回主模型**。这一路只有在会话没绑上外部运行时的时候才走得到
+     * （绑上了 `routeExternalInput` 早就接管了），而此刻继续跑下去正是用户点名要
+     * 推翻的那件事：屏幕上挂着那位 Agent 的芯片，活却由主对话的模型顶着它的人设干完，
+     * 一个字都不报错。
+     */
+    throw new HostError(
+      'SUMMON_RUNTIME_NOT_BOUND',
+      summonRuntimeMessage(runtimeNotRoutedCopy(external)),
+    );
   }
   return { ref, persona: personaOfProfile(profileDirOf(input.workspace), profile) };
 }

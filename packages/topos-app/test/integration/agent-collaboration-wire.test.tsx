@@ -9,76 +9,22 @@ import { createFakeHost } from '../fake-host.js';
 
 afterEach(cleanup);
 
-it('协作设置进入插件管理页', async () => {
-  const bridge = createFakeHost();
-  const call = bridge.call.bind(bridge);
-  bridge.call = async (method, params) => {
-    if (method === 'workspace.list') {
-      return [{ id: 'main', name: 'main' }];
+/**
+ * **智能体页那一行页签**（`topos-agent-page-tabs`）。
+ *
+ * 按 `data-tab` 找，不按可访问名找：标签上还挂着数量（「Agent 小队 1」），
+ * 按名字匹配会把这几条接线用例绑死在"这一刻目录里有几支小队"上。
+ * 这一屏是懒加载的，因此连"到没到场"一起等。
+ */
+async function findPaneTab(tab: 'catalog' | 'teams' | 'external'): Promise<HTMLElement> {
+  return waitFor(() => {
+    const node = document.querySelector(`[data-tab="${tab}"]`);
+    if (!(node instanceof HTMLElement)) {
+      throw new Error(`「智能体」页还没画出这一档：${tab}`);
     }
-    if (method === 'model.list') {
-      return {
-        channels: [
-          {
-            id: 'c1',
-            displayName: '本地渠道',
-            baseUrl: 'http://127.0.0.1:11434/v1',
-            protocol: 'openai-compatible',
-            auth: 'none',
-            apiKeySet: false,
-          },
-        ],
-        profiles: [
-          {
-            id: 'm1',
-            channelId: 'c1',
-            channelDisplayName: '本地渠道',
-            displayName: '模型',
-            remoteModelId: 'model',
-            purpose: 'chat',
-            inputModalities: ['text'],
-            outputModalities: ['text'],
-            defaults: { purpose: 'chat' },
-            references: ['默认对话模型'],
-          },
-        ],
-        currentId: 'm1',
-      };
-    }
-    if (method === 'desktop.settings') {
-      return { nameSkipped: true, workspaceId: 'main' };
-    }
-    if (method === 'capability.list') {
-      return [
-        {
-          id: 'team',
-          enabled: true,
-          selfEnabled: true,
-          requires: [],
-          packageName: '@topos/plugin-team',
-        },
-      ];
-    }
-    return call(method, params);
-  };
-  const user = userEvent.setup();
-  render(
-    <App
-      bridge={bridge}
-      initial={{ ...initialState(), workspaceId: 'main', route: 'agent-collaboration' }}
-    />,
-  );
-
-  const settings = await screen.findByRole('button', { name: '协作设置' });
-  expect(settings.getAttribute('disabled')).toBeNull();
-  await user.click(settings);
-
-  await waitFor(() =>
-    expect(document.querySelector('[data-nav="catalog"]')?.getAttribute('data-active')).toBe(
-      'true',
-    ),
-  );
-});
+    return node;
+  });
+}
 
 /**
  * **Wire 未完成不算完成：点一张小队卡，真的去建了一条会话并把这一队召上去。**
@@ -144,7 +90,7 @@ it('点一张小队卡就建一条新会话，并把这一队召上去', async (
     />,
   );
 
-  await user.click(await screen.findByRole('button', { name: 'Agent 小队' }));
+  await user.click(await findPaneTab('teams'));
   /*
    * **那一档现在是卡片网格 + 点开的详情弹窗**（`topos-agent-squad-ux` UX-01 / UX-02），
    * 与「Agent」那一档同一套：点卡看能力介绍与「试试这样问我」，召唤落在弹窗底部
@@ -231,7 +177,7 @@ it('宿主那块 Agent 运行时配置面真的摆进了「智能体 → Agent �
     />,
   );
 
-  await user.click(await screen.findByRole('button', { name: 'Agent 运行时' }));
+  await user.click(await findPaneTab('external'));
 
   // 宿主那块配置面在场（它自己那条说明按钮），且同一档里仍有接入远程那条路。
   await screen.findByRole('button', { name: 'Agent 运行时使用说明' });

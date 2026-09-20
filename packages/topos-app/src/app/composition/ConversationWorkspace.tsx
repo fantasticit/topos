@@ -9,7 +9,7 @@ import { Launchpad } from '@/app/composition/Launchpad.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';
-import { pluginSurfaceFlush, pluginSurfaceLayout } from '@/app/routing/plugin-surfaces.js';
+import { pluginSurfaceLayout } from '@/app/routing/plugin-surfaces.js';
 import {
   ActiveDock,
   ScrollToLatest,
@@ -223,7 +223,6 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                     pluginSurfaceLayout(props.route) === 'workbench'
                       ? styles.bodyWorkbench
                       : undefined,
-                    pluginSurfaceFlush(props.route) ? styles.bodyFlush : undefined,
                   )}
                   {...(props.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
                   ref={props.route === 'transcript' ? undefined : view.setPane}

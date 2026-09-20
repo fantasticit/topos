@@ -1,27 +1,41 @@
 /*
  * **整块协作面是一张内容面（`--surface-content`），不是窗口底（`--background`）。**
  *
- * **用户设了图片主题时这几张面让开**，底由工作纸画一次（那一格的裁决写在 `tokens.css`
- * 的 `--surface-content`）。此前它们各刷一层不透明的 `--card`，把整块面盖得严严实实，
- * 用户报的「agent 协作中心整体都看不到壁纸」就是这个。**输入面、引用浮层与搜索框不在
- * 此列**：中间那个是浮层，另外两个是"井"，让了不会露出壁纸，只会露出它们底下的字。
+ * **用户设了图片主题时这张面让开**，底由工作纸画一次（那一格的裁决写在 `tokens.css`
+ * 的 `--surface-content`）。它此前刷的是不透明的 `--card`，把整块面盖得严严实实，
+ * 用户报的「agent 协作中心整体都看不到壁纸」就是这个。
  *
  * 它右边紧挨着的是应用的主导航，那一栏用的是窗口底色。两边都用同一档灰时，协作面看上去
- * 像是主导航的延伸，而它其实是"打开的那件东西"。面内的分栏交给 1px 边框——
- * DESIGN.md 那条「一层边界表达一层归属」。
+ * 像是主导航的延伸，而它其实是"打开的那件东西"。
  *
- * **容器查询的锚点也在这里。** 面内那些栏宽（导轨 210px、成员栏 270px）是按**这块面**
- * 的宽度取舍的，而不是窗口宽度：窗口再宽，主导航与分区导航先各吃掉一截，剩给群聊的
- * 可能只有一半。从前那几个断点问的是 `@media`（视口），于是一个 1200pt 的窗口不触发
- * 任何断点，而群聊实际只分到 700pt——三栏 840px 的下限溢出去，右边那栏被
- * `overflow: hidden` 齐刷刷切掉，用户看到的是"群成员那一列少了一半"。
+ * **容器查询的锚点也在这里。** 面内那些栏宽（成员栏 270px）是按**这块面**的宽度取舍的，
+ * 而不是窗口宽度：窗口再宽，主导航先吃掉一截。从前那几个断点问的是 `@media`（视口），
+ * 于是一个 1200pt 的窗口不触发任何断点，而这块面实际只分到 700pt——下限溢出去，
+ * 右边那栏被 `overflow: hidden` 齐刷刷切掉。
+ *
+ * **页边距出在这一层**（`topos-agent-page-tabs`）：标题、页签线与正文三者左右对齐，
+ * 是这一屏读起来像一页而不是三块的唯一原因。
+ *
+ * **出在这一层，不等于值也自己定。** 这一屏声明了 `layout: 'workbench'`，宿主那层正文
+ * 内边距整个不画（`.bodyWorkbench`），所以左右那一行只能由它自己写；但取的必须是
+ * 宿主那一格 `--space-page-inline`（「我的文件」吃的是同一格）。这里从前写的是
+ * `24px 34px 0`：34px 谁也没见过。用户点名的正是这一屏与「我的文件」对不上。
+ *
+ * **上沿从前取 `--space-page-title-block`（窗口顶到页标题那一带），现在不再取了**：
+ * 页标题归了宿主那条工作栏（`topos-agent-modal-builders`），那一带跟着一起走了。
+ * 这一层剩下的只有**标题底沿到页签**那一笔，取 `--space-title-tabs`——它从前写在
+ * 标题行的 `margin-bottom` 上，换了个位置而已，名字没变。
+ *
+ * **下沿是 0，且这是个结论不是漏写**：这一屏不整屏滚，滚的是页签正文那一块
+ *（`.ant-tabs-body-holder`）。在这儿垫一截的结果是滚到底之后还隔着一段空当。
  */
 .workbench {
-  display: grid;
+  display: flex;
   width: 100%;
   height: 100%;
   min-height: 0;
-  grid-template-rows: 52px minmax(0, 1fr);
+  flex-direction: column;
+  padding: var(--space-title-tabs) var(--space-page-inline) 0;
   overflow: hidden;
   background: var(--surface-content);
   color: hsl(var(--foreground));
@@ -29,252 +43,88 @@
   container-name: collaboration;
 }
 
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0 18px;
-  border-bottom: 1px solid hsl(var(--border));
-  background: var(--surface-content);
-  font-size: var(--fs-sm);
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.topbar span {
-  color: hsl(var(--foreground) / 0.55);
-}
 /*
- * 这一列裸 `<button>` 是全仓少见的真·硬切：`.ant-btn` 自带的 `transition: all` 兜不到
- * 它们（本包不在 `chrome-button.test.tsx` 那条「禁止手写 button」的审计范围内，
- * 界面里确实有十几处手写按钮）。按类名归属的扫描器一条都报不出来——状态写在
- * **无类名的后代**上，要按「规则」扫才看得见。
- *
- * 一律只列状态下真变的那几项：`font-weight` 与 `padding` 即便在 `[data-active]` 下
- * 变了也不进过渡（字重补间会让文字在半途糊成一团，内边距是布局、一动整列就抖）。
+ * **页签线到正文那一笔取 `--space-tab-body`**，与插件页、定时任务页同一个名字
+ * （`topos-agent-page-tabs` D2，规则见 `rules/ux-design-principles.md`）。
+ * 判的是名字不是数字：两处的值碰巧相等挡不住下一个人把其中一处改成 18px。
+ * 由 `test/surface/tab-body-rhythm.test.ts` 守着。
  */
 
-.topbar button {
-  transition: background-color var(--motion);
-  display: grid;
-  width: 32px;
-  height: 32px;
-  margin-left: auto;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: hsl(var(--foreground) / 0.68);
-}
-
-.topbar button:hover {
-  background: var(--hover-bg);
-}
-
-.workbenchBody {
-  display: grid;
-  min-width: 0;
-  min-height: 0;
-  grid-template-columns: 218px minmax(0, 1fr);
-}
-
-.sectionNav {
+.tabs {
   display: flex;
   min-height: 0;
+  flex: 1;
   flex-direction: column;
-  padding: 18px 10px 12px;
-  border-right: 1px solid hsl(var(--border));
-  background: var(--surface-content);
 }
 
-.sectionNav > header {
-  padding: 0 8px 18px;
+.tabs :global(.ant-tabs-nav) {
+  margin-bottom: var(--space-tab-body);
 }
 
-.sectionNav h1 {
-  margin: 0;
-  font-size: var(--fs-lg);
-  letter-spacing: -0.02em;
+/*
+ * **滚的是正文，不是整页**：标题与页签留在原处，否则翻到下面就再也看不出
+ * 自己停在哪一档。下面两条把高度一路定实——两张表单「整屏高、自己不滚、滚的是列」
+ * 靠的就是这条链，中间任何一层变成 auto，`.builderView` 的 `height: 100%` 当场失效。
+ */
+
+/*
+ * **出滚动条的那一层叫 `.ant-tabs-body-holder`，不是 `.ant-tabs-content-holder`。**
+ *
+ * 后者在这一版 antd 的 DOM 里**根本不存在**，规则打在空气上：内容照常溢出，
+ * 而最近的那个非 `visible` 祖先是 `.workbench` 的 `overflow-y: hidden`，
+ * 于是整页被直接裁掉、谁都不滚。实测那一刻的链是
+ * `body-holder` 757/1504（visible）→ `.workbench` 900/1647（hidden）。
+ *
+ * 本仓踩过同一类坑不止一次（`.ant-modal-container` 不是 `-content`、
+ * `.ant-popover-container` 而非 `.ant-popover-inner`）：**组件库的内部类名要去真实
+ * DOM 里核，不能照文档或记忆写**——写错了 CSS 不报错，用例也断不到。
+ */
+.tabs :global(.ant-tabs-body-holder) {
+  min-height: 0;
+  overflow: auto;
 }
 
-.sectionNav header p {
-  margin: 5px 0 0;
-  color: hsl(var(--foreground) / 0.56);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
+.tabs :global(.ant-tabs-content),
+.tabs :global(.ant-tabs-tabpane) {
+  height: 100%;
 }
 
-.sectionNav nav {
-  display: grid;
-  gap: 3px;
-}
-
-.sectionNav nav button,
-.settingsButton {
-  /* hover 与选中各改底色与字色；同规则里 `[data-active]` 的 `font-weight` 不进过渡。 */
-  transition:
-    background-color var(--motion),
-    color var(--motion);
-  display: flex;
-  width: 100%;
-  height: 38px;
+.tabLabel {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: hsl(var(--foreground) / 0.7);
-  font: inherit;
-  text-align: left;
+  gap: 6px;
 }
 
-.sectionNav nav button:hover,
-.settingsButton:not(:disabled):hover {
-  background: var(--hover-bg);
-  color: hsl(var(--foreground));
-}
-
-.sectionNav nav button[data-active='true'] {
-  background: var(--active-bg);
-  color: hsl(var(--foreground));
-  font-weight: 650;
-}
-
-.sectionNav nav button em {
-  margin-left: auto;
+.tabLabel em {
   color: hsl(var(--foreground) / 0.45);
   font-size: var(--fs-xs);
   font-style: normal;
 }
 
-.navLabel {
-  margin: 18px 10px 7px;
-  color: hsl(var(--foreground) / 0.42);
-  font-size: var(--fs-xs);
-  font-weight: 650;
-}
-
-.settingsButton {
-  margin-top: auto;
-  border-top: 1px solid hsl(var(--border));
-  border-radius: 0;
-}
-
-.settingsButton:not(:disabled) {
-  cursor: pointer;
-}
-
-.settingsButton:disabled {
-  opacity: 0.58;
-}
-
-.settingsButton:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-
-.content {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-}
+/* 整屏一条的报错：从前是浮在正文上的一层，页边距出在这一层之后它就是一条普通的行。 */
 
 .pageAlert {
-  position: absolute;
-  z-index: var(--z-raised);
-  top: 12px;
-  right: 24px;
-  left: 24px;
+  margin-bottom: 12px;
 }
+
+/*
+ * **页签正文是一个单列栈，行距恒为 `--space-tab-body`**（`topos-agent-page-tabs` D2）。
+ *
+ * 用户报的是「所有的 tab 与下方卡片的高度都不一样」，而这已经改过几次没好——因为
+ * 从前只约束了「页签线到正文第一个元素」那一笔，正文**内部**各段仍旧各写各的
+ * margin（这里原来是组头 `22px / 8px`，运行时那一档又是 `gap: 18px`）。
+ * 治法是把行距收进容器：页签线 → 引导语 → 组头 → 第一张卡片，自动等距。
+ *
+ * **各段不许再自己写纵向 margin**，由 `test/surface/tab-body-rhythm.test.ts` 守着。
+ */
 
 .view {
+  display: flex;
   min-height: 100%;
-  padding: 28px 34px;
+  flex-direction: column;
+  gap: var(--space-tab-body);
+  padding-bottom: 28px;
 }
-
-.pageHead {
-  display: flex;
-  min-height: 72px;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid hsl(var(--border));
-}
-
-.pageHead h2 {
-  margin: 0;
-  font-size: var(--fs-2xl);
-  letter-spacing: -0.025em;
-}
-
-.pageHead p {
-  max-width: 72ch;
-  margin: 7px 0 0;
-  color: hsl(var(--foreground) / 0.58);
-  font-size: var(--fs-sm);
-}
-
-.actions {
-  display: flex;
-  gap: 8px;
-}
-
-.backButton {
-  margin: -10px 0 8px -5px;
-  padding: 3px 5px;
-  border: 0;
-  background: transparent;
-  color: hsl(var(--foreground) / 0.56);
-  font: inherit;
-  font-size: var(--fs-xs);
-}
-
-.agentGrid {
-  display: grid;
-  grid-template-columns: minmax(210px, 1.25fr) minmax(150px, 0.8fr) minmax(180px, 1fr) 82px 36px;
-  align-items: center;
-  column-gap: 12px;
-}
-
-.tableHead {
-  min-height: 38px;
-  padding: 0 11px;
-  border-bottom: 1px solid hsl(var(--border));
-  color: hsl(var(--foreground) / 0.44);
-  font-size: var(--fs-xs);
-  font-weight: 650;
-}
-
-.agentRow {
-  min-height: 68px;
-  padding: 7px 11px;
-  border-bottom: 1px solid hsl(var(--border));
-  color: hsl(var(--foreground) / 0.64);
-  font-size: var(--fs-xs);
-}
-
-.agentRow > span {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-
-.statusTag {
-  width: max-content;
-  justify-self: start;
-  margin-inline-end: 0;
-}
-/*
- * 小队那一行的来源标记。**与 `.statusTag` 分开**：那一枚说的是"这个 Agent 现在
- * 能不能用"（一种状态），这一枚说的是"它从哪儿来"（一种来源），两者同时出现在
- * 屏幕上时用同一套样式会读成同一类信息。
- *
- * 颜色一律走 token；它是一枚**次要**标记，明度压在标题之下，不与主操作争。
- */
 
 .originTag {
   width: max-content;
@@ -284,19 +134,6 @@
   color: hsl(var(--foreground) / 0.56);
   font-size: 11px;
   line-height: 18px;
-}
-
-.agentName b {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-  color: hsl(var(--foreground));
-}
-
-.agentName small {
-  color: hsl(var(--foreground) / 0.46);
-  font-weight: 400;
 }
 
 .agentBadge,
@@ -339,11 +176,6 @@
   color: hsl(var(--tone-indigo));
 }
 
-.subhead {
-  margin: 22px 0 8px;
-  font-size: var(--fs-sm);
-}
-
 .safetyNote {
   display: flex;
   align-items: center;
@@ -382,19 +214,44 @@
   flex: 1;
   gap: 24px;
 }
-/* 同理，两张表单的外壳也共用一枚：整屏高、自己不滚，滚的是列。 */
+/*
+ * 同理，两张表单的外壳也共用一枚。
+ *
+ * **它自己不定高、也不开滚动**（`topos-agent-modal-builders` D4）：两张表单现在住在
+ * 弹窗里，而弹窗那一层已经把“谁滚”定死了：标题与底部动作条钉住，
+ * 中间那块 `.ant-modal-body` 是唯一的滚动区（`@topos/app` 的 `antd-modal.css`）。
+ *
+ * 这里从前写的是 `height: 100%` + `overflow: hidden`，配的是“整屏铺开、滚的是列”
+ * 那一版。照搬进弹窗的后果是两层各拿着一份高度：短窗口下内层裁掉一截，
+ * 而弹窗正文自己又以为没有溢出。**滚动只能有一个主人。**
+ */
 
 .builderView {
   display: flex;
-  height: 100%;
   min-height: 0;
   box-sizing: border-box;
   flex-direction: column;
-  overflow: hidden;
 }
 
-.builderView .pageHead {
-  flex: 0 0 auto;
+/*
+ * 弹窗里那两张表的标题块：一行标题 + 一句说明。
+ *
+ * **它们在 `.ant-modal-header` 里**，因此不跟着正文滚：用户填到下面仍然读得出
+ * “我在做的是哪件事”，而不是看着一片无头的表格。
+ */
+
+.builderTitle h2 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  letter-spacing: -0.02em;
+}
+
+.builderTitle p {
+  max-width: 72ch;
+  margin: 6px 0 0;
+  color: hsl(var(--foreground) / 0.58);
+  font-size: var(--fs-sm);
+  font-weight: 400;
 }
 
 .remoteGrid {
@@ -406,12 +263,10 @@
 .editorGrid {
   grid-template-columns: minmax(360px, 1fr) minmax(260px, 0.72fr);
 }
-/* 左列自己滚，与小队表单那一侧（`.teamInfo`）同一形态。 */
+/* 左列只管自己那一条右边距：**滚归弹窗正文**（D4）。 */
 
 .editorGrid .formColumn {
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   padding-right: 24px;
 }
 
@@ -716,8 +571,6 @@
   min-height: 0;
   flex-direction: column;
   gap: 18px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   padding-right: 24px;
   border-right: 1px solid hsl(var(--border));
 }
@@ -729,11 +582,11 @@
   flex-direction: column;
 }
 
+/* 成员那几行是用户自己挑的，**不再单独开一个滚动区**：他要的就是一眼看完。 */
+
 .memberRows {
   min-height: 0;
   flex: 1;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   border-top: 1px solid hsl(var(--border));
 }
 
@@ -790,8 +643,17 @@
   margin-bottom: 14px;
 }
 
+/*
+ * **候选名单是这张表里唯一一个嵌套滚动区，而且是有意留的。**
+ *
+ * 其余每一格的高度都是写死的，只有这一块随“这个工作区有几位 Agent”长：
+ * 四十位时不给它封顶，弹窗正文会被它一块拉成二十屏，而用户真正在填的
+ * 那几格早就滚出了视野。封顶取视口比例，矮窗口下跟着收。
+ */
+
 .availableRows {
   min-height: 0;
+  max-height: clamp(220px, 34vh, 340px);
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -825,39 +687,6 @@
 }
 
 @container collaboration (max-width: 900px) {
-  .workbenchBody {
-    grid-template-columns: 72px minmax(0, 1fr);
-  }
-
-  .sectionNav {
-    padding-inline: 8px;
-  }
-
-  .sectionNav > header,
-  .sectionNav nav button span,
-  .sectionNav nav button em,
-  .navLabel,
-  .settingsButton {
-    display: none;
-  }
-
-  .sectionNav nav button {
-    justify-content: center;
-    padding: 0;
-  }
-
-  .sectionNav nav + .navLabel + nav {
-    margin-top: 18px;
-  }
-
-  .agentGrid {
-    grid-template-columns: minmax(180px, 1fr) minmax(130px, 0.7fr) 82px 36px;
-  }
-
-  .agentGrid > :nth-child(3) {
-    display: none;
-  }
-
   .remoteGrid,
   .editorGrid {
     grid-template-columns: minmax(0, 1fr);
@@ -893,30 +722,35 @@
   }
 }
 
+/*
+ * 窄档这里从前还压着一条 `.workbench { padding-inline: 16px }`。它治的是"窄了要收
+ * 一档"，可那件事 `--space-page-inline` 自己已经治了（`clamp()` 的下界，外加
+ * `tokens.css` 里 `max-width: 760px` 那一档）。两处各判一次，边界上必然分岔——
+ * 而分岔的那一侧屏幕上没有任何东西说得出为什么。
+ */
+/*
+ * **弹窗底部那条动作条。**
+ *
+ * 这一条曾经只剩容器查询里的 `flex-wrap`——基础规则在标题带搬进工作栏时被一起删掉了，
+ * 于是两枚按钮退化成行内排布，屏幕上「取消」与「保存 Agent」严丝合缝地粘着。
+ * **「样式表里没有无人引用的类」那条守卫拦不住它**：类确实还被引用着，没了的是规则本身。
+ * 现在由 `agent-builder-modal.browser.test.ts` 在真浏览器里量那道缝。
+ */
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  /* 8px 是它被删之前的原值（`git show HEAD` 核过），不是这里新定的一个数。 */
+  gap: 8px;
+}
+
 @container collaboration (max-width: 640px) {
-  .topbar {
-    padding-inline: 12px;
-  }
-
   .view {
-    padding: 20px 16px;
-  }
-
-  .pageHead {
-    flex-direction: column;
+    padding-bottom: 20px;
   }
 
   .actions {
     flex-wrap: wrap;
-  }
-
-  .agentGrid {
-    grid-template-columns: minmax(160px, 1fr) 78px 32px;
-  }
-
-  .agentGrid > :nth-child(2),
-  .tableHead {
-    display: none;
   }
 
   .memberRow {
@@ -1005,12 +839,6 @@
  * 「外来那块与自家那块版式不同」这件事就没人守得住。
  */
 
-.externalView {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-  gap: 18px;
-}
 /*
  * **接入远程那张表搬进弹窗之后自己出留白**（`topos-agent-squad-ux` UX-05）。
  *
@@ -1068,175 +896,4 @@
   grid-template-columns: minmax(0, 1fr) 32px;
   align-items: center;
   gap: 6px;
-}
-/*
- * **名字这一下是详情的入口**（`topos-agent-identity` UX-02）。
- *
- * 它此前是一个 `<b>`：行里摆得下的只有名字、运行环境与一句职责，而能力介绍、
- * 擅长领域与「试试这样问我」是用户判断"要不要用这一位"的依据，摆不下但得够得着。
- *
- * **外观一字不改**：按钮那一套自带的底、边与内边距全部清掉，只留一个可聚焦、
- * 可读屏的落点——这一行的视觉重量本来就不该因为它可点而变。
- */
-
-.agentOpen {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: hsl(var(--foreground));
-  cursor: pointer;
-  font: inherit;
-  font-weight: 700;
-  text-align: start;
-}
-
-.agentOpen small {
-  color: hsl(var(--foreground) / 0.46);
-  font-weight: 400;
-}
-
-.agentOpen:hover {
-  color: hsl(var(--accent));
-}
-/*
- * 「主要职责」那一格现在摞两层：一句职责，底下是擅长领域。**选择器带上 `.agentRow`**
- * ——`.agentRow > span` 把这一列定成了横排居中，只写类名压不过它，而压不过的现象是
- * 标签与职责挤在同一行上，职责被挤没。
- */
-
-.agentRow > .agentDuty {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
-}
-
-.agentTags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.agentTag {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 8px;
-  border-radius: var(--radius-pill);
-  background: hsl(var(--tone-indigo) / 0.12);
-  color: hsl(var(--tone-indigo));
-  font-size: var(--fs-2xs);
-  line-height: 18px;
-  white-space: nowrap;
-}
-/* ── 一位自建 Agent 的详情弹窗（UX-02） ─────────────────────────── */
-
-.agentDetail {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.detailHead {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-/*
- * 头像与名称**并排**（D6）：详情卡上它们本来就是一组，两张表单也照这个形态对齐。
- * 这一枚比行里那个槽大一档——这是这一位在屏幕上最大的一次露面。
- */
-
-.detailFace {
-  display: inline-flex;
-  width: 48px;
-  height: 48px;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-panel);
-  background: hsl(var(--tone-slate) / 0.18);
-  color: hsl(var(--foreground) / 0.8);
-}
-/* 品牌标志自带颜色，底换成中性灰——两层色抢同一处的理由写在 `.agentBadge` 那边。 */
-
-.detailFace[data-face='brand'] {
-  background: hsl(var(--muted));
-}
-
-.detailFace[data-tone='claude'] {
-  background: hsl(var(--tone-amber) / 0.23);
-  color: hsl(var(--tone-amber));
-}
-
-.detailFace[data-tone='codex'] {
-  background: hsl(var(--tone-teal) / 0.22);
-  color: hsl(var(--tone-teal));
-}
-
-.detailFace[data-tone='remote'] {
-  background: hsl(var(--tone-indigo) / 0.22);
-  color: hsl(var(--tone-indigo));
-}
-
-.detailCopy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.detailName {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: hsl(var(--foreground));
-  font-size: var(--fs-sm);
-  font-weight: 650;
-}
-
-.detailFrom {
-  color: hsl(var(--foreground) / 0.5);
-  font-size: var(--fs-xs);
-}
-
-.detailSection {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.detailSection p {
-  margin: 0;
-  color: hsl(var(--foreground) / 0.8);
-  font-size: var(--fs-sm);
-  line-height: 1.7;
-}
-
-.detailLabel {
-  color: hsl(var(--foreground) / 0.55);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-}
-/*
- * 「试试这样问我」在这一档**只是样例，不是按钮**：这一屏没有召唤那条路，
- * 摆一排点了没反应的钮比不摆更糟（理由写在 `AgentDialogs.tsx` 那个组件头上）。
- * 因此这里给的是一圈边而不是一枚钮的形状——边把三条各自框住，用户数得清是几条。
- */
-
-.promptList {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.promptItem {
-  padding: 8px 12px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-control);
-  color: hsl(var(--foreground) / 0.85);
-  font-size: var(--fs-sm);
-  line-height: 1.6;
 }

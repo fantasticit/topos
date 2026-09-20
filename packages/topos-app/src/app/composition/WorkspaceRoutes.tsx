@@ -8,7 +8,7 @@ import {
   useAgentRuntimes,
   type ExternalAgentPort,
 } from '@/features/external-agent/index.js';
-import { SummonCatalogPane, TeamCatalogSlot } from '@/features/skill-catalog/index.js';
+import { AgentCatalogSlot, TeamCatalogSlot } from '@/features/skill-catalog/index.js';
 import { connectorHandlers, libraryHandlers } from '@/app/composition/app-flows.js';
 import type { AppState } from '@/app/composition/app-state.js';
 import { type AppAction } from '@/app/composition/app-state.js';
@@ -29,7 +29,7 @@ import { type CapabilityRow } from '@/platform/host/contracts/capability-listing
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
-import type { TeamCatalogSlotProps } from '@topos/ui/surface.js';
+import type { AgentCatalogSlotProps, TeamCatalogSlotProps } from '@topos/ui/surface.js';
 
 import { folderPickerOf } from '@/platform/desktop/pick-folder.js';
 import { useFolderPicker } from '@/shared/ui/FolderPickerProvider.js';
@@ -101,26 +101,46 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
    * 记住它：这棵子树挂在根组件下，模型流式输出时每一帧都会重渲，而这一块与那些帧无关。
    */
   /*
-   * **已安装的 Agent 目录也由这一层渲染。**
+   * **Agent 那一档的整片目录也由这一层渲染。**
    *
    * 「Agent 与技能」那一页撤了之后，这份目录的去处是「智能体 → Agent」
    * （`topos-agent-ia` 第 4 步）：它读的是 `summon.list`，而那套端口在宿主这一侧。
-   * **一位都装不到时不给这一格**——那一屏上仍有「本工作区的 Agent」，不是空白。
+   *
+   * **它现在是渲染函数**（`topos-agent-modal-builders` D2）：自建 Agent 那张表撤了，
+   * 改、删、以及「这一位是运行时的影子，不列」三件只有那一屏知道的事要递回去
+   * （整段理由在 `AgentCatalogSlot` 与 `@topos/ui` 的同名类型上）。
+   *
+   * **装不到 `summon` 端口时整格不给**，那一档因此没有目录——命令行宿主本来就没有
+   * 这套端口。这里**不按「一位都没有」再收一道**：收了的话，用户建出第一位 Agent 时
+   * 那一档还停在空白上，此后才长出网格，同一个位置前后两种样子。
    */
-  const agentCatalogSlot = useMemo(
-    () =>
-      props.summon === undefined || props.summon.experts.length === 0 ? undefined : (
-        <SummonCatalogPane
-          cards={props.summon.experts}
-          query=""
-          {...(props.onSummonTask === undefined ? {} : { onSummon: props.onSummonTask })}
-          {...(props.actions?.removeSummon === undefined
-            ? {}
-            : { onRemove: props.actions.removeSummon })}
+  const agentCatalogSlot = useMemo(() => {
+    const summon = props.summon;
+    if (summon === undefined) {
+      return undefined;
+    }
+    const onSummon = props.onSummonTask;
+    const onRemove = props.actions?.removeSummon;
+    // 函数声明会被提升，TS 不肯把上面那次收窄带进去；先把要用的几样取出来。
+    const experts = summon.experts;
+    const onRefresh = summon.onOpen;
+    /* 与小队那一格同形：这是一个**渲染函数**，不是一个组件。 */
+    function renderAgentCatalog(slot: AgentCatalogSlotProps) {
+      return (
+        <AgentCatalogSlot
+          cards={experts}
+          revision={slot.revision}
+          {...(onRefresh === undefined ? {} : { onRefresh })}
+          {...(slot.omits === undefined ? {} : { omits: slot.omits })}
+          {...(slot.editActionOf === undefined ? {} : { editActionOf: slot.editActionOf })}
+          {...(slot.removeActionOf === undefined ? {} : { removeActionOf: slot.removeActionOf })}
+          {...(onSummon === undefined ? {} : { onSummon })}
+          {...(onRemove === undefined ? {} : { onRemove })}
         />
-      ),
-    [props.summon, props.onSummonTask, props.actions],
-  );
+      );
+    }
+    return renderAgentCatalog;
+  }, [props.summon, props.onSummonTask, props.actions]);
   /*
    * **小队那一档的目录也由这一层渲染**（`topos-agent-squad-ux` UX-01）。
    *
@@ -296,7 +316,6 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
             onCompose: props.onCompose,
             /* 「配置自定义模型」要落在模型那一页上，不是设置的缺省页。 */
             onConfigureModel: () => dispatch({ type: 'open-settings', pane: 'model' }),
-            onManagePlugins: () => dispatch({ type: 'route', route: 'connectors' }),
             onManageSkills: () => dispatch({ type: 'route', route: 'skills' }),
             ...(pickFolder === undefined ? {} : { onPickFolder: pickFolder }),
             onOpenSession: (sessionId) => dispatch({ type: 'select-session', sessionId }),

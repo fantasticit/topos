@@ -1,8 +1,4 @@
-import {
-  PLUGIN_SURFACES,
-  pluginSurfaceFlush,
-  pluginSurfaceLayout,
-} from '../routing/plugin-surfaces.js';
+import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { ReactNode } from 'react';
 import { WifiSlash } from '@phosphor-icons/react';
 
@@ -38,9 +34,20 @@ export function AppWorkbar(props: {
   readonly threadTitle?: string;
   readonly leading?: ReactNode;
 }) {
-  if (pluginSurfaceLayout(props.route) === 'workbench') {
-    return null;
-  }
+  /*
+   * **页标题只有一个主人，就是这条栏。**
+   *
+   * 这里从前对 `layout: 'workbench'` 那一档直接 `return null`，理由是“自带工作台导航的
+   * 插件不重复呈现普通页面工作栏”——那时智能体页确实自带一条面包屑 + 竖排导航的
+   * 顶栏。**那条顶栏已经没了**（`topos-agent-page-tabs` D3 / D4，换成了“标题 + 横向页签”，
+   * 与插件页逐字同形），于是那一页只好自己画一个 `<h1>`：全仓因此有了两份页标题实现、
+   * 两种标签（`<span>` 与 `<h1>`，后者带着 UA 的 margin 与字重）。字号对齐过一次，
+   * 用户仍看得出不一样——**一件事有两个主人就一定会漂**。
+   *
+   * 现在两档都走这一条：标题、拖拽区与窗口控件的让位都在这一处。`workbench` 那一档仍然
+   * 自己出左右页边距与整屏高度（`.bodyWorkbench` 把正文那层的内边距收成 0），
+   * 但**标题不再是它的事**。
+   */
   const title =
     ROUTE_TITLES[props.route] ??
     PLUGIN_SURFACES.find((surface) => surface.id === props.route)?.title;
@@ -75,7 +82,6 @@ export function AppWorkbar(props: {
         className={styles.content}
         data-workbar-content
         data-workbar-content-layout={hasRouteTitle ? 'pane' : 'conversation'}
-        data-workbar-content-flush={pluginSurfaceFlush(props.route) ? 'true' : undefined}
         data-tauri-drag-region
       >
         <div className={styles.lead} data-tauri-drag-region>

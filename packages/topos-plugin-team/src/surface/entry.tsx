@@ -61,7 +61,6 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
           ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
           ...(descriptionOf(item) === undefined ? {} : { description: descriptionOf(item) }),
         }))}
-      onSettings={context.onManagePlugins}
       {...(context.onPickFolder === undefined ? {} : { onPickFolder: context.onPickFolder })}
       {...(context.externalAgentsSlot === undefined
         ? {}

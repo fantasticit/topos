@@ -268,38 +268,45 @@ export function ConnectorsPane(props: {
                    * Topos 一起编译进来的能力块（停用 = 下次运行不装，随时拨得回来）。
                    * 两者同进程、同信任级，分开画的理由写在 `CapabilityPane` 的头上。
                    */
-                  children: (
-                    <>
-                      {/*
-                       * **内核级插件排在最前**：它是这一页上唯一一组"点一下就获得
-                       * core 全部权限"的东西，而待批的那些正是用户来这一页要处理的事。
-                       */}
-                      <KernelPluginPane
-                        plugins={props.kernelPlugins?.plugins ?? []}
-                        rejected={props.kernelPlugins?.rejected ?? []}
-                        commandRejections={props.commandRejections ?? []}
-                        {...(props.onApproveKernelPlugin === undefined
-                          ? {}
-                          : { onApprove: props.onApproveKernelPlugin })}
-                        {...(props.onRevokeKernelPlugin === undefined
-                          ? {}
-                          : { onRevoke: props.onRevokeKernelPlugin })}
-                        {...(removeKernelPlugin === undefined
-                          ? {}
-                          : { onRemove: removeKernelPlugin })}
-                      />
-                      <CapabilityPane
-                        capabilities={props.capabilities ?? []}
-                        models={props.models ?? []}
-                        {...(props.onSetCapabilityEnabled === undefined
-                          ? {}
-                          : { onSetEnabled: props.onSetCapabilityEnabled })}
-                        {...(props.onSetCapabilityModel === undefined
-                          ? {}
-                          : { onSetModel: props.onSetCapabilityModel })}
-                      />
-                    </>
-                  ),
+                  children:
+                    (
+                      /*
+                       * **页签正文是一个单列栈，行距恒为 `--space-tab-body`**
+                       * （`rules/ux-design-principles.md` 五之二）。此前这里是两个平铺的
+                       * 兄弟，组与组之间那一跳由 `.wrap` 自己那条 `margin-bottom: 20px`
+                       * 决定，而页签线到正文是 16px。
+                       */
+                      <div className={styles.tabBody ?? ''} data-tab-body="plugins">
+                        {/*
+                         * **内核级插件排在最前**：它是这一页上唯一一组"点一下就获得
+                         * core 全部权限"的东西，而待批的那些正是用户来这一页要处理的事。
+                         */}
+                        <KernelPluginPane
+                          plugins={props.kernelPlugins?.plugins ?? []}
+                          rejected={props.kernelPlugins?.rejected ?? []}
+                          commandRejections={props.commandRejections ?? []}
+                          {...(props.onApproveKernelPlugin === undefined
+                            ? {}
+                            : { onApprove: props.onApproveKernelPlugin })}
+                          {...(props.onRevokeKernelPlugin === undefined
+                            ? {}
+                            : { onRevoke: props.onRevokeKernelPlugin })}
+                          {...(removeKernelPlugin === undefined
+                            ? {}
+                            : { onRemove: removeKernelPlugin })}
+                        />
+                        <CapabilityPane
+                          capabilities={props.capabilities ?? []}
+                          models={props.models ?? []}
+                          {...(props.onSetCapabilityEnabled === undefined
+                            ? {}
+                            : { onSetEnabled: props.onSetCapabilityEnabled })}
+                          {...(props.onSetCapabilityModel === undefined
+                            ? {}
+                            : { onSetModel: props.onSetCapabilityModel })}
+                        />
+                      </div>
+                    ),
                 },
               ]),
           {
@@ -311,7 +318,7 @@ export function ConnectorsPane(props: {
               </span>
             ),
             children: (
-              <>
+              <div className={styles.tabBody ?? ''} data-tab-body="skills">
                 <DormantSkillsNote
                   dormant={props.dormantSkills}
                   {...(props.onOpenAgents === undefined
@@ -324,7 +331,7 @@ export function ConnectorsPane(props: {
                   {...onOpen}
                   {...(props.onRemoveAsset === undefined ? {} : { onRemove: props.onRemoveAsset })}
                 />
-              </>
+              </div>
             ),
           },
           ...(page === 'experts' || props.mcp === undefined

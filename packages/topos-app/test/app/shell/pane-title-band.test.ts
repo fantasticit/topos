@@ -10,8 +10,10 @@
  *   2. `.bar` 的 6px 下内边距
  *   3. `layout.module.css` 里 `.body` 的 20px 上内边距
  *
- * 参照物「智能体」声明了 `layout: 'workbench'`，宿主这条栏整个不画，它自己那条
- * `.topbar` 一共 52px、内容紧跟其后，中间没有第二段留白。这里照同一条办：前两段归零，
+ * 参照物当时是「智能体」：它声明 `layout: 'workbench'`，宿主这条栏整个不画，它自己那条
+ * `.topbar` 一共 52px、内容紧跟其后，中间没有第二段留白。（那一页现在也走这条栏了，
+ * 见 `topos-agent-modal-builders`；参照关系因此反过来了，而这三条约束一字未变。）
+ * 这里照同一条办：前两段归零，
  * **标题与内容之间只剩 `.body` 那一段**——判据只有一处。
  * 改之后实测：标题带 54px（原 67）、首个控件上沿 74（原 87）、净空 20（原 33）。
  *
@@ -32,6 +34,7 @@ function sheetOf(file: string): string {
 }
 
 const WORKBAR = sheetOf('app/shell/app-workbar.module.css');
+const TOKENS = sheetOf('shared/theme/tokens.css');
 
 function declaration(sheet: string, selector: string, property: string): string | undefined {
   return new RegExp(`${selector}\\s*\\{[^}]*?\\b${property}:\\s*([^;}]+)`, 'u')
@@ -70,18 +73,26 @@ describe('独立页面的标题带', () => {
   });
 
   /**
-   * **上内边距那一段收不得**，它钉的是两件事：
+   * **上内边距那一段收不得**，它钉的是三件事：
    *
    *   - 侧栏品牌那一行的上边界（实测折栏按钮上沿在 26，页面标题与它共用同一条线；
    *     先试过收到 14px，标题比侧栏那一行高出 10px，一屏之内两条本该对齐的上边界错开）
    *   - macOS 壳里红绿灯的安全区（`--titlebar-inset`，只有真在壳里才不是 0）
+   *   - `layout: 'workbench'` 那一档（智能体页）——它从前自己画标题并另读一遍这一格，
+   *     现在标题归了这条栏（`topos-agent-modal-builders`），因此这一格只剩这一个消费点
    *
-   * 变异：去掉 `var(--titlebar-inset` 那一项，这一条红。
+   * 因此这里**取的是 token 的名字**，数写在 `tokens.css` 的
+   * `--space-page-title-block` 那一格里；两处各写一份 `calc(26px + …)` 就是把同一件
+   * 事说两遍，而说两遍的下场这一支已经见过好几回了。
+   *
+   * 变异：把 `padding-block` 改回 `calc(26px + var(--titlebar-inset, 0px)) 0`，这一条红。
    */
-  it('上内边距同时给品牌行对齐与标题栏安全区留位', () => {
+  it('上内边距取标题带那一格，而那一格给品牌行对齐与标题栏安全区都留了位', () => {
     const padding = declaration(WORKBAR, PANE_BAR, 'padding-block');
 
-    expect(padding).toContain('26px');
-    expect(padding).toContain('var(--titlebar-inset');
+    expect(padding?.split(/\s+/u)[0]).toBe('var(--space-page-title-block)');
+    const band = /--space-page-title-block:\s*([^;}]+)/u.exec(TOKENS)?.[1];
+    expect(band).toContain('26px');
+    expect(band).toContain('var(--titlebar-inset');
   });
 });

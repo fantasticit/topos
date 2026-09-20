@@ -55,11 +55,42 @@ function navGaps(): readonly NavGap[] {
   return found;
 }
 
+/** 一条 `.tabBody { … gap: X }`（页签正文那一列），连同它所在的文件。 */
+function stackGaps(): readonly NavGap[] {
+  const found: NavGap[] = [];
+  for (const file of cssFiles(SRC)) {
+    // 注释先剥掉：注释里提到 `.tabBody` 的那几句会让选择器一路吃到下一条规则里去。
+    const text = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//gu, '');
+    for (const block of text.matchAll(/\.tabBody\b[^{]*\{([^}]*)\}/gu)) {
+      const gap = /(?:^|\s)(?:row-)?gap\s*:\s*([^;]+);/u.exec(block[1] ?? '');
+      found.push({ file: path.relative(SRC, file), value: gap?.[1]?.trim() ?? '（没写 gap）' });
+    }
+  }
+  return found;
+}
+
 describe('页签线到正文的那一笔', () => {
   it('每一处页签容器都取同一个 token，不写字面数值', () => {
     const gaps = navGaps();
 
     expect(gaps.length, '一处都没扫到，这条守卫等于没跑').toBeGreaterThan(0);
     expect(gaps.filter((gap) => gap.value !== TOKEN)).toEqual([]);
+  });
+  /*
+   * **只判前一件等于没判**（`rules/ux-design-principles.md` 五之二）。
+   *
+   * 上一版这份守卫只看 `.ant-tabs-nav` 那一条声明，于是「页签线到正文」对得上、
+   * 而正文**内部**各段各写各的 margin，屏幕上每一跳都不一样高——机检全绿，用户
+   * 连着三轮说「改了没好」。约束必须落在"整列的节奏"上。
+   *
+   * 渲染出来的结果由 `@topos/app` 的
+   * `test/integration/tab-body-rhythm.browser.test.ts` 在真浏览器里量；这一条只保证
+   * 这个包里那一列**声明**的是同一个名字。
+   */
+  it('页签正文那一列声明的行距取同一个 token', () => {
+    const stacks = stackGaps();
+
+    expect(stacks.length, '一列都没扫到，这条守卫等于没跑').toBeGreaterThan(0);
+    expect(stacks.filter((stack) => stack.value !== TOKEN)).toEqual([]);
   });
 });

@@ -1,12 +1,19 @@
-.center,
 .form {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
+/*
+ * **这一档的页签正文就是这一列**，行距取 `--space-tab-body`
+ * （`rules/ux-design-principles.md` 五之二）：与页签线到正文那一笔同一个名字。
+ * 此前是 14px，而页签线到正文是 16px——同一屏上两跳差着 2px，没有任何一处说得出为什么。
+ */
 .center {
+  display: flex;
   min-width: 0;
+  flex-direction: column;
+  gap: var(--space-tab-body);
 }
 
 .list {
@@ -27,13 +34,13 @@
 }
 
 /*
- * 说明行到内容的距离与另外三个页签同档（见 `external-agent.module.css` 那条）。
- * 这里保留 `margin-bottom` 而不是改成容器 `gap`：`.center` 的直接子元素不止这一组，
- * 换机制要连它们一起重排，超出「把留白对齐」这件事。
+ * 说明行到内容的距离**归 `.center` 那一列的 `gap`**（五之二：各段不自己写纵向 margin）。
+ *
+ * 这里原来写着 `margin-bottom: var(--space-panel)`，注释里的理由是「`.center` 的直接
+ * 子元素不止这一组，换机制要连它们一起重排」——而 `.center` 本来就是 `flex` 列，
+ * `gap` 一视同仁地管着每一跳，这一条只是在它之上又加了 24px。实测这一档的
+ * 「说明行 → 服务列表」因此是 14 + 24 = 38px，而同一屏上「页签线 → 说明行」是 16px。
  */
-.toolbar {
-  margin-bottom: var(--space-panel);
-}
 
 .toolbar h2,
 .pageHeader h2,

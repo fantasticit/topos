@@ -4,6 +4,18 @@ import type { ExternalManager } from './task-manager.js';
 import type { AuthorizeTask, ExternalTask } from './task-types.js';
 import { bindExternalSession, readExternalBinding } from './session-binding.js';
 
+/**
+ * 绑定上那段行为指令 + 这一句任务 → 交给外部运行时的那段正文。
+ *
+ * 与团队成员那条路**逐字同一种拼法**（`plugin-team` 的 `memberInput`）：两处送进的是
+ * 同一类进程，正文长成两种样子只会让"它收到的到底是什么"有两个答案。
+ */
+export function withInstructions(instructions: string | undefined, text: string): string {
+  return instructions === undefined || instructions.trim() === ''
+    ? text
+    : `${instructions}\n\n${text}`;
+}
+
 /** 首条指令完成绑定后才接受下一条，避免授权期间连续提交创建两个任务。 */
 export function createDirectSubmitter(
   manager: ExternalManager,
@@ -50,7 +62,16 @@ export function createDirectSubmitter(
               workspaceId: binding.workspaceId,
               profile,
               project: binding.project,
-              text,
+              /*
+               * **行为指令走正文，和团队成员那条路一字不差**（`plugin-team` 的
+               * `memberInput`）。外部运行时是另一个进程，本仓的系统提示词、专家正文与
+               * 工具面一个字都进不去它的上下文——正文是唯一的通道。
+               *
+               * **只在开任务这一下拼**：后续几句走 `manager.send`，那是同一条外部会话
+               * 的续接，指令已经在它的上下文里。每句都再拼一遍的后果是同一段话被重复
+               * 送进去几十次，而它一个字都不会更有效。
+               */
+              text: withInstructions(binding.instructions, text),
               ...(inputId === undefined ? {} : { inputId }),
             },
             authorize,

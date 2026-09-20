@@ -54,6 +54,54 @@ export interface TeamCatalogSlotProps {
 export type TeamCatalogSlot = (props: TeamCatalogSlotProps) => ReactNode;
 
 /**
+ * Agent 目录里的一位，**只摆「这一位在这儿能做什么」用得上的那一栏**。
+ *
+ * 与 {@link TeamCatalogEntry} 同一形态、同一个理由：判这几件事只用得上标识，
+ * 而页面那一侧（`@topos/plugin-team`）手里的档案本来就按标识索引。要一整张卡的话，
+ * 页面就得为了答三个问题去认识宿主那份清单的全部形状。
+ */
+export interface AgentCatalogEntry {
+  readonly id: string;
+}
+
+export interface AgentCatalogSlotProps {
+  /**
+   * 这一位**列不列**在 Agent 那一档上。**给 `true` 即这一张卡整个不出现。**
+   *
+   * 今天唯一的用处是把「运行时的影子」挡在外面（`topos-agent-modal-builders` D1）：
+   * 已撤掉的「本机发现」给每条命令行自动写过一份档案，那描述的是一条通道，
+   * 不是一位能被指派任务的角色。**判据住在页面那一侧**——它要看档案的运行方式与
+   * agent 名，而宿主那份清单上没有这两栏（`isRuntimeShadow` 上写着整条依据）。
+   *
+   * **不给即一条都不挡。** 命令行宿主没有这一屏，它本来就不会填这一格。
+   */
+  readonly omits?: ((agent: AgentCatalogEntry) => boolean) | undefined;
+  /**
+   * 这一位能不能在这儿改，**以及点了之后做什么——判据与动作是同一格**
+   * （整条理由在 {@link TeamCatalogSlotProps.editActionOf} 上）。
+   *
+   * **不给即一张卡都不摆编辑入口**：随应用提供的那些正文住在包里，改不动。
+   */
+  readonly editActionOf?: ((agent: AgentCatalogEntry) => (() => void) | undefined) | undefined;
+  /**
+   * 这一位能不能在这儿删，以及删的动作。**与编辑分成两格**：随应用提供的那些两样都
+   * 没有，自建的两样都有——今天两格恒同答，但它们问的是两件事，合成一格的话，
+   * 哪天出现「改得动、删不得」就只能再拆回来。
+   *
+   * 删完目录该刷新这件事由 {@link AgentCatalogSlotProps.revision} 管，不由这个回调兼职。
+   */
+  readonly removeActionOf?:
+    ((agent: AgentCatalogEntry) => (() => Promise<void>) | undefined) | undefined;
+  /**
+   * 页面在这一屏上改过几次 Agent。**变了就该重新取一次目录**——宿主那份清单没有推送，
+   * 不看这一格的话，用户刚建完一位 Agent、回到目录里找不到它。
+   */
+  readonly revision: number;
+}
+
+export type AgentCatalogSlot = (props: AgentCatalogSlotProps) => ReactNode;
+
+/**
  * **一个可以跑任务的运行时**，由宿主从「Agent 运行时」那一档的配置里读出来。
  *
  * 创建 Agent 时那张运行时表直接吃它（`topos-agent-runtime` D3）。从前那张表是
@@ -100,20 +148,22 @@ export interface SurfaceContext {
    */
   readonly externalAgentsSlot?: ReactNode | undefined;
   /**
-   * **已安装的 Agent 目录**（召唤得动的那些），同样由宿主渲染。
+   * **Agent 那一档的整片目录**（召唤得动的那些，连同这个工作区自建的），由宿主渲染。
    *
-   * 它读的是 `summon.list`，而那套端口住在宿主这一侧。**不给即那一节整个不出现**，
-   * 页面上仍有「本工作区的 Agent」一节——不是一片空白，也不是一处错误。
+   * 它读的是 `summon.list`，而那套端口住在宿主这一侧。**不给即那一档没有目录**
+   * ——命令行宿主本来就没有这套端口，那是明确的降级而不是错误。
+   *
+   * **它与小队那一格一样是渲染函数，不是 `ReactNode`**（`topos-agent-modal-builders`
+   * D2）。从前它只是一段已经求好值的界面，够用是因为自建 Agent 另有一张表摆在它下面，
+   * 改与删都在那张表上。那张表撤了之后，**改、删、以及「这一位是运行时的影子，
+   * 不列」这三件只有页面知道的事**都要递回去，而 `ReactNode` 一样都递不回。
    */
-  readonly agentCatalogSlot?: ReactNode | undefined;
+  readonly agentCatalogSlot?: AgentCatalogSlot | undefined;
   /**
    * **已安装的 Agent 小队目录**，与上面那一格同源同样式（卡片网格 + 详情弹窗）。
    *
-   * **它是一个渲染函数，不是一个 `ReactNode`**，而那正是它与 `agentCatalogSlot` 的
-   * 全部区别：Agent 那一档上宿主要的东西宿主自己全有（卡、召唤、删除），小队这一档
-   * 多两件只有页面知道的——**编辑动作住在页面里**（读回原配置 → 组建表单），
-   * **「目录该刷新了」也只有页面知道**（刚在那一屏上存了一支）。`ReactNode` 是一次
-   * 求值的结果，递不回这两样。
+   * 同样是渲染函数，理由同上：编辑动作住在页面里（读回原配置 → 组建表单），
+   * 「目录该刷新了」也只有页面知道（刚在那一屏上存了一支）。
    *
    * **不给即那一屏退回一行一条的列表**（`preview.seam` 那条样板：缺省一个都不接，
    * 不接是明确的降级而不是错误）。命令行宿主本来就没有 `summon.list`。
@@ -151,7 +201,6 @@ export interface SurfaceContext {
   readonly onWorkspace: (id: string) => void;
   readonly onCompose: (text: string) => void;
   readonly onConfigureModel: () => void;
-  readonly onManagePlugins?: (() => void) | undefined;
   readonly onManageSkills: () => void;
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
   readonly onSubmitCollaboration?: ((ref: SummonRef, prompt: string) => void) | undefined;
@@ -165,18 +214,15 @@ export interface SurfaceDefinition {
   readonly capabilityId: string;
   readonly title: string;
   readonly icon: string;
-  /** `workbench` 页面自带顶部定位与二级导航，不再套普通管理页标题和内边距。 */
-  readonly layout?: 'page' | 'workbench' | undefined;
   /**
-   * **贴边**：宿主不再给这一屏左右两侧的页边距，由页面自己出内边距。
+   * `workbench` 页面自带顶部定位与二级导航，不再套普通管理页标题和内边距。
    *
-   * 那圈页边距（`--space-page-inline`，最宽 56px）是给**正文阅读**留的栏宽。一屏若是
-   * 自带分栏的工作台——分隔线、目录树、阅读区各有各的内边距——外面再套一圈，
-   * 得到的是"框里又一个框"：分隔线两头悬空，而阅读区反倒更窄。
-   *
-   * 它与 `layout: 'workbench'` 是两件事：那一档连顶上那条工作栏一起撤掉；
-   * 这一档只收横向那两段内边距，标题仍由工作栏出，并跟着一起贴边，两者保持对齐。
+   * **它不是"页边距可以自己定"的许可**：那一档仍取 `--space-page-inline`，只是由
+   * 页面自己写那一行。这里从前还有一格 `flush`（宿主不出左右页边距、页面自己出
+   * 另一档），知识库吃它——结果同一个产品里并着两档页边距，用户在两页之间来回
+   * 读到两条对不上的左边界。那一格已经收掉，裁决见 `tokens.css` 的
+   * `--space-page-inline`。
    */
-  readonly flush?: boolean | undefined;
+  readonly layout?: 'page' | 'workbench' | undefined;
   readonly Component: ComponentType<SurfaceProps>;
 }

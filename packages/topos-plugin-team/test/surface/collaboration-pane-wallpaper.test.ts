@@ -41,24 +41,21 @@ function backgroundOf(className: string): string | undefined {
 
 describe('协作面在壁纸档的让位', () => {
   /**
-   * 整块面、顶栏、分区导轨——**这一屏上还活着的内容面就这三张**，底下压着的是壁纸。
+   * **这一屏上还活着的内容面只剩整块面这一张**，底下压着的是壁纸。
    * 少接一处，那一栏就会在壁纸上留一条不透明的白带，而不会有任何东西报错。
    *
-   * ## 为什么从五张变成三张
+   * ## 为什么从五张、三张，到今天这一张
    *
-   * 原来还点着 `groupRail` 与 `roster`，以及下面那条原本点着 `referencePicker` /
-   * `composer` / `taskSearch`。**那五个类都属于「项目群聊」，而那一块已经整块下线**
-   * ——规则还留在样式表里，所以这两条一直是绿的，**断言的却是一段不再上屏的代码**。
-   * 清掉死规则时它们才现形。
+   * 最早还点着 `groupRail` 与 `roster`（属于「项目群聊」，那一块整块下线了）；
+   * 这一轮又少了 `topbar` 与 `sectionNav`——**面包屑与整条竖排导航都撤了**
+   * （`topos-agent-page-tabs` D3 / D4），这一屏换成了「标题 + 横向页签」。
+   * 两个类连同它们的规则一起清掉了，断言跟着走。
    *
-   * 这不是放宽：活着的那三张一个没少，而「井仍是实色」那一条**今天没有对象可守**
-   * ——这一屏上已经没有井了。等哪天真再长出一个，连同断言一起补，而不是现在
-   * 留一条指着空气的用例。
+   * 这不是放宽：**活着的那一张一个没少**。留一条指着已经不上屏的类的断言，
+   * 比少一条更坏——它会一直绿着，而读它的人以为那一栏被看着。
    */
   it('活着的内容面都读同一个 token', () => {
-    for (const surface of ['workbench', 'topbar', 'sectionNav']) {
-      expect(backgroundOf(surface)).toBe('var(--surface-content)');
-    }
+    expect(backgroundOf('workbench')).toBe('var(--surface-content)');
   });
 
   /**

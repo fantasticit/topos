@@ -26,6 +26,25 @@
   margin-bottom: var(--space-tab-body);
 }
 
+/*
+ * **页签正文是一个单列栈，行距恒为 `--space-tab-body`**（`rules/ux-design-principles.md`
+ * 五之二）。
+ *
+ * 此前这两档的正文是两个平铺的兄弟（内核插件组 + 能力块组、那一句自带技能 + 技能网格），
+ * 段与段之间的留白由**各段自己那条 `margin-bottom`** 决定：一处 20px、一处 12px，
+ * 而页签线到正文是 16px。屏幕上读成「每一跳都不一样高」，而三份只扫 CSS 文本的守卫
+ * 全绿——它们判的是 `.ant-tabs-nav` 那一条声明，判不到这一列的节奏。
+ *
+ * 行距收进容器之后，**各段不许再自己写纵向 margin**，由
+ * `test/integration/tab-body-rhythm.browser.test.ts` 在真浏览器里量着。
+ */
+.tabBody {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-tab-body);
+}
+
 .tabLabel {
   display: inline-flex;
   align-items: center;
@@ -244,12 +263,12 @@
  * 「另有 N 个技能随已装专家提供」那一句。**贴着网格上方摆一行**，不做成卡片：
  * 它是一句交代，不是一份资产；做成卡片会在这一页上多出一个看起来点得开的东西。
  */
+/* 行距归 `.tabBody` 那一列（五之二），这里不再自己写 `margin-bottom`。 */
 .dormantSkills {
   display: flex;
   align-items: center;
   gap: 4px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.6);

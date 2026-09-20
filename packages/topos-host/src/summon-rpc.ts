@@ -35,6 +35,7 @@ import { optionalString, requiredString } from './json-rpc.js';
 import { readSessionSummon } from './session-team.js';
 import { readSummonAvatar, readWorkspaceAvatar } from './summon-avatar.js';
 import { applySummon, assertSummonCapable, assertSummonable, listSummonable } from './summon.js';
+import { assertSummonRuntime } from './summon-external-runtime.js';
 import { removeManagedDirectory } from './asset-remove-rpc.js';
 import { removeKernelPlugin } from './kernel-trust.js';
 
@@ -80,7 +81,7 @@ export async function handleSummon(
       : readSummonAvatar(host, packageId, requiredString(params, 'path'));
   }
   if (method === 'summon.clear') {
-    await applySummon(workspace, requiredString(params, 'sessionId'), undefined);
+    await applySummon(host, workspace, requiredString(params, 'sessionId'), undefined);
     /*
      * **`{ summoned: null }` 而不是空对象**：界面据这一份把芯片撤掉，而"这个字段
      * 没有"与"值是空"在 JSON 里是同一种形态——分不开的话，一次网络层的字段丢失
@@ -157,7 +158,15 @@ async function selectSummon(
    * 「没有这个专家团」而其实它就在清单里，下一步会被引到完全错的方向去。
    */
   await assertSummonCapable(host, ref);
-  await applySummon(workspace, sessionId, ref);
+  /*
+   * **外部运行方式的那一位，运行时没配好就当场拒**（`summon-external-runtime.ts`）。
+   *
+   * 与上面两问同一条理由、第三个问题：「在不在」「带上了能不能干活」「交给谁去干」
+   * 是三件事。这一问放行之后 `applySummon` 才会真的把会话绑过去——落了盘再抛的话，
+   * 这条会话会停在一个界面上挂着芯片、而每一句都报错的状态上。
+   */
+  await assertSummonRuntime(host, workspace, ref);
+  await applySummon(host, workspace, sessionId, ref);
   return { summoned: ref };
 }
 

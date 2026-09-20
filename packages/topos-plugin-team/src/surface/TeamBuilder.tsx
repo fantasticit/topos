@@ -1,4 +1,5 @@
 import { Alert, Button, Input, Select } from 'antd';
+import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 import { ArrowRight, DotsSixVertical, Plus, Trash } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 
@@ -182,180 +183,193 @@ export function TeamBuilder(props: {
     </label>
   );
   return (
-    <section
-      className={`${styles.view} ${styles.builderView}`}
-      data-collaboration-view="team-builder"
-    >
-      <header className={styles.pageHead}>
-        <div>
-          <button className={styles.backButton} type="button" onClick={props.onClose}>
-            ‹ Agent 小队
-          </button>
+    /*
+     * **外壳是弹窗，不再整页铺开**（`topos-agent-modal-builders` D3），
+     * 与自定义 Agent 那张表逐字同一个理由：表单一铺开，页签整条消失，
+     * 用户失去“我在智能体页的哪一档”这个唯一的坐标。
+     *
+     * **那一排「‹ Agent 小队」的回路随之撑不住**：弹窗本来就拿不走身后那一屏，
+     * 而关掉它的路已经有两条（底部的取消、右上角那一枚）。第三条只是噪音。
+     */
+    <AppModal
+      open
+      width={980}
+      title={
+        <div className={styles.builderTitle}>
           <h2>{initial === undefined ? '组建 Agent 小队' : '编辑 Agent 小队'}</h2>
           <p>选择协调者和执行成员。具体依赖仍由每次任务的调度计划决定。</p>
         </div>
+      }
+      footer={
         <div className={styles.actions}>
           <Button onClick={props.onClose}>取消</Button>
           <Button type="primary" loading={saving} onClick={() => void save()}>
             {initial === undefined ? '创建小队' : '保存更改'}
           </Button>
         </div>
-      </header>
-      {error === '' ? null : <Alert type="error" showIcon message={error} />}
-      {/*
-       * **并写两个类**（`topos-agent-runtime` D6）：一枚是两张表单共用的那一档版式，
-       * 一枚是这张表自己的列与行。不用 `composes`——它在用例环境里不被解析，
-       * 「两张表单版式各写一套」这件事就没人守得住。
-       */}
-      <div className={`${styles.builderGrid} ${styles.teamBuilderGrid}`} data-builder-grid="team">
+      }
+      onCancel={props.onClose}
+    >
+      <section
+        className={`${styles.view} ${styles.builderView}`}
+        data-collaboration-view="team-builder"
+      >
+        {error === '' ? null : <Alert type="error" showIcon message={error} />}
         {/*
-         * **两块而不是一长条**（`topos-agent-squad-ux` UX-03）：上半是这支小队是什么、
-         * 在哪儿干活、能不能写文件；下半那三格决定它在目录卡片与召唤选择器里怎么被读到
-         * （`SummonCard.displayDescription` / `tags` / `quickPrompts`）。七格连着排下来时，
-         * 「协作目标」与「能力介绍」看上去是同一件事问了两遍。
+         * **并写两个类**（`topos-agent-runtime` D6）：一枚是两张表单共用的那一档版式，
+         * 一枚是这张表自己的列与行。不用 `composes`——它在用例环境里不被解析，
+         * 「两张表单版式各写一套」这件事就没人守得住。
          */}
-        <div className={styles.teamInfo}>
-          <h3>基本信息</h3>
+        <div className={`${styles.builderGrid} ${styles.teamBuilderGrid}`} data-builder-grid="team">
           {/*
-           * **头像与名称并排**（`topos-agent-identity` D6），与自定义 Agent 那张表
-           * 同一形态。接不上上传口时只剩名称那一格——见 `uploadAvatar` 上那段。
+           * **两块而不是一长条**（`topos-agent-squad-ux` UX-03）：上半是这支小队是什么、
+           * 在哪儿干活、能不能写文件；下半那三格决定它在目录卡片与召唤选择器里怎么被读到
+           * （`SummonCard.displayDescription` / `tags` / `quickPrompts`）。七格连着排下来时，
+           * 「协作目标」与「能力介绍」看上去是同一件事问了两遍。
            */}
-          {upload === undefined ? (
-            nameField
-          ) : (
-            <AvatarField
-              name={displayName}
-              identity={teamName}
-              avatar={avatar}
-              onUpload={upload}
-              onChange={setAvatar}
+          <div className={styles.teamInfo}>
+            <h3>基本信息</h3>
+            {/*
+             * **头像与名称并排**（`topos-agent-identity` D6），与自定义 Agent 那张表
+             * 同一形态。接不上上传口时只剩名称那一格——见 `uploadAvatar` 上那段。
+             */}
+            {upload === undefined ? (
+              nameField
+            ) : (
+              <AvatarField
+                name={displayName}
+                identity={teamName}
+                avatar={avatar}
+                onUpload={upload}
+                onChange={setAvatar}
+              >
+                {nameField}
+              </AvatarField>
+            )}
+            <label>
+              协作目标
+              <Input.TextArea
+                rows={4}
+                value={goal}
+                onChange={(event) => setGoal(event.target.value)}
+              />
+            </label>
+            <label>
+              默认工作区
+              <Input value={props.workspaceName} disabled />
+            </label>
+            <div className={styles.switchRow}>
+              <div>
+                <strong>允许执行成员修改文件</strong>
+                <span>每次调度都会在工作项留下记录</span>
+              </div>
+              <StateSwitch label="允许执行成员修改文件" checked={writable} onChange={setWritable} />
+            </div>
+            <CatalogSectionHead />
+            <label>
+              能力介绍
+              <Input.TextArea
+                rows={3}
+                value={blurb}
+                onChange={(event) => setBlurb(event.target.value)}
+              />
+            </label>
+            {/*
+             * **两格都是自由标签**：没有一张写死的候选表——一张写死的表在第 15 个
+             * 领域出现时不会报错，只会让用户把它归进一个不对的档
+             * （`summon-catalog.ts` 上同一条）。输入后回车即成一枚。
+             */}
+            <label>
+              擅长领域
+              <Select
+                mode="tags"
+                aria-label="擅长领域"
+                value={[...tags]}
+                onChange={setTags}
+                open={false}
+                suffixIcon={null}
+              />
+            </label>
+            <div className={styles.promptField}>
+              <span>试试这样问我</span>
+              <PromptRows rows={prompts} onChange={setPrompts} />
+            </div>
+          </div>
+          <div className={styles.memberEditor}>
+            <div className={styles.sectionTitle}>
+              <div>
+                <h3>小队成员 · {selectedAgents.length}</h3>
+                <p>协调者始终负责理解用户输入、拆解任务与汇总结论。</p>
+              </div>
+            </div>
+            <div className={styles.memberRows}>
+              {selectedAgents.map((agent) => (
+                <div className={styles.memberRow} key={agent.id}>
+                  <DotsSixVertical size={15} aria-hidden="true" />
+                  <AgentFace
+                    id={agent.id}
+                    name={agent.name}
+                    runtime={agent.runtime}
+                    provider={agent.provider}
+                  />
+                  <div>
+                    <strong>{agent.name}</strong>
+                    <span>{agent.description ?? '按工作项参与协作'}</span>
+                  </div>
+                  <MemberRoleControl agent={agent} leader={leader} onLeader={chooseLeader} />
+                  <Button
+                    type="text"
+                    aria-label={`移除 ${agent.name}`}
+                    icon={<Trash size={14} />}
+                    disabled={agent.id === leader}
+                    onClick={() => remove(agent.id)}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className={styles.flowHint}>
+              <span>用户</span>
+              <ArrowRight size={14} />
+              <span>主协调 Agent</span>
+              <ArrowRight size={14} />
+              <span>按任务选择成员</span>
+            </div>
+          </div>
+          <aside className={styles.availableAgents}>
+            <h3>可添加的 Agent</h3>
+            <div
+              className={styles.availableRows}
+              role="region"
+              aria-label="可添加的 Agent 列表"
+              tabIndex={0}
             >
-              {nameField}
-            </AvatarField>
-          )}
-          <label>
-            协作目标
-            <Input.TextArea
-              rows={4}
-              value={goal}
-              onChange={(event) => setGoal(event.target.value)}
-            />
-          </label>
-          <label>
-            默认工作区
-            <Input value={props.workspaceName} disabled />
-          </label>
-          <div className={styles.switchRow}>
-            <div>
-              <strong>允许执行成员修改文件</strong>
-              <span>每次调度都会在工作项留下记录</span>
-            </div>
-            <StateSwitch label="允许执行成员修改文件" checked={writable} onChange={setWritable} />
-          </div>
-          <CatalogSectionHead />
-          <label>
-            能力介绍
-            <Input.TextArea
-              rows={3}
-              value={blurb}
-              onChange={(event) => setBlurb(event.target.value)}
-            />
-          </label>
-          {/*
-           * **两格都是自由标签**：没有一张写死的候选表——一张写死的表在第 15 个
-           * 领域出现时不会报错，只会让用户把它归进一个不对的档
-           * （`summon-catalog.ts` 上同一条）。输入后回车即成一枚。
-           */}
-          <label>
-            擅长领域
-            <Select
-              mode="tags"
-              aria-label="擅长领域"
-              value={[...tags]}
-              onChange={setTags}
-              open={false}
-              suffixIcon={null}
-            />
-          </label>
-          <div className={styles.promptField}>
-            <span>试试这样问我</span>
-            <PromptRows rows={prompts} onChange={setPrompts} />
-          </div>
-        </div>
-        <div className={styles.memberEditor}>
-          <div className={styles.sectionTitle}>
-            <div>
-              <h3>小队成员 · {selectedAgents.length}</h3>
-              <p>协调者始终负责理解用户输入、拆解任务与汇总结论。</p>
-            </div>
-          </div>
-          <div className={styles.memberRows}>
-            {selectedAgents.map((agent) => (
-              <div className={styles.memberRow} key={agent.id}>
-                <DotsSixVertical size={15} aria-hidden="true" />
-                <AgentFace
-                  id={agent.id}
-                  name={agent.name}
-                  runtime={agent.runtime}
-                  provider={agent.provider}
-                />
-                <div>
-                  <strong>{agent.name}</strong>
-                  <span>{agent.description ?? '按工作项参与协作'}</span>
+              {available.map((agent) => (
+                <div className={styles.availableRow} key={agent.id}>
+                  <AgentFace
+                    id={agent.id}
+                    name={agent.name}
+                    runtime={agent.runtime}
+                    provider={agent.provider}
+                  />
+                  <div>
+                    <strong>{agent.name}</strong>
+                    <span>{agent.runtime === 'a2a' ? '远程' : '本机或内置'} · 可用</span>
+                  </div>
+                  <Button
+                    type="text"
+                    aria-label={`添加 ${agent.name}`}
+                    icon={<Plus size={15} />}
+                    onClick={() => setSelected((current) => [...current, agent.id])}
+                  />
                 </div>
-                <MemberRoleControl agent={agent} leader={leader} onLeader={chooseLeader} />
-                <Button
-                  type="text"
-                  aria-label={`移除 ${agent.name}`}
-                  icon={<Trash size={14} />}
-                  disabled={agent.id === leader}
-                  onClick={() => remove(agent.id)}
-                />
-              </div>
-            ))}
-          </div>
-          <div className={styles.flowHint}>
-            <span>用户</span>
-            <ArrowRight size={14} />
-            <span>主协调 Agent</span>
-            <ArrowRight size={14} />
-            <span>按任务选择成员</span>
-          </div>
+              ))}
+              {available.length === 0 ? (
+                <p className={styles.muted}>所有 Agent 已加入小队。</p>
+              ) : null}
+            </div>
+          </aside>
         </div>
-        <aside className={styles.availableAgents}>
-          <h3>可添加的 Agent</h3>
-          <div
-            className={styles.availableRows}
-            role="region"
-            aria-label="可添加的 Agent 列表"
-            tabIndex={0}
-          >
-            {available.map((agent) => (
-              <div className={styles.availableRow} key={agent.id}>
-                <AgentFace
-                  id={agent.id}
-                  name={agent.name}
-                  runtime={agent.runtime}
-                  provider={agent.provider}
-                />
-                <div>
-                  <strong>{agent.name}</strong>
-                  <span>{agent.runtime === 'a2a' ? '远程' : '本机或内置'} · 可用</span>
-                </div>
-                <Button
-                  type="text"
-                  aria-label={`添加 ${agent.name}`}
-                  icon={<Plus size={15} />}
-                  onClick={() => setSelected((current) => [...current, agent.id])}
-                />
-              </div>
-            ))}
-            {available.length === 0 ? (
-              <p className={styles.muted}>所有 Agent 已加入小队。</p>
-            ) : null}
-          </div>
-        </aside>
-      </div>
-    </section>
+      </section>
+    </AppModal>
   );
 }

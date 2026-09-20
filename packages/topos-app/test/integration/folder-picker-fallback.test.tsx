@@ -119,7 +119,7 @@ describe('目录选择的降级路', () => {
  * `canPickFolderPath` 说了算，而浏览器里它恒为假，于是那个按钮**根本不出现**——
  * 而"这个能力没做"与"按钮没接上"在屏幕上不可分辨。
  *
- * 夹具照抄 `agent-collaboration-settings-wire.test.tsx` 里原生那条的那一份，**只去掉
+ * 夹具照抄 `agent-collaboration-wire.test.tsx` 里原生那条的那一份，**只去掉
  * 壳注入的 `__TOPOS_PICK_FOLDER`**：那一处差别正是浏览器与桌面壳的全部差别。
  */
 function collaborationHost() {

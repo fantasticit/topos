@@ -1,9 +1,24 @@
-/* 纵向节奏与另外三个页签同档（见 `external-agent.module.css` 那条）。值不变，换成 token。 */
+/*
+ * **这一档的页签正文就是这一列**，因此行距取 `--space-tab-body`
+ * （`rules/ux-design-principles.md` 五之二）——与页签线到正文那一笔同一个名字。
+ *
+ * 此前取的是 `--space-panel`（24px），而页签线到正文是 16px：同一屏上第一跳 16、
+ * 第二跳 24。判据是「取的是同一个名字」，不是「两个数碰巧相等」。
+ */
 .center {
   display: grid;
-  gap: var(--space-panel);
+  gap: var(--space-tab-body);
   color: hsl(var(--foreground));
 }
+/*
+ * **列里那一句降级说明不许自带 margin。** 浏览器给 `<p>` 的默认 `margin-bottom: 1em`
+ * 在这一列里就是额外的 14px，与容器的 `gap` 叠在一起——用户看到的是「这一跳比别的
+ * 跳高一截」，而 CSS 里找不到任何一处写着那个数。
+ */
+.center > p {
+  margin: 0;
+}
+
 .toolbar {
   display: flex;
   align-items: center;

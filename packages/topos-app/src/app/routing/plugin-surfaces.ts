@@ -49,13 +49,3 @@ export function hintedPluginSurfaces(ids: readonly string[]) {
 export function pluginSurfaceLayout(route: string): 'page' | 'workbench' {
   return PLUGIN_SURFACES.find((surface) => surface.id === route)?.layout ?? 'page';
 }
-
-/**
- * 这一屏要不要贴边（宿主不出左右页边距，页面自己出内边距）。
- *
- * **判据在插件那一侧**：哪一屏自带分栏、自带分隔线，只有它自己知道；宿主认得的
- * 只是"这一格声明了没有"。
- */
-export function pluginSurfaceFlush(route: string): boolean {
-  return PLUGIN_SURFACES.find((surface) => surface.id === route)?.flush === true;
-}

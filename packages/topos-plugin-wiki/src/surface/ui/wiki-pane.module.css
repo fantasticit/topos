@@ -6,20 +6,23 @@
   color: hsl(var(--foreground));
 }
 /*
- * ── 这一屏自己出内边距 ───────────────────────────────────────
+ * ── 左右页边距不出在这一屏 ───────────────────────────────────
  *
- * 宿主不再给它左右页边距（`SurfaceDefinition.flush`）：那圈页边距是给正文阅读留的
- * 栏宽，而这一屏是一张自带分栏的工作台——外面再套一圈就成了"框里又一个框"，
- * 分隔线两头悬空，阅读区反倒更窄。
+ * 这一屏从前声明"贴边"（宿主不给左右页边距，它自己出 `--space-pane-inline`，20px），
+ * 理由是"自带分栏的工作台，外面再套一圈就是框里又一个框，分隔线两头悬空"。
+ * 理由不算错，**代价是屏幕上并着两档页边距**：这一屏 20px、「我的文件」最宽 56px，
+ * 而用户在两页之间来回。用户裁决：三页统一吃 `--space-page-inline`，这一屏放弃贴边，
+ * 分栏表变窄、几条分隔线不再拉到窗口两侧都是认下的代价。
  *
- * `--space-pane-inline` 是这一档的内边距，**工作栏上那个标题吃的是同一个数**：
- * 标题与它下面这一栏内容落在同一条线上，是这一档唯一的要求。
+ * 于是这一屏退回最普通的一档：页边距由宿主那层正文容器出（`@topos/app` 的
+ * `layout.module.css` 的 `.body`），**横贯整屏的这几条带一笔都不加**。
+ * 机检见 `test/surface/page-gutter.test.ts`。
  */
 .toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 var(--space-pane-inline) 16px;
+  padding: 0 0 16px;
   flex-wrap: wrap;
 }
 .workspace {
@@ -37,13 +40,15 @@
  * 左栏净宽 216px：要装下展开箭头、类型图标、标题与删除钮。再宽就是拿正文的宽度去换
  * 一列标题——而这一页的主体是读。
  *
- * **写成 `216px + 内边距`，不写死一个数**：这一屏改成贴边之后，左栏自己多了一段
- * 左内边距（此前那一段由宿主的页边距顶着）。直接沿用旧的 232px 会让净宽缩到 196px
- * ——实测「全部 / 知识 / 资料」那排页签被切掉最后一个字，文件名也多截掉两个字。
+ * **栏宽按净宽加栏内内边距写死，不再把页边距算进来**：放弃贴边之后左栏左侧那一段
+ * 由宿主出，栏里只剩右侧那 16px，于是 216 + 16 = 232。之前贴边那一版写的是
+ * `calc(216px + 页边距 + 16px)`——若只改 padding 不改这里，左栏会继续替一段已经
+ * 没人出的内边距留位，白白宽出一截。净宽 216px 要装下展开箭头、类型图标、标题与
+ * 删除钮；再窄，「全部 / 知识 / 资料」那排页签会被切掉最后一个字。
  */
 .layout {
   display: grid;
-  grid-template-columns: calc(216px + var(--space-pane-inline) + 16px) minmax(0, 1fr);
+  grid-template-columns: 232px minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   border-top: 1px solid hsl(var(--border));
@@ -53,7 +58,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px 16px 16px var(--space-pane-inline);
+  padding: 16px 16px 16px 0;
   min-width: 0;
   border-right: 1px solid hsl(var(--border));
 }
@@ -387,8 +392,8 @@
     grid-row: 1 / 3;
   }
   .layout {
-    /* 窄档同样按净宽写，理由与宽档那条一样：内边距不许从内容里扣。 */
-    grid-template-columns: calc(174px + var(--space-pane-inline) + 16px) minmax(0, 1fr);
+    /* 窄档同样按净宽写，理由与宽档那条一样：栏内那 16px 不许从内容里扣。 */
+    grid-template-columns: 190px minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
   }
   .relations {

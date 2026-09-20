@@ -1,14 +1,21 @@
-import { Alert, Button, Tooltip } from 'antd';
-import { Cloud, GearSix, Plus, Robot, UsersThree } from '@phosphor-icons/react';
+import { Alert, Button, Tabs } from 'antd';
+import { Cloud, Plus, Robot, UsersThree } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 import type { AvatarRef } from '@topos/ui/agent.js';
-import type { AgentRuntimeOption, TeamCatalogEntry, TeamCatalogSlot } from '@topos/ui/surface.js';
+import type {
+  AgentCatalogEntry,
+  AgentCatalogSlot,
+  AgentRuntimeOption,
+  TeamCatalogEntry,
+  TeamCatalogSlot,
+} from '@topos/ui/surface.js';
 
 import type { AgentProfile } from '../agent-profile.js';
-import { AgentCatalogView, TeamCatalogView } from './CatalogViews.js';
+import { TeamCatalogView } from './CatalogViews.js';
 import { RemoteAgentDialog } from './AgentDialogs.js';
 import { AgentEditorView } from './AgentEditor.js';
+import { isRuntimeShadow } from './runtime-shadow.js';
 import type { CollaborationService, TeamDraft } from './model.js';
 import { TeamBuilder, type AgentChoice } from './TeamBuilder.js';
 import styles from './collaboration-pane.module.css';
@@ -65,7 +72,27 @@ export interface CollaborationAgentIdentity {
   readonly displayName: string;
 }
 
-type CollaborationView = 'catalog' | 'teams' | 'external' | 'custom' | 'team-builder';
+/** 一行页签上的三档。**不分组**（`topos-agent-page-tabs` D1）。 */
+type CollaborationTab = 'catalog' | 'teams' | 'external';
+
+/**
+ * 此刻开着哪一张创建表单。**它们是弹窗，不是第四、第五个页签**
+ * （`topos-agent-modal-builders` D3）：身后那一屏与它的页签一直在，
+ * 用户不会因为点了「添加 Agent」就失去「我在哪一档」这个坐标。
+ */
+type BuilderForm = 'agent' | 'team';
+
+/**
+ * **标题右边那一枚动作跟着当前页签换**（`topos-agent-page-tabs` D5）。
+ *
+ * 不摆一枚在当前页签上没有意义的按钮：「组建 Agent 小队」摆在「Agent 运行时」那一档上
+ * 是一颗会把人带走的按钮，三枚一起摆则是让用户自己猜哪一枚属于眼前这一屏。
+ */
+const TAB_ACTIONS: Record<CollaborationTab, string> = {
+  catalog: '添加 Agent',
+  teams: '组建 Agent 小队',
+  external: '接入远程',
+};
 
 const COORDINATOR: CollaborationExpert = {
   id: 'topos-coordinator',
@@ -73,28 +100,29 @@ const COORDINATOR: CollaborationExpert = {
   description: '任务拆解、调度与汇总',
 };
 
-function NavButton(props: {
-  readonly active: boolean;
+/**
+ * 一个页签的标签：图标 + 名字 + 数量。
+ *
+ * **`data-tab` 是定位口**，用例按它找（可访问名里带着数量，按名字找等于把骨架
+ * 用例绑死在"今天这一屏上有几个 Agent"上）。
+ */
+function TabLabel(props: {
+  readonly tab: CollaborationTab;
   readonly icon: typeof Robot;
   readonly label: string;
   readonly count?: number | undefined;
-  readonly onClick: () => void;
 }) {
   const Icon = props.icon;
   return (
-    <Tooltip title={props.label} placement="right" mouseEnterDelay={0}>
-      <button
-        type="button"
-        aria-label={props.label}
-        data-active={String(props.active)}
-        {...(props.count === undefined ? {} : { 'data-count': props.count })}
-        onClick={props.onClick}
-      >
-        <Icon size={16} />
-        <span>{props.label}</span>
-        {props.count === undefined ? null : <em>{props.count}</em>}
-      </button>
-    </Tooltip>
+    <span
+      className={styles.tabLabel}
+      data-tab={props.tab}
+      {...(props.count === undefined ? {} : { 'data-count': props.count })}
+    >
+      <Icon size={15} />
+      {props.label}
+      {props.count === undefined ? null : <em>{props.count}</em>}
+    </span>
   );
 }
 
@@ -116,14 +144,17 @@ export function CollaborationPane(props: {
    */
   readonly externalAgents?: ReactNode | undefined;
   /**
-   * **已安装的 Agent 目录**（召唤得动的那些），同样由宿主递进来。
+   * **Agent 那一档的整片目录**，由宿主渲染（卡片网格 + 点开的详情弹窗）。
    *
-   * 与下面那份「本工作区的 Agent」**是两类东西，因此是两节而不是一张表**：
-   * 一类是装进来的成品（有能力介绍、擅长领域与「试试这样问我」，点一下就开一件
-   * 新任务），一类是这个工作区自己配的角色（可改运行环境、可删）。
-   * **不给即那一节整个不出现。**
+   * **随应用提供的与本工作区自建的进同一片网格**（`topos-agent-modal-builders` D2）：
+   * 这里从前是两节——上节宿主的成品包，下节这一屏自己画的一张表。用户挑人时关心的是
+   * 这一位能干什么，不是它从哪儿来；两节两种形态，同一位在一屏上还可能出现两次。
+   *
+   * **它是渲染函数**：改、删、以及「这一位是运行时的影子，不列」这三件只有这一屏
+   * 知道的事要递回去（整段理由在 `@topos/ui` 的 `AgentCatalogSlot` 上）。
+   * **不给即那一档没有目录**——命令行宿主本来就没有 `summon.list`。
    */
-  readonly agentCatalog?: ReactNode | undefined;
+  readonly agentCatalog?: AgentCatalogSlot | undefined;
   /**
    * **已安装的 Agent 小队目录**（卡片网格 + 点开的详情弹窗），同样由宿主渲染。
    *
@@ -143,7 +174,6 @@ export function CollaborationPane(props: {
    * 那一档。明确的降级，不是错误——命令行宿主本来就没有这套端口。
    */
   readonly runtimes?: readonly AgentRuntimeOption[] | undefined;
-  readonly onSettings?: (() => void) | undefined;
   /** 系统目录选择器；宿主给不出时界面不摆那个按钮（见 `SurfaceContext.onPickFolder`）。 */
   readonly onPickFolder?: (() => Promise<string | undefined>) | undefined;
   /**
@@ -155,7 +185,9 @@ export function CollaborationPane(props: {
    */
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }) {
-  const [view, setView] = useState<CollaborationView>('catalog');
+  const [tab, setTab] = useState<CollaborationTab>('catalog');
+  /** 此刻开着哪一张创建表单，`undefined` 即两张都没开。 */
+  const [builder, setBuilder] = useState<BuilderForm>();
   const [profiles, setProfiles] = useState<readonly AgentProfile[]>([]);
   const [editingAgent, setEditingAgent] = useState<AgentProfile>();
   const [editingTeam, setEditingTeam] = useState<TeamDraft>();
@@ -165,8 +197,11 @@ export function CollaborationPane(props: {
   /** 「接入远程」那张表开着没有。**只有开与关两态**，那次检查的状态住在表自己那儿。 */
   const [remote, setRemote] = useState(false);
   /**
-   * 这一屏上改过几次小队。**它只是一个「变了」的信号**，不是计数指标——宿主那块目录
-   * 据它重新取一次清单（宿主那份 `summon.list` 没有推送）。
+   * 这一屏上改过几次东西（Agent 与小队**共用一格**）。**它只是一个「变了」的信号**，
+   * 不是计数指标——宿主那两块目录据它各自重新取一次清单（`summon.list` 没有推送）。
+   *
+   * 不拆成两格：宿主那一侧重取的是整份清单（专家与小队一起回来），拆开只会让
+   * 「刚建完的那一位在不在目录里」多出一个能答错的问题。
    */
   const [revision, setRevision] = useState(0);
   const load = useCallback(async () => {
@@ -223,7 +258,22 @@ export function CollaborationPane(props: {
     ];
     return [...new Map(choices.map((item) => [item.id, item])).values()];
   }, [builtins, profiles, props.agentIdentities]);
-  const catalogAgentCount = builtins.length + profiles.length;
+  /**
+   * **列在 Agent 那一档上的自建档案。** 运行时的影子不在其列
+   * （`topos-agent-modal-builders` D1，判据整段写在 `isRuntimeShadow` 上）。
+   *
+   * **只挡「列不列」**：`profiles` 那一份原样留着给编辑表单与小队成员表用——
+   * 存量文件不迁移、不删除，用户自己放在 `agents/` 下的东西由用户决定去留。
+   */
+  const listedProfiles = useMemo(
+    () => profiles.filter((profile) => !isRuntimeShadow(profile)),
+    [profiles],
+  );
+  const shadowIds = useMemo(
+    () => new Set(profiles.filter(isRuntimeShadow).map((profile) => profile.id)),
+    [profiles],
+  );
+  const catalogAgentCount = builtins.length + listedProfiles.length;
   const saveTeam = async (draft: TeamDraft) => {
     await props.service.saveTeam(props.workspaceId, draft);
     setDraftTeams((current) => [
@@ -245,13 +295,15 @@ export function CollaborationPane(props: {
     });
     setEditingTeam(undefined);
     setRevision((current) => current + 1);
-    setView('teams');
+    setBuilder(undefined);
+    setTab('teams');
   };
   const editTeam = async (id: string) => {
     setError('');
     try {
       setEditingTeam(await props.service.readTeam(props.workspaceId, id));
-      setView('team-builder');
+      setTab('teams');
+      setBuilder('team');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
       throw reason;
@@ -279,249 +331,243 @@ export function CollaborationPane(props: {
       throw reason;
     }
   };
-  let navView: CollaborationView = view;
-  if (view === 'custom') {
-    navView = 'catalog';
-  } else if (view === 'team-builder') {
-    navView = 'teams';
-  }
+  /**
+   * 删掉一位自建 Agent。**目录跟着重取一次**：那片网格是宿主按 `summon.list` 画的，
+   * 不发这个信号的话，用户确认删除之后那张卡还在屏幕上。
+   */
+  const removeAgent = async (profile: AgentProfile) => {
+    setError('');
+    try {
+      await props.service.removeAgent(props.workspaceId, profile.id);
+      await load();
+      setRevision((current) => current + 1);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+      throw reason;
+    }
+  };
+  /**
+   * 这一位是这个工作区自己建的哪一份档案；随应用提供的那些回 `undefined`。
+   *
+   * **改与删都从这一处找人**：宿主那张卡上只有一个标识，而改要一整份档案、
+   * 删要那份档案的 id。两处各查一遍的话，其中一处漏了判"找没找到"就会在
+   * 随应用提供的卡上摆出一枚必然失败的入口。
+   */
+  const ownProfileOf = (agent: AgentCatalogEntry): AgentProfile | undefined =>
+    listedProfiles.find((profile) => profile.id === agent.id);
+  const agentEditActionOf = (agent: AgentCatalogEntry): (() => void) | undefined => {
+    const profile = ownProfileOf(agent);
+    return profile === undefined
+      ? undefined
+      : () => {
+          setEditingAgent(profile);
+          setBuilder('agent');
+        };
+  };
+  const agentRemoveActionOf = (agent: AgentCatalogEntry): (() => Promise<void>) | undefined => {
+    const profile = ownProfileOf(agent);
+    return profile === undefined ? undefined : () => removeAgent(profile);
+  };
+  /**
+   * **那一枚动作一直在**：表单是弹窗，身后这一屏没被顶掉，把它收起来只会让用户
+   * 关掉弹窗后发现按钮凭空消失了一下（`topos-agent-modal-builders` D3）。
+   */
+  const actionLabel = TAB_ACTIONS[tab];
+  const runAction = (): void => {
+    if (tab === 'catalog') {
+      setEditingAgent(undefined);
+      setBuilder('agent');
+    } else if (tab === 'teams') {
+      setEditingTeam(undefined);
+      setBuilder('team');
+    } else {
+      setRemote(true);
+    }
+  };
 
   return (
     <section className={styles.workbench} data-view="agent-collaboration">
-      <header className={styles.topbar}>
-        <strong>协作中心</strong>
-        <span>/</span>
-        <span>{workspaceName}</span>
-      </header>
-      <div className={styles.workbenchBody}>
-        <aside className={styles.sectionNav}>
-          <header>
-            <h1>协作中心</h1>
-            <p>管理 Agent、组建小队并协同工作</p>
-          </header>
-          {/*
-           * **上面这一组是「有什么可用」，下面那一组是「它跑在哪」。**
-           *
-           * 「Agent」这一档此前分两节：上半是装进来的成品包，下半是本工作区自配的角色。
-           * 两类东西同名同屏，靠两个小标题分——要读完才分得清。现在按**用户来这里要办
-           * 什么**切开：挑一位现成的来用，与照看运行环境，是两件事。
-           */}
-          <nav aria-label="协作中心">
-            <NavButton
-              active={navView === 'catalog'}
-              icon={Robot}
-              label="Agent"
-              count={catalogAgentCount}
-              onClick={() => setView('catalog')}
-            />
-            <NavButton
-              active={navView === 'teams'}
-              icon={UsersThree}
-              label="Agent 小队"
-              count={teams.length}
-              onClick={() => setView('teams')}
-            />
-          </nav>
-          <div className={styles.navLabel}>运行环境</div>
-          <nav aria-label="运行环境">
-            {/*
-             * **这一组从此只有一格**（`topos-agent-runtime` D3 / D4）。
-             *
-             * 「远程连接」并进来，是因为用户要办的是同一件事——把一个不在 Topos 里跑的
-             * Agent 接进来；本机命令行与远程 A2A 只是两条接法。
-             *
-             * 「本机发现」撤掉，是因为「哪些运行时可用」从此只有一个主人：这一档里那份
-             * 配置。留着一次自己的扫描，用户在这儿把 Codex 的路径改到另一个版本之后，
-             * 列表里会同时站着两条都叫「本机 Codex」的记录，而屏幕上没有一处说得出
-             * 哪条作数。
-             */}
-            <NavButton
-              active={navView === 'external'}
-              icon={Cloud}
-              label="Agent 运行时"
-              onClick={() => setView('external')}
-            />
-          </nav>
-          <button
-            className={styles.settingsButton}
-            type="button"
-            disabled={props.onSettings === undefined}
-            onClick={props.onSettings}
+      {error === '' ? null : (
+        <Alert className={styles.pageAlert ?? ''} type="error" showIcon message={error} />
+      )}
+      {/*
+       * **页标题不在这一屏上**（`topos-agent-modal-builders`）。
+       *
+       * 它从前是这里一个 `<h1>`，因为実主那条工作栏对 `layout: 'workbench'` 整条不画。
+       * 而全仓其余几页的标题都由那条栏出（一个 `<span>`）——同一件事两个主人，
+       * 字号对齐过一次，标签不同仍然看得出来。现在这一页也走那一处
+       * （`@topos/app` 的 `AppWorkbar`，里面写着当初为什么不画、以及那个理由为何失效）。
+       *
+       * 标题底沿到这一行页签之间那一笔改由根容器的上内边距出，取的仍是
+       * `--space-title-tabs`；“窗口顶到标题”那一带跟着标题一起归了工作栏。
+       */}
+      {/*
+       * **三档平铺，不保留分组**（D1）：三项都是"在智能体这件事里切一个面"，
+       * 而一行页签里再摆一个分组标题，是把竖排导航的形状硬塞进横排。
+       *
+       * `onTabClick` 与 `onChange` 都接：`onChange` 只在 key 真变了才发，重复点当前
+       * 这一档时它不发——不接前者的话，那一下点了没反应。
+       */}
+      {/*
+       * **那一枚动作摆在页签栏里，与插件页、定时任务页同一个位置**（用户要求）。
+       *
+       * 它从前在标题那一行的右端：同一个产品里，用户在插件页伸手去页签栏那一端，
+       * 到这一页要抬到标题行去找同一类东西。**跟着当前页签换**这条没变（D5）——
+       * 摆一枚在这一档上没有意义的按钮，比不摆更糟。
+       *
+       * **仍是主按钮**（`type="primary"`）：插件页那条带上摆的是工具（搜索、筛选、
+       * 装一份技能），没有唯一的主动作，因此它们都是次级；这一页那一枚是这一档的
+       * 主动作，降成描边等于这一页没有主动作。定时任务页那条带上的「对话创建」
+       * 本来就是主按钮，同一条带上主次共存在本仓已有先例。
+       */}
+      <Tabs
+        className={styles.tabs ?? ''}
+        activeKey={tab}
+        destroyOnHidden
+        tabBarExtraContent={
+          <Button
+            type="primary"
+            icon={<Plus size={14} />}
+            data-pane-action={tab}
+            onClick={runAction}
           >
-            <GearSix size={15} />
-            协作设置
-          </button>
-        </aside>
-        <main className={styles.content}>
-          {error === '' ? null : (
-            <Alert className={styles.pageAlert ?? ''} type="error" showIcon message={error} />
-          )}
-          {/*
-           * **宿主递进来的这块也要一个壳。** 它原本住在一个自带内边距的页面里，
-           * 搬到这一屏之后曾经裸插在 `.content` 里，卡片四边直接顶到面板边缘。
-           * 壳与这一屏自有的视图取同一个类，留白只有一处定义。
-           */}
-          {view === 'catalog' ? (
-            <section className={styles.view} data-collaboration-view="catalog">
-              {/*
-               * **这一页同时装两类 Agent，分成两节**（`topos-agent-runtime` D5）。
-               *
-               * 这是一次有意的反转：上一轮刚把下面那份列表收进「管理 Agent」那一档，
-               * 本轮收回来。把自建 Agent 归进「运行环境」那一组，等于说「一个 Agent
-               * 是一种运行环境」——它不是。运行环境是 Claude Code / Codex 这些**进程**，
-               * 一个 Agent 是**角色**，角色挑一个运行环境来跑。
-               *
-               * **两者靠操作入口在不在场分**，不靠颜色：成品包的正文住在包里，
-               * `agent.save` 只写 `<ws>/agents/`，改不动也删不掉，那一节卡上因此不摆
-               * 编辑与删除。**标题头与「添加 Agent」只有一处**，造出来的东西永远落在
-               * 下面那一节。
-               */}
-              <header className={styles.pageHead}>
-                <div>
-                  <h2>Agent</h2>
-                  <p>随应用提供的现成 Agent，以及这个工作区自己创建的 Agent。</p>
-                </div>
-                <Button
-                  type="primary"
-                  icon={<Plus size={14} />}
-                  onClick={() => {
-                    setEditingAgent(undefined);
-                    setView('custom');
-                  }}
-                >
-                  添加 Agent
-                </Button>
-              </header>
-              {/* **宿主不给即上节整个不出现**，下节与「添加 Agent」照常在。 */}
-              {props.agentCatalog === undefined ? null : (
-                <section data-agent-section="package">
-                  <h3 className={styles.subhead}>
-                    随应用提供<small>点开可查看能力并直接开一件任务</small>
-                  </h3>
-                  {props.agentCatalog}
-                </section>
-              )}
-              <section data-agent-section="workspace">
-                <h3 className={styles.subhead}>
-                  本工作区<small>可改运行时与权限，可删除</small>
-                </h3>
-                <AgentCatalogView
-                  profiles={profiles}
-                  onEdit={(profile) => {
-                    setEditingAgent(profile);
-                    setView('custom');
-                  }}
-                  onDelete={async (profile) => {
-                    setError('');
-                    try {
-                      await props.service.removeAgent(props.workspaceId, profile.id);
-                      await load();
-                    } catch (reason) {
-                      setError(reason instanceof Error ? reason.message : String(reason));
-                      throw reason;
-                    }
+            {actionLabel}
+          </Button>
+        }
+        onTabClick={(key) => setTab(key as CollaborationTab)}
+        onChange={(key) => setTab(key as CollaborationTab)}
+        items={[
+          {
+            key: 'catalog',
+            label: <TabLabel tab="catalog" icon={Robot} label="Agent" count={catalogAgentCount} />,
+            children: (
+              <section className={styles.view} data-collaboration-view="catalog">
+                {/*
+                 * **一片网格，没有组头**（`topos-agent-modal-builders` D2）。
+                 *
+                 * 这里从前是两节：上节宿主递来的成品包，下节这一屏自己画的一张表。
+                 * 用户挑人时关心的是这一位能干什么，不是它从哪儿来；两节两种形态，
+                 * 同一位（宿主的清单本来就把自建档案一起摆出来）还会在一屏上出现两次。
+                 *
+                 * **两类仍然分得出来，靠的是操作入口在不在场**，不靠一个组头：
+                 * 随应用提供的那些正文住在包里、`agent.save` 只写 `<ws>/agents/`，
+                 * 改不动也删不掉，于是 `editActionOf` / `removeActionOf` 对它们回
+                 * `undefined`，那张卡上不摆这两枚。
+                 *
+                 * **宿主不给即这一档没有目录**——命令行宿主本来就没有 `summon.list`。
+                 */}
+                {props.agentCatalog?.({
+                  omits: (agent) => shadowIds.has(agent.id),
+                  editActionOf: agentEditActionOf,
+                  removeActionOf: agentRemoveActionOf,
+                  revision,
+                })}
+              </section>
+            ),
+          },
+          {
+            key: 'teams',
+            label: (
+              <TabLabel tab="teams" icon={UsersThree} label="Agent 小队" count={teams.length} />
+            ),
+            children: (
+              <TeamCatalogView
+                teams={teams}
+                agents={agents}
+                {...(props.teamCatalog === undefined
+                  ? {}
+                  : { catalog: props.teamCatalog({ editActionOf, revision }) })}
+                {...(props.onSummonTask === undefined
+                  ? {}
+                  : {
+                      onStart: (team: CollaborationTeam) => {
+                        props.onSummonTask?.({ kind: 'team', id: team.id }, '');
+                      },
+                    })}
+                onEdit={(team) => editTeam(team.id)}
+                onDelete={removeTeam}
+              />
+            ),
+          },
+          {
+            key: 'external',
+            label: <TabLabel tab="external" icon={Cloud} label="Agent 运行时" />,
+            children: (
+              <div className={styles.view} data-collaboration-view="external">
+                {/*
+                 * **这一档的正文只剩宿主那份配置面**：它管的是已经装在这台机器上的
+                 * 命令行 Agent（Claude Code / Codex 一类），那是用户来这一档最常办的事。
+                 * 接一个新的远程服务是一次性动作，收进标题右边那枚按钮打开的弹窗
+                 * （`topos-agent-squad-ux` UX-04）。**宿主不给即正文整块不出现**，
+                 * 不摆一句「暂无」——那一档仍有接入远程这条路，不是一处缺陷。
+                 */}
+                {props.externalAgents}
+                <RemoteAgentDialog
+                  open={remote}
+                  workspaceId={props.workspaceId}
+                  service={props.service}
+                  onClose={() => setRemote(false)}
+                  /*
+                   * 存成功之后**落到 Agent 页**：新接进来的这一位就在那片目录里。
+                   * 停在原地的话，用户看着弹窗关掉，而屏幕上没有一处说得出它去了哪。
+                   */
+                  onSaved={() => {
+                    setRemote(false);
+                    void load();
+                    setRevision((current) => current + 1);
+                    setTab('catalog');
                   }}
                 />
-              </section>
-            </section>
-          ) : null}
-          {view === 'teams' ? (
-            <TeamCatalogView
-              teams={teams}
-              agents={agents}
-              {...(props.teamCatalog === undefined
-                ? {}
-                : { catalog: props.teamCatalog({ editActionOf, revision }) })}
-              onCreate={() => {
-                setEditingTeam(undefined);
-                setView('team-builder');
-              }}
-              {...(props.onSummonTask === undefined
-                ? {}
-                : {
-                    onStart: (team: CollaborationTeam) => {
-                      props.onSummonTask?.({ kind: 'team', id: team.id }, '');
-                    },
-                  })}
-              onEdit={(team) => editTeam(team.id)}
-              onDelete={removeTeam}
-            />
-          ) : null}
-          {view === 'external' ? (
-            <div
-              className={`${styles.view} ${styles.externalView}`}
-              data-collaboration-view="external"
-            >
-              {/*
-               * **这一档的正文只剩宿主那份配置面**：它管的是已经装在这台机器上的
-               * 命令行 Agent（Claude Code / Codex 一类），那是用户来这一档最常办的事。
-               * 接一个新的远程服务是一次性动作，收进标题头右边那枚按钮打开的弹窗
-               * （`topos-agent-squad-ux` UX-04）。**宿主不给即正文整块不出现**，
-               * 不摆一句「暂无」——那一档仍有接入远程这条路，不是一处缺陷。
-               */}
-              <header className={styles.pageHead}>
-                <div>
-                  <h2>Agent 运行时</h2>
-                  <p>
-                    配置可执行任务的运行时。配好之后可以在对话里直接 @ 它，也可以基于它创建自己的
-                    Agent。
-                  </p>
-                </div>
-                <Button type="primary" icon={<Plus size={14} />} onClick={() => setRemote(true)}>
-                  接入远程
-                </Button>
-              </header>
-              {props.externalAgents}
-              <RemoteAgentDialog
-                open={remote}
-                workspaceId={props.workspaceId}
-                service={props.service}
-                onClose={() => setRemote(false)}
-                /*
-                 * 存成功之后**落到 Agent 页**：新接进来的这一位就列在「本工作区」那一节。
-                 * 停在原地的话，用户看着弹窗关掉，而屏幕上没有一处说得出它去了哪。
-                 */
-                onSaved={() => {
-                  setRemote(false);
-                  void load();
-                  setView('catalog');
-                }}
-              />
-            </div>
-          ) : null}
-          {view === 'custom' ? (
-            <AgentEditorView
-              initialProfile={editingAgent}
-              workspaceName={workspaceName}
-              profiles={profiles}
-              workspaceId={props.workspaceId}
-              service={props.service}
-              {...(props.runtimes === undefined ? {} : { runtimes: props.runtimes })}
-              {...(props.onPickFolder === undefined ? {} : { onPickFolder: props.onPickFolder })}
-              onSaved={() => void load()}
-              onDone={() => setView('catalog')}
-            />
-          ) : null}
-          {view === 'team-builder' ? (
-            <TeamBuilder
-              agents={agents}
-              initial={editingTeam}
-              workspaceName={workspaceName}
-              /*
-               * **这一行就是「Wire」那一步。** `AvatarField` 接不上上传口时整段头像入口
-               * 不出现——那条降级是对的（不摆点了没反应的按钮），但它也让"接线漏了"
-               * 与"故意不接"在屏幕上一模一样，两边的用例还都绿着。
-               * 由 `team-avatar-wire.test.tsx` 从最外层钉住。
-               */
-              uploadAvatar={(name, file) =>
-                props.service.uploadTeamAvatar(props.workspaceId, name, file)
-              }
-              onClose={() => setView('teams')}
-              onSave={saveTeam}
-            />
-          ) : null}
-        </main>
-      </div>
+              </div>
+            ),
+          },
+        ]}
+      />
+      {/*
+       * **两张创建表单摆在页签之外**（`topos-agent-modal-builders` D3）。
+       *
+       * 它们是弹窗，不是某一档的正文——写进 `items` 里的话会被 `destroyOnHidden`
+       * 连同那一档一起卸掉，而弹窗本来就该压在整屏之上。摆在这里还顺带守住了
+       * 「一屏只有一处标题头」：弹窗渲染在 `document.body` 上的浮层里。
+       */}
+      {builder === 'agent' ? (
+        <AgentEditorView
+          initialProfile={editingAgent}
+          workspaceName={workspaceName}
+          profiles={profiles}
+          workspaceId={props.workspaceId}
+          service={props.service}
+          {...(props.runtimes === undefined ? {} : { runtimes: props.runtimes })}
+          {...(props.onPickFolder === undefined ? {} : { onPickFolder: props.onPickFolder })}
+          /*
+           * **存完要让宿主那片目录重取一次**：它按 `summon.list` 画，而那份清单没有推送。
+           * 少了这一笔，用户刚建完一位 Agent、弹窗关掉，网格里找不到它。
+           */
+          onSaved={() => {
+            void load();
+            setRevision((current) => current + 1);
+          }}
+          onDone={() => setBuilder(undefined)}
+        />
+      ) : null}
+      {builder === 'team' ? (
+        <TeamBuilder
+          agents={agents}
+          initial={editingTeam}
+          workspaceName={workspaceName}
+          /*
+           * **这一行就是「Wire」那一步。** `AvatarField` 接不上上传口时整段头像入口
+           * 不出现——那条降级是对的（不摆点了没反应的按钮），但它也让"接线漏了"
+           * 与"故意不接"在屏幕上一模一样，两边的用例还都绿着。
+           * 由 `team-avatar-wire.test.tsx` 从最外层钉住。
+           */
+          uploadAvatar={(name, file) =>
+            props.service.uploadTeamAvatar(props.workspaceId, name, file)
+          }
+          onClose={() => setBuilder(undefined)}
+          onSave={saveTeam}
+        />
+      ) : null}
     </section>
   );
 }

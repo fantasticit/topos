@@ -21,7 +21,7 @@ import {
   type SummonCard,
 } from '../model/summon-catalog.js';
 import { cardFaceOf } from '@topos/ui/features/skill-catalog/ui/summon-face.js';
-import { SummonDetail } from './SummonDetail.js';
+import { SummonDetail, type SummonDetailActions } from './SummonDetail.js';
 import styles from './summon.module.css';
 
 /** 「全部」那一档。**它不是一个分类**，因此不能与真分类共用一个键空间。 */
@@ -60,6 +60,15 @@ export function SummonCatalogPane(props: {
    * **给不出即那张卡上不摆编辑入口。**
    */
   editActionOf?: ((card: SummonCard) => (() => void) | undefined) | undefined;
+  /**
+   * 这张卡在**详情弹窗里**摆哪些管理动作（改、删）。**给不出即那张卡的详情里
+   * 一枚管理钮都不摆。**
+   *
+   * 与 `editActionOf` 是两个落点，不是两种写法：那一枚画在卡面上（小队那一档的
+   * 裁决，`topos-agent-squad-ux` D2），这一组收在详情里（Agent 那一档的裁决，
+   * `topos-agent-modal-builders` D2）。**同一张卡不会两处都摆**——两档各填各的那一格。
+   */
+  detailActionsOf?: ((card: SummonCard) => SummonDetailActions | undefined) | undefined;
   /**
    * 一张卡都没有时那句空态说什么。**缺省那一份说的是 Agent**，而这份目录也摆 Agent
    * 小队——两档共用一份实现，空态却只能说一档的事，另一档的用户读完不知道下一步该做
@@ -137,6 +146,9 @@ export function SummonCatalogPane(props: {
           onClose={() => {
             setOpenId(null);
           }}
+          {...(props.detailActionsOf?.(open) === undefined
+            ? {}
+            : { actions: props.detailActionsOf(open) as SummonDetailActions })}
           {...(props.onSummon === undefined ? {} : { onSummon: props.onSummon })}
         />
       )}
@@ -247,7 +259,9 @@ function SummonCardTile(props: {
             size="small"
             htmlType="button"
             className={styles.cardEditBtn ?? ''}
-            aria-label={`编辑 Agent 小队 ${card.displayName ?? card.id}`}
+            aria-label={`编辑 ${card.kind === 'team' ? 'Agent 小队' : 'Agent'} ${
+              card.displayName ?? card.id
+            }`}
             data-summon-edit={card.id}
             icon={<PencilSimple size={15} />}
             onClick={props.onEdit}

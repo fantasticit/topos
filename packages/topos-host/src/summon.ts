@@ -69,6 +69,7 @@ import type { ToposHost } from './host.js';
 import { kernelExpertPackagesOf } from './kernel-plugins.js';
 import { writeSessionSummon } from './session-team.js';
 import { recordSummon } from './summon-log.js';
+import { syncSummonBinding } from './summon-external-runtime.js';
 import { teamSourceOf } from './team-source.js';
 import { isManagedDirectory } from './asset-remove-rpc.js';
 
@@ -693,17 +694,28 @@ export async function assertSummonable(
 }
 
 /**
- * 落一次召唤：**先留痕、再落状态**（顺序的理由在 `summon-log.ts`）。
+ * 落一次召唤：**先留痕、再落状态、最后把这条会话接到该接的运行时上**
+ * （前两步的顺序理由在 `summon-log.ts`）。
  *
  * 校验不在这里，在调用点（`assertSummonable`）——`team_start` 那条路校验的是团队
  * 目录、`summon.select` 校验的是整份目录，两处问的不是同一个问题。这里只负责
- * 「这两件事一起做，而且按这个顺序」。
+ * 「这几件事一起做，而且按这个顺序」。
+ *
+ * ## 第三步为什么落在这里，而不是各调用点上
+ *
+ * 召唤一位外部运行方式的自建 Agent 要把会话**绑**到那个运行时上，取消召唤（或改选
+ * 小队、改选一位内置运行方式的）要**解绑**（`summon-external-runtime.ts`）。写入点有
+ * 四个（`summon.select` / `summon.clear` / `team.select` / 连接器那条
+ * `selectSessionSummon`），漏掉任何一个的现象都是"换了人之后每一句仍旧发给上一位"，
+ * 而它一个字都不报错。落在这一步上，四个点自动都覆盖到。
  */
 export async function applySummon(
+  host: ToposHost,
   workspace: WorkspaceContext,
   sessionId: string,
   summoned: SummonRef | undefined,
 ): Promise<void> {
   await recordSummon(workspace, sessionId, summoned);
   await writeSessionSummon(workspace, sessionId, summoned);
+  await syncSummonBinding(host, workspace, sessionId, summoned);
 }

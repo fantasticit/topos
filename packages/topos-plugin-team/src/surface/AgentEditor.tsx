@@ -11,6 +11,7 @@ import { Alert, Button, Input, Select } from 'antd';
 import { FolderOpen, Terminal } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import type { AgentRuntimeOption } from '@topos/ui/surface.js';
+import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 
 import { effortsFor, type AgentEffort } from '../agent-effort.js';
 import type { AgentAccess, AgentProfile } from '../agent-profile.js';
@@ -262,205 +263,226 @@ export function AgentEditorView(props: {
   const uploadAvatar = (id: string, file: AvatarUpload) =>
     props.service.uploadAgentAvatar(props.workspaceId, id, file);
   return (
-    <section className={`${styles.view} ${styles.builderView}`} data-collaboration-view="custom">
-      <header className={styles.pageHead}>
-        <div>
+    /*
+     * **外壳是弹窗，不再整页铺开**（`topos-agent-modal-builders` D3）。
+     *
+     * 从前这张表铺在页签正文里，点「添加 Agent」之后**整条页签跟着消失**——用户失去
+     * 「我在智能体页的哪一档」这个唯一的坐标。弹窗把身后那一屏留在原地，坐标一直在。
+     *
+     * **标题与动作条走 `title` / `footer` 两格，不写在正文里**（D4）：那两格落在
+     * `.ant-modal-header` 与 `.ant-modal-footer` 上，而全局那份弹窗样式
+     * （`@topos/app` 的 `antd-modal.css`）把它们钉住、只让 `.ant-modal-body` 滚。
+     * 写进正文的话它们会跟着内容一起滚走，用户填到下面就再也看不见「保存」在哪。
+     */
+    <AppModal
+      open
+      width={980}
+      title={
+        <div className={styles.builderTitle}>
           <h2>{initial === undefined ? '自定义 Agent' : '编辑 Agent'}</h2>
           <p>角色描述决定何时应指派给它，行为指令决定它如何完成工作。</p>
         </div>
+      }
+      footer={
         <div className={styles.actions}>
           <Button onClick={props.onDone}>取消</Button>
           <Button type="primary" loading={busy} onClick={() => void save()}>
             保存 Agent
           </Button>
         </div>
-      </header>
-      {error === '' ? null : <Alert type="error" showIcon message={error} />}
-      {/* 并写两个类，与组建小队那张表同一档版式（`topos-agent-runtime` D6）。 */}
-      <div className={`${styles.builderGrid} ${styles.editorGrid}`} data-builder-grid="agent">
-        <div className={styles.formColumn}>
-          {/*
-           * **头像与显示名称并排**（`topos-agent-identity` D6）：详情卡上它们本来就是
-           * 并排的，表单在这里对上。与组建小队那张表同一形态。
-           */}
-          <AvatarField
-            name={name}
-            identity={agentId}
-            avatar={avatar}
-            onUpload={uploadAvatar}
-            onChange={setAvatar}
-          >
+      }
+      onCancel={props.onDone}
+    >
+      <section className={`${styles.view} ${styles.builderView}`} data-collaboration-view="custom">
+        {error === '' ? null : <Alert type="error" showIcon message={error} />}
+        {/* 并写两个类，与组建小队那张表同一档版式（`topos-agent-runtime` D6）。 */}
+        <div className={`${styles.builderGrid} ${styles.editorGrid}`} data-builder-grid="agent">
+          <div className={styles.formColumn}>
+            {/*
+             * **头像与显示名称并排**（`topos-agent-identity` D6）：详情卡上它们本来就是
+             * 并排的，表单在这里对上。与组建小队那张表同一形态。
+             */}
+            <AvatarField
+              name={name}
+              identity={agentId}
+              avatar={avatar}
+              onUpload={uploadAvatar}
+              onChange={setAvatar}
+            >
+              <label>
+                显示名称
+                <Input value={name} onChange={(event) => setName(event.target.value)} />
+              </label>
+            </AvatarField>
             <label>
-              显示名称
-              <Input value={name} onChange={(event) => setName(event.target.value)} />
+              主要职责
+              <Input value={description} onChange={(event) => setDescription(event.target.value)} />
             </label>
-          </AvatarField>
-          <label>
-            主要职责
-            <Input value={description} onChange={(event) => setDescription(event.target.value)} />
-          </label>
-          <label>
-            行为指令
-            <Input.TextArea
-              rows={6}
-              value={instructions}
-              onChange={(event) => setInstructions(event.target.value)}
-            />
-          </label>
-          <label>
-            运行时
-            <Select
-              aria-label="运行时"
-              value={runtimeKey}
-              options={runtimeChoices.map((one) => ({ label: one.label, value: one.key }))}
-              onChange={setRuntimeKey}
-            />
-            <small>{runtimeHintOf(runtime, runtimes.length)}</small>
-          </label>
-          <label>
-            工作目录
-            <Input
-              aria-label="工作目录"
-              disabled={!overridable}
-              value={overridable ? workdir : ''}
-              placeholder={
-                overridable ? '留空即工作区根目录' : '内置运行时在工作区根内执行，暂不支持另指目录'
-              }
-              onChange={(event) => setWorkdir(event.target.value)}
-              /*
-               * **宿主给不出选择器时不摆这个按钮。** 浏览器里 `showDirectoryPicker`
-               * 只拿得到目录名，交上来的会是 `project` 而不是 `/Users/me/project`——
-               * 摆一个点了没反应、或者填出一个错路径的按钮，都比不摆更糟。
-               */
-              addonAfter={
-                props.onPickFolder === undefined || !overridable ? undefined : (
-                  <button
-                    type="button"
-                    className={styles.pickDirButton ?? ''}
-                    aria-label="选择工作目录"
-                    onClick={() => void pick()}
-                  >
-                    <FolderOpen size={14} />
-                  </button>
-                )
-              }
-            />
-            <small>
-              {overridable
-                ? '这个 Agent 的命令行进程会在这里启动；工作区根仍然可达，用于读取素材与写出交付。'
-                : '内置运行时走 Topos 自己的沙箱，可读范围只有工作区根。'}
-            </small>
-          </label>
-          <label>
-            额外可访问目录
-            <Input.TextArea
-              aria-label="额外可访问目录"
-              rows={3}
-              disabled={!overridable}
-              value={shown(overridable, extraDirs)}
-              placeholder={shown(
-                overridable,
-                '每行一个绝对路径，留空即不额外开放',
-                '内置运行时不适用',
-              )}
-              onChange={(event) => setExtraDirs(event.target.value)}
-            />
-            <small>
-              {overridable
-                ? '一行一个。素材、参考仓库、要处理的文件不在工作目录里时写在这儿——不写它就够不着。'
-                : '内置运行时的可读范围由工作区根决定。'}
-            </small>
-          </label>
-          <label>
-            本机执行档位
-            <Select
-              aria-label="本机执行档位"
-              disabled={!overridable}
-              value={overridable ? access : 'workspace'}
-              options={[
-                { label: '按工作区权限执行（默认）', value: 'workspace' },
-                { label: '不限制：可运行任意本机命令', value: 'unrestricted' },
-              ]}
-              onChange={(value: AgentAccess) => setAccess(value)}
-            />
-            <small>{accessHintOf(overridable, access)}</small>
-          </label>
-          <div className={styles.overrideRow}>
             <label>
-              模型
-              <Input
-                aria-label="模型"
-                disabled={!overridable}
-                value={shown(overridable, modelValue)}
-                placeholder={shown(overridable, '默认（跟随运行时）', '跟随工作区模型配置')}
-                onChange={(event) => setModel(event.target.value)}
+              行为指令
+              <Input.TextArea
+                rows={6}
+                value={instructions}
+                onChange={(event) => setInstructions(event.target.value)}
               />
             </label>
             <label>
-              思考等级
+              运行时
               <Select
-                aria-label="思考等级"
+                aria-label="运行时"
+                value={runtimeKey}
+                options={runtimeChoices.map((one) => ({ label: one.label, value: one.key }))}
+                onChange={setRuntimeKey}
+              />
+              <small>{runtimeHintOf(runtime, runtimes.length)}</small>
+            </label>
+            <label>
+              工作目录
+              <Input
+                aria-label="工作目录"
                 disabled={!overridable}
-                value={currentEffort}
+                value={overridable ? workdir : ''}
+                placeholder={
+                  overridable
+                    ? '留空即工作区根目录'
+                    : '内置运行时在工作区根内执行，暂不支持另指目录'
+                }
+                onChange={(event) => setWorkdir(event.target.value)}
+                /*
+                 * **宿主给不出选择器时不摆这个按钮。** 浏览器里 `showDirectoryPicker`
+                 * 只拿得到目录名，交上来的会是 `project` 而不是 `/Users/me/project`——
+                 * 摆一个点了没反应、或者填出一个错路径的按钮，都比不摆更糟。
+                 */
+                addonAfter={
+                  props.onPickFolder === undefined || !overridable ? undefined : (
+                    <button
+                      type="button"
+                      className={styles.pickDirButton ?? ''}
+                      aria-label="选择工作目录"
+                      onClick={() => void pick()}
+                    >
+                      <FolderOpen size={14} />
+                    </button>
+                  )
+                }
+              />
+              <small>
+                {overridable
+                  ? '这个 Agent 的命令行进程会在这里启动；工作区根仍然可达，用于读取素材与写出交付。'
+                  : '内置运行时走 Topos 自己的沙箱，可读范围只有工作区根。'}
+              </small>
+            </label>
+            <label>
+              额外可访问目录
+              <Input.TextArea
+                aria-label="额外可访问目录"
+                rows={3}
+                disabled={!overridable}
+                value={shown(overridable, extraDirs)}
+                placeholder={shown(
+                  overridable,
+                  '每行一个绝对路径，留空即不额外开放',
+                  '内置运行时不适用',
+                )}
+                onChange={(event) => setExtraDirs(event.target.value)}
+              />
+              <small>
+                {overridable
+                  ? '一行一个。素材、参考仓库、要处理的文件不在工作目录里时写在这儿——不写它就够不着。'
+                  : '内置运行时的可读范围由工作区根决定。'}
+              </small>
+            </label>
+            <label>
+              本机执行档位
+              <Select
+                aria-label="本机执行档位"
+                disabled={!overridable}
+                value={overridable ? access : 'workspace'}
                 options={[
-                  { label: overridable ? '跟随 CLI 配置' : '跟随工作区配置', value: '' },
-                  ...efforts.map((one) => ({ label: one, value: one })),
+                  { label: '按工作区权限执行（默认）', value: 'workspace' },
+                  { label: '不限制：可运行任意本机命令', value: 'unrestricted' },
                 ]}
-                onChange={(value: AgentEffort | '') => setEffort(value)}
+                onChange={(value: AgentAccess) => setAccess(value)}
+              />
+              <small>{accessHintOf(overridable, access)}</small>
+            </label>
+            <div className={styles.overrideRow}>
+              <label>
+                模型
+                <Input
+                  aria-label="模型"
+                  disabled={!overridable}
+                  value={shown(overridable, modelValue)}
+                  placeholder={shown(overridable, '默认（跟随运行时）', '跟随工作区模型配置')}
+                  onChange={(event) => setModel(event.target.value)}
+                />
+              </label>
+              <label>
+                思考等级
+                <Select
+                  aria-label="思考等级"
+                  disabled={!overridable}
+                  value={currentEffort}
+                  options={[
+                    { label: overridable ? '跟随 CLI 配置' : '跟随工作区配置', value: '' },
+                    ...efforts.map((one) => ({ label: one, value: one })),
+                  ]}
+                  onChange={(value: AgentEffort | '') => setEffort(value)}
+                />
+              </label>
+            </div>
+            <CatalogSectionHead />
+            {/*
+             * **自由标签，没有一张写死的候选表**——一张写死的表在第 15 个领域出现时
+             * 不会报错，只会让用户把它归进一个不对的档。输入后回车即成一枚。
+             */}
+            <label>
+              擅长领域
+              <Select
+                mode="tags"
+                aria-label="擅长领域"
+                value={[...tags]}
+                onChange={setTags}
+                open={false}
+                suffixIcon={null}
               />
             </label>
-          </div>
-          <CatalogSectionHead />
-          {/*
-           * **自由标签，没有一张写死的候选表**——一张写死的表在第 15 个领域出现时
-           * 不会报错，只会让用户把它归进一个不对的档。输入后回车即成一枚。
-           */}
-          <label>
-            擅长领域
-            <Select
-              mode="tags"
-              aria-label="擅长领域"
-              value={[...tags]}
-              onChange={setTags}
-              open={false}
-              suffixIcon={null}
-            />
-          </label>
-          <div className={styles.promptField}>
-            <span>试试这样问我</span>
-            <PromptRows rows={prompts} onChange={setPrompts} />
-          </div>
-        </div>
-        <aside className={styles.permissionPanel}>
-          <h3>工具与权限</h3>
-          <p>权限按工作区生效；没有获得的能力不会进入该 Agent 的工具列表。</p>
-          {[
-            ['读取工作区文件', read, setRead],
-            ['修改工作区文件', write, setWrite],
-            ['运行本机命令', commands, setCommands],
-          ].map(([label, checked, setter]) => (
-            <div className={styles.switchRow} key={String(label)}>
-              <div>
-                <strong>{String(label)}</strong>
-                <span>{permissionDescription(String(label))}</span>
-              </div>
-              <StateSwitch
-                label={String(label)}
-                checked={Boolean(checked)}
-                onChange={setter as (value: boolean) => void}
-              />
+            <div className={styles.promptField}>
+              <span>试试这样问我</span>
+              <PromptRows rows={prompts} onChange={setPrompts} />
             </div>
-          ))}
-          <label>
-            可用范围
-            <Input value={`仅 ${props.workspaceName} 工作区`} disabled />
-          </label>
-          <div className={styles.safetyNote}>
-            <Terminal size={16} />
-            <span>运行环境和角色定义相互独立，同一运行环境可以承载多个不同职责的 Agent。</span>
           </div>
-        </aside>
-      </div>
-    </section>
+          <aside className={styles.permissionPanel}>
+            <h3>工具与权限</h3>
+            <p>权限按工作区生效；没有获得的能力不会进入该 Agent 的工具列表。</p>
+            {[
+              ['读取工作区文件', read, setRead],
+              ['修改工作区文件', write, setWrite],
+              ['运行本机命令', commands, setCommands],
+            ].map(([label, checked, setter]) => (
+              <div className={styles.switchRow} key={String(label)}>
+                <div>
+                  <strong>{String(label)}</strong>
+                  <span>{permissionDescription(String(label))}</span>
+                </div>
+                <StateSwitch
+                  label={String(label)}
+                  checked={Boolean(checked)}
+                  onChange={setter as (value: boolean) => void}
+                />
+              </div>
+            ))}
+            <label>
+              可用范围
+              <Input value={`仅 ${props.workspaceName} 工作区`} disabled />
+            </label>
+            <div className={styles.safetyNote}>
+              <Terminal size={16} />
+              <span>运行环境和角色定义相互独立，同一运行环境可以承载多个不同职责的 Agent。</span>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </AppModal>
   );
 }
