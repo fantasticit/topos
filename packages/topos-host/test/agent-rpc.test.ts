@@ -443,3 +443,66 @@ describe('工作目录在保存时校验', () => {
     });
   });
 });
+
+/**
+ * **一份读不动的档案，不许把整张表拖死。**
+ *
+ * 真实现场：`agents/` 下留着一份旧名档案（`provider: "claude-code"`，那是已经撤掉的
+ * 「本机发现」当初写下的），运行时改名之后解析按 `LOCAL_AGENT_PROVIDERS` 拒收它。
+ * 此前 `listAgents` 把这一抛直接送上控制面，用户打开页面看到的是一句
+ * 「不支持的本机 Agent：claude-code」——**内部解析话术**，而且整页没有内容。
+ *
+ * 判的是**其余那些还在**，不是"错误消息长什么样"：后者是表现层，而且一旦这里退化
+ * 成"只要不抛就算过"，把整张表返回空也照样绿。
+ *
+ * 同一条降级在 `run-wiring-team.ts` 的 `memberRuntimesOf` 里早就是对的
+ * （`.catch(() => null)`），这一处是漏的那一半。
+ */
+describe('存量档案读不动时的降级', () => {
+  it('旧名那一份被跳过，同目录下其余档案照常列出来', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      await workspace.process.docs.write(
+        path.join(workspace.scope.paths.dir, 'agents', 'local-claude-code.json'),
+        JSON.stringify({
+          id: 'local-claude-code',
+          displayName: 'Claude Code',
+          description: '通过本机 Claude Code 执行协作任务',
+          instructions: '严格按工作项要求执行。',
+          expert: 'local-claude-code',
+          tools: ['Read'],
+          runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
+        }),
+      );
+      await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.save',
+        params: {
+          workspaceId: 'w1',
+          profile: {
+            id: 'still-good',
+            displayName: '还读得动的那一份',
+            description: '正常档案',
+            instructions: '照常执行。',
+            expert: 'still-good',
+            tools: ['Read'],
+            runtime: { kind: 'topos' },
+          },
+        },
+      });
+
+      const listed = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'agent.list',
+        params: { workspaceId: 'w1' },
+      });
+
+      expect('error' in listed, JSON.stringify((listed as { error?: unknown }).error)).toBe(false);
+      const profiles = (resultOf(listed) as { profiles: { id: string }[] }).profiles;
+      expect(profiles.map((one) => one.id)).toEqual(['still-good']);
+    });
+  });
+});

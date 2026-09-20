@@ -103,9 +103,24 @@ function expertToolsOf(profile: AgentProfile): readonly string[] {
   return profile.runtime.kind === 'topos' ? profile.tools : [];
 }
 
+/**
+ * **一份读不动的档案不许把整张表拖死。**
+ *
+ * `agents/` 是一个用户与历史版本都写得进去的目录：撤掉的「本机发现」在那里留下过
+ * `provider: "claude-code"` 的旧名档案，而运行时归一之后解析按 `LOCAL_AGENT_PROVIDERS`
+ * 拒收它（`topos-agent-runtime` D1，且刻意**不**悄悄迁移）。此前这一抛直接送上控制面，
+ * 用户打开页面得到的是一句「不支持的本机 Agent：claude-code」——内部解析话术，
+ * 而且整页一条 Agent 都没有。
+ *
+ * 治法与 `run-wiring-team.ts` 的 `memberRuntimesOf` 同一条：**读不动就当它不在**，
+ * 这是明确的降级，不是错误。整目录真的读不出来时 `source.list()` 自己返回空表，
+ * 与"一份都没有"同形——那一层的语义此前就是这样，这里不改它。
+ */
 async function listAgents(workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>) {
   const source = sourceOf(workspace);
-  const profiles = await Promise.all((await source.list()).map((id) => source.load(id)));
+  const profiles = await Promise.all(
+    (await source.list()).map((id) => source.load(id).catch(() => null)),
+  );
   return { profiles: profiles.filter((profile): profile is AgentProfile => profile !== null) };
 }
 
