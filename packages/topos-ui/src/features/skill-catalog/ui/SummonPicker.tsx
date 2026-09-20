@@ -14,6 +14,7 @@ import {
   summonMatches,
   type SummonCard,
 } from '../model/summon-catalog.js';
+import { cardFaceOf } from './summon-face.js';
 import styles from './summon.module.css';
 
 /**
@@ -174,6 +175,7 @@ function SummonRow(props: {
         <AgentAvatar
           {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
           icon={card.kind === 'team' ? 'users-round' : 'bot'}
+          fallback={cardFaceOf(card)}
           size={15}
           fill
         />

@@ -18,6 +18,19 @@
  * （＝目录名＝清单里的 `name`）——它同时是自带技能的命名空间前缀，取别的会让
  * 「自带技能跟着主人走」恒空转，**而恒空转不报错**（tasks.md 已知口子 ①）。
  *
+ * ## 第三种：`<ws>/agents/*.json` 那份自建档案，现在也在目录上
+ *
+ * `topos-agent-identity`：用户在「Agent」页上自己建的那些**有正文**（`instructions`
+ * 就是），所以上面那张表把它排除在外的理由对它不成立——它与随仓那一位"本质上就是
+ * 同一个概念"，此前却连目录都进不去。它进的是同一批栏位（`agentProfileListingOf`），
+ * 身份三格照 `displayOf` 走同一条回退。**被排除的仍然是 `<ws>/experts/*.json`**：
+ * 那种卡今天仍然没有正文。
+ *
+ * **召唤那一半在 `run-wiring-team.ts` 的 `summonOf`**：它包里查不到时改去 `agents/`
+ * 查自建档案，按 `AgentDefinition` 五格拼出 `persona`。**同名时包赢**，与这里
+ * `summonableExperts` 的排序同一条裁决——不一致的现象是「卡片上写着包里那一位、
+ * 开口说话的却是自建那一位」。
+ *
  * ## 专家团有两半，而它们今天还不认识对方
  *
  * `topos-expert-market` 已知口子 ⑭：同一个团队在本仓有两份并行表示——
@@ -162,6 +175,31 @@ export interface SummonListing {
    * `TEAM.md` 那一路恒缺席：它没有包根，也就没有可以相对的东西。
    */
   readonly avatar?: string;
+  /**
+   * **这一条住在哪个工作区**——也就是「用户自己建的那一批」（`topos-agent-identity`）。
+   * 缺席＝随仓 / 随插件来的包。
+   *
+   * ## 为什么头像的来源用这一格表达，而不是另立一个布尔、也不是扩 `source`
+   *
+   * 界面必须分得清头像该怎么取：`summon.avatar` 的分叉判据是**给没给 `id`**
+   * （D3，理由写在 `summon-rpc.ts` 那一段上）——给 `id` 走包根，给 `workspaceId`
+   * 走工作区目录。所以界面不只要知道"这是工作区来的"，还要知道**是哪个工作区**，
+   * 一个布尔递不出后半句，而"就用当前选中的那个"在多工作区下是一次静默的取错图。
+   *
+   * 而「这张卡是不是自建的」与「`avatar` 那条相对路径的根在哪儿」**是同一个事实**
+   * （自建的那些整份都住在 `<工作区>/agents/` 下，头像是 `agents/avatars/<id>.<ext>`），
+   * 同一个事实只该有一格回答——两格必然漂移，而漂移的现象是卡上画着字母头像、
+   * 盘上那张图好好地躺着。
+   *
+   * **没有扩 `source` 那个联合**，虽然那是更顺手的地方：`@topos/ui` 的
+   * `TeamCatalogEntry.source` 今天写死 `'package' | 'team-md'`，而
+   * `WorkspaceRoutes.tsx` 把一个 `(team: TeamCatalogEntry) => …` 递给收 `SummonCard`
+   * 的形参——加第三个值当场把那一处判死（实测过，逐字报的是
+   * `Type 'SummonCard' is not assignable to type 'TeamCatalogEntry'`）。
+   * 那两个文件不在本轮的改动面上，所以自建那一路的 `source` 仍是 `'package'`：
+   * 那一栏的两个值问的本来就是"团的哪一半表示"，而自建 Agent 不是团。
+   */
+  readonly workspaceId?: string;
   /** 只有用户工作区资产与第三方插件资产可删除。 */
   readonly removable?: true;
   /** 包资产删除的是整个提供方插件；它可能与专家包 id 不同。 */
@@ -295,14 +333,23 @@ function configuredExecutionOf(profile: AgentProfile): MemberExecutionRuntime {
     : { kind: 'a2a' };
 }
 
-async function executionByExpertOf(
-  workspace: WorkspaceContext,
-): Promise<ReadonlyMap<string, MemberExecutionRuntime>> {
-  const source = createNodeAgentProfileSource({
+/**
+ * 这个工作区里自建的那些 Agent 档案。
+ *
+ * **读不动的那些当它不在**：一份旧名档案不许让整个召唤目录取不出来
+ * （`listProfiles` 自己就是这条语义，`agent-profile-source.ts` 上写着为什么只有扫目录
+ * 这一条放宽）。这一句抽出来是因为现在有两处要它：名单上那一列"谁在跑"，
+ * 与目录里自建 Agent 自己那几张卡。
+ */
+function workspaceAgentProfiles(workspace: WorkspaceContext): Promise<readonly AgentProfile[]> {
+  return createNodeAgentProfileSource({
     dir: path.join(workspace.scope.paths.dir, 'agents'),
-  });
-  /* 读不动的那些当它不在：一份旧名档案不许让整个召唤目录取不出来。 */
-  const profiles = await source.listProfiles();
+  }).listProfiles();
+}
+
+function executionByExpertOf(
+  profiles: readonly AgentProfile[],
+): ReadonlyMap<string, MemberExecutionRuntime> {
   const byExpert = new Map<string, MemberExecutionRuntime>();
   // 与 `work-runtime.ts` 同序：没有同名档案时，取排序后第一份匹配专家的档案。
   for (const profile of profiles) {
@@ -373,7 +420,7 @@ async function teamMdListings(workspace: WorkspaceContext): Promise<readonly Sum
   const workspaceTeams = createNodeTeamSource({ dir: workspace.scope.paths.teams });
   const removable = new Set(await workspaceTeams.list());
   const names = await teams.list();
-  const executionByExpert = await executionByExpertOf(workspace);
+  const executionByExpert = executionByExpertOf(await workspaceAgentProfiles(workspace));
   return Promise.all(
     names.map(async (name): Promise<SummonListing> => {
       /*
@@ -413,17 +460,80 @@ async function teamMdListings(workspace: WorkspaceContext): Promise<readonly Sum
 }
 
 /**
- * 召唤得动的**专家**。只问包，不碰团队目录。
+ * 一份自建 Agent 档案 → 目录里的一张卡。
+ *
+ * ## 为什么它与包那一路进同一批栏位
+ *
+ * 用户的原话是「本质上就是原来的专家概念」（`topos-agent-identity` 的提案）。自建
+ * 那一侧此前在目录里一格身份数据都没有，于是同一张目录上随仓的有脸、有擅长领域、
+ * 有开场白，自己建的只有一个字母块——**而这个区别对用户没有任何意义**。
+ * 因此这里不另造一批平行的栏，走的是 `displayOf` 那一份（连回退都同一条）。
+ *
+ * **`lead` 取的是 `expert` 不是 `id`**：这一栏的语义是"被召唤之后说话的那一位的
+ * agent 名"，而自建 Agent 派出去时用的正是 `profile.expert`
+ * （`work-runtime.ts` / `run-wiring-team.ts` 两处查档案都按它）。取成 `id` 的后果
+ * 不是报错，是 `avatarsByAgentOf` 那张「agent 名 → 头像」的表对不上号——
+ * 转录里那几条子代理行于是永远画兜底图标。
+ *
+ * **`members` / `skills` 恒是空表**：一位自建 Agent 没有成员，也没有自带技能目录。
+ *
+ * **不给 `removable`**：删自建 Agent 走的是「Agent」页上那条 `agent.remove`
+ * （它还要连带清掉那份专家资产、并挡住仍被小队引用的那些）。在这里标成可删，
+ * `summon.remove` 会拿 `source === 'package'` 那一支去卸一个并不存在的插件。
+ */
+function agentProfileListingOf(workspace: WorkspaceContext, profile: AgentProfile): SummonListing {
+  return {
+    kind: 'expert',
+    id: profile.id,
+    lead: profile.expert,
+    ...displayOf({
+      description: profile.description,
+      displayName: profile.displayName,
+      tags: profile.tags,
+      quickPrompts: profile.quickPrompts,
+    }),
+    members: Object.freeze([]),
+    skills: Object.freeze([]),
+    source: 'package',
+    workspaceId: workspace.workspaceId,
+    /*
+     * **档案里那条路径相对的是档案目录**（`avatars/<id>.<ext>`，见 `AgentProfile.avatar`），
+     * 而这一栏相对的是工作区目录——差的正是 `agents/` 这一层。补在这里而不是让界面
+     * 去拼：拼的那一侧手里没有"档案住在哪个子目录"这个事实，猜出来的路径取不到图时
+     * 与"没设头像"在屏幕上完全同形。
+     */
+    ...(profile.avatar === undefined ? {} : { avatar: `agents/${profile.avatar}` }),
+  };
+}
+
+/**
+ * 召唤得动的**专家**：随仓 / 随插件的包，加上这个工作区里自建的那些。不碰团队目录。
  *
  * 分成两问不是为了省一次 `readdir`：`assertSummonable` 校验一位专家时去扫团队目录，
  * 会让「工作区里有一份写坏的 `TEAM.md`」变成「召唤不了任何专家」——两件毫无关系的
  * 事被绑在一起，而报错信息只会说后者。
+ *
+ * **同一个 id 只出现一次，包那一份赢**，与专家团那一路逐字同一条：同名的两张卡
+ * 召唤出来是同一个引用（`summon.select` 认的就是 id），用户没有任何办法判断该点哪张。
  */
-export async function summonableExperts(host: ToposHost): Promise<readonly SummonListing[]> {
-  const packages = await kernelExpertPackagesOf(host);
-  return Object.freeze(
-    packages.map((one) => listingOf(host, one)).filter((one) => one.kind === 'expert'),
-  );
+export async function summonableExperts(
+  host: ToposHost,
+  workspace: WorkspaceContext,
+): Promise<readonly SummonListing[]> {
+  const [packages, profiles] = await Promise.all([
+    kernelExpertPackagesOf(host),
+    workspaceAgentProfiles(workspace),
+  ]);
+  const fromPackages = packages
+    .map((one) => listingOf(host, one))
+    .filter((one) => one.kind === 'expert');
+  const covered = new Set(fromPackages.map((one) => one.id));
+  return Object.freeze([
+    ...fromPackages,
+    ...profiles
+      .filter((one) => !covered.has(one.id))
+      .map((one) => agentProfileListingOf(workspace, one)),
+  ]);
 }
 
 /** 召唤得动的**专家团**：包里的那种在前，`TEAM.md` 那种在后。 */
@@ -459,7 +569,7 @@ export async function listSummonable(
   workspace: WorkspaceContext,
 ): Promise<SummonCatalog> {
   const [experts, teams] = await Promise.all([
-    summonableExperts(host),
+    summonableExperts(host, workspace),
     summonableTeams(host, workspace),
   ]);
   return Object.freeze({ experts, teams });
@@ -554,7 +664,9 @@ export async function assertSummonable(
   ref: SummonRef,
 ): Promise<void> {
   const bucket =
-    ref.kind === 'expert' ? await summonableExperts(host) : await summonableTeams(host, workspace);
+    ref.kind === 'expert'
+      ? await summonableExperts(host, workspace)
+      : await summonableTeams(host, workspace);
   if (bucket.some((one) => one.id === ref.id)) {
     return;
   }

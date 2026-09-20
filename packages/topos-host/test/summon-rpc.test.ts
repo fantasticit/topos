@@ -453,3 +453,166 @@ it('存量旧名档案读不动时，召唤目录照常取得出来', async () =
     expect((listed.teams as readonly unknown[]).length).toBeGreaterThan(0);
   });
 });
+
+/**
+ * **自建 Agent 与随仓专家在召唤目录里是同一种东西**（`topos-agent-identity` ux-03）。
+ *
+ * 此前工作区里自建的那些**一条都不在 `summon.list` 上**：同一张目录页上随仓的有脸、
+ * 有擅长领域、有开场白，自己建的压根不出现——而用户的原话是「本质上就是原来的专家
+ * 概念」。这一组守的是那三格身份数据从档案一路走到清单，以及**头像那一栏说得出
+ * 它相对的是工作区还是包根**（D3：`summon.avatar` 按给没给 `id` 分叉，界面要据此
+ * 决定传哪一个；说不出的后果是自建头像恒取不到，而取不到与"没设头像"在屏幕上同形）。
+ */
+async function writeProfile(
+  workspace: WorkspaceContext,
+  profile: Record<string, unknown>,
+): Promise<void> {
+  await workspace.process.docs.write(
+    path.join(workspace.scope.paths.dir, 'agents', `${String(profile.id)}.json`),
+    JSON.stringify(profile),
+  );
+}
+
+function expertsOf(listed: Record<string, unknown>): Record<string, unknown>[] {
+  return listed.experts as Record<string, unknown>[];
+}
+
+const BACKEND_ARCHITECT = {
+  id: 'ws-backend-architect',
+  displayName: '后端架构师',
+  description: '深耕分布式系统和高并发架构，擅长将复杂业务转化为优雅技术方案',
+  instructions: '先给方案再动手。',
+  expert: 'backend-expert',
+  tools: [],
+  runtime: { kind: 'topos' },
+  avatar: 'avatars/ws-backend-architect.png',
+  tags: ['后端架构', '微服务'],
+  quickPrompts: ['优化数据库架构和查询性能', '制定微服务拆分和服务治理方案'],
+};
+
+describe('召唤目录：自建 Agent', () => {
+  it('自建 Agent 进专家那一栏，身份三格与头像一起带出来', async () => {
+    await withSession(async (host, workspace) => {
+      await writeProfile(workspace, BACKEND_ARCHITECT);
+
+      const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));
+      const card = expertsOf(listed).find((one) => one.id === 'ws-backend-architect');
+
+      expect(card).toMatchObject({
+        kind: 'expert',
+        /*
+         * **`lead` 是派活时用的那个专家名，不是档案标识。** 取成 `id` 不会报错，
+         * 只会让「agent 名 → 头像」那张表（界面的 `avatarsByAgentOf`）对不上号，
+         * 于是转录里那几条子代理行永远画兜底图标。
+         */
+        lead: 'backend-expert',
+        displayName: '后端架构师',
+        displayDescription: '深耕分布式系统和高并发架构，擅长将复杂业务转化为优雅技术方案',
+        tags: ['后端架构', '微服务'],
+        quickPrompts: ['优化数据库架构和查询性能', '制定微服务拆分和服务治理方案'],
+        /*
+         * **档案里写的是 `avatars/<id>.png`（相对档案目录），清单里必须多一层
+         * `agents/`**：读那一侧（`readWorkspaceAvatar`）是相对工作区目录解析的。
+         * 差这一层的后果是一条读不到的路径，而它与"没设头像"在屏幕上同形。
+         */
+        avatar: 'agents/avatars/ws-backend-architect.png',
+        workspaceId: 'w1',
+      });
+      /*
+       * **不许标成可删。** `summon.remove` 对 `source: 'package'` 的那一支去卸提供方
+       * 插件，而自建 Agent 没有插件；删它走的是「Agent」页那条 `agent.remove`
+       * （它还要连带清掉那份专家资产、挡住仍被小队引用的那些）。
+       */
+      expect(card?.removable).toBeUndefined();
+    });
+  });
+
+  it('没设头像时不给 avatar 这个键——不许猜一条约定路径', async () => {
+    await withSession(async (host, workspace) => {
+      const bare = { ...BACKEND_ARCHITECT, id: 'plain-agent', expert: 'plain-agent' };
+      delete (bare as Record<string, unknown>).avatar;
+      delete (bare as Record<string, unknown>).tags;
+      delete (bare as Record<string, unknown>).quickPrompts;
+      await writeProfile(workspace, bare);
+
+      const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));
+      const card = expertsOf(listed).find((one) => one.id === 'plain-agent');
+
+      /*
+       * 猜一条 `agents/avatars/plain-agent.png` 出来，界面会去取一张不存在的图——
+       * 而「没设头像」与「设了但文件丢了」从此分不开。三格都空的那一条仍然在表上，
+       * 且 `tags` / `quickPrompts` 仍是空表（界面按长度决定画不画那两节）。
+       */
+      expect(card).toMatchObject({ id: 'plain-agent', tags: [], quickPrompts: [] });
+      expect(card === undefined ? 'missing' : 'avatar' in card).toBe(false);
+      /* 没头像的那一条也不该多出一个「这是自建的」以外的标记：`workspaceId` 照常在。 */
+      expect(card?.workspaceId).toBe('w1');
+    });
+  });
+
+  it('档案与随仓包同名时包那一份赢，目录里只出现一张卡', async () => {
+    await withSession(async (host, workspace) => {
+      await writeProfile(workspace, {
+        ...BACKEND_ARCHITECT,
+        id: 'ui-designer',
+        expert: 'ui-designer',
+        displayName: '我自己写的同名档案',
+      });
+
+      const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));
+      const matched = expertsOf(listed).filter((one) => one.id === 'ui-designer');
+
+      /*
+       * 两张同名的卡召唤出来是同一个引用（`summon.select` 认的就是 id），用户没有
+       * 任何办法判断该点哪一张。包那一份赢，与专家团那一路逐字同一条裁决。
+       */
+      expect(matched).toHaveLength(1);
+      expect(matched[0]?.workspaceId).toBeUndefined();
+      expect(matched[0]?.skills).toEqual(expect.arrayContaining(['ui-designer/impeccable']));
+    });
+  });
+
+  it('随仓专家那一侧一个字没变：没有 workspaceId，头像仍相对包根', async () => {
+    await withSession(async (host, workspace) => {
+      await writeProfile(workspace, BACKEND_ARCHITECT);
+
+      const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));
+      const packaged = expertsOf(listed).find((one) => one.id === 'ui-designer');
+
+      /*
+       * 这一条守的是"加了一路不许动另一路"：`workspaceId` 一旦无条件填上，
+       * 界面会拿工作区那条路去取包里的图，41 张随仓头像同时消失。
+       */
+      expect(packaged?.workspaceId).toBeUndefined();
+      expect(String(packaged?.avatar ?? '')).not.toContain('agents/');
+    });
+  });
+
+  /**
+   * **召唤得动，与随仓那些一视同仁。**
+   *
+   * 这一条只守**目录与落盘**那一半：进不进得了清单、落盘的引用是不是它自己的标识。
+   * 另一半（召唤之后模型面上真的换成了它的人格）由
+   * `summon-workspace-agent.test.ts` 守着——那条走的是真运行。
+   */
+  it('自建 Agent 召唤得下去，落盘的引用就是它自己的标识', async () => {
+    await withSession(async (host, workspace) => {
+      await writeProfile(workspace, BACKEND_ARCHITECT);
+
+      const selected = resultOf(
+        await call(host, 'summon.select', {
+          workspaceId: 'w1',
+          sessionId: 's1',
+          kind: 'expert',
+          id: 'ws-backend-architect',
+        }),
+      );
+
+      expect(selected).toEqual({ summoned: { kind: 'expert', id: 'ws-backend-architect' } });
+      expect(await readSessionSummon(workspace, 's1', host.env)).toEqual({
+        kind: 'expert',
+        id: 'ws-backend-architect',
+      });
+    });
+  });
+});

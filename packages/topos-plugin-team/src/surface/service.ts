@@ -1,7 +1,7 @@
 import type { HostBridge } from '@topos/ui/rpc.js';
 
 import type { AgentProfile } from '../agent-profile.js';
-import type { CollaborationService, TeamDraft } from './model.js';
+import type { AvatarUpload, CollaborationService, TeamDraft } from './model.js';
 
 function recordOf(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
@@ -47,6 +47,18 @@ export function createCollaborationService(bridge: HostBridge | undefined): Coll
         throw new Error(`无法读取 Agent 小队 ${name} 的配置。请刷新目录后重试。`);
       }
       return config as TeamDraft;
+    },
+    /*
+     * **回的是宿主算出来的那条路径，不在这里拼。** 后缀由宿主按 media type 定
+     * （`avatar-upload.ts`），界面自己拼一个 `.png` 会在用户传 webp 时指向一张不存在的图。
+     */
+    async uploadAgentAvatar(workspaceId, id, file: AvatarUpload) {
+      const saved = recordOf(await call('agent.avatar', { workspaceId, id, ...file })).avatar;
+      return typeof saved === 'string' ? saved : '';
+    },
+    async uploadTeamAvatar(workspaceId, name, file: AvatarUpload) {
+      const saved = recordOf(await call('team.avatar', { workspaceId, name, ...file })).avatar;
+      return typeof saved === 'string' ? saved : '';
     },
     async removeTeam(workspaceId, name) {
       await call('summon.remove', { workspaceId, kind: 'team', id: name });

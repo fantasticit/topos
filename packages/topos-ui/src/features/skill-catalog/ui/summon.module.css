@@ -98,6 +98,12 @@
   color: hsl(var(--tone));
 }
 
+.avatar [data-agent-avatar] {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 .copy {
   min-width: 0;
   display: flex;
@@ -281,6 +287,24 @@
   color: hsl(var(--tone));
 }
 
+/*
+ * **没设头像时这一格画的是名字首字**（`topos-agent-identity` D5）。
+ *
+ * 三处槽各给一个字号，而不是让字跟着容器继承正文字号：槽是 40 / 48 / 28 三种见方，
+ * 同一个字号在最小那一只里贴边、在最大那一只里像一粒灰。字重比正文重一档，
+ * 因为它是一处标记而不是一句话。
+ *
+ * 选择器挂在 `[data-agent-avatar]` 这个**本仓自己声明的钩子**上，不是那个组件的类名
+ * ——类名是它的内部形态，而这一格是它对外的约定（`rules/ux-design-principles.md`
+ * §4.5：不要写依赖别人内部结构的选择器）。兜底图标那一支也会命中，而一个字号对
+ * 一枚 svg 不起作用。
+ */
+.cardAvatar [data-agent-avatar] {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 .cardProfession {
   display: block;
   font-size: var(--fs-sm);
@@ -349,6 +373,12 @@
   border-radius: var(--radius-panel);
   background: hsl(var(--tone) / 0.14);
   color: hsl(var(--tone));
+}
+
+.detailAvatar [data-agent-avatar] {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .section {

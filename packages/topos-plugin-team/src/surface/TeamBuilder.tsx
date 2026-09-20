@@ -3,7 +3,15 @@ import { ArrowRight, DotsSixVertical, Plus, Trash } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react';
 
 import { AgentFace } from './AgentBadge.js';
-import type { TeamDraft } from './model.js';
+import {
+  AvatarField,
+  CatalogSectionHead,
+  PromptRows,
+  promptRowsOf,
+  promptTextsOf,
+  type PromptRow,
+} from './AvatarField.js';
+import type { AvatarUpload, TeamDraft } from './model.js';
 import type { LocalAgentProvider } from '../agent-profile.js';
 import { StateSwitch } from './StateSwitch.js';
 import styles from './collaboration-pane.module.css';
@@ -31,77 +39,6 @@ function teamIdOf(name: string): string {
     hash = (hash * 31 + (char.codePointAt(0) ?? 0)) | 0;
   }
   return `team-${Math.abs(hash).toString(36)}`;
-}
-
-/**
- * 表上那几条示例问题各自的一行。**键不是下标**：下标当键的话，删掉第一行之后
- * React 会把第二行的 DOM 当成第一行复用，光标与输入法组合串位；这里的键在
- * 「添加一条」时发一次，此后跟着那一行走。
- */
-interface PromptRow {
-  readonly key: string;
-  readonly text: string;
-}
-
-let promptSeq = 0;
-
-function promptRowsOf(texts: readonly string[]): readonly PromptRow[] {
-  return texts.map((text) => ({ key: `prompt-${(promptSeq += 1)}`, text }));
-}
-
-/**
- * 「试试这样问我」那一格（`topos-agent-squad-ux` UX-03）。
- *
- * **它不是标签输入**：那几句是句子——带逗号、带问号、十几二十个字。标签控件把回车
- * 当分隔符、把长句挤成一枚挤扁的 chip，而用户要的是「一条一行，看得清、删得掉」。
- * 隔壁「擅长领域」仍是标签：短词、可枚举，那一格标签是对的。
- *
- * **这里不过滤空行**：空与不空要到保存那一刻才判（`TEAM.md` 那一侧「空表与没写不是
- * 一回事」）。边打字边把空行抽走的话，用户点完「添加一条」还没来得及打字，那一行就
- * 没了。
- */
-function PromptRows(props: {
-  readonly rows: readonly PromptRow[];
-  readonly onChange: (rows: readonly PromptRow[]) => void;
-}) {
-  return (
-    <div className={styles.promptRows}>
-      {props.rows.map((row, index) => (
-        <div className={styles.promptRow} data-team-prompt-row={index + 1} key={row.key}>
-          <Input
-            aria-label={`第 ${index + 1} 条示例问题`}
-            value={row.text}
-            placeholder="写一句用户可能会问的话"
-            onChange={(event) => {
-              props.onChange(
-                props.rows.map((one) =>
-                  one.key === row.key ? { key: one.key, text: event.target.value } : one,
-                ),
-              );
-            }}
-          />
-          <Button
-            type="text"
-            aria-label={`删除第 ${index + 1} 条示例问题`}
-            icon={<Trash size={14} />}
-            onClick={() => {
-              props.onChange(props.rows.filter((one) => one.key !== row.key));
-            }}
-          />
-        </div>
-      ))}
-      <Button
-        type="dashed"
-        aria-label="添加一条示例问题"
-        icon={<Plus size={14} />}
-        onClick={() => {
-          props.onChange([...props.rows, ...promptRowsOf([''])]);
-        }}
-      >
-        添加一条
-      </Button>
-    </div>
-  );
 }
 
 function MemberRoleControl(props: {
@@ -136,6 +73,13 @@ export function TeamBuilder(props: {
   readonly agents: readonly AgentChoice[];
   readonly initial?: TeamDraft | undefined;
   readonly workspaceName: string;
+  /**
+   * 把一张头像交给宿主，回的是要写进这份配置的那条相对路径（`avatar.<ext>`）。
+   *
+   * **可选，而且不给就不摆那两条链接**（`rules/ux-design-principles.md` §5.4）：
+   * 摆一个点了没反应的入口比不摆更糟。这是一次明确的降级，不是错误。
+   */
+  readonly uploadAvatar?: ((name: string, file: AvatarUpload) => Promise<string>) | undefined;
   readonly onClose: () => void;
   readonly onSave: (draft: TeamDraft) => Promise<void>;
 }) {
@@ -150,6 +94,7 @@ export function TeamBuilder(props: {
    * 这三格是给要不要带上它的人读的。
    */
   const [blurb, setBlurb] = useState(initial?.displayDescription ?? '');
+  const [avatar, setAvatar] = useState(initial?.avatar);
   const [tags, setTags] = useState<readonly string[]>(initial?.tags ?? []);
   const [prompts, setPrompts] = useState<readonly PromptRow[]>(() =>
     promptRowsOf(initial?.quickPrompts ?? []),
@@ -191,14 +136,11 @@ export function TeamBuilder(props: {
     setSaving(true);
     setError('');
     /*
-     * **两级闸**（`topos-agent-squad-ux` D4）：先逐行 `trim` 把空行滤掉——多行输入
-     * 天生会留下空行（点了「添加一条」没写、或把一条清空了没删），原样交上去，
-     * 写回盘上就多出几行空的，而它们此后每一次往返都在；滤完一条不剩时**整栏缺席**
-     * 而不是交一份空表，`TEAM.md` 那一侧空表与没写不是一回事。
+     * **两级闸**（`topos-agent-squad-ux` D4）：先逐行 `trim` 把空行滤掉
+     * （`promptTextsOf`），滤完一条不剩时**整栏缺席**而不是交一份空表——
+     * `TEAM.md` 那一侧空表与没写不是一回事。
      */
-    const quickPrompts = prompts.flatMap((row) =>
-      row.text.trim() === '' ? [] : [row.text.trim()],
-    );
+    const quickPrompts = promptTextsOf(prompts);
     try {
       await props.onSave({
         name: initial?.name ?? teamIdOf(displayName),
@@ -211,6 +153,7 @@ export function TeamBuilder(props: {
          * 几行空的，而它们此后每一次往返都在。
          */
         ...(blurb.trim() === '' ? {} : { displayDescription: blurb.trim() }),
+        ...(avatar === undefined ? {} : { avatar }),
         ...(tags.length === 0 ? {} : { tags: [...tags] }),
         ...(quickPrompts.length === 0 ? {} : { quickPrompts }),
         leader,
@@ -226,6 +169,18 @@ export function TeamBuilder(props: {
     }
   };
 
+  /**
+   * 这张头像归哪支小队。**编辑时钉在原来的队名上**，不跟着改名走——跟着走的后果是
+   * 同一支队在工作区里留下两个目录，而旧的那个没有任何一处说得出它是谁的。
+   */
+  const teamName = initial?.name ?? (displayName.trim() === '' ? undefined : teamIdOf(displayName));
+  const upload = props.uploadAvatar;
+  const nameField = (
+    <label>
+      名称
+      <Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
+    </label>
+  );
   return (
     <section
       className={`${styles.view} ${styles.builderView}`}
@@ -261,10 +216,23 @@ export function TeamBuilder(props: {
          */}
         <div className={styles.teamInfo}>
           <h3>基本信息</h3>
-          <label>
-            名称
-            <Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
-          </label>
+          {/*
+           * **头像与名称并排**（`topos-agent-identity` D6），与自定义 Agent 那张表
+           * 同一形态。接不上上传口时只剩名称那一格——见 `uploadAvatar` 上那段。
+           */}
+          {upload === undefined ? (
+            nameField
+          ) : (
+            <AvatarField
+              name={displayName}
+              identity={teamName}
+              avatar={avatar}
+              onUpload={upload}
+              onChange={setAvatar}
+            >
+              {nameField}
+            </AvatarField>
+          )}
           <label>
             协作目标
             <Input.TextArea
@@ -284,7 +252,7 @@ export function TeamBuilder(props: {
             </div>
             <StateSwitch label="允许执行成员修改文件" checked={writable} onChange={setWritable} />
           </div>
-          <h3 className={styles.teamInfoSection}>目录展示</h3>
+          <CatalogSectionHead />
           <label>
             能力介绍
             <Input.TextArea

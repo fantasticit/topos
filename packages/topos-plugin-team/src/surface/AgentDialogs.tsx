@@ -1,8 +1,10 @@
-import { Alert, Button, Input, Select } from 'antd';
+import { Alert, Button, Input, Select, Tag } from 'antd';
 import { Check, Cloud } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { AppModal } from '@topos/ui/shared/ui/AppOverlay.js';
 
+import type { AgentProfile, LocalAgentProvider } from '../agent-profile.js';
+import { AgentFace } from './AgentBadge.js';
 import { idOf } from './agent-form.js';
 import type { CollaborationService } from './model.js';
 import styles from './collaboration-pane.module.css';
@@ -205,5 +207,129 @@ function RemoteAgentForm(props: {
         </aside>
       </div>
     </section>
+  );
+}
+
+/**
+ * 一位自建 Agent 的**脸**，详情弹窗头上那一枚（48px 的槽）。
+ *
+ * **按专家名去目录那张表里取那张图，没有就落回既有的退化**（D5）：`AgentAvatar` 取不到
+ * 字节时画兜底图形，本机命令行那几家再退一档到自己的品牌标志。**目录卡与这里都不摆
+ * 「未设头像」那种标记**——那是给缺省态摆标记（`rules/ux-design-principles.md`），
+ * 而"这一位没有头像"这件事用户不需要被告知：他看到的那一枚本身就是答案。
+ *
+ * 引用**不从外面递进来**：自建那一路的头像相对的是工作区而不是包根，合成规则只住在
+ * `summon-catalog.ts` 一处。这里认的是那张表的键——一个专家名，与转录、名单那几处同一个。
+ *
+ * **品牌标志那一支不垫语义色底**（与 `AgentBadge` 同一条）：标志自带颜色，再垫一层
+ * 就是两层色抢同一处，所以 `data-face="brand"` 时底换成中性灰。
+ */
+function AgentDetailFace(props: {
+  readonly id: string;
+  readonly name: string;
+  readonly runtime: string;
+  readonly provider?: LocalAgentProvider | undefined;
+}) {
+  /*
+   * **走 `AgentFace`，不在这里再判一次。** 这里原本是那套三档判定
+   * （自设头像 → 品牌标志 → 名字首字）的**第三份独立实现**，结果是目录行退到字母、
+   * 弹窗头退到通用图标——同一位 Agent 在相隔一次点击的两屏上两张脸，
+   * 而当时的用例拦不住它（守的那条只测了设过头像的情形）。
+   * 这一格只换尺寸与槽位，判定一个字不重复（`topos-agent-identity` D8）。
+   */
+  return (
+    <AgentFace
+      id={props.id}
+      name={props.name}
+      runtime={props.runtime}
+      className={styles.detailFace}
+      size={22}
+      {...(props.provider === undefined ? {} : { provider: props.provider })}
+    />
+  );
+}
+
+/**
+ * **一位自建 Agent 的详情**（`topos-agent-identity` UX-02）：头像与名称并排、一枚运行
+ * 环境徽标，下面「能力介绍」「擅长领域」「试试这样问我」三节。
+ *
+ * ## 空的那一节整节不画
+ *
+ * 三格身份数据都是可选的（D1），而空着的一节在屏幕上不是"信息少一点"，是**一个
+ * 看起来坏掉的区块**——一个标题下面什么都没有，用户读不出那是"没填"还是"没读出来"。
+ * 这与召唤目录那张卡是同一条闸。
+ *
+ * ## 「试试这样问我」在这里**不是按钮**
+ *
+ * 召唤目录那一份点下去会新建任务并把这句话带进去，而这一档是 Agent 管理页——
+ * 它手里没有那条路。摆一排点了没反应的钮比不摆更糟，所以这里只是样例，按纯文本摆。
+ * 哪天这一档真接上了召唤，连同那条通栏一起补。
+ */
+export function AgentDetailDialog(props: {
+  readonly profile: AgentProfile;
+  /** 运行环境那一句，由目录那一侧算好递进来——两处不会各算一遍然后漂走。 */
+  readonly runtimeLabel: string;
+  readonly onClose: () => void;
+}) {
+  const { profile } = props;
+  const tags = profile.tags ?? [];
+  const prompts = profile.quickPrompts ?? [];
+  return (
+    <AppModal open centered width={640} footer={null} title={null} onCancel={props.onClose}>
+      <div className={styles.agentDetail} data-agent-detail={profile.id}>
+        <div className={styles.detailHead}>
+          <AgentDetailFace
+            id={profile.expert}
+            name={profile.displayName}
+            runtime={profile.runtime.kind}
+            {...(profile.runtime.kind === 'local-cli'
+              ? { provider: profile.runtime.provider }
+              : {})}
+          />
+          <span className={styles.detailCopy}>
+            <span className={styles.detailName}>
+              {profile.displayName}
+              <Tag
+                className={styles.originTag ?? ''}
+                data-agent-detail-runtime={profile.runtime.kind}
+              >
+                {props.runtimeLabel}
+              </Tag>
+            </span>
+            <span className={styles.detailFrom}>本工作区自建</span>
+          </span>
+        </div>
+        {profile.description.trim() === '' ? null : (
+          <section className={styles.detailSection} data-agent-detail-section="blurb">
+            <span className={styles.detailLabel}>能力介绍</span>
+            <p data-agent-blurb="true">{profile.description}</p>
+          </section>
+        )}
+        {tags.length === 0 ? null : (
+          <section className={styles.detailSection} data-agent-detail-section="tags">
+            <span className={styles.detailLabel}>擅长领域</span>
+            <div className={styles.agentTags}>
+              {tags.map((tag) => (
+                <span key={tag} className={styles.agentTag} data-agent-tag="true">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
+        {prompts.length === 0 ? null : (
+          <section className={styles.detailSection} data-agent-detail-section="prompts">
+            <span className={styles.detailLabel}>试试这样问我</span>
+            <div className={styles.promptList}>
+              {prompts.map((prompt) => (
+                <span key={prompt} className={styles.promptItem} data-agent-prompt="true">
+                  {prompt}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </AppModal>
   );
 }

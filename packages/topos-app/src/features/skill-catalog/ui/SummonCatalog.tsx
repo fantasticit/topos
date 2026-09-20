@@ -20,6 +20,7 @@ import {
   summonTagsOf,
   type SummonCard,
 } from '../model/summon-catalog.js';
+import { cardFaceOf } from '@topos/ui/features/skill-catalog/ui/summon-face.js';
 import { SummonDetail } from './SummonDetail.js';
 import styles from './summon.module.css';
 
@@ -272,6 +273,7 @@ function SummonCardTile(props: {
         <AgentAvatar
           {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
           icon={card.kind === 'team' ? 'users-round' : 'bot'}
+          fallback={cardFaceOf(card)}
           size={18}
           fill
         />

@@ -15,13 +15,21 @@ import type { AgentRuntimeOption } from '@topos/ui/surface.js';
 import { effortsFor, type AgentEffort } from '../agent-effort.js';
 import type { AgentAccess, AgentProfile } from '../agent-profile.js';
 import {
+  AvatarField,
+  CatalogSectionHead,
+  PromptRows,
+  promptRowsOf,
+  promptTextsOf,
+  type PromptRow,
+} from './AvatarField.js';
+import {
   runtimeChoicesOf,
   runtimeHintOf,
   runtimeKeyOf,
   TOPOS_RUNTIME,
 } from './agent-runtime-choices.js';
 import { idOf } from './agent-form.js';
-import type { CollaborationService } from './model.js';
+import type { AvatarUpload, CollaborationService } from './model.js';
 import { StateSwitch } from './StateSwitch.js';
 import styles from './collaboration-pane.module.css';
 
@@ -87,6 +95,44 @@ function accessHintOf(overridable: boolean, access: AgentAccess): string {
     : '默认档：文件读写按上面的目录范围，命令类调用仍受命令行自身的权限模型限制。';
 }
 
+/**
+ * 身份那三格 → 写进档案的那三个键（`topos-agent-identity` D1）。
+ *
+ * **留空与空表都不写这个键**：交一份空表上去，盘上那份 JSON 里就多出几行空的，
+ * 而它们此后每一次往返都在——"没写过"与"写了又清空"在读的那一侧本来就不该是两件事。
+ *
+ * 与 {@link overridesOf} 同一个理由抽成纯函数：这几条"什么时候写、什么时候不写"是这张
+ * 表最容易写错的地方，而留在组件里它们只能靠渲染一次表单去断言。
+ */
+function identityOf(input: {
+  readonly avatar: string | undefined;
+  readonly tags: readonly string[];
+  readonly prompts: readonly PromptRow[];
+}): Partial<AgentProfile> {
+  const quickPrompts = promptTextsOf(input.prompts);
+  return {
+    ...(input.avatar === undefined ? {} : { avatar: input.avatar }),
+    ...(input.tags.length === 0 ? {} : { tags: [...input.tags] }),
+    ...(quickPrompts.length === 0 ? {} : { quickPrompts }),
+  };
+}
+
+/**
+ * 这张头像归哪一位。
+ *
+ * **编辑既有的一位时钉在原来的标识上**，不跟着改名走——跟着走的后果是同一位在工作区里
+ * 留下两张图，而旧的那张没有任何一处说得出它是谁的。
+ *
+ * **名称还没填时回 `undefined`**：标识是从名称派生的，先传的后果是一张归属不明的图。
+ */
+function ownerOf(initial: AgentProfile | undefined, name: string): string | undefined {
+  const id = initial?.id;
+  if (id !== undefined) {
+    return id;
+  }
+  return name.trim() === '' ? undefined : idOf(name);
+}
+
 /** 一行一个目录。**空行与首尾空白丢掉**：用户换行时按回车留下的空行不是一个目录。 */
 function dirList(text: string): readonly string[] {
   return text
@@ -123,6 +169,19 @@ export function AgentEditorView(props: {
   );
   const [name, setName] = useState(initial?.displayName ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
+  /*
+   * **身份那三格**（`topos-agent-identity` D1）。它们决定这一位在「/」召唤目录与详情里
+   * 怎么被读到，与上半那几格是两件事：上半回答"它是什么、怎么干活"。
+   *
+   * **「能力介绍」不在这里**：`AgentProfile` 上给人读的那一句就是 `description`
+   * （表单上的「主要职责」），宿主保存时把它同时写成专家档案的 `description` 与
+   * `displayDescription`（`agent-rpc.ts`）。再摆一格是同一件事问两遍。
+   */
+  const [avatar, setAvatar] = useState(initial?.avatar);
+  const [tags, setTags] = useState<readonly string[]>(initial?.tags ?? []);
+  const [prompts, setPrompts] = useState<readonly PromptRow[]>(() =>
+    promptRowsOf(initial?.quickPrompts ?? []),
+  );
   const [instructions, setInstructions] = useState(initial?.instructions ?? '');
   const [runtimeKey, setRuntimeKey] = useState(runtimeKeyOf(initial?.runtime));
   /**
@@ -185,6 +244,7 @@ export function AgentEditorView(props: {
         expert: initial?.expert ?? id,
         tools,
         writable: write,
+        ...identityOf({ avatar, tags, prompts }),
         ...(overridable
           ? overridesOf({ model: modelValue, effort: currentEffort, workdir, extraDirs, access })
           : {}),
@@ -198,6 +258,9 @@ export function AgentEditorView(props: {
       setBusy(false);
     }
   };
+  const agentId = ownerOf(initial, name);
+  const uploadAvatar = (id: string, file: AvatarUpload) =>
+    props.service.uploadAgentAvatar(props.workspaceId, id, file);
   return (
     <section className={`${styles.view} ${styles.builderView}`} data-collaboration-view="custom">
       <header className={styles.pageHead}>
@@ -216,10 +279,22 @@ export function AgentEditorView(props: {
       {/* 并写两个类，与组建小队那张表同一档版式（`topos-agent-runtime` D6）。 */}
       <div className={`${styles.builderGrid} ${styles.editorGrid}`} data-builder-grid="agent">
         <div className={styles.formColumn}>
-          <label>
-            显示名称
-            <Input value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
+          {/*
+           * **头像与显示名称并排**（`topos-agent-identity` D6）：详情卡上它们本来就是
+           * 并排的，表单在这里对上。与组建小队那张表同一形态。
+           */}
+          <AvatarField
+            name={name}
+            identity={agentId}
+            avatar={avatar}
+            onUpload={uploadAvatar}
+            onChange={setAvatar}
+          >
+            <label>
+              显示名称
+              <Input value={name} onChange={(event) => setName(event.target.value)} />
+            </label>
+          </AvatarField>
           <label>
             主要职责
             <Input value={description} onChange={(event) => setDescription(event.target.value)} />
@@ -334,6 +409,26 @@ export function AgentEditorView(props: {
                 onChange={(value: AgentEffort | '') => setEffort(value)}
               />
             </label>
+          </div>
+          <CatalogSectionHead />
+          {/*
+           * **自由标签，没有一张写死的候选表**——一张写死的表在第 15 个领域出现时
+           * 不会报错，只会让用户把它归进一个不对的档。输入后回车即成一枚。
+           */}
+          <label>
+            擅长领域
+            <Select
+              mode="tags"
+              aria-label="擅长领域"
+              value={[...tags]}
+              onChange={setTags}
+              open={false}
+              suffixIcon={null}
+            />
+          </label>
+          <div className={styles.promptField}>
+            <span>试试这样问我</span>
+            <PromptRows rows={prompts} onChange={setPrompts} />
           </div>
         </div>
         <aside className={styles.permissionPanel}>

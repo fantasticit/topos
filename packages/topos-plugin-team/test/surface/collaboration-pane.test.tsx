@@ -29,6 +29,8 @@ const service: CollaborationService = {
     members: [],
   })),
   removeTeam: vi.fn(async () => undefined),
+  uploadAgentAvatar: vi.fn(async () => 'avatars/x.png'),
+  uploadTeamAvatar: vi.fn(async () => 'avatar.png'),
 };
 
 describe('智能体页面', () => {

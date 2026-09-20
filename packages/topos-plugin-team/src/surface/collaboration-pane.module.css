@@ -1069,3 +1069,174 @@
   align-items: center;
   gap: 6px;
 }
+/*
+ * **名字这一下是详情的入口**（`topos-agent-identity` UX-02）。
+ *
+ * 它此前是一个 `<b>`：行里摆得下的只有名字、运行环境与一句职责，而能力介绍、
+ * 擅长领域与「试试这样问我」是用户判断"要不要用这一位"的依据，摆不下但得够得着。
+ *
+ * **外观一字不改**：按钮那一套自带的底、边与内边距全部清掉，只留一个可聚焦、
+ * 可读屏的落点——这一行的视觉重量本来就不该因为它可点而变。
+ */
+
+.agentOpen {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+}
+
+.agentOpen small {
+  color: hsl(var(--foreground) / 0.46);
+  font-weight: 400;
+}
+
+.agentOpen:hover {
+  color: hsl(var(--accent));
+}
+/*
+ * 「主要职责」那一格现在摞两层：一句职责，底下是擅长领域。**选择器带上 `.agentRow`**
+ * ——`.agentRow > span` 把这一列定成了横排居中，只写类名压不过它，而压不过的现象是
+ * 标签与职责挤在同一行上，职责被挤没。
+ */
+
+.agentRow > .agentDuty {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.agentTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.agentTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone-indigo) / 0.12);
+  color: hsl(var(--tone-indigo));
+  font-size: var(--fs-2xs);
+  line-height: 18px;
+  white-space: nowrap;
+}
+/* ── 一位自建 Agent 的详情弹窗（UX-02） ─────────────────────────── */
+
+.agentDetail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.detailHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/*
+ * 头像与名称**并排**（D6）：详情卡上它们本来就是一组，两张表单也照这个形态对齐。
+ * 这一枚比行里那个槽大一档——这是这一位在屏幕上最大的一次露面。
+ */
+
+.detailFace {
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-panel);
+  background: hsl(var(--tone-slate) / 0.18);
+  color: hsl(var(--foreground) / 0.8);
+}
+/* 品牌标志自带颜色，底换成中性灰——两层色抢同一处的理由写在 `.agentBadge` 那边。 */
+
+.detailFace[data-face='brand'] {
+  background: hsl(var(--muted));
+}
+
+.detailFace[data-tone='claude'] {
+  background: hsl(var(--tone-amber) / 0.23);
+  color: hsl(var(--tone-amber));
+}
+
+.detailFace[data-tone='codex'] {
+  background: hsl(var(--tone-teal) / 0.22);
+  color: hsl(var(--tone-teal));
+}
+
+.detailFace[data-tone='remote'] {
+  background: hsl(var(--tone-indigo) / 0.22);
+  color: hsl(var(--tone-indigo));
+}
+
+.detailCopy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detailName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.detailFrom {
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-xs);
+}
+
+.detailSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detailSection p {
+  margin: 0;
+  color: hsl(var(--foreground) / 0.8);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+
+.detailLabel {
+  color: hsl(var(--foreground) / 0.55);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+/*
+ * 「试试这样问我」在这一档**只是样例，不是按钮**：这一屏没有召唤那条路，
+ * 摆一排点了没反应的钮比不摆更糟（理由写在 `AgentDialogs.tsx` 那个组件头上）。
+ * 因此这里给的是一圈边而不是一枚钮的形状——边把三条各自框住，用户数得清是几条。
+ */
+
+.promptList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.promptItem {
+  padding: 8px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  color: hsl(var(--foreground) / 0.85);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}

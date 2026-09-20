@@ -507,6 +507,15 @@ export function CollaborationPane(props: {
               agents={agents}
               initial={editingTeam}
               workspaceName={workspaceName}
+              /*
+               * **这一行就是「Wire」那一步。** `AvatarField` 接不上上传口时整段头像入口
+               * 不出现——那条降级是对的（不摆点了没反应的按钮），但它也让"接线漏了"
+               * 与"故意不接"在屏幕上一模一样，两边的用例还都绿着。
+               * 由 `team-avatar-wire.test.tsx` 从最外层钉住。
+               */
+              uploadAvatar={(name, file) =>
+                props.service.uploadTeamAvatar(props.workspaceId, name, file)
+              }
               onClose={() => setView('teams')}
               onSave={saveTeam}
             />

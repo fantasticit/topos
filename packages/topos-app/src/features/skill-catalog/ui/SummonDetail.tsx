@@ -15,6 +15,7 @@ import {
   type SummonCard,
   type SummonPerson,
 } from '../model/summon-catalog.js';
+import { cardFaceOf, personFaceOf } from '@topos/ui/features/skill-catalog/ui/summon-face.js';
 import styles from './summon.module.css';
 
 /**
@@ -70,6 +71,7 @@ export function SummonDetail(props: {
             <AgentAvatar
               {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
               icon={card.kind === 'team' ? 'users-round' : 'bot'}
+              fallback={cardFaceOf(card)}
               size={22}
               fill
             />
@@ -181,6 +183,7 @@ function MemberRow(props: { member: SummonPerson }) {
         <AgentAvatar
           {...(member.avatar === undefined ? {} : { avatar: member.avatar })}
           icon="bot"
+          fallback={personFaceOf(member)}
           size={14}
           fill
         />

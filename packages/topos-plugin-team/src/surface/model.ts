@@ -20,12 +20,26 @@ export interface TeamDraft {
   readonly displayDescription?: string | undefined;
   readonly tags?: readonly string[] | undefined;
   readonly quickPrompts?: readonly string[] | undefined;
+  /** 头像，**相对这支小队自己的目录**（`avatar.<ext>`）。字节走 `uploadAvatar`。 */
+  readonly avatar?: string | undefined;
   readonly leader: string;
   readonly members: readonly {
     readonly name: string;
     readonly expert: string;
     readonly writable?: boolean | undefined;
   }[];
+}
+
+/**
+ * 一次头像上传的入参。**字节走 base64**：控制面是 JSON-RPC，塞不下裸字节
+ * （与 `workspace.upload` 同一条约定）。
+ *
+ * 回的是**那一侧要写进档案的相对路径**，不是绝对路径——调用方拿到它就往
+ * `AgentProfile.avatar` / `TeamDraft.avatar` 上放，不必知道它落在盘上哪儿。
+ */
+export interface AvatarUpload {
+  readonly mediaType: string;
+  readonly bytes: string;
 }
 
 export interface CollaborationService {
@@ -40,4 +54,6 @@ export interface CollaborationService {
   saveTeam(workspaceId: string, draft: TeamDraft): Promise<void>;
   readTeam(workspaceId: string, name: string): Promise<TeamDraft>;
   removeTeam(workspaceId: string, name: string): Promise<void>;
+  uploadAgentAvatar(workspaceId: string, id: string, file: AvatarUpload): Promise<string>;
+  uploadTeamAvatar(workspaceId: string, name: string, file: AvatarUpload): Promise<string>;
 }

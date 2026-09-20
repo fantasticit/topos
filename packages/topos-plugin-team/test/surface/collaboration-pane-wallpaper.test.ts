@@ -72,7 +72,14 @@ describe('协作面在壁纸档的让位', () => {
    */
   it('样式表里没有无人引用的类', () => {
     const scoped = SHEET.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/:global\([^)]*\)/gu, '');
-    const defined = new Set([...scoped.matchAll(/\.([A-Za-z][A-Za-z0-9_]*)/gu)].map((m) => m[1]));
+    /*
+     * `m[1]` 在类型上是 `string | undefined`（捕获组可能没匹配上），而这个正则的第一组
+     * 是必选的——不断言一下，下面那句 `used.has(name)` 就拿 `undefined` 去查一个
+     * `Set<string>`，`tsc` 当场拒收。这是本分支留下的一条类型欠账。
+     */
+    const defined = new Set(
+      [...scoped.matchAll(/\.([A-Za-z][A-Za-z0-9_]*)/gu)].map((m) => m[1] as string),
+    );
     const used = new Set<string>();
     for (const file of importersOf('collaboration-pane.module.css')) {
       for (const hit of file.matchAll(/styles\.([A-Za-z][A-Za-z0-9_]*)/gu)) {

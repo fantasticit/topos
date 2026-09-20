@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 
 import type { AgentProfile } from '../agent-profile.js';
 import { AgentBadge, AgentFace } from './AgentBadge.js';
+import { AgentDetailDialog } from './AgentDialogs.js';
 import type { LocalAgentProvider } from '../agent-profile.js';
 import { AgentAvatar } from '@topos/ui/agent.js';
 import { teamEditable, type CollaborationTeam } from './CollaborationPane.js';
@@ -20,6 +21,33 @@ interface AgentRow {
   readonly provider?: LocalAgentProvider | undefined;
   readonly builtin: boolean;
   readonly profile?: AgentProfile | undefined;
+  readonly tags: readonly string[];
+}
+
+/**
+ * 目录卡上那一枚脸。**用户自己传过头像就画那张图，没传才轮到既有的退化**（本机命令行
+ * 那几家退到自己的品牌标志，其余退到按标识生成的那一枚）。
+ *
+ * 头像压过品牌标志是**用户的显式选择压过约定**：他为这一位挑了一张脸，而这一行仍画着
+ * 产品标志的话，同一位在屏幕上看起来就是两位。`AgentFace` 那一份反过来——品牌优先、
+ * 头像根本轮不到（理由写在它自己的注释里，讲的是**没传头像**的那些），所以自建这一侧
+ * 在它之前先判一次。
+ *
+ * **引用从目录那张表里取，不在这里合成**：自建那一路的头像相对的是工作区而不是包根，
+ * 合成规则住在 `summon-catalog.ts` 一处（`cardAvatarOf`）。在这里照着拼第二份的话，
+ * 哪天那条规则变了，这一处不会报错——只会永远画兜底图形。**键是专家名**，与转录、
+ * 名单那几处同一个；拿档案 id 去查是查不到的，而查不到与"没设头像"在屏幕上同形。
+ */
+function AgentRowFace(props: { readonly row: AgentRow }) {
+  const { row } = props;
+  /*
+   * 「自设头像压过品牌标志」这条判定**搬进 `AgentFace` 了**（`topos-agent-identity` D8）。
+   * 它原本补在这一处，于是小队成员串与群聊头顶那一排仍旧画品牌标志——同一位 Agent
+   * 在两屏上两张脸。判定只该有一个主人。
+   */
+  return (
+    <AgentFace id={row.avatarId} name={row.name} runtime={row.runtime} provider={row.provider} />
+  );
 }
 
 function runtimeText(row: AgentRow): string {
@@ -58,6 +86,7 @@ export function AgentCatalogView(props: {
   readonly onDelete: (profile: AgentProfile) => Promise<void>;
 }) {
   const [deleting, setDeleting] = useState<AgentProfile>();
+  const [detail, setDetail] = useState<AgentRow>();
   const [busy, setBusy] = useState(false);
   const rows: readonly AgentRow[] = props.profiles.map((profile) => ({
     id: profile.id,
@@ -71,6 +100,7 @@ export function AgentCatalogView(props: {
       : {}),
     builtin: false,
     profile,
+    tags: profile.tags ?? [],
   }));
   return (
     <div data-collaboration-view="agents">
@@ -88,22 +118,39 @@ export function AgentCatalogView(props: {
           data-agent-catalog-id={row.id}
         >
           <span className={styles.agentName}>
-            <AgentFace
-              id={row.avatarId}
-              name={row.name}
-              runtime={row.runtime}
-              provider={row.provider}
-            />
-            <b>
+            <AgentRowFace row={row} />
+            {/*
+             * **名字这一下打开详情**：能力介绍、擅长领域与「试试这样问我」在行里摆不下，
+             * 而它们正是用户判断"要不要用这一位"的依据。入口只有这一个——右侧那枚「⋯」
+             * 管的是改与删，两件事不共用一个落点。
+             */}
+            <button
+              type="button"
+              className={styles.agentOpen}
+              aria-label={`${row.name} 详情`}
+              onClick={() => setDetail(row)}
+            >
               {row.name}
               <small>本工作区</small>
-            </b>
+            </button>
           </span>
           <span>
             {row.runtime === 'a2a' ? <Cloud size={14} /> : <Terminal size={14} />}
             {runtimeText(row)}
           </span>
-          <span>{row.description}</span>
+          <span className={styles.agentDuty}>
+            <span>{row.description}</span>
+            {/* **一枚都没有就整块不摆**，不是摆一行空标签位（D1 同一条纪律）。 */}
+            {row.tags.length === 0 ? null : (
+              <span className={styles.agentTags}>
+                {row.tags.map((tag) => (
+                  <span key={tag} className={styles.agentTag} data-agent-tag="true">
+                    {tag}
+                  </span>
+                ))}
+              </span>
+            )}
+          </span>
           <Tag className={styles.statusTag ?? ''} color="success">
             可用
           </Tag>
@@ -146,6 +193,17 @@ export function AgentCatalogView(props: {
           这个工作区还没有自建 Agent。先配置一个 Agent 运行时，再添加 Agent。
         </div>
       ) : null}
+      {/*
+       * **详情摆的是这一行的快照**：运行环境那一句已经在行上算过一遍，弹窗再算一遍
+       * 就是同一件事两处各答一次，而两次必然漂走。
+       */}
+      {detail?.profile === undefined ? null : (
+        <AgentDetailDialog
+          profile={detail.profile}
+          runtimeLabel={runtimeText(detail)}
+          onClose={() => setDetail(undefined)}
+        />
+      )}
       <Modal
         title={`删除 ${deleting?.displayName ?? 'Agent'}？`}
         open={deleting !== undefined}

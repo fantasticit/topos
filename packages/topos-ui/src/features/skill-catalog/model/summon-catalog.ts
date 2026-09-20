@@ -77,12 +77,22 @@ export interface SummonCard {
   readonly quickPrompts?: readonly string[] | undefined;
   readonly category?: string | undefined;
   /**
-   * 这个包的头像，**相对包根**（宿主 `SummonListing.avatar`）。
+   * 这一条的头像路径（宿主 `SummonListing.avatar`）。**相对谁由 `workspaceId` 定**：
+   * 缺席即相对包根（`avatars/expert.png`），给了即相对那个工作区的目录
+   * （`agents/avatars/<id>.png`）。
    *
    * 出的是路径不是字节：那 41 张图共 10 MB，随清单发就是每开一次选择器推十几兆。
    * 字节按需单取，见 `avatar-source.ts`。**缺席即没有**，界面退到兜底图标。
    */
   readonly avatar?: string | undefined;
+  /**
+   * **这一条住在哪个工作区**（用户自建的那些）。缺席＝随仓 / 随插件来的包。
+   *
+   * 整段理由在宿主那一栏上（`SummonListing.workspaceId`）。这里只记它的**消费点**：
+   * `cardAvatarOf` 据它决定合成哪一种头像引用，而那正是界面唯一需要分清两种来源的
+   * 地方——判据只在那一处，不许渗进每个渲染点。
+   */
+  readonly workspaceId?: string | undefined;
   /** agent 名 → 那一位的人名、职业与头像。**清单没提的那位没有这一行**，不是一行空值。 */
   readonly people?: Readonly<Record<string, RawPerson>>;
 }
@@ -262,6 +272,7 @@ function cardOf(raw: unknown, kind: SummonKind): SummonCard | undefined {
       : { quickPrompts: optionalListOf(item.quickPrompts) }),
     ...(textOf(item.category) === undefined ? {} : { category: textOf(item.category) }),
     ...(textOf(item.avatar) === undefined ? {} : { avatar: textOf(item.avatar) }),
+    ...(textOf(item.workspaceId) === undefined ? {} : { workspaceId: textOf(item.workspaceId) }),
     ...(table === undefined ? {} : { people: table }),
   };
 }
@@ -428,12 +439,47 @@ export function sameSummon(left: SummonRef | null, right: SummonRef | null): boo
 }
 
 /**
+ * **工作区那一路的头像引用，在 `AvatarRef.id` 上的写法。**
+ *
+ * `AvatarRef` 只有 `{ id, path }` 两格，而 `id` 的语义是「包 id」——自建那一路根本
+ * 没有包。这里给它一个**带前缀的命名空间**，而不是塞一个空串：
+ *
+ *  - 空串会与「忘了填」同形，而那一种取不到图时退回兜底图标，一个字都不报；
+ *  - `AvatarRef` 同时是**缓存键**（`avatarKeyOf` 是 `<id>/<path>`）。把工作区 id
+ *    编进去，两个工作区里各有一份 `agents/avatars/reviewer.png` 时才不会互相顶掉
+ *    ——那一种的现象是切完工作区看到上一个工作区那张脸。
+ *
+ * 冒号不会与包 id 撞：包 id 是目录名，逐段过 `isSafePathSegment`。
+ */
+const WORKSPACE_AVATAR_PREFIX = 'workspace:';
+
+/**
+ * 这一条头像引用指的是哪个工作区；不是工作区那一路时回 `undefined`。
+ *
+ * **取字节那一侧（`avatar-source.ts`）唯一的判据**：D3 定下 `summon.avatar` 按
+ * 「给没给 `id`」分叉，于是界面得在发请求前答出这一问。判据与合成写在同一个文件里
+ * ——分在两处的话，改了前缀而另一处没跟上不会报错，只会让所有自建头像取不到。
+ */
+export function avatarWorkspaceOf(ref: AvatarRef): string | undefined {
+  return ref.id.startsWith(WORKSPACE_AVATAR_PREFIX)
+    ? ref.id.slice(WORKSPACE_AVATAR_PREFIX.length)
+    : undefined;
+}
+
+/**
  * 这张卡自己的头像引用。**没声明就是没有**，界面据此退到兜底图标。
  *
- * 与 `rosterOf` 那一份同一条纪律：`{ 包 id, 相对路径 }` 只在这一层合成，渲染点不拼。
+ * 与 `rosterOf` 那一份同一条纪律：引用只在这一层合成，渲染点不拼。**两种来源的
+ * 差别也只在这一层**（`workspaceId` 给没给）——让每个渲染点各判一次"这是随仓的
+ * 还是自建的"，漏判的那一处不报错，只是永远画兜底图标。
  */
 export function cardAvatarOf(card: SummonCard): AvatarRef | undefined {
-  return card.avatar === undefined ? undefined : { id: card.id, path: card.avatar };
+  if (card.avatar === undefined) {
+    return undefined;
+  }
+  const id =
+    card.workspaceId === undefined ? card.id : `${WORKSPACE_AVATAR_PREFIX}${card.workspaceId}`;
+  return { id, path: card.avatar };
 }
 
 /**
