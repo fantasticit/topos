@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1440" viewBox="0 0 1440 1440">
+  <rect width="1440" height="900" fill="#f3f3f5"/>
+  <rect x="72" y="60" width="1296" height="780" rx="24" fill="#ffffff" stroke="#dedee3"/>
+  <rect x="72" y="60" width="244" height="780" rx="24" fill="#ececef"/>
+  <text x="112" y="112" fill="#1c1c20" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="25" font-weight="650">象外 Topos</text>
+  <text x="112" y="176" fill="#5b5b64" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17">工作区</text>
+  <rect x="96" y="204" width="196" height="48" rx="12" fill="#ffffff"/>
+  <text x="120" y="235" fill="#1c1c20" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17">产品研发</text>
+
+  <text x="364" y="116" fill="#1c1c20" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="30" font-weight="650">安装完成后立即可用</text>
+  <text x="364" y="151" fill="#686871" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16">不改变现有界面，只让两个入口同步读到新技能</text>
+
+  <rect x="364" y="190" width="450" height="570" rx="18" fill="#fafafd" stroke="#dedee3"/>
+  <text x="396" y="232" fill="#1c1c20" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="20" font-weight="630">对话中的 / 选择器</text>
+  <rect x="396" y="270" width="386" height="58" rx="12" fill="#ffffff" stroke="#d7d7dd"/>
+  <text x="420" y="306" fill="#1c1c20" font-family="ui-monospace, monospace" font-size="18">/release-notes</text>
+  <rect x="396" y="344" width="386" height="68" rx="12" fill="#eaf3ff" stroke="#2488e8"/>
+  <text x="420" y="374" fill="#155fa9" font-family="ui-monospace, monospace" font-size="18">/research-kit</text>
+  <text x="420" y="398" fill="#4f6378" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">刚由模型安装</text>
+  <rect x="396" y="428" width="386" height="58" rx="12" fill="#ffffff" stroke="#d7d7dd"/>
+  <text x="420" y="464" fill="#1c1c20" font-family="ui-monospace, monospace" font-size="18">/reviewing</text>
+  <path d="M532 526 L532 594" stroke="#2488e8" stroke-width="3"/>
+  <path d="M525 587 L532 596 L539 587" fill="none" stroke="#2488e8" stroke-width="3"/>
+  <text x="420" y="632" fill="#155fa9" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" font-weight="620">无需重启或切换工作区</text>
+
+  <rect x="854" y="190" width="450" height="570" rx="18" fill="#fafafd" stroke="#dedee3"/>
+  <text x="886" y="232" fill="#1c1c20" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="20" font-weight="630">专家与技能 · 技能</text>
+  <rect x="886" y="270" width="386" height="78" rx="14" fill="#ffffff" stroke="#d7d7dd"/>
+  <text x="910" y="301" fill="#1c1c20" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="620">release-notes</text>
+  <text x="910" y="326" fill="#686871" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">整理版本说明</text>
+  <rect x="886" y="364" width="386" height="92" rx="14" fill="#eaf3ff" stroke="#2488e8"/>
+  <text x="910" y="397" fill="#155fa9" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="620">research-kit</text>
+  <text x="910" y="423" fill="#4f6378" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">刚由模型安装，清单已同步</text>
+  <rect x="886" y="472" width="386" height="78" rx="14" fill="#ffffff" stroke="#d7d7dd"/>
+  <text x="910" y="503" fill="#1c1c20" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="620">reviewing</text>
+  <text x="910" y="528" fill="#686871" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">按清单完成审查</text>
+  <rect x="886" y="600" width="386" height="80" rx="12" fill="#ffffff" stroke="#2488e8" stroke-dasharray="7 6"/>
+  <text x="910" y="632" fill="#155fa9" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" font-weight="620">同一份刷新后的状态</text>
+  <text x="910" y="657" fill="#4f6378" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">供技能页与斜杠菜单共同使用</text>
+
+  <text x="364" y="808" fill="#686871" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14">S1 · v1 · 2026-09-19 · UX 初稿（蓝色标注不是产品界面）</text>
+</svg>
