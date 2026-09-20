@@ -6,12 +6,6 @@ import type { AgentEnvelope } from '@/platform/host/contracts/client-envelope.js
 import type { ListedAsset } from '@/platform/host/contracts/asset-listings.js';
 import type { SummonRef } from '@topos/core/protocol';
 
-export interface WorkspaceAssets {
-  readonly skills: readonly ListedAsset[];
-  readonly experts: readonly ListedAsset[];
-  readonly workflows: readonly string[];
-}
-
 export interface SkillCatalogService {
   readonly listSummonable: (scope: { readonly workspaceId: string }) => Promise<SummonCatalog>;
   readonly currentSummon: (scope: SessionScope) => Promise<SummonRef | null>;
@@ -19,6 +13,6 @@ export interface SkillCatalogService {
   readonly clearSummon: (scope: SessionScope) => Promise<void>;
   readonly listTeamOptions: (scope: { workspaceId: string }) => Promise<readonly TeamOption[]>;
   readonly readDormantSkills: () => Promise<DormantSkills>;
-  readonly refreshAssets: (workspaceId: string) => Promise<WorkspaceAssets>;
+  readonly refreshSkills: (workspaceId: string) => Promise<readonly ListedAsset[]>;
   readonly subscribe: (listener: (envelope: AgentEnvelope) => void) => () => void;
 }

@@ -122,7 +122,7 @@ export type AgentEnvelope =
    * 不是报错，是"模型说换好了、屏幕纹丝不动，重启才看得见"。
    */
   | { readonly type: 'desktop'; readonly change: 'appearance' }
-  | { readonly type: 'catalog'; readonly workspaceId: string }
+  | { readonly type: 'catalog'; readonly change: 'user-skills' }
   /**
    * **这条会话里有一个本机网页要在预览区打开**（`topos-preview-open-url` D1）。
    *
@@ -214,10 +214,10 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
 }
 
 function catalogEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undefined {
-  if (typeof body.workspaceId !== 'string' || body.workspaceId.trim() === '') {
+  if (body.change !== 'user-skills') {
     return undefined;
   }
-  return { type: 'catalog', workspaceId: body.workspaceId };
+  return { type: 'catalog', change: 'user-skills' };
 }
 
 /**

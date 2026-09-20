@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
+import { refreshSkills } from '@/features/skill-catalog/data/catalog-refresh.js';
 import { parseClientEnvelope } from '@/platform/host/contracts/client-envelope.js';
 
 import { createFakeHost } from '../fake-host.js';
@@ -18,19 +19,36 @@ afterEach(() => {
   cleanup();
 });
 
-function catalogHost() {
+interface Deferred<Value> {
+  readonly promise: Promise<Value>;
+  readonly resolve: (value: Value) => void;
+}
+
+function deferred<Value>(): Deferred<Value> {
+  let resolve = (_value: Value): void => undefined;
+  const promise = new Promise<Value>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function catalogHost(workspaceId = 'w1') {
   const host = createFakeHost();
   const original = host.call.bind(host);
   let installed = false;
   let failRefresh = false;
+  let malformedRefresh = false;
   host.call = async (method, params) => {
     if (method === 'workspace.list') {
-      return [{ id: 'w1', name: '产品研发' }];
+      return [{ id: workspaceId, name: '产品研发' }];
     }
     if (method === 'skill.list') {
       host.calls.push(params === undefined ? { method } : { method, params });
       if (failRefresh) {
         throw new Error('目录暂时不可读');
+      }
+      if (malformedRefresh) {
+        return {};
       }
       return installed ? [{ name: 'research-kit', description: '研究资料' }] : [];
     }
@@ -43,6 +61,9 @@ function catalogHost() {
     },
     failNextRefresh() {
       failRefresh = true;
+    },
+    returnMalformedRefresh() {
+      malformedRefresh = true;
     },
   };
 }
@@ -61,8 +82,12 @@ function skillListCalls(host: ReturnType<typeof createFakeHost>): number {
   return host.calls.filter((call) => call.method === 'skill.list').length;
 }
 
+function callsOf(host: ReturnType<typeof createFakeHost>, method: string): number {
+  return host.calls.filter((call) => call.method === method).length;
+}
+
 describe('模型安装技能后的界面刷新', () => {
-  it('匹配工作区的通知让斜杠菜单与技能页同时出现新技能', async () => {
+  it('用户级通知只重读当前工作区技能，并让斜杠菜单与技能页同时更新', async () => {
     const user = userEvent.setup();
     const catalog = catalogHost();
     render(<App bridge={catalog.host} initial={{ ...initialState(), route: 'launchpad' }} />);
@@ -71,11 +96,15 @@ describe('模型安装技能后的界面刷新', () => {
     });
 
     catalog.install();
-    catalog.host.emit({ type: 'catalog', workspaceId: 'w1' });
+    const expertsBefore = callsOf(catalog.host, 'expert.list');
+    const workflowsBefore = callsOf(catalog.host, 'workflow.list');
+    catalog.host.emit({ type: 'catalog', change: 'user-skills' });
 
     await waitFor(() => {
       expect(skillListCalls(catalog.host)).toBe(2);
     });
+    expect(callsOf(catalog.host, 'expert.list')).toBe(expertsBefore);
+    expect(callsOf(catalog.host, 'workflow.list')).toBe(workflowsBefore);
     await typeSlash(user);
     expect(
       document.querySelector('[data-slash-menu] [data-asset-id="research-kit"]'),
@@ -89,18 +118,22 @@ describe('模型安装技能后的界面刷新', () => {
     });
   });
 
-  it('其他工作区的通知不触发当前目录重读', async () => {
-    const catalog = catalogHost();
+  it('不同工作区的窗口收到用户级通知后重读自己的工作区', async () => {
+    const catalog = catalogHost('w2');
     render(<App bridge={catalog.host} initial={{ ...initialState(), route: 'launchpad' }} />);
     await waitFor(() => {
       expect(skillListCalls(catalog.host)).toBe(1);
     });
 
-    catalog.host.emit({ type: 'catalog', workspaceId: 'w2' });
+    catalog.install();
+    catalog.host.emit({ type: 'catalog', change: 'user-skills' });
 
     await waitFor(() => {
-      expect(skillListCalls(catalog.host)).toBe(1);
+      expect(skillListCalls(catalog.host)).toBe(2);
     });
+    expect(
+      catalog.host.calls.filter((call) => call.method === 'skill.list').at(-1)?.params,
+    ).toEqual({ workspaceId: 'w2' });
   });
 
   it('刷新失败时保留原有技能，不把目录清空', async () => {
@@ -113,7 +146,7 @@ describe('模型安装技能后的界面刷新', () => {
     });
     catalog.failNextRefresh();
 
-    catalog.host.emit({ type: 'catalog', workspaceId: 'w1' });
+    catalog.host.emit({ type: 'catalog', change: 'user-skills' });
     await waitFor(() => {
       expect(skillListCalls(catalog.host)).toBe(2);
     });
@@ -122,15 +155,81 @@ describe('模型安装技能后的界面刷新', () => {
     expect(
       document.querySelector('[data-slash-menu] [data-asset-id="research-kit"]'),
     ).not.toBeNull();
+    expect(document.body.textContent).toContain('目录暂时不可读');
+  });
+
+  it('刷新返回畸形数据时保留原有技能并报告错误', async () => {
+    const user = userEvent.setup();
+    const catalog = catalogHost();
+    catalog.install();
+    render(<App bridge={catalog.host} initial={{ ...initialState(), route: 'launchpad' }} />);
+    await waitFor(() => {
+      expect(skillListCalls(catalog.host)).toBe(1);
+    });
+    catalog.returnMalformedRefresh();
+
+    catalog.host.emit({ type: 'catalog', change: 'user-skills' });
+    await waitFor(() => {
+      expect(skillListCalls(catalog.host)).toBe(2);
+      expect(document.body.textContent).toContain('技能目录未能刷新');
+    });
+    await typeSlash(user);
+    expect(
+      document.querySelector('[data-slash-menu] [data-asset-id="research-kit"]'),
+    ).not.toBeNull();
+  });
+
+  it('工作区加载期间收到通知会在加载完成后补读且旧结果不覆盖新目录', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    const initialSkills = deferred<unknown>();
+    let skillReads = 0;
+    host.call = async (method, params) => {
+      if (method === 'workspace.list') {
+        return [{ id: 'w1', name: '产品研发' }];
+      }
+      if (method === 'skill.list') {
+        host.calls.push(params === undefined ? { method } : { method, params });
+        skillReads += 1;
+        return skillReads === 1
+          ? initialSkills.promise
+          : [{ name: 'research-kit', description: '研究资料' }];
+      }
+      return original(method, params);
+    };
+    const user = userEvent.setup();
+    render(<App bridge={host} initial={{ ...initialState(), route: 'launchpad' }} />);
+    await waitFor(() => {
+      expect(skillListCalls(host)).toBe(1);
+    });
+
+    host.emit({ type: 'catalog', change: 'user-skills' });
+    initialSkills.resolve([]);
+
+    await waitFor(() => {
+      expect(skillListCalls(host)).toBe(2);
+    });
+    await typeSlash(user);
+    expect(
+      document.querySelector('[data-slash-menu] [data-asset-id="research-kit"]'),
+    ).not.toBeNull();
   });
 });
 
 describe('资产目录失效信封的解码', () => {
-  it('必须带工作区标识；说不出属于哪里的通知一律丢掉', () => {
-    expect(parseClientEnvelope({ type: 'catalog', workspaceId: 'w1' })).toEqual({
+  it('只接受用户技能目录失效这一种受支持的变化', () => {
+    expect(parseClientEnvelope({ type: 'catalog', change: 'user-skills' })).toEqual({
       type: 'catalog',
-      workspaceId: 'w1',
+      change: 'user-skills',
     });
     expect(parseClientEnvelope({ type: 'catalog' })).toBeUndefined();
+    expect(parseClientEnvelope({ type: 'catalog', change: 'workspace-assets' })).toBeUndefined();
+  });
+
+  it('技能清单里的畸形条目同样不能被解释成空目录', async () => {
+    const host = createFakeHost();
+    host.call = async () => [{ description: '缺少名称' }];
+
+    await expect(refreshSkills(host, 'w1')).rejects.toThrow('技能目录未能刷新');
   });
 });

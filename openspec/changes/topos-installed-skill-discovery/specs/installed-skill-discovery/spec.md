@@ -12,7 +12,7 @@
 
 ![S1 暗色：安装成功后两处目录同步出现新技能](../../assets/ux-01-installed-skill-visible-v2-dark.png)
 
-屏幕：S1；版本：v2；日期：2026-09-19；状态：待实现；设计源：
+屏幕：S1；版本：v2；日期：2026-09-19；状态：已实现；设计源：
 `../../assets/ux-01-installed-skill-visible-v2.html`。v1 已被替代，原因记录在 design。
 
 ## 场景：非成功结局不刷新

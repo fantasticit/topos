@@ -3,7 +3,7 @@ import { useAssetCatalogRefresh } from '@/features/skill-catalog/application/ind
 import type { SkillCatalogService } from '@/features/skill-catalog/model/index.js';
 import { reportTo } from '@/shared/lib/report-error.js';
 
-/** 把技能目录的工作区级失效通知接入应用唯一的资产快照。 */
+/** 把用户技能目录失效通知接入应用唯一的技能快照。 */
 export function useAppAssetCatalogRefresh(
   service: SkillCatalogService | undefined,
   workspaceId: string | null,
@@ -12,8 +12,8 @@ export function useAppAssetCatalogRefresh(
   useAssetCatalogRefresh({
     service,
     workspaceId,
-    onRefresh: (assets) => {
-      dispatch({ type: 'hydrate', ...assets });
+    onRefresh: (skills) => {
+      dispatch({ type: 'hydrate', skills });
     },
     onError: reportTo(dispatch),
   });

@@ -70,7 +70,7 @@ function skillInstallTool(input: HostToolInput): Tool {
     async execute(value, context) {
       const result = await tool.execute(value, context);
       if (result.ok) {
-        input.host.emitCatalog(input.workspaceId);
+        input.host.emitCatalog();
       }
       return result;
     },

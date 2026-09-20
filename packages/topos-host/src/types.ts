@@ -269,8 +269,8 @@ export type AgentEnvelope =
       readonly sessionId: string;
       readonly items: readonly QueuedItem[];
     }
-  /** 工作区资产目录已失效；客户端按 `workspaceId` 判断是否重新读取。 */
-  | { readonly type: 'catalog'; readonly workspaceId: string }
+  /** 用户技能目录已失效；每个客户端重新读取自己当前工作区的合并技能清单。 */
+  | { readonly type: 'catalog'; readonly change: 'user-skills' }
   /**
    * **客户端自己的东西被改了**，现在就去重读一遍。
    *

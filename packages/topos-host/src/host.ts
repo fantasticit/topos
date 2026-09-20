@@ -305,7 +305,7 @@ export class ToposHost {
    */
   readonly emitDesktop = (change: 'appearance'): void =>
     this.broadcast({ type: 'desktop', change });
-  readonly emitCatalog = (id: string): void => this.broadcast({ type: 'catalog', workspaceId: id });
+  readonly emitCatalog = (): void => this.broadcast({ type: 'catalog', change: 'user-skills' });
 
   emitFrame(sessionId: string, frame: ServerFrame): void {
     /*
