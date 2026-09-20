@@ -1,5 +1,6 @@
 import { listTeamOptions } from '@/features/skill-catalog/data/catalog-commands.js';
 import { readDormantSkills } from '@/features/skill-catalog/data/dormant-skills.js';
+import { refreshWorkspaceAssets } from '@/features/skill-catalog/data/catalog-refresh.js';
 import {
   clearSummon,
   currentSummon,
@@ -21,5 +22,7 @@ export function createSkillCatalogService(
     clearSummon: (scope) => clearSummon(bridge, scope),
     listTeamOptions: (scope) => listTeamOptions(bridge, scope),
     readDormantSkills: () => readDormantSkills(bridge),
+    refreshAssets: (workspaceId) => refreshWorkspaceAssets(bridge, workspaceId),
+    subscribe: (listener) => bridge.subscribe(listener),
   };
 }

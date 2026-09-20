@@ -122,6 +122,7 @@ export type AgentEnvelope =
    * 不是报错，是"模型说换好了、屏幕纹丝不动，重启才看得见"。
    */
   | { readonly type: 'desktop'; readonly change: 'appearance' }
+  | { readonly type: 'catalog'; readonly workspaceId: string }
   /**
    * **这条会话里有一个本机网页要在预览区打开**（`topos-preview-open-url` D1）。
    *
@@ -192,6 +193,9 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   if (body.type === 'desktop' && body.change === 'appearance') {
     return { type: 'desktop', change: 'appearance' };
   }
+  if (body.type === 'catalog') {
+    return catalogEnvelopeOf(body) ?? dropped(body.type);
+  }
   if (body.type === 'preview') {
     return previewEnvelopeOf(body) ?? dropped(body.type);
   }
@@ -207,6 +211,13 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
    * 是这个架构下的合法拓扑，开发机上尤其容易撞到。
    */
   return dropped(body.type);
+}
+
+function catalogEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undefined {
+  if (typeof body.workspaceId !== 'string' || body.workspaceId.trim() === '') {
+    return undefined;
+  }
+  return { type: 'catalog', workspaceId: body.workspaceId };
 }
 
 /**

@@ -303,9 +303,9 @@ export class ToposHost {
    * 重放；这一条谁都不属于，它只说"你手里那份配置过期了，去重读"。用帧去表达它，
    * 转录里会多出一条谁也读不懂的记录，而没订阅那条会话的窗口照样收不到。
    */
-  emitDesktop(change: 'appearance'): void {
+  readonly emitDesktop = (change: 'appearance'): void =>
     this.broadcast({ type: 'desktop', change });
-  }
+  readonly emitCatalog = (id: string): void => this.broadcast({ type: 'catalog', workspaceId: id });
 
   emitFrame(sessionId: string, frame: ServerFrame): void {
     /*

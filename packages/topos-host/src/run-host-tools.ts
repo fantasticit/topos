@@ -49,24 +49,38 @@ export function readHostMcpConfig(
  * 装配点在 `run-wiring.ts`。这里曾经还有沙箱插件贡献的工具（`enabledPluginTools`），
  * 整条机制已经退役：运行时装进来的插件现在走内核那条路（`kernel-plugins.ts`）。
  */
-export async function hostToolsOf(input: {
+interface HostToolInput {
   readonly host: ToposHost;
   readonly ask: InputResponder;
   readonly signal: AbortSignal;
   readonly workspaceId: string;
   readonly sessionId: string;
   readonly enabledCapabilities: ReadonlySet<string>;
-}): Promise<readonly Tool[]> {
+}
+
+function skillInstallTool(input: HostToolInput): Tool {
+  const tool = createSkillInstallTool({
+    ask: input.ask,
+    // 落点是用户级：技能跟着人走，装在工作区里的话换个工作区就得再装一遍。
+    skillsDir: path.join(input.host.process.home, USER_SKILLS_DIRNAME),
+    signal: input.signal,
+  });
+  return {
+    ...tool,
+    async execute(value, context) {
+      const result = await tool.execute(value, context);
+      if (result.ok) {
+        input.host.emitCatalog(input.workspaceId);
+      }
+      return result;
+    },
+  };
+}
+
+export async function hostToolsOf(input: HostToolInput): Promise<readonly Tool[]> {
   const { host, ask, signal } = input;
   const skillInstall = capabilityEnabled(host.env, HOST_ENV_KEYS.skillInstall)
-    ? [
-        createSkillInstallTool({
-          ask,
-          // 落点是用户级：技能跟着人走，装在工作区里的话换个工作区就得再装一遍。
-          skillsDir: path.join(host.process.home, USER_SKILLS_DIRNAME),
-          signal,
-        }),
-      ]
+    ? [skillInstallTool(input)]
     : [];
   /*
    * **连接器这一格从前是漏的**：`connector_send` 会把工作区文件发到本机之外，

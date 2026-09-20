@@ -26,3 +26,7 @@ export {
 } from '@/features/skill-catalog/model/summon-catalog.js';
 
 export type { SkillAvatarSource } from './skill-avatar.js';
+export type {
+  SkillCatalogService,
+  WorkspaceAssets,
+} from '@/features/skill-catalog/model/skill-catalog-service.js';
