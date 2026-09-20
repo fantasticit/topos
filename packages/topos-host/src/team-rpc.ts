@@ -14,6 +14,7 @@ import {
 import { TEAM_FILE_NAME } from '@topos/plugin-team/node';
 
 import { listNamedDirs } from './assets.js';
+import { saveTeamAvatar } from './avatar-upload.js';
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
@@ -56,6 +57,14 @@ export async function handleTeam(
   }
   if (method === 'team.save') {
     return saveTeam(workspace, params);
+  }
+  if (method === 'team.avatar') {
+    return saveTeamAvatar(
+      workspace,
+      requiredString(params, 'name'),
+      requiredString(params, 'mediaType'),
+      requiredString(params, 'bytes'),
+    );
   }
   if (method === 'team.read') {
     return readTeam(workspace, params);

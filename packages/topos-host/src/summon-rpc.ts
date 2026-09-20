@@ -33,7 +33,7 @@ import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString } from './json-rpc.js';
 import { readSessionSummon } from './session-team.js';
-import { readSummonAvatar } from './summon-avatar.js';
+import { readSummonAvatar, readWorkspaceAvatar } from './summon-avatar.js';
 import { applySummon, assertSummonCapable, assertSummonable, listSummonable } from './summon.js';
 import { removeManagedDirectory } from './asset-remove-rpc.js';
 import { removeKernelPlugin } from './kernel-trust.js';
@@ -69,7 +69,15 @@ export async function handleSummon(
      * **按需单取，不随 `summon.list` 一起发**（整段理由在 `summon-avatar.ts` 的
      * 文件头上）：那 41 张头像 base64 之后约 13 MB，而清单每开一次选择器就调一遍。
      */
-    return readSummonAvatar(host, requiredString(params, 'id'), requiredString(params, 'path'));
+    /*
+     * **分叉的判据是「给没给 `id`」**，不是「给没给 `workspaceId`」：后者几乎每条
+     * 方法都带着（这个函数开头就先解析它），拿它当开关会让随仓那一路在界面
+     * 顺手多传一个工作区时悄悄改道。`id` 说的是"包里那一位"，它在也只在包那一路出现。
+     */
+    const packageId = optionalString(params, 'id');
+    return packageId === undefined
+      ? readWorkspaceAvatar(host, workspace, requiredString(params, 'path'))
+      : readSummonAvatar(host, packageId, requiredString(params, 'path'));
   }
   if (method === 'summon.clear') {
     await applySummon(workspace, requiredString(params, 'sessionId'), undefined);

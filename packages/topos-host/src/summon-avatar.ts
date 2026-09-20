@@ -94,6 +94,48 @@ export async function readSummonAvatar(
 }
 
 /**
+ * **工作区里那些自建的头像。**（`topos-agent-identity` D3）
+ *
+ * 与上面那条**同一个语义、同一道闸**，差的只有根：那边是包根，这边是工作区目录。
+ * 刻意不合成一个函数——「根从哪来」正是这两条各自要负责的那一半，合起来之后
+ * 参数里就会多出一个"这是哪一种"的开关，而那种开关会渗进每一个调用点。
+ *
+ * 界面那一侧不分叉：`summon.avatar` 仍是唯一那条取头像字节的路，
+ * 给了 `workspaceId` 就走这里。
+ */
+export async function readWorkspaceAvatar(
+  host: ToposHost,
+  workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>,
+  relative: string,
+): Promise<AvatarBytes> {
+  const segments = relative.split('/').filter((one) => one !== '' && one !== '.');
+  if (segments.length === 0 || segments.some((one) => !isSafePathSegment(one))) {
+    throw new HostError('INVALID_PARAMS', 'path 必须是工作区之下的相对路径。', {
+      rpcCode: -32602,
+    });
+  }
+  const mediaType = MEDIA_TYPES.get(
+    path.extname(segments[segments.length - 1] ?? '').toLowerCase(),
+  );
+  if (mediaType === undefined) {
+    throw new HostError(
+      'INVALID_PARAMS',
+      `不支持的头像类型；只认 ${[...MEDIA_TYPES.keys()].join(' / ')}。`,
+      { rpcCode: -32602 },
+    );
+  }
+  const resolved = resolveWithinPackage(
+    workspace.scope.paths.dir,
+    segments,
+    host.process.pathResolver,
+  );
+  const bytes = await readFile(resolved).catch(() => {
+    throw new HostError('SUMMON_NOT_FOUND', `工作区里没有 ${relative} 这张头像。`);
+  });
+  return { mediaType, bytes: bytes.toString('base64') };
+}
+
+/**
  * 「解析出来还在不在包根之内」——**判定不在这里写，借的是全仓共用的那一份**
  * （`resolveWithinWorkspace`：先 realpath 逐段解析，再词法规范化，最后比边界；
  * 沙箱与插件资源路由 `plugin-assets.ts` 用的都是它）。它的第一个参数是**任意的根**，

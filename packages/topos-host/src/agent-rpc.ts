@@ -5,6 +5,7 @@ import { parseExpertConfig } from '@topos/core';
 import { parseAgentProfile, type AgentProfile } from '@topos/plugin-team';
 import { createNodeAgentProfileSource, probeA2aAgent } from '@topos/plugin-team/node';
 
+import { saveAgentAvatar } from './avatar-upload.js';
 import { writeExpert } from './assets.js';
 import { BRAND_NAME } from './brand.js';
 import { failWorkspace, HostError } from './errors.js';
@@ -24,6 +25,7 @@ export const AGENT_METHODS = [
   'agent.save',
   'agent.remove',
   'agent.remote.probe',
+  'agent.avatar',
 ] as const;
 
 async function teamsUsingExpert(
@@ -207,6 +209,14 @@ export async function handleAgent(
   }
   if (method === 'agent.remove') {
     return removeAgent(workspace, params);
+  }
+  if (method === 'agent.avatar') {
+    return saveAgentAvatar(
+      workspace,
+      requiredString(params, 'id'),
+      requiredString(params, 'mediaType'),
+      requiredString(params, 'bytes'),
+    );
   }
   return probeRemote(host, params);
 }

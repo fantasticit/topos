@@ -365,3 +365,69 @@ describe('本机运行时词表', () => {
     ).toThrow(/claude-code/);
   });
 });
+
+/**
+ * **身份那三格**（`topos-agent-identity` D1）。
+ *
+ * 随仓那几位在「/」目录里有头像、擅长领域与「试试这样问我」，自建的一格都没有——
+ * 而用户要的是"自建与随仓是同一种东西的两个来源"，不是两档待遇。
+ *
+ * 判的是**留空时盘上不多出键**，不是"读出来是 undefined"：后者对
+ * `{"tags": []}` 和"根本没写"给同一个答案，而这两者在盘上是看得见的区别。
+ */
+describe('身份那三格', () => {
+  const base = {
+    id: 'backend-architect',
+    displayName: '后端架构师',
+    description: '设计后端架构',
+    instructions: '先看现状再动手。',
+    expert: 'backend-architect',
+    tools: [],
+    writable: false,
+    runtime: { kind: 'topos' },
+  };
+
+  it('三格往返保留', () => {
+    const profile = parseAgentProfile(
+      JSON.stringify({
+        ...base,
+        avatar: 'avatars/backend-architect.png',
+        tags: ['后端架构', '微服务'],
+        quickPrompts: ['优化数据库架构和查询性能'],
+      }),
+      'backend-architect',
+    );
+
+    expect(profile.avatar).toBe('avatars/backend-architect.png');
+    expect(profile.tags).toEqual(['后端架构', '微服务']);
+    expect(profile.quickPrompts).toEqual(['优化数据库架构和查询性能']);
+  });
+
+  it('留空时序列化出来的档案里没有这三个键', () => {
+    const written = serializeAgentProfile(parseAgentProfile(JSON.stringify(base), base.id));
+
+    for (const key of ['avatar', 'tags', 'quickPrompts']) {
+      expect(Object.keys(JSON.parse(written) as object)).not.toContain(key);
+    }
+  });
+
+  /*
+   * 空表与"没写过"在盘上不该是两件事：交一份空表上去，下一次读出来就多了两行空的，
+   * 而界面按长度决定画不画那一节——于是屏幕上会出现一个空的「擅长领域」标题。
+   */
+  it('给了空表也不写进盘', () => {
+    const written = serializeAgentProfile(
+      parseAgentProfile(JSON.stringify({ ...base, tags: [], quickPrompts: [] }), base.id),
+    );
+
+    expect(Object.keys(JSON.parse(written) as object)).not.toContain('tags');
+    expect(Object.keys(JSON.parse(written) as object)).not.toContain('quickPrompts');
+  });
+
+  /* 头像是一条相对路径，不是任人写的字符串：它会被拼进工作区里去读文件。 */
+  it('头像路径不许越出 avatars/ 那一层', () => {
+    for (const bad of ['../../etc/passwd', '/etc/passwd', 'avatars/../../x.png']) {
+      expect(() => parseAgentProfile(JSON.stringify({ ...base, avatar: bad }), base.id)).toThrow();
+    }
+  });
+});

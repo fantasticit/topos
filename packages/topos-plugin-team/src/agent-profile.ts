@@ -56,6 +56,21 @@ export interface AgentProfile {
    */
   readonly writable: boolean;
   /**
+   * 这一位的头像，**相对档案目录**（`avatars/<id>.<ext>`）。取字节走头像那条读取路径。
+   *
+   * 出的是路径不是字节：随仓 41 张头像共约 10 MB，随清单一起发会把"列一下目录"
+   * 变成一次十兆的传输（`summon.ts` 上 `SummonListing.avatar` 那段理由）。
+   * 自建这一侧用同一种答案，读取那条路就不必分叉。
+   */
+  readonly avatar?: string | undefined;
+  /**
+   * 擅长领域。**自由标签，没有写死的候选表**——一张写死的表在第 15 个领域出现时
+   * 不会报错，只会让用户把它归进一个不对的档。
+   */
+  readonly tags?: readonly string[] | undefined;
+  /** 「试试这样问我」。与 `TeamConfig.quickPrompts` 同一格数据、同一条纪律。 */
+  readonly quickPrompts?: readonly string[] | undefined;
+  /**
    * 覆盖运行时的默认模型。**留空即不写这个键**——下游据"有没有这个键"决定要不要给
    * 命令行传参（`agent-delegate.ts`），而一个空串会被传成 `--model ""`，当场报错。
    *
@@ -170,6 +185,46 @@ function assertAbsolute(dirs: readonly string[]): void {
  * 覆盖项的解析。**它们与运行方式一起判**，不是各判各的：
  * 内置运行时上写这些是无人消费的字段，收下它等于让配置说一件不会发生的事。
  */
+/**
+ * 头像那条相对路径。**只许是 `avatars/` 底下的一个文件名**。
+ *
+ * 它会被拼进工作区目录去读字节，所以这一格不是"任人写的字符串"：`..` 一旦放行，
+ * 一份用户自己也写得进去的档案就成了读任意文件的入口。判据借 `isSafePathSegment`
+ * ——边界判定的唯一真相在 core 那一侧，这里不另写一套。
+ */
+function avatarOf(raw: Record<string, unknown>): string | undefined {
+  const value = optionalText(raw, 'avatar');
+  if (value === undefined) {
+    return undefined;
+  }
+  const prefix = 'avatars/';
+  const segment = value.startsWith(prefix) ? value.slice(prefix.length) : undefined;
+  if (segment === undefined || !isSafePathSegment(segment)) {
+    throw new Error('头像必须是 avatars/ 下的一个文件名');
+  }
+  return value;
+}
+
+/**
+ * 身份那三格（`topos-agent-identity` D1）。**留空即不写这个键**，空表也一样：
+ * 交一份空表上去，盘上就多出几行空的，而"没写过"与"写了但清空了"在读的那一侧
+ * 本来就不该是两件事。
+ */
+function identityOf(raw: Record<string, unknown>): {
+  avatar?: string;
+  tags?: readonly string[];
+  quickPrompts?: readonly string[];
+} {
+  const avatar = avatarOf(raw);
+  const tags = raw.tags === undefined ? [] : stringList(raw, 'tags');
+  const quickPrompts = raw.quickPrompts === undefined ? [] : stringList(raw, 'quickPrompts');
+  return {
+    ...(avatar === undefined ? {} : { avatar }),
+    ...(tags.length === 0 ? {} : { tags }),
+    ...(quickPrompts.length === 0 ? {} : { quickPrompts }),
+  };
+}
+
 function overridesOf(
   raw: Record<string, unknown>,
   runtime: AgentRuntime,
@@ -338,6 +393,7 @@ export function parseAgentProfile(text: string, expectedId: string): AgentProfil
     expert,
     tools,
     writable: writableOf(raw, tools),
+    ...identityOf(raw),
     ...overridesOf(raw, runtime),
     runtime,
   };

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>自建 Agent 的身份 UX 初稿</title>
+    <style>
+      /* 初稿用的最小 token 集，形状与仓内 `--tone-*` / `--radius-*` 对齐；
+         实现一律走仓内主题变量，这里只为出图。 */
+      :root {
+        --bg: #f6f7f9;
+        --panel: #ffffff;
+        --fg: #16181d;
+        --muted: #6b7280;
+        --border: #e3e5ea;
+        --tone-blue: #2f6feb;
+        --tone-blue-soft: #eaf1fe;
+        --radius: 10px;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; background: var(--bg); color: var(--fg);
+        font: 13px/1.5 -apple-system, 'PingFang SC', sans-serif;
+      }
+      .page { padding: 24px; }
+      .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; }
+      h2 { margin: 0; font-size: 19px; }
+      h3 { margin: 0 0 10px; font-size: 13px; }
+      p.sub { margin: 4px 0 0; color: var(--muted); }
+      small { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; }
+      label { display: block; margin-bottom: 14px; font-weight: 600; }
+      .box {
+        display: block; width: 100%; margin-top: 6px; padding: 6px 10px;
+        border: 1px solid var(--border); border-radius: 7px; background: #fff;
+        font-weight: 400; color: var(--muted); min-height: 30px;
+      }
+      .head {
+        display: flex; align-items: flex-start; justify-content: space-between;
+        padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+      }
+      .btn { padding: 7px 14px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+      .btn.primary { background: #16181d; color: #fff; border-color: #16181d; }
+      .grid { display: grid; grid-template-columns: 1fr 300px; gap: 28px; }
+
+      /* 头像那一格 */
+      .identity { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+      .avatar {
+        width: 56px; height: 56px; border-radius: 14px; flex: none;
+        background: linear-gradient(135deg, #dbe6fb, #c7d8f7);
+        display: grid; place-items: center; color: #3b5a92; font-size: 18px; font-weight: 700;
+        border: 1px solid var(--border); position: relative; overflow: hidden;
+      }
+      .avatar .cam {
+        position: absolute; inset: auto 0 0 0; height: 18px; background: rgba(0,0,0,.45);
+        color: #fff; font-size: 10px; display: grid; place-items: center; font-weight: 500;
+      }
+      .identity .who { flex: 1; }
+      .identity .who label { margin-bottom: 0; }
+      .avatar-actions { display: flex; gap: 8px; margin-top: 8px; }
+      .link { color: var(--tone-blue); font-weight: 500; font-size: 12px; }
+
+      .tagrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+      .tag {
+        padding: 2px 9px; border-radius: 999px; font-weight: 400; font-size: 12px;
+        background: var(--tone-blue-soft); color: var(--tone-blue);
+      }
+      .tag .x { margin-left: 5px; opacity: .55; }
+      .promptrow {
+        display: flex; gap: 8px; align-items: center; margin-top: 6px;
+      }
+      .promptrow .box { margin-top: 0; }
+      .promptrow .del { color: var(--muted); flex: none; width: 22px; text-align: center; }
+      .addrow { margin-top: 8px; color: var(--tone-blue); font-weight: 500; font-size: 12px; }
+      .divider { height: 1px; background: var(--border); margin: 20px 0 16px; }
+
+      /* 详情弹窗 / 目录卡 */
+      .detail { width: 560px; padding: 22px; }
+      .detail .top { display: flex; gap: 12px; align-items: center; margin-bottom: 18px; }
+      .detail .top .avatar { width: 44px; height: 44px; border-radius: 12px; font-size: 15px; }
+      .detail .name { font-size: 15px; font-weight: 700; }
+      .detail .role { color: var(--muted); }
+      .sec { margin-bottom: 16px; }
+      .sec h3 { color: var(--muted); }
+      .prompt {
+        border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; margin-bottom: 8px;
+      }
+      .badge {
+        display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px;
+        border: 1px solid var(--border); color: var(--muted); margin-left: 8px; font-weight: 500;
+      }
+      .catalog { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: 900px; }
+      .ccard { padding: 14px; }
+      .ccard .top { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+      .ccard .avatar { width: 36px; height: 36px; border-radius: 10px; font-size: 13px; }
+      .ccard .desc { color: var(--muted); min-height: 36px; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="page" id="form" hidden>
+      <div class="card" style="padding: 22px; width: 1020px">
+        <div class="head">
+          <div>
+            <h2>自定义 Agent</h2>
+            <p class="sub">角色描述决定何时应指派给它，行为指令决定它如何完成工作。</p>
+          </div>
+          <div style="display: flex; gap: 8px">
+            <span class="btn">取消</span><span class="btn primary">保存 Agent</span>
+          </div>
+        </div>
+        <div class="grid">
+          <div>
+            <!-- 头像与显示名称同一行：详情卡上它们也是并排的，表单在这里对上 -->
+            <div class="identity">
+              <div class="avatar">后<div class="cam">更换</div></div>
+              <div class="who">
+                <label>显示名称<span class="box" style="color: var(--fg)">后端架构师</span></label>
+                <div class="avatar-actions">
+                  <span class="link">上传头像</span><span class="link" style="color: var(--muted)">移除</span>
+                </div>
+                <small>PNG / JPEG / WebP，不超过 512 KB；留空时按显示名称生成字母头像。</small>
+              </div>
+            </div>
+            <label>主要职责<span class="box">一句话说明何时该指派给它</span></label>
+            <label>行为指令<span class="box" style="min-height: 84px"></span></label>
+
+            <div class="divider"></div>
+            <h3>目录展示</h3>
+            <p class="sub" style="margin: -6px 0 12px">这三格决定它在「/」召唤目录与 Agent 详情里怎么被读到。</p>
+            <label>能力介绍<span class="box" style="min-height: 48px">深耕分布式系统和高并发架构，擅长将复杂业务转化为优雅技术方案</span></label>
+            <label>
+              擅长领域
+              <div class="box" style="min-height: 34px; padding: 5px 8px">
+                <span class="tagrow" style="margin: 0">
+                  <span class="tag">后端架构<span class="x">×</span></span>
+                  <span class="tag">微服务<span class="x">×</span></span>
+                  <span class="tag">高可用设计<span class="x">×</span></span>
+                </span>
+              </div>
+              <small>输入后回车即成一枚；没有写死的候选表。</small>
+            </label>
+            <label style="margin-bottom: 0">
+              试试这样问我
+              <div class="promptrow"><span class="box">我们的后端系统架构需要重构，请设计可靠的后端架构方案。</span><span class="del">×</span></div>
+              <div class="promptrow"><span class="box">优化数据库架构和查询性能</span><span class="del">×</span></div>
+              <div class="promptrow"><span class="box" style="color: #b6bac2">再写一条</span><span class="del"></span></div>
+              <div class="addrow">+ 添加一条</div>
+            </label>
+          </div>
+          <div>
+            <h3>工具与权限</h3>
+            <p class="sub" style="margin: -6px 0 14px">权限按工作区生效；没有获得的能力不会进入该 Agent 的工具列表。</p>
+            <div class="box" style="min-height: 150px"></div>
+            <h3 style="margin-top: 20px">可用范围</h3>
+            <div class="box">仅 topos 工作区</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="detail" hidden>
+      <div class="card detail">
+        <div class="top">
+          <div class="avatar">后</div>
+          <div>
+            <div class="name">后端架构师<span class="badge">Claude Code</span></div>
+            <div class="role">自建 Agent · topos 工作区</div>
+          </div>
+        </div>
+        <div class="sec">
+          <h3>能力介绍</h3>
+          <div>深耕分布式系统和高并发架构，擅长将复杂业务转化为优雅技术方案</div>
+        </div>
+        <div class="sec">
+          <h3>擅长领域</h3>
+          <div class="tagrow">
+            <span class="tag">后端架构</span><span class="tag">微服务</span><span class="tag">高可用设计</span>
+          </div>
+        </div>
+        <div class="sec" style="margin-bottom: 0">
+          <h3>试试这样问我</h3>
+          <div class="prompt">我们的后端系统架构需要重构，请设计可靠的后端架构方案。</div>
+          <div class="prompt">优化数据库架构和查询性能</div>
+          <div class="prompt">制定微服务拆分和服务治理方案</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="catalog" hidden>
+      <div class="catalog">
+        <div class="card ccard">
+          <div class="top"><div class="avatar">后</div><div><strong>后端架构师</strong><div class="role" style="font-size: 12px; color: var(--muted)">自建</div></div></div>
+          <div class="desc">深耕分布式系统和高并发架构，擅长将复杂业务转化为优雅技术方案</div>
+          <div class="tagrow"><span class="tag">后端架构</span><span class="tag">微服务</span></div>
+        </div>
+        <div class="card ccard">
+          <div class="top"><div class="avatar" style="background: linear-gradient(135deg,#e7dcf7,#d6c6ef); color: #5b4585">理</div><div><strong>理文文</strong><div class="role" style="font-size: 12px; color: var(--muted)">随仓</div></div></div>
+          <div class="desc">文档处理套件：Excel、Word、PowerPoint 与 PDF 的创建、编辑与转换</div>
+          <div class="tagrow"><span class="tag">文档处理</span><span class="tag">格式转换</span></div>
+        </div>
+        <div class="card ccard">
+          <div class="top"><div class="avatar" style="background: #f1f2f4; color: #8b909a">评</div><div><strong>评审员</strong><div class="role" style="font-size: 12px; color: var(--muted)">自建</div></div></div>
+          <div class="desc">按工作项参与协作</div>
+          <div class="tagrow"></div>
+        </div>
+      </div>
+    </div>
+
+
+    <div class="page" id="squad" hidden>
+      <div class="card" style="padding: 22px; width: 1020px">
+        <div class="head">
+          <div>
+            <div style="color: var(--muted); margin-bottom: 6px">‹ Agent 小队</div>
+            <h2>组建 Agent 小队</h2>
+            <p class="sub">选择协调者和执行成员。具体依赖仍由每次任务的调度计划决定。</p>
+          </div>
+          <div style="display: flex; gap: 8px">
+            <span class="btn">取消</span><span class="btn primary">创建小队</span>
+          </div>
+        </div>
+        <div class="grid">
+          <div>
+            <h3>基本信息</h3>
+            <!-- 与自定义 Agent 那张表同一形态：头像与名称并排，两条链接在下 -->
+            <div class="identity">
+              <div class="avatar" style="background: linear-gradient(135deg,#dff0e6,#c4e5d3); color: #2b6b4a">交<div class="cam">更换</div></div>
+              <div class="who">
+                <label>名称<span class="box" style="color: var(--fg)">交付小队</span></label>
+                <div class="avatar-actions">
+                  <span class="link">上传头像</span><span class="link" style="color: var(--muted)">移除</span>
+                </div>
+                <small>PNG / JPEG / WebP，不超过 512 KB；留空时按名称生成字母头像。</small>
+              </div>
+            </div>
+            <label>协作目标<span class="box" style="min-height: 64px"></span></label>
+            <label>默认工作区<span class="box" style="background: #f5f6f8">topos</span></label>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px">
+              <div>
+                <strong>允许执行成员修改文件</strong>
+                <div class="sub" style="margin: 0">每次调度都会在工作项留下记录</div>
+              </div>
+              <span style="color: var(--muted)">已关闭</span>
+            </div>
+            <div class="divider"></div>
+            <h3>目录展示</h3>
+            <label>能力介绍<span class="box" style="min-height: 48px"></span></label>
+            <label>
+              擅长领域
+              <div class="box" style="min-height: 34px; padding: 5px 8px">
+                <span class="tagrow" style="margin: 0"><span class="tag">交付<span class="x">×</span></span></span>
+              </div>
+            </label>
+            <label style="margin-bottom: 0">
+              试试这样问我
+              <div class="promptrow"><span class="box">帮我评审这次变更</span><span class="del">×</span></div>
+              <div class="addrow">+ 添加一条</div>
+            </label>
+          </div>
+          <div>
+            <h3>小队成员 · 2</h3>
+            <p class="sub" style="margin: -6px 0 14px">协调者始终负责理解用户输入、拆解任务与汇总结论。</p>
+            <div class="box" style="min-height: 180px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      const screen = new URLSearchParams(location.search).get('screen') ?? 'form';
+      document.getElementById(screen).hidden = false;
+    </script>
+  </body>
+</html>

@@ -446,7 +446,8 @@ it('存量旧名档案读不动时，召唤目录照常取得出来', async () =
 
     const reply = await call(host, 'summon.list', { workspaceId: 'w1' });
 
-    expect('error' in reply, JSON.stringify((reply as { error?: unknown }).error)).toBe(false);
+    const seen = reply as { error?: unknown };
+    expect('error' in seen, JSON.stringify(seen.error)).toBe(false);
     const listed = resultOf(reply);
     /* 目录本身仍有内容——空表也"没抛"，那样这条就白守了。 */
     expect((listed.teams as readonly unknown[]).length).toBeGreaterThan(0);
