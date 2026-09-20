@@ -10,6 +10,7 @@ import type {
 } from '@topos/ui/surface.js';
 import { CollaborationPane } from '@/surface/CollaborationPane.js';
 import { agentIdentitiesOf } from '@/surface/entry.js';
+import type { AgentProfile } from '@/agent-profile.js';
 import type { CollaborationService } from '@/surface/model.js';
 import { paneActionKey, paneTab } from '../support/pane-tabs';
 
@@ -1339,7 +1340,7 @@ describe('宿主递进来的两块内容', () => {
     return shell === null || shell === undefined ? [] : [...shell.classList];
   }
 
-  it('Agent 包目录与这一屏自有的视图共用同一种壳', () => {
+  it('Agent 包目录与这一屏自有的视图共用同一种壳', async () => {
     const reference = ownViewClass();
     render(
       <CollaborationPane
@@ -1351,7 +1352,11 @@ describe('宿主递进来的两块内容', () => {
       />,
     );
 
-    expect(shellClassesOf(screen.getByTestId('catalog-slot'))).toContain(reference);
+    /*
+     * `findBy` 不是 `getBy`：那片网格现在要等 `agent.list` 落地才画
+     * （否则运行时的影子卡会先闪一下，见「Agent 档案取回来之前不渲染那片网格」）。
+     */
+    expect(shellClassesOf(await screen.findByTestId('catalog-slot'))).toContain(reference);
   });
 
   it('Agent 运行时配置面也共用同一种壳', async () => {
@@ -2018,4 +2023,44 @@ describe('智能体页的骨架：标题 + 横向页签', () => {
     expect(paneActionKey()).toBe('catalog');
     expect(document.querySelectorAll('[data-pane-action]')).toHaveLength(1);
   });
+});
+
+/**
+ * **档案还没回来之前，那片网格一张卡都不许画。**
+ *
+ * `omits` 的判据来自 `agent.list`，而那是一次异步取数；`profiles` 初值是空表，
+ * 于是第一帧的 `shadowIds` 也是空的。宿主那片网格**立刻**画出来，里面带着运行时的
+ * 影子卡，等取数回来它才消失——**每次打开这一页它都闪一下**。
+ *
+ * 推送门禁在满负载下抓到过一次（`agent-catalog-manage.test.tsx` 那条断"影子一张卡都没有"），
+ * 而单跑四次全绿。**那不是偶发，是这个窗口本来就在**，只是平时窄到抓不着。
+ *
+ * 判的是「取数落地之前，槽根本没被调用」——不判它画了什么，
+ * 也不靠"影子那一张不在"那种事后断言（后者在窗口里就是假的）。
+ */
+it('Agent 档案取回来之前不渲染那片网格', async () => {
+  let settle!: (value: readonly AgentProfile[]) => void;
+  const held = new Promise<readonly AgentProfile[]>((resolve) => {
+    settle = resolve;
+  });
+  let calls = 0;
+  render(
+    <CollaborationPane
+      service={{ ...service, listAgents: vi.fn(() => held) }}
+      workspaceId="w1"
+      experts={[]}
+      teams={[]}
+      agentCatalog={() => {
+        calls += 1;
+        return <div data-testid="agent-grid" />;
+      }}
+    />,
+  );
+
+  /* 等这一屏真的挂上来：页签在了，才说明"网格没画"不是因为整屏还没渲染。 */
+  await waitFor(() => expect(document.querySelector('[data-tab="catalog"]')).not.toBeNull());
+  expect(calls, '档案还没回来，网格就已经画了').toBe(0);
+
+  settle([]);
+  await waitFor(() => expect(calls).toBeGreaterThan(0));
 });

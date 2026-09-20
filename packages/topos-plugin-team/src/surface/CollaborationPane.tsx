@@ -204,12 +204,24 @@ export function CollaborationPane(props: {
    * 「刚建完的那一位在不在目录里」多出一个能答错的问题。
    */
   const [revision, setRevision] = useState(0);
+  /**
+   * 档案取回来了没有。**空表与"还没回来"必须分得开**：`omits` 的判据来自这批档案，
+   * 而第一帧它恒是空表——不分开的话，宿主那片网格会先带着运行时的影子卡画出来，
+   * 等取数落地才消失，**每次打开这一页闪一下**。
+   *
+   * 推送门禁在满负载下抓到过一次，而单跑四次全绿：那不是偶发，是这个窗口本来就在，
+   * 平时只是窄到抓不着。
+   */
+  const [loaded, setLoaded] = useState(false);
   const load = useCallback(async () => {
     setError('');
     try {
       setProfiles(await props.service.listAgents(props.workspaceId));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      /* 失败也算"问过了"：否则取数一错，这一档就永远空着且没有任何解释。 */
+      setLoaded(true);
     }
   }, [props.service, props.workspaceId]);
   useEffect(() => void load(), [load]);
@@ -456,12 +468,14 @@ export function CollaborationPane(props: {
                  *
                  * **宿主不给即这一档没有目录**——命令行宿主本来就没有 `summon.list`。
                  */}
-                {props.agentCatalog?.({
-                  omits: (agent) => shadowIds.has(agent.id),
-                  editActionOf: agentEditActionOf,
-                  removeActionOf: agentRemoveActionOf,
-                  revision,
-                })}
+                {!loaded
+                  ? null
+                  : props.agentCatalog?.({
+                      omits: (agent) => shadowIds.has(agent.id),
+                      editActionOf: agentEditActionOf,
+                      removeActionOf: agentRemoveActionOf,
+                      revision,
+                    })}
               </section>
             ),
           },
