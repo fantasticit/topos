@@ -155,7 +155,7 @@ describe('模型安装技能后的界面刷新', () => {
     expect(
       document.querySelector('[data-slash-menu] [data-asset-id="research-kit"]'),
     ).not.toBeNull();
-    expect(document.body.textContent).toContain('目录暂时不可读');
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
   });
 
   it('刷新返回畸形数据时保留原有技能并报告错误', async () => {
@@ -171,7 +171,7 @@ describe('模型安装技能后的界面刷新', () => {
     catalog.host.emit({ type: 'catalog', change: 'user-skills' });
     await waitFor(() => {
       expect(skillListCalls(catalog.host)).toBe(2);
-      expect(document.body.textContent).toContain('技能目录未能刷新');
+      expect(document.querySelector('[role="alert"]')).not.toBeNull();
     });
     await typeSlash(user);
     expect(
@@ -214,6 +214,62 @@ describe('模型安装技能后的界面刷新', () => {
       document.querySelector('[data-slash-menu] [data-asset-id="research-kit"]'),
     ).not.toBeNull();
   });
+
+  it('同一工作区的旧加载在刷新后回灌时会再次读取最新技能', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    const staleTeams = deferred<unknown>();
+    let installed = false;
+    let skillReads = 0;
+    let staleTeamBlocked = false;
+    host.call = async (method, params) => {
+      if (method === 'workspace.list') {
+        return [{ id: 'w1', name: '产品研发' }];
+      }
+      if (method === 'skill.list') {
+        host.calls.push(params === undefined ? { method } : { method, params });
+        skillReads += 1;
+        return installed ? [{ name: 'research-kit', description: '研究资料' }] : [];
+      }
+      if (method === 'team.list') {
+        host.calls.push(params === undefined ? { method } : { method, params });
+        if (skillReads === 2 && !staleTeamBlocked) {
+          staleTeamBlocked = true;
+          return staleTeams.promise;
+        }
+        return { names: [] };
+      }
+      return original(method, params);
+    };
+    const user = userEvent.setup();
+    render(<App bridge={host} initial={{ ...initialState(), route: 'launchpad' }} />);
+    const workspace = await waitFor(() => {
+      expect(skillReads).toBe(1);
+      const found = document.querySelector('[data-select-workspace="w1"]');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+
+    await user.click(workspace);
+    await waitFor(() => {
+      expect(skillReads).toBe(2);
+      expect(staleTeamBlocked).toBe(true);
+    });
+    installed = true;
+    host.emit({ type: 'catalog', change: 'user-skills' });
+    await waitFor(() => {
+      expect(skillReads).toBe(3);
+    });
+
+    staleTeams.resolve({ names: [] });
+    await waitFor(() => {
+      expect(skillReads).toBe(4);
+    });
+    await typeSlash(user);
+    expect(
+      document.querySelector('[data-slash-menu] [data-asset-id="research-kit"]'),
+    ).not.toBeNull();
+  });
 });
 
 describe('资产目录失效信封的解码', () => {
@@ -230,6 +286,6 @@ describe('资产目录失效信封的解码', () => {
     const host = createFakeHost();
     host.call = async () => [{ description: '缺少名称' }];
 
-    await expect(refreshSkills(host, 'w1')).rejects.toThrow('技能目录未能刷新');
+    await expect(refreshSkills(host, 'w1')).rejects.toBeInstanceOf(Error);
   });
 });

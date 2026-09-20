@@ -149,7 +149,7 @@ export function AppWorkspace(props: AppProps) {
   const preferenceService = useMemo(() => createPreferenceService(bridge), [bridge]);
   const catalogService = useMemo(() => createSkillCatalogService(bridge), [bridge]);
   const conversationService = useMemo(() => createConversationService(bridge), [bridge]);
-  useAppAssetCatalogRefresh(catalogService, live.openedWorkspaceId, dispatchLive);
+  useAppAssetCatalogRefresh(catalogService, live.openedWorkspaceId, live.skills, dispatchLive);
   /*
    * **启动过渡页：只认"还没连上过第一次"。**
    *

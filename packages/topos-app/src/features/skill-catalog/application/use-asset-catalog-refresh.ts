@@ -5,15 +5,25 @@ import { useEffect, useRef, useState } from 'react';
 interface AssetCatalogRefreshInput {
   readonly service: SkillCatalogService | undefined;
   readonly workspaceId: string | null;
+  readonly skills: readonly ListedAsset[];
   readonly onRefresh: (skills: readonly ListedAsset[]) => void;
   readonly onError: (error: unknown) => void;
+}
+
+interface AppliedRevision {
+  readonly revision: number;
+  readonly signature: string;
+}
+
+function signatureOf(skills: readonly ListedAsset[]): string {
+  return JSON.stringify(skills);
 }
 
 /** 用户技能改变后，让每个窗口重读自己当前工作区的合并技能清单。 */
 export function useAssetCatalogRefresh(input: AssetCatalogRefreshInput): void {
   const { service, workspaceId } = input;
   const [revision, setRevision] = useState(0);
-  const appliedByWorkspace = useRef(new Map<string, number>());
+  const appliedByWorkspace = useRef(new Map<string, AppliedRevision>());
   const refreshSink = useRef(input.onRefresh);
   const errorSink = useRef(input.onError);
   refreshSink.current = input.onRefresh;
@@ -32,11 +42,14 @@ export function useAssetCatalogRefresh(input: AssetCatalogRefreshInput): void {
   }, [service]);
 
   useEffect(() => {
+    const applied = workspaceId === null ? undefined : appliedByWorkspace.current.get(workspaceId);
     if (
       service === undefined ||
       workspaceId === null ||
       revision === 0 ||
-      (appliedByWorkspace.current.get(workspaceId) ?? 0) >= revision
+      (applied !== undefined &&
+        applied.revision >= revision &&
+        applied.signature === signatureOf(input.skills))
     ) {
       return undefined;
     }
@@ -45,7 +58,10 @@ export function useAssetCatalogRefresh(input: AssetCatalogRefreshInput): void {
       .refreshSkills(workspaceId)
       .then((skills) => {
         if (active) {
-          appliedByWorkspace.current.set(workspaceId, revision);
+          appliedByWorkspace.current.set(workspaceId, {
+            revision,
+            signature: signatureOf(skills),
+          });
           refreshSink.current(skills);
         }
       })
@@ -57,5 +73,5 @@ export function useAssetCatalogRefresh(input: AssetCatalogRefreshInput): void {
     return () => {
       active = false;
     };
-  }, [revision, service, workspaceId]);
+  }, [input.skills, revision, service, workspaceId]);
 }
