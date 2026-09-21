@@ -63,3 +63,48 @@ it('生产执行入口拒绝旧版参数，升级后同一档案无需重启即�
   expect((await adapter.run(turn)).status).toBe('completed');
   expect(launches.map((launch) => launch.args[0])).toEqual(['--help', '--help', '-p']);
 });
+
+it('生产摘要入口能检查无值开关，不把 MCP 配置值识别为参数', async () => {
+  const launches: ProcessLaunch[] = [];
+  const supervisor = {
+    async launch(launch: ProcessLaunch) {
+      launches.push(launch);
+      if (launch.args[0] === '--help') {
+        launch.stdout(
+          new TextEncoder().encode(
+            '--print --output-format --include-partial-messages --verbose --permission-mode --permission-prompts --tools --strict-mcp-config --mcp-config',
+          ),
+        );
+      }
+      return {
+        exited: Promise.resolve({ code: 0 }),
+        async write() {
+          launch.stdout(
+            new TextEncoder().encode('{"type":"result","subtype":"success","is_error":false}\n'),
+          );
+        },
+        end() {},
+        async stop() {},
+      };
+    },
+    async dispose() {},
+  };
+  const result = await createExternalAdapters(supervisor, {}).claude.run({
+    profile: {
+      id: 'claude',
+      name: 'Claude Code',
+      provider: 'claude',
+      command: 'claude',
+      enabled: true,
+    },
+    cwd: process.cwd(),
+    prompt: 'SUMMARY',
+    purpose: 'summary',
+    signal: new AbortController().signal,
+    async emit() {},
+  });
+  expect(result.status).toBe('completed');
+  const args = launches[1]!.args;
+  expect(args[args.indexOf('--tools') + 1]).toBe('');
+  expect(args[args.indexOf('--mcp-config') + 1]).toBe('{"mcpServers":{}}');
+});
