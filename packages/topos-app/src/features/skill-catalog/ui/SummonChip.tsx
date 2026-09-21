@@ -41,8 +41,16 @@ import styles from './summon.module.css';
  * 宿主报着「这一段带着 X」而目录里没有 X，说明这台机器上的包变了（卸了、改名了）。
  * 这时把芯片撤掉的话，屏幕会说「没召唤」，而运行时下一轮仍然会去装那一位——两边
  * 说的不是同一件事。挂着它，用户至少看得见那个标识、点得开、取消得掉。
+ *
+ * ## 后半句那个运行时名
+ *
+ * 会话绑到外部运行时之后，这一枚要同时答「这是谁」与「它跑在哪」（
+ * `openspec/changes/topos-summoned-external-composer` D2）。**给的是名字不是标识**：
+ * 调用方在 `binding-identity.ts` 里把档案标识换成用户给那条运行时起的名字，查不到
+ * 就不给这个入参——这一枚一个字都不许自己去编。**不给即后半句整个不出现**，
+ * 内置运行方式那一档本来就没有"跑在哪"这一问。
  */
-export function SummonChip(props: { summon: SummonPort }) {
+export function SummonChip(props: { summon: SummonPort; runtime?: string | undefined }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const close = (): void => {
@@ -76,6 +84,7 @@ export function SummonChip(props: { summon: SummonPort }) {
           data-summon-id={summoned.id}
           data-summon-kind={summoned.kind}
           data-tone={toneOfName(summoned.id)}
+          {...(props.runtime === undefined ? {} : { 'data-summon-runtime': props.runtime })}
           aria-expanded={open}
           onClick={() => {
             if (!open) {
@@ -91,7 +100,12 @@ export function SummonChip(props: { summon: SummonPort }) {
             icon={summoned.kind === 'team' ? 'users-round' : 'bot'}
             size={13}
           />
-          <span className={styles.chipLabel}>{labelOf(card, summoned)}</span>
+          <span className={styles.chipLabel}>
+            {labelOf(card, summoned)}
+            {props.runtime === undefined ? null : (
+              <span className={styles.chipRuntime}>{` · ${props.runtime}`}</span>
+            )}
+          </span>
         </Button>
         <DocumentOverlay anchor={root} open={open}>
           <div className={cx(styles.chipPanel)} data-summon-panel="true">

@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { Tool } from '@/tools';
+import type { Tool, ToolContext } from '@/tools';
 import { createBackgroundProcesses } from '@/tools/background';
 import { createBackgroundTools } from '@/tools/background-tools';
 
@@ -142,5 +142,83 @@ describe('收走一条长驻进程', () => {
 
     expect(result.ok).toBe(false);
     expect(result.code).toBe('invalid-input');
+  });
+});
+
+/**
+ * **这两个工具的正文要走进度通道**（`ToolContext.progress`，协议 `tool.progress`）。
+ *
+ * 为什么必须是这条通道而不是别的：`tool.finished` 按定义不带输出（`protocol/events.ts`
+ * 那份注释逐字写着"结果落在会话日志的 `tool.result` 里，不上帧流"），于是**工具结果
+ * 上屏的唯一载体就是 `tool.progress`**——而在此之前全仓只有前台命令工具在发它。
+ * 后果是用户在界面上展开一张「查看后台进程」的卡片，看到的只有入参 `{"id":"bg_2"}`，
+ * 而"这个进程到底在跑什么命令"就写在它的返回正文里。
+ *
+ * **发出去的字符串与返回给模型的 `output` 是同一个值**，不是界面上拼出来的第二份
+ * ——「模型可见即已记录」那条骨架约束要求的正是这个：投影不得凭空拼接。
+ */
+describe('后台这两个工具的正文同时走进度通道', () => {
+  function collecting(): { ctx: ToolContext; seen: string[] } {
+    const seen: string[] = [];
+    return {
+      ctx: {
+        ...fixture.ctx,
+        progress: (text: string) => {
+          seen.push(text);
+        },
+      },
+      seen,
+    };
+  }
+
+  it('读一条进程时，界面拿到的与模型拿到的是同一段正文（命令在里面）', async () => {
+    const { runner, output, start } = harness();
+    const started = start('npx playwright install chromium');
+    runner.emit('downloading…\n');
+    const { ctx, seen } = collecting();
+
+    const read = await output.execute({ id: started.id }, ctx);
+
+    expect(seen).toEqual([read.output]);
+    expect(seen[0]).toContain('npx playwright install chromium');
+  });
+
+  it('不给 id 的那张清单同样走通道', async () => {
+    const { output, start } = harness();
+    start('pnpm dev');
+    const { ctx, seen } = collecting();
+
+    const listed = await output.execute({}, ctx);
+
+    expect(seen).toEqual([listed.output]);
+  });
+
+  it('收走一条时也发一份：屏幕上要看得见它被停掉了', async () => {
+    const { kill, start } = harness();
+    const started = start('pnpm dev');
+    const { ctx, seen } = collecting();
+
+    const result = await kill.execute({ id: started.id }, ctx);
+
+    expect(seen).toEqual([result.output]);
+  });
+
+  it('失败那一档不发：失败原因走 tool.finished 的 error，发两遍等于屏幕上说两次', async () => {
+    const { output, kill } = harness();
+    const { ctx, seen } = collecting();
+
+    await output.execute({ id: 'bg_404' }, ctx);
+    await kill.execute({ id: 'bg_404' }, ctx);
+
+    expect(seen).toEqual([]);
+  });
+
+  it('宿主不接通道时照跑不误——通道是可缺省的', async () => {
+    const { output, start } = harness();
+    const started = start('pnpm dev');
+
+    const read = await output.execute({ id: started.id }, fixture.ctx);
+
+    expect(read.ok).toBe(true);
   });
 });

@@ -211,7 +211,7 @@ export function ProfileCenter(props: {
           />
           <RankCard
             group="experts"
-            title={`专家 · 子代理共 ${countTextOf(view.subagentReports)} 次`}
+            title={`Agent · 子代理共 ${countTextOf(view.subagentReports)} 次`}
             entries={view.experts}
           />
           <RankCard group="models" title="模型 · 按运行次数统计" entries={view.models} />

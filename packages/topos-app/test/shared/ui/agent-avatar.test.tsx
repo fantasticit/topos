@@ -48,13 +48,13 @@ describe('AgentAvatar', () => {
   it('产品兜底使用指定的 Claude Code 与 Codex 图形', () => {
     render(
       <>
-        <AgentProductIcon provider="claude-code" />
+        <AgentProductIcon provider="claude" />
         <AgentProductIcon provider="codex" />
       </>,
     );
 
     expect(
-      document.querySelector('[data-agent-product-icon="claude-code"] path')?.getAttribute('d'),
+      document.querySelector('[data-agent-product-icon="claude"] path')?.getAttribute('d'),
     ).toContain('M20.998 10.949H24');
     expect(
       document.querySelector('[data-agent-product-icon="codex"] path')?.getAttribute('d'),

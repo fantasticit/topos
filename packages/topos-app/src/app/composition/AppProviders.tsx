@@ -7,6 +7,7 @@ import { antdTheme } from '@/shared/theme/antd-theme.js';
 import { AgentAvatarProvider } from '@/shared/ui/AgentAvatar.js';
 import { ExternalLinkProvider } from '@/shared/ui/ExternalLinkProvider.js';
 import { FolderPickerProvider } from '@/shared/ui/FolderPickerProvider.js';
+import { AppStatics } from '@/shared/ui/app-statics.js';
 import { ConfigProvider } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { useMemo, type ReactNode } from 'react';
@@ -76,12 +77,22 @@ export function AppProviders(props: {
   return (
     <ExternalLinkProvider open={openLink}>
       <ConfigProvider locale={zhCN} theme={theme} button={BUTTON_CONFIG}>
-        <FolderPickerProvider pick={folderPicker}>
-          <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
-            <SkillAvatarProvider source={skillAvatarSource}>{props.children}</SkillAvatarProvider>
-          </AgentAvatarProvider>
-          <FolderBrowserModal browser={browser} />
-        </FolderPickerProvider>
+        {/*
+         * **命令式浮层的 holder 挂在这里**，紧贴 `ConfigProvider` 之内。
+         *
+         * 提示条与确认框此前走 antd 的静态方法，那是另起的一棵 React 树，拿不到上面
+         * 这份主题：暗色档下量到的是黑字压在深色面上、主按钮是 antd 缺省的蓝。挂上
+         * 这一层之后 `appMessage()` / `appModal()` 交出的是上下文里那一份实例，整份
+         * 主题（含用户自定义配色）自动跟上。论证在 `@topos/ui` 的 `app-statics.tsx`。
+         */}
+        <AppStatics>
+          <FolderPickerProvider pick={folderPicker}>
+            <AgentAvatarProvider source={avatarSource} avatars={props.avatars}>
+              <SkillAvatarProvider source={skillAvatarSource}>{props.children}</SkillAvatarProvider>
+            </AgentAvatarProvider>
+            <FolderBrowserModal browser={browser} />
+          </FolderPickerProvider>
+        </AppStatics>
       </ConfigProvider>
     </ExternalLinkProvider>
   );

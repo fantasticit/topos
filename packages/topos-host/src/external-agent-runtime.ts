@@ -270,7 +270,7 @@ async function externalProfile(host: ToposHost, profileId: string) {
     (item) => item.id === profileId,
   );
   if (profile === undefined) {
-    throw new Error('找不到指定的外部 Agent 档案。');
+    throw new Error('找不到指定的 Agent 运行时档案。');
   }
   return profile;
 }

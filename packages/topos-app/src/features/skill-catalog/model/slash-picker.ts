@@ -183,7 +183,32 @@ export function slashAtLineStart(draft: string): boolean {
 export function slashPicks(source: SlashPickSource): readonly SlashPick[] {
   const needle = source.needle.trim().toLowerCase();
   const skills = source.skills.filter((asset) => matches(needle, asset.id, asset.summary ?? ''));
-  const experts = source.experts.filter((asset) => matches(needle, asset.id, asset.summary ?? ''));
+  /*
+   * **自建 Agent 连带落盘的那份配置卡不列第二遍。**
+   *
+   * 「Agent」页上保存一位时，宿主同一次请求写两份（`agent-rpc.ts`）：一份
+   * `<ws>/agents/<id>.json` 的档案，一份 `<ws>/experts/<专家名>.json` 的配置卡。
+   * 前者进召唤那一档（`summonableExperts` 的 `agentProfileListingOf`），后者进这一档
+   * （`expert.list` 扫的就是那个目录）——于是同一位在同一列出现两行，而新建那条路上
+   * 两行的标题逐字相同（`AgentEditor` 的 `expert: initial?.expert ?? id`）。
+   *
+   * **键是专家名，不是档案标识**：落盘那份配置卡按的是 `profile.expert`，而召唤卡把它
+   * 放在 `lead` 上（`agentProfileListingOf` 的注释写了为什么是 `expert` 不是 `id`）。
+   * 拿 `card.id` 去比对的实现在两者不同名时会当场放过那一行重复，且不报错。
+   *
+   * **只滤自建那一半**（`workspaceId` 在场的那些），与团队那一档同一条纪律：包里的
+   * 专家与 `<ws>/experts/*.json` 是两个 id 空间、两种语义（本文件头注释那张表），
+   * 没有任何一次落盘会同时产出这两条。撞上同一个名字是巧合而不是重复——一律滤掉的话，
+   * 用户手写的那份工具白名单会从屏幕上消失，而没有任何一处说得出为什么。
+   */
+  const ownAgents = new Set(
+    (source.summonExperts ?? []).flatMap((card) =>
+      card.workspaceId === undefined || card.lead === '' ? [] : [card.lead],
+    ),
+  );
+  const experts = source.experts.filter(
+    (asset) => !ownAgents.has(asset.id) && matches(needle, asset.id, asset.summary ?? ''),
+  );
   /*
    * **随仓预制的团队不列两遍。**
    *

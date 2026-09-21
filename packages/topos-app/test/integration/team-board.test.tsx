@@ -499,42 +499,28 @@ describe('什么时候再读一次', () => {
   });
 });
 
-describe('工作区打开时只灌团队清单', () => {
-  it('team.list 成功则把名字灌进 live state', async () => {
+/**
+ * **开场那一次 `team.list` 撤了**（`topos-agent-ia` 第 3 步）。
+ *
+ * 它灌的是 `live.teams`——「这个工作区登记了哪些团队」的一份名字表，唯一的消费者是
+ * 「插件」页那个「团队」页签，而那一档从没画出过内容。合并之后同一批东西由
+ * `summon.list` 的 `source: 'team-md'` 那一支报，且带着成员、介绍与编辑入口；
+ * `team.list` 的 `names` 是它的真子集（宿主 `summon.ts` 第 375 行：`removable` 正是
+ * 按这份名单算的）。
+ *
+ * 断言落在「开场发了哪几个请求」上：少一次往返是这一刀的实际效果，而把它写成
+ * 「`teams` 字段是空的」会在字段删掉之后连编译都过不去——那时它守不住任何东西。
+ */
+describe('工作区打开时不再拉团队清单', () => {
+  it('开场既不 team.list，也不读任何一块黑板', async () => {
     const host = createFakeHost();
-    const inner = host.call.bind(host);
-    host.call = async (method, params) => {
-      if (method === 'team.list') {
-        await inner(method, params);
-        return { names: ['review', 'broken'] };
-      }
-      return inner(method, params);
-    };
     const live = hydrateOf(host);
 
     await loadWorkspaceScope(host, 'w1', live.dispatch);
 
-    expect(live.state.teams).toEqual(['review', 'broken']);
+    expect(host.calls.some((call) => call.method === 'team.list')).toBe(false);
     // 板不在这里读：这一层还说不出这条会话选的是谁，猜一个就是读错人。
     expect(host.calls.some((call) => call.method === 'team.blackboard.read')).toBe(false);
-  });
-
-  it('team.list 抛错或方法不存在时团队列表是空的', async () => {
-    const missing = hydrateOf(createFakeHost());
-    await loadWorkspaceScope(missing.host, 'w1', missing.dispatch);
-    expect(missing.state.teams).toEqual([]);
-
-    const throwing = createFakeHost();
-    const inner = throwing.call.bind(throwing);
-    throwing.call = async (method, params) => {
-      if (method === 'team.list') {
-        throw new Error('NO_SUCH_METHOD');
-      }
-      return inner(method, params);
-    };
-    const failed = hydrateOf(throwing);
-    await loadWorkspaceScope(throwing, 'w1', failed.dispatch);
-    expect(failed.state.teams).toEqual([]);
   });
 });
 

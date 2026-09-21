@@ -1,5 +1,5 @@
 /**
- * **@ 一位外部 Agent 之后，输入框上方那一条授权行。**
+ * **@ 一个 Agent 运行时之后，输入框上方那一条授权行。**
  *
  * 它从前是两行四样东西：一枚工作区芯片、一句「发送即授权本次任务」、一句「发送给 X」、
  * 一枚**同名的**目录标签，外加一枚没有标签的图标钮。三处毛病，一处比一处重：
@@ -119,7 +119,8 @@ function GrantSentence(props: { agent: string; grant: ExternalGrant }) {
 function ProblemSentence() {
   return (
     <>
-      当前无法读取外部 Agent 配置，尚未确定这次任务将由谁执行。请打开「外部 Agent 设置」确认后重试。
+      当前无法读取 Agent 运行时配置，尚未确定这次任务将由谁执行。请打开「Agent
+      运行时设置」确认后重试。
       <span className={styles.term}>未授权任何操作</span>
     </>
   );
@@ -135,7 +136,7 @@ function ConfigureButton(props: { onClick: () => void }) {
       icon={<Sliders size={13} aria-hidden="true" />}
       onClick={props.onClick}
     >
-      外部 Agent 设置
+      Agent 运行时设置
     </Button>
   );
 }

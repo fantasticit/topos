@@ -1,3 +1,4 @@
+import { firstPaintScheme } from '@/app/bootstrap/first-paint.js';
 import { withoutRequest, type UiSession } from '@/features/conversation/model/index.js';
 import { loadAppShortcuts } from '@/features/preferences/data/index.js';
 import type { PreferenceAction } from '@/features/preferences/model/index.js';
@@ -73,7 +74,17 @@ export function initialState(): AppState {
     currentSessionId: null,
     overlay: 'none',
     route: 'launchpad',
-    scheme: 'light',
+    /*
+     * **配色档取上一次的绘制结果，不取出厂缺省。**
+     *
+     * 缺省是亮色，而真正用哪一档要等宿主首轮拉取回话——那几百毫秒里整副外壳是亮的，
+     * 随后整个换成暗色（用户原话：「先是白的，再是黑的」）。预涂脚本已经在第一帧
+     * 之前把它写到根节点上了（`public/first-paint.js`），这里是同一件事在 React
+     * 这一侧的那一半：两边说同一个档，才不会在挂载那一刻自己把自己改回去。
+     *
+     * 没记过 / 记坏了就是 `'light'`，逐字退回今天的行为。
+     */
+    scheme: firstPaintScheme(),
     font: DEFAULT_APPEARANCE.font,
     typeSize: DEFAULT_APPEARANCE.typeSize,
     monoFont: DEFAULT_APPEARANCE.monoFont,

@@ -252,7 +252,7 @@ const REGISTER_LABELS: Readonly<Record<keyof KernelPluginRegisters, string>> = {
   tools: '工具',
   events: '模型可见事件',
   interceptors: '拦截点',
-  experts: '专家',
+  experts: 'Agent',
   ui: '界面代码',
   prompts: '提示词',
   commands: '命令',
@@ -473,7 +473,7 @@ function RevokeOutcome(props: { pluginId: string; revoked?: KernelPluginRevocati
       data-kernel-revoked-restart-required={String(revoked.restartRequired)}
     >
       <span className={styles.warnLine}>
-        已撤销该插件的授权：下一次运行起，它提供的工具、专家与命令不再进入模型可用范围。
+        已撤销该插件的授权：下一次运行起，它提供的工具、Agent 与命令不再进入模型可用范围。
       </span>
       {revoked.restartRequired ? (
         <span className={styles.warnLine} data-kernel-revoked-restart="">
@@ -606,7 +606,7 @@ function RevokeConfirm(props: {
   return (
     <div className={styles.warn} data-kernel-revoke-card={plugin.id}>
       <span className={styles.warnLine}>
-        停用后将撤销对该插件的授权：下一次运行起，它提供的工具、专家与命令不再进入模型可用范围，
+        停用后将撤销对该插件的授权：下一次运行起，它提供的工具、Agent 与命令不再进入模型可用范围，
         重新启动后也不会再被载入。
       </span>
       {/*

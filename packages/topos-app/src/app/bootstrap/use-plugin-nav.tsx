@@ -1,0 +1,60 @@
+import { useMemo } from 'react';
+
+import { firstPaintSurfaces, useFirstPaintHint } from '@/app/bootstrap/first-paint.js';
+import { activePluginSurfaces, hintedPluginSurfaces } from '@/app/routing/plugin-surfaces.js';
+import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
+import type { MainRoute } from '@/app/routing/nav.js';
+import type { ColorScheme } from '@/shared/theme/theme.js';
+import type { CapabilityRow } from '@/platform/host/contracts/capability-listings.js';
+import type { ReactNode } from 'react';
+
+export interface PluginNavItem {
+  readonly id: MainRoute;
+  readonly title: string;
+  readonly icon: ReactNode;
+}
+
+/**
+ * **侧栏上那几个插件入口，以及"下一次开机第一帧画哪几个"。**
+ *
+ * 两件事合成一个 hook，因为它们是同一个事实的两端：**屏幕上此刻是哪几个，下一次就
+ * 预涂哪几个**。分开写的话，调用点要自己把"现在的那份"再拼一遍喂给记录那一侧，
+ * 而两份迟早会差一格——差的那一格在界面上的样子是"某个入口每次开机都闪一下"。
+ *
+ * ## 判据是 `bootstrapped`，不是"能力清单非空"
+ *
+ * 一台把这几块全关掉的机器，清单问完了就是空的。拿"非空"当判据，那台机器上的提示
+ * 永远不会被清掉——上一次亮过的入口会一直预涂出来，点进去是一个不存在的页面。
+ * `live-state.ts` 立 `bootstrapped` 正是为了分开"还没问过"与"问过了确实是空"。
+ *
+ * ## 提示只在首轮拉取之前说了算
+ *
+ * `bootstrapped` 一置上，这里立刻换成宿主那份，提示同时被改写成宿主说的那样。
+ * 因此它不是第二个真相来源：它管的窗口以"真相到达"为终点。
+ */
+export function usePluginNav(
+  capabilities: readonly CapabilityRow[],
+  bootstrapped: boolean,
+  scheme: ColorScheme,
+): readonly PluginNavItem[] {
+  // 只在挂载时读一次盘：提示是上一次开机的产物，这一次运行期间不会变。
+  const hinted = useMemo(() => firstPaintSurfaces(), []);
+  const surfaces = useMemo(
+    () => (bootstrapped ? activePluginSurfaces(capabilities) : hintedPluginSurfaces(hinted)),
+    [bootstrapped, capabilities, hinted],
+  );
+  useFirstPaintHint(
+    scheme,
+    useMemo(() => surfaces.map((surface) => surface.id), [surfaces]),
+    bootstrapped,
+  );
+  return useMemo(
+    () =>
+      surfaces.map(({ id, title, icon }) => ({
+        id,
+        title,
+        icon: <PluginSurfaceIcon name={icon} />,
+      })),
+    [surfaces],
+  );
+}

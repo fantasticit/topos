@@ -41,6 +41,42 @@ interface AvatarWiring {
   readonly avatars?: ReadonlyMap<string, AvatarRef> | undefined;
 }
 
+/**
+ * 一个名字取出来的那一两个字。**没设头像时的那张脸就是它。**
+ *
+ * ## 为什么这条算法住在 `@topos/ui`，而不是各包各写一份
+ *
+ * 同一位 Agent 的脸出现在三个包里：表单那一格（`@topos/plugin-team` 的 `AvatarField`）、
+ * 目录行与小队成员串（同包的 `AgentFace`）、召唤目录与 `/` 清单（`@topos/ui` 与
+ * `@topos/app`）。抄成两份之后，两份对「后端架构师」取出来的字可以不一样，而屏幕上
+ * 不会有任何一处报错——用户看到的是同一位在两屏上两张脸，也正是这一版要修的那个缺陷。
+ *
+ * **拉丁字母优先取两个、其余取一个**：`CL` 认得出是个缩写，`后` 认得出是个名字的头；
+ * 反过来（中文取两个）在 24–28px 的槽里挤成一团，拉丁取一个则把 `Claude` 与 `Codex`
+ * 压成同一个 `C`——而那正是 `rules/ux-design-principles.md` §2.2 点名的
+ * 「用首字母 + 底色区分两个同名对象等于只靠颜色」。
+ */
+export function initialsOf(name: string): string {
+  const latin = name.match(/[A-Za-z0-9]/gu)?.join('') ?? '';
+  if (latin.length >= 2) {
+    return latin.slice(0, 2).toUpperCase();
+  }
+  return name.slice(0, 1).toUpperCase();
+}
+
+/**
+ * 交给 {@link AgentAvatar} 的 `fallback` 那一格的字母；**一个字都取不出时回
+ * `undefined`**，于是那一格照常退回兜底图标。
+ *
+ * 回空串是不行的：`props.fallback ?? <AgentIcon …>` 只挡 `null` 与 `undefined`，
+ * 空串会原样占住那一格——屏幕上是一块什么都没有的色块，而"名字是空的"与"这个包没有
+ * 头像"从此分不开。
+ */
+export function initialsFallback(name: string | undefined): string | undefined {
+  const letters = initialsOf(name ?? '');
+  return letters === '' ? undefined : letters;
+}
+
 const EMPTY: AvatarWiring = Object.freeze({});
 
 const AvatarLoader = createContext<AvatarWiring>(EMPTY);

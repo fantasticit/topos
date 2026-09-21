@@ -3,25 +3,27 @@ import path from 'node:path';
 
 import { parseExpertConfig } from '@topos/core';
 import { parseAgentProfile, type AgentProfile } from '@topos/plugin-team';
-import {
-  createNodeAgentProfileSource,
-  discoverLocalAgents,
-  probeA2aAgent,
-} from '@topos/plugin-team/node';
+import { createNodeAgentProfileSource, probeA2aAgent } from '@topos/plugin-team/node';
 
+import { saveAgentAvatar } from './avatar-upload.js';
 import { writeExpert } from './assets.js';
-import { definedEnvironment } from './agent-delegate.js';
 import { BRAND_NAME } from './brand.js';
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
 import { teamSourceOf } from './team-source.js';
 
+/*
+ * **`agent.local.discover` 已退役**（`topos-agent-runtime` D4）。
+ *
+ * 它扫一遍本机、填「创建 Agent」那张运行时表。「哪些运行时可用」从此只有一个主人：
+ * `external-agent.list` 读出来的那份配置。留着两处扫描，用户在运行时那一档改了
+ * Codex 的路径之后，表里会同时站着两条都叫「本机 Codex」的记录。
+ */
 export const AGENT_METHODS = [
   'agent.list',
   'agent.save',
   'agent.remove',
-  'agent.local.discover',
   'agent.remote.probe',
 ] as const;
 
@@ -63,9 +65,13 @@ async function removeAgent(
       `Agent ${profile.displayName} 仍被以下小队使用：${references.join('、')}。请先编辑这些小队并移除该成员，再重试。`,
     );
   }
-  const otherIds = (await source.list()).filter((otherId) => otherId !== id);
-  const otherProfiles = await Promise.all(otherIds.map((otherId) => source.load(otherId)));
-  const expertStillUsed = otherProfiles.some((other) => other?.expert === profile.expert);
+  /*
+   * 读不动的那些当它不在。**这里宁可多留一份专家资产也不该让删除失败**：
+   * 一份坏档案把"删掉另一个 Agent"整个挡下来，用户没有任何出路。
+   */
+  const expertStillUsed = (await source.listProfiles()).some(
+    (other) => other.id !== id && other.expert === profile.expert,
+  );
   await source.remove(id);
   if (!expertStillUsed) {
     await workspace.process.docs.delete(
@@ -102,10 +108,21 @@ function expertToolsOf(profile: AgentProfile): readonly string[] {
   return profile.runtime.kind === 'topos' ? profile.tools : [];
 }
 
+/**
+ * **一份读不动的档案不许把整张表拖死。**
+ *
+ * `agents/` 是一个用户与历史版本都写得进去的目录：撤掉的「本机发现」在那里留下过
+ * `provider: "claude-code"` 的旧名档案，而运行时归一之后解析按 `LOCAL_AGENT_PROVIDERS`
+ * 拒收它（`topos-agent-runtime` D1，且刻意**不**悄悄迁移）。此前这一抛直接送上控制面，
+ * 用户打开页面得到的是一句「不支持的本机 Agent：claude-code」——内部解析话术，
+ * 而且整页一条 Agent 都没有。
+ *
+ * 治法与 `run-wiring-team.ts` 的 `memberRuntimesOf` 同一条：**读不动就当它不在**，
+ * 这是明确的降级，不是错误。整目录真的读不出来时 `source.list()` 自己返回空表，
+ * 与"一份都没有"同形——那一层的语义此前就是这样，这里不改它。
+ */
 async function listAgents(workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>) {
-  const source = sourceOf(workspace);
-  const profiles = await Promise.all((await source.list()).map((id) => source.load(id)));
-  return { profiles: profiles.filter((profile): profile is AgentProfile => profile !== null) };
+  return { profiles: await sourceOf(workspace).listProfiles() };
 }
 
 /**
@@ -143,7 +160,29 @@ async function saveAgent(
 ) {
   const raw = asRecord(params.profile, 'Agent 档案');
   const id = requiredString(raw, 'id');
-  const profile = parseAgentProfile(JSON.stringify(raw), id);
+  const pending = params.avatar;
+  const upload = pending === undefined ? undefined : asRecord(pending, '头像数据');
+  const savedAvatar =
+    upload === undefined
+      ? optionalString(raw, 'avatar')
+      : (
+          await saveAgentAvatar(
+            workspace,
+            id,
+            requiredString(upload, 'mediaType'),
+            requiredString(upload, 'bytes'),
+          )
+        ).avatar;
+  const prepared = { ...raw };
+  delete prepared.avatar;
+  if (savedAvatar !== undefined) {
+    prepared.avatar = savedAvatar;
+  }
+  /*
+   * 头像字节已经进入内容寻址对象库：同一份字节只存一份、不可覆盖，也不在工作区里
+   * 形成用户可见孤儿。后续配置校验失败不会破坏旧引用，重试仍得到同一个定位符。
+   */
+  const profile = parseAgentProfile(JSON.stringify(prepared), id);
   await assertWorkdir(profile);
   const expertBody = `${JSON.stringify(
     {
@@ -191,15 +230,6 @@ export async function handleAgent(
   }
   if (method === 'agent.remove') {
     return removeAgent(workspace, params);
-  }
-  if (method === 'agent.local.discover') {
-    return {
-      candidates: await discoverLocalAgents({
-        runner: host.process.runner,
-        cwd: workspace.scope.root,
-        env: definedEnvironment(host.env),
-      }),
-    };
   }
   return probeRemote(host, params);
 }

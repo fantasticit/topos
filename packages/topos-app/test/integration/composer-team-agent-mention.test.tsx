@@ -23,7 +23,7 @@ const SUMMON = {
           displayName: '幻灯片开发',
           role: 'member',
           expert: 'slide-developer',
-          execution: { kind: 'local-cli', provider: 'claude-code' },
+          execution: { kind: 'local-cli', provider: 'claude' },
         },
         评审成员: {
           displayName: '质量评审',
@@ -109,8 +109,8 @@ describe('任务内继续点名当前小队成员', () => {
 
     const developer = view.baseElement.querySelector('[data-agent-id="slide-developer"]');
     expect(developer?.getAttribute('data-agent-display-name')).toBe('幻灯片开发');
-    expect(developer?.getAttribute('data-execution-provider')).toBe('claude-code');
-    expect(developer?.querySelector('[data-agent-product-icon="claude-code"]')).not.toBeNull();
+    expect(developer?.getAttribute('data-execution-provider')).toBe('claude');
+    expect(developer?.querySelector('[data-agent-product-icon="claude"]')).not.toBeNull();
     expect(view.baseElement.querySelector('[data-agent-id="slide-reviewer"]')).not.toBeNull();
     expect(view.baseElement.querySelector('[data-agent-id="topos-coordinator"]')).toBeNull();
   });

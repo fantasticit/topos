@@ -33,6 +33,7 @@ import path from 'node:path';
 import { isSafePathSegment, resolveWithinWorkspace, type PathResolver } from '@topos/core';
 
 import { HostError } from './errors.js';
+import { managedAvatarLocator } from './avatar-upload.js';
 import type { ToposHost } from './host.js';
 import { kernelExpertPackagesOf } from './kernel-plugins.js';
 
@@ -66,7 +67,7 @@ export async function readSummonAvatar(
   const packages = await kernelExpertPackagesOf(host);
   const found = packages.find((one) => one.manifest.id === id);
   if (found === undefined) {
-    throw new HostError('SUMMON_NOT_FOUND', `没有装着名为 ${id} 的专家包。`);
+    throw new HostError('SUMMON_NOT_FOUND', `没有装着名为 ${id} 的 Agent 包。`);
   }
   const segments = relative.split('/').filter((one) => one !== '' && one !== '.');
   if (segments.length === 0 || segments.some((one) => !isSafePathSegment(one))) {
@@ -89,6 +90,55 @@ export async function readSummonAvatar(
    */
   const bytes = await readFile(resolved).catch(() => {
     throw new HostError('SUMMON_NOT_FOUND', `${id} 里没有 ${relative} 这张头像。`);
+  });
+  return { mediaType, bytes: bytes.toString('base64') };
+}
+
+/**
+ * **工作区里那些自建的头像。**（`topos-agent-identity` D3）
+ *
+ * 与上面那条**同一个语义、同一道闸**，差的只有根：那边是包根，这边是工作区目录。
+ * 刻意不合成一个函数——「根从哪来」正是这两条各自要负责的那一半，合起来之后
+ * 参数里就会多出一个"这是哪一种"的开关，而那种开关会渗进每一个调用点。
+ *
+ * 界面那一侧不分叉：`summon.avatar` 仍是唯一那条取头像字节的路，
+ * 给了 `workspaceId` 就走这里。
+ */
+export async function readWorkspaceAvatar(
+  host: ToposHost,
+  workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>,
+  relative: string,
+): Promise<AvatarBytes> {
+  const segments = relative.split('/').filter((one) => one !== '' && one !== '.');
+  if (segments.length === 0 || segments.some((one) => !isSafePathSegment(one))) {
+    throw new HostError('INVALID_PARAMS', 'path 必须是工作区之下的相对路径。', {
+      rpcCode: -32602,
+    });
+  }
+  const mediaType = MEDIA_TYPES.get(
+    path.extname(segments[segments.length - 1] ?? '').toLowerCase(),
+  );
+  if (mediaType === undefined) {
+    throw new HostError(
+      'INVALID_PARAMS',
+      `不支持的头像类型；只认 ${[...MEDIA_TYPES.keys()].join(' / ')}。`,
+      { rpcCode: -32602 },
+    );
+  }
+  const locator = managedAvatarLocator(segments.join('/'));
+  if (locator !== undefined) {
+    const bytes = await workspace.process.blobs.get(locator).catch(() => undefined);
+    if (bytes !== undefined) {
+      return { mediaType, bytes: Buffer.from(bytes).toString('base64') };
+    }
+  }
+  const resolved = resolveWithinPackage(
+    workspace.scope.paths.dir,
+    segments,
+    host.process.pathResolver,
+  );
+  const bytes = await readFile(resolved).catch(() => {
+    throw new HostError('SUMMON_NOT_FOUND', `工作区里没有 ${relative} 这张头像。`);
   });
   return { mediaType, bytes: bytes.toString('base64') };
 }

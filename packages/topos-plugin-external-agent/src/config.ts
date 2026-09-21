@@ -60,11 +60,11 @@ export function externalConfigOf(
   }
   const value = record(raw);
   if (value.version !== 1 || !Array.isArray(value.profiles)) {
-    throw new Error('外部 Agent 配置版本或档案列表无效。');
+    throw new Error('Agent 运行时配置版本或档案列表无效。');
   }
   const profiles = value.profiles.map(profileOf);
   if (new Set(profiles.map((profile) => profile.id)).size !== profiles.length) {
-    throw new Error('外部 Agent 档案标识不得重复。');
+    throw new Error('Agent 运行时档案标识不得重复。');
   }
   return { version: 1, profiles, checks: checksOf(value.checks, profiles) };
 }
@@ -130,7 +130,7 @@ export function profileOf(raw: unknown): AgentProfile {
     value.provider !== 'gemini' &&
     value.provider !== 'antigravity'
   ) {
-    throw new Error('不支持指定的外部 Agent 类型。');
+    throw new Error('不支持指定的 Agent 运行时类型。');
   }
   if (typeof value.enabled !== 'boolean') {
     throw new Error('档案启停设置无效。');

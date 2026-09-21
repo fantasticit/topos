@@ -1,7 +1,6 @@
 import { App } from '@/app/App.js';
 import { initialState } from '@/app/composition/app-state.js';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { message } from 'antd';
 import { afterEach, expect, it, vi } from 'vitest';
 
 afterEach(cleanup);
@@ -53,12 +52,20 @@ it.each(['queued', 'needs-input'] as const)('任务处于 %s 时输入框外也�
   expect(call).toHaveBeenCalledWith('session.interrupt', { sessionId: 's1' });
 });
 
-it('当前对话没有产物时，产物快捷键给出反馈而不是静默吃掉按键', () => {
-  const info = vi.spyOn(message, 'info').mockReturnValue(undefined as never);
+/**
+ * **判的是屏幕上真出现了一条提示，不是某个模块的方法被调过。**
+ *
+ * 这里原先 `vi.spyOn(message, 'info')` 盯着 antd 的静态 `message`。提示条改走
+ * `ConfigProvider` 之内那一份实例之后（`app-statics.tsx`），静态那个对象再也不会被碰，
+ * 而"用户到底看没看见反馈"这件事本来就不该由"哪个对象被调用"来代表——换一条出声的
+ * 路它就该照样绿。
+ */
+it('当前对话没有产物时，产物快捷键给出反馈而不是静默吃掉按键', async () => {
   render(<App initial={initialState()} />);
   fireEvent.keyDown(window, { code: 'KeyB', ctrlKey: true, shiftKey: true });
-  expect(info).toHaveBeenCalled();
-  info.mockRestore();
+  await waitFor(() => {
+    expect(document.querySelector('.ant-message-notice')).not.toBeNull();
+  });
 });
 
 /**

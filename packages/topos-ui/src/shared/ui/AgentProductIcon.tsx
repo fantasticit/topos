@@ -1,6 +1,20 @@
 import { useId } from 'react';
 
-export type AgentProductProvider = 'claude-code' | 'codex' | 'gemini';
+export type AgentProductProvider = 'claude' | 'codex' | 'gemini';
+
+/**
+ * **这一家有没有自己的品牌标志。**
+ *
+ * 受支持的运行时有四家（`LOCAL_AGENT_PROVIDERS`），有标志的只有三家——Antigravity CLI
+ * 的标志本仓没有可分发的资源。**判据与词表分开**，因为"支持它"与"画得出它的标志"是
+ * 两件事：拿另一家的标志去顶，用户会当场认错产品；而为了少写一个判断就把它挡在支持
+ * 之外，代价更大。
+ */
+export function agentProductProviderOf(provider: string): AgentProductProvider | undefined {
+  return provider === 'claude' || provider === 'codex' || provider === 'gemini'
+    ? provider
+    : undefined;
+}
 
 /**
  * Gemini 那份图形与外部 Agent 配置页用的是**同一份资源**（`topos-app` 的
@@ -14,14 +28,14 @@ export type AgentProductProvider = 'claude-code' | 'codex' | 'gemini';
 
 export function AgentProductIcon(props: { readonly provider: AgentProductProvider }) {
   const gradientId = `agent-codex-${useId().replaceAll(':', '')}`;
-  if (props.provider === 'claude-code') {
+  if (props.provider === 'claude') {
     return (
       <svg
         viewBox="0 0 24 24"
         width="20"
         height="20"
         aria-hidden="true"
-        data-agent-product-icon="claude-code"
+        data-agent-product-icon="claude"
       >
         <path
           clipRule="evenodd"

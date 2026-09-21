@@ -90,8 +90,10 @@ export function ComposerEditor(props: {
   history?: readonly string[] | undefined;
   ref?: Ref<ComposerEditorHandle | null>;
 }) {
-  const placeholderRef = useRef(props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用技能与专家');
-  placeholderRef.current = props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用技能与专家';
+  const placeholderRef = useRef(
+    props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用技能与 Agent',
+  );
+  placeholderRef.current = props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用技能与 Agent';
   const readyRef = useRef(props.onReady);
   readyRef.current = props.onReady;
   const options = useRef({

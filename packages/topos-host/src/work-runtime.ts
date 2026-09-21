@@ -35,18 +35,16 @@ export function workRuntimeFor(input: WorkRuntimeInput): WorkRuntime {
   const profiles = createNodeAgentProfileSource({
     dir: path.join(input.workspace.scope.paths.dir, 'agents'),
   });
+  /*
+   * 读不动的档案当它不在——派活这条路上**没有档案是有定义的**（回到从前的样子），
+   * 而抛出去是把一句内部解析话术送到成员卡上。
+   */
   const profileOf = async (member: TeamMember): Promise<AgentProfile | null> => {
-    const direct = await profiles.load(member.expert);
+    const direct = await profiles.load(member.expert).catch(() => null);
     if (direct !== null) {
       return direct;
     }
-    for (const id of await profiles.list()) {
-      const profile = await profiles.load(id);
-      if (profile?.expert === member.expert) {
-        return profile;
-      }
-    }
-    return null;
+    return (await profiles.listProfiles()).find((one) => one.expert === member.expert) ?? null;
   };
   const credentialEnv = definedEnvironment(host.env);
   return createWorkRuntime({

@@ -742,7 +742,18 @@ function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
           runner: options.runner,
           request: { argv: plan.argv, cwd, env },
         });
-        return { ok: true, output: backgroundBodyOf(started.id, dialect) };
+        /*
+         * **这段回执也要上屏。**
+         *
+         * 后台是个早退分支，它走不到下面那条接 `context.progress` 的路，而
+         * `tool.finished` 按定义不带输出——于是在此之前，用户在界面上看到的是一张
+         * 「执行命令」卡片，展开只有入参，「它起在了后台、进程还活着」这件事一个字
+         * 都没说。发的是**同一个局部变量**，不是界面另拼的一份（「模型可见即已记录，
+         * 投影不得凭空拼接」）。
+         */
+        const body = backgroundBodyOf(started.id, dialect);
+        context.progress?.(body);
+        return { ok: true, output: body };
       }
 
       /*

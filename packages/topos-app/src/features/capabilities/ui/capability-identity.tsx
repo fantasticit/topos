@@ -38,7 +38,7 @@ const ICONS: Readonly<Record<string, Icon>> = {
 const DESCRIPTIONS: Readonly<Record<string, string>> = {
   work: '组织当前任务、后台作业与跨会话工作。',
   subagent: '将独立子任务交给代理执行并汇总结果。',
-  team: '让多个专家围绕同一任务协作。',
+  team: '让多个 Agent 围绕同一任务协作。',
   workflow: '按预先定义的步骤推进重复性工作。',
   memory: '检索既有记忆并整理本轮确认的信息。',
   context: '管理长内容与上下文容量，保持会话连续。',

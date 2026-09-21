@@ -1,3 +1,5 @@
+export type { BackgroundProcessPort } from '@/features/conversation/model/activity/background-processes.js';
+export type { ConversationService } from '@/features/conversation/model/conversation-service.js';
 export {
   emptyBoard,
   type TeamBoardData,

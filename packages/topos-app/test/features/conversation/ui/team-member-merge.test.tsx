@@ -87,7 +87,7 @@ const STARTED = {
   workItemId: WORK,
   expert: 'local-claude-code',
   task: '查清 PR294 的事实面貌\n\n1. 它要解决什么问题；\n2. 它改了哪些文件。',
-  execution: { kind: 'local-cli', provider: 'claude-code' },
+  execution: { kind: 'local-cli', provider: 'claude' },
 };
 
 /** 派出去了，人还在跑，执行帧已经开始往回吐。 */

@@ -11,6 +11,15 @@ import type {
  * 只改那一格时键不变、推送被当成重复跳过——屏幕上立刻生效，盘上一个字都没记，重启就
  * 回去了（等宽字体、代码字号、动效、字体平滑四格从前就是这样丢的）。皮肤只取 id：
  * 用户皮肤带着整张图的 data URL，拼进键里就是每次比较都搬几 MB。
+ *
+ * **构图与叠加那几格是 id 之外唯一要另拼的一段。** 它们改在**同一套皮肤上**——用户在
+ * 「外观 → 壁纸叠加」里拖一下滑块，id 一个字都不变，只取 id 的键因此不变，那次改动
+ * 被当成重复跳过。这不是假设，是先写用例红过的那三条（`use-appearance-sync.test.tsx`
+ * 的「只改壁纸叠加也要记到盘上」）。
+ *
+ * **只拼这一张表，不拼整份皮肤**：皮肤上其余每一格改动都必然伴随换 id 或换主题，
+ * 而这张表是唯一一处「同一个 id、内容变了」的地方；整份 `JSON.stringify` 会把那几 MB
+ * 的 data URL 搬进每一次渲染的比较里，而 agent 跑起来时 App 每收一帧就重渲染一次。
  */
 function snapshotKey(state: AppearanceSnapshot): string {
   return [
@@ -18,6 +27,7 @@ function snapshotKey(state: AppearanceSnapshot): string {
     state.font,
     state.typeSize,
     state.skin.id,
+    JSON.stringify(state.skin.heroComposition ?? null),
     state.monoFont,
     state.codeSize,
     state.motion,

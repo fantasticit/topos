@@ -68,3 +68,30 @@ describe('媒体类型缺席时按扩展名认图片', () => {
     expect(previewModeOf('', 'README.md')).toBe('markdown');
   });
 });
+
+/*
+ * **产物那一侧已经认作文本的后缀，这一侧一个都不能少。**
+ *
+ * 收录侧（`@topos/plugin-artifact` 的 `mediaTypeOf`）把 `.log` 判成 `text/plain`、
+ * `.jsonl` 判成 `application/x-ndjson`、`.tsv` 判成 `text/tab-separated-values`，
+ * 而界面这张按后缀兜底的表漏了这三个。
+ *
+ * 漏的后果不是「少一档预览」——媒体类型在手时这三个照样走文本档。它是**同一个文件在
+ * 两个时刻长得不一样**：对话流里的内嵌文件卡折叠时手上没有内容、媒体类型是空串，于是
+ * 一份 `run.log` 的图标画成虚线问号，点开取回内容才变成文本，收起来又变回去。图片那一
+ * 档当初补进来治的就是这一幕，文本这一半漏了。
+ *
+ * `.ndjson` 与 `.jsonl` 是同一种东西的两个写法，一起收。
+ */
+describe('媒体类型缺席时，日志与逐行数据也认作文本', () => {
+  it('收录侧已经认作文本的后缀，按名字也判成 text', () => {
+    expect(previewModeOf('', 'out/run.log')).toBe('text');
+    expect(previewModeOf('', 'out/events.jsonl')).toBe('text');
+    expect(previewModeOf('', 'out/events.ndjson')).toBe('text');
+    expect(previewModeOf('', 'out/table.TSV')).toBe('text');
+  });
+
+  it('媒体类型明确不是文本时，后缀不翻案', () => {
+    expect(previewModeOf('application/zip', 'out/run.log')).toBe('degraded');
+  });
+});

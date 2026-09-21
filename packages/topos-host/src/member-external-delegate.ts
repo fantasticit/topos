@@ -96,20 +96,6 @@ export interface MemberExternalDelegateOptions {
 }
 
 /**
- * 本机命令行那几家在两个插件里的名字对不上，映射只写这一处。
- *
- * 团队那边叫 `claude-code`（产品名），外部 Agent 插件那边叫 `claude`（厂商名）；
- * 另外两家两边同名。**认不出的一律当 Claude**——这一档不会被走到（档案解析按
- * `LOCAL_AGENT_PROVIDERS` 拒收未知的那些），留着只是让这个函数是全函数。
- */
-export function externalProviderOf(provider: string): ExternalProvider {
-  if (provider === 'codex' || provider === 'gemini') {
-    return provider;
-  }
-  return 'claude';
-}
-
-/**
  * **这一位在本机能做到什么份上。**
  *
  * 判据与从前自建那条逐字相同，只是落点从 argv 换成了 provider 的入参：
@@ -171,7 +157,13 @@ export function externalMemberDelegate(options: MemberExternalDelegateOptions): 
   if (runtime.kind !== 'local-cli') {
     throw new Error('Agent 不是本机运行方式');
   }
-  const provider = externalProviderOf(runtime.provider);
+  /*
+   * **两边同名，因此直接传**（`topos-agent-runtime` D1）。
+   *
+   * 这里从前有一张映射表（`claude-code` → `claude`），因为两个插件给同一家取了两个
+   * 名字。词表合一之后它退化成恒等函数，留着只会让下一个人以为两边还有差别。
+   */
+  const provider: ExternalProvider = runtime.provider;
   const label = options.profile.displayName;
   return async ({ task, signal, member, onProgress }) => {
     const outcome = await options.runTask({

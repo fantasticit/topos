@@ -14,6 +14,7 @@ import {
 import { TEAM_FILE_NAME } from '@topos/plugin-team/node';
 
 import { listNamedDirs } from './assets.js';
+import { saveTeamAvatar } from './avatar-upload.js';
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { asRecord, optionalString, requiredString } from './json-rpc.js';
@@ -69,7 +70,25 @@ async function saveTeam(
 ): Promise<{ name: string }> {
   const raw = asRecord(params.config, 'Agent 小队配置');
   const name = requiredString(raw, 'name');
-  const config = parseTeamConfig(serializeTeamConfig(raw as unknown as TeamConfig), name);
+  const pending = params.avatar;
+  const upload = pending === undefined ? undefined : asRecord(pending, '头像数据');
+  const savedAvatar =
+    upload === undefined
+      ? optionalString(raw, 'avatar')
+      : (
+          await saveTeamAvatar(
+            workspace,
+            name,
+            requiredString(upload, 'mediaType'),
+            requiredString(upload, 'bytes'),
+          )
+        ).avatar;
+  const prepared = { ...raw };
+  delete prepared.avatar;
+  if (savedAvatar !== undefined) {
+    prepared.avatar = savedAvatar;
+  }
+  const config = parseTeamConfig(serializeTeamConfig(prepared as unknown as TeamConfig), name);
   const source = teamSourceOf(workspace);
   if (source.save === undefined) {
     throw new HostError(
@@ -176,6 +195,7 @@ async function selectTeam(
    * 是这个字段只有一个位置。
    */
   await applySummon(
+    host,
     workspace,
     sessionId,
     name === undefined ? undefined : { kind: 'team', id: name },

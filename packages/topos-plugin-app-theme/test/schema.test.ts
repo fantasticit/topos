@@ -241,3 +241,96 @@ describe('壁纸构图', () => {
     expect(themeExtrasProblem({ heroComposition: 'center' })).toContain('heroComposition');
   });
 });
+
+/**
+ * **壁纸叠加**：压在壁纸上的那层遮罩，以及工作区面板压住壁纸的那一层。
+ *
+ * 它们与焦点住在同一张表（`heroComposition`）上，理由与焦点当初一样：**这是这张图
+ * 自己的合成参数**。用户原话「不同的图片要不同颜色的 mask 和不透明度」——换一张壁纸
+ * 该跟着换一套，所以它不是一格全局设置。
+ *
+ * 三格全都可缺省，缺的那格落回 `tokens.css` 里那一档（亮 白 46% / 暗 黑 52%，面板 52%）。
+ */
+describe('壁纸叠加', () => {
+  it('遮罩颜色与两档不透明度都收，0 与 1 两端都算在内', () => {
+    expect(
+      heroCompositionProblem({ maskColor: '#334455', maskOpacity: 0, panelOpacity: 1 }),
+    ).toBeUndefined();
+  });
+
+  /**
+   * **断言要落在「为什么不收」上，不能只落在键名上。** 只写 `toContain('maskOpacity')`
+   * 的话，这条在加字段之前就是绿的——那时的回答是「heroComposition 里没有 maskOpacity
+   * 这一项」，同样含着这个词。判据因此钉在闸的那句话上（`0 到 1`），并明写它不再是
+   * 那句「不认识这个键」。
+   */
+  it('越界的不透明度被点名，而不是夹到边上', () => {
+    for (const bad of [
+      { maskOpacity: 1.01 },
+      { panelOpacity: -0.01 },
+      { maskOpacity: Number.NaN },
+      { panelOpacity: '0.5' },
+    ]) {
+      const problem = heroCompositionProblem(bad);
+
+      expect(problem).toContain(Object.keys(bad)[0] ?? '');
+      expect(problem).toContain('0 到 1');
+      expect(problem).not.toContain('认得的是');
+    }
+  });
+
+  /**
+   * **遮罩颜色的判定不在这里自立一份**：它交给 `colorProblem`，与四个色值、语义色调
+   * 同一道闸。自立一条正则的下场本包写过——必填四色曾经两份判定，放开透明度那一轮
+   * 当场变成「界面存得进、模型存不进」。
+   */
+  it('认不出的遮罩颜色被拒，三位简写也不收', () => {
+    for (const bad of ['black', '#345', 42]) {
+      const problem = heroCompositionProblem({ maskColor: bad });
+
+      expect(problem).toContain('maskColor');
+      expect(problem).toContain('不是能认的颜色');
+    }
+  });
+
+  /**
+   * **遮罩不收透明度。** 浓度另有一格（`maskOpacity`），两处都能调同一件事的话，
+   * 屏幕上那一层到底多实就没有一处说得清了。
+   */
+  it('带透明度的遮罩颜色被拒——浓度由 maskOpacity 那一格说了算', () => {
+    const problem = heroCompositionProblem({ maskColor: '#33445580' });
+
+    expect(problem).toContain('maskColor');
+    expect(problem).toContain('不收透明度');
+  });
+
+  /**
+   * **落盘一律 `#RRGGBB`**，与语义色调那几档同一条：盘上那个值一路原样走到界面的
+   * `hexToChannel`，那一层只认六位。不归一的话，`colorProblem` 收得下的写法
+   * （`rgb()`）比界面认得的多，而多出来的那些在界面上是**静默落回缺省**——
+   * 用户填了一个颜色、屏幕上是另一个，没有任何一处说得出为什么。
+   */
+  it('挑的时候把遮罩颜色归一成六位十六进制', () => {
+    expect(pickThemeExtras({ heroComposition: { maskColor: 'rgb(51, 68, 85)' } })).toEqual({
+      heroComposition: { maskColor: '#334455' },
+    });
+    expect(pickThemeExtras({ heroComposition: { maskColor: '#aabbcc' } })).toEqual({
+      heroComposition: { maskColor: '#AABBCC' },
+    });
+  });
+
+  it('三格与焦点一起被挑出来，不认得的键仍旧不留', () => {
+    expect(
+      pickThemeExtras({
+        heroComposition: { focusX: 0.2, maskOpacity: 0.3, panelOpacity: 0.4, maskAlpha: 9 },
+      }),
+    ).toEqual({ heroComposition: { focusX: 0.2, maskOpacity: 0.3, panelOpacity: 0.4 } });
+  });
+
+  it('坏叠加由 themeExtrasProblem 一起拦下——store 与 check 共用的就是这一份', () => {
+    const problem = themeExtrasProblem({ heroComposition: { panelOpacity: 2 } });
+
+    expect(problem).toContain('panelOpacity');
+    expect(problem).toContain('0 到 1');
+  });
+});

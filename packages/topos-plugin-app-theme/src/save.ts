@@ -125,9 +125,19 @@ const SCHEMA = {
     heroComposition: {
       type: 'object',
       description:
-        '壁纸构图，只在给了 hero 时有意义。focusX / focusY 是主体在这张图上的位置（0 到 1，' +
+        '壁纸构图与叠加，只在给了 hero 时有意义。focusX / focusY 是主体在这张图上的位置（0 到 1，' +
         '不给即正中，也就是今天的行为）：窗口被拉窄时先裁的是离焦点远的那一边。' +
-        `safeArea 写 ${SAFE_AREAS.join(' 或 ')}，left 把焦点让到侧栏右边那一块里。`,
+        `safeArea 写 ${SAFE_AREAS.join(' 或 ')}，left 把焦点让到侧栏右边那一块里。` +
+        'maskColor（#RRGGBB，不带透明度）与 maskOpacity（0 到 1）是压在壁纸上那一层：' +
+        '浅色图配深色遮罩，深色图配浅色遮罩，压得越实壁纸越淡、正文越清晰。' +
+        'panelOpacity（0 到 1）是工作区里的面板压得多实，越大壁纸透出得越少。' +
+        /*
+         * **这几个数必须与 `wallpaper-overlay.ts` 的 `DEFAULT_OVERLAY` 逐一对得上。**
+         * 面板那格从前抄的是 `tokens.css` 里那段论证（52%），而真值是 40%——
+         * 论证当初算的是 52，值被用户推翻退回 40，论证没跟着退。
+         * **这是给模型读的 schema**：写错一个数，模型省略该格时拿到的是另一个数。
+         */
+        '这三格不给即用界面自带的那一档（遮罩浅色主题白 46% / 深色主题黑 52%，面板 40%）。',
     },
   },
   required: ['id', 'name', 'appearance', 'colors'],

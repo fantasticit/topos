@@ -383,6 +383,34 @@
 }
 
 /*
+ * **投影走 antd 自己那格变量，不跟它抢 `box-shadow`。**
+ *
+ * 这枚徽章是 antd 的 `Button`，而 antd 6 把按钮的影子拆成了两层：
+ *
+ *   `.ant-btn.ant-btn-variant-outlined` → `box-shadow: var(--ant-btn-shadow)`  （0-2-0）
+ *   `.ant-btn.ant-btn-color-default`    → `--ant-btn-shadow: <defaultShadow>`  （0-2-0）
+ *
+ * CSS Module 里的 `.badge` 只有 0-1-0，而运行时注入**总在**静态样式表之后——所以这里
+ * 原先那条 `0 6px 18px` **一次都没上过屏**：实测计算值是
+ * `rgba(26, 26, 30, 0.02) 0px 0px 0px 0px`，也就是没有投影（本仓把
+ * `controlOutlineWidth` 设成 0，antd 的 `defaultShadow` 跟着塌成 `0 0 0 0`）。
+ *
+ * 抬到 0-3-0 之后改的是**变量**而不是属性：属性那条 antd 在 hover 与 active 上还各写
+ * 一遍，抢过来就得把那两档一起接管；变量只有这一处，两档状态照旧读它。
+ *
+ * 顺带治掉第二个毛病：原先那条的墨色是 `var(--foreground)`，而前景色在暗色档是近白
+ * （`240 6% 96%`）——真上了屏会是一圈**白光**。`--material-thin-shadow` 那道阶梯
+ * 自己按亮暗两档换墨色，且它就是"抬起的控件"这一档（`tokens.css`）。
+ *
+ * **同一块里的 `background` 与 `border-color` 也输同一场层叠**，只是 antd 算出来的值
+ * 与它们逐位相同（容器色＝`--card`、边色＝`--border`），今天看不出差别。记在这儿，
+ * 别下次看见它们就以为是活的。
+ */
+.badge:global(.ant-btn.ant-btn-color-default) {
+  --ant-btn-shadow: var(--material-thin-shadow);
+}
+
+/*
  * 同上：**只改 `border-color`，不写整条 `border` shorthand**——antd 默认按钮的
  * 边框宽度/样式已经由它自己的变量钉住，写整条 shorthand 会在 hover 时被
  * `antd-button.css` 的 `!important` 半路截断，颜色与宽度就对不上。
@@ -405,7 +433,6 @@
   border-radius: var(--radius-pill);
   background: hsl(var(--card));
   color: hsl(var(--foreground));
-  box-shadow: 0 6px 18px hsl(var(--foreground) / 0.1);
   transition:
     width 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
     padding 180ms cubic-bezier(0.2, 0.8, 0.2, 1);

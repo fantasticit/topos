@@ -10,9 +10,10 @@ import { localAgentLabelOf, productProviderOf } from '@/shared/lib/local-agent-l
 
 describe('本机 Agent 的界面名字', () => {
   it.each([
-    ['claude-code', 'Claude Code'],
+    ['claude', 'Claude Code'],
     ['codex', 'Codex'],
     ['gemini', 'Gemini CLI'],
+    ['antigravity', 'Antigravity CLI'],
   ])('%s 报的是产品名，不是命令名', (provider, expected) => {
     expect(localAgentLabelOf(provider)).toBe(expected);
   });
@@ -27,7 +28,7 @@ describe('本机 Agent 的界面名字', () => {
 });
 
 describe('本机 Agent 的品牌图标', () => {
-  it.each(['claude-code', 'codex', 'gemini'])('%s 有自己的图标', (provider) => {
+  it.each(['claude', 'codex', 'gemini'])('%s 有自己的图标', (provider) => {
     expect(productProviderOf({ kind: 'local-cli', provider })).toBe(provider);
   });
 
@@ -39,5 +40,14 @@ describe('本机 Agent 的品牌图标', () => {
 
   it('认不出的那一家也不配，不拿别人的图标顶上', () => {
     expect(productProviderOf({ kind: 'local-cli', provider: 'copilot' })).toBeUndefined();
+  });
+
+  /*
+   * **受支持不等于画得出标志。** Antigravity CLI 是受支持的运行时
+   * （`LOCAL_AGENT_PROVIDERS` 上有它），但本仓没有可分发的品牌资源。
+   * 判据与词表分开正是为了这一格：拿另一家的标志去顶，用户会当场认错产品。
+   */
+  it('受支持但没有品牌资源的那一家不配图标', () => {
+    expect(productProviderOf({ kind: 'local-cli', provider: 'antigravity' })).toBeUndefined();
   });
 });

@@ -10,7 +10,7 @@ export async function changeExternalQueue(
   id: string,
   owner: string,
   action: ExternalQueueAction,
-  input: { id?: string; ids?: readonly string[]; text?: string },
+  input: { id?: string; ids?: readonly string[]; text?: string; sourceText?: string },
 ) {
   await manager.repository.get(id, owner);
   let result: { ok: boolean; reason?: string; aborted?: boolean } = { ok: true };
@@ -83,15 +83,13 @@ export async function changeExternalQueue(
 function queueForAction(
   queue: readonly TaskInstruction[],
   action: ExternalQueueAction,
-  input: { id?: string; ids?: readonly string[]; text?: string },
+  input: { id?: string; ids?: readonly string[]; text?: string; sourceText?: string },
 ): readonly TaskInstruction[] {
   if (action === 'remove') {
     return queue.filter((item) => item.id !== input.id);
   }
   if (action === 'update') {
-    return queue.map((item) =>
-      item.id === input.id ? { ...item, text: requiredText(input.text, '追加指令') } : item,
-    );
+    return queue.map((item) => (item.id === input.id ? updatedInstruction(item, input) : item));
   }
   const ids = action === 'promote' ? [input.id!] : (input.ids ?? []);
   const byId = new Map(queue.map((item) => [item.id, item]));
@@ -101,4 +99,19 @@ function queueForAction(
     return item === undefined ? [] : [item];
   });
   return [...selected, ...byId.values()];
+}
+
+function updatedInstruction(
+  item: TaskInstruction,
+  input: { text?: string; sourceText?: string },
+): TaskInstruction {
+  const rest = { ...item };
+  delete rest.sourceText;
+  return {
+    ...rest,
+    text: requiredText(input.text, '追加指令'),
+    ...(input.sourceText === undefined
+      ? {}
+      : { sourceText: requiredText(input.sourceText, '追加指令') }),
+  };
 }

@@ -82,7 +82,7 @@ async function submitConversation(
   }
   const profile = (await profiles()).find((item) => item.id === request.agent && item.enabled);
   if (profile === undefined) {
-    throw new Error('外部 Agent 不存在或已停用，请检查插件配置。');
+    throw new Error('Agent 运行时不存在或已停用，请检查插件配置。');
   }
   const tasks = await manager.repository.list(request.ownerSessionId, request.workspaceId);
   const task = tasks

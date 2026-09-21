@@ -1,7 +1,12 @@
+/*
+ * **四个插件页签的纵向节奏取同一档。** 这里原本是 16px，连接器是 24px，
+ * MCP 靠 `.toolbar` 的 18px 下边距——三档三个数，切页签时说明行到卡片的距离会跳。
+ * 统一取 `--space-panel`：那是面板级的间距档，连接器本来就在这一档上。
+ */
 .center {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-panel);
   min-width: 0;
 }
 .center h2,
@@ -32,6 +37,20 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 16px;
 }
+/*
+ * **这三张 CLI 卡是内容层，壁纸档下不自己刷底。**
+ *
+ * 逐层量过（1280×900、暗色、`data-bg-image='on'`）：卡片元素自己是
+ * `rgb(26, 26, 30)`，而它上面的 `.grid`、`.center`、`#root`、`body` **全是
+ * `rgba(0, 0, 0, 0)`**——组件库在这里一层都没画，整条链上只有这一条规则挡着。
+ * 用户看到的「不透明深色块、壁纸只在缝里露出来」就是它。
+ *
+ * 换成 `--surface-content`：壁纸档是 `transparent`（底由 `layout.module.css`
+ * 的 `.main` 画一次），没有壁纸时逐字节仍是 `hsl(var(--card))`。
+ *
+ * **卡片里的两个输入框不跟着走**：那是「井」，底走 antd 的 `colorBgContainer`
+ * ——那一格在全局仍是实色，这里一个字都碰不到它。
+ */
 .card {
   display: flex;
   flex-direction: column;
@@ -39,7 +58,7 @@
   padding: var(--card-padding);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: hsl(var(--card));
+  background: var(--surface-content);
   min-width: 0;
 }
 .actions {
@@ -376,4 +395,19 @@ dl.details {
   .profileCard {
     padding: 16px;
   }
+}
+
+/*
+ * **这一排上的工作目录**。短形式已经在 `shortWorkdirOf` 那一步收过一次，这里只保证
+ * 它在窄窗口下不把发送钮顶出去——完整路径挂在 `title` 上，鼠标停住就看得见。
+ *
+ * 不复用上面那个 `.permission`：那一格是给多行命令正文用的（`pre-wrap` + 40vh 高），
+ * 而这一格是一行元信息，两者只是恰好都摆在同一排上。
+ */
+.workdir {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: hsl(var(--foreground) / 0.65);
 }

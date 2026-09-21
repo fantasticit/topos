@@ -63,8 +63,8 @@ export function KernelRemoveConfirm(props: {
       }}
     >
       <span className={styles.warnLine}>
-        删除后将撤销该插件的授权并移除整个插件目录；它提供的工具、专家、专家团、命令与提示词也会一并移除。
-        历史会话中由该插件解释的扩展事件可能不再进入重放结果。
+        删除后将撤销该插件的授权并移除整个插件目录；它提供的工具、Agent、Agent
+        小队、命令与提示词也会一并移除。 历史会话中由该插件解释的扩展事件可能不再进入重放结果。
       </span>
       {props.plugin.loaded ? (
         <span className={styles.warnLine} data-kernel-remove-restart="">

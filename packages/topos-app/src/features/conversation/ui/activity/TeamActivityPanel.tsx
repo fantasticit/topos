@@ -41,6 +41,8 @@ import {
   unreadCountOf,
   type TeamBoardData,
 } from '@/features/conversation/model/activity/team-board-data.js';
+import type { BackgroundProcessPort } from '@/features/conversation/model/activity/background-processes.js';
+import { BackgroundProcessList } from '@/features/conversation/ui/activity/BackgroundProcessList.js';
 import { TeamDag } from '@/features/conversation/ui/activity/TeamDag.js';
 import { TeamLeaderCard } from '@/features/conversation/ui/activity/TeamLeaderCard.js';
 import { TeamRoster } from '@/features/conversation/ui/activity/TeamRoster.js';
@@ -270,6 +272,14 @@ export function TeamActivityPanel(props: {
   card: SummonCard;
   tree: readonly WorkItemView[];
   board?: TeamBoardData | undefined;
+  /**
+   * 后台进程那一节。**与通用形态挂的是同一个组件**（`BackgroundProcessList`），
+   * 不是照着抄一份——两处各写一份的后果不是报错，是其中一份哪天被改好了而另一份
+   * 没有（`dock-shell.ts` 的文件头记着上一次）。
+   *
+   * 两种形态由 `ActiveDock` 二选一渲染，因此同一条进程在一屏里不会出现两次。
+   */
+  background?: BackgroundProcessPort | undefined;
 }) {
   const board = props.board;
   const unread = board === undefined ? 0 : unreadCountOf(board.entries, board.cursor);
@@ -321,7 +331,14 @@ export function TeamActivityPanel(props: {
    * **不自动展开不等于打不开**：徽章留着，点一下名册与黑板照旧看得到（通用面板那一支
    * 在这一档是整个不渲染，两者的差别在于团队名册在两件任务之间仍然有人要看）。
    */
-  const busy = view.tasks.some((task) => ACTIVE_PHASES.includes(task.phase));
+  /*
+   * **还在跑的后台进程一样算"有活儿"。** 团里的事都干完了、而一条 `pnpm dev` 还开着
+   * 的那一刻，面板仍然该摆出来——那正是用户需要它的时候。不算进来的话，这一节只在
+   * 团队恰好还有在跑的工作项时才看得见，而两者毫无关系。
+   */
+  const busy =
+    view.tasks.some((task) => ACTIVE_PHASES.includes(task.phase)) ||
+    (props.background?.view.runningCount ?? 0) > 0;
   /*
    * 有活儿而它正开着——把这件事记下来。**只在这里置位，不在渲染里改状态**：
    * 之后活儿干完（`busy` 转假）时，这一格仍然是真，面板因此留在原地。
@@ -410,9 +427,9 @@ export function TeamActivityPanel(props: {
              * 「主理人与成员名单为空」在那一刻紧挨着一行「成员 1」，是屏幕上的假话。
              */}
             {view.members.length === 0
-              ? '无法读取该专家团的定义：主理人与成员名单均为空。'
-              : '无法读取该专家团的主理人：它的配置未能解析出主理人，下面的成员来自本次会话已经产生的执行记录。'}
-            请打开「插件」页的「专家团」页签，检查该专家团的配置后重新召唤。
+              ? '无法读取该 Agent 小队的定义：主理人与成员名单均为空。'
+              : '无法读取该 Agent 小队的主理人：它的配置未能解析出主理人，下面的成员来自本次会话已经产生的执行记录。'}
+            请打开「插件」页的「Agent 小队」页签，检查该 Agent 小队的配置后重新召唤。
           </div>
         )}
         <TeamProgressBar view={view} />
@@ -457,6 +474,9 @@ export function TeamActivityPanel(props: {
             该工作项尚未在当前对话记录中出现，可能还未开始执行或已超出显示范围
           </div>
         ) : null}
+        {props.background === undefined ? null : (
+          <BackgroundProcessList view={props.background.view} onStop={props.background.stop} />
+        )}
       </div>
     </aside>
   );

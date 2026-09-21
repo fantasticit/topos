@@ -75,7 +75,7 @@ export function SkillPicker(props: {
               )}
             </span>
             <span className={styles.kind} data-tone={identityOf(skill).tone}>
-              {skill.kind === 'expert' ? '专家' : '技能'}
+              {skill.kind === 'expert' ? 'Agent' : '技能'}
             </span>
           </Button>
         ))}

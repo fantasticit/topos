@@ -198,6 +198,26 @@ describe('theme_save', () => {
     expect(described).toContain('safeArea');
   });
 
+  it('壁纸叠加那三格跟着一起落盘，并且说进了入参模式', async () => {
+    const one = harness();
+
+    await call(one, THEME_SAVE_TOOL_NAME, {
+      ...DRAFT,
+      heroComposition: { maskColor: 'rgb(51, 68, 85)', maskOpacity: 0.4, panelOpacity: 0.6 },
+    });
+
+    // **落盘一律六位**：盘上那个值一路走到界面的 `hexToChannel`，那一层只认六位。
+    expect(readUserSkin(one.home, DRAFT.id)?.heroComposition).toEqual({
+      maskColor: '#334455',
+      maskOpacity: 0.4,
+      panelOpacity: 0.6,
+    });
+    const described = JSON.stringify(one.tools[THEME_SAVE_TOOL_NAME]?.inputSchema);
+    expect(described).toContain('maskColor');
+    expect(described).toContain('maskOpacity');
+    expect(described).toContain('panelOpacity');
+  });
+
   it('对比度不够的主题写不下去，且说得出低到多少', async () => {
     const one = harness();
 

@@ -48,3 +48,26 @@ it.each(['EPERM', 'ENOSPC'])('永久 %s 失败保持旧文档并清理临时文�
   expect(await readFile(file, 'utf8')).toBe('OLD_CONTENT');
   expect(await readdir(directory)).toEqual(['document.json']);
 });
+
+/**
+ * **二进制照样原子写。**
+ *
+ * 这条不是"再测一遍已经测过的东西"：签名此前只收 `string`，而 Node 的
+ * `handle.writeFile(contents, 'utf8')` 在拿到 Buffer 时**忽略**那个编码参数——
+ * 于是传 Buffer 运行期碰巧是对的、类型上是错的，用例一条都不会红。
+ * 头像上传（`topos-agent-identity`）正是第一个真要写字节的调用点。
+ *
+ * 判的是**逐字节相等**，不是"文件存在"：走了 utf8 编码的话，0x80 以上那些字节
+ * 会被替换成 U+FFFD，文件仍然在、长度还变大了。
+ */
+it('写入的是字节本身，不经过 utf8 编码', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-atomic-binary-'));
+  const file = path.join(root, 'avatar.png');
+  /* 0x80–0xFF 里挑几个：它们不是合法的 utf8 单字节序列。 */
+  const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0xfe, 0x80]);
+
+  await writeFileAtomic(file, bytes);
+
+  expect(await readFile(file)).toEqual(bytes);
+  await rm(root, { recursive: true, force: true });
+});
