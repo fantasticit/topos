@@ -6,6 +6,7 @@ import {
   inputTaskAuthorizer,
   externalAuthorizationRequest,
   readExternalBinding,
+  waitExternalConversation,
   type ProcessSupervisor,
 } from '@topos/plugin-external-agent';
 import { createInProcessTransportPair } from '../transport/inproc.js';
@@ -180,7 +181,7 @@ async function executeTurn(
   options: ExternalSessionOptions,
 ) {
   const unlisten = runtime.listen((task, event) => {
-    if (task.sessionId !== sessionId || task.workspaceId !== workspaceId) {
+    if (task.ownerSessionId !== sessionId || task.workspaceId !== workspaceId) {
       return;
     }
     if (event?.kind === 'text') {
@@ -193,6 +194,11 @@ async function executeTurn(
     }
   });
   const unwork = runtime.emitWork(sessionId, workspaceId, channel.emit);
+  const unhandoff = runtime.useHandoffAuthorizer(
+    sessionId,
+    workspaceId,
+    inputTaskAuthorizer(respondersOf(channel).ask, channel.signal),
+  );
   const authorize =
     options.authorizeTask === true
       ? async (request: Parameters<ReturnType<typeof inputTaskAuthorizer>>[0]) => {
@@ -208,9 +214,16 @@ async function executeTurn(
       workspaceId,
     })
       .then(async (binding) => {
-        if (binding?.taskId !== undefined) {
-          await runtime.manager.cancel(binding.taskId, sessionId);
-        }
+        const tasks = await runtime.manager.repository.list(sessionId, workspaceId);
+        await Promise.all(
+          tasks
+            .filter(
+              (task) =>
+                task.id === binding?.taskId ||
+                ['running', 'queued', 'awaiting-authorization'].includes(task.status),
+            )
+            .map((task) => runtime.manager.cancel(task.id, sessionId, workspaceId)),
+        );
       })
       .catch((error) => {
         cancellationFailed = true;
@@ -227,6 +240,7 @@ async function executeTurn(
       channel.signal,
     );
     let result = await runtime.manager.wait(task.id, sessionId, channel.signal);
+    await waitExternalConversation(runtime.manager, sessionId, workspaceId, channel.signal);
     if (channel.signal.aborted) {
       await cancelling;
       if (cancellationFailed) {
@@ -247,6 +261,7 @@ async function executeTurn(
     await cancelling;
     unlisten();
     unwork();
+    unhandoff();
     channel.signal.removeEventListener('abort', cancel);
   }
 }

@@ -1,4 +1,5 @@
 import { isProcessAlive } from './process-alive.js';
+import { handoffAuthorizer } from './external-handoff-approval.js';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { openSessionContext, type AgentEvent, type SessionContext } from '@topos/core';
@@ -25,6 +26,7 @@ import {
 import {
   createNodeProcessSupervisor,
   createNodeWorkspaceManager,
+  openConfiguredMessageBridge,
 } from '@topos/plugin-external-agent/node';
 import type { ToposHost } from './host.js';
 import { setExternalQueue } from './external-agent-queue.js';
@@ -194,6 +196,8 @@ function createRuntime(host: ToposHost) {
       env,
     }),
     adapters,
+    bridgeFactory: (handler) => openConfiguredMessageBridge(handler, env),
+    authorizeHandoff: handoffAuthorizer(host),
     openSession,
     observeExecution: presentation.observe,
     resultReady: presentation.complete,

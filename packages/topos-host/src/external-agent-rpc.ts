@@ -27,6 +27,7 @@ export const EXTERNAL_AGENT_METHODS = [
   'external-agent.binding',
   'external-agent.read-conversation',
   'external-agent.resume-pending',
+  'external-agent.handoffs-pause',
 ] as const;
 
 export function externalSelectionOf(value: unknown): ExternalSessionSelection | undefined {
@@ -96,7 +97,13 @@ export async function handleExternalAgent(
   }
   const id = requiredString(params, 'taskId');
   const task = await runtime.manager.repository.get(id, owner, scope.workspaceId);
-  if (['external-agent.resume-pending', 'external-agent.read-conversation'].includes(method)) {
+  if (
+    [
+      'external-agent.resume-pending',
+      'external-agent.read-conversation',
+      'external-agent.handoffs-pause',
+    ].includes(method)
+  ) {
     return deliveryAction(runtime, method, params, id, owner, scope.workspaceId);
   }
   if (method === 'external-agent.inspect') {
@@ -145,6 +152,12 @@ async function deliveryAction(
   owner: string,
   workspaceId: string,
 ) {
+  if (method === 'external-agent.handoffs-pause') {
+    if (typeof params.paused !== 'boolean') {
+      throw new Error('请指定是否暂停自动交接。');
+    }
+    return runtime.setHandoffsPaused(id, owner, workspaceId, params.paused);
+  }
   if (method === 'external-agent.resume-pending') {
     if (params.confirmed !== true) {
       throw new Error('请先核对执行结果，再确认继续尚未执行的指令。');

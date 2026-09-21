@@ -2,16 +2,23 @@ import { workspacePrefix, scopeKey } from './scope.js';
 import { randomUUID } from 'node:crypto';
 import type { WorkExecutor } from '@topos/plugin-work';
 import { requiredText } from './config.js';
-import { TaskRepository, authorizationFingerprint } from './task-repository.js';
+import {
+  TaskRepository,
+  authorizationFingerprint,
+  type TaskAdmissionGuard,
+} from './task-repository.js';
+import { admitNewTask } from './task-admission.js';
 import type {
   AuthorizeTask,
   DispatchExternalTask,
   ExternalManagerOptions,
   ExternalTask,
+  TaskInstruction,
 } from './task-types.js';
 import { applyWork, createInstructionWork } from './task-work.js';
 import { executeInstruction } from './task-execution.js';
 import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
+import { recoverHandoffs } from './handoff-recovery.js';
 import {
   failInstruction,
   interruptOwnedTasks,
@@ -68,6 +75,7 @@ export class ExternalManager {
   public async dispatch(
     request: DispatchExternalTask,
     authorize: AuthorizeTask,
+    admission?: TaskAdmissionGuard,
   ): Promise<ExternalTask> {
     if (this.disposed) {
       throw new Error('外部任务管理器已关闭。');
@@ -108,6 +116,7 @@ export class ExternalManager {
           text,
           at,
           ...(request.inputId === undefined ? {} : { inputId: request.inputId }),
+          ...(request.chain === undefined ? {} : { chain: request.chain }),
         },
       ],
     };
@@ -121,8 +130,7 @@ export class ExternalManager {
     if (!(await this.authorize(task, authorize))) {
       return this.repository.patch(id, { status: 'cancelled', queue: [] });
     }
-    await createInstructionWork(await this.options.work(task), task, task.queue[0]!);
-    const queued = await this.repository.patch(id, { status: 'queued' });
+    const queued = await admitNewTask(this, task, admission);
     await this.next(queued);
     return this.repository.get(id);
   }
@@ -181,6 +189,10 @@ export class ExternalManager {
     ) {
       throw new Error('该任务仍由另一个宿主管理，请在原宿主中继续或停止执行。');
     }
+  }
+
+  public isExecuting(id: string): boolean {
+    return this.active.has(id) || this.starting.has(id) || this.scheduled.has(id);
   }
 
   public async next(task: ExternalTask): Promise<void> {
@@ -249,6 +261,8 @@ export class ExternalManager {
     authorize: AuthorizeTask,
     inputId?: string,
     workspaceId?: string,
+    chain?: TaskInstruction['chain'],
+    admission?: TaskAdmissionGuard,
   ): Promise<ExternalTask> {
     let task = await this.repository.get(id, owner, workspaceId);
     this.assertOwner(task);
@@ -261,6 +275,7 @@ export class ExternalManager {
       task = await this.repository.get(id, owner, workspaceId);
     }
     const instruction = {
+      ...(chain === undefined ? {} : { chain }),
       ...(inputId === undefined ? {} : { inputId }),
       id: randomUUID(),
       workId: randomUUID(),
@@ -277,26 +292,30 @@ export class ExternalManager {
     if (!(await this.authorize(task, authorize, text))) {
       throw new Error('外部任务未获授权。');
     }
-    const next = await this.repository.mutate(id, async (latest) => {
-      this.assertOwner(latest);
-      if (!this.authorized(latest) || latest.cancellationVersion !== task.cancellationVersion) {
-        throw new Error('任务已停止或授权已失效，请重新提交指令。');
-      }
-      await createInstructionWork(await this.options.work(latest), latest, instruction);
-      return this.repository.save(
-        {
-          ...latest,
-          queue: [...latest.queue, instruction],
-          lastSubmittedAt: instruction.at,
-          status: this.active.has(id) ? latest.status : 'queued',
-          ownerPid: this.options.pid,
-          lifecycleId: this.options.lifecycleId,
-          revision: latest.revision + 1,
-          updatedAt: Date.now(),
-        },
-        { kind: 'state', at: Date.now(), data: { queued: instruction } },
-      );
-    });
+    const next = await this.repository.mutate(
+      id,
+      async (latest) => {
+        this.assertOwner(latest);
+        if (!this.authorized(latest) || latest.cancellationVersion !== task.cancellationVersion) {
+          throw new Error('任务已停止或授权已失效，请重新提交指令。');
+        }
+        await createInstructionWork(await this.options.work(latest), latest, instruction);
+        return this.repository.save(
+          {
+            ...latest,
+            queue: [...latest.queue, instruction],
+            lastSubmittedAt: instruction.at,
+            status: this.active.has(id) ? latest.status : 'queued',
+            ownerPid: this.options.pid,
+            lifecycleId: this.options.lifecycleId,
+            revision: latest.revision + 1,
+            updatedAt: Date.now(),
+          },
+          { kind: 'state', at: Date.now(), data: { queued: instruction } },
+        );
+      },
+      admission,
+    );
     await this.next(next);
     return this.repository.get(id);
   }
@@ -469,6 +488,7 @@ export class ExternalManager {
       '上次执行已中断。原会话与工作目录已保留；请重新授权并提交后续指令。',
     );
     await reconcileTerminalWork(this.repository, this.options);
+    await recoverHandoffs(this.repository, this.options.lifecycleId, this.options.ownerAlive);
   }
 }
 
