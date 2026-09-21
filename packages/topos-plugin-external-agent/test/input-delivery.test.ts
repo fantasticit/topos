@@ -132,6 +132,9 @@ it('请求已发出但没有接收证据时暂停追加指令，不在未知结�
     expect(done.turns?.[0]?.delivery?.status).toBe('uncertain');
     expect(done.queue).toHaveLength(1);
     await expect(
+      manager.send(task.id, 'owner', 'AFTER_UNCERTAIN', async () => true),
+    ).rejects.toThrow();
+    await expect(
       resumeExternalDelivery(
         manager,
         task.id,
