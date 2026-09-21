@@ -49,3 +49,11 @@
 ![消息工具行](../../../topos-external-agent-handoff/tool-label-design.png)
 
 agent_list_participants 必须有明确的内置工具身份。仅 mcp__topos_conversation__ 前缀可映射回本平台工具名；其他服务器保持自己的外部工具身份。复用已有工具行的主题和交互，不增加界面操作。
+
+## 运行卡片标题控件
+
+2026-09-21，实施前约定，复用 UX-M3 卡片。
+
+![复用卡片设计](../../assets/parallel-v3-light.png)
+
+标题操作必须使用项目的 Ant Design Button，保留双行长标题、原对话导航与键盘交互，不放宽禁用原生button的守卫。

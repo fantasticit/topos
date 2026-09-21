@@ -84,3 +84,11 @@
 ![复用消息工具行设计](../topos-external-agent-handoff/tool-label-design.png)
 
 原设计源位于 topos-external-agent-handoff/tool-label-design.mjs。该补齐遵循现有中文标签“查看协作参与者”，不让平台内置工具退回未知工具标识。验收：内置工具完整性守卫、平台MCP别名等价、其他服务器不冒充平台工具。布局、亮暗主题和键盘操作均复用既有工具行。
+
+## 运行卡片控件规范（2026-09-21，实施前约定）
+
+复用 UX-M3 的运行卡片布局和主题，只将卡片标题的原生 button 归一为项目要求的 Ant Design Button。标题点击仍返回原对话，保留至多两行、完整标题提示和键盘操作；不新增导航或权限。
+
+![复用运行卡片设计](assets/parallel-v3-light.png)
+
+设计源：assets/parallel-v3.html。亮暗与长名称沿用该版；验收原有标题导航行为和 chrome-button 源码守卫，不能以豁免原生控件替代修正。
