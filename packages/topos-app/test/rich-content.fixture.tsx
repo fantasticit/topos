@@ -11,6 +11,7 @@ import { LibraryPane } from '@/features/library/ui/AppLibrary';
 import { InlineFilePreview } from '@/features/conversation/ui/transcript/InlineFilePreview';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings';
 import { antdTheme } from '@/shared/theme/antd-theme';
+import { ImageLightbox } from '@/shared/ui/ImageLightbox';
 import '@/shared/theme/tokens.css';
 import '@/shared/theme/antd-button.css';
 import '@/shared/ui/markdown.css';
@@ -20,6 +21,9 @@ const scheme = query.get('scheme') === 'dark' ? 'dark' : 'light';
 document.documentElement.dataset.scheme = scheme;
 const diagram = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="260"><rect width="720" height="260" fill="white"/><rect x="50" y="65" width="240" height="130" rx="8" fill="#e7eef7"/><rect x="430" y="65" width="240" height="130" rx="8" fill="#e7eef7"/><path d="M290 130H430" stroke="#536a85" stroke-width="3"/><text x="100" y="140" font-size="24">Input</text><text x="480" y="140" font-size="24">Output</text></svg>`;
 const image = `data:image/svg+xml;base64,${btoa(diagram)}`;
+const previewShape = query.get('shape') === 'tall' ? [600, 2400] : [2400, 600];
+const previewDiagram = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(previewShape[0])}" height="${String(previewShape[1])}"><rect width="100%" height="100%" fill="white"/><path d="M0 0L${String(previewShape[0])} ${String(previewShape[1])}M${String(previewShape[0])} 0L0 ${String(previewShape[1])}" stroke="black" stroke-width="24"/></svg>`;
+const previewImage = `data:image/svg+xml;base64,${btoa(previewDiagram)}`;
 /**
  * 一张**一定比正文列宽**的表。
  *
@@ -236,10 +240,19 @@ createRoot(document.getElementById('root')!).render(
           />
         </div>
       ) : null}
+      {query.get('surface') === 'image-fit' ? (
+        <ImageLightbox
+          items={[{ id: 'preview', name: '不同尺寸图片', src: previewImage }]}
+          index={0}
+          onIndex={() => undefined}
+          onClose={() => undefined}
+        />
+      ) : null}
       {query.get('surface') !== 'composer' &&
       query.get('surface') !== 'ask' &&
       query.get('surface') !== 'library' &&
       query.get('surface') !== 'inline-html' &&
+      query.get('surface') !== 'image-fit' &&
       query.get('surface') !== 'approval' ? (
         <WikiPane
           workspaceId="one"
