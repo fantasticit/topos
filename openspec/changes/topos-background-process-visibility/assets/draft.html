@@ -5,8 +5,15 @@
     <title>后台进程可见性 · UX 初稿 v1</title>
     <!--
       配色一律引真实的 tokens.css，零颜色字面量（rules/ux-design-principles.md §6.2）。
-      暗色档由 `:root[data-scheme='dark']` 驱动，渲染时用两份 HTML 各出一张真图。
+      暗色档由 `:root[data-scheme='dark']` 驱动；同一份设计源用 `?scheme=dark` 切换，
+      避免亮暗两份 580 余行的 HTML 静默漂移。
     -->
+    <script>
+      if (new URLSearchParams(location.search).get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+        document.title += '（暗色）';
+      }
+    </script>
     <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
     <style>
       body {

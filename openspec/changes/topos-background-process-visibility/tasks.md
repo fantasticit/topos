@@ -10,7 +10,7 @@
 
 ## 1. UX 初稿与 spec（本提交）
 
-- [x] 初稿 HTML 随仓：`assets/draft.html` / `assets/draft-dark.html`，配色直接 `<link>`
+- [x] 初稿 HTML 随仓：`assets/draft.html`，亮色直接打开、暗色用 `?scheme=dark`，配色直接 `<link>`
       引真实的 `tokens.css`，零颜色字面量。
 - [x] 无头 Chrome **真渲染**亮暗两档：`assets/screen-v1-light.png` /
       `assets/screen-v1-dark.png`。暗色那张是在 `:root[data-scheme='dark']` 下渲染的。

@@ -137,9 +137,9 @@
 | -------------------- | ---- | ---- | --------------------------------------------------------------------- |
 | 1 / 2 / 3 + 状态全集 | v1   | 初稿 | `assets/screen-v1-light.png`（亮）、`assets/screen-v1-dark.png`（暗） |
 
-设计源：`assets/draft.html` / `assets/draft-dark.html`（随仓，配色直接 `<link>` 引真实的
-`tokens.css`，零颜色字面量）。暗色那一张是在 `:root[data-scheme='dark']` 下**真渲染**
-出来的，不是在亮色页里画一块假的暗色区。
+设计源：`assets/draft.html`（随仓，配色直接 `<link>` 引真实的 `tokens.css`，零颜色字面量）。
+亮色直接打开，暗色用 `?scheme=dark`；暗色那一张是在 `:root[data-scheme='dark']` 下
+**真渲染**出来的，不是在亮色页里画一块假的暗色区。两档共用一份 HTML，避免视觉结构漂移。
 
 ![屏 1–3，亮色，v1，初稿](assets/screen-v1-light.png)
 
