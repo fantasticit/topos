@@ -93,7 +93,7 @@ export function RecipientOptions(props: {
             title={
               option.unavailableReason === undefined
                 ? undefined
-                : `${option.label}${option.unavailableReason}。请在外部 Agent 配置中处理后重新检查。`
+                : `${option.label}${option.unavailableReason}。请在 Agent 运行时配置中处理后重新检查。`
             }
             aria-selected={index === props.active}
             data-recipient-id={option.id}
