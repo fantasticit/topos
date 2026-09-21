@@ -29,6 +29,29 @@ export interface AppShellProps {
   readonly children: ReactNode;
   readonly overlays: ReactNode;
 }
+
+/** 默认主题的玻璃采样底；用户壁纸存在或透明度关闭时由样式层移出合成。 */
+function GlassSubstrate() {
+  return (
+    <div className={styles.glassSubstrate} data-glass-substrate="true" aria-hidden="true">
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="none">
+        <path d="M-80 132 C210 18 338 268 610 152 S1014 -8 1520 164" />
+        <path d="M-90 174 C184 62 364 304 638 194 S1054 28 1528 204" />
+        <path data-focus="true" d="M-110 222 C156 104 392 346 676 236 S1102 72 1540 244" />
+        <path d="M-120 278 C132 148 418 390 708 286 S1140 124 1554 296" />
+        <path d="M-124 404 C162 276 430 556 742 418 S1162 246 1564 424" />
+        <path data-focus="true" d="M-126 462 C190 326 458 608 778 468 S1192 302 1566 480" />
+        <path d="M-124 520 C218 382 486 656 812 520 S1218 360 1562 536" />
+        <path data-focus="true" d="M-110 546 C240 506 520 578 820 538 S1220 504 1548 552" />
+        <path d="M-104 590 C252 552 532 620 836 582 S1232 548 1544 596" />
+        <path d="M-120 654 C212 510 420 770 718 628 S1138 458 1558 638" />
+        <path data-focus="true" d="M-122 706 C238 556 448 816 756 674 S1168 512 1556 692" />
+        <path d="M-118 758 C266 608 476 860 792 724 S1196 570 1550 746" />
+      </svg>
+    </div>
+  );
+}
+
 export function AppShell(props: AppShellProps) {
   /*
    * **收起态宽度按平台走**：macOS 把标题栏铺进了内容，红绿灯就浮在这条栏上，
@@ -49,6 +72,7 @@ export function AppShell(props: AppShellProps) {
       data-scheme={props.scheme}
       data-host={props.connected ? 'up' : 'down'}
     >
+      <GlassSubstrate />
       <Layout hasSider className={styles.frame}>
         <Layout.Sider
           className={styles.responsiveSider}

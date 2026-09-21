@@ -145,3 +145,53 @@ it('上一次亮着的插件入口，第一帧就在，且与稳定态一样多'
   expect(painted[0]?.surfaces).toBe(3);
   expect(painted[painted.length - 1]?.surfaces).toBe(3);
 }, 60_000);
+
+it('默认主题的真实合成链让主内容与输入坞独立采样同一层窗口底', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  try {
+    await page.goto(`${baseUrl}test/first-paint-preview.html?delay=0&scheme=dark`);
+    await page.waitForFunction(
+      () =>
+        document.documentElement.dataset.glassMode !== undefined &&
+        document.querySelector('[data-glass-substrate]') !== null &&
+        document.querySelector("[data-glass-surface='composer']") !== null,
+      undefined,
+      { timeout: 30_000, polling: 'raf' },
+    );
+
+    const measured = await page.evaluate(() => {
+      const substrate = document.querySelector('[data-glass-substrate]') as HTMLElement;
+      const workspace = document.querySelector("[data-glass-surface='workspace']") as HTMLElement;
+      const main = workspace.querySelector('[data-main]') as HTMLElement;
+      const composer = document.querySelector("[data-glass-surface='composer']") as HTMLElement;
+      const before = getComputedStyle(workspace, '::before');
+      const defaultState = {
+        substrate: getComputedStyle(substrate).display,
+        workspaceFilter: getComputedStyle(workspace).backdropFilter,
+        materialFilter: before.backdropFilter,
+        mainBackground: getComputedStyle(main).backgroundColor,
+        composerFilter: getComputedStyle(composer).backdropFilter,
+      };
+      document.documentElement.dataset.bgImage = 'on';
+      const wallpaperSubstrate = getComputedStyle(substrate).display;
+      delete document.documentElement.dataset.bgImage;
+      document.documentElement.dataset.glassMode = 'opaque';
+      const opaqueState = {
+        substrate: getComputedStyle(substrate).display,
+        materialContent: getComputedStyle(workspace, '::before').content,
+      };
+      return { defaultState, wallpaperSubstrate, opaqueState };
+    });
+
+    expect(measured.defaultState.substrate).not.toBe('none');
+    expect(measured.defaultState.workspaceFilter).toBe('none');
+    expect(measured.defaultState.materialFilter).not.toBe('none');
+    expect(measured.defaultState.mainBackground).toBe('rgba(0, 0, 0, 0)');
+    expect(measured.defaultState.composerFilter).not.toBe('none');
+    expect(measured.wallpaperSubstrate).toBe('none');
+    expect(measured.opaqueState.substrate).toBe('none');
+    expect(measured.opaqueState.materialContent).toBe('none');
+  } finally {
+    await page.close();
+  }
+}, 60_000);

@@ -17,6 +17,8 @@ const screens = [
   ['dark', 'S2-dark.png'],
   ['windows', 'S3-windows-refraction.png'],
   ['reduced', 'S4-reduced-transparency.png'],
+  ['default-dark', 'S5-default-dark.png'],
+  ['default-light', 'S6-default-light.png'],
 ];
 
 for (const [screen, name] of screens) {
@@ -41,6 +43,17 @@ await page.setContent(`<!doctype html><style>
 </style>${screens.map(([, name]) => `<img src="${new URL(name, import.meta.url).href}">`).join('')}`);
 await page.screenshot({
   path: fileURLToPath(new URL('S0-overview.png', import.meta.url)),
+});
+
+await page.setContent(`<!doctype html><style>
+  *{box-sizing:border-box}body{margin:0;background:#111;display:grid;grid-template-columns:720px 720px}
+  img{display:block;width:720px;height:450px;object-fit:cover}
+</style>${screens
+  .slice(-2)
+  .map(([, name]) => `<img src="${new URL(name, import.meta.url).href}">`)
+  .join('')}`);
+await page.screenshot({
+  path: fileURLToPath(new URL('S5-default-overview.png', import.meta.url)),
 });
 
 await browser.close();

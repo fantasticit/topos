@@ -9,24 +9,95 @@
       const query = new URLSearchParams(location.search);
       const screen = query.get('screen') ?? 'light';
       document.documentElement.dataset.screen = screen;
-      document.documentElement.dataset.scheme = screen === 'light' || screen === 'reduced' ? 'light' : 'dark';
+      document.documentElement.dataset.scheme =
+        screen === 'light' || screen === 'reduced' || screen === 'default-light' ? 'light' : 'dark';
     </script>
     <style>
-      * { box-sizing: border-box; }
-      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+      }
       body {
         color: hsl(var(--foreground));
         background: hsl(var(--background));
         font-family: var(--font);
         font-size: 14px;
       }
-      button { color: inherit; font: inherit; }
-      .stage { position: relative; width: 100%; height: 100%; padding: 28px; overflow: hidden; }
-      .wallpaper { position: absolute; inset: 0; background: hsl(var(--background)); overflow: hidden; }
-      .wallpaper > i { position: absolute; display: block; opacity: .62; filter: blur(34px); transform: rotate(-9deg); }
-      .wallpaper > i:nth-child(1) { width: 44%; height: 72%; left: -9%; top: -12%; background: hsl(var(--tone-blue)); border-radius: 42% 58% 52% 48%; }
-      .wallpaper > i:nth-child(2) { width: 38%; height: 56%; right: -6%; top: 4%; background: hsl(var(--tone-violet)); border-radius: 56% 44% 38% 62%; }
-      .wallpaper > i:nth-child(3) { width: 50%; height: 44%; left: 28%; bottom: -18%; background: hsl(var(--tone-teal)); border-radius: 48% 52% 58% 42%; }
+      button {
+        color: inherit;
+        font: inherit;
+      }
+      .stage {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        padding: 28px;
+        overflow: hidden;
+      }
+      .wallpaper {
+        position: absolute;
+        inset: 0;
+        background: hsl(var(--background));
+        overflow: hidden;
+      }
+      .substrate {
+        position: absolute;
+        inset: -8%;
+        width: 116%;
+        height: 116%;
+        color: hsl(var(--foreground));
+        opacity: 0;
+      }
+      .substrate path {
+        fill: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+      }
+      .substrate .field {
+        stroke-width: 1.4;
+        opacity: 0.14;
+      }
+      .substrate .focus {
+        stroke-width: 2.1;
+        opacity: 0.22;
+      }
+      .wallpaper > i {
+        position: absolute;
+        display: block;
+        opacity: 0.62;
+        filter: blur(34px);
+        transform: rotate(-9deg);
+      }
+      .wallpaper > i:nth-child(1) {
+        width: 44%;
+        height: 72%;
+        left: -9%;
+        top: -12%;
+        background: hsl(var(--tone-blue));
+        border-radius: 42% 58% 52% 48%;
+      }
+      .wallpaper > i:nth-child(2) {
+        width: 38%;
+        height: 56%;
+        right: -6%;
+        top: 4%;
+        background: hsl(var(--tone-violet));
+        border-radius: 56% 44% 38% 62%;
+      }
+      .wallpaper > i:nth-child(3) {
+        width: 50%;
+        height: 44%;
+        left: 28%;
+        bottom: -18%;
+        background: hsl(var(--tone-teal));
+        border-radius: 48% 52% 58% 42%;
+      }
       .window {
         position: relative;
         display: grid;
@@ -65,17 +136,82 @@
           inset -1px 0 color-mix(in srgb, hsl(var(--foreground)) 7%, transparent),
           14px 0 32px -24px color-mix(in srgb, hsl(var(--foreground)) 42%, transparent);
       }
-      .brand { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; font-weight: 640; letter-spacing: -.01em; }
-      .brand img { width: 23px; height: 23px; border-radius: 7px; object-fit: cover; }
-      .new-task { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; margin: 12px 0 14px; padding: 0 11px; border: 0; border-radius: 10px; background: hsl(var(--foreground)); color: hsl(var(--background)); font-weight: 620; }
-      .nav-section { margin: 8px 0; }
-      .nav-label { padding: 6px 10px; color: var(--sidebar-text-dim); font-size: 12px; font-weight: 600; }
-      .nav-row { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 7px 10px; border-radius: 9px; color: hsl(var(--foreground) / .76); }
-      .nav-row svg { width: 16px; height: 16px; flex: none; }
-      .nav-row[data-current] { background: var(--active-bg); color: hsl(var(--foreground)); font-weight: 600; }
-      .nav-spacer { flex: 1; }
-      .profile { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-top: 1px solid color-mix(in srgb, hsl(var(--foreground)) 9%, transparent); }
-      .avatar { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 50%; background: var(--active-bg); font-weight: 650; }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 36px;
+        padding: 0 10px;
+        font-weight: 640;
+        letter-spacing: -0.01em;
+      }
+      .brand img {
+        width: 23px;
+        height: 23px;
+        border-radius: 7px;
+        object-fit: cover;
+      }
+      .new-task {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        height: 36px;
+        margin: 12px 0 14px;
+        padding: 0 11px;
+        border: 0;
+        border-radius: 10px;
+        background: hsl(var(--foreground));
+        color: hsl(var(--background));
+        font-weight: 620;
+      }
+      .nav-section {
+        margin: 8px 0;
+      }
+      .nav-label {
+        padding: 6px 10px;
+        color: var(--sidebar-text-dim);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .nav-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 34px;
+        padding: 7px 10px;
+        border-radius: 9px;
+        color: hsl(var(--foreground) / 0.76);
+      }
+      .nav-row svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+      }
+      .nav-row[data-current] {
+        background: var(--active-bg);
+        color: hsl(var(--foreground));
+        font-weight: 600;
+      }
+      .nav-spacer {
+        flex: 1;
+      }
+      .profile {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 10px;
+        border-top: 1px solid color-mix(in srgb, hsl(var(--foreground)) 9%, transparent);
+      }
+      .avatar {
+        display: grid;
+        width: 26px;
+        height: 26px;
+        place-items: center;
+        border-radius: 50%;
+        background: var(--active-bg);
+        font-weight: 650;
+      }
       .main {
         position: relative;
         min-width: 0;
@@ -94,61 +230,301 @@
           inset 0 1px color-mix(in srgb, hsl(var(--card)) 68%, transparent);
         pointer-events: none;
       }
-      .topbar { display: flex; align-items: center; justify-content: space-between; height: 54px; padding: 0 28px; border-bottom: 1px solid hsl(var(--border)); }
-      .title { font-size: 15px; font-weight: 650; letter-spacing: -.012em; }
-      .top-actions { display: flex; gap: 8px; }
-      .icon-button { display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 9px; background: transparent; }
-      .icon-button svg { width: 17px; height: 17px; }
-      .transcript { height: calc(100% - 54px); padding: 46px max(58px, 9vw) 190px; overflow: hidden; }
-      .conversation { max-width: 760px; margin: 0 auto; }
-      .message { margin-bottom: 30px; }
-      .message-header { display: flex; align-items: center; gap: 9px; margin-bottom: 9px; font-size: 13px; font-weight: 650; }
-      .message-header span { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 7px; background: hsl(var(--muted)); }
-      .message p { margin: 0 0 9px; color: hsl(var(--foreground) / .82); line-height: 1.72; }
-      .summary-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
-      .summary-card > div { min-height: 72px; padding: 12px 14px; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--card)); }
-      .summary-card strong { display: block; margin-bottom: 5px; font-size: 12px; }
-      .summary-card small { color: hsl(var(--foreground) / .61); line-height: 1.5; }
-      .composer-wrap { position: absolute; z-index: 4; left: max(46px, 7vw); right: max(46px, 7vw); bottom: 30px; display: flex; justify-content: center; pointer-events: none; }
-      .composer { --glass-opacity: 64%; width: min(780px, 100%); min-height: 132px; padding: 17px 18px 13px; border-radius: 22px; pointer-events: auto; overflow: hidden; }
-      .composer::before, .overlay::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-      .prompt { position: relative; z-index: 2; min-height: 56px; color: hsl(var(--foreground) / .76); font-size: 15px; line-height: 1.55; }
-      .composer-bar { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; }
-      .refracted-sample { display: none; }
-      .control { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 9px; border: 0; border-radius: 9px; background: color-mix(in srgb, hsl(var(--foreground)) 6%, transparent); color: hsl(var(--foreground) / .72); font-size: 12px; }
-      .control svg { width: 14px; height: 14px; }
-      .send { display: grid; width: 31px; height: 31px; margin-left: auto; place-items: center; border: 0; border-radius: 10px; background: hsl(var(--foreground)); color: hsl(var(--background)); }
-      .send svg { width: 15px; height: 15px; }
-      .activity { margin-top: 282px; color: hsl(var(--foreground) / .5); font-family: var(--font-mono); font-size: 12px; line-height: 1.8; }
-      .activity-row { display: grid; grid-template-columns: 72px 1fr; gap: 12px; border-top: 1px solid hsl(var(--border)); padding: 5px 2px; }
-      .activity-row:last-child { border-bottom: 1px solid hsl(var(--border)); }
-      .composer { --glass-opacity: 57%; border-top-color: color-mix(in srgb, hsl(var(--card)) 72%, hsl(var(--foreground))); }
-      .overlay { --glass-opacity: 66%; --glass-blur: 24px; position: absolute; z-index: 5; right: 68px; top: 70px; width: 290px; padding: 8px; border-radius: 16px; border-top-color: color-mix(in srgb, hsl(var(--card)) 72%, hsl(var(--foreground))); }
-      .overlay-title { padding: 8px 10px 7px; color: hsl(var(--foreground) / .58); font-size: 12px; }
-      .overlay-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; }
-      .overlay-row[data-current] { background: var(--active-bg); }
-      .overlay-row b { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 8px; background: hsl(var(--muted)); font-size: 12px; }
-      .overlay-row span { min-width: 0; }
-      .overlay-row strong { display: block; font-size: 13px; }
-      .overlay-row small { display: block; margin-top: 1px; color: hsl(var(--foreground) / .55); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .platform-note { position: absolute; z-index: 8; right: 42px; bottom: 38px; padding: 6px 9px; border-radius: 8px; background: hsl(var(--foreground)); color: hsl(var(--background)); font-size: 11px; font-weight: 650; box-shadow: var(--shadow-sm); }
-      [data-screen='light'] .platform-note::after { content: 'macOS · 原生材质目标'; }
-      [data-screen='dark'] .platform-note::after { content: 'macOS · 暗色原生材质目标'; }
-      [data-screen='windows'] .platform-note::after { content: 'Windows · Chromium 折射目标'; }
-      [data-screen='reduced'] .platform-note::after { content: '降低透明度 · 实色回退'; }
-      [data-screen='light'] .wallpaper > i { opacity: .78; filter: blur(20px); }
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 54px;
+        padding: 0 28px;
+        border-bottom: 1px solid hsl(var(--border));
+      }
+      .title {
+        font-size: 15px;
+        font-weight: 650;
+        letter-spacing: -0.012em;
+      }
+      .top-actions {
+        display: flex;
+        gap: 8px;
+      }
+      .icon-button {
+        display: grid;
+        width: 30px;
+        height: 30px;
+        place-items: center;
+        border: 0;
+        border-radius: 9px;
+        background: transparent;
+      }
+      .icon-button svg {
+        width: 17px;
+        height: 17px;
+      }
+      .transcript {
+        height: calc(100% - 54px);
+        padding: 46px max(58px, 9vw) 190px;
+        overflow: hidden;
+      }
+      .conversation {
+        max-width: 760px;
+        margin: 0 auto;
+      }
+      .message {
+        margin-bottom: 30px;
+      }
+      .message-header {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-bottom: 9px;
+        font-size: 13px;
+        font-weight: 650;
+      }
+      .message-header span {
+        display: grid;
+        width: 24px;
+        height: 24px;
+        place-items: center;
+        border-radius: 7px;
+        background: hsl(var(--muted));
+      }
+      .message p {
+        margin: 0 0 9px;
+        color: hsl(var(--foreground) / 0.82);
+        line-height: 1.72;
+      }
+      .summary-card {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .summary-card > div {
+        min-height: 72px;
+        padding: 12px 14px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 12px;
+        background: hsl(var(--card));
+      }
+      .summary-card strong {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 12px;
+      }
+      .summary-card small {
+        color: hsl(var(--foreground) / 0.61);
+        line-height: 1.5;
+      }
+      .composer-wrap {
+        position: absolute;
+        z-index: 4;
+        left: max(46px, 7vw);
+        right: max(46px, 7vw);
+        bottom: 30px;
+        display: flex;
+        justify-content: center;
+        pointer-events: none;
+      }
+      .composer {
+        --glass-opacity: 64%;
+        width: min(780px, 100%);
+        min-height: 132px;
+        padding: 17px 18px 13px;
+        border-radius: 22px;
+        pointer-events: auto;
+        overflow: hidden;
+      }
+      .composer::before,
+      .overlay::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+      }
+      .prompt {
+        position: relative;
+        z-index: 2;
+        min-height: 56px;
+        color: hsl(var(--foreground) / 0.76);
+        font-size: 15px;
+        line-height: 1.55;
+      }
+      .composer-bar {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .refracted-sample {
+        display: none;
+      }
+      .control {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 30px;
+        padding: 0 9px;
+        border: 0;
+        border-radius: 9px;
+        background: color-mix(in srgb, hsl(var(--foreground)) 6%, transparent);
+        color: hsl(var(--foreground) / 0.72);
+        font-size: 12px;
+      }
+      .control svg {
+        width: 14px;
+        height: 14px;
+      }
+      .send {
+        display: grid;
+        width: 31px;
+        height: 31px;
+        margin-left: auto;
+        place-items: center;
+        border: 0;
+        border-radius: 10px;
+        background: hsl(var(--foreground));
+        color: hsl(var(--background));
+      }
+      .send svg {
+        width: 15px;
+        height: 15px;
+      }
+      .activity {
+        margin-top: 282px;
+        color: hsl(var(--foreground) / 0.5);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 1.8;
+      }
+      .activity-row {
+        display: grid;
+        grid-template-columns: 72px 1fr;
+        gap: 12px;
+        border-top: 1px solid hsl(var(--border));
+        padding: 5px 2px;
+      }
+      .activity-row:last-child {
+        border-bottom: 1px solid hsl(var(--border));
+      }
+      .composer {
+        --glass-opacity: 57%;
+        border-top-color: color-mix(in srgb, hsl(var(--card)) 72%, hsl(var(--foreground)));
+      }
+      .overlay {
+        --glass-opacity: 66%;
+        --glass-blur: 24px;
+        position: absolute;
+        z-index: 5;
+        right: 68px;
+        top: 70px;
+        width: 290px;
+        padding: 8px;
+        border-radius: 16px;
+        border-top-color: color-mix(in srgb, hsl(var(--card)) 72%, hsl(var(--foreground)));
+      }
+      .overlay-title {
+        padding: 8px 10px 7px;
+        color: hsl(var(--foreground) / 0.58);
+        font-size: 12px;
+      }
+      .overlay-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 10px;
+        border-radius: 10px;
+      }
+      .overlay-row[data-current] {
+        background: var(--active-bg);
+      }
+      .overlay-row b {
+        display: grid;
+        width: 27px;
+        height: 27px;
+        place-items: center;
+        border-radius: 8px;
+        background: hsl(var(--muted));
+        font-size: 12px;
+      }
+      .overlay-row span {
+        min-width: 0;
+      }
+      .overlay-row strong {
+        display: block;
+        font-size: 13px;
+      }
+      .overlay-row small {
+        display: block;
+        margin-top: 1px;
+        color: hsl(var(--foreground) / 0.55);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .platform-note {
+        position: absolute;
+        z-index: 8;
+        right: 42px;
+        bottom: 38px;
+        padding: 6px 9px;
+        border-radius: 8px;
+        background: hsl(var(--foreground));
+        color: hsl(var(--background));
+        font-size: 11px;
+        font-weight: 650;
+        box-shadow: var(--shadow-sm);
+      }
+      [data-screen='light'] .platform-note::after {
+        content: 'macOS · 原生材质目标';
+      }
+      [data-screen='dark'] .platform-note::after {
+        content: 'macOS · 暗色原生材质目标';
+      }
+      [data-screen='windows'] .platform-note::after {
+        content: 'Windows · Chromium 折射目标';
+      }
+      [data-screen='reduced'] .platform-note::after {
+        content: '降低透明度 · 实色回退';
+      }
+      [data-screen='light'] .wallpaper > i {
+        opacity: 0.78;
+        filter: blur(20px);
+      }
       [data-screen='light'] .main {
         background: color-mix(in srgb, hsl(var(--card)) 32%, transparent);
         backdrop-filter: blur(11px) saturate(128%);
         -webkit-backdrop-filter: blur(11px) saturate(128%);
       }
-      [data-screen='light'] .sidebar { --glass-opacity: 42%; --glass-blur: 18px; }
-      [data-screen='light'] .composer { --glass-opacity: 44%; --glass-blur: 18px; }
-      [data-screen='light'] .overlay { --glass-opacity: 58%; --glass-blur: 20px; }
-      [data-screen='windows'] .sidebar { backdrop-filter: url('#refraction') blur(9px) saturate(126%); -webkit-backdrop-filter: url('#refraction') blur(9px) saturate(126%); }
-      [data-screen='windows'] .main { backdrop-filter: url('#refraction') blur(7px) saturate(116%); -webkit-backdrop-filter: url('#refraction') blur(7px) saturate(116%); }
-      [data-screen='windows'] .composer { backdrop-filter: url('#refraction') blur(5px) saturate(128%); -webkit-backdrop-filter: url('#refraction') blur(5px) saturate(128%); }
-      [data-screen='windows'] .overlay { backdrop-filter: url('#refraction') blur(7px) saturate(124%); -webkit-backdrop-filter: url('#refraction') blur(7px) saturate(124%); }
+      [data-screen='light'] .sidebar {
+        --glass-opacity: 42%;
+        --glass-blur: 18px;
+      }
+      [data-screen='light'] .composer {
+        --glass-opacity: 44%;
+        --glass-blur: 18px;
+      }
+      [data-screen='light'] .overlay {
+        --glass-opacity: 58%;
+        --glass-blur: 20px;
+      }
+      [data-screen='windows'] .sidebar {
+        backdrop-filter: url('#refraction') blur(9px) saturate(126%);
+        -webkit-backdrop-filter: url('#refraction') blur(9px) saturate(126%);
+      }
+      [data-screen='windows'] .main {
+        backdrop-filter: url('#refraction') blur(7px) saturate(116%);
+        -webkit-backdrop-filter: url('#refraction') blur(7px) saturate(116%);
+      }
+      [data-screen='windows'] .composer {
+        backdrop-filter: url('#refraction') blur(5px) saturate(128%);
+        -webkit-backdrop-filter: url('#refraction') blur(5px) saturate(128%);
+      }
+      [data-screen='windows'] .overlay {
+        backdrop-filter: url('#refraction') blur(7px) saturate(124%);
+        -webkit-backdrop-filter: url('#refraction') blur(7px) saturate(124%);
+      }
       [data-screen='windows'] .refracted-sample {
         position: absolute;
         z-index: 1;
@@ -157,49 +533,150 @@
         right: 20px;
         display: grid;
         gap: 6px;
-        color: hsl(var(--foreground) / .25);
+        color: hsl(var(--foreground) / 0.25);
         font-family: var(--font-mono);
         font-size: 12px;
-        filter: url('#refraction') blur(.65px);
+        filter: url('#refraction') blur(0.65px);
         transform: scale(1.035, 1.08);
         transform-origin: center;
         pointer-events: none;
       }
-      [data-screen='windows'] .refracted-sample span { border-bottom: 1px solid hsl(var(--foreground) / .12); padding: 4px 0; }
+      [data-screen='windows'] .refracted-sample span {
+        border-bottom: 1px solid hsl(var(--foreground) / 0.12);
+        padding: 4px 0;
+      }
       [data-screen='reduced'] .glass {
         --glass-opacity: 100%;
         --glass-blur: 0px;
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
       }
-      [data-screen='reduced'] .sidebar { background: hsl(var(--sidebar-surface)); }
-      [data-screen='reduced'] .main { background: hsl(var(--workspace-surface)); backdrop-filter: none; -webkit-backdrop-filter: none; }
-      [data-screen='reduced'] .composer, [data-screen='reduced'] .overlay { background: hsl(var(--card)); }
+      [data-screen='reduced'] .sidebar {
+        background: hsl(var(--sidebar-surface));
+      }
+      [data-screen='reduced'] .main {
+        background: hsl(var(--workspace-surface));
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+      [data-screen='reduced'] .composer,
+      [data-screen='reduced'] .overlay {
+        background: hsl(var(--card));
+      }
+      [data-screen^='default-'] .wallpaper > i {
+        display: none;
+      }
+      [data-screen^='default-'] .substrate {
+        opacity: 1;
+      }
+      [data-screen^='default-'] .main {
+        background: color-mix(in srgb, hsl(var(--card)) 32%, transparent);
+        backdrop-filter: blur(7px) saturate(112%);
+        -webkit-backdrop-filter: blur(7px) saturate(112%);
+      }
+      [data-screen^='default-'] .sidebar {
+        --glass-opacity: 42%;
+        --glass-blur: 10px;
+      }
+      [data-screen^='default-'] .composer {
+        --glass-opacity: 46%;
+        --glass-blur: 14px;
+      }
+      [data-screen^='default-'] .overlay {
+        display: none;
+      }
+      [data-screen^='default-'] .composer {
+        box-shadow:
+          inset 0 1px color-mix(in srgb, hsl(var(--card)) 78%, transparent),
+          inset 0 -1px color-mix(in srgb, hsl(var(--foreground)) 10%, transparent),
+          0 24px 68px -24px hsl(0 0% 0% / 0.58);
+      }
+      [data-screen='default-light'] .platform-note::after {
+        content: '默认亮色 · 中性折射底';
+      }
+      [data-screen='default-dark'] .platform-note::after {
+        content: '默认暗色 · 中性折射底';
+      }
     </style>
   </head>
   <body>
     <svg width="0" height="0" aria-hidden="true">
       <filter id="refraction">
-        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.05" numOctaves="1" seed="7" result="noise" />
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="18" xChannelSelector="R" yChannelSelector="B" />
+        <feTurbulence
+          type="fractalNoise"
+          baseFrequency="0.012 0.05"
+          numOctaves="1"
+          seed="7"
+          result="noise"
+        />
+        <feDisplacementMap
+          in="SourceGraphic"
+          in2="noise"
+          scale="18"
+          xChannelSelector="R"
+          yChannelSelector="B"
+        />
       </filter>
     </svg>
     <main class="stage">
-      <div class="wallpaper" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="wallpaper" aria-hidden="true">
+        <i></i><i></i><i></i>
+        <svg class="substrate" viewBox="0 0 1440 900" preserveAspectRatio="none">
+          <path class="field" d="M-80 132 C210 18 338 268 610 152 S1014 -8 1520 164" />
+          <path class="field" d="M-90 174 C184 62 364 304 638 194 S1054 28 1528 204" />
+          <path class="focus" d="M-110 222 C156 104 392 346 676 236 S1102 72 1540 244" />
+          <path class="field" d="M-120 278 C132 148 418 390 708 286 S1140 124 1554 296" />
+          <path class="field" d="M-124 404 C162 276 430 556 742 418 S1162 246 1564 424" />
+          <path class="focus" d="M-126 462 C190 326 458 608 778 468 S1192 302 1566 480" />
+          <path class="field" d="M-124 520 C218 382 486 656 812 520 S1218 360 1562 536" />
+          <path class="focus" d="M-110 546 C240 506 520 578 820 538 S1220 504 1548 552" />
+          <path class="field" d="M-104 590 C252 552 532 620 836 582 S1232 548 1544 596" />
+          <path class="field" d="M-120 654 C212 510 420 770 718 628 S1138 458 1558 638" />
+          <path class="focus" d="M-122 706 C238 556 448 816 756 674 S1168 512 1556 692" />
+          <path class="field" d="M-118 758 C266 608 476 860 792 724 S1196 570 1550 746" />
+        </svg>
+      </div>
       <section class="window">
         <aside class="sidebar glass">
-          <div class="brand"><img src="../../../../packages/topos-app/src/assets/xiangwai-white-background-mark.png" alt="" />象外 Topos</div>
+          <div class="brand">
+            <img
+              src="../../../../packages/topos-app/src/assets/xiangwai-white-background-mark.png"
+              alt=""
+            />象外 Topos
+          </div>
           <button class="new-task"><span>＋</span>新建任务</button>
           <div class="nav-section">
             <div class="nav-label">工作</div>
-            <div class="nav-row" data-current><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5h16v14H4zM8 9h8M8 13h5" /></svg>当前任务</div>
-            <div class="nav-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" /></svg>任务记录</div>
+            <div class="nav-row" data-current>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path d="M4 5h16v14H4zM8 9h8M8 13h5" /></svg
+              >当前任务
+            </div>
+            <div class="nav-row">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" /></svg
+              >任务记录
+            </div>
           </div>
           <div class="nav-section">
             <div class="nav-label">资源</div>
-            <div class="nav-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 7h6l2 2h8v10H4z" /></svg>我的文件</div>
-            <div class="nav-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="16" r="3"/><path d="M10 10l4 4" /></svg>专家与技能</div>
-            <div class="nav-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 5h14v14H5zM9 9h6v6H9z" /></svg>插件</div>
+            <div class="nav-row">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path d="M4 7h6l2 2h8v10H4z" /></svg
+              >我的文件
+            </div>
+            <div class="nav-row">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <circle cx="8" cy="8" r="3" />
+                <circle cx="16" cy="16" r="3" />
+                <path d="M10 10l4 4" /></svg
+              >专家与技能
+            </div>
+            <div class="nav-row">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path d="M5 5h14v14H5zM9 9h6v6H9z" /></svg
+              >插件
+            </div>
           </div>
           <div class="nav-spacer"></div>
           <div class="profile"><span class="avatar">向</span><span>本机工作区</span></div>
@@ -208,37 +685,71 @@
           <header class="topbar">
             <div class="title">液态玻璃实现方案</div>
             <div class="top-actions">
-              <button class="icon-button" aria-label="搜索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/></svg></button>
-              <button class="icon-button" aria-label="更多"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+              <button class="icon-button" aria-label="搜索">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <circle cx="10" cy="10" r="6" />
+                  <path d="M15 15l5 5" />
+                </svg>
+              </button>
+              <button class="icon-button" aria-label="更多">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="5" cy="12" r="1.5" />
+                  <circle cx="12" cy="12" r="1.5" />
+                  <circle cx="19" cy="12" r="1.5" />
+                </svg>
+              </button>
             </div>
           </header>
           <div class="transcript">
             <div class="conversation">
               <article class="message">
                 <div class="message-header"><span>你</span>需求</div>
-                <p>参考 Hyalite 的设计，在 Topos 中实现液态玻璃；需要保留桌面工具的清晰层级与输入可靠性。</p>
+                <p>
+                  参考 Hyalite 的设计，在 Topos
+                  中实现液态玻璃；需要保留桌面工具的清晰层级与输入可靠性。
+                </p>
               </article>
               <article class="message">
                 <div class="message-header"><span>象</span>方案</div>
-                <p>主内容区是一整块低强度玻璃，导航、输入和主要浮层再逐级增强折射。正文直接落在工作玻璃上，卡片保持实色以守住可读性。</p>
+                <p>
+                  主内容区是一整块低强度玻璃，导航、输入和主要浮层再逐级增强折射。正文直接落在工作玻璃上，卡片保持实色以守住可读性。
+                </p>
                 <div class="summary-card">
-                  <div><strong>macOS</strong><small>原生材质优先；能力不足时回到 CSS 薄纱。</small></div>
-                  <div><strong>Windows</strong><small>Chromium SVG 位移图产生真实折射。</small></div>
+                  <div>
+                    <strong>macOS</strong><small>原生材质优先；能力不足时回到 CSS 薄纱。</small>
+                  </div>
+                  <div>
+                    <strong>Windows</strong><small>Chromium SVG 位移图产生真实折射。</small>
+                  </div>
                   <div><strong>无障碍</strong><small>降低透明度时统一切为不透明表面。</small></div>
                 </div>
                 <div class="activity" aria-label="运行记录">
-                  <div class="activity-row"><span>12:34:08</span><span>surface.role → composer / chromium-refraction</span></div>
-                  <div class="activity-row"><span>12:34:09</span><span>displacement-map → cache hit · bucket 800×160</span></div>
-                  <div class="activity-row"><span>12:34:11</span><span>surface.refresh → background moved beneath material</span></div>
+                  <div class="activity-row">
+                    <span>12:34:08</span><span>surface.role → composer / chromium-refraction</span>
+                  </div>
+                  <div class="activity-row">
+                    <span>12:34:09</span><span>displacement-map → cache hit · bucket 800×160</span>
+                  </div>
+                  <div class="activity-row">
+                    <span>12:34:11</span
+                    ><span>surface.refresh → background moved beneath material</span>
+                  </div>
                 </div>
               </article>
             </div>
           </div>
           <div class="overlay glass">
             <div class="overlay-title">选择协作者</div>
-            <div class="overlay-row" data-current><b>设</b><span><strong>界面设计</strong><small>审视层级、材质与交互状态</small></span></div>
-            <div class="overlay-row"><b>前</b><span><strong>前端工程</strong><small>实现浏览器能力检测与回退</small></span></div>
-            <div class="overlay-row"><b>桌</b><span><strong>桌面工程</strong><small>验证原生材质与窗口生命周期</small></span></div>
+            <div class="overlay-row" data-current>
+              <b>设</b><span><strong>界面设计</strong><small>审视层级、材质与交互状态</small></span>
+            </div>
+            <div class="overlay-row">
+              <b>前</b><span><strong>前端工程</strong><small>实现浏览器能力检测与回退</small></span>
+            </div>
+            <div class="overlay-row">
+              <b>桌</b
+              ><span><strong>桌面工程</strong><small>验证原生材质与窗口生命周期</small></span>
+            </div>
           </div>
           <div class="composer-wrap">
             <section class="composer glass">
@@ -248,10 +759,18 @@
               </div>
               <div class="prompt">继续拆解 Windows 折射层的性能边界…</div>
               <div class="composer-bar">
-                <button class="control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 5v14M5 12h14" /></svg>附件</button>
+                <button class="control">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M12 5v14M5 12h14" /></svg
+                  >附件
+                </button>
                 <button class="control">本机工作区</button>
                 <button class="control">自动授权</button>
-                <button class="send" aria-label="发送"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
+                <button class="send" aria-label="发送">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                </button>
               </div>
             </section>
           </div>

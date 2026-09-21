@@ -399,20 +399,23 @@
    * 四档玻璃表面。亮色必须比暗色更清透，否则高亮度薄纱会直接读成白色实面。
    * 组件只认角色 token；平台是否使用折射、模糊或实色由 `data-glass-mode` 统一裁决。
    */
-  --glass-workspace-background: color-mix(in srgb, hsl(var(--card)) 44%, transparent);
-  --glass-navigation-background: color-mix(in srgb, hsl(var(--card)) 58%, transparent);
-  --glass-composer-background: color-mix(in srgb, hsl(var(--card)) 68%, transparent);
-  --glass-overlay-background: color-mix(in srgb, hsl(var(--card)) 82%, transparent);
-  --glass-workspace-filter: blur(14px) saturate(1.16) brightness(1.04);
-  --glass-navigation-filter: blur(18px) saturate(1.2) brightness(1.04);
-  --glass-composer-filter: blur(22px) saturate(1.24) brightness(1.04);
-  --glass-overlay-filter: blur(26px) saturate(1.18) brightness(1.03);
+  --glass-workspace-background: color-mix(in srgb, hsl(var(--card)) 28%, transparent);
+  --glass-navigation-background: color-mix(in srgb, hsl(var(--card)) 40%, transparent);
+  --glass-composer-background: color-mix(in srgb, hsl(var(--card)) 48%, transparent);
+  --glass-overlay-background: color-mix(in srgb, hsl(var(--card)) 72%, transparent);
+  --glass-workspace-filter: blur(7px) saturate(1.16) brightness(1.04);
+  --glass-navigation-filter: blur(10px) saturate(1.2) brightness(1.04);
+  --glass-composer-filter: blur(14px) saturate(1.24) brightness(1.04);
+  --glass-overlay-filter: blur(18px) saturate(1.18) brightness(1.03);
   --glass-edge: hsl(var(--foreground) / 0.12);
   --glass-highlight: hsl(0 0% 100% / 0.72);
   --glass-workspace-rim: inset 0 1px 0 var(--glass-highlight);
-  --glass-navigation-rim: inset -1px 0 0 var(--glass-highlight);
-  --glass-composer-rim: inset 0 1px 0 var(--glass-highlight);
-  --glass-overlay-rim: inset 0 1px 0 var(--glass-highlight);
+  --glass-navigation-rim:
+    inset -1px 0 0 var(--glass-highlight), inset 0 1px 0 hsl(0 0% 100% / 0.08);
+  --glass-composer-rim:
+    inset 0 1px 0 var(--glass-highlight), inset 0 -1px 0 hsl(var(--foreground) / 0.08);
+  --glass-overlay-rim:
+    inset 0 1px 0 var(--glass-highlight), inset 0 -1px 0 hsl(var(--foreground) / 0.08);
   /*
    * **压在内容上的那一档阴影。**
    *
@@ -806,16 +809,16 @@
   --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.4);
   --shadow-md: 0 8px 20px hsl(0 0% 0% / 0.5), 0 2px 6px hsl(0 0% 0% / 0.35);
   --shadow-lg: 0 22px 54px hsl(0 0% 0% / 0.62), 0 6px 16px hsl(0 0% 0% / 0.4);
-  --glass-workspace-background: color-mix(in srgb, hsl(var(--card)) 48%, transparent);
-  --glass-navigation-background: color-mix(in srgb, hsl(var(--card)) 56%, transparent);
-  --glass-composer-background: color-mix(in srgb, hsl(var(--card)) 64%, transparent);
-  --glass-overlay-background: color-mix(in srgb, hsl(var(--card)) 80%, transparent);
-  --glass-workspace-filter: blur(14px) saturate(1.1) brightness(0.9);
-  --glass-navigation-filter: blur(18px) saturate(1.12) brightness(0.92);
-  --glass-composer-filter: blur(22px) saturate(1.16) brightness(0.94);
-  --glass-overlay-filter: blur(26px) saturate(1.12) brightness(0.94);
+  --glass-workspace-background: color-mix(in srgb, hsl(var(--card)) 32%, transparent);
+  --glass-navigation-background: color-mix(in srgb, hsl(var(--card)) 42%, transparent);
+  --glass-composer-background: color-mix(in srgb, hsl(var(--card)) 46%, transparent);
+  --glass-overlay-background: color-mix(in srgb, hsl(var(--card)) 72%, transparent);
+  --glass-workspace-filter: blur(7px) saturate(1.1) brightness(0.9);
+  --glass-navigation-filter: blur(10px) saturate(1.12) brightness(0.92);
+  --glass-composer-filter: blur(14px) saturate(1.16) brightness(0.94);
+  --glass-overlay-filter: blur(18px) saturate(1.12) brightness(0.94);
   --glass-edge: hsl(var(--foreground) / 0.16);
-  --glass-highlight: hsl(0 0% 100% / 0.16);
+  --glass-highlight: hsl(0 0% 100% / 0.24);
 }
 
 /*

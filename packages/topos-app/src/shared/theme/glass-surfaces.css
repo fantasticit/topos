@@ -3,14 +3,42 @@
  * 尺寸生成的位移图错误继承到后代。
  */
 :root body [data-glass-surface='workspace'] {
+  position: relative;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/*
+ * 工作区材质独立成同层伪元素，避免祖先滤镜建立 backdrop root 后截断输入坞的二次采样。
+ * Hyalite 写在容器上的自定义属性会继承到这里，尺寸仍由真实工作区容器提供。
+ */
+:root body [data-glass-surface='workspace']::before {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
   background: var(--glass-workspace-background);
   box-shadow: var(--hyalite-edge, var(--glass-workspace-rim));
   backdrop-filter: var(--hyalite, var(--glass-workspace-filter));
   -webkit-backdrop-filter: var(--hyalite, var(--glass-workspace-filter));
+  content: '';
+  pointer-events: none;
 }
 
-/* 旧工作纸薄纱保留作无脚本兜底；玻璃模式建立后由父级工作区独占背景采样。 */
-html[data-bg-image='on'][data-glass-mode] body [data-glass-surface='workspace'] [data-main] {
+:root body [data-glass-surface='workspace'] > [data-main] {
+  position: relative;
+  z-index: 1;
+}
+
+/*
+ * 工作纸保留作无脚本与实色模式兜底；玻璃模式建立后必须让位给父级工作区采样。
+ * 只在壁纸档让位会让默认主题的整块工作纸挡在采样底与玻璃之间，blur 再强也只剩纯色。
+ */
+html[data-glass-mode]:not([data-glass-mode='opaque'])
+  body
+  [data-glass-surface='workspace']
+  [data-main] {
   background: transparent;
 }
 
@@ -54,6 +82,10 @@ html[data-bg-image='on'][data-glass-mode] body [data-glass-surface='navigation']
 /* 模态内容与 tooltip 保持实色；它们不在上面的角色选择器内。 */
 :root[data-glass-mode='opaque'] body [data-glass-surface='workspace'] {
   background: hsl(var(--workspace-surface));
+}
+
+:root[data-glass-mode='opaque'] body [data-glass-surface='workspace']::before {
+  content: none;
 }
 
 :root[data-glass-mode='opaque'] body [data-glass-surface='navigation'] {
