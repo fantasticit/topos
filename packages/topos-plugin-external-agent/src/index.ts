@@ -84,3 +84,4 @@ export {
 
 export { createAntigravityAdapter } from './providers/antigravity.js';
 export { recordExternalSuccess } from './config.js';
+export { taskAtInstruction } from './task-directory.js';

@@ -26,6 +26,7 @@ export interface ContextPolicy {
   readonly maxTurns: number;
 }
 export interface MonitorItem {
+  readonly isolated?: boolean;
   readonly instructionId?: string;
   readonly id: string;
   readonly workspaceId: string;

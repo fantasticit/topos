@@ -74,7 +74,7 @@ describe('Git 隔离工作目录', () => {
  * `--show-toplevel` 探测）。而"有 .git、零提交"比"没有 .git"更不该炸——两者手上都
  * 没有一个可当基准的提交。让前者失败、后者照跑，是一条说不出理由的分界。
  */
-describe('空仓库不做隔离，但要跑得起来', () => {
+describe('空仓库使用独立普通目录，不依赖 Git HEAD', () => {
   it('刚 init 还没提交时按非 Git 目录处理，不把 rev-parse 的原文抛给用户', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'topos-external-empty-'));
     const trees = `${root}-trees`;
@@ -95,10 +95,12 @@ describe('空仓库不做隔离，但要跑得起来', () => {
 
       const prepared = await manager.prepare('task-empty', root);
 
-      // 就在原地干活：没有基准可隔离，也就没有工作树、没有合入那一套。
+      // 无 HEAD 时使用独立普通目录，不提供工作树差异与合入。
       expect(prepared.git).toBeUndefined();
-      expect(prepared.cwd).toBe(await realpath(root));
-      // 物化是空操作，不该因为没有工作树而抛。
+      expect(prepared.project).toBe(await realpath(root));
+      expect(prepared.cwd).not.toBe(prepared.project);
+      expect(prepared.isolated).toBe(true);
+      // 创建独占任务目录，不该因为没有工作树而抛。
       await expect(manager.materialize(prepared)).resolves.not.toThrow();
     } finally {
       await supervisor.dispose();

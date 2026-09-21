@@ -331,7 +331,11 @@ async function claimInstruction(
           lastActivityAt: Date.now(),
         },
         current: instruction,
-        lastInstruction: { id: instruction.id, text: instruction.text, at: instruction.at },
+        lastInstruction: {
+          id: instruction.id,
+          text: instruction.sourceText ?? instruction.text,
+          at: instruction.at,
+        },
         queue: latest.queue.filter((entry) => entry.id !== instruction.id),
         ownerPid: options.pid,
         lifecycleId: options.lifecycleId,

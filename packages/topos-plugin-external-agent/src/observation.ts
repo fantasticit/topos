@@ -204,6 +204,11 @@ function claudeObservation(
       : undefined;
   return {
     ...(latestInput ? { latestInput } : {}),
+    ...(event.type === 'message_start' ||
+    (event.type === 'content_block_delta' &&
+      ['thinking_delta', 'text_delta'].includes(String(record(event.delta).type)))
+      ? { phase: 'running' as const }
+      : {}),
     ...(event.type === 'content_block_start' && record(event.content_block).type === 'tool_use'
       ? { phase: 'tool' as const }
       : {}),

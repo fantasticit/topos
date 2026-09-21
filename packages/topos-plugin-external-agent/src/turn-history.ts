@@ -28,6 +28,7 @@ export async function restoreTurnSummaries(
     if (event.kind === 'input' && event.text !== undefined) {
       turns.set(id, {
         ...turns.get(id),
+        ...(event.directory ? { directory: event.directory } : {}),
         id,
         text:
           submitted.get(id) ??

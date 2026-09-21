@@ -3,6 +3,7 @@ import type { ExternalAgentObservation } from './observation.js';
 import type { ExternalTask } from './task-types.js';
 
 export interface ExternalMonitorItem {
+  readonly isolated?: boolean;
   readonly instructionId?: string;
   readonly id: string;
   readonly workspaceId: string;
@@ -170,7 +171,8 @@ function monitorItem(task: ExternalTask, title: string | undefined): ExternalMon
     ownerSessionId: task.ownerSessionId,
     ...(title ? { ownerTitle: title } : {}),
     profile: task.profile,
-    title: task.task.slice(0, 160),
+    title: monitorTitle(task),
+    ...(task.directory?.isolated || task.directory?.git ? { isolated: true } : {}),
     status: task.status,
     revision: task.revision,
     updatedAt: task.updatedAt,
@@ -186,4 +188,18 @@ function monitorItem(task: ExternalTask, title: string | undefined): ExternalMon
       ? { usage: { ...usage, complete: units.every((unit) => unit.usage !== undefined) } }
       : {}),
   };
+}
+
+function monitorTitle(task: ExternalTask): string {
+  const text =
+    task.current?.sourceText ?? task.current?.text ?? task.lastInstruction?.text ?? task.task;
+  try {
+    const value = JSON.parse(text) as { instruction?: unknown; source?: unknown };
+    if (value?.source && typeof value.instruction === 'string') {
+      return value.instruction.slice(0, 160);
+    }
+  } catch {
+    /* 普通用户指令不是 JSON。 */
+  }
+  return text.slice(0, 160);
 }

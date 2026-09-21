@@ -67,3 +67,27 @@ it('分页后 epoch 变化与版本窗口缺口都重置，不能跳过旧游标
   });
   await expect(monitor.read('w', { epoch: 'new', after: 1, cursor: 'a' })).rejects.toThrow();
 });
+it('监控显示当前原始指令和独立目录事实，不复用最早任务标题', async () => {
+  const monitor = createExternalMonitor(
+    'epoch',
+    async () => [],
+    () => {},
+  );
+  monitor.record({
+    id: 'task',
+    workspaceId: 'w',
+    ownerSessionId: 's',
+    profile: { id: 'codex' },
+    task: 'OLD',
+    current: { id: 'now', text: 'EXPANDED', sourceText: 'CURRENT' },
+    status: 'running',
+    directory: { isolated: true },
+    revision: 1,
+    updatedAt: 1,
+    queue: [],
+  } as unknown as ExternalTask);
+  expect((await monitor.read('w', {})).items[0]).toMatchObject({
+    title: 'CURRENT',
+    isolated: true,
+  });
+});

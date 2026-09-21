@@ -3,6 +3,7 @@ import type { SessionContext, SessionEvent } from '@topos/core';
 import type { AgentEvent, ToolKind } from '@topos/core/protocol';
 import {
   createProviderPresentation,
+  taskAtInstruction,
   externalFileMessage,
   externalFilePaths,
   externalMessageEvent,
@@ -102,7 +103,8 @@ export async function restoreExternalPresentation(
       const files = projected.files;
       if (files.length) {
         succeeded =
-          (await port.files(task, event.instructionId ?? task.id, files, 'write')) && succeeded;
+          (await port.files(taskAtInstruction(task, instruction), instruction, files, 'write')) &&
+          succeeded;
       }
     }
   }
@@ -110,7 +112,8 @@ export async function restoreExternalPresentation(
   for (const [instruction, text] of textByTurn) {
     const paths = externalFilePaths(text);
     if (paths.length) {
-      succeeded = (await port.files(task, instruction, paths)) && succeeded;
+      succeeded =
+        (await port.files(taskAtInstruction(task, instruction), instruction, paths)) && succeeded;
     }
   }
   if (succeeded) {

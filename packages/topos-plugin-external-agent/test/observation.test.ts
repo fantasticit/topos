@@ -111,3 +111,24 @@ it('Claude 单次输入包含缓存但不累加重复包，Gemini 整轮用量�
   expect(next.contextUsed).toBeUndefined();
   expect(next.capacity).toBeUndefined();
 });
+it.each(['thinking_delta', 'text_delta'])('Claude %s 已有运行证据时不再显示启动中', (type) => {
+  const previous = {
+    version: 1,
+    instructionId: 'one',
+    generation: 0,
+    phase: 'starting' as const,
+    health: 'unknown' as const,
+    lastActivityAt: 1,
+  };
+  const observed = observeProviderEvent(previous, {
+    provider: 'claude',
+    instructionId: 'one',
+    generation: 0,
+    at: 2,
+    event: {
+      kind: 'observation',
+      data: { type: 'stream_event', event: { type: 'content_block_delta', delta: { type } } },
+    },
+  });
+  expect(observed.phase).toBe('running');
+});

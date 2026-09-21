@@ -53,7 +53,7 @@
 }
 .runHead {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
 }
@@ -78,7 +78,8 @@
   font-size: var(--fs-xs);
 }
 .runFooter {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -86,6 +87,11 @@
   border-top: 1px solid hsl(var(--border));
 }
 .taskLink {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.4;
   padding: 0;
   border: 0;
   background: transparent;
@@ -109,8 +115,45 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+}
+.monitorTools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 8px;
+}
+.monitorRefresh,
+.cardAction {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+.runBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-left: 32px;
+}
+.runModel {
+  font-size: var(--fs-xs);
+  color: hsl(var(--subtle));
+  overflow-wrap: anywhere;
+}
+.contextReading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+.contextReading strong {
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
 }
 :global([data-scheme='dark']) .runLogo[data-provider='codex'] {
   filter: invert(1);

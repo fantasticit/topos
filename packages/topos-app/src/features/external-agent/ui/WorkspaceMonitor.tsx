@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Select, Segmented } from 'antd';
+import { ArrowsClockwise } from '@phosphor-icons/react';
 import { AppDrawer } from '@/shared/ui/AppOverlay.js';
 import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
 import type { MonitorItem } from '../model/monitor.js';
@@ -65,6 +66,8 @@ export function WorkspaceMonitor(props: {
       >
         <div className={styles.stack}>
           <Segmented
+            block
+            size="small"
             aria-label="运行范围"
             value={scope}
             onChange={(value) => setScope(String(value))}
@@ -73,8 +76,9 @@ export function WorkspaceMonitor(props: {
               { value: 'workspace', label: '整个工作区' },
             ]}
           />
-          <div className={styles.toolbar}>
+          <div className={styles.monitorTools} data-run-monitor-tools>
             <Select
+              size="small"
               aria-label="筛选运行状态"
               value={filter}
               onChange={setFilter}
@@ -87,13 +91,15 @@ export function WorkspaceMonitor(props: {
               ]}
             />
             <Button
-              type="text"
+              size="small"
+              className={styles.monitorRefresh ?? ''}
+              aria-label="刷新"
+              title="刷新运行状态"
+              icon={<ArrowsClockwise size={14} />}
               loading={monitor.loading}
               disabled={!online}
               onClick={monitor.refresh}
-            >
-              刷新
-            </Button>
+            />
           </div>
           {!online ? <Alert type="warning" title="连接已断开，显示最后收到的状态。" /> : null}
           {monitor.error || error ? <Alert type="warning" title={error || monitor.error} /> : null}
@@ -161,7 +167,8 @@ function monitorItemOf(task: ExternalTaskView): MonitorItem {
     id: task.id,
     workspaceId: '',
     ownerSessionId: task.ownerSessionId,
-    title: task.task,
+    title: task.lastInstruction?.text ?? task.task,
+    ...(task.directory.isolated || task.directory.git ? { isolated: true } : {}),
     profile: task.profile,
     status: task.status,
     revision: task.revision,

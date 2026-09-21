@@ -275,6 +275,7 @@ export class ExternalManager {
       await active.done;
       task = await this.repository.get(id, owner, workspaceId);
     }
+    task = await isolateLegacyTask(this, task, () => this.active.has(id));
     const instruction = {
       ...(chain === undefined ? {} : { chain }),
       ...(inputId === undefined ? {} : { inputId }),
@@ -513,3 +514,4 @@ async function waitOrAbort(done: Promise<void>, signal: AbortSignal): Promise<vo
 export function createExternalManager(options: ExternalManagerOptions): ExternalManager {
   return new ExternalManager(options);
 }
+import { isolateLegacyTask } from './task-directory.js';

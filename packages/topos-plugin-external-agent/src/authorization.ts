@@ -7,9 +7,12 @@ export function externalAuthorizationRequest(request: TaskAuthorization): InputR
   const taskText =
     task.task +
     (request.instruction === undefined ? '' : `\n\n本次追加指令：\n${request.instruction}`);
+  const plain = task.directory.isolated
+    ? '本任务使用独立目录，可与其他任务并行；原文件保留，不自动合并产物。'
+    : '共享目录任务按目录串行执行。';
   const baseline =
     git === undefined
-      ? '非 Git 目录，按目录串行执行。'
+      ? plain
       : `Git 基线：${git.targetBranch ?? 'detached HEAD'} · ${git.head}\n任务分支：${git.taskBranch}\n从 HEAD 创建，不复制源目录未提交修改。`;
   const fence = '`'.repeat(
     Math.max(3, ...[...taskText.matchAll(/`+/gu)].map((match) => match[0].length + 1)),

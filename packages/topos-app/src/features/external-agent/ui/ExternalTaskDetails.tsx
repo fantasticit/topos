@@ -331,7 +331,7 @@ export function ExternalTaskDetails(props: {
  * 因此这里给的是"去哪儿看"的入口；真正的清单与合入仍在「文件差异」那一段，一个字没动。
  *
  * **没有工作树时要说清为什么没有差异**：非 Git 目录、以及一个还没有任何提交的仓库，
- * 都是在原地执行的（那是刻意的降级）。第一屏若只是空着，用户会以为"它什么都没干"。
+ * 都没有 Git 差异；独立任务目录仍保留产物，不自动合入源目录。
  */
 function ExternalDelivery(props: { task: ExternalTaskView; onReview: () => void }) {
   const turn = props.task.turns?.at(-1);
@@ -363,7 +363,11 @@ function ExternalDelivery(props: { task: ExternalTaskView; onReview: () => void 
           </Button>
         </p>
       ) : (
-        <p>本轮在原目录直接执行，没有隔离工作树，因此没有可比对的文件差异。</p>
+        <p>
+          {props.task.directory.isolated
+            ? '产物保留在本任务独立目录，不自动合并到原项目；非 Git 任务不提供文件差异合入。'
+            : '本轮使用原共享目录，没有 Git 工作树，因此没有可比对的文件差异。'}
+        </p>
       )}
     </section>
   );

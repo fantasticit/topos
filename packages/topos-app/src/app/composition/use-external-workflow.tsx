@@ -100,7 +100,11 @@ export function useExternalWorkflow(input: {
         ? undefined
         : {
             provider: task.profile.provider,
-            project: task.directory.project,
+            project: (
+              task.turns?.find((turn) => turn.id === instructionId)?.directory ??
+              task.previousDirectory ??
+              task.directory
+            ).cwd,
             ...(task.member === undefined ? {} : { member: task.member }),
           };
     },

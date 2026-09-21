@@ -48,6 +48,7 @@ export interface ExternalAgentCatalog {
   readonly checks: readonly ExternalCheck[];
 }
 export interface ExternalTurnView {
+  readonly directory?: { readonly cwd: string; readonly project: string };
   readonly observation?: import('./monitor.js').ExternalObservation;
   readonly summaryId?: string;
   readonly delivery?: { readonly status: string };
@@ -72,6 +73,7 @@ export interface ExternalTurnView {
   };
 }
 export interface ExternalTaskView {
+  readonly previousDirectory?: { readonly cwd: string; readonly project: string };
   readonly observation?: import('./monitor.js').ExternalObservation;
   readonly lastInstruction?: { readonly id: string; readonly text: string; readonly at: number };
   readonly deliveryBlocked?: boolean;
@@ -113,6 +115,7 @@ export interface ExternalTaskView {
   readonly error?: string;
   readonly providerSessionId?: string;
   readonly directory: {
+    readonly isolated?: boolean;
     readonly project: string;
     readonly cwd: string;
     readonly git?: {
