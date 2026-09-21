@@ -17,7 +17,7 @@ it('CLI无主模型运行Gemini并从保存的绑定恢复，不重复创建CLI�
       if (options.command !== 'gemini') {
         return native.launch(options);
       }
-      if (options.args[0] === '--help') {
+      if (options.args.length === 1 && options.args[0] === '--help') {
         options.stdout(
           Buffer.from(
             '--output-format --approval-mode --skip-trust --resume --model --include-directories',

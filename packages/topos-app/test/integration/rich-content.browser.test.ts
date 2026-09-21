@@ -305,6 +305,43 @@ it('图片入场结束后有真实显示尺寸，窄窗口工具栏仍在视口�
   }
 });
 
+it('横图与竖图在 100% 时完整落在标题栏和工具栏之间', async () => {
+  for (const viewport of [
+    { width: 1200, height: 760 },
+    { width: 480, height: 760 },
+  ]) {
+    for (const shape of ['wide', 'tall']) {
+      const page = await browser.newPage({ viewport });
+      page.setDefaultTimeout(5000);
+      try {
+        await page.goto(`${baseUrl}test/rich-content.html?surface=image-fit&shape=${shape}`, {
+          timeout: 15000,
+        });
+        const image = page.locator('[data-image-lightbox-source]');
+        await image.waitFor();
+        await page.waitForFunction(() => {
+          const node = document.querySelector<HTMLImageElement>('[data-image-lightbox-source]');
+          return node?.complete === true && node.naturalWidth > 0;
+        });
+        const [imageBox, factsBox, toolbarBox] = await Promise.all([
+          image.boundingBox(),
+          page.locator('[data-image-lightbox-facts]').boundingBox(),
+          page.locator('[data-image-lightbox-toolbar]').boundingBox(),
+        ]);
+        expect(imageBox).not.toBeNull();
+        expect(factsBox).not.toBeNull();
+        expect(toolbarBox).not.toBeNull();
+        expect(imageBox!.x).toBeGreaterThanOrEqual(0);
+        expect(imageBox!.x + imageBox!.width).toBeLessThanOrEqual(viewport.width);
+        expect(imageBox!.y).toBeGreaterThanOrEqual(factsBox!.y + factsBox!.height);
+        expect(imageBox!.y + imageBox!.height).toBeLessThanOrEqual(toolbarBox!.y);
+      } finally {
+        await page.close();
+      }
+    }
+  }
+});
+
 it('审批长内容独立滚动，展开详情后确认与拒绝仍可操作', async () => {
   for (const width of [1200, 400]) {
     const page = await browser.newPage({ viewport: { width, height: 700 } });
