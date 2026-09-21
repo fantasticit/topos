@@ -185,7 +185,12 @@ export class ExternalManager {
 
   public async next(task: ExternalTask): Promise<void> {
     const instruction = task.queue.find((entry) => entry.id !== this.editing.get(task.id));
-    if (instruction === undefined || task.status === 'cancelled' || this.disposed) {
+    if (
+      instruction === undefined ||
+      task.status === 'cancelled' ||
+      task.deliveryBlocked ||
+      this.disposed
+    ) {
       return;
     }
     // 当前执行函数负责结算，启动后续轮次要等其 finally 释放占位。
@@ -247,6 +252,9 @@ export class ExternalManager {
   ): Promise<ExternalTask> {
     let task = await this.repository.get(id, owner, workspaceId);
     this.assertOwner(task);
+    if (task.deliveryBlocked) {
+      throw new Error('上次指令的接收结果无法确认，请检查执行记录并明确恢复后再继续。');
+    }
     const active = this.active.get(id);
     if (active?.abort.signal.aborted === true) {
       await active.done;

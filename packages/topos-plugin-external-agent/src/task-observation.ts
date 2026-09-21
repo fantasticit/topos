@@ -19,7 +19,13 @@ export function createTaskObservation(repository: TaskRepository, instructionId:
     }
     const snapshot = observation;
     pending = repository.mutate(task.id, async (latest) => {
-      if (!snapshot || (latest.observation && latest.observation.instructionId !== instructionId)) {
+      if (
+        !snapshot ||
+        (latest.observation &&
+          (latest.observation.instructionId !== instructionId ||
+            snapshot.version <= latest.observation.version ||
+            snapshot.generation !== latest.observation.generation))
+      ) {
         return latest;
       }
       return repository.save(
@@ -34,7 +40,10 @@ export function createTaskObservation(repository: TaskRepository, instructionId:
     if (failure) {
       throw failure;
     }
-    const previous = observation ?? task.observation;
+    const previous =
+      observation && observation.version > (task.observation?.version ?? 0)
+        ? observation
+        : task.observation;
     observation = observeProviderEvent(previous, {
       provider: task.profile.provider,
       instructionId,

@@ -16,6 +16,19 @@ import { parseExternalArgs } from '@/commands/external-args.js';
 
 const usageErrorKindOf = (argv: readonly string[]): string => parseExternalArgs(argv).kind;
 
+it('恢复不确定任务必须明确核对的轮次，不能只凭任务标识放行', () => {
+  expect(
+    parseExternalArgs(['resume-pending', 'task', '--session', 'owner', '--instruction', 'turn']),
+  ).toMatchObject({
+    kind: 'external-agent',
+    action: 'resume-pending',
+    id: 'task',
+    sessionId: 'owner',
+    instructionId: 'turn',
+  });
+  expect(usageErrorKindOf(['resume-pending', 'task', '--session', 'owner'])).toBe('usage-error');
+});
+
 describe('外部 Agent 参数解析：档案维护', () => {
   it('list 与 tasks 不带标识即成命令，多给一个词就是用法错误', () => {
     expect(parseExternalArgs(['list'])).toEqual({ kind: 'external-agent', action: 'list' });

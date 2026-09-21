@@ -2,6 +2,7 @@ import {
   readExternalConfig,
   upsertExternalProfile,
   removeExternalProfile,
+  resumeExternalDelivery,
 } from '@topos/plugin-external-agent';
 import type { CliIo } from '../cli.js';
 import { EXIT_CODES } from '../exit-codes.js';
@@ -64,6 +65,8 @@ export async function externalAgentCommand(
       output(await runtime.manager.options.journal.read(task));
     } else if (command.action === 'cancel') {
       output(await runtime.manager.cancel(task.id, command.sessionId, settings.workspaceId));
+    } else if (command.action === 'resume-pending') {
+      output(await resumePending(runtime, task.id, command, settings.workspaceId));
     } else {
       if (['running', 'queued', 'awaiting-authorization'].includes(task.status)) {
         throw new Error('请先停止任务，再审阅差异或合入。');
@@ -100,4 +103,21 @@ export async function externalAgentCommand(
     }
   }
   return code;
+}
+
+async function resumePending(
+  runtime: ReturnType<typeof createCliExternalRuntime>,
+  id: string,
+  command: { sessionId: string; instructionId?: string },
+  workspaceId: string,
+) {
+  await resumeExternalDelivery(
+    runtime.manager,
+    id,
+    command.sessionId,
+    workspaceId,
+    command.instructionId!,
+    async () => true,
+  );
+  return runtime.manager.wait(id, command.sessionId, undefined, workspaceId);
 }

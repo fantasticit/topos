@@ -1,7 +1,7 @@
 import type { SessionEvent } from '@topos/core';
 import { EXTERNAL_RESULT_EVENT } from './delivery.js';
 
-interface ConversationMessage {
+export interface ConversationMessage {
   readonly role: 'user' | 'assistant';
   readonly author: string;
   readonly text: string;
@@ -54,7 +54,7 @@ export function conversationPrompt(events: readonly SessionEvent[], instruction:
   })}`;
 }
 
-function visibleMessages(event: SessionEvent): ConversationMessage[] {
+export function visibleMessages(event: SessionEvent): ConversationMessage[] {
   if (event.type === 'user.message' && !/^\s*@agent\{/u.test(event.text)) {
     return [{ role: 'user', author: '用户', text: event.text }];
   }

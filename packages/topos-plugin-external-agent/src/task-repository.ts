@@ -195,6 +195,7 @@ export class TaskRepository {
           this.options.ownerAlive(task.ownerPid));
       if (
         !managed &&
+        !task.deliveryBlocked &&
         (['running', 'queued', 'awaiting-authorization'].includes(task.status) ||
           task.queue.length > 0)
       ) {

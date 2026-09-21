@@ -22,6 +22,8 @@ export interface TaskInstruction {
   readonly at: number;
 }
 export interface ExternalTurnSummary {
+  readonly contextPacket?: import('./context-packet.js').ContextPacket;
+  readonly delivery?: import('./task-input.js').DeliveryReceipt;
   readonly observation?: import('./observation.js').ExternalAgentObservation;
   readonly id: string;
   readonly text: string;
@@ -45,6 +47,8 @@ export interface ExternalTurnSummary {
  */
 export type ExternalTaskOrigin = 'member';
 export interface ExternalTask {
+  readonly deliveryBlocked?: boolean;
+  readonly contextDelivery?: import('./context-packet.js').ContextDeliveryState;
   readonly observation?: import('./observation.js').ExternalAgentObservation;
   readonly origin?: ExternalTaskOrigin;
   /**
@@ -134,6 +138,11 @@ export interface ExternalManagerOptions {
   readonly presentationRecorded?: boolean;
   /** 每轮真正执行时读取当前对话，不能复用入队时的旧快照。 */
   readonly conversationPrompt?: (task: ExternalTask, text: string) => Promise<string>;
+  readonly contextPacket?: (
+    task: ExternalTask,
+    text: string,
+    continuity: import('./context-packet.js').SessionContinuity,
+  ) => Promise<import('./context-packet.js').ContextPacket>;
   readonly audit: (
     task: ExternalTask,
     action: string,

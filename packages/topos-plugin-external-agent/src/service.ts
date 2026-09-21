@@ -16,7 +16,8 @@ import { createTaskJournal } from './task-journal.js';
 import { bindExternalSession } from './session-binding.js';
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
 import { deliverExternalInbox, deliversToOwnerInbox } from './delivery.js';
-import { conversationPrompt } from './conversation-context.js';
+import { buildContextPacket } from './context-packet.js';
+import { readConversation, type ConversationReadRequest } from './conversation-read.js';
 
 export interface ExternalServiceOptions extends Omit<
   ExternalManagerOptions,
@@ -40,11 +41,15 @@ export function createExternalService(options: ExternalServiceOptions) {
     ...options,
     docs: options.context.docs,
     presentationRecorded: options.observeExecution !== undefined,
-    async conversationPrompt(task, text) {
+    async contextPacket(task, text, continuity) {
       const owner = await options.openSession(task.workspaceId, task.ownerSessionId);
-      return conversationPrompt(
-        (await owner.log.records()).map((row) => row.value),
+      const safeContinuity =
+        task.contextDelivery?.providerSessionId === task.providerSessionId ? continuity : 'unknown';
+      return buildContextPacket(
+        await owner.log.records(),
         text,
+        task.contextDelivery,
+        safeContinuity,
       );
     },
     repairWork: (task) => bareWork(options, coordinators, task),
@@ -116,12 +121,29 @@ export function createExternalService(options: ExternalServiceOptions) {
   });
   return {
     manager,
+    readConversation: conversationReader(options, manager),
     ...workStoreAccess(stores),
     clearCaches() {
       stores.clear();
       bindings.clear();
       coordinators.clear();
     },
+  };
+}
+
+function conversationReader(
+  options: ExternalServiceOptions,
+  manager: ReturnType<typeof createExternalManager>,
+) {
+  return async (
+    taskId: string,
+    owner: string,
+    workspaceId: string,
+    request: ConversationReadRequest,
+  ) => {
+    const task = await manager.repository.get(taskId, owner, workspaceId);
+    const session = await options.openSession(task.workspaceId, task.ownerSessionId);
+    return readConversation(await session.log.records(), request);
   };
 }
 

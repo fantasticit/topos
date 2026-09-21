@@ -5,11 +5,12 @@ export type ExternalArgs = { readonly kind: 'external-agent' } & (
   | { readonly action: 'check' | 'remove'; readonly id: string }
   | { readonly action: 'upsert'; readonly profile: AgentProfile }
   | {
-      readonly action: 'inspect' | 'logs' | 'diff' | 'cancel' | 'merge';
+      readonly action: 'inspect' | 'logs' | 'diff' | 'cancel' | 'merge' | 'resume-pending';
       readonly id: string;
       readonly sessionId: string;
       readonly fingerprint?: string;
       readonly targetBranch?: string;
+      readonly instructionId?: string;
     }
 );
 
@@ -44,24 +45,7 @@ function parse(argv: readonly string[]): ExternalArgs {
   if (action === 'upsert') {
     result = upsertArgs(id, take);
   } else if (isTaskAction(action)) {
-    const sessionId = take('--session');
-    if (sessionId === undefined) {
-      throw new Error('任务操作需要 --session 指定所属会话。');
-    }
-    const fingerprint = action === 'merge' ? take('--fingerprint') : undefined;
-    const targetBranch =
-      action === 'merge' || action === 'diff' ? take('--target-branch') : undefined;
-    if (action === 'merge' && fingerprint === undefined) {
-      throw new Error('合入前请运行 diff 审阅，并用 --fingerprint 提交该次审阅指纹。');
-    }
-    result = {
-      kind: 'external-agent',
-      action,
-      id,
-      sessionId,
-      ...(fingerprint === undefined ? {} : { fingerprint }),
-      ...(targetBranch === undefined ? {} : { targetBranch }),
-    };
+    result = taskArgs(action, id, take);
   } else {
     throw new Error(
       '外部 Agent 命令支持 list、upsert、remove、check、tasks、inspect、logs、diff、merge、cancel。',
@@ -130,6 +114,36 @@ function upsertArgs(
 
 function isTaskAction(
   action: string | undefined,
-): action is 'inspect' | 'logs' | 'diff' | 'cancel' | 'merge' {
-  return ['inspect', 'logs', 'diff', 'cancel', 'merge'].includes(action ?? '');
+): action is 'inspect' | 'logs' | 'diff' | 'cancel' | 'merge' | 'resume-pending' {
+  return ['inspect', 'logs', 'diff', 'cancel', 'merge', 'resume-pending'].includes(action ?? '');
+}
+
+function taskArgs(
+  action: Extract<ExternalArgs, { sessionId: string }>['action'],
+  id: string,
+  take: (flag: string) => string | undefined,
+): ExternalArgs {
+  const sessionId = take('--session');
+  if (sessionId === undefined) {
+    throw new Error('任务操作需要 --session 指定所属会话。');
+  }
+  const fingerprint = action === 'merge' ? take('--fingerprint') : undefined;
+  const instructionId = action === 'resume-pending' ? take('--instruction') : undefined;
+  if (action === 'resume-pending' && !instructionId) {
+    throw new Error('继续执行前需要 --instruction 指定已经核对的轮次。');
+  }
+  const targetBranch =
+    action === 'merge' || action === 'diff' ? take('--target-branch') : undefined;
+  if (action === 'merge' && fingerprint === undefined) {
+    throw new Error('合入前请运行 diff 审阅，并用 --fingerprint 提交该次审阅指纹。');
+  }
+  return {
+    kind: 'external-agent',
+    action,
+    id,
+    sessionId,
+    ...(fingerprint === undefined ? {} : { fingerprint }),
+    ...(targetBranch === undefined ? {} : { targetBranch }),
+    ...(instructionId === undefined ? {} : { instructionId }),
+  };
 }

@@ -33,7 +33,7 @@ export function createGeminiAdapter(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
 ): ProviderAdapter {
-  return { run: (turn) => runGemini(supervisor, env, turn) };
+  return { preparesSession: true, run: (turn) => runGemini(supervisor, env, turn) };
 }
 async function runGemini(
   supervisor: ProcessSupervisor,
@@ -96,7 +96,10 @@ async function runGemini(
     if (turn.signal.aborted || parseError) {
       await child.stop();
     } else {
-      await child.write(turn.prompt);
+      const prompt = turn.preparePrompt
+        ? await turn.preparePrompt({ continuity: turn.sessionId ? 'unknown' : 'fresh' })
+        : turn.prompt;
+      await child.write(prompt);
       child.end();
     }
     exit = await child.exited;

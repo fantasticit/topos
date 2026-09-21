@@ -20,6 +20,40 @@ it('实际执行在任务与轮次上持久保存观测，发送字节与真实�
   }
 });
 
+it('准备输入更新会话代际后，旧握手的尾沿不能覆盖发送量', async () => {
+  vi.useFakeTimers();
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  const task = await manager.dispatch(fixture.request, async () => true);
+  const observe = createTaskObservation(manager.repository, 'a');
+  try {
+    const first = await observe(task, { kind: 'session', sessionId: 'native' });
+    await observe(first, {
+      kind: 'observation',
+      data: { method: 'thread/started', params: { thread: { model: 'model' } } },
+    });
+    await manager.repository.patch(task.id, {
+      observation: {
+        ...first.observation!,
+        version: first.observation!.version + 1,
+        generation: 1,
+        phase: 'starting',
+        sent: { characters: 100, bytes: 300 },
+      },
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await manager.repository.get(task.id)).observation).toMatchObject({
+      generation: 1,
+      phase: 'starting',
+      sent: { bytes: 300 },
+    });
+  } finally {
+    await observe.dispose();
+    vi.useRealTimers();
+    await manager.dispose();
+  }
+});
+
 it('同阶段最后一次用量在节流窗口结束后保存，无需等待下一条事件', async () => {
   vi.useFakeTimers();
   const fixture = managerFixture();
