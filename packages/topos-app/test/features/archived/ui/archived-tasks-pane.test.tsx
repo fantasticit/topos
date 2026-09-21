@@ -6,22 +6,16 @@
  */
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Modal } from 'antd';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { ArchivedTasksPane } from '@/features/archived/ui/ArchivedTasksPane.js';
 
-afterEach(() => {
+afterEach(async () => {
+  // 静态确认框由 antd 自己卸载，不能抢先移除其 React 管理的 DOM。
+  Modal.destroyAll();
   cleanup();
-  /*
-   * **确认框挂在 `document.body` 上，`cleanup` 收不走它。**
-   * 留一个开着的浮层给下一条用例，它的遮罩会把点击与输入全接走——现象是下一条用例
-   * 里 `user.type` 敲进去的字一个都没进输入框，而失败信息指向的是那条用例自己。
-   */
-  document
-    .querySelectorAll('.ant-modal-root, .ant-message, .ant-select-dropdown')
-    .forEach((node) => {
-      node.remove();
-    });
+  await waitFor(() => expect(document.querySelector('.ant-modal-root')).toBeNull());
 });
 
 const task = (over: Record<string, unknown> = {}) => ({
