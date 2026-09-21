@@ -38,7 +38,7 @@ export function mixedSupervisor(
       if (options.args[0] === '--help') {
         options.stdout(
           Buffer.from(
-            '--print --output-format --verbose --include-partial-messages --permission-mode --permission-prompts --resume --model --effort --add-dir --approval-mode --skip-trust --include-directories --input-format --conversation --dangerously-skip-permissions',
+            '--print --output-format --verbose --include-partial-messages --permission-mode --permission-prompts --resume --model --effort --add-dir --approval-mode --skip-trust --include-directories --input-format --conversation --dangerously-skip-permissions --mcp-config',
           ),
         );
         return {
