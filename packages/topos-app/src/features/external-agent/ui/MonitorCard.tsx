@@ -47,9 +47,9 @@ export function MonitorCard({
         </span>
       </header>
       <div className={styles.runBody}>
-        <button className={styles.taskLink} onClick={onOpen} title={title}>
+        <Button type="text" className={styles.taskLink ?? ''} onClick={onOpen} title={title}>
           {title}
-        </button>
+        </Button>
         <span className={styles.runModel} title={modelLabel(row.observation, row.profile.model)}>
           {row.observation?.reportedModel ?? row.profile.model ?? '模型未提供'}
         </span>
