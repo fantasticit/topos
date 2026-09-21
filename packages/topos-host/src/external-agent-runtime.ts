@@ -153,9 +153,7 @@ export function memberTaskRunnerOf(
 
 function createRuntime(host: ToposHost) {
   const supervisor = host.externalSupervisor ?? createNodeProcessSupervisor();
-  const env = Object.fromEntries(
-    Object.entries(host.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
-  );
+  const env = externalEnvironment(host);
   const sessions = new Map<string, Promise<SessionContext>>();
   const workJournals = new Map<string, ServerJournal>();
   const taskJournals = new Map<string, ServerJournal>();
@@ -432,4 +430,10 @@ async function recoverExternalPresentation(
       }
     }
   }
+}
+
+function externalEnvironment(host: ToposHost): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(host.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  );
 }
