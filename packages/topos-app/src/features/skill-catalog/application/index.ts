@@ -7,3 +7,4 @@ export {
   useTeamPicker,
   type TeamPicker,
 } from '@/features/skill-catalog/application/use-team-picker.js';
+export { useAssetCatalogRefresh } from '@/features/skill-catalog/application/use-asset-catalog-refresh.js';
