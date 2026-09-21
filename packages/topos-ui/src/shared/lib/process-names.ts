@@ -121,7 +121,14 @@ export function messageToolNameOf(name: string): string {
     return name;
   }
   const tool = name.slice(prefix.length);
-  return ['conversation_read', 'agent_post_message', 'agent_handoff'].includes(tool) ? tool : name;
+  return [
+    'conversation_read',
+    'agent_list_participants',
+    'agent_post_message',
+    'agent_handoff',
+  ].includes(tool)
+    ? tool
+    : name;
 }
 
 // Windows 上命令工具叫 `PowerShell`（`topos-windows-runnable` D-W1）：
