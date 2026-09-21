@@ -73,6 +73,10 @@ const RHYTHM_PROBE = String.raw`(pane) => {
   /*
    * 正文只有一个元素子节点时，那个就是单列栈；多于一个时**正文自己**就是那一列
    * （那正是"没有栈"的形态，判定交给用例，这里只负责如实量）。
+   *
+   * **只钻一层是有意的。** 试过"一路钻到分叉那一层"，结果把技能与运行记录两档量坏了
+   * ——单孩子的链末端未必是栈，也可能是一张卡片网格。深度再往里的那些由各自的定向
+   * 断言守（MCP 那一档就是这么补的）。
    */
   const column = body.children.length === 1 ? body.firstElementChild : body;
   const stray = [...column.children].flatMap((segment) => {
@@ -369,5 +373,38 @@ describe('页面四周那一圈留白', () => {
     expect(gutters.map((one) => `${one.pane}=${String(one.spanRight)}`)).toEqual(
       gutters.map((one) => `${one.pane}=${String(right)}`),
     );
+  });
+
+  /**
+   * **MCP 那一档：工具行与卡片之间必须有缝。**
+   *
+   * 这一处上面那条通扫**看不见**：它的正文是 正文 → center → section → [工具行, 卡片网格]，
+   * 而通扫只钻一层，到 center 时看见的是"只有一个孩子"，于是这一档的段间跳距算出来是空表。
+   * 屏幕上的现象是卡片直接贴着工具行，而守卫全绿——**用户先看见了**。
+   *
+   * 那道缝从前靠 `.toolbar { margin-bottom }` 撑着，在「正文各段不自己写 margin」那一轮
+   * 被当作野 margin 删掉。正解是让那一层也成为单列栈取同一个 token，不是把 margin 加回来。
+   *
+   * 判的是几何（有没有缝），不是 CSS 取值——`topos/no-presentation-assertion` 禁的是后者。
+   */
+  it('MCP 那一档的工具行与卡片之间有缝', async () => {
+    const tabs = page.locator('[data-pane="plugins"] .ant-tabs-tab');
+    await tabs.first().waitFor();
+    const count = await tabs.count();
+    await tabs.nth(count - 1).click();
+    const gap = await page.evaluate(() => {
+      const list = document.querySelector('[data-mcp-list]');
+      const head = list?.firstElementChild;
+      const cards = head?.nextElementSibling;
+      if (!head || !cards) {
+        return { error: '这一档的工具行或卡片区没找到' };
+      }
+      return {
+        gap: Math.round(cards.getBoundingClientRect().top - head.getBoundingClientRect().bottom),
+      };
+    });
+
+    expect(gap, JSON.stringify(gap)).not.toHaveProperty('error');
+    expect((gap as { gap: number }).gap, '卡片贴着工具行了').toBeGreaterThan(0);
   });
 });

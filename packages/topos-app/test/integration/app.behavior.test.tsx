@@ -112,8 +112,12 @@ describe('信息架构', () => {
    * 技能进「插件」页，Agent 与 Agent 小队进「智能体」页。一个入口下面的三样东西
    * 分别属于另外两个入口时，它自己就不该继续存在。
    */
-  it('助理收入设置，一级导航只剩插件与我的文件', () => {
-    expect(PRIMARY_NAV).toEqual(['catalog', 'library']);
+  it('助理收入设置，一级导航只剩我的文件与插件', () => {
+    /*
+     * **「我的文件」紧跟「新建任务」**：那两格是同一件事的两头——开一件新的，
+     * 和回去找已经有的。插件是配置，天然排在日常工作去处之后。
+     */
+    expect(PRIMARY_NAV).toEqual(['library', 'catalog']);
     expect((PRIMARY_NAV as readonly string[]).includes('expert-skills')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistants')).toBe(false);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);

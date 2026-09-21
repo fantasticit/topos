@@ -29,17 +29,23 @@ export interface CommandContext {
 }
 
 /**
- * 主导航那三格，顺序与侧边栏一致（`PRIMARY_NAV` → `routeForNav`）。
+ * 主导航那几格，顺序**必须**与侧边栏那张表（`PRIMARY_NAV`）一致。
  *
- * 这句话由 `palette-commands.test.ts` 逐条比对着守——此前它只是一句注释，侧边栏那张
- * 表改过之后这里不会有任何东西报错。「工作区」没有自己的一格，排在最前。
+ * **这里是手写的一份，不是从那张表推导出来的**——不是偷懒：`features/` 不许反向依赖
+ * `app/`，引过去会被 `module-boundaries` 当场判死（我试过，红在
+ * 「feature 反向依赖 app」）。所以这一份与那一份的一致性**只能靠用例守**，
+ * 而 `palette-commands.test.ts` 那条正是这么写的：它从 `PRIMARY_NAV` 推出期望值逐条比。
+ *
+ * 也就是说：改侧边栏顺序时这里不会自动跟上，**但一定会红**。那条注释此前只说了
+ * 「顺序与侧边栏一致」，没说这件事由谁保证——补在这儿。
+ *
+ * 「工作区」没有自己的一格，排在最前。
  */
 const DESTINATIONS: readonly { readonly route: PaletteDestination; readonly label: string }[] = [
   { route: 'workspaces', label: '工作区' },
-  { route: 'connectors', label: '插件' },
   { route: 'library', label: '我的文件' },
+  { route: 'connectors', label: '插件' },
 ];
-
 export function paletteCommands(context: CommandContext): readonly PaletteItem[] {
   const session = context.currentSessionId;
   return [

@@ -16,6 +16,23 @@
   gap: var(--space-tab-body);
 }
 
+/*
+ * **工具行与卡片之间那一笔。**
+ *
+ * 这两样住在 `<section data-mcp-list>` 里，而那个 section 从前没有任何布局——
+ * 靠 `.toolbar { margin-bottom }` 撑开。那条 margin 在「正文各段不自己写 margin」
+ * 那一轮被当作野 margin 删掉了，于是卡片直接贴上工具行。
+ *
+ * 正解是让这一层也成为单列栈、取同一个 token——**不是把 margin 加回来**。
+ * 节律守卫扫描深度卡在两层，这一处在第三层，所以它漏了（用户看见了）。
+ */
+.center > section {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-tab-body);
+}
+
 .list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
