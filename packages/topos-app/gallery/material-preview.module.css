@@ -1,0 +1,12 @@
+/* 中性斜线只用于暴露背景位移，模拟用户壁纸中的高频边界，不进入产品界面。 */
+.backdrop.backdrop.backdrop {
+  background:
+    repeating-linear-gradient(
+      112deg,
+      hsl(var(--foreground) / 0.18) 0,
+      hsl(var(--foreground) / 0.18) 2px,
+      transparent 2px,
+      transparent 38px
+    ),
+    hsl(var(--background));
+}

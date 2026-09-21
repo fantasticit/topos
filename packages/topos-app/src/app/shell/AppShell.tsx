@@ -52,6 +52,7 @@ export function AppShell(props: AppShellProps) {
       <Layout hasSider className={styles.frame}>
         <Layout.Sider
           className={styles.responsiveSider}
+          data-glass-surface="navigation"
           data-compact-viewport={String(props.compactViewport)}
           data-compact-sidebar-open={String(props.compactSidebarOpen)}
           /*
@@ -79,7 +80,7 @@ export function AppShell(props: AppShellProps) {
             onClick={props.onDismissSidebar}
           />
         ) : null}
-        <Layout>{props.children}</Layout>
+        <Layout data-glass-surface="workspace">{props.children}</Layout>
       </Layout>
       {props.overlays}
     </div>

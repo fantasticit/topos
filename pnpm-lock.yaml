@@ -97,6 +97,9 @@ importers:
       dayjs:
         specifier: ^1.11.11
         version: 1.11.21
+      hyalite:
+        specifier: github:VII-Cae/hyalite--liquid-glass#v0.5.0
+        version: https://codeload.github.com/VII-Cae/hyalite--liquid-glass/tar.gz/3c7eb86d7457b437013c5e9579e9c2d6fe713f2d
       mermaid:
         specifier: ^11.16.1
         version: 11.16.1
@@ -6696,6 +6699,14 @@ packages:
     resolution:
       {
         integrity: sha512-H2iMtd0I4Mt5eYiapRdIDjp+XzelXQ0tFE4JS7YFwFevXXMmOp9myNrUvCg0D6ws8iqkRPBfKHgbwig1SmlLfg==,
+      }
+
+  hyalite@https://codeload.github.com/VII-Cae/hyalite--liquid-glass/tar.gz/3c7eb86d7457b437013c5e9579e9c2d6fe713f2d:
+    resolution:
+      {
+        gitHosted: true,
+        integrity: sha512-whbbEwCyyXiqhzelhYurHWHH3QW8HyRlWgOs9SGZi+vN4DdiXqBPQWIfZ5i6KsdMQwnLmnCyimfAnr/qUw+nPg==,
+        tarball: https://codeload.github.com/VII-Cae/hyalite--liquid-glass/tar.gz/3c7eb86d7457b437013c5e9579e9c2d6fe713f2d,
       }
 
   html-to-text@10.0.1:
@@ -13754,6 +13765,9 @@ snapshots:
       whatwg-encoding: 3.1.1
 
   html-escaper@2.0.2: {}
+
+  hyalite@https://codeload.github.com/VII-Cae/hyalite--liquid-glass/tar.gz/3c7eb86d7457b437013c5e9579e9c2d6fe713f2d:
+    {}
 
   html-to-text@10.0.1:
     dependencies:

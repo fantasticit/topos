@@ -6,11 +6,14 @@ import { CommandPalette } from '@/features/command-palette/ui/CommandPalette.js'
 import { DEFAULT_APP_SHORTCUTS } from '@/features/preferences/model/index.js';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
+import { startBrowserGlassRuntime } from '@/shared/theme/glass-runtime.js';
 import shell from '@/shared/ui/layout.module.css';
 import sidebar from '@/shared/ui/sidebar.module.css';
+import preview from './material-preview.module.css';
 import 'antd/dist/reset.css';
 import '@/shared/theme/tokens.css';
 import '@/shared/theme/ui-material.css';
+import '@/shared/theme/glass-surfaces.css';
 import '@/shared/theme/antd-button.css';
 
 function Preview() {
@@ -36,8 +39,15 @@ function Preview() {
         普通模态蒙层对照
       </Modal>
       <div className={shell.root}>
-        <div className="ant-layout" style={{ display: 'flex', flexDirection: 'row' }}>
-          <aside className="ant-layout-sider" style={{ width: 250, flexShrink: 0 }}>
+        <div
+          className={`ant-layout ${preview.backdrop ?? ''}`}
+          style={{ display: 'flex', flexDirection: 'row' }}
+        >
+          <aside
+            className="ant-layout-sider"
+            data-glass-surface="navigation"
+            style={{ width: 250, flexShrink: 0 }}
+          >
             <div className={sidebar.sider}>
               <h2>象外</h2>
               <Button
@@ -80,7 +90,12 @@ function Preview() {
               ))}
             </div>
           </aside>
-          <section className={shell.main} data-main="transcript" style={{ flex: 1 }}>
+          <section
+            className={shell.main}
+            data-main="transcript"
+            data-glass-surface="workspace"
+            style={{ flex: 1 }}
+          >
             <div className={shell.stage}>
               <div className={shell.body} style={{ width: '100%' }}>
                 <h1>输入区与菜单材质</h1>
@@ -109,4 +124,5 @@ function Preview() {
     </ConfigProvider>
   );
 }
+startBrowserGlassRuntime();
 createRoot(document.getElementById('root') as HTMLElement).render(<Preview />);

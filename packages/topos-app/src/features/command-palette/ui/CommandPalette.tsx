@@ -372,6 +372,7 @@ export function CommandPalette(props: CommandPaletteProps) {
         aria-modal="true"
         aria-label="搜索与命令"
         data-palette=""
+        data-glass-surface="overlay"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className={styles.query}>

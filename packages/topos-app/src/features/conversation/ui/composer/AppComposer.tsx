@@ -833,7 +833,7 @@ export function AppComposer(props: {
           }}
         >
           <div data-glass-layer="content">
-            <div className={styles.body} data-composer-body="true">
+            <div className={styles.body} data-composer-body="true" data-glass-surface="composer">
               <DocumentOverlay anchor={formRef} open={atListing}>
                 <FilePicker
                   agents={teamAgents}
@@ -1081,7 +1081,7 @@ function AnsweringComposer(props: {
         }}
       >
         <div data-glass-layer="content">
-          <div className={styles.body}>
+          <div className={styles.body} data-glass-surface="composer">
             <div className={styles.field}>
               {interaction?.pending?.id === props.pending.id ? (
                 <ComposerRequest />

@@ -79,16 +79,16 @@ function withoutComments(text: string): string {
  * **第四类：由别的库在运行时写成行内样式的色值变量。**
  *
  * Shiki 高亮一次出两套色，写成每个 token 元素自己的 `--sdm-c`（亮）与 `--shiki-dark`
- * （暗）；`markdown.css` 把它们接到 `color` 上。它们**按定义就不会出现在任何样式表里**，
- * 与上面那两类（主题角色、主题包写入）是同一种情形——不收进来，这份审计会把一件正确的
- * 事报成缺失，而那正是它开头那段警告的「变成噪音」。
+ * （暗）；Hyalite 则把当前玻璃表面的描边写成 `--hyalite-edge`。它们**按定义就不会出现
+ * 在任何样式表的声明里**，与上面那两类（主题角色、主题包写入）是同一种情形——不收
+ * 进来，这份审计会把一件正确的事报成缺失，而那正是它开头那段警告的「变成噪音」。
  *
  * **它们受这份审计保护的范围只有一半，别写过头**：在 `markdown.css` 里把名字拼错会被
  * 报出来（拼错的那个名字不在白名单里，于是落回「引用了一个没人定义的名字」）。但
  * **Shiki 自己改了变量名而 `markdown.css` 不跟着改**，这份审计察觉不到——旧名字还在
  * 白名单里，照样静默全绿。那一档要靠高亮本身的用例，不在这里。
  */
-const RUNTIME_COLOR_VARS = ['--sdm-c', '--shiki-dark'];
+const RUNTIME_COLOR_VARS = ['--hyalite-edge', '--sdm-c', '--shiki-dark'];
 
 function definedColorVars(): ReadonlySet<string> {
   const found = new Set<string>();
