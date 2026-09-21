@@ -11,7 +11,6 @@ export function ExternalTasks(props: {
   tasks: readonly ExternalTaskView[];
   sessionId: string;
   onOpen: (sessionId: string) => void;
-  onConfigure?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);

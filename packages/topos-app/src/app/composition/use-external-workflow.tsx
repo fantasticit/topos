@@ -133,7 +133,6 @@ export function useExternalWorkflow(input: {
           connected={connected}
           sessionId={sessionId ?? ''}
           onOpen={(next) => dispatch({ type: 'select-session', sessionId: next })}
-          onConfigure={() => dispatch({ type: 'route', route: AGENT_COLLABORATION_SURFACE.id })}
         />
       ) : null,
     [port, sessionId, workspaceId, connected, tasks, dispatch],
