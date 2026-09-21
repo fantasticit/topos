@@ -1,3 +1,5 @@
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
 /**
  * **外部 Agent 那条链的 RPC 边界。**
  *
@@ -158,6 +160,8 @@ it('没有工作区可推导时，任务类操作是一次说得出的拒绝，�
 
 it('落定的任务：按会话与工作区筛选、日志游标、未记录的轮次与不支持的操作', async () => {
   const home = await tempHome();
+  const project = path.join(home, 'project');
+  await mkdir(project);
   const fixture = mixedSupervisor(createNodeProcessSupervisor());
   const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
   try {
@@ -172,7 +176,7 @@ it('落定的任务：按会话与工作区筛选、日志游标、未记录的�
       undefined,
       undefined,
       undefined,
-      home,
+      project,
     );
     const manager = externalRuntimeFor(host).manager;
     await pollExternal(async () => (await manager.repository.list('parent'))[0]?.status).toBe(
@@ -269,6 +273,8 @@ it('落定的任务：按会话与工作区筛选、日志游标、未记录的�
 
 it('任务还在跑时，审阅差异与合入先被拦下，取消则真的把这一轮和追加队列都收掉', async () => {
   const home = await tempHome();
+  const project = path.join(home, 'project');
+  await mkdir(project);
   const fixture = mixedSupervisor(createNodeProcessSupervisor(), true);
   const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
   try {
@@ -284,7 +290,7 @@ it('任务还在跑时，审阅差异与合入先被拦下，取消则真的把�
         undefined,
         undefined,
         undefined,
-        home,
+        project,
       );
     await submit('第一次');
     const manager = externalRuntimeFor(host).manager;

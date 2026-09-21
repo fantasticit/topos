@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
@@ -8,6 +8,8 @@ import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
 it('CLI无主模型运行Antigravity并从保存的绑定恢复，不重复创建CLI会话', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-antigravity-cli-'));
+  const project = path.join(home, 'project');
+  await mkdir(project);
   const native = createNodeProcessSupervisor();
   const launches: string[][] = [];
   const supervisor: ProcessSupervisor = {
@@ -65,7 +67,7 @@ it('CLI无主模型运行Antigravity并从保存的绑定恢复，不重复创�
         throw new Error('不能依赖主模型');
       },
     };
-    for (const extra of [['--agent', 'antigravity', '--project', home], []]) {
+    for (const extra of [['--agent', 'antigravity', '--project', project], []]) {
       const args = parseArgs([
         'run',
         'TASK',

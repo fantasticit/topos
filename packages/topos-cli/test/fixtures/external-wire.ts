@@ -1,15 +1,32 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ModelTransport, ModelStreamChunk, TransportRequest } from '@topos/core';
 
 export async function externalWireFixture(home: string) {
   const project = path.join(home, 'external-project');
   await mkdir(project);
+  const script = path.join(project, 'app-server');
+  const command = path.join(
+    home,
+    process.platform === 'win32' ? 'fixture-agent.cmd' : 'fixture-agent',
+  );
+  const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   await writeFile(
-    path.join(project, 'app-server'),
+    command,
+    process.platform === 'win32'
+      ? `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`
+      : `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(script)} "$@"\n`,
+  );
+  if (process.platform !== 'win32') {
+    await chmod(command, 0o755);
+  }
+  await writeFile(
+    script,
     `
 const fs = require('node:fs');
 const readline = require('node:readline');
+const path = require('node:path');
+const control = ${JSON.stringify(project)};
 const emit = value => process.stdout.write(JSON.stringify(value) + '\\n');
 if (process.env.TOPOS_API_KEY) throw new Error('凭证泄漏');
 readline.createInterface({input:process.stdin}).on('line', line => {
@@ -20,11 +37,11 @@ readline.createInterface({input:process.stdin}).on('line', line => {
   if(r.method==='turn/start') {
     emit({id:r.id,result:{turn:{id:'external-turn'}}});
     let done=false;
-    const finish=()=>{ if(done || !fs.existsSync('release')) return; done=true; watcher.close();
+    const finish=()=>{ if(done || !fs.existsSync(path.join(control,'release'))) return; done=true; watcher.close();
       emit({method:'item/agentMessage/delta',params:{itemId:'answer',delta:'EXTERNAL_RESULT_PROOF'}});
       emit({method:'turn/completed',params:{turn:{id:'external-turn',status:'completed'}}});
     };
-    const watcher=fs.watch('.',finish); fs.writeFileSync('started','started'); finish();
+    const watcher=fs.watch(control,finish); fs.writeFileSync(path.join(control,'started'),'started'); finish();
   }
 });
 `,
@@ -59,5 +76,5 @@ readline.createInterface({input:process.stdin}).on('line', line => {
       };
     },
   };
-  return { project, transport, requests };
+  return { project, command, transport, requests };
 }

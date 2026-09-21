@@ -106,6 +106,8 @@ it('原生队列放行使用提交时的文件副本，公开快照只携带执�
 
 it('停止后保留会话占用，直到 Provider 真实退出并完成结算', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-conversation-exit-'));
+  const project = path.join(home, 'project');
+  await mkdir(project);
   let release!: () => void;
   const exitGate = new Promise<void>((resolve) => {
     release = resolve;
@@ -124,7 +126,7 @@ it('停止后保留会话占用，直到 Provider 真实退出并完成结算', 
       undefined,
       undefined,
       undefined,
-      home,
+      project,
     );
     expect(host.requests.list('parent')).toEqual([]);
     await pollExternal(() => fixture.starts.length).toBe(1);
@@ -204,6 +206,8 @@ it('非法目录在提交应答前拒绝，保留客户端原请求用于修正�
 
 it('停止当前对话会取消外部追加队列，立即继续只执行新指令', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-conversation-stop-'));
+  const project = path.join(home, 'project');
+  await mkdir(project);
   const fixture = mixedSupervisor(createNodeProcessSupervisor(), true);
   const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
   try {
@@ -218,7 +222,7 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
         params: {
           sessionId: 'parent',
           text: `@agent{codex} ${text}`,
-          externalProject: home,
+          externalProject: project,
           sandboxMode: 'read-only',
         },
       });
@@ -237,8 +241,10 @@ it('停止当前对话会取消外部追加队列，立即继续只执行新指�
       'completed',
     );
     expect(fixture.prompts).toHaveLength(2);
-    expect(promptBody(fixture.prompts[0]!)).toBe('首次执行');
-    const packet = JSON.parse(promptBody(fixture.prompts[1]!).split('\n').slice(1).join('\n'));
+    // 独立目录和协作说明追加在空行后，此处核对业务指令及公开历史数据包。
+    expect(promptBody(fixture.prompts[0]!).split('\n\n')[0]).toBe('首次执行');
+    const body = promptBody(fixture.prompts[1]!).split('\n\n')[0]!;
+    const packet = JSON.parse(body.split('\n').slice(1).join('\n'));
     expect(packet.instruction).toBe('停止后继续');
     expect(packet.messages.at(-1).status).toBe('cancelled');
     expect(fixture.prompts[1]).not.toContain('取消前追加');
