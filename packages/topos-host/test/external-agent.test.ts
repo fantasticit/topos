@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { describe, expect, it } from 'vitest';
@@ -11,6 +11,8 @@ import type { ProcessSupervisor } from '@topos/plugin-external-agent';
 describe('桌面外部引擎接线', () => {
   it('没有 Topos 主模型时，通过正常提交和授权入口执行外部会话', async () => {
     const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-host-'));
+    const project = path.join(home, 'project');
+    await mkdir(project);
     const native = createNodeProcessSupervisor();
     let launches = 0;
     const supervisor: ProcessSupervisor = {
@@ -67,7 +69,7 @@ describe('桌面外部引擎接线', () => {
         jsonrpc: '2.0',
         id: 1,
         method: 'session.create',
-        params: { sessionId: 'direct-external', engine: { agent: 'codex', project: home } },
+        params: { sessionId: 'direct-external', engine: { agent: 'codex', project } },
       });
       expect('result' in created).toBe(true);
       await host.submit('direct-external', '执行任务', 'danger-full-access');
