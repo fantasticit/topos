@@ -4,7 +4,7 @@ import { prepareInstruction } from './task-input.js';
 import type { TaskExecutionContext } from './task-execution.js';
 import type { ExternalTask, TaskInstruction } from './task-types.js';
 
-/** 桥接能力属于本轮，既不写入模型提示词，也不随原生会话永久保留。 */
+/** 桥接凭据只属于本轮；协作说明随实际输入持久化。 */
 export async function executeProvider(
   context: TaskExecutionContext,
   getTask: () => ExternalTask,
@@ -22,7 +22,13 @@ export async function executeProvider(
   try {
     const adapter = options.adapters[task.profile.provider];
     const preparePrompt = async ({ continuity }: { continuity: SessionContinuity }) => {
-      const prepared = await prepareInstruction(context, getTask(), instruction, continuity);
+      const prepared = await prepareInstruction(
+        context,
+        getTask(),
+        instruction,
+        continuity,
+        bridge?.instructions,
+      );
       update(prepared.task);
       return prepared.prompt;
     };

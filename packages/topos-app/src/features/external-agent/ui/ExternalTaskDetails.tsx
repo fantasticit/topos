@@ -1,6 +1,7 @@
 import { ExecutionLogTimeline } from './ExecutionLogTimeline.js';
 import { ExternalTurnInfo } from './ExternalTurnInfo.js';
 import { ExternalContext } from './ExternalContext.js';
+import { HandoffControl } from './HandoffControl.js';
 import { useInspectedTask } from '../application/use-inspected-task.js';
 import { retryTextOf, retryDisabled } from '../model/task-view.js';
 import { useEffect, useState } from 'react';
@@ -211,6 +212,14 @@ export function ExternalTaskDetails(props: {
           </details>
         ) : null}
         <div className={styles.actions}>
+          <HandoffControl
+            port={port}
+            task={task}
+            sessionId={sessionId}
+            busy={busy}
+            perform={perform}
+            refresh={refreshTask}
+          />
           {active ? (
             <Button danger onClick={() => void perform(() => port.cancel(sessionId, task.id))}>
               停止执行并取消排队指令

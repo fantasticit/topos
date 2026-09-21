@@ -59,6 +59,7 @@ export async function prepareInstruction(
   task: ExternalTask,
   instruction: TaskInstruction,
   continuity: SessionContinuity,
+  collaboration?: string,
 ): Promise<{ task: ExternalTask; prompt: string }> {
   const { options, repository } = context;
   const packet =
@@ -71,7 +72,7 @@ export async function prepareInstruction(
       ? await options.conversationPrompt(task, instruction.text)
       : instruction.text);
   const recovery = await summaryInput(context, task, continuity);
-  const prompt = `${recovery.text}${body}\n\n${EXTERNAL_LANGUAGE_DIRECTIVE}`;
+  const prompt = `${recovery.text}${body}${collaboration ? `\n\n${collaboration}` : ''}\n\n${EXTERNAL_LANGUAGE_DIRECTIVE}`;
   const completePacket: ContextPacket | undefined = packet
     ? {
         ...packet,

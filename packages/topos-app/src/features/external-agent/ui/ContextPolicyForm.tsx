@@ -30,18 +30,18 @@ export function ContextPolicyForm(props: { policy: ContextPolicy; port: External
   };
   return (
     <section className={styles.stack} aria-label="自动摘要与续接设置">
-      <h3>自动摘要与续接</h3>
+      <h3>自动整理上下文</h3>
       <label className={styles.toolbar}>
         <Switch
           checked={policy.enabled}
           disabled={busy}
           onChange={(enabled) => update({ enabled })}
         />
-        在安全轮次边界自动续接
+        完成本轮后自动续接
       </label>
-      <div className={styles.toolbar}>
+      <div className={styles.policyFields}>
         <label>
-          提醒阈值{' '}
+          提醒阈值（%）
           <InputNumber
             aria-label="提醒阈值百分比"
             min={1}
@@ -52,11 +52,10 @@ export function ContextPolicyForm(props: { policy: ContextPolicy; port: External
                 update({ warnRatio: value / 100 });
               }
             }}
-          />{' '}
-          %
+          />
         </label>
         <label>
-          续接阈值{' '}
+          续接阈值（%）
           <InputNumber
             aria-label="续接阈值百分比"
             min={2}
@@ -67,8 +66,7 @@ export function ContextPolicyForm(props: { policy: ContextPolicy; port: External
                 update({ rotateRatio: value / 100 });
               }
             }}
-          />{' '}
-          %
+          />
         </label>
         <label>
           周期轮次{' '}
@@ -86,8 +84,8 @@ export function ContextPolicyForm(props: { policy: ContextPolicy; port: External
         </label>
       </div>
       <p className={styles.muted}>
-        上下文未提供时使用周期策略。摘要由当前外部 Agent
-        生成，计入独立用量；当前业务轮次不会因阈值被中断。
+        没有可靠的容量数据时，按完成轮次整理。摘要由当前 Agent
+        生成并单独记录用量，不中断正在执行的任务。
       </p>
       <div>
         <Button

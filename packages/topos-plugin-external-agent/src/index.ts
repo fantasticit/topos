@@ -83,3 +83,4 @@ export {
 } from './monitor.js';
 
 export { createAntigravityAdapter } from './providers/antigravity.js';
+export { recordExternalSuccess } from './config.js';

@@ -22,36 +22,36 @@ import {
   type Availability,
 } from '../model/types.js';
 import styles from './external-agent.module.css';
-import { ContextPolicyForm } from './ContextPolicyForm.js';
-import { IncrementalContextSetting } from './IncrementalContextSetting.js';
-import type { ContextPolicy } from '../model/monitor.js';
 
 export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
   const [profiles, setProfiles] = useState<readonly ExternalProfile[]>([]);
   const [checks, setChecks] = useState<readonly ExternalCheck[]>([]);
   const [error, setError] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
-  const [policy, setPolicy] = useState<ContextPolicy>();
-  const [incremental, setIncremental] = useState<boolean>();
   useEffect(() => {
     let disposed = false;
-    void props.port
-      .list()
-      .then((catalog) => {
-        if (!disposed) {
-          setProfiles(catalog.profiles);
-          setChecks(catalog.checks);
-          setPolicy(catalog.continuation);
-          setIncremental(catalog.incrementalContext);
-        }
-      })
-      .catch((failure: unknown) => {
-        if (!disposed) {
-          setError(String(failure));
-        }
-      });
+    let version = 0;
+    const refresh = () => {
+      const request = ++version;
+      void props.port
+        .list()
+        .then((catalog) => {
+          if (!disposed && request === version) {
+            setProfiles(catalog.profiles);
+            setChecks(catalog.checks);
+          }
+        })
+        .catch((failure: unknown) => {
+          if (!disposed) {
+            setError(String(failure));
+          }
+        });
+    };
+    refresh();
+    const unsubscribe = props.port.watchCatalog?.(refresh);
     return () => {
       disposed = true;
+      unsubscribe?.();
     };
   }, [props.port]);
   return (
@@ -97,10 +97,6 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
         </Popover>
       </header>
       {error ? <Alert type="error" title={error} /> : null}
-      {policy ? <ContextPolicyForm policy={policy} port={props.port} /> : null}
-      {incremental === undefined ? null : (
-        <IncrementalContextSetting enabled={incremental} port={props.port} />
-      )}
       <div className={styles.grid}>
         {profiles.map((profile) => (
           <ProfileCard
@@ -168,6 +164,28 @@ function ProfileCard(props: {
     profile.command !== persisted.command ||
     profile.model !== persisted.model ||
     profile.enabled !== persisted.enabled;
+  useEffect(() => {
+    const next = props.lastCheck;
+    if (
+      !dirty &&
+      !operation &&
+      props.profile.command === persisted.command &&
+      props.profile.model === persisted.model &&
+      next &&
+      (next.checkedAt ?? 0) > (availability?.checkedAt ?? -1)
+    ) {
+      setAvailability(next);
+    }
+  }, [
+    props.lastCheck,
+    props.profile.command,
+    props.profile.model,
+    persisted.command,
+    persisted.model,
+    dirty,
+    operation,
+    availability?.checkedAt,
+  ]);
   const perform = async (kind: NonNullable<typeof operation>, action: () => Promise<void>) => {
     setOperation(kind);
     setError('');
@@ -390,7 +408,12 @@ function ProfileStatus(props: {
             }
           }}
         >
-          <span role="status" className={styles.healthStatus}>
+          <span
+            role="status"
+            className={styles.healthStatus}
+            data-availability={availability?.state}
+            data-evidence={availability?.evidence}
+          >
             <i aria-hidden="true" className={styles.healthDot} data-tone={state.tone} />
             {state.label}
           </span>
@@ -407,7 +430,7 @@ function ProfileStatus(props: {
           data-checked-at={String(checkedAt)}
           title={fullMoment(checkedAt)}
         >
-          {`检查于 ${shortMoment(checkedAt)}`}
+          {`${availability?.evidence === 'execution' ? '调用成功于' : '检查于'} ${shortMoment(availability?.successfulAt ?? checkedAt)}`}
         </span>
       )}
     </div>

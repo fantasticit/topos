@@ -7,6 +7,8 @@ import { readExternalConfig, requiredText } from './config.js';
 import { scopeKey, workspacePrefix } from './scope.js';
 import { TaskAdmissionDenied, type TaskAdmissionGuard } from './task-repository.js';
 import { handoffReferences, type HandoffReferences } from './handoff-references.js';
+import { conversationParticipants, participantAuthorized } from './conversation-participants.js';
+import { COLLABORATION_INSTRUCTIONS } from './message-tools.js';
 import type { ExternalManager } from './task-manager.js';
 import type { AuthorizeTask, ExternalTask, TaskInstruction } from './task-types.js';
 import type { MessageBridgeFactory, MessageToolHandler } from './message-tools.js';
@@ -71,6 +73,9 @@ export function conversationMessaging(manager: ExternalManager, options: Messagi
       };
       const handle: MessageToolHandler = async (name, args) => {
         await assertActive();
+        if (name === 'agent_list_participants') {
+          return conversationParticipants(manager, task);
+        }
         if (name === 'conversation_read') {
           const session = await options.openSession(task.workspaceId, task.ownerSessionId);
           return readConversation(await session.log.records(), {
@@ -112,6 +117,7 @@ export function conversationMessaging(manager: ExternalManager, options: Messagi
       });
       return {
         ...bridge,
+        instructions: COLLABORATION_INSTRUCTIONS,
         async close() {
           active = false;
           await Promise.allSettled(inFlight);
@@ -313,25 +319,10 @@ async function drainHandoffs(
           throw new Error('交接已暂停或取消，剩余目标未执行。');
         }
         const selectedProfile = (await profiles()).find((profile) => profile.id === target);
-        const known = (await manager.repository.list(task.ownerSessionId, task.workspaceId)).some(
-          (candidate) =>
-            candidate.profile.id === target &&
-            JSON.stringify([
-              candidate.profile.provider,
-              candidate.profile.command,
-              candidate.profile.model,
-              candidate.profile.effort,
-            ]) ===
-              JSON.stringify([
-                selectedProfile?.provider,
-                selectedProfile?.command,
-                selectedProfile?.model,
-                selectedProfile?.effort,
-              ]) &&
-            candidate.directory.project === task.directory.project &&
-            candidate.origin !== 'member' &&
-            candidate.delivery === 'conversation' &&
-            candidate.turns?.some((turn) => turn.status === 'completed'),
+        const known = participantAuthorized(
+          await manager.repository.list(task.ownerSessionId, task.workspaceId),
+          task,
+          selectedProfile,
         );
         const dispatched = await submit(
           {

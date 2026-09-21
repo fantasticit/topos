@@ -15,6 +15,8 @@ export interface ExternalBinding extends ExternalSelection {
   readonly taskId?: string;
 }
 export interface Availability {
+  readonly evidence?: 'execution';
+  readonly successfulAt?: number;
   readonly state: 'not-installed' | 'incompatible' | 'not-authenticated' | 'auth-unknown' | 'ready';
   readonly version?: string;
   readonly detail?: string;
@@ -151,6 +153,7 @@ export interface ExternalDiff {
   }[];
 }
 export interface ExternalAgentPort {
+  watchCatalog?(changed: () => void): () => void;
   setIncrementalContext?(enabled: boolean): Promise<void>;
   readonly scopeId?: string;
   connected?(): boolean;

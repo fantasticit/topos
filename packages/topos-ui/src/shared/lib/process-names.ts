@@ -7,6 +7,7 @@
  */
 const TOOL_LABELS: Readonly<Record<string, string>> = {
   conversation_read: '读取对话',
+  agent_list_participants: '查看协作参与者',
   agent_post_message: '发布消息',
   agent_handoff: '交接任务',
   external_agent_list: '查看 Agent 运行时',

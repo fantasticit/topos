@@ -142,6 +142,13 @@ function checkOf(raw: unknown): AgentAvailability | undefined {
     state,
     checkedAt: value.checkedAt,
     guideUrl: value.guideUrl,
+    ...(value.evidence === 'execution' ? { evidence: 'execution' as const } : {}),
+    ...(typeof value.evidenceAfter === 'number' && Number.isFinite(value.evidenceAfter)
+      ? { evidenceAfter: value.evidenceAfter }
+      : {}),
+    ...(typeof value.successfulAt === 'number' && Number.isFinite(value.successfulAt)
+      ? { successfulAt: value.successfulAt }
+      : {}),
     ...(typeof value.version === 'string' ? { version: value.version } : {}),
     ...(typeof value.detail === 'string' ? { detail: value.detail } : {}),
   };
@@ -210,7 +217,7 @@ export async function upsertExternalProfile(
 ): Promise<ExternalAgentConfig> {
   const profile = profileOf(raw);
   return updateExternalConfig(docs, (config) => ({
-    version: 1,
+    ...config,
     profiles: [...config.profiles.filter((item) => item.id !== profile.id), profile],
     /*
      * **程序路径一改，上一次的结论立即作废。**
@@ -250,11 +257,13 @@ export async function recordExternalCheck(
       throw new Error('程序配置已变化，本次检查结果已作废。请重新检查当前配置。');
     }
     return {
-      version: 1,
-      profiles: config.profiles,
+      ...config,
       checks: [
         ...config.checks.filter((check) => check.profileId !== availability.profileId),
-        availability,
+        retainedExecution(
+          config.checks.find((check) => check.profileId === availability.profileId),
+          availability,
+        ),
       ],
     };
   });
@@ -265,8 +274,71 @@ export async function removeExternalProfile(
   id: string,
 ): Promise<ExternalAgentConfig> {
   return updateExternalConfig(docs, (config) => ({
-    version: 1,
+    ...config,
     profiles: config.profiles.filter((item) => item.id !== id),
     checks: config.checks.filter((check) => check.profileId !== id),
   }));
+}
+
+function retainedExecution(
+  previous: AgentAvailability | undefined,
+  next: AgentAvailability,
+): AgentAvailability {
+  const invalidated =
+    ['not-installed', 'incompatible', 'not-authenticated'].includes(next.state) ||
+    (previous?.version !== undefined &&
+      next.version !== undefined &&
+      previous.version !== next.version);
+  const evidenceAfter = invalidated ? next.checkedAt : previous?.evidenceAfter;
+  next = { ...next, ...(evidenceAfter === undefined ? {} : { evidenceAfter }) };
+  if (
+    next.state !== 'auth-unknown' ||
+    !previous?.successfulAt ||
+    previous.version !== next.version ||
+    previous.successfulAt <= (evidenceAfter ?? -1)
+  ) {
+    return next;
+  }
+  return {
+    ...next,
+    state: 'ready',
+    evidence: 'execution',
+    successfulAt: previous.successfulAt,
+    detail: '最近一次任务调用成功。程序未提供独立登录检查，当前结论来自实际执行。',
+  };
+}
+
+export async function recordExternalSuccess(
+  docs: DocStore,
+  profile: AgentProfile,
+  at: number,
+): Promise<void> {
+  await updateExternalConfig(docs, (config) => {
+    if (executionChanged(config.profiles, profile)) {
+      return config;
+    }
+    const previous = config.checks.find((check) => check.profileId === profile.id);
+    if (
+      previous &&
+      ((previous.evidenceAfter ?? -1) >= at ||
+        (previous.checkedAt >= at && previous.state !== 'auth-unknown'))
+    ) {
+      return config;
+    }
+    const availability: AgentAvailability = {
+      profileId: profile.id,
+      state: 'ready',
+      checkedAt: Math.max(at, previous?.checkedAt ?? 0),
+      successfulAt: at,
+      evidence: 'execution',
+      ...(previous?.evidenceAfter === undefined ? {} : { evidenceAfter: previous.evidenceAfter }),
+      guideUrl: previous?.guideUrl ?? '',
+      ...(previous?.version ? { version: previous.version } : {}),
+      detail: '最近一次任务调用成功，已确认该运行时可执行任务。',
+    };
+    return {
+      ...config,
+      checks: [...config.checks.filter((check) => check.profileId !== profile.id), availability],
+    };
+  });
 }

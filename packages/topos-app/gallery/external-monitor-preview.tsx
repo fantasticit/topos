@@ -4,6 +4,7 @@ import { ConfigProvider } from 'antd';
 import { ExternalTasks } from '@/features/external-agent/ui/ExternalTasks.js';
 import { ExternalTaskDetails } from '@/features/external-agent/ui/ExternalTaskDetails.js';
 import { ExternalAgentCenter } from '@/features/external-agent/ui/ExternalAgentCenter.js';
+import { AgentConversationSettings } from '@/features/external-agent/ui/AgentConversationSettings.js';
 import { WorkspaceMonitor } from '@/features/external-agent/ui/WorkspaceMonitor.js';
 import type { ExternalAgentPort, ExternalTaskView } from '@/features/external-agent/model/types.js';
 import { applyAppearance, DEFAULT_APPEARANCE } from '@/shared/theme/appearance.js';
@@ -89,7 +90,12 @@ const tasks: readonly ExternalTaskView[] = [
     ...task,
     id: 'two',
     status: 'completed',
-    profile: { ...profile, id: 'claude', name: 'Claude Code · 接口一致性复核与迁移兼容性检查' },
+    profile: {
+      ...profile,
+      id: 'claude',
+      provider: 'claude',
+      name: 'Claude Code · 接口一致性复核与迁移兼容性检查',
+    },
     observation: {
       ...task.observation!,
       phase: 'completed',
@@ -197,6 +203,9 @@ const port: ExternalAgentPort = {
   },
 };
 function Preview() {
+  if (params.get('view') === 'policy') {
+    return <AgentConversationSettings port={port} />;
+  }
   if (params.get('view') === 'workspace') {
     return <WorkspaceMonitor port={port} onClose={() => {}} onOpen={() => {}} />;
   }

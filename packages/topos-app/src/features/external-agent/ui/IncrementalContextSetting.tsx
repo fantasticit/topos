@@ -28,9 +28,11 @@ export function IncrementalContextSetting(props: { enabled: boolean; port: Exter
           disabled={!props.port.setIncrementalContext}
           onChange={(next) => void save(next)}
         />
-        增量投递已确认会话的上下文
+        增量发送对话
       </label>
-      <p className={styles.muted}>关闭后每轮重建公开历史快照，投递审计继续保留。</p>
+      <p className={styles.muted}>
+        只发送尚未确认接收的内容。关闭后每轮发送公开历史，运行记录仍完整保留。
+      </p>
       {error ? <Alert type="error" title={error} /> : null}
     </section>
   );

@@ -10,6 +10,17 @@ export function monitorPort(bridge: HostBridge, workspaceId?: string): Partial<E
   const scope = workspaceId ? { workspaceId } : {};
   const call = bridge.call.bind(bridge);
   return {
+    ...(bridge.subscribe
+      ? {
+          watchCatalog: (changed: () => void) =>
+            bridge.subscribe((event) => {
+              if (event.type === 'external-monitor') {
+                changed();
+              }
+            }),
+        }
+      : {}),
+
     async setIncrementalContext(enabled) {
       await call('external-agent.incremental-context', { enabled });
     },

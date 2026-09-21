@@ -18,6 +18,7 @@ import {
   createConversationSubmitter,
   checkExternalProfile,
   recordExternalCheck,
+  recordExternalSuccess,
   readExternalConfig,
   type ExternalTask,
   type ProviderEvent,
@@ -271,8 +272,8 @@ async function checkProfile(
 ) {
   const profile = await externalProfile(host, profileId);
   const availability = await checkExternalProfile(profile, supervisor, env, host.process.home);
-  await recordExternalCheck(host.process.docs, availability, profile);
-  return availability;
+  const saved = await recordExternalCheck(host.process.docs, availability, profile);
+  return saved.checks.find((check) => check.profileId === profile.id) ?? availability;
 }
 
 async function listCheckedProfiles(
@@ -414,6 +415,12 @@ async function recoverExternalPresentation(
       try {
         const records = await readExternalHistory(manager.options.journal, task);
         const turns = await restoreTurnSummaries(task, records, manager.options.journal);
+        const completed = turns
+          .filter((turn) => turn.status === 'completed' && turn.finishedAt)
+          .at(-1);
+        if (completed?.finishedAt) {
+          await recordExternalSuccess(manager.options.docs, task.profile, completed.finishedAt);
+        }
         if (JSON.stringify(turns) !== JSON.stringify(task.turns ?? [])) {
           await manager.repository.patch(task.id, { turns });
         }
