@@ -38,6 +38,27 @@ function timeCell(): Element | null {
   return document.querySelector('[data-checked-at]');
 }
 
+it('修改模型并保存后撤下旧观测，重新检查才显示新结果', async () => {
+  const { port, call } = fixture([{ profileId: 'codex', state: 'ready', checkedAt: CHECKED_AT }]);
+  render(<ExternalAgentCenter port={port} />);
+  await waitFor(() => expect(timeCell()).not.toBeNull());
+  await userEvent.type(screen.getByLabelText('Codex 模型'), 'new-model');
+  expect(timeCell()).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: '保存 Codex 配置' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '保存 Codex 配置' })).toHaveProperty(
+      'disabled',
+      true,
+    ),
+  );
+  expect(call).toHaveBeenCalledWith('external-agent.upsert', {
+    profile: { ...profile, model: 'new-model' },
+  });
+  expect(timeCell()).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: '检查 Codex 状态' }));
+  await waitFor(() => expect(timeCell()?.getAttribute('data-checked-at')).toBe(String(CHECKED_AT)));
+});
+
 it('打开这一页时直接摆出上一次的检查结论与观测时刻', async () => {
   const { port } = fixture([
     { profileId: 'codex', state: 'ready', version: '0.58.0', checkedAt: CHECKED_AT },

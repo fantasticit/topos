@@ -12,7 +12,9 @@ export async function capture(
   cwd: string,
   env: Readonly<Record<string, string>>,
   input?: string,
+  signal?: AbortSignal,
 ): Promise<CapturedProcess> {
+  signal?.throwIfAborted();
   const stdout: Buffer[] = [];
   const stderr: Buffer[] = [];
   let bytes = 0;
@@ -33,12 +35,20 @@ export async function capture(
     stdout: (data) => collect(stdout, data),
     stderr: (data) => collect(stderr, data),
   });
+  const cancel = () => {
+    void child.stop();
+  };
+  signal?.addEventListener('abort', cancel, { once: true });
   let timedOut = false;
   const timeout = setTimeout(() => {
     timedOut = true;
     void child.stop();
   }, 30_000);
   try {
+    if (signal?.aborted === true) {
+      await child.stop();
+      signal.throwIfAborted();
+    }
     if (input !== undefined) {
       await child.write(input);
     }
@@ -49,6 +59,7 @@ export async function capture(
     }
     return { ...result, stdout: Buffer.concat(stdout), stderr: Buffer.concat(stderr) };
   } finally {
+    signal?.removeEventListener('abort', cancel);
     clearTimeout(timeout);
     await child.stop();
   }

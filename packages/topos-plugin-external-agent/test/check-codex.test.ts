@@ -173,7 +173,11 @@ describe('Codex 可用性检测', () => {
     const { fixture, result } = check({
       respond: (request, reply) => {
         if (request.id !== undefined) {
-          reply({ id: request.id, error: { code: -32000, message: '本机凭证已损坏' } });
+          reply(
+            request.method === 'account/read'
+              ? { id: request.id, error: { code: -32000, message: '本机凭证已损坏' } }
+              : { id: request.id, result: {} },
+          );
         }
       },
     });
@@ -190,7 +194,7 @@ describe('Codex 可用性检测', () => {
       respond: (_request, _reply, emit) => emit('这不是一行 JSON\n'),
     });
 
-    expect((await result).state).toBe('auth-unknown');
+    expect((await result).state).toBe('incompatible');
     expect(fixture.appServerStops()).toBe(1);
   });
 });

@@ -4,6 +4,46 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 afterEach(cleanup);
 
+it('已知不可用的候选不能被鼠标或 Enter 插入，仍可选择其他执行者', async () => {
+  const user = userEvent.setup();
+  const onSend = vi.fn();
+  render(
+    <AppComposer
+      workspaceId="w"
+      sandboxMode="read-only"
+      placement="transcript"
+      dispatch={vi.fn()}
+      onSend={onSend}
+      recipients={{
+        options: [
+          { id: 'claude', label: 'Claude Code', unavailableReason: '需更新' },
+          { id: 'codex', label: 'Codex' },
+        ],
+        project: 'D:/project',
+        onOpen: vi.fn(),
+        onConfigure: vi.fn(),
+        onProjectChange: vi.fn(),
+      }}
+    />,
+  );
+  const input = document.querySelector('[data-composer-input]')!;
+  await user.click(input);
+  await user.keyboard('@');
+  const blocked = await screen.findByRole('option', { name: /Claude Code/u });
+  expect(blocked).toHaveProperty('disabled', true);
+  await user.keyboard('{Enter}');
+  expect(document.querySelector('[data-mention-kind="agent"]')).toBeNull();
+  expect(onSend).not.toHaveBeenCalled();
+  await user.click(blocked);
+  expect(document.querySelector('[data-mention-kind="agent"]')).toBeNull();
+  await user.click(await screen.findByRole('option', { name: /Codex/u }));
+  await waitFor(() =>
+    expect(
+      document.querySelector('[data-mention-kind="agent"]')?.getAttribute('data-mention-id'),
+    ).toBe('codex'),
+  );
+});
+
 it('恢复接收对象后不会被初始空草稿擦除，两次发送均保留该执行者', async () => {
   const onSend = vi.fn();
   const user = userEvent.setup();

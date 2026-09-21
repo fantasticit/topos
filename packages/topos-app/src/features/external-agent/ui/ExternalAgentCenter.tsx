@@ -171,7 +171,7 @@ function ProfileCard(props: {
   };
   const guide = EXTERNAL_PROVIDER_GUIDES[profile.provider];
   const update = (next: ExternalProfile) => {
-    if (next.command !== profile.command) {
+    if (next.command !== profile.command || next.model !== profile.model) {
       setAvailability(undefined);
     }
     setSaved(false);

@@ -706,6 +706,9 @@ export function AppComposer(props: {
     placeMention({ kind: 'expert', id: agent.id, label: agent.displayName });
   };
   const pickRecipient = (option: ComposerRecipient) => {
+    if (option.unavailableReason !== undefined) {
+      return;
+    }
     editorRef.current?.setRecipient(
       option.id === '' ? undefined : { kind: 'agent', id: option.id, label: option.label },
     );

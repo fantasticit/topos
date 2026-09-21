@@ -10,13 +10,11 @@ import {
   disposeExternalPool,
   restoreTurnSummaries,
   sessionCacheKey,
-  createCodexAdapter,
-  createClaudeAdapter,
-  createGeminiAdapter,
-  createAntigravityAdapter,
+  createExternalAdapters,
   createDirectSubmitter,
   createConversationSubmitter,
   checkExternalProfile,
+  recordExternalCheck,
   readExternalConfig,
   type ExternalTask,
   type ProviderEvent,
@@ -67,18 +65,6 @@ export async function closeExternalRuntime(host: ToposHost): Promise<void> {
  * `openspec/changes/topos-team-external-convergence/diagnosis-team-dispatch.md`。
  */
 /** 三家的执行体，**一份池子**：`@` 出来的外部 Agent 与团队成员共用它，收场也共用。 */
-function adaptersOf(
-  supervisor: Parameters<typeof createCodexAdapter>[0],
-  env: Readonly<Record<string, string>>,
-) {
-  return {
-    codex: createCodexAdapter(supervisor, env),
-    claude: createClaudeAdapter(supervisor, env),
-    gemini: createGeminiAdapter(supervisor, env),
-    antigravity: createAntigravityAdapter(supervisor, env),
-  };
-}
-
 export function memberTaskRunnerOf(
   manager: ReturnType<typeof createExternalService>['manager'],
 ): (ownerSessionId: string, workspaceId: string) => MemberTaskRunner {
@@ -176,7 +162,7 @@ function createRuntime(host: ToposHost) {
    * `agent-delegate.ts`。两边共用同一份进程监督器与同一批 adapter，于是宿主收场时
    * `supervisor.dispose()` 收得干净——各造一份的话，成员起的那些进程没有任何人认得。
    */
-  const adapters = adaptersOf(supervisor, env);
+  const adapters = createExternalAdapters(supervisor, env);
   const presentation = createExternalPresentation({
     openSession,
     emit: (task, event) => emitConversationFrame(host, task, event),
@@ -247,7 +233,9 @@ function createRuntime(host: ToposHost) {
     },
     async check(profileId: string) {
       const profile = await externalProfile(host, profileId);
-      return checkExternalProfile(profile, supervisor, env, host.process.home);
+      const availability = await checkExternalProfile(profile, supervisor, env, host.process.home);
+      await recordExternalCheck(host.process.docs, availability, profile);
+      return availability;
     },
     close(): Promise<void> {
       closing ??= cleanupExternalResources([

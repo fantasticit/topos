@@ -4,6 +4,44 @@ import { useExternalRecipients } from '@/features/external-agent/application/use
 import { createExternalAgentPort } from '@/features/external-agent/data/port.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
+it('候选消费检测结果且重新检查后解除禁用，认证未知仍能尝试', async () => {
+  const profiles = ['claude', 'codex', 'gemini'].map((id) => ({
+    id,
+    name: id,
+    provider: id,
+    command: id,
+    enabled: true,
+  }));
+  const call = vi.fn().mockResolvedValue({
+    profiles,
+    checks: [
+      { profileId: 'claude', state: 'incompatible' },
+      { profileId: 'codex', state: 'not-authenticated' },
+      { profileId: 'gemini', state: 'auth-unknown' },
+    ],
+  });
+  const port = createExternalAgentPort({ call } as unknown as HostBridge)!;
+  const { result } = renderHook(() =>
+    useExternalRecipients({
+      port,
+      workspaceId: 'w',
+      sessionId: 's',
+      tasks: [],
+      lastInput: { text: '' },
+      onConfigure: vi.fn(),
+    }),
+  );
+  await waitFor(() => expect(result.current?.status).toBe('ready'));
+  expect(
+    result.current?.options.filter((item) => item.unavailableReason).map((item) => item.id),
+  ).toEqual(['claude', 'codex']);
+  call.mockResolvedValue({ profiles, checks: [{ profileId: 'claude', state: 'ready' }] });
+  act(() => result.current?.onOpen());
+  await waitFor(() =>
+    expect(result.current?.options.filter((item) => item.unavailableReason)).toEqual([]),
+  );
+});
+
 it('区分加载与读取失败，重试后恢复外部候选', async () => {
   let reject!: (error: Error) => void;
   const first = new Promise<unknown>((_, failure) => {

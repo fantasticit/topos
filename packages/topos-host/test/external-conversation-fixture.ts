@@ -35,6 +35,19 @@ export function mixedSupervisor(
       if (!['codex', 'claude', 'gemini', 'agy'].includes(options.command)) {
         return native.launch(options);
       }
+      if (options.args[0] === '--help') {
+        options.stdout(
+          Buffer.from(
+            '--print --output-format --verbose --include-partial-messages --permission-mode --permission-prompts --resume --model --effort --add-dir --approval-mode --skip-trust --include-directories --input-format --conversation --dangerously-skip-permissions',
+          ),
+        );
+        return {
+          exited: Promise.resolve({ code: 0 }),
+          write: async () => {},
+          end() {},
+          stop: async () => {},
+        };
+      }
       starts.push(options.command);
       let finish!: (exit: { code: number }) => void;
       const output = (value: unknown) => options.stdout(Buffer.from(`${JSON.stringify(value)}\n`));
