@@ -23,7 +23,7 @@ it('真实宿主在正文前推送思考流，思考不混入最终结果和共�
       if (options.args.length === 1 && options.args[0] === '--help') {
         options.stdout(
           Buffer.from(
-            '--print --output-format --verbose --include-partial-messages --permission-mode --permission-prompts',
+            '--print --output-format --verbose --include-partial-messages --permission-mode --permission-prompts --mcp-config',
             'utf8',
           ),
         );
