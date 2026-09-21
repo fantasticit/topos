@@ -1,13 +1,13 @@
 # 分层液态玻璃表面 · UX 初稿与技术设计
 
-| 项目     | 值                                                     |
-| -------- | ------------------------------------------------------ |
-| 版本     | v4                                                     |
-| 日期     | 2026-09-21                                             |
-| 状态     | **已确认**（用户于 2026-09-21 确认 v4 并要求开始实施） |
-| 设计源   | `assets/liquid-glass-surfaces.html`                    |
-| 渲染脚本 | `assets/render-ux.mjs`                                 |
-| 参考实现 | Hyalite：SVG 位移图 + `backdrop-filter`                |
+| 项目     | 值                                                        |
+| -------- | --------------------------------------------------------- |
+| 版本     | v4                                                        |
+| 日期     | 2026-09-21                                                |
+| 状态     | **已确认**（用户于 2026-09-21 确认 v4 并要求开始实施）    |
+| 设计源   | `assets/liquid-glass-surfaces.html`                       |
+| 渲染脚本 | `assets/render-ux.mjs`                                    |
+| 参考实现 | 仓内冻结的 Hyalite v0.5.0：SVG 位移图 + `backdrop-filter` |
 
 ## 1. 设计结论
 
@@ -80,7 +80,7 @@ React 只声明表面角色：`workspace`、`navigation`、`composer`、`overlay
 ```text
 分层表面角色
   ├─ macOS 26+：受 Tauri 管理的原生玻璃宿主
-  ├─ Chromium/Windows：Hyalite SVG 位移 + backdrop-filter
+  ├─ Chromium/Windows：仓内 Hyalite SVG 位移 + backdrop-filter
   ├─ 浏览器/WebKit：CSS blur + 半透明薄纱
   └─ 降低透明度/失败：现有实色 material token
 ```
@@ -89,7 +89,7 @@ React 只声明表面角色：`workspace`、`navigation`、`composer`、`overlay
 
 ### 4.2 Windows：Hyalite 路径
 
-从 Hyalite 采用的是算法边界，不是整页组件 API：
+从仓内冻结的 Hyalite v0.5.0 采用的是算法边界，不是外部包或整页组件 API：
 
 - 为每个有限尺寸桶生成位移图，缓存 data URL，避免每次布局都重算；
 - 用 `backdrop-filter: url(...)` 对表面背后的合成结果做折射，再叠低强度 blur/saturate；
@@ -144,7 +144,7 @@ React 只声明表面角色：`workspace`、`navigation`、`composer`、`overlay
 
 ## 7. 明确不做
 
-- 不把 Hyalite 直接当作跨浏览器库；Safari/WebKit 不支持它的真实折射路径。
+- 不把 Hyalite 直接当作跨浏览器库或运行时依赖；Safari/WebKit 不支持它的真实折射路径。
 - 不给用户暴露折射强度、色散、模糊半径等工程参数；第一版只有系统透明度偏好这一条用户控制。
 - 不给列表行、卡片、tooltip 和模态内容加 `data-glass`。
 - 不在渲染循环里抓取正文截图，也不复制 Composer 状态到第二棵 React 树。

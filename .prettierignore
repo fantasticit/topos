@@ -13,3 +13,6 @@ eval/fixtures/c07-fix-json/broken.json
 # 「这张图是这份源渲染出来的」这句话就没人担保了，而 rules/ux-design-workflow.md
 # 要求 reviewer 核查的正是这件事。
 openspec/changes/*/assets/*.html
+
+# 冻结的第三方折射引擎：机械压缩产物，格式化会破坏生成形态并触发单文件行数上限。
+packages/topos-app/src/shared/theme/vendor/hyalite-0.5.0/hyalite.min.ts

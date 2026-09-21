@@ -4,7 +4,24 @@ import {
   type GlassMode,
   type TransparencyQuery,
 } from '@/shared/theme/glass-capability.js';
-import type { HyaliteOptions } from 'hyalite';
+
+interface HyaliteOptions {
+  readonly bevel?: number;
+  readonly thickness?: number;
+  readonly slope?: number;
+  readonly shape?: 'circle' | 'squircle' | 'lip';
+  readonly blur?: number;
+  readonly dispersion?: number;
+  readonly shade?: number;
+  readonly rim?: number;
+  readonly edgeW?: number;
+  readonly sat?: number;
+  readonly edge?: number;
+  readonly light?: number;
+  readonly smooth?: number;
+  readonly materialize?: number;
+  readonly settle?: number;
+}
 
 interface GlassWatcher {
   stop(): void;
@@ -155,7 +172,7 @@ function chromiumGlassCandidate(host: Window): boolean {
 }
 
 async function loadHyalite(host: Window): Promise<GlassEngine> {
-  await import('hyalite');
+  await import('./vendor/hyalite-0.5.0/hyalite.min.js');
   const engine = (host as unknown as { readonly Hyalite?: GlassEngine }).Hyalite;
   if (engine === undefined) {
     throw new Error('Hyalite did not register its browser API');

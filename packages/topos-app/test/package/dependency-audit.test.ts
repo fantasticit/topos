@@ -75,9 +75,6 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  *
  * `@topos/plugin-assistant-channels`：界面只消费连接器控制面的共享数据形状。入口导出的实现虽包含
  * Node 侧引擎，但 App 中全部是 `import type`，构建产物不会把实现带进 webview。
- *
- * `hyalite`：只在支持 SVG 位移滤镜的浏览器环境里按需加载，为四类玻璃表面生成折射滤镜；
- * 能力不足与减少透明度模式不会启用它，分别退化为 CSS 模糊或实色表面。
  */
 // 知识库只消费 /browser：界面声明、文件形状及链接索引均为无运行时 import 的纯函数。
 const ALLOW = [
@@ -99,7 +96,6 @@ const ALLOW = [
   '@topos/plugin-team',
   'antd',
   'dayjs',
-  'hyalite',
   /*
    * 图标：**Phosphor 是唯一一套，lucide 已下线。**
    *

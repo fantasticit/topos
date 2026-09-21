@@ -117,8 +117,10 @@ HIG 的分量不在配色，在下面三条结构性判断。三条都是全局�
 ### 当前液态玻璃与旧方案的边界
 
 旧的全局 CSS 模拟方案仍然保持撤销：它靠半透明、模糊和手绘 inset 带冒充折射，还被另一张
-样式表整体关掉。本轮只恢复经过角色化约束的新方案：Chromium/Windows 用 Hyalite 的 SVG
-位移图产生真实背景折射；WebKit 与能力失败时用 CSS 薄纱；降低透明度时整套同步退回实色。
+样式表整体关掉。本轮只恢复经过角色化约束的新方案：Chromium/Windows 用仓内冻结的
+Hyalite v0.5.0 SVG 位移算法产生真实背景折射；WebKit 与能力失败时用 CSS 薄纱；降低透明度
+时整套同步退回实色。折射引擎不作为外部包安装，固定源码、版本、来源与 MIT 许可证都随
+`@topos/app` 保存和构建。
 macOS 原生材质在完成正式 Tauri 生命周期、IME、VoiceOver 与层级验收前不默认启用。
 
 完整裁决与验收图在 `openspec/changes/topos-liquid-glass-surfaces/`；历史失败与原生验证分别在
