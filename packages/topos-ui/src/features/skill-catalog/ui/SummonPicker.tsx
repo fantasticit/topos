@@ -14,6 +14,7 @@ import {
   summonMatches,
   type SummonCard,
 } from '../model/summon-catalog.js';
+import { cardFaceOf } from './summon-face.js';
 import styles from './summon.module.css';
 
 /**
@@ -85,7 +86,7 @@ export function SummonPicker(props: {
             title={props.query.trim() === '' ? '当前没有可选择项' : '没有匹配项'}
             description={
               props.query.trim() === ''
-                ? '可选择的专家或专家团会显示在这里。'
+                ? '可选择的 Agent 或 Agent 小队会显示在这里。'
                 : '请调整搜索词后重试。'
             }
           />
@@ -174,6 +175,7 @@ function SummonRow(props: {
         <AgentAvatar
           {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
           icon={card.kind === 'team' ? 'users-round' : 'bot'}
+          fallback={cardFaceOf(card)}
           size={15}
           fill
         />

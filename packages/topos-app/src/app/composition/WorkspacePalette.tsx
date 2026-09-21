@@ -1,4 +1,3 @@
-import { message } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { AppAction, AppState } from '@/app/composition/app-state.js';
@@ -17,6 +16,7 @@ import {
   loadWorkspaceArtifacts,
 } from '@/features/library/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { appMessage } from '@/shared/ui/app-statics.js';
 import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import type { ListedWorkspace } from '@/platform/host/contracts/workspace-listings.js';
 import { toggleFullscreen } from '@/platform/desktop/native-shortcuts.js';
@@ -234,7 +234,7 @@ export function WorkspacePalette(props: {
     }
     if (action.type === 'toggle-fullscreen') {
       void toggleFullscreen().catch(() => {
-        void message.error('无法切换全屏，请使用窗口菜单重试。');
+        void appMessage().error('无法切换全屏，请使用窗口菜单重试。');
       });
     }
   };

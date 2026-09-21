@@ -20,6 +20,29 @@
  *
  * `> *` 之后外层再也不带 `transform`，rc-align 量到的始终是真实尺寸，那一跳消失。
  * 变换本身仍在（现在作用于里面那块可见的面板），进场观感一个字没改。
+ *
+ * ---
+ *
+ * **箭头必须排除在 `> *` 之外**（`:not([class*='-arrow'])`）。
+ *
+ * 上面那一跳是「外层正被 transform 时被量错」；箭头这一跳是同一个坑的另一面——
+ * **元素自己的 `transform` 被动画整条顶掉**。箭头的落位全靠 antd 写在它身上的
+ * `transform`（顶部浮层是 `translateX(-50%) translateY(100%) rotate(180deg)`），
+ * 而关键帧里也写 `transform`，同一个属性只能有一个值，动画期间落位那条直接作废：
+ *
+ *   进场中  `.ant-tooltip-arrow  matrix(0.99693, 0, 0, 0.99693, 0, 1.228)`   ← 关键帧
+ *   结束后  `.ant-tooltip-arrow  matrix(-1, 0, 0, -1, -8, 16)`               ← 真实落位
+ *
+ * 动画类名被 rc-motion 摘掉的那一帧，箭头一次性弹回 8px 左、16px 下。它与外层那一跳
+ * 同源（都是 transform 与定位抢同一个元素），但机制不同：那次是量错，这次是覆盖。
+ *
+ * 排除之后箭头**不是不动了**——它挂在浮层根里，根节点仍带着 antd 自己的
+ * `zoom-big` / `slide-down` 进场动画（含透明度），箭头跟着连续地淡入与位移，
+ * 只是不再自己另跑一条会顶掉落位的变换。
+ *
+ * 用 `[class*='-arrow']` 而不是逐个列 `.ant-tooltip-arrow`：箭头的类名由各组件的
+ * `prefixCls` 拼出来，逐个列意味着 antd 以后给别的浮层加箭头时这里会静默漏掉，
+ * 而漏掉的表现正是这个 bug 本身。这几种浮层的直接子元素里没有别的「-arrow」。
  */
 :root:root
   :is(
@@ -32,12 +55,12 @@
     .ant-cascader-dropdown,
     .ant-image-preview
   ):is([class*='-enter'], [class*='-appear'])
-  > *,
-:root [data-overlay-motion] > * {
+  > *:not([class*='-arrow']),
+:root [data-overlay-motion] > *:not([class*='-arrow']) {
   animation: overlay-enter var(--overlay-enter-duration) var(--overlay-enter-ease) both;
 }
 
-/* 退场同理：外层留给定位，变换只作用在里面那一层。 */
+/* 退场同理：外层留给定位，变换只作用在里面那一层；箭头同样排除在外。 */
 :root:root
   :is(
     .ant-modal,
@@ -49,8 +72,8 @@
     .ant-cascader-dropdown,
     .ant-image-preview
   )[class*='-leave']
-  > *,
-:root [data-overlay-motion][data-closing='true'] > * {
+  > *:not([class*='-arrow']),
+:root [data-overlay-motion][data-closing='true'] > *:not([class*='-arrow']) {
   animation: overlay-exit var(--overlay-exit-duration) var(--overlay-exit-ease) both;
   pointer-events: none;
 }

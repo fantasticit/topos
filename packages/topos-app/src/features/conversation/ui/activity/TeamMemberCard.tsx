@@ -346,21 +346,25 @@ export function TeamMemberCard(props: {
       data-fail-reason={member.reason}
     >
       {/*
-       * **还在跑的那位：一束光绕着卡边转。**
+       * **还在跑的那位：卡边上一圈「进行中」的描边，外加一小段紧贴亮头的辉光。**
        *
-       * 三层各答一件事，所以是三个节点而不是一个：`.beamRing` 是绕着卡边转的那道
-       * 1px 亮线（"它在动"），`.beamInner` 是光扫过时卡内壁的辉映，`.beamBloom` 是
-       * 亮线外溢的那点雾。几何、配色、周期与"不喜欢动效的人看到什么"全在 CSS 里
-       * （`.beam` 那一段），这里只放结构。
+       * **两层，各答一件事**：`.beamEdge` 是那圈 2px 的语义色实边加转着的亮头
+       * （"这张在跑" + "它还在动"），`.beamGlow` 是同一个楔形糊开一点、只在亮头那一段
+       * 贴着边发光。上一版那三层里的内壁辉映与外溢白雾没有回来——**辉光是 2026-09-18
+       * 用户看过实机之后明确要求加的一层**，半径、附着对象与外溢范围都与当初撤掉的那层
+       * 雾不同，来龙去脉记在 `openspec/changes/topos-team-board-beam-rewrite/design.md` D7。
+       *
+       * 几何、亮度是怎么量出来的、以及"不喜欢动效的人看到什么"全在 CSS 里
+       * （`.beam` 那一段），这里只放结构。**辉光排在实边前面**：后面的盖在前面上，
+       * 那圈实边不该被自己的辉光糊掉。
        *
        * 属性名仍是 `data-member-flow`：它钉的是**"这一张还在跑"这个记号在不在**，
        * 与这层记号长什么样无关——换一次画法就换一次钩子名，用例守的东西会跟着漂。
        */}
       {running ? (
         <span className={styles.beam} data-member-flow="" aria-hidden="true">
-          <span className={styles.beamRing} />
-          <span className={styles.beamInner} />
-          <span className={styles.beamBloom} />
+          <span className={styles.beamGlow} />
+          <span className={styles.beamEdge} />
         </span>
       ) : null}
       <MemberHead

@@ -413,7 +413,7 @@ export function parseTeamConfig(text: string, expectedName: TeamName): TeamConfi
 }
 
 /**
- * 团队自己那五栏展示面。
+ * 团队自己那六栏展示面。
  *
  * **与 `parseExpertConfig` 那侧同一条纪律：这里不填缺省。** 回退（`displayDescription`
  * → `description`、`displayName` → 团名）只发生在 `display.ts` 一处——填两遍，
@@ -425,12 +425,14 @@ function displayFields(fields: ReadonlyMap<string, string>, name: string): Parti
   const avatar = displayText(fields, 'avatar', name);
   const category = displayText(fields, 'category', name);
   const tags = textList(fields, 'tags', name);
+  const quickPrompts = textList(fields, 'quickPrompts', name);
 
   return {
     ...(displayName === undefined ? {} : { displayName }),
     ...(displayDescription === undefined ? {} : { displayDescription }),
     ...(avatar === undefined ? {} : { avatar }),
     ...(tags === undefined ? {} : { tags }),
+    ...(quickPrompts === undefined ? {} : { quickPrompts }),
     ...(category === undefined ? {} : { category }),
   };
 }

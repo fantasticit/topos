@@ -37,8 +37,8 @@ type PlusPane = 'root' | 'skill' | 'summon-expert' | 'summon-team';
 
 /** 召唤那两档各自的样子。**一张表，两处（档位按钮与二级面板）读同一份。** */
 const SUMMON_PANES = [
-  { pane: 'summon-expert' as const, label: '专家', icon: Robot },
-  { pane: 'summon-team' as const, label: '专家团', icon: UsersThree },
+  { pane: 'summon-expert' as const, label: 'Agent', icon: Robot },
+  { pane: 'summon-team' as const, label: 'Agent 小队', icon: UsersThree },
 ];
 
 /**

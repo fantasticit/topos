@@ -11,6 +11,7 @@ import {
 } from './skin.js';
 import { applyThemeTokens } from './theme-tokens.js';
 import { THEME_ROLES, type ColorScheme } from './theme.js';
+import { applyOverlay } from './wallpaper-overlay.js';
 
 /**
  * 内置等宽字体栈。**必须与 `tokens.css` 的 `--font-mono` 逐字相同**——
@@ -94,6 +95,7 @@ export function applyAppearance(
     root.dataset.bgMask = 'off';
     root.style.removeProperty('background-image');
     clearHeroComposition(root);
+    clearOverlay(root);
     if (appearance.skin.origin === 'native' && appearance.skin.id !== NATIVE_SKIN.id) {
       root.dataset.nativeStyle = nativeStyleKey(appearance.skin);
       writeChannels(root, appearance.skin.colors, scheme);
@@ -120,6 +122,7 @@ export function applyAppearance(
    */
   root.style.setProperty('background-image', `url(${JSON.stringify(hero)})`);
   writeHeroComposition(root, appearance.skin.heroComposition);
+  applyOverlay(root, appearance.skin.heroComposition, scheme);
   writeChannels(root, appearance.skin.colors, scheme);
 }
 
@@ -160,6 +163,17 @@ function clearHeroComposition(root: HTMLElement): void {
   delete root.dataset.heroSafeArea;
   root.style.removeProperty('--hero-focus-x');
   root.style.removeProperty('--hero-focus-y');
+}
+
+/**
+ * 壁纸叠加那两格。**缺省落哪一档由传进来的明暗说了算，不是皮肤自己那一格**：
+ * 用户可以在一套浅色皮肤上开深色，按皮肤算的话他会拿到一层白遮罩压在一屏暗色上。
+ *
+ * 写与撤由 `wallpaper-overlay.ts` 那一份负责——「外观 → 壁纸叠加」里拖动期间那条
+ * 预览路用的是同一个函数，两份的话拖出来的那一档与松手落下去的那一档会对不上。
+ */
+function clearOverlay(root: HTMLElement): void {
+  applyOverlay(root, undefined, 'light');
 }
 
 function writeChannels(

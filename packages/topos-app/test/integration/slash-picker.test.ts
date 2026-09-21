@@ -293,3 +293,96 @@ describe('清单把高亮滚进视口', () => {
     expect(revealDelta({ top: 0, bottom: 100 }, { top: 20, bottom: 50 })).toBe(0);
   });
 });
+
+/**
+ * **自建 Agent 不许在同一列里出现两行。**
+ *
+ * `agent.save` 落盘时写两份：一份 `<ws>/agents/<id>.json` 的档案，一份
+ * `<ws>/experts/<专家名>.json` 的配置卡（`agent-rpc.ts` 同一次请求里的两次写）。
+ * 前者进召唤那一档（`summonableExperts` 的 `agentProfileListingOf`），后者进
+ * 「专家配置卡」那一档（`expert.list` 扫的就是那个目录）——于是**同一位在同一列
+ * 出现两行**，而两行的标题在新建那条路上逐字相同（`AgentEditor` 的
+ * `expert: initial?.expert ?? id`）。这违反的是
+ * `rules/ux-design-principles.md` §4.1「同一份内容同一时刻只出现一次」。
+ *
+ * 判据与团队那一档同一条：**只滤掉真正重复的那一半**，而不是按名字一律去重。
+ */
+describe('自建 Agent 在斜杠清单里只出现一次', () => {
+  /** 一张自建 Agent 的召唤卡：`workspaceId` 在场就是"它住在这个工作区"。 */
+  function ownAgent(id: string, expert: string): SummonCard {
+    return {
+      kind: 'expert',
+      id,
+      lead: expert,
+      members: [],
+      skills: [],
+      source: 'package',
+      workspaceId: 'w1',
+      displayName: id,
+    };
+  }
+
+  /** 随仓 / 随插件那一路：没有 `workspaceId`。 */
+  function packagedExpert(id: string, lead: string): SummonCard {
+    return { kind: 'expert', id, lead, members: [], skills: [], source: 'package' };
+  }
+
+  it('召唤那一档留着，连带写出来的专家配置卡那一行不再重复列一遍', () => {
+    const picks = slashPicks({
+      skills: [],
+      experts: [{ kind: 'expert', id: '评审员', workspaceId: 'w1', summary: '变更复核' }],
+      summonExperts: [ownAgent('评审员', '评审员')],
+      needle: '',
+    });
+
+    expect(picks.filter((item) => item.kind === 'summon-expert').map((item) => item.id)).toEqual([
+      '评审员',
+    ]);
+    expect(picks.filter((item) => item.kind === 'expert')).toHaveLength(0);
+  });
+
+  /**
+   * **滤的是专家名那一条，不是档案标识那一条。** 两者可以不同名（档案上
+   * `id` 与 `expert` 是两格），而落盘那份配置卡按的是 `expert`——
+   * 拿 `card.id` 去比对的实现在这条上会当场放过那一行重复。
+   */
+  it('档案标识与专家名不同名时，滤掉的仍是那份配置卡', () => {
+    const picks = slashPicks({
+      skills: [],
+      experts: [
+        { kind: 'expert', id: '后端架构师-expert', workspaceId: 'w1', summary: '后端架构' },
+        { kind: 'expert', id: '后端架构师', workspaceId: 'w1', summary: '同名但不是它' },
+      ],
+      summonExperts: [ownAgent('后端架构师', '后端架构师-expert')],
+      needle: '',
+    });
+
+    expect(picks.filter((item) => item.kind === 'expert').map((item) => item.id)).toEqual([
+      '后端架构师',
+    ]);
+  });
+
+  /**
+   * **随仓那一路的配置卡不因为撞名而消失。**
+   *
+   * 包里的专家与 `<ws>/experts/*.json` 是两个 id 空间、两种语义（本模块头注释那张表）：
+   * 前者被召唤、后者被 `subagent_start` 按名派。没有任何一次落盘会同时产出这两条，
+   * 撞上同一个名字是巧合而不是重复——一律滤掉的话，用户手写的那份工具白名单在
+   * 屏幕上消失，而没有任何一处说得出为什么。
+   */
+  it('包里那位专家与同名的专家配置卡照旧各列各的', () => {
+    const picks = slashPicks({
+      skills: [],
+      experts: [{ kind: 'expert', id: 'data-analyst', workspaceId: 'w1', summary: '只读分析' }],
+      summonExperts: [packagedExpert('data-analysis', 'data-analyst')],
+      needle: '',
+    });
+
+    expect(picks.filter((item) => item.kind === 'summon-expert').map((item) => item.id)).toEqual([
+      'data-analysis',
+    ]);
+    expect(picks.filter((item) => item.kind === 'expert').map((item) => item.id)).toEqual([
+      'data-analyst',
+    ]);
+  });
+});

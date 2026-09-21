@@ -73,6 +73,12 @@ export interface TeamConfig {
   readonly displayDescription?: string | undefined;
   readonly avatar?: string | undefined;
   readonly tags?: readonly string[] | undefined;
+  /**
+   * 「试试这样问我」：点一下就填进输入框并召唤的那几句。**与 `ExpertConfig.quickPrompts`
+   * 同一栏**，因此形态也必须一样——缺席即缺席（空表与没写不是一回事，见 `parse.ts`），
+   * 恒是表那条约定属于**展示面那一层**（宿主的 `displayOf`），不属于配置本身。
+   */
+  readonly quickPrompts?: readonly string[] | undefined;
   readonly category?: string | undefined;
   /**
    * 团章：**唯一的共享真相**（目标与验收标准）。

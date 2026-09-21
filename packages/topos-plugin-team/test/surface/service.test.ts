@@ -19,12 +19,11 @@ function serviceWith(reply: unknown = {}) {
 
 describe('协作服务的 RPC 接线', () => {
   it('每个动作发出去的方法名与参数形状', async () => {
-    const { service, call } = serviceWith({ profiles: [], candidates: [], config: { name: 't' } });
+    const { service, call } = serviceWith({ profiles: [], config: { name: 't' } });
 
     await service.listAgents('w1');
     await service.saveAgent('w1', { id: 'a1' } as never);
     await service.removeAgent('w1', 'a1');
-    await service.discoverLocal('w1');
     await service.saveTeam('w1', { name: 'delivery' } as never);
     await service.readTeam('w1', 'delivery');
     await service.removeTeam('w1', 'delivery');
@@ -33,7 +32,6 @@ describe('协作服务的 RPC 接线', () => {
       ['agent.list', { workspaceId: 'w1' }],
       ['agent.save', { workspaceId: 'w1', profile: { id: 'a1' } }],
       ['agent.remove', { workspaceId: 'w1', id: 'a1' }],
-      ['agent.local.discover', { workspaceId: 'w1' }],
       ['team.save', { workspaceId: 'w1', config: { name: 'delivery' } }],
       ['team.read', { workspaceId: 'w1', name: 'delivery' }],
       // 删小队走的是通用的召唤物移除口，带 `kind`——不是 `team.remove`。
@@ -62,13 +60,10 @@ describe('协作服务的 RPC 接线', () => {
    * 宿主回的东西**不一定是这个形状**（旧版本、错误响应、逃生舱）。
    * 拿它当数组用会在界面里炸成一句 `map of undefined`，而那句话对用户毫无意义。
    */
-  it.each([
-    ['列 Agent', (s: ReturnType<typeof createCollaborationService>) => s.listAgents('w1')],
-    ['扫描本机', (s: ReturnType<typeof createCollaborationService>) => s.discoverLocal('w1')],
-  ])('%s 时，回来的东西形状不对就当作空', async (_label, act) => {
-    const { service } = serviceWith({ profiles: '不是数组', candidates: null });
+  it('列 Agent 时，回来的东西形状不对就当作空', async () => {
+    const { service } = serviceWith({ profiles: '不是数组' });
 
-    await expect(act(service)).resolves.toEqual([]);
+    await expect(service.listAgents('w1')).resolves.toEqual([]);
   });
 
   /*
@@ -91,7 +86,6 @@ describe('协作服务的 RPC 接线', () => {
       () => service.listAgents('w1'),
       () => service.saveAgent('w1', { id: 'a1' } as never),
       () => service.removeAgent('w1', 'a1'),
-      () => service.discoverLocal('w1'),
       () => service.probeRemote('w1', 'https://127.0.0.1/a2a'),
       () => service.saveTeam('w1', { name: 'delivery' } as never),
       () => service.readTeam('w1', 'delivery'),
@@ -101,5 +95,51 @@ describe('协作服务的 RPC 接线', () => {
     for (const act of actions) {
       await expect(act()).rejects.toThrow('尚未连接到后台服务');
     }
+  });
+});
+
+/**
+ * **传完头像必须把那个工作区的取图缓存丢掉。**
+ *
+ * 取图那一层的缓存键是 `<id>/<path>`，而覆盖一张**同格式**的头像路径一个字都不变——
+ * 键不变，`loadAvatar` 第一句就回旧的 data URL。现象是表单里换好了、目录卡上还是旧的：
+ * **同一位 Agent 同一时刻两张脸**。
+ *
+ * 这一条由独立评审挖出来：`resetAvatarCache` 当时全仓**零生产调用者**，上传那条路
+ * 没有任何失效钩子。判的是"缓存里那一条真的没了"，不是"某个函数被调过"。
+ */
+describe('传完头像之后的缓存失效', () => {
+  it('同一条路径重传之后，取图不再回旧的那一份', async () => {
+    const { loadAvatar, cachedAvatar } = await import('@topos/ui/shared/lib/avatar-source.js');
+    const ref = { id: 'workspace:w1', path: 'agents/avatars/a.png' };
+    /* 走真实那条取图路把缓存填起来，不为用例另开一个塞缓存的口。 */
+    await loadAvatar({ read: async () => ({ mediaType: 'image/png', bytes: 'T0xE' }) }, ref);
+    expect(cachedAvatar(ref)).not.toBeUndefined();
+
+    const { service } = serviceWith();
+    await service.saveAgent('w1', { id: 'a' } as never, {
+      mediaType: 'image/png',
+      bytes: 'AQ==',
+    });
+
+    expect(cachedAvatar(ref)).toBeUndefined();
+  });
+
+  /* 别的工作区不该被连坐——清全表会让整屏重新取一遍图。 */
+  it('别的工作区那几张不受影响', async () => {
+    const { loadAvatar, cachedAvatar } = await import('@topos/ui/shared/lib/avatar-source.js');
+    const other = { id: 'workspace:w2', path: 'agents/avatars/b.png' };
+    const kept = await loadAvatar(
+      { read: async () => ({ mediaType: 'image/png', bytes: 'S0VFUA==' }) },
+      other,
+    );
+
+    const { service } = serviceWith();
+    await service.saveAgent('w1', { id: 'a' } as never, {
+      mediaType: 'image/png',
+      bytes: 'AQ==',
+    });
+
+    expect(cachedAvatar(other)).toBe(kept);
   });
 });

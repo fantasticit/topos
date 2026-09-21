@@ -12,6 +12,7 @@ import type { AgentDefinition, ExpertSource, LoadedExpertPackage } from '@topos/
 import type { SummonRef } from '@topos/core/protocol';
 import {
   assertTeamMembersExist,
+  type AgentProfile,
   type MemberRuntimeLabels,
   type TeamConfig,
   type TeamRuntimeConfig,
@@ -23,6 +24,11 @@ import { HostError } from './errors.js';
 import type { WiringInput } from './run-wiring-types.js';
 import { readSessionSummon } from './session-team.js';
 import { summonedPackageOf } from './summon.js';
+import {
+  externalRuntimeProfileOf,
+  runtimeNotRoutedCopy,
+  summonRuntimeMessage,
+} from './summon-external-runtime.js';
 import { teamNotFoundMessage, teamSourceOf } from './team-source.js';
 
 /** 这次会话召唤了谁，以及它带来的人格。 */
@@ -30,30 +36,145 @@ export interface SummonFacts {
   readonly ref: SummonRef | undefined;
   readonly persona: AgentDefinition | undefined;
 }
+
+/** 自建 Agent 档案住的地方。**与 `summon.ts` 的目录那一侧同一条路径**。 */
+function profileDirOf(workspace: WiringInput['workspace']): string {
+  return path.join(workspace.scope.paths.dir, 'agents');
+}
+
+/**
+ * 一份自建 Agent 档案 → **这一段对话的人格**。
+ *
+ * `AgentDefinition` 只有五格，逐格的对应关系是：
+ *
+ * - `source` ← 那份档案的路径。它整份进 `system.prompt` 事件的 `sections`，
+ *   「这一句人格是谁说的」靠它归因；填一个假名会让排障时找不到出处。
+ * - `name` ← **`expert` 而不是 `id`**。这一栏的语义是"被召唤之后说话的那一位的
+ *   agent 名"，而自建 Agent 派出去时用的正是 `profile.expert`——目录那一侧的 `lead`
+ *   （`summon.ts` 的 `agentProfileListingOf`）取的也是它。两处取得不一样不会报错，
+ *   只会让「agent 名 → 头像」那张表对不上号。
+ * - `description` / `tools` ← 档案上的同名两格（前者是**模型面**那句，不是卡片上那句）。
+ * - `body` ← `instructions`。**这就是它的系统提示词**，`parseAgentProfile` 保证它非空。
+ *
+ * **外部运行方式（本机命令行 / 远程服务）的档案走不到这里。** `topos-agent-identity`
+ * 的 D10 原本让它也照拼人格，代价是"只有 `instructions` 当人格用、运行方式本身不生效"
+ * ——那条裁决已被推翻（`summon-external-runtime.ts` 的文件头写着为什么）。它现在在
+ * 召唤那一刻就绑到那个运行时上，每一句都由 `routeExternalInput` 接管；走到本函数
+ * 只说明**没绑上**，那时抛错，不拼一份会让主模型顶着它人设说话的人格。
+ */
+function personaOfProfile(dir: string, profile: AgentProfile): AgentDefinition {
+  return {
+    source: path.join(dir, `${profile.id}.json`),
+    name: profile.expert,
+    description: profile.description,
+    tools: profile.tools,
+    body: profile.instructions,
+  };
+}
+
+/**
+ * 这个引用指到的**自建 Agent**（`<工作区>/agents/<id>.json`）。
+ *
+ * 走 `listProfiles()` 而不是点名 `load(id)`：后者对一份写坏的档案**抛解析错**，
+ * 于是用户会在这条路上撞见一句内部话术（"Agent 档案不是有效 JSON"），而它既说不出
+ * 下一步、也盖不住"这一位已经被删了"这种更常见的情形。列读得动的那些、其余当它不在，
+ * 失败因此统一落到下面那句三段式上——`memberRuntimesOf` 与 `summon.ts` 的目录那一侧
+ * 用的都是这一条，三处同一种语义。
+ */
+async function summonedProfileOf(
+  workspace: WiringInput['workspace'],
+  id: string,
+): Promise<AgentProfile | undefined> {
+  const source = createNodeAgentProfileSource({ dir: profileDirOf(workspace) });
+  return (await source.listProfiles()).find((one) => one.id === id);
+}
+
+/**
+ * 「召唤的那一位不在了」这句话的**三段**（`rules/user-facing-copy.md` 的错误消息
+ * 三段式：发生了什么 / 为什么 / 接下来做什么，缺一段就是不合格）。
+ *
+ * 分成三格而不是一整串，是为了让用例守得住"三段都在"这件事**本身**，而不必去断
+ * 具体措辞——`topos/no-presentation-assertion` 明令禁止后者，且断文案的用例会把一次
+ * 正常的措辞改进变成一片红。
+ */
+export interface SummonNotFoundCopy {
+  readonly what: string;
+  readonly why: string;
+  readonly next: string;
+}
+
+/**
+ * **为什么那一段必须把两边都说出来。**
+ *
+ * 从前这句话把所有失败都归给"提供它的插件被移除了"。自建 Agent 进了召唤目录之后，
+ * 那句话对着一位从 `<工作区>/agents/` 下被删掉（或档案写坏了）的 Agent 是**错的**，
+ * 而用户照它去装插件，永远解决不了。
+ *
+ * **下一步指向能救这条会话的那个动作。** 更早的一版写过「请在『专家』中改选一位」
+ * ——顶层导航里没有叫「专家」的地方，而那一页上的召唤走的是 `onSummonTask`：它
+ * **新建一条任务**，救不了用户手上这条已经坏掉的会话。真正能改这条会话的是输入框
+ * `+` 里那一档（`ComposerPlus.tsx` 的「Agent」→ `SummonPicker.tsx` 的「取消召唤」，
+ * 那个钮只在真带着一位时才摆，而这条会话正带着）。改选另一位同在那一层，因此一并说。
+ */
+export function summonNotFoundCopy(id: string): SummonNotFoundCopy {
+  return {
+    what: `本会话召唤的 Agent「${id}」当前不可用，因此无法继续。`,
+    /*
+     * **「档案」这个词不进这句话。** 界面上它只用在「模型档案」那一处，对 Agent
+     * 从没出现过；在一句报错里第一次让用户见到一个新词，等于多解释一个概念而不多给
+     * 一分可行动性。「配置已损坏」说的是同一件事，且它恰好覆盖读不动的那种档案。
+     */
+    why:
+      '已安装的插件与当前工作区自建的 Agent 中都没有它：' +
+      '它可能已被删除，也可能提供它的插件已被移除或它的配置已损坏。',
+    next:
+      '请在输入框的「+ → Agent」中点「取消召唤」，本会话即可继续；' +
+      '也可以在同一处改选一位可用的 Agent。',
+  };
+}
+
+export function summonNotFoundMessage(id: string): string {
+  const copy = summonNotFoundCopy(id);
+  return `${copy.what}${copy.why}${copy.next}`;
+}
+
 export async function summonOf(
   input: WiringInput,
   packages: readonly LoadedExpertPackage[],
 ): Promise<SummonFacts> {
   const ref = await readSessionSummon(input.workspace, input.sessionId, input.host.env);
   const found = summonedPackageOf(packages, ref);
-  if (ref?.kind === 'expert' && found === undefined) {
+  if (found !== undefined) {
+    return { ref, persona: found.roster.lead };
+  }
+  if (ref?.kind !== 'expert') {
+    return { ref, persona: undefined };
+  }
+  /*
+   * **包查不到才问自建这一侧，于是同名时包赢。**
+   *
+   * 目录那一侧已经这么定了（`summon.ts` 的 `summonableExperts`：同一个 id 只出现
+   * 一次，包那一份赢），两处必须同一个答案——不一致的现象是「卡片上写着包里那一位，
+   * 开口说话的却是自建那一位」，而没有任何一处说得出为什么。
+   */
+  const profile = await summonedProfileOf(input.workspace, ref.id);
+  if (profile === undefined) {
+    throw new HostError('SUMMON_NOT_FOUND', summonNotFoundMessage(ref.id));
+  }
+  const external = externalRuntimeProfileOf(profile);
+  if (external !== undefined) {
+    /*
+     * **不静默退回主模型**。这一路只有在会话没绑上外部运行时的时候才走得到
+     * （绑上了 `routeExternalInput` 早就接管了），而此刻继续跑下去正是用户点名要
+     * 推翻的那件事：屏幕上挂着那位 Agent 的芯片，活却由主对话的模型顶着它的人设干完，
+     * 一个字都不报错。
+     */
     throw new HostError(
-      'SUMMON_NOT_FOUND',
-      /*
-       * **下一步要指向能救这条会话的那个动作。**
-       *
-       * 此前第一顺位写的是「请在『专家』中改选一位」——顶层导航里没有叫「专家」的
-       * 地方（它是「插件」下的一个页签），而那一页上的召唤走的是 `onSummonTask`：
-       * 它**新建一条任务**，救不了用户手上这条已经坏掉的会话。真正能改这条会话的
-       * 是输入框 `+` 里那一档（`SummonPicker.tsx` 的「取消召唤」）。
-       */
-      `本会话已召唤专家 ${ref.id}，但该专家已不在本机上，因此无法继续。` +
-        '它多半来自一个已被移除的插件。' +
-        '请在输入框的「+ → 专家」中点「取消召唤」，本会话即可继续；' +
-        '若仍要用这位专家，请重新装回提供它的那个插件。',
+      'SUMMON_RUNTIME_NOT_BOUND',
+      summonRuntimeMessage(runtimeNotRoutedCopy(external)),
     );
   }
-  return { ref, persona: found?.roster.lead };
+  return { ref, persona: personaOfProfile(profileDirOf(input.workspace), profile) };
 }
 
 /**
@@ -85,15 +206,12 @@ async function memberRuntimesOf(
   workspace: WiringInput['workspace'],
   config: TeamConfig,
 ): Promise<MemberRuntimeLabels> {
-  const source = createNodeAgentProfileSource({
-    dir: path.join(workspace.scope.paths.dir, 'agents'),
-  });
+  const source = createNodeAgentProfileSource({ dir: profileDirOf(workspace) });
   const wanted = new Set(config.members.map((member) => member.expert));
   const labels: Record<string, string> = {};
-  for (const id of await source.list()) {
-    const profile = await source.load(id).catch(() => null);
-    const label = profile === null ? undefined : memberRuntimeLabelOf(profile);
-    if (profile !== null && label !== undefined && wanted.has(profile.expert)) {
+  for (const profile of await source.listProfiles()) {
+    const label = memberRuntimeLabelOf(profile);
+    if (label !== undefined && wanted.has(profile.expert)) {
       labels[profile.expert] = label;
     }
   }

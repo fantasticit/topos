@@ -27,7 +27,6 @@ import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import { byRecency } from '@/shared/lib/recency.js';
 import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
 import { APP_VERSION } from '../../shared/lib/version.js';
-import { ExpertIcon } from '../../shared/ui/ExpertIcon.js';
 import brandMark from '../../assets/xiangwai-white-background-mark.png';
 import { BrandLockup } from '../../shared/ui/BrandLockup.js';
 import styles from '../../shared/ui/sidebar.module.css';
@@ -39,23 +38,29 @@ import {
   type PrimaryNavId,
 } from '../routing/nav.js';
 import nav from './nav-item.module.css';
+import { TaskCountsLabel, TaskListEmpty } from './SidebarTaskLabel.js';
 import { SidebarWorkspaceGroups } from './SidebarWorkspaceGroups.js';
 import { SidebarTooltip } from './SidebarTooltip.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
   library: Books,
-  'expert-skills': ExpertIcon,
   catalog: SquaresFour,
 };
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
   library: '我的文件',
-  'expert-skills': '专家与技能',
   catalog: '插件',
 };
 
 export function AppSidebar(props: {
   readonly additionalNav?: readonly { id: MainRoute; title: string; icon: ReactNode }[];
+  /**
+   * **宿主首轮拉取还没回话。**
+   *
+   * 不给即当作已经回过话了（用例与预览页那些直接渲染侧栏的调用点走的就是这一档）。
+   * 它唯一的作用是让「工作区 · 任务」那一行别把"还没问过"写成"一个都没有"。
+   */
+  readonly loading?: boolean;
   readonly state: AppState;
   readonly dispatch: (action: AppAction) => void;
   readonly workspaces: readonly ListedWorkspace[];
@@ -89,6 +94,7 @@ export function AppSidebar(props: {
   const [phaseFilter, setPhaseFilter] = useState<'all' | UiSession['phase']>('all');
   const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
   const collapsed = state.sidebarCollapsed;
+  const loading = props.loading === true;
   const sidebarShortcut = shortcutLabel(state.appShortcuts.toggleSidebar);
   const newTaskShortcut = shortcutLabel(state.appShortcuts.newTask);
   const paletteShortcut = shortcutLabel(state.appShortcuts.openCommandPalette);
@@ -285,8 +291,8 @@ export function AppSidebar(props: {
                 onOpenChange={setCollapsedTasksOpen}
                 content={
                   <div className={styles.collapsedTasks} data-collapsed-task-list="true">
-                    {hasNoWorkspaceContent(sessions, props.workspaces) ? (
-                      <div className={styles.sectionTitle}>还没有任务</div>
+                    {loading || hasNoWorkspaceContent(sessions, props.workspaces) ? (
+                      <TaskListEmpty loading={loading} />
                     ) : (
                       <SidebarWorkspaceGroups
                         workspaces={props.workspaces}
@@ -317,85 +323,93 @@ export function AppSidebar(props: {
             ) : null}
           </div>
           {/*
-           * **只有这一段滚。**
+           * **任务这一节：节头一行 + 一个只装列表的滚动区。**
            *
            * 此前 `.sider` 自己 `overflow: auto`，任务一多整栏跟着滚——折栏、搜索、
            * 「新建任务」、我的文件、插件、以及底部的「设置」全都滚出视野。那几样是导航，
-           * 滚走等于用户要先滚回去才能换个地方。
-           *
-           * 折起来时里面什么都不渲染，但这一层**照样在**：它是 `flex: 1` 的那一格，
-           * 页脚靠它被推到底（`margin-top: auto` 在没有可伸缩兄弟时会失效）。
+           * 滚走等于用户要先滚回去才能换个地方。所以只有里面那一层滚。
            */}
-          <div className={styles.scroll} data-sidebar-scroll="true">
+          <section className={styles.section}>
             {collapsed ? null : (
               <>
-                <section className={styles.section}>
-                  <div className={styles.sectionTitle}>
+                {/*
+                 * **节头在滚动区之外**，所以它既不用吸顶也不用画底（理由见
+                 * `sidebar.module.css` 那一段）：它带着展开/收起、新建工作区、筛选
+                 * 三个控件，滚走等于这三样要先滚回去才够得着。
+                 */}
+                <div className={styles.sectionTitle} data-task-section-head="true">
+                  <Button
+                    type="text"
+                    htmlType="button"
+                    className={styles.sectionToggle ?? ''}
+                    data-task-section-toggle="true"
+                    data-loading={String(loading)}
+                    aria-expanded={!tasksCollapsed}
+                    aria-busy={loading}
+                    onClick={() => setTasksCollapsed((current) => !current)}
+                  >
+                    {/* 「还没问过」与「问过了确实是空」为什么必须分开，见 `SidebarTaskLabel`。 */}
+                    <TaskCountsLabel
+                      loading={loading}
+                      workspaces={props.workspaces.length}
+                      matched={matched.length}
+                      total={phaseFilter === 'all' ? undefined : state.sessions.length}
+                    />
+                    <CaretDown
+                      size={14}
+                      className={tasksCollapsed ? styles.sectionChevronCollapsed : undefined}
+                    />
+                  </Button>
+                  <WorkspaceCreateButton
+                    enabled={props.onCreateWorkspace !== undefined}
+                    onClick={() => setCreateWorkspaceOpen(true)}
+                  />
+                  <Popover
+                    placement="bottomLeft"
+                    trigger="click"
+                    content={
+                      <div className={styles.taskFilters} data-task-filters="true">
+                        {SESSION_FILTERS.map((filter) => {
+                          const Icon = filter.Icon;
+                          const active = phaseFilter === filter.value;
+                          return (
+                            <Button
+                              key={filter.value}
+                              type="text"
+                              size="small"
+                              block
+                              icon={<Icon size={14} />}
+                              data-task-filter={filter.value}
+                              data-active={String(active)}
+                              data-tone={filter.tone}
+                              aria-pressed={active}
+                              onClick={() => {
+                                setPhaseFilter(filter.value);
+                                setShowAllSessions(false);
+                              }}
+                            >
+                              <span className={styles.filterLabel}>{filter.label}</span>
+                              {active ? <Check className={styles.filterCheck} size={14} /> : null}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    }
+                  >
                     <Button
                       type="text"
-                      htmlType="button"
-                      className={styles.sectionToggle ?? ''}
-                      data-task-section-toggle="true"
-                      aria-expanded={!tasksCollapsed}
-                      onClick={() => setTasksCollapsed((current) => !current)}
-                    >
-                      <span>
-                        工作区 ({props.workspaces.length}) · 任务 ({matched.length}
-                        {phaseFilter === 'all' ? '' : `/${String(state.sessions.length)}`})
-                      </span>
-                      <CaretDown
-                        size={14}
-                        className={tasksCollapsed ? styles.sectionChevronCollapsed : undefined}
-                      />
-                    </Button>
-                    <WorkspaceCreateButton
-                      enabled={props.onCreateWorkspace !== undefined}
-                      onClick={() => setCreateWorkspaceOpen(true)}
+                      size="small"
+                      className={styles.sectionAction ?? ''}
+                      aria-label="筛选任务状态"
+                      title="筛选任务状态"
+                      data-session-filter-toggle="true"
+                      data-filter-active={String(phaseFilter !== 'all')}
+                      icon={<FunnelSimple size={14} />}
                     />
-                    <Popover
-                      placement="bottomLeft"
-                      trigger="click"
-                      content={
-                        <div className={styles.taskFilters} data-task-filters="true">
-                          {SESSION_FILTERS.map((filter) => {
-                            const Icon = filter.Icon;
-                            const active = phaseFilter === filter.value;
-                            return (
-                              <Button
-                                key={filter.value}
-                                type="text"
-                                size="small"
-                                block
-                                icon={<Icon size={14} />}
-                                data-task-filter={filter.value}
-                                data-active={String(active)}
-                                data-tone={filter.tone}
-                                aria-pressed={active}
-                                onClick={() => {
-                                  setPhaseFilter(filter.value);
-                                  setShowAllSessions(false);
-                                }}
-                              >
-                                <span className={styles.filterLabel}>{filter.label}</span>
-                                {active ? <Check className={styles.filterCheck} size={14} /> : null}
-                              </Button>
-                            );
-                          })}
-                        </div>
-                      }
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        className={styles.sectionAction ?? ''}
-                        aria-label="筛选任务状态"
-                        title="筛选任务状态"
-                        data-session-filter-toggle="true"
-                        data-filter-active={String(phaseFilter !== 'all')}
-                        icon={<FunnelSimple size={14} />}
-                      />
-                    </Popover>
-                  </div>
+                  </Popover>
+                </div>
+                {/* **只有这一层滚**，节头在它外面，所以行盖不到节头。 */}
+                <div className={styles.scroll} data-sidebar-scroll="true">
                   {tasksCollapsed ? null : (
                     <div className={styles.taskSectionBody}>
                       {phaseFilter !== 'all' && sessions.length === 0 ? (
@@ -433,10 +447,10 @@ export function AppSidebar(props: {
                       ) : null}
                     </div>
                   )}
-                </section>
+                </div>
               </>
             )}
-          </div>
+          </section>
           <div className={styles.footer}>
             <SidebarTooltip active={collapsed} title="设置">
               <Button
@@ -523,11 +537,19 @@ function selectWorkspaceSession(
 }
 
 function navActive(id: PrimaryNavId, route: MainRoute): boolean {
+  /*
+   * **「插件」这一格认四个路由**：它自己那个、停在技能档的那个（`skills`），外加
+   * 两个旧的——`expert-skills` 与 `workflows` 现在也都落在这一页上
+   * （`topos-agent-ia` 第 4 步）。落在这一页上就该亮这一格，否则用户会看到一页
+   * 内容、而侧栏上一个亮的都没有。
+   */
   if (id === 'catalog') {
-    return route === 'connectors' || route === 'external-agents';
-  }
-  if (id === 'expert-skills') {
-    return route === 'expert-skills' || route === 'workflows';
+    return (
+      route === 'connectors' ||
+      route === 'skills' ||
+      route === 'expert-skills' ||
+      route === 'workflows'
+    );
   }
   return routeForNav(id) === route;
 }

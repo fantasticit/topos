@@ -9,7 +9,7 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   conversation_read: '读取对话',
   agent_post_message: '发布消息',
   agent_handoff: '交接任务',
-  external_agent_list: '查看外部 Agent',
+  external_agent_list: '查看 Agent 运行时',
   external_agent_dispatch: '委派外部任务',
   external_agent_send: '追加外部指令',
   external_agent_inspect: '查看外部进展',
@@ -38,7 +38,7 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   blackboard_write: '写入黑板',
   team_start: '召集团队',
   team_create: '组建团队',
-  expert_create: '新建专家',
+  expert_create: '新建 Agent',
   memory_write: '写入记忆',
   memory_search: '检索记忆',
   memory_update: '更新记忆',
@@ -50,9 +50,9 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   blob_read: '读取附件',
   image_describe: '理解图像',
   image_generate: '生成图像',
-  subagent_start: '派出专家',
-  subagent_wait: '等待专家',
-  subagent_experts: '查看可用专家',
+  subagent_start: '派出 Agent',
+  subagent_wait: '等待 Agent',
+  subagent_experts: '查看可用 Agent',
   workflow_load: '装载流程',
   workflow_start: '启动流程',
   workflow_list: '查看可用流程',
@@ -191,7 +191,7 @@ export const PROCESS_KIND_LABELS: Readonly<Record<string, string>> = {
  */
 export const ASSIGNEE_LABELS: Readonly<Record<string, string>> = {
   job: '后台作业',
-  'topos.external-agent': '外部 Agent',
+  'topos.external-agent': 'Agent 运行时',
   'topos.subagent': '子代理',
   'topos.team.member': '团队成员',
   // 改造之前落盘的那些项报的是裸值，见上。
@@ -340,4 +340,46 @@ export function defaultOpenOf(row: {
     return true;
   }
   return !(row.frozen || isDoneStatus(row.status));
+}
+
+/**
+ * 长驻进程的状态 → 给人看的一档。
+ *
+ * **与 {@link processState} 分成两张表，不是图省事。** 那一张答的是工作项 / 子代理 /
+ * 成员的状态（`pending` / `blocked` / `rejected` 这些），这一张答的是一个**操作系统进程**
+ * 的收场，两个键空间只有 `running` / `failed` 两个字面量碰巧重合，而它们背后的东西不同
+ * ——一条工作项 `failed` 是"这件活没干成"，一个进程 `failed` 是"它压根没起来或者撞了
+ * 墙钟上限"。合成一张表就得在里面同时塞进「受阻」与「已收走」，而那张表哪一档属于谁，
+ * 屏幕上没有任何一处说得出来。
+ *
+ * 四档的用词（裁决在 `topos-background-process-visibility` 的 design.md D8）：
+ *
+ *  - `running` → 与 `processState` 的同名档**逐字相同**（同一套视觉语言）；
+ *  - `exited` → 「已结束」。退出码是**另一格**，不并进这个词：退出码 0 与 1 都是
+ *    "它结束了"，把它们说成「已完成」与「失败」会让用户以为这是产品在替他判对错；
+ *  - `killed` → 「已停止」。术语表把「收场」判给「已完成 / 已中断」，而被人按停这件事
+ *    最准的说法就是「已停止」；
+ *  - `failed` → 「执行出错」，术语表里逐字就是这三个字。
+ *
+ * **注册表给的那个值是屏幕上唯一的判据**：圆点的形状、这个词、色调三处读同一个值，
+ * 分成几处各判一次的下场是其中一处漏档，而屏幕上不会有任何东西说得出为什么。
+ */
+export const BACKGROUND_STATUS_LABELS: Readonly<Record<string, string>> = {
+  running: '运行中',
+  exited: '已结束',
+  killed: '已停止',
+  failed: '执行出错',
+};
+
+/**
+ * 查上面那张表。**认不出的原样返回**，与 {@link toolLabelOf} / {@link processState}
+ * 同一条规矩：将来注册表长出新状态时，一个陌生的英文词比一个被吞掉的状态强得多。
+ *
+ * 走 `labelIn` 而不是 `table[key]`：这张表的键跟着线上那个字符串走，而那是**不可信
+ * 输入**——`'toString'` 查出来是个函数，`?? 兜底` 不触发（函数不是 `undefined`），
+ * 屏幕上于是出现 `function toString() { [native code] }`。这一条这张表与上面三张
+ * 一视同仁。
+ */
+export function backgroundStatusLabelOf(status: string): string {
+  return labelIn(BACKGROUND_STATUS_LABELS, status) ?? status;
 }

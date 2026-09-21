@@ -1,6 +1,7 @@
 import { Drawer, Modal } from 'antd';
 import type { ComponentProps } from 'react';
 
+import { appModal } from './app-statics.js';
 import { registerOpenOverlay, useOpenOverlay } from './overlay-registry.js';
 
 /**
@@ -39,6 +40,10 @@ export function AppDrawer(props: ComponentProps<typeof Drawer>) {
  *    真打开了，那一路仍只有 `afterClose` 兜底（记在 design.md 的「已知口子」里）。
  *
  * `afterClose` 与 `destroy` 留作兜底，销账幂等，重复调用不会把计数拖负。
+ *
+ * **弹的是上下文里那一份 `modal`，不是 `Modal.confirm`**（理由整段在 `app-statics.tsx`）：
+ * 静态方法自起一棵 React 树，拿不到 `ConfigProvider` 的主题算法，暗色档下整个确认框
+ * 停在浅色默认值上。根上没挂 `AppStatics` 时它退回静态方法，形状一字不变。
  */
 export function confirmOverlay(config: Parameters<typeof Modal.confirm>[0]) {
   const release = registerOpenOverlay();
@@ -57,7 +62,7 @@ export function confirmOverlay(config: Parameters<typeof Modal.confirm>[0]) {
   if (escapeCloses) {
     document.addEventListener('keydown', onEscape);
   }
-  const handle = Modal.confirm({
+  const handle = appModal().confirm({
     centered: true,
     okText: '确定',
     cancelText: '取消',

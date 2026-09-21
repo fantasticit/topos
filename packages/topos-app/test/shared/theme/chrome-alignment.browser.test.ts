@@ -1,0 +1,253 @@
+/**
+ * **四件只有真引擎说得清的事**：层叠、对齐、分栏，以及一个从未上过屏的选择器。
+ *
+ * 这几条全部由用户从截图上报，而这一轮已经有五次「描述对、根因错」——所以这份用例
+ * 不读源码猜，它把整壳验收台（`app.html`，跑的是真的 `App`）拉起来，用
+ * `getBoundingClientRect` 与 `getComputedStyle` 量。jsdom 给不出其中任何一个数：
+ * 那里没有布局、没有层叠、没有 antd 运行时注入的样式表。
+ *
+ *  1. **图片灯箱工具条上的提示条被自己的浮层压住。** 用户说的是「被工具栏压住」，
+ *     实测不是：`.ant-tooltip` 挂在 `document.body` 上、z-index 1070，而灯箱浮层
+ *     也挂在 body 上、z-index 1200 且底色 0.94 不透明——提示条整条画在那层黑底
+ *     **下面**。判据因此是"画在浮层之上"，不是"不被工具条盖住"。
+ *  2. **产物卡右侧那枚图标偏上 5.5 像素。** 它是绝对定位在卡片上、靠自己的高度
+ *     在"标题带"里居中的，而它的高度赢不过 `:root .ant-btn-sm`——声明 36px、
+ *     实得 28px。判据是两个中线的差。
+ *  3. **开了侧边预览，输入坞仍是整窗宽。** 坞是 `position: absolute`，而它所在的
+ *     对话列是 `static`，于是定位锚点落在整块工作区上，横穿到预览列底下。
+ *  4. **两个气泡没有描边与投影。** antd 6 的气泡里没有 `.ant-popover-inner` 这个
+ *     节点（真实节点叫 `-container`），而本仓的浮层档选择器写的正是前者——
+ *     一条从未匹配过任何东西的规则。
+ *
+ *
+ * **一个色值字面量都不写**：第 4 条拿同一档里已经对的那个（模型面板）当基准逐格比对，
+ * 断言的是"两者相同"，而不是"等于某个颜色"。
+ *
+ * 跑法：`pnpm --filter @topos/app test:browser`。
+ */
+
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import react from '@vitejs/plugin-react';
+import { chromium, type Browser, type Page } from 'playwright';
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { TEST_ALIAS } from '@/../vitest.alias.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+
+let server: ViteDevServer;
+let browser: Browser;
+let baseUrl: string;
+
+beforeAll(async () => {
+  /*
+   * **不用包自己的 `vite.config.ts`**：那一份挂着把 sidecar 编出来的宿主插件，
+   * 这一页一个宿主方法都不调。别名表则取用例那一张（`vitest.alias.ts`），
+   * 工作区内的包因此从 `src` 读而不是从 `dist` 读——理由写在那份文件里。
+   */
+  server = await createServer({
+    root,
+    configFile: false,
+    plugins: [react()],
+    resolve: { alias: { ...TEST_ALIAS } },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  await server.listen();
+  baseUrl = server.resolvedUrls?.local[0] ?? '';
+  browser = await chromium.launch();
+}, 180_000);
+
+afterAll(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+/** 整壳验收台。等到输入坞出现为止——那是"这一页真的装配完了"的第一个可见事实。 */
+async function openShell(): Promise<Page> {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.setDefaultTimeout(20_000);
+  await page.goto(`${baseUrl}app.html`);
+  await page.locator('[data-composer-dock]').waitFor();
+  return page;
+}
+
+interface Frame {
+  readonly left: number;
+  readonly right: number;
+  readonly width: number;
+  readonly centreY: number;
+}
+
+async function frameOf(page: Page, selector: string): Promise<Frame> {
+  return page.$eval(selector, (el) => {
+    const r = el.getBoundingClientRect();
+    return { left: r.left, right: r.right, width: r.width, centreY: r.top + r.height / 2 };
+  });
+}
+
+/** 一格表面：边、影、圆角、底。**只用来两两比较，不与任何字面量比。** */
+async function surfaceOf(page: Page, selector: string) {
+  return page.$eval(selector, (el) => {
+    const s = getComputedStyle(el);
+    return {
+      borderWidth: s.borderTopWidth,
+      borderStyle: s.borderTopStyle,
+      borderColor: s.borderTopColor,
+      shadow: s.boxShadow,
+      background: s.backgroundColor,
+    };
+  });
+}
+
+describe('浮层与分栏的几何', () => {
+  /*
+   * ── 一、图片灯箱里的提示条画在浮层之上 ───────────────────────────────
+   *
+   * 「之上」有两种成立方式，两种都收：提示条挂进了浮层自己这棵树（那时它与浮层
+   * 同一个层叠上下文，画在浮层的底色之后），或者它自己那一层的 z-index 高过浮层。
+   * 只认其中一种会把另一种正确的实现判红。
+   */
+  it('图片灯箱工具条上的提示条画在浮层之上，不被浮层的底色压住', async () => {
+    const page = await openShell();
+    const tile = page.locator('[data-image-tile]').first();
+    await tile.waitFor();
+    await tile.scrollIntoViewIfNeeded();
+    await page.locator('[data-image-tile-open]').first().click();
+    await page.locator('[data-image-lightbox-toolbar]').waitFor();
+
+    const zoom = page.locator('[data-image-lightbox-action="zoom-in"]');
+    const rect = await zoom.boundingBox();
+    expect(rect).not.toBeNull();
+    /*
+     * **用真鼠标驱动**：CDP 的 `CSS.forcePseudoState` 强制 hover 之后
+     * `getComputedStyle` 读回来仍是旧值，而提示条本来就是靠真事件召出来的。
+     */
+    await page.mouse.move(
+      (rect?.x ?? 0) + (rect?.width ?? 0) / 2,
+      (rect?.y ?? 0) + (rect?.height ?? 0) / 2,
+    );
+    await page.locator('.ant-tooltip').waitFor();
+
+    const order = await page.evaluate(() => {
+      const tip = document.querySelector('.ant-tooltip');
+      const overlay = document.querySelector('[data-image-lightbox]');
+      if (tip === null || overlay === null) {
+        return 'missing';
+      }
+      if (overlay.contains(tip)) {
+        return 'above';
+      }
+      const layerOf = (node: Element): number => {
+        const raw = getComputedStyle(node).zIndex;
+        return raw === 'auto' ? 0 : Number(raw);
+      };
+      return layerOf(tip) > layerOf(overlay) ? 'above' : 'below';
+    });
+    expect(order).toBe('above');
+    await page.close();
+  }, 180_000);
+
+  /*
+   * ── 二、产物卡右侧那枚图标与标题行同一条中线 ──────────────────────────
+   *
+   * 判的是**中线之差**而不是某个位置：卡片的标题带高度由字号与内边距共同决定，
+   * 钉住一个绝对坐标等于把字号一起冻住。1 像素的容差留给亚像素取整。
+   */
+  it('产物卡右侧那枚图标与标题行在同一条中线上', async () => {
+    const page = await openShell();
+    await page.locator('[data-inline-file-zoom]').first().waitFor();
+    const row = await frameOf(page, '[data-inline-file-row]');
+    const side = await frameOf(page, '[data-inline-file-zoom]');
+    expect(Math.abs(side.centreY - row.centreY)).toBeLessThanOrEqual(1);
+    await page.close();
+  }, 180_000);
+
+  /*
+   * ── 三、输入坞只占对话列 ─────────────────────────────────────────────
+   *
+   * **判据跟着对话列那一轨走，不跟着任何一个像素数走**：预览列的宽度是可拖的
+   * （`use-pane-resize.tsx`），写死一个数在拖动的第一帧就错了。所以这里既比"坞与
+   * 对话列同宽"，也在**拖过之后再比一次**——后者才分得出"跟手"与"恰好一开始对上"。
+   */
+  it('开了侧边预览，输入坞只占对话列，而且跟着分隔条走', async () => {
+    const page = await openShell();
+    await page.locator('[data-artifact-open]').first().click();
+    await page.locator('[data-preview-column]').waitFor();
+    await page.waitForFunction(
+      () => (document.querySelector('[data-preview-column]')?.clientWidth ?? 0) > 100,
+    );
+
+    const column = await frameOf(page, '[data-work-area] > div:first-child');
+    const dock = await frameOf(page, '[data-composer-dock]');
+    const preview = await frameOf(page, '[data-preview-column]');
+    expect(Math.abs(dock.width - column.width)).toBeLessThanOrEqual(1);
+    expect(dock.right).toBeLessThanOrEqual(preview.left + 1);
+
+    const handle = await page.locator('[data-pane-resize]').boundingBox();
+    if (handle !== null) {
+      await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(handle.x + handle.width / 2 - 120, handle.y + handle.height / 2, {
+        steps: 8,
+      });
+      await page.mouse.up();
+      await page.waitForFunction(
+        (before: number) =>
+          Math.abs((document.querySelector('[data-work-area] > div')?.clientWidth ?? 0) - before) >
+          40,
+        column.width,
+      );
+      const widened = await frameOf(page, '[data-work-area] > div:first-child');
+      const moved = await frameOf(page, '[data-composer-dock]');
+      expect(Math.abs(moved.width - widened.width)).toBeLessThanOrEqual(1);
+    }
+    await page.close();
+  }, 180_000);
+
+  /*
+   * ── 四、两个气泡与模型面板同一档表面 ─────────────────────────────────
+   *
+   * 基准取模型面板（用户点名"这个是对的"），逐格比对边与影。**不比圆角**：
+   * 那一格是 `antd-theme.ts` 里按组件族各自定的（下拉与气泡同为一档，模型面板走
+   * `--radius-panel`），属于已归档的取舍，不是这次要治的不一致。
+   */
+  it('上下文用量与发送方式两个气泡，边与影跟模型面板同一档', async () => {
+    const page = await openShell();
+    await page.locator('[data-composer-model]').click();
+    await page.locator('[data-model-menu]').waitFor();
+    const reference = await surfaceOf(page, '[data-model-menu]');
+    await page.locator('[data-composer-model]').click();
+    await page.waitForFunction(() => document.querySelector('[data-model-menu]') === null);
+
+    /*
+     * **只量此刻露着的那一个。** antd 关掉气泡只是给根节点加一格 `-hidden` 并不卸载，
+     * 于是第二轮时页面上有两张面——不筛掉上一张，量到的是一个已经不在屏幕上的东西。
+     */
+    const shown = '.ant-popover:not(.ant-popover-hidden)';
+    for (const trigger of ['[data-context-usage-trigger]', '[data-composer-shortcut]']) {
+      await page.locator(trigger).click();
+      await page.locator(`${shown} .ant-popover-container`).waitFor();
+      const surface = await surfaceOf(page, `${shown} .ant-popover-container`);
+      expect(surface.borderWidth).toBe(reference.borderWidth);
+      expect(surface.borderStyle).toBe(reference.borderStyle);
+      expect(surface.borderColor).toBe(reference.borderColor);
+      expect(surface.shadow).toBe(reference.shadow);
+      expect(surface.background).toBe(reference.background);
+      /*
+       * antd 自己那三层 `drop-shadow` 挂在气泡的根上。留着它，屏幕上就是两层影
+       * 叠在一起——**一个浮层只投一次影**，所以这一格必须被撤掉。
+       */
+      const rootFilter = await page.$eval(shown, (el) => getComputedStyle(el).filter);
+      expect(rootFilter).toBe('none');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(
+        (selector: string) => document.querySelector(selector) === null,
+        shown,
+      );
+    }
+    await page.close();
+  }, 180_000);
+});

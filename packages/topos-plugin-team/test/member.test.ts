@@ -661,12 +661,12 @@ describe('成员执行体', () => {
     const emitted: AgentEvent[] = [];
     const { started } = await runMember('撰稿', emitted, [], itemFor('撰稿'), {
       kind: 'local-cli',
-      provider: 'claude-code',
+      provider: 'claude',
     });
     await started.done;
 
     expect(emitted.find((event) => event.type === 'member.started')).toMatchObject({
-      execution: { kind: 'local-cli', provider: 'claude-code' },
+      execution: { kind: 'local-cli', provider: 'claude' },
     });
   });
 

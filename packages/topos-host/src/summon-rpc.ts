@@ -33,8 +33,8 @@ import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString } from './json-rpc.js';
 import { readSessionSummon } from './session-team.js';
-import { readSummonAvatar } from './summon-avatar.js';
-import { applySummon, assertSummonCapable, assertSummonable, listSummonable } from './summon.js';
+import { readSummonAvatar, readWorkspaceAvatar } from './summon-avatar.js';
+import { applySummon, listSummonable } from './summon.js';
 import { removeManagedDirectory } from './asset-remove-rpc.js';
 import { removeKernelPlugin } from './kernel-trust.js';
 
@@ -69,10 +69,18 @@ export async function handleSummon(
      * **按需单取，不随 `summon.list` 一起发**（整段理由在 `summon-avatar.ts` 的
      * 文件头上）：那 41 张头像 base64 之后约 13 MB，而清单每开一次选择器就调一遍。
      */
-    return readSummonAvatar(host, requiredString(params, 'id'), requiredString(params, 'path'));
+    /*
+     * **分叉的判据是「给没给 `id`」**，不是「给没给 `workspaceId`」：后者几乎每条
+     * 方法都带着（这个函数开头就先解析它），拿它当开关会让随仓那一路在界面
+     * 顺手多传一个工作区时悄悄改道。`id` 说的是"包里那一位"，它在也只在包那一路出现。
+     */
+    const packageId = optionalString(params, 'id');
+    return packageId === undefined
+      ? readWorkspaceAvatar(host, workspace, requiredString(params, 'path'))
+      : readSummonAvatar(host, packageId, requiredString(params, 'path'));
   }
   if (method === 'summon.clear') {
-    await applySummon(workspace, requiredString(params, 'sessionId'), undefined);
+    await applySummon(host, workspace, requiredString(params, 'sessionId'), undefined);
     /*
      * **`{ summoned: null }` 而不是空对象**：界面据这一份把芯片撤掉，而"这个字段
      * 没有"与"值是空"在 JSON 里是同一种形态——分不开的话，一次网络层的字段丢失
@@ -96,7 +104,7 @@ async function removeSummon(
   if (listing === undefined || listing.removable !== true) {
     throw new HostError(
       'SUMMON_NOT_REMOVABLE',
-      `无法删除${kind === 'expert' ? '专家' : '专家团'} ${id}。它可能已被移除，或属于随应用提供的内置资产。请返回目录刷新后，只删除自行安装或创建的内容。`,
+      `无法删除${kind === 'expert' ? 'Agent' : 'Agent 小队'} ${id}。它可能已被移除，或属于随应用提供的内置资产。请返回目录刷新后，只删除自行安装或创建的内容。`,
     );
   }
   if (listing.source === 'package') {
@@ -143,13 +151,14 @@ async function selectSummon(
 ): Promise<{ summoned: { kind: SummonKind; id: string } }> {
   const sessionId = requiredString(params, 'sessionId');
   const ref = { kind: kindOf(params), id: requiredString(params, 'id') };
-  await assertSummonable(host, workspace, ref);
   /*
-   * **在不在**与**带上了能不能干活**是两问，分开抛两个码：合成一条的话，用户看到
-   * 「没有这个专家团」而其实它就在清单里，下一步会被引到完全错的方向去。
+   * `applySummon` 在转换锁内依次回答三问：「在不在」「带上了能不能干活」
+   * 「外部运行方式交给谁去干」。三者都放行之后才落状态与绑定；锁外先问一遍既重复，
+   * 又会给并发移除资产留下检查与写入之间的窗口。
+   *
+   * 三问仍分别抛自己的领域码；用户不会把“能力未启用”误读成“没有这一位”。
    */
-  await assertSummonCapable(host, ref);
-  await applySummon(workspace, sessionId, ref);
+  await applySummon(host, workspace, sessionId, ref);
   return { summoned: ref };
 }
 

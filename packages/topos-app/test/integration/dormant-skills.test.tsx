@@ -61,6 +61,18 @@ function machine(
     if (method === 'workspace.list') {
       return [{ id: 'w1', name: 'w1' }];
     }
+    if (method === 'capability.list') {
+      /* 跳转的去处是「智能体」页，而那一屏由 `team` 这块能力点亮。 */
+      return [
+        {
+          id: 'team',
+          enabled: true,
+          selfEnabled: true,
+          requires: [],
+          packageName: '@topos/plugin-team',
+        },
+      ];
+    }
     if (method === 'summon.list') {
       return catalog;
     }
@@ -113,10 +125,16 @@ describe('技能页上那句「另有 N 个」', () => {
   });
 
   /**
-   * **那一句要跳得过去。** 只说「另有 N 个」而不给下一步，用户读完仍然不知道去哪找
-   * ——`rules/user-facing-copy.md` 那条判据（读完知不知道下一步该做什么）当场不过。
+   * **那一句要跳得过去，而且只有一个去处。**
+   *
+   * 只说「另有 N 个」而不给下一步，用户读完仍然不知道去哪找——
+   * `rules/user-facing-copy.md` 那条判据（读完知不知道下一步该做什么）当场不过。
+   *
+   * **去处不再随装了什么而变。** 从前它要在「专家」与「专家团」两档之间挑一个，
+   * 只装了团的机器上挑错就是一个点了没反应的按钮；合并之后两类都住在「智能体」
+   * 那一屏上（`topos-agent-ia` 第 4 步），一个去处，挑不错。
    */
-  it('点那一句上的跳转，落到「专家」那一档', async () => {
+  it('点那一句上的跳转，落到「智能体」页', async () => {
     const user = userEvent.setup();
     const host = machine(['ui-designer/figma']);
     openExpertSkills(host);
@@ -127,15 +145,18 @@ describe('技能页上那句「另有 N 个」', () => {
     await user.click(document.querySelector('[data-dormant-skills-open]') as Element);
 
     await waitFor(() => {
-      expect(document.querySelector('[data-summon-card="ui-designer"]')).not.toBeNull();
+      expect(document.querySelector('[data-view="agent-collaboration"]')).not.toBeNull();
     });
+    expect(document.querySelector('[data-summon-card="ui-designer"]')).not.toBeNull();
   });
 
   /**
-   * **只装了专家团的机器上「专家」那一档根本不存在**，跳转要落到「专家团」那一档。
-   * 写死跳前者就是一个点了没反应的按钮，而它不会报错。
+   * **只装得到 Agent 小队的机器上，那个按钮照样有去处。**
+   *
+   * 这正是从前那条分支存在的理由：「专家」那一档在这台机器上根本不存在。现在
+   * 去处只有一个，于是这条用例守的是「它仍然到得了」，而不是「它挑对了哪一档」。
    */
-  it('只装得到专家团时，跳转落到「专家团」那一档', async () => {
+  it('只装得到 Agent 小队时，跳转仍落到「智能体」页', async () => {
     const user = userEvent.setup();
     const team = { ...DESIGNER, kind: 'team', id: 'software-company', members: [] };
     const host = machine(['software-company/xlsx'], { experts: [], teams: [team] });
@@ -147,7 +168,7 @@ describe('技能页上那句「另有 N 个」', () => {
     await user.click(document.querySelector('[data-dormant-skills-open]') as Element);
 
     await waitFor(() => {
-      expect(document.querySelector('[data-summon-card="software-company"]')).not.toBeNull();
+      expect(document.querySelector('[data-view="agent-collaboration"]')).not.toBeNull();
     });
   });
 });

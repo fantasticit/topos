@@ -118,6 +118,50 @@ describe('Bash 起一条活过本轮的进程', () => {
     expect(runner.seen[0]?.argv[0]).toBe('/bin/bash');
   });
 
+  /**
+   * **起完那段回执也要上屏。**
+   *
+   * `Bash` 的后台分支是个早退分支（`bash.ts` 里 `planLaunch` 之后那一段），它压根走不到
+   * 下面前台那条接 `context.progress` 的路。后果是用户在界面上看到一张「执行命令」卡片，
+   * 展开只有入参——而"它起在了后台、进程还活着"这件事一个字都没说。
+   *
+   * 断言的是**同一个值**：发到通道里的与返回给模型的 `output` 逐字相同，不是界面上
+   * 另拼的一份（「模型可见即已记录」：投影不得凭空拼接）。
+   */
+  it('起完那段回执同时发到进度通道，界面才说得出它起在了后台', async () => {
+    const runner = pendingRunner();
+    const seen: string[] = [];
+    const tool = createBashTool({
+      background: createBackgroundProcesses(),
+      requiredEnforcement: 'full',
+      runner: runner.runner,
+      sandbox: recordingSandbox(),
+    });
+
+    const result = await tool.execute(
+      { command: 'pnpm dev', runInBackground: true },
+      { ...fixture.ctx, progress: (text: string) => void seen.push(text) },
+    );
+
+    expect(seen).toEqual([result.output]);
+  });
+
+  it('装配点不接通道时后台照起不误', async () => {
+    const runner = pendingRunner();
+    const background = createBackgroundProcesses();
+    const tool = createBashTool({
+      background,
+      requiredEnforcement: 'full',
+      runner: runner.runner,
+      sandbox: recordingSandbox(),
+    });
+
+    const result = await tool.execute({ command: 'pnpm dev', runInBackground: true }, fixture.ctx);
+
+    expect(result.ok).toBe(true);
+    expect(background.list()).toHaveLength(1);
+  });
+
   it('装配点没给注册表时，入参里没有这个字段，给了也照旧前台跑', async () => {
     const runner = pendingRunner();
     const tool = createBashTool({

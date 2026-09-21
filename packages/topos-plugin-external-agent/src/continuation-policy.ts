@@ -62,10 +62,9 @@ export function continuationReason(
     capacity &&
     capacity.value > 0 &&
     used.generation === capacity.generation &&
-    used.instructionId === capacity.instructionId &&
-    used.value / capacity.value >= policy.rotateRatio
+    used.instructionId === capacity.instructionId
   ) {
-    return 'capacity';
+    return used.value / capacity.value >= policy.rotateRatio ? 'capacity' : undefined;
   }
   const previous = task.continuations?.at(-1)?.completedTurns ?? 0;
   const completed = task.turns?.filter((turn) => turn.status === 'completed').length ?? 0;

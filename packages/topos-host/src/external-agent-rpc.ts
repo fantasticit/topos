@@ -4,7 +4,6 @@ import {
   readExternalConfig,
   upsertExternalProfile,
   removeExternalProfile,
-  recordExternalCheck,
   resumeExternalDelivery,
   updateContinuationPolicy,
   type ExternalSessionSelection,
@@ -84,12 +83,10 @@ export async function handleExternalAgent(
      * 等一串子进程。
      *
      * 所以记结论、连同 `checkedAt` 一起交给界面，由界面说清"这是什么时候看到的"，
-     * 要不要重查交给用户。写在这里而不是 `runtime.check` 里：落盘是**宿主**的事，
-     * 插件那一侧只负责得出结论。
+     * 要不要重查交给用户。由宿主 runtime.check 保留受检快照并在事务中写回，
+     * 配置已变化时拒收旧结论；这里不再按 id 二次无条件落盘。
      */
-    const availability = await runtime.check(requiredString(params, 'id'));
-    await recordExternalCheck(host.process.docs, availability);
-    return availability;
+    return runtime.check(requiredString(params, 'id'));
   }
   const owner = requiredString(params, 'sessionId');
   const scope = externalScopeFor(host, owner, optionalString(params, 'workspaceId'));

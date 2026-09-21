@@ -7,11 +7,13 @@ import {
 import { handleLibrary } from './library-control.js';
 import { handleAssistant, ASSISTANT_METHODS } from './assistants/rpc.js';
 import { submitFrom } from './session-submit-rpc.js';
+import { sessionIsEmpty } from './session-empty.js';
 import { builtinControls } from './plugin-controls.js';
 import { handleConnector, CONNECTOR_METHODS } from './connectors/rpc.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
 
 import { ASSET_METHODS, handleAsset } from './asset-rpc.js';
+import { BACKGROUND_METHODS, handleBackground } from './background-rpc.js';
 import { storedSkinOf } from './control-skin-params.js';
 import { failWorkspace, HostError, isHostError } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -197,6 +199,12 @@ const METHODS: Record<string, MethodHandler> = {
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),
   'session.list-all': (host) => host.listAllSessions(),
+  'session.is-empty': (host, params) =>
+    sessionIsEmpty(
+      host,
+      requiredString(params, 'workspaceId'),
+      requiredString(params, 'sessionId'),
+    ),
   'session.create': (host, params) =>
     host.createSession(
       optionalString(params, 'sessionId'),
@@ -230,6 +238,20 @@ const METHODS: Record<string, MethodHandler> = {
   'session.takeover': (host, params) => host.takeoverSession(requiredString(params, 'sessionId')),
   'session.submit': (host, params) => submitFrom(host, params, sandboxOf(params)),
   'session.interrupt': interruptFrom,
+  /*
+   * **后台进程那两条。** 它们不在 `session.interrupt` 的语义里，这一点刻意与
+   * `session-pools.ts` 文件头那张表一致：按停说的是「这一轮别干了」，而长驻进程的
+   * 全部意义就是活过这一轮。用户要停掉某一条，必须是他指名道姓点的那一条。
+   *
+   * 整段论证（为什么是问答不是推送、为什么只读那条不许造池子）在 `background-rpc.ts`
+   * 的文件头。这里只负责把两个名字接上。
+   */
+  ...Object.fromEntries(
+    BACKGROUND_METHODS.map((method) => [
+      method,
+      (host: ToposHost, params: Record<string, unknown>) => handleBackground(host, method, params),
+    ]),
+  ),
   'session.answer': answerFrom,
   /*
    * **队列控制面。** 一律按 `id` 定位而不是下标：出队随时可能发生（泵认领、放行失败

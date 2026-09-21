@@ -14,8 +14,10 @@
 .card {
   position: relative;
   /*
-   * **标题行那条带的高度。** 折叠图标、文件名、元信息与右上那枚放大按钮全靠它对齐——
-   * 一个说得出来的值，好过四处各猜一个偏移量。
+   * **标题行那条带的最小高度。** 内容再少，这一行也不塌成一条缝。
+   *
+   * **它不再兼职当对齐基准**：右侧那枚放大钮从前照着这个数在自己盒子里居中，而它的
+   * 实际高度与这个数都不由这份样式表说了算（`.sideEntry` 那一段记着实测值）。
    */
   --inline-head-band: 36px;
   /*
@@ -35,7 +37,18 @@
   --inline-expand-curve: cubic-bezier(0.2, 0, 0, 1);
   --inline-fade-duration: 140ms;
 
-  display: block;
+  /*
+   * **两栏栅格：标题行一栏，右侧那枚放大钮一栏。**
+   *
+   * 这里此前是 `display: block` + 右边那枚钮绝对定位。对齐因此得由那枚钮**自己的高度**
+   * 来完成（它在自己的盒子里居中，而盒子钉在卡片顶端），而它的高度赢不了——见
+   * `.sideEntry` 那一段。两个人各自量一次同一条带，迟早对不上。
+   *
+   * 栅格之后对齐是**结构性**的：两者在同一行里，由 `align-self: center` 落在同一条
+   * 中线上，与谁多高无关。剩下几层（骨架、失败、正文）横跨两栏。
+   */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
   background: hsl(var(--card));
@@ -46,6 +59,7 @@
  * **标题行是不动的锚。** 展开只向下推，收起只向上收回到它——用户的视线不必重新找位置。
  */
 .head {
+  grid-area: 1 / 1;
   display: flex;
   align-items: center;
   height: auto;
@@ -72,20 +86,28 @@
 }
 
 /*
- * **放大那枚图标要与标题行对齐，而不是与卡片顶端对齐。**
+ * **放大那枚图标与标题行同一条中线，靠的是栅格，不是它自己的高度。**
  *
- * 它是 `.head` 的兄弟、绝对定位在 `.card` 上，此前用的是「距顶 6px」——那是**猜**出来的
- * 一个数：标题行实际多高由字号与内边距共同决定，猜中一次也守不住下一次改字号。
- * 改成钉在一条**说得出来的带**上（`--inline-head-band`，与 `.head` 的最小高度同一个值），
- * 在带内居中；展开态标题行高度不变，因此两态对齐位置一致。
+ * 这一处栽过两次，两次都是同一个错误的不同写法：先是「距顶 6px」（猜一个偏移量），
+ * 后来改成「绝对定位钉在 `--inline-head-band` 那条带上、在带内居中」——听起来有据可依，
+ * **但它有两个都站不住的前提**：
+ *
+ *  1. **这枚钮的高度轮不到这份样式表说。** 它是 `size="small"` 的 antd 按钮，而
+ *     `ui-material.css` 里那条 `:root .ant-btn-sm { height: var(--control-h-sm) }`
+ *     是 (0,2,0)，压过这里的单类名 (0,1,0)。实测：声明 36px，实得 **28px**。
+ *  2. **那条带本来也不是 36px。** `--inline-head-band` 是 `.head` 的**最小**高度，
+ *     而它的实际高度由字号与内边距决定——实测 **39px**。就算高度赢了，中线也差 1.5px。
+ *
+ * 两条相加，实测偏上 **5.5px**（中线 1025.59 对 1031.09）。现在两者是同一个栅格行里的
+ * 两格，居中由 `align-self` 完成：谁多高都不影响，`--inline-head-band` 也退回它本来的
+ * 身份——标题行的最小高度，不再兼职当对齐基准。
  */
 .sideEntry {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 6px;
+  grid-area: 1 / 2;
+  align-self: center;
   display: flex;
   align-items: center;
-  block-size: var(--inline-head-band);
+  margin-inline-end: 6px;
   color: hsl(var(--subtle));
 }
 
@@ -138,7 +160,6 @@
   display: inline-flex;
   flex: none;
   gap: 8px;
-  margin-inline-end: 24px;
   color: hsl(var(--subtle));
   font-size: var(--fs-xs);
 }
@@ -155,7 +176,9 @@
  * 高度用 `grid-template-rows: 0fr → 1fr` 补间：内容高度未知时它是唯一一条既能补间
  * 又不写死像素的路（`max-height` 那条要猜一个上限，猜小了截断、猜大了曲线走样）。
  */
+/* 标题行以下的三层都横跨两栏：右边那一栏只属于标题行。 */
 .body {
+  grid-column: 1 / -1;
   display: grid;
   min-width: 0;
   grid-template-rows: 0fr;
@@ -187,6 +210,7 @@
 }
 
 .skeleton {
+  grid-column: 1 / -1;
   display: grid;
   gap: 8px;
   padding: var(--card-padding-compact);
@@ -208,6 +232,7 @@
 }
 
 .failure {
+  grid-column: 1 / -1;
   padding: var(--card-padding-compact);
   border-top: 1px solid hsl(var(--border));
   color: hsl(var(--subtle));

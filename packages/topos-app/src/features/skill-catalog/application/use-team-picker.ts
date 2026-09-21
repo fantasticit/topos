@@ -25,8 +25,9 @@ import type { SkillCatalogService } from '@/features/skill-catalog/model/skill-c
  *
  * ## 清单每次打开都重新取
  *
- * 不复用工作区打开时灌进来的 `live.teams`：模型可以在会话中途 `team_create` 出一个新
- * 团队，而一份开场缓存里没有它——用户刚让它建完，选择器里却找不到。
+ * 每次打开都重新取：模型可以在会话中途 `team_create` 出一个新团队，而一份开场缓存里
+ * 没有它——用户刚让它建完，选择器里却找不到。（工作区打开时那一份 `live.teams` 已经
+ * 撤了，见 `topos-agent-ia` 第 3 步；这条路本来就不吃它。）
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 

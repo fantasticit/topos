@@ -86,12 +86,12 @@ const BUILTIN: TeamSource = Object.freeze({
  * 「没有这个团队」该跟用户说什么。**只许有一处**——此前 `run-wiring.ts` 与
  * `team-rpc.ts` 各抄了一遍，逐字相同。
  *
- * 一个都没有的那一档此前写的是「请先在『团队』中创建一个」，而界面上根本没有那个
- * 动作：`TeamCatalog.tsx` 只列不建，「插件 → 团队」那个页签在一个团队都没有时压根
- * 不出现（`AppPanes.tsx` 按 `teams.length > 0` 点亮）。照着那句话走的人只会撞墙。
+ * 一个都没有的那一档此前写的是「请先在『团队』中创建一个」，而当时界面上根本没有
+ * 那个动作：「插件 → 团队」那个页签只列不建。照着那句话走的人只会撞墙。
  *
- * 今天真正建得出团队的路只有两条：让模型调 `team_create`（用户在对话里说清要谁），
- * 或自己在 `<工作区>/teams/<团队名>/TEAM.md` 写一份。这句话说的就是这两条。
+ * **现在建得出来了**：「智能体 → Agent 小队」那一屏上有「组建 Agent 小队」
+ * （`topos-agent-ia` 第 5 步）。另外两条路照旧：让模型调 `team_create`
+ * （用户在对话里说清要谁），或自己在 `<工作区>/teams/<团队名>/TEAM.md` 写一份。
  */
 export function teamNotFoundMessage(name: string, available: readonly string[]): string {
   const tail =

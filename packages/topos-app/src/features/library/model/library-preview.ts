@@ -58,6 +58,14 @@ const IMAGE_MEDIA_TYPES: Readonly<Record<string, string>> = {
   webp: 'image/webp',
 };
 
+/**
+ * 按后缀认得出的纯文本。**只在媒体类型说不出话时才用**（见 {@link previewModeOf} 末尾）。
+ *
+ * 这张表要与收录侧那张（`@topos/plugin-artifact` 的 `mediaTypeOf`）对得上：那边判成
+ * `text/*` 的后缀，这边漏一个，屏幕上就是**同一个文件在两个时刻长得不一样**——内嵌
+ * 文件卡折叠时手上没有内容、媒体类型是空串，一份 `run.log` 的图标先画成虚线问号，
+ * 点开取回内容才变成文本，收起来又变回去。
+ */
 const TEXT_EXTENSIONS = new Set([
   'astro',
   'bash',
@@ -96,16 +104,19 @@ const TEXT_EXTENSIONS = new Set([
   'json',
   'json5',
   'jsonc',
+  'jsonl',
   'jsx',
   'kt',
   'kts',
   'less',
+  'log',
   'lua',
   'm',
   'make',
   'mjs',
   'ml',
   'mli',
+  'ndjson',
   'php',
   'pl',
   'properties',
@@ -123,6 +134,7 @@ const TEXT_EXTENSIONS = new Set([
   'swift',
   'toml',
   'ts',
+  'tsv',
   'tsx',
   'txt',
   'vue',
@@ -141,7 +153,8 @@ const TEXT_FILENAMES = new Set([
   'rakefile',
 ]);
 
-function extensionOf(name: string): string {
+/** 名字最后一段的扩展名，小写、不含点；没有即空串。 */
+export function extensionOf(name: string): string {
   const leaf = name.replaceAll('\\', '/').split('/').pop()?.toLowerCase() ?? '';
   const dot = leaf.lastIndexOf('.');
   return dot <= 0 ? '' : leaf.slice(dot + 1);

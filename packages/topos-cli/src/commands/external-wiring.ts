@@ -39,7 +39,7 @@ export async function withCliExternalAgent(
   await runtime.ready;
   const work = workConfigOf(base);
   if (work === undefined) {
-    throw new Error('外部 Agent 需要工作项能力。');
+    throw new Error('Agent 运行时需要工作项能力。');
   }
   const registry =
     work.executors ??

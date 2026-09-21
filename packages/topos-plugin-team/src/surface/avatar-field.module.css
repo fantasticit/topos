@@ -1,0 +1,84 @@
+/*
+ * 两张表单共用的身份那几格（`topos-agent-identity` D6）。
+ *
+ * 颜色一律读集中的语义 token（`rules/frontend-theming.md` 方式 B）：这一段同时出现在
+ * 亮色与暗色两档里，写死一个色值的现象是暗壳里嵌一块白板。
+ */
+
+/* 头像与名称并排：详情卡上它们本来就是并排的，表单在这里对上。 */
+.field {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+/*
+ * 没设头像时画的是名称首字（D5），不摆任何"未设头像"的标记——那是给缺省态摆标记，
+ * 而用户看到的字母本身就是答案。
+ */
+.face {
+  display: inline-flex;
+  overflow: hidden;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-card);
+  background: hsl(var(--foreground) / 0.07);
+  color: hsl(var(--foreground) / 0.72);
+  font-size: var(--fs-md);
+  font-weight: 750;
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.who {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 两条链接贴着名称那一格的左沿：按钮自带内边距，抵掉它才与上面的输入框对齐。 */
+.links {
+  display: flex;
+  align-items: center;
+  margin-left: -8px;
+  gap: 2px;
+}
+
+.hint,
+.error {
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.hint {
+  color: hsl(var(--foreground) / 0.48);
+}
+
+.error {
+  color: hsl(var(--danger));
+}
+
+/* 真正的文件选择器：入口是上面那条链接，这个框本身不上屏。 */
+.file {
+  display: none;
+}
+
+/*
+ * 「目录展示」与上半之间那条线。**只画线，不写 margin**：那一格的外边距归
+ * `.teamInfoSection`（`collaboration-pane.module.css`），两处各写一份迟早对不上。
+ */
+.catalogSection {
+  padding-top: 18px;
+  border-top: 1px solid hsl(var(--border));
+  font-size: var(--fs-md);
+}

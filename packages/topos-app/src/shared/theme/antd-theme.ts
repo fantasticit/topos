@@ -133,8 +133,24 @@ function componentTokens(
       colorBgElevated: surface.card,
       borderRadiusLG: 14,
     },
+    /*
+     * **卡片是内容层，壁纸档下不自己刷底。**
+     *
+     * 用户点名的五处里有两处是这一颗画的底：定时任务的任务卡与插件页的卡片都走
+     * `Card`，它读 `colorBgContainer`。那一格在全局仍是实色——输入框、选择器那一批
+     * 要的是一口"井"，透了就没有井沿了——所以让路这件事逐组件说，不动全局。
+     *
+     * **表格没有跟着走这条路**：`Table` 的表头底、悬停底、排序底是 antd 拿
+     * `onBackground` 压在容器色上算出来的**实色**，而 `onBackground('transparent')`
+     * 的结果是纯黑——实测表头变成一条黑带。那一处的让位改写在
+     * `app-library.module.css` 上，理由记在那里。
+     *
+     * **浮层不在此列**：模态、下拉、气泡读 `colorBgElevated`，那一格一个字不改。
+     * `bodyBg` 在无壁纸时就是 `surface.card`，因此这一行在缺省主题下逐字节等于原样。
+     */
     Card: {
       borderRadiusLG: 14,
+      colorBgContainer: bodyBg,
     },
     Popover: {
       colorBgElevated: surface.card,
@@ -159,6 +175,25 @@ function componentTokens(
     },
     Tag: {
       borderRadiusSM: 8,
+    },
+    /*
+     * **表格贴着窗口走，表头那两个角是方的。**
+     *
+     * 外框与外圆角早就去掉了（`app-library.module.css` 上那段论证：列表该像访达、
+     * 邮件那样贴着窗口，一条 hairline 分行，没有包裹感）。剩下表头两个圆角的后果
+     * 比全都圆更糟——左右两边是直的，唯独顶上两个角是圆的，像一张没对齐的贴纸。
+     *
+     * **改在这一格，不在样式表里逐条盖。** antd 把这个 token 派生成 `tableRadius`，
+     * 再铺进七八条规则（`.ant-table`、裸 `table`、`.ant-table-header`、
+     * `.ant-table-container`、表头首尾两个 `th`……）。追着它盖是漏定了的：本仓上一版
+     * 盖了前两条，漏掉的 `table` 与 `.ant-table-header` 就是用户还看得见那两个圆角的
+     * 原因。这一格改掉，那七八条一起变成 0。
+     *
+     * **只动表格这一格**：`borderRadiusLG` 是整套浮层的大圆角，拍平它会波及
+     * Modal / Dropdown / Card / Popover。
+     */
+    Table: {
+      headerBorderRadius: 0,
     },
     Segmented: {
       itemSelectedBg: surface.muted,

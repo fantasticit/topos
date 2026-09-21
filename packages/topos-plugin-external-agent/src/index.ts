@@ -1,6 +1,7 @@
 export * from './ports.js';
 export * from './config.js';
 export * from './check.js';
+export { createExternalAdapters } from './adapters.js';
 export * from './task-types.js';
 export * from './task-manager.js';
 export * from './task-journal.js';

@@ -42,17 +42,29 @@ export function ArtifactShelf(props: {
           onCloseSidePreview={props.onCloseSidePreview}
         />
       )}
-      {split.others.map((row) => (
-        <ArtifactRow
-          key={row.id}
-          row={row}
-          onOpenLibrary={props.onOpenLibrary}
-          onOpenArtifact={props.onOpenArtifact}
-          onRetrieve={props.onRetrieve}
-          sidePreviewId={props.sidePreviewId}
-          onCloseSidePreview={props.onCloseSidePreview}
-        />
-      ))}
+      {/*
+       * **附件另起一行**：图片网格与文件行此前挤在同一条会折行的横向流里，
+       * 屏幕上读成「两张图旁边吊着一个文件」。它们不是同一类东西——图是要看的，
+       * 文件行是入口——所以各占一行，由这一层的单列栈决定，不靠折行碰运气。
+       *
+       * 这一批**自己仍旧可以并排折行**：同一轮交付好几个文件时，一个一行会把
+       * 模型说的话挤出屏幕（`artifact-overflow` 那条用例守的正是这件事）。
+       */}
+      {split.others.length === 0 ? null : (
+        <div className={styles.artifactFiles ?? ''} data-artifact-files="true">
+          {split.others.map((row) => (
+            <ArtifactRow
+              key={row.id}
+              row={row}
+              onOpenLibrary={props.onOpenLibrary}
+              onOpenArtifact={props.onOpenArtifact}
+              onRetrieve={props.onRetrieve}
+              sidePreviewId={props.sidePreviewId}
+              onCloseSidePreview={props.onCloseSidePreview}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

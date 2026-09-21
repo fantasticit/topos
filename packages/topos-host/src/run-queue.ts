@@ -23,11 +23,17 @@ import type { QueuedInput, QueuedItem, SessionPhase } from './types.js';
 
 /** 控制面队列快照显式列白名单，内部文件副本和授权参数不出宿主。 */
 export function publicQueueItems(
-  inputs: readonly Pick<QueuedInput, 'id' | 'text' | 'at' | 'externalProject'>[],
+  inputs: readonly {
+    readonly id: string;
+    readonly text: string;
+    readonly sourceText?: string | undefined;
+    readonly at: number;
+    readonly externalProject?: string | undefined;
+  }[],
 ): QueuedItem[] {
-  return inputs.map(({ id, text, at, externalProject }) => ({
+  return inputs.map(({ id, text, sourceText, at, externalProject }) => ({
     id,
-    text,
+    text: sourceText ?? text,
     at,
     ...(externalProject === undefined ? {} : { externalProject }),
   }));

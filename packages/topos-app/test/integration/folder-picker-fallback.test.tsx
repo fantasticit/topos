@@ -119,7 +119,7 @@ describe('目录选择的降级路', () => {
  * `canPickFolderPath` 说了算，而浏览器里它恒为假，于是那个按钮**根本不出现**——
  * 而"这个能力没做"与"按钮没接上"在屏幕上不可分辨。
  *
- * 夹具照抄 `agent-collaboration-settings-wire.test.tsx` 里原生那条的那一份，**只去掉
+ * 夹具照抄 `agent-collaboration-wire.test.tsx` 里原生那条的那一份，**只去掉
  * 壳注入的 `__TOPOS_PICK_FOLDER`**：那一处差别正是浏览器与桌面壳的全部差别。
  */
 function collaborationHost() {
@@ -152,18 +152,28 @@ function collaborationHost() {
           requires: [],
           packageName: '@topos/plugin-team',
         },
+        // 运行时表读的是它那份配置（`topos-agent-runtime` D3），少了它那张表只剩内置。
+        {
+          id: 'external-agent',
+          enabled: true,
+          selfEnabled: true,
+          requires: [],
+          packageName: '@topos/app',
+        },
       ];
     }
-    if (method === 'agent.local.discover') {
+    if (method === 'external-agent.list') {
       return {
-        candidates: [
+        profiles: [
           {
-            provider: 'claude-code',
+            id: 'claude',
+            name: 'Claude Code',
+            provider: 'claude',
             command: '/opt/bin/claude',
-            displayName: 'Claude Code',
-            version: '2.1.266',
+            enabled: true,
           },
         ],
+        checks: [],
       };
     }
     return call(method, params);
@@ -181,7 +191,6 @@ it('浏览器里没有原生选择器，Agent 表单上的工作目录仍然点�
     />,
   );
 
-  await user.click(await screen.findByRole('button', { name: 'Agent' }));
   await user.click(await screen.findByRole('button', { name: /添加 Agent/ }));
   await user.click(await screen.findByRole('combobox', { name: '运行时' }));
   await waitFor(() =>
@@ -189,7 +198,7 @@ it('浏览器里没有原生选择器，Agent 表单上的工作目录仍然点�
   );
   const option = [
     ...document.querySelectorAll<HTMLElement>('.ant-select-item-option-content'),
-  ].find((one) => /本机 Claude Code/.test(one.textContent ?? ''));
+  ].find((one) => /Claude Code/.test(one.textContent ?? ''));
   await user.click(option as HTMLElement);
 
   await user.click(await screen.findByRole('button', { name: '选择工作目录' }));

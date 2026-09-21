@@ -1,4 +1,5 @@
 import { JsonLines } from '../json-lines.js';
+import { failureDetail } from './provider-error.js';
 import type {
   ExternalAccess,
   ProcessSupervisor,
@@ -153,6 +154,7 @@ async function runCodex(
   const rpc = new JsonRpc((method, params) => events.receive(method, params));
   const parser = new JsonLines((raw) => rpc.receive(raw));
   const stderr = new TextDecoder();
+  let diagnostics = '';
   const child = await supervisor.launch({
     command: turn.profile.command,
     // stdio 是 app-server 的跨版本缺省；不依赖较新版本才公开的 `--listen` 参数。
@@ -172,9 +174,11 @@ async function runCodex(
       }
     },
     stderr(bytes) {
+      const text = stderr.decode(bytes, { stream: true });
+      diagnostics = `${diagnostics}${text}`.slice(-8192);
       delivery.emit({
         kind: 'observation',
-        data: { stderr: stderr.decode(bytes, { stream: true }) },
+        data: { stderr: text },
       });
     },
   });
@@ -183,7 +187,8 @@ async function runCodex(
   let cancelling: Promise<unknown> | undefined;
   void child.exited.then((exit) => {
     if (!stopping && (!events.finished || exit.code !== 0 || exit.error !== undefined)) {
-      events.error = exit.error ?? `外部程序在轮次结束前退出（${String(exit.code)}）。`;
+      events.error ??=
+        exit.error ?? (diagnostics.trim() || `外部程序在轮次结束前退出（${String(exit.code)}）。`);
       rpc.close(new Error(events.error));
       events.finish('failed');
     }
@@ -218,6 +223,7 @@ async function runCodex(
     await child.stop();
     const rest = stderr.decode();
     if (rest !== '') {
+      diagnostics = `${diagnostics}${rest}`.slice(-8192);
       delivery.emit({ kind: 'observation', data: { stderr: rest } });
     }
   }
@@ -225,6 +231,22 @@ async function runCodex(
     status = 'cancelled';
   } else if (events.error !== undefined) {
     status = 'failed';
+  }
+  return finishCodex(delivery, events, status, diagnostics);
+}
+
+async function finishCodex(
+  delivery: EventDelivery,
+  events: CodexEvents,
+  status: ProviderResult['status'],
+  diagnostics: string,
+): Promise<ProviderResult> {
+  if (status === 'failed') {
+    events.error = failureDetail(
+      events.error,
+      diagnostics,
+      'Codex 未返回成功结果，请检查程序版本与登录状态后重试。',
+    );
   }
   if (events.error !== undefined) {
     delivery.emit({ kind: 'error', message: events.error });

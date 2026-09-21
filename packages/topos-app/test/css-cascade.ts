@@ -68,6 +68,32 @@ function declarationsOf(body: string): readonly { property: string; value: strin
   });
 }
 
+/**
+ * 按**顶层**逗号拆选择器列表。
+ *
+ * 直接 `split(',')` 会把 `:is(.a, .b)` 拆成 `:is(.a` 与 `.b)`——两条都不是合法选择器，
+ * 交给 `Element.matches()` 当场抛 `SyntaxError`。这不是纸上推演，是
+ * `shared/theme/overlay-motion.test.ts` 撞出来的。
+ */
+function splitTopLevel(list: string): readonly string[] {
+  const pieces: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let at = 0; at < list.length; at += 1) {
+    const ch = list[at];
+    if (ch === '(') {
+      depth += 1;
+    } else if (ch === ')') {
+      depth -= 1;
+    } else if (ch === ',' && depth === 0) {
+      pieces.push(list.slice(start, at));
+      start = at + 1;
+    }
+  }
+  pieces.push(list.slice(start));
+  return pieces;
+}
+
 /** 找到与 `open` 位置那个 `{` 配对的 `}`。 */
 function matchingBrace(css: string, open: number): number {
   let depth = 0;
@@ -128,7 +154,7 @@ export function parseCss(source: string): ParsedCss {
           media: [...frame.media, prelude.slice('@media'.length).trim()],
         });
       } else if (!prelude.startsWith('@')) {
-        for (const selector of prelude.split(',')) {
+        for (const selector of splitTopLevel(prelude)) {
           const trimmed = selector.trim().replace(/\s+/g, ' ');
           if (trimmed === '') {
             continue;

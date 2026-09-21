@@ -1,5 +1,5 @@
 /**
- * **接线检查：专家与专家团真的从 `App` 走到了屏幕，也真的走回了宿主。**
+ * **接线检查：Agent 与 Agent 小队真的从 `App` 走到了屏幕，也真的走回了宿主。**
  *
  * 这一档是补的，不是原本就有的——补它的原因是一次实测：`use-summon` / 目录页 /
  * `/` 那三层各自都有用例、各自全绿，而 `App.tsx` 里那一行 `summon={summon}` 被摘掉
@@ -57,6 +57,20 @@ const DESIGNER = {
 function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost {
   const answers: Record<string, unknown> = {
     'workspace.list': [{ id: 'main', name: 'main' }],
+    /*
+     * **「智能体」那一屏由 `team` 这块能力点亮。** 目录搬过去之后
+     * （`topos-agent-ia` 第 4 步），不给这一行的话整屏 `return null`，
+     * 而这条用例会把"能力没开"误读成"接线断了"。
+     */
+    'capability.list': [
+      {
+        id: 'team',
+        enabled: true,
+        selfEnabled: true,
+        requires: [],
+        packageName: '@topos/plugin-team',
+      },
+    ],
     ...rows,
   };
   const original = host.call.bind(host);
@@ -68,12 +82,16 @@ function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost
 }
 
 /**
- * 切到「专家」那一页签。**按 `data-node-key` 定位，不按标签文案**——文案改一个字
- * 就该由文案自己的用例去管，不该让接线用例跟着红。
+ * 走到「智能体 → Agent」那一屏。
+ *
+ * **目录搬家了**：它从前是「插件」页上的一个页签，现在由宿主渲染、经
+ * `SurfaceContext.agentCatalogSlot` 交给这一屏（`topos-agent-ia` 第 4 步）。
+ * 这条用例断的仍是同一段线——宿主报上来的那位有没有真的被摆到屏幕上。
+ *
+ * 缺省视图就是「Agent」，因此这里只等卡片，不点任何东西。
  */
-async function openExpertsTab(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await waitUntil(() => document.querySelector('[data-node-key="summon-experts"]') !== null);
-  await user.click(document.querySelector('[data-node-key="summon-experts"]')!);
+async function openAgentCatalog(): Promise<void> {
+  await waitUntil(() => document.querySelector('[data-summon-card="ui-designer"]') !== null);
 }
 
 function hostWithDesigner(): FakeHost {
@@ -84,23 +102,21 @@ function hostWithDesigner(): FakeHost {
   });
 }
 
-describe('专家与专家团接到了宿主上', () => {
+describe('Agent 与 Agent 小队接到了宿主上', () => {
   it('起手就问 summon.list——不问的话目录页永远是空的', async () => {
     const host = hostWithDesigner();
-    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
+    render(<App bridge={host} initial={{ ...initialState(), route: 'agent-collaboration' }} />);
 
     await waitUntil(() => host.calls.some((one) => one.method === 'summon.list'));
 
     expect(host.calls.filter((one) => one.method === 'summon.list').length).toBeGreaterThan(0);
   });
 
-  it('宿主报上来的那位真出现在插件页里——取回来了不等于摆上去了', async () => {
-    const user = userEvent.setup();
+  it('宿主报上来的那位真出现在「智能体」页里——取回来了不等于摆上去了', async () => {
     const host = hostWithDesigner();
-    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
+    render(<App bridge={host} initial={{ ...initialState(), route: 'agent-collaboration' }} />);
 
-    await openExpertsTab(user);
-    await waitUntil(() => document.querySelector('[data-summon-card="ui-designer"]') !== null);
+    await openAgentCatalog();
 
     expect(document.querySelector('[data-summon-card="ui-designer"]')).not.toBeNull();
   });
@@ -118,11 +134,10 @@ describe('专家与专家团接到了宿主上', () => {
     render(
       <App
         bridge={host}
-        initial={{ ...initialState(), route: 'expert-skills', currentSessionId: 's1' }}
+        initial={{ ...initialState(), route: 'agent-collaboration', currentSessionId: 's1' }}
       />,
     );
-    await openExpertsTab(user);
-    await waitUntil(() => document.querySelector('[data-summon-card="ui-designer"]') !== null);
+    await openAgentCatalog();
 
     await user.click(document.querySelector('[data-summon-card="ui-designer"]')!);
     await waitUntil(() => document.querySelector('[data-summon-do="ui-designer"]') !== null);

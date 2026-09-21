@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>智能体页改为标题 + 页签 UX 初稿</title>
+    <style>
+      :root {
+        --bg: #f6f7f9; --panel: #ffffff; --fg: #16181d; --muted: #6b7280;
+        --border: #e3e5ea; --tone-blue: #2f6feb; --tone-blue-soft: #eaf1fe;
+        --space-tab-body: 20px;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--fg);
+        font: 13px/1.5 -apple-system, 'PingFang SC', sans-serif; }
+      .page { padding: 26px 30px; }
+      h1 { margin: 0 0 14px; font-size: 22px; }
+      .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--border); }
+      .tab { display: flex; align-items: center; gap: 6px; padding: 0 0 10px;
+        color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+      .tab[data-active] { color: var(--fg); border-bottom-color: var(--fg); font-weight: 600; }
+      .tab .n { color: var(--muted); font-weight: 400; }
+      .head { display: flex; align-items: flex-start; justify-content: space-between; }
+      .btn { padding: 8px 15px; border: 1px solid #16181d; border-radius: 9px;
+        background: #16181d; color: #fff; }
+      .body { margin-top: var(--space-tab-body); }
+      .lead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+      .lead strong { font-size: 13px; }
+      .lead span { color: var(--muted); font-size: 12px; }
+      .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+      .chip { padding: 4px 11px; border-radius: 8px; color: var(--muted); font-size: 12px; }
+      .chip[data-on] { background: var(--tone-blue-soft); color: var(--tone-blue); font-weight: 500; }
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+      .card { background: var(--panel); border: 1px solid var(--border);
+        border-radius: 12px; padding: 15px; }
+      .card .top { display: flex; gap: 11px; align-items: center; margin-bottom: 11px; }
+      .face { width: 40px; height: 40px; border-radius: 12px; flex: none;
+        background: linear-gradient(135deg, #dbe6fb, #c7d8f7); display: grid;
+        place-items: center; color: #3b5a92; font-weight: 700; }
+      .card .role { color: var(--muted); font-size: 12px; }
+      .card .desc { color: var(--muted); min-height: 38px; margin-bottom: 10px; }
+      .tagrow { display: flex; flex-wrap: wrap; gap: 6px; }
+      .tag { padding: 2px 9px; border-radius: 999px; font-size: 12px;
+        background: var(--tone-blue-soft); color: var(--tone-blue); }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="page" id="agents" hidden>
+      <!-- 与「插件」同一套：标题 + 横向页签；右侧动作与标题齐平 -->
+      <div class="head">
+        <div style="flex: 1">
+          <h1>智能体</h1>
+          <div class="tabs">
+            <span class="tab" data-active>🤖 Agent <span class="n">22</span></span>
+            <span class="tab">👥 Agent 小队 <span class="n">10</span></span>
+            <span class="tab">☁️ Agent 运行时</span>
+          </div>
+        </div>
+        <span class="btn">＋ 添加 Agent</span>
+      </div>
+      <div class="body">
+        <div class="lead">
+          <strong>随应用提供</strong>
+          <span>点开可查看能力并直接开一件任务</span>
+        </div>
+        <div class="filters">
+          <span class="chip" data-on>全部</span><span class="chip">工程 7</span>
+          <span class="chip">内容与创意 1</span><span class="chip">数据与 AI 1</span>
+          <span class="chip">产品与设计 3</span><span class="chip">项目与质量 3</span>
+          <span class="chip">金融与投资 1</span><span class="chip">行业咨询 1</span>
+          <span class="chip">运营与人力 2</span><span class="chip">工具 1</span>
+        </div>
+        <div class="grid">
+          <div class="card"><div class="top"><div class="face">磐</div><div><strong>磐石石</strong><div class="role">后端架构师</div></div></div><div class="desc">深耕分布式系统和高并发架构，擅长将复杂业务转化为优雅技术方案</div><div class="tagrow"><span class="tag">后端架构</span><span class="tag">微服务</span></div></div>
+          <div class="card"><div class="top"><div class="face" style="background: linear-gradient(135deg,#fde8e0,#f6d0c2); color: #94523a">文</div><div><strong>文爆爆</strong><div class="role">内容创作专家</div></div></div><div class="desc">擅长创作引人入胜的多平台内容，让品牌故事触达目标受众</div><div class="tagrow"><span class="tag">内容策略</span><span class="tag">品牌叙事</span></div></div>
+          <div class="card"><div class="top"><div class="face" style="background: linear-gradient(135deg,#dff0e6,#c4e5d3); color: #2b6b4a">数</div><div><strong>数妙妙</strong><div class="role">数据分析报告师</div></div></div><div class="desc">将复杂数据转化为战略洞察，提供指标诊断、KPI 框架设计与决策报告</div><div class="tagrow"><span class="tag">数据分析</span><span class="tag">KPI报告</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="runtime" hidden>
+      <div class="head">
+        <div style="flex: 1">
+          <h1>智能体</h1>
+          <div class="tabs">
+            <span class="tab">🤖 Agent <span class="n">22</span></span>
+            <span class="tab">👥 Agent 小队 <span class="n">10</span></span>
+            <span class="tab" data-active>☁️ Agent 运行时</span>
+          </div>
+        </div>
+        <span class="btn">＋ 接入远程</span>
+      </div>
+      <div class="body">
+        <div class="lead">
+          <strong>本机与远程的执行环境</strong>
+          <span>任务交给这里的运行时执行，它带自己的工具与登录状态</span>
+        </div>
+        <div class="grid">
+          <div class="card"><div class="top"><div class="face" style="background: #f1f2f4; color: #6b7280">C</div><div><strong>Claude Code</strong><div class="role">/Users/…/.local/bin/claude</div></div></div><div class="desc">已就绪 · 2.1.269</div></div>
+          <div class="card"><div class="top"><div class="face" style="background: #f1f2f4; color: #6b7280">X</div><div><strong>Codex</strong><div class="role">/Applications/ChatGPT.app/…/codex</div></div></div><div class="desc">已就绪 · 0.154.0</div></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const screen = new URLSearchParams(location.search).get('screen') ?? 'agents';
+      document.getElementById(screen).hidden = false;
+    </script>
+  </body>
+</html>

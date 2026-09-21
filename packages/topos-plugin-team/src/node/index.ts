@@ -14,12 +14,20 @@ export {
   type AgentProfileSource,
   type NodeAgentProfileSourceOptions,
 } from './agent-profile-source.js';
-export {
-  discoverLocalAgents,
-  type LocalAgentCandidate,
-  type LocalAgentDiscoveryOptions,
-} from './local-agent-discovery.js';
 export { probeA2aAgent, type A2aAgentCard, type A2aFetcher } from './a2a-agent.js';
+
+/*
+ * ## `discoverLocalAgents()` 已退役
+ *
+ * 它扫 `PATH`、`~/.local/bin`、`~/.nvm/versions/node/*` 与 macOS 上的 ChatGPT.app，
+ * 逐个跑一次 `--version`，用来填「创建 Agent」那张运行时表。
+ *
+ * 退役的理由不是它不管用，是**「哪些运行时可用」不该有两个主人**
+ * （`topos-agent-runtime` D4）：用户在「Agent 运行时」那一档把 Codex 的路径改到另一个
+ * 版本，这次扫描仍会把 `PATH` 上那个旧的列出来，而两条都叫「本机 Codex」——一个说不清
+ * 哪条作数的列表，比一条都没有更糟。同一件事的 `--version` 探测现在只剩一处，
+ * 在 `@topos/plugin-external-agent` 的 `check.ts`。
+ */
 
 /*
  * ## `createBuiltinTeams()` 与 `assets/teams/` 已退役

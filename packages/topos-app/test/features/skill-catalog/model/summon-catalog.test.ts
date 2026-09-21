@@ -93,6 +93,33 @@ describe('后端今天那份最小形状', () => {
     expect(catalog.experts[0]?.skills).toEqual([]);
   });
 
+  /**
+   * **「试试这样问我」在 `teams` 那一栏里也到得了卡片上。**
+   *
+   * 这一栏此前只有专家那一路给得出（宿主对 `TEAM.md` 的团恒发空表），于是
+   * 「团队卡上永远没有开场白」看起来像是界面的决定。宿主那一侧接上之后，
+   * 这条钉的是**本层对两栏一视同仁**——`bucketOf` 换成只给 `experts` 读这一栏时，
+   * 这一条当场红，而界面上只是那一节不画，没有任何一处会报错。
+   */
+  it('teams 那一栏里的 quickPrompts 照样读得到卡片上', () => {
+    const catalog = asSummonCatalog({
+      experts: [],
+      teams: [
+        {
+          kind: 'team',
+          id: 'guided',
+          lead: 'planner',
+          members: [],
+          skills: [],
+          source: 'team-md',
+          quickPrompts: ['帮我评审这次变更', '看看有没有阻断项'],
+        },
+      ],
+    });
+
+    expect(catalog.teams[0]?.quickPrompts).toEqual(['帮我评审这次变更', '看看有没有阻断项']);
+  });
+
   it('`kind` 以外层那一栏为准——一条声明成 team 的数据摆在 experts 里会让召唤发错 kind', () => {
     const catalog = asSummonCatalog({ experts: [], teams: [{ kind: 'expert', id: 'mislabeled' }] });
 
@@ -273,7 +300,7 @@ describe('团队成员名单', () => {
               id: 'developer',
               expert: 'slide-developer',
               role: 'member',
-              execution: { kind: 'local-cli', provider: 'claude-code' },
+              execution: { kind: 'local-cli', provider: 'claude' },
             },
           ],
         },
@@ -284,7 +311,7 @@ describe('团队成员名单', () => {
     expect(developer?.expert).toBe('slide-developer');
     expect(developer?.execution).toEqual({
       kind: 'local-cli',
-      provider: 'claude-code',
+      provider: 'claude',
     });
   });
 

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>创建表单收进弹窗 UX 初稿</title>
+    <style>
+      :root {
+        --bg: #f6f7f9; --panel: #fff; --fg: #16181d; --muted: #6b7280;
+        --border: #e3e5ea; --tone-blue: #2f6feb; --tone-blue-soft: #eaf1fe; --gap: 16px;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--fg);
+        font: 13px/1.5 -apple-system, 'PingFang SC', sans-serif; }
+      .page { padding: 24px 34px; position: relative; min-height: 100vh; }
+      h1 { margin: 0 0 8px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+      .tabs { display: flex; align-items: center; gap: 22px; border-bottom: 1px solid var(--border); }
+      .tab { padding: 0 0 10px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+      .tab[data-active] { color: var(--fg); border-bottom-color: var(--fg); font-weight: 600; }
+      .tabs .spacer { flex: 1; }
+      .btn { padding: 7px 14px; border: 1px solid #16181d; border-radius: 9px; background: #16181d; color: #fff; }
+      .btn.ghost { background: #fff; color: var(--fg); border-color: var(--border); }
+      .body { margin-top: var(--gap); display: flex; flex-direction: column; gap: var(--gap); }
+      .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip { padding: 4px 11px; border-radius: 8px; color: var(--muted); font-size: 12px; }
+      .chip[data-on] { background: var(--tone-blue-soft); color: var(--tone-blue); font-weight: 500; }
+      .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+      .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+      .card .top { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+      .face { width: 38px; height: 38px; border-radius: 11px; flex: none; display: grid; place-items: center;
+        background: linear-gradient(135deg,#dbe6fb,#c7d8f7); color: #3b5a92; font-weight: 700; }
+      .role { color: var(--muted); font-size: 12px; }
+      .desc { color: var(--muted); min-height: 34px; font-size: 12px; }
+      .tagrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .tag { padding: 2px 9px; border-radius: 999px; font-size: 12px; background: var(--tone-blue-soft); color: var(--tone-blue); }
+      .mine { border-color: #cfd8ea; }
+      /* 弹窗 */
+      .mask { position: absolute; inset: 0; background: rgba(12,14,18,.45); }
+      .modal { position: absolute; left: 50%; top: 34px; transform: translateX(-50%);
+        width: 860px; max-height: calc(100vh - 68px); background: var(--panel);
+        border-radius: 16px; display: flex; flex-direction: column; overflow: hidden;
+        box-shadow: 0 24px 60px rgba(12,14,18,.22); }
+      .mhead { padding: 18px 22px 14px; border-bottom: 1px solid var(--border); }
+      .mhead h2 { margin: 0; font-size: 17px; }
+      .mhead p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+      .mbody { padding: 18px 22px; overflow: auto; display: grid; grid-template-columns: 1fr 260px; gap: 24px; }
+      .mfoot { padding: 12px 22px; border-top: 1px solid var(--border);
+        display: flex; justify-content: flex-end; gap: 8px; }
+      label { display: block; margin-bottom: 14px; font-weight: 600; }
+      .box { display: block; width: 100%; margin-top: 6px; padding: 6px 10px; border: 1px solid var(--border);
+        border-radius: 7px; min-height: 30px; font-weight: 400; color: var(--muted); }
+      .identity { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+      .identity .face { width: 52px; height: 52px; border-radius: 13px; }
+      .link { color: var(--tone-blue); font-size: 12px; font-weight: 500; }
+      small { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; }
+      h3 { margin: 0 0 10px; font-size: 13px; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <h1>智能体</h1>
+      <div class="tabs">
+        <span class="tab" data-active>Agent 24</span>
+        <span class="tab">Agent 小队 10</span>
+        <span class="tab">Agent 运行时</span>
+        <span class="spacer"></span>
+        <span class="btn">＋ 添加 Agent</span>
+      </div>
+      <div class="body">
+        <!-- 一片网格，不再分「随应用提供 / 本工作区」两节 -->
+        <div class="filters">
+          <span class="chip" data-on>全部</span><span class="chip">工程 7</span>
+          <span class="chip">内容与创意 1</span><span class="chip">数据与 AI 1</span>
+          <span class="chip">产品与设计 3</span><span class="chip">项目与质量 3</span>
+        </div>
+        <div class="grid">
+          <div class="card mine"><div class="top"><div class="face">后</div><div><strong>后端架构师</strong><div class="role">自建</div></div></div><div class="desc">深耕分布式系统和高并发架构</div><div class="tagrow"><span class="tag">后端架构</span></div></div>
+          <div class="card"><div class="top"><div class="face" style="background:linear-gradient(135deg,#e7dcf7,#d6c6ef);color:#5b4585">理</div><div><strong>理文文</strong><div class="role">文档处理专家</div></div></div><div class="desc">Excel、Word、PPT 与 PDF 的创建与转换</div><div class="tagrow"><span class="tag">文档处理</span></div></div>
+          <div class="card"><div class="top"><div class="face" style="background:linear-gradient(135deg,#dff0e6,#c4e5d3);color:#2b6b4a">数</div><div><strong>数妙妙</strong><div class="role">数据分析报告师</div></div></div><div class="desc">把复杂数据转成战略洞察</div><div class="tagrow"><span class="tag">数据分析</span></div></div>
+          <div class="card"><div class="top"><div class="face" style="background:linear-gradient(135deg,#fde8e0,#f6d0c2);color:#94523a">文</div><div><strong>文爆爆</strong><div class="role">内容创作专家</div></div></div><div class="desc">多平台内容创作</div><div class="tagrow"><span class="tag">内容策略</span></div></div>
+        </div>
+      </div>
+      <div class="mask" id="mask" hidden></div>
+      <div class="modal" id="modal" hidden>
+        <div class="mhead">
+          <h2>自定义 Agent</h2>
+          <p>角色描述决定何时应指派给它，行为指令决定它如何完成工作。</p>
+        </div>
+        <div class="mbody">
+          <div>
+            <div class="identity">
+              <div class="face">后</div>
+              <div style="flex:1">
+                <label style="margin:0">显示名称<span class="box" style="color:var(--fg)">后端架构师</span></label>
+                <div style="margin-top:8px"><span class="link">上传头像</span></div>
+                <small>PNG / JPEG / WebP，不超过 512 KB</small>
+              </div>
+            </div>
+            <label>主要职责<span class="box">一句话说明何时该指派给它</span></label>
+            <label>行为指令<span class="box" style="min-height:84px"></span></label>
+            <label>运行时<span class="box" style="color:var(--fg)">Claude Code · claude</span>
+              <small>任务交给这个运行时执行，它带自己的工具与登录状态。</small></label>
+            <label style="margin-bottom:0">工作目录<span class="box">留空即工作区根目录</span></label>
+          </div>
+          <div>
+            <h3>工具与权限</h3>
+            <div class="box" style="min-height:130px"></div>
+            <h3 style="margin-top:18px">目录展示</h3>
+            <label style="margin-bottom:0">擅长领域<span class="box" style="min-height:32px"></span></label>
+          </div>
+        </div>
+        <div class="mfoot">
+          <span class="btn ghost">取消</span><span class="btn">保存 Agent</span>
+        </div>
+      </div>
+    </div>
+    <script>
+      if (new URLSearchParams(location.search).get('screen') === 'modal') {
+        document.getElementById('mask').hidden = false;
+        document.getElementById('modal').hidden = false;
+      }
+    </script>
+  </body>
+</html>

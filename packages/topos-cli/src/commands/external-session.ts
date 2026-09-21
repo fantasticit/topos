@@ -303,7 +303,7 @@ async function resolveBinding(
       (item) => item.id === options.agent && item.enabled,
     );
     if (profile === undefined) {
-      throw new Error('指定的外部 Agent 不存在或已停用。');
+      throw new Error('指定的 Agent 运行时不存在或已停用。');
     }
     binding = {
       userId: runtime.manager.options.userId,

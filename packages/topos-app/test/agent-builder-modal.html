@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>创建表单弹窗实测</title>
+    <!--
+      **入场/离场动画在这张夹具上关掉。**
+
+      要量的是「谁滚、谁钉住」，那是布局问题；而 antd 的弹窗入场是一段 `scale()`，
+      动画途中量到的位移是缩放出来的，不是滚出来的。实测吃过两次：一次量到弹窗高
+      114.4 = 572 × 0.2（动画第一帧），一次量到动作条"移动"了 409.6px。
+
+      **不靠"等它结束"的轮询**：rc-motion 是在挂载后的下一帧才补上动画类，
+      在那之前元素没有 transform，任何"此刻有没有 transform"的判据都会当场成立、
+      随后动画才开始——两次假绿都出在这里。关掉它，race 从根上没有了。
+    -->
+    <style>
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.001ms !important;
+        animation-delay: 0ms !important;
+        transition-duration: 0.001ms !important;
+        transition-delay: 0ms !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./agent-builder-modal.fixture.tsx"></script>
+  </body>
+</html>

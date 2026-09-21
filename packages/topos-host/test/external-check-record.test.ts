@@ -39,6 +39,13 @@ it('检查过的结论连同观测时刻落进配置，重新列出时仍在', a
     const before = (await handleExternalAgent(host, 'external-agent.list', {})) as ListedConfig;
     expect(before.checks).toEqual([]);
 
+    /*
+     * **档案 id 从清单里取，不写死。**
+     *
+     * 这里原本写死 `'gemini'`，而缺省档案表后来把它换成了 `antigravity`
+     * （接入 Antigravity CLI 那一笔），于是这条用例在 main 上一直红着——它守的是
+     * 「检查结论落不落盘」，与具体哪一家无关，写死一个名字只是给自己埋了一颗雷。
+     */
     const target = before.profiles[0]?.id;
     expect(target, '缺省档案表是空的，这条用例等于没跑').toBeTypeOf('string');
 

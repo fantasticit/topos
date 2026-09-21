@@ -33,7 +33,7 @@ function portOf(overrides: Partial<ComposerRecipients> = {}): ComposerRecipients
 }
 
 describe('执行 Agent 列表', () => {
-  it('鼠标移到「配置外部 Agent」上时，列表里不再留着一条亮着的行', async () => {
+  it('鼠标移到「配置 Agent 运行时」上时，列表里不再留着一条亮着的行', async () => {
     const onHover = vi.fn();
     render(
       <RecipientOptions
@@ -49,7 +49,7 @@ describe('执行 Agent 列表', () => {
     expect(screen.getByRole('option', { name: /Claude Code/u }).getAttribute('aria-selected')).toBe(
       'true',
     );
-    await user.hover(screen.getByRole('button', { name: '配置外部 Agent' }));
+    await user.hover(screen.getByRole('button', { name: '配置 Agent 运行时' }));
 
     // 撤下的是**下标**，不是某一行的样式：高亮只有一个来源，撤了它列表里就没有亮着的行。
     expect(onHover).toHaveBeenCalledWith(-1);

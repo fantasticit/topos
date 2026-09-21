@@ -1,8 +1,8 @@
+import { geminiArgs } from './arguments.js';
+import { failureDetail } from './provider-error.js';
 import { JsonLines } from '../json-lines.js';
-import { randomUUID } from 'node:crypto';
 import type {
   DuplexProcess,
-  ExternalAccess,
   ProcessExit,
   ProcessSupervisor,
   ProviderAdapter,
@@ -23,13 +23,6 @@ import { errorText, EventDelivery, providerEnvironment } from './shared.js';
  * **不给档位即 `yolo`**：外部 Agent 那条路上用户刚刚亲手授权过这一次，它此前就是这么
  * 跑的——这一行保证那条路一个字节都没变。
  */
-function geminiApproval(access: ExternalAccess | undefined): string {
-  if (access === undefined || access.level === 'full') {
-    return 'yolo';
-  }
-  return access.level === 'workspace-write' ? 'auto_edit' : 'plan';
-}
-
 export function createGeminiAdapter(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
@@ -146,7 +139,11 @@ function geminiResult(
     status = 'completed';
   }
   if (status === 'failed') {
-    error ??= diagnostics.trim() || `Gemini 未返回成功终态（退出码 ${String(exit.code)}）。`;
+    error = failureDetail(
+      error,
+      diagnostics,
+      `Gemini 未返回成功终态（退出码 ${String(exit.code)}）。`,
+    );
   }
   return {
     status,
@@ -154,25 +151,4 @@ function geminiResult(
     ...(events.usage ? { usage: events.usage } : {}),
     ...(error ? { error } : {}),
   };
-}
-
-function geminiArgs(turn: ProviderTurn): string[] {
-  const args = [
-    '--output-format',
-    'stream-json',
-    '--approval-mode',
-    turn.purpose ? 'plan' : geminiApproval(turn.access),
-    '--skip-trust',
-    ...(turn.access?.extraDirs ?? []).flatMap((dir) => ['--include-directories', dir]),
-  ];
-  if (turn.sessionId) {
-    args.push('--resume', turn.sessionId);
-  }
-  if (turn.profile.model) {
-    args.push('--model', turn.profile.model);
-  }
-  if (turn.purpose) {
-    args.push('--allowed-mcp-server-names', `__topos_summary_${randomUUID()}`);
-  }
-  return args;
 }

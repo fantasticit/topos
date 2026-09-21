@@ -118,10 +118,11 @@ model 不导入 React、antd、DOM、网络或 native API。application 可以�
 
 ### 已登记的 feature 间依赖
 
-| 依赖方            | 被依赖方       | 公开接口                                                   | 理由                                                            |
-| ----------------- | -------------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
-| `command-palette` | `conversation` | `UiSession`、`SESSION_PHASE_LABELS`、`relativeSessionTime` | 面板列的就是任务列表那批数据；状态措辞与时间写法各只许有一份    |
-| `command-palette` | `preferences`  | `AppShortcuts`、`shortcutMatches`、`shortcutLabel`         | 面板显示当前键位并认自己的那条绑定；改键仍只在「设置 → 快捷键」 |
+| 依赖方            | 被依赖方        | 公开接口                                                   | 理由                                                                                                                    |
+| ----------------- | --------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `command-palette` | `conversation`  | `UiSession`、`SESSION_PHASE_LABELS`、`relativeSessionTime` | 面板列的就是任务列表那批数据；状态措辞与时间写法各只许有一份                                                            |
+| `command-palette` | `preferences`   | `AppShortcuts`、`shortcutMatches`、`shortcutLabel`         | 面板显示当前键位并认自己的那条绑定；改键仍只在「设置 → 快捷键」                                                         |
+| `external-agent`  | `skill-catalog` | `SummonChip`、`SummonPort`                                 | 绑定外部运行时那一坞也要说得出「这一段带着谁」；显示名的取法与主输入区必须同源（`topos-summoned-external-composer` D2） |
 
 方向单向，无环。面板不反向被任何 feature 依赖：它的每一个动作都以 `PaletteAction`
 交给 `app/composition/WorkspacePalette.tsx` 去翻译，因此 `features/` 里没有一处引用它

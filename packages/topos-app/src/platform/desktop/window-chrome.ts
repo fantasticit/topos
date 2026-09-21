@@ -29,6 +29,38 @@ export type WindowPlatform = 'macos' | 'windows' | 'linux' | 'unknown';
  */
 export const TRAFFIC_LIGHT_INSET_PX = 28;
 
+/**
+ * 整组红绿灯的**右沿**（px，从窗口左边缘算起）。
+ *
+ * 这个数不是从截图上比出来的，也不是抄的社区说法（流传最广的那一版是「圆心
+ * 20 / 40 / 60、半径 6」，右沿 66——比真实值小 3）。**它是问 AppKit 自己要的**：
+ * 建一个标准 `.titled` 窗口，读三颗按钮的 `frame`（macOS 26.6.2）——
+ *
+ *   close        (9, 9, 14, 14)
+ *   miniaturize  (32, 9, 14, 14)
+ *   zoom         (55, 9, 14, 14)
+ *
+ * 于是右沿 = 55 + 14 = 69。**要复核就照这个法子再问一次**（`NSWindow`
+ * `standardWindowButton(_:)` 的 `frame`），别拿尺子量截图。Tauri 的 WebView 里
+ * 1 CSS px = 1 pt，所以这组数可以直接当 CSS 长度用。
+ */
+export const TRAFFIC_LIGHT_GROUP_RIGHT_PX = 69;
+
+/** 侧栏收起后有多宽。没有红绿灯要让的平台用这一档。 */
+export const COLLAPSED_SIDEBAR_PX = 64;
+
+/**
+ * macOS 把标题栏铺进内容之后，收起态侧栏有多宽。
+ *
+ * 用户原话：「收起后宽度比红绿灯还窄或差不多，三颗按钮几乎顶满，很挤。」
+ * 64 确实比 `TRAFFIC_LIGHT_GROUP_RIGHT_PX` 小——最后那颗按钮有 5px 露在侧栏外面。
+ *
+ * 取 78：第一颗灯左边留了 9px，把同样的 9px 补到整组右边（69 + 9），三颗灯于是
+ * 居中落在这条栏里，而不是抵着它的右沿。`window-chrome.test.ts` 钉着它必须大于
+ * 那个右沿——以后 macOS 改了按钮尺寸，改右沿那一个常量就够了。
+ */
+export const COLLAPSED_SIDEBAR_MACOS_PX = 78;
+
 export interface WindowChrome {
   readonly platform: WindowPlatform;
   /** 标题栏由界面接管（内容一直铺到窗口顶部，红绿灯浮在上面）。 */
@@ -37,6 +69,8 @@ export interface WindowChrome {
   readonly customWindowControls: boolean;
   /** 顶部安全区高度；不接管标题栏时是 0。 */
   readonly insetPx: number;
+  /** 侧栏收起后的宽度；只有 macOS 那一档要盖住红绿灯，因此比别处宽。 */
+  readonly collapsedSidebarPx: number;
   /** 滚动条交还给系统画。 */
   readonly nativeScrollbar: boolean;
 }
@@ -78,6 +112,7 @@ export function resolveWindowChrome(env: WindowChromeEnv): WindowChrome {
     overlayTitlebar: macOverlay || customWindowControls,
     customWindowControls,
     insetPx: macOverlay ? TRAFFIC_LIGHT_INSET_PX : 0,
+    collapsedSidebarPx: macOverlay ? COLLAPSED_SIDEBAR_MACOS_PX : COLLAPSED_SIDEBAR_PX,
     nativeScrollbar: platform === 'macos',
   };
 }
@@ -93,6 +128,12 @@ export function applyWindowChrome(root: HTMLElement, chrome: WindowChrome): void
   root.dataset.titlebar = chrome.overlayTitlebar ? 'overlay' : 'system';
   root.dataset.scrollbar = chrome.nativeScrollbar ? 'native' : 'styled';
   root.style.setProperty('--titlebar-inset', `${chrome.insetPx}px`);
+  /*
+   * 收起宽度有**两个**消费者：`AppShell` 拿它当 `Sider` 的 `collapsedWidth`（那是个
+   * 数，CSS 变量喂不进去），紧凑视口下 `.frame` 那条 `padding-left` 拿它当长度。
+   * 两处各写一个字面量的话，改宽之后内容区仍按旧宽度让位，屏幕上没有任何一处报错。
+   */
+  root.style.setProperty('--sidebar-collapsed-w', `${chrome.collapsedSidebarPx}px`);
 }
 
 /** 从真实窗口读一遍环境并落到它的根节点上。产线接线走这一个入口。 */

@@ -788,6 +788,18 @@
 }
 
 /*
+ * **投影走 antd 自己那格变量，不跟它抢 `box-shadow`。**
+ *
+ * 完整论证在 `active-dock.module.css` 同名规则那一段（两枚徽章是同位置同尺寸的同一件
+ * 东西，样式也逐字相同）。一句话：CSS Module 的 `.badge` 是 0-1-0，压不过 antd 写在
+ * `.ant-btn.ant-btn-variant-outlined` 上那条 `box-shadow: var(--ant-btn-shadow)`
+ * （0-2-0，且注入在后）——**这里原先那条 `0 6px 18px` 一次都没上过屏**。
+ */
+.badge:global(.ant-btn.ant-btn-color-default) {
+  --ant-btn-shadow: var(--material-thin-shadow);
+}
+
+/*
  * 收起后那枚徽章。与通用面板那枚同位置同尺寸——两种形态收起来之后长得一样，
  * 用户不必记住"这条会话收起来的是哪一种"。
  */
@@ -809,7 +821,6 @@
   border-radius: var(--radius-pill);
   background: hsl(var(--card));
   color: hsl(var(--foreground));
-  box-shadow: 0 6px 18px hsl(var(--foreground) / 0.1);
   transition:
     width 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
     padding 180ms cubic-bezier(0.2, 0.8, 0.2, 1);

@@ -3,6 +3,7 @@ import { capture } from './node/capture.js';
 import { JsonLines } from './json-lines.js';
 import { JsonRpc } from './providers/json-rpc.js';
 import { errorText, providerEnvironment, record } from './providers/shared.js';
+import { checkExecutionCompatibility, profileCheckTurn } from './compatibility.js';
 
 export type AgentAvailabilityState =
   'not-installed' | 'incompatible' | 'not-authenticated' | 'auth-unknown' | 'ready';
@@ -71,7 +72,7 @@ export async function checkExternalProfile(
     const state = await checks[profile.provider](profile, supervisor, env, cwd);
     return { ...base, version, ...(typeof state === 'string' ? { state } : state) };
   } catch (error) {
-    return { ...base, version, state: 'auth-unknown', detail: errorText(error) };
+    return { ...base, version, state: 'incompatible', detail: errorText(error) };
   }
 }
 
@@ -81,20 +82,13 @@ async function checkClaude(
   env: Readonly<Record<string, string>>,
   cwd: string,
 ): Promise<Pick<AgentAvailability, 'state' | 'detail'>> {
-  const help = await capture(supervisor, profile.command, ['--help'], cwd, env);
-  const flags = help.stdout.toString('utf8');
-  if (
-    help.error !== undefined ||
-    help.code !== 0 ||
-    !flags.includes('--include-partial-messages') ||
-    !flags.includes('--resume')
-  ) {
-    return {
-      state: 'incompatible',
-      detail:
-        help.error ??
-        (help.stderr.toString('utf8').trim() || '程序未提供所需功能，请更新 Claude Code 后重试。'),
-    };
+  const incompatibility = await checkExecutionCompatibility(
+    profileCheckTurn(profile, cwd),
+    supervisor,
+    env,
+  );
+  if (incompatibility !== undefined) {
+    return { state: 'incompatible', detail: incompatibility };
   }
   const auth = await capture(supervisor, profile.command, ['auth', 'status', '--json'], cwd, env);
   if (auth.error !== undefined) {
@@ -139,7 +133,7 @@ async function checkCodex(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
   cwd: string,
-): Promise<AgentAvailabilityState> {
+): Promise<Pick<AgentAvailability, 'state' | 'detail'>> {
   const help = await capture(supervisor, profile.command, ['app-server', '--help'], cwd, env);
   /*
    * `app-server` 本身就是所需能力；`--listen` 是后来才公开的可选传输参数，早期版本默认
@@ -147,10 +141,17 @@ async function checkCodex(
    * 成“不兼容”。真正的兼容性由下面那次 JSON-RPC 握手判断。
    */
   if (help.error !== undefined || help.code !== 0) {
-    return 'incompatible';
+    return {
+      state: 'incompatible',
+      detail:
+        help.error ??
+        (help.stderr.toString('utf8').trim() || '无法启动 Codex 服务，请更新程序后重试。'),
+    };
   }
   const rpc = new JsonRpc(() => undefined);
   const parser = new JsonLines((event) => rpc.receive(event));
+  const decoder = new TextDecoder();
+  let diagnostics = '';
   const child = await supervisor.launch({
     command: profile.command,
     // 新旧 Codex 都以 stdio 作为 app-server 缺省传输，不绑定某一版的可选 flag。
@@ -164,24 +165,38 @@ async function checkCodex(
         rpc.close(new Error(errorText(error)));
       }
     },
-    stderr() {},
+    stderr(bytes) {
+      diagnostics = `${diagnostics}${decoder.decode(bytes, { stream: true })}`.slice(-8192);
+    },
   });
   rpc.child = child;
-  void child.exited.then(() => rpc.close(new Error('外部程序已退出。')));
+  void child.exited.then((exit) =>
+    rpc.close(new Error(exit.error ?? (diagnostics.trim() || '外部程序已退出。'))),
+  );
   try {
     await rpc.request('initialize', { clientInfo: { name: 'topos', version: '0.0.1' } });
     await rpc.notification('initialized');
-    const auth = await rpc.request('account/read', { refreshToken: false });
-    if (auth.account !== null && typeof auth.account === 'object') {
-      return 'ready';
-    }
-    if (auth.requiresOpenaiAuth === false) {
-      return 'ready';
-    }
-    return auth.account === null ? 'not-authenticated' : 'auth-unknown';
+    return await checkCodexAccount(rpc);
   } finally {
     rpc.close(new Error('检测结束。'));
     await child.stop();
+  }
+}
+
+async function checkCodexAccount(
+  rpc: JsonRpc,
+): Promise<Pick<AgentAvailability, 'state' | 'detail'>> {
+  try {
+    const auth = await rpc.request('account/read', { refreshToken: false });
+    if (auth.account !== null && typeof auth.account === 'object') {
+      return { state: 'ready' };
+    }
+    if (auth.requiresOpenaiAuth === false) {
+      return { state: 'ready' };
+    }
+    return { state: auth.account === null ? 'not-authenticated' : 'auth-unknown' };
+  } catch (error) {
+    return { state: 'auth-unknown', detail: errorText(error) };
   }
 }
 
@@ -193,15 +208,9 @@ async function checkGemini(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
   cwd: string,
-): Promise<AgentAvailabilityState> {
-  const result = await capture(supervisor, profile.command, ['--help'], cwd, env);
-  const help = result.stdout.toString('utf8');
-  return result.code === 0 &&
-    ['--output-format', '--resume', '--approval-mode', '--skip-trust'].every((flag) =>
-      help.includes(flag),
-    )
-    ? 'auth-unknown'
-    : 'incompatible';
+): Promise<Pick<AgentAvailability, 'state' | 'detail'>> {
+  const detail = await checkExecutionCompatibility(profileCheckTurn(profile, cwd), supervisor, env);
+  return detail === undefined ? { state: 'auth-unknown' } : { state: 'incompatible', detail };
 }
 
 async function checkAntigravity(
@@ -210,29 +219,11 @@ async function checkAntigravity(
   env: Readonly<Record<string, string>>,
   cwd: string,
 ): Promise<Pick<AgentAvailability, 'state' | 'detail'>> {
-  const result = await capture(supervisor, profile.command, ['--help'], cwd, env);
-  const help = result.stdout.toString('utf8') + result.stderr.toString('utf8');
-  const compatible =
-    result.error === undefined &&
-    result.code === 0 &&
-    [
-      '--input-format',
-      '--output-format',
-      '--conversation',
-      '--dangerously-skip-permissions',
-      '--add-dir',
-      '--model',
-      '--effort',
-    ].every((flag) => help.includes(flag));
-  return compatible
+  const detail = await checkExecutionCompatibility(profileCheckTurn(profile, cwd), supervisor, env);
+  return detail === undefined
     ? {
         state: 'auth-unknown',
         detail: '程序支持所需接口。请在本机运行 agy 完成登录，再发送任务验证连接。',
       }
-    : {
-        state: 'incompatible',
-        detail:
-          result.error ??
-          '程序未提供所需接口。请安装或更新 Antigravity CLI，并将程序路径设为 agy。',
-      };
+    : { state: 'incompatible', detail };
 }

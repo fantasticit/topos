@@ -15,6 +15,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  COLLAPSED_SIDEBAR_MACOS_PX,
+  COLLAPSED_SIDEBAR_PX,
+  TRAFFIC_LIGHT_GROUP_RIGHT_PX,
   TRAFFIC_LIGHT_INSET_PX,
   applyWindowChrome,
   detectPlatform,
@@ -125,5 +128,49 @@ describe('把结论写到根节点上', () => {
       'styled',
     ]);
     expect(root.style.getPropertyValue('--titlebar-inset')).toBe('0px');
+  });
+});
+
+/*
+ * **收起态侧栏要盖得住整组红绿灯。**
+ *
+ * 用户报「macOS 上把侧边栏收起后，三颗按钮几乎顶满，很挤」。红绿灯的几何不是猜的，
+ * 是从 AppKit 自己那里量的（macOS 26.6.2，标准 `.titled` 窗口）：
+ *
+ *   close        frame = (9, 9, 14, 14)
+ *   miniaturize  frame = (32, 9, 14, 14)
+ *   zoom         frame = (55, 9, 14, 14)
+ *
+ * 整组右沿落在 55 + 14 = 69。而收起态侧栏原本 64 宽——**最后那颗按钮有 5pt 露在
+ * 侧栏外面**，这就是「顶满」的来源。
+ */
+describe('收起态侧栏的宽度', () => {
+  it('macOS 的壳里比整组红绿灯更宽，其余平台不跟着变', () => {
+    const mac = resolveWindowChrome({ userAgent: MAC_UA, inTauri: true });
+    const win = resolveWindowChrome({ userAgent: WIN_UA, inTauri: true });
+    const linux = resolveWindowChrome({ userAgent: LINUX_UA, inTauri: true });
+
+    expect(mac.collapsedSidebarPx).toBe(COLLAPSED_SIDEBAR_MACOS_PX);
+    expect(mac.collapsedSidebarPx).toBeGreaterThan(TRAFFIC_LIGHT_GROUP_RIGHT_PX);
+    expect([win.collapsedSidebarPx, linux.collapsedSidebarPx]).toEqual([
+      COLLAPSED_SIDEBAR_PX,
+      COLLAPSED_SIDEBAR_PX,
+    ]);
+  });
+
+  it('浏览器里开发不跟着变——那里没有红绿灯，没有要盖的东西', () => {
+    const chrome = resolveWindowChrome({ userAgent: MAC_UA, inTauri: false });
+
+    expect(chrome.collapsedSidebarPx).toBe(COLLAPSED_SIDEBAR_PX);
+  });
+
+  it('宽度也落到根节点上，紧凑视口那条内边距读的是同一个数', () => {
+    const root = document.createElement('html');
+
+    applyWindowChrome(root, resolveWindowChrome({ userAgent: MAC_UA, inTauri: true }));
+
+    expect(root.style.getPropertyValue('--sidebar-collapsed-w')).toBe(
+      `${COLLAPSED_SIDEBAR_MACOS_PX}px`,
+    );
   });
 });

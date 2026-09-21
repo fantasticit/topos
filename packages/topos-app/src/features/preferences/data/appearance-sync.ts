@@ -283,20 +283,32 @@ function asExtras(row: Record<string, unknown>): Partial<SkinManifest> {
  * 挡它的理由**不是**「整条声明会作废」——实测 Chromium 与 WebKit，`calc(NaN * 100%)`
  * 的计算值是 `0%`，声明照常生效、另一个轴也还活着。理由是**焦点会无声地落到边上**，
  * 而作者填的是别的数。
+ *
+ * **叠加那三格同理，各按各的类型挑**。两个浓度与焦点走同一条数的判据（连 `NaN`
+ * 那道一起）；遮罩颜色多一道 `isChannelHex`——它下游要进 `hexToChannel`，
+ * 那一层只认六位、认不出**直接抛**，而 `applyThemeTokens` 的调用链上一个 `try/catch`
+ * 都没有。这一道与色调那一格是同一类（守「这一层不许炸」），判据本身仍旧问的是
+ * `hexToChannel` 自己那条正则，没有第二份实现。
+ *
+ * **越界仍旧不在这里判**（`maskOpacity: 1.4` 照收）：那是宿主与插件那一层的事，
+ * 收下来之后由 `resolveOverlay` 逐格降级。
  */
 function asComposition(value: unknown): SkinComposition | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined;
   }
   const row = value as Record<string, unknown>;
-  const axis = (key: 'focusX' | 'focusY'): Partial<SkinComposition> => {
+  const number = (key: 'focusX' | 'focusY' | 'maskOpacity' | 'panelOpacity'): object => {
     const raw = row[key];
     return typeof raw === 'number' && Number.isFinite(raw) ? { [key]: raw } : {};
   };
   const picked: SkinComposition = {
-    ...axis('focusX'),
-    ...axis('focusY'),
+    ...number('focusX'),
+    ...number('focusY'),
     ...(row.safeArea === 'none' || row.safeArea === 'left' ? { safeArea: row.safeArea } : {}),
+    ...(isColor(row.maskColor) ? { maskColor: row.maskColor } : {}),
+    ...number('maskOpacity'),
+    ...number('panelOpacity'),
   };
   return Object.keys(picked).length === 0 ? undefined : picked;
 }

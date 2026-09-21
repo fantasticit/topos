@@ -7,13 +7,19 @@ import {
 import type { ToposHost } from './host.js';
 import type { QueuedItem } from './types.js';
 import { externalRuntimeFor } from './external-agent-runtime.js';
+import { prepareExternalInputReferences } from './external-input-references.js';
 import { requiredString, optionalString, optionalStringArray } from './json-rpc.js';
 
-const queues = new WeakMap<ToposHost, Map<string, readonly QueuedItem[]>>();
+type ExternalQueuedItem = QueuedItem & { readonly sourceText?: string };
+const queues = new WeakMap<ToposHost, Map<string, readonly ExternalQueuedItem[]>>();
 export function externalQueueOf(host: ToposHost, sessionId: string) {
   return queues.get(host)?.get(sessionId);
 }
-export function setExternalQueue(host: ToposHost, sessionId: string, items: readonly QueuedItem[]) {
+export function setExternalQueue(
+  host: ToposHost,
+  sessionId: string,
+  items: readonly ExternalQueuedItem[],
+) {
   let sessions = queues.get(host);
   if (sessions === undefined) {
     sessions = new Map();
@@ -83,9 +89,34 @@ export async function externalQueueControl(
   const id = optionalString(params, 'id');
   const ids = optionalStringArray(params, 'ids');
   const text = optionalString(params, 'text');
+  const prepared =
+    action === 'update' && text !== undefined
+      ? await prepareQueueEdit(host, sessionId, binding.workspaceId, text)
+      : undefined;
   return changeExternalQueue(externalRuntimeFor(host).manager, binding.taskId, sessionId, action, {
     ...(id === undefined ? {} : { id }),
     ...(ids === undefined ? {} : { ids }),
-    ...(text === undefined ? {} : { text }),
+    ...queueTextChange(text, prepared),
   });
+}
+
+function queueTextChange(
+  text: string | undefined,
+  prepared: { readonly deliveredText: string; readonly sourceText: string } | undefined,
+): { readonly text?: string; readonly sourceText?: string } {
+  if (prepared !== undefined) {
+    return { text: prepared.deliveredText, sourceText: prepared.sourceText };
+  }
+  return text === undefined ? {} : { text };
+}
+
+async function prepareQueueEdit(
+  host: ToposHost,
+  sessionId: string,
+  workspaceId: string,
+  sourceText: string,
+) {
+  const owner = await externalRuntimeFor(host).openSession(workspaceId, sessionId);
+  const prepared = await prepareExternalInputReferences(owner, sessionId, sourceText, host.userId);
+  return { ...prepared, sourceText };
 }

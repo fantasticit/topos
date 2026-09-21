@@ -53,6 +53,16 @@ export type { MemberRegistryPool };
 export interface BackgroundPool {
   /** 这条会话的那一份。**同一条会话必须拿到同一个实例**，否则两边各记一本账。 */
   of(sessionId: string): BackgroundProcesses;
+  /**
+   * 这条会话**有没有**那一份，没有就是 `undefined`。**只读，绝不新建。**
+   *
+   * 它与 {@link of} 的差别不是省一次分配：控制面那条只读查询
+   * （`background-rpc.ts` 的 `session.background.list`）由界面按秒问，而 `of` 是
+   * "没有就新建"——拿 `of` 去应付它，等于每问一条没跑过后台进程的会话就在宿主里留下
+   * 一条**永不回收**的空记录（`drop` 只在归档时走，而这些会话多半永远不归档）。
+   * 两种实现的返回值一模一样，因此这件事在返回值上看不出来，只能由结构挡住。
+   */
+  peek(sessionId: string): BackgroundProcesses | undefined;
   /** 会话没了：先把它起的每一条收走，再换一份新的。返回**真的收了谁**。 */
   drop(sessionId: string): readonly string[];
   /** 宿主收场：全部收走。留下来的会是没有任何人认得的孤儿进程。 */
@@ -114,6 +124,9 @@ function createBackgroundPool(): BackgroundPool {
       const made = createBackgroundProcesses();
       pools.set(sessionId, made);
       return made;
+    },
+    peek(sessionId: string): BackgroundProcesses | undefined {
+      return pools.get(sessionId);
     },
     drop(sessionId: string): readonly string[] {
       const killed = pools.get(sessionId)?.killAll() ?? [];

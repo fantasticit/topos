@@ -1,7 +1,7 @@
 /**
  * **上一次的检查结论，重新打开这一页还在。**
  *
- * 现场：用户点了检查、结论是通过；第二次打开「插件 → 外部 Agent」，两张卡又都写着
+ * 现场：用户点了检查、结论是通过；第二次打开「插件 → Agent 运行时」，两张卡又都写着
  * 「未检查」。结论从前只活在 `ProfileCard` 的 `useState` 里——组件一卸载就没了。
  *
  * 「这个命令行程序在本机装没装、登没登录」是一件**会过期**的事实，所以这里守的不只是
@@ -37,6 +37,27 @@ function fixture(checks: readonly unknown[]) {
 function timeCell(): Element | null {
   return document.querySelector('[data-checked-at]');
 }
+
+it('修改模型并保存后撤下旧观测，重新检查才显示新结果', async () => {
+  const { port, call } = fixture([{ profileId: 'codex', state: 'ready', checkedAt: CHECKED_AT }]);
+  render(<ExternalAgentCenter port={port} />);
+  await waitFor(() => expect(timeCell()).not.toBeNull());
+  await userEvent.type(screen.getByLabelText('Codex 模型'), 'new-model');
+  expect(timeCell()).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: '保存 Codex 配置' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: '保存 Codex 配置' })).toHaveProperty(
+      'disabled',
+      true,
+    ),
+  );
+  expect(call).toHaveBeenCalledWith('external-agent.upsert', {
+    profile: { ...profile, model: 'new-model' },
+  });
+  expect(timeCell()).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: '检查 Codex 状态' }));
+  await waitFor(() => expect(timeCell()?.getAttribute('data-checked-at')).toBe(String(CHECKED_AT)));
+});
 
 it('打开这一页时直接摆出上一次的检查结论与观测时刻', async () => {
   const { port } = fixture([

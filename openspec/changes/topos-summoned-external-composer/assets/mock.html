@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>召唤外部 Agent 之后的输入区 UX 初稿</title>
+    <style>
+      :root { --bg:#f6f7f9; --panel:#fff; --fg:#16181d; --muted:#6b7280; --border:#e3e5ea;
+        --tone:#2f6feb; --tone-soft:#eaf1fe; --warn:#b4540a; --warn-soft:#fdf1e5; }
+      * { box-sizing: border-box; }
+      body { margin:0; background:var(--bg); color:var(--fg);
+        font:13px/1.6 -apple-system,'PingFang SC',sans-serif; padding:26px 30px; }
+      h2 { margin:0 0 4px; font-size:15px; }
+      p.note { margin:0 0 12px; color:var(--muted); font-size:12px; }
+      .row { display:flex; gap:22px; align-items:flex-start; margin-bottom:26px; }
+      .col { flex:1; }
+      .tagline { display:inline-block; padding:2px 9px; border-radius:6px; font-size:11px;
+        font-weight:600; margin-bottom:8px; }
+      .now { background:#f1f2f4; color:var(--muted); }
+      .bad { background:var(--warn-soft); color:var(--warn); }
+      .good { background:#e6f4ec; color:#17915f; }
+      .composer { background:var(--panel); border:1px solid var(--border); border-radius:16px;
+        padding:12px 14px; box-shadow:0 8px 22px rgba(12,14,18,.06); }
+      .ph { color:#b6bac2; padding:6px 2px 22px; }
+      .bar { display:flex; align-items:center; gap:12px; color:var(--muted); font-size:12px; }
+      .bar .spacer { flex:1; }
+      .chip { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px;
+        background:var(--tone-soft); color:var(--tone); font-weight:600; font-size:12px; }
+      .send { width:26px; height:26px; border-radius:999px; background:#16181d; color:#fff;
+        display:inline-grid; place-items:center; font-size:12px; }
+      .pill { padding:3px 9px; border:1px solid var(--border); border-radius:7px; }
+      .strike { text-decoration:line-through; opacity:.45; }
+      .head { display:flex; align-items:baseline; gap:10px; margin-bottom:6px; }
+      .head strong { font-size:13px; }
+      .head span { color:var(--muted); font-size:12px; }
+      ul { margin:8px 0 0; padding-left:18px; color:var(--muted); font-size:12px; }
+      li { margin-bottom:3px; }
+      code { background:#f1f2f4; padding:1px 5px; border-radius:4px; font-size:11px; }
+      [hidden] { display:none !important; }
+    </style>
+  </head>
+  <body>
+    <div id="compare" hidden>
+      <div class="row">
+        <div class="col">
+          <span class="tagline now">现状 · 召唤之前</span>
+          <div class="composer">
+            <div class="ph">输入任务描述；@ 引用文件，/ 调用技能与 Agent</div>
+            <div class="bar">
+              <span class="chip">🤖 后端架构师</span>
+              <span>＋</span><span>📎</span>
+              <span class="pill">topos ⌄</span><span class="pill">完全访问 ⌄</span>
+              <span class="spacer"></span>
+              <span class="pill">Atria-Dawn-Preview ⌄</span>
+              <span class="send">↑</span>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <span class="tagline bad">现状 · 召唤之后（整条输入区被换掉）</span>
+          <div class="composer">
+            <div class="head"><strong>codex</strong><span>继续外部会话</span></div>
+            <div class="ph">输入外部任务指令</div>
+            <div class="bar">
+              <span>/Users/custw/Documents/code/topos</span>
+              <span class="spacer"></span>
+              <span class="pill" style="background:#16181d;color:#fff;border-color:#16181d">发送</span>
+            </div>
+          </div>
+          <ul>
+            <li><b>召唤芯片没了</b>——屏幕上再也没有一处写着"这条会话带着谁"</li>
+            <li><span class="strike">＋ 附件</span> <span class="strike">@ 引用</span>
+                <span class="strike">/ 技能</span> <span class="strike">工作区</span>
+                <span class="strike">沙箱档位</span> <span class="strike">模型</span>
+                <span class="strike">发送方式</span> 全部消失</li>
+            <li><b>那一行写的是 <code>codex</code></b>——运行时的<b>内部标识</b>，
+                不是这位 Agent 的名字。<code>rules/user-facing-copy.md</code> 明令禁止</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div id="proposal" hidden>
+      <h2>方案：身份留下，只让真的不成立的那几格退场</h2>
+      <p class="note">判据是"这一格在外部运行时上还成不成立"，不是"它属于哪一套输入区"。</p>
+      <div class="row">
+        <div class="col" style="max-width:620px">
+          <span class="tagline good">建议形态</span>
+          <div class="composer">
+            <div class="ph">输入任务描述；@ 引用文件</div>
+            <div class="bar">
+              <span class="chip">🤖 后端架构师 · Claude Code</span>
+              <span>📎</span>
+              <span class="pill">~/code/topos</span>
+              <span class="spacer"></span>
+              <span class="pill">停止当前执行</span>
+              <span class="send">↑</span>
+            </div>
+          </div>
+          <ul>
+            <li><b>召唤芯片留下</b>，并写这一位的<b>显示名</b>；运行时作为后半句附在它后面
+                ——「这是谁」与「它跑在哪」一次说清，不用两处各说一遍</li>
+            <li><b>工作目录留下</b>，但从裸绝对路径收成可读的短形式</li>
+            <li><b>模型 / 沙箱档位 / 工作区</b>退场：它们由这位 Agent 的档案与运行时自己决定，
+                摆在这里点了也不生效——那是"点了没反应的按钮"</li>
+            <li><b>/ 技能</b>退场：技能是 Topos 这一侧装配进提示词的，外部运行时带自己的工具</li>
+            <li><b>＋ / @ 引用</b>保留与否取决于外部会话收不收文件引用，<b>需要核实后再定</b></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const s = new URLSearchParams(location.search).get('screen') ?? 'compare';
+      document.getElementById(s).hidden = false;
+    </script>
+  </body>
+</html>

@@ -1,21 +1,36 @@
 /*
- * **静态 `message` 与静态 `Modal.confirm` 是同一个病**：antd 的静态方法不在 React
- * 上下文里，`ConfigProvider` 的主题算法因此不作用在它们身上。暗色档下的实测形态是
- * 一条白底黑字的提示条浮在深色界面上——归档后那条「已归档，可在「设置 → 已归档任务」
- * 中恢复」正是走这条路，而它停留六秒、还带一枚「撤销」，是这一档里最显眼的浮层。
+ * **「静态方法拿不到主题」这件事已经从根上治掉了**（`@topos/ui` 的 `app-statics.tsx`）：
+ * 提示条现在由挂在 `ConfigProvider` 之内的 `<App>` holder 渲染，底色与文本色由主题
+ * 算法自己给。这里因此**只剩下设计系统自己的两格**：边与影。
  *
- * 修在主题层而不是让每个调用点传一份 `style`：出声的地方会越来越多，而"提示条长什么
- * 样"从来不是某个功能的决定。选择器叠到 0,0,4,0——antd 的规则经 `injectSelectorHash`
- * 展开后只有第一段被包进 `:where()`，其余各段保留完整特异性（详见 `antd-modal.css`
- * 开头那段论证），同级之下运行时注入的样式还总在静态 CSS 之后。
+ * 原来那条规则有四行，另外两行（`background: var(--material-background)` 与
+ * `color: hsl(var(--foreground))`）已经证实是死码——**不是"看起来该没用了"，是量过的**：
+ * 把这两行去掉，在真浏览器里读 `.ant-message-notice` 的计算值，亮暗两档、
+ * 归档提示与 `message.error` 两种形态，`background-color` 与 `color` 四组取值逐位不变
+ * （`colorBgElevated` 本来就等于 `surface.card`，也就是 `--material-background`）。
+ * 留下的两行照样量过：去掉 `border` 那一行 `border-top-width` 从 1px 掉回 0，去掉影
+ * 那一行投影从浮层那一档掉回 antd 缺省——两行都还在起作用。
+ *
+ * 选择器叠到 0,0,4,0——antd 的规则经 `injectSelectorHash` 展开后只有第一段被包进
+ * `:where()`，其余各段保留完整特异性（详见 `antd-modal.css` 开头那段论证），同级之下
+ * 运行时注入的样式还总在静态 CSS 之后。
  */
 /*
  * 上色的是 `.ant-message-notice` 本身。**不是 `.ant-message-notice-content`**——
  * 那是 antd 5 的名字，v6 里那一层叫 `.ant-message-notice-title`，写成前者一次都匹配
  * 不上，而提示条看起来"仍然正常"（它本来就是白的），错得毫无征兆。
  */
+/*
+ * **提示条是浮层，就得拿浮层那一档的表面。**
+ *
+ * 底由主题算法给（上面那段），这里管边与影。此前这里一条边都没有——实测
+ * `border-top-width: 0px`，而同一档的下拉、气泡、命令面板都带 1px 边。平底界面上"最重的那档投影"还兜得住边界；用户设了图片
+ * 主题之后兜不住了：底下压着的是一张花图，投影糊进背景，剩下的边界只有字的轮廓。
+ *
+ * 值本身与原来逐位相同（`--material-shadow` 就是 `--shadow-lg`），改的是**归档方式**：
+ * 这两格从此跟着浮层那一档走，下次调浮层不会再漏掉这一处。
+ */
 .ant-message .ant-message-list-content .ant-message-notice.ant-message-notice {
-  background: hsl(var(--card));
-  color: hsl(var(--foreground));
-  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--material-edge);
+  box-shadow: var(--material-shadow);
 }

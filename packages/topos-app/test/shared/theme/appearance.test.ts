@@ -8,8 +8,9 @@ import {
   skinFromImageFile,
   snapTypeSize,
 } from '@/shared/theme/appearance.js';
-import { NATIVE_SKIN, nativeSkinOf, userSkinOf } from '@/shared/theme/skin.js';
+import { NATIVE_SKIN, hexToChannel, nativeSkinOf, userSkinOf } from '@/shared/theme/skin.js';
 import { THEME_ROLES } from '@/shared/theme/theme.js';
+import { DEFAULT_OVERLAY } from '@/shared/theme/wallpaper-overlay.js';
 
 const pictured = userSkinOf('data:image/png;base64,aa', {
   appearance: 'dark',
@@ -166,6 +167,85 @@ describe('壁纸构图写到根节点上', () => {
     applyAppearance(root, DEFAULT_APPEARANCE, 'light');
     expect([root.dataset.heroFocus, root.dataset.heroSafeArea]).toEqual([undefined, undefined]);
     expect(root.style.getPropertyValue('--hero-focus-y')).toBe('');
+  });
+});
+
+/**
+ * **壁纸叠加落到根节点上的那一半。**
+ *
+ * 缺省、逐格补与「设过没有」的判定由 `wallpaper-overlay.test.ts` 守；这一节只守
+ * **接上了没有**——本仓出过「有实现、有用例、有导出，全仓零调用者」。
+ */
+describe('壁纸叠加写到根节点上', () => {
+  const tinted = {
+    ...pictured,
+    heroComposition: { maskColor: '#112233', maskOpacity: 0.3, panelOpacity: 0.8 },
+  };
+
+  it('设过的遮罩与面板浓度都写到根节点上', () => {
+    const root = document.createElement('div');
+
+    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: tinted }, 'dark');
+
+    expect(root.style.getPropertyValue('--bg-mask')).toBe(`${hexToChannel('#112233')} / 0.3`);
+    expect(root.style.getPropertyValue('--surface-veil-opacity')).toBe('80%');
+  });
+
+  it('没设过的主题一格都不写——样式表里那两档才轮得到生效', () => {
+    const root = document.createElement('div');
+
+    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: pictured }, 'dark');
+
+    expect([
+      root.style.getPropertyValue('--bg-mask'),
+      root.style.getPropertyValue('--surface-veil-opacity'),
+    ]).toEqual(['', '']);
+  });
+
+  /**
+   * **给了就写、没给就撤**：内联样式压过一切，上一套壁纸留下的那两格会让样式表里的
+   * 缺省永远轮不到生效——现象是换了一张壁纸、遮罩还是上一张那个颜色。
+   */
+  it('换成没设过叠加的主题、或换回内置材质时都撤干净', () => {
+    const root = document.createElement('div');
+    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: tinted }, 'dark');
+
+    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: pictured }, 'dark');
+    expect([
+      root.style.getPropertyValue('--bg-mask'),
+      root.style.getPropertyValue('--surface-veil-opacity'),
+    ]).toEqual(['', '']);
+
+    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: tinted }, 'dark');
+    applyAppearance(root, DEFAULT_APPEARANCE, 'light');
+    expect([
+      root.style.getPropertyValue('--bg-mask'),
+      root.style.getPropertyValue('--surface-veil-opacity'),
+    ]).toEqual(['', '']);
+  });
+
+  /**
+   * **落哪一档缺省由传进来的明暗说了算。** 只设了浓度、没设颜色的皮肤，在暗色档补的
+   * 是黑、亮色档补的是白——按皮肤自己那一格算的话，用户在一套浅色皮肤上开深色时
+   * 会拿到一层白遮罩压 30%，而屏幕上其余部分都是暗的。
+   */
+  it('只设了浓度时，遮罩颜色按当前明暗那一档补', () => {
+    const half = {
+      ...pictured,
+      heroComposition: { maskOpacity: 0.3 },
+    };
+    const dark = document.createElement('div');
+    const light = document.createElement('div');
+
+    applyAppearance(dark, { ...DEFAULT_APPEARANCE, skin: half }, 'dark');
+    applyAppearance(light, { ...DEFAULT_APPEARANCE, skin: half }, 'light');
+
+    expect(dark.style.getPropertyValue('--bg-mask')).toBe(
+      `${hexToChannel(DEFAULT_OVERLAY.dark.maskColor)} / 0.3`,
+    );
+    expect(light.style.getPropertyValue('--bg-mask')).toBe(
+      `${hexToChannel(DEFAULT_OVERLAY.light.maskColor)} / 0.3`,
+    );
   });
 });
 

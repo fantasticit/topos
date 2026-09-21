@@ -6,6 +6,9 @@ import {
   readExternalBinding,
   readExternalConfig,
   bindExternalSession,
+  runExternalSubmissionExclusive,
+  type AuthorizeTask,
+  type ExternalSessionBinding,
   type ExternalSessionSelection,
 } from '@topos/plugin-external-agent';
 import type { ToposHost } from './host.js';
@@ -13,8 +16,85 @@ import type { HostSession, QueuedInput } from './types.js';
 import { externalRuntimeFor } from './external-agent-runtime.js';
 import { enabledCapabilitiesOf } from './run-host-tools.js';
 import { userTurnFrame } from './session-frames.js';
+import { prepareExternalInputReferences } from './external-input-references.js';
 const controllers = new WeakMap<ToposHost, Map<string, AbortController>>();
 const stopping = new WeakMap<ToposHost, Map<string, Promise<void>>>();
+
+async function prepareBoundInput(
+  host: ToposHost,
+  sessionId: string,
+  workspaceId: string,
+  input: QueuedInput,
+): Promise<{ readonly deliveredText: string; readonly sourceText: string }> {
+  const owner = await externalRuntimeFor(host).openSession(workspaceId, sessionId);
+  const prepared = await prepareExternalInputReferences(
+    owner,
+    sessionId,
+    input.text,
+    host.userId,
+    input.externalInputSnapshot,
+  );
+  return { deliveredText: prepared.deliveredText, sourceText: input.text };
+}
+
+async function startExternalSubmission(
+  host: ToposHost,
+  sessionId: string,
+  workspaceId: string,
+  input: QueuedInput,
+  authorize: AuthorizeTask,
+  inputController: AbortController,
+  waitForStop: Promise<void> | undefined,
+  expectedBinding: ExternalSessionBinding,
+): Promise<{
+  readonly execution: Promise<void>;
+  readonly confirm: () => void;
+  readonly reject: (error: unknown) => void;
+}> {
+  const prepared = deferred<void>();
+  const confirmed = deferred<void>();
+  const runtime = externalRuntimeFor(host);
+  const execute = async (): Promise<void> => {
+    await waitForStop;
+    if (!(await enabledCapabilitiesOf(host)).has('external-agent')) {
+      throw new Error('Agent 运行时插件已停用。');
+    }
+    await runtime.submit(
+      sessionId,
+      workspaceId,
+      async () => {
+        const value = await prepareBoundInput(host, sessionId, workspaceId, input);
+        if (inputController.signal.aborted) {
+          throw new Error('提交已取消，请重新发送指令。');
+        }
+        prepared.resolve();
+        await confirmed.promise;
+        return value;
+      },
+      authorize,
+      inputController.signal,
+      input.inputId,
+      expectedBinding,
+    );
+  };
+  const execution = execute().catch((error: unknown) => {
+    prepared.reject(error);
+    throw error;
+  });
+  void execution.catch(() => undefined);
+  try {
+    await prepared.promise;
+  } catch (error) {
+    confirmed.resolve();
+    throw error;
+  }
+  return {
+    execution,
+    confirm: () => confirmed.resolve(),
+    reject: (error: unknown) => confirmed.reject(error),
+  };
+}
+
 export async function withSessionEngine(
   host: ToposHost,
   session: HostSession,
@@ -38,13 +118,13 @@ export async function configureExternalSession(
     return;
   }
   if (!(await enabledCapabilitiesOf(host)).has('external-agent')) {
-    throw new Error('外部 Agent 插件已停用。');
+    throw new Error('Agent 运行时插件已停用。');
   }
   const profile = (await readExternalConfig(host.process.docs)).profiles.find(
     (item) => item.id === selection.agent && item.enabled,
   );
   if (profile === undefined) {
-    throw new Error('外部 Agent 档案不存在或已停用。');
+    throw new Error('Agent 运行时档案不存在或已停用。');
   }
   const project = await realpath(selection.project);
   if (!(await stat(project)).isDirectory()) {
@@ -81,16 +161,35 @@ export async function configureExternalSession(
   ]);
 }
 
+async function bindingForRoutedInput(
+  host: ToposHost,
+  sessionId: string,
+): Promise<ExternalSessionBinding | undefined> {
+  const scope = externalScopeFor(host, sessionId);
+  if (scope === undefined) {
+    return undefined;
+  }
+  return runExternalSubmissionExclusive(
+    host.process.docs,
+    scope.userId,
+    sessionId,
+    scope.workspaceId,
+    () => readExternalBinding(host.process.docs, sessionId, scope),
+  );
+}
+
 export async function routeExternalInput(
   host: ToposHost,
   sessionId: string,
   input: QueuedInput,
 ): Promise<boolean> {
-  const binding = await readExternalBinding(
-    host.process.docs,
-    sessionId,
-    externalScopeFor(host, sessionId),
-  );
+  /*
+   * 「有没有绑定」必须与召唤切换共用同一把锁。否则切换执行
+   * clear → bind 的间隙里，一句输入会把“暂时没有”当成最终结论并落到主模型。
+   * 这里只在锁内取得快照；后续提交会用 expectedBinding 再校验，切换若发生在两者
+   * 之间会明确拒绝这一句，而不会错投给任一运行时。
+   */
+  const binding = await bindingForRoutedInput(host, sessionId);
   if (binding === undefined) {
     return false;
   }
@@ -140,7 +239,6 @@ export async function routeExternalInput(
         }
       });
   });
-  host.emitFrame(sessionId, userTurnFrame(input.text, input.at));
   const journal = host.journalOf(sessionId, randomUUID());
   const authorize = inputTaskAuthorizer(async (request) => {
     if (input.preapproval !== undefined) {
@@ -152,25 +250,45 @@ export async function routeExternalInput(
     host.emitStatus(sessionId, 'needs-input');
     return pending;
   }, inputController.signal);
-  host.emitStatus(sessionId, 'running');
-  const execute = async () => {
-    await sessionStops.get(sessionId);
-    if (!(await enabledCapabilitiesOf(host)).has('external-agent')) {
-      throw new Error('外部 Agent 插件已停用。');
+  const submission = await startExternalSubmission(
+    host,
+    sessionId,
+    binding.workspaceId,
+    input,
+    authorize,
+    inputController,
+    sessionStops.get(sessionId),
+    binding,
+  );
+  try {
+    if (inputController.signal.aborted) {
+      throw new Error('提交已取消，请重新发送指令。');
     }
-    await runtime.submit(
-      sessionId,
-      binding.workspaceId,
-      input.text,
-      authorize,
-      inputController.signal,
-      input.inputId,
-    );
-  };
-  void execute().catch((error: unknown) => {
+    host.emitFrame(sessionId, userTurnFrame(input.text, input.at));
+    host.emitStatus(sessionId, 'running');
+    submission.confirm();
+  } catch (error) {
+    submission.reject(error);
+    throw error;
+  }
+  void submission.execution.catch((error: unknown) => {
     if (!inputController.signal.aborted) {
       host.emitStatus(sessionId, 'idle', String(error));
     }
   });
   return true;
+}
+
+function deferred<T>(): {
+  readonly promise: Promise<T>;
+  readonly resolve: (value: T | PromiseLike<T>) => void;
+  readonly reject: (reason?: unknown) => void;
+} {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
 }

@@ -297,13 +297,13 @@
 /*
  * **四边一样粗。**
  *
- * 这里此前额外压着一条 2px 的左边框（跑着的时候染成成员自己的色）。那是绕圈光晕
- * （`.beam`）落地之前"谁还在干活"的唯一记号；光晕来了之后它成了同一句话的第二个
+ * 这里此前额外压着一条 2px 的左边框（跑着的时候染成成员自己的色）。那是绕圈的进行中
+ * 描边（`.beam`）落地之前"谁还在干活"的唯一记号；描边来了之后它成了同一句话的第二个
  * 说法，而且**两条同时看得见**——左侧叠出两条带子，其余三边只有一条，色相还不一样。
  *
- * **光晕这一层不带成员自己的色调**：那是八块固定色相的光斑洒出来的氛围，不回答"这是谁"。
- * 身份仍旧由头像、名字与那一格运行方式说（`rules/ux-design-principles.md` §2.3：
- * 颜色留给状态，不要同时用来表达身份）。
+ * **那圈描边不带成员自己的色调**：它走的是语义色 `--tone-blue`（进行中），回答的是
+ * "这张还在跑"，不回答"这是谁"。身份仍旧由头像、名字与那一格运行方式说
+ * （`rules/ux-design-principles.md` §2.3：颜色留给状态，不要同时用来表达身份）。
  *
  * ## 高度上限
  *
@@ -327,326 +327,133 @@
 }
 
 /*
- * **还在跑的那位：一束光绕着卡边转。**
+ * **还在跑的那位：卡边上一圈「进行中」的描边，外加一小段紧贴亮头的辉光。**
  *
- * ## 这一版是照抄源码，前两版都不是
+ * ## 它表达的是状态，所以它留着；而它此前拿来表达状态的东西错了，所以整圈重写
  *
- * 第一版凭「光晕」两个字逆推，画成一圈高饱和霓虹描边；第二版拿到了 `border-beam`
- * 的 `pulse-outside` 档，把颜色压掉再提亮，画成一层不动的淡雾——**两版都丢了这个
- * 组件唯一的要害：那束光是转的。** 不转的话，它和「给卡片加一层彩色阴影」没有区别，
- * 而用户两次都是因为这一点退回来的。
+ * 挂不挂这一层的条件是 `member.status === 'running'`（`TeamMemberCard.tsx`），非 running
+ * 一张都不挂——它是状态，不是装饰。按 `rules/ux-design-principles.md` 第三节的运动三条：
+ * running 不是终态，所以"一直动"这件事本身是对的；而"动效只表达状态、不装饰"与
+ * "状态不能只靠颜色"这两条，上一版一条都没守住。
  *
- * 这一版照抄的是 `@spectrumui/beam-card` 真正渲染出来的那份样式（用户直接给了
- * 运行时 DOM 里的 `<style>` 全文）。几何、配色、角度停顿、三层的透明度系数、
- * 两条周期，全部逐值搬过来；改的只有三处，每处都有理由，写在下面。
+ * 上一版是四层：九块钉死的彩色光斑（`--beam-1..8`，照抄 `@spectrumui/beam-card` 的第三方
+ * 色板）绕圈 + 12s 色相漂移 + 一层 `blur(8px)` 的白雾外溢 + 被拉高的 brightness / saturate。
+ * 撤掉它的三条理由都不是"不好看"：
  *
- * ## 它凭什么能转
+ *  1. **颜色不在语义轴上。** 本仓「进行中」是 `--tone-blue`——`topos-hig-global-ux` 那一轮
+ *     明确写着苹果蓝只留两处：焦点环与 `--tone-blue`。一圈红橙粉紫蓝绿青读得出"这块在
+ *     发光"，读不出"蓝＝进行中"；而它与卡上的成员身份色 `--tone`、状态胶囊的蓝同框，
+ *     §2.3「颜色留给状态，不要同时用来表达身份」当场失守。
+ *  2. **那层白雾是 `topos-hig-global-ux` 整套撤掉的受触发光材质**，漏在了这里。用户这一轮
+ *     自己指认的也是它：「光斑的问题是太大了，可能是白雾造成的」——**光斑大是糊出来的**。
+ *  3. **卡片是内容层**（HIG 两层模型里的安静工作面），而这圈光是整屏最抢眼的一处。
  *
- * `conic-gradient(from <angle>, …)` 的起始角是一个**自定义属性**，而自定义属性默认
- * 不可动画（它在 CSS 里就是一段文本）。`@property` 把 `--beam-angle` 注册成
- * `<angle>` 类型之后，它才有了「两个角度之间怎么算中间值」这件事，`@keyframes`
- * 于是插得动。前两版没走这条路，也就没碰到这件事。
+ * ## 转的是一个真元素，**不再有 `@property`**——这是这一版的主要依据
  *
- * ## 引擎不认 `@property` 时会怎样——**不写 fallback 是糊掉整张卡，不是「光不动」**
+ * 画法由用户指定（他直接给了那段 CSS）：一个 200% 的方块绕中心转，外面那层用环形抠法
+ * 把它裁成卡边上的一条亮弧。它**不是"另一种写法"，是少了一整类故障**：
  *
- * 这里原先写着「少了 `@property` 只是每帧跳到终值，屏幕上是一束不动的光」。**那句是
- * 错的**，而且错得危险。不认 `@property` 时这两个属性是 guaranteed-invalid，`var()`
- * 没有 fallback 就让整条声明 invalid at computed-value time、落回初始值——而三层各自
- * 的下场并不一样：
+ * 上一版靠 `@property` 把 `--beam-angle` 注册成 `<angle>` 才能插值。那条路有一个安静的
+ * 悬崖——引擎不认 `@property` 时属性回到未注册，`var()` 成为 guaranteed-invalid，整条
+ * 带着它的声明作废；上一版的四层结构里，`.beamInner` 的背景恰好**不含 `var()`**，于是
+ * mask 作废而背景有效，九块彩斑满卡铺开盖住正文（WebKitGTK < 2.40 / macOS 13.3 以下的
+ * WKWebView）。当时是逐处写 fallback 把它兜住的。
  *
- *  - `.beamRing` / `.beamBloom`：`background` 本身含 `var()`，一起作废 → 透明，看不见。
- *  - **`.beamInner` 是坏的那个**：它的 `background` 是九条纯 `radial-gradient`，**不含
- *    任何 `var()`、完全有效**；而 `mask-image` 含角度 → 作废成 `none`，`opacity` 的
- *    `calc()` 含 `--beam-opacity` → 作废成 `1`。于是九块 45% 的彩色光斑**满卡、无遮罩、
- *    不打折**地铺开。`.expert` 与 `.beam` 都不成层叠上下文（有 `position`、没有
- *    `z-index`），所以它的 `z-index: 1` 直接参与外层上下文，盖在卡内文字之上——
- *    **整张卡被糊掉**。
+ * **这一版转的是 `rotate`，一个普通的可动画属性**，不注册任何自定义属性——那条悬崖
+ * 连同它的兜底一起不存在了。`rotate` / `translate` 这两个独立变换属性 Safari 14.1 起支持，
+ * 比 `@property`（Safari 16.4）低两代半，桌面壳踩得到的那几档 WKWebView 全都在里面。
  *
- * 命中的是 WebKitGTK < 2.40（Linux AppImage）与 macOS 13.3 以下的 WKWebView；
- * Windows 的 WebView2 是 Chromium，不受影响。
+ * ## 环形抠法为什么不照抄那两条 linear-gradient 的并集
  *
- * 所以每一处都带 fallback（`var(--beam-angle, 0deg)` / `var(--beam-opacity, 1)`）：
- * **有 `@property` 时它们永远用不上，行为逐字不变**；没有时才退化成这段注释当初承诺的
- * 那一束不动的光。
+ * 用户那段示例用两条 `linear-gradient` 的并集抠出边框环。**那一招在直角上成立，在圆角上
+ * 会断**：它留的是"离任一条边 2px 以内"的矩形带，而圆角把四个角上的那块带子整个剪掉，
+ * 屏幕上是四个角各缺一段。实测截图见 `openspec/changes/topos-team-board-beam-rewrite/assets/
+ * S3-corner-probe.png`（左：并集，角上有豁口；右：这里用的 `padding` + `exclude`）。
  *
- * ## 三层，各答一件事
+ * 所以取的是**同一件事的另一种抠法**：`padding` 撑出环宽，`mask-composite: exclude` 把
+ * 内框挖掉。背景本来就被 `border-radius` 裁成圆角，于是这一圈跟着圆角走。
  *
- * | 层 | 是什么 | z | 透明度系数 | 关键做法 |
- * | -- | ------ | - | ---------- | -------- |
- * | `.beamRing` | 卡边上那道 1px 的亮线 | 2 | 0.26 | 九块彩色光斑铺底，`mask-composite` 抠掉中间只留边 |
- * | `.beamInner` | 光扫过时卡内壁的那层辉映 | 1 | 0.42 | 同一组光斑压到 0.45 透明度，外加一圈白色内阴影 |
- * | `.beamBloom` | 亮线外溢的那点雾 | 3 | 0.24 | 纯白 conic 圈，`blur(8px)` |
+ * **两套 mask 都要写**：`mask-composite: exclude` 是标准写法，`-webkit-mask-composite: xor`
+ * 是 WebKit 的旧拼法——桌面壳在 macOS 上跑的是 WKWebView 不是 Chromium，少写一套的后果
+ * 不是"没效果"，是那一侧整块糊成实心色块。
  *
- * 三层**共用同一个 `--beam-angle`**（`@property` 的 `inherits: true`），所以它们是
- * 同一束光的三个截面，不会各转各的。角度只在 `.beam` 上动一次。
+ * ## 两层，各答一件事
  *
- * 每层的 `mask` 都由两部分交出来：一条**跟着角度转的 conic 窗口**（只有当前这一段圆弧
- * 是亮的），叠上一条**把中间抠空/把四边淡出**的静态 mask。光斑本身是钉死在周长上的，
- * 转的是那扇窗——所以光扫到哪儿，哪儿的颜色就亮起来，而不是一块彩色一起绕圈。
+ * | 层 | 环宽 | 是什么 |
+ * | -- | ---- | ------ |
+ * | `.beamEdge` | 2px | 整圈 `--beam-tint` 实底（"这张在跑"）+ 转着的亮头（"它还在动"） |
+ * | `.beamGlow` | 3px | 同一个楔形 `blur(3px)` 再压到 0.45，贴着亮头那一段发光 |
  *
- * ## 与原版的三处出入，如实记
+ * **辉光这一层是 2026-09-18 用户看过实机之后明确要求加的**（原话：「再边缘再叠加发光效果
+ * 看看」），不是 `topos-hig-global-ux` 撤玻璃那一轮的漏网。它与当初撤掉的那层雾差在三处，
+ * 三处都是"光斑太大"的解药：**半径 8px → 3px**；**附着对象是亮头那一段，不是整张卡的外圈**；
+ * **被一条 3px 的贴边带关住**——实测辉光漫进卡内 2px，远小于当初那层糊开整张卡的雾。
  *
- *  1. **颜色走 token**（`hsl(var(--beam-1..8))`，`tokens.css`）。原版写九个 `rgb()`
- *     字面量，本仓禁止（`rules/frontend-theming.md`）。**色值没改**——那九个字面量
- *     逐个转成 HSL 就是这八个 token（原版有两处同为 `rgb(40,140,255)`，去重后八个）。
- *  2. **多一层 `.beamBloom` 节点**。原版把它写成卡片自己的子元素 `[data-beam-bloom]`，
- *     这里它是 `.beam` 的第三个子节点——`.beam` 是我们为了不动卡片本身而套的一层。
- *  3. **`@property` 名字不带实例后缀**。原版给每个实例生成 `--beam-angle-_r_45r_`
- *     这种唯一名，因为它把 `<style>` 直接塞进 DOM、多张卡会互相覆盖。CSS Module 只有
- *     一份样式表，一个名字就够；而角度落在每个 `.beam` 自己身上，卡与卡本来就不共享。
+ * ## 带宽是这一层唯一的可调项，也是"光斑大不大"的唯一决定因素
+ *
+ * 实测（Chromium 逐像素）1 / 2 / 3 / 5 / 8 / 12px 的带子分别漫进卡内
+ * **0 / 0 / 2 / 4 / 7 / 11px**，而**模糊半径与不透明度都不改变这个数**——带子把它关住了。
+ * 用例给了 4px 的上限，改回 8px 会红。
+ *
+ * ⚠️ **别再往下收了：2px 及以下这一层会整个消失。**
+ *
+ * 那两档漫入是 0 不是"很小"，线性关系在那里断掉，原因是几何的：**辉光带一旦不宽于实边
+ * （实边就是 2px），它整层就压在那圈实边底下了**——亮头处实边是不透明的，压根透不出来。
+ * 量过：带宽 2px 时开与关两张图逐像素比只有 45 个像素不同、三通道最大差 30，而且那 45 个
+ * 全落在描边自己身上（亮头前后缘漏出来的一点提亮），没有一个落在卡片底上；对照 3px 是
+ * 106 个像素、最大差 196。把 `blur` 收到 1.5px 几乎不变（41 个 / 最大差 27），所以**不是
+ * 模糊的问题**。**3px 是这一层还说得出话的最小一档**，用户 2026-09-18 当轮定的就是它。
+ *
+ * 这一层本身是他看过实机之后要求加回来的，来龙去脉见 `design.md` D7，别当成又一处漏网
+ * 顺手撤掉。
+ *
+ * ## 亮度是量出来的，不是调出来的
+ *
+ * Chromium 逐像素量过亮暗两档：底环对卡片底 3.16 / 3.84，过 WCAG 1.4.11 非文本 3:1；
+ * 亮头对底环 1.55 / 1.68。`--beam-tint` 的 alpha 被这两条从两头夹住——**再淡，底环看不见；
+ * 再实，亮头就压不出明暗差**，走没走动也就读不出来了。两条都有用例
+ * （`test/features/conversation/ui/member-flow-beam.test.tsx`）。
+ *
+ * ## 渐变里一律不写裸 `transparent`
+ *
+ * 裸 `transparent` 在部分引擎里按 transparent **black** 插值，亮头的尾端会压出一道脏边。
+ * 写成同色的 `hsl(var(--tone-blue) / 0)`，插的就只有 alpha 这一维。
  *
  * ## 几何
  *
- * `.beam` 是 `inset: -1px`——绝对定位的包含块是卡片的 padding box，往外撑 1px 正好
- * 等于 border box，所以那道 1px 亮线正落在卡片自己的边框上，圆角取 `--radius-card`
- * 本身（`border-radius` 量的就是 border box）。
+ * `.beam` 是 `inset: -1px`——绝对定位的包含块是卡片的 padding box，往外撑 1px 正好等于
+ * border box，所以那 2px 里最外侧 1px 正盖住卡片自己的边框。圆角取 `--radius-card` 本身
+ * （`border-radius` 量的就是 border box），两层各自 `inherit` 它。
+ *
+ * 转着的那个方块取 `width: 200%` + `aspect-ratio: 1`（**不是 200% × 200%**）：名册里的卡
+ * 是整行长条，高只有宽的四分之一，照 200% × 200% 写，方块转到 90° 时短边盖不住卡的长边，
+ * 亮头会在左右两侧凭空缺一块。取正方形就与卡的长宽比无关了。
  */
 
-@property --beam-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: true;
-}
-
-@property --beam-opacity {
-  syntax: '<number>';
-  initial-value: 0;
-  inherits: true;
+/* 一圈 2.4s。匀速：它是持续状态的指示，不是一次转场，忽快忽慢会读成"卡了一下"。 */
+@keyframes beam-rotate {
+  to {
+    rotate: 1turn;
+  }
 }
 
 .beam {
+  /* 整圈实边的浓度。这一版唯一可调的那个数，两条对比度用例从两头夹着它。 */
+  --beam-tint: hsl(var(--tone-blue) / 0.65);
+
   position: absolute;
   inset: -1px;
   border-radius: var(--radius-card);
-  overflow: hidden;
   pointer-events: none;
-  /*
-   * 两条动画：**角度一直转**（1.96s 一圈，原版值），**透明度只淡入一次**（`forwards`
-   * 把它钉在终值上）。淡入那一条的存在感很低，但它管的是"这一位刚开始跑"的那半秒
-   * ——没有它，光是凭空出现的。
-   */
-  animation:
-    beam-spin 1.96s linear infinite,
-    beam-fade-in 0.6s ease forwards;
 }
 
-@keyframes beam-spin {
-  to {
-    --beam-angle: 360deg;
-  }
-}
-
-@keyframes beam-fade-in {
-  to {
-    --beam-opacity: 1;
-  }
-}
-
-/*
- * 色相在 ±30° 之间来回摆，12s 一个来回。
- *
- * **与转一圈的 1.96s 不成整数比**：成比例的话「光转到顶边」与「色相走到暖端」会周期性
- * 撞在一起，眼睛会读出一个节拍，而这层氛围不该有节拍。
- *
- * 亮度与饱和度**一起钉在这条动画的每一帧上**。它们不是独立的一条 `filter`——同一个
- * 属性上后写的会把先写的整条替换掉，拆成两处的结果是其中一处永远不生效。
- */
-@keyframes beam-hue {
-  0%,
-  100% {
-    filter: hue-rotate(-30deg) brightness(var(--beam-brightness)) saturate(var(--beam-saturate));
-  }
-
-  50% {
-    filter: hue-rotate(30deg) brightness(var(--beam-brightness)) saturate(var(--beam-saturate));
-  }
-}
-
-/*
- * 那道 1px 的亮线。
- *
- * 底是**一圈白色 conic 高光**叠在**九块钉死的彩色光斑**上；`mask` 再用同一个角度的
- * conic 开一扇窗，把"此刻没扫到"的那段圆弧遮掉。
- *
- * **两套 mask 都要写**：`mask-composite: intersect/exclude` 是标准写法，
- * `-webkit-mask-composite: source-in/xor` 是 WebKit 的旧拼法——桌面壳在 macOS 上跑的是
- * WKWebView 不是 Chromium，少写一套的后果不是"没效果"，是那一侧整块糊成实心色块。
- *
- * 光斑的尺寸是**半径**不是直径（`radial-gradient(ellipse w h …)` 给的是两个半径），
- * 所以底边那块在 1px 的线上摊开的是两倍宽的一抹。
- *
- * ## 横向半径写成百分比——这是与原版第四处出入，也是必须改的一处
- *
- * 原版的卡摆在一张 `max-w-[720px]` 的两栏网格里，**每张约 360px 宽**，九块光斑的
- * 横向半径（20 ～ 180px）就是照那个宽度调的。名册里的卡是**整行**——实测 1480px。
- * 照抄 px 的后果是同一束光在一张四倍长的边上走：九块光斑缩成边上的几个小点，中间
- * 大段是无色的白光，屏幕上读成"边框偶尔闪一下"而不是"一束彩色的光在绕圈"。
- * 用户报的正是这个（「效果做的太差」）。
- *
- * 所以横向半径按**原版卡宽 360px** 折成百分比（70px → 19.4%，180px → 50%，以此类推），
- * 纵向仍是 px——卡高与原版同量级（原版 ~200px，这里展开约 230px），没有同样的问题。
- * **色值、位置、角度停顿、透明度系数一个都没动**，改的只有"这九块摊多宽"。
- */
-.beamRing {
+/* 两层共用同一副环形抠法，差的只有环宽。 */
+.beamEdge,
+.beamGlow {
   position: absolute;
   inset: 0;
-  z-index: 2;
-  padding: 1px;
+  overflow: hidden;
   border-radius: inherit;
-  background:
-    conic-gradient(
-      from var(--beam-angle, 0deg),
-      transparent 0%,
-      transparent 54%,
-      hsl(0 0% 100% / 0.1) 57%,
-      hsl(0 0% 100% / 0.3) 60%,
-      hsl(0 0% 100% / 0.6) 63%,
-      hsl(0 0% 100% / 0.75) 66%,
-      hsl(0 0% 100% / 0.6) 69%,
-      hsl(0 0% 100% / 0.3) 72%,
-      hsl(0 0% 100% / 0.1) 75%,
-      transparent 78%,
-      transparent 100%
-    ),
-    radial-gradient(ellipse 19.4% 40px at 33% -7.4%, hsl(var(--beam-1)), transparent),
-    radial-gradient(ellipse 16.7% 35px at 12% -5%, hsl(var(--beam-6)), transparent),
-    radial-gradient(ellipse 11.1% 70px at 2.1% 68.3%, hsl(var(--beam-7)), transparent),
-    radial-gradient(ellipse 5.6% 35px at 2.1% 68.3%, hsl(var(--beam-8)), transparent),
-    radial-gradient(ellipse 50% 32px at 74.4% 100%, hsl(var(--beam-5)), transparent),
-    radial-gradient(ellipse 23.6% 26px at 55% 100%, hsl(var(--beam-6)), transparent),
-    radial-gradient(ellipse 20.6% 32px at 93.9% 0%, hsl(var(--beam-2)), transparent),
-    radial-gradient(ellipse 7.2% 42px at 100% 27.1%, hsl(var(--beam-3)), transparent),
-    radial-gradient(ellipse 14.4% 48px at 100% 27.1%, hsl(var(--beam-4)), transparent);
-  -webkit-mask:
-    conic-gradient(
-      from var(--beam-angle, 0deg),
-      transparent 0%,
-      transparent 30%,
-      hsl(0 0% 100% / 0.1) 36%,
-      hsl(0 0% 100% / 0.35) 44%,
-      hsl(0 0% 100%) 52%,
-      hsl(0 0% 100%) 80%,
-      hsl(0 0% 100% / 0.35) 86%,
-      hsl(0 0% 100% / 0.1) 92%,
-      transparent 95%,
-      transparent 100%
-    ),
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: source-in, xor;
-  mask:
-    conic-gradient(
-      from var(--beam-angle, 0deg),
-      transparent 0%,
-      transparent 30%,
-      hsl(0 0% 100% / 0.1) 36%,
-      hsl(0 0% 100% / 0.35) 44%,
-      hsl(0 0% 100%) 52%,
-      hsl(0 0% 100%) 80%,
-      hsl(0 0% 100% / 0.35) 86%,
-      hsl(0 0% 100% / 0.1) 92%,
-      transparent 95%,
-      transparent 100%
-    ),
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: intersect, exclude;
-  opacity: calc(var(--beam-opacity, 1) * 0.26 * var(--beam-strength));
-  animation: beam-hue 12s ease-in-out infinite;
-}
-
-/*
- * 光扫过时卡内壁的辉映。
- *
- * 与亮线是同一组光斑、同一扇转着的窗，差别有两处：光斑压到 0.45 的透明度，而 mask
- * 的第二、三条是**四边淡出**（`transparent 28px … calc(100% - 28px)`）而不是把中间抠空
- * ——所以它铺满整块、越靠边越亮，读起来是光打在内壁上，不是第二道边。
- *
- * `mask-composite: intersect, add`：先与转着的窗求交，再把横竖两条边缘淡出**相加**
- * （四个角因此不会被乘成黑）。这一条与亮线那条的 `exclude` 是两件事，别抄错。
- */
-.beamInner {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  background:
-    radial-gradient(ellipse 17.5% 36px at 33% -7.4%, hsl(var(--beam-1) / 0.45), transparent),
-    radial-gradient(ellipse 15% 32px at 12% -5%, hsl(var(--beam-6) / 0.45), transparent),
-    radial-gradient(ellipse 10% 63px at 2.1% 68.3%, hsl(var(--beam-7) / 0.45), transparent),
-    radial-gradient(ellipse 5% 32px at 2.1% 68.3%, hsl(var(--beam-8) / 0.45), transparent),
-    radial-gradient(ellipse 45% 29px at 74.4% 100%, hsl(var(--beam-5) / 0.45), transparent),
-    radial-gradient(ellipse 21.4% 23px at 55% 100%, hsl(var(--beam-6) / 0.45), transparent),
-    radial-gradient(ellipse 18.6% 29px at 93.9% 0%, hsl(var(--beam-2) / 0.45), transparent),
-    radial-gradient(ellipse 6.4% 38px at 100% 27.1%, hsl(var(--beam-3) / 0.45), transparent),
-    radial-gradient(ellipse 13.1% 43px at 100% 27.1%, hsl(var(--beam-4) / 0.45), transparent);
-  box-shadow: inset 0 0 9px 1px hsl(0 0% 100% / 0.27);
-  -webkit-mask-image:
-    conic-gradient(
-      from var(--beam-angle, 0deg),
-      transparent 0%,
-      transparent 30%,
-      hsl(0 0% 100% / 0.1) 36%,
-      hsl(0 0% 100% / 0.35) 44%,
-      hsl(0 0% 100%) 52%,
-      hsl(0 0% 100%) 80%,
-      hsl(0 0% 100% / 0.35) 86%,
-      hsl(0 0% 100% / 0.1) 92%,
-      transparent 95%,
-      transparent 100%
-    ),
-    linear-gradient(#fff, transparent 28px, transparent calc(100% - 28px), #fff),
-    linear-gradient(to right, #fff, transparent 28px, transparent calc(100% - 28px), #fff);
-  -webkit-mask-composite: source-in, source-over;
-  mask-image:
-    conic-gradient(
-      from var(--beam-angle, 0deg),
-      transparent 0%,
-      transparent 30%,
-      hsl(0 0% 100% / 0.1) 36%,
-      hsl(0 0% 100% / 0.35) 44%,
-      hsl(0 0% 100%) 52%,
-      hsl(0 0% 100%) 80%,
-      hsl(0 0% 100% / 0.35) 86%,
-      hsl(0 0% 100% / 0.1) 92%,
-      transparent 95%,
-      transparent 100%
-    ),
-    linear-gradient(#fff, transparent 28px, transparent calc(100% - 28px), #fff),
-    linear-gradient(to right, #fff, transparent 28px, transparent calc(100% - 28px), #fff);
-  mask-composite: intersect, add;
-  opacity: calc(var(--beam-opacity, 1) * 0.42 * var(--beam-strength));
-  animation: beam-hue 12s ease-in-out infinite;
-}
-
-/*
- * 亮线外溢的那点雾：一圈**纯白**的 conic 亮弧，抠成 1px 的边再糊开。
- *
- * 它不带颜色也不跟着色相转——它是"那道线很亮"的外溢，颜色由下面两层给。
- * `blur()` 在这里是静态的，模糊半径进 token（暗底上要糊得更开一点才不露边）。
- */
-.beamBloom {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  padding: 1px;
-  border-radius: inherit;
-  background: conic-gradient(
-    from var(--beam-angle, 0deg),
-    transparent 0%,
-    transparent 58%,
-    hsl(0 0% 100% / 0.03) 62%,
-    hsl(0 0% 100% / 0.08) 65%,
-    hsl(0 0% 100% / 0.2) 67%,
-    hsl(0 0% 100% / 0.45) 69%,
-    hsl(0 0% 100% / 0.85) 70%,
-    hsl(0 0% 100% / 0.85) 70.5%,
-    hsl(0 0% 100% / 0.45) 71.5%,
-    hsl(0 0% 100% / 0.2) 73%,
-    hsl(0 0% 100% / 0.08) 75%,
-    hsl(0 0% 100% / 0.03) 78%,
-    transparent 82%
-  );
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
@@ -655,48 +462,61 @@
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
   mask-composite: exclude;
-  filter: blur(var(--beam-bloom-blur)) brightness(var(--beam-brightness))
-    saturate(var(--beam-saturate));
-  opacity: calc(var(--beam-opacity, 1) * 0.24 * var(--beam-strength));
+}
+
+.beamEdge {
+  padding: 2px;
+  background-image: linear-gradient(var(--beam-tint) 0 0);
+}
+
+.beamGlow {
+  padding: 3px;
+}
+
+.beamEdge::after,
+.beamGlow::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 200%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(
+    hsl(var(--tone-blue)) 0deg,
+    hsl(var(--tone-blue)) 34deg,
+    hsl(var(--tone-blue) / 0) 58deg,
+    hsl(var(--tone-blue) / 0) 360deg
+  );
+  animation: beam-rotate 2.4s linear infinite;
 }
 
 /*
- * **不喜欢动效的人：光停在一个角度上，三层一层都不撤。**
+ * 辉光那一层：同一个楔形，糊开一点、压暗一半。
  *
- * ## 停下来之后剩什么
+ * `filter` 在元素自己身上、`mask` 在父层：滤镜先作用于这个转着的方块（因此浏览器可以把它
+ * 当一张缓存好的图层来转，不必每帧重新糊），再由 `.beamGlow` 那条 3px 的带子裁出来。
+ */
+.beamGlow::after {
+  opacity: 0.45;
+  filter: blur(3px);
+}
+
+/*
+ * **不喜欢动效的人：转着的那个楔形整个不画，那圈实边留着。**
  *
- * 剩的是**一道停住的彩色亮弧**，压在卡片的左上那一段边框上——它与其余几张卡光秃秃的
- * 灰边框一眼分得开，所以"这一张还在跑"这句话仍然说得出来。
+ * 「静止」不等于「撤掉」——这一档仍要说得出"这张在跑"，否则这层记号在这一档整个消失，
+ * 而它恰恰是给不逐张去读状态徽标的人准备的。留下的是 `.beamEdge` 那圈 2px 实边（它本来
+ * 就过了非文本 3:1），撤掉的是"它还在动"那句话——那句话在这一档本来也无话可说。
  *
- * 这也是这一档需要改两个值的原因：转着的时候那道弧只在扫过时被看见，透明度系数是按
- * "一闪而过"定的；停下来之后它是常驻的，照那个系数画会淡到看不出。**角度定在 220deg**
- * ——那是光扫到左上角的相位，四个角里唯一不与状态徽标（右上）和头像（左上偏上）打架的
- * 一段；透明度提到 0.5 / 0.3，落在动画同一条曲线的峰值附近，不是新调的一档。
- *
- * **不写 `animation-duration: 0.01ms` 这类"假装还有动画"的写法**
- * （`rules/ux-design-principles.md` §3.3）：直接 `none`，`--beam-opacity` 由淡入动画
- * 负责的那一格改由显式声明给。
+ * **撤的是整个楔形，不是把它的动画停掉**：停掉动画只会把亮头钉死在正上方的某个相位上，
+ * 那个相位没人挑过。更不写 `animation-duration: 0.01ms` 那类"假装还有动画"的写法
+ * （`rules/ux-design-principles.md` §3.3）。
  */
 @media (prefers-reduced-motion: reduce) {
-  .beam {
-    --beam-angle: 220deg;
-    --beam-opacity: 1;
-
-    animation: none;
-  }
-
-  .beamRing,
-  .beamInner,
-  .beamBloom {
-    animation: none;
-  }
-
-  .beamRing {
-    opacity: calc(0.5 * var(--beam-strength));
-  }
-
-  .beamInner {
-    opacity: calc(0.3 * var(--beam-strength));
+  .beamEdge::after,
+  .beamGlow::after {
+    display: none;
   }
 }
 
@@ -704,37 +524,15 @@
  * **应用内那个「始终减少动效」也要落到这里**，媒体查询接不住它。
  *
  * 设置里的「动效 · 始终减少」写的是 `html[data-motion='reduce']`，它**不会**让
- * `prefers-reduced-motion` 匹配（那个媒体查询只认系统偏好）。全局那一条降级是
- * `animation-duration: 0.01ms`，对普通动画够用，对这一束光不够——它会把光扔进
- * 上面那段注释亲口写下的失败态：
+ * `prefers-reduced-motion` 匹配（那个媒体查询只认系统偏好）；而全局那条降级是
+ * `animation-duration: 0.01ms`，对这一层不够用——楔形会留在屏幕上，只是不转了。
  *
- *  - `beam-spin` 0.01ms 跑完一次且没有 `fill`，`--beam-angle` 退回 `initial-value`
- *    的 0deg，而 220deg 是**特意挑的**（左上角，四个角里唯一不与右上状态徽标、
- *    左上头像打架的那一段）；
- *  - 透明度系数留在 0.26 / 0.42——那是按"一闪而过"定的，常驻地画会淡到看不出。
- *
- * 所以两个判据都要给。**不合并成一条选择器列表**：媒体查询与属性选择器写不进同一个
- * 前奏，重复的是四条声明，而合并的代价是其中一档静默失效。
+ * **不合并成一条选择器列表**：媒体查询与属性选择器写不进同一个前奏，重复的是两行选择器，
+ * 而合并的代价是其中一档静默失效。
  */
-:global(html[data-motion='reduce']) .beam {
-  --beam-angle: 220deg;
-  --beam-opacity: 1;
-
-  animation: none;
-}
-
-:global(html[data-motion='reduce']) .beamRing,
-:global(html[data-motion='reduce']) .beamInner,
-:global(html[data-motion='reduce']) .beamBloom {
-  animation: none;
-}
-
-:global(html[data-motion='reduce']) .beamRing {
-  opacity: calc(0.5 * var(--beam-strength));
-}
-
-:global(html[data-motion='reduce']) .beamInner {
-  opacity: calc(0.3 * var(--beam-strength));
+:global(html[data-motion='reduce']) .beamEdge::after,
+:global(html[data-motion='reduce']) .beamGlow::after {
+  display: none;
 }
 
 /*

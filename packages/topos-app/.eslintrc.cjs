@@ -8,6 +8,18 @@ const NO_CLI = '@topos/app 不得 import @topos/cli。';
 const NO_HOST = '@topos/app 不得 import @topos/host：界面经 JSON-RPC / 信封访问宿主。';
 const NO_CORE_NODE = '@topos/app 只许 import @topos/core/protocol，不得引运行时 Node 入口。';
 const NO_FS = '界面进程不得写 AGENT_HOME，也不得直接碰 node:fs / Tauri fs。';
+/*
+ * **antd 的静态 `message` / `notification` / `Modal.confirm` 不许再出现在 `src` 里。**
+ *
+ * 它们各自起一棵独立的 React 树，不在 `ConfigProvider` 之下，主题算法因此不作用在它们
+ * 身上——暗色档下弹出来的是一份浅色默认值（实测与论证在 `@topos/ui` 的
+ * `app-statics.tsx`）。正门是 `appMessage()` / `appModal()` / `appNotification()`，它们
+ * 交出挂在根上那一份实例。这条规矩此前只写在注释里，而注释拦不住下一个调用点。
+ */
+const STATIC_ANTD =
+  '别用 antd 的静态 message / notification：它们在 ConfigProvider 之外，拿不到当前主题。改用 appMessage() / appNotification()（@/shared/ui/app-statics.js）。';
+const STATIC_MODAL =
+  '别用 Modal 的静态方法：它在 ConfigProvider 之外，拿不到当前主题。确认框走 confirmOverlay()，其余走 appModal()。';
 
 module.exports = {
   root: true,
@@ -37,6 +49,7 @@ module.exports = {
               { name: '@tauri-apps/plugin-fs', message: NO_FS },
               { name: '@ant-design/x', message: '禁止 @ant-design/x；壳件只用 antd。' },
               { name: '@ant-design/x-sdk', message: '禁止 @ant-design/x-sdk。' },
+              { name: 'antd', importNames: ['message', 'notification'], message: STATIC_ANTD },
             ],
             patterns: [
               { group: ['@topos/cli', '@topos/cli/*'], message: NO_CLI },
@@ -47,6 +60,14 @@ module.exports = {
               },
               { group: ['node:fs', 'node:fs/*', 'fs', 'fs/*'], message: NO_FS },
             ],
+          },
+        ],
+        'no-restricted-syntax': [
+          'error',
+          {
+            selector:
+              "CallExpression > MemberExpression[object.name='Modal'][property.name=/^(confirm|info|success|error|warning)$/]",
+            message: STATIC_MODAL,
           },
         ],
       },

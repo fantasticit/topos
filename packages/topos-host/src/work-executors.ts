@@ -337,7 +337,7 @@ function memberExecutor(
        */
       const experts = teamConfigOf(config)?.experts;
       if (experts === undefined) {
-        reportMemberStartFailure(input, item, '本轮未提供可用的专家来源，该项从未开始执行');
+        reportMemberStartFailure(input, item, '本轮未提供可用的 Agent 来源，该项从未开始执行');
         /*
          * **给部署方的那句话留在这里，不进用户那条消息**（`rules/user-facing-copy.md`）：
          * 装配点要在 `TEAM_CONFIG_KEY` 上带一份 `experts`（叠好插件与专家包那一层的
@@ -350,10 +350,10 @@ function memberExecutor(
          */
         recoverStalled(
           item,
-          '本轮未提供可用的专家来源，该项从未开始执行',
+          '本轮未提供可用的 Agent 来源，该项从未开始执行',
           (rollback) =>
-            `工作项 ${item.id} 指派给团队成员时，本轮未提供可用的专家来源，该项不会被执行。` +
-            `请确认该团队的每一位成员都有对应的专家定义。${rollbackNote(rollback)}`,
+            `工作项 ${item.id} 指派给团队成员时，本轮未提供可用的 Agent 来源，该项不会被执行。` +
+            `请确认该小队的每一位成员都有对应的 Agent 定义。${rollbackNote(rollback)}`,
         );
         return;
       }

@@ -14,7 +14,24 @@
   z-index: var(--z-raised);
   transform: translateX(-50%);
   color: hsl(var(--foreground) / 0.7);
-  background: var(--material-background);
+  background: var(--material-thin-background);
   border-color: var(--material-edge);
-  box-shadow: var(--material-shadow);
+}
+
+/*
+ * **投影走 antd 自己那格变量，而且降一档。**
+ *
+ * 两件事一起改：
+ *
+ *  1. **原来那条压根没上过屏。** 这颗钮是 antd 的 `Button`，antd 6 把
+ *     `box-shadow: var(--ant-btn-shadow)` 写在 `.ant-btn.ant-btn-variant-outlined`
+ *     （0-2-0）上，运行时注入又总在静态样式表之后；CSS Module 里的 `.jump` 只有
+ *     0-1-0。实测计算值是 `rgba(26, 26, 30, 0.02) 0px 0px 0px 0px`——没有投影。
+ *     抬到 0-3-0 改**变量**不改属性，是为了不把 hover / active 一起接管。
+ *  2. **档位从浮层降到"抬起的控件"。** 它是一颗 32px 的圆钮，不是一张面；顶着
+ *     `--shadow-lg` 那种 48px 模糊会读成一块脱了框的面。同一档上还有活跃条目与团队
+ *     活动那两枚徽章——三者都是浮在转录之上的小药丸，现在说同一句话。
+ */
+.jump:global(.ant-btn.ant-btn-color-default) {
+  --ant-btn-shadow: var(--material-thin-shadow);
 }

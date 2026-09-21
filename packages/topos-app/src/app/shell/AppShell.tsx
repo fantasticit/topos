@@ -2,6 +2,12 @@ import styles from '@/shared/ui/layout.module.css';
 import { Button, Layout } from 'antd';
 import type { ReactNode } from 'react';
 
+import {
+  isTauriRuntime,
+  resolveWindowChrome,
+  type TauriGlobals,
+} from '@/platform/desktop/window-chrome.js';
+
 /**
  * 展开态侧栏的宽度。
  *
@@ -24,6 +30,18 @@ export interface AppShellProps {
   readonly overlays: ReactNode;
 }
 export function AppShell(props: AppShellProps) {
+  /*
+   * **收起态宽度按平台走**：macOS 把标题栏铺进了内容，红绿灯就浮在这条栏上，
+   * 收起后必须盖得住整组按钮；Windows / Linux 的窗控不在左上角，没有要盖的东西。
+   *
+   * 在这里就地解析，与 `AppWorkbar` / `WindowControls` 同一个做法——平台在一个进程
+   * 的生命周期内不会变，而 `Sider` 收的是一个数，`--titlebar-inset` 那种 CSS 变量的
+   * 路子在这儿走不通。
+   */
+  const chrome = resolveWindowChrome({
+    userAgent: window.navigator.userAgent,
+    inTauri: isTauriRuntime(window as unknown as TauriGlobals),
+  });
   return (
     <div
       className={styles.root}
@@ -46,7 +64,7 @@ export function AppShell(props: AppShellProps) {
            */
           data-collapsed={String(props.sidebarCollapsed)}
           width={SIDEBAR_WIDTH}
-          collapsedWidth={64}
+          collapsedWidth={chrome.collapsedSidebarPx}
           collapsed={props.sidebarCollapsed}
           trigger={null}
         >

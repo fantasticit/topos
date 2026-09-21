@@ -25,7 +25,7 @@ function profileOf(overrides: Partial<AgentProfile> = {}): AgentProfile {
     expert: 'local-claude-code',
     tools: [],
     writable: true,
-    runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
+    runtime: { kind: 'local-cli', provider: 'claude', command: '/opt/bin/claude' },
     ...overrides,
   } as AgentProfile;
 }
