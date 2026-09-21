@@ -128,6 +128,7 @@ export type AgentEnvelope =
    * 不是报错，是"模型说换好了、屏幕纹丝不动，重启才看得见"。
    */
   | { readonly type: 'desktop'; readonly change: 'appearance' }
+  | { readonly type: 'catalog'; readonly change: 'user-skills' }
   /**
    * **这条会话里有一个本机网页要在预览区打开**（`topos-preview-open-url` D1）。
    *
@@ -158,13 +159,22 @@ function previewEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undef
   return { type: 'preview', sessionId, url };
 }
 
+const notificationParsers = new Map<
+  unknown,
+  (body: Record<string, unknown>) => AgentEnvelope | undefined
+>([
+  ['external-monitor', externalMonitorEnvelope],
+  ['catalog', catalogEnvelopeOf],
+]);
+
 export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   if (typeof raw !== 'object' || raw === null) {
     return undefined;
   }
   const body = raw as Record<string, unknown>;
-  if (body.type === 'external-monitor') {
-    return externalMonitorEnvelope(body) ?? dropped(body.type);
+  const notificationParser = notificationParsers.get(body.type);
+  if (notificationParser) {
+    return notificationParser(body) ?? dropped(body.type);
   }
   if (body.type === 'status') {
     return statusEnvelopeOf(body) ?? dropped(body.type);
@@ -231,6 +241,13 @@ function externalMonitorEnvelope(body: Record<string, unknown>): AgentEnvelope |
         version: body.version,
       }
     : undefined;
+}
+
+function catalogEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undefined {
+  if (body.change !== 'user-skills') {
+    return undefined;
+  }
+  return { type: 'catalog', change: 'user-skills' };
 }
 
 /**

@@ -28,8 +28,8 @@ import { assistantSettingsOf, settingsPanelPropsOf } from '@/app/composition/set
 import { useConnectorPort, useEnableMcp } from '@/app/composition/use-enable-mcp.js';
 import { WorkspaceOverlays } from '@/app/composition/WorkspaceOverlays.js';
 import { liveFallbacks } from '@/app/composition/live-fallbacks.js';
+import { createWorkspaceCommands, useAppAssetCatalogRefresh } from './workspace-commands.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
-import { createWorkspaceCommands } from '@/app/composition/workspace-commands.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import {
@@ -149,6 +149,7 @@ export function AppWorkspace(props: AppProps) {
   const preferenceService = useMemo(() => createPreferenceService(bridge), [bridge]);
   const catalogService = useMemo(() => createSkillCatalogService(bridge), [bridge]);
   const conversationService = useMemo(() => createConversationService(bridge), [bridge]);
+  useAppAssetCatalogRefresh(catalogService, live.openedWorkspaceId, live.skills, dispatchLive);
   /*
    * **启动过渡页：只认"还没连上过第一次"。**
    *

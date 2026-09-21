@@ -554,7 +554,7 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
    * 配置），这里只需要不把它当帧去解——不挡的话它会一路走到 `serverFrameOf`，
    * 而那正是"一次协议增补让整页白屏"的经典形状。
    */
-  if (envelope.type === 'desktop') {
+  if (envelope.type === 'desktop' || envelope.type === 'catalog') {
     return state;
   }
   /*
