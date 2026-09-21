@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface ParsedRunnerArgs {
   workspace: string;
@@ -24,7 +24,15 @@ const runnerUrl = pathToFileURL(
 
 let root = '';
 
+beforeEach(() => {
+  // 生产 runner 在独立进程设置临时目录；测试直接调用时必须恢复宿主进程环境。
+  for (const key of ['TMPDIR', 'TMP', 'TEMP']) {
+    vi.stubEnv(key, process.env[key]);
+  }
+});
+
 afterEach(() => {
+  vi.unstubAllEnvs();
   if (root !== '') {
     fs.rmSync(root, { recursive: true, force: true });
   }
