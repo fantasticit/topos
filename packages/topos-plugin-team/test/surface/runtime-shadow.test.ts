@@ -73,6 +73,18 @@ describe('运行时的影子', () => {
     ).toBe(false);
   });
 
+  it('名字以旧通道标识开头的自建角色也不算影子', () => {
+    expect(
+      isRuntimeShadow(
+        profile({
+          id: 'local-codex-reviewer',
+          expert: 'local-codex-reviewer',
+          runtime: { kind: 'local-cli', provider: 'codex', command: 'codex' },
+        }),
+      ),
+    ).toBe(false);
+  });
+
   /**
    * **agent 名与标识分家即有自己的身份。** 用户把这一位派出去时用的是 `expert`；
    * 它与通道名不同，说明这份档案回答过「我是谁」这个问题。

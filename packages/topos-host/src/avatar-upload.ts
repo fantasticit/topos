@@ -122,13 +122,12 @@ async function writeAvatar(
   const root = workspace.scope.paths.dir;
   const resolver = workspace.process.pathResolver;
   /*
-   * **先建目录再解析。** `resolveWithinWorkspace` 要逐段 realpath，目录不在时解不出来；
-   * 而 `mkdir` 自己不跟随软链去创建——链已经在那儿的话它直接成功，于是解析那一步
-   * 立刻就能看穿它。顺序反过来会让这道闸在首次上传时形同虚设。
+   * **先解析再创建。** 共用解析器会保留尚不存在的尾段，同时解析途中已经存在的软链；
+   * 因此 `agents` 已经指向工作区外、`avatars` 尚不存在时，也会在产生任何副作用之前
+   * 被边界闸拦下。先递归 `mkdir` 会顺着那条链先在外部创建目录，拒绝已经太晚。
    */
-  const dir = path.join(root, ...relativeDir);
-  await mkdir(dir, { recursive: true });
   const resolvedDir = resolveWithin(root, relativeDir.join(path.sep), resolver);
+  await mkdir(resolvedDir, { recursive: true });
   await writeFileAtomic(path.join(resolvedDir, filename), bytes);
   await dropSiblings(resolvedDir, stem, filename);
   return filename;

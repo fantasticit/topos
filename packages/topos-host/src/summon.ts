@@ -73,6 +73,8 @@ import { syncSummonBinding } from './summon-external-runtime.js';
 import { teamSourceOf } from './team-source.js';
 import { isManagedDirectory } from './asset-remove-rpc.js';
 
+const localSummonTransitions = new WeakMap<object, Map<string, Promise<void>>>();
+
 /**
  * 名单上的一行（含主理人）。
  *
@@ -715,7 +717,38 @@ export async function applySummon(
   sessionId: string,
   summoned: SummonRef | undefined,
 ): Promise<void> {
-  await recordSummon(workspace, sessionId, summoned);
-  await writeSessionSummon(workspace, sessionId, summoned);
-  await syncSummonBinding(host, workspace, sessionId, summoned);
+  const key = path.posix.join('summon-transitions', workspace.workspaceId, `${sessionId}.json`);
+  const transition = async () => {
+    await recordSummon(workspace, sessionId, summoned);
+    await writeSessionSummon(workspace, sessionId, summoned);
+    await syncSummonBinding(host, workspace, sessionId, summoned);
+  };
+  const exclusive = workspace.process.docs.runExclusive;
+  if (exclusive !== undefined) {
+    await exclusive.call(workspace.process.docs, key, transition);
+    return;
+  }
+  await runLocalSummonTransition(workspace.process.docs, key, transition);
+}
+
+async function runLocalSummonTransition(
+  owner: object,
+  key: string,
+  transition: () => Promise<void>,
+): Promise<void> {
+  let pending = localSummonTransitions.get(owner);
+  if (pending === undefined) {
+    pending = new Map();
+    localSummonTransitions.set(owner, pending);
+  }
+  const previous = pending.get(key) ?? Promise.resolve();
+  const current = previous.catch(() => undefined).then(transition);
+  pending.set(key, current);
+  try {
+    await current;
+  } finally {
+    if (pending.get(key) === current) {
+      pending.delete(key);
+    }
+  }
 }

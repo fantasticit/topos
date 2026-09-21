@@ -7,6 +7,7 @@ import {
   readExternalConfig,
   bindExternalSession,
   type AuthorizeTask,
+  type ExternalSessionBinding,
   type ExternalSessionSelection,
 } from '@topos/plugin-external-agent';
 import type { ToposHost } from './host.js';
@@ -43,6 +44,7 @@ async function startExternalSubmission(
   authorize: AuthorizeTask,
   inputController: AbortController,
   waitForStop: Promise<void> | undefined,
+  expectedBinding: ExternalSessionBinding,
 ): Promise<{
   readonly execution: Promise<void>;
   readonly confirm: () => void;
@@ -71,6 +73,7 @@ async function startExternalSubmission(
       authorize,
       inputController.signal,
       input.inputId,
+      expectedBinding,
     );
   };
   const execution = execute().catch((error: unknown) => {
@@ -235,6 +238,7 @@ export async function routeExternalInput(
     authorize,
     inputController,
     sessionStops.get(sessionId),
+    binding,
   );
   try {
     if (inputController.signal.aborted) {

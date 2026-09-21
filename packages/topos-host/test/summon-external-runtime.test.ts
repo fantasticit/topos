@@ -321,6 +321,46 @@ describe('召唤：外部运行方式的自建 Agent', () => {
     });
   });
 
+  it('同一会话并发选择两位时，最终召唤状态与外部绑定属于同一位', async () => {
+    await withRig(async (rig) => {
+      const second = {
+        ...EXTERNAL_PROFILE,
+        id: 'ws-codex-reviewer',
+        expert: 'codex-contract-reviewer',
+        instructions: '你是另一位审阅者，只检查实现边界。',
+        runtime: { kind: 'local-cli' as const, provider: 'codex' as const, command: 'codex' },
+      };
+      await writeProfile(rig.workspace, EXTERNAL_PROFILE);
+      await writeProfile(rig.workspace, second);
+      const docs = rig.host.process.docs as typeof rig.host.process.docs & {
+        runExclusive: NonNullable<(typeof rig.host.process.docs)['runExclusive']>;
+      };
+      const originalExclusive = docs.runExclusive.bind(docs);
+      let transitionCalls = 0;
+      docs.runExclusive = (key, task) => {
+        if (key.startsWith('summon-transitions/')) {
+          transitionCalls += 1;
+        }
+        return originalExclusive(key, task);
+      };
+
+      const outcomes = await Promise.allSettled([
+        rig.call('summon.select', selectParams(EXTERNAL_PROFILE.id)),
+        rig.call('summon.select', selectParams(second.id)),
+      ]);
+      const summoned = await readSessionSummon(rig.workspace, 's1', rig.host.env);
+      const binding = await readExternalBinding(rig.host.process.docs, 's1', {
+        userId: rig.host.userId,
+        workspaceId: 'w1',
+      });
+
+      expect(outcomes.every((outcome) => outcome.status === 'fulfilled')).toBe(true);
+      expect(transitionCalls).toBe(2);
+      expect(binding?.summoned).toBe(summoned?.id);
+      expect(binding?.agent).toBe(summoned?.id === second.id ? 'codex' : 'claude');
+    });
+  });
+
   it('改召唤一支小队时同样解绑，不会继续把话发给上一位', async () => {
     await withRig(async (rig) => {
       await writeProfile(rig.workspace, EXTERNAL_PROFILE);

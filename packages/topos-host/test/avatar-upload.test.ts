@@ -200,6 +200,26 @@ describe('头像上传', () => {
     });
   });
 
+  it('头像目录的既有上级是外部软链时，不在链目标里创建下级目录', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      const outside = await mkdtemp(path.join(os.tmpdir(), 'topos-avatar-parent-'));
+      await symlink(outside, path.join(workspace.scope.paths.dir, 'agents'));
+
+      const reply = await call(host, 'agent.avatar', {
+        workspaceId: 'w1',
+        id: 'backend',
+        mediaType: 'image/png',
+        bytes: PNG,
+      });
+
+      expect(errorOf(reply)?.code).toBe(INVALID_PARAMS);
+      expect(await readdir(outside)).toEqual([]);
+      await rm(outside, { recursive: true, force: true });
+    });
+  });
+
   it('小队那一侧落在自己的团队目录里', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);

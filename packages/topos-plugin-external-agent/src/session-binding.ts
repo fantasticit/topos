@@ -12,6 +12,8 @@ export interface ExternalSessionBinding extends ExternalSessionSelection {
   readonly workspaceId: string;
   readonly sessionId: string;
   readonly taskId?: string;
+  /** 由召唤目录选中的档案标识；用于区分共用同一运行时配置的两位角色。 */
+  readonly summoned?: string;
   /**
    * **这条绑定要求那个运行时按什么来干活**，随任务正文一起送过去。
    *
@@ -77,6 +79,9 @@ export async function bindExternalSession(
       (existing.agent !== binding.agent ||
         existing.project !== binding.project ||
         existing.workspaceId !== binding.workspaceId ||
+        (existing.summoned !== undefined &&
+          binding.summoned !== undefined &&
+          existing.summoned !== binding.summoned) ||
         (existing.taskId !== undefined && existing.taskId !== binding.taskId))
     ) {
       throw new Error('会话已经绑定执行引擎和目录，不能替换。');
@@ -93,14 +98,20 @@ export async function bindExternalSession(
      * 下一个写入方不必记得这条规矩。**显式清空仍然做得到**——召唤那一路换人时
      * 先 {@link clearExternalBinding} 再绑，那时 `existing` 本身就不在了。
      */
-    const merged =
-      binding.instructions === undefined && existing?.instructions !== undefined
-        ? { ...binding, instructions: existing.instructions }
-        : binding;
+    const merged = {
+      ...binding,
+      ...(binding.instructions === undefined && existing?.instructions !== undefined
+        ? { instructions: existing.instructions }
+        : {}),
+      ...(binding.summoned === undefined && existing?.summoned !== undefined
+        ? { summoned: existing.summoned }
+        : {}),
+    };
     if (
       existing === undefined ||
       existing.taskId !== merged.taskId ||
-      existing.instructions !== merged.instructions
+      existing.instructions !== merged.instructions ||
+      existing.summoned !== merged.summoned
     ) {
       await docs.write(key(binding.sessionId, binding), JSON.stringify(merged));
     }

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createExternalManager } from '@/task-manager.js';
 import { createDirectSubmitter } from '@/direct.js';
-import { bindExternalSession } from '@/session-binding.js';
+import { bindExternalSession, clearExternalBinding } from '@/session-binding.js';
 import { managerFixture, promptBody } from '@test/manager-fixture.js';
 
 it('连续提交只创建一个任务，并按接收顺序恢复同一外部会话', async () => {
@@ -121,6 +121,51 @@ it('异步准备期间取消会拒绝这一句并释放串行链', async () => {
   const next = await submit('external', 'workspace', '下一句', async () => true);
   await manager.wait(next.id, 'external');
   expect(fixture.prompts.map((turn) => promptBody(turn.prompt))).toEqual(['下一句']);
+});
+
+it('异步准备期间绑定换了对象，旧输入不会交给新绑定', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  fixture.connect(manager.executor);
+  const first = {
+    engine: 'external' as const,
+    userId: 'local',
+    agent: 'codex',
+    project: fixture.request.project,
+    sessionId: 'external',
+    workspaceId: 'workspace',
+    summoned: 'reviewer-a',
+  };
+  await bindExternalSession(fixture.docs, first);
+  const submit = createDirectSubmitter(manager, async () => [fixture.request.profile]);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let started!: () => void;
+  const preparing = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const routed = submit(
+    'external',
+    'workspace',
+    async () => {
+      started();
+      await held;
+      return { sourceText: '原绑定收到的输入', deliveredText: '已经准备好的交付' };
+    },
+    async () => true,
+    undefined,
+    undefined,
+    first,
+  );
+  await preparing;
+  await clearExternalBinding(fixture.docs, 'external', first);
+  await bindExternalSession(fixture.docs, { ...first, summoned: 'reviewer-b' });
+  release();
+
+  await expect(routed).rejects.toThrow();
+  expect(fixture.prompts).toEqual([]);
 });
 
 /**

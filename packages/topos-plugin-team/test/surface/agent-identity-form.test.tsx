@@ -133,24 +133,50 @@ describe('自定义 Agent 表单的身份那几格', () => {
     expect(profile.quickPrompts).toEqual(['帮我评审这次改动']);
   });
 
-  it('上传的头像按标识落盘，回来的路径写进档案', async () => {
+  it('新建时先选头像再改名，保存才按最终标识上传并写进档案', async () => {
     const user = userEvent.setup();
     const service = serviceOf();
     renderEditor(service);
 
     await fillRequired(user);
     await user.upload(picker(), knownFile());
+    expect(service.uploadAgentAvatar).not.toHaveBeenCalled();
+    const name = screen.getByRole('textbox', { name: '显示名称' });
+    await user.clear(name);
+    await user.type(name, 'Platform');
+
+    await user.click(screen.getByRole('button', { name: '保存 Agent' }));
+
     await waitFor(() =>
-      expect(service.uploadAgentAvatar).toHaveBeenCalledWith('w1', 'backend', {
+      expect(service.uploadAgentAvatar).toHaveBeenCalledWith('w1', 'platform', {
         mediaType: 'image/png',
         bytes: 'AQIDBA==',
       }),
     );
+    await waitFor(() => expect(service.saveAgent).toHaveBeenCalled());
+    expect(savedProfile(service).avatar).toBe('avatars/backend.png');
+  });
 
+  it('保存时头像上传失败会保留草稿，重试仍上传同一份字节', async () => {
+    const user = userEvent.setup();
+    const upload = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('上传失败'))
+      .mockResolvedValue('avatars/backend.png');
+    const service = serviceOf({ uploadAgentAvatar: upload });
+    renderEditor(service);
+
+    await fillRequired(user);
+    await user.upload(picker(), knownFile());
+    await user.click(screen.getByRole('button', { name: '保存 Agent' }));
+
+    await waitFor(() => expect(screen.getByRole('alert')).not.toBeNull());
+    expect(service.saveAgent).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: '保存 Agent' }));
 
     await waitFor(() => expect(service.saveAgent).toHaveBeenCalled());
-    expect(savedProfile(service).avatar).toBe('avatars/backend.png');
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(upload.mock.calls[1]?.[2]).toEqual({ mediaType: 'image/png', bytes: 'AQIDBA==' });
   });
 
   /** 编辑既有的一位时，头像落在**它原来的标识**上，不跟着改名走。 */
@@ -192,7 +218,7 @@ describe('组建 Agent 小队表单的头像那一段', () => {
     );
   }
 
-  it('上传的头像按小队标识落盘，回来的路径写进这份配置', async () => {
+  it('新建时先选头像再改名，创建时才按最终队名上传并写进配置', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn(async () => undefined);
     const uploadAvatar = vi.fn(async () => 'avatar.png');
@@ -201,16 +227,19 @@ describe('组建 Agent 小队表单的头像那一段', () => {
     await user.type(screen.getByRole('textbox', { name: '名称' }), 'Delivery');
     await user.type(screen.getByRole('textbox', { name: '协作目标' }), '开发与评审');
     await user.upload(picker(), knownFile());
+    expect(uploadAvatar).not.toHaveBeenCalled();
+    const name = screen.getByRole('textbox', { name: '名称' });
+    await user.clear(name);
+    await user.type(name, 'Platform Team');
+
+    await user.click(screen.getByRole('button', { name: '创建小队' }));
 
     await waitFor(() =>
-      expect(uploadAvatar).toHaveBeenCalledWith('delivery', {
+      expect(uploadAvatar).toHaveBeenCalledWith('platform-team', {
         mediaType: 'image/png',
         bytes: 'AQIDBA==',
       }),
     );
-
-    await user.click(screen.getByRole('button', { name: '创建小队' }));
-
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(savedDraft(onSave).avatar).toBe('avatar.png');
   });

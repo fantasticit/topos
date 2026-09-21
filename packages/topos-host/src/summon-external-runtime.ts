@@ -41,6 +41,7 @@ import {
   clearExternalBinding,
   readExternalBinding,
   readExternalConfig,
+  runExternalSubmissionExclusive,
   type AgentProfile as ExternalRuntimeProfile,
 } from '@topos/plugin-external-agent';
 import type { AgentProfile, AgentRuntime } from '@topos/plugin-team';
@@ -277,60 +278,70 @@ export async function syncSummonBinding(
   if (scope === undefined) {
     return;
   }
-  const profile = await externalSummonProfileOf(host, workspace, ref);
-  const existing = await readExternalBinding(host.process.docs, sessionId, scope);
-  if (profile === undefined) {
-    /*
-     * **取消召唤 / 换成小队 / 换成内置运行方式的那一位，都要解绑。**
-     *
-     * 不解的后果是这条会话永远回不到主模型：`routeExternalInput` 只看绑定在不在，
-     * 界面上那枚芯片撤没撤它一个字都读不到。
-     */
-    await stopBoundTask(host, sessionId, scope.workspaceId, existing?.taskId);
-    await clearExternalBinding(host.process.docs, sessionId, scope);
-    return;
-  }
-  const runtime = await resolveRuntime(host, profile);
-  const project = profile.workdir ?? workspace.scope.root;
-  if (
-    existing?.agent === runtime.id &&
-    existing.project === project &&
-    existing.instructions === profile.instructions
-  ) {
-    return;
-  }
-  await stopBoundTask(host, sessionId, scope.workspaceId, existing?.taskId);
-  await clearExternalBinding(host.process.docs, sessionId, scope);
-  await bindExternalSession(host.process.docs, {
-    engine: 'external',
-    userId: scope.userId,
-    workspaceId: scope.workspaceId,
+  await runExternalSubmissionExclusive(
+    host.process.docs,
+    scope.userId,
     sessionId,
-    agent: runtime.id,
-    project,
-    instructions: profile.instructions,
-  });
-  /*
-   * **把这次绑定记进会话日志**，与 `configureExternalSession` 同一条事件、同一个位置。
-   *
-   * 「模型可见即已记录」管的正是这一格：送进那个外部进程的正文是
-   * `instructions + 用户这一句`，而前半段不在任何一条用户消息里。它写在这条事件上，
-   * 于是整段正文从日志重建得出来，投影不必凭空拼接。
-   */
-  const context = await externalRuntimeFor(host).openSession(scope.workspaceId, sessionId);
-  await context.log.append([
-    {
-      type: 'extension',
-      extType: 'topos.external-agent.binding',
-      payload: {
+    scope.workspaceId,
+    async () => {
+      const profile = await externalSummonProfileOf(host, workspace, ref);
+      const existing = await readExternalBinding(host.process.docs, sessionId, scope);
+      if (profile === undefined) {
+        /*
+         * **取消召唤 / 换成小队 / 换成内置运行方式的那一位，都要解绑。**
+         *
+         * 不解的后果是这条会话永远回不到主模型：`routeExternalInput` 只看绑定在不在，
+         * 界面上那枚芯片撤没撤它一个字都读不到。
+         */
+        await stopBoundTask(host, sessionId, scope.workspaceId, existing?.taskId);
+        await clearExternalBinding(host.process.docs, sessionId, scope);
+        return;
+      }
+      const runtime = await resolveRuntime(host, profile);
+      const project = profile.workdir ?? workspace.scope.root;
+      if (
+        existing?.agent === runtime.id &&
+        existing.project === project &&
+        existing.instructions === profile.instructions &&
+        existing.summoned === profile.id
+      ) {
+        return;
+      }
+      await stopBoundTask(host, sessionId, scope.workspaceId, existing?.taskId);
+      await clearExternalBinding(host.process.docs, sessionId, scope);
+      await bindExternalSession(host.process.docs, {
+        engine: 'external',
+        userId: scope.userId,
+        workspaceId: scope.workspaceId,
+        sessionId,
         agent: runtime.id,
         project,
-        summoned: profile.id,
         instructions: profile.instructions,
-      },
-      at: Date.now(),
+        summoned: profile.id,
+      });
+      /*
+       * **把这次绑定记进会话日志**，与 `configureExternalSession` 同一条事件、同一个位置。
+       *
+       * 「模型可见即已记录」管的正是这一格：送进那个外部进程的正文是
+       * `instructions + 用户这一句`，而前半段不在任何一条用户消息里。它写在这条事件上，
+       * 于是整段正文从日志重建得出来，投影不必凭空拼接。
+       */
+      const context = await externalRuntimeFor(host).openSession(scope.workspaceId, sessionId);
+      await context.log.append([
+        {
+          type: 'extension',
+          extType: 'topos.external-agent.binding',
+          payload: {
+            agent: runtime.id,
+            project,
+            summoned: profile.id,
+            instructions: profile.instructions,
+          },
+          at: Date.now(),
+        },
+      ]);
     },
-  ]);
+  );
 }
 
 /**

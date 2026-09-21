@@ -153,6 +153,13 @@ function lookupOf(initial: AgentProfile | undefined): { lookup?: string } {
   return initial?.expert === undefined ? {} : { lookup: initial.expert };
 }
 
+function pendingAvatarOf(
+  initial: AgentProfile | undefined,
+  onChange: (file: AvatarUpload | undefined) => void,
+): { readonly onPendingChange?: (file: AvatarUpload | undefined) => void } {
+  return initial === undefined ? { onPendingChange: onChange } : {};
+}
+
 export function AgentEditorView(props: {
   readonly initialProfile?: AgentProfile | undefined;
   readonly workspaceName: string;
@@ -190,6 +197,7 @@ export function AgentEditorView(props: {
    * `displayDescription`（`agent-rpc.ts`）。再摆一格是同一件事问两遍。
    */
   const [avatar, setAvatar] = useState(initial?.avatar);
+  const [pendingAvatar, setPendingAvatar] = useState<AvatarUpload>();
   const [tags, setTags] = useState<readonly string[]>(initial?.tags ?? []);
   const [prompts, setPrompts] = useState<readonly PromptRow[]>(() =>
     promptRowsOf(initial?.quickPrompts ?? []),
@@ -248,6 +256,10 @@ export function AgentEditorView(props: {
     setBusy(true);
     setError('');
     try {
+      const savedAvatar =
+        pendingAvatar === undefined
+          ? avatar
+          : await props.service.uploadAgentAvatar(props.workspaceId, id, pendingAvatar);
       await props.service.saveAgent(props.workspaceId, {
         id,
         displayName: name.trim(),
@@ -256,7 +268,7 @@ export function AgentEditorView(props: {
         expert: initial?.expert ?? id,
         tools,
         writable: write,
-        ...identityOf({ avatar, tags, prompts }),
+        ...identityOf({ avatar: savedAvatar, tags, prompts }),
         ...(overridable
           ? overridesOf({ model: modelValue, effort: currentEffort, workdir, extraDirs, access })
           : {}),
@@ -319,6 +331,7 @@ export function AgentEditorView(props: {
               {...lookupOf(initial)}
               avatar={avatar}
               onUpload={uploadAvatar}
+              {...pendingAvatarOf(initial, setPendingAvatar)}
               onChange={setAvatar}
             >
               <label>

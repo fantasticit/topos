@@ -104,6 +104,11 @@ export function AvatarField(props: {
   /** 已经设过的那条相对路径。**`undefined` 即没设过**，「移除」也因此不在场（D6）。 */
   readonly avatar?: string | undefined;
   readonly onUpload: (identity: string, file: AvatarUpload) => Promise<string>;
+  /**
+   * 新建对象尚无稳定标识时，把所选字节暂存在父表单；给出此回调即延迟到保存时上传。
+   * 编辑既有对象时不传，仍按原标识立即上传。
+   */
+  readonly onPendingChange?: ((file: AvatarUpload | undefined) => void) | undefined;
   readonly onChange: (avatar: string | undefined) => void;
   /** 名称那一格。两张表单各自的标签不同（「显示名称」/「名称」），由调用方给。 */
   readonly children: ReactNode;
@@ -123,7 +128,7 @@ export function AvatarField(props: {
       return;
     }
     const owner = props.identity ?? '';
-    if (owner === '') {
+    if (owner === '' && props.onPendingChange === undefined) {
       setError('头像没有上传：还没有填写名称，无法确定这张头像归谁。请先填写名称后重试。');
       return;
     }
@@ -136,12 +141,17 @@ export function AvatarField(props: {
     setError('');
     try {
       const dataUrl = await readDataUrl(file);
-      const saved = await props.onUpload(owner, {
+      const upload = {
         mediaType: file.type,
         bytes: dataUrl.slice(dataUrl.indexOf(',') + 1),
-      });
+      };
       setPreview(dataUrl);
-      props.onChange(saved);
+      if (props.onPendingChange !== undefined) {
+        props.onPendingChange(upload);
+      } else {
+        const saved = await props.onUpload(owner, upload);
+        props.onChange(saved);
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -163,12 +173,13 @@ export function AvatarField(props: {
           <Button type="link" size="small" loading={busy} onClick={() => fileRef.current?.click()}>
             上传头像
           </Button>
-          {props.avatar === undefined ? null : (
+          {props.avatar === undefined && preview === undefined ? null : (
             <Button
               type="text"
               size="small"
               onClick={() => {
                 setPreview(undefined);
+                props.onPendingChange?.(undefined);
                 props.onChange(undefined);
               }}
             >

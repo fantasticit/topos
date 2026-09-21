@@ -96,6 +96,7 @@ export function TeamBuilder(props: {
    */
   const [blurb, setBlurb] = useState(initial?.displayDescription ?? '');
   const [avatar, setAvatar] = useState(initial?.avatar);
+  const [pendingAvatar, setPendingAvatar] = useState<AvatarUpload>();
   const [tags, setTags] = useState<readonly string[]>(initial?.tags ?? []);
   const [prompts, setPrompts] = useState<readonly PromptRow[]>(() =>
     promptRowsOf(initial?.quickPrompts ?? []),
@@ -143,8 +144,11 @@ export function TeamBuilder(props: {
      */
     const quickPrompts = promptTextsOf(prompts);
     try {
+      const name = initial?.name ?? teamIdOf(displayName);
+      const savedAvatar =
+        pendingAvatar === undefined ? avatar : await props.uploadAvatar?.(name, pendingAvatar);
       await props.onSave({
-        name: initial?.name ?? teamIdOf(displayName),
+        name,
         displayName: displayName.trim(),
         description: goal.trim(),
         charter: goal.trim(),
@@ -154,7 +158,7 @@ export function TeamBuilder(props: {
          * 几行空的，而它们此后每一次往返都在。
          */
         ...(blurb.trim() === '' ? {} : { displayDescription: blurb.trim() }),
-        ...(avatar === undefined ? {} : { avatar }),
+        ...(savedAvatar === undefined ? {} : { avatar: savedAvatar }),
         ...(tags.length === 0 ? {} : { tags: [...tags] }),
         ...(quickPrompts.length === 0 ? {} : { quickPrompts }),
         leader,
@@ -243,6 +247,7 @@ export function TeamBuilder(props: {
                 {...(initial?.name === undefined ? {} : { lookup: initial.name })}
                 avatar={avatar}
                 onUpload={upload}
+                {...(initial === undefined ? { onPendingChange: setPendingAvatar } : {})}
                 onChange={setAvatar}
               >
                 {nameField}

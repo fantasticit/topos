@@ -20,17 +20,14 @@
  *  1. 运行方式是本机命令行——「本机发现」只走这一路，内置与远程没有这条来路；
  *  2. `expert` 与 `id` 逐字相同——派它出去时用的名字就是这份档案的文件名，
  *     两者分家即说明它回答过「我是谁」；
- *  3. `id` 落在那条通道自己的命名空间里（`local-<provider>…`）。
+ *  3. `id` 就是历史上由那条通道铸出的固定标识。
  *
- * ## 第 3 条为什么是前缀而不是相等
+ * ## 第 3 条为什么是固定词表
  *
  * **词表改过名，盘上的文件没改**：本机 Claude 那一家从前写作 `claude-code`（产品名），
  * 现在统一成 `claude`（厂商名，见 `local-agent-providers.ts`），而当年铸出来的文件仍叫
- * `local-claude-code.json`。写成 `id === ` + `local-${provider}` 的话，恰恰是用户手上
- * 最常见的那一份漏网——而漏网的表现就是那一行照旧摆在 Agent 那一档上，没有任何报错。
- *
- * 前缀里带着 provider，所以它仍然挡不住别的东西：一位叫「本地评审」（`local-reviewer`）
- * 的自建 Agent 跑在 codex 上时，前缀 `local-codex` 对不上，它照列。
+ * `local-claude-code.json`，所以 Claude 要同时认新旧两个固定标识。**不能用前缀**：
+ * `local-codex-reviewer` 完全可能是用户自己起的名字；前缀判定会把一位真实角色一起藏掉。
  *
  * ## 它只决定「列不列」
  *
@@ -46,5 +43,9 @@ export function isRuntimeShadow(profile: {
   if (runtime.kind !== 'local-cli' || runtime.provider === undefined) {
     return false;
   }
-  return profile.expert === profile.id && profile.id.startsWith(`local-${runtime.provider}`);
+  const legacyIds =
+    runtime.provider === 'claude'
+      ? new Set(['local-claude', 'local-claude-code'])
+      : new Set([`local-${runtime.provider}`]);
+  return profile.expert === profile.id && legacyIds.has(profile.id);
 }
