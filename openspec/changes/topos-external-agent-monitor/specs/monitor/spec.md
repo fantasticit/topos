@@ -35,3 +35,9 @@
 
 ![亮色](../../assets/compliance-v4-light.png)
 ![暗色](../../assets/compliance-v4-dark.png)
+
+## UX-M5 入口位置
+
+![UX-M5 实现前初稿](../../assets/floating-entry-v5.png)
+
+2026-09-21，初稿；源文件为 ../../assets/floating-entry-v5.html。Agent 运行入口必须在对话右侧悬浮，与消息滚动区独立；不得继续占用转录 footer。参考任务进展的图标徽章、悬停/焦点展开名称、主题与减少动态效果。任务进展与入口共存不得重叠；窄屏和粗指针保留可操作目标。点击打开既有监控面板；关闭恢复入口焦点；加载、错误、空态与断线继续由既有监控面板处理。
