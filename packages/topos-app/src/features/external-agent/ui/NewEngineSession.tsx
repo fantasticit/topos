@@ -46,7 +46,7 @@ export function NewEngineSession(props: {
   const create = async () => {
     const reason = unavailableReason(checks.find((check) => check.profileId === agent));
     if (agent !== 'topos' && reason !== undefined) {
-      setError(`所选程序${reason}。请在外部 Agent 配置中处理后重新检查。`);
+      setError(`所选程序${reason}。请在 Agent 运行时配置中处理后重新检查。`);
       return;
     }
     setBusy(true);
