@@ -46,3 +46,16 @@ it('分页不推进增量基线，补拉仍能接收前页在分页期间发生�
   );
   expect(monitor.mock.calls[2]?.[0]).toEqual({ epoch: 'one', after: 1 });
 });
+
+it('首次断线不显示加载中，恢复连接后可读取快照', async () => {
+  let online = false;
+  const monitor = vi.fn().mockResolvedValue(snapshot([row('a')]));
+  const port = { monitor, connected: () => online } as unknown as ExternalAgentPort;
+  const view = renderHook(() => useMonitor(port));
+  expect(view.result.current.loading).toBe(false);
+  expect(monitor).not.toHaveBeenCalled();
+  online = true;
+  act(() => view.result.current.refresh());
+  await waitFor(() => expect(view.result.current.items).toHaveLength(1));
+  expect(view.result.current.loading).toBe(false);
+});

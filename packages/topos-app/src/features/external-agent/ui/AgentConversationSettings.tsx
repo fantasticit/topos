@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Spin } from 'antd';
+import { Spin } from 'antd';
+import { OperationError } from './OperationError.js';
 import type { ExternalAgentCatalog, ExternalAgentPort } from '../model/types.js';
 import { ContextPolicyForm } from './ContextPolicyForm.js';
 import { IncrementalContextSetting } from './IncrementalContextSetting.js';
@@ -8,8 +9,11 @@ import styles from './monitor.module.css';
 export function AgentConversationSettings({ port }: { port: ExternalAgentPort }) {
   const [catalog, setCatalog] = useState<ExternalAgentCatalog>();
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
+    setError('');
+    setCatalog(undefined);
     void port
       .list()
       .then((value) => {
@@ -25,9 +29,16 @@ export function AgentConversationSettings({ port }: { port: ExternalAgentPort })
     return () => {
       active = false;
     };
-  }, [port]);
+  }, [port, retry]);
   if (error) {
-    return <Alert type="error" title={error} />;
+    return (
+      <OperationError
+        title="无法读取对话设置"
+        error={error}
+        guidance="尚未取得设置内容，请重新加载。此操作不会执行或重放任务。"
+        retry={() => setRetry((value) => value + 1)}
+      />
+    );
   }
   if (!catalog) {
     return <Spin aria-label="加载对话设置" />;

@@ -3,6 +3,7 @@ import { Alert, Button, InputNumber, Switch } from 'antd';
 import type { ContextPolicy } from '../model/monitor.js';
 import type { ExternalAgentPort } from '../model/types.js';
 import styles from './monitor.module.css';
+import { OperationError } from './OperationError.js';
 
 export function ContextPolicyForm(props: { policy: ContextPolicy; port: ExternalAgentPort }) {
   const [policy, setPolicy] = useState(props.policy);
@@ -37,12 +38,13 @@ export function ContextPolicyForm(props: { policy: ContextPolicy; port: External
           disabled={busy}
           onChange={(enabled) => update({ enabled })}
         />
-        完成本轮后自动续接
+        达到条件后自动整理上下文
       </label>
       <div className={styles.policyFields}>
         <label>
-          提醒阈值（%）
+          上下文提醒阈值（%）
           <InputNumber
+            disabled={busy}
             aria-label="提醒阈值百分比"
             min={1}
             max={94}
@@ -55,8 +57,9 @@ export function ContextPolicyForm(props: { policy: ContextPolicy; port: External
           />
         </label>
         <label>
-          续接阈值（%）
+          上下文整理阈值（%）
           <InputNumber
+            disabled={busy}
             aria-label="续接阈值百分比"
             min={2}
             max={95}
@@ -69,8 +72,9 @@ export function ContextPolicyForm(props: { policy: ContextPolicy; port: External
           />
         </label>
         <label>
-          周期轮次{' '}
+          缺少容量数据时的整理间隔（轮）
           <InputNumber
+            disabled={busy}
             aria-label="周期轮次"
             min={1}
             max={100}
@@ -84,8 +88,8 @@ export function ContextPolicyForm(props: { policy: ContextPolicy; port: External
         </label>
       </div>
       <p className={styles.muted}>
-        没有可靠的容量数据时，按完成轮次整理。摘要由当前 Agent
-        生成并单独记录用量，不中断正在执行的任务。
+        达到阈值后，在后续任务开始前整理；没有有效的容量或输入数据时，才按指定轮次间隔整理。
+        摘要由当前 Agent 生成并单独记录用量，不中断正在执行的任务。
       </p>
       <div>
         <Button
@@ -96,7 +100,13 @@ export function ContextPolicyForm(props: { policy: ContextPolicy; port: External
           保存续接设置
         </Button>
       </div>
-      {error ? <Alert type="error" title={error} /> : null}
+      {error ? (
+        <OperationError
+          title="尚未确认保存设置"
+          error={error}
+          guidance="保存请求未成功完成。请核对阈值后再次保存；原始原因可在错误详情中查看。"
+        />
+      ) : null}
       {saved && !error ? <Alert type="success" title="续接设置已保存。" /> : null}
     </section>
   );

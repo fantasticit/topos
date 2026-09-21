@@ -71,7 +71,6 @@ export function MonitorCard({
         </span>
         {onInspect ? (
           <Button
-            size="small"
             className={styles.cardAction ?? ''}
             icon={<CaretRight size={14} />}
             title="查看详情"

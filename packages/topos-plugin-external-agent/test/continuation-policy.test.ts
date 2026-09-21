@@ -56,3 +56,31 @@ it('旧原生会话的高占用不会触发对新空会话的摘要', () => {
     ),
   ).toBe('capacity');
 });
+it('有效容量未到阈值时不额外按周期轮换，缺少容量才使用周期', () => {
+  const metric = {
+    value: 10,
+    source: 'provider',
+    precision: 'reported',
+    at: 1,
+    instructionId: 'last',
+    generation: 1,
+  };
+  const observation = { generation: 1, contextUsed: metric, capacity: { ...metric, value: 100 } };
+  const task = {
+    providerSessionId: 'native',
+    observation,
+    turns: Array.from({ length: 12 }, () => ({
+      status: 'completed',
+      providerSessionId: 'native',
+      observation,
+    })),
+  } as unknown as ExternalTask;
+  expect(continuationReason(task, DEFAULT_CONTINUATION_POLICY)).toBeUndefined();
+  const unknown = { ...observation, capacity: undefined };
+  expect(
+    continuationReason(
+      { ...task, turns: task.turns!.map((turn) => ({ ...turn, observation: unknown as never })) },
+      DEFAULT_CONTINUATION_POLICY,
+    ),
+  ).toBe('periodic');
+});

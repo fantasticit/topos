@@ -10,7 +10,7 @@ import {
 export function useMonitor(port: ExternalAgentPort) {
   const [items, setItems] = useState<readonly MonitorItem[]>([]);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(port.monitor) && port.connected?.() !== false);
   const [nextCursor, setNextCursor] = useState<string>();
   const [updatedAt, setUpdatedAt] = useState<number>();
   const request = useRef<(page?: boolean) => void>(() => {});
@@ -23,8 +23,10 @@ export function useMonitor(port: ExternalAgentPort) {
     setItems([]);
     setNextCursor(undefined);
     setUpdatedAt(undefined);
+    setError('');
+    setLoading(Boolean(port.monitor) && port.connected?.() !== false);
     const refresh = async (page = false) => {
-      if (!active || !port.monitor) {
+      if (!active || !port.monitor || port.connected?.() === false) {
         return;
       }
       if (running) {

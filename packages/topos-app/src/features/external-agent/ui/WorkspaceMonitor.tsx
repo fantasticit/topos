@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Select, Segmented } from 'antd';
+import { Button, Select, Segmented } from 'antd';
+import { MonitorFeedback } from './MonitorFeedback.js';
+import { OperationError } from './OperationError.js';
 import { ArrowsClockwise } from '@phosphor-icons/react';
 import { AppDrawer } from '@/shared/ui/AppOverlay.js';
 import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
@@ -67,45 +69,70 @@ export function WorkspaceMonitor(props: {
         <div className={styles.stack}>
           <Segmented
             block
-            size="small"
+            size="middle"
             aria-label="运行范围"
             value={scope}
             onChange={(value) => setScope(String(value))}
             options={[
-              { value: 'session', label: '当前任务', disabled: !props.sessionId },
-              { value: 'workspace', label: '整个工作区' },
+              {
+                value: 'session',
+                label: <span className={styles.scopeLabel}>当前任务</span>,
+                disabled: !props.sessionId,
+              },
+              { value: 'workspace', label: <span className={styles.scopeLabel}>整个工作区</span> },
             ]}
           />
           <div className={styles.monitorTools} data-run-monitor-tools>
             <Select
-              size="small"
+              style={{ width: '100%', height: 'var(--monitor-hit-size)' }}
               aria-label="筛选运行状态"
               value={filter}
               onChange={setFilter}
               options={[
                 { value: 'all', label: '全部状态' },
                 { value: 'running', label: '运行中' },
+                { value: 'queued', label: '排队中' },
                 { value: 'attention', label: '待处理' },
                 { value: 'failed', label: '异常' },
                 { value: 'completed', label: '已完成' },
               ]}
             />
             <Button
-              size="small"
               className={styles.monitorRefresh ?? ''}
               aria-label="刷新"
-              title="刷新运行状态"
+              title={
+                monitor.updatedAt
+                  ? `刷新运行状态 · 上次读取成功 ${new Date(monitor.updatedAt).toLocaleTimeString()}`
+                  : '刷新运行状态'
+              }
               icon={<ArrowsClockwise size={14} />}
-              loading={monitor.loading}
+              loading={online && monitor.loading}
               disabled={!online}
               onClick={monitor.refresh}
             />
           </div>
-          {!online ? <Alert type="warning" title="连接已断开，显示最后收到的状态。" /> : null}
-          {monitor.error || error ? <Alert type="warning" title={error || monitor.error} /> : null}
-          {monitor.loading && !items.length ? (
-            <p className={styles.muted}>正在读取运行状态…</p>
+          {error ? (
+            <OperationError
+              title="无法读取运行详情"
+              error={error}
+              guidance="详情未能加载，请稍后重新打开该任务的详情。"
+            />
           ) : null}
+          <MonitorFeedback
+            online={online}
+            error={monitor.error}
+            loading={monitor.loading}
+            rows={rows.length}
+            partial={Boolean(monitor.nextCursor)}
+            filter={filter}
+            onClear={() => setFilter('all')}
+            onRetry={() => {
+              setError('');
+              monitor.refresh();
+            }}
+            onLoadMore={monitor.loadMore}
+            onReturn={props.onClose}
+          />
           {rows.map((row) => (
             <MonitorCard
               key={row.id}
@@ -122,18 +149,13 @@ export function WorkspaceMonitor(props: {
               }}
             />
           ))}
-          {!rows.length && !monitor.loading ? (
-            <p className={styles.muted}>当前范围没有匹配的运行。可在对话中选择 Agent 开始任务。</p>
-          ) : null}
-          {monitor.nextCursor ? (
-            <Button loading={monitor.loading} onClick={monitor.loadMore}>
-              加载更多实例
-            </Button>
-          ) : null}
-          {monitor.updatedAt ? (
-            <p className={styles.muted}>
-              最近同步 {new Date(monitor.updatedAt).toLocaleTimeString()}
-            </p>
+          {monitor.nextCursor && rows.length > 0 ? (
+            <div className={styles.stack}>
+              <span className={styles.muted}>当前显示已加载的运行记录。</span>
+              <Button disabled={!online} loading={monitor.loading} onClick={monitor.loadMore}>
+                继续加载
+              </Button>
+            </div>
           ) : null}
         </div>
       </AppDrawer>
@@ -155,7 +177,7 @@ function matches(row: MonitorItem, filter: string) {
     return row.needsAttention;
   }
   if (filter === 'running') {
-    return ['running', 'queued', 'awaiting-authorization'].includes(row.status);
+    return row.status === 'running';
   }
   if (filter === 'failed') {
     return ['failed', 'interrupted'].includes(row.status);

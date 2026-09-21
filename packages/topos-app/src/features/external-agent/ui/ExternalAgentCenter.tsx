@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Dropdown, Input, Popover, Switch, Tooltip } from 'antd';
+import { Button, Dropdown, Input, Popover, Switch, Tooltip } from 'antd';
+import { OperationError } from './OperationError.js';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 import {
   ArrowSquareOut,
@@ -28,6 +29,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
   const [checks, setChecks] = useState<readonly ExternalCheck[]>([]);
   const [error, setError] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     let disposed = false;
     let version = 0;
@@ -39,6 +41,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
           if (!disposed && request === version) {
             setProfiles(catalog.profiles);
             setChecks(catalog.checks);
+            setError('');
           }
         })
         .catch((failure: unknown) => {
@@ -53,7 +56,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
       disposed = true;
       unsubscribe?.();
     };
-  }, [props.port]);
+  }, [props.port, retry]);
   return (
     <section className={styles.center}>
       <header className={styles.centerHeading}>
@@ -96,7 +99,14 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
           />
         </Popover>
       </header>
-      {error ? <Alert type="error" title={error} /> : null}
+      {error ? (
+        <OperationError
+          title="运行时配置未能加载或更新"
+          error={error}
+          guidance="请重新加载配置，再重试刚才的操作。"
+          retry={() => setRetry((value) => value + 1)}
+        />
+      ) : null}
       <div className={styles.grid}>
         {profiles.map((profile) => (
           <ProfileCard
@@ -263,7 +273,13 @@ function ProfileCard(props: {
           }}
         />
       </label>
-      {error ? <Alert type="error" title={error} /> : null}
+      {error && !confirmRemove ? (
+        <OperationError
+          title="运行时操作未完成"
+          error={error}
+          guidance="请检查程序配置或连接，再重试刚才的操作。具体原因可在错误详情中查看。"
+        />
+      ) : null}
       <footer className={styles.profileFooter}>
         <Dropdown
           trigger={['click']}
@@ -359,7 +375,13 @@ function ProfileCard(props: {
         }
       >
         <p>{`此操作仅移除${BRAND_NAME}中的配置，不会卸载程序或删除已有任务。`}</p>
-        {error ? <Alert type="error" title={error} /> : null}
+        {error ? (
+          <OperationError
+            title="尚未确认移除配置"
+            error={error}
+            guidance="请求未成功完成，请重试移除操作或取消返回。"
+          />
+        ) : null}
       </AppModal>
     </article>
   );

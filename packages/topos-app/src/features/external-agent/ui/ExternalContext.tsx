@@ -6,6 +6,8 @@ import { ContextWarning } from './ContextWarning.js';
 import { EXECUTION_PHASES } from '../model/monitor.js';
 import { currentTurn } from '../model/task-view.js';
 import styles from './monitor.module.css';
+import { HandoffHistory } from './HandoffHistory.js';
+import { ErrorDetails, OperationError } from './OperationError.js';
 
 const DELIVERY: Readonly<Record<string, string>> = {
   prepared: '已准备',
@@ -57,15 +59,13 @@ export function ExternalContext(props: {
       <dl className={styles.metrics}>
         <dt>执行阶段</dt>
         <dd>{EXECUTION_PHASES[observation?.phase ?? ''] ?? '未提供'}</dd>
-        <dt>原生会话代际</dt>
-        <dd>{observation?.generation ?? '未提供'}</dd>
         <dt>本轮发送量</dt>
         <dd>
           {observation?.sent
             ? `${observation.sent.bytes.toLocaleString()} 字节 · ${observation.sent.characters.toLocaleString()} 字符`
             : '未提供'}
         </dd>
-        <dt>窗口容量</dt>
+        <dt>上下文容量</dt>
         <dd>
           {observation?.capacity
             ? `${observation.capacity.value.toLocaleString()} tokens · ${observation.capacity.source === 'provider' ? '运行时报告' : '配置或估算'}`
@@ -73,44 +73,41 @@ export function ExternalContext(props: {
         </dd>
         <dt>最后活动</dt>
         <dd>{observation ? new Date(observation.lastActivityAt).toLocaleString() : '未提供'}</dd>
-        <dt>投递结果</dt>
+        <dt>指令接收情况</dt>
         <dd>{DELIVERY[turn?.delivery?.status ?? ''] ?? '未提供'}</dd>
-        <dt>上下文构建</dt>
+        <dt>历史内容准备</dt>
         <dd>
           {turn?.contextPacket
-            ? `${turn.contextPacket.mode === 'incremental' ? '增量' : '重建'} · 完整消息 ${turn.contextPacket.completeIds.length} · 省略 ${turn.contextPacket.omittedCount ?? turn.contextPacket.omittedIds.length} · 截断 ${turn.contextPacket.truncatedIds.length}`
-            : '旧记录未提供'}
+            ? `${turn.contextPacket.mode === 'incremental' ? '追加内容' : '重新准备'} · 完整发送 ${turn.contextPacket.completeIds.length} 条 · 省略 ${turn.contextPacket.omittedCount ?? turn.contextPacket.omittedIds.length} 条 · 部分发送 ${turn.contextPacket.truncatedIds.length} 条`
+            : '尚无可用记录'}
         </dd>
       </dl>
       <p className={styles.muted}>
         最近输入量仅代表上一次模型请求；累计输入和缓存用量不代表当前窗口占用。未知值不参与百分比计算。
       </p>
       <Button onClick={props.onInput}>查看实际发送内容</Button>
-      {turn?.contextPacket ? (
-        <details>
-          <summary>本轮消息来源</summary>
-          <ul className={styles.history}>
-            {turn.contextPacket.messageIds.map((id) => (
-              <li key={id}>{id}</li>
-            ))}
-          </ul>
-          <p>
-            省略范围：{turn.contextPacket.omittedIds.join('、') || '无'}；截断消息：
-            {turn.contextPacket.truncatedIds.join('、') || '无'}
-          </p>
-        </details>
-      ) : null}
+      <details className={styles.errorDetails}>
+        <summary>诊断数据</summary>
+        <p className={styles.muted}>以下内部编号仅供排查记录；上下文版本不代表业务轮次。</p>
+        <pre>
+          {JSON.stringify(
+            {
+              contextGeneration: observation?.generation ?? null,
+              messageIds: turn?.contextPacket?.messageIds ?? null,
+              omittedIds: turn?.contextPacket?.omittedIds ?? null,
+              truncatedIds: turn?.contextPacket?.truncatedIds ?? null,
+              continuationSources:
+                task.continuations?.map((item) => ({
+                  id: item.id,
+                  generation: item.sourceGeneration,
+                })) ?? null,
+            },
+            null,
+            2,
+          )}
+        </pre>
+      </details>
       <div className={styles.toolbar}>
-        {port.pauseHandoffs ? (
-          <Button
-            disabled={disabled}
-            onClick={() =>
-              void perform(() => port.pauseHandoffs!(sessionId, task.id, !task.handoffsPaused))
-            }
-          >
-            {task.handoffsPaused ? '恢复自动交接' : '暂停自动交接'}
-          </Button>
-        ) : null}
         {port.pauseContinuation ? (
           <Button
             disabled={disabled}
@@ -146,46 +143,32 @@ export function ExternalContext(props: {
           </Button>
         </div>
       ) : null}
-      <h3>换会话记录</h3>
+      <h3>会话续接记录</h3>
       {task.continuations?.length ? (
         <ol className={styles.history}>
           {task.continuations.map((item) => (
             <li key={item.id}>
-              {new Date(item.at).toLocaleString()} · {CONTINUATION[item.status] ?? item.status} ·
-              来源代际 {item.sourceGeneration}
+              {new Date(item.at).toLocaleString()} · {CONTINUATION[item.status] ?? '状态未提供'}
               {item.usage
                 ? ` · 摘要 ↑ ${item.usage.inputTokens} ↓ ${item.usage.outputTokens}`
                 : ' · 摘要用量未提供'}
-              {item.error ? <Alert type="warning" title={item.error} /> : null}
+              {item.error ? <ErrorDetails error={item.error} /> : null}
             </li>
           ))}
         </ol>
       ) : (
-        <p>尚无换会话记录。</p>
+        <p>尚无会话续接记录。</p>
       )}
-      {task.handoffs?.length ? (
-        <details>
-          <summary>交接记录（{task.handoffs.length}）</summary>
-          <ul className={styles.history}>
-            {task.handoffs.map((item) => (
-              <li key={item.id}>
-                {item.targets.join('、')} ·{' '}
-                {(
-                  {
-                    pending: '等待派发',
-                    dispatching: '正在派发',
-                    dispatched: '已派发',
-                    failed: '派发失败',
-                    uncertain: '结果不确定',
-                  } as Record<string, string>
-                )[item.status] ?? item.status}
-                {item.error ? ` · ${item.error}` : ''}
-              </li>
-            ))}
-          </ul>
-        </details>
+      {task.handoffs?.length ? <HandoffHistory port={port} items={task.handoffs} /> : null}
+      {error ? (
+        <OperationError
+          title="上下文操作尚未确认完成"
+          error={error}
+          guidance="请刷新任务状态后再决定是否重试；结果不确定的指令仍需先核对执行记录。"
+          busy={busy}
+          retry={() => void perform(async () => {})}
+        />
       ) : null}
-      {error ? <Alert type="error" title={error} /> : null}
     </section>
   );
 }

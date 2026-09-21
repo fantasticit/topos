@@ -178,13 +178,20 @@ const port: ExternalAgentPort = {
   async resumePending() {},
   async setContextPolicy() {},
   async setIncrementalContext() {},
-  async monitor() {
+  async monitor(request) {
+    const state = params.get('state');
+    if (state === 'error') {
+      throw new Error('连接超时，请检查后台服务。');
+    }
+    const pendingPage = state === 'partial' && !request?.cursor;
+    const rows = state === 'empty' || pendingPage ? [] : tasks;
     return {
       epoch: 'preview',
       version: 4,
       reset: true,
-      total: 3,
-      items: tasks.map((row) => ({
+      total: state === 'empty' ? 0 : tasks.length,
+      ...(pendingPage ? { nextCursor: 'next' } : {}),
+      items: rows.map((row) => ({
         id: row.id,
         workspaceId: 'workspace',
         ownerSessionId: row.ownerSessionId,

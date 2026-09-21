@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Switch } from 'antd';
+import { Switch } from 'antd';
+import { OperationError } from './OperationError.js';
 import type { ExternalAgentPort } from '../model/types.js';
 import styles from './monitor.module.css';
 
@@ -33,7 +34,13 @@ export function IncrementalContextSetting(props: { enabled: boolean; port: Exter
       <p className={styles.muted}>
         只发送尚未确认接收的内容。关闭后每轮发送公开历史，运行记录仍完整保留。
       </p>
-      {error ? <Alert type="error" title={error} /> : null}
+      {error ? (
+        <OperationError
+          title="对话发送设置未确认更新"
+          error={error}
+          guidance="请求未成功完成。请检查连接后重新选择开关；当前显示上次确认的设置。"
+        />
+      ) : null}
     </section>
   );
 }

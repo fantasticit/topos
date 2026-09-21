@@ -78,8 +78,9 @@
   font-size: var(--fs-xs);
 }
 .runFooter {
+  --monitor-hit-size: 32px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 28px;
+  grid-template-columns: minmax(0, 1fr) var(--monitor-hit-size);
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -119,16 +120,61 @@
   height: 24px;
 }
 .monitorTools {
+  --monitor-hit-size: 32px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 28px;
+  grid-template-columns: minmax(0, 1fr) var(--monitor-hit-size);
   align-items: center;
   gap: 8px;
 }
 .monitorRefresh,
 .cardAction {
-  width: 28px;
-  height: 28px;
+  width: var(--monitor-hit-size, 32px);
+  height: var(--monitor-hit-size, 32px);
+  min-width: var(--monitor-hit-size, 32px);
+  min-height: var(--monitor-hit-size, 32px);
   padding: 0;
+}
+.feedbackAction {
+  min-width: 32px;
+  min-height: 32px;
+}
+.feedbackLoading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 0;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-sm);
+}
+.errorDetails {
+  font-size: var(--fs-xs);
+}
+.errorDetails summary {
+  cursor: pointer;
+}
+.errorDetails pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 180px;
+  overflow: auto;
+  margin: 8px 0 0;
+}
+@media (pointer: coarse) {
+  .monitorTools,
+  .runFooter {
+    --monitor-hit-size: 44px;
+  }
+  .feedbackAction {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .scopeLabel {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 .runBody {
   display: flex;

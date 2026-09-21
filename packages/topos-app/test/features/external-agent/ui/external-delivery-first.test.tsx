@@ -9,6 +9,7 @@
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 
 import { ExternalTaskDetails } from '@/features/external-agent/ui/ExternalTaskDetails.js';
 import { createExternalAgentPort } from '@/features/external-agent/data/port.js';
@@ -50,10 +51,25 @@ const base: ExternalTaskView = {
 };
 
 /** 这扇窗渲染在 portal 里，因此查的是文档而不是 render 交回的那个容器。 */
-function open(task: ExternalTaskView): HTMLElement | null {
-  const call = vi.fn(async (method: string) => (method === 'external-agent.logs' ? [] : {}));
+function open(task: ExternalTaskView, onRetry?: (text: string) => void): HTMLElement | null {
+  const responses: Record<string, unknown> = {
+    'external-agent.logs': [],
+    'external-agent.input': '你好',
+    'external-agent.tasks': [task],
+    'external-agent.inspect': task,
+    'external-agent.list': { profiles: [task.profile], checks: [] },
+  };
+  const call = vi.fn(async (method: string) => responses[method] ?? {});
   const port = createExternalAgentPort({ call } as unknown as HostBridge)!;
-  render(<ExternalTaskDetails port={port} task={task} sessionId="owner" onClose={vi.fn()} />);
+  render(
+    <ExternalTaskDetails
+      port={port}
+      task={task}
+      sessionId="owner"
+      onClose={vi.fn()}
+      onRetry={onRetry}
+    />,
+  );
   return document.querySelector('[data-external-delivery]');
 }
 
@@ -112,17 +128,25 @@ it('执行目录在整扇窗里只出现一次', () => {
  * **失败时第一屏只答两件事**：为什么砸的、现在能做什么。用量与日志退到下面——
  * 排障时才展开。
  */
-it('失败时把原因摆在第一屏，并给得出下一步', () => {
+it('失败时保留原因，有重试通道时确实提交本轮指令', async () => {
   const failed: ExternalTaskView = {
     ...base,
     status: 'failed',
     error: 'Credit balance is too low',
   };
-  open(failed);
+  const retry = vi.fn();
+  open(failed, retry);
 
   const reason = document.querySelector('[data-external-failure]');
   expect(reason?.textContent).toContain('Credit balance is too low');
   expect(document.querySelector('[data-external-retry]')).not.toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: '重试这一轮' }));
+  expect(retry).toHaveBeenCalledWith(base.turns![0]!.text);
+});
+
+it('未提供重试通道时不摆无法执行的重试按钮', () => {
+  open({ ...base, status: 'failed', error: 'FAILED' });
+  expect(document.querySelector('[data-external-retry]')).toBeNull();
 });
 
 /** 跑成功那一档不摆重试：没有可重试的东西，摆一个只会让人以为出了事。 */

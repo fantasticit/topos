@@ -15,6 +15,7 @@ export function HandoffControl(props: {
   }
   return (
     <Button
+      title="仅暂停后续自动交接，不会停止正在执行的任务"
       disabled={props.busy || props.port.connected?.() === false}
       onClick={() =>
         void props.perform(async () => {
@@ -23,7 +24,7 @@ export function HandoffControl(props: {
         })
       }
     >
-      {props.task.handoffsPaused ? '恢复交接' : '暂停交接'}
+      {props.task.handoffsPaused ? '恢复自动交接' : '暂停自动交接'}
     </Button>
   );
 }

@@ -2,8 +2,9 @@ import { ExecutionLogTimeline } from './ExecutionLogTimeline.js';
 import { ExternalTurnInfo } from './ExternalTurnInfo.js';
 import { ExternalContext } from './ExternalContext.js';
 import { HandoffControl } from './HandoffControl.js';
+import { OperationError } from './OperationError.js';
 import { useInspectedTask } from '../application/use-inspected-task.js';
-import { retryTextOf, retryDisabled } from '../model/task-view.js';
+import { TaskFailure } from './TaskFailure.js';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Tabs } from 'antd';
 import { AppDrawer as Drawer } from '@/shared/ui/AppOverlay.js';
@@ -60,9 +61,7 @@ export function ExternalTaskDetails(props: {
    * **失败的原因取任务上那一份**（`task.error`），不取本地那次操作的报错：后者说的是
    * "我刚才那次点击失败了"，而这扇窗第一屏要答的是"这一轮为什么砸的"。
    */
-  const failure = task.status === 'failed' ? (task.error ?? '执行未完成。') : undefined;
   /** 重试发的是**这一轮那句原话**——它在轮次上，不在任务标题上。 */
-  const retryText = retryTextOf(task);
   useEffect(() => {
     let disposed = false;
     if (tab !== 'logs' || props.open === false) {
@@ -84,12 +83,15 @@ export function ExternalTaskDetails(props: {
       disposed = true;
     };
   }, [port, sessionId, task.id, tab, props.open]);
-  const perform = async (action: () => Promise<void>) => {
+  const perform = async (action: () => Promise<void>, retainError = false) => {
     setBusy(true);
-    setError('');
+    if (!retainError) {
+      setError('');
+    }
     setMessage('');
     try {
       await action();
+      setError('');
     } catch (failure) {
       setError(String(failure));
       setReviewed(false);
@@ -132,21 +134,7 @@ export function ExternalTaskDetails(props: {
          * ——排障时才展开。摆在最上面而不是原来那个夹在中间的 `Alert`：一次没跑成的
          * 执行，用户打开这扇窗要找的就是它。
          */}
-        {failure === undefined || retryText === '' ? null : (
-          <section className={styles.center} data-external-failure={task.id}>
-            <Alert type="error" title={failure} />
-            <div className={styles.actions}>
-              <Button
-                type="primary"
-                data-external-retry={task.id}
-                disabled={retryDisabled(props.onRetry, task, port)}
-                onClick={() => props.onRetry?.(retryText)}
-              >
-                重试这一轮
-              </Button>
-            </div>
-          </section>
-        )}
+        <TaskFailure task={task} port={port} onRetry={props.onRetry} />
         <ExternalDelivery task={task} onReview={() => setTab('files')} />
         <Tabs
           activeKey={tab}
@@ -318,7 +306,19 @@ export function ExternalTaskDetails(props: {
             </Button>
           </section>
         ) : null}
-        {error ? <Alert type="error" title={error} /> : null}
+        {error ? (
+          <OperationError
+            title="运行详情操作未完成"
+            error={error}
+            guidance="请刷新任务状态，再重新选择需要执行的操作。原始原因可在错误详情中查看。"
+            busy={busy}
+            retry={() =>
+              void perform(async () => {
+                await refreshTask();
+              }, true)
+            }
+          />
+        ) : null}
         {message ? <Alert type="info" title={message} /> : null}
       </div>
     </Drawer>
