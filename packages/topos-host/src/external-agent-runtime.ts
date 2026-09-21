@@ -14,6 +14,7 @@ import {
   createDirectSubmitter,
   createConversationSubmitter,
   checkExternalProfile,
+  recordExternalCheck,
   readExternalConfig,
   type ExternalTask,
   type ProviderEvent,
@@ -232,7 +233,9 @@ function createRuntime(host: ToposHost) {
     },
     async check(profileId: string) {
       const profile = await externalProfile(host, profileId);
-      return checkExternalProfile(profile, supervisor, env, host.process.home);
+      const availability = await checkExternalProfile(profile, supervisor, env, host.process.home);
+      await recordExternalCheck(host.process.docs, availability, profile);
+      return availability;
     },
     close(): Promise<void> {
       closing ??= cleanupExternalResources([

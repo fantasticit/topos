@@ -46,6 +46,47 @@ function memoryDocs(): DocStore {
   };
 }
 
+async function recordCheck(docs: DocStore, check: AgentAvailability) {
+  const profile = (await readExternalConfig(docs)).profiles.find(
+    (item) => item.id === check.profileId,
+  )!;
+  return recordExternalCheck(docs, check, profile);
+}
+
+it('检查期间只改名称与启停，受检配置仍匹配并保留新配置', async () => {
+  const docs = memoryDocs();
+  const snapshot = (await readExternalConfig(docs)).profiles.find((item) => item.id === 'claude')!;
+  await upsertExternalProfile(docs, { ...snapshot, name: '本机执行', enabled: false });
+  const saved = await recordExternalCheck(docs, availability(), snapshot);
+  expect(saved.checks).toEqual([availability()]);
+  expect(saved.profiles.find((item) => item.id === snapshot.id)).toMatchObject({
+    name: '本机执行',
+    enabled: false,
+  });
+});
+
+it.each(['command', 'model', 'effort', 'provider', 'removed'] as const)(
+  '检查后修改 %s，过期结果不能写回',
+  async (key) => {
+    const docs = memoryDocs();
+    const snapshot = (await readExternalConfig(docs)).profiles.find(
+      (item) => item.id === 'claude',
+    )!;
+    if (key === 'removed') {
+      await removeExternalProfile(docs, snapshot.id);
+    } else {
+      await upsertExternalProfile(docs, {
+        ...snapshot,
+        [key]: key === 'provider' ? 'codex' : 'changed',
+      });
+    }
+    await expect(
+      recordExternalCheck(docs, availability({ state: 'incompatible' }), snapshot),
+    ).rejects.toThrow();
+    expect((await readExternalConfig(docs)).checks).toEqual([]);
+  },
+);
+
 const CHECKED_AT = 1_760_000_000_000;
 it.each(['provider', 'model', 'effort'] as const)('修改 %s 后旧兼容结论失效', async (key) => {
   const docs = memoryDocs();
@@ -57,7 +98,7 @@ it.each(['provider', 'model', 'effort'] as const)('修改 %s 后旧兼容结论�
     enabled: true,
   };
   await upsertExternalProfile(docs, profile);
-  await recordExternalCheck(docs, availability());
+  await recordCheck(docs, availability());
   await upsertExternalProfile(docs, { ...profile, [key]: key === 'provider' ? 'codex' : 'high' });
   expect((await readExternalConfig(docs)).checks).toEqual([]);
 });
@@ -80,7 +121,7 @@ describe('外部 Agent 的检查记录', () => {
   it('记下来的结论带着它的观测时刻', async () => {
     const docs = memoryDocs();
 
-    await recordExternalCheck(docs, availability());
+    await recordCheck(docs, availability());
 
     const stored = (await readExternalConfig(docs)).checks;
     expect(stored).toEqual([availability()]);
@@ -89,8 +130,8 @@ describe('外部 Agent 的检查记录', () => {
   it('同一个档案再查一次是替换，不是又添一条', async () => {
     const docs = memoryDocs();
 
-    await recordExternalCheck(docs, availability());
-    await recordExternalCheck(
+    await recordCheck(docs, availability());
+    await recordCheck(
       docs,
       availability({ state: 'not-authenticated', checkedAt: CHECKED_AT + 60_000 }),
     );
@@ -103,7 +144,7 @@ describe('外部 Agent 的检查记录', () => {
 
   it('改了程序路径就丢掉旧结论：那条记录说的是另一个程序', async () => {
     const docs = memoryDocs();
-    await recordExternalCheck(docs, availability());
+    await recordCheck(docs, availability());
 
     await upsertExternalProfile(docs, {
       id: 'claude',
@@ -118,7 +159,7 @@ describe('外部 Agent 的检查记录', () => {
 
   it('只改启停不动路径时，旧结论仍然作数', async () => {
     const docs = memoryDocs();
-    await recordExternalCheck(docs, availability());
+    await recordCheck(docs, availability());
 
     await upsertExternalProfile(docs, {
       id: 'claude',
@@ -133,7 +174,7 @@ describe('外部 Agent 的检查记录', () => {
 
   it('删掉档案就不留它的结论', async () => {
     const docs = memoryDocs();
-    await recordExternalCheck(docs, availability());
+    await recordCheck(docs, availability());
 
     await removeExternalProfile(docs, 'claude');
 

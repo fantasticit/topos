@@ -211,15 +211,25 @@ function executionChanged(profiles: readonly AgentProfile[], profile: AgentProfi
 export async function recordExternalCheck(
   docs: DocStore,
   availability: AgentAvailability,
+  checkedProfile: AgentProfile,
 ): Promise<ExternalAgentConfig> {
-  return updateExternalConfig(docs, (config) => ({
-    version: 1,
-    profiles: config.profiles,
-    checks: [
-      ...config.checks.filter((check) => check.profileId !== availability.profileId),
-      availability,
-    ],
-  }));
+  return updateExternalConfig(docs, (config) => {
+    // 在同一个配置事务中校验快照和写回，避免检查期间的修改被旧结果覆盖。
+    if (
+      availability.profileId !== checkedProfile.id ||
+      executionChanged(config.profiles, checkedProfile)
+    ) {
+      throw new Error('程序配置已变化，本次检查结果已作废。请重新检查当前配置。');
+    }
+    return {
+      version: 1,
+      profiles: config.profiles,
+      checks: [
+        ...config.checks.filter((check) => check.profileId !== availability.profileId),
+        availability,
+      ],
+    };
+  });
 }
 
 export async function removeExternalProfile(
