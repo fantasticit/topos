@@ -21,3 +21,11 @@
 ## 验证
 
 已覆盖原生会话替换、摘要格式修复上限与用量、部分摘要抛错、fallback 去重、旧会话容量、压缩与旧 ACK 两种交错以及再次压缩。会话身份检查变异起初被代际条件遮蔽；隔离断言后杀死 1 条用例并逐字节还原。策略配置有宿主持久化和非法参数拒绝用例。
+
+## main 集成文案修订（2026-09-21，实施前约定）
+
+复用已随 main 归档的 Agent 运行时配置设计，仅统一两个错误/禁用提示中的页面名称，不改变布局、权限或操作路径。
+
+![既有 Agent 运行时配置设计](../topos-agent-runtime/assets/ux-01-agent-runtime.png)
+
+依据：topos-agent-runtime/design.md 与 rules/user-facing-copy.md。RecipientOptions 的禁用提示和 NewEngineSession 的错误反馈均将“外部 Agent 配置”改为“Agent 运行时配置”，与页面实际名称一致。保留原因、重新检查指引和禁用状态；无新增视觉或运动。验收沿用亮暗主题，运行术语守卫和既有行为测试。本记录复用既有设计，不冒充新生成的初稿或新增用户确认。
