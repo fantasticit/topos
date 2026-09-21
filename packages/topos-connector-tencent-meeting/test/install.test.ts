@@ -1,4 +1,4 @@
-import { mkdtemp, rm, readdir, writeFile, readFile } from 'node:fs/promises';
+import { mkdtemp, rm, readdir, writeFile, readFile, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -29,7 +29,10 @@ it('实际随包组件可以安装，缓存损坏后从归档恢复原始二进�
         .update(await readFile(binary))
         .digest('hex'),
     ).toBe(meetingRelease().binaryChecksum);
-    await writeFile(binary, 'corrupt');
+    // 替换缓存内容，不依赖操作系统允许原地改写刚执行过的二进制。
+    const corrupt = `${binary}.corrupt`;
+    await writeFile(corrupt, 'corrupt');
+    await rename(corrupt, binary);
     const restored = await ensureMeeting(root, signal);
     expect(
       createHash('sha256')
