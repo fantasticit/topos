@@ -12,25 +12,16 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import type { DuplexProcess, ProcessLaunch, ProcessSupervisor } from '@topos/plugin-external-agent';
+import type { AgentAvailability, ProcessSupervisor } from '@topos/plugin-external-agent';
 import { ToposHost } from '@/host.js';
 import { handleExternalAgent } from '@/external-agent-rpc.js';
 import { closeExternalRuntime } from '@/external-agent-runtime.js';
 
-/** Gemini 的检查最短：一次 `--version`、一次 `--help`，两次都看标准输出。 */
-const GEMINI_HELP = '--output-format --resume --approval-mode --skip-trust';
-
-function scriptedSupervisor(): ProcessSupervisor {
+/** 无论选中哪一种提供方，版本探测都得到同一个确定的“未安装”结果。 */
+function missingSupervisor(): ProcessSupervisor {
   return {
-    async launch(options: ProcessLaunch): Promise<DuplexProcess> {
-      const answer = options.args.includes('--version') ? '0.9.1' : GEMINI_HELP;
-      options.stdout(new TextEncoder().encode(answer));
-      return {
-        exited: Promise.resolve({ code: 0 }),
-        async write() {},
-        end() {},
-        async stop() {},
-      };
+    async launch(): Promise<never> {
+      throw Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' });
     },
     async dispose() {},
   };
@@ -38,22 +29,27 @@ function scriptedSupervisor(): ProcessSupervisor {
 
 interface ListedConfig {
   readonly profiles: readonly { readonly id: string }[];
-  readonly checks: readonly { readonly profileId: string; readonly checkedAt: number }[];
+  readonly checks: readonly AgentAvailability[];
 }
 
 it('检查过的结论连同观测时刻落进配置，重新列出时仍在', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-check-'));
-  const host = new ToposHost({ home, homedir: home, externalSupervisor: scriptedSupervisor() });
+  const host = new ToposHost({ home, homedir: home, externalSupervisor: missingSupervisor() });
   try {
     const before = (await handleExternalAgent(host, 'external-agent.list', {})) as ListedConfig;
     expect(before.checks).toEqual([]);
 
+    const target = before.profiles[0]?.id;
+    expect(target, '缺省档案表是空的，这条用例等于没跑').toBeTypeOf('string');
+
     const at = Date.now();
-    const checked = await handleExternalAgent(host, 'external-agent.check', { id: 'gemini' });
-    expect(checked).toMatchObject({ profileId: 'gemini', state: 'auth-unknown' });
+    const checked = (await handleExternalAgent(host, 'external-agent.check', {
+      id: target,
+    })) as AgentAvailability;
+    expect(checked).toMatchObject({ profileId: target, state: 'not-installed' });
 
     const after = (await handleExternalAgent(host, 'external-agent.list', {})) as ListedConfig;
-    expect(after.checks.map((one) => one.profileId)).toEqual(['gemini']);
+    expect(after.checks).toEqual([checked]);
     expect(after.checks[0]?.checkedAt).toBeGreaterThanOrEqual(at);
   } finally {
     await closeExternalRuntime(host);
