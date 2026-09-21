@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
+import { pnpmBatchesForPlan, runTestBatches } from './push-test-batches.mjs';
+export { pnpmArgsForPlan, pnpmBatchesForPlan } from './push-test-batches.mjs';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -491,33 +493,10 @@ function portableManifestOnlyForPush(files, updates, repoRoot, remoteName) {
   return true;
 }
 
-export function pnpmArgsForPlan(plan) {
-  if (plan.script === 'test:browser') {
-    const [name] = plan.packages;
-    if (!name || plan.packages.length !== 1) {
-      throw new Error('浏览器测试计划必须且只能指定一个包。');
-    }
-    return ['--filter', name, 'run', 'test:browser', ...(plan.tests ?? [])];
-  }
-  if (plan.script === 'test:audit' || plan.script === 'test:files') {
-    const [name] = plan.packages;
-    if (!name || plan.packages.length !== 1 || !plan.tests?.length) {
-      throw new Error('精确测试计划必须且只能指定一个包，并列出至少一份用例。');
-    }
-    return ['--filter', name, 'exec', 'vitest', 'run', ...plan.tests];
-  }
-  const filters = plan.packages.flatMap((name) => ['--filter', name]);
-  return ['--recursive', ...filters, 'run', plan.script];
-}
-
-function runPlan(plan, repoRoot) {
-  const result = pnpmResult(repoRoot, pnpmArgsForPlan(plan), 'inherit');
-  if (result.status !== 0) {
-    const exitCode = result.status ?? 1;
-    const error = new Error(`${plan.script} 门禁失败（退出码 ${String(exitCode)}）`);
-    error.exitCode = exitCode;
-    throw error;
-  }
+export function runPlan(plan, repoRoot, invoke = pnpmResult, platform = process.platform) {
+  return runTestBatches(plan.script, pnpmBatchesForPlan(plan, platform), (args) =>
+    invoke(repoRoot, args, 'inherit'),
+  );
 }
 
 /** 完整执行一次 pre-push 选择与测试流程；依赖注入只用于验证真实接线。 */
@@ -560,7 +539,9 @@ export function runAffectedTestsForPush(
   }
   write('本次推送执行计划：\n');
   for (const plan of plans) {
-    write(`- pnpm ${pnpmArgsForPlan(plan).join(' ')}\n`);
+    for (const args of pnpmBatchesForPlan(plan)) {
+      write(`- pnpm ${args.join(' ')}\n`);
+    }
   }
   for (const plan of plans) {
     executePlan(plan, repoRoot);

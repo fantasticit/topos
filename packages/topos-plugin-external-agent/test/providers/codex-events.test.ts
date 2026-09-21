@@ -34,6 +34,14 @@ const usageOf = (input: number, output: number, cached = 0, write = 0) => ({
  * 判紧了，本轮的结论直接丢掉。
  */
 describe('Codex 事件归属', () => {
+  it('恢复握手期间的旧用量不投递为本轮观测', async () => {
+    const fixture = eventsFixture();
+    fixture.events.receive('thread/tokenUsage/updated', {
+      tokenUsage: { total: usageOf(5000, 100), last: usageOf(5000, 100) },
+    });
+    expect(await fixture.drain()).toEqual([]);
+    expect(fixture.events.usage).toBeUndefined();
+  });
   it('轮次还没开始时，轮次与条目报文一律不收', async () => {
     const fixture = eventsFixture();
 

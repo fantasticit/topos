@@ -24,6 +24,7 @@ export interface TaskInstruction {
   readonly at: number;
 }
 export interface ExternalTurnSummary {
+  readonly observation?: import('./observation.js').ExternalAgentObservation;
   readonly id: string;
   readonly text: string;
   readonly at: number;
@@ -46,6 +47,7 @@ export interface ExternalTurnSummary {
  */
 export type ExternalTaskOrigin = 'member';
 export interface ExternalTask {
+  readonly observation?: import('./observation.js').ExternalAgentObservation;
   readonly origin?: ExternalTaskOrigin;
   /**
    * **这条任务挂在哪位成员名下**（`origin === 'member'` 时才有）。

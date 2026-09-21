@@ -24,6 +24,8 @@ import {
   nativeWindowsTestPlansForChanges,
   parsePushUpdates,
   pnpmArgsForPlan,
+  pnpmBatchesForPlan,
+  runPlan,
   pushContextProblem,
   withoutGitRepositoryEnvironment,
   runAffectedTestsForPush,
@@ -452,6 +454,20 @@ describe('推送涉及的测试范围', () => {
     ).toThrow('没有同行为用例');
   });
 
+  test('团队协作界面改动在 Windows 登记实际渲染调用者', () => {
+    expect(
+      nativeWindowsTestPlansForChanges(
+        ['packages/topos-plugin-team/src/surface/CollaborationPane.tsx'],
+        ['@topos/plugin-team'],
+        repositoryWorkspaces(),
+      ),
+    ).toContainEqual({
+      script: 'test:files',
+      packages: ['@topos/plugin-team'],
+      tests: ['test/surface/collaboration-pane.test.tsx'],
+    });
+  });
+
   test('无法归属的工作区路径按包删除或重命名处理并保守全量', () => {
     expect(
       affectedWorkspaceNames(
@@ -485,6 +501,45 @@ describe('推送涉及的测试范围', () => {
       'run',
       'test:coverage',
     ]);
+  });
+
+  test('Windows 长测试清单分批且保持全部文件与原顺序', () => {
+    const tests = Array.from(
+      { length: 300 },
+      (_, index) => `test/features/conversation/very-long-component-path-${index}.test.tsx`,
+    );
+    const plan = { script: 'test:files' as const, packages: ['@topos/app'], tests };
+    const batches = pnpmBatchesForPlan(plan, 'win32');
+    expect(batches.length).toBeGreaterThan(1);
+    expect(batches.flatMap((args) => args.slice(5))).toEqual(tests);
+    expect(
+      batches.every((args) => args.map((arg) => JSON.stringify(arg)).join(' ').length < 6000),
+    ).toBe(true);
+    expect(pnpmBatchesForPlan(plan, 'linux')).toEqual([pnpmArgsForPlan(plan)]);
+  });
+
+  test('Windows 实际执行所有测试批次，任一批失败不继续后续批次', () => {
+    const tests = Array.from(
+      { length: 300 },
+      (_, index) => `test/features/long-component-path/${index}-regression-behavior.test.tsx`,
+    );
+    const plan = { script: 'test:files' as const, packages: ['@topos/app'], tests };
+    const called: string[][] = [];
+    runPlan(
+      plan,
+      'workspace',
+      (_root, args) => {
+        called.push(args);
+        return { status: 0 };
+      },
+      'win32',
+    );
+    expect(called.flatMap((args) => args.slice(5))).toEqual(tests);
+    let attempts = 0;
+    expect(() =>
+      runPlan(plan, 'workspace', () => ({ status: ++attempts === 2 ? 1 : 0 }), 'win32'),
+    ).toThrow();
+    expect(attempts).toBe(2);
   });
 
   test('审批测试登记表单独修改时仍运行登记表的行为回归', () => {
