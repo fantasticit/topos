@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from 'antd';
 import { ListChecks } from '@phosphor-icons/react';
 import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
@@ -14,34 +14,39 @@ export function ExternalTasks(props: {
   onConfigure?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   if (!props.tasks.length && !props.port.scopeId) {
     return null;
   }
   const active = props.tasks.filter((task) =>
     ['running', 'queued', 'awaiting-authorization'].includes(task.status),
   ).length;
-  const count = active ? ` · ${active} 进行中` : ` · ${props.tasks.length}`;
+  const online = (props.connected ?? props.port.connected?.()) !== false;
+  const label = `展开 Agent 运行${active ? `：${active} 项未完成` : ''}${online ? '' : '，连接已断开'}`;
   return (
-    <section className={styles.runEntry} aria-label="外部任务">
+    <section className={styles.runEntry} aria-label="外部任务" data-external-dock>
       <Button
-        type="text"
-        size="small"
+        ref={trigger}
+        className={styles.runTrigger ?? ''}
         icon={<ListChecks size={16} />}
+        aria-label={label}
+        title={label}
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        Agent 运行{props.tasks.length ? count : ''}
+        <span className={styles.runTriggerLabel}>Agent 运行</span>
+        {active > 0 ? <span className={styles.runTriggerCount}>{active}</span> : null}
       </Button>
-      {(props.connected ?? props.port.connected?.()) === false ? (
-        <span className={styles.muted}>连接已断开，保留最后状态</span>
-      ) : null}
       {open ? (
         <WorkspaceMonitor
           port={props.port}
           tasks={props.tasks}
           sessionId={props.sessionId}
           onOpen={props.onOpen}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            trigger.current?.focus();
+          }}
         />
       ) : null}
     </section>

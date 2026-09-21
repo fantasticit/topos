@@ -251,7 +251,6 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                           ? {}
                           : { historicalRunIds: props.historicalRunIds })}
                         session={props.current}
-                        footer={props.externalTasks}
                         externalTurnActions={props.externalTurnActions}
                         externalExecution={props.externalExecution}
                         library={props.library}
@@ -286,6 +285,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                       stickKey={props.transcript.lastSeq}
                       jumpKey={userSignal}
                     />
+                    {props.externalTasks}
                     <ActiveDock
                       rows={props.transcript.rows}
                       {...(props.workTree === undefined ? {} : { tree: props.workTree })}

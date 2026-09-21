@@ -36,10 +36,64 @@
   overflow-wrap: anywhere;
 }
 .runEntry {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: var(--z-raised);
+}
+.runTrigger:global(.ant-btn.ant-btn-color-default) {
+  --ant-btn-shadow: var(--material-thin-shadow);
+}
+.runTrigger {
+  position: relative;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  column-gap: 0;
+  border-radius: var(--radius-pill);
+  transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.runTriggerLabel {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+}
+.runTrigger:hover,
+.runTrigger:focus-visible {
+  width: 132px;
+  column-gap: 7px;
+}
+.runTrigger:hover .runTriggerLabel,
+.runTrigger:focus-visible .runTriggerLabel {
+  max-width: 90px;
+  opacity: 1;
+}
+.runTriggerCount {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-pill);
+  background: hsl(var(--card));
+  font-size: var(--fs-2xs);
+  line-height: 16px;
+}
+@media (pointer: coarse) {
+  .runTrigger {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .runTrigger {
+    transition: none;
+  }
 }
 .runCard {
   display: flex;

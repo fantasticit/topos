@@ -129,3 +129,18 @@ it('运行入口按任务隔离实例，切换工作区后可定位原对话', a
   await userEvent.click(screen.getByRole('button', { name: 'two' }));
   expect(open).toHaveBeenCalledWith('two');
 });
+
+it('悬浮入口可用键盘打开，关闭后返回入口焦点', async () => {
+  const port = {
+    scopeId: 'workspace',
+    list: async () => ({ profiles: [], checks: [] }),
+  } as unknown as ExternalAgentPort;
+  render(<ExternalTasks port={port} tasks={[]} sessionId="one" onOpen={vi.fn()} />);
+  const trigger = screen.getByRole('button', { name: /展开 Agent 运行/u });
+  trigger.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(trigger);
+});
