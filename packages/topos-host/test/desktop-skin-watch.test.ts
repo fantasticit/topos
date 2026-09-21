@@ -592,6 +592,8 @@ describe('目录内容没变时不广播', () => {
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, 'theme.json');
     fs.writeFileSync(file, '{"accent":"#111111"}');
+    // 先固定到可精确往返的整秒，保留下面严格相等的断言来隔离 size 判据。
+    fs.utimesSync(file, 1_700_000_000, 1_700_000_000);
     const kept = fs.statSync(file);
     const timers = fakeTimers();
     let calls = 0;
