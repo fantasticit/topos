@@ -1,5 +1,25 @@
 # 修复与验证记录
 
+## 两项 P2 续作 · 2026-09-21
+
+修复提交 `7b705380`，S2/V2 初稿在其父提交 `9e4fc275` 独立归档；本次已同步主分支 `0dc836b2`。
+
+- UI 在程序路径或模型编辑时清空本地观测；保存后仍为空，重新检查后才恢复新结果。
+- recordExternalCheck 强制接收受检档案，使用原配置写入事务比较 id/provider/command/model/effort，拒收过期或已删除档案的结果。runtime.check 保留开始时的同一快照，RPC 不再按 id 二次写回。
+- 真实 RPC 受控交错：旧程序检查挂起 → 修改配置 → 新检查成功 → 旧失败返回并被拒绝。断言新检查记录未被覆盖或清空。测试不使用固定 sleep。
+- 正常写回、五种执行配置变更或删除、只改名称/启停均有覆盖。
+
+变基后新鲜验证：插件 check-record/config 共 19 条、宿主 external-check-race/external-check-record/external-agent-rpc 共 8 条、界面 external-check-status/external-agent 共 14 条全部通过。插件构建以及插件、宿主、界面的 typecheck 通过。改动文件 ESLint、Prettier、占位检查和 diff 空白检查通过。
+
+两次手工变异分别去掉模型变化失效、去掉受检配置比较，各杀死 1 条行为用例；最终按保存的字节还原并核对 SHA-256。独立 reviewer 检查最终调用链，无 must-fix，另亲自运行 24 条定向测试通过。
+
+Edge/Playwright 使用既有真实组件画廊验证亮色 1000px 与暗色 380px：旧时间存在 → 编辑即消失 → 保存后不恢复 → 重新检查后出现。无页面异常，减少动态效果使用既有静态状态。
+
+![S2 亮色实现验收](assets/check-invalidation-implemented-light.png)
+![S2 暗色窄窗实现验收](assets/check-invalidation-implemented-dark.png)
+
+以下保留本 PR 前序阶段的历史验证，不作为本次续作的新鲜运行记录。
+
 日期：2026-09-18；最初基线 `d19942ed`，最终同步到 `b06e04fb`（含 Antigravity）。变基后的 UI 初稿提交为 `68616993`，界面实现其后开始。
 
 ## 最终行为
