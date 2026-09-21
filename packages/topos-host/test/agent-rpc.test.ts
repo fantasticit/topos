@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import path from 'node:path';
 
 import { dispatchControl } from '@/control.js';
@@ -10,6 +10,84 @@ function resultOf(reply: unknown): unknown {
 }
 
 describe('Agent 管理控制面', () => {
+  it('头像与档案一次提交，配置保存的是可读取的内容寻址引用', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const bytes = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ';
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.save',
+        params: {
+          workspaceId: 'w1',
+          avatar: { mediaType: 'image/png', bytes },
+          profile: {
+            id: 'qa-avatar',
+            displayName: '质量验证',
+            description: '验证头像提交',
+            instructions: '逐项核对。',
+            expert: 'qa-avatar',
+            tools: [],
+            runtime: { kind: 'topos' },
+          },
+        },
+      });
+      const profile = (resultOf(reply) as { profile: { avatar: string } }).profile;
+      const read = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'summon.avatar',
+        params: { workspaceId: 'w1', path: `agents/${profile.avatar}` },
+      });
+
+      expect(profile.avatar).toMatch(/^avatars\/topos-blob-v1-[A-Za-z0-9_-]+\.png$/u);
+      expect(resultOf(read)).toEqual({ mediaType: 'image/png', bytes });
+    });
+  });
+
+  it('不解析 BlobStore 的不透明定位符，非哈希定位符也能原样回读', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const bytes = 'b3BhcXVl';
+      const locator = '对象库://agent/avatar?revision=一';
+      vi.spyOn(host.process.blobs, 'put').mockResolvedValue({ locator, bytes: 6 });
+      const get = vi
+        .spyOn(host.process.blobs, 'get')
+        .mockImplementation(async (received) =>
+          received === locator ? Buffer.from('opaque') : Promise.reject(new Error('not found')),
+        );
+      const saved = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'agent.save',
+        params: {
+          workspaceId: 'w1',
+          avatar: { mediaType: 'image/png', bytes },
+          profile: {
+            id: 'opaque-avatar',
+            displayName: '不透明定位符',
+            description: '验证对象库接缝',
+            instructions: '核对定位符。',
+            expert: 'opaque-avatar',
+            tools: [],
+            runtime: { kind: 'topos' },
+          },
+        },
+      });
+      const profile = (resultOf(saved) as { profile: { avatar: string } }).profile;
+      const read = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'summon.avatar',
+        params: { workspaceId: 'w1', path: `agents/${profile.avatar}` },
+      });
+
+      expect(profile.avatar).toMatch(/^avatars\/topos-blob-v1-[A-Za-z0-9_-]+\.png$/u);
+      expect(get).toHaveBeenCalledWith(locator);
+      expect(resultOf(read)).toEqual({ mediaType: 'image/png', bytes });
+    });
+  });
+
   it('保存档案时同时建立可被团队引用的专家配置', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);

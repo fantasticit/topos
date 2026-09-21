@@ -1,81 +1,26 @@
-/**
- * **自建 Agent 与自建小队的头像落盘。**（`topos-agent-identity` D2 / D4）
- *
- * 随仓那一侧的头像是包里的只读资产，路径由包自己声明；自建这一侧过去**没有写入口**，
- * 于是目录里自建的那些永远只有一个字母块。这个文件补的是写的那一半。
- *
- * ## 三道闸都在这里，不在界面上
- *
- * 界面上那句「PNG / JPEG / WebP，不超过 512 KB」是给用户的提示。真正的约束必须在
- * 宿主：这条方法收的是界面递回来的值，而工作区目录用户自己也写得进去。
- *
- *  1. **类型白名单**，且比读那一侧**更窄**——读认 gif 与 svg（包里已有那些），
- *     写不认：一张 `.svg` 会被 webview 当文档渲染，而它的字节来自用户上传。
- *  2. **512 KB 上限，判解码之后的字节数**。base64 比原字节长三分之一，判在编码
- *     那一侧等于把上限悄悄收成 384 KB——一个没人说得出口的数。
- *  3. **标识逐段过 `isSafePathSegment`**：它要被拼成文件名，`..` 放行就写到 `avatars/` 之外去了。
- *  4. **解析之后仍要在工作区之内**（`resolveWithinWorkspace`，与读那一侧、沙箱、插件
- *     资源路由共用同一份判定）。**前三条拦不住软链**：`agents/avatars` 指向工作区外时，
- *     `mkdir` / `writeFileAtomic` / `rm` 会顺着它走出去——而 `dropSiblings` 按「同 stem
- *     不同后缀」删文件，那就不只是越界写，还是一个**越界删**原语。
- *     这一条是独立评审挖出来的：文件头当初写着「三道闸都在这里」，而那三条里没有边界。
- *
- * ## 换格式时把上一张删掉
- *
- * 档案上只有一格 `avatar`，指得动一条路径。先传 png 再传 webp，不删就会在盘上
- * 留下两张，其中一张永远没人读——而用户在「我的文件」里看得见它。
- */
-import { mkdir, readdir, rm } from 'node:fs/promises';
+/** 自建 Agent 与小队的头像进入内容寻址对象库，不写入可被并发换链的工作区目录。 */
 import path from 'node:path';
 
-import { isSafePathSegment, resolveWithinWorkspace, type PathResolver } from '@topos/core';
-import { writeFileAtomic } from '@topos/core/extension';
+import { isSafePathSegment } from '@topos/core';
 
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 
-/*
- * **收的是已经解析好的工作区，不是一个 id。** 调用点（`handleAgent` / `handleTeam`）
- * 开头就已经解析过一次了；再收一个 id 在这里解析第二次，那两次会因为
- * `selectedWorkspaceId` 的回退而指向不同的工作区——一次写在 A、一次读在 B。
- */
 type Workspace = Awaited<ReturnType<ToposHost['workspaceOf']>>;
 
-/** 允许上传的类型。**比读那一侧窄**，理由见文件头第 1 条。 */
 const UPLOAD_TYPES: ReadonlyMap<string, string> = new Map([
   ['image/png', '.png'],
   ['image/jpeg', '.jpg'],
   ['image/webp', '.webp'],
 ]);
-
-/**
- * 单张上限。随仓 41 张头像共约 10 MB、均摊 250 KB，这里留一倍余量。
- *
- * **判的是 `>`**：正好卡在线上的那一张收得下。`>=` 会让"不超过 512 KB"这句话
- * 与实现差一个字节，而那一个字节没人说得清。
- */
 const MAX_BYTES = 512 * 1024;
+const BLOB_PREFIX = 'topos-blob-';
+const VERSIONED_BLOB_PREFIX = `${BLOB_PREFIX}v1-`;
+const LEGACY_LOCATOR = /^[0-9a-f]{64}$/;
+const BASE64URL = /^[A-Za-z0-9_-]*$/;
 
 interface Saved {
   readonly avatar: string;
-}
-
-function extensionOf(mediaType: string): string {
-  const found = UPLOAD_TYPES.get(mediaType);
-  if (found === undefined) {
-    throw new HostError('INVALID_PARAMS', `不支持的图片格式；请改用 PNG、JPEG 或 WebP。`, {
-      rpcCode: -32602,
-    });
-  }
-  return found;
-}
-
-function bytesOf(base64Bytes: string): Buffer {
-  const bytes = Buffer.from(base64Bytes, 'base64');
-  if (bytes.byteLength > MAX_BYTES) {
-    throw new HostError('INVALID_PARAMS', `图片超过 512 KB，请先压缩后重试。`, { rpcCode: -32602 });
-  }
-  return bytes;
 }
 
 function segmentOf(value: string, label: string): string {
@@ -85,85 +30,68 @@ function segmentOf(value: string, label: string): string {
   return value;
 }
 
-/**
- * 「解析出来还在不在工作区之内」——**判定不在这里写，借的是全仓共用的那一份**
- * （`resolveWithinWorkspace`：先 realpath 逐段解析，再词法规范化，最后比边界）。
- * 读那一侧（`summon-avatar.ts`）走的是同一个函数，两处不许各写一套。
- */
-function resolveWithin(root: string, relative: string, resolver: PathResolver): string {
-  try {
-    return resolveWithinWorkspace(root, relative, resolver);
-  } catch (cause) {
-    throw new HostError('INVALID_PARAMS', '头像落点指向了工作区之外。', {
+function uploadOf(mediaType: string, base64Bytes: string): { ext: string; bytes: Buffer } {
+  const ext = UPLOAD_TYPES.get(mediaType);
+  if (ext === undefined) {
+    throw new HostError('INVALID_PARAMS', '不支持的图片格式；请改用 PNG、JPEG 或 WebP。', {
       rpcCode: -32602,
-      cause,
     });
   }
+  const bytes = Buffer.from(base64Bytes, 'base64');
+  if (bytes.byteLength > MAX_BYTES) {
+    throw new HostError('INVALID_PARAMS', '图片超过 512 KB，请先压缩后重试。', {
+      rpcCode: -32602,
+    });
+  }
+  return { ext, bytes };
 }
 
-/** 同名不同后缀的那几张一并清掉；见文件头最后一节。 */
-async function dropSiblings(dir: string, stem: string, keep: string): Promise<void> {
-  const listed = await readdir(dir).catch(() => []);
-  await Promise.all(
-    listed
-      .filter((name) => name !== keep && path.parse(name).name === stem)
-      .map((name) => rm(path.join(dir, name), { force: true })),
-  );
+function managedName(locator: string, ext: string): string {
+  const encoded = Buffer.from(locator, 'utf16le').toString('base64url');
+  return `${VERSIONED_BLOB_PREFIX}${encoded}${ext}`;
 }
 
-async function writeAvatar(
-  workspace: Workspace,
-  relativeDir: readonly string[],
-  stem: string,
-  ext: string,
-  bytes: Buffer,
-): Promise<string> {
-  const filename = `${stem}${ext}`;
-  const root = workspace.scope.paths.dir;
-  const resolver = workspace.process.pathResolver;
-  /*
-   * **先解析再创建。** 共用解析器会保留尚不存在的尾段，同时解析途中已经存在的软链；
-   * 因此 `agents` 已经指向工作区外、`avatars` 尚不存在时，也会在产生任何副作用之前
-   * 被边界闸拦下。先递归 `mkdir` 会顺着那条链先在外部创建目录，拒绝已经太晚。
-   */
-  const resolvedDir = resolveWithin(root, relativeDir.join(path.sep), resolver);
-  await mkdir(resolvedDir, { recursive: true });
-  await writeFileAtomic(path.join(resolvedDir, filename), bytes);
-  await dropSiblings(resolvedDir, stem, filename);
-  return filename;
-}
-
-/** 自建 Agent 的头像：`<工作区>/agents/avatars/<id>.<ext>`。 */
+/** 自建 Agent 的头像引用仍保持 `avatars/<文件名>` 这一既有配置形状。 */
 export async function saveAgentAvatar(
   workspace: Workspace,
   id: string,
   mediaType: string,
   base64Bytes: string,
 ): Promise<Saved> {
-  const stem = segmentOf(id, 'Agent 标识');
-  const ext = extensionOf(mediaType);
-  const bytes = bytesOf(base64Bytes);
-  const written = await writeAvatar(workspace, ['agents', 'avatars'], stem, ext, bytes);
-  /* 回的是**档案里要写的那条路径**，与包里 `avatars/expert.png` 同一种形状。 */
-  return { avatar: `avatars/${written}` };
+  segmentOf(id, 'Agent 标识');
+  const upload = uploadOf(mediaType, base64Bytes);
+  const stored = await workspace.process.blobs.put(upload.bytes);
+  return { avatar: `avatars/${managedName(stored.locator, upload.ext)}` };
 }
 
-/** 自建小队的头像：`<工作区>/teams/<name>/avatar.<ext>`，与 `TEAM.md` 同一个目录。 */
+/** 自建小队的头像引用仍是相对该小队目录的一段文件名。 */
 export async function saveTeamAvatar(
   workspace: Workspace,
   name: string,
   mediaType: string,
   base64Bytes: string,
 ): Promise<Saved> {
-  const team = segmentOf(name, '小队名称');
-  const ext = extensionOf(mediaType);
-  const bytes = bytesOf(base64Bytes);
-  const written = await writeAvatar(
-    workspace,
-    [path.basename(workspace.scope.paths.teams), team],
-    'avatar',
-    ext,
-    bytes,
-  );
-  return { avatar: written };
+  segmentOf(name, '小队名称');
+  const upload = uploadOf(mediaType, base64Bytes);
+  const stored = await workspace.process.blobs.put(upload.bytes);
+  return { avatar: managedName(stored.locator, upload.ext) };
+}
+
+/** 工作区头像引用若由本宿主管理，回出其中不透明的对象定位符。 */
+export function managedAvatarLocator(relative: string): string | undefined {
+  const filename = path.posix.basename(relative);
+  const ext = path.posix.extname(filename);
+  if (filename.startsWith(VERSIONED_BLOB_PREFIX)) {
+    const encoded = filename.slice(VERSIONED_BLOB_PREFIX.length, filename.length - ext.length);
+    if (!BASE64URL.test(encoded)) {
+      return undefined;
+    }
+    const locator = Buffer.from(encoded, 'base64url').toString('utf16le');
+    return Buffer.from(locator, 'utf16le').toString('base64url') === encoded ? locator : undefined;
+  }
+  if (!filename.startsWith(BLOB_PREFIX)) {
+    return undefined;
+  }
+  const locator = filename.slice(BLOB_PREFIX.length, filename.length - ext.length);
+  return LEGACY_LOCATOR.test(locator) ? locator : undefined;
 }

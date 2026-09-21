@@ -6,6 +6,7 @@ import {
   readExternalBinding,
   readExternalConfig,
   bindExternalSession,
+  runExternalSubmissionExclusive,
   type AuthorizeTask,
   type ExternalSessionBinding,
   type ExternalSessionSelection,
@@ -160,16 +161,35 @@ export async function configureExternalSession(
   ]);
 }
 
+async function bindingForRoutedInput(
+  host: ToposHost,
+  sessionId: string,
+): Promise<ExternalSessionBinding | undefined> {
+  const scope = externalScopeFor(host, sessionId);
+  if (scope === undefined) {
+    return undefined;
+  }
+  return runExternalSubmissionExclusive(
+    host.process.docs,
+    scope.userId,
+    sessionId,
+    scope.workspaceId,
+    () => readExternalBinding(host.process.docs, sessionId, scope),
+  );
+}
+
 export async function routeExternalInput(
   host: ToposHost,
   sessionId: string,
   input: QueuedInput,
 ): Promise<boolean> {
-  const binding = await readExternalBinding(
-    host.process.docs,
-    sessionId,
-    externalScopeFor(host, sessionId),
-  );
+  /*
+   * 「有没有绑定」必须与召唤切换共用同一把锁。否则切换执行
+   * clear → bind 的间隙里，一句输入会把“暂时没有”当成最终结论并落到主模型。
+   * 这里只在锁内取得快照；后续提交会用 expectedBinding 再校验，切换若发生在两者
+   * 之间会明确拒绝这一句，而不会错投给任一运行时。
+   */
+  const binding = await bindingForRoutedInput(host, sessionId);
   if (binding === undefined) {
     return false;
   }

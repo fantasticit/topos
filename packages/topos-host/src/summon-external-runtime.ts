@@ -242,21 +242,6 @@ async function resolveRuntime(
 }
 
 /**
- * 召唤之前先确认这一位真的跑得起来。**在 `applySummon` 之前调**：落了盘再抛，
- * 这条会话就停在一个界面上挂着芯片、而每一句都报错的状态上。
- */
-export async function assertSummonRuntime(
-  host: ToposHost,
-  workspace: WorkspaceContext,
-  ref: SummonRef | undefined,
-): Promise<void> {
-  const profile = await externalSummonProfileOf(host, workspace, ref);
-  if (profile !== undefined) {
-    await resolveRuntime(host, profile);
-  }
-}
-
-/**
  * **这次召唤落定之后，这条会话该绑给谁。**
  *
  * 由 `applySummon` 调，因此四个写入点（`summon.select` / `summon.clear` /
@@ -273,9 +258,20 @@ export async function syncSummonBinding(
   workspace: WorkspaceContext,
   sessionId: string,
   ref: SummonRef | undefined,
+  commit: (
+    binding:
+      | {
+          readonly agent: string;
+          readonly project: string;
+          readonly summoned: string;
+          readonly instructions: string;
+        }
+      | undefined,
+  ) => Promise<void>,
 ): Promise<void> {
   const scope = externalScopeFor(host, sessionId, workspace.workspaceId);
   if (scope === undefined) {
+    await commit(undefined);
     return;
   }
   await runExternalSubmissionExclusive(
@@ -293,8 +289,16 @@ export async function syncSummonBinding(
          * 不解的后果是这条会话永远回不到主模型：`routeExternalInput` 只看绑定在不在，
          * 界面上那枚芯片撤没撤它一个字都读不到。
          */
-        await stopBoundTask(host, sessionId, scope.workspaceId, existing?.taskId);
         await clearExternalBinding(host.process.docs, sessionId, scope);
+        try {
+          await commit(undefined);
+        } catch (cause) {
+          if (existing !== undefined) {
+            await bindExternalSession(host.process.docs, existing);
+          }
+          throw cause;
+        }
+        await stopBoundTask(host, sessionId, scope.workspaceId, existing?.taskId);
         return;
       }
       const runtime = await resolveRuntime(host, profile);
@@ -305,12 +309,12 @@ export async function syncSummonBinding(
         existing.instructions === profile.instructions &&
         existing.summoned === profile.id
       ) {
+        await commit(undefined);
         return;
       }
-      await stopBoundTask(host, sessionId, scope.workspaceId, existing?.taskId);
       await clearExternalBinding(host.process.docs, sessionId, scope);
-      await bindExternalSession(host.process.docs, {
-        engine: 'external',
+      const next = {
+        engine: 'external' as const,
         userId: scope.userId,
         workspaceId: scope.workspaceId,
         sessionId,
@@ -318,28 +322,23 @@ export async function syncSummonBinding(
         project,
         instructions: profile.instructions,
         summoned: profile.id,
-      });
-      /*
-       * **把这次绑定记进会话日志**，与 `configureExternalSession` 同一条事件、同一个位置。
-       *
-       * 「模型可见即已记录」管的正是这一格：送进那个外部进程的正文是
-       * `instructions + 用户这一句`，而前半段不在任何一条用户消息里。它写在这条事件上，
-       * 于是整段正文从日志重建得出来，投影不必凭空拼接。
-       */
-      const context = await externalRuntimeFor(host).openSession(scope.workspaceId, sessionId);
-      await context.log.append([
-        {
-          type: 'extension',
-          extType: 'topos.external-agent.binding',
-          payload: {
-            agent: runtime.id,
-            project,
-            summoned: profile.id,
-            instructions: profile.instructions,
-          },
-          at: Date.now(),
-        },
-      ]);
+      };
+      try {
+        await bindExternalSession(host.process.docs, next);
+        await commit({
+          agent: runtime.id,
+          project,
+          summoned: profile.id,
+          instructions: profile.instructions,
+        });
+      } catch (cause) {
+        await clearExternalBinding(host.process.docs, sessionId, scope);
+        if (existing !== undefined) {
+          await bindExternalSession(host.process.docs, existing);
+        }
+        throw cause;
+      }
+      await stopBoundTask(host, sessionId, scope.workspaceId, existing?.taskId);
     },
   );
 }

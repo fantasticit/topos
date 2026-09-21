@@ -116,8 +116,11 @@ describe('传完头像之后的缓存失效', () => {
     await loadAvatar({ read: async () => ({ mediaType: 'image/png', bytes: 'T0xE' }) }, ref);
     expect(cachedAvatar(ref)).not.toBeUndefined();
 
-    const { service } = serviceWith({ avatar: 'avatars/a.png' });
-    await service.uploadAgentAvatar('w1', 'a', { mediaType: 'image/png', bytes: 'AQ==' });
+    const { service } = serviceWith();
+    await service.saveAgent('w1', { id: 'a' } as never, {
+      mediaType: 'image/png',
+      bytes: 'AQ==',
+    });
 
     expect(cachedAvatar(ref)).toBeUndefined();
   });
@@ -131,8 +134,11 @@ describe('传完头像之后的缓存失效', () => {
       other,
     );
 
-    const { service } = serviceWith({ avatar: 'avatars/a.png' });
-    await service.uploadAgentAvatar('w1', 'a', { mediaType: 'image/png', bytes: 'AQ==' });
+    const { service } = serviceWith();
+    await service.saveAgent('w1', { id: 'a' } as never, {
+      mediaType: 'image/png',
+      bytes: 'AQ==',
+    });
 
     expect(cachedAvatar(other)).toBe(kept);
   });

@@ -58,14 +58,6 @@ export async function handleTeam(
   if (method === 'team.save') {
     return saveTeam(workspace, params);
   }
-  if (method === 'team.avatar') {
-    return saveTeamAvatar(
-      workspace,
-      requiredString(params, 'name'),
-      requiredString(params, 'mediaType'),
-      requiredString(params, 'bytes'),
-    );
-  }
   if (method === 'team.read') {
     return readTeam(workspace, params);
   }
@@ -78,7 +70,25 @@ async function saveTeam(
 ): Promise<{ name: string }> {
   const raw = asRecord(params.config, 'Agent 小队配置');
   const name = requiredString(raw, 'name');
-  const config = parseTeamConfig(serializeTeamConfig(raw as unknown as TeamConfig), name);
+  const pending = params.avatar;
+  const upload = pending === undefined ? undefined : asRecord(pending, '头像数据');
+  const savedAvatar =
+    upload === undefined
+      ? optionalString(raw, 'avatar')
+      : (
+          await saveTeamAvatar(
+            workspace,
+            name,
+            requiredString(upload, 'mediaType'),
+            requiredString(upload, 'bytes'),
+          )
+        ).avatar;
+  const prepared = { ...raw };
+  delete prepared.avatar;
+  if (savedAvatar !== undefined) {
+    prepared.avatar = savedAvatar;
+  }
+  const config = parseTeamConfig(serializeTeamConfig(prepared as unknown as TeamConfig), name);
   const source = teamSourceOf(workspace);
   if (source.save === undefined) {
     throw new HostError(

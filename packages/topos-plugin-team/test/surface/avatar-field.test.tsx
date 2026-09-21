@@ -45,9 +45,9 @@ function forcePick(file: File): void {
 
 describe('头像控件', () => {
   it('没设过头像时不摆「移除」，设过了才摆', () => {
-    const onUpload = vi.fn(async () => 'avatars/a.png');
+    const onPendingChange = vi.fn();
     const { rerender } = render(
-      <AvatarField name="后端架构师" identity="a" onUpload={onUpload} onChange={vi.fn()}>
+      <AvatarField name="后端架构师" onPendingChange={onPendingChange} onChange={vi.fn()}>
         <span />
       </AvatarField>,
     );
@@ -57,9 +57,8 @@ describe('头像控件', () => {
     rerender(
       <AvatarField
         name="后端架构师"
-        identity="a"
         avatar="avatars/a.png"
-        onUpload={onUpload}
+        onPendingChange={onPendingChange}
         onChange={vi.fn()}
       >
         <span />
@@ -69,12 +68,12 @@ describe('头像控件', () => {
     expect(screen.getByRole('button', { name: '移除' })).not.toBeNull();
   });
 
-  it('选中一张图后，交给上传的是它的类型与 base64，回来的路径交给调用方', async () => {
+  it('选中一张图后，只把类型与 base64 留在表单草稿中', async () => {
     const user = userEvent.setup();
-    const onUpload = vi.fn(async () => 'avatars/a.png');
+    const onPendingChange = vi.fn();
     const onChange = vi.fn();
     render(
-      <AvatarField name="后端架构师" identity="backend" onUpload={onUpload} onChange={onChange}>
+      <AvatarField name="后端架构师" onPendingChange={onPendingChange} onChange={onChange}>
         <span />
       </AvatarField>,
     );
@@ -82,12 +81,12 @@ describe('头像控件', () => {
     await user.upload(pickerOf(), knownFile());
 
     await waitFor(() =>
-      expect(onUpload).toHaveBeenCalledWith('backend', {
+      expect(onPendingChange).toHaveBeenCalledWith({
         mediaType: 'image/png',
         bytes: 'AQIDBA==',
       }),
     );
-    await waitFor(() => expect(onChange).toHaveBeenCalledWith('avatars/a.png'));
+    expect(onChange).not.toHaveBeenCalled();
     // 传完这一格画的是那张图，不再是首字——否则用户无从确认自己传的是哪一张。
     await waitFor(() =>
       expect(document.querySelector('[data-avatar-state]')?.getAttribute('data-avatar-state')).toBe(
@@ -102,9 +101,9 @@ describe('头像控件', () => {
    */
   it('超过 512 KB 的图不往宿主发，并把原因说出来', async () => {
     const user = userEvent.setup();
-    const onUpload = vi.fn(async () => 'avatars/a.png');
+    const onPendingChange = vi.fn();
     render(
-      <AvatarField name="后端架构师" identity="backend" onUpload={onUpload} onChange={vi.fn()}>
+      <AvatarField name="后端架构师" onPendingChange={onPendingChange} onChange={vi.fn()}>
         <span />
       </AvatarField>,
     );
@@ -112,13 +111,13 @@ describe('头像控件', () => {
     await user.upload(pickerOf(), fileOf(512 * 1024 + 1));
 
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('512 KB'));
-    expect(onUpload).not.toHaveBeenCalled();
+    expect(onPendingChange).not.toHaveBeenCalled();
   });
 
   it('三种格式之外的文件不往宿主发', async () => {
-    const onUpload = vi.fn(async () => 'avatars/a.png');
+    const onPendingChange = vi.fn();
     render(
-      <AvatarField name="后端架构师" identity="backend" onUpload={onUpload} onChange={vi.fn()}>
+      <AvatarField name="后端架构师" onPendingChange={onPendingChange} onChange={vi.fn()}>
         <span />
       </AvatarField>,
     );
@@ -126,52 +125,25 @@ describe('头像控件', () => {
     forcePick(fileOf(64, 'image/gif'));
 
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('WebP'));
-    expect(onUpload).not.toHaveBeenCalled();
-  });
-
-  /**
-   * **宿主的原话不翻译、不改写**（`rules/ux-design-principles.md` §5.3）：界面那一道
-   * 与宿主那一道判的东西不完全相同，改写一遍的后果是用户照着界面的说法改完仍被拒。
-   */
-  it('宿主拒收时，把宿主那句话原样摆出来', async () => {
-    const user = userEvent.setup();
-    const onUpload = vi.fn(async () => {
-      throw new Error('头像解码后为 900 KB，超过 512 KB 上限。');
-    });
-    const onChange = vi.fn();
-    render(
-      <AvatarField name="后端架构师" identity="backend" onUpload={onUpload} onChange={onChange}>
-        <span />
-      </AvatarField>,
-    );
-
-    await user.upload(pickerOf(), knownFile());
-
-    await waitFor(() =>
-      expect(screen.getByRole('alert').textContent).toContain(
-        '头像解码后为 900 KB，超过 512 KB 上限。',
-      ),
-    );
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onPendingChange).not.toHaveBeenCalled();
   });
 
   /**
    * **名称还没填时不发请求**：头像落在以标识命名的那条路径上（D2），而标识是从名称
    * 派生的——先传的后果是一张归属不明的图落进工作区。
    */
-  it('还没填名称时不发上传请求', async () => {
+  it('还没填名称时仍只保存在表单草稿，不产生上传请求', async () => {
     const user = userEvent.setup();
-    const onUpload = vi.fn(async () => 'avatars/a.png');
+    const onPendingChange = vi.fn();
     render(
-      <AvatarField name="" identity={undefined} onUpload={onUpload} onChange={vi.fn()}>
+      <AvatarField name="" onPendingChange={onPendingChange} onChange={vi.fn()}>
         <span />
       </AvatarField>,
     );
 
     await user.upload(pickerOf(), knownFile());
 
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('名称'));
-    expect(onUpload).not.toHaveBeenCalled();
+    await waitFor(() => expect(onPendingChange).toHaveBeenCalled());
   });
 
   it('「移除」把这一格清回没设过', async () => {
@@ -180,9 +152,8 @@ describe('头像控件', () => {
     render(
       <AvatarField
         name="后端架构师"
-        identity="backend"
         avatar="avatars/a.png"
-        onUpload={vi.fn(async () => 'avatars/a.png')}
+        onPendingChange={vi.fn()}
         onChange={onChange}
       >
         <span />
@@ -213,10 +184,9 @@ it('已经设过头像时，那一格画的是图不是首字母', async () => {
     >
       <AvatarField
         name="后端架构师"
-        identity="a"
         lookup="a-expert"
         avatar="avatars/a.png"
-        onUpload={vi.fn(async () => 'avatars/a.png')}
+        onPendingChange={vi.fn()}
         onChange={vi.fn()}
       >
         <span />

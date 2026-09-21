@@ -32,6 +32,19 @@ function deferred<Value>(): Deferred<Value> {
   return { promise, resolve };
 }
 
+function completedOnboardingResult(method: string): unknown | undefined {
+  if (method === 'desktop.settings') {
+    return { nameSkipped: true };
+  }
+  if (method === 'model.list') {
+    return {
+      currentId: 'm1',
+      profiles: [{ id: 'm1', channelId: 'c1', remoteModelId: 'test-model' }],
+    };
+  }
+  return undefined;
+}
+
 function catalogHost(workspaceId = 'w1') {
   const host = createFakeHost();
   const original = host.call.bind(host);
@@ -39,6 +52,10 @@ function catalogHost(workspaceId = 'w1') {
   let failRefresh = false;
   let malformedRefresh = false;
   host.call = async (method, params) => {
+    const onboarding = completedOnboardingResult(method);
+    if (onboarding !== undefined) {
+      return onboarding;
+    }
     if (method === 'workspace.list') {
       return [{ id: workspaceId, name: '产品研发' }];
     }
@@ -110,10 +127,21 @@ describe('模型安装技能后的界面刷新', () => {
       document.querySelector('[data-slash-menu] [data-asset-id="research-kit"]'),
     ).not.toBeNull();
 
-    await user.click(document.querySelector('[data-nav="expert-skills"]')!);
+    await user.keyboard('{Escape}');
+    await user.click(document.querySelector('[data-skill-toggle]')!);
+    await user.click(document.querySelector('[data-plus-item="skill"]')!);
+    await user.click(document.querySelector('[data-skill-manage]')!);
     await waitFor(() => {
       expect(
-        document.querySelector('[data-connector-kind="skill"][data-asset-id="research-kit"]'),
+        document
+          .querySelector('[data-main="skills"] [data-tab="skills"]')
+          ?.closest('[role="tab"]')
+          ?.getAttribute('aria-selected'),
+      ).toBe('true');
+      expect(
+        document.querySelector(
+          '[data-main="skills"] [data-connector-kind="skill"][data-asset-id="research-kit"]',
+        ),
       ).not.toBeNull();
     });
   });
@@ -185,6 +213,10 @@ describe('模型安装技能后的界面刷新', () => {
     const initialSkills = deferred<unknown>();
     let skillReads = 0;
     host.call = async (method, params) => {
+      const onboarding = completedOnboardingResult(method);
+      if (onboarding !== undefined) {
+        return onboarding;
+      }
       if (method === 'workspace.list') {
         return [{ id: 'w1', name: '产品研发' }];
       }
@@ -218,26 +250,33 @@ describe('模型安装技能后的界面刷新', () => {
   it('同一工作区的旧加载在刷新后回灌时会再次读取最新技能', async () => {
     const host = createFakeHost();
     const original = host.call.bind(host);
-    const staleTeams = deferred<unknown>();
+    const staleExperts = deferred<unknown>();
     let installed = false;
     let skillReads = 0;
-    let staleTeamBlocked = false;
+    let staleExpertBlocked = false;
     host.call = async (method, params) => {
+      const onboarding = completedOnboardingResult(method);
+      if (onboarding !== undefined) {
+        return onboarding;
+      }
       if (method === 'workspace.list') {
-        return [{ id: 'w1', name: '产品研发' }];
+        return [
+          { id: 'w1', name: '产品研发' },
+          { id: 'w2', name: '交付验证' },
+        ];
       }
       if (method === 'skill.list') {
         host.calls.push(params === undefined ? { method } : { method, params });
         skillReads += 1;
         return installed ? [{ name: 'research-kit', description: '研究资料' }] : [];
       }
-      if (method === 'team.list') {
+      if (method === 'expert.list') {
         host.calls.push(params === undefined ? { method } : { method, params });
-        if (skillReads === 2 && !staleTeamBlocked) {
-          staleTeamBlocked = true;
-          return staleTeams.promise;
+        if (skillReads === 2 && !staleExpertBlocked) {
+          staleExpertBlocked = true;
+          return staleExperts.promise;
         }
-        return { names: [] };
+        return [];
       }
       return original(method, params);
     };
@@ -245,7 +284,7 @@ describe('模型安装技能后的界面刷新', () => {
     render(<App bridge={host} initial={{ ...initialState(), route: 'launchpad' }} />);
     const workspace = await waitFor(() => {
       expect(skillReads).toBe(1);
-      const found = document.querySelector('[data-select-workspace="w1"]');
+      const found = document.querySelector('[data-select-workspace="w2"]');
       expect(found).not.toBeNull();
       return found!;
     });
@@ -253,7 +292,7 @@ describe('模型安装技能后的界面刷新', () => {
     await user.click(workspace);
     await waitFor(() => {
       expect(skillReads).toBe(2);
-      expect(staleTeamBlocked).toBe(true);
+      expect(staleExpertBlocked).toBe(true);
     });
     installed = true;
     host.emit({ type: 'catalog', change: 'user-skills' });
@@ -261,7 +300,7 @@ describe('模型安装技能后的界面刷新', () => {
       expect(skillReads).toBe(3);
     });
 
-    staleTeams.resolve({ names: [] });
+    staleExperts.resolve([]);
     await waitFor(() => {
       expect(skillReads).toBe(4);
     });

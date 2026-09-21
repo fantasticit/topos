@@ -118,22 +118,6 @@ function identityOf(input: {
   };
 }
 
-/**
- * 这张头像归哪一位。
- *
- * **编辑既有的一位时钉在原来的标识上**，不跟着改名走——跟着走的后果是同一位在工作区里
- * 留下两张图，而旧的那张没有任何一处说得出它是谁的。
- *
- * **名称还没填时回 `undefined`**：标识是从名称派生的，先传的后果是一张归属不明的图。
- */
-function ownerOf(initial: AgentProfile | undefined, name: string): string | undefined {
-  const id = initial?.id;
-  if (id !== undefined) {
-    return id;
-  }
-  return name.trim() === '' ? undefined : idOf(name);
-}
-
 /** 一行一个目录。**空行与首尾空白丢掉**：用户换行时按回车留下的空行不是一个目录。 */
 function dirList(text: string): readonly string[] {
   return text
@@ -151,13 +135,6 @@ function dirList(text: string): readonly string[] {
  */
 function lookupOf(initial: AgentProfile | undefined): { lookup?: string } {
   return initial?.expert === undefined ? {} : { lookup: initial.expert };
-}
-
-function pendingAvatarOf(
-  initial: AgentProfile | undefined,
-  onChange: (file: AvatarUpload | undefined) => void,
-): { readonly onPendingChange?: (file: AvatarUpload | undefined) => void } {
-  return initial === undefined ? { onPendingChange: onChange } : {};
 }
 
 export function AgentEditorView(props: {
@@ -198,6 +175,7 @@ export function AgentEditorView(props: {
    */
   const [avatar, setAvatar] = useState(initial?.avatar);
   const [pendingAvatar, setPendingAvatar] = useState<AvatarUpload>();
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [tags, setTags] = useState<readonly string[]>(initial?.tags ?? []);
   const [prompts, setPrompts] = useState<readonly PromptRow[]>(() =>
     promptRowsOf(initial?.quickPrompts ?? []),
@@ -243,6 +221,9 @@ export function AgentEditorView(props: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const save = async () => {
+    if (avatarBusy) {
+      return;
+    }
     if ([name, description, instructions].some((value) => value.trim() === '')) {
       setError('请填写显示名称、主要职责和行为指令。');
       return;
@@ -256,11 +237,7 @@ export function AgentEditorView(props: {
     setBusy(true);
     setError('');
     try {
-      const savedAvatar =
-        pendingAvatar === undefined
-          ? avatar
-          : await props.service.uploadAgentAvatar(props.workspaceId, id, pendingAvatar);
-      await props.service.saveAgent(props.workspaceId, {
+      const profile = {
         id,
         displayName: name.trim(),
         description: description.trim(),
@@ -268,12 +245,17 @@ export function AgentEditorView(props: {
         expert: initial?.expert ?? id,
         tools,
         writable: write,
-        ...identityOf({ avatar: savedAvatar, tags, prompts }),
+        ...identityOf({ avatar, tags, prompts }),
         ...(overridable
           ? overridesOf({ model: modelValue, effort: currentEffort, workdir, extraDirs, access })
           : {}),
         runtime,
-      });
+      };
+      if (pendingAvatar === undefined) {
+        await props.service.saveAgent(props.workspaceId, profile);
+      } else {
+        await props.service.saveAgent(props.workspaceId, profile, pendingAvatar);
+      }
       props.onSaved();
       props.onDone();
     } catch (reason) {
@@ -282,9 +264,6 @@ export function AgentEditorView(props: {
       setBusy(false);
     }
   };
-  const agentId = ownerOf(initial, name);
-  const uploadAvatar = (id: string, file: AvatarUpload) =>
-    props.service.uploadAgentAvatar(props.workspaceId, id, file);
   return (
     /*
      * **外壳是弹窗，不再整页铺开**（`topos-agent-modal-builders` D3）。
@@ -309,7 +288,7 @@ export function AgentEditorView(props: {
       footer={
         <div className={styles.actions}>
           <Button onClick={props.onDone}>取消</Button>
-          <Button type="primary" loading={busy} onClick={() => void save()}>
+          <Button type="primary" loading={busy} disabled={avatarBusy} onClick={() => void save()}>
             保存 Agent
           </Button>
         </div>
@@ -327,11 +306,10 @@ export function AgentEditorView(props: {
              */}
             <AvatarField
               name={name}
-              identity={agentId}
               {...lookupOf(initial)}
               avatar={avatar}
-              onUpload={uploadAvatar}
-              {...pendingAvatarOf(initial, setPendingAvatar)}
+              onPendingChange={setPendingAvatar}
+              onBusyChange={setAvatarBusy}
               onChange={setAvatar}
             >
               <label>

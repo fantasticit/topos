@@ -122,8 +122,6 @@ const service: CollaborationService = {
     members: [],
   }),
   removeTeam: async () => undefined,
-  uploadAgentAvatar: async () => 'avatars/x.png',
-  uploadTeamAvatar: async () => 'avatar.png',
 };
 
 /** 知识库那一屏：目录树 + 阅读区，数据现造，不连后台服务。 */

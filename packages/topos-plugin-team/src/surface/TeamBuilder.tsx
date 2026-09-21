@@ -80,9 +80,9 @@ export function TeamBuilder(props: {
    * **可选，而且不给就不摆那两条链接**（`rules/ux-design-principles.md` §5.4）：
    * 摆一个点了没反应的入口比不摆更糟。这是一次明确的降级，不是错误。
    */
-  readonly uploadAvatar?: ((name: string, file: AvatarUpload) => Promise<string>) | undefined;
+  readonly avatarEnabled?: boolean | undefined;
   readonly onClose: () => void;
-  readonly onSave: (draft: TeamDraft) => Promise<void>;
+  readonly onSave: (draft: TeamDraft, avatar?: AvatarUpload) => Promise<void>;
 }) {
   const initial = props.initial;
   const coordinators = props.agents.filter((agent) => agent.canCoordinate);
@@ -97,6 +97,7 @@ export function TeamBuilder(props: {
   const [blurb, setBlurb] = useState(initial?.displayDescription ?? '');
   const [avatar, setAvatar] = useState(initial?.avatar);
   const [pendingAvatar, setPendingAvatar] = useState<AvatarUpload>();
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [tags, setTags] = useState<readonly string[]>(initial?.tags ?? []);
   const [prompts, setPrompts] = useState<readonly PromptRow[]>(() =>
     promptRowsOf(initial?.quickPrompts ?? []),
@@ -131,6 +132,9 @@ export function TeamBuilder(props: {
     setSelected((current) => (current.includes(id) ? current : [id, ...current]));
   };
   const save = async () => {
+    if (avatarBusy) {
+      return;
+    }
     if (displayName.trim() === '' || goal.trim() === '' || leader === '') {
       setError('请填写小队名称与协作目标，并选择主协调 Agent。');
       return;
@@ -145,9 +149,7 @@ export function TeamBuilder(props: {
     const quickPrompts = promptTextsOf(prompts);
     try {
       const name = initial?.name ?? teamIdOf(displayName);
-      const savedAvatar =
-        pendingAvatar === undefined ? avatar : await props.uploadAvatar?.(name, pendingAvatar);
-      await props.onSave({
+      const draft = {
         name,
         displayName: displayName.trim(),
         description: goal.trim(),
@@ -158,14 +160,19 @@ export function TeamBuilder(props: {
          * 几行空的，而它们此后每一次往返都在。
          */
         ...(blurb.trim() === '' ? {} : { displayDescription: blurb.trim() }),
-        ...(savedAvatar === undefined ? {} : { avatar: savedAvatar }),
+        ...(avatar === undefined ? {} : { avatar }),
         ...(tags.length === 0 ? {} : { tags: [...tags] }),
         ...(quickPrompts.length === 0 ? {} : { quickPrompts }),
         leader,
         members: selectedAgents
           .filter((agent) => agent.id !== leader)
           .map((agent) => ({ name: agent.name, expert: agent.id, writable })),
-      });
+      };
+      if (pendingAvatar === undefined) {
+        await props.onSave(draft);
+      } else {
+        await props.onSave(draft, pendingAvatar);
+      }
       props.onClose();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -174,12 +181,6 @@ export function TeamBuilder(props: {
     }
   };
 
-  /**
-   * 这张头像归哪支小队。**编辑时钉在原来的队名上**，不跟着改名走——跟着走的后果是
-   * 同一支队在工作区里留下两个目录，而旧的那个没有任何一处说得出它是谁的。
-   */
-  const teamName = initial?.name ?? (displayName.trim() === '' ? undefined : teamIdOf(displayName));
-  const upload = props.uploadAvatar;
   const nameField = (
     <label>
       名称
@@ -207,7 +208,7 @@ export function TeamBuilder(props: {
       footer={
         <div className={styles.actions}>
           <Button onClick={props.onClose}>取消</Button>
-          <Button type="primary" loading={saving} onClick={() => void save()}>
+          <Button type="primary" loading={saving} disabled={avatarBusy} onClick={() => void save()}>
             {initial === undefined ? '创建小队' : '保存更改'}
           </Button>
         </div>
@@ -235,19 +236,18 @@ export function TeamBuilder(props: {
             <h3>基本信息</h3>
             {/*
              * **头像与名称并排**（`topos-agent-identity` D6），与自定义 Agent 那张表
-             * 同一形态。接不上上传口时只剩名称那一格——见 `uploadAvatar` 上那段。
+             * 同一形态。接不上头像保存能力时只剩名称那一格——见 `avatarEnabled` 上那段。
              */}
-            {upload === undefined ? (
+            {props.avatarEnabled !== true ? (
               nameField
             ) : (
               <AvatarField
                 name={displayName}
-                identity={teamName}
                 /* 小队那一侧头像表按小队名索引，与目录卡同一个键。 */
                 {...(initial?.name === undefined ? {} : { lookup: initial.name })}
                 avatar={avatar}
-                onUpload={upload}
-                {...(initial === undefined ? { onPendingChange: setPendingAvatar } : {})}
+                onPendingChange={setPendingAvatar}
+                onBusyChange={setAvatarBusy}
                 onChange={setAvatar}
               >
                 {nameField}

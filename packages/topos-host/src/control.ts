@@ -418,15 +418,7 @@ const METHODS: Record<string, MethodHandler> = {
       workspaceId: requiredString(params, 'workspaceId'),
     }),
   ...bindMethods(
-    [
-      'team.list',
-      'team.current',
-      'team.select',
-      'team.save',
-      'team.avatar',
-      'team.read',
-      'team.blackboard.read',
-    ],
+    ['team.list', 'team.current', 'team.select', 'team.save', 'team.read', 'team.blackboard.read'],
     handleTeam,
   ),
   ...bindMethods(AGENT_METHODS, handleAgent),

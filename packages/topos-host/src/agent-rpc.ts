@@ -25,7 +25,6 @@ export const AGENT_METHODS = [
   'agent.save',
   'agent.remove',
   'agent.remote.probe',
-  'agent.avatar',
 ] as const;
 
 async function teamsUsingExpert(
@@ -161,7 +160,29 @@ async function saveAgent(
 ) {
   const raw = asRecord(params.profile, 'Agent 档案');
   const id = requiredString(raw, 'id');
-  const profile = parseAgentProfile(JSON.stringify(raw), id);
+  const pending = params.avatar;
+  const upload = pending === undefined ? undefined : asRecord(pending, '头像数据');
+  const savedAvatar =
+    upload === undefined
+      ? optionalString(raw, 'avatar')
+      : (
+          await saveAgentAvatar(
+            workspace,
+            id,
+            requiredString(upload, 'mediaType'),
+            requiredString(upload, 'bytes'),
+          )
+        ).avatar;
+  const prepared = { ...raw };
+  delete prepared.avatar;
+  if (savedAvatar !== undefined) {
+    prepared.avatar = savedAvatar;
+  }
+  /*
+   * 头像字节已经进入内容寻址对象库：同一份字节只存一份、不可覆盖，也不在工作区里
+   * 形成用户可见孤儿。后续配置校验失败不会破坏旧引用，重试仍得到同一个定位符。
+   */
+  const profile = parseAgentProfile(JSON.stringify(prepared), id);
   await assertWorkdir(profile);
   const expertBody = `${JSON.stringify(
     {
@@ -209,14 +230,6 @@ export async function handleAgent(
   }
   if (method === 'agent.remove') {
     return removeAgent(workspace, params);
-  }
-  if (method === 'agent.avatar') {
-    return saveAgentAvatar(
-      workspace,
-      requiredString(params, 'id'),
-      requiredString(params, 'mediaType'),
-      requiredString(params, 'bytes'),
-    );
   }
   return probeRemote(host, params);
 }

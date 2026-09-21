@@ -35,8 +35,6 @@ const service: CollaborationService = {
     members: [],
   }),
   removeTeam: async () => undefined,
-  uploadAgentAvatar: async () => 'avatars/x.png',
-  uploadTeamAvatar: async () => 'avatar.png',
 };
 
 /** 候选名单长一点：组建小队那张表要比一屏高，才量得到"谁在滚"。 */

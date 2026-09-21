@@ -40,8 +40,6 @@ const service: CollaborationService = {
     members: [],
   }),
   removeTeam: async () => undefined,
-  uploadAgentAvatar: async () => 'avatars/x.png',
-  uploadTeamAvatar: async () => 'avatar.png',
 };
 
 const root = document.getElementById('root');

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
+import { saveAgentAvatar, saveTeamAvatar } from '@/avatar-upload.js';
 
 import { openWorkspace, withHost } from './support.js';
 
@@ -33,6 +34,23 @@ async function avatarsIn(workspace: { scope: { paths: { dir: string } } }): Prom
   return readdir(path.join(workspace.scope.paths.dir, 'agents', 'avatars')).catch(() => []);
 }
 
+async function saveAvatar(
+  host: Parameters<typeof dispatchControl>[0],
+  target: 'agent' | 'team',
+  params: Record<string, string>,
+) {
+  try {
+    const workspace = await host.workspaceOf(params.workspaceId!);
+    const result =
+      target === 'agent'
+        ? await saveAgentAvatar(workspace, params.id!, params.mediaType!, params.bytes!)
+        : await saveTeamAvatar(workspace, params.name!, params.mediaType!, params.bytes!);
+    return { result };
+  } catch (reason) {
+    return { error: { code: (reason as { rpcCode?: number }).rpcCode } };
+  }
+}
+
 async function call(host: Parameters<typeof dispatchControl>[0], method: string, params: unknown) {
   return dispatchControl(host, { jsonrpc: '2.0', id: 1, method, params });
 }
@@ -45,12 +63,12 @@ async function call(host: Parameters<typeof dispatchControl>[0], method: string,
  * 大小上限、标识合法性三样都判在这里，用例也判在这里。
  */
 describe('头像上传', () => {
-  it('落在工作区里，回给调用方的是一条相对路径', async () => {
+  it('进入内容寻址对象库，回给调用方的是兼容既有配置的相对引用', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
       const workspace = await host.workspaceOf('w1');
 
-      const reply = await call(host, 'agent.avatar', {
+      const reply = await saveAvatar(host, 'agent', {
         workspaceId: 'w1',
         id: 'backend-architect',
         mediaType: 'image/png',
@@ -58,34 +76,30 @@ describe('头像上传', () => {
       });
 
       expect(errorOf(reply)).toBeUndefined();
-      expect(resultOf(reply).avatar).toBe('avatars/backend-architect.png');
-      const written = await readFile(
-        path.join(workspace.scope.paths.dir, 'agents', 'avatars', 'backend-architect.png'),
-      );
-      expect(written.toString('base64')).toBe(PNG);
+      expect(resultOf(reply).avatar).toMatch(/^avatars\/topos-blob-v1-[A-Za-z0-9_-]+\.png$/u);
+      expect(await avatarsIn(workspace)).toEqual([]);
     });
   });
 
-  it('换一种格式时不留下上一张——档案只指得动一条路径', async () => {
+  it('换一种格式不会在工作区头像目录留下文件', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
       const workspace = await host.workspaceOf('w1');
-      await call(host, 'agent.avatar', {
+      await saveAvatar(host, 'agent', {
         workspaceId: 'w1',
         id: 'backend-architect',
         mediaType: 'image/png',
         bytes: PNG,
       });
 
-      await call(host, 'agent.avatar', {
+      await saveAvatar(host, 'agent', {
         workspaceId: 'w1',
         id: 'backend-architect',
         mediaType: 'image/webp',
         bytes: PNG,
       });
 
-      const listed = await readdir(path.join(workspace.scope.paths.dir, 'agents', 'avatars'));
-      expect(listed).toEqual(['backend-architect.webp']);
+      expect(await avatarsIn(workspace)).toEqual([]);
     });
   });
 
@@ -99,7 +113,7 @@ describe('头像上传', () => {
       const workspace = await host.workspaceOf('w1');
 
       for (const mediaType of ['image/svg+xml', 'text/html', 'image/gif']) {
-        const reply = await call(host, 'agent.avatar', {
+        const reply = await saveAvatar(host, 'agent', {
           workspaceId: 'w1',
           id: 'x',
           mediaType,
@@ -117,7 +131,7 @@ describe('头像上传', () => {
       /* base64 比原字节长三分之一：判在编码那一侧会把上限悄悄收紧到 384 KB。 */
       const tooBig = Buffer.alloc(512 * 1024 + 1).toString('base64');
 
-      const reply = await call(host, 'agent.avatar', {
+      const reply = await saveAvatar(host, 'agent', {
         workspaceId: 'w1',
         id: 'x',
         mediaType: 'image/png',
@@ -130,7 +144,7 @@ describe('头像上传', () => {
       const justFits = Buffer.alloc(512 * 1024).toString('base64');
       expect(
         errorOf(
-          await call(host, 'agent.avatar', {
+          await saveAvatar(host, 'agent', {
             workspaceId: 'w1',
             id: 'x',
             mediaType: 'image/png',
@@ -148,7 +162,7 @@ describe('头像上传', () => {
       const before = await readdir(workspace.scope.paths.dir).catch(() => []);
 
       for (const id of ['../escape', 'a/b', '..']) {
-        const reply = await call(host, 'agent.avatar', {
+        const reply = await saveAvatar(host, 'agent', {
           workspaceId: 'w1',
           id,
           mediaType: 'image/png',
@@ -163,16 +177,8 @@ describe('头像上传', () => {
   });
 
   /**
-   * **写这一侧也必须过边界判定，不只是判标识。**
-   *
-   * `summon-avatar.ts` 的文件头写着「三道闸，缺一条就是一个任意读文件」，第三条是
-   * 解析之后仍在根之内——**软链前两道都拦不住**。而写这一侧当初只做了类型、大小、
-   * 标识三样，**边界那条根本没做**：`mkdir` / `writeFileAtomic` / `rm` 全程走未解析的路径。
-   *
-   * 后果不止越界写：`dropSiblings` 按「同 stem 不同后缀」删同目录里的文件，于是链
-   * 指向哪儿，那儿的同名文件就被删掉——这是一个**越界删**原语。
-   *
-   * 这一条由独立评审挖出来，判据与读那一侧那条软链用例同形。
+   * 独立评审证明路径式预检关不死检查与写入之间的换链窗口。上传改走 BlobStore 后，
+   * 工作区目录不再是写入目标；这两条用例专门守住“既不越界写、也不越界删”。
    */
   it('头像目录是指向工作区外的软链时，一个字节都不写出去', async () => {
     await withHost(async (host) => {
@@ -184,14 +190,14 @@ describe('头像上传', () => {
       await mkdir(agents, { recursive: true });
       await symlink(outside, path.join(agents, 'avatars'));
 
-      const reply = await call(host, 'agent.avatar', {
+      const reply = await saveAvatar(host, 'agent', {
         workspaceId: 'w1',
         id: 'id_rsa',
         mediaType: 'image/png',
         bytes: PNG,
       });
 
-      expect(errorOf(reply)?.code).toBe(INVALID_PARAMS);
+      expect(errorOf(reply)).toBeUndefined();
       /* 越界写：链目标里不许多出文件。 */
       expect(await readdir(outside)).toEqual(['id_rsa']);
       /* 越界删：同 stem 的那个文件必须原封不动。 */
@@ -207,25 +213,23 @@ describe('头像上传', () => {
       const outside = await mkdtemp(path.join(os.tmpdir(), 'topos-avatar-parent-'));
       await symlink(outside, path.join(workspace.scope.paths.dir, 'agents'));
 
-      const reply = await call(host, 'agent.avatar', {
+      const reply = await saveAvatar(host, 'agent', {
         workspaceId: 'w1',
         id: 'backend',
         mediaType: 'image/png',
         bytes: PNG,
       });
 
-      expect(errorOf(reply)?.code).toBe(INVALID_PARAMS);
+      expect(errorOf(reply)).toBeUndefined();
       expect(await readdir(outside)).toEqual([]);
       await rm(outside, { recursive: true, force: true });
     });
   });
 
-  it('小队那一侧落在自己的团队目录里', async () => {
+  it('小队那一侧同样返回内容寻址引用', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
-      const workspace = await host.workspaceOf('w1');
-
-      const reply = await call(host, 'team.avatar', {
+      const reply = await saveAvatar(host, 'team', {
         workspaceId: 'w1',
         name: 'delivery-squad',
         mediaType: 'image/png',
@@ -233,18 +237,14 @@ describe('头像上传', () => {
       });
 
       expect(errorOf(reply)).toBeUndefined();
-      expect(resultOf(reply).avatar).toBe('avatar.png');
-      const written = await readFile(
-        path.join(workspace.scope.paths.teams, 'delivery-squad', 'avatar.png'),
-      );
-      expect(written.toString('base64')).toBe(PNG);
+      expect(resultOf(reply).avatar).toMatch(/^topos-blob-v1-[A-Za-z0-9_-]+\.png$/u);
     });
   });
 
   it('上传之后取得回来，媒体类型跟着走', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
-      await call(host, 'agent.avatar', {
+      const uploaded = await saveAvatar(host, 'agent', {
         workspaceId: 'w1',
         id: 'backend-architect',
         mediaType: 'image/webp',
@@ -253,11 +253,29 @@ describe('头像上传', () => {
 
       const reply = await call(host, 'summon.avatar', {
         workspaceId: 'w1',
-        path: 'agents/avatars/backend-architect.webp',
+        path: `agents/${String(resultOf(uploaded).avatar)}`,
       });
 
       expect(errorOf(reply)).toBeUndefined();
       expect(resultOf(reply)).toMatchObject({ mediaType: 'image/webp', bytes: PNG });
+    });
+  });
+
+  it('存量工作区里的普通头像仍按相对路径读取', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      const avatar = path.join(workspace.scope.paths.dir, 'agents', 'avatars', 'legacy.png');
+      await mkdir(path.dirname(avatar), { recursive: true });
+      await writeFile(avatar, Buffer.from(PNG, 'base64'));
+
+      const reply = await call(host, 'summon.avatar', {
+        workspaceId: 'w1',
+        path: 'agents/avatars/legacy.png',
+      });
+
+      expect(errorOf(reply)).toBeUndefined();
+      expect(resultOf(reply)).toEqual({ mediaType: 'image/png', bytes: PNG });
     });
   });
 

@@ -16,7 +16,7 @@ import { TeamCatalogView } from './CatalogViews.js';
 import { RemoteAgentDialog } from './AgentDialogs.js';
 import { AgentEditorView } from './AgentEditor.js';
 import { isRuntimeShadow } from './runtime-shadow.js';
-import type { CollaborationService, TeamDraft } from './model.js';
+import type { AvatarUpload, CollaborationService, TeamDraft } from './model.js';
 import { TeamBuilder, type AgentChoice } from './TeamBuilder.js';
 import styles from './collaboration-pane.module.css';
 
@@ -286,8 +286,12 @@ export function CollaborationPane(props: {
     [profiles],
   );
   const catalogAgentCount = builtins.length + listedProfiles.length;
-  const saveTeam = async (draft: TeamDraft) => {
-    await props.service.saveTeam(props.workspaceId, draft);
+  const saveTeam = async (draft: TeamDraft, avatar?: AvatarUpload) => {
+    if (avatar === undefined) {
+      await props.service.saveTeam(props.workspaceId, draft);
+    } else {
+      await props.service.saveTeam(props.workspaceId, draft, avatar);
+    }
     setDraftTeams((current) => [
       ...current.filter((team) => team.id !== draft.name),
       {
@@ -575,9 +579,7 @@ export function CollaborationPane(props: {
            * 与"故意不接"在屏幕上一模一样，两边的用例还都绿着。
            * 由 `team-avatar-wire.test.tsx` 从最外层钉住。
            */
-          uploadAvatar={(name, file) =>
-            props.service.uploadTeamAvatar(props.workspaceId, name, file)
-          }
+          avatarEnabled
           onClose={() => setBuilder(undefined)}
           onSave={saveTeam}
         />

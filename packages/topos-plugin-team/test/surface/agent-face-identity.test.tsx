@@ -73,12 +73,7 @@ it('没设头像也没有品牌标志时，画的字母与表单那一格逐字�
   const name = '后端架构师';
   const face = mount(<AgentFace id="no-face" name={name} />).container;
   const form = render(
-    <AvatarField
-      name={name}
-      identity="no-face"
-      onUpload={async () => ''}
-      onChange={() => undefined}
-    >
+    <AvatarField name={name} onPendingChange={() => undefined} onChange={() => undefined}>
       <span />
     </AvatarField>,
   ).container;

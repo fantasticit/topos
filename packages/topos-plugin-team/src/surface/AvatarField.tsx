@@ -92,7 +92,6 @@ export function AvatarField(props: {
    * 路径上（D2）。**名称还没填时是 `undefined`**，此时不发请求：先传的后果是一张
    * 归属不明的图落进工作区。
    */
-  readonly identity?: string | undefined;
   /**
    * 去目录那张头像表里查这一位的键（**专家名**，与卡片那一侧同一个键）。
    *
@@ -103,12 +102,10 @@ export function AvatarField(props: {
   readonly lookup?: string | undefined;
   /** 已经设过的那条相对路径。**`undefined` 即没设过**，「移除」也因此不在场（D6）。 */
   readonly avatar?: string | undefined;
-  readonly onUpload: (identity: string, file: AvatarUpload) => Promise<string>;
-  /**
-   * 新建对象尚无稳定标识时，把所选字节暂存在父表单；给出此回调即延迟到保存时上传。
-   * 编辑既有对象时不传，仍按原标识立即上传。
-   */
-  readonly onPendingChange?: ((file: AvatarUpload | undefined) => void) | undefined;
+  /** 所选字节暂存在父表单，新建与编辑都只在用户保存整张表单时一并提交。 */
+  readonly onPendingChange: (file: AvatarUpload | undefined) => void;
+  /** 文件仍在本机读取时通知父表单；父表单据此阻止一次缺头像的提前保存。 */
+  readonly onBusyChange?: ((busy: boolean) => void) | undefined;
   readonly onChange: (avatar: string | undefined) => void;
   /** 名称那一格。两张表单各自的标签不同（「显示名称」/「名称」），由调用方给。 */
   readonly children: ReactNode;
@@ -127,17 +124,13 @@ export function AvatarField(props: {
     if (file === undefined) {
       return;
     }
-    const owner = props.identity ?? '';
-    if (owner === '' && props.onPendingChange === undefined) {
-      setError('头像没有上传：还没有填写名称，无法确定这张头像归谁。请先填写名称后重试。');
-      return;
-    }
     const rejected = rejectionOf(file);
     if (rejected !== undefined) {
       setError(rejected);
       return;
     }
     setBusy(true);
+    props.onBusyChange?.(true);
     setError('');
     try {
       const dataUrl = await readDataUrl(file);
@@ -146,16 +139,12 @@ export function AvatarField(props: {
         bytes: dataUrl.slice(dataUrl.indexOf(',') + 1),
       };
       setPreview(dataUrl);
-      if (props.onPendingChange !== undefined) {
-        props.onPendingChange(upload);
-      } else {
-        const saved = await props.onUpload(owner, upload);
-        props.onChange(saved);
-      }
+      props.onPendingChange(upload);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setBusy(false);
+      props.onBusyChange?.(false);
     }
   };
   return (
@@ -179,7 +168,7 @@ export function AvatarField(props: {
               size="small"
               onClick={() => {
                 setPreview(undefined);
-                props.onPendingChange?.(undefined);
+                props.onPendingChange(undefined);
                 props.onChange(undefined);
               }}
             >

@@ -20,7 +20,7 @@ export interface TeamDraft {
   readonly displayDescription?: string | undefined;
   readonly tags?: readonly string[] | undefined;
   readonly quickPrompts?: readonly string[] | undefined;
-  /** 头像，**相对这支小队自己的目录**（`avatar.<ext>`）。字节走 `uploadAvatar`。 */
+  /** 头像引用。新字节随 `saveTeam` 一并提交，由宿主写回最终引用。 */
   readonly avatar?: string | undefined;
   readonly leader: string;
   readonly members: readonly {
@@ -34,8 +34,8 @@ export interface TeamDraft {
  * 一次头像上传的入参。**字节走 base64**：控制面是 JSON-RPC，塞不下裸字节
  * （与 `workspace.upload` 同一条约定）。
  *
- * 回的是**那一侧要写进档案的相对路径**，不是绝对路径——调用方拿到它就往
- * `AgentProfile.avatar` / `TeamDraft.avatar` 上放，不必知道它落在盘上哪儿。
+ * 它只在表单草稿中短暂存在，随 `saveAgent` / `saveTeam` 一并提交；宿主决定对象库
+ * 定位与最终配置引用，界面不推导存储路径。
  */
 export interface AvatarUpload {
   readonly mediaType: string;
@@ -44,16 +44,14 @@ export interface AvatarUpload {
 
 export interface CollaborationService {
   listAgents(workspaceId: string): Promise<readonly AgentProfile[]>;
-  saveAgent(workspaceId: string, profile: AgentProfile): Promise<void>;
+  saveAgent(workspaceId: string, profile: AgentProfile, avatar?: AvatarUpload): Promise<void>;
   removeAgent(workspaceId: string, id: string): Promise<void>;
   probeRemote(
     workspaceId: string,
     agentCardUrl: string,
     bearerTokenEnv?: string,
   ): Promise<{ readonly name: string; readonly description?: string; readonly endpoint: string }>;
-  saveTeam(workspaceId: string, draft: TeamDraft): Promise<void>;
+  saveTeam(workspaceId: string, draft: TeamDraft, avatar?: AvatarUpload): Promise<void>;
   readTeam(workspaceId: string, name: string): Promise<TeamDraft>;
   removeTeam(workspaceId: string, name: string): Promise<void>;
-  uploadAgentAvatar(workspaceId: string, id: string, file: AvatarUpload): Promise<string>;
-  uploadTeamAvatar(workspaceId: string, name: string, file: AvatarUpload): Promise<string>;
 }

@@ -20,8 +20,6 @@ function service(over: Partial<CollaborationService> = {}): CollaborationService
       throw new Error('不该被调到');
     }),
     removeTeam: vi.fn(async () => undefined),
-    uploadAgentAvatar: vi.fn(async () => 'avatars/x.png'),
-    uploadTeamAvatar: vi.fn(async () => 'avatar.png'),
     ...over,
   } as CollaborationService;
 }

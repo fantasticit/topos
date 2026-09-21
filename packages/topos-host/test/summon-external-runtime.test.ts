@@ -205,6 +205,17 @@ function wiringInputOf(host: ToposHost, workspace: WorkspaceContext): WiringInpu
   return { host, workspace, sessionId: 's1' } as unknown as WiringInput;
 }
 
+function barrier(): {
+  readonly promise: Promise<void>;
+  readonly release: () => void;
+} {
+  let release!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
 describe('召唤：外部运行方式的自建 Agent', () => {
   it('这一句跑在那个命令行上、带着它的行为指令，而主模型一次都没被调用', async () => {
     await withRig(async (rig) => {
@@ -358,6 +369,135 @@ describe('召唤：外部运行方式的自建 Agent', () => {
       expect(transitionCalls).toBe(2);
       expect(binding?.summoned).toBe(summoned?.id);
       expect(binding?.agent).toBe(summoned?.id === second.id ? 'codex' : 'claude');
+    });
+  });
+
+  it('切换绑定的 clear 与 bind 之间收到输入时等待转换，不会落到主模型', async () => {
+    await withRig(async (rig) => {
+      const second = {
+        ...EXTERNAL_PROFILE,
+        id: 'ws-codex-reviewer',
+        expert: 'codex-contract-reviewer',
+        instructions: '你是另一位审阅者，只检查实现边界。',
+        runtime: { kind: 'local-cli' as const, provider: 'codex' as const, command: 'codex' },
+      };
+      await writeProfile(rig.workspace, EXTERNAL_PROFILE);
+      await writeProfile(rig.workspace, second);
+      await rig.call('summon.select', selectParams(EXTERNAL_PROFILE.id));
+
+      const docs = rig.host.process.docs as typeof rig.host.process.docs & {
+        runExclusive: NonNullable<(typeof rig.host.process.docs)['runExclusive']>;
+        delete(key: string): Promise<boolean>;
+      };
+      const originalExclusive = docs.runExclusive.bind(docs);
+      const originalDelete = docs.delete.bind(docs);
+      const cleared = barrier();
+      const continueBinding = barrier();
+      const routeWaiting = barrier();
+      let submissionLocks = 0;
+      docs.runExclusive = (key, task) => {
+        if (key.includes('/submissions/')) {
+          submissionLocks += 1;
+          if (submissionLocks === 2) {
+            routeWaiting.release();
+          }
+        }
+        return originalExclusive(key, task);
+      };
+      docs.delete = async (key) => {
+        const removed = await originalDelete(key);
+        if (key.includes('/sessions/') && key.endsWith('/k-s1.json')) {
+          cleared.release();
+          await continueBinding.promise;
+        }
+        return removed;
+      };
+
+      const selecting = rig.call('summon.select', selectParams(second.id));
+      await cleared.promise;
+      const submitting = rig.host.submit('s1', USER_TEXT, 'read-only');
+      await routeWaiting.promise;
+
+      expect(rig.requests).toHaveLength(0);
+      continueBinding.release();
+      await selecting;
+      await submitting;
+      await pollExternal(() => rig.host.requests.list('s1').length).toBe(1);
+      expect(rig.requests).toHaveLength(0);
+    });
+  });
+
+  it('档案在锁外预检查后被移除时，转换锁内重新校验并拒绝悬空引用', async () => {
+    await withRig(async (rig) => {
+      await writeProfile(rig.workspace, EXTERNAL_PROFILE);
+      const docs = rig.host.process.docs as typeof rig.host.process.docs & {
+        runExclusive: NonNullable<(typeof rig.host.process.docs)['runExclusive']>;
+      };
+      const originalExclusive = docs.runExclusive.bind(docs);
+      const transitionEntered = barrier();
+      const continueTransition = barrier();
+      docs.runExclusive = (key, task) => {
+        if (key.startsWith('summon-transitions/')) {
+          transitionEntered.release();
+          return continueTransition.promise.then(() => originalExclusive(key, task));
+        }
+        return originalExclusive(key, task);
+      };
+
+      const selecting = rig.call('summon.select', selectParams(EXTERNAL_PROFILE.id));
+      await transitionEntered.promise;
+      await rm(path.join(rig.workspace.scope.paths.dir, 'agents', `${EXTERNAL_PROFILE.id}.json`));
+      continueTransition.release();
+      const reply = await selecting;
+
+      expect(failureOf(reply).code).toBe('SUMMON_NOT_FOUND');
+      expect(await readSessionSummon(rig.workspace, 's1', rig.host.env)).toBeUndefined();
+      expect(
+        await readExternalBinding(rig.host.process.docs, 's1', {
+          userId: rig.host.userId,
+          workspaceId: 'w1',
+        }),
+      ).toBeUndefined();
+    });
+  });
+
+  it('召唤状态写入失败时恢复旧绑定，不留下半次转换', async () => {
+    await withRig(async (rig) => {
+      const second = {
+        ...EXTERNAL_PROFILE,
+        id: 'ws-codex-reviewer',
+        expert: 'codex-contract-reviewer',
+        instructions: '只检查实现边界。',
+        runtime: { kind: 'local-cli' as const, provider: 'codex' as const, command: 'codex' },
+      };
+      await writeProfile(rig.workspace, EXTERNAL_PROFILE);
+      await writeProfile(rig.workspace, second);
+      await rig.call('summon.select', selectParams(EXTERNAL_PROFILE.id));
+
+      const docs = rig.host.process.docs as typeof rig.host.process.docs & {
+        write(key: string, value: string): Promise<void>;
+      };
+      const originalWrite = docs.write.bind(docs);
+      let rejected = false;
+      docs.write = async (key, value) => {
+        if (!rejected && key.endsWith(path.join('s1', 'team.json')) && value.includes(second.id)) {
+          rejected = true;
+          throw new Error('故障注入：状态写入失败');
+        }
+        await originalWrite(key, value);
+      };
+
+      const reply = await rig.call('summon.select', selectParams(second.id));
+      const summoned = await readSessionSummon(rig.workspace, 's1', rig.host.env);
+      const binding = await readExternalBinding(rig.host.process.docs, 's1', {
+        userId: rig.host.userId,
+        workspaceId: 'w1',
+      });
+
+      expect(failureOf(reply).message).toContain('状态写入失败');
+      expect(summoned?.id).toBe(EXTERNAL_PROFILE.id);
+      expect(binding?.summoned).toBe(EXTERNAL_PROFILE.id);
+      expect(binding?.agent).toBe('claude');
     });
   });
 

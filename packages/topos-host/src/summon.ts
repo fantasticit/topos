@@ -67,7 +67,7 @@ import { readDisabledCapabilities } from './capability-state.js';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { kernelExpertPackagesOf } from './kernel-plugins.js';
-import { writeSessionSummon } from './session-team.js';
+import { readSessionSummon, writeSessionSummon } from './session-team.js';
 import { recordSummon } from './summon-log.js';
 import { syncSummonBinding } from './summon-external-runtime.js';
 import { teamSourceOf } from './team-source.js';
@@ -699,9 +699,9 @@ export async function assertSummonable(
  * 落一次召唤：**先留痕、再落状态、最后把这条会话接到该接的运行时上**
  * （前两步的顺序理由在 `summon-log.ts`）。
  *
- * 校验不在这里，在调用点（`assertSummonable`）——`team_start` 那条路校验的是团队
- * 目录、`summon.select` 校验的是整份目录，两处问的不是同一个问题。这里只负责
- * 「这几件事一起做，而且按这个顺序」。
+ * 存在性与能力校验必须在转换锁内重做。只在 RPC 入口校验会留下一个窗口：档案通过
+ * 校验后被并发移除，转换随后仍把一条悬空引用写进会话。所有控制面写入统一从这里走，
+ * 因而这里是唯一不会漏调用点的判定位置。
  *
  * ## 第三步为什么落在这里，而不是各调用点上
  *
@@ -719,9 +719,20 @@ export async function applySummon(
 ): Promise<void> {
   const key = path.posix.join('summon-transitions', workspace.workspaceId, `${sessionId}.json`);
   const transition = async () => {
-    await recordSummon(workspace, sessionId, summoned);
-    await writeSessionSummon(workspace, sessionId, summoned);
-    await syncSummonBinding(host, workspace, sessionId, summoned);
+    const previous = await readSessionSummon(workspace, sessionId, host.env);
+    if (summoned !== undefined) {
+      await assertSummonable(host, workspace, summoned);
+      await assertSummonCapable(host, summoned);
+    }
+    await syncSummonBinding(host, workspace, sessionId, summoned, async (binding) => {
+      await writeSessionSummon(workspace, sessionId, summoned);
+      try {
+        await recordSummon(workspace, sessionId, summoned, binding);
+      } catch (cause) {
+        await writeSessionSummon(workspace, sessionId, previous);
+        throw cause;
+      }
+    });
   };
   const exclusive = workspace.process.docs.runExclusive;
   if (exclusive !== undefined) {

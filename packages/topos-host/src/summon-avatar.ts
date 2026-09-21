@@ -33,6 +33,7 @@ import path from 'node:path';
 import { isSafePathSegment, resolveWithinWorkspace, type PathResolver } from '@topos/core';
 
 import { HostError } from './errors.js';
+import { managedAvatarLocator } from './avatar-upload.js';
 import type { ToposHost } from './host.js';
 import { kernelExpertPackagesOf } from './kernel-plugins.js';
 
@@ -123,6 +124,13 @@ export async function readWorkspaceAvatar(
       `不支持的头像类型；只认 ${[...MEDIA_TYPES.keys()].join(' / ')}。`,
       { rpcCode: -32602 },
     );
+  }
+  const locator = managedAvatarLocator(segments.join('/'));
+  if (locator !== undefined) {
+    const bytes = await workspace.process.blobs.get(locator).catch(() => undefined);
+    if (bytes !== undefined) {
+      return { mediaType, bytes: Buffer.from(bytes).toString('base64') };
+    }
   }
   const resolved = resolveWithinPackage(
     workspace.scope.paths.dir,

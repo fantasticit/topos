@@ -34,8 +34,7 @@ import type { ToposHost } from './host.js';
 import { optionalString, requiredString } from './json-rpc.js';
 import { readSessionSummon } from './session-team.js';
 import { readSummonAvatar, readWorkspaceAvatar } from './summon-avatar.js';
-import { applySummon, assertSummonCapable, assertSummonable, listSummonable } from './summon.js';
-import { assertSummonRuntime } from './summon-external-runtime.js';
+import { applySummon, listSummonable } from './summon.js';
 import { removeManagedDirectory } from './asset-remove-rpc.js';
 import { removeKernelPlugin } from './kernel-trust.js';
 
@@ -152,20 +151,13 @@ async function selectSummon(
 ): Promise<{ summoned: { kind: SummonKind; id: string } }> {
   const sessionId = requiredString(params, 'sessionId');
   const ref = { kind: kindOf(params), id: requiredString(params, 'id') };
-  await assertSummonable(host, workspace, ref);
   /*
-   * **在不在**与**带上了能不能干活**是两问，分开抛两个码：合成一条的话，用户看到
-   * 「没有这个专家团」而其实它就在清单里，下一步会被引到完全错的方向去。
-   */
-  await assertSummonCapable(host, ref);
-  /*
-   * **外部运行方式的那一位，运行时没配好就当场拒**（`summon-external-runtime.ts`）。
+   * `applySummon` 在转换锁内依次回答三问：「在不在」「带上了能不能干活」
+   * 「外部运行方式交给谁去干」。三者都放行之后才落状态与绑定；锁外先问一遍既重复，
+   * 又会给并发移除资产留下检查与写入之间的窗口。
    *
-   * 与上面两问同一条理由、第三个问题：「在不在」「带上了能不能干活」「交给谁去干」
-   * 是三件事。这一问放行之后 `applySummon` 才会真的把会话绑过去——落了盘再抛的话，
-   * 这条会话会停在一个界面上挂着芯片、而每一句都报错的状态上。
+   * 三问仍分别抛自己的领域码；用户不会把“能力未启用”误读成“没有这一位”。
    */
-  await assertSummonRuntime(host, workspace, ref);
   await applySummon(host, workspace, sessionId, ref);
   return { summoned: ref };
 }
