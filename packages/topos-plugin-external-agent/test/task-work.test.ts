@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { createExternalManager } from '@/task-manager.js';
 import { EXTERNAL_CONTAINER_ID, settleInstruction } from '@/task-work.js';
 import { managerFixture } from '@test/manager-fixture.js';
+import type { ProviderAdapter } from '@/ports.js';
 
 it.each([false, true])('并发失败与取消同一子项保持幂等（不同包装：%s）', async (wrapped) => {
   const fixture = managerFixture();
@@ -36,12 +37,13 @@ it('恢复只修复已结束任务遗留的待办父项，不再次执行', asyn
 });
 
 it.each(['completed', 'failed', 'cancelled'] as const)(
-  '外部轮次 %s 后父项一并结算，后续指令可重开同一任务',
+  '已确认接收的外部轮次 %s 后父项一并结算，后续指令可重开同一任务',
   async (status) => {
     const fixture = managerFixture();
     let turn = 0;
-    const adapter = {
-      async run() {
+    const adapter: ProviderAdapter = {
+      async run({ emit }) {
+        await emit({ kind: 'text', text: '已接收任务，正在执行。' });
         return { status: turn++ === 0 ? status : ('completed' as const) };
       },
     };
@@ -52,7 +54,10 @@ it.each(['completed', 'failed', 'cancelled'] as const)(
     fixture.connect(manager.executor);
     try {
       const task = await manager.dispatch(fixture.request, async () => true);
-      await manager.wait(task.id, 'owner');
+      const settled = await manager.wait(task.id, 'owner');
+      expect(settled.turns?.[0]?.delivery?.status).toBe(
+        status === 'completed' ? 'completed' : 'accepted',
+      );
       const parentId = `${EXTERNAL_CONTAINER_ID}-${task.id}`;
       expect((await fixture.work.load()).find((item) => item.id === parentId)?.status).toBe(
         status === 'completed' ? 'done' : status,
