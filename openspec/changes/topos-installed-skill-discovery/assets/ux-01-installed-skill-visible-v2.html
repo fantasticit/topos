@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>技能安装后的目录刷新</title>
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-width: 1180px;
+        min-height: 760px;
+        margin: 0;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      }
+
+      .canvas {
+        display: grid;
+        grid-template-columns: 360px 1fr;
+        gap: 24px;
+        min-height: 760px;
+        padding: 44px;
+      }
+
+      .annotation {
+        align-self: center;
+        max-width: 320px;
+      }
+
+      .annotation h1 {
+        margin: 0 0 12px;
+        font-size: 30px;
+        font-weight: 640;
+        letter-spacing: -0.022em;
+        line-height: 1.22;
+      }
+
+      .annotation p {
+        margin: 0;
+        color: hsl(var(--subtle));
+        font-size: 16px;
+        line-height: 1.65;
+      }
+
+      .sequence {
+        display: grid;
+        gap: 14px;
+        margin: 28px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .sequence li {
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        gap: 10px;
+        align-items: start;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .sequence span {
+        display: grid;
+        width: 28px;
+        height: 28px;
+        place-items: center;
+        border-radius: var(--radius-chip);
+        background: hsl(var(--foreground));
+        color: hsl(var(--card));
+        font-variant-numeric: tabular-nums;
+        font-weight: 650;
+      }
+
+      .app-window {
+        display: grid;
+        grid-template-columns: 188px 1fr;
+        overflow: hidden;
+        min-height: 672px;
+        border-radius: var(--radius-panel);
+        background: hsl(var(--workspace-surface));
+        box-shadow: var(--shadow-lg);
+      }
+
+      .sidebar {
+        padding: 24px 14px;
+        background: hsl(var(--sidebar-surface));
+      }
+
+      .brand {
+        margin: 0 12px 24px;
+        font-size: 17px;
+        font-weight: 680;
+        letter-spacing: -0.02em;
+      }
+
+      .nav {
+        display: grid;
+        gap: 4px;
+      }
+
+      .nav div {
+        min-height: 38px;
+        padding: 9px 12px;
+        border-radius: var(--radius-control);
+        color: hsl(var(--subtle));
+        font-size: 14px;
+      }
+
+      .nav .active {
+        background: var(--active-bg);
+        color: hsl(var(--foreground));
+        font-weight: 620;
+      }
+
+      .workspace {
+        position: relative;
+        padding: 34px 38px 42px;
+      }
+
+      .page-heading {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        margin-bottom: 28px;
+      }
+
+      .page-heading h2 {
+        margin: 0 0 5px;
+        font-size: 24px;
+        font-weight: 650;
+        letter-spacing: -0.022em;
+      }
+
+      .page-heading p {
+        margin: 0;
+        color: hsl(var(--subtle));
+        font-size: 13px;
+      }
+
+      .skill-list {
+        overflow: hidden;
+        border: 1px solid hsl(var(--border));
+        border-radius: var(--radius-card);
+        background: hsl(var(--card));
+      }
+
+      .skill-row {
+        display: grid;
+        grid-template-columns: 38px 1fr auto;
+        gap: 12px;
+        align-items: center;
+        min-height: 68px;
+        padding: 12px 16px;
+      }
+
+      .skill-row + .skill-row {
+        border-top: 1px solid hsl(var(--border));
+      }
+
+      .skill-mark {
+        display: grid;
+        width: 38px;
+        height: 38px;
+        place-items: center;
+        border-radius: var(--radius-control);
+        background: hsl(var(--muted));
+        font-size: 17px;
+        font-weight: 700;
+      }
+
+      .skill-name {
+        margin: 0 0 3px;
+        font-size: 14px;
+        font-weight: 630;
+      }
+
+      .skill-description,
+      .source {
+        color: hsl(var(--subtle));
+        font-size: 12px;
+      }
+
+      .new-row {
+        background: var(--hover-bg);
+      }
+
+      .new-row .skill-mark {
+        background: hsl(var(--tone-green) / 0.15);
+        color: hsl(var(--tone-green));
+      }
+
+      .slash-menu {
+        position: absolute;
+        right: 38px;
+        bottom: 42px;
+        width: 330px;
+        overflow: hidden;
+        border-radius: var(--radius-panel);
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-lg);
+      }
+
+      .search {
+        padding: 14px 16px;
+        border-bottom: 1px solid hsl(var(--border));
+        color: hsl(var(--subtle));
+        font-size: 13px;
+      }
+
+      .menu-title {
+        padding: 12px 16px 7px;
+        color: hsl(var(--subtle));
+        font-size: 11px;
+        font-weight: 650;
+      }
+
+      .menu-row {
+        display: grid;
+        grid-template-columns: 30px 1fr;
+        gap: 10px;
+        align-items: center;
+        margin: 0 8px 8px;
+        padding: 9px 10px;
+        border-radius: var(--radius-control);
+        background: var(--active-bg);
+      }
+
+      .menu-row .skill-mark {
+        width: 30px;
+        height: 30px;
+        border-radius: var(--radius-chip);
+        background: hsl(var(--tone-green) / 0.15);
+        color: hsl(var(--tone-green));
+        font-size: 14px;
+      }
+
+      .menu-row strong {
+        display: block;
+        margin-bottom: 2px;
+        font-size: 13px;
+      }
+
+      .menu-row small {
+        color: hsl(var(--subtle));
+        font-size: 11px;
+      }
+
+      .callout {
+        position: absolute;
+        right: 58px;
+        top: 104px;
+        width: 242px;
+        padding: 4px 0;
+        color: hsl(var(--foreground));
+        font-size: 12px;
+        line-height: 1.5;
+      }
+
+      .callout strong {
+        display: block;
+        margin-bottom: 3px;
+        color: hsl(var(--tone-green));
+      }
+    </style>
+    <script>
+      const theme = new URLSearchParams(window.location.search).get('theme')
+      if (theme === 'dark') document.documentElement.dataset.scheme = 'dark'
+    </script>
+  </head>
+  <body>
+    <main class="canvas">
+      <section class="annotation">
+        <h1>安装完成，目录立即一致</h1>
+        <p>用户级技能写入成功后，每个窗口重新读取自己当前工作区的技能清单。无需重启，也不会覆盖专家或工作流目录。</p>
+        <ol class="sequence">
+          <li><span>1</span><div>模型完成技能安装，后台广播用户技能目录已失效。</div></li>
+          <li><span>2</span><div>窗口在当前工作区可用后读取最新技能清单。</div></li>
+          <li><span>3</span><div>斜杠菜单与技能页共享更新后的状态。</div></li>
+        </ol>
+      </section>
+
+      <section class="app-window" aria-label="安装技能后的专家与技能页面">
+        <aside class="sidebar">
+          <div class="brand">象外 Topos</div>
+          <nav class="nav" aria-label="主导航">
+            <div>新建任务</div>
+            <div>工作区</div>
+            <div>资料库</div>
+            <div class="active">专家与技能</div>
+            <div>插件</div>
+            <div>定时任务</div>
+          </nav>
+        </aside>
+
+        <div class="workspace">
+          <header class="page-heading">
+            <div>
+              <h2>专家与技能</h2>
+              <p>管理当前工作区可用的协作能力</p>
+            </div>
+          </header>
+
+          <section class="skill-list" aria-label="技能列表">
+            <article class="skill-row new-row">
+              <div class="skill-mark">S</div>
+              <div>
+                <p class="skill-name">systematic-debugging</p>
+                <div class="skill-description">按证据定位问题根因，再开始修复</div>
+              </div>
+              <div class="source">用户技能</div>
+            </article>
+            <article class="skill-row">
+              <div class="skill-mark">V</div>
+              <div>
+                <p class="skill-name">verification-before-completion</p>
+                <div class="skill-description">在交付前运行并核对验证命令</div>
+              </div>
+              <div class="source">工作区技能</div>
+            </article>
+          </section>
+
+          <div class="callout">
+            <strong>技能页已更新</strong>
+            新安装的技能出现在当前工作区的合并目录中。
+          </div>
+
+          <section class="slash-menu" aria-label="斜杠菜单">
+            <div class="search">/systematic</div>
+            <div class="menu-title">技能</div>
+            <div class="menu-row">
+              <div class="skill-mark">S</div>
+              <div>
+                <strong>systematic-debugging</strong>
+                <small>按证据定位问题根因</small>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
