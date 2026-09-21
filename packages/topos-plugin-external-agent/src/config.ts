@@ -294,7 +294,6 @@ function retainedExecution(
   if (
     next.state !== 'auth-unknown' ||
     !previous?.successfulAt ||
-    previous.version !== next.version ||
     previous.successfulAt <= (evidenceAfter ?? -1)
   ) {
     return next;

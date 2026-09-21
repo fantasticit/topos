@@ -104,3 +104,24 @@ it('旧完成记录可补足较新未知探测，但不能越过失败或版本�
     evidenceAfter: 7,
   });
 });
+it('首次获得版本号不等于已知版本变化，不撤销先前真实成功', async () => {
+  const { docs } = managerFixture();
+  const profile = (await readExternalConfig(docs)).profiles[0]!;
+  await recordExternalSuccess(docs, profile, 2);
+  await recordExternalCheck(
+    docs,
+    {
+      profileId: profile.id,
+      state: 'auth-unknown',
+      version: '1',
+      checkedAt: 3,
+      guideUrl: 'http://127.0.0.1',
+    },
+    profile,
+  );
+  expect((await readExternalConfig(docs)).checks[0]).toMatchObject({
+    state: 'ready',
+    successfulAt: 2,
+    version: '1',
+  });
+});
