@@ -142,6 +142,17 @@ function dirList(text: string): readonly string[] {
     .filter((one) => one !== '');
 }
 
+/**
+ * 去头像表里查这一位用哪个键：**专家名**，与卡片那一侧同一个。
+ *
+ * 新建时还没有专家名，那时本来也没有已设过的头像，退回首字母是对的。
+ * 抽成模块级函数是因为写在 JSX 里会把这个组件的圈复杂度顶过上限（机检 30）——
+ * 那条上限拦的正是"又往这个组件里塞一个判断"。
+ */
+function lookupOf(initial: AgentProfile | undefined): { lookup?: string } {
+  return initial?.expert === undefined ? {} : { lookup: initial.expert };
+}
+
 export function AgentEditorView(props: {
   readonly initialProfile?: AgentProfile | undefined;
   readonly workspaceName: string;
@@ -305,6 +316,7 @@ export function AgentEditorView(props: {
             <AvatarField
               name={name}
               identity={agentId}
+              {...lookupOf(initial)}
               avatar={avatar}
               onUpload={uploadAvatar}
               onChange={setAvatar}

@@ -97,3 +97,43 @@ describe('协作服务的 RPC 接线', () => {
     }
   });
 });
+
+/**
+ * **传完头像必须把那个工作区的取图缓存丢掉。**
+ *
+ * 取图那一层的缓存键是 `<id>/<path>`，而覆盖一张**同格式**的头像路径一个字都不变——
+ * 键不变，`loadAvatar` 第一句就回旧的 data URL。现象是表单里换好了、目录卡上还是旧的：
+ * **同一位 Agent 同一时刻两张脸**。
+ *
+ * 这一条由独立评审挖出来：`resetAvatarCache` 当时全仓**零生产调用者**，上传那条路
+ * 没有任何失效钩子。判的是"缓存里那一条真的没了"，不是"某个函数被调过"。
+ */
+describe('传完头像之后的缓存失效', () => {
+  it('同一条路径重传之后，取图不再回旧的那一份', async () => {
+    const { loadAvatar, cachedAvatar } = await import('@topos/ui/shared/lib/avatar-source.js');
+    const ref = { id: 'workspace:w1', path: 'agents/avatars/a.png' };
+    /* 走真实那条取图路把缓存填起来，不为用例另开一个塞缓存的口。 */
+    await loadAvatar({ read: async () => ({ mediaType: 'image/png', bytes: 'T0xE' }) }, ref);
+    expect(cachedAvatar(ref)).not.toBeUndefined();
+
+    const { service } = serviceWith({ avatar: 'avatars/a.png' });
+    await service.uploadAgentAvatar('w1', 'a', { mediaType: 'image/png', bytes: 'AQ==' });
+
+    expect(cachedAvatar(ref)).toBeUndefined();
+  });
+
+  /* 别的工作区不该被连坐——清全表会让整屏重新取一遍图。 */
+  it('别的工作区那几张不受影响', async () => {
+    const { loadAvatar, cachedAvatar } = await import('@topos/ui/shared/lib/avatar-source.js');
+    const other = { id: 'workspace:w2', path: 'agents/avatars/b.png' };
+    const kept = await loadAvatar(
+      { read: async () => ({ mediaType: 'image/png', bytes: 'S0VFUA==' }) },
+      other,
+    );
+
+    const { service } = serviceWith({ avatar: 'avatars/a.png' });
+    await service.uploadAgentAvatar('w1', 'a', { mediaType: 'image/png', bytes: 'AQ==' });
+
+    expect(cachedAvatar(other)).toBe(kept);
+  });
+});

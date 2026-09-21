@@ -162,6 +162,44 @@ describe('头像上传', () => {
     });
   });
 
+  /**
+   * **写这一侧也必须过边界判定，不只是判标识。**
+   *
+   * `summon-avatar.ts` 的文件头写着「三道闸，缺一条就是一个任意读文件」，第三条是
+   * 解析之后仍在根之内——**软链前两道都拦不住**。而写这一侧当初只做了类型、大小、
+   * 标识三样，**边界那条根本没做**：`mkdir` / `writeFileAtomic` / `rm` 全程走未解析的路径。
+   *
+   * 后果不止越界写：`dropSiblings` 按「同 stem 不同后缀」删同目录里的文件，于是链
+   * 指向哪儿，那儿的同名文件就被删掉——这是一个**越界删**原语。
+   *
+   * 这一条由独立评审挖出来，判据与读那一侧那条软链用例同形。
+   */
+  it('头像目录是指向工作区外的软链时，一个字节都不写出去', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      const outside = await mkdtemp(path.join(os.tmpdir(), 'topos-avatar-escape-'));
+      await writeFile(path.join(outside, 'id_rsa'), 'SECRET');
+      const agents = path.join(workspace.scope.paths.dir, 'agents');
+      await mkdir(agents, { recursive: true });
+      await symlink(outside, path.join(agents, 'avatars'));
+
+      const reply = await call(host, 'agent.avatar', {
+        workspaceId: 'w1',
+        id: 'id_rsa',
+        mediaType: 'image/png',
+        bytes: PNG,
+      });
+
+      expect(errorOf(reply)?.code).toBe(INVALID_PARAMS);
+      /* 越界写：链目标里不许多出文件。 */
+      expect(await readdir(outside)).toEqual(['id_rsa']);
+      /* 越界删：同 stem 的那个文件必须原封不动。 */
+      expect(await readFile(path.join(outside, 'id_rsa'), 'utf8')).toBe('SECRET');
+      await rm(outside, { recursive: true, force: true });
+    });
+  });
+
   it('小队那一侧落在自己的团队目录里', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);

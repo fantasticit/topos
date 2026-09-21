@@ -14,6 +14,11 @@
  *  2. **512 KB 上限，判解码之后的字节数**。base64 比原字节长三分之一，判在编码
  *     那一侧等于把上限悄悄收成 384 KB——一个没人说得出口的数。
  *  3. **标识逐段过 `isSafePathSegment`**：它要被拼成文件名，`..` 放行就写到 `avatars/` 之外去了。
+ *  4. **解析之后仍要在工作区之内**（`resolveWithinWorkspace`，与读那一侧、沙箱、插件
+ *     资源路由共用同一份判定）。**前三条拦不住软链**：`agents/avatars` 指向工作区外时，
+ *     `mkdir` / `writeFileAtomic` / `rm` 会顺着它走出去——而 `dropSiblings` 按「同 stem
+ *     不同后缀」删文件，那就不只是越界写，还是一个**越界删**原语。
+ *     这一条是独立评审挖出来的：文件头当初写着「三道闸都在这里」，而那三条里没有边界。
  *
  * ## 换格式时把上一张删掉
  *
@@ -23,7 +28,7 @@
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 
-import { isSafePathSegment } from '@topos/core';
+import { isSafePathSegment, resolveWithinWorkspace, type PathResolver } from '@topos/core';
 import { writeFileAtomic } from '@topos/core/extension';
 
 import { HostError } from './errors.js';
@@ -80,6 +85,22 @@ function segmentOf(value: string, label: string): string {
   return value;
 }
 
+/**
+ * 「解析出来还在不在工作区之内」——**判定不在这里写，借的是全仓共用的那一份**
+ * （`resolveWithinWorkspace`：先 realpath 逐段解析，再词法规范化，最后比边界）。
+ * 读那一侧（`summon-avatar.ts`）走的是同一个函数，两处不许各写一套。
+ */
+function resolveWithin(root: string, relative: string, resolver: PathResolver): string {
+  try {
+    return resolveWithinWorkspace(root, relative, resolver);
+  } catch (cause) {
+    throw new HostError('INVALID_PARAMS', '头像落点指向了工作区之外。', {
+      rpcCode: -32602,
+      cause,
+    });
+  }
+}
+
 /** 同名不同后缀的那几张一并清掉；见文件头最后一节。 */
 async function dropSiblings(dir: string, stem: string, keep: string): Promise<void> {
   const listed = await readdir(dir).catch(() => []);
@@ -90,11 +111,26 @@ async function dropSiblings(dir: string, stem: string, keep: string): Promise<vo
   );
 }
 
-async function writeAvatar(dir: string, stem: string, ext: string, bytes: Buffer): Promise<string> {
+async function writeAvatar(
+  workspace: Workspace,
+  relativeDir: readonly string[],
+  stem: string,
+  ext: string,
+  bytes: Buffer,
+): Promise<string> {
   const filename = `${stem}${ext}`;
+  const root = workspace.scope.paths.dir;
+  const resolver = workspace.process.pathResolver;
+  /*
+   * **先建目录再解析。** `resolveWithinWorkspace` 要逐段 realpath，目录不在时解不出来；
+   * 而 `mkdir` 自己不跟随软链去创建——链已经在那儿的话它直接成功，于是解析那一步
+   * 立刻就能看穿它。顺序反过来会让这道闸在首次上传时形同虚设。
+   */
+  const dir = path.join(root, ...relativeDir);
   await mkdir(dir, { recursive: true });
-  await writeFileAtomic(path.join(dir, filename), bytes);
-  await dropSiblings(dir, stem, filename);
+  const resolvedDir = resolveWithin(root, relativeDir.join(path.sep), resolver);
+  await writeFileAtomic(path.join(resolvedDir, filename), bytes);
+  await dropSiblings(resolvedDir, stem, filename);
   return filename;
 }
 
@@ -108,12 +144,7 @@ export async function saveAgentAvatar(
   const stem = segmentOf(id, 'Agent 标识');
   const ext = extensionOf(mediaType);
   const bytes = bytesOf(base64Bytes);
-  const written = await writeAvatar(
-    path.join(workspace.scope.paths.dir, 'agents', 'avatars'),
-    stem,
-    ext,
-    bytes,
-  );
+  const written = await writeAvatar(workspace, ['agents', 'avatars'], stem, ext, bytes);
   /* 回的是**档案里要写的那条路径**，与包里 `avatars/expert.png` 同一种形状。 */
   return { avatar: `avatars/${written}` };
 }
@@ -129,7 +160,8 @@ export async function saveTeamAvatar(
   const ext = extensionOf(mediaType);
   const bytes = bytesOf(base64Bytes);
   const written = await writeAvatar(
-    path.join(workspace.scope.paths.teams, team),
+    workspace,
+    [path.basename(workspace.scope.paths.teams), team],
     'avatar',
     ext,
     bytes,

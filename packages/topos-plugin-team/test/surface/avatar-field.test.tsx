@@ -10,6 +10,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AgentAvatarProvider } from '@topos/ui/agent.js';
+
 import { AvatarField } from '@/surface/AvatarField.js';
 
 afterEach(cleanup);
@@ -191,4 +193,40 @@ describe('头像控件', () => {
 
     expect(onChange).toHaveBeenCalledWith(undefined);
   });
+});
+
+/**
+ * **编辑一位已设过头像的 Agent，那张脸不许还是首字母。**
+ *
+ * 出过一次：`preview` 只在选文件那一下被赋值，`props.avatar` 从头到尾没人读，
+ * 于是编辑态下**脸是字母、旁边却摆着「移除」**——两格对同一件事给出相反答案。
+ * 旧用例正好踩空：它用 `avatar` 重渲之后只断了「移除」在场，没断那一格画的是什么。
+ *
+ * 字节走目录那一侧现成的取图路（按专家名查那张表），**不在这里重复一份引用合成规则**
+ * ——那条规则只该住在 `summon-catalog.ts` 一处。
+ */
+it('已经设过头像时，那一格画的是图不是首字母', async () => {
+  render(
+    <AgentAvatarProvider
+      avatars={new Map([['a-expert', { id: 'workspace:w1', path: 'agents/avatars/a.png' }]])}
+      source={{ read: async () => ({ mediaType: 'image/png', bytes: 'AQ==' }) }}
+    >
+      <AvatarField
+        name="后端架构师"
+        identity="a"
+        lookup="a-expert"
+        avatar="avatars/a.png"
+        onUpload={vi.fn(async () => 'avatars/a.png')}
+        onChange={vi.fn()}
+      >
+        <span />
+      </AvatarField>
+    </AgentAvatarProvider>,
+  );
+
+  await waitFor(() =>
+    expect(document.querySelector('[data-avatar-state]')?.getAttribute('data-avatar-state')).toBe(
+      'image',
+    ),
+  );
 });

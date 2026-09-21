@@ -1,3 +1,4 @@
+import { forgetWorkspaceAvatars } from '@topos/ui/features/skill-catalog/model/summon-catalog.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 
 import type { AgentProfile } from '../agent-profile.js';
@@ -54,10 +55,17 @@ export function createCollaborationService(bridge: HostBridge | undefined): Coll
      */
     async uploadAgentAvatar(workspaceId, id, file: AvatarUpload) {
       const saved = recordOf(await call('agent.avatar', { workspaceId, id, ...file })).avatar;
+      /*
+       * **覆盖一张同格式的图，路径一个字都不变**——取图那一层的缓存键是 `<id>/<path>`，
+       * 键不变就直接回旧的 data URL。不丢掉它，表单里换好了、目录卡上还是旧的，
+       * 同一位 Agent 同一时刻两张脸。
+       */
+      forgetWorkspaceAvatars(workspaceId);
       return typeof saved === 'string' ? saved : '';
     },
     async uploadTeamAvatar(workspaceId, name, file: AvatarUpload) {
       const saved = recordOf(await call('team.avatar', { workspaceId, name, ...file })).avatar;
+      forgetWorkspaceAvatars(workspaceId);
       return typeof saved === 'string' ? saved : '';
     },
     async removeTeam(workspaceId, name) {

@@ -239,6 +239,8 @@ export function TeamBuilder(props: {
               <AvatarField
                 name={displayName}
                 identity={teamName}
+                /* 小队那一侧头像表按小队名索引，与目录卡同一个键。 */
+                {...(initial?.name === undefined ? {} : { lookup: initial.name })}
                 avatar={avatar}
                 onUpload={upload}
                 onChange={setAvatar}

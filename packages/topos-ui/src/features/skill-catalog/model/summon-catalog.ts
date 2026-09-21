@@ -26,7 +26,7 @@
 
 import type { MemberExecutionRuntime, SummonKind, SummonRef } from '@topos/core/protocol';
 
-import type { AvatarRef } from '../../../shared/lib/avatar-source.js';
+import { forgetAvatarsWithPrefix, type AvatarRef } from '../../../shared/lib/avatar-source.js';
 
 /** 名单上的一位。`lead` 是主理人标记，**它只有一个真相源**：清单三处点名的那位。 */
 export interface SummonPerson {
@@ -460,6 +460,17 @@ const WORKSPACE_AVATAR_PREFIX = 'workspace:';
  * 「给没给 `id`」分叉，于是界面得在发请求前答出这一问。判据与合成写在同一个文件里
  * ——分在两处的话，改了前缀而另一处没跟上不会报错，只会让所有自建头像取不到。
  */
+/**
+ * 丢掉这个工作区里那几张头像的缓存。**上传之后必须调它**，否则覆盖一张同格式的图
+ * 之后目录卡上还是旧的（键是 `<id>/<path>`，路径没变、键就没变）。
+ *
+ * **出口开在这里而不是 `avatar-source`**：`workspace:` 这条前缀是本文件的规则，
+ * 让调用方自己去拼等于把那条规则抄到第二处——本批为此专门撤过一次别处的合成。
+ */
+export function forgetWorkspaceAvatars(workspaceId: string): void {
+  forgetAvatarsWithPrefix(`${WORKSPACE_AVATAR_PREFIX}${workspaceId}/`);
+}
+
 export function avatarWorkspaceOf(ref: AvatarRef): string | undefined {
   return ref.id.startsWith(WORKSPACE_AVATAR_PREFIX)
     ? ref.id.slice(WORKSPACE_AVATAR_PREFIX.length)

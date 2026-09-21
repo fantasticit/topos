@@ -14,6 +14,8 @@
 import { Button, Input } from 'antd';
 import { Plus, Trash } from '@phosphor-icons/react';
 import { useRef, useState, type ReactNode } from 'react';
+import { AgentAvatar, useAgentAvatar } from '@topos/ui/agent.js';
+import type { AvatarRef } from '@topos/ui/shared/lib/avatar-source.js';
 
 import { initialsOf } from './AgentBadge.js';
 import type { AvatarUpload } from './model.js';
@@ -62,6 +64,26 @@ function readDataUrl(file: File): Promise<string> {
   });
 }
 
+/**
+ * 那一格里画的是什么：**本地刚选的那张 → 已经设过的那张 → 名字首字**。
+ *
+ * 抽成具名函数而不是嵌套三元（`no-nested-ternary` 机检），顺带让三档各有一个名字：
+ * 这三档与 `AgentFace` 的三档不是一回事——那边第二档是品牌标志，这边是"盘上已有的那张"。
+ */
+function AvatarFace(props: {
+  readonly name: string;
+  readonly preview: string | undefined;
+  readonly declared: AvatarRef | undefined;
+}) {
+  if (props.preview !== undefined) {
+    return <img className={identity.image} src={props.preview} alt="" />;
+  }
+  if (props.declared !== undefined) {
+    return <AgentAvatar avatar={props.declared} icon="bot" fill />;
+  }
+  return <>{initialsOf(props.name)}</>;
+}
+
 export function AvatarField(props: {
   /** 显示名称。没有头像时这一格画它的首字（D5：不摆"未设头像"那种标记）。 */
   readonly name: string;
@@ -71,6 +93,14 @@ export function AvatarField(props: {
    * 归属不明的图落进工作区。
    */
   readonly identity?: string | undefined;
+  /**
+   * 去目录那张头像表里查这一位的键（**专家名**，与卡片那一侧同一个键）。
+   *
+   * 表单手里只有一条相对路径，没有字节；**字节走目录那条现成的取图路**，
+   * 不在这里重复一份引用合成规则——那条规则只住在 `summon-catalog.ts` 一处。
+   * 不给即查不到，那一格退回首字母。
+   */
+  readonly lookup?: string | undefined;
   /** 已经设过的那条相对路径。**`undefined` 即没设过**，「移除」也因此不在场（D6）。 */
   readonly avatar?: string | undefined;
   readonly onUpload: (identity: string, file: AvatarUpload) => Promise<string>;
@@ -80,6 +110,12 @@ export function AvatarField(props: {
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string>();
+  /*
+   * **已经设过的那一张。** 出过一次：`preview` 只在选文件那一下被赋值，`props.avatar`
+   * 从头到尾没人读，于是编辑态下脸是首字母、旁边却摆着「移除」——两格对同一件事
+   * 给出相反答案。`props.avatar` 被清掉（用户点了移除）时这一格也跟着不算数。
+   */
+  const declared = useAgentAvatar(props.avatar === undefined ? undefined : props.lookup);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const take = async (file: File | undefined) => {
@@ -116,14 +152,10 @@ export function AvatarField(props: {
     <div className={identity.field}>
       <span
         className={identity.face}
-        data-avatar-state={preview === undefined ? 'letter' : 'image'}
+        data-avatar-state={preview === undefined && declared === undefined ? 'letter' : 'image'}
         aria-hidden="true"
       >
-        {preview === undefined ? (
-          initialsOf(props.name)
-        ) : (
-          <img className={identity.image} src={preview} alt="" />
-        )}
+        <AvatarFace name={props.name} preview={preview} declared={declared} />
       </span>
       <div className={identity.who}>
         {props.children}
