@@ -26,6 +26,103 @@ it('连续提交只创建一个任务，并按接收顺序恢复同一外部会�
   expect(fixture.prompts.map((turn) => promptBody(turn.prompt))).toEqual(['第一条', '第二条']);
 });
 
+it('异步准备也进入按会话串行链，慢的第一句不会被第二句越过', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  fixture.connect(manager.executor);
+  await bindExternalSession(fixture.docs, {
+    engine: 'external',
+    userId: 'local',
+    agent: 'codex',
+    project: fixture.request.project,
+    sessionId: 'external',
+    workspaceId: 'workspace',
+  });
+  const submit = createDirectSubmitter(manager, async () => [fixture.request.profile]);
+  let releaseFirst!: () => void;
+  const firstHeld = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  let firstStarted!: () => void;
+  const firstPreparing = new Promise<void>((resolve) => {
+    firstStarted = resolve;
+  });
+  let secondPrepared = false;
+  const first = submit(
+    'external',
+    'workspace',
+    async () => {
+      firstStarted();
+      await firstHeld;
+      return { sourceText: '第一条原文', deliveredText: '第一条交付文' };
+    },
+    async () => true,
+  );
+  await firstPreparing;
+  const second = submit(
+    'external',
+    'workspace',
+    async () => {
+      secondPrepared = true;
+      return { sourceText: '第二条原文', deliveredText: '第二条交付文' };
+    },
+    async () => true,
+  );
+
+  await Promise.resolve();
+  expect(secondPrepared).toBe(false);
+  releaseFirst();
+  const tasks = await Promise.all([first, second]);
+  await manager.wait(tasks[0]!.id, 'external');
+  expect(fixture.prompts.map((turn) => promptBody(turn.prompt))).toEqual([
+    '第一条交付文',
+    '第二条交付文',
+  ]);
+});
+
+it('异步准备期间取消会拒绝这一句并释放串行链', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  fixture.connect(manager.executor);
+  await bindExternalSession(fixture.docs, {
+    engine: 'external',
+    userId: 'local',
+    agent: 'codex',
+    project: fixture.request.project,
+    sessionId: 'external',
+    workspaceId: 'workspace',
+  });
+  const submit = createDirectSubmitter(manager, async () => [fixture.request.profile]);
+  const controller = new AbortController();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let started!: () => void;
+  const preparing = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const cancelled = submit(
+    'external',
+    'workspace',
+    async () => {
+      started();
+      await held;
+      return { sourceText: '已取消原文', deliveredText: '已取消交付文' };
+    },
+    async () => true,
+    controller.signal,
+  );
+  await preparing;
+  controller.abort();
+  release();
+
+  await expect(cancelled).rejects.toThrow();
+  const next = await submit('external', 'workspace', '下一句', async () => true);
+  await manager.wait(next.id, 'external');
+  expect(fixture.prompts.map((turn) => promptBody(turn.prompt))).toEqual(['下一句']);
+});
+
 /**
  * **行为指令随任务送达**：固定引擎的那条路上，绑定里那段指令必须真的进正文。
  *

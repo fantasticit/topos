@@ -8,6 +8,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { ExternalTaskView } from '@/features/external-agent/model/types.js';
 
 it('没有主模型时，外部输入区能在执行中追加指令并停止', async () => {
+  const user = userEvent.setup();
   const send = vi.fn();
   const stop = vi.fn();
   render(
@@ -43,13 +44,54 @@ it('没有主模型时，外部输入区能在执行中追加指令并停止', a
       onCreateWorkspace={vi.fn()}
     />,
   );
-  fireEvent.change(screen.getByLabelText('外部任务指令'), { target: { value: '继续修改文件' } });
-  fireEvent.keyDown(screen.getByLabelText('外部任务指令'), { key: 'Enter' });
+  await user.click(screen.getByLabelText('外部任务指令'));
+  await user.keyboard('继续修改文件{Enter}');
   expect(send).toHaveBeenCalledWith({
     text: '继续修改文件',
     workspaceId: 'workspace',
     sandboxMode: 'workspace-write',
   });
+  await user.click(screen.getByRole('button', { name: '停止' }));
+  expect(stop).toHaveBeenCalledTimes(1);
+});
+
+it('等待回答时仍保留工作目录与停止入口', async () => {
+  const stop = vi.fn();
+  render(
+    <ExternalComposer
+      binding={{ agent: 'codex', project: 'D:/project', sessionId: 'external' }}
+      state={{
+        workspaceId: 'workspace',
+        currentSessionId: 'external',
+        sandboxMode: 'workspace-write',
+        pendingSkill: '',
+        pendingPrompt: '',
+        composerSendShortcut: 'enter',
+        appShortcuts: { stopGeneration: 'Escape' },
+      }}
+      current={{
+        sessionId: 'external',
+        workspaceId: 'workspace',
+        phase: 'needs-input',
+        pendingRequests: [{ id: 'request', request: { type: 'input', prompt: '请确认' } }],
+      }}
+      dispatch={vi.fn()}
+      placement="transcript"
+      workspaces={[]}
+      library={[]}
+      models={[]}
+      currentModelId={null}
+      lastError=""
+      onSend={vi.fn()}
+      onStop={stop}
+      onAnswer={vi.fn()}
+      onSelectModel={vi.fn()}
+      onSelectWorkspace={vi.fn()}
+      onCreateWorkspace={vi.fn()}
+    />,
+  );
+
+  expect(document.querySelector('[data-external-workdir]')).not.toBeNull();
   await userEvent.click(screen.getByRole('button', { name: '停止当前执行' }));
   expect(stop).toHaveBeenCalledTimes(1);
 });

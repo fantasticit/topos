@@ -1,14 +1,16 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Button, Input } from 'antd';
+import { useMemo, type ReactNode } from 'react';
+import { Button } from 'antd';
 import { useDockHeight } from '@/features/conversation/application/index.js';
 import { headRequest, runInFlight } from '@/features/conversation/model/index.js';
 import {
+  AppComposer,
   ComposerAnswer,
   ComposerQueue,
   SubmitError,
+  composerFilesOf,
   type ComposerDockProps,
+  unreferenceableComposerFileCount,
 } from '@/features/conversation/index.js';
-import { shortcutMatches } from '@/features/preferences/model/index.js';
 import { SummonChip } from '@/features/skill-catalog/index.js';
 import type { SummonPort } from '@/features/skill-catalog/application/index.js';
 import { cx } from '@/shared/lib/cx.js';
@@ -16,6 +18,8 @@ import layout from '@/shared/ui/layout.module.css';
 import { externalRuntimeNameOf, shortWorkdirOf } from '../model/binding-identity.js';
 import type { ExternalBinding } from '../model/types.js';
 import styles from './external-agent.module.css';
+
+const EMPTY_WORKSPACE_FILE_ROWS = [] as const;
 
 /**
  * **这条会话此刻带着谁、跑在哪**，一句说完。
@@ -43,28 +47,20 @@ function ExternalIdentity(props: { summon: SummonPort | undefined; runtime: stri
 export function ExternalComposer(
   props: Omit<ComposerDockProps, 'thinking'> & { binding: ExternalBinding; tasks?: ReactNode },
 ) {
-  const [text, setText] = useState('');
   const runtime = externalRuntimeNameOf(props.binding.agent, props.recipients?.options);
   const dock = useDockHeight(props.placement === 'transcript');
   const pending = headRequest(props.current?.pendingRequests ?? []);
   const active = runInFlight(props.current?.phase);
-  useEffect(() => {
-    setText(props.state.pendingPrompt ?? '');
-  }, [props.state.pendingPrompt, props.state.currentSessionId]);
-  const submit = () => {
-    if (!text.trim()) {
-      return;
-    }
-    if (props.queue?.onCommitEdit(text) !== true) {
-      props.onSend({
-        text,
-        workspaceId: props.state.workspaceId,
-        sandboxMode: props.state.sandboxMode,
-      });
-    }
-    setText('');
-    props.dispatch({ type: 'compose-prompt', text: '', keepRoute: true });
-  };
+  const workspaceFileRows = props.workspaceFiles?.files ?? EMPTY_WORKSPACE_FILE_ROWS;
+  const files = useMemo(
+    () =>
+      composerFilesOf({
+        workspaceFiles: workspaceFileRows,
+        library: props.library,
+        sessionId: props.state.currentSessionId,
+      }),
+    [workspaceFileRows, props.library, props.state.currentSessionId],
+  );
   if (props.placement === 'hidden') {
     return null;
   }
@@ -79,62 +75,83 @@ export function ExternalComposer(
       {props.tasks}
       <SubmitError {...(props.submitError ?? { message: props.lastError })} />
       {props.queue ? <ComposerQueue {...props.queue} /> : null}
-      <section className={styles.composer} aria-label="外部会话输入">
-        <div className={styles.actions}>
-          <ExternalIdentity summon={props.summon} runtime={runtime} />
-          <span>{active ? '执行中，可追加指令' : '继续外部会话'}</span>
-        </div>
-        {pending ? (
+      {pending ? (
+        <section className={styles.composer} aria-label="外部会话输入">
+          <div className={styles.actions}>
+            <ExternalIdentity summon={props.summon} runtime={runtime} />
+            <span>{active ? '执行中，可追加指令' : '继续外部会话'}</span>
+          </div>
           <ComposerAnswer
             pending={pending}
             sendShortcut={props.state.composerSendShortcut}
             onAnswer={props.onAnswer}
           />
-        ) : (
-          <Input.TextArea
-            aria-label="外部任务指令"
-            value={text}
-            autoSize={{ minRows: 3, maxRows: 8 }}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              if (
-                event.key === 'Enter' &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing &&
-                (props.state.composerSendShortcut === 'enter'
-                  ? !event.ctrlKey && !event.metaKey
-                  : event.ctrlKey || event.metaKey)
-              ) {
-                event.preventDefault();
-                submit();
-              }
-              if (shortcutMatches(props.state.appShortcuts.stopGeneration, event)) {
-                event.preventDefault();
-                props.onStop();
-              }
-            }}
-          />
-        )}
-        <div className={styles.actions}>
-          {/*
-           * **工作目录摆短形式，完整路径留在 `title` 上**（D5）。裸绝对路径既占掉
-           * 这一排的大半，又把本机账户名摆上了屏。
-           */}
-          <span
-            className={styles.workdir}
-            data-external-workdir="true"
-            title={props.binding.project}
-          >
-            {shortWorkdirOf(props.binding.project)}
-          </span>
-          {active ? <Button onClick={props.onStop}>停止当前执行</Button> : null}
-          {!pending ? (
-            <Button type="primary" disabled={!text.trim()} onClick={submit}>
-              {active ? '追加指令' : '发送'}
-            </Button>
-          ) : null}
-        </div>
-      </section>
+          <div className={styles.actions}>
+            <span
+              className={styles.workdir}
+              data-external-workdir="true"
+              title={props.binding.project}
+            >
+              {shortWorkdirOf(props.binding.project)}
+            </span>
+            {active ? <Button onClick={props.onStop}>停止当前执行</Button> : null}
+          </div>
+        </section>
+      ) : (
+        <AppComposer
+          key={`${props.state.workspaceId}\0${props.state.currentSessionId ?? ''}`}
+          externalSession
+          history={props.inputHistory}
+          workspaceId={props.state.workspaceId}
+          sandboxMode={props.state.sandboxMode}
+          placement={props.placement}
+          composerSendShortcut={props.state.composerSendShortcut}
+          stopShortcut={props.state.appShortcuts.stopGeneration}
+          pendingPrompt={props.state.pendingPrompt}
+          ariaLabel="外部任务指令"
+          placeholder="输入任务描述；@ 引用文件"
+          files={files}
+          {...(props.workspaceFiles === undefined
+            ? {}
+            : {
+                workspaceFiles: {
+                  status: props.workspaceFiles.status,
+                  truncated: props.workspaceFiles.truncated,
+                  unreferenceable: unreferenceableComposerFileCount(workspaceFileRows),
+                },
+                onOpenFiles: props.workspaceFiles.onOpen,
+              })}
+          dispatch={props.dispatch}
+          busy={active}
+          onStop={props.onStop}
+          onSend={(payload) => {
+            if (props.queue?.onCommitEdit(payload.text) !== true) {
+              props.onSend(payload);
+            }
+          }}
+          {...(props.actions === undefined
+            ? {}
+            : {
+                onUpload: props.actions.uploadFile,
+                onUploadPath: props.actions.uploadFilePath,
+              })}
+          externalHeader={
+            <div className={styles.actions}>
+              <ExternalIdentity summon={props.summon} runtime={runtime} />
+              <span>{active ? '执行中，可追加指令' : '继续外部会话'}</span>
+            </div>
+          }
+          externalToolbarLeading={
+            <span
+              className={styles.workdir}
+              data-external-workdir="true"
+              title={props.binding.project}
+            >
+              {shortWorkdirOf(props.binding.project)}
+            </span>
+          }
+        />
+      )}
     </div>
   );
 }

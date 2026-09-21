@@ -26,7 +26,7 @@
  * （`topos/no-presentation-assertion`）。守得住的是结构：三段都在、互不相同、
  * 拼起来就是抛出去的那一句，且它点名的是出问题的那一位。
  */
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -234,6 +234,32 @@ describe('召唤：外部运行方式的自建 Agent', () => {
        * 而那种实现与原来那条错路只差一次多余的计费。
        */
       expect(rig.requests).toHaveLength(0);
+    });
+  });
+
+  it('绑定会话里的文件引用形成交付副本，外部运行时不收到内部 mention 文法', async () => {
+    await withRig(async (rig) => {
+      await writeProfile(rig.workspace, EXTERNAL_PROFILE);
+      const source = path.join(rig.workspace.scope.root, 'uploads', 'input.txt');
+      await mkdir(path.dirname(source), { recursive: true });
+      await writeFile(source, 'BOUND_REFERENCE_CONTENT');
+      await rig.call('summon.select', selectParams(EXTERNAL_PROFILE.id));
+
+      await rig.host.submit('s1', '参考 @file{uploads/input.txt|input.txt} 完成检查', 'read-only');
+      await pollExternal(() => rig.host.requests.list('s1').length).toBe(1);
+      rig.host.requests.answer('s1', rig.host.requests.list('s1')[0]!.id, {
+        type: 'input',
+        outcome: 'answered',
+        choiceId: 'authorize-task',
+      });
+      await pollExternal(() => rig.prompts.length).toBe(1);
+
+      const prompt = promptBody(rig.prompts[0]!);
+      expect(prompt).not.toContain('@file{');
+      const match = /"path":("(?:[^"\\]|\\.)*")/u.exec(prompt);
+      expect(match).not.toBeNull();
+      const delivered = JSON.parse(match![1]!) as string;
+      expect(await readFile(delivered, 'utf8')).toBe('BOUND_REFERENCE_CONTENT');
     });
   });
 

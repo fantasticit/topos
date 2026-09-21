@@ -216,6 +216,11 @@ function workspaceFilesProps(hint: WorkspaceFilesHint | undefined): {
   return hint === undefined ? {} : { workspaceFiles: hint };
 }
 
+/** `exactOptionalPropertyTypes` 下不把缺席的无障碍名称显式传成 `undefined`。 */
+function composerAriaLabelProps(label: string | undefined): { ariaLabel?: string } {
+  return label === undefined ? {} : { ariaLabel: label };
+}
+
 /** 当前会话已召唤小队中可被继续点名的执行成员；主协调者不在候选中。 */
 function teamAgentsOf(
   summon: SummonPort | undefined,
@@ -268,6 +273,28 @@ function SendRefusal({ message }: { message: string | undefined }) {
 
 function sendDisabled(stops: boolean, reason: string | undefined): boolean {
   return !stops && reason !== undefined;
+}
+
+function HiddenInExternalSession(props: {
+  external: boolean;
+  children: import('react').ReactNode;
+}) {
+  return props.external ? null : <>{props.children}</>;
+}
+
+function ExternalSessionSlot(props: {
+  external: boolean;
+  externalContent: import('react').ReactNode;
+  children: import('react').ReactNode;
+}) {
+  return props.external ? props.externalContent : <>{props.children}</>;
+}
+
+function OptionalSummonChip(props: { external: boolean; summon: SummonPort | undefined }) {
+  if (props.external || props.summon === undefined) {
+    return null;
+  }
+  return <SummonChip summon={props.summon} />;
 }
 
 /** Esc 关闭的候选只在光标前内容改变后重新打开。 */
@@ -381,8 +408,15 @@ export function AppComposer(props: {
    * 优先级更高。
    */
   commands?: readonly SlashCommand[];
+  /** 固定到外部运行时的会话：保留文件能力，收起只对主模型生效的装配项。 */
+  externalSession?: boolean;
+  externalHeader?: import('react').ReactNode;
+  externalToolbarLeading?: import('react').ReactNode;
+  ariaLabel?: string;
+  placeholder?: string;
 }) {
   const composerSendShortcut = props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
+  const externalSession = props.externalSession === true;
   const workspaces = props.workspaces ?? [];
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
@@ -404,7 +438,7 @@ export function AppComposer(props: {
   const [attachRefusal, setAttachRefusal] = useState('');
   const [slashActive, setSlashActive] = useState(0);
   const [fileActive, setFileActive] = useState(0);
-  const needle = slashNeedle(cursorText);
+  const needle = externalSession ? undefined : slashNeedle(cursorText);
   const listing = needle !== undefined;
   const atNeedle = activeFileNeedle(cursorText, dismissedAt);
   const atListing = atNeedle !== undefined;
@@ -835,12 +869,14 @@ export function AppComposer(props: {
                   setAttachRefusal('');
                 }}
               />
+              {props.externalHeader}
               <div className={styles.field}>
                 <ComposerEditor
                   ref={editorRef}
                   text={draft}
                   history={props.history}
-                  placeholder={composerPlaceholder(teamAgents.length > 0)}
+                  {...composerAriaLabelProps(props.ariaLabel)}
+                  placeholder={props.placeholder ?? composerPlaceholder(teamAgents.length > 0)}
                   onChange={(text) => {
                     initializedRecipient.current = true;
                     setDraft(text);
@@ -864,32 +900,34 @@ export function AppComposer(props: {
               </div>
               <div className={styles.toolbar}>
                 <div className={styles.toolbarLeft} data-composer-tools="left">
-                  <ComposerPlus
-                    renderAttachment={(close) =>
-                      props.onUpload === undefined ? null : (
-                        <ComposerAttach
-                          menu
-                          upload={props.onUpload}
-                          uploadPath={props.onUploadPath}
-                          onRefused={setAttachRefusal}
-                          onAttached={(mention) => {
-                            placeMention(mention);
-                            close();
-                          }}
-                        />
-                      )
-                    }
-                    assets={props.assets ?? []}
-                    {...(props.summon === undefined ? {} : { summon: props.summon })}
-                    onPickSkill={(id) => {
-                      placeMention({ kind: 'skill', id, label: id });
-                    }}
-                    onManageSkills={() => {
-                      setPlusOpen(false);
-                      props.dispatch({ type: 'route', route: 'skills' });
-                    }}
-                    onOpenChange={setPlusOpen}
-                  />
+                  <HiddenInExternalSession external={externalSession}>
+                    <ComposerPlus
+                      renderAttachment={(close) =>
+                        props.onUpload === undefined ? null : (
+                          <ComposerAttach
+                            menu
+                            upload={props.onUpload}
+                            uploadPath={props.onUploadPath}
+                            onRefused={setAttachRefusal}
+                            onAttached={(mention) => {
+                              placeMention(mention);
+                              close();
+                            }}
+                          />
+                        )
+                      }
+                      assets={props.assets ?? []}
+                      {...(props.summon === undefined ? {} : { summon: props.summon })}
+                      onPickSkill={(id) => {
+                        placeMention({ kind: 'skill', id, label: id });
+                      }}
+                      onManageSkills={() => {
+                        setPlusOpen(false);
+                        props.dispatch({ type: 'route', route: 'skills' });
+                      }}
+                      onOpenChange={setPlusOpen}
+                    />
+                  </HiddenInExternalSession>
                   {props.onUpload === undefined ? null : (
                     <ComposerAttach
                       upload={props.onUpload}
@@ -898,16 +936,21 @@ export function AppComposer(props: {
                       onAttached={placeMention}
                     />
                   )}
-                  <ComposerFooter
-                    external={recipient !== undefined}
-                    workspaceId={props.workspaceId}
-                    workspaces={workspaces}
-                    sandboxMode={props.sandboxMode}
-                    dispatch={props.dispatch}
-                    onSelectWorkspace={props.onSelectWorkspace}
-                    onCreateWorkspace={props.onCreateWorkspace}
-                    onRevealWorkspace={props.onRevealWorkspace}
-                  />
+                  <ExternalSessionSlot
+                    external={externalSession}
+                    externalContent={props.externalToolbarLeading}
+                  >
+                    <ComposerFooter
+                      external={recipient !== undefined}
+                      workspaceId={props.workspaceId}
+                      workspaces={workspaces}
+                      sandboxMode={props.sandboxMode}
+                      dispatch={props.dispatch}
+                      onSelectWorkspace={props.onSelectWorkspace}
+                      onCreateWorkspace={props.onCreateWorkspace}
+                      onRevealWorkspace={props.onRevealWorkspace}
+                    />
+                  </ExternalSessionSlot>
                   {/*
                    * **紧挨着「+」**：那个按钮是"去召唤"，这枚芯片是"现在带着谁"，
                    * 一件事的两半。此前它自成一行夹在工具条与页脚之间，用户要在两处
@@ -918,12 +961,12 @@ export function AppComposer(props: {
                    *
                    * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
                    */}
-                  {props.summon === undefined ? null : <SummonChip summon={props.summon} />}
+                  <OptionalSummonChip external={externalSession} summon={props.summon} />
                 </div>
                 <div className={styles.toolbarRight}>
                   {/* `revision` 的类型显式收 `undefined`（缺席即"没有重算信号"），
                     因此这里直接传——条件展开只会给这个函数再添一分圈复杂度。 */}
-                  <NativeControls external={recipient !== undefined}>
+                  <NativeControls external={externalSession || recipient !== undefined}>
                     <ContextUsagePopover
                       load={props.onLoadContextUsage}
                       revision={props.contextUsageRevision}

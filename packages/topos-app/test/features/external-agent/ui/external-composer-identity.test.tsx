@@ -5,7 +5,8 @@
  * 来自哪个来源**：显示名来自召唤目录那张卡，运行时名来自「Agent 运行时」的档案表；
  * 两个夹具值都由用例自己造，因此把实现换回 `binding.agent` 会立刻红。
  */
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 
 import { AppComposerDock } from '@/app/composition/AppComposerDock.js';
@@ -72,6 +73,7 @@ function dockProps(extra: Record<string, unknown>) {
     library: [],
     models: [],
     currentModelId: null,
+    actions: { uploadFile: vi.fn(), uploadFilePath: vi.fn() },
     lastError: '',
     onSend: vi.fn(),
     onStop: vi.fn(),
@@ -145,5 +147,41 @@ it('模型、沙箱档位与工作区这三格在这一档上一个都不摆', (
   const { container } = render(<AppComposerDock {...(props as any)} />);
   expect(container.querySelector('[data-composer-footer]')).toBeNull();
   expect(screen.queryByLabelText('选择模型')).toBeNull();
-  expect(container.querySelector('[data-composer-tools="left"]')).toBeNull();
+});
+
+it('绑定会话保留附件与文件引用输入能力', () => {
+  const props = dockProps({ summon: summonPort({ kind: 'expert', id: AGENT_ID }) });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 同上。
+  const { container } = render(<AppComposerDock {...(props as any)} />);
+
+  expect(container.querySelector('[data-composer-input]')).not.toBeNull();
+  expect(container.querySelector('[data-composer-attach]')).not.toBeNull();
+});
+
+it('切换绑定会话会销毁上一条会话的草稿与文件芯片', async () => {
+  const user = userEvent.setup();
+  const first = dockProps({ summon: summonPort({ kind: 'expert', id: AGENT_ID }) });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 同上。
+  const view = render(<AppComposerDock {...(first as any)} />);
+  await user.click(within(view.container).getByLabelText('外部任务指令'));
+  await user.keyboard('只属于第一条会话');
+  expect(within(view.container).getByLabelText('外部任务指令').textContent).toContain(
+    '只属于第一条会话',
+  );
+
+  const second = dockProps({
+    summon: summonPort({ kind: 'expert', id: AGENT_ID }),
+    externalBinding: {
+      agent: RUNTIME_ID,
+      project: '/Users/tester/Documents/code/topos-worktrees/batch',
+      sessionId: 's2',
+    },
+    state: { ...first.state, currentSessionId: 's2' },
+    current: { ...first.current, sessionId: 's2' },
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 同上。
+  view.rerender(<AppComposerDock {...(second as any)} />);
+  await waitFor(() =>
+    expect(within(view.container).getByLabelText('外部任务指令').textContent).toBe(''),
+  );
 });

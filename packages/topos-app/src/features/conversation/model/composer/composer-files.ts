@@ -24,3 +24,10 @@ export function composerFilesOf(input: {
   }));
   return [...workspace, ...session];
 }
+
+/** 工作区清单里因 mention 文法限制而不能进入输入框的文件数。 */
+export function unreferenceableComposerFileCount(
+  workspaceFiles: readonly WorkspaceFileRow[],
+): number {
+  return workspaceFiles.filter((row) => !isReferenceableId(row.path)).length;
+}

@@ -16,6 +16,11 @@ export function withInstructions(instructions: string | undefined, text: string)
     : `${instructions}\n\n${text}`;
 }
 
+export interface PreparedDirectInput {
+  readonly deliveredText: string;
+  readonly sourceText: string;
+}
+
 /** 首条指令完成绑定后才接受下一条，避免授权期间连续提交创建两个任务。 */
 export function createDirectSubmitter(
   manager: ExternalManager,
@@ -25,7 +30,7 @@ export function createDirectSubmitter(
   return (
     sessionId: string,
     workspaceId: string,
-    text: string,
+    text: string | (() => Promise<PreparedDirectInput>),
     authorize: AuthorizeTask,
     signal?: AbortSignal,
     inputId?: string,
@@ -36,7 +41,12 @@ export function createDirectSubmitter(
       .catch(() => undefined)
       .then(() =>
         submitExclusive(manager, sessionId, workspaceId, async () => {
-          if (signal?.aborted === true) {
+          if (submissionAborted(signal)) {
+            throw new Error('提交已取消，请重新发送指令。');
+          }
+          const prepared =
+            typeof text === 'string' ? { deliveredText: text, sourceText: text } : await text();
+          if (submissionAborted(signal)) {
             throw new Error('提交已取消，请重新发送指令。');
           }
           const binding = await readExternalBinding(manager.options.docs, sessionId, {
@@ -47,7 +57,15 @@ export function createDirectSubmitter(
             throw new Error('当前会话没有绑定外部执行引擎。');
           }
           if (binding.taskId !== undefined) {
-            return manager.send(binding.taskId, sessionId, text, authorize, inputId, workspaceId);
+            return manager.send(
+              binding.taskId,
+              sessionId,
+              prepared.deliveredText,
+              authorize,
+              inputId,
+              workspaceId,
+              prepared.sourceText,
+            );
           }
           const profile = (await profiles()).find(
             (item) => item.id === binding.agent && item.enabled,
@@ -71,7 +89,7 @@ export function createDirectSubmitter(
                * 的续接，指令已经在它的上下文里。每句都再拼一遍的后果是同一段话被重复
                * 送进去几十次，而它一个字都不会更有效。
                */
-              text: withInstructions(binding.instructions, text),
+              text: withInstructions(binding.instructions, prepared.deliveredText),
               ...(inputId === undefined ? {} : { inputId }),
             },
             authorize,
@@ -90,6 +108,10 @@ export function createDirectSubmitter(
       .catch(() => undefined);
     return result;
   };
+}
+
+function submissionAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
 }
 
 function submitExclusive<T>(

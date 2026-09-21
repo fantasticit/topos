@@ -17,6 +17,8 @@ export type ExternalTaskStatus =
 export interface TaskInstruction {
   readonly inputId?: string;
   readonly id: string;
+  /** 用户原文；缺席表示与 `text` 相同。执行只读取已经展开引用的 `text`。 */
+  readonly sourceText?: string;
   readonly text: string;
   readonly workId: string;
   readonly at: number;

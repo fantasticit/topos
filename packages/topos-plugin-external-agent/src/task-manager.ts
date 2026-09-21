@@ -244,6 +244,7 @@ export class ExternalManager {
     authorize: AuthorizeTask,
     inputId?: string,
     workspaceId?: string,
+    sourceText?: string,
   ): Promise<ExternalTask> {
     let task = await this.repository.get(id, owner, workspaceId);
     this.assertOwner(task);
@@ -257,6 +258,7 @@ export class ExternalManager {
       id: randomUUID(),
       workId: randomUUID(),
       text: requiredText(text, '追加指令'),
+      ...(sourceText === undefined ? {} : { sourceText: requiredText(sourceText, '追加指令') }),
       at: Date.now(),
     };
     await this.options.journal.append(task, {
