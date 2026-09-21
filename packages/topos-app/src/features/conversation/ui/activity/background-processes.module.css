@@ -1,0 +1,243 @@
+/*
+ * 活动面板底部「后台进程」那一节。
+ *
+ * **一个色值字面量都没有**（`rules/frontend-theming.md`）：全部走 `tokens.css` 的通道
+ * 与档位，`--tone` 由元素上的 `data-tone` 落（`tokens.css` 里那张映射表）。
+ *
+ * 这一节挂在两种形态的面板里（`ActiveDock` 的 `GenericDock` 与 `TeamActivityPanel`），
+ * 两处共用这一份样式，与共用同一个组件是同一条理由。
+ */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /*
+   * 与上面那列条目之间的**一条线**。这一节答的是另一个问题（「这台机器上还有什么
+   * 在跑」），不是上面那列的续篇，所以要分得开——而分开靠的是一条线加一段留白，
+   * 不是另一块底色（一屏十几条，每块各一块彩色底会盖过内容本身）。
+   */
+  padding-top: 10px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 抬头与面板自己的抬头同一档字号与字重——同一类东西同一套视觉语言。 */
+.heading {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.count {
+  flex-shrink: 0;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  transition: border-color var(--motion);
+}
+
+.row:hover {
+  border-color: var(--card-hover-border);
+}
+
+/*
+ * **已经收场的那几条降一档**。它们不需要用户做任何事，不该与运行中的平起平坐
+ * （§1.3：一个字段在多数行里取同一个值时就不再携带信息，缺省态不摆标记）。
+ * 降的是整行的对比度，不是给它换一块底色。
+ */
+.row[data-settled] {
+  opacity: 0.66;
+}
+
+.rowHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/*
+ * 状态的第一重表达：**形状**。实心 = 还在跑，空心 = 已经收场。
+ * 色调是第三重（`--tone` 由 `data-tone` 落），文字是第二重（`.state`）。
+ * 只靠颜色的版本在暗色与色盲下立不住。
+ */
+.dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid hsl(var(--tone));
+}
+
+.dot[data-running] {
+  background: hsl(var(--tone));
+}
+
+/*
+ * **命令原样摆**，等宽字体。至多两行、按字符断行——一条 `pnpm --filter … --port 5173`
+ * 里没有空格可断的地方多得是，不断字的话整行会横向溢出整块面板。
+ * 完整原文进 `title`（组件那一侧），那是长命令唯一的出路。
+ */
+.command {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+  word-break: break-all;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rowFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.state {
+  flex-shrink: 0;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--tone));
+}
+
+/* 「已运行多久」推到右边、再降一档：它是佐证，不是这一行的主语。 */
+.elapsed {
+  margin-left: auto;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.5);
+}
+
+/*
+ * 「停止」。**低调但够得着**：它是破坏性动作，不该在一屏里抢眼，但也不能藏起来
+ * （藏起来的破坏性动作只会让人点错）。悬停时才转成危险色。
+ */
+.stopButton {
+  flex-shrink: 0;
+  margin-left: auto;
+  height: var(--control-h-mini);
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid hsl(var(--border));
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.7);
+}
+
+/* 有「已运行多久」时它已经占了 `margin-left: auto`，按钮跟在后面即可。 */
+.elapsed + .stopButton {
+  margin-left: 0;
+}
+
+.stopButton:hover {
+  border-color: hsl(var(--danger) / 0.5);
+  color: hsl(var(--danger));
+}
+
+.reason {
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.6);
+}
+
+/*
+ * 确认。**从被点的那一行下沿长出**，行自己全程钉在原地（§3.2 锚点不动）。
+ * 展开比收起慢：离开比进入快，这是让"收回哪儿去了"看得清的惯例。
+ */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-chip);
+  background: hsl(var(--muted) / 0.6);
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+  animation: background-confirm-in 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.confirmActions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+@keyframes background-confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/*
+ * **减少动态效果版必须真的可辨，不是把时长设成 0**：撤掉补间与位移之后，确认块仍然
+ * 看得出是新长出来的——它自己带着描边与另一块底色，那是静态形状在替动画说话。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .confirm {
+    animation: none;
+  }
+}
+
+/*
+ * 失败那三段。**中间那段是外部程序的原文**，因此另起一行、换等宽字体、降一档对比度
+ * ——与产品自己的措辞分得开（`rules/user-facing-copy.md` §5.3）。
+ */
+.failure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid hsl(var(--tone) / 0.4);
+  border-radius: var(--radius-chip);
+  background: hsl(var(--tone) / 0.1);
+  font-size: var(--fs-2xs);
+  line-height: 1.7;
+  color: hsl(var(--foreground) / 0.82);
+}
+
+.failureReason {
+  font-family: var(--font-mono);
+  word-break: break-all;
+  color: hsl(var(--foreground) / 0.62);
+}
+
+.more {
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.5);
+}

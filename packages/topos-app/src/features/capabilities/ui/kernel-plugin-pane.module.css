@@ -12,8 +12,12 @@
 .wrap {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 20px;
+  /*
+   * 组头到卡片，与隔壁那一组同一笔——同一页上两组不该各有各的节奏。
+   * **这一组到下一组的距离不写在这里**：它归页签正文那一列（`.tabBody` 的 `gap`），
+   * 从前这里写着 `margin-bottom: 20px`，于是同一屏上「线→组头」16、「组到组」20。
+   */
+  gap: var(--space-tab-body);
 }
 
 /* ── 组头：这一组是什么，以及它为什么值得单独一组 ────────── */

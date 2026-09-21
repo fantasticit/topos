@@ -35,7 +35,7 @@ function bindExternalWorkStore(host: ToposHost, run: RunContext, config: AgentCo
   }
   const store = workStoreFor(run, config);
   if (store === undefined) {
-    throw new Error('外部 Agent 执行器需要工作项存储。');
+    throw new Error('Agent 运行时执行器需要工作项存储。');
   }
   const release = externalRuntimeFor(host).useWorkStore(
     run.session.workspace.workspaceId,

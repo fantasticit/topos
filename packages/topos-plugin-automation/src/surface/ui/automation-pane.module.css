@@ -9,11 +9,43 @@
  * `--card`），一个字面量都不写——档位由 `data-tone` 从元素上给。
  */
 
+/*
+ * **页签线到正文那一笔与正文自己的间距同名**（`--space-tab-body`）。
+ *
+ * 此前这一档没有给 `.ant-tabs-nav` 定过 `margin-bottom`，吃的是 antd 缺省；
+ * 而正文这一层是 12px。于是同一个产品里，这一页的「线到内容」与插件那一页
+ * 不是一个数，用户两次点名的正是它。规则见 `rules/ux-design-principles.md`。
+ */
 .pane {
   display: flex;
   min-height: 100%;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-tab-body);
+}
+
+.tabs :global(.ant-tabs-nav) {
+  margin-bottom: var(--space-tab-body);
+}
+
+/*
+ * **页签正文是一个单列栈，行距恒为 `--space-tab-body`**
+ * （`rules/ux-design-principles.md` 五之二）。
+ *
+ * 这一屏此前**根本没有这一列**：三档的正文各是一个 React 片段，段与段之间那一跳由
+ * 各段自己写的 margin 决定——`.awake` 的 `margin-bottom: 14px`、`.listToolbar` 与
+ * `.grid` 的 `margin-top: 12px`、`.templateGallery` 的 `padding-top: 12px`。于是同一屏
+ * 上「页签线 → 第一段」16px、「第一段 → 第二段」14px、「第二段 → 卡片网格」12px，
+ * 而「任务模板」那一档的正文整体又被那条 padding 往下推了 12px。
+ *
+ * 三份只扫 CSS 文本的 `tab-body-rhythm` 守卫一条都没响：它们判的是 `.ant-tabs-nav`
+ * 那一条声明，量不到渲染出来的那一列。现在由 `@topos/app` 的
+ * `test/integration/tab-body-rhythm.browser.test.ts` 在真浏览器里量。
+ */
+.tabBody {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-tab-body);
 }
 
 /*
@@ -48,17 +80,16 @@
   overflow-wrap: anywhere;
 }
 
+/* 到上一段的距离归 `.tabBody` 那一列（五之二），这两段不再自己写 `margin-top`。 */
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
   gap: 16px;
-  margin-top: 12px;
 }
 
 .listToolbar {
   display: flex;
   align-items: center;
-  margin-top: 12px;
 }
 
 .listFilters {
@@ -77,11 +108,14 @@
   color: hsl(var(--foreground) / 0.52);
 }
 
+/*
+ * 模板那一档的正文。**行距与别处同一个名字**，且不自己顶一块 `padding-top`——
+ * 那 12px 把整档正文往下推，读起来就是「这一档的线到内容比别档低一截」。
+ */
 .templateGallery {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding-top: 12px;
+  gap: var(--space-tab-body);
 }
 
 .templateCategories {
@@ -673,11 +707,11 @@
  * 走 `--tone-blue` 那条通道：它既不是告警也不是失败，是一件**用户可以决定**的事，
  * 而那正是与上方琥珀色那条（后台服务在不在，一件事实）要分开的地方。
  */
+/* 到下一段的距离归 `.tabBody` 那一列（五之二）；这里只管自己内部那两行。 */
 .awake {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-bottom: 14px;
 }
 
 .awakeLead {

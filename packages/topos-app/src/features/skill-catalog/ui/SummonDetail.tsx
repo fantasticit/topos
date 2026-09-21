@@ -1,10 +1,11 @@
 import type { SummonRef } from '@topos/core/protocol';
 import { Button } from 'antd';
-import { Sparkle } from '@phosphor-icons/react';
+import { PencilSimple, Sparkle } from '@phosphor-icons/react';
 import { AppModal } from '../../../shared/ui/AppOverlay.js';
 
 import { toneOfName } from '../../../shared/lib/agent-identity.js';
 import { AgentAvatar } from '../../../shared/ui/AgentAvatar.js';
+import { RemoveControl } from '../../../shared/ui/RemoveControl.js';
 import {
   cardAvatarOf,
   memberLinesOf,
@@ -15,6 +16,7 @@ import {
   type SummonCard,
   type SummonPerson,
 } from '../model/summon-catalog.js';
+import { cardFaceOf, personFaceOf } from '@topos/ui/features/skill-catalog/ui/summon-face.js';
 import styles from './summon.module.css';
 
 /**
@@ -32,9 +34,31 @@ import styles from './summon.module.css';
  * D3 那条文件服务推后了，本仓一张头像都没有。落回既有那套「按名字哈希取色 + 图标」
  * ——一个专家因为没有头像就整张卡不渲染，是把装饰当成了必需。
  */
+/**
+ * 这张卡在**详情弹窗里**摆哪些管理动作。**两件都可选，给不出即那一枚不摆。**
+ *
+ * 自建 Agent 的改与删收在这里（`topos-agent-modal-builders` D2）：它们从前在
+ * 「本工作区」那张表的「⋯」菜单上，那张表整个撤了。收进详情而不是摆回卡面，
+ * 是因为一片网格里每张卡都挂两枚操作钮时，用户第一眼读到的是一排按钮而不是一排人。
+ *
+ * **随应用提供的那些两件都给不出**：它们的正文住在包里，`agent.save` 只写
+ * `<ws>/agents/`。判据与动作合在一格（`AgentCatalogSlotProps` 上写着为什么）。
+ */
+export interface SummonDetailActions {
+  readonly onEdit?: (() => void) | undefined;
+  readonly onRemove?: (() => Promise<void>) | undefined;
+}
+
+/** 这一档在文字里叫什么。**只有两档**，与卡片、删除确认那几处同一份说法。 */
+function kindLabelOf(card: SummonCard): string {
+  return card.kind === 'team' ? 'Agent 小队' : 'Agent';
+}
+
 export function SummonDetail(props: {
   card: SummonCard;
   onClose: () => void;
+  /** 这张卡的管理动作。**不给即弹窗里一枚管理钮都不摆**，与从前逐字相同。 */
+  actions?: SummonDetailActions | undefined;
   /**
    * 召唤他：**新建一个任务，把他召到那一个上，并把开场白带进输入框**。
    * **不给即不摆那条通栏，「试试这样问我」也整节不摆**——两处点下去都是同一件事，
@@ -70,6 +94,7 @@ export function SummonDetail(props: {
             <AgentAvatar
               {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
               icon={card.kind === 'team' ? 'users-round' : 'bot'}
+              fallback={cardFaceOf(card)}
               size={22}
               fill
             />
@@ -139,20 +164,52 @@ export function SummonDetail(props: {
             </div>
           </section>
         )}
-        {props.onSummon === undefined ? null : (
+        {/*
+         * **一枚都没有时整条不摆**：一条空的动作条在屏幕上与"坏了"同形，
+         * 与上面每一节同一条闸。
+         */}
+        {props.onSummon === undefined &&
+        props.actions?.onEdit === undefined &&
+        props.actions?.onRemove === undefined ? null : (
           <div className={styles.detailFoot}>
-            <Button
-              type="primary"
-              htmlType="button"
-              className={styles.summonBtn ?? ''}
-              icon={<Sparkle size={14} />}
-              data-summon-do={card.id}
-              onClick={() => {
-                summon(prompts[0] ?? '');
-              }}
-            >
-              {`召唤 ${lines.title}`}
-            </Button>
+            {props.actions?.onEdit === undefined ? null : (
+              <Button
+                htmlType="button"
+                icon={<PencilSimple size={14} />}
+                data-summon-edit={card.id}
+                aria-label={`编辑 ${kindLabelOf(card)} ${lines.title}`}
+                onClick={props.actions.onEdit}
+              >
+                编辑
+              </Button>
+            )}
+            {/*
+             * **删除仍走那枚带确认的控件**，与卡面上那一份同一个：确认文案、失败
+             * 提示与焦点归位都在它里面，另写一套必然只做对其中两件。
+             */}
+            {props.actions?.onRemove === undefined ? null : (
+              <RemoveControl
+                id={card.id}
+                label={`${kindLabelOf(card)} ${lines.title}`}
+                scope="summon"
+                message="删除后将从当前工作区移除这个 Agent 的角色与运行时绑定。已有的任务和会话记录不会被删除。"
+                onConfirm={props.actions.onRemove}
+              />
+            )}
+            {props.onSummon === undefined ? null : (
+              <Button
+                type="primary"
+                htmlType="button"
+                className={styles.summonBtn ?? ''}
+                icon={<Sparkle size={14} />}
+                data-summon-do={card.id}
+                onClick={() => {
+                  summon(prompts[0] ?? '');
+                }}
+              >
+                {`召唤 ${lines.title}`}
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -181,6 +238,7 @@ function MemberRow(props: { member: SummonPerson }) {
         <AgentAvatar
           {...(member.avatar === undefined ? {} : { avatar: member.avatar })}
           icon="bot"
+          fallback={personFaceOf(member)}
           size={14}
           fill
         />

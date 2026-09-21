@@ -1,5 +1,5 @@
 import { type UiSession } from '@/features/conversation/model/index.js';
-import { listTeams, loadWorkspaceAssets } from '@/features/skill-catalog/data/index.js';
+import { loadWorkspaceAssets } from '@/features/skill-catalog/data/index.js';
 // 取数据形状，不取组件——理由与 `host-parse.ts` 同一条，见 `team-board-data.ts`。
 import { type LiveAction } from '@/app/composition/live-state.js';
 import {
@@ -172,7 +172,6 @@ export async function loadWorkspaceScope(
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
   await bridge.call('workspace.select', { workspaceId });
-  const scope = { workspaceId };
   const sessions = await listAllSessions(bridge, workspaceId);
   const { skills, experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
   /*
@@ -187,7 +186,6 @@ export async function loadWorkspaceScope(
    * （`AppLibrary` 挂载时 `onKindChange('')`），开场这份连它都用不上——用户点进去
    * 看到的从来就不是这一份。
    */
-  const teams = await listTeams(bridge, scope);
   /*
    * **这里从前还读两格「看图 / 生图各用哪个档案」。** 那条指派现在跟着能力块走
    * （`capability.list` 的每一行自带 `models`），因此不必在这条路上再拉一次——
@@ -208,7 +206,6 @@ export async function loadWorkspaceScope(
     skills,
     experts,
     workflows,
-    teams,
     openedWorkspaceId: workspaceId,
   });
   // **记住这次选的**：不记的话这份记忆永远是空的，每次重开都被扔回第一个空间。

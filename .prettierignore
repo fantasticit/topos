@@ -8,3 +8,8 @@ eval/fixtures/c07-fix-json/broken.json
 
 # tools/project-skills.mjs 生成的发现入口，逐字节由 skills:check 校验。
 .claude/skills/*/SKILL.md
+
+# UX 初稿的可打开源文件。**它必须与同目录那张 PNG 逐字节同源**——格式化一遍之后，
+# 「这张图是这份源渲染出来的」这句话就没人担保了，而 rules/ux-design-workflow.md
+# 要求 reviewer 核查的正是这件事。
+openspec/changes/*/assets/*.html

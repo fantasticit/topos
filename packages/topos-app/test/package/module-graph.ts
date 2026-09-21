@@ -140,7 +140,13 @@ const FEATURE_DEPENDENCIES: Readonly<Record<string, readonly string[]>> = {
   connectors: ['mcp'],
   automation: ['connectors', 'skill-catalog', 'models'],
   capabilities: ['models'],
-  'external-agent': ['conversation', 'preferences'],
+  /*
+   * **`skill-catalog` 这一条是「这一段带着谁」只许有一个渲染落点**：会话绑到外部运行时
+   * 之后那一坞也要摆召唤芯片，而显示名的取法（目录里有就用卡片上那行大字，没有就原样
+   * 显示标识）必须与主输入区逐字同源——各写一份的现象是同一位在两个输入区上叫两个名字。
+   * 方向与 `conversation → skill-catalog` 一致，仍然无环。
+   */
+  'external-agent': ['conversation', 'preferences', 'skill-catalog'],
   conversation: ['preferences', 'workspaces', 'skill-catalog', 'models', 'library', 'diagnostics'],
   // 命令面板把已有的东西汇到一个输入框里：任务来自 conversation，键位来自 preferences。
   'command-palette': ['conversation', 'preferences'],

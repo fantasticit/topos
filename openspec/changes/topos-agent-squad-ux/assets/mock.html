@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Agent 小队 UX 初稿</title>
+    <style>
+      /* 初稿用的最小 token 集，形状与仓内 `--tone-*` / `--radius-*` 对齐；
+         实现一律走仓内主题变量，这里只为出图。 */
+      :root {
+        --bg: #f6f7f9;
+        --panel: #ffffff;
+        --fg: #16181d;
+        --muted: #6b7280;
+        --border: #e3e5ea;
+        --tone-blue: #2f6feb;
+        --tone-green: #17915f;
+        --radius: 10px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          13px/1.5 -apple-system,
+          'PingFang SC',
+          sans-serif;
+      }
+      .shell {
+        display: grid;
+        grid-template-columns: 208px 1fr;
+        min-height: 100vh;
+      }
+      .nav {
+        padding: 20px 14px;
+        border-right: 1px solid var(--border);
+        background: var(--panel);
+      }
+      .nav h1 {
+        margin: 0 0 2px;
+        font-size: 15px;
+      }
+      .nav p {
+        margin: 0 0 18px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .navLabel {
+        margin: 18px 0 6px;
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.04em;
+      }
+      .nav button {
+        display: flex;
+        width: 100%;
+        justify-content: space-between;
+        padding: 7px 10px;
+        margin-bottom: 4px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--fg);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .nav button[data-on='true'] {
+        background: hsl(220 60% 50% / 0.1);
+        color: var(--tone-blue);
+        font-weight: 600;
+      }
+      .nav button em {
+        color: var(--muted);
+        font-style: normal;
+      }
+      .main {
+        padding: 24px 28px;
+      }
+      .head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        margin-bottom: 18px;
+      }
+      .head h2 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      .head p {
+        margin: 0;
+        color: var(--muted);
+      }
+      .btn {
+        padding: 6px 14px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--panel);
+        font: inherit;
+        cursor: pointer;
+      }
+      .btn.primary {
+        border-color: var(--tone-blue);
+        background: var(--tone-blue);
+        color: #fff;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        position: relative;
+        padding: 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--panel);
+      }
+      .card .avatar {
+        display: flex;
+        width: 40px;
+        height: 40px;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 10px;
+        border-radius: var(--radius);
+        background: hsl(220 60% 50% / 0.14);
+        font-size: 18px;
+      }
+      .card b {
+        display: block;
+        font-size: 13px;
+      }
+      .card .sub {
+        display: block;
+        margin-top: 2px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .card .blurb {
+        display: block;
+        margin-top: 8px;
+        color: hsl(220 5% 35%);
+        font-size: 12px;
+      }
+      .tags {
+        display: flex;
+        gap: 6px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      .tag {
+        padding: 1px 8px;
+        border-radius: 999px;
+        background: hsl(220 60% 50% / 0.12);
+        color: var(--tone-blue);
+        font-size: 11px;
+      }
+      .cardActions {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        display: flex;
+        gap: 2px;
+      }
+      .iconBtn {
+        width: 26px;
+        height: 26px;
+        border: 0;
+        border-radius: 6px;
+        background: hsl(220 10% 50% / 0.1);
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .hint {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      /* 弹窗 */
+      .mask {
+        position: fixed;
+        inset: 0;
+        background: rgb(0 0 0 / 0.45);
+      }
+      .modal {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        width: 640px;
+        max-height: 88vh;
+        overflow: auto;
+        padding: 22px;
+        border-radius: 14px;
+        background: var(--panel);
+        transform: translate(-50%, -50%);
+        box-shadow: 0 24px 60px rgb(0 0 0 / 0.25);
+      }
+      .modal.wide {
+        width: 760px;
+      }
+      .modalHead {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+      .modalHead .avatar {
+        width: 46px;
+        height: 46px;
+        margin: 0;
+      }
+      .section {
+        margin-bottom: 16px;
+      }
+      .sectionTitle {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.04em;
+      }
+      .prompt {
+        display: block;
+        width: 100%;
+        padding: 8px 10px;
+        margin-bottom: 6px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: hsl(220 20% 97%);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .member {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 7px 0;
+      }
+      .dot {
+        display: flex;
+        width: 24px;
+        height: 24px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 7px;
+        background: hsl(160 50% 45% / 0.16);
+        font-size: 12px;
+      }
+      .lead {
+        margin-left: auto;
+        padding: 1px 8px;
+        border-radius: 999px;
+        background: hsl(160 50% 40% / 0.14);
+        color: var(--tone-green);
+        font-size: 11px;
+      }
+      .modalFoot {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        padding-top: 14px;
+        border-top: 1px solid var(--border);
+      }
+      .wideBtn {
+        flex: 1;
+      }
+      /* 表单 */
+      .formGrid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+      }
+      .block {
+        padding: 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--panel);
+      }
+      .block + .block {
+        margin-top: 16px;
+      }
+      .block h3 {
+        margin: 0 0 12px;
+        font-size: 13px;
+      }
+      label {
+        display: block;
+        margin-bottom: 12px;
+        font-size: 12px;
+      }
+      .field {
+        display: block;
+        width: 100%;
+        padding: 6px 10px;
+        margin-top: 5px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--panel);
+        color: var(--fg);
+        font: inherit;
+      }
+      textarea.field {
+        min-height: 56px;
+      }
+      .promptRow {
+        display: flex;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .promptRow .field {
+        margin-top: 0;
+      }
+      .rowBtn {
+        flex: 0 0 auto;
+        width: 30px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--panel);
+        cursor: pointer;
+      }
+      .addRow {
+        margin-top: 8px;
+        padding: 5px 10px;
+        border: 1px dashed var(--border);
+        border-radius: 8px;
+        background: transparent;
+        color: var(--tone-blue);
+        font: inherit;
+        cursor: pointer;
+      }
+      .chips {
+        display: flex;
+        gap: 6px;
+        margin-top: 5px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        padding: 2px 8px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font-size: 12px;
+      }
+      .scroll {
+        max-height: 176px;
+        overflow: auto;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+      .rowItem {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      .rowItem:last-child {
+        border-bottom: 0;
+      }
+      .rowItem .grow {
+        flex: 1;
+      }
+      .rowItem small {
+        display: block;
+        color: var(--muted);
+      }
+      .switchRow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .switch {
+        width: 34px;
+        height: 18px;
+        border-radius: 999px;
+        background: var(--tone-blue);
+        position: relative;
+      }
+      .switch::after {
+        content: '';
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #fff;
+      }
+      /* 连接检查 */
+      .checkStep {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 8px 0;
+      }
+      .checkStep span.num {
+        display: flex;
+        width: 20px;
+        height: 20px;
+        flex: 0 0 auto;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--border);
+        border-radius: 50%;
+        font-size: 11px;
+      }
+      .checkStep[data-done='true'] span.num {
+        border-color: transparent;
+        background: hsl(160 50% 40% / 0.16);
+        color: var(--tone-green);
+      }
+      .checkStep strong {
+        display: block;
+        font-size: 12px;
+      }
+      .checkStep small {
+        color: var(--muted);
+      }
+      .caption {
+        padding: 10px 28px 18px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .banner {
+        padding: 8px 12px;
+        margin-bottom: 12px;
+        border: 1px solid hsl(0 60% 55% / 0.35);
+        border-radius: 8px;
+        background: hsl(0 80% 60% / 0.08);
+        color: hsl(0 60% 42%);
+        font-size: 12px;
+      }
+      .extCard {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 14px 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--panel);
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="nav">
+        <h1>协作中心</h1>
+        <p>管理 Agent、组建小队并协同工作</p>
+        <button data-on="false">Agent <em>12</em></button>
+        <button id="navTeams" data-on="true">Agent 小队 <em>4</em></button>
+        <div class="navLabel">运行环境</div>
+        <button id="navExternal" data-on="false">外部 Agent</button>
+        <button data-on="false">管理 Agent</button>
+        <button data-on="false">本机发现</button>
+      </aside>
+      <main class="main">
+        <!-- 屏 1 / 2：Agent 小队 -->
+        <section id="screenTeams">
+          <div class="head">
+            <div>
+              <h2>Agent 小队</h2>
+              <p>把可复用的 Agent 组成固定小队，并指定唯一的主协调 Agent。</p>
+            </div>
+            <button class="btn primary">＋ 组建 Agent 小队</button>
+          </div>
+          <div class="grid">
+            <div class="card">
+              <div class="cardActions">
+                <button class="iconBtn" title="编辑">✎</button>
+                <button class="iconBtn" title="删除">🗑</button>
+              </div>
+              <span class="avatar">👥</span>
+              <b>交付小队</b>
+              <span class="sub">工作区</span>
+              <span class="blurb">上线前把关改动范围与回归面，产出可核验的结论。</span>
+              <span class="tags"><i class="tag">发布</i><i class="tag">复核</i></span>
+            </div>
+            <div class="card">
+              <div class="cardActions">
+                <button class="iconBtn" title="编辑">✎</button>
+                <button class="iconBtn" title="删除">🗑</button>
+              </div>
+              <span class="avatar">👥</span>
+              <b>需求澄清小队</b>
+              <span class="sub">工作区</span>
+              <span class="blurb">把一句话需求拆成可执行的工作项，并标出未决问题。</span>
+              <span class="tags"><i class="tag">需求</i><i class="tag">拆解</i></span>
+            </div>
+            <div class="card">
+              <div class="cardActions">
+                <button class="iconBtn" title="删除">🗑</button>
+              </div>
+              <span class="avatar">👥</span>
+              <b>数据分析小队</b>
+              <span class="sub">随应用提供</span>
+              <span class="blurb">读取数据源、给出口径一致的指标解释与图表建议。</span>
+              <span class="tags"><i class="tag">分析</i></span>
+            </div>
+            <div class="card">
+              <span class="avatar">👥</span>
+              <b>文档撰写小队</b>
+              <span class="sub">随应用提供</span>
+              <span class="blurb">按既定模板产出说明文档，并标注仍需人工确认的段落。</span>
+            </div>
+          </div>
+          <p class="hint">
+            编辑入口只出现在工作区自己那几支上；随应用提供的小队没有 TEAM.md，改不动，因此不摆。
+          </p>
+        </section>
+
+        <!-- 屏 4 / 5：外部 Agent -->
+        <section id="screenExternal" hidden>
+          <div class="head">
+            <div>
+              <h2>外部 Agent</h2>
+              <p>照看已装在本机的命令行 Agent，或接入一个远程 A2A 服务。</p>
+            </div>
+            <button class="btn primary">＋ 接入远程</button>
+          </div>
+          <div class="extCard">
+            <span class="dot">◆</span>
+            <div class="grow" style="flex: 1">
+              <b>Claude Code</b>
+              <small style="color: var(--muted)">本机 · 2.1.266 · 已授权当前工作区</small>
+            </div>
+            <button class="btn">配置</button>
+          </div>
+          <div class="extCard" style="margin-top: 12px">
+            <span class="dot">◆</span>
+            <div class="grow" style="flex: 1">
+              <b>Codex CLI</b>
+              <small style="color: var(--muted)">本机 · 0.9.3 · 未授权</small>
+            </div>
+            <button class="btn">配置</button>
+          </div>
+          <p class="hint">这一档只剩宿主递进来的命令行配置面；接入远程收进弹窗。</p>
+        </section>
+
+        <!-- 屏 3：组建表单 -->
+        <section id="screenBuilder" hidden>
+          <div class="head">
+            <div>
+              <button class="btn" style="margin-bottom: 8px">‹ Agent 小队</button>
+              <h2>组建 Agent 小队</h2>
+              <p>选择协调者和执行成员。具体依赖仍由每次任务的调度计划决定。</p>
+            </div>
+            <div>
+              <button class="btn">取消</button>
+              <button class="btn primary">创建小队</button>
+            </div>
+          </div>
+          <div class="formGrid">
+            <div>
+              <div class="block">
+                <h3>基本信息</h3>
+                <label>名称<input class="field" value="交付小队" /></label>
+                <label
+                  >协作目标<textarea class="field">
+上线前把关改动范围与回归面，产出可核验的结论。</textarea
+                  ></label
+                >
+                <label>默认工作区<input class="field" value="topos" disabled /></label>
+                <div class="switchRow">
+                  <div>
+                    <strong style="font-size: 12px">允许执行成员修改文件</strong>
+                    <small style="display: block; color: var(--muted)"
+                      >每次调度都会在工作项留下记录</small
+                    >
+                  </div>
+                  <span class="switch"></span>
+                </div>
+              </div>
+              <div class="block">
+                <h3>目录展示</h3>
+                <label
+                  >能力介绍<textarea class="field">
+面向发布评审，覆盖改动范围、回归面与风险清单。</textarea
+                  ></label
+                >
+                <label>
+                  擅长领域
+                  <span class="chips"
+                    ><i class="chip">发布 ×</i><i class="chip">复核 ×</i
+                    ><i class="chip" style="color: var(--muted)">输入后回车</i></span
+                  >
+                </label>
+                <label>
+                  试试这样问我
+                  <div class="promptRow">
+                    <input class="field" value="帮我复核这次发布的改动范围" />
+                    <button class="rowBtn" title="删除这一条">×</button>
+                  </div>
+                  <div class="promptRow">
+                    <input class="field" value="这次上线有哪些回归面需要人工验证？" />
+                    <button class="rowBtn" title="删除这一条">×</button>
+                  </div>
+                  <div class="promptRow">
+                    <input class="field" placeholder="再写一句用户会问的话" />
+                    <button class="rowBtn" title="删除这一条">×</button>
+                  </div>
+                  <button class="addRow">＋ 添加一条</button>
+                </label>
+              </div>
+            </div>
+            <div>
+              <div class="block">
+                <h3>小队成员 · 3</h3>
+                <div class="scroll">
+                  <div class="rowItem">
+                    <span class="dot">◆</span>
+                    <div class="grow">
+                      <b>主协调 Agent</b><small>任务拆解、调度与汇总</small>
+                    </div>
+                    <span class="tag">协调者</span>
+                  </div>
+                  <div class="rowItem">
+                    <span class="dot">◆</span>
+                    <div class="grow"><b>开发工程师</b><small>按工作项参与协作</small></div>
+                    <button class="rowBtn" title="移除">🗑</button>
+                  </div>
+                  <div class="rowItem">
+                    <span class="dot">◆</span>
+                    <div class="grow"><b>质量验证</b><small>远程 · 可用</small></div>
+                    <button class="rowBtn" title="移除">🗑</button>
+                  </div>
+                </div>
+              </div>
+              <div class="block">
+                <h3>可添加的 Agent</h3>
+                <div class="scroll">
+                  <div class="rowItem">
+                    <span class="dot">◆</span>
+                    <div class="grow"><b>Claude Code</b><small>本机或内置 · 可用</small></div>
+                    <button class="rowBtn" title="添加">＋</button>
+                  </div>
+                  <div class="rowItem">
+                    <span class="dot">◆</span>
+                    <div class="grow"><b>Codex CLI</b><small>本机或内置 · 可用</small></div>
+                    <button class="rowBtn" title="添加">＋</button>
+                  </div>
+                  <div class="rowItem">
+                    <span class="dot">◆</span>
+                    <div class="grow"><b>文档撰写</b><small>本机或内置 · 可用</small></div>
+                    <button class="rowBtn" title="添加">＋</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- 屏 2：小队详情弹窗 -->
+    <div id="detail" hidden>
+      <div class="mask"></div>
+      <div class="modal">
+        <div class="modalHead">
+          <span class="avatar" style="display: flex; align-items: center; justify-content: center">
+            👥
+          </span>
+          <span>
+            <b style="font-size: 15px">交付小队</b>
+            <span class="sub">工作区 · 3 名成员</span>
+          </span>
+        </div>
+        <div class="section">
+          <span class="sectionTitle">能力介绍</span>
+          <p style="margin: 0">面向发布评审，覆盖改动范围、回归面与风险清单。</p>
+        </div>
+        <div class="section">
+          <span class="sectionTitle">擅长领域</span>
+          <span class="tags"><i class="tag">发布</i><i class="tag">复核</i></span>
+        </div>
+        <div class="section">
+          <span class="sectionTitle">试试这样问我</span>
+          <button class="prompt">帮我复核这次发布的改动范围</button>
+          <button class="prompt">这次上线有哪些回归面需要人工验证？</button>
+        </div>
+        <div class="section">
+          <span class="sectionTitle">团队成员</span>
+          <div class="member">
+            <span class="dot">◆</span><span><b>主协调 Agent</b></span
+            ><span class="lead">主理人</span>
+          </div>
+          <div class="member"><span class="dot">◆</span><span><b>开发工程师</b></span></div>
+          <div class="member"><span class="dot">◆</span><span><b>质量验证</b></span></div>
+        </div>
+        <div class="modalFoot">
+          <button class="btn primary wideBtn">✦ 召唤 交付小队</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 屏 5：接入远程弹窗 -->
+    <div id="remote" hidden>
+      <div class="mask"></div>
+      <div class="modal wide">
+        <div class="modalHead">
+          <span>
+            <b style="font-size: 15px">接入远程 Agent</b>
+            <span class="sub">连接已有 A2A 服务，验证身份与能力后保存为可指派成员。</span>
+          </span>
+        </div>
+        <div class="banner">连接未完成。远程服务返回 401，请检查 Bearer Token 环境变量后重试。</div>
+        <div class="formGrid">
+          <div>
+            <label>连接名称<input class="field" placeholder="例如：质量验证服务" /></label>
+            <label>协议<input class="field" value="A2A（Agent-to-Agent）" disabled /></label>
+            <label
+              >Agent Card 地址<input
+                class="field"
+                value="https://127.0.0.1:8443/.well-known/agent-card.json"
+            /></label>
+            <label
+              >Bearer Token 环境变量<input class="field" placeholder="REMOTE_AGENT_TOKEN" />
+              <small style="color: var(--muted)"
+                >仅保存环境变量名，令牌值不会进入工作区或会话日志。</small
+              >
+            </label>
+          </div>
+          <div class="block">
+            <h3>连接检查</h3>
+            <div class="checkStep" data-done="true">
+              <span class="num">✓</span>
+              <div><strong>网络可达</strong><small>检查通过</small></div>
+            </div>
+            <div class="checkStep" data-done="false">
+              <span class="num">2</span>
+              <div><strong>身份验证</strong><small>等待上一步完成</small></div>
+            </div>
+            <div class="checkStep" data-done="false">
+              <span class="num">3</span>
+              <div><strong>读取能力</strong><small>等待上一步完成</small></div>
+            </div>
+            <div class="checkStep" data-done="false">
+              <span class="num">4</span>
+              <div><strong>创建 Agent</strong><small>等待上一步完成</small></div>
+            </div>
+          </div>
+        </div>
+        <div class="modalFoot">
+          <button class="btn">取消</button>
+          <button class="btn primary">测试连接</button>
+        </div>
+      </div>
+    </div>
+    <p class="caption" id="caption"></p>
+
+    <script>
+      const screen = new URLSearchParams(location.search).get('screen') ?? 'squad-grid';
+      const show = (id, on) => {
+        document.getElementById(id).hidden = !on;
+      };
+      const captions = {
+        'squad-grid': 'UX-01 设计初稿 · Agent 小队卡片网格（编辑入口只在工作区那几支上）',
+        'squad-detail': 'UX-02 设计初稿 · 小队详情弹窗（与 Agent 那一档同一套）',
+        builder: 'UX-03 设计初稿 · 组建 Agent 小队表单（「试试这样问我」可增删多条）',
+        external: 'UX-04 设计初稿 · 外部 Agent 那一档（顶部「接入远程」按钮）',
+        'external-modal': 'UX-05 设计初稿 · 接入远程弹窗（连接检查四步 + 失败路径）',
+      };
+      show('screenTeams', screen === 'squad-grid' || screen === 'squad-detail');
+      show('screenExternal', screen === 'external' || screen === 'external-modal');
+      show('screenBuilder', screen === 'builder');
+      show('detail', screen === 'squad-detail');
+      show('remote', screen === 'external-modal');
+      if (screen === 'builder') {
+        document.getElementById('navTeams').dataset.on = 'true';
+      }
+      if (screen === 'external' || screen === 'external-modal') {
+        document.getElementById('navTeams').dataset.on = 'false';
+        document.getElementById('navExternal').dataset.on = 'true';
+      }
+      document.getElementById('caption').textContent = captions[screen] ?? '';
+    </script>
+  </body>
+</html>

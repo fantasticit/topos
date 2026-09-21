@@ -18,6 +18,8 @@ import {
   type SkinManifest,
 } from '../../../shared/theme/skin.js';
 import { type ColorScheme } from '../../../shared/theme/theme.js';
+import { useCommittedText } from './use-committed-text.js';
+import { WallpaperOverlaySection } from './WallpaperOverlay.js';
 import styles from './theme-center.module.css';
 
 /**
@@ -70,6 +72,11 @@ export function ThemeCenter(props: {
           <UploadCard scheme={props.scheme} dispatch={props.dispatch} />
         </div>
       </section>
+      {/*
+       * **壁纸叠加排在样式与偏好之间**：它调的是刚在上面那一格挑好的那张壁纸，
+       * 紧挨着它才说得清「这一节管的是哪一张图」。没有壁纸时整节不出现。
+       */}
+      <WallpaperOverlaySection skin={props.skin} scheme={props.scheme} dispatch={props.dispatch} />
       <TypeSection
         font={props.font}
         typeSize={props.typeSize}
@@ -263,6 +270,17 @@ function TypeSection(props: {
   dispatch: (action: PreferenceAction) => void;
 }) {
   const snapped = snapTypeSize(props.typeSize);
+  /*
+   * **字体那两格敲完才生效**（回车或失焦），不随按键走。理由写在
+   * `use-committed-text.ts`：半截的 font-family 串写进 `:root` 只会让整页塌到
+   * 后备字体再弹回来，而每一次按键还要往盘上推一次设置。
+   */
+  const fontField = useCommittedText(props.font, (font) => {
+    props.dispatch({ type: 'appearance', appearance: { font } });
+  });
+  const monoField = useCommittedText(props.monoFont, (monoFont) => {
+    props.dispatch({ type: 'appearance', appearance: { monoFont } });
+  });
   return (
     <section data-theme-section="type" className={styles.section}>
       <h3 className={styles.heading}>偏好</h3>
@@ -274,14 +292,7 @@ function TypeSection(props: {
               CSS font-family，多个字体以逗号分隔，靠后的作为后备。
             </span>
           </span>
-          <Input
-            data-appearance-font="true"
-            className={styles.fieldInput ?? ''}
-            value={props.font}
-            onChange={(event) => {
-              props.dispatch({ type: 'appearance', appearance: { font: event.target.value } });
-            }}
-          />
+          <Input data-appearance-font="true" className={styles.fieldInput ?? ''} {...fontField} />
         </div>
         <div className={styles.field} data-appearance-size="true">
           <span className={styles.fieldText}>
@@ -313,17 +324,7 @@ function TypeSection(props: {
               代码块、路径与时刻用的等宽字体。留空即用主题或系统自带的那一套。
             </span>
           </span>
-          <Input
-            data-appearance-mono="true"
-            className={styles.fieldInput ?? ''}
-            value={props.monoFont}
-            onChange={(event) => {
-              props.dispatch({
-                type: 'appearance',
-                appearance: { monoFont: event.target.value },
-              });
-            }}
-          />
+          <Input data-appearance-mono="true" className={styles.fieldInput ?? ''} {...monoField} />
         </div>
         <div className={styles.field} data-appearance-code-size="true">
           <span className={styles.fieldText}>

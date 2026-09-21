@@ -81,7 +81,7 @@ export class ExternalManager {
       throw new Error('外部任务管理器已关闭。');
     }
     if (!request.profile.enabled) {
-      throw new Error('指定的外部 Agent 已停用。');
+      throw new Error('指定的 Agent 运行时已停用。');
     }
     const text = requiredText(request.text, '任务内容');
     const id = randomUUID();
@@ -261,6 +261,7 @@ export class ExternalManager {
     authorize: AuthorizeTask,
     inputId?: string,
     workspaceId?: string,
+    sourceText?: string,
     chain?: TaskInstruction['chain'],
     admission?: TaskAdmissionGuard,
   ): Promise<ExternalTask> {
@@ -280,6 +281,7 @@ export class ExternalManager {
       id: randomUUID(),
       workId: randomUUID(),
       text: requiredText(text, '追加指令'),
+      ...(sourceText === undefined ? {} : { sourceText: requiredText(sourceText, '追加指令') }),
       at: Date.now(),
     };
     await this.options.journal.append(task, {

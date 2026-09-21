@@ -9,11 +9,14 @@ export const WIKI_SURFACE = {
   title: '知识库',
   icon: 'book-open',
   /*
-   * **贴边**：这一屏是一张自带分栏的工作台（目录树 / 分隔线 / 阅读区各有各的内边距），
-   * 外面再套一圈页边距就成了"框里又一个框"——分隔线两头悬空，阅读区反倒更窄。
-   * 内边距由 `wiki-pane.module.css` 自己出。
+   * **不声明任何布局开关：页边距吃宿主那一档。**
+   *
+   * 这里从前是 `flush: true`（宿主不出左右页边距，这一屏自己出另一档 20px），
+   * 理由是"自带分栏的工作台，外面再套一圈就是框里又一个框"。理由不算错，
+   * 代价是屏幕上并着两档页边距——用户点名：这一屏与「我的文件」的左边界对不上。
+   * 裁决（用户）：统一吃 `--space-page-inline`，代价是分栏表变窄、分隔线不再拉到
+   * 窗口两侧。机检见 `test/surface/page-gutter.test.ts`。
    */
-  flush: true,
 } as const;
 
 export interface WikiFile {

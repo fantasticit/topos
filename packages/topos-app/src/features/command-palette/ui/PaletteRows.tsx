@@ -19,7 +19,6 @@ import {
   Robot,
   Sidebar,
   SidebarSimple,
-  Sparkle,
   Square,
   SquaresFour,
   TextAa,
@@ -98,7 +97,6 @@ const ROUTE_ICONS: Readonly<Record<string, Icon>> = {
   workspaces: Folder,
   assistants: Robot,
   library: Books,
-  'expert-skills': Sparkle,
   connectors: SquaresFour,
 };
 
@@ -106,7 +104,6 @@ const ROUTE_TONES: Readonly<Record<string, string>> = {
   workspaces: 'cyan',
   assistants: 'violet',
   library: 'green',
-  'expert-skills': 'amber',
   connectors: 'slate',
 };
 

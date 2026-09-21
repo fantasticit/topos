@@ -127,6 +127,30 @@ describe('团队配置解析', () => {
     expect(team.description).toBe('变更评审团');
   });
 
+  /**
+   * 「试试这样问我」那几句（`quickPrompts`）。**与 `tags` 同一种形态**：逗号分隔的
+   * 文本表，不进路径因此不走 `assertName`，去重但保声明顺序——顺序是人写的，
+   * 也是卡片上从上到下的顺序。
+   *
+   * 专家那一侧早就有这一栏（`ExpertConfig.quickPrompts`），团队这一侧此前表达不出来，
+   * 于是同一张目录页上专家卡有开场白、团队卡永远没有，而没有任何一处说得出为什么。
+   */
+  it('quickPrompts 读得出来，去重且保声明顺序', () => {
+    const text = FULL.replace(
+      'leader: tech-lead',
+      'leader: tech-lead\nquickPrompts: 帮我评审这次变更, 看看有没有阻断项, 帮我评审这次变更',
+    );
+    const team = parseTeamConfig(text, 'review-team');
+
+    expect(team.quickPrompts).toEqual(['帮我评审这次变更', '看看有没有阻断项']);
+  });
+
+  it('没写 quickPrompts 时字段缺席，而不是空表——空表会在往返里凭空多出一行', () => {
+    const team = parseTeamConfig(FULL, 'review-team');
+
+    expect(Object.hasOwn(team, 'quickPrompts')).toBe(false);
+  });
+
   it('没写 skills / workflows 时字段缺席，而不是空表', () => {
     const team = parseTeamConfig(
       ['---', 'name: t', 'description: d', 'leader: l', '---', '## 团章', 'c', '## 成员', '- a: e']
@@ -249,6 +273,17 @@ describe('配置损坏一律显式报错，绝不退化成一个没有约束的�
     {
       why: 'frontmatter 声明了 displayName 却没给值',
       text: '---\nname: t\ndescription: d\nleader: l\ndisplayName:  \n---\n## 团章\nc\n## 成员\n- a: e',
+      code: 'team-invalid',
+    },
+    {
+      why: 'frontmatter 声明了 quickPrompts 却一条都没给',
+      text: '---\nname: t\ndescription: d\nleader: l\nquickPrompts: , ,\n---\n## 团章\nc\n## 成员\n- a: e',
+      code: 'team-invalid',
+    },
+    {
+      // 闭集的意义就在这里：静默丢掉的后果是作者以为自己写了开场白，而卡片上什么都没有。
+      why: 'quickPrompts 拼成 quickPrompt（少一个 s）——静默忽略等于开场白凭空消失',
+      text: '---\nname: t\ndescription: d\nleader: l\nquickPrompt: 帮我评审\n---\n## 团章\nc\n## 成员\n- a: e',
       code: 'team-invalid',
     },
     {

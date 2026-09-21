@@ -171,7 +171,7 @@ function assetKindLabelOf(kind: string): string {
     return '技能';
   }
   if (kind === 'expert') {
-    return '专家';
+    return 'Agent';
   }
   return kind === 'workflow' ? '流程' : '资产';
 }

@@ -44,7 +44,12 @@ describe('产物详情在资料库里的落点', () => {
 
     await user.click(document.querySelector('[data-library-id="gone"]')!);
 
-    expect(explain).toHaveBeenCalledWith('gone');
+    /*
+     * **出处这一格是问出去的一部分**：宿主按它取工作区。这一行来自单工作区那一档
+     *（行上不带 `workspaceId`），所以交出去的是 `undefined`——那是一次写得出口的降级，
+     * 由接线层落回当前工作区，不是一次遗漏。
+     */
+    expect(explain).toHaveBeenCalledWith('gone', undefined);
   });
 
   it('解释里的结局露在界面上，三种结局分得开', async () => {

@@ -18,6 +18,11 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  COLLAPSED_SIDEBAR_MACOS_PX,
+  COLLAPSED_SIDEBAR_PX,
+} from '@/platform/desktop/window-chrome.js';
+
 /** antd 的 `Tooltip` 不把 `align` 落到 DOM 上，只能在这一层把它接下来看。 */
 const seen: { align?: unknown; placement?: unknown } = {};
 
@@ -35,7 +40,48 @@ vi.mock('antd', () => ({
 
 const { SidebarTooltip } = await import('@/app/shell/SidebarTooltip.js');
 
-afterEach(cleanup);
+const DEFAULT_UA = window.navigator.userAgent;
+const MAC_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+
+function asPlatform(userAgent: string, inTauri: boolean): void {
+  Object.defineProperty(window.navigator, 'userAgent', { value: userAgent, configurable: true });
+  if (inTauri) {
+    (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'] = {
+      invoke: async () => undefined,
+    };
+  } else {
+    delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'];
+  }
+}
+
+/** 收起态那一列图标按钮的宽度，与 `sidebar.module.css` 把它们钉成的那一档一致。 */
+const COLLAPSED_ICON_PX = 40;
+
+/**
+ * 气泡左沿越过分隔线多少。
+ *
+ * 按钮在栏里居中，所以按钮右沿是 `(W + 40) / 2`，而分隔线在 `W`——
+ * **栏每宽 1px，这条缝就被吃掉 0.5px**。
+ */
+function clearancePx(offset: number, collapsedWidth: number): number {
+  return offset + (collapsedWidth + COLLAPSED_ICON_PX) / 2 - collapsedWidth;
+}
+
+function offsetOf(): number {
+  render(
+    <SidebarTooltip active title="新建任务">
+      <span />
+    </SidebarTooltip>,
+  );
+  const align = seen.align as { readonly offset?: readonly number[] } | undefined;
+  return align?.offset?.[0] ?? 0;
+}
+
+afterEach(() => {
+  cleanup();
+  asPlatform(DEFAULT_UA, false);
+});
 
 /** antd 给 `placement="right"` 的缺省横向让位量。实测：气泡左沿因此落在分隔线上。 */
 const ANTD_DEFAULT_OFFSET = 12;
@@ -54,5 +100,27 @@ describe('收起态侧栏的名字提示', () => {
     expect(align?.offset?.[0]).toBeGreaterThan(ANTD_DEFAULT_OFFSET);
     // 纵向不动：气泡仍与那一格图标对齐。
     expect(align?.offset?.[1]).toBe(0);
+  });
+});
+
+/*
+ * **收起宽度按平台走之后，这一段让位也得跟着算。**
+ *
+ * macOS 那一档要盖住红绿灯，收起宽从 64 抬到 78。写死 20 的话缝只剩 1px——用户报过的
+ * 「右边框和按钮交叉」贴着就回来了。判据落在**缝**上而不是那个数上：数会随宽度变，
+ * 缝不变。
+ */
+describe('让位量随收起宽度走', () => {
+  it('macOS 的壳里仍留得出看得见的缝', () => {
+    asPlatform(MAC_UA, true);
+
+    expect(clearancePx(offsetOf(), COLLAPSED_SIDEBAR_MACOS_PX)).toBeGreaterThanOrEqual(8);
+  });
+
+  it('非 macOS 那一档逐字不变，仍是那个实测出来的 20', () => {
+    asPlatform(DEFAULT_UA, false);
+
+    expect(offsetOf()).toBe(20);
+    expect(clearancePx(20, COLLAPSED_SIDEBAR_PX)).toBeGreaterThanOrEqual(8);
   });
 });

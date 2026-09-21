@@ -304,6 +304,16 @@ describe('桌面状态经控制面写下去', () => {
       named: 'bogus',
     },
     {
+      what: '越界的遮罩浓度',
+      params: { ...SKIN, heroComposition: { maskOpacity: 1.4 } },
+      named: 'maskOpacity',
+    },
+    {
+      what: '带透明度的遮罩颜色',
+      params: { ...SKIN, heroComposition: { maskColor: '#33445580' } },
+      named: 'maskColor',
+    },
+    {
       what: '看不清的正文',
       params: {
         ...SKIN,
@@ -360,6 +370,36 @@ describe('桌面状态经控制面写下去', () => {
       const stored = ('result' in listed ? (listed.result as Record<string, unknown>[]) : [])[0];
       // 落盘的是那张图的字节，读回来仍是一段 data URL——壁纸真的存下了，不只是没报错。
       expect(String(stored?.hero ?? '')).toContain('base64,');
+    });
+  });
+
+  /**
+   * **壁纸叠加那三格要真的经这条 RPC 落到盘上。**
+   *
+   * 界面调的就是它（`pushAppearance` 的 `desktop.skin.save({ ...state.skin })`）。
+   * `storedSkinOf` 这一侧一行都不认识这三格——它走的是插件那份 `pickThemeExtras`。
+   * 正因为如此才要有这一条：哪天有人把那一句挑改回手工枚举，用户拖完滑块屏幕上变了、
+   * 盘上一个字没记，而宿主这一侧不会有任何东西红。
+   *
+   * 顺带守住**归一**：客户端送 `rgb()` 或小写六位，盘上一律 `#RRGGBB`——界面那一层
+   * 的 `hexToChannel` 只认这一种。
+   */
+  it('壁纸叠加那三格经这条 RPC 原样落盘，遮罩颜色归一成六位', async () => {
+    await withHost(async (host) => {
+      const saved = await call(host, 'desktop.skin.save', {
+        ...SKIN,
+        heroComposition: { maskColor: '#aabbcc', maskOpacity: 0.4, panelOpacity: 0.6 },
+      });
+
+      expect('error' in saved ? (saved.error as { message: string }).message : null).toBeNull();
+      const listed = await call(host, 'desktop.skin.list');
+      const stored = ('result' in listed ? (listed.result as Record<string, unknown>[]) : [])[0];
+
+      expect(stored?.heroComposition).toEqual({
+        maskColor: '#AABBCC',
+        maskOpacity: 0.4,
+        panelOpacity: 0.6,
+      });
     });
   });
 

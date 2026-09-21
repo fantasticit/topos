@@ -20,6 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, expect, it } from 'vitest';
+import { bindExternalSession } from '@topos/plugin-external-agent';
 
 import { externalRuntimeFor } from '@/external-agent-runtime.js';
 import { prepareConversationInput } from '@/external-conversation-input.js';
@@ -141,6 +142,23 @@ it('挂了一份没装的技能时当场报错，且报得出名字', async () =
   await expect(deliver(host, '@skill{not-installed} 随便做点什么')).rejects.toThrow(
     /not-installed/u,
   );
+});
+
+it('绑定会话里的引用准备失败会拒绝提交，不提前记用户轮次', async () => {
+  const { host, workspace } = await fixture();
+  await bindExternalSession(host.process.docs, {
+    engine: 'external',
+    userId: host.userId,
+    agent: 'codex',
+    project: workspace.scope.root,
+    sessionId: 'parent',
+    workspaceId: 'workspace',
+  });
+
+  await expect(
+    host.submit('parent', '@skill{not-installed} 随便做点什么', 'read-only'),
+  ).rejects.toThrow(/not-installed/u);
+  expect(JSON.stringify(host.sessions.framesAfter('parent', 0))).not.toContain('not-installed');
 });
 
 /** 对照组：没挂技能的那句话**一个字都不动**。 */

@@ -1,8 +1,24 @@
+/*
+ * **这一档的页签正文就是这一列**，因此行距取 `--space-tab-body`
+ * （`rules/ux-design-principles.md` 五之二）——与页签线到正文那一笔同一个名字。
+ *
+ * 此前取的是 `--space-panel`（24px），而页签线到正文是 16px：同一屏上第一跳 16、
+ * 第二跳 24。判据是「取的是同一个名字」，不是「两个数碰巧相等」。
+ */
 .center {
   display: grid;
-  gap: 24px;
+  gap: var(--space-tab-body);
   color: hsl(var(--foreground));
 }
+/*
+ * **列里那一句降级说明不许自带 margin。** 浏览器给 `<p>` 的默认 `margin-bottom: 1em`
+ * 在这一列里就是额外的 14px，与容器的 `gap` 叠在一起——用户看到的是「这一跳比别的
+ * 跳高一截」，而 CSS 里找不到任何一处写着那个数。
+ */
+.center > p {
+  margin: 0;
+}
+
 .toolbar {
   display: flex;
   align-items: center;
@@ -25,8 +41,15 @@
   /*
    * 这张卡的静止底色。**`ui-material.css` 那条卡片例外要读它**，
    * 好让 hover 时底色一个字节都不动——只有写在这一个变量里，两处才不会各写一份。
+   *
+   * **壁纸档让路**（`--surface-content` 在那一档是 `transparent`，底由
+   * `layout.module.css` 的 `.main` 画一次）。这张卡是内容层：量过一遍，卡片元素
+   * 自己是 `rgb(26, 26, 30)`，`.grid` 往上到 `body` 全是 `rgba(0, 0, 0, 0)`。
+   *
+   * 让位写在这一格而不是下面那行 `background` 上，是因为 hover 那条例外读的正是
+   * 这一格——写在 `background` 上的话，指针一扫过卡片底色会跳回实色。
    */
-  --card-surface-bg: hsl(var(--card));
+  --card-surface-bg: var(--surface-content);
   background: var(--card-surface-bg);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
@@ -141,7 +164,14 @@
   display: grid;
   gap: 10px;
 }
-.instances h3 {
+/*
+ * **两组组头共用同一条规则。** 这一档下面本来就有「我的连接」，上面那批卡片却没有
+ * 对照的组头——于是它读起来像「整档只有一批东西，外加一个莫名其妙的小标题」。
+ * 补上之后两组对称，也与插件那一档的两层结构（面板说明 → 分组）对得上。
+ * 分成两份规则的话，下次调字号必然改一处忘一处。
+ */
+.instances h3,
+.sectionTitle {
   font-size: 0.9375rem;
   margin: 12px 0 4px;
 }

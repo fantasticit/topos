@@ -32,6 +32,16 @@ export const TEAM_FRONTMATTER_KEYS = [
   'displayDescription',
   'avatar',
   'tags',
+  /*
+   * 「试试这样问我」那几句。**与专家那一侧同一栏**（`ExpertConfig.quickPrompts`）：
+   * 点一下就填进输入框并召唤的开场白。此前团队这一侧表达不出来，于是同一张目录页上
+   * 专家卡有开场白、团队卡永远没有，而没有任何一处说得出为什么。
+   *
+   * 形态**照 `tags`**：逗号分隔的文本表，不进路径因此不走 `assertName`
+   * （开场白里带空格与标点是正常的）。另起一种形态（换个分隔符、或允许多行）
+   * 只会让这份 frontmatter 里出现两套读法。
+   */
+  'quickPrompts',
   'category',
 ] as const;
 

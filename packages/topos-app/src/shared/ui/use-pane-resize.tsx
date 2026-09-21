@@ -10,8 +10,13 @@ import {
 /** 命中区宽度。算「另一侧还剩多少」时要把它扣掉。 */
 export const PANE_RESIZE_HANDLE_WIDTH = 8;
 
-/** 键盘一步走多远。够快到能拖开，又不至于一下越过想要的位置。 */
-const KEY_STEP = 24;
+/**
+ * 键盘一步走多远。够快到能拖开，又不至于一下越过想要的位置。
+ *
+ * **导出是为了让「我的文件」的列宽拖条读同一个数**（`library-column-resize.tsx`）。
+ * 同一个产品里两根拖条一步走得不一样远，是最容易发生、也最难被发现的不一致。
+ */
+export const PANE_RESIZE_KEY_STEP = 24;
 
 export interface PaneResizeOptions {
   /** 宽度写进哪个 CSS 变量。调用方的样式表用 `var(...)` 读它。 */
@@ -188,10 +193,10 @@ export function usePaneResize(options: PaneResizeOptions): PaneResize {
       onKeyDown={(event) => {
         if (event.key === 'ArrowLeft') {
           event.preventDefault();
-          resizeTo(currentWidth() + KEY_STEP);
+          resizeTo(currentWidth() + PANE_RESIZE_KEY_STEP);
         } else if (event.key === 'ArrowRight') {
           event.preventDefault();
-          resizeTo(currentWidth() - KEY_STEP);
+          resizeTo(currentWidth() - PANE_RESIZE_KEY_STEP);
         } else if (event.key === 'Home') {
           event.preventDefault();
           resizeTo(options.min);

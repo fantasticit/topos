@@ -4,6 +4,7 @@ export interface ComposerRecipient {
   readonly id: string;
   readonly label: string;
   readonly detail?: string;
+  readonly unavailableReason?: string | undefined;
   readonly aliases?: readonly string[];
   /**
    * 这一位是哪一家本机命令行。**给图标用的**，内置那一位不给。

@@ -8,8 +8,10 @@ import {
   type DockDepends,
   type DockItem,
 } from '@/features/conversation/model/activity/active-dock.js';
+import type { BackgroundProcessPort } from '@/features/conversation/model/activity/background-processes.js';
 import type { TeamBoardData } from '@/features/conversation/model/activity/team-board-data.js';
 import { type GuiRow } from '@/features/conversation/model/transcript/transcript-types.js';
+import { BackgroundProcessList } from '@/features/conversation/ui/activity/BackgroundProcessList.js';
 import { TeamActivityPanel } from '@/features/conversation/ui/activity/TeamActivityPanel.js';
 import styles from '@/features/conversation/ui/activity/active-dock.module.css';
 import {
@@ -370,7 +372,11 @@ function DockProgressBar(props: { done: number; total: number }) {
  * **这条路在 `topos-team-orchestration` 二期里一个字都没改**：改的只是它上面多了一个
  * 判形态的壳（见 {@link ActiveDock}），以及断点与导航两件事搬去了 `dock-shell.ts`。
  */
-function GenericDock(props: { rows: readonly GuiRow[]; tree?: readonly WorkItemView[] }) {
+function GenericDock(props: {
+  rows: readonly GuiRow[];
+  tree?: readonly WorkItemView[];
+  background?: BackgroundProcessPort | undefined;
+}) {
   // 两遍都是对全部行的派生，按输入记住：面板随根组件每帧重渲，而行在别的会话来帧时不变。
   const tree = props.tree ?? NO_TREE;
   const view = useMemo(() => activeDockViewOf(props.rows, tree), [props.rows, tree]);
@@ -380,10 +386,22 @@ function GenericDock(props: { rows: readonly GuiRow[]; tree?: readonly WorkItemV
   const [wideCollapsed, setWideCollapsed] = useState(false);
   const [missingRowId, setMissingRowId] = useState<string | null>(null);
 
-  if (items.length === 0) {
+  /**
+   * 后台进程那一节的内容。**不给这个 prop 就恒为空**，通用面板因此与接这一节之前
+   * 逐字同构——既有的每一条用例都不传它。
+   */
+  const background = props.background?.view;
+  const processes = background?.items.length ?? 0;
+  /**
+   * 徽章上那个数。**只数还没完的**：未完成的活跃条目，加上此刻还在跑的后台进程。
+   * 已经收场的后台进程不进这个数——它们不指导任何下一步，而徽章问的正是"还欠什么"。
+   */
+  const pendingCount = items.length + (background?.runningCount ?? 0);
+
+  if (items.length === 0 && processes === 0) {
     /*
-     * **一条活跃条目都没有就整个不渲染**，哪怕树上还有已完成的项：面板答的是
-     * 「现在该做什么」，一屏「7/7」既不指导任何下一步，又占着对话区的位置。
+     * **一条活跃条目、一条后台进程都没有就整个不渲染**，哪怕树上还有已完成的项：
+     * 面板答的是「现在该做什么」，一屏「7/7」既不指导任何下一步，又占着对话区的位置。
      * 干完了这件事本身在转录里说得清清楚楚。
      */
     return null;
@@ -395,6 +413,15 @@ function GenericDock(props: { rows: readonly GuiRow[]; tree?: readonly WorkItemV
   };
 
   if (wideCollapsed || (narrow && !expanded)) {
+    if (pendingCount === 0) {
+      /*
+       * **不摆一个写着 0 的徽章。** 走到这里只可能是「面板收着，而剩下的全是已经收场
+       * 的后台进程」——那时既没有未完成的条目，也没有在跑的进程，徽章上的数字只会是
+       * 一个没有信息量的 0，而用户还得点开才知道里面什么都不欠。展开着的时候那几条
+       * 仍然在（停掉的结果要原地看得见），这里只是不主动把用户叫回来。
+       */
+      return null;
+    }
     return (
       <Button
         type="default"
@@ -405,7 +432,7 @@ function GenericDock(props: { rows: readonly GuiRow[]; tree?: readonly WorkItemV
          * 数字是什么的数字，也没说点它会发生什么。一条 `aria-label` 与一句可见文案
          * 受同一条判据管（`rules/user-facing-copy.md`：读完知不知道下一步该做什么）。
          */
-        aria-label={`展开${DOCK_PANEL_NAME}：${items.length} 项未完成`}
+        aria-label={`展开${DOCK_PANEL_NAME}：${pendingCount} 项未完成`}
         icon={<ListChecks size={16} />}
         onClick={() => {
           setWideCollapsed(false);
@@ -414,7 +441,7 @@ function GenericDock(props: { rows: readonly GuiRow[]; tree?: readonly WorkItemV
       >
         <span className={styles.badgeLabel ?? ''}>{DOCK_HEADING}</span>
         <span className={styles.badgeCount ?? ''} data-active-dock-count="">
-          {items.length}
+          {pendingCount}
         </span>
       </Button>
     );
@@ -459,6 +486,15 @@ function GenericDock(props: { rows: readonly GuiRow[]; tree?: readonly WorkItemV
           />
         ))}
       </ul>
+      {/*
+       * **后台进程那一节**。两种形态挂的是同一个组件（团队形态在
+       * `TeamActivityPanel` 里挂同一份），不是各写一份渲染——两处各写一份的后果不是
+       * 报错，是其中一份哪天被改好了而另一份没有（`dock-shell.ts` 的文件头记着上
+       * 一次）。两种形态互斥，因此同一条进程在一屏里不会出现两次。
+       */}
+      {props.background === undefined ? null : (
+        <BackgroundProcessList view={props.background.view} onStop={props.background.stop} />
+      )}
     </aside>
   );
 }
@@ -497,6 +533,14 @@ export function ActiveDock(props: {
   summon?: SummonPort | undefined;
   /** 黑板：未读数由它与游标算出来（`unreadCountOf`），面板不重算一遍。 */
   board?: TeamBoardData | undefined;
+  /**
+   * 后台进程那一节的内容与「停止」。**不给即那一节不存在**——与 `preview.seam`
+   * 那条样板同向：接不上的结果是明确的少一块，不是一个点了没反应的按钮。
+   *
+   * 它**递给两种形态**，因为那一节与"这一段带不带团队"毫无关系：一条 `pnpm dev`
+   * 不因为召唤了一个专家团就变成另一件事。
+   */
+  background?: BackgroundProcessPort | undefined;
 }) {
   const given = props.tree ?? NO_TREE;
   const tree = useMemo(() => conversationWorkTreeOf(props.rows, given), [props.rows, given]);
@@ -507,8 +551,15 @@ export function ActiveDock(props: {
         card={team}
         tree={tree}
         {...(props.board === undefined ? {} : { board: props.board })}
+        {...(props.background === undefined ? {} : { background: props.background })}
       />
     );
   }
-  return <GenericDock rows={props.rows} tree={tree} />;
+  return (
+    <GenericDock
+      rows={props.rows}
+      tree={tree}
+      {...(props.background === undefined ? {} : { background: props.background })}
+    />
+  );
 }

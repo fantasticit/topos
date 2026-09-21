@@ -467,6 +467,35 @@
   min-width: 132px;
 }
 
+/*
+ * 「壁纸叠加」那两行的右侧：滑块 + 读数。
+ *
+ * **读数与滑块并排，不走 tooltip**：tooltip 只在拖动时出现，而这一节的用处之一就是
+ * 一眼看完上次调到哪儿。读数那一格给固定宽度——数字在 0% 与 100% 之间变，宽度跟着变
+ * 的话滑块会随着拖动左右抖。
+ */
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 1 320px;
+  max-width: 320px;
+}
+
+.sliderTrack {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.sliderValue {
+  flex: 0 0 auto;
+  min-width: 40px;
+  text-align: right;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.55);
+}
+
 /* 窄到一行放不下两栏时改成上下两段——硬挤的下场是说明被压成四五行。 */
 @container (max-width: 520px) {
   .field {
@@ -476,6 +505,12 @@
   }
 
   .fieldInput {
+    max-width: none;
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  .slider {
     max-width: none;
     flex: 1 1 auto;
     width: 100%;

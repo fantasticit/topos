@@ -1,7 +1,7 @@
 import { shortcutMatches, type AppShortcuts } from '@/features/preferences/model/index.js';
 import { byRecency } from '@/shared/lib/recency.js';
+import { appMessage } from '@/shared/ui/app-statics.js';
 import { openOverlayCount } from '@/shared/ui/overlay-registry.js';
-import { message } from 'antd';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   registerWindowShortcut,
@@ -71,7 +71,7 @@ export function useAppShortcuts(props: {
   const { state } = props;
   useEffect(() => {
     void registerWindowShortcut(state.appShortcuts.toggleWindow).catch((error: Error) => {
-      void message.error(error.message);
+      void appMessage().error(error.message);
     });
   }, [state.appShortcuts.toggleWindow]);
   /*
@@ -120,7 +120,7 @@ function handleShortcut(event: KeyboardEvent, props: ShortcutProps): void {
     },
     toggleFullscreen: () => {
       void toggleFullscreen().catch(() => {
-        void message.error('无法切换全屏，请使用窗口菜单重试。');
+        void appMessage().error('无法切换全屏，请使用窗口菜单重试。');
       });
     },
   };

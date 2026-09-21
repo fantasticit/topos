@@ -15,6 +15,22 @@
  * 一个进程 id。跟着方言改名只会让白名单、专家配置、界面标签各多一组分支，换不来任何
  * 一处更正确的行为。
  *
+ * ## 正文同时走进度通道
+ *
+ * **这两个工具的返回正文还要原样发一份到 `context.progress`**（协议 `tool.progress`）。
+ * 理由是结构性的，不是为了好看：`tool.finished` 按定义不带输出（`protocol/events.ts`
+ * 那份注释逐字写着"结果落在会话日志的 `tool.result` 里，不上帧流"），于是**工具结果
+ * 上屏的唯一载体就是 `tool.progress`**——而在此之前全仓只有前台命令工具在发它。
+ * 后果是用户展开界面上那张「查看后台进程」的卡片，看到的只有入参 `{"id":"bg_2"}`，
+ * 而"这条进程在跑什么命令"就写在返回正文的第一行里。
+ *
+ * **发出去的是同一个字符串，不是第二份**（见 {@link deliver}）：本仓骨架约束里那条
+ * 「模型可见即已记录、投影不得凭空拼接」要求的正是这个——界面画的那行命令必须就是
+ * 模型读到的那行，而不是界面按自己的理解拼出来的。
+ *
+ * **失败那一档不发**：失败原因走 `tool.finished` 的 `error`，界面已经有一处摆它
+ * （`ProcessCard` 的 `FailureReason`）；再发一遍等于同一句话在同一张卡上出现两次。
+ *
  * ## 输出不在这里截断
  *
  * 与所有工具同规矩：**一律返回全文**，超阈时改写成预览是 `tools.post-execute` 上那条
@@ -27,7 +43,14 @@ import type {
   BackgroundReadResult,
   BackgroundSnapshot,
 } from './background.js';
-import { stringField, toolFailure, type Tool, type ToolInputSchema } from './types.js';
+import {
+  stringField,
+  toolFailure,
+  type Tool,
+  type ToolContext,
+  type ToolInputSchema,
+  type ToolResult,
+} from './types.js';
 
 const ID_HINT = '后台进程 id（启动那次调用返回的 bg_ 开头的那串）。';
 
@@ -81,6 +104,20 @@ function bodyOf(read: BackgroundReadResult): string {
   return sections.join('\n');
 }
 
+/**
+ * 成功那一档：把**要返回给模型的那个 `output`** 原样发一份到进度通道，再把它交出去。
+ *
+ * 两处读的是同一个局部变量，因此不可能漂移——写成"通道发 A、返回 B"的话，屏幕上那行
+ * 命令与模型读到的那行会在某次改动之后悄悄分家，而没有任何一处会报错。
+ *
+ * 通道**可缺省**（宿主不看进度时压根不注入）且**契约上不抛错**，所以这里用可选调用，
+ * 不加任何兜底——加了反而会把"宿主的出口炸了"这件事吞掉。
+ */
+function deliver(context: ToolContext, result: ToolResult & { output: string }): ToolResult {
+  context.progress?.(result.output);
+  return result;
+}
+
 function missing(id: string): ReturnType<typeof toolFailure> {
   return toolFailure(
     'invalid-input',
@@ -94,24 +131,29 @@ function outputTool(background: BackgroundProcesses): Tool {
       '读一条后台进程自上次读取以来的新增输出与它此刻的状态；不给 id 就列出本会话上的全部后台进程。',
     inputSchema: OUTPUT_SCHEMA,
     name: 'BackgroundOutput',
-    execute(input: unknown) {
+    execute(input: unknown, context: ToolContext) {
       const id = stringField(input, 'id');
       if (id === undefined || id === '') {
         const listed = background.list();
-        return Promise.resolve({
-          ok: true,
-          output: listed.length === 0 ? '这条会话上没有后台进程。' : listed.map(lineOf).join('\n'),
-        });
+        return Promise.resolve(
+          deliver(context, {
+            ok: true,
+            output:
+              listed.length === 0 ? '这条会话上没有后台进程。' : listed.map(lineOf).join('\n'),
+          }),
+        );
       }
       const read = background.read(id);
       if (read === undefined) {
         return Promise.resolve(missing(id));
       }
-      return Promise.resolve({
-        ok: true,
-        output: bodyOf(read),
-        ...(read.exitCode === undefined ? {} : { exitCode: read.exitCode }),
-      });
+      return Promise.resolve(
+        deliver(context, {
+          ok: true,
+          output: bodyOf(read),
+          ...(read.exitCode === undefined ? {} : { exitCode: read.exitCode }),
+        }),
+      );
     },
   };
 }
@@ -121,7 +163,7 @@ function killTool(background: BackgroundProcesses): Tool {
     description: '收走一条后台进程（连同它派生出去的整组进程）。',
     inputSchema: KILL_SCHEMA,
     name: 'BackgroundKill',
-    execute(input: unknown) {
+    execute(input: unknown, context: ToolContext) {
       const id = stringField(input, 'id');
       if (id === undefined || id === '') {
         return Promise.resolve(toolFailure('invalid-input', 'id 必须是非空字符串。'));
@@ -130,7 +172,7 @@ function killTool(background: BackgroundProcesses): Tool {
       if (killed === undefined) {
         return Promise.resolve(missing(id));
       }
-      return Promise.resolve({ ok: true, output: lineOf(killed) });
+      return Promise.resolve(deliver(context, { ok: true, output: lineOf(killed) }));
     },
   };
 }

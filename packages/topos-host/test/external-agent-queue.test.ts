@@ -10,6 +10,8 @@
  * 上，外部那一句照发）、不该认领的认领了（普通会话的队列操作被一句 not-found 顶回去）。
  * 所以这里的断言一律落在**账本上**——外部任务的队变没变、宿主那张表动没动。
  */
+import path from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
 import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import { ToposHost } from '@/host.js';
@@ -96,6 +98,33 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
      */
     expect(host.sessions.queueOf('external')).toEqual([]);
 
+    const owner = await externalRuntimeFor(host).openSession('workspace', 'external');
+    const source = path.join(owner.workspace.scope.root, 'uploads', 'input.txt');
+    await mkdir(path.dirname(source), { recursive: true });
+    await writeFile(source, '队列编辑后的文件');
+    const editedSource = '参考 @file{uploads/input.txt|input.txt} 完成检查';
+    expect(
+      resultOf(
+        await queueControl(host, 'session.queue.edit.start', {
+          sessionId: 'external',
+          id: queued[0]!.id,
+        }),
+      ),
+    ).toEqual({ ok: true });
+    expect(
+      resultOf(
+        await queueControl(host, 'session.queue.update', {
+          sessionId: 'external',
+          id: queued[0]!.id,
+          text: editedSource,
+        }),
+      ),
+    ).toEqual({ ok: true });
+    const edited = (await manager.repository.list('external'))[0]!.queue[0]!;
+    expect(edited.sourceText).toBe(editedSource);
+    expect(edited.text).not.toContain('@file{');
+    expect(edited.text).toContain('input.txt');
+
     /*
      * **重新连上来时界面看到的那一份队列，来自外部任务。**
      *
@@ -103,7 +132,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
      * 而那两句话仍会依次发给外部 Agent——用户看不到自己排了什么。
      */
     const sink = queueSink(host, 'external');
-    await pollExternal(() => queuedTextsOf(sink)).toEqual(['第二句', '第三句']);
+    await pollExternal(() => queuedTextsOf(sink)).toEqual([editedSource, '第三句']);
 
     // 改序按 id 认领：用户按下按钮时看到的下标随时可能已经指向别人。
     expect(
@@ -116,7 +145,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
     ).toEqual({ ok: true });
     await pollExternal(async () =>
       (await manager.repository.list('external'))[0]?.queue.map((item) => item.text),
-    ).toEqual(['第三句', '第二句']);
+    ).toEqual(['第三句', edited.text]);
 
     // 撤掉一句，改的仍是外部那张队。
     expect(
@@ -129,7 +158,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
     ).toEqual({ ok: true });
     await pollExternal(async () =>
       (await manager.repository.list('external'))[0]?.queue.map((item) => item.text),
-    ).toEqual(['第二句']);
+    ).toEqual([edited.text]);
     expect(host.sessions.queueOf('external')).toEqual([]);
 
     // 认不出的队列动作要当场拒绝，不能当成某个近似的动作去改队。

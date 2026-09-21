@@ -100,6 +100,7 @@ export async function executeInstruction(
   if (signal.aborted) {
     result = { ...result, status: 'cancelled' };
   }
+  result = withFailureReason(result, reportedError);
   // 执行器统一收束：启动/目录异常和取消竞态也必须结束实时消息。
   if (result.error !== undefined && result.error !== reportedError) {
     await emit({ kind: 'error', message: result.error });
@@ -110,6 +111,21 @@ export async function executeInstruction(
   const text =
     output.join('') + (outputLength >= 1024 * 1024 ? '\n输出过长，完整内容见任务日志。' : '');
   await finishWithNotification(context, current, instruction, result, text, promotion());
+}
+
+function withFailureReason(
+  result: ProviderResult,
+  reportedError: string | undefined,
+): ProviderResult {
+  if (result.status !== 'failed' || result.error?.trim()) {
+    return result;
+  }
+  return {
+    ...result,
+    error:
+      reportedError?.trim() ||
+      '外部程序执行失败，但未提供具体原因。请检查程序版本与登录状态后重试。',
+  };
 }
 
 async function finishWithNotification(

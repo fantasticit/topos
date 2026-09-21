@@ -1,8 +1,7 @@
 import { libraryTaskHandler } from '@/app/composition/compose-library-task.js';
 import { WorkspaceHeader } from './AssistantWorkbar.js';
 import { AppComposerDock } from './AppComposerDock.js';
-import { PluginSurfaceIcon } from '@/app/shell/PluginSurfaceIcon.js';
-import { activePluginSurfaces } from '@/app/routing/plugin-surfaces.js';
+import { usePluginNav } from '@/app/bootstrap/use-plugin-nav.js';
 import { useWorkspaceSelection } from './use-workspace-selection.js';
 import { appearanceSnapshotOf, useWorkspaceAppearance } from './use-workspace-appearance.js';
 import { useExternalWorkflow, lastExternalInputOf } from './use-external-workflow.js';
@@ -102,9 +101,7 @@ const STARTUP_CURTAIN_DELAY_MS = 200;
  */
 const NO_WORKSPACES = [] as const;
 
-function initialStateOr(initial: AppProps['initial']) {
-  return initial ?? initialState();
-}
+const initialStateOr = (initial: AppProps['initial']) => initial ?? initialState();
 
 export function AppWorkspace(props: AppProps) {
   // 初始值走惰性那一档：写成实参的话它每帧都求值一遍（含一次存储读取），再被丢掉。
@@ -193,6 +190,7 @@ export function AppWorkspace(props: AppProps) {
   }, []);
   useAppearanceSync(preferenceService, appearanceSnapshotOf(state), dispatch, appearanceFailed);
   const { wallpaper, surface } = useWorkspaceAppearance(state);
+  const pluginNav = usePluginNav(live.capabilities, live.bootstrapped, state.scheme);
   const sessions = titledSessions(
     live.connected ? live.sessions : state.sessions,
     live.transcripts,
@@ -396,7 +394,8 @@ export function AppWorkspace(props: AppProps) {
     handleSaveName,
   } = createWorkspaceCommands({
     bridge,
-    state,
+    state: { ...state, sessions: live.connected ? live.sessions : state.sessions },
+    transcripts: live.transcripts,
     current,
     workspaces: live.workspaces,
     dispatch,
@@ -478,11 +477,8 @@ export function AppWorkspace(props: AppProps) {
           onDismissSidebar={() => navigation.setCompactSidebarOpen(false)}
           sidebar={
             <AppSidebar
-              additionalNav={activePluginSurfaces(live.capabilities).map(({ id, title, icon }) => ({
-                id,
-                title,
-                icon: <PluginSurfaceIcon name={icon} />,
-              }))}
+              additionalNav={pluginNav}
+              loading={!live.bootstrapped}
               state={navigation.sidebarState}
               dispatch={dispatch}
               workspaces={workspaces}
@@ -560,6 +556,7 @@ export function AppWorkspace(props: AppProps) {
             library={library}
             libraryOmitted={libraryOmitted}
             board={live.board}
+            conversationService={conversationService}
             onRetrieve={handleRetrieve}
             onThumbnail={handleThumbnail}
             {...subagentLog}
@@ -654,13 +651,11 @@ export function AppWorkspace(props: AppProps) {
                 mcp={mcp}
                 connectors={connectors}
                 dispatch={dispatch}
-                teams={live.teams}
                 summon={summon}
                 dormantSkills={dormantSkills}
                 onSummonTask={summonTask}
                 onSubmitCollaboration={collaborationTask}
                 assets={assets}
-                workspaceFiles={workspaceFiles}
                 state={{ ...state, sessions }}
                 bridge={bridge}
                 {...composeHandlers}

@@ -244,6 +244,8 @@ export function serializeTeamConfig(config: TeamConfig): string {
     ...displayLine('displayDescription', config.displayDescription, name),
     ...displayLine('avatar', config.avatar, name),
     ...textListLine('tags', config.tags, name),
+    // 「试试这样问我」与 `tags` 同形：同一条逗号分隔，同一条空表当场拒。
+    ...textListLine('quickPrompts', config.quickPrompts, name),
     ...displayLine('category', config.category, name),
     '---',
     '',

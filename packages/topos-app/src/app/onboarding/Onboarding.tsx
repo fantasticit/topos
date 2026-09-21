@@ -80,7 +80,7 @@ export function Onboarding(props: {
           />
         </div>
         {step === 'model' && props.onExternalAgent ? (
-          <Button onClick={props.onExternalAgent}>使用外部 Agent</Button>
+          <Button onClick={props.onExternalAgent}>使用 Agent 运行时</Button>
         ) : null}
         {skippableOf(step) ? (
           <Button

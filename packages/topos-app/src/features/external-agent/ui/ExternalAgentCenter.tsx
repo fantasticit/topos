@@ -58,7 +58,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
     <section className={styles.center}>
       <header className={styles.centerHeading}>
         {/*
-         * **这里不再重复一遍标题。** 这一屏只从「插件 → 外部 Agent」那个页签进得来，
+         * **这里不再重复一遍标题。** 这一屏只从「插件 → Agent 运行时」那个页签进得来，
          * 页签上已经写着同一个名字；正文顶上再摆一个 h2 是同一份内容在同一时刻
          * 出现两次（`rules/ux-design-principles.md` §4.1）。
          * 可访问名由页签面板承担，这里只留那句说明。
@@ -84,7 +84,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
           <Button
             type="text"
             className={styles.iconButton ?? ''}
-            aria-label="外部 Agent 使用说明"
+            aria-label="Agent 运行时使用说明"
             aria-expanded={helpOpen}
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
@@ -113,7 +113,7 @@ export function ExternalAgentCenter(props: { port: ExternalAgentPort }) {
         ))}
       </div>
       {profiles.length === 0 && !error ? (
-        <p>暂无外部 Agent 档案。可恢复内置档案后指定程序路径。</p>
+        <p>暂无 Agent 运行时档案。可恢复内置档案后指定程序路径。</p>
       ) : null}
       <div className={styles.actions}>
         {(['codex', 'claude', 'antigravity', 'gemini'] as const)
@@ -182,7 +182,7 @@ function ProfileCard(props: {
   };
   const guide = EXTERNAL_PROVIDER_GUIDES[profile.provider];
   const update = (next: ExternalProfile) => {
-    if (next.command !== profile.command) {
+    if (next.command !== profile.command || next.model !== profile.model) {
       setAvailability(undefined);
     }
     setSaved(false);

@@ -14,10 +14,7 @@ import {
   disposeExternalPool,
   sessionCacheKey,
   createDirectSubmitter,
-  createCodexAdapter,
-  createClaudeAdapter,
-  createGeminiAdapter,
-  createAntigravityAdapter,
+  createExternalAdapters,
   readExternalConfig,
   checkExternalProfile,
   type ProcessSupervisor,
@@ -62,12 +59,7 @@ export function createCliExternalRuntime(
       supervisor,
       env: cleanEnv,
     }),
-    adapters: {
-      codex: createCodexAdapter(supervisor, cleanEnv),
-      claude: createClaudeAdapter(supervisor, cleanEnv),
-      gemini: createGeminiAdapter(supervisor, cleanEnv),
-      antigravity: createAntigravityAdapter(supervisor, cleanEnv),
-    },
+    adapters: createExternalAdapters(supervisor, cleanEnv),
     openSession: open,
     bridgeFactory: (handler) => openConfiguredMessageBridge(handler, cleanEnv),
     authorizeHandoff: handoffAuthorizers.authorize,
@@ -135,7 +127,7 @@ function profileQueries(
     async check(id: string) {
       const profile = (await profiles()).find((item) => item.id === id);
       if (profile === undefined) {
-        throw new Error('找不到指定的外部 Agent 档案。');
+        throw new Error('找不到指定的 Agent 运行时档案。');
       }
       return checkExternalProfile(profile, supervisor, env, home);
     },

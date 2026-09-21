@@ -48,7 +48,7 @@ function parse(argv: readonly string[]): ExternalArgs {
     result = taskArgs(action, id, take);
   } else {
     throw new Error(
-      '外部 Agent 命令支持 list、upsert、remove、check、tasks、inspect、logs、diff、merge、cancel。',
+      'Agent 运行时命令支持 list、upsert、remove、check、tasks、inspect、logs、diff、merge、cancel。',
     );
   }
   if (values.size > 0) {

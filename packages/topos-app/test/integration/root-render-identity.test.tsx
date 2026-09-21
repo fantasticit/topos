@@ -13,7 +13,7 @@ import { applyEnvelope, emptyLive, upsertSession } from '@/app/composition/live-
 import { titledSessions } from '@/features/conversation/model/session-title.js';
 import { createFakeHost } from '../fake-host.js';
 
-const referenceFiles = vi.hoisted(() => ({ count: 0, composer: 0 }));
+const referenceFiles = vi.hoisted(() => ({ composer: 0 }));
 
 vi.mock('@/features/conversation/model/composer/composer-files.js', async (importOriginal) => {
   const actual =
@@ -25,18 +25,6 @@ vi.mock('@/features/conversation/model/composer/composer-files.js', async (impor
     composerFilesOf: (...args: Parameters<typeof actual.composerFilesOf>) => {
       referenceFiles.composer += 1;
       return actual.composerFilesOf(...args);
-    },
-  };
-});
-
-vi.mock('@/app/composition/surface-reference-files.js', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('@/app/composition/surface-reference-files.js')>();
-  return {
-    ...actual,
-    surfaceReferenceFilesOf: (...args: Parameters<typeof actual.surfaceReferenceFilesOf>) => {
-      referenceFiles.count += 1;
-      return actual.surfaceReferenceFilesOf(...args);
     },
   };
 });
@@ -93,7 +81,11 @@ it('会话清单与各条标题都没变时，派生出来的还是上一份数�
   expect(titledSessions(sessions, {})).toBe(first);
 });
 
-it('插件页的文件候选不随每一帧重算——三页各算一遍更是白做', async () => {
+/**
+ * **这条从前还数插件页那一份文件候选。** 那一份的唯一消费者是「项目群聊」的输入区，
+ * 那一屏撤了之后它一并撤了（`topos-agent-ia` D4），于是这里只剩输入区这一份。
+ */
+it('输入区的文件候选不随每一帧重算', async () => {
   const host = createFakeHost();
   render(<App bridge={host} />);
   await waitFor(() => expect(document.querySelector('[data-sidebar="true"]')).not.toBeNull());
@@ -101,14 +93,12 @@ it('插件页的文件候选不随每一帧重算——三页各算一遍更是�
   act(() => {
     host.emit({ type: 'frame', sessionId: 's9', frame: delta(1) } as never);
   });
-  referenceFiles.count = 0;
   referenceFiles.composer = 0;
   for (let seq = 2; seq <= 6; seq += 1) {
     act(() => {
       host.emit({ type: 'frame', sessionId: 's9', frame: delta(seq) } as never);
     });
   }
-  expect(referenceFiles.count).toBe(0);
-  // 输入区那一份候选同理：它随根组件每帧重渲，文件与产物表都没变。
+  // 它随根组件每帧重渲，而文件与产物表都没变。
   expect(referenceFiles.composer).toBe(0);
 });

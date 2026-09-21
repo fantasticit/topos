@@ -1,7 +1,8 @@
+import { forgetWorkspaceAvatars } from '@topos/ui/features/skill-catalog/model/summon-catalog.js';
 import type { HostBridge } from '@topos/ui/rpc.js';
 
 import type { AgentProfile } from '../agent-profile.js';
-import type { CollaborationService, LocalAgentView, TeamDraft } from './model.js';
+import type { CollaborationService, TeamDraft } from './model.js';
 
 function recordOf(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
@@ -23,15 +24,16 @@ export function createCollaborationService(bridge: HostBridge | undefined): Coll
     async listAgents(workspaceId) {
       return profilesOf(await call('agent.list', { workspaceId }));
     },
-    async saveAgent(workspaceId, profile) {
-      await call('agent.save', { workspaceId, profile });
+    async saveAgent(workspaceId, profile, avatar) {
+      await call('agent.save', {
+        workspaceId,
+        profile,
+        ...(avatar === undefined ? {} : { avatar }),
+      });
+      forgetWorkspaceAvatars(workspaceId);
     },
     async removeAgent(workspaceId, id) {
       await call('agent.remove', { workspaceId, id });
-    },
-    async discoverLocal(workspaceId) {
-      const candidates = recordOf(await call('agent.local.discover', { workspaceId })).candidates;
-      return Array.isArray(candidates) ? (candidates as LocalAgentView[]) : [];
     },
     async probeRemote(workspaceId, agentCardUrl, bearerTokenEnv) {
       return recordOf(
@@ -42,8 +44,13 @@ export function createCollaborationService(bridge: HostBridge | undefined): Coll
         }),
       ) as unknown as Awaited<ReturnType<CollaborationService['probeRemote']>>;
     },
-    async saveTeam(workspaceId, draft: TeamDraft) {
-      await call('team.save', { workspaceId, config: draft });
+    async saveTeam(workspaceId, draft: TeamDraft, avatar) {
+      await call('team.save', {
+        workspaceId,
+        config: draft,
+        ...(avatar === undefined ? {} : { avatar }),
+      });
+      forgetWorkspaceAvatars(workspaceId);
     },
     async readTeam(workspaceId, name) {
       const config = recordOf(await call('team.read', { workspaceId, name })).config;

@@ -42,7 +42,12 @@ export const PRIVATE_DIRECTORY_MODE = 0o700;
  */
 export async function writeFileAtomic(
   file: string,
-  contents: string,
+  /*
+   * **字符串按 utf8 写，字节原样写。** 此前这一格只收 `string`，而真要写图片时
+   * 传一个 Buffer 进来运行期碰巧是对的（Node 对 Buffer 忽略编码参数），类型上却是错的
+   * ——那种"测不出来的错"正是这一格该说清楚的。判断写在下面那一句里，不靠调用方记得。
+   */
+  contents: string | Uint8Array,
   mode = PRIVATE_FILE_MODE,
 ): Promise<void> {
   await mkdir(path.dirname(file), { recursive: true, mode: PRIVATE_DIRECTORY_MODE });
@@ -50,7 +55,7 @@ export async function writeFileAtomic(
   try {
     const handle = await open(temporary, 'w', mode);
     try {
-      await handle.writeFile(contents, 'utf8');
+      await handle.writeFile(contents, typeof contents === 'string' ? 'utf8' : null);
       await handle.sync();
     } finally {
       await handle.close();

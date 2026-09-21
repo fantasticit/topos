@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseAgentProfile, serializeAgentProfile } from '@/agent-profile.js';
+import {
+  LOCAL_AGENT_PROVIDERS,
+  parseAgentProfile,
+  serializeAgentProfile,
+} from '@/agent-profile.js';
 
 describe('Agent 档案', () => {
   it('往返保留角色说明与本机运行方式', () => {
@@ -14,7 +18,7 @@ describe('Agent 档案', () => {
         tools: ['Read', 'Bash'],
         runtime: {
           kind: 'local-cli',
-          provider: 'claude-code',
+          provider: 'claude',
           command: '/opt/bin/claude',
           version: '2.1.0',
         },
@@ -114,7 +118,7 @@ describe('工作目录', () => {
     tools: [],
     writable: true,
   };
-  const local = { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' };
+  const local = { kind: 'local-cli', provider: 'claude', command: '/opt/bin/claude' };
 
   it('绝对路径往返保留', () => {
     const profile = parseAgentProfile(
@@ -166,7 +170,7 @@ describe('本机执行档位', () => {
     tools: [],
     writable: true,
   };
-  const local = { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' };
+  const local = { kind: 'local-cli', provider: 'claude', command: '/opt/bin/claude' };
 
   it('往返保留', () => {
     const profile = parseAgentProfile(
@@ -218,7 +222,7 @@ describe('额外可访问目录', () => {
     tools: [],
     writable: true,
   };
-  const local = { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' };
+  const local = { kind: 'local-cli', provider: 'claude', command: '/opt/bin/claude' };
 
   it('多个绝对路径往返保留', () => {
     const profile = parseAgentProfile(
@@ -303,5 +307,127 @@ describe('本机 Agent 的第三家', () => {
         'x',
       ),
     ).toThrow(/copilot/);
+  });
+});
+
+/**
+ * **词表与「Agent 运行时」那一档逐字相同**（`topos-agent-runtime` D1 / D2）。
+ *
+ * 从前这里写的是 `claude-code`（产品名），而执行的那一侧（`@topos/plugin-external-agent`）
+ * 写的是 `claude`（厂商名），宿主里为此养着一张映射表；`antigravity` 则只有执行那一侧有。
+ * 同一个东西两个名字、且一边多一家，结果是「支持哪几家」有两个答案。
+ *
+ * **不跨包 import 去对表**：那会把 `team → external-agent` 这条横向依赖引进来，而
+ * CLAUDE.md 只认三条，它不在其中。这里钉死字面量，两边一起改才过得去。
+ */
+describe('本机运行时词表', () => {
+  it('四家，与外部 Agent 那一侧同名', () => {
+    expect([...LOCAL_AGENT_PROVIDERS]).toEqual(['claude', 'codex', 'gemini', 'antigravity']);
+  });
+
+  it.each(['claude', 'codex', 'gemini', 'antigravity'])('%s 的档案解析得出来', (provider) => {
+    const profile = parseAgentProfile(
+      JSON.stringify({
+        id: 'runner',
+        displayName: '执行者',
+        description: '按工作项执行',
+        instructions: '按工作项执行',
+        expert: 'runner',
+        tools: [],
+        writable: true,
+        runtime: { kind: 'local-cli', provider, command: `/opt/bin/${provider}` },
+      }),
+      'runner',
+    );
+
+    expect(profile.runtime).toEqual({
+      kind: 'local-cli',
+      provider,
+      command: `/opt/bin/${provider}`,
+    });
+  });
+
+  it('旧名 claude-code 不再受支持，且不悄悄迁移', () => {
+    expect(() =>
+      parseAgentProfile(
+        JSON.stringify({
+          id: 'runner',
+          displayName: '执行者',
+          description: '按工作项执行',
+          instructions: '按工作项执行',
+          expert: 'runner',
+          tools: [],
+          writable: true,
+          runtime: { kind: 'local-cli', provider: 'claude-code', command: '/opt/bin/claude' },
+        }),
+        'runner',
+      ),
+    ).toThrow(/claude-code/);
+  });
+});
+
+/**
+ * **身份那三格**（`topos-agent-identity` D1）。
+ *
+ * 随仓那几位在「/」目录里有头像、擅长领域与「试试这样问我」，自建的一格都没有——
+ * 而用户要的是"自建与随仓是同一种东西的两个来源"，不是两档待遇。
+ *
+ * 判的是**留空时盘上不多出键**，不是"读出来是 undefined"：后者对
+ * `{"tags": []}` 和"根本没写"给同一个答案，而这两者在盘上是看得见的区别。
+ */
+describe('身份那三格', () => {
+  const base = {
+    id: 'backend-architect',
+    displayName: '后端架构师',
+    description: '设计后端架构',
+    instructions: '先看现状再动手。',
+    expert: 'backend-architect',
+    tools: [],
+    writable: false,
+    runtime: { kind: 'topos' },
+  };
+
+  it('三格往返保留', () => {
+    const profile = parseAgentProfile(
+      JSON.stringify({
+        ...base,
+        avatar: 'avatars/backend-architect.png',
+        tags: ['后端架构', '微服务'],
+        quickPrompts: ['优化数据库架构和查询性能'],
+      }),
+      'backend-architect',
+    );
+
+    expect(profile.avatar).toBe('avatars/backend-architect.png');
+    expect(profile.tags).toEqual(['后端架构', '微服务']);
+    expect(profile.quickPrompts).toEqual(['优化数据库架构和查询性能']);
+  });
+
+  it('留空时序列化出来的档案里没有这三个键', () => {
+    const written = serializeAgentProfile(parseAgentProfile(JSON.stringify(base), base.id));
+
+    for (const key of ['avatar', 'tags', 'quickPrompts']) {
+      expect(Object.keys(JSON.parse(written) as object)).not.toContain(key);
+    }
+  });
+
+  /*
+   * 空表与"没写过"在盘上不该是两件事：交一份空表上去，下一次读出来就多了两行空的，
+   * 而界面按长度决定画不画那一节——于是屏幕上会出现一个空的「擅长领域」标题。
+   */
+  it('给了空表也不写进盘', () => {
+    const written = serializeAgentProfile(
+      parseAgentProfile(JSON.stringify({ ...base, tags: [], quickPrompts: [] }), base.id),
+    );
+
+    expect(Object.keys(JSON.parse(written) as object)).not.toContain('tags');
+    expect(Object.keys(JSON.parse(written) as object)).not.toContain('quickPrompts');
+  });
+
+  /* 头像是一条相对路径，不是任人写的字符串：它会被拼进工作区里去读文件。 */
+  it('头像路径不许越出 avatars/ 那一层', () => {
+    for (const bad of ['../../etc/passwd', '/etc/passwd', 'avatars/../../x.png']) {
+      expect(() => parseAgentProfile(JSON.stringify({ ...base, avatar: bad }), base.id)).toThrow();
+    }
   });
 });

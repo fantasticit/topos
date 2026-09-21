@@ -31,6 +31,16 @@ import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
  */
 const WORKSPACE = 'ws-demo';
 
+/**
+ * 一张 2×2 的 PNG 与一段 Markdown，两者都写成 base64 常量。
+ *
+ * **不往仓里塞二进制，也不联网**：这一页要的只是"取件口答得上来"，图本身长什么样
+ * 与它要演的那几件事（棚子排几格、卡片右侧那枚图标在哪条中线上）毫无关系。
+ */
+const PREVIEW_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAACZgbYnAAAAFklEQVQIHWNkYGD4z8DAwMgABYNHAAAeagIDG3H0gAAAAABJRU5ErkJggg==';
+const PREVIEW_MD = 'IyDku4rml6Xpl7LnrJQKCuS4gOihjOato+aWh+OAgg==';
+
 /** `?team=1`：这一段带着一个团，右侧换成团队活动面板。 */
 const TEAM_MODE = new URLSearchParams(location.search).get('team') === '1';
 
@@ -77,6 +87,25 @@ function transcript(): TranscriptState {
       ],
     }),
     frame(8, { type: 'message.delta', text: '\n\n结论在上面那张表里。', channel: 'answer' }),
+    /*
+     * **三件产物：一份文档、两张图。**
+     *
+     * 这一段此前没有，于是这一页演不出产物卡与图片棚——而那两样恰恰是转录里
+     * 唯一带"右侧预览"入口的行。少了它们，输入坞与预览列的分栏、卡片右侧那枚
+     * 图标的对齐、图片灯箱的工具条，在验收台上一个都看不见。
+     */
+    frame(9, {
+      type: 'artifact.published',
+      artifact: { id: 'p1', name: '今日闲笔.md', bytes: 601 },
+    }),
+    frame(10, {
+      type: 'artifact.published',
+      artifact: { id: 'p2', name: '截图一.png', bytes: 12_345 },
+    }),
+    frame(11, {
+      type: 'artifact.published',
+      artifact: { id: 'p3', name: '截图二.png', bytes: 23_456 },
+    }),
   ];
   return frames.reduce(applyFrame, emptyTranscript());
 }
@@ -225,6 +254,25 @@ function previewBridge() {
      * 疏密、开关那一排）在验收台上一个都看不见，只能回到真机截图去判。
      * 卡片是这一页的主体，主体演不出来的验收台不算验收台。
      */
+    /*
+     * **取件口那两条也要答**：缩略图答不上来，图片产物会退回内嵌文件行（那是刻意的
+     * 降级，但这一页要看的是接上之后的样子）；原件答不上来，卡片展开是一片骨架。
+     */
+    'library.thumbnail': { state: 'ready', mediaType: 'image/png', bytes: PREVIEW_PNG },
+    'library.retrieve': { mediaType: 'text/markdown', bytes: PREVIEW_MD },
+    /* 上下文用量那个浮层：不答就只剩一圈空环，那一档的版式看不见。 */
+    'session.context-usage': {
+      estimatedTokens: 58_000,
+      limitTokens: 200_000,
+      limitSource: 'configured',
+      unsizedBlobs: 0,
+      parts: [
+        { kind: 'system', estimatedTokens: 12_000 },
+        { kind: 'conversation', estimatedTokens: 34_000 },
+        { kind: 'tools', estimatedTokens: 8000 },
+        { kind: 'injected', estimatedTokens: 4000 },
+      ],
+    },
     'capability.list': CAPABILITIES,
     'session.list': SESSIONS,
     'session.list-all': SESSIONS,

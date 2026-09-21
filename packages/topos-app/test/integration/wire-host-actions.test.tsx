@@ -41,6 +41,16 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
 function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost {
   const answers: Record<string, unknown> = {
     'workspace.list': [{ id: 'main', name: 'main' }],
+    /* 「智能体」那一屏由 `team` 这块能力点亮；不给这一行的话它整屏 `return null`。 */
+    'capability.list': [
+      {
+        id: 'team',
+        enabled: true,
+        selfEnabled: true,
+        requires: [],
+        packageName: '@topos/plugin-team',
+      },
+    ],
     'session.list-all': rows['session.list'] ?? [],
     ...rows,
   };
@@ -305,9 +315,11 @@ describe('几组能力接到了宿主上', () => {
       },
       'summon.remove': { id: 'designer', kind: 'expert', removed: true },
     });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'expert-skills' }} />);
-    await waitUntil(() => document.querySelector('[data-tab="summon-experts"]') !== null);
-    await user.click(document.querySelector('[data-tab="summon-experts"]')!);
+    /*
+     * 目录搬到了「智能体」页（`topos-agent-ia` 第 4 步），那一屏由 `team` 这块能力
+     * 点亮，缺省停在「Agent」档——因此这里不再点任何页签，直接等卡片。
+     */
+    render(<App bridge={host} initial={{ ...initialState(), route: 'agent-collaboration' }} />);
     await waitUntil(() => document.querySelector('[data-summon-remove="designer"]') !== null);
 
     await user.click(document.querySelector('[data-summon-remove="designer"]')!);

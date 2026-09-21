@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { AGENT_COLLABORATION_SURFACE } from '@topos/plugin-team/browser';
 import {
   createExternalAgentPort,
   useExternalTasks,
@@ -10,6 +11,7 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 import type { AppAction, AppState } from './app-state.js';
 import type { UiSession } from '@/features/conversation/model/index.js';
 import type { LiveAction } from './live-state.js';
+import { createLiveSession } from './app-flows.js';
 
 /** 新会话落位之后才预填 @；否则草稿会先被仍挂着的旧会话输入框消费。 */
 export async function prepareExternalTask(
@@ -67,7 +69,7 @@ export function useExternalWorkflow(input: {
     sessionId: input.state.currentSessionId,
     tasks: details.tasks,
     lastInput: input.lastInput,
-    onConfigure: () => input.dispatch({ type: 'route', route: 'external-agents' }),
+    onConfigure: () => input.dispatch({ type: 'route', route: AGENT_COLLABORATION_SURFACE.id }),
   });
   /*
    * **下面三样是渲染期要调的，身份只随任务表变。** 它们一路交给转录（`TranscriptPane`
@@ -127,7 +129,7 @@ export function useExternalWorkflow(input: {
           connected={connected}
           sessionId={sessionId ?? ''}
           onOpen={(next) => dispatch({ type: 'select-session', sessionId: next })}
-          onConfigure={() => dispatch({ type: 'route', route: 'external-agents' })}
+          onConfigure={() => dispatch({ type: 'route', route: AGENT_COLLABORATION_SURFACE.id })}
         />
       ) : null,
     [port, sessionId, workspaceId, connected, tasks, dispatch],
@@ -154,7 +156,17 @@ export function useExternalWorkflow(input: {
       port && enabled
         ? async () => {
             setExternalEntry(true);
-            await prepareExternalTask(input.onNativeNew, input.dispatch);
+            await prepareExternalTask(
+              () =>
+                createLiveSession(
+                  input.bridge,
+                  input.state.workspaceId,
+                  input.workspaces,
+                  input.dispatch,
+                  input.dispatchLive,
+                ),
+              input.dispatch,
+            );
           }
         : undefined,
     dialog: null,

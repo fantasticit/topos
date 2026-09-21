@@ -61,7 +61,7 @@ const MINIMAL: TeamConfig = {
 };
 
 /**
- * 展示面（`topos-expert-market` 第 7 步）：团队自己那五栏 + 每位成员那三栏。
+ * 展示面（`topos-expert-market` 第 7 步）：团队自己那六栏 + 每位成员那三栏。
  * **往返必须带得住它们**——写得出去、读不回来的字段，其现象是用户建了一支带头像
  * 带人名的队伍，下次打开只剩一串标识，而没有任何地方会报错。
  */
@@ -71,6 +71,7 @@ const DISPLAY: TeamConfig = {
   displayDescription: '帮你把一次变更看一遍',
   avatar: 'avatars/team.svg',
   tags: ['评审', '代码 质量'],
+  quickPrompts: ['帮我评审这次变更', '看看有没有阻断项'],
   category: 'engineering',
   members: [
     { name: '前端', expert: 'frontend-expert', displayName: '像素君', profession: 'UI工程师' },
@@ -89,14 +90,21 @@ describe('TeamConfig 的序列化', () => {
     expect(roundTrip(FULL)).toEqual(FULL);
   });
 
-  it('带展示面的团队，团队那五栏与每位成员的人名 / 职业 / 头像全都读得回来', () => {
+  it('带展示面的团队，团队那六栏与每位成员的人名 / 职业 / 头像全都读得回来', () => {
     expect(roundTrip(DISPLAY)).toEqual(DISPLAY);
   });
 
   it('展示面缺席时往返里不许长出来——它们各自的回退只在 display.ts 一处', () => {
     const back = roundTrip(MINIMAL);
 
-    for (const key of ['displayName', 'displayDescription', 'avatar', 'tags', 'category']) {
+    for (const key of [
+      'displayName',
+      'displayDescription',
+      'avatar',
+      'tags',
+      'quickPrompts',
+      'category',
+    ]) {
       expect(Object.hasOwn(back, key), key).toBe(false);
     }
     for (const key of ['displayName', 'profession', 'avatar']) {
@@ -112,6 +120,72 @@ describe('TeamConfig 的序列化', () => {
     expect(Object.hasOwn(back, 'skills')).toBe(false);
     expect(Object.hasOwn(back, 'workflows')).toBe(false);
     expect(Object.hasOwn(back.members[0] ?? {}, 'writable')).toBe(false);
+  });
+
+  /**
+   * **逐字节往返**：一份写在盘上的 `TEAM.md` 解析出来再写回去，与原文一个字节都不差。
+   *
+   * 逐字段相等（上面那两条）漏得掉一整类：字段读得回来，而写出去的那份与用户手里的
+   * 那份不同形——键的顺序换了、分隔符换了、多了一个空行。现象是用户改了一个字段，
+   * git 上却多出十行 diff，而没有任何一处会报错。
+   *
+   * 这条同时钉住「解析与序列化共用一份常量」（`grammar.ts` 的文件头）真的成立：
+   * 分隔符或键名在任何一侧漂一个字，这一条当场红。
+   */
+  it('一份写全展示面的 TEAM.md 原文，解析再写回去逐字节相同', () => {
+    const text = [
+      '---',
+      'name: review-team',
+      'description: 变更评审团',
+      'leader: tech-lead',
+      'skills: review-checklist, deploy',
+      'workflows: pr-review',
+      'displayName: 评审小组',
+      'displayDescription: 帮你把一次变更看一遍',
+      'avatar: avatars/team.svg',
+      'tags: 评审, 代码 质量',
+      'quickPrompts: 帮我评审这次变更, 看看有没有阻断项',
+      'category: engineering',
+      '---',
+      '',
+      '## 团章',
+      '',
+      '把一次变更评审到可以合并。',
+      '',
+      '## 成员',
+      '',
+      '- 前端: frontend-expert [人名: 像素君] [职业: UI工程师]',
+      '- 后端: backend-expert [可写]',
+      '',
+    ].join('\n');
+
+    expect(serializeTeamConfig(parseTeamConfig(text, 'review-team'))).toBe(text);
+  });
+
+  /**
+   * **不带这一格的旧 `TEAM.md` 一个字节都不变。** 仓里已有几份内置的就是这个形状，
+   * 缺席落成空表再写回去，git 上会凭空多出一行 `quickPrompts: `，而解析那一侧
+   * 当场拒它（「声明了却没给值」）——写得出去、读不回来。
+   */
+  it('不带 quickPrompts 的旧原文，写回去也不长出这一行', () => {
+    const text = [
+      '---',
+      'name: duo',
+      'description: 两个人',
+      'leader: planner',
+      '---',
+      '',
+      '## 团章',
+      '',
+      '把事情做完。',
+      '',
+      '## 成员',
+      '',
+      '- 干活的: implementer',
+      '',
+    ].join('\n');
+
+    expect(serializeTeamConfig(parseTeamConfig(text, 'duo'))).toBe(text);
   });
 
   it('多行团章保序，空行也在', () => {
@@ -190,6 +264,13 @@ describe('表达不出来的当场拒，不写一份召集不了的配置', () =
     const config: TeamConfig = { ...MINIMAL, charter: '### 目标\n\n把事做完' };
 
     expect(roundTrip(config).charter).toBe(config.charter);
+  });
+
+  it('quickPrompts 里有一句带逗号——逗号是这张表的分隔符，写出去会被劈成两条', () => {
+    expect(
+      caught(() => serializeTeamConfig({ ...MINIMAL, quickPrompts: ['帮我评审, 顺便看看阻断项'] }))
+        .code,
+    ).toBe('team-invalid');
   });
 
   it('描述里带换行——frontmatter 是一行一个键，换行会把它劈成两个键', () => {

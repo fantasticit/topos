@@ -92,6 +92,24 @@ function dataUrlOf(reply: unknown): string | null {
 }
 
 /** 仅供用例：把缓存清空，好让每条用例从同一个起点开始。 */
+/**
+ * 丢掉键以某个前缀打头的那几张。**给上传那条路用**。
+ *
+ * 缓存键是 `<id>/<path>`，而覆盖一张同格式的头像**路径一个字都不变**——键不变，
+ * `loadAvatar` 第一句就回旧的那份 data URL。现象是表单里换好了、目录卡上还是旧的，
+ * **同一位 Agent 同一时刻两张脸**，正是 `AgentAvatar` 那段文件头说要修的那个缺陷。
+ *
+ * **不清全表**：别的工作区、随应用提供的那些都还好好的，连坐会让整屏重新取一遍图。
+ */
+export function forgetAvatarsWithPrefix(prefix: string): void {
+  for (const key of [...cache.keys()]) {
+    if (key.startsWith(prefix)) {
+      cache.delete(key);
+      inflight.delete(key);
+    }
+  }
+}
+
 export function resetAvatarCache(): void {
   cache.clear();
   inflight.clear();

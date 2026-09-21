@@ -98,6 +98,12 @@
   color: hsl(var(--tone));
 }
 
+.avatar [data-agent-avatar] {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 .copy {
   min-width: 0;
   display: flex;
@@ -281,6 +287,24 @@
   color: hsl(var(--tone));
 }
 
+/*
+ * **没设头像时这一格画的是名字首字**（`topos-agent-identity` D5）。
+ *
+ * 三处槽各给一个字号，而不是让字跟着容器继承正文字号：槽是 40 / 48 / 28 三种见方，
+ * 同一个字号在最小那一只里贴边、在最大那一只里像一粒灰。字重比正文重一档，
+ * 因为它是一处标记而不是一句话。
+ *
+ * 选择器挂在 `[data-agent-avatar]` 这个**本仓自己声明的钩子**上，不是那个组件的类名
+ * ——类名是它的内部形态，而这一格是它对外的约定（`rules/ux-design-principles.md`
+ * §4.5：不要写依赖别人内部结构的选择器）。兜底图标那一支也会命中，而一个字号对
+ * 一枚 svg 不起作用。
+ */
+.cardAvatar [data-agent-avatar] {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 .cardProfession {
   display: block;
   font-size: var(--fs-sm);
@@ -351,6 +375,12 @@
   color: hsl(var(--tone));
 }
 
+.detailAvatar [data-agent-avatar] {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 .section {
   display: flex;
   flex-direction: column;
@@ -375,7 +405,6 @@
   width: 100%;
   text-align: left;
   padding: 8px 12px;
-  border: 1px solid hsl(var(--border));
   border-radius: var(--radius-control);
   background: transparent;
   color: hsl(var(--foreground) / 0.85);
@@ -391,6 +420,39 @@
   height: auto;
   min-width: 0;
   justify-content: flex-start;
+}
+
+/*
+ * **这几条建议得有一条自己的边，而它要从两条规则手里同时抢回来。**
+ *
+ * 用户报的是「壁纸档下它们和背景糊在一起，分不出是几条」。这里原先**写着**
+ * `border: 1px solid hsl(var(--border))`——它从来没上过屏：实测（图片主题夹具 +
+ * `getComputedStyle`）亮暗两档都是 `border-top-color: rgba(0, 0, 0, 0)`。
+ *
+ * 压住它的有两条，缺一条都修不好：
+ *
+ *  1. **本仓自己那条全局规则**：`ui-material.css` 的
+ *     `:root .ant-btn-text { border-color: transparent }`（**0-2-0**），原话是
+ *     「文本按钮不常驻一圈边」。CSS Module 里的 `.prompt` 只有 0-1-0，输给它。
+ *     那条规矩本身没错——这几条建议是它**有名有姓的例外**：它们是一份**列表**，
+ *     边界回答的是"这里到那里是一条"，不是给静止态加装饰。
+ *  2. **antd 的 text 变体**：`.ant-btn.ant-btn-variant-text` 把
+ *     `--ant-btn-border-color` 设成 `transparent`（0-2-0），而 `.ant-btn` 的
+ *     hover / active 各写一条 `border: … var(--ant-btn-border-color-hover|active)`
+ *     （0-4-0），那两格的缺省值就是 `var(--ant-btn-border-color)`。
+ *
+ * 所以这一条抬到 **0-3-0**，并且**两样一起写**：
+ *
+ *   - `--ant-btn-border-color` 是**唯一的那个色**。改它，hover 与 active 顺着 antd
+ *     自己的 `-hover` / `-active` 缺省值一起跟上，**一条状态选择器都不用写**。
+ *   - `border-color` 显式引用同一格，把静止态从上面第 1 条手里拿回来。
+ *
+ * 颜色取边界那一档通道 `--border`，不是任何强调色：补的是结构线，不是标记
+ * （`rules/ux-design-principles.md` 的「缺省态不摆标记」）。
+ */
+.prompt:global(.ant-btn.ant-btn-variant-text) {
+  --ant-btn-border-color: hsl(var(--border));
+  border-color: var(--ant-btn-border-color);
 }
 
 .prompt:hover {
@@ -448,5 +510,66 @@
 @media (prefers-reduced-motion: reduce) {
   .pickerPanel {
     box-shadow: none;
+  }
+}
+
+/*
+ * **卡上的编辑入口**（`topos-agent-squad-ux` UX-01 / D2）。
+ *
+ * 与删除那一枚同一排、排在它左边——破坏性的那一枚留在最外侧。露出与收起跟着
+ * `remove-control.module.css` 那一套走：精细指针设备上等用户明确关注卡片再露出，
+ * 触屏常显。
+ */
+.cardEdit {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+}
+
+.cardEdit[data-with-remove='true'] {
+  right: 42px;
+}
+
+.cardEditBtn:global(.ant-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity var(--motion);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardEditBtn:global(.ant-btn) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :global([data-summon-card]:hover) .cardEditBtn:global(.ant-btn),
+  :global([data-summon-card]:focus-within) .cardEditBtn:global(.ant-btn) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .cardEditBtn:global(.ant-btn) {
+    opacity: 1;
+    pointer-events: auto;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+:global(:root[data-input-pointer='coarse']) .cardEditBtn:global(.ant-btn) {
+  opacity: 1;
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+}
+
+/* 减少动态效果：**只停过渡，不改结果**——该露出的仍然露出，只是不补间。 */
+@media (prefers-reduced-motion: reduce) {
+  .cardEditBtn:global(.ant-btn) {
+    transition: none;
   }
 }

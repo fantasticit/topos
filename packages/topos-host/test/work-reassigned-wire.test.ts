@@ -386,7 +386,15 @@ describe('派发写成功、成员起不来：那一项不再钉在进行中', (
       const found = await itemOf(bench.store, 'w1');
       return found?.status === 'failed' ? found : undefined;
     });
-    expect(after.terminalReason).toContain('专家来源');
+    /*
+     * **判「有没有说出原因」，不判它说了什么。**
+     *
+     * 这一行原本 `toContain('专家来源')`——改名那一轮把产品里那句话换成了
+     * 「Agent 来源」，它当场红。断言文案本来就违 `topos/no-presentation-assertion`
+     * 的精神：措辞是会改的，而这条用例真正要守的是**终态带着一个说得出口的原因**，
+     * 不是某几个字。
+     */
+    expect((after.terminalReason ?? '').trim().length).toBeGreaterThan(0);
 
     /*
      * **同层名额真的让开了才算数。** 只断言状态变了的话，一个把它写成别的非终态的

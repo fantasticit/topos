@@ -4,6 +4,7 @@ export const APPROVAL_TEST_TARGETS = [
     'packages/topos-host/src/control.ts',
     [
       'test/control-rpc.test.ts',
+      'test/session-empty.test.ts',
       'test/control-desktop-rpc.test.ts',
       'test/sandbox-full-access.test.ts',
       'test/sandbox-default-guard.test.ts',

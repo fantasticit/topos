@@ -5,8 +5,7 @@ import { readExternalConfig, type AgentAddress } from '@topos/plugin-external-ag
 import type { ToposHost } from './host.js';
 import type { QueuedInput } from './types.js';
 import { externalRuntimeFor } from './external-agent-runtime.js';
-import { externalFileReferences } from './external-file-references.js';
-import { externalSkillReferences } from './external-skill-references.js';
+import { prepareExternalInputReferences } from './external-input-references.js';
 import { HostError } from './errors.js';
 
 export interface ConversationInput {
@@ -30,7 +29,7 @@ export async function prepareConversationInput(
     (item) => item.id === address.agent && item.enabled,
   );
   if (profile === undefined) {
-    throw new Error('外部 Agent 不存在或已停用，请检查插件配置。');
+    throw new Error('Agent 运行时不存在或已停用，请检查插件配置。');
   }
   const runtime = externalRuntimeFor(host);
   await runtime.ready;
@@ -40,36 +39,18 @@ export async function prepareConversationInput(
     throw new Error('请输入绝对目录，或留空使用当前工作区目录。');
   }
   const project = await projectDirectory(supplied || owner.workspace.scope.root);
-  const previous = input.externalInputSnapshot;
-  /*
-   * **技能那一步每次都跑，哪怕快照命中。**
-   *
-   * 文件引用复用快照是有正当理由的：那一步把字节**物理拷贝**成了交付副本，spec 明文
-   * 裁过「排队期间原文件被改或被删，不影响已经形成的副本」。技能这一侧**没有副本，
-   * 交出去的是一条活路径**——排队期间用户把它删了或改了名，重放时既不报错也不重解析，
-   * 外部 Agent 拿到一条死路径，正是这条变换要避免的「更难查的失败」。
-   *
-   * 所以顺序是：先做廉价的技能校验（它同时挡下"技能名打错一个字母"，避免白写一份
-   * 最多 64 MiB 的文件副本），再决定文件那一段要不要复用快照。校验通过就说明技能还在、
-   * 目录没变，快照里那段旧路径因此仍然成立。
-   */
-  const withSkills = await externalSkillReferences(owner, address.text);
-  const deliveredText =
-    previous?.sessionId === sessionId &&
-    previous.workspaceId === owner.workspace.workspaceId &&
-    previous.sourceText === input.text
-      ? previous.deliveredText
-      : await externalFileReferences(owner, withSkills, host.userId);
+  const references = await prepareExternalInputReferences(
+    owner,
+    sessionId,
+    address.text,
+    host.userId,
+    input.externalInputSnapshot,
+  );
   return {
     owner,
     project,
-    address: { ...address, text: deliveredText },
-    snapshot: {
-      sessionId,
-      workspaceId: owner.workspace.workspaceId,
-      sourceText: input.text,
-      deliveredText,
-    },
+    address: { ...address, text: references.deliveredText },
+    snapshot: references.snapshot,
   };
 }
 

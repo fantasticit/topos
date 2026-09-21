@@ -24,7 +24,6 @@
 
 :root .ant-dropdown-menu,
 :root .ant-select-dropdown,
-:root .ant-popover-inner,
 :root .ant-cascader-dropdown .ant-cascader-menus,
 :root .ant-picker-dropdown .ant-picker-panel-container,
 :root .ant-color-picker-inner-content {
@@ -41,6 +40,46 @@
   border: 1px solid var(--material-edge);
   background: var(--material-background);
   box-shadow: var(--material-shadow);
+}
+
+/*
+ * **气泡（Popover）同一档，但得单写一条——两个理由，都被实测证过。**
+ *
+ * 1. **`.ant-popover-inner` 在 antd 6 里不存在。** 上面那串选择器里原本有它一格，
+ *    而气泡真正那张面叫 `.ant-popover-container`（`antd/es/popover/style/index.js`
+ *    第 60 行；`-inner` 只在预设色那一支里出现，本仓一处都没用）。也就是说这一档的
+ *    底、边、影**从来没有落到过气泡上**——实测计算值：`border-top-width: 0px`、
+ *    `box-shadow: none`，一圈边都没有。这是本轮第三次遇到"规则写着、从没上过屏"。
+ *
+ * 2. **抄进上面那串会打成平手，然后输掉。** antd 自己那条是
+ *    `:where(.css-hash).ant-popover .ant-popover-container`——`:where()` 记 0，
+ *    两个类名合计 **(0,2,0)**，与 `:root .ant-popover-container` 逐位相同；而运行时
+ *    注入**总在**静态样式表之后，同权重后者胜。所以这里多要一格类名取到 (0,3,0)。
+ *    （上面那串里的下拉、选择器是单类名 (0,1,0)，`:root` 前缀就够，不必跟着抬。）
+ *
+ *    **这一格今天是保险，不是救命**，如实记下来：antd 现在在那张面上只写了
+ *    `background-color` 与 `border-radius`，边与影一条都没有，所以哪怕打成平手，
+ *    下面这两格照样落得下去——把选择器降回 (0,2,0) 之后真浏览器里一个像素都不变
+ *    （实测，变异检验杀不死）。守住它的是 `overlay-elevation.test.ts` 那条**层叠**
+ *    审计：它比的是特异度本身，而不是"今天恰好看得出来的那个像素"。
+ */
+:root .ant-popover .ant-popover-container {
+  border: 1px solid var(--material-edge);
+  background: var(--material-background);
+  box-shadow: var(--material-shadow);
+}
+
+/*
+ * **一个浮层只投一次影。**
+ *
+ * antd 6 把气泡的投影做成气泡**根节点**上的三层 `drop-shadow` 滤镜（同一份文件第 44
+ * 行 `filter: dropShadowPopover`），而不是那张面上的 `box-shadow`。不撤掉它，上面那条
+ * material 投影就是叠在它上面的第二层——屏幕上是一圈比别处都厚的灰。
+ *
+ * 根节点这条是单类名 (0,1,0)，`:root` 前缀的 (0,2,0) 稳定压过。
+ */
+:root .ant-popover {
+  filter: none;
 }
 
 /*
@@ -150,10 +189,14 @@
  * `transform-origin: inherit` 仍然全都给：它不是动画，是**空间因果**——
  * antd 已经把原点算好写在外层（它知道浮层挂在触发元素的哪一侧），内层继承一下，
  * 缩放就从触发它的那个东西处发生，而不是从自己的正中央。
+ *
+ * **气泡那一格从这张名单上删掉了**：`.ant-popover-inner` 在 antd 6 的 DOM 里不存在
+ * （真节点叫 `-container`，见上面气泡表面那一段），它一天都没有生效过；而气泡的
+ * 变换原点 antd 6 自己就写在根上（`transformOrigin: var(--arrow-x) var(--arrow-y)`），
+ * 本来也不需要内层再继承一次。删的是死代码，一个像素都不动。
  */
 :root .ant-dropdown-menu,
 :root .ant-select-dropdown,
-:root .ant-popover-inner,
 :root .ant-tooltip-inner,
 :root .ant-modal-content {
   transform-origin: inherit;

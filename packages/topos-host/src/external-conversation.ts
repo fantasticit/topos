@@ -60,7 +60,7 @@ export async function routeConversationInput(
     return false;
   }
   if (!(await enabledCapabilitiesOf(host)).has('external-agent')) {
-    throw new Error('外部 Agent 插件已停用，请在插件中启用后重试。');
+    throw new Error('Agent 运行时插件已停用，请在插件中启用后重试。');
   }
   const prepared = await prepareConversationInput(host, sessionId, input, address);
   const submitted = {

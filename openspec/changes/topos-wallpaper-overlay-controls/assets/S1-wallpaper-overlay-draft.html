@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --card: 240 6% 11%;
+        --fg: 240 6% 96%;
+        --border: 240 6% 20%;
+        --dim: 240 5% 62%;
+        --accent: 211 100% 50%;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font: 14px/1.6 -apple-system, 'PingFang SC', system-ui, sans-serif;
+        color: hsl(var(--fg));
+        background: #000;
+        padding: 28px;
+      }
+      /* 壁纸 + 遮罩，模拟真实环境 */
+      .stage {
+        position: relative;
+        border-radius: 18px;
+        overflow: hidden;
+        padding: 24px;
+      }
+      .stage::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(circle at 24% 28%, #4a5f7a 0 22%, transparent 55%),
+          radial-gradient(circle at 78% 70%, #7a5a4a 0 18%, transparent 50%),
+          linear-gradient(140deg, #202433 0%, #3b3040 52%, #16181f 100%);
+      }
+      .stage::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: hsl(0 0% 0% / 0.52);
+      }
+      .stage > * { position: relative; }
+
+      .heading { font-size: 13px; color: hsl(var(--dim)); margin-bottom: 10px; letter-spacing: .02em; }
+
+      /* 「样式」那一节：保持原样，只为交代上下文 */
+      .skins { display: flex; gap: 12px; margin-bottom: 26px; }
+      .skin {
+        width: 118px; height: 74px; border-radius: 12px;
+        border: 1px solid hsl(var(--border));
+        background: color-mix(in srgb, hsl(var(--card)) 52%, transparent);
+        display: flex; align-items: flex-end; padding: 8px; font-size: 12px;
+        color: hsl(var(--dim));
+      }
+      .skin[data-active] { border-color: hsl(var(--accent)); color: hsl(var(--fg)); }
+
+      /* 新增的一节 */
+      .panel {
+        border: 1px solid hsl(var(--border));
+        border-radius: 14px;
+        background: color-mix(in srgb, hsl(var(--card)) 52%, transparent);
+        overflow: hidden;
+      }
+      .row {
+        display: flex; align-items: center; gap: 24px;
+        padding: 14px 18px;
+        border-bottom: 1px solid hsl(var(--border));
+      }
+      .row:last-child { border-bottom: 0; }
+      .text { flex: 1; min-width: 0; }
+      .label { display: block; }
+      .hint { display: block; font-size: 12px; color: hsl(var(--dim)); margin-top: 2px; }
+      .control { flex: none; display: flex; align-items: center; gap: 12px; }
+
+      .swatch {
+        width: 132px; height: 32px; border-radius: 8px;
+        border: 1px solid hsl(var(--border));
+        display: flex; align-items: center; gap: 8px; padding: 0 10px;
+        font-size: 13px; color: hsl(var(--dim));
+      }
+      .chip { width: 16px; height: 16px; border-radius: 4px; border: 1px solid hsl(var(--border)); }
+
+      .slider { width: 200px; height: 4px; border-radius: 2px; background: hsl(var(--border)); position: relative; }
+      .slider > i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: hsl(var(--fg) / .78); }
+      .slider > b {
+        position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%;
+        background: hsl(var(--fg)); transform: translate(-50%, -50%);
+        box-shadow: 0 1px 4px hsl(0 0% 0% / .5);
+      }
+      .num { width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: hsl(var(--dim)); }
+
+      .foot { display: flex; justify-content: flex-end; padding: 12px 18px; }
+      .ghost {
+        border: 1px solid hsl(var(--border)); border-radius: 8px;
+        padding: 5px 12px; font-size: 13px; color: hsl(var(--dim)); background: transparent;
+      }
+      .note { margin-top: 14px; font-size: 12px; color: hsl(var(--dim)); }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <p class="heading">样式</p>
+      <div class="skins">
+        <div class="skin">清晰</div>
+        <div class="skin">纸张</div>
+        <div class="skin" data-active>竹影清墨</div>
+        <div class="skin">＋ 上传图片</div>
+      </div>
+
+      <p class="heading">壁纸叠加</p>
+      <div class="panel">
+        <div class="row">
+          <span class="text">
+            <span class="label">遮罩颜色</span>
+            <span class="hint">压在壁纸上的那一层。浅色图片配深色遮罩，深色图片配浅色遮罩。</span>
+          </span>
+          <span class="control">
+            <span class="swatch"><i class="chip" style="background:#000"></i>#000000</span>
+          </span>
+        </div>
+        <div class="row">
+          <span class="text">
+            <span class="label">遮罩浓度</span>
+            <span class="hint">越高壁纸越淡，正文越好读。</span>
+          </span>
+          <span class="control">
+            <span class="slider"><i style="width:52%"></i><b style="left:52%"></b></span>
+            <span class="num">52%</span>
+          </span>
+        </div>
+        <div class="row">
+          <span class="text">
+            <span class="label">面板透明度</span>
+            <span class="hint">工作区里的各个面板让出多少壁纸。调高更通透，正文会更难读。</span>
+          </span>
+          <span class="control">
+            <span class="slider"><i style="width:48%"></i><b style="left:48%"></b></span>
+            <span class="num">48%</span>
+          </span>
+        </div>
+        <div class="foot"><button class="ghost">恢复默认</button></div>
+      </div>
+
+      <p class="note">
+        这三格随这张图片一起记住：换一张壁纸，那一张自己的设置跟着回来。<br />
+        没有设置图片主题时，这一节不出现。
+      </p>
+    </div>
+  </body>
+</html>

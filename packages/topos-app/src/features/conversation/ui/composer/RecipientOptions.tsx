@@ -15,7 +15,7 @@ import styles from '@/shared/ui/picker.module.css';
  *
  * **品牌标志用裸槽，不垫 tone 底色**：面板里那套 24px 图标槽的底色是给单色图标
  * 用的，而品牌标志自带颜色，再垫一层就是两层色抢同一处。槽的外框尺寸没变，因此行的
- * 节奏与「文件」「专家」两组仍然对齐。这一条与外部 Agent 配置页的做法一致
+ * 节奏与「文件」「专家」两组仍然对齐。这一条与 Agent 运行时配置页的做法一致
  * （那里的 `profileLogo` 同样是裸槽）。
  *
  * 图标资源与配置页共用一份（`provider-icons.ts`，来源与许可随应用分发），不另找一份
@@ -46,7 +46,7 @@ const NO_ACTIVE_ROW = -1;
 
 /** 内置那一位在右侧那一列说清自己是什么——它不依赖本机装没装，与外部几家不是一回事。 */
 function summaryOf(option: ComposerRecipient): string | undefined {
-  return option.id === '' ? '内置' : undefined;
+  return option.id === '' ? '内置' : option.unavailableReason;
 }
 
 export function RecipientOptions(props: {
@@ -69,7 +69,7 @@ export function RecipientOptions(props: {
       ) : null}
       {props.port.status === 'failed' ? (
         <div className={styles.notice} role="alert">
-          无法读取外部 Agent 配置。请重试或打开外部 Agent 配置。
+          无法读取 Agent 运行时配置。请重试或打开 Agent 运行时配置。
           <Button type="link" onClick={props.port.onOpen}>
             重试
           </Button>
@@ -77,7 +77,7 @@ export function RecipientOptions(props: {
       ) : null}
       {props.port.status === 'ready' && props.port.options.every((item) => item.id === '') ? (
         <div className={styles.notice}>
-          {`还没有配置外部 Agent。配置好 Claude Code、Codex 或 Gemini CLI 之后，它们会出现在这里；${BRAND_NAME}始终可选。`}
+          {`还没有配置 Agent 运行时。配置好 Claude Code、Codex 或 Gemini CLI 之后，它们会出现在这里；${BRAND_NAME}始终可选。`}
         </div>
       ) : null}
       {props.options.map((option, index) => {
@@ -88,6 +88,13 @@ export function RecipientOptions(props: {
             type="text"
             htmlType="button"
             role="option"
+            disabled={option.unavailableReason !== undefined}
+            aria-disabled={option.unavailableReason !== undefined}
+            title={
+              option.unavailableReason === undefined
+                ? undefined
+                : `${option.label}${option.unavailableReason}。请在外部 Agent 配置中处理后重新检查。`
+            }
             aria-selected={index === props.active}
             data-recipient-id={option.id}
             className={cx(styles.row, index === props.active && styles.rowActive)}
@@ -123,7 +130,7 @@ export function RecipientOptions(props: {
         <span className={cx(styles.logo, styles.logoPlus)}>
           <Plus size={15} aria-hidden="true" />
         </span>
-        <span>配置外部 Agent</span>
+        <span>配置 Agent 运行时</span>
       </Button>
     </div>
   );

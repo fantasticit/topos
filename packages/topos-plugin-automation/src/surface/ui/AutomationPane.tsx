@@ -205,22 +205,34 @@ export function AutomationPane(props: {
           {
             key: 'automation-tasks',
             label: <span data-tab="automation-tasks">我的任务</span>,
+            /*
+             * **正文收进一个单列栈**（`rules/ux-design-principles.md` 五之二）：
+             * 这一档从前是一个片段，段与段之间那一跳由各段自己的 margin 决定。
+             */
             children: (
-              <>
+              <div className={styles.tabBody ?? ''} data-tab-body="automation-tasks">
                 <AutomationKeepAwakeRow keepAwake={props.keepAwake} />
                 <AutomationTaskList port={port} workspaces={workspaces} />
-              </>
+              </div>
             ),
           },
           {
             key: 'automation-templates',
             label: <span data-tab="automation-templates">任务模板</span>,
-            children: <AutomationTemplateGallery onUse={port.onNew} />,
+            children: (
+              <div className={styles.tabBody ?? ''} data-tab-body="automation-templates">
+                <AutomationTemplateGallery onUse={port.onNew} />
+              </div>
+            ),
           },
           {
             key: 'automation-runs',
             label: <span data-tab="automation-runs">运行记录</span>,
-            children: <AutomationRunList port={port} />,
+            children: (
+              <div className={styles.tabBody ?? ''} data-tab-body="automation-runs">
+                <AutomationRunList port={port} />
+              </div>
+            ),
           },
         ]}
       />

@@ -55,20 +55,21 @@ function AgentCollaborationSurface({ active, context }: SurfaceProps) {
         .map((item) => ({
           id: item.id,
           members: item.members.map((member) => item.people?.[member]?.expert ?? member),
+          source: item.source,
           ...(item.avatar === undefined ? {} : { avatar: { id: item.id, path: item.avatar } }),
           ...(item.removable === true ? { removable: true as const } : {}),
           ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
           ...(descriptionOf(item) === undefined ? {} : { description: descriptionOf(item) }),
         }))}
-      referenceFiles={context.referenceFiles ?? []}
-      referenceFilesHint={context.referenceFilesHint}
-      composerSendShortcut={context.composerSendShortcut}
-      onOpenFiles={context.onOpenReferenceFiles}
-      onSettings={context.onManagePlugins}
       {...(context.onPickFolder === undefined ? {} : { onPickFolder: context.onPickFolder })}
-      sessions={context.sessions ?? []}
-      currentSessionId={context.currentSessionId}
-      onOpenSession={context.onOpenSession}
+      {...(context.externalAgentsSlot === undefined
+        ? {}
+        : { externalAgents: context.externalAgentsSlot })}
+      {...(context.agentCatalogSlot === undefined
+        ? {}
+        : { agentCatalog: context.agentCatalogSlot })}
+      {...(context.teamCatalogSlot === undefined ? {} : { teamCatalog: context.teamCatalogSlot })}
+      {...(context.agentRuntimes === undefined ? {} : { runtimes: context.agentRuntimes })}
       {...(context.onSubmitCollaboration === undefined
         ? {}
         : { onSummonTask: context.onSubmitCollaboration })}

@@ -263,6 +263,94 @@ describe('从宿主灌回外观', () => {
   });
 });
 
+/**
+ * **壁纸叠加那三格从盘上读回来。**
+ *
+ * 与构图同一条规矩：**逐项挑，坏的一项当没给**——一个填错的遮罩颜色让整套主题不显示，
+ * 比让那一格落回缺省坏得多。
+ *
+ * **值合不合规仍旧不在这里判**（越界、写法）：那是宿主与插件那一层的事
+ *（`heroCompositionProblem`），在这里再写一遍就是同一件事两份实现然后漂移。
+ * 这里只答「是不是那个类型」，外加一道**「这一层不许炸」**——遮罩颜色下游要进
+ * `hexToChannel`，认不出的写法当场抛，而调它的那条 effect 上一个 `try/catch` 都没有。
+ */
+describe('把壁纸叠加从盘上读回来', () => {
+  async function pulled(heroComposition: unknown): Promise<Record<string, unknown> | undefined> {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'desktop.settings') {
+        return { appearance: { scheme: 'dark', skinId: 'user-aa' } };
+      }
+      if (method === 'desktop.skin.list') {
+        return [
+          {
+            schemaVersion: 1,
+            id: 'user-aa',
+            name: '我的主题',
+            origin: 'user',
+            appearance: 'dark',
+            hero: 'data:image/png;base64,aa',
+            colors: {
+              accent: '#E0B458',
+              secondary: '#7A86D8',
+              surface: '#171A2E',
+              text: '#F0E6C8',
+            },
+            heroComposition,
+          },
+        ];
+      }
+      return original(method, params);
+    };
+    let state = initialState();
+    await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+    return state.skin.heroComposition as Record<string, unknown> | undefined;
+  }
+
+  it('三格与焦点一起读回来', async () => {
+    await expect(
+      pulled({ focusX: 0.14, maskColor: '#112233', maskOpacity: 0.3, panelOpacity: 0.8 }),
+    ).resolves.toEqual({
+      focusX: 0.14,
+      maskColor: '#112233',
+      maskOpacity: 0.3,
+      panelOpacity: 0.8,
+    });
+  });
+
+  /**
+   * **认不出写法的遮罩颜色当没给。** 判据用的是 `isChannelHex`——与 `hexToChannel`
+   * 同一条正则，不在这里另抄一份；写成两份的话，某天放宽了一侧，另一侧会在
+   * 「问过说行」之后照样抛，而炸掉的是整棵渲染树。
+   */
+  it('认不出写法的遮罩颜色当没给，其余几格照收', async () => {
+    await expect(pulled({ maskColor: 'rgb(1, 2, 3)', maskOpacity: 0.3 })).resolves.toEqual({
+      maskOpacity: 0.3,
+    });
+    await expect(pulled({ maskColor: '#11223344', panelOpacity: 0.8 })).resolves.toEqual({
+      panelOpacity: 0.8,
+    });
+  });
+
+  it('不是数的浓度当没给，NaN 也一样', async () => {
+    await expect(
+      pulled({ maskOpacity: '0.3', panelOpacity: Number.NaN, focusY: 0.4 }),
+    ).resolves.toEqual({ focusY: 0.4 });
+  });
+
+  /**
+   * **越界这一档在这里照收**，与焦点那一格逐字同一条理由：越界由宿主与插件那一层拒，
+   * 这里再判一遍就是同一件事两份实现然后漂移。收下来之后由 `resolveOverlay` 逐格降级
+   * （那一层守的是「这一层不许炸」，不是校验）。
+   */
+  it('越界的浓度在这一层照收——判越界的是宿主那一侧，不在这里重写一份', async () => {
+    await expect(pulled({ maskOpacity: 1.4 })).resolves.toEqual({ maskOpacity: 1.4 });
+  });
+});
+
 describe('把外观推回宿主', () => {
   it('用户皮肤先 save，成功之后才 remember；save 失败不得改 skinId', async () => {
     const host = createFakeHost();

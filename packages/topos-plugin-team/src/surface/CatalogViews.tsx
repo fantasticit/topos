@@ -1,36 +1,19 @@
 import { Button, Dropdown, Modal, Tag, Tooltip } from 'antd';
-import { Cloud, DotsThree, Pencil, Plus, Scan, Terminal, Trash } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { DotsThree, Pencil, Trash } from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
 
-import type { AgentProfile } from '../agent-profile.js';
 import { AgentBadge, AgentFace } from './AgentBadge.js';
-import type { LocalAgentProvider } from '../agent-profile.js';
 import { AgentAvatar } from '@topos/ui/agent.js';
-import type { CollaborationExpert, CollaborationTeam } from './CollaborationPane.js';
+import { teamEditable, type CollaborationTeam } from './CollaborationPane.js';
 import type { AgentChoice } from './TeamBuilder.js';
 import styles from './collaboration-pane.module.css';
 
-interface AgentRow {
-  readonly id: string;
-  readonly avatarId: string;
-  readonly name: string;
-  readonly description: string;
-  readonly runtime: 'topos' | 'local-cli' | 'a2a';
-  readonly version?: string | undefined;
-  readonly provider?: LocalAgentProvider | undefined;
-  readonly builtin: boolean;
-  readonly profile?: AgentProfile | undefined;
-}
-
-function runtimeText(row: AgentRow): string {
-  if (row.runtime === 'topos') {
-    return 'Topos 内置';
-  }
-  if (row.runtime === 'a2a') {
-    return '远程 · A2A';
-  }
-  return `本机${row.version === undefined ? '' : ` · ${row.version}`}`;
-}
+/*
+ * **这里从前还有一份 `AgentCatalogView`：Agent 那一档下面「本工作区」那张表。**
+ * 它整个撤了（`topos-agent-modal-builders` D1 / D2）——自建 Agent 与随应用提供的那些
+ * 进同一片卡片网格（宿主渲染），编辑与删除收进那张卡的详情弹窗。留着它的后果是
+ * 同一位 Agent 在一屏上出现两次，而用户读不出那是同一位还是两位。
+ */
 
 function teamRuntimeText(runtime?: string): string {
   if (runtime === 'local-cli') {
@@ -42,185 +25,23 @@ function teamRuntimeText(runtime?: string): string {
   return 'Topos 内置';
 }
 
-export function AgentCatalogView(props: {
-  readonly profiles: readonly AgentProfile[];
-  readonly experts: readonly CollaborationExpert[];
-  readonly onLocal: () => void;
-  readonly onRemote: () => void;
-  readonly onCustom: () => void;
-  readonly onEdit: (profile: AgentProfile) => void;
-  readonly onDelete: (profile: AgentProfile) => Promise<void>;
-}) {
-  const [deleting, setDeleting] = useState<AgentProfile>();
-  const [busy, setBusy] = useState(false);
-  const rows: readonly AgentRow[] = [
-    ...props.profiles.map((profile) => ({
-      id: profile.id,
-      avatarId: profile.expert,
-      name: profile.displayName,
-      description: profile.description,
-      runtime: profile.runtime.kind,
-      ...(profile.runtime.kind === 'local-cli' ? { provider: profile.runtime.provider } : {}),
-      ...(profile.runtime.kind === 'local-cli' && profile.runtime.version !== undefined
-        ? { version: profile.runtime.version }
-        : {}),
-      builtin: false,
-      profile,
-    })),
-    ...props.experts.map((expert) => ({
-      id: expert.id,
-      avatarId: expert.id,
-      name: expert.displayName ?? expert.id,
-      description: expert.description ?? 'Topos 内置 Agent',
-      runtime: 'topos' as const,
-      builtin: true,
-    })),
-  ];
-  const localCount = rows.filter((row) => row.runtime === 'local-cli').length;
-  const remoteCount = rows.filter((row) => row.runtime === 'a2a').length;
-  return (
-    <section className={styles.view} data-collaboration-view="agents">
-      <header className={styles.pageHead}>
-        <div>
-          <h2>Agent</h2>
-          <p>创建可复用的工作角色，并为每个角色选择本机或远程运行环境。</p>
-        </div>
-        <div className={styles.actions}>
-          <Button icon={<Scan size={14} />} onClick={props.onLocal}>
-            扫描本机
-          </Button>
-          <Button onClick={props.onRemote}>连接远程</Button>
-          <Button type="primary" icon={<Plus size={14} />} onClick={props.onCustom}>
-            添加 Agent
-          </Button>
-        </div>
-      </header>
-      <button type="button" className={styles.discoveryNotice} onClick={props.onLocal}>
-        <Terminal size={16} />
-        <div>
-          <strong>发现并接入本机 Agent</strong>
-          <span>扫描 Claude Code 与 Codex CLI，确认后再创建工作角色。</span>
-        </div>
-        <span>查看扫描结果</span>
-      </button>
-      <div className={styles.stats}>
-        <span>
-          <strong>{rows.length}</strong>全部 Agent
-        </span>
-        <span>
-          <strong>{rows.length}</strong>当前可用
-        </span>
-        <span>
-          <strong>{localCount}</strong>本机运行
-        </span>
-        <span>
-          <strong>{remoteCount}</strong>远程服务
-        </span>
-      </div>
-      <div className={`${styles.agentGrid} ${styles.tableHead}`}>
-        <span>Agent</span>
-        <span>运行环境</span>
-        <span>主要职责</span>
-        <span>状态</span>
-        <span></span>
-      </div>
-      {rows.map((row) => (
-        <div
-          className={`${styles.agentGrid} ${styles.agentRow}`}
-          key={`${row.builtin ? 'builtin' : 'profile'}-${row.id}`}
-          data-agent-catalog-id={row.id}
-        >
-          <span className={styles.agentName}>
-            <AgentFace
-              id={row.avatarId}
-              name={row.name}
-              runtime={row.runtime}
-              provider={row.provider}
-            />
-            <b>
-              {row.name}
-              <small>{row.builtin ? '内置 Agent' : '自定义 Agent'}</small>
-            </b>
-          </span>
-          <span>
-            {row.runtime === 'a2a' ? <Cloud size={14} /> : <Terminal size={14} />}
-            {runtimeText(row)}
-          </span>
-          <span>{row.description}</span>
-          <Tag className={styles.statusTag ?? ''} color="success">
-            可用
-          </Tag>
-          {row.profile === undefined ? (
-            <span />
-          ) : (
-            <Dropdown
-              trigger={['click']}
-              menu={{
-                items: [
-                  { key: 'edit', label: '编辑 Agent', icon: <Pencil size={14} /> },
-                  { type: 'divider' },
-                  {
-                    key: 'delete',
-                    label: '删除 Agent',
-                    danger: true,
-                    icon: <Trash size={14} />,
-                  },
-                ],
-                onClick: ({ key }) => {
-                  if (key === 'edit') {
-                    props.onEdit(row.profile as AgentProfile);
-                  } else if (key === 'delete') {
-                    setDeleting(row.profile);
-                  }
-                },
-              }}
-            >
-              <Button
-                type="text"
-                aria-label={`${row.name} 更多操作`}
-                icon={<DotsThree size={15} />}
-              />
-            </Dropdown>
-          )}
-        </div>
-      ))}
-      {rows.length === 0 ? (
-        <div className={styles.empty}>还没有 Agent。扫描本机或添加一个自定义 Agent。</div>
-      ) : null}
-      <Modal
-        title={`删除 ${deleting?.displayName ?? 'Agent'}？`}
-        open={deleting !== undefined}
-        okText="确认删除"
-        cancelText="取消"
-        okButtonProps={{ danger: true }}
-        confirmLoading={busy}
-        onCancel={() => setDeleting(undefined)}
-        onOk={async () => {
-          if (deleting === undefined) {
-            return;
-          }
-          setBusy(true);
-          try {
-            await props.onDelete(deleting);
-            setDeleting(undefined);
-          } catch {
-            // 具体错误由页面级 Alert 展示；确认框保留，允许用户修正后重试或取消。
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <p>将移除该工作区中的角色与运行环境绑定。既有任务和会话记录不会被删除。</p>
-      </Modal>
-    </section>
-  );
-}
-
 export function TeamCatalogView(props: {
   readonly teams: readonly CollaborationTeam[];
   readonly agents: readonly AgentChoice[];
-  readonly onCreate: () => void;
-  readonly onOpenChat: (team: CollaborationTeam) => void;
+  /**
+   * 宿主渲染好的那块目录（卡片网格 + 详情弹窗）。**给了就摆它，下面那一行一条的
+   * 列表整个不出现**——同一份内容同一时刻只出现一次。
+   * **不给即退回列表**，不是一片空白（`topos-agent-squad-ux` UX-01）。
+   */
+  readonly catalog?: ReactNode | undefined;
+  /**
+   * **开一件新任务并带上这一队。** 小队行的主动作。
+   *
+   * 「项目群聊」撤掉之后，「把一队人用起来」这件事落在这里（`topos-agent-ia` D4）。
+   * **不给即那一下禁用**：宿主没有这条路时，摆一个点了没反应的行比摆一个明说
+   * 点不了的行更糟。
+   */
+  readonly onStart?: ((team: CollaborationTeam) => void) | undefined;
   readonly onEdit: (team: CollaborationTeam) => Promise<void>;
   readonly onDelete: (team: CollaborationTeam) => Promise<void>;
 }) {
@@ -229,115 +50,132 @@ export function TeamCatalogView(props: {
   const agents = new Map(props.agents.map((agent) => [agent.id, agent]));
   return (
     <section className={styles.view} data-collaboration-view="teams">
-      <header className={styles.pageHead}>
-        <div>
-          <h2>Agent 小队</h2>
-          <p>把可复用的 Agent 组成固定团队，并指定唯一的主协调 Agent。</p>
-        </div>
-        <Button type="primary" icon={<Plus size={14} />} onClick={props.onCreate}>
-          组建 Agent 小队
-        </Button>
-      </header>
-      <div className={styles.teamList}>
-        {props.teams.map((team) => (
-          <div className={styles.teamRow} key={team.id}>
-            <button
-              type="button"
-              className={styles.teamOpen}
-              aria-label={team.displayName ?? team.id}
-              onClick={() => props.onOpenChat(team)}
-            >
-              <span className={styles.teamIcon}>
-                <AgentAvatar avatar={team.avatar} icon="users-round" fill />
-              </span>
-              <div className={styles.teamSummary}>
-                <div className={styles.teamHeading} data-team-row="heading">
-                  <strong>{team.displayName ?? team.id}</strong>
-                  <span data-team-member-count>{team.members.length + 1} 名成员</span>
-                  <div className={styles.teamAvatars} data-team-avatar-stack>
-                    <Tooltip title="主协调 Agent · Topos 内置" mouseEnterDelay={0}>
-                      <span className={styles.teamAvatarItem} data-team-agent-role="coordinator">
-                        <AgentBadge name="主协调 Agent" runtime="topos" />
-                      </span>
+      {props.catalog === undefined ? (
+        <div className={styles.teamList}>
+          {props.teams.map((team) => (
+            <div className={styles.teamRow} key={team.id}>
+              <button
+                type="button"
+                className={styles.teamOpen}
+                aria-label={team.displayName ?? team.id}
+                disabled={props.onStart === undefined}
+                onClick={() => props.onStart?.(team)}
+              >
+                <span className={styles.teamIcon}>
+                  <AgentAvatar avatar={team.avatar} icon="users-round" fill />
+                </span>
+                <div className={styles.teamSummary}>
+                  <div className={styles.teamHeading} data-team-row="heading">
+                    {/*
+                     * **名字截断了就给全名。** 这一行要同时摆下名字、来源、人数与头像
+                     * 串，长名字必然被截；悬停给全名是这一档唯一说得出完整名字的地方
+                     * （从前那一份在「项目群聊」的小队入口上，那一屏撤了）。
+                     */}
+                    <Tooltip title={team.displayName ?? team.id} mouseEnterDelay={0}>
+                      <strong data-team-name="true">{team.displayName ?? team.id}</strong>
                     </Tooltip>
-                    {team.members.slice(0, 3).map((member) => {
-                      const agent = agents.get(member);
-                      const name = agent?.name ?? member;
-                      const runtime = agent?.runtime;
-                      return (
-                        <Tooltip
-                          title={`${name} · ${teamRuntimeText(runtime)}`}
-                          mouseEnterDelay={0}
-                          key={member}
-                        >
-                          <span
-                            className={styles.teamAvatarItem}
-                            data-team-agent-id={member}
-                            aria-label={name}
-                          >
-                            <AgentFace
-                              id={member}
-                              name={name}
-                              runtime={runtime}
-                              provider={agent?.provider}
-                            />
-                          </span>
-                        </Tooltip>
-                      );
-                    })}
-                    {team.members.length > 3 ? (
-                      <Tooltip title={`还有 ${team.members.length - 3} 名成员`} mouseEnterDelay={0}>
-                        <span
-                          className={styles.teamAvatarOverflow}
-                          data-team-member-overflow={team.members.length - 3}
-                          aria-label={`还有 ${team.members.length - 3} 名成员`}
-                        >
-                          +{team.members.length - 3}
+                    {/*
+                     * **来源标记**：一个列表里装着两支来源，而区别不能只靠那个「⋯」
+                     * 在不在场（`rules/ux-design-principles.md` §2）。判据与「⋯」同一个
+                     * （`teamEditable`），因此两处不会各自漂走。
+                     */}
+                    <Tag
+                      className={styles.originTag ?? ''}
+                      data-team-origin={teamEditable(team) ? 'workspace' : 'package'}
+                    >
+                      {teamEditable(team) ? '工作区' : '随应用提供'}
+                    </Tag>
+                    <span data-team-member-count>{team.members.length + 1} 名成员</span>
+                    <div className={styles.teamAvatars} data-team-avatar-stack>
+                      <Tooltip title="主协调 Agent · Topos 内置" mouseEnterDelay={0}>
+                        <span className={styles.teamAvatarItem} data-team-agent-role="coordinator">
+                          <AgentBadge name="主协调 Agent" runtime="topos" />
                         </span>
                       </Tooltip>
-                    ) : null}
+                      {team.members.slice(0, 3).map((member) => {
+                        const agent = agents.get(member);
+                        const name = agent?.name ?? member;
+                        const runtime = agent?.runtime;
+                        return (
+                          <Tooltip
+                            title={`${name} · ${teamRuntimeText(runtime)}`}
+                            mouseEnterDelay={0}
+                            key={member}
+                          >
+                            <span
+                              className={styles.teamAvatarItem}
+                              data-team-agent-id={member}
+                              aria-label={name}
+                            >
+                              <AgentFace
+                                id={member}
+                                name={name}
+                                runtime={runtime}
+                                provider={agent?.provider}
+                              />
+                            </span>
+                          </Tooltip>
+                        );
+                      })}
+                      {team.members.length > 3 ? (
+                        <Tooltip
+                          title={`还有 ${team.members.length - 3} 名成员`}
+                          mouseEnterDelay={0}
+                        >
+                          <span
+                            className={styles.teamAvatarOverflow}
+                            data-team-member-overflow={team.members.length - 3}
+                            aria-label={`还有 ${team.members.length - 3} 名成员`}
+                          >
+                            +{team.members.length - 3}
+                          </span>
+                        </Tooltip>
+                      ) : null}
+                    </div>
                   </div>
+                  <span className={styles.teamDescription}>
+                    {team.description ?? '固定成员与唯一主协调 Agent'}
+                  </span>
                 </div>
-                <span className={styles.teamDescription}>
-                  {team.description ?? '固定成员与唯一主协调 Agent'}
-                </span>
-              </div>
-            </button>
-            {team.removable === true ? (
-              <Dropdown
-                trigger={['click']}
-                menu={{
-                  items: [
-                    { key: 'edit', label: '编辑小队', icon: <Pencil size={14} /> },
-                    { type: 'divider' },
-                    {
-                      key: 'delete',
-                      label: '删除小队',
-                      danger: true,
-                      icon: <Trash size={14} />,
+              </button>
+              {teamEditable(team) ? (
+                <Dropdown
+                  trigger={['click']}
+                  menu={{
+                    items: [
+                      { key: 'edit', label: '编辑小队', icon: <Pencil size={14} /> },
+                      { type: 'divider' },
+                      {
+                        key: 'delete',
+                        label: '删除小队',
+                        danger: true,
+                        icon: <Trash size={14} />,
+                      },
+                    ],
+                    onClick: ({ key }) => {
+                      if (key === 'edit') {
+                        void props.onEdit(team).catch(() => undefined);
+                      } else if (key === 'delete') {
+                        setDeleting(team);
+                      }
                     },
-                  ],
-                  onClick: ({ key }) => {
-                    if (key === 'edit') {
-                      void props.onEdit(team).catch(() => undefined);
-                    } else if (key === 'delete') {
-                      setDeleting(team);
-                    }
-                  },
-                }}
-              >
-                <Button
-                  type="text"
-                  aria-label={`${team.displayName ?? team.id} 更多操作`}
-                  icon={<DotsThree size={15} />}
-                />
-              </Dropdown>
-            ) : null}
-          </div>
-        ))}
-      </div>
-      {props.teams.length === 0 ? (
-        <div className={styles.empty}>还没有 Agent 小队。组建后即可创建项目群聊。</div>
+                  }}
+                >
+                  <Button
+                    type="text"
+                    aria-label={`${team.displayName ?? team.id} 更多操作`}
+                    icon={<DotsThree size={15} />}
+                  />
+                </Dropdown>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : (
+        props.catalog
+      )}
+      {props.catalog === undefined && props.teams.length === 0 ? (
+        <div className={styles.empty}>还没有 Agent 小队。组建后即可在任务中召集它。</div>
       ) : null}
       <Modal
         title={`删除 ${deleting?.displayName ?? 'Agent 小队'}？`}

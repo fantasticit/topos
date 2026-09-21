@@ -11,7 +11,8 @@
 .group {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  /* 组头到卡片，与页签线到组头同一笔——三段读成一个节奏。 */
+  gap: var(--space-tab-body);
 }
 
 /*

@@ -163,6 +163,18 @@ export function ImageLightbox(props: ImageLightboxProps) {
   const total = props.items.length;
   const step = (delta: number) => props.onIndex((props.index + delta + total) % total);
   const source = original ?? item.src;
+  /*
+   * **工具条上的提示条挂进浮层自己这棵树，不挂 `document.body`。**
+   *
+   * 挂在 body 上时它与浮层是**平级**的两层，谁在上面由 z-index 决定：提示条 1070、
+   * 浮层 1200（`--z-image-viewer`），于是提示条整条画在这层 0.94 的黑底下面——
+   * 实测就是用户报的那一幕，而不是"被工具条压住"。
+   *
+   * 不改成"把提示条的 z-index 抬到 1200 以上"：那要么把一个裸数字写进组件、要么让
+   * 两处各存一份层级表；挂进这棵树之后，两者同在一个层叠上下文里，**画在后面的在上面**，
+   * 不需要任何一个数。浮层是 `position: fixed`，够格当定位容器。
+   */
+  const popupContainer = () => overlay.current ?? document.body;
 
   return createPortal(
     <div
@@ -243,7 +255,13 @@ export function ImageLightbox(props: ImageLightboxProps) {
       </div>
       <div className={styles.toolbar ?? ''} data-image-lightbox-toolbar="true">
         {total <= 1 ? null : (
-          <ToolButton label="上一张" hook="previous" kind="step" onClick={() => step(-1)}>
+          <ToolButton
+            label="上一张"
+            hook="previous"
+            kind="step"
+            container={popupContainer}
+            onClick={() => step(-1)}
+          >
             <CaretLeft size={16} />
           </ToolButton>
         )}
@@ -251,6 +269,7 @@ export function ImageLightbox(props: ImageLightboxProps) {
           label="缩小"
           hook="zoom-out"
           disabled={view.atMin}
+          container={popupContainer}
           onClick={() => view.step(-1)}
         >
           <MagnifyingGlassMinus size={16} />
@@ -265,17 +284,39 @@ export function ImageLightbox(props: ImageLightboxProps) {
         >
           {Math.round(view.scale * 100)}%
         </Button>
-        <ToolButton label="放大" hook="zoom-in" disabled={view.atMax} onClick={() => view.step(1)}>
+        <ToolButton
+          label="放大"
+          hook="zoom-in"
+          disabled={view.atMax}
+          container={popupContainer}
+          onClick={() => view.step(1)}
+        >
           <MagnifyingGlassPlus size={16} />
         </ToolButton>
-        <ToolButton label="向左旋转" hook="rotate-left" onClick={() => view.turn(-1)}>
+        <ToolButton
+          label="向左旋转"
+          hook="rotate-left"
+          container={popupContainer}
+          onClick={() => view.turn(-1)}
+        >
           <ArrowCounterClockwise size={16} />
         </ToolButton>
-        <ToolButton label="向右旋转" hook="rotate-right" onClick={() => view.turn(1)}>
+        <ToolButton
+          label="向右旋转"
+          hook="rotate-right"
+          container={popupContainer}
+          onClick={() => view.turn(1)}
+        >
           <ArrowClockwise size={16} />
         </ToolButton>
         {total <= 1 ? null : (
-          <ToolButton label="下一张" hook="next" kind="step" onClick={() => step(1)}>
+          <ToolButton
+            label="下一张"
+            hook="next"
+            kind="step"
+            container={popupContainer}
+            onClick={() => step(1)}
+          >
             <CaretRight size={16} />
           </ToolButton>
         )}
@@ -296,11 +337,13 @@ function ToolButton(props: {
   hook: string;
   kind?: 'step' | 'action';
   disabled?: boolean | undefined;
+  /** 提示条挂到哪棵树上。理由见调用处 `popupContainer` 那一段。 */
+  container: () => HTMLElement;
   onClick: () => void;
   children: React.ReactNode;
 }) {
   return (
-    <Tooltip title={props.label}>
+    <Tooltip title={props.label} getPopupContainer={props.container}>
       <Button
         type="text"
         className={styles.chrome ?? ''}

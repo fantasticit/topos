@@ -107,10 +107,18 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-overlay="settings"]')).toBeNull();
   });
 
-  it('助理收入设置，一级导航中专家与技能紧跟插件', () => {
-    expect(PRIMARY_NAV).toEqual(['catalog', 'expert-skills', 'library']);
-    // 相对位置单独钉一遍：整张表被重排时，上面那条只说"变了"，这条说得出"哪儿变了"。
-    expect(PRIMARY_NAV.indexOf('expert-skills')).toBe(PRIMARY_NAV.indexOf('catalog') + 1);
+  /**
+   * **「Agent 与技能」这一格撤了**（`topos-agent-ia` 第 4 步）：它下面三块各自搬了家，
+   * 技能进「插件」页，Agent 与 Agent 小队进「智能体」页。一个入口下面的三样东西
+   * 分别属于另外两个入口时，它自己就不该继续存在。
+   */
+  it('助理收入设置，一级导航只剩我的文件与插件', () => {
+    /*
+     * **「我的文件」紧跟「新建任务」**：那两格是同一件事的两头——开一件新的，
+     * 和回去找已经有的。插件是配置，天然排在日常工作去处之后。
+     */
+    expect(PRIMARY_NAV).toEqual(['library', 'catalog']);
+    expect((PRIMARY_NAV as readonly string[]).includes('expert-skills')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistants')).toBe(false);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
@@ -123,7 +131,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
     expect(document.querySelector('[data-new-task]')).not.toBeNull();
     expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
-    expect(document.querySelector('[data-nav="expert-skills"]')).not.toBeNull();
+    expect(document.querySelector('[data-nav="expert-skills"]')).toBeNull();
     expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="assistants"]')).toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
@@ -169,7 +177,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-slash-command]')).toBeNull();
   });
 
-  it('加号打开技能目录，可搜索，管理技能进专家与技能页', async () => {
+  it('加号打开技能目录，可搜索，管理技能进「插件」页的技能档', async () => {
     const user = userEvent.setup();
     render(
       <App
@@ -197,9 +205,14 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-skill-menu] [data-asset-id="beta"]')).not.toBeNull();
     await user.click(document.querySelector('[data-skill-manage]')!);
     // 这一页按路由懒加载（`lazy-routes.tsx` / `LazyLibraryPane`），先等它出现。
-    await waitFor(() =>
-      expect(document.querySelector('[data-view="expert-skills"]')).not.toBeNull(),
-    );
+    await waitFor(() => expect(document.querySelector('[data-view="plugins"]')).not.toBeNull());
+    // **落在技能那一档**：落在一页能力开关上的话，用户读完仍然不知道技能在哪。
+    expect(
+      document
+        .querySelector('[data-tab="skills"]')
+        ?.closest('[role="tab"]')
+        ?.getAttribute('aria-selected'),
+    ).toBe('true');
   });
 
   it('输入卡内可选模型，配置自定义模型打开设置', async () => {
@@ -1102,37 +1115,40 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
   });
 
-  it('专家与技能是一级导航，点开进入独立目录页', async () => {
-    const user = userEvent.setup();
+  /**
+   * **「Agent 与技能」这个一级入口撤了**（`topos-agent-ia` 第 4 步）：它下面三块
+   * 各自搬了家。断言因此是反向的——那一格不许再出现在侧栏上。
+   */
+  it('「Agent 与技能」一级入口整个不出现', () => {
     render(<App />);
-    await user.click(document.querySelector('[data-nav="expert-skills"]')!);
-    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('expert-skills');
-    expect(document.querySelector('[data-view="expert-skills"]')).not.toBeNull();
-    expect(document.querySelector('[data-tab="plugins"]')).toBeNull();
+
+    expect(document.querySelector('[data-nav="expert-skills"]')).toBeNull();
   });
 
-  it('在插件与专家技能间直接切换时活动页签属于当前页面', async () => {
-    const user = userEvent.setup();
-    render(<App initial={{ ...initialState(), route: 'connectors' }} />);
-    expect(document.querySelector('[data-tab="plugins"]')).not.toBeNull();
-
-    await user.click(document.querySelector('[data-nav="expert-skills"]')!);
-    expect(
-      document
-        .querySelector('[data-tab="skills"]')
-        ?.closest('[role="tab"]')
-        ?.getAttribute('aria-selected'),
-    ).toBe('true');
-    expect(document.querySelector('[data-tab="plugins"]')).toBeNull();
-
-    await user.click(document.querySelector('[data-nav="catalog"]')!);
+  /**
+   * **从一级导航进来停在「插件」档，从「管理技能」那条路进来停在「技能」档。**
+   *
+   * 两条路进的是同一页（`topos-agent-ia` 第 4 步把「Agent 与技能」并了进来），
+   * 而停在哪一档不一样：一级导航那一下要看的是能力与授权，「管理技能」那一下
+   * 要看的是技能。**不这么分的话，那条「管理技能」点下去落在一页开关上**。
+   */
+  it('插件页缺省停在插件档，走技能路由时停在技能档', () => {
+    const first = render(<App initial={{ ...initialState(), route: 'connectors' }} />);
     expect(
       document
         .querySelector('[data-tab="plugins"]')
         ?.closest('[role="tab"]')
         ?.getAttribute('aria-selected'),
     ).toBe('true');
-    expect(document.querySelector('[data-tab="skills"]')).toBeNull();
+    first.unmount();
+
+    render(<App initial={{ ...initialState(), route: 'skills' }} />);
+    expect(
+      document
+        .querySelector('[data-tab="skills"]')
+        ?.closest('[role="tab"]')
+        ?.getAttribute('aria-selected'),
+    ).toBe('true');
   });
 
   it('设置浮层左栏可切到模型页，关后会话仍在', async () => {
@@ -1209,13 +1225,21 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-model-channel-save]')).not.toBeNull();
   });
 
-  it('工作流旧路由落到专家与技能页且不再打开流程档', () => {
+  it('工作流旧路由落到「插件」页的技能档，且不再打开流程档', () => {
     render(<App initial={{ ...initialState(), route: 'workflows' }} />);
+
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
-    expect(document.querySelector('[data-nav="expert-skills"]')?.getAttribute('data-active')).toBe(
+    // 落在这一页上就该亮「插件」那一格，否则用户看到一页内容、而侧栏上一个亮的都没有。
+    expect(document.querySelector('[data-nav="catalog"]')?.getAttribute('data-active')).toBe(
       'true',
     );
-    expect(document.querySelector('[data-view="expert-skills"]')).not.toBeNull();
+    expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
+    expect(
+      document
+        .querySelector('[data-tab="skills"]')
+        ?.closest('[role="tab"]')
+        ?.getAttribute('aria-selected'),
+    ).toBe('true');
     expect(document.querySelector('[data-tab="workflows"]')).toBeNull();
     expect(document.querySelector('[data-asset-empty="workflow"]')).toBeNull();
   });

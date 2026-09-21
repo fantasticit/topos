@@ -13,13 +13,11 @@ import {
   disposeExternalPool,
   restoreTurnSummaries,
   sessionCacheKey,
-  createCodexAdapter,
-  createClaudeAdapter,
-  createGeminiAdapter,
-  createAntigravityAdapter,
+  createExternalAdapters,
   createDirectSubmitter,
   createConversationSubmitter,
   checkExternalProfile,
+  recordExternalCheck,
   readExternalConfig,
   type ExternalTask,
   type ProviderEvent,
@@ -71,18 +69,6 @@ export async function closeExternalRuntime(host: ToposHost): Promise<void> {
  * `openspec/changes/topos-team-external-convergence/diagnosis-team-dispatch.md`。
  */
 /** 三家的执行体，**一份池子**：`@` 出来的外部 Agent 与团队成员共用它，收场也共用。 */
-function adaptersOf(
-  supervisor: Parameters<typeof createCodexAdapter>[0],
-  env: Readonly<Record<string, string>>,
-) {
-  return {
-    codex: createCodexAdapter(supervisor, env),
-    claude: createClaudeAdapter(supervisor, env),
-    gemini: createGeminiAdapter(supervisor, env),
-    antigravity: createAntigravityAdapter(supervisor, env),
-  };
-}
-
 export function memberTaskRunnerOf(
   manager: ReturnType<typeof createExternalService>['manager'],
 ): (ownerSessionId: string, workspaceId: string) => MemberTaskRunner {
@@ -180,7 +166,7 @@ function createRuntime(host: ToposHost) {
    * `agent-delegate.ts`。两边共用同一份进程监督器与同一批 adapter，于是宿主收场时
    * `supervisor.dispose()` 收得干净——各造一份的话，成员起的那些进程没有任何人认得。
    */
-  const adapters = adaptersOf(supervisor, env);
+  const adapters = createExternalAdapters(supervisor, env);
   const monitor = createExternalMonitor(
     host.lifecycleId,
     (workspaceId) => service.manager.repository.list(undefined, workspaceId),
@@ -251,10 +237,7 @@ function createRuntime(host: ToposHost) {
       createConversationChild,
     ),
     list: () => listCheckedProfiles(host, supervisor, env),
-    async check(profileId: string) {
-      const profile = await externalProfile(host, profileId);
-      return checkExternalProfile(profile, supervisor, env, host.process.home);
-    },
+    check: (profileId: string) => checkProfile(host, supervisor, env, profileId),
     close(): Promise<void> {
       closing ??= cleanupExternalResources([
         () => recovery.close(),
@@ -280,6 +263,18 @@ function publishedMessageEmitter(host: ToposHost) {
     );
 }
 
+async function checkProfile(
+  host: ToposHost,
+  supervisor: ReturnType<typeof createNodeProcessSupervisor>,
+  env: Record<string, string>,
+  profileId: string,
+) {
+  const profile = await externalProfile(host, profileId);
+  const availability = await checkExternalProfile(profile, supervisor, env, host.process.home);
+  await recordExternalCheck(host.process.docs, availability, profile);
+  return availability;
+}
+
 async function listCheckedProfiles(
   host: ToposHost,
   supervisor: ReturnType<typeof createNodeProcessSupervisor>,
@@ -299,7 +294,7 @@ async function externalProfile(host: ToposHost, profileId: string) {
     (item) => item.id === profileId,
   );
   if (profile === undefined) {
-    throw new Error('找不到指定的外部 Agent 档案。');
+    throw new Error('找不到指定的 Agent 运行时档案。');
   }
   return profile;
 }

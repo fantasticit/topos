@@ -131,8 +131,6 @@ export interface LiveState {
   } | null;
   readonly skills: readonly ListedAsset[];
   readonly experts: readonly ListedAsset[];
-  /** 这个工作区里登记的团队名。 */
-  readonly teams: readonly string[];
   /** 当前会话所属团队的黑板。**只追加**：它是"谁得出了什么结论"的账。 */
   readonly board: TeamBoardData;
   /*
@@ -227,7 +225,6 @@ export type LiveAction =
       readonly libraryOmitted?: number;
       readonly skills?: readonly ListedAsset[];
       readonly experts?: readonly ListedAsset[];
-      readonly teams?: readonly string[];
       readonly board?: TeamBoardData;
       readonly workflows?: readonly string[];
       readonly capabilities?: readonly CapabilityRow[];
@@ -301,7 +298,6 @@ export function emptyLive(): LiveState {
     pagePreview: null,
     skills: [],
     experts: [],
-    teams: [],
     board: emptyBoard(),
     workflows: [],
     kernelPlugins: { plugins: [], rejected: [] },

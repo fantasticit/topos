@@ -4,6 +4,37 @@ import { createExternalManager } from '@/task-manager.js';
 import type { AgentProfile } from '@/ports.js';
 import { managerFixture, promptBody } from '@test/manager-fixture.js';
 
+it('思考强度改变后新任务采用新配置，不继续复用旧档案快照', async () => {
+  const fixture = managerFixture();
+  const manager = createExternalManager(fixture.options);
+  fixture.connect(manager.executor);
+  let profile = { ...fixture.request.profile, effort: 'low' };
+  let created = 0;
+  const submit = createConversationSubmitter(
+    manager,
+    async () => [profile],
+    async () => `child-${++created}`,
+  );
+  const request = {
+    ownerSessionId: 'owner',
+    workspaceId: 'workspace',
+    project: fixture.request.project,
+    agent: profile.id,
+    text: '检查',
+  };
+  try {
+    const first = await submit(request, async () => true);
+    await manager.wait(first.id, 'owner');
+    profile = { ...profile, effort: 'high' };
+    const second = await submit(request, async () => true);
+    await manager.wait(second.id, 'owner');
+    expect(second.id).not.toBe(first.id);
+    expect(fixture.prompts.map((turn) => turn.profile.effort)).toEqual(['low', 'high']);
+  } finally {
+    await manager.dispose();
+  }
+});
+
 it('同一对话切换 Agent 后，分别持有任务并可继续原 Provider 会话', async () => {
   const fixture = managerFixture();
   const manager = createExternalManager(fixture.options);

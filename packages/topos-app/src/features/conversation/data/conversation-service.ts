@@ -1,3 +1,7 @@
+import {
+  listBackgroundProcesses,
+  stopBackgroundProcess,
+} from '@/features/conversation/data/activity/background-commands.js';
 import { readTeamBoard } from '@/features/conversation/data/activity/board-commands.js';
 import {
   beginQueuedEdit,
@@ -23,6 +27,9 @@ export function createConversationService(
     reorderQueue: (sessionId, ids) => reorderQueue(bridge, sessionId, ids),
     updateQueued: (sessionId, id, text) => updateQueued(bridge, sessionId, id, text),
     readTeamBoard: (query) => readTeamBoard(bridge, query),
+    listBackgroundProcesses: (sessionId) => listBackgroundProcesses(bridge, sessionId),
+    stopBackgroundProcess: (sessionId, processId) =>
+      stopBackgroundProcess(bridge, sessionId, processId),
     attach: (sessionId) => bridge.attach(sessionId),
   };
 }
