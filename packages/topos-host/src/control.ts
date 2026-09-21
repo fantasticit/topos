@@ -7,6 +7,7 @@ import {
 import { handleLibrary } from './library-control.js';
 import { handleAssistant, ASSISTANT_METHODS } from './assistants/rpc.js';
 import { submitFrom } from './session-submit-rpc.js';
+import { sessionIsEmpty } from './session-empty.js';
 import { builtinControls } from './plugin-controls.js';
 import { handleConnector, CONNECTOR_METHODS } from './connectors/rpc.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
@@ -198,6 +199,12 @@ const METHODS: Record<string, MethodHandler> = {
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),
   'session.list-all': (host) => host.listAllSessions(),
+  'session.is-empty': (host, params) =>
+    sessionIsEmpty(
+      host,
+      requiredString(params, 'workspaceId'),
+      requiredString(params, 'sessionId'),
+    ),
   'session.create': (host, params) =>
     host.createSession(
       optionalString(params, 'sessionId'),
