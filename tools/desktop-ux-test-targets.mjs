@@ -1,5 +1,6 @@
 /** 桌面入口与弹窗的真实浏览器回归。 */
 export const DESKTOP_UX_TEST_TARGETS = [
+  ['packages/topos-host/src/session-empty.ts', ['test/session-empty.test.ts']],
   [
     'packages/topos-app/src/app/composition/new-task.ts',
     [

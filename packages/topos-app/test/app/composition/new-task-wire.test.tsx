@@ -20,6 +20,9 @@ it('侧栏新建入口使用后台空会话，重复点击不创建', async () =
     if (method === 'session.create') {
       return { sessionId: 'wrong-new', workspaceId: 'main' };
     }
+    if (method === 'session.is-empty') {
+      return { empty: true };
+    }
     return [];
   });
   const attach = vi.fn();

@@ -102,9 +102,7 @@ const STARTUP_CURTAIN_DELAY_MS = 200;
  */
 const NO_WORKSPACES = [] as const;
 
-function initialStateOr(initial: AppProps['initial']) {
-  return initial ?? initialState();
-}
+const initialStateOr = (initial: AppProps['initial']) => initial ?? initialState();
 
 export function AppWorkspace(props: AppProps) {
   // 初始值走惰性那一档：写成实参的话它每帧都求值一遍（含一次存储读取），再被丢掉。
@@ -397,6 +395,7 @@ export function AppWorkspace(props: AppProps) {
   } = createWorkspaceCommands({
     bridge,
     state: { ...state, sessions: live.connected ? live.sessions : state.sessions },
+    transcripts: live.transcripts,
     current,
     workspaces: live.workspaces,
     dispatch,

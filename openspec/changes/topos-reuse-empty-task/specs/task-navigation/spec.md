@@ -1,6 +1,6 @@
 # 任务导航规范
 
-S1/S2，v1，2026-09-18，初稿。设计源：[draw.ps1](../../assets/draw.ps1)。
+S1/S2，v2，2026-09-21，初稿。设计源：[draw.ps1](../../assets/draw.ps1)。
 
 ![交互初稿](../../assets/navigation.png)
 

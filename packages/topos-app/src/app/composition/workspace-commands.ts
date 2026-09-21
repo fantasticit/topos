@@ -15,7 +15,7 @@ import {
   removeWorkspace,
   renameWorkspace,
 } from '@/app/composition/host-commands.js';
-import { type LiveAction } from '@/app/composition/live-state.js';
+import { type LiveAction, type LiveState } from '@/app/composition/live-state.js';
 import { interruptTurn } from '@/features/conversation/data/index.js';
 import type { RequestAnswer, UiSession } from '@/features/conversation/model/index.js';
 import { answeredPartsOf, headRequest } from '@/features/conversation/model/index.js';
@@ -31,6 +31,7 @@ interface WorkspaceCommandInput {
   readonly bridge: HostBridge | undefined;
   readonly state: AppState;
   readonly current: UiSession | undefined;
+  readonly transcripts?: LiveState['transcripts'];
   readonly workspaces: readonly ListedWorkspace[];
   readonly dispatch: (action: AppAction) => void;
   readonly dispatchLive: (action: LiveAction) => void;
@@ -73,7 +74,14 @@ export function createWorkspaceCommands(input: WorkspaceCommandInput) {
     }
   };
   const handleNew = () =>
-    openNewTask(state.sessions, bridge, state.workspaceId, workspaces, dispatch, dispatchLive);
+    openNewTask(
+      newTaskCandidates(input),
+      bridge,
+      state.workspaceId,
+      workspaces,
+      dispatch,
+      dispatchLive,
+    );
   const handleSend: (payload: ReturnType<typeof buildPayload>) => void = async (payload) => {
     onSend?.(payload);
     await sendLive(bridge, state, workspaces, payload, dispatch, dispatchLive);
@@ -135,7 +143,14 @@ function createWorkspaceManagement(input: WorkspaceCommandInput) {
   return {
     onNewInWorkspace: (workspaceId: string) => {
       dispatch({ type: 'workspace', workspaceId });
-      return openNewTask(state.sessions, bridge, workspaceId, workspaces, dispatch, dispatchLive);
+      return openNewTask(
+        newTaskCandidates(input),
+        bridge,
+        workspaceId,
+        workspaces,
+        dispatch,
+        dispatchLive,
+      );
     },
     onRenameWorkspace: async (workspaceId: string, name: string) => {
       try {
@@ -162,6 +177,12 @@ function createWorkspaceManagement(input: WorkspaceCommandInput) {
       }
     },
   };
+}
+
+function newTaskCandidates(input: WorkspaceCommandInput): readonly UiSession[] {
+  return input.state.sessions.filter(
+    (session) => !input.transcripts?.[session.sessionId]?.rows.some((row) => row.role === 'user'),
+  );
 }
 
 async function submitRequestAnswer(
