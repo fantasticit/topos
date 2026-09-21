@@ -62,7 +62,7 @@ it('正式执行持久化后推送监控版本，工作区查询与宿主重建�
   }
 });
 
-it('正式 RPC 的暂停与补读受会话作用域约束，恢复必须核对当前轮次', async () => {
+it('正式 RPC 的暂停与补读受会话作用域约束，恢复不重放已完成任务', async () => {
   const home = await tempHome();
   const fixture = mixedSupervisor(createNodeProcessSupervisor());
   const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
@@ -117,7 +117,7 @@ it('正式 RPC 的暂停与补读受会话作用域约束，恢复必须核对�
       handleExternalAgent(host, 'external-agent.resume-pending', {
         ...scope,
         confirmed: true,
-        instructionId: 'stale-turn',
+        instructionId: task.turns!.at(-1)!.id,
       }),
     ).rejects.toThrow();
     expect(fixture.starts).toHaveLength(1);
