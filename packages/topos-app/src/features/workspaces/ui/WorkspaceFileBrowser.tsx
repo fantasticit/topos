@@ -1,5 +1,6 @@
 import {
   ArrowClockwise,
+  ArrowLeft,
   CaretDown,
   CaretRight,
   File,
@@ -8,6 +9,7 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button } from 'antd';
 
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { PreviewOverlay } from '@/features/library/ui/LibraryOverlays.js';
@@ -94,18 +96,19 @@ function DirectoryNode(props: {
   return (
     <div>
       {props.path === '' ? null : (
-        <button
-          type="button"
+        <Button
+          type="text"
+          htmlType="button"
           role="treeitem"
           aria-expanded={expanded}
-          className={styles.treeRow}
+          className={styles.treeRow ?? ''}
           style={{ paddingInlineStart: 12 + props.depth * 18 }}
           onClick={() => setExpanded((value) => !value)}
         >
           {expanded ? <CaretDown size={14} /> : <CaretRight size={14} />}
           <Folder size={17} />
           <span title={props.name}>{props.name}</span>
-        </button>
+        </Button>
       )}
       {expanded ? (
         <div role="group">
@@ -122,12 +125,13 @@ function DirectoryNode(props: {
                 onSelect={props.onSelect}
               />
             ) : (
-              <button
+              <Button
                 key={entry.path}
-                type="button"
+                type="text"
+                htmlType="button"
                 role="treeitem"
                 aria-selected={props.selected === entry.path}
-                className={styles.treeRow}
+                className={styles.treeRow ?? ''}
                 data-selected={props.selected === entry.path}
                 style={{ paddingInlineStart: 30 + props.depth * 18 }}
                 disabled={entry.kind !== 'file'}
@@ -136,25 +140,30 @@ function DirectoryNode(props: {
               >
                 {entry.kind === 'link' ? <LinkSimple size={17} /> : <File size={17} />}
                 <span>{entry.name}</span>
-              </button>
+              </Button>
             ),
           )}
           {loading ? <p className={styles.feedback}>正在读取目录…</p> : null}
           {error ? (
             <div className={styles.feedback} role="alert">
               <span>{error}</span>
-              <button type="button" onClick={() => void load(nextOffset ?? 0)}>
+              <Button type="text" htmlType="button" onClick={() => void load(nextOffset ?? 0)}>
                 重试
-              </button>
+              </Button>
             </div>
           ) : null}
           {!loading && !error && entries.length === 0 && nextOffset === null ? (
             <p className={styles.feedback}>此目录没有文件</p>
           ) : null}
           {nextOffset !== null && nextOffset > 0 && !loading ? (
-            <button className={styles.more} type="button" onClick={() => void load(nextOffset)}>
+            <Button
+              className={styles.more ?? ''}
+              type="text"
+              htmlType="button"
+              onClick={() => void load(nextOffset)}
+            >
               加载更多
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}
@@ -232,6 +241,14 @@ export default function WorkspaceFileBrowser(props: {
     }
   }
 
+  function backToTree() {
+    request.current += 1;
+    setSelected(null);
+    setPreview(null);
+    setPreviewError(null);
+    setLoadingPreview(false);
+  }
+
   let placeholder: ReactNode = '选择文件以预览';
   if (loadingPreview) {
     placeholder = (
@@ -244,8 +261,9 @@ export default function WorkspaceFileBrowser(props: {
     placeholder = (
       <>
         <p role="alert">{previewError}</p>
-        <button
-          type="button"
+        <Button
+          type="text"
+          htmlType="button"
           onClick={() => {
             if (selected) {
               void select({
@@ -257,7 +275,7 @@ export default function WorkspaceFileBrowser(props: {
           }}
         >
           重试
-        </button>
+        </Button>
       </>
     );
   }
@@ -272,19 +290,31 @@ export default function WorkspaceFileBrowser(props: {
       data-has-preview={selected !== null}
     >
       <header className={styles.header}>
+        {selected === null ? null : (
+          <Button
+            className={styles.backButton ?? ''}
+            type="text"
+            htmlType="button"
+            aria-label="返回文件列表"
+            onClick={backToTree}
+          >
+            <ArrowLeft size={18} />
+          </Button>
+        )}
         <div>
           <Folder size={19} />
           <strong>工作区文件</strong>
           <span className={styles.readonly}>只读</span>
         </div>
-        <button
+        <Button
           data-close-browser
-          type="button"
+          type="text"
+          htmlType="button"
           aria-label="关闭文件浏览器"
           onClick={props.onClose}
         >
           <X size={18} />
-        </button>
+        </Button>
       </header>
       <div className={styles.content}>
         <section className={styles.tree} aria-label="工作区目录">
@@ -306,13 +336,7 @@ export default function WorkspaceFileBrowser(props: {
         </section>
         <section className={styles.preview} aria-label="文件预览">
           {preview ? (
-            <PreviewOverlay
-              item={preview}
-              onClose={() => {
-                setPreview(null);
-                setSelected(null);
-              }}
-            />
+            <PreviewOverlay item={preview} onClose={backToTree} />
           ) : (
             <div className={styles.placeholder}>{placeholder}</div>
           )}

@@ -7,6 +7,30 @@ import type { HostBridge } from '@/platform/host/host-bridge.js';
 afterEach(cleanup);
 
 describe('工作区文件浏览器', () => {
+  it('预览失败后仍可返回文件树选择其他文件', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'workspace.browser.list') {
+        return {
+          entries: [{ name: 'large.pdf', path: 'large.pdf', kind: 'file' }],
+          nextOffset: null,
+        };
+      }
+      throw new Error('文件超过预览大小限制');
+    });
+    render(
+      <WorkspaceFileBrowser
+        bridge={{ call } as unknown as HostBridge}
+        workspaceId="w1"
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('treeitem', { name: 'large.pdf' }));
+    expect(await screen.findByRole('alert')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '返回文件列表' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('dialog').getAttribute('data-has-preview')).toBe('false');
+  });
+
   it('按需展开目录，点击文件交给同一预览面板', async () => {
     const call = vi.fn(async (method: string, params?: Record<string, unknown>) => {
       if (method === 'workspace.browser.list') {

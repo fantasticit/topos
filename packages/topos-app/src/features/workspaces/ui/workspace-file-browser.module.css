@@ -35,7 +35,6 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: 0;
   border-radius: var(--radius-control);
   background: transparent;
   color: hsl(var(--foreground));
@@ -45,6 +44,13 @@
 .treeRow:hover,
 .more:hover {
   background: hsl(var(--foreground) / 0.07);
+}
+.header button > svg,
+.treeRow > svg {
+  flex: none;
+}
+.header .backButton {
+  display: none;
 }
 .readonly {
   color: hsl(var(--foreground) / 0.55);
@@ -65,10 +71,10 @@
 .treeRow {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   min-height: 34px;
-  border: 0;
   border-radius: var(--radius-control);
   background: transparent;
   color: hsl(var(--foreground));
@@ -111,7 +117,6 @@
 .more {
   margin: 4px 12px;
   padding: 7px 10px;
-  border: 0;
   border-radius: var(--radius-control);
   background: transparent;
   color: hsl(var(--foreground));
@@ -123,6 +128,9 @@
 }
 
 @media (max-width: 640px) {
+  .header .backButton {
+    display: inline-flex;
+  }
   .panel {
     width: calc(100vw - 20px);
   }

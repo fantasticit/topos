@@ -57,7 +57,7 @@ export function WorkspaceHeader(props: {
 }) {
   const { state, dispatch } = props.navigation;
   const [filesOpen, setFilesOpen] = useState(false);
-  useEffect(() => setFilesOpen(false), [state.currentSessionId, state.workspaceId]);
+  useEffect(() => setFilesOpen(false), [state.currentSessionId, state.workspaceId, state.route]);
   const assistant = state.route === 'transcript' && props.current?.assistantName;
   const controls = (
     <AssistantWorkbar
@@ -82,7 +82,7 @@ export function WorkspaceHeader(props: {
           : {})}
       />
       {state.route === 'transcript' && !assistant && controls}
-      {filesOpen && state.workspaceId ? (
+      {filesOpen && state.route === 'transcript' && state.workspaceId ? (
         <Suspense fallback={null}>
           <WorkspaceFileBrowser
             bridge={props.bridge}

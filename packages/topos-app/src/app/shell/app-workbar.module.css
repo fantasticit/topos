@@ -135,7 +135,6 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: 0;
   border-radius: var(--radius-control);
   background: transparent;
   color: hsl(var(--foreground) / 0.72);
@@ -144,6 +143,9 @@
 
 .filesButton:hover {
   background: hsl(var(--foreground) / 0.08);
+}
+.filesButton > svg {
+  flex: none;
 }
 .filesButton:focus-visible {
   outline: 2px solid hsl(var(--tone-blue));

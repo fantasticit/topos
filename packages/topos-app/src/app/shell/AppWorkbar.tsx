@@ -1,6 +1,7 @@
 import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { ReactNode } from 'react';
 import { FolderOpen, WifiSlash } from '@phosphor-icons/react';
+import { Button } from 'antd';
 
 import {
   isTauriRuntime,
@@ -124,15 +125,16 @@ export function AppWorkbar(props: {
               </span>
             ) : null}
             {props.onOpenFiles === undefined ? null : (
-              <button
-                type="button"
-                className={styles.filesButton}
+              <Button
+                type="text"
+                htmlType="button"
+                className={styles.filesButton ?? ''}
                 aria-label="浏览工作区文件"
                 title="浏览工作区文件"
                 onClick={props.onOpenFiles}
               >
                 <FolderOpen size={17} />
-              </button>
+              </Button>
             )}
           </span>
         )}

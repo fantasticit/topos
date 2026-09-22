@@ -1,6 +1,7 @@
 import { lstat, open, readdir, realpath } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
+import { containsPath } from '@topos/core';
 
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -48,6 +49,10 @@ async function confinedPath(root: string, relative: string): Promise<string> {
       );
     }
   }
+  // 并发改名仍可能发生；再次解析可挡住在逐段检查之后已变成外部软链的路径。
+  if (!containsPath(base, await realpath(target))) {
+    throw new HostError('WORKSPACE_BROWSER_OUTSIDE', '无法打开文件：路径不属于当前工作区。');
+  }
   return target;
 }
 
@@ -84,18 +89,23 @@ export async function listWorkspaceDirectory(
     throw new HostError('WORKSPACE_BROWSER_NOT_DIRECTORY', '无法展开此项：它不是目录。');
   }
   const entries = await readdir(directory, { withFileTypes: true });
+  // 为稳定分页仍须排序整层目录；只对当前页中 d_type 未知的项目做 lstat。
+  // 网络盘上的未知类型排在末尾，避免为排序触发整层目录的元数据读取。
+  const order = { directory: 0, file: 1, link: 2, other: 3 };
+  entries.sort((a, b) => order[kindOf(a)] - order[kindOf(b)] || a.name.localeCompare(b.name));
+  const selected = entries.slice(offset, offset + pageSize);
   const rows = await Promise.all(
-    entries.map(async (entry): Promise<BrowserEntry> => {
+    selected.map(async (entry): Promise<BrowserEntry> => {
       const child = path.join(directory, entry.name);
       const type = kindOf(entry);
       const kind = type === 'other' ? kindOf(await lstat(child)) : type;
       return { name: entry.name, path: [...segmentsOf(relative), entry.name].join('/'), kind };
     }),
   );
-  const order = { directory: 0, file: 1, link: 2, other: 3 };
-  rows.sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name));
-  const page = rows.slice(offset, offset + pageSize);
-  return { entries: page, nextOffset: offset + pageSize < rows.length ? offset + pageSize : null };
+  return {
+    entries: rows,
+    nextOffset: offset + pageSize < entries.length ? offset + pageSize : null,
+  };
 }
 
 function mediaTypeOf(name: string): string {

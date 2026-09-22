@@ -41,4 +41,37 @@ describe('对话标题到工作区文件浏览器', () => {
     fireEvent.click(screen.getByRole('button', { name: '关闭文件浏览器' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '工作区文件' })).toBeNull());
   });
+
+  it('离开对话后关闭文件浏览器，返回时不自动重开', async () => {
+    const call = vi.fn(async () => ({ entries: [], nextOffset: null }));
+    const bridge = { call } as unknown as HostBridge;
+    const state = {
+      ...initialState(),
+      route: 'transcript' as const,
+      currentSessionId: 's1',
+      workspaceId: 'w1',
+    };
+    const common = {
+      connected: true,
+      current: { sessionId: 's1' },
+      bridge,
+      port: undefined,
+      onWorkspace: vi.fn(),
+    };
+    const { rerender } = render(
+      <WorkspaceHeader {...common} navigation={{ state, dispatch: vi.fn(), models: [] }} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '浏览工作区文件' }));
+    expect(await screen.findByRole('dialog', { name: '工作区文件' })).not.toBeNull();
+
+    rerender(
+      <WorkspaceHeader
+        {...common}
+        navigation={{ state: { ...state, route: 'library' }, dispatch: vi.fn(), models: [] }}
+      />,
+    );
+    expect(screen.queryByRole('dialog', { name: '工作区文件' })).toBeNull();
+    rerender(<WorkspaceHeader {...common} navigation={{ state, dispatch: vi.fn(), models: [] }} />);
+    expect(screen.queryByRole('dialog', { name: '工作区文件' })).toBeNull();
+  });
 });
