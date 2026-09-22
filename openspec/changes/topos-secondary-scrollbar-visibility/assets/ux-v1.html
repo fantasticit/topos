@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      document.documentElement.dataset.scheme = new URLSearchParams(location.search).get('scheme') ?? 'light';
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 44px; font-family: var(--font); color: hsl(var(--foreground)); background: hsl(var(--background)); }
+      h1 { margin: 0 0 8px; font-size: 26px; }
+      p { margin: 0 0 26px; color: hsl(var(--subtle)); font-size: 14px; }
+      .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+      .label { display: flex; gap: 10px; align-items: baseline; margin-bottom: 10px; font-size: 17px; font-weight: 650; }
+      .label span { color: hsl(var(--subtle)); font-size: 13px; font-weight: 400; }
+      .window { display: grid; grid-template-columns: 154px minmax(0, 1fr) 170px; height: 530px; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: var(--radius-panel); background: hsl(var(--card)); }
+      .sidebar, .preview { position: relative; min-width: 0; padding: 22px 12px; background: hsl(var(--background)); }
+      .sidebar { border-right: 1px solid hsl(var(--border)); }
+      .preview { border-left: 1px solid hsl(var(--border)); }
+      .heading { margin: 0 0 17px; font-size: 13px; font-weight: 650; }
+      .item { margin: 0 0 8px; padding: 9px 8px; border-radius: var(--radius-control); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .item.active { background: hsl(var(--muted)); font-weight: 650; }
+      .chat { position: relative; padding: 26px 22px; min-width: 0; }
+      .chat-head { margin-bottom: 25px; font-size: 15px; font-weight: 650; }
+      .message { margin-bottom: 25px; padding: 16px; border-radius: var(--radius-card); background: hsl(var(--background)); font-size: 13px; line-height: 1.6; }
+      .message:nth-of-type(even) { background: transparent; }
+      .bar { position: absolute; top: 78px; right: 4px; width: 4px; height: 172px; border-radius: var(--radius-pill); background: hsl(var(--foreground) / .25); }
+      .bar.main { top: 140px; right: 7px; height: 190px; background: hsl(var(--foreground) / .42); }
+      .target .sidebar .bar, .target .preview .bar { display: none; }
+      .footer { margin-top: 22px; padding: 16px 20px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: hsl(var(--card)); font-size: 13px; }
+      .footer strong { margin-right: 12px; }
+      .legend { margin-top: 8px; color: hsl(var(--subtle)); font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>滚动条可见范围 · UX 初稿 V1</h1>
+    <p>2026-09-22 · S01 主对话与相邻工作区 · 示意内容，不含真实工作区资料</p>
+    <div class="comparison">
+      <section>
+        <div class="label">当前 <span>各滚动区均显示滑块</span></div>
+        <div class="window">
+          <aside class="sidebar"><div class="heading">工作区</div><div class="item active">当前任务</div><div class="item">资料整理</div><div class="item">代码审阅</div><div class="item">新建任务</div><div class="item">历史任务</div><div class="bar"></div></aside>
+          <main class="chat"><div class="chat-head">当前对话</div><div class="message">请整理工作区中的文件，并标出需要进一步核对的部分。</div><div class="message">已开始检查目录结构和相关文件。这里保留主对话滚动条，方便定位长篇对话的位置。</div><div class="message">正在汇总检查结果，右侧可查看文件内容。</div><div class="bar main"></div></main>
+          <aside class="preview"><div class="heading">文件预览</div><div class="item active">概览.md</div><div class="item">需求.md</div><div class="item">记录.md</div><div class="item">附件.png</div><div class="bar"></div></aside>
+        </div>
+      </section>
+      <section class="target">
+        <div class="label">目标 <span>仅主对话显示滑块；其余区域照常滚动</span></div>
+        <div class="window">
+          <aside class="sidebar"><div class="heading">工作区</div><div class="item active">当前任务</div><div class="item">资料整理</div><div class="item">代码审阅</div><div class="item">新建任务</div><div class="item">历史任务</div><div class="bar"></div></aside>
+          <main class="chat"><div class="chat-head">当前对话</div><div class="message">请整理工作区中的文件，并标出需要进一步核对的部分。</div><div class="message">已开始检查目录结构和相关文件。这里保留主对话滚动条，方便定位长篇对话的位置。</div><div class="message">正在汇总检查结果，右侧可查看文件内容。</div><div class="bar main"></div></main>
+          <aside class="preview"><div class="heading">文件预览</div><div class="item active">概览.md</div><div class="item">需求.md</div><div class="item">记录.md</div><div class="item">附件.png</div><div class="bar"></div></aside>
+        </div>
+      </section>
+    </div>
+    <div class="footer"><strong>S02 同一规则适用：</strong>设置、插件、定时任务、资料库、菜单、弹窗、代码块及横向轨道。<div class="legend">滚轮、触控板、触摸、方向键与程序滚动保持可用；内容和焦点位置不变。亮色与暗色使用同一可见范围。</div></div>
+  </body>
+</html>
