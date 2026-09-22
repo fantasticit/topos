@@ -284,6 +284,53 @@ describe('端点形状由用户配的那个模型定，不做探测', () => {
 });
 
 describe('回来的图按字节认，不信端点自报的那个 mime', () => {
+  it('qwen_image 返回无 URL 的 Base64 Data URI 时，解出图片而不是把前缀当成字节', async () => {
+    const profile = { ...DRAW, remoteModelId: 'qwen_image' };
+    const doc = selectModelBinding(docWith(profile), DRAWING, profile.id)!;
+    const stub = endpoint({
+      [IMAGES_URL]: { data: [{ url: null, b64_json: `data:image/jpeg;base64,${PNG_B64}` }] },
+    });
+
+    const image = await imageGeneratorFor(doc, DRAWING, { fetchImpl: stub.impl })!({
+      prompt: '一只橘猫',
+    });
+
+    expect(image.bytes).toEqual(PNG_BYTES);
+    expect(image.mediaType).toBe('image/png');
+    expect(stub.calls.map((call) => call.url)).toEqual([IMAGES_URL]);
+  });
+
+  it('seedream-5-flash 返回 Base64 且没有 URL 时直接使用图片字节', async () => {
+    const profile = { ...DRAW, remoteModelId: 'seedream-5-flash' };
+    const doc = selectModelBinding(docWith(profile), DRAWING, profile.id)!;
+    const stub = endpoint({ [IMAGES_URL]: { data: [{ b64_json: PNG_B64 }] } });
+
+    const image = await imageGeneratorFor(doc, DRAWING, { fetchImpl: stub.impl })!({
+      prompt: '一只橘猫',
+    });
+
+    expect(image.bytes).toEqual(PNG_BYTES);
+    expect(stub.calls.map((call) => call.url)).toEqual([IMAGES_URL]);
+  });
+
+  it.each(['', 'data:image/png;base64,'])(
+    'Base64 字段为空（%s）但 URL 有效时继续取 URL',
+    async (b64Json) => {
+      const at = 'http://127.0.0.1:11434/blobs/cat';
+      const stub = endpoint({
+        [IMAGES_URL]: { data: [{ b64_json: b64Json, url: at }] },
+        [at]: PNG_BYTES,
+      });
+
+      const image = await visionPortOf(drawingOnly(), { fetchImpl: stub.impl })!.generate!({
+        prompt: '一只橘猫',
+      });
+
+      expect(image.bytes).toEqual(PNG_BYTES);
+      expect(stub.calls.map((call) => call.url)).toEqual([IMAGES_URL, at]);
+    },
+  );
+
   it('专用端点自报 jpeg 而字节是 PNG，认的是 PNG', async () => {
     const stub = endpoint({
       [IMAGES_URL]: { data: [{ b64_json: PNG_B64, mime_type: 'image/jpeg' }] },

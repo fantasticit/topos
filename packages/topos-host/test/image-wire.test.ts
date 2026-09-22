@@ -221,8 +221,13 @@ function stubImageEndpoint(): { readonly urls: string[] } {
       status: 200,
       text: async () =>
         JSON.stringify({
-          // 端点自报 jpeg，字节却是 PNG——媒体类型按字节认，这一条守的就是它。
-          data: [{ b64_json: Buffer.from(PNG_BYTES).toString('base64'), mime_type: 'image/jpeg' }],
+          // 有的端点只给带媒体类型前缀的 Base64，URL 是空；字节仍须按真实格式落盘。
+          data: [
+            {
+              url: null,
+              b64_json: `data:image/jpeg;base64,${Buffer.from(PNG_BYTES).toString('base64')}`,
+            },
+          ],
         }),
     } as unknown as Response;
   });
