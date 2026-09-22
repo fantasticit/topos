@@ -16,7 +16,7 @@ function displayOf(event: ReturnType<typeof memoryContextDisplayEvent>): Record<
 }
 
 describe('记忆上下文现场卡片', () => {
-  it('正常空快照不显示，但空结果中的裁切或降级仍然可见', () => {
+  it('空快照与仅预算裁切不显示，但检索降级仍然可见', () => {
     const empty = {
       text: '',
       query: '本轮问题',
@@ -36,7 +36,38 @@ describe('记忆上下文现场卡片', () => {
         ...empty,
         budget: { ...empty.budget, truncated: true },
       }),
-    ).toBe(true);
+    ).toBe(false);
+  });
+
+  it('预算裁切不改变已载入记忆的正常呈现，检索降级仍优先显示', () => {
+    const payload = {
+      text: '已载入的记忆',
+      query: '本轮问题',
+      runId: 'r1',
+      turnId: 'r1:0',
+      records: [
+        {
+          text: '已载入的记忆',
+          id: 'm1',
+          revision: 1,
+          scope: 'workspace',
+          recall: 'relevant',
+          source: 'user',
+          reasons: ['lexical'],
+        },
+      ],
+      budget: { limitTokens: 512, usedTokens: 120, truncated: false },
+      fallback: [],
+    } as const;
+    const normal = displayOf(memoryContextDisplayEvent(payload));
+    const truncated = { ...payload, budget: { ...payload.budget, truncated: true } };
+
+    expect(displayOf(memoryContextDisplayEvent(truncated))).toEqual(normal);
+    expect(
+      displayOf(memoryContextDisplayEvent({ ...truncated, fallback: ['embedding-timeout'] })),
+    ).toEqual(
+      displayOf(memoryContextDisplayEvent({ ...payload, fallback: ['embedding-timeout'] })),
+    );
   });
 
   it('正常召回默认收起，展开内容只交出实际采用的记忆正文', () => {
@@ -132,9 +163,11 @@ describe('记忆上下文现场卡片', () => {
     });
     expect(memoryContextReplayPayload(payload)).toEqual({
       records: [],
-      truncated: false,
       degraded: true,
     });
+    expect(
+      memoryContextReplayPayload({ ...payload, budget: { ...payload.budget, truncated: true } }),
+    ).toEqual(memoryContextReplayPayload(payload));
   });
 
   it('空快照的呈现事件不制造空白文本块', () => {

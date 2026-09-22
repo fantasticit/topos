@@ -144,6 +144,30 @@ describe('每轮记忆上下文快照', () => {
     dispose();
   });
 
+  it('预算只够记录截取证据时写入快照，不向会话界面发空警告', async () => {
+    const target = await fixture();
+    const visible: unknown[] = [];
+    const dispose = attachMemoryContext({
+      run: target.run,
+      repository: target.repository,
+      budgetTokens: 1,
+      emit: (event) => {
+        visible.push(event);
+      },
+    });
+
+    await fireStep(target.process, 0, 0, '部署脚本怎么执行');
+
+    const events = contextEvents(
+      (await target.session.log.records()).map((record) => record.value),
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0]?.payload.budget).toMatchObject({ truncated: true, omittedRecords: 1 });
+    expect(events[0]?.payload.records).toEqual([]);
+    expect(visible).toEqual([]);
+    dispose();
+  });
+
   it('压缩遮蔽快照后重落同一份事件正文，不重新检索', async () => {
     const target = await fixture();
     const dispose = attachMemoryContext({ run: target.run, repository: target.repository });

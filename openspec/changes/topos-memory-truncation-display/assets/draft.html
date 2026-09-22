@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; }
+  body { width: 1060px; height: 650px; margin: 0; padding: 40px; background: #f5f5f4; color: #242424; font: 15px -apple-system, BlinkMacSystemFont, sans-serif; }
+  h1 { margin: 0 0 8px; font-size: 24px; }
+  p { margin: 0; line-height: 1.6; }
+  .lead { color: #666; margin-bottom: 26px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .pane { min-height: 390px; padding: 24px; border: 1px solid #ddd; border-radius: 14px; background: white; }
+  .label { font-size: 13px; color: #666; margin-bottom: 20px; }
+  .message { margin-bottom: 20px; padding: 15px; background: #f5f5f4; border-radius: 10px; }
+  .event { padding: 13px 15px; border-radius: 10px; background: #eef5f3; color: #244b42; }
+  .warn { background: #fff2df; color: #7b4b16; }
+  .muted { color: #777; font-size: 13px; margin-top: 14px; }
+  .space { height: 36px; }
+</style>
+<h1>记忆召回提示调整</h1>
+<p class="lead">屏幕 M1 · 会话中的记忆记录 · 初稿 · 2026-09-22</p>
+<div class="grid">
+  <section class="pane">
+    <p class="label">修改前 · 预算裁切压过实际结果</p>
+    <div class="message">请按我偏好的格式回答。</div>
+    <div class="event warn">部分记忆未载入<br><span class="muted">受上下文容量限制，本轮仅载入了部分记忆。</span></div>
+  </section>
+  <section class="pane">
+    <p class="label">修改后 · 仅呈现本轮实际载入的内容</p>
+    <div class="message">请按我偏好的格式回答。</div>
+    <div class="event">本轮参考了 2 条记忆</div>
+    <p class="muted">展开后可核对两条实际载入的记忆正文。</p>
+    <div class="space"></div>
+    <p class="label">若一条也未载入</p>
+    <p class="muted">不显示空记忆记录；裁切信息仍写入会话诊断事件。</p>
+    <div class="space"></div>
+    <p class="label">若检索本身失败</p>
+    <div class="event warn">记忆检索已降级</div>
+  </section>
+</div>
+</html>

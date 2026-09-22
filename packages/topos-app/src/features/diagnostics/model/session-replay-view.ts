@@ -313,9 +313,6 @@ function memoryContextDetail(payload: Readonly<Record<string, unknown>> | undefi
     return '本轮记忆记录暂不可用';
   }
   const records = Array.isArray(payload.records) ? payload.records : [];
-  if (payload.truncated === true) {
-    return `部分记忆未载入，本轮参考了 ${counted(records.length)} 条记忆`;
-  }
   if (payload.degraded === true) {
     return `记忆检索已降级，本轮参考了 ${counted(records.length)} 条记忆`;
   }
