@@ -1,6 +1,5 @@
 import {
   ArrowClockwise,
-  ArrowLeft,
   CaretDown,
   CaretRight,
   File,
@@ -22,6 +21,25 @@ type Preview = RetrievedPayload & { id: string; name: string };
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : '读取失败，请重试。';
+}
+
+function closestVisibleDirectory(
+  panel: HTMLElement | null,
+  filePath: string | null,
+): HTMLElement | null {
+  if (!panel || !filePath) {
+    return null;
+  }
+  const directories = [...panel.querySelectorAll<HTMLElement>('[data-directory-path]')];
+  const parts = filePath.split('/');
+  for (let end = parts.length - 1; end > 0; end -= 1) {
+    const path = parts.slice(0, end).join('/');
+    const row = directories.find((candidate) => candidate.dataset.directoryPath === path);
+    if (row) {
+      return row;
+    }
+  }
+  return null;
 }
 
 function DirectoryNode(props: {
@@ -87,6 +105,7 @@ function DirectoryNode(props: {
           type="text"
           htmlType="button"
           role="treeitem"
+          data-directory-path={props.path}
           aria-expanded={expanded}
           className={styles.treeRow ?? ''}
           style={{ paddingInlineStart: 12 + props.depth * 18 }}
@@ -173,6 +192,7 @@ export default function WorkspaceFileBrowser(props: {
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const request = useRef(0);
+  const lastRevision = useRef<string | null>(null);
 
   function closeBrowser() {
     onClose.current();
@@ -195,49 +215,117 @@ export default function WorkspaceFileBrowser(props: {
     };
   }, []);
 
-  useEffect(() => {
-    if (selected !== null) {
-      panel.current?.querySelector<HTMLButtonElement>('[data-back-to-tree]')?.focus();
-    } else if (selectedRow.current?.isConnected) {
-      selectedRow.current.focus();
-      selectedRow.current = null;
-    }
-  }, [selected]);
+  const loadPreview = useCallback(
+    async (entry: Pick<Entry, 'path' | 'name'>, initial: boolean) => {
+      if (!props.browser) {
+        return;
+      }
+      const current = ++request.current;
+      if (initial) {
+        lastRevision.current = null;
+        setSelected(entry.path);
+        setPreview(null);
+        setPreviewError(null);
+        setLoadingPreview(true);
+      }
+      try {
+        const payload = await props.browser.read(props.workspaceId, entry.path);
+        if (current === request.current) {
+          lastRevision.current = payload.revision ?? null;
+          setPreview({ ...payload, id: entry.path, name: entry.name });
+          setPreviewError(null);
+        }
+      } catch (cause) {
+        if (current === request.current) {
+          lastRevision.current = null;
+          setPreview(null);
+          setPreviewError(messageOf(cause));
+        }
+      } finally {
+        if (current === request.current && initial) {
+          setLoadingPreview(false);
+        }
+      }
+    },
+    [props.browser, props.workspaceId],
+  );
 
-  async function select(entry: Entry, element?: HTMLElement) {
-    if (!props.browser) {
-      return;
-    }
-    const current = ++request.current;
+  function select(entry: Entry, element?: HTMLElement) {
     if (element) {
       selectedRow.current = element;
     }
-    setSelected(entry.path);
-    setPreview(null);
-    setPreviewError(null);
-    setLoadingPreview(true);
-    try {
-      const payload = await props.browser.read(props.workspaceId, entry.path);
-      if (current === request.current) {
-        setPreview({ ...payload, id: entry.path, name: entry.name });
-      }
-    } catch (cause) {
-      if (current === request.current) {
-        setPreviewError(messageOf(cause));
-      }
-    } finally {
-      if (current === request.current) {
-        setLoadingPreview(false);
-      }
-    }
+    void loadPreview(entry, true);
   }
 
-  function backToTree() {
+  useEffect(() => {
+    const browser = props.browser;
+    if (!selected || !browser || loadingPreview) {
+      return undefined;
+    }
+    let disposed = false;
+    let checking = false;
+    let unsupported = false;
+    const check = async () => {
+      if (disposed || checking || unsupported || document.visibilityState === 'hidden') {
+        return;
+      }
+      checking = true;
+      const generation = request.current;
+      try {
+        const revision = await browser.revision(props.workspaceId, selected);
+        if (disposed || generation !== request.current) {
+          return;
+        }
+        if (revision === null) {
+          unsupported = true;
+          window.clearInterval(timer);
+          return;
+        }
+        if (revision !== lastRevision.current) {
+          await loadPreview(
+            { path: selected, name: selected.split('/').at(-1) ?? selected },
+            false,
+          );
+        }
+      } catch (cause) {
+        if (!disposed && generation === request.current) {
+          request.current += 1;
+          lastRevision.current = null;
+          setPreview(null);
+          setPreviewError(messageOf(cause));
+        }
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = window.setInterval(() => void check(), 1_500);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void check();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [selected, props.browser, props.workspaceId, loadingPreview, loadPreview]);
+
+  function clearPreview() {
     request.current += 1;
+    lastRevision.current = null;
     setSelected(null);
     setPreview(null);
     setPreviewError(null);
     setLoadingPreview(false);
+    const focusTarget = selectedRow.current?.isConnected
+      ? selectedRow.current
+      : (closestVisibleDirectory(panel.current, selected) ??
+        panel.current?.querySelector<HTMLElement>('[role="treeitem"]') ??
+        panel.current?.querySelector<HTMLButtonElement>('[data-close-browser]'));
+    focusTarget?.focus();
+    selectedRow.current = null;
   }
 
   let placeholder: ReactNode = '选择文件以预览';
@@ -257,11 +345,13 @@ export default function WorkspaceFileBrowser(props: {
           htmlType="button"
           onClick={() => {
             if (selected) {
-              void select({
-                path: selected,
-                name: selected.split('/').at(-1) ?? selected,
-                kind: 'file',
-              });
+              void loadPreview(
+                {
+                  path: selected,
+                  name: selected.split('/').at(-1) ?? selected,
+                },
+                true,
+              );
             }
           }}
         >
@@ -280,18 +370,6 @@ export default function WorkspaceFileBrowser(props: {
       data-has-preview={selected !== null}
     >
       <header className={styles.header}>
-        {selected === null ? null : (
-          <Button
-            data-back-to-tree
-            className={styles.backButton ?? ''}
-            type="text"
-            htmlType="button"
-            aria-label="返回文件列表"
-            onClick={backToTree}
-          >
-            <ArrowLeft size={18} />
-          </Button>
-        )}
         <div>
           <Folder size={19} />
           <strong>工作区文件</strong>
@@ -308,7 +386,8 @@ export default function WorkspaceFileBrowser(props: {
         </Button>
       </header>
       <div className={styles.content}>
-        <section className={styles.tree} aria-label="工作区目录" hidden={selected !== null}>
+        <section className={styles.tree} aria-label="工作区目录">
+          <div className={styles.treeHeading}>目录</div>
           <div role="tree" aria-label="工作区目录树">
             <DirectoryNode
               browser={props.browser}
@@ -325,9 +404,9 @@ export default function WorkspaceFileBrowser(props: {
             <p className={styles.feedback}>与后台服务的连接已断开，请稍后重试。</p>
           ) : null}
         </section>
-        <section className={styles.preview} aria-label="文件预览" hidden={selected === null}>
+        <section className={styles.preview} aria-label="文件预览">
           {preview ? (
-            <PreviewOverlay item={preview} onClose={backToTree} />
+            <PreviewOverlay item={preview} onClose={clearPreview} />
           ) : (
             <div className={styles.placeholder}>{placeholder}</div>
           )}

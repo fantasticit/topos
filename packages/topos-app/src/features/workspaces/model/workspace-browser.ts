@@ -14,5 +14,11 @@ export interface WorkspaceBrowserPort {
   read(
     workspaceId: string,
     path: string,
-  ): Promise<{ readonly name?: string; readonly mediaType: string; readonly bytes: string }>;
+  ): Promise<{
+    readonly name?: string;
+    readonly mediaType: string;
+    readonly bytes: string;
+    readonly revision: string;
+  }>;
+  revision(workspaceId: string, path: string): Promise<string | null>;
 }

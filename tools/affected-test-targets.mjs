@@ -6,6 +6,7 @@ import {
   withExternalAgentCoverage,
 } from './external-agent-test-targets.mjs';
 import { WIKI_TEST_TARGETS } from './affected-test-targets-wiki.mjs';
+import { WORKSPACE_FILE_BROWSER_TEST_TARGETS } from './workspace-file-browser-test-targets.mjs';
 import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
 import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
 /**
@@ -124,6 +125,7 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  * 会红——这比再加一条容易被忘记同步的守卫用例可靠。
  */
 export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
+  ...WORKSPACE_FILE_BROWSER_TEST_TARGETS,
   // 此用例直接渲染团队协作入口，覆盖目录、编辑与协作操作，不用无关包测试替代。
   [
     'packages/topos-plugin-team/src/surface/CollaborationPane.tsx',
@@ -189,6 +191,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-targets.mjs', ['affected-tests.test.ts']],
+  ['tools/workspace-file-browser-test-targets.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],
   ['tools/affected-tests.mjs', ['affected-tests.test.ts']],
   ['tools/native-windows-test-plan.mjs', ['affected-tests.test.ts']],
