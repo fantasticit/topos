@@ -128,6 +128,7 @@ export function useExternalWorkflow(input: {
     () =>
       port && workspaceId ? (
         <ExternalTasks
+          key={`${workspaceId}:${sessionId ?? ''}`}
           port={port}
           tasks={tasks}
           connected={connected}

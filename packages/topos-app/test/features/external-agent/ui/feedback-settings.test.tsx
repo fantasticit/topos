@@ -135,7 +135,18 @@ it('悬浮入口可用键盘打开，关闭后返回入口焦点', async () => {
     scopeId: 'workspace',
     list: async () => ({ profiles: [], checks: [] }),
   } as unknown as ExternalAgentPort;
-  render(<ExternalTasks port={port} tasks={[]} sessionId="one" onOpen={vi.fn()} />);
+  const task = {
+    id: 'one',
+    ownerSessionId: 'one',
+    sessionId: 'native',
+    profile,
+    task: 'TASK',
+    status: 'completed',
+    queue: [],
+    revision: 1,
+    directory: { project: '/project', cwd: '/project' },
+  } as ExternalTaskView;
+  render(<ExternalTasks port={port} tasks={[task]} sessionId="one" onOpen={vi.fn()} />);
   const trigger = screen.getByRole('button', { name: /展开 Agent 运行/u });
   trigger.focus();
   await userEvent.keyboard('{Enter}');

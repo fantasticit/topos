@@ -35,6 +35,11 @@ it('无关渲染保持外部转录入口稳定，断线仍刷新监控连接状�
   expect(view.result.current.execution).toBe(first.execution);
   expect(view.result.current.turnActions).toBe(first.turnActions);
   expect(view.result.current.taskCards).toBe(first.taskCards);
+  view.rerender({ ...input, state: { ...input.state, currentSessionId: 'another' } });
+  expect((view.result.current.taskCards as ReactElement).key).not.toBe(
+    (first.taskCards as ReactElement).key,
+  );
+  view.rerender(input);
   view.rerender({ ...input, bridge: undefined });
   expect(view.result.current.port).toBe(first.port);
   expect(view.result.current.taskCards).not.toBe(first.taskCards);
