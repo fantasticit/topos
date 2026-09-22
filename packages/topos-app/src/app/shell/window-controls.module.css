@@ -17,6 +17,12 @@
   pointer-events: none;
 }
 
+/* 图片放大层尚在场（含退场动画）时，右上角由预览关闭钮接管。 */
+:global(html:has([data-image-lightbox]) [data-native-window-controls]) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .controls {
   display: flex;
   align-items: center;
