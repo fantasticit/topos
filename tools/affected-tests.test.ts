@@ -553,6 +553,32 @@ describe('推送涉及的测试范围', () => {
     });
   });
 
+  test('文件栏分栏变化运行组件、接线和真实浏览器布局用例', () => {
+    const actual = repositoryWorkspaces();
+    const files = [
+      'packages/topos-app/src/features/workspaces/ui/WorkspaceFileBrowser.tsx',
+      'packages/topos-app/src/features/workspaces/ui/workspace-file-browser.module.css',
+    ];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).toContainEqual({
+      script: 'test:files',
+      packages: ['@topos/app'],
+      tests: [
+        'test/app/composition/workspace-file-browser-wire.test.tsx',
+        'test/features/workspaces/ui/workspace-file-browser.test.tsx',
+        'test/package/module-boundaries.test.ts',
+      ],
+    });
+    expect(plans).toContainEqual({
+      script: 'test:browser',
+      packages: ['@topos/app'],
+      tests: ['test/features/workspaces/ui/workspace-file-browser.browser.test.ts'],
+    });
+    expect(longCoverageScopeProblem(files, actual)).toBeNull();
+  });
+
   test('删除控件变化只运行三份删除行为用例，不跑界面整包覆盖率', () => {
     const actual = repositoryWorkspaces();
     const files = [
