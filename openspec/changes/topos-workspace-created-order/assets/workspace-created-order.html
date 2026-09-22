@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      if (new URLSearchParams(location.search).get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 36px;
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font: 16px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      }
+      main { width: 680px; margin: auto; }
+      h1 { margin: 0 0 8px; font-size: 22px; }
+      p { margin: 0 0 22px; color: hsl(var(--subtle)); }
+      .row { display: flex; gap: 22px; align-items: start; }
+      .frame {
+        width: 300px;
+        padding: 12px;
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-radius: 18px;
+      }
+      .caption { margin: 0 0 12px; font-size: 13px; color: hsl(var(--subtle)); }
+      .section { padding: 8px 10px 12px; font-weight: 600; }
+      .workspace { padding: 10px; border-radius: 10px; }
+      .workspace.active { background: var(--active-bg); }
+      .title { display: flex; justify-content: space-between; font-weight: 600; }
+      .task { margin: 8px 0 0 20px; color: hsl(var(--subtle)); font-size: 14px; }
+      .note { margin: 14px 0 0; font-size: 12px; color: hsl(var(--subtle)); }
+    </style>
+    <title>D1 工作区按创建时间倒序</title>
+  </head>
+  <body>
+    <main>
+      <h1>D1 · 工作区按创建时间倒序</h1>
+      <p>初稿 v1 · 2026-09-22 · 只调整工作区分组顺序，不改变任务顺序</p>
+      <div class="row">
+        <section class="frame" aria-label="当前顺序">
+          <div class="caption">当前：按名称顺序</div>
+          <div class="section">工作区 · 任务</div>
+          <div class="workspace"><div class="title"><span>甲项目</span><span>1</span></div><div class="task">继续整理资料</div></div>
+          <div class="workspace active"><div class="title"><span>乙项目</span><span>1</span></div><div class="task">检查构建结果</div></div>
+          <div class="workspace"><div class="title"><span>丙项目</span><span>1</span></div><div class="task">准备发布说明</div></div>
+        </section>
+        <section class="frame" aria-label="调整后顺序">
+          <div class="caption">调整后：新建的工作区在上</div>
+          <div class="section">工作区 · 任务</div>
+          <div class="workspace"><div class="title"><span>丙项目</span><span>1</span></div><div class="task">准备发布说明</div></div>
+          <div class="workspace active"><div class="title"><span>乙项目</span><span>1</span></div><div class="task">检查构建结果</div></div>
+          <div class="workspace"><div class="title"><span>甲项目</span><span>1</span></div><div class="task">继续整理资料</div></div>
+        </section>
+      </div>
+      <div class="note">图中名称与任务均为示例；选中状态与每组内任务保持原状。</div>
+    </main>
+  </body>
+</html>
