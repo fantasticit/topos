@@ -99,6 +99,35 @@ describe('后台进程取数：什么时候问', () => {
     expect(list).toHaveBeenCalledTimes(2);
   });
 
+  it('同一会话的新帧发起查询时，旧列表保持可见直到答复回来', async () => {
+    let answer = (_rows: readonly BackgroundProcessSnapshot[]): void => undefined;
+    const pending = new Promise<readonly BackgroundProcessSnapshot[]>((resolve) => {
+      answer = resolve;
+    });
+    const list = vi
+      .fn<ConversationService['listBackgroundProcesses']>()
+      .mockResolvedValueOnce([settled('bg_1')])
+      .mockImplementationOnce(() => pending);
+    const service = {
+      listBackgroundProcesses: list,
+      stopBackgroundProcess: vi.fn(() => Promise.resolve()),
+    } as unknown as ConversationService;
+    const { result, rerender } = renderHook(
+      ({ pulse }) => useBackgroundProcesses(service, 's1', pulse),
+      { initialProps: { pulse: 1 } },
+    );
+    await flush();
+    expect(result.current.view.items.map((item) => item.id)).toEqual(['bg_1']);
+
+    rerender({ pulse: 2 });
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(result.current.view.items.map((item) => item.id)).toEqual(['bg_1']);
+
+    answer([settled('bg_2')]);
+    await flush();
+    expect(result.current.view.items.map((item) => item.id)).toEqual(['bg_2']);
+  });
+
   it('切会话先清空再问——上一条会话的进程与这一条毫无关系', async () => {
     const { service } = serviceOf(() => [running('bg_1')]);
     const { result, rerender } = renderHook(

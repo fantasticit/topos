@@ -89,8 +89,11 @@ export function useBackgroundProcesses(
   }, [service, sessionId]);
 
   useEffect(() => {
-    // 切会话先清空再拉：不清的话新会话会先摆一瞬间上一条会话的进程。
+    // 只有作用域真的换了才清空；新帧触发的查询期间，原有列表必须留在屏幕上。
     setRows(NO_ROWS);
+  }, [sessionId]);
+
+  useEffect(() => {
     pull();
     // 这一轮作废：**卸载与切会话走的是同一条路**，落在后面的答复一律丢掉。
     return () => {
