@@ -21,7 +21,7 @@ it('定时任务入口同样由插件启停决定', () => {
   expect(activePluginSurfaces([capability]).map((surface) => surface.id)).toEqual(['automation']);
   expect(activePluginSurfaces([{ ...capability, enabled: false }])).toEqual([]);
 });
-it('智能体入口跟随团队能力启停', () => {
+it('智能体入口在团队或运行时任一启用时保留', () => {
   const capability = {
     id: 'team',
     packageName: '@topos/plugin-team',
@@ -32,4 +32,14 @@ it('智能体入口跟随团队能力启停', () => {
   expect(surfaces.map((surface) => surface.id)).toEqual(['agent-collaboration']);
   expect(surfaces[0]?.layout).toBe('workbench');
   expect(activePluginSurfaces([{ ...capability, enabled: false }])).toEqual([]);
+  const runtime = {
+    ...capability,
+    id: 'external-agent',
+    packageName: '@topos/plugin-external-agent',
+  };
+  expect(activePluginSurfaces([runtime]).map((surface) => surface.id)).toEqual([
+    'agent-collaboration',
+  ]);
+  expect(activePluginSurfaces([{ ...capability, enabled: false }, runtime]).length).toBe(1);
+  expect(activePluginSurfaces([{ ...runtime, enabled: false }])).toEqual([]);
 });

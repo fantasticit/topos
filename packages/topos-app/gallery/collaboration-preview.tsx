@@ -42,13 +42,21 @@ const service: CollaborationService = {
   removeTeam: async () => undefined,
 };
 
+const query = new URLSearchParams(window.location.search);
+const teamEnabled = query.get('team') !== 'off';
+const externalEnabled = query.get('external') !== 'off';
+const scheme = query.get('scheme') === 'light' ? 'light' : 'dark';
+document.documentElement.dataset.scheme = scheme;
 const root = document.getElementById('root');
 if (root !== null) {
   createRoot(root).render(
-    <ConfigProvider theme={antdTheme('dark')}>
+    <ConfigProvider theme={antdTheme(scheme)}>
       <main style={{ minHeight: '100vh', padding: 28, background: 'hsl(var(--background))' }}>
         <CollaborationPane
           service={service}
+          teamEnabled={teamEnabled}
+          externalEnabled={externalEnabled}
+          externalAgents={<p>在这台设备上管理 Agent 运行时。</p>}
           workspaceId="Topos"
           /*
            * 运行时那张表的桩：**要有内容**，否则「按运行时创建 Agent」在预览里永远只

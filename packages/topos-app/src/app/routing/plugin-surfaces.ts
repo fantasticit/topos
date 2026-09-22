@@ -28,7 +28,12 @@ export const PLUGIN_SURFACES = [
 registerCapabilityLabels(PLUGIN_SURFACES);
 export function activePluginSurfaces(capabilities: readonly CapabilityRow[]) {
   return PLUGIN_SURFACES.filter((surface) =>
-    capabilities.some((item) => item.id === surface.capabilityId && item.enabled),
+    capabilities.some(
+      (item) =>
+        item.enabled &&
+        (item.id === surface.capabilityId ||
+          (surface.id === AGENT_COLLABORATION_SURFACE.id && item.id === 'external-agent')),
+    ),
   );
 }
 

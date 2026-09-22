@@ -188,13 +188,14 @@ export function WorkspaceRoutes(props: WorkspaceRoutesProps) {
    * （CLAUDE.md 只认三条横向依赖，`team → external-agent` 不在其中）。
    * **两个插件的组合就发生在这一行**，不发生在插件之间。
    */
-  const agentRuntimes = useAgentRuntimes(props.externalAgents);
+  const externalEnabled = props.capabilities.some(
+    (item) => item.id === 'external-agent' && item.enabled,
+  );
+  const externalPort = externalEnabled ? props.externalAgents : undefined;
+  const agentRuntimes = useAgentRuntimes(externalPort);
   const externalAgentsSlot = useMemo(
-    () =>
-      props.externalAgents === undefined ? undefined : (
-        <ExternalAgentCenter port={props.externalAgents} />
-      ),
-    [props.externalAgents],
+    () => (externalPort === undefined ? undefined : <ExternalAgentCenter port={externalPort} />),
+    [externalPort],
   );
   /*
    * **「插件」页现在只有一个真路由，另外两个是旧的。**

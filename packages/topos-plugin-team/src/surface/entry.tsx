@@ -28,17 +28,20 @@ export function agentIdentitiesOf(cards: SurfaceProps['context']['summons']) {
 
 function AgentCollaborationSurface({ active, context }: SurfaceProps) {
   const service = useMemo(() => createCollaborationService(context.bridge), [context.bridge]);
-  if (
-    !active ||
-    !context.capabilities.some(
-      (item) => item.id === AGENT_COLLABORATION_SURFACE.capabilityId && item.enabled,
-    )
-  ) {
+  const teamEnabled = context.capabilities.some(
+    (item) => item.id === AGENT_COLLABORATION_SURFACE.capabilityId && item.enabled,
+  );
+  const externalEnabled = context.capabilities.some(
+    (item) => item.id === 'external-agent' && item.enabled,
+  );
+  if (!active || (!teamEnabled && !externalEnabled)) {
     return null;
   }
   return (
     <CollaborationPane
       service={service}
+      teamEnabled={teamEnabled}
+      externalEnabled={externalEnabled}
       workspaceId={context.workspaceId}
       workspaces={context.workspaces}
       onWorkspace={context.onWorkspace}

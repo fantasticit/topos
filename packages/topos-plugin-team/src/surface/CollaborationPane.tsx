@@ -128,6 +128,8 @@ function TabLabel(props: {
 
 export function CollaborationPane(props: {
   readonly service: CollaborationService;
+  readonly teamEnabled?: boolean | undefined;
+  readonly externalEnabled?: boolean | undefined;
   readonly workspaceId: string;
   readonly workspaces?: readonly { readonly id: string; readonly name: string }[] | undefined;
   readonly onWorkspace?: ((id: string) => void) | undefined;
@@ -185,7 +187,15 @@ export function CollaborationPane(props: {
    */
   readonly onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
 }) {
+  const teamEnabled = props.teamEnabled !== false;
+  const externalEnabled = props.externalEnabled !== false;
   const [tab, setTab] = useState<CollaborationTab>('catalog');
+  let visibleTab: CollaborationTab = tab;
+  if (!teamEnabled) {
+    visibleTab = 'external';
+  } else if (tab === 'external' && !externalEnabled) {
+    visibleTab = 'catalog';
+  }
   /** 此刻开着哪一张创建表单，`undefined` 即两张都没开。 */
   const [builder, setBuilder] = useState<BuilderForm>();
   const [profiles, setProfiles] = useState<readonly AgentProfile[]>([]);
@@ -214,6 +224,9 @@ export function CollaborationPane(props: {
    */
   const [loaded, setLoaded] = useState(false);
   const load = useCallback(async () => {
+    if (!teamEnabled) {
+      return;
+    }
     setError('');
     try {
       setProfiles(await props.service.listAgents(props.workspaceId));
@@ -223,8 +236,16 @@ export function CollaborationPane(props: {
       /* 失败也算"问过了"：否则取数一错，这一档就永远空着且没有任何解释。 */
       setLoaded(true);
     }
-  }, [props.service, props.workspaceId]);
+  }, [props.service, props.workspaceId, teamEnabled]);
   useEffect(() => void load(), [load]);
+  useEffect(() => {
+    if (!teamEnabled) {
+      setBuilder(undefined);
+    }
+    if (!teamEnabled || !externalEnabled) {
+      setRemote(false);
+    }
+  }, [teamEnabled, externalEnabled]);
 
   const workspaces = props.workspaces ?? [{ id: props.workspaceId, name: props.workspaceId }];
   const workspaceName =
@@ -388,12 +409,12 @@ export function CollaborationPane(props: {
    * **那一枚动作一直在**：表单是弹窗，身后这一屏没被顶掉，把它收起来只会让用户
    * 关掉弹窗后发现按钮凭空消失了一下（`topos-agent-modal-builders` D3）。
    */
-  const actionLabel = TAB_ACTIONS[tab];
+  const actionLabel = TAB_ACTIONS[visibleTab];
   const runAction = (): void => {
-    if (tab === 'catalog') {
+    if (visibleTab === 'catalog') {
       setEditingAgent(undefined);
       setBuilder('agent');
-    } else if (tab === 'teams') {
+    } else if (visibleTab === 'teams') {
       setEditingTeam(undefined);
       setBuilder('team');
     } else {
@@ -438,17 +459,19 @@ export function CollaborationPane(props: {
        */}
       <Tabs
         className={styles.tabs ?? ''}
-        activeKey={tab}
+        activeKey={visibleTab}
         destroyOnHidden
         tabBarExtraContent={
-          <Button
-            type="primary"
-            icon={<Plus size={14} />}
-            data-pane-action={tab}
-            onClick={runAction}
-          >
-            {actionLabel}
-          </Button>
+          teamEnabled ? (
+            <Button
+              type="primary"
+              icon={<Plus size={14} />}
+              data-pane-action={visibleTab}
+              onClick={runAction}
+            >
+              {actionLabel}
+            </Button>
+          ) : null
         }
         onTabClick={(key) => setTab(key as CollaborationTab)}
         onChange={(key) => setTab(key as CollaborationTab)}
@@ -520,26 +543,28 @@ export function CollaborationPane(props: {
                  * 不摆一句「暂无」——那一档仍有接入远程这条路，不是一处缺陷。
                  */}
                 {props.externalAgents}
-                <RemoteAgentDialog
-                  open={remote}
-                  workspaceId={props.workspaceId}
-                  service={props.service}
-                  onClose={() => setRemote(false)}
-                  /*
-                   * 存成功之后**落到 Agent 页**：新接进来的这一位就在那片目录里。
-                   * 停在原地的话，用户看着弹窗关掉，而屏幕上没有一处说得出它去了哪。
-                   */
-                  onSaved={() => {
-                    setRemote(false);
-                    void load();
-                    setRevision((current) => current + 1);
-                    setTab('catalog');
-                  }}
-                />
+                {teamEnabled ? (
+                  <RemoteAgentDialog
+                    open={remote}
+                    workspaceId={props.workspaceId}
+                    service={props.service}
+                    onClose={() => setRemote(false)}
+                    /*
+                     * 存成功之后**落到 Agent 页**：新接进来的这一位就在那片目录里。
+                     * 停在原地的话，用户看着弹窗关掉，而屏幕上没有一处说得出它去了哪。
+                     */
+                    onSaved={() => {
+                      setRemote(false);
+                      void load();
+                      setRevision((current) => current + 1);
+                      setTab('catalog');
+                    }}
+                  />
+                ) : null}
               </div>
             ),
           },
-        ]}
+        ].filter((item) => (item.key === 'external' ? externalEnabled : teamEnabled))}
       />
       {/*
        * **两张创建表单摆在页签之外**（`topos-agent-modal-builders` D3）。
@@ -548,7 +573,7 @@ export function CollaborationPane(props: {
        * 连同那一档一起卸掉，而弹窗本来就该压在整屏之上。摆在这里还顺带守住了
        * 「一屏只有一处标题头」：弹窗渲染在 `document.body` 上的浮层里。
        */}
-      {builder === 'agent' ? (
+      {teamEnabled && builder === 'agent' ? (
         <AgentEditorView
           initialProfile={editingAgent}
           workspaceName={workspaceName}
@@ -568,7 +593,7 @@ export function CollaborationPane(props: {
           onDone={() => setBuilder(undefined)}
         />
       ) : null}
-      {builder === 'team' ? (
+      {teamEnabled && builder === 'team' ? (
         <TeamBuilder
           agents={agents}
           initial={editingTeam}
