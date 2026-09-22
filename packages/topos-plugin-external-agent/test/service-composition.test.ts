@@ -149,17 +149,17 @@ describe('对话结论的投递分流', () => {
 describe('对话上下文快照', () => {
   it('每一轮读当前对话，而不是入队那一刻的旧快照', async () => {
     const fixture = serviceFixture();
-    const prompt = fixture.service.manager.options.conversationPrompt!;
+    const prompt = fixture.service.manager.options.contextPacket!;
     const running = task({ delivery: 'conversation' });
 
-    const first = await prompt(running, '继续');
+    const first = await prompt(running, '继续', 'unknown');
     const owner = await fixture.sessionEvents.get('owner')!;
     owner.push({ type: 'user.message', text: '改成蓝色', at: 2 });
-    const second = await prompt(running, '继续');
+    const second = await prompt(running, '继续', 'unknown');
 
-    expect(first).toBe('继续');
-    expect(second).toContain(CONVERSATION_CONTEXT_INSTRUCTION);
-    expect(second).toContain('改成蓝色');
+    expect(first.prompt).toBe('继续');
+    expect(second.prompt).toContain(CONVERSATION_CONTEXT_INSTRUCTION);
+    expect(second.prompt).toContain('改成蓝色');
   });
 });
 

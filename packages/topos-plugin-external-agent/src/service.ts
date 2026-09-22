@@ -11,17 +11,23 @@ import {
   type WorkStore,
 } from '@topos/plugin-work';
 import type { ExternalManagerOptions, ExternalTask, TaskEvent, TaskJournal } from './task-types.js';
-import { createExternalManager } from './task-manager.js';
+import { createExternalManager, type ExternalManager } from './task-manager.js';
+import { conversationMessaging } from './conversation-messaging.js';
+import { handoffController } from './handoff-control.js';
+import { continuationPreparation } from './continuation.js';
 import { createTaskJournal } from './task-journal.js';
 import { bindExternalSession } from './session-binding.js';
 import { EXTERNAL_AGENT_NAMESPACE } from './config.js';
 import { deliverExternalInbox, deliversToOwnerInbox } from './delivery.js';
-import { conversationPrompt } from './conversation-context.js';
+import { buildContextPacket } from './context-packet.js';
+import { readConversation, type ConversationReadRequest } from './conversation-read.js';
 
 export interface ExternalServiceOptions extends Omit<
   ExternalManagerOptions,
   'docs' | 'journal' | 'work' | 'repairWork' | 'conversationPrompt'
 > {
+  readonly bridgeFactory?: import('./message-tools.js').MessageBridgeFactory;
+  readonly authorizeHandoff?: import('./task-types.js').AuthorizeTask;
   readonly context: ProcessContext;
   readonly openSession: (workspaceId: string, sessionId: string) => Promise<SessionContext>;
   readonly emitWork: (task: ExternalTask) => AgentEventSink;
@@ -36,17 +42,14 @@ export function createExternalService(options: ExternalServiceOptions) {
   const events = options.context.storage.createEventStore<TaskEvent>(
     path.join(options.context.home, 'external-agent', 'users', scopeKey(options.userId), 'events'),
   );
-  const manager = createExternalManager({
+  const manager: ExternalManager = createExternalManager({
     ...options,
     docs: options.context.docs,
     presentationRecorded: options.observeExecution !== undefined,
-    async conversationPrompt(task, text) {
-      const owner = await options.openSession(task.workspaceId, task.ownerSessionId);
-      return conversationPrompt(
-        (await owner.log.records()).map((row) => row.value),
-        text,
-      );
-    },
+    ...messagingPorts(() => messaging),
+    beforeInstruction: (task, instruction, signal) =>
+      continuationPreparation(manager, options.openSession)(task, instruction, signal),
+    contextPacket: conversationPacket(options),
     repairWork: (task) => bareWork(options, coordinators, task),
     resultReady: (task) => deliverConversationResult(options, manager, task),
     journal: createTaskJournal(events, options.context.blobs, async (task, event, original) => {
@@ -114,14 +117,67 @@ export function createExternalService(options: ExternalServiceOptions) {
       return store;
     },
   });
+  const messaging = options.bridgeFactory
+    ? conversationMessaging(manager, {
+        factory: options.bridgeFactory,
+        openSession: options.openSession,
+        ...(options.authorizeHandoff ? { authorize: options.authorizeHandoff } : {}),
+      })
+    : undefined;
   return {
     manager,
+    readConversation: conversationReader(options, manager),
+    setHandoffsPaused: handoffController(manager, () => messaging),
     ...workStoreAccess(stores),
     clearCaches() {
       stores.clear();
       bindings.clear();
       coordinators.clear();
     },
+  };
+}
+
+function messagingPorts(
+  get: () => ReturnType<typeof conversationMessaging> | undefined,
+): Pick<ExternalManagerOptions, 'openBridge' | 'afterInstruction'> {
+  return {
+    openBridge: (task, instruction, signal) =>
+      get()?.open(task, instruction, signal) ?? Promise.resolve(undefined),
+    afterInstruction: async (task, instruction) => {
+      await get()?.drain(task, instruction);
+    },
+  };
+}
+
+function conversationReader(
+  options: ExternalServiceOptions,
+  manager: ReturnType<typeof createExternalManager>,
+) {
+  return async (
+    taskId: string,
+    owner: string,
+    workspaceId: string,
+    request: ConversationReadRequest,
+  ) => {
+    const task = await manager.repository.get(taskId, owner, workspaceId);
+    const session = await options.openSession(task.workspaceId, task.ownerSessionId);
+    return readConversation(await session.log.records(), request);
+  };
+}
+
+function conversationPacket(
+  options: ExternalServiceOptions,
+): NonNullable<ExternalManagerOptions['contextPacket']> {
+  return async (task, text, continuity) => {
+    const owner = await options.openSession(task.workspaceId, task.ownerSessionId);
+    const safeContinuity =
+      task.contextDelivery?.providerSessionId === task.providerSessionId ? continuity : 'unknown';
+    return buildContextPacket(
+      await owner.log.records(),
+      text,
+      task.contextDelivery,
+      safeContinuity,
+    );
   };
 }
 

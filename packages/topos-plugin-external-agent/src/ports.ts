@@ -84,6 +84,13 @@ export type ProviderEvent =
   | { readonly kind: 'terminal'; readonly status: 'completed' | 'failed' | 'cancelled' };
 
 export interface ProviderTurn {
+  readonly purpose?: 'summary' | 'summary-repair';
+  readonly bridge?: import('./message-tools.js').MessageBridge;
+  /** 在同一执行连接内检查恢复状态后才装配本轮上下文。 */
+  readonly preparePrompt?: (session: {
+    readonly continuity: import('./context-packet.js').SessionContinuity;
+    readonly sessionId?: string;
+  }) => Promise<string>;
   readonly profile: AgentProfile;
   readonly cwd: string;
   readonly prompt: string;
@@ -109,5 +116,7 @@ export interface ProviderResult {
 }
 
 export interface ProviderAdapter {
+  readonly summaryIsolation?: 'no-tools' | 'read-only';
+  readonly preparesSession?: boolean;
   run(turn: ProviderTurn): Promise<ProviderResult>;
 }

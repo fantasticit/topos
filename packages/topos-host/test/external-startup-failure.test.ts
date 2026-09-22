@@ -20,7 +20,7 @@ it.each(['claude', 'codex', 'gemini', 'antigravity'] as const)(
       program,
       `
     if (process.argv.includes('--help')) {
-      process.stdout.write('--print --output-format --verbose --include-partial-messages --permission-mode --permission-prompts --resume --model --effort --add-dir --approval-mode --skip-trust --include-directories --input-format --conversation --dangerously-skip-permissions');
+      process.stdout.write('--print --output-format --verbose --include-partial-messages --permission-mode --permission-prompts --resume --model --effort --add-dir --approval-mode --skip-trust --include-directories --input-format --conversation --dangerously-skip-permissions --mcp-config');
     } else {
       process.stderr.write(${JSON.stringify(diagnostic)}, () => process.exit(1));
     }

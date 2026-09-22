@@ -146,6 +146,7 @@ export async function interruptOwnedTasks(
     const task = await repository.mutate(entry.id, async (latest) => {
       if (
         !eligible(latest) ||
+        latest.deliveryBlocked ||
         (!['running', 'queued', 'awaiting-authorization'].includes(latest.status) &&
           latest.queue.length === 0)
       ) {

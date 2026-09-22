@@ -11,6 +11,7 @@ export function createExternalAdapters(
   env: Readonly<Record<string, string>>,
 ): Readonly<Record<ExternalProvider, ProviderAdapter>> {
   const checked = (adapter: ProviderAdapter): ProviderAdapter => ({
+    ...adapter,
     async run(turn) {
       if (turn.signal.aborted) {
         return { status: 'cancelled' };

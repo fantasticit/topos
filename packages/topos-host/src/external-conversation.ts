@@ -203,7 +203,15 @@ function stopConversation(host: ToposHost, sessionId: string, current: Conversat
 }
 
 function activeTask(task: ExternalTask): boolean {
-  return ['running', 'queued', 'awaiting-authorization'].includes(task.status);
+  return (
+    ['running', 'queued', 'awaiting-authorization'].includes(task.status) ||
+    (task.status === 'completed' &&
+      !task.handoffsPaused &&
+      (task.handoffs?.some(
+        (entry) => entry.status === 'pending' || entry.status === 'dispatching',
+      ) ??
+        false))
+  );
 }
 
 function rememberTask(state: ConversationRun, task: ExternalTask): void {
@@ -235,7 +243,7 @@ export function emitConversationTask(
   if (task.delivery !== 'conversation') {
     return;
   }
-  const state = states(host).get(task.ownerSessionId);
+  const state = states(host).get(task.ownerSessionId) ?? observeHandoffConversation(host, task);
   if (state === undefined || state.workspaceId !== task.workspaceId) {
     return;
   }
@@ -250,6 +258,31 @@ export function emitConversationTask(
     host.emitStatus(task.ownerSessionId, 'running');
   }
   settleConversation(host, task.ownerSessionId, state);
+}
+
+/** 用户在恢复后的对话明确继续交接时，重新挂上展示与停止通道。 */
+function observeHandoffConversation(
+  host: ToposHost,
+  task: ExternalTask,
+): ConversationRun | undefined {
+  if (
+    !(task.current?.chain || task.queue.some((instruction) => instruction.chain)) ||
+    host.sessions.get(task.ownerSessionId)?.workspaceId !== task.workspaceId
+  ) {
+    return undefined;
+  }
+  const state: ConversationRun = {
+    abort: new AbortController(),
+    tasks: new Map(),
+    journals: new Map(),
+    jobs: new Set(),
+    workspaceId: task.workspaceId,
+  };
+  states(host).set(task.ownerSessionId, state);
+  host.sessions.bindAbort(task.ownerSessionId, () =>
+    stopConversation(host, task.ownerSessionId, state),
+  );
+  return state;
 }
 
 /**

@@ -6,6 +6,9 @@
  * 原名去搜，编出来的名字连查都没法查。
  */
 const TOOL_LABELS: Readonly<Record<string, string>> = {
+  conversation_read: '读取对话',
+  agent_post_message: '发布消息',
+  agent_handoff: '交接任务',
   external_agent_list: '查看 Agent 运行时',
   external_agent_dispatch: '委派外部任务',
   external_agent_send: '追加外部指令',
@@ -107,7 +110,17 @@ export function mcpToolLabelOf(name: string): string | undefined {
 }
 
 export function toolLabelOf(name: string): string {
-  return labelIn(TOOL_LABELS, name) ?? mcpToolLabelOf(name) ?? name;
+  return labelIn(TOOL_LABELS, messageToolNameOf(name)) ?? mcpToolLabelOf(name) ?? name;
+}
+
+/** 只归一化平台专用桥接命名空间，不把第三方同名工具当作平台操作。 */
+export function messageToolNameOf(name: string): string {
+  const prefix = 'mcp__topos_conversation__';
+  if (!name.startsWith(prefix)) {
+    return name;
+  }
+  const tool = name.slice(prefix.length);
+  return ['conversation_read', 'agent_post_message', 'agent_handoff'].includes(tool) ? tool : name;
 }
 
 // Windows 上命令工具叫 `PowerShell`（`topos-windows-runnable` D-W1）：

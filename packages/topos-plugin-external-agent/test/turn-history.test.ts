@@ -1,6 +1,35 @@
 import { expect, it } from 'vitest';
 import { restoreTurnSummaries } from '@/turn-history.js';
 import type { ExternalTask, TaskEvent } from '@/task-types.js';
+it('恢复已记录轮次时保留摘要投递身份、代际和原生会话，不退化为旧索引', async () => {
+  const turn = {
+    id: 'turn',
+    text: 'INPUT',
+    status: 'completed' as const,
+    at: 1,
+    input: { locator: 'input', bytes: 5 },
+    generation: 3,
+    summaryId: 'summary',
+    providerSessionId: 'native',
+    delivery: { status: 'completed' as const, at: 2 },
+  };
+  const task = { status: 'completed', task: 'INPUT', turns: [turn] } as unknown as ExternalTask;
+  const restored = await restoreTurnSummaries(
+    task,
+    [{ event: { kind: 'input', at: 1, instructionId: 'turn', text: 'INPUT' } }],
+    {
+      async result() {
+        return turn.input;
+      },
+    },
+  );
+  expect(restored[0]).toMatchObject({
+    generation: 3,
+    summaryId: 'summary',
+    providerSessionId: 'native',
+    delivery: turn.delivery,
+  });
+});
 it('旧会话恢复按轮次读取提交指令，累计用量先扣历史基线', async () => {
   const events: TaskEvent[] = [
     { kind: 'submitted', at: 1, instructionId: 'one', text: 'FIRST' },

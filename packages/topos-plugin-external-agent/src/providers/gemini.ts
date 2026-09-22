@@ -27,7 +27,11 @@ export function createGeminiAdapter(
   supervisor: ProcessSupervisor,
   env: Readonly<Record<string, string>>,
 ): ProviderAdapter {
-  return { run: (turn) => runGemini(supervisor, env, turn) };
+  return {
+    preparesSession: true,
+    summaryIsolation: 'read-only',
+    run: (turn) => runGemini(supervisor, env, turn),
+  };
 }
 async function runGemini(
   supervisor: ProcessSupervisor,
@@ -49,7 +53,12 @@ async function runGemini(
     command: turn.profile.command,
     args,
     cwd: turn.cwd,
-    env: providerEnvironment(env),
+    env: {
+      ...providerEnvironment(env),
+      ...(turn.bridge?.geminiSettingsPath
+        ? { GEMINI_CLI_SYSTEM_DEFAULTS_PATH: turn.bridge.geminiSettingsPath }
+        : {}),
+    },
     stdout(bytes) {
       if (parseError) {
         return;
@@ -77,7 +86,10 @@ async function runGemini(
     if (turn.signal.aborted || parseError) {
       await child.stop();
     } else {
-      await child.write(turn.prompt);
+      const prompt = turn.preparePrompt
+        ? await turn.preparePrompt({ continuity: turn.sessionId ? 'unknown' : 'fresh' })
+        : turn.prompt;
+      await child.write(prompt);
       child.end();
     }
     exit = await child.exited;

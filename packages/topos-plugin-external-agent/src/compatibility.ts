@@ -11,6 +11,7 @@ function flagsOf(args: readonly string[]): string[] {
     '--verbose',
     '--include-partial-messages',
     '--skip-trust',
+    '--strict-mcp-config',
     '--dangerously-skip-permissions',
   ]);
   const flags: string[] = [];

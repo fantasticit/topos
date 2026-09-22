@@ -1,4 +1,5 @@
 import { isProcessAlive } from './process-alive.js';
+import { handoffAuthorizer } from './external-handoff-approval.js';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { openSessionContext, type AgentEvent, type SessionContext } from '@topos/core';
@@ -23,6 +24,7 @@ import {
 import {
   createNodeProcessSupervisor,
   createNodeWorkspaceManager,
+  openConfiguredMessageBridge,
 } from '@topos/plugin-external-agent/node';
 import type { ToposHost } from './host.js';
 import { setExternalQueue } from './external-agent-queue.js';
@@ -148,9 +150,7 @@ export function memberTaskRunnerOf(
 
 function createRuntime(host: ToposHost) {
   const supervisor = host.externalSupervisor ?? createNodeProcessSupervisor();
-  const env = Object.fromEntries(
-    Object.entries(host.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
-  );
+  const env = externalEnvironment(host);
   const sessions = new Map<string, Promise<SessionContext>>();
   const workJournals = new Map<string, ServerJournal>();
   const taskJournals = new Map<string, ServerJournal>();
@@ -180,6 +180,8 @@ function createRuntime(host: ToposHost) {
       env,
     }),
     adapters,
+    bridgeFactory: (handler) => openConfiguredMessageBridge(handler, env),
+    authorizeHandoff: handoffAuthorizer(host),
     openSession,
     observeExecution: presentation.observe,
     resultReady: presentation.complete,
@@ -251,6 +253,12 @@ function createRuntime(host: ToposHost) {
       return closing;
     },
   };
+}
+
+function externalEnvironment(host: ToposHost): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(host.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
+  );
 }
 
 async function externalProfile(host: ToposHost, profileId: string) {

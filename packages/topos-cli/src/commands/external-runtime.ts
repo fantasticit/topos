@@ -20,14 +20,17 @@ import {
   type ProcessSupervisor,
   type ExternalTask,
   type ProviderEvent,
+  type AgentProfile,
 } from '@topos/plugin-external-agent';
 import {
   createNodeProcessSupervisor,
   isExternalProcessAlive,
   createNodeWorkspaceManager,
+  openConfiguredMessageBridge,
 } from '@topos/plugin-external-agent/node';
 import type { EnvTable } from './config.js';
 import { openWorkspace, openSession } from './runtime-scopes.js';
+import { createHandoffAuthorizers } from './handoff-authorizers.js';
 
 export function createCliExternalRuntime(
   context: ProcessContext,
@@ -41,6 +44,7 @@ export function createCliExternalRuntime(
   );
   const listeners = new Set<(task: ExternalTask, event?: ProviderEvent) => void>();
   const workListeners = new Map<string, AgentEventSink>();
+  const handoffAuthorizers = createHandoffAuthorizers();
   const { open, sessions, workspaces } = sessionPool(context, userId);
   const audit = externalAudit(context, userId);
   const service = createExternalService({
@@ -57,6 +61,8 @@ export function createCliExternalRuntime(
     }),
     adapters: createExternalAdapters(supervisor, cleanEnv),
     openSession: open,
+    bridgeFactory: (handler) => openConfiguredMessageBridge(handler, cleanEnv),
+    authorizeHandoff: handoffAuthorizers.authorize,
     emitWork: (task) => (event) =>
       workListeners.get(sessionCacheKey(task.workspaceId, task.ownerSessionId))?.(event),
     notify: (task, event) => {
@@ -71,6 +77,7 @@ export function createCliExternalRuntime(
   let closing: Promise<void> | undefined;
   return {
     ...service,
+    useHandoffAuthorizer: handoffAuthorizers.register,
     get ready() {
       return recovery.ready;
     },
@@ -91,21 +98,7 @@ export function createCliExternalRuntime(
         }
       };
     },
-    async check(id: string) {
-      const profile = (await profiles()).find((item) => item.id === id);
-      if (profile === undefined) {
-        throw new Error('找不到指定的 Agent 运行时档案。');
-      }
-      return checkExternalProfile(profile, supervisor, cleanEnv, context.home);
-    },
-    async list() {
-      return Promise.all(
-        (await profiles()).map(async (profile) => ({
-          ...profile,
-          availability: await checkExternalProfile(profile, supervisor, cleanEnv, context.home),
-        })),
-      );
-    },
+    ...profileQueries(profiles, supervisor, cleanEnv, context.home),
     close(): Promise<void> {
       closing ??= cleanupExternalResources([
         () => recovery.close(),
@@ -120,6 +113,31 @@ export function createCliExternalRuntime(
         },
       ]);
       return closing;
+    },
+  };
+}
+
+function profileQueries(
+  profiles: () => Promise<readonly AgentProfile[]>,
+  supervisor: ProcessSupervisor,
+  env: Readonly<Record<string, string>>,
+  home: string,
+) {
+  return {
+    async check(id: string) {
+      const profile = (await profiles()).find((item) => item.id === id);
+      if (profile === undefined) {
+        throw new Error('找不到指定的外部 Agent 档案。');
+      }
+      return checkExternalProfile(profile, supervisor, env, home);
+    },
+    async list() {
+      return Promise.all(
+        (await profiles()).map(async (profile) => ({
+          ...profile,
+          availability: await checkExternalProfile(profile, supervisor, env, home),
+        })),
+      );
     },
   };
 }

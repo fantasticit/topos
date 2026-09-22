@@ -480,7 +480,7 @@ async function typeScriptFilesUnder(dir: string): Promise<readonly string[]> {
 
 async function scannedSrcFiles(): Promise<readonly string[]> {
   const files = await typeScriptFilesUnder(SRC_ROOT);
-  return files.map((one) => path.relative(SRC_ROOT, one));
+  return files.map((one) => path.relative(SRC_ROOT, one).split(path.sep).join('/'));
 }
 
 /** 交回**文件名**而不是一个布尔：红的时候要一眼看得出第四份副本落在哪儿。 */

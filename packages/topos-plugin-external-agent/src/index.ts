@@ -57,5 +57,23 @@ export type {
   ExecutionPhase,
 } from './observation.js';
 export { PROVIDER_CAPABILITIES, type ProviderCapabilities } from './provider-capabilities.js';
+export {
+  buildContextPacket,
+  type ContextPacket,
+  type ContextDeliveryState,
+  type SessionContinuity,
+} from './context-packet.js';
+export { readConversation, type ConversationReadRequest } from './conversation-read.js';
+export type { DeliveryReceipt } from './task-input.js';
+export { resumeExternalDelivery } from './delivery-resolution.js';
+export type { AuthorizeTask } from './task-types.js';
+export { waitExternalConversation } from './conversation-wait.js';
+export { updateContinuationPolicy } from './config.js';
+export {
+  DEFAULT_CONTINUATION_POLICY,
+  continuationPolicyOf,
+  type ContinuationPolicy,
+} from './continuation-policy.js';
+export type { ContinuationRecord } from './continuation-types.js';
 
 export { createAntigravityAdapter } from './providers/antigravity.js';

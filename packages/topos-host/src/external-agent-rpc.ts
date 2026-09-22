@@ -4,6 +4,8 @@ import {
   readExternalConfig,
   upsertExternalProfile,
   removeExternalProfile,
+  resumeExternalDelivery,
+  updateContinuationPolicy,
   type ExternalSessionSelection,
 } from '@topos/plugin-external-agent';
 import type { ToposHost } from './host.js';
@@ -23,6 +25,11 @@ export const EXTERNAL_AGENT_METHODS = [
   'external-agent.merge',
   'external-agent.cancel',
   'external-agent.binding',
+  'external-agent.read-conversation',
+  'external-agent.resume-pending',
+  'external-agent.handoffs-pause',
+  'external-agent.context-policy',
+  'external-agent.continuation-pause',
 ] as const;
 
 export function externalSelectionOf(value: unknown): ExternalSessionSelection | undefined {
@@ -41,14 +48,15 @@ export async function handleExternalAgent(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
-  if (method === 'external-agent.list') {
-    return readExternalConfig(host.process.docs);
-  }
-  if (method === 'external-agent.upsert') {
-    return upsertExternalProfile(host.process.docs, params.profile);
-  }
-  if (method === 'external-agent.remove') {
-    return removeExternalProfile(host.process.docs, requiredString(params, 'id'));
+  if (
+    [
+      'external-agent.list',
+      'external-agent.upsert',
+      'external-agent.remove',
+      'external-agent.context-policy',
+    ].includes(method)
+  ) {
+    return catalogAction(host, method, params);
   }
   if (method === 'external-agent.binding') {
     return (
@@ -90,6 +98,16 @@ export async function handleExternalAgent(
   }
   const id = requiredString(params, 'taskId');
   const task = await runtime.manager.repository.get(id, owner, scope.workspaceId);
+  if (
+    [
+      'external-agent.resume-pending',
+      'external-agent.read-conversation',
+      'external-agent.handoffs-pause',
+      'external-agent.continuation-pause',
+    ].includes(method)
+  ) {
+    return deliveryAction(runtime, method, params, id, owner, scope.workspaceId);
+  }
   if (method === 'external-agent.inspect') {
     return task;
   }
@@ -126,4 +144,58 @@ export async function handleExternalAgent(
     );
   }
   throw new Error('不支持的外部任务操作。');
+}
+
+async function deliveryAction(
+  runtime: ReturnType<typeof externalRuntimeFor>,
+  method: string,
+  params: Record<string, unknown>,
+  id: string,
+  owner: string,
+  workspaceId: string,
+) {
+  if (method === 'external-agent.continuation-pause') {
+    if (typeof params.paused !== 'boolean') {
+      throw new Error('请指定是否暂停自动续接。');
+    }
+    return runtime.manager.repository.patch(id, { continuationPaused: params.paused });
+  }
+  if (method === 'external-agent.handoffs-pause') {
+    if (typeof params.paused !== 'boolean') {
+      throw new Error('请指定是否暂停自动交接。');
+    }
+    return runtime.setHandoffsPaused(id, owner, workspaceId, params.paused);
+  }
+  if (method === 'external-agent.resume-pending') {
+    if (params.confirmed !== true) {
+      throw new Error('请先核对执行结果，再确认继续尚未执行的指令。');
+    }
+    return resumeExternalDelivery(
+      runtime.manager,
+      id,
+      owner,
+      workspaceId,
+      requiredString(params, 'instructionId'),
+      async () => true,
+    );
+  }
+  return runtime.readConversation(id, owner, workspaceId, {
+    ...(typeof params.messageId === 'string' ? { id: params.messageId } : {}),
+    ...(typeof params.afterSeq === 'number' ? { afterSeq: params.afterSeq } : {}),
+    ...(typeof params.afterId === 'string' ? { afterId: params.afterId } : {}),
+    ...(typeof params.offset === 'number' ? { offset: params.offset } : {}),
+  });
+}
+
+function catalogAction(host: ToposHost, method: string, params: Record<string, unknown>) {
+  if (method === 'external-agent.list') {
+    return readExternalConfig(host.process.docs);
+  }
+  if (method === 'external-agent.upsert') {
+    return upsertExternalProfile(host.process.docs, params.profile);
+  }
+  if (method === 'external-agent.context-policy') {
+    return updateContinuationPolicy(host.process.docs, params.policy);
+  }
+  return removeExternalProfile(host.process.docs, requiredString(params, 'id'));
 }

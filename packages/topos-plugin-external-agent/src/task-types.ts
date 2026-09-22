@@ -15,6 +15,7 @@ export type ExternalTaskStatus =
   | 'cancelled'
   | 'interrupted';
 export interface TaskInstruction {
+  readonly chain?: { readonly rootId: string; readonly depth: number };
   readonly inputId?: string;
   readonly id: string;
   /** 用户原文；缺席表示与 `text` 相同。执行只读取已经展开引用的 `text`。 */
@@ -24,6 +25,13 @@ export interface TaskInstruction {
   readonly at: number;
 }
 export interface ExternalTurnSummary {
+  readonly generation?: number;
+  readonly providerSessionId?: string;
+  readonly summaryId?: string;
+  readonly contextPacket?: Omit<import('./context-packet.js').ContextPacket, 'prompt'> & {
+    readonly omittedCount?: number;
+  };
+  readonly delivery?: import('./task-input.js').DeliveryReceipt;
   readonly observation?: import('./observation.js').ExternalAgentObservation;
   readonly id: string;
   readonly text: string;
@@ -47,6 +55,18 @@ export interface ExternalTurnSummary {
  */
 export type ExternalTaskOrigin = 'member';
 export interface ExternalTask {
+  readonly lastInstruction?: Pick<TaskInstruction, 'id' | 'text' | 'at'>;
+  readonly summaryDelivery?: {
+    readonly summaryId: string;
+    readonly providerSessionId: string;
+    readonly generation: number;
+  };
+  readonly continuations?: readonly import('./continuation-types.js').ContinuationRecord[];
+  readonly continuationPaused?: boolean;
+  readonly handoffs?: readonly import('./conversation-messaging.js').HandoffReceipt[];
+  readonly handoffsPaused?: boolean;
+  readonly deliveryBlocked?: boolean;
+  readonly contextDelivery?: import('./context-packet.js').ContextDeliveryState;
   readonly observation?: import('./observation.js').ExternalAgentObservation;
   readonly origin?: ExternalTaskOrigin;
   /**
@@ -96,7 +116,7 @@ export interface ExternalTask {
 }
 export interface TaskEvent {
   readonly kind:
-    'input' | 'submitted' | 'provider' | 'state' | 'authorization' | 'result' | 'merge';
+    'input' | 'submitted' | 'provider' | 'state' | 'authorization' | 'result' | 'merge' | 'summary';
   readonly storageFormat?: 'json-event';
   readonly inputId?: string;
   readonly at: number;
@@ -120,6 +140,17 @@ export interface TaskAuthorization {
 }
 export type AuthorizeTask = (request: TaskAuthorization) => Promise<boolean>;
 export interface ExternalManagerOptions {
+  readonly beforeInstruction?: (
+    task: ExternalTask,
+    instruction: TaskInstruction,
+    signal: AbortSignal,
+  ) => Promise<ExternalTask>;
+  readonly openBridge?: (
+    task: ExternalTask,
+    instruction: TaskInstruction,
+    signal: AbortSignal,
+  ) => Promise<import('./message-tools.js').MessageBridge | undefined>;
+  readonly afterInstruction?: (task: ExternalTask, instruction: TaskInstruction) => Promise<void>;
   readonly userId: string;
   readonly docs: DocStore;
   readonly journal: TaskJournal;
@@ -136,6 +167,11 @@ export interface ExternalManagerOptions {
   readonly presentationRecorded?: boolean;
   /** 每轮真正执行时读取当前对话，不能复用入队时的旧快照。 */
   readonly conversationPrompt?: (task: ExternalTask, text: string) => Promise<string>;
+  readonly contextPacket?: (
+    task: ExternalTask,
+    text: string,
+    continuity: import('./context-packet.js').SessionContinuity,
+  ) => Promise<import('./context-packet.js').ContextPacket>;
   readonly audit: (
     task: ExternalTask,
     action: string,
@@ -143,6 +179,7 @@ export interface ExternalManagerOptions {
   ) => Promise<void>;
 }
 export interface DispatchExternalTask {
+  readonly chain?: TaskInstruction['chain'];
   /** 见 {@link ExternalTaskOrigin}。缺省即「用户 @ 出来的那一次」。 */
   readonly origin?: ExternalTaskOrigin;
   /** 见 {@link ExternalTask.member}。只有成员派出的那条任务写它。 */

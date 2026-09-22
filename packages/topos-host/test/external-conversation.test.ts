@@ -342,8 +342,15 @@ it('无主模型的同一对话可直接 @、授权、切换执行者并重放�
         workspaceId: 'workspace',
       }),
     ).toBeUndefined();
-    expect(fixture.prompts.every((prompt) => prompt.includes('NATIVE_CONTEXT'))).toBe(true);
-    expect(fixture.prompts.every((prompt) => prompt.includes('NATIVE_REPLY'))).toBe(true);
+    expect(fixture.prompts.slice(0, 2).every((prompt) => prompt.includes('NATIVE_CONTEXT'))).toBe(
+      true,
+    );
+    expect(fixture.prompts.slice(0, 2).every((prompt) => prompt.includes('NATIVE_REPLY'))).toBe(
+      true,
+    );
+    expect(fixture.prompts[2]).not.toContain('NATIVE_CONTEXT');
+    expect(fixture.prompts[2]).not.toContain('NATIVE_REPLY');
+    expect(fixture.prompts[2]).toContain('CLAUDE_REPLY');
     expect(fixture.prompts.join('')).not.toMatch(/ISOLATED_HISTORY|PRIVATE_REASONING/u);
     expect(fixture.prompts[1]).toContain('CODEX_REPLY');
     expect(fixture.prompts[2]).toContain('CLAUDE_REPLY');

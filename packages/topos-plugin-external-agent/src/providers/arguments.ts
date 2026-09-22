@@ -1,4 +1,5 @@
 import type { ExternalAccess, ProviderTurn } from '../ports.js';
+import { randomUUID } from 'node:crypto';
 
 export function claudeArgs(turn: ProviderTurn): string[] {
   const args = [
@@ -8,7 +9,7 @@ export function claudeArgs(turn: ProviderTurn): string[] {
     '--include-partial-messages',
     '--verbose',
     '--permission-mode',
-    claudePermission(turn.access),
+    turn.purpose ? 'dontAsk' : claudePermission(turn.access),
     /*
      * **「会弹窗的一律自动拒绝」。** `claude --help` 原话：`none` —— *nobody:
      * anything that would prompt is denied automatically; the permission mode
@@ -28,6 +29,12 @@ export function claudeArgs(turn: ProviderTurn): string[] {
   ];
   if (turn.sessionId !== undefined) {
     args.push('--resume', turn.sessionId);
+  }
+  if (turn.bridge?.claudeConfigPath && !turn.purpose) {
+    args.push('--mcp-config', turn.bridge.claudeConfigPath);
+  }
+  if (turn.purpose) {
+    args.push('--tools', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}');
   }
   if (turn.profile.model !== undefined) {
     args.push('--model', turn.profile.model);
@@ -57,7 +64,7 @@ export function geminiArgs(turn: ProviderTurn): string[] {
     '--output-format',
     'stream-json',
     '--approval-mode',
-    geminiApproval(turn.access),
+    turn.purpose ? 'plan' : geminiApproval(turn.access),
     '--skip-trust',
     ...(turn.access?.extraDirs ?? []).flatMap((dir) => ['--include-directories', dir]),
   ];
@@ -66,6 +73,9 @@ export function geminiArgs(turn: ProviderTurn): string[] {
   }
   if (turn.profile.model) {
     args.push('--model', turn.profile.model);
+  }
+  if (turn.purpose) {
+    args.push('--allowed-mcp-server-names', `__topos_summary_${randomUUID()}`);
   }
   return args;
 }
