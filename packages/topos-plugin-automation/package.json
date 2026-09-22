@@ -35,6 +35,10 @@
       "types": "./dist/node/dispatch.d.ts",
       "import": "./dist/node/dispatch.js"
     },
+    "./node/manual-run": {
+      "types": "./dist/node/manual-run.d.ts",
+      "import": "./dist/node/manual-run.js"
+    },
     "./node/outcome": {
       "types": "./dist/node/outcome.d.ts",
       "import": "./dist/node/outcome.js"

@@ -6,13 +6,26 @@ import { ControlError as HostError } from '@topos/core/plugin-control';
 import type { AutomationHost } from './host-context.js';
 
 import type { AutomationTask, ScheduleWindow } from '@topos/plugin-automation';
+import { windowStartOfKey } from '@topos/plugin-automation';
 
 import type { RunOutcomeWatcher } from './outcome.js';
+import { manualRefOfKey } from './manual-run.js';
 
 const AUTOMATION_SESSION_PREFIX = 'auto';
 
 export function automationSessionIdOf(taskId: string, windowStartEpochMs: number): string {
   return `${AUTOMATION_SESSION_PREFIX}-${taskId}-${windowStartEpochMs}`;
+}
+
+export function automationSessionIdOfRun(taskId: string, windowKey: string): string | undefined {
+  const manual = manualRefOfKey(windowKey);
+  if (manual !== undefined) {
+    return manual.taskId === taskId
+      ? `${AUTOMATION_SESSION_PREFIX}-manual-${taskId}-${manual.startEpochMs}-${manual.token}`
+      : undefined;
+  }
+  const start = windowStartOfKey(windowKey);
+  return start === undefined ? undefined : automationSessionIdOf(taskId, start);
 }
 
 export interface AutomationSessionRef {
@@ -21,6 +34,13 @@ export interface AutomationSessionRef {
 }
 
 export function automationRefOfSessionId(sessionId: string): AutomationSessionRef | undefined {
+  const manualHead = `${AUTOMATION_SESSION_PREFIX}-manual-`;
+  if (sessionId.startsWith(manualHead)) {
+    const manual = /^(.+)-(\d+)-([0-9a-f-]{36})$/u.exec(sessionId.slice(manualHead.length));
+    if (manual !== null) {
+      return { taskId: manual[1]!, windowStartEpochMs: Number(manual[2]) };
+    }
+  }
   const head = `${AUTOMATION_SESSION_PREFIX}-`;
   if (!sessionId.startsWith(head)) {
     return undefined;
@@ -82,7 +102,9 @@ export function createAutomationDispatch(
     if (workspaceId === undefined || workspaceId.trim() === '') {
       throw missingWorkspace(task);
     }
-    const sessionId = automationSessionIdOf(task.taskId, window.startEpochMs);
+    const sessionId =
+      automationSessionIdOfRun(task.taskId, window.idempotencyKey) ??
+      automationSessionIdOf(task.taskId, window.startEpochMs);
     await host.createSession(sessionId, workspaceId);
 
     if (task.summon !== undefined) {

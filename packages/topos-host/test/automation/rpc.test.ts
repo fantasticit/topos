@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createProcessContext, type ProcessContext } from '@topos/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   AUTOMATION_METHODS,
@@ -177,7 +177,30 @@ const schedulerOf = (result: unknown): Record<string, unknown> =>
 const save = (ctx: AutomationRpcContext, task: unknown): Promise<unknown> =>
   runAutomation(ctx, 'automation.save', { task });
 
-describe('automation.* 的五条方法', () => {
+describe('automation.* 的控制方法', () => {
+  it('手动运行只交给后台执行通道，缺失通道时明确拒绝', async () => {
+    const f = await fixture();
+    const manualRun = vi.fn(async () => 'manual:daily:1:token');
+    await save(f.ctx, DAILY);
+    const running = f.withProbe(() => ({ state: 'running', detail: '后台服务运行正常。' }));
+
+    expect(
+      await codeOf(() => runAutomation(running, 'automation.run', { taskId: DAILY.taskId })),
+    ).toBe('AUTOMATION_MANUAL_RUN_UNAVAILABLE');
+    const result = asRecord(
+      await runAutomation({ ...running, manualRun }, 'automation.run', { taskId: DAILY.taskId }),
+    );
+    expect(result.submitted).toBe(true);
+    expect(result.windowKey).toBe('manual:daily:1:token');
+    expect(manualRun).toHaveBeenCalledWith(DAILY.taskId);
+    expect((await f.ctx.store.readTask(DAILY.taskId))?.trigger).toEqual(DAILY.trigger);
+    expect(
+      await codeOf(() =>
+        runAutomation({ ...f.ctx, manualRun }, 'automation.run', { taskId: DAILY.taskId }),
+      ),
+    ).toBe('AUTOMATION_MANUAL_RUN_UNAVAILABLE');
+    expect(manualRun).toHaveBeenCalledTimes(1);
+  });
   it('空目录列出来是空表，不是一条错', async () => {
     const f = await fixture();
 
@@ -420,13 +443,20 @@ describe('后台服务在不在：今天的诚实答案是不在', () => {
     );
   });
 
-  it('每一条 automation.* 的回执都带着它', async () => {
+  it('每条可用方法的回执都带着后台服务状态，运行入口拒绝不可用状态', async () => {
     const f = await fixture();
     await save(f.ctx, DAILY);
+    const ctx = { ...f.ctx, manualRun: async () => 'manual:one' };
 
     for (const method of AUTOMATION_METHODS) {
       const params = method === 'automation.save' ? { task: DAILY } : { taskId: DAILY.taskId };
-      expect(schedulerOf(await runAutomation(f.ctx, method, params)).state).toBe('unavailable');
+      if (method === 'automation.run') {
+        expect(await codeOf(() => runAutomation(ctx, method, params))).toBe(
+          'AUTOMATION_MANUAL_RUN_UNAVAILABLE',
+        );
+        continue;
+      }
+      expect(schedulerOf(await runAutomation(ctx, method, params)).state).toBe('unavailable');
     }
   });
 

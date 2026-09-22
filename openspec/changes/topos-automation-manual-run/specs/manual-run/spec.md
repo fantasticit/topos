@@ -1,6 +1,6 @@
 # 定时任务手动运行规格
 
-屏幕 M1，v1，2026-09-22，状态：初稿，待实现。设计源：[manual-run.html](../../assets/manual-run.html)。
+屏幕 M1，v1，2026-09-22。设计源：[manual-run.html](../../assets/manual-run.html)。
 
 ![定时任务手动运行初稿](../../assets/manual-run.png)
 

@@ -9,6 +9,7 @@ import {
   Info,
   MagnifyingGlass,
   Plus,
+  Play,
   Warning,
 } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
@@ -734,9 +735,44 @@ function AutomationTaskCard(props: {
         >
           详情与记录
         </Button>
+        <AutomationRunButton task={task} port={props.port} />
         <AutomationTaskActions taskId={task.taskId} port={props.port} />
       </div>
     </Card>
+  );
+}
+
+function runBlockedReason(task: AutomationTaskView, port: AutomationPort): string | undefined {
+  if (!task.enabled) {
+    return '请先启用这条任务。';
+  }
+  if (port.capabilityDisabled) {
+    return '定时任务功能已停用，请先在插件页启用。';
+  }
+  if (port.service.state !== 'running') {
+    return '后台服务当前不可用，暂时无法运行。';
+  }
+  return port.onRunNow === undefined ? '尚未连接到后台服务，暂时无法运行。' : undefined;
+}
+
+function AutomationRunButton(props: {
+  readonly task: AutomationTaskView;
+  readonly port: AutomationPort;
+}) {
+  const { task, port } = props;
+  const blocked = runBlockedReason(task, port);
+  return (
+    <Button
+      size="small"
+      icon={<Play size={13} />}
+      data-automation-run={task.taskId}
+      disabled={blocked !== undefined || port.runningTaskId !== undefined}
+      loading={port.runningTaskId === task.taskId}
+      title={blocked ?? '立即执行这条定时任务'}
+      onClick={() => port.onRunNow?.(task.taskId)}
+    >
+      {port.runningTaskId === task.taskId ? '正在提交' : '立即运行'}
+    </Button>
   );
 }
 

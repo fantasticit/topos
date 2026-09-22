@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PREAPPROVAL_REMEDY,
   automationRefOfSessionId,
+  automationSessionIdOfRun,
   automationSessionIdOf,
   createAutomationDispatch,
 } from '@topos/plugin-automation/node/dispatch';
@@ -45,6 +46,19 @@ describe('会话标识', () => {
     expect(automationSessionIdOf('daily', T0)).toBe(automationSessionIdOf('daily', T0));
     expect(automationSessionIdOf('daily', T0)).not.toBe(automationSessionIdOf('daily', T0 + 1));
     expect(automationSessionIdOf('daily', T0)).not.toBe(automationSessionIdOf('weekly', T0));
+  });
+
+  it('手动运行与同一时刻的计划运行不会共用会话', async () => {
+    const window = {
+      startEpochMs: T0,
+      idempotencyKey: `manual:daily:${T0}:123e4567-e89b-42d3-a456-426614174000`,
+    };
+    const manualId = automationSessionIdOfRun('daily', window.idempotencyKey);
+    expect(manualId).not.toBe(automationSessionIdOf('daily', T0));
+    expect(automationRefOfSessionId(manualId!)).toMatchObject({ taskId: 'daily' });
+    expect(automationRefOfSessionId(automationSessionIdOf('manual-daily', T0))).toMatchObject({
+      taskId: 'manual-daily',
+    });
   });
 });
 

@@ -9,6 +9,7 @@ export interface AutomationService {
     fields: AutomationTaskFields,
   ) => Promise<AutomationTaskFields | null>;
   readonly remove: (taskId: string) => Promise<void>;
+  readonly runNow: (taskId: string) => Promise<string>;
   readonly newTaskId: () => string;
   readonly timeZone: () => string;
 }

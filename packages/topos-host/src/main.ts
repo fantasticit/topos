@@ -12,9 +12,11 @@ import {
 } from '@topos/plugin-automation/node';
 
 import { createAutomationDispatch } from '@topos/plugin-automation/node/dispatch';
+import { createManualRun } from '@topos/plugin-automation/node/manual-run';
 import { startRunOutcomeWatcher } from '@topos/plugin-automation/node/outcome';
 import {
   automationStoreFor,
+  provideAutomationManualRun,
   provideAutomationDowntime,
   provideAutomationScheduler,
 } from '@topos/plugin-automation/node/host-state';
@@ -534,6 +536,17 @@ interface WiringParts {
   readonly stopLogging: () => void;
 }
 
+function wireManualRun(
+  host: ToposHost,
+  dispatch: Parameters<typeof createManualRun>[0]['dispatch'],
+  now: () => number,
+  enabled: () => boolean | Promise<boolean>,
+  unwind: Unwind,
+): void {
+  const store = automationStoreFor(host);
+  unwind.push(provideAutomationManualRun(host, createManualRun({ store, dispatch, now, enabled })));
+}
+
 /**
  * 探针 → 监听 → 引导凭据 → 心跳 → 结局盯梢 → 调度循环 → 就绪通知。
  *
@@ -692,6 +705,9 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
       stderr.write(`[topos-host] 定时任务结局落盘失败：${String(error)}\n`);
     },
   });
+  const automationDispatch = createAutomationDispatch(host, outcomes);
+  const automationEnabled = automationEnabledProbe(host, stderr);
+  wireManualRun(host, automationDispatch, now, automationEnabled, unwind);
   const loop = startScheduleLoop({
     store: automation,
     now,
@@ -709,17 +725,13 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
      * `lock` 就是上面 `holdSingleInstance` 拿到的那一把，同一个 `wireDaemon` 作用域里。
      */
     lock,
-    dispatch: createAutomationDispatch(host, outcomes),
+    dispatch: automationDispatch,
     tickIntervalMs: options.scheduleIntervalMs ?? DAEMON_SCHEDULE_TICK_MS,
     ...(options.scheduleTimer === undefined ? {} : { schedule: options.scheduleTimer }),
     // 见 {@link automationEnabledProbe}：每拍一次，且那条痕要去重。
-    enabled: automationEnabledProbe(host, stderr),
-    onRoundComplete: () => {
-      heartbeat.markScheduled();
-    },
-    onError: (error: unknown) => {
-      stderr.write(`[topos-host] 定时任务调度出错：${String(error)}\n`);
-    },
+    enabled: automationEnabled,
+    onRoundComplete: () => heartbeat.markScheduled(),
+    onError: (error: unknown) => stderr.write(`[topos-host] 定时任务调度出错：${String(error)}\n`),
   });
   /*
    * **循环也得进拆解阶梯。**

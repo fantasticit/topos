@@ -32,6 +32,10 @@ export default defineConfig({
         __dirname,
         '../topos-plugin-automation/src/node/dispatch.ts',
       ),
+      '@topos/plugin-automation/node/manual-run': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/node/manual-run.ts',
+      ),
       '@topos/plugin-automation/node/delivery': path.resolve(
         __dirname,
         '../topos-plugin-automation/src/node/delivery.ts',

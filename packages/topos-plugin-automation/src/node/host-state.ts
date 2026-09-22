@@ -33,6 +33,26 @@ export function reportSchedulerProbeFailure(error: unknown): void {
 
 const DOWNTIMES = new WeakMap<AutomationOwner, AutomationDowntimeProbe>();
 
+const MANUAL_RUNS = new WeakMap<AutomationOwner, (taskId: string) => Promise<string>>();
+
+export function provideAutomationManualRun(
+  host: AutomationOwner,
+  run: (taskId: string) => Promise<string>,
+): () => void {
+  MANUAL_RUNS.set(host, run);
+  return () => {
+    if (MANUAL_RUNS.get(host) === run) {
+      MANUAL_RUNS.delete(host);
+    }
+  };
+}
+
+export function automationManualRunFor(
+  host: AutomationOwner,
+): ((taskId: string) => Promise<string>) | undefined {
+  return MANUAL_RUNS.get(host);
+}
+
 export function provideAutomationDowntime(
   host: AutomationOwner,
   probe: AutomationDowntimeProbe,

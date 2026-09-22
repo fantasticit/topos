@@ -51,6 +51,7 @@ export const AUTOMATION_RUNS = 'automation.runs';
 export const AUTOMATION_READ = 'automation.read';
 export const AUTOMATION_SAVE = 'automation.save';
 export const AUTOMATION_DELETE = 'automation.delete';
+export const AUTOMATION_RUN = 'automation.run';
 /** 一屏最多摆这么多条运行记录。再多用户也看不过来，而 DOM 是要付钱的。 */
 const RUN_LIMIT = 200;
 
@@ -263,15 +264,17 @@ export const loadAutomation: LoadAutomation = async (bridge) => {
       asAutomationRuns(recordOf(await bridge.call(AUTOMATION_RUNS, { taskId: task.taskId })).runs),
     ),
   );
+  const newestByRun = new Map<string, AutomationRunView>();
+  for (const run of perTask.flat()) {
+    const key = JSON.stringify([run.taskId, run.windowKey]);
+    newestByRun.set(key, run);
+  }
   return {
     ...emptyAutomation(),
     service: asService(listed.scheduler),
     tasks,
     // 新的排最前面：一屏只摆得下前几条，而用户来这一页问的是"最近这几次跑成了吗"。
-    runs: perTask
-      .flat()
-      .sort((left, right) => right.at - left.at)
-      .slice(0, RUN_LIMIT),
+    runs: [...newestByRun.values()].sort((left, right) => right.at - left.at).slice(0, RUN_LIMIT),
   };
 };
 
@@ -525,4 +528,13 @@ export async function saveAutomationTask(
  */
 export async function deleteAutomationTask(bridge: HostBridge, taskId: string): Promise<void> {
   await bridge.call(AUTOMATION_DELETE, { taskId });
+}
+
+export async function runAutomationTask(bridge: HostBridge, taskId: string): Promise<string> {
+  const receipt = recordOf(await bridge.call(AUTOMATION_RUN, { taskId }));
+  const windowKey = stringOf(receipt.windowKey);
+  if (windowKey === '') {
+    throw new Error('后台服务未返回本次运行标识，请刷新运行记录。');
+  }
+  return windowKey;
 }
