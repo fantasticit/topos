@@ -4,9 +4,11 @@
 
 屏幕 D2，v2，2026-09-21，初稿、依据用户反馈修订；可编辑源：`../../assets/workspace-file-browser-sidepane.py`。D1 弹窗初稿已被替代。
 
-![D3 左侧目录树与右侧文件预览](../../assets/workspace-file-browser-split.png)
+![D3 左侧目录树与右侧文件预览，亮色补录稿](../../assets/workspace-file-browser-split-light.png)
 
-屏幕 D3，v3，2026-09-21，初稿、依据用户对左右分栏的反馈修订；可编辑源：`../../assets/workspace-file-browser-split.swift`。D3 替代 D2 的目录与预览前后切换。
+![D3 左侧目录树与右侧文件预览，暗色补录稿](../../assets/workspace-file-browser-split-dark.png)
+
+屏幕 D3，v3，2026-09-21；结构初稿先于实现，HTML 亮暗稿为实现后补录；可编辑源：[workspace-file-browser-split.html](../../assets/workspace-file-browser-split.html)。D3 替代 D2 的目录与预览前后切换。
 
 ## 场景
 

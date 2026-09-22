@@ -163,10 +163,12 @@ describe('工作区文件浏览器', () => {
       workspaceId: 'w1',
       path: 'src/main.md',
     });
+    const folder = within(tree).getByRole('treeitem', { name: 'src' });
+    fireEvent.click(folder);
     fireEvent.click(screen.getByRole('button', { name: '关闭预览' }));
     expect(screen.getByRole('region', { name: '工作区文件' })).not.toBeNull();
     expect(tree.hidden).toBe(false);
-    expect(screen.getByText('选择文件以预览')).not.toBeNull();
+    expect(document.activeElement).toBe(folder);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledOnce();
   });

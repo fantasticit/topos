@@ -228,7 +228,11 @@ export default function WorkspaceFileBrowser(props: {
     setPreview(null);
     setPreviewError(null);
     setLoadingPreview(false);
-    selectedRow.current?.focus();
+    const focusTarget = selectedRow.current?.isConnected
+      ? selectedRow.current
+      : (panel.current?.querySelector<HTMLElement>('[role="treeitem"]') ??
+        panel.current?.querySelector<HTMLButtonElement>('[data-close-browser]'));
+    focusTarget?.focus();
     selectedRow.current = null;
   }
 
