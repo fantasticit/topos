@@ -169,13 +169,10 @@ describe('session.replay', () => {
         (candidate) => candidate.kind === 'other' && candidate.extType === MEMORY_CONTEXT_EVENT,
       );
 
-      expect(entry).toMatchObject({
-        extType: MEMORY_CONTEXT_EVENT,
-        extensionPayload: {
-          records: [{ text: memoryText }],
-          truncated: false,
-          degraded: false,
-        },
+      expect(entry).toMatchObject({ extType: MEMORY_CONTEXT_EVENT });
+      expect(entry?.kind === 'other' ? entry.extensionPayload : undefined).toEqual({
+        records: [{ text: memoryText }],
+        degraded: false,
       });
     });
   });
