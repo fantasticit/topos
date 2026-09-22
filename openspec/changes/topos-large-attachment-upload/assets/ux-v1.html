@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>大文件附件上传 · UX 初稿</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 40px; background: #f0f1f4; color: #22252b; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+      body.dark { background: #17191e; color: #e8e9ec; }
+      main { max-width: 1120px; margin: 0 auto; }
+      h1 { margin: 0 0 8px; font-size: 25px; font-weight: 650; }
+      p.intro { margin: 0 0 28px; color: #737882; }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+      .card { min-height: 240px; padding: 23px; border: 1px solid #dde0e5; border-radius: 24px; background: #fff; }
+      .dark .card { border-color: #3d414a; background: #24272e; }
+      .label { margin: 0 0 20px; color: #717780; font-size: 13px; font-weight: 600; }
+      .dark .label { color: #a4a8b1; }
+      .composer { min-height: 120px; padding: 16px; border: 1px solid #d9dce2; border-radius: 18px; }
+      .dark .composer { border-color: #50545d; }
+      .placeholder { color: #9499a2; }
+      .file { display: inline-flex; align-items: center; gap: 9px; max-width: 100%; padding: 8px 11px; border: 1px solid #d9dce2; border-radius: 11px; background: #f6f7f9; font-size: 14px; }
+      .dark .file { border-color: #555a64; background: #343840; }
+      .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      .size { color: #80858d; white-space: nowrap; }
+      .status { margin-top: 12px; color: #606773; font-size: 13px; }
+      .dark .status { color: #b0b5bf; }
+      .dot { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #598bd6; }
+      .error { margin-bottom: 12px; padding: 11px 13px; border: 1px solid #e9c9a2; border-radius: 12px; background: #fff8ed; color: #5e4631; font-size: 13px; }
+      .dark .error { border-color: #765b3d; background: #3d3227; color: #f0d8b8; }
+      .toolbar { display: flex; justify-content: space-between; align-items: center; margin-top: 34px; color: #777d86; }
+      .toolbar button { width: 32px; height: 32px; border: 1px solid #d9dce2; border-radius: 50%; background: transparent; color: inherit; font-size: 18px; }
+      .dark .toolbar button { border-color: #555a64; }
+      @media (max-width: 720px) { body { padding: 18px; } .grid { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>大文件附件上传</h1>
+      <p class="intro">设计初稿 · 输入区局部 · 拖放、粘贴与文件选择共用结果状态</p>
+      <div class="grid">
+        <section class="card">
+          <div class="label">01 · 文件进入输入区</div>
+          <div class="composer">
+            <span class="placeholder">描述你想完成的工作…</span>
+            <div class="status"><span class="dot"></span>正在上传「项目资料包.zip」</div>
+            <div class="toolbar"><button aria-label="上传附件">＋</button><span>输入以发送</span></div>
+          </div>
+        </section>
+        <section class="card">
+          <div class="label">02 · 上传完成</div>
+          <div class="composer">
+            <span class="file"><span>▤</span><span class="name">项目资料包.zip</span><span class="size">30.8 MB</span></span>
+            <div class="toolbar"><button aria-label="上传附件">＋</button><span>输入以发送</span></div>
+          </div>
+        </section>
+        <section class="card">
+          <div class="label">03 · 上传失败</div>
+          <div class="error">项目资料包.zip 未上传。请检查网络连接后重试。</div>
+          <div class="composer">
+            <span class="placeholder">描述你想完成的工作…</span>
+            <div class="toolbar"><button aria-label="上传附件">＋</button><span>输入以发送</span></div>
+          </div>
+        </section>
+        <section class="card">
+          <div class="label">04 · 狭窄窗口</div>
+          <div class="composer" style="max-width: 310px">
+            <span class="file"><span>▤</span><span class="name">很长的项目资料文件名称.zip</span></span>
+            <div class="toolbar"><button aria-label="上传附件">＋</button><span>输入以发送</span></div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <script>if (new URLSearchParams(location.search).has('dark')) document.body.classList.add('dark');</script>
+  </body>
+</html>
