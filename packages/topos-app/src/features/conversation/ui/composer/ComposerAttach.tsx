@@ -41,7 +41,7 @@ import type { Mention } from '@/shared/lib/mention.js';
  */
 export function ComposerAttach(props: {
   menu?: boolean;
-  upload: UploadFile;
+  upload: UploadFile<File>;
   /**
    * 走路径那条。**必传，但可以是 `undefined`**——「宿主给不出这条能力」是一种要
    * 明确说出口的状态，写成可选属性的话，接线时漏掉这一格与故意不给长得一模一样。

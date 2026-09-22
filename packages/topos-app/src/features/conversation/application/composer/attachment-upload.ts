@@ -13,7 +13,10 @@ import {
  *
  * 粘贴、拖放、网页文件框三条入口都从这里过，统一使用分块上传。
  */
-export async function uploadAsMention(file: File, upload: UploadFile): Promise<AttachOutcome> {
+export async function uploadAsMention(
+  file: File,
+  upload: UploadFile<File>,
+): Promise<AttachOutcome> {
   return handedTo(async () => upload(file));
 }
 

@@ -17,7 +17,7 @@ export interface UploadedFile {
 }
 
 /** 把一份文件的**内容**交给宿主。给不出即没有这条能力——界面据此决定摆不摆按钮。 */
-export type UploadFile = (file: File) => Promise<UploadedFile | undefined>;
+export type UploadFile<T> = (file: T) => Promise<UploadedFile | undefined>;
 
 /** 把一条**本机路径**交给宿主，由它自己去读。桌面端那条。 */
 export type UploadFilePath = (source: string) => Promise<UploadedFile | undefined>;

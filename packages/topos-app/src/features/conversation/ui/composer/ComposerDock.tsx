@@ -55,7 +55,7 @@ export interface ComposerDockProps {
   readonly models: readonly ListedModel[];
   readonly currentModelId: string | null;
   readonly current: UiSession | undefined;
-  readonly actions?: ComposerUploads | undefined;
+  readonly actions?: ComposerUploads<File> | undefined;
   readonly lastError: string;
   readonly submitError?: SubmitErrorProps | undefined;
   readonly teamPicker?: TeamPicker | undefined;

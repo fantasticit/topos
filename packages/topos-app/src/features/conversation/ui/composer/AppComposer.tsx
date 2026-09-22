@@ -361,7 +361,7 @@ export function AppComposer(props: {
    * **不给即不摆按钮**：摆了就是邀请一次不会发生的交互。上传成功后插一个 `file` chip，
    * 模型据此拿到**精确路径**——「我刚上传了一张图」这种说法它无从下手。
    */
-  onUpload?: UploadFile;
+  onUpload?: UploadFile<File>;
   /**
    * 把一条**本机路径**交给宿主，由它自己去读（桌面端那条）。
    *
