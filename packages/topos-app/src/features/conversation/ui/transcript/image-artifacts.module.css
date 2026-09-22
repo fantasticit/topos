@@ -82,7 +82,6 @@
    */
   padding-inline: 2px;
   margin-inline: -2px;
-  scrollbar-width: thin;
 }
 
 /* 一张的时候不成轨：它就该占满这一行，横向滚动没有意义。 */

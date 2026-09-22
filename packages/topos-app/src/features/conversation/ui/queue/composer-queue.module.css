@@ -33,17 +33,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
-  scrollbar-color: hsl(var(--subtle)) transparent;
-  scrollbar-width: thin;
-}
-
-.list::-webkit-scrollbar {
-  width: 6px;
-}
-
-.list::-webkit-scrollbar-thumb {
-  border-radius: var(--radius-chip);
-  background: hsl(var(--subtle));
 }
 
 .row {
