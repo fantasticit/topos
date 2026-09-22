@@ -1,6 +1,10 @@
 /** 文件栏的组件行为、组合接线和真实窗口布局分别由三份用例覆盖。 */
 export const WORKSPACE_FILE_BROWSER_TEST_TARGETS = [
   [
+    'packages/topos-app/gallery/workspace-file-browser-preview.tsx',
+    ['test/features/workspaces/ui/workspace-file-browser.browser.test.ts'],
+  ],
+  [
     'packages/topos-app/src/features/workspaces/data/workspace-browser-commands.ts',
     ['test/features/workspaces/ui/workspace-file-browser.test.tsx'],
   ],
