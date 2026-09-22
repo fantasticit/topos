@@ -65,6 +65,41 @@ describe('读取窗口的最大化状态', () => {
 });
 
 describe('跟住窗口的最大化状态', () => {
+  it('较早发出的查询最后返回时，不覆盖较新的窗口状态', async () => {
+    const pending: ((value: boolean) => void)[] = [];
+    let resized: (() => void) | undefined;
+    const globals = {
+      __TAURI__: {
+        window: {
+          getCurrentWindow: () => ({
+            isMaximized: () =>
+              new Promise<boolean>((resolve) => {
+                pending.push(resolve);
+              }),
+            onResized: async (handler: () => void) => {
+              resized = handler;
+              return () => undefined;
+            },
+          }),
+        },
+      },
+    } as unknown as WindowControlGlobals;
+    const seen: boolean[] = [];
+    const stop = watchWindowMaximized(globals, (value) => seen.push(value));
+    resized?.();
+    expect(pending).toHaveLength(2);
+
+    pending[1]?.(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    pending[0]?.(false);
+    await Promise.resolve();
+    await Promise.resolve();
+    stop();
+
+    expect(seen).toEqual([true]);
+  });
+
   it('订阅上来先给一次当前状态', async () => {
     const shell = fakeShell(true);
     const seen: boolean[] = [];

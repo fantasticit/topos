@@ -60,8 +60,8 @@ export function WindowControls() {
         className={styles.control ?? ''}
         data-window-control="toggle-maximize"
         data-window-state={maximized ? 'maximized' : 'normal'}
-        aria-label={maximized ? '向下还原窗口' : '最大化窗口'}
-        title={maximized ? '向下还原' : '最大化'}
+        aria-label={maximized ? '还原窗口' : '最大化窗口'}
+        title={maximized ? '还原' : '最大化'}
         icon={
           maximized ? (
             <CopySimple size={13} aria-hidden="true" />

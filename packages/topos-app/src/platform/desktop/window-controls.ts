@@ -107,10 +107,12 @@ export function watchWindowMaximized(
 ): () => void {
   let live = true;
   let last: boolean | undefined;
+  let revision = 0;
   let unlisten: (() => void) | undefined;
   const refresh = (): void => {
+    const currentRevision = ++revision;
     void readWindowMaximized(globals).then((maximized) => {
-      if (!live || maximized === last) {
+      if (!live || currentRevision !== revision || maximized === last) {
         return;
       }
       last = maximized;
