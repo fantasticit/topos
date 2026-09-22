@@ -7,14 +7,17 @@ import '@/shared/theme/tokens.css';
 const skins: SkinManifest[] = Array.from({ length: 80 }, (_, index) => ({
   ...NATIVE_SKIN,
   id: `user-${index}`,
-  name: `主题 ${index}`,
+  name: index === 79 ? `主题 ${'很长的名称'.repeat(24)}` : `主题 ${index}`,
   origin: 'user',
   hero: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="gray"/></svg>`)}`,
 }));
 
+const scheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+document.documentElement.dataset.scheme = scheme;
+
 createRoot(document.getElementById('root')!).render(
   <ThemeCenter
-    scheme="light"
+    scheme={scheme}
     font=""
     typeSize={14}
     monoFont=""

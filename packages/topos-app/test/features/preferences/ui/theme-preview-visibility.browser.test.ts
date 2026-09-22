@@ -27,6 +27,9 @@ it('主题列表滚动时仅保留视口附近的壁纸样式', async () => {
       const first = document.querySelector<HTMLElement>('[data-skin-preview="user-0"]');
       return first?.style.backgroundImage !== '';
     });
+    const lightBackground = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--background'),
+    );
     const initial = await page
       .locator('[data-skin-preview]')
       .evaluateAll(
@@ -45,6 +48,26 @@ it('主题列表滚动时仅保留视口附近的壁纸样式', async () => {
       },
       { timeout: 4_000 },
     );
+    const compact = await browser.newPage({
+      viewport: { width: 640, height: 700 },
+      colorScheme: 'dark',
+      reducedMotion: 'reduce',
+    });
+    await compact.goto(`${server.resolvedUrls?.local[0] ?? ''}test/theme-preview-visibility.html`);
+    await compact.waitForFunction(() => document.documentElement.dataset.scheme === 'dark');
+    expect(
+      await compact.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue('--background'),
+      ),
+    ).not.toBe(lightBackground);
+    const last = compact.locator('[data-skin-preview="user-79"]');
+    await last.scrollIntoViewIfNeeded();
+    await compact.waitForFunction(() => {
+      const node = document.querySelector<HTMLElement>('[data-skin-preview="user-79"]');
+      return node?.style.backgroundImage !== '';
+    });
+    expect(await compact.getByText(`主题 ${'很长的名称'.repeat(24)}`).isVisible()).toBe(true);
+    await compact.close();
     await page.close();
   } finally {
     await browser.close();
