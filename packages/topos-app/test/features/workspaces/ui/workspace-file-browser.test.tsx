@@ -135,7 +135,13 @@ describe('工作区文件浏览器', () => {
             nextOffset: null,
           };
         }
-        return { entries: [{ name: 'src', path: 'src', kind: 'directory' }], nextOffset: null };
+        return {
+          entries: [
+            { name: 'other', path: 'other', kind: 'directory' },
+            { name: 'src', path: 'src', kind: 'directory' },
+          ],
+          nextOffset: null,
+        };
       }
       return { name: 'main.md', mediaType: 'text/markdown', bytes: 'IyDmoIfpopg=' };
     });

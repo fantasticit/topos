@@ -23,6 +23,25 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : '读取失败，请重试。';
 }
 
+function closestVisibleDirectory(
+  panel: HTMLElement | null,
+  filePath: string | null,
+): HTMLElement | null {
+  if (!panel || !filePath) {
+    return null;
+  }
+  const directories = [...panel.querySelectorAll<HTMLElement>('[data-directory-path]')];
+  const parts = filePath.split('/');
+  for (let end = parts.length - 1; end > 0; end -= 1) {
+    const path = parts.slice(0, end).join('/');
+    const row = directories.find((candidate) => candidate.dataset.directoryPath === path);
+    if (row) {
+      return row;
+    }
+  }
+  return null;
+}
+
 function DirectoryNode(props: {
   browser: WorkspaceBrowserPort | undefined;
   workspaceId: string;
@@ -86,6 +105,7 @@ function DirectoryNode(props: {
           type="text"
           htmlType="button"
           role="treeitem"
+          data-directory-path={props.path}
           aria-expanded={expanded}
           className={styles.treeRow ?? ''}
           style={{ paddingInlineStart: 12 + props.depth * 18 }}
@@ -230,7 +250,8 @@ export default function WorkspaceFileBrowser(props: {
     setLoadingPreview(false);
     const focusTarget = selectedRow.current?.isConnected
       ? selectedRow.current
-      : (panel.current?.querySelector<HTMLElement>('[role="treeitem"]') ??
+      : (closestVisibleDirectory(panel.current, selected) ??
+        panel.current?.querySelector<HTMLElement>('[role="treeitem"]') ??
         panel.current?.querySelector<HTMLButtonElement>('[data-close-browser]'));
     focusTarget?.focus();
     selectedRow.current = null;
