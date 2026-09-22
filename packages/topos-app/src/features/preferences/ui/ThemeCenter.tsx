@@ -19,6 +19,7 @@ import {
 } from '../../../shared/theme/skin.js';
 import { type ColorScheme } from '../../../shared/theme/theme.js';
 import { useCommittedText } from './use-committed-text.js';
+import { useLazySkinPreview } from './use-lazy-skin-preview.js';
 import { WallpaperOverlaySection } from './WallpaperOverlay.js';
 import styles from './theme-center.module.css';
 
@@ -181,6 +182,7 @@ function SkinCard(props: {
   active: boolean;
   dispatch: (action: PreferenceAction) => void;
 }) {
+  const preview = useLazySkinPreview(props.skin.id, props.skin.hero !== null);
   return (
     <div className={styles.card}>
       <Card
@@ -197,8 +199,9 @@ function SkinCard(props: {
       >
         <span
           data-skin-preview={props.skin.id}
+          ref={preview.ref}
           className={styles.preview}
-          style={previewStyle(props.skin)}
+          style={preview.visible ? previewStyle(props.skin) : undefined}
           aria-hidden
         />
         <span className={styles.meta}>

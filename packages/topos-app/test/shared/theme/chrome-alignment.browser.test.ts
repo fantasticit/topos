@@ -150,6 +150,35 @@ describe('浮层与分栏的几何', () => {
     await page.close();
   }, 180_000);
 
+  it('Windows 图片放大期间窗口按钮不截获预览关闭点击，退出后恢复', async () => {
+    const page = await openShell();
+    await page.evaluate(() => {
+      const control = document.createElement('button');
+      control.dataset.nativeWindowControls = 'true';
+      control.style.cssText =
+        'position:fixed;top:10px;right:20px;width:106px;height:30px;z-index:2147483647';
+      control.onclick = () => {
+        document.body.dataset.windowCloseClicks = '1';
+      };
+      document.body.append(control);
+    });
+    const tile = page.locator('[data-image-tile]').first();
+    await tile.waitFor();
+    await tile.scrollIntoViewIfNeeded();
+    await page.locator('[data-image-tile-open]').first().click();
+    await page.locator('[data-image-lightbox-close]').waitFor();
+    const close = await page.locator('[data-image-lightbox-close]').boundingBox();
+    expect(close).not.toBeNull();
+    await page.mouse.click(
+      (close?.x ?? 0) + (close?.width ?? 0) / 2,
+      (close?.y ?? 0) + (close?.height ?? 0) / 2,
+    );
+    await page.locator('[data-image-lightbox]').waitFor({ state: 'detached', timeout: 3_000 });
+    expect(await page.locator('body').getAttribute('data-window-close-clicks')).toBeNull();
+    expect(await page.locator('[data-native-window-controls]').isVisible()).toBe(true);
+    await page.close();
+  }, 180_000);
+
   /*
    * ── 二、产物卡右侧那枚图标与标题行同一条中线 ──────────────────────────
    *

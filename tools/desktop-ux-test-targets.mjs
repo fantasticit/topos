@@ -1,5 +1,19 @@
 /** 桌面入口与弹窗的真实浏览器回归。 */
 export const DESKTOP_UX_TEST_TARGETS = [
+  [
+    'packages/topos-app/src/features/preferences/ui/use-lazy-skin-preview.ts',
+    [
+      'test/features/preferences/ui/theme-preview-visibility.test.tsx',
+      'test/features/preferences/ui/theme-preview-visibility.browser.test.ts',
+    ],
+  ],
+  ...[
+    'packages/topos-app/test/theme-preview-visibility.html',
+    'packages/topos-app/test/theme-preview-visibility.fixture.tsx',
+  ].map((file) => [
+    file,
+    ['test/features/preferences/ui/theme-preview-visibility.browser.test.ts'],
+  ]),
   ['packages/topos-host/src/session-empty.ts', ['test/session-empty.test.ts']],
   [
     'packages/topos-app/src/app/composition/new-task.ts',
