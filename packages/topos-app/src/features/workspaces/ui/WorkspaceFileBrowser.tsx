@@ -32,7 +32,7 @@ function DirectoryNode(props: {
   depth: number;
   initiallyOpen?: boolean;
   selected: string | null;
-  onSelect: (entry: Entry) => void;
+  onSelect: (entry: Entry, element: HTMLElement) => void;
 }) {
   const [expanded, setExpanded] = useState(props.initiallyOpen ?? false);
   const [entries, setEntries] = useState<readonly Entry[]>([]);
@@ -123,7 +123,7 @@ function DirectoryNode(props: {
                 style={{ paddingInlineStart: 30 + props.depth * 18 }}
                 disabled={entry.kind !== 'file'}
                 title={entry.kind === 'link' ? '符号链接不可预览' : entry.name}
-                onClick={() => props.onSelect(entry)}
+                onClick={(event) => props.onSelect(entry, event.currentTarget)}
               >
                 {entry.kind === 'link' ? <LinkSimple size={17} /> : <File size={17} />}
                 <span>{entry.name}</span>
@@ -165,6 +165,8 @@ export default function WorkspaceFileBrowser(props: {
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const onClose = useRef(props.onClose);
+  const opener = useRef<HTMLElement | null>(null);
+  const selectedRow = useRef<HTMLElement | null>(null);
   onClose.current = props.onClose;
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -172,39 +174,44 @@ export default function WorkspaceFileBrowser(props: {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const request = useRef(0);
 
+  function closeBrowser() {
+    onClose.current();
+    opener.current?.focus();
+  }
+
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
+    opener.current = document.activeElement as HTMLElement | null;
     panel.current?.querySelector<HTMLButtonElement>('[data-close-browser]')?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onClose.current();
-      }
-    };
-    const onPointer = (event: PointerEvent) => {
-      const target = event.target;
-      if (
-        target instanceof Node &&
-        !panel.current?.contains(target) &&
-        !(target instanceof Element && target.closest('[aria-label="浏览工作区文件"]'))
-      ) {
-        onClose.current();
+        opener.current?.focus();
       }
     };
     document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPointer);
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPointer);
-      opener?.focus();
       request.current += 1;
     };
   }, []);
 
-  async function select(entry: Entry) {
+  useEffect(() => {
+    if (selected !== null) {
+      panel.current?.querySelector<HTMLButtonElement>('[data-back-to-tree]')?.focus();
+    } else if (selectedRow.current?.isConnected) {
+      selectedRow.current.focus();
+      selectedRow.current = null;
+    }
+  }, [selected]);
+
+  async function select(entry: Entry, element?: HTMLElement) {
     if (!props.browser) {
       return;
     }
     const current = ++request.current;
+    if (element) {
+      selectedRow.current = element;
+    }
     setSelected(entry.path);
     setPreview(null);
     setPreviewError(null);
@@ -268,14 +275,14 @@ export default function WorkspaceFileBrowser(props: {
     <div
       ref={panel}
       className={styles.panel}
-      role="dialog"
-      aria-modal="false"
+      role="region"
       aria-label="工作区文件"
       data-has-preview={selected !== null}
     >
       <header className={styles.header}>
         {selected === null ? null : (
           <Button
+            data-back-to-tree
             className={styles.backButton ?? ''}
             type="text"
             htmlType="button"
@@ -295,13 +302,13 @@ export default function WorkspaceFileBrowser(props: {
           type="text"
           htmlType="button"
           aria-label="关闭文件浏览器"
-          onClick={props.onClose}
+          onClick={closeBrowser}
         >
           <X size={18} />
         </Button>
       </header>
       <div className={styles.content}>
-        <section className={styles.tree} aria-label="工作区目录">
+        <section className={styles.tree} aria-label="工作区目录" hidden={selected !== null}>
           <div role="tree" aria-label="工作区目录树">
             <DirectoryNode
               browser={props.browser}
@@ -311,14 +318,14 @@ export default function WorkspaceFileBrowser(props: {
               depth={0}
               initiallyOpen
               selected={selected}
-              onSelect={(entry) => void select(entry)}
+              onSelect={(entry, element) => void select(entry, element)}
             />
           </div>
           {!props.browser ? (
             <p className={styles.feedback}>与后台服务的连接已断开，请稍后重试。</p>
           ) : null}
         </section>
-        <section className={styles.preview} aria-label="文件预览">
+        <section className={styles.preview} aria-label="文件预览" hidden={selected === null}>
           {preview ? (
             <PreviewOverlay item={preview} onClose={backToTree} />
           ) : (

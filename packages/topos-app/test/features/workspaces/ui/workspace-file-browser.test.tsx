@@ -25,11 +25,17 @@ describe('工作区文件浏览器', () => {
         onClose={vi.fn()}
       />,
     );
-    fireEvent.click(await screen.findByRole('treeitem', { name: 'large.pdf' }));
+    const file = await screen.findByRole('treeitem', { name: 'large.pdf' });
+    file.focus();
+    fireEvent.click(file);
     expect(await screen.findByRole('alert')).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '返回文件列表' }));
     fireEvent.click(screen.getByRole('button', { name: '返回文件列表' }));
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('dialog').getAttribute('data-has-preview')).toBe('false');
+    expect(document.activeElement).toBe(file);
+    expect(
+      screen.getByRole('region', { name: '工作区文件' }).getAttribute('data-has-preview'),
+    ).toBe('false');
   });
 
   it('按需展开目录，点击文件交给同一预览面板', async () => {
@@ -58,6 +64,7 @@ describe('工作区文件浏览器', () => {
     fireEvent.click(await within(tree).findByRole('treeitem', { name: 'src' }));
     fireEvent.click(await within(tree).findByRole('treeitem', { name: 'main.md' }));
     await waitFor(() => expect(document.querySelector('[data-preview-overlay]')).not.toBeNull());
+    expect(tree.hidden).toBe(true);
     expect(call).toHaveBeenCalledWith('workspace.browser.list', {
       workspaceId: 'w1',
       path: 'src',
@@ -68,7 +75,8 @@ describe('工作区文件浏览器', () => {
       path: 'src/main.md',
     });
     fireEvent.click(screen.getByRole('button', { name: '关闭预览' }));
-    expect(screen.getByRole('dialog', { name: '工作区文件' })).not.toBeNull();
+    expect(screen.getByRole('region', { name: '工作区文件' })).not.toBeNull();
+    expect(tree.hidden).toBe(false);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledOnce();
   });

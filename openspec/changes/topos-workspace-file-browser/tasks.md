@@ -3,9 +3,11 @@
 ## D2 右侧文件栏修订
 
 - [x] 按用户反馈形成 D2 右侧文件栏初稿和 spec，保留可编辑源；状态为初稿。
-- [ ] 把浏览器接入对话的右侧预览列，移除弹窗定位和对话外点击关闭行为。
-- [ ] 验证文件树、预览切换、会话切换、键盘焦点与亮暗及窄窗口。
+- [x] 把浏览器接入对话的右侧预览列，移除弹窗定位和对话外点击关闭行为。
+- [x] 验证文件树、预览切换、会话切换、键盘焦点与亮暗及窄窗口。
 - [ ] 更新 PR 的 D2 设计图、spec 与实现验收记录。
+
+D2 实现验收截图（真实组件，示例数据）：[亮色目录](assets/acceptance-side-light.png)、[暗色目录](assets/acceptance-side-dark.png)、[窄窗口目录](assets/acceptance-side-narrow.png)、[亮色文件预览](assets/acceptance-side-file-light.png)、[窄窗口文件预览](assets/acceptance-side-file-narrow.png)。可运行示例源位于 `packages/topos-app/gallery/workspace-file-browser-preview.tsx`。宽窗口目录列与对话并排；选文件后同列替换为复用预览；窄窗口按现有预览断点占据工作区。D1 的验收图保留作旧弹窗方案的历史记录，不能作为 D2 的验收证据。
 
 - [x] UX 初稿与 spec 就绪；当前为初稿，未获用户确认。
 - [x] 宿主提供工作区目录分页列举与受限文件读取，并验证路径边界。
