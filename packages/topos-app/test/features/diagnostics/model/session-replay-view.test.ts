@@ -189,9 +189,23 @@ describe('一条条目摊成界面要的形状', () => {
     };
     const view = replayEntryViewOf(entry);
     const body = replayEntryBodyOf(entry);
+    const withoutTruncation = replayEntryViewOf({
+      ...entry,
+      extensionPayload: { ...entry.extensionPayload, truncated: false },
+    });
+    const truncatedOnly = replayEntryViewOf({
+      ...entry,
+      extensionPayload: { ...entry.extensionPayload, degraded: false },
+    });
+    const normal = replayEntryViewOf({
+      ...entry,
+      extensionPayload: { ...entry.extensionPayload, truncated: false, degraded: false },
+    });
 
     expect(view.label).not.toBe(REPLAY_ENTRY_LABELS.other);
     expect(view.detail).toContain('2');
+    expect(view.detail).toBe(withoutTruncation.detail);
+    expect(truncatedOnly.detail).toBe(normal.detail);
     expect(view.detail).not.toMatch(
       /\b(?:m1|m2|workspace|user|model|lexical|always|embedding-timeout)\b/u,
     );
