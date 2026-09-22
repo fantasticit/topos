@@ -12,6 +12,13 @@ it('自动续接策略通过宿主持久化，非法或缺失参数不改变已�
     expect(await handleExternalAgent(host, 'external-agent.list', {})).toMatchObject({
       continuation: policy,
     });
+    await handleExternalAgent(host, 'external-agent.incremental-context', { enabled: false });
+    expect(await handleExternalAgent(host, 'external-agent.list', {})).toMatchObject({
+      incrementalContext: false,
+    });
+    await expect(
+      handleExternalAgent(host, 'external-agent.incremental-context', {}),
+    ).rejects.toThrow();
     await expect(handleExternalAgent(host, 'external-agent.context-policy', {})).rejects.toThrow();
     await expect(
       handleExternalAgent(host, 'external-agent.context-policy', {

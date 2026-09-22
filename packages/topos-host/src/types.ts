@@ -137,6 +137,12 @@ export interface QueuedItem {
 }
 
 export type AgentEnvelope =
+  | {
+      readonly type: 'external-monitor';
+      readonly workspaceId: string;
+      readonly epoch: string;
+      readonly version: number;
+    }
   | { readonly type: 'attach'; readonly sessionId: string; readonly fromSeq?: number }
   | { readonly type: 'detach'; readonly sessionId: string }
   /**

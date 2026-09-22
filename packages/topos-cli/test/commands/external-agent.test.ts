@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { expect, it } from 'vitest';
@@ -46,6 +46,8 @@ it('关闭工作项能力后，直接外部执行在任何进程启动前拒绝'
 
 it('CLI 经正式参数和提交入口，无主模型配置也能执行及恢复精确外部会话', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-cli-'));
+  const project = path.join(home, 'project');
+  await mkdir(project);
   const native = createNodeProcessSupervisor();
   const methods: string[] = [];
   const supervisor: ProcessSupervisor = {
@@ -103,7 +105,7 @@ it('CLI 经正式参数和提交入口，无主模型配置也能执行及恢复
         throw new Error('外部会话不得调用原生连接器');
       },
     };
-    for (const flags of [['--agent', 'codex', '--project', home], []]) {
+    for (const flags of [['--agent', 'codex', '--project', project], []]) {
       const args = parseArgs([
         'run',
         '执行任务',

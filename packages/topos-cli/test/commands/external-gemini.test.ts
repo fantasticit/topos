@@ -1,5 +1,5 @@
 import { externalAgentCommand } from '@/commands/external-agent.js';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
@@ -9,6 +9,8 @@ import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
 import type { ProcessSupervisor } from '@topos/plugin-external-agent';
 it('CLI无主模型运行Gemini并从保存的绑定恢复，不重复创建CLI会话', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-gemini-cli-'));
+  const project = path.join(home, 'project');
+  await mkdir(project);
   const native = createNodeProcessSupervisor();
   const launches: string[][] = [];
   const supervisor: ProcessSupervisor = {
@@ -71,7 +73,7 @@ it('CLI无主模型运行Gemini并从保存的绑定恢复，不重复创建CLI�
       },
       deps,
     );
-    for (const extra of [['--agent', 'gemini', '--project', home], []]) {
+    for (const extra of [['--agent', 'gemini', '--project', project], []]) {
       const args = parseArgs([
         'run',
         'TASK',

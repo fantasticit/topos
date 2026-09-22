@@ -6,11 +6,15 @@ import { readConversation } from './conversation-read.js';
 import { readExternalConfig, requiredText } from './config.js';
 import { scopeKey, workspacePrefix } from './scope.js';
 import { TaskAdmissionDenied, type TaskAdmissionGuard } from './task-repository.js';
+import { handoffReferences, type HandoffReferences } from './handoff-references.js';
+import { conversationParticipants, participantAuthorized } from './conversation-participants.js';
+import { COLLABORATION_INSTRUCTIONS } from './message-tools.js';
 import type { ExternalManager } from './task-manager.js';
 import type { AuthorizeTask, ExternalTask, TaskInstruction } from './task-types.js';
 import type { MessageBridgeFactory, MessageToolHandler } from './message-tools.js';
 
 export interface HandoffReceipt {
+  readonly references?: HandoffReferences;
   readonly id: string;
   readonly instructionId: string;
   readonly rootId: string;
@@ -26,6 +30,8 @@ export interface HandoffReceipt {
 }
 
 export interface MessagingOptions {
+  readonly published?:
+    ((task: ExternalTask, message: { id: string; text: string }) => void) | undefined;
   readonly factory: MessageBridgeFactory;
   readonly openSession: (workspaceId: string, sessionId: string) => Promise<SessionContext>;
   readonly authorize?: AuthorizeTask;
@@ -67,6 +73,9 @@ export function conversationMessaging(manager: ExternalManager, options: Messagi
       };
       const handle: MessageToolHandler = async (name, args) => {
         await assertActive();
+        if (name === 'agent_list_participants') {
+          return conversationParticipants(manager, task);
+        }
         if (name === 'conversation_read') {
           const session = await options.openSession(task.workspaceId, task.ownerSessionId);
           return readConversation(await session.log.records(), {
@@ -108,6 +117,7 @@ export function conversationMessaging(manager: ExternalManager, options: Messagi
       });
       return {
         ...bridge,
+        instructions: COLLABORATION_INSTRUCTIONS,
         async close() {
           active = false;
           await Promise.allSettled(inFlight);
@@ -157,10 +167,14 @@ async function publishMessage(
           taskId: task.id,
           instructionId: instruction.id,
           author: task.profile.name,
+          messageId: key,
+          agent: task.profile.name,
+          done: true,
           text,
         },
       },
     ]);
+    options.published?.(task, { id: key, text });
     return { published: true, messageId: `${result.from}:0` };
   });
 }
@@ -189,8 +203,9 @@ async function enqueueHandoff(
   const depth = (instruction.chain?.depth ?? 0) + 1;
   const id = `${instruction.id}-${requestId}`;
   const expected = typeof args.expected === 'string' ? args.expected.slice(0, 8192) : '';
+  const references = await handoffReferences(manager, task, args, false);
   const fingerprint = createHash('sha256')
-    .update(JSON.stringify([targets, text, expected, args.parallel]))
+    .update(JSON.stringify([targets, text, expected, args.parallel, references]))
     .digest('hex');
   return manager.options.docs.runExclusive!(
     `${workspacePrefix(task)}/chains/${scopeKey(rootId)}.json`,
@@ -203,6 +218,10 @@ async function enqueueHandoff(
         }
         return prior;
       }
+      if (latest.handoffs?.some((one) => one.instructionId === instruction.id)) {
+        throw new Error('每轮只接受一份交接；多个独立目标请在同一请求中明确声明并行。');
+      }
+      await handoffReferences(manager, task, args);
       const tasks = await manager.repository.list(task.ownerSessionId, task.workspaceId);
       const count = tasks
         .flatMap((one) => one.handoffs ?? [])
@@ -220,6 +239,7 @@ async function enqueueHandoff(
         targets: targets as string[],
         text,
         expected,
+        references,
         parallel: args.parallel === true,
         fingerprint,
         status: 'pending',
@@ -299,25 +319,10 @@ async function drainHandoffs(
           throw new Error('交接已暂停或取消，剩余目标未执行。');
         }
         const selectedProfile = (await profiles()).find((profile) => profile.id === target);
-        const known = (await manager.repository.list(task.ownerSessionId, task.workspaceId)).some(
-          (candidate) =>
-            candidate.profile.id === target &&
-            JSON.stringify([
-              candidate.profile.provider,
-              candidate.profile.command,
-              candidate.profile.model,
-              candidate.profile.effort,
-            ]) ===
-              JSON.stringify([
-                selectedProfile?.provider,
-                selectedProfile?.command,
-                selectedProfile?.model,
-                selectedProfile?.effort,
-              ]) &&
-            candidate.directory.project === task.directory.project &&
-            candidate.origin !== 'member' &&
-            candidate.delivery === 'conversation' &&
-            candidate.turns?.some((turn) => turn.status === 'completed'),
+        const known = participantAuthorized(
+          await manager.repository.list(task.ownerSessionId, task.workspaceId),
+          task,
+          selectedProfile,
         );
         const dispatched = await submit(
           {
@@ -331,6 +336,7 @@ async function drainHandoffs(
             text: JSON.stringify({
               instruction: entry.text,
               expected: entry.expected,
+              references: entry.references,
               source: {
                 agent: task.profile.name,
                 taskId: task.id,

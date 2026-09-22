@@ -25,6 +25,7 @@ export interface TaskInstruction {
   readonly at: number;
 }
 export interface ExternalTurnSummary {
+  readonly directory?: ExecutionDirectory;
   readonly generation?: number;
   readonly providerSessionId?: string;
   readonly summaryId?: string;
@@ -55,6 +56,7 @@ export interface ExternalTurnSummary {
  */
 export type ExternalTaskOrigin = 'member';
 export interface ExternalTask {
+  readonly previousDirectory?: ExecutionDirectory;
   readonly lastInstruction?: Pick<TaskInstruction, 'id' | 'text' | 'at'>;
   readonly summaryDelivery?: {
     readonly summaryId: string;
@@ -115,6 +117,7 @@ export interface ExternalTask {
   readonly result?: BlobRef;
 }
 export interface TaskEvent {
+  readonly directory?: ExecutionDirectory;
   readonly kind:
     'input' | 'submitted' | 'provider' | 'state' | 'authorization' | 'result' | 'merge' | 'summary';
   readonly storageFormat?: 'json-event';

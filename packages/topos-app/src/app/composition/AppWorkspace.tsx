@@ -503,6 +503,7 @@ export function AppWorkspace(props: AppProps) {
               {external.dialog}
               {state.overlay === 'settings' ? (
                 <LazyAppSettings
+                  externalAgents={external.port}
                   {...settingsPanelPropsOf({ ...state, sessions }, dispatch, {
                     diagnostics: diagnostics,
                     diagnosticsExtensions: <LazyAutomationDiagnostics bridge={bridge} />,

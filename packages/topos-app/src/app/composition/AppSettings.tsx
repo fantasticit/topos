@@ -1,4 +1,8 @@
 import { Button } from 'antd';
+import {
+  AgentConversationSettings,
+  type ExternalAgentPort,
+} from '@/features/external-agent/index.js';
 import { X } from '@phosphor-icons/react';
 import { Fragment, useState, type ReactNode } from 'react';
 import type { SecurityPort } from '@/features/security/model/index.js';
@@ -67,6 +71,7 @@ function ShortcutPane(props: {
 }
 
 function availablePanes(props: {
+  readonly externalAgents?: ExternalAgentPort | undefined;
   readonly assistants?: ConnectorPort | undefined;
   readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   readonly archived?: ArchivedPort | undefined;
@@ -79,6 +84,7 @@ function availablePanes(props: {
   readonly security?: SecurityPort | undefined;
 }): readonly SettingsPane[] {
   return [
+    ...(props.externalAgents ? (['agent-conversation'] as const) : []),
     ...(props.assistants?.assistants === undefined ? [] : (['assistants'] as const)),
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
     'appearance',
@@ -167,6 +173,7 @@ function appearanceFallbacks(props: {
 }
 
 export function AppSettings(props: {
+  externalAgents?: ExternalAgentPort | undefined;
   initialPane?: 'assistants' | 'appearance' | 'model';
   assistants?: ConnectorPort | undefined;
   onOpenAssistant?: ((assistant: AssistantProfile) => void) | undefined;
@@ -320,6 +327,9 @@ export function AppSettings(props: {
             />
           </header>
           <div className={styles.content} data-settings-scroll="true">
+            {pane === 'agent-conversation' && props.externalAgents ? (
+              <AgentConversationSettings port={props.externalAgents} />
+            ) : null}
             {assistantPane(pane, props, models)}
             {pane === 'appearance' ? (
               <ThemeCenter

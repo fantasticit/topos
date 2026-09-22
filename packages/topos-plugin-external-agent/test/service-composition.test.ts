@@ -10,6 +10,7 @@ import type { WorkStore } from '@topos/plugin-work';
 import { createExternalService } from '@/service.js';
 import type { ExternalTask, TaskEvent } from '@/task-types.js';
 import { CONVERSATION_CONTEXT_INSTRUCTION } from '@/conversation-context.js';
+import { updateIncrementalContext } from '@/config.js';
 import { scopeKey, workspacePrefix } from '@/scope.js';
 import { managerFixture } from '@test/manager-fixture.js';
 
@@ -147,6 +148,28 @@ describe('对话结论的投递分流', () => {
 });
 
 describe('对话上下文快照', () => {
+  it('关闭增量优化后重新发送已确认历史，保留消息审计标识', async () => {
+    const fixture = serviceFixture();
+    const packet = fixture.service.manager.options.contextPacket!;
+    const running = task({
+      delivery: 'conversation',
+      providerSessionId: 'native',
+      contextDelivery: {
+        providerSessionId: 'native',
+        generation: 1,
+        delivered: ['1:0'],
+        throughSeq: 1,
+      },
+    });
+    await packet(running, '继续', 'resumed');
+    fixture.sessionEvents.get('owner')!.push({ type: 'user.message', text: 'RECORDED', at: 1 });
+    expect((await packet(running, '继续', 'resumed')).messageIds).toEqual([]);
+    await updateIncrementalContext(fixture.base.docs, false);
+    const snapshot = await packet(running, '继续', 'resumed');
+    expect(snapshot.mode).toBe('rebuild');
+    expect(snapshot.completeIds).toEqual(['1:0']);
+    expect(snapshot.prompt).toContain('RECORDED');
+  });
   it('每一轮读当前对话，而不是入队那一刻的旧快照', async () => {
     const fixture = serviceFixture();
     const prompt = fixture.service.manager.options.contextPacket!;

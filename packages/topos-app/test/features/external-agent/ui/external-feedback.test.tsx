@@ -34,8 +34,7 @@ it('Agent 运行时配置面可保存程序与模型', async () => {
   );
 });
 
-it('失败任务的配置动作直接交给宿主导航，详情按当前任务打开', async () => {
-  const onConfigure = vi.fn();
+it('从悬浮入口打开失败任务详情时读取对应会话和任务', async () => {
   const task = {
     id: 'task',
     task: '检查输入',
@@ -50,18 +49,14 @@ it('失败任务的配置动作直接交给宿主导航，详情按当前任务�
     queue: [],
   } as ExternalTaskView;
   const port = {
+    inspect: vi.fn(async () => task),
+    list: vi.fn(async () => ({ profiles: [profile], checks: [] })),
     logs: vi.fn(async () => []),
     diff: vi.fn(async () => ({ files: [], patch: '', fingerprint: 'review' })),
   } as unknown as ExternalAgentPort;
-  render(
-    <ExternalTasks
-      port={port}
-      tasks={[task]}
-      sessionId="parent"
-      onOpen={vi.fn()}
-      onConfigure={onConfigure}
-    />,
-  );
-  await userEvent.click(screen.getByLabelText('配置 Codex'));
-  expect(onConfigure).toHaveBeenCalledTimes(1);
+  render(<ExternalTasks port={port} tasks={[task]} sessionId="parent" onOpen={vi.fn()} />);
+  await userEvent.click(screen.getByRole('button', { name: '展开 Agent 运行' }));
+  await userEvent.click(screen.getByRole('button', { name: '查看 Codex 执行详情' }));
+  await waitFor(() => expect(port.inspect).toHaveBeenCalledWith('parent', 'task'));
+  await screen.findByRole('tab', { name: '上下文' });
 });

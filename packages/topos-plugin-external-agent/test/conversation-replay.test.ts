@@ -17,6 +17,22 @@ const extension = (extType: string, payload: Record<string, unknown>): Extension
  * ——投影时另拼一段，就等于给用户看一段日志里没有的话。
  */
 describe('文本终端回放', () => {
+  it('平台发布消息按持久化作者和正文恢复，桌面与命令行都可阅读', () => {
+    const event = extension('topos.external-agent.message', {
+      key: 'instruction:public',
+      instructionId: 'instruction',
+      author: 'Codex',
+      text: 'PUBLIC_RESULT',
+    });
+    expect(projectConversationTextReplay(event, 'replay')?.[0]).toMatchObject({
+      type: 'message.delta',
+      text: 'PUBLIC_RESULT',
+    });
+    const replay = projectConversationReplay(event, 'replay');
+    expect(JSON.stringify(replay)).toContain('instruction:public');
+    expect(JSON.stringify(replay)).toContain('PUBLIC_RESULT');
+    expect(JSON.stringify(replay)).toContain('Codex');
+  });
   it('把落盘的展示正文按原样补成一次完整回复', () => {
     const events = projectConversationTextReplay(
       extension(EXTERNAL_RESULT_EVENT, { delivery: 'conversation', displayText: '外部结论正文' }),

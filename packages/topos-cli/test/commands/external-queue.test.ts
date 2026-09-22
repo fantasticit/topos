@@ -1,4 +1,4 @@
-import { mkdtemp, access, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, access, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { expect, it, vi } from 'vitest';
@@ -32,7 +32,7 @@ it('CLI 执行中追加的指令持久入队，中断后队列清空且不启动
         id: 'codex',
         name: 'Codex',
         provider: 'codex',
-        command: process.execPath,
+        command: fixture.command,
         enabled: true,
       },
     },
@@ -96,7 +96,7 @@ it('中止期间cancel读取失败仍结束CLI轮次并由close清理，不产�
         id: 'codex',
         name: 'Codex',
         provider: 'codex',
-        command: process.execPath,
+        command: fixture.command,
         enabled: true,
       },
     },
@@ -149,6 +149,8 @@ it('中止期间cancel读取失败仍结束CLI轮次并由close清理，不产�
 
 it('正常取消等待旧Provider退出，尾部输出不会串入紧接的新轮次', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-cli-turn-drain-'));
+  const project = path.join(home, 'project');
+  await mkdir(project);
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
@@ -194,7 +196,7 @@ it('正常取消等待旧Provider退出，尾部输出不会串入紧接的新�
     env: { TOPOS_HOME: home },
     homedir: home,
     agent: 'codex',
-    project: home,
+    project,
     authorizeTask: true,
     showAuthorization() {},
     supervisor: native,

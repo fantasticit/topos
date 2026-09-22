@@ -220,7 +220,6 @@ function StatusPreview() {
           tasks={[{ ...task, delivery: 'conversation', status }]}
           sessionId="owner"
           onOpen={() => undefined}
-          onConfigure={() => undefined}
         />
         <AppComposer
           placement="transcript"

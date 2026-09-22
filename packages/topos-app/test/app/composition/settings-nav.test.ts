@@ -45,7 +45,10 @@ describe('设置弹窗的分组表', () => {
   });
 
   it('助理是设置里的第一项，不与通用偏好混在同一组', () => {
-    expect(SETTINGS_NAV[0]).toMatchObject({ id: 'assistants', panes: ['assistants'] });
+    expect(SETTINGS_NAV[0]).toMatchObject({
+      id: 'assistants',
+      panes: ['assistants', 'agent-conversation'],
+    });
     expect(SETTINGS_NAV.flatMap((group) => [...group.panes])[0]).toBe('assistants');
     expect(groupIdOf('assistants')).not.toBe(groupIdOf('user'));
   });

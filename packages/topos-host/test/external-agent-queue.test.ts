@@ -45,6 +45,8 @@ async function queueControl(
 
 it('外部会话的队列操作落在外部任务的账本上，宿主自己那张队列表始终没有它们', async () => {
   const home = await tempHome();
+  const project = path.join(home, 'project');
+  await mkdir(project);
   const fixture = mixedSupervisor(createNodeProcessSupervisor(), true);
   const host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor });
   try {
@@ -53,7 +55,7 @@ it('外部会话的队列操作落在外部任务的账本上，宿主自己那�
     resultOf(
       await queueControl(host, 'session.create', {
         sessionId: 'external',
-        engine: { agent: 'codex', project: home },
+        engine: { agent: 'codex', project },
       }),
     );
 

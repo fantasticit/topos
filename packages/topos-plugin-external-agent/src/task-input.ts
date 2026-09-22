@@ -59,6 +59,7 @@ export async function prepareInstruction(
   task: ExternalTask,
   instruction: TaskInstruction,
   continuity: SessionContinuity,
+  collaboration?: string,
 ): Promise<{ task: ExternalTask; prompt: string }> {
   const { options, repository } = context;
   const packet =
@@ -71,7 +72,10 @@ export async function prepareInstruction(
       ? await options.conversationPrompt(task, instruction.text)
       : instruction.text);
   const recovery = await summaryInput(context, task, continuity);
-  const prompt = `${recovery.text}${body}\n\n${EXTERNAL_LANGUAGE_DIRECTIVE}`;
+  const directory = task.directory.isolated
+    ? `\n\n本任务使用独立执行目录：${task.directory.cwd}。原项目资料位于：${task.directory.project}。已有资料与旧文件保留原处，读取时使用明确路径；新产物只写入本任务执行目录，不写回或自动合并到原项目，不扩大现有权限。`
+    : '';
+  const prompt = `${recovery.text}${body}${directory}${collaboration ? `\n\n${collaboration}` : ''}\n\n${EXTERNAL_LANGUAGE_DIRECTIVE}`;
   const completePacket: ContextPacket | undefined = packet
     ? {
         ...packet,
@@ -82,6 +86,7 @@ export async function prepareInstruction(
     : undefined;
   await options.journal.append(task, {
     kind: 'input',
+    directory: task.directory,
     at: Date.now(),
     instructionId: instruction.id,
     text: prompt,
@@ -110,6 +115,7 @@ export async function prepareInstruction(
           ...(latest.turns ?? []),
           {
             id: instruction.id,
+            directory: task.directory,
             text: instruction.text,
             at: Date.now(),
             input,

@@ -6,6 +6,8 @@ import {
   removeExternalProfile,
   resumeExternalDelivery,
   updateContinuationPolicy,
+  updateIncrementalContext,
+  continuationPolicyOf,
   type ExternalSessionSelection,
 } from '@topos/plugin-external-agent';
 import type { ToposHost } from './host.js';
@@ -29,7 +31,9 @@ export const EXTERNAL_AGENT_METHODS = [
   'external-agent.resume-pending',
   'external-agent.handoffs-pause',
   'external-agent.context-policy',
+  'external-agent.incremental-context',
   'external-agent.continuation-pause',
+  'external-agent.monitor',
 ] as const;
 
 export function externalSelectionOf(value: unknown): ExternalSessionSelection | undefined {
@@ -54,6 +58,7 @@ export async function handleExternalAgent(
       'external-agent.upsert',
       'external-agent.remove',
       'external-agent.context-policy',
+      'external-agent.incremental-context',
     ].includes(method)
   ) {
     return catalogAction(host, method, params);
@@ -73,6 +78,9 @@ export async function handleExternalAgent(
   }
   const runtime = externalRuntimeFor(host);
   await runtime.ready;
+  if (method === 'external-agent.monitor') {
+    return monitorSnapshot(host, runtime, params);
+  }
   if (method === 'external-agent.check') {
     /*
      * **查完就记下来。**
@@ -187,9 +195,14 @@ async function deliveryAction(
   });
 }
 
-function catalogAction(host: ToposHost, method: string, params: Record<string, unknown>) {
+async function catalogAction(host: ToposHost, method: string, params: Record<string, unknown>) {
   if (method === 'external-agent.list') {
-    return readExternalConfig(host.process.docs);
+    const config = await readExternalConfig(host.process.docs);
+    return {
+      ...config,
+      continuation: continuationPolicyOf(config.continuation),
+      incrementalContext: config.incrementalContext !== false,
+    };
   }
   if (method === 'external-agent.upsert') {
     return upsertExternalProfile(host.process.docs, params.profile);
@@ -197,5 +210,34 @@ function catalogAction(host: ToposHost, method: string, params: Record<string, u
   if (method === 'external-agent.context-policy') {
     return updateContinuationPolicy(host.process.docs, params.policy);
   }
+  if (method === 'external-agent.incremental-context') {
+    return updateIncrementalContext(host.process.docs, params.enabled);
+  }
   return removeExternalProfile(host.process.docs, requiredString(params, 'id'));
+}
+
+async function monitorSnapshot(
+  host: ToposHost,
+  runtime: ReturnType<typeof externalRuntimeFor>,
+  params: Record<string, unknown>,
+) {
+  const workspaceId = optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId;
+  if (!workspaceId) {
+    throw new Error('请先选择工作区。');
+  }
+  const snapshot = await runtime.monitor.read(workspaceId, {
+    ...(typeof params.after === 'number' ? { after: params.after } : {}),
+    ...(typeof params.epoch === 'string' ? { epoch: params.epoch } : {}),
+    ...(typeof params.cursor === 'string' ? { cursor: params.cursor } : {}),
+    ...(typeof params.limit === 'number' ? { limit: params.limit } : {}),
+  });
+  const sessions = await host.listSessions(workspaceId);
+  const titles = new Map(sessions.map((session) => [session.sessionId, session.title]));
+  return {
+    ...snapshot,
+    items: snapshot.items.map((item) => ({
+      ...item,
+      ...(titles.get(item.ownerSessionId) ? { ownerTitle: titles.get(item.ownerSessionId) } : {}),
+    })),
+  };
 }

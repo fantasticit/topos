@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { AGENT_COLLABORATION_SURFACE } from '@topos/plugin-team/browser';
 import {
   createExternalAgentPort,
@@ -52,10 +52,15 @@ export function useExternalWorkflow(input: {
 }) {
   const enabled = input.capabilities.some((item) => item.id === 'external-agent' && item.enabled);
   const available = input.capabilities.some((item) => item.id === 'external-agent');
-  const port = useMemo(
+  const onlinePort = useMemo(
     () => createExternalAgentPort(input.bridge, input.state.workspaceId),
     [input.bridge, input.state.workspaceId],
   );
+  const retained = useRef(onlinePort);
+  if (onlinePort || retained.current?.scopeId !== input.state.workspaceId) {
+    retained.current = onlinePort;
+  }
+  const port = onlinePort ?? retained.current;
   const [externalEntry, setExternalEntry] = useState(false);
   const details = useExternalTasks(enabled ? port : undefined, input.state.currentSessionId);
   const recipients = useExternalRecipients({
@@ -72,6 +77,8 @@ export function useExternalWorkflow(input: {
    * 重算重画。不能像事件回调那样套一层"取最新"的 ref——任务表变了，界面得跟着变。
    */
   const sessionId = input.state.currentSessionId;
+  const workspaceId = input.state.workspaceId;
+  const connected = input.bridge !== undefined;
   const dispatch = input.dispatch;
   const tasks = details.tasks;
   /*
@@ -93,7 +100,11 @@ export function useExternalWorkflow(input: {
         ? undefined
         : {
             provider: task.profile.provider,
-            project: task.directory.project,
+            project: (
+              task.turns?.find((turn) => turn.id === instructionId)?.directory ??
+              task.previousDirectory ??
+              task.directory
+            ).cwd,
             ...(task.member === undefined ? {} : { member: task.member }),
           };
     },
@@ -115,16 +126,16 @@ export function useExternalWorkflow(input: {
   );
   const taskCards = useMemo(
     () =>
-      port && sessionId ? (
+      port && workspaceId ? (
         <ExternalTasks
           port={port}
-          tasks={tasks.filter((task) => task.delivery !== 'conversation')}
-          sessionId={sessionId}
+          tasks={tasks}
+          connected={connected}
+          sessionId={sessionId ?? ''}
           onOpen={(next) => dispatch({ type: 'select-session', sessionId: next })}
-          onConfigure={() => dispatch({ type: 'route', route: AGENT_COLLABORATION_SURFACE.id })}
         />
       ) : null,
-    [port, sessionId, tasks, dispatch],
+    [port, sessionId, workspaceId, connected, tasks, dispatch],
   );
   return {
     port: available ? port : undefined,

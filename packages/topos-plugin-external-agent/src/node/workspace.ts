@@ -10,10 +10,15 @@ export function createNodeWorkspaceManager(options: NodeWorkspaceOptions): Works
   const git = new GitCommands(options);
   return {
     prepare: (id, project) => prepare(git, id, project),
+    isolate: (id, directory) =>
+      directory.git || directory.isolated
+        ? Promise.resolve(directory)
+        : prepare(git, id, directory.project),
     materialize: (directory) => materialize(git, directory),
     async exclusive(directory, signal, action) {
-      // 非 Git 目录首期全局串行，也覆盖符号链接、大小写别名与祖先/后代目录重叠。
-      const key = directory.git === undefined ? 'non-git-directories' : directory.git.worktree;
+      // 旧共享目录仍保留保守互斥，只有任务独占目录才各自执行。
+      const key =
+        directory.git?.worktree ?? (directory.isolated ? directory.cwd : 'non-git-directories');
       return executionExclusive(options.docs, key, signal, action);
     },
     diff: (directory, branch) => gitDifference(git, directory, branch),
@@ -31,7 +36,7 @@ async function prepare(git: GitCommands, id: string, project: string): Promise<E
     if (probe.error !== undefined) {
       throw new Error(probe.error);
     }
-    return { project: normalized, cwd: normalized };
+    return independentDirectory(git, id, normalized);
   }
   const repository = await realpath(probe.stdout.toString('utf8').trim());
   /*
@@ -50,7 +55,7 @@ async function prepare(git: GitCommands, id: string, project: string): Promise<E
    */
   const headProbe = await git.raw(repository, ['rev-parse', '--verify', '--quiet', 'HEAD']);
   if (headProbe.code !== 0) {
-    return { project: normalized, cwd: normalized };
+    return independentDirectory(git, id, normalized);
   }
   const common = await git.text(repository, [
     'rev-parse',
@@ -90,6 +95,18 @@ async function prepare(git: GitCommands, id: string, project: string): Promise<E
 async function materialize(git: GitCommands, directory: ExecutionDirectory): Promise<void> {
   const baseline = directory.git;
   if (baseline === undefined) {
+    if (directory.isolated) {
+      await mkdir(directory.cwd, { recursive: true });
+      const actual = await realpath(directory.cwd);
+      const expected = path.resolve(directory.cwd);
+      const equal =
+        process.platform === 'win32'
+          ? actual.toLowerCase() === expected.toLowerCase()
+          : actual === expected;
+      if (!equal) {
+        throw new Error('任务目录实际位置已变化，请重新创建任务。');
+      }
+    }
     await access(directory.cwd);
     return;
   }
@@ -131,4 +148,16 @@ async function materialize(git: GitCommands, directory: ExecutionDirectory): Pro
     ]);
     await access(directory.cwd);
   });
+}
+
+function independentDirectory(git: GitCommands, id: string, project: string): ExecutionDirectory {
+  const cwd = path.resolve(git.options.root, 'plain', digest(project).slice(0, 20), id);
+  const relative = path.relative(project, cwd);
+  if (
+    relative === '' ||
+    (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
+  ) {
+    throw new Error('任务独立目录不能位于原项目内，请将应用数据目录设置在项目外。');
+  }
+  return { project, cwd, isolated: true };
 }

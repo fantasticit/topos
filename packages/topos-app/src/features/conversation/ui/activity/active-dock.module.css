@@ -30,7 +30,7 @@
  */
 .panel {
   position: absolute;
-  top: 16px;
+  top: var(--activity-dock-top, 16px);
   right: 16px;
   z-index: var(--z-raised);
   display: flex;
@@ -62,7 +62,7 @@
    *
    * 减数：上沿 16px + 坞高 + 坞与面板之间 12px。
    */
-  max-height: calc(100% - 28px - var(--dock-height, 168px));
+  max-height: calc(100% - var(--activity-dock-top, 16px) - 12px - var(--dock-height, 168px));
   padding: 12px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);
@@ -417,7 +417,7 @@
  */
 .badge {
   position: absolute;
-  top: 16px;
+  top: var(--activity-dock-top, 16px);
   right: 16px;
   z-index: var(--z-raised);
   display: inline-flex;

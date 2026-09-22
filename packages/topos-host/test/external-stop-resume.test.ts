@@ -11,7 +11,12 @@ import { externalWireFixture } from '@test/external-wire-fixture.js';
 it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续指令不会滞留在取消状态', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-stop-resume-'));
   const fixture = await externalWireFixture(home);
-  const host = new ToposHost({ home, homedir: home, env: { ...process.env } });
+  const host = new ToposHost({
+    home,
+    homedir: home,
+    env: { ...process.env },
+    externalSupervisor: fixture.supervisor(),
+  });
   try {
     await host.createWorkspace('workspace', '工作空间');
     await upsertExternalProfile(host.process.docs, {
@@ -61,7 +66,10 @@ it('外部会话停止后立即继续，等待旧进程收尾再恢复，后续�
       logs
         .filter((row) => row.event.kind === 'input')
         .map((row) => promptBody(String(row.event.text))),
-    ).toEqual(['first', 'continue']);
+    ).toEqual([
+      expect.stringMatching(/^first(?:\n\n|$)/u),
+      expect.stringMatching(/^continue(?:\n\n|$)/u),
+    ]);
     expect(task.providerSessionId).toBe('external-thread');
   } finally {
     await host.closeExternalAgents();

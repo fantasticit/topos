@@ -1,6 +1,6 @@
 import { restoreExternalFileVersions } from '@/external-file-versions.js';
 import { retrieveArtifact } from '@/library-rpc.js';
-import { mkdtemp, readFile, rm, mkdir, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm, mkdir, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
@@ -49,7 +49,13 @@ it('真实宿主在执行结束前提供工具过程与可取回文件，刷新�
     expect(JSON.stringify(frames)).toContain('artifact.published');
     const entry = (await library.search({ sessionId: 'parent' }))[0]!.artifact;
     expect(Buffer.from(await host.process.blobs.get(entry.locator)).toString()).toBe(content);
-    expect(await readFile(path.join(workspace.scope.root, 'index.html'), 'utf8')).toBe(content);
+    const [task] = await externalRuntimeFor(host).manager.repository.list('parent', 'workspace');
+    const source = path.join(task!.directory.cwd, 'index.html');
+    expect(entry.origin.sourcePath).toBe(await realpath(source));
+    expect(await readFile(source, 'utf8')).toBe(content);
+    await expect(readFile(path.join(workspace.scope.root, 'index.html'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
     expect(host.sessions.require('parent').phase).toBe('running');
     expect((await host.listSessions('workspace')).map((session) => session.sessionId)).toEqual([
       'parent',

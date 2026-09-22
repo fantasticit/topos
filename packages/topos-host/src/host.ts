@@ -33,7 +33,7 @@ import { dropPromptCaches, rememberUserName } from './user-prompt.js';
  * 由 `kernelPluginPromptDeferralsOf` 说出去，不假装它生效了。
  */
 import { workspacePromptDirs } from './kernel-plugins.js';
-import { deliverEnvelope, statusEnvelope } from './envelope.js';
+import { broadcastEnvelope, deliverEnvelope, statusEnvelope } from './envelope.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
 import { searchAllLibraries } from './library-rpc.js';
 import { replayHistoryInto } from './history-replay.js';
@@ -290,11 +290,8 @@ export class ToposHost {
    * 与 `emitFrame` 的区别是范围：帧属于某一条会话、要按序号去重、只发给 `attach`
    * 过它的人；这里这几种（相位、会话新增、客户端配置变更）谁都收得到。
    */
-  private broadcast(envelope: AgentEnvelope): void {
-    for (const listener of this.listeners) {
-      deliverEnvelope(listener, envelope);
-    }
-  }
+  private broadcast = (envelope: AgentEnvelope): void =>
+    broadcastEnvelope(this.listeners, envelope);
 
   /**
    * 桌面客户端自己的状态被改了（今天只有外观一种）。**广播给所有连着的客户端**。
@@ -306,6 +303,10 @@ export class ToposHost {
   readonly emitDesktop = (change: 'appearance'): void =>
     this.broadcast({ type: 'desktop', change });
   readonly emitCatalog = (): void => this.broadcast({ type: 'catalog', change: 'user-skills' });
+
+  emitExternalMonitor(workspaceId: string, version: number): void {
+    this.broadcast({ type: 'external-monitor', workspaceId, version, epoch: this.lifecycleId });
+  }
 
   emitFrame(sessionId: string, frame: ServerFrame): void {
     /*

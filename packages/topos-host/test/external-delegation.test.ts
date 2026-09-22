@@ -14,6 +14,7 @@ it('主 Agent 委派后确实启动进程，主轮次结束不取消，下一轮
     home,
     homedir: home,
     transport: fixture.transport,
+    externalSupervisor: fixture.supervisor(),
     env: { ...process.env, TOPOS_API_KEY: 'TOPOS_SECRET_SENTINEL' },
   });
   try {

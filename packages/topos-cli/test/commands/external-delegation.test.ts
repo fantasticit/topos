@@ -26,7 +26,7 @@ it('CLI 主运行经模型工具启动外部进程，释放运行层后任务继
       name: 'Codex',
       provider: 'codex',
       enabled: true,
-      command: process.execPath,
+      command: fixture.command,
     });
     const body = (runId: string) =>
       createTurnRunBody({

@@ -69,7 +69,7 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
   const home = await mkdtemp(path.join(os.tmpdir(), 'topos-external-recovery-'));
   const fixture = await externalWireFixture(home);
   await writeFile(path.join(fixture.project, 'release'), '');
-  let host = new ToposHost({ home, homedir: home });
+  let host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor() });
   try {
     await host.createWorkspace('workspace', '工作空间');
     await host.createSession('old', 'workspace');
@@ -101,7 +101,7 @@ it('重启修复未载入会话的旧父项后，新会话仍能直接执行', a
     await host.closeExternalAgents();
     await host.releaseSessionLocks();
     host.dispose();
-    host = new ToposHost({ home, homedir: home });
+    host = new ToposHost({ home, homedir: home, externalSupervisor: fixture.supervisor() });
     await host.createSession('new', 'workspace');
     expect(host.sessions.get('old')).toBeUndefined();
     await expect(externalRuntimeFor(host).ready).resolves.toBeUndefined();

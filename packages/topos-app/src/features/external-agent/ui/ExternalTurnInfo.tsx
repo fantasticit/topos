@@ -3,6 +3,7 @@ import { Alert } from 'antd';
 import { ExternalDeliveredInput } from './ExternalDeliveredInput.js';
 import type { ExternalAgentPort, ExternalTaskView } from '../model/types.js';
 import styles from './external-agent.module.css';
+import { currentTurn } from '../model/task-view.js';
 
 /** 读取中与历史轮次两种缺内容的形态各说各的，别拿同一句话糊过去。 */
 function DeliveredBody(props: { error: string; input?: string | undefined; pending: boolean }) {
@@ -22,8 +23,7 @@ export function ExternalTurnInfo(props: {
   instructionId?: string | undefined;
   section: string;
 }) {
-  const turn =
-    props.task.turns?.find((item) => item.id === props.instructionId) ?? props.task.turns?.at(-1);
+  const turn = currentTurn(props.task, props.instructionId);
   const turnId = turn?.id;
   const [input, setInput] = useState<string>();
   const [error, setError] = useState('');

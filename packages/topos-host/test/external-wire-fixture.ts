@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ModelTransport, ModelStreamChunk, TransportRequest } from '@topos/core';
+import { createNodeProcessSupervisor } from '@topos/plugin-external-agent/node';
+import type { ProcessLaunch } from '@topos/plugin-external-agent';
 
 export async function externalWireFixture(home: string) {
   const project = path.join(home, 'external-project');
@@ -9,6 +11,7 @@ export async function externalWireFixture(home: string) {
     path.join(project, 'app-server'),
     `
 const fs = require('node:fs');
+const controlFile = name => require('node:path').join(__dirname, name);
 const readline = require('node:readline');
 const emit = value => process.stdout.write(JSON.stringify(value) + '\\n');
 if (process.env.TOPOS_API_KEY) throw new Error('凭证泄漏');
@@ -20,11 +23,11 @@ readline.createInterface({input:process.stdin}).on('line', line => {
   if(r.method==='turn/start') {
     emit({id:r.id,result:{turn:{id:'external-turn'}}});
     let done=false;
-    const finish=()=>{ if(done || !fs.existsSync('release')) return; done=true; watcher.close();
+    const finish=()=>{ if(done || !fs.existsSync(controlFile('release'))) return; done=true; watcher.close();
       emit({method:'item/agentMessage/delta',params:{itemId:'answer',delta:'EXTERNAL_RESULT_PROOF'}});
       emit({method:'turn/completed',params:{turn:{id:'external-turn',status:'completed'}}});
     };
-    const watcher=fs.watch('.',finish); fs.writeFileSync('started','started'); finish();
+    const watcher=fs.watch(__dirname,finish); fs.writeFileSync(controlFile('started'),'started'); finish();
   }
 });
 `,
@@ -59,5 +62,21 @@ readline.createInterface({input:process.stdin}).on('line', line => {
       };
     },
   };
-  return { project, transport, requests };
+  return {
+    project,
+    transport,
+    requests,
+    supervisor() {
+      const native = createNodeProcessSupervisor();
+      return {
+        dispose: () => native.dispose(),
+        launch: (options: ProcessLaunch) =>
+          native.launch(
+            options.command === process.execPath && options.args[0] === 'app-server'
+              ? { ...options, args: [path.join(project, 'app-server'), ...options.args.slice(1)] }
+              : options,
+          ),
+      };
+    },
+  };
 }

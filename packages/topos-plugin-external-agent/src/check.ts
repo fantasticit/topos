@@ -8,6 +8,9 @@ import { checkExecutionCompatibility, profileCheckTurn } from './compatibility.j
 export type AgentAvailabilityState =
   'not-installed' | 'incompatible' | 'not-authenticated' | 'auth-unknown' | 'ready';
 export interface AgentAvailability {
+  readonly evidence?: 'execution';
+  readonly successfulAt?: number;
+  readonly evidenceAfter?: number;
   readonly profileId: string;
   readonly state: AgentAvailabilityState;
   readonly version?: string;

@@ -10,6 +10,7 @@ import { errorText } from './providers/shared.js';
 import { cancelBeforeStart, settlePending } from './task-lifecycle.js';
 import { EXTERNAL_QUEUE_PROMOTION } from './task-types.js';
 import { createTaskObservation } from './task-observation.js';
+import { recordExternalSuccess } from './config.js';
 import { invalidateNativeContinuity } from './native-continuity.js';
 
 export interface TaskExecutionContext {
@@ -160,6 +161,23 @@ async function finishWithNotification(
   }
 }
 
+async function recordAvailability(
+  options: ExternalManagerOptions,
+  task: ExternalTask,
+  result: ProviderResult,
+) {
+  if (result.status !== 'completed') {
+    return;
+  }
+  await recordExternalSuccess(options.docs, task.profile, Date.now()).catch((error: unknown) =>
+    options.journal.append(task, {
+      kind: 'state',
+      at: Date.now(),
+      data: { availabilityError: errorText(error) },
+    }),
+  );
+}
+
 async function finish(
   context: TaskExecutionContext,
   task: ExternalTask,
@@ -178,6 +196,7 @@ async function finish(
     data: result,
     blob,
   });
+  await recordAvailability(options, task, result);
   const inbox = {
     ...(task.delivery === 'conversation'
       ? {
@@ -312,7 +331,11 @@ async function claimInstruction(
           lastActivityAt: Date.now(),
         },
         current: instruction,
-        lastInstruction: { id: instruction.id, text: instruction.text, at: instruction.at },
+        lastInstruction: {
+          id: instruction.id,
+          text: instruction.sourceText ?? instruction.text,
+          at: instruction.at,
+        },
         queue: latest.queue.filter((entry) => entry.id !== instruction.id),
         ownerPid: options.pid,
         lifecycleId: options.lifecycleId,

@@ -1,5 +1,10 @@
 import { ExecutionLogTimeline } from './ExecutionLogTimeline.js';
 import { ExternalTurnInfo } from './ExternalTurnInfo.js';
+import { ExternalContext } from './ExternalContext.js';
+import { HandoffControl } from './HandoffControl.js';
+import { OperationError } from './OperationError.js';
+import { useInspectedTask } from '../application/use-inspected-task.js';
+import { TaskFailure } from './TaskFailure.js';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, Tabs } from 'antd';
 import { AppDrawer as Drawer } from '@/shared/ui/AppOverlay.js';
@@ -19,8 +24,8 @@ const FILE_STATES: Readonly<Record<string, string>> = {
 };
 
 export function ExternalTaskDetails(props: {
+  initialTab?: 'input' | 'usage' | 'context';
   open?: boolean;
-  initialTab?: 'input' | 'usage';
   instructionId?: string | undefined;
   port: ExternalAgentPort;
   task: ExternalTaskView;
@@ -44,15 +49,19 @@ export function ExternalTaskDetails(props: {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const { port, sessionId, task } = props;
+  const { port, sessionId } = props;
+  const { task, refresh: refreshTask } = useInspectedTask(
+    port,
+    sessionId,
+    props.task,
+    props.open !== false,
+  );
   const active = ['running', 'queued', 'awaiting-authorization'].includes(task.status);
   /*
    * **失败的原因取任务上那一份**（`task.error`），不取本地那次操作的报错：后者说的是
    * "我刚才那次点击失败了"，而这扇窗第一屏要答的是"这一轮为什么砸的"。
    */
-  const failure = task.status === 'failed' ? (task.error ?? '执行未完成。') : undefined;
   /** 重试发的是**这一轮那句原话**——它在轮次上，不在任务标题上。 */
-  const retryText = task.turns?.at(-1)?.text ?? task.task;
   useEffect(() => {
     let disposed = false;
     if (tab !== 'logs' || props.open === false) {
@@ -74,12 +83,15 @@ export function ExternalTaskDetails(props: {
       disposed = true;
     };
   }, [port, sessionId, task.id, tab, props.open]);
-  const perform = async (action: () => Promise<void>) => {
+  const perform = async (action: () => Promise<void>, retainError = false) => {
     setBusy(true);
-    setError('');
+    if (!retainError) {
+      setError('');
+    }
     setMessage('');
     try {
       await action();
+      setError('');
     } catch (failure) {
       setError(String(failure));
       setReviewed(false);
@@ -122,21 +134,7 @@ export function ExternalTaskDetails(props: {
          * ——排障时才展开。摆在最上面而不是原来那个夹在中间的 `Alert`：一次没跑成的
          * 执行，用户打开这扇窗要找的就是它。
          */}
-        {failure === undefined || retryText === '' ? null : (
-          <section className={styles.center} data-external-failure={task.id}>
-            <Alert type="error" title={failure} />
-            <div className={styles.actions}>
-              <Button
-                type="primary"
-                data-external-retry={task.id}
-                disabled={props.onRetry === undefined}
-                onClick={() => props.onRetry?.(retryText)}
-              >
-                重试这一轮
-              </Button>
-            </div>
-          </section>
-        )}
+        <TaskFailure task={task} port={port} onRetry={props.onRetry} />
         <ExternalDelivery task={task} onReview={() => setTab('files')} />
         <Tabs
           activeKey={tab}
@@ -144,6 +142,7 @@ export function ExternalTaskDetails(props: {
           items={[
             { key: 'input', label: '发送内容' },
             { key: 'usage', label: '用量' },
+            { key: 'context', label: '上下文' },
             { key: 'logs', label: '执行日志' },
             ...(task.directory.git ? [{ key: 'files', label: '文件差异' }] : []),
           ]}
@@ -155,6 +154,15 @@ export function ExternalTaskDetails(props: {
           instructionId={props.instructionId}
           section={tab}
         />
+        {tab === 'context' ? (
+          <ExternalContext
+            port={port}
+            sessionId={sessionId}
+            task={task}
+            refresh={refreshTask}
+            onInput={() => setTab('input')}
+          />
+        ) : null}
 
         {/*
          * **执行日志是一条时间线，不是一份原始记录的转储。**
@@ -192,6 +200,14 @@ export function ExternalTaskDetails(props: {
           </details>
         ) : null}
         <div className={styles.actions}>
+          <HandoffControl
+            port={port}
+            task={task}
+            sessionId={sessionId}
+            busy={busy}
+            perform={perform}
+            refresh={refreshTask}
+          />
           {active ? (
             <Button danger onClick={() => void perform(() => port.cancel(sessionId, task.id))}>
               停止执行并取消排队指令
@@ -290,7 +306,19 @@ export function ExternalTaskDetails(props: {
             </Button>
           </section>
         ) : null}
-        {error ? <Alert type="error" title={error} /> : null}
+        {error ? (
+          <OperationError
+            title="运行详情操作未完成"
+            error={error}
+            guidance="请刷新任务状态，再重新选择需要执行的操作。原始原因可在错误详情中查看。"
+            busy={busy}
+            retry={() =>
+              void perform(async () => {
+                await refreshTask();
+              }, true)
+            }
+          />
+        ) : null}
         {message ? <Alert type="info" title={message} /> : null}
       </div>
     </Drawer>
@@ -303,7 +331,7 @@ export function ExternalTaskDetails(props: {
  * 因此这里给的是"去哪儿看"的入口；真正的清单与合入仍在「文件差异」那一段，一个字没动。
  *
  * **没有工作树时要说清为什么没有差异**：非 Git 目录、以及一个还没有任何提交的仓库，
- * 都是在原地执行的（那是刻意的降级）。第一屏若只是空着，用户会以为"它什么都没干"。
+ * 都没有 Git 差异；独立任务目录仍保留产物，不自动合入源目录。
  */
 function ExternalDelivery(props: { task: ExternalTaskView; onReview: () => void }) {
   const turn = props.task.turns?.at(-1);
@@ -335,7 +363,11 @@ function ExternalDelivery(props: { task: ExternalTaskView; onReview: () => void 
           </Button>
         </p>
       ) : (
-        <p>本轮在原目录直接执行，没有隔离工作树，因此没有可比对的文件差异。</p>
+        <p>
+          {props.task.directory.isolated
+            ? '产物保留在本任务独立目录，不自动合并到原项目；非 Git 任务不提供文件差异合入。'
+            : '本轮使用原共享目录，没有 Git 工作树，因此没有可比对的文件差异。'}
+        </p>
       )}
     </section>
   );

@@ -7,6 +7,16 @@ const CLAUDE_HELP =
   '--print --output-format --verbose --include-partial-messages --permission-mode --permission-prompts';
 const GEMINI_HELP = '--output-format --approval-mode --skip-trust';
 const ANTIGRAVITY_HELP = '--input-format --output-format --dangerously-skip-permissions';
+
+it.each(['claude', 'gemini'] as const)('%s 摘要必须先确认隔离参数均可用', async (provider) => {
+  const configured = { ...turn(provider), purpose: 'summary' as const };
+  const base = provider === 'claude' ? `${CLAUDE_HELP} --tools --strict-mcp-config` : GEMINI_HELP;
+  const isolation = provider === 'claude' ? '--mcp-config' : '--allowed-mcp-server-names';
+  expect(await checkExecutionCompatibility(configured, supervisor(base), {})).toContain(isolation);
+  expect(
+    await checkExecutionCompatibility(configured, supervisor(`${base} ${isolation}`), {}),
+  ).toBeUndefined();
+});
 function turn(provider: 'claude' | 'gemini' | 'antigravity'): ProviderTurn {
   return {
     profile: { id: provider, name: provider, provider, command: provider, enabled: true },

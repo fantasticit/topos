@@ -23,7 +23,7 @@ it('绑定发布后首次任务索引写失败，重建索引后能继续且不�
       id: 'codex',
       name: 'Codex',
       provider: 'codex',
-      command: process.execPath,
+      command: fixture.command,
       enabled: true,
     });
     /*
