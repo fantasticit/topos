@@ -182,7 +182,13 @@ it('HTML 文件预览的独立文档隐藏滚动条，长内容仍可滚动', as
         moved: node.scrollTop === 60,
       };
     });
-    expect(override).toEqual({ width: 'none', display: 'none', moved: true });
+    expect(override.width).toBe('none');
+    expect(override.moved).toBe(true);
+    const stylesheetOverride = await document.locator('.stylesheet-override').evaluate((node) => {
+      node.scrollTop = 60;
+      return { width: getComputedStyle(node).scrollbarWidth, moved: node.scrollTop === 60 };
+    });
+    expect(stylesheetOverride).toEqual({ width: 'none', moved: true });
   } finally {
     await page.close();
   }

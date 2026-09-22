@@ -76,14 +76,11 @@ export function intrinsicDocumentWidth(document: Document): number {
   return Math.ceil(width);
 }
 
-function hideInlinePreviewScrollbars(document: Document): void {
-  for (const element of document.querySelectorAll<HTMLElement>('[style]')) {
-    if (element.style.getPropertyValue('scrollbar-width')) {
-      element.style.setProperty('scrollbar-width', 'none', 'important');
-    }
-    if (element.style.getPropertyValue('scrollbar-gutter')) {
-      element.style.setProperty('scrollbar-gutter', 'auto', 'important');
-    }
+function hidePreviewScrollbars(document: Document): void {
+  // 文件自带的 ID 规则和内联 !important 都可能盖过预览样式，加载后逐个覆盖。
+  for (const element of document.querySelectorAll<HTMLElement>('*')) {
+    element.style.setProperty('scrollbar-width', 'none', 'important');
+    element.style.setProperty('scrollbar-gutter', 'auto', 'important');
   }
 }
 
@@ -103,7 +100,7 @@ export function HtmlPreview({ content }: { content: string }) {
   const handleLoad = useCallback(() => {
     const document = frame.current?.contentDocument;
     if (document) {
-      hideInlinePreviewScrollbars(document);
+      hidePreviewScrollbars(document);
     }
     measure();
   }, [measure]);
