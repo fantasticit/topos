@@ -149,7 +149,7 @@ createRoot(document.getElementById('root')!).render(
           workspaces={[{ id: 'one', name: '示例工作区' }]}
           sandboxMode={initialState().sandboxMode}
           dispatch={() => undefined}
-          onUpload={async (name) => ({ path: `uploads/${name}` })}
+          onUpload={async (file) => ({ path: `uploads/${file.name}` })}
           onSend={() => undefined}
           currentModelId="main"
           models={composerModels}
@@ -204,7 +204,7 @@ createRoot(document.getElementById('root')!).render(
           workspaces={[{ id: 'one', name: '示例工作区' }]}
           sandboxMode={initialState().sandboxMode}
           dispatch={() => undefined}
-          onUpload={async (name) => ({ path: `uploads/${name}` })}
+          onUpload={async (file) => ({ path: `uploads/${file.name}` })}
           onSend={() => {
             document.body.dataset.sent = 'true';
           }}
