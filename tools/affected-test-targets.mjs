@@ -148,6 +148,19 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   ...WIKI_TEST_TARGETS,
   ['tools/app-module-test-targets.mjs', ['affected-tests.test.ts']],
 
+  /*
+   * 后台进程 hook 的输出进入两种活动面板；新帧刷新、会话隔离与轮询由 hook 用例守住，
+   * 整条 App 接线和两种面板共享同一列表组件分别由后两份用例守住。
+   */
+  [
+    'packages/topos-app/src/features/conversation/application/activity/use-background-processes.ts',
+    [
+      'test/features/conversation/application/activity/use-background-processes.test.ts',
+      'test/integration/background-process-wire.test.tsx',
+      'test/features/conversation/ui/activity/background-in-both-panels.test.tsx',
+    ],
+  ],
+
   ['tools/browser-test-plan.mjs', ['affected-tests.test.ts']],
   [
     'packages/topos-app/src/features/capabilities/ui/capability-pane.module.css',
