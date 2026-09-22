@@ -18,6 +18,9 @@
  *     长得一模一样**，而用户没有任何办法分辨。
  */
 import { bytesFromBase64 } from './library-preview.js';
+import { base64ByteLengthOf, TEXT_PREVIEW_BYTE_LIMIT } from './library-preview-limits.js';
+
+export { base64ByteLengthOf, TEXT_PREVIEW_BYTE_LIMIT } from './library-preview-limits.js';
 
 /**
  * 一次最多解多少字节。
@@ -28,7 +31,6 @@ import { bytesFromBase64 } from './library-preview.js';
  *
  * **超出的部分不是丢了**：调用方拿得到少了多少字节，界面照此说明并指向下载。
  */
-export const TEXT_PREVIEW_BYTE_LIMIT = 512 * 1024;
 
 /**
  * 文本预览的三种结局。**「空」与「解不出来」各自成一档，不塌进「有内容但是空串」**
@@ -38,20 +40,6 @@ export type TextPreview =
   | { readonly state: 'ready'; readonly text: string; readonly omittedBytes: number }
   | { readonly state: 'empty' }
   | { readonly state: 'undecodable' };
-
-/** base64 每 4 个字符编 3 个字节，末尾的每个 `=` 抵掉一个。 */
-export function base64ByteLengthOf(value: string): number {
-  if (value === '') {
-    return 0;
-  }
-  let padding = 0;
-  if (value.endsWith('==')) {
-    padding = 2;
-  } else if (value.endsWith('=')) {
-    padding = 1;
-  }
-  return Math.max(0, Math.floor(value.length / 4) * 3 - padding);
-}
 
 /**
  * BOM 说了算的那两种。

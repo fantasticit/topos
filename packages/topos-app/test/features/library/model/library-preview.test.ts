@@ -1,8 +1,32 @@
 import { describe, expect, it } from 'vitest';
 
 import { decodePreviewText, previewModeOf } from '@/features/library/model/library-preview.js';
+import { TEXT_PREVIEW_BYTE_LIMIT } from '@/features/library/model/library-preview-text.js';
 
 describe('产物预览形态', () => {
+  it('未知后缀仅在内容确实可按文本读取时使用文本预览', () => {
+    expect(previewModeOf('application/octet-stream', 'notes.rst', btoa('Heading\n=======\n'))).toBe(
+      'text',
+    );
+    expect(previewModeOf('application/octet-stream', 'archive.zip', btoa('PK'))).toBe('degraded');
+    expect(previewModeOf('application/octet-stream', 'data.bin', btoa('\u0000\u0001'))).toBe(
+      'degraded',
+    );
+    expect(previewModeOf('application/zip', 'notes.rst', btoa('Heading'))).toBe('degraded');
+    expect(
+      previewModeOf('application/octet-stream', 'notes.rst', btoa(`${'A'.repeat(70_000)}\0`)),
+    ).toBe('degraded');
+    expect(
+      previewModeOf(
+        'application/octet-stream',
+        'notes.rst',
+        btoa(`${'A'.repeat(TEXT_PREVIEW_BYTE_LIMIT - 2)}\0`),
+      ),
+    ).toBe('degraded');
+    expect(
+      previewModeOf('application/octet-stream', 'notes.rst', btoa(String.fromCharCode(0xe2, 0x82))),
+    ).toBe('degraded');
+  });
   it('按媒体类型分形态，未知类型降级而不抛', () => {
     expect(previewModeOf('image/png')).toBe('image');
     expect(previewModeOf('image/svg+xml')).toBe('image');

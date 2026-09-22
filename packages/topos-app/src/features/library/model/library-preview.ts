@@ -1,3 +1,5 @@
+import { base64ByteLengthOf, TEXT_PREVIEW_BYTE_LIMIT } from './library-preview-limits.js';
+
 export interface RetrievedPayload {
   readonly name?: string;
   readonly mediaType: string;
@@ -175,7 +177,48 @@ function filenameModeOf(name: string): PreviewMode | undefined {
   return TEXT_EXTENSIONS.has(extension) || TEXT_FILENAMES.has(leaf) ? 'text' : undefined;
 }
 
-export function previewModeOf(mediaType: string, name: string = ''): PreviewMode {
+const BINARY_EXTENSIONS = new Set([
+  'bin',
+  'dmg',
+  'exe',
+  'gz',
+  'jar',
+  'pdf',
+  'tar',
+  'woff',
+  'woff2',
+  'zip',
+]);
+
+/** 只对类型未知的文件探测有限的头部；明确二进制类型仍以媒体类型为准。 */
+function likelyTextOf(name: string, base64: string): boolean {
+  if (BINARY_EXTENSIONS.has(extensionOf(name))) {
+    return false;
+  }
+  try {
+    const headLength = Math.floor(TEXT_PREVIEW_BYTE_LIMIT / 3) * 4;
+    const partial = base64ByteLengthOf(base64) > TEXT_PREVIEW_BYTE_LIMIT;
+    const head = bytesFromBase64(partial ? base64.slice(0, headLength) : base64);
+    if (head[0] === 0x50 && head[1] === 0x4b) {
+      return false;
+    }
+    let encoding = 'utf-8';
+    if (head[0] === 0xff && head[1] === 0xfe) {
+      encoding = 'utf-16le';
+    } else if (head[0] === 0xfe && head[1] === 0xff) {
+      encoding = 'utf-16be';
+    }
+    const decoded = new TextDecoder(encoding, { fatal: true }).decode(head, { stream: partial });
+    return [...decoded].every((character) => {
+      const code = character.charCodeAt(0);
+      return code >= 32 || code === 9 || code === 10 || code === 13;
+    });
+  } catch {
+    return false;
+  }
+}
+
+export function previewModeOf(mediaType: string, name: string = '', bytes?: string): PreviewMode {
   const normalized = mediaType.split(';')[0]?.trim().toLowerCase() ?? '';
   if (normalized.startsWith('image/')) {
     return 'image';
@@ -196,9 +239,12 @@ export function previewModeOf(mediaType: string, name: string = ''): PreviewMode
   if (normalized.startsWith('text/') || TEXTUAL.has(normalized)) {
     return 'text';
   }
-  return normalized === '' || normalized === 'application/octet-stream'
-    ? (filenameModeOf(name) ?? 'degraded')
-    : 'degraded';
+  if (normalized !== '' && normalized !== 'application/octet-stream') {
+    return 'degraded';
+  }
+  return (
+    filenameModeOf(name) ?? (bytes !== undefined && likelyTextOf(name, bytes) ? 'text' : 'degraded')
+  );
 }
 
 export function decodePreviewText(bytes: Uint8Array): string {

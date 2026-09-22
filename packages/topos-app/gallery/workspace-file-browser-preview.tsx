@@ -7,6 +7,7 @@ import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.j
 import { initialState } from '@/app/composition/app-state.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/workspace-browser.js';
 import { antdTheme } from '@/shared/theme/antd-theme.js';
+import { useColorScheme } from '@/shared/theme/use-scheme.js';
 
 import '@/shared/theme/tokens.css';
 import '@/shared/theme/ui-material.css';
@@ -14,6 +15,14 @@ import '@/shared/theme/antd-button.css';
 import 'antd/dist/reset.css';
 
 const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+let appContent = 'export function App() {\n  return <main>Workspace files</main>;\n}\n';
+let appRevision = 'gallery-file-v1';
+Object.assign(window, {
+  updateGalleryApp: (content: string) => {
+    appContent = content;
+    appRevision = `gallery-file-${String(Date.now())}`;
+  },
+});
 
 const browser: WorkspaceBrowserPort = {
   async list(_workspaceId, path) {
@@ -24,26 +33,37 @@ const browser: WorkspaceBrowserPort = {
           : [
               { kind: 'directory', name: 'src', path: 'src' },
               { kind: 'directory', name: 'docs', path: 'docs' },
+              { kind: 'file', name: 'config.json', path: 'config.json' },
               { kind: 'file', name: 'README.md', path: 'README.md' },
             ],
       nextOffset: null,
     };
   },
   async read(_workspaceId, path) {
+    let mediaType = 'text/markdown';
+    let content = '# Workspace files\n\nPreview a file in this pane.';
+    if (path.endsWith('.tsx')) {
+      mediaType = 'text/plain';
+      content = appContent;
+    } else if (path.endsWith('.json')) {
+      mediaType = 'application/json';
+      content = '{\n  "preview": true\n}\n';
+    }
     return {
       name: path.split('/').at(-1) ?? path,
-      mediaType: 'text/markdown',
-      bytes: btoa('# Workspace files\n\nPreview a file in this pane.'),
-      revision: 'gallery-file-v1',
+      mediaType,
+      bytes: btoa(content),
+      revision: path.endsWith('.tsx') ? appRevision : 'gallery-file-v1',
     };
   },
-  async revision() {
-    return 'gallery-file-v1';
+  async revision(_workspaceId, path) {
+    return path.endsWith('.tsx') ? appRevision : 'gallery-file-v1';
   },
 };
 
 function Preview() {
   const [open, setOpen] = useState(true);
+  const currentScheme = useColorScheme();
   const state = {
     ...initialState(),
     route: 'transcript' as const,
@@ -51,7 +71,7 @@ function Preview() {
     workspaceId: 'preview-workspace',
   };
   return (
-    <ConfigProvider theme={antdTheme(scheme)}>
+    <ConfigProvider theme={antdTheme(currentScheme)}>
       <ConversationWorkspace
         composerPlacement="transcript"
         userName="我"

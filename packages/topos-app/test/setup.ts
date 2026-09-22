@@ -1,4 +1,12 @@
 import { configure } from '@testing-library/react';
+import { createElement } from 'react';
+import { vi } from 'vitest';
+
+// jsdom 没有 Web Worker；真实 Monaco 与 worker 的装配由浏览器用例验证。
+vi.mock('@/features/library/ui/MonacoCodePreview.js', () => ({
+  default: ({ text }: { text: string }) =>
+    createElement('pre', { 'data-monaco-preview': 'test' }, text),
+}));
 
 /**
  * **等待窗对齐超时线，改的是"等多久"，不是"断言多严"。**
