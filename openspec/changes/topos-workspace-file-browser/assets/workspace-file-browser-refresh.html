@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      if (new URLSearchParams(location.search).get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 32px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 15px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+      h1 { margin: 0 0 8px; font-size: 23px; }
+      p { margin: 0; color: hsl(var(--subtle)); }
+      .frames { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 24px; }
+      .caption { margin-bottom: 8px; font-size: 13px; }
+      .pane { height: 318px; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); }
+      .pane > header { height: 52px; padding: 14px; border-bottom: 1px solid hsl(var(--border)); font-weight: 600; }
+      .columns { display: grid; grid-template-columns: 39% minmax(0, 1fr); height: calc(100% - 52px); }
+      .tree { padding: 12px 7px; border-right: 1px solid hsl(var(--border)); }
+      .tree small { display: block; margin: 0 8px 10px; color: hsl(var(--subtle)); }
+      .row { overflow: hidden; padding: 8px; white-space: nowrap; text-overflow: ellipsis; }
+      .selected { border-radius: 8px; background: var(--active-bg); font-weight: 600; }
+      .preview { min-width: 0; }
+      .preview strong { display: block; padding: 11px; border-bottom: 1px solid hsl(var(--border)); font-size: 13px; }
+      .preview pre { margin: 0; padding: 12px; overflow: hidden; font: 12px/1.8 ui-monospace, SFMono-Regular, monospace; }
+      .note { margin-top: 18px; font-size: 13px; }
+    </style>
+    <title>D4 文件预览自动刷新</title>
+  </head>
+  <body>
+    <h1>D4 · 文件内容自动刷新</h1>
+    <p>初稿 v4 · 2026-09-22 · 同一文件保持选中，右侧内容在检测到保存后更新</p>
+    <div class="frames">
+      <div>
+        <p class="caption">① 预览已打开</p>
+        <section class="pane"><header>工作区文件</header><div class="columns"><nav class="tree"><small>目录</small><div class="row">docs</div><div class="row selected">　说明.md</div></nav><article class="preview"><strong>说明.md</strong><pre># 第一版
+
+待补充内容</pre></article></div></section>
+      </div>
+      <div>
+        <p class="caption">② 本机应用保存文件，目录和选中项不动</p>
+        <section class="pane"><header>工作区文件</header><div class="columns"><nav class="tree"><small>目录</small><div class="row">docs</div><div class="row selected">　说明.md</div></nav><article class="preview"><strong>说明.md</strong><pre># 第一版
+
+待补充内容</pre></article></div></section>
+      </div>
+      <div>
+        <p class="caption">③ 下次版本检查发现变化并更新右侧</p>
+        <section class="pane"><header>工作区文件</header><div class="columns"><nav class="tree"><small>目录</small><div class="row">docs</div><div class="row selected">　说明.md</div></nav><article class="preview"><strong>说明.md</strong><pre># 第二版
+
+内容已补充</pre></article></div></section>
+      </div>
+    </div>
+    <p class="note">文件消失或读取失败时，右侧显示错误与重试；不继续展示旧内容。此图为交互初稿，例文不进入产品。</p>
+  </body>
+</html>
