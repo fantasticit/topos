@@ -13,7 +13,7 @@
  *     亮 / 暗两套才会自动都成立。抄一个 hex 进来，暗色下就会剩一条看不见的滑块——
  *     `--danger` 当初正是这么被抄成两份的。
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -27,6 +27,17 @@ function read(name: string): string {
 }
 
 const chrome = read('shared/theme/native-chrome.css');
+const packagesDir = path.resolve(srcDir, '../..');
+
+function cssSources(dir: string): readonly string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      return cssSources(file);
+    }
+    return entry.name.endsWith('.css') ? [file] : [];
+  });
+}
 
 /** 每一条带 `::-webkit-scrollbar` 的选择器，按逗号拆开逐条看。 */
 function scrollbarSelectors(css: string): readonly string[] {
@@ -45,11 +56,19 @@ describe('自绘滚动条只在该自绘的那一侧生效', () => {
   });
 
   it('滚动条样式只写在这一份文件里，别处不许再抄一套', () => {
-    const strays = [
-      'shared/theme/tokens.css',
-      'shared/ui/layout.module.css',
-      'shared/ui/sidebar.module.css',
-    ].filter((name) => read(name).includes('::-webkit-scrollbar'));
+    const strays = readdirSync(packagesDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .flatMap((entry) => {
+        const src = path.join(packagesDir, entry.name, 'src');
+        return existsSync(src) ? cssSources(src) : [];
+      })
+      .filter((file) => file !== path.join(srcDir, 'shared/theme/native-chrome.css'))
+      .filter((file) =>
+        /::-webkit-scrollbar|scrollbar-(?:width|color)\s*:/.test(
+          readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''),
+        ),
+      )
+      .map((file) => path.relative(packagesDir, file));
 
     expect(strays).toEqual([]);
   });

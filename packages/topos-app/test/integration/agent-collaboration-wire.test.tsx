@@ -196,6 +196,77 @@ it('宿主那块 Agent 运行时配置面真的摆进了「智能体 → Agent �
   expect(screen.getByRole('button', { name: '接入远程' })).not.toBeNull();
 });
 
+it('仅团队启用时不请求 Agent 运行时配置', async () => {
+  const bridge = createFakeHost();
+  const call = bridge.call.bind(bridge);
+  bridge.call = async (method, params) => {
+    if (method === 'capability.list') {
+      return [
+        {
+          id: 'team',
+          enabled: true,
+          selfEnabled: true,
+          requires: [],
+          packageName: '@topos/plugin-team',
+        },
+        {
+          id: 'external-agent',
+          enabled: false,
+          selfEnabled: false,
+          requires: [],
+          packageName: '@topos/plugin-external-agent',
+        },
+      ];
+    }
+    if (method === 'agent.list') {
+      return { profiles: [] };
+    }
+    return call(method, params);
+  };
+  render(
+    <App
+      bridge={bridge}
+      initial={{ ...initialState(), workspaceId: 'main', route: 'agent-collaboration' }}
+    />,
+  );
+  await findPaneTab('catalog');
+  expect(document.querySelector('[data-tab="external"]')).toBeNull();
+  expect(bridge.calls.some((entry) => entry.method === 'external-agent.list')).toBe(false);
+});
+
+it('仅 Agent 运行时启用时智能体页仍可打开', async () => {
+  const bridge = createFakeHost();
+  const call = bridge.call.bind(bridge);
+  bridge.call = async (method, params) => {
+    if (method === 'capability.list') {
+      return [
+        {
+          id: 'external-agent',
+          enabled: true,
+          selfEnabled: true,
+          requires: [],
+          packageName: '@topos/plugin-external-agent',
+        },
+      ];
+    }
+    if (method === 'external-agent.list') {
+      return { profiles: [], checks: [] };
+    }
+    return call(method, params);
+  };
+  render(
+    <App
+      bridge={bridge}
+      initial={{ ...initialState(), workspaceId: 'main', route: 'agent-collaboration' }}
+    />,
+  );
+  await findPaneTab('external');
+  expect(document.querySelector('[data-tab="catalog"]')).toBeNull();
+  expect(document.querySelector('[data-tab="teams"]')).toBeNull();
+  expect(screen.queryByRole('button', { name: '接入远程' })).toBeNull();
+  expect(bridge.calls.some((entry) => entry.method === 'agent.list')).toBe(false);
+});
+
 /*
  * **Wire 未完成不算完成**：表单自己那条用例证明得了"给了选择器就摆按钮"，
  * 证明不了应用真的把宿主的目录选择能力交了上去。中间断掉的现象是"按钮永远不出现"，

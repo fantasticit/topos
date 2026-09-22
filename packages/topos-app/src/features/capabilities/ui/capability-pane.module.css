@@ -23,6 +23,7 @@
 .groupHead {
   display: flex;
   align-items: center;
+  min-height: calc(var(--space-tab-body) * 2);
   gap: 8px;
   flex-wrap: wrap;
 }

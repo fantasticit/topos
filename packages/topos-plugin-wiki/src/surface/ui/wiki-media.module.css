@@ -12,7 +12,6 @@
 .article[data-md] [data-streamdown='code-block-body'] {
   min-width: 0;
   overflow-x: auto;
-  scrollbar-width: thin;
 }
 .article[data-md] [data-streamdown='code-block'] pre {
   width: max-content;
@@ -25,7 +24,6 @@
 .article[data-md] [data-streamdown='table-wrapper'] {
   max-width: 100%;
   overflow-x: auto;
-  scrollbar-width: thin;
 }
 .article[data-md] table {
   width: max-content;

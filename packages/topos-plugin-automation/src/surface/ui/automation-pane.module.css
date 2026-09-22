@@ -124,17 +124,11 @@
   gap: 8px;
   min-width: 0;
   overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: none;
-}
-
-.templateCategories::-webkit-scrollbar {
-  display: none;
 }
 
 .templateCategory {
   flex: none;
-  min-height: 36px;
+  min-height: calc(var(--space-tab-body) * 2);
   padding: 0 14px;
   border: 0;
   border-radius: var(--radius-control);
@@ -161,7 +155,8 @@
 
 .templateCategory:focus-visible {
   outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
+  /* 横向滚动区会裁剪外扩的焦点环，收进按钮后仍保持分类行高度。 */
+  outline-offset: calc(-1 * var(--focus-offset));
 }
 
 .templateGrid {

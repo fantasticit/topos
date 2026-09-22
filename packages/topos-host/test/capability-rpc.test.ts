@@ -39,6 +39,22 @@ function rowOf(rows: readonly CapabilityRowShape[], id: string): CapabilityRowSh
 }
 
 describe('capability.list / capability.set', () => {
+  it('停用 Agent 运行时后拒绝直接发送 @ 外部 Agent 指令', async () => {
+    await withHost(async (host) => {
+      await host.createWorkspace('workspace', '工作空间');
+      host.selectWorkspace('workspace');
+      await host.createSession('session', 'workspace');
+      await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'capability.set',
+        params: { id: 'external-agent', enabled: false },
+      });
+      await expect(host.submit('session', '@agent{codex} 执行检查', 'read-only')).rejects.toThrow(
+        'Agent 运行时插件已停用',
+      );
+    });
+  });
   it('十六块全列出来，缺省全开', async () => {
     await withHost(async (host) => {
       const rows = await list(host);

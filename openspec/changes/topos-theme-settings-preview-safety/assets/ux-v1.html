@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 28px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-family: var(--font); }
+      h1 { margin: 0 0 8px; font-size: 22px; }
+      p { margin: 0; color: hsl(var(--subtle)); font-size: 13px; }
+      .caption { margin-bottom: 22px; }
+      .screens { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+      .screen { min-width: 0; }
+      .screen h2 { margin: 0 0 10px; font-size: 15px; }
+      .frame { height: 580px; border: 1px solid hsl(var(--border)); border-radius: var(--radius-panel); overflow: hidden; background: hsl(var(--card)); }
+      .settings { display: grid; grid-template-columns: 140px 1fr; }
+      .nav { padding: 24px 12px; background: hsl(var(--muted)); font-size: 13px; line-height: 36px; }
+      .nav .selected { padding-left: 10px; border-radius: var(--radius-control); background: hsl(var(--card)); font-weight: 650; }
+      .content { padding: 24px; overflow: hidden; }
+      .content h3 { margin: 0 0 7px; font-size: 18px; }
+      .hint { margin-bottom: 18px; }
+      .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+      .card { overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: var(--radius-card); background: hsl(var(--card)); }
+      .swatch { height: 88px; background: hsl(var(--muted)); }
+      .swatch.visible { background: hsl(var(--accent) / 0.28); }
+      .card label { display: block; overflow: hidden; padding: 9px 10px; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+      .edge { border-top: 1px dashed hsl(var(--border)); margin-top: 14px; padding-top: 8px; color: hsl(var(--subtle)); font-size: 11px; }
+      .lightbox { position: relative; display: flex; align-items: center; justify-content: center; background: hsl(var(--image-viewer-background)); color: hsl(var(--image-viewer-foreground)); }
+      .image { width: 64%; height: 63%; border-radius: var(--radius-card); background: hsl(var(--image-viewer-foreground) / 0.35); }
+      .bar { position: absolute; top: 14px; left: 20px; right: 20px; display: flex; align-items: center; gap: 12px; font-size: 12px; }
+      .bar .name { flex: 1; }
+      .bar .count { opacity: .72; }
+      .bar button { width: 34px; height: 32px; border: 0; border-radius: var(--radius-control); background: hsl(var(--image-viewer-foreground) / .15); color: inherit; font-size: 21px; cursor: pointer; }
+      .toolbar { position: absolute; bottom: 20px; padding: 8px 22px; border-radius: var(--radius-pill); background: hsl(var(--image-viewer-foreground) / .12); font-size: 12px; }
+      .note { margin-top: 12px; line-height: 1.5; }
+      .legend { display: inline-block; width: 11px; height: 11px; margin-right: 6px; background: hsl(var(--muted)); border: 1px solid hsl(var(--border)); vertical-align: middle; }
+    </style>
+    <script>if (location.search.includes('dark')) document.documentElement.dataset.scheme = 'dark';</script>
+  </head>
+  <body>
+    <h1>设置页与图片预览 · UX 初稿 v1</h1>
+    <p class="caption">2026-09-21 · S1 / S2 · 初稿 · Windows 窗口场景</p>
+    <div class="screens">
+      <div class="screen">
+        <h2>S1 · 外观，主题较多时</h2>
+        <div class="frame settings">
+          <div class="nav">常规<div class="selected">外观</div>快捷键<br />模型</div>
+          <div class="content">
+            <h3>外观</h3><p class="hint">选择适合当前工作的主题与显示方式。</p>
+            <div class="cards">
+              <div class="card"><div class="swatch visible"></div><label>原生</label></div>
+              <div class="card"><div class="swatch visible"></div><label>工作主题 A · 使用中</label></div>
+              <div class="card"><div class="swatch visible"></div><label>工作主题 B</label></div>
+              <div class="card"><div class="swatch visible"></div><label>工作主题 C</label></div>
+              <div class="card"><div class="swatch visible"></div><label>工作主题 D</label></div>
+              <div class="card"><div class="swatch visible"></div><label>工作主题 E</label></div>
+              <div class="card"><div class="swatch"></div><label>工作主题 F</label></div>
+              <div class="card"><div class="swatch"></div><label>工作主题 G</label></div>
+              <div class="card"><div class="swatch"></div><label>工作主题 H</label></div>
+            </div>
+            <div class="edge">滚动进入视口附近时才载入下方卡片的壁纸预览。</div>
+          </div>
+        </div>
+        <p class="note"><span class="legend"></span>可见卡片先显示原有底色；预览就绪后就地出现。离开可视区的卡片释放图片样式。</p>
+      </div>
+      <div class="screen">
+        <h2>S2 · 放大图片，Windows 自定义标题栏</h2>
+        <div class="frame lightbox">
+          <div class="bar"><span class="name">图片名称.jpg</span><span class="count">第 1 / 3 张</span><button aria-label="关闭图片预览">×</button></div>
+          <div class="image"></div>
+          <div class="toolbar">上一张　缩小　100%　放大　下一张</div>
+        </div>
+        <p class="note">预览打开期间，右上角的窗口控制按钮隐藏并退出命中区。关闭图片预览后，窗口控制按钮恢复。</p>
+      </div>
+    </div>
+  </body>
+</html>

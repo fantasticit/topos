@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentAvatarProvider } from '@topos/ui/agent.js';
@@ -34,6 +34,133 @@ const service: CollaborationService = {
 };
 
 describe('智能体页面', () => {
+  it('仅团队启用时没有运行时页签，也不渲染外部配置', () => {
+    render(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        externalEnabled={false}
+        externalAgents={<p data-testid="external-center">外部档案</p>}
+      />,
+    );
+    expect(paneTab('catalog')).not.toBeNull();
+    expect(paneTab('teams')).not.toBeNull();
+    expect(document.querySelector('[data-tab="external"]')).toBeNull();
+    expect(screen.queryByTestId('external-center')).toBeNull();
+  });
+
+  it('仅运行时启用时只保留运行时配置，不读取团队目录', () => {
+    const listAgents = vi.fn(async () => []);
+    render(
+      <CollaborationPane
+        service={{ ...service, listAgents }}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        teamEnabled={false}
+        externalAgents={<p data-testid="external-center">外部档案</p>}
+      />,
+    );
+    expect(document.querySelector('[data-tab="catalog"]')).toBeNull();
+    expect(document.querySelector('[data-tab="teams"]')).toBeNull();
+    expect(paneTab('external')).not.toBeNull();
+    expect(screen.getByTestId('external-center')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: '接入远程' })).toBeNull();
+    expect(listAgents).not.toHaveBeenCalled();
+  });
+
+  it('停用当前页签对应的插件后切到仍可用的页签', () => {
+    const view = render(
+      <CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />,
+    );
+    fireEvent.click(paneTab('external'));
+    view.rerender(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        externalEnabled={false}
+      />,
+    );
+    expect(document.querySelector('[data-tab="external"]')).toBeNull();
+    expect(document.querySelector('[data-collaboration-view="catalog"]')).not.toBeNull();
+  });
+
+  it('停用团队插件后从小队页签切到运行时，创建动作随之消失', () => {
+    const view = render(
+      <CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />,
+    );
+    fireEvent.click(paneTab('teams'));
+    view.rerender(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        teamEnabled={false}
+        externalAgents={<p data-testid="external-center">外部档案</p>}
+      />,
+    );
+    expect(document.querySelector('[data-tab="teams"]')).toBeNull();
+    expect(screen.getByTestId('external-center')).not.toBeNull();
+    expect(document.querySelector('[data-pane-action]')).toBeNull();
+  });
+
+  it('插件重新启用后保持停用期间切换到的可用页签', () => {
+    const view = render(
+      <CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />,
+    );
+    fireEvent.click(paneTab('teams'));
+    view.rerender(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        teamEnabled={false}
+      />,
+    );
+    expect(paneTab('external').closest('[role="tab"]')?.getAttribute('aria-selected')).toBe('true');
+    view.rerender(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
+    expect(paneTab('external').closest('[role="tab"]')?.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('团队目录请求在插件停用后失败时不污染运行时页', async () => {
+    let rejectRequest: (reason: Error) => void = () => {
+      throw new Error('请求尚未开始');
+    };
+    const listAgents = vi.fn(
+      () =>
+        new Promise<AgentProfile[]>((_, reject) => {
+          rejectRequest = reject;
+        }),
+    );
+    const view = render(
+      <CollaborationPane
+        service={{ ...service, listAgents }}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+      />,
+    );
+    await waitFor(() => expect(listAgents).toHaveBeenCalledOnce());
+    view.rerender(
+      <CollaborationPane
+        service={{ ...service, listAgents }}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        teamEnabled={false}
+      />,
+    );
+    await act(async () => rejectRequest(new Error('目录暂不可用')));
+    expect(screen.queryByText('目录暂不可用')).toBeNull();
+    expect(paneTab('external').closest('[role="tab"]')?.getAttribute('aria-selected')).toBe('true');
+  });
+
   it('顶栏不展示没有行为实现的搜索操作', () => {
     render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
 

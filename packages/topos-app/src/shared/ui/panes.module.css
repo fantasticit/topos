@@ -295,7 +295,6 @@
     flex: 1 0 100%;
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: none;
   }
 
   .pluginTabs :global(.ant-tabs-nav-list) {

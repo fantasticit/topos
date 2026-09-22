@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>页签内容上沿节奏初稿</title>
+    <style>
+      :root { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #eef0f3; color: #24262b; }
+      body { margin: 0; padding: 32px; }
+      h1 { margin: 0 0 8px; font-size: 22px; }
+      p { margin: 0 0 22px; color: #656972; font-size: 13px; }
+      main { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+      article { padding: 20px 22px 28px; min-width: 0; border-radius: 18px; background: #fff; box-shadow: 0 6px 25px #1111; }
+      h2 { margin: 0 0 20px; font-size: 15px; font-weight: 600; }
+      .tabs { height: 40px; border-bottom: 1px solid #d7d9dd; font-size: 14px; }
+      .tabs span { display: inline-flex; align-items: center; height: 100%; margin-right: 24px; }
+      .tabs .on { border-bottom: 2px solid #24262b; }
+      .first { display: flex; align-items: center; gap: 10px; height: 32px; margin-top: 16px; white-space: nowrap; overflow: hidden; font-size: 14px; }
+      .first .chip { display: inline-flex; align-items: center; height: 32px; padding: 0 13px; border-radius: 10px; background: #e8efff; color: #1760a8; }
+      .first .muted { color: #656972; }
+      .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+      .cards span { display: block; height: 68px; border: 1px solid #d7d9dd; border-radius: 12px; }
+      .measure { display: flex; align-items: center; gap: 8px; margin-top: 16px; color: #656972; font-size: 12px; }
+      .measure b { color: #24262b; }
+      html[data-scheme='dark'] { background: #16181c; color: #f1f2f4; }
+      html[data-scheme='dark'] article { background: #25282d; box-shadow: none; }
+      html[data-scheme='dark'] p, html[data-scheme='dark'] .first .muted, html[data-scheme='dark'] .measure { color: #a5aab3; }
+      html[data-scheme='dark'] .tabs { border-color: #555b65; }
+      html[data-scheme='dark'] .tabs .on { border-color: #f1f2f4; }
+      html[data-scheme='dark'] .first .chip { background: #2c4264; color: #c9ddff; }
+      html[data-scheme='dark'] .cards span { border-color: #555b65; }
+      html[data-scheme='dark'] .measure b { color: #f1f2f4; }
+      @media (max-width: 740px) { body { padding: 18px; } main { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <h1>页签下沿到内容：统一紧凑节奏</h1>
+    <p>事前初稿 v1 · 四种首行内容共用 16px → 32px → 16px，卡片顶边同高。</p>
+    <main>
+      <article><h2>S1 插件</h2><div class="tabs"><span class="on">插件</span><span>技能</span><span>连接器</span></div><div class="first">已启用的插件</div><div class="cards"><span></span><span></span><span></span></div><div class="measure">下沿线 <b>16px</b> 首行 <b>32px</b> 卡片前 <b>16px</b></div></article>
+      <article><h2>S2 定时任务</h2><div class="tabs"><span>我的任务</span><span class="on">任务模板</span><span>运行记录</span></div><div class="first"><span class="chip">热门推荐</span><span class="muted">金融投资</span><span class="muted">学习办公</span></div><div class="cards"><span></span><span></span><span></span></div><div class="measure">下沿线 <b>16px</b> 首行 <b>32px</b> 卡片前 <b>16px</b></div></article>
+      <article><h2>S3 智能体目录</h2><div class="tabs"><span class="on">Agent</span><span>Agent 小队</span><span>Agent 运行时</span></div><div class="first"><span class="chip">全部</span><span class="muted">金融与投资 3</span><span class="muted">内容与创意 2</span></div><div class="cards"><span></span><span></span><span></span></div><div class="measure">下沿线 <b>16px</b> 首行 <b>32px</b> 卡片前 <b>16px</b></div></article>
+      <article><h2>S4 智能体运行时</h2><div class="tabs"><span>Agent</span><span>Agent 小队</span><span class="on">Agent 运行时</span></div><div class="first"><span class="muted">在对话中选择 Agent，使用本机登录配置。</span></div><div class="cards"><span></span><span></span><span></span></div><div class="measure">下沿线 <b>16px</b> 首行 <b>32px</b> 卡片前 <b>16px</b></div></article>
+    </main>
+    <script>document.documentElement.dataset.scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';</script>
+  </body>
+</html>
