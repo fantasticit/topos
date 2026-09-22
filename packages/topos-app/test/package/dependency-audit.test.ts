@@ -20,6 +20,9 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * 运行时依赖的点名清单。**加一个就要在这里写明为什么**——这条门禁存在的全部意义是
  * 让新长出来的依赖被人看见一次。
  *
+ * `monaco-editor`：工作区、资料库和对话内嵌文件共用的只读文本预览。只在打开文本文件时
+ * 动态加载，本地打包语言与 worker；代码类型和未知但可严格解码的文本不再局限于旧高亮表。
+ *
  * `@streamdown/code` / `@streamdown/mermaid`：Streamdown 2.5 把代码高亮（Shiki）与
  * 图表渲染（Mermaid）拆成了插件包，主包只留插件接口。不装这两个的后果是**静默降级**：
  * 代码块照样渲染、只是一色的灰；`mermaid` 围栏照样显示、显示的是源码。
@@ -119,6 +122,7 @@ const ALLOW = [
    * 下不抬成直接依赖就 `import` 不到。
    */
   'mermaid',
+  'monaco-editor',
   'shiki',
 
   'react',

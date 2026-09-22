@@ -5,7 +5,7 @@
  * `readAsDataURL` 会带一段 `data:<mime>;base64,` 前缀，这里剥掉——宿主要的是内容，
  * 不是一个自称类型的信封（类型由文件名与它自己的探测说了算）。
  */
-export function readFileBase64(file: File): Promise<string | undefined> {
+export function readFileBase64(file: Blob): Promise<string | undefined> {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = () => {

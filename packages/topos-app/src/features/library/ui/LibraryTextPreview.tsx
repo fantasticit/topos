@@ -29,6 +29,7 @@ export function LibraryTextPreview(props: {
   }
   return (
     <div
+      data-preview-variant={props.variant}
       data-preview-text-state="ready"
       {...(preview.omittedBytes === 0
         ? {}

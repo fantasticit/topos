@@ -24,7 +24,12 @@ function previewContent(content: string): string {
     },
   );
   const style =
-    '<style data-topos-preview="true">html,body{width:max-content;min-width:100%;min-height:100%;overflow:visible;}canvas{display:block;max-width:100%;}</style>';
+    '<style data-topos-preview="true">' +
+    'html,body{width:max-content;min-width:100%;min-height:100%;overflow:visible;}' +
+    'canvas{display:block;max-width:100%;}' +
+    'html,body,*{scrollbar-width:none!important;scrollbar-gutter:auto!important;}' +
+    ':is(#topos-preview-scrollbar-guard,*)::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;}' +
+    '</style>';
   return dimensions.includes('</head>')
     ? dimensions.replace('</head>', `${style}</head>`)
     : `${style}${dimensions}`;
@@ -71,6 +76,14 @@ export function intrinsicDocumentWidth(document: Document): number {
   return Math.ceil(width);
 }
 
+function hidePreviewScrollbars(document: Document): void {
+  // 文件自带的 ID 规则和内联 !important 都可能盖过预览样式，加载后逐个覆盖。
+  for (const element of document.querySelectorAll<HTMLElement>('*')) {
+    element.style.setProperty('scrollbar-width', 'none', 'important');
+    element.style.setProperty('scrollbar-gutter', 'auto', 'important');
+  }
+}
+
 /** 脚本始终禁用；同源权限只用于宿主测量静态文档的布局宽度。 */
 export function HtmlPreview({ content }: { content: string }) {
   const viewport = useRef<HTMLDivElement>(null);
@@ -84,6 +97,13 @@ export function HtmlPreview({ content }: { content: string }) {
       setDocumentWidth(intrinsicDocumentWidth(document));
     }
   }, []);
+  const handleLoad = useCallback(() => {
+    const document = frame.current?.contentDocument;
+    if (document) {
+      hidePreviewScrollbars(document);
+    }
+    measure();
+  }, [measure]);
   useEffect(() => {
     const element = viewport.current;
     if (!element) {
@@ -132,7 +152,7 @@ export function HtmlPreview({ content }: { content: string }) {
             title="HTML 预览"
             sandbox="allow-same-origin"
             srcDoc={previewContent(content)}
-            onLoad={measure}
+            onLoad={handleLoad}
             style={{ width, height: size.height / scale, transform: `scale(${scale})` }}
           />
         </div>

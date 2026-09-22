@@ -20,6 +20,7 @@ import {
 
 import {
   automationDowntimeFor,
+  automationManualRunFor,
   automationSchedulerProbeFor,
   automationStoreFor,
   reportSchedulerProbeFailure,
@@ -34,6 +35,7 @@ export const AUTOMATION_METHODS = [
   'automation.save',
   'automation.delete',
   'automation.runs',
+  'automation.run',
 ] as const;
 
 export type AutomationNextRun =
@@ -58,6 +60,7 @@ export interface AutomationRpcContext {
   readonly downtime?: AutomationDowntimeProbe | undefined;
 
   readonly onError?: ((error: unknown) => void) | undefined;
+  readonly manualRun?: ((taskId: string) => Promise<string>) | undefined;
 }
 
 const REPORT_TO_STDERR = (error: unknown): void => {
@@ -72,7 +75,8 @@ export type AutomationResultBody =
   | { readonly tasks: readonly AutomationTaskRow[] }
   | { readonly task: AutomationTaskRow }
   | { readonly taskId: string; readonly deleted: boolean }
-  | { readonly taskId: string; readonly runs: readonly AutomationRunRecord[] };
+  | { readonly taskId: string; readonly runs: readonly AutomationRunRecord[] }
+  | { readonly taskId: string; readonly submitted: true; readonly windowKey: string };
 
 export type AutomationResult = WithScheduler & AutomationResultBody;
 
@@ -172,7 +176,11 @@ async function saveRow(
 
 const HANDLERS: Record<
   string,
-  (ctx: AutomationRpcContext, params: Record<string, unknown>) => Promise<AutomationResultBody>
+  (
+    ctx: AutomationRpcContext,
+    params: Record<string, unknown>,
+    scheduler: AutomationSchedulerStatus,
+  ) => Promise<AutomationResultBody>
 > = {
   'automation.list': async (ctx) => ({ tasks: await listRows(ctx) }),
   'automation.read': async (ctx, params) => ({
@@ -189,6 +197,17 @@ const HANDLERS: Record<
   'automation.runs': async (ctx, params) => {
     const taskId = requiredString(params, 'taskId');
     return { taskId, runs: await ctx.store.listRuns(taskId) };
+  },
+  'automation.run': async (ctx, params, scheduler) => {
+    const taskId = requiredString(params, 'taskId');
+    if (ctx.manualRun === undefined || scheduler.state !== 'running') {
+      throw new HostError(
+        'AUTOMATION_MANUAL_RUN_UNAVAILABLE',
+        '后台服务暂时无法手动运行定时任务，请稍后重试。',
+      );
+    }
+    const windowKey = await ctx.manualRun(taskId);
+    return { taskId, submitted: true, windowKey };
   },
 };
 
@@ -225,7 +244,7 @@ export async function runAutomation(
     ctx.onError ?? reportSchedulerProbeFailure,
   );
   try {
-    return { scheduler, ...(await run(ctx, params)) };
+    return { scheduler, ...(await run(ctx, params, scheduler)) };
   } catch (error: unknown) {
     return asHostError(error);
   }
@@ -238,12 +257,14 @@ export function handleAutomation(
 ): Promise<AutomationResult> {
   const probe = automationSchedulerProbeFor(host);
   const downtime = automationDowntimeFor(host);
+  const manualRun = automationManualRunFor(host);
   return runAutomation(
     {
       store: automationStoreFor(host),
       now: Date.now,
       ...(probe === undefined ? {} : { scheduler: probe }),
       ...(downtime === undefined ? {} : { downtime }),
+      ...(manualRun === undefined ? {} : { manualRun }),
     },
     method,
     params,

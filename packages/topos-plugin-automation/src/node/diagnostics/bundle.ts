@@ -1,4 +1,4 @@
-import { windowStartOfKey, type AutomationRunRecord } from '../../index.js';
+import { type AutomationRunRecord } from '../../index.js';
 import {
   automationTimeZone,
   resolveSchedulerStatus,
@@ -6,7 +6,7 @@ import {
   type AutomationStore,
 } from '../index.js';
 
-import { automationRefOfSessionId, automationSessionIdOf } from '../dispatch.js';
+import { automationRefOfSessionId, automationSessionIdOfRun } from '../dispatch.js';
 import {
   automationSchedulerProbeFor,
   automationStoreFor,
@@ -128,12 +128,12 @@ async function runsOf(
 }
 
 function sessionRefOfRun(record: AutomationRunRecord): SessionRef | undefined {
-  const start = windowStartOfKey(record.windowKey);
-  if (start === undefined) {
+  const sessionId = automationSessionIdOfRun(record.taskId, record.windowKey);
+  if (sessionId === undefined) {
     return undefined;
   }
   return {
-    sessionId: automationSessionIdOf(record.taskId, start),
+    sessionId,
     // 快照里那个工作区只是**推测**；盘上找得到时以盘上为准（`collectSessions`）。
     workspaceId: record.task.workspaceId ?? '',
     metadata: { automationTaskId: record.taskId },

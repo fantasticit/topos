@@ -8,7 +8,6 @@
  * 直接调组件内部函数测不出"事件到底有没有接上"。
  */
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { maxInlineUploadBytes } from '@topos/core/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { UploadedFile } from '@/features/conversation/model/composer/attachments.js';
@@ -25,9 +24,9 @@ interface Uploaded {
 
 function renderComposer(options: { readonly withUpload: boolean }) {
   const uploaded: Uploaded[] = [];
-  const upload = async (name: string): Promise<UploadedFile> => {
-    uploaded.push({ name });
-    return { path: `uploads/${name}` };
+  const upload = async (file: File): Promise<UploadedFile> => {
+    uploaded.push({ name: file.name });
+    return { path: `uploads/${file.name}` };
   };
   const view = render(
     <AppComposer
@@ -128,20 +127,18 @@ describe('粘贴文件', () => {
    * 而它同样把整份内容读成 base64 塞进单帧 JSON-RPC——界面卡死的形态一模一样。
    * 判据是**根本没读**（`readAsDataURL` 没被调用），不是"发了被拒"。
    */
-  it('粘一份塞不进控制面的文件：不读、不传，并且把话说出来', async () => {
-    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL');
+  it('粘一份超过旧上限的文件：仍上传并插入引用', async () => {
     const { view, uploaded } = renderComposer({ withUpload: true });
     const big = new File([new Uint8Array([1])], 'big.bin', { type: 'application/octet-stream' });
     // 真造几十 MB 太贵——判据本来就是 `size` 这一格。
-    Object.defineProperty(big, 'size', { value: maxInlineUploadBytes() + 1 });
+    Object.defineProperty(big, 'size', { value: 31 * 1024 * 1024 });
 
     paste(editorOf(view.container), { files: [big] });
 
     await waitFor(() => {
-      expect(view.container.querySelector('[data-attach-refused]')).not.toBeNull();
+      expect(view.container.querySelector('[data-mention-id="uploads/big.bin"]')).not.toBeNull();
     });
-    expect(read).not.toHaveBeenCalled();
-    expect(uploaded).toEqual([]);
+    expect(uploaded.map((one) => one.name)).toEqual(['big.bin']);
   });
 
   it('没有上传能力时不拦粘贴——拦下却没处可传，用户会以为粘上了', async () => {

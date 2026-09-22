@@ -200,6 +200,8 @@ export interface AutomationEditing {
  * 这一屏能对宿主做的事。**不给即不摆那个入口**——摆一个点了必然失败的按钮更糟。
  */
 export interface AutomationPort extends AutomationSnapshot {
+  readonly onRunNow?: ((taskId: string) => void) | undefined;
+  readonly runningTaskId?: string | undefined;
   /** 重新取一次。 */
   readonly onRefresh?: (() => void) | undefined;
   /** 新建一条。**编辑页那一侧接上之后才有**，见 `AutomationPane` 的注释。 */

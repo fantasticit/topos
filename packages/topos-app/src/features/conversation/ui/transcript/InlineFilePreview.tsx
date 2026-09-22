@@ -114,7 +114,10 @@ export function InlineFilePreview(props: {
   const view = useInlineFile(props);
   const { phase, payload, previous, tab } = view;
   const shown = tab === 'before' && previous !== null ? previous : payload;
-  const mode = previewModeOf(shown?.mediaType ?? '', props.name);
+  const mode = useMemo(
+    () => previewModeOf(shown?.mediaType ?? '', props.name, shown?.bytes),
+    [shown?.mediaType, shown?.bytes, props.name],
+  );
   const textual = mode === 'text' || mode === 'markdown';
   const open = phase === 'expanded' || phase === 'failed';
   /** 「差异」那一档只有在真有前一版时才存在——新增的文件没有可比的对象。 */

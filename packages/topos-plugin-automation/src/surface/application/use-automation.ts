@@ -254,6 +254,69 @@ function editingViewOf(
   };
 }
 
+function useManualRunRefresh(
+  service: AutomationService | undefined,
+  active: boolean,
+  onSnapshot: (snapshot: AutomationSnapshot) => void,
+  onError: Dispatch<SetStateAction<string>>,
+): (taskId: string, windowKey: string) => void {
+  const [watchingRuns, setWatchingRuns] = useState<
+    readonly { taskId: string; windowKey: string; startedAt: number }[]
+  >([]);
+  const snapshotRef = useRef(onSnapshot);
+  snapshotRef.current = onSnapshot;
+  useEffect(() => {
+    if (!active || service === undefined || watchingRuns.length === 0) {
+      return;
+    }
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let delayMs = 3000;
+    const poll = async (): Promise<void> => {
+      try {
+        const next = await service.load();
+        if (!live) {
+          return;
+        }
+        snapshotRef.current(next);
+        let expired = false;
+        const pending = watchingRuns.filter(({ taskId, windowKey, startedAt }) => {
+          if (!next.tasks.some((task) => task.taskId === taskId)) {
+            return false;
+          }
+          if (Date.now() - startedAt >= 60 * 60 * 1000) {
+            expired = true;
+            return false;
+          }
+          const run = next.runs.find((one) => one.taskId === taskId && one.windowKey === windowKey);
+          return run === undefined || run.status === 'claimed';
+        });
+        if (expired) {
+          onError('本次运行尚未返回最终结果，请刷新运行记录查看最新状态。');
+        }
+        if (pending.length !== watchingRuns.length) {
+          setWatchingRuns(pending);
+        } else {
+          timer = setTimeout(() => void poll(), delayMs);
+          delayMs = Math.min(delayMs * 2, 30000);
+        }
+      } catch (error: unknown) {
+        if (live) {
+          onError(messageOf(error));
+          setWatchingRuns([]);
+        }
+      }
+    };
+    timer = setTimeout(() => void poll(), 0);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [active, service, watchingRuns, onError]);
+  return (taskId, windowKey) =>
+    setWatchingRuns((runs) => [...runs, { taskId, windowKey, startedAt: Date.now() }]);
+}
+
 export function useAutomation(
   service: AutomationService | undefined,
   active: boolean,
@@ -262,6 +325,10 @@ export function useAutomation(
   capabilities: readonly CapabilityRow[],
 ): AutomationPort {
   const [round, setRound] = useState(0);
+  const [runningTaskId, setRunningTaskId] = useState<string | undefined>(undefined);
+  const runningRef = useRef<string | undefined>(undefined);
+  const [manualError, setManualError] = useState('');
+  const watchRun = useManualRunRefresh(service, active, onSnapshot, setManualError);
 
   /*
    * `load` 与 `dispatch` 走 ref：调用方每次渲染都新造一个闭包，进依赖数组就是
@@ -297,15 +364,45 @@ export function useAutomation(
   }, [service, active, round]);
 
   const onRefresh = useCallback(() => {
+    setManualError('');
     setRound((one) => one + 1);
   }, []);
   const editing = useAutomationEditing(service, onRefresh);
+
+  const onRunNow = (taskId: string): void => {
+    if (service === undefined || runningRef.current !== undefined) {
+      return;
+    }
+    runningRef.current = taskId;
+    setRunningTaskId(taskId);
+    setManualError('');
+    void service
+      .runNow(taskId)
+      .then(
+        (windowKey) => {
+          watchRun(taskId, windowKey);
+        },
+        (error: unknown) => {
+          setManualError(messageOf(error));
+          setRound((one) => one + 1);
+        },
+      )
+      .finally(() => {
+        runningRef.current = undefined;
+        setRunningTaskId(undefined);
+      });
+  };
 
   // **没连上宿主就不摆刷新钮**：点下去必然什么都不会发生。
   return {
     ...snapshot,
     ...(service === undefined ? {} : { onRefresh }),
     ...editing,
+    ...(service === undefined ? {} : { onRunNow }),
+    ...(runningTaskId === undefined ? {} : { runningTaskId }),
+    ...(manualError === '' || editing.editing !== undefined || editing.actionError !== ''
+      ? {}
+      : { actionError: manualError }),
     ...(disabledOf(capabilities) ? { capabilityDisabled: true } : {}),
   };
 }

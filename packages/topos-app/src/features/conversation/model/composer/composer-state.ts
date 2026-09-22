@@ -26,7 +26,7 @@ export type ComposerAction =
   | { readonly type: 'composer-send-shortcut'; readonly shortcut: ComposerSendShortcut }
   | { readonly type: 'open-settings'; readonly pane?: 'appearance' | 'model' }
   | { readonly type: 'route'; readonly route: 'skills' };
-export interface ComposerUploads {
-  readonly uploadFile: UploadFile;
+export interface ComposerUploads<T> {
+  readonly uploadFile: UploadFile<T>;
   readonly uploadFilePath: UploadFilePath;
 }

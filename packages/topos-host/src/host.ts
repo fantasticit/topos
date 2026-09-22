@@ -6,7 +6,8 @@ import { stopMcpSetups } from './mcp-setup-driver.js';
 import { submitHostInput, type SubmitInputArgs } from './input-idempotency.js';
 import { createHostWorkspace } from './workspace-creation.js';
 import { listHostSessions } from './session-list.js';
-import { closeExternalRuntime } from './external-agent-runtime.js';
+import { closeExternalRuntime, disposeExternalRuntime } from './external-agent-runtime.js';
+import { disposeUploads } from './upload-stream.js';
 import { configureExternalSession, withSessionEngine } from './external-agent-session.js';
 import type { ExternalSessionSelection, ProcessSupervisor } from '@topos/plugin-external-agent';
 import { routeExternalUserInput } from './external-conversation.js';
@@ -245,9 +246,8 @@ export class ToposHost {
   }
 
   dispose(): void {
-    void closeExternalRuntime(this).catch((error) =>
-      process.stderr.write(`外部运行器清理失败：${String(error)}\n`),
-    );
+    disposeUploads(this);
+    disposeExternalRuntime(this);
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
     stopMcpSetups(this);

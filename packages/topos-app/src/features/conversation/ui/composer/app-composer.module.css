@@ -125,6 +125,27 @@
   width: 100%;
 }
 
+.uploading {
+  margin-top: 8px;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-2xs);
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uploading::before {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: hsl(var(--tone-blue));
+  content: '';
+  vertical-align: 2px;
+}
+
 .toolbar {
   display: flex;
   align-items: center;

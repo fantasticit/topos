@@ -99,14 +99,33 @@ const SUMMONS: readonly SummonCard[] = [
 const EMPTY_PORT = {
   tasks: [],
   runs: [],
+  error: '',
   loading: false,
   service: { state: 'running', detail: '后台服务运行正常。' },
+};
+
+const SAMPLE_PORT = {
+  ...EMPTY_PORT,
+  tasks: [
+    {
+      taskId: 'daily-summary',
+      name: '整理每日进展',
+      enabled: true,
+      timeZone: 'Asia/Shanghai',
+      approvedMode: 'read-only',
+      workspaceId: 'research',
+      trigger: { kind: 'calendar', cadence: { unit: 'daily' }, at: { hour: 9, minute: 0 } },
+      nextRun: { state: 'scheduled', atEpochMs: Date.UTC(2026, 8, 23, 1) },
+    },
+  ],
+  onRunNow: () => undefined,
 } as never;
 
 function Preview() {
   const dark = new URLSearchParams(location.search).get('theme') === 'dark';
   const [draft, setDraft] = useState<AutomationDraft>(initialDraft);
   const modal = new URLSearchParams(location.search).get('modal') === '1';
+  const sample = new URLSearchParams(location.search).get('sample') === '1';
   return (
     <ConfigProvider theme={antdTheme(dark ? 'dark' : 'light')}>
       <div
@@ -120,7 +139,7 @@ function Preview() {
       >
         {new URLSearchParams(location.search).get('pane') === '1' ? (
           <AutomationPane
-            automation={EMPTY_PORT}
+            automation={(sample ? SAMPLE_PORT : EMPTY_PORT) as never}
             keepAwake={{ enabled: false, onChange: async () => undefined }}
           />
         ) : null}
@@ -157,7 +176,7 @@ function Preview() {
             }}
           />
         ) : null}
-        {modal ? null : (
+        {modal || sample ? null : (
           <AutomationEditor
             value={draft}
             workspaces={WORKSPACES}

@@ -101,7 +101,10 @@ export function PreviewOverlay(props: {
   onReveal?: ((id: string, workspaceId: string | undefined) => Promise<void>) | undefined;
   onClose: () => void;
 }) {
-  const mode = previewModeOf(props.item.mediaType, props.item.name);
+  const mode = useMemo(
+    () => previewModeOf(props.item.mediaType, props.item.name, props.item.bytes),
+    [props.item.mediaType, props.item.name, props.item.bytes],
+  );
   // 整份文件拼成的 data URL，按内容记住：这一栏随对话页每帧重渲。
   const download = useMemo(
     () => `data:${props.item.mediaType};base64,${props.item.bytes}`,

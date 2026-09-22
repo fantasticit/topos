@@ -16,13 +16,18 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AUTOMATION_DELETE,
+  AUTOMATION_LIST,
   AUTOMATION_READ,
+  AUTOMATION_RUN,
+  AUTOMATION_RUNS,
   AUTOMATION_SAVE,
   AUTOMATION_TASK_ID,
   asAutomationTaskFields,
   deleteAutomationTask,
+  loadAutomation,
   newAutomationTaskId,
   readAutomationTask,
+  runAutomationTask,
   saveAutomationTask,
 } from '@/surface/data/automation-commands.js';
 import type { AutomationTaskFields } from '@/surface/model/automation-draft.js';
@@ -71,6 +76,31 @@ function bridgeAnswering(answers: Readonly<Record<string, unknown>>): HostBridge
     },
   };
 }
+
+it('同一次执行的提交与最终事件在列表中合成最新状态', async () => {
+  const bridge = bridgeAnswering({
+    [AUTOMATION_LIST]: {
+      tasks: [{ task: STORED, nextRun: { state: 'unknown' } }],
+      scheduler: { state: 'running' },
+    },
+    [AUTOMATION_RUNS]: {
+      runs: [
+        { taskId: STORED.taskId, task: STORED, windowKey: 'manual:one', at: 1, status: 'claimed' },
+        {
+          taskId: STORED.taskId,
+          task: STORED,
+          windowKey: 'manual:one',
+          at: 0,
+          status: 'succeeded',
+        },
+      ],
+    },
+  });
+
+  const snapshot = await loadAutomation(bridge);
+  expect(snapshot.runs).toHaveLength(1);
+  expect(snapshot.runs[0]?.status).toBe('succeeded');
+});
 
 describe('新建时现造的标识', () => {
   /**
@@ -148,6 +178,13 @@ describe('一份落盘的任务 → 一份编辑得动的载荷', () => {
 });
 
 describe('三条方法各自发什么、收什么', () => {
+  it('立即运行只提交任务标识，不发送可能过期的列表快照', async () => {
+    const bridge = bridgeAnswering({
+      [AUTOMATION_RUN]: { submitted: true, windowKey: 'manual:one' },
+    });
+    expect(await runAutomationTask(bridge, 'daily-report')).toBe('manual:one');
+    expect(bridge.calls).toEqual([{ method: AUTOMATION_RUN, params: { taskId: 'daily-report' } }]);
+  });
   it('打开一条走 automation.read，且剥掉外面那两层', async () => {
     const bridge = bridgeAnswering({
       [AUTOMATION_READ]: {

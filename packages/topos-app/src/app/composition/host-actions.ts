@@ -88,7 +88,7 @@ export interface HostActions {
    */
   revealWorkspace(workspaceId: string): Promise<void>;
   /** 把用户挑的文件落进工作区的 `uploads/`，回它的相对路径。 */
-  uploadFile(name: string, base64Bytes: string): Promise<{ path: string } | undefined>;
+  uploadFile(file: File): Promise<{ path: string } | undefined>;
   /**
    * 同上，但交的是一条**本机路径**，内容由宿主自己去读。
    *
@@ -147,7 +147,7 @@ export function createHostActions(
       deleteArtifactFile(bridge, id, targetWorkspaceId),
     revealArtifact: (id, from) => revealArtifact(bridge, id, from ?? workspaceId),
     revealWorkspace: (id) => openWorkspaceFolder(bridge, id, dispatch),
-    uploadFile: (name, bytes) => uploadFile(bridge, name, bytes, workspaceId),
+    uploadFile: (file) => uploadFile(bridge, file, workspaceId),
     uploadFilePath: (source) => uploadFilePath(bridge, source, workspaceId),
     searchArtifacts: (kind) => refreshLibrary(bridge, kind, dispatch),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),

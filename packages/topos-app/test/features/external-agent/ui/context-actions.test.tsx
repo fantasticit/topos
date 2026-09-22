@@ -100,7 +100,7 @@ it('上下文操作失败后只重新读取状态，不重复提交操作', asyn
   await userEvent.click(screen.getByRole('button', { name: '暂停自动续接' }));
   await userEvent.click(await screen.findByRole('button', { name: '重新加载' }));
   await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
-  await userEvent.click(screen.getByRole('button', { name: '重新加载' }));
+  await userEvent.click(await screen.findByRole('button', { name: '重新加载' }));
   await waitFor(() => expect(screen.queryByRole('button', { name: '重新加载' })).toBeNull());
   expect(pause).toHaveBeenCalledTimes(1);
   expect(refresh).toHaveBeenCalledTimes(2);

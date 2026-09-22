@@ -51,6 +51,7 @@ import {
 } from './kernel-trust.js';
 import { listPluginCommands } from './plugin-command-rpc.js';
 import { copyUploadFor, saveUploadFor } from './uploads.js';
+import { uploadStreamMethods } from './upload-stream.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
 import { workspaceBrowserMethods } from './workspace-browser-rpc.js';
 import { browseDirectoriesFor } from './directory-browse.js';
@@ -116,8 +117,8 @@ const METHODS: Record<string, MethodHandler> = {
   'workspace.remove': (host, params) => host.removeWorkspace(requiredString(params, 'workspaceId')),
   'workspace.select': selectWorkspaceFrom,
   /*
-   * 用户上传。**名字与落点都由宿主定**（见 `ToposHost.saveUpload`）：客户端只说得出
-   * "这份东西叫什么、内容是什么"，说不出它该落在盘上的哪里，那也不该由它说。
+   * 旧客户端的单消息上传兼容入口。新界面改用 begin／append／finish 分块路径。
+   * 名字与落点仍由宿主决定（见 `ToposHost.saveUpload`）。
    */
   'workspace.upload': (host, params) =>
     saveUploadFor(
@@ -126,12 +127,12 @@ const METHODS: Record<string, MethodHandler> = {
       requiredString(params, 'name'),
       requiredString(params, 'bytes'),
     ),
+  ...uploadStreamMethods,
   /*
    * 同一件事的**走路径**版本：客户端交一条本机绝对路径，内容一个字节都不经过它。
    *
-   * 与 `skill.install-dir` 同构，理由也一样：webview 里的 `File` 说不出自己在盘上
-   * 的位置，于是内容那条路要把整份文件读成 base64 塞进单帧 JSON-RPC——一份 200 MB
-   * 的附件在那条路上会把界面卡死、把 webview 撑到被系统按内存杀掉。
+   * 与 `skill.install-dir` 同构：webview 里的 `File` 说不出自己在盘上的位置。
+   * 原生路径可由宿主直接复制，省去界面的分块读取与传输。
    *
    * **这条收的是渲染层给的任意路径**，那个能力边界是怎么判的写在 `uploads.ts` 里
    * `copyUploadTo` 的头注释（一句话：边界不是这一条新开的，而此处做得到的收紧

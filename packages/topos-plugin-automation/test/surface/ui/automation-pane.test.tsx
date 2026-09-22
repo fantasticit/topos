@@ -56,6 +56,28 @@ function running(patch: Partial<AutomationPort> = {}): AutomationPort {
 }
 
 describe('我的任务、模板与运行记录', () => {
+  it('已启用任务提供手动运行；停用或后台不可用时不能提交', async () => {
+    const onRunNow = vi.fn();
+    const view = render(<AutomationPane automation={running({ tasks: [DAILY], onRunNow })} />);
+    const button = view.container.querySelector(
+      '[data-automation-run="daily-report"]',
+    ) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    await userEvent.click(button);
+    expect(onRunNow).toHaveBeenCalledWith('daily-report');
+
+    view.rerender(
+      <AutomationPane automation={running({ tasks: [{ ...DAILY, enabled: false }], onRunNow })} />,
+    );
+    expect(
+      (view.container.querySelector('[data-automation-run]') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    view.rerender(<AutomationPane automation={port({ tasks: [DAILY], onRunNow })} />);
+    expect(
+      (view.container.querySelector('[data-automation-run]') as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
   it('三个页签按创建路径优先、审计记录最后排列', () => {
     const view = render(<AutomationPane automation={running()} />);
 

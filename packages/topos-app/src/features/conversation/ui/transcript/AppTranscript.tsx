@@ -281,7 +281,12 @@ function TranscriptPaneView(props: {
       data-preview-open={String(preview !== null)}
       className={styles.transcriptLayout}
     >
-      <div className={styles.conversationPane} data-scroll-pane="true" ref={props.scrollPaneRef}>
+      <div
+        className={styles.conversationPane}
+        data-scroll-pane="true"
+        data-primary-scroll-region="true"
+        ref={props.scrollPaneRef}
+      >
         <div className={styles.list}>
           {/*
            * **少显示了就得说出来，且要说在正文之前。**

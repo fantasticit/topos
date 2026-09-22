@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../../../../packages/topos-app/src/shared/theme/tokens.css" />
+    <script>
+      if (new URLSearchParams(location.search).get('scheme') === 'dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 28px; background: hsl(var(--background)); color: hsl(var(--foreground)); font: 14px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+      h1 { margin: 0 0 4px; font-size: 22px; }
+      p { margin: 0; color: hsl(var(--subtle)); }
+      .frames { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 20px; }
+      .caption { margin-bottom: 8px; font-size: 13px; }
+      .pane { height: 380px; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--card)); }
+      .pane > header { height: 48px; padding: 12px 16px; border-bottom: 1px solid hsl(var(--border)); font-weight: 600; }
+      .columns { display: grid; grid-template-columns: 38% minmax(0, 1fr); height: calc(100% - 48px); }
+      .tree { padding: 12px 7px; border-right: 1px solid hsl(var(--border)); }
+      .tree small { display: block; margin: 0 8px 10px; color: hsl(var(--subtle)); }
+      .row { overflow: hidden; padding: 8px; white-space: nowrap; text-overflow: ellipsis; }
+      .selected { border-radius: 8px; background: var(--active-bg); font-weight: 600; }
+      .preview { min-width: 0; }
+      .preview > strong { display: block; height: 48px; padding: 12px; border-bottom: 1px solid hsl(var(--border)); font-size: 13px; }
+      .editor { display: grid; grid-template-columns: 42px minmax(0, 1fr); height: calc(100% - 48px); padding-top: 11px; font: 12px/1.8 ui-monospace, SFMono-Regular, monospace; }
+      .numbers { color: hsl(var(--subtle)); text-align: right; padding-right: 12px; user-select: none; border-right: 1px solid hsl(var(--border)); }
+      pre { margin: 0; padding: 0 12px; white-space: pre; overflow: hidden; }
+      .keyword { color: hsl(var(--tone-blue)); }
+      .string { color: hsl(var(--tone-green)); }
+      .comment { color: hsl(var(--subtle)); }
+      .note { margin-top: 16px; font-size: 13px; }
+      @media (max-width: 740px) { body { padding: 16px; } .frames { grid-template-columns: 1fr; } }
+    </style>
+    <title>文本文件预览初稿</title>
+  </head>
+  <body>
+    <h1>D1 · 代码文件预览</h1>
+    <p>初稿 v1 · 2026-09-22 · 文件仍在右侧只读预览，代码显示行号与语法高亮</p>
+    <div class="frames">
+      <div>
+        <p class="caption">① 目录树选择文本文件</p>
+        <section class="pane"><header>工作区文件　只读</header><div class="columns"><nav class="tree"><small>目录</small><div class="row">▾　src</div><div class="row selected">　　settings.ts</div><div class="row">　　theme.json</div></nav><article class="preview"><strong>settings.ts　　只读</strong><div class="editor"><div class="numbers">1<br>2<br>3<br>4<br>5</div><pre><span class="keyword">export const</span> settings = {
+  theme: <span class="string">'system'</span>,
+  preview: <span class="keyword">true</span>,
+};
+<span class="comment">// 文件保存后自动刷新</span></pre></div></article></div></section>
+      </div>
+      <div>
+        <p class="caption">② 切换文件或外部保存后，右侧内容原位更新</p>
+        <section class="pane"><header>工作区文件　只读</header><div class="columns"><nav class="tree"><small>目录</small><div class="row">▾　src</div><div class="row">　　settings.ts</div><div class="row selected">　　theme.json</div></nav><article class="preview"><strong>theme.json　　只读</strong><div class="editor"><div class="numbers">1<br>2<br>3</div><pre>{
+  <span class="string">"theme"</span>: <span class="string">"system"</span>
+}</pre></div></article></div></section>
+      </div>
+    </div>
+    <p class="note">加载中保持原位反馈；空文件、无法解码和大文件继续显示明确提示。非文本文件沿用原预览。</p>
+  </body>
+</html>

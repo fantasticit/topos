@@ -1,6 +1,13 @@
 /** 桌面入口与弹窗的真实浏览器回归。 */
 export const DESKTOP_UX_TEST_TARGETS = [
   [
+    'packages/topos-app/src/shared/theme/native-chrome.css',
+    [
+      'test/integration/native-chrome-css.test.ts',
+      'test/integration/scrollbar-consistency.browser.test.ts',
+    ],
+  ],
+  [
     'packages/topos-app/src/features/preferences/ui/use-lazy-skin-preview.ts',
     [
       'test/features/preferences/ui/theme-preview-visibility.test.tsx',

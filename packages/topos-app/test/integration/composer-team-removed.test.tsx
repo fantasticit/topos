@@ -57,7 +57,7 @@ function composer() {
       dispatch={() => undefined}
       onSend={() => undefined}
       onStop={() => undefined}
-      onUpload={async (name) => ({ path: `uploads/${name}` })}
+      onUpload={async (file) => ({ path: `uploads/${file.name}` })}
       onSelectWorkspace={() => undefined}
       onCreateWorkspace={() => undefined}
     />,
