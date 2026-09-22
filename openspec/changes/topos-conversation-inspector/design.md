@@ -36,6 +36,12 @@
 
 以下截图在界面实现后以仓库内虚构会话采集，用于验收，不属于事前初稿。
 
+![v2 桌面宽屏实装：短横线目录垂直居中，无连接竖线](assets/conversation-inspector-implemented-v2-desktop.png)
+
+浏览器实测目录容器与横线组的纵向中心均为 `385px`，连接伪元素计算值为 `none`。截图中的会话只有一轮助手回复，因此只有一条锚点；v2 初稿展示了多条锚点的排列。
+
+### v1 实装记录（目录外观已被替代）
+
 ![桌面宽屏实装](assets/conversation-inspector-implemented-desktop.png)
 
 ![窄窗口实装](assets/conversation-inspector-implemented-compact.png)
