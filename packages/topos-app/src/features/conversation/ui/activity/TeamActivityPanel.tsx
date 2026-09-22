@@ -280,6 +280,7 @@ export function TeamActivityPanel(props: {
    * 两种形态由 `ActiveDock` 二选一渲染，因此同一条进程在一屏里不会出现两次。
    */
   background?: BackgroundProcessPort | undefined;
+  embedded?: boolean | undefined;
 }) {
   const board = props.board;
   const unread = board === undefined ? 0 : unreadCountOf(board.entries, board.cursor);
@@ -352,7 +353,7 @@ export function TeamActivityPanel(props: {
    * `busy` 只决定**要不要自动展开**，不决定"能不能继续开着"：后者由 `opened` 记着，
    * 只有用户显式收起才清掉。两者混成一个条件，就是"干完活的一瞬间面板自己关掉"。
    */
-  if (wideCollapsed || (narrow && !expanded) || (!busy && !opened)) {
+  if (!props.embedded && (wideCollapsed || (narrow && !expanded) || (!busy && !opened))) {
     return (
       <Button
         type="default"

@@ -1,0 +1,96 @@
+.monitor {
+  height: 100%;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.section + .section {
+  border-top: 1px solid hsl(var(--border));
+  margin-top: 24px;
+  padding-top: 24px;
+}
+
+.section h2 {
+  margin: 0 0 14px;
+  color: hsl(var(--foreground));
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.section :global([data-active-dock]),
+.section :global([data-team-activity]) {
+  position: static;
+  width: 100%;
+  max-height: none;
+  box-shadow: none;
+}
+
+.section :global([data-active-dock]) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.section :global([data-dock-heading]),
+.section :global([data-active-dock-collapse]) {
+  display: none;
+}
+
+.section :global([data-active-dock-badge]),
+.section :global([data-team-activity-badge]) {
+  position: static;
+  width: auto;
+  max-width: 100%;
+}
+
+.meta,
+.empty {
+  margin: 0 0 12px;
+  color: hsl(var(--foreground) / 0.64);
+  font-size: var(--fs-sm);
+}
+
+.list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font: inherit;
+  text-align: left;
+}
+
+button.item {
+  cursor: pointer;
+}
+
+button.item:hover,
+button.item:focus-visible {
+  border-color: hsl(var(--foreground) / 0.35);
+}
+
+button.item:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.itemTitle {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

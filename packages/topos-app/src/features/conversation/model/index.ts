@@ -1,4 +1,6 @@
 export type { BackgroundProcessPort } from '@/features/conversation/model/activity/background-processes.js';
+export { activeDockViewOf } from '@/features/conversation/model/activity/active-dock.js';
+export { conversationWorkTreeOf } from '@/features/conversation/model/activity/conversation-work-tree.js';
 export type { ConversationService } from '@/features/conversation/model/conversation-service.js';
 export {
   emptyBoard,
@@ -38,6 +40,7 @@ export {
 } from '@/features/conversation/model/transcript/transcript-model.js';
 export {
   type FoldBatch,
+  type GuiRow,
   type TranscriptState,
 } from '@/features/conversation/model/transcript/transcript-types.js';
 export {

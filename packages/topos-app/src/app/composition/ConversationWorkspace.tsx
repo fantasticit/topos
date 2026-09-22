@@ -11,7 +11,6 @@ import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';
 import { pluginSurfaceLayout } from '@/app/routing/plugin-surfaces.js';
 import {
-  ActiveDock,
   ScrollToLatest,
   TranscriptPane,
   type ExternalExecutionLookup,
@@ -37,7 +36,10 @@ import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Button } from 'antd';
+import { ConversationMonitor } from './ConversationMonitor.js';
+import type { BackgroundProcessPort } from '@/features/conversation/model/index.js';
 
 const WorkspaceFileBrowser = lazy(() =>
   import('@/features/workspaces/index.js').then(({ WorkspaceFileBrowser }) => ({
@@ -122,36 +124,25 @@ export interface ConversationWorkspaceProps {
  * 同时只显示一格，避免两份内容争夺右栏。打开工作区文件栏会清掉已有预览，
  * 而从对话打开其他产物时文件栏会让位。
  */
-function PreviewColumn(
-  props: ConversationWorkspaceProps & { paneRef: (node: HTMLDivElement | null) => void },
-) {
+function PreviewColumn(props: ConversationWorkspaceProps) {
   const { view } = props;
   if (props.workspaceFiles) {
     return (
-      <div
-        ref={props.paneRef}
-        className={styles.previewColumn}
-        data-preview-column="true"
-        data-testid="workspace-file-column"
-      >
-        <Suspense fallback={null}>
-          <WorkspaceFileBrowser {...props.workspaceFiles} />
-        </Suspense>
-      </div>
+      <Suspense fallback={null}>
+        <WorkspaceFileBrowser {...props.workspaceFiles} />
+      </Suspense>
     );
   }
   if (view.visiblePage !== null) {
     return (
-      <div ref={props.paneRef} className={styles.previewColumn} data-preview-column="true">
-        <PagePreviewPane
-          url={view.visiblePage.url}
-          opened={view.visiblePage.opened}
-          onClose={view.dismissPagePreview}
-          {...(props.onOpenExternally === undefined
-            ? {}
-            : { onOpenExternally: props.onOpenExternally })}
-        />
-      </div>
+      <PagePreviewPane
+        url={view.visiblePage.url}
+        opened={view.visiblePage.opened}
+        onClose={view.dismissPagePreview}
+        {...(props.onOpenExternally === undefined
+          ? {}
+          : { onOpenExternally: props.onOpenExternally })}
+      />
     );
   }
   if (view.visiblePreview === null) {
@@ -159,15 +150,132 @@ function PreviewColumn(
   }
   const item = view.visiblePreview;
   return (
-    <div ref={props.paneRef} className={styles.previewColumn} data-preview-column="true">
-      <PreviewOverlay
-        item={item}
-        metadata={props.library.find((row) => row.id === item.id)}
-        {...(props.actions === undefined ? {} : { onReveal: props.actions.revealArtifact })}
-        onClose={() => view.setTranscriptPreview(null)}
+    <PreviewOverlay
+      item={item}
+      metadata={props.library.find((row) => row.id === item.id)}
+      {...(props.actions === undefined ? {} : { onReveal: props.actions.revealArtifact })}
+      onClose={() => view.setTranscriptPreview(null)}
+    />
+  );
+}
+
+function InspectorColumn(props: {
+  workspace: ConversationWorkspaceProps;
+  paneRef: (node: HTMLDivElement | null) => void;
+  background: BackgroundProcessPort | undefined;
+  tab: 'monitor' | 'preview';
+  onTab: (tab: 'monitor' | 'preview') => void;
+  compact: boolean;
+  onReturn: () => void;
+}) {
+  const { workspace } = props;
+  const monitorOpen = workspace.route === 'transcript';
+  const previewOpen =
+    workspace.workspaceFiles !== undefined ||
+    workspace.view.visiblePreview !== null ||
+    workspace.view.visiblePage !== null;
+  let body: ReactNode;
+  if (monitorOpen && props.tab === 'monitor') {
+    body = (
+      <ConversationMonitor
+        rows={workspace.transcript.rows}
+        tree={workspace.workTree ?? []}
+        summon={workspace.summon}
+        board={workspace.board}
+        background={props.background}
       />
+    );
+  } else if (previewOpen) {
+    body = <PreviewColumn {...workspace} />;
+  } else {
+    body = (
+      <div className={styles.inspectorEmpty}>
+        <p>选择文件后可在此预览。</p>
+        <Button type="text" onClick={workspace.onOpenLibrary}>
+          打开我的文件
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div
+      ref={props.paneRef}
+      className={styles.previewColumn}
+      data-preview-column="true"
+      {...(workspace.workspaceFiles === undefined
+        ? {}
+        : { 'data-testid': 'workspace-file-column' })}
+    >
+      {monitorOpen ? (
+        <header className={styles.inspectorHeader} data-inspector-header="true">
+          {props.compact ? (
+            <Button type="text" onClick={props.onReturn}>
+              返回对话
+            </Button>
+          ) : null}
+          <Button
+            type="text"
+            aria-current={props.tab === 'monitor' ? 'page' : undefined}
+            onClick={() => props.onTab('monitor')}
+          >
+            任务监控
+          </Button>
+          <Button
+            type="text"
+            aria-current={props.tab === 'preview' ? 'page' : undefined}
+            onClick={() => props.onTab('preview')}
+          >
+            文件预览
+          </Button>
+        </header>
+      ) : null}
+      <div className={styles.inspectorBody}>{body}</div>
     </div>
   );
+}
+
+function useInspectorState(props: ConversationWorkspaceProps) {
+  const { view } = props;
+  const previewOpen =
+    props.workspaceFiles !== undefined || view.visiblePreview !== null || view.visiblePage !== null;
+  const monitorOpen = props.route === 'transcript';
+  const compact = useCompactViewport();
+  const [rightTab, setRightTab] = useState<'monitor' | 'preview'>(
+    previewOpen ? 'preview' : 'monitor',
+  );
+  const [compactMonitorVisible, setCompactMonitorVisible] = useState(false);
+  useEffect(() => {
+    setRightTab(previewOpen ? 'preview' : 'monitor');
+  }, [previewOpen, view.visiblePreview?.id, view.visiblePage?.url]);
+  useEffect(() => {
+    setCompactMonitorVisible(false);
+  }, [props.sessionId, compact]);
+  const visibleRight = previewOpen || (monitorOpen && (!compact || compactMonitorVisible));
+  const openCompactMonitor = () => {
+    setRightTab('monitor');
+    setCompactMonitorVisible(true);
+  };
+  const returnToChat = () => {
+    setCompactMonitorVisible(false);
+    props.workspaceFiles?.onClose();
+    if (view.visiblePage !== null) {
+      view.dismissPagePreview();
+    }
+    if (view.visiblePreview !== null) {
+      view.setTranscriptPreview(null);
+    }
+  };
+  return {
+    previewOpen,
+    monitorOpen,
+    compact,
+    rightTab,
+    setRightTab,
+    visibleRight,
+    compactMonitorVisible,
+    openCompactMonitor,
+    returnToChat,
+  };
 }
 
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
@@ -189,7 +297,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     props.sessionId,
     props.transcript.lastSeq,
   );
-  const { visiblePreview, visiblePage } = view;
+  const { visiblePreview } = view;
   /*
    * 交给转录的事件回调在这里钉住身份：转录是 `memo` 过、按身份比较入参的，而这几样在
    * 上游每次渲染都现造。本组件每帧都渲染，钉住的回调因此始终指向最新那一份逻辑——
@@ -198,14 +306,22 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const openTranscriptArtifact = useStableCallback(view.openTranscriptArtifact);
   const openLibrary = useStableCallback(() => props.onOpenLibrary());
   const closeTranscriptPreview = useStableCallback(() => view.setTranscriptPreview(null));
-  const previewOpen =
-    props.workspaceFiles !== undefined || visiblePreview !== null || visiblePage !== null;
-  const compact = useCompactViewport();
+  const {
+    previewOpen,
+    monitorOpen,
+    compact,
+    rightTab,
+    setRightTab,
+    visibleRight,
+    compactMonitorVisible,
+    openCompactMonitor,
+    returnToChat,
+  } = useInspectorState(props);
   /**
    * 有没有第二列可分。**算一次、两处都用它**（栅格排几轨、摆不摆那根条）——
    * 两处各写一遍同一个表达式，就是"判据有两份"那个毛病的下一次发作。
    */
-  const resizable = previewOpen && !compact;
+  const resizable = visibleRight && !compact;
   const resize = useTranscriptPreviewResize();
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
@@ -217,7 +333,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
       sendShortcut={props.sendShortcut}
     >
       <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
-        {props.header}
+        {monitorOpen ? null : props.header}
         {props.composerPlacement === 'launchpad' ? (
           <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
             <div className={styles.launchpadAxis} data-launchpad-axis="true">
@@ -232,6 +348,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
             className={styles.workArea}
             data-work-area="true"
             data-transcript-preview-open={String(previewOpen)}
+            data-inspector-open={String(visibleRight)}
             /*
              * **轨道数与「摆不摆这根条」读同一个值。** 各判一次的下场是边界那一像素上
              * 两边不一致：媒体查询读的是小数视口宽度、`innerWidth` 是整数，760.5px 时
@@ -241,7 +358,18 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
             data-transcript-preview-resizable={String(resizable)}
             style={resize.style}
           >
-            <div className={styles.conversationColumn}>
+            <div className={styles.conversationColumn} data-conversation-column="true">
+              {monitorOpen ? props.header : null}
+              {monitorOpen && compact && !compactMonitorVisible ? (
+                <Button
+                  type="text"
+                  className={styles.compactMonitorButton ?? ''}
+                  data-compact-monitor-toggle="true"
+                  onClick={openCompactMonitor}
+                >
+                  打开任务监控
+                </Button>
+              ) : null}
               <div className={styles.stage} data-scroll-stage="true">
                 <div
                   className={cx(
@@ -313,24 +441,6 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                       jumpKey={userSignal}
                     />
                     {props.externalTasks}
-                    <ActiveDock
-                      rows={props.transcript.rows}
-                      {...(props.workTree === undefined ? {} : { tree: props.workTree })}
-                      /*
-                       * **判形态要的两样，递下去让面板自己判**
-                       * （`topos-team-orchestration` D7）：这一段带着谁
-                       * （`summon.summoned` + 目录里那张团队卡），以及黑板
-                       * （未读那一格由它与游标算出来）。
-                       *
-                       * 判据不放在这里：调用点只知道"现在该不该摆活动面板"，
-                       * 它没有理由知道"活动面板有两种"。挪上来的话，将来多一种
-                       * 形态要同时改两个文件，而漏改的那一处不报错——它只是
-                       * 永远走通用那条路。
-                       */
-                      {...(props.summon === undefined ? {} : { summon: props.summon })}
-                      board={props.board}
-                      background={background}
-                    />
                   </>
                 ) : null}
               </div>
@@ -345,7 +455,17 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
              * 而下一个人读注释会以为判据在这里。
              */}
             {resizable ? resize.handle : null}
-            <PreviewColumn {...props} paneRef={resize.paneRef} />
+            {visibleRight ? (
+              <InspectorColumn
+                workspace={props}
+                paneRef={resize.paneRef}
+                background={background}
+                tab={rightTab}
+                onTab={setRightTab}
+                compact={compact}
+                onReturn={returnToChat}
+              />
+            ) : null}
           </div>
         )}
       </main>

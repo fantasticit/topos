@@ -82,6 +82,7 @@ import { ArtifactRow, ArtifactShelf } from '@/features/conversation/ui/transcrip
 import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.js';
 import { MessageCopyButton } from '@/features/conversation/ui/transcript/MessageCopyButton.js';
 import { UserMessageCopy } from '@/features/conversation/ui/transcript/UserMessageCopy.js';
+import { ConversationOutline } from '@/features/conversation/ui/transcript/ConversationOutline.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 import {
   ExplainOverlay,
@@ -345,6 +346,7 @@ function TranscriptPaneView(props: {
           {props.footer}
         </div>
       </div>
+      <ConversationOutline blocks={blocks} />
       {preview === null ? null : (
         <div className={styles.transcriptPreview}>
           <PreviewOverlay
@@ -535,6 +537,7 @@ const UserTurn = memo(function UserTurn(props: {
       className={styles.userTurn}
       data-row={row.kind}
       data-role="user"
+      data-outline-target={row.id}
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
     >
@@ -732,6 +735,7 @@ function AssistantTurn(props: {
     <article
       className={cx(styles.assistant, speaker !== undefined && styles.externalTurn)}
       data-role="assistant"
+      data-outline-target={props.rows[0]?.id}
       data-turn-owner={owner}
       data-turn-state={state}
       {...(speaker === undefined ? {} : { 'data-external-turn': speaker })}

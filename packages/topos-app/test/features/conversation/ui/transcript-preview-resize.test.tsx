@@ -6,7 +6,7 @@
  *
  * 这一份守两条，缺一条都会绿着放过一个坏形态：
  *
- *  1. **接上了没有**：预览开着时它在、≤760px 与预览关着时它不在、换过一次页之后夹紧
+ *  1. **接上了没有**：右侧区域开着时它在、≤760px 时它不在、换过一次页之后夹紧
  *     仍然管用。
  *  2. **拖与按键真的改那个变量，两端夹得住**。少了它，一根拖不动的分隔条也绿。
  *
@@ -46,6 +46,7 @@ function notifyResize(target: Element): void {
 
 beforeEach(() => {
   observers = [];
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1200 });
   class Observer {
     private readonly entry: { readonly notify: () => void; readonly targets: Element[] };
     constructor(callback: ResizeObserverCallback) {
@@ -149,10 +150,42 @@ function resizeWindow(width: number): void {
 }
 
 describe('对话区与预览区的分隔条', () => {
-  it('预览关着时没有这根条', () => {
+  it('对话标题与右侧标题分别归属各自的列', () => {
+    render(
+      <ConversationWorkspace
+        {...workspaceProps(false)}
+        header={<header data-chat-heading="true" />}
+      />,
+    );
+    expect(document.querySelector('[data-conversation-column] [data-chat-heading]')).not.toBeNull();
+    expect(document.querySelector('[data-preview-column] [data-inspector-header]')).not.toBeNull();
+    expect(document.querySelector('[data-preview-column] [data-chat-heading]')).toBeNull();
+  });
+
+  it('文件预览可从右侧标题切换，未选文件时提供文件入口', () => {
+    render(<ConversationWorkspace {...workspaceProps(false)} />);
+    fireEvent.click(
+      document.querySelector('[data-inspector-header] button:last-child') as HTMLElement,
+    );
+    expect(document.querySelector('[data-preview-column]')?.textContent).toContain('打开我的文件');
+  });
+
+  it('窄窗口可打开任务监控并返回对话', () => {
+    resizeWindow(700);
+    render(<ConversationWorkspace {...workspaceProps(false)} />);
+    expect(document.querySelector('[data-preview-column]')).toBeNull();
+    fireEvent.click(document.querySelector('[data-compact-monitor-toggle]') as HTMLElement);
+    expect(document.querySelector('[data-preview-column]')).not.toBeNull();
+    fireEvent.click(
+      document.querySelector('[data-inspector-header] button:first-child') as HTMLElement,
+    );
+    expect(document.querySelector('[data-preview-column]')).toBeNull();
+  });
+
+  it('预览关着时监控列仍可调宽', () => {
     render(<ConversationWorkspace {...workspaceProps(false)} />);
 
-    expect(handle()).toBeNull();
+    expect(handle()).not.toBeNull();
   });
 
   it('预览打开时它在，且此刻不下发宽度——缺省布局仍归样式表管', () => {
@@ -262,8 +295,8 @@ describe('对话区与预览区的分隔条', () => {
 
     resizeWindow(1200);
     view.rerender(<ConversationWorkspace {...workspaceProps(false)} />);
-    expect(workArea().getAttribute('data-transcript-preview-resizable')).toBe('false');
-    expect(handle()).toBeNull();
+    expect(workArea().getAttribute('data-transcript-preview-resizable')).toBe('true');
+    expect(handle()).not.toBeNull();
   });
 
   /**

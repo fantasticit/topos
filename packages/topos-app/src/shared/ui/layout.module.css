@@ -304,7 +304,7 @@
  * `.workArea` 上。对话列那 420px 的下限**不写在这里**：写成 `minmax(420px, 1fr)`
  * 会在窄窗口下把整行撑出横向滚动，它是算「预览最多多宽」时扣掉的那一块。
  */
-.workArea[data-transcript-preview-open='true'] {
+.workArea[data-inspector-open='true'] {
   grid-template-columns: minmax(0, 1fr) minmax(360px, var(--transcript-preview-width, 1fr));
 }
 
@@ -351,16 +351,99 @@
 }
 
 .previewColumn {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
   border-left: 1px solid hsl(var(--border));
+  background: hsl(var(--workspace-surface));
 }
 
-.previewColumn > aside {
+.inspectorBody {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.inspectorBody > aside,
+.inspectorBody > div {
+  height: 100%;
+}
+
+.inspectorBody > aside {
   height: 100%;
   border: 1px solid transparent;
   border-radius: 0;
+}
+
+.inspectorHeader {
+  display: flex;
+  flex-shrink: 0;
+  align-items: stretch;
+  gap: 22px;
+  min-height: 58px;
+  padding: 0 24px;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+
+.inspectorHeader button {
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: hsl(var(--foreground) / 0.64);
+  font: inherit;
+  cursor: pointer;
+}
+
+.inspectorHeader button[aria-current='page'] {
+  border-bottom-color: hsl(var(--foreground));
+  color: hsl(var(--foreground));
+  font-weight: 600;
+}
+
+.inspectorHeader button:focus-visible,
+.inspectorEmpty button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.inspectorEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px;
+  color: hsl(var(--foreground) / 0.64);
+}
+
+.inspectorEmpty p {
+  margin: 0;
+}
+
+.inspectorEmpty button {
+  border: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+}
+
+.compactMonitorButton {
+  align-self: flex-end;
+  margin: 6px 16px 0;
+  padding: 6px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  cursor: pointer;
+}
+
+.compactMonitorButton:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 @media (max-width: 1040px) {
@@ -389,7 +472,7 @@
     z-index: calc(var(--z-overlay) + 1);
   }
 
-  .workArea[data-transcript-preview-open='true'] {
+  .workArea[data-inspector-open='true'] {
     grid-template-columns: minmax(0, 1fr);
   }
 

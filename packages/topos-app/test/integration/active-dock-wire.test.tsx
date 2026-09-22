@@ -151,7 +151,7 @@ describe('活动面板接的是工作项树', () => {
     });
     // 仅同步工作区基线，不代表这条对话参与了该任务。
     expect(document.querySelector('[data-dock-target="task-w-9"]')).toBeNull();
-    expect(document.querySelector('[data-dock-row="task-w-9"]')).toBeNull();
+    expect(document.querySelector('[data-monitor-todo-item="w-9"]')).toBeNull();
     await act(async () => {
       host.emit({
         type: 'frame',
@@ -177,6 +177,6 @@ describe('活动面板接的是工作项树', () => {
         } as unknown as ServerFrame,
       });
     });
-    expect(document.querySelector('[data-dock-row="task-w-9"]')).not.toBeNull();
+    expect(document.querySelector('[data-monitor-todo-item="w-9"]')).not.toBeNull();
   });
 });

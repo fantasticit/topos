@@ -1,0 +1,96 @@
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Button } from 'antd';
+import type { TranscriptBlock } from '@/features/conversation/model/transcript/transcript-types.js';
+import { mentionPlainText } from '@/shared/lib/mention.js';
+import styles from './conversation-outline.module.css';
+
+function summaryOf(block: TranscriptBlock): string {
+  const text =
+    block.kind === 'user'
+      ? (block.row.text ?? block.row.preview ?? '')
+      : (block.rows.find((row) => (row.text ?? '').trim() !== '')?.text ??
+        block.rows.find((row) => (row.preview ?? '').trim() !== '')?.preview ??
+        '');
+  return mentionPlainText(text).replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+
+function targetOf(block: TranscriptBlock): string | undefined {
+  return block.kind === 'user' ? block.row.id : block.rows[0]?.id;
+}
+
+export function ConversationOutline(props: { blocks: readonly TranscriptBlock[] }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const [tooltip, setTooltip] = useState<{ text: string; left: number; top: number } | null>(null);
+  if (props.blocks.length === 0) {
+    return null;
+  }
+  return (
+    <nav className={styles.outline} aria-label="对话目录" data-conversation-outline="true">
+      <div className={styles.track}>
+        {props.blocks.map((block) => {
+          const id = targetOf(block);
+          if (id === undefined) {
+            return null;
+          }
+          const kind = block.kind;
+          const summary = summaryOf(block);
+          const description = `${kind === 'user' ? '用户消息' : '助手回复'}：${summary || '无文字摘要'}`;
+          return (
+            <Button
+              key={id}
+              type="text"
+              className={styles.anchor ?? ''}
+              data-outline-kind={kind}
+              data-outline-anchor={id}
+              aria-label={description}
+              aria-current={selected === id ? 'location' : undefined}
+              onMouseEnter={(event) => {
+                const frame = event.currentTarget.getBoundingClientRect();
+                setTooltip({
+                  text: description,
+                  left: Math.max(8, frame.left - 276),
+                  top: frame.top - 10,
+                });
+              }}
+              onMouseLeave={() => setTooltip(null)}
+              onFocus={(event) => {
+                const frame = event.currentTarget.getBoundingClientRect();
+                setTooltip({
+                  text: description,
+                  left: Math.max(8, frame.left - 276),
+                  top: frame.top - 10,
+                });
+              }}
+              onBlur={() => setTooltip(null)}
+              onClick={() => {
+                const anchors = document.querySelectorAll('[data-outline-target]');
+                for (const anchor of anchors) {
+                  if (anchor.getAttribute('data-outline-target') === id) {
+                    anchor.scrollIntoView({ block: 'center' });
+                    setSelected(id);
+                    break;
+                  }
+                }
+              }}
+            >
+              <span className={styles.mark} aria-hidden="true" />
+            </Button>
+          );
+        })}
+      </div>
+      {tooltip === null
+        ? null
+        : createPortal(
+            <span
+              className={styles.tooltip}
+              role="tooltip"
+              style={{ left: tooltip.left, top: tooltip.top }}
+            >
+              {tooltip.text}
+            </span>,
+            document.body,
+          )}
+    </nav>
+  );
+}
