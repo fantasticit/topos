@@ -2,8 +2,8 @@
  * 沉浸式工作栏承载当前位置、连接异常与当前会话，不复制输入卡中的模型信息。
  * 工作栏同时提供无边框窗口所需的顶部拖拽入口。
  */
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 
@@ -54,6 +54,23 @@ describe('沉浸式工作栏说得出当前状态', () => {
     const thread = content?.querySelector('[data-workbar-thread]');
     expect(thread?.getAttribute('data-session-id')).toBe('s1');
     expect(thread?.getAttribute('data-thread-title')).toBe('第一问');
+  });
+
+  it('有工作区时在对话标题旁提供文件入口，按钮不成为窗口拖动区', () => {
+    const onOpenFiles = vi.fn();
+    render(
+      <AppWorkbar
+        route="transcript"
+        connected
+        threadId="s1"
+        threadTitle="第一问"
+        onOpenFiles={onOpenFiles}
+      />,
+    );
+    const button = screen.getByRole('button', { name: '浏览工作区文件' });
+    expect(button.hasAttribute('data-tauri-drag-region')).toBe(false);
+    fireEvent.click(button);
+    expect(onOpenFiles).toHaveBeenCalledOnce();
   });
 
   it('没有对话时不占一块空标题', () => {

@@ -4,6 +4,10 @@ import { AppWorkbar } from '@/app/shell/AppWorkbar.js';
 import { ChannelAssistants } from '@/features/connectors/index.js';
 import type { ConnectorPort } from '@/features/connectors/model/index.js';
 import type { AppAction, AppState } from './app-state.js';
+import type { HostBridge } from '@/platform/host/host-bridge.js';
+import { lazy, Suspense, useEffect, useState } from 'react';
+
+const WorkspaceFileBrowser = lazy(() => import('@/features/workspaces/ui/WorkspaceFileBrowser.js'));
 
 export function AssistantWorkbar({
   port,
@@ -49,8 +53,11 @@ export function WorkspaceHeader(props: {
     models: readonly ListedModel[];
   };
   onWorkspace: (id: string) => void;
+  bridge: HostBridge | undefined;
 }) {
   const { state, dispatch } = props.navigation;
+  const [filesOpen, setFilesOpen] = useState(false);
+  useEffect(() => setFilesOpen(false), [state.currentSessionId, state.workspaceId]);
   const assistant = state.route === 'transcript' && props.current?.assistantName;
   const controls = (
     <AssistantWorkbar
@@ -70,8 +77,20 @@ export function WorkspaceHeader(props: {
         connected={props.connected}
         {...workbarThreadOf(state.route, props.current)}
         {...(assistant ? { leading: controls } : {})}
+        {...(state.workspaceId && state.currentSessionId
+          ? { onOpenFiles: () => setFilesOpen((open) => !open) }
+          : {})}
       />
       {state.route === 'transcript' && !assistant && controls}
+      {filesOpen && state.workspaceId ? (
+        <Suspense fallback={null}>
+          <WorkspaceFileBrowser
+            bridge={props.bridge}
+            workspaceId={state.workspaceId}
+            onClose={() => setFilesOpen(false)}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

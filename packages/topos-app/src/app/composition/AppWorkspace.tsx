@@ -571,6 +571,7 @@ export function AppWorkspace(props: AppProps) {
             header={
               <WorkspaceHeader
                 connected={live.connected}
+                bridge={bridge}
                 current={current}
                 port={connectors}
                 navigation={{ state, dispatch, models }}

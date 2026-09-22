@@ -108,6 +108,9 @@
 }
 
 .thread {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   justify-self: center;
   min-width: 0;
   max-width: 100%;
@@ -116,6 +119,35 @@
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.threadTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filesButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: hsl(var(--foreground) / 0.72);
+  cursor: pointer;
+}
+
+.filesButton:hover {
+  background: hsl(var(--foreground) / 0.08);
+}
+.filesButton:focus-visible {
+  outline: 2px solid hsl(var(--tone-blue));
+  outline-offset: 2px;
 }
 
 .status {

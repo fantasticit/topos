@@ -1,6 +1,6 @@
 import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { ReactNode } from 'react';
-import { WifiSlash } from '@phosphor-icons/react';
+import { FolderOpen, WifiSlash } from '@phosphor-icons/react';
 
 import {
   isTauriRuntime,
@@ -33,6 +33,7 @@ export function AppWorkbar(props: {
   readonly threadId?: string;
   readonly threadTitle?: string;
   readonly leading?: ReactNode;
+  readonly onOpenFiles?: () => void;
 }) {
   /*
    * **页标题只有一个主人，就是这条栏。**
@@ -109,7 +110,7 @@ export function AppWorkbar(props: {
             </span>
           )}
         </div>
-        {props.threadId === undefined || props.leading !== undefined ? null : (
+        {props.threadId === undefined ? null : (
           <span
             data-workbar-thread="true"
             data-session-id={props.threadId}
@@ -117,7 +118,22 @@ export function AppWorkbar(props: {
             data-tauri-drag-region
             className={styles.thread}
           >
-            <MentionText text={props.threadTitle ?? ''} />
+            {props.leading === undefined ? (
+              <span className={styles.threadTitle}>
+                <MentionText text={props.threadTitle ?? ''} />
+              </span>
+            ) : null}
+            {props.onOpenFiles === undefined ? null : (
+              <button
+                type="button"
+                className={styles.filesButton}
+                aria-label="浏览工作区文件"
+                title="浏览工作区文件"
+                onClick={props.onOpenFiles}
+              >
+                <FolderOpen size={17} />
+              </button>
+            )}
           </span>
         )}
       </div>

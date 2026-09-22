@@ -52,6 +52,7 @@ import {
 import { listPluginCommands } from './plugin-command-rpc.js';
 import { copyUploadFor, saveUploadFor } from './uploads.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
+import { workspaceBrowserMethods } from './workspace-browser-rpc.js';
 import { browseDirectoriesFor } from './directory-browse.js';
 import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
 import { dormantExpertSkills } from './expert-package-skills.js';
@@ -152,6 +153,7 @@ const METHODS: Record<string, MethodHandler> = {
       host,
       optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
     ),
+  ...workspaceBrowserMethods,
   /*
    * **本机目录的一层只读列举**，给浏览器里那条目录选择的降级路用。
    *
