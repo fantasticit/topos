@@ -1,7 +1,11 @@
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString, requiredText } from './json-rpc.js';
-import { listWorkspaceDirectoryFor, readWorkspacePreviewFor } from './workspace-browser.js';
+import {
+  listWorkspaceDirectoryFor,
+  readWorkspacePreviewFor,
+  readWorkspacePreviewRevisionFor,
+} from './workspace-browser.js';
 
 function offsetOf(params: Record<string, unknown>): number {
   if (params.offset === undefined) {
@@ -26,6 +30,12 @@ export const workspaceBrowserMethods: Record<
     ),
   'workspace.browser.read': (host, params) =>
     readWorkspacePreviewFor(
+      host,
+      optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
+      requiredString(params, 'path'),
+    ),
+  'workspace.browser.revision': (host, params) =>
+    readWorkspacePreviewRevisionFor(
       host,
       optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
       requiredString(params, 'path'),

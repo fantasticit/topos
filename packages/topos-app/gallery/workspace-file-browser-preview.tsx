@@ -34,7 +34,11 @@ const browser: WorkspaceBrowserPort = {
       name: path.split('/').at(-1) ?? path,
       mediaType: 'text/markdown',
       bytes: btoa('# Workspace files\n\nPreview a file in this pane.'),
+      revision: 'gallery-file-v1',
     };
+  },
+  async revision() {
+    return 'gallery-file-v1';
   },
 };
 

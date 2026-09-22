@@ -1,5 +1,5 @@
 import { lstat, open, readdir, realpath } from 'node:fs/promises';
-import { constants } from 'node:fs';
+import { constants, type BigIntStats } from 'node:fs';
 import path from 'node:path';
 import { containsPath } from '@topos/core';
 
@@ -127,22 +127,48 @@ function mediaTypeOf(name: string): string {
   return types[ext] ?? 'application/octet-stream';
 }
 
-export async function readWorkspacePreview(
-  root: string,
-  relative: string,
-  maxBytes = WORKSPACE_PREVIEW_MAX_BYTES,
-) {
+function revisionOf(info: BigIntStats): string {
+  return `${String(info.mtimeNs)}:${String(info.ctimeNs)}:${String(info.size)}:${String(info.ino)}`;
+}
+
+async function openPreviewFile(root: string, relative: string) {
   if (relative === '') {
     throw new HostError('INVALID_PARAMS', '请选择要预览的文件。');
   }
   const target = await confinedPath(root, relative);
   const file = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
-    const info = await file.stat();
+    const info = await file.stat({ bigint: true });
     if (!info.isFile()) {
       throw new HostError('WORKSPACE_BROWSER_NOT_FILE', '无法预览此项：请选择普通文件。');
     }
-    if (info.size > maxBytes) {
+    return { target, file, info };
+  } catch (cause) {
+    await file.close();
+    throw cause;
+  }
+}
+
+export async function readWorkspacePreviewRevision(
+  root: string,
+  relative: string,
+): Promise<string> {
+  const { file, info } = await openPreviewFile(root, relative);
+  try {
+    return revisionOf(info);
+  } finally {
+    await file.close();
+  }
+}
+
+export async function readWorkspacePreview(
+  root: string,
+  relative: string,
+  maxBytes = WORKSPACE_PREVIEW_MAX_BYTES,
+) {
+  const { target, file, info } = await openPreviewFile(root, relative);
+  try {
+    if (info.size > BigInt(maxBytes)) {
       throw new HostError(
         'WORKSPACE_BROWSER_TOO_LARGE',
         '文件超过预览大小限制。请使用工作区菜单中的「打开文件夹」，在本机应用中查看。',
@@ -159,6 +185,7 @@ export async function readWorkspacePreview(
       name: path.basename(target),
       mediaType: mediaTypeOf(target),
       bytes: bytes.toString('base64'),
+      revision: revisionOf(info),
     };
   } finally {
     await file.close();
@@ -182,4 +209,13 @@ export async function readWorkspacePreviewFor(
 ) {
   const workspace = await host.workspaceOf(workspaceId);
   return readWorkspacePreview(workspace.scope.root, relative);
+}
+
+export async function readWorkspacePreviewRevisionFor(
+  host: ToposHost,
+  workspaceId: string,
+  relative: string,
+): Promise<string> {
+  const workspace = await host.workspaceOf(workspaceId);
+  return readWorkspacePreviewRevision(workspace.scope.root, relative);
 }

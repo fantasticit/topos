@@ -192,6 +192,7 @@ export default function WorkspaceFileBrowser(props: {
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const request = useRef(0);
+  const lastRevision = useRef<string | null>(null);
 
   function closeBrowser() {
     onClose.current();
@@ -214,36 +215,106 @@ export default function WorkspaceFileBrowser(props: {
     };
   }, []);
 
-  async function select(entry: Entry, element?: HTMLElement) {
-    if (!props.browser) {
-      return;
-    }
-    const current = ++request.current;
+  const loadPreview = useCallback(
+    async (entry: Pick<Entry, 'path' | 'name'>, initial: boolean) => {
+      if (!props.browser) {
+        return;
+      }
+      const current = ++request.current;
+      if (initial) {
+        lastRevision.current = null;
+        setSelected(entry.path);
+        setPreview(null);
+        setPreviewError(null);
+        setLoadingPreview(true);
+      }
+      try {
+        const payload = await props.browser.read(props.workspaceId, entry.path);
+        if (current === request.current) {
+          lastRevision.current = payload.revision ?? null;
+          setPreview({ ...payload, id: entry.path, name: entry.name });
+          setPreviewError(null);
+        }
+      } catch (cause) {
+        if (current === request.current) {
+          lastRevision.current = null;
+          setPreview(null);
+          setPreviewError(messageOf(cause));
+        }
+      } finally {
+        if (current === request.current && initial) {
+          setLoadingPreview(false);
+        }
+      }
+    },
+    [props.browser, props.workspaceId],
+  );
+
+  function select(entry: Entry, element?: HTMLElement) {
     if (element) {
       selectedRow.current = element;
     }
-    setSelected(entry.path);
-    setPreview(null);
-    setPreviewError(null);
-    setLoadingPreview(true);
-    try {
-      const payload = await props.browser.read(props.workspaceId, entry.path);
-      if (current === request.current) {
-        setPreview({ ...payload, id: entry.path, name: entry.name });
-      }
-    } catch (cause) {
-      if (current === request.current) {
-        setPreviewError(messageOf(cause));
-      }
-    } finally {
-      if (current === request.current) {
-        setLoadingPreview(false);
-      }
-    }
+    void loadPreview(entry, true);
   }
+
+  useEffect(() => {
+    const browser = props.browser;
+    if (!selected || !browser || loadingPreview) {
+      return undefined;
+    }
+    let disposed = false;
+    let checking = false;
+    let unsupported = false;
+    const check = async () => {
+      if (disposed || checking || unsupported || document.visibilityState === 'hidden') {
+        return;
+      }
+      checking = true;
+      const generation = request.current;
+      try {
+        const revision = await browser.revision(props.workspaceId, selected);
+        if (disposed || generation !== request.current) {
+          return;
+        }
+        if (revision === null) {
+          unsupported = true;
+          window.clearInterval(timer);
+          return;
+        }
+        if (revision !== lastRevision.current) {
+          await loadPreview(
+            { path: selected, name: selected.split('/').at(-1) ?? selected },
+            false,
+          );
+        }
+      } catch (cause) {
+        if (!disposed && generation === request.current) {
+          request.current += 1;
+          lastRevision.current = null;
+          setPreview(null);
+          setPreviewError(messageOf(cause));
+        }
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = window.setInterval(() => void check(), 1_500);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void check();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [selected, props.browser, props.workspaceId, loadingPreview, loadPreview]);
 
   function clearPreview() {
     request.current += 1;
+    lastRevision.current = null;
     setSelected(null);
     setPreview(null);
     setPreviewError(null);
@@ -274,11 +345,13 @@ export default function WorkspaceFileBrowser(props: {
           htmlType="button"
           onClick={() => {
             if (selected) {
-              void select({
-                path: selected,
-                name: selected.split('/').at(-1) ?? selected,
-                kind: 'file',
-              });
+              void loadPreview(
+                {
+                  path: selected,
+                  name: selected.split('/').at(-1) ?? selected,
+                },
+                true,
+              );
             }
           }}
         >
