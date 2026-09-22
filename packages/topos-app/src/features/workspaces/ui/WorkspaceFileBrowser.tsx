@@ -1,6 +1,5 @@
 import {
   ArrowClockwise,
-  ArrowLeft,
   CaretDown,
   CaretRight,
   File,
@@ -195,15 +194,6 @@ export default function WorkspaceFileBrowser(props: {
     };
   }, []);
 
-  useEffect(() => {
-    if (selected !== null) {
-      panel.current?.querySelector<HTMLButtonElement>('[data-back-to-tree]')?.focus();
-    } else if (selectedRow.current?.isConnected) {
-      selectedRow.current.focus();
-      selectedRow.current = null;
-    }
-  }, [selected]);
-
   async function select(entry: Entry, element?: HTMLElement) {
     if (!props.browser) {
       return;
@@ -232,12 +222,14 @@ export default function WorkspaceFileBrowser(props: {
     }
   }
 
-  function backToTree() {
+  function clearPreview() {
     request.current += 1;
     setSelected(null);
     setPreview(null);
     setPreviewError(null);
     setLoadingPreview(false);
+    selectedRow.current?.focus();
+    selectedRow.current = null;
   }
 
   let placeholder: ReactNode = '选择文件以预览';
@@ -280,18 +272,6 @@ export default function WorkspaceFileBrowser(props: {
       data-has-preview={selected !== null}
     >
       <header className={styles.header}>
-        {selected === null ? null : (
-          <Button
-            data-back-to-tree
-            className={styles.backButton ?? ''}
-            type="text"
-            htmlType="button"
-            aria-label="返回文件列表"
-            onClick={backToTree}
-          >
-            <ArrowLeft size={18} />
-          </Button>
-        )}
         <div>
           <Folder size={19} />
           <strong>工作区文件</strong>
@@ -308,7 +288,8 @@ export default function WorkspaceFileBrowser(props: {
         </Button>
       </header>
       <div className={styles.content}>
-        <section className={styles.tree} aria-label="工作区目录" hidden={selected !== null}>
+        <section className={styles.tree} aria-label="工作区目录">
+          <div className={styles.treeHeading}>目录</div>
           <div role="tree" aria-label="工作区目录树">
             <DirectoryNode
               browser={props.browser}
@@ -325,9 +306,9 @@ export default function WorkspaceFileBrowser(props: {
             <p className={styles.feedback}>与后台服务的连接已断开，请稍后重试。</p>
           ) : null}
         </section>
-        <section className={styles.preview} aria-label="文件预览" hidden={selected === null}>
+        <section className={styles.preview} aria-label="文件预览">
           {preview ? (
-            <PreviewOverlay item={preview} onClose={backToTree} />
+            <PreviewOverlay item={preview} onClose={clearPreview} />
           ) : (
             <div className={styles.placeholder}>{placeholder}</div>
           )}

@@ -29,6 +29,8 @@
 - 预览组件自带的关闭按钮清空选中并恢复右侧选择提示，焦点返回原文件行；文件栏顶端关闭按钮或 Escape 关闭整个文件栏。目录加载、空目录和读取错误分别留在对应列，右列错误提供重试。
 - 窄窗口沿用现有对话与文件栏切换，但文件栏内部仍保持左右分列；目录列缩窄，长文件名截断并保留 title，预览列允许自身滚动。亮暗主题沿用现有语义 token。
 
+D3 对照验收（实现截图，不是设计初稿）：[亮色](assets/acceptance-split-light.png)、[暗色](assets/acceptance-split-dark.png)、[窄窗口](assets/acceptance-split-narrow.png)。
+
 ## 验收映射
 
 | 场景         | 设计位置      | 验收                                                       |
