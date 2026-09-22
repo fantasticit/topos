@@ -124,7 +124,6 @@
   gap: 8px;
   min-width: 0;
   overflow-x: auto;
-  padding-bottom: 2px;
 }
 
 .templateCategory {
@@ -156,7 +155,8 @@
 
 .templateCategory:focus-visible {
   outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
+  /* 横向滚动区会裁剪外扩的焦点环，收进按钮后仍保持分类行高度。 */
+  outline-offset: calc(-1 * var(--focus-offset));
 }
 
 .templateGrid {

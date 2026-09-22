@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AgentAvatarProvider } from '@topos/ui/agent.js';
@@ -108,6 +108,59 @@ describe('智能体页面', () => {
     expect(screen.getByTestId('external-center')).not.toBeNull();
     expect(document.querySelector('[data-pane-action]')).toBeNull();
   });
+
+  it('插件重新启用后保持停用期间切换到的可用页签', () => {
+    const view = render(
+      <CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />,
+    );
+    fireEvent.click(paneTab('teams'));
+    view.rerender(
+      <CollaborationPane
+        service={service}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        teamEnabled={false}
+      />,
+    );
+    expect(paneTab('external').closest('[role="tab"]')?.getAttribute('aria-selected')).toBe('true');
+    view.rerender(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
+    expect(paneTab('external').closest('[role="tab"]')?.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('团队目录请求在插件停用后失败时不污染运行时页', async () => {
+    let rejectRequest: (reason: Error) => void = () => {
+      throw new Error('请求尚未开始');
+    };
+    const listAgents = vi.fn(
+      () =>
+        new Promise<AgentProfile[]>((_, reject) => {
+          rejectRequest = reject;
+        }),
+    );
+    const view = render(
+      <CollaborationPane
+        service={{ ...service, listAgents }}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+      />,
+    );
+    await waitFor(() => expect(listAgents).toHaveBeenCalledOnce());
+    view.rerender(
+      <CollaborationPane
+        service={{ ...service, listAgents }}
+        workspaceId="w1"
+        experts={[]}
+        teams={[]}
+        teamEnabled={false}
+      />,
+    );
+    await act(async () => rejectRequest(new Error('目录暂不可用')));
+    expect(screen.queryByText('目录暂不可用')).toBeNull();
+    expect(paneTab('external').closest('[role="tab"]')?.getAttribute('aria-selected')).toBe('true');
+  });
+
   it('顶栏不展示没有行为实现的搜索操作', () => {
     render(<CollaborationPane service={service} workspaceId="w1" experts={[]} teams={[]} />);
 

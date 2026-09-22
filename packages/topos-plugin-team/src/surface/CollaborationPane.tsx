@@ -1,6 +1,6 @@
 import { Alert, Button, Tabs } from 'antd';
 import { Cloud, Plus, Robot, UsersThree } from '@phosphor-icons/react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SummonRef } from '@topos/core/protocol';
 import type { AvatarRef } from '@topos/ui/agent.js';
 import type {
@@ -196,6 +196,11 @@ export function CollaborationPane(props: {
   } else if (tab === 'external' && !externalEnabled) {
     visibleTab = 'catalog';
   }
+  useEffect(() => {
+    if (tab !== visibleTab) {
+      setTab(visibleTab);
+    }
+  }, [tab, visibleTab]);
   /** 此刻开着哪一张创建表单，`undefined` 即两张都没开。 */
   const [builder, setBuilder] = useState<BuilderForm>();
   const [profiles, setProfiles] = useState<readonly AgentProfile[]>([]);
@@ -223,21 +228,41 @@ export function CollaborationPane(props: {
    * 平时只是窄到抓不着。
    */
   const [loaded, setLoaded] = useState(false);
+  const requestId = useRef(0);
   const load = useCallback(async () => {
     if (!teamEnabled) {
       return;
     }
+    const currentRequest = ++requestId.current;
     setError('');
     try {
-      setProfiles(await props.service.listAgents(props.workspaceId));
+      const nextProfiles = await props.service.listAgents(props.workspaceId);
+      if (requestId.current === currentRequest) {
+        setProfiles(nextProfiles);
+      }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      if (requestId.current === currentRequest) {
+        setError(reason instanceof Error ? reason.message : String(reason));
+      }
     } finally {
       /* 失败也算"问过了"：否则取数一错，这一档就永远空着且没有任何解释。 */
-      setLoaded(true);
+      if (requestId.current === currentRequest) {
+        setLoaded(true);
+      }
     }
   }, [props.service, props.workspaceId, teamEnabled]);
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    if (teamEnabled) {
+      void load();
+    } else {
+      setProfiles([]);
+      setError('');
+      setLoaded(false);
+    }
+    return () => {
+      requestId.current += 1;
+    };
+  }, [load, teamEnabled]);
   useEffect(() => {
     if (!teamEnabled) {
       setBuilder(undefined);
