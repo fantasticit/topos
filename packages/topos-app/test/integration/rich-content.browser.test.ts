@@ -174,6 +174,15 @@ it('HTML 文件预览的独立文档隐藏滚动条，长内容仍可滚动', as
       nestedDisplay: 'none',
       moved: true,
     });
+    const override = await document.locator('.scrollbar-override').evaluate((node) => {
+      node.scrollTop = 60;
+      return {
+        width: getComputedStyle(node).scrollbarWidth,
+        display: getComputedStyle(node, '::-webkit-scrollbar').display,
+        moved: node.scrollTop === 60,
+      };
+    });
+    expect(override).toEqual({ width: 'none', display: 'none', moved: true });
   } finally {
     await page.close();
   }

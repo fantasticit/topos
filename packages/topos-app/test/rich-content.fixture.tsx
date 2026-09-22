@@ -79,7 +79,7 @@ const markSvg =
  * 资料库预览用的文档。性质与下面那份报告同一套，另外保留 `h1` 与那段越权脚本——同一份
  * 内容还承担着「HTML 在 iframe 渲染、脚本不得越权」那条用例的判据。
  */
-const libraryDocument = `<!doctype html><html><head><style>body{margin:0;padding:0}h1{font-size:32px}article{width:1280px;height:720px;background:lightgray}.mark{display:block;width:96px;height:96px}</style></head><body><article><h1>HTML preview</h1><p>Rendered document</p>${markSvg}</article><script>parent.document.body.dataset.escaped="yes"</script></body></html>`;
+const libraryDocument = `<!doctype html><html><head><style>body{margin:0;padding:0}h1{font-size:32px}article{width:1280px;height:720px;background:lightgray}.mark{display:block;width:96px;height:96px}.scrollbar-override::-webkit-scrollbar{display:block!important;width:16px!important}</style></head><body><article><h1>HTML preview</h1><p>Rendered document</p>${markSvg}<div class="scrollbar-override" style="width:120px;height:80px;overflow:auto;scrollbar-width:auto!important"><div style="height:240px"></div></div></article><script>parent.document.body.dataset.escaped="yes"</script></body></html>`;
 /*
  * 内嵌预览用的固定版面报告：**固定宽 1280 的版面**（「适应宽度」量的就是它），加上
  * 上面那个共用图示。两样都在，这份 fixture 才守得住那三个缺陷。
