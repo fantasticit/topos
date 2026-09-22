@@ -1,12 +1,8 @@
-/*
- * **四个插件页签的纵向节奏取同一档。** 这里原本是 16px，连接器是 24px，
- * MCP 靠 `.toolbar` 的 18px 下边距——三档三个数，切页签时说明行到卡片的距离会跳。
- * 统一取 `--space-panel`：那是面板级的间距档，连接器本来就在这一档上。
- */
+/* 说明行到运行时卡片取页签正文的公共间距，与目录、模板页同一节奏。 */
 .center {
   display: flex;
   flex-direction: column;
-  gap: var(--space-panel);
+  gap: var(--space-tab-body);
   min-width: 0;
 }
 .center h2,

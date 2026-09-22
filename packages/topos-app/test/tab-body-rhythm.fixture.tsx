@@ -16,6 +16,10 @@ import { type CapabilityRow } from '@/platform/host/contracts/capability-listing
 import { type McpPort } from '@/features/mcp/model/index.js';
 import { type ConnectorPort } from '@/features/connectors/model/index.js';
 import { type ListedAsset } from '@/platform/host/contracts/asset-listings.js';
+import { ExternalAgentCenter } from '@/features/external-agent/ui/ExternalAgentCenter.js';
+import type { ExternalAgentPort } from '@/features/external-agent/model/types.js';
+import { SummonCatalogPane } from '@/features/skill-catalog/ui/SummonCatalog.js';
+import type { SummonCard } from '@/features/skill-catalog/model/summon-catalog.js';
 import { AutomationPane } from '@topos/plugin-automation/surface/ui/AutomationPane.js';
 import type { AutomationPort } from '@topos/plugin-automation/surface/application/use-automation.js';
 import { CollaborationPane } from '@topos/plugin-team/surface/CollaborationPane.js';
@@ -37,6 +41,40 @@ const skills: readonly ListedAsset[] = Array.from({ length: 6 }, (_, index) => (
   name: `skill-${String(index)}`,
   description: '一份技能的适用时机。',
 }));
+
+const agentCards: readonly SummonCard[] = [
+  {
+    kind: 'expert',
+    id: 'analyst',
+    lead: '分析师',
+    profession: '行业分析师',
+    displayName: '分析师',
+    displayDescription: '梳理资料并形成结论',
+    category: '行业咨询',
+    members: [],
+    skills: [],
+    source: 'package',
+  },
+  {
+    kind: 'expert',
+    id: 'designer',
+    lead: '设计师',
+    profession: '产品设计师',
+    displayName: '设计师',
+    displayDescription: '绘制产品方案',
+    category: '产品与设计',
+    members: [],
+    skills: [],
+    source: 'package',
+  },
+];
+
+const externalPort = {
+  list: async () => ({
+    profiles: [{ id: 'codex', name: 'Codex', provider: 'codex', command: 'codex', enabled: true }],
+    checks: [],
+  }),
+} as unknown as ExternalAgentPort;
 
 const EMPTY_TEST = { ok: true, servers: [], diagnostics: [], tools: [] };
 
@@ -191,8 +229,8 @@ createRoot(document.getElementById('root') as HTMLElement).render(
            * **Agent 那一档的正文整片由宿主递进来**（`topos-agent-modal-builders` D2），
            * 就像运行时那一档一样。不给的话那一档正文是空的，量不到任何节奏。
            */
-          agentCatalog={() => <div data-agent-catalog-slot="true">已安装的 Agent 目录</div>}
-          externalAgents={<div data-external-slot="true">运行时配置面</div>}
+          agentCatalog={() => <SummonCatalogPane cards={agentCards} query="" />}
+          externalAgents={<ExternalAgentCenter port={externalPort} />}
         />
       </div>
     </section>

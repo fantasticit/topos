@@ -261,6 +261,93 @@ afterAll(async () => {
 });
 
 describe('页签那一带的节奏', () => {
+  it('插件、模板、智能体目录和运行时的首行与首卡共用紧凑上沿', async () => {
+    const cases = [
+      {
+        pane: 'plugins',
+        tab: 0,
+        row: 'header:has([data-capability-group-title])',
+        card: '[data-connector-card]',
+      },
+      {
+        pane: 'automation',
+        tab: 1,
+        row: '[data-automation-templates] [role="tablist"]',
+        card: '[data-automation-template]',
+      },
+      { pane: 'agents', tab: 0, row: '[data-summon-categories]', card: '[data-summon-card]' },
+      {
+        pane: 'agents',
+        tab: 2,
+        row: '[data-collaboration-view="external"] section > header',
+        card: '[data-collaboration-view="external"] section > div:nth-child(2) > *',
+      },
+    ] as const;
+    const gap = rhythm[0]?.stackGap ?? Number.NaN;
+    const actual = [];
+    for (const entry of cases) {
+      await page.locator(`[data-pane="${entry.pane}"] .ant-tabs-tab`).nth(entry.tab).click();
+      await page.locator(`[data-pane="${entry.pane}"] ${entry.card}`).first().waitFor();
+      const geometry = await page.evaluate(({ pane, row, card }) => {
+        const host = document.querySelector(`[data-pane="${pane}"]`);
+        const line = host?.querySelector('.ant-tabs-nav');
+        const rowNode = host?.querySelector(row);
+        const cardNode = host?.querySelector(card);
+        if (!line || !rowNode || !cardNode) {
+          throw new Error(`${pane}: 缺少测量节点`);
+        }
+        const navBottom = line.getBoundingClientRect().bottom;
+        const rowBox = rowNode.getBoundingClientRect();
+        const cardBox = cardNode.getBoundingClientRect();
+        return {
+          first: Math.round(rowBox.top - navBottom),
+          band: Math.round(rowBox.height),
+          card: Math.round(cardBox.top - navBottom),
+        };
+      }, entry);
+      actual.push(`${entry.pane}/${entry.tab}=${JSON.stringify(geometry)}`);
+    }
+    expect(actual, actual.join(' ')).toEqual(
+      cases.map(
+        (entry) =>
+          `${entry.pane}/${entry.tab}=${JSON.stringify({ first: gap, band: gap * 2, card: gap * 4 })}`,
+      ),
+    );
+  });
+
+  it('窄窗口与减少动态效果下，分类键盘操作仍留出卡片间距', async () => {
+    await page.setViewportSize({ width: 700, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => document.documentElement.setAttribute('data-scheme', 'dark'));
+    try {
+      await page.locator('[data-pane="agents"] .ant-tabs-tab').first().click();
+      const category = page.locator('[data-pane="agents"] [data-summon-categories] button').nth(1);
+      await category.focus();
+      await category.press('Enter');
+      await expect.poll(() => category.getAttribute('aria-pressed')).toBe('true');
+      const cards = page.locator('[data-pane="agents"] [data-summon-card]');
+      await expect.poll(() => cards.count()).toBe(1);
+      const spacing = await page.evaluate(() => {
+        const row = document.querySelector('[data-pane="agents"] [data-summon-categories]');
+        const grid = row?.nextElementSibling;
+        if (!row || !grid) {
+          throw new Error('窄窗口分类或卡片缺失');
+        }
+        return {
+          measured: Math.round(
+            grid.getBoundingClientRect().top - row.getBoundingClientRect().bottom,
+          ),
+          token: Number.parseFloat(getComputedStyle(row.parentElement as Element).rowGap),
+        };
+      });
+      expect(spacing.measured).toBe(spacing.token);
+    } finally {
+      await page.evaluate(() => document.documentElement.removeAttribute('data-scheme'));
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.setViewportSize({ width: 1200, height: 900 });
+    }
+  });
+
   it('三个页面每一档的正文都是一个单列栈', () => {
     expect(rhythm.length, '一档都没量到，这条守卫等于没跑').toBeGreaterThan(9);
     expect(rhythm.filter((row) => row.columnChildren !== 1).map((row) => row.tab)).toEqual([]);

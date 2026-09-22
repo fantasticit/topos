@@ -224,7 +224,7 @@
 .catalog {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-tab-body);
 }
 
 .categoryBar {
