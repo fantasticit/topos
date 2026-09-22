@@ -11,12 +11,13 @@
  * 判据是结构：按钮在不在、上传调用带了什么、编辑器里有没有那个 chip。不断言文案。
  */
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { maxInlineUploadBytes } from '@topos/core/protocol';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { initialState } from '@/app/composition/app-state.js';
 import { uploadAsMention } from '@/features/conversation/application/composer/attachment-upload.js';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
+import { readFileBase64 } from '@/shared/lib/read-file-base64.js';
 
 afterEach(() => {
   cleanup();
@@ -40,10 +41,10 @@ function pick(name: string, text: string): File {
   return new File([text], name, { type: 'text/plain' });
 }
 
-/** 一份塞不进控制面的文件。真造几十 MB 太贵——判据本来就是 `size` 这一格。 */
+/** 无需真造几十 MB：界面层只负责把浏览器 File 交给分块上传函数。 */
 function huge(name: string): File {
   const file = pick(name, 'x');
-  Object.defineProperty(file, 'size', { value: maxInlineUploadBytes() + 1 });
+  Object.defineProperty(file, 'size', { value: 31 * 1024 * 1024 });
   return file;
 }
 
@@ -55,6 +56,62 @@ async function settle(): Promise<void> {
 }
 
 describe('输入框上传附件', () => {
+  it('上传未完成时不能发送草稿，完成后连同附件一起发送', async () => {
+    let complete: (value: { path: string }) => void = () => undefined;
+    const pending = new Promise<{ path: string }>((resolve) => {
+      complete = resolve;
+    });
+    const sent: string[] = [];
+    const user = userEvent.setup();
+    render(
+      composer({
+        onUpload: () => pending,
+        onSend: (payload: { text: string }) => sent.push(payload.text),
+      }),
+    );
+    await user.click(document.querySelector('[data-composer] [contenteditable]')!);
+    await user.keyboard('分析附件');
+    fireEvent.change(document.querySelector('[data-composer-attach-input]') as Element, {
+      target: { files: [pick('资料包.zip', '内容')] },
+    });
+    await waitFor(() => {
+      expect(document.querySelector('[data-attachment-uploading]')).not.toBeNull();
+    });
+    fireEvent.submit(document.querySelector('form')!);
+    expect(sent).toEqual([]);
+    expect(document.querySelector('[data-composer-send]')?.hasAttribute('disabled')).toBe(true);
+
+    complete({ path: 'uploads/资料包.zip' });
+    await waitFor(() => {
+      expect(document.querySelector('[data-mention-id="uploads/资料包.zip"]')).not.toBeNull();
+    });
+    fireEvent.submit(document.querySelector('form')!);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('分析附件');
+    expect(sent[0]).toContain('@file{uploads/资料包.zip|资料包.zip}');
+  });
+
+  it('上传期间显示文件状态，完成后状态退场并插入引用', async () => {
+    let complete: (value: { path: string }) => void = () => undefined;
+    const pending = new Promise<{ path: string }>((resolve) => {
+      complete = resolve;
+    });
+    render(composer({ onUpload: () => pending }));
+
+    fireEvent.change(document.querySelector('[data-composer-attach-input]') as Element, {
+      target: { files: [pick('资料包.zip', '内容')] },
+    });
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-attachment-uploading]')).not.toBeNull();
+    });
+    complete({ path: 'uploads/资料包.zip' });
+    await waitFor(() => {
+      expect(document.querySelector('[data-attachment-uploading]')).toBeNull();
+      expect(document.querySelector('[data-mention-id="uploads/资料包.zip"]')).not.toBeNull();
+    });
+  });
+
   it('宿主给了上传能力才摆按钮', () => {
     const { unmount } = render(composer({}));
     expect(document.querySelector('[data-composer-attach]')).toBeNull();
@@ -65,12 +122,12 @@ describe('输入框上传附件', () => {
   });
 
   it('选中文件后上传，并把返回的路径插成 chip', async () => {
-    const asked: Array<{ name: string; bytes: string }> = [];
+    const asked: File[] = [];
     render(
       composer({
-        onUpload: async (name: string, bytes: string) => {
-          asked.push({ name, bytes });
-          return { path: `uploads/${name}` };
+        onUpload: async (file: File) => {
+          asked.push(file);
+          return { path: `uploads/${file.name}` };
         },
       }),
     );
@@ -82,8 +139,9 @@ describe('输入框上传附件', () => {
       expect(asked).toHaveLength(1);
     });
     expect(asked[0]?.name).toBe('报告.txt');
-    // 内容按 base64 交给宿主：控制面是 JSON，塞不下裸字节。
-    expect(Buffer.from(asked[0]?.bytes ?? '', 'base64').toString('utf8')).toBe('正文');
+    expect(Buffer.from((await readFileBase64(asked[0]!)) ?? '', 'base64').toString('utf8')).toBe(
+      '正文',
+    );
 
     await waitFor(() => {
       expect(
@@ -96,9 +154,9 @@ describe('输入框上传附件', () => {
     const seen: string[] = [];
     render(
       composer({
-        onUpload: async (name: string) => {
-          seen.push(name);
-          return { path: `uploads/${name}` };
+        onUpload: async (file: File) => {
+          seen.push(file.name);
+          return { path: `uploads/${file.name}` };
         },
       }),
     );
@@ -247,15 +305,11 @@ describe('桌面端走原生对话框拿路径', () => {
 });
 
 /**
- * **网页回退那条有天花板，撞上去的代价是整个界面掉线甚至崩掉。**
- *
- * 判据是**根本没读**，不是"发了被拒"：`readAsDataURL` 一旦调用，那几百 MB 就已经
- * 进过一次内存了。与 `skill-install-pane.test.tsx` 里技能包那条同一条裁决。
+ * 网页文件框交出 File，后续由同一个分块上传函数处理。
  */
-describe('网页回退那条的上传上限', () => {
-  it('超限的文件不读也不发，并且把话说出来', async () => {
-    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL');
-    const upload = vi.fn();
+describe('网页回退仍交给分块上传', () => {
+  it('超过旧上限的文件交给上传回调，并插入返回的引用', async () => {
+    const upload = vi.fn(async (file: File) => ({ path: `uploads/${file.name}` }));
     render(composer({ onUpload: upload }));
 
     fireEvent.change(document.querySelector('[data-composer-attach-input]') as Element, {
@@ -263,19 +317,20 @@ describe('网页回退那条的上传上限', () => {
     });
 
     await waitFor(() => {
-      expect(document.querySelector('[data-attach-refused]')).not.toBeNull();
+      expect(document.querySelector('[data-mention-id="uploads/巨大.bin"]')).not.toBeNull();
     });
-    expect(read).not.toHaveBeenCalled();
-    expect(upload).not.toHaveBeenCalled();
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls[0]?.[0].size).toBe(31 * 1024 * 1024);
+    expect(document.querySelector('[data-attach-refused]')).toBeNull();
   });
 
-  it('一次选多份时，超限那份被拦下不影响其余的', async () => {
+  it('一次选多份时，大文件与小文件均可上传', async () => {
     const seen: string[] = [];
     render(
       composer({
-        onUpload: async (name: string) => {
-          seen.push(name);
-          return { path: `uploads/${name}` };
+        onUpload: async (file: File) => {
+          seen.push(file.name);
+          return { path: `uploads/${file.name}` };
         },
       }),
     );
@@ -285,9 +340,9 @@ describe('网页回退那条的上传上限', () => {
     });
 
     await waitFor(() => {
-      expect(seen).toEqual(['小的.txt']);
+      expect(seen).toEqual(['巨大.bin', '小的.txt']);
     });
-    expect(document.querySelector('[data-attach-refused]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-mention-kind="file"]')).toHaveLength(2);
   });
 });
 
@@ -298,17 +353,13 @@ describe('网页回退那条的上传上限', () => {
  * 剥掉）。用原名当标签的话，用户在芯片、消息、盘上会看到三个不一样的名字，一个正确的
  * 都没有——而他下次打开 `@` 看到的是自己没起过的那个。
  *
- * 合并两条分支时这两条跟着 `uploadAsMention` 的签名一起换了形：它现在收第三个入参
- * （回退路径要按 `nativePicker` 决定超限时说哪句话），回的是 `AttachOutcome` 信封而
- * 不是裸 mention。**断言的事实一个字没改**——改的只是从哪儿把它取出来。
+ * `uploadAsMention` 回的是 `AttachOutcome` 信封，引用名取宿主真实落点。
  */
 describe('芯片上的名字跟着落盘名走', () => {
   it('宿主改了名字时，芯片写的是改后那个，不是用户挑的那个', async () => {
-    const outcome = await uploadAsMention(
-      pick('设计稿{终版}.png', 'x'),
-      async () => ({ path: 'uploads/设计稿_终版_.png' }),
-      { nativePicker: false },
-    );
+    const outcome = await uploadAsMention(pick('设计稿{终版}.png', 'x'), async () => ({
+      path: 'uploads/设计稿_终版_.png',
+    }));
 
     expect(outcome).toEqual({
       kind: 'attached',
@@ -317,11 +368,9 @@ describe('芯片上的名字跟着落盘名走', () => {
   });
 
   it('落在子目录里时只取最后一段当名字', async () => {
-    const outcome = await uploadAsMention(
-      pick('封面.png', 'x'),
-      async () => ({ path: 'uploads/照片/封面.png' }),
-      { nativePicker: false },
-    );
+    const outcome = await uploadAsMention(pick('封面.png', 'x'), async () => ({
+      path: 'uploads/照片/封面.png',
+    }));
 
     expect(outcome.kind === 'attached' ? outcome.mention.label : undefined).toBe('封面.png');
   });

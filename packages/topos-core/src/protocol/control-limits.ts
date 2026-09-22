@@ -27,6 +27,9 @@
  */
 export const MAX_CONTROL_MESSAGE_BYTES = 32 * 1024 * 1024;
 
+/** 浏览器附件按块走控制面；每块远小于单消息上限，内存峰值不随文件总量增长。 */
+export const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024;
+
 /**
  * 一份文件**内联**塞进控制面时，最大能有多少字节。
  *
@@ -34,8 +37,8 @@ export const MAX_CONTROL_MESSAGE_BYTES = 32 * 1024 * 1024;
  * 参数名与引号。留 4 KB 给那层信封——它实际只有几百字节，宽出来的部分不值得
  * 精算，而算窄了的后果是断连。
  *
- * **这是回退路径的天花板，不是产品上限**：桌面端走的是路径（`pick_file`），
- * 与包多大无关。撞上这个数说明这次是在网页里跑。
+ * **这个数仍用于技能包内联安装，不是附件产品上限**。附件上传已按块传输，
+ * 桌面端系统文件选择器继续走路径（`pick_file`）。
  */
 export function maxInlineUploadBytes(): number {
   return Math.floor(((MAX_CONTROL_MESSAGE_BYTES - 4096) * 3) / 4);

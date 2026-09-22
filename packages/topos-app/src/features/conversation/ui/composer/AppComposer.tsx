@@ -68,7 +68,6 @@ import {
   type TeamAgentChoice,
   type WorkspaceFilesHint,
 } from '@/features/workspaces/index.js';
-import { nativeFilePickerAvailable } from '@/platform/desktop/pick-upload.js';
 import { type ListedModel } from '@/platform/host/contracts/model-listings.js';
 import { type PendingRequest } from '@/platform/host/contracts/pending-request.js';
 import { cx } from '@/shared/lib/cx.js';
@@ -88,13 +87,12 @@ import {
  * 为什么非摆不可：什么都不说的话，用户看到的是"选了文件、没有芯片、没有报错"
  * ——他会再点一次，然后再一次。
  *
- * 两种来源共用这一处：界面自己按大小拦下的（`oversizeUploadMessage` 按环境分两种
- * 写法），以及**宿主拒绝时它给的那句**（挑中的不是普通文件、文件被挪走、落点撞车
- * ——见 `uploads.ts`）。后者原样透传，不在这里改写：那句话是宿主专门写给用户的，
+ * 宿主拒绝时给出的原因（文件无法读取、落点撞车、分块中断等）在这里展示。
+ * 消息原样透传，不在这里改写：那句话是宿主专门写给用户的，
  * 换成一句通用话等于把唯一有用的部分删掉（`SkillInstaller` 同一条裁决）。
  *
- * **不随下一次成功自动收走**：先粘一份超限的、再传一份小的，那条警告仍然挂着——
- * 因为它说的那件事仍然为真（那份大的确实没传上）。它可关闭，用户读完自己收。
+ * **不随下一次成功自动收走**：前一份失败后再传成功，那条警告仍然挂着，
+ * 因为前一份确实没传上。用户读完可自行关闭。
  *
  * **可关掉**：读完了就该能收走，否则它一直挡在输入框上方。
  */
@@ -271,8 +269,8 @@ function SendRefusal({ message }: { message: string | undefined }) {
   return message === undefined ? null : <Alert type="warning" showIcon title={message} />;
 }
 
-function sendDisabled(stops: boolean, reason: string | undefined): boolean {
-  return !stops && reason !== undefined;
+function sendDisabled(stops: boolean, reason: string | undefined, uploading: boolean): boolean {
+  return !stops && (reason !== undefined || uploading);
 }
 
 function HiddenInExternalSession(props: {
@@ -300,6 +298,17 @@ function OptionalSummonChip(props: { external: boolean; summon: SummonPort | und
 /** Esc 关闭的候选只在光标前内容改变后重新打开。 */
 function activeFileNeedle(cursorText: string, dismissedAt: string | undefined) {
   return cursorText === dismissedAt ? undefined : fileNeedle(cursorText);
+}
+
+function AttachmentUploadStatus(props: { readonly names: readonly string[] }) {
+  if (props.names.length === 0) {
+    return null;
+  }
+  return (
+    <div className={styles.uploading} role="status" data-attachment-uploading="">
+      正在上传「{props.names[0]}」
+    </div>
+  );
 }
 
 export function AppComposer(props: {
@@ -436,6 +445,7 @@ export function AppComposer(props: {
    * 要说的"。
    */
   const [attachRefusal, setAttachRefusal] = useState('');
+  const [uploadingNames, setUploadingNames] = useState<string[]>([]);
   const [slashActive, setSlashActive] = useState(0);
   const [fileActive, setFileActive] = useState(0);
   const needle = externalSession ? undefined : slashNeedle(cursorText);
@@ -569,25 +579,32 @@ export function AppComposer(props: {
    * 没有上传能力（`onUpload` 没给）时**根本不往下传这个回调**，于是编辑器那边不拦粘贴
    * ——拦下来却没处可上传，用户会以为粘上了。
    *
-   * **这一条与回形针那个按钮一样受上限约束**，且拦在读内容之前：拖一份 200 MB 的
-   * 文件进输入框走的正是这里，而它同样会把整份内容读成 base64 塞进单帧 JSON-RPC。
-   * 只在按钮那一侧拦是拦不住的——那是两条入口。
+   * **这一条与回形针那个按钮共用分块上传**：拖入大文件时也不一次读取整份内容。
    */
   const takePastedFiles = (files: readonly File[]): void => {
     const upload = props.onUpload;
     if (upload === undefined) {
       return;
     }
-    const nativePicker = nativeFilePickerAvailable(window);
     void (async () => {
       for (const file of files) {
-        settleAttach(
-          await uploadAsMention(file, upload, { nativePicker }),
-          placeMention,
-          setAttachRefusal,
-        );
+        const finish = trackUpload(file.name);
+        try {
+          settleAttach(await uploadAsMention(file, upload), placeMention, setAttachRefusal);
+        } finally {
+          finish();
+        }
       }
     })();
+  };
+  const trackUpload = (name: string): (() => void) => {
+    setUploadingNames((current) => [...current, name]);
+    return () => {
+      setUploadingNames((current) => {
+        const index = current.indexOf(name);
+        return index === -1 ? current : current.filter((_, at) => at !== index);
+      });
+    };
   };
   const placeMention = (mention: Mention) => {
     const editor = editorRef.current;
@@ -809,7 +826,7 @@ export function AppComposer(props: {
               editorRef.current?.setText(submission.text);
               return;
             }
-            if (blocked !== undefined) {
+            if (sendDisabled(false, blocked, uploadingNames.length > 0)) {
               return;
             }
             props.onSend?.(
@@ -901,6 +918,7 @@ export function AppComposer(props: {
                   }}
                 />
               </div>
+              <AttachmentUploadStatus names={uploadingNames} />
               <div className={styles.toolbar}>
                 <div className={styles.toolbarLeft} data-composer-tools="left">
                   <HiddenInExternalSession external={externalSession}>
@@ -912,6 +930,7 @@ export function AppComposer(props: {
                             upload={props.onUpload}
                             uploadPath={props.onUploadPath}
                             onRefused={setAttachRefusal}
+                            onUploadStatus={trackUpload}
                             onAttached={(mention) => {
                               placeMention(mention);
                               close();
@@ -936,6 +955,7 @@ export function AppComposer(props: {
                       upload={props.onUpload}
                       uploadPath={props.onUploadPath}
                       onRefused={setAttachRefusal}
+                      onUploadStatus={trackUpload}
                       onAttached={placeMention}
                     />
                   )}
@@ -992,7 +1012,7 @@ export function AppComposer(props: {
                      * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
                      */
                     busy={stopsInsteadOfSends}
-                    disabled={sendDisabled(stopsInsteadOfSends, blocked)}
+                    disabled={sendDisabled(stopsInsteadOfSends, blocked, uploadingNames.length > 0)}
                     sendShortcut={composerSendShortcut}
                     onStop={() => {
                       props.onStop?.();

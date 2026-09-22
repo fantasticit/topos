@@ -1,11 +1,9 @@
 import {
-  oversizeUploadMessage,
   type AttachOutcome,
   type UploadFile,
   type UploadFilePath,
   type UploadedFile,
 } from '@/features/conversation/model/composer/attachments.js';
-import { readFileBase64 } from '@/shared/lib/read-file-base64.js';
 
 /**
  * 上传一份文件的**内容**，成了就给出该插进消息的那个 mention。
@@ -13,29 +11,16 @@ import { readFileBase64 } from '@/shared/lib/read-file-base64.js';
  * **复用 `file` 这一类**：附件不是第四种东西，它就是工作区里的一份文件，只不过来路
  * 是用户。另造一类的代价是提交、历史 hydrate、投影三处都要各认一遍。
  *
- * 上限那道闸在这里、在 `readFileBase64` **之前**——粘贴、拖放、网页文件框三条入口
- * 都从这里过，闸摆在这一层就是三条各摆一道，且不可能有一条漏掉。
+ * 粘贴、拖放、网页文件框三条入口都从这里过，统一使用分块上传。
  */
-export async function uploadAsMention(
-  file: File,
-  upload: UploadFile,
-  options: { readonly nativePicker: boolean },
-): Promise<AttachOutcome> {
-  const refused = oversizeUploadMessage(file.name, file.size, options.nativePicker);
-  if (refused !== undefined) {
-    return { kind: 'refused', message: refused };
-  }
-  const bytes = await readFileBase64(file);
-  if (bytes === undefined) {
-    return { kind: 'failed' };
-  }
-  return handedTo(async () => upload(file.name, bytes));
+export async function uploadAsMention(file: File, upload: UploadFile): Promise<AttachOutcome> {
+  return handedTo(async () => upload(file));
 }
 
 /**
  * 把一条**本机路径**交给宿主，成了就给出该插进消息的那个 mention。
  *
- * 没有上限：这条路上内容根本不经过渲染层，也不经过控制面的那一帧。
+ * 这条路上内容根本不经过渲染层，也不经过控制面的分块消息。
  * 芯片上写的是**宿主落盘后**那个名字（见 `savedNameOf`），不是用户挑的那条路径的
  * 最后一段——两者会因为同名加后缀或字符消毒而不同，而屏幕上只该出现盘上真有的那个。
  */

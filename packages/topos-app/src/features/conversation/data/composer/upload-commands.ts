@@ -5,10 +5,9 @@
  *
  *  - `uploadFilePath` 交的是一条本机路径，宿主自己去读。桌面端有原生文件对话框时
  *    走这条，内容一个字节都不经过渲染层，与文件多大无关。
- *  - `uploadFile` 交的是内容（base64）。这是**没有原生对话框时的回退**（网页、
- *    开发服），以及粘贴与拖放——那两条拿到的本来就是 `File`，说不出自己在盘上的
- *    位置。控制面是 JSON-RPC，塞不下裸字节，所以只能编码；也因此**有天花板**
- *    （`maxInlineUploadBytes()`，界面在读内容之前就按 `size` 拦，见 `attachments.ts`）。
+ *  - `uploadFile` 分块交内容。这是**没有原生对话框时的回退**（网页、开发服），
+ *    以及粘贴与拖放——那两条拿到的本来就是 `File`，说不出自己在盘上的位置。
+ *    每块编码后单独发送，整份文件不受控制面单消息大小约束。
  *
  * **落点两条都由宿主定**：名字里可以有 `../`，而"往哪写"从来不是渲染层说得出的事。
  * 回来的相对路径直接进消息里的芯片——模型据此拿到精确指向。
@@ -16,25 +15,55 @@
  * **单独一份文件而不是继续摞在 `host-commands.ts` 里**：那个文件顶着 500 行的上限，
  * 而这两条本来就是一件事的两半，共用同一份回执解读。
  */
+import { UPLOAD_CHUNK_BYTES } from '@topos/core/protocol';
+
+import { readFileBase64 } from '@/shared/lib/read-file-base64.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 /** 把一份文件的内容交给宿主。 */
 export async function uploadFile(
   bridge: HostBridge,
-  name: string,
-  base64Bytes: string,
+  file: File,
   workspaceId: string,
 ): Promise<{ path: string } | undefined> {
-  return savedPathOf(
-    await bridge.call('workspace.upload', { name, bytes: base64Bytes, workspaceId }),
-  );
+  const started = await bridge.call('workspace.upload.begin', {
+    name: file.name,
+    size: file.size,
+    workspaceId,
+  });
+  const uploadId = uploadIdOf(started);
+  if (uploadId === undefined) {
+    throw new Error('无法开始上传附件，请重试。');
+  }
+  try {
+    let index = 0;
+    for (let offset = 0; offset < file.size; offset += UPLOAD_CHUNK_BYTES) {
+      const bytes = await readFileBase64(file.slice(offset, offset + UPLOAD_CHUNK_BYTES));
+      if (bytes === undefined) {
+        throw new Error('无法读取附件，请重新选择文件。');
+      }
+      await bridge.call('workspace.upload.append', { uploadId, index, bytes });
+      index += 1;
+    }
+    return savedPathOf(await bridge.call('workspace.upload.finish', { uploadId }));
+  } catch (error) {
+    await bridge.call('workspace.upload.abort', { uploadId }).catch(() => undefined);
+    throw error;
+  }
+}
+
+function uploadIdOf(reply: unknown): string | undefined {
+  if (typeof reply !== 'object' || reply === null) {
+    return undefined;
+  }
+  const uploadId = (reply as { uploadId?: unknown }).uploadId;
+  return typeof uploadId === 'string' && uploadId !== '' ? uploadId : undefined;
 }
 
 /**
  * 把用户在**系统文件对话框**里挑的那条路径交给宿主，由它自己去读。
  *
- * 一份 200 MiB 的附件走内容那条会把 webview 主线程同步卡住接近一秒或更久（`JSON.stringify`
- * 一次几百 MB 的字符串）、内存撑到被系统杀掉——那正是这条存在的全部理由。
+ * 原生路径无需经过渲染层读取或编码，优先使用它可省去分块传输。
  *
  * 交的是"读哪一份"，不是"写到哪儿去"：落点仍旧由宿主算。
  */

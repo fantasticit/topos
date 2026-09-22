@@ -7,6 +7,7 @@ import {
 } from './external-agent-test-targets.mjs';
 import { WIKI_TEST_TARGETS } from './affected-test-targets-wiki.mjs';
 import { WORKSPACE_FILE_BROWSER_TEST_TARGETS } from './workspace-file-browser-test-targets.mjs';
+import { UPLOAD_TEST_TARGETS } from './affected-test-targets-upload.mjs';
 import { APP_MANAGEMENT_TARGETS } from './app-management-test-targets.mjs';
 import { APP_MODULE_FULL_COVERAGE, APP_MODULE_TARGETS } from './app-module-test-targets.mjs';
 /**
@@ -318,10 +319,7 @@ export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
     'packages/topos-app/src/platform/desktop/pick-archive.ts',
     ['test/platform/desktop/pick-archive.test.ts', 'test/integration/skill-install-pane.test.tsx'],
   ],
-  [
-    'packages/topos-app/src/features/conversation/data/composer/upload-commands.ts',
-    ['test/integration/composer-attach-wire.test.tsx', 'test/integration/host-actions.test.ts'],
-  ],
+  ...UPLOAD_TEST_TARGETS,
   [
     'packages/topos-app/src/app/composition/host-actions.ts',
     [

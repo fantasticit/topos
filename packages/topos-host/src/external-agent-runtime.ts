@@ -53,6 +53,13 @@ export async function closeExternalRuntime(host: ToposHost): Promise<void> {
   await runtimes.get(host)?.close();
 }
 
+/** 同步销毁宿主时启动外部运行器清理，并保留失败日志。 */
+export function disposeExternalRuntime(host: ToposHost): void {
+  void closeExternalRuntime(host).catch((error) =>
+    process.stderr.write(`外部运行器清理失败：${String(error)}\n`),
+  );
+}
+
 /**
  * **团队成员那条路的执行通道**：派一次外部任务，等它收场，把结论交回去。
  *

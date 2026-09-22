@@ -48,13 +48,14 @@ export function ComposerAttach(props: {
    */
   uploadPath: UploadFilePath | undefined;
   onAttached: (mention: Mention) => void;
-  /** 界面自己拦下来的那种失败（超限）。调用方负责摆出来，别在这里静默吞掉。 */
+  onUploadStatus?: ((name: string) => () => void) | undefined;
+  /** 上传失败时宿主给的原因。调用方负责摆出来。 */
   onRefused?: ((message: string) => void) | undefined;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  /** 逐个跑、逐个落。**一份的结局不影响下一份**：某份超限不该把其余的一起拖掉。 */
+  /** 逐个跑、逐个落。**一份的结局不影响下一份**。 */
   const runAll = async (jobs: readonly (() => Promise<AttachOutcome>)[]): Promise<void> => {
     setBusy(true);
     try {
@@ -81,7 +82,14 @@ export function ComposerAttach(props: {
      * 得通"，那件事这一次尝试已经回答过了。
      */
     await runAll(
-      [...files].map((file) => () => uploadAsMention(file, props.upload, { nativePicker: false })),
+      [...files].map((file) => async () => {
+        const finish = props.onUploadStatus?.(file.name);
+        try {
+          return await uploadAsMention(file, props.upload);
+        } finally {
+          finish?.();
+        }
+      }),
     );
     // 同一份文件连传两次要能触发第二次 change：不清值的话浏览器认为没变化。
     if (inputRef.current !== null) {
@@ -103,7 +111,18 @@ export function ComposerAttach(props: {
       inputRef.current?.click();
       return;
     }
-    await runAll(picked.paths.map((source) => () => uploadPathAsMention(source, uploadPath)));
+    await runAll(
+      picked.paths.map((source) => async () => {
+        const finish = props.onUploadStatus?.(
+          source.replaceAll('\\', '/').split('/').pop() ?? source,
+        );
+        try {
+          return await uploadPathAsMention(source, uploadPath);
+        } finally {
+          finish?.();
+        }
+      }),
+    );
   };
 
   return (
