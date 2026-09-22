@@ -9,7 +9,7 @@ import { TEST_ALIAS } from '@/../vitest.alias.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-it('应用自有滚动区只随平台和主题切换外观，两个方向仍可滚动', async () => {
+it('仅主对话显示滚动条，其他区域隐藏滑块但两个方向仍可滚动', async () => {
   const server = await createServer({
     root,
     configFile: false,
@@ -34,8 +34,10 @@ it('应用自有滚动区只随平台和主题切换外观，两个方向仍可�
               name: node.dataset['scrollProbe'],
               width: getComputedStyle(node, '::-webkit-scrollbar').width,
               height: getComputedStyle(node, '::-webkit-scrollbar').height,
+              display: getComputedStyle(node, '::-webkit-scrollbar').display,
               thumb: getComputedStyle(node, '::-webkit-scrollbar-thumb').backgroundColor,
               localWidth: getComputedStyle(node).scrollbarWidth,
+              gutter: getComputedStyle(node).scrollbarGutter,
               top: node.scrollTop,
               left: node.scrollLeft,
             };
@@ -50,19 +52,23 @@ it('应用自有滚动区只随平台和主题切换外观，两个方向仍可�
     const nativeDark = await read('native', 'dark');
     await page.setViewportSize({ width: 500, height: 700 });
     const narrow = await read('styled', 'light');
-    expect(styledLight.length).toBe(7);
-    expect(new Set(styledLight.map((sample) => `${sample.width}/${sample.height}`)).size).toBe(1);
+    expect(styledLight.length).toBe(8);
     expect(styledLight.every((sample) => sample.top === 40 && sample.left === 40)).toBe(true);
-    expect(styledLight.map((sample) => sample.thumb)).toEqual(
-      styledLight.map(() => styledLight[0]?.thumb),
-    );
-    expect(styledDark[0]?.thumb).not.toBe(styledLight[0]?.thumb);
-    expect(native.every((sample) => sample.localWidth === 'auto')).toBe(true);
-    expect(native.every((sample) => sample.width !== styledLight[0]?.width)).toBe(true);
-    expect(nativeDark.every((sample) => sample.localWidth === 'auto')).toBe(true);
-    expect(nativeDark.every((sample) => sample.width !== styledLight[0]?.width)).toBe(true);
+    const transcript = (samples: typeof styledLight) =>
+      samples.find((sample) => sample.name === 'transcript');
+    const secondary = (samples: typeof styledLight) =>
+      samples.filter((sample) => sample.name !== 'transcript');
+    expect(transcript(styledLight)?.localWidth).toBe('auto');
+    expect(transcript(styledLight)?.display).not.toBe('none');
+    expect(transcript(styledDark)?.thumb).not.toBe(transcript(styledLight)?.thumb);
+    expect(transcript(native)?.localWidth).toBe('auto');
+    expect(transcript(nativeDark)?.localWidth).toBe('auto');
+    for (const samples of [styledLight, styledDark, native, nativeDark, narrow]) {
+      expect(secondary(samples).every((sample) => sample.localWidth === 'none')).toBe(true);
+      expect(secondary(samples).every((sample) => sample.display === 'none')).toBe(true);
+      expect(secondary(samples).every((sample) => sample.gutter === 'auto')).toBe(true);
+    }
     expect(narrow.every((sample) => sample.top === 40 && sample.left === 40)).toBe(true);
-    expect(narrow.map((sample) => sample.width)).toEqual(styledLight.map((sample) => sample.width));
     const keyboardTarget = page.locator('[data-scroll-probe="queue"]');
     await keyboardTarget.evaluate((node) => node.scrollTo({ top: 0, left: 0 }));
     await keyboardTarget.focus();
@@ -70,11 +76,10 @@ it('应用自有滚动区只随平台和主题切换外观，两个方向仍可�
     await page.keyboard.press('ArrowRight');
     await expect.poll(() => keyboardTarget.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
     await expect.poll(() => keyboardTarget.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+    await keyboardTarget.evaluate((node) => node.scrollTo({ top: 0, left: 0 }));
     await keyboardTarget.hover();
-    const hoverThumb = await keyboardTarget.evaluate(
-      (node) => getComputedStyle(node, '::-webkit-scrollbar-thumb').backgroundColor,
-    );
-    expect(hoverThumb).not.toBe(styledLight.find((sample) => sample.name === 'queue')?.thumb);
+    await page.mouse.wheel(0, 160);
+    await expect.poll(() => keyboardTarget.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
   } finally {
     await browser.close();
     await server.close();

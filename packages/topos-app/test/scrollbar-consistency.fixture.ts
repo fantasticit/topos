@@ -9,6 +9,7 @@ import '@/shared/theme/antd-modal.css';
 
 const root = document.getElementById('root') as HTMLElement;
 const samples = [
+  ['transcript', '主对话正文', ''],
   ['page', '页面正文', ''],
   ['queue', '对话排队列表', queue.list],
   ['automation', '定时任务分类', automation.templateCategories],
@@ -28,6 +29,9 @@ for (const [id, label, className] of samples) {
   const scroll = document.createElement('div');
   scroll.className = className ?? '';
   scroll.dataset['scrollProbe'] = id;
+  if (id === 'transcript') {
+    scroll.dataset['primaryScrollRegion'] = 'true';
+  }
   scroll.tabIndex = 0;
   scroll.style.cssText = 'display:block;width:100%;height:100px;overflow:auto;';
   const content = document.createElement('div');

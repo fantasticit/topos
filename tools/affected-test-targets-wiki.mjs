@@ -44,11 +44,21 @@ export const WIKI_TEST_TARGETS = [
   ],
   ['packages/topos-app/gallery/wiki-preview.tsx', ['test/features/wiki/ui/wiki-pane.test.tsx']],
   ['packages/topos-app/wiki-preview.html', ['test/features/wiki/ui/wiki-pane.test.tsx']],
+  [
+    'packages/topos-app/src/features/library/ui/HtmlPreview.tsx',
+    [
+      'test/features/library/ui/html-preview.test.tsx',
+      'test/integration/rich-content.browser.test.ts',
+      'test/integration/wiki-wire.test.tsx',
+      'test/integration/library-preview-disclosure.test.tsx',
+      'test/integration/library-batch.test.tsx',
+      'test/features/library/ui/library-task.test.tsx',
+    ],
+  ],
   ...[
     'features/wiki/ui/WikiImage.tsx',
     'features/wiki/ui/wiki-media.module.css',
     'features/library/ui/LibraryPreviewBody.tsx',
-    'features/library/ui/HtmlPreview.tsx',
     'features/library/ui/html-preview.module.css',
     'features/library/ui/use-library-selection.tsx',
     'shared/ui/ZoomableImage.tsx',

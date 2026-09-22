@@ -144,6 +144,41 @@ it('资料库操作垂直居中，点击图片打开预览，HTML 在 iframe 渲
   }
 });
 
+it('HTML 文件预览的独立文档隐藏滚动条，长内容仍可滚动', async () => {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 700 } });
+  try {
+    await page.goto(`${baseUrl}test/rich-content.html?surface=library`, { timeout: 15000 });
+    await page.locator('[data-library-id="1"]').click();
+    const document = page.frameLocator('iframe[title="HTML 预览"]').locator('html');
+    await document.waitFor();
+    const state = await document.evaluate((root) => {
+      const nested = root.ownerDocument.createElement('div');
+      nested.style.cssText = 'width:120px;height:80px;overflow:auto';
+      const content = root.ownerDocument.createElement('div');
+      content.style.height = '240px';
+      nested.append(content);
+      root.ownerDocument.body.append(nested);
+      nested.scrollTop = 60;
+      return {
+        rootWidth: getComputedStyle(root).scrollbarWidth,
+        rootDisplay: getComputedStyle(root, '::-webkit-scrollbar').display,
+        nestedWidth: getComputedStyle(nested).scrollbarWidth,
+        nestedDisplay: getComputedStyle(nested, '::-webkit-scrollbar').display,
+        moved: nested.scrollTop === 60,
+      };
+    });
+    expect(state).toEqual({
+      rootWidth: 'none',
+      rootDisplay: 'none',
+      nestedWidth: 'none',
+      nestedDisplay: 'none',
+      moved: true,
+    });
+  } finally {
+    await page.close();
+  }
+});
+
 it('工作区与权限在附件右侧的输入框操作栏内，窄屏仍可用', async () => {
   for (const width of [1000, 400]) {
     const page = await browser.newPage({ viewport: { width, height: 750 } });

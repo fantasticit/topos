@@ -494,8 +494,4 @@ export const APP_MODULE_TARGETS = [
   ],
 
   ['packages/topos-app/src/shared/ui/markdown.css', ['test/shared/ui/markdown-link.test.tsx']],
-  [
-    'packages/topos-app/src/shared/theme/native-chrome.css',
-    ['test/integration/native-chrome-css.test.ts'],
-  ],
 ];

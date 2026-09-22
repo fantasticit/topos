@@ -15,6 +15,13 @@ import { type TranscriptState } from '@/features/conversation/model/transcript/t
 afterEach(cleanup);
 
 describe('跳到最新', () => {
+  it('主对话的真实滚动容器保留可见滚动条标记', () => {
+    renderTranscript();
+    const pane = document.querySelector('[data-scroll-pane]');
+    expect(pane?.getAttribute('data-primary-scroll-region')).toBe('true');
+    expect(document.querySelectorAll('[data-primary-scroll-region]')).toHaveLength(1);
+  });
+
   it('贴底时不展示跳转按钮', () => {
     renderTranscript();
     expect(document.querySelector('[data-scroll-latest]')).toBeNull();

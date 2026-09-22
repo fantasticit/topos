@@ -4,10 +4,8 @@
  * 「好不好看」要眼睛看，无头环境里做不到；这里只管两件静态约束：
  * 而且一旦破掉就会在某个平台上悄悄坏掉的事：
  *
- *  1. **自绘滚动条必须被 `data-scrollbar='styled'` 圈住。** 少了这层限定，
- *     macOS 的 WKWebView 会从 overlay 滚动条（不占布局、静止时收起）切回经典滚动条——
- *     那是把原生的那套顶掉，方向正好反了。属性没写上去时也必须不匹配：JS 还没跑完
- *     的那一帧应该停在系统那套，而不是先画上再说。
+ *  1. **自绘滑块只在 styled 模式；隐藏规则只针对非主对话区域。** macOS 主对话
+ *     继续使用 WKWebView 原生 overlay 滚动条，其余区域不展示滑块。
  *
  *  2. **这份文件里一个色值字面量都不许有。** 滚动条颜色全部从 `--foreground` 派生，
  *     亮 / 暗两套才会自动都成立。抄一个 hex 进来，暗色下就会剩一条看不见的滑块——
@@ -47,12 +45,18 @@ function scrollbarSelectors(css: string): readonly string[] {
     .filter((one) => one !== '');
 }
 
-describe('自绘滚动条只在该自绘的那一侧生效', () => {
-  it('每一条 ::-webkit-scrollbar 规则都被 data-scrollbar=styled 圈住', () => {
+describe('主对话保留原平台滚动条，其余区域只隐藏滑块', () => {
+  it('自绘规则被 styled 圈住，隐藏规则排除主对话', () => {
     const selectors = scrollbarSelectors(chrome);
 
     expect(selectors.length).toBeGreaterThan(0);
-    expect(selectors.filter((one) => !one.includes("[data-scrollbar='styled']"))).toEqual([]);
+    expect(
+      selectors.filter(
+        (one) =>
+          !one.includes("[data-scrollbar='styled']") &&
+          !one.includes(':not([data-primary-scroll-region])'),
+      ),
+    ).toEqual([]);
   });
 
   it('滚动条样式只写在这一份文件里，别处不许再抄一套', () => {
