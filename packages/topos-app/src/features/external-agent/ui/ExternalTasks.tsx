@@ -14,10 +14,11 @@ export function ExternalTasks(props: {
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  if (!props.tasks.length && !props.port.scopeId) {
+  const currentTasks = props.tasks.filter((task) => task.ownerSessionId === props.sessionId);
+  if (!currentTasks.length) {
     return null;
   }
-  const active = props.tasks.filter((task) =>
+  const active = currentTasks.filter((task) =>
     ['running', 'queued', 'awaiting-authorization'].includes(task.status),
   ).length;
   const online = (props.connected ?? props.port.connected?.()) !== false;
