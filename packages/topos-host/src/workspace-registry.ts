@@ -23,15 +23,30 @@ export async function listVisibleWorkspaces(host: ToposHost): Promise<readonly L
   const hidden = new Set(
     config.workspaces.filter((entry) => entry.hidden === true).map((entry) => entry.id),
   );
-  const rows: ListedWorkspace[] = [];
+  const rows: { listing: ListedWorkspace; createdAt: number }[] = [];
   for (const id of await listWorkspaceIds(host.process, host.userId)) {
     if (hidden.has(id)) {
       continue;
     }
     const workspace = await host.workspaceOf(id);
-    rows.push({ id, name: visible.get(id)?.name ?? workspace.manifest.name });
+    const parsed = Date.parse(workspace.manifest.createdAt);
+    rows.push({
+      listing: { id, name: visible.get(id)?.name ?? workspace.manifest.name },
+      // 旧清单若有不可解析的时间，稳定排在有效日期之后。
+      createdAt: Number.isFinite(parsed) ? parsed : Number.MIN_SAFE_INTEGER,
+    });
   }
-  return rows;
+  rows.sort((left, right) => {
+    const byCreation = right.createdAt - left.createdAt;
+    if (byCreation !== 0) {
+      return byCreation;
+    }
+    if (left.listing.id === right.listing.id) {
+      return 0;
+    }
+    return left.listing.id < right.listing.id ? -1 : 1;
+  });
+  return rows.map(({ listing }) => listing);
 }
 
 export async function listVisibleSessions(host: ToposHost): Promise<readonly HostSession[]> {

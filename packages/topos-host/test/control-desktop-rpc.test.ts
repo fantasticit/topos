@@ -13,7 +13,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { skinDraftProblem, themesRoot } from '@topos/plugin-app-theme';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 import { readDesktopConfig } from '@/desktop-config.js';
@@ -513,6 +513,36 @@ describe('盘上已经躺着的那份主题，原样存回去要存得下', () =
 });
 
 describe('工作区与上传经控制面', () => {
+  it('工作区列表按清单创建时间倒序，重命名后顺序不变，同刻按 ID 稳定排列', async () => {
+    await withHost(async (host) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date('2026-09-21T09:00:00.000Z'));
+        await call(host, 'workspace.create', { workspaceId: 'a-old', name: '旧工作区' });
+        vi.setSystemTime(new Date('2026-09-22T09:00:00.000Z'));
+        await call(host, 'workspace.create', { workspaceId: 'z-new', name: '新工作区' });
+        await call(host, 'workspace.create', { workspaceId: 'b-new', name: '同时创建' });
+
+        const ids = async () => {
+          const listed = await call(host, 'workspace.list');
+          return 'result' in listed ? (listed.result as { id: string }[]).map((row) => row.id) : [];
+        };
+        expect(await ids()).toEqual(['b-new', 'z-new', 'a-old']);
+
+        await call(host, 'workspace.rename', { workspaceId: 'a-old', name: '改名后仍最旧' });
+        expect(await ids()).toEqual(['b-new', 'z-new', 'a-old']);
+
+        await call(host, 'workspace.remove', { workspaceId: 'a-old' });
+        expect(await ids()).toEqual(['b-new', 'z-new']);
+        vi.setSystemTime(new Date('2026-09-23T09:00:00.000Z'));
+        await call(host, 'workspace.create', { workspaceId: 'a-old', name: '恢复显示' });
+        expect(await ids()).toEqual(['b-new', 'z-new', 'a-old']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it('建工作区时带不带名字是两条路，列表里都看得见', async () => {
     await withHost(async (host) => {
       await call(host, 'workspace.create', { workspaceId: 'w-named', name: '起了名字的' });
