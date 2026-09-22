@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import WorkspaceFileBrowser from '@/features/workspaces/ui/WorkspaceFileBrowser.js';
+import { createWorkspaceBrowserPort } from '@/features/workspaces/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 afterEach(cleanup);
@@ -19,7 +20,7 @@ describe('工作区文件浏览器', () => {
     });
     render(
       <WorkspaceFileBrowser
-        bridge={{ call } as unknown as HostBridge}
+        browser={createWorkspaceBrowserPort({ call } as unknown as HostBridge)}
         workspaceId="w1"
         onClose={vi.fn()}
       />,
@@ -47,7 +48,7 @@ describe('工作区文件浏览器', () => {
     const onClose = vi.fn();
     render(
       <WorkspaceFileBrowser
-        bridge={{ call } as unknown as HostBridge}
+        browser={createWorkspaceBrowserPort({ call } as unknown as HostBridge)}
         workspaceId="w1"
         onClose={onClose}
       />,

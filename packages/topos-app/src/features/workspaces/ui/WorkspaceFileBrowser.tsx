@@ -11,21 +11,12 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from 'antd';
 
-import type { HostBridge } from '@/platform/host/host-bridge.js';
-import { PreviewOverlay } from '@/features/library/ui/LibraryOverlays.js';
-import type { RetrievedPayload } from '@/features/library/model/library-preview.js';
+import { PreviewOverlay, type RetrievedPayload } from '@/features/library/index.js';
+import type {
+  WorkspaceBrowserEntry as Entry,
+  WorkspaceBrowserPort,
+} from '@/features/workspaces/model/workspace-browser.js';
 import styles from './workspace-file-browser.module.css';
-
-interface Entry {
-  readonly name: string;
-  readonly path: string;
-  readonly kind: 'directory' | 'file' | 'link' | 'other';
-}
-
-interface Listing {
-  readonly entries: readonly Entry[];
-  readonly nextOffset: number | null;
-}
 
 type Preview = RetrievedPayload & { id: string; name: string };
 
@@ -34,7 +25,7 @@ function messageOf(error: unknown): string {
 }
 
 function DirectoryNode(props: {
-  bridge: HostBridge | undefined;
+  browser: WorkspaceBrowserPort | undefined;
   workspaceId: string;
   path: string;
   name: string;
@@ -52,18 +43,14 @@ function DirectoryNode(props: {
 
   const load = useCallback(
     async (offset: number) => {
-      if (!props.bridge) {
+      if (!props.browser) {
         return;
       }
       const current = ++request.current;
       setLoading(true);
       setError(null);
       try {
-        const result = (await props.bridge.call('workspace.browser.list', {
-          workspaceId: props.workspaceId,
-          path: props.path,
-          offset,
-        })) as Listing;
+        const result = await props.browser.list(props.workspaceId, props.path, offset);
         if (current !== request.current) {
           return;
         }
@@ -81,7 +68,7 @@ function DirectoryNode(props: {
         }
       }
     },
-    [props.bridge, props.workspaceId, props.path],
+    [props.browser, props.workspaceId, props.path],
   );
 
   useEffect(() => {
@@ -116,7 +103,7 @@ function DirectoryNode(props: {
             entry.kind === 'directory' ? (
               <DirectoryNode
                 key={entry.path}
-                bridge={props.bridge}
+                browser={props.browser}
                 workspaceId={props.workspaceId}
                 path={entry.path}
                 name={entry.name}
@@ -172,7 +159,7 @@ function DirectoryNode(props: {
 }
 
 export default function WorkspaceFileBrowser(props: {
-  bridge: HostBridge | undefined;
+  browser: WorkspaceBrowserPort | undefined;
   workspaceId: string;
   onClose: () => void;
 }) {
@@ -214,7 +201,7 @@ export default function WorkspaceFileBrowser(props: {
   }, []);
 
   async function select(entry: Entry) {
-    if (!props.bridge) {
+    if (!props.browser) {
       return;
     }
     const current = ++request.current;
@@ -223,10 +210,7 @@ export default function WorkspaceFileBrowser(props: {
     setPreviewError(null);
     setLoadingPreview(true);
     try {
-      const payload = (await props.bridge.call('workspace.browser.read', {
-        workspaceId: props.workspaceId,
-        path: entry.path,
-      })) as RetrievedPayload;
+      const payload = await props.browser.read(props.workspaceId, entry.path);
       if (current === request.current) {
         setPreview({ ...payload, id: entry.path, name: entry.name });
       }
@@ -320,7 +304,7 @@ export default function WorkspaceFileBrowser(props: {
         <section className={styles.tree} aria-label="工作区目录">
           <div role="tree" aria-label="工作区目录树">
             <DirectoryNode
-              bridge={props.bridge}
+              browser={props.browser}
               workspaceId={props.workspaceId}
               path=""
               name="工作区"
@@ -330,7 +314,7 @@ export default function WorkspaceFileBrowser(props: {
               onSelect={(entry) => void select(entry)}
             />
           </div>
-          {!props.bridge ? (
+          {!props.browser ? (
             <p className={styles.feedback}>与后台服务的连接已断开，请稍后重试。</p>
           ) : null}
         </section>

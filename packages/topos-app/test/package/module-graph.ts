@@ -150,7 +150,7 @@ const FEATURE_DEPENDENCIES: Readonly<Record<string, readonly string[]>> = {
   conversation: ['preferences', 'workspaces', 'skill-catalog', 'models', 'library', 'diagnostics'],
   // 命令面板把已有的东西汇到一个输入框里：任务来自 conversation，键位来自 preferences。
   'command-palette': ['conversation', 'preferences'],
-  workspaces: ['skill-catalog'],
+  workspaces: ['skill-catalog', 'library'],
 };
 
 // 仅允许已有的原生交互适配器：它们不访问宿主业务状态。

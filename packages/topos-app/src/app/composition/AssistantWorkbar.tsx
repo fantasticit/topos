@@ -5,9 +5,14 @@ import { ChannelAssistants } from '@/features/connectors/index.js';
 import type { ConnectorPort } from '@/features/connectors/model/index.js';
 import type { AppAction, AppState } from './app-state.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { createWorkspaceBrowserPort } from '@/features/workspaces/data/index.js';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 
-const WorkspaceFileBrowser = lazy(() => import('@/features/workspaces/ui/WorkspaceFileBrowser.js'));
+const WorkspaceFileBrowser = lazy(() =>
+  import('@/features/workspaces/index.js').then(({ WorkspaceFileBrowser }) => ({
+    default: WorkspaceFileBrowser,
+  })),
+);
 
 export function AssistantWorkbar({
   port,
@@ -57,6 +62,10 @@ export function WorkspaceHeader(props: {
 }) {
   const { state, dispatch } = props.navigation;
   const [filesOpen, setFilesOpen] = useState(false);
+  const browser = useMemo(
+    () => (props.bridge ? createWorkspaceBrowserPort(props.bridge) : undefined),
+    [props.bridge],
+  );
   useEffect(() => setFilesOpen(false), [state.currentSessionId, state.workspaceId, state.route]);
   const assistant = state.route === 'transcript' && props.current?.assistantName;
   const controls = (
@@ -85,7 +94,7 @@ export function WorkspaceHeader(props: {
       {filesOpen && state.route === 'transcript' && state.workspaceId ? (
         <Suspense fallback={null}>
           <WorkspaceFileBrowser
-            bridge={props.bridge}
+            browser={browser}
             workspaceId={state.workspaceId}
             onClose={() => setFilesOpen(false)}
           />

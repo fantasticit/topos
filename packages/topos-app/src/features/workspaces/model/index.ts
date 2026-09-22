@@ -14,3 +14,4 @@ export {
   workspaceIdFromPath,
 } from '@/features/workspaces/model/workspace-id.js';
 export type { WorkspaceService } from '@/features/workspaces/model/workspaces-service.js';
+export type { WorkspaceBrowserPort } from '@/features/workspaces/model/workspace-browser.js';
