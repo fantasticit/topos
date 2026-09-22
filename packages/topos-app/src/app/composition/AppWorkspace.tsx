@@ -29,6 +29,7 @@ import { WorkspaceOverlays } from '@/app/composition/WorkspaceOverlays.js';
 import { liveFallbacks } from '@/app/composition/live-fallbacks.js';
 import { createWorkspaceCommands, useAppAssetCatalogRefresh } from './workspace-commands.js';
 import { useWorkspaceNavigation } from '@/app/composition/use-workspace-navigation.js';
+import { useWorkspaceFileColumn } from '@/app/composition/use-workspace-file-column.js';
 import { AppOnboarding } from '@/app/onboarding/AppOnboarding.js';
 import { AppSidebar } from '@/app/shell/AppSidebar.js';
 import {
@@ -439,6 +440,7 @@ export function AppWorkspace(props: AppProps) {
     dispatch: dispatch,
     onNew: handleNew,
   });
+  const fileColumn = useWorkspaceFileColumn(state, bridge, navigation);
 
   return (
     <McpSetupRequests port={mcp} enable={enableMcp}>
@@ -567,6 +569,7 @@ export function AppWorkspace(props: AppProps) {
             route={state.route}
             sessionId={state.currentSessionId}
             view={navigation}
+            workspaceFiles={fileColumn.files}
             onOpenLibrary={() => dispatch({ type: 'route', route: 'library' })}
             header={
               <WorkspaceHeader
@@ -575,6 +578,7 @@ export function AppWorkspace(props: AppProps) {
                 port={connectors}
                 navigation={{ state, dispatch, models }}
                 onWorkspace={handleSelectWorkspace}
+                onOpenFiles={fileColumn.toggle}
               />
             }
             composer={

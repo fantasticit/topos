@@ -233,7 +233,7 @@ model 不导入 React、antd、DOM、网络或 native API。application 可以�
 - `LiveState` 保留为根 reducer 的聚合形状，快照和子模型由对应功能定义。一次 frame 仍原子更新转录、完整工作树、请求、队列及运行台账；没有拆成多个通知时序不同的 store。运行台账和历史重放视图归 diagnostics，跨库取回与历史加载在 app 编排。
 - 模型层可引用 `platform/host/contracts` 的浏览器安全线协议契约，以及 shared 中纯主题形状和纯函数；不能引用 HostBridge、组件、数据工厂或浏览器全局。契约引用不是访问宿主能力。
 - 原生 UI 操作保留六个明确的平台适配器：`pick-upload`、`pick-folder`、`pick-archive`、`open-link`、`desktop-system`、`native-shortcuts`。仅 ui 层可直接引用，application/model 不可引用。这是相对于初稿的显式取舍：这些适配器只处理原生对话框、系统设置、按键可用性和链接打开，已有浏览器降级及替身注入口；再逐层传同义包装不会增加业务隔离。其余平台访问必须经 data 层。shared 不能反向引用这些适配器；头像读取与 Markdown 链接由 app 注入。
-- 已有单向功能复用公开并登记：automation → connectors / skill-catalog / models（通知字段、候选形状和模型选择）；capabilities → models（兼容性）；conversation → preferences / workspaces / skill-catalog / models / library / diagnostics（输入设置、候选与结果展示）；workspaces → skill-catalog（任务入口候选）。没有反向依赖。原先 models → conversation 的样式复用、connectors → automation 的字段包装和 workspaces → conversation 的列表类型已解除。
+- 已有单向功能复用公开并登记：automation → connectors / skill-catalog / models（通知字段、候选形状和模型选择）；capabilities → models（兼容性）；conversation → preferences / workspaces / skill-catalog / models / library / diagnostics（输入设置、候选与结果展示）；workspaces → skill-catalog / library（任务入口候选与文件预览组件）。没有反向依赖。原先 models → conversation 的样式复用、connectors → automation 的字段包装和 workspaces → conversation 的列表类型已解除。
 - 连接器状态筛选栏按用户追加要求移除，搜索保留；这是本 PR 唯一主动改变的产品交互。删除全仓无调用者的 `ComposerSettings` 和无引用的 `user-message.module.css`。
 
 架构门禁扫描静态 import/export、类型查询、字面量动态 import、`@/` 别名、相对路径与 CSS import/composes；未知本地路径明确报错。分别检查运行时与含类型边的强连通分量。它不能证明计算产生的动态 import 不存在，也不是性能测量。

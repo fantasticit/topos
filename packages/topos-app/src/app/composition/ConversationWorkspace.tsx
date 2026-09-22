@@ -36,6 +36,15 @@ import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
+import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
+import { lazy, Suspense } from 'react';
+
+const WorkspaceFileBrowser = lazy(() =>
+  import('@/features/workspaces/index.js').then(({ WorkspaceFileBrowser }) => ({
+    default: WorkspaceFileBrowser,
+  })),
+);
+
 export interface ConversationWorkspaceProps {
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
   sendShortcut?: ComposerSendShortcut | undefined;
@@ -64,6 +73,9 @@ export interface ConversationWorkspaceProps {
   readonly sessionId: string | null;
   readonly management: ReactNode;
   readonly header: ReactNode;
+  readonly workspaceFiles?:
+    | { browser: WorkspaceBrowserPort | undefined; workspaceId: string; onClose: () => void }
+    | undefined;
   readonly composer: ReactNode;
   readonly externalTasks?: ReactNode;
   readonly externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
@@ -106,14 +118,28 @@ export interface ConversationWorkspaceProps {
 /**
  * 预览列。**同一时刻只立一格。**
  *
- * 网页排在前面：它是刚刚发生的一件事（技能要开网页、被接管），而文件预览是用户上一次
- * 点开的东西。两个都画的话，用户得到的是「预览打开了两个」——`ux-design-principles`
- * §4.1 点名过的那一幕。用户主动去开文件时那一格网页让位，判据在 `openArtifactRow` 里。
+ * 用户主动打开工作区文件栏时先显示它；其他情况下网页排在产物预览前面。
+ * 同时只显示一格，避免两份内容争夺右栏。打开工作区文件栏会清掉已有预览，
+ * 而从对话打开其他产物时文件栏会让位。
  */
 function PreviewColumn(
   props: ConversationWorkspaceProps & { paneRef: (node: HTMLDivElement | null) => void },
 ) {
   const { view } = props;
+  if (props.workspaceFiles) {
+    return (
+      <div
+        ref={props.paneRef}
+        className={styles.previewColumn}
+        data-preview-column="true"
+        data-testid="workspace-file-column"
+      >
+        <Suspense fallback={null}>
+          <WorkspaceFileBrowser {...props.workspaceFiles} />
+        </Suspense>
+      </div>
+    );
+  }
   if (view.visiblePage !== null) {
     return (
       <div ref={props.paneRef} className={styles.previewColumn} data-preview-column="true">
@@ -172,7 +198,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const openTranscriptArtifact = useStableCallback(view.openTranscriptArtifact);
   const openLibrary = useStableCallback(() => props.onOpenLibrary());
   const closeTranscriptPreview = useStableCallback(() => view.setTranscriptPreview(null));
-  const previewOpen = visiblePreview !== null || visiblePage !== null;
+  const previewOpen =
+    props.workspaceFiles !== undefined || visiblePreview !== null || visiblePage !== null;
   const compact = useCompactViewport();
   /**
    * 有没有第二列可分。**算一次、两处都用它**（栅格排几轨、摆不摆那根条）——

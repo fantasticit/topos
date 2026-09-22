@@ -49,6 +49,7 @@ export function WorkspaceHeader(props: {
     models: readonly ListedModel[];
   };
   onWorkspace: (id: string) => void;
+  onOpenFiles: () => void;
 }) {
   const { state, dispatch } = props.navigation;
   const assistant = state.route === 'transcript' && props.current?.assistantName;
@@ -70,6 +71,7 @@ export function WorkspaceHeader(props: {
         connected={props.connected}
         {...workbarThreadOf(state.route, props.current)}
         {...(assistant ? { leading: controls } : {})}
+        {...(state.workspaceId && state.currentSessionId ? { onOpenFiles: props.onOpenFiles } : {})}
       />
       {state.route === 'transcript' && !assistant && controls}
     </>

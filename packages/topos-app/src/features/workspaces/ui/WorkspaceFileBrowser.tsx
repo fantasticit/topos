@@ -1,0 +1,338 @@
+import {
+  ArrowClockwise,
+  ArrowLeft,
+  CaretDown,
+  CaretRight,
+  File,
+  Folder,
+  LinkSimple,
+  X,
+} from '@phosphor-icons/react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button } from 'antd';
+
+import { PreviewOverlay, type RetrievedPayload } from '@/features/library/index.js';
+import type {
+  WorkspaceBrowserEntry as Entry,
+  WorkspaceBrowserPort,
+} from '@/features/workspaces/model/workspace-browser.js';
+import styles from './workspace-file-browser.module.css';
+
+type Preview = RetrievedPayload & { id: string; name: string };
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : '读取失败，请重试。';
+}
+
+function DirectoryNode(props: {
+  browser: WorkspaceBrowserPort | undefined;
+  workspaceId: string;
+  path: string;
+  name: string;
+  depth: number;
+  initiallyOpen?: boolean;
+  selected: string | null;
+  onSelect: (entry: Entry, element: HTMLElement) => void;
+}) {
+  const [expanded, setExpanded] = useState(props.initiallyOpen ?? false);
+  const [entries, setEntries] = useState<readonly Entry[]>([]);
+  const [nextOffset, setNextOffset] = useState<number | null>(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const request = useRef(0);
+
+  const load = useCallback(
+    async (offset: number) => {
+      if (!props.browser) {
+        return;
+      }
+      const current = ++request.current;
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await props.browser.list(props.workspaceId, props.path, offset);
+        if (current !== request.current) {
+          return;
+        }
+        setEntries((previous) =>
+          offset === 0 ? result.entries : [...previous, ...result.entries],
+        );
+        setNextOffset(result.nextOffset);
+      } catch (cause) {
+        if (current === request.current) {
+          setError(messageOf(cause));
+        }
+      } finally {
+        if (current === request.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [props.browser, props.workspaceId, props.path],
+  );
+
+  useEffect(() => {
+    if (expanded && nextOffset === 0 && entries.length === 0) {
+      void load(0);
+    }
+    return () => {
+      request.current += 1;
+    };
+  }, [expanded, load, nextOffset, entries.length]);
+
+  return (
+    <div>
+      {props.path === '' ? null : (
+        <Button
+          type="text"
+          htmlType="button"
+          role="treeitem"
+          aria-expanded={expanded}
+          className={styles.treeRow ?? ''}
+          style={{ paddingInlineStart: 12 + props.depth * 18 }}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? <CaretDown size={14} /> : <CaretRight size={14} />}
+          <Folder size={17} />
+          <span title={props.name}>{props.name}</span>
+        </Button>
+      )}
+      {expanded ? (
+        <div role="group">
+          {entries.map((entry) =>
+            entry.kind === 'directory' ? (
+              <DirectoryNode
+                key={entry.path}
+                browser={props.browser}
+                workspaceId={props.workspaceId}
+                path={entry.path}
+                name={entry.name}
+                depth={props.depth + 1}
+                selected={props.selected}
+                onSelect={props.onSelect}
+              />
+            ) : (
+              <Button
+                key={entry.path}
+                type="text"
+                htmlType="button"
+                role="treeitem"
+                aria-selected={props.selected === entry.path}
+                className={styles.treeRow ?? ''}
+                data-selected={props.selected === entry.path}
+                style={{ paddingInlineStart: 30 + props.depth * 18 }}
+                disabled={entry.kind !== 'file'}
+                title={entry.kind === 'link' ? '符号链接不可预览' : entry.name}
+                onClick={(event) => props.onSelect(entry, event.currentTarget)}
+              >
+                {entry.kind === 'link' ? <LinkSimple size={17} /> : <File size={17} />}
+                <span>{entry.name}</span>
+              </Button>
+            ),
+          )}
+          {loading ? <p className={styles.feedback}>正在读取目录…</p> : null}
+          {error ? (
+            <div className={styles.feedback} role="alert">
+              <span>{error}</span>
+              <Button type="text" htmlType="button" onClick={() => void load(nextOffset ?? 0)}>
+                重试
+              </Button>
+            </div>
+          ) : null}
+          {!loading && !error && entries.length === 0 && nextOffset === null ? (
+            <p className={styles.feedback}>此目录没有文件</p>
+          ) : null}
+          {nextOffset !== null && nextOffset > 0 && !loading ? (
+            <Button
+              className={styles.more ?? ''}
+              type="text"
+              htmlType="button"
+              onClick={() => void load(nextOffset)}
+            >
+              加载更多
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export default function WorkspaceFileBrowser(props: {
+  browser: WorkspaceBrowserPort | undefined;
+  workspaceId: string;
+  onClose: () => void;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  const onClose = useRef(props.onClose);
+  const opener = useRef<HTMLElement | null>(null);
+  const selectedRow = useRef<HTMLElement | null>(null);
+  onClose.current = props.onClose;
+  const [selected, setSelected] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const request = useRef(0);
+
+  function closeBrowser() {
+    onClose.current();
+    opener.current?.focus();
+  }
+
+  useEffect(() => {
+    opener.current = document.activeElement as HTMLElement | null;
+    panel.current?.querySelector<HTMLButtonElement>('[data-close-browser]')?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose.current();
+        opener.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      request.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (selected !== null) {
+      panel.current?.querySelector<HTMLButtonElement>('[data-back-to-tree]')?.focus();
+    } else if (selectedRow.current?.isConnected) {
+      selectedRow.current.focus();
+      selectedRow.current = null;
+    }
+  }, [selected]);
+
+  async function select(entry: Entry, element?: HTMLElement) {
+    if (!props.browser) {
+      return;
+    }
+    const current = ++request.current;
+    if (element) {
+      selectedRow.current = element;
+    }
+    setSelected(entry.path);
+    setPreview(null);
+    setPreviewError(null);
+    setLoadingPreview(true);
+    try {
+      const payload = await props.browser.read(props.workspaceId, entry.path);
+      if (current === request.current) {
+        setPreview({ ...payload, id: entry.path, name: entry.name });
+      }
+    } catch (cause) {
+      if (current === request.current) {
+        setPreviewError(messageOf(cause));
+      }
+    } finally {
+      if (current === request.current) {
+        setLoadingPreview(false);
+      }
+    }
+  }
+
+  function backToTree() {
+    request.current += 1;
+    setSelected(null);
+    setPreview(null);
+    setPreviewError(null);
+    setLoadingPreview(false);
+  }
+
+  let placeholder: ReactNode = '选择文件以预览';
+  if (loadingPreview) {
+    placeholder = (
+      <>
+        <ArrowClockwise size={20} />
+        正在读取文件…
+      </>
+    );
+  } else if (previewError) {
+    placeholder = (
+      <>
+        <p role="alert">{previewError}</p>
+        <Button
+          type="text"
+          htmlType="button"
+          onClick={() => {
+            if (selected) {
+              void select({
+                path: selected,
+                name: selected.split('/').at(-1) ?? selected,
+                kind: 'file',
+              });
+            }
+          }}
+        >
+          重试
+        </Button>
+      </>
+    );
+  }
+
+  return (
+    <div
+      ref={panel}
+      className={styles.panel}
+      role="region"
+      aria-label="工作区文件"
+      data-has-preview={selected !== null}
+    >
+      <header className={styles.header}>
+        {selected === null ? null : (
+          <Button
+            data-back-to-tree
+            className={styles.backButton ?? ''}
+            type="text"
+            htmlType="button"
+            aria-label="返回文件列表"
+            onClick={backToTree}
+          >
+            <ArrowLeft size={18} />
+          </Button>
+        )}
+        <div>
+          <Folder size={19} />
+          <strong>工作区文件</strong>
+          <span className={styles.readonly}>只读</span>
+        </div>
+        <Button
+          data-close-browser
+          type="text"
+          htmlType="button"
+          aria-label="关闭文件浏览器"
+          onClick={closeBrowser}
+        >
+          <X size={18} />
+        </Button>
+      </header>
+      <div className={styles.content}>
+        <section className={styles.tree} aria-label="工作区目录" hidden={selected !== null}>
+          <div role="tree" aria-label="工作区目录树">
+            <DirectoryNode
+              browser={props.browser}
+              workspaceId={props.workspaceId}
+              path=""
+              name="工作区"
+              depth={0}
+              initiallyOpen
+              selected={selected}
+              onSelect={(entry, element) => void select(entry, element)}
+            />
+          </div>
+          {!props.browser ? (
+            <p className={styles.feedback}>与后台服务的连接已断开，请稍后重试。</p>
+          ) : null}
+        </section>
+        <section className={styles.preview} aria-label="文件预览" hidden={selected === null}>
+          {preview ? (
+            <PreviewOverlay item={preview} onClose={backToTree} />
+          ) : (
+            <div className={styles.placeholder}>{placeholder}</div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

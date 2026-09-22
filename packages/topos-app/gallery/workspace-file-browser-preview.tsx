@@ -1,0 +1,105 @@
+import { ConfigProvider } from 'antd';
+import { createRoot } from 'react-dom/client';
+import { useState } from 'react';
+
+import { WorkspaceHeader } from '@/app/composition/AssistantWorkbar.js';
+import { ConversationWorkspace } from '@/app/composition/ConversationWorkspace.js';
+import { initialState } from '@/app/composition/app-state.js';
+import type { WorkspaceBrowserPort } from '@/features/workspaces/model/workspace-browser.js';
+import { antdTheme } from '@/shared/theme/antd-theme.js';
+
+import '@/shared/theme/tokens.css';
+import '@/shared/theme/ui-material.css';
+import '@/shared/theme/antd-button.css';
+import 'antd/dist/reset.css';
+
+const scheme = new URLSearchParams(location.search).get('scheme') === 'dark' ? 'dark' : 'light';
+
+const browser: WorkspaceBrowserPort = {
+  async list(_workspaceId, path) {
+    return {
+      entries:
+        path === 'src'
+          ? [{ kind: 'file', name: 'App.tsx', path: 'src/App.tsx' }]
+          : [
+              { kind: 'directory', name: 'src', path: 'src' },
+              { kind: 'directory', name: 'docs', path: 'docs' },
+              { kind: 'file', name: 'README.md', path: 'README.md' },
+            ],
+      nextOffset: null,
+    };
+  },
+  async read(_workspaceId, path) {
+    return {
+      name: path.split('/').at(-1) ?? path,
+      mediaType: 'text/markdown',
+      bytes: btoa('# Workspace files\n\nPreview a file in this pane.'),
+    };
+  },
+};
+
+function Preview() {
+  const [open, setOpen] = useState(true);
+  const state = {
+    ...initialState(),
+    route: 'transcript' as const,
+    currentSessionId: 'preview-session',
+    workspaceId: 'preview-workspace',
+  };
+  return (
+    <ConfigProvider theme={antdTheme(scheme)}>
+      <ConversationWorkspace
+        composerPlacement="transcript"
+        userName="我"
+        current={undefined}
+        transcript={{ rows: [], lastSeq: 0, seen: new Set() }}
+        library={[]}
+        libraryOmitted={0}
+        board={{ topics: [], entries: [], cursor: {} }}
+        route="transcript"
+        sessionId="preview-session"
+        management={
+          <div style={{ maxWidth: 620, margin: '36px auto', padding: '0 24px', lineHeight: 1.8 }}>
+            <p>请检查工作区中的设计文件。</p>
+            <p>我正在整理相关文件，稍后给出结论。</p>
+          </div>
+        }
+        header={
+          <WorkspaceHeader
+            connected
+            current={{ sessionId: 'preview-session', preview: '项目讨论' }}
+            port={undefined}
+            navigation={{ state, dispatch: () => undefined, models: [] }}
+            onWorkspace={() => undefined}
+            onOpenFiles={() => setOpen((value) => !value)}
+          />
+        }
+        composer={
+          <div style={{ padding: 24, borderTop: '1px solid hsl(var(--border))' }}>继续对话…</div>
+        }
+        error={null}
+        onOpenLibrary={() => undefined}
+        view={{
+          visiblePreview: null,
+          visiblePage: null,
+          dismissPagePreview: () => undefined,
+          pane: null,
+          setPane: () => undefined,
+          openTranscriptArtifact: () => undefined,
+          setTranscriptPreview: () => undefined,
+        }}
+        workspaceFiles={
+          open
+            ? { browser, workspaceId: 'preview-workspace', onClose: () => setOpen(false) }
+            : undefined
+        }
+      />
+    </ConfigProvider>
+  );
+}
+
+document.documentElement.dataset.scheme = scheme;
+const root = document.getElementById('root');
+if (root) {
+  createRoot(root).render(<Preview />);
+}
