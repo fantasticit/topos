@@ -179,6 +179,40 @@ describe('浮层与分栏的几何', () => {
     await page.close();
   }, 180_000);
 
+  it('窄屏长文件名及减少动态效果下仍可用 Esc 关闭图片', async () => {
+    const page = await openShell();
+    await page.setViewportSize({ width: 720, height: 680 });
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await page.evaluate(() => {
+      document.documentElement.dataset.scheme = 'dark';
+    });
+    const tile = page.locator('[data-image-tile]').first();
+    await tile.waitFor();
+    await tile.scrollIntoViewIfNeeded();
+    await page.locator('[data-image-tile-open]').first().click();
+    const dialog = page.locator('[data-image-lightbox]');
+    await dialog.waitFor();
+    await page
+      .locator('[data-image-lightbox-facts] span')
+      .first()
+      .evaluate((element) => {
+        element.textContent = '很长的图片文件名称'.repeat(30);
+      });
+    const name = await page.locator('[data-image-lightbox-facts] span').first().boundingBox();
+    const count = await page.locator('[data-image-lightbox-origin]').boundingBox();
+    const close = page.locator('[data-image-lightbox-close]');
+    expect(name).not.toBeNull();
+    expect(count).not.toBeNull();
+    expect((name?.x ?? 0) + (name?.width ?? 0)).toBeLessThanOrEqual(count?.x ?? 0);
+    expect(await close.isVisible()).toBe(true);
+    expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(
+      true,
+    );
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached', timeout: 3_000 });
+    await page.close();
+  }, 180_000);
+
   /*
    * ── 二、产物卡右侧那枚图标与标题行同一条中线 ──────────────────────────
    *
