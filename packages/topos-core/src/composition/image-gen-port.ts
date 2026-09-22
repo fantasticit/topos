@@ -181,17 +181,20 @@ function parsed(raw: string): unknown {
   }
 }
 
-/** `/images/generations` 的回包：`data[0]` 里要么是 base64，要么是一个地址。 */
+/** `/images/generations` 的回包：`data[0]` 里可以是纯 Base64、Data URI 或下载地址。 */
 function imagesImageOf(raw: string): ImageSource | undefined {
   const data = (parsed(raw) as { data?: unknown } | undefined)?.data;
   if (!Array.isArray(data)) {
     return undefined;
   }
   const first = data[0] as { b64_json?: unknown; url?: unknown } | undefined;
-  if (typeof first?.b64_json === 'string') {
+  if (
+    typeof first?.b64_json === 'string' &&
+    (inlineBase64Of(first.b64_json) ?? first.b64_json).trim() !== ''
+  ) {
     return { b64: first.b64_json };
   }
-  return typeof first?.url === 'string' ? { at: first.url } : undefined;
+  return typeof first?.url === 'string' && first.url.trim() !== '' ? { at: first.url } : undefined;
 }
 
 /** chat 回包里的图。两种落点都认：`message.images[]` 与 `message.content[]`。 */
@@ -210,14 +213,14 @@ function chatImageOf(raw: string): ImageSource | undefined {
   return typeof at === 'string' ? { at } : undefined;
 }
 
-/** 把「图在哪」变成字节。地址是 data URL 就地解，否则**再取一次**。 */
+/** 把「图在哪」变成字节。Data URI 就地解，下载地址才再取一次。 */
 async function bytesOf(source: ImageSource, transport: ImageGenTransport): Promise<Uint8Array> {
   if ('b64' in source) {
-    return new Uint8Array(Buffer.from(source.b64, 'base64'));
+    return new Uint8Array(Buffer.from(inlineBase64Of(source.b64) ?? source.b64, 'base64'));
   }
-  const inline = /^data:[^;,]*;base64,(.*)$/s.exec(source.at);
-  if (inline !== null) {
-    return new Uint8Array(Buffer.from(inline[1] ?? '', 'base64'));
+  const inline = inlineBase64Of(source.at);
+  if (inline !== undefined) {
+    return new Uint8Array(Buffer.from(inline, 'base64'));
   }
   /*
    * **取图这一次不带 `Authorization`。** 端点给的下载地址通常是另一个域上的签名链接，
@@ -230,4 +233,8 @@ async function bytesOf(source: ImageSource, transport: ImageGenTransport): Promi
     throw new Error(`生图端点给的地址取不回来（${String(response.status)}）：${source.at}`);
   }
   return new Uint8Array(await response.arrayBuffer());
+}
+
+function inlineBase64Of(value: string): string | undefined {
+  return /^data:[^,]*;base64,(.*)$/is.exec(value)?.[1];
 }
