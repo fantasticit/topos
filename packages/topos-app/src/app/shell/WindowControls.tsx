@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { Minus, Square, X } from '@phosphor-icons/react';
+import { CopySimple, Minus, Square, X } from '@phosphor-icons/react';
 import { createPortal } from 'react-dom';
 
 import {
@@ -7,6 +7,7 @@ import {
   resolveWindowChrome,
   type TauriGlobals,
 } from '../../platform/desktop/window-chrome.js';
+import { useWindowMaximized } from '../../platform/desktop/use-window-maximized.js';
 import {
   runWindowControl,
   type WindowControlGlobals,
@@ -32,6 +33,12 @@ export function NativeWindowControls() {
 
 /** 无系统标题栏时仍必须保留的三个窗口动作。 */
 export function WindowControls() {
+  /*
+   * 中间那颗是**两个动作**：没最大化时把窗口铺满，已最大化时向下还原。图标与名字都跟着
+   * 窗口的真实状态走——上一版画的是一颗固定的方块、名字是「最大化或还原」，于是最大化
+   * 之后它仍然说「最大化」，读屏那一侧更是两个状态听着一模一样。
+   */
+  const maximized = useWindowMaximized();
   const run = (action: 'minimize' | 'toggle-maximize' | 'close'): void => {
     void runWindowControl(window as unknown as WindowControlGlobals, action);
   };
@@ -52,9 +59,16 @@ export function WindowControls() {
         type="text"
         className={styles.control ?? ''}
         data-window-control="toggle-maximize"
-        aria-label="最大化或还原窗口"
-        title="最大化或还原"
-        icon={<Square size={12} aria-hidden="true" />}
+        data-window-state={maximized ? 'maximized' : 'normal'}
+        aria-label={maximized ? '还原窗口' : '最大化窗口'}
+        title={maximized ? '还原' : '最大化'}
+        icon={
+          maximized ? (
+            <CopySimple size={13} aria-hidden="true" />
+          ) : (
+            <Square size={12} aria-hidden="true" />
+          )
+        }
         onClick={() => {
           run('toggle-maximize');
         }}
