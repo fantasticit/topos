@@ -57,3 +57,11 @@ agent_list_participants 必须有明确的内置工具身份。仅 mcp__topos_co
 ![复用卡片设计](../../assets/parallel-v3-light.png)
 
 标题操作必须使用项目的 Ant Design Button，保留双行长标题、原对话导航与键盘交互，不放宽禁用原生button的守卫。
+
+## UX-M6 当前对话显示条件
+
+2026-09-22，实施前初稿；设计源 ../../assets/scoped-entry-v6.html。
+
+![显示条件](../../assets/scoped-entry-v6.png)
+
+仅当前对话拥有外部任务记录时显示悬浮入口，不因scopeId或其他对话记录显示；已完成记录保留入口。切换对话/工作区重置展开状态，加载期间不复用旧作用域的数据。复用现有主题与键盘操作。
