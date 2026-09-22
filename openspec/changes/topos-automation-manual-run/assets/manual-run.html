@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>定时任务手动运行初稿</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px; background: #eef0f4; color: #20242c; font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; }
+    .sheet { width: 1120px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .panel { background: white; border: 1px solid #e1e4ea; border-radius: 16px; padding: 24px; min-height: 460px; }
+    .dark { background: #22252c; border-color: #3d414b; color: #f1f2f5; }
+    .label { font-size: 12px; color: #737986; margin-bottom: 14px; }
+    .dark .label, .dark .muted { color: #aeb3bc; }
+    h1 { font-size: 19px; margin: 0 0 16px; font-weight: 650; }
+    .tabs { display: flex; gap: 32px; border-bottom: 1px solid #e1e4ea; margin-bottom: 22px; }
+    .dark .tabs { border-color: #3d414b; }
+    .tab { padding: 10px 0; color: #69707d; }
+    .tab.active { color: inherit; border-bottom: 2px solid currentColor; font-weight: 600; }
+    .card { border: 1px solid #e1e4ea; border-radius: 13px; padding: 18px; }
+    .dark .card { border-color: #454a54; }
+    .head { display: flex; align-items: center; gap: 8px; }
+    .mark { width: 27px; height: 27px; border-radius: 8px; display: grid; place-items: center; background: #eef1fa; color: #465eab; font-size: 17px; }
+    .name { font-size: 16px; font-weight: 650; flex: 1; }
+    .badge { font-size: 12px; color: #337856; background: #e9f5ed; border-radius: 5px; padding: 3px 7px; }
+    .dark .badge { color: #c3c7cf; background: #3b404a; }
+    .facts { display: grid; grid-template-columns: 100px 1fr; gap: 8px; margin: 22px 0; }
+    .muted { color: #737986; }
+    .footer { border-top: 1px solid #e1e4ea; padding-top: 13px; display: flex; align-items: center; gap: 8px; }
+    .dark .footer { border-color: #454a54; }
+    button { font: inherit; border-radius: 7px; border: 1px solid #d8dce3; padding: 6px 11px; background: transparent; color: inherit; }
+    .run { border-color: #9aaee3; color: #365ab0; font-weight: 600; }
+    .dark .run { border-color: #7188bd; color: #acc2ff; }
+    .run:disabled { opacity: .45; cursor: not-allowed; }
+    .spacer { flex: 1; }
+    .state { margin-top: 13px; font-size: 12px; color: #497159; }
+    .dark .state { color: #a1d3ab; }
+    .notes { grid-column: 1/-1; display: flex; gap: 12px; background: white; border: 1px solid #e1e4ea; padding: 16px 20px; border-radius: 12px; font-size: 12px; }
+    .notes strong { color: #465eab; }
+  </style>
+  <div class="sheet">
+    <section class="panel">
+      <div class="label">M1 · 亮色 · 可运行与提交后</div>
+      <h1>定时任务</h1>
+      <div class="tabs"><span class="tab active">我的任务</span><span class="tab">任务模板</span><span class="tab">运行记录</span></div>
+      <div class="card">
+        <div class="head"><span class="mark">◷</span><span class="name">整理每日进展</span><span class="badge">已启用</span></div>
+        <div class="facts"><span class="muted">运行时间</span><span>每天 09:00</span><span class="muted">下一次</span><span>明天 09:00</span><span class="muted">工作区</span><span>产品团队</span><span class="muted">最近运行</span><span>暂无记录</span></div>
+        <div class="footer"><button>详情与记录</button><span class="spacer"></span><button class="run">▷&nbsp; 立即运行</button><button>编辑</button><button>删除</button></div>
+        <div class="state">提交后：按钮短暂显示“正在提交”，随后卡片的“最近运行”更新为“已提交”；失败原因显示在页面的操作提示中。</div>
+      </div>
+    </section>
+    <section class="panel dark">
+      <div class="label">M1 · 暗色 · 停用状态</div>
+      <h1>定时任务</h1>
+      <div class="tabs"><span class="tab active">我的任务</span><span class="tab">任务模板</span><span class="tab">运行记录</span></div>
+      <div class="card">
+        <div class="head"><span class="mark">◷</span><span class="name">整理每日进展</span><span class="badge">已停用</span></div>
+        <div class="facts"><span class="muted">运行时间</span><span>每天 09:00</span><span class="muted">下一次</span><span>已停用</span><span class="muted">工作区</span><span>产品团队</span><span class="muted">最近运行</span><span>暂无记录</span></div>
+        <div class="footer"><button>详情与记录</button><span class="spacer"></span><button class="run" disabled>▷&nbsp; 立即运行</button><button>编辑</button><button>删除</button></div>
+      </div>
+    </section>
+    <div class="notes"><strong>交互</strong><span>单击即提交一次，等待期间禁用重复点击；停用任务或后台服务不可用时禁用并解释原因。窄窗口中按钮随现有卡片操作栏换行，键盘可聚焦并触发。</span></div>
+  </div>
+</html>
