@@ -102,8 +102,10 @@ components:
   标志；指针悬停或键盘聚焦时在同一画布内淡换为“展开侧边栏”图标，不改变按钮尺寸。
   减少动态效果时直接切换两张图形，不做淡入淡出。
 - **App Icon**只用于系统窗口、安装包、任务栏与应用列表等操作系统表面，不代替界面内
-  的 Logo。`../topos-desktop/app-icon.png` 是 1024×1024 母版，`src-tauri/icons/` 下的
-  macOS、Windows 与通用 PNG 资源均由它生成。
+  的 Logo。`../topos-desktop/app-icon.png` 是 1024×1024 母版：完整保留独立 Logo 的轮廓、
+  比例与颜色，将浅色圆角底收为内部承托层，并让蓝色对话环、薄荷绿星星、橙色尾巴适度越出
+  承托层，以提高 Dock 与任务栏小尺寸下的主体占比。所有前景仍留在 1024px 画布安全区内；
+  `src-tauri/icons/` 下的 macOS、Windows 与通用 PNG 资源均由该母版统一生成。
 
 `src/assets/xiaoda-mark.png` 源自
 `openspec/changes/topos-xiaoda-brand-pet/assets/xiaoda-logo.png`，于 2026-09-23 等比缩放至
