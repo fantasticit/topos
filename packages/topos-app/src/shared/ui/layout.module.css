@@ -357,7 +357,12 @@
   min-height: 0;
   overflow: hidden;
   border-left: 1px solid hsl(var(--border));
-  background: hsl(var(--workspace-surface));
+  /*
+   * 右栏是同一张工作纸的第二列，不是另一张纸。祖先 `.main` 已经负责默认实色与壁纸
+   * 薄纱；这里再刷 `--workspace-surface` 会在图片主题下把壁纸截断成一块白板。
+   * 保持外壳透明，局部控件仍由 `--surface-content` / `--card` 表达自己的表面语义。
+   */
+  background: transparent;
 }
 
 .inspectorBody {
@@ -392,7 +397,7 @@
   min-height: 48px;
   padding: 7px 9px 7px 12px;
   border-bottom: 1px solid hsl(var(--border));
-  background: hsl(var(--card));
+  background: var(--surface-content);
 }
 
 .inspectorTabs {
