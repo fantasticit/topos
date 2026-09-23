@@ -50,6 +50,27 @@ function layoutOf(
   return { items, totalSize: start };
 }
 
+export function activeTranscriptKey(layout: VirtualLayout, viewport: Viewport): string | undefined {
+  const first = layout.items[0];
+  const last = layout.items.at(-1);
+  if (first === undefined || last === undefined) {
+    return undefined;
+  }
+  const maxTop = Math.max(0, layout.totalSize - viewport.height);
+  const top = Math.min(Math.max(0, viewport.top), maxTop);
+  if (maxTop <= POSITION_EPSILON_PX || top <= POSITION_EPSILON_PX) {
+    return first.key;
+  }
+  if (top >= maxTop - POSITION_EPSILON_PX) {
+    return last.key;
+  }
+  const readingLine = top + viewport.height / 2;
+  return (
+    layout.items.find((item) => item.start <= readingLine && item.start + item.size > readingLine)
+      ?.key ?? last.key
+  );
+}
+
 /** 只返回视口与缓冲区相交的轮次；输入规模最多是转录的 400 行窗口。 */
 export function visibleTranscriptItems(
   layout: VirtualLayout,
@@ -342,6 +363,10 @@ export function useTranscriptVirtualizer(input: {
     const top = Math.min(view.viewport.top, Math.max(0, layout.totalSize - view.viewport.height));
     return visibleTranscriptItems(layout, { ...view.viewport, top });
   }, [layout, view.viewport]);
+  const activeKey = useMemo(
+    () => activeTranscriptKey(layout, view.viewport),
+    [layout, view.viewport],
+  );
   const scrollToKey = useVirtualNavigation(
     input.keys,
     visibleItems,
@@ -362,6 +387,7 @@ export function useTranscriptVirtualizer(input: {
     [refs.pane],
   );
   return {
+    activeKey,
     measureElement: measurement.measureElement,
     scrollToKey,
     setCanvas,

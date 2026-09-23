@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from 'antd';
 import type { TranscriptBlock } from '@/features/conversation/model/transcript/transcript-types.js';
@@ -20,17 +20,39 @@ function targetOf(block: TranscriptBlock): string | undefined {
 }
 
 export function ConversationOutline(props: {
+  activeId?: string | undefined;
   blocks: readonly TranscriptBlock[];
   onNavigate?: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<{ text: string; left: number; top: number } | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const activeId = props.activeId ?? selected;
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (track === null || activeId === null) {
+      return;
+    }
+    const anchor = [...track.querySelectorAll<HTMLElement>('[data-outline-anchor]')].find(
+      (node) => node.dataset.outlineAnchor === activeId,
+    );
+    if (anchor === undefined) {
+      return;
+    }
+    const top = anchor.offsetTop;
+    const bottom = top + anchor.offsetHeight;
+    if (top < track.scrollTop) {
+      track.scrollTop = top;
+    } else if (bottom > track.scrollTop + track.clientHeight) {
+      track.scrollTop = bottom - track.clientHeight;
+    }
+  }, [activeId]);
   if (props.blocks.length === 0) {
     return null;
   }
   return (
     <nav className={styles.outline} aria-label="对话目录" data-conversation-outline="true">
-      <div className={styles.track}>
+      <div className={styles.track} ref={trackRef}>
         {props.blocks.map((block) => {
           const id = targetOf(block);
           if (id === undefined) {
@@ -47,12 +69,12 @@ export function ConversationOutline(props: {
               data-outline-kind={kind}
               data-outline-anchor={id}
               aria-label={description}
-              aria-current={selected === id ? 'location' : undefined}
+              aria-current={activeId === id ? 'location' : undefined}
               onMouseEnter={(event) => {
                 const frame = event.currentTarget.getBoundingClientRect();
                 setTooltip({
                   text: description,
-                  left: Math.max(8, frame.left - 276),
+                  left: Math.max(8, Math.min(window.innerWidth - 268, frame.right + 12)),
                   top: frame.top - 10,
                 });
               }}
@@ -61,7 +83,7 @@ export function ConversationOutline(props: {
                 const frame = event.currentTarget.getBoundingClientRect();
                 setTooltip({
                   text: description,
-                  left: Math.max(8, frame.left - 276),
+                  left: Math.max(8, Math.min(window.innerWidth - 268, frame.right + 12)),
                   top: frame.top - 10,
                 });
               }}

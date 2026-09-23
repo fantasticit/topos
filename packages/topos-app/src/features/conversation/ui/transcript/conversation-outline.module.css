@@ -1,7 +1,7 @@
 .outline {
   position: absolute;
   top: 36px;
-  right: 10px;
+  left: 10px;
   bottom: 24px;
   display: flex;
   align-items: center;

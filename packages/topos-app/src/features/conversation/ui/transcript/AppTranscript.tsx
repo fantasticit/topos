@@ -380,7 +380,11 @@ function TranscriptPaneView(props: {
           {props.footer}
         </div>
       </div>
-      <ConversationOutline blocks={blocks} onNavigate={virtual.scrollToKey} />
+      <ConversationOutline
+        activeId={virtual.activeKey}
+        blocks={blocks}
+        onNavigate={virtual.scrollToKey}
+      />
       {preview === null ? null : (
         <div className={styles.transcriptPreview}>
           <PreviewOverlay
