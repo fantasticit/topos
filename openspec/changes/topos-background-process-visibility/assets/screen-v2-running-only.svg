@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="560" viewBox="0 0 980 560">
+  <rect width="980" height="560" fill="#101114"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+    <rect x="36" y="36" width="430" height="488" rx="28" fill="#fbfbfc"/>
+    <text x="68" y="88" font-size="24" font-weight="650" fill="#17181b">后台进程</text>
+    <text x="218" y="88" font-size="18" fill="#7b7e85">2</text>
+    <line x1="68" y1="112" x2="434" y2="112" stroke="#dedfe3"/>
+    <rect x="68" y="136" width="366" height="116" rx="18" fill="#ffffff" stroke="#d8dade"/>
+    <circle cx="94" cy="166" r="7" fill="none" stroke="#1687c7" stroke-width="3"/>
+    <text x="116" y="174" font-size="18" fill="#24262a">pnpm run dev</text>
+    <text x="116" y="208" font-size="15" fill="#73767d">运行中 · 4 分钟</text>
+    <rect x="68" y="268" width="366" height="116" rx="18" fill="#ffffff" stroke="#d8dade"/>
+    <circle cx="94" cy="298" r="7" fill="none" stroke="#1687c7" stroke-width="3"/>
+    <text x="116" y="306" font-size="18" fill="#24262a">python build.py</text>
+    <text x="116" y="340" font-size="15" fill="#73767d">运行中 · 1 分钟</text>
+    <text x="68" y="430" font-size="15" fill="#73767d">当前状态：两条均在运行</text>
+
+    <path d="M486 278h34" stroke="#8a8d94" stroke-width="2"/>
+    <path d="m514 270 10 8-10 8" fill="none" stroke="#8a8d94" stroke-width="2"/>
+
+    <rect x="544" y="36" width="400" height="488" rx="28" fill="#fbfbfc"/>
+    <text x="576" y="88" font-size="24" font-weight="650" fill="#17181b">后台进程</text>
+    <text x="726" y="88" font-size="18" fill="#7b7e85">1</text>
+    <line x1="576" y1="112" x2="912" y2="112" stroke="#dedfe3"/>
+    <rect x="576" y="136" width="336" height="116" rx="18" fill="#ffffff" stroke="#d8dade"/>
+    <circle cx="602" cy="166" r="7" fill="none" stroke="#1687c7" stroke-width="3"/>
+    <text x="624" y="174" font-size="18" fill="#24262a">pnpm run dev</text>
+    <text x="624" y="208" font-size="15" fill="#73767d">运行中 · 4 分钟</text>
+    <text x="576" y="302" font-size="16" fill="#4e5157">python build.py 已结束，从监控区退出</text>
+    <text x="576" y="350" font-size="15" fill="#73767d">最后一条结束后，「后台进程」整节退出</text>
+  </g>
+</svg>
