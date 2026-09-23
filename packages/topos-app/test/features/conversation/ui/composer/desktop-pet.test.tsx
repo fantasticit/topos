@@ -11,16 +11,25 @@ afterEach(cleanup);
 describe('输入框上的小搭桌宠', () => {
   it('hover、active 与键盘焦点都保持透明背景', () => {
     const css = readFileSync(
-      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../src/features/conversation/ui/composer/desktop-pet.module.css'),
+      path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        '../../../../../src/features/conversation/ui/composer/desktop-pet.module.css',
+      ),
       'utf8',
     );
 
     expect(css).toMatch(/:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:hover,/u);
     expect(css).toMatch(/:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:active,/u);
-    expect(css).toMatch(/:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:focus-visible\s*\{[^}]*background:\s*transparent/u);
-    expect(css).toMatch(/\[data-pet-task-state='working'\]::before\s*\{[^}]*pet-digital-field/u);
-    expect(css).toMatch(/\[data-pet-task-state='working'\]::after\s*\{[^}]*pet-floor-ring/u);
-    expect(css).toMatch(/prefers-reduced-motion:\s*reduce[\s\S]*?\.pet::before,[\s\S]*?animation:\s*none/u);
+    expect(css).toMatch(
+      /:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:focus-visible\s*\{[^}]*background:\s*transparent/u,
+    );
+    expect(css).toMatch(/\[data-pet-task-state='working'\] \.particle\s*\{[^}]*pet-particle-rise/u);
+    expect(css).toMatch(/\[data-pet-task-state='working'\] \.energyRing\s*\{[^}]*pet-energy-ring/u);
+    expect(css).toMatch(/\.workingFrame\s*\{[^}]*pet-working-frame/u);
+    expect(css).not.toContain('repeating-conic-gradient');
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce[\s\S]*?\.particle,[\s\S]*?animation:\s*none/u,
+    );
     for (const interaction of [
       'star-tickle',
       'head-pat',
@@ -80,7 +89,11 @@ describe('输入框上的小搭桌宠', () => {
     view.rerender(<DesktopPet phase="running" />);
     expect(pet.getAttribute('data-desktop-pet')).toBe('working');
     expect(pet.getAttribute('data-pet-task-state')).toBe('working');
-    expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet-working');
+    const workingFrames = Array.from(pet.querySelectorAll('img'));
+    expect(workingFrames).toHaveLength(6);
+    expect(
+      workingFrames.every((frame) => frame.getAttribute('src')?.includes('xiaoda-pet-working-')),
+    ).toBe(true);
 
     fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
     expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');

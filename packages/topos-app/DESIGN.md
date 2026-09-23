@@ -133,18 +133,20 @@ components:
   `head-pat`、`face-poke`、`hand-five`、`tail-chase` 与 `foot-tickle`；每档使用独立动作、
   局部触点波纹与反馈文案。动作结束后在悬停期间保持 `curious`，离开后回到稳定状态；
   键盘激活缺少坐标时使用脸颊回应。瞬态不得写回会话阶段。
-- **运动语法**：`idle` 以 3.6s 轻呼吸；`working` 以 1.2s 低幅抬升与偏转，同时在角色背后
-  旋转数字刻度能量场、在脚下脉冲透视光环，两层效果固定于输入框边缘，不参与角色位移；`attention`
+- **运动语法**：`idle` 以 3.6s 轻呼吸；`working` 使用 6 帧、0.72s 的连续执行循环，双臂交替摆动、
+  双脚原地交替抬落，身体随动作蓄力与回弹。角色后方的数据碎片与窄光柱自脚底持续向上飞升，
+  脚下的透视能量环同步脉冲；特效固定于输入框边缘，不跟随角色帧位移，也不再使用放射刻度；`attention`
   以 0.9s 左右倾斜，`error` 以 0.42s 横向轻震两次；`sitting` 为 0.48s 落座，
   六种分区互动分别使用点亮、低头、轻弹、击掌、转身与怕痒跳动；悬停关注使用低幅倾斜，
   所有动作只改变角色渲染，不产生布局位移。
   `prefers-reduced-motion: reduce` 下移除全部动画与变换，不以另一段位移或循环替代；状态仍由
   当前栅格、可访问名称与 `data-desktop-pet` 表达。
 
-两份运行时角色栅格各自保留可追溯来源：坐姿 `src/assets/xiaoda-pet.png`（512×442）源自
+运行时角色栅格各自保留可追溯来源：坐姿 `src/assets/xiaoda-pet.png`（512×442）源自
 `openspec/changes/topos-xiaoda-brand-pet/assets/xiaoda-pet-idle.png`（1326×1145），执行站姿
 `src/assets/xiaoda-pet-working.png`（512×512）源自同目录的 `xiaoda-pet-working.png`
-（1254×1254）；两者均于 2026-09-23 等比缩放。`xiaoda-pet-turnaround.png` 与
+（1254×1254）；执行循环 `src/assets/xiaoda-pet-working-01.png` 至 `-06.png` 是以该执行站姿为
+身份基准生成、再经统一色键抽取和边缘去色的 192×208 透明帧。`xiaoda-pet-turnaround.png` 与
 `xiaoda-pet-motion.png` 分别保留角色造型和动作语言的已确认来源。
 
 ## 这套规范里真正起作用的三条

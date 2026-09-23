@@ -1,8 +1,15 @@
 import { Button } from 'antd';
 import { useEffect, useReducer } from 'react';
+import type { CSSProperties } from 'react';
 
 import petImage from '@/assets/xiaoda-pet.png';
 import workingPetImage from '@/assets/xiaoda-pet-working.png';
+import workingFrame01 from '@/assets/xiaoda-pet-working-01.png';
+import workingFrame02 from '@/assets/xiaoda-pet-working-02.png';
+import workingFrame03 from '@/assets/xiaoda-pet-working-03.png';
+import workingFrame04 from '@/assets/xiaoda-pet-working-04.png';
+import workingFrame05 from '@/assets/xiaoda-pet-working-05.png';
+import workingFrame06 from '@/assets/xiaoda-pet-working-06.png';
 import {
   desktopPetInteractionAt,
   initialDesktopPetState,
@@ -33,6 +40,27 @@ const INTERACTION_LABEL = {
   'foot-tickle': '脚底有点怕痒',
 } as const satisfies Readonly<Record<'curious' | DesktopPetInteractionState, string>>;
 
+const WORKING_FRAMES = [
+  workingFrame01,
+  workingFrame02,
+  workingFrame03,
+  workingFrame04,
+  workingFrame05,
+  workingFrame06,
+] as const;
+
+const TASK_PARTICLES = [
+  { x: 9, delay: -0.18, duration: 1.45, size: 4, drift: -8 },
+  { x: 18, delay: -1.08, duration: 1.72, size: 3, drift: 6 },
+  { x: 28, delay: -0.62, duration: 1.34, size: 6, drift: -4 },
+  { x: 39, delay: -1.46, duration: 1.9, size: 3, drift: 9 },
+  { x: 51, delay: -0.94, duration: 1.58, size: 5, drift: -7 },
+  { x: 61, delay: -0.34, duration: 1.42, size: 3, drift: 5 },
+  { x: 72, delay: -1.25, duration: 1.82, size: 6, drift: 8 },
+  { x: 82, delay: -0.76, duration: 1.52, size: 4, drift: -6 },
+  { x: 91, delay: -1.62, duration: 2.04, size: 3, drift: 4 },
+] as const;
+
 function interactionAt(button: HTMLElement, clientX: number, clientY: number) {
   const rect = button.getBoundingClientRect();
   const x = rect.width > 0 ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0.5;
@@ -55,6 +83,7 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
       ? INTERACTION_LABEL[state.visual]
       : label;
   const image = state.stable === 'working' ? workingPetImage : petImage;
+  const showWorkingLoop = state.visual === 'working';
   return (
     <Button
       className={styles.pet ?? ''}
@@ -91,19 +120,56 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
         })
       }
     >
+      <span className={styles.taskFx} aria-hidden="true">
+        <span className={styles.energyRing} />
+        {TASK_PARTICLES.map((particle) => (
+          <span
+            className={styles.particle}
+            key={`${particle.x}-${particle.delay}`}
+            style={
+              {
+                '--particle-x': `${particle.x}%`,
+                '--particle-delay': `${particle.delay}s`,
+                '--particle-duration': `${particle.duration}s`,
+                '--particle-size': `${particle.size}px`,
+                '--particle-drift': `${particle.drift}px`,
+              } as CSSProperties
+            }
+          />
+        ))}
+      </span>
       <span className={styles.touchFx} aria-hidden="true" />
-      <img
-        className={styles.image}
-        src={image}
-        alt=""
-        draggable={false}
-        data-pet-motion={state.visual}
-        onAnimationEnd={() => {
-          if (isDesktopPetInteractionState(state.visual)) {
-            dispatch({ type: 'motion-finished' });
-          }
-        }}
-      />
+      {showWorkingLoop ? (
+        <span className={styles.workingSequence} aria-hidden="true">
+          {WORKING_FRAMES.map((frame, index) => (
+            <img
+              className={styles.workingFrame}
+              src={frame}
+              alt=""
+              draggable={false}
+              key={frame}
+              style={
+                {
+                  '--working-delay': `${-(((WORKING_FRAMES.length - index) % WORKING_FRAMES.length) * 0.12)}s`,
+                } as CSSProperties
+              }
+            />
+          ))}
+        </span>
+      ) : (
+        <img
+          className={styles.image}
+          src={image}
+          alt=""
+          draggable={false}
+          data-pet-motion={state.visual}
+          onAnimationEnd={() => {
+            if (isDesktopPetInteractionState(state.visual)) {
+              dispatch({ type: 'motion-finished' });
+            }
+          }}
+        />
+      )}
       <span className={styles.status} aria-live="polite">
         {feedback}
       </span>
