@@ -6,6 +6,8 @@ STORY: 用户先认出“小搭”，再从桌宠姿态理解当前是待命、�
 
 FIRST VIEWPORT: 侧边栏顶部显示 28px 标志与“小搭”，桌宠以约 112px 体量坐在主输入框右上沿且不遮挡主操作；窄于 520px 时隐藏桌宠。
 
+SETTINGS: 「偏好设置 → 桌面宠物」保留角色预览与单一显示开关；关闭后输入框不再挂载桌宠，选择跨重启保留。
+
 FORM: 用户确认方向，第 1 位；seed key: user-confirmed-xiaoda。
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

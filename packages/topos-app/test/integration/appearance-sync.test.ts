@@ -367,6 +367,7 @@ describe('把外观推回宿主', () => {
       pushAppearance(host, {
         ...DEFAULT_APPEARANCE,
         scheme: 'dark',
+        petVisible: true,
         font: 'system-ui',
         typeSize: 15,
         skin: {

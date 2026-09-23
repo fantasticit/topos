@@ -36,6 +36,7 @@ export interface DesktopAppearance {
   readonly motion?: 'system' | 'reduce' | undefined;
   /** 字体平滑（macOS 原生抗锯齿）。 */
   readonly fontSmoothing?: boolean | undefined;
+  readonly petVisible?: boolean | undefined;
 }
 
 export type DesktopComposerSendShortcut = 'enter' | 'modifier-enter';
@@ -205,6 +206,7 @@ function appearanceOf(value: unknown): DesktopAppearance | undefined {
     ...(nonBlank(input.font) === undefined ? {} : { font: nonBlank(input.font) }),
     ...(typeSize === undefined ? {} : { typeSize }),
     ...(nonBlank(input.skinId) === undefined ? {} : { skinId: nonBlank(input.skinId) }),
+    ...(typeof input.petVisible === 'boolean' ? { petVisible: input.petVisible } : {}),
   };
   return Object.keys(appearance).length === 0 ? undefined : appearance;
 }

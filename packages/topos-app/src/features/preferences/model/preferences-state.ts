@@ -5,6 +5,8 @@ import type { SkinManifest } from '@/shared/theme/skin.js';
 
 export interface AppearanceSnapshot extends Appearance {
   readonly scheme: 'light' | 'dark';
+  /** 输入框旁是否显示小搭桌宠。与外观一起持久化，但不参与主题绘制。 */
+  readonly petVisible: boolean;
 }
 
 /**
@@ -23,11 +25,13 @@ export interface StoredAppearance {
   readonly codeSize?: number;
   readonly motion?: Appearance['motion'];
   readonly fontSmoothing?: boolean;
+  readonly petVisible?: boolean;
 }
 
 export type PreferenceAction =
   | { readonly type: 'scheme'; readonly scheme: AppearanceSnapshot['scheme'] }
   | { readonly type: 'appearance'; readonly appearance: Partial<Appearance> }
+  | { readonly type: 'pet-visibility'; readonly visible: boolean }
   | { readonly type: 'skin'; readonly skin: SkinManifest }
   | { readonly type: 'skins'; readonly skins: readonly SkinManifest[] }
   | { readonly type: 'forget-skin'; readonly id: string }

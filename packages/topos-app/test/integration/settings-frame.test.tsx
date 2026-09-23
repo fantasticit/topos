@@ -34,7 +34,15 @@ afterEach(() => {
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
 
 /** 全部设置页都摆出来才谈得上“切换时会不会抖”。 */
-const PANES = ['user', 'appearance', 'shortcuts', 'model', 'profile', 'diagnostics'] as const;
+const PANES = [
+  'user',
+  'appearance',
+  'pet',
+  'shortcuts',
+  'model',
+  'profile',
+  'diagnostics',
+] as const;
 
 function openSettings() {
   return render(
@@ -108,6 +116,7 @@ describe('设置弹窗：头部钉住，内容自己滚', () => {
     expect(items.map((one) => one.getAttribute('data-settings-pane'))).toEqual([
       'user',
       'appearance',
+      'pet',
       'shortcuts',
       'model',
       'memory',

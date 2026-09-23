@@ -20,7 +20,7 @@ export interface AppState {
    * `Esc` 该退哪一层没有定论（命令面板自己的逐层退出裁决同一条理由）。
    */
   readonly overlay: 'none' | 'settings' | 'palette';
-  readonly settingsPane?: 'assistants' | 'appearance' | 'model' | undefined;
+  readonly settingsPane?: 'assistants' | 'appearance' | 'pet' | 'model' | undefined;
   readonly route: MainRoute;
   readonly scheme: 'light' | 'dark';
   readonly font: Appearance['font'];
@@ -29,6 +29,7 @@ export interface AppState {
   readonly codeSize: Appearance['codeSize'];
   readonly motion: Appearance['motion'];
   readonly fontSmoothing: Appearance['fontSmoothing'];
+  readonly petVisible: boolean;
   readonly skin: SkinManifest;
   readonly skins: readonly SkinManifest[];
   readonly sessions: readonly UiSession[];
@@ -91,6 +92,7 @@ export function initialState(): AppState {
     codeSize: DEFAULT_APPEARANCE.codeSize,
     motion: DEFAULT_APPEARANCE.motion,
     fontSmoothing: DEFAULT_APPEARANCE.fontSmoothing,
+    petVisible: true,
     skin: NATIVE_SKIN,
     skins: [],
     sessions: [],
@@ -118,7 +120,10 @@ export function initialState(): AppState {
 
 export type AppAction =
   | PreferenceAction
-  | { readonly type: 'open-settings'; readonly pane?: 'assistants' | 'appearance' | 'model' }
+  | {
+      readonly type: 'open-settings';
+      readonly pane?: 'assistants' | 'appearance' | 'pet' | 'model';
+    }
   | { readonly type: 'close-settings' }
   | { readonly type: 'open-palette' }
   | { readonly type: 'close-palette' }
@@ -220,6 +225,9 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
   }
   if (action.type === 'appearance') {
     return patchAppearance(state, action.appearance);
+  }
+  if (action.type === 'pet-visibility') {
+    return { ...state, petVisible: action.visible };
   }
   if (action.type === 'skin') {
     return selectSkin(state, action.skin);
@@ -416,6 +424,7 @@ function hydrateAppearance(
     codeSize: appearance.codeSize ?? state.codeSize,
     motion: appearance.motion ?? state.motion,
     fontSmoothing: appearance.fontSmoothing ?? state.fontSmoothing,
+    petVisible: appearance.petVisible ?? state.petVisible,
   };
 }
 

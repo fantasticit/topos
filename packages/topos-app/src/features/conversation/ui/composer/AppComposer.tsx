@@ -320,6 +320,16 @@ function desktopPetPhase(
   return phase ?? (busy === true ? 'running' : 'idle');
 }
 
+function DesktopPetSlot(props: {
+  readonly visible: boolean | undefined;
+  readonly phase: UiSession['phase'] | undefined;
+  readonly busy: boolean | undefined;
+}) {
+  return props.visible === false ? null : (
+    <DesktopPet phase={desktopPetPhase(props.phase, props.busy)} />
+  );
+}
+
 export function AppComposer(props: {
   /** 这条会话里用户说过的话；原样交给编辑器，上下键翻（`composer-history.ts`）。 */
   history?: readonly string[] | undefined;
@@ -381,6 +391,8 @@ export function AppComposer(props: {
   busy?: boolean;
   /** 驱动桌宠的会话阶段；外部会话没给时退回 busy 两态。 */
   petPhase?: UiSession['phase'] | undefined;
+  /** 设置里可以把桌宠完全收起；缺省显示以兼容独立使用输入框的页面。 */
+  petVisible?: boolean | undefined;
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
   /**
@@ -860,7 +872,7 @@ export function AppComposer(props: {
             setDraft(editorRef.current?.serialized() ?? '');
           }}
         >
-          <DesktopPet phase={desktopPetPhase(props.petPhase, props.busy)} />
+          <DesktopPetSlot visible={props.petVisible} phase={props.petPhase} busy={props.busy} />
           <div data-glass-layer="content">
             <div className={styles.body} data-composer-body="true">
               <DocumentOverlay anchor={formRef} open={atListing}>
@@ -1089,6 +1101,7 @@ function AnsweringComposer(props: {
    */
   busy: boolean;
   petPhase?: UiSession['phase'] | undefined;
+  petVisible?: boolean | undefined;
   onStop: () => void;
   onAnswer?: (payload: RequestAnswer) => void;
   onSelectWorkspace?: (workspaceId: string) => void;
@@ -1113,7 +1126,7 @@ function AnsweringComposer(props: {
           event.preventDefault();
         }}
       >
-        <DesktopPet phase={desktopPetPhase(props.petPhase, props.busy)} />
+        <DesktopPetSlot visible={props.petVisible} phase={props.petPhase} busy={props.busy} />
         <div data-glass-layer="content">
           <div className={styles.body}>
             <div className={styles.field}>
@@ -1195,6 +1208,7 @@ function answering(
     thinkingControl?: import('react').ReactNode;
     busy?: boolean;
     petPhase?: UiSession['phase'] | undefined;
+    petVisible?: boolean | undefined;
     onStop?: () => void;
     onAnswer?: (payload: RequestAnswer) => void;
     onSelectWorkspace?: (workspaceId: string) => void;
@@ -1220,6 +1234,7 @@ function answering(
       pending={pending}
       busy={props.busy === true}
       {...(props.petPhase === undefined ? {} : { petPhase: props.petPhase })}
+      {...(props.petVisible === undefined ? {} : { petVisible: props.petVisible })}
       onStop={() => {
         props.onStop?.();
       }}

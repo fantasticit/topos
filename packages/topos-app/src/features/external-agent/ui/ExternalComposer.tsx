@@ -123,6 +123,7 @@ export function ExternalComposer(
               })}
           dispatch={props.dispatch}
           busy={active}
+          {...(props.petVisible === undefined ? {} : { petVisible: props.petVisible })}
           onStop={props.onStop}
           onSend={(payload) => {
             if (props.queue?.onCommitEdit(payload.text) !== true) {

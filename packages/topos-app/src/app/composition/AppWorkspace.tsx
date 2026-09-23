@@ -602,6 +602,7 @@ export function AppWorkspace(props: AppProps) {
                 models={models}
                 currentModelId={currentModelId}
                 current={current}
+                petVisible={state.petVisible}
                 lastError={live.lastError}
                 onSend={handleSend}
                 onStop={handleStop}

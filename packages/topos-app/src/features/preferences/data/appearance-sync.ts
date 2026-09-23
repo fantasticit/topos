@@ -110,6 +110,9 @@ export async function adoptAppearance(
   if (Object.keys(typography).length > 0) {
     dispatch({ type: 'appearance', appearance: typography });
   }
+  if (settings.petVisible !== undefined) {
+    dispatch({ type: 'pet-visibility', visible: settings.petVisible });
+  }
   return { listed: skins.map((entry) => entry.id) };
 }
 
@@ -126,6 +129,7 @@ export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapsh
     codeSize: state.codeSize,
     motion: state.motion,
     fontSmoothing: state.fontSmoothing,
+    petVisible: state.petVisible,
   });
 }
 
@@ -147,6 +151,7 @@ function asSettings(value: unknown): StoredAppearance {
     ...(typeof row.codeSize === 'number' ? { codeSize: row.codeSize } : {}),
     ...(row.motion === 'system' || row.motion === 'reduce' ? { motion: row.motion } : {}),
     ...(typeof row.fontSmoothing === 'boolean' ? { fontSmoothing: row.fontSmoothing } : {}),
+    ...(typeof row.petVisible === 'boolean' ? { petVisible: row.petVisible } : {}),
   };
 }
 
