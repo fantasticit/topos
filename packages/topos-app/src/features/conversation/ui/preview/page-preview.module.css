@@ -7,7 +7,11 @@
   overflow: hidden;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);
-  background: hsl(var(--card));
+  /*
+   * 这是右侧工作区里的内容根面，与文件预览共用同一张工作纸。
+   * 默认主题由 `--surface-content` 提供实色；图片主题让出底图，不能在动态标签里补刷白底。
+   */
+  background: var(--surface-content);
 }
 
 .head {
@@ -110,7 +114,8 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: hsl(var(--card));
+  /* 加载与失败仍属于内容面，不是需要遮断上下文的模态浮层。 */
+  background: var(--surface-content);
   text-align: center;
 }
 

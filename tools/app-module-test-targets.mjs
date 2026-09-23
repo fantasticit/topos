@@ -380,6 +380,7 @@ export const APP_MODULE_FULL_COVERAGE = [
   'packages/topos-app/src/shared/ui/composer-menu.module.css',
   'packages/topos-app/src/shared/ui/empty-state.module.css',
   'packages/topos-app/src/shared/ui/layout.module.css',
+  'packages/topos-app/src/features/conversation/ui/preview/page-preview.module.css',
   'packages/topos-app/src/shared/ui/mention-chip.module.css',
   'packages/topos-app/src/shared/ui/mention-extension.tsx',
   'packages/topos-app/src/shared/ui/mention-text-area.module.css',
@@ -394,6 +395,10 @@ const SKILL_CATALOG_TESTS = [
   'test/integration/wire-host-actions.test.tsx',
 ];
 export const APP_MODULE_TARGETS = [
+  ...['inspector-surface.fixture.tsx', 'inspector-surface.html'].map((file) => [
+    `packages/topos-app/test/${file}`,
+    ['test/shared/theme/chrome-alignment.browser.test.ts'],
+  ]),
   ...['tsx', 'html'].map((extension) => [
     `packages/topos-app/test/skill-entry-preview.${extension}`,
     ['test/integration/skill-entry.browser.test.ts'],
