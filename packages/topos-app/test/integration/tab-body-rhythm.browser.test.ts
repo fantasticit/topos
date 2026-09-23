@@ -141,10 +141,8 @@ const TITLE_PROBE = String.raw`(() => {
  * **页面四周那一圈留白，也在这一张夹具上量。**
  *
  * 用户原话：「智能体页和知识库页的上下左右间距和我的文件页不一致。」三页里
- * 「我的文件」「知识库」「插件」共用同一层正文容器（`layout.module.css` 的 `.body`），
- * 页边距出在那一层；「智能体」声明 `layout: 'workbench'`，那层内边距收成 0
- * （`.bodyWorkbench`），左右页边距由它自己出。**因此量的是「谁出那一圈、出了多少」**，
- * 而不是某个像素数——值由 `--space-page-inline` 定，这里只判三屏取到的是同一个。
+ * 「我的文件」「知识库」「插件」「智能体」共用同一层正文容器
+ *（`layout.module.css` 的 `.body`），页边距与滚动范围都出在那一层。
  */
 const GUTTER_PROBE = String.raw`(() => {
   const round = (value) => Math.round(value * 100) / 100;
@@ -175,7 +173,7 @@ const GUTTER_PROBE = String.raw`(() => {
   return [
     read('plugins', '[data-page-body="plugins"]', '[data-testid="workbar-title"]', '.ant-tabs-nav', '.ant-tabs-nav'),
     read('wiki', '[data-page-body="wiki"]', '[data-testid="workbar-title"]', '[data-view="wiki"] aside', '[data-view="wiki"] main'),
-    read('agents', '[data-view="agent-collaboration"]', '[data-testid="workbar-title"]', '.ant-tabs-nav', '.ant-tabs-nav'),
+    read('agents', '[data-page-body="agents"]', '[data-testid="workbar-title"]', '.ant-tabs-nav', '.ant-tabs-nav'),
   ];
 })()`;
 
@@ -458,6 +456,55 @@ describe('页标题那一带', () => {
 
   it('两页那一枚动作都摆在页签栏里', () => {
     expect([titles.plugins.actionInTabBar, titles.agents.actionInTabBar]).toEqual([true, true]);
+  });
+});
+
+describe('页面滚动范围', () => {
+  it('智能体与插件页都由宿主正文滚动，页签随内容离开视口', async () => {
+    await page.locator('[data-pane="agents"] .ant-tabs-tab').first().click();
+    await page.locator('[data-pane="agents"] [data-summon-categories] button').first().click();
+    const agents = page.locator('[data-page-body="agents"]');
+    const plugins = page.locator('[data-page-body="plugins"]');
+    const nav = page.locator('[data-pane="agents"] .ant-tabs-nav');
+    const holder = page.locator('[data-pane="agents"] .ant-tabs-body-holder');
+    const cards = page.locator('[data-pane="agents"] [data-summon-card]');
+    await expect.poll(() => cards.count()).toBeGreaterThan(10);
+
+    const before = await nav.evaluate((node) => node.getBoundingClientRect().top);
+    const geometry = await page.evaluate(() => {
+      const agentBody = document.querySelector<HTMLElement>('[data-page-body="agents"]');
+      const pluginBody = document.querySelector<HTMLElement>('[data-page-body="plugins"]');
+      const tabBody = document.querySelector<HTMLElement>(
+        '[data-pane="agents"] .ant-tabs-body-holder',
+      );
+      if (!agentBody || !pluginBody || !tabBody) {
+        throw new Error('滚动范围测量节点缺失');
+      }
+      return {
+        agentScrollable: agentBody.scrollHeight > agentBody.clientHeight,
+        pluginRight: pluginBody.getBoundingClientRect().right,
+        agentRight: agentBody.getBoundingClientRect().right,
+        nestedScrollable: tabBody.scrollHeight > tabBody.clientHeight,
+      };
+    });
+    await agents.evaluate((node) => {
+      node.scrollTop = 240;
+      node.dispatchEvent(new Event('scroll'));
+    });
+    await expect.poll(() => agents.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+    const after = await nav.evaluate((node) => node.getBoundingClientRect().top);
+
+    expect(geometry.agentScrollable, JSON.stringify(geometry)).toBe(true);
+    expect(geometry.nestedScrollable, JSON.stringify(geometry)).toBe(false);
+    expect(geometry.agentRight).toBe(geometry.pluginRight);
+    expect(after).toBeLessThan(before);
+    expect(await holder.evaluate((node) => node.scrollTop)).toBe(0);
+    await agents.evaluate((node) => {
+      node.scrollTop = 0;
+    });
+    await plugins.evaluate((node) => {
+      node.scrollTop = 0;
+    });
   });
 });
 

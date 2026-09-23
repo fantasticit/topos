@@ -30,7 +30,7 @@ it('智能体入口在团队或运行时任一启用时保留', () => {
   };
   const surfaces = activePluginSurfaces([capability]);
   expect(surfaces.map((surface) => surface.id)).toEqual(['agent-collaboration']);
-  expect(surfaces[0]?.layout).toBe('workbench');
+  expect(surfaces[0]?.layout).toBe('page');
   expect(activePluginSurfaces([{ ...capability, enabled: false }])).toEqual([]);
   const runtime = {
     ...capability,
