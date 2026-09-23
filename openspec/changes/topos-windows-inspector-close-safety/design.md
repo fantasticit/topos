@@ -23,3 +23,9 @@
 - 亮色／暗色：沿用现有主题 token，不新增颜色。
 - 窄窗口：工作区关闭按钮保持可见、可聚焦，标签区在剩余宽度内滚动。
 - macOS／Linux／浏览器：不存在 Windows 自绘窗控时，工作区布局保持当前尺寸。
+
+## 实现验收
+
+![Windows 右侧工作区接管窗控区域实装](assets/implemented-windows-inspector-close-safety.png)
+
+真实 Chromium 中打开右侧工作区并注入 Windows 原生窗控命中层后，原生窗控不可见且不接收点击；点击工作区关闭按钮只收起工作区，随后原生窗控恢复。

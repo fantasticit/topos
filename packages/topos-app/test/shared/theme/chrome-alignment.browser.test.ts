@@ -179,6 +179,29 @@ describe('浮层与分栏的几何', () => {
     await page.close();
   }, 180_000);
 
+  it('Windows 右侧工作区打开时接管窗控区域，退出后恢复窗口按钮', async () => {
+    const page = await openShell();
+    await page.locator('[data-inspector-toggle]').click();
+    await page.locator('[data-preview-column]').waitFor();
+    await page.evaluate(() => {
+      const controls = document.createElement('button');
+      controls.dataset.nativeWindowControls = 'true';
+      controls.style.cssText =
+        'position:fixed;top:10px;right:20px;width:106px;height:30px;z-index:2147483647';
+      controls.onclick = () => {
+        document.body.dataset.windowCloseClicks = '1';
+      };
+      document.body.append(controls);
+    });
+
+    expect(await page.locator('[data-native-window-controls]').isVisible()).toBe(false);
+    await page.locator('[data-inspector-close]').click();
+    await page.locator('[data-preview-column]').waitFor({ state: 'detached', timeout: 3_000 });
+    expect(await page.locator('body').getAttribute('data-window-close-clicks')).toBeNull();
+    expect(await page.locator('[data-native-window-controls]').isVisible()).toBe(true);
+    await page.close();
+  }, 180_000);
+
   it('窄屏长文件名及减少动态效果下仍可用 Esc 关闭图片', async () => {
     const page = await openShell();
     await page.setViewportSize({ width: 720, height: 680 });
