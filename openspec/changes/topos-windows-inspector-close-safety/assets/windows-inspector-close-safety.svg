@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500">
+  <rect width="1200" height="500" fill="#f3f3f5"/>
+  <text x="52" y="56" font-family="system-ui, sans-serif" font-size="26" font-weight="650" fill="#1a1a1e">Windows 右侧工作区关闭安全区 · A1</text>
+  <text x="52" y="88" font-family="system-ui, sans-serif" font-size="16" fill="#66666e">两种关闭操作同时保留；业务按钮固定在原生窗控左侧，命中区不重叠。</text>
+
+  <g transform="translate(52 126)">
+    <rect width="1096" height="286" rx="22" fill="#ffffff" stroke="#d9d9de"/>
+    <rect x="448" width="648" height="286" rx="0" fill="#fbfbfc"/>
+    <line x1="448" y1="0" x2="448" y2="286" stroke="#d9d9de"/>
+    <rect x="448" width="648" height="58" fill="#ffffff"/>
+    <line x1="448" y1="58" x2="1096" y2="58" stroke="#d9d9de"/>
+
+    <rect x="466" y="12" width="278" height="34" rx="10" fill="#f0f0f2"/>
+    <rect x="470" y="16" width="92" height="26" rx="8" fill="#ffffff" stroke="#d9d9de"/>
+    <text x="487" y="35" font-family="system-ui, sans-serif" font-size="14" font-weight="650" fill="#1a1a1e">任务监控</text>
+    <text x="580" y="35" font-family="system-ui, sans-serif" font-size="14" fill="#777780">工作区文件</text>
+
+    <rect x="908" y="14" width="30" height="30" rx="8" fill="#ffffff" stroke="#d9d9de"/>
+    <path d="M917 23 L929 35 M929 23 L917 35" stroke="#66666e" stroke-width="1.7" stroke-linecap="round"/>
+    <text x="864" y="80" font-family="system-ui, sans-serif" font-size="13" fill="#66666e">关闭侧边栏</text>
+    <line x1="922" y1="48" x2="922" y2="67" stroke="#a0a0a8"/>
+
+    <rect x="950" y="10" width="126" height="38" rx="9" fill="#f5f5f7" stroke="#cfcfd5" stroke-dasharray="5 4"/>
+    <line x1="965" y1="29" x2="977" y2="29" stroke="#55555d" stroke-width="1.6"/>
+    <rect x="995" y="23" width="12" height="12" fill="none" stroke="#55555d" stroke-width="1.5"/>
+    <path d="M1032 23 L1044 35 M1044 23 L1032 35" stroke="#55555d" stroke-width="1.7" stroke-linecap="round"/>
+    <text x="950" y="80" font-family="system-ui, sans-serif" font-size="13" fill="#66666e">Windows 应用窗控</text>
+    <line x1="1013" y1="48" x2="1013" y2="67" stroke="#a0a0a8"/>
+
+    <rect x="950" y="96" width="126" height="44" rx="9" fill="#eaf2ff"/>
+    <text x="969" y="123" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#1769c2">专用安全区</text>
+    <path d="M950 152 H1076" stroke="#287fe5" stroke-width="2"/>
+    <path d="M950 147 V157 M1076 147 V157" stroke="#287fe5" stroke-width="2"/>
+    <text x="822" y="180" font-family="system-ui, sans-serif" font-size="14" fill="#55555d">标题栏内容在安全区前收束</text>
+
+    <text x="486" y="112" font-family="system-ui, sans-serif" font-size="20" font-weight="650" fill="#1a1a1e">工作区文件</text>
+    <rect x="486" y="134" width="432" height="34" rx="9" fill="#ffffff" stroke="#d9d9de"/>
+    <text x="503" y="156" font-family="system-ui, sans-serif" font-size="14" fill="#8b8b93">搜索文件</text>
+    <text x="486" y="213" font-family="system-ui, sans-serif" font-size="15" fill="#33333a">▸  src</text>
+    <text x="486" y="246" font-family="system-ui, sans-serif" font-size="15" fill="#33333a">▾  packages</text>
+  </g>
+
+  <g transform="translate(52 447)">
+    <circle cx="7" cy="7" r="7" fill="#25814f"/>
+    <text x="24" y="13" font-family="system-ui, sans-serif" font-size="15" fill="#33333a">验收：点击左侧 × 只收起右侧工作区；点击最右侧 × 才关闭应用。</text>
+  </g>
+</svg>
