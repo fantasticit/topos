@@ -19,6 +19,7 @@ afterEach(() => {
 
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
 const CSS = readFileSync(path.join(srcDir, 'shared/ui/brand-lockup.module.css'), 'utf8');
+const SIDEBAR_CSS = readFileSync(path.join(srcDir, 'shared/ui/sidebar.module.css'), 'utf8');
 const TSX = readFileSync(path.join(srcDir, 'shared/ui/BrandLockup.tsx'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/\/\/[^\n]*/g, '');
@@ -28,20 +29,30 @@ describe('字标呈现统一的小搭品牌', () => {
   it('名字只取 BRAND_NAME', () => {
     render(<BrandLockup />);
     const lockup = document.querySelector('[data-brand-lockup]');
-    const name = lockup?.querySelector('[data-brand-name]');
+    const artwork = lockup?.querySelector('img');
 
     expect(lockup?.getAttribute('data-brand-lockup')).toBe(BRAND_NAME);
-    expect(name?.getAttribute('data-brand-name')).toBe(BRAND_NAME);
+    expect(artwork?.getAttribute('alt')).toBe(BRAND_NAME);
   });
 
-  it('直接使用指定 PNG，并给标志提供无障碍名字', () => {
+  it('目录树使用透明底的紧凑横版艺术字标图片', () => {
     render(<BrandLockup />);
     const lockup = document.querySelector('[data-brand-lockup]');
-    const mark = lockup?.querySelector('img');
+    const artwork = lockup?.querySelector('img');
 
-    expect(mark?.getAttribute('role')).toBe('img');
-    expect(mark?.getAttribute('aria-label')).toBe(BRAND_NAME);
-    expect(mark?.getAttribute('src')).toContain('xiaoda-mark.png');
+    expect(artwork?.getAttribute('src')).toContain('xiaoda-lockup.png');
+    expect(CSS).toMatch(/\.artwork\s*\{[\s\S]*?height:\s*36px/);
+    expect(CSS).not.toMatch(/background:|border:|box-shadow:/);
+    expect(SIDEBAR_CSS).toMatch(/\.brandHeader\s*>\s*:first-child\s*\{[\s\S]*?flex:\s*0 1 auto/);
+  });
+
+  it('直接使用指定 PNG，并给整张字标提供无障碍名字', () => {
+    render(<BrandLockup />);
+    const lockup = document.querySelector('[data-brand-lockup]');
+    const artwork = lockup?.querySelector('img');
+
+    expect(artwork?.getAttribute('alt')).toBe(BRAND_NAME);
+    expect(artwork?.getAttribute('src')).toContain('xiaoda-lockup.png');
     expect(lockup?.querySelector('svg')).toBeNull();
   });
 
@@ -55,7 +66,7 @@ describe('字标呈现统一的小搭品牌', () => {
 
 describe('旧字标实现已经退役', () => {
   it('组件只引用给定资源，不再复制内联 SVG', () => {
-    expect(TSX).toContain('xiaoda-mark.png');
+    expect(TSX).toContain('xiaoda-lockup.png');
     expect(TSX).not.toMatch(/<svg|<rect|\bfill=/);
   });
 

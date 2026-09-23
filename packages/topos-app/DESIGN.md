@@ -94,9 +94,9 @@ components:
 
 三种场景各有固定职责，不互相替代：
 
-- **Logo + 名称**用于侧边栏展开态。界面用 `src/assets/xiaoda-mark.png` 与真实文字组合，
-  而不是把名称烘焙进一张位图；标志显示为 28×28px 圆形墨迹，右侧依次是“小搭”和
-  “您的桌面办公搭子”。品牌块宽度不足 152px 时整行隐藏标语，不截成残句，名称仍保留。
+- **Logo + 名称**用于侧边栏展开态。界面直接使用透明底横版资产
+  `src/assets/xiaoda-lockup.png`：左侧保留小搭标志，右侧“小搭”是图片内置的定制艺术字，
+  不叠加胶囊背景与副标题；36px 高度下按原始比例显示，图形与字标保持紧凑间距。
 - **独立 Logo**用于侧边栏收起态及界面内的小型身份标记。收起态保持 28×28px，默认显示
   标志；指针悬停或键盘聚焦时在同一画布内淡换为“展开侧边栏”图标，不改变按钮尺寸。
   减少动态效果时直接切换两张图形，不做淡入淡出。
@@ -107,8 +107,8 @@ components:
 `src/assets/xiaoda-mark.png` 源自
 `openspec/changes/topos-xiaoda-brand-pet/assets/xiaoda-logo.png`，于 2026-09-23 等比缩放至
 256px 档；`../topos-desktop/app-icon.png` 与同一变更目录的 `xiaoda-app-icon.png` 完全一致。
-原始 Logo + 名称确认稿保存在该目录的 `xiaoda-logo-name.png`，但运行时品牌锁定使用
-“独立 Logo + 真实文字”的组合，保证名称与标语可访问、可响应式裁决。
+原始 Logo + 名称确认稿保存在该目录的 `xiaoda-logo-name.png`，紧凑艺术字重设计稿保存在
+`xiaoda-logo-name-v2.png`，并同步为运行时 `xiaoda-lockup.png`；图片通过 `alt="小搭"` 保持可访问。
 
 ### 输入框上沿 3D 桌宠
 

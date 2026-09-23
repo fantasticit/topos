@@ -89,12 +89,8 @@ describe('侧栏收起时的那枚按钮', () => {
     expect(sheet).toMatch(/:focus-visible[^{]*\.toggleMark/u);
   });
 
-  /**
-   * **同一份资产在两处得长得一样**：左边那枚 lockup 一直用 `border-radius: 50%`
-   * 把白角裁掉（那张图是不透明白底），这里跟着圆，否则暗色档下是一枚白瓷片
-   * （`rules/ux-design-principles.md` §4.2）。
-   */
-  it('品牌那一层与 lockup 同为圆形', () => {
+  /** 收起态使用独立 Logo，因此仍将标志裁成圆形。 */
+  it('收起态产品标志为圆形', () => {
     const read = (file: string): string =>
       readFileSync(
         path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src/shared/ui/', file),
@@ -103,12 +99,10 @@ describe('侧栏收起时的那枚按钮', () => {
     const radiusOf = (sheet: string, selector: string): string | undefined =>
       new RegExp(`${selector}\\s*\\{[^}]*border-radius:\\s*([^;}]+)`, 'u').exec(sheet)?.[1]?.trim();
 
-    expect(radiusOf(read('sidebar.module.css'), '\\.toggleMark')).toBe(
-      radiusOf(read('brand-lockup.module.css'), '\\.mark'),
-    );
+    expect(radiusOf(read('sidebar.module.css'), '\\.toggleMark')).toBe('50%');
   });
 
-  it('收起后的产品标志与展开态 lockup 同尺寸', () => {
+  it('收起后的独立产品标志保持 28px，不跟随横版艺术字标尺寸', () => {
     const read = (file: string): string =>
       readFileSync(
         path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src/shared/ui/', file),
@@ -119,14 +113,9 @@ describe('侧栏收起时的那枚按钮', () => {
         .exec(sheet)?.[1]
         ?.trim();
 
-    const lockup = read('brand-lockup.module.css');
     const sidebar = read('sidebar.module.css');
-    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'width')).toBe(
-      valueOf(lockup, '\\.mark', 'width'),
-    );
-    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'height')).toBe(
-      valueOf(lockup, '\\.mark', 'height'),
-    );
+    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'width')).toBe('28px');
+    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'height')).toBe('28px');
   });
 
   /**
