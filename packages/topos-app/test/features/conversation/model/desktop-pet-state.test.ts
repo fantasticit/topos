@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  desktopPetInteractionAt,
   initialDesktopPetState,
   reduceDesktopPetState,
   stableDesktopPetState,
 } from '@/features/conversation/model/desktop-pet-state.js';
 
 describe('桌面宠物状态', () => {
+  it.each([
+    [0.62, 0.16, 'star-tickle'],
+    [0.42, 0.3, 'head-pat'],
+    [0.5, 0.56, 'face-poke'],
+    [0.14, 0.58, 'hand-five'],
+    [0.86, 0.58, 'tail-chase'],
+    [0.5, 0.88, 'foot-tickle'],
+  ] as const)('把命中点 (%s, %s) 映射为 %s', (x, y, expected) => {
+    expect(desktopPetInteractionAt(x, y)).toBe(expected);
+  });
+
   it.each([
     [undefined, 'idle'],
     ['idle', 'idle'],
@@ -30,13 +42,21 @@ describe('桌面宠物状态', () => {
     });
   });
 
-  it('悬停可抚摸，点击可触动，离开后恢复当前稳定状态', () => {
+  it('分区互动结束后保持关注，离开后恢复当前稳定状态', () => {
     const attention = initialDesktopPetState('needs-input');
-    const petted = reduceDesktopPetState(attention, { type: 'hover-started' });
-    const touched = reduceDesktopPetState(petted, { type: 'touched' });
+    const petted = reduceDesktopPetState(attention, {
+      type: 'interacted',
+      interaction: 'head-pat',
+      hovering: true,
+    });
+    const touched = reduceDesktopPetState(petted, {
+      type: 'interacted',
+      interaction: 'face-poke',
+      hovering: true,
+    });
 
-    expect(petted).toEqual({ stable: 'attention', visual: 'petted', hovering: true });
-    expect(touched).toEqual({ stable: 'attention', visual: 'touched', hovering: true });
+    expect(petted).toEqual({ stable: 'attention', visual: 'head-pat', hovering: true });
+    expect(touched).toEqual({ stable: 'attention', visual: 'face-poke', hovering: true });
     expect(reduceDesktopPetState(touched, { type: 'motion-finished' })).toEqual({
       stable: 'attention',
       visual: 'curious',

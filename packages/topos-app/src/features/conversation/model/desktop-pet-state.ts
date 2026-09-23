@@ -1,7 +1,14 @@
 import type { UiSession } from '@/features/conversation/model/session.js';
 
 export type DesktopPetStableState = 'idle' | 'working' | 'attention' | 'error' | 'sitting';
-export type DesktopPetVisualState = DesktopPetStableState | 'curious' | 'petted' | 'touched';
+export type DesktopPetInteractionState =
+  | 'star-tickle'
+  | 'head-pat'
+  | 'face-poke'
+  | 'hand-five'
+  | 'tail-chase'
+  | 'foot-tickle';
+export type DesktopPetVisualState = DesktopPetStableState | 'curious' | DesktopPetInteractionState;
 
 export interface DesktopPetState {
   readonly stable: DesktopPetStableState;
@@ -11,11 +18,46 @@ export interface DesktopPetState {
 
 export type DesktopPetAction =
   | { readonly type: 'phase-changed'; readonly phase: UiSession['phase'] | undefined }
-  | { readonly type: 'hover-started' }
   | { readonly type: 'hover-ended' }
-  | { readonly type: 'petted' }
-  | { readonly type: 'touched' }
+  | {
+      readonly type: 'interacted';
+      readonly interaction: DesktopPetInteractionState;
+      readonly hovering: boolean;
+    }
   | { readonly type: 'motion-finished' };
+
+/** 把角色命中区归一化坐标映射为不同互动，边缘空白也有稳定的最近行为。 */
+export function desktopPetInteractionAt(x: number, y: number): DesktopPetInteractionState {
+  if (x >= 0.54 && y <= 0.3) {
+    return 'star-tickle';
+  }
+  if (x >= 0.22 && x < 0.72 && y <= 0.47) {
+    return 'head-pat';
+  }
+  if (x >= 0.72 && y < 0.78) {
+    return 'tail-chase';
+  }
+  if (y >= 0.72) {
+    return 'foot-tickle';
+  }
+  if (x <= 0.25 && y >= 0.38) {
+    return 'hand-five';
+  }
+  return 'face-poke';
+}
+
+export function isDesktopPetInteractionState(
+  visual: DesktopPetVisualState,
+): visual is DesktopPetInteractionState {
+  return (
+    visual === 'star-tickle' ||
+    visual === 'head-pat' ||
+    visual === 'face-poke' ||
+    visual === 'hand-five' ||
+    visual === 'tail-chase' ||
+    visual === 'foot-tickle'
+  );
+}
 
 export function stableDesktopPetState(
   phase: UiSession['phase'] | undefined,
@@ -38,17 +80,14 @@ export function reduceDesktopPetState(
   state: DesktopPetState,
   action: DesktopPetAction,
 ): DesktopPetState {
-  if (action.type === 'hover-started' || action.type === 'petted') {
-    if (state.hovering && state.visual === 'petted') {
+  if (action.type === 'interacted') {
+    if (state.hovering === action.hovering && state.visual === action.interaction) {
       return state;
     }
-    return { stable: state.stable, visual: 'petted', hovering: true };
+    return { stable: state.stable, visual: action.interaction, hovering: action.hovering };
   }
   if (action.type === 'hover-ended') {
     return { stable: state.stable, visual: state.stable, hovering: false };
-  }
-  if (action.type === 'touched') {
-    return { stable: state.stable, visual: 'touched', hovering: state.hovering };
   }
   if (action.type === 'motion-finished') {
     return {
