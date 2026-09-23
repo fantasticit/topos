@@ -41,6 +41,12 @@ it('长对话只挂载视口附近轮次，并可跳到未挂载锚点', async (
     await expect.poll(() => page.locator('article[data-role]').count()).toBeGreaterThan(0);
     expect(await page.locator('[data-outline-anchor]').count()).toBe(240);
     expect(await page.locator('article[data-role]').count()).toBeLessThan(40);
+    const [paneBox, outlineBox] = await Promise.all([
+      pane.evaluate((node) => node.getBoundingClientRect()),
+      page.locator('[data-conversation-outline]').evaluate((node) => node.getBoundingClientRect()),
+    ]);
+    expect(outlineBox.left).toBeLessThan(paneBox.left + paneBox.width / 2);
+    expect(outlineBox.right).toBeLessThan(paneBox.left + 80);
     await page.getByText(/第 120 个回答/).waitFor({ state: 'visible' });
     expect(await pane.evaluate((node) => node.scrollHeight > node.clientHeight * 5)).toBe(true);
     await expect
@@ -67,6 +73,27 @@ it('长对话只挂载视口附近轮次，并可跳到未挂载锚点', async (
     });
     await expect.poll(() => page.locator('article[data-role]').count()).toBeGreaterThan(0);
     expect(await page.locator('article[data-role]').count()).toBeLessThan(40);
+    const containingTarget = await page.locator('[data-virtual-index]').evaluateAll((nodes) => {
+      const pane = document.querySelector<HTMLElement>('[data-scroll-pane]');
+      if (pane === null) {
+        return null;
+      }
+      const box = pane.getBoundingClientRect();
+      const readingLine = box.top + box.height / 2;
+      const item = nodes.find((node) => {
+        const itemBox = node.getBoundingClientRect();
+        return itemBox.top <= readingLine && itemBox.bottom > readingLine;
+      });
+      return item?.querySelector('[data-outline-target]')?.getAttribute('data-outline-target');
+    });
+    expect(containingTarget).not.toBeNull();
+    await expect
+      .poll(() =>
+        page
+          .locator('[data-outline-anchor][aria-current="location"]')
+          .getAttribute('data-outline-anchor'),
+      )
+      .toBe(containingTarget);
   } finally {
     await page.close();
   }
@@ -93,6 +120,13 @@ it('从中部跳回首轮时停止在列表上边界，不会反复重渲染成�
     ]);
     expect(firstBox.top).toBeGreaterThanOrEqual(paneBox.top);
     expect(firstBox.bottom).toBeLessThanOrEqual(paneBox.bottom);
+    await expect
+      .poll(() =>
+        page
+          .locator('[data-outline-anchor][aria-current="location"]')
+          .getAttribute('data-outline-anchor'),
+      )
+      .toBe('user-0');
 
     await page.locator('[data-outline-anchor="user-0"]').evaluate((node) => {
       (node as HTMLElement).click();
@@ -102,7 +136,44 @@ it('从中部跳回首轮时停止在列表上边界，不会反复重渲染成�
       node.dispatchEvent(new Event('scroll'));
     });
     await expect.poll(() => pane.evaluate((node) => node.scrollTop)).toBeGreaterThan(300);
+
+    await pane.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+      node.dispatchEvent(new Event('scroll'));
+    });
+    await expect
+      .poll(() =>
+        page
+          .locator('[data-outline-anchor][aria-current="location"]')
+          .getAttribute('data-outline-anchor'),
+      )
+      .toBe('answer-119');
   } finally {
     await page.close();
   }
 }, 7_000);
+
+it('窄窗口仍把目录留在正文左侧并维持唯一滚动激活项', async () => {
+  const page = await browser.newPage({ viewport: { width: 700, height: 760 } });
+  try {
+    await page.goto(`${baseUrl}test/transcript-virtualization.html`, { timeout: 15_000 });
+    const pane = page.locator('[data-scroll-pane]');
+    await pane.waitFor();
+    await pane.evaluate((node) => {
+      node.scrollTop = node.scrollHeight / 2;
+      node.dispatchEvent(new Event('scroll'));
+    });
+    await expect
+      .poll(() => page.locator('[data-outline-anchor][aria-current="location"]').count())
+      .toBe(1);
+    const [paneBox, outlineBox, horizontalOverflow] = await Promise.all([
+      pane.evaluate((node) => node.getBoundingClientRect()),
+      page.locator('[data-conversation-outline]').evaluate((node) => node.getBoundingClientRect()),
+      pane.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ]);
+    expect(outlineBox.right).toBeLessThan(paneBox.left + 80);
+    expect(horizontalOverflow).toBeLessThanOrEqual(1);
+  } finally {
+    await page.close();
+  }
+});
