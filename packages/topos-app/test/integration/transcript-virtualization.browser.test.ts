@@ -71,3 +71,38 @@ it('长对话只挂载视口附近轮次，并可跳到未挂载锚点', async (
     await page.close();
   }
 });
+
+it('从中部跳回首轮时停止在列表上边界，不会反复重渲染成空白', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
+  try {
+    await page.goto(`${baseUrl}test/transcript-virtualization.html`, { timeout: 15_000 });
+    const pane = page.locator('[data-scroll-pane]');
+    await pane.waitFor();
+    await page.locator('[data-outline-anchor="answer-60"]').click();
+    await page.locator('article[data-outline-target="answer-60"]').waitFor({ state: 'visible' });
+
+    await page.locator('[data-outline-anchor="user-0"]').evaluate((node) => {
+      (node as HTMLElement).click();
+    });
+    const first = page.locator('article[data-outline-target="user-0"]');
+    await first.waitFor({ state: 'visible' });
+    expect(await page.locator('article[data-role]').count()).toBeGreaterThan(0);
+    const [paneBox, firstBox] = await Promise.all([
+      pane.evaluate((node) => node.getBoundingClientRect()),
+      first.evaluate((node) => node.getBoundingClientRect()),
+    ]);
+    expect(firstBox.top).toBeGreaterThanOrEqual(paneBox.top);
+    expect(firstBox.bottom).toBeLessThanOrEqual(paneBox.bottom);
+
+    await page.locator('[data-outline-anchor="user-0"]').evaluate((node) => {
+      (node as HTMLElement).click();
+    });
+    await pane.evaluate((node) => {
+      node.scrollTop = 400;
+      node.dispatchEvent(new Event('scroll'));
+    });
+    await expect.poll(() => pane.evaluate((node) => node.scrollTop)).toBeGreaterThan(300);
+  } finally {
+    await page.close();
+  }
+}, 7_000);

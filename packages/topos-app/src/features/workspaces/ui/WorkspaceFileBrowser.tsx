@@ -486,20 +486,6 @@ export default function WorkspaceFileBrowser(props: {
           ) : null}
         </section>
         <section className={styles.preview} aria-label="文件预览">
-          {selected === null ? null : (
-            <div className={styles.fileTabs} role="tablist" aria-label="已打开文件">
-              <Button
-                type="text"
-                role="tab"
-                aria-selected="true"
-                title={selected}
-                className={styles.fileTab ?? ''}
-              >
-                <File size={16} />
-                <span>{selected.split('/').at(-1) ?? selected}</span>
-              </Button>
-            </div>
-          )}
           <div className={styles.previewContent}>
             {preview ? (
               <PreviewOverlay item={preview} onClose={clearPreview} />
