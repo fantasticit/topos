@@ -14,13 +14,17 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.pet:hover,
-.pet:focus-visible {
+/*
+ * antd 的全局文本按钮 hover 规则有更高特异性；这里带上根节点与按钮类，确保桌宠的
+ * 交互反馈只发生在角色动作上，不在透明命中区后面铺一块灰底。
+ */
+:global(:root) .pet:global(.ant-btn):not(:disabled):not(.ant-btn-disabled):hover,
+:global(:root) .pet:global(.ant-btn):not(:disabled):not(.ant-btn-disabled):active,
+:global(:root) .pet:global(.ant-btn):focus-visible {
   background: transparent;
 }
 
 .pet:active {
-  background: transparent;
   cursor: grabbing;
 }
 

@@ -1,4 +1,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
@@ -6,6 +9,17 @@ import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 afterEach(cleanup);
 
 describe('输入框上的小搭桌宠', () => {
+  it('hover、active 与键盘焦点都保持透明背景', () => {
+    const css = readFileSync(
+      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../src/features/conversation/ui/composer/desktop-pet.module.css'),
+      'utf8',
+    );
+
+    expect(css).toMatch(/:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:hover,/u);
+    expect(css).toMatch(/:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:active,/u);
+    expect(css).toMatch(/:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:focus-visible\s*\{[^}]*background:\s*transparent/u);
+  });
+
   it('在右侧响应抚摸和触动，并在任务完成后坐下', () => {
     const view = render(<DesktopPet phase="idle" />);
     const pet = view.getByRole('button');
