@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小搭品牌与桌面宠物 UX 初稿</title>
+    <link
+      rel="stylesheet"
+      href="../../../../packages/topos-app/src/shared/theme/tokens.css"
+    />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        background: hsl(var(--background));
+        color: hsl(var(--foreground));
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+        padding: 56px;
+      }
+      .page { width: min(1240px, 100%); margin: 0 auto; }
+      h1 { margin: 0 0 8px; font-size: 34px; letter-spacing: -0.025em; }
+      .lead { margin: 0 0 34px; color: hsl(var(--foreground) / 0.62); }
+      .frame {
+        display: grid;
+        grid-template-columns: 236px 1fr;
+        min-height: 500px;
+        overflow: hidden;
+        background: hsl(var(--card));
+        border: 1px solid hsl(var(--border));
+        border-radius: 24px;
+        box-shadow: var(--shadow-md);
+      }
+      .sidebar {
+        padding: 30px 20px;
+        background: hsl(var(--muted));
+        border-right: 1px solid hsl(var(--border));
+      }
+      .brand { width: 132px; height: auto; }
+      .nav { display: grid; gap: 10px; margin-top: 42px; }
+      .nav span {
+        display: block;
+        height: 38px;
+        border-radius: 10px;
+        background: hsl(var(--foreground) / 0.055);
+      }
+      .workspace { position: relative; padding: 54px 70px; }
+      .copy { width: 65%; }
+      .copy strong { display: block; font-size: 28px; margin-bottom: 10px; }
+      .copy span { color: hsl(var(--foreground) / 0.58); }
+      .composer {
+        position: absolute;
+        right: 70px;
+        bottom: 58px;
+        left: 70px;
+        height: 150px;
+        border: 1px solid hsl(var(--border));
+        border-radius: 24px;
+        background: hsl(var(--card));
+        box-shadow: var(--shadow-md);
+      }
+      .pet {
+        position: absolute;
+        left: 34px;
+        bottom: 106px;
+        width: 188px;
+        height: auto;
+        filter: drop-shadow(0 18px 24px hsl(var(--foreground) / 0.15));
+      }
+      .input-line, .input-line-small {
+        position: absolute;
+        left: 40px;
+        height: 14px;
+        border-radius: 7px;
+        background: hsl(var(--foreground) / 0.09);
+      }
+      .input-line { right: 180px; top: 62px; }
+      .input-line-small { width: 42%; top: 91px; }
+      .send {
+        position: absolute;
+        right: 26px;
+        bottom: 24px;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: hsl(var(--accent));
+      }
+      .motion { margin-top: 30px; }
+      .motion h2 { margin: 0 0 14px; font-size: 18px; }
+      .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+      .state {
+        position: relative;
+        min-height: 210px;
+        overflow: hidden;
+        border: 1px solid hsl(var(--border));
+        border-radius: 16px;
+        background: hsl(var(--card));
+      }
+      .state img { position: absolute; left: 50%; bottom: 28px; width: 150px; transform: translateX(-50%); }
+      .state:nth-child(2) img { transform: translateX(-50%) rotate(-5deg) translateY(-7px); }
+      .state:nth-child(3) img { transform: translateX(-50%) rotate(4deg) translateY(-15px); }
+      .state b { position: absolute; left: 16px; bottom: 12px; font-size: 13px; }
+      @media (max-width: 760px) {
+        body { padding: 20px; }
+        .frame { grid-template-columns: 64px 1fr; }
+        .sidebar { padding-inline: 14px; }
+        .brand { width: 34px; object-fit: cover; object-position: left; }
+        .workspace { padding-inline: 24px; }
+        .composer { left: 24px; right: 24px; }
+        .pet { display: none; }
+        .frames { grid-template-columns: 1fr; }
+      }
+    </style>
+    <script>
+      const theme = new URLSearchParams(location.search).get('theme');
+      if (theme === 'dark' || location.hash === '#dark') {
+        document.documentElement.dataset.scheme = 'dark';
+      }
+    </script>
+  </head>
+  <body>
+    <main class="page">
+      <h1>小搭 · 品牌与桌面宠物</h1>
+      <p class="lead">S1 · v1 · 2026-09-23 · 已确认设计初稿</p>
+      <section class="frame">
+        <aside class="sidebar">
+          <img class="brand" src="xiaoda-logo-name.png" alt="小搭" />
+          <div class="nav"><span></span><span></span><span></span><span></span></div>
+        </aside>
+        <div class="workspace">
+          <div class="copy"><strong>需要完成什么？</strong><span>描述任务，小搭会持续反馈执行状态。</span></div>
+          <div class="composer">
+            <img class="pet" src="xiaoda-pet-idle.png" alt="坐在输入框上的小搭" />
+            <i class="input-line"></i><i class="input-line-small"></i><i class="send"></i>
+          </div>
+        </div>
+      </section>
+      <section class="motion">
+        <h2>Motion 三帧：静止 → 运行 → 完成</h2>
+        <div class="frames">
+          <div class="state"><img src="xiaoda-pet-idle.png" alt="静止" /><b>静止 · 锚点不动</b></div>
+          <div class="state"><img src="xiaoda-pet-idle.png" alt="运行" /><b>运行 · 低幅前倾</b></div>
+          <div class="state"><img src="xiaoda-pet-idle.png" alt="完成" /><b>完成 · 一次抬升后归位</b></div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

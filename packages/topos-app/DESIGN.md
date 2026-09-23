@@ -1,5 +1,5 @@
 ---
-name: 象外 Topos
+name: 小搭 Topos
 description: 通用 agent 运行时的个人桌面工作平台
 hig:
   baseline: 'Apple Human Interface Guidelines · 27 系列（2026）'
@@ -83,7 +83,10 @@ components:
 
 # 视觉世界
 
-象外是研发工作者每天开着的桌面工具，不是一次性访问的页面。设计基线是 **Apple Human Interface Guidelines（27 系列）**，但它是被**按 Operate 模式裁剪后**采用的：扫读效率与信息密度优先于表达，品牌落在细节的精确度上。
+小搭是研发工作者每天开着的桌面工具，不是一次性访问的页面。设计基线是 **Apple Human Interface Guidelines（27 系列）**，但它是被**按 Operate 模式裁剪后**采用的：扫读效率与信息密度优先于表达，品牌落在细节的精确度上。
+
+小搭的 3D 桌面宠物只出现在对话输入区上沿，用姿态说明空闲、执行、待答、完成与失败；
+它不改变输入区布局、不遮挡主要操作，并在减少动态效果与窄窗口下主动降级。
 
 ## 这套规范里真正起作用的三条
 
