@@ -46,6 +46,8 @@ export interface SessionRecord {
   /** 已发出的序号，**按运行分桶**：序号由 `ServerJournal` 按运行计数，桶也得按运行。 */
   emittedSeqs: Map<string, Set<number>>;
   frames: unknown[];
+  /** 本进程接管时，盘上日志已经写到哪一条；缺席表示会话由本进程新建。 */
+  historyThroughSeq?: number;
 }
 
 /** {@link SessionTable.claimQueued} 那三档。判别式，理由见那个方法。 */
@@ -87,6 +89,10 @@ export class SessionTable {
 
   get(sessionId: string): SessionRecord | undefined {
     return this.sessions.get(sessionId);
+  }
+
+  setHistoryBoundary(sessionId: string, seq: number): void {
+    this.require(sessionId).historyThroughSeq = seq;
   }
 
   list(): readonly HostSession[] {

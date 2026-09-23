@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   listSessionIds,
+  openSessionLog,
   openWorkspaceContext,
   type ModelTransport,
   type ProcessContext,
@@ -37,7 +38,7 @@ import { workspacePromptDirs } from './kernel-plugins.js';
 import { broadcastEnvelope, deliverEnvelope, statusEnvelope } from './envelope.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
 import { searchAllLibraries } from './library-rpc.js';
-import { replayHistoryInto } from './history-replay.js';
+import { replayHistoricalPrefix } from './history-replay.js';
 import {
   readDesktopConfig,
   writeDesktopConfig,
@@ -434,46 +435,25 @@ export class ToposHost {
   }
 
   /**
-   * 内存里没有这个会话的帧时，把它的会话日志投影一遍补给这个监听器。
+   * 把本进程接管前的会话日志投影成前缀，随后由 `attach` 补本进程内存帧的后缀。
    *
-   * `attach` 是同步的、只发内存里的帧，历史会话在内存里一帧都没有——不补这一手，
-   * 用户点开昨天那个会话看到的是一片空白。读盘要 `await`，所以它没法并进 `attach`。
-   *
-   * **下面那道闸建立在「有帧 ⊇ 有日志」上**：内存里有帧，就说明这条会话在本进程里跑过，
-   * 那份帧比日志新、也更全，再投影一遍等于内容翻倍（投影帧带的是另一个运行标识
-   * `replay-<sessionId>`，客户端按「哪一轮的第几号」去重根本挡不住——实测过）。
-   *
-   * 这条前提**一度是假的**：用户说的那一句从来没进过帧流，于是凡是在本进程里跑过的
-   * 会话，重新连上去拿到的都是一份缺了用户轮次的帧。修法是补上前提而不是放宽这道闸
-   * （`session-frames.ts` 的 `userTurnFrame`），因为放宽只治这一种缺失，下一个消费
-   * 帧流的人会再踩一次同一个坑。
-   *
-   * **仍剩一个已知口子**：一条跨越宿主重启的会话，本进程只握着重启之后那几轮的帧，
-   * 这道闸照样跳过投影，早先那几轮看不见。补它要客户端能把投影帧与实时帧认成同一段
-   * 历史，那是客户端那侧的去重，不在本进程里。
+   * `adoptIfOnDisk` 会在任何新输入落盘前记下分界序号。两侧据此互不重叠：不漏掉重启前
+   * 的第一条用户消息，也不把重启后的内容画两遍。生产接线必须先调本方法再调 `attach`，
+   * 否则旧前缀会落到新后缀之后。
    */
   async replayHistory(listener: FrameListener, sessionId: string): Promise<void> {
-    if (this.journals.has(sessionId) || this.sessions.framesAfter(sessionId, 0).length > 0) {
-      return;
-    }
-    const workspaceId = this.sessions.get(sessionId)?.workspaceId ?? this.selectedWorkspaceId;
-    if (workspaceId === null || workspaceId === undefined) {
-      return;
-    }
-    let workspace: WorkspaceContext;
-    try {
-      workspace = await this.workspaceOf(workspaceId);
-    } catch {
-      // 工作区打不开不该让整个客户端起不来，代价至多是这一个会话显示为空。
-      return;
-    }
-    // 走同一个隔离出口：回放帧同样可能撞上一个会抛的客户端监听器。
-    await replayHistoryInto({
-      workspace,
+    const session = this.sessions.get(sessionId);
+    await replayHistoricalPrefix({
+      enabled:
+        this.attached.get(listener)?.has(sessionId) !== true &&
+        (session === undefined || session.historyThroughSeq !== undefined),
+      workspaceId: session?.workspaceId ?? this.selectedWorkspaceId,
+      workspaceOf: (workspaceId) => this.workspaceOf(workspaceId),
       sessionId,
-      emit: (envelope) => {
-        deliverEnvelope(listener, envelope);
-      },
+      ...(session?.historyThroughSeq === undefined
+        ? {}
+        : { throughSeq: session.historyThroughSeq }),
+      emit: (envelope) => deliverEnvelope(listener, envelope),
     });
   }
 
@@ -758,6 +738,8 @@ export class ToposHost {
          * 今天新建的任务前面。
          */
         this.sessions.create(sessionId, workspaceId, Date.now());
+        const records = await openSessionLog({ store: workspace.events, sessionId }).records();
+        this.sessions.setHistoryBoundary(sessionId, records.at(-1)?.seq ?? 0);
       }
     } catch (error: unknown) {
       /*

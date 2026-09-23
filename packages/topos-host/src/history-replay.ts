@@ -10,7 +10,7 @@
  *
  * ## 三条边界
  *
- *  1. **内存里有帧就不投影**。那是正在跑的直播，补一份历史进去等于内容翻倍。
+ *  1. **磁盘与内存按接管边界切开**。只投影重启前的日志前缀，本进程帧作为后缀补齐。
  *  2. **只发给发起 attach 的那个监听器**，不广播、不进 `rememberFrame`。这不是一次
  *     新的运行，别人不该收到；记进已发序号表更会让之后真的那次运行发不出帧。
  *  3. **日志读不出来就安静收场**。会话不存在、工作区被删、字节坏了——这些都不该让
@@ -32,7 +32,37 @@ export function replayRunIdOf(sessionId: string): string {
 export interface HistoryReplayOptions {
   readonly workspace: WorkspaceContext;
   readonly sessionId: string;
+  /** 只补到这条日志序号；后面的内容由本进程内存帧补。 */
+  readonly throughSeq?: number;
   readonly emit: (envelope: AgentEnvelope) => void;
+}
+
+export interface HistoricalPrefixOptions {
+  readonly enabled: boolean;
+  readonly workspaceId: string | null | undefined;
+  readonly workspaceOf: (workspaceId: string) => Promise<WorkspaceContext>;
+  readonly sessionId: string;
+  readonly throughSeq?: number;
+  readonly emit: (envelope: AgentEnvelope) => void;
+}
+
+/** 工作区打不开或会话不存在时安静降级；历史恢复不能拖垮整个客户端。 */
+export async function replayHistoricalPrefix(options: HistoricalPrefixOptions): Promise<void> {
+  if (!options.enabled || options.workspaceId === null || options.workspaceId === undefined) {
+    return;
+  }
+  let workspace: WorkspaceContext;
+  try {
+    workspace = await options.workspaceOf(options.workspaceId);
+  } catch {
+    return;
+  }
+  await replayHistoryInto({
+    workspace,
+    sessionId: options.sessionId,
+    ...(options.throughSeq === undefined ? {} : { throughSeq: options.throughSeq }),
+    emit: options.emit,
+  });
 }
 
 /**
@@ -60,11 +90,14 @@ export async function replayHistoryInto(options: HistoryReplayOptions): Promise<
   } catch {
     return;
   }
-  if (records.length === 0) {
+  const throughSeq = options.throughSeq;
+  const historical =
+    throughSeq === undefined ? records : records.filter((record) => record.seq <= throughSeq);
+  if (historical.length === 0) {
     return;
   }
   const journal = createServerJournal({ runId: replayRunIdOf(sessionId) });
-  const frames = replayEvents(compactExternalPending(records), {
+  const frames = replayEvents(compactExternalPending(historical), {
     projectExtension: projectConversationReplay,
   }).map((event) => journal.event(event));
   emit({ type: 'frames', sessionId, frames, replay: true });
