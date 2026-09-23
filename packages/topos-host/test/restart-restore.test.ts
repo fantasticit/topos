@@ -147,4 +147,68 @@ describe('重启之后', () => {
       second.dispose();
     }
   });
+
+  it('首次接管尚未读完历史时，同一会话的下一次接管必须等待', async () => {
+    const home = await tempHome();
+    const first = new ToposHost({
+      home,
+      homedir: home,
+      env: {},
+      transport: sayingTransport('初始回答'),
+    });
+    try {
+      await openWorkspace(first);
+      await provisionModel(first);
+      await first.createSession('concurrent-adoption', 'w1');
+      await submitAndWait(first, 'concurrent-adoption', '初始问题');
+    } finally {
+      first.dispose();
+    }
+
+    const second = new ToposHost({ home, homedir: home, env: {} });
+    try {
+      second.selectWorkspace('w1');
+      const workspace = await second.workspaceOf('w1');
+      const originalRead = workspace.events.read.bind(workspace.events);
+      let releaseRead = (): void => undefined;
+      let announceRead = (): void => undefined;
+      const readReleased = new Promise<void>((resolve) => {
+        releaseRead = resolve;
+      });
+      const readStarted = new Promise<void>((resolve) => {
+        announceRead = resolve;
+      });
+      workspace.events.read = (stream, fromSeq) => {
+        const source = originalRead(stream, fromSeq);
+        return {
+          async *[Symbol.asyncIterator]() {
+            announceRead();
+            await readReleased;
+            yield* source;
+          },
+        };
+      };
+
+      const adopt = (
+        second as unknown as {
+          adoptIfOnDisk(sessionId: string): Promise<void>;
+        }
+      ).adoptIfOnDisk.bind(second);
+      const firstAdoption = adopt('concurrent-adoption');
+      await readStarted;
+
+      let concurrentFinished = false;
+      const concurrentAdoption = adopt('concurrent-adoption').then(() => {
+        concurrentFinished = true;
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(concurrentFinished).toBe(false);
+      releaseRead();
+      await Promise.all([firstAdoption, concurrentAdoption]);
+    } finally {
+      second.dispose();
+    }
+  });
 });

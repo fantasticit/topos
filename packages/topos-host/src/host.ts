@@ -75,6 +75,7 @@ import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { clearSessionArchived, markSessionArchived } from './archived-sessions.js';
 import { createSessionTable, USER_STOP_REASON } from './session-table.js';
+import { createSessionAdopter } from './session-adoption-queue.js';
 import { attachFrames, hasAttachedViewer, userTurnFrame } from './session-frames.js';
 import {
   DEFAULT_MAX_CONCURRENT_RUNS,
@@ -140,6 +141,9 @@ export class ToposHost {
   private readonly journals = new Map<string, ServerJournal>();
   private readonly listeners = new Set<FrameListener>();
   private readonly attached = new Map<FrameListener, Set<string>>();
+  private readonly adoptIfOnDisk = createSessionAdopter((sessionId, force) =>
+    this.adoptIfOnDiskOnce(sessionId, force),
+  );
   /**
    * 挂在**会话**这一层的两个池子：在飞成员名册与长驻进程注册表。
    *
@@ -681,7 +685,7 @@ export class ToposHost {
    * **盘上也没有就什么都不做**，让后面的 `require` 照常抛：那是真的不存在，
    * 凭空造一个只会让一个拼错的标识悄悄变成一个新会话。
    */
-  private async adoptIfOnDisk(sessionId: string, force = false): Promise<void> {
+  private async adoptIfOnDiskOnce(sessionId: string, force: boolean): Promise<void> {
     if (!force && this.sessions.get(sessionId) !== undefined) {
       return;
     }
