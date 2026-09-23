@@ -36,16 +36,27 @@ export function ConversationMonitor(props: {
       (team === undefined || (item.assignee !== 'topos.team.member' && item.assignee !== 'member')),
   );
   const processes = props.background?.view.items ?? [];
-  const activeCount =
-    team === undefined
-      ? view.items.filter((item) => item.status === 'in_progress' || item.kind === 'workflow')
-          .length
-      : 0;
+  const activeCount = view.items.filter(
+    (item) => item.status === 'in_progress' || item.kind === 'workflow',
+  ).length;
+  const runningCount = activeCount + (props.background?.view.runningCount ?? 0);
 
   return (
     <div className={styles.monitor} data-monitor-pane="true">
+      <header className={styles.summary}>
+        <span>当前运行</span>
+        <strong>{runningCount === 0 ? '暂无活动' : `${runningCount} 项活动`}</strong>
+        <span className={styles.summaryState}>
+          {todo.some((item) => item.status === 'failed' || item.status === 'blocked')
+            ? '有事项需要处理'
+            : '无待处理异常'}
+        </span>
+      </header>
       <section className={styles.section} aria-labelledby="monitor-activity-title">
-        <h2 id="monitor-activity-title">活动</h2>
+        <div className={styles.sectionHeading}>
+          <h2 id="monitor-activity-title">活动</h2>
+          {runningCount > 0 ? <span>{runningCount}</span> : null}
+        </div>
         {activeCount === 0 && processes.length === 0 ? (
           <p className={styles.empty}>当前没有进行中的活动。</p>
         ) : null}

@@ -23,6 +23,10 @@
   align-items: center;
   gap: 10px;
 }
+.actions {
+  min-width: 0;
+  gap: 4px !important;
+}
 .header button {
   display: inline-flex;
   align-items: center;
@@ -33,6 +37,11 @@
   background: transparent;
   color: hsl(var(--foreground));
   cursor: pointer;
+}
+.header .actions .revealAction {
+  width: auto;
+  padding-inline: 8px;
+  gap: 6px;
 }
 .header button:hover,
 .treeRow:hover,
@@ -61,10 +70,31 @@
   overflow: auto;
   padding: 10px 6px;
 }
-.treeHeading {
-  padding: 6px 12px 10px;
+.search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  margin: 0 4px 8px;
+  padding: 0 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
   color: hsl(var(--foreground) / 0.55);
-  font-size: var(--fs-xs);
+}
+.search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.search:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 .treeRow {
   display: flex;
@@ -130,4 +160,21 @@
 .panel :is(button, [tabindex]):focus-visible {
   outline: 2px solid hsl(var(--tone-blue));
   outline-offset: -2px;
+}
+.statusBar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 28px;
+  padding: 0 12px;
+  border-top: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground) / 0.55);
+  font-size: var(--fs-2xs);
+}
+.statusBar span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

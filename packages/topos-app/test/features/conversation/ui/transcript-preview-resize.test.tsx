@@ -14,7 +14,7 @@
  * `clientWidth === 0` 就提前返回了，把实现改坏也不红）——它由
  * `test/shared/ui/pane-resize.test.tsx` 里那条量过尺寸的用例守着。手势与夹紧的边角同理。
  */
-import { act, cleanup, createEvent, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { Button } from 'antd';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -178,7 +178,7 @@ describe('对话区与预览区的分隔条', () => {
     expect(document.querySelector('[data-preview-column] [data-chat-heading]')).toBeNull();
   });
 
-  it('文件预览标签直接请求打开工作区文件', () => {
+  it('工作区文件标签直接请求打开工作区文件', () => {
     const onOpenWorkspaceFiles = vi.fn();
     render(
       <ConversationWorkspace
@@ -187,8 +187,30 @@ describe('对话区与预览区的分隔条', () => {
       />,
     );
     openInspector();
-    fireEvent.click(document.querySelector('[data-inspector-tab="preview"]') as HTMLElement);
+    fireEvent.click(document.querySelector('[data-inspector-tab="files"]') as HTMLElement);
     expect(onOpenWorkspaceFiles).toHaveBeenCalledOnce();
+  });
+
+  it('网页出现时注册本地浏览器标签，消失后回退到仍存在的任务监控', () => {
+    const initial = workspaceProps(false);
+    const visiblePage = { sessionId: 's1', url: 'http://127.0.0.1:4173', opened: 1 };
+    const { rerender } = render(
+      <ConversationWorkspace {...initial} view={{ ...initial.view, visiblePage }} />,
+    );
+
+    expect(document.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(screen.getByRole('tab', { name: '任务监控' })).not.toBeNull();
+    expect(screen.getByRole('tab', { name: '工作区文件' })).not.toBeNull();
+    expect(screen.getByRole('tab', { name: '本地浏览器' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+
+    rerender(<ConversationWorkspace {...initial} />);
+
+    expect(screen.queryByRole('tab', { name: '本地浏览器' })).toBeNull();
+    expect(screen.getByRole('tab', { name: '任务监控' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
   });
 
   it('窄窗口从标题打开侧栏并用侧栏标题的关闭按钮返回对话', () => {

@@ -4,7 +4,9 @@ import {
   CaretRight,
   File,
   Folder,
+  FolderOpen,
   LinkSimple,
+  MagnifyingGlass,
   X,
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -48,6 +50,8 @@ function DirectoryNode(props: {
   path: string;
   name: string;
   depth: number;
+  query: string;
+  refreshKey: number;
   initiallyOpen?: boolean;
   selected: string | null;
   onSelect: (entry: Entry, element: HTMLElement) => void;
@@ -58,6 +62,14 @@ function DirectoryNode(props: {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const request = useRef(0);
+  const normalizedQuery = props.query.trim().toLocaleLowerCase();
+  const visibleEntries =
+    normalizedQuery.length === 0
+      ? entries
+      : entries.filter(
+          (entry) =>
+            entry.kind === 'directory' || entry.name.toLocaleLowerCase().includes(normalizedQuery),
+        );
 
   const load = useCallback(
     async (offset: number) => {
@@ -98,6 +110,22 @@ function DirectoryNode(props: {
     };
   }, [expanded, load, nextOffset, entries.length]);
 
+  useEffect(() => {
+    if (props.query && !expanded) {
+      setExpanded(true);
+    }
+  }, [expanded, props.query]);
+
+  useEffect(() => {
+    if (props.refreshKey === 0) {
+      return;
+    }
+    request.current += 1;
+    setEntries([]);
+    setNextOffset(0);
+    setError(null);
+  }, [props.refreshKey]);
+
   return (
     <div>
       {props.path === '' ? null : (
@@ -118,7 +146,7 @@ function DirectoryNode(props: {
       )}
       {expanded ? (
         <div role="group">
-          {entries.map((entry) =>
+          {visibleEntries.map((entry) =>
             entry.kind === 'directory' ? (
               <DirectoryNode
                 key={entry.path}
@@ -127,6 +155,8 @@ function DirectoryNode(props: {
                 path={entry.path}
                 name={entry.name}
                 depth={props.depth + 1}
+                query={props.query}
+                refreshKey={props.refreshKey}
                 selected={props.selected}
                 onSelect={props.onSelect}
               />
@@ -181,6 +211,7 @@ export default function WorkspaceFileBrowser(props: {
   browser: WorkspaceBrowserPort | undefined;
   workspaceId: string;
   onClose: () => void;
+  onRevealWorkspace?: (() => void) | undefined;
   embedded?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -192,6 +223,8 @@ export default function WorkspaceFileBrowser(props: {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
   const request = useRef(0);
   const lastRevision = useRef<string | null>(null);
 
@@ -381,21 +414,52 @@ export default function WorkspaceFileBrowser(props: {
           <strong>工作区文件</strong>
           <span className={styles.readonly}>只读</span>
         </div>
-        {props.embedded ? null : (
+        <div className={styles.actions}>
           <Button
-            data-close-browser
             type="text"
             htmlType="button"
-            aria-label="关闭文件浏览器"
-            onClick={closeBrowser}
+            aria-label="刷新目录"
+            title="刷新目录"
+            onClick={() => setRefreshKey((value) => value + 1)}
           >
-            <X size={18} />
+            <ArrowClockwise size={17} />
           </Button>
-        )}
+          {props.onRevealWorkspace ? (
+            <Button
+              type="text"
+              htmlType="button"
+              className={styles.revealAction ?? ''}
+              onClick={props.onRevealWorkspace}
+            >
+              <FolderOpen size={17} />
+              打开文件夹
+            </Button>
+          ) : null}
+          {props.embedded ? null : (
+            <Button
+              data-close-browser
+              type="text"
+              htmlType="button"
+              aria-label="关闭文件浏览器"
+              onClick={closeBrowser}
+            >
+              <X size={18} />
+            </Button>
+          )}
+        </div>
       </header>
       <div className={styles.content}>
         <section className={styles.tree} aria-label="工作区目录">
-          <div className={styles.treeHeading}>目录</div>
+          <label className={styles.search}>
+            <MagnifyingGlass size={16} />
+            <input
+              type="search"
+              value={query}
+              aria-label="筛选工作区文件"
+              placeholder="搜索文件"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
           <div role="tree" aria-label="工作区目录树">
             <DirectoryNode
               browser={props.browser}
@@ -403,6 +467,8 @@ export default function WorkspaceFileBrowser(props: {
               path=""
               name="工作区"
               depth={0}
+              query={query}
+              refreshKey={refreshKey}
               initiallyOpen
               selected={selected}
               onSelect={(entry, element) => void select(entry, element)}
@@ -420,6 +486,10 @@ export default function WorkspaceFileBrowser(props: {
           )}
         </section>
       </div>
+      <footer className={styles.statusBar}>
+        <span>{selected === null ? '未选择文件' : selected}</span>
+        <span>{preview?.mediaType ?? '只读'}</span>
+      </footer>
     </div>
   );
 }

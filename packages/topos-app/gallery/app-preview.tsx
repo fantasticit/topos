@@ -302,7 +302,25 @@ function previewBridge() {
     },
   };
   return {
-    call: async (method: string) => answers[method],
+    call: async (method: string, params?: unknown) => {
+      if (method === 'workspace.browser.list') {
+        const path = (params as { path?: string } | undefined)?.path ?? '';
+        if (path === 'src') {
+          return {
+            entries: [
+              { name: 'app', path: 'src/app', kind: 'directory' },
+              { name: 'features', path: 'src/features', kind: 'directory' },
+              { name: 'shared', path: 'src/shared', kind: 'directory' },
+            ],
+            nextOffset: null,
+          };
+        }
+        if (path !== '') {
+          return { entries: [], nextOffset: null };
+        }
+      }
+      return answers[method];
+    },
     attach: () => undefined,
     subscribe: () => () => undefined,
     close: () => undefined,

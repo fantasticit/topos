@@ -440,7 +440,7 @@ export function AppWorkspace(props: AppProps) {
     dispatch: dispatch,
     onNew: handleNew,
   });
-  const fileColumn = useWorkspaceFileColumn(state, bridge, navigation);
+  const fileColumn = useWorkspaceFileColumn(state, bridge);
 
   return (
     <McpSetupRequests port={mcp} enable={enableMcp}>

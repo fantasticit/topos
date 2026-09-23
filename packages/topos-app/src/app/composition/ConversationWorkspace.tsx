@@ -1,5 +1,4 @@
 import {
-  PagePreviewPane,
   RequestInteractionProvider,
   useTranscriptPreviewResize,
 } from '@/features/conversation/index.js';
@@ -22,12 +21,10 @@ import type {
   TeamBoardData,
 } from '@/features/conversation/model/index.js';
 import { type TranscriptState } from '@/features/conversation/model/index.js';
-import { PreviewOverlay } from '@/features/library/index.js';
 import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conversation/index.js';
 import type { SummonPort } from '@/features/skill-catalog/application/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { cx } from '@/shared/lib/cx.js';
-import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import styles from '@/shared/ui/layout.module.css';
 import type { WorkItemView } from '@topos/core/protocol';
 import type { ReactNode } from 'react';
@@ -36,17 +33,7 @@ import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Button } from 'antd';
-import { X } from '@phosphor-icons/react';
-import { ConversationMonitor } from './ConversationMonitor.js';
-import type { BackgroundProcessPort } from '@/features/conversation/model/index.js';
-
-const WorkspaceFileBrowser = lazy(() =>
-  import('@/features/workspaces/index.js').then(({ WorkspaceFileBrowser }) => ({
-    default: WorkspaceFileBrowser,
-  })),
-);
+import { ConversationInspector, useConversationInspector } from './ConversationInspector.js';
 
 export interface ConversationWorkspaceProps {
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
@@ -80,7 +67,12 @@ export interface ConversationWorkspaceProps {
     readonly onToggleInspector: () => void;
   }) => ReactNode;
   readonly workspaceFiles?:
-    | { browser: WorkspaceBrowserPort | undefined; workspaceId: string; onClose: () => void }
+    | {
+        browser: WorkspaceBrowserPort | undefined;
+        workspaceId: string;
+        onClose: () => void;
+        onRevealWorkspace?: (() => void) | undefined;
+      }
     | undefined;
   readonly composer: ReactNode;
   readonly externalTasks?: ReactNode;
@@ -122,192 +114,6 @@ export interface ConversationWorkspaceProps {
    */
   readonly onOpenExternally?: ((url: string) => void) | undefined;
 }
-/**
- * 预览列。**同一时刻只立一格。**
- *
- * 用户主动打开工作区文件栏时先显示它；其他情况下网页排在产物预览前面。
- * 同时只显示一格，避免两份内容争夺右栏。打开工作区文件栏会清掉已有预览，
- * 而从对话打开其他产物时文件栏会让位。
- */
-function PreviewColumn(props: ConversationWorkspaceProps) {
-  const { view } = props;
-  if (props.workspaceFiles) {
-    return (
-      <Suspense fallback={null}>
-        <WorkspaceFileBrowser {...props.workspaceFiles} embedded />
-      </Suspense>
-    );
-  }
-  if (view.visiblePage !== null) {
-    return (
-      <PagePreviewPane
-        url={view.visiblePage.url}
-        opened={view.visiblePage.opened}
-        onClose={view.dismissPagePreview}
-        {...(props.onOpenExternally === undefined
-          ? {}
-          : { onOpenExternally: props.onOpenExternally })}
-      />
-    );
-  }
-  if (view.visiblePreview === null) {
-    return null;
-  }
-  const item = view.visiblePreview;
-  return (
-    <PreviewOverlay
-      item={item}
-      metadata={props.library.find((row) => row.id === item.id)}
-      {...(props.actions === undefined ? {} : { onReveal: props.actions.revealArtifact })}
-      onClose={() => view.setTranscriptPreview(null)}
-    />
-  );
-}
-
-function InspectorColumn(props: {
-  workspace: ConversationWorkspaceProps;
-  paneRef: (node: HTMLDivElement | null) => void;
-  background: BackgroundProcessPort | undefined;
-  tab: 'monitor' | 'preview';
-  onTab: (tab: 'monitor' | 'preview') => void;
-  onClose: () => void;
-}) {
-  const { workspace } = props;
-  const monitorOpen = workspace.route === 'transcript';
-  const previewOpen =
-    workspace.workspaceFiles !== undefined ||
-    workspace.view.visiblePreview !== null ||
-    workspace.view.visiblePage !== null;
-  let body: ReactNode;
-  if (monitorOpen && props.tab === 'monitor') {
-    body = (
-      <ConversationMonitor
-        rows={workspace.transcript.rows}
-        tree={workspace.workTree ?? []}
-        summon={workspace.summon}
-        board={workspace.board}
-        background={props.background}
-      />
-    );
-  } else if (previewOpen) {
-    body = <PreviewColumn {...workspace} />;
-  } else {
-    body = (
-      <div className={styles.inspectorEmpty}>
-        <p>正在打开工作区文件…</p>
-      </div>
-    );
-  }
-  return (
-    <div
-      ref={props.paneRef}
-      className={styles.previewColumn}
-      data-preview-column="true"
-      {...(workspace.workspaceFiles === undefined
-        ? {}
-        : { 'data-testid': 'workspace-file-column' })}
-    >
-      {monitorOpen ? (
-        <header className={styles.inspectorHeader} data-inspector-header="true">
-          <Button
-            type="text"
-            data-inspector-tab="monitor"
-            aria-current={props.tab === 'monitor' ? 'page' : undefined}
-            onClick={() => props.onTab('monitor')}
-          >
-            任务监控
-          </Button>
-          <Button
-            type="text"
-            data-inspector-tab="preview"
-            aria-current={props.tab === 'preview' ? 'page' : undefined}
-            onClick={() => props.onTab('preview')}
-          >
-            文件预览
-          </Button>
-          <Button
-            type="text"
-            className={styles.inspectorClose ?? ''}
-            data-inspector-close="true"
-            aria-label="关闭侧边栏"
-            title="关闭侧边栏"
-            onClick={props.onClose}
-          >
-            <X size={18} />
-          </Button>
-        </header>
-      ) : null}
-      <div className={styles.inspectorBody}>{body}</div>
-    </div>
-  );
-}
-
-function useInspectorState(props: ConversationWorkspaceProps) {
-  const { view } = props;
-  const previewOpen =
-    props.workspaceFiles !== undefined || view.visiblePreview !== null || view.visiblePage !== null;
-  const monitorOpen = props.route === 'transcript';
-  const compact = useCompactViewport();
-  const [rightTab, setRightTab] = useState<'monitor' | 'preview'>(
-    previewOpen ? 'preview' : 'monitor',
-  );
-  const [inspectorVisible, setInspectorVisible] = useState(false);
-  useEffect(() => {
-    setRightTab(previewOpen ? 'preview' : 'monitor');
-  }, [previewOpen, view.visiblePreview?.id, view.visiblePage?.url]);
-  useEffect(() => {
-    setInspectorVisible(false);
-  }, [props.sessionId, compact]);
-  const visibleRight = previewOpen || (monitorOpen && inspectorVisible);
-  const closeInspector = useCallback(() => {
-    setInspectorVisible(false);
-    props.workspaceFiles?.onClose();
-    if (view.visiblePage !== null) {
-      view.dismissPagePreview();
-    }
-    if (view.visiblePreview !== null) {
-      view.setTranscriptPreview(null);
-    }
-    document.querySelector<HTMLButtonElement>('[data-inspector-toggle]')?.focus();
-  }, [props.workspaceFiles, view]);
-  const toggleInspector = () => {
-    if (visibleRight) {
-      closeInspector();
-      return;
-    }
-    setRightTab('monitor');
-    setInspectorVisible(true);
-  };
-  const selectTab = (tab: 'monitor' | 'preview') => {
-    setRightTab(tab);
-    if (tab === 'preview' && props.workspaceFiles === undefined) {
-      props.onOpenWorkspaceFiles();
-    }
-  };
-  useEffect(() => {
-    if (!visibleRight) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        closeInspector();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [closeInspector, visibleRight]);
-  return {
-    previewOpen,
-    monitorOpen,
-    compact,
-    rightTab,
-    selectTab,
-    visibleRight,
-    toggleInspector,
-    closeInspector,
-  };
-}
-
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const { view } = props;
   /*
@@ -336,22 +142,22 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const openTranscriptArtifact = useStableCallback(view.openTranscriptArtifact);
   const openLibrary = useStableCallback(() => props.onOpenLibrary());
   const closeTranscriptPreview = useStableCallback(() => view.setTranscriptPreview(null));
-  const {
-    previewOpen,
-    monitorOpen,
-    compact,
-    rightTab,
-    selectTab,
-    visibleRight,
-    toggleInspector,
-    closeInspector,
-  } = useInspectorState(props);
-  const header = props.header({ inspectorOpen: visibleRight, onToggleInspector: toggleInspector });
+  const monitorOpen = props.route === 'transcript';
+  const inspector = useConversationInspector({
+    sessionId: props.sessionId,
+    workspaceFiles: props.workspaceFiles,
+    view: props.view,
+    onOpenWorkspaceFiles: props.onOpenWorkspaceFiles,
+  });
+  const header = props.header({
+    inspectorOpen: inspector.visible,
+    onToggleInspector: inspector.toggle,
+  });
   /**
    * 有没有第二列可分。**算一次、两处都用它**（栅格排几轨、摆不摆那根条）——
    * 两处各写一遍同一个表达式，就是"判据有两份"那个毛病的下一次发作。
    */
-  const resizable = visibleRight && !compact;
+  const resizable = inspector.visible && !inspector.compact;
   const resize = useTranscriptPreviewResize();
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
@@ -377,8 +183,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
             ref={resize.contentRef}
             className={styles.workArea}
             data-work-area="true"
-            data-transcript-preview-open={String(previewOpen)}
-            data-inspector-open={String(visibleRight)}
+            data-transcript-preview-open={String(inspector.previewOpen)}
+            data-inspector-open={String(inspector.visible)}
             /*
              * **轨道数与「摆不摆这根条」读同一个值。** 各判一次的下场是边界那一像素上
              * 两边不一致：媒体查询读的是小数视口宽度、`innerWidth` 是整数，760.5px 时
@@ -475,14 +281,20 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
              * 而下一个人读注释会以为判据在这里。
              */}
             {resizable ? resize.handle : null}
-            {visibleRight ? (
-              <InspectorColumn
-                workspace={props}
+            {inspector.visible ? (
+              <ConversationInspector
+                state={inspector}
                 paneRef={resize.paneRef}
+                rows={props.transcript.rows}
+                tree={props.workTree ?? []}
+                summon={props.summon}
+                board={props.board}
                 background={background}
-                tab={rightTab}
-                onTab={selectTab}
-                onClose={closeInspector}
+                workspaceFiles={props.workspaceFiles}
+                view={props.view}
+                library={props.library}
+                actions={props.actions}
+                onOpenExternally={props.onOpenExternally}
               />
             ) : null}
           </div>

@@ -1,0 +1,279 @@
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Button } from 'antd';
+import { X } from '@phosphor-icons/react';
+
+import type { HostActions } from '@/app/composition/host-actions.js';
+import { PagePreviewPane } from '@/features/conversation/index.js';
+import type {
+  BackgroundProcessPort,
+  GuiRow,
+  TeamBoardData,
+} from '@/features/conversation/model/index.js';
+import { PreviewOverlay } from '@/features/library/index.js';
+import type { SummonPort } from '@/features/skill-catalog/application/index.js';
+import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
+import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
+import styles from '@/shared/ui/layout.module.css';
+import type { WorkItemView } from '@topos/core/protocol';
+
+import { ConversationMonitor } from './ConversationMonitor.js';
+import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
+
+const WorkspaceFileBrowser = lazy(() =>
+  import('@/features/workspaces/index.js').then(({ WorkspaceFileBrowser }) => ({
+    default: WorkspaceFileBrowser,
+  })),
+);
+
+export type InspectorTabId = 'monitor' | 'files' | 'page' | 'artifact';
+
+type InspectorView = Pick<
+  ReturnType<typeof useWorkspaceNavigation>,
+  'visiblePreview' | 'visiblePage' | 'dismissPagePreview' | 'setTranscriptPreview'
+>;
+
+export interface ConversationInspectorState {
+  readonly activeTab: InspectorTabId;
+  readonly compact: boolean;
+  readonly previewOpen: boolean;
+  readonly visible: boolean;
+  readonly selectTab: (tab: InspectorTabId) => void;
+  readonly toggle: () => void;
+  readonly close: () => void;
+}
+
+export function useConversationInspector(props: {
+  readonly sessionId: string | null;
+  readonly workspaceFiles:
+    | {
+        browser: WorkspaceBrowserPort | undefined;
+        workspaceId: string;
+        onClose: () => void;
+        onRevealWorkspace?: (() => void) | undefined;
+      }
+    | undefined;
+  readonly view: InspectorView;
+  readonly onOpenWorkspaceFiles: () => void;
+}): ConversationInspectorState {
+  const compact = useCompactViewport();
+  const [activeTab, setActiveTab] = useState<InspectorTabId>('monitor');
+  const [requestedVisible, setRequestedVisible] = useState(false);
+  const filesOpen = props.workspaceFiles !== undefined;
+  const pageOpen = props.view.visiblePage !== null;
+  const artifactOpen = props.view.visiblePreview !== null;
+  const previewOpen = filesOpen || pageOpen || artifactOpen;
+  const visible = requestedVisible || previewOpen;
+
+  useEffect(() => {
+    setRequestedVisible(false);
+    setActiveTab('monitor');
+  }, [props.sessionId, compact]);
+  useEffect(() => {
+    if (filesOpen) {
+      setRequestedVisible(true);
+      setActiveTab('files');
+    }
+  }, [filesOpen, props.sessionId]);
+  useEffect(() => {
+    if (pageOpen) {
+      setRequestedVisible(true);
+      setActiveTab('page');
+    }
+  }, [pageOpen, props.sessionId, props.view.visiblePage?.url]);
+  useEffect(() => {
+    if (artifactOpen) {
+      setRequestedVisible(true);
+      setActiveTab('artifact');
+    }
+  }, [artifactOpen, props.sessionId, props.view.visiblePreview?.id]);
+  useEffect(() => {
+    const activeExists =
+      activeTab === 'monitor' ||
+      activeTab === 'files' ||
+      (activeTab === 'page' && pageOpen) ||
+      (activeTab === 'artifact' && artifactOpen);
+    if (!activeExists) {
+      setActiveTab('monitor');
+    }
+  }, [activeTab, artifactOpen, pageOpen]);
+  const close = useCallback(() => {
+    setRequestedVisible(false);
+    props.workspaceFiles?.onClose();
+    if (props.view.visiblePage !== null) {
+      props.view.dismissPagePreview();
+    }
+    if (props.view.visiblePreview !== null) {
+      props.view.setTranscriptPreview(null);
+    }
+    document.querySelector<HTMLButtonElement>('[data-inspector-toggle]')?.focus();
+  }, [props.workspaceFiles, props.view]);
+
+  const selectTab = (tab: InspectorTabId) => {
+    setActiveTab(tab);
+    setRequestedVisible(true);
+    if (tab === 'files' && !filesOpen) {
+      props.onOpenWorkspaceFiles();
+    }
+  };
+
+  const toggle = () => {
+    if (visible) {
+      close();
+      return;
+    }
+    setActiveTab('monitor');
+    setRequestedVisible(true);
+  };
+
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        close();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [close, visible]);
+
+  return { activeTab, compact, previewOpen, visible, selectTab, toggle, close };
+}
+
+interface InspectorTab {
+  readonly id: InspectorTabId;
+  readonly label: string;
+  readonly panel: ReactNode;
+}
+
+export function ConversationInspector(props: {
+  readonly state: ConversationInspectorState;
+  readonly paneRef: (node: HTMLDivElement | null) => void;
+  readonly rows: readonly GuiRow[];
+  readonly tree: readonly WorkItemView[];
+  readonly summon?: SummonPort | undefined;
+  readonly board: TeamBoardData;
+  readonly background?: BackgroundProcessPort | undefined;
+  readonly workspaceFiles:
+    | {
+        browser: WorkspaceBrowserPort | undefined;
+        workspaceId: string;
+        onClose: () => void;
+        onRevealWorkspace?: (() => void) | undefined;
+      }
+    | undefined;
+  readonly view: InspectorView;
+  readonly library: readonly LibraryRow[];
+  readonly actions?: HostActions | undefined;
+  readonly onOpenExternally?: ((url: string) => void) | undefined;
+}) {
+  const tabs: InspectorTab[] = [
+    {
+      id: 'monitor',
+      label: '任务监控',
+      panel: (
+        <ConversationMonitor
+          rows={props.rows}
+          tree={props.tree}
+          summon={props.summon}
+          board={props.board}
+          background={props.background}
+        />
+      ),
+    },
+    {
+      id: 'files',
+      label: '工作区文件',
+      panel: props.workspaceFiles ? (
+        <Suspense fallback={null}>
+          <WorkspaceFileBrowser {...props.workspaceFiles} embedded />
+        </Suspense>
+      ) : (
+        <div className={styles.inspectorEmpty}>正在打开工作区文件…</div>
+      ),
+    },
+  ];
+  if (props.view.visiblePage !== null) {
+    tabs.push({
+      id: 'page',
+      label: '本地浏览器',
+      panel: (
+        <PagePreviewPane
+          url={props.view.visiblePage.url}
+          opened={props.view.visiblePage.opened}
+          onClose={props.view.dismissPagePreview}
+          {...(props.onOpenExternally ? { onOpenExternally: props.onOpenExternally } : {})}
+        />
+      ),
+    });
+  }
+  if (props.view.visiblePreview !== null) {
+    const item = props.view.visiblePreview;
+    tabs.push({
+      id: 'artifact',
+      label: '文件预览',
+      panel: (
+        <PreviewOverlay
+          item={item}
+          metadata={props.library.find((row) => row.id === item.id)}
+          {...(props.actions ? { onReveal: props.actions.revealArtifact } : {})}
+          onClose={() => props.view.setTranscriptPreview(null)}
+        />
+      ),
+    });
+  }
+
+  return (
+    <div
+      ref={props.paneRef}
+      className={styles.previewColumn}
+      data-preview-column="true"
+      {...(props.workspaceFiles ? { 'data-testid': 'workspace-file-column' } : {})}
+    >
+      <header className={styles.inspectorHeader} data-inspector-header="true">
+        <div className={styles.inspectorTabs} role="tablist" aria-label="侧边栏面板">
+          {tabs.map((tab) => (
+            <Button
+              key={tab.id}
+              type="text"
+              role="tab"
+              id={`inspector-tab-${tab.id}`}
+              data-inspector-tab={tab.id}
+              aria-controls={`inspector-panel-${tab.id}`}
+              aria-selected={props.state.activeTab === tab.id}
+              onClick={() => props.state.selectTab(tab.id)}
+            >
+              {tab.label}
+            </Button>
+          ))}
+        </div>
+        <Button
+          type="text"
+          className={styles.inspectorClose ?? ''}
+          data-inspector-close="true"
+          aria-label="关闭侧边栏"
+          title="关闭侧边栏"
+          onClick={props.state.close}
+        >
+          <X size={18} weight="bold" />
+        </Button>
+      </header>
+      <div className={styles.inspectorBody}>
+        {tabs.map((tab) => (
+          <div
+            key={tab.id}
+            id={`inspector-panel-${tab.id}`}
+            className={styles.inspectorPanel}
+            role="tabpanel"
+            aria-labelledby={`inspector-tab-${tab.id}`}
+            hidden={props.state.activeTab !== tab.id}
+          >
+            {tab.panel}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

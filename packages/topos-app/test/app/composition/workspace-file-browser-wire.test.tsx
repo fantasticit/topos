@@ -77,7 +77,7 @@ describe('对话标题到右侧工作区文件栏', () => {
     opener.focus();
     fireEvent.click(opener);
     expect(screen.getByRole('heading', { name: '活动' })).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '文件预览' }));
+    fireEvent.click(screen.getByRole('tab', { name: '工作区文件' }));
     const column = await screen.findByTestId('workspace-file-column');
     expect(await within(column).findByRole('region', { name: '工作区文件' })).not.toBeNull();
     expect(screen.queryByRole('dialog', { name: '工作区文件' })).toBeNull();
@@ -98,7 +98,7 @@ describe('对话标题到右侧工作区文件栏', () => {
     expect(document.activeElement).toBe(opener);
 
     fireEvent.click(opener);
-    fireEvent.click(screen.getByRole('button', { name: '文件预览' }));
+    fireEvent.click(screen.getByRole('tab', { name: '工作区文件' }));
     await screen.findByRole('region', { name: '工作区文件' });
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('workspace-file-column')).toBeNull());
