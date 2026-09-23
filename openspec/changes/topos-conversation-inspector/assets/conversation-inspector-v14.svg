@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+  <rect width="1440" height="900" fill="#161616"/>
+  <rect x="96" y="64" width="1248" height="772" rx="30" fill="#fbfbfc"/>
+  <rect x="96" y="64" width="1248" height="72" rx="30" fill="#f5f5f6"/>
+  <rect x="96" y="106" width="1248" height="30" fill="#f5f5f6"/>
+  <text x="144" y="109" fill="#1f2023" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="22" font-weight="650">对话任务</text>
+  <line x1="96" y1="136" x2="1344" y2="136" stroke="#dedfe3"/>
+
+  <rect x="122" y="226" width="42" height="444" rx="21" fill="#f1f1f2"/>
+  <g stroke-linecap="round" stroke="#b9bbc0" stroke-width="2">
+    <line x1="139" y1="270" x2="147" y2="270"/>
+    <line x1="139" y1="304" x2="147" y2="304"/>
+    <line x1="139" y1="338" x2="147" y2="338"/>
+    <line x1="136" y1="372" x2="150" y2="372" stroke="#555860"/>
+    <line x1="139" y1="406" x2="147" y2="406"/>
+    <line x1="139" y1="440" x2="147" y2="440"/>
+    <line x1="139" y1="474" x2="147" y2="474"/>
+    <line x1="139" y1="508" x2="147" y2="508"/>
+    <line x1="139" y1="542" x2="147" y2="542"/>
+    <line x1="139" y1="576" x2="147" y2="576"/>
+    <line x1="139" y1="610" x2="147" y2="610"/>
+  </g>
+
+  <rect x="1018" y="174" width="240" height="56" rx="18" fill="#edf2fa"/>
+  <text x="1046" y="209" fill="#3b4659" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="17">请核对交付内容</text>
+  <text x="230" y="262" fill="#202226" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="18" font-weight="650">已完成文件整理</text>
+  <text x="230" y="298" fill="#676a72" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="16">目录会随当前阅读位置同步，当前轮次对应的横线更长、更深。</text>
+  <rect x="230" y="332" width="928" height="128" rx="18" fill="#f5f6f7" stroke="#e2e3e6"/>
+  <text x="260" y="373" fill="#282a2f" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="17" font-weight="600">处理结果</text>
+  <text x="260" y="409" fill="#676a72" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="15">滚动到这里时，左侧第四条横线自动激活。</text>
+  <text x="230" y="520" fill="#202226" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="18" font-weight="650">下一步</text>
+  <text x="230" y="556" fill="#676a72" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="16">继续向下滚动，激活态平滑切换到新的对应轮次。</text>
+  <line x1="184" y1="372" x2="216" y2="372" stroke="#6b7ea4" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <text x="174" y="709" fill="#a7a9ae" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="13">左侧固定 · 无竖线 · 点击可跳转 · 滚动自动同步</text>
+</svg>
