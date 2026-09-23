@@ -404,8 +404,22 @@
   font-weight: 600;
 }
 
-.inspectorHeader button:focus-visible,
-.inspectorEmpty button:focus-visible {
+.inspectorClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  align-self: center;
+  margin-left: auto;
+  border-radius: var(--radius-control);
+}
+
+.inspectorClose:hover {
+  background: hsl(var(--foreground) / 0.08);
+}
+
+.inspectorHeader button:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
@@ -421,29 +435,6 @@
 
 .inspectorEmpty p {
   margin: 0;
-}
-
-.inspectorEmpty button {
-  border: 0;
-  background: transparent;
-  color: hsl(var(--foreground));
-  cursor: pointer;
-}
-
-.compactMonitorButton {
-  align-self: flex-end;
-  margin: 6px 16px 0;
-  padding: 6px 10px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 8px;
-  background: hsl(var(--card));
-  color: hsl(var(--foreground));
-  cursor: pointer;
-}
-
-.compactMonitorButton:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
 }
 
 @media (max-width: 1040px) {

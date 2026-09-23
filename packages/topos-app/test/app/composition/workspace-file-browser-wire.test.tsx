@@ -32,19 +32,21 @@ function Surface(props: { call: HostBridge['call'] }) {
     route: 'transcript',
     sessionId: state.currentSessionId,
     management: null,
-    header: (
+    header: ({ inspectorOpen, onToggleInspector }) => (
       <WorkspaceHeader
         connected
         current={{ sessionId: 's1', preview: '当前对话' }}
         port={undefined}
         navigation={{ state, dispatch: vi.fn(), models: [] }}
         onWorkspace={vi.fn()}
-        onOpenFiles={() => setOpen((value) => !value)}
+        inspectorOpen={inspectorOpen}
+        onToggleInspector={onToggleInspector}
       />
     ),
     composer: <div>输入框</div>,
     error: null,
     onOpenLibrary: vi.fn(),
+    onOpenWorkspaceFiles: () => setOpen(true),
     view: {
       visiblePreview: null,
       visiblePage: null,
@@ -66,13 +68,16 @@ function Surface(props: { call: HostBridge['call'] }) {
 }
 
 describe('对话标题到右侧工作区文件栏', () => {
-  it('入口在对话右侧打开目录树，点击对话不关闭', async () => {
+  it('标题入口打开监控，文件标签打开工作区目录树，侧栏关闭后焦点回到入口', async () => {
     const call = vi.fn(async () => ({ entries: [], nextOffset: null }));
     render(<Surface call={call as HostBridge['call']} />);
 
-    const opener = screen.getByRole('button', { name: '浏览工作区文件' });
+    expect(screen.queryByTestId('workspace-file-column')).toBeNull();
+    const opener = screen.getByRole('button', { name: '打开侧边栏' });
     opener.focus();
     fireEvent.click(opener);
+    expect(screen.getByRole('heading', { name: '活动' })).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '文件预览' }));
     const column = await screen.findByTestId('workspace-file-column');
     expect(await within(column).findByRole('region', { name: '工作区文件' })).not.toBeNull();
     expect(screen.queryByRole('dialog', { name: '工作区文件' })).toBeNull();
@@ -87,7 +92,15 @@ describe('对话标题到右侧工作区文件栏', () => {
     );
     fireEvent.pointerDown(screen.getByText('输入框'));
     expect(within(column).getByRole('region', { name: '工作区文件' })).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '关闭文件浏览器' }));
+    expect(screen.queryByRole('button', { name: '关闭文件浏览器' })).toBeNull();
+    fireEvent.click(document.querySelector('[data-inspector-close]') as HTMLElement);
+    await waitFor(() => expect(screen.queryByTestId('workspace-file-column')).toBeNull());
+    expect(document.activeElement).toBe(opener);
+
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole('button', { name: '文件预览' }));
+    await screen.findByRole('region', { name: '工作区文件' });
+    fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('workspace-file-column')).toBeNull());
     expect(document.activeElement).toBe(opener);
   });

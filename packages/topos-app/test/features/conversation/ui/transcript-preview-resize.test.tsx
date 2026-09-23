@@ -15,7 +15,8 @@
  * `test/shared/ui/pane-resize.test.tsx` 里那条量过尺寸的用例守着。手势与夹紧的边角同理。
  */
 import { act, cleanup, createEvent, fireEvent, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Button } from 'antd';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ConversationWorkspace,
@@ -88,10 +89,25 @@ function workspaceProps(previewOpen: boolean): ConversationWorkspaceProps {
     route: 'transcript',
     sessionId: 's1',
     management: null,
-    header: null,
+    header: ({
+      inspectorOpen,
+      onToggleInspector,
+    }: {
+      inspectorOpen: boolean;
+      onToggleInspector: () => void;
+    }) => (
+      <header data-chat-heading="true">
+        <Button
+          data-test-inspector-toggle="true"
+          aria-pressed={inspectorOpen}
+          onClick={onToggleInspector}
+        />
+      </header>
+    ),
     composer: null,
     error: null,
     onOpenLibrary: () => undefined,
+    onOpenWorkspaceFiles: () => undefined,
     view: {
       visiblePreview: previewOpen ? PREVIEW_ITEM : null,
       visiblePage: null,
@@ -114,6 +130,10 @@ const previewColumn = (): HTMLElement =>
   document.querySelector<HTMLElement>('[data-preview-column="true"]') as HTMLElement;
 
 const widthVariable = (): string => workArea().style.getPropertyValue('--transcript-preview-width');
+
+const openInspector = (): void => {
+  fireEvent.click(document.querySelector('[data-test-inspector-toggle]') as HTMLElement);
+};
 
 /**
  * 造一次指针事件。
@@ -151,39 +171,40 @@ function resizeWindow(width: number): void {
 
 describe('对话区与预览区的分隔条', () => {
   it('对话标题与右侧标题分别归属各自的列', () => {
-    render(
-      <ConversationWorkspace
-        {...workspaceProps(false)}
-        header={<header data-chat-heading="true" />}
-      />,
-    );
+    render(<ConversationWorkspace {...workspaceProps(false)} />);
+    openInspector();
     expect(document.querySelector('[data-conversation-column] [data-chat-heading]')).not.toBeNull();
     expect(document.querySelector('[data-preview-column] [data-inspector-header]')).not.toBeNull();
     expect(document.querySelector('[data-preview-column] [data-chat-heading]')).toBeNull();
   });
 
-  it('文件预览可从右侧标题切换，未选文件时提供文件入口', () => {
-    render(<ConversationWorkspace {...workspaceProps(false)} />);
-    fireEvent.click(
-      document.querySelector('[data-inspector-header] button:last-child') as HTMLElement,
+  it('文件预览标签直接请求打开工作区文件', () => {
+    const onOpenWorkspaceFiles = vi.fn();
+    render(
+      <ConversationWorkspace
+        {...workspaceProps(false)}
+        onOpenWorkspaceFiles={onOpenWorkspaceFiles}
+      />,
     );
-    expect(document.querySelector('[data-preview-column]')?.textContent).toContain('打开我的文件');
+    openInspector();
+    fireEvent.click(document.querySelector('[data-inspector-tab="preview"]') as HTMLElement);
+    expect(onOpenWorkspaceFiles).toHaveBeenCalledOnce();
   });
 
-  it('窄窗口可打开任务监控并返回对话', () => {
+  it('窄窗口从标题打开侧栏并用侧栏标题的关闭按钮返回对话', () => {
     resizeWindow(700);
     render(<ConversationWorkspace {...workspaceProps(false)} />);
     expect(document.querySelector('[data-preview-column]')).toBeNull();
-    fireEvent.click(document.querySelector('[data-compact-monitor-toggle]') as HTMLElement);
+    openInspector();
     expect(document.querySelector('[data-preview-column]')).not.toBeNull();
-    fireEvent.click(
-      document.querySelector('[data-inspector-header] button:first-child') as HTMLElement,
-    );
+    fireEvent.click(document.querySelector('[data-inspector-close]') as HTMLElement);
     expect(document.querySelector('[data-preview-column]')).toBeNull();
   });
 
-  it('预览关着时监控列仍可调宽', () => {
+  it('标题入口打开监控列后可以调宽', () => {
     render(<ConversationWorkspace {...workspaceProps(false)} />);
+    expect(handle()).toBeNull();
+    openInspector();
 
     expect(handle()).not.toBeNull();
   });
@@ -285,7 +306,9 @@ describe('对话区与预览区的分隔条', () => {
    * 整块预览压成八个像素宽。所以这里钉的是"属性与那根条同进同退"。
    */
   it('可调那一格与这根条同进同退', () => {
-    const view = render(<ConversationWorkspace {...workspaceProps(true)} />);
+    const view = render(<ConversationWorkspace {...workspaceProps(false)} />);
+    expect(workArea().getAttribute('data-transcript-preview-resizable')).toBe('false');
+    openInspector();
     expect(workArea().getAttribute('data-transcript-preview-resizable')).toBe('true');
     expect(handle()).not.toBeNull();
 
@@ -295,6 +318,9 @@ describe('对话区与预览区的分隔条', () => {
 
     resizeWindow(1200);
     view.rerender(<ConversationWorkspace {...workspaceProps(false)} />);
+    expect(workArea().getAttribute('data-transcript-preview-resizable')).toBe('false');
+    expect(handle()).toBeNull();
+    openInspector();
     expect(workArea().getAttribute('data-transcript-preview-resizable')).toBe('true');
     expect(handle()).not.toBeNull();
   });

@@ -48,6 +48,14 @@
 
 以下截图在界面实现后以仓库内虚构会话采集，用于验收，不属于事前初稿。
 
+![v3 桌面宽屏实装：标题入口、任务监控与侧栏关闭按钮](assets/conversation-inspector-implemented-v3-monitor.png)
+
+![v3 桌面宽屏实装：工作区目录树与文件预览](assets/conversation-inspector-implemented-v3-files.png)
+
+v3 实装与初稿的结构一致。实际工作区文件浏览器保留“工作区文件 / 只读”次级标题，以说明数据来源与权限；侧栏关闭动作只保留在侧栏主标题最右侧。窄窗口经真实浏览器检查为覆盖式侧栏，标签和关闭按钮保持可见。
+
+### v2 实装记录（目录样式继续适用）
+
 ![v2 桌面宽屏实装：短横线目录垂直居中，无连接竖线](assets/conversation-inspector-implemented-v2-desktop.png)
 
 浏览器实测目录容器与横线组的纵向中心均为 `385px`，连接伪元素计算值为 `none`。截图中的会话只有一轮助手回复，因此只有一条锚点；v2 初稿展示了多条锚点的排列。

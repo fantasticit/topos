@@ -181,6 +181,7 @@ export default function WorkspaceFileBrowser(props: {
   browser: WorkspaceBrowserPort | undefined;
   workspaceId: string;
   onClose: () => void;
+  embedded?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const onClose = useRef(props.onClose);
@@ -201,6 +202,11 @@ export default function WorkspaceFileBrowser(props: {
 
   useEffect(() => {
     opener.current = document.activeElement as HTMLElement | null;
+    if (props.embedded) {
+      return () => {
+        request.current += 1;
+      };
+    }
     panel.current?.querySelector<HTMLButtonElement>('[data-close-browser]')?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -213,7 +219,7 @@ export default function WorkspaceFileBrowser(props: {
       document.removeEventListener('keydown', onKey);
       request.current += 1;
     };
-  }, []);
+  }, [props.embedded]);
 
   const loadPreview = useCallback(
     async (entry: Pick<Entry, 'path' | 'name'>, initial: boolean) => {
@@ -375,15 +381,17 @@ export default function WorkspaceFileBrowser(props: {
           <strong>工作区文件</strong>
           <span className={styles.readonly}>只读</span>
         </div>
-        <Button
-          data-close-browser
-          type="text"
-          htmlType="button"
-          aria-label="关闭文件浏览器"
-          onClick={closeBrowser}
-        >
-          <X size={18} />
-        </Button>
+        {props.embedded ? null : (
+          <Button
+            data-close-browser
+            type="text"
+            htmlType="button"
+            aria-label="关闭文件浏览器"
+            onClick={closeBrowser}
+          >
+            <X size={18} />
+          </Button>
+        )}
       </header>
       <div className={styles.content}>
         <section className={styles.tree} aria-label="工作区目录">

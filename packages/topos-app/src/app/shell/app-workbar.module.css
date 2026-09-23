@@ -128,11 +128,12 @@
   white-space: nowrap;
 }
 
-.filesButton {
+.inspectorButton {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
+  justify-self: end;
   width: 32px;
   height: 32px;
   border-radius: var(--radius-control);
@@ -141,13 +142,14 @@
   cursor: pointer;
 }
 
-.filesButton:hover {
+.inspectorButton:hover,
+.inspectorButton[aria-pressed='true'] {
   background: hsl(var(--foreground) / 0.08);
 }
-.filesButton > svg {
+.inspectorButton > svg {
   flex: none;
 }
-.filesButton:focus-visible {
+.inspectorButton:focus-visible {
   outline: 2px solid hsl(var(--tone-blue));
   outline-offset: 2px;
 }

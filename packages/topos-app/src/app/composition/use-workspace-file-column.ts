@@ -15,7 +15,7 @@ export function useWorkspaceFileColumn(
     () => (bridge ? createWorkspaceBrowserPort(bridge) : undefined),
     [bridge],
   );
-  const open =
+  const isOpen =
     state.route === 'transcript' &&
     state.workspaceId !== null &&
     state.currentSessionId !== null &&
@@ -29,20 +29,26 @@ export function useWorkspaceFileColumn(
     }
   }, [view.visiblePreview]);
 
+  const close = () => setScope(null);
+  const open = () => {
+    view.dismissPagePreview();
+    view.setTranscriptPreview(null);
+    if (state.workspaceId && state.currentSessionId) {
+      setScope({ workspaceId: state.workspaceId, sessionId: state.currentSessionId });
+    }
+  };
   return {
+    open,
+    close,
     toggle: () => {
-      if (open) {
+      if (isOpen) {
         setScope(null);
         return;
       }
-      view.dismissPagePreview();
-      view.setTranscriptPreview(null);
-      if (state.workspaceId && state.currentSessionId) {
-        setScope({ workspaceId: state.workspaceId, sessionId: state.currentSessionId });
-      }
+      open();
     },
     files:
-      open && state.workspaceId
+      isOpen && state.workspaceId
         ? { browser, workspaceId: state.workspaceId, onClose: () => setScope(null) }
         : undefined,
   };

@@ -566,21 +566,21 @@ export function AppWorkspace(props: AppProps) {
             workTree={workTree}
             summon={summon}
             actions={actions}
-            route={state.route}
-            sessionId={state.currentSessionId}
+            {...{ route: state.route, sessionId: state.currentSessionId }}
             view={navigation}
             workspaceFiles={fileColumn.files}
+            onOpenWorkspaceFiles={fileColumn.open}
             onOpenLibrary={() => dispatch({ type: 'route', route: 'library' })}
-            header={
+            header={({ inspectorOpen, onToggleInspector }) => (
               <WorkspaceHeader
                 connected={live.connected}
                 current={current}
                 port={connectors}
                 navigation={{ state, dispatch, models }}
                 onWorkspace={handleSelectWorkspace}
-                onOpenFiles={fileColumn.toggle}
+                {...{ inspectorOpen, onToggleInspector }}
               />
-            }
+            )}
             composer={
               <AppComposerDock
                 inputHistory={inputHistory}

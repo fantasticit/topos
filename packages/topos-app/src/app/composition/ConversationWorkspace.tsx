@@ -36,8 +36,9 @@ import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Button } from 'antd';
+import { X } from '@phosphor-icons/react';
 import { ConversationMonitor } from './ConversationMonitor.js';
 import type { BackgroundProcessPort } from '@/features/conversation/model/index.js';
 
@@ -74,7 +75,10 @@ export interface ConversationWorkspaceProps {
   readonly route: MainRoute;
   readonly sessionId: string | null;
   readonly management: ReactNode;
-  readonly header: ReactNode;
+  readonly header: (controls: {
+    readonly inspectorOpen: boolean;
+    readonly onToggleInspector: () => void;
+  }) => ReactNode;
   readonly workspaceFiles?:
     | { browser: WorkspaceBrowserPort | undefined; workspaceId: string; onClose: () => void }
     | undefined;
@@ -84,6 +88,7 @@ export interface ConversationWorkspaceProps {
   readonly externalExecution?: ExternalExecutionLookup | undefined;
   readonly error: ReactNode;
   readonly onOpenLibrary: () => void;
+  readonly onOpenWorkspaceFiles: () => void;
   /**
    * 取一件产物的内容。**内嵌文件卡就地展开靠它**（`InlineFilePreview.tsx`）——
    * 不给就退回老形态：点一下把预览栏拉出来。
@@ -129,7 +134,7 @@ function PreviewColumn(props: ConversationWorkspaceProps) {
   if (props.workspaceFiles) {
     return (
       <Suspense fallback={null}>
-        <WorkspaceFileBrowser {...props.workspaceFiles} />
+        <WorkspaceFileBrowser {...props.workspaceFiles} embedded />
       </Suspense>
     );
   }
@@ -165,8 +170,7 @@ function InspectorColumn(props: {
   background: BackgroundProcessPort | undefined;
   tab: 'monitor' | 'preview';
   onTab: (tab: 'monitor' | 'preview') => void;
-  compact: boolean;
-  onReturn: () => void;
+  onClose: () => void;
 }) {
   const { workspace } = props;
   const monitorOpen = workspace.route === 'transcript';
@@ -190,10 +194,7 @@ function InspectorColumn(props: {
   } else {
     body = (
       <div className={styles.inspectorEmpty}>
-        <p>选择文件后可在此预览。</p>
-        <Button type="text" onClick={workspace.onOpenLibrary}>
-          打开我的文件
-        </Button>
+        <p>正在打开工作区文件…</p>
       </div>
     );
   }
@@ -208,13 +209,9 @@ function InspectorColumn(props: {
     >
       {monitorOpen ? (
         <header className={styles.inspectorHeader} data-inspector-header="true">
-          {props.compact ? (
-            <Button type="text" onClick={props.onReturn}>
-              返回对话
-            </Button>
-          ) : null}
           <Button
             type="text"
+            data-inspector-tab="monitor"
             aria-current={props.tab === 'monitor' ? 'page' : undefined}
             onClick={() => props.onTab('monitor')}
           >
@@ -222,10 +219,21 @@ function InspectorColumn(props: {
           </Button>
           <Button
             type="text"
+            data-inspector-tab="preview"
             aria-current={props.tab === 'preview' ? 'page' : undefined}
             onClick={() => props.onTab('preview')}
           >
             文件预览
+          </Button>
+          <Button
+            type="text"
+            className={styles.inspectorClose ?? ''}
+            data-inspector-close="true"
+            aria-label="关闭侧边栏"
+            title="关闭侧边栏"
+            onClick={props.onClose}
+          >
+            <X size={18} />
           </Button>
         </header>
       ) : null}
@@ -243,20 +251,16 @@ function useInspectorState(props: ConversationWorkspaceProps) {
   const [rightTab, setRightTab] = useState<'monitor' | 'preview'>(
     previewOpen ? 'preview' : 'monitor',
   );
-  const [compactMonitorVisible, setCompactMonitorVisible] = useState(false);
+  const [inspectorVisible, setInspectorVisible] = useState(false);
   useEffect(() => {
     setRightTab(previewOpen ? 'preview' : 'monitor');
   }, [previewOpen, view.visiblePreview?.id, view.visiblePage?.url]);
   useEffect(() => {
-    setCompactMonitorVisible(false);
+    setInspectorVisible(false);
   }, [props.sessionId, compact]);
-  const visibleRight = previewOpen || (monitorOpen && (!compact || compactMonitorVisible));
-  const openCompactMonitor = () => {
-    setRightTab('monitor');
-    setCompactMonitorVisible(true);
-  };
-  const returnToChat = () => {
-    setCompactMonitorVisible(false);
+  const visibleRight = previewOpen || (monitorOpen && inspectorVisible);
+  const closeInspector = useCallback(() => {
+    setInspectorVisible(false);
     props.workspaceFiles?.onClose();
     if (view.visiblePage !== null) {
       view.dismissPagePreview();
@@ -264,17 +268,43 @@ function useInspectorState(props: ConversationWorkspaceProps) {
     if (view.visiblePreview !== null) {
       view.setTranscriptPreview(null);
     }
+    document.querySelector<HTMLButtonElement>('[data-inspector-toggle]')?.focus();
+  }, [props.workspaceFiles, view]);
+  const toggleInspector = () => {
+    if (visibleRight) {
+      closeInspector();
+      return;
+    }
+    setRightTab('monitor');
+    setInspectorVisible(true);
   };
+  const selectTab = (tab: 'monitor' | 'preview') => {
+    setRightTab(tab);
+    if (tab === 'preview' && props.workspaceFiles === undefined) {
+      props.onOpenWorkspaceFiles();
+    }
+  };
+  useEffect(() => {
+    if (!visibleRight) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeInspector();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [closeInspector, visibleRight]);
   return {
     previewOpen,
     monitorOpen,
     compact,
     rightTab,
-    setRightTab,
+    selectTab,
     visibleRight,
-    compactMonitorVisible,
-    openCompactMonitor,
-    returnToChat,
+    toggleInspector,
+    closeInspector,
   };
 }
 
@@ -311,12 +341,12 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     monitorOpen,
     compact,
     rightTab,
-    setRightTab,
+    selectTab,
     visibleRight,
-    compactMonitorVisible,
-    openCompactMonitor,
-    returnToChat,
+    toggleInspector,
+    closeInspector,
   } = useInspectorState(props);
+  const header = props.header({ inspectorOpen: visibleRight, onToggleInspector: toggleInspector });
   /**
    * 有没有第二列可分。**算一次、两处都用它**（栅格排几轨、摆不摆那根条）——
    * 两处各写一遍同一个表达式，就是"判据有两份"那个毛病的下一次发作。
@@ -333,7 +363,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
       sendShortcut={props.sendShortcut}
     >
       <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
-        {monitorOpen ? null : props.header}
+        {monitorOpen ? null : header}
         {props.composerPlacement === 'launchpad' ? (
           <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
             <div className={styles.launchpadAxis} data-launchpad-axis="true">
@@ -359,17 +389,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
             style={resize.style}
           >
             <div className={styles.conversationColumn} data-conversation-column="true">
-              {monitorOpen ? props.header : null}
-              {monitorOpen && compact && !compactMonitorVisible ? (
-                <Button
-                  type="text"
-                  className={styles.compactMonitorButton ?? ''}
-                  data-compact-monitor-toggle="true"
-                  onClick={openCompactMonitor}
-                >
-                  打开任务监控
-                </Button>
-              ) : null}
+              {monitorOpen ? header : null}
               <div className={styles.stage} data-scroll-stage="true">
                 <div
                   className={cx(
@@ -461,9 +481,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                 paneRef={resize.paneRef}
                 background={background}
                 tab={rightTab}
-                onTab={setRightTab}
-                compact={compact}
-                onReturn={returnToChat}
+                onTab={selectTab}
+                onClose={closeInspector}
               />
             ) : null}
           </div>

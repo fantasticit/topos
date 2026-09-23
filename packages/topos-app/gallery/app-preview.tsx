@@ -278,6 +278,20 @@ function previewBridge() {
     'session.list-all': SESSIONS,
     'library.search': hereRows(),
     'library.search-all': LIBRARY,
+    'workspace.browser.list': {
+      entries: [
+        { name: 'src', path: 'src', kind: 'directory' },
+        { name: 'README.md', path: 'README.md', kind: 'file' },
+      ],
+      nextOffset: null,
+    },
+    'workspace.browser.read': {
+      name: 'README.md',
+      mediaType: 'text/markdown',
+      bytes: PREVIEW_MD,
+      revision: 'gallery-file-v1',
+    },
+    'workspace.browser.revision': 'gallery-file-v1',
     /* `?team=1` 才把这一段说成"带着团队"，别的档照旧走通用活动面板。 */
     'summon.list': { experts: [], teams: [TEAM_LISTING] },
     'summon.current': TEAM_MODE ? { summoned: { kind: 'team', id: TEAM_ID } } : { summoned: null },

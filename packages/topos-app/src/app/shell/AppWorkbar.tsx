@@ -1,6 +1,6 @@
 import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { ReactNode } from 'react';
-import { FolderOpen, WifiSlash } from '@phosphor-icons/react';
+import { SidebarSimple, WifiSlash } from '@phosphor-icons/react';
 import { Button } from 'antd';
 
 import {
@@ -34,7 +34,8 @@ export function AppWorkbar(props: {
   readonly threadId?: string;
   readonly threadTitle?: string;
   readonly leading?: ReactNode;
-  readonly onOpenFiles?: () => void;
+  readonly inspectorOpen?: boolean;
+  readonly onToggleInspector?: () => void;
 }) {
   /*
    * **页标题只有一个主人，就是这条栏。**
@@ -124,19 +125,21 @@ export function AppWorkbar(props: {
                 <MentionText text={props.threadTitle ?? ''} />
               </span>
             ) : null}
-            {props.onOpenFiles === undefined ? null : (
-              <Button
-                type="text"
-                htmlType="button"
-                className={styles.filesButton ?? ''}
-                aria-label="浏览工作区文件"
-                title="浏览工作区文件"
-                onClick={props.onOpenFiles}
-              >
-                <FolderOpen size={17} />
-              </Button>
-            )}
           </span>
+        )}
+        {props.onToggleInspector === undefined ? null : (
+          <Button
+            type="text"
+            htmlType="button"
+            className={styles.inspectorButton ?? ''}
+            data-inspector-toggle="true"
+            aria-label={props.inspectorOpen ? '收起侧边栏' : '打开侧边栏'}
+            aria-pressed={props.inspectorOpen ?? false}
+            title={props.inspectorOpen ? '收起侧边栏' : '打开侧边栏'}
+            onClick={props.onToggleInspector}
+          >
+            <SidebarSimple size={18} />
+          </Button>
         )}
       </div>
       {chrome.customWindowControls ? (
