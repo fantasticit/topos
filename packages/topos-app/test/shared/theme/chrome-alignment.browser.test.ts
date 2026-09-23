@@ -202,6 +202,84 @@ describe('浮层与分栏的几何', () => {
     await page.close();
   }, 180_000);
 
+  it('启用背景图后右侧工作区不再绘制第二层背景', async () => {
+    const page = await openShell();
+    await page.locator('[data-inspector-toggle]').click();
+    await page.locator('[data-preview-column]').waitFor();
+
+    const defaultSurfaces = await page.evaluate(() => {
+      const column = document.querySelector('[data-preview-column]');
+      const main = document.querySelector('[data-main]');
+      if (column === null || main === null) {
+        return null;
+      }
+      return {
+        column: getComputedStyle(column).backgroundColor,
+        main: getComputedStyle(main).backgroundColor,
+      };
+    });
+    expect(defaultSurfaces?.column).toBe('rgba(0, 0, 0, 0)');
+    expect(defaultSurfaces?.main).not.toBe('rgba(0, 0, 0, 0)');
+
+    await page.evaluate(() => {
+      document.documentElement.dataset.bgImage = 'on';
+    });
+    await page.setViewportSize({ width: 720, height: 680 });
+    await page.locator('[data-preview-column]').waitFor({ state: 'detached' });
+    await page.locator('[data-inspector-toggle]').click();
+    await page.locator('[data-preview-column]').waitFor();
+
+    const backgrounds = await page.evaluate(() => {
+      const column = document.querySelector('[data-preview-column]');
+      const header = document.querySelector('[data-inspector-header]');
+      if (column === null || header === null) {
+        return null;
+      }
+      return {
+        column: getComputedStyle(column).backgroundColor,
+        header: getComputedStyle(header).backgroundColor,
+      };
+    });
+    expect(backgrounds).toEqual({
+      column: 'rgba(0, 0, 0, 0)',
+      header: 'rgba(0, 0, 0, 0)',
+    });
+    await page.close();
+  }, 180_000);
+
+  it('图片主题下动态本地浏览器及其加载状态沿用透明内容面', async () => {
+    const page = await browser.newPage({ viewport: { width: 720, height: 680 } });
+    page.setDefaultTimeout(20_000);
+    await page.goto(`${baseUrl}test/inspector-surface.html`);
+    await page.locator('[data-page-preview]').waitFor();
+    await page.locator('[data-page-state-probe]').waitFor();
+
+    const defaultBackground = await page
+      .locator('[data-page-preview]')
+      .evaluate((node) => getComputedStyle(node).backgroundColor);
+    expect(defaultBackground).not.toBe('rgba(0, 0, 0, 0)');
+    await page.evaluate(() => {
+      document.documentElement.dataset.bgImage = 'on';
+    });
+
+    const backgrounds = await page.evaluate(() => {
+      const pane = document.querySelector('[data-page-preview]');
+      const state = document.querySelector('[data-page-state-probe]');
+      if (pane === null || state === null) {
+        return null;
+      }
+      return {
+        pane: getComputedStyle(pane).backgroundColor,
+        state: getComputedStyle(state).backgroundColor,
+      };
+    });
+    expect(backgrounds).toEqual({
+      pane: 'rgba(0, 0, 0, 0)',
+      state: 'rgba(0, 0, 0, 0)',
+    });
+    await page.close();
+  }, 180_000);
+
   it('窄屏长文件名及减少动态效果下仍可用 Esc 关闭图片', async () => {
     const page = await openShell();
     await page.setViewportSize({ width: 720, height: 680 });
