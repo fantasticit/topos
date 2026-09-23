@@ -15,7 +15,8 @@ export function WorkspaceMonitor(props: {
   port: ExternalAgentPort;
   sessionId?: string;
   tasks?: readonly ExternalTaskView[];
-  onClose: () => void;
+  embedded?: boolean;
+  onClose?: () => void;
   onOpen: (id: string) => void;
 }) {
   const monitor = useMonitor(props.port);
@@ -56,109 +57,120 @@ export function WorkspaceMonitor(props: {
     (row) =>
       matches(row, filter) && (scope === 'workspace' || row.ownerSessionId === props.sessionId),
   );
+  const close = props.onClose ?? (() => undefined);
+  const content = (
+    <div
+      className={`${styles.stack ?? ''} ${props.embedded ? (styles.embedded ?? '') : ''}`}
+      {...(props.embedded ? { 'data-agent-activity-panel': 'true' } : {})}
+    >
+      <Segmented
+        block
+        size="middle"
+        aria-label="运行范围"
+        value={scope}
+        onChange={(value) => setScope(String(value))}
+        options={[
+          {
+            value: 'session',
+            label: <span className={styles.scopeLabel}>当前任务</span>,
+            disabled: !props.sessionId,
+          },
+          { value: 'workspace', label: <span className={styles.scopeLabel}>整个工作区</span> },
+        ]}
+      />
+      <div className={styles.monitorTools} data-run-monitor-tools>
+        <Select
+          style={{ width: '100%', height: 'var(--monitor-hit-size)' }}
+          aria-label="筛选运行状态"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: 'all', label: '全部状态' },
+            { value: 'running', label: '运行中' },
+            { value: 'queued', label: '排队中' },
+            { value: 'attention', label: '待处理' },
+            { value: 'failed', label: '异常' },
+            { value: 'completed', label: '已完成' },
+          ]}
+        />
+        <Button
+          className={styles.monitorRefresh ?? ''}
+          aria-label="刷新"
+          title={
+            monitor.updatedAt
+              ? `刷新运行状态 · 上次读取成功 ${new Date(monitor.updatedAt).toLocaleTimeString()}`
+              : '刷新运行状态'
+          }
+          icon={<ArrowsClockwise size={14} />}
+          loading={online && monitor.loading}
+          disabled={!online}
+          onClick={monitor.refresh}
+        />
+      </div>
+      {error ? (
+        <OperationError
+          title="无法读取运行详情"
+          error={error}
+          guidance="详情未能加载，请稍后重新打开该任务的详情。"
+        />
+      ) : null}
+      <MonitorFeedback
+        online={online}
+        error={monitor.error}
+        loading={monitor.loading}
+        rows={rows.length}
+        partial={Boolean(monitor.nextCursor)}
+        filter={filter}
+        onClear={() => setFilter('all')}
+        onRetry={() => {
+          setError('');
+          monitor.refresh();
+        }}
+        onLoadMore={monitor.loadMore}
+        onReturn={close}
+      />
+      {rows.map((row) => (
+        <MonitorCard
+          key={row.id}
+          row={row}
+          online={online}
+          onInspect={
+            props.port.inspect || props.tasks?.some((one) => one.id === row.id)
+              ? () => void inspect(row)
+              : undefined
+          }
+          onOpen={() => {
+            props.onOpen(row.ownerSessionId);
+            close();
+          }}
+        />
+      ))}
+      {monitor.nextCursor && rows.length > 0 ? (
+        <div className={styles.stack}>
+          <span className={styles.muted}>当前显示已加载的运行记录。</span>
+          <Button disabled={!online} loading={monitor.loading} onClick={monitor.loadMore}>
+            继续加载
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
   return (
     <>
-      <AppDrawer
-        open={!selected}
-        title="Agent 运行"
-        mask={false}
-        size={360}
-        onClose={props.onClose}
-        styles={{ wrapper: { maxWidth: '100vw' }, body: { padding: 16 } }}
-      >
-        <div className={styles.stack}>
-          <Segmented
-            block
-            size="middle"
-            aria-label="运行范围"
-            value={scope}
-            onChange={(value) => setScope(String(value))}
-            options={[
-              {
-                value: 'session',
-                label: <span className={styles.scopeLabel}>当前任务</span>,
-                disabled: !props.sessionId,
-              },
-              { value: 'workspace', label: <span className={styles.scopeLabel}>整个工作区</span> },
-            ]}
-          />
-          <div className={styles.monitorTools} data-run-monitor-tools>
-            <Select
-              style={{ width: '100%', height: 'var(--monitor-hit-size)' }}
-              aria-label="筛选运行状态"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: 'all', label: '全部状态' },
-                { value: 'running', label: '运行中' },
-                { value: 'queued', label: '排队中' },
-                { value: 'attention', label: '待处理' },
-                { value: 'failed', label: '异常' },
-                { value: 'completed', label: '已完成' },
-              ]}
-            />
-            <Button
-              className={styles.monitorRefresh ?? ''}
-              aria-label="刷新"
-              title={
-                monitor.updatedAt
-                  ? `刷新运行状态 · 上次读取成功 ${new Date(monitor.updatedAt).toLocaleTimeString()}`
-                  : '刷新运行状态'
-              }
-              icon={<ArrowsClockwise size={14} />}
-              loading={online && monitor.loading}
-              disabled={!online}
-              onClick={monitor.refresh}
-            />
-          </div>
-          {error ? (
-            <OperationError
-              title="无法读取运行详情"
-              error={error}
-              guidance="详情未能加载，请稍后重新打开该任务的详情。"
-            />
-          ) : null}
-          <MonitorFeedback
-            online={online}
-            error={monitor.error}
-            loading={monitor.loading}
-            rows={rows.length}
-            partial={Boolean(monitor.nextCursor)}
-            filter={filter}
-            onClear={() => setFilter('all')}
-            onRetry={() => {
-              setError('');
-              monitor.refresh();
-            }}
-            onLoadMore={monitor.loadMore}
-            onReturn={props.onClose}
-          />
-          {rows.map((row) => (
-            <MonitorCard
-              key={row.id}
-              row={row}
-              online={online}
-              onInspect={
-                props.port.inspect || props.tasks?.some((one) => one.id === row.id)
-                  ? () => void inspect(row)
-                  : undefined
-              }
-              onOpen={() => {
-                props.onOpen(row.ownerSessionId);
-                props.onClose();
-              }}
-            />
-          ))}
-          {monitor.nextCursor && rows.length > 0 ? (
-            <div className={styles.stack}>
-              <span className={styles.muted}>当前显示已加载的运行记录。</span>
-              <Button disabled={!online} loading={monitor.loading} onClick={monitor.loadMore}>
-                继续加载
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      </AppDrawer>
+      {props.embedded ? (
+        content
+      ) : (
+        <AppDrawer
+          open={!selected}
+          title="Agent 运行"
+          mask={false}
+          size={360}
+          onClose={close}
+          styles={{ wrapper: { maxWidth: '100vw' }, body: { padding: 16 } }}
+        >
+          {content}
+        </AppDrawer>
+      )}
       {selected ? (
         <ExternalTaskDetails
           port={props.port}

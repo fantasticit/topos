@@ -8,6 +8,7 @@ import styles from './monitor.module.css';
 export function ExternalTasks(props: {
   port: ExternalAgentPort;
   connected?: boolean;
+  embedded?: boolean;
   tasks: readonly ExternalTaskView[];
   sessionId: string;
   onOpen: (sessionId: string) => void;
@@ -22,6 +23,17 @@ export function ExternalTasks(props: {
     ['running', 'queued', 'awaiting-authorization'].includes(task.status),
   ).length;
   const online = (props.connected ?? props.port.connected?.()) !== false;
+  if (props.embedded) {
+    return (
+      <WorkspaceMonitor
+        embedded
+        port={props.port}
+        tasks={currentTasks}
+        sessionId={props.sessionId}
+        onOpen={props.onOpen}
+      />
+    );
+  }
   const label = `展开 Agent 运行${active ? `：${active} 项未完成` : ''}${online ? '' : '，连接已断开'}`;
   return (
     <section className={styles.runEntry} aria-label="外部任务" data-external-dock>

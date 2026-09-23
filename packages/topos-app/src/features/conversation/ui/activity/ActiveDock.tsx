@@ -458,23 +458,25 @@ function GenericDock(props: {
           <span className={styles.panelTitle ?? ''} data-dock-heading="">
             {DOCK_HEADING}
           </span>
-          <div className={styles.panelActions ?? ''}>
-            <Button
-              type="text"
-              shape="circle"
-              className={styles.collapseButton ?? ''}
-              data-active-dock-collapse=""
-              aria-label={`收起${DOCK_PANEL_NAME}`}
-              icon={<CaretRight size={14} />}
-              onClick={() => {
-                if (narrow) {
-                  setExpanded(false);
-                  return;
-                }
-                setWideCollapsed(true);
-              }}
-            />
-          </div>
+          {props.embedded ? null : (
+            <div className={styles.panelActions ?? ''}>
+              <Button
+                type="text"
+                shape="circle"
+                className={styles.collapseButton ?? ''}
+                data-active-dock-collapse=""
+                aria-label={`收起${DOCK_PANEL_NAME}`}
+                icon={<CaretRight size={14} />}
+                onClick={() => {
+                  if (narrow) {
+                    setExpanded(false);
+                    return;
+                  }
+                  setWideCollapsed(true);
+                }}
+              />
+            </div>
+          )}
         </div>
         {view.progress.total === 0 ? null : (
           <DockProgressBar done={view.progress.done} total={view.progress.total} />

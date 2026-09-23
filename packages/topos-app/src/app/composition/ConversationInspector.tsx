@@ -25,7 +25,7 @@ const WorkspaceFileBrowser = lazy(() =>
   })),
 );
 
-export type InspectorTabId = 'monitor' | 'files' | 'page' | 'artifact';
+export type InspectorTabId = 'monitor' | 'agents' | 'files' | 'page' | 'artifact';
 
 type InspectorView = Pick<
   ReturnType<typeof useWorkspaceNavigation>,
@@ -58,6 +58,7 @@ export function useConversationInspector(props: {
     | undefined;
   readonly view: InspectorView;
   readonly onOpenWorkspaceFiles: () => void;
+  readonly agentActivityAvailable: boolean;
 }): ConversationInspectorState {
   const compact = useCompactViewport();
   const [activeTab, setActiveTab] = useState<InspectorTabId>('monitor');
@@ -94,12 +95,13 @@ export function useConversationInspector(props: {
     const activeExists =
       activeTab === 'monitor' ||
       activeTab === 'files' ||
+      (activeTab === 'agents' && props.agentActivityAvailable) ||
       (activeTab === 'page' && pageOpen) ||
       (activeTab === 'artifact' && artifactOpen);
     if (!activeExists) {
       setActiveTab('monitor');
     }
-  }, [activeTab, artifactOpen, pageOpen]);
+  }, [activeTab, artifactOpen, pageOpen, props.agentActivityAvailable]);
   const close = useCallback(() => {
     setRequestedVisible(false);
     props.workspaceFiles?.onClose();
@@ -172,6 +174,7 @@ export function ConversationInspector(props: {
   readonly library: readonly LibraryRow[];
   readonly actions?: HostActions | undefined;
   readonly onOpenExternally?: ((url: string) => void) | undefined;
+  readonly agentActivity?: ReactNode;
 }) {
   const tabs: InspectorTab[] = [
     {
@@ -190,18 +193,21 @@ export function ConversationInspector(props: {
         />
       ),
     },
-    {
-      id: 'files',
-      label: '工作区文件',
-      panel: props.workspaceFiles ? (
-        <Suspense fallback={null}>
-          <WorkspaceFileBrowser {...props.workspaceFiles} embedded />
-        </Suspense>
-      ) : (
-        <div className={styles.inspectorEmpty}>正在打开工作区文件…</div>
-      ),
-    },
   ];
+  if (props.agentActivity !== undefined) {
+    tabs.push({ id: 'agents', label: 'Agent 活动', panel: props.agentActivity });
+  }
+  tabs.push({
+    id: 'files',
+    label: '工作区文件',
+    panel: props.workspaceFiles ? (
+      <Suspense fallback={null}>
+        <WorkspaceFileBrowser {...props.workspaceFiles} embedded />
+      </Suspense>
+    ) : (
+      <div className={styles.inspectorEmpty}>正在打开工作区文件…</div>
+    ),
+  });
   if (props.view.visiblePage !== null) {
     tabs.push({
       id: 'page',

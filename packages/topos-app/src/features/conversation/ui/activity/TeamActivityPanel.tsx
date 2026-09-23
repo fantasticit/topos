@@ -175,7 +175,7 @@ function TeamPanelHead(props: {
   live: boolean;
   sectionsOpen: boolean;
   onToggleSections: () => void;
-  onCollapse: () => void;
+  onCollapse?: (() => void) | undefined;
 }) {
   return (
     <div className={styles.head ?? ''}>
@@ -198,15 +198,17 @@ function TeamPanelHead(props: {
           icon={props.sectionsOpen ? <ArrowsInLineVertical size={14} /> : <CaretUpDown size={14} />}
           onClick={props.onToggleSections}
         />
-        <Button
-          type="text"
-          shape="circle"
-          className={styles.iconButton ?? ''}
-          data-team-collapse=""
-          aria-label={`收起${PANEL_NAME}`}
-          icon={<CaretRight size={14} />}
-          onClick={props.onCollapse}
-        />
+        {props.onCollapse === undefined ? null : (
+          <Button
+            type="text"
+            shape="circle"
+            className={styles.iconButton ?? ''}
+            data-team-collapse=""
+            aria-label={`收起${PANEL_NAME}`}
+            icon={<CaretRight size={14} />}
+            onClick={props.onCollapse}
+          />
+        )}
       </span>
     </div>
   );
@@ -390,15 +392,19 @@ export function TeamActivityPanel(props: {
           setRosterOpen(next);
           setDagOpen(next);
         }}
-        onCollapse={() => {
-          // 收起要一并撤掉"它已经开着"那一格，否则下一帧它自己又开回来。
-          setOpened(false);
-          if (narrow) {
-            setExpanded(false);
-            return;
-          }
-          setWideCollapsed(true);
-        }}
+        {...(props.embedded
+          ? {}
+          : {
+              onCollapse: () => {
+                // 收起要一并撤掉"它已经开着"那一格，否则下一帧它自己又开回来。
+                setOpened(false);
+                if (narrow) {
+                  setExpanded(false);
+                  return;
+                }
+                setWideCollapsed(true);
+              },
+            })}
       />
       <TeamStatsRow
         teamName={view.teamName}

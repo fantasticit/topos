@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import { ExternalComposer, type ExternalBinding } from '@/features/external-agent/index.js';
 import { ComposerDock } from '@/features/conversation/index.js';
 import { useSessionThinking } from './use-session-thinking.js';
@@ -7,7 +7,6 @@ import { useSessionThinking } from './use-session-thinking.js';
 export function AppComposerDock(
   props: Omit<ComponentProps<typeof ComposerDock>, 'thinking'> & {
     externalBinding?: ExternalBinding | null;
-    externalTasks?: ReactNode;
   },
 ) {
   const thinking = useSessionThinking(
@@ -16,9 +15,7 @@ export function AppComposerDock(
     props.currentModelId ?? '',
   );
   if (props.externalBinding) {
-    return (
-      <ExternalComposer {...props} binding={props.externalBinding} tasks={props.externalTasks} />
-    );
+    return <ExternalComposer {...props} binding={props.externalBinding} />;
   }
-  return <ComposerDock {...props} thinking={thinking} beforeComposer={props.externalTasks} />;
+  return <ComposerDock {...props} thinking={thinking} />;
 }

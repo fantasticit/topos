@@ -552,7 +552,7 @@ export function AppWorkspace(props: AppProps) {
             userName={live.userName}
             current={current}
             transcript={transcript ?? emptyTranscript()}
-            externalTasks={external.binding ? undefined : external.taskCards}
+            agentActivity={external.agentActivity}
             externalTurnActions={external.turnActions}
             externalExecution={external.execution}
             {...historicalColumns}
@@ -586,7 +586,6 @@ export function AppWorkspace(props: AppProps) {
                 inputHistory={inputHistory}
                 externalBinding={external.binding}
                 recipients={external.recipients}
-                externalTasks={external.binding ? external.taskCards : undefined}
                 state={{
                   workspaceId: state.workspaceId,
                   currentSessionId: state.currentSessionId,

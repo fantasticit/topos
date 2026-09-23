@@ -75,7 +75,7 @@ export interface ConversationWorkspaceProps {
       }
     | undefined;
   readonly composer: ReactNode;
-  readonly externalTasks?: ReactNode;
+  readonly agentActivity?: ReactNode;
   readonly externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   readonly externalExecution?: ExternalExecutionLookup | undefined;
   readonly error: ReactNode;
@@ -148,6 +148,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     workspaceFiles: props.workspaceFiles,
     view: props.view,
     onOpenWorkspaceFiles: props.onOpenWorkspaceFiles,
+    agentActivityAvailable: props.agentActivity !== undefined,
   });
   const header = props.header({
     inspectorOpen: inspector.visible,
@@ -266,7 +267,6 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                       stickKey={props.transcript.lastSeq}
                       jumpKey={userSignal}
                     />
-                    {props.externalTasks}
                   </>
                 ) : null}
               </div>
@@ -296,6 +296,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                 library={props.library}
                 actions={props.actions}
                 onOpenExternally={props.onOpenExternally}
+                agentActivity={props.agentActivity}
               />
             ) : null}
           </div>

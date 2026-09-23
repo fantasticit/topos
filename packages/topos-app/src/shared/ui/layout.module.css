@@ -686,8 +686,3 @@
 .dockCenter .submitError {
   width: min(var(--conversation-max-width), 100%);
 }
-
-/* 与任务进展共用 stage 定位基准，两个入口不覆盖彼此。 */
-.stage:has(> [data-external-dock]) {
-  --activity-dock-top: 64px;
-}
