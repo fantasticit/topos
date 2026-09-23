@@ -19,7 +19,10 @@ function targetOf(block: TranscriptBlock): string | undefined {
   return block.kind === 'user' ? block.row.id : block.rows[0]?.id;
 }
 
-export function ConversationOutline(props: { blocks: readonly TranscriptBlock[] }) {
+export function ConversationOutline(props: {
+  blocks: readonly TranscriptBlock[];
+  onNavigate?: (id: string) => void;
+}) {
   const [selected, setSelected] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<{ text: string; left: number; top: number } | null>(null);
   if (props.blocks.length === 0) {
@@ -64,6 +67,11 @@ export function ConversationOutline(props: { blocks: readonly TranscriptBlock[] 
               }}
               onBlur={() => setTooltip(null)}
               onClick={() => {
+                if (props.onNavigate !== undefined) {
+                  props.onNavigate(id);
+                  setSelected(id);
+                  return;
+                }
                 const anchors = document.querySelectorAll('[data-outline-target]');
                 for (const anchor of anchors) {
                   if (anchor.getAttribute('data-outline-target') === id) {

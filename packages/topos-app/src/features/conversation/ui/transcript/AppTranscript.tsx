@@ -1,7 +1,7 @@
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert } from 'antd';
 import { Terminal, Warning } from '@phosphor-icons/react';
-import { memo, useMemo, useState, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useStableCallback } from '@/shared/lib/use-stable-callback.js';
 
 import { type UiSession } from '@/features/conversation/model/session.js';
@@ -71,6 +71,7 @@ import {
 } from '@/features/conversation/model/transcript/transcript-model.js';
 import {
   type GuiRow,
+  type TranscriptBlock,
   type TranscriptState,
 } from '@/features/conversation/model/transcript/transcript-types.js';
 import { TeamBoard } from '@/features/conversation/ui/activity/TeamBoard.js';
@@ -83,6 +84,10 @@ import { UserMessage } from '@/features/conversation/ui/transcript/UserMessage.j
 import { MessageCopyButton } from '@/features/conversation/ui/transcript/MessageCopyButton.js';
 import { UserMessageCopy } from '@/features/conversation/ui/transcript/UserMessageCopy.js';
 import { ConversationOutline } from '@/features/conversation/ui/transcript/ConversationOutline.js';
+import {
+  type TranscriptVirtualItem,
+  useTranscriptVirtualizer,
+} from '@/features/conversation/ui/transcript/use-transcript-virtualizer.js';
 import styles from '@/features/conversation/ui/transcript/app-transcript.module.css';
 import {
   ExplainOverlay,
@@ -109,6 +114,8 @@ import { durationTextOf, timeTextOf } from '@/shared/lib/moment-text.js';
  * 该做的是分页（`visibleRows` 就是给那件事留的），不是把窗口调大。
  */
 const TRANSCRIPT_WINDOW = 400;
+const USER_TURN_ESTIMATE = 112;
+const ASSISTANT_TURN_ESTIMATE = 280;
 
 /**
  * 转录。**`memo` 过、按身份比较每一个入参**：界面状态挂在根组件一个 reducer 上，任何
@@ -276,6 +283,22 @@ function TranscriptPaneView(props: {
     [pendingRequests],
   );
   const outcomes = props.session?.requestOutcomes ?? NO_OUTCOMES;
+  const blockKeys = useMemo(() => blocks.map(blockKeyOf), [blocks]);
+  const estimateTurnSize = useCallback(
+    (index: number) =>
+      blocks[index]?.kind === 'user' ? USER_TURN_ESTIMATE : ASSISTANT_TURN_ESTIMATE,
+    [blocks],
+  );
+  const virtual = useTranscriptVirtualizer({ keys: blockKeys, estimateSize: estimateTurnSize });
+  const { setPane } = virtual;
+  const scrollPaneRef = props.scrollPaneRef;
+  const setScrollPane = useCallback(
+    (node: HTMLDivElement | null) => {
+      setPane(node);
+      scrollPaneRef?.(node);
+    },
+    [scrollPaneRef, setPane],
+  );
   return (
     <section
       data-view="transcript"
@@ -286,7 +309,7 @@ function TranscriptPaneView(props: {
         className={styles.conversationPane}
         data-scroll-pane="true"
         data-primary-scroll-region="true"
-        ref={props.scrollPaneRef}
+        ref={setScrollPane}
       >
         <div className={styles.list}>
           {/*
@@ -301,52 +324,63 @@ function TranscriptPaneView(props: {
             shown={sessionArtifacts.length}
             omitted={props.libraryOmitted ?? 0}
           />
-          {blocks.map((block, index) => {
-            if (block.kind === 'user') {
+          <div
+            className={styles.virtualCanvas}
+            data-transcript-virtual-canvas="true"
+            ref={virtual.setCanvas}
+            style={{ height: virtual.totalSize }}
+          >
+            {virtual.visibleItems.map((item) => {
+              const block = blocks[item.index];
+              if (block === undefined) {
+                return null;
+              }
               return (
-                <UserTurn
-                  key={block.row.id}
-                  row={block.row}
-                  today={today}
-                  {...(onOpenFile === undefined ? {} : { onOpenFile })}
-                />
+                <VirtualTurn
+                  key={item.key}
+                  item={item}
+                  last={item.index === blocks.length - 1}
+                  measure={virtual.measureElement}
+                >
+                  {block.kind === 'user' ? (
+                    <UserTurn
+                      row={block.row}
+                      today={today}
+                      {...(onOpenFile === undefined ? {} : { onOpenFile })}
+                    />
+                  ) : (
+                    <AssistantTurn
+                      rows={block.rows}
+                      memberTurns={split.turns}
+                      ownedWorkItems={split.ownedWorkItems}
+                      externalTurnActions={props.externalTurnActions}
+                      externalExecution={props.externalExecution}
+                      today={today}
+                      phase={item.index === blocks.length - 1 ? phase : SETTLED}
+                      pendingIds={pendingIds}
+                      outcomes={outcomes}
+                      board={props.board ?? NO_BOARD}
+                      historicalDurationMs={firstDefined(block.rows, durationByRowId)}
+                      historicalFinishedAt={firstDefined(block.rows, finishedAtByRowId)}
+                      historicalArtifacts={artifactRowsByBlock.get(block.rows[0]?.id ?? '') ?? []}
+                      onOpenLibrary={onOpenLibrary}
+                      {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
+                      {...(onRetrieve === undefined ? {} : { onRetrieve })}
+                      {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
+                      onCloseSidePreview={closeSidePreview}
+                      {...(props.subagentLog === undefined
+                        ? {}
+                        : { subagentLog: props.subagentLog })}
+                    />
+                  )}
+                </VirtualTurn>
               );
-            }
-            const historicalDurationMs = block.rows
-              .map((row) => durationByRowId.get(row.id))
-              .find((duration) => duration !== undefined);
-            const historicalFinishedAt = block.rows
-              .map((row) => finishedAtByRowId.get(row.id))
-              .find((at) => at !== undefined);
-            return (
-              <AssistantTurn
-                key={block.rows[0]?.id ?? 'assistant'}
-                rows={block.rows}
-                memberTurns={split.turns}
-                ownedWorkItems={split.ownedWorkItems}
-                externalTurnActions={props.externalTurnActions}
-                externalExecution={props.externalExecution}
-                today={today}
-                phase={index === blocks.length - 1 ? phase : SETTLED}
-                pendingIds={pendingIds}
-                outcomes={outcomes}
-                board={props.board ?? NO_BOARD}
-                {...(historicalDurationMs === undefined ? {} : { historicalDurationMs })}
-                {...(historicalFinishedAt === undefined ? {} : { historicalFinishedAt })}
-                historicalArtifacts={artifactRowsByBlock.get(block.rows[0]?.id ?? '') ?? []}
-                onOpenLibrary={onOpenLibrary}
-                {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
-                {...(onRetrieve === undefined ? {} : { onRetrieve })}
-                {...(sidePreviewId === undefined ? {} : { sidePreviewId })}
-                onCloseSidePreview={closeSidePreview}
-                {...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog })}
-              />
-            );
-          })}
+            })}
+          </div>
           {props.footer}
         </div>
       </div>
-      <ConversationOutline blocks={blocks} />
+      <ConversationOutline blocks={blocks} onNavigate={virtual.scrollToKey} />
       {preview === null ? null : (
         <div className={styles.transcriptPreview}>
           <PreviewOverlay
@@ -365,6 +399,41 @@ function TranscriptPaneView(props: {
         />
       )}
     </section>
+  );
+}
+
+function blockKeyOf(block: TranscriptBlock): string {
+  return block.kind === 'user' ? block.row.id : (block.rows[0]?.id ?? 'assistant');
+}
+
+function firstDefined(
+  rows: readonly GuiRow[],
+  values: ReadonlyMap<string, number | undefined>,
+): number | undefined {
+  return rows.map((row) => values.get(row.id)).find((value) => value !== undefined);
+}
+
+function VirtualTurn(props: {
+  readonly children: ReactNode;
+  readonly item: TranscriptVirtualItem;
+  readonly last: boolean;
+  readonly measure: (index: number, node: HTMLElement | null) => void;
+}) {
+  const { item, measure } = props;
+  const setNode = useCallback(
+    (node: HTMLDivElement | null) => measure(item.index, node),
+    [item.index, measure],
+  );
+  return (
+    <div
+      className={styles.virtualItem}
+      data-virtual-index={item.index}
+      data-virtual-last={String(props.last)}
+      ref={setNode}
+      style={{ transform: `translateY(${String(item.start)}px)` }}
+    >
+      {props.children}
+    </div>
   );
 }
 
