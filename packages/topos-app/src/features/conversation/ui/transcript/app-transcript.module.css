@@ -20,6 +20,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-page-block) var(--space-page-inline) 32px;
+  padding-right: calc(var(--space-page-inline) + 30px);
 }
 
 .list {
@@ -31,6 +32,22 @@
   display: flex;
   flex-direction: column;
   gap: 36px;
+}
+
+.virtualCanvas {
+  position: relative;
+  width: 100%;
+}
+
+.virtualItem {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  padding-bottom: 36px;
+}
+
+.virtualItem[data-virtual-last='true'] {
+  padding-bottom: 0;
 }
 
 .transcriptPreview {

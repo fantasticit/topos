@@ -59,18 +59,12 @@ export interface BackgroundProcessItem {
   readonly tone: 'green' | 'rose' | 'slate';
   /** 已经跑了多久。**只有运行中的那几条有**（见 {@link backgroundProcessViewOf}）。 */
   readonly elapsedText?: string | undefined;
-  /** 退出码。`null` 与缺席都不写这个键——两者对用户是同一件事：没有退出码。 */
-  readonly exitCode?: number | undefined;
-  /** 收场原因。**只有出错那一档有**，别的档它只是把状态词再说一遍。 */
-  readonly reason?: string | undefined;
 }
 
 export interface BackgroundProcessView {
   readonly items: readonly BackgroundProcessItem[];
   /** **只数运行中的**：它回答的是「现在有几个进程在占着这台机器」。 */
   readonly runningCount: number;
-  /** 终态里被省掉了几条。**省略了要说省了多少**，由调用方摆出来。 */
-  readonly hiddenSettled: number;
 }
 
 /**
@@ -87,18 +81,7 @@ export interface BackgroundProcessPort {
   stop(processId: string): Promise<void>;
 }
 
-/**
- * 终态最多摆几条。**一处说了算**，用例与实现读同一个常量——写死一个 3 在用例里，
- * 改这个数时用例会红在一个与行为无关的地方。
- *
- * 为什么要有这个上限，而不是"只摆运行中"或者"全摆"：三条约束同时成立，
- * 整段在 design.md D6。一句话是：停掉的结果必须原地看得见（所以终态要留得住），
- * 而已经收场的那些不需要用户做任何事（所以不能任它们堆满一屏）。
- */
-export const SETTLED_LIMIT = 3;
-
 const RUNNING = 'running';
-const FAILED = 'failed';
 
 /**
  * 一条进程此刻该是哪个色调。
@@ -107,24 +90,16 @@ const FAILED = 'failed';
  * 一张「中文词 → 色调」的表，而措辞一改它就静默错位（`active-dock.ts` 的
  * `DockItem.status` 上记着同一条）。
  *
- * 认不出的落 `slate`：它是 `tokens.css` 里 `[data-tone]` 的缺省档，含义正好是
- * 「没有特别要说的」——把一个不认识的状态染成绿色或红色，是屏幕上的一句假话。
+ * 派生层只把 `running` 交给这里；保留按状态判断，是为了让状态词、形状与色调仍读
+ * 同一个上游判据。
  */
 function toneOf(status: string): BackgroundProcessItem['tone'] {
-  if (status === RUNNING) {
-    return 'green';
-  }
-  return status === FAILED ? 'rose' : 'slate';
+  return status === RUNNING ? 'green' : 'slate';
 }
 
 function itemOf(entry: BackgroundProcessSnapshot, now: number): BackgroundProcessItem {
   const running = entry.status === RUNNING;
-  /*
-   * **终态不摆耗时。** 注册表只记了起始时刻，没有记它什么时候收的场
-   * （`background.ts` 的 `BackgroundSnapshot`），拿"现在减起始"去算一条两小时前就退了
-   * 的进程，得到的是一个越看越大的假数字。少说一句，不说假话。
-   */
-  const elapsed = running ? durationTextOf(Math.max(0, now - entry.startedAt)) : undefined;
+  const elapsed = durationTextOf(Math.max(0, now - entry.startedAt));
   return {
     id: entry.id,
     command: entry.command,
@@ -132,14 +107,7 @@ function itemOf(entry: BackgroundProcessSnapshot, now: number): BackgroundProces
     statusLabel: backgroundStatusLabelOf(entry.status),
     running,
     tone: toneOf(entry.status),
-    ...(elapsed === undefined ? {} : { elapsedText: `已运行 ${elapsed}` }),
-    ...(typeof entry.exitCode === 'number' ? { exitCode: entry.exitCode } : {}),
-    /*
-     * **只有出错那一档带原因。** 被停掉的那一条原因恒为「已被收走」，而它旁边的状态词
-     * 已经写着「已停止」——同一句话在同一行说两遍。出错那一档不同：原因里装着"没能启动
-     * 是因为什么"或者"撞了墙钟上限"，那是这一行唯一说得出「为什么」的东西。
-     */
-    ...(entry.status === FAILED && entry.reason !== undefined ? { reason: entry.reason } : {}),
+    elapsedText: `已运行 ${elapsed}`,
   };
 }
 
@@ -151,9 +119,8 @@ function byNewest(left: BackgroundProcessSnapshot, right: BackgroundProcessSnaps
 /**
  * 这一节的全部内容。
  *
- * **运行中的一条都不省**——它们正是用户要处置的那些，省掉任何一条，这一节就答不了
- * 「现在有几个进程在占着这台机器」。终态的那些按 {@link SETTLED_LIMIT} 钳到最近几条，
- * 被省掉的条数交给调用方如实说出来。
+ * **只摆运行中，并且一条都不省**——它们正是用户要处置的那些。结束、停止、失败以及
+ * 未知的非运行状态都退出监控区；它们的历史结果留在对话转录中。
  *
  * `now` 只用来算"已经跑了多久"，不参与排序与筛选：排序读的是 `startedAt`，
  * 筛选读的是 `status`——两者都与此刻几点无关，因此这个函数在同一份入参下永远稳定。
@@ -163,11 +130,8 @@ export function backgroundProcessViewOf(
   now: number,
 ): BackgroundProcessView {
   const running = rows.filter((entry) => entry.status === RUNNING).sort(byNewest);
-  const settled = rows.filter((entry) => entry.status !== RUNNING).sort(byNewest);
-  const shown = settled.slice(0, SETTLED_LIMIT);
   return {
-    items: [...running, ...shown].map((entry) => itemOf(entry, now)),
+    items: running.map((entry) => itemOf(entry, now)),
     runningCount: running.length,
-    hiddenSettled: settled.length - shown.length,
   };
 }

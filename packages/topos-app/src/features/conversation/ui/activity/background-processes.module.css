@@ -68,15 +68,6 @@
   border-color: var(--card-hover-border);
 }
 
-/*
- * **已经收场的那几条降一档**。它们不需要用户做任何事，不该与运行中的平起平坐
- * （§1.3：一个字段在多数行里取同一个值时就不再携带信息，缺省态不摆标记）。
- * 降的是整行的对比度，不是给它换一块底色。
- */
-.row[data-settled] {
-  opacity: 0.66;
-}
-
 .rowHead {
   display: flex;
   align-items: flex-start;
@@ -84,7 +75,7 @@
 }
 
 /*
- * 状态的第一重表达：**形状**。实心 = 还在跑，空心 = 已经收场。
+ * 状态的第一重表达：**形状**。实心表示仍在运行。
  * 色调是第三重（`--tone` 由 `data-tone` 落），文字是第二重（`.state`）。
  * 只靠颜色的版本在暗色与色盲下立不住。
  */
@@ -163,12 +154,6 @@
   color: hsl(var(--danger));
 }
 
-.reason {
-  font-size: var(--fs-2xs);
-  line-height: 1.6;
-  color: hsl(var(--foreground) / 0.6);
-}
-
 /*
  * 确认。**从被点的那一行下沿长出**，行自己全程钉在原地（§3.2 锚点不动）。
  * 展开比收起慢：离开比进入快，这是让"收回哪儿去了"看得清的惯例。
@@ -235,9 +220,4 @@
   font-family: var(--font-mono);
   word-break: break-all;
   color: hsl(var(--foreground) / 0.62);
-}
-
-.more {
-  font-size: var(--fs-2xs);
-  color: hsl(var(--foreground) / 0.5);
 }

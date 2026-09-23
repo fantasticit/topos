@@ -106,6 +106,24 @@ function transcript(): TranscriptState {
       type: 'artifact.published',
       artifact: { id: 'p3', name: '截图二.png', bytes: 23_456 },
     }),
+    frame(12, {
+      type: 'tool.started',
+      callId: 'skill-1',
+      name: 'Skill',
+      input: { name: 'impeccable' },
+    }),
+    frame(13, { type: 'tool.finished', callId: 'skill-1', name: 'Skill' }),
+    frame(14, {
+      type: 'tool.started',
+      callId: 'mcp-1',
+      name: 'mcp__workspace__read_file',
+      input: { path: 'src/app.tsx' },
+    }),
+    frame(15, {
+      type: 'tool.finished',
+      callId: 'mcp-1',
+      name: 'mcp__workspace__read_file',
+    }),
   ];
   return frames.reduce(applyFrame, emptyTranscript());
 }
@@ -278,6 +296,20 @@ function previewBridge() {
     'session.list-all': SESSIONS,
     'library.search': hereRows(),
     'library.search-all': LIBRARY,
+    'workspace.browser.list': {
+      entries: [
+        { name: 'src', path: 'src', kind: 'directory' },
+        { name: 'README.md', path: 'README.md', kind: 'file' },
+      ],
+      nextOffset: null,
+    },
+    'workspace.browser.read': {
+      name: 'README.md',
+      mediaType: 'text/markdown',
+      bytes: PREVIEW_MD,
+      revision: 'gallery-file-v1',
+    },
+    'workspace.browser.revision': 'gallery-file-v1',
     /* `?team=1` 才把这一段说成"带着团队"，别的档照旧走通用活动面板。 */
     'summon.list': { experts: [], teams: [TEAM_LISTING] },
     'summon.current': TEAM_MODE ? { summoned: { kind: 'team', id: TEAM_ID } } : { summoned: null },
@@ -288,7 +320,25 @@ function previewBridge() {
     },
   };
   return {
-    call: async (method: string) => answers[method],
+    call: async (method: string, params?: unknown) => {
+      if (method === 'workspace.browser.list') {
+        const path = (params as { path?: string } | undefined)?.path ?? '';
+        if (path === 'src') {
+          return {
+            entries: [
+              { name: 'app', path: 'src/app', kind: 'directory' },
+              { name: 'features', path: 'src/features', kind: 'directory' },
+              { name: 'shared', path: 'src/shared', kind: 'directory' },
+            ],
+            nextOffset: null,
+          };
+        }
+        if (path !== '') {
+          return { entries: [], nextOffset: null };
+        }
+      }
+      return answers[method];
+    },
     attach: () => undefined,
     subscribe: () => () => undefined,
     close: () => undefined,

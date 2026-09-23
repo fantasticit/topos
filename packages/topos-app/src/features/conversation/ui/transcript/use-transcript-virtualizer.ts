@@ -1,0 +1,365 @@
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from 'react';
+
+const FALLBACK_VIEWPORT_HEIGHT = 800;
+const OVERSCAN_PX = 800;
+const POSITION_EPSILON_PX = 0.5;
+
+export type TranscriptVirtualItem = {
+  readonly index: number;
+  readonly key: string;
+  readonly size: number;
+  readonly start: number;
+};
+
+type VirtualLayout = {
+  readonly items: readonly TranscriptVirtualItem[];
+  readonly totalSize: number;
+};
+
+type Viewport = {
+  readonly height: number;
+  readonly top: number;
+};
+
+type VirtualRefs = {
+  readonly canvas: MutableRefObject<HTMLElement | null>;
+  readonly layout: MutableRefObject<VirtualLayout>;
+  readonly pane: MutableRefObject<HTMLElement | null>;
+  readonly viewport: MutableRefObject<Viewport>;
+};
+
+function layoutOf(
+  keys: readonly string[],
+  measured: ReadonlyMap<string, number>,
+  estimateSize: (index: number) => number,
+): VirtualLayout {
+  let start = 0;
+  const items = keys.map((key, index) => {
+    const size = measured.get(key) ?? estimateSize(index);
+    const item = { index, key, size, start };
+    start += size;
+    return item;
+  });
+  return { items, totalSize: start };
+}
+
+/** 只返回视口与缓冲区相交的轮次；输入规模最多是转录的 400 行窗口。 */
+export function visibleTranscriptItems(
+  layout: VirtualLayout,
+  viewport: Viewport,
+): readonly TranscriptVirtualItem[] {
+  const top = Math.max(0, viewport.top - OVERSCAN_PX);
+  const bottom = viewport.top + viewport.height + OVERSCAN_PX;
+  return layout.items.filter((item) => item.start + item.size >= top && item.start <= bottom);
+}
+
+function mountedTarget(pane: HTMLElement, key: string): HTMLElement | undefined {
+  return [...pane.querySelectorAll<HTMLElement>('[data-outline-target]')].find(
+    (node) => node.dataset.outlineTarget === key,
+  );
+}
+
+function useVirtualViewport(totalSize: number, refs: VirtualRefs) {
+  const [viewport, setViewport] = useState<Viewport>(() => ({
+    height: FALLBACK_VIEWPORT_HEIGHT,
+    top: Math.max(0, totalSize - FALLBACK_VIEWPORT_HEIGHT),
+  }));
+  refs.viewport.current = viewport;
+  const initializedRef = useRef(false);
+  const previousTotalRef = useRef(totalSize);
+  const canvasMargin = useCallback(() => {
+    const pane = refs.pane.current;
+    const canvas = refs.canvas.current;
+    if (pane === null || canvas === null) {
+      return 0;
+    }
+    return canvas.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
+  }, [refs.canvas, refs.pane]);
+  const readViewport = useCallback(() => {
+    const pane = refs.pane.current;
+    if (pane === null) {
+      return;
+    }
+    const next = {
+      height: pane.clientHeight || FALLBACK_VIEWPORT_HEIGHT,
+      top: Math.max(0, pane.scrollTop - canvasMargin()),
+    };
+    refs.viewport.current = next;
+    setViewport(next);
+  }, [canvasMargin, refs.pane, refs.viewport]);
+
+  useLayoutEffect(() => {
+    const pane = refs.pane.current;
+    if (pane === null) {
+      return undefined;
+    }
+    let frame = 0;
+    const update = (): void => {
+      if (frame !== 0) {
+        cancelAnimationFrame(frame);
+      }
+      frame = requestAnimationFrame(readViewport);
+    };
+    pane.addEventListener('scroll', update, { passive: true });
+    const Observer = globalThis.ResizeObserver;
+    const resize = typeof Observer === 'function' ? new Observer(readViewport) : null;
+    resize?.observe(pane);
+    return () => {
+      pane.removeEventListener('scroll', update);
+      resize?.disconnect();
+      if (frame !== 0) {
+        cancelAnimationFrame(frame);
+      }
+    };
+  }, [readViewport, refs.pane]);
+
+  useLayoutEffect(() => {
+    const pane = refs.pane.current;
+    if (pane === null) {
+      return;
+    }
+    const height = pane.clientHeight || FALLBACK_VIEWPORT_HEIGHT;
+    const previousTotal = previousTotalRef.current;
+    const wasAtVirtualBottom =
+      refs.viewport.current.top + height >= previousTotal - POSITION_EPSILON_PX;
+    previousTotalRef.current = totalSize;
+    if (initializedRef.current && !wasAtVirtualBottom) {
+      return;
+    }
+    initializedRef.current = true;
+    pane.scrollTop = pane.scrollHeight;
+    const measuredTop = Math.max(0, pane.scrollTop - canvasMargin());
+    const next = {
+      height,
+      top: pane.scrollHeight > height ? measuredTop : Math.max(0, totalSize - height),
+    };
+    refs.viewport.current = next;
+    setViewport(next);
+  }, [canvasMargin, refs.pane, refs.viewport, totalSize]);
+
+  return { canvasMargin, setViewport, viewport };
+}
+
+function useTurnMeasurements(keys: readonly string[], refs: VirtualRefs) {
+  const measuredRef = useRef(new Map<string, number>());
+  if (measuredRef.current.size > keys.length + 50) {
+    const active = new Set(keys);
+    for (const key of measuredRef.current.keys()) {
+      if (!active.has(key)) {
+        measuredRef.current.delete(key);
+      }
+    }
+  }
+  const keysRef = useRef(keys);
+  keysRef.current = keys;
+  const [version, setVersion] = useState(0);
+  const nodesRef = useRef(new Map<number, HTMLElement>());
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const updateSize = useCallback(
+    (index: number, size: number) => {
+      const key = keysRef.current[index];
+      const item = refs.layout.current.items[index];
+      if (key === undefined || item === undefined || size <= 0) {
+        return;
+      }
+      const previous = measuredRef.current.get(key) ?? item.size;
+      if (Math.abs(previous - size) < 0.5) {
+        return;
+      }
+      measuredRef.current.set(key, size);
+      const delta = size - previous;
+      const pane = refs.pane.current;
+      if (pane !== null && item.start < refs.viewport.current.top) {
+        pane.scrollTop += delta;
+        refs.viewport.current = {
+          ...refs.viewport.current,
+          top: refs.viewport.current.top + delta,
+        };
+      }
+      setVersion((current) => current + 1);
+    },
+    [refs.layout, refs.pane, refs.viewport],
+  );
+
+  useLayoutEffect(() => {
+    const Observer = globalThis.ResizeObserver;
+    if (typeof Observer !== 'function') {
+      return undefined;
+    }
+    const observer = new Observer((entries) => {
+      for (const entry of entries) {
+        const node = entry.target as HTMLElement;
+        const index = Number(node.dataset.virtualIndex);
+        updateSize(index, entry.borderBoxSize[0]?.blockSize ?? node.getBoundingClientRect().height);
+      }
+    });
+    observerRef.current = observer;
+    for (const node of nodesRef.current.values()) {
+      observer.observe(node);
+    }
+    return () => {
+      observerRef.current = null;
+      observer.disconnect();
+    };
+  }, [updateSize]);
+
+  const measureElement = useCallback(
+    (index: number, node: HTMLElement | null) => {
+      const previous = nodesRef.current.get(index);
+      if (previous !== undefined && previous !== node) {
+        observerRef.current?.unobserve(previous);
+        nodesRef.current.delete(index);
+      }
+      if (node === null) {
+        return;
+      }
+      nodesRef.current.set(index, node);
+      observerRef.current?.observe(node);
+      updateSize(index, node.getBoundingClientRect().height);
+    },
+    [updateSize],
+  );
+  return { measured: measuredRef.current, measureElement, version };
+}
+
+function useVirtualNavigation(
+  keys: readonly string[],
+  visibleItems: readonly TranscriptVirtualItem[],
+  refs: VirtualRefs,
+  canvasMargin: () => number,
+  setViewport: (next: Viewport) => void,
+) {
+  const pendingRef = useRef<string | null>(null);
+  const settleFrameRef = useRef(0);
+  const setVirtualTop = useCallback(
+    (top: number) => {
+      const pane = refs.pane.current;
+      if (pane === null) {
+        return;
+      }
+      pane.scrollTop = canvasMargin() + Math.max(0, top);
+      const next = {
+        ...refs.viewport.current,
+        top: Math.max(0, pane.scrollTop - canvasMargin()),
+      };
+      refs.viewport.current = next;
+      setViewport(next);
+    },
+    [canvasMargin, refs.pane, refs.viewport, setViewport],
+  );
+  const centerMountedTarget = useCallback(
+    (key: string) => {
+      const pane = refs.pane.current;
+      if (pane === null) {
+        return false;
+      }
+      const target = mountedTarget(pane, key);
+      if (target === undefined) {
+        return false;
+      }
+      const paneBox = pane.getBoundingClientRect();
+      const targetBox = target.getBoundingClientRect();
+      const delta = targetBox.top + targetBox.height / 2 - (paneBox.top + paneBox.height / 2);
+      if (Math.abs(delta) > POSITION_EPSILON_PX) {
+        setVirtualTop(refs.viewport.current.top + delta);
+      }
+      return true;
+    },
+    [refs.pane, refs.viewport, setVirtualTop],
+  );
+  useLayoutEffect(() => {
+    const key = pendingRef.current;
+    if (key === null || !centerMountedTarget(key)) {
+      return undefined;
+    }
+    if (settleFrameRef.current !== 0) {
+      cancelAnimationFrame(settleFrameRef.current);
+    }
+    settleFrameRef.current = requestAnimationFrame(() => {
+      if (pendingRef.current === key) {
+        centerMountedTarget(key);
+        pendingRef.current = null;
+      }
+      settleFrameRef.current = 0;
+    });
+    return () => {
+      if (settleFrameRef.current !== 0) {
+        cancelAnimationFrame(settleFrameRef.current);
+        settleFrameRef.current = 0;
+      }
+    };
+  }, [centerMountedTarget, visibleItems]);
+  return useCallback(
+    (key: string) => {
+      const pane = refs.pane.current;
+      const item = refs.layout.current.items[keys.indexOf(key)];
+      if (pane === null || item === undefined) {
+        return;
+      }
+      pendingRef.current = key;
+      const top = Math.max(0, item.start - refs.viewport.current.height / 2 + item.size / 2);
+      setVirtualTop(top);
+    },
+    [keys, refs.layout, refs.pane, refs.viewport, setVirtualTop],
+  );
+}
+
+/** 动态高度的转录虚拟器：只创建当前视口附近的轮次。 */
+export function useTranscriptVirtualizer(input: {
+  readonly estimateSize: (index: number) => number;
+  readonly keys: readonly string[];
+}) {
+  const canvas = useRef<HTMLElement | null>(null);
+  const layoutRef = useRef<VirtualLayout>({ items: [], totalSize: 0 });
+  const pane = useRef<HTMLElement | null>(null);
+  const viewport = useRef<Viewport>({ height: FALLBACK_VIEWPORT_HEIGHT, top: 0 });
+  const refs: VirtualRefs = useMemo(
+    () => ({ canvas, layout: layoutRef, pane, viewport }),
+    [canvas, layoutRef, pane, viewport],
+  );
+  const measurement = useTurnMeasurements(input.keys, refs);
+  const layout = useMemo(() => {
+    void measurement.version;
+    return layoutOf(input.keys, measurement.measured, input.estimateSize);
+  }, [input.estimateSize, input.keys, measurement.measured, measurement.version]);
+  refs.layout.current = layout;
+  const view = useVirtualViewport(layout.totalSize, refs);
+  const visibleItems = useMemo(() => {
+    const top = Math.min(view.viewport.top, Math.max(0, layout.totalSize - view.viewport.height));
+    return visibleTranscriptItems(layout, { ...view.viewport, top });
+  }, [layout, view.viewport]);
+  const scrollToKey = useVirtualNavigation(
+    input.keys,
+    visibleItems,
+    refs,
+    view.canvasMargin,
+    view.setViewport,
+  );
+  const setCanvas = useCallback(
+    (node: HTMLElement | null) => {
+      refs.canvas.current = node;
+    },
+    [refs.canvas],
+  );
+  const setPane = useCallback(
+    (node: HTMLElement | null) => {
+      refs.pane.current = node;
+    },
+    [refs.pane],
+  );
+  return {
+    measureElement: measurement.measureElement,
+    scrollToKey,
+    setCanvas,
+    setPane,
+    totalSize: layout.totalSize,
+    visibleItems,
+  };
+}

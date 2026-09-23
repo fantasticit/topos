@@ -56,21 +56,24 @@ describe('沉浸式工作栏说得出当前状态', () => {
     expect(thread?.getAttribute('data-thread-title')).toBe('第一问');
   });
 
-  it('有工作区时在对话标题旁提供文件入口，按钮不成为窗口拖动区', () => {
-    const onOpenFiles = vi.fn();
+  it('在对话标题最右侧提供侧栏入口，按钮写出开关状态且不成为窗口拖动区', () => {
+    const onToggleInspector = vi.fn();
     render(
       <AppWorkbar
         route="transcript"
         connected
         threadId="s1"
         threadTitle="第一问"
-        onOpenFiles={onOpenFiles}
+        inspectorOpen={false}
+        onToggleInspector={onToggleInspector}
       />,
     );
-    const button = screen.getByRole('button', { name: '浏览工作区文件' });
+    const button = screen.getByRole('button', { name: '打开侧边栏' });
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    expect(button.parentElement?.lastElementChild).toBe(button);
     expect(button.hasAttribute('data-tauri-drag-region')).toBe(false);
     fireEvent.click(button);
-    expect(onOpenFiles).toHaveBeenCalledOnce();
+    expect(onToggleInspector).toHaveBeenCalledOnce();
   });
 
   it('没有对话时不占一块空标题', () => {

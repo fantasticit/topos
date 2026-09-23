@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 
 import { ToposHost } from '@/host.js';
 
@@ -29,6 +30,35 @@ function sayingTransport(text: string): ModelTransport {
       yield { type: 'usage', usage: USAGE };
     },
   };
+}
+
+async function submitAndWait(host: ToposHost, sessionId: string, text: string): Promise<void> {
+  const idle = new Promise<void>((resolve) => {
+    const stop = host.onEnvelope((envelope) => {
+      const done = envelope as { type?: string; sessionId?: string; phase?: string };
+      if (done.type === 'status' && done.sessionId === sessionId && done.phase === 'idle') {
+        stop();
+        resolve();
+      }
+    });
+  });
+  await host.submit(sessionId, text, 'workspace-write');
+  await idle;
+}
+
+function userTurnsOf(seen: readonly unknown[]): readonly string[] {
+  return seen.flatMap((envelope) => {
+    const body = envelope as {
+      frame?: { event?: { code?: unknown; message?: unknown } };
+      frames?: readonly { event?: { code?: unknown; message?: unknown } }[];
+    };
+    return [...(body.frame === undefined ? [] : [body.frame]), ...(body.frames ?? [])].flatMap(
+      (frame) =>
+        frame.event?.code === REPLAY_NOTICE_CODES.user && typeof frame.event.message === 'string'
+          ? [frame.event.message]
+          : [],
+    );
+  });
 }
 
 describe('重启之后', () => {
@@ -51,17 +81,7 @@ describe('重启之后', () => {
        * run 往往刚开始。不等就 dispose，测的就成了"半路掐断能不能恢复"——那是另一件事。
        * 等的是 `idle` 状态这个**条件**，不是一个拍脑袋的毫秒数。
        */
-      const idle = new Promise<void>((resolve) => {
-        const stop = first.onEnvelope((envelope) => {
-          const done = envelope as { type?: string; sessionId?: string; phase?: string };
-          if (done.type === 'status' && done.sessionId === 'yesterday' && done.phase === 'idle') {
-            stop();
-            resolve();
-          }
-        });
-      });
-      await first.submit('yesterday', '昨天说的那件事', 'workspace-write');
-      await idle;
+      await submitAndWait(first, 'yesterday', '昨天说的那件事');
     } finally {
       first.dispose();
     }
@@ -82,6 +102,111 @@ describe('重启之后', () => {
       expect(text).toContain('昨天说的那件事');
       // 模型答的那句：日志里有 `assistant.message`。少了它，恢复出来的历史只有半边。
       expect(text).toContain('那件事我记得');
+    } finally {
+      second.dispose();
+    }
+  });
+
+  it('历史会话在新进程续写后再次打开，最初与后续的用户消息都在且顺序不变', async () => {
+    const home = await tempHome();
+    const first = new ToposHost({
+      home,
+      homedir: home,
+      env: {},
+      transport: sayingTransport('最初回答'),
+    });
+    try {
+      await openWorkspace(first);
+      await provisionModel(first);
+      await first.createSession('continued', 'w1');
+      await submitAndWait(first, 'continued', '最初问题');
+    } finally {
+      first.dispose();
+    }
+
+    const second = new ToposHost({
+      home,
+      homedir: home,
+      env: {},
+      transport: sayingTransport('后续回答'),
+    });
+    try {
+      second.selectWorkspace('w1');
+      await submitAndWait(second, 'continued', '后续问题');
+
+      const seen: unknown[] = [];
+      const listener = (envelope: unknown): void => {
+        seen.push(envelope);
+      };
+      // 生产路径必须先补重启前的日志，再接上本进程的内存帧。
+      await second.replayHistory(listener as never, 'continued');
+      second.attach(listener as never, 'continued', 0);
+
+      expect(userTurnsOf(seen)).toEqual(['最初问题', '后续问题']);
+    } finally {
+      second.dispose();
+    }
+  });
+
+  it('首次接管尚未读完历史时，同一会话的下一次接管必须等待', async () => {
+    const home = await tempHome();
+    const first = new ToposHost({
+      home,
+      homedir: home,
+      env: {},
+      transport: sayingTransport('初始回答'),
+    });
+    try {
+      await openWorkspace(first);
+      await provisionModel(first);
+      await first.createSession('concurrent-adoption', 'w1');
+      await submitAndWait(first, 'concurrent-adoption', '初始问题');
+    } finally {
+      first.dispose();
+    }
+
+    const second = new ToposHost({ home, homedir: home, env: {} });
+    try {
+      second.selectWorkspace('w1');
+      const workspace = await second.workspaceOf('w1');
+      const originalRead = workspace.events.read.bind(workspace.events);
+      let releaseRead = (): void => undefined;
+      let announceRead = (): void => undefined;
+      const readReleased = new Promise<void>((resolve) => {
+        releaseRead = resolve;
+      });
+      const readStarted = new Promise<void>((resolve) => {
+        announceRead = resolve;
+      });
+      workspace.events.read = (stream, fromSeq) => {
+        const source = originalRead(stream, fromSeq);
+        return {
+          async *[Symbol.asyncIterator]() {
+            announceRead();
+            await readReleased;
+            yield* source;
+          },
+        };
+      };
+
+      const adopt = (
+        second as unknown as {
+          adoptIfOnDisk(sessionId: string): Promise<void>;
+        }
+      ).adoptIfOnDisk.bind(second);
+      const firstAdoption = adopt('concurrent-adoption');
+      await readStarted;
+
+      let concurrentFinished = false;
+      const concurrentAdoption = adopt('concurrent-adoption').then(() => {
+        concurrentFinished = true;
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(concurrentFinished).toBe(false);
+      releaseRead();
+      await Promise.all([firstAdoption, concurrentAdoption]);
     } finally {
       second.dispose();
     }

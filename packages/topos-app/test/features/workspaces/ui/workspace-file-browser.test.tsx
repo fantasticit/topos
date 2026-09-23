@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import WorkspaceFileBrowser from '@/features/workspaces/ui/WorkspaceFileBrowser.js';
 import { createWorkspaceBrowserPort } from '@/features/workspaces/data/index.js';
+import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 import { RpcError } from '@/platform/host/rpc-client.js';
 
@@ -12,6 +13,66 @@ afterEach(() => {
 });
 
 describe('工作区文件浏览器', () => {
+  it('提供目录筛选、刷新和打开文件夹操作', async () => {
+    const list = vi.fn(async () => ({
+      entries: [
+        { kind: 'file' as const, name: 'alpha.md', path: 'alpha.md' },
+        { kind: 'file' as const, name: 'beta.md', path: 'beta.md' },
+      ],
+      nextOffset: null,
+    }));
+    const browser = {
+      list,
+      read: vi.fn(),
+      revision: vi.fn(),
+    } as unknown as WorkspaceBrowserPort;
+    const onRevealWorkspace = vi.fn();
+
+    render(
+      <WorkspaceFileBrowser
+        browser={browser}
+        workspaceId="w1"
+        onClose={vi.fn()}
+        onRevealWorkspace={onRevealWorkspace}
+      />,
+    );
+    expect(await screen.findByRole('treeitem', { name: /alpha\.md/ })).not.toBeNull();
+
+    fireEvent.change(screen.getByRole('searchbox', { name: '筛选工作区文件' }), {
+      target: { value: 'beta' },
+    });
+    expect(screen.queryByRole('treeitem', { name: /alpha\.md/ })).toBeNull();
+    expect(screen.getByRole('treeitem', { name: /beta\.md/ })).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '打开文件夹' }));
+    expect(onRevealWorkspace).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: '刷新目录' }));
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  });
+
+  it('选择文件后在预览列显示当前文件标签', async () => {
+    const browser = {
+      list: vi.fn(async () => ({
+        entries: [{ kind: 'file' as const, name: 'report.json', path: 'drafts/report.json' }],
+        nextOffset: null,
+      })),
+      read: vi.fn(async () => ({
+        name: 'report.json',
+        mediaType: 'application/json',
+        bytes: Buffer.from('{}').toString('base64'),
+        revision: 'r1',
+      })),
+      revision: vi.fn(async () => 'r1'),
+    } satisfies WorkspaceBrowserPort;
+
+    render(<WorkspaceFileBrowser browser={browser} workspaceId="w1" onClose={vi.fn()} />);
+    expect(screen.queryByRole('tab', { name: 'report.json' })).toBeNull();
+    fireEvent.click(await screen.findByRole('treeitem', { name: 'report.json' }));
+    expect(
+      (await screen.findByRole('tab', { name: 'report.json' })).getAttribute('aria-selected'),
+    ).toBe('true');
+  });
+
   it('文件版本变化后自动更新右侧内容，检查未变化时不重复读取', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let revision = 'first';

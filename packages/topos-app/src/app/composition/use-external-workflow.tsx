@@ -138,6 +138,24 @@ export function useExternalWorkflow(input: {
       ) : null,
     [port, sessionId, workspaceId, connected, tasks, dispatch],
   );
+  const agentActivity = useMemo(
+    () =>
+      port &&
+      workspaceId &&
+      sessionId &&
+      tasks.some((task) => task.ownerSessionId === sessionId) ? (
+        <ExternalTasks
+          key={`inspector:${workspaceId}:${sessionId}`}
+          embedded
+          port={port}
+          tasks={tasks}
+          connected={connected}
+          sessionId={sessionId}
+          onOpen={(next) => dispatch({ type: 'select-session', sessionId: next })}
+        />
+      ) : undefined,
+    [port, sessionId, workspaceId, connected, tasks, dispatch],
+  );
   return {
     port: available ? port : undefined,
     recipients,
@@ -150,6 +168,7 @@ export function useExternalWorkflow(input: {
     execution,
     turnActions,
     taskCards,
+    agentActivity,
     externalEntry:
       externalEntry ||
       input.sessions.some(

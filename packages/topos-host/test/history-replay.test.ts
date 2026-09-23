@@ -14,7 +14,7 @@
  *
  * ## 两条边界
  *
- *  1. 内存里**有**帧的会话不许回放：那是正在跑的直播，补一份历史进去等于内容翻倍；
+ *  1. 跨进程续写时只回放接管前的日志前缀，本进程的内存帧作为后缀另行补齐；
  *  2. 回放只发给**发起 attach 的那个监听器**，不广播、不记进已发序号表——
  *     它不是一次新的运行，别人不该收到。
  */
@@ -23,6 +23,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
 import { startListening } from '@/listen.js';
+import { userTurnFrame } from '@/session-frames.js';
 import { mintToken } from '@/token.js';
 
 import { openWorkspace, tempHome, withHost } from './support.js';
@@ -183,6 +184,44 @@ describe('agent 通道收到 attach', () => {
 
     host.dispose();
     expect(text).toContain('昨天说的那件事');
+  });
+
+  it('跨进程续写的会话先发旧日志、再发本进程帧', async () => {
+    const home = await tempHome();
+    const host = new ToposHost({ home, homedir: home, env: {} });
+    const token = mintToken();
+    const listening = await startListening({ host, token });
+    listeners.push(listening);
+    await openWorkspace(host);
+    await seedHistory(host, 'continued-wire');
+    host.sessions.create('continued-wire', 'w1');
+    host.sessions.setHistoryBoundary('continued-wire', 3);
+    host.emitFrame('continued-wire', userTurnFrame('今天接着说', 1_700_000_100_000));
+
+    const text = await new Promise<string>((resolve, reject) => {
+      const chunks: string[] = [];
+      const ws = new WebSocket(`${listening.agentUrl}?token=${token}`);
+      const timer = setTimeout(() => resolve(chunks.join('')), 2_000);
+      ws.addEventListener('error', () => {
+        clearTimeout(timer);
+        reject(new Error('agent ws'));
+      });
+      ws.addEventListener('open', () => {
+        ws.send(JSON.stringify({ type: 'attach', sessionId: 'continued-wire' }));
+      });
+      ws.addEventListener('message', (event) => {
+        chunks.push(String(event.data));
+        const joined = chunks.join('');
+        if (joined.includes('昨天说的那件事') && joined.includes('今天接着说')) {
+          clearTimeout(timer);
+          ws.close();
+          resolve(joined);
+        }
+      });
+    });
+
+    host.dispose();
+    expect(text.indexOf('昨天说的那件事')).toBeLessThan(text.indexOf('今天接着说'));
   });
 });
 

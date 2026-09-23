@@ -42,32 +42,35 @@ const skills: readonly ListedAsset[] = Array.from({ length: 6 }, (_, index) => (
   description: '一份技能的适用时机。',
 }));
 
-const agentCards: readonly SummonCard[] = [
-  {
-    kind: 'expert',
-    id: 'analyst',
-    lead: '分析师',
-    profession: '行业分析师',
-    displayName: '分析师',
-    displayDescription: '梳理资料并形成结论',
-    category: '行业咨询',
-    members: [],
-    skills: [],
-    source: 'package',
-  },
-  {
-    kind: 'expert',
-    id: 'designer',
-    lead: '设计师',
-    profession: '产品设计师',
-    displayName: '设计师',
-    displayDescription: '绘制产品方案',
-    category: '产品与设计',
-    members: [],
-    skills: [],
-    source: 'package',
-  },
-];
+const agentCards: readonly SummonCard[] = Array.from({ length: 18 }, (_, index) => {
+  const template: SummonCard =
+    index % 2 === 0
+      ? {
+          kind: 'expert',
+          id: `analyst-${String(index)}`,
+          lead: '分析师',
+          profession: '行业分析师',
+          displayName: `分析师 ${String(index + 1)}`,
+          displayDescription: '梳理资料并形成结论',
+          category: index === 0 ? '行业咨询' : '其他',
+          members: [],
+          skills: [],
+          source: 'package',
+        }
+      : {
+          kind: 'expert',
+          id: `designer-${String(index)}`,
+          lead: '设计师',
+          profession: '产品设计师',
+          displayName: `设计师 ${String(index + 1)}`,
+          displayDescription: '绘制产品方案',
+          category: index === 1 ? '产品与设计' : '其他',
+          members: [],
+          skills: [],
+          source: 'package',
+        };
+  return template;
+});
 
 const externalPort = {
   list: async () => ({
@@ -180,7 +183,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
      * （工作栏的下内边距 + 正文层 20px 上内边距 + 插件页自己 −12px），
      * 少了工作栏就量不到它，而智能体页要对齐的正是这一笔。
      */}
-    <section data-pane="plugins" className={shell.stage} style={{ height: 900 }}>
+    <section data-pane="plugins" className={shell.stage} style={{ height: 900, flex: '0 0 900px' }}>
       <AppWorkbar route="connectors" connected />
       <div className={shell.body} data-page-body="plugins">
         <ConnectorsPane
@@ -197,7 +200,7 @@ createRoot(document.getElementById('root') as HTMLElement).render(
      * 知识库这一屏与「我的文件」共用同一层正文容器（`shell.body`）：页边距出在那一层，
      * 不出在页面里，所以这里的类名与插件页逐字相同——**那正是要量的东西**。
      */}
-    <section data-pane="wiki" className={shell.stage} style={{ height: 900 }}>
+    <section data-pane="wiki" className={shell.stage} style={{ height: 900, flex: '0 0 900px' }}>
       <AppWorkbar route="wiki" connected />
       <div className={shell.body} data-page-body="wiki">
         <WikiPane
@@ -214,12 +217,12 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     </section>
     {/*
      * 智能体这一屏也连着工作栏一起摆：**它的页标题现在也由那条栏出**
-     * （`topos-agent-modal-builders`）。正文那一层与产线逐字相同（`body` + `bodyWorkbench`，
-     * 后者把内边距收成 0）——少了它，“标题 → 页签”那一笔就不是屏幕上那一笔了。
+     * （`topos-agent-modal-builders`）。正文那一层与产线逐字相同：智能体与插件页都只用
+     * `body`，页边距和滚动范围由宿主统一提供。
      */}
-    <section data-pane="agents" className={shell.stage} style={{ height: 900 }}>
+    <section data-pane="agents" className={shell.stage} style={{ height: 900, flex: '0 0 900px' }}>
       <AppWorkbar route="agent-collaboration" connected />
-      <div className={`${shell.body} ${shell.bodyWorkbench}`} data-page-body="agents">
+      <div className={shell.body} data-page-body="agents">
         <CollaborationPane
           service={service}
           workspaceId="w1"

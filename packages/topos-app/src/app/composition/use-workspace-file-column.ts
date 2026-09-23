@@ -1,49 +1,59 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import type { AppState } from '@/app/composition/app-state.js';
-import { createWorkspaceBrowserPort } from '@/features/workspaces/data/index.js';
+import { createWorkspaceBrowserPort, revealWorkspace } from '@/features/workspaces/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
-import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 
-export function useWorkspaceFileColumn(
-  state: AppState,
-  bridge: HostBridge | undefined,
-  view: ReturnType<typeof useWorkspaceNavigation>,
-) {
+export function useWorkspaceFileColumn(state: AppState, bridge: HostBridge | undefined) {
   const [scope, setScope] = useState<{ workspaceId: string; sessionId: string } | null>(null);
   const browser = useMemo(
     () => (bridge ? createWorkspaceBrowserPort(bridge) : undefined),
     [bridge],
   );
-  const open =
+  const isOpen =
     state.route === 'transcript' &&
     state.workspaceId !== null &&
     state.currentSessionId !== null &&
     scope?.workspaceId === state.workspaceId &&
     scope.sessionId === state.currentSessionId;
+  const workspaceId = state.workspaceId;
+  const onRevealWorkspace =
+    bridge && workspaceId ? () => revealWorkspace(bridge, workspaceId) : undefined;
 
-  useEffect(() => setScope(null), [state.route, state.currentSessionId, state.workspaceId]);
   useEffect(() => {
-    if (view.visiblePreview !== null) {
+    if (
+      scope !== null &&
+      (state.route !== 'transcript' ||
+        scope.workspaceId !== state.workspaceId ||
+        scope.sessionId !== state.currentSessionId)
+    ) {
       setScope(null);
     }
-  }, [view.visiblePreview]);
-
+  }, [scope, state.route, state.currentSessionId, state.workspaceId]);
+  const close = () => setScope(null);
+  const open = () => {
+    if (state.workspaceId && state.currentSessionId) {
+      setScope({ workspaceId: state.workspaceId, sessionId: state.currentSessionId });
+    }
+  };
   return {
+    open,
+    close,
     toggle: () => {
-      if (open) {
+      if (isOpen) {
         setScope(null);
         return;
       }
-      view.dismissPagePreview();
-      view.setTranscriptPreview(null);
-      if (state.workspaceId && state.currentSessionId) {
-        setScope({ workspaceId: state.workspaceId, sessionId: state.currentSessionId });
-      }
+      open();
     },
     files:
-      open && state.workspaceId
-        ? { browser, workspaceId: state.workspaceId, onClose: () => setScope(null) }
+      isOpen && workspaceId
+        ? {
+            browser,
+            workspaceId,
+            onClose: () => setScope(null),
+            onRevealWorkspace,
+          }
         : undefined,
   };
 }

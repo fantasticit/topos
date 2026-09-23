@@ -440,7 +440,7 @@ export function AppWorkspace(props: AppProps) {
     dispatch: dispatch,
     onNew: handleNew,
   });
-  const fileColumn = useWorkspaceFileColumn(state, bridge, navigation);
+  const fileColumn = useWorkspaceFileColumn(state, bridge);
 
   return (
     <McpSetupRequests port={mcp} enable={enableMcp}>
@@ -552,7 +552,7 @@ export function AppWorkspace(props: AppProps) {
             userName={live.userName}
             current={current}
             transcript={transcript ?? emptyTranscript()}
-            externalTasks={external.binding ? undefined : external.taskCards}
+            agentActivity={external.agentActivity}
             externalTurnActions={external.turnActions}
             externalExecution={external.execution}
             {...historicalColumns}
@@ -566,27 +566,26 @@ export function AppWorkspace(props: AppProps) {
             workTree={workTree}
             summon={summon}
             actions={actions}
-            route={state.route}
-            sessionId={state.currentSessionId}
+            {...{ route: state.route, sessionId: state.currentSessionId }}
             view={navigation}
             workspaceFiles={fileColumn.files}
+            onOpenWorkspaceFiles={fileColumn.open}
             onOpenLibrary={() => dispatch({ type: 'route', route: 'library' })}
-            header={
+            header={({ inspectorOpen, onToggleInspector }) => (
               <WorkspaceHeader
                 connected={live.connected}
                 current={current}
                 port={connectors}
                 navigation={{ state, dispatch, models }}
                 onWorkspace={handleSelectWorkspace}
-                onOpenFiles={fileColumn.toggle}
+                {...{ inspectorOpen, onToggleInspector }}
               />
-            }
+            )}
             composer={
               <AppComposerDock
                 inputHistory={inputHistory}
                 externalBinding={external.binding}
                 recipients={external.recipients}
-                externalTasks={external.binding ? external.taskCards : undefined}
                 state={{
                   workspaceId: state.workspaceId,
                   currentSessionId: state.currentSessionId,

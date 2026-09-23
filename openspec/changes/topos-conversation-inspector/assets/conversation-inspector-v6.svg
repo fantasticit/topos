@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="760" viewBox="0 0 1600 760">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; fill: #20262d }
+    .muted { fill: #707a84 }
+    .small { font-size: 13px }
+    .body { font-size: 15px }
+    .title { font-size: 18px; font-weight: 650 }
+    .tab { font-size: 14px }
+  </style>
+  <rect width="1600" height="760" fill="#eef1f4"/>
+  <text x="54" y="45" class="title">v6 · 活动入口归并侧栏</text>
+  <text x="54" y="69" class="small muted">对话区不再出现当前活动、团队活动或 Agent 活动悬浮球</text>
+
+  <g transform="translate(54 94)">
+    <rect width="720" height="616" rx="18" fill="#fff" stroke="#d9dee3"/>
+    <rect width="720" height="58" rx="18" fill="#f8f9fa"/>
+    <rect x="18" y="12" width="92" height="34" rx="9" fill="#fff" stroke="#d9dee3"/>
+    <text x="33" y="34" class="tab" font-weight="650">任务监控</text>
+    <text x="129" y="34" class="tab muted">工作区文件</text>
+    <rect x="668" y="12" width="34" height="34" rx="9" fill="#edf0f3"/>
+    <text x="679" y="35" font-size="20" class="muted">×</text>
+    <line x1="0" y1="58" x2="720" y2="58" stroke="#d9dee3"/>
+
+    <text x="24" y="97" class="title">任务</text><text x="70" y="97" class="small muted">2</text>
+    <g transform="translate(24 116)">
+      <rect width="672" height="62" rx="10" fill="#f7f8fa"/>
+      <rect x="14" y="14" width="34" height="34" rx="9" fill="#e5f2ea"/>
+      <text x="25" y="37" font-size="16" fill="#2c7a52">✓</text>
+      <text x="60" y="27" class="body" font-weight="650">核对发布说明</text>
+      <text x="60" y="48" class="small muted">工作项 · 当前活动</text>
+      <rect x="590" y="18" width="62" height="26" rx="8" fill="#e8f1fc"/>
+      <text x="601" y="36" class="small" fill="#1769b0">运行中</text>
+    </g>
+    <g transform="translate(24 186)">
+      <rect width="672" height="62" rx="10" fill="#f7f8fa"/>
+      <rect x="14" y="14" width="34" height="34" rx="9" fill="#e5f2ea"/>
+      <text x="25" y="37" font-size="16" fill="#2c7a52">✓</text>
+      <text x="60" y="27" class="body" font-weight="650">整理验收结果</text>
+      <text x="60" y="48" class="small muted">后台作业 · 12 / 18</text>
+      <rect x="590" y="18" width="62" height="26" rx="8" fill="#e8f1fc"/>
+      <text x="601" y="36" class="small" fill="#1769b0">运行中</text>
+    </g>
+    <line x1="24" y1="270" x2="696" y2="270" stroke="#d9dee3"/>
+    <text x="24" y="308" class="title">团队</text><text x="622" y="308" class="small muted">3 位成员</text>
+    <g transform="translate(24 327)">
+      <rect width="672" height="62" rx="10" fill="#f7f8fa"/>
+      <text x="20" y="27" class="body" font-weight="650">内容审阅</text>
+      <text x="20" y="48" class="small muted">团队成员 · 1 项进行中</text>
+      <text x="602" y="36" class="small" fill="#1769b0">执行中</text>
+    </g>
+    <g transform="translate(24 397)">
+      <rect width="672" height="62" rx="10" fill="#f7f8fa"/>
+      <text x="20" y="27" class="body" font-weight="650">质量检查</text>
+      <text x="20" y="48" class="small muted">团队成员 · 等待前置工作项</text>
+      <text x="602" y="36" class="small" fill="#8b6d24">等待中</text>
+    </g>
+    <text x="24" y="580" class="small muted">当前活动与团队活动只在任务监控内出现。</text>
+  </g>
+
+  <g transform="translate(826 94)">
+    <rect width="720" height="616" rx="18" fill="#fff" stroke="#d9dee3"/>
+    <rect width="720" height="58" rx="18" fill="#f8f9fa"/>
+    <text x="22" y="34" class="tab muted">任务监控</text>
+    <rect x="106" y="12" width="104" height="34" rx="9" fill="#fff" stroke="#d9dee3"/>
+    <text x="120" y="34" class="tab" font-weight="650">Agent 活动</text>
+    <text x="226" y="34" class="tab muted">工作区文件</text>
+    <rect x="668" y="12" width="34" height="34" rx="9" fill="#edf0f3"/>
+    <text x="679" y="35" font-size="20" class="muted">×</text>
+    <line x1="0" y1="58" x2="720" y2="58" stroke="#d9dee3"/>
+
+    <text x="24" y="97" class="title">Agent 活动</text><text x="120" y="97" class="small muted">2</text>
+    <rect x="24" y="116" width="672" height="38" rx="9" fill="#f4f6f8"/>
+    <text x="38" y="141" class="small" font-weight="650">当前任务</text>
+    <text x="617" y="141" class="small muted">全部状态⌄</text>
+    <g transform="translate(24 168)">
+      <rect width="672" height="70" rx="10" fill="#f7f8fa"/>
+      <text x="18" y="29" class="body" font-weight="650">检查发布清单</text>
+      <text x="18" y="53" class="small muted">Codex · 工作区根目录</text>
+      <rect x="590" y="22" width="62" height="26" rx="8" fill="#e8f1fc"/>
+      <text x="601" y="40" class="small" fill="#1769b0">运行中</text>
+    </g>
+    <g transform="translate(24 246)">
+      <rect width="672" height="70" rx="10" fill="#f7f8fa"/>
+      <text x="18" y="29" class="body" font-weight="650">复核变更记录</text>
+      <text x="18" y="53" class="small muted">Codex · 独立工作区</text>
+      <rect x="590" y="22" width="62" height="26" rx="8" fill="#fff1df"/>
+      <text x="601" y="40" class="small" fill="#a65e16">待处理</text>
+    </g>
+    <line x1="24" y1="340" x2="696" y2="340" stroke="#d9dee3"/>
+    <text x="24" y="375" class="small muted">选择一项查看执行详情；切换标签不改变对话位置。</text>
+    <rect x="24" y="510" width="672" height="68" rx="10" fill="#f5f7f9"/>
+    <text x="42" y="537" class="body" font-weight="650">动态注册</text>
+    <text x="42" y="559" class="small muted">当前会话没有 Agent 执行时，整个标签不进入 DOM，也不预留空位。</text>
+  </g>
+</svg>

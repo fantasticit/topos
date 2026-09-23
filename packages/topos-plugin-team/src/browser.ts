@@ -3,5 +3,5 @@ export const AGENT_COLLABORATION_SURFACE = {
   capabilityId: 'team',
   title: '智能体',
   icon: 'users-round',
-  layout: 'workbench',
+  layout: 'page',
 } as const;

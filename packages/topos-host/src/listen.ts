@@ -511,9 +511,9 @@ function attachAgent(host: ToposHost, socket: Duplex): void {
       }
       const envelope = parseEnvelope(raw);
       if (envelope.type === 'attach') {
-        host.attach(listener, envelope.sessionId, envelope.fromSeq ?? 0);
-        // 历史会话在内存里一帧都没有：不补这一手，点开昨天那个会话是一片空白。
+        // 先补重启前的日志前缀，再接本进程的内存帧后缀；反过来会让旧消息落到末尾。
         await host.replayHistory(listener, envelope.sessionId);
+        host.attach(listener, envelope.sessionId, envelope.fromSeq ?? 0);
         return;
       }
       if (envelope.type === 'detach') {

@@ -1,5 +1,4 @@
 import {
-  PagePreviewPane,
   RequestInteractionProvider,
   useTranscriptPreviewResize,
 } from '@/features/conversation/index.js';
@@ -11,7 +10,6 @@ import type { HostActions } from '@/app/composition/host-actions.js';
 import type { MainRoute } from '@/app/routing/nav.js';
 import { pluginSurfaceLayout } from '@/app/routing/plugin-surfaces.js';
 import {
-  ActiveDock,
   ScrollToLatest,
   TranscriptPane,
   type ExternalExecutionLookup,
@@ -23,12 +21,10 @@ import type {
   TeamBoardData,
 } from '@/features/conversation/model/index.js';
 import { type TranscriptState } from '@/features/conversation/model/index.js';
-import { PreviewOverlay } from '@/features/library/index.js';
 import { ThumbnailSourceProvider, type ThumbnailSource } from '@/features/conversation/index.js';
 import type { SummonPort } from '@/features/skill-catalog/application/index.js';
 import { type LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
 import { cx } from '@/shared/lib/cx.js';
-import { useCompactViewport } from '@/shared/lib/use-compact-viewport.js';
 import styles from '@/shared/ui/layout.module.css';
 import type { WorkItemView } from '@topos/core/protocol';
 import type { ReactNode } from 'react';
@@ -37,13 +33,7 @@ import type { useWorkspaceNavigation } from './use-workspace-navigation.js';
 import { lastUserSignal } from '@/features/conversation/model/index.js';
 import type { QueuedItem } from '@/platform/host/contracts/queued-item.js';
 import type { WorkspaceBrowserPort } from '@/features/workspaces/model/index.js';
-import { lazy, Suspense } from 'react';
-
-const WorkspaceFileBrowser = lazy(() =>
-  import('@/features/workspaces/index.js').then(({ WorkspaceFileBrowser }) => ({
-    default: WorkspaceFileBrowser,
-  })),
-);
+import { ConversationInspector, useConversationInspector } from './ConversationInspector.js';
 
 export interface ConversationWorkspaceProps {
   onAnswer?: ((answer: RequestAnswer) => Promise<boolean>) | undefined;
@@ -72,16 +62,25 @@ export interface ConversationWorkspaceProps {
   readonly route: MainRoute;
   readonly sessionId: string | null;
   readonly management: ReactNode;
-  readonly header: ReactNode;
+  readonly header: (controls: {
+    readonly inspectorOpen: boolean;
+    readonly onToggleInspector: () => void;
+  }) => ReactNode;
   readonly workspaceFiles?:
-    | { browser: WorkspaceBrowserPort | undefined; workspaceId: string; onClose: () => void }
+    | {
+        browser: WorkspaceBrowserPort | undefined;
+        workspaceId: string;
+        onClose: () => void;
+        onRevealWorkspace?: (() => void) | undefined;
+      }
     | undefined;
   readonly composer: ReactNode;
-  readonly externalTasks?: ReactNode;
+  readonly agentActivity?: ReactNode;
   readonly externalTurnActions?: ((instructionId: string) => ReactNode) | undefined;
   readonly externalExecution?: ExternalExecutionLookup | undefined;
   readonly error: ReactNode;
   readonly onOpenLibrary: () => void;
+  readonly onOpenWorkspaceFiles: () => void;
   /**
    * 取一件产物的内容。**内嵌文件卡就地展开靠它**（`InlineFilePreview.tsx`）——
    * 不给就退回老形态：点一下把预览栏拉出来。
@@ -115,61 +114,6 @@ export interface ConversationWorkspaceProps {
    */
   readonly onOpenExternally?: ((url: string) => void) | undefined;
 }
-/**
- * 预览列。**同一时刻只立一格。**
- *
- * 用户主动打开工作区文件栏时先显示它；其他情况下网页排在产物预览前面。
- * 同时只显示一格，避免两份内容争夺右栏。打开工作区文件栏会清掉已有预览，
- * 而从对话打开其他产物时文件栏会让位。
- */
-function PreviewColumn(
-  props: ConversationWorkspaceProps & { paneRef: (node: HTMLDivElement | null) => void },
-) {
-  const { view } = props;
-  if (props.workspaceFiles) {
-    return (
-      <div
-        ref={props.paneRef}
-        className={styles.previewColumn}
-        data-preview-column="true"
-        data-testid="workspace-file-column"
-      >
-        <Suspense fallback={null}>
-          <WorkspaceFileBrowser {...props.workspaceFiles} />
-        </Suspense>
-      </div>
-    );
-  }
-  if (view.visiblePage !== null) {
-    return (
-      <div ref={props.paneRef} className={styles.previewColumn} data-preview-column="true">
-        <PagePreviewPane
-          url={view.visiblePage.url}
-          opened={view.visiblePage.opened}
-          onClose={view.dismissPagePreview}
-          {...(props.onOpenExternally === undefined
-            ? {}
-            : { onOpenExternally: props.onOpenExternally })}
-        />
-      </div>
-    );
-  }
-  if (view.visiblePreview === null) {
-    return null;
-  }
-  const item = view.visiblePreview;
-  return (
-    <div ref={props.paneRef} className={styles.previewColumn} data-preview-column="true">
-      <PreviewOverlay
-        item={item}
-        metadata={props.library.find((row) => row.id === item.id)}
-        {...(props.actions === undefined ? {} : { onReveal: props.actions.revealArtifact })}
-        onClose={() => view.setTranscriptPreview(null)}
-      />
-    </div>
-  );
-}
-
 export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const { view } = props;
   /*
@@ -189,7 +133,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     props.sessionId,
     props.transcript.lastSeq,
   );
-  const { visiblePreview, visiblePage } = view;
+  const { visiblePreview } = view;
   /*
    * 交给转录的事件回调在这里钉住身份：转录是 `memo` 过、按身份比较入参的，而这几样在
    * 上游每次渲染都现造。本组件每帧都渲染，钉住的回调因此始终指向最新那一份逻辑——
@@ -198,14 +142,24 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
   const openTranscriptArtifact = useStableCallback(view.openTranscriptArtifact);
   const openLibrary = useStableCallback(() => props.onOpenLibrary());
   const closeTranscriptPreview = useStableCallback(() => view.setTranscriptPreview(null));
-  const previewOpen =
-    props.workspaceFiles !== undefined || visiblePreview !== null || visiblePage !== null;
-  const compact = useCompactViewport();
+  const monitorOpen = props.route === 'transcript';
+  const inspector = useConversationInspector({
+    sessionId: props.sessionId,
+    workspaceFiles: props.workspaceFiles,
+    view: props.view,
+    onOpenWorkspaceFiles: props.onOpenWorkspaceFiles,
+    agentActivityAvailable: props.agentActivity !== undefined,
+  });
+  const header = props.header({
+    inspectorOpen: inspector.visible,
+    onToggleInspector: inspector.toggle,
+  });
+  const inspectorVisible = monitorOpen && inspector.visible;
   /**
    * 有没有第二列可分。**算一次、两处都用它**（栅格排几轨、摆不摆那根条）——
    * 两处各写一遍同一个表达式，就是"判据有两份"那个毛病的下一次发作。
    */
-  const resizable = previewOpen && !compact;
+  const resizable = inspectorVisible && !inspector.compact;
   const resize = useTranscriptPreviewResize();
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
@@ -217,7 +171,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
       sendShortcut={props.sendShortcut}
     >
       <main className={styles.main} data-main={props.route} data-session-id={props.sessionId ?? ''}>
-        {props.header}
+        {monitorOpen ? null : header}
         {props.composerPlacement === 'launchpad' ? (
           <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
             <div className={styles.launchpadAxis} data-launchpad-axis="true">
@@ -231,7 +185,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
             ref={resize.contentRef}
             className={styles.workArea}
             data-work-area="true"
-            data-transcript-preview-open={String(previewOpen)}
+            data-transcript-preview-open={String(inspectorVisible && inspector.previewOpen)}
+            data-inspector-open={String(inspectorVisible)}
             /*
              * **轨道数与「摆不摆这根条」读同一个值。** 各判一次的下场是边界那一像素上
              * 两边不一致：媒体查询读的是小数视口宽度、`innerWidth` 是整数，760.5px 时
@@ -241,7 +196,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
             data-transcript-preview-resizable={String(resizable)}
             style={resize.style}
           >
-            <div className={styles.conversationColumn}>
+            <div className={styles.conversationColumn} data-conversation-column="true">
+              {monitorOpen ? header : null}
               <div className={styles.stage} data-scroll-stage="true">
                 <div
                   className={cx(
@@ -312,25 +268,6 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
                       stickKey={props.transcript.lastSeq}
                       jumpKey={userSignal}
                     />
-                    {props.externalTasks}
-                    <ActiveDock
-                      rows={props.transcript.rows}
-                      {...(props.workTree === undefined ? {} : { tree: props.workTree })}
-                      /*
-                       * **判形态要的两样，递下去让面板自己判**
-                       * （`topos-team-orchestration` D7）：这一段带着谁
-                       * （`summon.summoned` + 目录里那张团队卡），以及黑板
-                       * （未读那一格由它与游标算出来）。
-                       *
-                       * 判据不放在这里：调用点只知道"现在该不该摆活动面板"，
-                       * 它没有理由知道"活动面板有两种"。挪上来的话，将来多一种
-                       * 形态要同时改两个文件，而漏改的那一处不报错——它只是
-                       * 永远走通用那条路。
-                       */
-                      {...(props.summon === undefined ? {} : { summon: props.summon })}
-                      board={props.board}
-                      background={background}
-                    />
                   </>
                 ) : null}
               </div>
@@ -345,7 +282,24 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
              * 而下一个人读注释会以为判据在这里。
              */}
             {resizable ? resize.handle : null}
-            <PreviewColumn {...props} paneRef={resize.paneRef} />
+            {inspectorVisible ? (
+              <ConversationInspector
+                state={inspector}
+                sessionId={props.sessionId}
+                paneRef={resize.paneRef}
+                rows={props.transcript.rows}
+                tree={props.workTree ?? []}
+                summon={props.summon}
+                board={props.board}
+                background={background}
+                workspaceFiles={props.workspaceFiles}
+                view={props.view}
+                library={props.library}
+                actions={props.actions}
+                onOpenExternally={props.onOpenExternally}
+                agentActivity={props.agentActivity}
+              />
+            ) : null}
           </div>
         )}
       </main>

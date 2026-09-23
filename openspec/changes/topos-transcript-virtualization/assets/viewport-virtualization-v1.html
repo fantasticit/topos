@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>长对话视口渲染 V1</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; width: 1440px; height: 900px; overflow: hidden; background: #e9edf2; color: #17191c; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      main { display: grid; grid-template-columns: 1fr 390px; height: 100%; background: #fff; }
+      .conversation { position: relative; padding: 44px 104px; overflow: hidden; border-right: 1px solid #dfe3e8; }
+      .title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+      h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+      .metric { color: #5e6670; font-size: 14px; }
+      .viewport { position: relative; height: 744px; overflow: hidden; border: 1px solid #cfd6df; border-radius: 16px; background: #fbfcfd; }
+      .zone { position: absolute; left: 20px; right: 20px; border-radius: 12px; border: 1px dashed #9aa6b5; color: #697483; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+      .top { top: 18px; height: 78px; background: #f2f4f7; }
+      .visible { top: 110px; bottom: 110px; padding: 26px 34px; display: block; border: 2px solid #4b8cf7; background: white; }
+      .bottom { bottom: 18px; height: 78px; background: #f2f4f7; }
+      .message { margin-bottom: 24px; }
+      .user { margin-left: auto; width: fit-content; max-width: 68%; padding: 11px 15px; border-radius: 14px; background: #eff1f4; }
+      .assistant { display: grid; grid-template-columns: 34px 1fr; gap: 12px; }
+      .avatar { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: #172133; color: #fff; font-size: 12px; font-weight: 700; }
+      .name { font-size: 14px; font-weight: 650; margin-bottom: 8px; }
+      .copy { color: #30353b; font-size: 15px; line-height: 1.65; }
+      .tool { margin-top: 12px; padding: 10px 12px; border: 1px solid #e0e4e9; border-radius: 10px; color: #555e69; font-size: 13px; }
+      .caption { position: absolute; right: 34px; top: 124px; padding: 6px 10px; border-radius: 8px; background: #e9f2ff; color: #1767d3; font-size: 12px; font-weight: 650; }
+      aside { padding: 48px 34px; background: #f7f8fa; }
+      aside h2 { margin: 0 0 12px; font-size: 18px; }
+      aside p { margin: 0 0 28px; color: #69717c; font-size: 14px; line-height: 1.6; }
+      .rule { height: 1px; background: #dfe3e8; margin: 26px 0; }
+      .fact { display: grid; grid-template-columns: 44px 1fr; gap: 12px; margin-bottom: 20px; }
+      .num { height: 32px; border-radius: 9px; display: grid; place-items: center; background: #e9f2ff; color: #1767d3; font-weight: 700; }
+      .fact strong { display: block; font-size: 14px; margin-bottom: 4px; }
+      .fact span { color: #69717c; font-size: 13px; line-height: 1.45; }
+      .anchors { position: absolute; right: 75px; top: 385px; display: grid; gap: 11px; }
+      .anchors i { display: block; width: 17px; height: 3px; border-radius: 3px; background: #d1d6dc; }
+      .anchors i:nth-child(4), .anchors i:nth-child(5) { width: 24px; background: #555d66; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="conversation">
+        <div class="title"><h1>对话任务</h1><span class="metric">120 个轮次 · 只挂载视口附近内容</span></div>
+        <div class="viewport">
+          <div class="zone top">上方占位 · 保留已测量总高度，不挂载消息 DOM</div>
+          <div class="zone visible">
+            <span class="caption">视口 + 上下各一屏缓冲</span>
+            <div class="message user">把任务监控中的活动按运行状态重新整理。</div>
+            <div class="message assistant">
+              <div class="avatar">拓</div>
+              <div><div class="name">Topos</div><div class="copy">已重新整理活动数据。进行中的工作优先展示，已结束的后台进程会从面板中退出。</div><div class="tool">读取任务状态 · 更新侧边栏投影 · 验证切换行为</div></div>
+            </div>
+            <div class="message user">长对话切换时不要渲染看不见的内容。</div>
+            <div class="message assistant">
+              <div class="avatar">拓</div>
+              <div><div class="name">Topos</div><div class="copy">当前视口之外的轮次已经卸载。滚动或点击目录锚点时，再按需挂载目标内容。</div></div>
+            </div>
+          </div>
+          <div class="zone bottom">下方占位 · 高度变化后更新，不挂载消息 DOM</div>
+        </div>
+        <div class="anchors" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </section>
+      <aside>
+        <h2>渲染边界</h2>
+        <p>版式与内容不变，改变的是浏览器实际创建的节点范围。</p>
+        <div class="rule"></div>
+        <div class="fact"><div class="num">01</div><div><strong>首次切换</strong><span>直接从最新内容附近开始，只创建当前需要阅读的轮次。</span></div></div>
+        <div class="fact"><div class="num">02</div><div><strong>滚动回看</strong><span>新轮次进入缓冲区时挂载，远处轮次同时卸载。</span></div></div>
+        <div class="fact"><div class="num">03</div><div><strong>目录跳转</strong><span>短横线仍覆盖完整窗口；目标未挂载也能先定位再居中。</span></div></div>
+        <div class="fact"><div class="num">04</div><div><strong>动态高度</strong><span>Markdown、图片和卡片变高后更新测量，维持阅读位置。</span></div></div>
+      </aside>
+    </main>
+  </body>
+</html>

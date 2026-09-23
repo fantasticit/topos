@@ -13,30 +13,20 @@
  * 于是一个 1200pt 的窗口不触发任何断点，而这块面实际只分到 700pt——下限溢出去，
  * 右边那栏被 `overflow: hidden` 齐刷刷切掉。
  *
- * **页边距出在这一层**（`topos-agent-page-tabs`）：标题、页签线与正文三者左右对齐，
- * 是这一屏读起来像一页而不是三块的唯一原因。
+ * **滚动与页边距都归宿主正文**（`topos-agent-scroll-parity`）：这一屏与插件页同为
+ * `layout: 'page'`，根节点只负责内容布局，不再建立第二个滚动范围。向下滚动时页签与
+ * 卡片一起离开视口，滚动条贴在宿主正文最右侧。
  *
- * **出在这一层，不等于值也自己定。** 这一屏声明了 `layout: 'workbench'`，宿主那层正文
- * 内边距整个不画（`.bodyWorkbench`），所以左右那一行只能由它自己写；但取的必须是
- * 宿主那一格 `--space-page-inline`（「我的文件」吃的是同一格）。这里从前写的是
- * `24px 34px 0`：34px 谁也没见过。用户点名的正是这一屏与「我的文件」对不上。
- *
- * **上沿从前取 `--space-page-title-block`（窗口顶到页标题那一带），现在不再取了**：
- * 页标题归了宿主那条工作栏（`topos-agent-modal-builders`），那一带跟着一起走了。
- * 这一层剩下的只有**标题底沿到页签**那一笔，取 `--space-title-tabs`——它从前写在
- * 标题行的 `margin-bottom` 上，换了个位置而已，名字没变。
- *
- * **下沿是 0，且这是个结论不是漏写**：这一屏不整屏滚，滚的是页签正文那一块
- *（`.ant-tabs-body-holder`）。在这儿垫一截的结果是滚到底之后还隔着一段空当。
+ * `margin-top: -12px` 与插件页逐字相同：宿主正文已经给了 20px 上内边距，两页都抬回
+ * 12px，标题底沿到页签仍取 `--space-title-tabs` 那一笔。
  */
 .workbench {
   display: flex;
   width: 100%;
-  height: 100%;
-  min-height: 0;
+  min-height: 100%;
   flex-direction: column;
-  padding: var(--space-title-tabs) var(--space-page-inline) 0;
-  overflow: hidden;
+  margin-top: -12px;
+  overflow: visible;
   background: var(--surface-content);
   color: hsl(var(--foreground));
   container-type: inline-size;
@@ -53,7 +43,6 @@
 .tabs {
   display: flex;
   min-height: 0;
-  flex: 1;
   flex-direction: column;
 }
 
@@ -62,31 +51,17 @@
 }
 
 /*
- * **滚的是正文，不是整页**：标题与页签留在原处，否则翻到下面就再也看不出
- * 自己停在哪一档。下面两条把高度一路定实——两张表单「整屏高、自己不滚、滚的是列」
- * 靠的就是这条链，中间任何一层变成 auto，`.builderView` 的 `height: 100%` 当场失效。
- */
-
-/*
- * **出滚动条的那一层叫 `.ant-tabs-body-holder`，不是 `.ant-tabs-content-holder`。**
- *
- * 后者在这一版 antd 的 DOM 里**根本不存在**，规则打在空气上：内容照常溢出，
- * 而最近的那个非 `visible` 祖先是 `.workbench` 的 `overflow-y: hidden`，
- * 于是整页被直接裁掉、谁都不滚。实测那一刻的链是
- * `body-holder` 757/1504（visible）→ `.workbench` 900/1647（hidden）。
- *
- * 本仓踩过同一类坑不止一次（`.ant-modal-container` 不是 `-content`、
- * `.ant-popover-container` 而非 `.ant-popover-inner`）：**组件库的内部类名要去真实
- * DOM 里核，不能照文档或记忆写**——写错了 CSS 不报错，用例也断不到。
+ * 页签正文不再是滚动容器。创建与编辑表单已经搬进弹窗，弹窗正文仍按自己的规则滚动；
+ * 目录页面只有宿主正文这一位滚动主人。
  */
 .tabs :global(.ant-tabs-body-holder) {
   min-height: 0;
-  overflow: auto;
+  overflow: visible;
 }
 
 .tabs :global(.ant-tabs-content),
 .tabs :global(.ant-tabs-tabpane) {
-  height: 100%;
+  height: auto;
 }
 
 .tabLabel {
@@ -120,10 +95,8 @@
 
 .view {
   display: flex;
-  min-height: 100%;
   flex-direction: column;
   gap: var(--space-tab-body);
-  padding-bottom: 28px;
 }
 
 .originTag {
@@ -745,10 +718,6 @@
 }
 
 @container collaboration (max-width: 640px) {
-  .view {
-    padding-bottom: 20px;
-  }
-
   .actions {
     flex-wrap: wrap;
   }

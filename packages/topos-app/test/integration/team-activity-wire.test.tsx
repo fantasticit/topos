@@ -18,7 +18,7 @@
  * 上一版的注释写着"那两个 prop"，但断言只碰了 `summon` 那一半，`board` 一个字没测
  * （评审 finding 1）。**注释自己把那个洞写在了脸上**，这一版把洞补上而不是改注释。
  */
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
@@ -126,6 +126,7 @@ describe('团队活动面板接进对话页', () => {
       />,
     );
     await waitUntil(() => document.querySelector('[data-onboarding]') === null);
+    fireEvent.click(document.querySelector('[data-inspector-toggle]') as HTMLElement);
     await act(async () => {
       host.emit({
         type: 'frame',

@@ -4,6 +4,11 @@
   gap: 12px;
   min-width: 0;
 }
+.embedded {
+  height: 100%;
+  padding: 14px;
+  overflow-y: auto;
+}
 .toolbar {
   display: flex;
   align-items: center;

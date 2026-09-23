@@ -10,7 +10,7 @@
  * **两种形态各钉一条**：通用面板与团队面板挂的是同一个组件，但「挂上去了没有」
  * 是两回事——本仓的教训正是其中一处被改好了而另一处没有。
  */
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
@@ -70,6 +70,11 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
   }
 }
 
+async function openInspector(): Promise<void> {
+  await waitUntil(() => document.querySelector('[data-inspector-toggle]') !== null);
+  fireEvent.click(document.querySelector('[data-inspector-toggle]') as HTMLElement);
+}
+
 describe('后台进程那一节接进对话页', () => {
   it('这条会话上有后台进程时，命令原样出现在 App 渲染出的 DOM 里', async () => {
     widenViewport();
@@ -84,6 +89,7 @@ describe('后台进程那一节接进对话页', () => {
       />,
     );
 
+    await openInspector();
     await waitUntil(() => document.querySelector('[data-background-command]') !== null);
     expect(document.querySelector('[data-background-command]')?.textContent).toBe(COMMAND);
     // 这一节自己就足以让面板立起来——活跃条目一条都没有。
@@ -103,6 +109,7 @@ describe('后台进程那一节接进对话页', () => {
         bridge={host}
       />,
     );
+    await openInspector();
     await waitUntil(() => document.querySelector('[data-background-stop]') !== null);
     await act(async () => {
       (document.querySelector('[data-background-stop]') as HTMLElement).click();

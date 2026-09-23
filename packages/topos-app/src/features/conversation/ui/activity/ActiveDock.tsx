@@ -376,11 +376,15 @@ function GenericDock(props: {
   rows: readonly GuiRow[];
   tree?: readonly WorkItemView[];
   background?: BackgroundProcessPort | undefined;
+  activeOnly?: boolean | undefined;
+  embedded?: boolean | undefined;
 }) {
   // 两遍都是对全部行的派生，按输入记住：面板随根组件每帧重渲，而行在别的会话来帧时不变。
   const tree = props.tree ?? NO_TREE;
   const view = useMemo(() => activeDockViewOf(props.rows, tree), [props.rows, tree]);
-  const items = view.items;
+  const items = props.activeOnly
+    ? view.items.filter((item) => item.status === 'in_progress' || item.kind === 'workflow')
+    : view.items;
   const narrow = useIsNarrowViewport(NARROW_BREAKPOINT_PX);
   const [expanded, setExpanded] = useExpandedDockState(items);
   const [wideCollapsed, setWideCollapsed] = useState(false);
@@ -412,7 +416,7 @@ function GenericDock(props: {
     setMissingRowId(outcome === 'missing' ? rowId : null);
   };
 
-  if (wideCollapsed || (narrow && !expanded)) {
+  if (!props.embedded && (wideCollapsed || (narrow && !expanded))) {
     if (pendingCount === 0) {
       /*
        * **不摆一个写着 0 的徽章。** 走到这里只可能是「面板收着，而剩下的全是已经收场
@@ -449,33 +453,37 @@ function GenericDock(props: {
 
   return (
     <aside className={styles.panel ?? ''} data-active-dock="">
-      <div className={styles.panelHead ?? ''}>
-        <div className={styles.panelTitleRow ?? ''}>
-          <span className={styles.panelTitle ?? ''} data-dock-heading="">
-            {DOCK_HEADING}
-          </span>
-          <div className={styles.panelActions ?? ''}>
-            <Button
-              type="text"
-              shape="circle"
-              className={styles.collapseButton ?? ''}
-              data-active-dock-collapse=""
-              aria-label={`收起${DOCK_PANEL_NAME}`}
-              icon={<CaretRight size={14} />}
-              onClick={() => {
-                if (narrow) {
-                  setExpanded(false);
-                  return;
-                }
-                setWideCollapsed(true);
-              }}
-            />
-          </div>
+      {!props.embedded || view.progress.total > 0 ? (
+        <div className={styles.panelHead ?? ''} data-active-dock-head="">
+          {props.embedded ? null : (
+            <div className={styles.panelTitleRow ?? ''}>
+              <span className={styles.panelTitle ?? ''} data-dock-heading="">
+                {DOCK_HEADING}
+              </span>
+              <div className={styles.panelActions ?? ''}>
+                <Button
+                  type="text"
+                  shape="circle"
+                  className={styles.collapseButton ?? ''}
+                  data-active-dock-collapse=""
+                  aria-label={`收起${DOCK_PANEL_NAME}`}
+                  icon={<CaretRight size={14} />}
+                  onClick={() => {
+                    if (narrow) {
+                      setExpanded(false);
+                      return;
+                    }
+                    setWideCollapsed(true);
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          {view.progress.total === 0 ? null : (
+            <DockProgressBar done={view.progress.done} total={view.progress.total} />
+          )}
         </div>
-        {view.progress.total === 0 ? null : (
-          <DockProgressBar done={view.progress.done} total={view.progress.total} />
-        )}
-      </div>
+      ) : null}
       <ul className={styles.list ?? ''} data-active-dock-list="">
         {items.map((item) => (
           <DockRow
@@ -541,6 +549,8 @@ export function ActiveDock(props: {
    * 不因为召唤了一个专家团就变成另一件事。
    */
   background?: BackgroundProcessPort | undefined;
+  activeOnly?: boolean | undefined;
+  embedded?: boolean | undefined;
 }) {
   const given = props.tree ?? NO_TREE;
   const tree = useMemo(() => conversationWorkTreeOf(props.rows, given), [props.rows, given]);
@@ -550,6 +560,7 @@ export function ActiveDock(props: {
       <TeamActivityPanel
         card={team}
         tree={tree}
+        embedded={props.embedded}
         {...(props.board === undefined ? {} : { board: props.board })}
         {...(props.background === undefined ? {} : { background: props.background })}
       />
@@ -559,6 +570,8 @@ export function ActiveDock(props: {
     <GenericDock
       rows={props.rows}
       tree={tree}
+      activeOnly={props.activeOnly}
+      embedded={props.embedded}
       {...(props.background === undefined ? {} : { background: props.background })}
     />
   );

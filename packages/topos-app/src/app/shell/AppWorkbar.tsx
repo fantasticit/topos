@@ -1,6 +1,6 @@
 import { PLUGIN_SURFACES } from '../routing/plugin-surfaces.js';
 import type { ReactNode } from 'react';
-import { FolderOpen, WifiSlash } from '@phosphor-icons/react';
+import { SidebarSimple, WifiSlash } from '@phosphor-icons/react';
 import { Button } from 'antd';
 
 import {
@@ -34,7 +34,8 @@ export function AppWorkbar(props: {
   readonly threadId?: string;
   readonly threadTitle?: string;
   readonly leading?: ReactNode;
-  readonly onOpenFiles?: () => void;
+  readonly inspectorOpen?: boolean;
+  readonly onToggleInspector?: () => void;
 }) {
   /*
    * **页标题只有一个主人，就是这条栏。**
@@ -46,9 +47,9 @@ export function AppWorkbar(props: {
    * 两种标签（`<span>` 与 `<h1>`，后者带着 UA 的 margin 与字重）。字号对齐过一次，
    * 用户仍看得出不一样——**一件事有两个主人就一定会漂**。
    *
-   * 现在两档都走这一条：标题、拖拽区与窗口控件的让位都在这一处。`workbench` 那一档仍然
-   * 自己出左右页边距与整屏高度（`.bodyWorkbench` 把正文那层的内边距收成 0），
-   * 但**标题不再是它的事**。
+   * 现在两档都走这一条：标题、拖拽区与窗口控件的让位都在这一处。工作台布局仍可供
+   * 真正需要固定内层框架的插件使用；智能体页已经回到普通页面布局，与插件页共用正文
+   * 页边距和滚动范围。无论正文采用哪种布局，**标题都只由这里负责**。
    */
   const title =
     ROUTE_TITLES[props.route] ??
@@ -124,19 +125,21 @@ export function AppWorkbar(props: {
                 <MentionText text={props.threadTitle ?? ''} />
               </span>
             ) : null}
-            {props.onOpenFiles === undefined ? null : (
-              <Button
-                type="text"
-                htmlType="button"
-                className={styles.filesButton ?? ''}
-                aria-label="浏览工作区文件"
-                title="浏览工作区文件"
-                onClick={props.onOpenFiles}
-              >
-                <FolderOpen size={17} />
-              </Button>
-            )}
           </span>
+        )}
+        {props.onToggleInspector === undefined ? null : (
+          <Button
+            type="text"
+            htmlType="button"
+            className={styles.inspectorButton ?? ''}
+            data-inspector-toggle="true"
+            aria-label={props.inspectorOpen ? '收起侧边栏' : '打开侧边栏'}
+            aria-pressed={props.inspectorOpen ?? false}
+            title={props.inspectorOpen ? '收起侧边栏' : '打开侧边栏'}
+            onClick={props.onToggleInspector}
+          >
+            <SidebarSimple size={18} />
+          </Button>
         )}
       </div>
       {chrome.customWindowControls ? (

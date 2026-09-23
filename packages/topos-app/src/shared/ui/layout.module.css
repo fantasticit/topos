@@ -304,7 +304,7 @@
  * `.workArea` 上。对话列那 420px 的下限**不写在这里**：写成 `minmax(420px, 1fr)`
  * 会在窄窗口下把整行撑出横向滚动，它是算「预览最多多宽」时扣掉的那一块。
  */
-.workArea[data-transcript-preview-open='true'] {
+.workArea[data-inspector-open='true'] {
   grid-template-columns: minmax(0, 1fr) minmax(360px, var(--transcript-preview-width, 1fr));
 }
 
@@ -351,16 +351,136 @@
 }
 
 .previewColumn {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
   border-left: 1px solid hsl(var(--border));
+  background: hsl(var(--workspace-surface));
 }
 
-.previewColumn > aside {
+.inspectorBody {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.inspectorPanel {
   height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  animation: inspector-panel-in var(--motion) ease;
+}
+
+.inspectorPanel > aside,
+.inspectorPanel > div {
+  height: 100%;
+}
+
+.inspectorPanel > aside {
   border: 1px solid transparent;
   border-radius: 0;
+}
+
+.inspectorHeader {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 7px 9px 7px 12px;
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+
+.inspectorTabs {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  gap: 2px;
+  margin-right: auto;
+  overflow-x: auto;
+  padding: 2px;
+  border-radius: calc(var(--radius-control) + 2px);
+  background: hsl(var(--foreground) / 0.055);
+}
+
+.inspectorTabs button {
+  flex: none;
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: hsl(var(--foreground) / 0.64);
+  font: inherit;
+  cursor: pointer;
+}
+
+.inspectorTabs button[aria-selected='true'] {
+  border-color: hsl(var(--foreground) / 0.08);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.inspectorTabs button:hover {
+  background: hsl(var(--foreground) / 0.06);
+}
+
+.inspectorClose {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  align-self: center;
+  margin-left: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  color: hsl(var(--foreground) / 0.72) !important;
+}
+
+.inspectorClose span {
+  display: block;
+  font-size: var(--fs-xl);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.inspectorClose:hover {
+  background: hsl(var(--foreground) / 0.08);
+}
+
+.inspectorHeader button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+@keyframes inspector-panel-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.inspectorEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px;
+  color: hsl(var(--foreground) / 0.64);
+}
+
+.inspectorEmpty p {
+  margin: 0;
 }
 
 @media (max-width: 1040px) {
@@ -389,7 +509,7 @@
     z-index: calc(var(--z-overlay) + 1);
   }
 
-  .workArea[data-transcript-preview-open='true'] {
+  .workArea[data-inspector-open='true'] {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -405,6 +525,10 @@
   /* Ant Layout.Sider 自带 200ms 宽度补间，不读取我们的 `--motion`。 */
   .responsiveSider {
     transition: none !important;
+  }
+
+  .inspectorPanel {
+    animation: none;
   }
 }
 
@@ -493,8 +617,8 @@
    * **左右那一段是整个产品唯一的页边距出口**（`--space-page-inline`）：「我的文件」
    * 「知识库」「插件」「定时任务」都从这一层拿，页面自己一笔都不加。这里从前有过
    * 一条 `.bodyFlush` 旁路把它收成 0、让知识库自己出另一档（20px），结果是两页
-   * 左边界对不上——用户点名的正是它。`layout: 'workbench'` 那一档仍自己出，
-   * 但取的是同一个 token（见 `@topos/plugin-team` 的智能体页）。
+   * 左边界对不上——用户点名的正是它。智能体页也已经回到普通页面布局，由这一层
+   * 同时提供页边距和滚动范围；工作台布局只保留给确实需要固定内层框架的页面。
    */
   padding: 20px var(--space-page-inline) 12px;
 
@@ -561,9 +685,4 @@
  */
 .dockCenter .submitError {
   width: min(var(--conversation-max-width), 100%);
-}
-
-/* 与任务进展共用 stage 定位基准，两个入口不覆盖彼此。 */
-.stage:has(> [data-external-dock]) {
-  --activity-dock-top: 64px;
 }

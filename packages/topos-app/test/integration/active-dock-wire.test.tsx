@@ -3,7 +3,7 @@
  * （`rules/tdd-workflow.md`「Wire 阶段」）。挂载点是 `Shell` 里 `.stage` 内、
  * `state.route === 'transcript'` 那个分支，见 `src/App.tsx`。
  */
-import { act, cleanup, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/app/App.js';
@@ -24,6 +24,10 @@ const runningTask: GuiRow = {
   status: 'in_progress',
 };
 
+function openInspector(): void {
+  fireEvent.click(document.querySelector('[data-inspector-toggle]') as HTMLElement);
+}
+
 describe('活跃条目浮坞接进对话页', () => {
   it('转录页且有活跃条目时，面板挂在 App 渲染出的 DOM 里', () => {
     render(
@@ -32,7 +36,10 @@ describe('活跃条目浮坞接进对话页', () => {
         transcript={{ lastSeq: 1, seen: new Set<string>(), rows: [runningTask] }}
       />,
     );
+    openInspector();
     expect(document.querySelector('[data-active-dock], [data-active-dock-badge]')).not.toBeNull();
+    expect(document.querySelector('[data-active-dock-badge]')).toBeNull();
+    expect(document.querySelector('[data-team-activity-badge]')).toBeNull();
   });
 
   it('转录页没有活跃条目时不出现面板', () => {
@@ -46,6 +53,7 @@ describe('活跃条目浮坞接进对话页', () => {
         }}
       />,
     );
+    openInspector();
     expect(document.querySelector('[data-active-dock], [data-active-dock-badge]')).toBeNull();
   });
 
@@ -134,6 +142,7 @@ describe('活动面板接的是工作项树', () => {
       />,
     );
     await waitUntil(() => document.querySelector('[data-onboarding]') === null);
+    openInspector();
     await act(async () => {
       host.emit({
         type: 'frame',

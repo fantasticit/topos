@@ -12,7 +12,7 @@
  *
  * 判据落在**最后一行到底是不是最后一行**上——渲染了多少行不是用户关心的事。
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -61,6 +61,30 @@ function longTranscript() {
     } as unknown as ServerFrame);
   }
   return state;
+}
+
+function longConversation() {
+  return {
+    ...emptyTranscript(),
+    rows: Array.from({ length: 120 }, (_, index) => [
+      {
+        id: `user-${String(index)}`,
+        kind: 'text' as const,
+        role: 'user' as const,
+        text: `第 ${String(index + 1)} 个问题`,
+        seq: index * 2 + 1,
+        frozen: true,
+      },
+      {
+        id: `answer-${String(index)}`,
+        kind: 'text' as const,
+        role: 'assistant' as const,
+        text: `第 ${String(index + 1)} 个回答`,
+        seq: index * 2 + 2,
+        frozen: true,
+      },
+    ]).flat(),
+  };
 }
 
 describe('对话长过窗口之后', () => {
@@ -127,5 +151,31 @@ describe('转录面板真渲染的时候', () => {
 
     const text = document.querySelector('[data-view="transcript"]')?.textContent ?? '';
     expect(text.includes('第 120 句')).toBe(true);
+  });
+
+  it('只挂载视口附近的轮次，不为整份长对话创建内容 DOM', () => {
+    render(
+      <TranscriptPane
+        transcript={longConversation()}
+        session={{
+          sessionId: 's1',
+          workspaceId: 'w',
+          phase: 'idle',
+          pendingRequests: [],
+        }}
+      />,
+    );
+
+    const transcript = document.querySelector('[data-view="transcript"]');
+    const turns = transcript?.querySelectorAll('article[data-role]') ?? [];
+    const anchors = transcript?.querySelectorAll('[data-outline-anchor]') ?? [];
+    expect(turns.length).toBeLessThan(80);
+    expect(anchors).toHaveLength(240);
+    expect(transcript?.textContent).toContain('第 120 个回答');
+    expect(transcript?.textContent).not.toContain('第 1 个问题');
+
+    fireEvent.click(screen.getByRole('button', { name: /用户消息：第 1 个问题/ }));
+    expect(transcript?.textContent).toContain('第 1 个问题');
+    expect(transcript?.querySelectorAll('article[data-role]').length).toBeLessThan(80);
   });
 });

@@ -88,21 +88,23 @@ function Preview() {
             <p>我正在整理相关文件，稍后给出结论。</p>
           </div>
         }
-        header={
+        header={({ inspectorOpen, onToggleInspector }) => (
           <WorkspaceHeader
             connected
             current={{ sessionId: 'preview-session', preview: '项目讨论' }}
             port={undefined}
             navigation={{ state, dispatch: () => undefined, models: [] }}
             onWorkspace={() => undefined}
-            onOpenFiles={() => setOpen((value) => !value)}
+            inspectorOpen={inspectorOpen}
+            onToggleInspector={onToggleInspector}
           />
-        }
+        )}
         composer={
           <div style={{ padding: 24, borderTop: '1px solid hsl(var(--border))' }}>继续对话…</div>
         }
         error={null}
         onOpenLibrary={() => undefined}
+        onOpenWorkspaceFiles={() => setOpen(true)}
         view={{
           visiblePreview: null,
           visiblePage: null,
