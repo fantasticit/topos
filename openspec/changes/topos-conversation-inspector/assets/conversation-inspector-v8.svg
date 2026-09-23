@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="520" viewBox="0 0 1000 520">
+  <rect width="1000" height="520" fill="#111217"/>
+  <text x="76" y="60" fill="#a9abb2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">对话任务</text>
+  <rect x="68" y="78" width="864" height="132" rx="24" fill="#fbfbfc"/>
+  <text x="104" y="132" fill="#202126" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="25" font-weight="650">把卡片过一遍，重点看空态</text>
+  <rect x="844" y="116" width="38" height="38" rx="11" fill="#f2f2f4" stroke="#d8d8dd"/>
+  <rect x="855" y="126" width="16" height="18" rx="2" fill="none" stroke="#5d5f66" stroke-width="2"/>
+  <line x1="865" y1="127" x2="865" y2="143" stroke="#5d5f66" stroke-width="2"/>
+  <text x="76" y="270" fill="#a9abb2" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">插件与其他管理页面</text>
+  <rect x="68" y="288" width="864" height="132" rx="24" fill="#fbfbfc"/>
+  <text x="104" y="342" fill="#202126" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="25" font-weight="650">插件</text>
+  <text x="104" y="385" fill="#777980" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15">页面标题右侧保持空白，不出现对话检查器入口</text>
+  <path d="M824 354h58" stroke="#d1d2d7" stroke-width="2" stroke-dasharray="5 5"/>
+  <text x="818" y="387" fill="#7f8188" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12">无按钮</text>
+</svg>
