@@ -14,14 +14,15 @@
   flex: none;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  min-height: 42px;
+  padding: 5px 10px;
   border-bottom: 1px solid hsl(var(--border));
 }
 
 .header > div {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
 }
 .actions {
   min-width: 0;
@@ -31,17 +32,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--radius-control);
   background: transparent;
   color: hsl(var(--foreground));
   cursor: pointer;
 }
 .header .actions .revealAction {
-  width: auto;
-  padding-inline: 8px;
-  gap: 6px;
+  width: 28px;
+  padding: 0;
 }
 .header button:hover,
 .treeRow:hover,
@@ -58,7 +58,7 @@
 }
 .content {
   display: grid;
-  grid-template-columns: minmax(152px, 36%) minmax(0, 1fr);
+  grid-template-columns: minmax(148px, 38%) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   min-width: 0;
@@ -68,15 +68,15 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: 10px 6px;
+  padding: 7px 5px;
 }
 .search {
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 34px;
-  margin: 0 4px 8px;
-  padding: 0 10px;
+  height: 30px;
+  margin: 0 3px 6px;
+  padding: 0 8px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-control);
   background: hsl(var(--card));
@@ -100,9 +100,9 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  min-height: 34px;
+  min-height: 28px;
   border-radius: var(--radius-control);
   background: transparent;
   color: hsl(var(--foreground));
@@ -145,13 +145,13 @@
   color: hsl(var(--foreground) / 0.55);
 }
 .feedback {
-  margin: 8px 12px;
+  margin: 5px 9px;
   color: hsl(var(--foreground) / 0.64);
   font-size: var(--fs-sm);
 }
 .more {
-  margin: 4px 12px;
-  padding: 7px 10px;
+  margin: 3px 9px;
+  padding: 5px 8px;
   border-radius: var(--radius-control);
   background: transparent;
   color: hsl(var(--foreground));
@@ -167,7 +167,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 28px;
+  min-height: 24px;
   padding: 0 12px;
   border-top: 1px solid hsl(var(--border));
   color: hsl(var(--foreground) / 0.55);

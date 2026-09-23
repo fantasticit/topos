@@ -1,93 +1,125 @@
+import { FileText, Hammer, PlugsConnected } from '@phosphor-icons/react';
+import { Button } from 'antd';
 import { useMemo } from 'react';
+
+import { ActiveDock } from '@/features/conversation/index.js';
 import {
-  activeDockViewOf,
   conversationWorkTreeOf,
   type BackgroundProcessPort,
-  type TeamBoardData,
   type GuiRow,
+  type TeamBoardData,
 } from '@/features/conversation/model/index.js';
-import { ActiveDock } from '@/features/conversation/index.js';
 import type { SummonPort } from '@/features/skill-catalog/application/index.js';
-import { mentionPlainText } from '@/shared/lib/mention.js';
-import { processState } from '@/shared/lib/process-names.js';
+import type { LibraryRow } from '@/platform/host/contracts/artifact-listings.js';
+import { humanBytes } from '@/shared/lib/human-bytes.js';
 import type { WorkItemView } from '@topos/core/protocol';
+
+import { monitorModelOf } from './conversation-monitor-model.js';
 import styles from './conversation-monitor.module.css';
 
 export function ConversationMonitor(props: {
   rows: readonly GuiRow[];
   tree: readonly WorkItemView[];
+  library: readonly LibraryRow[];
+  sessionId: string | null;
   summon?: SummonPort | undefined;
   board: TeamBoardData;
   background?: BackgroundProcessPort | undefined;
+  onOpenArtifact?: ((id: string) => void) | undefined;
 }) {
   const tree = useMemo(
     () => conversationWorkTreeOf(props.rows, props.tree),
     [props.rows, props.tree],
   );
-  const view = useMemo(() => activeDockViewOf(props.rows, tree), [props.rows, tree]);
   const currentTeam = props.summon?.summoned;
   const team =
     currentTeam?.kind === 'team'
       ? props.summon?.teams.find((card) => card.id === currentTeam.id)
       : undefined;
-  const todo = tree.filter(
-    (item) =>
-      (item.status === 'pending' || item.status === 'blocked' || item.status === 'failed') &&
-      (team === undefined || (item.assignee !== 'topos.team.member' && item.assignee !== 'member')),
-  );
   const processes = props.background?.view.items ?? [];
-  const activeCount = view.items.filter(
-    (item) => item.status === 'in_progress' || item.kind === 'workflow',
-  ).length;
-  const runningCount = activeCount + (props.background?.view.runningCount ?? 0);
+  const model = useMemo(
+    () =>
+      monitorModelOf({
+        rows: props.rows,
+        tree,
+        library: props.library,
+        sessionId: props.sessionId,
+        hasBackgroundProcesses: processes.length > 0,
+        hasTeam: team !== undefined,
+      }),
+    [processes.length, props.library, props.rows, props.sessionId, team, tree],
+  );
 
   return (
     <div className={styles.monitor} data-monitor-pane="true">
-      <header className={styles.summary}>
-        <span>当前运行</span>
-        <strong>{runningCount === 0 ? '暂无活动' : `${runningCount} 项活动`}</strong>
-        <span className={styles.summaryState}>
-          {todo.some((item) => item.status === 'failed' || item.status === 'blocked')
-            ? '有事项需要处理'
-            : '无待处理异常'}
-        </span>
-      </header>
-      <section className={styles.section} aria-labelledby="monitor-activity-title">
-        <div className={styles.sectionHeading}>
-          <h2 id="monitor-activity-title">活动</h2>
-          {runningCount > 0 ? <span>{runningCount}</span> : null}
-        </div>
-        {activeCount === 0 && processes.length === 0 ? (
-          <p className={styles.empty}>当前没有进行中的活动。</p>
-        ) : null}
-        <ActiveDock
-          rows={team === undefined ? props.rows : []}
-          tree={team === undefined ? tree : []}
-          background={props.background}
-          activeOnly
-          embedded
-        />
-      </section>
-      <section className={styles.section} aria-labelledby="monitor-todo-title">
-        <h2 id="monitor-todo-title">待办</h2>
-        {todo.length === 0 ? (
-          <p className={styles.empty}>当前没有待办事项。</p>
-        ) : (
+      {model.modules.length === 0 ? (
+        <p className={styles.globalEmpty} data-monitor-empty="true">
+          当前会话尚无可监控内容。
+        </p>
+      ) : null}
+      {model.modules.includes('tasks') ? (
+        <section className={styles.section} data-monitor-module="tasks">
+          <div className={styles.sectionHeading}>
+            <h2>任务</h2>
+            <span>{model.tasks.items.length + processes.length}</span>
+          </div>
+          <ActiveDock
+            rows={team === undefined ? props.rows : []}
+            tree={team === undefined ? tree : []}
+            background={props.background}
+            embedded
+          />
+        </section>
+      ) : null}
+      {model.modules.includes('artifacts') ? (
+        <section className={styles.section} data-monitor-module="artifacts">
+          <div className={styles.sectionHeading}>
+            <h2>产出</h2>
+            <span>{model.artifacts.length}</span>
+          </div>
           <ul className={styles.list}>
-            {todo.map((item) => (
-              <li key={item.id} className={styles.item} data-monitor-todo-item={item.id}>
-                <span className={styles.itemTitle}>{mentionPlainText(item.title)}</span>
-                <span className={styles.meta}>{processState(item.status)}</span>
+            {model.artifacts.map((item) => (
+              <li key={item.id}>
+                <Button
+                  type="text"
+                  htmlType="button"
+                  className={styles.item ?? ''}
+                  data-monitor-artifact={item.id}
+                  onClick={() => props.onOpenArtifact?.(item.id)}
+                >
+                  <FileText size={16} />
+                  <span className={styles.itemTitle}>{item.name}</span>
+                  <span className={styles.meta}>{humanBytes(item.bytes)}</span>
+                </Button>
               </li>
             ))}
           </ul>
-        )}
-      </section>
-      <section className={styles.section} aria-labelledby="monitor-team-title">
-        <h2 id="monitor-team-title">团队</h2>
-        {team === undefined ? (
-          <p className={styles.empty}>当前会话没有团队。</p>
-        ) : (
+        </section>
+      ) : null}
+      {model.modules.includes('capabilities') ? (
+        <section className={styles.section} data-monitor-module="capabilities">
+          <div className={styles.sectionHeading}>
+            <h2>技能与 MCP</h2>
+            <span>{model.capabilities.length}</span>
+          </div>
+          <ul className={styles.list}>
+            {model.capabilities.map((capability) => (
+              <li
+                key={`${capability.kind}:${capability.id}`}
+                className={styles.capability}
+                data-monitor-capability={`${capability.kind}:${capability.id}`}
+              >
+                {capability.kind === 'skill' ? <Hammer size={16} /> : <PlugsConnected size={16} />}
+                <span className={styles.itemTitle}>{capability.label}</span>
+                <span className={styles.meta}>{capability.kind === 'skill' ? '技能' : 'MCP'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {model.modules.includes('team') ? (
+        <section className={styles.section} data-monitor-module="team">
+          <h2>团队</h2>
           <ActiveDock
             rows={props.rows}
             tree={tree}
@@ -95,8 +127,8 @@ export function ConversationMonitor(props: {
             board={props.board}
             embedded
           />
-        )}
-      </section>
+        </section>
+      ) : null}
     </div>
   );
 }

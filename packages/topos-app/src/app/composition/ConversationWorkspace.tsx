@@ -284,6 +284,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
             {inspector.visible ? (
               <ConversationInspector
                 state={inspector}
+                sessionId={props.sessionId}
                 paneRef={resize.paneRef}
                 rows={props.transcript.rows}
                 tree={props.workTree ?? []}

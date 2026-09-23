@@ -388,9 +388,9 @@
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 8px;
-  min-height: 58px;
-  padding: 8px 10px 8px 14px;
+  gap: 6px;
+  min-height: 48px;
+  padding: 7px 9px 7px 12px;
   border-bottom: 1px solid hsl(var(--border));
   background: hsl(var(--card));
 }
@@ -398,15 +398,19 @@
 .inspectorTabs {
   display: flex;
   min-width: 0;
-  flex: 1;
-  gap: 6px;
+  flex: 0 1 auto;
+  gap: 2px;
+  margin-right: auto;
   overflow-x: auto;
+  padding: 2px;
+  border-radius: calc(var(--radius-control) + 2px);
+  background: hsl(var(--foreground) / 0.055);
 }
 
 .inspectorTabs button {
   flex: none;
-  min-height: 34px;
-  padding: 0 13px;
+  min-height: 30px;
+  padding: 0 11px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
@@ -416,10 +420,11 @@
 }
 
 .inspectorTabs button[aria-selected='true'] {
-  border-color: hsl(var(--border));
+  border-color: hsl(var(--foreground) / 0.08);
   background: hsl(var(--card));
   color: hsl(var(--foreground));
   font-weight: 600;
+  box-shadow: var(--shadow-sm);
 }
 
 .inspectorTabs button:hover {
@@ -428,13 +433,23 @@
 
 .inspectorClose {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   align-self: center;
   margin-left: auto;
+  border: 1px solid hsl(var(--border));
   border-radius: var(--radius-control);
+  color: hsl(var(--foreground) / 0.72) !important;
+}
+
+.inspectorClose span {
+  display: block;
+  font-size: var(--fs-xl);
+  font-weight: 400;
+  line-height: 1;
 }
 
 .inspectorClose:hover {

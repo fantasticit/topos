@@ -136,7 +136,7 @@ function DirectoryNode(props: {
           data-directory-path={props.path}
           aria-expanded={expanded}
           className={styles.treeRow ?? ''}
-          style={{ paddingInlineStart: 12 + props.depth * 18 }}
+          style={{ paddingInlineStart: 8 + props.depth * 16 }}
           onClick={() => setExpanded((value) => !value)}
         >
           {expanded ? <CaretDown size={14} /> : <CaretRight size={14} />}
@@ -169,7 +169,7 @@ function DirectoryNode(props: {
                 aria-selected={props.selected === entry.path}
                 className={styles.treeRow ?? ''}
                 data-selected={props.selected === entry.path}
-                style={{ paddingInlineStart: 30 + props.depth * 18 }}
+                style={{ paddingInlineStart: 26 + props.depth * 16 }}
                 disabled={entry.kind !== 'file'}
                 title={entry.kind === 'link' ? '符号链接不可预览' : entry.name}
                 onClick={(event) => props.onSelect(entry, event.currentTarget)}
@@ -429,10 +429,11 @@ export default function WorkspaceFileBrowser(props: {
               type="text"
               htmlType="button"
               className={styles.revealAction ?? ''}
+              aria-label="打开文件夹"
+              title="打开文件夹"
               onClick={props.onRevealWorkspace}
             >
               <FolderOpen size={17} />
-              打开文件夹
             </Button>
           ) : null}
           {props.embedded ? null : (

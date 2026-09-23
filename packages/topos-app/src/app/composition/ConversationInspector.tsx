@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Button } from 'antd';
-import { X } from '@phosphor-icons/react';
 
 import type { HostActions } from '@/app/composition/host-actions.js';
 import { PagePreviewPane } from '@/features/conversation/index.js';
@@ -30,7 +29,11 @@ export type InspectorTabId = 'monitor' | 'files' | 'page' | 'artifact';
 
 type InspectorView = Pick<
   ReturnType<typeof useWorkspaceNavigation>,
-  'visiblePreview' | 'visiblePage' | 'dismissPagePreview' | 'setTranscriptPreview'
+  | 'visiblePreview'
+  | 'visiblePage'
+  | 'dismissPagePreview'
+  | 'openTranscriptArtifact'
+  | 'setTranscriptPreview'
 >;
 
 export interface ConversationInspectorState {
@@ -150,6 +153,7 @@ interface InspectorTab {
 
 export function ConversationInspector(props: {
   readonly state: ConversationInspectorState;
+  readonly sessionId: string | null;
   readonly paneRef: (node: HTMLDivElement | null) => void;
   readonly rows: readonly GuiRow[];
   readonly tree: readonly WorkItemView[];
@@ -177,9 +181,12 @@ export function ConversationInspector(props: {
         <ConversationMonitor
           rows={props.rows}
           tree={props.tree}
+          library={props.library}
+          sessionId={props.sessionId}
           summon={props.summon}
           board={props.board}
           background={props.background}
+          onOpenArtifact={props.view.openTranscriptArtifact}
         />
       ),
     },
@@ -257,7 +264,7 @@ export function ConversationInspector(props: {
           title="关闭侧边栏"
           onClick={props.state.close}
         >
-          <X size={18} weight="bold" />
+          <span aria-hidden="true">×</span>
         </Button>
       </header>
       <div className={styles.inspectorBody}>

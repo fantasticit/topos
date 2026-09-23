@@ -106,6 +106,24 @@ function transcript(): TranscriptState {
       type: 'artifact.published',
       artifact: { id: 'p3', name: '截图二.png', bytes: 23_456 },
     }),
+    frame(12, {
+      type: 'tool.started',
+      callId: 'skill-1',
+      name: 'Skill',
+      input: { name: 'impeccable' },
+    }),
+    frame(13, { type: 'tool.finished', callId: 'skill-1', name: 'Skill' }),
+    frame(14, {
+      type: 'tool.started',
+      callId: 'mcp-1',
+      name: 'mcp__workspace__read_file',
+      input: { path: 'src/app.tsx' },
+    }),
+    frame(15, {
+      type: 'tool.finished',
+      callId: 'mcp-1',
+      name: 'mcp__workspace__read_file',
+    }),
   ];
   return frames.reduce(applyFrame, emptyTranscript());
 }

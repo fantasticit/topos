@@ -76,7 +76,7 @@ describe('对话标题到右侧工作区文件栏', () => {
     const opener = screen.getByRole('button', { name: '打开侧边栏' });
     opener.focus();
     fireEvent.click(opener);
-    expect(screen.getByRole('heading', { name: '活动' })).not.toBeNull();
+    expect(document.querySelector('[data-monitor-empty]')).not.toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: '工作区文件' }));
     const column = await screen.findByTestId('workspace-file-column');
     expect(await within(column).findByRole('region', { name: '工作区文件' })).not.toBeNull();
