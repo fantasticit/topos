@@ -751,7 +751,7 @@
  * 默认摆展开图标等于把品牌那一格让给一个功能图标；而"这里能展开"只有在用户已经
  * 想展开时才需要说，那一刻他的指针正停在上面。
  *
- * 两层叠在同一个 16px 的画布里（`position: absolute` + `inset: 0`），所以切换时
+ * 两层叠在同一个画布里（`position: absolute`），所以切换时
  * **按钮的尺寸一个像素都不动**——换的是谁可见，不是布局。
  *
  * 焦点那一档与 hover 同时列出：键盘用户到得了这枚按钮，而只写 hover 的话，他看到的
@@ -778,26 +778,19 @@
 }
 
 .sider[data-collapsed='true'] .toggleFace {
-  width: 28px;
-  height: 28px;
+  width: 38px;
+  height: 38px;
 }
 
 /* 放大的是品牌标志；hover 后的展开符号仍与其他导航图标同级。 */
 .sider[data-collapsed='true'] .togglePanel {
-  inset: 5px;
+  inset: 10px;
   width: 18px;
   height: 18px;
 }
 
 .toggleMark {
-  /*
-   * **圆形，与左边那枚 lockup 同一套**（`brand-lockup.module.css` 的 `.mark`）。
-   *
-   * 这份资产是**不透明白底**（1024×1024，`hasAlpha: no`，黑色图形只占画布约七成），
-   * 四角本来就是白的。lockup 一直靠 `border-radius: 50%` 把白角裁掉；这里先前用的是
-   * 6px 圆角方，于是暗色档下它是一枚发亮的白瓷片，与同一份资产在别处的长相也对不上
-   * （`rules/ux-design-principles.md` §4.2：同一类东西用同一套视觉语言）。
-   */
+  /* 独立 Logo 保持圆形裁切；透明资产放大到几乎填满 40px 收起按钮。 */
   border-radius: 50%;
   object-fit: contain;
   /* 展开态用不着它：那时品牌标志在左边的 lockup 上，这里只是个收起按钮。 */
