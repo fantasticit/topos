@@ -127,6 +127,11 @@ export const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
  */
 export const TARGETED_TEST_ENTRIES = withExternalAgentCoverage([
   ...WORKSPACE_FILE_BROWSER_TEST_TARGETS,
+  // 活动模块的嵌入表面由组合层样式统一，组件用例直接读取该规则并覆盖两种面板钩子。
+  [
+    'packages/topos-app/src/app/composition/conversation-monitor.module.css',
+    ['test/app/composition/conversation-monitor.test.tsx'],
+  ],
   // 此用例直接渲染团队协作入口，覆盖目录、编辑与协作操作，不用无关包测试替代。
   [
     'packages/topos-plugin-team/src/surface/CollaborationPane.tsx',

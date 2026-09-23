@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,6 +14,10 @@ vi.mock('@/features/conversation/index.js', () => ({
 }));
 
 const board = {} as TeamBoardData;
+const monitorCss = readFileSync(
+  path.resolve(process.cwd(), 'src/app/composition/conversation-monitor.module.css'),
+  'utf8',
+);
 const teamSummon: SummonPort = {
   experts: [],
   teams: [
@@ -47,6 +54,19 @@ function row(overrides: Partial<GuiRow> & Pick<GuiRow, 'id' | 'kind'>): GuiRow {
 afterEach(cleanup);
 
 describe('ConversationMonitor', () => {
+  it('嵌入的当前活动与团队活动共用无外框工作面', () => {
+    const surface = monitorCss.match(
+      /\.section :global\(\[data-active-dock\]\),\s*\.section :global\(\[data-team-activity\]\)\s*\{(?<body>[^}]*)\}/u,
+    )?.groups?.body;
+
+    expect(surface).toBeDefined();
+    expect(surface).toMatch(/\bpadding:\s*0;/u);
+    expect(surface).toMatch(/\bborder:\s*0;/u);
+    expect(surface).toMatch(/\bborder-radius:\s*0;/u);
+    expect(surface).toMatch(/\bbackground:\s*transparent;/u);
+    expect(surface).toMatch(/\bbox-shadow:\s*none;/u);
+  });
+
   it('没有会话事实时只渲染总空态', () => {
     const { container } = render(
       <ConversationMonitor rows={[]} tree={[]} library={[]} sessionId="s1" board={board} />,
