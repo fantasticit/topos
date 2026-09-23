@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>动态检查器 v5 UX 初稿</title>
+    <style>
+      * { box-sizing: border-box; }
+      :root { color: #202428; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+      body { width: 1280px; height: 900px; margin: 0; padding: 20px; overflow: hidden; background: #eff1f3; }
+      .panel { width: 1240px; height: 860px; overflow: hidden; border: 1px solid #d9dde1; border-radius: 18px; background: #fff; }
+      .tabs { display: flex; align-items: center; gap: 12px; height: 50px; padding: 9px 16px; border-bottom: 1px solid #e2e5e8; background: #f4f5f6; }
+      .tabset { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: #e9ebed; }
+      .tab { min-width: 112px; height: 26px; padding: 4px 16px; border-radius: 8px; color: #73787d; text-align: center; }
+      .tab.active { background: #fff; color: #202428; font-weight: 600; box-shadow: 0 1px 2px #00000010; }
+      .close { margin-left: auto; width: 28px; height: 28px; padding: 3px; border: 0; background: transparent; color: #676d73; font-size: 19px; }
+      .monitor { padding: 18px 26px 28px; }
+      .section { padding: 0 0 14px; }
+      .section + .section { padding-top: 14px; border-top: 1px solid #e2e5e8; }
+      .section-title { display: flex; align-items: baseline; gap: 8px; height: 28px; font-weight: 600; }
+      .count, .muted, .kind { color: #7a8086; font-size: 12px; font-weight: 400; }
+      .task { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; min-height: 48px; margin-top: 6px; padding: 7px 12px; border-radius: 8px; background: #f8f9fa; }
+      .task-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 7px; background: #e7efea; color: #287a50; font-weight: 700; }
+      .task strong { display: block; font-size: 14px; }
+      .task small { display: block; margin-top: 2px; color: #737980; }
+      .state { padding: 3px 10px; border-radius: 8px; background: #e7effa; color: #1769b0; font-size: 12px; }
+      .plain-row { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; min-height: 30px; padding: 0 12px; }
+      .plain-row .icon { color: #646b72; font-size: 16px; }
+      .note { position: absolute; bottom: 38px; left: 48px; color: #8a9096; font-size: 12px; }
+      .file-toolbar { display: flex; align-items: center; height: 42px; padding: 0 16px; border-bottom: 1px solid #e2e5e8; }
+      .file-toolbar strong { margin: 0 8px; }
+      .toolbar-actions { display: flex; gap: 4px; margin-left: auto; }
+      .icon-button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; font-size: 16px; }
+      .files { display: grid; grid-template-columns: 350px 1fr; height: 738px; }
+      .tree { padding: 12px 10px; border-right: 1px solid #e2e5e8; background: #fbfbfc; }
+      .search { height: 30px; margin: 0 2px 8px; padding: 5px 10px; border: 1px solid #dadde1; border-radius: 7px; background: #fff; color: #858b91; }
+      .tree-row { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 8px; border-radius: 6px; white-space: nowrap; }
+      .tree-row.selected { background: #eef1f4; font-weight: 600; }
+      .depth-1 { padding-left: 26px; } .depth-2 { padding-left: 44px; }
+      .preview-head { display: flex; align-items: center; height: 46px; padding: 0 22px; border-bottom: 1px solid #e2e5e8; }
+      .preview-head span:last-child { margin-left: auto; color: #687078; font-size: 12px; }
+      .preview-body { padding: 22px; }
+      .preview-body h2 { margin: 0 0 18px; font-size: 17px; }
+      .preview-body p { color: #6d747b; }
+      .statusbar { display: grid; grid-template-columns: 350px 1fr auto; align-items: center; height: 30px; padding: 0 16px; border-top: 1px solid #e2e5e8; color: #7a8086; font-size: 12px; }
+      [data-view] { display: none; }
+      body.monitor [data-view="monitor"], body.files [data-view="files"] { display: block; }
+    </style>
+  </head>
+  <body>
+    <div class="panel">
+      <header class="tabs">
+        <div class="tabset">
+          <div class="tab monitor-tab">任务监控</div>
+          <div class="tab files-tab">工作区文件</div>
+        </div>
+        <button class="close" aria-label="关闭">×</button>
+      </header>
+      <main class="monitor" data-view="monitor">
+        <section class="section">
+          <div class="section-title">任务 <span class="count">2</span></div>
+          <div class="task"><span class="task-icon">✓</span><span><strong>整理发布说明</strong><small>工作项 · 审阅内容与审批节点</small></span><span class="state">运行中</span></div>
+          <div class="task"><span class="task-icon">✓</span><span><strong>执行完整校验</strong><small>后台作业 · 18 / 24 项已完成</small></span><span class="state">运行中</span></div>
+        </section>
+        <section class="section">
+          <div class="section-title">产出 <span class="count">3</span></div>
+          <div class="plain-row"><span class="icon">▧</span><span>发布说明.md</span><span class="muted">Markdown · 4.2 KB</span></div>
+          <div class="plain-row"><span class="icon">▧</span><span>检查结果.json</span><span class="muted">JSON · 1.8 KB</span></div>
+          <div class="plain-row"><span class="icon">▧</span><span>桌面预览.png</span><span class="muted">PNG · 284 KB</span></div>
+        </section>
+        <section class="section">
+          <div class="section-title">技能与 MCP <span class="count">3</span></div>
+          <div class="plain-row"><span class="icon">⌁</span><span>impeccable</span><span class="kind">技能</span></div>
+          <div class="plain-row"><span class="icon">⌁</span><span>verification-before-completion</span><span class="kind">技能</span></div>
+          <div class="plain-row"><span class="icon">◌</span><span>workspace · read_file</span><span class="kind">MCP</span></div>
+        </section>
+        <div class="note">未使用的团队、待办等模块不渲染，也不保留空白区。</div>
+      </main>
+      <main data-view="files">
+        <header class="file-toolbar"><span>▢</span><strong>工作区文件</strong><span class="muted">只读</span><div class="toolbar-actions"><button class="icon-button" aria-label="刷新">↻</button><button class="icon-button" aria-label="打开文件夹">▣</button></div></header>
+        <div class="files">
+          <aside class="tree">
+            <div class="search">⌕　搜索文件</div>
+            <div class="tree-row">⌄　□　src</div>
+            <div class="tree-row depth-1">⌄　□　app</div>
+            <div class="tree-row depth-2">›　□　composition</div>
+            <div class="tree-row depth-1">›　□　features</div>
+            <div class="tree-row depth-1">›　□　shared</div>
+            <div class="tree-row selected">　　▧　README.md</div>
+          </aside>
+          <article><header class="preview-head"><strong>README.md</strong><span>打开</span></header><div class="preview-body"><h2>README.md</h2><p>Topos 是一个通用 agent 运行时。</p><p>工作区文件在右侧只读预览。</p></div></article>
+        </div>
+        <footer class="statusbar"><span>6 个文件</span><span>Markdown</span><span>1.6 KB</span></footer>
+      </main>
+    </div>
+    <script>
+      const view = new URLSearchParams(location.search).get('view') === 'files' ? 'files' : 'monitor';
+      document.body.className = view;
+      document.querySelector(`.${view}-tab`).classList.add('active');
+    </script>
+  </body>
+</html>
