@@ -83,7 +83,7 @@ describe('技能提示只常驻名称，不常驻描述与正文', () => {
     // 预制 `humanizer/SKILL.md` 的 frontmatter 描述。它在清单里，不在提示词里。
     expect(text).not.toContain('Remove signs of AI-generated writing');
     // 名称本身常驻，模型无需先猜到要查目录。
-    expect(text).toContain('gmail');
+    expect(text).toContain('humanizer');
   });
 
   it('技能正文也不进提示词——那会让按名加载这套机制失去意义', async () => {
@@ -102,7 +102,7 @@ describe('技能提示只常驻名称，不常驻描述与正文', () => {
     const text = systemTextOf(fixture);
 
     expect(text).toContain(SKILL_TOOL_NAME);
-    expect(text).toContain('gmail');
+    expect(text).toContain('humanizer');
   });
 });
 

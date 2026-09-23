@@ -69,7 +69,7 @@ export async function handleAsset(
    * 而模型那一侧读的正是 `workspaceSkillSource(workspace)`（技能外置之后那三层住在
    * `@topos/plugin-skill` 里，core 的 `WorkspaceContext.skills` 已经没了）。
    * 这里从前直接扫工作区目录，于是
-   * **界面比模型少看见一大批**：包自带的五个技能、用户装的那些，一个都不显示。
+   * **界面比模型少看见一大批**：包自带技能、用户装的那些，一个都不显示。
    *
    * 那不会报错，只是界面在说谎——用户以为自己没有技能，模型却在用它们；
    * 或者他装了一个技能，在界面上遍寻不着，以为装失败了。

@@ -281,8 +281,8 @@ describe('列出与移除', () => {
 
     expect(code).toBe(EXIT_CODES.OK);
     expect(out.join('\n')).toContain('user-level');
-    // 包自带的技能（`packages/topos-core/assets/skills`）之一。
-    expect(out.join('\n')).toContain('gmail');
+    // 包自带的技能（`packages/topos-skills/assets/skills`）之一。
+    expect(out.join('\n')).toContain('humanizer');
   });
 
   it('移除之后模型那一层也没有了', async () => {

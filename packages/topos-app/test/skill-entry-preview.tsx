@@ -17,10 +17,10 @@ for (const element of [document.documentElement, document.body, document.getElem
 }
 const items = [
   {
-    name: 'apple-notes',
-    displayName: 'Apple 备忘录',
-    description: '管理 Apple 备忘录',
-    avatar: { workspaceId: 'preview', name: 'apple-notes', path: 'icon.png', revision: 'v1' },
+    name: 'web-access',
+    displayName: '网页访问',
+    description: '访问并读取网页内容',
+    avatar: { workspaceId: 'preview', name: 'web-access', path: 'icon.svg', revision: 'v1' },
   },
   {
     name: 'multi-search-engine',
@@ -37,22 +37,15 @@ const items = [
 const assets = assetsOf(items, [], 'preview');
 const source = {
   read: async (ref: { name: string }) =>
-    ref.name === 'apple-notes'
+    ref.name === 'web-access'
       ? {
-          mediaType: 'image/png',
+          mediaType: 'image/svg+xml',
           bytes: btoa(
-            String.fromCharCode(
-              ...new Uint8Array(
-                await (
-                  await fetch(
-                    new URL(
-                      '../../topos-skills/assets/skills/apple-notes/_icon.png',
-                      import.meta.url,
-                    ),
-                  )
-                ).arrayBuffer(),
-              ),
-            ),
+            await (
+              await fetch(
+                new URL('../../topos-skills/assets/skills/web-access/_icon.svg', import.meta.url),
+              )
+            ).text(),
           ),
         }
       : {
