@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConversationMonitor } from '@/app/composition/ConversationMonitor.js';
@@ -56,7 +56,7 @@ describe('ConversationMonitor', () => {
     expect(container.querySelector('[data-monitor-empty]')).not.toBeNull();
   });
 
-  it('仅按事实注册模块标签，切换后只渲染所选模块并把产出操作交给调用方', () => {
+  it('仅按事实同时平铺模块并把产出操作交给调用方', () => {
     const onOpenArtifact = vi.fn();
     const { container, getByRole } = render(
       <ConversationMonitor
@@ -72,60 +72,43 @@ describe('ConversationMonitor', () => {
       />,
     );
 
-    expect(screen.getByRole('tab', { name: '产出 1' }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('tab', { name: '技能与 MCP 2' }).getAttribute('aria-selected')).toBe(
-      'false',
-    );
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
     expect(container.querySelector('[data-monitor-module="artifacts"]')).not.toBeNull();
-    expect(container.querySelector('[data-monitor-module="capabilities"]')).toBeNull();
+    expect(container.querySelector('[data-monitor-module="capabilities"]')).not.toBeNull();
+    expect(container.querySelector('[data-monitor-capability="skill:impeccable"]')).not.toBeNull();
+    expect(container.querySelector('[data-monitor-capability="mcp:workspace"]')).not.toBeNull();
 
     getByRole('button', { name: /report\.md/u }).click();
     expect(onOpenArtifact).toHaveBeenCalledWith('report');
-
-    fireEvent.click(screen.getByRole('tab', { name: '技能与 MCP 2' }));
-    expect(container.querySelector('[data-monitor-module="artifacts"]')).toBeNull();
-    expect(container.querySelector('[data-monitor-capability="skill:impeccable"]')).not.toBeNull();
-    expect(container.querySelector('[data-monitor-capability="mcp:workspace"]')).not.toBeNull();
   });
 
-  it('普通会话优先任务，团队会话优先团队，所选模块消失后回退', () => {
+  it('按稳定顺序平铺任务、产出、技能与 MCP、团队', () => {
     const activity = row({
       id: 'agent-1',
       kind: 'subagent',
       expert: 'researcher',
       status: 'running',
     });
-    const view = render(
+    const { container } = render(
       <ConversationMonitor
-        rows={[activity]}
+        rows={[
+          activity,
+          row({ id: 'user-1', kind: 'text', text: '@skill{impeccable}' }),
+          row({ id: 'tool-1', kind: 'tool', name: 'mcp__workspace__read_file' }),
+        ]}
         tree={[]}
         library={[artifact('report')]}
         sessionId="s1"
-        board={board}
-      />,
-    );
-
-    expect(screen.getByRole('tab', { name: '任务 1' }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.click(screen.getByRole('tab', { name: '产出 1' }));
-    expect(view.container.querySelector('[data-monitor-module="artifacts"]')).not.toBeNull();
-
-    view.rerender(
-      <ConversationMonitor rows={[activity]} tree={[]} library={[]} sessionId="s1" board={board} />,
-    );
-    expect(view.container.querySelector('[data-monitor-module="tasks"]')).not.toBeNull();
-    expect(view.container.querySelector('[role="tablist"]')).toBeNull();
-
-    view.rerender(
-      <ConversationMonitor
-        rows={[]}
-        tree={[]}
-        library={[artifact('report', 's2')]}
-        sessionId="s2"
         summon={teamSummon}
         board={board}
       />,
     );
-    expect(screen.getByRole('tab', { name: '团队 3' }).getAttribute('aria-selected')).toBe('true');
-    expect(view.container.querySelector('[data-monitor-module="team"]')).not.toBeNull();
+
+    expect(
+      [...container.querySelectorAll('[data-monitor-module]')].map((node) =>
+        node.getAttribute('data-monitor-module'),
+      ),
+    ).toEqual(['tasks', 'artifacts', 'capabilities', 'team']);
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
   });
 });
