@@ -72,7 +72,7 @@ export function WorkspaceHeader(props: {
         connected={props.connected}
         {...workbarThreadOf(state.route, props.current)}
         {...(assistant ? { leading: controls } : {})}
-        {...(state.currentSessionId
+        {...(state.route === 'transcript' && state.currentSessionId
           ? {
               inspectorOpen: props.inspectorOpen,
               onToggleInspector: props.onToggleInspector,

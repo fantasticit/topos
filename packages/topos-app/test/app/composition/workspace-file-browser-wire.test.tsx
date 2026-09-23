@@ -8,16 +8,18 @@ import {
   type ConversationWorkspaceProps,
 } from '@/app/composition/ConversationWorkspace.js';
 import { initialState } from '@/app/composition/app-state.js';
+import type { MainRoute } from '@/app/routing/nav.js';
 import { createWorkspaceBrowserPort } from '@/features/workspaces/data/index.js';
 import type { HostBridge } from '@/platform/host/host-bridge.js';
 
 afterEach(cleanup);
 
-function Surface(props: { call: HostBridge['call'] }) {
+function Surface(props: { call: HostBridge['call']; route?: MainRoute }) {
   const [open, setOpen] = useState(false);
+  const route = props.route ?? 'transcript';
   const state = {
     ...initialState(),
-    route: 'transcript' as const,
+    route,
     currentSessionId: 's1',
     workspaceId: 'w1',
   };
@@ -29,7 +31,7 @@ function Surface(props: { call: HostBridge['call'] }) {
     library: [],
     libraryOmitted: 0,
     board: { topics: [], entries: [], cursor: {} },
-    route: 'transcript',
+    route,
     sessionId: state.currentSessionId,
     management: null,
     header: ({ inspectorOpen, onToggleInspector }) => (
@@ -103,5 +105,18 @@ describe('对话标题到右侧工作区文件栏', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('workspace-file-column')).toBeNull());
     expect(document.activeElement).toBe(opener);
+  });
+
+  it('从对话切到管理页面后，检查器入口和已经打开的面板一起退出布局', () => {
+    const call = vi.fn(async () => ({ entries: [], nextOffset: null }));
+    const view = render(<Surface call={call as HostBridge['call']} route="transcript" />);
+    fireEvent.click(screen.getByRole('button', { name: '打开侧边栏' }));
+    expect(document.querySelector('[data-preview-column]')).not.toBeNull();
+
+    view.rerender(<Surface call={call as HostBridge['call']} route="connectors" />);
+
+    expect(document.querySelector('[data-inspector-toggle]')).toBeNull();
+    expect(document.querySelector('[data-preview-column]')).toBeNull();
+    expect(document.querySelector('[data-transcript-preview-resizable="true"]')).toBeNull();
   });
 });

@@ -154,11 +154,12 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
     inspectorOpen: inspector.visible,
     onToggleInspector: inspector.toggle,
   });
+  const inspectorVisible = monitorOpen && inspector.visible;
   /**
    * 有没有第二列可分。**算一次、两处都用它**（栅格排几轨、摆不摆那根条）——
    * 两处各写一遍同一个表达式，就是"判据有两份"那个毛病的下一次发作。
    */
-  const resizable = inspector.visible && !inspector.compact;
+  const resizable = inspectorVisible && !inspector.compact;
   const resize = useTranscriptPreviewResize();
   const head = headRequest(props.current?.pendingRequests ?? []);
   const pending = props.route === 'transcript' ? head : undefined;
@@ -184,8 +185,8 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
             ref={resize.contentRef}
             className={styles.workArea}
             data-work-area="true"
-            data-transcript-preview-open={String(inspector.previewOpen)}
-            data-inspector-open={String(inspector.visible)}
+            data-transcript-preview-open={String(inspectorVisible && inspector.previewOpen)}
+            data-inspector-open={String(inspectorVisible)}
             /*
              * **轨道数与「摆不摆这根条」读同一个值。** 各判一次的下场是边界那一像素上
              * 两边不一致：媒体查询读的是小数视口宽度、`innerWidth` 是整数，760.5px 时
@@ -281,7 +282,7 @@ export function ConversationWorkspace(props: ConversationWorkspaceProps) {
              * 而下一个人读注释会以为判据在这里。
              */}
             {resizable ? resize.handle : null}
-            {inspector.visible ? (
+            {inspectorVisible ? (
               <ConversationInspector
                 state={inspector}
                 sessionId={props.sessionId}
