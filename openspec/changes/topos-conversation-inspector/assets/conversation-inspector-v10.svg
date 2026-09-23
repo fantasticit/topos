@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="980" viewBox="0 0 760 980">
+  <rect width="760" height="980" fill="#111318"/>
+  <rect x="92" y="32" width="576" height="916" rx="24" fill="#f7f7f8"/>
+  <text x="126" y="78" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="22" font-weight="650" fill="#1d1f23">任务监控</text>
+  <path d="M623 58h18v18h-18z M634 58v18" fill="none" stroke="#6d7077" stroke-width="1.8"/>
+  <line x1="92" y1="100" x2="668" y2="100" stroke="#dedfe3"/>
+
+  <text x="126" y="142" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="650" fill="#202226">任务</text>
+  <text x="174" y="142" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#858890">4</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif">
+    <rect x="126" y="162" width="508" height="58" rx="12" fill="#ffffff" stroke="#dedfe3"/>
+    <circle cx="151" cy="191" r="14" fill="#e2eef3"/><text x="177" y="188" font-size="15" font-weight="650" fill="#23252a">课题研究员</text><text x="177" y="207" font-size="12" fill="#747780">子代理</text><text x="575" y="196" font-size="12" fill="#1677ff">运行中</text>
+    <rect x="126" y="228" width="508" height="58" rx="12" fill="#ffffff" stroke="#dedfe3"/>
+    <circle cx="151" cy="257" r="14" fill="#e5f0e8"/><text x="177" y="254" font-size="15" font-weight="650" fill="#23252a">把九类行的渲染路径列成矩阵</text><text x="177" y="273" font-size="12" fill="#747780">工作项</text><text x="575" y="262" font-size="12" fill="#1677ff">运行中</text>
+  </g>
+
+  <line x1="126" y1="310" x2="634" y2="310" stroke="#dedfe3"/>
+  <text x="126" y="350" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="650" fill="#202226">产出</text>
+  <text x="174" y="350" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#858890">3</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#2c2e33">
+    <text x="132" y="382">▧</text><text x="158" y="382">review-transcript.md</text><text x="585" y="382" font-size="12" fill="#858890">8.2 KB</text>
+    <text x="132" y="414">▧</text><text x="158" y="414">卡片渲染核对表.md</text><text x="585" y="414" font-size="12" fill="#858890">2.0 KB</text>
+    <text x="132" y="446">▧</text><text x="158" y="446">cards-matrix.csv</text><text x="585" y="446" font-size="12" fill="#858890">1.2 KB</text>
+  </g>
+
+  <line x1="126" y1="476" x2="634" y2="476" stroke="#dedfe3"/>
+  <text x="126" y="516" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="650" fill="#202226">技能与 MCP</text>
+  <text x="234" y="516" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#858890">2</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#2c2e33">
+    <text x="132" y="550">⚒</text><text x="158" y="550">impeccable</text><text x="598" y="550" font-size="12" fill="#858890">技能</text>
+    <text x="132" y="582">⌁</text><text x="158" y="582">workspace</text><text x="598" y="582" font-size="12" fill="#858890">MCP</text>
+  </g>
+
+  <line x1="126" y1="612" x2="634" y2="612" stroke="#dedfe3"/>
+  <text x="126" y="652" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="650" fill="#202226">团队</text>
+  <text x="174" y="652" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#858890">7</text>
+  <rect x="126" y="672" width="508" height="116" rx="12" fill="#ffffff" stroke="#dedfe3"/>
+  <text x="146" y="704" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="15" font-weight="650" fill="#23252a">A股研究团队</text>
+  <text x="146" y="729" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" fill="#747780">主理人 1 · 成员 6 · 未读 1</text>
+  <text x="146" y="762" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#2c2e33">洪远见 · 潘明哲 · 颜一深 · 曾数理 · 钟守正 · 苏落笔</text>
+
+  <text x="126" y="842" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="13" fill="#747780">模块按真实数据动态出现，使用一个连续滚动面；不提供任务监控内的标签。</text>
+  <rect x="650" y="130" width="4" height="690" rx="2" fill="#e7e8eb"/>
+  <rect x="650" y="130" width="4" height="162" rx="2" fill="#b8bbc2"/>
+</svg>
