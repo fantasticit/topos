@@ -132,6 +132,10 @@ M1 约定标签切换的三帧：点击前标签位置稳定；过渡中旧内�
 
 以下截图在界面实现后以仓库内虚构会话采集，用于验收，不属于事前初稿。
 
+![v12 桌面宽屏实装：紧凑目录树、当前文件标签与只读代码预览](assets/conversation-inspector-implemented-v12-files.png)
+
+v12 实装把目录列固定为紧凑宽度，搜索、目录行、当前文件标签和预览标题形成连续横向层级。选中行同时使用中性底色、字重和勾选标记；真浏览器已覆盖 700px / 1440px 视口以及亮暗主题，目录与预览保持同时可用。
+
 ![v3 桌面宽屏实装：标题入口、任务监控与侧栏关闭按钮](assets/conversation-inspector-implemented-v3-monitor.png)
 
 ![v3 桌面宽屏实装：工作区目录树与文件预览](assets/conversation-inspector-implemented-v3-files.png)

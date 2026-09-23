@@ -49,6 +49,30 @@ describe('工作区文件浏览器', () => {
     fireEvent.click(screen.getByRole('button', { name: '刷新目录' }));
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
   });
+
+  it('选择文件后在预览列显示当前文件标签', async () => {
+    const browser = {
+      list: vi.fn(async () => ({
+        entries: [{ kind: 'file' as const, name: 'report.json', path: 'drafts/report.json' }],
+        nextOffset: null,
+      })),
+      read: vi.fn(async () => ({
+        name: 'report.json',
+        mediaType: 'application/json',
+        bytes: Buffer.from('{}').toString('base64'),
+        revision: 'r1',
+      })),
+      revision: vi.fn(async () => 'r1'),
+    } satisfies WorkspaceBrowserPort;
+
+    render(<WorkspaceFileBrowser browser={browser} workspaceId="w1" onClose={vi.fn()} />);
+    expect(screen.queryByRole('tab', { name: 'report.json' })).toBeNull();
+    fireEvent.click(await screen.findByRole('treeitem', { name: 'report.json' }));
+    expect(
+      (await screen.findByRole('tab', { name: 'report.json' })).getAttribute('aria-selected'),
+    ).toBe('true');
+  });
+
   it('文件版本变化后自动更新右侧内容，检查未变化时不重复读取', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     let revision = 'first';

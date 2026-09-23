@@ -2,6 +2,7 @@ import {
   ArrowClockwise,
   CaretDown,
   CaretRight,
+  Check,
   File,
   Folder,
   FolderOpen,
@@ -136,12 +137,13 @@ function DirectoryNode(props: {
           data-directory-path={props.path}
           aria-expanded={expanded}
           className={styles.treeRow ?? ''}
-          style={{ paddingInlineStart: 8 + props.depth * 16 }}
+          style={{ paddingInlineStart: 8 + props.depth * 14 }}
+          title={props.name}
           onClick={() => setExpanded((value) => !value)}
         >
           {expanded ? <CaretDown size={14} /> : <CaretRight size={14} />}
           <Folder size={17} />
-          <span title={props.name}>{props.name}</span>
+          <span className={styles.treeLabel}>{props.name}</span>
         </Button>
       )}
       {expanded ? (
@@ -169,13 +171,16 @@ function DirectoryNode(props: {
                 aria-selected={props.selected === entry.path}
                 className={styles.treeRow ?? ''}
                 data-selected={props.selected === entry.path}
-                style={{ paddingInlineStart: 26 + props.depth * 16 }}
+                style={{ paddingInlineStart: 26 + props.depth * 14 }}
                 disabled={entry.kind !== 'file'}
                 title={entry.kind === 'link' ? '符号链接不可预览' : entry.name}
                 onClick={(event) => props.onSelect(entry, event.currentTarget)}
               >
                 {entry.kind === 'link' ? <LinkSimple size={17} /> : <File size={17} />}
-                <span>{entry.name}</span>
+                <span className={styles.treeLabel}>{entry.name}</span>
+                {props.selected === entry.path ? (
+                  <Check className={styles.selectionMark} size={14} weight="bold" aria-hidden />
+                ) : null}
               </Button>
             ),
           )}
@@ -411,7 +416,7 @@ export default function WorkspaceFileBrowser(props: {
       <header className={styles.header}>
         <div>
           <Folder size={19} />
-          <strong>工作区文件</strong>
+          <strong>文件</strong>
           <span className={styles.readonly}>只读</span>
         </div>
         <div className={styles.actions}>
@@ -434,6 +439,7 @@ export default function WorkspaceFileBrowser(props: {
               onClick={props.onRevealWorkspace}
             >
               <FolderOpen size={17} />
+              <span>打开文件夹</span>
             </Button>
           ) : null}
           {props.embedded ? null : (
@@ -480,11 +486,27 @@ export default function WorkspaceFileBrowser(props: {
           ) : null}
         </section>
         <section className={styles.preview} aria-label="文件预览">
-          {preview ? (
-            <PreviewOverlay item={preview} onClose={clearPreview} />
-          ) : (
-            <div className={styles.placeholder}>{placeholder}</div>
+          {selected === null ? null : (
+            <div className={styles.fileTabs} role="tablist" aria-label="已打开文件">
+              <button
+                type="button"
+                role="tab"
+                aria-selected="true"
+                title={selected}
+                className={styles.fileTab}
+              >
+                <File size={16} />
+                <span>{selected.split('/').at(-1) ?? selected}</span>
+              </button>
+            </div>
           )}
+          <div className={styles.previewContent}>
+            {preview ? (
+              <PreviewOverlay item={preview} onClose={clearPreview} />
+            ) : (
+              <div className={styles.placeholder}>{placeholder}</div>
+            )}
+          </div>
         </section>
       </div>
       <footer className={styles.statusBar}>
