@@ -1,7 +1,7 @@
 /**
  * 「后台进程」那一节的组件本体。派生层（`backgroundProcessViewOf`）已经在
  * `model/activity/background-processes.test.ts` 里钉住，这里只管：
- * 空则不渲染、命令上得了屏、内部标识上不了屏、终态没有停止入口、
+ * 空则不渲染、命令上得了屏、内部标识上不了屏、终态不进入监控区、
  * 确认之前不发请求、取消不发、失败摆得出三段式。
  *
  * 见 `openspec/changes/topos-background-process-visibility/specs/topos-desktop/spec.md`。
@@ -43,16 +43,16 @@ describe('后台进程那一节：什么时候在、什么时候不在', () => {
     expect(container.querySelector('[data-background-section]')).toBeNull();
   });
 
-  it('有进程时这一节在，且每条进程各占一行', () => {
+  it('有运行中进程时这一节在，终态不会占一行', () => {
     const { container } = mount([
       snap({ id: 'a' }),
       snap({ id: 'b', status: 'exited', exitCode: 0 }),
     ]);
 
-    expect(container.querySelectorAll('[data-background-process]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-background-process]')).toHaveLength(1);
   });
 
-  it('运行中的计数摆在节头上，一条都不在跑时那一格不摆', () => {
+  it('运行中的计数摆在节头上，一条都不在跑时整节退出', () => {
     const { container } = mount([snap({ id: 'a' }), snap({ id: 'b', status: 'running' })]);
     const settledOnly = render(
       <BackgroundProcessList
@@ -66,19 +66,7 @@ describe('后台进程那一节：什么时候在、什么时候不在', () => {
         .querySelector('[data-background-running-count]')
         ?.getAttribute('data-background-running-count'),
     ).toBe('2');
-    expect(settledOnly.container.querySelector('[data-background-running-count]')).toBeNull();
-  });
-
-  it('终态被省掉几条要数得出来', () => {
-    const settled = Array.from({ length: 6 }, (_, at) =>
-      snap({ id: `s${String(at)}`, status: 'exited', startedAt: NOW - at * 1_000 }),
-    );
-
-    const { container } = mount(settled);
-
-    expect(
-      container.querySelector('[data-background-hidden]')?.getAttribute('data-background-hidden'),
-    ).toBe('3');
+    expect(settledOnly.container.querySelector('[data-background-section]')).toBeNull();
   });
 });
 
@@ -115,28 +103,17 @@ describe('后台进程那一节：屏幕上出现什么、不出现什么', () =
 
     expect(strings.filter((text) => text.includes('bg_'))).toEqual([]);
   });
-
-  it('出错那一档把原因摆出来，被停掉那一档不摆——后者只是把状态词再说一遍', () => {
-    // 两次 render 各有各的容器，查询都限定在自己那一个里，因此不必也不能在中间 cleanup。
-    const failed = mount([snap({ status: 'failed', reason: '进程没能启动：ENOENT' })]);
-    const killed = mount([snap({ status: 'killed', reason: '已被收走' })]);
-
-    expect(failed.container.querySelector('[data-background-reason]')?.textContent).toBe(
-      '进程没能启动：ENOENT',
-    );
-    expect(killed.container.querySelector('[data-background-reason]')).toBeNull();
-  });
 });
 
 describe('停止一条后台进程', () => {
-  it('终态的那几条没有停止入口——点了什么都不会发生的按钮比不摆更糟', () => {
+  it('终态的那几条不进入监控区', () => {
     const { container } = mount([
       snap({ id: 'a', status: 'exited' }),
       snap({ id: 'b', status: 'killed' }),
       snap({ id: 'c', status: 'failed' }),
     ]);
 
-    expect(container.querySelectorAll('[data-background-stop]')).toHaveLength(0);
+    expect(container.querySelector('[data-background-section]')).toBeNull();
   });
 
   it('点「停止」只是先问一句，这一刻一个请求都不发', () => {

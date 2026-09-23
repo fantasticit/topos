@@ -71,8 +71,8 @@ function reasonTextOf(error: unknown): string {
 /**
  * 一行。
  *
- * 状态的三重表达（`rules/ux-design-principles.md` §2.2）：**圆点的形状**（实心 =
- * 还在跑 / 空心 = 已经收场）、**状态词**、**色调**。三处读的是同一个值（`item.running`
+ * 状态的三重表达（`rules/ux-design-principles.md` §2.2）：**圆点的形状**、**状态词**、
+ * **色调**。三处读的是同一个值（`item.running`
  * 与 `item.status` 都由派生层从同一个字段算出），因此不可能出现"点是绿的、词写着已停止"。
  *
  * **命令原样摆**，等宽字体、至多两行；完整原文进 `title`，那是长命令唯一的出路。
@@ -88,12 +88,7 @@ function ProcessRow(props: {
 }) {
   const item = props.item;
   return (
-    <li
-      className={styles.row ?? ''}
-      data-background-process=""
-      data-tone={item.tone}
-      data-settled={item.running ? undefined : ''}
-    >
+    <li className={styles.row ?? ''} data-background-process="" data-tone={item.tone}>
       <div className={styles.rowHead ?? ''}>
         <span
           className={styles.dot ?? ''}
@@ -107,7 +102,6 @@ function ProcessRow(props: {
       <div className={styles.rowFoot ?? ''}>
         <span className={styles.state ?? ''} data-background-state="">
           {item.statusLabel}
-          {item.exitCode === undefined ? null : ` · 退出码 ${String(item.exitCode)}`}
         </span>
         {item.elapsedText === undefined ? null : (
           <span className={styles.elapsed ?? ''} data-background-elapsed="">
@@ -127,11 +121,6 @@ function ProcessRow(props: {
           </Button>
         ) : null}
       </div>
-      {item.reason === undefined ? null : (
-        <span className={styles.reason ?? ''} data-background-reason="">
-          {item.reason}
-        </span>
-      )}
       {props.confirming ? (
         <div className={styles.confirm ?? ''} data-background-confirm="">
           <span>{CONFIRM_QUESTION}</span>
@@ -237,16 +226,6 @@ export function BackgroundProcessList(props: {
           />
         ))}
       </ul>
-      {view.hiddenSettled === 0 ? null : (
-        /*
-         * **省略了要说省了多少**（`rules/ux-design-principles.md` §5.2）：静悄悄少显示
-         * 是不可接受的，用户会以为东西丢了。这一句不指路——已结束的那几条没有"去哪儿
-         * 看全部"的入口，而指向一个不存在的动作比少说一句更糟。
-         */
-        <span className={styles.more ?? ''} data-background-hidden={view.hiddenSettled}>
-          另有 {view.hiddenSettled} 条已结束
-        </span>
-      )}
     </section>
   );
 }

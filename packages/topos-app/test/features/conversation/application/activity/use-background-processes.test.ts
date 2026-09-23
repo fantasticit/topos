@@ -106,7 +106,7 @@ describe('后台进程取数：什么时候问', () => {
     });
     const list = vi
       .fn<ConversationService['listBackgroundProcesses']>()
-      .mockResolvedValueOnce([settled('bg_1')])
+      .mockResolvedValueOnce([running('bg_1')])
       .mockImplementationOnce(() => pending);
     const service = {
       listBackgroundProcesses: list,
@@ -123,7 +123,7 @@ describe('后台进程取数：什么时候问', () => {
     expect(list).toHaveBeenCalledTimes(2);
     expect(result.current.view.items.map((item) => item.id)).toEqual(['bg_1']);
 
-    answer([settled('bg_2')]);
+    answer([running('bg_2')]);
     await flush();
     expect(result.current.view.items.map((item) => item.id)).toEqual(['bg_2']);
   });
@@ -176,7 +176,7 @@ describe('后台进程取数：轮询只在有东西在跑时走', () => {
   it('最后一条跑完之后节拍就停了', async () => {
     let rows: readonly BackgroundProcessSnapshot[] = [running('bg_1')];
     const { list, service } = serviceOf(() => rows);
-    renderHook(() => useBackgroundProcesses(service, 's1', 0));
+    const { result } = renderHook(() => useBackgroundProcesses(service, 's1', 0));
     await flush();
 
     rows = [settled('bg_1')];
@@ -185,6 +185,7 @@ describe('后台进程取数：轮询只在有东西在跑时走', () => {
     });
     await flush();
     const afterSettled = list.mock.calls.length;
+    expect(result.current.view.items).toEqual([]);
 
     await act(async () => {
       vi.advanceTimersByTime(BACKGROUND_POLL_MS * 5);
