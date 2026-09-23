@@ -1,0 +1,156 @@
+.pet {
+  position: absolute;
+  bottom: calc(100% - 20px);
+  left: clamp(18px, 6cqi, 42px);
+  z-index: var(--z-overlay);
+  width: clamp(96px, 18cqi, 124px);
+  height: auto;
+  aspect-ratio: 512 / 442;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  transform-origin: 50% 82%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pet:hover,
+.pet:focus-visible {
+  background: transparent;
+}
+
+.pet:focus-visible {
+  border-radius: var(--radius-control);
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  transform-origin: 50% 82%;
+}
+
+.pet:hover .image {
+  transform: translateY(-2px) rotate(-2deg);
+}
+
+.image[data-pet-motion='idle'] {
+  animation: pet-breathe 3.6s ease-in-out infinite;
+}
+
+.image[data-pet-motion='working'] {
+  animation: pet-working 1.2s ease-in-out infinite;
+}
+
+.image[data-pet-motion='attention'] {
+  animation: pet-attention 0.9s ease-in-out infinite;
+}
+
+.image[data-pet-motion='error'] {
+  animation: pet-error 0.42s ease-in-out 2;
+}
+
+.image[data-pet-motion='celebrate'] {
+  animation: pet-celebrate 0.68s cubic-bezier(0.2, 0.8, 0.2, 1) 1;
+}
+
+.image[data-pet-motion='greet'] {
+  animation: pet-greet 0.58s ease-in-out 1;
+}
+
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes pet-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.012);
+  }
+}
+
+@keyframes pet-working {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(2deg);
+  }
+}
+
+@keyframes pet-attention {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(4deg) scale(1.025);
+  }
+}
+
+@keyframes pet-error {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  33% {
+    transform: translateX(-4px) rotate(-2deg);
+  }
+  66% {
+    transform: translateX(4px) rotate(2deg);
+  }
+}
+
+@keyframes pet-celebrate {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  45% {
+    transform: translateY(-16px) rotate(-7deg) scale(1.06);
+  }
+  72% {
+    transform: translateY(-3px) rotate(5deg);
+  }
+}
+
+@keyframes pet-greet {
+  0%,
+  100% {
+    transform: rotate(0) scale(1);
+  }
+  40% {
+    transform: translateY(-6px) rotate(-9deg) scale(1.04);
+  }
+  70% {
+    transform: rotate(7deg);
+  }
+}
+
+@container (max-width: 520px) {
+  .pet {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image,
+  .pet:hover .image {
+    animation: none;
+    transform: none;
+  }
+}

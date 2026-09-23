@@ -20,7 +20,9 @@ import type {
 } from '@/features/conversation/model/composer/composer-state.js';
 import type { ContextUsage } from '@/features/conversation/model/composer/context-usage.js';
 import { type RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
+import type { UiSession } from '@/features/conversation/model/session.js';
 import { ComposerAttach } from '@/features/conversation/ui/composer/ComposerAttach.js';
+import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import { RecipientOptions } from './RecipientOptions.js';
 import { ExternalGrantRow } from './ExternalGrantRow.js';
 import { serializeMention } from '@/shared/lib/mention.js';
@@ -311,6 +313,13 @@ function AttachmentUploadStatus(props: { readonly names: readonly string[] }) {
   );
 }
 
+function desktopPetPhase(
+  phase: UiSession['phase'] | undefined,
+  busy: boolean | undefined,
+): UiSession['phase'] {
+  return phase ?? (busy === true ? 'running' : 'idle');
+}
+
 export function AppComposer(props: {
   /** 这条会话里用户说过的话；原样交给编辑器，上下键翻（`composer-history.ts`）。 */
   history?: readonly string[] | undefined;
@@ -370,6 +379,8 @@ export function AppComposer(props: {
    */
   onUploadPath?: UploadFilePath;
   busy?: boolean;
+  /** 驱动桌宠的会话阶段；外部会话没给时退回 busy 两态。 */
+  petPhase?: UiSession['phase'] | undefined;
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
   /**
@@ -849,6 +860,7 @@ export function AppComposer(props: {
             setDraft(editorRef.current?.serialized() ?? '');
           }}
         >
+          <DesktopPet phase={desktopPetPhase(props.petPhase, props.busy)} />
           <div data-glass-layer="content">
             <div className={styles.body} data-composer-body="true">
               <DocumentOverlay anchor={formRef} open={atListing}>
@@ -1076,6 +1088,7 @@ function AnsweringComposer(props: {
    * "还在跑、但在等你"，运行仍挂在宿主那儿。
    */
   busy: boolean;
+  petPhase?: UiSession['phase'] | undefined;
   onStop: () => void;
   onAnswer?: (payload: RequestAnswer) => void;
   onSelectWorkspace?: (workspaceId: string) => void;
@@ -1100,6 +1113,7 @@ function AnsweringComposer(props: {
           event.preventDefault();
         }}
       >
+        <DesktopPet phase={desktopPetPhase(props.petPhase, props.busy)} />
         <div data-glass-layer="content">
           <div className={styles.body}>
             <div className={styles.field}>
@@ -1180,6 +1194,7 @@ function answering(
     currentModelId?: string | null;
     thinkingControl?: import('react').ReactNode;
     busy?: boolean;
+    petPhase?: UiSession['phase'] | undefined;
     onStop?: () => void;
     onAnswer?: (payload: RequestAnswer) => void;
     onSelectWorkspace?: (workspaceId: string) => void;
@@ -1204,6 +1219,7 @@ function answering(
       composerSendShortcut={props.composerSendShortcut}
       pending={pending}
       busy={props.busy === true}
+      {...(props.petPhase === undefined ? {} : { petPhase: props.petPhase })}
       onStop={() => {
         props.onStop?.();
       }}

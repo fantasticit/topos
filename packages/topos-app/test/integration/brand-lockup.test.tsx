@@ -24,7 +24,7 @@ const TSX = readFileSync(path.join(srcDir, 'shared/ui/BrandLockup.tsx'), 'utf8')
   .replace(/\/\/[^\n]*/g, '');
 const TOKENS = readFileSync(path.join(srcDir, 'shared/theme/tokens.css'), 'utf8');
 
-describe('字标呈现统一的象外品牌', () => {
+describe('字标呈现统一的小搭品牌', () => {
   it('名字只取 BRAND_NAME', () => {
     render(<BrandLockup />);
     const lockup = document.querySelector('[data-brand-lockup]');
@@ -41,7 +41,7 @@ describe('字标呈现统一的象外品牌', () => {
 
     expect(mark?.getAttribute('role')).toBe('img');
     expect(mark?.getAttribute('aria-label')).toBe(BRAND_NAME);
-    expect(mark?.getAttribute('src')).toContain('xiangwai-white-background-mark.png');
+    expect(mark?.getAttribute('src')).toContain('xiaoda-mark.png');
     expect(lockup?.querySelector('svg')).toBeNull();
   });
 
@@ -55,7 +55,7 @@ describe('字标呈现统一的象外品牌', () => {
 
 describe('旧字标实现已经退役', () => {
   it('组件只引用给定资源，不再复制内联 SVG', () => {
-    expect(TSX).toContain('xiangwai-white-background-mark.png');
+    expect(TSX).toContain('xiaoda-mark.png');
     expect(TSX).not.toMatch(/<svg|<rect|\bfill=/);
   });
 

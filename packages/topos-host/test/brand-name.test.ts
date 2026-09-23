@@ -20,7 +20,7 @@ const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src')
 const promptsDir = path.join(srcDir, '..', 'prompts');
 
 /** 旧名字。**留着它**：这条用例要防的正是"某处又写回去了"。 */
-const FORMER = 'Topos';
+const FORMER = '象外';
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -37,16 +37,9 @@ function code(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 }
 
-/** 这一行里的 `Topos` 是**代码标识**吗（类型名、包名、协议名、数据根）。 */
-function identifierOnly(line: string): boolean {
-  return (
-    line.replace(/@topos\/[\w-]+|Topos[A-Z]\w*|topos[-.]\w+|toposHost/g, '').indexOf(FORMER) === -1
-  );
-}
-
 describe('宿主对用户自称的名字只有一处出处', () => {
   it('常量本身就是产品名', () => {
-    expect(BRAND_NAME).toBe('象外');
+    expect(BRAND_NAME).toBe('小搭');
   });
 
   it('src 里没有第二处写死的品牌名', () => {
@@ -56,7 +49,7 @@ describe('宿主对用户自称的名字只有一处出处', () => {
         continue;
       }
       for (const [at, line] of code(readFileSync(file, 'utf8')).split('\n').entries()) {
-        if ((line.includes(FORMER) && !identifierOnly(line)) || line.includes(BRAND_NAME)) {
+        if (line.includes(FORMER) || line.includes(BRAND_NAME)) {
           offenders.push(`${path.relative(srcDir, file)}:${String(at + 1)} ${line.trim()}`);
         }
       }

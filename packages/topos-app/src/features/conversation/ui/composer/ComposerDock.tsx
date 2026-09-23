@@ -209,6 +209,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           props.onSend(payload);
         }}
         busy={runInFlight(props.current?.phase)}
+        {...(props.current === undefined ? {} : { petPhase: props.current.phase })}
         contextUsageRevision={contextUsageRevisionOf(props.current?.phase)}
         onStop={props.onStop}
         onSelectWorkspace={props.onSelectWorkspace}

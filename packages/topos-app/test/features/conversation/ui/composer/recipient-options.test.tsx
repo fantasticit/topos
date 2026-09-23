@@ -16,7 +16,7 @@ import { RecipientOptions } from '@/features/conversation/ui/composer/RecipientO
 import type { ComposerRecipient, ComposerRecipients } from '@/shared/lib/recipient.js';
 
 const options: readonly ComposerRecipient[] = [
-  { id: '', label: '象外' },
+  { id: '', label: '小搭' },
   { id: 'claude', label: 'Claude Code', provider: 'claude' },
 ];
 

@@ -1,4 +1,4 @@
-import brandMark from '../../assets/xiangwai-white-background-mark.png';
+import brandMark from '../../assets/xiaoda-mark.png';
 import { BRAND_NAME, BRAND_TAGLINE } from '../lib/brand.js';
 import styles from './brand-lockup.module.css';
 
