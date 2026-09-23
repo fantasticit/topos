@@ -24,12 +24,12 @@ it('工作区覆盖技能后，展示信息不再借用用户级版本', async (
   host = new ToposHost({ home, homedir: home, env: {} });
   await host.createWorkspace('w1', 'w1');
   const workspace = await host.workspaceOf('w1');
-  const root = path.join(workspace.scope.paths.skills, 'apple-notes');
+  const root = path.join(workspace.scope.paths.skills, 'web-access');
   await mkdir(root, { recursive: true });
   await writeFile(path.join(root, 'SKILL.md'), '# 工作区的版本');
   const display = await skillDisplayOf(
     workspaceSkillSource(workspace),
-    'apple-notes',
+    'web-access',
     'w1',
     host.process.pathResolver,
   );
@@ -37,8 +37,8 @@ it('工作区覆盖技能后，展示信息不再借用用户级版本', async (
   await expect(
     readSkillAvatar(
       workspaceSkillSource(workspace),
-      'apple-notes',
-      '_icon.png',
+      'web-access',
+      '_icon.svg',
       host.process.pathResolver,
     ),
   ).rejects.toMatchObject({ code: 'ASSET_MISSING' });
@@ -111,12 +111,12 @@ it('未修改的预制技能正文副本继续使用原展示元数据和头像'
     const response = await dispatchControl(host!, { jsonrpc: '2.0', id: 1, method: 'skill.list' });
     return (
       response as { result: { name: string; avatar?: { path: string }; preset?: true }[] }
-    ).result.find((row) => row.name === 'apple-notes')!;
+    ).result.find((row) => row.name === 'web-access')!;
   };
   const original = await list();
-  const body = await workspaceSkillSource(workspace).load('apple-notes');
+  const body = await workspaceSkillSource(workspace).load('web-access');
   expect(original.avatar).toBeDefined();
-  const root = path.join(workspace.scope.paths.skills, 'apple-notes');
+  const root = path.join(workspace.scope.paths.skills, 'web-access');
   await mkdir(root, { recursive: true });
   await writeFile(path.join(root, 'SKILL.md'), body!);
   const copied = await list();
@@ -125,7 +125,7 @@ it('未修改的预制技能正文副本继续使用原展示元数据和头像'
     jsonrpc: '2.0',
     id: 2,
     method: 'skill.avatar',
-    params: { workspaceId: 'w1', name: 'apple-notes', path: original.avatar!.path },
+    params: { workspaceId: 'w1', name: 'web-access', path: original.avatar!.path },
   });
   expect(avatar).toHaveProperty('result.bytes');
 });
@@ -138,9 +138,9 @@ it.each(['正文', '元数据', '头像'])(
     await host.createWorkspace('w1', 'w1');
     host.selectWorkspace('w1');
     const workspace = await host.workspaceOf('w1');
-    const original = await workspaceSkillSource(workspace).load('apple-notes');
+    const original = await workspaceSkillSource(workspace).load('web-access');
     const body = change === '正文' ? `${original}\n用户修改` : original!;
-    const root = path.join(workspace.scope.paths.skills, 'apple-notes');
+    const root = path.join(workspace.scope.paths.skills, 'web-access');
     await mkdir(root, { recursive: true });
     await writeFile(path.join(root, 'SKILL.md'), body);
     if (change === '元数据') {
@@ -152,7 +152,7 @@ it.each(['正文', '元数据', '头像'])(
     const response = await dispatchControl(host, { jsonrpc: '2.0', id: 1, method: 'skill.list' });
     const entry = (
       response as { result: { name: string; preset?: true; avatar?: { path: string } }[] }
-    ).result.find((row) => row.name === 'apple-notes');
+    ).result.find((row) => row.name === 'web-access');
     expect(entry?.preset).toBeUndefined();
     expect(entry?.avatar?.path).toBe(change === '头像' ? '_icon.svg' : undefined);
     expect(await readFile(path.join(root, 'SKILL.md'), 'utf8')).toBe(body);

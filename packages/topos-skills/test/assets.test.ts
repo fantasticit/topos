@@ -6,19 +6,16 @@ import { expect, it } from 'vitest';
 import { BUNDLED_SKILLS_DIR } from '@/index';
 
 const EXPECTED = [
-  'apple-notes',
-  'gmail',
   'humanizer',
   'minimax-docx',
   'minimax-pdf',
   'minimax-xlsx',
   'multi-search-engine',
-  'nano-banana-pro',
   'web-access',
   'web-scraper',
 ];
 
-it('十份技能完整分发，正文、脚本和参考文件均在导入清单中', () => {
+it('七份技能完整分发，正文、脚本和参考文件均在导入清单中', () => {
   expect(readdirSync(BUNDLED_SKILLS_DIR).sort()).toEqual(EXPECTED);
   const files = JSON.parse(
     readFileSync(path.resolve(import.meta.dirname, 'imported-files.json'), 'utf8'),
@@ -31,7 +28,7 @@ it('十份技能完整分发，正文、脚本和参考文件均在导入清单�
   }
 });
 
-it('展示清单只保存可移植信息，五份声明头像都随包分发', () => {
+it('展示清单只保存可移植信息，四份声明头像都随包分发', () => {
   const avatars: string[] = [];
   for (const name of EXPECTED) {
     const root = path.join(BUNDLED_SKILLS_DIR, name);
@@ -50,11 +47,5 @@ it('展示清单只保存可移植信息，五份声明头像都随包分发', (
     }
     expect(existsSync(path.join(root, '_skillhub_meta.json'))).toBe(false);
   }
-  expect(avatars).toEqual([
-    'apple-notes',
-    'minimax-docx',
-    'minimax-pdf',
-    'minimax-xlsx',
-    'web-access',
-  ]);
+  expect(avatars).toEqual(['minimax-docx', 'minimax-pdf', 'minimax-xlsx', 'web-access']);
 });

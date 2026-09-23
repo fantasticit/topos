@@ -3,7 +3,7 @@
  *
  * 技能有三层：包自带 → 用户级 `~/.topos/skills` → 工作区级。模型那一侧走
  * `WorkspaceContext.skills`（三层叠好的），而 `skill.list` 从前直接扫工作区目录——
- * 于是界面上只剩工作区里那几个，包自带的五个和用户装的一个都不显示。
+ * 于是界面上只剩工作区里那几个，包自带技能和用户装的一个都不显示。
  *
  * 后果不报错，只是**界面在说谎**：用户以为自己没有技能，模型却在用它们；
  * 或者用户装了一个技能，在界面上遍寻不着，以为装失败了。
@@ -68,7 +68,6 @@ describe('skill.list', () => {
     try {
       const listed = await rpc(host, 'skill.list');
 
-      expect(namesOf(listed)).toContain('gmail');
       expect(namesOf(listed)).toContain('humanizer');
     } finally {
       host.dispose();
@@ -93,9 +92,9 @@ describe('skill.list', () => {
   it('读得出内置技能的正文——点开一个却读不出来，用户会以为它坏了', async () => {
     const { host } = await openHost();
     try {
-      const read = (await rpc(host, 'skill.read', { name: 'gmail' })) as { body?: string };
+      const read = (await rpc(host, 'skill.read', { name: 'humanizer' })) as { body?: string };
 
-      expect(read.body ?? '').toContain('name: gmail');
+      expect(read.body ?? '').toContain('name: humanizer');
     } finally {
       host.dispose();
     }
@@ -162,7 +161,7 @@ describe('清单带描述', () => {
     try {
       const listed = await rpc(host, 'skill.list');
 
-      expect(entryOf(listed, 'gmail')?.description?.length ?? 0).toBeGreaterThan(0);
+      expect(entryOf(listed, 'humanizer')?.description?.length ?? 0).toBeGreaterThan(0);
     } finally {
       host.dispose();
     }
@@ -235,11 +234,11 @@ describe('工作区自己的那一层仍然最大', () => {
     const { host } = await openHost();
     try {
       const workspace = await host.workspaceOf('w1');
-      const dir = path.join(workspace.scope.paths.skills, 'gmail');
+      const dir = path.join(workspace.scope.paths.skills, 'humanizer');
       await mkdir(dir, { recursive: true });
       await writeFile(path.join(dir, 'SKILL.md'), '这个项目特制的', 'utf8');
 
-      const read = (await rpc(host, 'skill.read', { name: 'gmail' })) as { body?: string };
+      const read = (await rpc(host, 'skill.read', { name: 'humanizer' })) as { body?: string };
 
       expect(read.body).toBe('这个项目特制的');
     } finally {

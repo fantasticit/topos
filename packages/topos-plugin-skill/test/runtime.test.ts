@@ -102,7 +102,7 @@ describe('这次运行按哪一份来源取技能', () => {
 
     const source = skillSourceFor(fixture.workspace, { extensions: { [SKILL_CONFIG_KEY]: {} } });
 
-    expect(await source?.list()).toContain('gmail');
+    expect(await source?.list()).toContain('humanizer');
   });
 
   it('整块没装 → 一份来源都不给，而不是给一份空的', async () => {

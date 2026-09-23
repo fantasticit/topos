@@ -71,15 +71,12 @@ describe('技能来源随工作区', () => {
     // 注入了还硬塞内置，等于调用方说了不算——那条口子会让每个用例都得先减去内置的。
     expect(await mine?.list()).toEqual(['注入的']);
     expect([...((await standard?.list()) ?? [])].sort()).toEqual([
-      'apple-notes',
       'create-topos-plugin',
-      'gmail',
       'humanizer',
       'minimax-docx',
       'minimax-pdf',
       'minimax-xlsx',
       'multi-search-engine',
-      'nano-banana-pro',
       'web-access',
       'web-scraper',
     ]);

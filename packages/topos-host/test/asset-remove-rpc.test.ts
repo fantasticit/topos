@@ -62,9 +62,9 @@ it('skill.list 只把用户和工作区技能标记为可删除', async () => {
     })) as { result?: readonly Record<string, unknown>[] };
 
     const mapping = listed.result?.find((item) => item.name === 'mapping');
-    const research = listed.result?.find((item) => item.name === 'gmail');
+    const research = listed.result?.find((item) => item.name === 'humanizer');
     expect(mapping).toMatchObject({ name: 'mapping', origin: 'user', removable: true });
-    expect(research).toMatchObject({ name: 'gmail' });
+    expect(research).toMatchObject({ name: 'humanizer' });
     expect(research).not.toHaveProperty('removable', true);
   });
 });
@@ -105,7 +105,7 @@ it('随应用提供的内置技能删不掉，且请求被明确拒绝', async (
       jsonrpc: '2.0',
       id: 1,
       method: 'skill.remove',
-      params: { name: 'gmail' },
+      params: { name: 'humanizer' },
     });
     expect(refused).toHaveProperty('error');
 
@@ -115,6 +115,6 @@ it('随应用提供的内置技能删不掉，且请求被明确拒绝', async (
       method: 'skill.list',
       params: {},
     })) as { result?: readonly Record<string, unknown>[] };
-    expect(listed.result?.some((item) => item.name === 'gmail')).toBe(true);
+    expect(listed.result?.some((item) => item.name === 'humanizer')).toBe(true);
   });
 });

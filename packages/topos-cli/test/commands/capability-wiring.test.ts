@@ -155,7 +155,7 @@ describe('缺省装配：五块能力都在模型手上', () => {
       model.requests[0]?.messages.find((one) => one.role === 'system') ?? {},
     );
 
-    expect(system).toContain('gmail');
+    expect(system).toContain('humanizer');
     expect(system).not.toContain('没有提供技能名称');
     // 完整描述仍不在这里——它才是清单体积的大头。
     expect(system).not.toContain('模糊问题');
