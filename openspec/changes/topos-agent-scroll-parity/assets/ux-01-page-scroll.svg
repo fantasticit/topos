@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <rect width="1280" height="720" fill="#111216"/>
+  <rect x="52" y="38" width="1176" height="644" rx="22" fill="#f7f7f8"/>
+  <rect x="52" y="38" width="1176" height="76" rx="22" fill="#ffffff"/>
+  <rect x="52" y="92" width="1176" height="22" fill="#ffffff"/>
+  <text x="96" y="84" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="27" font-weight="650" fill="#1d1d20">智能体</text>
+  <text x="96" y="151" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="650" fill="#1d1d20">Agent</text>
+  <text x="190" y="151" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" fill="#717178">Agent 小队</text>
+  <text x="330" y="151" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" fill="#717178">Agent 运行时</text>
+  <rect x="96" y="169" width="66" height="3" rx="1.5" fill="#1d1d20"/>
+  <line x1="96" y1="171" x2="1184" y2="171" stroke="#dddddf"/>
+  <rect x="1014" y="127" width="170" height="38" rx="12" fill="#1d1d20"/>
+  <text x="1061" y="152" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="16" fill="#ffffff">添加 Agent</text>
+  <g fill="#ffffff" stroke="#d9d9dc">
+    <rect x="96" y="198" width="342" height="190" rx="16"/>
+    <rect x="460" y="198" width="342" height="190" rx="16"/>
+    <rect x="824" y="198" width="342" height="190" rx="16"/>
+    <rect x="96" y="410" width="342" height="190" rx="16"/>
+    <rect x="460" y="410" width="342" height="190" rx="16"/>
+    <rect x="824" y="410" width="342" height="190" rx="16"/>
+  </g>
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif" fill="#1d1d20">
+    <text x="126" y="250" font-size="19" font-weight="650">Agent 卡片</text>
+    <text x="490" y="250" font-size="19" font-weight="650">Agent 卡片</text>
+    <text x="854" y="250" font-size="19" font-weight="650">Agent 卡片</text>
+    <text x="126" y="462" font-size="19" font-weight="650">Agent 卡片</text>
+    <text x="490" y="462" font-size="19" font-weight="650">Agent 卡片</text>
+    <text x="854" y="462" font-size="19" font-weight="650">Agent 卡片</text>
+  </g>
+  <g font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#77777e">
+    <text x="126" y="283">页签与卡片随正文一起滚动</text>
+    <text x="490" y="283">页面内部不再建立滚动层</text>
+    <text x="854" y="283">左右边距由宿主统一提供</text>
+  </g>
+  <rect x="1217" y="116" width="5" height="558" rx="2.5" fill="#e2e2e4"/>
+  <rect x="1217" y="201" width="5" height="126" rx="2.5" fill="#8b8b91"/>
+  <path d="M1195 220h-18v-18" fill="none" stroke="#2879d0" stroke-width="2"/>
+  <text x="920" y="212" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#2879d0">滚动条位于正文最右侧</text>
+  <path d="M158 184v34" fill="none" stroke="#2879d0" stroke-width="2"/>
+  <text x="176" y="208" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="14" fill="#2879d0">页签属于滚动内容</text>
+</svg>
