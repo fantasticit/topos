@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720">
+  <rect width="960" height="720" fill="#101113"/>
+  <rect x="76" y="30" width="808" height="660" rx="28" fill="#fbfbfc"/>
+  <text x="116" y="82" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="25" font-weight="650" fill="#1c1d20">任务监控</text>
+  <path d="M116 106h728" stroke="#dedfe3"/>
+  <text x="116" y="150" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="19" font-weight="650" fill="#1c1d20">任务 3</text>
+  <rect x="116" y="174" width="728" height="58" rx="12" fill="#f2f3f5"/>
+  <circle cx="143" cy="203" r="7" fill="#1683e8"/>
+  <text x="164" y="210" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="17" fill="#25262a">整理项目结构</text>
+  <text x="746" y="210" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="15" fill="#1674d1">运行中</text>
+  <path d="M116 264h728" stroke="#dedfe3"/>
+  <text x="116" y="308" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="19" font-weight="650" fill="#1c1d20">团队 9</text>
+  <g transform="translate(116 338)">
+    <circle cx="8" cy="8" r="7" fill="#1683e8"/>
+    <text x="28" y="15" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="17" font-weight="600" fill="#5f6269">团队活动</text>
+    <text x="0" y="66" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="21" font-weight="650" fill="#1c1d20">一人公司专家团</text>
+    <text x="490" y="66" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="16" fill="#777a81">8 位成员　0/1 已交付</text>
+    <path d="M0 88h728" stroke="#dedfe3"/>
+    <rect x="0" y="112" width="728" height="72" rx="14" fill="#f1ecfb"/>
+    <circle cx="34" cy="148" r="20" fill="#d9c9f4"/>
+    <text x="68" y="143" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="17" font-weight="650" fill="#25262a">主理人　易牧</text>
+    <text x="68" y="168" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="15" fill="#777a81">已将 1 项工作分派给 1 位成员</text>
+    <text x="610" y="151" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="15" fill="#1674d1">1 位执行中</text>
+    <text x="0" y="230" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="16" font-weight="600" fill="#5f6269">总进度</text>
+    <rect x="0" y="246" width="728" height="5" rx="3" fill="#1683e8"/>
+    <text x="0" y="294" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="16" font-weight="600" fill="#5f6269">成员 8</text>
+    <rect x="0" y="316" width="728" height="56" rx="12" fill="#f2f3f5"/>
+    <text x="24" y="350" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="17" fill="#25262a">顾盘　资源盘点师</text>
+    <text x="630" y="350" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="15" fill="#1674d1">执行中</text>
+  </g>
+  <text x="116" y="660" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="15" fill="#777a81">A1 · 活动内容直接落在监控工作面上，不再套外层边框、圆角或阴影</text>
+</svg>
