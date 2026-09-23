@@ -67,6 +67,7 @@ export function settingsPanelPropsOf(
     codeSize: state.codeSize,
     motion: state.motion,
     fontSmoothing: state.fontSmoothing,
+    petVisible: state.petVisible,
     skin: state.skin,
     skins: state.skins,
     dispatch,

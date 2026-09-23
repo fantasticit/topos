@@ -288,7 +288,7 @@ function packagingPaths(paths, release) {
 function requiredArchiveEntries(folderName) {
   const root = folderName.replaceAll('\\', '/');
   return [
-    `${root}/象外.exe`,
+    `${root}/小搭.exe`,
     `${root}/topos-host.exe`,
     `${root}/sidecar/bin/topos-host.mjs`,
     `${root}/sidecar/sidecar.json`,
@@ -301,7 +301,7 @@ async function expectedArchiveEntries(paths) {
   const root = paths.folderName.replaceAll('\\', '/');
   const sidecarFiles = await relativeFilePaths(paths.sidecar);
   return [
-    `${root}/象外.exe`,
+    `${root}/小搭.exe`,
     `${root}/topos-host.exe`,
     `${root}/使用说明.txt`,
     ...sidecarFiles.map((relative) => `${root}/sidecar/${relative}`),
@@ -343,7 +343,7 @@ async function validateArchive(archive, paths, staged, expectedEntries) {
     await validatePortableTree(extracted);
     await Promise.all([
       assertPeX64File(
-        path.join(extracted, '象外.exe'),
+        path.join(extracted, '小搭.exe'),
         { dll: false, subsystem: 'gui' },
         'ZIP 中的桌面主程序',
       ),
@@ -360,7 +360,7 @@ async function validateArchive(archive, paths, staged, expectedEntries) {
         { dll: true },
         'ZIP 中的 koffi 原生模块',
       ),
-      assertSameFile(path.join(staged, '象外.exe'), path.join(extracted, '象外.exe'), '桌面主程序'),
+      assertSameFile(path.join(staged, '小搭.exe'), path.join(extracted, '小搭.exe'), '桌面主程序'),
       assertSameFile(
         path.join(staged, 'topos-host.exe'),
         path.join(extracted, 'topos-host.exe'),

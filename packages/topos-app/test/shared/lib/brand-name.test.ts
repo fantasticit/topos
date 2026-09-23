@@ -32,7 +32,7 @@ import { BRAND_NAME, BRAND_TAGLINE } from '@/shared/lib/brand.js';
 const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src');
 
 /** 旧名字。**留着它**：这条用例要防的正是"某处又写回去了"。 */
-const FORMER = 'Topos';
+const FORMER = '象外';
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -49,25 +49,13 @@ function code(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 }
 
-/**
- * 这一行里的 `Topos` 是**代码标识**吗。
- *
- * 包名（`@topos/core`）、类型名（`ToposHost`）、自定义协议（`topos-plugin`）、
- * 数据根（`.topos`）都算——它们与"产品叫什么"无关。
- */
-function identifierOnly(line: string): boolean {
-  return (
-    line.replace(/@topos\/[\w-]+|Topos[A-Z]\w*|topos[-.]\w+|toposHost/g, '').indexOf('Topos') === -1
-  );
-}
-
 describe('品牌名只有一处出处', () => {
   it('常量本身就是产品名', () => {
-    expect(BRAND_NAME).toBe('象外');
+    expect(BRAND_NAME).toBe('小搭');
   });
 
   it('品牌释义也只有一个明确出处', () => {
-    expect(BRAND_TAGLINE).toBe('万象之外，自有其序');
+    expect(BRAND_TAGLINE).toBe('您的桌面办公搭子');
   });
 
   /**
@@ -89,7 +77,7 @@ describe('品牌名只有一处出处', () => {
         continue;
       }
       for (const [at, line] of code(readFileSync(file, 'utf8')).split('\n').entries()) {
-        if (line.includes(FORMER) && !identifierOnly(line)) {
+        if (line.includes(FORMER)) {
           offenders.push(`${path.relative(srcDir, file)}:${String(at + 1)} ${line.trim()}`);
         }
       }

@@ -4,7 +4,7 @@ import { BRAND_NAME } from '@/shared/lib/brand.js';
 import type { ComposerRecipient, ComposerRecipients } from '@/shared/lib/recipient.js';
 import { cx } from '@/shared/lib/cx.js';
 import { EXTERNAL_PROVIDER_ICONS } from '@/shared/ui/provider-brand-icons.js';
-import brandMark from '@/assets/xiangwai-white-background-mark.png';
+import brandMark from '@/assets/xiaoda-mark.png';
 import styles from '@/shared/ui/picker.module.css';
 
 /**

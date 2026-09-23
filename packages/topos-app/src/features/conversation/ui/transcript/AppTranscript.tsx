@@ -8,7 +8,7 @@ import { type UiSession } from '@/features/conversation/model/session.js';
 import { noticeToneOf } from '@/shared/lib/agent-identity.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 // 时刻与耗时的说法**全应用只有一份**——理由见 `moment-text.ts`。
-import brandMark from '@/assets/xiangwai-white-background-mark.png';
+import brandMark from '@/assets/xiaoda-mark.png';
 import { EXTERNAL_PROVIDER_ICONS } from '@/shared/ui/provider-brand-icons.js';
 import { ProviderIcon } from '@/shared/ui/ProviderIcon.js';
 import { cx } from '@/shared/lib/cx.js';

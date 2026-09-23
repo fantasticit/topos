@@ -170,6 +170,32 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
  * 屏幕上立刻生效、盘上一个字都没记，重启就回去了——而没有任何一处报错。
  */
 describe('只改一格也要记到盘上', () => {
+  it('桌宠显示偏好', async () => {
+    const host = createFakeHost();
+    let dispatchApp: (action: Parameters<typeof reduceApp>[1]) => void = () => undefined;
+    function Harness() {
+      const [state, dispatch] = useReducer(reduceApp, initialState());
+      dispatchApp = dispatch;
+      useAppearanceSync(
+        useMemo(() => createPreferenceService(host), []),
+        appearanceSnapshotOf(state),
+        dispatch,
+      );
+      return null;
+    }
+
+    render(<Harness />);
+    await waitFor(() =>
+      expect(host.calls.some((call) => call.method === 'desktop.skin.list')).toBe(true),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    act(() => dispatchApp({ type: 'pet-visibility', visible: false }));
+    await waitFor(() => {
+      const remembered = host.calls.filter((call) => call.method === 'desktop.remember-appearance');
+      expect(remembered.at(-1)?.params?.petVisible).toBe(false);
+    });
+  });
+
   it.each([
     ['monoFont', { monoFont: 'JetBrains Mono' }],
     ['codeSize', { codeSize: 15 }],

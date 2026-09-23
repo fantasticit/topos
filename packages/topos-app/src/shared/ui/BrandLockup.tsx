@@ -1,5 +1,5 @@
-import brandMark from '../../assets/xiangwai-white-background-mark.png';
-import { BRAND_NAME, BRAND_TAGLINE } from '../lib/brand.js';
+import brandLockup from '../../assets/xiaoda-lockup.png';
+import { BRAND_NAME } from '../lib/brand.js';
 import styles from './brand-lockup.module.css';
 
 /** 侧栏中的统一品牌标志。 */
@@ -7,18 +7,11 @@ export function BrandLockup() {
   return (
     <div className={styles.lockup} data-brand-lockup={BRAND_NAME}>
       <img
-        className={styles.mark}
-        src={brandMark}
-        role="img"
-        aria-label={BRAND_NAME}
+        className={styles.artwork}
+        src={brandLockup}
+        alt={BRAND_NAME}
         draggable={false}
       />
-      <div className={styles.words}>
-        <div className={styles.wordmark} data-brand-name={BRAND_NAME}>
-          {BRAND_NAME}
-        </div>
-        <div className={styles.tagline}>{BRAND_TAGLINE}</div>
-      </div>
     </div>
   );
 }

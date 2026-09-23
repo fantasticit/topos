@@ -1,5 +1,5 @@
 ---
-name: 象外 Topos
+name: 小搭 Topos
 description: 通用 agent 运行时的个人桌面工作平台
 hig:
   baseline: 'Apple Human Interface Guidelines · 27 系列（2026）'
@@ -83,7 +83,64 @@ components:
 
 # 视觉世界
 
-象外是研发工作者每天开着的桌面工具，不是一次性访问的页面。设计基线是 **Apple Human Interface Guidelines（27 系列）**，但它是被**按 Operate 模式裁剪后**采用的：扫读效率与信息密度优先于表达，品牌落在细节的精确度上。
+小搭是研发工作者每天开着的桌面工具，不是一次性访问的页面。设计基线是 **Apple Human Interface Guidelines（27 系列）**，但它是被**按 Operate 模式裁剪后**采用的：扫读效率与信息密度优先于表达，品牌落在细节的精确度上。
+
+小搭的 3D 桌面宠物只出现在对话输入区上沿，用姿态说明空闲、执行、待答、完成与失败；
+它不改变输入区布局、不遮挡主要操作，并在减少动态效果与窄窗口下主动降级。
+
+## 小搭品牌资产与桌宠
+
+### Logo + 名称、独立 Logo 与 App Icon
+
+三种场景各有固定职责，不互相替代：
+
+- **Logo + 名称**用于侧边栏展开态。界面直接使用透明底横版资产
+  `src/assets/xiaoda-lockup.png`：左侧保留小搭标志，右侧“小搭”是图片内置的定制艺术字，
+  不叠加胶囊背景与副标题；36px 高度下按原始比例显示，图形与字标保持紧凑间距。
+- **独立 Logo**用于侧边栏收起态及界面内的小型身份标记。收起态保持 28×28px，默认显示
+  标志；指针悬停或键盘聚焦时在同一画布内淡换为“展开侧边栏”图标，不改变按钮尺寸。
+  减少动态效果时直接切换两张图形，不做淡入淡出。
+- **App Icon**只用于系统窗口、安装包、任务栏与应用列表等操作系统表面，不代替界面内
+  的 Logo。`../topos-desktop/app-icon.png` 是 1024×1024 母版，`src-tauri/icons/` 下的
+  macOS、Windows 与通用 PNG 资源均由它生成。
+
+`src/assets/xiaoda-mark.png` 源自
+`openspec/changes/topos-xiaoda-brand-pet/assets/xiaoda-logo.png`，于 2026-09-23 等比缩放至
+256px 档；`../topos-desktop/app-icon.png` 与同一变更目录的 `xiaoda-app-icon.png` 完全一致。
+原始 Logo + 名称确认稿保存在该目录的 `xiaoda-logo-name.png`，紧凑艺术字重设计稿保存在
+`xiaoda-logo-name-v2.png`，并同步为运行时 `xiaoda-lockup.png`；图片通过 `alt="小搭"` 保持可访问。
+
+### 输入框上沿 3D 桌宠
+
+桌宠是状态反馈组件，不是独立悬浮玩具。它以绝对定位锚定输入框右上沿，脚部跨在边框上，
+不参与输入区高度测量；输入框保持 `overflow: visible`，桌宠也不得遮挡编辑器、附件入口、
+模型选择或发送按钮。用户可在「设置 → 桌面宠物」关闭它；关闭时组件完全不挂载，偏好
+写入桌面配置并在下次启动恢复，旧配置没有该字段时仍按缺省显示。
+角色沿用资产自身的深海蓝、橙色与薄荷绿，不从主题语义色重新着色；
+按钮表面保持透明，只有焦点环使用现有主题 token。
+
+- **尺寸与响应式**：角色按钮保持 512:442 的占位比例，宽度随输入框容器在 96–124px 之间连续
+  缩放，水平锚点在 18–42px 之间连续移动；输入框容器宽度不超过 520px 时完全隐藏。
+  这是容器规则，不是窗口断点；隐藏后输入与发送路径均保持可用。
+- **命中与无障碍**：整张角色图是原生按钮，支持指针、Enter 与 Space；键盘焦点始终可见。
+  可访问名称由品牌名与当前反馈组合，隐藏的 `aria-live` 文本同步空闲、执行、待确认、失败、
+  完成坐姿以及抚摸/触动反馈。视觉状态同时暴露在 `data-desktop-pet` 上。
+- **稳定状态**：无会话及其他静止阶段为 `idle`；`queued`、`running` 为 `working`；
+  `needs-input` 为 `attention`；`error` 为 `error`；仅当 `working → idle` 时进入 `sitting`，
+  并保持坐姿直到下一次任务阶段变化。映射只在状态纯函数中维护，组件不得自行推导第二套判据。
+- **瞬态状态**：指针进入或移动进入 `petted`，随后在悬停期间保持 `curious`；点击或键盘
+  激活进入 `touched`。互动结束后回到当时的稳定状态，不能把瞬态写回会话阶段。
+- **运动语法**：`idle` 以 3.6s 轻呼吸，`working` 以 1.2s 低幅抬升与偏转，`attention`
+  以 0.9s 左右倾斜，`error` 以 0.42s 横向轻震两次；`sitting` 为 0.48s 落座，
+  `petted` 为 0.44s 低头回应，`touched` 为 0.34s 轻压回弹。悬停关注使用低幅倾斜，不产生布局位移。
+  `prefers-reduced-motion: reduce` 下移除全部动画与变换，不以另一段位移或循环替代；状态仍由
+  当前栅格、可访问名称与 `data-desktop-pet` 表达。
+
+两份运行时角色栅格各自保留可追溯来源：坐姿 `src/assets/xiaoda-pet.png`（512×442）源自
+`openspec/changes/topos-xiaoda-brand-pet/assets/xiaoda-pet-idle.png`（1326×1145），执行站姿
+`src/assets/xiaoda-pet-working.png`（512×512）源自同目录的 `xiaoda-pet-working.png`
+（1254×1254）；两者均于 2026-09-23 等比缩放。`xiaoda-pet-turnaround.png` 与
+`xiaoda-pet-motion.png` 分别保留角色造型和动作语言的已确认来源。
 
 ## 这套规范里真正起作用的三条
 

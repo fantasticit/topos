@@ -21,7 +21,12 @@ import type { ConnectorPort } from '@/features/connectors/model/index.js';
 import type { AssistantProfile } from '@/features/connectors/index.js';
 import { type MemoryPort } from '@/features/memory/model/index.js';
 import { ModelCenter } from '@/features/models/index.js';
-import { AppShortcutSettings, GeneralCenter, ThemeCenter } from '@/features/preferences/index.js';
+import {
+  AppShortcutSettings,
+  GeneralCenter,
+  PetCenter,
+  ThemeCenter,
+} from '@/features/preferences/index.js';
 import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
 import { DEFAULT_APP_SHORTCUTS, type AppShortcuts } from '@/features/preferences/model/index.js';
 import {
@@ -88,6 +93,7 @@ function availablePanes(props: {
     ...(props.assistants?.assistants === undefined ? [] : (['assistants'] as const)),
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
     'appearance',
+    'pet',
     'shortcuts',
     'model',
     ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
@@ -174,7 +180,7 @@ function appearanceFallbacks(props: {
 
 export function AppSettings(props: {
   externalAgents?: ExternalAgentPort | undefined;
-  initialPane?: 'assistants' | 'appearance' | 'model';
+  initialPane?: 'assistants' | 'appearance' | 'pet' | 'model';
   assistants?: ConnectorPort | undefined;
   onOpenAssistant?: ((assistant: AssistantProfile) => void) | undefined;
   scheme: AppState['scheme'];
@@ -184,6 +190,7 @@ export function AppSettings(props: {
   codeSize?: Appearance['codeSize'];
   motion?: Appearance['motion'];
   fontSmoothing?: Appearance['fontSmoothing'];
+  petVisible?: boolean;
   skin?: SkinManifest;
   skins?: readonly SkinManifest[];
   dispatch: (action: AppAction) => void;
@@ -339,6 +346,9 @@ export function AppSettings(props: {
                 skins={props.skins ?? []}
                 dispatch={props.dispatch}
               />
+            ) : null}
+            {pane === 'pet' ? (
+              <PetCenter visible={props.petVisible ?? true} dispatch={props.dispatch} />
             ) : null}
             {pane === 'model' ? (
               <ModelCenter

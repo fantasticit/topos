@@ -27,7 +27,7 @@ import { type ListedWorkspace } from '@/platform/host/contracts/workspace-listin
 import { byRecency } from '@/shared/lib/recency.js';
 import { CreateWorkspaceModal } from '@/features/workspaces/index.js';
 import { APP_VERSION } from '../../shared/lib/version.js';
-import brandMark from '../../assets/xiangwai-white-background-mark.png';
+import brandMark from '../../assets/xiaoda-mark.png';
 import { BrandLockup } from '../../shared/ui/BrandLockup.js';
 import styles from '../../shared/ui/sidebar.module.css';
 import {
