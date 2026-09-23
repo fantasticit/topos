@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <rect width="1280" height="720" fill="#0f1012"/>
+  <rect x="40" y="36" width="1200" height="648" rx="30" fill="#fbfbfc"/>
+  <rect x="40" y="36" width="1200" height="62" rx="30" fill="#ffffff"/>
+  <path d="M40 98h1200" stroke="#dedfe3"/>
+  <text x="72" y="76" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="22" font-weight="650" fill="#18191c">工作区文件</text>
+  <text x="222" y="75" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="15" fill="#777a81">只读</text>
+  <text x="1072" y="75" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="16" fill="#5d6066">刷新</text>
+  <text x="1140" y="75" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="16" fill="#5d6066">打开文件夹</text>
+  <path d="M388 98v586" stroke="#dedfe3"/>
+  <rect x="64" y="122" width="300" height="38" rx="10" fill="#ffffff" stroke="#d6d8dd"/>
+  <text x="88" y="148" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="15" fill="#8b8e94">搜索文件</text>
+  <text x="76" y="208" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="18" fill="#202124">⌄　▭　out</text>
+  <rect x="64" y="230" width="300" height="42" rx="9" fill="#e9f1fc"/>
+  <text x="96" y="258" font-family="ui-monospace,SFMono-Regular,monospace" font-size="16" font-weight="600" fill="#202124">report.json</text>
+  <rect x="388" y="98" width="852" height="76" fill="#ffffff"/>
+  <path d="M388 174h852" stroke="#dedfe3"/>
+  <text x="424" y="133" font-family="ui-monospace,SFMono-Regular,monospace" font-size="20" font-weight="650" fill="#202124">report.json</text>
+  <text x="424" y="157" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="14" fill="#777a81">可用 · 8.2 KB</text>
+  <text x="1158" y="140" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="22" fill="#777a81">↓　×</text>
+  <rect x="420" y="202" width="788" height="438" rx="12" fill="#ffffff" stroke="#e0e1e4"/>
+  <text x="456" y="244" font-family="ui-monospace,SFMono-Regular,monospace" font-size="17" fill="#858890">1</text>
+  <text x="500" y="244" font-family="ui-monospace,SFMono-Regular,monospace" font-size="17" fill="#202124">{</text>
+  <text x="456" y="282" font-family="ui-monospace,SFMono-Regular,monospace" font-size="17" fill="#858890">2</text>
+  <text x="500" y="282" font-family="ui-monospace,SFMono-Regular,monospace" font-size="17" fill="#202124">  "status": "ready",</text>
+  <text x="456" y="320" font-family="ui-monospace,SFMono-Regular,monospace" font-size="17" fill="#858890">3</text>
+  <text x="500" y="320" font-family="ui-monospace,SFMono-Regular,monospace" font-size="17" fill="#202124">  "items": 12</text>
+  <text x="456" y="358" font-family="ui-monospace,SFMono-Regular,monospace" font-size="17" fill="#858890">4</text>
+  <text x="500" y="358" font-family="ui-monospace,SFMono-Regular,monospace" font-size="17" fill="#202124">}</text>
+  <text x="420" y="670" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="16" fill="#777a81">D5 · 文件名只在预览内容标题中出现一次；其上不再保留重复标签行</text>
+</svg>

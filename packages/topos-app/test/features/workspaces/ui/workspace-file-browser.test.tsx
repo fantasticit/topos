@@ -50,7 +50,7 @@ describe('工作区文件浏览器', () => {
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
   });
 
-  it('选择文件后在预览列显示当前文件标签', async () => {
+  it('选择文件后只在预览内容区显示一次当前文件标题', async () => {
     const browser = {
       list: vi.fn(async () => ({
         entries: [{ kind: 'file' as const, name: 'report.json', path: 'drafts/report.json' }],
@@ -66,11 +66,11 @@ describe('工作区文件浏览器', () => {
     } satisfies WorkspaceBrowserPort;
 
     render(<WorkspaceFileBrowser browser={browser} workspaceId="w1" onClose={vi.fn()} />);
-    expect(screen.queryByRole('tab', { name: 'report.json' })).toBeNull();
     fireEvent.click(await screen.findByRole('treeitem', { name: 'report.json' }));
-    expect(
-      (await screen.findByRole('tab', { name: 'report.json' })).getAttribute('aria-selected'),
-    ).toBe('true');
+    await waitFor(() => expect(document.querySelector('[data-preview-overlay]')).not.toBeNull());
+    const preview = screen.getByRole('region', { name: '文件预览' });
+    expect(within(preview).queryByRole('tab')).toBeNull();
+    expect(within(preview).getAllByText('report.json')).toHaveLength(1);
   });
 
   it('文件版本变化后自动更新右侧内容，检查未变化时不重复读取', async () => {

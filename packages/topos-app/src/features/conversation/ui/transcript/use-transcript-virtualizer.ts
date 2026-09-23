@@ -242,15 +242,20 @@ function useVirtualNavigation(
     (top: number) => {
       const pane = refs.pane.current;
       if (pane === null) {
-        return;
+        return false;
       }
       pane.scrollTop = canvasMargin() + Math.max(0, top);
+      const nextTop = Math.max(0, pane.scrollTop - canvasMargin());
+      if (Math.abs(nextTop - refs.viewport.current.top) <= POSITION_EPSILON_PX) {
+        return false;
+      }
       const next = {
         ...refs.viewport.current,
-        top: Math.max(0, pane.scrollTop - canvasMargin()),
+        top: nextTop,
       };
       refs.viewport.current = next;
       setViewport(next);
+      return true;
     },
     [canvasMargin, refs.pane, refs.viewport, setViewport],
   );
@@ -305,7 +310,9 @@ function useVirtualNavigation(
       }
       pendingRef.current = key;
       const top = Math.max(0, item.start - refs.viewport.current.height / 2 + item.size / 2);
-      setVirtualTop(top);
+      if (!setVirtualTop(top)) {
+        pendingRef.current = null;
+      }
     },
     [keys, refs.layout, refs.pane, refs.viewport, setVirtualTop],
   );

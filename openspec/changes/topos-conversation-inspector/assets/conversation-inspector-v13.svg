@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <rect width="1280" height="720" fill="#0f1012"/>
+  <rect x="40" y="36" width="1200" height="648" rx="30" fill="#fbfbfc"/>
+  <rect x="40" y="36" width="1200" height="66" rx="30" fill="#ffffff"/>
+  <path d="M40 102h1200" stroke="#dedfe3"/>
+  <text x="78" y="78" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="24" font-weight="650" fill="#18191c">对话任务</text>
+  <text x="78" y="140" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="15" fill="#777a81">点击首条目录锚点</text>
+  <rect x="80" y="168" width="1010" height="108" rx="18" fill="#f0f1f3"/>
+  <text x="110" y="207" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="15" fill="#6a6d73">用户消息</text>
+  <text x="110" y="244" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="22" fill="#202124">请检查长对话中的首尾目录定位。</text>
+  <rect x="80" y="300" width="1010" height="172" rx="18" fill="#ffffff" stroke="#dedfe3"/>
+  <text x="110" y="342" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="15" fill="#6a6d73">助手回复</text>
+  <text x="110" y="381" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="20" fill="#202124">目标消息停在可见边界内，对话内容保持可读、可滚动。</text>
+  <text x="110" y="420" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="17" fill="#6a6d73">无法继续居中时，滚动位置钳制在顶部或底部，不重复更新视口。</text>
+  <rect x="1120" y="136" width="76" height="500" rx="36" fill="#f3f3f4"/>
+  <g stroke-linecap="round" stroke-width="2">
+    <path d="M1154 180h16" stroke="#242529"/>
+    <path d="M1158 218h8" stroke="#b8bac0"/>
+    <path d="M1158 256h8" stroke="#b8bac0"/>
+    <path d="M1158 294h8" stroke="#b8bac0"/>
+    <path d="M1158 332h8" stroke="#b8bac0"/>
+    <path d="M1158 370h8" stroke="#b8bac0"/>
+    <path d="M1158 408h8" stroke="#b8bac0"/>
+    <path d="M1158 446h8" stroke="#b8bac0"/>
+    <path d="M1158 484h8" stroke="#b8bac0"/>
+    <path d="M1158 522h8" stroke="#b8bac0"/>
+    <path d="M1158 560h8" stroke="#b8bac0"/>
+  </g>
+  <text x="80" y="626" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="16" fill="#777a81">S1 · 边界锚点定位 · 目标始终可见 · 不出现空白工作区</text>
+</svg>
