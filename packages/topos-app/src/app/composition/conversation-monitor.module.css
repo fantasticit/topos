@@ -46,13 +46,11 @@
   position: static;
   width: 100%;
   max-height: none;
-  box-shadow: none;
-}
-
-.section :global([data-active-dock]) {
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: transparent;
+  box-shadow: none;
 }
 
 .section :global([data-active-dock-list]) {
