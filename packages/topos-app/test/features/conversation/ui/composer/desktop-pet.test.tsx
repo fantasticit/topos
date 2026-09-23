@@ -18,6 +18,9 @@ describe('输入框上的小搭桌宠', () => {
     expect(css).toMatch(/:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:hover,/u);
     expect(css).toMatch(/:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:active,/u);
     expect(css).toMatch(/:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:focus-visible\s*\{[^}]*background:\s*transparent/u);
+    expect(css).toMatch(/\[data-pet-task-state='working'\]::before\s*\{[^}]*pet-digital-field/u);
+    expect(css).toMatch(/\[data-pet-task-state='working'\]::after\s*\{[^}]*pet-floor-ring/u);
+    expect(css).toMatch(/prefers-reduced-motion:\s*reduce[\s\S]*?\.pet::before,[\s\S]*?animation:\s*none/u);
   });
 
   it('在右侧响应抚摸和触动，并在任务完成后坐下', () => {
@@ -25,6 +28,7 @@ describe('输入框上的小搭桌宠', () => {
     const pet = view.getByRole('button');
 
     expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
+    expect(pet.getAttribute('data-pet-task-state')).toBe('idle');
     expect(pet.getAttribute('data-pet-placement')).toBe('right');
 
     fireEvent.pointerEnter(pet);
@@ -48,7 +52,13 @@ describe('输入框上的小搭桌宠', () => {
 
     view.rerender(<DesktopPet phase="running" />);
     expect(pet.getAttribute('data-desktop-pet')).toBe('working');
+    expect(pet.getAttribute('data-pet-task-state')).toBe('working');
     expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet-working');
+
+    fireEvent.pointerEnter(pet);
+    expect(pet.getAttribute('data-desktop-pet')).toBe('petted');
+    expect(pet.getAttribute('data-pet-task-state')).toBe('working');
+    fireEvent.pointerLeave(pet);
 
     view.rerender(<DesktopPet phase="idle" />);
     expect(pet.getAttribute('data-desktop-pet')).toBe('sitting');

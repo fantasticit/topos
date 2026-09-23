@@ -45,6 +45,7 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
       type="text"
       htmlType="button"
       data-desktop-pet={state.visual}
+      data-pet-task-state={state.stable}
       data-pet-placement="right"
       aria-label={`${BRAND_NAME}：${feedback}。移动鼠标抚摸，点击互动`}
       title={`${BRAND_NAME} · ${feedback}`}
