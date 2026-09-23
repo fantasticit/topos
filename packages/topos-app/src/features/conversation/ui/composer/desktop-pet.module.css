@@ -1,7 +1,7 @@
 .pet {
   position: absolute;
+  right: clamp(18px, 6cqi, 42px);
   bottom: calc(100% - 20px);
-  left: clamp(18px, 6cqi, 42px);
   z-index: var(--z-overlay);
   width: clamp(96px, 18cqi, 124px);
   height: auto;
@@ -19,6 +19,11 @@
   background: transparent;
 }
 
+.pet:active {
+  background: transparent;
+  cursor: grabbing;
+}
+
 .pet:focus-visible {
   border-radius: var(--radius-control);
   outline: var(--focus-ring);
@@ -32,10 +37,6 @@
   object-fit: contain;
   user-select: none;
   transform-origin: 50% 82%;
-}
-
-.pet:hover .image {
-  transform: translateY(-2px) rotate(-2deg);
 }
 
 .image[data-pet-motion='idle'] {
@@ -54,12 +55,20 @@
   animation: pet-error 0.42s ease-in-out 2;
 }
 
-.image[data-pet-motion='celebrate'] {
-  animation: pet-celebrate 0.68s cubic-bezier(0.2, 0.8, 0.2, 1) 1;
+.image[data-pet-motion='sitting'] {
+  animation: pet-sit 0.48s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
-.image[data-pet-motion='greet'] {
-  animation: pet-greet 0.58s ease-in-out 1;
+.image[data-pet-motion='curious'] {
+  animation: pet-curious 1.4s ease-in-out infinite;
+}
+
+.image[data-pet-motion='petted'] {
+  animation: pet-petted 0.44s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.image[data-pet-motion='touched'] {
+  animation: pet-touched 0.34s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .status {
@@ -115,29 +124,45 @@
   }
 }
 
-@keyframes pet-celebrate {
-  0%,
+@keyframes pet-sit {
+  0% {
+    transform: translateY(-8px) scaleY(1.04);
+  }
+  68% {
+    transform: translateY(2px) scaleY(0.97);
+  }
   100% {
-    transform: translateY(0) rotate(0);
-  }
-  45% {
-    transform: translateY(-16px) rotate(-7deg) scale(1.06);
-  }
-  72% {
-    transform: translateY(-3px) rotate(5deg);
+    transform: translateY(0) scaleY(1);
   }
 }
 
-@keyframes pet-greet {
+@keyframes pet-curious {
   0%,
   100% {
-    transform: rotate(0) scale(1);
+    transform: translateY(-2px) rotate(-2deg);
   }
-  40% {
-    transform: translateY(-6px) rotate(-9deg) scale(1.04);
+  50% {
+    transform: translateY(-4px) rotate(2deg);
   }
-  70% {
-    transform: rotate(7deg);
+}
+
+@keyframes pet-petted {
+  0%,
+  100% {
+    transform: translateY(-2px) rotate(0) scale(1);
+  }
+  48% {
+    transform: translateY(2px) rotate(5deg) scale(0.96, 1.03);
+  }
+}
+
+@keyframes pet-touched {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  42% {
+    transform: translateY(3px) scale(0.94, 1.06);
   }
 }
 

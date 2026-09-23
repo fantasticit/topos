@@ -1,16 +1,20 @@
 import type { UiSession } from '@/features/conversation/model/session.js';
 
-export type DesktopPetStableState = 'idle' | 'working' | 'attention' | 'error';
-export type DesktopPetVisualState = DesktopPetStableState | 'celebrate' | 'greet';
+export type DesktopPetStableState = 'idle' | 'working' | 'attention' | 'error' | 'sitting';
+export type DesktopPetVisualState = DesktopPetStableState | 'curious' | 'petted' | 'touched';
 
 export interface DesktopPetState {
   readonly stable: DesktopPetStableState;
   readonly visual: DesktopPetVisualState;
+  readonly hovering: boolean;
 }
 
 export type DesktopPetAction =
   | { readonly type: 'phase-changed'; readonly phase: UiSession['phase'] | undefined }
-  | { readonly type: 'interacted' }
+  | { readonly type: 'hover-started' }
+  | { readonly type: 'hover-ended' }
+  | { readonly type: 'petted' }
+  | { readonly type: 'touched' }
   | { readonly type: 'motion-finished' };
 
 export function stableDesktopPetState(
@@ -27,22 +31,37 @@ export function stableDesktopPetState(
 
 export function initialDesktopPetState(phase: UiSession['phase'] | undefined): DesktopPetState {
   const stable = stableDesktopPetState(phase);
-  return { stable, visual: stable };
+  return { stable, visual: stable, hovering: false };
 }
 
 export function reduceDesktopPetState(
   state: DesktopPetState,
   action: DesktopPetAction,
 ): DesktopPetState {
-  if (action.type === 'interacted') {
-    return { stable: state.stable, visual: 'greet' };
+  if (action.type === 'hover-started' || action.type === 'petted') {
+    if (state.hovering && state.visual === 'petted') {
+      return state;
+    }
+    return { stable: state.stable, visual: 'petted', hovering: true };
+  }
+  if (action.type === 'hover-ended') {
+    return { stable: state.stable, visual: state.stable, hovering: false };
+  }
+  if (action.type === 'touched') {
+    return { stable: state.stable, visual: 'touched', hovering: state.hovering };
   }
   if (action.type === 'motion-finished') {
-    return { stable: state.stable, visual: state.stable };
+    return {
+      stable: state.stable,
+      visual: state.hovering ? 'curious' : state.stable,
+      hovering: state.hovering,
+    };
   }
-  const stable = stableDesktopPetState(action.phase);
+  const nextStable = stableDesktopPetState(action.phase);
+  const stable = state.stable === 'working' && nextStable === 'idle' ? 'sitting' : nextStable;
   return {
     stable,
-    visual: state.stable === 'working' && stable === 'idle' ? 'celebrate' : stable,
+    visual: state.hovering ? 'curious' : stable,
+    hovering: state.hovering,
   };
 }

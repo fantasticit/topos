@@ -112,32 +112,33 @@ components:
 
 ### 输入框上沿 3D 桌宠
 
-桌宠是状态反馈组件，不是独立悬浮玩具。它以绝对定位锚定输入框左上沿，脚部跨在边框上，
+桌宠是状态反馈组件，不是独立悬浮玩具。它以绝对定位锚定输入框右上沿，脚部跨在边框上，
 不参与输入区高度测量；输入框保持 `overflow: visible`，桌宠也不得遮挡编辑器、附件入口、
 模型选择或发送按钮。角色沿用资产自身的深海蓝、橙色与薄荷绿，不从主题语义色重新着色；
 按钮表面保持透明，只有焦点环使用现有主题 token。
 
-- **尺寸与响应式**：角色保持 512:442 的宽高比，宽度随输入框容器在 96–124px 之间连续
+- **尺寸与响应式**：角色按钮保持 512:442 的占位比例，宽度随输入框容器在 96–124px 之间连续
   缩放，水平锚点在 18–42px 之间连续移动；输入框容器宽度不超过 520px 时完全隐藏。
   这是容器规则，不是窗口断点；隐藏后输入与发送路径均保持可用。
 - **命中与无障碍**：整张角色图是原生按钮，支持指针、Enter 与 Space；键盘焦点始终可见。
-  可访问名称由品牌名与稳定状态组合，隐藏的 `aria-live` 文本同步“随时待命 / 正在处理任务 /
-  正在等您确认 / 任务遇到问题”。视觉状态同时暴露在 `data-desktop-pet` 上。
+  可访问名称由品牌名与当前反馈组合，隐藏的 `aria-live` 文本同步空闲、执行、待确认、失败、
+  完成坐姿以及抚摸/触动反馈。视觉状态同时暴露在 `data-desktop-pet` 上。
 - **稳定状态**：无会话及其他静止阶段为 `idle`；`queued`、`running` 为 `working`；
-  `needs-input` 为 `attention`；`error` 为 `error`。映射只在状态纯函数中维护，组件不得自行
-  推导第二套判据。
-- **瞬态状态**：仅当 `working → idle` 时播放一次 `celebrate`；点击或键盘激活进入
-  `greet`。两种动画结束后都回到当时的稳定状态，不能把瞬态写回会话阶段。
+  `needs-input` 为 `attention`；`error` 为 `error`；仅当 `working → idle` 时进入 `sitting`，
+  并保持坐姿直到下一次任务阶段变化。映射只在状态纯函数中维护，组件不得自行推导第二套判据。
+- **瞬态状态**：指针进入或移动进入 `petted`，随后在悬停期间保持 `curious`；点击或键盘
+  激活进入 `touched`。互动结束后回到当时的稳定状态，不能把瞬态写回会话阶段。
 - **运动语法**：`idle` 以 3.6s 轻呼吸，`working` 以 1.2s 低幅抬升与偏转，`attention`
-  以 0.9s 左右倾斜，`error` 以 0.42s 横向轻震两次；`celebrate` 为 0.68s 单次上抬，
-  `greet` 为 0.58s 单次挥动。悬停只做 2px 上移与 2° 轻转，不产生布局位移。
-  `prefers-reduced-motion: reduce` 下移除全部循环、位移、旋转与悬停变换，但保留稳定状态的
-  可访问名称与数据属性。
+  以 0.9s 左右倾斜，`error` 以 0.42s 横向轻震两次；`sitting` 为 0.48s 落座，
+  `petted` 为 0.44s 低头回应，`touched` 为 0.34s 轻压回弹。悬停关注使用低幅倾斜，不产生布局位移。
+  `prefers-reduced-motion: reduce` 下移除全部动画与变换，不以另一段位移或循环替代；状态仍由
+  当前栅格、可访问名称与 `data-desktop-pet` 表达。
 
-运行时角色栅格 `src/assets/xiaoda-pet.png` 源自
-`openspec/changes/topos-xiaoda-brand-pet/assets/xiaoda-pet-idle.png`，于 2026-09-23 等比缩放至
-512px 档；同目录的 `xiaoda-pet-turnaround.png` 与 `xiaoda-pet-motion.png` 分别保留角色造型
-和动作语言的已确认来源。
+两份运行时角色栅格各自保留可追溯来源：坐姿 `src/assets/xiaoda-pet.png`（512×442）源自
+`openspec/changes/topos-xiaoda-brand-pet/assets/xiaoda-pet-idle.png`（1326×1145），执行站姿
+`src/assets/xiaoda-pet-working.png`（512×512）源自同目录的 `xiaoda-pet-working.png`
+（1254×1254）；两者均于 2026-09-23 等比缩放。`xiaoda-pet-turnaround.png` 与
+`xiaoda-pet-motion.png` 分别保留角色造型和动作语言的已确认来源。
 
 ## 这套规范里真正起作用的三条
 

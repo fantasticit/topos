@@ -18,25 +18,34 @@ describe('桌面宠物状态', () => {
     expect(stableDesktopPetState(phase)).toBe(expected);
   });
 
-  it('工作结束时先庆祝，再回到待命', () => {
+  it('工作结束后坐下并保持坐姿', () => {
     const working = initialDesktopPetState('running');
-    const celebrating = reduceDesktopPetState(working, { type: 'phase-changed', phase: 'idle' });
+    const sitting = reduceDesktopPetState(working, { type: 'phase-changed', phase: 'idle' });
 
-    expect(celebrating).toEqual({ stable: 'idle', visual: 'celebrate' });
-    expect(reduceDesktopPetState(celebrating, { type: 'motion-finished' })).toEqual({
-      stable: 'idle',
-      visual: 'idle',
+    expect(sitting).toEqual({ stable: 'sitting', visual: 'sitting', hovering: false });
+    expect(reduceDesktopPetState(sitting, { type: 'motion-finished' })).toEqual({
+      stable: 'sitting',
+      visual: 'sitting',
+      hovering: false,
     });
   });
 
-  it('用户点击时打招呼，动作结束后恢复当前稳定状态', () => {
+  it('悬停可抚摸，点击可触动，离开后恢复当前稳定状态', () => {
     const attention = initialDesktopPetState('needs-input');
-    const greeting = reduceDesktopPetState(attention, { type: 'interacted' });
+    const petted = reduceDesktopPetState(attention, { type: 'hover-started' });
+    const touched = reduceDesktopPetState(petted, { type: 'touched' });
 
-    expect(greeting).toEqual({ stable: 'attention', visual: 'greet' });
-    expect(reduceDesktopPetState(greeting, { type: 'motion-finished' })).toEqual({
+    expect(petted).toEqual({ stable: 'attention', visual: 'petted', hovering: true });
+    expect(touched).toEqual({ stable: 'attention', visual: 'touched', hovering: true });
+    expect(reduceDesktopPetState(touched, { type: 'motion-finished' })).toEqual({
+      stable: 'attention',
+      visual: 'curious',
+      hovering: true,
+    });
+    expect(reduceDesktopPetState(touched, { type: 'hover-ended' })).toEqual({
       stable: 'attention',
       visual: 'attention',
+      hovering: false,
     });
   });
 
@@ -46,6 +55,7 @@ describe('桌面宠物状态', () => {
     expect(reduceDesktopPetState(working, { type: 'phase-changed', phase: 'error' })).toEqual({
       stable: 'error',
       visual: 'error',
+      hovering: false,
     });
   });
 });
