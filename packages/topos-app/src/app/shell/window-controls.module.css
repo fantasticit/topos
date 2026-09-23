@@ -17,8 +17,9 @@
   pointer-events: none;
 }
 
-/* 图片放大层尚在场（含退场动画）时，右上角由预览关闭钮接管。 */
-:global(html:has([data-image-lightbox]) [data-native-window-controls]) {
+/* 图片放大层或右侧工作区在场时，右上角由各自的关闭按钮接管。 */
+:global(html:has([data-image-lightbox]) [data-native-window-controls]),
+:global(html:has([data-preview-column]) [data-native-window-controls]) {
   visibility: hidden;
   pointer-events: none;
 }
