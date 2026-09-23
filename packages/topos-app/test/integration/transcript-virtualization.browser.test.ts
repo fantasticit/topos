@@ -43,9 +43,22 @@ it('长对话只挂载视口附近轮次，并可跳到未挂载锚点', async (
     expect(await page.locator('article[data-role]').count()).toBeLessThan(40);
     await page.getByText(/第 120 个回答/).waitFor({ state: 'visible' });
     expect(await pane.evaluate((node) => node.scrollHeight > node.clientHeight * 5)).toBe(true);
+    await expect
+      .poll(() =>
+        pane.evaluate((node) => Math.abs(node.scrollHeight - node.clientHeight - node.scrollTop)),
+      )
+      .toBeLessThan(3);
 
-    await page.getByRole('button', { name: /用户消息：第 1 个问题/ }).click();
-    await page.locator('article[data-outline-target="user-0"]').waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: /用户消息：第 61 个问题/ }).click();
+    const target = page.locator('article[data-outline-target="user-60"]');
+    await target.waitFor({ state: 'visible' });
+    await expect
+      .poll(async () => {
+        const paneBox = await pane.evaluate((node) => node.getBoundingClientRect());
+        const targetBox = await target.evaluate((node) => node.getBoundingClientRect());
+        return Math.abs(targetBox.top + targetBox.height / 2 - (paneBox.top + paneBox.height / 2));
+      })
+      .toBeLessThan(3);
     expect(await page.locator('article[data-role]').count()).toBeLessThan(40);
 
     await pane.evaluate((node) => {

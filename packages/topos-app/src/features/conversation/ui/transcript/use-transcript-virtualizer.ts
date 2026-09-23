@@ -9,6 +9,7 @@ import {
 
 const FALLBACK_VIEWPORT_HEIGHT = 800;
 const OVERSCAN_PX = 800;
+const POSITION_EPSILON_PX = 0.5;
 
 export type TranscriptVirtualItem = {
   readonly index: number;
@@ -65,12 +66,6 @@ function mountedTarget(pane: HTMLElement, key: string): HTMLElement | undefined 
   );
 }
 
-function centerTarget(target: HTMLElement): void {
-  if (typeof target.scrollIntoView === 'function') {
-    target.scrollIntoView({ block: 'center' });
-  }
-}
-
 function useVirtualViewport(totalSize: number, refs: VirtualRefs) {
   const [viewport, setViewport] = useState<Viewport>(() => ({
     height: FALLBACK_VIEWPORT_HEIGHT,
@@ -78,6 +73,7 @@ function useVirtualViewport(totalSize: number, refs: VirtualRefs) {
   }));
   refs.viewport.current = viewport;
   const initializedRef = useRef(false);
+  const previousTotalRef = useRef(totalSize);
   const canvasMargin = useCallback(() => {
     const pane = refs.pane.current;
     const canvas = refs.canvas.current;
@@ -126,16 +122,27 @@ function useVirtualViewport(totalSize: number, refs: VirtualRefs) {
 
   useLayoutEffect(() => {
     const pane = refs.pane.current;
-    if (pane === null || initializedRef.current) {
+    if (pane === null) {
+      return;
+    }
+    const height = pane.clientHeight || FALLBACK_VIEWPORT_HEIGHT;
+    const previousTotal = previousTotalRef.current;
+    const wasAtVirtualBottom =
+      refs.viewport.current.top + height >= previousTotal - POSITION_EPSILON_PX;
+    previousTotalRef.current = totalSize;
+    if (initializedRef.current && !wasAtVirtualBottom) {
       return;
     }
     initializedRef.current = true;
     pane.scrollTop = pane.scrollHeight;
-    const height = pane.clientHeight || FALLBACK_VIEWPORT_HEIGHT;
-    const next = { height, top: Math.max(0, totalSize - height) };
+    const measuredTop = Math.max(0, pane.scrollTop - canvasMargin());
+    const next = {
+      height,
+      top: pane.scrollHeight > height ? measuredTop : Math.max(0, totalSize - height),
+    };
     refs.viewport.current = next;
     setViewport(next);
-  }, [refs.pane, refs.viewport, totalSize]);
+  }, [canvasMargin, refs.pane, refs.viewport, totalSize]);
 
   return { canvasMargin, setViewport, viewport };
 }
@@ -230,18 +237,65 @@ function useVirtualNavigation(
   setViewport: (next: Viewport) => void,
 ) {
   const pendingRef = useRef<string | null>(null);
+  const settleFrameRef = useRef(0);
+  const setVirtualTop = useCallback(
+    (top: number) => {
+      const pane = refs.pane.current;
+      if (pane === null) {
+        return;
+      }
+      pane.scrollTop = canvasMargin() + Math.max(0, top);
+      const next = {
+        ...refs.viewport.current,
+        top: Math.max(0, pane.scrollTop - canvasMargin()),
+      };
+      refs.viewport.current = next;
+      setViewport(next);
+    },
+    [canvasMargin, refs.pane, refs.viewport, setViewport],
+  );
+  const centerMountedTarget = useCallback(
+    (key: string) => {
+      const pane = refs.pane.current;
+      if (pane === null) {
+        return false;
+      }
+      const target = mountedTarget(pane, key);
+      if (target === undefined) {
+        return false;
+      }
+      const paneBox = pane.getBoundingClientRect();
+      const targetBox = target.getBoundingClientRect();
+      const delta = targetBox.top + targetBox.height / 2 - (paneBox.top + paneBox.height / 2);
+      if (Math.abs(delta) > POSITION_EPSILON_PX) {
+        setVirtualTop(refs.viewport.current.top + delta);
+      }
+      return true;
+    },
+    [refs.pane, refs.viewport, setVirtualTop],
+  );
   useLayoutEffect(() => {
     const key = pendingRef.current;
-    const pane = refs.pane.current;
-    if (key === null || pane === null) {
-      return;
+    if (key === null || !centerMountedTarget(key)) {
+      return undefined;
     }
-    const target = mountedTarget(pane, key);
-    if (target !== undefined) {
-      centerTarget(target);
-      pendingRef.current = null;
+    if (settleFrameRef.current !== 0) {
+      cancelAnimationFrame(settleFrameRef.current);
     }
-  }, [refs.pane, visibleItems]);
+    settleFrameRef.current = requestAnimationFrame(() => {
+      if (pendingRef.current === key) {
+        centerMountedTarget(key);
+        pendingRef.current = null;
+      }
+      settleFrameRef.current = 0;
+    });
+    return () => {
+      if (settleFrameRef.current !== 0) {
+        cancelAnimationFrame(settleFrameRef.current);
+        settleFrameRef.current = 0;
+      }
+    };
+  }, [centerMountedTarget, visibleItems]);
   return useCallback(
     (key: string) => {
       const pane = refs.pane.current;
@@ -249,19 +303,11 @@ function useVirtualNavigation(
       if (pane === null || item === undefined) {
         return;
       }
-      const target = mountedTarget(pane, key);
-      if (target !== undefined) {
-        centerTarget(target);
-        return;
-      }
       pendingRef.current = key;
       const top = Math.max(0, item.start - refs.viewport.current.height / 2 + item.size / 2);
-      pane.scrollTop = canvasMargin() + top;
-      const next = { ...refs.viewport.current, top };
-      refs.viewport.current = next;
-      setViewport(next);
+      setVirtualTop(top);
     },
-    [canvasMargin, keys, refs.layout, refs.pane, refs.viewport, setViewport],
+    [keys, refs.layout, refs.pane, refs.viewport, setVirtualTop],
   );
 }
 
