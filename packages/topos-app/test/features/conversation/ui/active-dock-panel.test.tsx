@@ -13,6 +13,7 @@ import { type GuiRow } from '@/features/conversation/model/transcript/transcript
 import { ActiveDock } from '@/features/conversation/ui/activity/ActiveDock.js';
 import { assigneeToneOf } from '@/shared/lib/agent-identity.js';
 import { processState } from '@/shared/lib/process-names.js';
+import type { WorkItemView } from '@topos/core/protocol';
 
 const WIDE_VIEWPORT = 1600;
 const NARROW_VIEWPORT = 800;
@@ -240,6 +241,40 @@ describe('活跃条目浮坞：布局与折叠', () => {
 
     expect(document.querySelector('[data-active-dock-list]')).not.toBeNull();
     expect(document.querySelector('[data-active-dock-badge]')).toBeNull();
+  });
+});
+
+describe('活动面板嵌入任务监控', () => {
+  it('内嵌形态不重复渲染悬浮面板的标题行', () => {
+    render(<ActiveDock rows={[runningTask]} embedded />);
+    expect(document.querySelector('[data-active-dock-head]')).toBeNull();
+    expect(document.querySelector('[data-dock-heading]')).toBeNull();
+    expect(document.querySelector('[data-active-dock-list]')).not.toBeNull();
+  });
+
+  it('内嵌形态仍显示工作项树的真实总进度', () => {
+    const tree: readonly WorkItemView[] = [
+      {
+        id: 't1',
+        title: '注册插件',
+        status: 'in_progress',
+        scope: 'session',
+        assignee: 'self',
+      },
+      {
+        id: 'work-2',
+        title: '检查文档',
+        status: 'done',
+        scope: 'workspace',
+        assignee: 'self',
+        parentId: 't1',
+      },
+    ];
+    render(<ActiveDock rows={[{ ...runningTask, id: 'task-t1' }]} tree={tree} embedded />);
+    const progress = document.querySelector('[data-dock-progress]');
+    expect(document.querySelector('[data-active-dock-head]')).not.toBeNull();
+    expect(progress?.getAttribute('data-progress-done')).toBe('1');
+    expect(progress?.getAttribute('data-progress-total')).toBe('2');
   });
 });
 

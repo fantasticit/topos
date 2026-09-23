@@ -1,10 +1,10 @@
 # 任务
 
 - [x] v7 UX 初稿及 spec 已就绪：统一任务标题到首卡的间距，内嵌态不保留空标题行和空分隔线。
-- [ ] v7 Red：覆盖无总进度时不渲染冗余面板抬头，有总进度时仍保留进度内容。
-- [ ] v7 Green / Refactor：从 `ActiveDock` 渲染源头区分悬浮与内嵌抬头。
-- [ ] v7 Wire：真浏览器对照任务、产出模块节奏，并复核宽窄窗口。
-- [ ] v7 对照验收与变异检验。
+- [x] v7 Red：覆盖无总进度时不渲染冗余面板抬头，有总进度时仍保留进度内容；实现前重复标题用例变红。
+- [x] v7 Green / Refactor：从 `ActiveDock` 渲染源头区分悬浮与内嵌抬头。
+- [x] v7 Wire：真浏览器测得宽窄窗口标题到首卡均为 9px，冗余标题节点均为 0。
+- [x] v7 对照验收与变异检验：强制恢复空抬头后新目标用例 1 条变红；源码哈希逐字节还原后完整回归通过。
 
 - [x] v6 UX 初稿及 spec 已就绪：移除三类活动悬浮入口；当前活动与团队活动归任务监控；Agent 活动按当前会话记录动态注册为独立标签。
 - [x] v6 Red：覆盖对话区不再注入悬浮入口、Agent 标签有数据才出现、标签消失后回退以及 Agent 列表侧栏内嵌；实现前 Agent 标签与内嵌列表用例变红。
@@ -42,6 +42,9 @@
 
 ## 验证记录
 
+- v7 `pnpm --filter @topos/app test`：597 个测试文件、4034 条用例通过。
+- v7 `pnpm --filter @topos/app test:browser`：19 个测试文件、75 条浏览器用例通过。
+- v7 `pnpm --filter @topos/app typecheck`、`lint`、Prettier 检查与生产构建：通过。
 - v6 `pnpm --filter @topos/app test`：597 个测试文件、4032 条用例通过。
 - v6 `pnpm --filter @topos/app test:browser`：19 个测试文件、75 条浏览器用例通过。
 - v6 `pnpm --filter @topos/app typecheck`、`lint`、Prettier 检查与生产构建：通过。

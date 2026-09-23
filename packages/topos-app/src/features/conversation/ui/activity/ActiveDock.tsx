@@ -453,35 +453,37 @@ function GenericDock(props: {
 
   return (
     <aside className={styles.panel ?? ''} data-active-dock="">
-      <div className={styles.panelHead ?? ''}>
-        <div className={styles.panelTitleRow ?? ''}>
-          <span className={styles.panelTitle ?? ''} data-dock-heading="">
-            {DOCK_HEADING}
-          </span>
+      {!props.embedded || view.progress.total > 0 ? (
+        <div className={styles.panelHead ?? ''} data-active-dock-head="">
           {props.embedded ? null : (
-            <div className={styles.panelActions ?? ''}>
-              <Button
-                type="text"
-                shape="circle"
-                className={styles.collapseButton ?? ''}
-                data-active-dock-collapse=""
-                aria-label={`收起${DOCK_PANEL_NAME}`}
-                icon={<CaretRight size={14} />}
-                onClick={() => {
-                  if (narrow) {
-                    setExpanded(false);
-                    return;
-                  }
-                  setWideCollapsed(true);
-                }}
-              />
+            <div className={styles.panelTitleRow ?? ''}>
+              <span className={styles.panelTitle ?? ''} data-dock-heading="">
+                {DOCK_HEADING}
+              </span>
+              <div className={styles.panelActions ?? ''}>
+                <Button
+                  type="text"
+                  shape="circle"
+                  className={styles.collapseButton ?? ''}
+                  data-active-dock-collapse=""
+                  aria-label={`收起${DOCK_PANEL_NAME}`}
+                  icon={<CaretRight size={14} />}
+                  onClick={() => {
+                    if (narrow) {
+                      setExpanded(false);
+                      return;
+                    }
+                    setWideCollapsed(true);
+                  }}
+                />
+              </div>
             </div>
           )}
+          {view.progress.total === 0 ? null : (
+            <DockProgressBar done={view.progress.done} total={view.progress.total} />
+          )}
         </div>
-        {view.progress.total === 0 ? null : (
-          <DockProgressBar done={view.progress.done} total={view.progress.total} />
-        )}
-      </div>
+      ) : null}
       <ul className={styles.list ?? ''} data-active-dock-list="">
         {items.map((item) => (
           <DockRow
