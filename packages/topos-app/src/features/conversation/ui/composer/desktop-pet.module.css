@@ -13,6 +13,7 @@
   cursor: grab;
   isolation: isolate;
   translate: var(--pet-drag-x, 0) var(--pet-drag-y, 0);
+  scale: var(--pet-scale, 1);
   transform-origin: 50% 82%;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;

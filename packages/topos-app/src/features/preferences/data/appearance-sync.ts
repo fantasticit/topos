@@ -118,6 +118,9 @@ export async function adoptAppearance(
   if (settings.petVisible !== undefined) {
     dispatch({ type: 'pet-visibility', visible: settings.petVisible });
   }
+  if (settings.petScale !== undefined) {
+    dispatch({ type: 'pet-scale', scale: settings.petScale });
+  }
   return { listed: skins.map((entry) => entry.id) };
 }
 
@@ -136,7 +139,14 @@ export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapsh
     fontSmoothing: state.fontSmoothing,
     petVisible: state.petVisible,
     selectedPetId: state.selectedPetId,
+    petScale: state.petScale,
   });
+}
+
+function petScalePatch(value: unknown): Pick<StoredAppearance, 'petScale'> {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0.7 && value <= 1.4
+    ? { petScale: value }
+    : {};
 }
 
 function asSettings(value: unknown): StoredAppearance {
@@ -159,6 +169,7 @@ function asSettings(value: unknown): StoredAppearance {
     ...(typeof row.fontSmoothing === 'boolean' ? { fontSmoothing: row.fontSmoothing } : {}),
     ...(typeof row.petVisible === 'boolean' ? { petVisible: row.petVisible } : {}),
     ...(typeof row.selectedPetId === 'string' ? { selectedPetId: row.selectedPetId } : {}),
+    ...petScalePatch(row.petScale),
   };
 }
 

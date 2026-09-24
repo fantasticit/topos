@@ -12,6 +12,7 @@ export interface StandalonePetSyncPort {
 export interface StandalonePetSyncSnapshot {
   readonly visible: boolean;
   readonly selectedPetId: string;
+  readonly petScale: number;
   readonly phase: UiSession['phase'] | undefined;
   readonly pet?: InstalledDesktopPet | undefined;
 }
@@ -19,6 +20,7 @@ export interface StandalonePetSyncSnapshot {
 export function useStandalonePetSync(
   visible: boolean,
   selectedPetId: string,
+  petScale: number,
   pets: readonly InstalledDesktopPet[],
   phase?: UiSession['phase'],
   port?: StandalonePetSyncPort,
@@ -47,6 +49,7 @@ export function useStandalonePetSync(
     const snapshot: StandalonePetSyncSnapshot = {
       visible,
       selectedPetId,
+      petScale,
       phase,
       ...(pet === undefined ? {} : { pet }),
     };
@@ -56,7 +59,7 @@ export function useStandalonePetSync(
       // 无存储权限时仍用 BroadcastChannel 完成这一轮实时同步。
     }
     channel.current?.postMessage(snapshot);
-  }, [pet, phase, port, selectedPetId, visible]);
+  }, [pet, petScale, phase, port, selectedPetId, visible]);
 
   useEffect(() => {
     if (port !== undefined) {

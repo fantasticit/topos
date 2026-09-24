@@ -1,4 +1,4 @@
-import { Button, Switch } from 'antd';
+import { Button, Slider, Switch } from 'antd';
 import { Sparkle } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
@@ -15,6 +15,7 @@ export function PetCenter(props: {
   readonly visible: boolean;
   readonly pets: readonly InstalledDesktopPet[];
   readonly selectedPetId: string;
+  readonly scale: number;
   readonly renderPreview?: ((pet: DesktopPetChoice) => ReactNode) | undefined;
   readonly dispatch: (
     action:
@@ -50,6 +51,24 @@ export function PetCenter(props: {
           data-pet-visible=""
           onChange={(visible) => props.dispatch({ type: 'pet-visibility', visible })}
         />
+      </section>
+      <section className={styles.sizeControl} aria-label="桌宠大小设置">
+        <div className={styles.sizeCopy}>
+          <strong>桌宠大小</strong>
+          <span>调整输入框旁与独立窗口中的宠物尺寸</span>
+        </div>
+        <div className={styles.sliderWrap} data-pet-scale="">
+          <Slider
+            min={70}
+            max={140}
+            step={10}
+            value={Math.round(props.scale * 100)}
+            ariaLabelForHandle="桌宠大小"
+            tooltip={{ formatter: (value) => `${value ?? 100}%` }}
+            onChange={(value) => props.dispatch({ type: 'pet-scale', scale: value / 100 })}
+          />
+          <span className={styles.scaleValue}>{Math.round(props.scale * 100)}%</span>
+        </div>
       </section>
       <section
         className={styles.preview}

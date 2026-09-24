@@ -69,6 +69,7 @@ describe('桌面端设置', () => {
         font: 'Menlo, monospace',
         typeSize: 12,
         petVisible: false,
+        petScale: 0.8,
       });
       const again = new ToposHost({ home, homedir: home, env: {} });
       try {
@@ -79,9 +80,10 @@ describe('桌面端设置', () => {
           settings.appearance?.skinId,
           settings.appearance?.scheme,
           settings.appearance?.petVisible,
+          settings.appearance?.petScale,
           skins[0]?.id,
           skins[0]?.hero?.startsWith('data:image/'),
-        ]).toEqual(['ws-b', 'user-aa', 'dark', false, 'user-aa', true]);
+        ]).toEqual(['ws-b', 'user-aa', 'dark', false, 0.8, 'user-aa', true]);
       } finally {
         again.dispose();
       }

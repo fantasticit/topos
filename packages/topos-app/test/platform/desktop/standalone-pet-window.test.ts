@@ -12,6 +12,7 @@ import {
 const SNAPSHOT: StandalonePetSnapshot = {
   visible: true,
   selectedPetId: 'xiaoda-v1',
+  petScale: 0.8,
   phase: 'running',
 };
 
@@ -30,6 +31,7 @@ describe('独立桌宠窗口桥', () => {
     expect(readStandalonePetSnapshot({ getItem: () => '{"visible":"yes"}' })).toEqual({
       visible: true,
       selectedPetId: 'xiaoda-v1',
+      petScale: 1,
       phase: 'idle',
     });
   });

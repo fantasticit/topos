@@ -23,6 +23,7 @@ export function useCurrentSession(
   useStandalonePetSync(
     state.petVisible,
     state.selectedPetId,
+    state.petScale,
     state.pets,
     current?.phase,
     standalonePetPort,

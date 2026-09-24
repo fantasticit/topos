@@ -369,6 +369,7 @@ describe('把外观推回宿主', () => {
         scheme: 'dark',
         petVisible: true,
         selectedPetId: 'xiaoda-v1',
+        petScale: 1,
         font: 'system-ui',
         typeSize: 15,
         skin: {

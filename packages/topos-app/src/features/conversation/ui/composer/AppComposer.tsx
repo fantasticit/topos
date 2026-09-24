@@ -326,9 +326,14 @@ function DesktopPetSlot(props: {
   readonly phase: UiSession['phase'] | undefined;
   readonly busy: boolean | undefined;
   readonly pet: DesktopPetChoice | undefined;
+  readonly scale: number | undefined;
 }) {
   return props.visible === false ? null : (
-    <DesktopPet phase={desktopPetPhase(props.phase, props.busy)} pet={props.pet} />
+    <DesktopPet
+      phase={desktopPetPhase(props.phase, props.busy)}
+      pet={props.pet}
+      scale={props.scale}
+    />
   );
 }
 
@@ -396,6 +401,7 @@ export function AppComposer(props: {
   /** 设置里可以把桌宠完全收起；缺省显示以兼容独立使用输入框的页面。 */
   petVisible?: boolean | undefined;
   pet?: DesktopPetChoice | undefined;
+  petScale?: number | undefined;
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
   /**
@@ -880,6 +886,7 @@ export function AppComposer(props: {
             phase={props.petPhase}
             busy={props.busy}
             pet={props.pet}
+            scale={props.petScale}
           />
           <div data-glass-layer="content">
             <div className={styles.body} data-composer-body="true">
@@ -1111,6 +1118,7 @@ function AnsweringComposer(props: {
   petPhase?: UiSession['phase'] | undefined;
   petVisible?: boolean | undefined;
   pet?: DesktopPetChoice | undefined;
+  petScale?: number | undefined;
   onStop: () => void;
   onAnswer?: (payload: RequestAnswer) => void;
   onSelectWorkspace?: (workspaceId: string) => void;
@@ -1140,6 +1148,7 @@ function AnsweringComposer(props: {
           phase={props.petPhase}
           busy={props.busy}
           pet={props.pet}
+          scale={props.petScale}
         />
         <div data-glass-layer="content">
           <div className={styles.body}>
@@ -1224,6 +1233,7 @@ function answering(
     petPhase?: UiSession['phase'] | undefined;
     petVisible?: boolean | undefined;
     pet?: DesktopPetChoice | undefined;
+    petScale?: number | undefined;
     onStop?: () => void;
     onAnswer?: (payload: RequestAnswer) => void;
     onSelectWorkspace?: (workspaceId: string) => void;
@@ -1251,6 +1261,7 @@ function answering(
       {...(props.petPhase === undefined ? {} : { petPhase: props.petPhase })}
       {...(props.petVisible === undefined ? {} : { petVisible: props.petVisible })}
       {...(props.pet === undefined ? {} : { pet: props.pet })}
+      {...(props.petScale === undefined ? {} : { petScale: props.petScale })}
       onStop={() => {
         props.onStop?.();
       }}

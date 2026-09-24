@@ -185,6 +185,7 @@ function appearanceFallbacks(props: {
 function petPane(
   visible: boolean | undefined,
   selectedPetId: string | undefined,
+  petScale: number | undefined,
   pets: readonly InstalledDesktopPet[] | undefined,
   dispatch: (action: AppAction) => void,
 ) {
@@ -192,8 +193,9 @@ function petPane(
     <PetCenter
       visible={visible ?? true}
       selectedPetId={selectedPetId ?? 'xiaoda-v1'}
+      scale={petScale ?? 1}
       pets={pets ?? []}
-      renderPreview={(pet) => <DesktopPet phase="idle" preview pet={pet} />}
+      renderPreview={(pet) => <DesktopPet phase="idle" preview pet={pet} scale={petScale ?? 1} />}
       dispatch={dispatch}
     />
   );
@@ -213,6 +215,7 @@ export function AppSettings(props: {
   fontSmoothing?: Appearance['fontSmoothing'];
   petVisible?: boolean;
   selectedPetId?: string;
+  petScale?: number;
   pets?: readonly InstalledDesktopPet[];
   skin?: SkinManifest;
   skins?: readonly SkinManifest[];
@@ -371,7 +374,13 @@ export function AppSettings(props: {
               />
             ) : null}
             {pane === 'pet'
-              ? petPane(props.petVisible, props.selectedPetId, props.pets, props.dispatch)
+              ? petPane(
+                  props.petVisible,
+                  props.selectedPetId,
+                  props.petScale,
+                  props.pets,
+                  props.dispatch,
+                )
               : null}
             {pane === 'model' ? (
               <ModelCenter

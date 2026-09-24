@@ -38,6 +38,7 @@ interface SnapshotStorage extends SnapshotStorageReader {
 export interface StandalonePetSnapshot {
   readonly visible: boolean;
   readonly selectedPetId: string;
+  readonly petScale: number;
   readonly phase: StandalonePetPhase | undefined;
   readonly pet?: StandalonePetAsset | undefined;
 }
@@ -48,6 +49,7 @@ export const STANDALONE_PET_STORAGE_KEY = 'topos.desktop-pet.snapshot.v1';
 const FALLBACK_SNAPSHOT: StandalonePetSnapshot = {
   visible: true,
   selectedPetId: 'xiaoda-v1',
+  petScale: 1,
   phase: 'idle',
 };
 
@@ -70,6 +72,13 @@ export function readStandalonePetSnapshot(storage: SnapshotStorageReader): Stand
     return {
       visible: row.visible,
       selectedPetId: row.selectedPetId,
+      petScale:
+        typeof row.petScale === 'number' &&
+        Number.isFinite(row.petScale) &&
+        row.petScale >= 0.7 &&
+        row.petScale <= 1.4
+          ? row.petScale
+          : 1,
       phase:
         typeof row.phase === 'string' && PHASES.has(row.phase)
           ? (row.phase as StandalonePetPhase)

@@ -12,6 +12,7 @@ const TOOLBAR_TIMEOUT_MS = 4_000;
 export interface StandaloneDesktopPetSnapshot {
   readonly visible: boolean;
   readonly selectedPetId: string;
+  readonly petScale: number;
   readonly phase: 'idle' | 'queued' | 'running' | 'needs-input' | 'error' | undefined;
   readonly pet?: InstalledDesktopPet | undefined;
 }
@@ -93,6 +94,7 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
           <DesktopPet
             phase={snapshot.phase}
             pet={pet}
+            scale={snapshot.petScale}
             standalone
             onWindowDrag={props.onWindowDrag}
           />

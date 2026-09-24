@@ -18,6 +18,7 @@ const assets: readonly LaunchpadAsset[] = [
 describe('外观状态', () => {
   it('桌宠默认显示，可以关闭，并从宿主配置恢复', () => {
     expect(initialState().petVisible).toBe(true);
+    expect(initialState().petScale).toBe(1);
 
     const hidden = reduceApp(initialState(), { type: 'pet-visibility', visible: false });
     expect(hidden.petVisible).toBe(false);
@@ -28,6 +29,9 @@ describe('外观状态', () => {
       appearance: { petVisible: false },
     });
     expect(restored.petVisible).toBe(false);
+
+    const resized = reduceApp(initialState(), { type: 'pet-scale', scale: 0.8 });
+    expect(resized.petScale).toBe(0.8);
   });
 
   it('补丁只改给的字段，其余保持缺省', () => {

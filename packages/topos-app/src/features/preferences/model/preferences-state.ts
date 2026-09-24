@@ -9,6 +9,8 @@ export interface AppearanceSnapshot extends Appearance {
   /** 输入框旁是否显示小搭桌宠。与外观一起持久化，但不参与主题绘制。 */
   readonly petVisible: boolean;
   readonly selectedPetId: string;
+  /** 桌宠相对标准尺寸的倍率。 */
+  readonly petScale: number;
 }
 
 /**
@@ -29,6 +31,7 @@ export interface StoredAppearance {
   readonly fontSmoothing?: boolean;
   readonly petVisible?: boolean;
   readonly selectedPetId?: string;
+  readonly petScale?: number;
 }
 
 export type PreferenceAction =
@@ -36,6 +39,7 @@ export type PreferenceAction =
   | { readonly type: 'appearance'; readonly appearance: Partial<Appearance> }
   | { readonly type: 'pet-visibility'; readonly visible: boolean }
   | { readonly type: 'pet-selection'; readonly id: string }
+  | { readonly type: 'pet-scale'; readonly scale: number }
   | { readonly type: 'pets'; readonly pets: readonly InstalledDesktopPet[] }
   | { readonly type: 'skin'; readonly skin: SkinManifest }
   | { readonly type: 'skins'; readonly skins: readonly SkinManifest[] }

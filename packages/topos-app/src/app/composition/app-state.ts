@@ -32,6 +32,7 @@ export interface AppState {
   readonly fontSmoothing: Appearance['fontSmoothing'];
   readonly petVisible: boolean;
   readonly selectedPetId: string;
+  readonly petScale: number;
   readonly pets: readonly InstalledDesktopPet[];
   readonly skin: SkinManifest;
   readonly skins: readonly SkinManifest[];
@@ -97,6 +98,7 @@ export function initialState(): AppState {
     fontSmoothing: DEFAULT_APPEARANCE.fontSmoothing,
     petVisible: true,
     selectedPetId: 'xiaoda-v1',
+    petScale: 1,
     pets: [],
     skin: NATIVE_SKIN,
     skins: [],
@@ -126,6 +128,7 @@ export function initialState(): AppState {
 export function desktopPetPropsOf(state: AppState) {
   return {
     petVisible: state.petVisible,
+    petScale: state.petScale,
     pet: state.pets.find((pet) => pet.id === state.selectedPetId),
   };
 }
@@ -278,6 +281,10 @@ function reducePetPreferences(state: AppState, action: AppAction): AppState | un
   }
   if (action.type === 'pet-selection') {
     return { ...state, selectedPetId: action.id };
+  }
+  if (action.type === 'pet-scale') {
+    const petScale = Number.isFinite(action.scale) ? Math.max(0.7, Math.min(1.4, action.scale)) : 1;
+    return { ...state, petScale };
   }
   return action.type === 'pets' ? { ...state, pets: action.pets } : undefined;
 }
@@ -449,6 +456,7 @@ function hydrateAppearance(
     fontSmoothing: appearance.fontSmoothing ?? state.fontSmoothing,
     petVisible: appearance.petVisible ?? state.petVisible,
     selectedPetId: appearance.selectedPetId ?? state.selectedPetId,
+    petScale: appearance.petScale ?? state.petScale,
   };
 }
 

@@ -31,6 +31,10 @@ describe('桌面宠物设置', () => {
 
     fireEvent.click(control);
     expect(actions.at(-1)).toEqual({ type: 'pet-visibility', visible: false });
+
+    const size = document.querySelector('[aria-label="桌宠大小"]') as HTMLElement;
+    fireEvent.keyDown(size, { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37, which: 37 });
+    expect(actions).toContainEqual({ type: 'pet-scale', scale: 0.9 });
   });
 
   it('展示多只宠物、切换选择并能把 AI 创建技能送进输入框', () => {

@@ -139,6 +139,50 @@
   background: hsl(var(--card));
 }
 
+.sizeControl {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(240px, 42%);
+  align-items: center;
+  gap: 28px;
+  padding: 16px 20px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.sizeCopy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sizeCopy strong {
+  font-size: var(--fs-sm);
+}
+
+.sizeCopy span,
+.scaleValue {
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-xs);
+}
+
+.sliderWrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 12px;
+}
+
+.sliderWrap :global(.ant-slider) {
+  margin: 8px 5px;
+}
+
+.scaleValue {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .copy {
   display: flex;
   flex-direction: column;
@@ -207,9 +251,15 @@
 
 @media (max-width: 640px) {
   .intro,
+  .sizeControl,
   .caption {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .sizeControl {
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
 
   .preview {

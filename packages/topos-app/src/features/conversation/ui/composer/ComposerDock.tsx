@@ -58,6 +58,7 @@ export interface ComposerDockProps {
   readonly current: UiSession | undefined;
   readonly petVisible?: boolean | undefined;
   readonly pet?: DesktopPetChoice | undefined;
+  readonly petScale?: number | undefined;
   readonly actions?: ComposerUploads<File> | undefined;
   readonly lastError: string;
   readonly submitError?: SubmitErrorProps | undefined;
@@ -215,6 +216,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         {...(props.current === undefined ? {} : { petPhase: props.current.phase })}
         {...(props.petVisible === undefined ? {} : { petVisible: props.petVisible })}
         {...(props.pet === undefined ? {} : { pet: props.pet })}
+        {...(props.petScale === undefined ? {} : { petScale: props.petScale })}
         contextUsageRevision={contextUsageRevisionOf(props.current?.phase)}
         onStop={props.onStop}
         onSelectWorkspace={props.onSelectWorkspace}
