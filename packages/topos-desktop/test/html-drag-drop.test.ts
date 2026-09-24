@@ -9,6 +9,6 @@ const conf = JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'
 
 describe('网页拖拽由界面处理', () => {
   it('关闭壳对系统拖放的接管，让队列排序与输入框文件拖放收到 HTML 事件', () => {
-    expect(conf.app?.windows?.map((window) => window.dragDropEnabled)).toEqual([false]);
+    expect(conf.app?.windows?.map((window) => window.dragDropEnabled)).toEqual([false, false]);
   });
 });

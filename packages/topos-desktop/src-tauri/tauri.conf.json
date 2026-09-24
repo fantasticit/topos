@@ -35,6 +35,7 @@
         "minHeight": 292,
         "maxWidth": 248,
         "maxHeight": 292,
+        "dragDropEnabled": false,
         "resizable": false,
         "decorations": false,
         "transparent": true,
