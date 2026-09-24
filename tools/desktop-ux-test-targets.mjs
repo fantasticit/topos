@@ -1,5 +1,13 @@
 /** 桌面入口与弹窗的真实浏览器回归。 */
 export const DESKTOP_UX_TEST_TARGETS = [
+  /*
+   * 桌宠组件用例既逐项驱动动画与缩放行为，也直接读取 CSS 守住独立窗口的光效安全区。
+   * 两个文件必须共用这份精确范围，否则纯样式边界回归会被误判为只能跑界面整包。
+   */
+  ...[
+    'packages/topos-app/src/features/conversation/ui/composer/DesktopPet.tsx',
+    'packages/topos-app/src/features/conversation/ui/composer/desktop-pet.module.css',
+  ].map((file) => [file, ['test/features/conversation/ui/composer/desktop-pet.test.tsx']]),
   [
     'packages/topos-app/src/shared/theme/native-chrome.css',
     [
