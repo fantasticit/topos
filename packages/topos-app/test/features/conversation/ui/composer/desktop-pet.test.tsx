@@ -249,6 +249,7 @@ describe('输入框上的小搭桌宠', () => {
     const sprite = () => pet.querySelector('[data-pet-frame-index]') as HTMLElement;
 
     expect(sprite().getAttribute('data-pet-frame-count')).toBe('6');
+    expect(sprite().style.backgroundSize).toBe('calc(800% + 8px) calc(1100% + 11px)');
     act(() => vi.advanceTimersByTime(260 * 5));
     expect(sprite().getAttribute('data-pet-frame-index')).toBe('5');
     expect(sprite().style.backgroundPosition.split(' ')[0]).toBe(`${String((5 / 7) * 100)}%`);

@@ -399,7 +399,11 @@ export function DesktopPet(props: {
               data-pet-frame-count={spriteFrameCount}
               style={{
                 backgroundImage: `url(${pet.spritesheet})`,
-                backgroundSize: `${String(pet.columns * 100)}% ${String(pet.rows * 100)}%`,
+                /*
+                 * 每格向图集内部多取 1px，裁掉 WebP 缩放时会混入的相邻透明格暗色 RGB。
+                 * 百分比定位仍把首尾格钉在两端，因此不会改变动作帧的注册位置。
+                 */
+                backgroundSize: `calc(${String(pet.columns * 100)}% + ${String(pet.columns)}px) calc(${String(pet.rows * 100)}% + ${String(pet.rows)}px)`,
                 backgroundPosition: `${String((workingFrameIndex / (pet.columns - 1)) * 100)}% ${String((spriteRow / (pet.rows - 1)) * 100)}%`,
               }}
               onAnimationEnd={() => {
