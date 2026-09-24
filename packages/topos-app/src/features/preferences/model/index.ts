@@ -10,10 +10,14 @@ export {
 } from '@/features/preferences/model/composer-shortcut.js';
 export { type PreferenceAction } from '@/features/preferences/model/preferences-state.js';
 export {
+  BUILT_IN_ANIMATED_PETS,
   DEFAULT_DESKTOP_PET,
   DESKTOP_PETS,
   DESKTOP_PET_V1,
+  desktopPetById,
+  desktopPetChoices,
   isInstalledDesktopPet,
+  type AnimatedDesktopPet,
   type DesktopPetChoice,
   type InstalledDesktopPet,
 } from '@/features/preferences/model/desktop-pet-catalog.js';

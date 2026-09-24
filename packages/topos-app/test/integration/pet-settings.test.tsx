@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { AppSettings } from '@/app/composition/AppSettings.js';
 import { initialState, type AppAction } from '@/app/composition/app-state.js';
+import { DESKTOP_PETS } from '@/features/preferences/model/desktop-pet-catalog.js';
 
 afterEach(cleanup);
 
@@ -35,6 +36,30 @@ describe('桌面宠物设置', () => {
     const size = document.querySelector('[aria-label="桌宠大小"]') as HTMLElement;
     fireEvent.keyDown(size, { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37, which: 37 });
     expect(actions).toContainEqual({ type: 'pet-scale', scale: 0.9 });
+  });
+
+  it('用户目录为空时仍列出全部内置宠物并可切换', () => {
+    const actions: AppAction[] = [];
+    render(
+      <AppSettings
+        scheme={initialState().scheme}
+        petVisible
+        pets={[]}
+        dispatch={(action) => actions.push(action)}
+      />,
+    );
+
+    fireEvent.click(document.querySelector('[data-settings-pane="pet"]') as Element);
+
+    const library = document.querySelector('[data-pet-library]') as Element;
+    expect(
+      Array.from(library.querySelectorAll('[data-pet-id]'), (entry) =>
+        entry.getAttribute('data-pet-id'),
+      ),
+    ).toEqual(DESKTOP_PETS.map((pet) => pet.id));
+
+    fireEvent.click(document.querySelector('[data-pet-id="mai-senpai"]') as Element);
+    expect(actions).toContainEqual({ type: 'pet-selection', id: 'mai-senpai' });
   });
 
   it('展示多只宠物、切换选择并能把 AI 创建技能送进输入框', () => {

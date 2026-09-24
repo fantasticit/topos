@@ -2,7 +2,7 @@ import { firstPaintScheme } from '@/app/bootstrap/first-paint.js';
 import { withoutRequest, type UiSession } from '@/features/conversation/model/index.js';
 import { loadAppShortcuts } from '@/features/preferences/data/index.js';
 import type { PreferenceAction } from '@/features/preferences/model/index.js';
-import type { InstalledDesktopPet } from '@/features/preferences/model/index.js';
+import { desktopPetById, type InstalledDesktopPet } from '@/features/preferences/model/index.js';
 import {
   DEFAULT_COMPOSER_SEND_SHORTCUT,
   type AppShortcuts,
@@ -129,7 +129,7 @@ export function desktopPetPropsOf(state: AppState, inlinePetVisible = true) {
   return {
     petVisible: state.petVisible && inlinePetVisible,
     petScale: state.petScale,
-    pet: state.pets.find((pet) => pet.id === state.selectedPetId),
+    pet: desktopPetById(state.selectedPetId, state.pets),
   };
 }
 
