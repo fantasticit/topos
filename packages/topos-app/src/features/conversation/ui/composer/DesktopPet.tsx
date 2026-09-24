@@ -53,9 +53,9 @@ const WORKING_FRAMES = [
 ] as const;
 
 const WORKING_FRAME_DURATION = {
-  working: 200,
-  'belly-bounce': 150,
-  dash: 120,
+  working: 260,
+  'belly-bounce': 230,
+  dash: 200,
 } as const;
 
 const TASK_PARTICLES = [
@@ -89,6 +89,12 @@ interface PetDrag {
   dragging: boolean;
 }
 
+interface QueuedPetInteraction {
+  readonly interaction: DesktopPetInteractionState;
+  readonly hovering: boolean;
+  readonly touch: { readonly x: number; readonly y: number } | null;
+}
+
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.max(minimum, Math.min(maximum, value));
 }
@@ -114,26 +120,64 @@ function touchPointAt(button: HTMLElement, clientX: number, clientY: number) {
   const rect = button.getBoundingClientRect();
   const x = rect.width > 0 ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0.5;
   const y = rect.height > 0 ? Math.min(1, Math.max(0, (clientY - rect.top) / rect.height)) : 0.55;
+  return { x, y };
+}
+
+function applyTouchPoint(button: HTMLElement, touch: { readonly x: number; readonly y: number }) {
+  const { x, y } = touch;
   button.style.setProperty('--pet-touch-x', `${Math.round(x * 100)}%`);
   button.style.setProperty('--pet-touch-y', `${Math.round(y * 100)}%`);
-  return { x, y };
 }
 
 function interactionAt(button: HTMLElement, clientX: number, clientY: number) {
   const { x, y } = touchPointAt(button, clientX, clientY);
-  return desktopPetInteractionAt(x, y);
+  return { interaction: desktopPetInteractionAt(x, y), touch: { x, y } };
 }
 
-export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefined }) {
+export function DesktopPet(props: {
+  readonly phase: UiSession['phase'] | undefined;
+  readonly preview?: boolean;
+}) {
   const [state, dispatch] = useReducer(reduceDesktopPetState, props.phase, initialDesktopPetState);
   const [offset, setOffset] = useState<PetOffset>({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const [workingFramesReady, setWorkingFramesReady] = useState(false);
   const [workingFrameIndex, setWorkingFrameIndex] = useState(0);
+  const [interactionSequence, setInteractionSequence] = useState(0);
   const dragRef = useRef<PetDrag | null>(null);
   const suppressClickRef = useRef(false);
   const hoverExitTimerRef = useRef<number | null>(null);
   const loadedWorkingFramesRef = useRef(new Set<string>());
+  const petRef = useRef<HTMLButtonElement | null>(null);
+  const interactionActiveRef = useRef(false);
+  const interactionQueueRef = useRef<QueuedPetInteraction[]>([]);
+
+  const playInteraction = (request: QueuedPetInteraction) => {
+    if (interactionActiveRef.current) {
+      interactionQueueRef.current.push(request);
+      return;
+    }
+    interactionActiveRef.current = true;
+    setInteractionSequence((value) => value + 1);
+    if (request.touch && petRef.current) {
+      applyTouchPoint(petRef.current, request.touch);
+    }
+    dispatch({ type: 'interacted', interaction: request.interaction, hovering: request.hovering });
+  };
+
+  const finishInteraction = () => {
+    const next = interactionQueueRef.current.shift();
+    if (next) {
+      setInteractionSequence((value) => value + 1);
+      if (next.touch && petRef.current) {
+        applyTouchPoint(petRef.current, next.touch);
+      }
+      dispatch({ type: 'interacted', interaction: next.interaction, hovering: next.hovering });
+      return;
+    }
+    interactionActiveRef.current = false;
+    dispatch({ type: 'motion-finished' });
+  };
 
   const cancelHoverExit = () => {
     if (hoverExitTimerRef.current !== null) {
@@ -187,12 +231,14 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
 
   return (
     <Button
+      ref={petRef}
       className={styles.pet ?? ''}
       type="text"
       htmlType="button"
       data-desktop-pet={state.visual}
       data-pet-task-state={state.stable}
       data-pet-placement="right"
+      data-pet-preview-mode={props.preview ? 'true' : undefined}
       data-pet-dragging={dragging ? 'true' : undefined}
       style={
         {
@@ -203,7 +249,7 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
       aria-label={`${BRAND_NAME}：${feedback}。拖动可移动，移动鼠标抚摸，点击互动`}
       title={`${BRAND_NAME} · ${feedback}`}
       onPointerDown={(event) => {
-        if (event.button !== 0) {
+        if (event.button !== 0 || props.preview) {
           return;
         }
         const rect = event.currentTarget.getBoundingClientRect();
@@ -223,13 +269,15 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
       }}
       onPointerEnter={(event) => {
         cancelHoverExit();
-        touchPointAt(event.currentTarget, event.clientX, event.clientY);
+        applyTouchPoint(
+          event.currentTarget,
+          touchPointAt(event.currentTarget, event.clientX, event.clientY),
+        );
         dispatch({ type: 'hover-started' });
       }}
       onPointerMove={(event) => {
         const drag = dragRef.current;
         if (drag === null || drag.pointerId !== event.pointerId) {
-          touchPointAt(event.currentTarget, event.clientX, event.clientY);
           return;
         }
         const deltaX = event.clientX - drag.startX;
@@ -271,18 +319,18 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
           event.preventDefault();
           return;
         }
-        dispatch({
-          type: 'interacted',
-          interaction:
-            event.detail === 0
-              ? 'face-poke'
-              : interactionAt(event.currentTarget, event.clientX, event.clientY),
-          hovering: event.detail !== 0,
-        });
+        const request =
+          event.detail === 0
+            ? { interaction: 'face-poke' as const, touch: null }
+            : interactionAt(event.currentTarget, event.clientX, event.clientY);
+        playInteraction({ ...request, hovering: event.detail !== 0 });
       }}
       onDoubleClick={(event) => {
-        dispatch({ type: 'interacted', interaction: 'dash', hovering: true });
-        interactionAt(event.currentTarget, event.clientX, event.clientY);
+        playInteraction({
+          interaction: 'dash',
+          hovering: true,
+          touch: touchPointAt(event.currentTarget, event.clientX, event.clientY),
+        });
       }}
     >
       <span className={styles.taskFx} aria-hidden="true">
@@ -307,6 +355,7 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
       <span className={styles.reactionFx} aria-hidden="true" />
       {showWorkingLoop ? (
         <span
+          key={`${state.visual}-${interactionSequence}`}
           className={styles.workingSequence}
           aria-hidden="true"
           data-pet-motion={state.visual}
@@ -314,7 +363,7 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
           data-pet-frame-duration={workingFrameDuration}
           onAnimationEnd={() => {
             if (isDesktopPetInteractionState(state.visual)) {
-              dispatch({ type: 'motion-finished' });
+              finishInteraction();
             }
           }}
         >
@@ -354,6 +403,7 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
         </span>
       ) : (
         <img
+          key={`${state.visual}-${interactionSequence}`}
           className={styles.image}
           src={image}
           alt=""
@@ -361,7 +411,7 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
           data-pet-motion={state.visual}
           onAnimationEnd={() => {
             if (isDesktopPetInteractionState(state.visual)) {
-              dispatch({ type: 'motion-finished' });
+              finishInteraction();
             }
           }}
         />

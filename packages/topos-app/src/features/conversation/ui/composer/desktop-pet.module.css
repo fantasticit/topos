@@ -22,6 +22,17 @@
   cursor: grabbing;
 }
 
+.pet[data-pet-preview-mode='true'] {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: 2;
+  width: 150px;
+  cursor: pointer;
+  translate: none;
+  transition: none;
+}
+
 .taskFx {
   position: absolute;
   inset: -42% -9% 0;
@@ -159,12 +170,12 @@
 
 .workingSequence[data-pet-motion='belly-bounce'] {
   transform-origin: 50% 86%;
-  animation: pet-belly-bounce 1.05s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  animation: pet-belly-bounce 1.55s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .workingSequence[data-pet-motion='dash'] {
   transform-origin: 50% 74%;
-  animation: pet-dash 1.08s cubic-bezier(0.22, 1, 0.36, 1) 1;
+  animation: pet-dash 1.6s cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
 
 .workingFrame {
@@ -266,7 +277,7 @@
 .pet[data-desktop-pet='belly-bounce'] .touchFx,
 .pet[data-desktop-pet='dash'] .touchFx,
 .pet[data-desktop-pet='foot-tickle'] .touchFx {
-  animation: pet-touch-ripple 0.58s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  animation: pet-touch-ripple 1.05s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .pet[data-desktop-pet='curious'] .reactionFx {
@@ -283,7 +294,7 @@
   right: 12%;
   color: hsl(var(--tone-rose));
   opacity: 1;
-  animation: pet-heart-pop 0.58s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  animation: pet-heart-pop 1.2s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .pet[data-desktop-pet='head-pat'] .reactionFx::before {
@@ -339,32 +350,32 @@
 
 .image[data-pet-motion='head-pat'] {
   transform-origin: var(--pet-touch-x, 50%) var(--pet-touch-y, 35%);
-  animation: pet-head-pat 0.72s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  animation: pet-head-pat 1.3s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .image[data-pet-motion='face-poke'] {
   transform-origin: var(--pet-touch-x, 50%) var(--pet-touch-y, 52%);
-  animation: pet-face-poke 0.58s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  animation: pet-face-poke 1.1s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .image[data-pet-motion='ear-rub'] {
   transform-origin: var(--pet-touch-x, 50%) 18%;
-  animation: pet-ear-rub 0.9s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  animation: pet-ear-rub 1.45s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .image[data-pet-motion='hand-five'] {
   transform-origin: 24% 58%;
-  animation: pet-hand-five 0.82s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  animation: pet-hand-five 1.35s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .image[data-pet-motion='tail-chase'] {
   transform-origin: 72% 62%;
-  animation: pet-tail-chase 0.88s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  animation: pet-tail-chase 1.45s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .image[data-pet-motion='foot-tickle'] {
   transform-origin: 50% 84%;
-  animation: pet-foot-tickle 0.76s cubic-bezier(0.16, 1, 0.3, 1) 1;
+  animation: pet-foot-tickle 1.3s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .status {

@@ -20,6 +20,12 @@ describe('桌面宠物设置', () => {
     fireEvent.click(document.querySelector('[data-settings-pane="pet"]') as Element);
 
     expect(document.querySelector('[data-pet-preview]')).not.toBeNull();
+    const previewPet = document.querySelector('[data-pet-preview-mode="true"]') as HTMLElement;
+    expect(previewPet).not.toBeNull();
+    fireEvent.click(previewPet, { detail: 0 });
+    expect(previewPet.getAttribute('data-desktop-pet')).toBe('face-poke');
+    fireEvent.animationEnd(previewPet.querySelector('img') as HTMLImageElement);
+    expect(previewPet.getAttribute('data-desktop-pet')).toBe('idle');
     const control = document.querySelector('[data-pet-visible]') as HTMLElement;
     expect(control.getAttribute('aria-checked')).toBe('true');
 

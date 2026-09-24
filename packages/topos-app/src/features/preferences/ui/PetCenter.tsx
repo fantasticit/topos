@@ -1,6 +1,6 @@
 import { Switch } from 'antd';
 
-import petImage from '@/assets/xiaoda-pet.png';
+import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import type { PreferenceAction } from '@/features/preferences/model/preferences-state.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from './pet-center.module.css';
@@ -31,7 +31,7 @@ export function PetCenter(props: {
         aria-label={`${BRAND_NAME}桌宠预览`}
       >
         <span className={styles.glow} aria-hidden />
-        <img src={petImage} alt={`${BRAND_NAME}桌宠`} draggable={false} />
+        <DesktopPet phase="idle" preview />
         <div className={styles.caption}>
           <strong>{props.visible ? '正在陪伴' : '当前已隐藏'}</strong>
           <span>
