@@ -17,7 +17,6 @@ import {
 } from '@/features/conversation/model/desktop-pet-state.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
 import styles from '@/features/conversation/ui/composer/desktop-pet.module.css';
-import { BRAND_NAME } from '@/shared/lib/brand.js';
 
 const STATE_LABEL: Readonly<Record<DesktopPetStableState, string>> = {
   idle: '随时待命',
@@ -273,8 +272,8 @@ export function DesktopPet(props: {
           '--pet-drag-y': `${offset.y}px`,
         } as CSSProperties
       }
-      aria-label={`${BRAND_NAME}：${feedback}。拖动可移动，移动鼠标抚摸，点击互动`}
-      title={`${BRAND_NAME} · ${feedback}`}
+      aria-label={`${pet.name}：${feedback}。拖动可移动，移动鼠标抚摸，点击互动`}
+      title={`${pet.name} · ${feedback}`}
       onPointerDown={(event) => {
         if (event.button !== 0 || props.preview) {
           return;

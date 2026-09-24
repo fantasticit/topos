@@ -39,7 +39,7 @@ describe('桌面宠物设置', () => {
       <AppSettings
         scheme={initialState().scheme}
         petVisible
-        selectedPetId="xiaoda-v1"
+        selectedPetId="cloud-fox"
         pets={[
           {
             id: 'cloud-fox',
@@ -59,6 +59,9 @@ describe('桌面宠物设置', () => {
     );
     fireEvent.click(document.querySelector('[data-settings-pane="pet"]') as Element);
     expect(view.queryByText(/V1/)).toBeNull();
+    expect(view.getByLabelText('云狐预览')).not.toBeNull();
+    expect(view.getByText('把鼠标移到云狐身上，可以抚摸和触动它。')).not.toBeNull();
+    expect(view.getByTitle('云狐 · 随时待命')).not.toBeNull();
     fireEvent.click(view.getByText('云狐'));
     expect(actions).toContainEqual({ type: 'pet-selection', id: 'cloud-fox' });
     fireEvent.click(view.getByText('AI 创造宠物'));

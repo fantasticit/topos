@@ -54,7 +54,7 @@ export function PetCenter(props: {
       <section
         className={styles.preview}
         data-pet-preview="true"
-        aria-label={`${BRAND_NAME}桌宠预览`}
+        aria-label={`${selected.name}预览`}
       >
         <span className={styles.glow} aria-hidden />
         {props.renderPreview?.(selected)}
@@ -64,8 +64,8 @@ export function PetCenter(props: {
           </strong>
           <span>
             {props.visible
-              ? `把鼠标移到${BRAND_NAME}身上，可以抚摸和触动它。`
-              : `随时打开开关，${BRAND_NAME}会回到输入框旁。`}
+              ? `把鼠标移到${selected.name}身上，可以抚摸和触动它。`
+              : `随时打开开关，${selected.name}会回到输入框旁。`}
           </span>
         </div>
       </section>
