@@ -14,7 +14,6 @@
     "types": ["node"],
     "paths": {
       "@/*": ["./src/*"],
-      "@topos/plugin-desktop-pet": ["../topos-plugin-desktop-pet/src/index.ts"],
       "@topos/connector-feishu/process": ["../topos-connector-feishu/src/process.ts"],
       "@topos/connector-feishu/install": ["../topos-connector-feishu/src/install.ts"],
       "@topos/connector-feishu/client": ["../topos-connector-feishu/src/client.ts"],
