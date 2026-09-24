@@ -102,7 +102,7 @@ describe('侧栏收起时的那枚按钮', () => {
     expect(radiusOf(read('sidebar.module.css'), '\\.toggleMark')).toBe('50%');
   });
 
-  it('收起后的独立产品标志保持 28px，不跟随横版艺术字标尺寸', () => {
+  it('收起后的独立产品标志放大到 38px，几乎填满 40px 按钮', () => {
     const read = (file: string): string =>
       readFileSync(
         path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../src/shared/ui/', file),
@@ -114,8 +114,15 @@ describe('侧栏收起时的那枚按钮', () => {
         ?.trim();
 
     const sidebar = read('sidebar.module.css');
-    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'width')).toBe('28px');
-    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'height')).toBe('28px');
+    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'width')).toBe(
+      '38px',
+    );
+    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.toggleFace", 'height')).toBe(
+      '38px',
+    );
+    expect(valueOf(sidebar, "\\.sider\\[data-collapsed='true'\\] \\.togglePanel", 'width')).toBe(
+      '18px',
+    );
   });
 
   /**

@@ -1,5 +1,3 @@
-import { BRAND_NAME } from '@/shared/lib/brand.js';
-
 /**
  * 设置弹窗左侧那份导航的**唯一真相来源**：有哪几格、每一格叫什么、它归在哪一组、
  * 组与组之间谁在前。
@@ -54,7 +52,7 @@ export const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
   'agent-conversation': '上下文发送、自动摘要与会话续接',
   assistants: '连接消息通道，在微信或飞书中交办任务',
   appearance: '主题、字体与界面密度',
-  pet: `控制${BRAND_NAME}是否陪伴在输入框旁`,
+  pet: '选择、切换或创造陪伴任务的桌面宠物',
   shortcuts: '全局操作与输入方式',
   model: '模型档案与默认模型',
   user: '后台运行、通知与称呼',

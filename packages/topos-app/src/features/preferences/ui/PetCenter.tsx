@@ -1,14 +1,41 @@
-import { Switch } from 'antd';
+import { Button, Slider, Switch } from 'antd';
+import { Sparkle } from '@phosphor-icons/react';
+import type { ReactNode } from 'react';
 
-import petImage from '@/assets/xiaoda-pet.png';
 import type { PreferenceAction } from '@/features/preferences/model/preferences-state.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
+import {
+  DESKTOP_PET_V1,
+  type DesktopPetChoice,
+  type InstalledDesktopPet,
+} from '@/features/preferences/model/desktop-pet-catalog.js';
 import styles from './pet-center.module.css';
 
 export function PetCenter(props: {
   readonly visible: boolean;
-  readonly dispatch: (action: PreferenceAction) => void;
+  readonly pets: readonly InstalledDesktopPet[];
+  readonly selectedPetId: string;
+  readonly scale: number;
+  readonly renderPreview?: ((pet: DesktopPetChoice) => ReactNode) | undefined;
+  readonly dispatch: (
+    action:
+      | PreferenceAction
+      | { readonly type: 'compose-skill'; readonly skill: string }
+      | { readonly type: 'compose-prompt'; readonly text: string; readonly keepRoute?: true }
+      | { readonly type: 'close-settings' },
+  ) => void;
 }) {
+  const choices: readonly DesktopPetChoice[] = [DESKTOP_PET_V1, ...props.pets];
+  const selected = choices.find((pet) => pet.id === props.selectedPetId) ?? DESKTOP_PET_V1;
+  const createPet = () => {
+    props.dispatch({ type: 'compose-skill', skill: 'create-desktop-pet' });
+    props.dispatch({
+      type: 'compose-prompt',
+      text: '请帮我创造一只新的桌面宠物。先和我确认角色视觉方向，再生成并校验完整动画宠物包。',
+      keepRoute: true,
+    });
+    props.dispatch({ type: 'close-settings' });
+  };
   return (
     <div className={styles.center} data-pet-center="true">
       <section className={styles.intro}>
@@ -25,21 +52,88 @@ export function PetCenter(props: {
           onChange={(visible) => props.dispatch({ type: 'pet-visibility', visible })}
         />
       </section>
+      <section className={styles.sizeControl} aria-label="桌宠大小设置">
+        <div className={styles.sizeCopy}>
+          <strong>桌宠大小</strong>
+          <span>调整输入框旁与独立窗口中的宠物尺寸</span>
+        </div>
+        <div className={styles.sliderWrap} data-pet-scale="">
+          <Slider
+            min={70}
+            max={140}
+            step={10}
+            value={Math.round(props.scale * 100)}
+            ariaLabelForHandle="桌宠大小"
+            tooltip={{ formatter: (value) => `${value ?? 100}%` }}
+            onChange={(value) => props.dispatch({ type: 'pet-scale', scale: value / 100 })}
+          />
+          <span className={styles.scaleValue}>{Math.round(props.scale * 100)}%</span>
+        </div>
+      </section>
       <section
         className={styles.preview}
         data-pet-preview="true"
-        aria-label={`${BRAND_NAME}桌宠预览`}
+        aria-label={`${selected.name}预览`}
       >
         <span className={styles.glow} aria-hidden />
-        <img src={petImage} alt={`${BRAND_NAME}桌宠`} draggable={false} />
+        {props.renderPreview?.(selected)}
         <div className={styles.caption}>
-          <strong>{props.visible ? '正在陪伴' : '当前已隐藏'}</strong>
+          <strong>
+            {selected.name} · {props.visible ? '正在陪伴' : '当前已隐藏'}
+          </strong>
           <span>
             {props.visible
-              ? `把鼠标移到${BRAND_NAME}身上，可以抚摸和触动它。`
-              : `随时打开开关，${BRAND_NAME}会回到输入框旁。`}
+              ? `把鼠标移到${selected.name}身上，可以抚摸和触动它。`
+              : `随时打开开关，${selected.name}会回到输入框旁。`}
           </span>
         </div>
+      </section>
+      <div className={styles.libraryHeader}>
+        <h3>我的宠物</h3>
+        <div className={styles.libraryActions}>
+          <Button type="primary" icon={<Sparkle size={15} />} onClick={createPet}>
+            AI 创造宠物
+          </Button>
+        </div>
+      </div>
+      <section className={styles.library} aria-label="我的宠物">
+        {choices.map((pet) => {
+          const active = pet.id === selected.id;
+          return (
+            <Button
+              type="text"
+              className={styles.petCard ?? ''}
+              data-selected={active ? 'true' : 'false'}
+              key={pet.id}
+              onClick={() => props.dispatch({ type: 'pet-selection', id: pet.id })}
+            >
+              <span className={styles.cardVisual} aria-hidden="true">
+                {'spritesheet' in pet ? (
+                  <span
+                    className={styles.cardSprite}
+                    style={{
+                      backgroundImage: `url(${pet.spritesheet})`,
+                      backgroundSize: '800% 1100%',
+                      backgroundPosition: '0% 0%',
+                    }}
+                  />
+                ) : (
+                  <img src={pet.assets.idle} alt="" draggable={false} />
+                )}
+              </span>
+              <span className={styles.cardCopy}>
+                <strong>{pet.name}</strong>
+                <small>{'description' in pet ? pet.description : '内置 · 默认桌面宠物'}</small>
+              </span>
+              {active ? <span className={styles.activeBadge}>使用中</span> : null}
+            </Button>
+          );
+        })}
+        <Button type="text" className={styles.createCard ?? ''} onClick={createPet}>
+          <Sparkle size={22} />
+          <strong>创造新宠物</strong>
+          <small>让 AI 生成并校验标准动画包</small>
+        </Button>
       </section>
     </div>
   );

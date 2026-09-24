@@ -98,7 +98,15 @@ async function materialize(git: GitCommands, directory: ExecutionDirectory): Pro
     if (directory.isolated) {
       await mkdir(directory.cwd, { recursive: true });
       const actual = await realpath(directory.cwd);
-      const expected = path.resolve(directory.cwd);
+      /*
+       * macOS 的临时目录常以 `/var/...` 传入、却由 realpath 返回 `/private/var/...`。
+       * 只规范化父目录并保留末级名字：既消除系统目录别名，又仍能识别任务目录本身
+       * 被换成符号链接的情况。
+       */
+      const expected = path.join(
+        await realpath(path.dirname(directory.cwd)),
+        path.basename(directory.cwd),
+      );
       const equal =
         process.platform === 'win32'
           ? actual.toLowerCase() === expected.toLowerCase()

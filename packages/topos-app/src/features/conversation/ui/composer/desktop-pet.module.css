@@ -1,26 +1,234 @@
 .pet {
   position: absolute;
   right: clamp(18px, 6cqi, 42px);
-  bottom: calc(100% - 20px);
+  bottom: calc(100% - 20px + var(--desktop-pet-clearance, 0px));
   z-index: var(--z-overlay);
   width: clamp(96px, 18cqi, 124px);
   height: auto;
-  aspect-ratio: 512 / 442;
+  aspect-ratio: 1;
   border: 0;
   padding: 0;
   background: transparent;
-  cursor: pointer;
+  overflow: visible;
+  cursor: grab;
+  isolation: isolate;
+  translate: var(--pet-drag-x, 0) var(--pet-drag-y, 0);
+  scale: var(--pet-scale, 1);
   transform-origin: 50% 82%;
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
+  transition: bottom var(--motion-emphasis);
 }
 
-.pet:hover,
-.pet:focus-visible {
+.pet[data-pet-dragging='true'] {
+  cursor: grabbing;
+}
+
+.pet[data-pet-preview-mode='true'] {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: 2;
+  width: 150px;
+  cursor: pointer;
+  translate: none;
+  transition: none;
+}
+
+.pet[data-pet-standalone='true'] {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: 2;
+  width: 192px;
+  cursor: grab;
+  translate: none;
+  transition: none;
+}
+
+.taskFx {
+  --pet-fx-gold: 34 100% 64%;
+  --pet-fx-amber: 20 100% 56%;
+  position: absolute;
+  inset: -58% -28% -8%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  /* 环轨与辉光会越过这一层的盒子；不能在这里做矩形裁切。 */
+  overflow: visible;
+  transition: opacity 240ms ease;
+}
+
+/* 暖金色数据光柱：细线、刻度与冷色辅光共同向上流动，形成空间纵深。 */
+.taskFx::before {
+  content: '';
+  position: absolute;
+  inset: 2% 8% 14%;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0 8%,
+      hsl(var(--pet-fx-gold) / 0.08) 9% 9.5%,
+      transparent 10% 20%,
+      hsl(var(--pet-fx-gold) / 0.34) 21% 21.8%,
+      transparent 22.5% 38%,
+      hsl(var(--pet-fx-amber) / 0.16) 39% 39.6%,
+      transparent 40% 100%
+    ),
+    linear-gradient(
+      90deg,
+      transparent 0 47.4%,
+      hsl(var(--pet-fx-gold) / 0.48) 48% 49%,
+      hsl(var(--tone-cyan) / 0.2) 49.4% 50%,
+      transparent 50.6% 66%,
+      hsl(var(--pet-fx-gold) / 0.28) 67% 67.8%,
+      transparent 68.5% 100%
+    ),
+    linear-gradient(
+      90deg,
+      transparent 0 78%,
+      hsl(var(--tone-cyan) / 0.18) 79% 79.7%,
+      transparent 80.4% 90%,
+      hsl(var(--pet-fx-gold) / 0.12) 91% 91.5%,
+      transparent 92% 100%
+    ),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0 10px,
+      hsl(var(--pet-fx-gold) / 0.11) 11px 12px,
+      transparent 13px 22px
+    );
+  background-position:
+    0 0,
+    0 0,
+    0 0,
+    0 0;
+  filter: drop-shadow(0 0 5px hsl(var(--pet-fx-gold) / 0.34));
+  mask: linear-gradient(transparent 0 10%, black 30% 78%, transparent 96%);
+}
+
+/* 中央能量柱的柔光，不与宠物争夺轮廓，只在脚下聚焦。 */
+.taskFx::after {
+  content: '';
+  position: absolute;
+  right: 19%;
+  bottom: 8%;
+  left: 19%;
+  height: 74%;
+  border-radius: 50% 50% 42% 42%;
+  background:
+    linear-gradient(90deg, transparent, hsl(var(--pet-fx-gold) / 0.12), transparent),
+    radial-gradient(ellipse at 50% 100%, hsl(var(--pet-fx-gold) / 0.34), transparent 62%);
+  filter: blur(8px);
+  mask: linear-gradient(transparent 4%, black 48% 100%);
+}
+
+.energyRing {
+  position: absolute;
+  right: 7%;
+  bottom: 3%;
+  left: 7%;
+  height: 17%;
+  border: 1.5px solid hsl(var(--pet-fx-gold) / 0.92);
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse, hsl(var(--pet-fx-gold) / 0.28) 0 9%, transparent 52%),
+    linear-gradient(90deg, transparent 6%, hsl(var(--tone-cyan) / 0.2), transparent 94%);
+  box-shadow:
+    0 0 5px hsl(var(--pet-fx-gold) / 0.88),
+    0 0 18px hsl(var(--pet-fx-amber) / 0.42),
+    inset 0 0 11px hsl(var(--pet-fx-gold) / 0.38);
+}
+
+.energyRing::before,
+.energyRing::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+
+.energyRing::before {
+  inset: -38% -13%;
+  border: 1px solid hsl(var(--pet-fx-gold) / 0.48);
+  border-right-color: hsl(var(--tone-cyan) / 0.56);
+  border-left-color: hsl(var(--pet-fx-gold) / 0.12);
+  box-shadow: 0 0 12px hsl(var(--pet-fx-gold) / 0.24);
+}
+
+.energyRing::after {
+  inset: 22% 14%;
+  border: 1px solid hsl(var(--pet-fx-gold) / 0.76);
+  border-top-color: transparent;
+  border-bottom-color: hsl(var(--tone-cyan) / 0.34);
+  box-shadow: inset 0 0 7px hsl(var(--pet-fx-gold) / 0.26);
+}
+
+.particle {
+  position: absolute;
+  bottom: 8%;
+  left: var(--particle-x);
+  width: var(--particle-size);
+  height: var(--particle-size);
+  border-radius: 1px;
+  background: hsl(var(--pet-fx-gold));
+  box-shadow: 0 0 7px hsl(var(--pet-fx-gold) / 0.82);
+  opacity: 0;
+  transform: translate3d(-50%, 0, 0) rotate(45deg);
+}
+
+.particle:nth-of-type(3n + 1) {
+  background: hsl(var(--tone-cyan));
+  box-shadow: 0 0 8px hsl(var(--tone-cyan) / 0.66);
+}
+
+.particle:nth-of-type(3n + 2) {
+  background: hsl(var(--pet-fx-amber));
+  box-shadow: 0 0 8px hsl(var(--pet-fx-amber) / 0.72);
+}
+
+.particle:nth-of-type(even) {
+  border-radius: 50%;
+}
+
+.pet[data-pet-task-state='working'] .taskFx {
+  opacity: 1;
+}
+
+.pet[data-pet-task-state='working'] .taskFx::before {
+  animation: pet-data-stream 1.85s linear infinite;
+}
+
+.pet[data-pet-task-state='working'] .taskFx::after {
+  animation: pet-core-flare 1.9s ease-in-out infinite;
+}
+
+.pet[data-pet-task-state='working'] .energyRing {
+  animation: pet-energy-ring 1.65s ease-in-out infinite;
+}
+
+.pet[data-pet-task-state='working'] .energyRing::before {
+  animation: pet-orbit-pulse 2.6s ease-in-out infinite;
+}
+
+.pet[data-pet-task-state='working'] .energyRing::after {
+  animation: pet-orbit-pulse 2.6s ease-in-out -1.3s infinite reverse;
+}
+
+.pet[data-pet-task-state='working'] .particle {
+  animation: pet-particle-rise var(--particle-duration) linear var(--particle-delay) infinite;
+}
+
+/*
+ * antd 的全局文本按钮 hover 规则有更高特异性；这里带上根节点与按钮类，确保桌宠的
+ * 交互反馈只发生在角色动作上，不在透明命中区后面铺一块灰底。
+ */
+:global(:root) .pet:global(.ant-btn):not(:disabled):not(.ant-btn-disabled):hover,
+:global(:root) .pet:global(.ant-btn):not(:disabled):not(.ant-btn-disabled):active,
+:global(:root) .pet:global(.ant-btn):focus-visible {
   background: transparent;
 }
 
 .pet:active {
-  background: transparent;
   cursor: grabbing;
 }
 
@@ -31,6 +239,8 @@
 }
 
 .image {
+  position: relative;
+  z-index: 2;
   display: block;
   width: 100%;
   height: 100%;
@@ -39,12 +249,177 @@
   transform-origin: 50% 82%;
 }
 
-.image[data-pet-motion='idle'] {
-  animation: pet-breathe 3.6s ease-in-out infinite;
+.sprite {
+  background-repeat: no-repeat;
+  image-rendering: auto;
 }
 
-.image[data-pet-motion='working'] {
-  animation: pet-working 1.2s ease-in-out infinite;
+.workingSequence {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.workingSequence[data-pet-motion='belly-bounce'] {
+  transform-origin: 50% 86%;
+  animation: pet-belly-bounce 1.55s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.workingSequence[data-pet-motion='dash'] {
+  transform-origin: 50% 74%;
+  animation: pet-dash 1.6s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.workingFrame {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.workingPreload {
+  display: none;
+}
+
+.workingPoster {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.touchFx {
+  position: absolute;
+  left: var(--pet-touch-x, 50%);
+  top: var(--pet-touch-y, 52%);
+  z-index: 3;
+  width: 28px;
+  aspect-ratio: 1;
+  border: 2px solid hsl(var(--pet-touch-tone, var(--tone-cyan)) / 0.68);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    hsl(var(--pet-touch-tone, var(--tone-cyan)) / 0.58) 0 9%,
+    transparent 11% 36%,
+    hsl(var(--pet-touch-tone, var(--tone-cyan)) / 0.26) 38% 43%,
+    transparent 45%
+  );
+  pointer-events: none;
+  opacity: 0;
+  translate: -50% -50%;
+}
+
+.reactionFx {
+  position: absolute;
+  top: 2%;
+  right: 7%;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: hsl(var(--tone-cyan));
+  font-weight: 800;
+  font-size: var(--fs-2xl);
+  line-height: 1;
+  text-shadow: 0 2px 8px hsl(var(--tone-blue) / 0.3);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.reactionFx::before {
+  content: '';
+}
+
+.pet[data-desktop-pet='ear-rub'] {
+  --pet-touch-tone: var(--tone-teal);
+}
+
+.pet[data-desktop-pet='head-pat'],
+.pet[data-desktop-pet='face-poke'] {
+  --pet-touch-tone: var(--tone-cyan);
+}
+
+.pet[data-desktop-pet='hand-five'] {
+  --pet-touch-tone: var(--tone-blue);
+}
+
+.pet[data-desktop-pet='tail-chase'] {
+  --pet-touch-tone: var(--tone-amber);
+}
+
+.pet[data-desktop-pet='belly-bounce'],
+.pet[data-desktop-pet='dash'],
+.pet[data-desktop-pet='foot-tickle'] {
+  --pet-touch-tone: var(--tone-violet);
+}
+
+.pet[data-desktop-pet='ear-rub'] .touchFx,
+.pet[data-desktop-pet='head-pat'] .touchFx,
+.pet[data-desktop-pet='face-poke'] .touchFx,
+.pet[data-desktop-pet='hand-five'] .touchFx,
+.pet[data-desktop-pet='tail-chase'] .touchFx,
+.pet[data-desktop-pet='belly-bounce'] .touchFx,
+.pet[data-desktop-pet='dash'] .touchFx,
+.pet[data-desktop-pet='foot-tickle'] .touchFx {
+  animation: pet-touch-ripple 1.05s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.pet[data-desktop-pet='curious'] .reactionFx {
+  opacity: 1;
+  animation: pet-question 1.4s ease-in-out infinite;
+}
+
+.pet[data-desktop-pet='curious'] .reactionFx::before {
+  content: '?';
+}
+
+.pet[data-desktop-pet='head-pat'] .reactionFx {
+  top: 12%;
+  right: 12%;
+  color: hsl(var(--tone-rose));
+  opacity: 1;
+  animation: pet-heart-pop 1.2s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.pet[data-desktop-pet='head-pat'] .reactionFx::before {
+  content: '♥';
+}
+
+.pet[data-desktop-pet='sleeping'] .reactionFx {
+  top: 8%;
+  right: 2%;
+  width: 42px;
+  color: hsl(var(--tone-blue));
+  font-size: var(--fs-lg);
+  letter-spacing: 2px;
+  opacity: 1;
+  animation: pet-sleep-bubble 2.2s ease-in-out infinite;
+}
+
+.pet[data-desktop-pet='sleeping'] .reactionFx::before {
+  content: 'z z z';
+}
+
+.pet[data-desktop-pet='ear-rub'] .touchFx {
+  border: 0;
+  border-radius: 0;
+  background: hsl(var(--tone-teal) / 0.74);
+  clip-path: polygon(50% 0, 61% 37%, 100% 50%, 61% 63%, 50% 100%, 39% 63%, 0 50%, 39% 37%);
+}
+
+.image[data-pet-motion='idle'] {
+  animation: pet-breathe 3.6s ease-in-out infinite;
 }
 
 .image[data-pet-motion='attention'] {
@@ -59,16 +434,43 @@
   animation: pet-sit 0.48s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
+.image[data-pet-motion='sleeping'] {
+  transform-origin: 50% 86%;
+  animation: pet-sleep 2.8s ease-in-out infinite;
+}
+
 .image[data-pet-motion='curious'] {
-  animation: pet-curious 1.4s ease-in-out infinite;
+  animation: pet-curious 1.8s ease-in-out infinite;
 }
 
-.image[data-pet-motion='petted'] {
-  animation: pet-petted 0.44s cubic-bezier(0.16, 1, 0.3, 1) 1;
+.image[data-pet-motion='head-pat'] {
+  transform-origin: var(--pet-touch-x, 50%) var(--pet-touch-y, 35%);
+  animation: pet-head-pat 1.3s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
-.image[data-pet-motion='touched'] {
-  animation: pet-touched 0.34s cubic-bezier(0.16, 1, 0.3, 1) 1;
+.image[data-pet-motion='face-poke'] {
+  transform-origin: var(--pet-touch-x, 50%) var(--pet-touch-y, 52%);
+  animation: pet-face-poke 1.1s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.image[data-pet-motion='ear-rub'] {
+  transform-origin: var(--pet-touch-x, 50%) 18%;
+  animation: pet-ear-rub 1.45s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.image[data-pet-motion='hand-five'] {
+  transform-origin: 24% 58%;
+  animation: pet-hand-five 1.35s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.image[data-pet-motion='tail-chase'] {
+  transform-origin: 72% 62%;
+  animation: pet-tail-chase 1.45s cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+.image[data-pet-motion='foot-tickle'] {
+  transform-origin: 50% 84%;
+  animation: pet-foot-tickle 1.3s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .status {
@@ -88,16 +490,6 @@
   }
   50% {
     transform: translateY(-2px) scale(1.012);
-  }
-}
-
-@keyframes pet-working {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-1deg);
-  }
-  50% {
-    transform: translateY(-5px) rotate(2deg);
   }
 }
 
@@ -136,6 +528,16 @@
   }
 }
 
+@keyframes pet-sleep {
+  0%,
+  100% {
+    transform: translateY(1px) rotate(-1.5deg) scale(1, 0.99);
+  }
+  50% {
+    transform: translateY(3px) rotate(-1.5deg) scale(1.018, 0.965);
+  }
+}
+
 @keyframes pet-curious {
   0%,
   100% {
@@ -146,23 +548,227 @@
   }
 }
 
-@keyframes pet-petted {
+@keyframes pet-head-pat {
   0%,
   100% {
-    transform: translateY(-2px) rotate(0) scale(1);
+    transform: translateY(0) rotate(0) scale(1);
   }
   48% {
-    transform: translateY(2px) rotate(5deg) scale(0.96, 1.03);
+    transform: translateY(4px) rotate(3deg) scale(1.02, 0.94);
   }
 }
 
-@keyframes pet-touched {
+@keyframes pet-face-poke {
   0%,
   100% {
-    transform: scale(1);
+    transform: translateX(0) scale(1);
   }
   42% {
-    transform: translateY(3px) scale(0.94, 1.06);
+    transform: translateX(5px) rotate(3deg) scale(0.94, 1.04);
+  }
+}
+
+@keyframes pet-ear-rub {
+  0%,
+  100% {
+    filter: brightness(1);
+    transform: translateY(0) rotate(0) scale(1);
+  }
+  48% {
+    filter: brightness(1.14) drop-shadow(0 0 7px hsl(var(--tone-teal) / 0.5));
+    transform: translateY(-5px) rotate(-5deg) scale(1.04);
+  }
+}
+
+@keyframes pet-hand-five {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  50% {
+    transform: translate(-5px, -6px) rotate(-8deg) scale(1.03);
+  }
+}
+
+@keyframes pet-tail-chase {
+  0%,
+  100% {
+    transform: rotate(0) scale(1);
+  }
+  46% {
+    transform: translateX(2px) rotate(10deg) scale(0.98, 1.03);
+  }
+}
+
+@keyframes pet-belly-bounce {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0) scale(1);
+  }
+  18% {
+    transform: translateY(3px) scale(1.06, 0.92);
+  }
+  52% {
+    transform: translateY(-16px) rotate(-5deg) scale(0.96, 1.06);
+  }
+  76% {
+    transform: translateY(-5px) rotate(3deg) scale(1.02, 0.98);
+  }
+}
+
+@keyframes pet-dash {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  22% {
+    transform: translate(-12px, -5px) rotate(-9deg) scale(0.95, 1.04);
+  }
+  58% {
+    transform: translate(22px, -11px) rotate(8deg) scale(1.06, 0.94);
+  }
+  82% {
+    transform: translate(5px, -3px) rotate(-2deg) scale(0.99, 1.01);
+  }
+}
+
+@keyframes pet-foot-tickle {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  28% {
+    transform: translateY(-6px) rotate(-4deg);
+  }
+  62% {
+    transform: translateY(-3px) rotate(5deg);
+  }
+}
+
+@keyframes pet-touch-ripple {
+  0% {
+    opacity: 0;
+    scale: 0.3;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.65;
+  }
+}
+
+@keyframes pet-question {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(2px) rotate(-6deg) scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-4px) rotate(5deg) scale(1.08);
+  }
+}
+
+@keyframes pet-heart-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.3) rotate(-10deg);
+  }
+  42% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.12) rotate(6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.82) rotate(-4deg);
+  }
+}
+
+@keyframes pet-sleep-bubble {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translate(1px, 4px) scale(0.92);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate(-2px, -5px) scale(1.04);
+  }
+}
+
+@keyframes pet-data-stream {
+  from {
+    background-position:
+      0 0,
+      0 0,
+      0 0,
+      0 0;
+  }
+  to {
+    /*
+     * 只移动第四层 22px 周期的重复刻度。终点与起点逐像素相同，循环重启时不会再把
+     * 整片光柱从顶部瞬间送回底部；前三层竖向光柱则始终固定，保持空间锚点稳定。
+     */
+    background-position:
+      0 0,
+      0 0,
+      0 0,
+      0 -22px;
+  }
+}
+
+@keyframes pet-energy-ring {
+  0%,
+  100% {
+    opacity: 0.62;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.025);
+  }
+}
+
+@keyframes pet-orbit-pulse {
+  0%,
+  100% {
+    opacity: 0.28;
+    scale: 0.92;
+  }
+  45% {
+    opacity: 0.88;
+    scale: 1.04;
+  }
+}
+
+@keyframes pet-core-flare {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scaleX(0.84);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scaleX(1.06);
+  }
+}
+
+@keyframes pet-particle-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 5px, 0) rotate(45deg) scale(0.45);
+  }
+  16% {
+    opacity: 0.92;
+  }
+  78% {
+    opacity: 0.64;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(-50% + var(--particle-drift)), -104px, 0) rotate(225deg) scale(1.15);
   }
 }
 
@@ -173,9 +779,32 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pet {
+    transition: none;
+  }
+
   .image,
+  .workingSequence,
+  .workingFrame,
   .pet:hover .image {
     animation: none;
     transform: none;
+  }
+
+  .taskFx::before,
+  .taskFx::after,
+  .energyRing,
+  .energyRing::before,
+  .energyRing::after,
+  .particle,
+  .touchFx,
+  .reactionFx {
+    animation: none;
+  }
+
+  .taskFx,
+  .touchFx,
+  .reactionFx {
+    display: none;
   }
 }

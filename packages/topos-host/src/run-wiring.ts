@@ -35,6 +35,7 @@ import {
   type InputResponder,
 } from '@topos/core';
 import { APP_THEME_CONFIG_KEY, appThemeToolExtension } from '@topos/plugin-app-theme';
+import { DESKTOP_PET_CONFIG_KEY, desktopPetToolExtension } from '@topos/plugin-desktop-pet';
 import {
   ARTIFACT_CONFIG_KEY,
   artifactPromptFlags,
@@ -684,6 +685,7 @@ function extensionsOf(
      * 「召唤了他，清单里有他的技能，`Skill` 说没有这个技能」。
      */
     [SKILL_CONFIG_KEY]: { skills: facts.skills },
+    [DESKTOP_PET_CONFIG_KEY]: { home: input.host.process.home },
     /*
      * **图像那两块：给了外发才装**，而且**各给各的**。只配了图像理解的机器上就只有
      * `image_describe`。**不拿识图那个档案去顶生图**——那得到的是一件问了必然失败的
@@ -915,6 +917,7 @@ async function pluginWiringOf(
        * "先看清单、再用 `Skill` 取正文"却没有那个工具的提示词，而且**不响**。
        */
       skillToolExtension(),
+      desktopPetToolExtension(),
       /*
        * 溢出内容的回读（`blob_read`）。跟着溢出策略走，而溢出**默认装上**——
        * 不装的话一次 `yes` 就能把上下文撑爆。本宿主不给 `SPILL_CONFIG_KEY`，

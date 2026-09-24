@@ -37,6 +37,8 @@ export interface DesktopAppearance {
   /** 字体平滑（macOS 原生抗锯齿）。 */
   readonly fontSmoothing?: boolean | undefined;
   readonly petVisible?: boolean | undefined;
+  readonly selectedPetId?: string | undefined;
+  readonly petScale?: number | undefined;
 }
 
 export type DesktopComposerSendShortcut = 'enter' | 'modifier-enter';
@@ -201,12 +203,23 @@ function appearanceOf(value: unknown): DesktopAppearance | undefined {
     typeof input.typeSize === 'number' && Number.isFinite(input.typeSize)
       ? input.typeSize
       : undefined;
+  const petScale =
+    typeof input.petScale === 'number' &&
+    Number.isFinite(input.petScale) &&
+    input.petScale >= 0.7 &&
+    input.petScale <= 1.4
+      ? input.petScale
+      : undefined;
   const appearance: DesktopAppearance = {
     ...(scheme === undefined ? {} : { scheme }),
     ...(nonBlank(input.font) === undefined ? {} : { font: nonBlank(input.font) }),
     ...(typeSize === undefined ? {} : { typeSize }),
     ...(nonBlank(input.skinId) === undefined ? {} : { skinId: nonBlank(input.skinId) }),
     ...(typeof input.petVisible === 'boolean' ? { petVisible: input.petVisible } : {}),
+    ...(nonBlank(input.selectedPetId) === undefined
+      ? {}
+      : { selectedPetId: nonBlank(input.selectedPetId) }),
+    ...(petScale === undefined ? {} : { petScale }),
   };
   return Object.keys(appearance).length === 0 ? undefined : appearance;
 }

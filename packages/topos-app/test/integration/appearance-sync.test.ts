@@ -368,6 +368,8 @@ describe('把外观推回宿主', () => {
         ...DEFAULT_APPEARANCE,
         scheme: 'dark',
         petVisible: true,
+        selectedPetId: 'xiaoda-v1',
+        petScale: 1,
         font: 'system-ui',
         typeSize: 15,
         skin: {
@@ -699,7 +701,11 @@ describe('读盘并发', () => {
       const sync = await import('@/features/preferences/data/appearance-sync.js');
       const done = sync[name](bridge, () => undefined);
       await Promise.resolve();
-      expect([...asked].sort()).toEqual(['desktop.settings', 'desktop.skin.list']);
+      expect([...asked].sort()).toEqual([
+        'desktop.pet.list',
+        'desktop.settings',
+        'desktop.skin.list',
+      ]);
       answerSettings({});
       await done;
     },

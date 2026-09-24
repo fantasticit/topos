@@ -8,7 +8,7 @@ import { type UiSession } from '@/features/conversation/model/session.js';
 import { noticeToneOf } from '@/shared/lib/agent-identity.js';
 import { MarkdownBody } from '@/shared/ui/MarkdownBody.js';
 // 时刻与耗时的说法**全应用只有一份**——理由见 `moment-text.ts`。
-import brandMark from '@/assets/xiaoda-mark.png';
+import productAvatar from '@/assets/xiaoda-product-avatar.png';
 import { EXTERNAL_PROVIDER_ICONS } from '@/shared/ui/provider-brand-icons.js';
 import { ProviderIcon } from '@/shared/ui/ProviderIcon.js';
 import { cx } from '@/shared/lib/cx.js';
@@ -662,7 +662,15 @@ function TurnFace(props: {
   provider: 'codex' | 'claude' | 'gemini' | 'antigravity' | undefined;
 }) {
   if (props.speaker === undefined) {
-    return <img src={brandMark} alt="" draggable={false} />;
+    return (
+      <img
+        className={styles.brandAvatar}
+        src={productAvatar}
+        alt=""
+        draggable={false}
+        data-brand-avatar="true"
+      />
+    );
   }
   if (props.provider === undefined) {
     return <Terminal size={18} aria-hidden="true" />;

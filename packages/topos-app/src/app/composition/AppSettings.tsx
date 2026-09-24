@@ -21,13 +21,17 @@ import type { ConnectorPort } from '@/features/connectors/model/index.js';
 import type { AssistantProfile } from '@/features/connectors/index.js';
 import { type MemoryPort } from '@/features/memory/model/index.js';
 import { ModelCenter } from '@/features/models/index.js';
+import { DesktopPet } from '@/features/conversation/index.js';
 import {
   AppShortcutSettings,
   GeneralCenter,
   PetCenter,
   ThemeCenter,
 } from '@/features/preferences/index.js';
-import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
+import type {
+  ComposerSendShortcut,
+  InstalledDesktopPet,
+} from '@/features/preferences/model/index.js';
 import { DEFAULT_APP_SHORTCUTS, type AppShortcuts } from '@/features/preferences/model/index.js';
 import {
   type ListedModel,
@@ -178,6 +182,25 @@ function appearanceFallbacks(props: {
   };
 }
 
+function petPane(
+  visible: boolean | undefined,
+  selectedPetId: string | undefined,
+  petScale: number | undefined,
+  pets: readonly InstalledDesktopPet[] | undefined,
+  dispatch: (action: AppAction) => void,
+) {
+  return (
+    <PetCenter
+      visible={visible ?? true}
+      selectedPetId={selectedPetId ?? 'xiaoda-v1'}
+      scale={petScale ?? 1}
+      pets={pets ?? []}
+      renderPreview={(pet) => <DesktopPet phase="idle" preview pet={pet} scale={petScale ?? 1} />}
+      dispatch={dispatch}
+    />
+  );
+}
+
 export function AppSettings(props: {
   externalAgents?: ExternalAgentPort | undefined;
   initialPane?: 'assistants' | 'appearance' | 'pet' | 'model';
@@ -191,6 +214,9 @@ export function AppSettings(props: {
   motion?: Appearance['motion'];
   fontSmoothing?: Appearance['fontSmoothing'];
   petVisible?: boolean;
+  selectedPetId?: string;
+  petScale?: number;
+  pets?: readonly InstalledDesktopPet[];
   skin?: SkinManifest;
   skins?: readonly SkinManifest[];
   dispatch: (action: AppAction) => void;
@@ -347,9 +373,15 @@ export function AppSettings(props: {
                 dispatch={props.dispatch}
               />
             ) : null}
-            {pane === 'pet' ? (
-              <PetCenter visible={props.petVisible ?? true} dispatch={props.dispatch} />
-            ) : null}
+            {pane === 'pet'
+              ? petPane(
+                  props.petVisible,
+                  props.selectedPetId,
+                  props.petScale,
+                  props.pets,
+                  props.dispatch,
+                )
+              : null}
             {pane === 'model' ? (
               <ModelCenter
                 models={models}

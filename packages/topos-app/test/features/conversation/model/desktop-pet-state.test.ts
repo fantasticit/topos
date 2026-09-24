@@ -1,12 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  desktopPetInteractionAt,
   initialDesktopPetState,
   reduceDesktopPetState,
   stableDesktopPetState,
 } from '@/features/conversation/model/desktop-pet-state.js';
 
 describe('桌面宠物状态', () => {
+  it.each([
+    [0.16, 0.16, 'ear-rub'],
+    [0.84, 0.16, 'ear-rub'],
+    [0.42, 0.3, 'head-pat'],
+    [0.5, 0.56, 'face-poke'],
+    [0.14, 0.58, 'hand-five'],
+    [0.86, 0.58, 'tail-chase'],
+    [0.5, 0.66, 'belly-bounce'],
+    [0.5, 0.88, 'foot-tickle'],
+  ] as const)('把命中点 (%s, %s) 映射为 %s', (x, y, expected) => {
+    expect(desktopPetInteractionAt(x, y)).toBe(expected);
+  });
+
   it.each([
     [undefined, 'idle'],
     ['idle', 'idle'],
@@ -30,23 +44,65 @@ describe('桌面宠物状态', () => {
     });
   });
 
-  it('悬停可抚摸，点击可触动，离开后恢复当前稳定状态', () => {
-    const attention = initialDesktopPetState('needs-input');
-    const petted = reduceDesktopPetState(attention, { type: 'hover-started' });
-    const touched = reduceDesktopPetState(petted, { type: 'touched' });
+  it('完成后坐稳会进入睡眠，新的运行阶段会立即唤醒', () => {
+    const sitting = reduceDesktopPetState(initialDesktopPetState('running'), {
+      type: 'phase-changed',
+      phase: 'idle',
+    });
+    const sleeping = reduceDesktopPetState(sitting, { type: 'settled' });
 
-    expect(petted).toEqual({ stable: 'attention', visual: 'petted', hovering: true });
-    expect(touched).toEqual({ stable: 'attention', visual: 'touched', hovering: true });
+    expect(sleeping).toEqual({ stable: 'sleeping', visual: 'sleeping', hovering: false });
+    expect(reduceDesktopPetState(sleeping, { type: 'phase-changed', phase: 'running' })).toEqual({
+      stable: 'working',
+      visual: 'working',
+      hovering: false,
+    });
+  });
+
+  it('分区互动结束后保持关注，离开后恢复当前稳定状态', () => {
+    const attention = initialDesktopPetState('needs-input');
+    const petted = reduceDesktopPetState(attention, {
+      type: 'interacted',
+      interaction: 'head-pat',
+      hovering: true,
+    });
+    const touched = reduceDesktopPetState(petted, {
+      type: 'interacted',
+      interaction: 'face-poke',
+      hovering: true,
+    });
+
+    expect(petted).toEqual({ stable: 'attention', visual: 'head-pat', hovering: true });
+    expect(touched).toEqual({ stable: 'attention', visual: 'face-poke', hovering: true });
     expect(reduceDesktopPetState(touched, { type: 'motion-finished' })).toEqual({
       stable: 'attention',
       visual: 'curious',
       hovering: true,
     });
-    expect(reduceDesktopPetState(touched, { type: 'hover-ended' })).toEqual({
+    const leaving = reduceDesktopPetState(touched, { type: 'hover-ended' });
+    expect(leaving).toEqual({
+      stable: 'attention',
+      visual: 'face-poke',
+      hovering: false,
+    });
+    expect(reduceDesktopPetState(leaving, { type: 'hover-started' })).toEqual({
+      stable: 'attention',
+      visual: 'face-poke',
+      hovering: true,
+    });
+    expect(reduceDesktopPetState(leaving, { type: 'motion-finished' })).toEqual({
       stable: 'attention',
       visual: 'attention',
       hovering: false,
     });
+  });
+
+  it('悬停只进入一次关注态，移动鼠标不会切换分区动作', () => {
+    const idle = initialDesktopPetState('idle');
+    const hovering = reduceDesktopPetState(idle, { type: 'hover-started' });
+
+    expect(hovering).toEqual({ stable: 'idle', visual: 'curious', hovering: true });
+    expect(reduceDesktopPetState(hovering, { type: 'hover-started' })).toBe(hovering);
   });
 
   it('异常状态不会被工作完成的庆祝误覆盖', () => {

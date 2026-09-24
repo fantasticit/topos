@@ -71,6 +71,7 @@ export function ExternalComposer(
         layout.dock,
         props.placement === 'launchpad' ? layout.dockCenter : layout.dockBottom,
       )}
+      data-composer-dock={props.placement === 'launchpad' ? 'center' : 'bottom'}
     >
       {props.tasks}
       <SubmitError {...(props.submitError ?? { message: props.lastError })} />
@@ -124,6 +125,7 @@ export function ExternalComposer(
           dispatch={props.dispatch}
           busy={active}
           {...(props.petVisible === undefined ? {} : { petVisible: props.petVisible })}
+          {...(props.petScale === undefined ? {} : { petScale: props.petScale })}
           onStop={props.onStop}
           onSend={(payload) => {
             if (props.queue?.onCommitEdit(payload.text) !== true) {

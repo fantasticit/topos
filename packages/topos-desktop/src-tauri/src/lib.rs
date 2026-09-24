@@ -64,6 +64,8 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "request_notification_permission",
   "set_window_shortcut",
   "toggle_fullscreen",
+  "set_desktop_pet_visible",
+  "show_main_window",
 ];
 
 #[tauri::command]
@@ -146,6 +148,8 @@ struct Daemon {
    * 缺省 `false` 是安全的那一侧：真装上了 `setup` 会把它置为 `true`。
    */
   tray_installed: AtomicBool,
+  /** 独立桌宠窗口是否正在承担应用入口；用于主窗口关闭策略。 */
+  desktop_pet_visible: AtomicBool,
 }
 
 #[derive(serde::Serialize)]
@@ -202,6 +206,22 @@ fn set_background_enabled(state: tauri::State<'_, Daemon>, enabled: bool) -> Res
     background_activation_allowed(held.is_some())?;
   }
   state.background_enabled.store(enabled, Ordering::SeqCst);
+  Ok(())
+}
+
+#[tauri::command]
+fn set_desktop_pet_visible(app: AppHandle, visible: bool) -> Result<(), String> {
+  let window = app
+    .get_webview_window("desktop-pet")
+    .ok_or_else(|| "独立桌宠窗口尚未创建。".to_owned())?;
+  if let Some(state) = app.try_state::<Daemon>() {
+    state.desktop_pet_visible.store(visible, Ordering::SeqCst);
+  }
+  if visible {
+    window.show().map_err(|error| error.to_string())?;
+  } else {
+    window.hide().map_err(|error| error.to_string())?;
+  }
   Ok(())
 }
 
@@ -1262,7 +1282,8 @@ fn close_behavior(background_enabled: bool, tray_installed: bool) -> CloseBehavi
   }
 }
 
-fn show_main_window(app: &AppHandle) {
+#[tauri::command]
+fn show_main_window(app: AppHandle) {
   if let Some(window) = app.get_webview_window("main") {
     let _ = window.unminimize();
     let _ = window.show();
@@ -1280,7 +1301,7 @@ fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
   }
   tray
     .on_menu_event(|app, event| match event.id().as_ref() {
-      "open" => show_main_window(app),
+      "open" => show_main_window(app.clone()),
       "quit" => {
         shutdown_from(app);
         app.exit(0);
@@ -1388,7 +1409,9 @@ pub fn run() {
       set_background_enabled,
       request_notification_permission,
       set_window_shortcut,
-      toggle_fullscreen
+      toggle_fullscreen,
+      set_desktop_pet_visible,
+      show_main_window
     ])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
@@ -1453,6 +1476,14 @@ pub fn run() {
         rescue_main_window(window.app_handle(), window_rescue::MOVED_MIN_VISIBLE);
       }
       if let WindowEvent::CloseRequested { api, .. } = event {
+        if window.label() == "desktop-pet" {
+          api.prevent_close();
+          if let Some(state) = window.app_handle().try_state::<Daemon>() {
+            state.desktop_pet_visible.store(false, Ordering::SeqCst);
+          }
+          let _ = window.hide();
+          return;
+        }
         /*
          * 未开启后台运行时，关窗口就是退出；开启后只隐藏。
          *
@@ -1466,10 +1497,13 @@ pub fn run() {
         let background_enabled = state
           .as_ref()
           .is_some_and(|one| one.background_enabled.load(Ordering::SeqCst));
+        let pet_visible = state
+          .as_ref()
+          .is_some_and(|one| one.desktop_pet_visible.load(Ordering::SeqCst));
         let tray_installed = state
           .as_ref()
           .is_some_and(|one| one.tray_installed.load(Ordering::SeqCst));
-        match close_behavior(background_enabled, tray_installed) {
+        match close_behavior(background_enabled || pet_visible, tray_installed) {
           CloseBehavior::Hide => {
             api.prevent_close();
             let _ = window.hide();
@@ -1487,7 +1521,7 @@ pub fn run() {
       match event {
         RunEvent::Exit => shutdown_from(app),
         #[cfg(target_os = "macos")]
-        RunEvent::Reopen { .. } => show_main_window(app),
+        RunEvent::Reopen { .. } => show_main_window(app.clone()),
         _ => {}
       }
     });

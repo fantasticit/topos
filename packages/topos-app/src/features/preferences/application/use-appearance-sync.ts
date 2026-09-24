@@ -33,6 +33,8 @@ function snapshotKey(state: AppearanceSnapshot): string {
     state.motion,
     state.fontSmoothing,
     state.petVisible,
+    state.selectedPetId,
+    state.petScale,
   ].join('\0');
 }
 

@@ -4,7 +4,7 @@ import { BRAND_NAME } from '@/shared/lib/brand.js';
 import type { ComposerRecipient, ComposerRecipients } from '@/shared/lib/recipient.js';
 import { cx } from '@/shared/lib/cx.js';
 import { EXTERNAL_PROVIDER_ICONS } from '@/shared/ui/provider-brand-icons.js';
-import brandMark from '@/assets/xiaoda-mark.png';
+import productAvatar from '@/assets/xiaoda-product-avatar.png';
 import styles from '@/shared/ui/picker.module.css';
 
 /**
@@ -25,7 +25,7 @@ function RecipientLogo(props: { provider: ComposerRecipient['provider'] }) {
   if (props.provider === undefined) {
     return (
       <span className={cx(styles.logo, styles.logoMark)}>
-        <img alt="" src={brandMark} draggable={false} />
+        <img alt="" src={productAvatar} draggable={false} />
       </span>
     );
   }

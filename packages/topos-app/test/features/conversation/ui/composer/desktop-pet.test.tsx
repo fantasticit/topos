@@ -1,43 +1,332 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, createEvent, fireEvent, render } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 
-afterEach(cleanup);
+const INSTALLED_PET = {
+  id: 'test-v2-pet',
+  name: '测试宠物',
+  description: '测试 v2 动画图集',
+  origin: 'user',
+  spriteVersionNumber: 2,
+  columns: 8,
+  rows: 11,
+  cellWidth: 192,
+  cellHeight: 208,
+  spritesheet: 'data:image/webp;base64,UklGRg==',
+} as const;
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('输入框上的小搭桌宠', () => {
-  it('在右侧响应抚摸和触动，并在任务完成后坐下', () => {
+  it('hover、active 与键盘焦点都保持透明背景', () => {
+    const css = readFileSync(
+      path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        '../../../../../src/features/conversation/ui/composer/desktop-pet.module.css',
+      ),
+      'utf8',
+    );
+
+    expect(css).toMatch(/:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:hover,/u);
+    expect(css).toMatch(/:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:active,/u);
+    expect(css).toMatch(
+      /:global\(:root\)[^{]*\.pet:global\(\.ant-btn\)[^{]*:focus-visible\s*\{[^}]*background:\s*transparent/u,
+    );
+    expect(css).toMatch(/\[data-pet-task-state='working'\] \.particle\s*\{[^}]*pet-particle-rise/u);
+    expect(css).toMatch(/\[data-pet-task-state='working'\] \.energyRing\s*\{[^}]*pet-energy-ring/u);
+    expect(css).toMatch(/\.energyRing::before\s*\{[^}]*border-right-color/u);
+    expect(css).toMatch(/\.energyRing::after\s*\{[^}]*border-top-color:\s*transparent/u);
+    expect(css).toMatch(/\.pet\s*\{[^}]*overflow:\s*visible/u);
+    expect(css).toMatch(/\.taskFx\s*\{[^}]*overflow:\s*visible/u);
+    expect(css).toMatch(
+      /\[data-pet-task-state='working'\] \.taskFx::after\s*\{[^}]*pet-core-flare/u,
+    );
+    const dataStream = css.match(/@keyframes pet-data-stream\s*\{([\s\S]*?)\n\}/u)?.[1] ?? '';
+    expect(dataStream).toContain('background-position:');
+    expect(dataStream).toContain('0 -22px');
+    expect(dataStream).not.toContain('translateY');
+    expect(css).toContain('@keyframes pet-orbit-pulse');
+    expect(css).toMatch(/\.workingPreload\s*\{[^}]*display:\s*none/u);
+    expect(css).not.toContain('@keyframes pet-working-frame');
+    expect(css).not.toContain('repeating-conic-gradient');
+    expect(css).toMatch(
+      /prefers-reduced-motion:\s*reduce[\s\S]*?\.particle,[\s\S]*?animation:\s*none/u,
+    );
+    for (const interaction of [
+      'ear-rub',
+      'head-pat',
+      'face-poke',
+      'hand-five',
+      'tail-chase',
+      'foot-tickle',
+    ]) {
+      expect(css).toContain(`.image[data-pet-motion='${interaction}']`);
+    }
+    expect(css).toContain(".workingSequence[data-pet-motion='belly-bounce']");
+    expect(css).toContain(".workingSequence[data-pet-motion='dash']");
+    expect(css).toContain(".pet[data-desktop-pet='sleeping'] .reactionFx");
+    expect(css).toContain(".pet[data-desktop-pet='curious'] .reactionFx");
+  });
+
+  it('按触摸位置响应不同动作，并在任务完成后坐下', () => {
+    vi.useFakeTimers();
     const view = render(<DesktopPet phase="idle" />);
     const pet = view.getByRole('button');
+    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 100,
+      width: 100,
+      height: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
 
     expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
+    expect(pet.getAttribute('data-pet-id')).toBe('xiaoda-v1');
+    expect(pet.getAttribute('data-pet-version')).toBe('1');
+    expect(pet.getAttribute('data-pet-task-state')).toBe('idle');
     expect(pet.getAttribute('data-pet-placement')).toBe('right');
 
-    fireEvent.pointerEnter(pet);
-    expect(pet.getAttribute('data-desktop-pet')).toBe('petted');
+    fireEvent.pointerEnter(pet, { clientX: 50, clientY: 50 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+
+    fireEvent.pointerMove(pet, { clientX: 16, clientY: 16 });
+    fireEvent.pointerMove(pet, { clientX: 86, clientY: 56 });
+    fireEvent.pointerMove(pet, { clientX: 50, clientY: 88 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+
+    fireEvent.click(pet, { clientX: 16, clientY: 16, detail: 1 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('ear-rub');
+    expect(pet.style.getPropertyValue('--pet-touch-x')).toBe('16%');
+    fireEvent.pointerMove(pet, { clientX: 86, clientY: 56 });
+    fireEvent.pointerMove(pet, { clientX: 50, clientY: 88 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('ear-rub');
 
     fireEvent.animationEnd(pet.querySelector('img')!);
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
 
-    fireEvent.click(pet);
-    expect(pet.getAttribute('data-desktop-pet')).toBe('touched');
+    fireEvent.click(pet, { clientX: 42, clientY: 3, detail: 1 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('head-pat');
+
+    fireEvent.click(pet, { clientX: 86, clientY: 56, detail: 1 });
+    fireEvent.click(pet, { clientX: 50, clientY: 66, detail: 1 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('head-pat');
+
+    fireEvent.animationEnd(pet.querySelector('img')!);
+    expect(pet.getAttribute('data-desktop-pet')).toBe('tail-chase');
+    fireEvent.animationEnd(pet.querySelector('img')!);
+    expect(pet.getAttribute('data-desktop-pet')).toBe('belly-bounce');
+    expect(pet.querySelectorAll('[data-pet-frame="true"]')).toHaveLength(6);
+    expect(pet.querySelector('[data-pet-poster="true"]')).not.toBeNull();
+    expect(
+      pet
+        .querySelector('[data-pet-motion="belly-bounce"]')
+        ?.getAttribute('data-pet-frame-duration'),
+    ).toBe('230');
+    expect(
+      pet.querySelector('[data-pet-motion="belly-bounce"]')?.getAttribute('data-pet-frames-ready'),
+    ).toBe('false');
+    pet.querySelectorAll('[data-pet-frame="true"]').forEach((frame) => fireEvent.load(frame));
+    expect(
+      pet.querySelector('[data-pet-motion="belly-bounce"]')?.getAttribute('data-pet-frames-ready'),
+    ).toBe('true');
+    expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
+    fireEvent.animationEnd(pet.querySelector('[data-pet-motion="belly-bounce"]')!);
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+
+    fireEvent.doubleClick(pet, { clientX: 50, clientY: 50, detail: 2 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('dash');
+    expect(pet.querySelectorAll('[data-pet-frame="true"]')).toHaveLength(6);
+    expect(pet.querySelector('[data-pet-poster="true"]')).toBeNull();
+    expect(
+      pet.querySelector('[data-pet-motion="dash"]')?.getAttribute('data-pet-frame-duration'),
+    ).toBe('200');
+    expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
+    fireEvent.animationEnd(pet.querySelector('[data-pet-motion="dash"]')!);
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
 
     fireEvent.pointerLeave(pet);
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+    act(() => vi.advanceTimersByTime(500));
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+    fireEvent.pointerEnter(pet, { clientX: 50, clientY: 50 });
+    act(() => vi.advanceTimersByTime(700));
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+    fireEvent.pointerLeave(pet);
+    act(() => vi.advanceTimersByTime(700));
     expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
 
-    fireEvent.pointerEnter(pet);
-    fireEvent.pointerMove(pet);
-    expect(pet.getAttribute('data-desktop-pet')).toBe('petted');
+    fireEvent.click(pet, { clientX: 50, clientY: 88, detail: 1 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('foot-tickle');
     fireEvent.animationEnd(pet.querySelector('img')!);
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
     fireEvent.pointerLeave(pet);
+    act(() => vi.advanceTimersByTime(700));
 
     view.rerender(<DesktopPet phase="running" />);
     expect(pet.getAttribute('data-desktop-pet')).toBe('working');
-    expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet-working');
+    expect(pet.getAttribute('data-pet-task-state')).toBe('working');
+    expect(
+      pet.querySelector('[data-pet-motion="working"]')?.getAttribute('data-pet-frame-duration'),
+    ).toBe('260');
+    const workingFrames = Array.from(pet.querySelectorAll('[data-pet-frame="true"]'));
+    expect(workingFrames).toHaveLength(6);
+    expect(
+      workingFrames.every((frame) => frame.getAttribute('src')?.includes('xiaoda-pet-working-')),
+    ).toBe(true);
+    expect(pet.querySelector('[data-pet-poster="true"]')).toBeNull();
+    expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
+    const activeFrame = pet.querySelector('[data-pet-active-frame]')?.getAttribute('src');
+    act(() => vi.advanceTimersByTime(260));
+    expect(pet.querySelector('[data-pet-active-frame]')?.getAttribute('src')).not.toBe(activeFrame);
+    expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
+
+    fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');
+    expect(pet.getAttribute('data-pet-task-state')).toBe('working');
+    fireEvent.pointerLeave(pet);
+    act(() => vi.advanceTimersByTime(700));
 
     view.rerender(<DesktopPet phase="idle" />);
     expect(pet.getAttribute('data-desktop-pet')).toBe('sitting');
-    expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet');
+    expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet-sitting');
+  });
+
+  it('连续点击不会中断当前动作，相同动作也会逐个完整播放', () => {
+    const view = render(<DesktopPet phase="idle" />);
+    const pet = view.getByRole('button');
+    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 100,
+      width: 100,
+      height: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.click(pet, { clientX: 50, clientY: 52, detail: 1 });
+    const firstMotion = pet.querySelector('img');
+    fireEvent.click(pet, { clientX: 50, clientY: 52, detail: 1 });
+
+    expect(pet.getAttribute('data-desktop-pet')).toBe('face-poke');
+    fireEvent.animationEnd(firstMotion!);
+    const secondMotion = pet.querySelector('img');
+    expect(pet.getAttribute('data-desktop-pet')).toBe('face-poke');
+    expect(secondMotion).not.toBe(firstMotion);
+
+    fireEvent.animationEnd(secondMotion!);
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+  });
+
+  it('v2 宠物按每行动画的实际帧数循环，不会进入透明尾格', () => {
+    vi.useFakeTimers();
+    const view = render(<DesktopPet phase="idle" pet={INSTALLED_PET} />);
+    const pet = view.getByRole('button');
+    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 100,
+      bottom: 100,
+      width: 100,
+      height: 100,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    const sprite = () => pet.querySelector('[data-pet-frame-index]') as HTMLElement;
+
+    expect(sprite().getAttribute('data-pet-frame-count')).toBe('6');
+    expect(pet.getAttribute('title')).toBe('测试宠物 · 随时待命');
+    expect(pet.getAttribute('aria-label')).toContain('测试宠物：随时待命');
+    expect(sprite().style.backgroundSize).toBe('calc(800% + 8px) calc(1100% + 11px)');
+    act(() => vi.advanceTimersByTime(260 * 5));
+    expect(sprite().getAttribute('data-pet-frame-index')).toBe('5');
+    expect(sprite().style.backgroundPosition.split(' ')[0]).toBe(`${String((5 / 7) * 100)}%`);
+
+    act(() => vi.advanceTimersByTime(260));
+    expect(sprite().getAttribute('data-pet-frame-index')).toBe('0');
+
+    fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');
+    expect(sprite().getAttribute('data-pet-frame-count')).toBe('4');
+    expect(sprite().getAttribute('data-pet-frame-index')).toBe('0');
+    act(() => vi.advanceTimersByTime(260 * 3));
+    expect(sprite().getAttribute('data-pet-frame-index')).toBe('3');
+    act(() => vi.advanceTimersByTime(260));
+    expect(sprite().getAttribute('data-pet-frame-index')).toBe('0');
+  });
+
+  it('任务完成后先坐下，再安静睡着', () => {
+    vi.useFakeTimers();
+    try {
+      const view = render(<DesktopPet phase="running" />);
+      const pet = view.getByRole('button');
+
+      view.rerender(<DesktopPet phase="idle" />);
+      expect(pet.getAttribute('data-desktop-pet')).toBe('sitting');
+
+      act(() => vi.advanceTimersByTime(5_000));
+      expect(pet.getAttribute('data-desktop-pet')).toBe('sleeping');
+      expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet-sitting');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('超过移动阈值后进入拖拽，停在安全偏移且不再触发点击动作', () => {
+    const view = render(<DesktopPet phase="idle" />);
+    const pet = view.getByRole('button');
+    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
+      left: 500,
+      top: 120,
+      right: 620,
+      bottom: 224,
+      width: 120,
+      height: 104,
+      x: 500,
+      y: 120,
+      toJSON: () => ({}),
+    });
+
+    pointer(pet, 'pointerDown', { x: 560, y: 170 });
+    pointer(pet, 'pointerMove', { x: 480, y: 90 });
+
+    expect(pet.getAttribute('data-pet-dragging')).toBe('true');
+    expect(pet.style.getPropertyValue('--pet-drag-x')).toBe('-80px');
+    expect(pet.style.getPropertyValue('--pet-drag-y')).toBe('-80px');
+
+    pointer(pet, 'pointerUp', { x: 480, y: 90 });
+    fireEvent.click(pet, { clientX: 50, clientY: 50, detail: 1 });
+
+    expect(pet.getAttribute('data-pet-dragging')).toBeNull();
+    expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
   });
 });
+
+function pointer(
+  target: HTMLElement,
+  type: 'pointerDown' | 'pointerMove' | 'pointerUp',
+  point: { readonly x: number; readonly y: number },
+): void {
+  const event = createEvent[type](target);
+  Object.defineProperties(event, {
+    button: { value: 0 },
+    clientX: { value: point.x },
+    clientY: { value: point.y },
+    pointerId: { value: 1 },
+  });
+  fireEvent(target, event);
+}

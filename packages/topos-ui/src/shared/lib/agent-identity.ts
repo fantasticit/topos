@@ -253,6 +253,7 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   // 闭集、`AgentIcon.tsx` 的 `Record` 与真实的 Lucide 组件三处，不成比例。
   // 色调担起区分：看图是读、画图是写，与 `memory_search`/`memory_write` 同一条路数。
   image_generate: { tone: 'violet', icon: 'image' },
+  desktop_pet_install: { tone: 'violet', icon: 'package-check' },
   subagent_start: { tone: 'violet', icon: 'users-round' },
   subagent_wait: { tone: 'violet', icon: 'hourglass' },
   subagent_experts: { tone: 'violet', icon: 'telescope' },

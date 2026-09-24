@@ -20,10 +20,55 @@ describe('桌面宠物设置', () => {
     fireEvent.click(document.querySelector('[data-settings-pane="pet"]') as Element);
 
     expect(document.querySelector('[data-pet-preview]')).not.toBeNull();
+    const previewPet = document.querySelector('[data-pet-preview-mode="true"]') as HTMLElement;
+    expect(previewPet).not.toBeNull();
+    fireEvent.click(previewPet, { detail: 0 });
+    expect(previewPet.getAttribute('data-desktop-pet')).toBe('face-poke');
+    fireEvent.animationEnd(previewPet.querySelector('img') as HTMLImageElement);
+    expect(previewPet.getAttribute('data-desktop-pet')).toBe('idle');
     const control = document.querySelector('[data-pet-visible]') as HTMLElement;
     expect(control.getAttribute('aria-checked')).toBe('true');
 
     fireEvent.click(control);
     expect(actions.at(-1)).toEqual({ type: 'pet-visibility', visible: false });
+
+    const size = document.querySelector('[aria-label="桌宠大小"]') as HTMLElement;
+    fireEvent.keyDown(size, { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37, which: 37 });
+    expect(actions).toContainEqual({ type: 'pet-scale', scale: 0.9 });
+  });
+
+  it('展示多只宠物、切换选择并能把 AI 创建技能送进输入框', () => {
+    const actions: AppAction[] = [];
+    const view = render(
+      <AppSettings
+        scheme={initialState().scheme}
+        petVisible
+        selectedPetId="cloud-fox"
+        pets={[
+          {
+            id: 'cloud-fox',
+            name: '云狐',
+            description: '安静陪伴任务的云朵小狐。',
+            origin: 'user',
+            spriteVersionNumber: 2,
+            columns: 8,
+            rows: 11,
+            cellWidth: 192,
+            cellHeight: 208,
+            spritesheet: 'data:image/webp;base64,UklGRg==',
+          },
+        ]}
+        dispatch={(action) => actions.push(action)}
+      />,
+    );
+    fireEvent.click(document.querySelector('[data-settings-pane="pet"]') as Element);
+    expect(view.queryByText(/V1/)).toBeNull();
+    expect(view.getByLabelText('云狐预览')).not.toBeNull();
+    expect(view.getByText('把鼠标移到云狐身上，可以抚摸和触动它。')).not.toBeNull();
+    expect(view.getByTitle('云狐 · 随时待命')).not.toBeNull();
+    fireEvent.click(view.getByText('云狐'));
+    expect(actions).toContainEqual({ type: 'pet-selection', id: 'cloud-fox' });
+    fireEvent.click(view.getByText('AI 创造宠物'));
+    expect(actions).toContainEqual({ type: 'compose-skill', skill: 'create-desktop-pet' });
   });
 });

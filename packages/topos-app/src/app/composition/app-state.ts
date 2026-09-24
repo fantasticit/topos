@@ -2,6 +2,7 @@ import { firstPaintScheme } from '@/app/bootstrap/first-paint.js';
 import { withoutRequest, type UiSession } from '@/features/conversation/model/index.js';
 import { loadAppShortcuts } from '@/features/preferences/data/index.js';
 import type { PreferenceAction } from '@/features/preferences/model/index.js';
+import type { InstalledDesktopPet } from '@/features/preferences/model/index.js';
 import {
   DEFAULT_COMPOSER_SEND_SHORTCUT,
   type AppShortcuts,
@@ -30,6 +31,9 @@ export interface AppState {
   readonly motion: Appearance['motion'];
   readonly fontSmoothing: Appearance['fontSmoothing'];
   readonly petVisible: boolean;
+  readonly selectedPetId: string;
+  readonly petScale: number;
+  readonly pets: readonly InstalledDesktopPet[];
   readonly skin: SkinManifest;
   readonly skins: readonly SkinManifest[];
   readonly sessions: readonly UiSession[];
@@ -93,6 +97,9 @@ export function initialState(): AppState {
     motion: DEFAULT_APPEARANCE.motion,
     fontSmoothing: DEFAULT_APPEARANCE.fontSmoothing,
     petVisible: true,
+    selectedPetId: 'xiaoda-v1',
+    petScale: 1,
+    pets: [],
     skin: NATIVE_SKIN,
     skins: [],
     sessions: [],
@@ -115,6 +122,14 @@ export function initialState(): AppState {
     composerSendShortcut: DEFAULT_COMPOSER_SEND_SHORTCUT,
     pendingSkill: '',
     pendingPrompt: '',
+  };
+}
+
+export function desktopPetPropsOf(state: AppState) {
+  return {
+    petVisible: state.petVisible,
+    petScale: state.petScale,
+    pet: state.pets.find((pet) => pet.id === state.selectedPetId),
   };
 }
 
@@ -226,8 +241,9 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
   if (action.type === 'appearance') {
     return patchAppearance(state, action.appearance);
   }
-  if (action.type === 'pet-visibility') {
-    return { ...state, petVisible: action.visible };
+  const petState = reducePetPreferences(state, action);
+  if (petState !== undefined) {
+    return petState;
   }
   if (action.type === 'skin') {
     return selectSkin(state, action.skin);
@@ -257,6 +273,20 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
     return { ...state, appShortcuts: action.shortcuts };
   }
   return answerRequest(state, action);
+}
+
+function reducePetPreferences(state: AppState, action: AppAction): AppState | undefined {
+  if (action.type === 'pet-visibility') {
+    return { ...state, petVisible: action.visible };
+  }
+  if (action.type === 'pet-selection') {
+    return { ...state, selectedPetId: action.id };
+  }
+  if (action.type === 'pet-scale') {
+    const petScale = Number.isFinite(action.scale) ? Math.max(0.7, Math.min(1.4, action.scale)) : 1;
+    return { ...state, petScale };
+  }
+  return action.type === 'pets' ? { ...state, pets: action.pets } : undefined;
 }
 
 function answerRequest(state: AppState, action: AppAction): AppState {
@@ -425,6 +455,8 @@ function hydrateAppearance(
     motion: appearance.motion ?? state.motion,
     fontSmoothing: appearance.fontSmoothing ?? state.fontSmoothing,
     petVisible: appearance.petVisible ?? state.petVisible,
+    selectedPetId: appearance.selectedPetId ?? state.selectedPetId,
+    petScale: appearance.petScale ?? state.petScale,
   };
 }
 

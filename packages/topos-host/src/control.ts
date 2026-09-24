@@ -15,6 +15,7 @@ import type { ApprovalDecision, InputOutcome } from '@topos/core';
 import { ASSET_METHODS, handleAsset } from './asset-rpc.js';
 import { BACKGROUND_METHODS, handleBackground } from './background-rpc.js';
 import { storedSkinOf } from './control-skin-params.js';
+import { appearancePatchOf } from './control-appearance-params.js';
 import { failWorkspace, HostError, isHostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import {
@@ -58,7 +59,6 @@ import { browseDirectoriesFor } from './directory-browse.js';
 import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
 import { dormantExpertSkills } from './expert-package-skills.js';
 import { writeDesktopBoolean as writeBool, writeDesktopConfig } from './desktop-config.js';
-import type { DesktopAppearance } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { contextUsage } from './context-usage-rpc.js';
 import { handleTeam } from './team-rpc.js';
@@ -199,6 +199,7 @@ const METHODS: Record<string, MethodHandler> = {
   'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(host.process.home, params)),
   'desktop.skin.list': (host) => host.listSkins(),
   'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),
+  'desktop.pet.list': (host) => host.listDesktopPets(),
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),
   'session.list-all': (host) => host.listAllSessions(),
@@ -717,29 +718,8 @@ function inputOutcomeOf(
 }
 
 /**
- * 外观补丁。**逐项挑、坏的一项当没给**：兼容新旧界面，且一个坏字段不该让整次记忆作废。
- * 字符串走 `optionalString`：空字体确实该被挡住，不该落成空的 `font-family`。
+ * 外观补丁逐项挑，坏的一项当没给；空字体也不会落成空的 `font-family`。
  */
-function appearancePatchOf(params: Record<string, unknown>): DesktopAppearance {
-  const text = (key: 'font' | 'skinId' | 'monoFont'): Record<string, string> => {
-    const value = optionalString(params, key);
-    return value === undefined ? {} : { [key]: value };
-  };
-  const number = (key: 'typeSize' | 'codeSize'): Record<string, number> =>
-    typeof params[key] === 'number' ? { [key]: params[key] } : {};
-  const motion = params.motion;
-  return {
-    ...(params.scheme === 'light' || params.scheme === 'dark' ? { scheme: params.scheme } : {}),
-    ...(motion === 'system' || motion === 'reduce' ? { motion } : {}),
-    ...text('font'),
-    ...text('skinId'),
-    ...text('monoFont'),
-    ...number('typeSize'),
-    ...number('codeSize'),
-    ...(typeof params.fontSmoothing === 'boolean' ? { fontSmoothing: params.fontSmoothing } : {}),
-    ...(typeof params.petVisible === 'boolean' ? { petVisible: params.petVisible } : {}),
-  };
-}
 function failure(id: string | number | null, error: unknown): JsonRpcResponse {
   if (isHostError(error)) {
     return rpcFailure(id, error.rpcCode, error.message, { ...error.details, code: error.code });

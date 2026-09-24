@@ -37,18 +37,15 @@ const windows = conf.app.windows;
 const windowsPlatform = windowsConf.app.windows;
 
 describe('沉浸式标题栏', () => {
-  it('每个窗口都把 macOS 标题栏铺进内容，并且不再画标题文字', () => {
-    expect(windows.length).toBeGreaterThan(0);
-    expect(windows.map((one) => [one.titleBarStyle, one.hiddenTitle])).toEqual(
-      windows.map(() => ['Overlay', true]),
-    );
+  it('主窗口把 macOS 标题栏铺进内容，并且不再画标题文字', () => {
+    expect(windows[0]).toMatchObject({ titleBarStyle: 'Overlay', hiddenTitle: true });
   });
 
-  it('通用配置保留系统边框——macOS 的红绿灯与 Linux 的系统窗控不能丢', () => {
-    expect(windows.map((one) => one.decorations ?? true)).toEqual(windows.map(() => true));
+  it('主窗口保留系统边框，独立桌宠窗口明确移除边框', () => {
+    expect(windows.map((one) => one.decorations ?? true)).toEqual([true, false]);
   });
 
-  it('Windows 平台配置完整复写窗口并关闭系统标题栏', () => {
+  it('Windows 平台配置完整复写窗口并只关闭主窗口系统标题栏', () => {
     expect(windowsPlatform).toEqual(
       windows.map((one) => ({
         ...one,

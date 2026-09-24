@@ -1,0 +1,134 @@
+import { Bell, ChatCircleText, IconContext, Waveform } from '@phosphor-icons/react';
+import { Button } from 'antd';
+import { useEffect, useRef, useState } from 'react';
+
+import { DESKTOP_PET_V1, type InstalledDesktopPet } from '@/features/preferences/model/index.js';
+import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
+import { BRAND_NAME } from '@/shared/lib/brand.js';
+import styles from './standalone-desktop-pet.module.css';
+
+const TOOLBAR_TIMEOUT_MS = 4_000;
+
+export interface StandaloneDesktopPetSnapshot {
+  readonly visible: boolean;
+  readonly selectedPetId: string;
+  readonly petScale: number;
+  readonly phase: 'idle' | 'queued' | 'running' | 'needs-input' | 'error' | undefined;
+  readonly pet?: InstalledDesktopPet | undefined;
+}
+
+interface StandaloneDesktopPetProps {
+  readonly initialSnapshot: StandaloneDesktopPetSnapshot;
+  readonly channelName: string;
+  readonly onShowMain: () => Promise<boolean>;
+  readonly onWindowDrag: () => Promise<boolean>;
+}
+
+export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
+  const [snapshot, setSnapshot] = useState(props.initialSnapshot);
+  const [toolbarOpen, setToolbarOpen] = useState(false);
+  const closeTimer = useRef<number | null>(null);
+  const pet = snapshot.pet?.id === snapshot.selectedPetId ? snapshot.pet : DESKTOP_PET_V1;
+
+  const scheduleToolbarClose = () => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+    }
+    closeTimer.current = window.setTimeout(() => setToolbarOpen(false), TOOLBAR_TIMEOUT_MS);
+  };
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') {
+      return undefined;
+    }
+    const channel = new BroadcastChannel(props.channelName);
+    channel.onmessage = (event: MessageEvent<StandaloneDesktopPetSnapshot>) => {
+      setSnapshot(event.data);
+    };
+    return () => channel.close();
+  }, [props.channelName]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setToolbarOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (closeTimer.current !== null) {
+        window.clearTimeout(closeTimer.current);
+      }
+    },
+    [],
+  );
+
+  return (
+    <IconContext.Provider value={{ weight: 'regular', size: 20 }}>
+      <main
+        className={styles.surface}
+        data-standalone-pet="true"
+        data-toolbar-open={toolbarOpen ? 'true' : 'false'}
+        onClick={(event) => {
+          if (event.defaultPrevented || event.target !== event.currentTarget) {
+            return;
+          }
+          setToolbarOpen((open) => !open);
+          scheduleToolbarClose();
+        }}
+      >
+        <div
+          className={styles.petStage}
+          onClick={(event) => {
+            if (event.defaultPrevented) {
+              return;
+            }
+            setToolbarOpen((open) => !open);
+            scheduleToolbarClose();
+          }}
+        >
+          <DesktopPet
+            phase={snapshot.phase}
+            pet={pet}
+            scale={snapshot.petScale}
+            standalone
+            onWindowDrag={props.onWindowDrag}
+          />
+        </div>
+        <nav className={styles.toolbar} aria-label="桌宠快捷操作" aria-hidden={!toolbarOpen}>
+          <Button
+            type="text"
+            aria-label={`打开${BRAND_NAME}`}
+            tabIndex={toolbarOpen ? 0 : -1}
+            onClick={(event) => {
+              event.stopPropagation();
+              void props.onShowMain();
+            }}
+          >
+            <ChatCircleText aria-hidden />
+          </Button>
+          <span className={styles.divider} aria-hidden />
+          <Button type="text" aria-label="语音功能尚未启用" disabled tabIndex={-1}>
+            <Waveform aria-hidden />
+          </Button>
+          <span className={styles.divider} aria-hidden />
+          <Button
+            type="text"
+            aria-label="查看任务提醒"
+            tabIndex={toolbarOpen ? 0 : -1}
+            onClick={(event) => {
+              event.stopPropagation();
+              void props.onShowMain();
+            }}
+          >
+            <Bell aria-hidden />
+          </Button>
+        </nav>
+      </main>
+    </IconContext.Provider>
+  );
+}
