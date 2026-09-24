@@ -1,9 +1,9 @@
 import { Switch } from 'antd';
 
+import petImage from '@/assets/xiaoda-pet.png';
 import type { PreferenceAction } from '@/features/preferences/model/preferences-state.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from './pet-center.module.css';
-import { Pet3DPreview } from './Pet3DPreview.js';
 
 export function PetCenter(props: {
   readonly visible: boolean;
@@ -31,12 +31,12 @@ export function PetCenter(props: {
         aria-label={`${BRAND_NAME}桌宠预览`}
       >
         <span className={styles.glow} aria-hidden />
-        <Pet3DPreview visible={props.visible} />
+        <img src={petImage} alt={`${BRAND_NAME}桌宠`} draggable={false} />
         <div className={styles.caption}>
           <strong>{props.visible ? '正在陪伴' : '当前已隐藏'}</strong>
           <span>
             {props.visible
-              ? `拖动旋转视角，点击${BRAND_NAME}的不同位置触发互动。`
+              ? `把鼠标移到${BRAND_NAME}身上，可以抚摸和触动它。`
               : `随时打开开关，${BRAND_NAME}会回到输入框旁。`}
           </span>
         </div>
