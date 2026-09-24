@@ -1,12 +1,7 @@
 import type { UiSession } from '@/features/conversation/model/session.js';
 
 export type DesktopPetStableState =
-  | 'idle'
-  | 'working'
-  | 'attention'
-  | 'error'
-  | 'sitting'
-  | 'sleeping';
+  'idle' | 'working' | 'attention' | 'error' | 'sitting' | 'sleeping';
 export type DesktopPetInteractionState =
   | 'ear-rub'
   | 'head-pat'
