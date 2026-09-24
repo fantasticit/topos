@@ -1,0 +1,66 @@
+import { useEffect, useRef } from 'react';
+
+import type { InstalledDesktopPet } from '@/features/preferences/model/index.js';
+import type { UiSession } from '@/features/conversation/model/session.js';
+
+export interface StandalonePetSyncPort {
+  readonly channelName: string;
+  readonly setVisible: (visible: boolean) => Promise<boolean>;
+  readonly writeSnapshot: (snapshot: StandalonePetSyncSnapshot) => void;
+}
+
+export interface StandalonePetSyncSnapshot {
+  readonly visible: boolean;
+  readonly selectedPetId: string;
+  readonly phase: UiSession['phase'] | undefined;
+  readonly pet?: InstalledDesktopPet | undefined;
+}
+
+export function useStandalonePetSync(
+  visible: boolean,
+  selectedPetId: string,
+  pets: readonly InstalledDesktopPet[],
+  phase?: UiSession['phase'],
+  port?: StandalonePetSyncPort,
+): void {
+  const channel = useRef<BroadcastChannel | null>(null);
+  const pet = pets.find((entry) => entry.id === selectedPetId);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') {
+      return undefined;
+    }
+    if (port === undefined) {
+      return undefined;
+    }
+    channel.current = new BroadcastChannel(port.channelName);
+    return () => {
+      channel.current?.close();
+      channel.current = null;
+    };
+  }, [port]);
+
+  useEffect(() => {
+    if (port === undefined) {
+      return;
+    }
+    const snapshot: StandalonePetSyncSnapshot = {
+      visible,
+      selectedPetId,
+      phase,
+      ...(pet === undefined ? {} : { pet }),
+    };
+    try {
+      port.writeSnapshot(snapshot);
+    } catch {
+      // 无存储权限时仍用 BroadcastChannel 完成这一轮实时同步。
+    }
+    channel.current?.postMessage(snapshot);
+  }, [pet, phase, port, selectedPetId, visible]);
+
+  useEffect(() => {
+    if (port !== undefined) {
+      void port.setVisible(visible);
+    }
+  }, [port, visible]);
+}

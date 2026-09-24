@@ -51,6 +51,7 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   blob_read: '读取附件',
   image_describe: '理解图像',
   image_generate: '生成图像',
+  desktop_pet_install: '安装桌面宠物',
   subagent_start: '派出 Agent',
   subagent_wait: '等待 Agent',
   subagent_experts: '查看可用 Agent',

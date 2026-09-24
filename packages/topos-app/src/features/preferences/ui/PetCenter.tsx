@@ -1,20 +1,21 @@
 import { Button, Switch } from 'antd';
 import { Sparkle } from '@phosphor-icons/react';
+import type { ReactNode } from 'react';
 
-import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import type { PreferenceAction } from '@/features/preferences/model/preferences-state.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import {
   DESKTOP_PET_V1,
   type DesktopPetChoice,
   type InstalledDesktopPet,
-} from '@/features/conversation/model/desktop-pet-catalog.js';
+} from '@/features/preferences/model/desktop-pet-catalog.js';
 import styles from './pet-center.module.css';
 
 export function PetCenter(props: {
   readonly visible: boolean;
   readonly pets: readonly InstalledDesktopPet[];
   readonly selectedPetId: string;
+  readonly renderPreview?: ((pet: DesktopPetChoice) => ReactNode) | undefined;
   readonly dispatch: (
     action:
       | PreferenceAction
@@ -56,7 +57,7 @@ export function PetCenter(props: {
         aria-label={`${BRAND_NAME}桌宠预览`}
       >
         <span className={styles.glow} aria-hidden />
-        <DesktopPet phase="idle" preview pet={selected} />
+        {props.renderPreview?.(selected)}
         <div className={styles.caption}>
           <strong>
             {selected.name} · {props.visible ? '正在陪伴' : '当前已隐藏'}
@@ -80,10 +81,10 @@ export function PetCenter(props: {
         {choices.map((pet) => {
           const active = pet.id === selected.id;
           return (
-            <button
-              className={styles.petCard}
+            <Button
+              type="text"
+              className={styles.petCard ?? ''}
               data-selected={active ? 'true' : 'false'}
-              type="button"
               key={pet.id}
               onClick={() => props.dispatch({ type: 'pet-selection', id: pet.id })}
             >
@@ -106,14 +107,14 @@ export function PetCenter(props: {
                 <small>{'description' in pet ? pet.description : '内置 · 第一版桌面宠物'}</small>
               </span>
               {active ? <span className={styles.activeBadge}>使用中</span> : null}
-            </button>
+            </Button>
           );
         })}
-        <button className={styles.createCard} type="button" onClick={createPet}>
+        <Button type="text" className={styles.createCard ?? ''} onClick={createPet}>
           <Sparkle size={22} />
           <strong>创造新宠物</strong>
           <small>让 AI 生成并校验标准动画包</small>
-        </button>
+        </Button>
       </section>
     </div>
   );

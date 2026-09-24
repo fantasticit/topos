@@ -6,7 +6,7 @@ import {
   DEFAULT_DESKTOP_PET,
   isInstalledDesktopPet,
   type DesktopPetChoice,
-} from '@/features/conversation/model/desktop-pet-catalog.js';
+} from '@/features/preferences/model/index.js';
 import {
   desktopPetInteractionAt,
   initialDesktopPetState,
@@ -143,6 +143,8 @@ function spriteRowOf(visual: string, working: boolean): number {
 export function DesktopPet(props: {
   readonly phase: UiSession['phase'] | undefined;
   readonly preview?: boolean;
+  readonly standalone?: boolean;
+  readonly onWindowDrag?: (() => Promise<boolean>) | undefined;
   readonly pet?: DesktopPetChoice | undefined;
 }) {
   const pet = props.pet ?? DEFAULT_DESKTOP_PET;
@@ -256,6 +258,7 @@ export function DesktopPet(props: {
       data-pet-task-state={state.stable}
       data-pet-placement="right"
       data-pet-preview-mode={props.preview ? 'true' : undefined}
+      data-pet-standalone={props.standalone ? 'true' : undefined}
       data-pet-dragging={dragging ? 'true' : undefined}
       style={
         {
@@ -304,6 +307,13 @@ export function DesktopPet(props: {
         }
         drag.dragging = true;
         setDragging(true);
+        if (props.onWindowDrag !== undefined) {
+          suppressClickRef.current = true;
+          dragRef.current = null;
+          void props.onWindowDrag().finally(() => setDragging(false));
+          event.preventDefault();
+          return;
+        }
         setOffset(draggedOffset(drag, event.clientX, event.clientY));
         event.preventDefault();
       }}

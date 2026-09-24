@@ -9,3 +9,11 @@ export {
   type ComposerSendShortcut,
 } from '@/features/preferences/model/composer-shortcut.js';
 export { type PreferenceAction } from '@/features/preferences/model/preferences-state.js';
+export {
+  DEFAULT_DESKTOP_PET,
+  DESKTOP_PETS,
+  DESKTOP_PET_V1,
+  isInstalledDesktopPet,
+  type DesktopPetChoice,
+  type InstalledDesktopPet,
+} from '@/features/preferences/model/desktop-pet-catalog.js';

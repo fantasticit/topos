@@ -21,7 +21,7 @@ import type {
 import type { ContextUsage } from '@/features/conversation/model/composer/context-usage.js';
 import { type RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
-import type { DesktopPetChoice } from '@/features/conversation/model/desktop-pet-catalog.js';
+import type { DesktopPetChoice } from '@/features/preferences/model/index.js';
 import { ComposerAttach } from '@/features/conversation/ui/composer/ComposerAttach.js';
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import { RecipientOptions } from './RecipientOptions.js';

@@ -19,6 +19,9 @@
     "node": ">=22"
   },
   "sideEffects": false,
+  "dependencies": {
+    "@topos/core": "workspace:*"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",

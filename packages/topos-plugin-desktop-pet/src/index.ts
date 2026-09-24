@@ -16,3 +16,10 @@ export {
 } from './store.js';
 
 export const DESKTOP_PET_PLUGIN_ID = '@topos/plugin-desktop-pet';
+
+export { DESKTOP_PET_INSTALL_TOOL_NAME, createDesktopPetInstallTool } from './tool.js';
+export {
+  DESKTOP_PET_CONFIG_KEY,
+  desktopPetToolExtension,
+  type DesktopPetConfig,
+} from './runtime.js';

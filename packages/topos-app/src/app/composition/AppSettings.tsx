@@ -21,13 +21,17 @@ import type { ConnectorPort } from '@/features/connectors/model/index.js';
 import type { AssistantProfile } from '@/features/connectors/index.js';
 import { type MemoryPort } from '@/features/memory/model/index.js';
 import { ModelCenter } from '@/features/models/index.js';
+import { DesktopPet } from '@/features/conversation/index.js';
 import {
   AppShortcutSettings,
   GeneralCenter,
   PetCenter,
   ThemeCenter,
 } from '@/features/preferences/index.js';
-import type { ComposerSendShortcut } from '@/features/preferences/model/index.js';
+import type {
+  ComposerSendShortcut,
+  InstalledDesktopPet,
+} from '@/features/preferences/model/index.js';
 import { DEFAULT_APP_SHORTCUTS, type AppShortcuts } from '@/features/preferences/model/index.js';
 import {
   type ListedModel,
@@ -181,9 +185,7 @@ function appearanceFallbacks(props: {
 function petPane(
   visible: boolean | undefined,
   selectedPetId: string | undefined,
-  pets:
-    | readonly import('@/features/conversation/model/desktop-pet-catalog.js').InstalledDesktopPet[]
-    | undefined,
+  pets: readonly InstalledDesktopPet[] | undefined,
   dispatch: (action: AppAction) => void,
 ) {
   return (
@@ -191,6 +193,7 @@ function petPane(
       visible={visible ?? true}
       selectedPetId={selectedPetId ?? 'xiaoda-v1'}
       pets={pets ?? []}
+      renderPreview={(pet) => <DesktopPet phase="idle" preview pet={pet} />}
       dispatch={dispatch}
     />
   );
@@ -210,7 +213,7 @@ export function AppSettings(props: {
   fontSmoothing?: Appearance['fontSmoothing'];
   petVisible?: boolean;
   selectedPetId?: string;
-  pets?: readonly import('@/features/conversation/model/desktop-pet-catalog.js').InstalledDesktopPet[];
+  pets?: readonly InstalledDesktopPet[];
   skin?: SkinManifest;
   skins?: readonly SkinManifest[];
   dispatch: (action: AppAction) => void;

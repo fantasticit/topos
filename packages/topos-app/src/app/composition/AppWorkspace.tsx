@@ -63,6 +63,7 @@ import {
 } from '@/app/composition/use-root-derivations.js';
 import { useHistoryRuns } from '@/app/composition/use-history-durations.js';
 import { useHostActions } from '@/app/composition/use-host-actions.js';
+import { useCurrentSession } from '@/app/composition/use-current-session.js';
 import { useSessionNotifications } from '@/app/composition/use-notify.js';
 import { useSessionLibrary } from '@/app/composition/use-session-library.js';
 import { AppShell } from '@/app/shell/AppShell.js';
@@ -94,14 +95,11 @@ import { useStartupCurtain } from '@/shared/lib/use-delayed-flag.js';
  * 长于它的，界面在那儿而数据是空的，看起来就是卡住了。这个数写在这里而不是散在调用点，
  * 是因为它是一条产品判断，不是某一次渲染的参数。
  */
-const STARTUP_CURTAIN_DELAY_MS = 200;
-
 /*
  * **一份常量空名册。** `?? []` 每次渲染都新建一个数组，而 `useSettingsPorts` 按名册
  * 记忆几个端口——那会让端口的身份跟着每一次渲染变。
  */
 const NO_WORKSPACES = [] as const;
-
 const initialStateOr = (initial: AppProps['initial']) => initial ?? initialState();
 
 export function AppWorkspace(props: AppProps) {
@@ -160,7 +158,7 @@ export function AppWorkspace(props: AppProps) {
    * 阈值 200 毫秒：短于它的等待当作没发生过，否则快的机器上它只闪一下，比不画更糟
    * （完整论证在 `use-delayed-flag.ts`）。
    */
-  const starting = useStartupCurtain(bridge !== undefined, STARTUP_CURTAIN_DELAY_MS);
+  const starting = useStartupCurtain(bridge !== undefined, 200);
   /*
    * **订这一条，就订这一条。** 开场把工作区里每条会话都订上，等于让宿主把整个工作区的
    * 历史投影过来（理由与实测数字写在 `use-session-attach.ts`）。
@@ -208,7 +206,7 @@ export function AppWorkspace(props: AppProps) {
     enabled: live.keepAwake,
     dispatch: dispatchLive,
   });
-  const current = sessions.find((session) => session.sessionId === state.currentSessionId);
+  const current = useCurrentSession(state, sessions);
   /*
    * **这一份要记住，不能每次渲染现造。**
    *

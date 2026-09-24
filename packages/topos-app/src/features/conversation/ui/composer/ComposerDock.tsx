@@ -23,7 +23,7 @@ import type { RequestAnswer } from '@/features/conversation/model/requests/pendi
 import { headRequest } from '@/features/conversation/model/requests/pending-request.js';
 import { runInFlight } from '@/features/conversation/model/run-phase.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
-import type { DesktopPetChoice } from '@/features/conversation/model/desktop-pet-catalog.js';
+import type { DesktopPetChoice } from '@/features/preferences/model/index.js';
 import { SubmitError, type SubmitErrorProps } from '@/features/conversation/ui/SubmitError.js';
 import { AppComposer } from '@/features/conversation/ui/composer/AppComposer.js';
 import { ComposerQueue } from '@/features/conversation/ui/queue/ComposerQueue.js';

@@ -12,7 +12,7 @@ import {
   type SkinManifest,
 } from '../../../shared/theme/skin.js';
 import type { ComposerSendShortcut } from '../model/composer-shortcut.js';
-import type { InstalledDesktopPet } from '@/features/conversation/model/desktop-pet-catalog.js';
+import type { InstalledDesktopPet } from '@/features/preferences/model/desktop-pet-catalog.js';
 
 let composerShortcutHydrationRequestId = 0;
 

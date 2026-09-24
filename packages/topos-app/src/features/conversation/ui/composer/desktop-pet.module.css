@@ -33,6 +33,17 @@
   transition: none;
 }
 
+.pet[data-pet-standalone='true'] {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: 2;
+  width: 192px;
+  cursor: grab;
+  translate: none;
+  transition: none;
+}
+
 .taskFx {
   position: absolute;
   inset: -42% -9% 0;

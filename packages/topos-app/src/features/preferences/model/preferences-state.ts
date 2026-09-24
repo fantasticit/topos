@@ -2,7 +2,7 @@ import type { AppShortcuts } from '@/features/preferences/model/app-shortcuts.js
 import type { ComposerSendShortcut } from '@/features/preferences/model/composer-shortcut.js';
 import type { Appearance } from '@/shared/theme/appearance-types.js';
 import type { SkinManifest } from '@/shared/theme/skin.js';
-import type { InstalledDesktopPet } from '@/features/conversation/model/desktop-pet-catalog.js';
+import type { InstalledDesktopPet } from '@/features/preferences/model/desktop-pet-catalog.js';
 
 export interface AppearanceSnapshot extends Appearance {
   readonly scheme: 'light' | 'dark';

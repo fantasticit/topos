@@ -3,6 +3,7 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "小搭",
         "width": 1280,
         "height": 800,
@@ -10,7 +11,28 @@
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "decorations": false,
+        "transparent": false,
         "backgroundColor": "#F1F1F3"
+      },
+      {
+        "label": "desktop-pet",
+        "title": "小搭桌宠",
+        "url": "index.html?surface=desktop-pet",
+        "width": 248,
+        "height": 292,
+        "minWidth": 248,
+        "minHeight": 292,
+        "maxWidth": 248,
+        "maxHeight": 292,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "backgroundColor": "#00000000",
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": false,
+        "focus": false
       }
     ]
   }
