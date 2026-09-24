@@ -6,7 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('输入框上的小搭桌宠', () => {
   it('hover、active 与键盘焦点都保持透明背景', () => {
@@ -53,6 +56,7 @@ describe('输入框上的小搭桌宠', () => {
   });
 
   it('按触摸位置响应不同动作，并在任务完成后坐下', () => {
+    vi.useFakeTimers();
     const view = render(<DesktopPet phase="idle" />);
     const pet = view.getByRole('button');
     vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
@@ -110,6 +114,14 @@ describe('输入框上的小搭桌宠', () => {
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
 
     fireEvent.pointerLeave(pet);
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+    act(() => vi.advanceTimersByTime(500));
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+    fireEvent.pointerEnter(pet, { clientX: 50, clientY: 50 });
+    act(() => vi.advanceTimersByTime(700));
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+    fireEvent.pointerLeave(pet);
+    act(() => vi.advanceTimersByTime(700));
     expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
 
     fireEvent.click(pet, { clientX: 50, clientY: 88, detail: 1 });
@@ -117,6 +129,7 @@ describe('输入框上的小搭桌宠', () => {
     fireEvent.animationEnd(pet.querySelector('img')!);
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
     fireEvent.pointerLeave(pet);
+    act(() => vi.advanceTimersByTime(700));
 
     view.rerender(<DesktopPet phase="running" />);
     expect(pet.getAttribute('data-desktop-pet')).toBe('working');
@@ -132,6 +145,7 @@ describe('输入框上的小搭桌宠', () => {
     expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');
     expect(pet.getAttribute('data-pet-task-state')).toBe('working');
     fireEvent.pointerLeave(pet);
+    act(() => vi.advanceTimersByTime(700));
 
     view.rerender(<DesktopPet phase="idle" />);
     expect(pet.getAttribute('data-desktop-pet')).toBe('sitting');

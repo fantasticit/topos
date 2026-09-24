@@ -79,7 +79,18 @@ describe('桌面宠物状态', () => {
       visual: 'curious',
       hovering: true,
     });
-    expect(reduceDesktopPetState(touched, { type: 'hover-ended' })).toEqual({
+    const leaving = reduceDesktopPetState(touched, { type: 'hover-ended' });
+    expect(leaving).toEqual({
+      stable: 'attention',
+      visual: 'face-poke',
+      hovering: false,
+    });
+    expect(reduceDesktopPetState(leaving, { type: 'hover-started' })).toEqual({
+      stable: 'attention',
+      visual: 'face-poke',
+      hovering: true,
+    });
+    expect(reduceDesktopPetState(leaving, { type: 'motion-finished' })).toEqual({
       stable: 'attention',
       visual: 'attention',
       hovering: false,

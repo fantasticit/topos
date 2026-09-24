@@ -66,6 +66,7 @@ const TASK_PARTICLES = [
 
 const DRAG_THRESHOLD = 6;
 const VIEWPORT_GUTTER = 8;
+const HOVER_EXIT_DELAY = 600;
 const SITTING_REST_DELAY = 4_800;
 
 interface PetOffset {
@@ -123,10 +124,27 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
   const [dragging, setDragging] = useState(false);
   const dragRef = useRef<PetDrag | null>(null);
   const suppressClickRef = useRef(false);
+  const hoverExitTimerRef = useRef<number | null>(null);
+
+  const cancelHoverExit = () => {
+    if (hoverExitTimerRef.current !== null) {
+      window.clearTimeout(hoverExitTimerRef.current);
+      hoverExitTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
     dispatch({ type: 'phase-changed', phase: props.phase });
   }, [props.phase]);
+
+  useEffect(
+    () => () => {
+      if (hoverExitTimerRef.current !== null) {
+        window.clearTimeout(hoverExitTimerRef.current);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (state.stable !== 'sitting' || state.hovering) {
@@ -182,6 +200,7 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
         event.currentTarget.setPointerCapture?.(event.pointerId);
       }}
       onPointerEnter={(event) => {
+        cancelHoverExit();
         touchPointAt(event.currentTarget, event.clientX, event.clientY);
         dispatch({ type: 'hover-started' });
       }}
@@ -217,7 +236,11 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
       }}
       onPointerLeave={() => {
         if (dragRef.current === null) {
-          dispatch({ type: 'hover-ended' });
+          cancelHoverExit();
+          hoverExitTimerRef.current = window.setTimeout(() => {
+            hoverExitTimerRef.current = null;
+            dispatch({ type: 'hover-ended' });
+          }, HOVER_EXIT_DELAY);
         }
       }}
       onClick={(event) => {

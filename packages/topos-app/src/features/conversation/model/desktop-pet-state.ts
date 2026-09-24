@@ -102,13 +102,21 @@ export function reduceDesktopPetState(
     return { stable: state.stable, visual: action.interaction, hovering: action.hovering };
   }
   if (action.type === 'hover-started') {
-    if (state.hovering && state.visual === 'curious') {
+    if (state.hovering) {
       return state;
     }
-    return { stable: state.stable, visual: 'curious', hovering: true };
+    return {
+      stable: state.stable,
+      visual: isDesktopPetInteractionState(state.visual) ? state.visual : 'curious',
+      hovering: true,
+    };
   }
   if (action.type === 'hover-ended') {
-    return { stable: state.stable, visual: state.stable, hovering: false };
+    return {
+      stable: state.stable,
+      visual: isDesktopPetInteractionState(state.visual) ? state.visual : state.stable,
+      hovering: false,
+    };
   }
   if (action.type === 'motion-finished') {
     return {
