@@ -4,16 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 
 import { DESKTOP_PET_V1, type InstalledDesktopPet } from '@/features/preferences/model/index.js';
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
-import {
-  quitApplication,
-  setStandalonePetVisible,
-} from '@/platform/desktop/standalone-pet-window.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from './standalone-desktop-pet.module.css';
 
 const TOOLBAR_TIMEOUT_MS = 4_000;
-const quitFromStandaloneWindow = () => quitApplication(window);
-const restoreStandaloneVisibility = (visible: boolean) => setStandalonePetVisible(window, visible);
 
 export interface StandaloneDesktopPetSnapshot {
   readonly visible: boolean;
@@ -28,17 +22,16 @@ interface StandaloneDesktopPetProps {
   readonly channelName: string;
   readonly onShowMain: () => Promise<boolean>;
   readonly onWindowDrag: () => Promise<boolean>;
-  readonly onQuit?: (() => Promise<boolean>) | undefined;
-  readonly onRestoreVisibility?: ((visible: boolean) => Promise<boolean>) | undefined;
+  readonly onQuit: () => Promise<boolean>;
+  readonly onRestoreVisibility: (visible: boolean) => Promise<boolean>;
 }
 
 export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
+  const { initialSnapshot, onRestoreVisibility } = props;
   const [snapshot, setSnapshot] = useState(props.initialSnapshot);
   const [toolbarOpen, setToolbarOpen] = useState(false);
   const closeTimer = useRef<number | null>(null);
   const pet = snapshot.pet?.id === snapshot.selectedPetId ? snapshot.pet : DESKTOP_PET_V1;
-  const onQuit = props.onQuit ?? quitFromStandaloneWindow;
-  const onRestoreVisibility = props.onRestoreVisibility ?? restoreStandaloneVisibility;
 
   const scheduleToolbarClose = () => {
     if (closeTimer.current !== null) {
@@ -48,8 +41,8 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
   };
 
   useEffect(() => {
-    void onRestoreVisibility(props.initialSnapshot.visible);
-  }, [onRestoreVisibility, props.initialSnapshot.visible]);
+    void onRestoreVisibility(initialSnapshot.visible);
+  }, [initialSnapshot.visible, onRestoreVisibility]);
 
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') {
@@ -150,7 +143,7 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
             tabIndex={toolbarOpen ? 0 : -1}
             onClick={(event) => {
               event.stopPropagation();
-              void onQuit();
+              void props.onQuit();
             }}
           >
             <Power aria-hidden />
