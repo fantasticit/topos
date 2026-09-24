@@ -4,14 +4,6 @@
  */
 
 .bar {
-  /*
-   * 队列与输入框是兄弟节点，而桌宠在输入框自己的 `--z-raised` 层里继续抬到了
-   * `--z-overlay`。队列若不建立层叠层，宠物的透明按钮矩形会先吃掉行尾操作的点击。
-   * 整条队列（不只三枚按钮）都放到 overlay：编辑/撤下可点，拖拽与键盘行也不会
-   * 因为刚好落在宠物命中区而失效。
-   */
-  position: relative;
-  z-index: var(--z-overlay);
   box-sizing: border-box;
   width: min(calc(var(--conversation-max-width) - 32px), calc(100% - 32px));
   min-height: 0;

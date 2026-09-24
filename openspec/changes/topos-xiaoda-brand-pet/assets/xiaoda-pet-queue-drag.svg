@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="520" viewBox="0 0 1440 520">
+  <rect width="1440" height="520" rx="32" fill="#f7f7f8"/>
+  <rect x="80" y="244" width="1280" height="96" rx="24" fill="#ffffff" stroke="#d9d9de" stroke-width="2"/>
+  <circle cx="126" cy="292" r="4" fill="#777780"/>
+  <circle cx="126" cy="278" r="4" fill="#777780"/>
+  <circle cx="126" cy="306" r="4" fill="#777780"/>
+  <text x="164" y="302" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="24" fill="#222226">队列任务保持完整可见、可编辑、可撤下</text>
+  <g fill="none" stroke="#666670" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M1198 282v22h22"/>
+    <path d="m1212 296 8 8-8 8"/>
+    <path d="M1260 305l21-21 8 8-21 21-11 3z"/>
+    <path d="M1321 287h24M1326 287l2-8h10l2 8M1325 294v20h16v-20"/>
+  </g>
+  <rect x="80" y="356" width="1280" height="120" rx="28" fill="#ffffff" stroke="#d9d9de" stroke-width="2"/>
+  <text x="120" y="426" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="24" fill="#8a8a92">输入任务描述；@ 引用文件，/ 调用技能与 Agent</text>
+  <g transform="translate(1100 48)">
+    <path d="M42 109C9 70 30 19 76 26c29-33 86-15 87 30 29 18 24 68-11 80-31 12-84 4-110-27z" fill="#0b3c82"/>
+    <path d="M58 99C33 73 51 43 82 44h32c32 0 49 31 25 55-20 20-61 20-81 0z" fill="#fff4dd"/>
+    <ellipse cx="84" cy="76" rx="5" ry="12" fill="#174d9a"/>
+    <ellipse cx="113" cy="76" rx="5" ry="12" fill="#174d9a"/>
+    <ellipse cx="62" cy="139" rx="23" ry="13" fill="#1456a7"/>
+    <ellipse cx="130" cy="139" rx="23" ry="13" fill="#1456a7"/>
+    <path d="m158 104 42 19-35 22z" fill="#ff713f"/>
+    <path d="m154 5 7 20 20 7-20 7-7 20-7-20-20-7 20-7z" fill="#43dcb0"/>
+  </g>
+  <path d="M1178 214C1132 178 1130 116 1172 82" fill="none" stroke="#1677ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 10"/>
+  <path d="m1160 92 14-12 5 18" fill="none" stroke="#1677ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M1088 224c-64 0-112-18-112-42 0-22 40-40 96-42" fill="none" stroke="#18a999" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 9"/>
+  <path d="m1060 130 15 10-13 12" fill="none" stroke="#18a999" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="880" y="80" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="20" font-weight="600" fill="#222226">队列出现：按实测高度整体上移</text>
+  <text x="840" y="112" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="18" fill="#666670">拖拽可在输入区上方安全区域重新定位</text>
+</svg>

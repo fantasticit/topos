@@ -1,7 +1,7 @@
 .pet {
   position: absolute;
   right: clamp(18px, 6cqi, 42px);
-  bottom: calc(100% - 20px);
+  bottom: calc(100% - 20px + var(--desktop-pet-clearance, 0px));
   z-index: var(--z-overlay);
   width: clamp(96px, 18cqi, 124px);
   height: auto;
@@ -9,10 +9,17 @@
   border: 0;
   padding: 0;
   background: transparent;
-  cursor: pointer;
+  cursor: grab;
   isolation: isolate;
+  translate: var(--pet-drag-x, 0) var(--pet-drag-y, 0);
   transform-origin: 50% 82%;
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
+  transition: bottom var(--motion-emphasis);
+}
+
+.pet[data-pet-dragging='true'] {
+  cursor: grabbing;
 }
 
 .taskFx {
@@ -471,6 +478,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pet {
+    transition: none;
+  }
+
   .image,
   .workingFrame,
   .pet:hover .image {

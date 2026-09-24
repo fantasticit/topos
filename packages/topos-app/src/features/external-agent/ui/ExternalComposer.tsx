@@ -71,6 +71,7 @@ export function ExternalComposer(
         layout.dock,
         props.placement === 'launchpad' ? layout.dockCenter : layout.dockBottom,
       )}
+      data-composer-dock={props.placement === 'launchpad' ? 'center' : 'bottom'}
     >
       {props.tasks}
       <SubmitError {...(props.submitError ?? { message: props.lastError })} />

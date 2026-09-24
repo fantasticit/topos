@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 import petImage from '@/assets/xiaoda-pet.png';
@@ -61,6 +61,44 @@ const TASK_PARTICLES = [
   { x: 91, delay: -1.62, duration: 2.04, size: 3, drift: 4 },
 ] as const;
 
+const DRAG_THRESHOLD = 6;
+const VIEWPORT_GUTTER = 8;
+
+interface PetOffset {
+  readonly x: number;
+  readonly y: number;
+}
+
+interface PetDrag {
+  readonly pointerId: number;
+  readonly startX: number;
+  readonly startY: number;
+  readonly startOffset: PetOffset;
+  readonly base: Pick<DOMRect, 'left' | 'right' | 'top'>;
+  dragging: boolean;
+}
+
+function clamp(value: number, minimum: number, maximum: number): number {
+  return Math.max(minimum, Math.min(maximum, value));
+}
+
+function draggedOffset(drag: PetDrag, clientX: number, clientY: number): PetOffset {
+  const desiredX = drag.startOffset.x + clientX - drag.startX;
+  const desiredY = drag.startOffset.y + clientY - drag.startY;
+  return {
+    x: clamp(
+      desiredX,
+      VIEWPORT_GUTTER - drag.base.left,
+      window.innerWidth - VIEWPORT_GUTTER - drag.base.right,
+    ),
+    /*
+     * 向下最多回到缺省锚点。桌宠可以在输入区上方自由移动，但不能重新进入队列、编辑器
+     * 与发送控件的命中区——拖拽能力不能把刚修好的遮挡问题重新交还给用户。
+     */
+    y: clamp(desiredY, VIEWPORT_GUTTER - drag.base.top, 0),
+  };
+}
+
 function interactionAt(button: HTMLElement, clientX: number, clientY: number) {
   const rect = button.getBoundingClientRect();
   const x = rect.width > 0 ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0.5;
@@ -72,6 +110,10 @@ function interactionAt(button: HTMLElement, clientX: number, clientY: number) {
 
 export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefined }) {
   const [state, dispatch] = useReducer(reduceDesktopPetState, props.phase, initialDesktopPetState);
+  const [offset, setOffset] = useState<PetOffset>({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef<PetDrag | null>(null);
+  const suppressClickRef = useRef(false);
 
   useEffect(() => {
     dispatch({ type: 'phase-changed', phase: props.phase });
@@ -92,8 +134,34 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
       data-desktop-pet={state.visual}
       data-pet-task-state={state.stable}
       data-pet-placement="right"
-      aria-label={`${BRAND_NAME}：${feedback}。移动鼠标抚摸，点击互动`}
+      data-pet-dragging={dragging ? 'true' : undefined}
+      style={
+        {
+          '--pet-drag-x': `${offset.x}px`,
+          '--pet-drag-y': `${offset.y}px`,
+        } as CSSProperties
+      }
+      aria-label={`${BRAND_NAME}：${feedback}。拖动可移动，移动鼠标抚摸，点击互动`}
       title={`${BRAND_NAME} · ${feedback}`}
+      onPointerDown={(event) => {
+        if (event.button !== 0) {
+          return;
+        }
+        const rect = event.currentTarget.getBoundingClientRect();
+        dragRef.current = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          startOffset: offset,
+          base: {
+            left: rect.left - offset.x,
+            right: rect.right - offset.x,
+            top: rect.top - offset.y,
+          },
+          dragging: false,
+        };
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+      }}
       onPointerEnter={(event) =>
         dispatch({
           type: 'interacted',
@@ -101,15 +169,51 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
           hovering: true,
         })
       }
-      onPointerMove={(event) =>
-        dispatch({
-          type: 'interacted',
-          interaction: interactionAt(event.currentTarget, event.clientX, event.clientY),
-          hovering: true,
-        })
-      }
-      onPointerLeave={() => dispatch({ type: 'hover-ended' })}
-      onClick={(event) =>
+      onPointerMove={(event) => {
+        const drag = dragRef.current;
+        if (drag === null || drag.pointerId !== event.pointerId) {
+          dispatch({
+            type: 'interacted',
+            interaction: interactionAt(event.currentTarget, event.clientX, event.clientY),
+            hovering: true,
+          });
+          return;
+        }
+        const deltaX = event.clientX - drag.startX;
+        const deltaY = event.clientY - drag.startY;
+        if (!drag.dragging && Math.hypot(deltaX, deltaY) < DRAG_THRESHOLD) {
+          return;
+        }
+        drag.dragging = true;
+        setDragging(true);
+        setOffset(draggedOffset(drag, event.clientX, event.clientY));
+        event.preventDefault();
+      }}
+      onPointerUp={(event) => {
+        const drag = dragRef.current;
+        if (drag === null || drag.pointerId !== event.pointerId) {
+          return;
+        }
+        suppressClickRef.current = drag.dragging;
+        dragRef.current = null;
+        setDragging(false);
+        event.currentTarget.releasePointerCapture?.(event.pointerId);
+      }}
+      onPointerCancel={() => {
+        dragRef.current = null;
+        setDragging(false);
+      }}
+      onPointerLeave={() => {
+        if (dragRef.current === null) {
+          dispatch({ type: 'hover-ended' });
+        }
+      }}
+      onClick={(event) => {
+        if (suppressClickRef.current) {
+          suppressClickRef.current = false;
+          event.preventDefault();
+          return;
+        }
         dispatch({
           type: 'interacted',
           interaction:
@@ -117,8 +221,8 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
               ? 'face-poke'
               : interactionAt(event.currentTarget, event.clientX, event.clientY),
           hovering: event.detail !== 0,
-        })
-      }
+        });
+      }}
     >
       <span className={styles.taskFx} aria-hidden="true">
         <span className={styles.energyRing} />

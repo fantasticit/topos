@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -104,4 +104,48 @@ describe('输入框上的小搭桌宠', () => {
     expect(pet.getAttribute('data-desktop-pet')).toBe('sitting');
     expect(pet.querySelector('img')?.getAttribute('src')).toContain('xiaoda-pet');
   });
+
+  it('超过移动阈值后进入拖拽，停在安全偏移且不再触发点击动作', () => {
+    const view = render(<DesktopPet phase="idle" />);
+    const pet = view.getByRole('button');
+    vi.spyOn(pet, 'getBoundingClientRect').mockReturnValue({
+      left: 500,
+      top: 120,
+      right: 620,
+      bottom: 224,
+      width: 120,
+      height: 104,
+      x: 500,
+      y: 120,
+      toJSON: () => ({}),
+    });
+
+    pointer(pet, 'pointerDown', { x: 560, y: 170 });
+    pointer(pet, 'pointerMove', { x: 480, y: 90 });
+
+    expect(pet.getAttribute('data-pet-dragging')).toBe('true');
+    expect(pet.style.getPropertyValue('--pet-drag-x')).toBe('-80px');
+    expect(pet.style.getPropertyValue('--pet-drag-y')).toBe('-80px');
+
+    pointer(pet, 'pointerUp', { x: 480, y: 90 });
+    fireEvent.click(pet, { clientX: 50, clientY: 50, detail: 1 });
+
+    expect(pet.getAttribute('data-pet-dragging')).toBeNull();
+    expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
+  });
 });
+
+function pointer(
+  target: HTMLElement,
+  type: 'pointerDown' | 'pointerMove' | 'pointerUp',
+  point: { readonly x: number; readonly y: number },
+): void {
+  const event = createEvent[type](target);
+  Object.defineProperties(event, {
+    button: { value: 0 },
+    clientX: { value: point.x },
+    clientY: { value: point.y },
+    pointerId: { value: 1 },
+  });
+  fireEvent(target, event);
+}
