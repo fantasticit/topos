@@ -26,6 +26,12 @@ describe('输入框上的小搭桌宠', () => {
     expect(css).toMatch(/\[data-pet-task-state='working'\] \.particle\s*\{[^}]*pet-particle-rise/u);
     expect(css).toMatch(/\[data-pet-task-state='working'\] \.energyRing\s*\{[^}]*pet-energy-ring/u);
     expect(css).toMatch(/\.workingFrame\s*\{[^}]*pet-working-frame/u);
+    const frameWindow = css.match(
+      /@keyframes pet-working-frame\s*\{[\s\S]*?0%,\s*([\d.]+)%\s*\{\s*opacity:\s*1;\s*\}[\s\S]*?([\d.]+)%,\s*100%\s*\{\s*opacity:\s*0;/u,
+    );
+    expect(frameWindow).not.toBeNull();
+    expect(Number(frameWindow?.[1])).toBeGreaterThan(100 / 6);
+    expect(Number(frameWindow?.[2])).toBeGreaterThan(Number(frameWindow?.[1]));
     expect(css).not.toContain('repeating-conic-gradient');
     expect(css).toMatch(
       /prefers-reduced-motion:\s*reduce[\s\S]*?\.particle,[\s\S]*?animation:\s*none/u,
