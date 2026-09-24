@@ -149,7 +149,6 @@
 }
 
 .workingSequence {
-  --working-cycle: 1.2s;
   position: relative;
   z-index: 2;
   display: block;
@@ -159,13 +158,11 @@
 }
 
 .workingSequence[data-pet-motion='belly-bounce'] {
-  --working-cycle: 0.54s;
   transform-origin: 50% 86%;
   animation: pet-belly-bounce 0.72s cubic-bezier(0.16, 1, 0.3, 1) 1;
 }
 
 .workingSequence[data-pet-motion='dash'] {
-  --working-cycle: 0.42s;
   transform-origin: 50% 74%;
   animation: pet-dash 0.78s cubic-bezier(0.22, 1, 0.36, 1) 1;
 }
@@ -178,14 +175,11 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  opacity: 0;
   user-select: none;
-  animation: pet-working-frame var(--working-cycle) steps(1, end) infinite;
-  animation-delay: var(--working-delay);
 }
 
-.workingSequence[data-pet-frames-ready='false'] .workingFrame {
-  visibility: hidden;
+.workingPreload {
+  display: none;
 }
 
 .workingPoster {
@@ -196,10 +190,6 @@
   height: 100%;
   object-fit: contain;
   user-select: none;
-}
-
-.workingSequence[data-pet-frames-ready='true'] .workingPoster {
-  display: none;
 }
 
 .touchFx {
@@ -394,18 +384,6 @@
   }
   50% {
     transform: translateY(-2px) scale(1.012);
-  }
-}
-
-@keyframes pet-working-frame {
-  /* 六帧严格互斥；加载阶段由 poster 兜底，播放阶段不再用叠帧掩盖空帧。 */
-  0%,
-  16.666% {
-    opacity: 1;
-  }
-  16.667%,
-  100% {
-    opacity: 0;
   }
 }
 
@@ -677,14 +655,6 @@
   .touchFx,
   .reactionFx {
     animation: none;
-  }
-
-  .workingFrame {
-    opacity: 0;
-  }
-
-  .workingFrame:first-child {
-    opacity: 1;
   }
 
   .taskFx,

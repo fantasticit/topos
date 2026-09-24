@@ -28,16 +28,8 @@ describe('输入框上的小搭桌宠', () => {
     );
     expect(css).toMatch(/\[data-pet-task-state='working'\] \.particle\s*\{[^}]*pet-particle-rise/u);
     expect(css).toMatch(/\[data-pet-task-state='working'\] \.energyRing\s*\{[^}]*pet-energy-ring/u);
-    expect(css).toMatch(/\.workingFrame\s*\{[^}]*pet-working-frame/u);
-    expect(css).toMatch(/\.workingSequence\s*\{[^}]*--working-cycle:\s*1\.2s/u);
-    const frameWindow = css.match(
-      /@keyframes pet-working-frame\s*\{[\s\S]*?0%,\s*([\d.]+)%\s*\{\s*opacity:\s*1;\s*\}[\s\S]*?([\d.]+)%,\s*100%\s*\{\s*opacity:\s*0;/u,
-    );
-    expect(frameWindow).not.toBeNull();
-    expect(Number(frameWindow?.[1])).toBeCloseTo(100 / 6, 2);
-    expect(Number(frameWindow?.[2]) - Number(frameWindow?.[1])).toBeLessThan(0.01);
-    expect(css).toContain(".workingSequence[data-pet-frames-ready='false'] .workingFrame");
-    expect(css).toContain(".workingSequence[data-pet-frames-ready='true'] .workingPoster");
+    expect(css).toMatch(/\.workingPreload\s*\{[^}]*display:\s*none/u);
+    expect(css).not.toContain('@keyframes pet-working-frame');
     expect(css).not.toContain('repeating-conic-gradient');
     expect(css).toMatch(
       /prefers-reduced-motion:\s*reduce[\s\S]*?\.particle,[\s\S]*?animation:\s*none/u,
@@ -109,13 +101,15 @@ describe('输入框上的小搭桌宠', () => {
     expect(pet.querySelector('[data-pet-motion="belly-bounce"]')?.getAttribute('data-pet-frames-ready')).toBe('false');
     pet.querySelectorAll('[data-pet-frame="true"]').forEach((frame) => fireEvent.load(frame));
     expect(pet.querySelector('[data-pet-motion="belly-bounce"]')?.getAttribute('data-pet-frames-ready')).toBe('true');
+    expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
     fireEvent.animationEnd(pet.querySelector('[data-pet-motion="belly-bounce"]')!);
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
 
     fireEvent.doubleClick(pet, { clientX: 50, clientY: 50, detail: 2 });
     expect(pet.getAttribute('data-desktop-pet')).toBe('dash');
     expect(pet.querySelectorAll('[data-pet-frame="true"]')).toHaveLength(6);
-    expect(pet.querySelector('[data-pet-poster="true"]')).not.toBeNull();
+    expect(pet.querySelector('[data-pet-poster="true"]')).toBeNull();
+    expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
     fireEvent.animationEnd(pet.querySelector('[data-pet-motion="dash"]')!);
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
 
@@ -140,12 +134,18 @@ describe('输入框上的小搭桌宠', () => {
     view.rerender(<DesktopPet phase="running" />);
     expect(pet.getAttribute('data-desktop-pet')).toBe('working');
     expect(pet.getAttribute('data-pet-task-state')).toBe('working');
+    expect(pet.querySelector('[data-pet-motion="working"]')?.getAttribute('data-pet-frame-duration')).toBe('200');
     const workingFrames = Array.from(pet.querySelectorAll('[data-pet-frame="true"]'));
     expect(workingFrames).toHaveLength(6);
     expect(
       workingFrames.every((frame) => frame.getAttribute('src')?.includes('xiaoda-pet-working-')),
     ).toBe(true);
-    expect(pet.querySelector('[data-pet-poster="true"]')).not.toBeNull();
+    expect(pet.querySelector('[data-pet-poster="true"]')).toBeNull();
+    expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
+    const activeFrame = pet.querySelector('[data-pet-active-frame]')?.getAttribute('src');
+    act(() => vi.advanceTimersByTime(200));
+    expect(pet.querySelector('[data-pet-active-frame]')?.getAttribute('src')).not.toBe(activeFrame);
+    expect(pet.querySelectorAll('[data-pet-active-frame]')).toHaveLength(1);
 
     fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
     expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');

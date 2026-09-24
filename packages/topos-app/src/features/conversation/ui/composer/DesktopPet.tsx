@@ -52,6 +52,12 @@ const WORKING_FRAMES = [
   workingFrame06,
 ] as const;
 
+const WORKING_FRAME_DURATION = {
+  working: 200,
+  'belly-bounce': 90,
+  dash: 70,
+} as const;
+
 const TASK_PARTICLES = [
   { x: 9, delay: -0.18, duration: 1.45, size: 4, drift: -8 },
   { x: 18, delay: -1.08, duration: 1.72, size: 3, drift: 6 },
@@ -123,6 +129,7 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
   const [offset, setOffset] = useState<PetOffset>({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const [workingFramesReady, setWorkingFramesReady] = useState(false);
+  const [workingFrameIndex, setWorkingFrameIndex] = useState(0);
   const dragRef = useRef<PetDrag | null>(null);
   const suppressClickRef = useRef(false);
   const hoverExitTimerRef = useRef<number | null>(null);
@@ -165,6 +172,19 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
     state.stable === 'sitting' || state.stable === 'sleeping' ? sittingPetImage : petImage;
   const showWorkingLoop =
     state.visual === 'working' || state.visual === 'belly-bounce' || state.visual === 'dash';
+  const workingFrameDuration = showWorkingLoop ? WORKING_FRAME_DURATION[state.visual] : 0;
+
+  useEffect(() => {
+    if (!showWorkingLoop || !workingFramesReady) {
+      return undefined;
+    }
+    const timer = window.setInterval(
+      () => setWorkingFrameIndex((index) => (index + 1) % WORKING_FRAMES.length),
+      workingFrameDuration,
+    );
+    return () => window.clearInterval(timer);
+  }, [showWorkingLoop, workingFrameDuration, workingFramesReady]);
+
   return (
     <Button
       className={styles.pet ?? ''}
@@ -291,22 +311,33 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
           aria-hidden="true"
           data-pet-motion={state.visual}
           data-pet-frames-ready={workingFramesReady ? 'true' : 'false'}
+          data-pet-frame-duration={workingFrameDuration}
           onAnimationEnd={() => {
             if (isDesktopPetInteractionState(state.visual)) {
               dispatch({ type: 'motion-finished' });
             }
           }}
         >
-          <img
-            className={styles.workingPoster}
-            src={WORKING_FRAMES[0]}
-            alt=""
-            draggable={false}
-            data-pet-poster="true"
-          />
-          {WORKING_FRAMES.map((frame, index) => (
+          {workingFramesReady ? (
             <img
               className={styles.workingFrame}
+              src={WORKING_FRAMES[workingFrameIndex]}
+              alt=""
+              draggable={false}
+              data-pet-active-frame={workingFrameIndex}
+            />
+          ) : (
+            <img
+              className={styles.workingPoster}
+              src={WORKING_FRAMES[0]}
+              alt=""
+              draggable={false}
+              data-pet-poster="true"
+            />
+          )}
+          {WORKING_FRAMES.map((frame) => (
+            <img
+              className={styles.workingPreload}
               src={frame}
               alt=""
               draggable={false}
@@ -318,11 +349,6 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
                   setWorkingFramesReady(true);
                 }
               }}
-              style={
-                {
-                  '--working-delay': `${-(((WORKING_FRAMES.length - index) % WORKING_FRAMES.length) * 0.12)}s`,
-                } as CSSProperties
-              }
             />
           ))}
         </span>
