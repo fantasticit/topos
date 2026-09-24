@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   readStandalonePetSnapshot,
+  quitApplication,
   setStandalonePetVisible,
   showMainWindow,
   startStandalonePetDrag,
@@ -41,8 +42,10 @@ describe('独立桌宠窗口桥', () => {
     const globals = { __TAURI__: { core: { invoke } } };
     await expect(setStandalonePetVisible(globals, false)).resolves.toBe(true);
     await expect(showMainWindow(globals)).resolves.toBe(true);
+    await expect(quitApplication(globals)).resolves.toBe(true);
     expect(invoke).toHaveBeenNthCalledWith(1, 'set_desktop_pet_visible', { visible: false });
     expect(invoke).toHaveBeenNthCalledWith(2, 'show_main_window');
+    expect(invoke).toHaveBeenNthCalledWith(3, 'quit_application');
   });
 
   it('超过阈值后把拖拽交给当前原生窗口', async () => {

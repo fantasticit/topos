@@ -66,6 +66,7 @@ const INVOKE_ALLOWLIST: &[&str] = &[
   "toggle_fullscreen",
   "set_desktop_pet_visible",
   "show_main_window",
+  "quit_application",
 ];
 
 #[tauri::command]
@@ -1291,6 +1292,12 @@ fn show_main_window(app: AppHandle) {
   }
 }
 
+#[tauri::command]
+fn quit_application(app: AppHandle) {
+  shutdown_from(&app);
+  app.exit(0);
+}
+
 fn install_tray(app: &mut tauri::App) -> tauri::Result<()> {
   let open = MenuItem::with_id(app, "open", "打开小搭", true, None::<&str>)?;
   let quit = MenuItem::with_id(app, "quit", "退出小搭", true, None::<&str>)?;
@@ -1411,7 +1418,8 @@ pub fn run() {
       set_window_shortcut,
       toggle_fullscreen,
       set_desktop_pet_visible,
-      show_main_window
+      show_main_window,
+      quit_application
     ])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;

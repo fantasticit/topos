@@ -9,6 +9,10 @@ export const DESKTOP_UX_TEST_TARGETS = [
     'packages/topos-app/src/features/conversation/ui/composer/desktop-pet.module.css',
   ].map((file) => [file, ['test/features/conversation/ui/composer/desktop-pet.test.tsx']]),
   [
+    'packages/topos-app/src/features/conversation/ui/composer/StandaloneDesktopPet.tsx',
+    ['test/features/conversation/ui/composer/standalone-desktop-pet.test.tsx'],
+  ],
+  [
     'packages/topos-app/src/shared/theme/native-chrome.css',
     [
       'test/integration/native-chrome-css.test.ts',

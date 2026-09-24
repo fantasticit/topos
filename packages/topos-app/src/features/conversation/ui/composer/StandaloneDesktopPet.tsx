@@ -1,13 +1,19 @@
-import { Bell, ChatCircleText, IconContext, Waveform } from '@phosphor-icons/react';
+import { Bell, ChatCircleText, IconContext, Power, Waveform } from '@phosphor-icons/react';
 import { Button } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 
 import { DESKTOP_PET_V1, type InstalledDesktopPet } from '@/features/preferences/model/index.js';
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
+import {
+  quitApplication,
+  setStandalonePetVisible,
+} from '@/platform/desktop/standalone-pet-window.js';
 import { BRAND_NAME } from '@/shared/lib/brand.js';
 import styles from './standalone-desktop-pet.module.css';
 
 const TOOLBAR_TIMEOUT_MS = 4_000;
+const quitFromStandaloneWindow = () => quitApplication(window);
+const restoreStandaloneVisibility = (visible: boolean) => setStandalonePetVisible(window, visible);
 
 export interface StandaloneDesktopPetSnapshot {
   readonly visible: boolean;
@@ -22,6 +28,8 @@ interface StandaloneDesktopPetProps {
   readonly channelName: string;
   readonly onShowMain: () => Promise<boolean>;
   readonly onWindowDrag: () => Promise<boolean>;
+  readonly onQuit?: (() => Promise<boolean>) | undefined;
+  readonly onRestoreVisibility?: ((visible: boolean) => Promise<boolean>) | undefined;
 }
 
 export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
@@ -29,6 +37,8 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
   const [toolbarOpen, setToolbarOpen] = useState(false);
   const closeTimer = useRef<number | null>(null);
   const pet = snapshot.pet?.id === snapshot.selectedPetId ? snapshot.pet : DESKTOP_PET_V1;
+  const onQuit = props.onQuit ?? quitFromStandaloneWindow;
+  const onRestoreVisibility = props.onRestoreVisibility ?? restoreStandaloneVisibility;
 
   const scheduleToolbarClose = () => {
     if (closeTimer.current !== null) {
@@ -36,6 +46,10 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
     }
     closeTimer.current = window.setTimeout(() => setToolbarOpen(false), TOOLBAR_TIMEOUT_MS);
   };
+
+  useEffect(() => {
+    void onRestoreVisibility(props.initialSnapshot.visible);
+  }, [onRestoreVisibility, props.initialSnapshot.visible]);
 
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') {
@@ -126,6 +140,20 @@ export function StandaloneDesktopPet(props: StandaloneDesktopPetProps) {
             }}
           >
             <Bell aria-hidden />
+          </Button>
+          <span className={styles.divider} aria-hidden />
+          <Button
+            type="text"
+            danger
+            aria-label={`退出${BRAND_NAME}`}
+            title={`退出${BRAND_NAME}`}
+            tabIndex={toolbarOpen ? 0 : -1}
+            onClick={(event) => {
+              event.stopPropagation();
+              void onQuit();
+            }}
+          >
+            <Power aria-hidden />
           </Button>
         </nav>
       </main>
