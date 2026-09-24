@@ -71,12 +71,20 @@ describe('输入框上的小搭桌宠', () => {
     expect(pet.getAttribute('data-pet-task-state')).toBe('idle');
     expect(pet.getAttribute('data-pet-placement')).toBe('right');
 
-    fireEvent.pointerEnter(pet);
-    expect(pet.getAttribute('data-desktop-pet')).toBe('face-poke');
+    fireEvent.pointerEnter(pet, { clientX: 50, clientY: 50 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
+
+    fireEvent.pointerMove(pet, { clientX: 16, clientY: 16 });
+    fireEvent.pointerMove(pet, { clientX: 86, clientY: 56 });
+    fireEvent.pointerMove(pet, { clientX: 50, clientY: 88 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
 
     fireEvent.click(pet, { clientX: 16, clientY: 16, detail: 1 });
     expect(pet.getAttribute('data-desktop-pet')).toBe('ear-rub');
     expect(pet.style.getPropertyValue('--pet-touch-x')).toBe('16%');
+    fireEvent.pointerMove(pet, { clientX: 86, clientY: 56 });
+    fireEvent.pointerMove(pet, { clientX: 50, clientY: 88 });
+    expect(pet.getAttribute('data-desktop-pet')).toBe('ear-rub');
 
     fireEvent.animationEnd(pet.querySelector('img')!);
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
@@ -89,13 +97,15 @@ describe('输入框上的小搭桌宠', () => {
 
     fireEvent.click(pet, { clientX: 50, clientY: 66, detail: 1 });
     expect(pet.getAttribute('data-desktop-pet')).toBe('belly-bounce');
-    expect(pet.querySelectorAll('img')).toHaveLength(6);
+    expect(pet.querySelectorAll('[data-pet-frame="true"]')).toHaveLength(6);
+    expect(pet.querySelector('[data-pet-poster="true"]')).not.toBeNull();
     fireEvent.animationEnd(pet.querySelector('[data-pet-motion="belly-bounce"]')!);
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
 
     fireEvent.doubleClick(pet, { clientX: 50, clientY: 50, detail: 2 });
     expect(pet.getAttribute('data-desktop-pet')).toBe('dash');
-    expect(pet.querySelectorAll('img')).toHaveLength(6);
+    expect(pet.querySelectorAll('[data-pet-frame="true"]')).toHaveLength(6);
+    expect(pet.querySelector('[data-pet-poster="true"]')).not.toBeNull();
     fireEvent.animationEnd(pet.querySelector('[data-pet-motion="dash"]')!);
     expect(pet.getAttribute('data-desktop-pet')).toBe('curious');
 
@@ -111,11 +121,12 @@ describe('输入框上的小搭桌宠', () => {
     view.rerender(<DesktopPet phase="running" />);
     expect(pet.getAttribute('data-desktop-pet')).toBe('working');
     expect(pet.getAttribute('data-pet-task-state')).toBe('working');
-    const workingFrames = Array.from(pet.querySelectorAll('img'));
+    const workingFrames = Array.from(pet.querySelectorAll('[data-pet-frame="true"]'));
     expect(workingFrames).toHaveLength(6);
     expect(
       workingFrames.every((frame) => frame.getAttribute('src')?.includes('xiaoda-pet-working-')),
     ).toBe(true);
+    expect(pet.querySelector('[data-pet-poster="true"]')).not.toBeNull();
 
     fireEvent.click(pet, { clientX: 14, clientY: 58, detail: 1 });
     expect(pet.getAttribute('data-desktop-pet')).toBe('hand-five');

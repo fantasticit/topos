@@ -86,6 +86,14 @@ describe('桌面宠物状态', () => {
     });
   });
 
+  it('悬停只进入一次关注态，移动鼠标不会切换分区动作', () => {
+    const idle = initialDesktopPetState('idle');
+    const hovering = reduceDesktopPetState(idle, { type: 'hover-started' });
+
+    expect(hovering).toEqual({ stable: 'idle', visual: 'curious', hovering: true });
+    expect(reduceDesktopPetState(hovering, { type: 'hover-started' })).toBe(hovering);
+  });
+
   it('异常状态不会被工作完成的庆祝误覆盖', () => {
     const working = initialDesktopPetState('running');
 

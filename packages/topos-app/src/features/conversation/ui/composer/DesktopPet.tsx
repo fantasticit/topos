@@ -103,12 +103,17 @@ function draggedOffset(drag: PetDrag, clientX: number, clientY: number): PetOffs
   };
 }
 
-function interactionAt(button: HTMLElement, clientX: number, clientY: number) {
+function touchPointAt(button: HTMLElement, clientX: number, clientY: number) {
   const rect = button.getBoundingClientRect();
   const x = rect.width > 0 ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0.5;
   const y = rect.height > 0 ? Math.min(1, Math.max(0, (clientY - rect.top) / rect.height)) : 0.55;
   button.style.setProperty('--pet-touch-x', `${Math.round(x * 100)}%`);
   button.style.setProperty('--pet-touch-y', `${Math.round(y * 100)}%`);
+  return { x, y };
+}
+
+function interactionAt(button: HTMLElement, clientX: number, clientY: number) {
+  const { x, y } = touchPointAt(button, clientX, clientY);
   return desktopPetInteractionAt(x, y);
 }
 
@@ -176,21 +181,14 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
         };
         event.currentTarget.setPointerCapture?.(event.pointerId);
       }}
-      onPointerEnter={(event) =>
-        dispatch({
-          type: 'interacted',
-          interaction: interactionAt(event.currentTarget, event.clientX, event.clientY),
-          hovering: true,
-        })
-      }
+      onPointerEnter={(event) => {
+        touchPointAt(event.currentTarget, event.clientX, event.clientY);
+        dispatch({ type: 'hover-started' });
+      }}
       onPointerMove={(event) => {
         const drag = dragRef.current;
         if (drag === null || drag.pointerId !== event.pointerId) {
-          dispatch({
-            type: 'interacted',
-            interaction: interactionAt(event.currentTarget, event.clientX, event.clientY),
-            hovering: true,
-          });
+          touchPointAt(event.currentTarget, event.clientX, event.clientY);
           return;
         }
         const deltaX = event.clientX - drag.startX;
@@ -273,12 +271,20 @@ export function DesktopPet(props: { readonly phase: UiSession['phase'] | undefin
             }
           }}
         >
+          <img
+            className={styles.workingPoster}
+            src={WORKING_FRAMES[0]}
+            alt=""
+            draggable={false}
+            data-pet-poster="true"
+          />
           {WORKING_FRAMES.map((frame, index) => (
             <img
               className={styles.workingFrame}
               src={frame}
               alt=""
               draggable={false}
+              data-pet-frame="true"
               key={frame}
               style={
                 {

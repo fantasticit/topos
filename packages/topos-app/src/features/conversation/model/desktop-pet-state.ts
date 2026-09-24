@@ -26,6 +26,7 @@ export interface DesktopPetState {
 
 export type DesktopPetAction =
   | { readonly type: 'phase-changed'; readonly phase: UiSession['phase'] | undefined }
+  | { readonly type: 'hover-started' }
   | { readonly type: 'hover-ended' }
   | { readonly type: 'settled' }
   | {
@@ -99,6 +100,12 @@ export function reduceDesktopPetState(
       return state;
     }
     return { stable: state.stable, visual: action.interaction, hovering: action.hovering };
+  }
+  if (action.type === 'hover-started') {
+    if (state.hovering && state.visual === 'curious') {
+      return state;
+    }
+    return { stable: state.stable, visual: 'curious', hovering: true };
   }
   if (action.type === 'hover-ended') {
     return { stable: state.stable, visual: state.stable, hovering: false };
