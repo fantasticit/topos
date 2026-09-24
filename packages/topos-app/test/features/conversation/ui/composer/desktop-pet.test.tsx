@@ -67,6 +67,8 @@ describe('输入框上的小搭桌宠', () => {
     });
 
     expect(pet.getAttribute('data-desktop-pet')).toBe('idle');
+    expect(pet.getAttribute('data-pet-id')).toBe('xiaoda-v1');
+    expect(pet.getAttribute('data-pet-version')).toBe('1');
     expect(pet.getAttribute('data-pet-task-state')).toBe('idle');
     expect(pet.getAttribute('data-pet-placement')).toBe('right');
 

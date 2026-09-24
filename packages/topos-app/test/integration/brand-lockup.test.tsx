@@ -24,6 +24,14 @@ const TSX = readFileSync(path.join(srcDir, 'shared/ui/BrandLockup.tsx'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/\/\/[^\n]*/g, '');
 const TOKENS = readFileSync(path.join(srcDir, 'shared/theme/tokens.css'), 'utf8');
+const TRANSCRIPT_TSX = readFileSync(
+  path.join(srcDir, 'features/conversation/ui/transcript/AppTranscript.tsx'),
+  'utf8',
+);
+const RECIPIENT_TSX = readFileSync(
+  path.join(srcDir, 'features/conversation/ui/composer/RecipientOptions.tsx'),
+  'utf8',
+);
 
 describe('字标呈现统一的小搭品牌', () => {
   it('名字只取 BRAND_NAME', () => {
@@ -54,6 +62,13 @@ describe('字标呈现统一的小搭品牌', () => {
     expect(artwork?.getAttribute('alt')).toBe(BRAND_NAME);
     expect(artwork?.getAttribute('src')).toContain('xiaoda-lockup.png');
     expect(lockup?.querySelector('svg')).toBeNull();
+  });
+
+  it('产品头像使用固定头像资产，不复用桌宠图像', () => {
+    expect(TRANSCRIPT_TSX).toContain('xiaoda-product-avatar.png');
+    expect(RECIPIENT_TSX).toContain('xiaoda-product-avatar.png');
+    expect(TRANSCRIPT_TSX).not.toContain('xiaoda-pet.png');
+    expect(RECIPIENT_TSX).not.toContain('xiaoda-pet.png');
   });
 
   it('侧栏品牌区不在标志后显示应用版本号', () => {

@@ -85,7 +85,7 @@ components:
 
 小搭是研发工作者每天开着的桌面工具，不是一次性访问的页面。设计基线是 **Apple Human Interface Guidelines（27 系列）**，但它是被**按 Operate 模式裁剪后**采用的：扫读效率与信息密度优先于表达，品牌落在细节的精确度上。
 
-小搭的 3D 桌面宠物只出现在对话输入区上沿，用姿态说明空闲、执行、待答、完成与失败；
+小搭的 PNG 桌面宠物只出现在对话输入区上沿，用姿态说明空闲、执行、待答、完成与失败；
 它不改变输入区布局、不遮挡主要操作，并在减少动态效果与窄窗口下主动降级。
 
 ## 小搭品牌资产与桌宠
@@ -94,26 +94,29 @@ components:
 
 三种场景各有固定职责，不互相替代：
 
-- **Logo + 名称**用于侧边栏展开态。界面直接使用透明底横版资产
+- **Logo + 名称**用于侧边栏展开态。界面直接使用透明底横版固定资产
   `src/assets/xiaoda-lockup.png`：左侧保留小搭标志，右侧“小搭”是图片内置的定制艺术字，
-  不叠加胶囊背景与副标题；双耳角色头像、青色数据方块与深蓝艺术字使用同一组品牌造型，
+  不叠加胶囊背景与副标题；几何对话标志、薄荷绿星形、橙色指针与深蓝艺术字使用同一组品牌造型，
   36px 高度下按原始比例显示，图形与字标保持紧凑间距。
 - **独立 Logo**用于侧边栏收起态及界面内的小型身份标记。收起态使用 38×38px 画布，几乎
   填满 40px 导航按钮，默认显示
   标志；指针悬停或键盘聚焦时在同一画布内淡换为“展开侧边栏”图标，不改变按钮尺寸。
   减少动态效果时直接切换两张图形，不做淡入淡出。
+- **产品头像**用于转录消息与内置 Agent 选择项，使用独立运行时资产
+  `src/assets/xiaoda-product-avatar.png`。它与独立 Logo 来自同一固定母版，但以独立文件表达
+  语义，避免未来把桌宠头像误接到产品身份位置。
 - **App Icon**只用于系统窗口、安装包、任务栏与应用列表等操作系统表面，不代替界面内
-  的 Logo。`../topos-desktop/app-icon.png` 是 1024×1024 母版：双耳小搭使用近景头像构图，
-  挥手与橙色尾巴适度越出浅色圆角承托层，青色数据方块保留 AI 身份提示，以提高 Dock 与
-  任务栏小尺寸下的主体占比。所有前景仍留在 1024px 画布安全区内；
+  的 Logo。`../topos-desktop/app-icon.png` 是 1024×1024 运行时母版：浅色圆角承托层内使用
+  同一几何对话标志、薄荷绿星形与橙色指针；
   `src-tauri/icons/` 下的 macOS、Windows 与通用 PNG 资源均由该母版统一生成。
 
-`src/assets/xiaoda-mark.png` 源自变更目录的 `xiaoda-two-ear-mark-master.png` 并缩放至 256px；
-横版 `xiaoda-lockup.png` 源自 `xiaoda-two-ear-lockup-master.png`；App Icon 源自
-`xiaoda-two-ear-app-icon-master.png`。三类资产共享双耳、白色面屏、橙色内耳/尾巴与青色数据
-方块，不再混用旧单角标志；横版图片通过 `alt="小搭"` 保持可访问。
+固定母版保存在变更目录：`xiaoda-brand-mark-master.png`、`xiaoda-brand-lockup-master.png`
+与 `xiaoda-brand-app-icon-master.png`。运行时 `xiaoda-mark.png` 与
+`xiaoda-product-avatar.png` 由标志母版缩放至 256px，横版与 App Icon 分别由对应母版生成。
+这组 App Icon、Logo、产品头像自本版起锁定，不随桌宠造型迭代；横版图片通过
+`alt="小搭"` 保持可访问。
 
-### 输入框上沿 3D 桌宠
+### 输入框上沿 PNG 桌宠
 
 桌宠是状态反馈组件，不是独立悬浮玩具。它以绝对定位锚定输入工作组右上沿：没有队列时
 脚部跨在输入框边框上，有队列时按队列实测高度整体移动到队列上沿；队列增减不通过层级
@@ -147,7 +150,8 @@ components:
   `prefers-reduced-motion: reduce` 下移除全部动画与变换，不以另一段位移或循环替代；状态仍由
   当前栅格、可访问名称与 `data-desktop-pet` 表达。
 
-运行时角色栅格各自保留可追溯来源：空闲站姿 `src/assets/xiaoda-pet.png`（512×512）源自
+桌宠拥有独立版本目录。当前所有运行时画面登记为 `xiaoda-v1`（桌宠 V1）并作为默认版本；
+后续新桌宠必须新增目录条目与素材，不得覆盖 V1，也不得改变固定品牌资产。V1 栅格各自保留可追溯来源：空闲站姿 `src/assets/xiaoda-pet.png`（512×512）源自
 `openspec/changes/topos-xiaoda-brand-pet/assets/xiaoda-two-ear-pet-idle.png`，完成坐姿
 `src/assets/xiaoda-pet-sitting.png`（512×512）源自同目录的 `xiaoda-two-ear-pet-sitting.png`；
 执行循环 `src/assets/xiaoda-pet-working-01.png` 至 `-06.png` 是六张独立生成并统一缩放的

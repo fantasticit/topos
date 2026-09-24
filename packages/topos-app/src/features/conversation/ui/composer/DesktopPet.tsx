@@ -2,14 +2,7 @@ import { Button } from 'antd';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
-import petImage from '@/assets/xiaoda-pet.png';
-import sittingPetImage from '@/assets/xiaoda-pet-sitting.png';
-import workingFrame01 from '@/assets/xiaoda-pet-working-01.png';
-import workingFrame02 from '@/assets/xiaoda-pet-working-02.png';
-import workingFrame03 from '@/assets/xiaoda-pet-working-03.png';
-import workingFrame04 from '@/assets/xiaoda-pet-working-04.png';
-import workingFrame05 from '@/assets/xiaoda-pet-working-05.png';
-import workingFrame06 from '@/assets/xiaoda-pet-working-06.png';
+import { DEFAULT_DESKTOP_PET } from '@/features/conversation/model/desktop-pet-catalog.js';
 import {
   desktopPetInteractionAt,
   initialDesktopPetState,
@@ -43,14 +36,7 @@ const INTERACTION_LABEL = {
   'foot-tickle': '脚底有点怕痒',
 } as const satisfies Readonly<Record<'curious' | DesktopPetInteractionState, string>>;
 
-const WORKING_FRAMES = [
-  workingFrame01,
-  workingFrame02,
-  workingFrame03,
-  workingFrame04,
-  workingFrame05,
-  workingFrame06,
-] as const;
+const WORKING_FRAMES = DEFAULT_DESKTOP_PET.assets.working;
 
 const WORKING_FRAME_DURATION = {
   working: 260,
@@ -213,7 +199,9 @@ export function DesktopPet(props: {
       ? INTERACTION_LABEL[state.visual]
       : label;
   const image =
-    state.stable === 'sitting' || state.stable === 'sleeping' ? sittingPetImage : petImage;
+    state.stable === 'sitting' || state.stable === 'sleeping'
+      ? DEFAULT_DESKTOP_PET.assets.sitting
+      : DEFAULT_DESKTOP_PET.assets.idle;
   const showWorkingLoop =
     state.visual === 'working' || state.visual === 'belly-bounce' || state.visual === 'dash';
   const workingFrameDuration = showWorkingLoop ? WORKING_FRAME_DURATION[state.visual] : 0;
@@ -236,6 +224,8 @@ export function DesktopPet(props: {
       type="text"
       htmlType="button"
       data-desktop-pet={state.visual}
+      data-pet-id={DEFAULT_DESKTOP_PET.id}
+      data-pet-version={DEFAULT_DESKTOP_PET.version}
       data-pet-task-state={state.stable}
       data-pet-placement="right"
       data-pet-preview-mode={props.preview ? 'true' : undefined}
