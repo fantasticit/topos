@@ -29,5 +29,24 @@ export const DESKTOP_PET_V1 = {
   },
 } as const;
 
+export interface InstalledDesktopPet {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly origin: 'user';
+  readonly spriteVersionNumber: 2;
+  readonly columns: 8;
+  readonly rows: 11;
+  readonly cellWidth: 192;
+  readonly cellHeight: 208;
+  readonly spritesheet: string;
+}
+
+export type DesktopPetChoice = typeof DESKTOP_PET_V1 | InstalledDesktopPet;
+
+export function isInstalledDesktopPet(pet: DesktopPetChoice): pet is InstalledDesktopPet {
+  return 'spritesheet' in pet;
+}
+
 export const DESKTOP_PETS = [DESKTOP_PET_V1] as const;
 export const DEFAULT_DESKTOP_PET = DESKTOP_PET_V1;

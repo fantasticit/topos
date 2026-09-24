@@ -2,11 +2,13 @@ import type { AppShortcuts } from '@/features/preferences/model/app-shortcuts.js
 import type { ComposerSendShortcut } from '@/features/preferences/model/composer-shortcut.js';
 import type { Appearance } from '@/shared/theme/appearance-types.js';
 import type { SkinManifest } from '@/shared/theme/skin.js';
+import type { InstalledDesktopPet } from '@/features/conversation/model/desktop-pet-catalog.js';
 
 export interface AppearanceSnapshot extends Appearance {
   readonly scheme: 'light' | 'dark';
   /** 输入框旁是否显示小搭桌宠。与外观一起持久化，但不参与主题绘制。 */
   readonly petVisible: boolean;
+  readonly selectedPetId: string;
 }
 
 /**
@@ -26,12 +28,15 @@ export interface StoredAppearance {
   readonly motion?: Appearance['motion'];
   readonly fontSmoothing?: boolean;
   readonly petVisible?: boolean;
+  readonly selectedPetId?: string;
 }
 
 export type PreferenceAction =
   | { readonly type: 'scheme'; readonly scheme: AppearanceSnapshot['scheme'] }
   | { readonly type: 'appearance'; readonly appearance: Partial<Appearance> }
   | { readonly type: 'pet-visibility'; readonly visible: boolean }
+  | { readonly type: 'pet-selection'; readonly id: string }
+  | { readonly type: 'pets'; readonly pets: readonly InstalledDesktopPet[] }
   | { readonly type: 'skin'; readonly skin: SkinManifest }
   | { readonly type: 'skins'; readonly skins: readonly SkinManifest[] }
   | { readonly type: 'forget-skin'; readonly id: string }

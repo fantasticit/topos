@@ -15,9 +15,11 @@ import { surfaceOf, type ColorScheme } from '@/shared/theme/theme.js';
  * 而这一层够不着别的功能模块的私有文件（`module-boundaries` 那条门禁拦着）。
  * 结构完全一样，写成 `Appearance & { scheme }` 即可，两边仍然对得上。
  */
-export function appearanceSnapshotOf(
-  state: AppState,
-): Appearance & { readonly scheme: ColorScheme; readonly petVisible: boolean } {
+export function appearanceSnapshotOf(state: AppState): Appearance & {
+  readonly scheme: ColorScheme;
+  readonly petVisible: boolean;
+  readonly selectedPetId: string;
+} {
   return {
     scheme: state.scheme,
     font: state.font,
@@ -28,6 +30,7 @@ export function appearanceSnapshotOf(
     motion: state.motion,
     fontSmoothing: state.fontSmoothing,
     petVisible: state.petVisible,
+    selectedPetId: state.selectedPetId,
   };
 }
 

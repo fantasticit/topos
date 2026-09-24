@@ -51,6 +51,7 @@ import {
   writeUserSkin,
   type StoredSkin,
 } from '@topos/plugin-app-theme';
+import { readUserPets, type StoredDesktopPet } from '@topos/plugin-desktop-pet';
 import { createSkinWatchPool } from './desktop-skin-watch.js';
 import {
   createSessionPools,
@@ -514,9 +515,8 @@ export class ToposHost {
     writeUserSkin(this.process.home, skin);
   }
 
-  async listSkins(): Promise<readonly StoredSkin[]> {
-    return readUserSkins(this.process.home);
-  }
+  listSkins = (): readonly StoredSkin[] => readUserSkins(this.process.home);
+  listDesktopPets = (): readonly StoredDesktopPet[] => readUserPets(this.process.home);
 
   async removeSkin(id: string): Promise<void> {
     removeUserSkin(this.process.home, id);

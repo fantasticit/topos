@@ -45,7 +45,7 @@ import { useCallback, useMemo, useReducer, useRef } from 'react';
 
 import { StartupCurtain } from '@/app/bootstrap/StartupCurtain.js';
 import { useHostRuntime } from '@/app/bootstrap/use-host.js';
-import { initialState, reduceApp } from '@/app/composition/app-state.js';
+import { desktopPetPropsOf, initialState, reduceApp } from '@/app/composition/app-state.js';
 import {
   desktopPreferencePortsOf,
   useDesktopBackgroundSynchronization,
@@ -602,7 +602,7 @@ export function AppWorkspace(props: AppProps) {
                 models={models}
                 currentModelId={currentModelId}
                 current={current}
-                petVisible={state.petVisible}
+                {...desktopPetPropsOf(state)}
                 lastError={live.lastError}
                 onSend={handleSend}
                 onStop={handleStop}

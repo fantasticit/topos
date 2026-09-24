@@ -2,7 +2,11 @@ import { Button } from 'antd';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
-import { DEFAULT_DESKTOP_PET } from '@/features/conversation/model/desktop-pet-catalog.js';
+import {
+  DEFAULT_DESKTOP_PET,
+  isInstalledDesktopPet,
+  type DesktopPetChoice,
+} from '@/features/conversation/model/desktop-pet-catalog.js';
 import {
   desktopPetInteractionAt,
   initialDesktopPetState,
@@ -120,10 +124,29 @@ function interactionAt(button: HTMLElement, clientX: number, clientY: number) {
   return { interaction: desktopPetInteractionAt(x, y), touch: { x, y } };
 }
 
+function spriteRowOf(visual: string, working: boolean): number {
+  if (visual === 'hand-five') {
+    return 3;
+  }
+  if (visual === 'belly-bounce') {
+    return 4;
+  }
+  if (visual === 'error') {
+    return 5;
+  }
+  if (visual === 'attention') {
+    return 6;
+  }
+  return working ? 7 : 0;
+}
+
 export function DesktopPet(props: {
   readonly phase: UiSession['phase'] | undefined;
   readonly preview?: boolean;
+  readonly pet?: DesktopPetChoice | undefined;
 }) {
+  const pet = props.pet ?? DEFAULT_DESKTOP_PET;
+  const installed = isInstalledDesktopPet(pet);
   const [state, dispatch] = useReducer(reduceDesktopPetState, props.phase, initialDesktopPetState);
   const [offset, setOffset] = useState<PetOffset>({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -205,17 +228,21 @@ export function DesktopPet(props: {
   const showWorkingLoop =
     state.visual === 'working' || state.visual === 'belly-bounce' || state.visual === 'dash';
   const workingFrameDuration = showWorkingLoop ? WORKING_FRAME_DURATION[state.visual] : 0;
+  const spriteRow = spriteRowOf(state.visual, showWorkingLoop);
 
   useEffect(() => {
-    if (!showWorkingLoop || !workingFramesReady) {
+    if ((!showWorkingLoop && !installed) || (!installed && !workingFramesReady)) {
       return undefined;
     }
     const timer = window.setInterval(
-      () => setWorkingFrameIndex((index) => (index + 1) % WORKING_FRAMES.length),
-      workingFrameDuration,
+      () =>
+        setWorkingFrameIndex(
+          (index) => (index + 1) % (installed ? pet.columns : WORKING_FRAMES.length),
+        ),
+      installed ? 260 : workingFrameDuration,
     );
     return () => window.clearInterval(timer);
-  }, [showWorkingLoop, workingFrameDuration, workingFramesReady]);
+  }, [installed, pet, showWorkingLoop, workingFrameDuration, workingFramesReady]);
 
   return (
     <Button
@@ -224,8 +251,8 @@ export function DesktopPet(props: {
       type="text"
       htmlType="button"
       data-desktop-pet={state.visual}
-      data-pet-id={DEFAULT_DESKTOP_PET.id}
-      data-pet-version={DEFAULT_DESKTOP_PET.version}
+      data-pet-id={pet.id}
+      data-pet-version={installed ? pet.spriteVersionNumber : pet.version}
       data-pet-task-state={state.stable}
       data-pet-placement="right"
       data-pet-preview-mode={props.preview ? 'true' : undefined}
@@ -343,69 +370,94 @@ export function DesktopPet(props: {
       </span>
       <span className={styles.touchFx} aria-hidden="true" />
       <span className={styles.reactionFx} aria-hidden="true" />
-      {showWorkingLoop ? (
-        <span
-          key={`${state.visual}-${interactionSequence}`}
-          className={styles.workingSequence}
-          aria-hidden="true"
-          data-pet-motion={state.visual}
-          data-pet-frames-ready={workingFramesReady ? 'true' : 'false'}
-          data-pet-frame-duration={workingFrameDuration}
-          onAnimationEnd={() => {
-            if (isDesktopPetInteractionState(state.visual)) {
-              finishInteraction();
-            }
-          }}
-        >
-          {workingFramesReady ? (
-            <img
-              className={styles.workingFrame}
-              src={WORKING_FRAMES[workingFrameIndex]}
-              alt=""
-              draggable={false}
-              data-pet-active-frame={workingFrameIndex}
-            />
-          ) : (
-            <img
-              className={styles.workingPoster}
-              src={WORKING_FRAMES[0]}
-              alt=""
-              draggable={false}
-              data-pet-poster="true"
-            />
-          )}
-          {WORKING_FRAMES.map((frame) => (
-            <img
-              className={styles.workingPreload}
-              src={frame}
-              alt=""
-              draggable={false}
-              data-pet-frame="true"
-              key={frame}
-              onLoad={() => {
-                loadedWorkingFramesRef.current.add(frame);
-                if (loadedWorkingFramesRef.current.size === WORKING_FRAMES.length) {
-                  setWorkingFramesReady(true);
+      {(() => {
+        if (installed) {
+          return (
+            <span
+              key={`${pet.id}-${state.visual}-${interactionSequence}`}
+              className={`${styles.image ?? ''} ${styles.sprite ?? ''}`}
+              aria-hidden="true"
+              data-pet-motion={state.visual}
+              style={{
+                backgroundImage: `url(${pet.spritesheet})`,
+                backgroundSize: `${String(pet.columns * 100)}% ${String(pet.rows * 100)}%`,
+                backgroundPosition: `${String((workingFrameIndex / (pet.columns - 1)) * 100)}% ${String((spriteRow / (pet.rows - 1)) * 100)}%`,
+              }}
+              onAnimationEnd={() => {
+                if (isDesktopPetInteractionState(state.visual)) {
+                  finishInteraction();
                 }
               }}
             />
-          ))}
-        </span>
-      ) : (
-        <img
-          key={`${state.visual}-${interactionSequence}`}
-          className={styles.image}
-          src={image}
-          alt=""
-          draggable={false}
-          data-pet-motion={state.visual}
-          onAnimationEnd={() => {
-            if (isDesktopPetInteractionState(state.visual)) {
-              finishInteraction();
-            }
-          }}
-        />
-      )}
+          );
+        }
+        if (showWorkingLoop) {
+          return (
+            <span
+              key={`${state.visual}-${interactionSequence}`}
+              className={styles.workingSequence}
+              aria-hidden="true"
+              data-pet-motion={state.visual}
+              data-pet-frames-ready={workingFramesReady ? 'true' : 'false'}
+              data-pet-frame-duration={workingFrameDuration}
+              onAnimationEnd={() => {
+                if (isDesktopPetInteractionState(state.visual)) {
+                  finishInteraction();
+                }
+              }}
+            >
+              {workingFramesReady ? (
+                <img
+                  className={styles.workingFrame}
+                  src={WORKING_FRAMES[workingFrameIndex]}
+                  alt=""
+                  draggable={false}
+                  data-pet-active-frame={workingFrameIndex}
+                />
+              ) : (
+                <img
+                  className={styles.workingPoster}
+                  src={WORKING_FRAMES[0]}
+                  alt=""
+                  draggable={false}
+                  data-pet-poster="true"
+                />
+              )}
+              {WORKING_FRAMES.map((frame) => (
+                <img
+                  className={styles.workingPreload}
+                  src={frame}
+                  alt=""
+                  draggable={false}
+                  data-pet-frame="true"
+                  key={frame}
+                  onLoad={() => {
+                    loadedWorkingFramesRef.current.add(frame);
+                    if (loadedWorkingFramesRef.current.size === WORKING_FRAMES.length) {
+                      setWorkingFramesReady(true);
+                    }
+                  }}
+                />
+              ))}
+            </span>
+          );
+        }
+        return (
+          <img
+            key={`${state.visual}-${interactionSequence}`}
+            className={styles.image}
+            src={image}
+            alt=""
+            draggable={false}
+            data-pet-motion={state.visual}
+            onAnimationEnd={() => {
+              if (isDesktopPetInteractionState(state.visual)) {
+                finishInteraction();
+              }
+            }}
+          />
+        );
+      })()}
       <span className={styles.status} aria-live="polite">
         {feedback}
       </span>

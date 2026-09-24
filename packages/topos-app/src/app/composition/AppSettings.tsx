@@ -178,6 +178,24 @@ function appearanceFallbacks(props: {
   };
 }
 
+function petPane(
+  visible: boolean | undefined,
+  selectedPetId: string | undefined,
+  pets:
+    | readonly import('@/features/conversation/model/desktop-pet-catalog.js').InstalledDesktopPet[]
+    | undefined,
+  dispatch: (action: AppAction) => void,
+) {
+  return (
+    <PetCenter
+      visible={visible ?? true}
+      selectedPetId={selectedPetId ?? 'xiaoda-v1'}
+      pets={pets ?? []}
+      dispatch={dispatch}
+    />
+  );
+}
+
 export function AppSettings(props: {
   externalAgents?: ExternalAgentPort | undefined;
   initialPane?: 'assistants' | 'appearance' | 'pet' | 'model';
@@ -191,6 +209,8 @@ export function AppSettings(props: {
   motion?: Appearance['motion'];
   fontSmoothing?: Appearance['fontSmoothing'];
   petVisible?: boolean;
+  selectedPetId?: string;
+  pets?: readonly import('@/features/conversation/model/desktop-pet-catalog.js').InstalledDesktopPet[];
   skin?: SkinManifest;
   skins?: readonly SkinManifest[];
   dispatch: (action: AppAction) => void;
@@ -347,9 +367,9 @@ export function AppSettings(props: {
                 dispatch={props.dispatch}
               />
             ) : null}
-            {pane === 'pet' ? (
-              <PetCenter visible={props.petVisible ?? true} dispatch={props.dispatch} />
-            ) : null}
+            {pane === 'pet'
+              ? petPane(props.petVisible, props.selectedPetId, props.pets, props.dispatch)
+              : null}
             {pane === 'model' ? (
               <ModelCenter
                 models={models}

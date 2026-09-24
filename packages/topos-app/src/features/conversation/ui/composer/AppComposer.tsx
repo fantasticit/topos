@@ -21,6 +21,7 @@ import type {
 import type { ContextUsage } from '@/features/conversation/model/composer/context-usage.js';
 import { type RequestAnswer } from '@/features/conversation/model/requests/pending-request.js';
 import type { UiSession } from '@/features/conversation/model/session.js';
+import type { DesktopPetChoice } from '@/features/conversation/model/desktop-pet-catalog.js';
 import { ComposerAttach } from '@/features/conversation/ui/composer/ComposerAttach.js';
 import { DesktopPet } from '@/features/conversation/ui/composer/DesktopPet.js';
 import { RecipientOptions } from './RecipientOptions.js';
@@ -324,9 +325,10 @@ function DesktopPetSlot(props: {
   readonly visible: boolean | undefined;
   readonly phase: UiSession['phase'] | undefined;
   readonly busy: boolean | undefined;
+  readonly pet: DesktopPetChoice | undefined;
 }) {
   return props.visible === false ? null : (
-    <DesktopPet phase={desktopPetPhase(props.phase, props.busy)} />
+    <DesktopPet phase={desktopPetPhase(props.phase, props.busy)} pet={props.pet} />
   );
 }
 
@@ -393,6 +395,7 @@ export function AppComposer(props: {
   petPhase?: UiSession['phase'] | undefined;
   /** 设置里可以把桌宠完全收起；缺省显示以兼容独立使用输入框的页面。 */
   petVisible?: boolean | undefined;
+  pet?: DesktopPetChoice | undefined;
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
   /**
@@ -872,7 +875,12 @@ export function AppComposer(props: {
             setDraft(editorRef.current?.serialized() ?? '');
           }}
         >
-          <DesktopPetSlot visible={props.petVisible} phase={props.petPhase} busy={props.busy} />
+          <DesktopPetSlot
+            visible={props.petVisible}
+            phase={props.petPhase}
+            busy={props.busy}
+            pet={props.pet}
+          />
           <div data-glass-layer="content">
             <div className={styles.body} data-composer-body="true">
               <DocumentOverlay anchor={formRef} open={atListing}>
@@ -1102,6 +1110,7 @@ function AnsweringComposer(props: {
   busy: boolean;
   petPhase?: UiSession['phase'] | undefined;
   petVisible?: boolean | undefined;
+  pet?: DesktopPetChoice | undefined;
   onStop: () => void;
   onAnswer?: (payload: RequestAnswer) => void;
   onSelectWorkspace?: (workspaceId: string) => void;
@@ -1126,7 +1135,12 @@ function AnsweringComposer(props: {
           event.preventDefault();
         }}
       >
-        <DesktopPetSlot visible={props.petVisible} phase={props.petPhase} busy={props.busy} />
+        <DesktopPetSlot
+          visible={props.petVisible}
+          phase={props.petPhase}
+          busy={props.busy}
+          pet={props.pet}
+        />
         <div data-glass-layer="content">
           <div className={styles.body}>
             <div className={styles.field}>
@@ -1209,6 +1223,7 @@ function answering(
     busy?: boolean;
     petPhase?: UiSession['phase'] | undefined;
     petVisible?: boolean | undefined;
+    pet?: DesktopPetChoice | undefined;
     onStop?: () => void;
     onAnswer?: (payload: RequestAnswer) => void;
     onSelectWorkspace?: (workspaceId: string) => void;
@@ -1235,6 +1250,7 @@ function answering(
       busy={props.busy === true}
       {...(props.petPhase === undefined ? {} : { petPhase: props.petPhase })}
       {...(props.petVisible === undefined ? {} : { petVisible: props.petVisible })}
+      {...(props.pet === undefined ? {} : { pet: props.pet })}
       onStop={() => {
         props.onStop?.();
       }}

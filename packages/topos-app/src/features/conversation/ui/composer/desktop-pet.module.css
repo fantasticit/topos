@@ -159,6 +159,11 @@
   transform-origin: 50% 82%;
 }
 
+.sprite {
+  background-repeat: no-repeat;
+  image-rendering: auto;
+}
+
 .workingSequence {
   position: relative;
   z-index: 2;
