@@ -97,6 +97,11 @@
       hsl(var(--pet-fx-gold) / 0.11) 11px 12px,
       transparent 13px 22px
     );
+  background-position:
+    0 0,
+    0 0,
+    0 0,
+    0 0;
   filter: drop-shadow(0 0 5px hsl(var(--pet-fx-gold) / 0.34));
   mask: linear-gradient(transparent 0 10%, black 30% 78%, transparent 96%);
 }
@@ -694,10 +699,22 @@
 
 @keyframes pet-data-stream {
   from {
-    transform: translateY(20%);
+    background-position:
+      0 0,
+      0 0,
+      0 0,
+      0 0;
   }
   to {
-    transform: translateY(-24%);
+    /*
+     * 只移动第四层 22px 周期的重复刻度。终点与起点逐像素相同，循环重启时不会再把
+     * 整片光柱从顶部瞬间送回底部；前三层竖向光柱则始终固定，保持空间锚点稳定。
+     */
+    background-position:
+      0 0,
+      0 0,
+      0 0,
+      0 -22px;
   }
 }
 

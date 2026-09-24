@@ -48,6 +48,10 @@ describe('输入框上的小搭桌宠', () => {
     expect(css).toMatch(
       /\[data-pet-task-state='working'\] \.taskFx::after\s*\{[^}]*pet-core-flare/u,
     );
+    const dataStream = css.match(/@keyframes pet-data-stream\s*\{([\s\S]*?)\n\}/u)?.[1] ?? '';
+    expect(dataStream).toContain('background-position:');
+    expect(dataStream).toContain('0 -22px');
+    expect(dataStream).not.toContain('translateY');
     expect(css).toContain('@keyframes pet-orbit-pulse');
     expect(css).toMatch(/\.workingPreload\s*\{[^}]*display:\s*none/u);
     expect(css).not.toContain('@keyframes pet-working-frame');
