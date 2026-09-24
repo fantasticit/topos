@@ -20,6 +20,8 @@ describe('桌面宠物设置', () => {
     fireEvent.click(document.querySelector('[data-settings-pane="pet"]') as Element);
 
     expect(document.querySelector('[data-pet-preview]')).not.toBeNull();
+    expect(document.querySelector('[data-pet-3d]')).not.toBeNull();
+    expect(document.querySelector('canvas[aria-label*="3D 桌宠"]')).not.toBeNull();
     const control = document.querySelector('[data-pet-visible]') as HTMLElement;
     expect(control.getAttribute('aria-checked')).toBe('true');
 
